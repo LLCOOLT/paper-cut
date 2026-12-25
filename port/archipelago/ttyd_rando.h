@@ -41,14 +41,27 @@ typedef struct PortRandoSettings {
     /* next release */
     int shineGoal;    /* the open world's Shine Sprite hunt: 0 off (the Crystal Stars), 1..7: 5 x that many Shine Sprites
                          open the Thousand-Year Door (portRandoShineGoal) */
+    /* 0.7.1 */
+    int finds;        /* more finds and more partners (rando_gen.h's Find bits: its own badges, the badge maker's, linked
+                         games' badges and partners, Crystal Stars, the shops', the Pit's and Dazzle's places) */
+    int designs;      /* the badge maker's slots in the seed: PORT_RANDO_DESIGNS_SET and a bit a slot; 0: this device's
+                         as they are when the seed is made (a permalink and a file keep theirs) */
+    int logic;        /* the version of the open world's logic that places this seed (ttyd_rando::Options::pcLogic): the
+                         newest for a seed made or typed here, the link's for one from a permalink */
 } PortRandoSettings;
 /* the Shine Sprites a shineGoal asks for (0: none) */
 #define PORT_RANDO_SHINES_PER_STEP 5
 #define PORT_RANDO_SHINE_STEPS 7
+#define PORT_RANDO_DESIGNS_SET 0x100
+/* What this device lacks for the settings' finds (a linked game, a badge design), in the menu language, or NULL:
+ * those things are still in the seed, shown as a Mystery until the game is linked. Never needed to finish. */
+const char* portRandoMissing(void);
 
 /* A permalink: one text for the seed and every setting above that makes the
- * game ("PC1-<settings>-<seed>"); the spoiler log's choice isn't in it. */
+ * game ("PC<logic>-<settings>-<seed>", rando_link.h); the spoiler log's choice isn't in it. */
 const char* portRandoPermalink(void);
+/* the settings' seed keeps an older version's places (a link from 0.7.0 or before): 1 */
+int portRandoSeedOld(void);
 /* The settings and seed from a permalink (saved); NULL, or why it isn't one. */
 const char* portRandoApplyPermalink(const char* text);
 /* Plan your own (port/settings/features/rando_plan.cpp): the settings' seed with its plan as one text to share
@@ -110,6 +123,8 @@ struct PortRandoRun {
     std::vector<std::pair<int, int64_t>> placements; /* kTtydApLocations index, Archipelago item id */
     std::vector<std::pair<int, int>> pm64;       /* kTtydApLocations index, Paper Mario 64 partner (port/pm64.h's ids) */
     std::vector<std::pair<int, int>> moves;      /* kTtydApLocations index, partner move (rando_gen.h's moveIndex) */
+    std::vector<std::pair<int, int64_t>> stock;  /* kTtydApLocations index, a shelf's stock once its find is sold */
+    unsigned finds = 0;                          /* rando_gen.h's Find bits */
 };
 bool portRandoStartRun(const char* userPath, PortRandoRun& out);
 /* What portRandoStartRun applied this run (the tracker's): false if nothing. */

@@ -27,6 +27,8 @@ extern "C" {
 
 /* the frame hook (portBattlexInit) */
 void portScrapbookInit(void);
+/* the book written and dropped, to be read again (a file about to load) */
+void portScrapbookFlush(void);
 
 /* Postcards (the setting "postcards"; Experimental "postcards"): at each chapter's end, played (not a story jump),
  * a postcard of it comes by Mailbox SP (a notice says so) and goes into the Journal's Scrapbook after the chapter's
@@ -39,6 +41,10 @@ void portPostcardPhoto(const unsigned char* rgba, unsigned int w, unsigned int h
 struct PADStatus;
 /* DEMOPad.c: the numbers card settled over the field: the A or B that puts it away is its own, not the game's */
 void portNumbersCardPad(struct PADStatus* pads);
+/* the chapter's numbers card is up (opening, shown or closing): an achievement's toast waits for it to go
+   (achievements_pc.c), as the card waits for the toasts already up or queued before it comes (0.7.1 review: "Chapter 7
+   in numbers" opened over Moonwalker's toast, chapter 8's over The Door Closes') */
+int portNumbersCardUp(void);
 
 /* evtmgr_cmd.c evtSetValue (every build): a script's write of the story (GSW 0), counted, and the value it wrote.
  * A chapter's end is the player's when a script wrote the story it crossed into; one crossed by the port's own

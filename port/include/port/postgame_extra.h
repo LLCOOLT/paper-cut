@@ -58,7 +58,9 @@ int portPitWhackaOn(void);
 /* The file has beaten him in the Pit. */
 int portPitWhackaBeaten(void);
 /* The Pit Mover: Mario stands at the Pit's entrance (tik_06) and the Pit has
- * been cleared; 0 and why when it can't now. Done on the next field frame. */
+ * been cleared; 0 and why when it can't now. Done on the next field frame.
+ * Asked by the Start menu's row and by the Mover himself (NPC "pc_pit_mover"),
+ * who stands in the room while the trip is there and Modes in the world is on. */
 int portPitMoverGo(const char** why);
 int portPitMoverReady(void);
 
@@ -153,6 +155,7 @@ int portPgBattleThemePinned(int id, int* pinned);
 /* The battle tracks on the disc to choose from (0 the game's own). */
 int portPgBattleThemeCount(void);
 const char* portPgBattleThemeName(int i);
+int portPgBattleThemeOf(const char* track); /* the pick whose track that is (BGM_BOSS_STG8_KOOPA), -1 none */
 #define PORT_PG_THEME_AREAS 10
 const char* portPgThemeAreaName(int area);
 
@@ -177,7 +180,8 @@ const char* portPgTr(const char* english);
 /* The game's messages these add (tags "pc_pg_..."), set again whenever the
  * language changes. kind: 0 plain, 1 speech (laid out in pages), 2 a choice
  * (english: the options split by '|', made a <select> list), 3 the same choice
- * placed clear of Mario (the left or right of the picture, msgdrv). */
+ * placed clear of Mario (the left or right of the picture, msgdrv), 4 a choice with its cursor on the last row
+ * (the cancel: for an answer that starts something, so A mashed through the question never takes it). */
 typedef struct PortPgText {
     const char* tag;
     const char* english;

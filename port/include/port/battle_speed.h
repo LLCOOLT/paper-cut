@@ -8,7 +8,10 @@
  * running, a Stylish move's check, the command menu open, a Star Special
  * under way, and a moment after each. A guard or Superguard can't be told
  * in advance, so while faster their windows (and the mashing check) are as
- * many frames wider, the same time as at 1x. Off in online co-op. */
+ * many frames wider, the same time as at 1x. Off in online co-op.
+ * Real-time guards (battle_speed_guard, on by default): an enemy's attack on
+ * Mario or his partner plays at 1x too, from its declaration until a moment
+ * after its guards are judged, so it is seen coming as in the original. */
 
 #ifdef __cplusplus
 extern "C" {
@@ -19,6 +22,13 @@ struct BattleWork;
 void portBattleSpeedUpdate(struct BattleWork* wp);
 /* A Stylish move's check ran this frame (BattleAcrobatMain). */
 void portBattleSpeedMark(void);
+/* An attack declared (btlevtcmd_AttackDeclare): a foe's on Mario or his partner keeps the battle at 1x (Real-time
+ * guards). attacker and target are BattleUnit*. */
+void portBattleSpeedAttack(void* attacker, void* target);
+/* The same for an attack on every target (btlevtcmd_AttackDeclareAll): the targets in BattleWork.weaponTargets. */
+void portBattleSpeedAttackAll(void* attacker);
+/* A guard was judged (BattleActionCommandCheckDefence): 1x a moment more, for a many-hit attack's next hit. */
+void portBattleSpeedGuardJudged(void);
 /* The speed this frame, percent: 100 outside battles, when off, or while the player acts. */
 int portBattleSpeedPct(void);
 /* In a battle with the setting on (and not online): vsync stays off for it. */

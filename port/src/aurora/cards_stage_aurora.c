@@ -1,8 +1,9 @@
 /* Tattle cards 2.0 (the Lab "cards_stage"; port/include/port/party.h): the duel as a show on the battle stage.
  *
  * A duel asked for (a Westside card player, the Modes page, the second controller, online) goes to a map of its
- * own in Rogueport's area ("gor_td", the harbour's files), whose script starts a battle on Lord Crump's prologue
- * stage, the curtain and the audience with it, with no enemies (curtain_call_aurora.c's recipe). The battle's
+ * own in Rogueport's area ("gor_td", the harbour's files), whose script starts a battle on the stage of the area the
+ * other side's strongest card is from (port/include/port/cards_arena.h; Lord Crump's prologue stage for Rogueport's
+ * own and a deck from no one area), the curtain and the audience with it, with no enemies (curtain_call_aurora.c's recipe). The battle's
  * turns never start (BattleSequenceManager held at its step 2); the duel runs in their place, and the battle ends
  * interrupted (nothing counted) to go back to the room it was asked from.
  *
@@ -18,17 +19,22 @@
  * its size telling it from the old duel's), a guest's goes to its own stage and draws it, sending its presses.
  * What is drawn (the models, their walks and hits) follows the state's events (fx, numbered). */
 #include "port/party.h"
+#include "port/cards_arena.h"
 #include "port/cards_journey.h"
 #include "port/pm64_enemy.h"
+#include "port/pm64_text.h"
+#include "port/text_language.h"
 #include "port/spm_foes.h"
 #include "port/enemy_variant.h"
 #include "port/achievements.h"
 #include "port/costume.h"
 #include "port/labs.h"
+#include "port/members.h"
 #include "port/menu_tap.h"
 #include "port/mod_host.h"
 #include "port/mods.h"
 #include "port/platform.h"
+#include "port/gameplus.h"
 #include "port/hook_list.h"
 #include "port/replay.h"
 #include "port/results.h"
@@ -40,6 +46,7 @@
 #include "battle/battle_audience.h"
 #include "battle/battle_disp.h"
 #include "battle/battle_monosiri.h"
+#include "battle/battle_stage.h"
 #include "battle/battle_status_effect.h"
 #include "battle/battle_unit.h"
 #include "data/mapdata.h"
@@ -71,6 +78,7 @@
 #include <dolphin/mtx.h>
 #include <dolphin/pad.h>
 #include <math.h>
+#include <SDL3/SDL_timer.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -82,7 +90,7 @@ void portCoopNotice(const char* english);                           /* second_pl
 #define TD_MAP "gor_td"
 #define TD_FILES "gor_00"
 #define TD_AREA "gor"
-#define TD_SETUP 2 /* btlsetup_gor_tbl's Lord Crump in the prologue: his stage, the curtain and the audience */
+#define TD_SETUP 2 /* btlsetup_gor_tbl's Lord Crump in the prologue: his stage (PORT_ARENA_HOME) and every duel's music */
 
 #define HP_START 10
 #define ROWS 3
@@ -123,7 +131,8 @@ typedef struct Fx {
 
 typedef struct Duel {
     unsigned magic;
-    signed char phase, active, opponent, winner, step, halfTurns, prize, pad_;
+    signed char phase, active, opponent, winner, step, halfTurns, prize;
+    signed char arena; /* the stage (cards_arena.h); 0 from a game before the arenas, which plays on that one */
     short clock;
     unsigned short fxSeq;
     Fx fx[FX_RING];
@@ -134,6 +143,10 @@ typedef struct Duel {
 static Duel sD;
 static int sRemote;    /* a guest: the host's duel, drawn here */
 static int sGuestLeft; /* a guest that left the host's duel: not shown again until it is over */
+static int sGuestCut;  /* ... it left because the link ended: a duel that only begins now is another one, shown */
+static unsigned sHeldAt; /* the link to the host dropped then and is being made again: its duel held; 0 no */
+static int sVsGuest;   /* the host: the duel is against player 2's game, linked now or not */
+static int sOtherGone; /* the host: player 2 left once the duel was decided (its results): no rematch against them */
 static int sEndOwed;   /* the host: a duel against player 2 ended with no link in the room: its end said on relinking */
 
 /* --- the cards' numbers and abilities ------------------------------------------------------------ */
@@ -467,6 +480,7 @@ static void duelSetup(int opponent, int n, const int* deck, unsigned long long s
     int theirs[PORT_CARDS_DECK];
     memset(&sD, 0, sizeof(sD));
     sEndOwed = 0;
+    sOtherGone = 0;
     sD.magic = NET_MAGIC;
     sD.opponent = (signed char)opponent;
     sD.winner = -1;
@@ -478,6 +492,7 @@ static void duelSetup(int opponent, int n, const int* deck, unsigned long long s
     } else {
         shuffleDeck(&sD, &sD.side[1], n, deck); /* (two players: the same deck, each shuffled) */
     }
+    sVsGuest = opponent == PORT_DUEL_PLAYER && portStateSyncPartyRole() == 1;
     for (k = 0; k < 2; k++) {
         sD.side[k].hp = HP_START;
         sD.side[k].pad = (signed char)(k == 0 ? 0 : opponent < PORT_DUEL_PLAYER ? -1
@@ -488,6 +503,14 @@ static void duelSetup(int opponent, int n, const int* deck, unsigned long long s
     }
     if (getenv("TTYD_CARDS_AUTO") != NULL) {
         sD.side[0].pad = -1; /* (tests and clips: the computer plays both sides) */
+        if (strcmp(getenv("TTYD_CARDS_AUTO"), "2") == 0) {
+            sD.side[1].pad = -1; /* (online tests: player 2's too) */
+        }
+    }
+    if (getenv("TTYD_CARDS_LOSER") != NULL) {
+        const int loser = atoi(getenv("TTYD_CARDS_LOSER")) == 0 ? 0 : 1;
+        sD.side[loser].hp = 1; /* (tests: that side as good as lost) */
+        sD.side[!loser].hp = 99;
     }
     sD.phase = PH_INTRO;
 }
@@ -703,11 +726,18 @@ static void humanInput(Duel* d, int s, unsigned short cmd) {
     }
 }
 
-static int sDecided; /* the duel begun last is decided (portCardsStageTest) */
+static int sDecided;   /* the duel begun last is decided (portCardsStageTest) */
+static int sOwnBattle; /* the battle's step 2 reached: the duel shows */
 
 int portCardsStageTest(int s, int what) {
     const Side* p;
     int r, h, any;
+    if (what == 4) { /* (s units or more standing, the duel not decided) */
+        for (r = 0, any = 0; r < 2 * ROWS; r++) {
+            any += sD.side[r / ROWS].rows[r % ROWS].card > 0;
+        }
+        return sOwnBattle && !sDecided && sD.phase == PH_MAIN && any >= s;
+    }
     if (sDecided || what == 2) {
         return sDecided;
     }
@@ -753,7 +783,6 @@ static int sStage;
 static char sReturn[16];
 static Vec sReturnPos; /* where Mario stood in it (put back once he's free there again, as modes_aurora.c) */
 static int sReturnPosAsked;
-static int sOwnBattle; /* the battle's step 2 reached: the duel shows */
 
 int portCardsStageOn(void) {
     /* (no switch since settings merge 5: the old duel is Tattle cards' Classic duels, cards.cpp) */
@@ -769,7 +798,56 @@ static int tdMap(void) {
     return gp != NULL && strcmp(gp->currentMapName, TD_MAP) == 0;
 }
 
+/* the music track heard: a battle's is on channel 1, the room's held silent on channel 0 meanwhile (its fade state 4);
+   both named should both be heard */
+static void heardTrack(char* out, size_t size) {
+    int i;
+    out[0] = '\0';
+    for (i = 0; i < 2; i++) {
+        const size_t n = strlen(out);
+        if (psbgm[i].listId != 0xFFFFFFFFu && psbgm[i].fade.state != 4 && psbgm[i].fade.state != 2) {
+            snprintf(out + n, size - n, "%s%s", n > 0 ? "+" : "", portBgmName((int)psbgm[i].listId));
+        }
+    }
+    if (out[0] == '\0') {
+        snprintf(out, size, "none");
+    }
+}
+
+/* tests ($TTYD_MODERUN): the music track playing, the partner out and whether Mario can be moved: as the room is left
+   (0), once the duel stands (1), and once back in the room, against how it was left (2) */
+static void stateLog(int when) {
+    static char sTrack[64];
+    static int sPartner;
+    char track[64];
+    int partner;
+    if (getenv("TTYD_MODERUN") == NULL) {
+        return;
+    }
+    heardTrack(track, sizeof(track));
+    partner = portMemberOut();
+    if (when < 2) {
+        printf("[cards2] %s: track %s, partner %d\n", when == 0 ? "leaving the room" : "in the duel", track,
+               partner);
+    } else {
+        printf("[cards2] in the room again: track %s (%s), partner %d (%s), control %d\n", track,
+               strcmp(track, sTrack) == 0 ? "the same" : "ANOTHER", partner, partner == sPartner ? "the same" : "ANOTHER",
+               marioChkKey() && marioChkCtrl() ? 1 : 0);
+    }
+    fflush(stdout);
+    if (when == 0) {
+        snprintf(sTrack, sizeof(sTrack), "%s", track);
+        sPartner = partner;
+    }
+}
+
+static int sStateAt;   /* frames until the duel's state is logged (0: not asked) */
+static int sStateRoom; /* frames left to log the room's in, once Mario has been free a second (0: not asked) */
+static int sStateFree;
+
 static void goToStage(void) {
+    stateLog(0);
+    sStateAt = sStateRoom = 0;
     snprintf(sReturn, sizeof(sReturn), "%s", gp != NULL ? gp->currentMapName : "gor_02");
     if (strcmp(sReturn, TD_MAP) == 0) {
         snprintf(sReturn, sizeof(sReturn), "gor_02");
@@ -787,9 +865,22 @@ static void goToStage(void) {
 }
 
 /* the duel asked for, kept for a rematch (the results screen's Rematch) */
+static int arenaPick(void);
 static int sLastOpp, sLastDeck[PORT_CARDS_DECK], sLastDeckN;
 static unsigned long long sLastSeed;
 static int sResultsShown, sRematch;
+
+/* the duel's stage, picked once by the game that plays it: the other side's strongest card's area (against a player,
+   the deck both play). Another game's player on a build from before the arenas can only show the first stage: that one
+   for both */
+static int arenaPick(void) {
+    if (sD.opponent == PORT_DUEL_PLAYER && portStateSyncPartyRole() == 1 && !portStateSyncPlayerCardArenas(2)) {
+        printf("[cards2] arena: player 2's game knows one stage only\n");
+        fflush(stdout);
+        return PORT_ARENA_HOME;
+    }
+    return portCardsArenaFor(sD.side[1].deck, sD.side[1].deckN);
+}
 
 void portCardsStageBegin(int opponent, int deckCount, const int* deck, unsigned long long seed) {
     sLastOpp = opponent;
@@ -801,6 +892,7 @@ void portCardsStageBegin(int opponent, int deckCount, const int* deck, unsigned 
     sRemote = 0;
     sDecided = 0;
     duelSetup(opponent, deckCount, deck, seed);
+    sD.arena = (signed char)arenaPick();
     printf("[cards2] duel against %s (%d cards each)\n", portCardsOpponent(opponent), sD.side[0].deckN);
     fflush(stdout);
     goToStage();
@@ -870,8 +962,14 @@ USER_FUNC(evt_td_fight) {
     memset(sSelect, 0, sizeof(sSelect));
     sSelect[0].weight = 1;
     sSelect[0].groupSetup = &sGroup;
-    sSelect[0].stageData = tbl[TD_SETUP].select[0].stageData;
+    sSelect[0].stageData = portCardsArenaStage(sD.arena);
+    if (sSelect[0].stageData == NULL) {
+        sSelect[0].stageData = tbl[TD_SETUP].select[0].stageData;
+    }
     sInfo.select = sSelect;
+    printf("[cards2] arena %d %s (%s)%s\n", sD.arena, portCardsArenaName(sD.arena),
+           sSelect[0].stageData->specificStageDataDir, sRemote ? ", the host's pick" : "");
+    fflush(stdout);
     npcSetupBattleInfo(npc, &sInfo);
     sStage = ST_BATTLE;
     evtSetValue(event, args[1], 1);
@@ -911,7 +1009,8 @@ static float rowX(int side, int row) {
 }
 
 static float rowZ(int row) {
-    return 24.0f - 30.0f * (float)row;
+    /* (closer together on the areas' stages, whose bushes, rocks and railings stand from -11 back) */
+    return 24.0f - (sD.arena == PORT_ARENA_HOME ? 30.0f : 16.0f) * (float)row;
 }
 
 /* the model's animation whose name is its idle's with another letter (KUR_N_1 -> KUR_W_1), else the first
@@ -1696,20 +1795,31 @@ static void flatWords(const char* s, char* out, size_t size) {
 
 /* the Tattle Log's words on the card's kind, cut to whole sentences in 3 lines at most (the game's language) */
 static const char* tattleWords(int card, float width) {
-    static char sWords[512];
+    static char sWords[PORT_PM64_TATTLE_MAX];
     static int sCard = -1;
     static float sWidth;
+    static unsigned sKey; /* (never 0) the language of the game and the menus, and the linked ROM */
     const TattleEntry* t;
-    if (card == sCard && width == sWidth) {
+    const char* dir = portTextLanguageDir();
+    unsigned key = portPm64WordsKey() * 8u + (gp != NULL ? (unsigned)gp->language : 0u);
+    for (; dir != NULL && *dir != '\0'; dir++) {
+        key = key * 31u + (unsigned char)*dir;
+    }
+    if (card == sCard && width == sWidth && key == sKey) {
         return sWords;
     }
     sCard = card;
     sWidth = width;
+    sKey = key;
     sWords[0] = '\0';
     if (pm64Of(card) >= 0) {
-        /* a PM64 card: Goombario's Tattle from the linked ROM (as the Tattle Log's PM64 page) */
-        char rom[512];
-        flatWords(portPm64EnemyTattle(pm64Of(card), rom, (int)sizeof(rom)), sWords, sizeof(sWords));
+        /* a PM64 card: Goombario's Tattle from the linked ROM (as the Tattle Log's PM64 page), the card's numbers
+           in it */
+        char rom[PORT_PM64_TATTLE_MAX], drawn[PORT_PM64_TATTLE_MAX];
+        const PortCardStats st = portCardStats(card);
+        portPm64TattleText(portPm64EnemyInfo(pm64Of(card))->tattleMsg, st.hp, st.atk, rom, (int)sizeof(rom));
+        portTextForGame(rom, drawn, sizeof(drawn));
+        flatWords(drawn, sWords, sizeof(sWords));
     } else if (spmOf(card) >= 0) {
         /* a Super Paper Mario card: Tippi's Tattle from the linked disc, the card's numbers in it */
         char disc[PORT_VARIANT_TATTLE_MAX];
@@ -2614,6 +2724,7 @@ static void endBattle(BattleWork* wp) {
 }
 
 static void netSend(void);
+static int netSendBad(void);
 
 static int resultsAct(unsigned action) {
     if (action == PORT_RESULTS_RETRY) {
@@ -2629,9 +2740,9 @@ static void showResults(void) {
     const int me = sRemote ? 1 : 0;
     const Side* mine = &sD.side[me];
     const Side* theirs = &sD.side[1 - me];
-    /* (side 1 on pad 2: online, the host's duel against player 2's game, even with the room's link gone) */
+    /* (sVsGuest: online, the host's duel against player 2's game, even with the room's link gone) */
     const int twoHere =
-        sD.opponent == PORT_DUEL_PLAYER && !sRemote && portStateSyncPartyRole() != 1 && sD.side[1].pad != 2;
+        sD.opponent == PORT_DUEL_PLAYER && !sRemote && portStateSyncPartyRole() != 1 && !sVsGuest;
     const int outcome = twoHere ? PORT_RESULTS_WON
                         : sD.winner == me ? PORT_RESULTS_WON
                                           : sD.winner < 0 ? PORT_RESULTS_LEFT : PORT_RESULTS_LOST;
@@ -2661,7 +2772,8 @@ static void showResults(void) {
     }
     if (sRemote) {
         portResultsActions(PORT_RESULTS_LEAVE, NULL); /* (the host's game plays on or ends it) */
-    } else if (sD.opponent == PORT_DUEL_PLAYER && sD.side[1].pad == 2 && !portStateSyncPlayerInRoom(2)) {
+    } else if (sD.opponent == PORT_DUEL_PLAYER && sVsGuest &&
+               (sOtherGone || !portStateSyncPlayerInRoom(2))) {
         /* (online, the other player gone from the room: no rematch against nobody, which waited on their turns for
            ever on the stage) */
         portResultsActions(PORT_RESULTS_LEAVE, NULL);
@@ -2706,14 +2818,18 @@ static void finish(void) {
 static void placeHosts(BattleWork* wp) {
     BattleUnit* mario = BattleGetMarioPtr(wp);
     BattleUnit* partner = BattleGetPartyPtr(wp);
+    /* (further downstage on the areas' stages, in front of their rocks and trees) */
+    const float z = sD.arena == PORT_ARENA_HOME ? -60.0f : -8.0f;
+    /* (and further in, or the partner behind Mario is cut off by a 4:3 screen's edge there) */
+    const float in = sD.arena == PORT_ARENA_HOME ? 0.0f : 9.0f;
     if (mario != NULL) {
         /* (upstage of the left side's outer row, watching his units) */
-        BtlUnit_SetPos(mario, -200.0f, 0.0f, -60.0f);
-        BtlUnit_SetHomePos(mario, -200.0f, 0.0f, -60.0f);
+        BtlUnit_SetPos(mario, -200.0f + in, 0.0f, z);
+        BtlUnit_SetHomePos(mario, -200.0f + in, 0.0f, z);
     }
     if (partner != NULL) {
-        BtlUnit_SetPos(partner, -214.0f, 0.0f, -96.0f);
-        BtlUnit_SetHomePos(partner, -214.0f, 0.0f, -96.0f);
+        BtlUnit_SetPos(partner, -214.0f + in * 1.4f, 0.0f, z - 36.0f);
+        BtlUnit_SetHomePos(partner, -214.0f + in * 1.4f, 0.0f, z - 36.0f);
     }
 }
 
@@ -2738,9 +2854,13 @@ static int seqManagerPre(void) {
         sHoverSlot = -1;
         sFxSeen = sD.fxSeq;
         placeHosts(wp);
+        sStateAt = 120;
         cheer(1);
         printf("[cards2] on stage\n");
         fflush(stdout);
+    }
+    if (sStateAt > 0 && --sStateAt == 0) {
+        stateLog(1);
     }
     picsMain();
     sUiFrame++;
@@ -2750,13 +2870,25 @@ static int seqManagerPre(void) {
         if (sD.phase == PH_OVER) {
             sD.clock++;
             if (sD.clock > 40 && sResultsShown && !portResultsUp()) {
+                if (sRematch && sOtherGone) {
+                    /* (the results were up already as the other player left them: nobody to play it against, and a
+                       duel begun anyway waited on their first turn for ever) */
+                    sRematch = 0;
+                    portCoopNotice("The other player left the duel.");
+                    printf("[cards2] no rematch: player 2 left\n");
+                    fflush(stdout);
+                }
                 if (sRematch) {
                     /* Rematch: the same duel again, the stage cleared */
                     sRematch = 0;
                     sResultsShown = 0;
                     actorsFree();
                     sLastSeed = sLastSeed * 6364136223846793005ull + 1442695040888963407ull;
-                    duelSetup(sLastOpp, sLastDeckN, sLastDeck, sLastSeed);
+                    {
+                        const signed char arena = sD.arena; /* (the stage stays: it is standing) */
+                        duelSetup(sLastOpp, sLastDeckN, sLastDeck, sLastSeed);
+                        sD.arena = arena;
+                    }
                     sFxSeen = sD.fxSeq;
                     juiceForget();
                     sCardN = -1;
@@ -2766,7 +2898,7 @@ static int seqManagerPre(void) {
                 } else {
                     sD.phase = PH_OFF;
                     netSend();
-                    if (sD.opponent == PORT_DUEL_PLAYER && sD.side[1].pad == 2 && portStateSyncPartyRole() != 1) {
+                    if (sD.opponent == PORT_DUEL_PLAYER && sVsGuest && portStateSyncPartyRole() != 1) {
                         sEndOwed = 1; /* (not sent: the room had no link; said once a guest is back) */
                     }
                     endBattle(wp);
@@ -2846,7 +2978,9 @@ static void netSend(void) {
         sSentMode == p->mode && sSentRow == p->row) {
         return;
     }
-    portStateSyncPartyState(PORT_PARTY_CARDS, &sD, sizeof(sD));
+    if (!netSendBad()) {
+        portStateSyncPartyState(PORT_PARTY_CARDS, &sD, sizeof(sD));
+    }
     sSentAt = 0;
     sSentSeq = sD.fxSeq;
     sSentPhase = sD.phase;
@@ -2855,35 +2989,120 @@ static void netSend(void) {
     sSentRow = p->row;
 }
 
+/* a card id this game's tables can be asked about: none, a kind of the game's, or one of the other games' (those it
+   doesn't have are drawn as a Goomba: modelKind) */
+static int netCardOk(int card) {
+    return card >= 0 && (card < PORT_PARTY_UNITS || (card >= PORT_CARDS_PM64 && card < PORT_CARDS_JOURNEY + 0x100));
+}
+
+/* the host's duel, every number that this game indexes or looks up with in its range: what's wrong (NULL: nothing).
+   The host is another program: a duel that isn't one is left out whole, the last good one stays */
+static const char* netBad(const Duel* n) {
+    int i, k;
+    if (n->magic != NET_MAGIC || n->phase < PH_OFF || n->phase > PH_OVER || n->active < 0 || n->active > 1) {
+        return "its head";
+    }
+    if (n->phase == PH_OFF) {
+        return NULL; /* (its end: nothing else in it is read) */
+    }
+    if (n->opponent != PORT_DUEL_PLAYER || n->winner < -1 || n->winner > 1 || n->step < 0 || n->halfTurns < 0) {
+        return "its numbers";
+    }
+    for (i = 0; i < FX_RING; i++) {
+        const Fx* f = &n->fx[i];
+        if (f->kind < FX_NONE || f->kind > FX_STUNNED || f->side < 0 || f->side > 1 || f->row < 0 || f->row >= ROWS ||
+            f->target < -1 || f->target >= ROWS) {
+            return "an event";
+        }
+    }
+    for (k = 0; k < 2; k++) {
+        const Side* s = &n->side[k];
+        if (s->handN < 0 || s->handN > HAND_MAX || s->deckN < 0 || s->deckN > DECK_MAX || s->deckAt < 0 ||
+            s->deckAt > s->deckN || s->mode < 0 || s->mode > 1 || s->cursor < 0 || s->cursor > s->handN ||
+            (s->mode == 1 && s->cursor >= s->handN) || s->row < 0 || s->row >= ROWS || s->pad < -1 || s->pad > 2) {
+            return "a side";
+        }
+        for (i = 0; i < DECK_MAX; i++) {
+            if (!netCardOk(s->deck[i])) {
+                return "a deck's card";
+            }
+        }
+        for (i = 0; i < HAND_MAX; i++) {
+            if (!netCardOk(s->hand[i])) {
+                return "a hand's card";
+            }
+        }
+        for (i = 0; i < ROWS; i++) {
+            if (!netCardOk(s->rows[i].card)) {
+                return "a unit's card";
+            }
+        }
+    }
+    return NULL;
+}
+
+/* tests: $TTYD_CARDS_BAD=1 on the host: once the duel is under way, every second state one that a guest must leave
+   out, twelve in all: an event's side past the two, a unit that is no card, a cursor past the hand; 1: sent */
+static int netSendBad(void) {
+    static int sBadSent;
+    if (sBadSent >= 24 || getenv("TTYD_CARDS_BAD") == NULL || sD.phase != PH_MAIN || sD.halfTurns < 1 ||
+        ++sBadSent % 2 == 0) {
+        return 0;
+    }
+    {
+        const int i = sBadSent / 2 % 3;
+        Duel bad = sD;
+        if (i == 0) {
+            Fx* f = &bad.fx[bad.fxSeq % FX_RING];
+            bad.fxSeq++;
+            f->seq = bad.fxSeq;
+            f->kind = FX_FACE;
+            f->side = 100;
+        } else if (i == 1) {
+            bad.side[0].rows[0].card = 30000;
+        } else {
+            bad.side[1].cursor = 100;
+        }
+        portStateSyncPartyState(PORT_PARTY_CARDS, &bad, sizeof(bad));
+    }
+    if (sBadSent == 5) {
+        printf("[cards2] test: three states that aren't a duel sent\n");
+        fflush(stdout);
+    }
+    return 1;
+}
+
 int portCardsStageGuest(const void* data, int size, unsigned version) {
     static unsigned sSeen;
     Duel n;
-    (void)version;
+    const char* bad;
     if (size != (int)sizeof(Duel)) {
         return 0;
-    }
-    memcpy(&n, data, sizeof(n));
-    if (n.magic != NET_MAGIC || n.phase < PH_OFF || n.phase > PH_OVER || n.active < 0 || n.active > 1) {
-        return 1;
-    }
-    {
-        int k;
-        for (k = 0; k < 2; k++) {
-            const Side* s = &n.side[k];
-            if (s->handN < 0 || s->handN > HAND_MAX || s->deckN < 0 || s->deckN > DECK_MAX || s->deckAt < 0 ||
-                s->deckAt > s->deckN) {
-                return 1;
-            }
-        }
     }
     if (version == sSeen) {
         return 1;
     }
     sSeen = version;
+    memcpy(&n, data, sizeof(n));
+    if ((bad = netBad(&n)) != NULL) {
+        static int sWarned;
+        if (!sWarned) {
+            sWarned = 1;
+            printf("[cards2] a duel from the host this game can't show (%s): left out\n", bad);
+            fflush(stdout);
+        }
+        return 1;
+    }
+    if (n.arena < 0 || n.arena >= portCardsArenaCount()) {
+        n.arena = PORT_ARENA_HOME; /* (a later game's stage, not known here) */
+    }
     if (n.phase == PH_OFF) {
         sD.phase = PH_OFF; /* (the stage's frame ends the battle) */
-        sGuestLeft = 0;
+        sGuestLeft = sGuestCut = 0;
         return 1;
+    }
+    if (sGuestLeft && sGuestCut && n.phase == PH_INTRO) {
+        sGuestLeft = sGuestCut = 0; /* (the duel the link cut off is long gone: this one only begins) */
     }
     if (sGuestLeft) {
         return 1;
@@ -2904,6 +3123,13 @@ int portCardsStageGuest(const void* data, int size, unsigned version) {
 static void returnToSpot(void) {
     PartyEntry* party;
     int i;
+    if (sStateRoom > 0 && sStage == ST_OFF) {
+        sStateFree = seqGetSeq() == SEQ_GAME && marioChkKey() && marioChkCtrl() ? sStateFree + 1 : 0;
+        if (--sStateRoom == 0 || sStateFree >= 60) {
+            sStateRoom = 0;
+            stateLog(2);
+        }
+    }
     if (!sReturnPosAsked || sStage != ST_OFF || seqGetSeq() != SEQ_GAME || seqCheckSeq() || gp->inBattle) {
         return;
     }
@@ -2917,6 +3143,8 @@ static void returnToSpot(void) {
         return;
     }
     sReturnPosAsked = 0;
+    sStateRoom = 3600;
+    sStateFree = 0;
     marioGetPtr()->position = sReturnPos;
     for (i = 0; i < 2; i++) {
         if ((party = partyGetPtr(i == 0 ? partyCtrlNo : 1)) != NULL) {
@@ -2951,13 +3179,21 @@ void portCardsStageFrame(void) {
         sStage = ST_OFF; /* (left some other way) */
         sD.phase = PH_OFF;
     }
-    if (sRemote && portStateSyncPartyRole() != 2 && sD.phase > PH_OFF) {
+    if (!sRemote || portStateSyncPartyRole() == 2 || sD.phase <= PH_OFF) {
+        sHeldAt = 0;
+    } else if (sHeldAt == 0) {
+        sHeldAt = (unsigned)SDL_GetTicks() | 1u;
+    }
+    /* (a short drop: held, the duel goes on once the link is back) */
+    if (sHeldAt != 0 && (portStateSyncPhase() != PORT_SYNC_WAITING || (unsigned)SDL_GetTicks() - sHeldAt >= 10000u)) {
         /* a guest whose link to the host ended mid-duel: the host's duel is gone with it, as if its end had
            come (else this game waited on the host's turns for ever) */
         printf("[cards2] the host's duel is gone with the link: over\n");
         fflush(stdout);
+        sHeldAt = 0;
         sD.phase = PH_OFF;
         sGuestLeft = 1; /* (its states coming again once the link is back: not shown until the host's is over) */
+        sGuestCut = 1;
     }
     if (sEndOwed && sStage == ST_OFF && portStateSyncPartyRole() == 1) {
         sEndOwed = 0;
@@ -2966,9 +3202,9 @@ void portCardsStageFrame(void) {
         printf("[cards2] the duel's end said to the room again (it ended while no one was linked)\n");
         fflush(stdout);
     }
-    /* (side 1 on pad 2: the host's duel against player 2's game; still that once the room has no link left,
+    /* (sVsGuest: the host's duel against player 2's game; still that once the room has no link left,
        its party role 0 then, and player 2's turns never come: their leave) */
-    if ((portStateSyncPartyRole() == 1 || (!sRemote && sD.side[1].pad == 2)) && sStage != ST_OFF &&
+    if ((portStateSyncPartyRole() == 1 || (!sRemote && sVsGuest)) && sStage != ST_OFF &&
         sD.opponent == PORT_DUEL_PLAYER) {
         const unsigned short b = portStateSyncPartyRole() == 1 ? portStateSyncPartyPressed(2) : 0;
         const unsigned left = portStateSyncPartyRole() == 1 ? portStateSyncPartyLeft(PORT_PARTY_CARDS) : 0;
@@ -2982,6 +3218,10 @@ void portCardsStageFrame(void) {
             portCoopNotice("The other player left the duel.");
             sD.side[1].hp = 0;
             decide(&sD);
+        } else if (sD.phase == PH_OVER && !sOtherGone && ((left >> 2 & 1u) || !portStateSyncPlayerInRoom(2))) {
+            sOtherGone = 1; /* (they left the results: kept for the Rematch, showResults and seqManagerPre) */
+            printf("[cards2] player 2 left the duel's results\n");
+            fflush(stdout);
         }
     }
     if (sRemote && sStage == ST_BATTLE && sOwnBattle && seq == SEQ_GAME && gp->inBattle) {

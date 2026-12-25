@@ -41,6 +41,8 @@ int portTattlesPlusLogCount(void);
 /* entry i is listed now (its Lab, if any, is on) */
 int portTattlesPlusLogShown(int i);
 int portTattlesPlusLogTattled(int i);
+/* an entry's key (portTattlesPlusAddEntry's) tattled on this PC: 1 (kept whether the Lab is on or not) */
+int portTattlesPlusKeyTattled(const char* key);
 const char* portTattlesPlusLogName(int i); /* English */
 int portTattlesPlusLogRaid(int i);         /* the raid's version of a boss (shown as "<name> (raid)") */
 /* its Tattle in the menu language (game: 0 UTF-8 for the settings page, 1 the game's font and encoding), the

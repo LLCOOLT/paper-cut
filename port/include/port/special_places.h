@@ -76,6 +76,14 @@ void portSpecialAreaReset(void);
 int portSpecialLending(void);
 /* itemdrv.c: a field item picked up (its GSWF): kept at home (the rest of the visit is undone) */
 void portSpecialPickup(int item, int flag);
+/* A trip that puts Mario back where he stood (a special place, the trophy room, the screening room), from a house or
+ * shop the game shows on walking in: the room comes up again with that house shut, its floor off where it has one of
+ * its own. Put back in there he fell out of the room, and a save made at that moment loaded with him falling for ever.
+ * portTripIndoors: he is in such a house now (or in its door); portTripWayIn: the way he comes back by then, the one he
+ * came into the room by if it always lets him out, else the room's first ("": none known). Not kept: copy it. */
+int portTripIndoors(void);
+const char* portTripWayIn(void);
+
 /* win_main.c, Bowser's pause each frame (this frame's presses): {X} or a click or tap on its line
  * leaves a visit; 1 when it asked to (the pause then closes) */
 int portSpecialBowserPause(int buttons);

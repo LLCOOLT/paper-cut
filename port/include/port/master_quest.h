@@ -135,6 +135,9 @@ void portMasterQuestCustomRemove(int i);
 /* The set in play now (the curated set, the custom one the setting names, or
  * a replay's); NULL when Master Quest is off. Game side. */
 const PortMqSet* portMasterQuestActive(void);
+/* The Legend difficulty's move sets (port/include/port/legend_mode.h): the curated set's enemy lines with their
+ * statuses, elements and piercing only (no HP, attack, variant or fight lines); NULL if it can't be read. */
+const PortMqSet* portMasterQuestLegendSet(void);
 /* The text of the set the settings name ("" for the curated set); a replay
  * keeps it in a recording. */
 const char* portMasterQuestSelectedText(void);

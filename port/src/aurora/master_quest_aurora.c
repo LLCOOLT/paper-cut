@@ -17,9 +17,11 @@
  * Every choice comes from the settings, the area's data and the game's own
  * random numbers, so online co-op's two games make the same ones. */
 #include "port/master_quest.h"
+#include "port/legend_mode.h"
 #include "port/hook_list.h"
 #include "port/mod_host.h"
 #include "port/modes.h"
+#include "port/pm64_mod_foes.h"
 #include "port/postgame_extra.h"
 #include "port/remix2.h"
 #include "port/settings.h"
@@ -223,7 +225,10 @@ static void setupPost(NpcEntry* npc, NpcSetupBattleInfo* setup) {
     int count = 0, i, n, changed = 0, groupIndex = 0, lead;
     const NpcBattleSelect* sel;
     u32 h;
-    if ((set == NULL && (hooks == NULL || hooks->formation == NULL)) || npc == NULL || setup == NULL ||
+    const int pm64Only = portPm64ModOnlyNow(); /* (a mod's "only Paper Mario 64 enemies": port/pm64_mod_foes.h) */
+    const int native = portModsFormationWanted(); /* (a native mod's formation event: port/mod_host.h) */
+    if ((set == NULL && (hooks == NULL || hooks->formation == NULL) && !pm64Only && !native) || npc == NULL ||
+        setup == NULL ||
         setup->name == NULL || gp == NULL || ownFightsNow()) {
         return;
     }
@@ -282,6 +287,36 @@ static void setupPost(NpcEntry* npc, NpcSetupBattleInfo* setup) {
         } else {
             memcpy(units, before, sizeof(units));
         }
+    }
+    if (native) {
+        short before[PORT_MQ_UNITS];
+        int kept = 0;
+        memcpy(before, units, sizeof(units));
+        n = portModsFormationEvent(area, gp->currentMapName, units, count);
+        n = n < 0 ? 0 : n > PORT_MQ_UNITS ? PORT_MQ_UNITS : n;
+        for (i = 0; i < n; i++) {
+            if (portMasterQuestUnitName(units[i]) != NULL && templateOf(units[i]) != NULL) {
+                units[kept++] = units[i];
+            }
+        }
+        if (kept > 0 && (kept != count || memcmp(before, units, sizeof(short) * (size_t)kept) != 0)) {
+            count = kept;
+            changed = 1;
+        } else {
+            memcpy(units, before, sizeof(units));
+        }
+    }
+    if (pm64Only) {
+        /* the kinds with no PM64 cousin swapped for the area's kinds that have one (each one a set can use) */
+        short kinds[TEMPLATES];
+        int nk = 0;
+        for (i = 0; i < sTplCount; i++) {
+            const int type = (int)sTpl[i].unitKindParams->unitType;
+            if (portMasterQuestUnitName(type) != NULL) {
+                kinds[nk++] = (short)type;
+            }
+        }
+        changed |= portPm64ModOnly(units, count, kinds, nk, h);
     }
     if (!changed) {
         return;
@@ -491,6 +526,13 @@ static void tellFight(const PortMqSet* set, const BattleGroupSetup* g) {
     }
 }
 
+/* the set whose enemy lines this fight's enemies take: Master Quest's (or the remix's), else the Legend
+ * difficulty's move sets (port/include/port/legend_mode.h) */
+static const PortMqSet* enemySet(void) {
+    const PortMqSet* set = portMasterQuestActive();
+    return set != NULL ? set : portLegendModeOn() ? portMasterQuestLegendSet() : NULL;
+}
+
 /* Btl_UnitSetup(wp), before: whether this fight takes changes */
 static int unitSetupPre(BOOL* result, BattleWork** wpp) {
     BattleWork* wp = *wpp;
@@ -502,7 +544,7 @@ static int unitSetupPre(BOOL* result, BattleWork** wpp) {
     memset(sUnitHas, 0, sizeof(sUnitHas));
     untell();
     if (info == NULL || gp == NULL || ownFightsNow() ||
-        (portMasterQuestActive() == NULL && (hooks == NULL || hooks->enemy == NULL))) {
+        (enemySet() == NULL && (hooks == NULL || hooks->enemy == NULL))) {
         return 0;
     }
     areaNow(sBattleArea);
@@ -514,9 +556,13 @@ static int unitSetupPre(BOOL* result, BattleWork** wpp) {
         return 0;
     }
     sBattleOn = 1;
-    armVariants(portMasterQuestActive(), info->groupSetup);
+    armVariants(enemySet(), info->groupSetup);
     if (portRemix2Notes()) {
-        tellFight(portMasterQuestActive(), info->groupSetup);
+        tellFight(enemySet(), info->groupSetup);
+    }
+    if (portMasterQuestActive() == NULL && enemySet() != NULL) {
+        printf("[legend] this fight's enemies take their Master Quest move sets (%s)\n", sBattleArea);
+        fflush(stdout);
     }
     return 0;
 }
@@ -531,7 +577,8 @@ static void entryPost(BattleUnit** result, BattleUnitSetup* setup) {
     if (!sBattleOn || unit == NULL || unit->alliance != 1 || unit->unitId < 0 || unit->unitId >= BATTLE_UNIT_MAX) {
         return;
     }
-    has = changesFor(portMasterQuestActive(), unit->initialKind, &e);
+    portEnemyVariantUnitMore(unit, 0); /* (a unit that took a fallen one's id) */
+    has = changesFor(enemySet(), unit->initialKind, &e);
     if (hooks != NULL && hooks->enemy != NULL && portMasterQuestUnitName(unit->initialKind) != NULL) {
         hooks->enemy(hooks->user, sBattleArea, unit->initialKind, &e);
         has = 1;
@@ -541,6 +588,7 @@ static void entryPost(BattleUnit** result, BattleUnitSetup* setup) {
         return;
     }
     sUnit[unit->unitId] = e;
+    portEnemyVariantUnitMore(unit, e.atkAdd);
     hp = unit->baseMaxHp;
     if (e.hpPercent != 100) {
         hp = (hp * e.hpPercent + 50) / 100;

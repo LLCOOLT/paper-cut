@@ -40,6 +40,11 @@ extern "C" {
  * Return nonzero when the source checksums verified. */
 int portCardSlotToImage(const void* nativeSlot, uint8_t* image);
 int portCardSlotFromImage(const uint8_t* image, void* nativeSlot);
+/* A slot whose checksum is right but whose numbers point past the game's tables (a save another player's game or a
+ * replay's file brought): items, badges, partners, ranks, letters and shop badges out of range taken out or put in
+ * range, in place. The number put right, 0 for every save the game or Paper Cut writes; -1 when the map's name can't
+ * be one (the slot is then refused). portCardSlotFromImage calls it on every save read in. */
+int portCardSlotMend(void* nativeSlot);
 /* Native CardMetadata <-> card image (PORT_CARD_META_SIZE bytes). The layout
  * is the same; only the u16 options and the checksums swap. */
 void portCardMetaToImage(const void* nativeMeta, uint8_t* image);
@@ -76,6 +81,8 @@ void portCardSlotExtraSet(int slot, const char* text);
  * game not saved yet, a save from elsewhere not saved here yet, or no save files side (headless). A copy gets
  * an id of its own; a save keeps its file's. Returns its length. */
 int portCardSlotId(int slot, char* out, int size);
+/* the same of a block's text (NULL: none) */
+int portCardBlockId(const char* block, char* out, int size);
 /* The block from a slot image (NULL when it has none). */
 const char* portCardImageExtra(const uint8_t* image);
 /* The block kept for slot put into a slot image made from the game (portCardSnapshot: quick resume's and the
@@ -89,10 +96,15 @@ void portCardImageDropExtra(uint8_t* image);
  * without the card (portCardLoadSlotImage: quick resume, warps, whose load
  * keeps the settings as they are). */
 void portCardExtraSave(int slot);
+/* that save is on the card whole, both copies (cardmgr.c): what its block has needn't be noted elsewhere any more */
+void portCardExtraSaved(int slot);
+extern void (*gPortCardExtraSaved)(int slot);
 void portCardExtraCopy(int from, int to);
 void portCardExtraErase(int slot);
 void portCardExtraLoaded(int slot);
 void portCardExtraKeepNext(int slot);
+/* the next load of slot is quick resume's Continue: gPortCardExtraContinue's, not gPortCardExtraPlaying's */
+void portCardExtraContinueNext(int slot);
 /* The save files' side (save_files.cpp), each NULL until set: the block for
  * a save (old: the slot's block so far) or a copy into out; a slot's block as
  * its save is loaded; a main slot's image just before it is written. */
@@ -101,10 +113,15 @@ extern void (*gPortCardExtraApply)(int slot, const char* text);
 /* a slot's block as its save is loaded with the settings kept as they are (quick resume's Continue, a warp):
  * which file is being played */
 extern void (*gPortCardExtraPlaying)(int slot, const char* text);
+/* ...as Continue loads it: the settings kept only while they are that file's */
+extern void (*gPortCardExtraContinue)(int slot, const char* text);
 extern void (*gPortCardSlotWritten)(int slot, const uint8_t* image);
 /* ...and the same for quick resume (resume_aurora.c: a real save of the file being played is Continue's newest
  * point until a snapshot comes after it); NULL in builds without it */
 extern void (*gPortCardSlotSaved)(int slot, const uint8_t* image);
+/* a game that was played as slot, kept in memory alone until now (coop_save_pc.c: left to play online), into the library
+ * as a file of its own, its records with it; 1 it is there. NULL without the library (headless) */
+extern int (*gPortCardKeepGame)(int slot, const uint8_t* image);
 
 #ifdef __cplusplus
 }

@@ -1,10 +1,15 @@
 /* Memory card save conversion (GameCube card image <-> native structs).
  * See port/include/port/cardsave_pc.h for the policy. */
 #include "port/cardsave_pc.h"
+#include "port/ap_native.h"
 #include "port/bedecode.h"
 #include "manager/cardmgr.h"
+#include "party.h"
+#include "port/battlex.h" /* PORT_ITEM_TABLE_SIZE */
 
+#include <math.h>
 #include <stddef.h>
+#include <stdio.h>
 #include <string.h>
 
 extern const PortType portBE_cardsave_GlobalWork;
@@ -44,6 +49,8 @@ enum {
     GC_META_CK2 = 0x1FFC,
     GC_META_DATA_SIZE = 0x1E46
 };
+
+#define MAIL_COUNT 44 /* mail_data's letters (src/data/mail_data.c) */
 
 _Static_assert(sizeof(CardSaveSlot) == PORT_CARD_SLOT_SIZE, "CardSaveSlot must stay 0x4000 bytes");
 _Static_assert(offsetof(CardSaveSlot, version) == GC_VERSION, "CardSaveSlot trailer offset");
@@ -120,6 +127,132 @@ int portCardSlotToImage(const void* nativeSlot, uint8_t* image) {
     return ok;
 }
 
+static int itemOk(int id) {
+    return id >= 0 && id < PORT_ITEM_TABLE_SIZE;
+}
+
+/* entries of a list the game keeps by item number: one no item has is taken out, the ones after it moved up; with:
+ * a list beside it, place for place (the worn badges), or NULL */
+static int mendItems(s16* list, s16* with, int count) {
+    int i, n = 0, bad = 0;
+    for (i = 0; i < count; i++) {
+        if (with != NULL && !itemOk(with[i])) {
+            with[i] = 0;
+            bad++;
+        }
+        if (itemOk(list[i])) {
+            if (with != NULL) {
+                with[n] = with[i];
+            }
+            list[n++] = list[i];
+        }
+    }
+    bad += count - n;
+    for (i = n; i < count; i++) {
+        list[i] = 0;
+        if (with != NULL) {
+            with[i] = 0;
+        }
+    }
+    return bad;
+}
+
+/* a name of the save's (room bytes) that the game shows among its messages: ended in its room, no tags of its own */
+static int mendName(char* name, size_t room) {
+    size_t i;
+    int n = 0;
+    if (memchr(name, '\0', room) == NULL) {
+        name[room - 1] = '\0';
+        n++;
+    }
+    for (i = 0; name[i] != '\0'; i++) {
+        if (name[i] == '<' || name[i] == '>') {
+            name[i] = name[i] == '<' ? '(' : ')';
+            n++;
+        }
+    }
+    return n;
+}
+
+static int mendRange(s16* v, int lo, int hi) {
+    const int was = *v;
+    *v = (s16)(was < lo ? lo : was > hi ? hi : was);
+    return *v != was;
+}
+
+/* a map's name is a folder of the disc (m/<name>): letters, digits and '_' as the game's are; a mod's room may have
+ * others, never one that leaves the folder or ends past the name's room */
+static int mapNameOk(const char* name, size_t room) {
+    size_t i;
+    for (i = 0; i < room; i++) {
+        const unsigned char c = (unsigned char)name[i];
+        if (c == '\0') {
+            return 1;
+        }
+        if (c <= 0x20 || c >= 0x7F || strchr("/\\:%.*?\"<>|", c) != NULL) {
+            return 0;
+        }
+    }
+    return 0;
+}
+
+int portCardSlotMend(void* nativeSlot) {
+    CardSaveSlot* s = (CardSaveSlot*)nativeSlot;
+    PouchData* p = &s->data.pouch;
+    GlobalWork* g = &s->data.global;
+    BadgeShopWork* shop = &s->data.badgeShop;
+    float* at[3] = {&g->savePlayerPos.x, &g->savePlayerPos.y, &g->savePlayerPos.z};
+    int i, n = 0;
+    if (!mapNameOk(g->currentMapName, sizeof(g->currentMapName))) {
+        return -1;
+    }
+    n += mendItems(p->keyItems, NULL, MAX_KEY_ITEMS);
+    n += mendItems(p->heldItems, NULL, MAX_HELD_ITEMS);
+    n += mendItems(p->storedItems, NULL, MAX_STORED_ITEMS);
+    n += mendItems(p->badges, p->equippedBadges, MAX_BADGES);
+    for (i = 0; i < 8; i++) { /* (ranks: _party_max_hp_table's four columns, and as many moves) */
+        n += mendRange(&p->partyData[i].HPLevel, 0, 3);
+        n += mendRange(&p->partyData[i].attackLevel, 0, 3);
+        n += mendRange(&p->partyData[i].techLevel, 0, 3);
+    }
+    n += mendRange(&p->rank, 0, 3); /* (the stage: haiti_data, battle_stage_nozzle_data) */
+    for (i = 0; i < (int)sizeof(p->emailIds); i++) {
+        if (p->emailIds[i] >= MAIL_COUNT) {
+            p->emailIds[i] = 0;
+            n++;
+        }
+    }
+    for (i = 0; i < 2; i++) {
+        if (g->savePartyId[i] < -1 || g->savePartyId[i] > PARTY_MEMBER_MS_MOWZ_FOLLOWER) {
+            g->savePartyId[i] = PARTY_MEMBER_NONE;
+            n++;
+        }
+    }
+    for (i = 0; i < 5; i++) {
+        if (!itemOk(shop->bargainBadges[i])) {
+            shop->bargainBadges[i] = 0;
+            n++;
+        }
+    }
+    if (shop->bargainNum < 0 || shop->bargainNum > 5) {
+        shop->bargainNum = 0;
+        n++;
+    }
+    if (memchr(g->beroEnterName, '\0', sizeof(g->beroEnterName)) == NULL) {
+        g->beroEnterName[sizeof(g->beroEnterName) - 1] = '\0';
+        n++;
+    }
+    n += mendName(p->yoshiName, sizeof(p->yoshiName));
+    n += mendName((char*)g->playerName, sizeof(g->playerName));
+    for (i = 0; i < 3; i++) {
+        if (!isfinite(*at[i])) {
+            *at[i] = 0.0f;
+            n++;
+        }
+    }
+    return n;
+}
+
 int portCardSlotFromImage(const uint8_t* image, void* nativeSlot) {
     CardSaveSlot* s = (CardSaveSlot*)nativeSlot;
     PortDecodeCtx ctx;
@@ -156,6 +289,18 @@ int portCardSlotFromImage(const uint8_t* image, void* nativeSlot) {
 
     memcpy(s->version, image + GC_VERSION, sizeof(s->version));
     s->size = gcSize == PORT_CARD_GC_DATA_SIZE ? (int32_t)sizeof(s->data) : (int32_t)gcSize;
+    if (ok && !(s->data.flags & (CARD_SAVE_FLAG_EMPTY | CARD_SAVE_FLAG_CORRUPT))) {
+        const int mended = portCardSlotMend(s);
+        if (mended < 0) {
+            printf("[card] a save whose map has no name a map can have: not loaded\n");
+            ok = 0;
+        } else if (mended > 0) {
+            printf("[card] a save with numbers no save of the game's has: %d put right\n", mended);
+        }
+        if (mended != 0) {
+            fflush(stdout);
+        }
+    }
     if (ok) {
         s->checksum1 = byteSum((const uint8_t*)&s->data, sizeof(s->data));
         s->checksum2 = ~s->checksum1;
@@ -219,12 +364,14 @@ void (*gPortCardWillWrite)(void);
 _Static_assert(PORT_CARD_EXTRA_AT >= PORT_CARD_GC_DATA_SIZE && PORT_CARD_EXTRA_AT + PORT_CARD_EXTRA_SIZE <= GC_VERSION,
                "the block sits between the GameCube data and the slot's trailer");
 static char sExtra[4][PORT_CARD_EXTRA_SIZE];
-static int sExtraKeep[4];
+static int sExtraKeep[4]; /* (2: Continue's) */
 void (*gPortCardExtraForSave)(int slot, const char* old, int copy, char* out, int cap);
 void (*gPortCardExtraApply)(int slot, const char* text);
 void (*gPortCardExtraPlaying)(int slot, const char* text);
+void (*gPortCardExtraContinue)(int slot, const char* text);
 void (*gPortCardSlotWritten)(int slot, const uint8_t* image);
 void (*gPortCardSlotSaved)(int slot, const uint8_t* image);
+int (*gPortCardKeepGame)(int slot, const uint8_t* image);
 
 static int slotIndex(int32_t offset) {
     return (int)(((offset - (int32_t)PORT_CARD_META_SIZE) / (int32_t)PORT_CARD_SLOT_SIZE) & 7);
@@ -235,7 +382,11 @@ const char* portCardSlotExtra(int slot) {
 }
 
 int portCardSlotId(int slot, char* out, int size) {
-    const char* at = strstr(portCardSlotExtra(slot), "\nid=");
+    return portCardBlockId(portCardSlotExtra(slot), out, size);
+}
+
+int portCardBlockId(const char* block, char* out, int size) {
+    const char* at = block != NULL ? strstr(block, "\nid=") : NULL;
     int n = 0;
     if (size <= 0) {
         return 0;
@@ -281,6 +432,14 @@ void portCardExtraSave(int slot) {
     portCardSlotExtraSet(slot, out);
 }
 
+void (*gPortCardExtraSaved)(int slot);
+
+void portCardExtraSaved(int slot) {
+    if (gPortCardExtraSaved != NULL) {
+        gPortCardExtraSaved(slot);
+    }
+}
+
 void portCardExtraCopy(int from, int to) {
     char out[PORT_CARD_EXTRA_SIZE];
     if (from < 0 || from >= 4 || to < 0 || to >= 4) {
@@ -305,13 +464,23 @@ void portCardExtraKeepNext(int slot) {
     }
 }
 
+void portCardExtraContinueNext(int slot) {
+    if (slot >= 0 && slot < 4) {
+        sExtraKeep[slot] = 2;
+    }
+}
+
 void portCardExtraLoaded(int slot) {
+    portApFileChanged(1); /* (the Archipelago client: another file from here; port/include/port/ap_native.h) */
     if (slot < 0 || slot >= 4) {
         return;
     }
     if (sExtraKeep[slot]) {
+        const int keep = sExtraKeep[slot];
         sExtraKeep[slot] = 0;
-        if (gPortCardExtraPlaying != NULL) {
+        if (keep == 2 && gPortCardExtraContinue != NULL) {
+            gPortCardExtraContinue(slot, sExtra[slot]);
+        } else if (gPortCardExtraPlaying != NULL) {
             gPortCardExtraPlaying(slot, sExtra[slot]); /* (the settings as they are, the file known) */
         }
         return;

@@ -19,28 +19,22 @@ static void runPath(char* out, size_t size) {
     snprintf(out, size, "%s/pit1000_run.bin", portSettingsUserPath());
 }
 
-int pit1000SaveWrite(const Pit1000Save* s) {
+int pit1000SaveWrite(const Pit1000Save* s, const PortLentKeep* k) {
     char p[1024];
     if (portReplayPlaying()) {
         return 1;
     }
     runPath(p, sizeof(p));
-    return portFileWriteAll(p, s, sizeof(*s));
+    return portLentRunWrite(p, s, sizeof(*s), k);
 }
 
-int pit1000SaveRead(Pit1000Save* s) {
+int pit1000SaveRead(Pit1000Save* s, PortLentKeep* k) {
     char p[1024];
-    FILE* f;
-    size_t n;
+    int whole;
     runPath(p, sizeof(p));
-    f = portFopen(p, "rb");
-    if (f == NULL) {
-        return 0;
-    }
-    n = fread(s, 1, sizeof(*s), f);
-    fclose(f);
+    whole = portLentRunRead(p, s, sizeof(*s), k);
     /* (another version's or another build's layout, or cut short: not a run to continue) */
-    return n == sizeof(*s) && s->magic == PIT1000_SAVE_MAGIC && s->version == PIT1000_SAVE_VERSION &&
+    return whole && s->magic == PIT1000_SAVE_MAGIC && s->version == PIT1000_SAVE_VERSION &&
            s->size == sizeof(*s) && s->next >= 1 && s->next <= PIT1000_FLOORS && s->start >= 1 &&
            s->start <= s->next && s->deepest >= 1 && s->deepest <= PIT1000_FLOORS;
 }

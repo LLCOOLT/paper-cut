@@ -13,6 +13,7 @@
 #include "port/ap_native.h"
 #include "port/mods.h"
 #include "port/pause_forms.h"
+#include "port/rando_pool.h"
 #include "port/save_words.h"
 #include "port/side_jobs.h"
 #include "port/tr.h"
@@ -92,10 +93,16 @@ const char* speech(const char* in) {
   return o.c_str();
 }
 
+const bool sFindNames = [] {
+  ttyd_rando::setFindNames(portRandoPoolLogName);
+  return true;
+}();
+
 struct Made {
   ttyd_rando::Options o;
   bool ok = false, tried = false;
   std::map<int, int64_t> byLocation; // kTtydApLocations index -> Archipelago item
+  std::map<int, int64_t> stock;      // a shelf's stock once its find is sold (none: the disc's)
 } sMade;
 
 // The placements of the file in play (made once per seed and rules)
@@ -116,7 +123,8 @@ const Made& made() {
   }
   const ttyd_rando::Options& m = sMade.o;
   if (sMade.tried && m.seed == o.seed && m.pools == o.pools && m.goalStars == o.goalStars && m.goalShines == o.goalShines && m.pcLogic == o.pcLogic &&
-      m.logicLevel == o.logicLevel && m.tricks == o.tricks && m.extra == o.extra && m.entrances == o.entrances) {
+      m.logicLevel == o.logicLevel && m.tricks == o.tricks && m.extra == o.extra && m.entrances == o.entrances &&
+      m.finds == o.finds && m.designs == o.designs) {
     return sMade;
   }
   sMade = Made();
@@ -129,16 +137,21 @@ const Made& made() {
     return sMade;
   }
   for (const ttyd_rando::Placement& p : r.placements) sMade.byLocation[p.location] = p.item;
+  for (const auto& [index, item] : r.stock) sMade.stock[index] = item;
   // a scripted run's own placements over the seed's ($TTYD_OPEN_PLACE "GSWF=item,...", the item an Archipelago
-  // item id: a test of what one item does at a known place, e.g. "1802=77772000", the apworld's "10 Coins")
+  // item id: a test of what one item does at a known place, e.g. "1802=77772000", the apworld's "10 Coins"; "@2=..."
+  // is chapter 2's Crystal Star's place; a place without a flag, a scene's, by its id: "78780461=...")
   const char* place = portOpenTestSeed() != nullptr ? getenv("TTYD_OPEN_PLACE") : nullptr;
   while (place != nullptr && *place != '\0') {
     char* end;
-    const long flag = std::strtol(place, &end, 0);
+    const bool star = *place == '@';
+    const long flag = std::strtol(place + star, &end, 0);
     if (*end != '=') break;
     const long long item = std::strtoll(end + 1, &end, 0);
     for (int i = 0; i < int(sizeof(kTtydApLocations) / sizeof(kTtydApLocations[0])); i++) {
-      if (kTtydApLocations[i].gswType == 1 && kTtydApLocations[i].gswOffset == flag) {
+      const TtydApLocation& at = kTtydApLocations[i];
+      if (star ? at.gswType == 0 && at.vanilla == 113 + flag && !(at.flags & TTYD_AP_SHOP)
+               : (at.gswType == 1 && at.gswOffset == flag) || at.id == flag) {
         sMade.byLocation[i] = item;
         portApLog("open world: test: flag %ld's place holds %s", flag, ttyd_rando::itemName(item));
       }
@@ -220,6 +233,7 @@ void portOpenAreaLinked(const char* area) {
     const int rom = romOf(item);
     if (partnerPlace(l)) continue; // (a partner's own place is its scene's, not a word: portOpenPartnerReward)
     if (chestPlace(l)) continue;   // (a black chest's word isn't its item: portOpenChestReward)
+    const bool shopFinds = (m.o.finds & ttyd_rando::kFindShops) != 0;
     for (int t = l.first; t < l.first + l.count; t++) {
       const TtydApTarget& target = kTtydApTargets[t];
       const bool shelf = target.kind == TTYD_AP_DATA && (l.flags & TTYD_AP_SHOP); // (a shop's: its item, its price)
@@ -229,6 +243,13 @@ void portOpenAreaLinked(const char* area) {
       uint8_t* base = static_cast<uint8_t*>(portModsGameAddress(target.name, why));
       if (base == nullptr) {
         portApLog("open world: %s: %s", target.name, why.c_str());
+        continue;
+      }
+      if (shelf && shopFinds) {
+        if (target.price) continue; // (with its item)
+        portApShelfFind(area, base + target.offset, l.gswOffset, rom, ttyd_rando::freeOnShelf(item) ? 0 : portApBuyPrice(rom),
+                        m.stock.count(index) ? romOf(m.stock.at(index)) : 0);
+        written++;
         continue;
       }
       if (shelf) {
@@ -323,6 +344,113 @@ int portOpenChestReward(int curse) {
   return 0;
 }
 
+int portOpenPlaceOwn(int gswf) {
+  if (!portOpenOn()) return 1;
+  const Made& m = made();
+  if (!m.ok) return portOpenApFile() ? 0 : 1;
+  for (const auto& [index, item] : m.byLocation) {
+    const TtydApLocation& l = kTtydApLocations[index];
+    if (l.gswType == 1 && l.gswOffset == gswf) return romOf(item) == l.vanilla ? 1 : 0;
+  }
+  return 1;
+}
+
+extern "C++" {
+namespace {
+// the item at the place `is` finds, and whether Mario has it from there (open_world.h's portOpenPlaceItem)
+template <typename Is>
+int placeItem(const Is& is, int* had) {
+  *had = 0;
+  if (!portOpenOn()) return 0;
+  const Made& m = made();
+  if (!m.ok) return 0;
+  for (const auto& [index, item] : m.byLocation) {
+    if (!is(kTtydApLocations[index])) continue;
+    const int rom = romOf(item);
+    if (const int partner = ttyd_rando::partnerOf(item)) {
+      *had = portOpenPartnerIn(partner) != 0;
+      return rom;
+    }
+    int held = portOpenHeldCount(rom), elsewhere = 0;
+    if (rom == 0x07 || rom == 0x0A) held += portOpenHeldCount(rom + 1) > 0 ? 1 + (held == 0) : 0; // (Super, Ultra)
+    for (const auto& [other, what] : m.byLocation) {
+      const TtydApLocation& o = kTtydApLocations[other];
+      elsewhere += other != index && what == item && o.gswOffset != 0 &&
+                   portOpenPlaceFound(o.gswType, o.gswOffset, o.gswValue);
+    }
+    *had = held > elsewhere || ttyd_rando::poolOf(item) != ttyd_rando::kKeyItems;
+    return rom;
+  }
+  return 0;
+}
+} // namespace
+} // extern "C++"
+
+int portOpenPlaceItem(int gswf, int* had) {
+  return placeItem([gswf](const TtydApLocation& l) { return l.gswType == 1 && l.gswOffset == gswf; }, had);
+}
+
+int portOpenPlaceItemNamed(const char* place, int* had) {
+  return placeItem([place](const TtydApLocation& l) { return std::strcmp(l.name, place) == 0; }, had);
+}
+
+int portOpenPlaceUnmoved(const char* place) {
+  if (!portOpenOn() || portOpenApFile()) return 0;
+  const Made& m = made();
+  if (!m.ok) return 0;
+  for (int i = 0; i < int(sizeof(kTtydApLocations) / sizeof(kTtydApLocations[0])); i++) {
+    if (std::strcmp(kTtydApLocations[i].name, place) != 0) continue;
+    return m.byLocation.count(i) != 0 ? 0 : kTtydApLocations[i].vanilla;
+  }
+  return 0;
+}
+
+int portOpenLostPlace(int bogglySeen, int twilightSeen, int* flag) {
+  if (!portOpenOn() || portOpenApFile()) return 0;
+  const Made& m = made();
+  if (!m.ok || m.o.pcLogic >= 3 || !(m.o.entrances & ttyd_rando::kEntranceMix)) return 0;
+  static ttyd_rando::Options lostFor;
+  static std::vector<int> lost;
+  static bool known = false;
+  if (!known || lostFor.seed != m.o.seed || lostFor.pools != m.o.pools || lostFor.entrances != m.o.entrances ||
+      lostFor.pcLogic != m.o.pcLogic || lostFor.goalStars != m.o.goalStars || lostFor.logicLevel != m.o.logicLevel ||
+      lostFor.tricks != m.o.tricks || lostFor.extra != m.o.extra || lostFor.goalShines != m.o.goalShines) {
+    std::vector<ttyd_rando::Placement> placements;
+    for (const auto& [index, item] : m.byLocation) placements.push_back({index, item, true});
+    lost = ttyd_rando::lostBehindWays(m.o, placements);
+    lostFor = m.o;
+    known = true;
+    for (int i : lost) {
+      std::printf("[open] this seed counts on %s, behind a way that leads elsewhere\n", kTtydApLocations[i].name);
+    }
+    std::fflush(stdout);
+  }
+  for (int i : lost) {
+    const TtydApLocation& l = kTtydApLocations[i];
+    if (!(std::strncmp(l.name, "Boggly", 6) == 0 ? bogglySeen : twilightSeen)) continue;
+    int had = 0;
+    const int item = portOpenPlaceItemNamed(l.name, &had);
+    if (had || item == 0) continue;
+    *flag = l.gswOffset;
+    return item;
+  }
+  return 0;
+}
+
+int portOpenItemPlaceFound(int rom) {
+  if (!portOpenOn()) return 0;
+  const Made& m = made();
+  if (!m.ok) return 0;
+  for (const auto& [index, item] : m.byLocation) {
+    const TtydApLocation& l = kTtydApLocations[index];
+    if (ttyd_rando::partnerOf(item) == 0 && romOf(item) == rom && l.gswOffset != 0 &&
+        portOpenPlaceFound(l.gswType, l.gswOffset, l.gswValue)) {
+      return 1;
+    }
+  }
+  return 0;
+}
+
 int portOpenCoinsAt(int gswf) {
   if (!portOpenOn() || gswf < 0) return 1;
   const Made& m = made();
@@ -355,8 +483,45 @@ const char* portOpenText(const char* english) { return portTr(english); }
 
 const char* portOpenSpeech(const char* text) { return speech(text); }
 
+long long portOpenPlacedAt(int location) {
+  const Made& m = made();
+  const auto it = m.byLocation.find(location);
+  return it != m.byLocation.end() ? it->second : -1;
+}
+
+int portOpenFindPlaced(int rom) {
+  const Made& m = made();
+  for (const auto& [index, item] : m.byLocation) {
+    if (ttyd_rando::findGameItem(item) == rom) return 1;
+  }
+  return 0;
+}
+
+int portOpenDazzleItem(int n) {
+  const Made& m = made();
+  for (const auto& [index, item] : m.byLocation) {
+    const TtydApLocation& l = kTtydApLocations[index];
+    if (l.gswType == 0 && l.gswOffset == 1726 && l.gswValue == n + 1) return romOf(item);
+  }
+  return 0;
+}
+
+int portOpenStarPlaceItem(int chapter) {
+  if (!portOpenOn() || chapter < 1 || chapter > 7) return 0;
+  const Made& m = made();
+  const int own = 113 + chapter; // (ITEM_DIAMOND_STAR on)
+  for (const auto& [index, item] : m.byLocation) {
+    const TtydApLocation& l = kTtydApLocations[index];
+    if (l.vanilla != own || l.gswType != 0 || (l.flags & TTYD_AP_SHOP)) continue;
+    const int rom = romOf(item);
+    return rom == own ? 0 : rom;
+  }
+  return 0;
+}
+
 const char* portOpenMsg(const char* tag) {
   if (tag == nullptr) return nullptr;
+  if (const char* find = portRandoPoolMsg(tag)) return find;
   if (std::strcmp(tag, "pc_open_partner_item") == 0) return portTrGame("A partner who joins Mario's party.");
   // the TTYD apworld's own 10 Coins (its item 0x53: open_world_pc.c's prepareTokens)
   if (std::strcmp(tag, "pc_ap_ten_coins") == 0) return portTrGame("10 Coins");
@@ -400,6 +565,35 @@ const char* portOpenMsg(const char* tag) {
   if (std::strcmp(tag, "pc_open_trip_moon") == 0) {
     return speech(portTrGame("Once you're up there, there's no way back down until the job's done.<p>Get "
                              "everything you'll need first,<p>then come see me!<k>"));
+  }
+  // tou_04 and tou_06's locks: a Storage Key from elsewhere, before the ranks' scenes (portEvtOpenStorageKeyEarly)
+  if (std::strcmp(tag, "pc_open_storage") == 0) {
+    return speech(portTrGame("The key fits, but this door isn't meant to open yet.<p>Win more matches first!<k>"));
+  }
+  // jin_08's lock, opened while the hall's north door still needs a Steeple Key (portOpenLockKeepsKey)
+  if (std::strcmp(tag, "pc_open_steeple_key") == 0) {
+    return speech(portTrGame("The door is open, and Mario still has the key.<p>The locked door in the main hall "
+                             "needs one first!<k>"));
+  }
+  // jin_04, before Doopliss's first battle: what frees Mario after it isn't in hand (portEvtOpenNamelessReady)
+  if (std::strcmp(tag, "pc_open_doopliss") == 0) {
+    return speech(portTrGame("You have a bad feeling about this...<p>Something you'll need after this fight isn't "
+                             "with you yet!<k>"));
+  }
+  if (std::strcmp(tag, "pc_open_doopliss_ask") == 0) {
+    static char sAsk[256];
+    std::snprintf(sAsk, sizeof(sAsk), "%s<o>", portTrGame("Go on anyway?"));
+    return sAsk;
+  }
+  if (std::strcmp(tag, "pc_open_doopliss_select") == 0) {
+    static char sSelect[256];
+    std::snprintf(sSelect, sizeof(sSelect), "<select 0 1 220 70>\n%s\n%s", portTrGame("Turn back"),
+                  portTrGame("Keep going"));
+    return sSelect;
+  }
+  // tou_04's guard 4 at Grubba's office in an Archipelago play (port/include/port/ap_story_gates.h)
+  if (std::strcmp(tag, "pc_ap_office") == 0) {
+    return speech(portTrGame("Mr. Grubba's in his office. Go right on in.<k>"));
   }
   // jin_08's Letter "p" chest before Vivian's scene (its evt_open_wait)
   if (std::strcmp(tag, "pc_open_letter_p") == 0) {

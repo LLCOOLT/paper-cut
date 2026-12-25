@@ -11,6 +11,7 @@
  * In the spot's room, a hammer swing, a Spin Jump or a Spring Jump landing on it digs up the week's prize: coins at
  * once and an item that hops out of the ground. Near the spot a notice says the X is close. Once a week. */
 #include "port/b2_adventure.h"
+#include "port/open_world.h"
 #include "port/side_jobs.h"
 #include "side_jobs_int.h"
 #include "port/achievements.h"
@@ -27,6 +28,7 @@
 #include "evt/evt_cmd.h"
 #include "evt/evt_msg.h"
 #include "evt/evt_story.h"
+#include "port/haven_rivals.h"
 #include "manager/evtmgr.h"
 #include "manager/evtmgr_cmd.h"
 #include "manager/fontmgr.h"
@@ -56,19 +58,19 @@ typedef struct Spot {
 
 /* off the wanted posters' bounties' places (wanted_posters_aurora.c: their t), so a dig never starts a fight */
 static const Spot kSpots[] = {
-    {"hei", "hei_03", "w_bero", "e_bero", 0.3f, STORY_STG1_END_TO_STAGE_2},
-    {"hei", "hei_04", "w_bero", "e_bero", 0.65f, STORY_STG1_END_TO_STAGE_2},
-    {"hei", "hei_05", "w_bero", "e_bero", 0.4f, STORY_STG1_END_TO_STAGE_2},
-    {"win", "win_00", "w_bero", "e_bero", 0.75f, STORY_STG2_END_TO_GLITZVILLE},
-    {"win", "win_04", "w_bero", "e_bero", 0.35f, STORY_STG2_END_TO_GLITZVILLE},
-    {"mri", "mri_08", "e_bero", "w_bero", 0.65f, STORY_STG2_END_TO_GLITZVILLE},
-    {"gra", "gra_00", "e_bero", "w_bero", 0.25f, STORY_STG4_END_OFF_TO_THE_KEYS},
-    {"gra", "gra_00", "e_bero", "w_bero", 0.75f, STORY_STG4_END_OFF_TO_THE_KEYS},
-    {"dou", "dou_00", "e_bero", "w_bero", 0.3f, STORY_STG5_END_THE_TRAIN_LEAVES},
-    {"muj", "muj_05", "e_bero", "w_bero", 0.75f, STORY_STG5_END_THE_TRAIN_LEAVES},
-    {"muj", "muj_03", "e_bero", "w_bero", 0.3f, STORY_STG5_END_THE_TRAIN_LEAVES},
-    {"las", "las_00", "w_bero", "e_bero", 0.6f, STORY_STG8_END_AFTER_THE_BATTLE},
-    {"las", "las_04", "w_bero", "e_bero", 0.3f, STORY_STG8_END_AFTER_THE_BATTLE},
+    {"hei", "hei_03", "w_bero", "e_bero", 0.3f, PORT_HAVEN_AFTER_CH1},
+    {"hei", "hei_04", "w_bero", "e_bero", 0.65f, PORT_HAVEN_AFTER_CH1},
+    {"hei", "hei_05", "w_bero", "e_bero", 0.4f, PORT_HAVEN_AFTER_CH1},
+    {"win", "win_00", "w_bero", "e_bero", 0.75f, PORT_HAVEN_AFTER_CH2},
+    {"win", "win_04", "w_bero", "e_bero", 0.35f, PORT_HAVEN_AFTER_CH2},
+    {"mri", "mri_08", "e_bero", "w_bero", 0.65f, PORT_HAVEN_AFTER_CH2},
+    {"gra", "gra_00", "e_bero", "w_bero", 0.25f, PORT_HAVEN_AFTER_CH4},
+    {"gra", "gra_00", "e_bero", "w_bero", 0.75f, PORT_HAVEN_AFTER_CH4},
+    {"dou", "dou_00", "e_bero", "w_bero", 0.3f, PORT_HAVEN_AFTER_CH5},
+    {"muj", "muj_05", "e_bero", "w_bero", 0.75f, PORT_HAVEN_AFTER_CH5},
+    {"muj", "muj_03", "e_bero", "w_bero", 0.3f, PORT_HAVEN_AFTER_CH5},
+    {"las", "las_00", "w_bero", "e_bero", 0.6f, PORT_HAVEN_AFTER_CH8},
+    {"las", "las_04", "w_bero", "e_bero", 0.3f, PORT_HAVEN_AFTER_CH8},
 };
 #define SPOTS ((int)(sizeof(kSpots) / sizeof(kSpots[0])))
 
@@ -94,14 +96,13 @@ static unsigned mix(unsigned v) {
 
 /* this week's spot for this file (-1: none it can reach yet) */
 static int weekSpot(void) {
-    const int story = swByteGet(0);
     int reach[SPOTS], n = 0, i;
     const char* forced = getenv("TTYD_TREASURE_SPOT"); /* (tests: this spot, in reach or not) */
     if (forced != NULL && forced[0] != '\0' && atoi(forced) >= 0 && atoi(forced) < SPOTS) {
         return atoi(forced);
     }
     for (i = 0; i < SPOTS; i++) {
-        if (story >= kSpots[i].story) {
+        if (portStoryReached(kSpots[i].story)) {
             reach[n++] = i;
         }
     }
@@ -274,6 +275,14 @@ static void dig(void) {
     printf("[treasure] week %d: dug up in %s (%d coins, item %d)\n", sjWeek(), gp->currentMapName, coins, item);
     fflush(stdout);
     sSpotHere = -1;
+}
+
+int portTreasureSpotsOpen(void) {
+    int i, n = 0;
+    for (i = 0; i < SPOTS; i++) {
+        n += portStoryReached(kSpots[i].story);
+    }
+    return n;
 }
 
 void portTreasureMapsFrame(void) {

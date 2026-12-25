@@ -109,8 +109,15 @@ void portModeQueue(int mode, int loadout);
  * Mario back where the mode started (the modes' maps have no way out). */
 void portModeStop(void);
 /* Why no mode may start now, or NULL (every mode's start asks it: another mode lending, inside a house the
- * game shows on walking in, a stretch of the story fast travel refuses, someone following Mario). English. */
+ * game shows on walking in, a stretch of the story fast travel refuses, someone following Mario, Peach's or
+ * Bowser's part, a scene that has Mario). English. */
 const char* portModeStartRefusal(void);
+/* 1 while Mario isn't the player's to move (a scene, a talk, Peach's or Bowser's part): a start that was asked for
+ * waits for it to be over. Every mode's frame asks it before it takes its start. */
+int portModeStartWaits(void);
+/* portModeStartRefusal's last part alone (a scene has Mario, or it is Peach's or Bowser's part), for the visits that
+ * ask the rest themselves (the trophy room, the screening room) */
+const char* portModeSceneRefusal(void);
 /* Each frame: the run's state (a run ends at a Game Over or the title). */
 const PortModeStatus* portModeStatus(void);
 /* The endless Glitz Pit is there once the story's Glitz Pit is done. */

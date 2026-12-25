@@ -1,6 +1,8 @@
 /* Area maps (port/include/port/area_maps.h): the rooms a save file has been
  * in and the exits it has taken, kept beside the memory cards as the
  * achievements are, and an area's map built from the generated tables. */
+#include "port/open_world.h"
+#include "port/file_in_play.h"
 #include "port/place_names.h"
 #include "port/file_pc.h"
 #include "port/statesync.h"
@@ -19,6 +21,9 @@
 #include "port/record_file.h"
 #include "port/replay.h"
 #include "port/area_maps.h"
+#include "port/remake_maps.h"
+#include "port/story_line.h"
+#include "port/directors_cut.h"
 #include "port/companion.h"
 #include "port/gameplus.h"
 #include "port/practice.h"
@@ -92,7 +97,7 @@ static void writeRecord(const char* path) {
             fprintf(f, "w %s %s\n", portAreaRooms[portAreaExits[i].room].map, portAreaExits[i].hit);
         }
     }
-    portRecordWriteClose(f, path, 0); /* (with its backup: port/record_file.h) */
+    portRecordWriteClose(f, path, 1); /* (with its backup, not synced: it is written as the game plays, port/record_file.h) */
 }
 
 static void save(void) {
@@ -172,7 +177,7 @@ void portAreaMapsFileLoaded(void) {
     snprintf(sPath, sizeof(sPath), "%s/AreaMaps/%s/file%d.txt", portPracticeUserDir(), PORT_GAME_ID,
              (int)gp->lastSlot + 1);
     snprintf(sFile, sizeof(sFile), portTr("File %d (%s)"), (int)gp->lastSlot + 1, sName);
-    if (swByteGet(GSW_STORY_PROGRESS) == 0) {
+    if (portFileNewGame()) {
         /* a new game in the file (story 0: the file select's new game, as the speedrun timer's):
            its map starts again, whatever the file's last game had seen under the same name; that one set aside */
         portRecordSetAside(sPath, "area maps");
@@ -185,6 +190,9 @@ void portAreaMapsFileLoaded(void) {
        travel forgot places, a player's report, 0.6.0 Android) */
     /* (either one whatever the name in it, and read from its backup if damaged: port/record_file.h) */
     f = latest ? NULL : portRecordOpen(saved, sName, "area maps", NULL, 0);
+    /* (the whole record is this one from here on: it may be of a new game begun in this file and never saved, which
+       Continue would have taken for this file's) */
+    sDirty = f != NULL;
     if (f == NULL) {
         /* (a record from before the saved copies: the file's whole record) */
         f = portRecordOpen(sPath, sName, "area maps", NULL, 0);
@@ -258,10 +266,10 @@ static void readAreaNames(void) {
 const char* portAreaName(const char* area) {
     int i;
     {
-        /* the remake's name ("remake_place_names", port/include/port/place_names.h), translated (UTF-8) */
+        /* the remake's name ("remake_place_names", port/include/port/place_names.h; UTF-8) */
         const char* remake = portPlaceNameRemakeArea(area);
         if (remake != NULL) {
-            return portTr(remake);
+            return remake;
         }
     }
     for (i = 0; area != NULL && i < AREAS_MAX && i < portAreaCount(); i++) {
@@ -272,13 +280,25 @@ const char* portAreaName(const char* area) {
     return NULL;
 }
 
+/* the room an exit leads to: the table's, or where the remake's pipe room has it now (port/remake_maps.h) */
+static const char* exitTo(const PortAreaExit* e, int* toRoom) {
+    const char* to = portRemakePipeLeads(portAreaRooms[e->room].map, e->hit);
+    if (to != NULL) {
+        *toRoom = roomIndex(to);
+        return to;
+    }
+    *toRoom = e->toRoom >= 0 ? e->toRoom : roomIndex(e->to);
+    return e->to;
+}
+
 /* Mario went from room a to room b: every exit between them taken, both ways
  * (mine: as Mario himself). */
 static void walked(int a, int b, int mine) {
     int i;
     for (i = 0; i < portAreaExitCount && i < EXITS_MAX; i++) {
         const PortAreaExit* e = &portAreaExits[i];
-        const int to = e->toRoom >= 0 ? e->toRoom : roomIndex(e->to);
+        int to;
+        (void)exitTo(e, &to);
         if ((e->room == a && to == b) || (e->room == b && to == a)) {
             if (!sTaken[i] || (mine && !sMineWay[i])) {
                 sTaken[i] = 1;
@@ -295,17 +315,20 @@ int portAreaRoomFind(const char* map) {
 
 /* The part letter the game would load now for a room whose maps have one (the Excess Express's cars: rsh_00_a,
  * _b and _c are its morning, afternoon and night). On the train, the part Mario is in: its car doors keep it.
- * In chapter 6, the story's own: the event table's (src/event.c) latest row in the area at or before the story
- * value (rsh_04_b for Sylvia, rsh_02_c for the End of Day 2). After it (rels/rsh/src/rsh.c's _prolog: the
+ * In chapter 6, the story's own hour, the same for every car (portStoryLineCar: by the room's own latest row, a trip at
+ * Riverside Station went to the morning's rsh_01_a, whose south door is Poshley Heights'). After it (rels/rsh/src/rsh.c's _prolog: the
  * second-visit scripts), the part the last ride left in GSWF_RSH_REVISIT_VARIANT_A/B/C, which every car's init
  * script sets. 'a' otherwise. */
 static char roomPart(const char* room) {
-    const int s = swStoryPeek();
+    const int s = portOpenOn() ? portOpenStoryNow(6) : swStoryPeek(); /* (open world: chapter 6's own) */
     int stage, i, best = -1;
     char part = 'a';
     if (gp != NULL && strncmp(gp->currentMapName, room, 4) == 0 && strlen(gp->currentMapName) == 8 &&
         gp->currentMapName[6] == '_') {
         return gp->currentMapName[7];
+    }
+    if (strncmp(room, "rsh_", 4) == 0 && portStoryLineCar(s) != 0) {
+        return portStoryLineCar(s);
     }
     if (strncmp(room, "rsh_", 4) == 0 && s >= STORY_STG6_54_WELCOME_BACK) {
         return swGet(GSWF_RSH_REVISIT_VARIANT_C) ? 'c' : swGet(GSWF_RSH_REVISIT_VARIANT_B) ? 'b' : 'a';
@@ -404,7 +427,7 @@ void portAreaMapsFrame(void) {
     static unsigned int sTick;
     static int sTestRecord;
     int r;
-    if (gp == NULL || seqGetSeq() != SEQ_GAME || pouchGetPtr() == NULL) {
+    if (gp == NULL || seqGetSeq() != SEQ_GAME || !portFileInPlay() || pouchGetPtr() == NULL) {
         return;
     }
     if (portStateSyncCopyHeld()) {
@@ -494,11 +517,21 @@ const char* portAreaMapsFile(void) {
     return sPath[0] != '\0' ? sFile : "";
 }
 
+/* a room the maps and the counts have: every one but Director's Cut's sewer rooms while it is off (nothing leads
+   there then, so "every room" would stay out of reach) and none of them has been seen */
+static int roomShown(int i) {
+    return i < 0 || i >= portAreaRoomCount || i >= ROOMS_MAX || sVisited[i] || !hostRoom(portAreaRooms[i].map) ||
+           portDirectorsCut();
+}
+
 int portAreaMapsVisited(int* total) {
     int i, n = 0;
-    *total = portAreaRoomCount;
+    *total = 0;
     for (i = 0; i < portAreaRoomCount && i < ROOMS_MAX; i++) {
-        n += sVisited[i];
+        if (roomShown(i)) {
+            (*total)++;
+            n += sVisited[i];
+        }
     }
     return n;
 }
@@ -520,7 +553,7 @@ int portAreaMapBuild(const char* area, PortAreaView* out) {
     for (i = 0; i < portAreaRoomCount && i < ROOMS_MAX; i++) {
         const PortAreaRoom* r = &portAreaRooms[i];
         index[i] = -1;
-        if (strcmp(r->area, out->area) != 0 || out->roomCount >= PORT_AREA_VIEW_ROOMS) {
+        if (strcmp(r->area, out->area) != 0 || out->roomCount >= PORT_AREA_VIEW_ROOMS || !roomShown(i)) {
             continue;
         }
         {
@@ -547,10 +580,11 @@ int portAreaMapBuild(const char* area, PortAreaView* out) {
     for (i = 0; i < portAreaExitCount && i < EXITS_MAX && out->linkCount < PORT_AREA_VIEW_LINKS; i++) {
         const PortAreaExit* e = &portAreaExits[i];
         const int a = e->room < ROOMS_MAX ? index[e->room] : -1;
-        const int toRoom = e->toRoom >= 0 ? e->toRoom : roomIndex(e->to);
+        int toRoom;
+        const char* to = exitTo(e, &toRoom);
         int b, k, dup = -1;
-        if (a < 0) {
-            continue;
+        if (a < 0 || (toRoom >= 0 && !roomShown(toRoom)) || portRemakePipeGone(portAreaRooms[e->room].map, e->hit)) {
+            continue; /* (and a way into a room not shown: tik_06's pipe with Director's Cut off) */
         }
         if (!sTaken[i]) {
             out->rooms[a].waysUntaken++;
@@ -566,7 +600,7 @@ int portAreaMapBuild(const char* area, PortAreaView* out) {
                 dup = k;
                 break;
             }
-            if (b < 0 && l->b < 0 && l->a == a && strncmp(l->to, e->to, 6) == 0) {
+            if (b < 0 && l->b < 0 && l->a == a && strncmp(l->to, to, 6) == 0) {
                 dup = k;
                 break;
             }
@@ -581,7 +615,22 @@ int portAreaMapBuild(const char* area, PortAreaView* out) {
             l->b = b;
             l->dir = e->dir;
             l->taken = sTaken[i];
-            snprintf(l->to, sizeof(l->to), "%.6s", e->to);
+            snprintf(l->to, sizeof(l->to), "%.6s", to);
+        }
+    }
+    {
+        /* the remake's pipe room's own pipes, the open ones (port/remake_maps.h): each to another area */
+        const char *from, *to;
+        for (i = 0; out->linkCount < PORT_AREA_VIEW_LINKS && portRemakePipeLink(i, &from, &to); i++) {
+            const int a = roomIndex(from), b = roomIndex(to);
+            if (a >= 0 && index[a] >= 0) {
+                PortAreaViewLink* l = &out->links[out->linkCount++];
+                l->a = index[a];
+                l->b = -1;
+                l->dir = 0;
+                l->taken = b >= 0 && sVisited[a] && sVisited[b];
+                snprintf(l->to, sizeof(l->to), "%.6s", to);
+            }
         }
     }
     return 1;

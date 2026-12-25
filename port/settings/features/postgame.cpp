@@ -314,12 +314,13 @@ void playbillHud(const PortTowerInfo& in) {
       std::snprintf(line, sizeof(line), portTr("Par %s"), clock(in.parMs).c_str());
       portModeHudRow(kindsLine(in).c_str(), PORT_MODE_HUD_TITLE, line, PORT_MODE_HUD_DIM, PORT_MODE_HUD_NORMAL);
       if (in.teach && in.kindCount > 0) {
-        portModeHudRow(portTr(portTowerKindHint(in.kinds[0])), PORT_MODE_HUD_GOLD, nullptr, 0, PORT_MODE_HUD_SMALL);
+        // (portTrGame: its {R} drawn as the game's button picture; portTr's page icons came out "?" here)
+        portModeHudRow(portTrGame(portTowerKindHint(in.kinds[0])), PORT_MODE_HUD_GOLD, nullptr, 0, PORT_MODE_HUD_SMALL);
       }
     }
   } else if (in.bumpAge < 150 && in.bumpKind != 0 && !in.battle) {
     // stopped or caught: the obstacle's hint again
-    portModeHudRow(portTr(portTowerKindHint(in.bumpKind)), PORT_MODE_HUD_GOLD, nullptr, 0, PORT_MODE_HUD_SMALL);
+    portModeHudRow(portTrGame(portTowerKindHint(in.bumpKind)), PORT_MODE_HUD_GOLD, nullptr, 0, PORT_MODE_HUD_SMALL);
   }
   portModeHudBar((float)(in.floor - 1) / (float)PORT_TOWER_FLOORS, 0, PORT_TOWER_ACTS);
   if (in.lastDeltaFloor != 0 && in.floorFrames < 300) {

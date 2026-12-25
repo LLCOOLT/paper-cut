@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
+#include "port/port_text.h"
 #include "port/ap_native.h"
 #include "port/area_maps.h"
 #include "port/fast_travel.h"
@@ -19,6 +20,7 @@
 #include "port/toggles.h"
 #include "port/menu_tap.h"
 #include "port/platform.h"
+#include "port/remake_maps.h"
 #include "port/replay.h"
 #include "port/screening.h"
 #include "port/special_places.h"
@@ -31,11 +33,13 @@
 #include "evt/evt_badgeshop.h"
 #include "evt/evt_bero.h"
 #include "evt/evt_cmd.h"
+#include "evt/evt_door.h"
 #include "evt/evt_story.h"
 #include "evt/evt_yuugijou.h"
 #include "manager/evtmgr.h"
 #include "manager/evtmgr_cmd.h"
 #include "party.h"
+#include "pmario_sound.h"
 #include <dolphin/pad.h>
 #include "mario/mario.h"
 #include "mario/mario_party.h"
@@ -190,6 +194,7 @@ static struct {
     f32 dir;
     char map[16];
     char bero[32];
+    int indoors; /* in a house shown on walking in (portTripIndoors): back by the way in, not at pos */
 } sSnap;
 static unsigned sSum; /* wordsSum() when the visit began (gsw0, gswf, gsw) */
 
@@ -301,6 +306,33 @@ static int placeOf(const char* map) {
     return -1;
 }
 
+int portTripIndoors(void) {
+    /* (Keelhaul Key's shop and inn open by a script of the room's own, which sets no sound flag: the door shown) */
+    return (psndGetFlag() & PSND_FLAG_MUTE_DOOR_SFX) != 0 || portStateSyncDoorInside() != 0 || portDoorWalking();
+}
+
+/* the way Mario came in, else (none: a load, a warp) the room's first */
+static const char* wayBackIn(int plain) {
+    int room, way;
+    if (gp == NULL) {
+        return "";
+    }
+    room = portAreaRoomFind(gp->currentMapName);
+    if (gp->beroEnterName[0] != '\0' && !portRemakeHouseLeft() &&
+        (!plain || portTravelPlainWay(room, gp->beroEnterName) ||
+         strncmp(gp->beroEnterName, PORT_RM_PIPE_PREFIX, sizeof(PORT_RM_PIPE_PREFIX) - 1) == 0)) {
+        return gp->beroEnterName;
+    }
+    way = portTravelFirstWay(room);
+    return way >= 0 ? portAreaExits[way].hit : "";
+}
+
+const char* portTripWayIn(void) {
+    /* (he stays where it leads: never the Pianta Parlor's minigame pipe, which comes up shut in the parlor's back room
+       except from a minigame, nor a scene's name) */
+    return wayBackIn(1);
+}
+
 static void snapTake(void) {
     MarioWork* mp = marioGetPtr();
     PartyEntry* party;
@@ -317,13 +349,8 @@ static void snapTake(void) {
     sSnap.pos = mp->position;
     sSnap.dir = mp->displayDirection;
     snprintf(sSnap.map, sizeof(sSnap.map), "%s", gp->currentMapName);
-    /* back by the way Mario came in (the room's first way in when he came by none: a load, a warp) */
-    if (gp->beroEnterName[0] != '\0') {
-        snprintf(sSnap.bero, sizeof(sSnap.bero), "%s", gp->beroEnterName);
-    } else {
-        const int way = portTravelFirstWay(portAreaRoomFind(gp->currentMapName));
-        snprintf(sSnap.bero, sizeof(sSnap.bero), "%s", way >= 0 ? portAreaExits[way].hit : "");
-    }
+    sSnap.indoors = portTripIndoors();
+    snprintf(sSnap.bero, sizeof(sSnap.bero), "%s", sSnap.indoors ? portTripWayIn() : wayBackIn(0));
     sSum = wordsSum();
     sPickCount = 0;
     sRested = 0;
@@ -374,6 +401,9 @@ static void stageOn(int place) {
     }
     if (p->stage != STAGE_NOW) {
         swByteSet(GSW_STORY_PROGRESS, p->stage);
+    } else if (sOpenLifted && swByteGet(GSW_STORY_PROGRESS) < p->seen) {
+        /* (the story left is Rogueport's own, which can be far behind the place's chapter: as just seen, then) */
+        swByteSet(GSW_STORY_PROGRESS, p->seen);
     }
     for (k = 0; k < FLAGS; k++) {
         if (p->set[k] > 0) {
@@ -420,7 +450,7 @@ static int listed(int i) {
 }
 
 int portSpecialSeen(int i) {
-    return i >= 0 && i < PLACES && listed(i) && gp != NULL && swByteGet(GSW_STORY_PROGRESS) >= kPlaces[i].seen;
+    return i >= 0 && i < PLACES && listed(i) && gp != NULL && portStoryReached(kPlaces[i].seen);
 }
 
 int portSpecialVisiting(void) {
@@ -638,7 +668,9 @@ static void spotFrame(void) {
     if (!fieldFree()) {
         return;
     }
-    if (sSpotBack && strcmp(gp->currentMapName, sSnap.map) == 0) {
+    if (sSpotBack && sSnap.indoors && !portTripIndoors() && strcmp(gp->currentMapName, sSnap.map) == 0) {
+        printf("[special] back in %s by %s: the house he was in is shut\n", sSnap.map, sSnap.bero);
+    } else if (sSpotBack && strcmp(gp->currentMapName, sSnap.map) == 0) {
         PartyEntry* party;
         mp->position = sSnap.pos;
         mp->displayDirection = sSnap.dir;
@@ -917,13 +949,13 @@ int portEvtMoonCannonText(struct EventEntry* event, int isFirstCall) {
     const int which = (int)evtGetValue(event, event->args[0]) != 0;
     (void)isFirstCall;
     if (which == 0) {
-        snprintf(sText[0], sizeof(sText[0]), "%s<o>", portTrGame("Shall we fire you to the Moon again?"));
+        snprintf(sText[0], sizeof(sText[0]), "%s\n<o>", portTrGame("Shall we fire you\nto the Moon again?"));
     } else {
         /* (two rows, as the game's own yes/no lists) */
         snprintf(sText[1], sizeof(sText[1]), "<select 0 1 220 70>\n%s\n%s", portTrGame("Fire away!"),
                  portTrGame("Not now"));
     }
-    evtSetValue(event, event->args[1], (EvtWord)sText[which]);
+    evtSetValue(event, event->args[1], (EvtWord)portTextOwn(sText[which]));
     return EVT_RETURN_DONE;
 }
 
@@ -949,12 +981,12 @@ int portEvtBunkText(struct EventEntry* event, int isFirstCall) {
     const int which = (int)evtGetValue(event, event->args[0]) != 0;
     (void)isFirstCall;
     if (which == 0) {
-        snprintf(sText[0], sizeof(sText[0]), "%s<o>", portTrGame("Take a rest on the top bunk?"));
+        snprintf(sText[0], sizeof(sText[0]), "%s\n<o>", portTrGame("Take a rest on the top bunk?"));
     } else {
         snprintf(sText[1], sizeof(sText[1]), "<select 0 1 220 70>\n%s\n%s", portTrGame("Rest"),
                  portTrGame("Not now"));
     }
-    evtSetValue(event, event->args[1], (EvtWord)sText[which]);
+    evtSetValue(event, event->args[1], (EvtWord)portTextOwn(sText[which]));
     return EVT_RETURN_DONE;
 }
 

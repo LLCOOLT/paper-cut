@@ -23,6 +23,7 @@
 #include <string.h>
 
 #include "port/express_dusk.h"
+#include "port/open_world.h"
 #include "port/replay.h"
 #include "port/settings.h"
 #include "port/statesync.h"
@@ -38,7 +39,7 @@ void portExpressDuskMapChange(char* map, const char* bero) {
     if (map == NULL || bero == NULL || strcmp(map, "rsh_02_a") != 0 || strcmp(bero, "nidome_start") != 0) {
         return;
     }
-    if (swByteGet(GSW_STORY_PROGRESS) < STORY_STG6_57_A_MAIL_FROM_PEACH || !portExpressDuskOn()) {
+    if (!portStoryReached(STORY_STG6_57_A_MAIL_FROM_PEACH) || !portExpressDuskOn()) {
         return;
     }
     strcpy(map, "rsh_02_b");

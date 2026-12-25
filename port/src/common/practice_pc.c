@@ -2,6 +2,14 @@
  * the timer and its splits, LiveSplit's commands, frame advance and the RNG.
  * Off until a setting says otherwise; nothing here changes what the game does
  * except the RNG seeding the player asks for. */
+#ifdef TTYD_BACKEND_AURORA
+#include "port/album.h"
+#include "port/scrapbook.h"
+#include "port/seals.h"
+#endif
+#include "port/bg_write.h"
+#include "port/gameplus.h"
+#include "port/file_in_play.h"
 #include "port/file_pc.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -16,6 +24,7 @@
 #include "port/practice.h"
 int portPracticeCanEdit(void); /* port/include/port/practice_tools.h (whose stat names are stats.h's too) */
 #include "port/stats.h"
+#include "port/tlog_ledger.h"
 #include "port/costume.h"
 #include "port/area_maps.h"
 #include "port/sound_guide.h"
@@ -480,14 +489,31 @@ int portPracticeFileLoads(void) {
     return sFileLoads;
 }
 
+void portFileRecordsFlush(void) {
+    portStatsSave();
+    portTlogCountsFlush();
+#ifdef TTYD_BACKEND_AURORA
+    portAlbumFlush();
+    portScrapbookFlush();
+    portSealsFlush();
+#endif
+    portBgFlush(); /* (the writer thread's, port/bg_write.h) */
+}
+
 void portPracticeFileLoaded(void) {
     sFileLoads++;
+    portFileRecordsFlush(); /* (the file before's, before its slot's may change hands) */
+    portStateSyncHostWorldGone("a file loaded"); /* (a co-op guest's: the host's world no longer in memory; before the
+                                                    file's records are asked for, which that world hasn't) */
+    portFileInPlayLoaded();
+    portGameplus2FileLoaded(); /* the loadouts, tracks heard and the like, read again (gameplus2_pc.c) */
     sTainted = 0; /* its achievements, without the practice tools' changes */
     portGlitzMatchPendingDrop(); /* (a match booked with no guard coming: port/resume.h) */
-    portStateSyncHostWorldGone("a file loaded"); /* (a co-op guest's: the host's world no longer in memory) */
     portAchievementsFileLoaded();
     portStickersFileLoaded(); /* its stickers (sticker_pc.c) */
     portStatsFileLoaded(); /* its lifetime stats (port/include/port/stats.h) */
+    portTlogCountsFileLoaded(); /* the Tattle Log's defeat counts (port/include/port/tlog_ledger.h) */
+    portShopLedgerFileLoaded(); /* and where things are sold (the same) */
     portAreaMapsFileLoaded(); /* the area maps' rooms seen (port/include/port/area_maps.h) */
     portPm64FoodFileLoaded(); /* the Paper Mario dishes it has cooked (pm64_food_pc.c) */
     portSpmPixlFileLoaded();  /* a save from before the Pixls were won from bosses keeps those it had (spm.h) */
@@ -508,6 +534,7 @@ void portPracticeFrame(void) {
     const int story = gp != NULL ? swByteGet(GSW_STORY_PROGRESS) : 0;
     int loading;
     portPracticeDeclare();
+    portFileInPlayFrame(); /* (before a file select's load just below) */
     if (seq == SEQ_TITLE || seq == SEQ_LOGO) {
         portStateSyncHostWorldGone("the title");
     }

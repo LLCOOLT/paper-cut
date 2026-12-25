@@ -24,6 +24,7 @@
  * and sends ShowNet on the quiz's channel (PORT_PARTY_QUIZ); its size tells it from the old quiz's state
  * (quiz_aurora.c, kept to show an older host's quiz). The field stands still while it is up. */
 #include "port/achievements.h"
+#include "port/luigi_challenge.h"
 #include "port/menu_tap.h"
 #include "port/party.h"
 #include "port/platform.h"
@@ -757,7 +758,7 @@ static int make(QDesc* q, int kind) {
             return 0;
         }
         q->subject = (short)id;
-        numbers(q, itemDataTable[id].bp_cost, 0, 1);
+        numbers(q, portBadgeRealCost(id), 0, 1);
         return 1;
     case QK_DEAREST: {
         int least[4], most[4], best = 0, n = 0, tries;
@@ -953,8 +954,8 @@ static int make(QDesc* q, int kind) {
         if (a == 0 || b == 0 || a == b || strcmp(itemName(a), itemName(b)) == 0) {
             return 0;
         }
-        va = badge ? itemDataTable[a].bp_cost : itemDataTable[a].hp_restored;
-        vb = badge ? itemDataTable[b].bp_cost : itemDataTable[b].hp_restored;
+        va = badge ? portBadgeRealCost(a) : itemDataTable[a].hp_restored;
+        vb = badge ? portBadgeRealCost(b) : itemDataTable[b].hp_restored;
         if (va == vb) {
             return 0; /* (neither more: not a fair true or false) */
         }
@@ -1253,7 +1254,15 @@ static int netCheck(ShowNet* n) {
     }
     n->joined &= 0xFu;
     n->underdog &= 0xFu;
-    if (n->q.kind >= QK_COUNT || n->q.shape > SH_DIAL || n->q.count > 4 || n->q.right < 0 || n->q.right > 3) {
+    if (n->q.kind >= QK_COUNT || n->q.shape > SH_DIAL || n->q.count > 4 || n->q.right < 0 || n->q.right > 3 ||
+        (n->q.kind == QK_TATTLE && (n->q.subject <= 0 || n->q.subject >= PORT_PARTY_UNITS))) {
+        /* (a Tattle's subject indexes the game's own table: the others are looked up with their own checks) */
+        static int sWarned;
+        if (!sWarned) {
+            sWarned = 1;
+            printf("[quiz] a question from the host this game can't show: left out\n");
+            fflush(stdout);
+        }
         memset(&n->q, 0, sizeof(n->q));
         n->q.kind = QK_HP;
         n->q.subject = 0;
@@ -1262,7 +1271,11 @@ static int netCheck(ShowNet* n) {
         if (n->q.order[k] < 0 || n->q.order[k] > 3) {
             n->q.order[k] = 0;
         }
+        if (n->q.kind == QK_ORDER_PALS && (n->q.opt[k] < 0 || n->q.opt[k] > 7)) {
+            n->q.opt[k] = 0;
+        }
     }
+    n->winner = n->winner < -1 || n->winner > PLAYERS ? -1 : n->winner;
     for (p = 0; p < PLAYERS; p++) {
         if (n->pick[p] < -1 || n->pick[p] > 3) {
             n->pick[p] = -1;
@@ -1952,11 +1965,49 @@ static void lobbyFrame(void) {
 static void disp(CameraId camId, void* param);
 
 static void guestFrame(void);
+static int sOfHost; /* the show up is the host's (this game a guest) */
+static unsigned sHeldAt; /* the link to the host dropped then and is being made again: its show held; 0 no */
+static int sCut;    /* sLeft because the link ended: a show in its lobby is another one, shown */
+
+/* a guest whose link to the host ended with the host's show up: it is gone with the host. This game took it on as its
+   own else, player 1 of a show with nobody in it, the field held and a win of it counted */
+static void hostGone(void) {
+    void portCoopNotice(const char* english);
+    const int left = portStateSyncPhase() == PORT_SYNC_OFF; /* (this player left the room: nothing to tell them) */
+    sOfHost = 0;
+    sLeft = sCut = 1; /* (its states coming again once the link is back: not shown until that show is over) */
+    if (S.state == Z_OFF) {
+        return;
+    }
+    S.state = Z_OFF;
+    S.joined = 0;
+    S.winner = -1;
+    levelOff();
+    music();
+    sResultsShown = 0;
+    sResultsAct = 0;
+    if (!left) {
+        portCoopNotice("The host is gone: the quiz is over.");
+    }
+    printf("[quiz] the host's show is gone with the link: over\n");
+    fflush(stdout);
+}
 
 void portQuizShowFrame(void) {
     if (portStateSyncPartyRole() == 2) {
+        sHeldAt = 0;
         guestFrame();
+        sOfHost = S.state != Z_OFF;
         return;
+    }
+    if (sOfHost) {
+        const unsigned now = (unsigned)SDL_GetTicks() | 1u;
+        sHeldAt = sHeldAt == 0 ? now : sHeldAt;
+        if (portStateSyncPhase() == PORT_SYNC_WAITING && now - sHeldAt < 10000u) {
+            return; /* (a short drop: the show goes on once the link is back) */
+        }
+        sHeldAt = 0;
+        hostGone();
     }
     readPresses();
     hostLeft();
@@ -2055,11 +2106,11 @@ static void guestFrame(void) {
     if (portStateSyncPartyStateGet(PORT_PARTY_QUIZ, &n, sizeof(n), &version) == (int)sizeof(n) && version != sSeen) {
         sSeen = version;
         if (netCheck(&n)) {
-            if (sLeft) {
-                if (n.state == Z_OFF) {
-                    sLeft = 0;
-                }
-            } else {
+            if (sLeft && (n.state == Z_OFF || (sCut && n.state == Z_LOBBY))) {
+                sLeft = sCut = 0;
+                S.state = Z_OFF; /* (the show left is over; this state is taken as any) */
+            }
+            if (!sLeft) {
                 if (n.number != S.number && n.state == Z_ASK) {
                     psndSFXOn("SFX_QUIZ_START1");
                 }
@@ -2101,6 +2152,8 @@ static void guestFrame(void) {
     }
     if (sResultsAct == PORT_RESULTS_RETRY) {
         sResultsAct = 0; /* (back to the show: the host's next one shows here) */
+    } else if (sResultsAct != 0 && S.state == Z_OFF) {
+        sResultsAct = 0; /* (the host closed the show first: nothing left to leave, and its next one shows here) */
     } else if (sResultsAct != 0) { /* the guest's Leave on the results screen */
         sResultsAct = 0;
         portStateSyncPartyLeave(PORT_PARTY_QUIZ);

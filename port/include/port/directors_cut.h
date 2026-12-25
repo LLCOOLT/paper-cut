@@ -60,9 +60,13 @@ typedef struct PortDirectorsCutEnemy {
  * be NULL). */
 void portDirectorsCutRel(const char* rel, const PortDirectorsCutSelect* selects,
                          const PortDirectorsCutEnemy* enemies);
-/* The remake's map changes' new ambushes (port/remake_maps.h, "remake_ambushes"):
- * field enemies given and added the same way, while that setting is on. */
+/* Paper Cut's own ambushes (port/remake_maps.h, "remake_ambushes"): field enemies given and added the same way,
+ * while that setting is at The remake's and more (the remake's own two: port/src/common/remake_ambush_pc.c). */
 void portRemakeAmbushRel(const char* rel, const PortDirectorsCutEnemy* ambushes);
+/* The partner field trials' foes (port/field_trials.h): a field enemy a trial needs that the story has taken out of
+ * its room (Petal Meadows' Bald Clefts stand on hei_03's pillars only before the gate opens), added the same way
+ * while a trial with a target in that room runs (portFieldTrialRoomWanted). */
+void portFieldTrialFoesRel(const char* rel, const PortDirectorsCutEnemy* foes);
 /* npcSetupBattleInfo: the list to choose from (the restored one, or select) */
 void* portDirectorsCutSelect(void* select);
 /* setupDataBase (src/database.c), before reading the map's setup file

@@ -4,7 +4,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include "port/area_maps.h"
+#include "port/remake_maps.h"
 #include "port/fast_travel.h"
+#include "port/fast_travel_story.h" /* (the story's steps on the walk home: GitHub #149) */
 #include "port/gameplus.h"
 #include "port/open_world.h"
 #include "port/platform.h"
@@ -14,6 +16,7 @@
 #include "port/rules.h"
 #include "port/special_places.h"
 #include "port/statesync.h"
+#include "port/story_line.h"
 #include "countdown.h" /* (countDownGetStatus: no trip while a countdown runs) */
 #include "data/mapdata.h"
 #include "driver/seqdrv.h"
@@ -135,7 +138,8 @@ static int storyOpen(int s) {
  *   - Twilight Town, the trail and the steeple: walked freely while Doopliss has Mario's name, but usu_00's pipe
  *     to the sewers, the only way out, pushes him back from STORY_STG4_10_DOOPLISS_BATTLE to
  *     STORY_STG4_15_02_BACK_TO_NORMAL (usu_00.c bero_oshimodo). So fast travel goes anywhere among the three then
- *     (the town to the steeple and back, the trail skipped), and not out of them (keptNearTwilight).
+ *     (the town to the steeple and back, the trail skipped), and not out of them (keptNearTwilight), but in an
+ *     open-world file from STORY_STG4_11_SUPERBOMBBOMB_LOST on, where the pipe lets him out too (open_world.h).
  * A follower (the Mini-Yoshi egg, Flavio, Punio, Professor Frankly, a Trouble's client) comes along on any trip,
  * in the randomizer, the open world and the story alike (GitHub #123), and arrives behind Mario as through a door:
  * the trip is the door's own map change (seqSetSeq(SEQ_MAP_CHANGE), evt_bero.c), whose entrance puts back both of
@@ -169,7 +173,7 @@ static int sameLocation(int room) {
 
 /* Doopliss has Mario's name and Mario is in Twilight Town, its trail or the steeple (usu_00's pipe pushes back) */
 static int keptNearTwilight(int s) {
-    return s >= STORY_STG4_10_DOOPLISS_BATTLE && s < STORY_STG4_15_02_BACK_TO_NORMAL && gp != NULL &&
+    return !portOpenNamelessMayLeave() && s >= STORY_STG4_10_DOOPLISS_BATTLE && s < STORY_STG4_15_02_BACK_TO_NORMAL && gp != NULL &&
            strncmp(location(gp->currentAreaName), "usu", 3) == 0;
 }
 
@@ -269,6 +273,7 @@ static int innerWay(int exit) {
 /* never arrived through: a vehicle's way, or (with the story rules on) a scene's or a pipe within the room */
 static int neverWay(int exit) {
     return listedWay(exit, kVehicleWays, (int)(sizeof(kVehicleWays) / sizeof(kVehicleWays[0]))) ||
+           portRemakePipeGone(portAreaRooms[portAreaExits[exit].room].map, portAreaExits[exit].hit) ||
            (rulesOn() && (listedWay(exit, kSceneWays, (int)(sizeof(kSceneWays) / sizeof(kSceneWays[0]))) ||
                           innerWay(exit)));
 }
@@ -288,11 +293,20 @@ int portTravelFirstWay(int room) {
     return firstWay(room);
 }
 
+int portTravelPlainWay(int room, const char* hit) {
+    int i;
+    for (i = 0; room >= 0 && i < portAreaExitCount; i++) {
+        if (portAreaExits[i].room == room && portAreaExits[i].hit != NULL && strcmp(portAreaExits[i].hit, hit) == 0) {
+            return !neverWay(i);
+        }
+    }
+    return 0;
+}
+
 static int seeded(int room) {
-    const int s = story();
     int i;
     for (i = 0; i < (int)(sizeof(kSeeds) / sizeof(kSeeds[0])); i++) {
-        if (s >= kSeeds[i].story && strcmp(portAreaRooms[room].map, kSeeds[i].map) == 0) {
+        if (portStoryReached(kSeeds[i].story) && strcmp(portAreaRooms[room].map, kSeeds[i].map) == 0) {
             return 1;
         }
     }
@@ -340,11 +354,13 @@ static int follower(void) {
     return portCoopStoryFollowerId() >= 0;
 }
 
+static int sWayHome; /* the trip asked for is the way back an open-world file always has */
+
 const char* portTravelDepartRefusal(void) {
     const MarioWork* mp = marioGetPtr();
     const int s = story();
     int room;
-    if (!portTravelOn()) {
+    if (!portTravelOn() && !sWayHome) {
         return "Fast travel is off (Settings, Helpers).";
     }
     if (gp == NULL || pouchGetPtr() == NULL || mp == NULL || seqGetSeq() != SEQ_GAME) {
@@ -356,7 +372,7 @@ const char* portTravelDepartRefusal(void) {
     if (portStateSyncCoopGuest()) {
         return "Playing together: the host travels, and everyone comes along.";
     }
-    if (portStateSyncOn() && !portStateSyncCoopOn() && !portStateSyncAllTravel()) {
+    if (portStateSyncOn() && !portStateSyncCoopOn() && !portStateSyncAllTravel() && !sWayHome) {
         /* (playing together the host's trip takes everyone along, as a door does: its own setting is enough) */
         return "Online: every player must turn fast travel on.";
     }
@@ -373,7 +389,7 @@ const char* portTravelDepartRefusal(void) {
     if (rulesOn() && countDownGetStatus() == 0) {
         return kTimer; /* (a countdown counting: the bomb's would go along and run out away from the tree) */
     }
-    return NULL;
+    return portTravelStoryHeld(); /* (a door no trip stands in for: port/include/port/fast_travel_story.h) */
 }
 
 const char* portTravelStoryKeeps(void) {
@@ -400,11 +416,11 @@ const char* portTravelStoryKeeps(void) {
 }
 
 int portTravelStoryLets(const char* map) {
-    const int s = story();
     const int room = map != NULL ? portAreaRoomFind(map) : -1;
     int i;
     for (i = 0; room >= 0 && i < STORY_ROWS; i++) {
-        if (rowMatches(i, room) && (s < kStory[i].arriveFrom || s >= kStory[i].arriveTo)) {
+        if (rowMatches(i, room) &&
+            (!portStoryReached(kStory[i].arriveFrom) || portStoryReached(kStory[i].arriveTo))) {
             return 0;
         }
     }
@@ -435,6 +451,9 @@ const char* portTravelArriveRefusal(int room) {
         if (strcmp(portAreaRooms[room].map, kShutRooms[i].map) == 0 && s >= kShutRooms[i].from && s < kShutRooms[i].to) {
             return kShut;
         }
+    }
+    if (rulesOn() && portTravelStoryArriveRefusal(room) != NULL) {
+        return portTravelStoryArriveRefusal(room); /* (a story scene waits in Mario's room: fast_travel_story.h) */
     }
     for (i = 0; i < portAreaExitCount && !ways; i++) {
         ways = portAreaExits[i].room == room && portTravelWayKnown(i);
@@ -498,7 +517,7 @@ const char* portTravelRide(int room) {
 /* the ride on its way: the room asked for beyond it (the chain's map and way), which ride it is (RIDE_*, 0 none),
    and the frames waited and settled */
 static char sChainMap[16], sChainHit[32];
-static int sChain, sChainWait, sChainSettle;
+static int sRideOn, sChainWait, sChainSettle;
 
 /* the game's departure, as evt_train (gor_04, pik_00) leaves the flags */
 static void rideLeaves(int kind) {
@@ -524,7 +543,7 @@ void portCoopNotice(const char* english); /* second_player_pc.c: a notice over t
 static char sMap[16], sHit[32];
 static int sAsked;
 
-const char* portTravelRequest(int exit) {
+static const char* request(int exit) {
     const char* why = portTravelDepartRefusal();
     if (why == NULL) {
         why = exit >= 0 && exit < portAreaExitCount ? portTravelArriveRefusal(portAreaExits[exit].room)
@@ -550,6 +569,37 @@ const char* portTravelRequest(int exit) {
     printf("[travel] asked: %s %s\n", sMap, sHit);
     fflush(stdout);
     return NULL;
+}
+
+const char* portTravelRequest(int exit) {
+    sWayHome = 0;
+    return request(exit);
+}
+
+const char* portTravelHomeRequest(void) {
+    const int room = portAreaRoomFind("gor_01");
+    const char* why;
+    sWayHome = portOpenWayHome();
+    why = room >= 0 ? request(firstWay(room)) : "Mario hasn't been here yet.";
+    if (why != NULL) {
+        sWayHome = 0;
+    }
+    return why;
+}
+
+/* $TTYD_TRAVEL_HOME=<frames> (tests without the menu): the way home asked for once, that long after the field is free */
+static int fieldFree(void);
+static void homeTestFrame(void) {
+    static int left = -1;
+    if (left < 0) {
+        const char* v = getenv("TTYD_TRAVEL_HOME");
+        left = v != NULL ? atoi(v) : 0;
+    }
+    if (left > 0 && fieldFree() && --left == 0) {
+        const char* why = portTravelHomeRequest();
+        printf("[travel] home: %s%s\n", why != NULL ? "refused: " : "asked", why != NULL ? why : " (gor_01)");
+        fflush(stdout);
+    }
 }
 
 static void sweepFrame(void);
@@ -610,20 +660,20 @@ static int fieldFree(void);
    asked for by a map change of the game's, as a door of the station would. */
 static void chainFrame(void) {
     const char* car;
-    if (sChain == RIDE_NONE) {
+    if (sRideOn == RIDE_NONE) {
         return;
     }
     if ((seqGetSeq() != SEQ_GAME && seqGetSeq() != SEQ_BATTLE && seqGetSeq() != SEQ_MAP_CHANGE) || ++sChainWait > 12000) {
         printf("[travel] ride: dropped before it arrived\n"); /* (the title, a Game Over; or never came) */
         fflush(stdout);
-        sChain = sChainWait = sChainSettle = 0;
+        sRideOn = sChainWait = sChainSettle = 0;
         return;
     }
-    car = sChain == RIDE_OUT ? "rsh_02" : "gor_04";
+    car = sRideOn == RIDE_OUT ? "rsh_02" : "gor_04";
     /* (Poshley: the car's own words set GSWF_TRAIN_ARRIVED_POSHLEY once Mario has stepped off; Rogueport's flag waits
         for his first step on the platform, so there his controls, back with the attendant at his post, are the cue) */
     if (!fieldFree() || gp == NULL || strncmp(gp->currentMapName, car, strlen(car)) != 0 ||
-        (sChain == RIDE_OUT && !swGet(GSWF_TRAIN_ARRIVED_POSHLEY))) {
+        (sRideOn == RIDE_OUT && !swGet(GSWF_TRAIN_ARRIVED_POSHLEY))) {
         sChainSettle = 0;
         return;
     }
@@ -635,14 +685,60 @@ static void chainFrame(void) {
     fflush(stdout);
     snprintf(sMap, sizeof(sMap), "%s", sChainMap);
     snprintf(sHit, sizeof(sHit), "%s", sChainHit);
-    sChain = sChainWait = sChainSettle = 0;
+    sRideOn = sChainWait = sChainSettle = 0;
+    portTravelStoryLeaving(sMap);
     marioStSystemLevel(0);
     sArrive = 1;
     seqSetSeq(SEQ_MAP_CHANGE, sMap, sHit);
 }
 
+/* --- the story's steps on the way (port/include/port/fast_travel_story.h, GitHub #149): the room asked for beyond
+ * the stop (sStopMap, sStopHit), and the frames waited and settled. Once the stop's scene has moved the story on and
+ * Mario (himself, not Bowser in an interlude) has his controls for half a second, the trip is asked again to the room
+ * beyond, through all of the trip's checks again (the next step's stop, the train, a refusal said on screen); a scene
+ * that doesn't start within five seconds of his controls ends the trip there, saying why (fast_travel_story.h). */
+static char sStopMap[16], sStopHit[32];
+static int sStop, sStopWait, sStopSettle;
+
+static void stopFrame(void) {
+    const MarioWork* mp = marioGetPtr();
+    int moved;
+    if (!sStop) {
+        return;
+    }
+    if ((seqGetSeq() != SEQ_GAME && seqGetSeq() != SEQ_BATTLE && seqGetSeq() != SEQ_MAP_CHANGE) || ++sStopWait > 108000) {
+        printf("[travel] story stop: dropped before it was over\n"); /* (the title, a Game Over) */
+        fflush(stdout);
+        sStop = sStopWait = sStopSettle = 0;
+        return;
+    }
+    if (!fieldFree() || gp == NULL || mp == NULL || mp->characterId != 0 || sArrive != 0) {
+        sStopSettle = 0;
+        return;
+    }
+    moved = story() != portTravelStoryStopWaits();
+    if (++sStopSettle < (moved ? 30 : 300)) {
+        return;
+    }
+    if (!moved) {
+        /* (the scene waits for Mario to walk to its spot: the trip ends here, saying so, as a trip from here would) */
+        printf("[travel] story stop: no scene yet in %s (story %d), the trip to %s ends here\n", gp->currentMapName,
+               story(), sStopMap);
+        fflush(stdout);
+        sStop = sStopWait = sStopSettle = 0;
+        portCoopNotice(portTravelStoryWalkOn());
+        return;
+    }
+    printf("[travel] story stop: over (story %d, %s), on to %s %s\n", story(), gp->currentMapName, sStopMap, sStopHit);
+    fflush(stdout);
+    snprintf(sMap, sizeof(sMap), "%s", sStopMap);
+    snprintf(sHit, sizeof(sHit), "%s", sStopHit);
+    sStop = sStopWait = sStopSettle = 0;
+    sAsked = 1;
+}
+
 int portTravelPending(void) {
-    return sAsked || sChain != RIDE_NONE;
+    return sAsked || sRideOn != RIDE_NONE || sStop;
 }
 
 void portTravelFrame(void) {
@@ -650,6 +746,10 @@ void portTravelFrame(void) {
     portSpecialFrame(); /* (the special places' trips: port/special_places.h) */
     arriveFrame();
     chainFrame();
+    stopFrame();
+    portTravelStoryTestFrame();
+    portStoryLineFrame(); /* (out of a one-way stretch: asked back, port/story_line.h) */
+    homeTestFrame();
     if (!sAsked) {
         return;
     }
@@ -672,18 +772,32 @@ void portTravelFrame(void) {
             printf("[travel] dropped: %s\n", why);
             fflush(stdout);
             portCoopNotice(why); /* (a string literal: the refusals' own; asked for, so said on screen) */
+            sWayHome = 0;
             return;
+        }
+    }
+    sWayHome = 0;
+    sStop = sStopWait = sStopSettle = 0;
+    {
+        /* the story's step on the way, first (the note above stopFrame) */
+        char stopMap[16], stopHit[32];
+        if (portTravelStoryStop(sMap, stopMap, (int)sizeof(stopMap), stopHit, (int)sizeof(stopHit))) {
+            snprintf(sStopMap, sizeof(sStopMap), "%s", sMap);
+            snprintf(sStopHit, sizeof(sStopHit), "%s", sHit);
+            snprintf(sMap, sizeof(sMap), "%s", stopMap);
+            snprintf(sHit, sizeof(sHit), "%s", stopHit);
+            sStop = 1;
         }
     }
     {
         /* the Excess Express: to or from Poshley Heights, the game's own ride (the note above rideKind) */
-        const int ride = rideKind(sMap);
-        sChain = sChainWait = sChainSettle = 0;
+        const int ride = sStop ? RIDE_NONE : rideKind(sMap);
+        sRideOn = sChainWait = sChainSettle = 0;
         if (ride != RIDE_NONE) {
             const int home = ride == RIDE_BACK && strcmp(sMap, "gor_04") == 0; /* (the station itself: no further) */
             snprintf(sChainMap, sizeof(sChainMap), "%s", sMap);
             snprintf(sChainHit, sizeof(sChainHit), "%s", ride == RIDE_OUT && strcmp(sMap, "pik_00") == 0 ? "n_bero" : sHit);
-            sChain = home ? RIDE_NONE : ride;
+            sRideOn = home ? RIDE_NONE : ride;
             rideLeaves(ride);
             snprintf(sMap, sizeof(sMap), "%s", ride == RIDE_OUT ? "pik_00" : "gor_04");
             snprintf(sHit, sizeof(sHit), "%s", ride == RIDE_OUT ? "resha" : "resha_return");
@@ -692,6 +806,7 @@ void portTravelFrame(void) {
     }
     printf("[travel] trip: %s %s\n", sMap, sHit);
     fflush(stdout);
+    portTravelStoryLeaving(sMap); /* (what the walk's way out would have set: fast_travel_story.h) */
     portAreaMapsJumped();
     portSpecialLeaving(); /* (from a special place: this trip, not the way back) */
     marioStSystemLevel(0); /* (a port warp: no raised system level carried into the next room) */
@@ -699,7 +814,7 @@ void portTravelFrame(void) {
     sGuest = follower() && partyGetPtr(marioGetExtraPartyId()) != NULL
                  ? (int)partyGetPtr(marioGetExtraPartyId())->currentMemberId : -1;
     sArrive = boatRoom(sMap) || sBoatLeft || sGuest >= 0 ? 1 : 0;
-    seqSetSeq(SEQ_MAP_CHANGE, sMap, sHit);
+    seqSetSeq(SEQ_MAP_CHANGE, sMap, sHit[0] != '\0' ? sHit : NULL); /* (a scene map's stop: no way, as its ride) */
 }
 
 /* --- $TTYD_TRAVEL_SWEEP: from where the game starts, every room asked for in turn (every room
@@ -1020,7 +1135,7 @@ static void sweepFrame(void) {
         return;
     }
     if (sWait > 0) { /* a trip on its way */
-        if (sAsked || sChain != RIDE_NONE || !fieldFree()) { /* (a ride on its way too: the train's scenes) */
+        if (sAsked || sRideOn != RIDE_NONE || !fieldFree()) { /* (a ride on its way too: the train's scenes) */
             sSettle = 0;
             if (seqGetSeq() == SEQ_BATTLE) {
                 sFought = 1;

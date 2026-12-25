@@ -1,5 +1,6 @@
 /* Field studies at Professor Frankly's (port/include/port/field_study.h): the Tattle Log's missing foes, each met
  * on a stage of its own area, from the area's own battle table. */
+#include "port/mode_holds.h"
 #include "port/field_study.h"
 #include "port/labs.h"
 #include "port/achievements.h"
@@ -11,6 +12,7 @@
 #include "port/mods.h"
 #include "port/postgame_extra.h"
 #include "port/replay.h"
+#include "port/save_words.h"
 #include "port/settings.h"
 #include "port/statesync.h"
 #include "battle/battle_monosiri.h"
@@ -330,7 +332,12 @@ USER_FUNC(evt_fs_offer) {
     int others, n;
     (void)isFirstCall;
     evtSetValue(event, event->args[0], 0);
-    if (!allowed() || portAchievementCounter(THESIS_KEY) > 0) {
+    if (swGet(PORT_GSWF_THESIS_GIVEN_FIRST)) {
+        portAchievementCounterMax(THESIS_KEY, 1); /* (given while achievements didn't count: the plaque now) */
+    } else if (portAchievementCounter(THESIS_KEY) > 0) {
+        swSet(PORT_GSWF_THESIS_GIVEN_FIRST); /* (a file from before the flag, whose only mark was the counter) */
+    }
+    if (!allowed() || swGet(PORT_GSWF_THESIS_GIVEN_FIRST)) {
         return EVT_RETURN_DONE;
     }
     n = missing(&sOfferFirst, &sOfferStage, &others);
@@ -341,6 +348,7 @@ USER_FUNC(evt_fs_offer) {
         got = pouchGetItem(THESIS_BADGE);
         if (got) {
             /* (no room for the badge: the thesis is offered again at the next talk, so the badge isn't lost) */
+            swSet(PORT_GSWF_THESIS_GIVEN_FIRST);
             portAchievementCounterAdd(THESIS_KEY, 1);
         }
         snprintf(text, sizeof(text), "%s<p>", portPgTr("Remarkable, Mario! Every foe a field study could show you is in "
@@ -418,6 +426,12 @@ void portFieldStudyInit(void) {
     for (i = 0; i < STAGES; i++) {
         portModsAddHostMap(kStages[i].map, fs_map_init, kStages[i].files);
     }
+}
+
+void portFieldStudyFileGone(void) {
+    sStage = -1;
+    sReturning = 0;
+    sAsk = 0;
 }
 
 void portFieldStudyFrame(void) {

@@ -2,6 +2,8 @@
  * for the device in the user folder's playbill.txt (never the save files). The Box Office (the Start menu's
  * form, port/settings/features/playbill.cpp) reads and spends through these calls; the modes earn through
  * portModeReward. One lock: the settings page's thread and the game's both ask. */
+#include "port/open_world.h"
+#include "port/file_in_play.h"
 #include "port/playbill.h"
 #include "port/achievements.h"
 #include "port/badge_builder.h"
@@ -1089,7 +1091,7 @@ int portUnlockGrant(const char* id) {
 /* the save file loaded now, as the gifts know it ("" none) */
 static void fileKey(char* out, size_t size) {
     out[0] = '\0';
-    if (gp == NULL || gp->lastSlot < 0 || gp->lastSlot > 3 || pouchGetPtr() == NULL) {
+    if (!portFileInPlay() || gp->lastSlot < 0 || gp->lastSlot > 3 || pouchGetPtr() == NULL) {
         return;
     }
     snprintf(out, size, "%s:%d:%.16s", PORT_GAME_ID, (int)gp->lastSlot, (const char*)gp->playerName);
@@ -1220,10 +1222,10 @@ void portPlaybillStoryFrame(void) {
     static const int kEnds[] = {STORY_STG2_00_BOGGLY_WOODS, STORY_STG5_00_LOGBOOK, STORY_STG8_END_AFTER_THE_BATTLE};
     static const char* const kGoal[] = {"ch1", "ch4", "end"};
     static const int kRank[] = {1, 3, 5}; /* (the Door opened: the adventure's Superstar) */
-    static int sPrev = -1;
+    static int sPrev = -1; /* the ends past, a bit each, -1 not read yet */
     static int sLoads = -1;
-    int story, i;
-    if (seqGetSeq() != SEQ_GAME || pouchGetPtr() == NULL) {
+    int past = 0, i;
+    if (seqGetSeq() != SEQ_GAME || pouchGetPtr() == NULL || !portFileInPlay()) {
         sPrev = -1;
         return;
     }
@@ -1231,16 +1233,18 @@ void portPlaybillStoryFrame(void) {
         sLoads = portPracticeFileLoads();
         sPrev = -1;
     }
-    story = swStoryPeek();
-    if (sPrev >= 0 && story > sPrev && !portStateSyncOn()) {
+    for (i = 0; i < (int)(sizeof(kEnds) / sizeof(kEnds[0])); i++) {
+        past |= portStoryPast(kEnds[i]) ? 1 << i : 0; /* (not the room's story: an open world's goes up by a door) */
+    }
+    if (sPrev >= 0 && !portStateSyncOn()) {
         for (i = 0; i < (int)(sizeof(kEnds) / sizeof(kEnds[0])); i++) {
-            if (sPrev < kEnds[i] && story >= kEnds[i]) {
+            if (past & ~sPrev & (1 << i)) {
                 portModeGoal(PB_STORY, kGoal[i]);
                 portModeRank(PB_STORY, kRank[i]);
             }
         }
     }
-    sPrev = story;
+    sPrev = past;
 }
 
 /* --- the game side's hooks (common code that can't call the Playbill: headless has none) --------------- */

@@ -26,21 +26,24 @@ constexpr Toggle kRemakeData[] = {
     {"Remake: Sweet Treat", "Sweet Treat drops 2 Poison Mushrooms (was 3).", "rules_sweet_treat",
      "remake sweet treat poison mushroom special"},
     {"Remake: Mystery", "Mystery picks from a better pool: no Dried Shroom, more attack items, and stronger ones "
-                        "after the fourth Crystal Star.",
+                        "after the fourth Crystal Star. With the remake linked, the items are its own.",
      "rules_mystery_box", "remake mystery box item pool roulette"},
     {"Remake: lottery prizes", "The lottery's top prize is Lucky Day and the second Power Plus (swapped).",
      "rules_lottery", "remake lottery prize lucky day power plus"},
-    {"Remake: Pit shop", "Charlieton in the Pit of 100 Trials also sells Ultra Shrooms and Jammin' Jelly.",
+    {"Remake: Pit shop", "Charlieton in the Pit of 100 Trials also sells Ultra Shrooms and Jammin' Jelly. With "
+                         "a linked remake, his goods and prices are the remake's.",
      "rules_pit_shop", "remake charlieton pit 100 trials shop ultra shroom jammin jelly"},
     {"Remake: Trouble rewards", "A Trouble that pays 20 coins pays 30.", "rules_trouble_coins",
      "remake trouble center reward coins"},
-    {"Remake: boss coins", "Bosses pay coins: 50 in chapters 1 and 2, 100 in 3 to 5, 200 after (Bonetail 999).",
-     "rules_boss_coins", "remake boss coins reward"},
+    {"Remake: boss coins", "Bosses and every fight in the Pit of 100 Trials pay a bounty of coins. With the remake "
+                           "linked, the amounts are its own.",
+     "rules_boss_coins", "remake boss coins reward bounty pit 100 trials"},
     {"Remake: keep coins when fleeing", "Running away from a battle drops no coins.", "rules_flee_coins",
      "remake flee run away escape coins lose"},
     {"Remake: hazards pierce", "Stage hazards (fire jets, falling scenery, fog and the like) ignore defense.",
      "rules_hazard_pierce", "remake stage hazard defense pierce"},
-    {"Remake: deep sleep", "A hit wakes a sleeping enemy or ally 20 % of the time (was 50 %).",
+    {"Remake: deep sleep", "Mario's and a partner's attacks never wake a sleeping enemy, and a charged attacker's "
+                           "always do. Other hits mostly wake it less often, by the kind of hit.",
      "rules_deep_sleep", "remake sleep wake hit chance"},
     // the remake's enemy rules
     {"Remake: Bob-omb blasts", "A Bob-omb that blows up, on its own or in a chain, gives no Star Points (knocked "
@@ -48,8 +51,8 @@ constexpr Toggle kRemakeData[] = {
      "rules_bomb_no_sp", "remake bob-omb bomb chain explode star points exp"},
     {"Remake: Buzzies resist blasts", "Buzzy Beetles, Spike Tops and their kin are immune to explosions.",
      "rules_buzzy_blast", "remake buzzy beetle spike top explosion bobbery immune"},
-    {"Remake: Flower Fuzzies", "Flower Fuzzies go for Mario's FP only, never the partner.", "rules_flower_fuzzy",
-     "remake flower fuzzy fp drain target"},
+    {"Remake: Flower Fuzzies", "Flower Fuzzies drain Mario's FP only, never the partner. Their magic still hits both.",
+     "rules_flower_fuzzy", "remake flower fuzzy fp drain target"},
     {"Remake: Bandit loot", "What a Bandit stole comes back to Mario when it runs off or the battle ends.",
      "rules_bandit_returns", "remake bandit steal item coins return"},
     {"Remake: First Strike on spiders", "Piders and Arantulas are easier to hit first in the field.",
@@ -67,18 +70,50 @@ constexpr Toggle kRemakeData[] = {
      "rules_audience_pause", "remake audience throw menu input pause wait"},
     {"Remake: wait for Star Power", "The enemies' turn starts only once the Star Power sparkles reach the gauge.",
      "rules_sp_fill_wait", "remake star power sp gauge fill enemy turn wait"},
-    {"Remake: Doopliss", "Running away from Doopliss is easier, and in his chapter 4 fight he holds a Life Shroom.",
+    {"Remake: Doopliss", "Run Away starts with a full gauge in the fight where Doopliss can't be hurt. In his "
+                         "second fight he gets up again until Vivian has joined Mario.",
      "rules_doopliss", "remake doopliss run away flee escape life shroom revive"},
     {"Remake: Doopliss's surprise attack", "In the Twilight Trail shed, Doopliss's surprise attack takes 1 HP from "
                                            "Mario before the fight.",
      "rules_doopliss_shed", "remake doopliss shed twilight trail surprise attack damage"},
-    {"Remake: Glitz Pit conditions", "The Iron Adonises' match always asks for a partner's FP move, Rawk Hawk's has "
-                                     "no condition, and the first cake in the locker room gives no Star Power.",
+    {"Remake: Glitz Pit conditions", "The Iron Adonises ask for a partner's move in the minor league only, Rawk "
+                                     "Hawk's match has no condition, the last conditions don't come back soon, and "
+                                     "the first cake in the locker room gives no Star Power.",
      "rules_glitz_conditions", "remake glitz pit grubba condition iron adonis armored harriers rawk hawk cake"},
     {"Remake: stagehands", "When an enemy's quake would hit a partner who can't move (asleep, stopped, frozen or "
                            "flipped), a stagehand carries them off-stage until Mario's next turn.",
      "rules_tremor_stagehand", "remake stagehand quake earthquake partner asleep flipped carry"},
 };
+
+// 0.7.1's: declared here, their rules in rules_pc.c, battle_*.c and tou.c
+constexpr Toggle kRemake071[] = {
+    {"Remake: Glitz Pit pay", "A Glitz Pit match pays by the team Mario beat, with a bonus for keeping to its condition.",
+     "rules_glitz_pay", "remake glitz pit arena match prize coins bonus condition"},
+    {"Remake: mercy for a hurt Mario", "When he is low on HP, the audience throws Mario more hearts and less that "
+                                       "hurts, and the stage's jets and falling scenery spare him more often.",
+     "rules_hurt_mercy", "remake audience hearts low hp danger peril stage hazard mercy"},
+    {"Remake: audience gifts", "The audience throws something less often, but better things.",
+     "rules_audience_gifts", "remake audience throw item gift mushroom rocks"},
+    {"Remake: status turns", "Poison from an enemy, sleep from a Dayzee or Bonetail and the stop from X-Yux's rings "
+                             "last fewer turns.",
+     "rules_status_turns", "remake poison sleep stop turns status dayzee bonetail x-yux"},
+    {"Remake: running again", "Each battle run away from makes the next one harder to leave, up to a limit. A failed "
+                              "try makes it easier again, and a battle won clears it.",
+     "rules_run_streak", "remake run away flee escape streak gauge harder"},
+    {"Remake: no Glitz Pit confusion", "In a Glitz Pit match with a condition, Mario and his partner can't be confused.",
+     "rules_glitz_clear_head", "remake glitz pit confused confusion status immune"},
+    {"Remake: Merlee at level 99", "At level 99, Merlee's charm no longer picks the extra Star Points.",
+     "rules_merlee_99", "remake merlee charm curse star points level 99"},
+    {"Remake: enemy levels", "Works only with the remake linked: some strong enemies, such as Koopatrols and Chain "
+                             "Chomps, have a higher level, so they give more Star Points.",
+     "rules_enemy_levels", "remake enemy level star points koopatrol chain chomp x-naut"},
+};
+
+// the remake's prices of badges: a row of its own (Remake rules > Items and coins), in none of Remake rules' lists
+// (remake_rules.inc), so On never sets it: off for every file until it is turned on.
+constexpr Toggle kBadgePrices = {"Remake: badge prices",
+                                 "Badges cost and sell for what they do in the remake. Needs the linked remake.",
+                                 "rules_badge_prices", "remake badge price cost sell shop rowf linked"};
 
 // the players' wishes that change play
 constexpr Toggle kWishes[] = {
@@ -112,8 +147,10 @@ constexpr Toggle kDisplay[] = {
      "battle_immune_cross", "immune immunity status crossed out target tattle"},
     {"Less screen shake", "Screen shakes in and out of battle at a third of their size.", "less_shake",
      "screen shake camera motion accessibility"},
-    {"Less flashing", "Screen flashes, lightning and bright bursts at a quarter of their strength.", "less_flashing",
-     "flash flashing lightning photosensitive accessibility bright"},
+    {"Less flashing", "Flashes, lightning and bright bursts at a quarter of their strength. No curtains, page turns or "
+                      "blinking in the launcher and menus.", // (its menus' side: port/include/port/calm.h)
+     "less_flashing",
+     "flash flashing lightning photosensitive accessibility bright calm motion animation curtain blink launcher"},
 };
 
 struct Register {
@@ -122,6 +159,12 @@ struct Register {
     for (const Toggle& t : kRemakeData) {
       portSettingsAddToggle(kTab, t.label, t.note, kPlay, t.key, t.keywords);
     }
+    for (const Toggle& t : kRemake071) {
+      portSettingsDeclare(t.key, 0, 0, 1);
+      portSettingsAddToggle(kTab, t.label, t.note, kPlay, t.key, t.keywords);
+    }
+    portSettingsDeclare(kBadgePrices.key, 0, 0, 1);
+    portSettingsAddToggle(kTab, kBadgePrices.label, kBadgePrices.note, kPlay, kBadgePrices.key, kBadgePrices.keywords);
     for (const Toggle& t : kWishes) {
       portSettingsAddToggle(kTab, t.label, t.note, kPlay, t.key, t.keywords);
     }

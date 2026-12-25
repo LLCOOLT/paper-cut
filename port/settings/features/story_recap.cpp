@@ -54,7 +54,7 @@ extern "C" void portStoryRecapCarryOver(void) {
   if (!portSettingsUpgradeOnce("recap_060", portSettingsFileFound())) {
     return;
   }
-  if (portSettingsRunOverride("recap_on") != nullptr || portSettingsExtraWasSet("recap_on")) {
+  if (portSettingsRunOverride("recap_on") != nullptr || portSettingsFileHad("recap_on")) {
     return;
   }
   int was = 0;

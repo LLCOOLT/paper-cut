@@ -14,8 +14,22 @@
  * coins won stay.
  *
  * The kept state is also written to <user>/chapter_replay_<slot>.bin, so a
- * save made during the replay and loaded later goes on with it (the file's
- * story would otherwise be the chapter's from then on).
+ * save made during the replay and loaded later, however it is loaded (the
+ * file select, Continue), goes on with it (the file's story would otherwise be
+ * the chapter's from then on). The save says itself that a replay is on
+ * (PORT_GSWF_CHAPTER_REPLAY: the chapter, and the file's own number, which the
+ * kept state has too), so it is never another file's that is put back. The
+ * kept state stays on disk after the replay's end: until the file is saved
+ * again its last save is still in the chapter. A replay started over it
+ * writes a newer one of the same file, under a number of its own (the file's
+ * next: only its last bits are others, FILE_TURNS); while the save on the
+ * card still needs the older one, both stay.
+ *
+ * Saves from before 0.7.1 have no such mark: whole() tells a finished file
+ * that is in a chapter again from a new game of the same name by the story
+ * flags it kept from its first time through. One played on past the chapter's
+ * end (Continue didn't go on with the replay before 0.7.1) gets its finished
+ * story back too; the card as it was is kept (<user>/Kept saves).
  *
  * Online it starts (and is left) from the Start menu's form only (lockstep:
  * every game of a session in the same frame; the settings page is one game's
@@ -32,19 +46,30 @@
  * (found ones ink the card; the pouch's counts and the file's flags are put
  * back). Records: <user>/chapter_records.txt, this computer's. */
 #include "port/boards.h"
+#include "port/cardsave_pc.h"
 #include "port/companion_menu.h"
 #include "port/file_pc.h"
+#include "port/practice_more.h"
 #include "port/file_write.h"
 #include "port/labs.h"
+#include "port/lent_moves.h"
 #include "port/menu_tap.h"
 #include "port/pause_forms.h"
 #include "port/pause_settings.h"
+#include "port/file_backups.h"
+#include "port/mode_lending.h"
 #include "port/playbill.h"
+#include "port/practice.h"
 #include "port/playmodes.h"
 #include "port/replay.h"
 #include "port/results.h"
 #include "port/modes.h"
+#include "port/mods.h"
+#include "port/save_files.h" /* portSaveCardImage */
+#include "port/save_words.h"
 #include "port/settings.h"
+#include "port/shared_storage.h" /* portSharedStorageStays */
+#include "port/statesync.h" /* portStateSyncCopyHeld */
 #include "port/tr.h"
 #include "port/ui_kit.h"
 #include "data/item_data.h"
@@ -54,6 +79,7 @@
 #include "evt/evt_story.h"
 #include "mario/mario_party.h"
 #include "mario/mario_pouch.h"
+#include "port/members.h"
 #include "mario/mariost.h"
 #include "pmario_sound.h"
 #include "win/win_main.h"
@@ -66,6 +92,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 /* The story's value at the end of each chapter (0: the prologue's): chapter
  * n is played from kEnd[n - 1] to kEnd[n]. */
@@ -160,7 +187,18 @@ typedef struct Snapshot {
 } Snapshot;
 #define SNAP_V1_SIZE offsetof(Snapshot, v2)
 
+/* after the Snapshot in the kept file (0.7.1; an older release reads the Snapshot alone) */
+#define SNAP_TAIL_MAGIC 0x50434354u /* "PCCT" */
+typedef struct SnapTail {
+    u32 magic;
+    u32 file;     /* the file's own number (the save's mark has it) */
+    u32 mended;   /* kept again for a save with no mark (0.7.0's): until it is saved, the card's still has none */
+} SnapTail;
+
 static Snapshot sSnap;
+static u32 sFile; /* the number of the file whose kept state sSnap is */
+static u32 sMended; /* (its SnapTail's) */
+void portCoopNotice(const char* english); /* second_player_pc.c: a notice over the picture (keeps the pointer) */
 static int sActive;              /* chapter being played, 0 none */
 static Uint64 sStartedAt;
 static int sResultCount, sResultChapter;
@@ -516,10 +554,11 @@ static void stageKit(int chapter) {
     pouchReviseMarioParam();
     p->currentHP = p->maximumHP;
     p->currentFP = p->maximumFP;
-    /* partners: the kit's rank, full HP (the Legend flag isn't touched: a game rank under Ultra isn't Legend) */
+    /* partners: the kit's rank, full HP, none Legend (every word of it is the file's again at the end: putBack) */
     for (i = PARTNER_GOOMBELLA; i <= PARTNER_MSMOWZ; i++) {
         p->partyData[i].HPLevel = p->partyData[i].attackLevel = p->partyData[i].techLevel = kKit[chapter].rank;
     }
+    portMembersAllAtRank(kKit[chapter].rank); /* (the linked games' and Luigi's friends too: their ranks are words) */
     pouchRevisePartyParam();
     for (i = PARTNER_GOOMBELLA; i <= PARTNER_MSMOWZ; i++) {
         p->partyData[i].currentHP = p->partyData[i].maximumHP;
@@ -547,21 +586,225 @@ static int slotNow(void) {
     return gp != NULL && gp->lastSlot >= 0 && gp->lastSlot <= 3 ? (int)gp->lastSlot : 3;
 }
 
-static void writeSnap(void) {
-    char path[1024];
-    FILE* f;
-    snapPath(path, sizeof(path), slotNow());
-    f = portFileWriteOpen(path, "wb");
-    if (f != NULL) {
-        fwrite(&sSnap, sizeof(sSnap), 1, f);
-        portFileWriteClose(f, path);
+/* (another file's kept state found in the slot's place: put aside here, one a slot) */
+static void asidePath(char* out, size_t size, int slot) {
+    snprintf(out, size, "%s/chapter_replay_%d.other.bin", portSettingsUserPath(), slot);
+}
+
+/* (the new one, whole, until the other file's is aside: read too, a crash between the two leaves it here) */
+static void newPath(char* out, size_t size, int slot) {
+    snprintf(out, size, "%s/chapter_replay_%d.new.bin", portSettingsUserPath(), slot);
+}
+
+/* where a slot's kept states can be, in the order they are looked for */
+#define PLACES 3
+static void placePath(char* out, size_t size, int slot, int k) {
+    (k == 0 ? snapPath : k == 1 ? newPath : asidePath)(out, size, slot);
+}
+
+/* --- the save's own mark --- */
+
+#define MARK_CHAPTER PORT_GSWF_CHAPTER_REPLAY_FIRST /* 4 bits */
+#define MARK_STAGE (MARK_CHAPTER + 4)               /* on the Stage kit */
+#define MARK_V2 (MARK_CHAPTER + 5)                  /* a Playbill replay */
+#define MARK_FILE (MARK_CHAPTER + 6)                /* the file's own number, from its first replay on */
+#define MARK_FILE_BITS 27
+_Static_assert(MARK_FILE + MARK_FILE_BITS - 1 == PORT_GSWF_CHAPTER_REPLAY_LAST, "the mark fills its flags");
+
+static u32 bitsGet(int at, int n) {
+    u32 v = 0;
+    int i;
+    for (i = 0; i < n; i++) {
+        v |= (u32)(swGet(at + i) != 0) << i;
+    }
+    return v;
+}
+
+static void bitsSet(int at, int n, u32 v) {
+    int i;
+    for (i = 0; i < n; i++) {
+        if ((v >> i) & 1u) {
+            swSet(at + i);
+        } else {
+            swClear(at + i);
+        }
     }
 }
 
-static void removeSnap(int slot) {
+/* chapter 0: no replay on; the file keeps its number */
+static void mark(int chapter) {
+    bitsSet(MARK_CHAPTER, 4, (u32)chapter);
+    bitsSet(MARK_STAGE, 1, chapter != 0 && sSnap.kit == PORT_CHAPTER_KIT_STAGE);
+    bitsSet(MARK_V2, 1, chapter != 0 && sV2);
+    bitsSet(MARK_FILE, MARK_FILE_BITS, sFile);
+}
+
+static u32 newFileNumber(void) {
+    const u32 v = (u32)((Uint64)time(NULL) * 2654435761u ^ SDL_GetPerformanceCounter()) & ((1u << MARK_FILE_BITS) - 1);
+    return v != 0 ? v : 1;
+}
+
+/* a kept state read from path: 1 when it is one; *file its file's number (0: from before 0.7.1), *mended SnapTail's */
+static int readSnap(const char* path, Snapshot* s, u32* file, u32* mended) {
+    SnapTail tail;
+    size_t got;
+    FILE* f = portFopen(path, "rb");
+    *file = *mended = 0;
+    if (f == NULL) {
+        return 0;
+    }
+    memset(s, 0, sizeof(*s));
+    got = fread(s, 1, sizeof(*s), f);
+    if (got == sizeof(*s) && fread(&tail, sizeof(tail), 1, f) == 1 && tail.magic == SNAP_TAIL_MAGIC) {
+        *file = tail.file;
+        *mended = tail.mended;
+    }
+    fclose(f);
+    if (!((s->magic == SNAP_MAGIC2 && got == sizeof(*s)) || (s->magic == SNAP_MAGIC && got >= SNAP_V1_SIZE)) ||
+        s->chapter < 1 || s->chapter > PORT_CHAPTERS) {
+        return 0;
+    }
+    if (s->magic == SNAP_MAGIC) {
+        memset((char*)s + SNAP_V1_SIZE, 0, sizeof(*s) - SNAP_V1_SIZE); /* (a v1 file: no v2 part) */
+    }
+    s->returnMap[sizeof(s->returnMap) - 1] = '\0'; /* (a damaged file's map name ends here, not past it) */
+    return 1;
+}
+
+/* bitsGet of a save's GameCube image (GlobalWork's gswf) */
+static u32 imageBits(const u8* image, int at, int n) {
+    u32 v = 0;
+    int i;
+    for (i = 0; i < n; i++) {
+        const int f = at + i;
+        v |= (u32)((image[8 + 0x178 + f / 32 * 4 + 3 - f % 32 / 8] >> (f % 8)) & 1) << i;
+    }
+    return v;
+}
+
+/* 1 while a save on the card was made in a replay of the file with this number: loaded, it goes on with the kept state
+ * that has it, whatever was played since and never saved */
+static int cardNeeds(u32 file) {
+    static u8 image[PORT_CARD_SLOT_SIZE];
+    int i;
+    for (i = 0; i < 4; i++) {
+        const int there = portSaveCardImage(i, image);
+        if (there < 0 || (there > 0 && imageBits(image, MARK_CHAPTER, 4) != 0 &&
+                          imageBits(image, MARK_FILE, MARK_FILE_BITS) == file)) {
+            return 1; /* (a card that can't be read: maybe) */
+        }
+    }
+    return 0;
+}
+
+/* the file's own number again, but for its last bits: the same file's, kept another time. A save whose very own kept
+ * state is gone (an old backup put back) still finds the nearest later one. Another number at every start: the same file
+ * on two devices has a kept state on each, and the other device's older one is not to be taken for this one (a few on,
+ * not always one: a replay never saved there may have had the next) */
+#define FILE_TURNS 127u
+#define FILE_LATER (FILE_TURNS / 2 + 1) /* so many turns on at most is later: the others were kept before */
+
+static u32 nextFileNumber(u32 file) {
+    int i;
+    for (i = 0; i < 8 && (i == 0 || file == 0 || cardNeeds(file)); i++) {
+        file = (file & ~FILE_TURNS) | ((file + 1 + (i == 0 ? newFileNumber() >> 9 & 3 : 0)) & FILE_TURNS);
+    }
+    return file != 0 ? file : 1;
+}
+
+/* the state in the slot's place is this same file's, of a replay that no save on the card is in: a new one goes over it */
+static int snapDone(void) {
+    static Snapshot was;
     char path[1024];
-    snapPath(path, sizeof(path), slot);
-    portRemove(path);
+    u32 file, mended;
+    snapPath(path, sizeof(path), slotNow());
+    return readSnap(path, &was, &file, &mended) && file != 0 && ((file ^ sFile) & ~FILE_TURNS) == 0 && !cardNeeds(file);
+}
+
+/* 1: written whole (else the replay doesn't start: a save made during it couldn't come back). own: the state in the
+ * slot's place is known to be this file's (0.7.0's, which has no number to tell it by): written over */
+static int writeSnap(int own) {
+    static Snapshot was;
+    char path[1024], aside[1024], fresh[1024];
+    const SnapTail tail = {SNAP_TAIL_MAGIC, sFile, sMended};
+    FILE* f;
+    u32 file, mended;
+    int ok, other;
+    snapPath(path, sizeof(path), slotNow());
+    newPath(fresh, sizeof(fresh), slotNow());
+    asidePath(aside, sizeof(aside), slotNow());
+    /* another file's (a save warp plays as file 4 whatever file 4 is): its own save may still need it */
+    other = !own && readSnap(path, &was, &file, &mended) && file != sFile;
+    if (other && file != 0 && !cardNeeds(file) && readSnap(aside, &was, &file, &mended) && cardNeeds(file)) {
+        other = 0; /* (one of a replay never saved, and the one aside is a save's: that one stays) */
+    }
+    f = portFileWriteOpen(other ? fresh : path, "wb");
+    if (f == NULL) {
+        return 0;
+    }
+    ok = fwrite(&sSnap, sizeof(sSnap), 1, f) == 1 && fwrite(&tail, sizeof(tail), 1, f) == 1;
+    ok = portFileWriteClose(f, other ? fresh : path) && ok;
+    if (!ok || !other) {
+        return ok; /* (not written: what was in the slot's place is there still) */
+    }
+    /* only now, with the new one on the disk, the other's put aside */
+    if (portRename(path, aside) != 0) {
+        portRemove(fresh);
+        return 0;
+    }
+    if (portRename(fresh, path) != 0) {
+        portRename(aside, path);
+        portRemove(fresh);
+        return 0;
+    }
+    return 1;
+}
+
+typedef struct Sought {
+    Snapshot* s;
+    u32 file, turns; /* (turns: how much later the nearest was kept) */
+    char nearest[1024];
+} Sought;
+
+static int soughtIs(void* me, const char* path) {
+    Sought* k = me;
+    u32 of, mended;
+    if (!readSnap(path, k->s, &of, &mended)) {
+        return 0;
+    }
+    if (of != 0 && ((of ^ k->file) & ~FILE_TURNS) == 0 && ((of - k->file) & FILE_TURNS) < k->turns) {
+        k->turns = (of - k->file) & FILE_TURNS;
+        snprintf(k->nearest, sizeof(k->nearest), "%s", path);
+    }
+    return of == k->file;
+}
+
+/* the kept state of the file with this number: its slot's first, then the others' (the same save loaded as another
+   file, a save warp's), then those in Save files (2: an older release, gone back to, put a save in a slot and left its
+   kept state there). Without it, the same file's kept the soonest after: its story is whole in each. Never one kept
+   before: what was played between the two would be gone (another device's, where the file was replayed before) */
+static int findSnap(u32 file, Snapshot* s) {
+    Sought k = {s, file, FILE_LATER, ""};
+    u32 of, mended;
+    int i, n;
+    for (i = 0; i < 4; i++) {
+        for (n = 0; n < PLACES; n++) {
+            char path[1024];
+            placePath(path, sizeof(path), (slotNow() + i) & 3, n);
+            if (soughtIs(&k, path)) {
+                return 1;
+            }
+        }
+    }
+    if (portSaveKeptRecords("chapter_replay.bin", soughtIs, &k) ||
+        portSaveKeptRecords("chapter_replay.other.bin", soughtIs, &k)) {
+        return 2;
+    }
+    if (k.turns < FILE_LATER && readSnap(k.nearest, s, &of, &mended)) {
+        printf("[chapters] the story kept for this very save isn't here: the same file's, kept later\n");
+        return 2;
+    }
+    return 0;
 }
 
 int portChapterSelectUnlocked(void) {
@@ -612,6 +855,15 @@ int portChapterStart(int chapter, const char** why) {
         *why = "Not while another mode runs.";
         return 0;
     }
+    {
+        /* every mode start's own check: a roguelike's floor, a level, a visit lend a Mario, a pouch or a map that
+           isn't the file's, and what the start keeps is what the file gets back at the end */
+        const char* refusal = portModeStartRefusal();
+        if (refusal != NULL) {
+            *why = refusal;
+            return 0;
+        }
+    }
     __atomic_store_n(&sKitAsked, sKit, __ATOMIC_SEQ_CST);
     __atomic_store_n(&sStartAsked, chapter, __ATOMIC_SEQ_CST);
     return 1;
@@ -645,18 +897,155 @@ static void keep(int chapter) {
     sSnap.pouch = *p;
 }
 
+/* Star Pieces (GSWF 5567-5666) and Shine Sprites (5525-5566) found since the start: the flags
+   set now that weren't then (the start cleared the chapter's own in a Playbill replay) */
+static int foundSince(int from, int to, const s16* cleared) {
+    int f, i, n = 0;
+    for (f = from; f <= to; f++) {
+        int then = (sSnap.gswf[f / 32] >> (f % 32)) & 1;
+        for (i = 0; sV2 && cleared[i] >= 0; i++) {
+            then &= cleared[i] != f;
+        }
+        n += swGet(f) != 0 && !then;
+    }
+    return n;
+}
+
+static s16 countAfter(int now, int found, int kept) {
+    const int n = now - found;
+    return (s16)(n < 0 ? 0 : n > kept ? kept : n);
+}
+
+/* --- what stays with Mario when a chapter was played again as himself --- */
+
+/* The saved words and flags that say something of what he keeps (his bag, his partners' ranks and HP, what he paid for
+ * or was given once): as they are now, not as the replay found them, or the thing stays and the word for it goes: a
+ * Legend rank paid with Shine Sprites that stay spent, a combined badge that is made of nothing, a prize given twice.
+ * Not here, so put back with the story: the areas' own (KEELHAUL, TWILIGHT_PIPE, PALACE_PIPE, PIT_KEPT,
+ * EXPRESS_MYSTERY's ride), what goes with words, key items or partners that are put back too (TROUBLES_MORE, RUN_RULES,
+ * OPEN), the Archipelago slot's (AP_*, PCAP*: a key item received in the replay goes, so it must be sent again) and the
+ * file's own marks (HARDCORE, LOAD_MODES, CHAPTER_REPLAY). A new range in save_words.h for a thing he keeps: here too. */
+#define STAY(kind, name) {PORT_##kind##_##name##_FIRST, PORT_##kind##_##name##_LAST}
+static const SwRange kWordsStay[] = {
+    {32, 33}, {35, 36}, /* (the game's: the Power Bounce record's two bytes; from, to) */
+};
+static const struct {
+    s16 first, last;
+} kPortWordsStay[] = {
+    STAY(GSW, PLAYER_TROUBLE), STAY(GSW, WRAPPED),       STAY(GSW, LUIGI_CHALLENGE), STAY(GSW, LOOK_HP),
+    STAY(GSW, LOOK_HP_POUCH),  STAY(GSW, LOOK_HP_MAX),   STAY(GSW, SIDE_JOBS),       STAY(GSW, BADGE_BUILDER),
+    STAY(GSW, PM64),           STAY(GSW, MEMBERS),       STAY(GSW, ALONE),           STAY(GSW, PM64_BOSSES),
+    STAY(GSW, PM64_HAVEN),     STAY(GSW, PM64_GIFT),     STAY(GSW, B2_ADVENTURE),    STAY(GSW, PM64_DOJO),
+    STAY(GSW, LUIGI_PARTNERS), STAY(GSW, SPM_BOSSES),    STAY(GSW, SS_BOSSES),
+}, kPortFlagsStay[] = {
+    STAY(GSWF, CLUE_NOTEBOOK),  STAY(GSWF, SHARED_BOX),      STAY(GSWF, B2_ADVENTURE),  STAY(GSWF, MEMBER_JOINED),
+    STAY(GSWF, PIXL_JOIN_SEEN), STAY(GSWF, MEMBER_RANK),     STAY(GSWF, SUPER_BLOCKS),  STAY(GSWF, ULTRA_STONE),
+    STAY(GSWF, RANK_MEND),      STAY(GSWF, MOVE_ITEMS),      STAY(GSWF, FLIP_SECRETS),  STAY(GSWF, LUIGI_PARTNERS),
+    STAY(GSWF, SIDE_JOBS),      STAY(GSWF, WHO_NAMES_MORE),  STAY(GSWF, PLACE_BANNERS), STAY(GSWF, FIELD_TRIALS),
+    STAY(GSWF, LOOK_HP_LUIGI),  STAY(GSWF, PIXL_GATES),      STAY(GSWF, WHO_NAMES),     STAY(GSWF, POSTGAME),
+    STAY(GSWF, PLAYER_TROUBLE), STAY(GSWF, LEGEND),          STAY(GSWF, EXPRESS_MYSTERY), STAY(GSWF, SPM_REMATCH),
+    STAY(GSWF, SS_THINGS),      STAY(GSWF, THESIS_GIVEN),
+};
+#undef STAY
+/* the game's own logs: the Recipes and Badges pages (64 on, GSWF_RECIPE_LOG_UNLOCKED to the badges' last) and the
+ * Tattle Log. Known then or now: known */
+static const SwRange kFlagsLearned[] = {{64, 233}, {4474, 4775}};
+
+/* Ms. Mowz's place held by another (members_pc.c's GSW_STANDIN and what the place wears): with her joined flag, which
+ * is put back (she waits outside the chapters before the seventh, and another took her place meanwhile) */
+#define STANDIN_WORD (PORT_GSW_PM64_FIRST + 8)
+#define STANDIN_BIT 0x80
+#define MOWZ_WORN (PORT_GSW_PM64_FIRST + 1 + PARTNER_MSMOWZ - 1)
+
+static void flagTo(int f, int on) {
+    if (on) {
+        swSet(f);
+    } else {
+        swClear(f);
+    }
+}
+
+/* after the file's words and flags are put back: those that stay, from now's (words, flags) */
+static void staysWithMario(const u8* words, const u32* flags) {
+    size_t i;
+    int k;
+    for (i = 0; i < SDL_arraysize(kWordsStay); i++) {
+        for (k = kWordsStay[i].from; k < kWordsStay[i].to; k++) {
+            gp->gsw[k] = words[k];
+        }
+    }
+    for (i = 0; i < SDL_arraysize(kPortWordsStay); i++) {
+        for (k = kPortWordsStay[i].first; k <= kPortWordsStay[i].last; k++) {
+            gp->gsw[k] = words[k];
+        }
+    }
+    if ((words[STANDIN_WORD] ^ sSnap.gsw[STANDIN_WORD]) & STANDIN_BIT) {
+        gp->gsw[STANDIN_WORD] ^= STANDIN_BIT;
+        gp->gsw[MOWZ_WORN] = sSnap.gsw[MOWZ_WORN];
+    }
+    for (i = 0; i < SDL_arraysize(kPortFlagsStay); i++) {
+        for (k = kPortFlagsStay[i].first; k <= kPortFlagsStay[i].last; k++) {
+            flagTo(k, (flags[k / 32] >> (k % 32)) & 1);
+        }
+    }
+    for (i = 0; i < SDL_arraysize(kFlagsLearned); i++) {
+        for (k = kFlagsLearned[i].from; k < kFlagsLearned[i].to; k++) {
+            if ((flags[k / 32] >> (k % 32)) & 1) {
+                swSet(k);
+            }
+        }
+    }
+}
+
 static void putBack(void) {
+    static u8 words[sizeof(gp->gsw)];
+    static u32 flags[SDL_arraysize(gp->gswf)];
     PouchData* p = pouchGetPtr();
+    const int pieces = foundSince(5567, 5666, kChapterPieces[sSnap.chapter]);
+    const int shines = foundSince(5525, 5566, kChapterShines[sSnap.chapter]);
     int i;
+    memcpy(words, gp->gsw, sizeof(words));
+    memcpy(flags, gp->gswf, sizeof(flags));
     gp->gsw0 = sSnap.gsw0;
     memcpy(gp->gswf, sSnap.gswf, sizeof(sSnap.gswf));
     memcpy(gp->gsw, sSnap.gsw, sizeof(sSnap.gsw));
     memcpy(gp->lswf, sSnap.lswf, sizeof(sSnap.lswf));
     memcpy(gp->lsw, sSnap.lsw, sizeof(sSnap.lsw));
     if (sV2 && sSnap.kit == PORT_CHAPTER_KIT_STAGE) {
-        *p = sSnap.pouch; /* the Stage kit: nothing won on it stays */
+        /* the Stage kit: nothing won on it stays. But a storage shared with other files is theirs too, as it is now:
+           the list from the replay's start would undo what they stored and took out since */
+        s16 stored[MAX_STORED_ITEMS];
+        const int shared = portSharedStorageStays(flags, sSnap.gswf);
+        s16 bag[SDL_arraysize(p->heldItems)];
+        memcpy(stored, p->storedItems, sizeof(stored));
+        memcpy(bag, p->heldItems, sizeof(bag));
+        *p = sSnap.pouch;
+        if (shared) {
+            /* (one he took out since goes back while he still has it: the bag it is in isn't his to keep) */
+            for (i = 0; i < MAX_STORED_ITEMS; i++) {
+                const s16 item = sSnap.pouch.storedItems[i];
+                int k, free = -1, then = 0, left = 0;
+                for (k = 0; k < MAX_STORED_ITEMS; k++) {
+                    then += k <= i && sSnap.pouch.storedItems[k] == item;
+                    left += stored[k] == item;
+                    free = free < 0 && stored[k] == 0 ? k : free;
+                }
+                for (k = 0; item != 0 && then > left && free >= 0 && k < (int)SDL_arraysize(bag); k++) {
+                    if (bag[k] == item) {
+                        bag[k] = 0;
+                        stored[free] = item;
+                        break;
+                    }
+                }
+            }
+            memcpy(p->storedItems, stored, sizeof(stored));
+            for (i = PORT_GSWF_SHARED_BOX_FIRST; i <= PORT_GSWF_SHARED_BOX_LAST; i++) {
+                flagTo(i, (flags[i / 32] >> (i % 32)) & 1);
+            }
+        }
         return;
     }
+    staysWithMario(words, flags);
     memcpy(p->keyItems, sSnap.keyItems, sizeof(sSnap.keyItems));
     for (i = 0; i < 8; i++) {
         p->partyData[i].flags = sSnap.partyFlags[i];
@@ -666,10 +1055,12 @@ static void putBack(void) {
     if (p->currentSP > p->maximumSP) {
         p->currentSP = p->maximumSP;
     }
-    if (sV2) {
-        /* the Star Pieces and Shine Sprites found again ink the card, not the pouch: the file found them once */
-        p->starPieceCount = sSnap.pouch.starPieceCount;
-        p->shineSpriteCount = sSnap.pouch.shineSpriteCount;
+    if (sSnap.magic == SNAP_MAGIC2) {
+        /* the Star Pieces and Shine Sprites found in the replay go (their flags are the file's again, so they are
+           found once): what is left is what the file had less what was spent: a partner's new rank and a badge
+           traded for stay, so what they cost stays spent */
+        p->starPieceCount = countAfter(p->starPieceCount, pieces, sSnap.pouch.starPieceCount);
+        p->shineSpriteCount = countAfter(p->shineSpriteCount, shines, sSnap.pouch.shineSpriteCount);
     }
 }
 
@@ -680,6 +1071,17 @@ static void startNow(int chapter, int kit) {
     sV2 = portChapterV2();
     sSnap.v2 = sV2;
     sSnap.kit = sV2 ? kit : PORT_CHAPTER_KIT_FILE;
+    sFile = bitsGet(MARK_FILE, MARK_FILE_BITS);
+    sFile = sFile == 0 ? newFileNumber() : nextFileNumber(sFile);
+    sMended = 0;
+    if (!writeSnap(snapDone())) {
+        printf("[chapters] chapter %d not started: the story couldn't be kept in the user folder\n", chapter);
+        fflush(stdout);
+        portCoopNotice("The chapter can't start: your story couldn't be kept on this device.");
+        sV2 = 0;
+        return;
+    }
+    mark(chapter);
     /* the chapter's story from its start */
     swByteSet(GSW_STORY_PROGRESS, kEnd[chapter - 1]);
     for (i = 0; i < 4; i++) {
@@ -718,7 +1120,6 @@ static void startNow(int chapter, int kit) {
     }
     sActive = chapter;
     sStartedAt = portRunClockMs();
-    writeSnap();
     snprintf(bero, sizeof(bero), "stg_%d", chapter);
     printf("[chapters] chapter %d again from %s (story %d)%s\n", chapter, sSnap.returnMap, (int)kEnd[chapter - 1],
            !sV2 ? "" : sSnap.kit == PORT_CHAPTER_KIT_STAGE ? " (Playbill, Stage kit)" : " (Playbill, this file's Mario)");
@@ -858,9 +1259,9 @@ static void endNow(int done) {
         endV2(chapter, done);
     }
     putBack();
+    mark(0); /* (the kept state stays on disk: the file's last save is still in the chapter until the next) */
     sActive = 0;
     sV2 = 0;
-    removeSnap(slotNow());
     if (done) {
         sResultChapter = chapter;
         sResultMs = portRunClockMs() - sStartedAt;
@@ -872,54 +1273,117 @@ static void endNow(int done) {
     printf("[chapters] chapter %d %s\n", chapter, done ? "played to its end" : "left");
     fflush(stdout);
     marioStSystemLevel(0); /* (a port warp: no raised system level carried into the next room) */
-    seqSetSeq(SEQ_MAP_CHANGE, sSnap.returnMap[0] != '\0' ? sSnap.returnMap : "gor_01", NULL);
+    /* (a replay started inside a mode, before 0.7.1: that mode's map has no way out now) */
+    {
+        const char* back = sSnap.returnMap[0] != '\0' && !portModsIsHostMap(sSnap.returnMap) ? sSnap.returnMap : "gor_01";
+        seqSetSeq(SEQ_MAP_CHANGE, back, portRoomFirstWay(back));
+    }
 }
 
-/* a save file just loaded: one saved during a replay goes on with it */
-static void fileLoaded(void) {
-    char path[1024];
-    FILE* f;
-    Snapshot s;
-    size_t got;
-    const int slot = slotNow();
+/* A save from before 0.7.1 (no mark) in the middle of the story, and a kept state with no number: is it that finished
+ * file, in the chapter again (or played on past its end)? Its name, and what a new game of the same name in the slot
+ * can't have: every saved flag of the story, the chapter's own aside, that the finished file had set. */
+static int whole(const Snapshot* s) {
     const s32 story = swStoryPeek();
+    int f, i, had = 0, has = 0;
+    if (s->gsw0 < STORY_STG9_02_RETURN_TO_ROGUEPORT || story >= STORY_STG9_02_RETURN_TO_ROGUEPORT ||
+        story < kEnd[s->chapter - 1] ||
+        memcmp(s->playerName, gp->playerName, sizeof(s->playerName) < sizeof(gp->playerName)
+                                                  ? sizeof(s->playerName)
+                                                  : sizeof(gp->playerName)) != 0) {
+        return 0;
+    }
+    for (f = 1175; f <= PORT_GAME_GSWF_LAST; f++) {
+        int own = 0;
+        for (i = 0; i < 4; i++) {
+            own |= f >= kFlags[s->chapter][i].from && f < kFlags[s->chapter][i].to;
+        }
+        for (i = 0; kChapterPieces[s->chapter][i] >= 0; i++) {
+            own |= kChapterPieces[s->chapter][i] == f;
+        }
+        for (i = 0; kChapterShines[s->chapter][i] >= 0; i++) {
+            own |= kChapterShines[s->chapter][i] == f;
+        }
+        if (!own && ((s->gswf[f / 32] >> (f % 32)) & 1)) {
+            had++;
+            has += swGet(f) != 0;
+        }
+    }
+    printf("[chapters] a save from before 0.7.1 at story %d, chapter %d's kept state: %d of its %d other flags\n",
+           (int)story, s->chapter, has, had);
+    fflush(stdout);
+    if (had < 50 || has * 100 < had * 97) {
+        return 0;
+    }
+    /* (chapter 8 again: a new game that got as far has most of those flags too. The finished file's Mario is no
+       lower than he was; the Stage kit's is its own) */
+    return s->kit == PORT_CHAPTER_KIT_STAGE || pouchGetPtr()->level >= s->pouch.level || s->magic == SNAP_MAGIC;
+}
+
+/* a save file just loaded, by the file select or straight into the field: one saved during a replay goes on with it */
+static void fileLoaded(void) {
+    static Snapshot s;
+    char path[1024];
+    u32 file = 0, mended = 0;
+    int k = 0, found = 0;
+    const int chapter = (int)bitsGet(MARK_CHAPTER, 4);
     sActive = 0;
     sV2 = 0;
-    if (portReplayActive()) {
+    if (portReplayActive() || portStateSyncCopyHeld()) {
         return; /* the kept state is this player's file, which the others don't have */
     }
-    snapPath(path, sizeof(path), slot);
-    f = portFopen(path, "rb");
-    if (f == NULL) {
-        return;
-    }
-    memset(&s, 0, sizeof(s));
-    got = fread(&s, 1, sizeof(s), f);
-    fclose(f);
-    if (!((s.magic == SNAP_MAGIC2 && got == sizeof(s)) || (s.magic == SNAP_MAGIC && got >= SNAP_V1_SIZE)) ||
-        s.chapter < 1 || s.chapter > PORT_CHAPTERS) {
-        return;
-    }
-    if (s.magic == SNAP_MAGIC) {
-        memset((char*)&s + SNAP_V1_SIZE, 0, sizeof(s) - SNAP_V1_SIZE); /* (a v1 file: no v2 part) */
-    }
-    if (memcmp(s.playerName, gp->playerName, sizeof(s.playerName) < sizeof(gp->playerName) ? sizeof(s.playerName)
-                                                                                         : sizeof(gp->playerName)) !=
-            0 ||
-        story < kEnd[s.chapter - 1] || story >= kEnd[s.chapter]) {
-        if (story >= STORY_STG9_02_RETURN_TO_ROGUEPORT) {
-            portRemove(path); /* the file as it is after the game: a replay left without saving */
+    if (chapter != 0) {
+        file = bitsGet(MARK_FILE, MARK_FILE_BITS);
+        if (chapter > PORT_CHAPTERS || (found = findSnap(file, &s)) == 0) {
+            printf("[chapters] a save made during chapter %d's replay, but its kept story isn't here\n", chapter);
+            fflush(stdout);
+            portCoopNotice("This save is in a replayed chapter, but its finished story isn't on this device.");
+            return;
         }
-        return; /* another file in the slot, or saved after the replay: the kept state isn't this file's */
+        /* (the save says which chapter, on which kit: a replay left without saving may have been followed by
+           another, whose kept state is the file's all the same) */
+        s.chapter = chapter;
+        s.kit = bitsGet(MARK_STAGE, 1) ? PORT_CHAPTER_KIT_STAGE : PORT_CHAPTER_KIT_FILE;
+        s.v2 = (s32)bitsGet(MARK_V2, 1);
+    } else {
+        /* 0.7.0's kept state, or the same kept again by an earlier load with no save made since */
+        for (k = 0; k < PLACES; k++) {
+            placePath(path, sizeof(path), slotNow(), k);
+            if (readSnap(path, &s, &file, &mended) && (file == 0 || mended) && whole(&s)) {
+                break;
+            }
+        }
+        if (k == PLACES) {
+            return; /* no replay on: any kept state here is of an older save of it, or another file's */
+        }
+        if (!portSavesKeepCopy("before its story came back")) {
+            printf("[chapters] the card couldn't be copied first: the file left as it is\n");
+            fflush(stdout);
+            return;
+        }
+        file = file != 0 ? file : newFileNumber();
+        mended = 1;
     }
-    s.returnMap[sizeof(s.returnMap) - 1] = '\0'; /* (a damaged file's map name ends here, not past it) */
     sSnap = s;
+    sFile = file;
+    sMended = mended;
     sActive = s.chapter;
     sV2 = s.v2 != 0;
+    if (chapter == 0) {
+        if (!writeSnap(k == 0)) {
+            sActive = 0;
+            sV2 = 0;
+            return;
+        }
+        mark(sActive);
+    } else if (found == 2) {
+        writeSnap(0); /* (with its save again; not written: found the same way at the next load) */
+    }
     sResumed = 1; /* (its clock isn't whole: it counts on, but sets no records) */
     sFrames = 0;
     sSplitN = 0;
     sSplitDelta = INT_MIN;
+    recLoad();
     sStartedAt = portRunClockMs();
     printf("[chapters] a save made during chapter %d's replay: it goes on\n", s.chapter);
     fflush(stdout);
@@ -960,17 +1424,22 @@ static void countFrame(void) {
 
 /* each frame, from the play modes' marioStMain hook */
 void portChaptersFrame(void) {
-    static SequenceType sPrevSeq = SEQ_UNDEFINED;
+    static int sLoads;
     const SequenceType seq = seqGetSeq();
-    if (sPrevSeq == SEQ_LOAD && seq != SEQ_LOAD && seq != SEQ_TITLE && gp != NULL) {
+    /* (every load counts there: the file select's, and Continue, the save library and the save warps, which go
+       straight to the field; before 0.7.1 only the first was seen, and Continue played on in the chapter's story
+       with nothing to put the file's back) */
+    if (sLoads != portPracticeFileLoads() && gp != NULL) {
+        sLoads = portPracticeFileLoads();
         fileLoaded();
     }
     if (seq == SEQ_TITLE || seq == SEQ_LOGO) {
         sActive = 0; /* the state kept stays on disk for a save made during it */
         sV2 = 0;
     }
-    sPrevSeq = seq;
     countFrame();
+    /* (the curses the story had given by this chapter, for a file without them: its rooms need them) */
+    portMovesLend(PORT_LENDER_CHAPTER, sActive >= 1 && sActive <= PORT_CHAPTERS ? kKit[sActive].curses : 0);
     if (seq != SEQ_GAME || gp == NULL || gp->inBattle) {
         return;
     }
@@ -1009,9 +1478,9 @@ void portChaptersFrame(void) {
         return;
     }
     __atomic_store_n(&sAbandonAsked, 0, __ATOMIC_SEQ_CST);
-    if (calm) {
+    if (calm && !portModeStartWaits()) {
         const int chapter = __atomic_exchange_n(&sStartAsked, 0, __ATOMIC_SEQ_CST);
-        if (chapter >= 1 && chapter <= PORT_CHAPTERS) {
+        if (chapter >= 1 && chapter <= PORT_CHAPTERS && portModeLending() == 0) { /* (nothing begun since) */
             startNow(chapter, __atomic_load_n(&sKitAsked, __ATOMIC_SEQ_CST));
         }
     }

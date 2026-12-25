@@ -2,7 +2,7 @@
  *
  * The rules a seal is for (kRules): One-hit KO, No items in battle, Superguards only or no guarding, harder
  * attack commands, a hardcore (one-life) file, and the Hard difficulty (or a custom one at least as hard); the run
- * rules (port/include/port/run_rules.h: no level-ups, one partner only, no badges, partner permadeath). Held:
+ * rules (port/include/port/run_rules.h: no level-ups, one partner only, no badges, partner permadeath, Luigi's challenge). Held:
  * each frame of play the chapter's mask keeps only the rules still on (one turned off, even for a moment, is gone
  * for the rest of that chapter), and the run's mask the same since the new game.
  *
@@ -19,6 +19,9 @@
  * sets shared as codes (the Challenges' editor) set these same rules, so a code shared shares the seals it earns.
  *
  * Tests: $TTYD_SEALS_HELD=<rules mask> takes the file loaded as seen from its chapter's start with those rules. */
+#include "port/file_in_play.h"
+#include "port/open_world.h"
+#include "port/record_file.h"
 #include "port/seals.h"
 #include "port/achievements.h"
 #include "port/discover.h"
@@ -71,11 +74,12 @@ enum {
     R_ONE_PARTNER,
     R_NO_BADGES,
     R_PERMADEATH,
+    R_LUIGI,
     R_COUNT
 };
 static const char* const kRuleName[R_COUNT] = {
     "One-hit KO", "No items in battle", "Superguards only", "Harder attack commands", "Hardcore", "Hard",
-    "No level-ups", "One partner only", "No badges", "Partner permadeath",
+    "No level-ups", "One partner only", "No badges", "Partner permadeath", "Luigi's challenge",
 };
 
 static int sealsOn(void) {
@@ -115,8 +119,11 @@ static int rulesNow(void) {
     if (portRunRulesPermadeath()) {
         m |= 1 << R_PERMADEATH;
     }
+    if (portRunRulesLuigi()) {
+        m |= 1 << R_LUIGI;
+    }
     d = portGameplus("difficulty");
-    if (d == 2 || (d == 3 && portGameplus("difficulty_enemy_hp") >= 150 && portGameplus("difficulty_enemy_attack") >= 150)) {
+    if (d == 2 || d == 4 /* (Legend) */ || (d == 3 && portGameplus("difficulty_enemy_hp") >= 150 && portGameplus("difficulty_enemy_attack") >= 150)) {
         m |= 1 << R_HARD;
     }
     return m;
@@ -168,6 +175,7 @@ static struct {
     char name[20]; /* the file's player's name */
     int heldChapter, held; /* the chapter seen begun, and the rules held through it so far */
     int run;               /* the rules held since the new game (0: not seen from the start) */
+    int open[CHAPTERS];    /* an open-world file: the rules held through each chapter so far, its own story's */
     int chapter[CHAPTERS]; /* each chapter's seal (its rules), 0 none */
     int boss[BOSSES];
     int story;
@@ -195,6 +203,9 @@ static void recSave(void) {
     }
     fprintf(f, "# Paper Cut's challenge seals (port/include/port/seals.h)\n");
     fprintf(f, "name=%s\nheld %d %d\nrun %d\nstory %d\n", sRec.name, sRec.heldChapter, sRec.held, sRec.run, sRec.story);
+    for (i = 0; i < CHAPTERS && portOpenOn(); i++) {
+        fprintf(f, "open %d %d\n", i, sRec.open[i]);
+    }
     for (i = 0; i < CHAPTERS; i++) {
         if (sRec.chapter[i] != 0) {
             fprintf(f, "chapter %d %d\n", i, sRec.chapter[i]);
@@ -205,14 +216,15 @@ static void recSave(void) {
             fprintf(f, "boss %d %d\n", i, sRec.boss[i]);
         }
     }
-    portFileWriteCloseQuick(f, path);
+    portRecordWriteClose(f, path, 1); /* (with its backup) */
     sRec.dirty = 0;
 }
 
 /* the record of key, for the name, the story where it is now */
 static void recLoad(const char* key, const char* name, int story) {
     char path[760], line[160];
-    int same = 0;
+    static int sNewSeen;
+    int kept = 0;
     FILE* f;
     recSave();
     memset(&sRec, 0, sizeof(sRec));
@@ -220,19 +232,22 @@ static void recLoad(const char* key, const char* name, int story) {
     snprintf(sRec.key, sizeof(sRec.key), "%s", key);
     snprintf(sRec.name, sizeof(sRec.name), "%s", name);
     recPath(key, path, sizeof(path));
-    if ((f = portFopen(path, "r")) != NULL) {
+    if (portFileNewGameOnce(&sNewSeen)) {
+        portRecordSetAside(path, "seals"); /* (the old one kept as .old) */
+    } else if ((f = portRecordOpen(path, name, "seals", NULL, 0)) != NULL) {
+        kept = 1;
         while (fgets(line, sizeof(line), f) != NULL) {
             int a, b;
             line[strcspn(line, "\r\n")] = '\0';
-            if (strncmp(line, "name=", 5) == 0) {
-                same = strcmp(line + 5, name) == 0;
-            } else if (sscanf(line, "held %d %d", &a, &b) == 2) {
+            if (sscanf(line, "held %d %d", &a, &b) == 2) {
                 sRec.heldChapter = a;
                 sRec.held = b;
             } else if (sscanf(line, "run %d", &a) == 1) {
                 sRec.run = a;
             } else if (sscanf(line, "story %d", &a) == 1) {
                 sRec.story = a;
+            } else if (sscanf(line, "open %d %d", &a, &b) == 2 && a >= 0 && a < CHAPTERS) {
+                sRec.open[a] = b;
             } else if (sscanf(line, "chapter %d %d", &a, &b) == 2 && a >= 0 && a < CHAPTERS) {
                 sRec.chapter[a] = b;
             } else if (sscanf(line, "boss %d %d", &a, &b) == 2 && a >= 0 && a < BOSSES) {
@@ -241,8 +256,8 @@ static void recLoad(const char* key, const char* name, int story) {
         }
         fclose(f);
     }
-    if (!same || story == 0) {
-        /* another game begun in the slot (or a new one): a new record; from its very start, the rules on now */
+    if (!kept) {
+        /* a new game in the slot, or a file with no record yet: a new record; from its very start, the rules on now */
         const int now = story == 0 ? rulesNow() : 0;
         memset(sRec.chapter, 0, sizeof(sRec.chapter));
         memset(sRec.boss, 0, sizeof(sRec.boss));
@@ -250,9 +265,10 @@ static void recLoad(const char* key, const char* name, int story) {
         sRec.run = now;
         sRec.heldChapter = 0;
         sRec.held = now;
+        sRec.open[0] = now;
         printf("[seals] new record for %s (rules %d)\n", key, now);
     }
-    if (sRec.heldChapter != endsBefore(story)) {
+    if (!portOpenOn() && sRec.heldChapter != endsBefore(story)) {
         /* (a chapter the record didn't see begin: nothing held for it) */
         sRec.heldChapter = endsBefore(story);
         sRec.held = 0;
@@ -262,6 +278,9 @@ static void recLoad(const char* key, const char* name, int story) {
         /* (tests: a file started part way, taken as seen from its chapter's start with these rules) */
         sRec.held = atoi(getenv("TTYD_SEALS_HELD")) & rulesNow();
         sRec.run = sRec.held;
+        for (int c = 0; c < CHAPTERS; c++) {
+            sRec.open[c] = sRec.held;
+        }
         printf("[seals] tests: held %d from the chapter's start\n", sRec.held);
     }
     sRec.dirty = 1;
@@ -343,40 +362,52 @@ static void bossName(int unit, char* out, size_t size) {
     out[n] = '\0';
 }
 
-static void crossed(int from, int to) {
+static void bossSealed(int i, int held) {
+    char what[160], name[64];
+    if (held == 0) {
+        return;
+    }
+    sRec.boss[i] = held;
+    portAchievementCounterBit("seal_bosses", i);
+    bossName(kBoss[i].unit, name, sizeof(name));
+    snprintf(what, sizeof(what), portTrGame("%s beaten under the rules"), name);
+    notice(what, held);
+    printf("[seals] boss %d (unit %d) sealed: rules %d\n", i, kBoss[i].unit, held);
+}
+
+/* chapter i's end, held through it by held (0: nothing for it) */
+static void chapterSealed(int i, int held) {
     char what[160];
+    if (held != 0) {
+        sRec.chapter[i] = held;
+        portAchievementCounterBit("seal_chapters", i);
+        if (i == 0) {
+            snprintf(what, sizeof(what), "%s", portTrGame("The prologue sealed"));
+        } else {
+            snprintf(what, sizeof(what), portTrGame("Chapter %d sealed"), i);
+        }
+        notice(what, held);
+        printf("[seals] chapter %d sealed: rules %d\n", i, held);
+        portDiscoverUsed("challenge_seals");
+    }
+    if (i == CHAPTERS - 1 && sRec.run != 0) {
+        sRec.story = sRec.run;
+        portAchievementCounterMax("seal_story", 1);
+        notice(portTrGame("The whole story sealed"), sRec.run);
+        printf("[seals] the story sealed: rules %d\n", sRec.run);
+    }
+}
+
+static void crossed(int from, int to) {
     int i;
     for (i = 0; i < BOSSES; i++) {
-        if (from < kBoss[i].story && to >= kBoss[i].story && sRec.held != 0) {
-            char name[64];
-            sRec.boss[i] = sRec.held;
-            portAchievementCounterBit("seal_bosses", i);
-            bossName(kBoss[i].unit, name, sizeof(name));
-            snprintf(what, sizeof(what), portTrGame("%s beaten under the rules"), name);
-            notice(what, sRec.held);
-            printf("[seals] boss %d (unit %d) sealed: rules %d\n", i, kBoss[i].unit, sRec.held);
+        if (from < kBoss[i].story && to >= kBoss[i].story) {
+            bossSealed(i, sRec.held);
         }
     }
     for (i = 0; i < CHAPTERS; i++) {
         if (from < kChapterEnd[i] && to >= kChapterEnd[i]) {
-            if (sRec.heldChapter == i && sRec.held != 0) {
-                sRec.chapter[i] = sRec.held;
-                portAchievementCounterBit("seal_chapters", i);
-                if (i == 0) {
-                    snprintf(what, sizeof(what), "%s", portTrGame("The prologue sealed"));
-                } else {
-                    snprintf(what, sizeof(what), portTrGame("Chapter %d sealed"), i);
-                }
-                notice(what, sRec.held);
-                printf("[seals] chapter %d sealed: rules %d\n", i, sRec.held);
-                portDiscoverUsed("challenge_seals");
-            }
-            if (i == CHAPTERS - 1 && sRec.run != 0) {
-                sRec.story = sRec.run;
-                portAchievementCounterMax("seal_story", 1);
-                notice(portTrGame("The whole story sealed"), sRec.run);
-                printf("[seals] the story sealed: rules %d\n", sRec.run);
-            }
+            chapterSealed(i, sRec.heldChapter == i ? sRec.held : 0);
             /* the next chapter begins: held from here, with the rules on now */
             sRec.heldChapter = i + 1;
             sRec.held = rulesNow();
@@ -387,10 +418,56 @@ static void crossed(int from, int to) {
     fflush(stdout);
 }
 
+/* An open-world file (port/open_world.h): each chapter has a story of its own, and GSW 0 reads the room's, so it
+ * jumps as Mario walks from one area to another. Here each moment is watched for by its own chapter's story, and the
+ * rules are held for every chapter apart: from its first step, wherever Mario goes meanwhile, to its end. */
+static void openFrame(int fresh, int played) {
+    static unsigned char sBossDone[BOSSES], sEndDone[CHAPTERS];
+    const int rules = rulesNow();
+    int i;
+    for (i = 0; i < CHAPTERS; i++) {
+        const int done = portStoryMomentReached(kChapterEnd[i]);
+        /* (a chapter not begun yet holds the rules on now, whatever they were before) */
+        const int held = done && sEndDone[i] ? 0 : i > 0 && !portOpenChapterBegun(i) ? rules : sRec.open[i] & rules;
+        if (!done && held != sRec.open[i]) {
+            sRec.open[i] = held;
+            sRec.dirty = 1;
+        }
+    }
+    if ((sRec.run & ~rules) != 0) {
+        sRec.run &= rules;
+        sRec.dirty = 1;
+    }
+    for (i = 0; i < BOSSES; i++) {
+        const int done = portStoryMomentReached(kBoss[i].story);
+        if (done && !fresh && !sBossDone[i] && played) {
+            bossSealed(i, sRec.open[endsBefore(kBoss[i].story - 1)]);
+            sRec.dirty = 1;
+        }
+        sBossDone[i] = (unsigned char)(done || (!fresh && sBossDone[i]));
+    }
+    for (i = 0; i < CHAPTERS; i++) {
+        const int done = portStoryMomentReached(kChapterEnd[i]);
+        if (done && !fresh && !sEndDone[i] && played) {
+            chapterSealed(i, sRec.open[i]);
+            sRec.dirty = 1;
+        }
+        sEndDone[i] = (unsigned char)(done || (!fresh && sEndDone[i]));
+    }
+    fflush(stdout);
+}
+
+void portSealsFlush(void) {
+    recSave();
+    sRec.key[0] = '\0';
+    sRec.dirty = 0;
+    sKnown = 0;
+}
+
 static void frameHook(void) {
     const SequenceType seq = seqGetSeq();
     int story, rules;
-    if (!sealsOn() || seq == SEQ_TITLE || seq == SEQ_LOAD || seq == SEQ_LOGO || seq == SEQ_GAME_OVER || gp == NULL ||
+    if (!sealsOn() || seq == SEQ_TITLE || seq == SEQ_LOAD || seq == SEQ_LOGO || seq == SEQ_GAME_OVER || !portFileInPlay() ||
         pouchGetPtr() == NULL || portReplayActive() || portStateSyncCopyHeld()) {
         if (sKnown) {
             recSave();
@@ -411,7 +488,7 @@ static void frameHook(void) {
         snprintf(name, sizeof(name), "%.16s", (const char*)gp->playerName);
         if (strcmp(key, sRec.key) != 0 || strcmp(name, sRec.name) != 0 || sRec.key[0] == '\0') {
             recLoad(key, name, story);
-        } else if (sRec.heldChapter != endsBefore(story)) {
+        } else if (!portOpenOn() && sRec.heldChapter != endsBefore(story)) {
             sRec.heldChapter = endsBefore(story); /* (the file loaded again, another chapter: not seen begun) */
             sRec.held = 0;
             sRec.run = 0;
@@ -420,6 +497,20 @@ static void frameHook(void) {
         sPrevStory = story;
         sWrites = gPortStoryScriptWrites;
         sKnown = 1;
+        if (portOpenOn()) {
+            openFrame(1, 0);
+        }
+        return;
+    }
+    if (portOpenOn()) {
+        const int writes = gPortStoryScriptWrites;
+        openFrame(0, writes != sWrites);
+        sWrites = writes;
+        sPrevStory = story;
+        if (sRec.dirty && seq == SEQ_GAME && ++sTick % 60 == 0) {
+            recSave();
+        }
+        noticeFrame();
         return;
     }
     if (story != sPrevStory) {

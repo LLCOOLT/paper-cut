@@ -374,7 +374,7 @@ struct Register {
     static std::string sLabels[PORT_PG_THEME_AREAS];
     for (int a = 0; a < PORT_PG_THEME_AREAS; a++) {
       std::snprintf(sKeys[a], sizeof(sKeys[a]), "pg_battle_theme_%d", a);
-      portSettingsDeclare(sKeys[a], 0, 0, themes - 1);
+      portSettingsDeclare(sKeys[a], 0, 0, themes); // (themes: 0.7.0's last, moved at the load)
       sLabels[a] = std::string("Battle music: ") + portPgThemeAreaName(a);
       portSettingsAddChoice("Audio", sLabels[a].c_str(),
                             "The music of the usual battles here, from the disc's own battle tracks. A pick here stays "

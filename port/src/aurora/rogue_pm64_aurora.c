@@ -7,6 +7,8 @@
 #include "rogue_internal.h"
 #include "port/enemy_variant.h"
 #include "port/hook_list.h"
+#include "port/look_hp.h"
+#include "port/members.h"
 #include "port/mod_host.h"
 #include "port/pm64.h"
 #include "port/pm64_enemy.h"
@@ -38,24 +40,20 @@ int roguePm64PartnersReady(void) {
 
 /* --- R6: the partners --- */
 
-static unsigned char sFileWorn[8];
-static int sKept;
-
 void roguePm64Lend(void) {
     static const unsigned char kNone[8] = {0};
-    if (gp == NULL || sKept) {
-        return;
+    if (gp != NULL) {
+        portPm64WornSet(kNone); /* (the run's partners as themselves, until one of Paper Mario's is picked) */
     }
-    portPm64WornGet(sFileWorn);
-    sKept = 1;
-    portPm64WornSet(kNone); /* (the run's partners as themselves, until one of Paper Mario's is picked) */
 }
 
-void roguePm64Return(void) {
-    if (sKept && gp != NULL) {
-        portPm64WornSet(sFileWorn);
-    }
-    sKept = 0;
+/* the partner in host's place as the run has him: his rank, HP and the moves his menu lists (tests read it) */
+void rogueLogPlace(int host) {
+    const PouchPartyData* d = &pouchGetPtr()->partyData[host];
+    const int m = portMemberWorn(host);
+    struct BattleWeapon* w[8];
+    printf("[rogue] place %d: %s, rank %d, HP %d/%d, %d moves\n", host, portMemberName(m), portMemberRank(m),
+           d->currentHP, d->maximumHP, portMemberMoves(m, portMemberRank(m), w, NULL, 8));
 }
 
 int rogueMetaPartnerDraw(PortSeedRand* r, RoguePick* out) {
@@ -108,9 +106,14 @@ void rogueMetaGive(const RoguePick* p) {
         const RoguePick h = {PICK_PARTNER, (short)host};
         rogueGive(&h); /* (the host joins, out at once if none is) */
     }
+    portMemberLentJoin(portMemberOfPm64(p->id)); /* (with the run, met on the file or not) */
     portPm64PartnerWear(host, p->id);
     portPm64WornGet(rogueMetaRun()->worn);
+    portLookHpSync(0);
+    pouchRevisePartyParam();
+    pouchGetPtr()->partyData[host].currentHP = pouchGetPtr()->partyData[host].maximumHP; /* (his own, not the host's) */
     printf("[rogue] Paper Mario partner %d joins in partner %d's place\n", p->id, host);
+    rogueLogPlace(host);
 }
 
 /* --- R12: the floors --- */

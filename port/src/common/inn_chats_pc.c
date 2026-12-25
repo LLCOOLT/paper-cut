@@ -211,7 +211,7 @@ _Static_assert(sizeof(kChats) / sizeof(kChats[0]) <= 48, "a heard bit a chat (po
 /* Paper Mario 64 partner reunions (the setting "pm64_reunions", on by default; Experimental "pm64_reunions"): with
  * the Paper Mario 64 partners in play (portPm64PartnersActive: the player's own ROM linked), a PM64 partner who has
  * joined and the TTYD partner whose place he takes (his host) meet at the first inn Mario sleeps at once both are
- * there, any chapter: a reunion plays before the chapter's chats, every time one is waiting, once a file. Paper
+ * there, any chapter: a reunion plays before the chapter's chats, every time one is waiting, once a file (then, with no unheard chat left, now and then again, pickRepeat). Paper
  * Cut's own lines; {A}..{H} are the PM64 partners' names, read from the player's ROM on the device (A Goombario,
  * B Kooper, C Bombette, D Parakarry, E Watt, F Sushie, G Lakilester, H Bow). Their heard bits are REUNION_BIT and
  * on (append only). */
@@ -574,6 +574,12 @@ int portInnChatShowing(const char* msg) {
 
 /* --- which chat, if any --------------------------------------------------------------------------------------- */
 
+/* a rest with no unheard chat that fits: one chance in this many that a heard one plays again */
+#define INN_CHAT_REPEAT_ODDS 10
+
+static int sLastPlayed = -1; /* the chat that played last (this run), so a repeat is never the same twice in a row */
+static int sRepeat;          /* the chat now playing is a repeat (its log line) */
+
 /* Paper Cut's own coin toss: never the game's random numbers */
 static unsigned toss(void) {
     static unsigned s;
@@ -615,6 +621,8 @@ static int reunionFits(const Chat* c) {
 
 /* the reunion to play now (REUNION_BIT + its number), or -1: the first unheard one that fits, every time */
 static int pickReunion(const char* test) {
+    /* (a test's "repeat": every chat counts as heard, see pickRepeat) */
+    const int pretendHeard = test != NULL && strcmp(test, "repeat") == 0;
     int i;
     if (!portInnReunionsOn()) {
         return -1;
@@ -625,11 +633,43 @@ static int pickReunion(const char* test) {
         return i >= 0 && i < REUNION_COUNT ? REUNION_BIT + i : -1;
     }
     for (i = 0; i < REUNION_COUNT; i++) {
-        if (reunionFits(&kReunions[i]) && !portInnChatHeard(REUNION_BIT + i, 0)) {
+        if (reunionFits(&kReunions[i]) && !pretendHeard && !portInnChatHeard(REUNION_BIT + i, 0)) {
             return REUNION_BIT + i;
         }
     }
     return -1;
+}
+
+/* a heard chat to play again, or -1: no unheard one fits this rest (the caller checked), so one chance in
+ * INN_CHAT_REPEAT_ODDS (a test's "repeat": every time), then any heard chat that fits the chapter and the partners
+ * Mario has as likely (a heard reunion too, with its setting on and its partner along), never the one that played
+ * last while another fits */
+static int pickRepeat(const char* test, int chapter) {
+    int i, n = 0, choice = -1, last = -1, lastFits = 0;
+    if (test != NULL && strcmp(test, "repeat") != 0) {
+        return -1; /* (a test's other settings stay as they were: no repeats) */
+    }
+    if (test == NULL && toss() % INN_CHAT_REPEAT_ODDS != 0) {
+        return -1;
+    }
+    for (i = 0; i < CHAT_COUNT + REUNION_COUNT; i++) {
+        const int id = i < CHAT_COUNT ? i : REUNION_BIT + (i - CHAT_COUNT);
+        const int ok = i < CHAT_COUNT ? portLabOn("inn_chats") && fits(&kChats[i], chapter)
+                                      : portInnReunionsOn() && reunionFits(&kReunions[i - CHAT_COUNT]);
+        if (!ok || (test == NULL && !portInnChatHeard(id, 0))) {
+            continue; /* (unheard ones have been offered already) */
+        }
+        if (id == sLastPlayed) {
+            lastFits = 1;
+            last = id;
+            continue;
+        }
+        n++;
+        if (choice < 0 || toss() % (unsigned)n == 0) { /* (the n-th with a chance of 1 in n) */
+            choice = id;
+        }
+    }
+    return choice >= 0 ? choice : (lastFits ? last : -1);
 }
 
 /* the chat to play now, or -1 */
@@ -652,6 +692,12 @@ static int pick(void) {
         }
     }
     if (!portLabOn("inn_chats")) {
+        /* (the reunions, with the chats' Lab off, may still repeat) */
+        const int again = pickRepeat(test, chapter);
+        if (again >= 0) {
+            sRepeat = 1;
+            return again;
+        }
         logf_(test, "none: the Lab is off", 0, 0, 0);
         return -1;
     }
@@ -669,7 +715,12 @@ static int pick(void) {
             }
         }
     }
-    if (choice < 0) {
+    if (choice < 0 || (test != NULL && strcmp(test, "repeat") == 0)) {
+        const int again = pickRepeat(test, chapter);
+        if (again >= 0) {
+            sRepeat = 1;
+            return again;
+        }
         logf_(test, "none: no unheard chat for chapter %d with these partners", chapter, 0, 0);
         return -1;
     }
@@ -681,21 +732,24 @@ static int pick(void) {
 }
 
 int portEvtInnChat(struct EventEntry* event, int isFirstCall) {
-    const int i = pick();
+    int i;
     (void)isFirstCall;
+    sRepeat = 0;
+    i = pick();
     if (i < 0) {
         evtSetValue(event, event->args[0], 0);
         return EVT_RETURN_DONE;
     }
     portInnChatHeard(i, 1);
     sChat = i;
+    sLastPlayed = i;
     if (getenv("TTYD_INN_CHAT") != NULL) {
         if (i >= REUNION_BIT) {
-            printf("[inn-chat] reunion %d: Paper Mario 64 partner %d and partner %d\n", i - REUNION_BIT,
-                   playing()->a - PM64_WHO, playing()->b);
+            printf("[inn-chat] reunion %d%s: Paper Mario 64 partner %d and partner %d\n", i - REUNION_BIT,
+                   sRepeat ? " again" : "", playing()->a - PM64_WHO, playing()->b);
         } else {
-            printf("[inn-chat] played %d: chapter %d, partners %d and %d\n", i, kChats[i].chapter, kChats[i].a,
-                   kChats[i].b);
+            printf("[inn-chat] played %s%d: chapter %d, partners %d and %d\n", sRepeat ? "again " : "", i,
+                   kChats[i].chapter, kChats[i].a, kChats[i].b);
         }
         fflush(stdout);
     }

@@ -20,7 +20,10 @@
  *   challenge_first_partner   (with permadeath) only each chapter's first
  *                             partner may fight
  *   challenge_fresh_seed      (with permadeath) each new file takes a new
- *                             randomizer seed */
+ *                             randomizer seed
+ *   challenge_luigi           Luigi's challenge: no level-ups, every badge
+ *                             1 BP (port/include/port/luigi_challenge.h)
+ *   challenge_luigi_bp        the BP it starts with (a step) */
 #include <stdio.h>
 #include <string.h>
 #include "port/gameplus.h"
@@ -42,6 +45,8 @@ static const struct {
     {"challenge_permadeath", 0, 0, 1},
     {"challenge_first_partner", 0, 0, 1},
     {"challenge_fresh_seed", 0, 0, 1},
+    {"challenge_luigi", 0, 0, 1},
+    {"challenge_luigi_bp", 2, 0, 4},
 };
 #define CHALLENGES ((int)(sizeof(kChallenges) / sizeof(kChallenges[0])))
 
@@ -58,8 +63,8 @@ void portChallengeDeclare(void) {
 }
 
 /* a mode's own rules (portChallengeOverride): in memory only, so no settings save, quit or crash keeps them */
-static int sOverride[CHALLENGES] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
-_Static_assert(CHALLENGES == 10, "sOverride: one -1 a rule");
+static int sOverride[CHALLENGES] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
+_Static_assert(CHALLENGES == 12, "sOverride: one -1 a rule");
 
 static int overrideIndex(const char* key) {
     size_t i;

@@ -69,9 +69,9 @@ const char* portJournalHintMsg(const char* tag) {
             /* the step's name after the place: in the menu's language (where it has one; else none), and not
                when it is the place again ("Rogueport (Rogueport)") */
             /* (the remake's name where "remake_place_names" renames it, as the banner and the partner hint) */
-            const char* remake = portPlaceNameRemakeArea(s->area);
+            const char* remake = portPlaceNameRemakeGame(s->area);
             char place[96], step[96];
-            snprintf(place, sizeof(place), "%s", remake != NULL ? portTrGame(remake) : msgSearch(tagArea));
+            snprintf(place, sizeof(place), "%s", remake != NULL ? remake : msgSearch(tagArea));
             snprintf(step, sizeof(step), "%s", portTrGame(s->name));
             if ((portTrLanguage() == 0 || strcmp(step, s->name) != 0) && strcmp(step, place) != 0) {
                 snprintf(raw, sizeof(raw), "%s %s (%s)", portTrGame("Where next:"), place, step);

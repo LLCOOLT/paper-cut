@@ -5,11 +5,13 @@
  * battle table; the map's only script starts the battle with an invisible
  * stand-in NPC (as the area's own scripts do: evt_npc_set_battle_info, then
  * evt_npc_battle_start) and, after it, goes on to the next map. */
+#include "port/open_world.h"
 #include "port/place_names.h"
 #include "port/scene_describe.h"
 #include "port/modes.h"
 #include "port/boss_rush2.h"
 #include "port/mode_leave.h"
+#include "port/mode_holds.h"
 #include "port/results.h"
 #include "port/playbill.h"
 #include "port/replay.h"
@@ -40,6 +42,7 @@
 #include "port/statesync.h"
 #include "port/special_places.h"
 #include "port/badge_try.h" /* a badge shop's try lends the pouch */
+#include "port/luigi_challenge.h"
 #include "battle/battle.h"
 #include "driver/dispdrv.h"
 #include "driver/msgdrv.h"
@@ -59,6 +62,7 @@
 #include "mario/mario_party.h"
 #include "party.h"
 #include "mario/mario_pouch.h"
+#include "port/members.h"
 #include "data/item_data.h"
 #include "mario/mariost.h"
 #include "system.h"
@@ -680,6 +684,7 @@ USER_FUNC(evt_mode_battle) {
 static void restorePouch(void) {
     if (sPouchSaved) {
         *pouchGetPtr() = sSavedPouch;
+        portMembersReturn("the boss modes");
         sPouchSaved = 0;
         portStatusWinSnap(); /* (the bar counted the loadout's down to the file's on screen, blinking) */
         printf("[modes] the file's pouch back: level %d, HP %d/%d, FP %d/%d\n", pouchGetPtr()->level,
@@ -935,6 +940,13 @@ static void pitMatch(int rematch) {
             printf("[modes2] pit round %d: the Armored Harriers need Yoshi, who hasn't joined: team %d instead\n",
                    (int)sStatus.step, (int)sTeam);
             fflush(stdout);
+        }
+        {
+            /* (tests: $TTYD_MODE_PIT_TEAM=N, the match's team: a row meets one team's fighters, pm64tattle_*) */
+            const char* team = getenv("TTYD_MODE_PIT_TEAM");
+            if (team != NULL && atoi(team) >= 1 && atoi(team) <= PIT_TEAMS) {
+                sTeam = atoi(team);
+            }
         }
     }
     sCondition = portModeRunPitMatch((int)sStatus.step, irand(CONDITION_COUNT), CONDITION_COUNT); /* (tests) */
@@ -1208,6 +1220,7 @@ void portModeLendGear(int jump, int hammer) {
 void portModeLendRevise(int fitBadges) {
     PouchData* p = pouchGetPtr();
     s32 i, cost = 0;
+    portLuigiChallengeLiftCosts(); /* (a lent loadout is at the game's own costs) */
     for (i = 0; i < MAX_BADGES; i++) {
         cost += itemDataTable[p->equippedBadges[i]].bp_cost;
     }
@@ -1237,11 +1250,13 @@ static void giveLoadout(int loadout) {
     PouchData* p = pouchGetPtr();
     const int late = loadout == PORT_LOADOUT_LATE;
     s32 i;
+    portMembersLend("the boss modes", PORT_LEND_PLACES); /* (everyone at the loadout's rank, members.h) */
     sSavedPouch = *p;
     sPouchSaved = 1;
     portPm64JoinHold(1); /* (every TTYD partner lent for the run: no PM64 partner joins by them) */
     for (i = 1; i <= 7; i++) {
         partyJoin((PartyId)i);
+        p->partyData[i].flags &= (u16)~POUCH_PARTY_FLAG_AWAY;
         p->partyData[i].attackLevel = (s16)(late ? 2 : 1);
         p->partyData[i].HPLevel = (s16)(late ? 2 : 1);
         p->partyData[i].techLevel = (s16)(late ? 2 : 1);
@@ -1273,6 +1288,7 @@ static void giveLoadout(int loadout) {
 /* boss modes 2.0's rush and refights with "As you are": the file's pouch kept as a loadout's is, so what the run
    spends (items, HP, a kit, a twist) comes back after it (restorePouch) */
 static void v2SavePouch(void) {
+    portMembersLend("the boss modes", PORT_LEND_OWN);
     sSavedPouch = *pouchGetPtr();
     sPouchSaved = 1;
     printf("[modes2] the file's pouch kept for the run: it comes back as it was\n");
@@ -1280,12 +1296,14 @@ static void v2SavePouch(void) {
 }
 
 int portModePitUnlocked(void) {
-    return swStoryPeek() >= STORY_STG3_34_RETURN_TO_ROGUEPORT; /* (menus read it too: no side effects) */
+    return portStoryReached(STORY_STG3_34_RETURN_TO_ROGUEPORT); /* (menus read it too: no side effects) */
 }
 
 /* Starts and stops asked for from the settings page (its own thread): done
  * on the game's frame (frameHook) */
 static int sStartMode, sStartLoadout, sStopAsked; /* __atomic */
+static int sStartQueued; /* __atomic: portModeQueue's start (asks nothing, waits for nothing) */
+static void heldFrame(void);
 static int sStartFrom = 1; /* __atomic: a boss rush's first step */
 
 static void holdRunStart(void);
@@ -1683,8 +1701,11 @@ static void frameHook(void) {
     returnToSpot();
     /* a start waits for the field (not a map change or a battle) and for a menu to close (the Start
      * menu's pages start these too: port/settings/features/modes.cpp) */
-    if (seqGetSeq() == SEQ_GAME && !gp->inBattle && !seqCheckSeq() && marioStGetSystemLevel() == 0) {
+    heldFrame();
+    if (seqGetSeq() == SEQ_GAME && !gp->inBattle && !seqCheckSeq() && marioStGetSystemLevel() == 0 &&
+        (__atomic_load_n(&sStartQueued, __ATOMIC_SEQ_CST) || !portModeStartWaits())) {
         const int mode = __atomic_exchange_n(&sStartMode, 0, __ATOMIC_SEQ_CST);
+        __atomic_store_n(&sStartQueued, 0, __ATOMIC_SEQ_CST);
         if (mode != PORT_MODE_NONE) {
             startNow(mode, __atomic_load_n(&sStartLoadout, __ATOMIC_SEQ_CST));
         }
@@ -1703,10 +1724,11 @@ static void frameHook(void) {
     goLaterFrame();        /* (a run's first map change, once its black is in) */
     fadeToMapFrame();      /* (the raid's, likewise) */
     portModeSwitchFrame(); /* (a start asked for with a leave: once the mode left is over) */
+    portModeHoldsFrame();  /* (whatever still holds a file that is gone: port/include/port/mode_holds.h) */
     portModeRunFrame();    /* (tests: $TTYD_MODERUN's checks, port/include/port/moderun.h) */
 }
 
-int portModeLending(void) {
+int portBossModesLending(void) {
     int s = 0;
     if (gp == NULL) {
         return 0;
@@ -1717,33 +1739,59 @@ int portModeLending(void) {
     if (sPouchSaved) {
         s |= PORT_LEND_POUCH;
     }
-    if (portRaidActive()) {
-        s |= PORT_LEND_POUCH | PORT_LEND_MAP;
-    }
-    if (portDojoActive()) {
-        s |= PORT_LEND_POUCH | PORT_LEND_MAP; /* (its end puts the file's pouch back, "every move" or not) */
-    }
-    if (portPuzzleActive(NULL, NULL, NULL) >= 0) {
-        s |= PORT_LEND_POUCH | PORT_LEND_MAP;
-    }
-    if (portVersusBusy()) {
-        s |= PORT_LEND_POUCH | PORT_LEND_WORDS | PORT_LEND_MAP;
-    }
-    s |= portRogueLending(); /* the roguelike's run (port/include/port/rogue.h) */
-    s |= portPit1000Lending(); /* the Pit of 1000's run (port/include/port/pit1000.h) */
-    s |= portFieldTrialLending(); /* a partner field trial (port/include/port/field_trials.h) */
-    s |= portGlitzCareerLending(); /* the Glitz Pit career (port/include/port/glitz_career.h) */
-    s |= portLevelLending(); /* a level edited or played (port/include/port/levels.h) */
-    s |= portSpecialLending(); /* a special place's visit (port/special_places.h) */
-    s |= portBadgeTryLending() ? PORT_LEND_POUCH : 0; /* a badge shop's try (port/include/port/badge_try.h) */
-    /* the modes' own maps (a start's and an end's frames too: the map change asked, not yet made), and a
-       refight's room before Mario is back in his spot. Star Haven is a host map but no mode's: an ordinary room
-       of the file, its board's refights and story bosses start from it as from the plaza (pm64_haven_aurora.c) */
-    if ((portModsIsHostMap(gp->currentMapName) && !portPm64HavenHere()) || portPuzzleReturning() ||
-        (sReturnPosAsked && strcmp(gp->currentMapName, sReturnMap) == 0)) {
-        s |= PORT_LEND_MAP;
+    if (sReturnPosAsked && strcmp(gp->currentMapName, sReturnMap) == 0) {
+        s |= PORT_LEND_MAP; /* (a refight's room before Mario is back in his spot) */
     }
     return s;
+}
+
+/* --- Mario has control ---
+ * A mode comes back to the room by a map change of its own, without the entrance a scene was begun by: a scene
+ * left in the middle never ends (Peach's in her room: its door stays locked, the chapter never goes on). So a mode
+ * starts only while Mario is the player's: as Mario, no keys and no control taken off him.
+ * Asked for, it is refused once they have been off for a while (sHeldFrames). A shorter hold is a room's entrance or
+ * the last of a talk, and a script that asks is a host's own talk, which has them off itself: that start is taken and
+ * waits (portModeStartWaits) until he is free. The Start menu's own hold is under a raised system level, which isn't
+ * counted. Not online while this game follows the host's (its keys are off the whole time), nor in a replay, whose
+ * starts must come on the frame they were recorded on. */
+#define HELD_LONG 90 /* field frames */
+static unsigned sHeldFrames;
+
+static int heldNow(void) {
+    if (portReplayActive() || portStateSyncCoopGuest() || portStateSyncWatcher()) {
+        return 0;
+    }
+    return marioKeyOffChk() > 0 || marioCtrlOffChk() > 0;
+}
+
+static int heroAway(void) {
+    const MarioWork* mario = marioGetPtr();
+    return mario != NULL && mario->characterId != 0; /* (Peach's or Bowser's part) */
+}
+
+int portModeStartWaits(void) {
+    return gp != NULL && marioGetPtr() != NULL && (heroAway() || heldNow());
+}
+
+static void heldFrame(void) {
+    if (gp == NULL || marioGetPtr() == NULL || seqGetSeq() != SEQ_GAME || seqCheckSeq() || gp->inBattle) {
+        sHeldFrames = 0;
+    } else if (marioStGetSystemLevel() == 0) {
+        sHeldFrames = heldNow() ? sHeldFrames + 1 : 0;
+    }
+}
+
+const char* portModeSceneRefusal(void) {
+    return heroAway() || (sHeldFrames >= HELD_LONG && !portEvtInUserFunc()) ? "Not now: the story keeps Mario here."
+                                                                            : NULL;
+}
+
+void portBossModesFileGone(void) {
+    stopNow();
+    restorePouch();
+    sReturnPosAsked = 0;
+    __atomic_store_n(&sStartMode, PORT_MODE_NONE, __ATOMIC_SEQ_CST);
+    __atomic_store_n(&sStopAsked, 0, __ATOMIC_SEQ_CST);
 }
 
 const char* portModeStartRefusal(void) {
@@ -1766,7 +1814,7 @@ const char* portModeStartRefusal(void) {
     if ((story = portTravelStoryKeeps()) != NULL) {
         return story; /* (the trip away and back would undo the stretch: the train, a timer, a follower) */
     }
-    return NULL;
+    return portModeSceneRefusal();
 }
 
 static int refused(const char** why) {
@@ -1849,7 +1897,7 @@ int portModeBossBeaten(int boss) {
     if (boss >= BOSS_COUNT && boss < bossCount()) {
         return gp != NULL; /* Paper Mario 64's: open any time */
     }
-    return boss >= 0 && boss < BOSS_COUNT && gp != NULL && swStoryPeek() >= kBeatenAt[boss];
+    return boss >= 0 && boss < BOSS_COUNT && gp != NULL && portStoryReached(kBeatenAt[boss]);
 }
 
 int portModeRefight(int boss, int loadout, const char** why) {
@@ -1915,6 +1963,7 @@ int portModePm64FightAs(int fight, int loadout, int early, const char** why) {
 void portModeQueue(int mode, int loadout) {
     __atomic_store_n(&sStartFrom, 1, __ATOMIC_SEQ_CST); /* (a remix's tier: portModeQueueRemix sets it first) */
     __atomic_store_n(&sStartLoadout, loadout, __ATOMIC_SEQ_CST);
+    __atomic_store_n(&sStartQueued, 1, __ATOMIC_SEQ_CST);
     __atomic_store_n(&sStartMode, mode, __ATOMIC_SEQ_CST);
 }
 

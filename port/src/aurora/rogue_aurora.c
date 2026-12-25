@@ -18,6 +18,7 @@
 #include "port/modes.h"
 #include "port/mods.h"
 #include "port/pit1000.h"
+#include "port/mode_holds.h"
 #include "port/platform.h"
 #include "port/pm64.h"
 #include "port/replay.h"
@@ -39,6 +40,7 @@
 #include "mario/mario.h"
 #include "mario/mario_party.h"
 #include "mario/mario_pouch.h"
+#include "port/members.h"
 #include "mario/mariost.h"
 #include "party.h"
 #include "pmario_sound.h"
@@ -319,6 +321,7 @@ static void goToFloor(int floor) {
 }
 
 static void keepRun(int next) {
+    PortLentKeep k;
     RogueSave* s = (RogueSave*)calloc(1, sizeof(RogueSave)); /* (a whole pouch: not on the game's stack) */
     if (s == NULL) {
         return;
@@ -335,7 +338,8 @@ static void keepRun(int next) {
     s->ms = portRogueElapsed();
     s->pouch = *pouchGetPtr();
     rogueMetaKeep(&s->meta); /* (R5-R7, R12: rogue_meta.h) */
-    if (!rogueSaveWrite(s)) {
+    portMembersLentKeep(&k); /* (who came with the run, worn or put away) */
+    if (!rogueSaveWrite(s, &k)) {
         printf("[rogue] the run couldn't be kept\n");
         fflush(stdout);
     } else {
@@ -355,6 +359,7 @@ static void scale(void) {
 
 /* the file's pouch kept, the run's lent; Mario's partner out kept and put away */
 static void lend(void) {
+    portMembersLend("the roguelike", PORT_LEND_PLACES); /* (first: the partners' own ranks and HP are the file's) */
     sSavedPouch = *pouchGetPtr();
     sPouchSaved = 1;
     sSavedParty = marioGetParty(); /* (the partner, 1-7; marioGetPartyId is a party slot) */
@@ -374,6 +379,7 @@ static void giveStart(void) {
     int i;
     for (i = 1; i <= 7; i++) {
         partyLeft((PartyId)i);
+        p->partyData[i].flags &= (u16)~POUCH_PARTY_FLAG_AWAY; /* (away in the file's story, not in the run) */
         p->partyData[i].attackLevel = p->partyData[i].HPLevel = p->partyData[i].techLevel = 0;
     }
     p->level = 1;
@@ -466,8 +472,9 @@ static void startNow(void) {
 
 static void continueNow(void) {
     RogueSave* s = (RogueSave*)calloc(1, sizeof(RogueSave));
+    PortLentKeep k;
     int i;
-    if (s == NULL || !rogueSaveRead(s)) {
+    if (s == NULL || !rogueSaveRead(s, &k)) {
         free(s);
         return;
     }
@@ -479,7 +486,15 @@ static void continueNow(void) {
     sMsBefore = s->ms;
     lend();
     *pouchGetPtr() = s->pouch;
-    rogueMetaResume(&s->meta); /* (rogue_meta.h) */
+    rogueMetaResume(&s->meta, &k); /* (rogue_meta.h) */
+    if (k.magic == 0) {
+        /* (kept by a build that didn't keep who came: the drafts' picks still say so) */
+        for (i = 0; i < sPickCount; i++) {
+            if (sPicks[i].kind == PICK_PM64) {
+                portMemberLentJoin(portMemberOfPm64(sPicks[i].id));
+            }
+        }
+    }
     for (i = 1; i <= 7; i++) {
         if (partyChkJoin((PartyId)i)) {
             marioPartyEntry((PartyId)i); /* (the first partner of the run's out) */
@@ -500,6 +515,7 @@ static void restore(int goHome) {
     rogueMetaRestore(); /* (rogue_meta.h) */
     if (sPouchSaved) {
         *pouchGetPtr() = sSavedPouch;
+        portMembersReturn("the roguelike");
         portStatusWinSnap(); /* (the file's pouch shown as it is, never counted down from the mode's and blinked) */
         sPouchSaved = 0;
         printf("[rogue] the file's pouch back: level %d, HP %d/%d\n", pouchGetPtr()->level, pouchGetPtr()->currentHP,
@@ -988,7 +1004,7 @@ static void frameHook(void) {
         RogueSave* s = (RogueSave*)calloc(1, sizeof(RogueSave));
         sFilesRead = 1;
         (void)portRogueHistoryCount();
-        __atomic_store_n(&sKept, s != NULL && rogueSaveRead(s), __ATOMIC_SEQ_CST);
+        __atomic_store_n(&sKept, s != NULL && rogueSaveRead(s, NULL), __ATOMIC_SEQ_CST);
         free(s);
     }
     testFrame();
@@ -998,11 +1014,13 @@ static void frameHook(void) {
     }
     if (!portRogueActive()) {
         __atomic_store_n(&sStopAsked, 0, __ATOMIC_SEQ_CST);
-        if (fieldFree()) {
+        if (fieldFree() && !portModeStartWaits()) {
             if (__atomic_exchange_n(&sStartAsked, 0, __ATOMIC_SEQ_CST)) {
                 __atomic_store_n(&sContinueAsked, 0, __ATOMIC_SEQ_CST);
                 if (refusal() == NULL) {
                     startNow();
+                } else { /* (a versus start's or today's run dropped with it: not the next plain run's) */
+                    rogueNetDropStart();
                 }
             } else if (__atomic_exchange_n(&sContinueAsked, 0, __ATOMIC_SEQ_CST) && refusal() == NULL) {
                 continueNow();
@@ -1039,6 +1057,19 @@ static void frameHook(void) {
 #define PORT_HOOK(index, name) static const int kSlot_##name = index;
 PORT_HOOK_LIST
 #undef PORT_HOOK
+
+void portRogueFileGone(void) {
+    if (portRogueActive()) {
+        suspendRun(); /* (kept to continue, as at the title) */
+    }
+    if (sPouchSaved) {
+        restore(0);
+    }
+    sReturnAsked = 0;
+    __atomic_store_n(&sStartAsked, 0, __ATOMIC_SEQ_CST);
+    __atomic_store_n(&sContinueAsked, 0, __ATOMIC_SEQ_CST);
+    __atomic_store_n(&sStopAsked, 0, __ATOMIC_SEQ_CST);
+}
 
 void portRogueInit(void) {
     int i;

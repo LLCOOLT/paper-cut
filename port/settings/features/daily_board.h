@@ -18,10 +18,14 @@ struct PortDailyBoardView {
   int date = 0;        // the day the answer is of (YYYYMMDD), 0 none yet
   int count = 0;       // finished that day
   int rank = 0;        // this player's place, 0 none
+  int logic = 0;       // whose places the board is of (askBoard)
   std::vector<PortDailyBoardLine> top;
 };
 
 // the board as it stands (a copy, under daily.cpp's lock)
 void portDailyBoardView(PortDailyBoardView* out);
-// the day's board fetched again (nothing sent); a fetch under way already: nothing more
+// the day's board fetched again (nothing sent), as a new file of this version plays the day; a fetch under way
+// already: nothing more
 void portDailyBoardAsk(int date);
+// ... and whether the board fetched is that one (not a day's file of an older logic)
+bool portDailyBoardNewest(const PortDailyBoardView& v);

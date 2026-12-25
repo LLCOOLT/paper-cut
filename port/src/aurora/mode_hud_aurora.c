@@ -1,6 +1,7 @@
 /* The modes' boxes at the top of the picture, in the game's look (port/include/port/mode_hud.h): posted by the
  * features' overlay functions in the ImGui pass, drawn by the game's 2D camera with its window frame and font. */
 #include "port/mode_hud.h"
+#include "port/button_markup.h"
 #include "port/modes.h"
 #include "port/hook_list.h"
 #include "port/hud.h"
@@ -360,8 +361,14 @@ static float rowHeight(const Row* r) {
     return r->kind == KIND_BAR ? 14.0f : 24.0f * scaleOf(r->size) + 2.0f;
 }
 
+/* a button's picture ({R}) as large as the row's letters, a little over their capitals (measured and drawn alike) */
+#define ROW_ICON 0.48f
+
 static float textWidth(const char* s, float scale) {
-    return s[0] != '\0' ? portUiTextWidth(s, scale) : 0.0f;
+    const float iconWas = portButtonsGameIconScale(ROW_ICON * scale);
+    const float w = s[0] != '\0' ? portUiTextWidth(s, scale) : 0.0f;
+    portButtonsGameIconScale(iconWas);
+    return w;
 }
 
 /* a row's width at its size; *squeeze: the scale that fits it in MAX_W */
@@ -396,7 +403,9 @@ static float clockLabelScale(const Row* r) {
 
 static void text(float x, float y, float scale, unsigned rgba, const char* s) {
     if (s[0] != '\0') {
+        const float iconWas = portButtonsGameIconScale(ROW_ICON * scale);
         portUiText(x, y, scale, rgba, PORT_UI_LEFT, 0.0f, s);
+        portButtonsGameIconScale(iconWas);
     }
 }
 

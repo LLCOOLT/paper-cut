@@ -141,7 +141,8 @@ USER_FUNC(evt_mv_wait) {
 }
 
 /* LW(13): 1 when the talk was this reading (her talk ends), 0 to go on to her own readings. Her window is open (her
- * greeting's question answered), so each line goes on in it (evt_msg_print_add), as her own do */
+ * greeting's question answered), so each line goes on in it (evt_msg_print_add), as her own do: never
+ * evt_msg_continue between them, which closes it, and the lines after it were never shown */
 EVT_BEGIN(portMerluvleeReadings)
     SET_VALUE(LW(13), 0)
     CALL(evt_mv_on, LW(14))
@@ -150,7 +151,6 @@ EVT_BEGIN(portMerluvleeReadings)
     END_IF
     CALL(evt_msg_print_add, 0, STRING("pc_mv_offer"))
     CALL(evt_msg_select, 0, STRING("pc_mv_offer_sel"))
-    CALL(evt_msg_continue)
     IF_INT_NOT_EQUAL(LW(0), 0)
         RETURN
     END_IF
@@ -158,7 +158,6 @@ EVT_BEGIN(portMerluvleeReadings)
     CALL(evt_msg_print_add, 0, STRING("pc_mv_what"))
     CALL(evt_win_coin_on, 0, LW(12))
     CALL(evt_msg_select, 0, STRING("pc_mv_kinds"))
-    CALL(evt_msg_continue)
     IF_INT_EQUAL(LW(0), 4)
         CALL(evt_win_coin_off, LW(12))
         CALL(evt_msg_print_add, 0, STRING("pc_mv_later"))

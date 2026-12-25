@@ -72,8 +72,9 @@ typedef struct PortEnemyVariant {
     int coins;        /* added when beaten */
     int pm64;         /* a Paper Mario 64 enemy (port/include/port/pm64_enemy.h): its index + 1; 0 none */
     int spm;          /* a Super Paper Mario enemy it is drawn as (port/include/port/spm_foes.h): index + 1; 0 none */
-    char name[PORT_VARIANT_NAME_MAX];     /* "" the game's */
-    char tattle[PORT_VARIANT_TATTLE_MAX]; /* "" the game's */
+    char name[PORT_VARIANT_NAME_MAX];     /* "" the game's; a Paper Mario 64 enemy's English name: the ROM's name of
+                                             it in the language on screen (portPm64VariantTexts) */
+    char tattle[PORT_VARIANT_TATTLE_MAX]; /* "" the game's, or the Paper Mario 64 enemy's from the ROM */
 } PortEnemyVariant;
 
 /* A variant with nothing changed for baseKind. */
@@ -122,6 +123,14 @@ int portEnemyVariantDamage(const struct BattleUnit* attacker, const struct Battl
 /* battle_damage.c BattleCheckDamage: the weapon with the attacker's borrowed
  * move's status in it (a copy; the weapon itself when none). */
 struct BattleWeapon* portEnemyVariantWeapon(const struct BattleUnit* attacker, struct BattleWeapon* weapon);
+/* master_quest_aurora.c, an enemy as it enters: what the set adds to its attack (0 none), for its Tattle's number. */
+void portEnemyVariantUnitMore(const struct BattleUnit* unit, int attack);
+/* An enemy's usual hit `attack` as it lands here on an unguarded target: with the set's add, the difficulty and level
+ * sync (battle_damage.c BattleCalculateDamage). For a Paper Mario 64 enemy's or boss's Tattle. */
+int portEnemyVariantUnitAttack(const struct BattleUnit* unit, int attack);
+/* Each game frame: a fight's Paper Mario 64 enemies' names and Tattles set again when the language, the ROM or an
+ * enemy's HP or attack (a mode's rule after it entered) has changed. */
+void portEnemyVariantFrame(void);
 /* The coins the variants beaten this battle add (battle_seq_end.c). */
 int portEnemyVariantCoins(void);
 /* The battle ended: disarmed, the name and Tattle texts put back. */

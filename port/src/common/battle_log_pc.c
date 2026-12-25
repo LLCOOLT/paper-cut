@@ -10,6 +10,7 @@
 #include "port/battle_aids.h"
 #include "port/battle_notes.h"
 #include "port/labs.h"
+#include "port/members.h"
 #include "port/pause_forms.h"
 #include "port/settings.h"
 #include "port/tr.h"
@@ -83,7 +84,9 @@ static Event* last(void) {
 /* a unit's name as the game says it, with a letter when its kind is there more than once ("Goomba B") */
 static void nameOf(const BattleUnit* u, char* out) {
     BattleWork* wp = _battleWorkPointer;
-    const char* name = u != NULL && u->kindParams != NULL && u->kindParams->name != NULL ? msgSearch(u->kindParams->name) : NULL;
+    const char* name = u != NULL && u->kindParams != NULL && u->kindParams->name != NULL
+                           ? portUnitShownNameQuiet(u->kindParams->name, u->kindParams->name, u->currentKind == UNIT_YOSHI)
+                           : NULL;
     int i, same = 0, before = 0;
     snprintf(out, NAME, "%s", name != NULL ? name : "?");
     if (wp == NULL || u == NULL || u->alliance != 1) {
@@ -113,7 +116,8 @@ static void weaponName(const BattleWeapon* w, char* out) {
         return;
     }
     if (w->name != NULL && w->name[0] != '\0') {
-        s = msgSearch(w->name);
+        /* (a PM64 partner's or a Pixl's move: its tag has no text, and the log said "No messages", 81_moon_pm64) */
+        s = portMsgHas(w->name) ? msgSearch(w->name) : portMemberMoveShownName(w);
     }
     if ((s == NULL || s[0] == '\0') && w->itemId > 0) {
         s = msgSearch(itemDataTable[w->itemId].name);

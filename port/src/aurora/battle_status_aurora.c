@@ -17,6 +17,7 @@
 #include "port/savestate.h"
 #include "port/settings.h"
 #include "port/speech.h"
+#include "port/members.h"
 #include "port/tr.h"
 #include "port/ui_kit.h"
 #include "battle/battle.h"
@@ -76,8 +77,9 @@ static void statuses(BattleUnit* unit, char* out, size_t size) {
 }
 
 static const char* unitName(BattleUnit* unit) {
-    const char* name = unit->kindParams != NULL && unit->kindParams->name != NULL ? msgSearch(unit->kindParams->name)
-                                                                                  : NULL;
+    const char* name = unit->kindParams != NULL && unit->kindParams->name != NULL
+                           ? portUnitShownNameQuiet(unit->kindParams->name, unit->kindParams->name, unit->currentKind == UNIT_YOSHI)
+                           : NULL;
     return name != NULL && name[0] != '\0' ? name : portTrGame("an enemy");
 }
 

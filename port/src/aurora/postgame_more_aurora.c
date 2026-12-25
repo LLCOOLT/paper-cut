@@ -20,6 +20,8 @@
  *
  * Every NPC here is one of the game's models (a Boo, a Toad, a Pianta) with
  * Paper Cut's own lines, set beside the game's own in their rooms. */
+#include "port/haven_rivals.h"
+#include "port/open_world.h"
 #include "port/statesync.h"
 #include "port/postgame_extra.h"
 #include "port/online.h"
@@ -439,7 +441,7 @@ static int spotWanted(int i) {
     const int story = swByteGet(0);
     switch (i) {
     case 0: return on("pg_boo_quiz") && story >= STORY_STG8_END_AFTER_THE_BATTLE;
-    case 1: return on("pg_newsletter") && story >= STORY_STG8_00_START && !swGet(PORT_GSWF_PG_NEWS_DONE);
+    case 1: return on("pg_newsletter") && portStoryReached(PORT_HAVEN_AFTER_CH7) && !swGet(PORT_GSWF_PG_NEWS_DONE);
     case 2:
     case 3:
     case 4:
@@ -447,10 +449,12 @@ static int spotWanted(int i) {
                !swGet(PORT_GSWF_PG_NEWS_1 + (i - 2));
     case 5: return on("pg_buy_tokens") && story >= STORY_STG2_44_FINDING_DON_PIANTA;
     case 6: {
-        /* after chapter 3, not at the ending's scene in the room (story 402 exactly), not in the career's or a mode's
+        /* after chapter 3 (from the story's leaving Glitzville, STG3_34: the locker room's own talk and the Glitz
+           Pit's end-of-chapter scenes run till then, tou_08.c, tou_05.c), not at the ending's scene in the room
+           (story 402 exactly), not in the career's or a mode's
            run (the career's hub is its own copy of the room, but its people come and go through here too) */
         const PortModeStatus* m = portModeStatus();
-        return on("pg_rawk_hawk") && story >= STORY_STG3_END_TO_STAGE_4 && story != STORY_STG8_END_AFTER_THE_BATTLE &&
+        return on("pg_rawk_hawk") && story >= STORY_STG3_34_RETURN_TO_ROGUEPORT && story != STORY_STG8_END_AFTER_THE_BATTLE &&
                !portGlitzCareerActive() && (m->mode == PORT_MODE_NONE || m->finished) && marioGetPtr() != NULL &&
                marioGetPtr()->characterId == 0; /* (Mario's own: not Bowser's or Peach's turns) */
     }

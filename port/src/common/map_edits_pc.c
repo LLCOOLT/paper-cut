@@ -83,6 +83,7 @@ void portMapThingInit(PortMapThing* t, int type) {
     t->gswf = t->gswfOff = t->gsw = -1;
     t->setting = -1;
     t->usesGsw = -1;
+    t->usesGswf = -1;
 }
 
 int portMapThingType(const char* name) {
@@ -133,6 +134,7 @@ typedef struct Store {
 } Store;
 
 static Store sBuiltin; /* the remake's (added once, never cleared) */
+static Store sRoomSet; /* the linked remake's for the room now (portMapEditsRoomSet) */
 static Store sStores[2]; /* the mods': the one in use, the one filling */
 static int sUse = -1, sFill = -1;
 static Store sLive; /* the editor's set for one room */
@@ -205,7 +207,7 @@ int portMapEditsLevelHas(const char* room) {
    room while the level is on: the level's only */
 typedef int (*EntryFn)(const Entry* e, void* user);
 static int eachEntry(const char* source, const char* room, EntryFn fn, void* user) {
-    const Store* stores[3];
+    const Store* stores[4];
     int s, i;
     if (sLevelOn && portMapEditsLevelHas(room)) {
         for (i = 0; i < sLevel.n; i++) {
@@ -219,7 +221,8 @@ static int eachEntry(const char* source, const char* room, EntryFn fn, void* use
     stores[0] = &sBuiltin;
     stores[1] = sUse >= 0 ? &sStores[sUse] : NULL;
     stores[2] = sLiveOn ? &sLive : NULL;
-    for (s = 0; s < 3; s++) {
+    stores[3] = &sRoomSet;
+    for (s = 0; s < 4; s++) {
         for (i = 0; stores[s] != NULL && i < stores[s]->n; i++) {
             const Entry* e = &stores[s]->e[i];
             if (strcmp(e->room, room) != 0 || (source != NULL && strcmp(e->source, source) != 0)) {
@@ -318,12 +321,26 @@ static int sRespawnAsked;
 static int sShopSlot = -1; /* the NPC whose shop is open */
 static unsigned sPlacedRemake; /* the remake's settings (a bit each, PORT_RM_*) the room's things were placed by */
 
+#define PIPES_071_BIT (1u << 31)
+#define BLOCKS_MORE_BIT (1u << 30)
+#define SIDE_PIPES_BIT (1u << 29)
+_Static_assert(PORT_RM_COUNT < 29, "remakeMask's bits");
+/* the settings with things that a 0.7.0 friend's coming or leaving changes (their rule) */
+#define RULED_071 (1u << PORT_RM_PIPE_ROOM | 1u << PORT_RM_BLOCKS | 1u << PORT_RM_SHORTCUT_PIPES | \
+                   1u << PORT_RM_KEELHAUL)
+
 static unsigned remakeMask(void) {
     unsigned m = 0;
     int i;
     for (i = 0; i < PORT_RM_COUNT; i++) {
         m |= portRemakeMap(i) ? 1u << i : 0u;
     }
+    /* (which pipes the pipe room's are: a 0.7.0 friend came or left) */
+    m |= portRemakePipesRule(PORT_RM_PIPES_071) ? PIPES_071_BIT : 0u;
+    /* (the blocks' third value: the remake's alone) */
+    m |= portRemakeMapExtras(PORT_RM_BLOCKS) ? BLOCKS_MORE_BIT : 0u;
+    /* (Hooktail Castle's own side pipes open: the remake's room shown, or not any more) */
+    m |= portRemakeSidePipes() ? SIDE_PIPES_BIT : 0u;
     return m;
 }
 
@@ -350,9 +367,12 @@ static int slotOfName(const char* name) {
 
 /* the thing there now (the save's state) */
 static int unlocked(const PortMapThing* t) {
-    const int story = swByteGet(GSW_STORY_PROGRESS);
-    if (t->setting >= 0 && !portRemakeMap(t->setting)) {
+    const int story = portRemakePipeStory(t->bero, swByteGet(GSW_STORY_PROGRESS));
+    if (t->setting >= 0 && (!portRemakeMap(t->setting) || !portRemakeMapRule(t->rule))) {
         return 0;
+    }
+    if (t->bero[0] != '\0' && strcmp(gp->beroEnterName, t->bero) == 0) {
+        return !t->hidden; /* (the pipe Mario came out of is there, open or not yet) */
     }
     if ((t->story > 0 && story < t->story) || (t->storyBelow > 0 && story >= t->storyBelow)) {
         return 0;
@@ -468,6 +488,9 @@ static USER_FUNC(evt_me_used) {
     if (i >= 0 && sSlots[i].t.usesGsw >= 0) {
         swByteSet(sSlots[i].t.usesGsw, sSlots[i].t.usesValue);
     }
+    if (i >= 0 && sSlots[i].t.usesGswf >= 0) {
+        swSet(sSlots[i].t.usesGswf);
+    }
     return EVT_RETURN_DONE;
 }
 
@@ -514,6 +537,7 @@ static USER_FUNC(evt_me_pipe_entry) {
     mobj->mainFunc = pipeMain;
     mobjCalcMtx(mobj);
     animPoseSetAnim(mobj->poseId, "S_1", 1);
+    portRemakeHousePipe(name);
     {
         const int i = slotOfName(name);
         if (i >= 0 && sSlots[i].t.tint != PORT_MT_TINT_NONE) {
@@ -529,11 +553,10 @@ static USER_FUNC(evt_me_pipe_entry) {
 
 static int sTintNow; /* the pose being drawn is a tinted pipe's: its PORT_MT_TINT_* (0 none) */
 
-void portMapEditsTintPose(const void* pose) {
+int portMapEditsPipeTint(const void* pose) {
     int i;
-    sTintNow = 0;
     if (pose == NULL) {
-        return;
+        return PORT_MT_TINT_NONE;
     }
     for (i = 0; i < SLOTS; i++) {
         MapObjectEntry* mobj;
@@ -542,9 +565,25 @@ void portMapEditsTintPose(const void* pose) {
         }
         mobj = mobjNameToPtrNoAssert(sSlots[i].name);
         if (mobj != NULL && (const void*)animPoseGetAnimPosePtr(mobj->poseId) == pose) {
-            sTintNow = sSlots[i].t.tint;
-            return;
+            return sSlots[i].t.tint;
         }
+    }
+    return PORT_MT_TINT_NONE;
+}
+
+void portMapEditsTintPose(const void* pose) { sTintNow = portMapEditsPipeTint(pose); }
+
+void portMapEditsPipeTintPixel(int tint, unsigned char rgb[3]) {
+    if (tint == PORT_MT_TINT_GOLD) {
+        /* (goldOf's lift is for the GameCube's dark green: the remake's is bright, and came out cream) */
+        const unsigned l = (77u * rgb[0] + 150u * rgb[1] + 29u * rgb[2]) >> 8;
+        rgb[0] = (unsigned char)(l * 17 / 10 > 255 ? 255 : l * 17 / 10);
+        rgb[1] = (unsigned char)(l * 23 / 20 > 255 ? 255 : l * 23 / 20);
+        rgb[2] = (unsigned char)(l * l / 255 * 7 / 20);
+    } else if (tint == PORT_MT_TINT_BLUE) {
+        const unsigned char g = rgb[1];
+        rgb[1] = rgb[2];
+        rgb[2] = g;
     }
 }
 
@@ -691,6 +730,11 @@ static EVT_BEGIN(me_place_pipe)
     RETURN
 EVT_END()
 
+static EVT_BEGIN(me_place_pipe_only)
+    CALL(evt_me_pipe_entry, LW(0), LW(1), LW(2), LW(3))
+    RETURN
+EVT_END()
+
 static EVT_BEGIN(me_place_save)
     CALL(evt_mobj_save_blk, LW(0), LW(1), LW(2), LW(3), 0, 0)
     RETURN
@@ -730,25 +774,85 @@ EVT_END()
 
 static void place(int slot);
 
+/* the slot's mobj or item is in the room */
+static int standsNow(const Slot* s) {
+    const ItemWork* wp;
+    int i;
+    if (s->t.type != PORT_MT_ITEM && s->t.type != PORT_MT_COIN) {
+        return mobjNameToPtrNoAssert(s->name) != NULL;
+    }
+    wp = portItemGetWork();
+    for (i = 0; wp != NULL && i < wp->count; i++) {
+        if ((wp->entries[i].flags & ITEM_FLAG_USED) && strcmp(wp->entries[i].name, s->name) == 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+void portMapEditsShow(const char* id) {
+    int j;
+    for (j = 0; j < SLOTS; j++) {
+        Slot* s = &sSlots[j];
+        /* (a hidden thing has a slot with no name until shown) */
+        if (s->used && s->name[0] == '\0' && strcmp(s->t.id, id) == 0) {
+            place(j);
+        }
+    }
+}
+
+const char* portMapEditsMobj(const char* id) {
+    int j;
+    for (j = 0; j < SLOTS; j++) {
+        if (sSlots[j].used && sSlots[j].name[0] != '\0' && strcmp(sSlots[j].t.id, id) == 0) {
+            return sSlots[j].name;
+        }
+    }
+    return NULL;
+}
+
+float portMapEditsNear(float x, float y, float z, const char* self, char* what, int size, int* type) {
+    float best = 1e9f;
+    int i;
+    if (gp == NULL || strcmp(sPlacedRoom, gp->currentMapName) != 0) {
+        return best; /* (the slots are another room's) */
+    }
+    for (i = 0; i < SLOTS; i++) {
+        const Slot* s = &sSlots[i];
+        const PortMapThing* t = &s->t;
+        float d;
+        if (!s->used || !portMapThingPlaced(t->type) || t->type == PORT_MT_ENEMY || t->type == PORT_MT_START ||
+            t->type == PORT_MT_GOAL || fabsf(t->pos[1] - y) > 80.0f ||
+            (self != NULL && self[0] != '\0' &&
+             (strcmp(t->id, self) == 0 || strcmp(s->name, self) == 0 || strcmp(t->bero, self) == 0))) {
+            continue;
+        }
+        if ((t->type == PORT_MT_ITEM || t->type == PORT_MT_COIN || t->type == PORT_MT_SWITCH) && s->name[0] != '\0' &&
+            (s->placeId == 0 || !evtCheckID(s->placeId)) && !standsNow(s)) {
+            continue; /* (taken, or pressed and gone) */
+        }
+        d = sqrtf((t->pos[0] - x) * (t->pos[0] - x) + (t->pos[2] - z) * (t->pos[2] - z));
+        if (d < best) {
+            best = d;
+            *type = t->type;
+            snprintf(what, (size_t)size, "the %s %s", portMapThingTypeName(t->type),
+                     t->id[0] != '\0' ? t->id : (t->bero[0] != '\0' ? t->bero : s->name));
+        }
+    }
+    return best;
+}
+
 /* (slot): a switch pressed: the things it shows placed now */
 static USER_FUNC(evt_me_shows) {
     const int i = slotOfEvent(event);
-    int k, j;
+    int k;
     (void)isFirstCall;
     if (i < 0) {
         return EVT_RETURN_DONE;
     }
     for (k = 0; k < PORT_MT_SHOWS_MAX; k++) {
-        const char* id = sSlots[i].t.shows[k];
-        if (id[0] == '\0') {
-            continue;
-        }
-        for (j = 0; j < SLOTS; j++) {
-            Slot* s = &sSlots[j];
-            /* (a hidden thing has a slot with no name until shown) */
-            if (s->used && s->name[0] == '\0' && strcmp(s->t.id, id) == 0) {
-                place(j);
-            }
+        if (sSlots[i].t.shows[k][0] != '\0') {
+            portMapEditsShow(sSlots[i].t.shows[k]);
         }
     }
     return EVT_RETURN_DONE;
@@ -1221,14 +1325,33 @@ static void place(int slot) {
         return;
     }
     snprintf(s->name, sizeof(s->name), "me%d_%d", sGen % 1000, slot);
+    if (t->bero[0] != '\0') {
+        snprintf(s->name, sizeof(s->name), "%.15s", t->bero + 5); /* (past "MOBJ_") */
+        portRemakePipeAt(t->bero, t->pos);
+        portRemakeShortcutTo(t->bero, t->to, sizeof(t->to), t->entrance, sizeof(t->entrance));
+    }
     snprintf(s->hit, sizeof(s->hit), "MOBJ_%s", s->name);
+    if (t->type == PORT_MT_PIPE) {
+        /* (two pipes in or against each other: a fault of ours or a mod's, said for the rows and a report's log) */
+        char by[64] = "";
+        int type = 0;
+        const float d = portMapEditsNear(t->pos[0], t->pos[1], t->pos[2], s->name, by, sizeof(by), &type);
+        if (type == PORT_MT_PIPE && d < 100.0f) {
+            printf("[map edits] CROWDED %s: the pipe %s at %.0f %.0f %.0f, %.0f from %s\n", gp->currentMapName, s->name,
+                   t->pos[0], t->pos[1], t->pos[2], d, by);
+        }
+    }
     args[0] = (EvtWord)s->name;
     args[1] = (EvtWord)(s32)t->pos[0];
     args[2] = (EvtWord)(s32)t->pos[1];
     args[3] = (EvtWord)(s32)t->pos[2];
     switch (t->type) {
         case PORT_MT_PIPE:
-            e = evtEntry(me_place_pipe, 0, 0);
+            /* (one of the room's entrances: they take Mario down it) */
+            e = evtEntry(t->bero[0] != '\0' && (portRemakePipeEntrance(t->bero) || portRemakeShortcutEntrance(t->bero))
+                             ? me_place_pipe_only
+                             : me_place_pipe,
+                         0, 0);
             break;
         case PORT_MT_SAVE_BLOCK:
             e = evtEntry(me_place_save, 0, 0);
@@ -1237,6 +1360,7 @@ static void place(int slot) {
             e = evtEntry(me_place_heart, 0, 0);
             break;
         case PORT_MT_JUMP_STAND:
+            printf("[mapedits] spring %s at %d %d %d\n", t->id, (int)t->pos[0], (int)t->pos[1], (int)t->pos[2]);
             args[0] = 0;
             args[1] = (EvtWord)s->name;
             args[2] = t->arg > 0 ? t->arg : 130;
@@ -1264,6 +1388,10 @@ static void place(int slot) {
             call(&c, evt_mobj_brick, 8, args);
             break;
         case PORT_MT_SWITCH:
+            if (t->pressed != NULL) {
+                EvtWord child = (EvtWord)t->pressed;
+                op(&a, OPCODE_RUN_CHILD_EVENT, 1, &child);
+            }
             call1(&a, evt_me_shows, slot);
             end(&a);
             args[0] = 0;
@@ -1737,6 +1865,7 @@ void portMapEditsRoom(struct BeroEntry* table) {
     sGen++;
     sError[0] = '\0';
     sPlacedRemake = remakeMask();
+    sRoomSet.n = 0;
     placeRoom();
     takePending();
 }
@@ -1752,8 +1881,17 @@ static int remakeFn(const Entry* en, void* user) {
 }
 
 static void remakeChanged(unsigned now) {
-    unsigned changed = now ^ sPlacedRemake;
+    unsigned changed = (now ^ sPlacedRemake) & ~(PIPES_071_BIT | BLOCKS_MORE_BIT | SIDE_PIPES_BIT);
     int i, gone = 0;
+    if ((now ^ sPlacedRemake) & PIPES_071_BIT) {
+        changed |= RULED_071;
+    }
+    if ((now ^ sPlacedRemake) & BLOCKS_MORE_BIT) {
+        changed |= 1u << PORT_RM_BLOCKS;
+    }
+    if ((now ^ sPlacedRemake) & SIDE_PIPES_BIT) {
+        changed |= 1u << PORT_RM_SHORTCUT_PIPES;
+    }
     sPlacedRemake = now;
     for (i = 0; i < SLOTS; i++) {
         if (sSlots[i].used && sSlots[i].t.setting >= 0 && (changed >> sSlots[i].t.setting & 1u)) {
@@ -1765,10 +1903,32 @@ static void remakeChanged(unsigned now) {
         printf("[map edits] %s: the remake's changes: %d taken away\n", gp->currentMapName, gone);
         fflush(stdout);
     }
+    if ((changed >> PORT_RM_PIPE_ROOM & 1u) && sTable != NULL) {
+        /* the pipe room's ledges lead where they lead now */
+        BeroEntry* e;
+        exits(sTable);
+        for (e = sTable; e->hitName != NULL; e++) {
+            portBeroCaseRefresh(e);
+        }
+    }
     changed &= now; /* (placed: only the ones now on) */
     if (changed != 0) {
         sGen++;
         eachEntry(NULL, gp->currentMapName, remakeFn, &changed);
+    }
+}
+
+void portMapEditsRoomSet(const char* source, const char* room, const PortMapThing* things, int n) {
+    int i;
+    sRoomSet.n = 0;
+    if (gp == NULL || strcmp(sPlacedRoom, room) != 0 || (sLevelOn && portMapEditsLevelHas(room))) {
+        return;
+    }
+    for (i = 0; i < n; i++) {
+        storeAdd(&sRoomSet, source, room, &things[i]);
+        if (unlocked(&things[i])) {
+            take(source, &things[i], 0);
+        }
     }
 }
 
@@ -1785,6 +1945,7 @@ void portMapEditsLiveFrame(void) {
         remakeChanged(now);
     }
     portRemakeMapsLive(sTable);
+    portRemakePipesFrame();
 }
 
 int portMapEditsPlaceNow(const PortMapThing* thing) {
@@ -2174,6 +2335,11 @@ static int sHoldWanted, sHeld;
 
 void portMapEditsHold(int on) {
     sHoldWanted = on;
+}
+
+int portMapEditsHoldsAlone(void) {
+    const MarioWork* mario = marioGetPtr();
+    return sHeld && mario != NULL && mario->characterId == 0 && marioKeyOffChk() == 1 && marioCtrlOffChk() == 0;
 }
 
 /* each frame's controllers (DEMOPad.c): while the editor holds the game, they are the

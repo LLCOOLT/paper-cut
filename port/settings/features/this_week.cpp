@@ -16,6 +16,7 @@
 #include "port/detach.h"
 #include "port/file_pc.h"
 #include "port/file_write.h"
+#include "port/gameplay.h"
 #include "port/http.h"
 #include "port/party.h"
 #include "port/playbill.h"
@@ -407,10 +408,8 @@ void refresh() {
   urls[kBoardDaily] = base + "/daily/" + day;
   // (the rogue board's key: the day's code without its dash, "-50" for the EU release at 50 Hz, as boards.cpp's)
   const std::string code = rogueCode(portDateDay());
-  const int* hz = portSettingsFind("pal_50hz");
-  const bool fifty = PORT_GAME_ID[3] == 'P' && hz != nullptr && *hz != 0;
   const std::string plain = code.size() >= 7 ? code.substr(0, 3) + code.substr(4, 3) : code;
-  urls[kBoardRogue] = base + "/board?board=rogue-" + plain + (fifty ? "-50" : "") + version;
+  urls[kBoardRogue] = base + "/board?board=rogue-" + plain + (portGame50Hz() ? "-50" : "") + version;
   for (int i = 0; i < kBoards; i++) {
     if (i == kBoardDaily) {
       // (the daily seed's day: the Daily seed row's one fetch, its answer shown here too: daily_board.h. Fetched
@@ -444,7 +443,7 @@ Board dailyShared() {
   PortDailyBoardView v;
   portDailyBoardView(&v);
   Board b;
-  const bool today = v.date == portDailyToday();
+  const bool today = v.date == portDailyToday() && portDailyBoardNewest(v);
   b.asked = v.asked;
   b.busy = v.busy;
   b.failed = v.failed && !today;

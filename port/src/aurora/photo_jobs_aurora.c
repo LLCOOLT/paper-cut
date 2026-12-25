@@ -6,6 +6,7 @@
  * (and in the job's area, when it names one) is the job shot. The reporter pays for it and runs it with Mario's
  * byline. The job taken and each one's shot and paid marks are the file's own (PORT_SJ_PHOTO_JOB,
  * PORT_SJF_PHOTO_*). */
+#include "port/open_world.h"
 #include "port/side_jobs.h"
 #include "side_jobs_int.h"
 #include "port/achievements.h"
@@ -45,16 +46,19 @@ typedef struct Job {
     int pay;
 } Job;
 
+/* (each subject stands there for good from its story point on: tests/port/testpass/storystuck_photo_*. The Toads
+   were asked for in the plaza, where none stands, and Creepy Steeple keeps no Boo after chapter 4; no four
+   Punies stand together once the X-Nauts have left the tree) */
 static const Job kJobs[] = {
-    {"Toads in the plaza: three of them, in Rogueport's plaza.", "c_kinopi", 3, "gor", STORY_STG1_00_PETAL_MEADOWS, 20},
+    {"Two Toads in one shot, on Rogueport's west side.", "c_kinopi", 2, "gor", STORY_STG2_END_TO_GLITZVILLE, 20},
     {"Professor Frankly, at home among his books.", "c_kuri_h", 1, NULL, STORY_STG1_00_PETAL_MEADOWS, 20},
     {"Merluvlee, the fortune teller under the town.", "c_uranai", 1, NULL, STORY_STG1_00_PETAL_MEADOWS, 20},
     {"Goombas in the wild: two of them, in Petal Meadows.", "c_kuribo", 2, "hei", STORY_STG1_00_PETAL_MEADOWS, 25},
     {"The Koopas of Petalburg: two in one shot.", "c_noko", 2, "nok", STORY_STG1_00_PETAL_MEADOWS, 25},
-    {"Punies of the Great Tree: four in one shot.", "c_puni", 4, NULL, STORY_STG2_END_TO_GLITZVILLE, 35},
+    {"Punies of the Great Tree: two in one shot.", "c_puni", 2, NULL, STORY_STG2_END_TO_GLITZVILLE, 35},
     {"Don Pianta himself. Careful!", "c_m_boss", 1, NULL, STORY_STG2_END_TO_GLITZVILLE, 30},
     {"The people of Twilight Town: two in one shot.", "c_f_", 2, "usu", STORY_STG4_END_OFF_TO_THE_KEYS, 30},
-    {"Three Boos in one shot, in Creepy Steeple.", "c_teresa", 3, "jin", STORY_STG4_END_OFF_TO_THE_KEYS, 40},
+    {"Three crows in one shot, in Twilight Town.", "c_f_karas", 3, "usu", STORY_STG4_END_OFF_TO_THE_KEYS, 40},
     {"The Bob-ombs of Fahr Outpost: two in one shot.", "c_hito_b", 2, "bom", STORY_STG7_00_START, 40},
 };
 #define JOBS ((int)(sizeof(kJobs) / sizeof(kJobs[0])))
@@ -84,11 +88,10 @@ static int current(void) {
 
 /* the next job open after from (not paid, its story point reached), or -1 */
 static int nextJob(int from) {
-    const int story = swByteGet(0);
     int i;
     for (i = 1; i <= JOBS; i++) {
         const int j = (from + i + JOBS) % JOBS;
-        if (!paid(j) && story >= kJobs[j].story) {
+        if (!paid(j) && portStoryReached(kJobs[j].story)) {
             return j;
         }
     }
@@ -125,6 +128,14 @@ static int inPicture(const CameraEntry* camera, const Vec* pos) {
     return dx * dx + dy * dy + dz * dz < REACH * REACH;
 }
 
+/* the model is the job's subject (a Toad child is a Toad: c_kokinopio; Punio, Petuni and their elder are Punies) */
+static int isSubject(const char* model, const char* subject) {
+    return strncmp(model, subject, strlen(subject)) == 0 ||
+           (strcmp(subject, "c_kinopi") == 0 && strncmp(model, "c_kokinopi", 10) == 0) ||
+           (strcmp(subject, "c_puni") == 0 && (strcmp(model, "c_pguide") == 0 || strcmp(model, "c_psister") == 0 ||
+                                               strcmp(model, "c_psoncho") == 0));
+}
+
 void portPhotoJobShot(void) {
     const int j = current();
     const CameraEntry* camera = camGetPtr(CAMERA_3D);
@@ -143,7 +154,7 @@ void portPhotoJobShot(void) {
         if ((e->flags & (NPC_FLAG_USED | NPC_FLAG_ACTIVE)) != (NPC_FLAG_USED | NPC_FLAG_ACTIVE) ||
             (e->flags & (NPC_FLAG_HIDDEN | NPC_FLAG_NO_DISPLAY)) != 0 || e->tribe == NULL ||
             e->tribe->modelName == NULL || portWorldNpcIsOurs(e->description) ||
-            strncmp(e->tribe->modelName, kJobs[j].model, strlen(kJobs[j].model)) != 0) {
+            !isSubject(e->tribe->modelName, kJobs[j].model)) {
             continue;
         }
         n += inPicture(camera, &e->position);
@@ -266,6 +277,8 @@ void portPhotoJobsFrame(void) {
         static unsigned sTick;
         if ((++sTick % 300) == 0) {
             portDiscoverReady("photo_jobs");
+            /* (jobs paid while achievements didn't count, or on a copied file: the counter follows the flags) */
+            portAchievementCounterMax("photo_jobs", paidCount());
         }
     }
     if (gp->inBattle || seqCheckSeq() || marioStGetSystemLevel() != 0) {

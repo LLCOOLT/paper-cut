@@ -28,10 +28,10 @@ static int sCols; /* each wing's columns now (0: none drawn) */
 static int sLogged; /* (tests: the wings' first full showing in a battle, logged once) */
 
 static int wantedCols(void) {
-    const int* v = portSettingsFind("wide_audience");
+    const int* v = portSettingsDeclare("wide_audience", 1, 0, 1); /* (wide_audience.cpp's, and the headless build's) */
     float extra;
     int cols;
-    if ((v != NULL && *v == 0) || !portLabOn("wide_audience") || !portWidescreenWide()) {
+    if (*v == 0 || !portLabOn("wide_audience") || !portWidescreenWide()) {
         return 0;
     }
     /* the stands' own twenty seats reach a 16:9 battle picture's edges (and battles stop at 16:9 while "Bars where

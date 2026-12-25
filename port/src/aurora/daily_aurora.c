@@ -1,12 +1,14 @@
 /* The daily seed's game side (port/include/port/party.h, docs/MODES.md): a
  * daily file is one of Paper Cut's open-world files stamped with the day's
  * seed ("DAILY-YYYYMMDD", port/settings/features/daily.cpp puts it in the
- * randomizer's settings). While one is in play its frames are counted (every
+ * randomizer's settings) and the day's choices; that seed with any other is
+ * no daily file (portDailyFileOther). While one is in play its frames are counted (every
  * game frame, menus too: the clock a race would keep) and kept in
- * <user>/daily_YYYYMMDD.txt, so a restart or a load goes on from there; the
+ * <user>/daily_YYYYMMDD.txt (daily_YYYYMMDD_logic3.txt from logic 3 on: other places, another game), so a restart or a load goes on from there; the
  * goal is portDailyGoalStars() Crystal Stars of any of the open world's
  * chapters (it follows PORT_OPEN_STAGE), and the frame it's reached is
  * kept as the result. Only reads the game. */
+#include "port/file_in_play.h"
 #include "port/file_pc.h"
 #include "port/file_write.h"
 #include "port/party.h"
@@ -23,7 +25,7 @@
 #include <string.h>
 #include <time.h>
 
-static int sDate;            /* the file whose clock is loaded */
+static int sDate, sLogic;    /* the file whose clock is loaded */
 static unsigned sFrames, sDone;
 static unsigned sUnsaved;
 
@@ -39,22 +41,67 @@ int portDailyToday(void) {
     return (t.tm_year + 1900) * 10000 + (t.tm_mon + 1) * 100 + t.tm_mday;
 }
 
-int portDailyFileDate(void) {
-    const char* seed;
-    int date;
-    if (gp == NULL || !portOpenOn()) {
+/* the file's daily seed's date, and whether the file is that day's game: begun with its choices, and stamped with
+ * them (a file from before the first was looked at says it by its stamp alone) */
+static int seedDate(int* same) {
+    char seed[PORT_OPEN_SEED_MAX];
+    PortOpenRules rules;
+    unsigned pools;
+    int date, goal, logic;
+    if (gp == NULL || !portOpenOn() || (date = portDailySeedDate(portOpenFileSeed())) == 0) {
         return 0;
     }
-    seed = portOpenFileSeed();
-    if (strncmp(seed, "DAILY-", 6) != 0 || strlen(seed) != 14) {
-        return 0;
-    }
-    date = atoi(seed + 6);
-    return date >= 20260101 && date <= 99991231 ? date : 0;
+    portOpenStampRead(seed, sizeof(seed), &pools, &goal, &logic);
+    portOpenRulesRead(&rules);
+    *same = !(gp->gsw[PORT_OPEN_FLAGS] & PORT_OPEN_FLAG_OTHER_DAY) && portDailyStampIs(date, pools, goal, &rules);
+    return date;
 }
 
-static void path(char* out, size_t size, int date) {
-    snprintf(out, size, "%s/daily_%08d.txt", portSettingsUserPath(), date);
+int portDailyFileDate(void) {
+    int same = 0;
+    const int date = seedDate(&same);
+    return same ? date : 0;
+}
+
+int portDailyFileOther(void) {
+    int same = 0;
+    const int date = seedDate(&same);
+    return same ? 0 : date;
+}
+
+int portDailyFileLogic(void) {
+    return portDailyFileDate() != 0 ? gp->gsw[PORT_OPEN_LOGIC] : 0;
+}
+
+/* (logic 2 and older: the name every earlier version keeps the day's clock under) */
+static void path(char* out, size_t size, int date, int logic) {
+    if (logic >= 3) {
+        snprintf(out, size, "%s/daily_%08d_logic%d.txt", portSettingsUserPath(), date, logic);
+    } else {
+        snprintf(out, size, "%s/daily_%08d.txt", portSettingsUserPath(), date);
+    }
+}
+
+/* the frames the day was done in on this device, whatever its logic (0 not done) */
+static unsigned dayDone(int date) {
+    int logic;
+    for (logic = 2; logic <= PORT_OPEN_LOGIC_VERSION; logic++) {
+        char p[1024];
+        unsigned frames = 0, done = 0;
+        int read;
+        FILE* f;
+        path(p, sizeof(p), date, logic);
+        f = portFopen(p, "r");
+        if (f == NULL) {
+            continue;
+        }
+        read = fscanf(f, "frames %u done %u", &frames, &done);
+        fclose(f);
+        if (read == 2 && done != 0) {
+            return done;
+        }
+    }
+    return 0;
 }
 
 static void save(void) {
@@ -63,7 +110,7 @@ static void save(void) {
     if (sDate == 0) {
         return;
     }
-    path(p, sizeof(p), sDate);
+    path(p, sizeof(p), sDate, sLogic);
     f = portFileWriteOpen(p, "w");
     if (f != NULL) {
         fprintf(f, "frames %u\ndone %u\n", sFrames, sDone);
@@ -72,18 +119,19 @@ static void save(void) {
     sUnsaved = 0;
 }
 
-static void load(int date) {
+static void load(int date, int logic) {
     char p[1024];
     FILE* f;
-    if (sDate == date) {
+    if (sDate == date && sLogic == logic) {
         return;
     }
     if (sUnsaved) {
         save();
     }
     sDate = date;
+    sLogic = logic;
     sFrames = sDone = 0;
-    path(p, sizeof(p), date);
+    path(p, sizeof(p), date, logic);
     f = portFopen(p, "r");
     if (f != NULL) {
         if (fscanf(f, "frames %u done %u", &sFrames, &sDone) != 2) {
@@ -94,11 +142,11 @@ static void load(int date) {
 }
 
 unsigned portDailyFrames(void) {
-    return portDailyFileDate() != 0 && portDailyFileDate() == sDate ? sFrames : 0;
+    return portDailyFileDate() != 0 && portDailyFileDate() == sDate && portDailyFileLogic() == sLogic ? sFrames : 0;
 }
 
 unsigned portDailyDoneFrames(void) {
-    return portDailyFileDate() != 0 && portDailyFileDate() == sDate ? sDone : 0;
+    return portDailyFileDate() != 0 && portDailyFileDate() == sDate && portDailyFileLogic() == sLogic ? sDone : 0;
 }
 
 /* YYYYMMDD's day before (the proleptic Gregorian calendar) */
@@ -121,19 +169,7 @@ int portDailyStreak(void) {
         return 0;
     }
     for (n = 1, date = dayBefore(date); n < 366; n++, date = dayBefore(date)) {
-        char p[1024];
-        unsigned frames = 0, done = 0;
-        FILE* f;
-        path(p, sizeof(p), date);
-        f = portFopen(p, "r");
-        if (f == NULL) {
-            break;
-        }
-        if (fscanf(f, "frames %u done %u", &frames, &done) != 2) {
-            done = 0;
-        }
-        fclose(f);
-        if (done == 0) {
+        if (dayDone(date) == 0) {
             break;
         }
     }
@@ -154,7 +190,7 @@ static int hasKey(int item) {
 /* the Crystal Stars this build's open world has: its stage's chapters (stage
  * 1: chapters 1 and 2, 2: 1 to 5, 3 on: all 8), chapter 8 giving none */
 int portDailyStageStars(void) {
-    return PORT_OPEN_STAGE >= 3 ? 7 : PORT_OPEN_STAGE == 2 ? 5 : 2;
+    return PORT_OPEN_STAGE >= 3 ? 7 : PORT_OPEN_STAGE == 2 ? 5 : 2; /* (daily_day.h's kDayStageStars) */
 }
 
 int portDailyGoalStars(void) {
@@ -173,7 +209,7 @@ static int starsHeld(void) {
 void portDailyFrame(void) {
     const SequenceType seq = seqGetSeq();
     int date;
-    if (seq != SEQ_GAME && seq != SEQ_BATTLE && seq != SEQ_MAP_CHANGE && seq != SEQ_GAME_OVER) {
+    if ((seq != SEQ_GAME && seq != SEQ_BATTLE && seq != SEQ_MAP_CHANGE && seq != SEQ_GAME_OVER) || portGameOpening()) {
         if (sUnsaved) {
             save();
         }
@@ -183,7 +219,7 @@ void portDailyFrame(void) {
     if (date == 0 || portReplayPlaying()) {
         return; /* (a playback: not this player's own day) */
     }
-    load(date);
+    load(date, portDailyFileLogic());
     if (sDone != 0) {
         return;
     }

@@ -22,9 +22,12 @@
 #include "port/companion_section.h"
 #include "port/area_maps.h"
 #include "port/button_markup.h"
+#include "port/calm.h"
 #include "port/companion.h"
 #include "port/companion_menu.h"
 #include "port/fast_travel.h"
+#include "port/open_world.h"
+#include "port/fast_travel_story.h"
 #include "port/menu_crawl.h"
 #include "port/menu_tap.h"
 #include "port/niceties.h"
@@ -320,7 +323,7 @@ static const char* pinName(int pin, char* out, size_t size) {
     const char* missing = msgSearch("pc_warp_map_no_such_message");
     const char* t;
     snprintf(tag, sizeof(tag), "menu_monosiri_%s", kPins[pin].area);
-    t = portPlaceNameRemakeArea(kPins[pin].area) != NULL ? portTrGame(portPlaceNameRemakeArea(kPins[pin].area))
+    t = portPlaceNameRemakeGame(kPins[pin].area) != NULL ? portPlaceNameRemakeGame(kPins[pin].area)
                                                          : msgSearch(tag); /* (the remake's name: place_names.h) */
     if (t == NULL || t == missing || t[0] == '\0') {
         t = portTrGame(kPins[pin].name); /* (none in the Journal: the Excess Express) */
@@ -1220,8 +1223,10 @@ static int wmMain(WindowWork* wp) {
 }
 
 /* the reason the help box gives (English), logged as it changes: "[warpmap] says: <why>" (tests) */
+static const char* sSaid;
+static int sSaidNow; /* (a reason said by this frame's help box) */
 static void saidWhy(const char* why) {
-    static const char* sSaid;
+    sSaidNow = 1;
     if (why != sSaid) {
         sSaid = why;
         if (why != NULL) {
@@ -1235,6 +1240,9 @@ static void saidWhy(const char* why) {
    fast_travel_pc.c): the game's name for it, already in every language */
 static const char* rideHint(int room, const char* hint, char* out, size_t size) {
     const char* ride = portTravelRide(room);
+    if (ride == NULL) {
+        ride = portTravelStoryStopHint(room); /* (a story step on the way first: fast_travel_story.h, GitHub #149) */
+    }
     if (ride == NULL) {
         return hint;
     }
@@ -1254,7 +1262,9 @@ static const char* wmHelp(void) {
     const char* t;
     char line[384];
     char ride[384];
-    saidWhy(NULL);
+    sSaidNow = 0; /* (no reason this frame forgets the last one once the box is made. Forgotten here,
+                     first, the same reason was "said" again every frame it stood, a log line a frame:
+                     travel_online_refused) */
     if (sMessage != NULL) {
         saidWhy(sMessage);
         t = portTrGame(sMessage);
@@ -1341,7 +1351,7 @@ static void worldDisp(WindowWork* wp, f32 x, f32 y) {
         f32 px, py;
         pinAt(i, &px, &py);
         if (i == sPin) {
-            winTexSet(((gp->retraceCount >> 4) & 1) ? 0xB9 : 0xBA, (Vec){x + px, y + py, 0.0f}, (Vec){1.0f, 1.0f, 1.0f},
+            winTexSet((portCalm() || ((gp->retraceCount >> 4) & 1)) ? 0xB9 : 0xBA, (Vec){x + px, y + py, 0.0f}, (Vec){1.0f, 1.0f, 1.0f},
                       kWhite);
         } else {
             winTexSet(0xBA, (Vec){x + px, y + py, 0.0f}, (Vec){0.8f, 0.8f, 1.0f}, kWhite);
@@ -1446,7 +1456,7 @@ static void travelSide(WindowWork* wp, f32 x, f32 y) {
         }
     }
     /* the place: the Journal's blinking dot, a paper flag on it bobbing (the map pins' flag, small) */
-    winTexSet(((t >> 4) & 1) ? 0xB9 : 0xBA, (Vec){dx, dy, 0.0f}, (Vec){0.6f, 0.6f, 1.0f}, kWhite);
+    winTexSet((portCalm() || ((t >> 4) & 1)) ? 0xB9 : 0xBA, (Vec){dx, dy, 0.0f}, (Vec){0.6f, 0.6f, 1.0f}, kWhite);
     bob = 2.0f * fabsf(sinf((f32)t / 9.0f));
     box(dx - 2.0f, dy + 21.0f + bob, 4.0f, 22.0f, kWhite);
     box(dx - 2.0f, dy + 21.0f + bob, 17.0f, 12.0f, kWhite);
@@ -1764,6 +1774,9 @@ int portTravelJournalMain(WindowWork* wp) {
     for (t = wmHelp(); *t != '\0'; t++) {
         h = h * 33u + (unsigned char)*t;
     }
+    if (!sSaidNow) {
+        sSaid = NULL; /* (nothing refused now: the next reason is said again) */
+    }
     snprintf(sTag, sizeof(sTag), "pc_menu_travel_%08x", h);
     winMsgEntry(wp, 0, sTag, NULL);
     return 0;
@@ -1867,7 +1880,8 @@ static const char* sHomeWhy;
 static unsigned sHomeWhyAt;
 
 int portTravelJournalHomeShown(void) {
-    return portTravelOn() && !portConsoleAccurate() && !gPortCompanionMenu && portTravelHomeOn();
+    /* (an open-world file always has it: port/fast_travel.h) */
+    return !gPortCompanionMenu && (portOpenWayHome() || (portTravelOn() && !portConsoleAccurate() && portTravelHomeOn()));
 }
 
 int portTravelJournalHomeHit(float gx, float gy) {
@@ -1897,13 +1911,12 @@ void portTravelJournalHomeKey(WindowWork* wp, float x, float y) {
 }
 
 int portTravelJournalHome(WindowWork* wp) {
-    const int room = portAreaRoomFind("gor_01");
     const char* why;
     (void)wp;
     if (!portTravelJournalHomeShown()) {
         return 0;
     }
-    why = room >= 0 ? portTravelRequest(portTravelFirstWay(room)) : "Mario hasn't been here yet.";
+    why = portTravelHomeRequest();
     if (why != NULL) {
         printf("[travel] home: refused: %s\n", why);
         fflush(stdout);

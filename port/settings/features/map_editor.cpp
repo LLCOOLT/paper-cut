@@ -28,6 +28,7 @@
 #include "port/text_scale.h"
 #include "port/map_edits.h"
 #include "port/area_maps.h"
+#include "port/map_rooms_more.h"
 #include "port/labs.h"
 #include "port/levels.h"
 #include "port/mods.h"
@@ -1033,6 +1034,21 @@ int roomIndex(const char* map) {
   return -1;
 }
 
+// the Room list's choice: the link leads to this room; more: its row among the rooms the area maps don't draw
+// (port/map_rooms_more.h), -1 for any other
+void linkTo(PortMapThing& t, const char* room, int more) {
+  std::snprintf(t.to, sizeof(t.to), "%s", room);
+  if (more < 0) {
+    t.entrance[0] = '\0';
+    t.usesGsw = -1; // (a Pit room picked before: its floor word goes with it)
+    return;
+  }
+  std::snprintf(t.entrance, sizeof(t.entrance), "%s", portMapRoomMoreEntrance(more, 0));
+  if (!portMapRoomMoreUses(more, &t.usesGsw, &t.usesValue)) {
+    t.usesGsw = -1; // (a Pit room's floor word set as it's used; none for the others)
+  }
+}
+
 // a link's room and entrance: pickers from the area maps' rooms and their exits (a level's rooms first)
 void linkFields(PortMapThing& t, bool& edit) {
   ImGui::SetNextItemWidth(std::min(160.f * panelScale(), ImGui::GetContentRegionAvail().x * 0.6f));
@@ -1040,8 +1056,7 @@ void linkFields(PortMapThing& t, bool& edit) {
     if (E.level) {
       for (const std::string& r : E.order) {
         if (ImGui::Selectable((r + "##lv").c_str(), r == t.to)) {
-          std::snprintf(t.to, sizeof(t.to), "%s", r.c_str());
-          t.entrance[0] = '\0';
+          linkTo(t, r.c_str(), -1);
           edit = true;
         }
       }
@@ -1050,8 +1065,15 @@ void linkFields(PortMapThing& t, bool& edit) {
     for (int i = 0; i < portAreaRoomCount; i++) {
       const char* m = portAreaRooms[i].map;
       if (ImGui::Selectable(m, std::strcmp(m, t.to) == 0)) {
-        std::snprintf(t.to, sizeof(t.to), "%s", m);
-        t.entrance[0] = '\0';
+        linkTo(t, m, -1);
+        edit = true;
+      }
+    }
+    // (the rooms the area maps don't draw: the Pit's, Star Haven: port/map_rooms_more.h)
+    ImGui::Separator();
+    for (int i = 0; const char* m = portMapRoomMore(i); i++) {
+      if (ImGui::Selectable((std::string(m) + "##more").c_str(), std::strcmp(m, t.to) == 0)) {
+        linkTo(t, m, i);
         edit = true;
       }
     }
@@ -1065,6 +1087,13 @@ void linkFields(PortMapThing& t, bool& edit) {
       if (portAreaExits[i].room == room && room >= 0 &&
           ImGui::Selectable(portAreaExits[i].hit, std::strcmp(portAreaExits[i].hit, t.entrance) == 0)) {
         std::snprintf(t.entrance, sizeof(t.entrance), "%s", portAreaExits[i].hit);
+        edit = true;
+      }
+    }
+    const int more = portMapRoomMoreFind(t.to);
+    for (int k = 0; const char* e = portMapRoomMoreEntrance(more, k); k++) {
+      if (ImGui::Selectable((std::string(e) + "##more").c_str(), std::strcmp(e, t.entrance) == 0)) {
+        std::snprintf(t.entrance, sizeof(t.entrance), "%s", e);
         edit = true;
       }
     }
@@ -3331,6 +3360,120 @@ void testLevelClose(int f) {
   }
 }
 
+// --- $TTYD_MAPEDIT_TEST=haven (tests/port/testpass/mapedit_haven_pit_pipe.json): in Star Haven (tik_hv, Paper Cut's own
+// room, not the disc's), a pipe placed beside Mario, led to the Pit of 100 Trials as the Room picker's Pit row leads it
+// (jon_00, dokan_2, the floor word set to floor 1 as it's used), saved to the mod, the editor closed, and Mario put on
+// the pipe's top for the input script to go down it
+float sHavenPipe[3];
+
+void testHaven(int f) {
+  if (f > 60 && f < 160 && !E.on) {
+    sTestFrame = 61; // (held until the editor is open: it waits for Mario's controls, the arrival scene over)
+    return;
+  }
+  switch (f) {
+  case 60: portMapEditorRequest(); break; // (the Start menu's row)
+  case 100: testLog("haven opened"); break;
+  case 110: {
+    float p[3];
+    if (portMapEditsMario(p)) {
+      p[0] -= 90.f;
+      E.palette = PORT_MT_PIPE;
+      placeAt(p);
+      if (E.sel >= 0) {
+        std::copy(things()[size_t(E.sel)].pos, things()[size_t(E.sel)].pos + 3, sHavenPipe);
+      }
+    }
+    testLog("haven: a pipe beside Mario");
+    break;
+  }
+  case 120: {
+    // the Room picker's choice of a room the area maps don't draw (linkFields' "##more" rows)
+    const int i = portMapRoomMoreFind("jon_00");
+    if (E.sel >= 0 && i >= 0) {
+      PortMapThing& t = things()[size_t(E.sel)];
+      remember();
+      std::snprintf(t.to, sizeof(t.to), "%s", portMapRoomMore(i));
+      std::snprintf(t.entrance, sizeof(t.entrance), "%s", portMapRoomMoreEntrance(i, 0));
+      portMapRoomMoreUses(i, &t.usesGsw, &t.usesValue);
+      changed();
+      std::printf("[mapedit test] haven: the pipe leads to %s %s, uses GSW %d = %d\n", t.to, t.entrance, t.usesGsw,
+                  t.usesValue);
+      std::fflush(stdout);
+    }
+    break;
+  }
+  case 130: testKey(SDL_SCANCODE_S, SDL_KMOD_LCTRL); break;
+  case 150: {
+    const std::string path = std::string(portModsDir()) + "/" + E.mod + "/maps/" + E.room + ".json";
+    const std::string text = portfile::readFile(path);
+    std::printf("[mapedit test] haven saved: %s, %d bytes, the store has %d of its things\n", path.c_str(),
+                int(text.size()), portMapEditsCount(modId().c_str(), E.room.c_str()));
+    std::printf("[mapedit test] haven file: %s\n", text.c_str());
+    std::fflush(stdout);
+    break;
+  }
+  case 160: testKey(SDL_SCANCODE_ESCAPE); break;
+  case 200: {
+    testLog("haven closed");
+    float top[3] = {sHavenPipe[0], sHavenPipe[1] + 45.f, sHavenPipe[2]};
+    std::printf("[mapedit test] haven: Mario on the pipe at %.0f %.0f %.0f: %d\n", top[0], top[1], top[2],
+                portMapEditsPutMario(top, 0.f));
+    std::fflush(stdout);
+    break;
+  }
+  default: break;
+  }
+}
+
+// --- $TTYD_MAPEDIT_TEST=relink (tests/port/testpass/mapedit_relink_pit.json): two pipes led to a Pit of 100 Trials room
+// (jon_02, floor 81) as the Room picker's rows lead them, one then led to Petal Meadows (hei_00) instead, saved: the
+// file's "uses" (the Pit's floor word) stays with the pipe still led to the Pit only
+void testRelink(int f) {
+  if (f > 60 && f < 160 && !E.on) {
+    sTestFrame = 61; // (held until the editor is open)
+    return;
+  }
+  switch (f) {
+  case 60: portMapEditorRequest(); break; // (the Start menu's row)
+  case 110: {
+    float p[3];
+    const int pit = portMapRoomMoreFind("jon_02");
+    for (int k = 0; k < 2 && pit >= 0 && portMapEditsMario(p); k++) {
+      p[0] += k == 0 ? -90.f : 90.f;
+      E.palette = PORT_MT_PIPE;
+      placeAt(p);
+      if (E.sel < 0) {
+        break;
+      }
+      PortMapThing& t = things()[size_t(E.sel)];
+      remember();
+      linkTo(t, portMapRoomMore(pit), pit);
+      if (k == 1) {
+        linkTo(t, "hei_00", -1);
+      }
+      changed();
+      std::printf("[mapedit test] relink: pipe %d leads to %s, uses GSW %d\n", k + 1, t.to, t.usesGsw);
+    }
+    std::fflush(stdout);
+    break;
+  }
+  case 130: testKey(SDL_SCANCODE_S, SDL_KMOD_LCTRL); break;
+  case 150: {
+    const std::string text = portfile::readFile(std::string(portModsDir()) + "/" + E.mod + "/maps/" + E.room + ".json");
+    int n = 0;
+    for (size_t at = text.find("\"uses\""); at != std::string::npos; at = text.find("\"uses\"", at + 1)) {
+      n++;
+    }
+    std::printf("[mapedit test] relink saved: %d bytes, %d with a floor word\n", int(text.size()), n);
+    std::fflush(stdout);
+    break;
+  }
+  case 160: testKey(SDL_SCANCODE_ESCAPE); break;
+  default: break;
+  }
+}
+
 void testStep() {
   static const bool on = SDL_getenv("TTYD_MAPEDIT_TEST") != nullptr;
   if (!on) {
@@ -3340,12 +3483,24 @@ void testStep() {
     if (!available() || portMapEditsRoomName()[0] == '\0') {
       return;
     }
+    if (std::strcmp(SDL_getenv("TTYD_MAPEDIT_TEST"), "haven") == 0 &&
+        std::strcmp(portMapEditsRoomName(), "tik_hv") != 0) {
+      return; // (Star Haven's run: from its room)
+    }
     sTestFrame = 0;
   }
   const int f = ++sTestFrame;
   static const std::string sMode = SDL_getenv("TTYD_MAPEDIT_TEST");
   if (sMode == "levelclose") {
     testLevelClose(f);
+    return;
+  }
+  if (sMode == "relink") {
+    testRelink(f);
+    return;
+  }
+  if (sMode == "haven") {
+    testHaven(f);
     return;
   }
   if (sMode != "1") {

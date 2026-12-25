@@ -15,6 +15,7 @@
 #include "port/mod_host.h"
 #include "port/mods.h"
 #include "port/modes.h"
+#include "port/fast_travel.h"
 #include "port/playbill.h"
 #include "port/playmodes.h"
 #include "port/postgame.h"
@@ -496,11 +497,12 @@ static int sVisitAsked; /* __atomic */
 static char sFromMap[16]; /* where the visit began ("": the trophy room's way, its west door) */
 static Vec sFromPos;
 static int sFromAsked; /* 1: on the way back to sFromMap */
+static char sFromWay[32]; /* begun in a house shown on walking in: back by this way in, not at sFromPos ("": there) */
 
 static void wayBack(void) {
     const int trophy = sFromMap[0] == '\0' || strcmp(sFromMap, TROPHY_MAP) == 0;
     sBeros[0].nextMapName = trophy ? TROPHY_MAP : sFromMap;
-    sBeros[0].nextBeroName = trophy ? "w_bero" : NULL;
+    sBeros[0].nextBeroName = trophy ? "w_bero" : sFromWay[0] != '\0' ? sFromWay : NULL;
 }
 
 USER_FUNC(evt_sc_room_setup) {
@@ -529,6 +531,7 @@ int portScreeningRoomHere(void) {
 }
 
 int portScreeningRoomVisit(const char** why) {
+    const char* keeps;
     if (!portScreeningOn()) {
         *why = "The screening room is off (Settings, Modes).";
         return 0;
@@ -562,6 +565,10 @@ int portScreeningRoomVisit(const char** why) {
         *why = "Not while another mode runs.";
         return 0;
     }
+    if ((keeps = portTravelStoryKeeps()) != NULL || (keeps = portModeSceneRefusal()) != NULL) {
+        *why = keeps; /* (a trip away and back would undo the stretch: the train, a timer, a follower, a scene) */
+        return 0;
+    }
     __atomic_store_n(&sVisitAsked, 1, __ATOMIC_SEQ_CST);
     return 1;
 }
@@ -577,6 +584,11 @@ static void backToSpot(void) {
     sFromAsked = 0;
     if (strcmp(gp->currentMapName, sFromMap) != 0 || strcmp(sFromMap, TROPHY_MAP) == 0) {
         return; /* (somewhere else: a file loaded, a warp; or the trophy room, entered by its own door) */
+    }
+    if (sFromWay[0] != '\0') {
+        printf("[screening] back in %s by %s: the house he was in is shut\n", sFromMap, sFromWay);
+        fflush(stdout);
+        return;
     }
     marioGetPtr()->position = sFromPos;
     for (i = 0; i < 2; i++) {
@@ -723,11 +735,12 @@ static void frameHook(void) {
     goalsFrame();
     backToSpot();
     if (__atomic_load_n(&sVisitAsked, __ATOMIC_SEQ_CST) && seqGetSeq() == SEQ_GAME && gp != NULL && !gp->inBattle &&
-        !seqCheckSeq() && marioStGetSystemLevel() == 0) { /* a talk or a menu: after it */
+        !seqCheckSeq() && marioStGetSystemLevel() == 0 && !portModeStartWaits()) { /* a talk or a menu: after it */
         __atomic_store_n(&sVisitAsked, 0, __ATOMIC_SEQ_CST);
         snprintf(sFromMap, sizeof(sFromMap), "%s", gp->currentMapName);
         sFromPos = marioGetPtr()->position;
         sFromAsked = 1;
+        snprintf(sFromWay, sizeof(sFromWay), "%s", portTripIndoors() ? portTripWayIn() : "");
         wayBack();
         printf("[screening] visit from %s\n", gp->currentMapName);
         fflush(stdout);

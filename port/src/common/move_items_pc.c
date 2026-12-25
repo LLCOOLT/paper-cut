@@ -2,6 +2,7 @@
  * tab's rows. Which place teaches which move, and the notice when one is learned, are the randomizer's side
  * (port/archipelago/ttyd_ap.cpp's movesFrame). */
 #include "port/move_items.h"
+#include "port/members.h"
 #include "port/save_words.h"
 #include "port/discover.h"
 #include "battle/battle.h"
@@ -42,7 +43,8 @@ static int playing(void) {
 }
 
 int portMoveItemsGated(void) {
-    return playing() && swGet(FLAG_GATED) ? 1 : 0;
+    /* (a mode's lent pouch: its partners' moves go by their rank in it, not by the file's found items) */
+    return playing() && !portMembersPlaceRanks() && swGet(FLAG_GATED) ? 1 : 0;
 }
 
 void portMoveItemsMark(void) {
@@ -55,10 +57,11 @@ void portMoveItemsMark(void) {
     /* (a file with ranks already keeps the moves they gave) */
     pouch = pouchGetPtr();
     for (p = 1; p <= 7 && pouch != NULL; p++) {
-        if (pouch->partyData[p].techLevel >= 1) {
+        /* (each partner's own rank: her place's pouch can hold a friend's worn there, #149) */
+        if (portMemberRank(p) >= 1) {
             swSet(FLAG_MOVE((p - 1) * 2));
         }
-        if (pouch->partyData[p].techLevel >= 2) {
+        if (portMemberRank(p) >= 2) {
             swSet(FLAG_MOVE((p - 1) * 2 + 1));
         }
     }

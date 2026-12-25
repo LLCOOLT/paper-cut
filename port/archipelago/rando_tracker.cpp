@@ -14,6 +14,7 @@
 #include "port/rando_seeds.h"
 #include "port/settings.h"
 #include "port/item_wheel.h"
+#include "port/battlex.h"
 #include "port/move_items.h"
 #include "port/discover.h"
 #include "port/tr.h"
@@ -77,7 +78,7 @@ bool cached(ttyd_rando::Options& o, std::vector<ttyd_rando::Placement>& placemen
     const ttyd_rando::Options& c = sCache.o;
     if (sCache.open && c.seed == now.seed && c.pools == now.pools && c.goalStars == now.goalStars && c.goalShines == now.goalShines &&
         c.pcLogic == now.pcLogic && c.logicLevel == now.logicLevel && c.tricks == now.tricks && c.extra == now.extra &&
-        c.entrances == now.entrances) {
+        c.entrances == now.entrances && c.finds == now.finds && c.designs == now.designs) {
       o = sCache.o;
       placements = sCache.placements;
       return sCache.ok;
@@ -127,7 +128,8 @@ void whyInputs(const ttyd_rando::Options& o, const std::vector<ttyd_rando::Place
   std::lock_guard<std::mutex> hold(sWhyLock);
   if (sWhyIn && sWhyIn->held == held && sWhyIn->found == found && sWhyIn->placements.size() == placements.size() &&
       sWhyIn->o.seed == o.seed && sWhyIn->o.extra == o.extra && sWhyIn->o.tricks == o.tricks &&
-      sWhyIn->o.logicLevel == o.logicLevel && sWhyIn->o.entrances == o.entrances && sWhyIn->o.logic == o.logic) {
+      sWhyIn->o.logicLevel == o.logicLevel && sWhyIn->o.entrances == o.entrances && sWhyIn->o.logic == o.logic &&
+      sWhyIn->o.finds == o.finds && sWhyIn->o.designs == o.designs) {
     return; // (the same state: the answers stand)
   }
   auto in = std::make_shared<WhyInputs>();
@@ -184,7 +186,7 @@ std::string whyItemName(int64_t id, int count) {
     rom = ttyd_rando::gameItemOf(id);
   }
   std::string out;
-  if (rom > 0 && rom < 0x200) {
+  if (rom > 0 && rom < PORT_ITEM_END) {
     out = portItemNameText(rom);
   } else {
     char game[96];

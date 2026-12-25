@@ -24,6 +24,8 @@
 #include "port/tr.h"
 #include "port/postgame.h"
 #include "port/modes.h"
+#include "port/fast_travel.h"
+#include "port/special_places.h"
 #include "port/mods.h"
 #include "port/mod_host.h"
 #include "port/hook_list.h"
@@ -33,6 +35,8 @@
 #include "port/labs.h"
 #include "port/practice.h"
 #include "port/art_gallery.h"
+#include "port/remake_menu_sfx.h"
+#include "port/chapter_goods.h"
 #include "port/platform.h"
 #include "port/menu_tap.h"
 #include "port/button_markup.h"
@@ -56,6 +60,8 @@
 #include "driver/msgdrv.h"
 #include "driver/npcdrv.h"
 #include "eff/eff_starstone.h"
+#include "port/remake_fx.h"
+#include "port/remake_theatre.h"
 #include "evt/evt_bero.h"
 #include "evt/evt_case.h"
 #include "evt/evt_cmd.h"
@@ -85,6 +91,9 @@
 static int sVisitAsked;  /* __atomic */
 static int sOnPedestal;  /* Mario stands on the pedestal (a_dai) */
 static int sStars;       /* the Crystal Stars set out this visit (bits) */
+static int sShownSaid = -1; /* the stars standing, as last logged */
+static int sStarsMade;      /* the stars set out this visit */
+static int sRemakeStars;    /* the stars the remake's own model stands for (a remake room) */
 
 /* --- the cut-outs ------------------------------------------------------------ */
 
@@ -187,12 +196,16 @@ static BeroEntry sBeros[] = {
 static char sFromMap[16];
 static Vec sFromPos;
 static int sFromAsked; /* 1: on the way back to sFromMap */
+static char sFromWay[32]; /* begun in a house shown on walking in: back by this way in, not at sFromPos ("": there) */
 
 static void waysBack(void) {
     int i;
     for (i = 0; i < 2; i++) {
         sBeros[i].nextMapName = sFromMap[0] != '\0' ? sFromMap : (i == 0 ? "tik_06" : "tik_04");
-        sBeros[i].nextBeroName = sFromMap[0] != '\0' ? NULL : (i == 0 ? "e_bero" : "w_bero");
+        sBeros[i].nextBeroName = sFromWay[0] != '\0'   ? sFromWay
+                                  : sFromMap[0] != '\0' ? NULL
+                                  : i == 0              ? "e_bero"
+                                                        : "w_bero";
     }
 }
 
@@ -207,6 +220,11 @@ static void backToSpot(void) {
     sFromAsked = 0;
     if (strcmp(gp->currentMapName, sFromMap) != 0) {
         return; /* (somewhere else: a file loaded, a warp) */
+    }
+    if (sFromWay[0] != '\0') {
+        printf("[trophy] back in %s by %s: the house he was in is shut\n", sFromMap, sFromWay);
+        fflush(stdout);
+        return;
     }
     marioGetPtr()->position = sFromPos;
     for (i = 0; i < 2; i++) {
@@ -262,6 +280,43 @@ static EVT_BEGIN(trophy_map_init)
     RETURN
 EVT_END()
 
+/* The stars on their pedestals, made now: a remake room's own Crystal Star where the remake's room is drawn (the
+ * GameCube's stone draws under it, Effects picked or not), else the GameCube's stone. portTrophyRoomFrame makes
+ * them again when the remake room turns up (or goes) after they were set out: it loads on its own time. */
+static int sStarsRemakeRoom;
+static void placeStars(void) {
+    int i;
+    /* ($TTYD_TROPHY_STARS_EARLY, tests: the first set-out as if the remake's room were not there yet) */
+    const int early = getenv("TTYD_TROPHY_STARS_EARLY") != NULL && !sStarsMade;
+    const int remake = early ? 0 : portRemake3dRoomActive() != 0;
+    sRemakeStars = 0;
+    for (i = 0; i < 7; i++) {
+        char name[16];
+        EffectEntry* e;
+        snprintf(name, sizeof(name), "pc_trophy%d", i);
+        if ((e = effNameToPtr(name)) != NULL) {
+            effDelete(e); /* (made before: again) */
+        }
+        if (!(sStars & (1 << i))) {
+            continue;
+        }
+        gPortRemakeFxForce = remake;
+        e = effStarStoneEntry(i, kStarAt[i][0], kStarAt[i][1], kStarAt[i][2], 1.0f);
+        gPortRemakeFxForce = 0;
+        if (e != NULL && portRemakeFxHidden(e)) {
+            sRemakeStars |= 1 << i;
+        }
+        if (e != NULL) {
+            effSetName(e, name);
+            ((EffStarStoneWork*)e->userdata)->flags &= (u16)~STARSTONE_FLAG_SHINE_SFX; /* silent, as tik_05's */
+        }
+    }
+    sStarsRemakeRoom = remake;
+    sStarsMade = 1;
+    printf("[trophy] stars set out as the %s's\n", remake ? "remake" : "GameCube");
+    fflush(stdout);
+}
+
 /* The stars and the cut-outs, as the file has earned them (the map is in). */
 USER_FUNC(evt_trophy_setup) {
     PouchData* p = pouchGetPtr();
@@ -269,19 +324,8 @@ USER_FUNC(evt_trophy_setup) {
     (void)event;
     (void)isFirstCall;
     sStars = p != NULL ? (p->starPowersObtained >> 1) & 0x7F : 0;
-    for (i = 0; i < 7; i++) {
-        char name[16];
-        EffectEntry* e;
-        if (!(sStars & (1 << i))) {
-            continue;
-        }
-        e = effStarStoneEntry(i, kStarAt[i][0], kStarAt[i][1], kStarAt[i][2], 1.0f);
-        if (e != NULL) {
-            snprintf(name, sizeof(name), "pc_trophy%d", i);
-            effSetName(e, name);
-            ((EffStarStoneWork*)e->userdata)->flags &= (u16)~STARSTONE_FLAG_SHINE_SFX; /* silent, as tik_05's */
-        }
-    }
+    sStarsMade = 0;
+    placeStars();
     sCutCount = sCutNext = 0;
     for (i = 0; i < CUTOUTS; i++) {
         if (cutOutEarned(&kCutOuts[i])) {
@@ -879,33 +923,39 @@ static void exhibitDisp(float a) {
 
 /* --- the remake's art (port/include/port/art_gallery.h): the wall's third page and its full view --- */
 
-/* the Star Pieces found on this file: their flags (every one the world has, as the achievements count them) */
-int portArtGalleryStarPieces(int* total) {
-    int i, n = 0;
-    *total = 0;
-    for (i = 0; i < portGswfNamesCount; i++) {
-        const PortNamedValue* v = &portGswfNames[i];
-        if (strstr(v->name, "STAR_PIECE") == NULL || strncmp(v->name, "GSWF_", 5) != 0) {
-            continue;
-        }
-        (*total)++;
-        n += gp != NULL && swGet(v->value) ? 1 : 0;
-    }
-    /* (the world has 100 Star Pieces; the flags count a panel more: the last piece opens with the 100th) */
-    if (*total > 100) {
-        *total = 100;
-    }
-    return n < *total ? n : *total;
-}
-
 static int sArtAll = -1; /* tests ($TTYD_ART_GALLERY_TEST=<n>:all): every piece open */
 
-/* piece i of count: open once the Star Pieces found reach its share of them (the last with the last one) */
-int portArtGalleryOpen(int i, int count, int* more) {
-    int total, found, need;
-    if (more != NULL) {
-        *more = 0;
+/* open under the rule from before 0.7.1, by the Star Pieces the file had then: a share for each one found, the last
+   piece with the last one. Open then is open for good (port/chapter_goods.h) */
+static int artHad(int i, int count) {
+    static int total; /* (every flag that names a Star Piece: the same all the time) */
+    int need;
+    if (total == 0) {
+        portStarPiecesFound(&total);
+        total = total > 0 ? total : 100;
     }
+    need = ((i + 1) * total + count - 1) / count; /* (rounded up: the last piece needs them all) */
+    return portFileHadPieces() >= need;
+}
+
+/* the chapters open now (portChapterGoodsOpen), looked up once a frame: the list asks for every piece */
+static int artGroupOpen(int group) {
+    static u32 sAt;
+    static unsigned sOpen;
+    const u32 now = gp != NULL ? (u32)gp->retraceCount : 0u;
+    if (now == 0 || now != sAt) {
+        int g;
+        sAt = now;
+        sOpen = 0;
+        for (g = 0; g < PORT_CHAPTER_GOODS; g++) {
+            sOpen |= portChapterGoodsOpen(g, 0, NULL, NULL) ? 1u << g : 0u;
+        }
+    }
+    return group >= 0 && group < PORT_CHAPTER_GOODS && ((sOpen >> group) & 1);
+}
+
+/* piece i of count is open: with its whole chapter, or because the file had it open before the chapters counted */
+int portArtGalleryOpen(int i, int count) {
     if (sArtAll < 0) {
         const char* t = getenv("TTYD_ART_GALLERY_TEST");
         sArtAll = t != NULL && strstr(t, ":all") != NULL;
@@ -913,21 +963,13 @@ int portArtGalleryOpen(int i, int count, int* more) {
     if (i < 0 || i >= count || count <= 0) {
         return 0;
     }
-    if (sArtAll) {
-        return 1;
-    }
-    found = portArtGalleryStarPieces(&total);
-    if (total <= 0) {
-        total = 100;
-    }
-    need = ((i + 1) * total + count - 1) / count; /* (rounded up: the last piece needs them all) */
-    if (found >= need) {
-        return 1;
-    }
-    if (more != NULL) {
-        *more = need - found;
-    }
-    return 0;
+    return sArtAll || artGroupOpen(portArtGalleryGroup(i)) || artHad(i, count);
+}
+
+/* open and never looked at full screen (what the file had open at its first look with this rule isn't new) */
+static int artNew(int i, int count) {
+    return portArtGalleryOpen(i, count) && !portArtSeen(i, 0) && !portFileHadChapter(portArtGalleryGroup(i)) &&
+           !artHad(i, count);
 }
 
 /* the art page is there: its switch on, the remake linked and pieces found in it */
@@ -944,9 +986,20 @@ static int artOpened(void) {
     int i, n = 0;
     const int count = artCount();
     for (i = 0; i < count; i++) {
-        n += portArtGalleryOpen(i, count, NULL);
+        n += portArtGalleryOpen(i, count);
     }
     return n;
+}
+
+static int artAnyNew(void) {
+    const int count = artCount();
+    int i;
+    for (i = 0; i < count; i++) {
+        if (artNew(i, count)) {
+            return 1;
+        }
+    }
+    return 0;
 }
 
 /* a piece's name: its chapter's (the prologue, the specials) and its number there */
@@ -1035,7 +1088,7 @@ static int artStep(int i, int step) {
     }
     do {
         k = (k + step + count) % count;
-    } while (!portArtGalleryOpen(k, count, NULL) && k != i);
+    } while (!portArtGalleryOpen(k, count) && k != i);
     return k;
 }
 
@@ -1067,26 +1120,41 @@ static void artDisp(float a0) {
 
 /* the art page's row, and the chosen piece beside the list */
 static void artRow(int row, float x, float ry, float listW, float a) {
-    const int open = portArtGalleryOpen(row, artCount(), NULL);
+    const int count = artCount();
+    const int open = portArtGalleryOpen(row, count), fresh = artNew(row, count);
     portUiText(x + 54.0f, ry - 4.0f, 0.58f, portUiFade(open ? PORT_UI_INK : PORT_UI_GREY, a),
-               PORT_UI_LEFT | PORT_UI_SQUEEZE, listW - 44.0f, open ? artName(row) : "?");
+               PORT_UI_LEFT | PORT_UI_SQUEEZE, listW - (fresh ? 96.0f : 44.0f), open ? artName(row) : "?");
+    if (fresh) {
+        portUiText(x + 14.0f + listW, ry - 4.0f, 0.5f, portUiFade(PORT_UI_GOLD, a), PORT_UI_RIGHT | PORT_UI_SQUEEZE,
+                   48.0f, portUiGameText("New"));
+    }
+}
+
+/* what opens the chosen piece's chapter, and how far that is */
+static const char* artWaits(int group, int found, int total) {
+    if (total <= 0) {
+        return portUiGameText("Finish the game.");
+    }
+    return portUiGameFormat(group == 0 ? "Find every Star Piece in Rogueport and below it (%d of %d)."
+                                       : "Finish this chapter and find all of its Star Pieces (%d of %d).",
+                            found, total);
 }
 
 static void artDetail(float detX, float dy, float detW, float bottomY, float a) {
-    const int count = artCount();
-    int more = 0, total = 0, found;
-    const int open = portArtGalleryOpen(sWallSel, count, &more);
+    const int count = artCount(), group = portArtGalleryGroup(sWallSel);
+    const int open = portArtGalleryOpen(sWallSel, count);
+    int total = 0, found = 0;
     float box;
-    found = portArtGalleryStarPieces(&total);
-    portUiText(detX, dy, 0.55f, portUiFade(PORT_UI_GOLD, a), PORT_UI_LEFT | PORT_UI_SQUEEZE, detW,
-               portUiGameFormat("Star Pieces found: %d of %d", found, total));
+    portChapterGoodsOpen(group, 0, &found, &total);
+    if (total > 0) { /* (its chapter's) */
+        portUiText(detX, dy, 0.55f, portUiFade(PORT_UI_GOLD, a), PORT_UI_LEFT | PORT_UI_SQUEEZE, detW,
+                   portUiGameFormat("Star Pieces found: %d of %d", found, total));
+    }
     dy -= 22.0f;
     if (!open) {
-        portUiText(detX, dy, 0.8f, portUiFade(PORT_UI_GREY, a), PORT_UI_LEFT, detW, "?");
+        portUiText(detX, dy, 0.7f, portUiFade(PORT_UI_GREY, a), PORT_UI_LEFT | PORT_UI_SQUEEZE, detW, artName(sWallSel));
         dy -= 30.0f;
-        portUiText(detX, dy, 0.6f, portUiFade(PORT_UI_DIM, a), PORT_UI_LEFT, detW,
-                   more == 1 ? portUiGameText("Find 1 more Star Piece to open it.")
-                             : portUiGameFormat("Find %d more Star Pieces to open it.", more));
+        portUiText(detX, dy, 0.6f, portUiFade(PORT_UI_DIM, a), PORT_UI_LEFT, detW, artWaits(group, found, total));
         return;
     }
     portUiText(detX, dy, 0.7f, portUiFade(PORT_UI_INK, a), PORT_UI_LEFT | PORT_UI_SQUEEZE, detW, artName(sWallSel));
@@ -1103,6 +1171,7 @@ static void artDetail(float detX, float dy, float detW, float bottomY, float a) 
 
 static void artOpen(int i) {
     sArtSel = i;
+    portArtSeen(i, 1);
     sGv = GV_ART;
     sGvAge = 0;
     printf("[art] piece %d of %d: %s\n", i + 1, artCount(), artName(i));
@@ -1175,6 +1244,10 @@ static void wallDisp(float a0) {
             : sWallTab == 1 ? (artTab() ? portUiGameText("{Y} Art") : portUiGameText("{Y} Plaques"))
                             : portUiGameText("{Y} Plaques"),
             a);
+    if (sWallTab == 1 && artTab() && artAnyNew()) { /* (pieces of the Art page not looked at yet) */
+        portUiText(x + w - 172.0f, y - 14.0f, 0.5f, portUiFade(PORT_UI_GOLD, a), PORT_UI_RIGHT | PORT_UI_SQUEEZE, 48.0f,
+                   portUiGameText("New"));
+    }
     /* the list */
     if (sWallSel >= count) {
         sWallSel = count > 0 ? count - 1 : 0;
@@ -1378,13 +1451,13 @@ static void galleryAct(int id) {
         case KEY_NEXT: {
             const int i = artStep(sArtSel, id == KEY_NEXT ? 1 : -1);
             if (i != sArtSel) {
-                portUiSfx(PORT_UI_SFX_MOVE);
+                portRemakeUiSfx(id == KEY_NEXT ? RMS_ART_NEXT : RMS_ART_PREV, PORT_UI_SFX_MOVE);
                 artOpen(i);
             }
             break;
         }
         case KEY_BACK:
-            portUiSfx(PORT_UI_SFX_BACK);
+            portRemakeUiSfx(RMS_ART_OUT, PORT_UI_SFX_BACK);
             sWallTab = 2;
             sWallSel = sArtSel;
             sGv = GV_WALL;
@@ -1399,7 +1472,7 @@ static void galleryAct(int id) {
     if (sGv == GV_WALL) {
         if (id >= KEY_ROW) {
             const int row = id - KEY_ROW;
-            if (row == sWallSel && sWallTab == 2 && portArtGalleryOpen(row, artCount(), NULL)) {
+            if (row == sWallSel && sWallTab == 2 && portArtGalleryOpen(row, artCount())) {
                 id = KEY_OPEN; /* (a second click on the chosen piece looks closer) */
             } else if (row == sWallSel && sWallTab == 1 && row < sExCount && sEx[row].earned) {
                 id = KEY_OPEN; /* (a second click on the chosen exhibit looks closer) */
@@ -1419,7 +1492,7 @@ static void galleryAct(int id) {
             break;
         case KEY_OPEN:
             if (sWallTab == 2) {
-                if (portArtGalleryOpen(sWallSel, artCount(), NULL)) {
+                if (portArtGalleryOpen(sWallSel, artCount())) {
                     portUiSfx(PORT_UI_SFX_OK);
                     artOpen(sWallSel);
                 } else {
@@ -1591,13 +1664,19 @@ static void galleryFrame(void) {
         const char* test = getenv("TTYD_ART_GALLERY_TEST");
         if (test != NULL && !sArtTested && sGv == GV_WALL && sGvAge > 30 && artTab()) {
             const int n = atoi(test);
+            int i;
             sArtTested = 1;
             sWallTab = 2;
             sWallSel = n >= 0 && n < artCount() ? n : 0;
             sWallTop = 0;
             printf("[art] test: %d pieces, %d open\n", artCount(), artOpened());
+            for (i = 0; i < PORT_CHAPTER_GOODS; i++) {
+                int found, total;
+                const int on = portChapterGoodsOpen(i, 0, &found, &total);
+                printf("[art] group %d: %s, Star Pieces %d of %d\n", i, on ? "open" : "shut", found, total);
+            }
             fflush(stdout);
-            if (portArtGalleryOpen(sWallSel, artCount(), NULL)) {
+            if (portArtGalleryOpen(sWallSel, artCount())) {
                 artOpen(sWallSel);
             }
         }
@@ -1870,6 +1949,7 @@ static void trophyCameraHook(int here) {
 }
 
 int portTrophyRoomVisit(const char** why) {
+    const char* keeps;
     if (seqGetSeq() != SEQ_GAME || gp == NULL || gp->inBattle || pouchGetPtr() == NULL) {
         *why = "Visit it from the field, with a file loaded.";
         return 0;
@@ -1887,13 +1967,17 @@ int portTrophyRoomVisit(const char** why) {
         *why = "Not while another mode runs.";
         return 0;
     }
+    if ((keeps = portTravelStoryKeeps()) != NULL || (keeps = portModeSceneRefusal()) != NULL) {
+        *why = keeps; /* (a trip away and back would undo the stretch: the train, a timer, a follower, a scene) */
+        return 0;
+    }
     __atomic_store_n(&sVisitAsked, 1, __ATOMIC_SEQ_CST);
     return 1;
 }
 
 void portTrophyRoomFrame(void) {
     static int sTestAsked;
-    int i;
+    int i, shown = 0;
     if (!sTestAsked && seqGetSeq() == SEQ_GAME && getenv("TTYD_TROPHY_TEST") != NULL) {
         /* tests: a visit once a game runs (docs/TECHNICAL.md) */
         const char* why = "";
@@ -1904,12 +1988,14 @@ void portTrophyRoomFrame(void) {
     }
     backToSpot();
     if (__atomic_load_n(&sVisitAsked, __ATOMIC_SEQ_CST) && seqGetSeq() == SEQ_GAME && gp != NULL && !gp->inBattle &&
-        !seqCheckSeq() && marioStGetSystemLevel() == 0) { /* a scene or a menu (the Start menu's form): after it */
+        !seqCheckSeq() && marioStGetSystemLevel() == 0 && !portModeStartWaits()) { /* a scene or a menu (the Start menu's form): after it */
         __atomic_store_n(&sVisitAsked, 0, __ATOMIC_SEQ_CST);
         sOnPedestal = 0;
+        sShownSaid = -1;
         snprintf(sFromMap, sizeof(sFromMap), "%s", gp->currentMapName);
         sFromPos = marioGetPtr()->position;
         sFromAsked = 1;
+        snprintf(sFromWay, sizeof(sFromWay), "%s", portTripIndoors() ? portTripWayIn() : "");
         waysBack();
         printf("[trophy] visit from %s\n", gp->currentMapName);
         fflush(stdout);
@@ -1932,6 +2018,10 @@ void portTrophyRoomFrame(void) {
     trophyCameraHook(1);
     nearColumnsFade();
     galleryFrame();
+    if (sStarsMade && (portRemake3dRoomActive() != 0) != sStarsRemakeRoom) {
+        placeStars(); /* (the remake's room came in, or went, since) */
+        sShownSaid = -1;
+    }
     /* the stars turn on their pedestals, as when the Door opened */
     for (i = 0; i < 7; i++) {
         char name[16];
@@ -1942,9 +2032,15 @@ void portTrophyRoomFrame(void) {
         snprintf(name, sizeof(name), "pc_trophy%d", i);
         e = effNameToPtr(name);
         if (e != NULL && e->userdata != NULL) {
+            shown |= 1 << i;
             EffStarStoneWork* w = (EffStarStoneWork*)e->userdata;
             w->rotY = w->rotY + 2.0f >= 360.0f ? w->rotY + 2.0f - 360.0f : w->rotY + 2.0f;
         }
+    }
+    if (shown != sShownSaid) {
+        sShownSaid = shown;
+        printf("[trophy] stars shown %02x (the remake's own model: %02x)\n", shown, sRemakeStars);
+        fflush(stdout);
     }
 }
 

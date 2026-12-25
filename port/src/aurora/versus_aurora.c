@@ -16,12 +16,14 @@
 #include "port/file_pc.h"
 #include "port/file_write.h"
 #include "port/versus.h"
+#include "port/mode_holds.h"
 #include "port/moderun.h"
 #include "port/platform.h"
 #include "port/mod_host.h"
 #include "port/modes.h"
 #include "port/mods.h"
 #include "port/hook_list.h"
+#include "port/luigi_challenge.h"
 #include "port/settings.h"
 #include "port/pause_forms.h"
 #include "battle/battle.h"
@@ -44,6 +46,7 @@
 #include "mario/mario.h"
 #include "mario/mario_party.h"
 #include "mario/mario_pouch.h"
+#include "port/members.h"
 #include "mario/mariost.h"
 #include "party.h"
 #include "system.h"
@@ -491,7 +494,7 @@ int portVersusBpUsed(const PortVersusSide* side) {
     int k, used = 0;
     for (k = 0; k < PORT_VERSUS_BADGES; k++) {
         if (side->badges[k] != 0) {
-            used += itemDataTable[side->badges[k]].bp_cost;
+            used += portBadgeRealCost(side->badges[k]);
         }
     }
     return used;
@@ -759,6 +762,7 @@ static void buildPouch(const PortVersusSide* d, int side) {
 
 /* Both sides' pouches: Luigi's kept aside, Mario's the game's. */
 static void buildPouches(void) {
+    portMembersLend("versus", PORT_LEND_PLACES); /* (each side's partners at its own set-up's rank) */
     sFilePouch = *pouchGetPtr();
     buildPouch(&sFight.side[1], 1);
     sOther = *pouchGetPtr();
@@ -771,6 +775,7 @@ static void restorePouch(void) {
     if (sState == STATE_FIGHT || sState == STATE_OVER) {
         livePouch(0);
         *pouchGetPtr() = sFilePouch;
+        portMembersReturn("versus");
         portStatusWinSnap(); /* (the file's pouch shown as it is, never counted down from the mode's and blinked) */
         printf("[versus] the file's own pouch back (level %d, coins %d)\n", sFilePouch.level, sFilePouch.coins);
         fflush(stdout);
@@ -902,8 +907,8 @@ static void ladderSide(int rung, PortVersusSide* d) {
     n = 0;
     for (tries = 0; tries < 40 && n < PORT_VERSUS_BADGES; tries++) {
         const short b = kBadges[ladderPick((int)(sizeof(kBadges) / sizeof(kBadges[0])))];
-        if (!portVersusBadgeAllowed(b, NULL) || itemDataTable[b].bp_cost <= 0 ||
-            portVersusBpUsed(d) + itemDataTable[b].bp_cost > portVersusBp(d)) {
+        if (!portVersusBadgeAllowed(b, NULL) || portBadgeRealCost(b) <= 0 ||
+            portVersusBpUsed(d) + portBadgeRealCost(b) > portVersusBp(d)) {
             continue;
         }
         d->badges[n++] = b;
@@ -2579,7 +2584,8 @@ static void frameHook(void) {
         fflush(stdout);
     }
     /* (once the Start menu has closed: a map change under it left the game held, the fight never starting) */
-    if (sState == STATE_ASKED && seq == SEQ_GAME && gp != NULL && !gp->inBattle && marioStGetSystemLevel() == 0) {
+    if (sState == STATE_ASKED && seq == SEQ_GAME && gp != NULL && !gp->inBattle && marioStGetSystemLevel() == 0 &&
+        !portModeStartWaits()) {
         snprintf(sReturnMap, sizeof(sReturnMap), "%s", gp->currentMapName);
         sReturnPos = marioGetPtr()->position;
         sReturnPosAsked = 0; /* (asked once the fight is over: returnToSpot) */
@@ -2606,6 +2612,25 @@ static void frameHook(void) {
         sReturnPosAsked = 1;
     }
     returnToSpot(seq);
+}
+
+void portVersusFileGone(void) {
+    __atomic_store_n(&sAsked, 0, __ATOMIC_SEQ_CST);
+    if (sState == STATE_NONE) {
+        return;
+    }
+    restorePouch();
+    showdownStop("its file is gone");
+    if (sState != STATE_ASKED) {
+        fileWordsBack("its file is gone"); /* (taken as it left the field: fileWordsTake) */
+    }
+    sState = STATE_NONE;
+    sAbort = 0;
+    sReturnPosAsked = 0;
+    if (sLadder > 0) {
+        sLadderLast = sLadder - 1;
+        sLadder = 0;
+    }
 }
 
 /* _unload (seq_mapchange.c), after: the ring left, its area's own writes made (its ranking, as it was left),

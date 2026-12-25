@@ -9,6 +9,8 @@
 #include "port/labs.h"
 #include "port/mode_leave.h"
 #include "port/practice.h"
+#include "port/replay.h"
+#include "port/statesync.h"
 #include "port/save_words.h"
 #include "port/special_places.h"
 #include "port/tr.h"
@@ -57,6 +59,16 @@ unsigned slotKey(const std::string& seed, int slot) {
   const std::string text = seed + "/" + std::to_string(slot);
   for (unsigned char c : text) h = (h ^ c) * 16777619u;
   return h != 0 ? h : 1;
+}
+
+// whose file is in play (PORT_PCAP_*)
+int fileTie() { return portPcApTie(s.key); }
+
+// the player's "not this slot's", kept in the file under the slot's key (never a TTYD slot's: its own prefix)
+unsigned noKey() { return slotKey("Paper Cut/" + std::to_string(s.key), 0); }
+bool saidNo() {
+  int no = 0;
+  return portApFileSlot(&no) == noKey() && no != 0;
 }
 
 // an achievement done on this file: earned, or (with the achievements switched off, or the practice tools used
@@ -161,6 +173,34 @@ void checkGoal(port_ap::Client& client) {
 
 bool on() { return s.on; }
 
+bool fileOurs() {
+  return s.on && !portStateSyncCoopGuest() && !portReplayActive() && fileTie() == PORT_PCAP_OURS;
+}
+
+void newFile() {
+  if (s.on && portPcApBind(s.key)) SDL_Log("archipelago: Paper Cut: a new file: this slot's");
+}
+
+port_ap_native::FileState fileState() {
+  using port_ap_native::FileState;
+  if (!s.on || portStateSyncCoopGuest() || portReplayActive()) return FileState::None;
+  const int tie = fileTie();
+  if (tie == PORT_PCAP_ASK) return saidNo() ? FileState::No : FileState::Ask;
+  return tie == PORT_PCAP_OURS ? FileState::Ours : FileState::Other;
+}
+
+void fileAnswer(bool yes) {
+  port_ap_native::askFileOver(); // (as ttyd_ap.cpp's)
+  if (!s.on || fileTie() != PORT_PCAP_ASK) return; // (a bound file's gates stay: it is the slot's for good)
+  SDL_Log("archipelago: Paper Cut: the player says this file %s this slot's", yes ? "is" : "isn't");
+  if (yes) {
+    portApFileSlotSet(0, 0);
+    portPcApBind(s.key);
+  } else {
+    portApFileSlotSet(noKey(), 1);
+  }
+}
+
 void reset() { s = State{}; }
 
 void connected(port_ap::Client& client, const port_json::Json& slotData, const std::set<int64_t>& checked) {
@@ -222,10 +262,22 @@ void connected(port_ap::Client& client, const port_json::Json& slotData, const s
 }
 
 void frame(port_ap::Client& client, const std::vector<port_ap::NetworkItem>& items) {
-  if (!s.on || !portApInFile()) return;
-  // Only a file this slot plays: one no slot played yet becomes its own; a file of another slot's (another Paper Cut
-  // slot's, a TTYD slot's) is never marked, filled or checked from (its own slot's items and gates are its own)
-  if (!portPcApBind(s.key)) {
+  if (!s.on || !portApInFile() || portStateSyncCoopGuest() || portReplayActive()) return;
+  // Only a file this slot plays: one no slot is known to play is asked about once (its achievements would all go to
+  // the room, and its save take the slot's items); a file of another slot's (another Paper Cut slot's, a TTYD
+  // slot's) is never marked, filled or checked from (its own slot's items and gates are its own)
+  int tie = fileTie();
+  if (tie == PORT_PCAP_ASK && portApFileScripted()) {
+    fileAnswer(true);
+    tie = fileTie();
+  }
+  if (tie == PORT_PCAP_ASK) {
+    if (!saidNo() && portModeLeaveLabel() == nullptr) {
+      port_ap_native::askFile(noKey(), client.playerName(client.slot()), portPcApFile() != 0, fileAnswer);
+    }
+    return;
+  }
+  if (tie != PORT_PCAP_OURS) {
     if (!s.refusedTold) {
       s.refusedTold = true;
       SDL_Log("archipelago: Paper Cut: the file in play is another slot's: nothing given or checked on it");

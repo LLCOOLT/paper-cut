@@ -206,7 +206,7 @@ bool itemCombo(const char* id, int* value, int kind) {
       changed = true;
     }
     for (int i = portPracticeItemFirst(kind); i < portPracticeItemEnd(kind); i++) {
-      if (!portPracticeItemListed(i) || (kind == 0 && i < kFirstBattleItem)) {
+      if (i >= PORT_ITEM_MIN || !portPracticeItemListed(i) || (kind == 0 && i < kFirstBattleItem)) {
         continue;
       }
       ImGui::PushID(i);

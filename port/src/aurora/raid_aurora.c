@@ -19,7 +19,9 @@
  *     the raid's extra attack.
  * Phases go by the boss's HP (75 %, 50 %, 25 %); each is decided where the
  * damage is, on the game's frame, so online games decide alike. */
+#include "port/online_direct.h"
 #include "port/raid.h"
+#include "port/mode_holds.h"
 #include "port/hud.h"
 #include "port/date_seed.h"
 #include "port/duo.h"
@@ -61,6 +63,7 @@
 #include "mario/mario_party.h"
 #include "party.h"
 #include "mario/mario_pouch.h"
+#include "port/members.h"
 #include "mario/mariost.h"
 #include "system.h"
 #include <dolphin/os.h>
@@ -409,11 +412,13 @@ static void lendLoadout(void) {
                                   ITEM_JAMMIN_JELLY, ITEM_JAMMIN_JELLY, ITEM_MAPLE_SYRUP,  ITEM_THUNDER_RAGE};
     PouchData* p = pouchGetPtr();
     s32 i;
+    portMembersLend("the raid", PORT_LEND_PLACES);
     sSavedPouch = *p;
     sPouchSaved = 1;
     portPm64JoinHold(1); /* (the lent partners aren't joins: no PM64 partner by them, Watt's mark stays) */
     for (i = 1; i <= 7; i++) {
         partyJoin((PartyId)i);
+        p->partyData[i].flags &= (u16)~POUCH_PARTY_FLAG_AWAY;
         p->partyData[i].attackLevel = 2;
         p->partyData[i].HPLevel = 2;
         p->partyData[i].techLevel = 2;
@@ -439,6 +444,7 @@ static void lendLoadout(void) {
 static void giveBack(void) {
     if (sPouchSaved) {
         *pouchGetPtr() = sSavedPouch;
+        portMembersReturn("the raid");
         sPouchSaved = 0;
         portPm64JoinHold(0);
         portStatusWinSnap(); /* (the bar counted the loadout's down to the file's on screen, blinking) */
@@ -1489,6 +1495,7 @@ int portRaidLobbyJoin(const char* code, int watch, const char** why) {
     printf("[raid] lobby: joining %s%s\n", code, watch ? " to watch" : "");
     fflush(stdout);
     portStateSyncWatchNext(watch != 0);
+    portDirectFoundListed(code);
     if (!portStateSyncJoin(code)) {
         *why = portStateSyncNote()[0] != '\0' ? portStateSyncNote() : "That lobby couldn't be joined.";
         lobbyClear();
@@ -1841,6 +1848,12 @@ static void frameHook(void) {
         sSt.inFight = 0;
     }
     snapshot();
+}
+
+void portRaidFileGone(void) {
+    finish(2); /* (as at the title and a Game Over; nothing when none is on) */
+    sAsk = 0;
+    sReturnPosAsked = 0;
 }
 
 void portRaidInit(void) {

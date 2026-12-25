@@ -1,10 +1,12 @@
 /* Try a badge before you buy (port/include/port/badge_try.h): one practice battle right at the badge shop's
  * counter, the badge lent, against a training dummy; everything the battle could touch put back after it. */
+#include "port/port_text.h"
 #include "port/badge_try.h"
 #include "port/battlex.h" /* portItemIsBadge: Paper Cut's own badges on the shelves too */
 #include "port/discover.h"
 #include "port/dojo.h"
 #include "port/labs.h"
+#include "port/luigi_challenge.h"
 #include "port/replay.h"
 #include "port/settings.h"
 #include "port/special_places.h"
@@ -340,7 +342,7 @@ int portEvtBadgeTryAsk(struct EventEntry* event, int isFirstCall) {
             }
         }
     }
-    evtSetValue(event, args[1], (EvtWord)sAskSelect);
+    evtSetValue(event, args[1], (EvtWord)portTextOwn(sAskSelect));
     return EVT_RETURN_DONE;
 }
 
@@ -368,7 +370,7 @@ static USER_FUNC(evt_badge_try_begin) {
     if (!isBadge(sItem)) {
         sItem = BADGE_MIN;
     }
-    evtSetValue(event, args[1], (EvtWord)goLine());
+    evtSetValue(event, args[1], (EvtWord)portTextOwn(goLine()));
     return EVT_RETURN_DONE;
 }
 
@@ -459,7 +461,7 @@ static USER_FUNC(evt_badge_try_battle) {
     sActive = 1;
     pouch->badges[i] = (s16)sItem;
     pouch->equippedBadges[i] = (s16)sItem;
-    pouch->maximumBP = (s16)(pouch->maximumBP + itemDataTable[sItem].bp_cost);
+    pouch->maximumBP = (s16)(pouch->maximumBP + portBadgeRealCost(sItem));
     pouchReviseMarioParam();
 
     memset(&sUnit, 0, sizeof(sUnit));

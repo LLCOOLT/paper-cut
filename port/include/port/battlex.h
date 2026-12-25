@@ -48,7 +48,14 @@ extern "C" {
 #define PORT_BADGE_COMBO_COUNT 16
 #define PORT_SS_THING_MIN 0x1E0 /* Sticker Star's Things, with the game linked (port/include/port/ss_things.h) */
 #define PORT_SS_THING_COUNT 16
-#define PORT_ITEM_END 0x1F0
+/* the randomizer's finds: the linked games' and Luigi's partners as items (port/include/port/rando_pool.h) */
+#define PORT_FIND_PARTNER_MIN 0x1F0
+#define PORT_FIND_PM64 0x1F0 /* 8: Paper Mario 64's, port/pm64.h's ids from 1 */
+#define PORT_FIND_PIXL 0x1F8 /* 13: the Pixls, port/spm.h's from 1 */
+#define PORT_FIND_LUIGI 0x205 /* 6: Luigi's, port/superluigi.h's from 1 */
+#define PORT_FIND_KERSTI 0x20B
+#define PORT_FIND_PARTNER_END 0x20C
+#define PORT_ITEM_END 0x210
 #define PORT_ITEM_TABLE_SIZE PORT_ITEM_END /* itemDataTable's length on PC */
 
 #define PORT_BADGE_GRANTS 4 /* a made badge's effects: up to four of the game's badges */

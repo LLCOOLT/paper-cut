@@ -4,6 +4,7 @@
  * From postgame_aurora.c's portPostgameInit. */
 #include "port/wrapped.h"
 #include "port/statesync.h"
+#include "port/gold_bump.h"
 #include "port/postgame_extra.h"
 #include "port/world_people.h"
 #include "port/playbill.h"
@@ -51,7 +52,7 @@ static void setOne(const PortPgText* t) {
     static char sChoice[512];
     if (t->kind == 1) {
         portModsSetMessage(t->tag, portGameLayout(portPgTr(t->english), 30, 3));
-    } else if (t->kind == 2 || t->kind == 3) {
+    } else if (t->kind == 2 || t->kind == 3 || t->kind == 4) {
         /* "<select default cancel width height>" and an option a line: the options split by '|' */
         char opts[8][64];
         const char* p = t->english;
@@ -80,8 +81,13 @@ static void setOne(const PortPgText* t) {
         /* (its width: 18 a letter and 90 round them, as selectText's, up to 540 of the 608: 13 a letter and 60 cut
            "Never mind" to "Never mina" at its right edge, gc2 08_train, r62_gc2) */
         /* (kind 3: its fifth number 999, the list clear of Mario, msgdrv's PORT_SELECT_X_RIGHT) */
-        at = snprintf(sChoice, sizeof(sChoice), t->kind == 3 ? "<select 0 %d %d %d 999>" : "<select 0 %d %d %d>", n - 1,
-                      90 + widest * 18 > 540 ? 540 : 90 + widest * 18, 999);
+        {
+            const int wide = 90 + widest * 18 > 540 ? 540 : 90 + widest * 18;
+            /* (kind 4: the cursor starts on the last row, the cancel: A mashed through the question answers "no") */
+            at = t->kind == 3 ? snprintf(sChoice, sizeof(sChoice), "<select 0 %d %d 999 999>", n - 1, wide)
+                              : snprintf(sChoice, sizeof(sChoice), "<select %d %d %d 999>", t->kind == 4 ? n - 1 : 0,
+                                         n - 1, wide);
+        }
         for (i = 0; i < n && at < (int)sizeof(sChoice); i++) {
             at += snprintf(sChoice + at, sizeof(sChoice) - (size_t)at, "\n%s", opts[i]);
         }
@@ -175,6 +181,7 @@ static void frameHook(void) {
     }
     msgTest();
     portPitWhackaFrame();
+    portGoldBumpFrame(); /* (Whacka's golden bump: port/gold_bump.h) */
     portExhibitionFrame();
     portPgMoreFrame();
     portPlaybillUsherFrame(); /* (the Box Office's usher: port/playbill.h) */

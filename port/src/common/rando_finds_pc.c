@@ -3,6 +3,7 @@
  *
  * Tests: "[randofinds] ..." lines. */
 #include "port/rando_seeds.h"
+#include "port/battlex.h" /* PORT_ITEM_END: a badge of ours or a partner has its name too */
 #include "port/discover.h"
 #include "port/labs.h"
 #include "port/open_world.h"
@@ -72,7 +73,7 @@ void portRandoImportanceNotice(int kind, const char* name) {
 
 /* the item's name in the game's encoding, its tags taken out */
 static void itemName(int item, char* out, size_t size) {
-    const char* s = item > 0 && item < ITEM_TYPE_MAX ? msgSearch(itemDataTable[item].name) : NULL;
+    const char* s = item > 0 && item < PORT_ITEM_END ? msgSearch(itemDataTable[item].name) : NULL;
     size_t n = 0;
     while (s != NULL && *s != '\0' && n + 1 < size) {
         if (*s == '<' && strchr(s, '>') != NULL) {

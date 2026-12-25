@@ -25,7 +25,13 @@ enum {
 };
 
 /* PORT_LEND_* of what is lent now; 0: the game is the file's own. */
+#if defined(TTYD_BACKEND_AURORA) || defined(PORT_MODE_HOLDS_TEST)
 int portModeLending(void);
+#else
+static inline int portModeLending(void) {
+    return 0;
+}
+#endif
 
 #ifdef __cplusplus
 }

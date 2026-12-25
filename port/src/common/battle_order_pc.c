@@ -2,6 +2,7 @@
  * and the enemies' scripts, never runs them, and draws in the game's 2D camera with the game's own font and status
  * icons (every language the game has); the game's random numbers are kept as they were around the drawing. */
 #include "port/battle_order.h"
+#include "port/members.h"
 #include "port/labs.h"
 #include "port/platform.h"
 #include "port/settings.h"
@@ -467,7 +468,7 @@ static int placeOf(s32 unitId) {
 }
 
 static const char* nameOf(BattleUnit* u) {
-    const char* name = u->currentKind == UNIT_YOSHI ? pouchGetYoshiName() : msgSearch(u->kindParams->name);
+    const char* name = portUnitShownName(u->kindParams->name, u->kindParams->name, u->currentKind == UNIT_YOSHI);
     return name != NULL ? name : "";
 }
 

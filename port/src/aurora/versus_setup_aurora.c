@@ -27,6 +27,7 @@
 #include "port/title_menu.h"
 #include "port/versus.h"
 #include "port/luigi.h" /* portLuigiFaceForce: versus is the brothers */
+#include "port/luigi_challenge.h"
 #include "data/item_data.h"
 #include "driver/msgdrv.h"
 #include "manager/fontmgr.h"
@@ -324,7 +325,7 @@ static void listAct(int dir) {
             psndSFXOn((const char*)0x20013);
             return;
         }
-        if (portVersusBpUsed(d) + itemDataTable[id].bp_cost > portVersusBp(d)) {
+        if (portVersusBpUsed(d) + portBadgeRealCost(id) > portVersusBp(d)) {
             psndSFXOn((const char*)0x20013); /* (the menu's "can't") */
             sListSaid = "Not enough BP for this badge.";
             return;
@@ -685,7 +686,7 @@ static void listDisp(WindowWork* wp, f32 x, f32 y) {
         f32 vw;
         if (sList == 0) {
             char bp[24];
-            snprintf(bp, sizeof(bp), portTrGame("%d BP"), itemDataTable[id].bp_cost);
+            snprintf(bp, sizeof(bp), portTrGame("%d BP"), portBadgeRealCost(id));
             snprintf(num, sizeof(num), "%s%s", on ? "* " : "", bp);
         } else {
             snprintf(num, sizeof(num), on ? "x%d" : "-", on);

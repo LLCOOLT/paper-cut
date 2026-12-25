@@ -56,11 +56,14 @@ enum {
     PORT_OPEN_GOAL_SHINES = 0x80,          /* PORT_OPEN_GOAL: a Shine Sprite hunt */
     PORT_OPEN_FLAG_GOAL = 1,               /* the goal's notice was shown */
     PORT_OPEN_FLAG_AP = 2,                 /* an Archipelago file: the server's seed (portOpenApFile) */
+    PORT_OPEN_FLAG_STORAGE = 0x1C,         /* the Glitz Pit's storage room's own step ahead of the story, from 146 */
+    PORT_OPEN_FLAG_STORAGE_SHIFT = 2,
+    PORT_OPEN_FLAG_OTHER_DAY = 0x20,       /* a daily seed's file begun with other choices than the day's */
     PORT_OPEN_STAGE = 3,                   /* this build's stage (PORT_OPEN_VERSION): chapters 1 to 8 */
     /* this build's logic (PORT_OPEN_LOGIC, ttyd_rando::Options::pcLogic): 0 before the
      * one-way trips (a file from then keeps its placements), 1 with them, 2 with the eaten
      * items' places and the places a disc can't write kept out (the same draws on every disc) */
-    PORT_OPEN_LOGIC_VERSION = 2,
+    PORT_OPEN_LOGIC_VERSION = 3,
 };
 
 /* A file's rules beyond the seed, pools and goal (0.5.0), one byte each in
@@ -69,6 +72,9 @@ enum {
  * shuffle's kinds (PORT_OPEN_ENTRANCE_*). All 0: as before them. */
 typedef struct PortOpenRules {
     unsigned level, tricks, extra, entrances;
+    unsigned finds, designs; /* 0.7.1: rando_gen.h's Find bits and the badge maker's slots, as flags of the file
+                                (PORT_GSWF_RANDO_FINDS_FIRST: 10 and 8 bits); 0 in a file from before them */
+    unsigned logic; /* a new file's only (portOpenArmRules): the version of the logic, PORT_OPEN_LOGIC */
 } PortOpenRules;
 enum {
     PORT_OPEN_X_SHOPS = 1,        /* shop stock shuffled among the shops */
@@ -101,8 +107,71 @@ int portOpenStoryGet(int raw);
  * Rogueport catch-up, no chapter last played): swStoryPeek, for readers
  * outside the game's own logic (menus, Discord, achievements) */
 int portOpenStoryPeek(int raw);
+/* The story's moment `story` reached ("after chapter 4": haven_rivals.h's PORT_HAVEN_AFTER_CH4), for what opens with
+ * the story: in an open-world file by the chapter it belongs to, whichever room Mario is in (the room's own story
+ * says nothing of the other chapters: tik_07 reads chapter 7's start, 351, with no chapter done). A moment past a
+ * chapter's last scene in its own rooms (Rogueport's scenes after it) counts once that chapter is done. Any other
+ * file: the story at or past it. Changes nothing. */
+int portStoryReached(int story);
+/* The same for a table that says "after chapter N" by the next chapter's first value (71, STORY_STG2_00_BOGGLY_WOODS,
+ * for chapter 1): in an open-world file that value is the next chapter's own, begun or not, so chapter N done counts
+ * instead. Every other value, and any other file: portStoryReached. */
+int portStoryPast(int story);
+/* Rogueport's own story, for what its people, shops and boards have by it, asked from any room (after the Shadow Queen
+ * chapter 8's, as Rogueport reads it then; any other file: the story) */
+int portStoryRogueport(void);
 /* GSW 0 written: 1 if it went to the current chapter's own story */
 int portOpenStorySet(int value);
+/* a script's own write is under way (evtSetValue): a chapter's story never goes down by one; the port's level and story
+ * pickers write it as they please */
+void portOpenStoryScript(int on);
+/* evtmgr_cmd.c: the story (GSW 0) an IF_INT_LESS / IF_INT_EQUAL, a CASE_LESS / CASE_EQUAL or an
+ * IF_INT_GREATER_OR_EQUAL compares with `step`: a key's place the chapter's story passed untaken is there still, and
+ * Riverside's lift takes an Elevator Key from anywhere (open_world_pc.c, kKeyPlaces). As it is in any other file */
+int portOpenStoryIf(int story, int step, int less);
+int portOpenStoryCase(int story, int step, int less);
+int portOpenStoryIfReached(int story, int step);
+/* 1 if the seed left the game's own item at the place with this flag (open_world.cpp) */
+int portOpenPlaceOwn(int gswf);
+/* the item (the game's id) the file's seed has at the place with this flag, 0 for none; *had: 1 when Mario holds more of
+ * it than the other places found gave him, so it came from there, or when it's nothing the logic ever asks for */
+int portOpenPlaceItem(int gswf, int* had);
+/* the same for a place by its name (a scene's, which the story marks and no flag) */
+int portOpenPlaceItemNamed(const char* place, int* had);
+/* the game's own item there when the seed leaves that place alone (its pool is off); 0: the seed moved it */
+int portOpenPlaceUnmoved(const char* place);
+/* 1 if the place where the file's seed put this item (the game's id) has been found */
+int portOpenItemPlaceFound(int rom);
+/* Creepy Steeple's hall marks the Atomic Boo's Lucky Start taken as it falls. A badge left lying goes to the badge shop;
+ * anything a randomizer has there was lost. The jin rel hands its scene over (NULL as it unloads), and a script's
+ * write of 1 to that flag is refused (portOpenDropKept) while such an item lies there: its pickup sets it */
+void portBooSceneSet(const void* scene, unsigned words, const void* itemEntryFunc);
+int portOpenDropKept(int gswf);
+/* evt_pouch_check_item: 1 while a scene here would take this item before the one who hands out that very item in the
+ * game has given what the seed left with them; the story would then pass them by for good (open_world_pc.c) */
+int portOpenItemEarly(int item);
+struct EventEntry;
+/* tou_06's padlock: args[0] = 1 while Storage Key 2 would run ahead of the ranks' scenes */
+int portEvtOpenStorageKeyEarly(struct EventEntry* event, int isFirstCall);
+/* evt_mobj.c, a padlock about to take this key: 1 if it opens and leaves it to Mario (the steeple's parrot room, jin_08,
+ * while the hall's north door still needs one of the two) */
+int portOpenLockKeepsKey(int item);
+/* jin_08's lock once open: args[0] = 1 if it left the key, 2 if it took it in an open-world file (whose other Steeple Key
+ * is the same kind: the room's script takes no second one), 0 in any other file */
+int portEvtOpenSteepleKeyKept(struct EventEntry* event, int isFirstCall);
+/* a match terminal that refuses: args[1] = 1 if it books after all (args[0]: 0 the minors' room, 1 the majors'), for a
+ * file whose story ran ahead of the ranks */
+int portEvtOpenRanksBook(struct EventEntry* event, int isFirstCall);
+/* the Glitz Pit's Iron Clefts, args[0] the unit: only Yoshi's Gulp hurts them, and an open-world file can meet them
+ * before Yoshi's found; until then hammers and shells do as well */
+int portEvtOpenIronClefts(struct EventEntry* event, int isFirstCall);
+/* tou_10's yellow block: args[0] = 1 while breaking it would run ahead of the ranks' scenes (it is there again next time) */
+int portEvtOpenYellowBlockEarly(struct EventEntry* event, int isFirstCall);
+/* a CASE_LESS of an NPC's own script on the story: Goldbob's family during General White's hunt */
+int portOpenStoryCaseNpc(int story, int step);
+/* tik_00's teleporter and the fortress's west door (aji_00): args[0] = 1 once the fortress is done in an open-world
+ * file (the way back to it and to the moon) */
+int portEvtOpenMoonAgain(struct EventEntry* event, int isFirstCall);
 /* the chapter whose story the current map reads (0: the game's own) */
 int portOpenTrack(void);
 /* An item the pouch is asked about or for, as this file has it: a Castle Key
@@ -150,11 +219,35 @@ int portOpenApFile(void);
 void portOpenApStamp(const char* seed, int doorStars);
 /* a chapter's own story (1..8; 0 when it isn't an open-world file) */
 int portOpenChapterStory(int chapter);
+/* that chapter (1..8) begun: its own story past where every open-world file starts it */
+int portOpenChapterBegun(int chapter);
+/* portStoryReached, for a moment watched for as it comes: the prologue's by Rogueport's own story, never by the
+ * story of the room Mario is in */
+int portStoryMomentReached(int story);
+/* tests (the full-seed playthrough): a room's chapter (0: none, Rogueport's); the story a value is of (0 Rogueport's,
+ * else the chapter's track) for a value in that room; the story now of a track */
+int portOpenMapChapter(const char* map);
+int portOpenStoryTrackOf(int value, const char* map);
+int portOpenStoryNow(int track);
+/* the story value a chapter's Peach and Bowser turn hands back to Mario at */
+int portOpenInterludeEnd(int chapter);
+/* online, each their own game (statesync_own_pc.inc): another player's story of a chapter, taken if it is further than
+ * this file's (never into the chapter's Peach and Bowser turn); 1 when it was */
+int portOpenStoryTaken(int chapter, int value);
+/* the chapter (1..7) whose story is inside its Peach and Bowser turn now (every room reads it), else 0 */
+int portOpenInInterlude(void);
+/* tests: a chapter's story set (its track) */
+void portOpenSetChapterStory(int chapter, int value);
+/* tests: a chapter's own story set (the full-seed playthrough's finale) */
+void portOpenTestTrack(int chapter, int story);
 /* $TTYD_OPEN_SELFTEST: the items and stories checked at once (PASS/FAIL lines) */
 void portOpenSelfTest(void);
 /* each field frame (gameplus_pc.c): in an open-world or Archipelago file, Professor Frankly sent home once the
  * story is past the prologue's walk back to his house (the scene that would have done it skipped) */
 void portOpenFranklyFrame(void);
+/* each field frame (gameplus_pc.c): in an open-world or Archipelago file, the pouch's boots and hammer levels put
+ * right to the best ones held (a file saved by 0.7.0 could keep a tier it doesn't hold) */
+void portOpenGearFrame(void);
 /* Script functions (USER_FUNC): the room reads this chapter's story for the
  * rest of the visit (args[0]: the chapter); 1 into args[0] if this file is an
  * open-world file */
@@ -173,6 +266,12 @@ int portEvtOpenTripReady(struct EventEntry* event, int isFirstCall);
 int portOpenHeldCount(int item);
 int portOpenPartnerIn(int partner);
 int portOpenStarsIn(void);
+/* chapter's Crystal Star scene has played on this file (its story): with stars found anywhere (port/rando_pool.h) a
+ * star held says nothing of the chapter */
+int portOpenChapterStarDone(int chapter);
+/* the Archipelago item at a place (kTtydApLocations index) of the file's seed, a test's $TTYD_OPEN_PLACE over it; -1
+ * the place's own (open_world.cpp) */
+long long portOpenPlacedAt(int location);
 /* a place's flag (kTtydApLocations' gsw: type 0 a GSW at least value, 1 a GSWF) */
 int portOpenPlaceFound(int type, int offset, int value);
 /* the file's stamp: its seed, what is shuffled, its goal and its logic's version */
@@ -190,6 +289,21 @@ int portOpenGateTarget(int gate);
 int portOpenRideTarget(int ride);
 /* the room doors and the ways between areas (pc_doors.h): Mario leaving room `room` by the door that leads to
  * map/bero in the game; 1 and where it leads now (toMap, toBero) if the file's shuffle moved it */
+/* 1 in an open-world file: its areas open in any order, so Mario can stand where the game's own way back isn't there yet
+ * (the train, a mixed door): the Journal's map always offers the way back to Rogueport (port/fast_travel.h) */
+int portOpenWayHome(void);
+/* pik_00's door into the Excess Express (resha_noru): 0, or the line that says why not. The first ride begins there as in
+ * Rogueport, so it asks what the attendant does: the ticket, and that the ride can be finished */
+int portEvtOpenStationDoor(struct EventEntry* event, int isFirstCall);
+/* 1 when the file's entrances are mixed in any way (gates, room doors, ways between areas, rides) */
+int portOpenMixed(void);
+/* pik_01 (evt_switch_init): 1 when the pipe to the sewers shows: its switch pressed (GSWF_TIK17_PIPE_PIK_OPEN), or a mixed
+ * way leads out of it, whose traveller has no other way back */
+int portEvtOpenPoshleyPipe(struct EventEntry* event, int isFirstCall);
+/* An older seed with mixed ways that counts on an item it can't reach (rando_gen.h's lostBehindWays): the next of those
+ * places not found whose area Mario has been to (bogglySeen, twilightSeen); its item (a game item id) and the place's
+ * flag, 0 when there is none */
+int portOpenLostPlace(int bogglySeen, int twilightSeen, int* flag);
 int portOpenDoorLead(const char* room, const char* map, const char* bero, const char** toMap, const char** toBero);
 /* itemdrv.c: a place's item shows as a Mystery (this file's rules, or this
  * run's randomizer: portRandoRunMystery) */
@@ -208,6 +322,8 @@ void portOpenAreaLinked(const char* area);
 int portOpenArmNewFile(char* seed, int seedMax, unsigned* pools, int* goal);
 /* and its rules (the settings' logic level, tricks, more pools, entrances), after a 1 */
 void portOpenArmRules(PortOpenRules* out);
+/* after a 1 too: the seed is a day's (DAILY-YYYYMMDD) and the settings aren't, so the file doesn't count for the day */
+int portOpenArmOtherDay(void);
 /* a notice's text in the player's language (portTr) */
 const char* portOpenText(const char* english);
 /* a speech bubble's text laid out as the game's: lines of 30 columns, <p> a new box after a
@@ -220,6 +336,19 @@ const char* portOpenMsg(const char* tag);
  * holds and the places found, on this file's seed (1 if it isn't one):
  * port/archipelago/open_world_trips.cpp, on every backend */
 int portOpenTripCanEnd(int trip);
+/* chapter 4 while Doopliss has Mario's name (open_world_pc.c): Mario may leave Twilight Town by its pipe or by fast
+ * travel (from story 202 on; in any other file never, as the game has it); a map change out of it (seqdrv.c) brings the
+ * partners Doopliss took along, and coming back leaves them to him again */
+int portOpenNamelessMayLeave(void);
+void portOpenNamelessMapChange(const char* map);
+/* script functions: 1 into args[0] if he may leave (usu_00.c's pipe); before the first battle (jin_04.c) 0 if
+ * something for after it isn't in hand (always 1 in any other file); 1 if Mario's follower stays with him (the shadow
+ * rooms' evt_kagemario.c: in an open-world file) */
+int portEvtOpenNamelessMayLeave(struct EventEntry* event, int isFirstCall);
+int portEvtOpenNamelessReady(struct EventEntry* event, int isFirstCall);
+int portEvtOpenKeepFollower(struct EventEntry* event, int isFirstCall);
+/* open_world_trips.cpp: the Superbombomb, and Vivian or the Ultra Boots, in hand or in Twilight on this file's seed */
+int portOpenNamelessReady(void);
 /* the area's partner scene (all_party_lecture), from portOpenAreaLinked */
 void portOpenSetLecture(void* script);
 /* the game's unused items named and drawn as this file's (or an Archipelago session's) things: the open

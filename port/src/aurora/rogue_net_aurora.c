@@ -36,6 +36,7 @@
 #include "manager/evtmgr_cmd.h"
 #include "mario/mario.h"
 #include "mario/mario_pouch.h"
+#include "port/members.h"
 #include "mario/mariost.h"
 #include "system.h"
 
@@ -152,6 +153,7 @@ static unsigned long long sApartAt; /* SDL ms of the last word of it */
 
 static struct {
     int pending;
+    int followed; /* it came while this game followed the host's: Mario's keys are off for that */
     StartMsg m;
     unsigned long long at;
 } sStart; /* the host's versus start, taken once this game is free */
@@ -312,6 +314,7 @@ static void mirrorEnd(const char* why) {
         return;
     }
     sMirror.on = 0;
+    portMembersReturn("the host's run");
     rogueDraftMirror(NULL, 0, 0, 0, 0);
     /* the progress this game kept of the host's back, unless a file was loaded meanwhile (the co-op end's "Back
        to your own adventure"): then that file's is this game's own. Told by a file's load itself, never by
@@ -392,6 +395,7 @@ static void mirrorHeard(const StateMsg* m, const uint8_t* pouch) {
     if (!sMirror.on) {
         sMirror.on = 1;
         sMirror.saved = *pouchGetPtr();
+        portMembersLend("the host's run", PORT_LEND_PLACES); /* (the partners' ranks are the run's pouch's) */
         sMirror.savedOk = 1;
         sMirror.loads = portPracticeFileLoads();
         sMirror.havePouch = 0;
@@ -471,10 +475,20 @@ static void mirrorFrame(void) {
                    p->level, p->currentHP, sMirror.pouch.level, sMirror.pouch.currentHP);
             fflush(stdout);
         }
+        portMembersLend("the host's run", PORT_LEND_PLACES); /* (again after a load of the host's world) */
         *p = sMirror.pouch;
         sMirror.applied = sMirror.pouch;
         sMirror.havePouch = 1;
         sMirror.pouchFresh = 0;
+    }
+    if (sMirror.havePouch) {
+        /* (a friend drawn in the run whom the file never met: with the guest as with the host, put away too) */
+        unsigned char worn[8] = {0};
+        int h, code;
+        for (h = 1; h <= 7; h++) {
+            worn[h - 1] = portStateSyncCoopHostWorn(h, &code) ? (unsigned char)code : 0;
+        }
+        portMembersLentTake(worn, portStateSyncCoopHostLentWith());
     }
     if (sMirror.s.pad[0] && !sMirror.s.drafting && fieldNow()) {
         /* (the host's tour map up: its way is the host's) */
@@ -509,17 +523,19 @@ void portRogueNetRel(int origin, int kind, const uint8_t* p, size_t n) {
         }
         sHello |= 1u << origin;
         break;
-    case K_START:
+    case K_START: {
+        StartMsg m;
         if (origin != 1 || isHost() || n < sizeof(StartMsg)) {
             return;
         }
-        memcpy(&sStart.m, p, sizeof(StartMsg));
-        if ((sStart.m.net != ROGUE_NET_VERSUS && sStart.m.net != ROGUE_NET_RACE) ||
-            sStart.m.difficulty >= ROGUE_DIFFICULTIES || sStart.m.floors < 1 || sStart.m.floors > ROGUE_MAX_FLOORS ||
-            sStart.m.seed == 0) {
-            return;
+        memcpy(&m, p, sizeof(StartMsg));
+        if ((m.net != ROGUE_NET_VERSUS && m.net != ROGUE_NET_RACE) || m.difficulty >= ROGUE_DIFFICULTIES ||
+            m.floors < 1 || m.floors > ROGUE_MAX_FLOORS || m.seed == 0) {
+            return; /* (a start waiting here stays as it came) */
         }
+        sStart.m = m;
         sStart.pending = 1;
+        sStart.followed = portStateSyncCoopGuest();
         sStart.at = nowMs();
         sApart = 1;
         sApartAt = nowMs();
@@ -529,6 +545,7 @@ void portRogueNetRel(int origin, int kind, const uint8_t* p, size_t n) {
                sStart.m.difficulty);
         fflush(stdout);
         break;
+    }
     case K_STATE: {
         StateMsg m;
         if (n < STATE_BYTES || origin == portStateSyncMe()) {
@@ -653,6 +670,11 @@ int rogueNetTakeStart(unsigned* seed, int* difficulty, int* floors) {
     return 1;
 }
 
+void rogueNetDropStart(void) {
+    sDailyAsked = 0;
+    sAsk.asked = 0;
+}
+
 int portRogueStartDaily(const char** why) {
     sDailyAsked = 1;
     if (!portRogueStart(why)) {
@@ -739,7 +761,9 @@ int portRogueNetStart(int kind, const char** why) {
 
 /* a guest: the host's versus start taken once this game is free (30 s at most) */
 static void startFrame(void) {
+    static int sFieldFrames; /* in the field without a break */
     const char* why = NULL;
+    sFieldFrames = !fieldNow() ? 0 : sFieldFrames < 1000 ? sFieldFrames + 1 : sFieldFrames;
     if (!sStart.pending) {
         return;
     }
@@ -748,6 +772,16 @@ static void startFrame(void) {
         printf("[roguenet] the host's start came 30 s ago and this game wasn't free since: not joined\n");
         fflush(stdout);
         return;
+    }
+    if (sStart.followed && sFieldFrames >= 120 && !ssBattleBusy()) {
+        /* (following the host kept Mario's keys off, and nothing gave them back as the players went apart: this
+           game was never free and never joined. Not in a room's first moments: its entrance has them then) */
+        sStart.followed = 0;
+        if (!marioChkKey()) {
+            marioKeyOn();
+            printf("[roguenet] no longer following the host: Mario's keys back\n");
+            fflush(stdout);
+        }
     }
     if (!fieldNow() || !marioChkKey() || portRogueActive()) {
         return;
@@ -880,8 +914,11 @@ static void ownFrame(void) {
         sDaily = 0;
     }
     if (!active) {
-        if (sNet == ROGUE_NET_VERSUS || sNet == ROGUE_NET_RACE) {
-            sNet = 0; /* (still apart until every other run is over: below) */
+        if ((sNet == ROGUE_NET_VERSUS || sNet == ROGUE_NET_RACE) && !sAsk.asked) {
+            /* (still apart until every other run is over: below. Never while the start is only asked: the run begins
+               later in the frame, rogue_aurora.c's rogueNetTakeStart taking the ask, and a versus run or race
+               forgotten here was a plain run on every game: no rivals shown, no end when one won) */
+            sNet = 0;
         }
         sWasActive = 0;
         return;

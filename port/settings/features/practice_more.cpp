@@ -38,16 +38,16 @@ void badgeSection(int) {
   static const char* sMessage = "";
   char name[96];
   const int first = portPracticeItemFirst(1), end = portPracticeItemEnd(1);
-  if (sBadge < first || sBadge >= end || !portPracticeItemListed(sBadge)) {
+  if (sBadge < first || sBadge >= end || !portPracticeItemListedIn(1, sBadge)) {
     sBadge = first;
-    while (sBadge < end - 1 && !portPracticeItemListed(sBadge)) {
+    while (sBadge < end - 1 && !portPracticeItemListedIn(1, sBadge)) {
       sBadge++; // (the table's unused "Invalid Item" entries are left out, as in Items)
     }
   }
   ImGui::SetNextItemWidth(ImGui::GetFontSize() * 14.f);
   if (ImGui::BeginCombo("##badge", portPracticeItemName(sBadge, name, sizeof(name)))) {
     for (int id = first; id < end; id++) {
-      if (!portPracticeItemListed(id)) {
+      if (!portPracticeItemListedIn(1, id)) {
         continue;
       }
       ImGui::PushID(id);

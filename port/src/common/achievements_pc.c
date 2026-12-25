@@ -19,6 +19,9 @@
  * default, the calendar, the long grinds and secrets) Mastered. The name key after it ("chapter1") is the
  * row's event on that list and its name in the logs and tests. A record from before keeps the name keys; they
  * are read and written back as the numbers (migrateKey). The leaderboards are kBoards. */
+#include "port/file_in_play.h"
+#include "port/haven_rivals.h"
+#include "port/open_world.h"
 #include "port/turn_replay.h"
 #include "port/replay.h"
 #include "port/file_pc.h"
@@ -27,6 +30,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <dolphin/vi.h>
 #include "battle/battle.h"
 #include "battle/battle_mario.h"
 #include "battle/battle_monosiri.h"
@@ -43,6 +47,7 @@
 #include "mario/mariost.h"
 #include "party.h"
 #include "port/file_write.h"
+#include "port/record_file.h"
 #include "port/achievements.h"
 #include "port/screen_live.h"
 #include "port/area_maps.h"
@@ -148,18 +153,18 @@ static const Achievement kList[] = {
     {1, 5, T_PROG, "prologue", "A Paper Adventure", "Finish the prologue.", K_STORY, STORY_STG1_00_PETAL_MEADOWS, NULL,
      0, C_STORY, 0, ITEM_MAGICAL_MAP},
     {2, 10, T_PROG, "chapter1", "Castle Crasher", "Finish Chapter 1: Castle and Dragon.", K_STORY,
-     STORY_STG2_00_BOGGLY_WOODS, NULL, 0, C_STORY, 0, ITEM_DIAMOND_STAR},
+     PORT_HAVEN_AFTER_CH1, NULL, 0, C_STORY, 0, ITEM_DIAMOND_STAR},
     {3, 10, T_PROG, "chapter2", "Tree Hugger", "Finish Chapter 2: The Great Boggly Tree.", K_STORY,
-     STORY_STG3_00_WELCOME_TO_GLITZVILLE, NULL, 0, C_STORY, 0, ITEM_EMERALD_STAR},
+     PORT_HAVEN_AFTER_CH2, NULL, 0, C_STORY, 0, ITEM_EMERALD_STAR},
     {4, 10, T_PROG, "chapter3", "Champ", "Finish Chapter 3: Of Glitz and Glory.", K_STORY,
-     STORY_STG4_00_WELCOME_TO_STAGE_4, NULL, 0, C_STORY, 0, ITEM_GOLD_STAR},
+     PORT_HAVEN_AFTER_CH3, NULL, 0, C_STORY, 0, ITEM_GOLD_STAR},
     {5, 10, T_PROG, "chapter4", "Name Recalled", "Finish Chapter 4: For Pigs the Bell Tolls.", K_STORY,
-     STORY_STG5_00_LOGBOOK, NULL, 0, C_STORY, 0, ITEM_RUBY_STAR},
-    {6, 10, T_PROG, "chapter5", "Shipwrecked", "Finish Chapter 5: The Key to Pirates.", K_STORY, STORY_STG6_00_START,
+     PORT_HAVEN_AFTER_CH4, NULL, 0, C_STORY, 0, ITEM_RUBY_STAR},
+    {6, 10, T_PROG, "chapter5", "Shipwrecked", "Finish Chapter 5: The Key to Pirates.", K_STORY, PORT_HAVEN_AFTER_CH5,
      NULL, 0, C_STORY, 0, ITEM_SAPPHIRE_STAR},
-    {7, 10, T_PROG, "chapter6", "All Aboard", "Finish Chapter 6: 3 Days of Excess.", K_STORY, STORY_STG7_00_START, NULL,
+    {7, 10, T_PROG, "chapter6", "All Aboard", "Finish Chapter 6: 3 Days of Excess.", K_STORY, PORT_HAVEN_AFTER_CH6, NULL,
      0, C_STORY, 0, ITEM_GARNET_STAR},
-    {8, 10, T_PROG, "chapter7", "Moonwalker", "Finish Chapter 7: Mario Shoots the Moon.", K_STORY, STORY_STG8_00_START,
+    {8, 10, T_PROG, "chapter7", "Moonwalker", "Finish Chapter 7: Mario Shoots the Moon.", K_STORY, PORT_HAVEN_AFTER_CH7,
      NULL, 0, C_STORY, 0, ITEM_CRYSTAL_STAR},
     {9, 25, T_PROG, "chapter8", "The Door Closes", "Defeat the Shadow Queen.", K_STORY, STORY_STG8_END_AFTER_THE_BATTLE,
      NULL, 0, C_STORY, 0, ITEM_STAR_KEY},
@@ -219,7 +224,7 @@ static const Achievement kList[] = {
      "tower_cleared", 0, C_MODES, 0, ITEM_UP_ARROW},
     {35, 25, T_NONE, "tower_fast", "Paper Airplane", "Climb the Paper Tower in under 30 minutes.", K_COUNTER, 1,
      "tower_fast", 0, C_MODES, 0, ITEM_STOPWATCH},
-    {36, 5, T_NONE, "daily_first", "Bargain Hunter", "Buy a daily shop special.", K_COUNTER, 1, "daily_bought", 0,
+    {36, 5, T_BONUS, "daily_first", "Bargain Hunter", "Buy a daily shop special.", K_COUNTER, 1, "daily_bought", 0,
      C_COLLECT, 0, ITEM_SILVER_CARD},
     {37, 10, T_BONUS, "daily_10", "Regular Customer", "Buy 10 daily shop specials.", K_COUNTER, 10, "daily_bought", 0,
      C_COLLECT, 0, ITEM_GOLD_CARD},
@@ -227,11 +232,11 @@ static const Achievement kList[] = {
      C_MULTI, 0, ITEM_L_EMBLEM},
     {39, 10, T_BONUS, "versus_10", "Old Rivals", "Finish 10 versus battles.", K_COUNTER, 10, "versus_battles", 0,
      C_MULTI, 0, ITEM_L_EMBLEM},
-    {40, 5, T_NONE, "rando_file", "Shuffled", "Play an open-world randomizer file.", K_COUNTER, 1, "rando_file", 0,
+    {40, 5, T_BONUS, "rando_file", "Shuffled", "Play an open-world randomizer file.", K_COUNTER, 1, "rando_file", 0,
      C_MODES, 0, ITEM_MYSTERY},
-    {41, 10, T_NONE, "rando_3", "Stars Anywhere", "Hold three Crystal Stars on an open-world file.", K_COUNTER, 3,
+    {41, 10, T_BONUS, "rando_3", "Stars Anywhere", "Hold three Crystal Stars on an open-world file.", K_COUNTER, 3,
      "rando_stars", 0, C_MODES, 0, ITEM_EMERALD_STAR},
-    {42, 50, T_NONE, "rando_7", "Seed Master", "Hold all seven Crystal Stars on an open-world file.", K_COUNTER, 7,
+    {42, 50, T_BONUS, "rando_7", "Seed Master", "Hold all seven Crystal Stars on an open-world file.", K_COUNTER, 7,
      "rando_stars", 0, C_MODES, 0, ITEM_CRYSTAL_STAR},
     {43, 5, T_BONUS, "ghost_race", "Racing a Ghost", "Race a ghost.", K_COUNTER, 1, "ghost_race", 0, C_MODES, 0,
      ITEM_BOOS_SHEET, "ghost_races"},
@@ -260,7 +265,7 @@ static const Achievement kList[] = {
      ITEM_QUAKE_HAMMER},
     {55, 5, T_NONE, "chapter_replay", "Once More, With Feeling", "Finish a chapter again in chapter select.", K_COUNTER,
      1, "chapter_replay", 0, C_MODES, 0, ITEM_RAGGED_DIARY},
-    {56, 25, T_NONE, "hardcore_ch1", "One Life", "Finish chapter 1 on a hardcore (one-life) file.", K_COUNTER, 1,
+    {56, 25, T_BONUS, "hardcore_ch1", "One Life", "Finish chapter 1 on a hardcore (one-life) file.", K_COUNTER, 1,
      "hardcore_ch1", 0, C_MODES, 0, ITEM_LAST_STAND},
     {57, 10, T_NONE, "remix_chapter", "Remixed", "Finish a chapter with remixed fights.", K_COUNTER, 1, "remix_chapter",
      0, C_MODES, 0, ITEM_MYSTERY},
@@ -283,15 +288,15 @@ static const Achievement kList[] = {
     /* 0.5.0: more after the story (port/include/port/postgame_extra.h) */
     {66, 50, T_NONE, "gold_medal", "Gold Medal", "Tattle every enemy, find every badge and have every recipe cooked.",
      K_GOLD, 3, NULL, 0, C_COLLECT, 0, ITEM_GOLD_BAR},
-    {67, 25, T_NONE, "pit_whacka", "Bump in the Road", "Beat Whacka at the bottom of the Pit of 100 Trials.", K_FLAG,
+    {67, 25, T_BONUS, "pit_whacka", "Bump in the Road", "Beat Whacka at the bottom of the Pit of 100 Trials.", K_FLAG,
      PORT_GSWF_PG_WHACKA_BEATEN, NULL, 0, C_BATTLE, 0, ITEM_WHACKA_BUMP},
     {68, 25, T_NONE, "pg_champion", "Talon Tamer", "Beat the returning champion in the Glitz Pit.", K_FLAG,
      PORT_GSWF_PG_CHAMPION_BEATEN, NULL, 0, C_BATTLE, 0, ITEM_CHAMPS_BELT},
     {69, 25, T_NONE, "pg_nighttail", "Lights Out", "Beat Nighttail in the Palace of Shadow.", K_FLAG,
      PORT_GSWF_PG_NIGHTTAIL_BEATEN, NULL, 0, C_BATTLE, 0, ITEM_SKULL_GEM},
-    {70, 25, T_NONE, "pg_boo_quiz", "Ghost Scholar", "Answer every question of the Boo quiz in Creepy Steeple.", K_FLAG,
+    {70, 25, T_BONUS, "pg_boo_quiz", "Ghost Scholar", "Answer every question of the Boo quiz in Creepy Steeple.", K_FLAG,
      PORT_GSWF_PG_QUIZ_WON, NULL, 0, C_EXPLORE, 0, ITEM_BOOS_SHEET},
-    {71, 25, T_NONE, "pg_newsletter", "Extra! Extra!", "Deliver every newsletter for the Rogueport paper.", K_FLAG,
+    {71, 25, T_BONUS, "pg_newsletter", "Extra! Extra!", "Deliver every newsletter for the Rogueport paper.", K_FLAG,
      PORT_GSWF_PG_NEWS_DONE, NULL, 0, C_EXPLORE, 0, ITEM_DUBIOUS_PAPER},
 
     /* --- 0.5.0's batch ------------------------------------------------------------------------------------ */
@@ -509,22 +514,22 @@ static const Achievement kList[] = {
      ITEM_PLATINUM_CARD},
 
     /* modes */
-    {172, 10, T_NONE, "quick_start_ch1", "Fast Forward", "Start in Rogueport and finish Chapter 1.", K_COUNTER, 1,
+    {172, 10, T_BONUS, "quick_start_ch1", "Fast Forward", "Start in Rogueport and finish Chapter 1.", K_COUNTER, 1,
      "quick_start_ch1", 0, C_MODES, 0, ITEM_STOPWATCH},
     {173, 5, T_BONUS, "skips_50", "Seen It Before", "Skip 50 scenes.", K_COUNTER, 50, "scene_skips", 0, C_MODES, 0,
      ITEM_SLOW_GO},
-    {174, 25, T_NONE, "mq_chapter", "Quest Master", "Finish a chapter in Master Quest.", K_COUNTER, 1, "mq_chapter", 0,
+    {174, 25, T_BONUS, "mq_chapter", "Quest Master", "Finish a chapter in Master Quest.", K_COUNTER, 1, "mq_chapter", 0,
      C_MODES, 0, ITEM_SKULL_GEM},
-    {175, 50, T_NONE, "mq_done", "Master of the Door", "Defeat the Shadow Queen in Master Quest.", K_COUNTER, 1,
+    {175, 50, T_BONUS, "mq_done", "Master of the Door", "Defeat the Shadow Queen in Master Quest.", K_COUNTER, 1,
      "mq_done", 0, C_MODES, 0, ITEM_STAR_KEY},
-    {176, 25, T_NONE, "rando_everything", "Everything Shuffled",
+    {176, 25, T_BONUS, "rando_everything", "Everything Shuffled",
      "Play an open-world file with every pool, option and entrance shuffle on.", K_COUNTER, 1, "rando_everything", 0,
      C_MODES, 0, ITEM_MYSTERY},
-    {177, 10, T_NONE, "daily_done", "Daily Grind", "Reach the goal of a daily seed.", K_COUNTER, 1, "daily_done", 0,
+    {177, 10, T_BONUS, "daily_done", "Daily Grind", "Reach the goal of a daily seed.", K_COUNTER, 1, "daily_done", 0,
      C_MODES, 0, ITEM_LOTTERY_PICK},
     {178, 25, T_BONUS, "daily_7", "Seven-Day Streak", "Reach the daily seed's goal seven days in a row.", K_COUNTER, 7,
      "daily_streak", 0, C_MODES, 0, ITEM_LOTTERY_PICK},
-    {179, 50, T_NONE, "hardcore_game", "Iron Plumber", "Defeat the Shadow Queen on a hardcore (one-life) file.",
+    {179, 50, T_BONUS, "hardcore_game", "Iron Plumber", "Defeat the Shadow Queen on a hardcore (one-life) file.",
      K_COUNTER, 1, "hardcore_game", 0, C_MODES, 0, ITEM_LAST_STAND_P},
 
     /* secrets */
@@ -638,6 +643,11 @@ static const Achievement kList[] = {
     {231, 50, T_NONE, "flip_secrets_all", "Depth Perception",
      "Find all 24 secrets only the flipped view shows, across the adventure.", K_FLIP_SECRETS, 24, NULL, 0,
      C_EXPLORE, F_SPM, ITEM_PAPER_CURSE, "flip_secrets"},
+    /* --- 0.7.1: the Legend difficulty (port/include/port/legend_mode.h; the counter: legend_mode_pc.c, the story
+       finished on Legend from the new game) --- */
+    {285, 50, T_BONUS, "legend_story", "Living Legend",
+     "Finish the story on the Legend difficulty, from a new file to the end.", K_COUNTER, 1, "legend_story", 0,
+     C_BATTLE, 0, ITEM_CRYSTAL_STAR},
 };
 #define COUNT ((int)(sizeof(kList) / sizeof(kList[0])))
 
@@ -878,6 +888,27 @@ void portJournalCounts(int* tattles, int* tattleTotal, int* badges, int* badgeTo
     *recipes = countRecipes(recipeTotal);
 }
 
+/* tests ($TTYD_GOLD_GRANT, port/include/port/gold_look.h): every Tattle, badge and recipe the counts above count,
+   set on the file in play, so the Gold Medal's condition is met as a player meets it */
+void portJournalGrantAll(void) {
+    int i;
+    for (i = 1; i < 0xD8; i++) {
+        if (battleGetUnitMonosiriPtr(i)->tattleLogTag != NULL) {
+            swSet(i + GSWF_TATTLE_BASE);
+        }
+    }
+    for (i = BADGE_MIN; i < 0x153; i++) {
+        if (itemDataTable[i].type_sort_order != -1) {
+            swSet(i - BADGE_MIN + GSWF_BADGE_FOUND_BASE);
+        }
+    }
+    for (i = WIN_RECIPE_MIN; i < ITEM_MAX; i++) {
+        if (itemDataTable[i].type_sort_order != -1) {
+            swSet(WIN_RECIPE_COOKED_SW(i - WIN_RECIPE_MIN));
+        }
+    }
+}
+
 int portGoldMedal(void) {
     int t[6];
     if (gp == NULL) {
@@ -919,13 +950,18 @@ static int partyGamesWon(void) {
     return n;
 }
 
+/* 1 when the save has a warp pipe's own flag */
+static int raisedPipe(int flag) {
+    return (int)((gp->gswf[flag / 32] >> (flag % 32)) & 1);
+}
+
 static int progress(const Achievement* a, int* goal) {
     PouchData* pouch = pouchGetPtr();
     int total = 0, n = 0, i;
     switch (a->kind) {
     case K_STORY:
         *goal = 1;
-        return swStoryPeek() >= a->a;
+        return portStoryReached(a->a);
     case K_FLAG:
         *goal = 1;
         return swGet(a->a) ? 1 : 0;
@@ -1013,8 +1049,9 @@ static int progress(const Achievement* a, int* goal) {
         return partyGamesWon();
     case K_PIPES:
         *goal = 5;
-        return (swGet(GSWF_TIK16_PIPE_MRI_OPEN) ? 1 : 0) + (swGet(GSWF_TIK16_PIPE_NOK_OPEN) ? 1 : 0) +
-               (swGet(GSWF_TIK17_PIPE_PIK_OPEN) ? 1 : 0) + (swGet(GSWF_TIK17_PIPE_MUJ_OPEN) ? 1 : 0) +
+        /* (the switches Mario hit: swGet says yes too for a pipe the remake's pipe room opened) */
+        return raisedPipe(GSWF_TIK16_PIPE_MRI_OPEN) + raisedPipe(GSWF_TIK16_PIPE_NOK_OPEN) +
+               raisedPipe(GSWF_TIK17_PIPE_PIK_OPEN) + raisedPipe(GSWF_TIK17_PIPE_MUJ_OPEN) +
                (swGet(GSWF_TIK08_TWILIGHT_PIPE_REACHED) ? 1 : 0);
     case K_EMAILS:
         *goal = a->a;
@@ -1039,7 +1076,7 @@ static int progress(const Achievement* a, int* goal) {
         return pouch->shopPointRewardFlags != 0;
     case K_BROKE:
         *goal = 1;
-        return swStoryPeek() >= STORY_STG2_00_BOGGLY_WOODS && pouch->coins == 0;
+        return portStoryReached(PORT_HAVEN_AFTER_CH1) && pouch->coins == 0;
     case K_PM64_DISHES:
         total = portPm64DishCount();
         for (i = 0; i < total; i++) {
@@ -1049,7 +1086,7 @@ static int progress(const Achievement* a, int* goal) {
     case K_PM64_FOES:
         total = portPm64EnemyCount();
         for (i = 0; i < total; i++) {
-            n += portPm64EnemySeen(i) ? 1 : 0;
+            n += portPm64EnemyMetInPlay(i) ? 1 : 0;
         }
         break;
     case K_FLIP_SECRETS:
@@ -1073,13 +1110,47 @@ static int spmShown(void) {
 
 /* --- what the game does, watched (each poll; the battle's end and a Special move from the battle) --- */
 
-/* the chapters' ends (the next one's start), the prologue's not counted */
+/* the chapters' ends (each one's boss beaten, haven_rivals.h: as the "Finish Chapter N" rows above), the prologue's
+ * not counted */
 static const int kChapterEnds[] = {
+    PORT_HAVEN_AFTER_CH1, PORT_HAVEN_AFTER_CH2, PORT_HAVEN_AFTER_CH3, PORT_HAVEN_AFTER_CH4,
+    PORT_HAVEN_AFTER_CH5, PORT_HAVEN_AFTER_CH6, PORT_HAVEN_AFTER_CH7, PORT_HAVEN_AFTER_CH8,
+};
+/* where 0.7.0 counted each as over (the next one's start) */
+static const int kChapterOldEnds[] = {
     STORY_STG2_00_BOGGLY_WOODS, STORY_STG3_00_WELCOME_TO_GLITZVILLE, STORY_STG4_00_WELCOME_TO_STAGE_4,
     STORY_STG5_00_LOGBOOK,      STORY_STG6_00_START,                 STORY_STG7_00_START,
     STORY_STG8_00_START,        STORY_STG8_END_AFTER_THE_BATTLE,
 };
-static int sPrevStory = -1;
+#define CHAPTER_ENDS ((int)(sizeof(kChapterEnds) / sizeof(kChapterEnds[0])))
+
+unsigned portAchievementChaptersCrossed(PortChapterWatch* w, const char* key, int fresh, int pay) {
+    unsigned ends = 0, old = 0, crossed = 0, late;
+    int i;
+    for (i = 0; i < CHAPTER_ENDS; i++) {
+        ends |= portStoryReached(kChapterEnds[i]) ? 1u << i : 0;
+        old |= portStoryReached(kChapterOldEnds[i]) ? 1u << i : 0;
+    }
+    if (!fresh && pay) {
+        crossed = ends & ~w->ends;
+        /* (an open-world file's next chapter may start before this one is over: only with its own end reached) */
+        late = old & ~w->old & ends & ~crossed & ~(unsigned)portAchievementCounter(key);
+        crossed |= late;
+        for (i = 0; i < CHAPTER_ENDS; i++) {
+            if (crossed & (1u << i)) {
+                portAchievementCounterBit(key, i);
+                printf("[achievement] chapter %d over (%s)%s\n", i + 1, key,
+                       late & (1u << i) ? ", its end passed in 0.7.0" : "");
+                fflush(stdout);
+            }
+        }
+    }
+    w->ends = ends;
+    w->old = old;
+    return crossed;
+}
+
+static int sChapterFresh = 1; /* watchChapter's next look starts afresh */
 static unsigned sTeamBonuses;
 static int sBossHere; /* a chapter boss in this battle (seen while it was up) */
 
@@ -1172,7 +1243,6 @@ void portAchievementsSpecialUsed(const void* weapon) {
 
 /* each poll, a file being counted: what the game state says now */
 static void watch(const PouchData* pouch) {
-    const int story = swStoryPeek();
     int i;
     /* in a battle: a chapter boss among the enemies (it may be gone by the end) */
     if (seqGetSeq() == SEQ_BATTLE) {
@@ -1200,7 +1270,7 @@ static void watch(const PouchData* pouch) {
     sTeamBonuses = portTeamBonusShown();
     /* the badges worn; Shine Sprites found early */
     wornNow(pouch);
-    if (story < STORY_STG4_00_WELCOME_TO_STAGE_4) {
+    if (!portStoryReached(PORT_HAVEN_AFTER_CH3)) { /* ("before Chapter 3 is over": Grubba beaten) */
         int total;
         portAchievementCounterMax("shines_early", countNamed("SHINE_SPRITE", 0, 0x7FFFFFFF, &total));
     }
@@ -1232,11 +1302,14 @@ static void watch(const PouchData* pouch) {
 /* each frame: a chapter over, and how it was played (as the modes' watch: the story's rise seen in the field or a
  * battle, the story set by a load not counted) */
 static void watchChapter(void) {
-    const int story = swStoryPeek();
+    static PortChapterWatch sWatch;
+    const unsigned crossed =
+        portAchievementChaptersCrossed(&sWatch, "chapter_ends", sChapterFresh, seqGetSeq() == SEQ_GAME);
     int i;
-    if (sPrevStory >= 0 && story > sPrevStory && seqGetSeq() == SEQ_GAME) {
-        for (i = 0; i < (int)(sizeof(kChapterEnds) / sizeof(kChapterEnds[0])); i++) {
-            if (sPrevStory < kChapterEnds[i] && story >= kChapterEnds[i]) {
+    sChapterFresh = 0;
+    if (crossed != 0) {
+        for (i = 0; i < CHAPTER_ENDS; i++) {
+            if (crossed & (1u << i)) {
                 const int as = portPlayAs();
                 if (portCoopPlayers() >= 2 || portStateSyncCoopOn()) {
                     portAchievementCounterMax("coop_chapter", 1);
@@ -1259,11 +1332,12 @@ static void watchChapter(void) {
                 if (i == 0 && portAchievementCounter("quick_start") > 0) {
                     portAchievementCounterMax("quick_start_ch1", 1);
                 }
-                if (portMasterQuestActive() != NULL && (portRemix2Fights() == PORT_RX_FIGHTS_MASTER ||
-                                                        portRemix2Fights() == PORT_RX_FIGHTS_CUSTOM)) {
-                    /* (Master Quest's fights, its own or a set of the player's; since Remix took Master Quest in,
-                       its Remixed fights or area traits alone made portMasterQuestActive too, and a plain Remix
-                       chapter gave "Quest Master") */
+                if (portMasterQuestActive() != NULL && portRemix2Fights() == PORT_RX_FIGHTS_MASTER) {
+                    /* (Master Quest's own curated fights, as the Playbill's goals count them
+                       (achievements_modes_aurora.c): a set of the player's own, which may be easy, earns neither;
+                       since Remix took Master Quest in, its Remixed fights or area traits alone made
+                       portMasterQuestActive too, and a plain Remix chapter gave "Quest Master". Counters already
+                       earned stay as they are) */
                     portAchievementCounterMax("mq_chapter", 1);
                     if (i == 7) {
                         portAchievementCounterMax("mq_done", 1);
@@ -1272,7 +1346,6 @@ static void watchChapter(void) {
             }
         }
     }
-    sPrevStory = story;
 }
 
 /* each frame: Paper Mario 64's partners' field moves (short, so not left to the poll) */
@@ -1312,6 +1385,8 @@ static void backupPath(const char* path, char* out, size_t cap) {
     snprintf(out, cap, "%s.prev", path);
 }
 
+/* (a counter changes with nearly every battle: written as the game plays, so not synced: the record before becomes
+   the backup, port/record_file.h) */
 static int writeRecordTo(const char* path) {
     FILE* f;
     int i;
@@ -1328,11 +1403,10 @@ static int writeRecordTo(const char* path) {
     for (i = 0; i < sCounterCount; i++) {
         fprintf(f, "c %s %d\n", sCounters[i].key, sCounters[i].value);
     }
-    return portFileWriteClose(f, path);
+    return portRecordWriteClose(f, path, 1);
 }
 
 static void save(void) {
-    char prev[1040];
     if (sPath[0] == '\0') {
         return;
     }
@@ -1350,8 +1424,6 @@ static void save(void) {
         sCountersChanged = 1; /* (tried again at the next check) */
         return; /* (the backup left as it was: the last whole record) */
     }
-    backupPath(sPath, prev, sizeof(prev));
-    writeRecordTo(prev);
 }
 
 /* a co-op guest (no save file of its own): its record is its copy of the host's adventure's,
@@ -1407,6 +1479,26 @@ static void guestRecord(void) {
     fflush(stdout);
 }
 
+void portAchievementsCoopCopyAside(const char* from, const char* to) {
+    char path[1024], line[128];
+    FILE *in, *out;
+    if (sGuest) {
+        save();
+    }
+    snprintf(path, sizeof(path), "%s/Achievements/coop/%s/%s.txt", portPracticeUserDir(), PORT_GAME_ID, from);
+    if ((in = portFopen(path, "r")) == NULL) {
+        return;
+    }
+    snprintf(path, sizeof(path), "%s/Achievements/coop/%s/%s.txt", portPracticeUserDir(), PORT_GAME_ID, to);
+    if ((out = portFileWriteOpen(path, "w")) != NULL) {
+        while (fgets(line, sizeof(line), in) != NULL) {
+            fputs(line, out);
+        }
+        (void)portFileWriteClose(out, path);
+    }
+    fclose(in);
+}
+
 /* the guest's copy kept in file slot (coop_copy_pc.c, the launcher): its record goes with it, to be that file's */
 void portAchievementsCoopCopyKept(int slot) {
     char key[96], from[1024], to[1024], line[128];
@@ -1460,7 +1552,7 @@ void portAchievementsCoopCopyKept(int slot) {
 }
 
 void portAchievementsFileLoaded(void) {
-    sPrevStory = -1;
+    sChapterFresh = 1;
     sBossHere = 0;
     sTeamBonuses = portTeamBonusShown();
     sGuest = 0;
@@ -1669,8 +1761,9 @@ void portAchievementsFrame(void) {
     if (!*sOn || sPath[0] == '\0' || gp == NULL || portPracticeTainted()) {
         return;
     }
-    if ((seqGetSeq() != SEQ_GAME && seqGetSeq() != SEQ_BATTLE) || pouchGetPtr() == NULL) {
-        sPrevStory = -1;
+    if ((seqGetSeq() != SEQ_GAME && seqGetSeq() != SEQ_BATTLE) || pouchGetPtr() == NULL ||
+        (!portFileInPlay() && !sGuest)) { /* (the opening, a mode from the title: no file's) */
+        sChapterFresh = 1;
         return;
     }
     lend = lending();
@@ -1681,7 +1774,7 @@ void portAchievementsFrame(void) {
         sLentSaid = lend;
     }
     if (lend) {
-        sPrevStory = -1; /* (versus's words put back aren't a story step; the first look after starts afresh) */
+        sChapterFresh = 1; /* (versus's words put back aren't a story step; the first look after starts afresh) */
     } else {
         watchChapter();
         watchFrame();
@@ -1946,6 +2039,7 @@ int portItemGetShowing(void); /* driver/itemdrv.c: a field item's "You got ...!"
 
 #ifdef TTYD_BACKEND_AURORA
 int portTowerToastHold(void); /* paper_tower_aurora.c */
+int portNumbersCardUp(void);  /* scrapbook_aurora.c */
 #endif
 static int portToastHeldByMenu(void) {
     if (portPlayerMenuAny()) {
@@ -1964,6 +2058,9 @@ static int portToastHeldByMenu(void) {
     if (portTowerToastHold()) {
         return 1; /* (a Paper Tower floor's title card: the toast opened over its rows) */
     }
+    if (portNumbersCardUp()) {
+        return 1; /* (a chapter's numbers card: it opened over chapter 7's and 8's toasts, 0.7.1 review) */
+    }
 #endif
     if (seqGetSeq() == SEQ_BATTLE) {
         return portToastHeldByBattle();
@@ -1976,8 +2073,22 @@ static double portToastSeconds(void) {
     return seqGetSeq() == SEQ_BATTLE ? 3.0 : 5.0;
 }
 
+/* the toasts' clock: the host's seconds; under $TTYD_FAST (tests, many frames a second) the game's frames at 60 a
+   second, so a toast stands as long against the script as in play. (On the host's clock a chapter 8 run cut "The Door
+   Closes" by the next message before its window stood open, every time, and its picture never came; and two lower
+   tiers' toasts outlasted gm_achv_level_99's 3000 frames, int071_j) */
+static double toastNow(void) {
+    static int sFast = -1;
+    if (sFast < 0) {
+        sFast = getenv("TTYD_FAST") != NULL;
+    }
+    /* (the VI's count, not gp's: that one stands still outside the game's own frame, on the title and the file
+       select a lost battle's toast opens over) */
+    return sFast ? 1.0 + (double)VIGetRetraceCount() / 60.0 : portHostSeconds();
+}
+
 int portAchievementToast(double* age) {
-    const double now = portHostSeconds();
+    const double now = toastNow();
     if (portRecompAchQuietToasts() && getenv("TTYD_ACHIEVEMENT_TOAST") == NULL) {
         /* RecompLauncher shows its own notice for each one (it said so: "quiet"): the game's would be a second */
         sToastCount = 0;

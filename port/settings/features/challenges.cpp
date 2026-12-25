@@ -35,11 +35,12 @@ struct Value {
 struct Preset {
   const char* name;
   const char* about;
-  Value values[14];
+  Value values[16];
 };
 // (and the run rules, off in every preset: a preset is a whole rule set)
 #define RUN_RULES_OFF                                                                                             \
-  {"challenge_no_levels", 0}, {"challenge_one_partner", 0}, {"challenge_no_badges", 0}, {"challenge_permadeath", 0}
+  {"challenge_no_levels", 0}, {"challenge_one_partner", 0}, {"challenge_no_badges", 0}, {"challenge_permadeath", 0}, \
+  {"challenge_luigi", 0}
 
 // every preset sets every key below, so they don't mix
 const Preset kPresets[] = {
@@ -71,6 +72,19 @@ const Preset kPresets[] = {
      {{"difficulty", 3},
       {"difficulty_enemy_hp", 200},
       {"difficulty_enemy_attack", 200},
+      {"ac_attack_assist", 0},
+      {"ac_guard_assist", 0},
+      {"gameover_retry", 0},
+      {"challenge_ohko", 0},
+      {"challenge_guard", 0},
+      {"challenge_commands", 1},
+      {"challenge_no_battle_items", 0},
+      RUN_RULES_OFF}},
+    // above Expert (port/include/port/legend_mode.h): the difficulty's own rules, and Expert's attack commands
+    {"Legend",
+     "Enemies have triple HP, hit three times as hard and use their Master Quest moves; only a Superguard fully "
+     "blocks, 3 items a battle, no running from bosses, no retry. A file played on it from the start earns its mark.",
+     {{"difficulty", 4},
       {"ac_attack_assist", 0},
       {"ac_guard_assist", 0},
       {"gameover_retry", 0},
@@ -146,6 +160,8 @@ void apply(const Preset& p) {
     }
   }
   portSettingsSave();
+  std::printf("[challenges] preset %s applied\n", p.name); // (tests: the preset's row)
+  std::fflush(stdout);
 }
 
 void presetsSection(int) {
@@ -165,7 +181,9 @@ void presetsSection(int) {
     if (on) {
       ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive));
     }
-    if (ImGui::Button(portTrLabel(p.name), ImVec2(width, 0))) {
+    // (tests: $TTYD_SETTINGS_PRESS=challenge_preset_<name>)
+    if (ImGui::Button(portTrLabel(p.name), ImVec2(width, 0)) ||
+        portui::testPress((std::string("challenge_preset_") + p.name).c_str())) {
       apply(p);
     }
     if (on) {
@@ -330,7 +348,7 @@ struct ChallengeSettings {
   ChallengeSettings() {
     portChallengeDeclare();
     portSettingsAddSection(kTab, "Rule sets", nullptr, 0, presetsSection,
-                           "challenge preset hard expert glass cannon one hit ko superguard difficulty");
+                           "challenge preset hard expert legend glass cannon one hit ko superguard difficulty");
     portSettingsAddToggle(kTab, "One-hit KO", "Any damaging enemy hit knocks Mario or the partner out.", kPlay,
                           "challenge_ohko", "challenge ohko one hit death");
     static const char* const kGuard[] = {"Allowed", "Superguards only", "No guarding at all"};

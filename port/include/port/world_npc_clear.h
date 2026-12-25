@@ -20,13 +20,20 @@
  *                         talkable person of the game's. Logged "[worldnpc] NAME in MAP: clear ..." or
  *                         "[worldnpc] OVERLAP NAME in MAP: ..." (the lint: rows worldnpc_audit_*); an overlap is
  *                         also mended at once: its width (so its reach) shrunk until clear, else its talk taken
- *                         away in this room, so the story's thing always wins.
+ *                         away in this room, so the story's thing always wins. The game's people who walk about
+ *                         are left out (A goes to the one nearer to Mario), a reach narrowed for one who only
+ *                         stood there a while is given back once he walks on, and no person takes a talk away
+ *                         altogether.
  *
  *   (the stand check, the same frame) where each of ours stands as a player sees it: on the floor (not in a counter
  *                         or wall), no body of the game's people against it or in one line with it toward the camera
  *                         (watched a while: clerks walk their counters), and ($TTYD_WORLDNPC_REACH=1, the placement
  *                         rows) one Mario can walk up to from where he came in. Logged "[worldnpc] MISPLACED NAME in
  *                         MAP at x y z: why" (rows fail on it), else "[worldnpc] stand NAME in MAP ...: clear".
+ *
+ *   (things of the map edits) the spot check knows the pipes, blocks and signs map edits put into the room, their
+ *                         models loaded or not; one of ours that stands in one (put there first, or by a table)
+ *                         steps to open floor: "[worldnpc] NAME in MAP stood by WHAT ...: moved to ...".
  *
  * $TTYD_WORLDNPC_AUDIT=0 turns the audit off (its lines and its mending, the stand check's too). */
 
@@ -40,6 +47,15 @@ int portWorldNpcIsOurs(const char* name);
 /* the thing a person at (x, y, z) would stand in the way of (what: its kind and name; dist: how far), or 0: clear.
  * self: the NPC's own name (not counted); our hosts' signs (pc_we_...) are not counted either */
 int portWorldSpotBlocks(float x, float y, float z, const char* self, char* what, size_t size, float* dist);
+
+/* the nearest open floor to at that passes the spot check, within reach of it (level with it, no wall or drop by it):
+ * 1 and at, 0 none */
+int portWorldSpotOpen(const char* self, float at[3], float reach);
+
+/* at (self's place, on the floor) stands in or right by a thing of the room's map edits (map_edits.h: the pipe room's
+ * pipe in a town, a block where the linked remake has it, a mod's...): at put on the nearest such open floor. 1: at is
+ * clear of them (moved or not); 0: no such floor near, at as it was. */
+int portWorldSpotOffEdits(const char* self, float at[3]);
 
 void portWorldNpcAuditFrame(void);
 

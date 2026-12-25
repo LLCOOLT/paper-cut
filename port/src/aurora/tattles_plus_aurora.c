@@ -109,6 +109,8 @@ enum {
     PLACE_HOUSE_YARD,
     PLACE_HOUSE_INSIDE,
     PLACE_HOUSE_SHELF,
+    PLACE_HAVEN,
+    PLACE_SCREENING,
     PLACES
 };
 static const struct {
@@ -141,6 +143,12 @@ static const struct {
      "Ooh, so this is the inside of your house! It's way cozier than I pictured.<p>So this is where you rest up "
      "between adventures? I'm totally putting this in my notes!<p>And look at that shelf! Our trophies, all lined "
      "up in a row. Stand in front of it to read what each one's for.<k>"},
+    {"pc_tp_place_haven",
+     "Star Haven! This is where friends and rivals from all kinds of adventures gather.<p>The bosses you've beaten "
+     "wait here for a rematch, so pick any fight you like.<p>And talk to the partners standing around, too!<k>"},
+    {"pc_tp_place_screening",
+     "A screening room! You can watch the scenes from our adventure all over again down here.<p>I wonder if I "
+     "look good on the big screen...<k>"},
 };
 
 /* a text in the menu language: 0 the settings page (UTF-8), 1 the game's font, 2 a game message */
@@ -322,6 +330,10 @@ int portTattlesPlusLogShown(int i) {
     return i >= 0 && i < sEntries && portTattlesPlusOn() && (sEntry[i].lab == NULL || portLabOn(sEntry[i].lab));
 }
 
+int portTattlesPlusKeyTattled(const char* key) {
+    return keyTattled(key);
+}
+
 int portTattlesPlusLogTattled(int i) {
     return i >= 0 && i < sEntries && keyTattled(sEntry[i].key);
 }
@@ -443,7 +455,9 @@ static void checkPost(BOOL* result, BattleUnit* unit) {
 /* battleSetUnitMonosiriFlag(kind), after: Goombella tattled a foe of ours */
 static void setPost(BattleUnitType kind) {
     int e;
-    if ((int)kind < 0 || (int)kind >= KINDS || sFoeOf[kind] <= 0 || !portTattlesPlusOn()) {
+    /* (kept whether this page is on or not: the Tattle Log's Super Paper Mario and Sticker Star logs read their
+       bosses' from here, tattle_sisters.h; this page still lists them only while it is on) */
+    if ((int)kind < 0 || (int)kind >= KINDS || sFoeOf[kind] <= 0) {
         return;
     }
     e = sFoeOf[kind] - 1;
@@ -524,6 +538,12 @@ static int placeOf(const char* m) {
     if (strcmp(m, "tik_t0") == 0) {
         return PLACE_TROPHY;
     }
+    if (strcmp(m, "tik_hv") == 0) {
+        return PLACE_HAVEN;
+    }
+    if (strcmp(m, "tik_t1") == 0) {
+        return PLACE_SCREENING;
+    }
     if (m[6] == '\0' && isdigit((unsigned char)m[5])) {
         switch (m[4]) {
         case 'p': return PLACE_PIT1000;
@@ -541,7 +561,11 @@ static int placeOf(const char* m) {
 static const char* mapTattle(const char* tag) {
     char text[1200];
     const char* map = gp != NULL ? gp->currentMapName : NULL;
-    const int p = portTattlesPlusOn() ? placeOf(map) : -1;
+    int p = placeOf(map);
+    /* (Paper Cut's own rooms keep their line with the Lab off: without it they read the sewer room's they borrow) */
+    if (p != PLACE_HAVEN && p != PLACE_TROPHY && p != PLACE_SCREENING && !portTattlesPlusOn()) {
+        p = -1;
+    }
     (void)tag;
     if (p < 0) {
         return NULL;

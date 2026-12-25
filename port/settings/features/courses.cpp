@@ -6,6 +6,7 @@
 #include "port/courses.h"
 #include "port/labs.h"
 #include "port/mod_host.h"
+#include "port/gameplay.h"
 #include "port/mode_hud.h"
 #include "port/overlay_place.h"
 #include "port/pause_forms.h"
@@ -31,14 +32,9 @@ constexpr const char* kLab = "ghost_races";
 int sPick;                              // the course on the Course row
 int sGhost = PORT_COURSE_GHOST_BEST;    // the ghost row's
 
-bool fiftyHz() {
-  const int* v = portSettingsFind("pal_50hz");
-  return PORT_GAME_ID[3] == 'P' && v != nullptr && *v != 0;
-}
-
 // game frames as m:ss.cc
 std::string clock(unsigned frames) {
-  const unsigned fps = fiftyHz() ? 50 : 60;
+  const unsigned fps = portGame50Hz() ? 50 : 60;
   const unsigned long long cs = (unsigned long long)frames * 100 / fps;
   char text[32];
   std::snprintf(text, sizeof(text), "%llu:%02llu.%02llu", cs / 6000, cs / 100 % 60, cs % 100);
@@ -47,7 +43,7 @@ std::string clock(unsigned frames) {
 
 // a time against the ghost's: "+1.25" / "-0.50" seconds
 std::string delta(int frames) {
-  const double s = frames / (fiftyHz() ? 50.0 : 60.0);
+  const double s = frames / (portGame50Hz() ? 50.0 : 60.0);
   char text[32];
   std::snprintf(text, sizeof(text), "%+.2f", s);
   return text;

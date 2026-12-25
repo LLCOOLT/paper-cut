@@ -14,6 +14,7 @@
 #include "port/statesync.h"
 #include "port/superluigi_lang.h" /* portSlSetMessage */
 #include "port/tr.h"
+#include "port/who_speaks.h"
 #ifdef PORT_MODS
 #include "port/tattles_plus.h"
 #endif
@@ -560,6 +561,11 @@ static void frameHook(void) {
     }
 }
 
+/* Who's speaking's name for its NPC (who_speaks.h): its own, not the Atomic Boo its model is; NULL another NPC */
+static const char* speakerName(const char* npcName) {
+    return strcmp(npcName, NPC) == 0 ? portTrGame(NAME_EN) : NULL;
+}
+
 void portDarkBooRegister(void) {
     static int sDone;
     if (sDone) {
@@ -567,6 +573,7 @@ void portDarkBooRegister(void) {
     }
     sDone = 1;
     (void)setting(); /* (its setting declared) */
+    portWhoSpeaksAddNamer(speakerName);
 #ifdef PORT_MODS
     portTattlesPlusAddEntry(TATTLE_LOG_KEY, NAME_EN, TATTLE_EN, NULL);
 #endif

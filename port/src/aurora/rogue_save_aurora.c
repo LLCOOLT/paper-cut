@@ -24,28 +24,22 @@ static int playback(void) {
     return portReplayPlaying();
 }
 
-int rogueSaveWrite(const RogueSave* s) {
+int rogueSaveWrite(const RogueSave* s, const PortLentKeep* k) {
     char p[1024];
     if (playback()) {
         return 1;
     }
     runPath(p, sizeof(p));
-    return portFileWriteAll(p, s, sizeof(*s));
+    return portLentRunWrite(p, s, sizeof(*s), k);
 }
 
-int rogueSaveRead(RogueSave* s) {
+int rogueSaveRead(RogueSave* s, PortLentKeep* k) {
     char p[1024];
-    FILE* f;
-    size_t n;
+    int whole;
     runPath(p, sizeof(p));
-    f = portFopen(p, "rb");
-    if (f == NULL) {
-        return 0;
-    }
-    n = fread(s, 1, sizeof(*s), f);
-    fclose(f);
+    whole = portLentRunRead(p, s, sizeof(*s), k);
     /* (another version's or another build's layout, or cut short: not a run to continue) */
-    return n == sizeof(*s) && s->magic == ROGUE_SAVE_MAGIC && s->version == ROGUE_SAVE_VERSION &&
+    return whole && s->magic == ROGUE_SAVE_MAGIC && s->version == ROGUE_SAVE_VERSION &&
            s->size == sizeof(*s) && s->floors >= 1 && s->floors <= ROGUE_MAX_FLOORS && s->next >= 1 &&
            s->next <= s->floors && s->difficulty >= 0 && s->difficulty < ROGUE_DIFFICULTIES && s->pickCount >= 0 &&
            s->pickCount <= ROGUE_MAX_PICKS;

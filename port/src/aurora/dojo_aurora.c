@@ -14,7 +14,10 @@
  * Offline only: not during online play or a replay. */
 #include "port/hud.h"
 #include "port/dojo.h"
+#include "port/mode_holds.h"
+#include "port/practice_more.h"
 #include "port/guard_notes.h"
+#include "port/luigi_challenge.h"
 #include "port/tr.h"
 #include "port/ui_kit.h"
 /* port/include/port/gameplus.h's (not included: its PORT_LOADOUT_COUNT and modes.h's clash) */
@@ -49,6 +52,7 @@ void portAcAssistsDojoNotice(void); /* (no assist in its battles) */
 #include "mario/mario_party.h"
 #include "data/item_data.h"
 #include "mario/mario_pouch.h"
+#include "port/members.h"
 #include "mario/mariost.h"
 
 #include <stdio.h>
@@ -190,6 +194,9 @@ enum { DOJO_OFF, DOJO_GOING, DOJO_FIGHT };
 static int sState;
 static PortDojoSetup sSetup;
 static char sReturnMap[16];
+static const char* returnMap(void) {
+    return sReturnMap[0] != '\0' ? sReturnMap : "gor_01";
+}
 static PouchData sFilePouch; /* Mario as he was */
 static int sStartAsked, sStopAsked; /* from the settings page's thread (__atomic) */
 static PortDojoSetup sAsked;
@@ -837,7 +844,7 @@ static void refuseFight(const char* why) {
     __atomic_store_n(&sStopAsked, 0, __ATOMIC_SEQ_CST);
     endDojo();
     marioStSystemLevel(0); /* (a port warp: no raised system level carried into the next room) */
-    seqSetSeq(SEQ_MAP_CHANGE, sReturnMap[0] != '\0' ? sReturnMap : "gor_01", NULL);
+    seqSetSeq(SEQ_MAP_CHANGE, returnMap(), portRoomFirstWay(returnMap()));
 }
 
 /* in: the stand-in's name; out: 1 when the fight starts (its battle set up) */
@@ -938,6 +945,7 @@ static void endDojo(void) {
     const int was = sState != DOJO_OFF;
     if (was) {
         *pouchGetPtr() = sFilePouch;
+        portMembersReturn("the dojo");
         portStatusWinSnap(); /* (the file's pouch shown as it is, never counted down from the mode's and blinked) */
         portPm64JoinHold(0);
         printf("[dojo] ended: Mario as he was\n");
@@ -1015,7 +1023,7 @@ USER_FUNC(evt_dojo_battle_end) {
     dojoResults();
     endDojo();
     marioStSystemLevel(0); /* (a port warp: no raised system level carried into the next room) */
-    seqSetSeq(SEQ_MAP_CHANGE, sReturnMap[0] != '\0' ? sReturnMap : "gor_01", NULL);
+    seqSetSeq(SEQ_MAP_CHANGE, returnMap(), portRoomFirstWay(returnMap()));
     return EVT_RETURN_DONE;
 }
 
@@ -1026,6 +1034,7 @@ static void lendEveryMove(void) {
     int i, b;
     for (i = 1; i <= 7; i++) {
         partyJoin((PartyId)i);
+        p->partyData[i].flags &= (u16)~POUCH_PARTY_FLAG_AWAY;
         p->partyData[i].attackLevel = 2;
         p->partyData[i].HPLevel = 2;
         p->partyData[i].techLevel = 2;
@@ -1052,7 +1061,7 @@ static void lendEveryMove(void) {
         if (!worn && empty >= 0) {
             p->badges[empty] = (s16)b;
             p->equippedBadges[empty] = (s16)b;
-            p->maximumBP = (s16)(p->maximumBP + itemDataTable[b].bp_cost);
+            p->maximumBP = (s16)(p->maximumBP + portBadgeRealCost(b));
         }
     }
     pouchReviseMarioParam();
@@ -1087,6 +1096,7 @@ static void startNow(void) {
     }
     sQueenHp = swByteGet(GSW_SHADOW_QUEEN_HP);
     snprintf(sReturnMap, sizeof(sReturnMap), "%s", gp->currentMapName);
+    portMembersLend("the dojo", sSetup.everyMove ? PORT_LEND_PLACES : PORT_LEND_OWN);
     sFilePouch = *pouchGetPtr();
     portRunStatsBegin(); /* the session's battle numbers, for its results screen */
     if (sSetup.everyMove) {
@@ -1147,7 +1157,7 @@ static void frameHook(void) {
     }
     /* (and once a menu is closed: the Start menu's page starts it too) */
     if (seq == SEQ_GAME && gp != NULL && !gp->inBattle && !seqCheckSeq() && marioStGetSystemLevel() == 0 &&
-        __atomic_exchange_n(&sStartAsked, 0, __ATOMIC_SEQ_CST)) {
+        !portModeStartWaits() && __atomic_exchange_n(&sStartAsked, 0, __ATOMIC_SEQ_CST)) {
         if (sState == DOJO_OFF) {
             startNow();
         }
@@ -1158,7 +1168,7 @@ static void frameHook(void) {
         __atomic_store_n(&sStopAsked, 0, __ATOMIC_SEQ_CST);
         endDojo();
         marioStSystemLevel(0); /* (a port warp: no raised system level carried into the next room) */
-        seqSetSeq(SEQ_MAP_CHANGE, sReturnMap[0] != '\0' ? sReturnMap : "gor_01", NULL);
+        seqSetSeq(SEQ_MAP_CHANGE, returnMap(), portRoomFirstWay(returnMap()));
     }
 }
 
@@ -1195,6 +1205,12 @@ int portDojoStart(const PortDojoSetup* setup, const char** why) {
     sAsked = *setup;
     __atomic_store_n(&sStartAsked, 1, __ATOMIC_SEQ_CST);
     return 1;
+}
+
+void portDojoFileGone(void) {
+    endDojo();
+    __atomic_store_n(&sStartAsked, 0, __ATOMIC_SEQ_CST);
+    __atomic_store_n(&sStopAsked, 0, __ATOMIC_SEQ_CST);
 }
 
 void portDojoStop(void) {

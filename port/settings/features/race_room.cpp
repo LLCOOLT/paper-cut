@@ -5,6 +5,7 @@
 #include "port/companion_menu.h"
 #include "port/courses.h"
 #include "port/mod_host.h"
+#include "port/gameplay.h"
 #include "port/mode_hud.h"
 #include "port/online.h"
 #include "port/online_menu.h"
@@ -36,14 +37,9 @@ constexpr const char* kSection = "Race room";
 char sCode[16] = "";       // the code typed to join (the page's)
 const char* sSaid;         // the last refusal (English): shown under the buttons, the Start menu's help
 
-bool fiftyHz() {
-  const int* v = portSettingsFind("pal_50hz");
-  return PORT_GAME_ID[3] == 'P' && v != nullptr && *v != 0;
-}
-
 // a race clock: game frames as h:mm:ss.cc (m:ss.cc under an hour)
 std::string clock(unsigned frames) {
-  const unsigned fps = fiftyHz() ? 50 : 60;
+  const unsigned fps = portGame50Hz() ? 50 : 60;
   const unsigned long long cs = (unsigned long long)frames * 100 / fps;
   char text[32];
   if (cs >= 360000) {

@@ -21,6 +21,7 @@
  * belt and at the Hall of Fame (coins instead when the file has it already); achievements, the trophy shelf's
  * record and the Wardrobe's Glitz Pit theme from the device's record (glitz_record.bin, which outlives a career). */
 #include "port/glitz_career.h"
+#include "port/mode_holds.h"
 #include "port/achievements.h"
 #include "port/hud.h"
 #include "port/battlex.h"
@@ -69,6 +70,7 @@
 #include "mario/mario.h"
 #include "mario/mario_party.h"
 #include "mario/mario_pouch.h"
+#include "port/members.h"
 #include "mario/mariost.h"
 #include "party.h"
 #include "pmario_sound.h"
@@ -770,7 +772,6 @@ static void wearCareerPouch(void) {
 
 static PouchData sFilePouch;
 static int sFileLent, sFileParty;
-static unsigned char sFileWorn[8];
 static char sReturnMap[16];
 static Vec sReturnPos;
 static int sReturnAsked;
@@ -783,10 +784,10 @@ static unsigned sHomeSerial; /* __atomic */
 static char sHomeText[600];  /* UTF-8, menu language */
 
 static void lend(void) {
+    portMembersLend("the Glitz Pit career", PORT_LEND_PLACES);
     sFilePouch = *pouchGetPtr();
     sFileLent = 1;
     sFileParty = marioGetParty(); /* (the partner, 1-7, 0 none; marioGetPartyId is a party slot) */
-    portPm64WornGet(sFileWorn);
     portPm64JoinHold(1);
 }
 
@@ -853,18 +854,22 @@ unsigned portGlitzCareerHomeResult(char* out, int size) {
     return __atomic_load_n(&sHomeSerial, __ATOMIC_SEQ_CST);
 }
 
+static int sFileGoes; /* the career ends with its file: nothing is sent into a pouch no save will ever have */
+
 static void giveBack(int goHome) {
     portDifficultyOverride(0, 0);
     portEnemyVariantArm(NULL, 0);
     gPortMerchantStockHook = NULL;
     if (sFileLent) {
         *pouchGetPtr() = sFilePouch;
+        portMembersReturn("the Glitz Pit career");
         sFileLent = 0;
-        portPm64WornSet(sFileWorn);
         printf("[glitz-career] the file's pouch back: level %d, HP %d/%d\n", pouchGetPtr()->level,
                pouchGetPtr()->currentHP, pouchGetPtr()->maximumHP);
         fflush(stdout);
-        sendHome();
+        if (!sFileGoes) {
+            sendHome();
+        } /* (else the savings and the prizes stay the career's, sent the next time it is left) */
         saveWrite(); /* (the savings paid: not twice) */
         portStatusWinSnap(); /* (the file's pouch shown as it is, as modes_aurora.c's restorePouch) */
     }
@@ -2263,10 +2268,12 @@ USER_FUNC(evt_gc_fight) {
     evtSetValue(event, args[1], 0);
     if (!portGlitzCareerActive()) {
         /* (here with no career: a state loaded in the ring; it has no way out) */
-        printf("[glitz-career] in the ring with no career: back\n");
+        /* (never to a room of the file's: the pouch may be the career's, and the next save would keep it. No state is
+           made in a career any more, mode_holds.h; should one come up here all the same, the file is loaded anew) */
+        printf("[glitz-career] in the ring with no career: to the title\n");
         fflush(stdout);
         marioStSystemLevel(0); /* (a port warp: no raised system level carried into the next room) */
-        seqSetSeq(SEQ_MAP_CHANGE, sReturnMap[0] != 0 ? sReturnMap : "gor_01", NULL);
+        seqSetSeq(SEQ_TITLE, NULL, NULL);
         return EVT_RETURN_DONE;
     }
     if (!sSpar && (sMatch.target < sCareer.step || sMatch.target >= GLITZ_CAREER_STEPS)) {
@@ -2907,7 +2914,7 @@ static void frameHook(void) {
     returnToSpot();
     if (!portGlitzCareerActive()) {
         __atomic_store_n(&sLeaveAsked, 0, __ATOMIC_SEQ_CST);
-        if (fieldFree()) {
+        if (fieldFree() && !portModeStartWaits()) {
             const int ask = __atomic_exchange_n(&sStartAsked, 0, __ATOMIC_SEQ_CST);
             if (ask != 0 && refusal() == NULL) {
                 startNow(ask == 2);
@@ -2920,7 +2927,7 @@ static void frameHook(void) {
         sAudience = a > sAudience ? a : sAudience;
     }
     if (seq == SEQ_TITLE || seq == SEQ_GAME_OVER) {
-        endCareer(0);
+        portGlitzCareerFileGone();
         sLeaves++;
         return;
     }
@@ -2952,6 +2959,18 @@ static void frameHook(void) {
 #define PORT_HOOK(index, name) static const int kSlot_##name = index;
 PORT_HOOK_LIST
 #undef PORT_HOOK
+
+void portGlitzCareerFileGone(void) {
+    sFileGoes = 1;
+    endCareer(0);
+    if (sFileLent) {
+        giveBack(0);
+    }
+    sFileGoes = 0;
+    sReturnAsked = 0;
+    __atomic_store_n(&sStartAsked, 0, __ATOMIC_SEQ_CST);
+    __atomic_store_n(&sLeaveAsked, 0, __ATOMIC_SEQ_CST);
+}
 
 void portGlitzCareerInit(void) {
     sInfoLock = SDL_CreateMutex();

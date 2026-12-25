@@ -1,5 +1,6 @@
 /* Modes in the world (port/include/port/world_entrances.h): the hosts in the game's rooms, their talk, and the
  * Start menu opened on the mode picked. Each host stands in a room that fits its mode. */
+#include "port/open_world.h"
 #include "port/world_entrances.h"
 #include "port/world_npc_clear.h"
 #include "port/battlex.h"
@@ -60,8 +61,8 @@ PORT_HOOK_LIST
 
 #define JOURNAL "@journal" /* a pick's group: the Journal's Progress book, not the Modes hub */
 #define STORY_PROLOGUE STORY_STG1_00_PETAL_MEADOWS
-#define STORY_CH1 STORY_STG2_00_BOGGLY_WOODS
-#define STORY_CH3 STORY_STG3_END_TO_STAGE_4
+/* the story's Glitz Pit done, Mario leaving as champion: the endless Glitz Pit's own (modes_aurora.c) */
+#define STORY_CH3 STORY_STG3_34_RETURN_TO_ROGUEPORT
 #define STORY_CLEARED STORY_STG8_END_AFTER_THE_BATTLE
 #define PICKS 7
 
@@ -295,7 +296,7 @@ static const char* pickMode(const Pick* p) {
 static int pickOn(const Pick* p) {
     const char* mode = p->label != NULL ? pickMode(p) : NULL;
     return p->label != NULL && (p->lab == NULL || portLabOn(p->lab)) && !rowHidden(p) &&
-           (mode == NULL || portModeOn(mode)) && (p->story == 0 || swByteGet(0) >= p->story);
+           (mode == NULL || portModeOn(mode)) && (p->story == 0 || portStoryReached(p->story));
 }
 
 /* the host's short name for the logs ("clerk") */
@@ -309,14 +310,14 @@ const char* portWorldEntranceHostOf(const char* modeId) {
         return NULL;
     }
     for (e = 0; e < ENTRANCES; e++) {
-        if (swByteGet(0) < kEntrances[e].story) {
+        if (!portStoryReached(kEntrances[e].story)) {
             continue; /* (not standing yet on this file: the clerk from chapter 3, the stage door after the story) */
         }
         for (i = 0; i < PICKS; i++) {
             const Pick* p = &kEntrances[e].picks[i];
             const char* mode = p->label != NULL ? pickMode(p) : NULL;
             if (mode != NULL && strcmp(mode, modeId) == 0 && (p->lab == NULL || portLabOn(p->lab)) &&
-                (p->story == 0 || swByteGet(0) >= p->story)) {
+                (p->story == 0 || portStoryReached(p->story))) {
                 return kWho[e];
             }
         }
@@ -344,7 +345,7 @@ static int picksOn(int e, int* which) {
 }
 
 static int wanted(int e) {
-    return portWorldEntrancesOn() && swByteGet(0) >= kEntrances[e].story && picksOn(e, NULL) > 0;
+    return portWorldEntrancesOn() && portStoryReached(kEntrances[e].story) && picksOn(e, NULL) > 0;
 }
 
 /* --- texts: UTF-8 for portModsSetMessage; the JP release's own Japanese --------------------------------- */

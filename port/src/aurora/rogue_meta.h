@@ -35,7 +35,7 @@ typedef struct RogueMetaRun {
     unsigned char kind[ROGUE_MAX_FLOORS + 1];  /* 0 the plan's, ROGUE_SHOP, ROGUE_EVENT */
     unsigned char event[ROGUE_MAX_FLOORS + 1]; /* EVENT_* of an event floor */
     unsigned char pm64[ROGUE_MAX_FLOORS + 1];  /* a Paper Mario 64 floor */
-    unsigned char worn[8];                     /* the PM64 partners on their hosts in the run (portPm64WornGet's) */
+    unsigned char worn[8];                     /* the friends on their places in the run (portPm64WornGet's) */
     int revives;                               /* revives left */
     int unlocks;                               /* the unlocks this run has (bits of ROGUE_UNLOCK_*) */
     int coins;                                 /* coins earned in the run */
@@ -76,7 +76,8 @@ void rogueMetaInit(void);
 /* a new run, its pouch given: the unlocks' starts (coins, badges, a partner, revives) */
 void rogueMetaStart(unsigned seed, int floors, int difficulty);
 /* a run continued: its part of the run file */
-void rogueMetaResume(const RogueMetaRun* m);
+struct PortLentKeep;
+void rogueMetaResume(const RogueMetaRun* m, const struct PortLentKeep* k); /* k: port/members.h, the run file's */
 /* after the plan: shops, events and Paper Mario 64 floors (a continued run's as they were) */
 void rogueMetaPlan(unsigned seed, int floors, int difficulty);
 /* into the run file */
@@ -133,9 +134,10 @@ int rogueCoinsFor(unsigned seed, int floor, int kind);
 void roguePm64Init(void);
 int roguePm64Ready(void); /* a ROM linked, the run's PM64 floors can be (not online or in a replay) */
 int roguePm64PartnersReady(void);
-/* the run's start and end: the file's PM64 partners' looks kept and cleared, then given back */
+/* the log: the partner in host's place as the run has him (rank, HP, how many moves) */
+void rogueLogPlace(int host);
+/* a new run's start: nobody worn on the places (the file's looks are kept and given back by portMembersLend) */
 void roguePm64Lend(void);
-void roguePm64Return(void);
 
 /* --- tests --- */
 int rogueTestPick(void); /* $TTYD_ROGUE_PICK: frames before a window takes its own choice, -1 never */

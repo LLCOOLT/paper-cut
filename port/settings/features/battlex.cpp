@@ -15,6 +15,7 @@
 #include "port/battle_maker.h"
 #include "port/companion_menu.h"
 #include "port/enemy_variant.h"
+#include "port/luigi_challenge.h"
 #include "port/pause_forms.h"
 #include "port/pm64.h"
 #include "port/pm64_enemy.h"
@@ -284,7 +285,8 @@ std::string badgeSummary(const MadeBadge& b) {
   }
   char cost[96];
   const int bp = portBadgeMakerCost(b.grants);
-  std::snprintf(cost, sizeof(cost), portTr(" (%d BP, %d coins)"), bp, portBadgeMakerPrice(bp));
+  std::snprintf(cost, sizeof(cost), portTr(" (%d BP, %d coins)"), portLuigiChallengeCost(bp),
+                portBadgeMakerPrice(bp));
   return out + cost;
 }
 
@@ -738,7 +740,9 @@ std::string enemyName(int kind) {
 }
 
 std::string foeTitle(const PortEnemyVariant& v) {
-  return v.name[0] != 0 ? std::string(v.name) + " (" + enemyName(v.baseKind) + ")" : enemyName(v.baseKind);
+  char name[64]; // (a Paper Mario 64 enemy's in the language on screen)
+  portPm64VariantName(&v, name, sizeof(name));
+  return name[0] != 0 ? std::string(name) + " (" + enemyName(v.baseKind) + ")" : enemyName(v.baseKind);
 }
 
 std::string foeSummary(const PortEnemyVariant& v) {
@@ -860,6 +864,9 @@ void enemyMakerSection(int) {
     ImGui::PopStyleColor();
     if (ImGui::SmallButton(portTrLabel("Edit##foe"))) {
       sFoe = v;
+      if (!portPm64VariantOwnTattle(&sFoe)) {
+        sFoe.tattle[0] = 0; // (an older Paper Cut kept the ROM's English in it, cut short: empty is "its own")
+      }
       sFoeEdit = i;
     }
     portui::sameLineOrSmallButton(portTrLabel("Copy the code##foe"));

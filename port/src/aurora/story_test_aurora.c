@@ -3,7 +3,9 @@
  * battles played by the versus computer, no damage, the text advanced, and a
  * watch on the story value. Each is off unless its variable is set, and none
  * runs in an online session or a replay: normal play never sees them. */
+#include "port/rules.h"
 #include "port/story_test.h"
+#include "port/pm64.h" /* PM64_BTL_KIND_OF: the hands' partner rows */
 #include "port/boss_rush2.h"
 #include "port/cards_journey.h" /* portCardsJourneyOwnTalk (Aurora only: the kicks) */
 #include "port/practice_jump.h"
@@ -15,6 +17,7 @@
 #include "port/platform.h"
 #include "port/replay.h"
 #include "port/settings.h"
+#include "port/rando_walk.h"
 #include "port/statesync.h"
 #include "port/versus.h"
 #include "port/postgame.h" /* portTrophyGalleryUp */
@@ -40,7 +43,10 @@
 #include "event.h"
 #include "party.h"
 #include "party/party_yoshi.h"
-#include "port/pixl.h" /* pixlFieldRunning */
+#include "port/pixl.h" /* pixlFieldRunning, pixlLookMtx */
+#include "port/members.h" /* portMemberName: the move sweep's ways */
+#include "port/spm.h"
+#include "battle/battle_damage.h"
 #include "statuswindow.h"
 #include "pmario_sound.h" /* portSfxLive, psndSFXChk: the move sweep's sound watch */
 
@@ -95,6 +101,26 @@ static int sBingoPartner;
  * takes no damage (PART_ATTR_IMMUNE_TO_DAMAGE_OR_STATUS on all its parts: gra_00's fake Mario, unit_faker_mario_gra.c)
  * and the battle allows Run Away (no NPC_BATTLE_NO_ESCAPE) */
 static int sRunFrom;
+static int sFightAll; /* (portStoryTestFightAll: the story segments' fights fought) */
+
+void portStoryTestFightAll(int on) {
+    sFightAll = on;
+}
+
+/* (portStoryTestSegmentChoices: a story segment's own $TTYD_AUTO_CHOICE before the row's) */
+static const char* sChoice;
+static char sChoiceSeg[4096];
+void portStoryTestSegmentChoices(const char* list) {
+    const char* base = getenv("TTYD_AUTO_CHOICE");
+    if (list == NULL || !list[0]) {
+        sChoice = base;
+        return;
+    }
+    /* (the segment's first: the first name that matches answers) */
+    snprintf(sChoiceSeg, sizeof(sChoiceSeg), "%s%s%s", list, base != NULL && base[0] ? "," : "",
+             base != NULL ? base : "");
+    sChoice = sChoiceSeg;
+}
 static int sRunLogged;
 /* auto-battle: the foes' HP at the last command, and how many commands since any foe lost HP. A fight nothing on
  * Mario's side can hurt (two Bald Clefts, Defence 2, against a Jump and a Headbonk of 1 a hit at story 11: 0
@@ -131,7 +157,6 @@ static int sControl; /* frames Mario has had control and nothing to read */
 static char sUntilMap[32];
 static int sUntilControl; /* TTYD_STORY_UNTIL_CONTROL: the scene over (Mario's control back a while) is the end too */
 static int sArrived;      /* TTYD_EVENT's map reached (or no TTYD_EVENT) */
-static const char* sChoice;
 #define MAX_KICKS 8
 static void* sKick[MAX_KICKS];
 static char sKickName[MAX_KICKS][128];
@@ -419,6 +444,55 @@ static void kick(int k) {
         }
     }
     if (e == NULL) {
+        /* an NPC's interrupt event (evt_npc_change_interrupt: the sleeping Bobbery's sanders_nakama in muj_05 at
+         * story 238 is his deadEvent), owned by the NPC, as the game starts it. Run alone, its "me" was nobody and
+         * evt_npc_set_tribe wrote through a NULL NPC */
+        NpcWork* wp = npcGetWorkPtr();
+        for (i = 0; i < wp->total && e == NULL; i++) {
+            NpcEntry* npc = &wp->entries[i];
+            static const s32 kType[] = {8, 1, 5, 2, 3, 4};
+            void* evts[6];
+            s32 j;
+            if (!(npc->flags & NPC_FLAG_USED)) {
+                continue;
+            }
+            evts[0] = npc->deadEvent;
+            evts[1] = npc->moveEvent;
+            evts[2] = npc->blowEvent;
+            evts[3] = npc->findEvent;
+            evts[4] = npc->lostEvent;
+            evts[5] = npc->returnEvent;
+            for (j = 0; j < 6; j++) {
+                if (evts[j] != NULL && evts[j] == code && j == 0) {
+                    /* the dead event of an NPC the player hits (a friendly one: the sleeping Bobbery hammered) is
+                     * fbatTalkMode's mode 3: the move event stopped, not replaced (as npcCheckInterrupt would, so
+                     * the scene's evt_npc_stop_for_event stopped the scene itself), and started again at its end */
+                    evtStopID(npc->regularEvtId);
+                    marioKeyOff();
+                    partyKeyOff();
+                    e = evtEntry(code, 0, 0);
+                    e->wNpcEventType = 6;
+                    e->ownerNPC = npc;
+                    sKickNpc = npc;
+                    snprintf(sKickMap, sizeof(sKickMap), "%s", gp->currentMapName);
+                    printf("[story] frame %u: kick %s: hit '%s' (its dead event)\n", (unsigned)VIGetRetraceCount(),
+                           sKickName[k], npc->description);
+                    break;
+                }
+                if (evts[j] != NULL && evts[j] == code) {
+                    evtDeleteID(npc->regularEvtId);
+                    e = evtEntry(code, 0, 0x20);
+                    e->wNpcEventType = kType[j];
+                    e->ownerNPC = npc;
+                    npc->regularEvtId = e->eventId;
+                    printf("[story] frame %u: kick %s: interrupt %d of '%s'\n", (unsigned)VIGetRetraceCount(),
+                           sKickName[k], (int)kType[j], npc->description);
+                    break;
+                }
+            }
+        }
+    }
+    if (e == NULL) {
         MapObjectWork* wp = portMobjGetWork();
         for (i = 0; i < wp->count; i++) {
             MapObjectEntry* m = &wp->entries[i];
@@ -565,7 +639,8 @@ static void storyFrame(void) {
         sKickEvt = -1;
     }
     {
-        const int key = marioChkKey();
+        /* ($TTYD_STORY_KICK_HELD: with Mario's keys off too: a co-op guest's always are, its own copy of a scene) */
+        const int key = marioChkKey() || (sKickCount > 0 && getenv("TTYD_STORY_KICK_HELD") != NULL);
         const int waiting = portMsgWaiting(&sel, &num, &tag);
         if (seqGetSeq() == SEQ_GAME && key && waiting == 0 && sKickEvt < 0 && sWalkFrames < 0) {
             sControl++;
@@ -701,6 +776,7 @@ static int sSweep, sSweepPhase; /* (the move sweep, below) */
 static void sweepMoveOver(const char* how);
 static void sweepSoundWatch(void);
 static void sweepMoveLength(void);
+static void sweepRestFrame(void);
 
 /* $TTYD_BATTLE_SHOTS=<n> (Aurora runs: a story run's fights in pictures): each battle numbered from 1,
  * "battle_NN_start" as it is up, "battle_NN_tKK" every n frames while it lasts, "battle_NN_end" 180 frames into
@@ -817,6 +893,7 @@ static void frameHook(void) {
     if (sSweep) {
         sweepSoundWatch();
         sweepMoveLength();
+        sweepRestFrame();
     }
     if (seqGetSeq() != SEQ_BATTLE) {
         if (sSweep && sSweepPhase != 0) {
@@ -828,6 +905,7 @@ static void frameHook(void) {
             sTurnsExit = 1; /* (ran away from a battle over the cap: the run still fails) */
         }
     } else if (sAutoBattle && _battleWorkPointer != NULL) {
+        portVersusCpuAutoFrame();
         if (sBingoPartner >= 2 && sBingoPartner < 4) {
             /* ($TTYD_TEST_BINGO_PARTNER: the reels' spin and stop, said once each) */
             const int phase = BattleBreakSlotGetPtr()->phase;
@@ -1032,6 +1110,521 @@ static void sweepSoundWatch(void) {
 static unsigned sSweepUsedAt; /* gp->retraceCount as the move was used: its length in game frames */
 static int sSweepEvt, sSweepTook; /* the acting unit's attack event (the move's script) once it runs; logged */
 static unsigned sSweepEvtAt;
+
+/* --- a move leaves its user as it was ($TTYD_MOVE_SWEEP_WAYS: the move_rest scenario) ---
+ * A partner's move may turn it, swell it, lift it, fade it, put a row of its own on: when the move is over, however
+ * it ended, its unit stands as it did before (a report: Sushie stayed tipped 20 degrees after her first move, in her
+ * waiting pose and in her victory). The list's rows are each used once a way, the partner acting again and again (no
+ * foe's turn between, whose hit would set it upright again):
+ *   ok      the action command done right           fail    left alone
+ *   miss    every hit turned away (Pretty Lucky's)  counter the foes spiky and electric: a touch ends the move
+ *   hurt    hit by something else in the middle, at a quarter, a half and three quarters of the move's length
+ *   ally    confused: the command by chance, the target from the other side
+ *   ko      last, the rows by turns, each on a foe with 1 HP, until one foe is left; that one by the first row (a
+ *           report's own case), or the first that hurts it; then the victory too
+ * Before the first the unit, its parts, Mario and the foes are noted; SWEEP_REST_FRAMES after each use they are
+ * compared: "[moverest] <who>: <move>, <way>: as before" or "... NOT BACK: <what> <now>, was <before>" (each
+ * difference then put right, so one fault is said once), and "[moverest] <who>: n uses, m not back" at the list's
+ * end. */
+enum { WAY_OK, WAY_FAIL, WAY_MISS, WAY_COUNTER, WAY_HURT1, WAY_HURT2, WAY_HURT3, WAY_ALLY, WAY_COUNT };
+static const char* const kWayName[WAY_COUNT] = {"ok",         "fail",           "miss",          "countered",
+                                                "hurt at 1/4", "hurt at 2/4", "hurt at 3/4", "at its own side"};
+static unsigned sWays; /* bit a way; 1 << WAY_COUNT: ko */
+#define WAYS_KO (1u << WAY_COUNT)
+static int sWay, sKoPhase, sKoRounds;
+static int sRestLast;      /* ko: one foe left */
+static int sRestKey = -1;  /* the party member and rank the notes are of */
+static void restCompared(BattleWork* wp);
+#define SWEEP_REST_FRAMES 30
+#define REST_PARTS 8
+typedef struct RestPart {
+    const BattleUnitPart* part;
+    Vec off, disp, baseRot, rot, rotOff, scale, baseScale;
+    u32 attributes, animFlags;
+    float speed, speed2;
+    int alpha, r, g, b;
+    char pose[0x40];
+} RestPart;
+typedef struct RestUnit {
+    const BattleUnit* unit;
+    Vec at, off, disp, baseRot, rot, rotOff, scale, baseScale;
+    u32 attributes;
+    int face, parts;
+    RestPart part[REST_PARTS];
+} RestUnit;
+static RestUnit sRest[BATTLE_UNIT_MAX];
+static int sRestHave;                /* the notes are this fight's */
+static int sRestPend, sRestQuiet;    /* a use to compare; frames the unit has been idle */
+static int sRestHurt;                /* the frame of the move the hit comes at, 0 none (or done) */
+static int sRestUses, sRestBad, sRestVictory;
+static unsigned sRestLen[16];        /* each row's length, done right */
+static char sRestWho[64];
+static u32 sRestCounter[BATTLE_UNIT_MAX][REST_PARTS];
+static int sRestCounterOn;
+
+void pixlLookDescribe(int host, int battle, char* out, size_t size); /* pixl_core_pc.c */
+
+static BattleUnit* sweepPartner(BattleWork* wp) {
+    int i;
+    for (i = 0; i < BATTLE_UNIT_MAX; i++) {
+        BattleUnit* u = wp->units[i];
+        if (u != NULL && u->alliance == 0 && u->currentKind >= TYPE_PARTNER_MIN && u->currentKind < TYPE_PARTNER_MAX) {
+            return u;
+        }
+    }
+    return NULL;
+}
+
+static void restNote(RestUnit* r, const BattleUnit* u) {
+    const BattleUnitPart* p;
+    memset(r, 0, sizeof(*r));
+    r->unit = u;
+    r->at.x = u->position.x - u->homePosition.x;
+    r->at.y = u->position.y - u->homePosition.y;
+    r->at.z = u->position.z - u->homePosition.z;
+    r->off = u->positionOffset;
+    r->disp = u->displayOffset;
+    r->baseRot = u->baseRotation;
+    r->rot = u->rotation;
+    r->rotOff = u->rotationOffset;
+    r->scale = u->scale;
+    r->baseScale = u->baseScale;
+    r->attributes = (u32)u->attributeFlags;
+    r->face = u->faceDirection;
+    for (p = u->parts; p != NULL && r->parts < REST_PARTS; p = p->nextPart) {
+        RestPart* q = &r->part[r->parts++];
+        q->part = p;
+        q->off = p->positionOffset;
+        q->disp = p->displayOffset;
+        q->baseRot = p->baseRotation;
+        q->rot = p->rotation;
+        q->rotOff = p->rotationOffset;
+        q->scale = p->scale;
+        q->baseScale = p->baseScale;
+        q->attributes = (u32)p->attributes;
+        q->animFlags = p->animFlags;
+        q->speed = p->animSpeed;
+        q->speed2 = p->animSpeed2;
+        q->alpha = p->color.a;
+        q->r = p->color.r;
+        q->g = p->color.g;
+        q->b = p->color.b;
+        snprintf(q->pose, sizeof(q->pose), "%s", p->poseName);
+    }
+}
+
+/* the drawing flags a move may not leave: the rest are the pose's own (see-through: of Dodgy too) */
+#define REST_ANIM_FLAGS ((u32)(PART_ANIM_PERA | PART_ANIM_BLACKEN_EVT | PART_ANIM_NO_DISP))
+static int restPoseIs(BattleUnitPart* p, int type) {
+    const char* name = BtlUnit_GetPoseNameFromType(p, type);
+    return name != NULL && strcmp(name, p->poseName) == 0;
+}
+
+static int sRestSaid, sRestHush; /* (hush: put back without a word, out of its place on purpose) */
+static void restSay(const char* unit, const char* what, const char* now, const char* was) {
+    if (sRestHush) {
+        return;
+    }
+    printf("[moverest] %s: %s, %s: NOT BACK: %s%s %s, was %s\n", sRestWho, sSweepName,
+           sRestVictory ? "victory" : sKoPhase ? "ko" : kWayName[sWay], unit, what, now, was);
+    sRestSaid++;
+}
+
+/* now put back to was when they differ by more than by */
+static void restVec(const char* unit, const char* what, Vec* now, const Vec* was, float by) {
+    if (fabsf(now->x - was->x) > by || fabsf(now->y - was->y) > by || fabsf(now->z - was->z) > by) {
+        char a[80], b[80];
+        snprintf(a, sizeof(a), "%.2f %.2f %.2f", now->x, now->y, now->z);
+        snprintf(b, sizeof(b), "%.2f %.2f %.2f", was->x, was->y, was->z);
+        restSay(unit, what, a, b);
+        *now = *was;
+    }
+}
+
+static void restNum(const char* unit, const char* what, long now, long was) {
+    if (now != was) {
+        char a[24], b[24];
+        snprintf(a, sizeof(a), "0x%lx", now);
+        snprintf(b, sizeof(b), "0x%lx", was);
+        restSay(unit, what, a, b);
+    }
+}
+
+/* who: 0 the mover, 1 Mario (his poses are the battle's), 2 a foe (hurt, moved and turned over by right: only its
+ * turn, size and fade) */
+static void restCompare(BattleUnit* u, const RestUnit* r, int who) {
+    BattleUnitPart* p;
+    char name[24];
+    Vec at;
+    int i = 0;
+    name[0] = '\0';
+    if (who == 1) {
+        snprintf(name, sizeof(name), "Mario's ");
+    } else if (who == 2) {
+        snprintf(name, sizeof(name), "foe %d's ", (int)u->unitId);
+    }
+    at.x = u->position.x - u->homePosition.x;
+    at.y = u->position.y - u->homePosition.y;
+    at.z = u->position.z - u->homePosition.z;
+    if (who < 2 && !sRestVictory) {
+        Vec was = at;
+        restVec(name, "place", &at, &r->at, 0.6f);
+        if (at.x != was.x || at.y != was.y || at.z != was.z) {
+            u->position.x = u->homePosition.x + r->at.x;
+            u->position.y = u->homePosition.y + r->at.y;
+            u->position.z = u->homePosition.z + r->at.z;
+        }
+        restNum(name, "facing", u->faceDirection, r->face);
+        u->faceDirection = (s8)r->face;
+    }
+    restVec(name, "offset", &u->positionOffset, &r->off, 0.1f);
+    restVec(name, "drawn offset", &u->displayOffset, &r->disp, 0.1f);
+    restVec(name, "own turn", &u->baseRotation, &r->baseRot, 0.5f);
+    restVec(name, "turn", &u->rotation, &r->rot, 0.5f);
+    restVec(name, "turning point", &u->rotationOffset, &r->rotOff, 0.1f);
+    restVec(name, "size", &u->scale, &r->scale, 0.005f);
+    restVec(name, "own size", &u->baseScale, &r->baseScale, 0.005f);
+    if (who == 0) {
+        const int row = portPm64UnitRow(u);
+        float m[3][4];
+        const int host = BattleTransPartyId((BattleUnitType)u->currentKind);
+        restNum(name, "flags", (long)(u32)u->attributeFlags, (long)r->attributes);
+        restNum(name, "PM64 row", row, -1);
+        if (host >= 1 && host <= 7 && portSpmPixlInBattle(host) != 0 && pixlLookMtx(host, 1, 0, m)) {
+            char look[160];
+            pixlLookDescribe(host, 1, look, sizeof(look));
+            restSay(name, "Pixl look", look, "plain");
+        }
+    }
+    for (p = u->parts; p != NULL && i < r->parts; p = p->nextPart, i++) {
+        const RestPart* q = &r->part[i];
+        char pn[40];
+        if (q->part != p) {
+            restSay(name, "parts", "others", "the same");
+            break;
+        }
+        snprintf(pn, sizeof(pn), "%spart %d's ", name, i + 1);
+        restVec(pn, "offset", &p->positionOffset, &q->off, 0.1f);
+        restVec(pn, "drawn offset", &p->displayOffset, &q->disp, 0.1f);
+        restVec(pn, "own turn", &p->baseRotation, &q->baseRot, 0.5f);
+        restVec(pn, "turn", &p->rotation, &q->rot, 0.5f);
+        restVec(pn, "turning point", &p->rotationOffset, &q->rotOff, 0.1f);
+        restVec(pn, "size", &p->scale, &q->scale, 0.005f);
+        restVec(pn, "own size", &p->baseScale, &q->baseScale, 0.005f);
+        if (who == 1 || who == 0) {
+            /* (Outta Sight and Veil leave Mario see-through by right) */
+            if (who == 0 || !(u->invisibleTurns > 0 || (u->attributeFlags & UNIT_ATTR_VEILED))) {
+                restNum(pn, "opacity", p->color.a, q->alpha);
+                p->color.a = (u8)q->alpha;
+            }
+        }
+        if (who == 0) {
+            restNum(pn, "colour", (p->color.r << 16) | (p->color.g << 8) | p->color.b, (q->r << 16) | (q->g << 8) | q->b);
+            restNum(pn, "attributes", (long)(u32)p->attributes, (long)q->attributes);
+            restNum(pn, "drawing flags", (long)(p->animFlags & REST_ANIM_FLAGS), (long)(q->animFlags & REST_ANIM_FLAGS));
+            p->animFlags = (p->animFlags & ~REST_ANIM_FLAGS) | (q->animFlags & REST_ANIM_FLAGS);
+            restNum(pn, "speed (in hundredths)", (long)(p->animSpeed * 100.0f), (long)(q->speed * 100.0f));
+            restNum(pn, "second speed (in hundredths)", (long)(p->animSpeed2 * 100.0f), (long)(q->speed2 * 100.0f));
+            /* (a pose set by name: standing, or waiting at the menu. Handed back to the pose table, the name kept here is
+               only the last one set) */
+            if (!sRestVictory && (p->animFlags & PART_ANIM_MANUAL_POSE) && strcmp(p->poseName, q->pose) != 0 &&
+                !restPoseIs(p, BTL_POSE_NORMAL) && !restPoseIs(p, BTL_POSE_STAY) && !restPoseIs(p, BTL_POSE_COMMAND_WAIT)) {
+                restSay(pn, "pose", p->poseName, q->pose);
+            }
+        }
+    }
+}
+
+static void restNoteAll(BattleWork* wp) {
+    int i;
+    for (i = 0; i < BATTLE_UNIT_MAX; i++) {
+        sRest[i].unit = NULL;
+        if (wp->units[i] != NULL && wp->units[i]->alliance != 2) {
+            restNote(&sRest[i], wp->units[i]);
+        }
+    }
+    sRestHave = 1;
+}
+
+static void restCompareAll(BattleWork* wp) {
+    const BattleUnit* self = sweepPartner(wp);
+    int i;
+    sRestSaid = 0;
+    for (i = 0; i < BATTLE_UNIT_MAX; i++) {
+        BattleUnit* u = wp->units[i];
+        if (u == NULL || u != sRest[i].unit || (u->alliance == 1 && (u->currentHp <= 0 || sRestVictory))) {
+            continue;
+        }
+        /* (on purpose: Bow over Mario until the next turn, a Pixl planted at a foe's feet) */
+        sRestHush = u->alliance == 0 && self != NULL && ((self->attributeFlags & UNIT_ATTR_VEILED) || (u == self && pixlBtlPlantedOut(u)));
+        if (sRestHush && u == self) {
+            printf("[moverest] %s: %s: out of its place on purpose\n", sRestWho, sSweepName);
+        }
+        restCompare(u, &sRest[i], u == self ? 0 : u->alliance == 0 ? 1 : 2);
+        sRestHush = 0;
+    }
+    sRestUses++;
+    if (sRestSaid == 0) {
+        printf("[moverest] %s: %s, %s: as before\n", sRestWho, sSweepName,
+               sRestVictory ? "victory" : sKoPhase ? "ko" : kWayName[sWay]);
+    } else {
+        sRestBad++;
+    }
+    fflush(stdout);
+}
+
+/* $TTYD_MOVE_REST_SHOTS=1: pictures of the user waiting before its first move and after the first row done right, and of
+ * its victory: rest_NN_before, rest_NN_after, rest_NN_won (NN the member, port/members.h) */
+static int sRestShots, sRestMember;
+static void restShot(const char* when) {
+    char name[32];
+    if (sRestShots) {
+        snprintf(name, sizeof(name), "rest_%02d_%s", sRestMember, when);
+        portShotRequest(name);
+    }
+}
+
+/* the foes' own hazards back (WAY_COUNTER's are lent) */
+static void restCounterOff(BattleWork* wp) {
+    int i, k;
+    BattleUnitPart* p;
+    if (!sRestCounterOn) {
+        return;
+    }
+    sRestCounterOn = 0;
+    for (i = 0; i < BATTLE_UNIT_MAX; i++) {
+        if (wp->units[i] != NULL && wp->units[i]->alliance == 1) {
+            for (p = wp->units[i]->parts, k = 0; p != NULL && k < REST_PARTS; p = p->nextPart, k++) {
+                p->counterAttributes = (PartsCounterAttribute_Flags)sRestCounter[i][k];
+            }
+        }
+    }
+}
+
+/* the way's own conditions, as the move is chosen on its targets */
+static void restMoveStarts(BattleWork* wp) {
+    int i, k;
+    BattleUnitPart* p;
+    sRestPend = 1;
+    sRestQuiet = 0;
+    sRestHurt = 0;
+    if (sKoPhase) {
+        return;
+    }
+    if (sWay == WAY_COUNTER) {
+        sRestCounterOn = 1;
+        for (i = 0; i < BATTLE_UNIT_MAX; i++) {
+            if (wp->units[i] != NULL && wp->units[i]->alliance == 1) {
+                for (p = wp->units[i]->parts, k = 0; p != NULL && k < REST_PARTS; p = p->nextPart, k++) {
+                    sRestCounter[i][k] = (u32)p->counterAttributes;
+                    p->counterAttributes = (PartsCounterAttribute_Flags)(
+                        p->counterAttributes | COUNTER_ATTR_TOP_SPIKY | COUNTER_ATTR_FRONT_SPIKY | COUNTER_ATTR_ELECTRIC);
+                }
+            }
+        }
+    } else if (sWay >= WAY_HURT1 && sWay <= WAY_HURT3 && sSweepIndex < 16) {
+        sRestHurt = 1 + (int)sRestLen[sSweepIndex] * (sWay - WAY_HURT1 + 1) / 4;
+    }
+}
+
+/* the way's command: the assist done right or left alone; the confused turn */
+static void restWaySet(BattleWork* wp) {
+    BattleUnit* self = sweepPartner(wp);
+    const int assist = !sKoPhase && sWay == WAY_FAIL ? 0 : 2;
+    if (sAssist != assist) {
+        sAssist = assist;
+        forceAssist();
+    }
+    if (self != NULL) {
+        self->tokenFlags &= ~TOKEN_FLAG_CONFUSED_ACTION;
+        if (!sKoPhase && sWay == WAY_ALLY) {
+            self->tokenFlags |= TOKEN_FLAG_CONFUSED_ACTION;
+        }
+    }
+}
+
+/* the next way of the row; 1 once the row has had them all */
+static int sRestSkipAlly; /* (no target of the other side: the row used done right again in its place) */
+static int restNextWay(void) {
+    if (sRestSkipAlly) {
+        sRestSkipAlly = 0;
+        sWay = WAY_ALLY;
+    }
+    do {
+        sWay++;
+    } while (sWay < WAY_COUNT && !(sWays & (1u << sWay)));
+    if (sWay < WAY_COUNT) {
+        return 0;
+    }
+    sWay = 0;
+    return 1;
+}
+
+/* the use compared: the next way, or the next row */
+static void restCompared(BattleWork* wp) {
+    if (wp != NULL) {
+        restCounterOff(wp);
+    }
+    if (sKoPhase || restNextWay()) {
+        sSweepIndex++;
+    }
+    if (wp != NULL) {
+        restWaySet(wp);
+    }
+}
+
+static u32 sRestOver; /* (the frame the move's script was over) */
+
+static int restFoes(const BattleWork* wp) {
+    int i, n = 0;
+    for (i = 0; i < BATTLE_UNIT_MAX; i++) {
+        n += wp->units[i] != NULL && wp->units[i]->alliance == 1 && wp->units[i]->currentHp > 0;
+    }
+    return n;
+}
+
+/* ko: the foe this move is aimed at falls to it (one foe a move, so more moves see one fall) */
+static void restKoTarget(BattleWork* wp) {
+    const BattleWorkWeaponTargets* wt = &wp->weaponTargets;
+    BattleUnit* foe = NULL;
+    int i;
+    if (wt->numTargets > 0 && wt->currentTarget >= 0 && wt->currentTarget < wt->numTargets) {
+        i = wt->targets[wt->targetIndices[wt->currentTarget]].unitIdx;
+        foe = i >= 0 && i < BATTLE_UNIT_MAX ? wp->units[i] : NULL;
+    }
+    for (i = 0; (foe == NULL || foe->alliance != 1) && i < BATTLE_UNIT_MAX; i++) {
+        foe = wp->units[i];
+    }
+    if (foe != NULL && foe->alliance == 1 && foe->currentHp > 1) {
+        foe->currentHp = 1;
+    }
+}
+
+static void restListEnd(void) {
+    printf("[moverest] %s: %d uses, %d not back\n", sRestWho, sRestUses, sRestBad);
+    fflush(stdout);
+}
+
+static int restHurtNow(BattleWork* wp, BattleUnit* self) {
+    if (sRestHurt == 0 || sSweepEvt == 0 || sSweepTook || self == NULL || self->attackEventId != sSweepEvt ||
+        (int)(gp->retraceCount - sSweepEvtAt) < sRestHurt || (wp->actionCommands.result & 1)) {
+        return 0; /* (never in the middle of an action command: the game's own hits never are) */
+    }
+    sRestHurt = 0;
+    self->damagePattern = 0;
+    BattleDamageDirect(-5, self, NULL, 1, 0, DAMAGE_FLAG_LAST_HIT | DAMAGE_HIT_SUPERGUARD_COUNTER, 0, 1);
+    return 1;
+}
+
+/* each frame: the hit in the middle; the use compared once its user has stood idle a while; the victory */
+static void sweepRestFrame(void) {
+    BattleWork* wp = _battleWorkPointer;
+    BattleUnit* self;
+    if (sWays == 0) {
+        return;
+    }
+#ifndef TTYD_BACKEND_AURORA
+    portPm64BattleCosts(); /* (Aurora's frame runs it: what a cut move left let go, its worn weapons) */
+#endif
+    if (wp == NULL || seqGetSeq() != SEQ_BATTLE) {
+        sRestHave = sRestPend = sRestVictory = sRestCounterOn = 0;
+        sRestKey = sSweepKey = -1; /* (another fight: its list from the start) */
+        return;
+    }
+    self = sweepPartner(wp);
+    if (!sRestHave || self == NULL) {
+        return;
+    }
+    if (sKoPhase && wp->seqEndValue != 0) {
+        /* (the victory: compared 90 frames into the pose, once) */
+        if (sRestVictory < 90 && ++sRestVictory == 60) {
+            restShot("won");
+        }
+        if (sRestVictory == 90) {
+            sRestVictory++;
+            restCompareAll(wp);
+            restListEnd();
+        }
+        return;
+    }
+    restHurtNow(wp, self);
+    if (sSweepPhase == 3 && !sSweepTook && sSweepEvt != 0 && self->attackEventId == sSweepEvt &&
+        gp->retraceCount - sSweepEvtAt > 6000) {
+        printf("[movesweep] %s, %s: STUCK (its script never ends), ended\n", sSweepName, sKoPhase ? "ko" : kWayName[sWay]);
+        fflush(stdout);
+        evtDeleteID(self->attackEventId);
+        self->attackEventId = 0;
+    }
+    if (!sRestPend || sSweepEvt == 0 || (sSweepPhase == 3 && !sSweepTook)) {
+        return;
+    }
+    if (evtCheckID(sSweepEvt) || (self->damageEventId != 0 && evtCheckID(self->damageEventId)) ||
+        (self->attackEventId != 0 && evtCheckID(self->attackEventId))) {
+        sRestQuiet = 0;
+        return;
+    }
+    if (gp->retraceCount - sRestOver < 900) {
+        int i;
+        for (i = 0; i < BATTLE_UNIT_MAX; i++) { /* (a foe still flattened, or getting up) */
+            const BattleUnit* u = wp->units[i];
+            if (u != NULL && u != self && u->damageEventId != 0 && evtCheckID(u->damageEventId)) {
+                sRestQuiet = 0;
+                return;
+            }
+        }
+    }
+    if (sRestQuiet == SWEEP_REST_FRAMES / 2 && sWay == WAY_OK && sSweepIndex == 0 && !sKoPhase) {
+        restShot("after"); /* (before the comparison puts a difference right) */
+    }
+    if (++sRestQuiet >= SWEEP_REST_FRAMES) {
+        sRestPend = 0;
+        restCompareAll(wp);
+        if (sSweepPhase != 3) {
+            restCompared(wp); /* (the menu came back first and waited for this) */
+        }
+    }
+}
+
+/* BattlePreCheckDamage: WAY_MISS, every hit of the partner's that could be dodged is */
+static int restPreCheck(s32* r, BattleUnit** attacker, BattleUnit** target, BattleUnitPart** part, BattleWeapon** weapon,
+                        u32* flags) {
+    if (sWays == 0 || sKoPhase || sWay != WAY_MISS || sSweepPhase != 3 || *attacker == NULL || (*attacker)->alliance != 0 ||
+        (*attacker)->currentKind == UNIT_MARIO || *target == NULL || *part == NULL || (*target)->alliance != 1 ||
+        ((*weapon)->special & SPECIAL_ALWAYS_HITS) || (*flags & DAMAGE_FLAG_ALWAYS_HIT)) {
+        return 0;
+    }
+    *r = 3;
+    return 1;
+}
+
+static void restInit(void) {
+    static const struct {
+        const char* name;
+        unsigned bits;
+    } kWays[] = {{"ok", 1u << WAY_OK},
+                 {"fail", 1u << WAY_FAIL},
+                 {"miss", 1u << WAY_MISS},
+                 {"counter", 1u << WAY_COUNTER},
+                 {"hurt", (1u << WAY_HURT1) | (1u << WAY_HURT2) | (1u << WAY_HURT3)},
+                 {"ally", 1u << WAY_ALLY},
+                 {"ko", WAYS_KO}};
+    const char* v = getenv("TTYD_MOVE_SWEEP_WAYS");
+    size_t i, n;
+    sRestShots = envInt("TTYD_MOVE_REST_SHOTS", 0);
+    for (; sSweep && v != NULL && *v; v += n + (v[n] == ',')) {
+        n = strcspn(v, ",");
+        for (i = 0; i < sizeof(kWays) / sizeof(kWays[0]); i++) {
+            if (strlen(kWays[i].name) == n && strncmp(kWays[i].name, v, n) == 0) {
+                sWays |= kWays[i].bits;
+            }
+        }
+    }
+    if (sWays != 0) {
+        sWays |= 1u << WAY_OK; /* (first: the row's length) */
+        portModHostAddHook(0, kSlot_BattlePreCheckDamage, (void*)restPreCheck);
+    }
+}
+
 /* each frame of a move: its own length, the acting unit's attack event from its start to its end ("[movesweep]
  * <move>: the move took N frames"; the timing rows, pm64ac_*: the enemies' turn after it is not counted) */
 static void sweepMoveLength(void) {
@@ -1048,12 +1641,19 @@ static void sweepMoveLength(void) {
             /* (the move's span in the clip's frames: the burst's "from frame N" counts the same way) */
             printf("[movesweep] %s: acts from vi %u\n", sSweepName, (unsigned)VIGetRetraceCount());
             fflush(stdout);
+            if (sKoPhase) {
+                restKoTarget(wp);
+            }
         }
     } else if (!evtCheckID(sSweepEvt)) {
         printf("[movesweep] %s: the move took %u frames (to vi %u)\n", sSweepName,
                (unsigned)(gp->retraceCount - sSweepEvtAt), (unsigned)VIGetRetraceCount());
         fflush(stdout);
         sSweepTook = 1;
+        sRestOver = gp->retraceCount;
+        if (sWays != 0 && !sKoPhase && sWay == WAY_OK && sSweepIndex < 16) {
+            sRestLen[sSweepIndex] = gp->retraceCount - sSweepEvtAt;
+        }
     }
 }
 static void sweepMoveOver(const char* how) {
@@ -1061,7 +1661,11 @@ static void sweepMoveOver(const char* how) {
         printf("[movesweep] %s: %s (%u frames)\n", sSweepName, how, (unsigned)(gp->retraceCount - sSweepUsedAt));
         fflush(stdout);
         sweepSoundsAfter();
-        sSweepIndex++;
+        if (sWays == 0) {
+            sSweepIndex++; /* (else once its user is compared: restCompared) */
+        } else if (!sRestPend) {
+            restCompared(_battleWorkPointer);
+        }
     }
     sSweepPhase = 0;
     sSweepWait = 0;
@@ -1076,6 +1680,8 @@ static void sweepCommandInit(BattleWork* wp) {
         sSweepKey = key;
         sSweepIndex = 0;
         sSweepDone = 0;
+        sWay = sKoPhase = sKoRounds = 0;
+        sRestUses = sRestBad = 0;
         printf("[movesweep] party %d rank %d\n", key / 4, rank);
         fflush(stdout);
     }
@@ -1087,6 +1693,30 @@ static void sweepCommandInit(BattleWork* wp) {
         return;
     }
     pouchSetFP(pouch->maximumFP);
+    if (sWays != 0) {
+        BattleUnit* self = sweepPartner(wp);
+        BattleUnit* mario = BattleGetMarioPtr(wp);
+        if (mario != NULL) {
+            mario->currentFp = mario->maxFp; /* (the fight's own count, the one a move is paid from) */
+        }
+        if (self != NULL && sKoPhase) {
+            self->badgesEquipped.SpikeShield = 1; /* (or a jump never fells the spiky one, and the fight goes on) */
+        }
+        if (self != NULL && wp->activeUnitId == self->unitId) {
+            if (sSweepKey != sRestKey) {
+                sRestKey = sSweepKey;
+                sRestHave = 0;
+                sRestMember = portMemberOfUnit(BattleTransPartyId((BattleUnitType)self->currentKind), self->kindParams);
+                snprintf(sRestWho, sizeof(sRestWho), "%s", portMemberName(sRestMember));
+            }
+            if (!sSweepDone) {
+                self->movesRemaining = 2; /* (it acts again: no foe's turn between) */
+            }
+            if (!sRestPend) {
+                restWaySet(wp);
+            }
+        }
+    }
     for (i = 0; i < BATTLE_UNIT_MAX; i++) {
         BattleUnit* u = wp->units[i];
         if (u == NULL || u->alliance == 2 || u->maxHp <= 0 || (sSweepWin && u->alliance == 1)) {
@@ -1122,11 +1752,25 @@ static void sweepCommandInput(BattleWork* wp, BattleUnit* unit) {
     }
     switch (sSweepPhase) {
         case 0: /* the act menu: the list opened, or the next row */
+            if (sWays != 0 && sRestPend) {
+                return; /* (the last use not compared yet) */
+            }
             if (cmd->state != 2 || ++sSweepWait < 20) {
                 return;
             }
+            if (sWays != 0 && !sRestHave) {
+                if (sSweepWait < 60) {
+                    return; /* (come to a rest first) */
+                }
+                restNoteAll(wp);
+                restShot("before");
+            }
             sSweepWait = 0;
             sSweepCount = portBtlcmdWeaponTable(wp, 6);
+            if (sKoPhase && restFoes(wp) == 1 && !sRestLast) {
+                sRestLast = 1;
+                sSweepIndex = 0;
+            }
             if (sSweepOnly != NULL) {
                 /* ($TTYD_MOVE_SWEEP_ONLY=Name,Name: only the rows of those names, as the menu shows them) */
                 while (sSweepIndex < sSweepCount) {
@@ -1139,6 +1783,23 @@ static void sweepCommandInput(BattleWork* wp, BattleUnit* unit) {
                     sSweepIndex++;
                 }
             }
+            if (sSweepIndex >= sSweepCount && (sWays & WAYS_KO)) {
+                sSweepIndex = 0; /* (round and round, until the fight is won) */
+                if (sKoPhase && ++sKoRounds > 4) {
+                    printf("[moverest] %s: the fight not won, its victory not seen\n", sRestWho);
+                    restListEnd();
+                    sSweepDone = 1;
+                    portVersusCpuEscape(wp, unit);
+                    return;
+                }
+                if (!sKoPhase) {
+                    sKoPhase = 1;
+                    sRestLast = 0;
+                    restWaySet(wp);
+                    sSweepIndex = sSweepCount > 1 ? 1 : 0;
+                }
+                return;
+            }
             if (sSweepIndex >= sSweepCount && sSweepWin) {
                 sSweepIndex = 0; /* (round again: the fight goes on until it is won) */
                 return;
@@ -1146,6 +1807,9 @@ static void sweepCommandInput(BattleWork* wp, BattleUnit* unit) {
             if (sSweepIndex >= sSweepCount) {
                 printf("[movesweep] rank %d: all %d moves used\n", sSweepKey % 4, sSweepCount);
                 fflush(stdout);
+                if (sWays != 0) {
+                    restListEnd();
+                }
                 sSweepDone = 1;
                 portVersusCpuEscape(wp, unit);
                 return;
@@ -1158,7 +1822,11 @@ static void sweepCommandInput(BattleWork* wp, BattleUnit* unit) {
                 printf("[movesweep] %s: not usable now (reason %d), passed\n", sSweepName,
                        (int)cmd->weapon[sSweepIndex].disableReason);
                 fflush(stdout);
-                sSweepIndex++;
+                if (sWays == 0) {
+                    sSweepIndex++;
+                } else {
+                    restCompared(wp); /* (this way of it: confused, nobody of the other side to aim at) */
+                }
                 return;
             }
             BattleCommandDisplay_ActMenuEnd(wp);
@@ -1192,6 +1860,14 @@ static void sweepCommandInput(BattleWork* wp, BattleUnit* unit) {
             if (cmd->state == 7 && sSweepWait % 8 == 0) {
                 sSweepPad = PAD_BUTTON_A; /* (the first A not taken) */
             }
+            if (sWays != 0 && sWay == WAY_ALLY && !sKoPhase && cmd->state == 7 && sSweepWait > 40) {
+                /* (nobody of the other side to aim at: a confused partner never picks it) */
+                unit->tokenFlags &= ~TOKEN_FLAG_CONFUSED_ACTION;
+                sSweepWait = 0;
+                sWay = WAY_OK;
+                sRestSkipAlly = 1;
+                return;
+            }
             if (sSweepWait > 900) {
                 printf("[movesweep] %s: STUCK (no targets, menu state %d)\n", sSweepName, (int)cmd->state);
                 fflush(stdout);
@@ -1206,6 +1882,9 @@ static void sweepCommandInput(BattleWork* wp, BattleUnit* unit) {
                 sSweepEvt = 0;
                 sSweepTook = 0;
                 sweepSoundsBefore();
+                if (sWays != 0) {
+                    restMoveStarts(wp);
+                }
                 sSweepPad = PAD_BUTTON_A;
                 sSweepPhase = 3;
             }
@@ -1532,7 +2211,7 @@ static void handsCommand(BattleWork* wp, BattleUnit* unit, int items) {
         }
         case 21: { /* Tactics: only its rows (the table keeps an earlier battle's rows past its count) */
             BattleCursor* list = handsListCursor(cmd, 5, mario);
-            for (i = 0; sHandPlan.type == 5 && i < list->count && i < 7; i++) {
+            for (i = 0; sHandPlan.type == 5 && i < list->count && i < (int)(sizeof(cmd->operation) / sizeof(cmd->operation[0])); i++) {
                 if (cmd->operation[i].type == sHandPlan.operation) {
                     want = i;
                     break;
@@ -1546,6 +2225,14 @@ static void handsCommand(BattleWork* wp, BattleUnit* unit, int items) {
                 if (cmd->party[i].kind == sHandPlan.partyKind) {
                     want = i;
                     break;
+                }
+            }
+            /* (the linked games' partners on: a place's rows carry their look (PM64_BTL_KIND), and the plan's plain
+               kind matched none of them, B back each time: "another partner: not taken in 900 frames", rows
+               pfull_story_19_hooktail_pm64, 28, 47; the first row that can come out on that place) */
+            for (i = 0; want < 0 && i < cmd->cursor[10].count && i < (int)(sizeof(cmd->party) / sizeof(cmd->party[0])); i++) {
+                if (cmd->party[i].enabled && PM64_BTL_KIND_OF(cmd->party[i].kind) == PM64_BTL_KIND_OF(sHandPlan.partyKind)) {
+                    want = i;
                 }
             }
             handsListTo(&cmd->cursor[10], want, 26);
@@ -1631,7 +2318,29 @@ static int commandInitPre(BattleWork** wp) {
             sNoHarm = hp < sFoeHpLast ? 0 : sNoHarm + 1;
             sFoeHpLast = hp;
         }
-        if (sTurns == sMaxTurns + 1) {
+        if (sTurns == sMaxTurns + 1 && gPortRandoWalk != NULL && gPortRandoWalk->on() &&
+            !((*wp)->fbatInfo != NULL && (*wp)->fbatInfo->setup != NULL &&
+              ((*wp)->fbatInfo->setup->battleFlags & NPC_BATTLE_NO_ESCAPE))) {
+            /* (a randomizer's walk, a fight he may leave: left, and the walk goes on. Mario alone against Yuxes hits a
+               new Mini-Yux every turn: 60 turns and exit 6, rel071n_fd02's randofull_pc_default in mri_20) */
+            char what[200];
+            size_t n = 0;
+            int i;
+            what[0] = '\0';
+            for (i = 0; i < BATTLE_UNIT_MAX && n < sizeof(what); i++) {
+                const BattleUnit* u = (*wp)->units[i];
+                if (u == NULL || u->currentKind == UNIT_SYSTEM || u->currentHp <= 0) continue;
+                n += (size_t)snprintf(what + n, sizeof(what) - n, "%s%s kind %d hp %d/%d", n ? ", " : "",
+                                      u->alliance == 0 ? "ours" : "foe", (int)u->currentKind, (int)u->currentHp,
+                                      (int)u->maxHp);
+            }
+            printf("[rwalk] FIGHT LEFT after %d commands in %s, story %d: %s; boots %d, hammer %d, FP %d, partner %d\n",
+                   sMaxTurns, gp->currentMapName, (int)swByteGet(GSW_STORY_PROGRESS), what,
+                   (int)pouchGetPtr()->jumpLevel, (int)pouchGetPtr()->hammerLevel, (int)pouchGetPtr()->currentFP,
+                   (int)marioGetPartyId());
+            gPortRandoWalk->note("fight_left", what, "");
+            fflush(stdout);
+        } else if (sTurns == sMaxTurns + 1) {
             printf("[story] STUCK: battle over %d turns (story %d, map '%s'); running away\n", sMaxTurns,
                    (int)swByteGet(GSW_STORY_PROGRESS), gp->currentMapName);
             dumpEvents();
@@ -1656,7 +2365,7 @@ static int planRun(const BattleWork* wp) {
         (wp->fbatInfo->setup->battleFlags & NPC_BATTLE_NO_ESCAPE)) {
         return 0; /* (a boss: the turn cap still says when it never ends) */
     }
-    if (sRunFrom > 0) {
+    if (sRunFrom > 0 && !sFightAll) {
         return sTurns >= sRunFrom;
     }
     if (sNoHarm >= NO_HARM_COMMANDS && portVersusCpuAutoHarmless() >= NO_HARM_COMMANDS) {
@@ -1762,7 +2471,7 @@ static int commandInputPre(s32* r, void** work) {
             /* ($TTYD_HANDS_HEAL: someone low: a healing item from the bag, or Sweet Treat / Sweet Feast, first) */
             const int low = handsHealLow(wp);
             portVersusCpuAutoHeal(low);
-            handsCommand(wp, unit, items || low); /* (the plan entered press by press, above) */
+            handsCommand(wp, unit, items || low || portVersusCpuAutoBigFight(wp)); /* (the plan entered press by press, above) */
             portVersusCpuAutoHeal(0);
         } else {
             portVersusCpuCommandAuto(wp, unit, items); /* (once it has chosen, the menu's own last step makes the attack) */
@@ -1872,6 +2581,18 @@ static int choiceFor(const char* tag, const char* before, int num, int* listed) 
     return fallback < 0 ? num + fallback : fallback;
 }
 
+/* the controller the battle's menus read now: a co-op partner's turn its player's (second_player_pc.c's route),
+   else the first. In an online shared battle each game's own player is its first controller whatever their place
+   (ac_cue_pc.c's localPort): a guest's partner turn read there, and the move sweep's presses on controller 2 never
+   reached its list (online_guest_battle_mash: "STUCK (no targets, menu state 7)") */
+static int menuPad(void) {
+    const int seat = seqGetSeq() == SEQ_BATTLE ? portSecondPlayerMessagePad() : 0;
+    if (portStateSyncSharedBattle()) {
+        return 0;
+    }
+    return seat > 0 && seat < PAD_MAX_CONTROLLERS ? seat : 0;
+}
+
 void portStoryTestPad(PADStatus* pads) {
     static u32 n;
     static char before[48]; /* the last message's tag, for the choice that follows it */
@@ -1895,8 +2616,7 @@ void portStoryTestPad(PADStatus* pads) {
          * battle_pad.c's BTL_PAD_STICK_* directions) */
         /* (on the controller the menu reads: with a second player seated, co-op's partner's turn is that
          * player's controller, second_player_pc.c's route; else the first) */
-        const int seat = seqGetSeq() == SEQ_BATTLE ? portSecondPlayerMessagePad() : 0;
-        const int p = seat > 0 && seat < PAD_MAX_CONTROLLERS ? seat : 0;
+        const int p = menuPad();
         pads[p].err = PAD_ERR_NONE;
         pads[p].button |= (u16)sHandPad;
         pads[p].stickX = sHandStickX;
@@ -1931,14 +2651,17 @@ void portStoryTestPad(PADStatus* pads) {
     }
     if (sSweepPad != 0) {
         /* (the move sweep's press in the battle menu; up and down as the stick, which the battle's lists
-         * read: battle_pad.c's BTL_PAD_STICK_UP/DOWN) */
-        pads[0].err = PAD_ERR_NONE;
+         * read: battle_pad.c's BTL_PAD_STICK_UP/DOWN). On the controller that plays the turn: a partner's turn
+         * player 3's in Brothers mode (or player 2's in co-op) reads theirs in player 1's stead, and the sweep's
+         * presses on controller 1 never reached the list ("STUCK (no targets, menu state 7)") */
+        PADStatus* const at = &pads[menuPad()];
+        at->err = PAD_ERR_NONE;
         if (sSweepPad & PAD_BUTTON_DOWN) {
-            pads[0].stickY = -100;
+            at->stickY = -100;
         } else if (sSweepPad & PAD_BUTTON_UP) {
-            pads[0].stickY = 100;
+            at->stickY = 100;
         } else {
-            pads[0].button |= (u16)sSweepPad;
+            at->button |= (u16)sSweepPad;
         }
         sSweepPad = 0;
         return;
@@ -2151,6 +2874,9 @@ void portStoryTestPad(PADStatus* pads) {
         if (end != 0x7000013 && end != 0x7000014) {
             lvupSeen = 0;
         }
+        if (portBountyFrames() > 0) {
+            return; /* (a bounty's coins fall: nothing waits for A, and it would end them: a player's skip) */
+        }
         if ((end != 0 || BattleBreakSlotGetPtr()->phase == 3) && n % 30 < 2) {
             /* (also BINGO!'s reels, which spin until A stops each one: the battle waited on them for ever,
              * in Grodus's fight after a Stylish-filled card) */
@@ -2285,6 +3011,7 @@ void portStoryTestInit(void) {
     sSweepOnly = getenv("TTYD_MOVE_SWEEP_ONLY");
     sSweepWin = getenv("TTYD_MOVE_SWEEP_WIN") != NULL;
     sSweepPartnerFirst = envInt("TTYD_MOVE_SWEEP_PARTNER_FIRST", 0);
+    restInit();
     if (sHands) {
         sAutoBattle = 1; /* (the auto-battle's watch: its turn cap, lessons, the battle's end; the choice is entered
                             by the hands: handsCommand) */

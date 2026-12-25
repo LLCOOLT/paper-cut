@@ -4,6 +4,7 @@
  * one she cooks from a single ingredient this file can buy or find by now (Rogueport's own shop's from the start;
  * the Golden Leaf's tea after chapter 2, the Ultra Shroom's steak once Fahr Outpost is reached), the same all day.
  * The day brought and the orders done are the file's own words (PORT_SJ_ZESS_*). */
+#include "port/open_world.h"
 #include "port/side_jobs.h"
 #include "side_jobs_int.h"
 #include "port/achievements.h"
@@ -59,11 +60,10 @@ static int rankOf(int done) {
 
 /* today's dish (the same all day on this file) and how many of it (two from the tenth order) */
 static int today(int* count) {
-    const int story = swByteGet(0);
     int pool[DISHES], n = 0, i;
     unsigned h = (unsigned)sjDay() * 2654435761u;
     for (i = 0; i < DISHES; i++) {
-        if (story >= kDishes[i].story) {
+        if (portStoryReached(kDishes[i].story)) {
             pool[n++] = i;
         }
     }

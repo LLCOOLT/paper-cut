@@ -133,7 +133,9 @@ int portBadgeStallOn(void);
 void portBadgeStallRequest(void);
 int portBadgeStallPoll(void);
 int portBadgeStallOpen(void);
-/* tests: a row of the page by its English label, its middle in game units (flows_pc.c's "prow:NAME") */
+/* tests: a place of the page by its English name, its middle in game units (flows_pc.c's "prow:NAME"): Combine,
+ * Split back (the card's key), "tab Combine", "tab Split back", Pay with, First badge, Second badge (the card's
+ * picks), listN (the list's Nth row in view, from 1) */
 int portBadgeBuilderRowAt(const char* want, float* gx, float* gy);
 /* a combined badge's picture (GX RGBA8), or NULL: the game's own of its first badge (luigi_faces_aurora.c) */
 const void* portBadgeComboIcon(unsigned iconId, int* w, int* h);

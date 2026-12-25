@@ -20,12 +20,18 @@
  *     tosses can't target him) or side-stepping (jumps can't). His moves: a dashing punch and a flying dropkick (6,
  *     the kick takes 1 FP too); below three quarters of his HP he may charge (9 after one, 12 after two) and every
  *     third turn throws a five-kick combo (3 each).
- *   - At half his HP or less he takes a guard stance that blocks every hit, powers up, then throws a five-kick fury
- *     (20 each).
- *   - Superguarding any of his hits breaks the stance: for the party's next turn his Defence is 0, his elements no
- *     longer resist, and anything can target him. So in the second half, Superguarding is the only way to win.
+ *   - At half his HP or less he takes a guard stance that blocks every hit and powers up: once before a single
+ *     strong blow (20), or three times in a row before the five-kick fury (20 each).
+ *   - Superguarding any of his hits, a combo's middle ones too, knocks him off balance at once: the move ends there,
+ *     and for the party's next turn his Defence is 0, his elements no longer resist, and anything can target him. So
+ *     in the second half, Superguarding is the only way to win.
+ *     With the challenge "Guarding" refusing Superguards too, the blow that spends his power-ups leaves him off
+ *     balance instead (nothing else could ever reach him).
+ *   - Each kick of a combo has a wind-up of its own (he hops back, crouches, flies in): over half a second apart, so
+ *     each can be guarded by itself.
  * Won: his prize the first time (a badge for beside the Champ's Belt, and achievement 282); rematches any time. */
 #include "port/b2_adventure.h"
+#include "port/gameplus.h"
 #include "port/side_jobs.h"
 #include "side_jobs_int.h"
 #include "port/achievements.h"
@@ -63,6 +69,7 @@
 #include "mario/mario.h"
 #include "mario/mario_pouch.h"
 #include "mario/mariost.h"
+#include <dolphin/vi.h>
 #include "system.h"
 
 #include <stdio.h>
@@ -135,10 +142,11 @@ static void letters(void) {
 
 /* --- his battle unit -------------------------------------------------------------------------------------------- */
 
-/* his unit work: the turn, the stance, the turns open, the charge, powered up, the second half begun */
+/* his unit work: the turn, the stance, the turns open, the charge, the power-ups in a row, the second half begun */
 enum { UW_TURN = 0, UW_STANCE = 1, UW_OPEN = 2, UW_CHARGE = 3, UW_POWER = 4, UW_HALF = 5, UW_COUNT = 6 };
 enum { STANCE_HOP = 0, STANCE_SIDE = 1, STANCE_GUARD = 2, STANCE_OPEN = 3 };
-enum { ACT_PUNCH = 0, ACT_KICK = 1, ACT_CHARGE = 2, ACT_COMBO = 3, ACT_POWER = 4, ACT_FURY = 5 };
+enum { ACT_PUNCH = 0, ACT_KICK = 1, ACT_CHARGE = 2, ACT_COMBO = 3, ACT_POWER = 4, ACT_FURY = 5, ACT_STRONG = 6 };
+#define FURY_POWER 3 /* the power-ups in a row before the fury */
 
 static BattleUnitDefense sDefence = {{6, 6, 6, 6, 6}};
 static BattleUnitDefense sDefenceOpen = {{0, 0, 0, 0, 0}};
@@ -188,7 +196,8 @@ static BattleUnitKindPart sParts[] = {
         .stageEffectRates = {0, 0, 0, 100, 0, 0, 0, 0, 0, 0, 0, 0},                                                    \
     }
 
-/* the punch and the dropkick (1 FP too) at no charge, one and two; the five-kick combo and the fury */
+/* the punch and the dropkick (1 FP too) at no charge, one and two; the five-kick combo; the fury's kicks
+   and the strong blow */
 static BattleWeapon sPunch[3] = {HIT(6, 0, NULL), HIT(9, 0, NULL), HIT(12, 0, NULL)};
 static BattleWeapon sKick[3] = {HIT(6, 1, weaponGetFPPowerDefault), HIT(9, 1, weaponGetFPPowerDefault),
                                 HIT(12, 1, weaponGetFPPowerDefault)};
@@ -209,6 +218,18 @@ static int testOpen(void) {
         sOpen = v != NULL && atoi(v) != 0;
     }
     return sOpen;
+}
+
+/* $TTYD_PRINCE_MUSH_FURY (tests): 1 in the second half always the fury, never the single blow; 2 so from his first
+   turn on */
+static int testFury(void) {
+    static int sRead, sFuryOnly;
+    if (!sRead) {
+        const char* v = getenv("TTYD_PRINCE_MUSH_FURY");
+        sRead = 1;
+        sFuryOnly = v != NULL ? atoi(v) : 0;
+    }
+    return sFuryOnly;
 }
 
 static int stanceOf(const BattleUnit* u) {
@@ -266,14 +287,20 @@ USER_FUNC(evt_mu_turn) {
     if (u->work[UW_OPEN] > 0) {
         u->work[UW_OPEN]--;
     }
-    if (u->currentHp * 2 <= u->maxHp) {
+    if (u->currentHp * 2 <= u->maxHp || testFury() == 2) {
         if (!u->work[UW_HALF]) {
             u->work[UW_HALF] = 1;
             printf("[prince mush] his guard stance: Superguard to break it\n");
             fflush(stdout);
         }
         u->work[UW_STANCE] = STANCE_GUARD;
-        act = u->work[UW_POWER] ? ACT_FURY : ACT_POWER;
+        if (u->work[UW_POWER] >= FURY_POWER) {
+            act = ACT_FURY;
+        } else if (u->work[UW_POWER] == 1 && !testFury() && irand(2) == 0) {
+            act = ACT_STRONG;
+        } else {
+            act = ACT_POWER;
+        }
     } else {
         const int below = u->currentHp * 4 < u->maxHp * 3;
         u->work[UW_STANCE] = u->work[UW_STANCE] == STANCE_HOP ? STANCE_SIDE : STANCE_HOP;
@@ -291,30 +318,62 @@ USER_FUNC(evt_mu_turn) {
     return EVT_RETURN_DONE;
 }
 
-/* after a move: Superguarded, the stance breaks for the party's next turn. out: 1 broken */
+#define RES_SUPERGUARDED 21 /* BattleCheckDamage's: Superguarded, no counter */
+
+/* after each hit. in: its result (btlevtcmd_CheckDamage's), its number (from 1); out: 1 Superguarded: the stance
+   breaks at once, for the party's next turn. (Not by the unit's superguardedCount: that counts every hit that lands
+   too, so any hit taken once broke his stance) */
 USER_FUNC(evt_mu_after) {
     BattleUnit* u = self(event);
     (void)isFirstCall;
-    evtSetValue(event, event->args[0], 0);
-    if (u == NULL || u->superguardedCount <= 0) {
+    if (u == NULL || evtGetValue(event, event->args[0]) != RES_SUPERGUARDED) {
+        evtSetValue(event, event->args[2], 0);
         return EVT_RETURN_DONE;
     }
+    printf("[prince mush] superguarded at hit %d: his stance broken\n", (int)evtGetValue(event, event->args[1]));
+    fflush(stdout);
     u->work[UW_OPEN] = 1;
     applyStance(u);
-    evtSetValue(event, event->args[0], 1);
-    printf("[prince mush] superguarded: his stance broken (%d)\n", (int)u->superguardedCount);
-    fflush(stdout);
+    evtSetValue(event, event->args[2], 1);
     return EVT_RETURN_DONE;
 }
 
-/* in: the charge (0..2), 1 powered up (0 spent) */
+#define NO_SUPERGUARDS 2 /* the challenge "challenge_guard" from here on: a Superguard is refused as well */
+
+/* in: the charge (0..2), 1 a power-up more (0 all spent) */
 USER_FUNC(evt_mu_charge) {
     BattleUnit* u = self(event);
     (void)isFirstCall;
     if (u != NULL) {
+        const int had = (int)u->work[UW_POWER];
         u->work[UW_CHARGE] = evtGetValue(event, event->args[0]);
-        u->work[UW_POWER] = evtGetValue(event, event->args[1]);
+        u->work[UW_POWER] = evtGetValue(event, event->args[1]) != 0 ? u->work[UW_POWER] + 1 : 0;
+        if (u->work[UW_POWER] > 0) {
+            printf("[prince mush] powered up %d\n", (int)u->work[UW_POWER]);
+            fflush(stdout);
+        } else if (had > 0 && portChallenge("challenge_guard") >= NO_SUPERGUARDS) {
+            printf("[prince mush] no Superguards by the challenge: off balance after his power-ups\n");
+            fflush(stdout);
+            u->work[UW_OPEN] = 1;
+            applyStance(u);
+        }
     }
+    return EVT_RETURN_DONE;
+}
+
+/* in: the hit about to be judged (from 0), the move's hits: said in the log, with the frames since the last one */
+USER_FUNC(evt_mu_hit) {
+    static u32 sLast;
+    const u32 now = VIGetRetraceCount();
+    const int n = evtGetValue(event, event->args[0]);
+    (void)isFirstCall;
+    printf("[prince mush] hit %d of %d", n + 1, (int)evtGetValue(event, event->args[1]));
+    if (n > 0) {
+        printf(", %u frames after the last", (unsigned)(now - sLast));
+    }
+    printf("\n");
+    fflush(stdout);
+    sLast = now;
     return EVT_RETURN_DONE;
 }
 
@@ -362,8 +421,8 @@ EVT_END()
 /* a hop in place (a stance taken) */
 static EVT_BEGIN(mush_hop)
     CALL(btlevtcmd_JumpSetting, BTL_UNIT_SELF, 20, FLOAT(0.0f), FLOAT(0.7f))
-    CALL(btlevtcmd_GetHomePos, BTL_UNIT_SELF, LW(0), LW(1), LW(2))
-    CALL(btlevtcmd_JumpPosition, BTL_UNIT_SELF, LW(0), LW(1), LW(2), 16, -1)
+    CALL(btlevtcmd_GetHomePos, BTL_UNIT_SELF, LW(11), LW(12), LW(13))
+    CALL(btlevtcmd_JumpPosition, BTL_UNIT_SELF, LW(11), LW(12), LW(13), 16, -1)
     CALL(btlevtcmd_snd_se, BTL_UNIT_SELF, STRING("SFX_FLD_NPC_LANDING1"), EVT_NULLPTR, 0, EVT_NULLPTR)
     RETURN
 EVT_END()
@@ -388,7 +447,26 @@ static EVT_BEGIN(mush_charge)
     RETURN
 EVT_END()
 
-/* a rush at LW(3), LW(4): LW(10) hits of the weapon in LW(9), each its own guard */
+/* a combo's kick: he hops back off LW(3), crouches, then flies in and lands on it as the kick is judged (the guard
+   cue and the haptics read it as any enemy's jump). LW(8) used */
+static EVT_BEGIN(mush_kick_in)
+    CALL(btlevtcmd_AnimeChangePose, BTL_UNIT_SELF, 1, STRING("S_1"))
+    CALL(btlevtcmd_GetPos, BTL_UNIT_SELF, LW(0), LW(8), LW(2))
+    CALL(btlevtcmd_GetPos, LW(3), LW(0), LW(1), LW(2))
+    CALL(btlevtcmd_FaceDirectionAdd, LW(3), LW(0), 70)
+    CALL(btlevtcmd_JumpSetting, BTL_UNIT_SELF, 10, FLOAT(0.0f), FLOAT(0.7f))
+    CALL(btlevtcmd_JumpPosition, BTL_UNIT_SELF, LW(0), LW(8), LW(2), 12, -1)
+    WAIT_FRAMES(8)
+    CALL(btlevtcmd_AnimeChangePose, BTL_UNIT_SELF, 1, STRING("W_1"))
+    CALL(btlevtcmd_GetPos, LW(3), LW(0), LW(1), LW(2))
+    CALL(btlevtcmd_FaceDirectionAdd, LW(3), LW(0), 20)
+    CALL(btlevtcmd_JumpSetting, BTL_UNIT_SELF, 10, FLOAT(0.0f), FLOAT(0.7f))
+    CALL(btlevtcmd_JumpPosition, BTL_UNIT_SELF, LW(0), LW(8), LW(2), 14, -1)
+    RETURN
+EVT_END()
+
+/* a rush at LW(3), LW(4): LW(10) hits of the weapon in LW(9), each its own guard; a Superguard knocks him off balance
+   and ends it */
 static EVT_BEGIN(mush_strike)
     CALL(evt_btl_camera_set_mode, 0, 8)
     CALL(evt_btl_camera_set_homing_unit, 0, BTL_UNIT_SELF, LW(3))
@@ -403,11 +481,19 @@ static EVT_BEGIN(mush_strike)
     CALL(btlevtcmd_ChangeFaceDirection, BTL_UNIT_SELF, LW(15))
     CALL(btlevtcmd_AnimeChangePose, BTL_UNIT_SELF, 1, STRING("R_1"))
     CALL(btlevtcmd_GetHitPos, LW(3), LW(4), LW(0), LW(1), LW(2))
-    CALL(btlevtcmd_FaceDirectionAdd, LW(3), LW(0), 30)
+    CALL(btlevtcmd_FaceDirectionAdd, LW(3), LW(0), 20)
     CALL(btlevtcmd_SetMoveSpeed, BTL_UNIT_SELF, FLOAT(10.0f))
     CALL(btlevtcmd_MovePosition, BTL_UNIT_SELF, LW(0), 0, LW(2), 0, -1, 1)
     SET_VALUE(LW(6), 0)
     LABEL(10)
+    IF_INT_GREATER(LW(10), 1)
+        CALL_CHILD(mush_kick_in)
+    ELSE
+        CALL(btlevtcmd_AnimeChangePose, BTL_UNIT_SELF, 1, STRING("W_1"))
+        CALL(btlevtcmd_JumpSetting, BTL_UNIT_SELF, 10, FLOAT(0.0f), FLOAT(0.7f))
+        CALL(btlevtcmd_GetPos, BTL_UNIT_SELF, LW(0), LW(1), LW(2))
+        CALL(btlevtcmd_JumpPosition, BTL_UNIT_SELF, LW(0), LW(1), LW(2), 8, -1)
+    END_IF
     CALL(btlevtcmd_PreCheckDamage, BTL_UNIT_SELF, LW(3), LW(4), LW(9), DAMAGE_FLAG_LAST_HIT, LW(5))
     IF_INT_EQUAL(LW(5), 3)
         CALL(btlevtcmd_StartAvoid, LW(3), 38)
@@ -424,18 +510,26 @@ static EVT_BEGIN(mush_strike)
     IF_INT_NOT_EQUAL(LW(5), 1)
         GOTO(90)
     END_IF
-    CALL(btlevtcmd_AnimeChangePose, BTL_UNIT_SELF, 1, STRING("W_1"))
-    CALL(btlevtcmd_JumpSetting, BTL_UNIT_SELF, 10, FLOAT(0.0f), FLOAT(0.7f))
-    CALL(btlevtcmd_GetPos, BTL_UNIT_SELF, LW(0), LW(1), LW(2))
-    CALL(btlevtcmd_JumpPosition, BTL_UNIT_SELF, LW(0), LW(1), LW(2), 8, -1)
     CALL(evt_btl_camera_shake_h, 0, 2, 1, 10, 0)
     CALL(btlevtcmd_snd_se, BTL_UNIT_SELF, STRING("SFX_ENM_KURI_ATTACK1"), EVT_NULLPTR, 0, EVT_NULLPTR)
+    CALL(evt_mu_hit, LW(6), LW(10))
     CALL(btlevtcmd_ResultACDefence, LW(3), LW(9))
     CALL(btlevtcmd_CheckDamage, BTL_UNIT_SELF, LW(3), LW(4), LW(9), DAMAGE_FLAG_LAST_HIT, LW(5))
     ADD(LW(6), 1)
-    IF_INT_LESS(LW(6), LW(10))
-        WAIT_FRAMES(10)
-        GOTO(10)
+    CALL(evt_mu_after, LW(5), LW(6), LW(0))
+    IF_INT_EQUAL(LW(0), 1)
+        /* (Superguarded: off balance where he stands, the rest of the move gone) */
+        CALL(btlevtcmd_AnimeChangePose, BTL_UNIT_SELF, 1, STRING("Z_1"))
+        CALL(btlevtcmd_snd_se, BTL_UNIT_SELF, STRING("SFX_BTL_DAMAGED_PLIABLE1"), EVT_NULLPTR, 0, EVT_NULLPTR)
+        CALL(evt_btl_camera_shake_h, 0, 3, 0, 20, 0)
+        WAIT_FRAMES(40)
+        GOTO(90)
+    END_IF
+    CALL(btlevtcmd_GetHp, LW(3), LW(0))
+    IF_INT_GREATER(LW(0), 0)
+        IF_INT_LESS(LW(6), LW(10))
+            GOTO(10)
+        END_IF
     END_IF
     LABEL(90)
     WAIT_MS(300)
@@ -447,7 +541,7 @@ static EVT_BEGIN(mush_strike)
     RETURN
 EVT_END()
 
-/* his turn: the stance, then the move; a Superguard breaks the stance */
+/* his turn: the stance, then the move */
 static EVT_BEGIN(mush_attack)
     CALL(evt_mu_turn, LW(7), LW(1))
     CALL(btlevtcmd_CheckToken, BTL_UNIT_SELF, TOKEN_FLAG_CONFUSED_ACTION, LW(0))
@@ -492,6 +586,9 @@ static EVT_BEGIN(mush_attack)
         SET_VALUE(LW(9), PTR(&sFury))
         SET_VALUE(LW(10), 5)
     END_IF
+    IF_INT_EQUAL(LW(7), ACT_STRONG)
+        SET_VALUE(LW(9), PTR(&sFury))
+    END_IF
     CALL(btlevtcmd_check_battleflag, LW(0), 2)
     IF_INT_NOT_EQUAL(LW(0), 0)
         CALL(btlevtcmd_GetFirstAttackTarget, LW(3), LW(4))
@@ -508,16 +605,10 @@ static EVT_BEGIN(mush_attack)
         END_IF
         GOTO(99)
     END_IF
-    CALL_CHILD(mush_strike)
-    /* (the charge or the power spent by the blow) */
+    /* (the charge or the power spent by the blow; before it: Payback, spikes or Return Postage end this script in the
+       middle of the strike, and he threw the fury again every turn) */
     CALL(evt_mu_charge, 0, 0)
-    CALL(evt_mu_after, LW(0))
-    IF_INT_EQUAL(LW(0), 1)
-        CALL(btlevtcmd_AnimeChangePose, BTL_UNIT_SELF, 1, STRING("Z_1"))
-        CALL(btlevtcmd_snd_se, BTL_UNIT_SELF, STRING("SFX_BTL_DAMAGED_PLIABLE1"), EVT_NULLPTR, 0, EVT_NULLPTR)
-        CALL(evt_btl_camera_shake_h, 0, 3, 0, 20, 0)
-        WAIT_FRAMES(40)
-    END_IF
+    CALL_CHILD(mush_strike)
     LABEL(99)
     CALL(btlevtcmd_ResetFaceDirection, BTL_UNIT_SELF)
     CALL(btlevtcmd_StartWaitEvent, BTL_UNIT_SELF)
@@ -595,6 +686,7 @@ int portPrinceMushSetup(struct NpcSetupBattleInfo* info, int* rule, int* param, 
     tattle->tattleBtlTag = "pc_hlp_mush";
     tattle->modelName = MUSH_MODEL;
     tattle->poseName = "S_1";
+    tattle->locationTag = "menu_monosiri_tou"; /* (Glitzville: the unused type's own said Petal Meadows on his card) */
     memset(&sUnit, 0, sizeof(sUnit));
     sUnit.unitKindParams = &sMushKind;
     sUnit.alliance = 1;

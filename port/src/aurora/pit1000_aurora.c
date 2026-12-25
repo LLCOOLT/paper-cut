@@ -32,6 +32,7 @@
 #include "port/platform.h"
 #include "port/playbill.h"
 #include "port/playmodes.h"
+#include "port/mode_holds.h"
 #include "port/pm64.h"
 #include "port/replay.h"
 #include "port/settings.h"
@@ -50,6 +51,7 @@
 #include "mario/mario.h"
 #include "mario/mario_party.h"
 #include "mario/mario_pouch.h"
+#include "port/members.h"
 #include "mario/mariost.h"
 #include "party.h"
 #include "pmario_sound.h"
@@ -249,7 +251,6 @@ static Uint64 sStartedAt;
 static unsigned long long sMsBefore;
 static PouchData sSavedPouch;
 static int sPouchSaved, sSavedParty;
-static unsigned char sFileWorn[8];
 static char sReturnMap[16];
 static Vec sReturnPos;
 static int sReturnAsked;
@@ -264,7 +265,7 @@ static int sLostOver;  /* __atomic: the run was lost and its Game Over is still 
 static int sCardFloor; /* the floor whose card was shown (a floor fled and fought again shows none) */
 static int sTestStart; /* tests: $TTYD_PIT1000_TEST's floor */
 static unsigned sTestSeed;
-static int sTestLeaveOn;
+static int sTestLeaveOn, sTestHold;
 static int* sSetSeed;
 
 int portPit1000Active(void) {
@@ -387,6 +388,7 @@ static void goToFloor(int floor) {
 
 static void keepRun(int next) {
     Pit1000Save* s;
+    PortLentKeep k;
     if (sBoard) {
         return; /* (a leaderboard's run is one sitting: never kept to continue) */
     }
@@ -404,7 +406,8 @@ static void keepRun(int next) {
     s->ms = portPit1000Elapsed();
     portPm64WornGet(s->worn);
     s->pouch = *pouchGetPtr();
-    if (!pit1000SaveWrite(s)) {
+    portMembersLentKeep(&k); /* (every friend's own rank and HP, put away or worn) */
+    if (!pit1000SaveWrite(s, &k)) {
         printf("[pit1000] the run couldn't be kept\n");
     } else {
         __atomic_store_n(&sKeptFloor, next, __ATOMIC_SEQ_CST);
@@ -417,10 +420,10 @@ static void keepRun(int next) {
 
 /* the file's pouch, partner out and Paper Mario 64 partners kept; the run plays on a copy */
 static void lend(void) {
+    portMembersLend("the Pit of 1000", PORT_LEND_OWN);
     sSavedPouch = *pouchGetPtr();
     sPouchSaved = 1;
     sSavedParty = marioGetParty(); /* (the partner, 1-7, 0 none; marioGetPartyId is a party slot) */
-    portPm64WornGet(sFileWorn);
     portPm64JoinHold(1); /* (a partner the run's pick brings isn't a join of the story's) */
 }
 
@@ -443,7 +446,7 @@ static unsigned newSeed(void) {
 /* a run kept to continue, given up for a new one: its history line */
 static void giveUpKept(void) {
     Pit1000Save* s = (Pit1000Save*)calloc(1, sizeof(Pit1000Save));
-    if (s != NULL && pit1000SaveRead(s)) {
+    if (s != NULL && pit1000SaveRead(s, NULL)) {
         PortPit1000Run r;
         memset(&r, 0, sizeof(r));
         r.day = portLocalDay(); /* (the player's date, for the history: rogue_aurora.c's endRun) */
@@ -489,8 +492,9 @@ static void startNow(int board) {
 
 static void continueNow(void) {
     Pit1000Save* s = (Pit1000Save*)calloc(1, sizeof(Pit1000Save));
+    PortLentKeep k;
     int i;
-    if (s == NULL || !pit1000SaveRead(s)) {
+    if (s == NULL || !pit1000SaveRead(s, &k)) {
         free(s);
         return;
     }
@@ -501,7 +505,7 @@ static void continueNow(void) {
     sMsBefore = s->ms;
     lend();
     *pouchGetPtr() = s->pouch;
-    portPm64WornSet(s->worn);
+    portMembersLentWear(s->worn, &k); /* (each friend has the run's rank and HP, not the file's) */
     if (marioGetParty() <= 0 || marioGetParty() > 7 || !partyChkJoin((PartyId)marioGetParty())) {
         marioPartyKill();
         for (i = 1; i <= 7; i++) {
@@ -525,9 +529,9 @@ static void restore(int goHome) {
     rogueDraftClose();
     if (sPouchSaved) {
         *pouchGetPtr() = sSavedPouch;
+        portMembersReturn("the Pit of 1000");
         portStatusWinSnap(); /* (the file's pouch shown as it is, never counted down from the mode's and blinked) */
         sPouchSaved = 0;
-        portPm64WornSet(sFileWorn);
         printf("[pit1000] the file's pouch back: level %d, HP %d/%d\n", pouchGetPtr()->level,
                pouchGetPtr()->currentHP, pouchGetPtr()->maximumHP);
         fflush(stdout);
@@ -718,7 +722,11 @@ USER_FUNC(evt_pit1000_card) {
 
 /* out: -1 not a run's floor (or left); 0 a battle (and its entry); 1 a rest (healed, the pick up) */
 USER_FUNC(evt_pit1000_floor) {
-    (void)isFirstCall;
+    static int sHeld;
+    sHeld = isFirstCall ? 0 : sHeld + 1;
+    if (sHeld < sTestHold && onFloorMap()) {
+        return EVT_RETURN_BLOCK; /* tests: $TTYD_PIT1000_HOLD, Mario free on the floor first */
+    }
     if (!onFloorMap() || __atomic_load_n(&sStopAsked, __ATOMIC_SEQ_CST)) {
         evtSetValue(event, event->args[0], -1);
         return EVT_RETURN_DONE;
@@ -943,7 +951,9 @@ static void returnToSpot(void) {
 /* tests:
  *   $TTYD_PIT1000_TEST=<seed>,<floor>  a run from that floor, once Mario has been free 700 frames
  *   $TTYD_PIT1000_LEAVE_ON=<floor>     each time that floor begins, the run is left (kept)
- *   $TTYD_PIT1000_CONTINUE=<n>         n free frames after the first leave, the kept run continued (once)
+ *   $TTYD_PIT1000_CONTINUE=<n>         n free frames after the first leave, the kept run continued (once); with no
+ *                                      $TTYD_PIT1000_TEST, the run an earlier start kept
+ *   $TTYD_PIT1000_HOLD=<n>             each floor begins with Mario free on it for n frames
  *   $TTYD_PIT1000_EXIT=<n>             exit n frames after the run's last end (the second with a continue) */
 static void testFrame(void) {
     static int sRead, sFree, sAsked, sExitIn = -1, sEndsSeen, sContinueAfter, sContinued, sExitAfter;
@@ -965,6 +975,8 @@ static void testFrame(void) {
         sTestLeaveOn = e != NULL && *e ? atoi(e) : 0;
         e = getenv("TTYD_PIT1000_CONTINUE");
         sContinueAfter = e != NULL && *e ? atoi(e) : 0;
+        e = getenv("TTYD_PIT1000_HOLD");
+        sTestHold = e != NULL && *e ? atoi(e) : 0;
         e = getenv("TTYD_PIT1000_EXIT");
         sExitAfter = e != NULL && *e ? atoi(e) : 0;
     }
@@ -980,7 +992,8 @@ static void testFrame(void) {
             }
         }
     }
-    if (sContinueAfter > 0 && !sContinued && sResultCount >= 1 && !portPit1000Active()) {
+    if (sContinueAfter > 0 && !sContinued && !portPit1000Active() &&
+        (sResultCount >= 1 || (sTest == NULL && portPit1000CanContinue()))) {
         sFree = fieldFree() && marioChkKey() && !sReturnAsked ? sFree + 1 : 0;
         if (sFree >= sContinueAfter) {
             const char* why = NULL;
@@ -1012,7 +1025,7 @@ static void frameHook(void) {
         Pit1000Save* s = (Pit1000Save*)calloc(1, sizeof(Pit1000Save));
         sFilesRead = 1;
         (void)portPit1000HistoryCount();
-        if (s != NULL && pit1000SaveRead(s)) {
+        if (s != NULL && pit1000SaveRead(s, NULL)) {
             __atomic_store_n(&sKeptFloor, s->next, __ATOMIC_SEQ_CST);
             __atomic_store_n(&sKept, 1, __ATOMIC_SEQ_CST);
         }
@@ -1025,7 +1038,7 @@ static void frameHook(void) {
     }
     if (!portPit1000Active()) {
         __atomic_store_n(&sStopAsked, 0, __ATOMIC_SEQ_CST);
-        if (fieldFree()) {
+        if (fieldFree() && !portModeStartWaits()) {
             if (__atomic_exchange_n(&sBoardAsked, 0, __ATOMIC_SEQ_CST)) {
                 __atomic_store_n(&sStartAsked, 0, __ATOMIC_SEQ_CST);
                 __atomic_store_n(&sContinueAsked, 0, __ATOMIC_SEQ_CST);
@@ -1072,6 +1085,18 @@ static void frameHook(void) {
 #define PORT_HOOK(index, name) static const int kSlot_##name = index;
 PORT_HOOK_LIST
 #undef PORT_HOOK
+
+void portPit1000FileGone(void) {
+    endRun(PIT1000_LEFT, 0); /* (kept from its last save, as at the title) */
+    if (sPouchSaved) {
+        restore(0);
+    }
+    sReturnAsked = 0;
+    __atomic_store_n(&sStartAsked, 0, __ATOMIC_SEQ_CST);
+    __atomic_store_n(&sBoardAsked, 0, __ATOMIC_SEQ_CST);
+    __atomic_store_n(&sContinueAsked, 0, __ATOMIC_SEQ_CST);
+    __atomic_store_n(&sStopAsked, 0, __ATOMIC_SEQ_CST);
+}
 
 void portPit1000Init(void) {
     int i;

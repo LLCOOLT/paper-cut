@@ -4,6 +4,7 @@
 
 #include "port/rogue.h"
 #include "mario/mario_pouch.h"
+#include "port/members.h"
 #include "rogue_meta.h" /* R5-R7, R12: shops, events, partners, the profile, PM64 floors */
 
 /* a reward of the draft */
@@ -45,8 +46,10 @@ typedef struct RogueSave {
 
 /* rogue_save_aurora.c */
 void rogueSaveInit(void); /* the history's lock, at start */
-int rogueSaveWrite(const RogueSave* s);
-int rogueSaveRead(RogueSave* s); /* 1: a valid one */
+/* (the lend's part after the run's record, port/members.h PortLentKeep: an older build reads the record alone, and a
+   run an older build kept has none, read as zeroes; NULL: not asked for) */
+int rogueSaveWrite(const RogueSave* s, const PortLentKeep* k);
+int rogueSaveRead(RogueSave* s, PortLentKeep* k); /* 1: a valid one */
 void rogueSaveRemove(void);
 /* a run that ended added to the history, with what only the file keeps: the cause's message tag and the picks */
 void rogueHistoryWrite(const PortRogueRun* r, const char* causeTag, const RoguePick* picks, int pickCount);
@@ -103,6 +106,7 @@ void rogueDraftMirrorPicker(int seat, int mine);
 void rogueNetInit(void);
 const char* rogueNetRefusal(void); /* online or in a replay: why a run can't start here, or NULL */
 int rogueNetTakeStart(unsigned* seed, int* difficulty, int* floors); /* the start's own parameters (kept as given) */
+void rogueNetDropStart(void); /* a start asked for and then refused: its parameters forgotten */
 int rogueNetLending(void);         /* a co-op guest's mirror: PORT_LEND_* */
 int rogueNetPlain(void); /* the run starting is one everyone plays the same (today's, versus, race): no unlocks */
 

@@ -9,6 +9,7 @@
 #include "port/port_text.h"
 #include "port/rules.h"
 #include "port/settings.h"
+#include "port/tlog_ledger.h" /* Where it's sold: its line after the numbers */
 #include "port/tr.h"
 #include "battle/battle_database_common.h"
 #include "battle/battle_weapon_power.h"
@@ -702,6 +703,7 @@ static int idxFind(const char* tag) {
 static int sHold;
 static char* sBuf[PORT_ITEM_TABLE_SIZE][2]; /* an item's description (0) and menu description (1) with numbers */
 static unsigned sSaid[PORT_ITEM_TABLE_SIZE][2];
+static unsigned sSaidLedger[PORT_ITEM_TABLE_SIZE][2]; /* (Where it's sold's line, logged once a change) */
 static char sTotals[2][1024];
 static char sTotalsTag[2][40];
 
@@ -826,6 +828,7 @@ static const char* totalsMsg(const char* tag) {
 const char* portBadgeNumbersMsg(const char* tag) {
     Frags f;
     char numbers[768];
+    char ledger[512];
     char text[BUF_SIZE];
     const char* base;
     const ItemData* it;
@@ -837,7 +840,13 @@ const char* portBadgeNumbersMsg(const char* tag) {
     if (tag[0] == 'p' && strncmp(tag, "pc_badge_totals_", 16) == 0) {
         return totalsMsg(tag);
     }
-    if (!portExactNumbersOn() || (id = idxFind(tag)) <= 0) {
+    if ((id = idxFind(tag)) <= 0) {
+        return NULL;
+    }
+    /* Where it's sold (port/include/port/tlog_ledger.h): the shops and prices on lines after the numbers */
+    ledger[0] = '\0';
+    portShopLedgerLines(id, ledger, (int)sizeof(ledger), HELP_COLS);
+    if (!portExactNumbersOn() && ledger[0] == '\0') {
         return NULL;
     }
     it = &itemDataTable[id];
@@ -846,14 +855,18 @@ const char* portBadgeNumbersMsg(const char* tag) {
     if (base == NULL) {
         return NULL;
     }
-    itemFrags(id, base, &f);
-    if (f.n == 0) {
+    numbers[0] = '\0';
+    if (portExactNumbersOn()) {
+        itemFrags(id, base, &f);
+        if (f.n > 0) {
+            packLines(numbers, sizeof(numbers), NULL, &f, HELP_COLS);
+        }
+    }
+    if (numbers[0] == '\0' && ledger[0] == '\0') {
         return NULL;
     }
-    numbers[0] = '\0';
-    packLines(numbers, sizeof(numbers), NULL, &f, HELP_COLS);
-    snprintf(text, sizeof(text), "%s%s%s", base, base[0] != '\0' && base[strlen(base) - 1] != '\n' ? "\n" : "",
-             numbers);
+    snprintf(text, sizeof(text), "%s%s%s%s%s", base, base[0] != '\0' && base[strlen(base) - 1] != '\n' ? "\n" : "",
+             numbers, numbers[0] != '\0' && ledger[0] != '\0' ? "\n" : "", ledger);
     if (strlen(text) + 1 >= sizeof(text)) {
         return NULL; /* (a text too long to hold: as it is) */
     }
@@ -867,8 +880,19 @@ const char* portBadgeNumbersMsg(const char* tag) {
     if (strcmp(sBuf[id][which], text) != 0) {
         memcpy(sBuf[id][which], text, strlen(text) + 1);
     }
+    if (ledger[0] != '\0' && hashText(ledger) != sSaidLedger[id][which]) {
+        char flat[512];
+        size_t i;
+        sSaidLedger[id][which] = hashText(ledger);
+        snprintf(flat, sizeof(flat), "%s", ledger);
+        for (i = 0; flat[i] != '\0'; i++) {
+            flat[i] = flat[i] == '\n' ? ' ' : flat[i];
+        }
+        printf("[ledger] %s (item 0x%x): %s\n", tag, (unsigned)id, flat);
+        fflush(stdout);
+    }
     h = hashText(numbers);
-    if (h != sSaid[id][which]) {
+    if (numbers[0] != '\0' && h != sSaid[id][which]) {
         char flat[768];
         size_t i;
         sSaid[id][which] = h;

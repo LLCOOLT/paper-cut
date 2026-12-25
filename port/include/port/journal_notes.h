@@ -12,13 +12,16 @@
  *   Your notes...  the Paper notes page (port/include/port/pause_notes.h), run and drawn in here
  *   Message log    the Start menu's Message log page (Settings > Accessibility's form's row)
  *   Jukebox        the Jukebox's rows (Settings' "Tracks" form), run and drawn in here
+ *   Relay record   a relay playthrough's record (port/include/port/play_together.h)
+ *   Merluvlee's hints  the Star Piece and Shine Sprite hints she told (port/include/port/hint_log.h), run and drawn
+ *                  in here
  * Every row is always there: one that can't be used now is grey and says why. Up and down move, A (a click on the
  * chosen row, a second tap) chooses, left and right change the switch, B goes back, Start closes the menu.
  * Each action prints a "[s3] journal: ..." line.
  *
- * The Tattle Log's other logs: a strip of keys on the Tattle Log's page, "This game | Paper Mario 64 | Card
- * players", each there when its book is (portPm64JournalEntry, portCardsJournalEntry); none when it would be
- * "This game" alone. X and Y step through them, a click or tap picks one; win_log.c opens the book in the Tattle
+ * The Tattle Log's other logs: a strip of keys on the Tattle Log's page, "This game | Paper Mario 64 | Super Paper
+ * Mario | Sticker Star | Card players", each there when its book is (portPm64JournalEntry, portTattleSisterShown:
+ * port/include/port/tattle_sisters.h, portCardsJournalEntry); none when it would be "This game" alone. X and Y step through them, a click or tap picks one; win_log.c opens the book in the Tattle
  * Log's place and B there comes back to it. */
 
 #ifdef __cplusplus
@@ -48,9 +51,10 @@ void portJournalNotesClose(void);
 const char* portJournalNotesMsg(const char* tag);
 
 /* --- the Tattle Log's other logs --- */
-enum { PORT_SISTER_GAME, PORT_SISTER_PM64, PORT_SISTER_CARDS, PORT_SISTERS };
-/* 1 when the strip shows (a second log is there) */
+enum { PORT_SISTER_GAME, PORT_SISTER_PM64, PORT_SISTER_SPM, PORT_SISTER_SS, PORT_SISTER_CARDS, PORT_SISTERS };
+/* 1 when the strip shows (a second log is there); how many logs are there (its keys) */
 int portJournalSistersShown(void);
+int portJournalSistersCount(void);
 /* once a frame on the page of log cur: the log chosen now (PORT_SISTER_*), or -1. X and Y, a click, a tap */
 int portJournalSistersMain(struct WindowWork* wp, int cur);
 /* the strip at the Journal's (x, y): down the book's left edge, or (foot not NULL: the remake look's Tattle Log)

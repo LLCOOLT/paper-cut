@@ -45,6 +45,7 @@
 #include "port/restart.h"
 #include "port/statesync.h"
 #include "port/resume.h"
+#include "port/safe_path.h"
 #include "port/settings.h"
 #include "port/tr.h"
 #include "port/ui_kit.h"
@@ -783,8 +784,7 @@ bool beginPlayback(const char* path, bool race = false) {
     SDL_free(old);
   }
   for (const auto& [name, data] : sPlay.card) {
-    if (name.find('/') == std::string::npos && name.find('\\') == std::string::npos &&
-        name.find("..") == std::string::npos) {
+    if (name.find_first_of(std::string("/\0", 2)) == std::string::npos && portPathPlain(name.c_str())) {
       writeFile(dir + "/" + name, data);
     }
   }

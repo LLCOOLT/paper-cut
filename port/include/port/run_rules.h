@@ -32,8 +32,11 @@ extern "C" {
 int portRunRulesPartnerMayFight(int partner);
 /* seq_battle.c: the partner out (party id) at a battle's start; 0 when the battle is Mario's alone */
 int portRunRulesBattleParty(int partner);
-/* the rules on now */
+/* the rules on now (no level-ups: its own, or Luigi's challenge's, port/luigi_challenge.h) */
 int portRunRulesNoLevels(void);
+int portRunRulesLuigi(void);
+/* battles count no Star Points here: the same, and in an online guest's game under its host's rules */
+int portRunRulesNoStarPoints(void);
 int portRunRulesNoBadges(void);
 int portRunRulesOnePartner(void);
 int portRunRulesPermadeath(void);
@@ -42,6 +45,8 @@ int portRunRulesGone(void);
 int portRunRulesBenched(void);
 /* the file's one partner (party id; 0 none yet) */
 int portRunRulesOne(void);
+/* a notice under the rules, in the field once it is free: icon (-1 none), title and body in the game's encoding */
+void portRunRulesNotice(int icon, const char* title, const char* body);
 /* the game's frame (vi_aurora.c, vi_pc.c) */
 void portRunRulesFrame(void);
 /* a retried battle (portBattleRetryLoaded): the partners knocked out in the try left behind are forgotten; the

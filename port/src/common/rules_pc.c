@@ -2,13 +2,23 @@
  * (port/include/port/rules.h): every one its own setting, off by default.
  * Where the remake's exact numbers aren't published, the values here are
  * judged to its feel and noted. */
+#include <ctype.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include "port/legend_mode.h"
 #include "port/rules.h"
+#include "port/port_text.h"
+#include "port/battle_rules_data.h"
+#include "port/battle_rules_math.h"
+#include "port/dark_boo.h"
+#include "port/save_words.h"
+#include "port/open_world.h"
+#include "port/ap_native.h"
 #include "port/ui_kit.h"
 #include "port/labs.h"
 #include "port/crowd.h"
+#include "port/run_rules.h"
 #include <dolphin/pad.h>
 #include "port/gameplus.h"
 #include "port/settings.h"
@@ -50,12 +60,18 @@
 #include "mario/mariost.h"
 #include "evt/evt_cmd.h"
 #include "eff/eff_small_star.h"
+#include "eff/n64/eff_coin_n64.h"
+#include "battle/battle_stage.h"
+#include "battle/battle_stage_object.h"
 #include "port/statesync.h"
 #include "port/master_quest.h"
 #include "port/versus.h"
 #include "port/toggles.h"
 #include "port/tr.h"
 #include "port/battle_order.h"
+#include "port/remake_elf.h"
+#include "port/remake_names.h"
+#include "port/calm.h"
 
 static const struct {
     const char* key;
@@ -72,7 +88,7 @@ static const struct {
     {"rules_boss_coins", 0, 0, 1},    /* bosses pay 50/100/200 coins (Bonetail 999) */
     {"rules_flee_coins", 0, 0, 1},    /* running away drops no coins */
     {"rules_hazard_pierce", 0, 0, 1}, /* stage hazards go through defense */
-    {"rules_deep_sleep", 0, 0, 1},    /* a hit wakes a sleeper 20 % of the time (was 50 %) */
+    {"rules_deep_sleep", 0, 0, 1},    /* a hit seldom wakes a sleeper, Mario's side's own never (was 50 %) */
     /* the remake's enemy rules */
     {"rules_bomb_no_sp", 0, 0, 1},       /* a Bob-omb that blows up (not knocked out) gives no Star Points */
     {"rules_buzzy_blast", 0, 0, 1},      /* Buzzies and Spike Tops are immune to explosions */
@@ -88,13 +104,23 @@ static const struct {
     {"battle_immune_cross", 0, 0, 1}, /* statuses the target can't take crossed out over it */
     {"rules_audience_pause", 0, 0, 1}, /* the battle menu waits while the audience throws */
     {"rules_sp_fill_wait", 0, 0, 1},   /* the enemy turn waits for the Star Power fill */
-    {"rules_doopliss", 0, 0, 1},       /* Doopliss: easier Run Away, a Life Shroom in the chapter 4 fight */
+    {"rules_doopliss", 0, 0, 1},       /* Doopliss: a full Run Away gauge while he can't be hurt, up again in the second fight until Vivian has joined */
     {"rules_doopliss_shed", 0, 0, 1},  /* Doopliss's surprise attack in the Twilight Trail shed takes 1 HP */
     {"rules_glitz_conditions", 0, 0, 1}, /* Glitz Pit: Iron Adonises want a partner move, Rawk Hawk nothing, no SP from the cake */
     {"rules_tremor_stagehand", 0, 0, 1}, /* a stagehand carries a helpless partner away from a quake */
     {"less_flashing", 0, 0, 1},        /* flash effects at a quarter of their strength */
     /* bosses */
     {"rules_retattle", 0, 0, 1}, /* a boss's second fight hides its HP until tattled again */
+    /* 0.7.1's */
+    {"rules_glitz_pay", 0, 0, 1},        /* Glitz Pit: paid by the team beaten, a bonus for the condition kept */
+    {"rules_hurt_mercy", 0, 0, 1},       /* the theatre goes easier on a hurt Mario */
+    {"rules_audience_gifts", 0, 0, 1},   /* the audience throws less often, and better things */
+    {"rules_status_turns", 0, 0, 1},     /* shorter poison, sleep and stop from enemies */
+    {"rules_run_streak", 0, 0, 1},       /* running away in a row gets harder */
+    {"rules_glitz_clear_head", 0, 0, 1}, /* Glitz Pit: no confusion in a match with a condition */
+    {"rules_merlee_99", 0, 0, 1},        /* Merlee gives no Star Points at level 99 */
+    {"rules_enemy_levels", 0, 0, 1},     /* some enemies at the linked remake's levels */
+    {"rules_badge_prices", 0, 0, 1},     /* badges at the linked remake's prices */
     /* players' wishes */
     {"balanced_badges", 0, 0, 1},    /* one Power Rush / Mega Rush counts, Charge to +5, Power Lift to +3 */
     {"no_stage_hazards", 0, 0, 1},   /* attacks never bring the scenery down or set off the stage's jets */
@@ -120,6 +146,11 @@ void portRulesDeclare(void) {
 
 static int on(const char* key) {
     return portGameplus(key) != 0;
+}
+
+/* a rule 0.7.0 hadn't: on, and nobody in the session plays 0.7.0 (the game's own rule then, on every side) */
+static int on071(const char* key) {
+    return on(key) && portStateSyncRules071() != 0;
 }
 
 /* tests ($TTYD_RULE_TRACE=1): port/include/port/rules.h */
@@ -172,6 +203,15 @@ void portRuleTrace(const char* key, int isOn, const char* fmt, ...) {
     fflush(stdout);
 }
 
+/* a battle a mode lent the game (a refight, a rush, a trial): it pays the file nothing and leaves nothing on it */
+static int lentBattle(void) {
+#ifdef TTYD_BACKEND_AURORA
+    return portModeLending() != 0;
+#else
+    return 0;
+#endif
+}
+
 static int crystalStars(void) {
     int i, n = 0;
     if (pouchGetPtr() == NULL) {
@@ -210,10 +250,45 @@ static const int kMysteryLate[] = {
     ITEM_VOLT_SHROOM, ITEM_REPEL_CAPE, ITEM_STOPWATCH, ITEM_SLOW_SHROOM, ITEM_GRADUAL_SYRUP, ITEM_SHOOTING_STAR, 0,
 };
 
+static int mysteryPlays(int item) {
+    int i;
+    for (i = 0; kMysteryEarly[i] != 0 && kMysteryEarly[i] != item; i++) {
+    }
+    if (kMysteryEarly[i] == 0) {
+        for (i = 0; kMysteryLate[i] != 0 && kMysteryLate[i] != item; i++) {
+        }
+        return kMysteryLate[i] != 0;
+    }
+    return 1;
+}
+
+/* the linked remake's lists, if it has them (the change from the one to the other stays ours: the fourth star) */
+static const int* mysteryLinked(const int** weights) {
+    return on("rules_mystery_box") ? portRulesDataMystery(crystalStars() >= 4, weights, mysteryPlays) : NULL;
+}
+
+int portRulesMysteryPick(const int* table) {
+    const int* weights = NULL;
+    int n = 0, sum = 0, pick;
+    const int linked = table == mysteryLinked(&weights);
+    while (table[n] != 0) {
+        sum += linked ? weights[n] : 0;
+        n++;
+    }
+    pick = linked ? pbrPick(weights, n, irand(sum)) : irand(n);
+    portRuleTrace("rules_mystery_box, stops", on("rules_mystery_box"), "on item 0x%X", (unsigned)table[pick]);
+    return table[pick];
+}
+
 const int* portRulesMysteryTable(const int* original) {
+    const int *weights, *linked;
     if (!on("rules_mystery_box")) {
         portRuleTrace("rules_mystery_box", 0, "Mystery's own roulette");
         return original;
+    }
+    if ((linked = mysteryLinked(&weights)) != NULL) {
+        portRuleTrace("rules_mystery_box", 1, "the linked remake's roulette (%s)", crystalStars() >= 4 ? "late" : "early");
+        return linked;
     }
     portRuleTrace("rules_mystery_box", 1, "the remake's roulette (%s)", crystalStars() >= 4 ? "late" : "early");
     return crystalStars() >= 4 ? kMysteryLate : kMysteryEarly;
@@ -246,10 +321,510 @@ int portRulesHazardPierces(struct BattleUnit* attacker) {
     return on("rules_hazard_pierce");
 }
 
-int portRulesWakeChance(int percent) {
+int portRulesWakeChance(int percent, int attackerId, const BattleWeapon* weapon, const BattleUnit* target, int hurt) {
     const int r = on("rules_deep_sleep");
-    portRuleTrace("rules_deep_sleep", r, "a hit wakes a sleeper %d%% of the time", r ? 20 : percent);
-    return r ? 20 : percent;
+    int now = percent, hit = PBR_HIT_OTHER, linked = -1;
+    const char* who = "a hit";
+    if (r) {
+        /* the remake's chance is the weapon's: Mario's and the partners' own attacks never wake a sleeper, one
+         * charged up first always does, and what is no attack (poison, a burn) never does. The rest by the linked
+         * remake's weapons, else by how hard it hits (pbrWake) */
+        BattleUnit* u = attackerId != -5 ? BattleGetUnitPtr(_battleWorkPointer, attackerId) : NULL;
+        const int mario = u != NULL && (u->currentKind == UNIT_MARIO || (u->currentKind >= TYPE_PARTNER_MIN &&
+                                                                         u->currentKind < TYPE_PARTNER_MAX));
+        /* (what the targets were picked for) */
+        const BattleWeapon* w = weapon != NULL ? weapon : mario ? _battleWorkPointer->weaponTargets.weapon : NULL;
+        if (u == NULL) {
+            hit = PBR_HIT_NONE;
+            who = "damage that is no attack";
+        } else if (u->currentKind != UNIT_SYSTEM && BtlUnit_CheckStatus(u, STATUS_CHARGE)) {
+            hit = PBR_HIT_CHARGED;
+            who = "a charged attack";
+        } else if (mario && !(w != NULL && w->itemId >= ITEM_GOLD_BAR && w->itemId < ITEM_POWER_JUMP)) {
+            hit = PBR_HIT_OURS;
+            who = "Mario's side's attack";
+        } else {
+            int other = -1;
+            if (u->currentKind == UNIT_SYSTEM && w != NULL) {
+                other = w->itemId >= ITEM_AUDIENCE_CAN && w->itemId <= ITEM_AUDIENCE_HAMMER
+                            ? PORT_WAKE_THROWN + w->itemId - ITEM_AUDIENCE_CAN
+                            : portStageWakeId(w, target->alliance);
+            }
+            linked = portRulesDataWake(w, other, u->currentKind);
+            who = mario                             ? "Mario's side's item"
+                  : u->currentKind != UNIT_SYSTEM   ? "an enemy's attack"
+                  : other >= 0 && other < PORT_WAKE_FRAME ? "a throw from the audience"
+                                                    : "the stage";
+            portRuleTrace("rules_deep_sleep, by", 1, "%s", linked >= 0 ? "the linked remake's weapon" : "how hard it hits");
+        }
+        now = pbrWakeChance(r, percent, hit, linked, hurt);
+    }
+    portRuleTrace("rules_deep_sleep", r, "%s wakes a sleeper %d%% of the time", who, now);
+    return now;
+}
+
+/* --- Status turns ("rules_status_turns") --- */
+
+int portRulesStatusTurns(const struct BattleUnit* attacker, int type, int time, int chance) {
+    const int kind = attacker != NULL ? attacker->currentKind : UNIT_NULL;
+    int now = time, low, high;
+    /* the game's own enemies only: Paper Cut's guests from other games (on the unused kinds past Bonetail) have
+     * turns of their own */
+    if (chance <= 0 || time <= 0 || attacker == NULL || attacker->alliance != 1 || kind < UNIT_GOOMBA ||
+        kind > UNIT_BONETAIL) {
+        return time;
+    }
+    if (type != 4 && !(type == 1 && (kind == UNIT_CRAZEE_DAYZEE || kind == UNIT_AMAZY_DAYZEE || kind == UNIT_BONETAIL)) &&
+        !(type == 2 && kind == UNIT_X_YUX)) {
+        return time;
+    }
+    if (on("rules_status_turns")) {
+        const int linked = portRulesDataTurns(kind, type, &low, &high);
+        /* one roll a hit that carries it, whether it then takes or not */
+        now = pbrStatusTurns(1, time, linked, linked ? low : 0, linked ? high : 0,
+                             linked && high > low ? irand(high - low + 1) : 0);
+    }
+    portRuleTrace("rules_status_turns", on("rules_status_turns"), "%s from enemy kind 0x%X: %d turns, %s the game's",
+                  type == 4 ? "poison" : type == 1 ? "sleep" : "a stop", (unsigned)kind, now,
+                  now < time ? "fewer than" : now > time ? "more than" : "as");
+    return now;
+}
+
+/* --- Enemy levels ("rules_enemy_levels") --- */
+
+int portRulesEnemyLevel(int kind, int level) {
+    int now, r;
+    if (level <= 0 || kind <= UNIT_NULL || kind > UNIT_BONETAIL) {
+        return level; /* (Mario's side, the stage, and Paper Cut's guests from other games) */
+    }
+    r = on("rules_enemy_levels");
+    now = pbrLevel(r, level, r ? portRulesDataLevel(kind) : 0);
+    portRuleTrace("rules_enemy_levels", now != level, "enemy kind 0x%X: %s level %d", (unsigned)kind,
+                  now != level ? "the linked remake's" : "the game's", now);
+    return now;
+}
+
+/* --- No confusion in a Glitz Pit match with a condition ("rules_glitz_clear_head") --- */
+
+int portRulesClearHead(const struct BattleUnit* target, int type, int time) {
+    BattleWork* wp = _battleWorkPointer;
+    if (type != 5 || time <= 0 || target == NULL || wp == NULL || wp->fbatInfo == NULL || wp->fbatInfo->ruleType == 0 ||
+        !(target->currentKind == UNIT_MARIO ||
+          (target->currentKind >= TYPE_PARTNER_MIN && target->currentKind < TYPE_PARTNER_MAX))) {
+        return 0; /* (the arena's match script alone sets a condition) */
+    }
+    portRuleTrace("rules_glitz_clear_head", on("rules_glitz_clear_head"),
+                  "confusion on Mario's side in a match with condition 0x%X: %s", (unsigned)wp->fbatInfo->ruleType,
+                  on("rules_glitz_clear_head") ? "it misses" : "as the game rolls it");
+    return on("rules_glitz_clear_head");
+}
+
+/* --- Merlee at level 99 ("rules_merlee_99") --- */
+
+int portRulesMerleeRange(int range, int starShare, int level) {
+    /* the game's own shares, but the one for Star Points, which do nothing for him any more */
+    const int now = pbrMerlee(on("rules_merlee_99"), level, range, starShare);
+    if (level >= 99) {
+        portRuleTrace("rules_merlee_99", now != range, "Merlee's charm at level %d: Star Points %s", level,
+                      now != range ? "left out" : "among them");
+    }
+    return now;
+}
+
+/* --- What the audience throws ("rules_audience_gifts") --- */
+
+/* a session (each game its own copy, or none) and an unlinked game go by Paper Cut's own numbers, below */
+#define THROW_TABLE_MAX 24 /* the longest of the game's lists and the end */
+
+int portRulesThrowMax(int now) {
+    int weights[4], n;
+    if (!on("rules_audience_gifts")) {
+        portRuleTrace("rules_audience_gifts", 0, "the crowd may throw %d", now);
+        return now;
+    }
+    if (portRulesDataThrows(weights)) {
+        n = pbrThrows(1, now, weights, irand(weights[0] + weights[1] + weights[2] + weights[3]));
+    } else {
+        n = pbrThrows(1, now, NULL, irand(PBR_THROW_ONE_IN));
+    }
+    portRuleTrace("rules_audience_gifts", 1, "the crowd may throw %d", n);
+    return n;
+}
+
+int portRulesThrowRuled(void) {
+    return on("rules_audience_gifts");
+}
+
+/* ours: the game's own lists, with stronger healing items from the third stage on and fewer rocks and cans; Luigi
+ * never throws a rock */
+static const int* ownGifts(int type, int rank, const int* table) {
+    static int sTable[THROW_TABLE_MAX * 2];
+    int i;
+    for (i = 0; table[i * 2] != 0 && i < THROW_TABLE_MAX - 1; i++) {
+        int item = table[i * 2], weight = table[i * 2 + 1];
+        if (rank >= 2) {
+            item = item == ITEM_MUSHROOM ? ITEM_SUPER_SHROOM : item == ITEM_HONEY_SYRUP ? ITEM_MAPLE_SYRUP : item;
+        }
+        if (item == ITEM_AUDIENCE_ROCK || item == ITEM_AUDIENCE_CAN) {
+            weight = pbrJunk(weight, type == AUDIENCE_LUIGI);
+        }
+        sTable[i * 2] = item;
+        sTable[i * 2 + 1] = weight;
+    }
+    sTable[i * 2] = sTable[i * 2 + 1] = 0;
+    return sTable;
+}
+
+const int* portRulesThrowTable(int type, const int* table) {
+    const int rank = pouchGetPtr()->rank;
+    const int* linked;
+    if (!on("rules_audience_gifts")) {
+        return table;
+    }
+    linked = portRulesDataAudience(type, rank - 1);
+    portRuleTrace("rules_audience_gifts", 1, "a throw of audience type %d on stage %d: %s list", type, rank,
+                  linked != NULL ? "the linked remake's" : "Paper Cut's");
+    return linked != NULL ? linked : ownGifts(type, rank, table);
+}
+
+/* a gift nobody has a use for now isn't thrown: a Life Shroom while a partner is down, a bag item without a free place
+ * (one a living thief holds is kept for what it stole) */
+int portRulesThrowDropped(int item) {
+    BattleWork* wp = _battleWorkPointer;
+    PouchData* pouch = pouchGetPtr();
+    const char* why = NULL;
+    int i;
+    if (!on("rules_audience_gifts")) {
+        return 0;
+    }
+    if (item == ITEM_LIFE_SHROOM) {
+        const BattleUnit* partner = BattleGetPartyPtr(wp);
+        if (partner != NULL && partner->currentHp < 1) {
+            why = "the partner is down";
+        }
+        for (i = 1; i < 8; i++) {
+            if ((pouch->partyData[i].flags & 1) && pouch->partyData[i].currentHP < 1) {
+                why = "a partner is down";
+            }
+        }
+    }
+    if (item >= ITEM_THUNDER_BOLT && item < ITEM_AUDIENCE_CAN) {
+        if (pouchGetEmptyHaveItemCnt() <= 0) {
+            why = "the bag is full";
+        }
+        for (i = 0; i < BATTLE_UNIT_MAX; i++) {
+            const BattleUnit* u = wp->units[i];
+            if (u != NULL && u->alliance == 1 && u->currentHp > 0 && u->heldItem >= ITEM_THUNDER_BOLT &&
+                u->heldItem < ITEM_AUDIENCE_CAN && (u->flags & UNIT_FLAG_HOLDING_STOLEN_ITEM)) {
+                why = "a thief holds an item";
+            }
+        }
+    }
+    portRuleTrace("rules_audience_gifts", 1, "item 0x%X picked%s%s", (unsigned)item, why != NULL ? ", not thrown: " : "",
+                  why != NULL ? why : "");
+    return why != NULL;
+}
+
+/* --- Mercy for a hurt Mario ("rules_hurt_mercy") --- */
+
+#define MERCY_STATUS 25 /* percent, unlinked and online: a sleeping or ailing Mario's fork or water */
+#define MERCY_COINS 5   /* what falls on him in place of the scenery */
+
+/* the percent of a mercy (PORT_MERCY_*) now: the linked remake's, else ours by his HP */
+static int mercyPercent(int what) {
+    const BattleUnit* mario = BattleGetMarioPtr(_battleWorkPointer);
+    int step[2], percent[2];
+    if (mario == NULL) {
+        return 0;
+    }
+    if (what == PORT_MERCY_FORK || what == PORT_MERCY_WATER) {
+        return portRulesDataMercy(what, step, percent) ? percent[0] : MERCY_STATUS;
+    }
+    return pbrMercyChance(1, portRulesDataMercy(what, step, percent), mario->currentHp, mario->maxHp, step, percent);
+}
+
+static int mercyRoll(int what, const char* name) {
+    int percent, took;
+    if (!on("rules_hurt_mercy")) {
+        portRuleTrace("rules_hurt_mercy", 0, "%s: as the game has it", name);
+        return 0;
+    }
+    percent = mercyPercent(what);
+    took = percent > 0 && irand(100) < percent;
+    portRuleTrace("rules_hurt_mercy", 1, "%s: %d%%, %s", name, percent, took ? "taken" : "not taken");
+    return took;
+}
+
+int portRulesMercyThrow(int type, int item) {
+    BattleWork* wp = _battleWorkPointer;
+    const int gives = type == AUDIENCE_TOAD || type == AUDIENCE_LUIGI;
+    if (!on("rules_hurt_mercy") || (wp->flags & (BATTLE_FLAG_LECTURE_LOCK_ALL | BATTLE_FLAG_LECTURE_JUMP |
+                                                   BATTLE_FLAG_LECTURE_HAMMER | BATTLE_FLAG_LECTURE_SPECIAL |
+                                                   BATTLE_FLAG_LECTURE_MENU | BATTLE_FLAG_LECTURE_STEP2))) {
+        return item; /* (Frankly's lessons throw what they teach with) */
+    }
+    if (gives) {
+        /* (no gift before the first one's lesson has been seen: BattleAudienceItemOn) */
+        return swGet(GSWF_ITEM_TUTORIAL_SEEN) && mercyRoll(PORT_MERCY_HEART, "a heart for Mario") ? ITEM_HEART : item;
+    }
+    return mercyRoll(PORT_MERCY_THROW, "a throw held back") ? -1 : item;
+}
+
+/* TRUE when a falling wall's weapon can hit Mario */
+static int hitsMario(const BattleWeapon* w) {
+    return w->hpDamageFn != NULL && !(w->targetClassFlags & (TARGET_CLASS_NO_MARIO | TARGET_CLASS_NO_OPPOSING_ALLIANCE));
+}
+
+void portRulesMercyWalls(int* a1, int* a2, int* b) {
+    BattleWork* wp = _battleWorkPointer;
+    const BattleStageData* stage = wp->fbatInfo->setup->stageData;
+    const int front = *a1 && hitsMario(&stage->bgAWeapon);
+    const int back = *b && hitsMario(&stage->bgBWeapon);
+    if ((front || back) && mercyRoll(PORT_MERCY_WALLS, "falling walls")) {
+        /* (the harmless middle layer stays up with the one it was to fall with) */
+        *a1 = front ? 0 : *a1;
+        *b = back ? 0 : *b;
+        *a2 = 0;
+    }
+}
+
+int portRulesMercyNozzle(void) {
+    return portStageNozzleAtMario() && mercyRoll(PORT_MERCY_NOZZLE, "the nozzles");
+}
+
+int portRulesMercyFall(const struct BattleUnit* target, int hasFork, int hasWater) {
+    static const s32 kBad[] = {STATUS_STOP, STATUS_DIZZY, STATUS_POISON, STATUS_CONFUSE, STATUS_BURN, STATUS_FREEZE,
+                               STATUS_TINY, STATUS_ATTACK_DOWN, STATUS_DEFENSE_DOWN, STATUS_FLIPPED, STATUS_SLOW,
+                               STATUS_FRIGHT, STATUS_ELECTRIC};
+    BattleUnit* mario = BattleGetMarioPtr(_battleWorkPointer);
+    unsigned i;
+    if (target == NULL || target != mario) {
+        return PORT_MERCY_FALL_NONE;
+    }
+    if (BtlUnit_CheckStatus(mario, STATUS_SLEEP)) {
+        return hasFork && mercyRoll(PORT_MERCY_FORK, "something falls on a sleeping Mario") ? PORT_MERCY_FALL_FORK
+                                                                                            : PORT_MERCY_FALL_NONE;
+    }
+    for (i = 0; i < sizeof(kBad) / sizeof(kBad[0]); i++) {
+        if (BtlUnit_CheckStatus(mario, kBad[i])) {
+            return hasWater && mercyRoll(PORT_MERCY_WATER, "something falls on an ailing Mario") ? PORT_MERCY_FALL_WATER
+                                                                                                 : PORT_MERCY_FALL_NONE;
+        }
+    }
+    return mercyRoll(PORT_MERCY_COINS, "something falls on Mario") ? PORT_MERCY_FALL_COINS : PORT_MERCY_FALL_NONE;
+}
+
+void portRulesMercyCoins(float x, float y, float z) {
+    int i;
+    for (i = 0; i < MERCY_COINS; i++) {
+        effCoinN64Entry(0, 0, x + (float)(i - MERCY_COINS / 2) * 12.0f, y + (float)(i & 1) * 10.0f, z, 1.0f);
+    }
+    psndSFXOn("SFX_COIN_GET1");
+    /* a mode's battle pays the file nothing; in a shared one player 1's game counts the coins for all */
+    if (!lentBattle() && (!portStateSyncSharedBattle() || portStateSyncBattleSelf() == 0)) {
+        pouchAddCoin(MERCY_COINS);
+    }
+}
+
+/* --- Appeal's Star Power ("remake_balance") --- */
+
+/* the base Appeal's Star Power is counted from in the player's own remake (its battle parameters, read once for each
+ * linked folder); the game's 25 with none linked. The row's name is a key: port/remake_names.h */
+int portRulesAppealOwn(void) {
+    static int sBase = 25;
+    static int sReadFor = -2;
+    const int version = rtRemakeVersion();
+    static const char kRel[] = "data/battle/data_Parameter.elf.zst";
+    RtElf* e;
+    if (version == sReadFor) {
+        return sBase;
+    }
+    sReadFor = version;
+    sBase = 25;
+    if (version != RT_REMAKE_SUPPORTED || (e = rtElfLoad(kRel)) == NULL) {
+        return sBase;
+    }
+    {
+        const RtSym* s = rtElfSymSuffix(e, "6s_DataE");
+        const long n = rtElfNum(e, "DataNumE");
+        long i;
+        if (s != NULL && n > 0 && rtElfCheckTable(kRel, s, 24, n)) {
+            for (i = 0; i < n; i++) {
+                const char* name = rtElfStr(e, s, (uint64_t)i * 24);
+                if (name != NULL && rtNameEq("#he43c467f6a9dcd7d", name)) {
+                    const float v = rtElfF32(e, s, (uint64_t)i * 24 + 8);
+                    if (v >= 1.0f && v <= 100.0f) {
+                        sBase = (int)v;
+                    }
+                    break;
+                }
+            }
+        }
+    }
+    rtElfFree(e);
+    portRuleTrace("remake_balance", portGameplus("remake_balance"), "Appeal's base read from the linked remake");
+    return sBase;
+}
+
+int portRulesAppealBase(int base) {
+    const int r = portGameplus("remake_balance") != 0;
+    const int own = r ? portStateSyncRules071() : 0;
+    const int now = pbrAppeal(r, base, own);
+    portRuleTrace("remake_balance, Appeal", r, "Appeal counts from %s", now > base ? "the remake's base" : "the game's base");
+    return now;
+}
+
+/* --- A move's Star Power ("remake_balance"), with the remake linked; without, and online, gameplus_pc.c's
+ * portStarPowerRemake --- */
+
+BreakSlotReel* BattleBreakSlotReelGetPtr(s32 no);    /* battle_break_slot.c */
+s32 BattleAudience_GetPPAudienceNumKind(s32 type); /* battle_audience.c */
+
+static const BattleWeapon* sStylishMove; /* the move whose Stylish counts next */
+static int sBingoCard;                   /* the card of the row the boost that runs came from */
+
+void portStarPowerStylish(const BattleWeapon* weapon) {
+    sStylishMove = weapon;
+}
+
+static int inDanger(const BattleUnit* unit) { /* 0 Danger, 1 Peril, -1 neither */
+    return unit == NULL                                ? -1
+           : (unit->statusFlags & STATUS_FLAG_PERIL)   ? 1
+           : (unit->statusFlags & STATUS_FLAG_DANGER) ? 0
+                                                       : -1;
+}
+
+int portStarPowerLinked(const struct StarPowerInfo* info, int* gain, int* bingoChance) {
+    const BattleWeapon* stylish = sStylishMove != NULL ? sStylishMove : info->weapon;
+    const int mario = inDanger(BattleGetMarioPtr(_battleWorkPointer));
+    const int partner = inDanger(BattleGetPartyPtr(_battleWorkPointer));
+    PortStarPower p;
+    float crowd = 0.0f, more = 1.0f;
+    int i, members = 0;
+    sStylishMove = NULL;
+    if (!on071("remake_balance") || !portRulesDataStarPower(info->weapon, stylish, &p)) {
+        return 0;
+    }
+    for (i = 0; i < PORT_AUDIENCE_KINDS; i++) {
+        const int n = BattleAudience_GetPPAudienceNumKind(i);
+        crowd += p.crowd[i] * (float)n;
+        members += n;
+    }
+    more *= mario >= 0 ? p.mario[mario] : 1.0f;
+    more *= partner >= 0 ? p.partner[partner] : 1.0f;
+    more *= BattleBreakSlot_GetBreakTurn() >= 1 ? p.bingo[sBingoCard] : 1.0f;
+    *gain = pbrStarPower(sqrtf(crowd), info->spAcSuccessMultiplier > 0.0f ? p.command * info->spAcSuccessMultiplier : 0.0f,
+                         info->stylishCommandMultiplier != 0 ? p.stylish : 0.0f, p.done, more);
+    *bingoChance = info->bingoSlotChance != 0 ? p.bingoChance : 0;
+    portRuleTrace(info->spAcSuccessMultiplier > 0.0f     ? "remake_balance, Star Power, command"
+                  : info->stylishCommandMultiplier != 0 ? "remake_balance, Star Power, Stylish alone"
+                                                         : "remake_balance, Star Power, neither",
+                  1, "%d hundredths from %d of the crowd (command %d%%, Stylish %d, Mario %d, partner %d, boost %d)", *gain,
+                  members, (int)(info->spAcSuccessMultiplier * 100.0f), info->stylishCommandMultiplier != 0, mario, partner,
+                  (int)BattleBreakSlot_GetBreakTurn());
+    return 1;
+}
+
+/* the boost's card: read as the boost starts (the reels go on to other cards while it runs) */
+static void starPowerFrame(void) {
+    static int sTurns;
+    static int sIn;
+    const int in = seqGetSeq() == SEQ_BATTLE && _battleWorkPointer != NULL && BattleAudienceBaseGetPtr() != NULL;
+    int turns;
+    if (!in) {
+        sTurns = sIn = 0;
+        sStylishMove = NULL;
+        return;
+    }
+    if (!sIn) {
+        PortStarPower p;
+        sIn = 1;
+        if (on071("remake_balance")) {
+            portRulesDataStarPower(NULL, NULL, &p); /* (read as the battle opens) */
+        }
+    }
+    turns = BattleBreakSlot_GetBreakTurn();
+    if (turns > sTurns) {
+        const int card = BattleBreakSlotReelGetPtr(0)->item;
+        sBingoCard = card >= 0 && card < 4 ? card : 0;
+    }
+    sTurns = turns;
+}
+
+/* --- The linked remake's prices of badges ("rules_badge_prices"): in the item table itself, so shelves, sales, the
+ * shops' books and the Journal agree. Out again when it is off, in every online session (each game's prices are the
+ * GameCube's there) and in a file whose seed counts on the game's prices (the open world's, Archipelago's) --- */
+
+static int sShopPricesIn; /* a shop's own selling prices are in the table (evt_shop.c) */
+
+void portRulesShopPrices(int in) {
+    sShopPricesIn = in;
+}
+
+#define PRICED (BADGE_MAX - ITEM_GOLD_BAR_X3) /* items from the three Gold Bars to the last badge */
+static u16 sGamePrice[PRICED][3]; /* as the game has them, taken on the first frame */
+static u16 sMinePrice[PRICED][3]; /* the linked remake's, 0 none; kept: it is unlinked, or online, when they go out */
+
+static u16* priceOf(int i, int which) {
+    ItemData* d = &itemDataTable[ITEM_GOLD_BAR_X3 + i];
+    return which == 0 ? &d->buy_price : which == 1 ? &d->discount_price : &d->sell_price;
+}
+
+static void badgePrices(void) {
+    static int sKept, sRead, sWas = -1;
+    int i, n, item, price[3], changed = 0, wrong = 0, others = 0;
+    const int rule = on071("rules_badge_prices");
+    const int want = pbrPricesWanted(rule, rule && portRulesDataPrice(0, &item, price), portStateSyncOn(),
+                                     portOpenOn() || portOpenApFile() || portApNativeOn() || portApSessionOn() || portPcApFile());
+    if (!sKept) {
+        for (i = 0; i < PRICED * 3; i++) {
+            sGamePrice[i / 3][i % 3] = *priceOf(i / 3, i % 3);
+        }
+        sKept = 1;
+    }
+    if (seqGetSeq() != SEQ_GAME) {
+        sShopPricesIn = 0; /* (a shop left without its close) */
+    }
+    if (sShopPricesIn) {
+        return;
+    }
+    for (i = 0; !want && !sRead && i < PRICED * 3; i++) {
+        others |= *priceOf(i / 3, i % 3) != sGamePrice[i / 3][i % 3]; /* (a resumed game with them in) */
+    }
+    if (want ? sWas != 1 : others) {
+        for (i = 0; portRulesDataPrice(i, &item, price); i++) {
+            for (n = 0; n < 3 && item >= ITEM_GOLD_BAR_X3 && item < ITEM_GOLD_BAR_X3 + PRICED; n++) {
+                sMinePrice[item - ITEM_GOLD_BAR_X3][n] = (u16)price[n];
+            }
+            sRead = 1;
+        }
+    }
+    if (!sRead) {
+        if (sWas != want) {
+            portRuleTrace("rules_badge_prices", want, "no remake linked: the game's prices");
+        }
+        sWas = want;
+        return;
+    }
+    for (i = 0; i < PRICED; i++) {
+        for (n = 0; n < 3; n++) {
+            /* only from the game's own price to the remake's and back: another feature's price stays */
+            const u16 mine = sMinePrice[i][n], game = sGamePrice[i][n];
+            u16* at = priceOf(i, n);
+            const u16 next = (u16)pbrPriceNext(*at, game, mine, want);
+            changed += next != *at;
+            *at = next;
+        }
+        if (sMinePrice[i][0] > 0) {
+            wrong += *priceOf(i, 2) >= *priceOf(i, 1) || *priceOf(i, 1) >= *priceOf(i, 0);
+        }
+    }
+    if (sWas != want) {
+        portRuleTrace("rules_badge_prices", want, "%d prices %s, %d items out of order; Power Jump %d, %d, %d", changed,
+                      want ? "from the linked remake" : "back to the game's", wrong, itemDataTable[ITEM_POWER_JUMP].buy_price,
+                      itemDataTable[ITEM_POWER_JUMP].discount_price, itemDataTable[ITEM_POWER_JUMP].sell_price);
+    }
+    sWas = want;
 }
 
 /* the data tables the rules change, kept as the game had them */
@@ -273,32 +848,202 @@ static void sleepySheep(int want) {
     sApplied = want;
 }
 
-/* Charlieton's Pit stock: the remake adds Ultra Shroom and Jammin' Jelly
- * (evt_badgeshop.c leaves two slots for them past the zero end) */
+/* --- Charlieton in the Pit ("rules_pit_shop") ---
+ * With a remake linked, its shop: the goods, which of them have a fixed price, what the floor adds to the others'
+ * and the most he asks are read from the player's files; online the host's for everyone. Without one (or with a
+ * 0.7.0 friend) 0.7.0's: the game's goods and prices, with Ultra Shroom and Jammin' Jelly too. */
+#define PIT_GOODS 8 /* (the table has nine places, the last its end: evt_badgeshop.c) */
+typedef struct PitShop {
+    int n;    /* 0: not the remake's */
+    int add;  /* an item costs its price x (floor + add) / 10 */
+    int most; /* 0 none */
+    int good[PIT_GOODS]; /* item | its fixed price (0 none) << 12 */
+} PitShop;
+
+/* our item by the remake's name for it: both name an item alike after their own first words ("in_...") */
+static int itemOfRemake(const char* name) {
+    const char* tail = strchr(name, '_');
+    int i, k;
+    tail = tail != NULL ? strchr(tail + 1, '_') : NULL;
+    for (i = 1; tail != NULL && i < ITEM_TYPE_MAX; i++) {
+        const char* own = itemDataTable[i].name;
+        if (own == NULL || strncmp(own, "in_", 3) != 0) {
+            continue;
+        }
+        for (k = 0; own[3 + k] != '\0' && tolower((unsigned char)own[3 + k]) == tolower((unsigned char)tail[1 + k]); k++) {
+        }
+        if (own[3 + k] == '\0' && tail[1 + k] == '\0') {
+            return i;
+        }
+    }
+    return 0;
+}
+
+static int pitRead(PitShop* p) {
+    static const char kUi[] = "data/data_ui.elf.zst", kField[] = "data/param/data_param_field.elf.zst";
+    RtElf* e = rtElfLoad(kUi);
+    const RtSym* s = e != NULL ? rtElfSymSuffix(e, "12s_UIShopDataE") : NULL;
+    long i, count = s != NULL ? (long)(s->size / 24) : 0;
+    int in = 0;
+    memset(p, 0, sizeof(*p));
+    /* rows of 24 bytes: the shop's name on its first good's, the item, its fixed price */
+    for (i = 0; i < count; i++) {
+        const char* shop = rtElfStr(e, s, (uint64_t)i * 24);
+        const char* item = rtElfStr(e, s, (uint64_t)i * 24 + 8);
+        const unsigned price = rtElfU32(e, s, (uint64_t)i * 24 + 16);
+        if (shop != NULL) {
+            in = strcmp(shop, "badge_bottakuru100_table") == 0;
+        }
+        if (in && item != NULL) {
+            const int own = itemOfRemake(item);
+            if (own == 0 || price > 999 || p->n >= PIT_GOODS) {
+                rtElfFree(e);
+                return 0;
+            }
+            p->good[p->n++] = own | (int)price << 12;
+        }
+    }
+    if (e != NULL) {
+        rtElfFree(e);
+    }
+    if (p->n == 0 || (e = rtElfLoad(kField)) == NULL) {
+        return 0;
+    }
+    /* the parameters, as Appeal's (portRulesAppealOwn): a name and its number */
+    s = rtElfSymSuffix(e, "6s_dataE");
+    count = s != NULL ? (long)(s->size / 24) : 0;
+    for (i = 0; i < count; i++) {
+        const char* name = rtElfStr(e, s, (uint64_t)i * 24);
+        const float v = rtElfF32(e, s, (uint64_t)i * 24 + 8);
+        if (name != NULL && v >= 1.0f && v <= 9999.0f) {
+            if (rtNameEq("#hb1069c88d38fe1a5", name)) {
+                p->add = (int)v;
+            } else if (rtNameEq("#ha694125ab0b6f8d2", name)) {
+                p->most = (int)v;
+            }
+        }
+    }
+    rtElfFree(e);
+    return p->add > 0 && p->most > 0;
+}
+
+/* this game's own: read once for a linked remake, when the rule first asks */
+static const PitShop* pitOwn(void) {
+    static PitShop sShop;
+    static int sReadFor = -2;
+    const int version = rtRemakeVersion();
+    if (version != sReadFor) {
+        sReadFor = version;
+        if (version != RT_REMAKE_SUPPORTED || !pitRead(&sShop)) {
+            memset(&sShop, 0, sizeof(sShop));
+        }
+        portRuleTrace("rules_pit_shop", on("rules_pit_shop"), "the Pit's shop is %s",
+                      sShop.n > 0 ? "the linked remake's" : "our own");
+    }
+    return &sShop;
+}
+
+size_t portRulesPitShare(char* out, size_t cap) {
+    const PitShop* p;
+    size_t n = 0;
+    int i;
+    if (!on("rules_pit_shop") || !portStateSyncRules071() || (p = pitOwn())->n == 0 || cap < 40 * (PIT_GOODS + 3)) {
+        return 0;
+    }
+    n += (size_t)snprintf(out + n, cap - n, "rules071_pit=%d\nrules071_pit_add=%d\nrules071_pit_most=%d\n", p->n, p->add,
+                          p->most);
+    for (i = 0; i < p->n; i++) {
+        n += (size_t)snprintf(out + n, cap - n, "rules071_pit_%d=%d\n", i, p->good[i]);
+    }
+    return n;
+}
+
+/* the session's shop now; n 0: 0.7.0's */
+static PitShop pitNow(void) {
+    const PitShop* own = pitOwn();
+    PitShop p = {0};
+    char key[24];
+    int i;
+    p.n = portStateSyncRuleValue("rules071_pit", own->n);
+    p.add = portStateSyncRuleValue("rules071_pit_add", own->add);
+    p.most = portStateSyncRuleValue("rules071_pit_most", own->most);
+    if (p.n < 0 || p.n > PIT_GOODS || p.add <= 0 || p.most <= 0) {
+        p.n = 0;
+    }
+    for (i = 0; i < p.n; i++) {
+        snprintf(key, sizeof(key), "rules071_pit_%d", i);
+        p.good[i] = portStateSyncRuleValue(key, own->good[i]);
+        if ((p.good[i] & 0xFFF) == 0 || (p.good[i] & 0xFFF) >= ITEM_TYPE_MAX) {
+            p.n = 0;
+        }
+    }
+    return p;
+}
+
 static void pitShop(int want) {
     static int sApplied, sSaid = -1;
+    static s32 sOwn[PIT_GOODS + 1];
     int n = 0;
+    PitShop shop = {0};
     if (want != sSaid) {
         sSaid = want;
         portRuleTrace("rules_pit_shop", want, "the Pit's Charlieton %s Ultra Shrooms and Jammin' Jellies",
                       want ? "sells" : "has no");
     }
+    if (want) {
+        shop = pitNow();
+        want = shop.n > 0 ? 2 : 1;
+    }
     if (want == sApplied) {
         return;
     }
-    while (badge_bottakuru100_table[n] != 0) {
-        n++;
+    if (sApplied == 0) {
+        memcpy(sOwn, badge_bottakuru100_table, sizeof(sOwn));
+    } else {
+        memcpy(badge_bottakuru100_table, sOwn, sizeof(sOwn));
     }
-    if (want) {
+    if (want == 2) {
+        for (n = 0; n < shop.n; n++) {
+            badge_bottakuru100_table[n] = shop.good[n] & 0xFFF;
+        }
+        badge_bottakuru100_table[n] = 0;
+    } else if (want == 1) {
+        while (badge_bottakuru100_table[n] != 0) {
+            n++;
+        }
         badge_bottakuru100_table[n] = ITEM_ULTRA_SHROOM;
         badge_bottakuru100_table[n + 1] = ITEM_JAMMIN_JELLY;
         badge_bottakuru100_table[n + 2] = 0;
-    } else if (n >= 2 && badge_bottakuru100_table[n - 1] == ITEM_JAMMIN_JELLY &&
-               badge_bottakuru100_table[n - 2] == ITEM_ULTRA_SHROOM) {
-        badge_bottakuru100_table[n - 2] = 0;
-        badge_bottakuru100_table[n - 1] = 0;
     }
     sApplied = want;
+    if (portRuleTracing()) { /* (tests: what he sells, and for how much on floors 10, 50 and 90) */
+        for (n = 0; badge_bottakuru100_table[n] != 0; n++) {
+            const int item = badge_bottakuru100_table[n], buy = itemDataTable[item].buy_price;
+            printf("[rule] pit shop good %d: item 0x%X, %d / %d / %d coins\n", n + 1, item, portRulesPitPrice(item, buy, 9),
+                   portRulesPitPrice(item, buy, 49), portRulesPitPrice(item, buy, 89));
+        }
+    }
+}
+
+/* What the Pit's Charlieton asks on floor GSW_JON_FLOOR: the game's price (its buy_price x (floor + 11) / 10), or the
+ * linked remake's */
+int portRulesPitPrice(int item, int buy, int floor) {
+    int price = (floor + 11) * buy / 10;
+    if (on("rules_pit_shop")) {
+        const PitShop shop = pitNow();
+        int i;
+        if (shop.n > 0) {
+            price = (floor + shop.add) * buy / 10;
+            for (i = 0; i < shop.n; i++) {
+                if ((shop.good[i] & 0xFFF) == item && shop.good[i] >> 12 > 0) {
+                    price = shop.good[i] >> 12;
+                }
+            }
+            price = price > shop.most ? shop.most : price;
+        }
+    }
+    portRuleTrace("rules_pit_shop", on("rules_pit_shop"), "floor %d: item 0x%X costs %d", floor, item, price);
+    return price;
 }
 
 /* A Trouble's reward of 20 coins becomes 30. The rewards are paid by evt_sub_get_coin (evt_sub.c, its
@@ -342,14 +1087,146 @@ static int bossCoins(int kind) {
     return 0;
 }
 
+/* --- Running again ("rules_run_streak") --- */
+
+static int sRunRate = 100; /* this battle's own rate, before the streak */
+
+static int runStreak(void) {
+    return (swGet(PORT_GSWF_RUN_STREAK_FIRST) ? 1 : 0) + (swGet(PORT_GSWF_RUN_STREAK_LAST) ? 2 : 0);
+}
+
+static void runStreakSet(int streak) {
+    int i;
+    for (i = 0; i < 2; i++) {
+        if (streak & (1 << i)) {
+            swSet(PORT_GSWF_RUN_STREAK_FIRST + i);
+        } else {
+            swClear(PORT_GSWF_RUN_STREAK_FIRST + i);
+        }
+    }
+}
+
+/* how many battles run from count at most: the linked remake's number, else ours */
+static int runStreakMost(void) {
+    return pbrStreakMost(portRulesDataRunStreak());
+}
+
+/* the file's streak counts here: the rule on, the file's own battle, and in a shared battle only player 1's game writes
+ * (the others get it with the story's flags) */
+static int runStreakCounts(int writing) {
+    if (!on("rules_run_streak") || lentBattle()) {
+        return 0;
+    }
+    return !writing || !portStateSyncSharedBattle() || portStateSyncBattleSelf() == 0;
+}
+
+static int runStreakRate(int rate) {
+    int now = rate;
+    sRunRate = rate;
+    if (rate >= 100) {
+        return rate;
+    }
+    if (runStreakCounts(0)) {
+        const int most = runStreakMost();
+        now = pbrRunStart(1, rate, runStreak(), most);
+        portRuleTrace("rules_run_streak", 1, "ran away %d times in a row (%d count): the gauge starts at %d, not %d",
+                      runStreak(), most, now, rate);
+    } else {
+        portRuleTrace("rules_run_streak", 0, "the gauge starts at %d", rate);
+    }
+    return now;
+}
+
+void portRulesRanAway(int away) {
+    if (runStreakCounts(1)) {
+        const int was = runStreak(), now = pbrRunStreakNext(was, sRunRate, away, runStreakMost());
+        if (now != was) {
+            runStreakSet(now);
+        }
+        portRuleTrace("rules_run_streak", 1, "%s: the streak %d, was %d", away ? "got away" : "the try failed", now, was);
+    }
+}
+
+static void runStreakWon(void) {
+    if (runStreakCounts(1) && runStreak() != 0) {
+        portRuleTrace("rules_run_streak", 1, "a battle won: the streak 0, was %d", runStreak());
+        runStreakSet(0);
+    }
+}
+
+/* 0.7.1's bounties: the battle whose bounty a boss's is in the linked remake (its area's file and the name there), and
+ * Paper Cut's own amount without one: 0.7.0's by chapter, and the same steps for the bosses it had left out. The names
+ * are keys (port/remake_names.h) */
+static const struct {
+    short kind;
+    short own; /* -1: she pays nothing yet (her battle's file is read as it opens) */
+    const char* area;
+    const char* group;
+} kBounties[] = {
+    {UNIT_BLOOPER, 50, "tik", "#hb09db68c91f09903"},
+    {UNIT_GOLD_FUZZY, 50, "hei", "#h727d18a59d064a99"},
+    {UNIT_HOOKTAIL, 50, "gon", "#h525263f2ed1e9922"},
+    {UNIT_MAGNUS, 50, "mri", "#hcf9ea0079ac328f1"},
+    {UNIT_BELDAM_CHAPTER2, 50, "win", "#h3803c541b9a8a489"},
+    {UNIT_MACHO_GRUBBA, 100, "tou", "#h7869f0bccdcb786d"},
+    {UNIT_RAWK_HAWK, 100, "tou", "#h5a128ccf2ec9ae87"},
+    {UNIT_DOOPLISS_CHAPTER4_FIGHT1, 100, "jin", "#h0c33d030c4d6ff4f"},
+    {UNIT_DOOPLISS_CHAPTER4_FIGHT2, 100, "jin", "#h081b24f00997b041"},
+    {UNIT_ATOMIC_BOO, 100, "jin", "#h0e010eceb0d719ab"},
+    {UNIT_CORTEZ, 100, "muj", "#hbca916d94e1fbd4b"},
+    {UNIT_LORD_CRUMP_CHAPTER5, 100, "muj", "#h624dda38bf1b4f5f"},
+    {UNIT_SMORG, 200, "rsh", "#h4dd2768c02fc7953"},
+    {UNIT_MAGNUS2_0, 200, "aji", "#hf76e6c1d9705ecfb"},
+    {UNIT_GLOOMTAIL, 200, "las", "#h22ca53dae1f2fbc9"},
+    {UNIT_BELDAM_CHAPTER8, 200, "las", "#h9ce382f0ecd24e93"},
+    {UNIT_DOOPLISS_CHAPTER8, 200, "las", "#h9ce382f0ecd24e93"},
+    {UNIT_BOWSER_CHAPTER8, 200, "las", "#h1427612062e765bd"},
+    {UNIT_GRODUS, 200, "las", "#hb7b7131a461699c7"},
+    {UNIT_SHADOW_QUEEN_PEACH, -1, "las", "#hb286e861ca5afd1a"},
+    {UNIT_SHADOW_QUEEN_DEMON, 200, "las", "#hb286e861ca5afd1a"},
+    {UNIT_BONETAIL, 999, "jon", "#hd73d1df6d012f144"},
+};
+
 static int sBossCoins; /* the most a boss in this battle pays */
 static int sBossCoinsPaid; /* what the last battle won paid (the results screen shows it) */
+
+/* what this battle pays by 0.7.1's rule: a boss's battle or a floor of the Pit; 0 any other */
+static int bountyNow(const BattleWork* wp) {
+    const BattleGroupSetup* group = wp->fbatInfo != NULL && wp->fbatInfo->setup != NULL ? wp->fbatInfo->setup->groupSetup : NULL;
+    const char* pit = portJonGroupName(group);
+    int i, most = 0, linked;
+    if (portDarkBooFighting()) {
+        return 0; /* (Paper Cut's own, to be fought again and again) */
+    }
+    for (i = 0; i < BATTLE_UNIT_MAX; i++) {
+        const BattleUnit* u = wp->units[i];
+        unsigned k;
+        for (k = 0; u != NULL && u->alliance == 1 && k < sizeof(kBounties) / sizeof(kBounties[0]); k++) {
+            if (kBounties[k].kind != u->currentKind) {
+                continue;
+            }
+            linked = portRulesDataBounty(kBounties[k].area, kBounties[k].group);
+            linked = pbrBounty(1, kBounties[k].own, linked);
+            most = linked > most ? linked : most;
+            pit = NULL; /* (Bonetail's floor) */
+        }
+    }
+    if (pit != NULL) {
+        most = pbrBounty(1, pbrPitBounty(swByteGet(GSW_JON_FLOOR)), portRulesDataBounty("jon", pit));
+    }
+    return most;
+}
 
 static void bossSeen(void) {
     BattleWork* wp = _battleWorkPointer;
     int i;
     if (seqGetSeq() != SEQ_BATTLE || wp == NULL) {
         sBossCoins = 0;
+        return;
+    }
+    if (on071("rules_boss_coins")) {
+        const int now = bountyNow(wp);
+        sBossCoins = now > sBossCoins ? now : sBossCoins;
         return;
     }
     for (i = 0; i < BATTLE_UNIT_MAX; i++) {
@@ -361,7 +1238,7 @@ static void bossSeen(void) {
 }
 
 void portRulesBattleWon(struct BattleWork* wp) {
-    (void)wp;
+    runStreakWon();
     sBossCoinsPaid = 0;
     bossSeen();
 #ifdef TTYD_BACKEND_AURORA
@@ -374,13 +1251,17 @@ void portRulesBattleWon(struct BattleWork* wp) {
 #endif
     if (sBossCoins > 0) {
         portRuleTrace("rules_boss_coins", on("rules_boss_coins"), "a boss beaten: %d coins of bounty",
-                      on("rules_boss_coins") ? sBossCoins : 0);
+                      pbrBounty(on("rules_boss_coins"), sBossCoins, -1));
     }
     if (sBossCoins > 0 && on("rules_boss_coins")) {
         printf("[rules] boss coins: %d\n", sBossCoins);
         fflush(stdout);
-        pouchAddCoin(sBossCoins);
-        sBossCoinsPaid = sBossCoins;
+        if (portStateSyncRules071()) {
+            portBountyWon(wp, sBossCoins); /* (paid as the coins begin to fall: portBountyShower) */
+        } else {
+            pouchAddCoin(sBossCoins);
+            sBossCoinsPaid = sBossCoins;
+        }
     }
     sBossCoins = 0;
 }
@@ -446,6 +1327,12 @@ void portRulesTargets(BattleWorkWeaponTargets* d) {
     if (!mario) {
         return; /* Mario out of reach: as the game had it */
     }
+    if (d->weapon != NULL && (d->weapon->targetClassFlags & TARGET_CLASS_MULTIPLE)) {
+        /* its magic attack is on both of them, as in the remake: only the two that drain FP are Mario's */
+        portRuleTrace("rules_flower_fuzzy", on("rules_flower_fuzzy"), "a Flower Fuzzy's magic: all %d targets",
+                      d->numTargets);
+        return;
+    }
     portRuleTrace("rules_flower_fuzzy", on("rules_flower_fuzzy"), "a Flower Fuzzy's targets: %s",
                   on("rules_flower_fuzzy") ? "Mario only" : "Mario and the partner");
     if (!on("rules_flower_fuzzy")) {
@@ -502,6 +1389,36 @@ float portRulesFirstStrikeReach(struct NpcEntry* npc, float r) {
     return on("rules_spider_strike") ? r + 20.0f : r;
 }
 
+static int sDrinks, sDrinksTurn; /* the Swoopulas that drank in this round of this battle (dataFrame) */
+
+/* TRUE when the Swoopula that has reached its target swoops past it: by who is hurt and how many drank this round (pbrSwoop) */
+static int swoopNow(EventEntry* event) {
+    BattleWork* wp = _battleWorkPointer;
+    const BattleUnit* self = BattleGetUnitPtr(wp, BattleTransID(event, BTL_UNIT_SELF));
+    BattleUnit* mario = BattleGetMarioPtr(wp);
+    const BattleUnit* partner = mario != NULL ? BattleGetPartnerPtr(wp, mario) : NULL;
+    int weights[2] = {1, 1}, swoop;
+    if (self == NULL || mario == NULL) {
+        return irand(100) < 50;
+    }
+    if (sDrinksTurn != wp->turnCount) {
+        sDrinksTurn = wp->turnCount;
+        sDrinks = 0;
+    }
+    /* (a partner who is down still counts with the HP he could have) */
+    swoop = pbrSwoop(self->currentHp, self->maxHp, mario->currentHp + (partner != NULL ? partner->currentHp : 0),
+                     mario->maxHp + (partner != NULL ? partner->maxHp : 0), sDrinks);
+    portRuleTrace("rules_swoopula_swoop, why", 1, "%s", swoop > 0    ? "enough of them drank this round"
+                                                       : swoop == 0 ? "it is hurt"
+                                                                    : "a roll");
+    if (swoop < 0) {
+        portRulesDataSwoop(weights);
+        swoop = irand(weights[0] + weights[1]) < weights[0];
+    }
+    sDrinks += !swoop;
+    return swoop;
+}
+
 /* the remake's Swoop: the bite's own data, without piercing (its power as
  * the bite's; a plain hit, so nothing is drained) */
 int portEvtRuleSwoop(EventEntry* event, int isFirstCall) {
@@ -509,7 +1426,7 @@ int portEvtRuleSwoop(EventEntry* event, int isFirstCall) {
     const BattleWeapon* bite = (const BattleWeapon*)evtGetValue(event, event->args[0]);
     BattleWeapon* out = NULL;
     (void)isFirstCall;
-    if (bite != NULL && on("rules_swoopula_swoop") && irand(100) < 50) {
+    if (bite != NULL && on("rules_swoopula_swoop") && swoopNow(event)) {
         sSwoop = *bite;
         sSwoop.special &= ~SPECIAL_PIERCES_DEFENSE;
         out = &sSwoop;
@@ -958,15 +1875,33 @@ int portRulesEscapeRate(int rate) {
     for (i = 0; i < BATTLE_UNIT_MAX; i++) {
         BattleUnit* u = wp->units[i];
         if (u != NULL && u->alliance == 1 && isDoopliss(u->currentKind)) {
-            portRuleTrace("rules_doopliss", on("rules_doopliss"), "Run Away from Doopliss: the gauge starts at %d",
-                          on("rules_doopliss") && rate < 90 ? 90 : rate);
-            return on("rules_doopliss") && rate < 90 ? 90 : rate; /* the gauge starts nearly full */
+            /* the remake's gauge starts full in the one fight that is there to be run from (he can't be hurt in it) */
+            int now = rate;
+            if (on("rules_doopliss") && u->currentKind == UNIT_DOOPLISS_CHAPTER4_INVINCIBLE) {
+                now = portRulesDataDooplissRun();
+                now = now > 0 ? now : 100;
+            }
+            portRuleTrace("rules_doopliss", on("rules_doopliss"), "Run Away from Doopliss kind 0x%X: the gauge starts at %d",
+                          (unsigned)u->currentKind, now);
+            return runStreakRate(now);
         }
     }
-    return rate;
+    return runStreakRate(rate);
 }
 
-/* the chapter 4 Doopliss fight holds a Life Shroom (the game's own enemy
+/* Doopliss's second fight (unit_faker_mario.c), beaten before Vivian has joined Mario: 1, he gets up again. No item:
+ * 0.7.0 gave him a Life Shroom, which came back whenever he was beaten once, and could be stolen */
+int portEvtRuleDooplissUp(EventEntry* event, int isFirstCall) {
+    const int vivian = evtGetValue(event, event->args[0]);
+    const int up = pbrDooplissUp(on071("rules_doopliss"), vivian);
+    (void)isFirstCall;
+    evtSetValue(event, event->args[1], up);
+    portRuleTrace("rules_doopliss", on071("rules_doopliss"), "Doopliss beaten, Vivian %s: %s", vivian ? "at Mario's side" : "not there yet",
+                  up ? "he gets up again" : "he stays down");
+    return EVT_RETURN_DONE;
+}
+
+/* with a 0.7.0 friend online, as 0.7.0: Doopliss's second fight holds a Life Shroom (the game's own enemy
  * revive), given once a battle */
 static void dooplissShroom(void) {
     static int sGiven;
@@ -976,7 +1911,7 @@ static void dooplissShroom(void) {
         sGiven = 0;
         return;
     }
-    if (sGiven) {
+    if (sGiven || portStateSyncRules071()) {
         return;
     }
     for (i = 0; i < BATTLE_UNIT_MAX; i++) {
@@ -1017,6 +1952,14 @@ int portEvtRuleShedHit(EventEntry* event, int isFirstCall) {
     return EVT_RETURN_DONE;
 }
 
+static const char* trGame(const char* english) {
+#ifdef TTYD_BACKEND_AURORA
+    return portTrGame(english);
+#else
+    return english; /* the headless build has no translations */
+#endif
+}
+
 /* --- The Glitz Pit ("rules_glitz_conditions") --- */
 
 /* the fighters' ids (tou.c fighterDt) */
@@ -1026,7 +1969,9 @@ int portEvtRuleShedHit(EventEntry* event, int isFirstCall) {
  * partner's FP moves at least param times; no Glitz Pit table has it */
 #define TOU_RULE_PARTNER_MOVE 0x35
 
-int portRulesGlitzRule(int mode, int after, const char** speech, int* id, int* param, int* param2) {
+int portRulesGlitzRule(int mode, int after, int minor, const char** speech, int* id, int* param, int* param2) {
+    /* the Iron Adonises' own condition holds while Mario is in the minor league */
+    const int adonises = mode == TOU_ARMORED_HARRIERS && !after && minor;
     /* tests: $TTYD_GLITZ_RULE=<id> books every match with that condition (an ACT_RECORD_COND_ id, 0 none:
      * always kept), so the climb doesn't hang on a random condition the auto battler ignores
      * (tests/port/full_run, chapter 3); read once */
@@ -1046,12 +1991,12 @@ int portRulesGlitzRule(int mode, int after, const char** speech, int* id, int* p
         *param2 = 255;
         return 1;
     }
-    if (mode == TOU_RAWK_HAWK || mode == TOU_ARMORED_HARRIERS) {
+    if (mode == TOU_RAWK_HAWK || adonises) {
         portRuleTrace("rules_glitz_conditions", on("rules_glitz_conditions"), "%s's match: %s",
                       mode == TOU_RAWK_HAWK ? "Rawk Hawk" : "the Iron Adonises",
                       !on("rules_glitz_conditions")  ? "the game's own condition"
                       : mode == TOU_RAWK_HAWK ? "no condition"
-                                              : "a partner's FP move");
+                                              : "a partner's move");
     }
     if (!on("rules_glitz_conditions")) {
         return 0;
@@ -1063,7 +2008,7 @@ int portRulesGlitzRule(int mode, int after, const char** speech, int* id, int* p
         *param2 = 0;
         return 1;
     }
-    if (mode == TOU_ARMORED_HARRIERS) {
+    if (adonises) {
         *speech = after ? "pc_rules_tou_partner_re" : "pc_rules_tou_partner";
         *id = TOU_RULE_PARTNER_MOVE;
         *param = 1;
@@ -1071,6 +2016,147 @@ int portRulesGlitzRule(int mode, int after, const char** speech, int* id, int* p
         return 1;
     }
     return 0;
+}
+
+/* what the condition counts: any attack or support move of the partner's, its free ones (Shell Toss) too, as the
+ * remake's */
+int portRulesPartnerMoves(int fpMoves, int attacks, int supports) {
+    const int all = on("rules_glitz_conditions");
+    portRuleTrace("rules_glitz_conditions", on("rules_glitz_conditions"), "the partner's moves counted: %d",
+                  all ? attacks + supports : fpMoves);
+    return all ? attacks + supports : fpMoves;
+}
+
+/* the conditions the game's three tables draw from: a condition's code on the file is its place here + 1 (never
+ * reordered) */
+static const unsigned char kConditions[14] = {0x12, 0x01, 0x03, 0x30, 0x05, 0x1A, 0x20,
+                                              0x3B, 0x06, 0x0B, 0x2B, 0x41, 0x40, 0x3F};
+#define CONDITIONS ((int)sizeof(kConditions))
+
+static int conditionCode(int id) {
+    int i;
+    for (i = 0; i < CONDITIONS; i++) {
+        if (kConditions[i] == id) {
+            return i + 1;
+        }
+    }
+    return 0;
+}
+
+static void conditionsLast(int last[PBR_KEPT]) {
+    int i, b;
+    for (i = 0; i < PBR_KEPT; i++) {
+        last[i] = 0;
+        for (b = 0; b < PORT_GLITZ_RULES_BITS; b++) {
+            last[i] |= swGet(PORT_GSWF_GLITZ_RULES_FIRST + i * PORT_GLITZ_RULES_BITS + b) ? 1 << b : 0;
+        }
+        /* (two files' conditions may meet online in one entry: what no condition has counts as none) */
+        last[i] = last[i] > CONDITIONS ? 0 : last[i];
+    }
+}
+
+static void conditionsKeep(const int last[PBR_KEPT], int code) {
+    int i, b;
+    for (i = 0; i < PBR_KEPT; i++) {
+        const int now = i > 0 ? last[i - 1] : code;
+        for (b = 0; b < PORT_GLITZ_RULES_BITS; b++) {
+            const int flag = PORT_GSWF_GLITZ_RULES_FIRST + i * PORT_GLITZ_RULES_BITS + b;
+            if (now & (1 << b)) {
+                swSet(flag);
+            } else {
+                swClear(flag);
+            }
+        }
+    }
+}
+
+/* a condition this player can't meet, or can't break */
+static int conditionIdle(int id) {
+    const PouchData* pouch = pouchGetPtr();
+    int i, partners = 0;
+    for (i = 1; i < 8; i++) {
+        partners += (pouch->partyData[i].flags & 1) != 0;
+    }
+    switch (id) {
+        case 0x40: /* the partner doesn't attack */
+        case 0x3F: /* Mario doesn't: the partner has to */
+            return partners == 0;
+        case 0x20: /* no other partner called in */
+        case 0x2B: /* appeals */
+            return partners < 2;
+        case 0x30: /* no FP used */
+            return pouch->maximumFP <= 0;
+        case 0x06: /* a Special Move used */
+            return pouch->starPowersObtained == 0;
+    }
+    return 0;
+}
+
+int portRulesGlitzDraw(const int* ids, int n, int (*draw)(void)) {
+    int last[PBR_KEPT], open = 0, only = -1, i, tries;
+    if (!on("rules_glitz_conditions") || n <= 0) {
+        return -1;
+    }
+    for (i = 0; i < n; i++) {
+        if (ids[i] >= 0 && !conditionIdle(ids[i])) {
+            open++;
+            only = i;
+        }
+    }
+    if (open == 0) {
+        return -1;
+    }
+    conditionsLast(last);
+    for (tries = 0; open > 1 && tries < 100; tries++) {
+        const int k = draw() % n;
+        if (ids[k] < 0 || conditionIdle(ids[k])) {
+            continue;
+        }
+        only = k;
+        if (pbrConditionTaken(last, conditionCode(ids[k]), draw() % PBR_KEPT)) {
+            break;
+        }
+    }
+    portRuleTrace("rules_glitz_conditions", 1, "condition 0x%X drawn, the last ones were 0x%X, 0x%X, 0x%X", (unsigned)ids[only],
+                  last[0] ? kConditions[last[0] - 1] : 0u, last[1] ? kConditions[last[1] - 1] : 0u,
+                  last[2] ? kConditions[last[2] - 1] : 0u);
+    /* (online the host's file keeps them; a guest has them from it) */
+    if (!lentBattle() && !portStateSyncCoopGuest() && conditionCode(ids[only]) != 0) {
+        conditionsKeep(last, conditionCode(ids[only]));
+    }
+    return only;
+}
+
+/* --- The Glitz Pit's pay ("rules_glitz_pay") --- */
+
+static int sPayBonus; /* the part of the last pay that was for the condition */
+
+int portRulesGlitzPay(int opponent, int won, int pay) {
+    /* a team's fixed place: its id (tou.c fighterDt), the two late teams the lowest */
+    const int place = opponent >= 0 && opponent < PBR_ARENA_LOWEST ? opponent : PBR_ARENA_LOWEST;
+    const int kept = swGet(GSWF_TOU_LAST_RULE_MET) != 0;
+    const int after = swStoryPeek() >= STORY_STG3_34_RETURN_TO_ROGUEPORT;
+    int base = pay, bonus = 0, linked, all;
+    sPayBonus = 0;
+    if (!on("rules_glitz_pay") || lentBattle()) {
+        portRuleTrace("rules_glitz_pay", 0, "%s against team %d pays %d", won ? "a win" : "a loss", opponent, pay);
+        return pay;
+    }
+    linked = portRulesDataGlitzPay(opponent < PBR_ARENA_LOWEST ? place : -1, won, after, &base, &bonus);
+    all = pbrGlitzPay(1, pay, won, kept, place, linked, base, bonus, &sPayBonus);
+    portRuleTrace("rules_glitz_pay", 1, "%s against team %d, the condition %s: %d and %d", won ? "a win" : "a loss", opponent,
+                  kept ? "kept" : "not kept", all - sPayBonus, sPayBonus);
+    return all;
+}
+
+int portEvtRuleGlitzBonus(EventEntry* event, int isFirstCall) {
+    static char sLine[256];
+    (void)isFirstCall;
+    if (sPayBonus > 0) {
+        snprintf(sLine, sizeof(sLine), trGame("<p>\nThat's with a bonus for keeping\nthe condition. Coins: %d!\n<k>\n<o>"), sPayBonus);
+    }
+    evtSetValue(event, event->args[0], sPayBonus > 0 ? (EvtWord)portTextOwn(sLine) : 0);
+    return EVT_RETURN_DONE;
 }
 
 const char* portRulesGlitzDesc(int id) {
@@ -1097,14 +2183,6 @@ int portEvtRuleCakeSp(EventEntry* event, int isFirstCall) {
     return EVT_RETURN_DONE;
 }
 
-static const char* trGame(const char* english) {
-#ifdef TTYD_BACKEND_AURORA
-    return portTrGame(english);
-#else
-    return english; /* the headless build has no translations */
-#endif
-}
-
 /* Grubba's and (after chapter 3) Jolene's lines for the remake's conditions,
  * in Paper Cut's own words, following their booking speech (stg3_tou_107_00 /
  * stg3_tou_re_361, which end with <o>); the short texts as the condition banner and the booking
@@ -1122,15 +2200,15 @@ const char* portRulesMsg(const char* tag) {
                       "<p>\nNow go out there and bring\nthe house down, all right?\n<k>");
     }
     if (strcmp(tag, "pc_rules_tou_partner") == 0) {
-        return trGame("<p>\nHere's the deal, son: this time\nI want your partner to use\none of their FP moves, OK?\n<k>\n"
+        return trGame("<p>\nHere's the deal, son: this time\nI want your partner to attack\nor use a support move, OK?\n<k>\n"
                       "<p>\nThose iron boys don't feel a\nthing from your boots, so\nlet your buddy shine!\n<k>");
     }
     if (strcmp(tag, "pc_rules_tou_partner_re") == 0) {
-        return trGame("<p>\nOne thing: for this battle,\nI'd like your partner to use\none of their FP moves, OK?\n<k>\n"
+        return trGame("<p>\nOne thing: for this battle,\nI'd like your partner to attack\nor use a support move, OK?\n<k>\n"
                       "<p>\nNow go out there and bring\nthe house down, all right?\n<k>");
     }
     if (strcmp(tag, "pc_rules_tou_cp_partner") == 0) {
-        return trGame("Have your partner use an\nFP move at least once!");
+        return trGame("Have your partner attack or\nuse a support move!");
     }
     if (strcmp(tag, "pc_rules_tou_cp_free") == 0) {
         return trGame("Just win the match!");
@@ -1466,7 +2544,7 @@ int portRulesAutoWin(NpcEntry* npc, FieldBattleInfo* info) {
     }
     if (strncmp(gp->currentMapName, "jon", 3) == 0 || portMasterQuestOn() || portStateSyncOn() ||
         portChallenge("challenge_ohko") || portChallenge("challenge_guard") || portChallenge("challenge_commands") ||
-        portChallenge("challenge_no_battle_items")) {
+        portChallenge("challenge_no_battle_items") || portLegendModeOn()) {
         return 0;
     }
     /* the fights the game itself won't let Bump Attack end, or never lets Mario run from */
@@ -1499,6 +2577,9 @@ int portRulesAutoWin(NpcEntry* npc, FieldBattleInfo* info) {
                 pouch->level > k->level ? 0 : (int)(scale * (float)(k->level - pouch->level) / 2.0f) + k->bonusExp,
                 k->bonusExp, group->numEnemies);
         }
+        if (portRunRulesNoLevels()) {
+            exp = 0; /* (the run rule No level-ups) */
+        }
         if (pouch->starPoints + exp >= 100) {
             return 0;
         }
@@ -1525,6 +2606,7 @@ int portRulesAutoWin(NpcEntry* npc, FieldBattleInfo* info) {
     BattleInfomationSetBattleSetupInfo(info, &npc->battleInfo);
     info->coins = (u32)coins;
     autoWinDrops(&npc->battleInfo);
+    runStreakWon(); /* (a battle won all the same) */
     pouch->starPoints = (s16)(pouch->starPoints + exp);
     printf("[rules] auto-win%s: group level %d, Mario %d, %d coins, %d Star Points\n", story ? " (story mode)" : "",
            top, pouch->level, coins, exp);
@@ -1539,7 +2621,7 @@ int portStoryMode(void) {
     if (mode == 0 || gp == NULL || portStateSyncOn() || portMasterQuestOn() ||
         strncmp(gp->currentMapName, "jon", 3) == 0 || portChallenge("challenge_ohko") ||
         portChallenge("challenge_guard") || portChallenge("challenge_commands") ||
-        portChallenge("challenge_no_battle_items")) {
+        portChallenge("challenge_no_battle_items") || portLegendModeOn()) {
         return 0;
     }
     return mode;
@@ -1555,7 +2637,62 @@ int portRulesFlashAlpha(int alpha) {
     return on("less_flashing") ? alpha / 4 : alpha;
 }
 
+/* the menus' side of it (port/calm.h): the launcher, Settings and the Start menu change plainly */
+int portCalm(void) {
+    return on("less_flashing");
+}
+
+/* tests: $TTYD_BATTLE_RULE=<id> gives every battle a Glitz Pit condition's id (rules_glitz_clear_head); $TTYD_MERLEE=1
+ * has Merlee's charm ready to be picked in every battle (rules_merlee_99) */
+static void testFrame(void) {
+    static int sRule = -1, sMerlee, sIn;
+    if (sRule < 0) {
+        const char* r = getenv("TTYD_BATTLE_RULE");
+        const char* m = getenv("TTYD_MERLEE");
+        sRule = r != NULL ? (int)strtol(r, NULL, 0) : 0;
+        sMerlee = m != NULL && m[0] == '1';
+    }
+    if (sRule == 0 && !sMerlee) {
+        return;
+    }
+    if (seqGetSeq() != SEQ_BATTLE || _battleWorkPointer == NULL || _battleWorkPointer->fbatInfo == NULL) {
+        sIn = 0;
+        return;
+    }
+    if (sRule != 0) {
+        _battleWorkPointer->fbatInfo->ruleType = (u8)sRule;
+    }
+    if (sMerlee && !sIn) {
+        PouchData* pouch = pouchGetPtr();
+        pouch->merleeCurseUsesRemaining = 5;
+        pouch->merleeNextCurseType = 0;
+        pouch->turnsUntilMerleeActivation = 1;
+    }
+    sIn = 1;
+}
+
+/* the linked remake's battle tables read as a battle opens, not at its first hit */
+static void dataFrame(void) {
+    static int sIn;
+    const int in = seqGetSeq() == SEQ_BATTLE;
+    int a, b;
+    if (in && !sIn) {
+        sDrinks = 0;
+        sDrinksTurn = -1;
+        if (on("rules_status_turns")) {
+            portRulesDataTurns(UNIT_NULL, 0, &a, &b);
+        }
+        if (on("rules_deep_sleep")) {
+            portRulesDataWake(NULL, -1, UNIT_NULL);
+        }
+    }
+    sIn = in;
+}
+
 void portRulesFrame(void) {
+    testFrame();
+    dataFrame();
+    starPowerFrame();
     portRoomWarpFrame(); /* practice_more_pc.c: a warp asked for */
     portPracticeJumpFrame(); /* practice_jump_pc.c: a jump to a chapter asked for (and its question) */
     dooplissShroom();
@@ -1564,6 +2701,8 @@ void portRulesFrame(void) {
     immuneCross();
     portBattleOrderFrame(); /* battle_order_pc.c: turn order and enemy intent */
     sleepySheep(on("rules_sleepy_sheep"));
+    badgePrices();
     pitShop(on("rules_pit_shop"));
     bossSeen();
+    portBountyFrame();
 }

@@ -22,7 +22,7 @@ bom_03::bom_03_init_evt 5473c2e271f15df4
 bom_04::bom_04_init_evt 1d2a6337ff13b5e5
 dou_00::dou_00_init_evt 552693f4c3c30e73
 dou_02::dou_02_init_evt f602ee89002cbd29
-dou_03::dou_03_init_evt b028e963ea26e5f9
+dou_03::dou_03_init_evt 06782f3c594b2e07
 dou_04::dou_04_init_evt f614b5c3d8992450
 dou_04::kuribo_talk 17e8c9b4617c3ad8
 dou_05::dou_05_init_evt ef6e7acba7038cfe
@@ -284,7 +284,7 @@ tou_01::tou_01_init_evt 4ba4ce8d22048f67
 tou_02::evt_poster_8 9c6fad173bbc9985
 tou_02::tou_02_init_evt f9f34f9261586eea
 tou_03::evt_boss_stone 836f637ce3c3fc1f
-tou_04::tou_04_init_evt a22723ae448177c2
+tou_04::tou_04_init_evt 7c28b9fef5869948
 tou_05::evt_hiki_open 24ab4d01d2173d9b
 tou_05::talk_kinoshikowa c2976e017310a0e0
 tou_05::tou_05_init_evt 1639d3fd7ff97aaf

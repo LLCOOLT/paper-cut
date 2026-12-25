@@ -18,6 +18,7 @@
 #include "driver/seqdrv.h"
 #include "mario/mario_party.h"
 #include "mario/mario_pouch.h"
+#include "port/members.h"
 #include "party.h"
 #include "system.h"
 
@@ -340,7 +341,7 @@ int rogueMetaEventCount(void) {
     return has(ROGUE_UNLOCK_EVENTS) ? EVENTS : EVENT_DOJO;
 }
 static int sResumed;  /* the run was continued: its floors as they were kept */
-static int sLent;     /* the file's PM64 partners' looks kept (roguePm64Lend) */
+static int sLent;     /* the places are the run's (roguePm64Lend) */
 static int sRevived;  /* a count, for the page */
 static int* sUseUnlocks;
 static int* sPm64Floors;
@@ -436,16 +437,15 @@ void rogueMetaStart(unsigned seed, int floors, int difficulty) {
     fflush(stdout);
 }
 
-void rogueMetaResume(const RogueMetaRun* m) {
+void rogueMetaResume(const RogueMetaRun* m, const PortLentKeep* k) {
     sRun = *m;
     sResumed = 1;
-    roguePm64Lend();
     sLent = 1;
-    portPm64WornSet(sRun.worn); /* (the run's PM64 partners on their hosts again) */
+    portMembersLentWear(sRun.worn, k); /* (the run's friends with Mario, those worn on their places again) */
 }
 
 void rogueMetaKeep(RogueMetaRun* out) {
-    if (sLent && roguePm64PartnersReady()) {
+    if (sLent) {
         portPm64WornGet(sRun.worn); /* (a look changed on the Party tab is kept too) */
     }
     *out = sRun;
@@ -453,10 +453,7 @@ void rogueMetaKeep(RogueMetaRun* out) {
 
 void rogueMetaRestore(void) {
     rogueShopClose();
-    if (sLent) {
-        sLent = 0;
-        roguePm64Return();
-    }
+    sLent = 0; /* (the file's looks, ranks and HP: rogue_aurora.c's restore, portMembersReturn) */
 }
 
 /* --- the floors --- */

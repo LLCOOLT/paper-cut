@@ -895,6 +895,33 @@ static const PortMqSet* remix2Set(int fights, int traits) {
 
 static const PortMqSet* customSet(void);
 
+/* the Legend difficulty's (port/include/port/legend_mode.h): the curated set's enemy lines as move sets only, their
+ * statuses, element and piercing; no HP or attack changes (Legend's own 3x), no variants, no formations */
+const PortMqSet* portMasterQuestLegendSet(void) {
+    static PortMqSet sLegend;
+    static signed char sState; /* 0 not made, 1 good, -1 bad */
+    if (sState == 0) {
+        const PortMqSet* traits = remix2Set(0, 1);
+        int i;
+        sState = traits != NULL ? 1 : -1;
+        if (traits != NULL) {
+            sLegend = *traits;
+            snprintf(sLegend.name, sizeof(sLegend.name), "Legend");
+            sLegend.fightCount = 0;
+            sLegend.variantCount = 0;
+            for (i = 0; i < sLegend.enemyCount; i++) {
+                PortMqEnemy* e = &sLegend.enemies[i];
+                e->hpAdd = 0;
+                e->hpPercent = 100;
+                e->atkAdd = 0;
+                e->variant = 0;
+            }
+            fprintf(stdout, "[master quest] Legend's move sets: %d enemy lines\n", sLegend.enemyCount);
+        }
+    }
+    return sState > 0 ? &sLegend : NULL;
+}
+
 const PortMqSet* portRemix2Set(void) {
     const int fights = portRemix2Fights(), traits = portRemix2Traits();
     if (fights == PORT_RX_FIGHTS_CUSTOM) {

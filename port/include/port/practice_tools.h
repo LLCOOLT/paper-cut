@@ -53,6 +53,7 @@ enum {
     PORT_STAT_STAR_PIECES,
     PORT_STAT_SHINE_SPRITES,
     PORT_STAT_PIANTA_TOKENS,
+    PORT_STAT_CRYSTAL_STARS, /* 0-7: each with its Special and Star Power (port/include/port/practice_edit.h) */
     PORT_STAT_COUNT
 };
 /* In a battle HP and FP are read from and set on Mario's battle unit as well (its HUD shows the unit's,
@@ -60,7 +61,7 @@ enum {
 int portPracticeStat(int which);
 void portPracticeSetStat(int which, int value);
 /* the stat's name in the test scripts' practice stat (coins hp maxhp fp maxfp bp sp maxsp level
- * starpoints pieces shines), -1 for none */
+ * starpoints pieces shines tokens stars), -1 for none */
 int portPracticeStatByName(const char* name);
 /* the test scripts' practice show: Mario's and the partner's HP and FP in the pouch, the battle's units
  * (in a battle) and the HUD, one line */
@@ -75,6 +76,10 @@ const char* portPracticeItemName(int id, char* out, int size);
 /* the id is a real item in this version's table and text (the lists show only these; Give refuses others):
  * not one of the unused "Invalid Item" entries */
 int portPracticeItemListed(int id);
+/* ...and of that kind (0 item, 1 badge, 2 key item): the item and badge lists run on past the game's table to
+ * the port's items, where Paper Mario 64's badges and dishes and Sticker Star's Things are listed while their
+ * game is linked and its setting on */
+int portPracticeItemListedIn(int kind, int id);
 /* the test scripts' practice items: every kind's list checked, one line each, and any listed entry whose
  * name reads as an unused one named ("[practice] items: kind K, N listed, M left out[, BAD ...]") */
 void portPracticeItemsCheck(void);

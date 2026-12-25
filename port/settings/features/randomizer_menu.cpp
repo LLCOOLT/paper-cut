@@ -13,12 +13,12 @@
 #include "port/pause_forms.h"
 #include "port/restart.h"
 #include "port/settings.h"
+#include "port/tr.h"
 #include "port/companion_menu.h"
 #include "../code_cards.h"
 #include "../../archipelago/ttyd_ap.h"
 #include "../../archipelago/ttyd_rando.h"
 #include "../../archipelago/rando_gen.h"
-#include "port/pm64.h"
 
 #include <SDL3/SDL.h>
 #ifdef __APPLE__
@@ -47,8 +47,8 @@ struct Toggle {
 };
 bool noOpenWorld(const PortRandoSettings& s) { return s.openWorld == 0 && portRandoApWorldSupported(); }
 bool openWorldOn(const PortRandoSettings& s) { return s.openWorld != 0; }
-// (a linked Paper Mario 64 ROM's; one already on stays shown so it can be turned off)
-bool pm64Offered(const PortRandoSettings& s) { return s.pm64 != 0 || (s.openWorld == 0 && portPm64Linked() != 0); }
+// (0.7.0's eight in a classic seed; More partners, rando_more_finds.cpp, is where they are turned on now)
+bool pm64Offered(const PortRandoSettings& s) { return s.pm64 != 0; }
 const Toggle kToggles[] = {
     {"Badges", "Badges move among the places the game hands them out.", &PortRandoSettings::badges, nullptr},
     {"Items", "Items nothing needs move among their places.", &PortRandoSettings::items, nullptr},
@@ -152,7 +152,10 @@ int rows(PortPauseRow* out, int max) {
                    "off again for your other files.",
                    onOff(s.enabled), kEnabled));
   {
-    PortPauseRow r = portPauseRow("Seed", "{A}: type a seed (any text). Empty: a random one at start.",
+    PortPauseRow r = portPauseRow("Seed",
+                                  portRandoSeedOld()
+                                      ? "An older seed: its places are as in 0.7.0 and before. A new seed uses the newest logic."
+                                      : "{A}: type a seed (any text). Empty: a random one at start.",
                                   s.seed[0] == '\0' ? "(random)" : nullptr, kSeed);
     plainCopy(r.value, sizeof(r.value), s.seed);
     add(r);
@@ -231,6 +234,15 @@ int rows(PortPauseRow* out, int max) {
     plainCopy(r.value, sizeof(r.value), portRandoPermalink());
     add(r);
   }
+  if (const char* missing = portRandoMissing()) {
+    // (a permalink made with a game linked or a badge designed that this device hasn't: said beside it)
+    static char sNote[320];
+    std::snprintf(sNote, sizeof(sNote), "%s",
+                  portTrf("This seed holds things from %s, not on this device. They show as Mysteries and are "
+                          "kept; the seed can be finished without them.",
+                          missing));
+    add(portPauseRow("Not on this device", sNote, nullptr, kThisRun, PORT_PAUSE_ROW_NOTE_MADE | PORT_PAUSE_ROW_DIM));
+  }
   if (portLabOn("code_pictures") != 0) {
     add(portPauseRow("Permalink as a picture",
                      "The permalink on a card with a QR code: scan it with a phone, or save the picture.", nullptr,
@@ -252,7 +264,9 @@ void permalinkTyped(const char* text) {
 void seedTyped(const char* text) {
   if (portRandoShared()) return; // (the session's: the host's, see act)
   PortRandoSettings* s = settings();
+  if (std::strcmp(s->seed, text != nullptr ? text : "") != 0) s->designs = 0; // (another seed: the badges designed now)
   std::snprintf(s->seed, sizeof(s->seed), "%s", text != nullptr ? text : "");
+  s->logic = ttyd_rando::Options::kPcLogicVersion; // (typed by hand: the newest)
   sCheck.clear();
   portRandoSaveSettings();
   sChangedThisRun = true;

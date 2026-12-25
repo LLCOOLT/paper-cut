@@ -272,7 +272,7 @@ extern "C" void portCardsCarryOver(void) {
   if (!portSettingsUpgradeOnce("cards_stage_060", portSettingsFileFound())) {
     return;
   }
-  if (portSettingsRunOverride("cards_classic") != nullptr || portSettingsExtraWasSet("cards_classic")) {
+  if (portSettingsRunOverride("cards_classic") != nullptr || portSettingsFileHad("cards_classic")) {
     return;
   }
   int stage = 0;

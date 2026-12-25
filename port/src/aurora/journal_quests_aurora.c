@@ -6,6 +6,7 @@
  * as it opens, as the Tracker's is (tracker_journal_aurora.c): pages of rows, two to a spread. Draw-only, and
  * the game's random numbers kept as they were (the font takes two a letter). */
 #define PORT_SECTION_MENU
+#include "port/file_in_play.h"
 #include "port/companion_section.h"
 #include "port/labs.h"
 #include "port/button_markup.h"
@@ -17,6 +18,7 @@
 #include "port/journal_quests.h"
 #include "port/menu_tap.h"
 #include "port/mod_host.h"
+#include "port/open_world.h"
 #include "port/pause_forms.h"
 #include "port/pause_settings.h"
 #include "port/place_names.h"
@@ -80,7 +82,7 @@ static void pinPath(char* out, size_t size, int slot) {
 }
 
 static int playing(void) {
-    return gp != NULL && (seqGetSeq() == SEQ_GAME || seqGetSeq() == SEQ_BATTLE || seqGetSeq() == SEQ_MAP_CHANGE);
+    return portFileInPlay() && (seqGetSeq() == SEQ_GAME || seqGetSeq() == SEQ_BATTLE || seqGetSeq() == SEQ_MAP_CHANGE);
 }
 
 static void pinsWrite(void);
@@ -92,7 +94,7 @@ static void pinsWrite(void);
 static void pinsRead(int slot, int blank) {
     char path[512], line[128], stamp[32] = "";
     const int fresh = sNewGameSlot >= 0 && slot == sNewGameSlot;
-    int stamped = 0;
+    int stamped = 0, idKept = 0;
     FILE* f;
     sPins.slot = slot;
     sPins.count = 0;
@@ -111,12 +113,30 @@ static void pinsRead(int slot, int blank) {
             if (sscanf(line + 5, "%31[0-9a-f]", stamp) != 1) {
                 stamp[0] = '\0';
             }
+        } else if (strncmp(line, "ids=1", 5) == 0) {
+            idKept = 1;
         } else if (sPins.count < PORT_PIN_MAX && sscanf(line, "pin=%f,%f,%15[^\r\n]", &p->x, &p->y, map) >= 2) {
             snprintf(p->map, sizeof(p->map), "%s", map);
             sPins.count++;
         }
     }
     fclose(f);
+    if (!fresh && stamped && !idKept && stamp[0] != '\0' && strcmp(stamp, sPins.save) != 0) {
+        /* written before 0.7.1, whose autosaves gave the file a new id each time: this file's pins, unless the id is
+           another of the card's files' */
+        int k;
+        for (k = 0; k < 4; k++) {
+            char other[32];
+            if (k != slot && portCardSlotId(k, other, sizeof(other)) > 0 && strcmp(other, stamp) == 0) {
+                break;
+            }
+        }
+        if (k == 4) {
+            printf("[journal] file %d: its pins had an earlier id of it\n", slot + 1);
+            snprintf(stamp, sizeof(stamp), "%s", sPins.save);
+            pinsWrite();
+        }
+    }
     if (fresh || (stamped && strcmp(stamp, sPins.save) != 0 && !(blank && stamp[0] == '\0'))) {
         printf("[journal] file %d: %d pins of %s dropped\n", slot + 1, sPins.count,
                fresh ? "the slot's game before" : "another save");
@@ -145,7 +165,7 @@ static int pinsLoad(void) {
 
 void portJournalPinsFileLoaded(void) {
     sPins.slot = -1; /* (read again, as the file it is now, when the Lab first wants them) */
-    sNewGameSlot = gp != NULL && swStoryPeek() == 0 ? gp->saveSlot : -1;
+    sNewGameSlot = gp != NULL && portFileNewGame() ? gp->saveSlot : -1;
 }
 
 void portJournalPinsSaved(int slot) {
@@ -178,7 +198,7 @@ static void pinsWrite(void) {
     if (f == NULL) {
         return;
     }
-    fprintf(f, "save=%s\n", sPins.save);
+    fprintf(f, "save=%s\nids=1\n", sPins.save); /* (ids=1: since 0.7.1 only a copy's id is new) */
     for (i = 0; i < sPins.count; i++) {
         fprintf(f, "pin=%.1f,%.1f,%s\n", sPins.pins[i].x, sPins.pins[i].y, sPins.pins[i].map);
     }
@@ -523,7 +543,7 @@ static int troublePosted(int id) {
         373, 373, 373,                     /* #25-27 */
         401, 401, 401,                     /* #28-30 */
     };
-    return id >= 1 && id <= 30 && swStoryPeek() >= kPostedAt[id];
+    return id >= 1 && id <= 30 && portStoryRogueport() >= kPostedAt[id];
 }
 
 static void build(void) {
@@ -532,7 +552,7 @@ static void build(void) {
     const char* step = NULL;
     const char* head;
     Page* p;
-    int id, taken, any = 0, i, held[PORT_TROUBLES_MAX], heldCount;
+    int id, taken, any = 0, last = 0, i, held[PORT_TROUBLES_MAX], heldCount;
     sPageCount = 0;
     sGrow = portUiPageGrow();
 
@@ -541,11 +561,11 @@ static void build(void) {
     if (portJournalNextStep(&area, &step)) {
         char tag[40], place[96];
         /* (the remake's name where "remake_place_names" renames it, as the banner and the partner hint) */
-        const char* remake = portPlaceNameRemakeArea(area);
+        const char* remake = portPlaceNameRemakeGame(area);
         /* where Mario is already: said so, with the place ("here, where you are" read oddly) */
         const int here = gp != NULL && strncmp(gp->currentMapName, area, 3) == 0;
         snprintf(tag, sizeof(tag), "menu_monosiri_%s", area);
-        snprintf(place, sizeof(place), "%s", remake != NULL ? portTrGame(remake) : msgSearch(tag));
+        snprintf(place, sizeof(place), "%s", remake != NULL ? remake : msgSearch(tag));
         if (here) {
             snprintf(line, sizeof(line), portTrGame("Where next: right here, in %s."), place);
         } else {
@@ -583,6 +603,12 @@ static void build(void) {
             p = row(p, head, line, 1);
         }
         p = rowsOf(p, head, contents, 1);
+        /* the hint bought for it (the Journal's Hints for coins): read again here */
+        if (portTroubleHintText(taken, portTroubleHintKept(taken, 0, 0), contents, sizeof(contents)) > 0) {
+            static char hint[640];
+            snprintf(hint, sizeof(hint), portTrGame("Hint: %s"), contents);
+            p = rowsOf(p, head, hint, 0);
+        }
     }
 
     /* the open Troubles: a page of their own (a new spread when the first page is full) */
@@ -595,8 +621,10 @@ static void build(void) {
         portNotesTroubleText(id, client, sizeof(client), contents, sizeof(contents));
         snprintf(line, sizeof(line), "#%d %s", id, client);
         p = row(p, head, line, 0);
-        any = 1;
+        any++;
+        last = id;
     }
+    printf("[journal] quests book: %d open Troubles, the last #%d\n", any, last);
     if (!any && !troublePosted(30)) {
         p = rowsOf(p, head, portTrGame("None open now: more are posted as the story goes on."), 1);
     } else if (!any) {

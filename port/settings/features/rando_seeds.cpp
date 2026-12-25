@@ -19,9 +19,10 @@ namespace {
 
 constexpr const char* kTab = "Randomizer";
 
-// the seed's own text in a permalink ("PC1-<code>-<seed>")
+// the seed's own text in a permalink ("PC1-<code>-<seed>", or PC3- and on: rando_link.h)
 std::string seedOf(const char* link) {
-  const char* dash = std::strchr(link + (std::strncmp(link, "PC1-", 4) == 0 ? 4 : 0), '-');
+  const char* dash = std::strchr(link, '-');
+  if (std::strncmp(link, "PC", 2) == 0 && dash != nullptr) dash = std::strchr(dash + 1, '-');
   return dash != nullptr ? std::string(dash + 1) : std::string(link);
 }
 

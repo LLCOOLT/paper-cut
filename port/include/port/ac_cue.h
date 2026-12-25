@@ -88,6 +88,8 @@ int portPressCueStick(int* sx, int* sy);
 unsigned portPressCueMash(void);
 /* the button a buttons-shown command (ac_button_down: Fiery Jinx, Tidal Wave) wants next, as pad bits, or 0 */
 unsigned portPressCueShown(void);
+/* the button a signal row (ac_signal_timing: Shade Fist, Swarm) wants now, as pad bits; 0 none now; -1 no such row */
+int portPressCueSignal(void);
 
 #ifdef __cplusplus
 }

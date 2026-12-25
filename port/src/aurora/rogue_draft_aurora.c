@@ -24,6 +24,7 @@
 #include "mario/mario.h"
 #include "mario/mario_party.h"
 #include "mario/mario_pouch.h"
+#include "port/members.h"
 #include "win/win_main.h"
 #include "win/win_party.h"
 #include "system.h"
@@ -367,7 +368,10 @@ void roguePickName(const RoguePick* p, char* out, int size) {
                  msgSearch(itemDataTable[pouch->hammerLevel >= 2 ? ITEM_ULTRA_HAMMER : ITEM_SUPER_HAMMER].name));
         return;
     default:
-        snprintf(out, (size_t)size, portTrGame("%s: rank up"), partnerName(partnerOf(p)));
+        /* (whoever stands in the place: a friend of a linked game on it is the one who ranks up) */
+        snprintf(out, (size_t)size, portTrGame("%s: rank up"),
+                 portMemberWorn(partnerOf(p)) > 7 ? portMemberGameName(portMemberWorn(partnerOf(p)))
+                                                  : partnerName(partnerOf(p)));
         return;
     }
 }
@@ -498,13 +502,10 @@ void rogueGive(const RoguePick* p) {
         case UPGRADE_HAMMER:
             portModeLendGear(pouch->jumpLevel, pouch->hammerLevel + 1);
             break;
-        default: {
-            PouchPartyData* d = &pouch->partyData[partnerOf(p) & 7];
-            d->attackLevel = d->HPLevel = d->techLevel = (s16)(d->attackLevel < 2 ? d->attackLevel + 1 : 2);
-            pouchRevisePartyParam();
-            d->currentHP = d->maximumHP;
+        default:
+            portMemberPlaceRankUp(partnerOf(p) & 7);
+            rogueLogPlace(partnerOf(p) & 7);
             break;
-        }
         }
         break;
     }

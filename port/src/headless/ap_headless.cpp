@@ -2,8 +2,10 @@
 // code: no mods (TTYD AP mod or any other), no save files' own runs, no modes running, the English texts, and a
 // seed file's zip read where its files are stored (a test's seed, tests/port/ap_test_seed.py; Python's zip
 // stores by default). Headless is for tests: a deflated seed (a real server's) says so and isn't read.
+#include "port/ap_native.h"
 #include "port/mode_leave.h"
 #include "port/mods.h"
+#include "port/party.h"
 #include "port/pause_forms.h"
 #include "port/save_files.h"
 #include "port/tr.h"
@@ -11,6 +13,7 @@
 #include <cstdarg>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -40,6 +43,37 @@ void portSaveFilesRunBoot(void) {
 
 const char* portSaveFilesRunApSeed(void) {
   return nullptr;
+}
+
+// (the daily seed's rules are the settings page's, port/settings/features/daily.cpp: none headless)
+const char* portDailyRulesOther(int date) {
+  (void)date;
+  return nullptr;
+}
+
+// (the question about a file, answered by $TTYD_AP_FILE_ANSWER: "yes", "no"; "wait": left waiting, as a card is while a
+// menu is open; none: not answered)
+static void (*sAskDone)(int answer);
+
+int portApFileAsk(const char* slot, int played, void (*done)(int answer)) {
+  const char* v = std::getenv("TTYD_AP_FILE_ANSWER");
+  std::printf("[ask] ap-file: slot %s, played %d: %s\n", slot, played, v != nullptr ? v : "no answer");
+  std::fflush(stdout);
+  if (v != nullptr && std::strcmp(v, "wait") == 0) {
+    sAskDone = done;
+    return 1;
+  }
+  done(v == nullptr ? -1 : std::strcmp(v, "yes") == 0 ? 1 : 0);
+  return 1;
+}
+
+void portApFileAskClose(void) {
+  void (*done)(int) = sAskDone;
+  sAskDone = nullptr;
+  if (done == nullptr) return;
+  std::printf("[ask] ap-file: taken back\n");
+  std::fflush(stdout);
+  done(-1);
 }
 
 const char* portModeLeaveLabel(void) {

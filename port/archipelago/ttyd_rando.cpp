@@ -1,15 +1,25 @@
 // The built-in randomizer (port/archipelago/ttyd_rando.h): its settings, the
 // seed generated at start, the spoiler log.
 #include "ttyd_rando.h"
+#include "daily_day.h"
+#include "rando_defaults.h"
+#include "rando_link.h"
 #include "rando_gen.h"
+#include "rando_options.h"
 
+#include "port/battlex.h"
 #include "port/json.h"
 #include "port/mods.h"
 #include "port/online.h"
 #include "port/open_world.h"
+#include "port/party.h"
+#include "port/pm64.h"
 #include "port/rando_seeds.h"
 #include "port/replay.h"
 #include "port/sound_shuffle.h"
+#include "port/spm.h"
+#include "port/sticker_star.h"
+#include "port/tr.h"
 
 #include <SDL3/SDL.h>
 #include "../settings/file_util.h"
@@ -27,13 +37,28 @@ using port_json::Json;
 
 namespace {
 
-const PortRandoSettings kDefaults = {0, "", 1, 1, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+constexpr PortRandoSettings kDefaults = ttyd_rando::defaultSettings();
 
 // What makes the game, as bits (a permalink's and a preset's): badges 0, items
 // 1, Star Pieces 2, Shine Sprites 3, key items 4, open world 5, goal 6-8, logic
 // level 9-10, tricks 11-18, shops 19, troubles 20, mystery 21, music 22,
 // sounds 23, gates 24, room doors 25, ways between areas 26, rides 27, Paper Mario 64 partners 28, the Shine
-// Sprite hunt 29-31 (its steps of PORT_RANDO_SHINES_PER_STEP), partner moves 32 (a ninth digit).
+// Sprite hunt 29-31 (its steps of PORT_RANDO_SHINES_PER_STEP), partner moves 32 (a ninth digit), more finds
+// 33-42 (rando_gen.h's Find bits) and the badge maker's slots among them 43-50 (up to a thirteenth).
+// With none of a new kind on, the code is the one it always was.
+unsigned designsNow() {
+  unsigned mask = 0;
+  for (int i = 0; i < PORT_BADGE_CUSTOM_COUNT; i++) {
+    short grants[PORT_BADGE_GRANTS];
+    int icon = 0;
+    if (portBadgeMakerGet(i, grants, &icon)) mask |= 1u << i;
+  }
+  return mask;
+}
+unsigned designsOf(const PortRandoSettings& s) {
+  if (!(unsigned(s.finds) & ttyd_rando::kFindDesigns)) return 0;
+  return (s.designs & PORT_RANDO_DESIGNS_SET) ? unsigned(s.designs) & 0xFFu : designsNow();
+}
 uint64_t codeOf(const PortRandoSettings& s) {
   return uint64_t(s.badges != 0) | uint64_t(s.items != 0) << 1 | uint64_t(s.starPieces != 0) << 2 |
          uint64_t(s.shineSprites != 0) << 3 | uint64_t(s.keyItems != 0) << 4 | uint64_t(s.openWorld != 0) << 5 |
@@ -41,7 +66,8 @@ uint64_t codeOf(const PortRandoSettings& s) {
          uint64_t(s.shops != 0) << 19 | uint64_t(s.troubles != 0) << 20 | uint64_t(s.mystery != 0) << 21 |
          uint64_t(s.music != 0) << 22 | uint64_t(s.sounds != 0) << 23 | uint64_t(s.gates != 0) << 24 |
          uint64_t(s.rooms != 0) << 25 | uint64_t(s.mixWays != 0) << 26 | uint64_t(s.transports != 0) << 27 |
-         uint64_t(s.pm64 != 0) << 28 | uint64_t(s.shineGoal & 7) << 29 | uint64_t(s.moves != 0) << 32;
+         uint64_t(s.pm64 != 0) << 28 | uint64_t(s.shineGoal & 7) << 29 | uint64_t(s.moves != 0) << 32 |
+         uint64_t(unsigned(s.finds) & ttyd_rando::kFindAll) << 33 | uint64_t(designsOf(s)) << 43;
 }
 
 void applyCode(PortRandoSettings& s, uint64_t c) {
@@ -66,17 +92,12 @@ void applyCode(PortRandoSettings& s, uint64_t c) {
   s.pm64 = c >> 28 & 1;
   s.shineGoal = int(c >> 29 & 7);
   s.moves = int(c >> 32 & 1);
+  s.finds = int(c >> 33 & ttyd_rando::kFindAll);
+  s.designs = (s.finds & int(ttyd_rando::kFindDesigns)) ? PORT_RANDO_DESIGNS_SET | int(c >> 43 & 0xFF) : 0;
 }
-constexpr uint64_t kCodeBits = (uint64_t(1) << 33) - 1;
 
-// A permalink's settings code and seed ("PC1-" and 7 hex digits, or 8 or 9 once the code needs them, "-", the seed);
-// the digits' count, or 0 when it isn't one
-int linkDigits(const std::string& t) {
-  if (t.size() >= 13 && t.compare(0, 4, "PC1-") == 0 && t[11] == '-') return 7;
-  if (t.size() >= 14 && t.compare(0, 4, "PC1-") == 0 && t[12] == '-') return 8;
-  if (t.size() >= 15 && t.compare(0, 4, "PC1-") == 0 && t[13] == '-') return 9;
-  return 0;
-}
+// the settings and their seed as a permalink (rando_link.h)
+std::string linkOf(const PortRandoSettings& s) { return ttyd_rando::linkText(s.logic, codeOf(s), s.seed); }
 
 // The built-in presets: a name, a line, and their settings as above
 struct Preset {
@@ -148,7 +169,8 @@ const bool sPlanLookupSet = [] {
   return true;
 }();
 
-void parseSettings(const std::vector<uint8_t>& bytes, const std::string& from) {
+// run: a session's or a replay's settings, to be played as they were made
+void parseSettings(const std::vector<uint8_t>& bytes, const std::string& from, bool run) {
   Json j;
   std::string why;
   if (!port_json::parseJson(bytes, j, why)) {
@@ -189,7 +211,20 @@ void parseSettings(const std::vector<uint8_t>& bytes, const std::string& from) {
   flag("transports", sSettings.transports);
   flag("pm64_partners", sSettings.pm64);
   flag("partner_moves", sSettings.moves);
+  if (const Json* v = j.get("finds")) {
+    if (v->type == Json::Number && v->n >= 0 && v->n <= double(unsigned(ttyd_rando::kFindAll))) sSettings.finds = int(v->n);
+  }
+  if (const Json* v = j.get("designs")) {
+    if (v->type == Json::Number && v->n >= 0 && v->n < 2 * PORT_RANDO_DESIGNS_SET) sSettings.designs = int(v->n);
+  }
   std::snprintf(sSettings.seed, sizeof(sSettings.seed), "%s", j.str("seed").c_str());
+  // the seed's logic: none named is 0.7.0's or older (that version's randomizer.json, replay or session), its open
+  // world's places kept as then
+  if (const Json* v = j.get("logic")) {
+    if (v->type == Json::Number) sSettings.logic = ttyd_rando::settingsLogic(v->n, run);
+  } else if (sSettings.openWorld && sSettings.seed[0] != '\0') {
+    sSettings.logic = ttyd_rando::kLinkOldLogic;
+  }
   // a plan the settings carry (a session's, a replay's: its text with them): kept here, so the seed finds it
   ttyd_rando::Plan plan;
   const std::string planText = j.str("plan");
@@ -208,7 +243,7 @@ void parsePresets(const std::vector<uint8_t>& bytes) {
   if (p == nullptr || p->type != Json::Object) return;
   sPresets.clear();
   for (const auto& [name, v] : p->fields) {
-    if (v.type == Json::Number && !name.empty()) sPresets.push_back({name, "", uint64_t(v.n) & kCodeBits, false});
+    if (v.type == Json::Number && !name.empty()) sPresets.push_back({name, "", uint64_t(v.n) & ttyd_rando::kLinkCodeBits, false});
   }
 }
 
@@ -220,13 +255,14 @@ void readSettings() {
   if (data == nullptr) return;
   std::vector<uint8_t> bytes(static_cast<uint8_t*>(data), static_cast<uint8_t*>(data) + size);
   SDL_free(data);
-  parseSettings(bytes, settingsFile());
+  parseSettings(bytes, settingsFile(), false);
   parsePresets(bytes);
 }
 
 Json jsonOf(const PortRandoSettings& s) {
   return port_json::object({{"enabled", port_json::boolean(s.enabled != 0)},
                                     {"seed", port_json::string(s.seed)},
+                                    {"logic", port_json::number(s.logic)},
                                     {"badges", port_json::boolean(s.badges != 0)},
                                     {"items", port_json::boolean(s.items != 0)},
                                     {"star_pieces", port_json::boolean(s.starPieces != 0)},
@@ -248,12 +284,16 @@ Json jsonOf(const PortRandoSettings& s) {
                                     {"mix_ways", port_json::boolean(s.mixWays != 0)},
                                     {"transports", port_json::boolean(s.transports != 0)},
                                     {"pm64_partners", port_json::boolean(s.pm64 != 0)},
-                                    {"partner_moves", port_json::boolean(s.moves != 0)}});
+                                    {"partner_moves", port_json::boolean(s.moves != 0)},
+                                    {"finds", port_json::number(s.finds)},
+                                    {"designs", port_json::number(s.designs)}});
 }
 
 // (online's setup and a replay's: the settings that make the game, no presets; a planned seed's plan with them,
 // so the other side and the playback have it)
-std::string textOf(const PortRandoSettings& s) {
+std::string textOf(PortRandoSettings s) {
+  // (the badge designs as they are here: the other side's own badge maker is another)
+  if (s.finds & int(ttyd_rando::kFindDesigns)) s.designs = PORT_RANDO_DESIGNS_SET | int(designsOf(s));
   Json j = jsonOf(s);
   ttyd_rando::Plan plan;
   const std::string id = ttyd_rando::planSeedId(s.seed);
@@ -271,28 +311,7 @@ std::string fileTextOf(const PortRandoSettings& s) {
 }
 
 ttyd_rando::Options optionsOf(const PortRandoSettings& s) {
-  ttyd_rando::Options o;
-  o.seed = s.seed;
-  o.pools = (s.badges ? ttyd_rando::kBadges : 0u) | (s.items ? ttyd_rando::kItems : 0u) |
-            (s.starPieces ? ttyd_rando::kStarPieces : 0u) | (s.shineSprites ? ttyd_rando::kShineSprites : 0u) |
-            (s.keyItems && portRandoApWorldSupported() ? ttyd_rando::kKeyItems : 0u);
-  o.logic = s.openWorld                                  ? ttyd_rando::kPaperCut
-            : s.keyItems && portRandoApWorldSupported() ? ttyd_rando::kOpenWorld
-                                                         : ttyd_rando::kVanillaStory;
-  o.goalStars = s.openGoal;
-  o.goalShines = s.openWorld && s.shineGoal > 0 && s.shineGoal <= PORT_RANDO_SHINE_STEPS
-                     ? s.shineGoal * PORT_RANDO_SHINES_PER_STEP
-                     : 0;
-  o.logicLevel = s.logicLevel >= 0 && s.logicLevel <= 2 ? s.logicLevel : 0;
-  o.tricks = unsigned(s.tricks) & 0xFFu;
-  o.extra = (s.shops ? ttyd_rando::kExtraShops : 0u) | (s.troubles ? ttyd_rando::kExtraTroubles : 0u) |
-            (s.mystery ? ttyd_rando::kExtraMystery : 0u) | (s.pm64 && !s.openWorld ? ttyd_rando::kExtraPm64 : 0u) |
-            (s.moves ? ttyd_rando::kExtraMoves : 0u);
-  o.entrances = !s.openWorld ? 0u
-                 : (s.gates ? ttyd_rando::kEntranceGates : 0u) | (s.rooms ? ttyd_rando::kEntranceRooms : 0u) |
-                       (s.mixWays ? ttyd_rando::kEntranceMix : 0u) |
-                       (s.transports ? ttyd_rando::kEntranceTransports : 0u);
-  return o;
+  return ttyd_rando::optionsFor(s, designsOf(s), portRandoApWorldSupported() != 0);
 }
 
 std::string lower(std::string s) {
@@ -401,7 +420,13 @@ void portRandoNewSeed(void) {
   if (sForRun) return; // (the session's seed is the host's: a new one here would differ from the other side's)
   const uint64_t entropy = SDL_GetTicksNS() ^ (uint64_t(std::time(nullptr)) << 20) ^ uint64_t(uintptr_t(&sSettings));
   std::snprintf(sSettings.seed, sizeof(sSettings.seed), "%s", ttyd_rando::seedText(entropy).c_str());
+  sSettings.designs = 0; // (a seed of this device's: its own badge designs again, not a permalink's)
+  sSettings.logic = ttyd_rando::Options::kPcLogicVersion;
   portRandoSaveSettings();
+}
+
+int portRandoSeedOld(void) {
+  return sSettings.openWorld && sSettings.seed[0] != '\0' && sSettings.logic < ttyd_rando::Options::kPcLogicVersion;
 }
 
 const char* portRandoCheck(void) {
@@ -411,16 +436,29 @@ const char* portRandoCheck(void) {
   } else {
     sCheck = std::to_string(r.shuffled) + " locations take part, " + std::to_string(r.moved) + " items moved";
     if (r.attempts > 1) sCheck += " (" + std::to_string(r.attempts) + " tries)";
+    if (r.finds > 0) sCheck += ", " + std::to_string(r.finds) + " more finds";
+    if (r.findsLeft > 0) sCheck += " (" + std::to_string(r.findsLeft) + " had no place left)";
   }
   return sCheck.c_str();
+}
+
+const char* portRandoMissing(void) {
+  static std::string sMissing;
+  const unsigned finds = unsigned(sSettings.finds);
+  sMissing.clear();
+  const auto add = [](const char* name) { sMissing += (sMissing.empty() ? "" : ", ") + std::string(name); };
+  if ((sSettings.pm64 || (finds & (ttyd_rando::kFindPm64 | ttyd_rando::kFindPm64Badges))) && portPm64Linked() == PM64_NONE)
+    add("Paper Mario 64");
+  if ((finds & ttyd_rando::kFindPixls) && !portSpmLinked()) add("Super Paper Mario");
+  if ((finds & ttyd_rando::kFindKersti) && !portSsLinked()) add("Paper Mario: Sticker Star");
+  if (designsOf(sSettings) & ~designsNow()) add(portTr("Your badges"));
+  return sMissing.empty() ? nullptr : sMissing.c_str();
 }
 
 const char* portRandoActive(void) { return sActive.c_str(); }
 
 const char* portRandoPermalink(void) {
-  char head[24];
-  std::snprintf(head, sizeof(head), "PC1-%07llX-", (unsigned long long)(codeOf(sSettings)));
-  sPermalink = head + std::string(sSettings.seed);
+  sPermalink = linkOf(sSettings);
   return sPermalink.c_str();
 }
 
@@ -428,19 +466,13 @@ const char* portRandoApplyPermalink(const char* text) {
   std::string t = text != nullptr ? text : "";
   while (!t.empty() && std::isspace(static_cast<unsigned char>(t.back()))) t.pop_back();
   while (!t.empty() && std::isspace(static_cast<unsigned char>(t.front()))) t.erase(t.begin());
-  const int digits = linkDigits(t);
-  if (digits == 0) {
-    return "Not a permalink (they start with PC1-).";
-  }
-  char* end = nullptr;
-  const std::string hexPart = t.substr(4, size_t(digits));
-  const unsigned long long code = std::strtoull(hexPart.c_str(), &end, 16);
-  if (end == nullptr || *end != '\0' || code > kCodeBits) return "Not a permalink: its settings can't be read.";
-  const std::string seed = t.substr(size_t(digits) + 5);
-  if (seed.size() >= sizeof(sSettings.seed)) return "Not a permalink: its seed is too long.";
+  ttyd_rando::Link link;
+  if (const char* why = ttyd_rando::linkParse(t, link)) return why;
+  if (link.seed.size() >= sizeof(sSettings.seed)) return "Not a permalink: its seed is too long.";
   if (sForRun) return "The session's settings can't be changed here.";
-  applyCode(sSettings, uint64_t(code));
-  std::snprintf(sSettings.seed, sizeof(sSettings.seed), "%s", seed.c_str());
+  applyCode(sSettings, link.code);
+  sSettings.logic = link.logic;
+  std::snprintf(sSettings.seed, sizeof(sSettings.seed), "%s", link.seed.c_str());
   sCheck.clear();
   portRandoSaveSettings();
   return nullptr;
@@ -500,6 +532,7 @@ void portRandoApplyPreset(int i) {
   const Preset* p = presetAt(i);
   if (p == nullptr || sForRun) return;
   applyCode(sSettings, p->code);
+  sSettings.logic = ttyd_rando::Options::kPcLogicVersion;
   sCheck.clear();
   portRandoSaveSettings();
 }
@@ -534,6 +567,9 @@ void portOpenArmRules(PortOpenRules* out) {
   out->tricks = o.tricks;
   out->extra = o.extra;
   out->entrances = o.entrances;
+  out->finds = o.finds;
+  out->designs = o.designs;
+  out->logic = unsigned(o.pcLogic);
 }
 
 // A new file, with Paper Cut's open world on: the file takes the settings'
@@ -557,8 +593,7 @@ int portOpenArmNewFile(char* seed, int seedMax, unsigned* pools, int* goal) {
   }
   std::snprintf(seed, size_t(seedMax), "%s", s.seed);
   *pools = o.pools;
-  // (the stamp's goal byte: the Crystal Stars, or 0x80 and the Shine Sprite hunt's count: open_world.h)
-  *goal = o.goalShines > 0 ? PORT_OPEN_GOAL_SHINES | o.goalShines : o.goalStars;
+  *goal = ttyd_rando::stampGoal(s, o);
   sActive = std::string("the new file: seed ") + seed + ", Paper Cut's open world (" + ttyd_rando::poolsText(o.pools | ttyd_rando::kKeyItems) +
             "), " + std::to_string(r.moved) + " items moved";
   if (s.spoiler) {
@@ -566,6 +601,23 @@ int portOpenArmNewFile(char* seed, int seedMax, unsigned* pools, int* goal) {
     if (!path.empty()) sActive += "; spoiler log: " + path;
   }
   SDL_Log("randomizer: %s", sActive.c_str());
+  return 1;
+}
+
+// The daily seed's file (daily_day.h)
+int portDailySeedDate(const char* seed) { return ttyd_rando::daySeedDate(seed != nullptr ? seed : ""); }
+
+int portDailyStampIs(int date, unsigned pools, int goal, const PortOpenRules* rules) {
+  return ttyd_rando::dayStampIs(ttyd_rando::dayOf(date), pools, goal, *rules) ? 1 : 0;
+}
+
+int portOpenArmOtherDay(void) {
+  const int date = ttyd_rando::daySeedDate(sSettings.seed);
+  if (date == 0) return 0;
+  const char* other = ttyd_rando::dayOther(ttyd_rando::dayOf(date), sSettings, true);
+  if (other == nullptr) other = portDailyRulesOther(date);
+  if (other == nullptr) return 0;
+  SDL_Log("randomizer: %s: %s isn't as the day has it, so the file doesn't count for it", sSettings.seed, other);
   return 1;
 }
 
@@ -634,7 +686,10 @@ const char* portRandoSetPlan(const std::vector<std::pair<int64_t, int64_t>>& pla
   if (sForRun) return "The session's settings can't be changed here.";
   std::string base = ttyd_rando::planSeedBase(sSettings.seed);
   if (!plan.empty()) {
-    if (base.empty()) base = ttyd_rando::seedText(SDL_GetTicksNS() ^ uint64_t(std::time(nullptr)) << 20);
+    if (base.empty()) { // (a new seed)
+      base = ttyd_rando::seedText(SDL_GetTicksNS() ^ uint64_t(std::time(nullptr)) << 20);
+      sSettings.logic = ttyd_rando::Options::kPcLogicVersion;
+    }
     base = base.substr(0, sizeof(sSettings.seed) - 10); // (room for "~<id>")
     planKeep(plan);
     std::snprintf(sSettings.seed, sizeof(sSettings.seed), "%s~%s", base.c_str(), ttyd_rando::planId(plan).c_str());
@@ -669,6 +724,11 @@ bool portRandoStartRun(const char* userPath, PortRandoRun& out) {
     return false;
   }
   if (s.seed[0] == '\0') portRandoNewSeed(); // on with no seed: one now, kept (the player's own only: a file's has one)
+  if (&s == &sSettings && (s.finds & int(ttyd_rando::kFindDesigns)) && !(s.designs & PORT_RANDO_DESIGNS_SET)) {
+    // (this seed's places are made again at each start: a badge designed later mustn't move them)
+    sSettings.designs = PORT_RANDO_DESIGNS_SET | int(designsNow());
+    portRandoSaveSettings();
+  }
   const ttyd_rando::Options o = optionsOf(s);
   const ttyd_rando::Result r = ttyd_rando::generate(o);
   if (!r.ok) {
@@ -682,6 +742,8 @@ bool portRandoStartRun(const char* userPath, PortRandoRun& out) {
   for (const ttyd_rando::Placement& p : r.placements) out.placements.emplace_back(p.location, p.item);
   out.pm64 = r.pm64;
   out.moves = r.moves;
+  out.stock = r.stock;
+  out.finds = o.finds;
   sRunOptions = o;
   sRunPlacements = r.placements;
   sRunMade = true;
@@ -713,7 +775,7 @@ std::string portRandoRunText(bool* booted) {
 std::string portRandoRunTextOf(const std::string& settingsText) {
   const PortRandoSettings mine = sSettings;
   sSettings = kDefaults;
-  parseSettings(std::vector<uint8_t>(settingsText.begin(), settingsText.end()), "the session's settings");
+  parseSettings(std::vector<uint8_t>(settingsText.begin(), settingsText.end()), "the session's settings", true);
   const PortRandoSettings theirs = sSettings;
   sSettings = mine;
   // (as portRandoStartRun: on, not the open world's, on the US version)
@@ -724,13 +786,11 @@ std::string portRandoPermalinkOf(const std::string& settingsText) {
   if (settingsText.empty()) return {};
   const PortRandoSettings mine = sSettings;
   sSettings = kDefaults;
-  parseSettings(std::vector<uint8_t>(settingsText.begin(), settingsText.end()), "a run's settings");
+  parseSettings(std::vector<uint8_t>(settingsText.begin(), settingsText.end()), "a run's settings", true);
   const PortRandoSettings theirs = sSettings;
   sSettings = mine;
   if (!theirs.enabled || theirs.openWorld || theirs.seed[0] == '\0') return {};
-  char head[24];
-  std::snprintf(head, sizeof(head), "PC1-%07llX-", (unsigned long long)(codeOf(theirs)));
-  return head + std::string(theirs.seed);
+  return linkOf(theirs);
 }
 
 // Seeds you've played (port/include/port/rando_seeds.h): the seed in play as a permalink. An open-world file's
@@ -771,9 +831,10 @@ const char* portRandoPlayedLink(int* open) {
     s.rooms = (rules.entrances & PORT_OPEN_ENTRANCE_ROOMS) != 0;
     s.mixWays = (rules.entrances & PORT_OPEN_ENTRANCE_MIX) != 0;
     s.transports = (rules.entrances & PORT_OPEN_ENTRANCE_TRANSPORTS) != 0;
-    char head[24];
-    std::snprintf(head, sizeof(head), "PC1-%07llX-", (unsigned long long)(codeOf(s)));
-    out = head + std::string(s.seed);
+    s.finds = int(rules.finds);
+    s.designs = (rules.finds & ttyd_rando::kFindDesigns) ? PORT_RANDO_DESIGNS_SET | int(rules.designs & 0xFFu) : 0;
+    s.logic = logic; // (0 and 1, from before 0.7.0: as 0.7.0's own link, which can't name them)
+    out = linkOf(s);
     if (open != nullptr) *open = 1;
     return out.c_str();
   }
@@ -781,22 +842,28 @@ const char* portRandoPlayedLink(int* open) {
   return out.c_str();
 }
 
+int portRandoLinkShines(const char* link) {
+  std::string text = link != nullptr ? link : "";
+  text = text.substr(0, text.find_first_of("\r\n"));
+  ttyd_rando::Link read;
+  if (ttyd_rando::linkParse(text, read) != nullptr) return 0;
+  PortRandoSettings s = kDefaults;
+  applyCode(s, read.code);
+  return s.shineSprites != 0;
+}
+
 bool portRandoFileRun(const std::string& permalink) {
   PortRandoSettings s = kDefaults;
   s.enabled = 0;
   if (!permalink.empty() && permalink != "-") {
     // (as portRandoApplyPermalink reads one)
-    const int digits = linkDigits(permalink);
-    if (digits == 0) return false;
-    char* end = nullptr;
-    const std::string hexPart = permalink.substr(4, size_t(digits));
-    const unsigned long long code = std::strtoull(hexPart.c_str(), &end, 16);
-    const std::string seed = permalink.substr(size_t(digits) + 5);
-    if (end == nullptr || *end != '\0' || code > kCodeBits || seed.empty() || seed.size() >= sizeof(s.seed)) {
+    ttyd_rando::Link link;
+    if (ttyd_rando::linkParse(permalink, link) != nullptr || link.seed.empty() || link.seed.size() >= sizeof(s.seed)) {
       return false;
     }
-    applyCode(s, uint64_t(code));
-    std::snprintf(s.seed, sizeof(s.seed), "%s", seed.c_str());
+    applyCode(s, link.code);
+    s.logic = link.logic;
+    std::snprintf(s.seed, sizeof(s.seed), "%s", link.seed.c_str());
     s.enabled = 1;
   }
   sFileRunSettings = s;
@@ -814,5 +881,5 @@ void portRandoSettingsForRun(const std::string& text) {
   }
   sRead = true; // (never this player's file meanwhile)
   sForRun = true;
-  parseSettings(std::vector<uint8_t>(text.begin(), text.end()), "the session's settings");
+  parseSettings(std::vector<uint8_t>(text.begin(), text.end()), "the session's settings", true);
 }

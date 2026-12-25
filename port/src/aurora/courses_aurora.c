@@ -2,10 +2,12 @@
  * medals and the files. Draws nothing: the box, the Start menu's rows and the result are
  * port/settings/features/courses.cpp's. */
 #include "port/courses.h"
+#include "port/mode_holds.h"
 #include "port/ap_native.h"
 #include "port/area_maps.h"
 #include "port/file_pc.h"
 #include "port/file_write.h"
+#include "port/open_world.h"
 #include "port/playmodes.h"
 #include "port/playbill.h"
 #include "port/practice_more.h"
@@ -55,6 +57,8 @@ static const Course kCourses[] = {
 #define COURSES ((int)(sizeof(kCourses) / sizeof(kCourses[0])))
 
 /* --- the routes: the rooms on the way, by the game's own exits --- */
+
+void portCoopNotice(const char* english); /* second_player_pc.c: a notice over the picture (keeps the pointer) */
 
 typedef struct Route {
     int ready;
@@ -274,7 +278,8 @@ int portCourseOpen(int i) {
     if (i < 0 || i >= COURSES || seqGetSeq() != SEQ_GAME || gp == NULL) {
         return 0;
     }
-    return swByteGet(GSW_STORY_PROGRESS) >= kCourses[i].story && routeOf(i)->count > 0;
+    /* (the table's values are the next chapter's first: in an open-world file, the chapter before it done) */
+    return portStoryPast(kCourses[i].story) && routeOf(i)->count > 0;
 }
 
 int portCourseRoomCount(int i) {
@@ -352,6 +357,7 @@ static struct {
     unsigned resultSerial;
     PortCourseResult result;
     unsigned raceId;    /* the race room's race this game started a course for */
+    int over;           /* LEAVING: from a Game Over in it, said once the game is back */
 } S = {PORT_COURSE_OFF, -1};
 
 static int refusal(const char** why) {
@@ -426,7 +432,7 @@ int portCourseRestart(const char** why) {
         *why = "No time trial to start again.";
         return 0;
     }
-    if (!portSaveStateHas(PORT_SAVE_STATE_COURSE_START)) {
+    if (!portSaveStateFits(PORT_SAVE_STATE_COURSE_START, NULL)) { /* (an earlier trial's isn't this one's) */
         *why = "The course's start wasn't kept.";
         return 0;
     }
@@ -444,11 +450,13 @@ int portCourseLeave(const char** why) {
         return 0;
     }
     portGhostCourseEnd();
-    if (portSaveStateHas(PORT_SAVE_STATE_COURSE_BEFORE)) {
+    if (portSaveStateFits(PORT_SAVE_STATE_COURSE_BEFORE, NULL)) {
         S.state = PORT_COURSE_LEAVING; /* (loaded once the menu is closed) */
     } else {
         S.state = PORT_COURSE_OFF;
+        S.course = -1;
     }
+    S.over = 0;
     S.wait = 0;
     say("leave");
     return 1;
@@ -693,7 +701,7 @@ static void roomEntered(const char* room) {
     }
 }
 
-/* $TTYD_COURSE_TEST / _EXIT */
+/* $TTYD_COURSE_TEST / _EXIT / _OVER (a Game Over, this many frames into the course) */
 static void testFrame(void) {
     static int sAsked;
     static int sExitIn = -1;
@@ -724,6 +732,14 @@ static void testFrame(void) {
     if (S.state == PORT_COURSE_FINISHED && sExitIn < 0 && getenv("TTYD_COURSE_TEST_EXIT") != NULL) {
         sExitIn = atoi(getenv("TTYD_COURSE_TEST_EXIT"));
     }
+    if (S.state == PORT_COURSE_RUNNING || S.state == PORT_COURSE_READY) {
+        static int sOverIn;
+        const char* o = getenv("TTYD_COURSE_TEST_OVER");
+        if (o != NULL && atoi(o) > 0 && ++sOverIn == atoi(o)) {
+            say("test: a Game Over");
+            seqSetSeq(SEQ_GAME_OVER, (const char*)1, NULL); /* (battle_seq_end.c's) */
+        }
+    }
     if (sExitIn >= 0 && sExitIn-- == 0) {
         printf("[course] test: done\n");
         fflush(stdout);
@@ -752,10 +768,48 @@ static void raceRoomFrame(void) {
 
 static char sWarpFrom[8]; /* the room the course's warp left (step 1): the map change seen by its name too */
 
+/* The trial's file gone (the title, another file loaded over the field): the trial with it. It once ran on over the
+ * next file, whose Leave then put the first file's world over it. */
+void portCourseFileGone(void) {
+    if (S.state == PORT_COURSE_OFF) {
+        return;
+    }
+    say("over: its file is gone");
+    portGhostCourseEnd();
+    S.state = PORT_COURSE_OFF;
+    S.course = -1;
+    S.over = 0;
+}
+
+/* A Game Over in a trial: the trial ends as Leave ends it, the game as it was before it (Leave's promise). 1 while it
+ * is up. Without that state (or the load refused) the Game Over goes on to the title. */
+static int gameOver(void) {
+    if (S.state == PORT_COURSE_OFF || seqGetSeq() != SEQ_GAME_OVER) {
+        return 0;
+    }
+    if (portSaveStatePending()) {
+        return 1;
+    }
+    if (S.over || !portSaveStateFits(PORT_SAVE_STATE_COURSE_BEFORE, NULL)) {
+        portCourseFileGone();
+        return 1;
+    }
+    say("a Game Over: back to before the trial");
+    portGhostCourseEnd();
+    S.state = PORT_COURSE_LEAVING;
+    S.wait = 1;
+    S.over = 1;
+    portSaveStateRequest(PORT_SAVE_STATE_COURSE_BEFORE, 1);
+    return 1;
+}
+
 void portCourseFrame(void) {
     const unsigned now = VIGetRetraceCount();
     const int gap = now - S.seen > 3;
     S.seen = now;
+    if (gameOver()) {
+        return;
+    }
     testFrame();
     raceRoomFrame();
     switch (S.state) {
@@ -821,7 +875,13 @@ void portCourseFrame(void) {
                 S.wait = 1;
             }
         } else if (!portSaveStatePending()) {
-            ready();
+            if (portSaveStateLastDone()) {
+                ready();
+            } else {
+                say("its start couldn't be put back"); /* (never a run from the middle of the course) */
+                S.state = PORT_COURSE_LEAVING;
+                S.wait = 0;
+            }
         }
         break;
     case PORT_COURSE_LEAVING:
@@ -834,6 +894,10 @@ void portCourseFrame(void) {
             say(portSaveStateLastDone() ? "left: the game as it was" : "left (the game as it was couldn't be put back)");
             S.state = PORT_COURSE_OFF;
             S.course = -1;
+            if (S.over && portSaveStateLastDone()) {
+                portCoopNotice("The trial is over: the game is as it was before it.");
+            }
+            S.over = 0;
         }
         break;
     case PORT_COURSE_READY: {

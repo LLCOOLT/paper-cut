@@ -219,6 +219,37 @@ int portDamagePreviewWords(struct BattleUnit* unit, struct BattleUnitPart* part,
     return said;
 }
 
+/* a text split at its spaces into lines no wider than room at the scale (at most maxLines; the last takes the rest);
+   returns the lines' count (lines laid out in out, one after another, each lineSize bytes) */
+static int wrapLines(const char* text, f32 scale, f32 room, char* out, size_t lineSize, int maxLines) {
+    char cur[256];
+    int n = 0;
+    const char* p = text;
+    cur[0] = 0;
+    while (*p != 0) {
+        const char* e = p;
+        char word[160], trial[256];
+        size_t wl;
+        while (*e != 0 && *e != ' ') {
+            e++;
+        }
+        wl = (size_t)(e - p) < sizeof(word) - 1 ? (size_t)(e - p) : sizeof(word) - 1;
+        memcpy(word, p, wl);
+        word[wl] = 0;
+        snprintf(trial, sizeof(trial), "%s%s%s", cur, cur[0] != 0 ? " " : "", word);
+        if (cur[0] != 0 && n + 1 < maxLines && portUiMeasure(trial, scale) > room) {
+            snprintf(out + (size_t)n * lineSize, lineSize, "%s", cur);
+            n++;
+            snprintf(cur, sizeof(cur), "%s", word);
+        } else {
+            snprintf(cur, sizeof(cur), "%s", trial);
+        }
+        p = *e == ' ' ? e + 1 : e;
+    }
+    snprintf(out + (size_t)n * lineSize, lineSize, "%s", cur);
+    return n + 1;
+}
+
 static void previewDisp(CameraId camId, void* param) {
     BattleWork* wp = _battleWorkPointer;
     BattleWorkTarget* targets[BATTLE_UNIT_MAX];
@@ -250,15 +281,27 @@ static void previewDisp(CameraId camId, void* param) {
         {
             /* kept on the picture at any aspect: the block (the damage and the odds' lines, 8 of plate round them)
                goes to the hand's left when it would cross the safe edge on the right (a foe at the far right of
-               4:3), is clamped to the left edge, and shrinks if it is wider than the picture */
+               4:3), is clamped to the left edge; a line wider than the picture wraps at its spaces (the text keeps
+               its size in every language) and the block is lifted if it would pass the bottom */
             const f32 edge = portUiSafeHalfWidth() - 8.0f, room = 2.0f * edge - 16.0f;
-            f32 sc = 1.0f, wText = hasText ? portUiMeasure(text, 0.8f) : 0.0f;
-            f32 wOdds = hasOdds ? portUiMeasure(chance, 0.7f) : 0.0f;
-            f32 wMost = wText > wOdds ? wText : wOdds;
+            char wrapText[3][64], wrapOdds[4][160];
+            int nText = 0, nOdds = 0, i2;
+            f32 wMost = 0.0f, ph;
+            if (hasText) {
+                nText = wrapLines(text, 0.8f, room, wrapText[0], sizeof(wrapText[0]), 3);
+            }
+            if (hasOdds) {
+                nOdds = wrapLines(chance, 0.7f, room, wrapOdds[0], sizeof(wrapOdds[0]), 4);
+            }
+            for (i2 = 0; i2 < nText; i2++) {
+                const f32 w = portUiMeasure(wrapText[i2], 0.8f);
+                wMost = w > wMost ? w : wMost;
+            }
+            for (i2 = 0; i2 < nOdds; i2++) {
+                const f32 w = portUiMeasure(wrapOdds[i2], 0.7f);
+                wMost = w > wMost ? w : wMost;
+            }
             if (wMost > room) {
-                sc = room / wMost;
-                wText *= sc;
-                wOdds *= sc;
                 wMost = room;
             }
             if (x + wMost + 8.0f > edge) {
@@ -270,9 +313,14 @@ static void previewDisp(CameraId camId, void* param) {
             if (x - 8.0f < -edge) {
                 x = -edge + 8.0f;
             }
+            ph = 18.0f * (f32)nText + 24.0f * 0.7f * (f32)nOdds + 8.0f;
+            if (hasOdds && y + 4.0f - ph < -226.0f) {
+                y = -226.0f + ph - 4.0f; /* (kept above the bottom of the picture) */
+            }
             if (hasOdds) {
                 static int sFitSaid = -1; /* (tests read it: the plate lies inside the safe picture) */
-                const int fits = x - 8.0f >= -edge - 0.5f && x + wMost + 8.0f <= edge + 0.5f;
+                const int fits = x - 8.0f >= -edge - 0.5f && x + wMost + 8.0f <= edge + 0.5f &&
+                                 y + 4.0f - ph >= -226.5f;
                 if (fits != sFitSaid) {
                     sFitSaid = fits;
                     printf("[odds_fit] %s\n", fits ? "inside" : "clipped");
@@ -282,22 +330,25 @@ static void previewDisp(CameraId camId, void* param) {
             if (hasOdds) {
                 /* the odds' line with the damage's: on a small plate of the battle's own window (as the fight
                    preview's card), dark so their colours read, not bare over the next foe and its HP plate */
-                const f32 pw = wMost + 16.0f;
-                const f32 ph = (hasText ? 18.0f : 0.0f) + 24.0f * 0.7f + 8.0f;
-                portUiWindowKind(PORT_UI_WIN_BATTLE, x - 8.0f, y + 4.0f, pw, ph, 0x283048FFu, 0.9f);
+                portUiWindowKind(PORT_UI_WIN_BATTLE, x - 8.0f, y + 4.0f, wMost + 16.0f, ph, 0x283048FFu, 0.9f);
             }
             FontDrawStart_alpha(0xFF);
             FontDrawEdge();
             if (hasText) {
                 FontDrawColor((GXColor){0xFF, 0xF0, 0x60, 0xFF});
-                FontDrawScale(0.8f * sc);
-                FontDrawString(x, y, text);
-                y -= 18.0f;
+                FontDrawScale(0.8f);
+                for (i2 = 0; i2 < nText; i2++) {
+                    FontDrawString(x, y, wrapText[i2]);
+                    y -= 18.0f;
+                }
             }
             if (hasOdds) {
                 FontDrawColor((GXColor){0xA8, 0xE4, 0xFF, 0xFF});
-                FontDrawScale(0.7f * sc);
-                FontDrawString(x, y, chance);
+                FontDrawScale(0.7f);
+                for (i2 = 0; i2 < nOdds; i2++) {
+                    FontDrawString(x, y, wrapOdds[i2]);
+                    y -= 24.0f * 0.7f;
+                }
             }
         }
     }
@@ -400,8 +451,10 @@ static unsigned sRetryAskAt;
 static int sRetryAsked;
 
 #ifdef TTYD_BACKEND_AURORA
+#include "port/legend_mode.h"
 #include "port/boards.h"
 #include "port/mode_leave.h"
+#include "port/mode_holds.h"
 #include "port/pit1000.h"
 #include "port/playmodes.h"
 #include "port/rogue.h"
@@ -412,7 +465,7 @@ static int retryAllowed(void) {
     const int on = setting("battle_retry") != 0;
     if (!on || !ownBattle() || !portSaveStateSupported() || portHardcoreActive() || portModeLeaveName() != NULL ||
         portRogueNoRetry() || portPit1000NoRetry() || portBoardRunState() != PORT_BOARD_RUN_NONE ||
-        portApSessionOn()) {
+        !portModeHoldsMay(PORT_STATE_RETRY, NULL) || portApSessionOn() || portLegendModeSet()) { /* (Legend: no retries, port/include/port/legend_mode.h) */
         return 0;
     }
     /* (the tutorial's lecture battles keep their own menu) */
@@ -439,11 +492,11 @@ void portBattleRetryStart(void) {
 int portBattleRetryOffered(void) {
     if (sRetryWaiting && !portSaveStatePending()) {
         sRetryWaiting = 0;
-        sRetryReady = portSaveStateLastDone() && portSaveStateHas(PORT_SAVE_STATE_RETRY);
+        sRetryReady = portSaveStateLastDone() && portSaveStateFits(PORT_SAVE_STATE_RETRY, NULL);
         printf("[retry] this battle's start %s\n", sRetryReady ? "kept" : "not kept (the save state was refused)");
         fflush(stdout);
     }
-    return sRetryReady && retryAllowed();
+    return sRetryReady && retryAllowed() && portSaveStateFits(PORT_SAVE_STATE_RETRY, NULL);
 }
 
 int portBattleRetryChosen(void) {

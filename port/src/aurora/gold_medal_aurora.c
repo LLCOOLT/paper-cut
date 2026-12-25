@@ -7,6 +7,9 @@
  * Pit, once the story is over). Left and right: the next model; up and
  * down: nearer and farther; B: back. The Gold Medal's own pieces (its
  * achievement and the gold look) are in achievements_pc.c and cosmetics.cpp. */
+#include "port/haven_rivals.h"
+#include "port/open_world.h"
+#include "port/toggles.h" /* portDrawnLapsed: undrawn frames aren't a break */
 #include "port/postgame_extra.h"
 #include "port/pause_forms.h"
 #include "port/pause_settings.h"
@@ -43,13 +46,13 @@ static const struct {
     int storyDone;        /* the story's progress (GSW 0) from which it is done */
 } kChapters[CHAPTERS] = {
     {"Rogueport", {"gor", "tik"}, STORY_STG1_00_PETAL_MEADOWS},
-    {"Chapter 1: Castle and Dragon", {"hei", "nok", "gon"}, STORY_STG2_00_BOGGLY_WOODS},
-    {"Chapter 2: The Great Boggly Tree", {"win", "mri"}, STORY_STG3_00_WELCOME_TO_GLITZVILLE},
-    {"Chapter 3: Of Glitz and Glory", {"tou"}, STORY_STG4_00_WELCOME_TO_STAGE_4},
-    {"Chapter 4: For Pigs the Bell Tolls", {"usu", "gra", "jin"}, STORY_STG5_00_LOGBOOK},
-    {"Chapter 5: The Key to Pirates", {"muj", "dou"}, STORY_STG6_00_START},
-    {"Chapter 6: 3 Days of Excess", {"rsh", "eki", "pik", "hom"}, STORY_STG7_00_START},
-    {"Chapter 7: Mario Shoots the Moon", {"bom", "moo", "aji"}, STORY_STG8_00_START},
+    {"Chapter 1: Castle and Dragon", {"hei", "nok", "gon"}, PORT_HAVEN_AFTER_CH1},
+    {"Chapter 2: The Great Boggly Tree", {"win", "mri"}, PORT_HAVEN_AFTER_CH2},
+    {"Chapter 3: Of Glitz and Glory", {"tou"}, PORT_HAVEN_AFTER_CH3},
+    {"Chapter 4: For Pigs the Bell Tolls", {"usu", "gra", "jin"}, PORT_HAVEN_AFTER_CH4},
+    {"Chapter 5: The Key to Pirates", {"muj", "dou"}, PORT_HAVEN_AFTER_CH5},
+    {"Chapter 6: 3 Days of Excess", {"rsh", "eki", "pik", "hom"}, PORT_HAVEN_AFTER_CH6},
+    {"Chapter 7: Mario Shoots the Moon", {"bom", "moo", "aji"}, PORT_HAVEN_AFTER_CH7},
     {"The Palace of Shadow and the Pit", {"las", "jon"}, STORY_STG8_END_AFTER_THE_BATTLE},
 };
 
@@ -123,7 +126,7 @@ int portGalleryStarPieces(int chapter, int* total) {
 
 int portGalleryOpen(int chapter) {
     int total, found;
-    if (gp == NULL || chapter < 0 || chapter >= CHAPTERS || swByteGet(0) < kChapters[chapter].storyDone) {
+    if (gp == NULL || chapter < 0 || chapter >= CHAPTERS || !portStoryReached(kChapters[chapter].storyDone)) {
         return 0;
     }
     found = portGalleryStarPieces(chapter, &total);
@@ -154,14 +157,16 @@ static char sHelp[256];
    load) leaves it, and a map change since freed it and may have given its slot to an NPC or Mario. Not
    seen for a few frames: forgotten, never released (a pose still ours goes with the map's) */
 static unsigned sPoseSeen;
+static unsigned sPoseSeenN; /* portDrawnCount() then (port/toggles.h) */
 
 static void stillOurs(void) {
-    if (sPose >= 0 && gp != NULL && (unsigned)gp->retraceCount - sPoseSeen > 2) {
+    if (sPose >= 0 && gp != NULL && portDrawnLapsed((unsigned)gp->retraceCount, sPoseSeen, sPoseSeenN, 2u)) {
         sPose = -1;
         sPoseKind = -1;
     }
     if (gp != NULL) {
         sPoseSeen = (unsigned)gp->retraceCount;
+        sPoseSeenN = portDrawnCount();
     }
 }
 

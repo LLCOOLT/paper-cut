@@ -26,7 +26,7 @@
  *   from an ingredient this file can already buy or find. Brought to her that day: coins (more with each rank),
  *   a rare ingredient, and a step up her chef ranks (Taster to Master chef; achievement 261 at ten orders).
  * - Photo assignments ("photo_jobs", Extras > Side jobs; port/src/aurora/photo_jobs_aurora.c): a reporter in
- *   Rogueport's plaza hands out photo jobs one at a time ("Three Boos in one shot"), each of people and places the
+ *   Rogueport's plaza hands out photo jobs one at a time ("Three crows in one shot"), each of people and places the
  *   file can reach from then on. A picture (photo mode's or a screenshot) with the job's subject in it, on screen
  *   and near enough, is the job shot; the reporter pays coins for it and runs it with Mario's byline. Every job
  *   paid: achievement 262.

@@ -41,6 +41,7 @@
 #include "port/replay.h"
 #include "port/settings.h"
 #include "port/tr.h"
+#include "port/members.h"
 #include "port/versus.h"
 #include "battle/battle.h"
 #include "battle/battle_disp.h"
@@ -2132,7 +2133,7 @@ static void targetCursor(const Target* t) {
     icon = (Vec){screen.x, screen.y, 0.0f};
     iconDispGx(&icon, (unit->attributeFlags & UNIT_ATTR_CEILING) ? ICON_FLAG_2D | ICON_FLAG_FLIP_Y : ICON_DISP_2D, ICON_1EF,
                1.0f);
-    name = unit->currentKind == UNIT_YOSHI ? pouchGetYoshiName() : msgSearch(part->partName);
+    name = portUnitShownName(unit->kindParams->name, part->partName, unit->currentKind == UNIT_YOSHI);
     w = (f32)FontGetMessageWidth(name);
     windowDispGX_Waku_col(0, kPanel, -240.0f, 86.0f, 16.0f + w, 32.0f, 10.0f);
     FontDrawStart();

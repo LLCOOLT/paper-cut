@@ -21,6 +21,7 @@
 #include "port/run_rules.h"
 #include "port/discover.h"
 #include "port/gameplus.h"
+#include "port/luigi_challenge.h"
 #include "port/mode_lending.h"
 #include "port/open_world.h"
 #include "port/replay.h"
@@ -78,7 +79,16 @@ static int rule(const char* key) {
 }
 
 int portRunRulesNoLevels(void) {
-    return rule("challenge_no_levels");
+    return rule("challenge_no_levels") || portRunRulesLuigi();
+}
+
+int portRunRulesLuigi(void) {
+    return rule("challenge_luigi");
+}
+
+int portRunRulesNoStarPoints(void) {
+    return gp != NULL && !portReplayActive() && !lentPouch() &&
+           (portChallenge("challenge_no_levels") != 0 || portChallenge("challenge_luigi") != 0);
 }
 
 int portRunRulesNoBadges(void) {
@@ -205,6 +215,10 @@ static void notice(int icon, const char* title, const char* body) {
     sNotices++;
     printf("[runrules] notice: %s: %s\n", title, body);
     fflush(stdout);
+}
+
+void portRunRulesNotice(int icon, const char* title, const char* body) {
+    notice(icon, title, body);
 }
 
 static void noticeFrame(void) {
@@ -432,6 +446,7 @@ static void badgesFrame(void) {
 void portRunRulesFrame(void) {
     const SequenceType seq = seqGetSeq();
     int now, i;
+    portLuigiChallengeCostsFrame();
     if (gp == NULL || seq == SEQ_TITLE || seq == SEQ_LOAD || seq == SEQ_LOGO || seq == SEQ_GAME_OVER ||
         pouchGetPtr() == NULL || portReplayActive() || portStateSyncCopyHeld()) {
         sKnownFile = 0;
@@ -487,11 +502,12 @@ void portRunRulesFrame(void) {
     if (!winCheck() && fadeIsFinish()) {
         badgesFrame();
     }
+    portLuigiChallengeFileFrame();
     if (portRunRulesPermadeath() || portRunRulesOnePartner() || portRunRulesNoLevels() || portRunRulesNoBadges()) {
         static int sTold;
         if (!sTold) {
             sTold = 1;
-            portDiscoverUsed(portRunRulesPermadeath() ? "partner_permadeath" : "more_rules");
+            portDiscoverUsed(portRunRulesLuigi() ? "luigi_challenge" : portRunRulesPermadeath() ? "partner_permadeath" : "more_rules");
         }
     }
     noticeFrame();

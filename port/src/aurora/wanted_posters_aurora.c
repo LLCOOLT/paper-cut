@@ -13,6 +13,7 @@
  * The bounty is never counted as one of the room's own enemies (no NPC_FLAG_RECORD_DEFEAT: the room's setup index
  * bits are untouched). */
 #include "port/b2_adventure.h"
+#include "port/open_world.h"
 #include "port/side_jobs.h"
 #include "side_jobs_int.h"
 #include "port/achievements.h"
@@ -40,6 +41,7 @@
 #include "evt/evt_msg.h"
 #include "evt/evt_npc.h"
 #include "evt/evt_story.h"
+#include "port/haven_rivals.h"
 #include "manager/evtmgr.h"
 #include "manager/evtmgr_cmd.h"
 #include "mario/mario.h"
@@ -86,27 +88,27 @@ typedef struct Poster {
  * after it, at a mini-boss's pace (its HP about five turns of his usual hits) */
 static const Poster kPosters[] = {
     {"Grand Goomba", "hei", "hei_03", "w_bero", "e_bero", 0.5f, "c_kuribo", "KUR_S_1", kuriboo_init_event,
-     UNIT_GOOMBA, STORY_STG1_END_TO_STAGE_2, 13, 2, 1, 0xC0703CFFu, 150, PORT_VARIANT_MOVE_NONE, 40, ITEM_GOLD_BAR},
+     UNIT_GOOMBA, PORT_HAVEN_AFTER_CH1, 13, 2, 1, 0xC0703CFFu, 150, PORT_VARIANT_MOVE_NONE, 40, ITEM_GOLD_BAR},
     {"Storm Puff", "win", "win_00", "w_bero", "e_bero", 0.5f, "c_kmoon_wb", "S_1", dokugassun_init_event,
-     UNIT_DARK_PUFF, STORY_STG2_END_TO_GLITZVILLE, 17, 2, 0, 0x7050C8FFu, 160, PORT_VARIANT_MOVE_ELECTRIC, 60,
+     UNIT_DARK_PUFF, PORT_HAVEN_AFTER_CH2, 17, 2, 0, 0x7050C8FFu, 160, PORT_VARIANT_MOVE_ELECTRIC, 60,
      ITEM_THUNDER_RAGE},
     {"Ghost Piranha", "mri", "mri_11", "w_bero", "e_bero", 0.5f, "c_pakflwr_t", "PKF_S_1", pakkun_init_event,
-     UNIT_PALE_PIRANHA, STORY_STG3_END_TO_STAGE_4, 20, 3, 0, 0x98C0FFFFu, 160, PORT_VARIANT_MOVE_FREEZE, 80,
+     UNIT_PALE_PIRANHA, PORT_HAVEN_AFTER_CH3, 20, 3, 0, 0x98C0FFFFu, 160, PORT_VARIANT_MOVE_FREEZE, 80,
      ITEM_POWER_PUNCH},
     {"Hyper Brute", "gra", "gra_00", "e_bero", "w_bero", 0.5f, "c_kuribo_h", "KUR_S_1", kuriboo_init_event,
-     UNIT_HYPER_GOOMBA, STORY_STG4_END_OFF_TO_THE_KEYS, 24, 3, 1, 0x5060E0FFu, 170, PORT_VARIANT_MOVE_DIZZY, 100,
+     UNIT_HYPER_GOOMBA, PORT_HAVEN_AFTER_CH4, 24, 3, 1, 0x5060E0FFu, 170, PORT_VARIANT_MOVE_DIZZY, 100,
      ITEM_COURAGE_SHELL},
     {"Rot Piranha", "muj", "muj_03", "e_bero", "w_bero", 0.6f, "c_pakflwr_p", "PKF_S_1", pakkun_init_event,
-     UNIT_PUTRID_PIRANHA, STORY_STG5_END_THE_TRAIN_LEAVES, 27, 3, 1, 0x88C040FFu, 170, PORT_VARIANT_MOVE_POISON, 120,
+     UNIT_PUTRID_PIRANHA, PORT_HAVEN_AFTER_CH5, 27, 3, 1, 0x88C040FFu, 170, PORT_VARIANT_MOVE_POISON, 120,
      ITEM_JAMMIN_JELLY},
     {"Scarlet Parabuzzy", "dou", "dou_00", "e_bero", "w_bero", 0.5f, "c_met", "PMT_S_1", patamet_init_event,
-     UNIT_PARABUZZY, STORY_STG6_END_ULTRA_HAMMER, 30, 3, 0, 0xE03028FFu, 160, PORT_VARIANT_MOVE_BURN, 150,
+     UNIT_PARABUZZY, PORT_HAVEN_AFTER_CH6, 30, 3, 0, 0xE03028FFu, 160, PORT_VARIANT_MOVE_BURN, 150,
      ITEM_SHOOTING_STAR},
     {"Bloom Fuzzy", "muj", "muj_05", "e_bero", "w_bero", 0.5f, "c_chorobon_f", "CBN_S_1", chorobon_init_event,
-     UNIT_FLOWER_FUZZY, STORY_STG7_END_TO_THE_LAST_DUNGEON, 34, 3, 1, 0xF0A0D0FFu, 170, PORT_VARIANT_MOVE_SLEEP, 180,
+     UNIT_FLOWER_FUZZY, PORT_HAVEN_AFTER_CH7, 34, 3, 1, 0xF0A0D0FFu, 170, PORT_VARIANT_MOVE_SLEEP, 180,
      ITEM_ULTRA_SHROOM},
     {"Night Swoopula", "las", "las_01", "w_bero", "e_bero", 0.5f, "c_cyuru", "CYU_S_1", basabasa2_init_event,
-     UNIT_SWOOPULA, STORY_STG8_END_AFTER_THE_BATTLE, 44, 4, 1, 0x403058FFu, 170, PORT_VARIANT_MOVE_CONFUSE, 250,
+     UNIT_SWOOPULA, PORT_HAVEN_AFTER_CH8, 44, 4, 1, 0x403058FFu, 170, PORT_VARIANT_MOVE_CONFUSE, 250,
      ITEM_LIFE_SHROOM},
 };
 #define POSTERS ((int)(sizeof(kPosters) / sizeof(kPosters[0])))
@@ -114,10 +116,6 @@ _Static_assert(POSTERS <= 8, "the poster flags (PORT_B2AF_WANTED_*: 8 each)");
 
 static int on(void) {
     return portSideJobOn(KEY);
-}
-
-static int story(void) {
-    return swByteGet(0);
 }
 
 static int paid(int p) {
@@ -146,7 +144,7 @@ static int hunted(void) {
 static int nextPoster(void) {
     int p;
     for (p = 0; p < POSTERS; p++) {
-        if (!paid(p) && story() >= kPosters[p].story) {
+        if (!paid(p) && portStoryReached(kPosters[p].story)) {
             return p;
         }
     }
@@ -546,7 +544,7 @@ USER_FUNC(evt_wp_talk) {
         sjSay("pc_wp_text",
               paidCount() == POSTERS
                   ? sjTr("Every poster's down, thanks to you! Rogueport's never been so quiet.")
-              : story() < kPosters[0].story
+              : !portStoryReached(kPosters[0].story)
                   ? sjTr("These are Rogueport's wanted posters. No bounty worth the paper yet. Come back once you've seen "
                          "more of the world!")
                   : sjTr("No new posters for now. Check back after your next chapter!"),
@@ -597,12 +595,27 @@ static const int kSpots[][3] = {{440, 0, 85}, {440, 0, -85}, {345, 0, 70}};
 
 /* --- the frame -------------------------------------------------------------------------------------------------- */
 
+int portWantedPostedCount(void) {
+    int p, n = 0;
+    for (p = 0; p < POSTERS; p++) {
+        n += portStoryReached(kPosters[p].story);
+    }
+    return n;
+}
+
 void portWantedFrame(void) {
     static char sMap[16];
     static int sAsked, sWas;
     const int isOn = on();
     if (gp == NULL) {
         return;
+    }
+    if (isOn) {
+        /* (bounties paid while achievements didn't count, or on a copied file: the counter follows the flags) */
+        static unsigned sCount;
+        if ((++sCount % 300) == 0) {
+            portAchievementCounterMax("wanted_bounties", paidCount());
+        }
     }
     if (isOn && nextPoster() >= 0) {
         static unsigned sTick;

@@ -11,9 +11,11 @@
  * has settled (TTYD_PARTY_GAME_TEST's asks on the first field frame, before a warp's map could be the
  * table's). Each is off unless its variable is set;
  * a frame, from party_aurora.c's frameHook (before the party games' own frames). */
+#include "port/mem_guard.h"
 #include "port/moderun.h"
 #include "port/party.h"
 #include "port/platform.h"
+#include "driver/animdrv.h"
 #include "driver/seqdrv.h"
 #include "driver/swdrv.h"
 #include "evt/evt_story.h"
@@ -28,7 +30,7 @@
 static int sOn = -1, sExitAfter, sEnds = 1, sExitIn = -1, sRuns;
 static const char* sTattles; /* $TTYD_MODERUN_TATTLES */
 static const char* sBingoSeed; /* $TTYD_MODERUN_BINGO */
-static int sBingoClearAfter = 120, sDuel = -1, sDuelAsked;
+static int sBingoClearAfter = 120, sDuel = -1, sDuelAsked, sDuels = 1;
 static int sTattlesDone, sBingoMade, sBingoLineAt = -1, sBingoLines;
 static const char* sRunning; /* the party game up (its name here) */
 static const char* sOver;    /* over, waiting for control back */
@@ -117,11 +119,20 @@ static void setUps(void) {
         printf("[moderun] tattles: %d set\n", n);
         fflush(stdout);
     }
-    if (sDuel >= 0 && !sDuelAsked && idleField() && marioChkKey() && marioStGetSystemLevel() == 0) {
+    if (sDuel >= 0 && sDuelAsked < sDuels && !portCardsActive() && !portCardsStageActive() && idleField() && marioChkKey() && marioStGetSystemLevel() == 0) {
         /* $TTYD_MODERUN_DUEL=<n>: a duel against the Westside's card player n (0 the rookie .. 2 the
-           champion), as talking to them asks for one */
+           champion), as talking to them asks for one; $TTYD_MODERUN_DUELS=<n>: n of them, one after the other,
+           with what is in use before each */
         const char* why = "";
-        sDuelAsked = 1;
+        const AnimationWork* anim = animGetPtr();
+        int i, poses = 0;
+        for (i = 0; anim->poses != NULL && i < anim->totalPoses; i++) {
+            poses += (anim->poses[i].flags & ANIM_POSE_FLAG_USED) != 0;
+        }
+        sDuelAsked++;
+        printf("[moderun] duel %d of %d asked: %d poses, %u MB in use\n", sDuelAsked, sDuels, poses,
+               portMemGuardInUseMiB());
+        fflush(stdout);
         if (!portCardsDuel(sDuel, &why)) {
             printf("[moderun] duel refused: %s\n", why);
             fflush(stdout);
@@ -163,6 +174,7 @@ void portModeRunPartyFrame(void) {
         sBingoSeed = sBingoSeed != NULL && *sBingoSeed ? sBingoSeed : NULL;
         sBingoClearAfter = envInt("TTYD_MODERUN_BINGO_CLEAR", 120);
         sDuel = envInt("TTYD_MODERUN_DUEL", -1);
+        sDuels = envInt("TTYD_MODERUN_DUELS", 1);
     }
     if (!sOn || gp == NULL) {
         return;

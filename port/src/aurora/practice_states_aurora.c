@@ -4,9 +4,11 @@
 #include "port/practice_states.h"
 #include "port/area_maps.h"
 #include "port/cardsave_pc.h"
+#include "port/file_in_play.h"
 #include "port/file_pc.h"
 #include "port/file_write.h"
 #include "port/labs.h"
+#include "port/mode_holds.h"
 #include "port/mode_lending.h"
 #include "port/platform.h"
 #include "port/playmodes.h"
@@ -189,7 +191,7 @@ int portPracticeStateHeld(const char* id) {
 static int portableNow(void) {
     return gp != NULL && seqGetSeq() == SEQ_GAME && !seqCheckSeq() && !gp->inBattle && marioChkKey() &&
            marioChkCtrl() && !(psndGetFlag() & PSND_FLAG_MUTE_DOOR_SFX) && !portStateSyncCopyHeld() &&
-           !portModeLending() && !portTitleTempFile() && !portExhibitionRoom();
+           !portModeLending() && !portModeHeld() && !portTitleTempFile() && !portExhibitionRoom();
 }
 
 /* the file: the save as a GCI (the save warps read it), then the library's lines */
@@ -207,10 +209,10 @@ static int writeFile(const char* folder, const char* name, const char* id) {
     memcpy(body, PORT_GAME_ID, 6);
     memcpy(body + 0x30, "PCSTATE", 7); /* (inside the card's unused file header: the save warps read past it) */
     snprintf(lines, sizeof(lines),
-             PORT_PSTATE_MAGIC "id=%s\nname=%s\nfolder=%s\nmap=%s\narea=%s\nbattle=%d\nportable=%d\ntime=%lld\n"
-                               "story=%d\ngame=%s\n",
-             id, name, folder, map, area != NULL ? area : "", gp != NULL && gp->inBattle ? 1 : 0, portable,
-             (long long)time(NULL), (int)swStoryPeek(), PORT_GAME_ID);
+             PORT_PSTATE_MAGIC "id=%s\nfile=%s\nname=%s\nfolder=%s\nmap=%s\narea=%s\nbattle=%d\nportable=%d\n"
+                               "time=%lld\nstory=%d\ngame=%s\n",
+             id, portFilePlayName(), name, folder, map, area != NULL ? area : "",
+             gp != NULL && gp->inBattle ? 1 : 0, portable, (long long)time(NULL), (int)swStoryPeek(), PORT_GAME_ID);
     pathOf(folder, name, path, sizeof(path), 1);
     f = portFileWriteOpen(path, "wb");
     if (f == NULL) {
@@ -282,6 +284,7 @@ static void startSave(const char* folder, const char* name) {
 
 static void startLoad(const char* folder, const char* name) {
     char path[1024], id[24] = "", portable[8] = "", game[16] = "";
+    const char* unfit = NULL; /* why the exact state, held in this run, doesn't go in */
     static char text[2048];
     long long size;
     FILE* f;
@@ -313,9 +316,27 @@ static void startLoad(const char* folder, const char* name) {
         say("Not on a hardcore file");
         return;
     }
-    /* the exact state, while this run holds it */
+    {
+        const char* why = NULL;
+        if (!portModeHoldsMay(PORT_STATE_PLAYER, &why)) {
+            if (why[0] >= 'A' && why[0] <= 'Z') {
+                say(why); /* (a sentence of its own) */
+            } else {
+                say("Save states: %s", portTr(why));
+            }
+            return;
+        }
+    }
+    /* the exact state, while this run holds it (and the file it is of is the one played: else its save, a file of its
+       own; a library's file from an older version has no exact state left, only that) */
     for (i = 0; i < PORT_SAVE_STATE_LIBRARY_SLOTS; i++) {
-        if (id[0] != '\0' && strcmp(sLib[i].id, id) == 0 && portSaveStateHas(PORT_SAVE_STATE_LIBRARY + i)) {
+        const char* why = NULL;
+        if (id[0] == '\0' || strcmp(sLib[i].id, id) != 0 || !portSaveStateHas(PORT_SAVE_STATE_LIBRARY + i)) {
+            continue;
+        }
+        if (!portSaveStateFits(PORT_SAVE_STATE_LIBRARY + i, &why)) {
+            unfit = why;
+        } else {
             sWork.active = 1;
             sWork.load = 1;
             sWork.frames = 0;
@@ -327,6 +348,10 @@ static void startLoad(const char* folder, const char* name) {
         }
     }
     /* else its save, through the save warp (it waits for a battle's end, or a map change) */
+    if (strcmp(portable, "1") != 0 && unfit != NULL) {
+        say(unfit); /* (this run made it: another file is played now, since a load of another state or save) */
+        return;
+    }
     if (strcmp(portable, "1") != 0) {
         say("\"%s\" was saved in a battle or a scene: it loads only in the run that made it.", name);
         return;

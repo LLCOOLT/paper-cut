@@ -18,6 +18,7 @@
 #include "port/hook_list.h"
 #include "port/replay.h"
 #include "port/settings.h"
+#include "port/shop_books.h"
 #include "data/item_data.h"
 #include "driver/seqdrv.h"
 #include "evt/evt_shop.h"
@@ -120,8 +121,18 @@ static int shopPre(s32* result, EventEntry** event, BOOL* isFirstCall) {
     }
     if (on()) {
         s32 item;
-        int slot, price;
+        int slot, price, k;
         draw(shop, &item, &slot, &price);
+        /* never in the place of what the story or a seed sells there once (the Contact Lens, a book, a needed
+         * item): the next shelf that can spare its own takes it */
+        for (k = 0; k < SHELVES && portShopShelfKept(&items[slot]); k++) {
+            slot = (slot + 1) % SHELVES;
+        }
+        if (k == SHELVES) {
+            printf("[daily] %s: no shelf to spare today\n", kShops[shop].map);
+            fflush(stdout);
+            return 0;
+        }
         sApplied[shop].items = items;
         sApplied[shop].slot = slot;
         sApplied[shop].shelf = items[slot];

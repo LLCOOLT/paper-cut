@@ -3,15 +3,22 @@
  * recipes, the badge maker's slots, and the battle grades. The grades'
  * counters are battle state: this file's data is in the save states
  * (CMakeLists.txt's snapshot list). */
+#include "port/luigi_challenge.h"
+#include "port/pm64_sfx.h"
+#include "port/run_rules.h"
+#include "port/spm_sound.h"
+#include "pmario_sound.h"
 #include "port/file_pc.h"
 #include "port/file_write.h"
 #include "port/achievements.h"
 #include "port/badge_builder.h"
 #include "port/battlex.h"
+#include "port/name_clean.h"
 #include "port/postgame_extra.h"
 #include "port/enemy_variant.h"
 #include "port/pm64_media.h"
 #include "port/player_trouble.h"
+#include "port/rando_pool.h"
 #include "port/rules.h"
 #include "port/settings.h"
 #include "port/ss_things.h"
@@ -21,6 +28,8 @@
 #include "port/wrapped.h"
 #include "port/directors_cut.h"
 #include "port/nostalgic.h"
+#include "port/gold_bump.h"
+#include "port/star_finder.h"
 #include "battle/battle.h"
 #include "battle/battle_database_common.h"
 #include "data/item_data.h"
@@ -138,6 +147,7 @@ static int clampi(int v, int lo, int hi) {
 
 int portItemIsBadge(int id) {
     return id >= PORT_BADGE_SET_MIN && id < PORT_BADGE_SET_MIN + PORT_BADGE_SET_COUNT || id == PORT_BADGE_NOSTALGIC ||
+           id == PORT_BADGE_STAR_FINDER ||
            id >= PORT_BADGE_CUSTOM_MIN && id < PORT_BADGE_CUSTOM_MIN + PORT_BADGE_CUSTOM_COUNT ||
            portPm64BadgeIndex(id) >= 0 || portBadgeComboIs(id) >= 0;
 }
@@ -157,7 +167,7 @@ int portBadgeMakerCost(const short grants[PORT_BADGE_GRANTS]) {
     int i, n = 0, sum = 0;
     for (i = 0; i < PORT_BADGE_GRANTS; i++) {
         if (grants[i] >= BADGE_MIN && grants[i] < BADGE_MAX) {
-            sum += itemDataTable[grants[i]].bp_cost;
+            sum += portBadgeRealCost(grants[i]);
             n++;
         }
     }
@@ -172,7 +182,7 @@ static void fillBadge(int id, const short* grants, int icon) {
     ItemData* d = &itemDataTable[id];
     const int bp = portBadgeMakerCost(grants);
     const ItemData* look = &itemDataTable[icon >= BADGE_MIN && icon < BADGE_MAX ? icon : ITEM_POWER_PLUS];
-    d->bp_cost = (s8)bp;
+    portLuigiChallengeSetCost(id, bp);
     d->buy_price = d->discount_price = (u16)portBadgeMakerPrice(bp);
     d->sell_price = (u16)(d->buy_price / 2);
     d->star_piece_price = 0;
@@ -206,7 +216,10 @@ void portItemsInit(void) {
     for (i = 0; i < PORT_BADGE_CUSTOM_COUNT; i++) {
         fillBadge(PORT_BADGE_CUSTOM_MIN + i, sCustom[i], sCustomIcon[i]);
     }
+    portRandoPoolItems(); /* the randomizer's partners as items (port/rando_pool.h) */
     portNostalgicFill(); /* Nostalgic Tunes (port/nostalgic.h): Dazzle's, with another soundtrack on */
+    portStarFinderFill(); /* Star Finder (port/star_finder.h): Dazzle's gift */
+    portGoldBumpFill(); /* the golden Whacka Bump (port/gold_bump.h): never in the pouch, only shown */
     for (i = 0; i < PORT_BADGE_SET_COUNT + PORT_BADGE_CUSTOM_COUNT; i++) {
         const int id = i < PORT_BADGE_SET_COUNT ? PORT_BADGE_SET_MIN + i : PORT_BADGE_CUSTOM_MIN + i - PORT_BADGE_SET_COUNT;
         snprintf(sMenuTags[i], sizeof(sMenuTags[i]), "pc_mn_%03x", id);
@@ -276,6 +289,9 @@ const char* portItemName(int id) {
     if (id == PORT_BADGE_NOSTALGIC) {
         return "Nostalgic Tunes";
     }
+    if (id == PORT_BADGE_STAR_FINDER) {
+        return portStarFinderName();
+    }
     return "";
 }
 
@@ -288,6 +304,9 @@ const char* portItemDescription(int id) {
     }
     if (id == PORT_BADGE_NOSTALGIC) {
         return "Wear it to hear the game's own music again, in place of the soundtrack you chose.";
+    }
+    if (id == PORT_BADGE_STAR_FINDER) {
+        return portStarFinderDescription();
     }
     return "";
 }
@@ -437,6 +456,7 @@ void portBadgeMakerSet(int slot, const short grants[PORT_BADGE_GRANTS], int icon
 void portBadgeMakerSetName(int slot, const char* name) {
     if (slot >= 0 && slot < PORT_BADGE_CUSTOM_COUNT) {
         snprintf(sCustomName[slot], sizeof(sCustomName[slot]), "%s", name != NULL ? name : "");
+        portNameClean(sCustomName[slot]);
     }
 }
 
@@ -552,7 +572,7 @@ void portBattleGradesSave(void) {
         for (g = PORT_GRADE_COUNT - 1; g >= 0; g--) {
             fprintf(f, "%s %d\n", portBattleGradeLetter(g), sCounts[g]);
         }
-        portFileWriteClose(f, path);
+        portFileWriteCloseLater(f, path); /* (as the field comes back: never waited for) */
     }
 }
 
@@ -569,6 +589,7 @@ int portBattleGradeCount(int grade) {
 }
 
 void portBattlexBattleStart(int numEnemies) {
+    portSfxBattleMark(); /* the effects playing now are the field's: the battle's own are stopped as it ends */
     sStylish = 0;
     sSuperguards = 0;
     sEnemies = numEnemies;
@@ -667,7 +688,7 @@ int portBattlexBattleWon(BattleWork* wp) {
     sRecap.fpUsed = r->marioFpSpent + r->partnerFpSpent;
     sRecap.itemsUsed = r->marioAttackItems + r->marioSupportItems + r->partnerAttackItems + r->partnerSupportItems;
     sRecap.enemies = sDefeated;
-    sRecap.starPoints = wp->stockExp <= 0 ? 1 : wp->stockExp >= 100 ? 100 : wp->stockExp; /* (BattleGetStockExp's) */
+    sRecap.starPoints = portRunRulesNoStarPoints() ? 0 : wp->stockExp <= 0 ? 1 : wp->stockExp >= 100 ? 100 : wp->stockExp; /* (BattleGetStockExp's) */
     sRecap.grade = -1;
     sRecap.serial = ++sRecapSerial;
     printf("[recap] battle won: %d damage dealt in %d hits (best %d), %d defeated, %d turns\n", sDealt, sHits,
@@ -723,4 +744,12 @@ void portBattlexBattleOver(BattleWork* wp, int result) {
         gPortBattlexOverHook(wp, result);
     }
     portEnemyVariantBattleEnd();
+    {
+        const int n = portSpmSfxStopLoops(); /* (an SPM boss's loop its move never ended) */
+        if (n > 0) {
+            printf("[spmb] battle over: %d looping sounds stopped\n", n);
+            fflush(stdout);
+        }
+    }
+    portPm64SfxBattleEnd(); /* a loop a move started and never stopped (port/include/port/pm64_sfx.h) */
 }

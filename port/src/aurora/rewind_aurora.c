@@ -11,7 +11,8 @@
  * and copies the new ones in. On Windows only the pages written since the
  * last look are compared (MEM1, ARAM and the heap are write-watched: see
  * visit), so a state costs about a millisecond; elsewhere every page is,
- * which reads the whole state (about 155 MiB, most of it MEM1) each time. So the ring holds, newest first, what turns
+ * which reads the whole state (about 155 MiB, most of it MEM1) each time, on several threads
+ * (port/hold_pool.h: the game waits for it). So the ring holds, newest first, what turns
  * each state into the one before it; the oldest falls off the end at the
  * length the settings give or at CAP bytes. A step back first makes the
  * game's memory the mirror's again (the frames run since), then each later
@@ -37,11 +38,15 @@
 #include <string.h>
 #include "driver/seqdrv.h"
 #include "port/lua_mods.h"
+#include "port/mode_holds.h"
+#include "port/practice.h"
 #include "port/replay.h"
 #include "port/statesync.h"
 #include "port/settings.h"
 #include "port/turn_replay.h"
+#include "port/tr.h"
 #include "port/snapheap.h"
+#include "port/hold_pool.h"
 
 void salPcSetMuted(int muted); /* hw_pc.c */
 
@@ -70,6 +75,7 @@ typedef struct Record {
 static Mirror sMirror[MAX_REGIONS];
 static int sRegions;        /* sMirror's count, 0: no state yet */
 static PortSnapMeta sHead;  /* the mirror's state's rest */
+static PortPlayMark sMark;  /* what every state kept was made in (port/play_mark.h) */
 static Record* sRing;       /* newest at sNewest, going back */
 static int sRingCap, sCount, sNewest;
 static size_t sRingBytes;
@@ -272,6 +278,56 @@ static int regionsNow(PortSnapRegion* r, size_t heapTop) {
     return portSnapRegions(r, MAX_REGIONS, sHeapMax);
 }
 
+/* A region looked at or copied whole, LOOK bytes a piece (port/hold_pool.h) */
+#define LOOK (1u << 20)
+typedef struct Look {
+    const uint8_t* mem;
+    uint8_t* mir;
+    size_t size;
+    uint8_t* differs; /* a byte a page */
+} Look;
+
+static void lookPiece(void* user, int i) {
+    const Look* l = (const Look*)user;
+    size_t p = (size_t)i * (LOOK / PAGE);
+    const size_t end = p + LOOK / PAGE;
+    for (; p < end && p * PAGE < l->size; p++) {
+        l->differs[p] = !samePage(l->mem + p * PAGE, l->mir + p * PAGE, pageLen(l->size, p));
+    }
+}
+
+static void copyPiece(void* user, int i) {
+    const Look* l = (const Look*)user;
+    const size_t off = (size_t)i * LOOK;
+    memcpy(l->mir + off, l->mem + off, l->size - off < LOOK ? l->size - off : LOOK);
+}
+
+/* which pages of a region looked at whole differ from the mirror, a byte a page; NULL: ask each (a small region, or no
+   memory for the list) */
+static const uint8_t* lookAll(const uint8_t* mem, uint8_t* mir, size_t size) {
+    static uint8_t* list;
+    static size_t cap;
+    const size_t pages = (size + PAGE - 1) / PAGE;
+    Look l;
+    if (size < LOOK) {
+        return NULL;
+    }
+    if (pages > cap) {
+        uint8_t* b = (uint8_t*)realloc(list, pages);
+        if (b == NULL) {
+            return NULL;
+        }
+        list = b;
+        cap = pages;
+    }
+    l.mem = mem;
+    l.mir = mir;
+    l.size = size;
+    l.differs = list;
+    portHoldEach(lookPiece, &l, (int)((size + LOOK - 1) / LOOK));
+    return list;
+}
+
 /* A state: the differences from the mirror's into a new record. */
 static void capture(void) {
     PortSnapRegion r[MAX_REGIONS];
@@ -297,12 +353,16 @@ static void capture(void) {
         size_t total = 0;
         for (i = 0; i < n; i++) {
             visit(&r[i]); /* the watch from here */
-            memcpy(sMirror[i].buf, r[i].addr, r[i].size);
+            {
+                Look l = {(const uint8_t*)r[i].addr, sMirror[i].buf, r[i].size, NULL};
+                portHoldEach(copyPiece, &l, (int)((r[i].size + LOOK - 1) / LOOK));
+            }
             total += r[i].size;
         }
         if (!portSnapMetaTake(&sHead)) {
             return;
         }
+        sMark = portModeMark();
         sRegions = n;
         if (logging()) {
             printf("[rewind] the first state: %d regions, %zu KiB (%.2f ms)\n", n, total >> 10,
@@ -316,12 +376,13 @@ static void capture(void) {
         const uint8_t* mem = (const uint8_t*)r[i].addr;
         uint8_t* mir = sMirror[i].buf;
         const long v = visit(&r[i]), count = visitCount(&r[i], v);
+        const uint8_t* differs = v < 0 ? lookAll(mem, mir, r[i].size) : NULL;
         long k;
         looked += (size_t)count;
         for (k = 0; k < count; k++) {
             const size_t p = visitPage(&r[i], v, k);
             const size_t off = p * PAGE, len = pageLen(r[i].size, p);
-            if (samePage(mem + off, mir + off, len)) {
+            if (differs != NULL ? !differs[p] : samePage(mem + off, mir + off, len)) {
                 continue;
             }
             if (pages == indexCap) {
@@ -488,7 +549,7 @@ static void step(void) {
     PortSnapRegion r[MAX_REGIONS];
     const char* why;
     int n, ok;
-    if (!portSnapAllowed(1, &why) || portSnapDiscBusy()) {
+    if (!portSnapAllowed(1, PORT_STATE_PLAYER, &why) || portSnapDiscBusy()) {
         return; /* (the next frame) */
     }
     portSnapQuiesce(1);
@@ -532,6 +593,7 @@ void portRewindTest(int frames) {
 
 void portRewindFrame(void) {
     const s32 seq = (s32)seqGetSeq();
+    static int sLoads;
     int held = sHeld || sTestLeft > 0;
     if (sTestLeft > 0) {
         sTestLeft--;
@@ -544,6 +606,31 @@ void portRewindFrame(void) {
             clearAll(); /* off, online, or back at the title: another play */
         }
         held = 0;
+    }
+    if (sLoads != portPracticeFileLoads()) {
+        sLoads = portPracticeFileLoads();
+        if (sRegions != 0) {
+            clearAll(); /* (another file from the field, a save warp's: never back into the one before under its name) */
+        }
+    }
+    {
+        /* its states are of one file and one stretch of play: a mode, a trial or a level begun or over since, and they
+           go (stepped back past a run's start or end, the run stayed on over the story, or its room came back with no
+           run). While one runs none are kept: port/mode_holds.h */
+        static int sTold;
+        const char* why = NULL;
+        if (sRegions != 0) {
+            const PortPlayMark mark = portModeMark();
+            if (portPlayMarkFits(&sMark, &mark) != PORT_MARK_FITS) {
+                clearAll();
+            }
+        }
+        if (!held) {
+            sTold = 0;
+        } else if (!sTold && enabled() && !portModeHoldsMay(PORT_STATE_PLAYER, &why)) {
+            sTold = 1;
+            portSaveStateNoticeMade(portTr(why), why);
+        }
     }
     if (held && sRegions != 0) {
         if (!sHolding) {
@@ -572,7 +659,7 @@ void portRewindFrame(void) {
     }
     {
         const char* why;
-        if (!portSnapAllowed(0, &why) || portSnapDiscBusy()) {
+        if (!portSnapAllowed(0, PORT_STATE_PLAYER, &why) || portSnapDiscBusy()) {
             return; /* (a map change, the card, a read: the next frame it can) */
         }
     }

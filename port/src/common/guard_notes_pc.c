@@ -31,8 +31,8 @@ static PortGuardNote sNotes[NOTES_MAX];
 static int sCount, sRead, sDirty;
 
 int portGuardNotesOn(void) {
-    const int* v = portSettingsFind("guard_notes");
-    return (v == NULL || *v != 0) && portLabOn("guard_notes");
+    const int* v = portSettingsDeclare("guard_notes", 1, 0, 1); /* (guard_notes.cpp's, and the headless build's) */
+    return *v != 0 && portLabOn("guard_notes");
 }
 
 /* --- the signature (gen_guard_notes.py's, the same numbers in the same order) --- */
@@ -153,7 +153,7 @@ static void writeNotes(void) {
         fprintf(f, "%d %08x %d %d %d %d %d %d %d\n", n->kind, n->signature, n->damage, n->superguard, n->element,
                 n->status, n->hits, n->guarded, n->superguarded);
     }
-    portFileWriteClose(f, path);
+    portFileWriteCloseLater(f, path); /* (in a battle: never waited for) */
 }
 
 void portGuardNotesBattleEnd(void) {

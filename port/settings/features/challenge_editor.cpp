@@ -46,13 +46,16 @@ struct Rule {
 };
 
 const char* const kDifficulty[] = {"Original", "Easy (enemy HP 75 %, attacks 50 %)",
-                                   "Hard (enemy HP 150 %, attacks 150 %)", "Custom"};
+                                   "Hard (enemy HP 150 %, attacks 150 %)", "Custom",
+                                   "Legend (enemy HP 300 %, attacks 300 %)"};
 const char* const kAssist[] = {"Off", "Wider windows", "Automatic", "By command type"}; // (ac_*_assist: 0..3, gameplus_pc.c)
 const char* const kGuard[] = {"Allowed", "Superguards only", "No guarding at all"};
 const char* const kCommands[] = {"Original", "Harder (as 2 Unsimplifiers)", "Hardest (as 3)"};
 
+const char* const kLuigiBp[] = {"8", "12", "16", "24", "32"}; // (portLuigiChallengeStep's)
+
 const Rule kRules[] = {
-    {"difficulty", "Difficulty", kChoice, kDifficulty, 4, 0, 0},
+    {"difficulty", "Difficulty", kChoice, kDifficulty, 5, 0, 0},
     {"difficulty_enemy_hp", "Enemy HP (custom)", kSlider, nullptr, 0, 25, 300},
     {"difficulty_enemy_attack", "Enemy attack (custom)", kSlider, nullptr, 0, 25, 300},
     {"ac_attack_assist", "Action commands: attacks", kChoice, kAssist, 4, 0, 0},
@@ -66,6 +69,8 @@ const Rule kRules[] = {
     {"challenge_one_partner", "One partner only", kToggle, nullptr, 0, 0, 0},
     {"challenge_no_badges", "No badges", kToggle, nullptr, 0, 0, 0},
     {"challenge_permadeath", "Partner permadeath", kToggle, nullptr, 0, 0, 0},
+    {"challenge_luigi", "Luigi's challenge", kToggle, nullptr, 0, 0, 0},
+    {"challenge_luigi_bp", "Starting BP", kChoice, kLuigiBp, 5, 0, 0},
     {"challenge_first_partner", "First partner of each chapter only", kToggle, nullptr, 0, 0, 0},
     {"remix_enemies", "Remix: enemies", kToggle, nullptr, 0, 0, 0},
     {"remix_badge_draft", "Badge draft", kToggle, nullptr, 0, 0, 0},

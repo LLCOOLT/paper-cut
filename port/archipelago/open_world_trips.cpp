@@ -13,6 +13,7 @@
 #include "ttyd_ap_data.h"
 #include "ttyd_rando_logic.h"
 
+#include <cstdio>
 #include <string>
 #include <vector>
 
@@ -29,7 +30,8 @@ struct Trips {
 bool same(const ttyd_rando::Options& a, const ttyd_rando::Options& b) {
   return a.seed == b.seed && a.pools == b.pools && a.goalStars == b.goalStars && a.goalShines == b.goalShines &&
          a.pcLogic == b.pcLogic &&
-         a.logicLevel == b.logicLevel && a.tricks == b.tricks && a.extra == b.extra && a.entrances == b.entrances;
+         a.logicLevel == b.logicLevel && a.tricks == b.tricks && a.extra == b.extra && a.entrances == b.entrances &&
+         a.finds == b.finds && a.designs == b.designs;
 }
 
 const Trips& trips() {
@@ -42,6 +44,8 @@ const Trips& trips() {
   t.made_count = count;
   t.o = o;
   t.made = true;
+  std::printf("[open] this file's seed made: logic %d, Crystal Stars %d, Shine Sprites %d\n", o.pcLogic, o.goalStars,
+              o.goalShines);
   const ttyd_rando::Result r = ttyd_rando::generate(o);
   t.ok = r.ok;
   t.placements = r.placements;
@@ -68,7 +72,15 @@ bool portOpenFileOptions(ttyd_rando::Options& o) {
   o.tricks = rules.tricks;
   o.extra = rules.extra;
   o.entrances = rules.entrances;
+  o.finds = rules.finds;
+  o.designs = rules.designs;
   return portOpenOn() != 0;
+}
+
+const std::vector<ttyd_rando::Placement>* portOpenFilePlacements(int& made) {
+  const Trips& t = trips();
+  made = t.made_count;
+  return t.ok ? &t.placements : nullptr;
 }
 
 void portOpenFileState(const std::vector<ttyd_rando::Placement>& placements, std::vector<int64_t>& held,
@@ -99,6 +111,43 @@ extern "C" int portOpenTripCanEnd(int trip) {
   std::vector<int> found;
   portOpenFileState(t.placements, held, found);
   return ttyd_rando::pcTripCanEnd(t.o, t.placements, trip, held, found) ? 1 : 0;
+}
+
+// Doopliss's first battle (open_world.h): after it Vivian waits for the Superbombomb, and the parrot room takes her Veil
+// or the Ultra Boots. In hand, or lying in Twilight's own rooms (not the parrot room's: past Vivian)?
+extern "C" int portOpenNamelessReady(void) {
+  if (!portOpenOn() || portOpenApFile()) return 1; // (an Archipelago server's placements aren't known here)
+  const Trips& t = trips();
+  if (!t.ok) return 1;
+  std::vector<int64_t> held;
+  std::vector<int> found;
+  portOpenFileState(t.placements, held, found);
+  const int64_t bomb = ttyd_rando::itemByName("Superbombomb"), vivian = ttyd_rando::itemByName("Vivian"),
+                boots = ttyd_rando::itemByName("Progressive Boots");
+  int bombs = 0, vivians = 0, bootsHeld = 0;
+  for (int64_t h : held) {
+    bombs += h == bomb;
+    vivians += h == vivian;
+    bootsHeld += h == boots;
+  }
+  for (const ttyd_rando::Placement& p : t.placements) {
+    if (p.item != bomb && p.item != vivian && p.item != boots) continue;
+    const TtydApLocation& at = kTtydApLocations[p.location];
+    if (at.gswOffset != 0 && portOpenPlaceFound(at.gswType, at.gswOffset, at.gswValue)) continue; // (held, or used)
+    for (const TtydRandoLocation& l : kTtydRandoLocations) {
+      if (l.id != at.id) continue;
+      const std::string region = kTtydRandoRegions[l.region];
+      const std::string name = at.name;
+      if ((region == "Twilight Town" || region == "Twilight Trail" || region == "Creepy Steeple") &&
+          name.find("Parrot Room") == std::string::npos) {
+        bombs += p.item == bomb;
+        vivians += p.item == vivian;
+        bootsHeld += p.item == boots;
+      }
+      break;
+    }
+  }
+  return bombs > 0 && (vivians > 0 || bootsHeld >= 2);
 }
 
 // The Shine Sprite hunt (open_world.h's portOpenShinesFound): the places that hold a Shine Sprite on this file's

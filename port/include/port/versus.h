@@ -227,8 +227,10 @@ void portVersusCpuAutoBoost(int boost);
  * else, by an item of the bag (if items are allowed) or Sweet Treat / Sweet Feast; 0: off */
 void portVersusCpuAutoHeal(int percent);
 void portVersusCpuAutoReset(void); /* a new battle: what its hits did forgotten */
+void portVersusCpuAutoFrame(void); /* a battle's every frame: did the last move for Mario's own side take */
 /* commands running (Mario's and the partner's) where nothing the side had, items and partners weighed, hurt any foe */
 int portVersusCpuAutoHarmless(void);
+int portVersusCpuAutoBigFight(const struct BattleWork* wp); /* foes enough to open the bag for its attack items */
 /* this battle every joined partner has been out with nothing that hurts (usefulPartner): no swap left to try */
 int portVersusCpuAutoPartnersSpent(void);
 int portVersusCpuEscape(struct BattleWork* wp, struct BattleUnit* unit);

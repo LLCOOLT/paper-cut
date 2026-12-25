@@ -3,13 +3,15 @@
  * With "pg_pit_whacka" on, once Bonetail has fallen (on an earlier visit) and
  * Keelhaul Key's Whacka has given his last bump and gone (the remake's way
  * in), Whacka waits on the 100th floor (jon_06, the Pit's floor 99 counting
- * from 0). Talk to him for a fight: a battle unit of Paper Cut's own on
+ * from 0). Hit him (a jump on him, the hammer, a shell or a bomb, as for Keelhaul Key's Whacka; talking only talks,
+ * with a hint at it) and he says a line of his own, then the fight: a battle unit of Paper Cut's own on
  * Whacka's field model from the disc (c_koburon; with the remake look on,
  * the remake bridge's actor row brings the remake's own Whacka), on
  * Bonetail's stage, with the remake's numbers (Max HP 108, Attack 10,
  * Defence 1, level 99, 100 coins; only a burn sticks) and three moves of its
  * own (below). Each win drops a Whacka Bump; the first sets
- * PORT_GSWF_PG_WHACKA_BEATEN. A loss is the Pit's: a Game Over.
+ * PORT_GSWF_PG_WHACKA_BEATEN, and with the remake linked gives his golden
+ * Bump too (port/include/port/gold_bump.h). A loss is the Pit's: a Game Over.
  *
  * His moves:
  *   - Bump Rush: runs at one of the party and butts it (10).
@@ -19,8 +21,13 @@
  *     once a battle.
  *
  * The Pit Mover: from the Pit's entrance (tik_06) to the 50th floor's rest
- * room (jon_04, floor 49), once the Pit has been cleared (Bonetail beaten). */
+ * room (jon_04, floor 49), once the Pit has been cleared (Bonetail beaten):
+ * the Start menu's row, and the game's Mover himself, standing in tik_06. */
 #include "port/statesync.h"
+#include "port/mode_holds.h"
+#include "port/world_entrances.h"
+#include "port/world_npc_clear.h"
+#include "port/gold_bump.h"
 #include "port/postgame_extra.h"
 #include "port/online.h"
 #include "port/replay.h"
@@ -42,7 +49,9 @@ void portCoopNotice(const char* english); /* second_player_pc.c: a notice over t
 #include "driver/seqdrv.h"
 #include "driver/swdrv.h"
 #include "evt/evt_cmd.h"
+#include "evt/evt_fade.h"
 #include "evt/evt_item.h"
+#include "evt/evt_mario.h"
 #include "evt/evt_msg.h"
 #include "evt/evt_npc.h"
 #include "evt/evt_snd.h"
@@ -62,7 +71,8 @@ void npcSetupBattleInfo(NpcEntry* npc, NpcSetupBattleInfo* setup); /* npcdrv.c *
 /* a unit type the game never uses, in the enemies' range (UNIT_GOOMBA up to UNIT_UNUSED_TREE): Mario's
  * side's moves leave out the kinds past it (TARGET_CLASS_NO_SYSTEM_UNIT, battle_detect.c), so as
  * UNIT_UNUSED_TESTNPC he could not be jumped on or hammered. Its Tattle entry is ours; it has no Tattle
- * log page, so the Journal's counts leave it out */
+ * log page (no tattleLogTag, so the Journal's counts and the Gold Medal leave it out); its card's number,
+ * 215, is the type's own, no other entry's */
 #define WHACKA_TYPE UNIT_UNUSED_FLAVIO
 #define WHACKA "pg_whacka"
 #define FLOOR_100 99
@@ -409,6 +419,9 @@ USER_FUNC(evt_pg_whacka_battle) {
     tattle->tattleBtlTag = "pc_hlp_whacka";
     tattle->modelName = "c_koburon";
     tattle->poseName = "S_1";
+    /* the card's place line: the unused type's own is no text ("No messages." on the card, 215. Whacka; nor is
+     * the game's "menu_monosiri_jon", which has none) */
+    tattle->locationTag = "pc_pit_loc";
     memset(&sUnit, 0, sizeof(sUnit));
     sUnit.unitKindParams = &sWhackaKind;
     sUnit.alliance = 1;
@@ -432,15 +445,23 @@ USER_FUNC(evt_pg_whacka_battle) {
     sInfo.select = sSelect;
     sInfo.bgmName = "BGM_CHUBOSS_BATTLE1";
     npcSetupBattleInfo(npc, &sInfo);
+    /* a hit's start is a plain battle: no First Strike carried over from an earlier field fight, nor from the hit */
+    gp->fbatData->firstStrike.enabled = 0;
+    gp->fbatData->hitKind = 0;
     sState = 2;
     evtSetValue(event, args[1], 1);
     return EVT_RETURN_DONE;
 }
 
-/* in: the result (1 won) */
+/* in: the result (1 won); out: 1 when his golden Bump is due (the first win, the remake linked) */
 USER_FUNC(evt_pg_whacka_end) {
     (void)isFirstCall;
+    evtSetValue(event, event->args[1], 0);
     if (evtGetValue(event, event->args[0]) == 1) {
+        if (!portPitWhackaBeaten() && portGoldBumpLinked()) {
+            evtSetValue(event, event->args[1], 1);
+            printf("[gold bump] the first win: given\n");
+        }
         swSet(PORT_GSWF_PG_WHACKA_BEATEN);
         sState = 3;
         printf("[postgame] Whacka beaten in the Pit\n");
@@ -451,25 +472,51 @@ USER_FUNC(evt_pg_whacka_end) {
     return EVT_RETURN_DONE;
 }
 
+/* in: what happened (a log line for the tests) */
+USER_FUNC(evt_pg_whacka_say) {
+    (void)isFirstCall;
+    printf("[postgame] Whacka: %s\n", (const char*)evtGetValue(event, event->args[0]));
+    fflush(stdout);
+    return EVT_RETURN_DONE;
+}
+
+/* talking only talks: a hint at the hammer, so the fight can be found */
 static EVT_BEGIN(whacka_talk)
+    CALL(evt_pg_whacka_say, STRING("talk, no fight"))
     CALL(evt_msg_print, 0, STRING("pc_pg_whacka_00"), 0, STRING(WHACKA))
-    CALL(evt_msg_select, 0, STRING("pc_pg_yesno"))
-    CALL(evt_msg_continue)
-    IF_INT_NOT_EQUAL(LW(0), 0)
-        CALL(evt_msg_print, 0, STRING("pc_pg_whacka_01"), 0, STRING(WHACKA))
-        RETURN
-    END_IF
+    RETURN
+EVT_END()
+
+/* a hit (the game's own friendly-NPC hit: a jump on him, the hammer, Koops's shell, Bobbery's bomb, and the other
+ * heroes' and partners' attacks the port's hooks feed through the same check, as Keelhaul Key's Whacka takes
+ * them): his line, then the fight. It starts as the talk's did, a plain battle: no First Strike's bonus damage,
+ * the fight's own turn order (evt_pg_whacka_battle clears the field's first strike) */
+static EVT_BEGIN(whacka_hit)
+    CALL(evt_npc_set_anim, STRING(WHACKA), STRING("D_1"))
+    WAIT_MS(400)
+    CALL(evt_npc_set_anim, STRING(WHACKA), STRING("S_1"))
+    CALL(evt_pg_whacka_say, STRING("hit, his line"))
+    CALL(evt_msg_print, 0, STRING("pc_pg_whacka_hit"), 0, STRING(WHACKA))
     CALL(evt_pg_whacka_battle, STRING(WHACKA), LW(1))
     IF_INT_EQUAL(LW(1), 0)
         RETURN
     END_IF
+    CALL(evt_pg_whacka_say, STRING("the fight starts"))
     CALL(evt_npc_battle_start, STRING(WHACKA))
     CALL(evt_npc_wait_battle_end)
     CALL(evt_npc_get_battle_result, LW(0))
-    CALL(evt_pg_whacka_end, LW(0))
+    CALL(evt_pg_whacka_end, LW(0), LW(3))
     IF_INT_EQUAL(LW(0), 1)
         CALL(evt_npc_set_anim, STRING(WHACKA), STRING("D_1"))
         CALL(evt_msg_print, 0, STRING("pc_pg_whacka_02"), 0, STRING(WHACKA))
+        IF_INT_EQUAL(LW(3), 1)
+            /* held up in the game's "You got ...!" window, before the plain one falls */
+            CALL(evt_mario_key_onoff, 0)
+            CALL(evt_item_entry, STRING("pg_goldbump"), PORT_ITEM_GOLD_BUMP, 0, -1000, 0, ITEM_ENTRY_FIXED, -1, 0)
+            CALL(evt_item_flag_on, STRING("pg_goldbump"), ITEM_FLAG_NO_TOUCH)
+            CALL(evt_item_get_item, STRING("pg_goldbump"))
+            CALL(evt_mario_key_onoff, 1)
+        END_IF
         CALL(evt_npc_get_position, STRING(WHACKA), LW(0), LW(1), LW(2))
         ADD(LW(1), 30)
         CALL(evt_item_entry, STRING("pg_bump"), ITEM_WHACKA_BUMP, LW(0), LW(1), LW(2), ITEM_ENTRY_FALL_THROWN, -1, 0)
@@ -477,6 +524,8 @@ static EVT_BEGIN(whacka_talk)
         WAIT_MS(800)
         CALL(evt_npc_set_position, STRING(WHACKA), 0, -1000, 0)
         CALL(evt_npc_flag_onoff, 1, STRING(WHACKA), NPC_FLAG_HIDDEN | NPC_FLAG_INTANGIBLE)
+    ELSE
+        CALL(evt_npc_set_anim, STRING(WHACKA), STRING("S_1"))
     END_IF
     RETURN
 EVT_END()
@@ -485,10 +534,11 @@ static NpcSetupInfo sWhackaSetup[] = {
     {
         WHACKA,                                         // name
         NPC_FLAG_SHADOW_NO_COLLISION | NPC_FLAG_TALK_ANIM, // flags
-        0,                                              // reactionFlags
+        15,                                             // reactionFlags: hit by a jump, the hammer, a shell, a bomb
         NULL,                                           // initEvent
         NULL,                                           // regularEvent
         whacka_talk,                                    // talkEvent
+        whacka_hit,                                     // deadEvent: the game runs it for a hit on a friendly NPC
     },
     {NULL},
 };
@@ -506,6 +556,7 @@ EVT_END()
 
 static const PortPgText kTexts[] = {
     {"pc_un_whacka", "Whacka", 0},
+    {"pc_pit_loc", "Pit of 100 Trials", 0},
     {"pc_hlp_whacka",
      "That's Whacka! He came all the way down here?<p>Max HP is 108, Attack is 10, and Defense is 1.<p>He butts, "
      "he shakes the whole floor, and once a fight he snacks on one of his own bumps!<p>Hit him hard and finish it "
@@ -513,17 +564,36 @@ static const PortPgText kTexts[] = {
      1},
     {"pc_pg_whacka_00",
      "Whacka! You made it all the way down? Whacka followed the bumps in the rock.<p>Whacka is strong down here. "
-     "Want to see? Want to fight Whacka?<o>",
+     "Give Whacka a whack with your hammer, and Whacka will play with you!<k>",
      1},
-    {"pc_pg_whacka_01", "Whacka will wait. Whacka is good at waiting.<k>", 1},
+    {"pc_pg_whacka_hit",
+     "Whacka! Ow! Whacka felt that!<p>Whacka likes it! Let's play, let's play! Whacka will show you how strong "
+     "Whacka is!<k>",
+     1},
     {"pc_pg_whacka_02",
      "Whacka! Ow ow ow... That was a good fight. Take a bump, it fell off just now.<p>Whacka goes home to the "
      "island now. Whacka's bumps grow back fast there, you'll see!<k>",
      1},
-    {"pc_pg_yesno", "Yes|No", 2},
+    {"pc_pg_yesno", "Yes|No", 2}, /* (the post-game's other talks use it too) */
 };
 
 /* --- the Pit Mover ---------------------------------------------------------- */
+
+#define MOVER "pc_pit_mover"
+
+static const PortPgText kMoverTexts[] = {
+    {"pc_pg_mover_00",
+     "Well, look who's here! You've been to the bottom of this Pit and back!<p>For somebody like that, my work is "
+     "free. Shall I send you straight down to floor 50?<o>",
+     1},
+    {"pc_pg_mover_sel", "Yes|No", 4}, /* (the cursor on No, B's row too: A held through the talk goes nowhere) */
+    {"pc_pg_mover_go", "Floor 50, coming right up! Hold on tight!<k>", 1},
+    {"pc_pg_mover_no", "No rush at all. I'll be right here if you change your mind.<k>", 1},
+    {MOVER, /* (Goombella's Tattle: the message under the NPC's name, npc_tattles_aurora.c) */
+     "That's a Mover. For coins, he sends people around the Pit of 100 Trials.<p>You cleared it, so he'll take us "
+     "to floor 50 for free. Nice perk, Mario!<k>",
+     1},
+};
 
 static int sMoverAsked; /* __atomic */
 
@@ -553,9 +623,116 @@ int portPitMoverGo(const char** why) {
     return 1;
 }
 
+/* the Mover in the room: the Pit's own (jon.c's idouya_setup: his model and tribe), standing still, with a talk of
+ * his own. He asks for the same trip as the Start menu's row; the fade is his kind's (jon.c's talk_idouya). */
+USER_FUNC(evt_pg_mover_go) {
+    const char* why = NULL;
+    (void)event;
+    (void)isFirstCall;
+    if (portPitMoverGo(&why)) {
+        printf("[postgame] the Mover: yes, down\n");
+    } else {
+        printf("[postgame] the Mover: refused: %s\n", why != NULL ? why : "?");
+        portCoopNotice(why);
+    }
+    fflush(stdout);
+    return EVT_RETURN_DONE;
+}
+
+static EVT_BEGIN(mover_talk)
+    CALL(evt_msg_print, 0, STRING("pc_pg_mover_00"), 0, STRING(MOVER))
+    CALL(evt_msg_select, 0, STRING("pc_pg_mover_sel"))
+    CALL(evt_msg_continue)
+    IF_INT_EQUAL(LW(0), 0)
+        CALL(evt_msg_print, 0, STRING("pc_pg_mover_go"), 0, STRING(MOVER))
+        CALL(evt_fade_set_mapchange_type, 0, FADE_OUT_BLACK, 300, FADE_IN_BLACK, 300)
+        CALL(evt_fade_set_mapchange_type, 1, FADE_OUT_BLACK, 300, FADE_IN_BLACK, 300)
+        CALL(evt_pg_mover_go)
+    ELSE
+        CALL(evt_msg_print, 0, STRING("pc_pg_mover_no"), 0, STRING(MOVER))
+    END_IF
+    RETURN
+EVT_END()
+
+static NpcSetupInfo sMoverSetup[2] = {
+    {.name = MOVER, .flags = NPC_FLAG_SHADOW_NO_COLLISION | NPC_FLAG_TALK_ANIM, .talkEvent = mover_talk},
+    {0},
+};
+
+/* LW(0)-LW(2) his place */
+static EVT_BEGIN(mover_spawn)
+    CALL(evt_npc_entry, STRING(MOVER), STRING("c_pjoho"))
+    CALL(evt_npc_set_tribe, STRING(MOVER), STRING("\x83v\x83j\x8F\xEE\x95\xF1\x89\xAE")) /* プニ情報屋 */
+    CALL(evt_npc_set_position, STRING(MOVER), LW(0), LW(1), LW(2))
+    CALL(evt_npc_set_ry, STRING(MOVER), 90)
+    CALL(evt_npc_setup, PTR(sMoverSetup))
+    CALL(evt_npc_set_anim, STRING(MOVER), STRING("S_1"))
+    RETURN
+EVT_END()
+
+/* his place in tik_06: clear of the pipes, the signs, the blocks (the settings' and the linked remake's), the Pit's
+ * attendant and the way in; where something new stands in it, the nearest open floor */
+static const float kMoverAt[3] = {150.0f, 0.0f, 110.0f};
+#define MOVER_REACH 200.0f
+
+enum { MV_NONE, MV_HERE, MV_NO_ROOM };
+
+/* each field frame, Mario free: there while the trip is (and Paper Cut's people in the world are on: not online, in a
+ * replay or Console-accurate), away while a mode has the file */
+static void moverFrame(int newRoom) {
+    static int sHere, sMissing;
+    int want;
+    if (newRoom) {
+        sHere = MV_NONE;
+    }
+    /* (a state from before he came put back in the same visit: he comes again) */
+    sMissing = sHere == MV_HERE && npcNameToPtr_NoAssert(MOVER) == NULL ? sMissing + 1 : 0;
+    if (sMissing > 60) {
+        sHere = MV_NONE;
+        sMissing = 0;
+    }
+    if (!marioChkCtrl() || marioStGetSystemLevel() != 0) {
+        return;
+    }
+    want = portPitMoverReady() && portWorldEntrancesOn() && !portModeHeld();
+    if (want && sHere == MV_NONE) {
+        float at[3] = {kMoverAt[0], kMoverAt[1], kMoverAt[2]};
+        EventEntry* ev;
+        if (npcNameToPtr_NoAssert(MOVER) != NULL) {
+            sHere = MV_HERE; /* (a state put back with him in it) */
+            return;
+        }
+        if (!portWorldSpotOpen(MOVER, at, MOVER_REACH)) {
+            sHere = MV_NO_ROOM;
+            printf("[postgame] the Mover: no open floor for him in tik_06\n");
+            fflush(stdout);
+            return;
+        }
+        ev = evtEntry(mover_spawn, 10, 0);
+        if (ev == NULL) {
+            return;
+        }
+        ev->lwData[0] = (EvtWord)at[0];
+        ev->lwData[1] = (EvtWord)at[1];
+        ev->lwData[2] = (EvtWord)at[2];
+        sHere = MV_HERE;
+        printf("[postgame] the Mover in tik_06 at (%.0f, %.0f, %.0f)\n", at[0], at[1], at[2]);
+        fflush(stdout);
+    } else if (!want && sHere != MV_NONE) {
+        NpcEntry* npc = npcNameToPtr_NoAssert(MOVER);
+        if (npc != NULL) {
+            npcDeleteGroup(npc);
+            printf("[postgame] the Mover gone from tik_06\n");
+            fflush(stdout);
+        }
+        sHere = MV_NONE;
+    }
+}
+
 /* --- the frame ------------------------------------------------------------- */
 
 void portPitWhackaFrame(void) {
+    int newRoom = 0;
     if (gp == NULL || seqGetSeq() != SEQ_GAME) {
         return;
     }
@@ -582,7 +759,9 @@ void portPitWhackaFrame(void) {
         sArmed = strcmp(sMap, "jon_06") == 0 && swByteGet(GSW_JON_FLOOR) == FLOOR_100 &&
                  swGet(GSWF_JON_BONETAIL_DEFEATED) && swByteGet(GSW_MUJ00_WHACKA_BUMPS) >= WHACKA_GONE;
         sState = 0;
+        newRoom = 1;
     }
+    moverFrame(newRoom);
     if (sArmed && sState == 0 && portPitWhackaOn() && marioStGetSystemLevel() == 0) {
         if (npcNameToPtr_NoAssert(WHACKA) == NULL) {
             evtEntry(whacka_spawn, 10, 0);
@@ -601,4 +780,5 @@ void portPitWhackaFrame(void) {
 
 void portPitWhackaRegister(void) {
     portPgAddTexts(kTexts, (int)(sizeof(kTexts) / sizeof(kTexts[0])));
+    portPgAddTexts(kMoverTexts, (int)(sizeof(kMoverTexts) / sizeof(kMoverTexts[0])));
 }

@@ -2,6 +2,7 @@
 // (Story twists), plain settings drawn by the page and the Start menu alike, and under the Remix
 // row a Start menu form in the game's own windows: the remix code (shown, and a friend's typed in) and the
 // "What's remixed" page (the parts, the seed check, each area's changes: remix2_aurora.c's lines).
+#include "port/labs.h"
 #include "port/pause_forms.h"
 #include "port/remix2.h"
 #include "port/replay.h"
@@ -17,11 +18,28 @@ const char* const kPresets[PORT_RX_PRESETS] = {"Off", "Remix", "Master Quest", "
 const char* const kFights[] = {"As the game", "Remixed", "Master Quest", "Your Master Quest set"};
 const char* const kBosses[] = {"As the game", "Remixed", "Remixed (hard)"};
 
+// Remix's switch (lab_remix_v2, Modes > Shown > Modes shown) off: nothing of it plays, so the preset reads Off; this
+// row stays on Twists all the same (its mode's door, settings_layout.cpp's kModes), and a pick there turns the
+// switch on, so its parts' rows come back under it (0.7.1, playtest 1: a 0.7.0 player found no Remix or Master Quest)
+bool switchedOn() {
+  return portLabOn("remix_v2") != 0;
+}
+
 int presetGet() {
-  return portRemix2Preset();
+  return switchedOn() ? portRemix2Preset() : 0;
 }
 
 void presetSet(int preset) {
+  if (preset != 0 && !switchedOn()) {
+    // (Modes shown's tick, set here: this runs inside portSettingsApply, which saves after; portModeShownSet would
+    // apply again from inside it)
+    if (int* on = portSettingsFind("lab_remix_v2")) {
+      *on = 1;
+    }
+    std::printf("[remix] switched on from its preset row: %s (%s)\n", kPresets[preset],
+                switchedOn() ? "on" : "still off: $TTYD_LABS");
+    std::fflush(stdout);
+  }
   portRemix2SetPreset(preset); // (Custom: the parts stay as they are, changed one by one below)
 }
 
@@ -48,7 +66,7 @@ const PortPauseInfo kInfo = {
 
 int rows(PortPauseRow* out, int max) {
   int n = 0;
-  if (max < 3) {
+  if (max < 3 || !switchedOn()) { // (switched off: no remix plays, so no code to share)
     return 0;
   }
   PortPauseRow code = portPauseRow("Remix code", "Your remix as a code: share it, or press A to type a friend's. "

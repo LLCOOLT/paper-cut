@@ -2,6 +2,7 @@
  * person of ours passes, and the audit of each one standing in a story room (its talk reach against the ways out,
  * the A spots and the game's people), mended at once when it fails. */
 #include "port/world_npc_clear.h"
+#include "port/map_edits.h"
 #include "port/mods.h"
 #include "data/npc_data.h"
 #include "driver/animdrv.h"
@@ -156,6 +157,19 @@ int portWorldSpotBlocks(float x, float y, float z, const char* self, char* what,
             hit = 1;
         }
     }
+    {
+        /* what the room's map edits put there, whose models may still be loading (no mobj yet, no hit object) */
+        char by[64];
+        int type = 0;
+        const float d = portMapEditsNear(x, y, z, self, by, sizeof(by), &type);
+        const float limit = type == PORT_MT_PIPE                                ? CLEAR_CASE
+                            : (type == PORT_MT_ITEM || type == PORT_MT_COIN) ? CLEAR_ITEM
+                                                                                : CLEAR_MOBJ;
+        if (nearer(d, limit, &best)) {
+            snprintf(what, size, "%s", by);
+            hit = 1;
+        }
+    }
     *dist = best;
     return hit;
 }
@@ -205,9 +219,56 @@ static float reachOf(const MarioWork* m, const NpcEntry* n, float width) {
     return 0.5f * (m->wPlayerCollisionBox.x + width) + 10.0f + portNpcTalkExtra(n);
 }
 
+/* the game's people seen walking about this visit (the plaza's stall seller on his round): they pass everyone, and
+ * the one nearer to Mario takes the A press (npcdrv.c), so they are no reason to narrow the talk of one of ours */
+#define WALKER_MAX 48
+#define WALKER_MOVED 5.0f
+static struct {
+    char name[32];
+    Vec at; /* where he was first seen this visit */
+    int walks;
+} sFolk[WALKER_MAX];
+static int sFolkCount;
+
+static void folkFrame(const NpcWork* w) {
+    int i, k;
+    for (i = 0; i < w->total; i++) {
+        const NpcEntry* o = &w->entries[i];
+        if (!(o->flags & NPC_FLAG_ACTIVE) || (o->flags & NPC_FLAG_ENEMY) || portWorldNpcIsOurs(o->description) ||
+            o->position.y < -500.0f) {
+            continue;
+        }
+        for (k = 0; k < sFolkCount && strcmp(sFolk[k].name, o->description) != 0; k++) {
+        }
+        if (k == sFolkCount) {
+            if (sFolkCount == WALKER_MAX) {
+                continue;
+            }
+            memset(&sFolk[k], 0, sizeof(sFolk[k]));
+            snprintf(sFolk[k].name, sizeof(sFolk[k].name), "%s", o->description);
+            sFolk[k].at = o->position;
+            sFolkCount++;
+        } else if (!sFolk[k].walks &&
+                   hypotf(o->position.x - sFolk[k].at.x, o->position.z - sFolk[k].at.z) > WALKER_MOVED) {
+            sFolk[k].walks = 1;
+        }
+    }
+}
+
+static int folkWalks(const NpcEntry* o) {
+    int k;
+    for (k = 0; k < sFolkCount; k++) {
+        if (strcmp(sFolk[k].name, o->description) == 0) {
+            return sFolk[k].walks;
+        }
+    }
+    return 0;
+}
+
 /* the story's thing whose A an NPC of ours at n with this width could take, or 0: clear. *gap: how much room is
- * left (negative: the overlap) */
-static int overlaps(const MarioWork* m, const NpcEntry* n, float width, char* what, size_t size, float* gap) {
+ * left (negative: the overlap). *by: the person it is, NULL a way out or an A spot (those are asked first) */
+static int overlaps(const MarioWork* m, const NpcEntry* n, float width, char* what, size_t size, float* gap,
+                    const NpcEntry** by) {
     BeroEntry** bero = bero_get_ptr();
     NpcWork* w = npcGetWorkPtr();
     const float r = reachOf(m, n, width), half = 0.5f * m->wPlayerCollisionBox.x;
@@ -216,6 +277,7 @@ static int overlaps(const MarioWork* m, const NpcEntry* n, float width, char* wh
     int i, hit = 0;
     Vec lo, hi;
     what[0] = '\0';
+    *by = NULL;
     /* a way out: Mario in (or at the edge of) its hit object can talk to the NPC */
     for (i = 0; bero != NULL && i < 16 && bero[i] != NULL && bero[i]->hitName != NULL; i++) {
         float d;
@@ -248,12 +310,17 @@ static int overlaps(const MarioWork* m, const NpcEntry* n, float width, char* wh
             }
         }
     }
+    if (hit) {
+        *gap = best;
+        return 1; /* (a thing that never moves: it decides, whoever stands nearer) */
+    }
     /* the game's people who can be talked to: where both reaches meet, A could go to ours */
     for (i = 0; w != NULL && i < w->total; i++) {
         const NpcEntry* o = &w->entries[i];
         float d;
         if (o == n || !(o->flags & NPC_FLAG_ACTIVE) || (o->flags & NPC_FLAG_ENEMY) || o->talkEvt == NULL ||
-            portWorldNpcIsOurs(o->description) || o->position.y < -500.0f || fabsf(o->position.y - y) > 80.0f) {
+            portWorldNpcIsOurs(o->description) || o->position.y < -500.0f || fabsf(o->position.y - y) > 80.0f ||
+            folkWalks(o)) {
             continue;
         }
         d = hypotf(o->position.x - x, o->position.z - z) - (r + reachOf(m, o, o->width));
@@ -261,6 +328,7 @@ static int overlaps(const MarioWork* m, const NpcEntry* n, float width, char* wh
             best = d;
             if (d < 0.0f) {
                 snprintf(what, size, "the person %s", o->description);
+                *by = o;
                 hit = 1;
             }
         }
@@ -308,6 +376,7 @@ static int storyRoom(const char* map) {
 typedef struct Stand {
     char name[32];
     Vec at;
+    int offAsked; /* moved off a map edit's thing, or found nowhere to go: not asked again */
     int moved, flagged, settled; /* settled: frames it has kept still (STAND_SETTLE: placed) */
     int badFrames;      /* frames in a row a person has stood against it or in its line */
     float gap;          /* the least room left to the game's people over the watch */
@@ -338,6 +407,67 @@ static int wallBetween(float x, float y, float z, float dx, float dz, float d) {
     q.targetDir = (Vec){dx, 0.0f, dz};
     q.targetDistance = d;
     return hitCheckVecFilter(&q, NULL) != NULL;
+}
+
+/* --- clear of the map edits' things --- */
+
+#define OFF_EDIT 65.0f   /* nearer than this one of ours stands in a pipe or against it */
+#define OFF_REACH 260.0f /* how far it may step */
+
+/* level floor and no wall within 40 on any side */
+static int openRound(float x, float y, float z) {
+    static const float kDir[8][2] = {{1.0f, 0.0f}, {-1.0f, 0.0f}, {0.0f, 1.0f},  {0.0f, -1.0f},
+                                     {0.7f, 0.7f}, {-0.7f, 0.7f}, {0.7f, -0.7f}, {-0.7f, -0.7f}};
+    int k;
+    for (k = 0; k < 8; k++) {
+        if (fabsf(floorNear(x + 40.0f * kDir[k][0], y, z + 40.0f * kDir[k][1], 30.0f, 70.0f) - y) > 5.0f ||
+            wallBetween(x, y, z, kDir[k][0], kDir[k][1], 40.0f)) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+int portWorldSpotOpen(const char* self, float at[3], float reach) {
+    float ring;
+    for (ring = 0.0f; ring <= reach; ring += 20.0f) {
+        const int n = ring > 0.0f ? 16 : 1;
+        int k;
+        for (k = 0; k < n; k++) {
+            const float a = (float)k * 6.2831853f / 16.0f;
+            const float x = floorf(at[0] + ring * cosf(a) + 0.5f), z = floorf(at[2] + ring * sinf(a) + 0.5f);
+            const float y = floorNear(x, at[1], z, 30.0f, 30.0f);
+            char what[96];
+            float d;
+            if (fabsf(y - at[1]) > 12.0f || !openRound(x, y, z) ||
+                portWorldSpotBlocks(x, y, z, self, what, sizeof(what), &d)) {
+                continue;
+            }
+            at[0] = x;
+            at[1] = y;
+            at[2] = z;
+            return 1;
+        }
+    }
+    return 0;
+}
+
+int portWorldSpotOffEdits(const char* self, float at[3]) {
+    const float was[3] = {at[0], at[1], at[2]};
+    char by[64] = "";
+    int type = 0;
+    const float d = portMapEditsNear(at[0], at[1], at[2], self, by, sizeof(by), &type);
+    if (d >= OFF_EDIT || type == PORT_MT_ITEM || type == PORT_MT_COIN || type == PORT_MT_ZONE) {
+        return 1;
+    }
+    if (!portWorldSpotOpen(self, at, OFF_REACH)) {
+        printf("[worldnpc] %s in %s at %.0f %.0f %.0f: by %s (%.0f away) and no open floor near\n", self,
+               gp->currentMapName, was[0], was[1], was[2], by, d);
+        return 0;
+    }
+    printf("[worldnpc] %s in %s stood by %s (%.0f away) at %.0f %.0f %.0f: moved to %.0f %.0f %.0f\n", self,
+           gp->currentMapName, by, d, was[0], was[1], was[2], at[0], at[1], at[2]);
+    return 1;
 }
 
 /* the room's floor walked on a grid from where Mario stands (steps up to 18, drops to 40, no wall between), added to
@@ -476,6 +606,39 @@ static void floorCheck(Stand* s, const char* map, const MarioWork* m) {
     }
 }
 
+/* one of ours that keeps still, in or against a map edit's thing: it steps to open floor, once a visit */
+static void standOff(Stand* s) {
+    NpcEntry* n = npcNameToPtr_NoAssert(s->name);
+    float at[3];
+    if (n == NULL || s->offAsked) {
+        return;
+    }
+    at[0] = s->at.x;
+    at[1] = s->at.y;
+    at[2] = s->at.z;
+    s->offAsked = !portWorldSpotOffEdits(s->name, at);
+    if (at[0] != s->at.x || at[2] != s->at.z) {
+        s->offAsked = 1;
+        s->at = (Vec){at[0], at[1], at[2]};
+        n->prevPosition = n->position = s->at; /* (as evt_npc_set_position) */
+    }
+}
+
+/* n is by a map edit's thing and may still step away from it (the audit of its talk waits for that) */
+static int offPending(const NpcEntry* n) {
+    char by[64];
+    int k, type = 0;
+    for (k = 0; k < sStandCount; k++) {
+        const Stand* s = &sStand[k];
+        if (strcmp(s->name, n->description) == 0) {
+            return s->settled < STAND_SETTLE && !s->moved && !s->offAsked &&
+                   portMapEditsNear(n->position.x, n->position.y, n->position.z, n->description, by, sizeof(by),
+                                    &type) < OFF_EDIT;
+        }
+    }
+    return 0;
+}
+
 static void standFrame(const MarioWork* m, NpcWork* w, const char* map, int reachOn) {
     float lx = 0.0f, lz = 1.0f;
     const int look = cameraLook(&lx, &lz);
@@ -527,9 +690,13 @@ static void standFrame(const MarioWork* m, NpcWork* w, const char* map, int reac
         }
         if (s->settled < STAND_SETTLE) {
             if (++s->settled == STAND_SETTLE) {
+                standOff(s);
                 floorCheck(s, map, m);
             }
             continue;
+        }
+        if (sStandFrames % 30 == 0) {
+            standOff(s); /* (a thing placed since: a setting, a game linked in the room) */
         }
         if (s->flagged || sStandFrames >= STAND_WATCH) {
             continue;
@@ -591,6 +758,67 @@ static void standFrame(const MarioWork* m, NpcWork* w, const char* map, int reac
 
 #define AUDIT_MAX 24
 
+/* a reach narrowed for one of the game's people who stood by: given back once he turns out to walk (a room entered
+ * with the plaza's stall seller at the badge folder's side had the folder's talk off for the whole visit) */
+static struct {
+    char name[32], by[32];
+    float width, extra; /* as they were */
+    float set;          /* the width put in */
+} sNarrowed[AUDIT_MAX];
+static int sNarrowedCount;
+
+static int narrowedAt(const NpcEntry* n) {
+    int k;
+    for (k = 0; k < sNarrowedCount && strcmp(sNarrowed[k].name, n->description) != 0; k++) {
+    }
+    return k;
+}
+
+/* n is about to be narrowed, by a person (NULL: by a thing, for good): its reach as it is now kept, once */
+static void narrowedNote(const NpcEntry* n, const NpcEntry* by) {
+    const int k = narrowedAt(n);
+    if (by == NULL || k < sNarrowedCount || k >= AUDIT_MAX) {
+        return;
+    }
+    snprintf(sNarrowed[k].name, sizeof(sNarrowed[k].name), "%s", n->description);
+    snprintf(sNarrowed[k].by, sizeof(sNarrowed[k].by), "%s", by->description);
+    sNarrowed[k].width = sNarrowed[k].set = n->width;
+    sNarrowed[k].extra = portNpcTalkExtra(n);
+    sNarrowedCount++;
+}
+
+static void narrowTo(NpcEntry* n, float width) {
+    const int k = narrowedAt(n);
+    n->width = width;
+    if (k < sNarrowedCount) {
+        sNarrowed[k].set = width;
+    }
+}
+
+/* one whose person walks (or is gone) taken off the list, its reach as it was; 1: the audit looks again */
+static int narrowedBack(void) {
+    int k, i;
+    for (k = 0; k < sNarrowedCount; k++) {
+        const NpcEntry* o = npcNameToPtr_NoAssert(sNarrowed[k].by);
+        NpcEntry* n = npcNameToPtr_NoAssert(sNarrowed[k].name);
+        if (n != NULL && o != NULL && !folkWalks(o)) {
+            continue;
+        }
+        if (n != NULL && n->width == sNarrowed[k].set) {
+            n->width = sNarrowed[k].width;
+            portNpcSetTalkExtra(sNarrowed[k].name, sNarrowed[k].extra);
+            printf("[worldnpc] %s: its reach given back, %s has walked on (talk reach %.0f)\n", sNarrowed[k].name,
+                   sNarrowed[k].by, reachOf(marioGetPtr(), n, n->width));
+        }
+        for (i = k; i + 1 < sNarrowedCount; i++) {
+            sNarrowed[i] = sNarrowed[i + 1];
+        }
+        sNarrowedCount--;
+        return 1;
+    }
+    return 0;
+}
+
 void portWorldNpcAuditFrame(void) {
     static int sOn = -1;
     static char sMap[16];
@@ -613,13 +841,18 @@ void portWorldNpcAuditFrame(void) {
         sStandCount = 0;
         sStandFrames = 0;
         sWalked = 0;
+        sFolkCount = 0;
+        sNarrowedCount = 0;
     }
     if (seqCheckSeq() || marioStGetSystemLevel() != 0 || !marioChkCtrl()) {
         sFree = 0;
         return;
     }
+    if ((w = npcGetWorkPtr()) != NULL) {
+        folkFrame(w);
+    }
     /* (Mario free half a second: the room's scenes over, our people set) */
-    if (++sFree < 30 || !storyRoom(sMap) || (m = marioGetPtr()) == NULL || (w = npcGetWorkPtr()) == NULL) {
+    if (++sFree < 30 || !storyRoom(sMap) || (m = marioGetPtr()) == NULL || w == NULL) {
         return;
     }
     {
@@ -630,8 +863,12 @@ void portWorldNpcAuditFrame(void) {
         }
         standFrame(m, w, sMap, sReach);
     }
+    if (narrowedBack()) {
+        sDoneCount = 0; /* (all looked at again: what another person or a door narrowed stays narrow) */
+    }
     for (i = 0; i < w->total && sDoneCount < AUDIT_MAX; i++) {
         NpcEntry* n = &w->entries[i];
+        const NpcEntry* by;
         char what[96];
         float gap, width;
         int seen = 0;
@@ -642,11 +879,11 @@ void portWorldNpcAuditFrame(void) {
         for (k = 0; k < sDoneCount && !seen; k++) {
             seen = strcmp(sDone[k], n->description) == 0;
         }
-        if (seen) {
+        if (seen || offPending(n)) {
             continue;
         }
         snprintf(sDone[sDoneCount++], sizeof(sDone[0]), "%s", n->description);
-        if (!overlaps(m, n, n->width, what, sizeof(what), &gap)) {
+        if (!overlaps(m, n, n->width, what, sizeof(what), &gap, &by)) {
             printf("[worldnpc] %s in %s at %.0f %.0f %.0f: clear (talk reach %.0f, %.0f to spare)\n", n->description,
                    sMap, n->position.x, n->position.y, n->position.z, reachOf(m, n, n->width),
                    gap > 9999.0f ? 9999.0f : gap);
@@ -655,6 +892,7 @@ void portWorldNpcAuditFrame(void) {
         printf("[worldnpc] OVERLAP %s in %s at %.0f %.0f %.0f: its talk reach %.0f meets %s (%.0f over)\n",
                n->description, sMap, n->position.x, n->position.y, n->position.z, reachOf(m, n, n->width), what,
                -gap);
+        narrowedNote(n, by);
         /* mended at once: the story's thing wins. Its talk extra taken away first (its body stays the game's), then
            its reach shrunk (its width, as npcdrv.c reads it), else its talk taken away in this room */
         if (portNpcTalkExtra(n) > 0.0f) {
@@ -662,25 +900,33 @@ void portWorldNpcAuditFrame(void) {
             while (extra > 0.0f) {
                 extra = extra > 5.0f ? extra - 5.0f : 0.0f;
                 portNpcSetTalkExtra(n->description, extra);
-                if (!overlaps(m, n, n->width, what, sizeof(what), &gap)) {
+                if (!overlaps(m, n, n->width, what, sizeof(what), &gap, &by)) {
                     break;
                 }
+                narrowedNote(n, by);
             }
             printf("[worldnpc] %s: its talk extra -> %.0f (talk reach %.0f)\n", n->description, extra,
                    reachOf(m, n, n->width));
-            if (extra > 0.0f || !overlaps(m, n, n->width, what, sizeof(what), &gap)) {
+            if (extra > 0.0f || !overlaps(m, n, n->width, what, sizeof(what), &gap, &by)) {
                 continue;
             }
         }
         for (width = n->width - 5.0f; width >= 0.0f; width -= 5.0f) {
-            if (!overlaps(m, n, width, what, sizeof(what), &gap)) {
+            if (!overlaps(m, n, width, what, sizeof(what), &gap, &by)) {
                 break;
             }
+            narrowedNote(n, by);
         }
         if (width >= 0.0f) {
             printf("[worldnpc] %s: its width %.0f -> %.0f (talk reach %.0f)\n", n->description, n->width, width,
                    reachOf(m, n, width));
-            n->width = width;
+            narrowTo(n, width);
+        } else if (by != NULL) {
+            /* only a person so near that no width clears him: never silent for it. Both can be talked to, the one
+               nearer to Mario first */
+            printf("[worldnpc] %s: %s too near to clear, its width %.0f -> 0 (talk reach %.0f)\n", n->description,
+                   what, n->width, reachOf(m, n, 0.0f));
+            narrowTo(n, 0.0f);
         } else {
             printf("[worldnpc] %s: no reach clears it, not talkable in %s this visit\n", n->description, sMap);
             n->talkEvt = NULL;

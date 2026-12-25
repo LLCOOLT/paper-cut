@@ -17,8 +17,11 @@
 #include "port/menu_tap.h"
 #include "port/platform.h"
 #include "port/playmodes.h"
+#include "port/mode_holds.h"
 #include "port/remix2.h"
 #include "port/modes.h"
+#include "port/mode_lending.h"
+#include "port/mode_leave.h"
 #include "port/mod_host.h"
 #include "port/hook_list.h"
 #include "port/replay.h"
@@ -219,6 +222,11 @@ static void draftDisp(CameraId cam, void* param) {
     portRandSetState(seed);
 }
 
+void portRemixDraftGone(void) {
+    sDrafting = 0;
+    sCardDrafted = 0;
+}
+
 /* The draft shows over the chapter's title card (sys_01), which waits for A:
  * left and right choose, and the A that takes the badge also lets the card go
  * on. */
@@ -368,6 +376,7 @@ static void refusedDisp(CameraId cam, void* param) {
 }
 
 static void hardcoreFrame(void) {
+    static int sLent; /* a mode ran, or lent Mario, as play stopped */
     static SequenceType sPrevSeq = SEQ_UNDEFINED;
     const SequenceType seq = seqGetSeq();
     if (sRefused > 0) {
@@ -411,7 +420,17 @@ static void hardcoreFrame(void) {
             }
         }
     }
-    if (seq == SEQ_GAME_OVER && sPrevSeq != SEQ_GAME_OVER && hardcoreId() >= 0 && !sDeadMarked) {
+    if (seq == SEQ_GAME) {
+        /* (kept from the last frame of play: some modes end, their loan given back, as the Game Over comes up) */
+        sLent = portModeLending() != 0 || portModeLeaveName() != NULL;
+    } else if (seq == SEQ_LOAD || seq == SEQ_TITLE) {
+        sLent = 0;
+    }
+    if (seq == SEQ_GAME_OVER && sPrevSeq != SEQ_GAME_OVER && hardcoreId() >= 0 && sLent) {
+        /* a mode's own fight lost (the roguelike, the Pit of 1000...): not the file's one life */
+        printf("[remix] hardcore file %d: a mode's Game Over, not its own\n", hardcoreId());
+        fflush(stdout);
+    } else if (seq == SEQ_GAME_OVER && sPrevSeq != SEQ_GAME_OVER && hardcoreId() >= 0 && !sDeadMarked) {
         sDeadMarked = 1;
         printf("[remix] hardcore file %d fell\n", hardcoreId());
         fflush(stdout);

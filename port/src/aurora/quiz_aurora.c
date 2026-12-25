@@ -19,6 +19,7 @@
  * the game gets no input; it ends with Z on the first controller, or B after
  * the last question. */
 #include "port/achievements.h"
+#include "port/luigi_challenge.h"
 #include "port/menu_tap.h"
 #include "port/party.h"
 #include "port/platform.h"
@@ -521,7 +522,7 @@ static int makeQuestion(void) {
             return 0;
         }
         snprintf(sQ.text, sizeof(sQ.text), portTrGame("How many BP does %s cost to wear?"), itemName(id));
-        numbers(itemDataTable[id].bp_cost, 0, 1);
+        numbers(portBadgeRealCost(id), 0, 1);
         sQ.icon = (short)itemDataTable[id].icon_id;
         return 1;
     case 3: /* what an item sells for (shops buy items, not badges) */

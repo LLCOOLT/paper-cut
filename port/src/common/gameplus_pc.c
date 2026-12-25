@@ -1,6 +1,7 @@
 /* Enhancements and accessibility options (port/include/port/gameplus.h): every
  * one off by default, so the game plays as the original until a setting says
  * otherwise; any build takes $TTYD_SET_<key> for a run. */
+#include "port/hint_log.h"
 #include "port/alone.h"
 #include "port/shared_storage.h"
 #include "port/ap_native.h" /* (an Archipelago session: no retry) */
@@ -9,6 +10,7 @@
 #include "port/labs.h"
 #include "port/explore_aids.h" /* Wheel abilities */
 #include "port/battle_notes.h"
+#include "port/luigi_challenge.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include "port/achievements.h"
@@ -19,6 +21,8 @@
 #include "port/area_maps.h"
 #include "port/fast_travel.h"
 #include "port/rules.h"
+#include "port/battle_rules_data.h"
+#include "port/battle_rules_math.h"
 #include "port/player_trouble.h"
 #include "port/statesync.h"
 #include "port/special_places.h"
@@ -35,10 +39,13 @@
 #include "port/settings.h"
 #include "port/toggles.h"
 #include "port/one_switch.h"
+#include "port/online_share.h"
 #include "port/open_world.h"
+#include "port/rando_pool.h"
 #include "port/menu_tap.h"
 #include "port/pou.h"
 #include "port/ui_kit.h"
+#include "port/legend_mode.h"
 #include <dolphin/vi.h>
 #include "mario/mario_party.h"
 #include "mario/mario_pouch.h"
@@ -46,6 +53,7 @@
 #include "battle/battle_mario.h"
 #include "data/item_data.h"
 #include "port/savestate.h"
+#include "port/save_words.h"
 #include "system.h"
 #include "driver/swdrv.h"
 #include "evt/evt_story.h"
@@ -79,7 +87,7 @@ static const struct {
     {"heal_all_partners", 0, 0, 1},
     {"shared_partner_hp", 0, 0, 1}, /* the partners in one place share one HP (port/look_hp.h) */
     {"save_no_prompt", 0, 0, 1},
-    {"difficulty", 0, 0, 3},
+    {"difficulty", 0, 0, 4}, /* 4: Legend (port/include/port/legend_mode.h) */
     {"difficulty_enemy_hp", 100, 25, 300},
     {"difficulty_enemy_attack", 100, 25, 300},
     {"ac_attack_assist", 0, 0, 3}, /* 3: by command type (port/include/port/dojo.h) */
@@ -145,7 +153,7 @@ int portGameplus(const char* key) {
 int (*gPortQuickSwapHeld)(void);
 int gPortQuickSwapTouch;
 int gPortSprintTouch;
-int gPortPartnerWheelOwns, gPortPartnerWheelOpen, gPortPartnerWheelPort;
+int gPortPartnerWheelOwns, gPortPartnerWheelOpen, gPortPartnerWheelPort, gPortPartnerWheelShutting;
 volatile int gPortPartnerWheelSetPresses;
 static int sSwapPressed, sSwapHeld, sSwapCoop, sSwapPick;
 
@@ -259,10 +267,12 @@ static int quickSwapPoll(int current) {
             sTestId = t != NULL ? atoi(t) : 0;
         }
         if (sTestId > 0 && ++sTestPolls == 10) {
-            at = sTestId;
-            sTestId = 0;
-            printf("[gameplus] TTYD_WHEEL_TEST: partner %d picked (no wheel)\n", at);
+            /* (through the controller's input as the wheel's let-go sends it, so the test covers the tap's encoding:
+               Luigi's partners' ids, past 31, were refused there) */
+            portCompanionTap(PORT_COMPANION_TAP_PARTNER, sTestId, 0);
+            printf("[gameplus] TTYD_WHEEL_TEST: partner %d picked (no wheel)\n", sTestId);
             fflush(stdout);
+            sTestId = 0;
         }
         if (at <= 0) {
             at = portPartnerStressPoll(current); /* ($TTYD_PARTNER_STRESS: partner_wheel_pc.c) */
@@ -433,6 +443,10 @@ void portDifficultyOverride(int hpPercent, int attackPercent) {
     sOverride[1] = attackPercent > 0 ? attackPercent : 0;
 }
 
+int portDifficultyOverridden(void) {
+    return sOverride[0] > 0 || sOverride[1] > 0;
+}
+
 /* the difficulty's percentages: enemy HP (which = 0) or attack (1) */
 static int difficultyPercent(int which) {
     static const int kPresets[3][2] = {{100, 100}, {75, 50}, {150, 150}};
@@ -443,7 +457,10 @@ static int difficultyPercent(int which) {
     if (d == 3) {
         return portGameplus(which == 0 ? "difficulty_enemy_hp" : "difficulty_enemy_attack");
     }
-    return kPresets[d][which];
+    if (d == PORT_LEGEND_DIFFICULTY) {
+        return PORT_LEGEND_PERCENT; /* Legend: both 3x */
+    }
+    return kPresets[d >= 0 && d < 3 ? d : 0][which];
 }
 
 static int scaled(int v, int percent) {
@@ -456,7 +473,9 @@ static int scaled(int v, int percent) {
 }
 
 int portEnemyHp(int hp) {
-    const int r = scaled(hp, difficultyPercent(0));
+    int r = scaled(hp, difficultyPercent(0));
+    /* (at most 999: the HP field and the game's three digits; 3x of the biggest, Bonetail's 200, is 600) */
+    r = r > 999 && r > hp ? (hp > 999 ? hp : 999) : r;
     portRuleTrace("difficulty", portGameplus("difficulty") != 0, "difficulty %d: an enemy's HP %d -> %d",
                   portGameplus("difficulty"), hp, r);
     if (r != hp) {
@@ -480,7 +499,8 @@ int portEnemyDamage(int damage) {
 
 /* The remake's Star Power by source: the crowd counts for more, the
  * action-command and Stylish bonuses, Danger/Peril and the BINGO boost for
- * less (its exact numbers aren't published: these are judged to its feel) */
+ * less. Paper Cut's own numbers, judged to its feel: without a linked remake and in
+ * an online session (rules_pc.c portStarPowerLinked reads the remake's) */
 int portStarPowerRemake(float* root, float* a, float* b, float* mm, float* pm, float* bingo) {
     portRuleTrace("remake_balance", portGameplus("remake_balance"), "Star Power gained: %s",
                   portGameplus("remake_balance") ? "the remake's shares" : "the game's");
@@ -496,37 +516,43 @@ int portStarPowerRemake(float* root, float* a, float* b, float* mm, float* pm, f
     return 1;
 }
 
-int portPowerBounceCount(int count) {
-    /* the remake's tighter Power Bounce / Multibonk: the window narrows twice as fast */
-    return portGameplus("remake_balance") && count < 50000 ? count * 2 : count;
-}
-
 /* the data the remake balance changes, kept as the game had it */
 static void remakeData(int on) {
     static int sApplied, sFirstAttackBp;
-    static WeaponPowerFn sThrowFn;
-    static u32 sThrowWork0;
-    if (on == sApplied) {
+    static u32 sThrowWork[6];
+    static int sThrowHow;
+    /* Hammer Throw: 1 the game's way of counting (more for each Hammer Throw worn)
+     * from 1 with any hammer, so that one badge gives the same 2; 2 the same from the linked remake's numbers */
+    int words[6] = {1, 1, 1, 1, 1, 1}, how, i;
+    how = pbrThrowCount(on, on && portRulesDataHammerThrow(words));
+    if (on == sApplied && how == sThrowHow) {
         return;
     }
+    if (sApplied && on) {
+        remakeData(0); /* (another way of counting: from the game's own again) */
+    }
+    portLuigiChallengeLiftCosts(); /* (its real cost kept, not Luigi's challenge's) */
     if (on) {
         sFirstAttackBp = itemDataTable[ITEM_FIRST_ATTACK].bp_cost;
         itemDataTable[ITEM_FIRST_ATTACK].bp_cost = 0;
         badgeWeapon_HammerNageru.special |= SPECIAL_PIERCES_DEFENSE;
-        /* Hammer Throw: a fixed 2, through defense */
-        sThrowFn = badgeWeapon_HammerNageru.hpDamageFn;
-        sThrowWork0 = badgeWeapon_HammerNageru.hpDamageWork[0];
-        badgeWeapon_HammerNageru.hpDamageFn = weaponGetPowerDefault;
-        badgeWeapon_HammerNageru.hpDamageWork[0] = 2;
+        /* Hammer Throw: the same with every hammer, through defense */
+        for (i = 0; i < 6; i++) {
+            sThrowWork[i] = badgeWeapon_HammerNageru.hpDamageWork[i];
+        }
+        for (i = 0; i < 6; i++) {
+            badgeWeapon_HammerNageru.hpDamageWork[i] = (u32)words[i];
+        }
+        portRuleTrace("remake_balance, Hammer Throw", 1, "%s", how == 1 ? "more for each badge" : "the linked remake's");
     } else {
         itemDataTable[ITEM_FIRST_ATTACK].bp_cost = (s8)sFirstAttackBp;
         badgeWeapon_HammerNageru.special &= ~SPECIAL_PIERCES_DEFENSE;
-        if (sThrowFn != NULL) {
-            badgeWeapon_HammerNageru.hpDamageFn = sThrowFn;
-            badgeWeapon_HammerNageru.hpDamageWork[0] = sThrowWork0;
+        for (i = 0; i < 6; i++) {
+            badgeWeapon_HammerNageru.hpDamageWork[i] = sThrowWork[i];
         }
     }
     sApplied = on;
+    sThrowHow = how;
 }
 
 static void fastTravelFrame(void);
@@ -646,12 +672,16 @@ void portGameplusFrame(void) {
     portBattleAidsFrame(); /* the damage preview, the crowd's requests (port/include/port/battle_aids.h) */
     portBattleNotesFrame(); /* the crowd's card; Fight preview's field card (port/include/port/battle_notes.h) */
     portFightPreviewFrame();
+    portShareCureFrame();   /* counts and clocks another player's game put wrong in this file (online_share.h) */
     portOpenFranklyFrame(); /* (before the trips: a follower left over from a skipped scene goes home first) */
+    portRandoPoolFrame();   /* the randomizer's more finds: the file set up (port/rando_pool.h) */
+    portOpenGearFrame();    /* a randomizer file's boots and hammer levels, as the ones held (open_world.h) */
     fastTravelFrame();
     sceneSpeedFrame(); /* (Skip repeated scenes: a boss's intro after a Game Over) */
     portQolFrame(); /* the partner hint (port/include/port/qol.h) */
     portLoadoutFrame(); /* a loadout worn from the Start menu, once it is closed */
     retryFrame();       /* Retry on Game Over turned on in a room: its retry point now */
+    portLegendModeFrame(); /* the Legend difficulty's file mark (port/include/port/legend_mode.h) */
     portSharedStorageFrame(); /* one item storage for every file, when on (port/include/port/shared_storage.h) */
     portPlayerTroubleFrame(); /* Player Troubles: their requesters, hidden items and goals (port/player_trouble.h) */
     portLookHpSync(0); /* a look changed in a place: its own HP into the pouch (port/look_hp.h) */
@@ -672,6 +702,15 @@ int portBattleMenuStep(void) {
 /* port/src/aurora/savestate_aurora.c; the headless build has no save states */
 __attribute__((weak)) int portSaveStateHas(int slot) {
     (void)slot;
+    return 0;
+}
+__attribute__((weak)) int portSaveStateFits(int slot, const char** why) {
+    (void)slot;
+    (void)why;
+    return 0;
+}
+/* port/src/aurora/mode_holds_aurora.c: a mode, a trial or a level runs */
+__attribute__((weak)) int portModeHeld(void) {
     return 0;
 }
 __attribute__((weak)) void portSaveStateNotice(const char* text) {
@@ -696,7 +735,7 @@ __attribute__((weak)) int portPit1000NoRetry(void) {
 
 /* (an Archipelago session too: the server keeps what was sent and received, so the game never goes back) */
 static int modeNoRetry(void) {
-    return portRogueNoRetry() || portPit1000NoRetry() || portApSessionOn();
+    return portRogueNoRetry() || portPit1000NoRetry() || portApSessionOn() || portLegendModeSet(); /* (Legend: none) */
 }
 
 static int sRetryLoading; /* frames left for the requested load to happen */
@@ -717,7 +756,8 @@ static void retryFrame(void) {
     if (!on) {
         sPending = 0;
     }
-    if (sPending && gp != NULL && seqGetSeq() == SEQ_GAME && !seqCheckSeq() && !gp->inBattle && marioChkCtrl()) {
+    if (sPending && gp != NULL && seqGetSeq() == SEQ_GAME && !seqCheckSeq() && !gp->inBattle && marioChkCtrl() &&
+        !portModeHeld()) {
         sPending = 0;
         portSaveStateRequest(PORT_SAVE_STATE_RETRY, 0);
         printf("[gameplus] Retry on Game Over: from here, in %s\n", gp->currentMapName);
@@ -727,13 +767,16 @@ static void retryFrame(void) {
 
 void portRetryPoint(void) {
     sRetryLoading = 0;
-    if ((portGameplus("gameover_retry") || portBowserRetryRoom()) && !portHardcoreActive() && !modeNoRetry()) {
+    /* (none in a mode, a trial or a level: its Game Over ends it, and a state from inside it must not come back
+       without it. The last one before it stays, and is what its Game Over offers) */
+    if ((portGameplus("gameover_retry") || portBowserRetryRoom()) && !portHardcoreActive() && !modeNoRetry() &&
+        !portModeHeld()) {
         portSaveStateRequest(PORT_SAVE_STATE_RETRY, 0);
     }
 }
 
 int portRetryOffer(void) {
-    if (!portGameplus("gameover_retry") || !portSaveStateHas(PORT_SAVE_STATE_RETRY) || portHardcoreActive() ||
+    if (!portGameplus("gameover_retry") || !portSaveStateFits(PORT_SAVE_STATE_RETRY, NULL) || portHardcoreActive() ||
         modeNoRetry()) {
         return 0;
     }
@@ -795,6 +838,12 @@ static int sceneSeen(int scene) {
     int i, stars = 0;
     switch (scene) {
         case PORT_SCENE_CRYSTAL_STAR:
+            if (portRandoPoolStars()) {
+                for (i = 1; i <= 7; i++) {
+                    stars += portOpenChapterStarDone(i);
+                }
+                return stars >= 2; /* (stars found anywhere: the scenes seen, this one's story written already) */
+            }
             for (i = ITEM_DIAMOND_STAR; i <= ITEM_CRYSTAL_STAR; i++) {
                 stars += pouchCheckItem(i) != 0;
             }
@@ -1136,6 +1185,7 @@ void portNewGamePlus(void) {
     int i;
     portGameplus2NewFile();
     portCoopPartnersNewFile(); /* (co-op's own partners: everyone at level 1 again, port/coop_partners.h) */
+    portHintLogNewFile();      /* (Merluvlee's hint log: none told yet, port/hint_log.h) */
     if (mode == 0 || card == NULL || pouch == NULL) {
         return;
     }
@@ -1148,7 +1198,8 @@ void portNewGamePlus(void) {
     pouch->level = old->level;
     pouch->baseMaxHP = old->baseMaxHP;
     pouch->baseMaxFP = old->baseMaxFP;
-    pouch->maximumBP = old->maximumBP;
+    pouch->maximumBP = (s16)(old->maximumBP - portLuigiChallengeAdded(from->data.global.gsw)); /* (its own BP) */
+    pouch->maximumBP = pouch->maximumBP < 0 ? 0 : pouch->maximumBP;
     pouch->starPoints = old->starPoints;
     /* (a file played with higher stat caps: the new file's caps are this setting's) */
     pouch->baseMaxHP = (s16)(pouch->baseMaxHP > portStatCap(PORT_STATCAP_HP) ? portStatCap(PORT_STATCAP_HP) : pouch->baseMaxHP);
@@ -1156,6 +1207,9 @@ void portNewGamePlus(void) {
     pouch->maximumBP = (s16)(pouch->maximumBP > portStatCap(PORT_STATCAP_BP) ? portStatCap(PORT_STATCAP_BP) : pouch->maximumBP);
     if (mode >= 2) {
         memcpy(pouch->badges, old->badges, sizeof(pouch->badges));
+        /* (what each combined badge is made of: without it the badge did nothing and couldn't be split) */
+        memcpy(&gp->gsw[PORT_GSW_BADGE_BUILDER_FIRST], &from->data.global.gsw[PORT_GSW_BADGE_BUILDER_FIRST],
+               PORT_GSW_BADGE_BUILDER_LAST - PORT_GSW_BADGE_BUILDER_FIRST + 1);
     }
     if (mode >= 3) {
         for (i = 1; i < 0xD8; i++) {

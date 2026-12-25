@@ -55,6 +55,7 @@ const Inside kInside[] = {
     {"Texture pack list", "Texture packs"},
     {"Watch the textures folder", "Texture packs"},
     {"Texture pack memory", "Texture packs"},
+    {"Linked game packs", "Texture packs"},
     {"Lua dev mode", "Lua mods"},
     {"Watch the Downloads folder", "Mods"},
     // settings merge 11: the Paper Mario save's plaque and the remake's sound effects with the games they need; since

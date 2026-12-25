@@ -12,6 +12,8 @@
 // The file in play's options (seed, pools, goal, logic version and level,
 // tricks); false when it isn't an open-world file.
 bool portOpenFileOptions(ttyd_rando::Options& o);
+// The file in play's placements, made once per stamp (nullptr: the seed can't be made); made: counts the makings
+const std::vector<ttyd_rando::Placement>* portOpenFilePlacements(int& made);
 // What Mario holds, as the logic counts it (ttyd_rando::heldOf over the
 // file's pouch, party, Crystal Stars and the places found, on the seed's
 // `placements`), and the places whose flags are set (kTtydApLocations

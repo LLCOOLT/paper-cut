@@ -27,6 +27,7 @@
 #include "port/online_menu.h"
 #include "port/replay.h"
 #include "port/settings.h"
+#include "port/gameplay.h"
 #include "port/tr.h"
 #include "port/ui_kit.h"
 #include "port/versions.h"
@@ -137,13 +138,8 @@ std::string gameId() {
   return id;
 }
 
-bool fiftyHz() {
-  const int* v = portSettingsFind("pal_50hz");
-  return PORT_GAME_ID[3] == 'P' && v != nullptr && *v != 0;
-}
-
 // the relay's board: its kind, and "-50" for the EU release played at 50 Hz (its frames are longer)
-std::string boardKey(int board) { return std::string(portBoardKey(board)) + (fiftyHz() ? "-50" : ""); }
+std::string boardKey(int board) { return std::string(portBoardKey(board)) + (portGame50Hz() ? "-50" : ""); }
 
 // the boards' address (the services', or the relay's: relay_util.h)
 std::string relayHttps() { return portrelay::relayBase(); }
@@ -195,7 +191,7 @@ std::string clock(unsigned frames, int board = -1) {
     std::snprintf(text, sizeof(text), portTr("Floor %d, %s"), floor, clock(plain, board < 0 ? sPicked : board).c_str());
     return text;
   }
-  const unsigned fps = fiftyHz() ? 50 : 60;
+  const unsigned fps = portGame50Hz() ? 50 : 60;
   const unsigned cs = unsigned((unsigned long long)frames * 100 / fps);
   char text[32];
   if (cs >= 360000) {
@@ -763,7 +759,7 @@ void section(int inGame) {
     hint("None for this board yet (finished runs of this version are kept in the replays folder).");
   } else {
     hint("Check and upload plays the run back (the game starts again): only a run that plays out the same "
-         "goes on the board, with your name from the Online tab.");
+         "goes on the board, with your name from the Multiplayer tab.");
   }
 }
 
@@ -914,7 +910,7 @@ int boardRows(PortPauseRow* out, int max) {
                                     ? runsSaid
                                     : "Check and upload plays the run back (the game starts again): only "
                                       "a run that plays out the same goes on the board, with your name from the "
-                                      "Online tab.",
+                                      "Multiplayer tab.",
                                 nullptr, kRowRuns,
                                 !runs.empty() && !busy && portReplayCanRestart() ? PORT_PAUSE_ROW_CONFIRM
                                                                                  : PORT_PAUSE_ROW_DIM);

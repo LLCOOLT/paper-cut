@@ -16,11 +16,18 @@
 // slot, asking for a hint, !getitem and !release (Say, as Archipelago's text
 // client sends them), and the server's lines. Every row is a form row: A, a tap or
 // a click opens or does it, as any other.
+//
+// Choose a seed... (ap_seed_file.h): the slot's seed file (.apttyd) from the system's own file picker, a phone's or
+// tablet's too, copied into the user folder and checked; what it is (the seed, the player and slot, its places and
+// every option it sets) shown under it, a bad file's refusal said there, and Restart now where the program can.
 #include "port/pause_forms.h"
+#include "ap_seed_file.h"
 #include "../../archipelago/ap_native_session.h"
 #include "../../archipelago/ttyd_ap.h"
 #include "../../archipelago/ap_yaml.h"
+#include "port/font_ext.h" // portTextLead
 #include "port/offscreen.h"
+#include "port/restart.h"
 #include "port/settings.h"
 #include "port/tr.h"
 
@@ -31,6 +38,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <functional>
 #include <cstring>
 #include <set>
 #include <string>
@@ -57,6 +65,13 @@ enum {
   kYamlSaved,
   kYamlCopy,
   kYamlFolder,
+  kSeedPick,
+  kSeedOutcome,
+  kSeedSummary,
+  kSeedOptions,
+  kSeedRestart,
+  kSeedClear,
+  kThisFile,
   kRegionFirst = 100, // the tracker's regions: kRegionFirst + their index in kRegions
   kYamlPickFirst = 200, // Your YAML's choices: kYamlPickFirst + their index in port_ap_yaml::picks()
 };
@@ -94,6 +109,117 @@ void passwordTyped(const char* text) { snprintf(sPassword, sizeof(sPassword), "%
 const char* deathLinkValue() {
   const int mode = portApDeathLink();
   return mode < 0 ? "Slot's" : mode > 0 ? "On" : "Off"; // (short: on the row's own line; the help box says more)
+}
+
+// --- the seed file (ap_seed_file.h) ---
+
+bool sSeedChanged; // a seed chosen or cleared this run: it applies from the next start
+int sSeedLoads;    // port_ap_seed::loads() last seen (a new one fills the slot)
+std::string sSeedPlayer; // the slot's name the last seed filled in
+
+// game-encoded text copied whole letters only (the JP release's two-byte letters never cut in half)
+void gameCopy(const char* in, char* out, size_t size) {
+  size_t k = 0;
+  const size_t n = std::strlen(in);
+  while (k < n) {
+    const size_t w = portTextLead(static_cast<unsigned char>(in[k])) ? 2 : 1;
+    if (k + w + 1 > size || k + w > n) break;
+    k += w;
+  }
+  std::memcpy(out, in, k);
+  out[k] = '\0';
+}
+
+// a new seed: its player is the slot to connect as, unless one of the player's own is typed
+void seedWork() {
+  port_ap_seed::work();
+  if (port_ap_seed::loads() == sSeedLoads) return;
+  sSeedLoads = port_ap_seed::loads();
+  sSeedChanged = true;
+  const port_ap_seed::Summary& seed = port_ap_seed::chosen();
+  if (seed.ok && (sSlot[0] == '\0' || sSeedPlayer == sSlot)) {
+    snprintf(sSlot, sizeof(sSlot), "%s", seed.playerName.c_str());
+    sSeedPlayer = sSlot;
+  }
+}
+
+int seedOptionLines(char (*out)[PORT_PAUSE_LINE], int max) {
+  int n = 0;
+  const port_ap_seed::Summary& seed = port_ap_seed::chosen();
+  auto put = [&](const std::string& utf8) {
+    if (n < max) portTextForGame(utf8.c_str(), out[n++], PORT_PAUSE_LINE);
+  };
+  if (!seed.ok) {
+    put(portTr("No seed file is chosen."));
+    return n;
+  }
+  put(portTrf("Seed: %s", seed.seedName.c_str()));
+  put(portTrf("%s, slot %d", seed.playerName.c_str(), seed.slot));
+  put(portTrf("%d places", seed.places));
+  for (const auto& [name, value] : seed.options) {
+    put(name + ": " + (value == "On" || value == "Off" ? std::string(portTr(value.c_str())) : value));
+  }
+  return n;
+}
+
+const char* seedOptionHelp() { return "{B}: back."; }
+
+const PortPauseInfo kSeedInfo = {"Seed's options", seedOptionLines, nullptr, seedOptionHelp, nullptr, nullptr, 0};
+
+constexpr char kSeedPickNote[] = "Your slot's .apttyd file, from the room's host: copied into the user folder, its "
+                                 "places and options played from the next start.";
+
+void seedRows(const std::function<void(const PortPauseRow&)>& add) {
+  seedWork();
+  const bool busy = port_ap_seed::busy();
+  const port_ap_seed::Summary& seed = port_ap_seed::chosen();
+  const bool chosen = portApSeedPath()[0] != '\0';
+  PortPauseRow r = portPauseRow("Choose a seed...", kSeedPickNote, chosen ? nullptr : "None", kSeedPick,
+                                busy ? unsigned(PORT_PAUSE_ROW_DIM) : 0u);
+  if (chosen) portTextForGame(seed.ok ? seed.seedName.c_str() : "?", r.value, sizeof(r.value));
+  add(r);
+  // what the last pick did: refused (why, and the picker's own words in the help box), or loaded
+  const std::string& outcome = port_ap_seed::outcome();
+  if (!outcome.empty()) {
+    const std::string& detail = port_ap_seed::outcomeDetail();
+    r = portPauseRow(nullptr, detail.empty() ? kSeedPickNote : detail.c_str(), nullptr, kSeedOutcome,
+                     PORT_PAUSE_ROW_DIM | (detail.empty() ? 0u : unsigned(PORT_PAUSE_ROW_NOTE_MADE)));
+    gameCopy(portTrGame(outcome.c_str()), r.text, sizeof(r.text));
+    add(r);
+  }
+  if (chosen) {
+    // the seed chosen: its player and slot (the seed's name is on the row above), then its options
+    const char* when = !sSeedChanged               ? "This start's seed: its places and options are in the game."
+                       : portRestartSupported() != 0 ? "A new seed applies at the next start."
+                                                     : "Applies when the app reopens.";
+    r = portPauseRow(nullptr, when, nullptr, kSeedSummary, PORT_PAUSE_ROW_DIM);
+    if (seed.ok) {
+      char name[40];
+      portTextForGame(seed.playerName.c_str(), name, sizeof(name));
+      char text[96];
+      snprintf(text, sizeof(text), portTrGame("%s, slot %d"), name, seed.slot);
+      gameCopy(text, r.text, sizeof(r.text));
+      snprintf(text, sizeof(text), portTrGame("%d places"), seed.places);
+      gameCopy(text, r.value, sizeof(r.value));
+    } else {
+      gameCopy(portTrGame("The chosen seed can't be read."), r.text, sizeof(r.text));
+    }
+    add(r);
+    if (seed.ok) {
+      r = portPauseRow("Seed's options", "Every option the seed file sets, and its places. {A}: show them.", nullptr,
+                       kSeedOptions);
+      snprintf(r.value, sizeof(r.value), "%d", int(seed.options.size()));
+      add(r);
+    }
+    add(portPauseRow("Clear the seed",
+                     "No seed file from the next start: the server's seed is played (or the built-in randomizer's). "
+                     "Press {A} twice.",
+                     nullptr, kSeedClear, PORT_PAUSE_ROW_CONFIRM));
+  }
+  if (sSeedChanged && portRestartSupported() != 0) {
+    add(portPauseRow("Restart now", "Press {A} twice to restart; quick resume brings you back.", nullptr, kSeedRestart,
+                     PORT_PAUSE_ROW_CONFIRM));
+  }
 }
 
 // --- the server's commands (Say) ---
@@ -264,6 +390,23 @@ int rows(PortPauseRow* out, int max) {
                 : failed ? portTrGame("Can't connect: check the address")
                          : portApStatusGame());
   add(r);
+  // the file in play and the slot (docs/ARCHIPELAGO.md, "One file, one slot"): the answer to the question about it,
+  // here too, to give it later or change it
+  using port_ap_native::FileState;
+  const FileState file = port_ap_native::fileState();
+  if (file == FileState::Ask || file == FileState::No) {
+    add(portPauseRow("Use this file for the slot",
+                     "What this file found is sent to the room, for good, and the slot's items come here. Press {A} "
+                     "twice.",
+                     nullptr, kThisFile, PORT_PAUSE_ROW_CONFIRM));
+  } else if (file != FileState::None) {
+    add(portPauseRow("This file",
+                     file == FileState::Ours ? "This slot's: what you find goes to the room, its items come here."
+                                             : "Not this slot's: nothing is sent or given. Load the slot's file or "
+                                               "start a new one.",
+                     file == FileState::Ours ? "This slot's" : "Not the slot's", kThisFile, PORT_PAUSE_ROW_DIM));
+  }
+  seedRows(add);
 
   port_ap::Client* c = connectedClient();
   if (c == nullptr) {
@@ -361,6 +504,25 @@ const char* act(int id, int dir) {
     return nullptr;
   }
   switch (id) {
+  case kThisFile:
+    if (dir == 0) port_ap_native::fileUse();
+    return nullptr;
+  case kSeedPick:
+    if (dir != 0) return nullptr;
+    if (port_ap_seed::busy()) return "The file picker is open already.";
+    port_ap_seed::pick();
+    return nullptr;
+  case kSeedOptions:
+    if (dir == 0) portPauseInfoOpen(&kSeedInfo);
+    return nullptr;
+  case kSeedRestart:
+    if (dir == 0) portRestartRequest(1); // (quick resume brings the player back, the seed placed as the game starts)
+    return nullptr;
+  case kSeedClear:
+    if (dir != 0) return nullptr;
+    port_ap_seed::clear();
+    sSeedChanged = true;
+    return "No seed file from the next start.";
   case kServer:
     if (dir == 0) portPauseTextOpen("Server", sServer, int(sizeof(sServer)) - 1, PORT_PAUSE_CHARS_ADDRESS, serverTyped);
     return nullptr;

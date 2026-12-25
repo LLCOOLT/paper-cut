@@ -46,6 +46,7 @@
 #include "battle/battle.h"
 #include "battle/battle_audience.h"
 #include "battle/battle_camera.h"
+#include "port/battle_rest_view.h"
 #include "battle/battle_monosiri.h"
 #include "battle/battle_party.h"
 #include "battle/battle_unit.h"
@@ -777,8 +778,10 @@ static void focusOn(float x, float z, float h, float w) {
 
 static void focusWide(void) {
     if (_battleWorkPointer != NULL) {
+        float eye[3], at[3];
+        portBattleRestView(0, eye, at);
         btl_camera_set_mode(0, 3);
-        btl_camera_set_moveto(0, 0.0f, 110.0f, 750.0f, 0.0f, 60.0f, 0.0f, 45, 4);
+        btl_camera_set_moveto(0, eye[0], eye[1], eye[2], at[0], at[1], at[2], 45, 4);
     }
 }
 

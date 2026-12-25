@@ -459,7 +459,7 @@ static size_t putText(char* o, size_t n, size_t size, const char* text) {
 static void pagesInto(char* o, size_t size, const char* text, int cols, int pageLines) {
     static size_t at[MAX_BREAKS];
     static signed char kind[MAX_BREAKS];
-    static char laid[2560], piece[2048];
+    static char laid[3072], piece[3072];
     const size_t len = strlen(text);
     const int count = findBreaks(text, len, at, kind);
     const int minLines = pageLines >= 3 ? pageLines - 1 : 1;
@@ -526,8 +526,8 @@ static void pagesInto(char* o, size_t size, const char* text, int cols, int page
 
 /* the text laid out; speech (pageLines > 0) paged at sentence ends, each of the text's own <p> a page */
 static const char* gameLayout(const char* in, int cols, int pageLines) {
-    static char out[2][2048]; /* (a Japanese letter is three bytes) */
-    static char chunk[2048], laid[2048];
+    static char out[2][3072]; /* (a Japanese letter is three bytes) */
+    static char chunk[3072], laid[3072];
     static int which;
     char* o = out[which ^= 1];
     const size_t size = sizeof(out[0]);
@@ -670,7 +670,7 @@ static int utf8Text(const char* text) {
  * The JP release's Shift-JIS keeps its own lines (the layout reads UTF-8), its blank lines pages; the page guard
  * (msgdrv.c portMsgPageGuard) splits a page of more than three. A Tattle with tags is laid out already. */
 static const char* tattleLayout(const char* tattle) {
-    static char buf[1600];
+    static char buf[PORT_PM64_TATTLE_MAX + 256];
     size_t o = 0;
     const char* p;
     const int utf8 = tattle != NULL && utf8Text(tattle);
@@ -709,7 +709,7 @@ static const char* tattleLayout(const char* tattle) {
 static void tattlesCheck(void) {
     static int sDone;
     static const char kTag[] = "pc_msg_pages_check";
-    char text[1024];
+    char text[PORT_PM64_TATTLE_MAX], name[64];
     int i, n = 0, bad = 0, cut = 0;
     if (sDone || getenv("TTYD_MSG_PAGES_CHECK") == NULL || portPm64Linked() == PM64_NONE) {
         return;
@@ -726,9 +726,9 @@ static void tattlesCheck(void) {
             if (!portPm64EnemyVariant(i, &v)) {
                 continue;
             }
-            snprintf(text, sizeof(text), "%s", v.tattle);
-            cut += strlen(v.tattle) + 1 >= sizeof(v.tattle); /* (the variant's room: a Tattle cut short) */
+            portPm64VariantTexts(&v, 0, 0, name, (int)sizeof(name), text, (int)sizeof(text));
         }
+        cut += strlen(text) + 4 >= sizeof(text); /* (a Tattle cut short) */
         if (text[0] == 0) {
             continue;
         }
@@ -744,7 +744,7 @@ static void tattlesCheck(void) {
         }
     }
     portModsSetMessage(kTag, NULL);
-    printf("[msg pages] check: %d PM64 Tattles, %d overflow, %d cut short by the variant's room\n", n, bad, cut);
+    printf("[msg pages] check: %d PM64 Tattles, %d overflow, %d cut short\n", n, bad, cut);
     fflush(stdout);
 }
 
@@ -925,6 +925,8 @@ static void frameHook(void) {
         setItemTexts(online);
     }
     merchantFrame();
+    portEnemyVariantFrame();
+    portPm64BossTextsFrame();
     if (!gp->inBattle) {
         portBattleGradesSave();
     }

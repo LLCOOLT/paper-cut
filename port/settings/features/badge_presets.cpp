@@ -180,7 +180,7 @@ extern "C" void portBadgeStallCarryOver(void) {
   if (!portSettingsUpgradeOnce("badge_stall_060", portSettingsFileFound())) {
     return;
   }
-  if (portSettingsRunOverride("badge_stall_on") != nullptr || portSettingsExtraWasSet("badge_stall_on")) {
+  if (portSettingsRunOverride("badge_stall_on") != nullptr || portSettingsFileHad("badge_stall_on")) {
     return;
   }
   int stall = 0;

@@ -95,6 +95,7 @@ typedef struct PortMapThing {
     int flagId;
     int usesGsw;       /* when used (a jump stand thrown, a pipe gone down): this GSW byte ... (-1 none) */
     int usesValue;     /* ... set to this */
+    int usesGswf;      /* and this GSWF set (-1 none) */
     char model[32];    /* an NPC's animation group ("c_kinopio") */
     char text[48];     /* a message tag: an NPC's or a sign's words */
     char say[256];     /* or the words themselves (UTF-8), made a tag of the set's own */
@@ -103,6 +104,10 @@ typedef struct PortMapThing {
     char shows[PORT_MT_SHOWS_MAX][24]; /* a switch's: the ids it places */
     float radius;      /* a zone's (0: 40) */
     int tint;          /* a pipe's colour: PORT_MT_TINT_* (0: the model's own green) */
+    /* the built-in remake set's (0 and "" for any other) */
+    int rule;          /* PORT_RM_PIPES_*, PORT_RM_RULE_*: with whom and by which value it is there (port/remake_maps.h) */
+    const void* pressed; /* a switch's: a script run as it is pressed, before its ids are placed (EvtWord*, NULL none) */
+    char bero[24];     /* a pipe Mario also comes out of: its collision's name, and its entrance's */
 } PortMapThing;
 
 /* A pipe's colour (PortMapThing.tint): the game's green pipe drawn blue, as the remake's pipe room's chapter
@@ -114,6 +119,10 @@ enum { PORT_MT_TINT_NONE = 0, PORT_MT_TINT_BLUE = 1, PORT_MT_TINT_GOLD = 2 };
  * kept). */
 void portMapEditsTintPose(const void* pose);
 const void* portMapEditsTintTex(const void* data, int width, int height, int fmt);
+/* For the remake's pipe model (remake_3d_pc.c, remake_3d.cpp): the pose's PORT_MT_TINT_*, and one pixel (8 bits a
+ * channel) in that colour. */
+int portMapEditsPipeTint(const void* pose);
+void portMapEditsPipeTintPixel(int tint, unsigned char rgb[3]);
 
 /* A thing with nothing set (no conditions, no flag). */
 void portMapThingInit(PortMapThing* t, int type);
@@ -138,6 +147,9 @@ int portMapThingCheck(const PortMapThing* t, char* why, int size);
 
 /* A built-in set's thing (the remake's: remake_maps_pc.c), kept for good. */
 void portMapEditsAddBuiltin(const char* source, const char* room, const PortMapThing* thing);
+/* The things a room has from the linked remake (remake_maps_pc.c), once the room is made: kept for this room only,
+ * placed now where they are to be there. */
+void portMapEditsRoomSet(const char* source, const char* room, const PortMapThing* things, int n);
 /* A new store being filled (the mods' apply); the built-in sets stay. */
 void portMapEditsBegin(void);
 /* A set's thing for room (source: the mod's id, for the log and the tags). */
@@ -167,6 +179,11 @@ void portMapEditsLiveFrame(void);
 int portMapEditsPlaceNow(const PortMapThing* thing);
 /* A thing placed now or from the edits, by its id, taken away: 1 if found. */
 int portMapEditsRemoveNow(const char* id);
+/* The nearest thing with a body the room's edits have by (x, y, z) on the ground (pipes, blocks, stands, switches,
+ * signs, items, zones, still people; not 80 above or below): standing, still loading its model, or shown later by a
+ * switch, so whoever is put into the room first or last knows of the others. self: a thing's own id, mobj or entrance
+ * name, not counted (NULL none). What it is into what (size bytes), its type into *type. How far; 1e9 none. */
+float portMapEditsNear(float x, float y, float z, const char* self, char* what, int size, int* type);
 
 /* The editor: its own set for the room now, over the mods' for it while it
  * edits (source: the mod it saves to, whose set for the room it replaces;
@@ -174,6 +191,10 @@ int portMapEditsRemoveNow(const char* id);
 void portMapEditsSetLive(const char* source, const char* room, const PortMapThing* things, int count);
 /* The room's placed things taken away and placed again (in the next frame). */
 void portMapEditsRespawn(void);
+/* The hidden things with this id placed now, as a switch showing them does; and the mobj a thing with this id was
+ * made as (NULL: none placed). For a switch's own script (PortMapThing.pressed). */
+void portMapEditsShow(const char* id);
+const char* portMapEditsMobj(const char* id);
 /* What the last placing said (an error, a thing it couldn't place), or "". */
 const char* portMapEditsLastError(void);
 
@@ -187,6 +208,8 @@ const char* portMapEditsEntrance(int i);
 int portMapEditsCast(const float origin[3], const float dir[3], float dist, float out[3]);
 int portMapEditsFloor(float p[3]);
 void portMapEditsHold(int on);
+/* Mario is held by the editor and by nothing else (no scene, no talk) */
+int portMapEditsHoldsAlone(void);
 int portMapEditsMario(float out[3]);
 /* Each frame's controllers (DEMOPad.c): nothing for the game while the editor
  * holds it (the editor's keys and buttons are its own) */

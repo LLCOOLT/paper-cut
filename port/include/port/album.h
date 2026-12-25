@@ -8,9 +8,12 @@
  * Castle". {A} (a click or a tap on its key) buys the exact hint for the Journal's hint price (Hints for coins'):
  * the kind and the area again, with the room as the randomizer names it.
  *
- * Had: picked up while this file played (pouchGetItem), in the bag, storage or badge list as the book opens, or
- * the game's own pick-up of it done (its flag; not with a randomizer seed, whose places hold other things). Kept
- * per save file in <user>/Album/<game id>/file<n>.txt (the bought hints too), never in the save. Not in replays.
+ * Had: picked up while this file played (pouchGetItem), or in the bag, storage or badge list at any second of it;
+ * and as the book opens, what the game keeps of it: a badge's found flag, a dish's in the recipe log, the stickers'
+ * record, and without a randomizer seed (whose places hold other things) its place's own flag or the story past the
+ * step that hands it over (key items). Kept per save file in <user>/Album/<game id>/file<n>.txt (the bought hints
+ * too) with a backup, <file>.prev, never in the save; only while a file is really played (port/file_in_play.h) and
+ * only ever added to: a new game in the file sets the old record aside as <file>.old. Not in replays.
  *
  * Keys: the stick moves on the page of icons, {L}{R} turn the page (badges, then items, then key items), {A} buys
  * the hint, {B} goes back. The mouse and a finger: a click or tap picks an icon, one on the picked one or on the
@@ -39,6 +42,8 @@ int portAlbumCellAt(int k, float* gx, float* gy);
 /* the game side: the pick-ups counted (a hook), the record kept */
 void portAlbumInit(void);
 void portAlbumFrame(void);
+/* the record written and dropped, to be read again (a file about to load) */
+void portAlbumFlush(void);
 
 #ifdef __cplusplus
 }

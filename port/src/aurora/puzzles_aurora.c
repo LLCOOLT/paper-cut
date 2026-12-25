@@ -25,6 +25,7 @@
 #include "port/file_pc.h"
 #include "port/file_write.h"
 #include "port/battlex.h"
+#include "port/mode_holds.h"
 #include "port/battle_maker.h"
 #include "port/date_seed.h"
 #include "port/enemy_variant.h"
@@ -49,6 +50,7 @@
 #include "mario/mario.h"
 #include "mario/mario_party.h"
 #include "mario/mario_pouch.h"
+#include "port/members.h"
 #include "mario/mariost.h"
 #include "party.h"
 #include "system.h"
@@ -778,6 +780,7 @@ int portPuzzleProgress(const char* (*tr)(const char*), char* out, int size) {
 static void restorePouch(void) {
     if (sPouchSaved) {
         *pouchGetPtr() = sSavedPouch;
+        portMembersReturn("the puzzles");
         portStatusWinSnap(); /* (the file's pouch shown as it is, never counted down from the mode's and blinked) */
         sPouchSaved = 0;
         portPm64JoinHold(0);
@@ -793,18 +796,23 @@ static void restorePouch(void) {
     }
 }
 
+static const unsigned char kNobodyWorn[8] = {0};
+
 static void giveSetup(const Puzzle* z, int master) {
     PouchData* p = pouchGetPtr();
     const Tier* t = &kTiers[z->tier];
     int i, hp, fp, sp, partnerHp;
     setupNumbers(z, master, &hp, &fp, &sp);
+    portMembersLend("the puzzles", PORT_LEND_PLACES);
     sSavedPouch = *p;
     sPouchSaved = 1;
     sSavedParty = marioGetParty(); /* (the partner, 1-7, 0 none; marioGetPartyId is a party slot) */
     portPm64JoinHold(1); /* (the lent partner isn't a join: no PM64 partner by it, Watt's mark stays) */
     for (i = 1; i <= 7; i++) {
+        p->partyData[i].flags &= (u16)~POUCH_PARTY_FLAG_AWAY;
         p->partyData[i].attackLevel = p->partyData[i].HPLevel = p->partyData[i].techLevel = t->rank;
     }
+    portMemberWornSet(kNobodyWorn); /* (a puzzle is made for its own partner's moves, not a friend's in the place) */
     if (z->partner > 0) {
         partyJoin((PartyId)z->partner);
     }
@@ -1535,6 +1543,17 @@ static void testFrame(int calm) {
     }
 }
 
+void portPuzzleFileGone(void) {
+    if (sActive >= 0) {
+        restorePouch();
+        sActive = -1;
+        sMaster = 0;
+        sGiveUp = 0;
+        sInFight = 0;
+    }
+    sReturnPosAsked = 0;
+}
+
 static void frameHook(void) {
     /* a scene or a menu (the Start menu's form, online the way in every game alike): after it */
     const int calm = seqGetSeq() == SEQ_GAME && !gp->inBattle && !seqCheckSeq() && marioStGetSystemLevel() == 0;
@@ -1561,7 +1580,7 @@ static void frameHook(void) {
         finish(0, sTurnBase + sTurn); /* (on the puzzle's map before its battle: back now) */
     }
     returnToSpot();
-    if (calm) {
+    if (calm && !portModeStartWaits()) {
         ask = __atomic_exchange_n(&sStartAsk, -1, __ATOMIC_SEQ_CST);
     }
     if (ask >= 0) {
@@ -1580,11 +1599,7 @@ static void frameHook(void) {
                 }
             }
         } else if (seqGetSeq() == SEQ_GAME_OVER || seqGetSeq() == SEQ_TITLE) {
-            restorePouch();
-            sActive = -1;
-            sMaster = 0;
-            sGiveUp = 0;
-            sInFight = 0;
+            portPuzzleFileGone();
         }
     }
     if (seqGetSeq() == SEQ_GAME_OVER || seqGetSeq() == SEQ_TITLE) {

@@ -40,10 +40,19 @@
  * upstairs, y 155, reached only through the parlor: a box office goes where the crowd comes in.) Proven by
  * tests/port/testpass/playbill_usher_keys.json (a walk to him and a talk) and worldnpc_audit_gor_03. (At -275, 75
  * he stood out in the street, on the walk west from the plaza to the item shop's door: the full run's line there
- * (39b, 70, 72; gm_achv_chapter5) ran into him and stuck; now against the west building's wall, x -320, z -40..100.) */
-#define USHER_X (-295)
+ * (39b, 70, 72; gm_achv_chapter5) ran into him and stuck; now against the west building's wall, x -320, z -40..100.)
+ * (At -295, 95 he was in that walk again, 13 from its line, the way from -200, 80 to the shop's door at -473, 160 that
+ * the plaza leads to: 72's Mario stopped against him and never reached the door, int071_g. At -305, 60 he is 48 off
+ * it, his back still to the wall, and 120 in front of the parlor's customer at -283 0 -60: at z 25 she stood behind
+ * him as the camera looks, 12-05) (At -305, 60 he stood half behind the item shop's east wall, x -311, its front
+ * z 120 nearer the camera, with its hanging sign, x -311..-271 y 58..107, over his head: it read as clipping, 0.7.1
+ * review F5. At -275, 63 the corner and the sign are clear of him from the plaza, the doors, the walk and a talk;
+ * he is 123 in front of the customer (the stand check's 120: port/world_npc_clear.h), 37 off the plaza-to-shop line
+ * and 35 off the way back from the shop's door to -200, 80 (bodies touch at 27.5: Mario's 10 and his 17.5). Beside
+ * the door, at -258, 22, the customer stood behind him as the camera looks. Proven by rv071_usher_spot.) */
+#define USHER_X (-275)
 #define USHER_Y 0
-#define USHER_Z 95 /* (at z 25 the parlor's customer at -283 0 -60 stood behind him as the camera looks, 12-05) */
+#define USHER_Z 63
 /* the Box Office on the Start menu's Modes tab: its strip page and its row (port/settings/features/mode_pages.cpp
  * kPages; port/include/port/menu3.h) */
 #define BOX_OFFICE_PAGE "Daily"

@@ -6,6 +6,7 @@
 #include "port/run_rules.h"
 #include "port/labs.h"
 #include "port/battlex.h"
+#include "port/luigi_challenge.h"
 #include "port/replay.h"
 #include "port/save_words.h"
 #include "port/settings.h"
@@ -161,8 +162,8 @@ static int clampi(int v, int lo, int hi) {
 }
 
 int portBadgeComboCost(int a, int b) {
-    const int ca = a > 0 && a < PORT_ITEM_TABLE_SIZE ? clampi(itemDataTable[a].bp_cost, 0, 99) : 0;
-    const int cb = b > 0 && b < PORT_ITEM_TABLE_SIZE ? clampi(itemDataTable[b].bp_cost, 0, 99) : 0;
+    const int ca = a > 0 && a < PORT_ITEM_TABLE_SIZE ? clampi(portBadgeRealCost(a), 0, 99) : 0;
+    const int cb = b > 0 && b < PORT_ITEM_TABLE_SIZE ? clampi(portBadgeRealCost(b), 0, 99) : 0;
     const int sum = ca + cb, dearer = ca > cb ? ca : cb;
     const int bp = sum - sum / 4; /* a quarter off, rounded down... */
     return bp < dearer ? dearer : bp; /* ...never under the dearer badge's own */
@@ -198,7 +199,7 @@ static void fillSlot(int slot) {
     const int a = sPair[slot][0], b = sPair[slot][1];
     const ItemData* look = &itemDataTable[a != 0 ? a : ITEM_POWER_PLUS];
     const int bp = a != 0 ? portBadgeComboCost(a, b) : 0;
-    d->bp_cost = (s8)bp;
+    portLuigiChallengeSetCost(PORT_BADGE_COMBO_MIN + slot, bp);
     d->buy_price = d->discount_price = (u16)portBadgeComboCoins(bp);
     d->sell_price = (u16)(a != 0 ? itemDataTable[a].sell_price + itemDataTable[b].sell_price : 1);
     d->star_piece_price = 0;
@@ -321,11 +322,12 @@ static int badgesHeld(const PouchData* p) {
     return n;
 }
 
-/* a slot to fill: an empty one, or one whose badge isn't in the bag any more (sold) */
+/* a slot to fill: one whose badge isn't in the bag (never made, or sold). Not one with no pair whose badge is there (New
+   Game+ before 0.7.1 carried the badge alone): a new pair would make it a second badge of that pair */
 static int freeSlot(const PouchData* p) {
     int k;
     for (k = 0; k < SLOTS; k++) {
-        if (sPair[k][0] == 0 || findBadge(p, PORT_BADGE_COMBO_MIN + k) < 0) {
+        if (findBadge(p, PORT_BADGE_COMBO_MIN + k) < 0) {
             return k;
         }
     }

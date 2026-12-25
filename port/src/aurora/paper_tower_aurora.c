@@ -26,6 +26,7 @@
  * (each player's own). The gates are drawn
  * on the 2D layer without the game's font (no random numbers drawn). */
 #include "port/file_pc.h"
+#include "port/practice_more.h"
 #include "port/file_write.h"
 #include "port/postgame.h"
 #include "port/date_seed.h"
@@ -33,15 +34,18 @@
 #include "port/mods.h"
 #include "port/mod_host.h"
 #include "port/paper_tower_looks.h"
+#include "port/room_shakes.h"
 #include "port/moderun.h"
 #include "port/hook_list.h"
 #include "port/labs.h"
+#include "port/lent_moves.h"
 #include "port/playbill.h"
 #include "port/map_edits.h"
 #include "port/results.h"
 #include "port/ui_kit.h"
 #include "port/tr.h"
 #include "port/playmodes.h"
+#include "port/mode_holds.h"
 #include "port/replay.h"
 #include "port/settings.h"
 #include "port/view.h"
@@ -629,6 +633,7 @@ static int floorStamp(int floor) {
 
 USER_FUNC(evt_tower_floor);
 USER_FUNC(evt_tower_room_look);
+USER_FUNC(evt_tower_room_shakes);
 USER_FUNC(evt_tower_battle);
 USER_FUNC(evt_tower_battle_end);
 
@@ -644,6 +649,11 @@ static EVT_BEGIN(tower_floor_init)
     CALL(evt_bero_get_info)
     CALL_CHILD(evt_bero_info_run)
     CALL(evt_snd_bgmon, PSND_FADE_OUT, STRING("BGM_STG0_100DN1"))
+    /* its trees and bushes sway at a blow, and give nothing */
+    CALL(evt_tower_room_shakes, LW(1))
+    IF_INT_NOT_EQUAL(LW(1), 0)
+        CALL_CHILD(LW(1))
+    END_IF
     CALL(evt_tower_room_look, LW(1))
     IF_INT_NOT_EQUAL(LW(1), 0)
         CALL_CHILD(LW(1))
@@ -1247,6 +1257,17 @@ USER_FUNC(evt_tower_room_look) {
     return EVT_RETURN_DONE;
 }
 
+/* out: the script that sets the floor's trees and bushes up (port/room_shakes.h), 0 none. After evt_tower_floor. */
+USER_FUNC(evt_tower_room_shakes) {
+    const void* shakes = NULL;
+    (void)isFirstCall;
+    if (sActive && sFloor >= 1 && sFloor <= PORT_TOWER_FLOORS && sPlan[sFloor].room >= 0 && sPlan[sFloor].set == 0) {
+        shakes = portRoomShakes(kRooms[sPlan[sFloor].room].map);
+    }
+    evtSetValue(event, event->args[0], (EvtWord)shakes);
+    return EVT_RETURN_DONE;
+}
+
 /* out: the battle (-1: not a climb's battle floor) */
 USER_FUNC(evt_tower_battle) {
     const int floor = sActive ? floorOfMap(gp->currentMapName) : 0;
@@ -1432,6 +1453,7 @@ int portTowerBest(int* floor, unsigned long long* ms) {
 }
 
 int portTowerStart(const char** why) {
+    const char* refusal;
     if (seqGetSeq() != SEQ_GAME || gp == NULL || gp->inBattle) {
         *why = "Start it in the field, with a file loaded.";
         return 0;
@@ -1444,9 +1466,8 @@ int portTowerStart(const char** why) {
         *why = "The Paper Tower opens once this file has finished the game.";
         return 0;
     }
-    if (portTowerActive() || portPitCoopActive() || portChapterActive() ||
-        (portModeStatus()->mode != PORT_MODE_NONE && !portModeStatus()->finished)) {
-        *why = "Not while another mode runs.";
+    if ((refusal = portModeStartRefusal()) != NULL) {
+        *why = refusal; /* (another mode, indoors, someone following Mario) */
         return 0;
     }
     __atomic_store_n(&sStartAsked, 1, __ATOMIC_SEQ_CST);
@@ -1606,15 +1627,15 @@ const char* portTowerKindName(int kind) {
 const char* portTowerKindHint(int kind) {
     switch (kind) {
         case PORT_TOWER_PAPER:
-            return "Hold R to turn side-on and slip between the slats.";
+            return "Hold {R} to turn side-on and slip between the slats.";
         case PORT_TOWER_TUBE:
-            return "Hold R and spin the stick to roll up, then roll under.";
+            return "Hold {R} and spin the stick to roll up, then roll under.";
         case PORT_TOWER_WIND:
-            return "Turn side-on with R and the wind can't push you.";
+            return "Turn side-on with {R} and the wind can't push you.";
         case PORT_TOWER_HAMMER:
-            return "Tear the banner down with the hammer (B).";
+            return "Tear the banner down with the hammer ({B}).";
         case PORT_TOWER_SPRING:
-            return "Jump on the springboard, or hold A and spin the stick for a Spring Jump.";
+            return "Jump on the springboard, or hold {A} and spin the stick for a Spring Jump.";
         case PORT_TOWER_TRAP:
             return "Jump over the trapdoor, or it drops you back to the last mark.";
         case PORT_TOWER_SPOT:
@@ -1622,9 +1643,9 @@ const char* portTowerKindHint(int kind) {
         case PORT_TOWER_CURTAIN:
             return "Find the blue switch to raise the curtain.";
         case PORT_TOWER_PLANE:
-            return "Stand on the glowing panel and press Y to fly. Wait for the spotlight to sweep past first.";
+            return "Stand on the glowing panel and press {Y} to fly. Wait for the spotlight to sweep past first.";
         case PORT_TOWER_BOAT:
-            return "Stand on the dock panel and press Y to sail. At the far dock, press Y again.";
+            return "Stand on the dock panel and press {Y} to sail. At the far dock, press {Y} again.";
         case PORT_TOWER_WAVES:
             return "Steer the boat through the gap between the gold posts.";
         default:
@@ -1786,7 +1807,8 @@ static void endClimb(int cleared, int goHome) {
     sGatesLive = 0;
     if (goHome && gp != NULL) {
         marioStSystemLevel(0); /* (a port warp: no raised system level carried into the next room) */
-        seqSetSeq(SEQ_MAP_CHANGE, sReturnMap[0] != '\0' ? sReturnMap : "gor_01", NULL);
+        seqSetSeq(SEQ_MAP_CHANGE, sReturnMap[0] != '\0' ? sReturnMap : "gor_01",
+                  portRoomFirstWay(sReturnMap[0] != '\0' ? sReturnMap : "gor_01"));
     }
 }
 
@@ -2628,9 +2650,20 @@ static void startNow(void) {
     goToFloor(sFloor >= 1 ? sFloor : 1);
 }
 
+void portTowerFileGone(void) {
+    if (sActive) {
+        endClimb(0, 0);
+    }
+    __atomic_store_n(&sStartAsked, 0, __ATOMIC_SEQ_CST);
+    __atomic_store_n(&sStopAsked, 0, __ATOMIC_SEQ_CST);
+}
+
 void portTowerFrame(void) {
     const SequenceType seq = seqGetSeq();
     static int sTestAsked;
+    /* its flats, wind, panels and docks ask for all four paper moves, and its tall flats' hint names the
+       Spring Jump: lent to a file without them (the title's temporary file, an open-world one) */
+    portMovesLend(PORT_LENDER_TOWER, sActive ? PORT_MOVE_ALL | PORT_MOVE_SPRING : 0);
     if (!sTestAsked && seq == SEQ_GAME && getenv("TTYD_TOWER_TEST") != NULL) {
         /* tests: start a climb once a game runs ($TTYD_TOWER_TEST, with TTYD_MAP and TTYD_STORY=405) */
         const char* why = "";
@@ -2644,7 +2677,7 @@ void portTowerFrame(void) {
         __atomic_store_n(&sSkipAsked, 0, __ATOMIC_SEQ_CST);
         /* after a scene or a menu (the Start menu's form) */
         if (seq == SEQ_GAME && gp != NULL && !gp->inBattle && !seqCheckSeq() && marioStGetSystemLevel() == 0 &&
-            __atomic_exchange_n(&sStartAsked, 0, __ATOMIC_SEQ_CST)) {
+            !portModeStartWaits() && __atomic_exchange_n(&sStartAsked, 0, __ATOMIC_SEQ_CST)) {
             startNow();
         }
         return;

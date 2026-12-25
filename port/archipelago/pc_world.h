@@ -33,9 +33,10 @@ namespace ttyd_rando {
 // A condition: an item (a number of times), all of, any of, a place or a
 // region reached. An "any of" with nothing in it never holds (pcNever).
 struct PcRule {
-  enum Op { kTrue, kHas, kAll, kAny, kReach, kRegion, kGoal } op = kTrue;
+  enum Op { kTrue, kHas, kAll, kAny, kReach, kRegion, kGoal, kSince } op = kTrue;
   // an item (kTtydRandoItems, or any item kTtydRandoItemNames names), a place
-  // (kTtydApLocations' name) or a region; kGoal: the goal's Crystal Stars held
+  // (kTtydApLocations' name) or a region; kGoal: the goal's Crystal Stars held; kSince: the
+  // logic's version (Options::pcLogic) is count or later
   std::string name;
   int count = 1;
   std::vector<PcRule> kids;
@@ -77,6 +78,21 @@ inline PcRule pcAny(std::initializer_list<PcRule> kids) {
 inline PcRule pcGoal() {
   PcRule r;
   r.op = PcRule::kGoal;
+  return r;
+}
+// the logic's version is v or later (a file keeps the logic it was made with), and a need the logic has
+// from version v on
+inline PcRule pcSince(int v) {
+  PcRule r;
+  r.op = PcRule::kSince;
+  r.count = v;
+  return r;
+}
+inline PcRule pcNeedsSince(int v, PcRule need) {
+  PcRule r;
+  r.op = PcRule::kSince;
+  r.count = v;
+  r.kids = {need};
   return r;
 }
 inline PcRule pcNever() {
@@ -243,17 +259,17 @@ inline const PcWorld& pcWorld() {
           {"Rogueport Sewers Westside", "Fahr Outpost", pcAll({pcHas("Progressive Hammer", 2), pcHas("Yoshi")})},
           {"Rogueport Sewers Westside Ground", "Fahr Outpost",
            pcAll({pcHas("Progressive Hammer", 2), pcHas("Progressive Boots", 2)})},
-          // The cannon to the moon (357) fires once General White is woken
-          // and Goldbob agreed (355): Mayor Dour's hunt (354) asks around
-          // Petalburg, Glitzville, the Great Tree's Punies and Twilight Town
-          // before White sleeps in Fahr Outpost (bom_02's urotuku_white), and
-          // Goldbob is at Poshley's station (pik_00). Both happen in those
-          // rooms while chapter 7's story is in the hunt (open_world_pc.c).
+          // The cannon to the moon (357) fires once General White is awake
+          // and Goldbob agreed (355), at Poshley's station (pik_00). White is
+          // awake as Mayor Dour's hunt starts (354, open_world_pc.c's
+          // huntRoom); up to logic 2 the hunt went round Petalburg,
+          // Glitzville, the Great Tree and Twilight Town first.
           // The Goldbob Guide itself is never asked for by the game. Bobbery
           // is the apworld's for the moon.
           {"Fahr Outpost", "X-Naut Fortress",
-           pcAll({pcHas("Bobbery"), pcReach(kGoldbob), pcRegion("Petal Meadows (Right)"), pcRegion("Glitzville"),
-                  pcRegion("Great Tree"), pcRegion("Twilight Town")})},
+           pcAll({pcHas("Bobbery"), pcReach(kGoldbob),
+                  pcAny({pcSince(3), pcAll({pcRegion("Petal Meadows (Right)"), pcRegion("Glitzville"),
+                                            pcRegion("Great Tree"), pcRegion("Twilight Town")})})})},
           // The Thousand-Year Door (tik_05) opens with the goal's Crystal
           // Stars: Frankly waits in tik_00, then the pedestal, then chapter
           // 8's title and las_00. The way to the door is the apworld's. The
@@ -279,9 +295,14 @@ inline const PcWorld& pcWorld() {
           // Chapter 3's story: the yellow block (142) needs a hammer, the
           // storage room (147) the first key, the containers (149) Flurrie,
           // the attic (155) the second key, the air duct (160) the paper
-          // slit. Yoshi is the apworld's for the arena's last steps.
-          {"Glitzville Main Square: Storage Key 1", pcHas("Progressive Hammer")},
-          {"Glitzville Lobby: Storage Key 2", pcAll({pcHas("Progressive Hammer"), pcHas("Storage Key 1"), pcHas("Flurrie")})},
+          // slit. Yoshi is the apworld's for the arena's last steps, and from
+          // logic 3 on for every rank above the minor league: only his Gulp
+          // hurts the Iron Clefts at its top, and the paper behind the
+          // yellow block (143) is over his flutter.
+          {"Glitzville Main Square: Super Hammer", pcNeedsSince(3, pcHas("Yoshi"))},
+          {"Glitzville Main Square: Storage Key 1", pcAll({pcHas("Progressive Hammer"), pcNeedsSince(3, pcHas("Yoshi"))})},
+          {"Glitzville Lobby: Storage Key 2", pcAll({pcHas("Progressive Hammer"), pcHas("Storage Key 1"), pcHas("Flurrie"),
+                                                     pcNeedsSince(3, pcHas("Yoshi"))})},
           {"Glitzville Major-League Room: Champ's Belt",
            pcAll({pcHas("Progressive Hammer"), pcHas("Storage Key 1"), pcHas("Storage Key 2"), pcHas("Flurrie"), pcHas("Yoshi")})},
           {"Glitzville Arena: Gold Star", pcAll({pcHas("Progressive Hammer"), pcHas("Storage Key 1"), pcHas("Storage Key 2"),
@@ -297,7 +318,10 @@ inline const PcWorld& pcWorld() {
           {"Creepy Steeple Parrot Room: Steeple Key 2", pcReach(kVivian)},
           {"Creepy Steeple Parrot Room: Mr. Softener", pcReach(kVivian)},
           {"Creepy Steeple Parrot Room: Power Plus", pcReach(kVivian)},
-          {"Creepy Steeple Upper Room: Ruby Star", pcReach(kLetterP)},
+          // Doopliss asks for his name in the trail's first room (gra_00, 209 to
+          // 210), which a mixed way can put elsewhere.
+          {"Creepy Steeple Upper Room: Ruby Star",
+           pcAll({pcReach(kLetterP), pcNeedsSince(3, pcRegion("Twilight Trail Entrance"))})},
           // Chapter 5's story: Bobbery's rescue (238) needs Flavio's cola
           // (237); the Skull Gem (241) comes after Bobbery joined (239).
           {kBobbery, pcReach(kCola)},
@@ -363,6 +387,30 @@ inline const PcWorld& pcWorld() {
       },
   };
   return w;
+}
+
+// The rooms behind a way between areas that the apworld counts to the area
+// before it: Twilight Town's gate leads to the trail's first rooms, whose Tube
+// gap is what the trail asks for, and Boggly Woods' path to the room before
+// the Great Tree, whose door is what the tree asks for. While the way is the
+// game's own that is the same; mixed (pc_doors.h), only the exit that leads
+// there now takes Mario to them. So from logic 3 on each is a region of its
+// own on the way: `from` -> it free, it -> `to` by that edge's rule. (Up to
+// logic 2 a mixed seed could count on an item there it can't reach:
+// lostBehindWays.)
+struct PcEntryRegion {
+  const char* name;
+  const char* from; // the region the apworld counts its places to
+  const char* to;
+  std::vector<const char*> rooms;
+};
+
+inline const std::vector<PcEntryRegion>& pcEntryRegions() {
+  static const std::vector<PcEntryRegion> r = {
+      {"Great Tree Entrance", "Boggly Woods", "Great Tree", {"mri_00"}},
+      {"Twilight Trail Entrance", "Twilight Town", "Twilight Trail", {"gra_00", "gra_01", "gra_02"}},
+  };
+  return r;
 }
 
 // The chapter gates the entrance shuffle moves (Options::entrances'

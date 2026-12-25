@@ -7,7 +7,10 @@
 #include "port/pm64_foes.h"
 #include "port/battlex.h"
 #include "port/code64.h"
+#include "port/gameplus.h"
 #include "port/pm64_enemy.h"
+#include "port/pm64_text.h"
+#include "port/toggles.h"
 #include "battle/battle.h"
 #include "battle/battle_database_common.h"
 #include "battle/battle_unit.h"
@@ -194,6 +197,11 @@ static int sArmedCount;
 static signed char sUnitVariant[BATTLE_UNIT_MAX]; /* by unitId: armed index + 1 */
 static int sSpawnedCoins;
 static int sTextsOn;
+static int sUnitMore[BATTLE_UNIT_MAX]; /* by unitId: what Master Quest's set adds to its attack */
+static struct {
+    int on, hp, attack;
+    unsigned key; /* the language and the ROM (portPm64WordsKey) */
+} sTexts[PORT_VARIANT_ARMED_MAX]; /* a variant's texts as they are set, by armed index */
 
 void portEnemyVariantArm(const PortEnemyVariant* list, int count) {
     count = clampi(count, 0, PORT_VARIANT_ARMED_MAX);
@@ -202,6 +210,8 @@ void portEnemyVariantArm(const PortEnemyVariant* list, int count) {
     }
     sArmedCount = count;
     memset(sUnitVariant, 0, sizeof(sUnitVariant));
+    memset(sUnitMore, 0, sizeof(sUnitMore));
+    memset(sTexts, 0, sizeof(sTexts));
     sSpawnedCoins = 0;
 }
 
@@ -242,8 +252,69 @@ static int armedOf(int kind) {
 /* a PM64 variant's HP before any rule scales it: PM64's own, with the variant's percent and add (a story foe's
    chapter HP, a code's own change); 0: not a PM64 variant (or no ROM linked) */
 static int pm64OwnHp(const PortEnemyVariant* v) {
-    const int own = v->pm64 > 0 ? portPm64EnemyHp(v->pm64) : 0;
-    return own > 0 ? clampi(own * v->hpPercent / 100 + v->hpAdd, 1, 9999) : 0;
+    int hp, attack;
+    if (v->pm64 <= 0 || portPm64EnemyHp(v->pm64) <= 0) {
+        return 0;
+    }
+    portPm64VariantNumbers(v, &hp, &attack);
+    return hp;
+}
+
+void portEnemyVariantUnitMore(const BattleUnit* unit, int attack) {
+    if (unit != NULL && unit->unitId >= 0 && unit->unitId < BATTLE_UNIT_MAX) {
+        sUnitMore[unit->unitId] = attack;
+    }
+}
+
+int portEnemyVariantUnitAttack(const BattleUnit* unit, int attack) {
+    if (attack <= 0 || unit == NULL || unit->unitId < 0 || unit->unitId >= BATTLE_UNIT_MAX) {
+        return attack;
+    }
+    attack += sUnitMore[unit->unitId];
+    attack = portEnemyDamage(attack < 1 ? 1 : attack);
+    return unit->kindParams != NULL ? portLevelSyncDamage(attack, unit->kindParams->level) : attack;
+}
+
+/* armed variant i's name and Tattle set, with unit's HP and attack as they are here */
+static void textsSet(int i, const BattleUnit* unit) {
+    const PortEnemyVariant* v = &sArmed[i];
+    char name[64], tattle[PORT_PM64_TATTLE_MAX];
+    const unsigned key = portPm64WordsKey();
+    int hp = 0, attack = 0;
+    portPm64VariantNumbers(v, &hp, &attack);
+    if (hp > 0) {
+        hp = unit->maxHp;
+        attack = portEnemyVariantUnitAttack(unit, attack);
+    }
+    if (sTexts[i].on && sTexts[i].hp == hp && sTexts[i].attack == attack && sTexts[i].key == key) {
+        return;
+    }
+    sTextsOn = 1;
+    sTexts[i].on = 1;
+    sTexts[i].hp = hp;
+    sTexts[i].attack = attack;
+    sTexts[i].key = key;
+    portPm64VariantTexts(v, hp, attack, name, (int)sizeof(name), tattle, (int)sizeof(tattle));
+    portBattlexVariantTexts(v->baseKind, name, tattle);
+}
+
+void portEnemyVariantFrame(void) {
+    int i, k;
+    if (!sTextsOn || _battleWorkPointer == NULL) {
+        return;
+    }
+    for (i = 0; i < sArmedCount; i++) {
+        if (sArmed[i].pm64 <= 0 || !sTexts[i].on) {
+            continue;
+        }
+        for (k = 0; k < BATTLE_UNIT_MAX; k++) { /* (the first of its kind still there) */
+            const BattleUnit* unit = BattleGetUnitPtr(_battleWorkPointer, k);
+            if (unit != NULL && unit->alliance != 0 && portEnemyVariantOf(unit) == &sArmed[i]) {
+                textsSet(i, unit);
+                break;
+            }
+        }
+    }
 }
 
 int portEnemyVariantEntryHp(int kind, int hp) {
@@ -303,10 +374,10 @@ void portEnemyVariantSpawn(BattleUnit* unit) {
         unit->height = (s16)(unit->height * s);
     }
     sSpawnedCoins += v->coins;
-    /* (a variant with no texts of its own, a tint or a size alone, leaves the kind's own name and Tattle alone) */
-    if (v->name[0] != 0 || v->tattle[0] != 0) {
-        sTextsOn = 1;
-        portBattlexVariantTexts(v->baseKind, v->name, v->tattle);
+    /* (a variant with no texts of its own, a tint or a size alone, leaves the kind's own name and Tattle alone; a
+       Paper Mario 64 enemy's with both fields emptied has the ROM's) */
+    if (v->name[0] != 0 || v->tattle[0] != 0 || pm64OwnHp(v) > 0) {
+        textsSet(i, unit);
     }
 }
 
@@ -387,5 +458,7 @@ void portEnemyVariantBattleEnd(void) {
     }
     sArmedCount = 0;
     memset(sUnitVariant, 0, sizeof(sUnitVariant));
+    memset(sUnitMore, 0, sizeof(sUnitMore));
+    memset(sTexts, 0, sizeof(sTexts));
     sSpawnedCoins = 0;
 }

@@ -17,6 +17,7 @@
  * game of an online session (and a replay) plays the computer out the same. */
 #include "port/versus.h"
 #include "port/spm.h" /* portSpmPixlMoves */
+#include "port/pm64.h" /* PM64_BTL_KIND: a partner row's look */
 #include "port/members.h" /* portMemberMoves: a PM64 partner's own moves */
 #include "port/pm64_spirits.h" /* $TTYD_AUTO_PICK's spirit:N */
 #include "port/brothers.h"
@@ -37,6 +38,7 @@
 #include "battle/sac/sac_common.h"
 #include "data/item_data.h"
 #include "driver/msgdrv.h"
+#include "driver/npcdrv.h" /* NPC_BATTLE_NO_ESCAPE */
 #include "mario/mario_pouch.h"
 
 #include <demo/DEMOPad.h>
@@ -99,6 +101,12 @@ static unsigned sHitAllTried;
  * joined has been tried with nothing that hurts (portVersusCpuAutoPartnersSpent: a planned Run Away soon) */
 static unsigned sUsefulTried;
 static int sUsefulSpent;
+/* the hands (sPlanOnly): this turn's hits end the fight, so nobody is healed (finishNow) */
+static int sFinish;
+/* the hands: the partner list's rows (their kind, look and all) bestPartner has brought out this battle */
+#define ROWS_TRIED 40
+static int sRowsTried[ROWS_TRIED];
+static int sRowsTriedN;
 /* portVersusCpuCommandAuto (tests): what its hits really did. A boss's barrier while its summons are up (Grodus
  * and the Grodus X), an invulnerable phase, a body that only the hands' fall opens up: no table says so, but the
  * HP that didn't move after a hit does. A target hit for nothing twice running is worth next to nothing until a
@@ -111,6 +119,19 @@ static struct {
 } sMemory[AUTO_MEMORY];
 static BattleUnit* sLastTarget;
 static int sLastTargetHp;
+/* The hands (sPlanOnly): a move for Mario's own side (Shade, Veil, Rally Wink) and whether its status took, seen
+ * frame by frame while it plays (portVersusCpuAutoFrame). One that came to nothing twice running isn't picked again
+ * this battle: Screamy's Shade, its command missed every time, was given 16 of 19 turns (storyhands' 59 with
+ * Luigi's partners). */
+#define ALLY_MEMORY 8
+static struct {
+    const BattleWeapon* weapon;
+    int fails;
+} sAllyMemory[ALLY_MEMORY];
+static const BattleWeapon* sAllyMove; /* the one just picked (NULL: none waits for its verdict) */
+static BattleUnit* sAllyTarget;
+static unsigned sAllyBefore; /* the statuses its target had (allyStatuses) */
+static int sAllyTook;
 /* tests (sAnyFoe): the best option's score at the last choice, and how many commands running nothing Mario's side
  * had hurt any foe (every option 1 or less: items and other partners weighed too). A team only explosions or a
  * Star Power hurt (two Bald Clefts, Defence 2, against a Jump and a Headbonk of 1 each): portVersusCpuAutoHarmless */
@@ -194,6 +215,7 @@ typedef struct Option {
     int duo;                  /* tests ($TTYD_AUTO_DUO): a duo move's row (duo_pc.c), picked whenever usable */
     int hurts;                /* tests (sAnyFoe): some target of the other side takes damage from it */
     int unaffordable;         /* its FP (or SP) not there now, nothing else against it (judge) */
+    int spiked;               /* the hands: all it would do is land on spikes (judge) */
 } Option;
 
 #define MAX_OPTIONS 64 /* every jump, hammer, Star Power and item Mario can have (51) */
@@ -249,6 +271,18 @@ static const BattleUnit* sListing;
 static int ruleBans(int type) {
     const BattleWork* wp = _battleWorkPointer;
     const int mario = sListing != NULL && sListing->currentKind == UNIT_MARIO;
+    if (sPlanOnly && wp != NULL && sListing != NULL && sListing == BattleGetUnitPtr(_battleWorkPointer, wp->activeUnitId)) {
+        /* (the hands: a command the ring shows shut, as Bowser's bite does: they pressed A on Jump till they gave up) */
+        int i;
+        for (i = 0; i < 6 && i < wp->commandMenu.cursor[mario ? 0 : 1].count; i++) {
+            if (wp->commandMenu.act[i].name != NULL && wp->commandMenu.act[i].type == type) {
+                if (!wp->commandMenu.act[i].enabled) {
+                    return 1;
+                }
+                break;
+            }
+        }
+    }
     if (!sAnyFoe || wp == NULL || wp->fbatInfo == NULL || sListing == NULL || sListing->alliance != 0) {
         return 0;
     }
@@ -298,7 +332,8 @@ static void listItems(BattleUnit* unit) {
 }
 
 /* (tests) $TTYD_VERSUS_CPU_SAC=N: Star Power N whenever it can; in an auto battle too (TTYD_AUTO_BATTLE), and with
-   $TTYD_VERSUS_CPU_SAC_LUIGI=1 there on Brothers mode's Luigi's turns only (-1: none forced now) */
+   $TTYD_VERSUS_CPU_SAC_LUIGI=1 there on Brothers mode's Luigi's turns only (-1: none forced now);
+   $TTYD_VERSUS_CPU_SAC_PRESS: showstopperButtons */
 static int sacForced(void) {
     const char* force = getenv("TTYD_VERSUS_CPU_SAC");
     if (force == NULL) {
@@ -412,7 +447,7 @@ static void listOptions(BattleWork* wp, BattleUnit* unit) {
         }
         /* the Star Powers (the menu's Special list), some turns: the harder, the more often */
         if (sAnyFoe ? (wp->flags & BATTLE_FLAG_LECTURE_SPECIAL) != 0 || foeBehindBarrier(wp) == BARRIER_STAR_POWER ||
-                          sHealFirst > 0 ||
+                          sHealFirst > 0 || sPlanOnly ||
                           sacForced() >= 0
                     : (sacForced() >= 0 || chance(kSpecialPct[sSkill]))) {
             /* (tests: the Star Powers only in a lesson about them, where nothing else is allowed, or to break a
@@ -492,6 +527,38 @@ static int countered(BattleUnit* unit, BattleWeapon* weapon, BattleUnit* target,
     return !cw.noHazard;
 }
 
+/* the hands: a move that would only land on the target's spikes, the badge against them not worn */
+static int spikes(BattleUnit* unit, BattleWeapon* weapon, BattleUnit* target, BattleUnitPart* part) {
+    return part != NULL &&
+           (part->counterAttributes &
+            (COUNTER_ATTR_TOP_SPIKY | COUNTER_ATTR_PREEMPTIVE_FRONT_SPIKY | COUNTER_ATTR_FRONT_SPIKY)) &&
+           countered(unit, weapon, target, part);
+}
+
+/* the hands: how often an added partner's move hits its one target, its command done right (its script's own
+ * count; the power is one hit's). At one hit each, Swarm's five that pierce Defense were worth less than Shade */
+static int movesHits(const BattleUnit* unit, const BattleWeapon* weapon) {
+    static const struct {
+        const char* name;
+        int hits[3]; /* by rank */
+    } kHits[] = {
+        {"sl_sc_swarm", {4, 5, 5}},       {"sl_pa_hop", {2, 2, 3}},          {"pixl_dottie_pelt", {3, 4, 5}},
+        {"pixl_carrie_stomp", {2, 3, 4}}, {"pixl_dashell_bonk", {2, 2, 2}},  {"pixl_slim_slice", {2, 2, 2}},
+        {"pixl_thudley_stake", {3, 3, 3}},
+    };
+    int i, rank;
+    if (weapon->name == NULL || unit->currentKind == UNIT_MARIO || unit->alliance != 0) {
+        return 1;
+    }
+    for (i = 0; i < (int)(sizeof(kHits) / sizeof(kHits[0])); i++) {
+        if (strcmp(weapon->name, kHits[i].name) == 0) {
+            rank = pouchGetPtr()->partyData[BattleTransPartyId(unit->currentKind)].attackLevel;
+            return kHits[i].hits[rank < 0 ? 0 : rank > 2 ? 2 : rank];
+        }
+    }
+    return 1;
+}
+
 /* the damage the move would do to the target, its action command done right */
 static int damage(BattleWork* wp, BattleUnit* unit, BattleWeapon* weapon, BattleUnit* target, BattleUnitPart* part,
                   int type) {
@@ -536,6 +603,9 @@ static int damage(BattleWork* wp, BattleUnit* unit, BattleWeapon* weapon, Battle
     }
     if (sAnyFoe && sBoost > 1 && target->alliance == 1) {
         power = (power > 0 ? power : 1) * sBoost; /* (tests' god mode: every hit lands, multiplied) */
+    }
+    if (sPlanOnly) {
+        power *= movesHits(unit, weapon);
     }
     return type == 0 ? power * 2 : power; /* (most jumps land twice) */
 }
@@ -604,6 +674,9 @@ static int worth(const BattleUnit* target, int dmg) {
             v += 400; /* the win */
         }
     } else if (dmg >= target->currentHp) {
+        if (sPlanOnly && target->chargeStrength > 0) {
+            v += 40; /* (the hands: one that has charged up, before it lands) */
+        }
         v += sAnyFoe ? 10 : 60; /* (tests: little for a knock-out, or a boss's endless summons (Grodus X) outrank the boss) */
     }
     if (sAnyFoe && summonedAdd(target->currentKind) && bossUp()) {
@@ -621,6 +694,8 @@ static int worth(const BattleUnit* target, int dmg) {
 static int ownSide(const BattleUnit* unit, const BattleUnit* other) {
     return other->alliance == unit->alliance;
 }
+
+static int bigFight(const BattleWork* wp);
 
 /* HP missing, up to a heal's worth */
 static int missing(const BattleUnit* u, int most) {
@@ -831,6 +906,70 @@ static int allyStatusWorth(const BattleWeapon* w, BattleUnit* t, const BattleUni
     return v;
 }
 
+/* the good statuses a unit has now, a bit each */
+static unsigned allyStatuses(BattleUnit* t) {
+    static const StatusEffectType kGood[] = {STATUS_FAST,      STATUS_ATTACK_UP, STATUS_DEFENSE_UP,
+                                             STATUS_DODGY,     STATUS_INVISIBLE, STATUS_ELECTRIC,
+                                             STATUS_HP_REGEN,  STATUS_PAYBACK,   STATUS_HOLD_FAST};
+    unsigned bits = 0;
+    int i;
+    for (i = 0; i < (int)(sizeof(kGood) / sizeof(kGood[0])); i++) {
+        bits |= BtlUnit_CheckStatus(t, kGood[i]) ? 1u << i : 0;
+    }
+    return bits;
+}
+
+static int allyFails(const BattleWeapon* w) {
+    int i;
+    for (i = 0; i < ALLY_MEMORY; i++) {
+        if (sAllyMemory[i].weapon == w) {
+            return sAllyMemory[i].fails;
+        }
+    }
+    return 0;
+}
+
+/* the next command: what the last move for its own side came to */
+static void allyVerdict(void) {
+    int i, at = -1;
+    if (sAllyMove == NULL) {
+        return;
+    }
+    for (i = 0; i < ALLY_MEMORY; i++) {
+        if (sAllyMemory[i].weapon == sAllyMove) {
+            at = i;
+            break;
+        }
+        if (sAllyMemory[i].weapon == NULL && at < 0) {
+            at = i;
+        }
+    }
+    if (at >= 0) {
+        sAllyMemory[at].weapon = sAllyMove;
+        sAllyMemory[at].fails = sAllyTook ? 0 : sAllyMemory[at].fails + 1;
+        printf("[versus] the computer: %s %s\n", sAllyMove->name != NULL ? sAllyMove->name : "?",
+               sAllyTook                    ? "took"
+               : sAllyMemory[at].fails >= 2 ? "came to nothing again: not picked again this battle"
+                                            : "came to nothing");
+        fflush(stdout);
+    }
+    sAllyMove = NULL;
+}
+
+void portVersusCpuAutoFrame(void) {
+    const BattleWork* wp = _battleWorkPointer;
+    int i;
+    if (sAllyMove == NULL || sAllyTook || wp == NULL) {
+        return;
+    }
+    for (i = 0; i < BATTLE_UNIT_MAX; i++) {
+        if (wp->units[i] == sAllyTarget) {
+            sAllyTook = (allyStatuses(sAllyTarget) & ~sAllyBefore) != 0;
+            return;
+        }
+    }
+}
+
 /* --- Showstopper --- */
 
 /* its knock-out chance as the computer plays its buttons (each press right
@@ -846,6 +985,31 @@ static unsigned showstopperButtons(void) {
     s32 button, cur, round;
     if (!portShowstopperWants(&button, &cur, &round)) {
         return 0;
+    }
+    {
+        /* (tests) $TTYD_VERSUS_CPU_SAC_PRESS=N[,R]: every button pressed right, N frames after the last; with R, a
+           wrong one as round R's (1-5) second */
+        const char* every = getenv("TTYD_VERSUS_CPU_SAC_PRESS");
+        if (every != NULL) {
+            const char* miss = strchr(every, ',');
+            if (cur != sSacCur || round != sSacRound) {
+                sSacCur = cur;
+                sSacRound = round;
+                sSacWait = atoi(every);
+            }
+            if (sSacWait < 0 || --sSacWait > 0) {
+                return 0;
+            }
+            sSacWait = -1;
+            if (miss != NULL && atoi(miss + 1) == round + 1 && cur == 1) {
+                printf("[versus] the computer: Showstopper, round %d, a wrong button\n", (int)round + 1);
+                fflush(stdout);
+                return button == PAD_BUTTON_A ? PAD_BUTTON_B : PAD_BUTTON_A;
+            }
+            printf("[versus] the computer: Showstopper, round %d, button %d\n", (int)round + 1, (int)cur + 1);
+            fflush(stdout);
+            return (unsigned)button;
+        }
     }
     if (cur != sSacCur || round != sSacRound) {
         /* the next button: a moment to find it, and whether it is pressed right */
@@ -1259,6 +1423,9 @@ static void judgeSpecial(BattleWork* wp, BattleUnit* unit, Option* o, int n) {
         o->score = 1000 - o->special;
         return;
     }
+    if (sFinish) {
+        return;
+    }
     if (sAnyFoe && sHealFirst > 0 && foeBehindBarrier(wp) != BARRIER_STAR_POWER) {
         /* (tests, the hands' heal: Sweet Treat or Sweet Feast while Mario or the partner is that low, under any
            healing item's score (the bag first: its use is sure, the stars' game is played); nothing else) */
@@ -1267,6 +1434,33 @@ static void judgeSpecial(BattleWork* wp, BattleUnit* unit, Option* o, int n) {
              (party != NULL && party->currentHp > 0 && party->currentHp * 100 <= party->maxHp * sHealFirst))) {
             o->target = 0;
             o->score = 50000 - o->w.weapon->baseSpCost * 10;
+            if (sPlanOnly && o->special == 5 && missing(unit, 20) + missing(party, 20) >= 25) {
+                o->score = 50000; /* (the hands: Sweet Feast where Sweet Treat's few HP wouldn't last the turn) */
+            }
+        }
+        if (!sPlanOnly || o->score > 0) {
+            return;
+        }
+    }
+    if (sPlanOnly && kHit[o->special] > 0 && foeBehindBarrier(wp) == 0) {
+        /* (the hands: Earth Tremor, Art Attack or Supernova on a crowd or a boss, their games played by the computer's
+           stick as in a versus fight: eight Star Power unspent through Dark Bones and his four, storyhands_85c) */
+        if (!bigFight(wp)) {
+            return;
+        }
+        for (i = 0; i < n; i++) {
+            BattleUnitPart* part;
+            BattleUnit* t = targetUnit(wp, i, &part);
+            if (t != NULL && !ownSide(unit, t) && t->alliance == 1 && t->currentHp > 0 && part != NULL &&
+                !(part->attributes & (PART_ATTR_NO_HP_LOSS | PART_ATTR_IMMUNE_TO_DAMAGE_OR_STATUS)) &&
+                !(t->attributeFlags & UNIT_ATTR_HP_LOCKED)) {
+                v += worth(t, kHit[o->special]);
+            }
+        }
+        v -= o->w.weapon->baseSpCost * 18;
+        if (v > 0) {
+            o->target = 0;
+            o->score = v;
         }
         return;
     }
@@ -1352,6 +1546,7 @@ static void judge(BattleWork* wp, BattleUnit* unit, Option* o) {
     o->score = -1;
     o->hurts = 0;
     o->unaffordable = 0;
+    o->spiked = 0;
     if (weapon->attackEvtScript == NULL || (weapon->baseSpCost > 0 && o->type != 4)) {
         return;
     }
@@ -1422,7 +1617,9 @@ static void judge(BattleWork* wp, BattleUnit* unit, Option* o) {
             if (t == NULL || !ownSide(unit, t) || t->currentHp <= 0) {
                 continue;
             }
-            if (item->hp_restored > 0 && sAnyFoe && sHealFirst > 0) {
+            if (item->hp_restored > 0 && sPlanOnly && (sFinish || sHealFirst <= 0)) {
+                /* (the hands: the bag open for its attack items only, or the fight won this turn) */
+            } else if (item->hp_restored > 0 && sAnyFoe && sHealFirst > 0) {
                 /* (tests, the hands' heal: at or under its percent, before any attack) */
                 if (t->currentHp * 100 <= t->maxHp * sHealFirst) {
                     const int gain = t->maxHp - t->currentHp < item->hp_restored ? t->maxHp - t->currentHp : item->hp_restored;
@@ -1462,13 +1659,17 @@ static void judge(BattleWork* wp, BattleUnit* unit, Option* o) {
         if (ownSide(unit, t)) {
             /* a move for its own side (Rally Wink, Veil, a Power Punch, ...): its statuses */
             v = allyStatusWorth(weapon, t, part);
-            if (v <= 0) {
+            if (v <= 0 || (sPlanOnly && allyFails(weapon) >= 2)) {
                 continue;
             }
         } else {
             /* the damage, and the statuses it gives (alone: Sleepy Sheep, Tease, a Stopwatch, ...) */
             const int hit = worth(t, damage(wp, unit, weapon, t, part, o->type));
             v = hit + foeStatusWorth(weapon, t, part);
+            if (sPlanOnly && v <= 0 && spikes(unit, weapon, t, part)) {
+                o->spiked = 1; /* (the hands: a jump on spikes hurts only the jumper; never the least bad) */
+                continue;
+            }
             /* (a gust that can blow it away counts as a hit: else Mario swapped Flurrie out after one Gale Force,
              * "nothing of hers hurts", storyhands_46's Bristles) */
             o->hurts |= hit > 0 || (weapon->galeForceChance > 0 && v > 0);
@@ -1556,6 +1757,191 @@ static int extraChange(BattleWork* wp, BattleUnit* unit, Option* o) {
     return 0;
 }
 
+/* --- the hands' sense of a fight, as a player's --- */
+
+/* the most one command of unit's does to t, its options listed (listOptions), its FP cost in *cost */
+static int bestHit(BattleWork* wp, BattleUnit* unit, const BattleUnit* t, int* cost) {
+    int i, k, most = 0;
+    listOptions(wp, unit);
+    for (i = 0; i < sCount; i++) {
+        BattleWeapon* w = sOptions[i].w.weapon;
+        int n;
+        if (sOptions[i].type == 2 || sOptions[i].type == 4 || sOptions[i].type == 5 || w == NULL ||
+            w->hpDamageFn == NULL || w->attackEvtScript == NULL || w->baseSpCost > 0 || !BtlUnit_CheckWeaponCost(unit, w)) {
+            continue;
+        }
+        n = sample(wp, unit, w);
+        for (k = 0; k < n; k++) {
+            BattleUnitPart* part;
+            BattleUnit* at = targetUnit(wp, k, &part);
+            int d;
+            if (at != t) {
+                continue;
+            }
+            d = damage(wp, unit, w, at, part, sOptions[i].type);
+            if (w->itemId == ITEM_POWER_JUMP || w->itemId == ITEM_MULTIBOUNCE) {
+                d /= 2; /* (one stomp each: damage() counts a jump's two) */
+            }
+            if (d > most) {
+                most = d;
+                *cost = BtlUnit_GetWeaponCost(unit, w);
+            }
+        }
+    }
+    return most;
+}
+
+static int canAct(const BattleUnit* u) {
+    BattleUnit* v = (BattleUnit*)u;
+    return u != NULL && u->currentHp > 0 && !BtlUnit_CheckStatus(v, STATUS_SLEEP) && !BtlUnit_CheckStatus(v, STATUS_STOP) &&
+           !BtlUnit_CheckStatus(v, STATUS_FREEZE) && !BtlUnit_CheckStatus(v, STATUS_CONFUSE);
+}
+
+/* the one foe left that matters (a boss, his summons aside) falls to this command, or to Mario's and the partner's
+ * together: a player hits, however low their HP. Magnus at 6 HP, a Power Jump (5) and a Body Slam (1) from the end:
+ * the hands ate a Mushroom (5 HP) a turn against his 8 a turn till the bag was empty (storyhands_39_magnus) */
+static int finishNow(BattleWork* wp, BattleUnit* unit) {
+    BattleUnit* foe = NULL;
+    BattleUnit* party;
+    int i, mine, cost = 0, more = 0;
+    if (foeBehindBarrier(wp) != 0 || (wp->flags & (BATTLE_FLAG_LECTURE_SPECIAL | BATTLE_FLAG_LECTURE_MENU))) {
+        return 0;
+    }
+    for (i = 0; i < BATTLE_UNIT_MAX; i++) {
+        BattleUnit* u = wp->units[i];
+        if (u == NULL || u->alliance != 1 || u->currentHp <= 0 || summonedAdd(u->currentKind)) {
+            continue;
+        }
+        if (foe != NULL) {
+            return 0;
+        }
+        foe = u;
+    }
+    if (foe == NULL || foe->maxHp < 20) {
+        /* (a small foe, the last one: the turn to heal in safety. Six lone Bombshell Bills in a row, each struck down
+           at once, took Mario from 27 HP to none with eight Star Power unspent: pfull_story_85c_dark_bones_luigi) */
+        return 0;
+    }
+    mine = bestHit(wp, unit, foe, &cost);
+    party = unit->currentKind == UNIT_MARIO ? BattleGetPartnerPtr(wp, unit) : NULL;
+    if (mine > 0 && mine < foe->currentHp && canAct(party) && party->movesRemaining > 0) {
+        more = bestHit(wp, party, foe, &cost);
+    }
+    if (mine + more < foe->currentHp || mine <= 0) {
+        return 0;
+    }
+    printf("[versus] the computer: kind %d at %d HP falls this turn (%d%s): no healing now\n", (int)foe->currentKind,
+           (int)foe->currentHp, mine + more, more > 0 ? ", the partner's hit too" : "");
+    fflush(stdout);
+    return 1;
+}
+
+/* a partner row's member (port/members.h), 0 none: BattleCommandParty.kind's look and friend (port/pm64.h) */
+static int rowMember(int kind) {
+    const int host = BattleTransPartyId((BattleUnitType)PM64_BTL_KIND_OF(kind));
+    const int look = PM64_BTL_LOOK_OF(kind), friendId = PM64_BTL_LUIGI_OF(kind);
+    int k, nth = 0;
+    if (friendId != 0) {
+        return portMemberOfLuigi(friendId);
+    }
+    if (look == 0 || look == PM64_LOOK_TTYD) {
+        return host;
+    }
+    if (look <= PM64_LOOK_PIXL) {
+        return portMemberOfPm64(look);
+    }
+    for (k = 1; k <= PORT_SPM_PIXLS; k++) {
+        if (portMemberEngine(portMemberOfPixl(k)) == host && ++nth == look - PM64_LOOK_PIXL) {
+            return portMemberOfPixl(k);
+        }
+    }
+    return 0;
+}
+
+/* The partner a player with the linked games' ones along would bring in: of the menu's rows that can come out, the
+ * one whose best move does most to the foes standing, the healthier of two. The hands took each place's first row:
+ * Goombella at 10 HP and 1 a hit, with six of Luigi's at full HP further down (pfull_story_52_tree_trunk_luigi).
+ * 0: no such rows (a story party alone: the menu's order, as ever), or none that hurts. */
+static int bestPartner(BattleWork* wp, const BattleUnit* party) {
+    static BattleUnit sAs;
+    const BattleCommand* cmd = &wp->commandMenu;
+    const int count = cmd->cursor[10].count;
+    int i, k, m, best = 0, bestV = 0, linked = 0;
+    for (i = 0; i < count && i < (int)(sizeof(cmd->party) / sizeof(cmd->party[0])); i++) {
+        linked |= rowMember(cmd->party[i].kind) > PARTNER_MSMOWZ;
+    }
+    for (i = 0; linked && i < count && i < (int)(sizeof(cmd->party) / sizeof(cmd->party[0])); i++) {
+        const int kind = cmd->party[i].kind;
+        BattleWeapon* own[8];
+        int nOwn, v = 0, tried = 0;
+        m = rowMember(kind);
+        for (k = 0; k < sRowsTriedN; k++) {
+            tried |= sRowsTried[k] == kind;
+        }
+        if (tried || !cmd->party[i].enabled || cmd->party[i].hp <= 0 || m <= PARTNER_MSMOWZ) {
+            continue; /* (the seven's own moves aren't listed here: usefulPartner's order after these) */
+        }
+        sAs = *party;
+        sAs.currentKind = (BattleUnitType)PM64_BTL_KIND_OF(kind);
+        sAs.currentHp = cmd->party[i].hp;
+        nOwn = portMemberMoves(m, portMemberRank(m), own, NULL, 8);
+        for (k = 0; k < nOwn; k++) {
+            int t, sum = 0, most = 0, n;
+            if (own[k] == NULL || own[k]->hpDamageFn == NULL || !BtlUnit_CheckWeaponCost(&sAs, own[k])) {
+                continue;
+            }
+            n = sample(wp, (BattleUnit*)party, own[k]);
+            for (t = 0; t < n; t++) {
+                BattleUnitPart* part;
+                BattleUnit* foe = targetUnit(wp, t, &part);
+                int d;
+                if (foe == NULL || foe->alliance != 1 || foe->currentHp <= 0) {
+                    continue;
+                }
+                d = damage(wp, &sAs, own[k], foe, part, 6);
+                d = d > foe->currentHp ? foe->currentHp : d;
+                sum += d;
+                most = d > most ? d : most;
+            }
+            n = (own[k]->targetClassFlags & TARGET_CLASS_SINGLE) ? most : sum;
+            v = n > v ? n : v;
+        }
+        if (v > 0) {
+            v = v * 100 + cmd->party[i].hp;
+        }
+        if (v > bestV) {
+            bestV = v;
+            best = kind;
+        }
+    }
+    if (best != 0) {
+        if (sRowsTriedN < ROWS_TRIED) {
+            sRowsTried[sRowsTriedN++] = best;
+        }
+        printf("[versus] the computer: %s in, their best move %d damage\n", portMemberName(rowMember(best)), bestV / 100);
+        fflush(stdout);
+    }
+    return best;
+}
+
+/* foes enough for what a player saves up: three or more, or a fight there is no running from, with 20 HP between them */
+static int bigFight(const BattleWork* wp) {
+    int i, n = 0, hp = 0;
+    for (i = 0; i < BATTLE_UNIT_MAX; i++) {
+        const BattleUnit* u = wp->units[i];
+        if (u != NULL && u->alliance == 1 && u->currentHp > 0) {
+            n++;
+            hp += u->currentHp;
+        }
+    }
+    return hp >= 20 && (n >= 3 || (wp->fbatInfo != NULL && wp->fbatInfo->setup != NULL &&
+                                  (wp->fbatInfo->setup->battleFlags & NPC_BATTLE_NO_ESCAPE)));
+}
+
+int portVersusCpuAutoBigFight(const BattleWork* wp) {
+    return bigFight(wp);
+}
+
 /* Tactics: another partner when the one out is down */
 static int changePartner(BattleWork* wp, BattleUnit* unit, Option* o) {
     BattleUnit* party = BattleGetPartnerPtr(wp, unit);
@@ -1563,6 +1949,14 @@ static int changePartner(BattleWork* wp, BattleUnit* unit, Option* o) {
     int id;
     if (unit->currentKind != UNIT_MARIO || party == NULL || party->currentHp > 0) {
         return 0;
+    }
+    if (sPlanOnly && (id = bestPartner(wp, party)) != 0) {
+        memset(o, 0, sizeof(*o));
+        o->type = 5;
+        o->operation = 0;
+        o->partyKind = id;
+        o->score = 120;
+        return 1;
     }
     for (id = 1; id <= PARTNER_MSMOWZ; id++) {
         const BattleUnitType kind = BattleTransPartyIdToUnitKind(id);
@@ -1634,6 +2028,15 @@ static int usefulPartner(BattleWork* wp, BattleUnit* unit, Option* o) {
         if (BattleTransPartyIdToUnitKind(id) == party->currentKind) {
             cur = id;
         }
+    }
+    if (sPlanOnly && (id = bestPartner(wp, party)) != 0) {
+        memset(o, 0, sizeof(*o));
+        o->type = 5;
+        o->operation = 0;
+        o->partyKind = id;
+        o->score = 1;
+        sPartnerUseless = 0;
+        return 1;
     }
     sUsefulTried |= 1u << cur;
     for (k = 1; k < PARTNER_MSMOWZ; k++) {
@@ -1865,19 +2268,24 @@ static const char* pickName(const Option* o) {
  * before it judges anything: "item:ID" (the bag's item ID, on its first target), "special:N" (superActionTable's
  * Star Power N, when it is had and affordable), "spirit:N" (Star Spirit N's power, port/pm64_spirits.h), "starbeam"
  * (the Star Beam, or the Peach Beam once it has become that), "spring" (the Spring Jump, the Ultra Boots had), "run" (Tactics:
- * Run Away), "defend"; a pick that can't be made is passed over. Then the auto battler's own choices. */
+ * Run Away), "defend", "party:N" (partner N in), "move:T:K" (the Kth of a list: T 0 Jump, 1 Hammer, 6 the partner's own,
+ * $TTYD_AUTO_PARTY_PICK's, a list of its own for whichever partner is out); a pick that can't be made is passed over. Then the auto
+ * battler's own choices. */
 static int sForcedNext; /* the next of the list (portVersusCpuAutoReset: each battle from its first) */
+static int sForcedNextParty; /* the partner's ($TTYD_AUTO_PARTY_PICK, "move:T:K" only) */
 
 static int forcedPick(BattleWork* wp, BattleUnit* unit, Option* o) {
-    const char* list = getenv("TTYD_AUTO_PICK");
+    const int mario = unit->currentKind == UNIT_MARIO;
+    int* const next = mario ? &sForcedNext : &sForcedNextParty;
+    const char* list = getenv(mario ? "TTYD_AUTO_PICK" : "TTYD_AUTO_PARTY_PICK");
     const char* p = list;
     char want[32];
     size_t len;
     int k, i;
-    if (!sAnyFoe || list == NULL || unit->currentKind != UNIT_MARIO || unit->alliance != 0) {
+    if (!sAnyFoe || list == NULL || unit->alliance != 0) {
         return 0;
     }
-    for (k = 0; k < sForcedNext && p != NULL; k++) {
+    for (k = 0; k < *next && p != NULL; k++) {
         p = strchr(p, ',');
         p = p != NULL ? p + 1 : NULL;
     }
@@ -1886,11 +2294,42 @@ static int forcedPick(BattleWork* wp, BattleUnit* unit, Option* o) {
     }
     len = strchr(p, ',') != NULL ? (size_t)(strchr(p, ',') - p) : strlen(p);
     snprintf(want, sizeof(want), "%.*s", (int)(len < sizeof(want) ? len : sizeof(want) - 1), p);
-    sForcedNext++;
+    (*next)++;
     memset(o, 0, sizeof(*o));
     if (strcmp(want, "run") == 0 || strcmp(want, "defend") == 0) {
         o->type = 5;
         o->operation = want[0] == 'r' ? 3 : 6;
+        return 1;
+    }
+    if (strncmp(want, "party:", 6) == 0) {
+        o->type = 5; /* (Tactics: Change Partner, to this partner) */
+        o->operation = 0;
+        o->partyKind = BattleTransPartyIdToUnitKind(atoi(want + 6));
+        o->score = 120;
+        printf("[versus] the computer: %s, as asked\n", want);
+        fflush(stdout);
+        return 1;
+    }
+    if (strncmp(want, "move:", 5) == 0) {
+        /* (the Kth move of a menu's list: 0 Jump, 1 Hammer, 6 the partner's) */
+        const int type = atoi(want + 5), at = strchr(want + 5, ':') != NULL ? atoi(strchr(want + 5, ':') + 1) : 0;
+        int seen = 0;
+        listOptions(wp, unit);
+        for (i = 0; i < sCount; i++) {
+            if (sOptions[i].type == type && seen++ == at) {
+                break;
+            }
+        }
+        if (i >= sCount || sample(wp, unit, sOptions[i].w.weapon) <= 0) {
+            printf("[versus] the computer: no %s\n", want);
+            fflush(stdout);
+            return 0;
+        }
+        *o = sOptions[i];
+        o->target = 0;
+        printf("[versus] the computer: %s (%s), as asked\n", want,
+               o->w.weapon->name != NULL ? o->w.weapon->name : "?");
+        fflush(stdout);
         return 1;
     }
     sCount = 0;
@@ -2009,9 +2448,13 @@ int portVersusCpuCommand(BattleWork* wp, BattleUnit* unit) {
                BattleGetPartyPtr(wp) != NULL ? (int)BattleGetPartyPtr(wp)->unitId : -1);
         fflush(stdout);
     }
+    sFinish = sPlanOnly && sHealFirst > 0 && finishNow(wp, unit);
     listOptions(wp, unit);
     for (i = 0; i < sCount; i++) {
         judge(wp, unit, &sOptions[i]);
+        if (sPlanOnly && sOptions[i].type == 2 && sOptions[i].score == 1 && sCount > 1) {
+            sOptions[i].score = -1; /* (the hands: no item spent where it does nothing, a Fire Flower on Hyper Clefts) */
+        }
         if (getenv("TTYD_VERSUS_CPU_LOG") != NULL) {
             /* (every option the computer weighed, for a fight that never ends) */
             printf("[versus]   option %s (type %d): score %d\n", pickName(&sOptions[i]), sOptions[i].type,
@@ -2050,6 +2493,26 @@ int portVersusCpuCommand(BattleWork* wp, BattleUnit* unit) {
                     }
                 }
             }
+        }
+    }
+    if (sPlanOnly && unit->currentKind == UNIT_MARIO && unit->currentFp < unit->maxFp &&
+        (best < 0 || sOptions[best].score <= 1)) {
+        /* (the hands: nothing hurts but a move short of FP (a Spiny's last HP and no FP for a Power Smash): Sweet Treat
+           or Sweet Feast for the FP, when the Star Power is there, as a player would) */
+        int sweet = -1, short_ = 0;
+        for (i = 0; i < sCount; i++) {
+            const Option* o = &sOptions[i];
+            short_ |= o->unaffordable;
+            if (o->type == 4 && (o->special == 0 || o->special == 5) && o->w.weapon != NULL &&
+                pouchGetAP() >= o->w.weapon->baseSpCost * 100 &&
+                (sweet < 0 || o->w.weapon->baseSpCost < sOptions[sweet].w.weapon->baseSpCost)) {
+                sweet = i;
+            }
+        }
+        if (short_ && sweet >= 0) {
+            sOptions[sweet].target = 0;
+            sOptions[sweet].score = 40;
+            best = sweet;
         }
     }
     if (sAnyFoe && sNoItems && unit->alliance == 0 &&
@@ -2114,7 +2577,7 @@ int portVersusCpuCommand(BattleWork* wp, BattleUnit* unit) {
         /* (a Charge first: no hit now worth more) */
     } else if (best >= 0) {
         sPick = sOptions[best];
-    } else if (sAnyFoe && sCount > 0 && sOptions[0].w.weapon != NULL && sample(wp, unit, sOptions[0].w.weapon) > 0) {
+    } else if (sAnyFoe && sCount > 0 && !sOptions[0].spiked && sOptions[0].w.weapon != NULL && sample(wp, unit, sOptions[0].w.weapon) > 0) {
         sPick = sOptions[0]; /* (tests: nothing scores, a lesson's one move: the first move on the first target,
                               * rather than a Defend the menu may not even offer) */
         sPick.target = 0;
@@ -2137,6 +2600,18 @@ int portVersusCpuCommand(BattleWork* wp, BattleUnit* unit) {
     if (sPlanOnly) {
         sPlanPick = sPick; /* (the hands enter it: portVersusCpuPlanAuto) */
         sPlanned = 1;
+        sAllyMove = NULL;
+        if (sPick.type != 4 && sPick.type != 5 && sPick.w.weapon != NULL && sPick.w.weapon->hpDamageFn == NULL &&
+            sample(wp, unit, sPick.w.weapon) > sPick.target) {
+            BattleUnitPart* part;
+            BattleUnit* t = targetUnit(wp, sPick.target, &part);
+            if (t != NULL && ownSide(unit, t) && allyStatusWorth(sPick.w.weapon, t, part) > 0) {
+                sAllyMove = sPick.w.weapon;
+                sAllyTarget = t;
+                sAllyBefore = allyStatuses(t);
+                sAllyTook = 0;
+            }
+        }
         return 1;
     }
     decide(wp, unit, &sPick);
@@ -2182,7 +2657,7 @@ int portVersusCpuDefend(BattleWork* wp, BattleUnit* unit) {
 }
 
 void portVersusCpuAutoReset(void) {
-    sForcedNext = 0;
+    sForcedNext = sForcedNextParty = 0;
     memset(sMemory, 0, sizeof(sMemory));
     sLastTarget = NULL;
     sHarmless = 0;
@@ -2190,6 +2665,9 @@ void portVersusCpuAutoReset(void) {
     sHitAllTried = 0;
     sUsefulTried = 0;
     sUsefulSpent = 0;
+    sRowsTriedN = 0;
+    memset(sAllyMemory, 0, sizeof(sAllyMemory));
+    sAllyMove = NULL;
 }
 
 int portVersusCpuAutoHarmless(void) {
@@ -2214,6 +2692,9 @@ int portVersusCpuCommandAuto(BattleWork* wp, BattleUnit* unit, int items) {
                 sMemory[i].rest = 0;
             }
         }
+    }
+    if (sThink == 0) {
+        allyVerdict();
     }
     if (sLastTarget != NULL && sThink == 0) {
         /* what the last hit did (once per command: its first frame) */
@@ -2241,7 +2722,9 @@ int portVersusCpuCommandAuto(BattleWork* wp, BattleUnit* unit, int items) {
     }
     if (r && sPlanOnly) {
         /* (the hands' plan: its target from the plan, the menu not there yet) */
-        if (sPlanned && sPlanPick.type != 5 && sPlanPick.type != 13 && sPlanPick.w.weapon != NULL &&
+        /* (a pick known to do nothing, a jump on spikes or a hit its Defense stops, says nothing of the target: counted
+         * as misses, those set a Spike Top aside for good, and Power Smash, 3 a hit on it, was never picked again) */
+        if (sPlanned && sPlanPick.hurts && sPlanPick.type != 5 && sPlanPick.type != 13 && sPlanPick.w.weapon != NULL &&
             sample(wp, unit, sPlanPick.w.weapon) > 0) {
             BattleUnitPart* part;
             BattleUnit* u = targetUnit(wp, sPlanPick.target < sTargets.numTargets ? sPlanPick.target : 0, &part);
@@ -2265,11 +2748,32 @@ int portVersusCpuCommandAuto(BattleWork* wp, BattleUnit* unit, int items) {
     return r;
 }
 
+/* the hands: what the foes that have charged up (Hyper Clefts: 3 and 6 more) may do to Mario this turn, unguarded */
+static int chargedThreat(const BattleWork* wp) {
+    int i, sum = 0;
+    for (i = 0; i < BATTLE_UNIT_MAX; i++) {
+        const BattleUnit* u = wp->units[i];
+        if (u != NULL && u->alliance == 1 && u->chargeStrength > 0 && canAct(u)) {
+            sum += u->chargeStrength + 3;
+        }
+    }
+    return sum;
+}
+
 int portVersusCpuPlanAuto(BattleWork* wp, BattleUnit* unit, int items, PortVersusPlan* out) {
+    const BattleUnit* mario = BattleGetMarioPtr(wp);
+    const int kept = sHealFirst, threat = chargedThreat(wp);
     int r;
+    if (getenv("TTYD_HANDS_HEAL") != NULL && mario != NULL && threat >= mario->currentHp && mario->maxHp > threat) {
+        /* (two charged Hyper Clefts, 9 each, at 17 HP of 25 with two Super Shrooms in the bag: healed first, as a
+           player who saw them charge would; pfull_story_52_tree_trunk_luigi) */
+        sHealFirst = 99;
+        items = 1;
+    }
     sPlanOnly = 1;
     sPlanned = 0;
     r = portVersusCpuCommandAuto(wp, unit, items);
+    sHealFirst = kept;
     sPlanOnly = 0;
     if (!r || !sPlanned) {
         return 0;

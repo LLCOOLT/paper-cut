@@ -2,6 +2,7 @@
  * docs/ARCHIPELAGO.md). Written from the decomp and the TTYD apworld's public item table
  * (its ids and rom_ids are facts it publishes, MIT); nothing here comes from the TTYD AP mod. */
 #include "port/ap_native.h"
+#include "port/luigi_challenge.h"
 #include "port/troubles_more.h"
 #include "driver/seqdrv.h"
 #include "driver/swdrv.h"
@@ -25,12 +26,14 @@
 #include "port/item_wheel.h"
 #include "port/statesync.h" /* a co-op guest: the host's world, never written */
 #include "port/members.h"
+#include "port/rando_pool.h"
 #include "port/superluigi.h" /* Luigi's partners found on a Paper Cut slot (portPcApLuigiFrame) */
 #include "driver/msgdrv.h"   /* a partner's name (portApItemShown) */
 #include "icon_ids.h"        /* a partner's picture (portApItemShown) */
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 static int sOn;
@@ -68,6 +71,7 @@ int portApNativeOn(void) {
 }
 
 int portApConnected(void);   /* port/archipelago/ttyd_ap.h */
+int portApInFile(void);      /* the same */
 int portApSessionLive(void); /* (connected, or connecting again after a drop) */
 
 int portApSessionOn(void) {
@@ -110,7 +114,23 @@ static long long placeIn(uintptr_t from, uintptr_t to) {
     return lo < sWatchCount && sWatchAddr[lo] < (unsigned long long)to ? sWatchLoc[lo] : -1;
 }
 
+/* A second list a shop shows for a while with the same shelves (shop_books_pc.c): its words are the first one's */
+static const unsigned char *sAliasAt, *sAliasOf;
+static int sAliasBytes;
+
+void portApShelfAlias(const void* shown, const void* of, int bytes) {
+    sAliasAt = (const unsigned char*)shown;
+    sAliasOf = (const unsigned char*)of;
+    sAliasBytes = shown != NULL && of != NULL ? bytes : 0;
+}
+
+static const void* ownWord(const void* word) {
+    const uintptr_t at = (uintptr_t)word, from = (uintptr_t)sAliasAt;
+    return sAliasBytes > 0 && at >= from && at < from + (uintptr_t)sAliasBytes ? sAliasOf + (at - from) : word;
+}
+
 long long portApWordPlace(const void* word) {
+    word = ownWord(word);
     return word != NULL ? placeIn((uintptr_t)word, (uintptr_t)word + 1) : -1;
 }
 
@@ -245,6 +265,20 @@ void portApItemMade(struct ItemEntry* entry) {
     m->place = place;
 }
 
+void portApItemMadeBy(struct ItemEntry* entry, int gswf) {
+    const long long place = sOn && entry != NULL && gswf >= 0 && sByFlag != NULL ? sByFlag(gswf) : -1;
+    int i;
+    if (place < 0) {
+        return;
+    }
+    for (i = 0; i < MADE; i++) {
+        if (sMade[i].entry == entry) {
+            sMade[i].place = place;
+            return;
+        }
+    }
+}
+
 void portApItemPickup(struct ItemEntry* entry) {
     sPickingUp = entry;
 }
@@ -274,7 +308,7 @@ static Once sOnce[ONCE];
 static int sOnceCount;
 static char sOnceArea[16];
 
-void portApOnceAdd(const char* area, const void* word, int gswf, int item, int before) {
+static void onceAdd(const char* area, const void* word, int gswf, int item, int before, int keep) {
     int i;
     if (area == NULL || word == NULL) {
         return;
@@ -289,7 +323,7 @@ void portApOnceAdd(const char* area, const void* word, int gswf, int item, int b
     if (i < sOnceCount) {
         /* a second writer over the first (Aurora: ttyd_ap.cpp's place, then the open world's): the word's
            own item is still the first one's before; back to it, the place is the game's own again */
-        if (item == sOnce[i].before) {
+        if (item == sOnce[i].before && !keep) {
             sOnce[i] = sOnce[--sOnceCount];
             return;
         }
@@ -305,6 +339,10 @@ void portApOnceAdd(const char* area, const void* word, int gswf, int item, int b
     sOnce[i].gswf = gswf;
     sOnce[i].item = item;
     sOnce[i].before = before;
+}
+
+void portApOnceAdd(const char* area, const void* word, int gswf, int item, int before) {
+    onceAdd(area, word, gswf, item, before, 0);
 }
 
 int portApOnceItem(const void* word, int item, int handed, int* collectFlag) {
@@ -329,9 +367,118 @@ int portApOnceItem(const void* word, int item, int handed, int* collectFlag) {
 
 int portApOnceSoldOut(const void* word, int item) {
     int i;
+    word = ownWord(word);
     for (i = 0; i < sOnceCount; i++) {
         if (sOnce[i].word == word && sOnce[i].item == item) {
             return swGet(sOnce[i].gswf) ? 1 : 0;
+        }
+    }
+    return 0;
+}
+
+/* evt_shop.c: this word's one-off item was bought: its place found (with an Archipelago session the client's side
+   marks it as the item is given) */
+void portApOnceBought(const void* word, int item) {
+    int i;
+    word = ownWord(word);
+    for (i = 0; !sOn && i < sOnceCount; i++) {
+        if (sOnce[i].word == word && sOnce[i].item == item) {
+            swSet(sOnce[i].gswf);
+            printf("[shop] the seed's item %d bought: GSWF %d\n", item, sOnce[i].gswf);
+            fflush(stdout);
+        }
+    }
+}
+
+int portApOnceIs(const void* word, int item) {
+    int i;
+    word = ownWord(word);
+    for (i = 0; i < sOnceCount; i++) {
+        if (sOnce[i].word == word && sOnce[i].item == item) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* --- shelves the story reads (port/include/port/ap_native.h, portApShelfAdd) --- */
+#define SHELVES 32 /* (a shop's six for each shop of an area: the randomizer's shop finds) */
+typedef struct Shelf {
+    const void* word;
+    int own, ownPrice;
+} Shelf;
+static Shelf sShelves[SHELVES];
+static int sShelfCount;
+static char sShelfArea[16];
+
+void portApShelfAdd(const char* area, const void* word, int own, int ownPrice) {
+    int i;
+    if (area == NULL) {
+        return;
+    }
+    if (strncmp(sShelfArea, area, sizeof(sShelfArea)) != 0) {
+        sShelfCount = 0; /* (another area's words; ttyd_ap.cpp's place calls with no word for every area it links) */
+        snprintf(sShelfArea, sizeof(sShelfArea), "%s", area);
+    }
+    if (word == NULL) {
+        return;
+    }
+    for (i = 0; i < sShelfCount; i++) {
+        if (sShelves[i].word == word) {
+            return; /* (the first listing: the disc's own item, not one written since) */
+        }
+    }
+    if (sShelfCount == SHELVES) {
+        return;
+    }
+    sShelves[sShelfCount].word = word;
+    sShelves[sShelfCount].own = own;
+    sShelves[sShelfCount].ownPrice = ownPrice;
+    sShelfCount++;
+    printf("[ap] story shelf in %s: its own item %d (%d coins)\n", area, own, ownPrice);
+    fflush(stdout);
+}
+
+void portApShelfFind(const char* area, void* shelf, int flag, int rom, int price, int stock) {
+    s32* word = (s32*)shelf;
+    int own = (int)word[0], ownPrice = (int)word[1];
+    if (stock > 0) {
+        own = stock;
+        ownPrice = (int)itemDataTable[stock].buy_price;
+    }
+    {
+        /* (listed though the seed drew the shelf's own item for it: its place is found when that is bought) */
+        portApShelfAdd(area, word, own, ownPrice);
+        onceAdd(area, word, flag, rom, own, 1);
+        /* (the first listing of a word wins, so a second writer's own stock never becomes the shelf's: the word as
+           the disc has it is read above only the first time) */
+    }
+    word[0] = rom;
+    word[1] = price;
+}
+
+void portApAreaListsReset(const char* area) {
+    portApShelfAlias(NULL, NULL, 0); /* (its memory may be another area's now) */
+    if (area != NULL && strncmp(sOnceArea, area, sizeof(sOnceArea)) == 0) {
+        sOnceCount = 0;
+    }
+    if (area != NULL && strncmp(sShelfArea, area, sizeof(sShelfArea)) == 0) {
+        sShelfCount = 0;
+    }
+}
+
+int portApShelfOwn(const void* word, int* own, int* ownPrice) {
+    int i;
+    word = ownWord(word);
+    for (i = 0; word != NULL && i < sShelfCount; i++) {
+        if (sShelves[i].word == word) {
+            if (own != NULL) {
+                *own = sShelves[i].own;
+            }
+            if (ownPrice != NULL) {
+                *ownPrice = sShelves[i].ownPrice;
+            }
+            return 1;
         }
     }
     return 0;
@@ -373,8 +520,7 @@ int portApNativeRemoteIcon(unsigned int iconId) {
 }
 
 static int inFile(void) {
-    const int seq = seqGetSeq();
-    return seq == SEQ_GAME || seq == SEQ_BATTLE;
+    return portApInFile();
 }
 
 /* the apworld's partner items (rom_id) to the partners */
@@ -422,12 +568,18 @@ static int give(int item) {
 /* the item the game really gives for an apworld id: the progressive boots and hammer are the next ones
    (what its get-item box and notices must show); any other id as it is */
 static int progressive(int item) {
-    PouchData* pouch = pouchGetPtr();
-    if (item == ITEM_BOOTS && pouch->jumpLevel >= 1) {
-        return pouch->jumpLevel >= 2 ? ITEM_ULTRA_BOOTS : ITEM_SUPER_BOOTS;
+    /* (by the boots and hammers held, not the pouch's levels beside them: those are only what the last give left) */
+    if (item == ITEM_BOOTS) {
+        const int lv = pouchGetJumpLv();
+        if (lv >= 1) {
+            return lv >= 2 ? ITEM_ULTRA_BOOTS : ITEM_SUPER_BOOTS;
+        }
     }
-    if (item == ITEM_HAMMER && pouch->hammerLevel >= 1) {
-        return pouch->hammerLevel >= 2 ? ITEM_ULTRA_HAMMER : ITEM_SUPER_HAMMER;
+    if (item == ITEM_HAMMER) {
+        const int lv = pouchGetHammerLv();
+        if (lv >= 1) {
+            return lv >= 2 ? ITEM_ULTRA_HAMMER : ITEM_SUPER_HAMMER;
+        }
     }
     return item;
 }
@@ -595,7 +747,7 @@ static const int kDazzleCounts[15] = {1, 3, 6, 10, 14, 18, 23, 29, 35, 42, 50, 6
 int portApDazzleNext(int* item, int* price, long long* place) {
     int n, it;
     long long p;
-    if (!sOn || gp == NULL) {
+    if (gp == NULL) {
         return 0;
     }
     n = swByteGet(DAZZLE_GIVEN_GSW);
@@ -603,8 +755,8 @@ int portApDazzleNext(int* item, int* price, long long* place) {
         return 0;
     }
     p = portApNativePlaceOf(PORT_AP_PLACE_DAZZLE, n);
-    it = portApNativePlaceItem(p);
-    if (p < 0 || it <= 0) {
+    it = sOn ? portApNativePlaceItem(p) : portRandoPoolDazzle(n); /* (the built-in randomizer's Pit and Dazzle) */
+    if ((sOn && p < 0) || it <= 0) {
         return 0;
     }
     if (item != NULL) {
@@ -924,6 +1076,7 @@ int portApNativeStartFile(int hp, int fp, int bp, int level, int coins) {
     if (pouch->level != 1) {
         return 0; /* (a file played before the session: as it is) */
     }
+    portLuigiChallengeLiftBp(); /* (Luigi's challenge raises the seed's BP again after) */
     if (hp > 0) {
         pouch->baseMaxHP = (s16)hp;
         pouch->maximumHP = (s16)hp;
@@ -1046,9 +1199,18 @@ void portPcApUnlock(int kind, int index) {
     }
 }
 
+int portPcApGated(int kind) {
+    return portPcApFile() && swGet(pcapGatedFlag(kind)) ? 1 : 0;
+}
+
+int portPcApUnlocked(int kind, int index) {
+    const int flag = pcapRowFlag(kind, index);
+    return gp != NULL && flag >= 0 && swGet(flag) ? 1 : 0;
+}
+
 int portPcApLocked(int kind, int index) {
     const int flag = pcapRowFlag(kind, index);
-    if (flag < 0 || !portPcApFile() || !swGet(pcapGatedFlag(kind))) {
+    if (flag < 0 || portRandoPoolIdle() || !portPcApFile() || !swGet(pcapGatedFlag(kind))) {
         return 0;
     }
     return swGet(flag) ? 0 : 1;
@@ -1188,6 +1350,85 @@ int portPcApBind(unsigned key) {
     return 1;
 }
 
+int portPcApTie(unsigned key) {
+    unsigned bound;
+    int no = 0;
+    if (gp == NULL) {
+        return PORT_PCAP_OTHER;
+    }
+    if (portPcApFile()) {
+        bound = gswU32(PORT_GSW_PCAP_SLOT_FIRST);
+        if (bound == (key != 0 ? key : 1)) {
+            return PORT_PCAP_OURS;
+        }
+        return bound == 0 && swGet(PCAP_FLAG_OLD_UNBOUND) ? PORT_PCAP_ASK : PORT_PCAP_OTHER;
+    }
+    if (ttydApFile() || portOpenApFile() || (portApFileSlot(&no) != 0 && !no)) {
+        return PORT_PCAP_OTHER; /* (a TTYD slot's) */
+    }
+    bound = gswU32(PORT_GSW_PCAP_SLOT_FIRST);
+    if (bound != 0) { /* (bound just now, by a new file or the player's yes: its first frame marks it) */
+        return bound == (key != 0 ? key : 1) ? PORT_PCAP_OURS : PORT_PCAP_OTHER;
+    }
+    return PORT_PCAP_ASK;
+}
+
+/* --- the slot a file plays (port/include/port/ap_native.h) --- */
+_Static_assert(PORT_GSWF_AP_SLOT_LAST - PORT_GSWF_AP_SLOT_FIRST == 32, "AP_SLOT: port/include/port/save_words.h");
+
+unsigned portApFileSlot(int* no) {
+    unsigned key = 0;
+    int i;
+    if (gp == NULL) {
+        return 0;
+    }
+    for (i = 0; i < 32; i++) {
+        if (swGet(PORT_GSWF_AP_SLOT_FIRST + i)) {
+            key |= 1u << i;
+        }
+    }
+    if (no != NULL) {
+        *no = key != 0 && swGet(PORT_GSWF_AP_SLOT_LAST) ? 1 : 0;
+    }
+    return key;
+}
+
+void portApFileSlotSet(unsigned key, int no) {
+    int i;
+    if (gp == NULL) {
+        return;
+    }
+    for (i = 0; i <= 32; i++) {
+        if (i < 32 ? (key >> i) & 1u : key != 0 && no) {
+            swSet(PORT_GSWF_AP_SLOT_FIRST + i);
+        } else {
+            swClear(PORT_GSWF_AP_SLOT_FIRST + i);
+        }
+    }
+}
+
+int portApFilePlayed(void) {
+    return gp != NULL && ttydApFile() ? 1 : 0;
+}
+
+static unsigned sFileSerial = 1;
+static int sFileLoaded; /* a save was loaded in this run (never a scripted run's own start again) */
+
+void portApFileChanged(int loaded) {
+    sFileSerial++;
+    if (loaded) {
+        sFileLoaded = 1;
+    }
+}
+
+unsigned portApFileSerial(void) {
+    return sFileSerial;
+}
+
+int portApFileScripted(void) {
+    return !sFileLoaded && getenv("TTYD_MAP") != NULL && getenv("TTYD_AP_ASK") == NULL;
+}
+
 int portPcApOtherSlots(void) {
     return portPcApFile() && (gswU32(PORT_GSW_PCAP_SLOT_FIRST) != 0 || swGet(PCAP_FLAG_OLD_UNBOUND)) ? 1 : 0;
 }
@@ -1212,7 +1453,7 @@ void portPcApLuigiFrame(void) {
         return;
     }
     for (f = 1; f < PORT_SL_FRIENDS; f++) {
-        if (!portPcApLocked(PORT_PCAP_LUIGI, f) && portLuigiCanJoin(f)) {
+        if (!portPcApLocked(PORT_PCAP_LUIGI, f) && !portRandoPoolLuigiWaits(f) && portLuigiCanJoin(f)) {
             printf("[luigi] archipelago: %s was found: he joins\n", portSlFriendName(f));
             fflush(stdout);
             portLuigiJoin(f, "ap");
@@ -1293,6 +1534,7 @@ void portApNativeCosts(unsigned seed, int badgeBp, int badgeFp, int partnerFp, i
     unsigned char skip[BADGE_COUNT];
     int i;
     if (!sCostsSaved) {
+        portLuigiChallengeLiftCosts();
         for (i = 0; i < BADGE_COUNT; i++) {
             const ItemData* d = &itemDataTable[BADGE_MIN + i];
             sBadgeBp[i] = d->bp_cost;
@@ -1306,6 +1548,7 @@ void portApNativeCosts(unsigned seed, int badgeBp, int badgeFp, int partnerFp, i
     if (key == sCostsKey) {
         return;
     }
+    portLuigiChallengeLiftCosts();
     sCostsKey = key;
     sPartnerMode = partnerFp;
     sBadgeFpMode = badgeFp;
@@ -1334,6 +1577,7 @@ void portApNativeCostsOff(void) {
     if (!sCostsSaved || sCostsKey < 0) {
         return;
     }
+    portLuigiChallengeLiftCosts();
     for (i = 0; i < BADGE_COUNT; i++) {
         itemDataTable[BADGE_MIN + i].bp_cost = sBadgeBp[i];
     }
@@ -1405,7 +1649,7 @@ void portApNativePanelsFrame(void) {
         return;
     }
     frame++;
-    canFlip = pouchGetPtr()->jumpLevel >= 2;
+    canFlip = pouchGetJumpLv() >= 2; /* (as the panel itself asks: evt_mobj.c, the boots held) */
     for (i = 0; i < wp->count; i++) {
         const MapObjectEntry* m = &wp->entries[i];
         if (!(m->flags & MOBJ_FLAG_USED) || strcmp(m->animName, "MOBJ_KururinFloor") != 0 || m->flagVar == 0 ||

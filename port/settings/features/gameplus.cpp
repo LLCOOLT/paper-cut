@@ -291,9 +291,9 @@ struct Register {
                           kPlay, "gameover_retry", "game over retry continue save state death");
     portSettingsAddToggle(kTab, "Remake balance",
                           "The remake's battle numbers: Star Power fills as it does there (more from the crowd; less "
-                          "from commands, Danger and BINGO), Power Bounce's timing narrows twice as fast, First Attack "
-                          "costs 0 BP, and Hammer Throw always does 2 damage, through defense.",
-                          kPlay, "remake_balance", "remake balance star power power bounce first attack hammer throw");
+                          "from commands, Danger and BINGO), First Attack costs 0 BP, and Hammer Throw goes through "
+                          "defense, equally strong with every hammer.",
+                          kPlay, "remake_balance", "remake balance star power first attack hammer throw");
     portSettingsAddToggle(kTab, "Pit of 100 Trials extras",
                           "Coins for each floor cleared (1 more per 10 floors down), and the Mover on every floor "
                           "once floor 50 has been cleared. The Mover from the next floor.",
@@ -350,12 +350,15 @@ struct Register {
     portPauseAddForm(&kTravelForm);
     portPauseAddForm(&kJournalForm);
 
+    // (Legend, 4: port/include/port/legend_mode.h)
     static const char* const kDifficulty[] = {"Original", "Easy (enemy HP 75 %, attacks 50 %)",
-                                              "Hard (enemy HP 150 %, attacks 150 %)", "Custom"};
+                                              "Hard (enemy HP 150 %, attacks 150 %)", "Custom",
+                                              "Legend (enemy HP 300 %, attacks 300 %)"};
     portSettingsAddChoice("Gameplay", "Difficulty",
-                          "How much HP enemies have and how hard they hit. Custom uses the two sliders below. HP "
-                          "changes from the next battle.", kPlay,
-                          "difficulty", kDifficulty, 4, "difficulty easy hard enemy hp attack damage");
+                          "How much HP enemies have and how hard they hit. Custom uses the two sliders below. "
+                          "Legend adds Master Quest moves, weaker Guards, 3 items a battle, no running from "
+                          "bosses and no retry. HP changes from the next battle.", kPlay,
+                          "difficulty", kDifficulty, 5, "difficulty easy hard legend enemy hp attack damage");
     portSettingsAddSlider("Gameplay", "Enemy HP (custom)", "Enemy HP when Difficulty is Custom; 100 is the original.",
                           kPlay, "difficulty_enemy_hp", 25, 300, "%d %%", "difficulty enemy hp custom");
     portSettingsAddSlider("Gameplay", "Enemy attack (custom)",

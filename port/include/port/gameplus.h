@@ -40,6 +40,8 @@ extern int gPortQuickSwapTouch;
  * screen's partner tap (companion.h), in the controller's input, so online
  * and replays carry it. */
 extern int gPortPartnerWheelOwns, gPortPartnerWheelOpen;
+/* the remake's ring let go and still on its way out: the music stays low until it is gone (remake_snd_env_pc.c) */
+extern int gPortPartnerWheelShutting;
 /* The port (0-3) of the player holding the wheel: their stick points it. */
 extern int gPortPartnerWheelPort;
 /* DEMOPad.c, this game's pads before online's exchange: the stick of the
@@ -113,15 +115,12 @@ void portChallengeOverride(const char* key, int value);
  * game's data tables apply or undo their change. */
 void portGameplusFrame(void);
 
-/* --- Remake balance ("remake_balance"): Star Power by source, Power Bounce's
- * window narrowing twice as fast, First Attack at 0 BP, Hammer Throw 2
- * piercing damage (data, set by portGameplusFrame) --- */
+/* --- Remake balance ("remake_balance"): Star Power by source, First Attack at 0 BP,
+ * Hammer Throw through defense, the same with every hammer (data, set by portGameplusFrame) --- */
 /* battle_audience.c BattleAudience_ApRecoveryBuild: the crowd's root, the
  * command and Stylish bonuses, Mario's and the partner's Danger/Peril
  * multipliers and the BINGO boost's, changed in place (TRUE when on). */
 int portStarPowerRemake(float* root, float* a, float* b, float* mm, float* pm, float* bingo);
-/* ac_timing_a.c: the bounce count a narrowing timed-A window is judged at. */
-int portPowerBounceCount(int count);
 /* battle_ac.c: TRUE when the unit's attack commands are done for it (the Auto Command badge, the automatic
  * assist, a versus computer). battle_mario.c mario_get_renzoku_count_max then stops Power Bounce and
  * Multibonk at PORT_AUTO_BOUNCE_CAP (a boss's own cap), as nothing else would end them (#89). */
@@ -338,6 +337,7 @@ void portGameplus2Declare(void);
 /* seq_load.c (through portNewGamePlus), a new file just set up: what was
  * kept for the file in that slot before (the tracks heard) starts over. */
 void portGameplus2NewFile(void);
+void portGameplus2FileLoaded(void); /* a file loaded: its slot's kept things read again */
 
 /* --- Badge loadouts ("badge_loadouts"; the settings page's list). Kept beside
  * the save, not in it (gameplus_<version>_file<N>.txt in the user folder). --- */
@@ -455,6 +455,9 @@ const char* portBgmName(int id);
 /* pmario_sound.c: the disc stream a track plays ("sound/stream/stg_nok1_32k", no ".stm"; "" none). Some tracks are
    the same stream under two names (the BGM_M_ copies of the places' tracks, a jingle shared by two moments). */
 const char* portBgmStream(int id);
+/* remake_music_pc.c: 1 if track id has a name and its stream is on the disc. A few of the table's names have no stream
+   on any release's disc and play nothing: no list, shuffle or pick offers them. */
+int portBgmOnDisc(int id);
 /* A track was heard on the file being played (while the setting was on). */
 int portJukeboxKnown(int id);
 /* Plays track id on the field channel (-1: the map's own music again). */

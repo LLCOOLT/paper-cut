@@ -8,6 +8,7 @@
  * when this came (a player from before) is marked asked at once: the question is for new players. Never while a mode
  * runs, online or in a replay; not in tests ($TTYD_FAST, $TTYD_MAP) unless $TTYD_CHECKIN=<frames> asks for it after
  * that many frames of play. "[checkin] ..." lines in the log. */
+#include "port/file_in_play.h"
 #include "port/ask_card.h"
 #include "port/mode_leave.h"
 #include "port/practice.h"
@@ -198,7 +199,7 @@ void portCheckinFrame(void) {
         /* (as the feature notices: tests that warp to a map, or run fast, see none unless they ask) */
         sTestRule = test == NULL && (getenv("TTYD_MAP") != NULL || getenv("TTYD_FAST") != NULL);
     }
-    if (gp == NULL || seqGetSeq() != SEQ_GAME || portStateSyncOn() || portReplayActive() || sTestRule) {
+    if (!portFileInPlay() || seqGetSeq() != SEQ_GAME || portStateSyncOn() || portReplayActive() || sTestRule) {
         return;
     }
     if (!sLoaded) {

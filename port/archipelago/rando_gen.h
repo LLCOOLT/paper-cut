@@ -95,7 +95,7 @@ struct Options {
   // write (pcFixedPlace) out of the shuffle, so every disc draws the same.
   // The same seed gives other placements in each.
   int pcLogic = kPcLogicVersion;
-  static constexpr int kPcLogicVersion = 2;
+  static constexpr int kPcLogicVersion = 3;
   // How strict the logic is (the open worlds; the vanilla story needs none):
   // glitchless, glitchless plus the chosen tricks (Paper Cut's open world:
   // pc_world.h's pcTricks), or none at all (items anywhere: a seed may not be
@@ -106,6 +106,10 @@ struct Options {
   // and the entrances shuffled (Entrance bits).
   unsigned extra = 0;
   unsigned entrances = 0;
+  // More finds (Find bits; rando_pool.h): things of Paper Cut's and the linked games' found as items, and more
+  // places to find things at. 0: every seed as before them. The TTYD AP mod's open world has none of them.
+  unsigned finds = 0;
+  unsigned designs = 0; // kFindDesigns: the badge maker's slots that hold a design (a bit each, 8)
   // Plan your own (port/settings/features/rando_plan.cpp): places given their item by the player, the rest
   // shuffled around them by the same logic, which checks the game can still be finished. Archipelago location
   // ids and item ids. Empty: the plan the seed names, if it names one (planOf).
@@ -144,6 +148,19 @@ enum Extra : unsigned {
   kExtraPm64 = 8u,     // the eight Paper Mario 64 partners take the places of eight filler items (not in Paper Cut's open world)
   kExtraMoves = 16u,   // the partners' fourteen rank-up moves wait at fourteen filler items' places (moveItems)
 };
+enum Find : unsigned {
+  kFindStars = 1u,       // Paper Cut's open world: the seven Crystal Stars wait anywhere, their places hold anything
+  kFindBadges = 2u,      // Paper Cut's badge set and the badges cut from the game
+  kFindDesigns = 4u,     // the player's own badge designs (Options::designs)
+  kFindPm64Badges = 8u,  // Paper Mario 64's badges (the game linked)
+  kFindShops = 16u,      // the shops' shelves are places too: each sells its find once, then its own stock
+  kFindPit = 32u,        // the Pit of 100 Trials' ten rewards and Dazzle's fifteen are places too
+  kFindPm64 = 64u,       // partners as items: Paper Mario 64's eight,
+  kFindPixls = 128u,     // Super Paper Mario's thirteen Pixls,
+  kFindLuigi = 256u,     // Luigi's six,
+  kFindKersti = 512u,    // and Kersti
+  kFindAll = 1023u,
+};
 enum Entrance : unsigned {
   kEntranceGates = 1u,      // the chapters' pipes in the sewers lead to other chapters
   kEntranceRooms = 2u,      // room doors swap within their area (pc_doors.h's pcRoomDoors)
@@ -181,6 +198,9 @@ struct Result {
   // kExtraMoves: where each partner's rank-up move waits: the kTtydApLocations index of its place (whose placement
   // still holds its own filler item) and the move (moveIndex)
   std::vector<std::pair<int, int>> moves;
+  // kFindShops with kExtraShops: each shelf's stock once its find is sold (kTtydApLocations index, item)
+  std::vector<std::pair<int, int64_t>> stock;
+  int finds = 0, findsLeft = 0; // Options::finds: the things placed, and the ones no place was left for
 };
 
 // Partner moves as items (kExtraMoves): the fourteen moves a partner gets at Super and Ultra rank, numbered
@@ -202,6 +222,25 @@ Result generate(const Options& options);
 // kTtydApLocations id.
 bool storyShelf(int64_t location);
 
+// A find's name for the logs and spoilers, by its game item id (the port's own names; none: a plain "Paper Cut
+// badge 3"). Set once at start.
+void setFindNames(const char* (*name)(int gameItem));
+// The game item id of a find (Options::finds), or 0 when this item isn't one
+int findGameItem(int64_t item);
+// A find that is a partner: its kind (a Find bit) and number there (from 1), or 0
+unsigned findPartnerKind(int64_t item, int* index);
+// For the checkers: a place an option (a Find bit) adds, and whether a thing the logic needs may wait there
+struct FindPlace {
+  int64_t location;
+  unsigned option;
+  bool needed;
+};
+std::vector<FindPlace> findPlaces();
+std::vector<int64_t> findItems(const Options& options); // the things Options::finds adds, by item id
+// A shelf's find that costs nothing: what the logic can need (key items, partners, Crystal Stars, Shine Sprites
+// and Star Pieces) and every partner. A player with no coins at all can always take it.
+bool freeOnShelf(int64_t item);
+
 // Paper Cut's open world: can one-way trip `trip` (pc_world.h's trips: 0 the
 // ship to Keelhaul Key, 1 the train's first ride, 2 the cannon to the moon)
 // be finished with `held` in hand (Archipelago item ids, one per copy;
@@ -211,6 +250,12 @@ bool storyShelf(int64_t location);
 // takes the trip (open_world_pc.c), as the logic does before it counts on it.
 bool pcTripCanEnd(const Options& options, const std::vector<Placement>& placements, int trip,
                   const std::vector<int64_t>& held, const std::vector<int>& found);
+// A seed of logic 2 or older with its ways between areas mixed (kEntranceMix)
+// could count on an item in a room behind a moved way (pc_world.h's
+// pcEntryRegions) that it can't reach: the fewest of those places
+// (kTtydApLocations' indexes) whose items, counted where that logic had them,
+// let the seed be finished. Empty: it can be as it is (or no such seed).
+std::vector<int> lostBehindWays(const Options& options, const std::vector<Placement>& placements);
 // the trips pcTripCanEnd knows
 enum { kTripShip = 0, kTripTrain = 1, kTripMoon = 2 };
 
@@ -244,6 +289,11 @@ struct Tracked {
 std::vector<Tracked> track(const Options& options, const std::vector<Placement>& placements,
                            const std::vector<int64_t>& held, const std::vector<int>& found);
 const char* regionName(int region);
+// The playthrough, every place: the places (kTtydApLocations indexes) the logic reaches sphere by sphere from the
+// start, each sphere's items collected before the next (the spoiler log's Playthrough, which lists only the key
+// items of it), over these placements (a place not among them gives its own item). The full-seed playthrough's
+// order (port/include/port/rando_fullrun.h).
+std::vector<std::vector<int>> playthrough(const Options& options, const std::vector<Placement>& placements);
 
 // Why can I reach this? (the tracker): for a place that `track` reaches now, what its logic counted on: one set of
 // the items in hand that is enough (each item not needed taken away, until every one left is), and the tricks it

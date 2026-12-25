@@ -7,6 +7,7 @@
 #pragma once
 
 #include "ap_client.h"
+#include "ap_native_session.h"
 #include "port/json.h"
 
 #include <set>
@@ -22,5 +23,13 @@ void reset();
 void connected(port_ap::Client& client, const port_json::Json& slotData, const std::set<int64_t>& checked);
 // each game frame with a file in play: the slot's items into the file, its checks out, the goal
 void frame(port_ap::Client& client, const std::vector<port_ap::NetworkItem>& items);
+
+// the file in play is this slot's
+bool fileOurs();
+// a file started while connected: this slot's
+void newFile();
+// the file in play and the slot (ap_native_session.h), and the player's answer about it
+port_ap_native::FileState fileState();
+void fileAnswer(bool yes);
 
 } // namespace port_pcap

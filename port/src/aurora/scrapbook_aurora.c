@@ -15,7 +15,11 @@
  * The book (book.txt): "name=", "hw <story>" (the furthest seen), "c <chapter> ..." and "pic ..." lines. A new
  * game in the slot (another name, or the story at 0) starts a new book; a save from before the furthest point
  * (and the story not finished) drops what came after it. */
+#include "port/file_in_play.h"
+#include "port/open_world.h"
+#include "port/record_file.h"
 #include "port/scrapbook.h"
+#include "port/achievements.h"
 #include "port/progress_hub.h"
 #include "port/discover.h"
 #include "port/file_pc.h"
@@ -226,14 +230,35 @@ static void bookSave(void) {
             fprintf(f, "post %d %d %s\n", c, sBook.postMine[c], sBook.post[c]);
         }
     }
-    portFileWriteCloseQuick(f, path);
+    portRecordWriteClose(f, path, 1); /* (with its backup) */
     sBook.dirty = 0;
 }
 
+/* a file of the book's folder out of the book but never deleted: "old_<name>" beside it (another number in front
+   when there is one already) */
+static void setAside(const char* file) {
+    char from[760], name[64], to[760];
+    int n;
+    picPath(file, from, sizeof(from));
+    if (portPathKind(from) == 0) {
+        return;
+    }
+    for (n = 0; n < 1000; n++) {
+        if (n == 0) {
+            snprintf(name, sizeof(name), "old_%s", file);
+        } else {
+            snprintf(name, sizeof(name), "old%d_%s", n, file);
+        }
+        picPath(name, to, sizeof(to));
+        if (portPathKind(to) == 0) {
+            portRename(from, to);
+            return;
+        }
+    }
+}
+
 static void dropPic(int i) {
-    char path[760];
-    picPath(sBook.pic[i].file, path, sizeof(path));
-    portRemove(path);
+    setAside(sBook.pic[i].file);
     memmove(&sBook.pic[i], &sBook.pic[i + 1], (size_t)(sBook.pics - i - 1) * sizeof(Pic));
     sBook.pics--;
     sBook.dirty = 1;
@@ -241,23 +266,20 @@ static void dropPic(int i) {
 
 /* chapter c's postcard and the picture the player took for it gone */
 static void dropPost(int c) {
-    char file[32], path[760];
+    char file[32];
     if (sBook.post[c][0] != '\0') {
-        picPath(sBook.post[c], path, sizeof(path));
-        portRemove(path);
+        setAside(sBook.post[c]);
         sBook.post[c][0] = '\0';
         sBook.postMine[c] = 0;
         sBook.dirty = 1;
     }
     snprintf(file, sizeof(file), "shot_%d.png", c);
-    picPath(file, path, sizeof(path));
-    if (portPathKind(path) != 0) {
-        portRemove(path);
-    }
+    setAside(file);
 }
 
 static void bookClear(void) {
     int c;
+    setAside("book.txt"); /* (its pictures and postcards after it) */
     while (sBook.pics > 0) {
         dropPic(sBook.pics - 1);
     }
@@ -271,6 +293,7 @@ static void bookClear(void) {
 
 /* the book of key (a file's or the guest's) for the player name, the story where it is now */
 static void bookLoad(const char* key, const char* name, int story) {
+    static int sNewSeen;
     char path[760], line[200];
     int sameName = 1;
     FILE* f;
@@ -280,7 +303,7 @@ static void bookLoad(const char* key, const char* name, int story) {
     snprintf(sBook.name, sizeof(sBook.name), "%s", name);
     snprintf(sBook.dir, sizeof(sBook.dir), "%s/Scrapbook/%s/%s", portPracticeUserDir(), PORT_GAME_ID, key);
     bookPath(path, sizeof(path));
-    if ((f = portFopen(path, "r")) != NULL) {
+    if ((f = portRecordOpen(path, name, "scrapbook", NULL, 0)) != NULL) {
         while (fgets(line, sizeof(line), f) != NULL) {
             int c, n, a[13];
             long long frames;
@@ -321,13 +344,44 @@ static void bookLoad(const char* key, const char* name, int story) {
         }
         fclose(f);
     }
-    if (!sameName || story == 0) {
-        bookClear(); /* another game begun in the slot */
+    if (strcmp(key, "guest") == 0 ? !sameName || story == 0 : portFileNewGameOnce(&sNewSeen)) {
+        bookClear(); /* another game begun in the slot (or another host's adventure); a file's own book under
+                        another name is the file's all the same */
+        bookSave();
         printf("[scrapbook] new book for %s\n", key);
+    } else if (portOpenOn()) {
+        /* an open-world file: each chapter by its own story (GSW 0 is the room's: another area's says nothing) */
+        int i, back = 0;
+        for (i = sBook.pics - 1; i >= 0; i--) {
+            if (!portStoryMomentReached(sBook.pic[i].story)) {
+                if (!back) {
+                    setAside("book.txt");
+                    back = 1;
+                }
+                dropPic(i);
+            }
+        }
+        for (i = 0; i < STORY_ROWS; i++) {
+            const int c = kStory[i].arg;
+            if (kStory[i].kind == K_END && c >= 0 && c < CHAPTERS && !portStoryMomentReached(kStory[i].story) &&
+                (sBook.ch[c].done || sBook.post[c][0] != '\0')) {
+                if (!back) {
+                    setAside("book.txt");
+                    back = 1;
+                }
+                dropPost(c);
+                sBook.ch[c].done = 0;
+            }
+        }
+        if (back) {
+            sBook.dirty = 1;
+            bookSave();
+        }
     } else if (story < sBook.hw && sBook.hw < STORY_DONE) {
         /* an earlier save of the same game: what came after it never happened */
         const int now = portStatsChapter(story);
         int c, i;
+        setAside("book.txt"); /* (as it was, with the pictures dropped below) */
         for (i = sBook.pics - 1; i >= 0; i--) {
             if (sBook.pic[i].story > story) {
                 dropPic(i);
@@ -344,6 +398,7 @@ static void bookLoad(const char* key, const char* name, int story) {
         sBook.ch[now].done = 0;
         sBook.hw = story;
         sBook.dirty = 1;
+        bookSave();
     }
     if (story > sBook.hw) {
         sBook.hw = story;
@@ -464,6 +519,10 @@ static int sCapWaited, sCapTries;
 
 /* the card shown */
 static int sCardAge = -1, sCardLeave = -1, sCardOf;
+/* frames the card waited for achievement toasts (the chapter's own, earned as its end crossed: Moonwalker, The Door
+   Closes): they play out first, then the card; never one over the other. Capped (a toast held for long by menus) */
+static int sCardToastWait;
+#define CARD_TOAST_WAIT_MAX 1800
 
 /* a postcard come (its chapter, -1 none): its notice, once the field is steady (after the card) */
 static int sPostNew = -1, sPostAge;
@@ -471,6 +530,7 @@ static int sPostNew = -1, sPostAge;
 
 static int counted(void) {
     return gp != NULL && pouchGetPtr() != NULL && !portReplayActive() &&
+           (portFileInPlay() || portStateSyncCopyHeld()) && /* (the opening, a mode from the title: no file's book) */
            (gPortStatsSkip == NULL || !gPortStatsSkip());
 }
 
@@ -507,6 +567,7 @@ static void chapterEnd(int c, int played) {
     bookSave();
     if (played) {
         sCardWait = c;
+        sCardToastWait = 0;
     } else {
         printf("[numbers] chapter %d's end crossed by a story jump: no card\n", c);
         fflush(stdout);
@@ -567,7 +628,15 @@ static void bookKey(char* key, size_t size) {
     }
 }
 
+void portScrapbookFlush(void) {
+    bookSave();
+    sBook.key[0] = '\0';
+    sBook.dirty = 0;
+    sKnown = 0;
+}
+
 static void look(void) {
+    static unsigned char sReached[STORY_ROWS];
     const int story = swByteGet(GSW_STORY_PROGRESS);
     PouchData* pouch = pouchGetPtr();
     char key[16], name[20];
@@ -584,12 +653,25 @@ static void look(void) {
         for (i = 1; i < 8; i++) {
             sHadParty[i] = (unsigned char)((pouch->partyData[i].flags & POUCH_PARTY_FLAG_JOINED) != 0);
         }
+        for (i = 0; i < STORY_ROWS; i++) {
+            sReached[i] = (unsigned char)(portStoryMomentReached(kStory[i].story) != 0);
+        }
         sKnown = 1;
         sBaseOk = 0;
         sPrevCoins = -1;
         return;
     }
-    if (story != sPrevStory) {
+    if (portOpenOn()) {
+        /* (an open-world file: each moment once, as its own chapter's story reaches it, wherever Mario goes) */
+        const int played = gPortStoryScriptWrites != sScriptWrites;
+        for (i = 0; i < STORY_ROWS; i++) {
+            if (!sReached[i] && portStoryMomentReached(kStory[i].story)) {
+                sReached[i] = 1;
+                fired(&kStory[i], kStory[i].story, played);
+            }
+        }
+        sPrevStory = story;
+    } else if (story != sPrevStory) {
         /* (the player's: a script wrote this story since the last look) */
         const int played = gPortStoryScriptWrites != sScriptWrites && gPortStoryScriptValue == story;
         for (i = 0; i < STORY_ROWS; i++) {
@@ -1118,6 +1200,11 @@ static void cardDisp(CameraId camId, void* param) {
     portRandSetState(seed);
 }
 
+int portNumbersCardUp(void) {
+    /* (its leave, CARD_LEAVE, counts; the window's last fade after it is shorter than the toasts' gap, TOAST_GAP) */
+    return sCardAge >= 0;
+}
+
 static int cardPressInBattle(void) {
     return gp == NULL || gp->inBattle || seqGetSeq() != SEQ_GAME;
 }
@@ -1174,9 +1261,23 @@ static void cardFrame(void) {
             sSteady = 0;
             return;
         }
+        if (portAchievementToastsPending() > 0 && sCardToastWait < CARD_TOAST_WAIT_MAX) {
+            if (sCardToastWait++ == 0) {
+                printf("[numbers] chapter %d card waits for %d achievement toast(s)\n", sCardWait,
+                       portAchievementToastsPending());
+                fflush(stdout);
+            }
+            sSteady = 0;
+            return;
+        }
         if (++sSteady < STEADY_CARD) {
             return;
         }
+        if (sCardToastWait > 0) {
+            printf("[numbers] chapter %d card after the toasts (%d frames waited)\n", sCardWait, sCardToastWait);
+            fflush(stdout);
+        }
+        sCardToastWait = 0;
         sCardOf = sCardWait;
         sCardWait = -1;
         sCardAge = 0;

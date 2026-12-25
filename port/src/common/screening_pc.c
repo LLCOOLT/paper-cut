@@ -13,6 +13,7 @@
 #include "port/open_world.h"
 #include "port/practice_jump.h"
 #include "port/practice_tools.h"
+#include "port/remake_maps.h"
 #include "port/replay.h"
 #include "port/screening.h"
 #include "port/settings.h"
@@ -410,7 +411,7 @@ static void snapTake(void) {
     sSnap.pos = mp->position;
     sSnap.dir = mp->displayDirection;
     snprintf(sSnap.map, sizeof(sSnap.map), "%s", gp->currentMapName);
-    snprintf(sSnap.bero, sizeof(sSnap.bero), "%s", gp->beroEnterName);
+    snprintf(sSnap.bero, sizeof(sSnap.bero), "%s", portRemakeHouseLeft() ? "" : gp->beroEnterName);
 }
 
 /* the file back as it was (the play clock runs on: the time watched was played) */

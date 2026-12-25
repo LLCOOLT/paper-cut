@@ -73,8 +73,15 @@ int portTravelWayKnown(int exit);
 const char* portTravelRide(int room);
 /* The room's first way in (portAreaExits' index; the warp list's safe spawn), or -1. */
 int portTravelFirstWay(int room);
+/* 1: hit is one of the room's ways in, and one a trip may arrive through at any time (not a scene's name, a vehicle's
+ * way or a minigame's pipe, whose arrival only the room's script makes). */
+int portTravelPlainWay(int room, const char* hit);
 /* Asks for the trip (both refusals checked); NULL when it's on its way, else why not. */
 const char* portTravelRequest(int exit);
+/* The way back to Rogueport's plaza in one press: Warp home, and in an open-world file
+ * (portOpenWayHome) always, whatever Fast travel, Warp home and the other players' settings are; every other refusal
+ * holds. NULL when it's on its way, else why not. */
+const char* portTravelHomeRequest(void);
 /* A trip asked for and not made yet (or its train ride under way): the Journal's map music leaves the place's track
  * playing into it (niceties_pc.c), not the room's brought back for a moment. */
 int portTravelPending(void);

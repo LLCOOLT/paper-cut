@@ -23,6 +23,7 @@
 #include "manager/fontmgr.h"
 #include "mario/mario_party.h"
 #include "mario/mario_pouch.h"
+#include "port/members.h"
 #include "party.h"
 #include "system.h"
 
@@ -103,6 +104,17 @@ static int rankable(void) {
         }
     }
     return best;
+}
+
+/* who trains in place host: a linked game's friend standing there by his own name */
+static void traineeName(int host, char* out, int size) {
+    const RoguePick h = {PICK_PARTNER, (short)host};
+    const int m = portMemberWorn(host);
+    if (m > 7) {
+        snprintf(out, (size_t)size, "%s", portMemberGameName(m));
+    } else {
+        roguePickName(&h, out, size);
+    }
 }
 
 /* a partner not yet joined (a Paper Mario 64 one by chance with the ROM), 0 none */
@@ -309,10 +321,9 @@ static void openEvent(PortSeedRand* r) {
             body(text);
             options(portTrGame("Welcome"), 1, portTrGame("Move on"));
         } else if (rankable() != 0) {
-            const RoguePick h = {PICK_PARTNER, (short)rankable()};
             sOffer.kind = PICK_UPGRADE;
             sOffer.id = (short)UPGRADE_ID(UPGRADE_RANK, rankable());
-            pickName(&h, name, sizeof(name));
+            traineeName(rankable(), name, sizeof(name));
             snprintf(sTitle, sizeof(sTitle), "%s", portTrGame("A training ground"));
             snprintf(text, sizeof(text), portTrGame("%s wants to train here: the next rank, for free."), name);
             body(text);
@@ -325,10 +336,9 @@ static void openEvent(PortSeedRand* r) {
         sCost = 20 + sFloor;
         snprintf(sTitle, sizeof(sTitle), "%s", portTrGame("A dojo"));
         if (rankable() != 0) {
-            const RoguePick h = {PICK_PARTNER, (short)rankable()};
             sOffer.kind = PICK_UPGRADE;
             sOffer.id = (short)UPGRADE_ID(UPGRADE_RANK, rankable());
-            pickName(&h, name, sizeof(name));
+            traineeName(rankable(), name, sizeof(name));
             snprintf(text, sizeof(text), portTrGame("A dojo: %s can train to the next rank, for %d coins."), name, sCost);
         } else {
             sOffer.kind = PICK_UPGRADE;

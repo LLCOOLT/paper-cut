@@ -3,16 +3,21 @@
  * the files. Draws nothing: the box over the game, the Start menu's rows and the settings page's section are
  * port/settings/features/field_trials.cpp's. */
 #include "port/field_trials.h"
+#include "port/mode_holds.h"
 #include "side_jobs_int.h"
 #include "port/ap_native.h"
 #include "port/courses.h"
 #include "port/discover.h"
 #include "port/file_pc.h"
+#include "port/b2_adventure.h"
 #include "port/file_write.h"
+#include "port/haven_rivals.h"
 #include "port/hook_list.h"
 #include "port/labs.h"
 #include "port/mod_host.h"
 #include "port/mode_lending.h"
+#include "port/modes.h"
+#include "port/open_world.h"
 #include "port/playmodes.h"
 #include "port/postgame_extra.h"
 #include "port/practice_more.h"
@@ -22,6 +27,7 @@
 #include "port/save_words.h"
 #include "port/savestate.h"
 #include "port/settings.h"
+#include "port/ss_things.h"
 #include "port/statesync.h"
 #include "port/toggles.h"
 #include "port/tr.h"
@@ -81,11 +87,11 @@ typedef struct Trial {
 static const Trial kTrials[] = {
     {"koops_grotto", "Koops: Grotto switches",
      "In Pirate's Grotto, hit both blue switches across the water with Koops's shell.", PARTNER_KOOPS, "dou_11",
-     STORY_STG6_00_START, "Opens after chapter 5.", {SECONDS(25), SECONDS(40), SECONDS(60)}, ITEM_POWER_RUSH_P, 2,
+     PORT_HAVEN_AFTER_CH5, "Opens after chapter 5.", {SECONDS(25), SECONDS(40), SECONDS(60)}, ITEM_POWER_RUSH_P, 2,
      {{"dou_11", GSWF_DOU11_ISLAND_SWITCH_A_PRESSED}, {"dou_11", GSWF_DOU11_ISLAND_SWITCH_B_PRESSED}}},
     {"flurrie_posters", "Flurrie: Station posters",
      "In Riverside Station, blow all fifteen posters off the walls with Flurrie's gust.", PARTNER_FLURRIE, "eki_03",
-     STORY_STG7_00_START, "Opens after chapter 6.", {SECONDS(60), SECONDS(90), SECONDS(130)}, ITEM_CLOSE_CALL_P, 15,
+     PORT_HAVEN_AFTER_CH6, "Opens after chapter 6.", {SECONDS(60), SECONDS(90), SECONDS(130)}, ITEM_CLOSE_CALL_P, 15,
      {{"eki_03", GSWF_EKI03_POSTER_1_BLOWN},
       {"eki_03", GSWF_EKI03_POSTER_2_BLOWN},
       {"eki_03", GSWF_EKI03_POSTER_3_BLOWN},
@@ -103,7 +109,7 @@ static const Trial kTrials[] = {
       {"eki_03", GSWF_EKI03_POSTER_15_BLOWN}}},
     {"bobbery_sewers", "Bobbery: Sewer blasts",
      "Under Rogueport, blast the two cracked walls in the coach's room and the pillar in the underground town.",
-     PARTNER_BOBBERY, "tik_01", STORY_STG6_00_START, "Opens after chapter 5.",
+     PARTNER_BOBBERY, "tik_01", PORT_HAVEN_AFTER_CH5, "Opens after chapter 5.",
      {SECONDS(30), SECONDS(45), SECONDS(70)}, ITEM_LAST_STAND_P, 3,
      {{"tik_01", GSWF_TIK01_WALL1_BOMBED}, {"tik_01", GSWF_TIK01_WALL2_BOMBED}, {"tik_00", GSWF_TIK00_PILLAR_BOMBED}}},
     {"vivian_palace", "Vivian: Shadow switch",
@@ -113,7 +119,7 @@ static const Trial kTrials[] = {
      {{"las_18", GSWF_LAS18_HIDDEN_SWITCH_REVEALED}, {"las_18", GSWF_LAS18_SWITCH_PRESSED}}},
     {"mowz_meadows", "Ms. Mowz: Meadow finds",
      "In Petal Meadows, find the five things hidden in the bushes and trees with Ms. Mowz, and pick each one up.",
-     PARTNER_MSMOWZ, "hei_01", STORY_STG2_00_BOGGLY_WOODS, "Opens after chapter 1.",
+     PARTNER_MSMOWZ, "hei_01", PORT_HAVEN_AFTER_CH1, "Opens after chapter 1.",
      {SECONDS(60), SECONDS(90), SECONDS(130)}, ITEM_DAMAGE_DODGE_P, 5,
      {{"hei_01", GSWF_HEI01_BUSH_COIN_A_TAKEN},
       {"hei_01", GSWF_HEI01_BUSH_MYSTERY_TAKEN},
@@ -123,7 +129,7 @@ static const Trial kTrials[] = {
     /* Goombella: the Tattle Log's own flags, each foe's entry cleared for the trial (Leave puts the log back) */
     {"goombella_meadows", "Goombella: Meadow Tattles",
      "In Petal Meadows, Tattle a Goomba, a Spiky Goomba, a Paragoomba, a Koopa Troopa and a Bald Cleft in battle.",
-     PARTNER_GOOMBELLA, "hei_01", STORY_STG2_00_BOGGLY_WOODS, "Opens after chapter 1.",
+     PARTNER_GOOMBELLA, "hei_01", PORT_HAVEN_AFTER_CH1, "Opens after chapter 1.",
      {SECONDS(150), SECONDS(210), SECONDS(300)}, ITEM_FIRST_ATTACK, 5,
      {{"hei_01", TATTLE(UNIT_GOOMBA)},
       {"hei_01", TATTLE(UNIT_SPIKY_GOOMBA)},
@@ -132,22 +138,22 @@ static const Trial kTrials[] = {
       {"hei_03", TATTLE(UNIT_BALD_CLEFT)}}},
     {"goombella_sewers", "Goombella: Sewer Tattles",
      "Under Rogueport, Tattle a Spinia by the Thousand-Year Door's stairs and a Spania deeper in the sewers.",
-     PARTNER_GOOMBELLA, "tik_04", STORY_STG2_00_BOGGLY_WOODS, "Opens after chapter 1.",
+     PARTNER_GOOMBELLA, "tik_04", PORT_HAVEN_AFTER_CH1, "Opens after chapter 1.",
      {SECONDS(90), SECONDS(130), SECONDS(190)}, ITEM_SUPER_APPEAL_P, 2,
      {{"tik_04", TATTLE(UNIT_SPINIA)}, {"tik_07", TATTLE(UNIT_SPANIA)}}},
     /* Yoshi: a route of rooms, each ridden across on him (his speed; Mario can't ride anyone else) */
     {"yoshi_meadows", "Yoshi: Meadow road",
      "Ride Yoshi down Petal Meadows' road: across each of the next four fields to the fortress.", PARTNER_YOSHI,
-     "hei_02", STORY_STG4_00_WELCOME_TO_STAGE_4, "Opens after chapter 3.", {SECONDS(50), SECONDS(70), SECONDS(100)},
+     "hei_02", PORT_HAVEN_AFTER_CH3, "Opens after chapter 3.", {SECONDS(50), SECONDS(70), SECONDS(100)},
      ITEM_POWER_RUSH, 4, {{"hei_03", RIDE}, {"hei_04", RIDE}, {"hei_05", RIDE}, {"hei_06", RIDE}}},
     {"yoshi_moon", "Yoshi: Moon lap",
      "Ride Yoshi round the moon: across each of its other five craters and back to the start.", PARTNER_YOSHI,
-     "moo_00", STORY_STG8_00_START, "Opens after chapter 7.", {SECONDS(60), SECONDS(85), SECONDS(120)},
+     "moo_00", PORT_HAVEN_AFTER_CH7, "Opens after chapter 7.", {SECONDS(60), SECONDS(85), SECONDS(120)},
      ITEM_FIRE_DRIVE, 6,
      {{"moo_01", RIDE}, {"moo_05", RIDE}, {"moo_02", RIDE}, {"moo_06", RIDE}, {"moo_07", RIDE}, {"moo_00", RIDE}}},
     {"bobbery_moon", "Bobbery: Moon rocks",
      "On the moon, blast all ten rocks round its craters with Bobbery.", PARTNER_BOBBERY, "moo_00",
-     STORY_STG8_00_START, "Opens after chapter 7.", {SECONDS(100), SECONDS(140), SECONDS(200)}, ITEM_ICE_SMASH, 10,
+     PORT_HAVEN_AFTER_CH7, "Opens after chapter 7.", {SECONDS(100), SECONDS(140), SECONDS(200)}, ITEM_ICE_SMASH, 10,
      {{"moo_00", GSWF_MOO00_ROCK_A_BOMBED},
       {"moo_00", GSWF_MOO00_ROCK_B_BOMBED},
       {"moo_01", GSWF_MOO01_ROCK_A_BOMBED},
@@ -161,13 +167,13 @@ static const Trial kTrials[] = {
     {"flurrie_sewers", "Flurrie: Sewer clouds",
      "Under Rogueport, blow the cloud off the wall by the Thousand-Year Door's stairs and the one off the window "
      "past the door.",
-     PARTNER_FLURRIE, "tik_04", STORY_STG3_00_WELCOME_TO_GLITZVILLE, "Opens after chapter 2.",
+     PARTNER_FLURRIE, "tik_04", PORT_HAVEN_AFTER_CH2, "Opens after chapter 2.",
      {SECONDS(45), SECONDS(65), SECONDS(95)}, ITEM_CLOSE_CALL, 2,
      {{"tik_04", GSWF_TIK04_CLOUD_BLOWN}, {"tik_18", GSWF_TIK18_CLOUD_BLOWN}}},
     {"mowz_keelhaul", "Ms. Mowz: Jungle finds",
      "On Keelhaul Key, find the five things hidden in the jungle's bushes and trees with Ms. Mowz, and pick each "
      "one up.",
-     PARTNER_MSMOWZ, "muj_02", STORY_STG6_00_START, "Opens after chapter 5.", {SECONDS(60), SECONDS(90), SECONDS(130)},
+     PARTNER_MSMOWZ, "muj_02", PORT_HAVEN_AFTER_CH5, "Opens after chapter 5.", {SECONDS(60), SECONDS(90), SECONDS(130)},
      ITEM_DAMAGE_DODGE, 5,
      {{"muj_02", GSWF_MUJ02_KEEL_MANGO_TAKEN},
       {"muj_02", GSWF_MUJ02_BUSH_COIN_TAKEN},
@@ -278,6 +284,37 @@ static int partnerHere(int partner) {
            (p->partyData[partner].flags & POUCH_PARTY_FLAG_AWAY) == 0;
 }
 
+/* Rooms whose own script plays a story scene on coming in at one story value between a chapter's boss and the next
+ * chapter (a trial opens at its chapter's boss, haven_rivals.h, while the chapter's end is still being played): a
+ * trial with a room here is closed at that value, so its warp never runs the scene inside the trial. Checked in the
+ * rooms' scripts (rels/<area>/src/<room>.c), every room of a trial whose chapter's end touches it. */
+static const struct {
+    const char* room;
+    int story;
+} kSceneRooms[] = {
+    {"hei_01", STORY_STG1_20_KOOPS_LEAVES},    /* Peach's first mail, on coming in (hei_01.c, the map init) */
+    {"tik_04", STORY_STG1_31_FRANKLYS_HOUSE}, /* the Punis' second glimpse, on coming in (tik_04.c) */
+};
+
+static int sceneWaits(int i) {
+    const int story = swByteGet(GSW_STORY_PROGRESS);
+    int k, t;
+    for (k = 0; k < (int)(sizeof(kSceneRooms) / sizeof(kSceneRooms[0])); k++) {
+        if (story != kSceneRooms[k].story) {
+            continue;
+        }
+        if (strcmp(kTrials[i].start, kSceneRooms[k].room) == 0) {
+            return 1;
+        }
+        for (t = 0; t < kTrials[i].count; t++) {
+            if (kTrials[i].target[t].room != NULL && strcmp(kTrials[i].target[t].room, kSceneRooms[k].room) == 0) {
+                return 1;
+            }
+        }
+    }
+    return 0;
+}
+
 const char* portFieldTrialClosed(int i) {
     if (i < 0 || i >= TRIALS) {
         return "No such trial.";
@@ -285,8 +322,11 @@ const char* portFieldTrialClosed(int i) {
     if (seqGetSeq() != SEQ_GAME || gp == NULL || pouchGetPtr() == NULL) {
         return "Load a file first.";
     }
-    if (swByteGet(GSW_STORY_PROGRESS) < kTrials[i].story) {
+    if (!portStoryReached(kTrials[i].story)) {
         return kTrials[i].storyWhy;
+    }
+    if (sceneWaits(i)) {
+        return "Not now: the story has a scene waiting in that room. Play it first.";
     }
     if (!partnerHere(kTrials[i].partner)) {
         return kPartnerJoin[kTrials[i].partner];
@@ -359,6 +399,7 @@ static struct {
     int pending[TRIALS]; /* medals earned (bits), their rewards paid on Leave */
     unsigned resultSerial;
     unsigned rode;  /* the RIDE targets done (a bit per target) */
+    unsigned counted; /* the targets seen done in their own area (a bit per target) */
     int riding;     /* on Yoshi since (ex, ez) in eroom */
     float ex, ez;
     char eroom[8];
@@ -403,6 +444,8 @@ static void say(const char* what) {
     fflush(stdout);
 }
 
+void portCoopNotice(const char* english); /* second_player_pc.c: a notice over the picture (keeps the pointer) */
+
 int portFieldTrialLending(void) {
     return S.state != PORT_TRIAL_OFF ? PORT_LEND_MAP : 0;
 }
@@ -420,7 +463,8 @@ static const char* refusal(void) {
     if (portApNativeOn()) {
         return "Not in an Archipelago game: items sent and received can't go back.";
     }
-    if (seqGetSeq() != SEQ_GAME || gp == NULL || gp->inBattle) {
+    if (seqGetSeq() != SEQ_GAME || gp == NULL || gp->inBattle || marioGetPtr() == NULL ||
+        marioGetPtr()->characterId != 0) { /* (not Peach's or Bowser's turns, which follow each chapter's boss) */
         return "Start a field trial in the field, with a file loaded.";
     }
     if (portCourseActive() >= 0 || portPracticeModeRefusal() != NULL || portChapterActive() || portGhostRacing()) {
@@ -467,7 +511,7 @@ int portFieldTrialRestart(const char** why) {
         *why = "No field trial to start again.";
         return 0;
     }
-    if (!portSaveStateHas(PORT_SAVE_STATE_COURSE_START)) {
+    if (!portSaveStateFits(PORT_SAVE_STATE_COURSE_START, NULL)) { /* (an earlier trial's isn't this one's) */
         *why = "The trial's start wasn't kept.";
         return 0;
     }
@@ -523,6 +567,19 @@ void portFieldTrialTargets(int* done, int* count, int* leftHere) {
     }
 }
 
+int portFieldTrialRoomWanted(const char* map) {
+    int k;
+    if (S.state == PORT_TRIAL_OFF || S.trial < 0 || S.trial >= TRIALS || map == NULL) {
+        return 0;
+    }
+    for (k = 0; k < kTrials[S.trial].count; k++) {
+        if (strncmp(map, kTrials[S.trial].target[k].room, 6) == 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
 int portFieldTrialPending(void) {
     return S.trial >= 0 && S.trial < TRIALS ? S.pending[S.trial] : 0;
 }
@@ -541,7 +598,32 @@ static void ready(void) {
     S.sz = mw->position.z;
     S.rode = 0;
     S.riding = 0;
+    S.counted = 0;
     say("ready");
+}
+
+/* A target counts only when it is done in its own area (the first three letters of its room: hei for Petal
+ * Meadows): one done anywhere else is undone again (its flag cleared; Leave puts the file's own back), so a Tattle
+ * of the same foe somewhere else, a trip out by fast travel or a mode's warp, never finishes the trial (GitHub #148:
+ * a Bald Cleft Tattled in Rogueport finished the Meadow Tattles). RIDE targets are checked in their room already. */
+static void countTargets(void) {
+    int k;
+    for (k = 0; k < kTrials[S.trial].count; k++) {
+        const Target* t = &kTrials[S.trial].target[k];
+        if (((S.counted >> k) & 1u) || !targetDone(k)) {
+            continue;
+        }
+        if (t->flag == RIDE || strncmp(gp->currentMapName, t->room, 3) == 0) {
+            S.counted |= 1u << k;
+            printf("[trials] %s: target %d (%s) done in %.6s\n", kTrials[S.trial].key, k, t->room, gp->currentMapName);
+        } else {
+            swClear(t->flag);
+            sjNotice(sjTr("That one doesn't count: do it inside the trial's area."));
+            printf("[trials] %s: target %d (%s) done in %.6s, outside its area: not counted\n", kTrials[S.trial].key,
+                   k, t->room, gp->currentMapName);
+        }
+        fflush(stdout);
+    }
 }
 
 static int allDone(void) {
@@ -688,10 +770,15 @@ static void payRewards(void) {
     memset(S.pending, 0, sizeof(S.pending));
 }
 
-/* $TTYD_FIELD_TRIAL_TEST (only with the setting on, as the coach and the Start menu's rows) */
+/* $TTYD_FIELD_TRIAL_TEST (only with the setting on, as the coach and the Start menu's rows); with
+ * $TTYD_FIELD_TRIAL_TEST_RUNS=N, started again after each Leave, N runs in all (as the coach's talk would) */
 static void testFrame(void) {
-    static int sAsked;
+    static int sAsked, sRuns;
     const char* t = getenv("TTYD_FIELD_TRIAL_TEST");
+    const char* runs = getenv("TTYD_FIELD_TRIAL_TEST_RUNS");
+    if (sAsked && S.state == PORT_TRIAL_OFF && runs != NULL && sRuns < atoi(runs)) {
+        sAsked = 0; /* (the run before left: the next one) */
+    }
     if (t != NULL && !sAsked && freeInField() && portFieldTrialsOn()) {
         int i;
         for (i = 0; i < TRIALS; i++) {
@@ -699,6 +786,7 @@ static void testFrame(void) {
                 const char* why = NULL;
                 static const char* sSaid;
                 sAsked = portFieldTrialStart(i, &why);
+                sRuns += sAsked;
                 if (!sAsked && why != NULL && why != sSaid) {
                     printf("[trials] test not started: %s\n", why);
                     fflush(stdout);
@@ -740,6 +828,18 @@ static void rideFrame(void) {
     }
 }
 
+/* the trial's start room; tests: $TTYD_FIELD_TRIAL_TEST_ROOM, another room of the trial's area to start in (a
+ * target's room reached without the walk and its field battles) */
+static const char* startRoom(void) {
+    const char* room = getenv("TTYD_FIELD_TRIAL_TEST_ROOM");
+    if (room != NULL && strlen(room) == 6 && strncmp(room, kTrials[S.trial].start, 3) == 0) {
+        return room;
+    }
+    return kTrials[S.trial].start;
+}
+
+static int sOver; /* LEAVING from a Game Over in it: said once the game is back */
+
 static void trialFrame(void) {
     const unsigned now = VIGetRetraceCount();
     const int gap = now - S.seen > 3;
@@ -766,7 +866,7 @@ static void trialFrame(void) {
         } else if (S.step == 1) {
             if (freeInField()) {
                 const char* ways[1];
-                const char* map = kTrials[S.trial].start;
+                const char* map = startRoom();
                 int k;
                 /* the targets made fresh: the room's script sets each puzzle up from its flag as it loads (the
                    before state puts the file's own back on Leave) */
@@ -787,7 +887,7 @@ static void trialFrame(void) {
         } else if (S.step == 2) {
             S.changed |= gap || (gp != NULL && strncmp(gp->currentMapName, sWarpFrom, 6) != 0);
             if (S.changed && seqGetSeq() == SEQ_GAME && gp != NULL &&
-                strncmp(gp->currentMapName, kTrials[S.trial].start, 6) == 0) {
+                strncmp(gp->currentMapName, startRoom(), 6) == 0) {
                 S.step = 3;
                 S.wait = 0;
             }
@@ -820,13 +920,19 @@ static void trialFrame(void) {
                 S.wait = 1;
             }
         } else if (!portSaveStatePending()) {
-            ready();
+            if (portSaveStateLastDone()) {
+                ready();
+            } else {
+                say("its start couldn't be put back"); /* (never a run from the middle of the course) */
+                S.state = PORT_TRIAL_LEAVING;
+                S.wait = 0;
+            }
         }
         break;
     case PORT_TRIAL_LEAVING:
         if (S.wait == 0) {
             if (freeInField()) {
-                if (portSaveStateHas(PORT_SAVE_STATE_COURSE_BEFORE)) {
+                if (portSaveStateFits(PORT_SAVE_STATE_COURSE_BEFORE, NULL)) {
                     portSaveStateRequest(PORT_SAVE_STATE_COURSE_BEFORE, 1);
                     S.wait = 1;
                 } else {
@@ -845,6 +951,10 @@ static void trialFrame(void) {
                 memset(S.pending, 0, sizeof(S.pending));
             }
             S.trial = -1;
+            if (sOver && back) {
+                portCoopNotice("The trial is over: the game is as it was before it.");
+            }
+            sOver = 0;
         }
         break;
     case PORT_TRIAL_READY: {
@@ -869,6 +979,7 @@ static void trialFrame(void) {
         if (kTrials[S.trial].partner == PARTNER_YOSHI) {
             rideFrame();
         }
+        countTargets();
         if (allDone()) {
             finish();
         }
@@ -889,7 +1000,7 @@ static int sTalkRows;
 
 static int coachWanted(int id) {
     (void)id;
-    return portFieldTrialsOn() && swByteGet(GSW_STORY_PROGRESS) >= STORY_STG2_00_BOGGLY_WOODS;
+    return portFieldTrialsOn() && portStoryReached(PORT_HAVEN_AFTER_CH1);
 }
 
 static void add(char* line, int size, const char* text) {
@@ -977,20 +1088,82 @@ static int coachStep(int id, int step, int answer, char* line, int lineSize, cha
     snprintf(line, (size_t)lineSize, "%s", "Come back anytime. Keep those skills sharp!");
     return 0;
 }
+/* tests ($TTYD_AFTERCH_PROBE=1, the afterch_* scenarios): once, a few frames into the field, what this story opens of
+ * what is told to come "after chapter N" (each from its chapter's boss beaten, haven_rivals.h): each trial (o open,
+ * s the story not there yet, c a story scene waiting in its room, p its partner or another reason), the coach, the
+ * Pit of 100 Trials, the posters, the treasure spots and Sticker Star's Things */
+static void afterChapterProbe(void) {
+    static int sWait, sDone;
+    char line[320];
+    int i, at = 0, things[PORT_SS_THINGS];
+    const char* why;
+    if (sDone || getenv("TTYD_AFTERCH_PROBE") == NULL || ++sWait < 10) {
+        return;
+    }
+    sDone = 1;
+    for (i = 0; i < TRIALS && at < (int)sizeof(line) - 24; i++) {
+        why = portFieldTrialClosed(i);
+        at += snprintf(line + at, sizeof(line) - (size_t)at, "%s%s=%c", i > 0 ? "," : "", kTrials[i].key,
+                       why == NULL                                    ? 'o'
+                       : why == kTrials[i].storyWhy                   ? 's'
+                       : strncmp(why, "Not now: the story has", 22) == 0 ? 'c'
+                                                                      : 'p');
+    }
+    printf("[afterch] story %d: trials %s\n", (int)swByteGet(GSW_STORY_PROGRESS), line);
+    printf("[afterch] story %d: coach %d, pit %d, posters %d, treasure spots %d, things %d\n",
+           (int)swByteGet(GSW_STORY_PROGRESS), coachWanted(0), portPitCoopUnlocked(), portWantedPostedCount(),
+           portTreasureSpotsOpen(), portSsThingsStock(things, PORT_SS_THINGS));
+    at = 0;
+    for (i = 0; i < portCourseCount() && at < (int)sizeof(line) - 24; i++) {
+        at += snprintf(line + at, sizeof(line) - (size_t)at, "%s%s=%d", i > 0 ? "," : "", portCourseKey(i),
+                       portCourseOpen(i) != 0);
+    }
+    printf("[afterch] story %d: courses %s\n", (int)swByteGet(GSW_STORY_PROGRESS), line);
+    for (i = 0, at = 0; i < portModeBossCount(); i++) {
+        at += portModeBossBeaten(i) != 0;
+    }
+    printf("[afterch] story %d: bosses beaten %d, the endless Pit %d\n", (int)swByteGet(GSW_STORY_PROGRESS), at,
+           portModePitUnlocked());
+    fflush(stdout);
+}
+
+
+void portFieldTrialFileGone(void) {
+    if (S.state != PORT_TRIAL_OFF) {
+        say("over: its file is gone");
+    }
+    S.state = PORT_TRIAL_OFF;
+    S.trial = -1;
+    sOver = 0;
+    memset(S.pending, 0, sizeof(S.pending));
+    sClearedCount = 0; /* (the file is loaded again: its own flags) */
+}
 
 static void frameHook(void) {
     static unsigned sTick;
     const int seq = seqGetSeq();
+    if (seq == SEQ_GAME_OVER && S.state != PORT_TRIAL_OFF && portSaveStatePending()) {
+        return; /* (below: on its way back) */
+    }
+    if (seq == SEQ_GAME_OVER && S.state != PORT_TRIAL_OFF && !sOver &&
+        portSaveStateFits(PORT_SAVE_STATE_COURSE_BEFORE, NULL)) {
+        /* a Game Over in a trial: it ends as Leave ends it, the game as it was before it (as a time trial's:
+           courses_aurora.c). The load refused, the Game Over goes on to the title */
+        say("a Game Over: back to before the trial");
+        S.state = PORT_TRIAL_LEAVING;
+        S.wait = 1;
+        sOver = 1;
+        portSaveStateRequest(PORT_SAVE_STATE_COURSE_BEFORE, 1);
+        return;
+    }
     if (seq == SEQ_GAME_OVER || seq == SEQ_TITLE || seq == SEQ_LOAD) {
-        S.state = PORT_TRIAL_OFF;
-        S.trial = -1;
-        memset(S.pending, 0, sizeof(S.pending));
-        sClearedCount = 0; /* (the file is loaded again: its own flags) */
+        portFieldTrialFileGone();
     }
     if (gp == NULL || seq != SEQ_GAME) {
         return;
     }
     trialFrame();
+    afterChapterProbe();
     if ((++sTick % 300) == 0 && portFieldTrialsOn()) {
         int i;
         for (i = 0; i < TRIALS; i++) {

@@ -60,6 +60,8 @@ int portRandoPlayedAt(int i, PortRandoPlayed* out);
 void portRandoPlayedNote(const PortRandoPlayed* now);
 /* the seed in play as a permalink ("" none: not randomized, an Archipelago file, a replay); open: 1 the open world */
 const char* portRandoPlayedLink(int* open);
+/* a permalink (up to the line's end; "" or "-" none): 1 when its Shine Sprites are shuffled (ttyd_rando.cpp) */
+int portRandoLinkShines(const char* link);
 
 #ifdef __cplusplus
 }

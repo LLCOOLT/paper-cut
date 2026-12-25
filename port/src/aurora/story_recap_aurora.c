@@ -11,6 +11,7 @@
  *
  * The field waits under it (system level 1), as under the Wrapped card. Draw-only otherwise: the game's
  * random numbers are put back after the font takes its own. Never online or in a replay. */
+#include "port/file_in_play.h"
 #include "port/story_recap.h"
 #include "port/file_pc.h"
 #include "port/file_write.h"
@@ -767,7 +768,7 @@ void portStoryRecapFrame(void) {
         return;
     }
     /* the last-played time kept up to date while the file is played */
-    if (seqGetSeq() == SEQ_GAME && ++sPlayedFrames >= 2 * 60 * 60) {
+    if (seqGetSeq() == SEQ_GAME && portFileInPlay() && ++sPlayedFrames >= 2 * 60 * 60) {
         sPlayedFrames = 0;
         playedWrite(slotNow());
     }

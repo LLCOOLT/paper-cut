@@ -135,6 +135,11 @@ void portStoryTestPad(PADStatus* pads);
 /* tests (input_pc.c, a step that ran out): this game's running scripts and message windows, printed under
  * "[story] <why>", as the story watch's STUCK prints them */
 void portStoryTestDumpScripts(const char* why);
+/* tests (the full-seed playthrough's story segments, rando_fullrun_pc.c): while on, the battles are fought, not
+ * run from ($TTYD_AUTO_BATTLE_RUN set aside: the story's own fights) */
+void portStoryTestFightAll(int on);
+/* and while one plays, its own #env TTYD_AUTO_CHOICE answers first (NULL: the row's alone again) */
+void portStoryTestSegmentChoices(const char* list);
 /* port/mods/mods.cpp (headless: main_headless.c), at start: the hooks set up
  * (only when a variable is set) */
 void portStoryTestInit(void);

@@ -79,6 +79,7 @@ public:
 
   void start(const Settings& settings);
   void stop();
+  void leave(); // stop, for the player's Disconnect: off whatever it was (a failure too: nothing to try again)
   // on the game's thread: the queued packets, as callbacks
   void poll();
   // before the game runs (the launcher): only the joining's own packets (RoomInfo's Connect, a refusal, the
@@ -128,6 +129,9 @@ private:
   void setStatus(Status s, std::string message);
   // still connecting kConnectTimeoutMs after start(): stopped, and the status says so
   void expire();
+  // connected: a small packet when the room's been quiet a while, and a link that hears nothing back for long
+  // closed and failed (connected again by itself: ap_native.cpp's reconnectDue)
+  void keepAlive();
 
   // One connection's state, shared with its thread. The game never waits for that thread (one in a
   // name's lookup or a connect can take until the OS's timeout, tens of seconds): stop() marks it
@@ -140,6 +144,7 @@ private:
     std::string message;
     std::shared_ptr<WebSocket> socket; // set once connected
     bool stop = false;
+    std::chrono::steady_clock::time_point heard{}; // the server's last word (or the connect), the thread's
   };
   static void run(std::shared_ptr<Link> link, Settings settings);
   static void setStatusOf(Link& link, Status s, std::string message);
@@ -152,6 +157,12 @@ private:
   bool mRefused = false;
   bool mJoinHeld = false; // pollJoin() saw the slot's Connected: the game's poll() takes it from there
   std::chrono::steady_clock::time_point mStartedAt{}; // the last start()'s; none: stopped
+  std::chrono::steady_clock::time_point mPingAt{};    // the last keepalive sent (keepAlive)
+  std::chrono::steady_clock::time_point mPolledAt{};  // the game's last look here (away)
+  std::chrono::steady_clock::time_point mBackUntil{}; // back from standing still: a quiet link has until then
+  void away();
+  // keepAlive's last look at the connected link, and since when it has looked without a gap
+  std::chrono::steady_clock::time_point mWatchedAt{}, mWatchedSince{};
   size_t mOtherGame = 0; // the otherGames tried so far
   std::string mSeedName;
   std::set<int64_t> mMissing, mChecked, mPendingChecks;

@@ -3,6 +3,7 @@
  * made uses the turn. Plain C, every build: the list is the kit's window (port/include/port/ui_kit.h) over the
  * battle, read by the battle's own buttons (the stick or the D-pad, A, B), the mouse and a finger. */
 #include "port/battle_aids.h"
+#include "port/calm.h"
 #include "port/discover.h"
 #include "port/menu_buttons.h"
 #include "port/menu_tap.h"
@@ -471,7 +472,7 @@ static void listDisp(CameraId camId, void* param) {
         }
     }
     /* the page arrows (the game's list arrows' places, a click or a tap pages) */
-    if ((VIGetRetraceCount() & 31u) < 20u) { /* (blinking, as winmgr.c's lists' arrows) */
+    if (portCalm() || (VIGetRetraceCount() & 31u) < 20u) { /* (blinking, as winmgr.c's lists' arrows) */
         if (s.top > 0) {
             Vec up = {x0 + WIN_W - ARROW_W * 0.5f - 4.0f, LIST_TOP - ROW_H * 0.6f, 0.0f};
             iconDispGxAlpha(&up, ICON_DISP_2D, ICON_1B5, (u8)(255.0f * a), 0.8f);

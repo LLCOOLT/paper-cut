@@ -35,6 +35,7 @@
  * put back as it turns off, at the next message the game looks up; the
  * badges' names and texts stay (one carried into a file with it off). */
 #include "port/directors_cut.h"
+#include "port/field_trials.h"
 #include "port/remake_maps.h"
 #include "port/online.h"
 #include "port/pause_forms.h"
@@ -192,7 +193,8 @@ typedef struct Rel {
     char name[8];
     const PortDirectorsCutSelect* selects;
     const PortDirectorsCutEnemy* enemies;
-    const PortDirectorsCutEnemy* ambushes; /* the remake's (port/remake_maps.h), their own setting's */
+    const PortDirectorsCutEnemy* ambushes; /* Paper Cut's own ambushes (port/remake_maps.h) */
+    const PortDirectorsCutEnemy* trialFoes; /* the field trials' (port/field_trials.h), while one needs them */
 } Rel;
 static Rel sRels[12];
 #define RELS ((int)(sizeof(sRels) / sizeof(sRels[0])))
@@ -221,6 +223,13 @@ void portRemakeAmbushRel(const char* rel, const PortDirectorsCutEnemy* ambushes)
     Rel* r = relSlot(rel);
     if (r != NULL) {
         r->ambushes = ambushes;
+    }
+}
+
+void portFieldTrialFoesRel(const char* rel, const PortDirectorsCutEnemy* foes) {
+    Rel* r = relSlot(rel);
+    if (r != NULL) {
+        r->trialFoes = foes;
     }
 }
 
@@ -267,16 +276,20 @@ void* portDirectorsCutSelect(void* select) {
  * (no BTLNO names them). */
 static void* sSetupMade; /* the setup with them added, this map load's */
 
-/* the linked REL's field enemies to add: Director's Cut's (0) or the remake's
- * ambushes (1), each while its setting is on */
-static const PortDirectorsCutEnemy* addedEnemies(const Rel* rel, int which) {
+/* the linked REL's field enemies to add to the map: Director's Cut's (0) or Paper Cut's ambushes (1), each while
+ * its setting is on, or the field trials' (2), while a trial with a target in the map runs */
+#define ADDED_LISTS 3
+static const PortDirectorsCutEnemy* addedEnemies(const Rel* rel, int which, const char* map) {
     if (rel == NULL) {
         return NULL;
     }
     if (which == 0) {
         return portDirectorsCut() ? rel->enemies : NULL;
     }
-    return portRemakeMap(PORT_RM_AMBUSHES) ? rel->ambushes : NULL;
+    if (which == 2) {
+        return portFieldTrialRoomWanted(map) ? rel->trialFoes : NULL;
+    }
+    return portRemakeMapExtras(PORT_RM_AMBUSHES) ? rel->ambushes : NULL; /* (Paper Cut's own, "and more") */
 }
 
 void portDirectorsCutSetup(const char* map, void** data, unsigned int* size) {
@@ -289,8 +302,8 @@ void portDirectorsCutSetup(const char* map, void** data, unsigned int* size) {
     if (rel == NULL || (*data != NULL && *data == sSetupMade)) {
         return;
     }
-    for (which = 0; which < 2; which++) {
-        for (e = addedEnemies(rel, which); e != NULL && e->map != NULL; e++) {
+    for (which = 0; which < ADDED_LISTS; which++) {
+        for (e = addedEnemies(rel, which, map); e != NULL && e->map != NULL; e++) {
             if (strcmp(e->map, map) != 0) {
                 continue;
             }
@@ -339,15 +352,15 @@ void portDirectorsCutSetupDone(const char* map) {
     const PortDirectorsCutEnemy* e;
     int which;
     sSetupMade = NULL; /* (the map heap may hand the next map's file the same place) */
-    for (which = 0; which < 2; which++)
-    for (e = addedEnemies(rel, which); e != NULL && e->map != NULL; e++) {
+    for (which = 0; which < ADDED_LISTS; which++)
+    for (e = addedEnemies(rel, which, map); e != NULL && e->map != NULL; e++) {
         NpcEntry* npc;
         int i;
         if (strcmp(e->map, map) != 0 || (npc = npcNameToPtr_NoAssert(e->name)) == NULL) {
             continue; /* another map's, or beaten */
         }
         npcSetupBattleInfo(npc, (NpcSetupBattleInfo*)e->battle);
-        printf("[%s] %s: %s added\n", which == 0 ? "directors" : "ambush", map, e->name);
+        printf("[%s] %s: %s added\n", which == 0 ? "directors" : which == 1 ? "ambush" : "trials", map, e->name);
         fflush(stdout);
         for (i = 0; i < 4; i++) {
             if (npc->slaves[i]) {

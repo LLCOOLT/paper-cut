@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "port/brothers.h"
+#include "port/luigi_challenge.h"
 #include "port/practice.h"
 #include "port/practice_jump.h"
 #include "port/practice_tools.h"
@@ -227,6 +228,7 @@ static void giveMario(const Jump* j) {
     p->baseMaxFP = j->fp;
     p->maximumBP = j->bp;
     p->availableBP = j->bp;
+    portLuigiChallengeForget();
     for (i = 1; i < 8; i++) {
         p->partyData[i].HPLevel = j->rank;
         p->partyData[i].attackLevel = j->rank;

@@ -4,12 +4,16 @@
  * battle, the jukebox and the shops' junk-item helper. Every one off by
  * default. What a file keeps of them (loadouts, tracks heard) is in a text
  * file beside the save, never in it. */
+#include "port/port_text.h"
+#include "port/file_in_play.h"
 #include "port/run_rules.h"
 #include "port/ap_native.h"
 #include "port/file_pc.h"
+#include "port/chapter_goods.h"
 #include "port/coop_partners.h"
 #include "port/discover.h"
 #include "port/labs.h"
+#include "port/open_world.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -17,12 +21,14 @@
 #include "port/gameplus.h"
 #include "port/player_menu.h"
 #include "port/qol.h"
+#include "port/hint_log.h"
 #include "port/replay.h"
 #include "port/rules.h"
 #include "port/statesync.h"
 #include "port/settings.h"
 #include "port/practice.h"
 #include "port/tr.h"
+#include "port/troubles_more.h"
 #include "version.h"
 #include "system.h"
 #include "pmario_sound.h"
@@ -71,13 +77,15 @@ void portGameplus2Declare(void) {
 /* a game is being played (its pouch and flags are the file's) */
 static int playing(void) {
     const s32 seq = (s32)seqGetSeq();
-    return (seq == SEQ_GAME || seq == SEQ_BATTLE || seq == SEQ_MAP_CHANGE) && pouchGetPtr() != NULL;
+    return (seq == SEQ_GAME || seq == SEQ_BATTLE || seq == SEQ_MAP_CHANGE) && pouchGetPtr() != NULL &&
+           !portGameOpening();
 }
 
 /* --- What a file keeps beside its save --- */
 
 #define BGM_WORDS ((0x106 + 31) / 32)
 #define LOADOUT_MAX 64
+#define ART_WORDS 8 /* (our own room for 256 pictures; one past it counts as looked at) */
 
 typedef struct Loadout {
     char name[PORT_LOADOUT_NAME];
@@ -96,6 +104,11 @@ static struct {
     int tattles; /* Goombella's field Tattles heard on this file: their messages' hashes (portTattleHeard) */
     u32 tattle[PORT_TATTLE_MAX];
     int coopSet[3]; /* co-op players 2-4's badge sets: 1 + a loadout, 0 Mario's (portCoopBadgeSetOf) */
+    int hadKnown; /* what it had when the chapters began to open its pictures and tracks (port/chapter_goods.h): */
+    int hadPieces, hadSprites; /* its Star Pieces and Shine Sprites, and the chapters whose pictures were open (bits) */
+    u32 hadChapters;
+    u32 art[ART_WORDS]; /* the Art page's pictures looked at (portArtSeen) */
+    u8 troubleHint[31]; /* each Trouble's hint bought: its step, 0 none (portTroubleHintKept, troubles_more_pc.c) */
 } sFile = {-1};
 
 static void filePath(char* out, size_t size, int slot) {
@@ -154,6 +167,27 @@ static void fileWrite(void) {
             fprintf(f, "coopset%d=%d\n", i + 2, sFile.coopSet[i]);
         }
     }
+    if (sFile.hadKnown) {
+        fprintf(f, "had=%d,%d,%x\n", sFile.hadPieces, sFile.hadSprites, (unsigned)sFile.hadChapters);
+    }
+    for (i = 0; i < ART_WORDS && sFile.art[i] == 0; i++) {
+    }
+    if (i < ART_WORDS) {
+        fprintf(f, "art=");
+        for (i = 0; i < ART_WORDS; i++) {
+            fprintf(f, "%s%08x", i > 0 ? "," : "", (unsigned)sFile.art[i]);
+        }
+        fprintf(f, "\n");
+    }
+    for (i = 1; i <= 30 && sFile.troubleHint[i] == 0; i++) {
+    }
+    if (i <= 30) {
+        fprintf(f, "hints=");
+        for (i = 1; i <= 30; i++) {
+            fprintf(f, "%s%d", i > 1 ? "," : "", sFile.troubleHint[i]);
+        }
+        fprintf(f, "\n");
+    }
     portFileWriteClose(f, path);
 }
 
@@ -191,6 +225,21 @@ static void fileRead(int slot) {
         } else if (!strcmp(line, "inn")) {
             for (i = 0; i < 2 && *v != '\0'; i++) {
                 sFile.inn[i] = (u32)strtoul(v, &v, 16);
+                v += *v == ',';
+            }
+        } else if (!strcmp(line, "had")) {
+            unsigned chapters = 0;
+            sFile.hadKnown = sscanf(v, "%d,%d,%x", &sFile.hadPieces, &sFile.hadSprites, &chapters) == 3;
+            sFile.hadChapters = chapters;
+        } else if (!strcmp(line, "hints")) {
+            for (i = 1; i <= 30 && *v != '\0'; i++) {
+                const long step = strtol(v, &v, 10);
+                sFile.troubleHint[i] = step > 0 && step < 10 ? (u8)step : 0;
+                v += *v == ',';
+            }
+        } else if (!strcmp(line, "art")) {
+            for (i = 0; i < ART_WORDS && *v != '\0'; i++) {
+                sFile.art[i] = (u32)strtoul(v, &v, 16);
                 v += *v == ',';
             }
         } else if (!strcmp(line, "stock")) {
@@ -247,6 +296,8 @@ static void fileRead(int slot) {
     fclose(f);
 }
 
+static void hadNote(void);
+
 /* the file in the slot being played, read once per slot; FALSE when no game runs */
 static int fileLoad(void) {
     if (!playing()) {
@@ -255,7 +306,27 @@ static int fileLoad(void) {
     if (sFile.slot != gp->saveSlot) {
         fileRead(gp->saveSlot);
     }
+    if (!sFile.hadKnown && portFileOwn()) {
+        hadNote(); /* (a file from before 0.7.1, or a new one, played for the first time) */
+    }
     return 1;
+}
+
+/* a file loaded: what its slot keeps read again (the slot's records may be another save's now: file_in_play.h) */
+static int sHadDue; /* a file loaded, not yet asked what it had */
+
+void portGameplus2FileLoaded(void) {
+    sFile.slot = -1;
+    sHadDue = 1;
+}
+
+/* What the file had before the chapters counted is noted as it begins to play, not as the Art page or the Jukebox is
+ * first opened: pieces found in between would count as had, open by the old share and never be New */
+static void hadFrame(void) {
+    if (sHadDue && playing() && !portReplayActive() && !portStateSyncCopyHeld()) {
+        sHadDue = 0;
+        fileLoad();
+    }
 }
 
 void portGameplus2NewFile(void) {
@@ -264,6 +335,7 @@ void portGameplus2NewFile(void) {
     filePath(path, sizeof(path), gp->saveSlot);
     f = portFopen(path, "r");
     if (f == NULL) {
+        sFile.slot = -1;
         return; /* nothing kept for this slot */
     }
     fclose(f);
@@ -271,6 +343,11 @@ void portGameplus2NewFile(void) {
     memset(sFile.heard, 0, sizeof(sFile.heard)); /* the loadouts stay: they are the player's */
     memset(sFile.seen, 0, sizeof(sFile.seen));
     memset(sFile.inn, 0, sizeof(sFile.inn));
+    memset(sFile.art, 0, sizeof(sFile.art));
+    memset(sFile.troubleHint, 0, sizeof(sFile.troubleHint));
+    sFile.hadKnown = 1; /* (a new game had nothing open before) */
+    sFile.hadPieces = sFile.hadSprites = 0;
+    sFile.hadChapters = 0;
     fileWrite();
 }
 
@@ -322,6 +399,19 @@ void portFortuneRecord(const char* label) {
     memmove(sFile.fortunes[1], sFile.fortunes[0], (size_t)i * sizeof(sFile.fortunes[0]));
     snprintf(sFile.fortunes[0], sizeof(sFile.fortunes[0]), "%s", label);
     fileWrite();
+}
+
+/* --- A Trouble's hint bought on this file (port/include/port/troubles_more.h) --- */
+
+int portTroubleHintKept(int id, int set, int step) {
+    if (id < 1 || id > 30 || !fileLoad()) {
+        return 0;
+    }
+    if (set && sFile.troubleHint[id] != step) {
+        sFile.troubleHint[id] = (u8)step;
+        fileWrite();
+    }
+    return sFile.troubleHint[id];
 }
 
 int portTattleHeard(const char* tag, int mark) {
@@ -527,6 +617,7 @@ int portLoadoutWear(int i, char* msg, int msgSize);
 void portLoadoutFrame(void) {
     char msg[128];
     const int i = sWearPending;
+    hadFrame();
     if (i < 0) {
         return;
     }
@@ -748,10 +839,10 @@ int portEvtStorageCounts(struct EventEntry* event, int isFirstCall) {
 int portEvtStorageText(struct EventEntry* event, int isFirstCall) {
     /* the English (the key in port/assets/lang/<code>/save-block-storage.txt) and the tag after it */
     static const char* const kText[][2] = {
-        {"What would you like to do?", "<o>"}, {"You have no items to store.", "<k>"},
+        {"What would you like to do?", "\n<o>"}, {"You have no items to store.", "<k>"},
         {"The storage is full.", "<k>"},       {"Nothing is stored.", "<k>"},
         {"Your bag is full.", "<k>"},
-        {"Sell from your bag or from storage?", "<o>"}, /* (5: PORT_STORAGE_TEXT_SELL_ASK) */
+        {"Sell from your bag\nor from storage?", "\n<o>"}, /* (5: PORT_STORAGE_TEXT_SELL_ASK) */
     };
     static char sLine[sizeof(kText) / sizeof(kText[0])][256];
     static char sSelect[512];
@@ -774,24 +865,27 @@ int portEvtStorageText(struct EventEntry* event, int isFirstCall) {
         APPEND_SEL(sSelect, n, "\n%s", portTrGame("Store items"));
         APPEND_SEL(sSelect, n, "\n%s", portTrGame("Take out items"));
         APPEND_SEL(sSelect, n, "\n%s", portTrGame("Leave"));
-        evtSetValue(event, args[1], (EvtWord)sSelect);
+        evtSetValue(event, args[1], (EvtWord)portTextOwn(sSelect));
     } else if (which == PORT_STORAGE_TEXT_SELECT_SHOP) { /* the Howz of Badges' box (gor_01.c) */
         n = 0;
         APPEND_SEL(sSelect, n, "<select 0 3 260 999>\n%s", portTrGame("Shop"));
         APPEND_SEL(sSelect, n, "\n%s", portTrGame("Store items"));
         APPEND_SEL(sSelect, n, "\n%s", portTrGame("Take out items"));
         APPEND_SEL(sSelect, n, "\n%s", portTrGame("Leave"));
-        evtSetValue(event, args[1], (EvtWord)sSelect);
+        evtSetValue(event, args[1], (EvtWord)portTextOwn(sSelect));
     } else if (which == PORT_STORAGE_TEXT_SELL_FROM) { /* a shop's selling (evt_shop.c) */
         n = 0;
         APPEND_SEL(sSelect, n, "<select 0 2 260 999>\n%s", portTrGame("From the bag"));
         APPEND_SEL(sSelect, n, "\n%s", portTrGame("From storage"));
         APPEND_SEL(sSelect, n, "\n%s", portTrGame("Leave"));
-        evtSetValue(event, args[1], (EvtWord)sSelect);
+        evtSetValue(event, args[1], (EvtWord)portTextOwn(sSelect));
 #undef APPEND_SEL
     } else if (which >= 0 && which < (int)(sizeof(kText) / sizeof(kText[0]))) {
-        snprintf(sLine[which], sizeof(sLine[which]), "%s%s", portTrGame(kText[which][0]), kText[which][1]);
-        evtSetValue(event, args[1], (EvtWord)sLine[which]);
+        /* (the selling question after the shopkeeper's "What can I do for you?": a page of its own, as the game's
+           lines after a choice; its line ended before the stop, or the shopkeeper's next line went on behind it) */
+        snprintf(sLine[which], sizeof(sLine[which]), "%s%s%s", which == PORT_STORAGE_TEXT_SELL_ASK ? "<p>\n" : "",
+                 portTrGame(kText[which][0]), kText[which][1]);
+        evtSetValue(event, args[1], (EvtWord)portTextOwn(sLine[which]));
     }
     return EVT_RETURN_DONE;
 }
@@ -875,7 +969,7 @@ int portBattleExp(int exp) {
     if (percent != 100 && percent >= 0) {
         r = r * percent / 100;
     }
-    if (portRunRulesNoLevels() && r > 0) {
+    if (portRunRulesNoStarPoints() && r > 0) {
         r = 0; /* the run rule No level-ups (port/run_rules.h): Star Points don't count */
         printf("[runrules] no level-ups: a battle's %d Star Points not given\n", exp);
     }
@@ -976,6 +1070,139 @@ int portCollectibleAt(int i, const char** map, int* sprite, int* found) {
     return 1;
 }
 
+/* --- The chapters' pictures and tracks (port/include/port/chapter_goods.h) --- */
+
+/* each group's areas and the story from which its chapter is done: the ones the Gold Medal counts a chapter by
+ * (gold_medal_aurora.c kChapters), the last two waiting for the end */
+static const struct {
+    const char* areas;
+    int story;
+} kChapterGoods[PORT_CHAPTER_GOODS] = {
+    {"gor tik", STORY_STG1_00_PETAL_MEADOWS},
+    {"hei nok gon", STORY_STG2_00_BOGGLY_WOODS},
+    {"win mri", STORY_STG3_00_WELCOME_TO_GLITZVILLE},
+    {"tou", STORY_STG4_00_WELCOME_TO_STAGE_4},
+    {"usu gra jin", STORY_STG5_00_LOGBOOK},
+    {"muj dou", STORY_STG6_00_START},
+    {"rsh eki pik hom", STORY_STG7_00_START},
+    {"bom moo aji", STORY_STG8_00_START},
+    {"", STORY_STG8_END_AFTER_THE_BATTLE},
+    {"", STORY_STG8_END_AFTER_THE_BATTLE},
+};
+
+int portChapterGoodsOpen(int group, int sprites, int* found, int* total) {
+    int have = 0, all = 0;
+    size_t i;
+    if (found != NULL) {
+        *found = 0;
+    }
+    if (total != NULL) {
+        *total = 0;
+    }
+    if (group < 0 || group >= PORT_CHAPTER_GOODS || gp == NULL || pouchGetPtr() == NULL) {
+        return 0;
+    }
+    for (i = 0; i < sizeof(kCollectibles) / sizeof(kCollectibles[0]); i++) {
+        char area[4];
+        if (kCollectibles[i].sprite != (sprites != 0)) {
+            continue;
+        }
+        memcpy(area, kCollectibles[i].map, 3);
+        area[3] = '\0';
+        if (strstr(kChapterGoods[group].areas, area) != NULL) {
+            all++;
+            have += swGet(kCollectibles[i].flag) != 0;
+        }
+    }
+    if (found != NULL) {
+        *found = have;
+    }
+    if (total != NULL) {
+        *total = all;
+    }
+    return have >= all && (portStoryReached(kChapterGoods[group].story) ||
+                           portStoryReached(STORY_STG8_END_AFTER_THE_BATTLE));
+}
+
+int portStarPiecesFound(int* total) {
+    int i, n = 0, all = 0;
+    for (i = 0; i < portGswfNamesCount; i++) {
+        const PortNamedValue* v = &portGswfNames[i];
+        if (strstr(v->name, "STAR_PIECE") == NULL || strncmp(v->name, "GSWF_", 5) != 0) {
+            continue;
+        }
+        all++;
+        n += gp != NULL && swGet(v->value) ? 1 : 0;
+    }
+    /* (the world has 100 Star Pieces; the flags count a panel more) */
+    if (all > 100) {
+        all = 100;
+    }
+    if (total != NULL) {
+        *total = all;
+    }
+    return n < all ? n : all;
+}
+
+/* the file being played, seen by this rule for the first time: what it had, kept for good */
+static void hadNote(void) {
+    size_t i;
+    int g;
+    sFile.hadKnown = 1;
+    sFile.hadPieces = portStarPiecesFound(NULL);
+    sFile.hadSprites = 0;
+    if (portQol("jukebox_unlock") == 1) { /* (a share for each Shine Sprite opened tracks only with that choice) */
+        for (i = 0; i < sizeof(kCollectibles) / sizeof(kCollectibles[0]); i++) {
+            sFile.hadSprites += kCollectibles[i].sprite && swGet(kCollectibles[i].flag) != 0;
+        }
+    }
+    sFile.hadChapters = 0;
+    for (g = 0; g < PORT_CHAPTER_GOODS; g++) {
+        sFile.hadChapters |= portChapterGoodsOpen(g, 0, NULL, NULL) ? 1u << g : 0u;
+    }
+    printf("[gameplus] file %d had %d Star Pieces and %d Shine Sprites as its chapters begin to open pictures and "
+           "tracks\n", sFile.slot + 1, sFile.hadPieces, sFile.hadSprites);
+    fflush(stdout);
+    fileWrite();
+}
+
+int portFileHadPieces(void) {
+    return fileLoad() ? sFile.hadPieces : 0;
+}
+
+int portFileHadSprites(void) {
+    return fileLoad() ? sFile.hadSprites : 0;
+}
+
+int portFileHadChapter(int group) {
+    return group >= 0 && group < PORT_CHAPTER_GOODS && fileLoad() && ((sFile.hadChapters >> group) & 1);
+}
+
+int portArtSeen(int piece, int mark) {
+    int was;
+    if (piece < 0 || piece >= ART_WORDS * 32 || !fileLoad()) {
+        return 1;
+    }
+    was = (sFile.art[piece / 32] >> (piece % 32)) & 1;
+    if (mark && !was) {
+        sFile.art[piece / 32] |= 1u << (piece % 32);
+        fileWrite();
+    }
+    return was;
+}
+
+/* (port/include/port/hint_log.h: a Merluvlee hint's room) */
+int portCollectibleMapOf(int flag, const char** map) {
+    size_t i;
+    for (i = 0; i < sizeof(kCollectibles) / sizeof(kCollectibles[0]); i++) {
+        if (kCollectibles[i].flag == flag) {
+            *map = kCollectibles[i].map;
+            return 1;
+        }
+    }
+    return 0;
+}
+
 int portCollectiblesHere(int* pieces, int* piecesTotal, int* sprites, int* spritesTotal) {
     if (seqGetSeq() != SEQ_GAME || pouchGetPtr() == NULL) {
         *pieces = *piecesTotal = *sprites = *spritesTotal = 0;
@@ -1015,8 +1242,8 @@ void portJukeboxHeard(int id, int ch) {
 }
 
 int portJukeboxKnown(int id) {
-    if (id <= 0 || id >= portBgmCount() || portBgmName(id)[0] == '\0') {
-        return 0; /* (a nameless slot of the BGM table: listed, it was a blank track that played nothing) */
+    if (id <= 0 || id >= portBgmCount() || !portBgmOnDisc(id)) {
+        return 0; /* (a nameless slot of the BGM table, or a name with no stream: listed, it played nothing) */
     }
     if (portJukeboxUnlocked(id)) { /* the Jukebox's rules (qol_pc.c) */
         return 1;

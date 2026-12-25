@@ -22,6 +22,7 @@
 #include "port/file_write.h"
 #include "port/menu_tap.h"
 #include "port/mod_host.h"
+#include "port/open_world.h"
 #include "port/party.h"
 #include "port/pause_forms.h"
 #include "port/pause_settings.h"
@@ -34,11 +35,13 @@
 #include "port/text_fit.h"
 #include "port/tr.h"
 #include "port/ui_kit.h"
+#include "port/world_npc_clear.h"
 #include "battle/battle_unit.h"
 #include "driver/hitdrv.h"
 #include "driver/npcdrv.h"
 #include "driver/seqdrv.h"
 #include "driver/swdrv.h"
+#include "evt/evt_story.h"
 #include "evt/evt_cmd.h"
 #include "evt/evt_mario.h"
 #include "evt/evt_msg.h"
@@ -187,7 +190,7 @@ static const Player kPlayers[] = {
        UNIT_X_NAUT_PHD),
      "Cortez's Saber", UNIT_CORTEZ, 0, 0, 0, PORT_CARD_TRAIT_PIERCE, "Treasure, my friend, is a winning hand. Duel!",
      "Magnificent! A treasure for you.", "Ho ho! The sea is mine, and the cards too!"},
-    {"commuter", AREA_EX, "rsh_04", "\x83\x54\x83\x89\x83\x8A\x81\x5B\x83\x7D\x83\x93" /* salaryman */, "Express businessman", "On the Excess Express.", 283, 0, 3,
+    {"commuter", AREA_EX, "rsh_04", "\x83\x54\x83\x89\x83\x8A\x81\x5B\x83\x7D\x83\x93" /* salaryman */, "Express businessman", "On the Excess Express, later in Poshley Heights.", 283, 0, 3,
      P(UNIT_RUFF_PUFF, UNIT_POISON_POKEY, UNIT_SPIKY_PARABUZZY, UNIT_DARK_BOO, UNIT_GREEN_FUZZY),
      "Commuter Pokey", UNIT_POISON_POKEY, 0, 0, 1, 0, "Long ride. I play cards to unwind.",
      "Unwound! Here's my card.", "Deal closed."},
@@ -298,11 +301,17 @@ static void recWrite(void) {
     portFileWriteClose(f, p);
 }
 
+/* Keelhaul Key's Whacka has given his eighth bump and left the file in play (muj_00.c koburon_evt): his place
+   on the card circuit counts as done, so "every card player" stays in reach */
+static int whackaGone(void) {
+    return gp != NULL && swByteGet(GSW_MUJ00_WHACKA_BUMPS) >= 8;
+}
+
 static int beatenCount(void) {
     int i, n = 0;
     recRead();
     for (i = 0; i < PLAYERS; i++) {
-        n += sRec[i].wins > 0;
+        n += sRec[i].wins > 0 || (strcmp(kPlayers[i].key, "whacka") == 0 && whackaGone());
     }
     return n;
 }
@@ -550,6 +559,44 @@ void portCardsJourneyAskTexts(void) {
     setRows("pc_cards_rows", kRows, 2);
 }
 
+/* --- where they stand ---------------------------------------------------------------------------------------- */
+
+/* The game's own people come and go with the story (parked under the floor, y -1000, or in another room), so a player's
+ * first room isn't always where they are. Here: the other rooms the game itself moves them to, and the ones it leaves
+ * under the floor for good, who stand again where it had put them before (checked for every story point by
+ * tools/port/goal_places.py). */
+typedef struct Place {
+    const char* key;  /* kPlayers' */
+    const char* map;  /* the room (a prefix, as kPlayers') */
+    const char* npc;  /* the NPC's name there (Shift-JIS) */
+    int put;          /* 1: stood at x, y, z by us while offered and the game has them under the floor */
+    int x, y, z, ry;
+    int from;         /* put from this story point */
+} Place;
+
+static EVT_BEGIN(cj_hawk_own)
+    IF_INT_GREATER(GSW(GSW_STORY_PROGRESS), STORY_STG8_END_AFTER_THE_BATTLE)
+        CALL(evt_msg_print, 0, STRING("pc_pg_hawk_01"), 0, STRING("me"))
+    ELSE
+        CALL(evt_msg_print, 0, STRING("pc_pg_hawk_00"), 0, STRING("me"))
+    END_IF
+    RETURN
+EVT_END()
+
+static const Place kPlaces[] = {
+    /* the champion in the lobby: the game's own spot for him, which it uses only as Mario first leaves Glitzville */
+    {"rawk_hawk", "tou_02", "\x83\x60\x83\x83\x83\x93\x83\x73\x83\x87\x83\x93", 1, -15, 0, 25, 270, STORY_STG3_34_RETURN_TO_ROGUEPORT},
+    /* the Iron Cleft in the locker room: gone from it once Mario leaves as the champion */
+    {"iron_cleft", "tou_10", "\x83\x41\x83\x43\x83\x41\x83\x93", 1, 75, 0, -100, 270, STORY_STG3_34_RETURN_TO_ROGUEPORT},
+    /* Don Pianta retired (his room's other NPC of him, after his daughter's Trouble in chapter 5) */
+    {"don_pianta", "gor_03", "\x83\x7D\x83\x74\x83\x42\x83\x41\x83\x7B\x83\x58\x83\x4A\x83\x57\x83\x6D", 0, 0, 0, 0, 0, 0},
+    /* Mayor Bob by the cannon, from its firing on */
+    {"mayor_bob", "bom_01", "\x91\xBA\x92\xB7", 0, 0, 0, 0, 0, 0},
+    /* the businessman off the train: in Poshley Heights, where the game has him until Mario takes the train home */
+    {"commuter", "pik_00", "\x83\x54\x83\x89\x83\x8A\x81\x5B\x83\x7D\x83\x93", 1, 85, -5, 35, 0, STORY_STG6_56_ROGUEPORT_STATION},
+};
+#define PLACES ((int)(sizeof(kPlaces) / sizeof(kPlaces[0])))
+
 /* --- the talk ----------------------------------------------------------------------------------------------- */
 
 static NpcEntry* sNpc[PLAYERS];  /* the player's NPC in this room (this visit's) */
@@ -760,14 +807,31 @@ static void xnautFrame(int wanted) {
 
 /* --- each frame --------------------------------------------------------------------------------------------- */
 
-static int inMap(const Player* p) {
-    const size_t n = strlen(p->map);
-    return strncmp(sMap, p->map, n) == 0 && (sMap[n] == '\0' || sMap[n] == '_');
+static int roomIs(const char* map) {
+    const size_t n = strlen(map);
+    return strncmp(sMap, map, n) == 0 && (sMap[n] == '\0' || sMap[n] == '_');
 }
 
+/* the player's other place in this room, or NULL */
+static const Place* placeHere(const Player* p) {
+    int k;
+    for (k = 0; k < PLACES; k++) {
+        if (strcmp(kPlaces[k].key, p->key) == 0 && roomIs(kPlaces[k].map)) {
+            return &kPlaces[k];
+        }
+    }
+    return NULL;
+}
+
+static int inMap(const Player* p) {
+    return roomIs(p->map) || placeHere(p) != NULL;
+}
+
+/* (a player offered only in a window, the X-Naut Fortress's during chapter 7, is back after the story, when its
+   room opens again: "every card player" can't be missed for good) */
 static int reached(const Player* p) {
-    const int story = swStoryPeek();
-    return story >= p->story && (p->storyMax == 0 || story <= p->storyMax);
+    return portStoryPast(p->story) && (p->storyMax == 0 || !portStoryReached(p->storyMax + 1) ||
+                                       portStoryReached(STORY_STG8_END_AFTER_THE_BATTLE + 1));
 }
 
 /* the room's NPC named so (its setup's Shift-JIS name) */
@@ -783,6 +847,61 @@ static NpcEntry* findNpc(const char* sjis) {
     return NULL;
 }
 
+/* on the floor, not parked under it */
+static int standing(const NpcEntry* n) {
+    return n != NULL && n->position.y > -500.0f;
+}
+
+/* the player's NPC in this room: the one who stands, of the first room's and the other place's */
+static NpcEntry* npcOf(const Player* p) {
+    const Place* q = placeHere(p);
+    NpcEntry* a = roomIs(p->map) ? findNpc(p->npc) : NULL;
+    NpcEntry* b = q != NULL ? findNpc(q->npc) : NULL;
+    return standing(a) || b == NULL ? a : b;
+}
+
+static EVT_BEGIN(cj_put)
+    CALL(evt_npc_set_position, STRING("me"), LW(0), LW(1), LW(2))
+    CALL(evt_npc_set_ry, STRING("me"), LW(3))
+    RETURN
+EVT_END()
+
+/* one the game has under the floor for good, stood where it had them; Mario not on the spot */
+static void putFrame(const Player* p, NpcEntry* n) {
+    static char sSaid[32];
+    const Place* q = placeHere(p);
+    const MarioWork* m = marioGetPtr();
+    EventEntry* ev;
+    char what[96] = "";
+    float dist = 0.0f, dx, dz;
+    const int story = swStoryPeek();
+    if (q == NULL || !q->put || n == NULL || standing(n) || story < q->from || story == STORY_STG8_END_AFTER_THE_BATTLE) {
+        return;
+    }
+    dx = m->position.x - (float)q->x;
+    dz = m->position.z - (float)q->z;
+    if (dx * dx + dz * dz < 60.0f * 60.0f) {
+        return;
+    }
+    if (portWorldSpotBlocks((float)q->x, (float)q->y, (float)q->z, n->description, what, sizeof(what), &dist)) {
+        if (strcmp(sSaid, sMap) != 0) {
+            snprintf(sSaid, sizeof(sSaid), "%s", sMap);
+            printf("[cards3] %s not stood in %s: %s is there\n", p->name, sMap, what);
+            fflush(stdout);
+        }
+        return;
+    }
+    if ((ev = evtEntry(cj_put, 10, 0)) != NULL) {
+        ev->ownerNPC = n;
+        ev->lwData[0] = (EvtWord)q->x;
+        ev->lwData[1] = (EvtWord)q->y;
+        ev->lwData[2] = (EvtWord)q->z;
+        ev->lwData[3] = (EvtWord)q->ry;
+        printf("[cards3] %s stands in %s at (%d, %d, %d) (story %d)\n", p->name, sMap, q->x, q->y, q->z, story);
+        fflush(stdout);
+    }
+}
+
 static int sFreeFrames; /* frames on end Mario has been free (the test talk's wait) */
 
 void portCardsJourneyFrame(void) {
@@ -796,6 +915,20 @@ void portCardsJourneyFrame(void) {
         memset(sNpc, 0, sizeof(sNpc));
         memset(sOwn, 0, sizeof(sOwn));
         sXnTried = 0;
+        if (whackaGone()) {
+            static int sToldGone;
+            /* (the count may be complete now without a win: the achievement and the Playbill's goal told here) */
+            const int beaten = beatenCount();
+            portAchievementCounterMax("card_players", beaten);
+            if (beaten >= PLAYERS) {
+                portModeGoal(PB_CARDS, "road_all");
+            }
+            if (!sToldGone) {
+                sToldGone = 1;
+                printf("[cards3] Whacka has left Keelhaul Key: counted as done (%d of %d)\n", beaten, PLAYERS);
+                fflush(stdout);
+            }
+        }
     }
     if (seqCheckSeq() || marioStGetSystemLevel() != 0 || !marioChkCtrl() || portCardsActive()) {
         sFreeFrames = 0;
@@ -827,17 +960,29 @@ void portCardsJourneyFrame(void) {
             sNpc[i] = npcNameToPtr_NoAssert(XN_NAME);
             continue;
         }
-        n = sNpc[i] != NULL && (sNpc[i]->flags & NPC_FLAG_USED) ? sNpc[i] : findNpc(p->npc);
+        n = sNpc[i] != NULL && (sNpc[i]->flags & NPC_FLAG_USED) && standing(sNpc[i]) ? sNpc[i] : npcOf(p);
+        if (sNpc[i] != NULL && n != sNpc[i] && (sNpc[i]->flags & NPC_FLAG_USED) &&
+            sNpc[i]->talkEvt == (EvtWord*)cj_talk) {
+            sNpc[i]->talkEvt = sOwn[i];
+        }
         sNpc[i] = n;
         if (n == NULL) {
             continue;
         }
+        if (want) {
+            putFrame(p, n);
+        }
+        want = want && standing(n); /* (under the floor there is nobody to ask) */
         /* (never one whose talk the story has switched off, as mri_01's Punies for Bowser's visit (story 168..170):
            a talk given him then took the A meant for the planter, pm64run_49b) */
         if (want && n->talkEvt != (EvtWord*)cj_talk && n->talkEvt != NULL) {
             sOwn[i] = n->talkEvt; /* (the room may have given it another since: that one is its own now) */
+            if (strcmp(p->key, "rawk_hawk") == 0 && swStoryPeek() >= STORY_STG3_34_RETURN_TO_ROGUEPORT) {
+                sOwn[i] = (EvtWord*)cj_hawk_own; /* (his own talk is his goodbye as Mario first leaves) */
+            }
             n->talkEvt = (EvtWord*)cj_talk;
-            printf("[cards3] %s's talk offers cards in %s (story %d)\n", p->name, sMap, swStoryPeek());
+            printf("[cards3] %s's talk offers cards in %s (story %d) at %.0f %.0f %.0f\n", p->name, sMap, swStoryPeek(),
+                   n->position.x, n->position.y, n->position.z);
             fflush(stdout);
         } else if (!want && n->talkEvt == (EvtWord*)cj_talk) {
             n->talkEvt = sOwn[i];
@@ -1115,9 +1260,12 @@ int portCardsJournalMain(struct WindowWork* wp) {
         if (sBookSeen && portMenuPoint(&gx, &gy) == 1 && gy <= sBookY + 10.0f && gy >= sBookY - PAGE_BOTTOM) {
             if (gx >= sBookX + kPageX[0] - 10.0f && gx <= sBookX + kPageX[0] + PAGE_W + 10.0f) {
                 wp->dirRep |= DEMO_STICK_LEFT;
+                printf("[cards3] Card players book: a tap on the left page\n");
             } else if (gx >= sBookX + kPageX[1] - 10.0f && gx <= sBookX + kPageX[1] + PAGE_W + 10.0f) {
                 wp->dirRep |= DEMO_STICK_RIGHT;
+                printf("[cards3] Card players book: a tap on the right page\n");
             }
+            fflush(stdout);
         }
     }
     if ((wp->buttonRep & PAD_TRIGGER_R) || (wp->dirRep & (DEMO_STICK_RIGHT | DEMO_STICK_DOWN))) {

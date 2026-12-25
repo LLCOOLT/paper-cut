@@ -22,7 +22,11 @@
 #include "port/replay.h"
 #include "port/statesync.h"
 #include "port/practice.h"
+#include "port/practice_edit.h"
 #include "port/practice_tools.h"
+#include "port/battlex.h"
+#include "port/pm64_media.h"
+#include "port/ss_things.h"
 #ifdef TTYD_BACKEND_AURORA
 #include "port/mode_leave.h"
 #include "port/mode_lending.h"
@@ -279,6 +283,9 @@ static BattleUnit* battleMario(void) {
 int portPracticeStat(int which) {
     s16* f;
     BattleUnit* u;
+    if (which == PORT_STAT_CRYSTAL_STARS) {
+        return portPracticeCrystalStars();
+    }
     if (which == PORT_STAT_PIANTA_TOKENS) {
         return portPracticeInGame() && yuwp != NULL ? (int)yuwp->tokens : 0;
     }
@@ -293,6 +300,10 @@ void portPracticeSetStat(int which, int value) {
     PouchData* p;
     BattleUnit* u;
     s16* f;
+    if (which == PORT_STAT_CRYSTAL_STARS) {
+        portPracticeSetCrystalStars(value); /* (the stars' key items, Specials and Star Power with them) */
+        return;
+    }
     if (which == PORT_STAT_PIANTA_TOKENS) {
         if (portPracticeCanEdit() && yuwp != NULL) {
             const int clamped = value < 0 ? 0 : (value > 99999 ? 99999 : value);
@@ -334,7 +345,7 @@ void portPracticeSetStat(int which, int value) {
 int portPracticeStatByName(const char* name) {
     static const char* const kNames[PORT_STAT_COUNT] = {"coins", "hp",    "maxhp", "fp",         "maxfp",  "bp",
                                                         "sp",    "maxsp", "level", "starpoints", "pieces", "shines",
-                                                        "tokens"};
+                                                        "tokens", "stars"};
     int i;
     for (i = 0; name != NULL && i < PORT_STAT_COUNT; i++) {
         if (strcmp(name, kNames[i]) == 0) {
@@ -375,7 +386,8 @@ void portPracticeShow(void) {
 const char* portPracticeItemName(int id, char* out, int size) {
     const char* text;
     int n = 0;
-    if (id <= 0 || id >= BADGE_MAX || gp == NULL || itemDataTable[id].name == NULL) {
+    if (id <= 0 || id >= PORT_ITEM_END || (id >= BADGE_MAX && id < PORT_ITEM_MIN) || gp == NULL ||
+        itemDataTable[id].name == NULL) {
         snprintf(out, (size_t)size, "?");
         return out;
     }
@@ -406,8 +418,34 @@ const char* portPracticeItemName(int id, char* out, int size) {
     return out;
 }
 
+/* Paper Mario 64's badges and dishes and Sticker Star's Things (the port's items past the game's table): listed
+ * while their game is linked and their setting on, the games' own tests (port/include/port/pm64_media.h, ss_things.h) */
+static int linkedItemOn(int id) {
+    return (portPm64BadgeIndex(id) >= 0 && portPm64BadgesActive()) || (portPm64FoodIs(id) && portPm64FoodActive()) ||
+           (portSsThingIs(id) && portSsThingsOn());
+}
+
+/* 0 an item, 1 a badge, 2 a key item, -1 neither (the gaps; the port's other items, not in the editor) */
+static int itemKindOf(int id) {
+    if (id >= PORT_ITEM_MIN) {
+        return portPm64BadgeIndex(id) >= 0 ? 1 : (portPm64FoodIs(id) || portSsThingIs(id)) ? 0 : -1;
+    }
+    return id >= BADGE_MIN ? 1 : id >= ITEM_MIN && id < ITEM_MAX ? 0 : id >= KEY_ITEM_MIN && id < KEY_ITEM_MAX ? 2 : -1;
+}
+
+int portPracticeItemListedIn(int kind, int id) {
+    return portPracticeItemListed(id) && itemKindOf(id) == kind;
+}
+
 int portPracticeItemListed(int id) {
     const char* name;
+    if (id >= PORT_ITEM_MIN && id < PORT_ITEM_END) {
+        portItemsInit();
+        if (!linkedItemOn(id) || gp == NULL || (name = itemDataTable[id].name) == NULL) {
+            return 0;
+        }
+        return portMsgHas(name);
+    }
     if (id <= 0 || id >= BADGE_MAX || gp == NULL || (name = itemDataTable[id].name) == NULL) {
         return 0;
     }
@@ -424,7 +462,7 @@ void portPracticeItemsCheck(void) {
         char name[96];
         printf("[practice] items: kind %d", kind);
         for (id = portPracticeItemFirst(kind); id < portPracticeItemEnd(kind); id++) {
-            if (!portPracticeItemListed(id)) {
+            if (!portPracticeItemListedIn(kind, id)) {
                 left++;
                 continue;
             }
@@ -445,7 +483,7 @@ int portPracticeItemFirst(int kind) {
 }
 
 int portPracticeItemEnd(int kind) {
-    return kind == 0 ? ITEM_MAX : kind == 1 ? BADGE_MAX : KEY_ITEM_MAX;
+    return kind == 0 || kind == 1 ? PORT_ITEM_END : KEY_ITEM_MAX; /* (past the game's: the linked games' items) */
 }
 
 int portPracticeGiveItem(int id) {
@@ -454,6 +492,9 @@ int portPracticeGiveItem(int id) {
     }
     portPracticeTaint();
     portDiscoverUsed("item_editor"); /* (out of Things to try) */
+    if (portPracticeGiveSpecial(id) >= 0) {
+        return 1; /* a Crystal Star: its Special and Star Power with it */
+    }
     return pouchGetItem((ItemType)id) ? 1 : 0;
 }
 

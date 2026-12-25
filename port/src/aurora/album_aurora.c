@@ -5,20 +5,29 @@
 #include "port/labs.h"
 #include "port/discover.h"
 #include "port/game_tables.h"
+#include "port/costume.h" /* portStickerItemSeen */
+#include "port/file_in_play.h"
 #include "port/file_pc.h"
+#include "port/file_write.h"
 #include "port/hook_list.h"
 #include "port/menu_tap.h"
 #include "port/mod_host.h"
+#include "port/mode_lending.h"
+#include "port/open_world.h"
 #include "port/practice.h"
 #include "port/qol.h"
+#include "port/record_file.h"
 #include "port/replay.h"
 #include "port/settings.h"
+#include "port/special_places.h"
+#include "port/statesync.h"
 #include "port/tr.h"
 #include "port/ui_kit.h"
 #include "data/item_data.h"
 #include "driver/msgdrv.h"
 #include "driver/seqdrv.h"
 #include "driver/swdrv.h"
+#include "evt/evt_story.h"
 #include "mario/mario_pouch.h"
 #include "mario/mariost.h"
 #include "win/win_main.h"
@@ -68,8 +77,11 @@ static int sBuilt;
 static int named(int item) {
     const char* tag = itemDataTable[item].name;
     const char* s;
-    if (tag == NULL || tag[0] == '\0' || itemDataTable[item].icon_id == 0) {
+    if (tag == NULL || tag[0] == '\0' || strcmp(tag, "in_unknown_item") == 0 || itemDataTable[item].icon_id == 0) {
         return 0;
+    }
+    if (item == ITEM_UNK_STAR_0x69) {
+        return 0; /* (the Star Stone: named on the disc, but nothing in the game gives it) */
     }
     s = msgSearch(tag);
     return s != NULL && s[0] != '\0' && strcmp(s, tag) != 0;
@@ -100,9 +112,10 @@ static void build(void) {
 /* --- the record: had and hints bought, this file's ------------------------------------------------------------ */
 
 #define BITS 512
+#define POLL_FRAMES 60
 static unsigned char sHad[BITS / 8], sHint[BITS / 8];
-static char sPath[1024];
-static int sLoads = -1, sDirty, sSaveIn;
+static char sPath[1024], sName[20];
+static int sLoads = -1, sDirty, sSaveIn, sRetry, sNewSeen;
 
 static int bit(const unsigned char* b, int i) {
     return i > 0 && i < BITS && (b[i / 8] >> (i % 8) & 1);
@@ -115,7 +128,7 @@ static void setBit(unsigned char* b, int i) {
 }
 
 static void save(void) {
-    char dir[1024], tmp[1100];
+    char dir[1024];
     FILE* f;
     int i;
     if (!sDirty || sPath[0] == '\0') {
@@ -125,11 +138,10 @@ static void save(void) {
     portMkdir(dir);
     snprintf(dir, sizeof(dir), "%s/Album/%s", portPracticeUserDir(), PORT_GAME_ID);
     portMkdir(dir);
-    snprintf(tmp, sizeof(tmp), "%s.tmp", sPath);
-    if ((f = portFopen(tmp, "w")) == NULL) {
+    if ((f = portFileWriteOpen(sPath, "w")) == NULL) {
         return;
     }
-    fprintf(f, "# Paper Cut's album: what this save file has had, and the hints bought\n");
+    fprintf(f, "# Paper Cut's album: what this save file has had, and the hints bought\nname=%s\n", sName);
     for (i = 1; i < BITS; i++) {
         if (bit(sHad, i)) {
             fprintf(f, "had %d\n", i);
@@ -138,71 +150,110 @@ static void save(void) {
             fprintf(f, "hint %d\n", i);
         }
     }
-    if (!portCloseWritten(f)) {
-        portRemove(tmp); /* (a full disk: the album stays as it was, written again with the next change) */
-        return;
+    if (portRecordWriteClose(f, sPath, 1)) { /* (a full disk: the album stays as it was, written again later) */
+        sDirty = 0;
     }
-    portRename(tmp, sPath);
-    sDirty = 0;
 }
 
-/* the file in play changed (loaded, a new game): its record */
+/* the lines of the record at path added to what's known: 0 when it can't be opened */
+static int readAdd(const char* path) {
+    char line[64];
+    FILE* f = portFopen(path, "r");
+    if (f == NULL) {
+        return 0;
+    }
+    while (fgets(line, sizeof(line), f) != NULL) {
+        int v;
+        if (strchr(line, '\n') == NULL) {
+            continue; /* (cut short there by a power cut: "had 25" of 250 is no other item had) */
+        }
+        if (sscanf(line, "had %d", &v) == 1) {
+            setBit(sHad, v);
+        } else if (sscanf(line, "hint %d", &v) == 1) {
+            setBit(sHint, v);
+        }
+    }
+    fclose(f);
+    return 1;
+}
+
+static int counting(void) {
+    return portFileInPlay() && !portReplayActive() && !portStateSyncCopyHeld() &&
+           (seqGetSeq() == SEQ_GAME || seqGetSeq() == SEQ_BATTLE);
+}
+
+/* The file in play changed (loaded, a new game): its record. What's there is only ever added to: a record that is
+ * there but can't be opened now is tried again, never written over; a new game sets the old one aside. (0.7.0 and
+ * the first 0.7.1 playtests wrote no name line and no backup, so portRecordOpen would take theirs for damaged:
+ * read here, whatever is in them, the record and its backup together.) */
 static void fileCheck(void) {
     const int loads = portPracticeFileLoads();
-    char line[64];
-    FILE* f;
-    if (loads == sLoads) {
+    char prev[1100];
+    int whole;
+    if (loads == sLoads || !counting() || (sRetry > 0 && --sRetry > 0)) {
         return;
     }
     save();
-    sLoads = loads;
     memset(sHad, 0, sizeof(sHad));
     memset(sHint, 0, sizeof(sHint));
     sPath[0] = '\0';
     sDirty = 0;
-    if (gp == NULL || gp->lastSlot < 0 || gp->lastSlot > 3) {
+    if (gp->lastSlot < 0 || gp->lastSlot > 3) {
+        sLoads = loads;
         return;
     }
+    snprintf(sName, sizeof(sName), "%.16s", (const char*)gp->playerName);
     snprintf(sPath, sizeof(sPath), "%s/Album/%s/file%d.txt", portPracticeUserDir(), PORT_GAME_ID, (int)gp->lastSlot + 1);
-    if (swByteGet(0) == 0) { /* (a new game: its own record from nothing) */
+    if (portFileNewGameOnce(&sNewSeen)) { /* (its own record from nothing) */
+        portRecordSetAside(sPath, "album");
+        sLoads = loads;
         sDirty = 1;
+        sSaveIn = 1;
         return;
     }
-    if ((f = portFopen(sPath, "r")) != NULL) {
-        while (fgets(line, sizeof(line), f) != NULL) {
-            int v;
-            if (sscanf(line, "had %d", &v) == 1) {
-                setBit(sHad, v);
-            } else if (sscanf(line, "hint %d", &v) == 1) {
-                setBit(sHint, v);
-            }
-        }
-        fclose(f);
+    portRecordBackupPath(sPath, prev, sizeof(prev));
+    whole = readAdd(sPath);
+    if (!whole && portPathKind(sPath) != 0) {
+        printf("[album] file %d's record can't be opened now: tried again\n", (int)gp->lastSlot + 1);
+        fflush(stdout);
+        sPath[0] = '\0';
         sDirty = 0;
+        sRetry = 120;
+        return;
     }
+    sLoads = loads;
+    sDirty = 0;
+    if (readAdd(prev)) {
+        sDirty |= !whole; /* (and anything only the backup had) */
+    } else {
+        sDirty = whole; /* (no backup yet: made) */
+    }
+    sSaveIn = sDirty ? 1 : 0;
     printf("[album] file %d's record read\n", (int)gp->lastSlot + 1);
     fflush(stdout);
 }
 
-static int counting(void) {
-    return gp != NULL && !portReplayActive() && (seqGetSeq() == SEQ_GAME || seqGetSeq() == SEQ_BATTLE);
+void portAlbumFlush(void) {
+    save();
+    sPath[0] = '\0';
+    sLoads = -1;
+    sDirty = 0;
+    sSaveIn = 0;
 }
 
 static void itemGetPost(BOOL* result, ItemType type) {
     if (*result && counting()) {
         fileCheck();
-        if (!bit(sHad, (int)type)) {
-            setBit(sHad, (int)type);
-            sSaveIn = 120;
-        }
+        setBit(sHad, (int)type);
     }
 }
 
-/* what's in the bag, storage and the badge list now: had */
+/* what's in the bag, storage and the badge list now: had (looked at every second too: a trade, a cooked dish or a
+ * scene can put a thing there without the pick-up). Not while a mode or a special place lends them. */
 static void holdings(void) {
     const PouchData* p = pouchGetPtr();
     int i;
-    if (p == NULL) {
+    if (p == NULL || sPath[0] == '\0' || portModeLending() || portSpecialLending() || portStateSyncCopyHeld()) {
         return;
     }
     for (i = 0; i < MAX_KEY_ITEMS; i++) {
@@ -219,14 +270,118 @@ static void holdings(void) {
     }
 }
 
-/* the game's own pick-up of it done (not with a seed: its places hold other things) */
+/* The key items the story itself hands over, and the step it can't be past without them: most from the game's own
+ * table of story steps, whose set-up of each step gives them (src/event.c), the rest from the scene named. For the
+ * ones the game has no pick-up flag of their own for, or whose flag the table of places lists under another item
+ * (the four castle keys are one there). The prizes, the shop goods and what a player can finish without stay "?". */
+static const struct {
+    short item, story;
+} kStory[] = {
+    {ITEM_BOOTS, STORY_STG0_01_PLAZA},
+    {ITEM_HAMMER, STORY_STG0_01_PLAZA},
+    {ITEM_MAGICAL_MAP, STORY_STG0_01_PLAZA},
+    {ITEM_PLANE_CURSE, STORY_STG0_13_FIRST_FLIGHT},
+    {ITEM_MOON_STONE, STORY_STG1_06_01_GOLD_FUZZY},
+    {ITEM_SUN_STONE, STORY_STG1_06_01_GOLD_FUZZY},
+    {ITEM_CASTLE_KEY_0x0D, STORY_STG1_12_02_LOCK},
+    {ITEM_BLACK_KEY_0x22, STORY_STG1_13_01_50_SECONDS_TO_ESCAPE},
+    {ITEM_PAPER_CURSE, STORY_STG1_13_02_KEY_2},
+    {ITEM_CASTLE_KEY_0x0C, STORY_STG1_13_03_LOCK_2},
+    {ITEM_CASTLE_KEY_0x0F, STORY_STG1_15_02_LOCK_3},
+    {ITEM_CASTLE_KEY_0x0E, STORY_STG1_15_04_LOCK_4},
+    {ITEM_DIAMOND_STAR, STORY_STG1_17_FATHER_AND_SON_REUNITED},
+    {ITEM_NECKLACE, STORY_STG2_09_FLURRIE_JOINS},
+    {ITEM_RED_KEY, STORY_STG2_14_PUNI_ELDER_FREED},
+    {ITEM_PUNI_ORB, STORY_STG2_16_PUNI_ELDER_POWERS},
+    {ITEM_BLUE_KEY, STORY_STG2_19_INSIDE_THE_BLUE_CELL},
+    {ITEM_SUPER_BOOTS, STORY_STG2_21_04_ESCAPE},
+    {ITEM_EMERALD_STAR, STORY_STG2_25_AFTER_THE_BOSS_BATTLE},
+    {ITEM_BLIMP_TICKET, STORY_STG2_47_AFTER_GETTING_THE_TICKET},
+    {ITEM_SUPER_HAMMER, STORY_STG3_20_02_BACK_TO_THE_MINORS},
+    {ITEM_STORAGE_KEY_0x12, STORY_STG3_20_07_00_STORAGE_ROOM_UNLOCKED},
+    {ITEM_STORAGE_KEY_0x13, STORY_STG3_20_15_UNLOCKING_THE_DOOR},
+    {ITEM_CHAMPS_BELT, STORY_STG3_30_NEW_CHAMPION},
+    {ITEM_GOLD_STAR, STORY_STG3_33_PEACH_THE_SECRET_WEAPON},
+    {ITEM_SHOP_KEY, STORY_STG4_04_STORAGE_ROOM_UNLOCKED},
+    {ITEM_TUBE_CURSE, STORY_STG4_05_STRAW_TEPEE},
+    {ITEM_STEEPLE_KEY_0x16, STORY_STG4_09_05_LOCK},
+    {ITEM_SUPERBOMBOMB, STORY_STG4_13_VIVIAN_JOINS},
+    {ITEM_THE_LETTER_P, STORY_STG4_14_NAME_GUESSING},
+    {ITEM_STEEPLE_KEY_0x17, STORY_STG4_14_NAME_GUESSING},
+    {ITEM_RUBY_STAR, STORY_STG4_15_03_THE_RUBY_STAR},
+    {ITEM_OLD_LETTER, STORY_STG4_36_BOBBERYS_DECISION},
+    {ITEM_CHUCKOLA_COLA, STORY_STG5_18_BOBBERY_RESCUE_2},
+    {ITEM_SKULL_GEM, STORY_STG5_19_SKULL_ROCK},
+    {ITEM_BLACK_KEY_0x24, STORY_STG5_21_01_BOAT_MOD_OBTAINED},
+    {ITEM_BOAT_CURSE, STORY_STG5_22_FLOODGATE},
+    {ITEM_GATE_HANDLE, STORY_STG5_22_FLOODGATE},
+    {ITEM_SAPPHIRE_STAR, STORY_STG5_43_X_NAUTS_RETREAT},
+    {ITEM_RED_POTION, STORY_STG5_46_PEACH_DISK_SEARCH}, /* (aji_06: Peach's machine starts with all four in) */
+    {ITEM_BLUE_POTION, STORY_STG5_46_PEACH_DISK_SEARCH},
+    {ITEM_ORANGE_POTION, STORY_STG5_46_PEACH_DISK_SEARCH},
+    {ITEM_GREEN_POTION, STORY_STG5_46_PEACH_DISK_SEARCH},
+    {ITEM_WEDDING_RING, STORY_STG5_64_01_WEDDING_RING_DELIVERY},
+    {ITEM_TRAIN_TICKET, STORY_STG5_66_BELDAM_FINDS_OUT},
+    {ITEM_GALLEY_POT, STORY_STG6_06_PENNINGTONS_ASSISTANT},
+    {ITEM_AUTOGRAPH, STORY_STG6_12_GIVE_AUTOGRAPH},
+    {ITEM_RAGGED_DIARY, STORY_STG6_18_BLANKET_EXCHANGE},
+    {ITEM_BLANKET, STORY_STG6_19_GIVE_BLANKET},
+    {ITEM_VITAL_PAPER, STORY_STG6_24_A_VITAL_CLUE},
+    {ITEM_BRIEFCASE, STORY_STG6_27_RIVERSIDE_STATION}, /* (rsh_02: laid out with the ring and the earrings) */
+    {ITEM_GOLD_RING, STORY_STG6_27_RIVERSIDE_STATION},
+    {ITEM_SHELL_EARRINGS, STORY_STG6_27_RIVERSIDE_STATION},
+    {ITEM_STATION_KEY_0x18, STORY_STG6_29_STATION_DOOR_UNLOCKED},
+    {ITEM_STATION_KEY_0x19, STORY_STG6_32_UNLOCKING_THE_DOOR},
+    {ITEM_ULTRA_BOOTS, STORY_STG6_37_ELEVATOR_KEY},
+    {ITEM_ELEVATOR_KEY_0x1A, STORY_STG6_38_RIDE_THE_ELEVATOR},
+    {ITEM_GARNET_STAR, STORY_STG6_54_WELCOME_BACK},
+    {ITEM_ULTRA_HAMMER, STORY_STG6_END_ULTRA_HAMMER},
+    {ITEM_GOLDBOB_GUIDE, STORY_STG7_03_WHERES_WHITE},
+    {ITEM_ELEVATOR_KEY_0x1B, STORY_STG7_10_ELEVATOR_ACTIVATED},
+    {ITEM_ELEVATOR_KEY_0x1C, STORY_STG7_15_ROOM_KEYS},
+    {ITEM_CARD_KEY_0x1D, STORY_STG7_15_ROOM_KEYS},
+    {ITEM_CARD_KEY_0x1E, STORY_STG7_15_ROOM_KEYS},
+    {ITEM_CARD_KEY_0x1F, STORY_STG7_16_FACTORY_DOOR},
+    {ITEM_CARD_KEY_0x20, STORY_STG7_19_THE_DOOR_TO_LORD_CRUMP},
+    {ITEM_CRYSTAL_STAR, STORY_STG7_25_00_BOWSER_POSHLEY_HEIGHTS},
+    {ITEM_PALACE_KEY_0x2E, STORY_STG8_01_02_LOCK},
+    {ITEM_STAR_KEY, STORY_STG8_05_STAR_KEY_SLOT},
+    {ITEM_PALACE_KEY_0x26, STORY_STG8_07_BELDAM_CONFRONTATION}, /* (the Riddle Tower's eight: all its locks) */
+    {ITEM_PALACE_KEY_0x27, STORY_STG8_07_BELDAM_CONFRONTATION},
+    {ITEM_PALACE_KEY_0x28, STORY_STG8_07_BELDAM_CONFRONTATION},
+    {ITEM_PALACE_KEY_0x29, STORY_STG8_07_BELDAM_CONFRONTATION},
+    {ITEM_PALACE_KEY_0x2A, STORY_STG8_07_BELDAM_CONFRONTATION},
+    {ITEM_PALACE_KEY_0x2B, STORY_STG8_07_BELDAM_CONFRONTATION},
+    {ITEM_PALACE_KEY_0x2C, STORY_STG8_07_BELDAM_CONFRONTATION},
+    {ITEM_PALACE_KEY_0x2D, STORY_STG8_07_BELDAM_CONFRONTATION},
+    {ITEM_PALACE_KEY_0x2F, STORY_STG8_10_LOCK},
+    {ITEM_PALACE_KEY_0x30, STORY_STG8_14_LOCK},
+};
+
+/* a randomizer seed or an Archipelago one, or an open-world file whatever this start's seed: its places and steps
+ * hand over other things */
+static int seeded(void) {
+    const char* seed = portApRunSeed();
+    const char* rando = portRandoActive();
+    return portOpenOn() || (seed != NULL && seed[0] != '\0') || (rando != NULL && rando[0] != '\0');
+}
+
+/* the game's own pick-up of it done, or its story past the step that gives it (not with a seed) */
 static int pickedUp(int item) {
     PortItemWhere w;
     int n;
-    const char* seed = portApRunSeed();
-    const char* rando = portRandoActive();
-    if ((seed != NULL && seed[0] != '\0') || (rando != NULL && rando[0] != '\0')) {
-        return 0;
+    for (n = 0; n < (int)(sizeof(kStory) / sizeof(kStory[0])); n++) {
+        if (kStory[n].item == item && portStoryReached(kStory[n].story)) {
+            return 1;
+        }
+    }
+    if ((item == ITEM_CONTACT_LENS && swGet(GSWF_GOR01_LENS_DELIVERED)) ||
+        (item == ITEM_DATA_DISK && swGet(GSWF_AJI11_PEACH5_DATA_DISK_TAKEN))) {
+        return 1;
+    }
+    if ((item >= ITEM_SUPER_LUIGI1 && item <= ITEM_SUPER_LUIGI5) || item == ITEM_UNK_PAPER_0x53 ||
+        item == ITEM_UNK_PAPER_0x54 || (item >= ITEM_UNKNOWN_0x6F && item <= ITEM_UNKNOWN_0x71)) {
+        return 0; /* (the table of places uses these ids for the partners joining and for coins) */
     }
     for (n = 0; portItemWhereAt(item, n, &w); n++) {
         if (w.flagKind == 1 ? swGet(w.flagIndex) != 0 : w.flagKind == 0 ? swByteGet(w.flagIndex) >= w.flagValue : 0) {
@@ -234,6 +389,31 @@ static int pickedUp(int item) {
         }
     }
     return 0;
+}
+
+/* Is the stickers' record this game's? Up to 0.7.0 a new game took over the one of the game before it in its slot.
+ * One that has a key item the story hands over well past where this file is (30 steps, about a chapter) is that
+ * game's: nothing in it proves anything here. (With a seed the story says nothing of it.) */
+static int stickersOwn(void) {
+    int n;
+    for (n = 0; n < (int)(sizeof(kStory) / sizeof(kStory[0])) && !seeded(); n++) {
+        if (kStory[n].story > swStoryPeek() + 30 && portStickerItemSeen(kStory[n].item)) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+/* had, by what the game and Paper Cut's other records keep of it, whatever the album's own record missed: the
+ * badge's "found" flag, the dish's in the recipe log, the stickers' record; without a seed, its place and story */
+static int proven(int item, int stickers) {
+    if (item >= BADGE_MIN && item < BADGE_MAX) {
+        return swGet(GSWF_BADGE_FOUND_BASE + item - BADGE_MIN) != 0; /* (every badge got sets its flag) */
+    }
+    if (item >= WIN_RECIPE_MIN && item < ITEM_MAX && swGet(WIN_RECIPE_COOKED_SW(item - WIN_RECIPE_MIN))) {
+        return 1;
+    }
+    return (stickers && portStickerItemSeen(item)) || (!seeded() && pickedUp(item));
 }
 
 static int had(int item) {
@@ -301,14 +481,15 @@ static void counts(int s, int* got, int* all) {
 }
 
 void portAlbumOpen(void) {
-    int i;
+    int i, stickers;
     if (!sBuilt) {
         build();
     }
     fileCheck();
     holdings();
-    for (i = 0; i < sCount; i++) {
-        if (!had(sEntry[i]) && pickedUp(sEntry[i])) {
+    stickers = stickersOwn();
+    for (i = 0; i < sCount && sPath[0] != '\0'; i++) {
+        if (!had(sEntry[i]) && proven(sEntry[i], stickers)) {
             setBit(sHad, sEntry[i]);
         }
     }
@@ -324,6 +505,13 @@ void portAlbumOpen(void) {
             counts(s, &got, &all);
             printf("[album] %s: %d of %d\n", kSection[s], got, all);
         }
+        printf("[album] key items still \"?\":");
+        for (i = sFrom[S_KEYS]; i < sFrom[S_KEYS + 1]; i++) {
+            if (!had(sEntry[i])) {
+                printf(" 0x%02x", sEntry[i]);
+            }
+        }
+        printf("\n");
     }
     fflush(stdout);
 }
@@ -585,8 +773,11 @@ void portAlbumInit(void) {
 }
 
 void portAlbumFrame(void) {
-    static int sTold;
+    static int sTold, sPoll;
     if (!counting()) {
+        if (!portFileInPlay()) {
+            save(); /* (back at the title: nothing left to write) */
+        }
         return;
     }
     if (!sTold && portAlbumOn() && seqGetSeq() == SEQ_GAME) {
@@ -594,6 +785,13 @@ void portAlbumFrame(void) {
         portDiscoverReady("album");
     }
     fileCheck();
+    if (++sPoll >= POLL_FRAMES) {
+        sPoll = 0;
+        holdings();
+    }
+    if (sDirty && sSaveIn <= 0) {
+        sSaveIn = 120;
+    }
     if (sSaveIn > 0 && --sSaveIn == 0) {
         save();
     }

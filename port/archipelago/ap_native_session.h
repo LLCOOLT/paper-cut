@@ -34,7 +34,7 @@ void deathLinkFrame(port_ap::Client& client, bool enabled, bool canDie);
 
 // Reconnecting: after a connection that failed or closed (not one the server refused), again
 // after 5, 10, 20, then every 60 seconds; true when it's time
-bool reconnectDue(const port_ap::Client& client);
+bool reconnectDue(const port_ap::Client& client, int wait = 0); // wait: seconds between tries (0: 5, 10, 20, then 60)
 void reconnectReset();
 
 // this player's id for the server (Connect's uuid), kept in the user folder
@@ -50,11 +50,25 @@ bool unnamed(const std::string& name, int64_t id);
 // the Archipelago item's (PORT_ICON_AP). Asked before the give (a progressive item's tier)
 std::string itemShown(port_ap::Client& client, int64_t id, int rom, int* icon);
 
+// The file in play, when nothing says whose it is (port/include/port/ap_native.h's portApFileAsk): asked over the
+// field, once until it is answered; call it each frame while that holds. done(yes) only for the same file and slot
+void askFile(unsigned key, const std::string& slotName, bool played, void (*done)(bool yes));
+// the question no longer needed (the page answered it, another file or room): taken back, shown or still waiting
+void askFileOver();
+
+// The file in play and the slot, for the Start menu's page: None (not connected, no file), Ask and No can be made the
+// slot's (fileUse)
+enum class FileState { None, Ours, Other, Ask, No };
+FileState fileState();
+void fileUse();
+
 // --- the session as ttyd_ap.cpp keeps it, for the Start menu's tracker and hints (archipelago_tracker.cpp) ---
 // the connection (nullptr before the first Connect); its status says whether it's up
 port_ap::Client* sessionClient();
 // the locations this slot has checked: the server's at Connected, and every one sent since
 const std::set<int64_t>& sessionChecked();
+// the items the server has sent this slot (Archipelago ids, each copy), oldest first
+std::vector<int64_t> sessionReceived();
 // the item a location of this slot holds, as the seed (or the server's scouts) has it: false when unknown
 bool sessionPlacement(int64_t location, int64_t& item, int& player);
 // the hints about this slot (the server's lines for them; found: the item's been found since)

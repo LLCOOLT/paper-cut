@@ -166,6 +166,8 @@ static const struct {
     const char* track;
     const char* name;
 } kThemes[] = {
+    /* (saved by number: 0.7.0 had a 12, "The pirate ship", whose stream is on no disc; settings_layout.cpp moves an
+       older file's numbers past it) */
     {NULL, "The game's own"},
     {"BGM_ZAKO_BATTLE1", "Battle"},
     {"BGM_KOBOSS_BATTLE1", "Strong foe"},
@@ -178,7 +180,6 @@ static const struct {
     {"BGM_BOSS_STG4_RUNPELL1", "Doopliss"},
     {"BGM_BOSS_STG4_FAKEMARIO1", "Doopliss as Mario"},
     {"BGM_BOSS_STG5_KORTESS1", "Cortez"},
-    {"BGM_BOSS_STG5_SHIP1", "The pirate ship"},
     {"BGM_BOSS_STG6_GREAT_MOAMOA1", "Smorg"},
     {"BGM_BOSS_STG8_3RDHEAD1", "Sir Grodus"},
     {"BGM_BOSS_STG8_KOOPA", "Bowser"},
@@ -212,6 +213,16 @@ const char* portPgBattleThemeName(int i) {
     return i >= 0 && i < THEMES ? kThemes[i].name : "";
 }
 
+int portPgBattleThemeOf(const char* track) {
+    int i;
+    for (i = 1; i < THEMES; i++) {
+        if (strcmp(kThemes[i].track, track) == 0) {
+            return i;
+        }
+    }
+    return -1;
+}
+
 const char* portPgThemeAreaName(int area) {
     return area >= 0 && area < PORT_PG_THEME_AREAS ? kAreas[area].name : "";
 }
@@ -242,7 +253,7 @@ int portPgBattleThemePinned(int id, int* pinned) {
         for (area = 0; area < PORT_PG_THEME_AREAS; area++) {
             char key[32];
             snprintf(key, sizeof(key), "pg_battle_theme_%d", area);
-            sKeys[area] = portSettingsDeclare(key, 0, 0, THEMES - 1);
+            sKeys[area] = portSettingsDeclare(key, 0, 0, THEMES); /* (THEMES: 0.7.0's last) */
         }
     }
     if (id != sUsual || id < 0 || gp == NULL) {

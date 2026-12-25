@@ -10,7 +10,10 @@
  *    (Field trials) is the second way in.
  *  - A trial is a room, a partner and targets: flags of the game's own (a poster blown, a wall bombed, a foe in the
  *    Tattle Log, a switch hit, a bush's item found), each made fresh at the start, or a room ridden across on Yoshi
- *    (the trial's own). Done when every target is. Each trial's partner is put out at its start. The clock runs
+ *    (the trial's own). Done when every target is, each counted only when done in its own area (its room's first
+ *    three letters): one done elsewhere (fast travel out, a mode's warp) is undone again, with a notice. A foe the
+ *    story has taken out of a target's room is put back while the trial runs (portFieldTrialRoomWanted: hei_03's
+ *    Bald Cleft, rels/hei's battle database). Each trial's partner is put out at its start. The clock runs
  *    through battles (a Tattle trial's are its point).
  *  - Start, Try again and Leave work as the time trials' (port/include/port/courses.h; their two save states, a
  *    trial and a time trial never at once): the game as it was is kept before the warp and put back on Leave, so
@@ -63,6 +66,9 @@ int portFieldTrialActive(void); /* the trial, -1 none */
 unsigned portFieldTrialFrames(void);
 /* the targets: done, in all, and of the ones left, those in the room Mario is in */
 void portFieldTrialTargets(int* done, int* count, int* leftHere);
+/* a trial runs (or is setting up) with a target in this room: its foes the story took away are put back
+ * (directors_cut.h portFieldTrialFoesRel) */
+int portFieldTrialRoomWanted(const char* map);
 /* the medals earned in this run of trials whose rewards are paid on Leave (a bit per medal) */
 int portFieldTrialPending(void);
 

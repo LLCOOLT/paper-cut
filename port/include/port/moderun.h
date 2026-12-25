@@ -135,6 +135,7 @@ void portTowerAutoInit(void);
  *                             ("[moderun] tattles: N set")
  *   TTYD_MODERUN_DUEL=<n>     a duel against Westside card player n (0 rookie, 1 regular, 2 champion), as
  *                             talking to them asks ("[moderun] duel refused: ..." when not)
+ *   TTYD_MODERUN_DUELS=<n>    n of them, one after the other ("[moderun] duel K of n asked: P poses, M MB in use")
  *   TTYD_MODERUN_BINGO=<seed> a new Bingo card, as the page's New card; once a line is done ("[moderun] Bingo:
  *                             N line(s), ..."), TTYD_MODERUN_BINGO_CLEAR frames later (default 120) the card
  *                             cleared, as the page's Clear: the run's end

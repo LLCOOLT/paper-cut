@@ -11,6 +11,8 @@
  * level's rooms ends it lost. A win's time is kept as the level's best (<user>/levels/best.txt) if it is. */
 #include "port/hud.h"
 #include "port/levels.h"
+#include "port/mode_holds.h"
+#include "port/lent_moves.h"
 #include "port/playbill.h"
 #include "port/results.h"
 #include "port/menu_buttons.h"
@@ -499,6 +501,30 @@ static void endHold(void) {
     seqSetSeq(SEQ_MAP_CHANGE, sFile.room, NULL);
 }
 
+void portLevelFileGone(void) {
+    if (sHeld) {
+        if (sPlaying && sStatus.result == PORT_LEVEL_RUNNING) {
+            finish(PORT_LEVEL_LOST);
+        }
+        giveBack(); /* (the file loads anew anyway: nothing of the level's stays) */
+        sHeld = 0;
+        sPlaying = 0;
+        sStatus.playing = 0;
+        portMapEditsLevelOn(0);
+        portMapEditsLevelClear();
+        printf("[levels] the hold over (%s)\n", seqGetSeq() == SEQ_TITLE       ? "the title"
+                                                : seqGetSeq() == SEQ_GAME_OVER ? "a Game Over"
+                                                                               : "another file loads");
+        fflush(stdout);
+    }
+    sReturning = 0;
+    sGoing = 0;
+    __atomic_store_n(&sAskHold, -1, __ATOMIC_SEQ_CST);
+    __atomic_store_n(&sAskEnd, 0, __ATOMIC_SEQ_CST);
+    __atomic_store_n(&sAskGo, 0, __ATOMIC_SEQ_CST);
+    __atomic_store_n(&sAskPlay, 0, __ATOMIC_SEQ_CST);
+}
+
 static void frameHookPlay(void) {
     int story;
     if (gp == NULL) {
@@ -511,29 +537,14 @@ static void frameHookPlay(void) {
         sEvtDump--;
     }
     if (seqGetSeq() == SEQ_GAME_OVER || seqGetSeq() == SEQ_TITLE) {
-        if (sHeld) {
-            if (sPlaying && sStatus.result == PORT_LEVEL_RUNNING) {
-                finish(PORT_LEVEL_LOST);
-            }
-            giveBack(); /* (the file loads anew anyway: nothing of the level's stays) */
-            sHeld = 0;
-            sPlaying = 0;
-            sStatus.playing = 0;
-            portMapEditsLevelOn(0);
-            portMapEditsLevelClear();
-            printf("[levels] the hold over (%s)\n", seqGetSeq() == SEQ_TITLE ? "the title" : "a Game Over");
-            fflush(stdout);
-        }
-        sReturning = 0;
-        sGoing = 0;
-        __atomic_store_n(&sAskHold, -1, __ATOMIC_SEQ_CST);
-        __atomic_store_n(&sAskGo, 0, __ATOMIC_SEQ_CST);
-        __atomic_store_n(&sAskPlay, 0, __ATOMIC_SEQ_CST);
+        portLevelFileGone();
         return;
     }
     /* the hold asked: the file kept, the level's story */
     story = __atomic_load_n(&sAskHold, __ATOMIC_SEQ_CST);
-    if (story >= 0 && fieldFree()) {
+    /* (New level here: the editor, already open, holds Mario itself, and that hold is no scene's. Waited for, the file
+       was kept only after the editor let go: a coin taken in that first frame of play was the file's) */
+    if (story >= 0 && fieldFree() && (sHeld || !portModeStartWaits() || portMapEditsHoldsAlone())) {
         __atomic_store_n(&sAskHold, -1, __ATOMIC_SEQ_CST);
         if (!sHeld) {
             keep();
@@ -1019,6 +1030,8 @@ int portLevelCardKeyAt(const char* want, float* gx, float* gy) {
 
 static void frameHook(void) {
     frameHookPlay();
+    /* (the curses of the level's own step of the story: one made late, played on an early file, can be finished) */
+    portMovesLend(PORT_LENDER_LEVEL, sHeld ? portMovesOfStory(sStory) : 0);
     if (gp == NULL) {
         return;
     }

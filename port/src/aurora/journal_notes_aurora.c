@@ -13,6 +13,7 @@
 #include "port/journal_notes.h"
 #include "port/journal_hint.h" /* the "where next?" line, on the right page */
 #include "port/gameplus.h"
+#include "port/hint_log.h" /* Merluvlee's hints: their book, run and drawn in here */
 #include "port/journal_quests.h"
 #include "port/labs.h"
 #include "port/menu_tap.h"
@@ -24,6 +25,7 @@
 #include "port/platform.h"
 #include "port/pm64_media.h"
 #include "port/cards_journey.h"
+#include "port/tattle_sisters.h" /* the Super Paper Mario and Sticker Star logs */
 #include "port/rando_tracker.h"
 #include "port/replay.h"
 #include "port/settings.h"
@@ -106,18 +108,33 @@ int portJournalRecapStep(int dir) {
 
 /* --- the Tattle Log's other logs --- */
 
-static const char* const kSisterName[PORT_SISTERS] = {"This game", "Paper Mario 64", "Card players"};
+static const char* const kSisterName[PORT_SISTERS] = {"This game", "Paper Mario 64", "Super Paper Mario",
+                                                      "Sticker Star", "Card players"};
 /* the keys as last drawn (left, bottom, right, top; the menu's units), and when */
 static f32 sSisterRect[PORT_SISTERS][4];
 static u32 sSisterDrawn;
 static int sSisterAny;
 
 static int sisterThere(int s) {
-    return s == PORT_SISTER_GAME || (s == PORT_SISTER_PM64 ? portPm64JournalEntry() : portCardsJournalEntry());
+    switch (s) {
+    case PORT_SISTER_GAME: return 1;
+    case PORT_SISTER_PM64: return portPm64JournalEntry();
+    case PORT_SISTER_SPM: return portTattleSisterShown(PORT_TATTLE_SISTER_SPM); /* (tattle_sisters.h) */
+    case PORT_SISTER_SS: return portTattleSisterShown(PORT_TATTLE_SISTER_SS);
+    default: return portCardsJournalEntry();
+    }
+}
+
+int portJournalSistersCount(void) {
+    int s, n = 0;
+    for (s = 0; gp != NULL && s < PORT_SISTERS; s++) {
+        n += sisterThere(s);
+    }
+    return n;
 }
 
 int portJournalSistersShown(void) {
-    return gp != NULL && (sisterThere(PORT_SISTER_PM64) || sisterThere(PORT_SISTER_CARDS));
+    return portJournalSistersCount() > 1;
 }
 
 int portJournalSistersMain(struct WindowWork* wp, int cur) {
@@ -155,8 +172,26 @@ int portJournalSistersMain(struct WindowWork* wp, int cur) {
 }
 
 static int sisterIcon(int s) {
-    static const int kItem[PORT_SISTERS] = {ITEM_MAGICAL_MAP, ITEM_STAR_PIECE, ITEM_SPECIAL_CARD};
+    /* (Super Paper Mario's: the Shooting Star, a rainbow star as its Pixls' world; Sticker Star's: the Fire Flower,
+       its best-known sticker) */
+    static const int kItem[PORT_SISTERS] = {ITEM_MAGICAL_MAP, ITEM_STAR_PIECE, ITEM_SHOOTING_STAR, ITEM_FIRE_FLOWER,
+                                            ITEM_SPECIAL_CARD};
     return (int)itemDataTable[kItem[s]].icon_id;
+}
+
+/* a key's name at its left (x), in its room: one line at 0.55 while it reads at that size or a little narrowed; a
+   longer one ("Super Paper Mario" beside the hand: narrowed to under half, too small to read, review F11) on two
+   lines at the smallest text, each narrowed to the room if need be, as one block in the key's middle */
+static void sisterLabel(f32 x, f32 top, f32 kh, f32 room, unsigned rgba, const char* name) {
+    char one[64], two[64];
+    if (portUiTextWidth(name, 0.55f) * 0.8f > room && kh >= 22.0f &&
+        portTattleSisterSplit(name, one, two, (int)sizeof(one))) {
+        const f32 y0 = top - kh / 2.0f + 13.0f;
+        portUiText(x, y0, PORT_UI_TEXT_MIN, rgba, PORT_UI_SQUEEZE, room, one);
+        portUiText(x, y0 - 24.0f * PORT_UI_TEXT_MIN, PORT_UI_TEXT_MIN, rgba, PORT_UI_SQUEEZE, room, two);
+        return;
+    }
+    portUiText(x, top - 9.0f, 0.55f, rgba, PORT_UI_SQUEEZE, room, name);
 }
 
 void portJournalSistersDisp(struct WindowWork* wp, float x, float y, int cur, const float* foot) {
@@ -170,6 +205,22 @@ void portJournalSistersDisp(struct WindowWork* wp, float x, float y, int cur, co
     for (s = 0; s < PORT_SISTERS; s++) {
         n += sisterThere(s);
     }
+    /* (down the left edge: closer together past three, the pad's hint under the last clear of the count box the
+       logs' books have below, 160 under the book's top: four keys at 38 put it under that box) */
+    const f32 step = n > 0 && 136.0f / (f32)n < TAB_STEP ? 136.0f / (f32)n : TAB_STEP;
+    /* (along the remake book's foot: a name too long for its key at a readable size on two lines, and then every key
+       as tall for them, centred on the same line) */
+    f32 footW = 0.0f;
+    int footTwo = 0;
+    if (foot != NULL && n > 0) {
+        footW = (foot[1] - foot[0]) / (f32)n - 4.0f;
+        footW = footW > 96.0f ? 96.0f : footW;
+        for (s = 0; s < PORT_SISTERS; s++) {
+            char one[64], two[64];
+            footTwo |= sisterThere(s) && portUiTextWidth(portTrGame(kSisterName[s]), 0.5f) * 0.8f > footW - 8.0f &&
+                       portTattleSisterSplit(portTrGame(kSisterName[s]), one, two, (int)sizeof(one));
+        }
+    }
     for (s = 0; s < PORT_SISTERS; s++) {
         const int on = s == cur;
         f32 kx, top, kw, kh;
@@ -178,40 +229,48 @@ void portJournalSistersDisp(struct WindowWork* wp, float x, float y, int cur, co
         }
         if (foot != NULL) {
             /* along the book's foot: as many keys as there are logs, side by side */
-            const f32 room = foot[1] - foot[0];
-            kw = room / (f32)n - 4.0f;
-            kw = kw > 96.0f ? 96.0f : kw;
-            kh = 22.0f;
+            kw = footW;
+            kh = footTwo ? 30.0f : 22.0f;
             kx = foot[0] + (f32)slot * (kw + 4.0f);
             top = foot[2] + kh / 2.0f;
         } else {
             kw = TAB_W;
-            kh = TAB_H;
+            kh = step - 4.0f < TAB_H ? step - 4.0f : TAB_H;
             kx = x + BOOK_DX + TAB_X - (on ? 6.0f : 0.0f);
-            top = y + BOOK_DY + TAB_TOP - (f32)slot * TAB_STEP;
+            top = y + BOOK_DY + TAB_TOP - (f32)slot * step;
         }
         portUiKey(kx, top, kw, kh, on, 0xFF);
         if (foot == NULL) {
             winIconInit();
             winIconSet(sisterIcon(s), (Vec){kx + 17.0f, top - kh / 2.0f, 0.0f}, (Vec){0.45f, 0.45f, 1.0f},
                        on ? (GXColor){0xFF, 0xFF, 0xFF, 0xFF} : (GXColor){0xB0, 0xB0, 0xB0, 0xFF});
-            portUiText(kx + 33.0f, top - 9.0f, 0.55f, on ? INK : PORT_UI_HEAD, PORT_UI_SQUEEZE,
-                       on ? kw - 56.0f : kw - 38.0f, /* (the chosen one: clear of the hand on the page's first row) */
-                       portTrGame(kSisterName[s]));
+            sisterLabel(kx + 33.0f, top, kh, on ? kw - 56.0f : kw - 38.0f, /* (the chosen one: clear of the hand on
+                                                                              the page's first row) */
+                        on ? INK : PORT_UI_HEAD, portTrGame(kSisterName[s]));
         } else {
-            portUiText(kx + kw / 2.0f, top - 3.0f, 0.5f, on ? INK : PORT_UI_HEAD, PORT_UI_CENTRE | PORT_UI_SQUEEZE,
-                       kw - 8.0f, portTrGame(kSisterName[s]));
+            const char* name = portTrGame(kSisterName[s]);
+            char one[64], two[64];
+            if (footTwo && portUiTextWidth(name, 0.5f) * 0.8f > kw - 8.0f &&
+                portTattleSisterSplit(name, one, two, (int)sizeof(one))) {
+                portUiText(kx + kw / 2.0f, top - 3.0f, 0.5f, on ? INK : PORT_UI_HEAD, PORT_UI_CENTRE | PORT_UI_SQUEEZE,
+                           kw - 8.0f, one);
+                portUiText(kx + kw / 2.0f, top - 15.0f, 0.5f, on ? INK : PORT_UI_HEAD, PORT_UI_CENTRE | PORT_UI_SQUEEZE,
+                           kw - 8.0f, two);
+            } else {
+                portUiText(kx + kw / 2.0f, top - 3.0f - (footTwo ? 4.0f : 0.0f), 0.5f, on ? INK : PORT_UI_HEAD,
+                           PORT_UI_CENTRE | PORT_UI_SQUEEZE, kw - 8.0f, name);
+            }
         }
         /* (a finger's height at least: each key's hit is its whole step) */
         sSisterRect[s][0] = kx - (foot != NULL ? 2.0f : 16.0f);
         sSisterRect[s][2] = kx + kw + (foot != NULL ? 2.0f : 6.0f);
         sSisterRect[s][3] = top + (foot != NULL ? 6.0f : 2.0f);
-        sSisterRect[s][1] = top - (foot != NULL ? kh + 6.0f : TAB_STEP - 2.0f);
+        sSisterRect[s][1] = top - (foot != NULL ? kh + 6.0f : step - 2.0f);
         slot++;
     }
     if (foot == NULL) {
         /* how the pad turns them, under the last key */
-        portUiText(x + BOOK_DX + TAB_X + TAB_W / 2.0f, y + BOOK_DY + TAB_TOP - (f32)slot * TAB_STEP - 2.0f, 0.5f,
+        portUiText(x + BOOK_DX + TAB_X + TAB_W / 2.0f, y + BOOK_DY + TAB_TOP - (f32)slot * step - 2.0f, 0.5f,
                    PORT_UI_HEAD, PORT_UI_CENTRE, TAB_W, "{X} {Y}");
     }
     sSisterAny = 1;
@@ -221,9 +280,10 @@ void portJournalSistersDisp(struct WindowWork* wp, float x, float y, int cur, co
 
 /* --- Notes --- */
 
-enum { N_QUESTS, N_NEXT, N_TRACKER, N_SWITCH, N_YOURS, N_LOG, N_JUKEBOX, N_RELAY, N_ROWS };
+enum { N_QUESTS, N_NEXT, N_TRACKER, N_SWITCH, N_YOURS, N_LOG, N_JUKEBOX, N_RELAY, N_HINTS, N_ROWS };
 static const char* const kRowName[N_ROWS] = {"Quests",        "Where next?", "Tracker", "Paper notes",
-                                             "Your notes...", "Message log", "Jukebox", "Relay record"};
+                                             "Your notes...", "Message log", "Jukebox", "Relay record",
+                                             "Merluvlee's hints"};
 /* a row's name as it is drawn: without the dots of one that opens a page (no dots on labels; the
    English name and the 12 languages keep theirs) */
 static const char* rowNameDrawn(int r) {
@@ -242,7 +302,7 @@ static const char* rowNameDrawn(int r) {
 }
 /* (the tests' log's names: no dots, no question mark) */
 static const char* const kRowLog[N_ROWS] = {"Quests",     "Where next",  "Tracker", "Paper notes",
-                                            "Your notes", "Message log", "Jukebox", "Relay"};
+                                            "Your notes", "Message log", "Jukebox", "Relay", "Hints"};
 static const char* const kRowNote[N_ROWS] = {
     "Your quests and map pins.",
     "Where the story goes next.",
@@ -252,9 +312,10 @@ static const char* const kRowNote[N_ROWS] = {
     "The last 200 pages of the message windows, to read again at your own pace: newest at the bottom.",
     "Play the music heard on this file.",
     "Who played each chapter of this file in a relay, their time and their best fight.",
+    "The Star Piece and Shine Sprite hints Merluvlee has told you, checked off once found.",
 };
 
-enum { SUB_LIST, SUB_QUESTS, SUB_TRACKER, SUB_YOURS, SUB_PAGE };
+enum { SUB_LIST, SUB_QUESTS, SUB_TRACKER, SUB_YOURS, SUB_PAGE, SUB_HINTS };
 static int sOpen, sRow, sSub, sHint, sTracker;
 /* the two-page view: the hand on the left page's rows (0) or in the right page (1); the row the right page was
  * last logged for (-1: log it again) */
@@ -262,7 +323,7 @@ static int sSide, sLogged = -1;
 static u32 sOpenedAt; /* the frame the book was opened (listMain: that click is the Journal's) */
 
 #define ROW_TOP 38.0f
-#define ROW_H 26.0f /* (29 for seven rows; eight since the Relay row) */
+#define ROW_H 23.0f /* (29 for seven rows; 26 for eight since the Relay row; nine since Merluvlee's hints) */
 /* the right page's own row (the Paper notes switch) and the hint's line, under the row's description */
 #define RIGHT_ROW_Y 132.0f
 /* the book's pages for the pointer: the left page's span, the right page's, and the book's height */
@@ -351,6 +412,13 @@ static const char* rowWhyNot(int r) {
         }
         return portRelayJournalText(text, (int)sizeof(text)) > 0 ? NULL : "No part of the relay played on this file yet.";
     }
+    case N_HINTS:
+        if (portHintLogCount(PORT_HINT_STAR_PIECE) < 0) {
+            return "Not available now.";
+        }
+        return portHintLogCount(PORT_HINT_STAR_PIECE) + portHintLogCount(PORT_HINT_SHINE_SPRITE) > 0
+                   ? NULL
+                   : "Merluvlee hasn't told you any yet. She reads the cards in the Rogueport Sewers.";
     default:
         return NULL;
     }
@@ -579,6 +647,8 @@ void portJournalNotesClose(void) {
         portPauseNotesClose();
     } else if (sSub == SUB_PAGE) {
         portPauseOpenPage(NULL, 0);
+    } else if (sSub == SUB_HINTS) {
+        portHintLogBookClose();
     }
     sOpen = 0;
     sSub = SUB_LIST;
@@ -690,6 +760,10 @@ static void rowAct(WindowWork* wp, int r, int dir) {
     case N_JUKEBOX:
         jukeBuild();
         enterRight(r);
+        break;
+    case N_HINTS:
+        portHintLogBookOpen(wp);
+        sSub = SUB_HINTS;
         break;
     default:
         return;
@@ -855,6 +929,18 @@ int portJournalNotesMain(struct WindowWork* wp) {
             return 0;
         }
         return r == -2 ? closed(-2) : 0;
+    case SUB_HINTS:
+        r = portHintLogBookMain(wp);
+        if (r == -1) {
+            sSub = SUB_LIST;
+            listHelp(wp);
+            return 0;
+        }
+        if (r == -2) {
+            return closed(-2);
+        }
+        help(wp, portHintLogBookHelp());
+        return 0;
     case SUB_YOURS:
         if (wp->buttonTrg & PAD_BUTTON_START) {
             return closed(-2);
@@ -885,7 +971,8 @@ int portJournalNotesMain(struct WindowWork* wp) {
 
 static int rowIcon(int r) {
     static const int kItem[N_ROWS] = {ITEM_MAILBOX_SP,   ITEM_MAGICAL_MAP, ITEM_STAR_PIECE,  ITEM_RAGGED_DIARY,
-                                      ITEM_RAGGED_DIARY, ITEM_MAILBOX_SP,  ITEM_ATTACK_FX_R, ITEM_TRAIN_TICKET};
+                                      ITEM_RAGGED_DIARY, ITEM_MAILBOX_SP,  ITEM_ATTACK_FX_R, ITEM_TRAIN_TICKET,
+                                      ITEM_SHINE_SPRITE};
     return (int)itemDataTable[kItem[r]].icon_id;
 }
 
@@ -948,7 +1035,7 @@ static void listDisp(WindowWork* wp, f32 bx, f32 by) {
         const u32 paint = 0xF0B84C00u;
         const f32 rx = bx + kPageX[1];
         portUiFlat(rx - 8.0f, by + 4.0f, PAGE_W + 16.0f, 236.0f, paint | (sSide ? 0x58u : 0x34u), 10.0f);
-        portUiFlat(lx + 8.0f, by - rowY(sRow) + 5.0f, rx - lx - 18.0f, 26.0f, paint | (sSide ? 0x80u : 0xE6u), 8.0f);
+        portUiFlat(lx + 8.0f, by - rowY(sRow) + 5.0f, rx - lx - 18.0f, ROW_H, paint | (sSide ? 0x80u : 0xE6u), 8.0f);
     }
     portUiText(lx, by - 8.0f, 0.75f, HEAD, PORT_UI_SQUEEZE, PAGE_W, portTrGame("Notes"));
     for (r = 0; r < N_ROWS; r++) {
@@ -990,6 +1077,9 @@ void portJournalNotesDisp(struct WindowWork* wp, float x, float y) {
         return;
     case SUB_PAGE:
         portPausePageDisp(wp, x, y);
+        return;
+    case SUB_HINTS:
+        portHintLogBookDisp(wp, x, y);
         return;
     default:
         break;

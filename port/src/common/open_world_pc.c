@@ -50,6 +50,7 @@
  * their locks. The Star Power maximum follows how many stars Mario has, not
  * which one came last. */
 #include "port/open_world.h"
+#include "port/rando_pool.h"
 #include "port/ap_native.h"
 #include "port/pm64.h"
 #include "port/players.h"
@@ -59,8 +60,13 @@
 #include "port/tr.h"
 #include "port/ui_kit.h"
 #include <dolphin/vi.h>
+#include "battle/battle.h"
+#include "battle/battle_sub.h"
+#include "battle/battle_unit.h"
 #include "data/item_data.h"
+#include "driver/animdrv.h"
 #include "driver/itemdrv.h"
+#include "driver/mobjdrv.h"
 #include "driver/msgdrv.h"
 #include "driver/seqdrv.h"
 #include "driver/swdrv.h"
@@ -142,8 +148,6 @@ static const OpenMap kMaps[] = {
     {"bom_", 7}, {"moo_", 7}, {"aji_", 7}, /* (Peach's rooms too: her intermissions read their own chapters') */
     {"las_", 8},
 };
-/* the rooms that ask about General White while chapter 7's story is in the hunt */
-static const char* const kHuntMaps[] = {"nok_00", "nok_01", "tou_01", "mri_01", "usu_00", "pik_00"};
 /* the story a chapter not begun reads: what its way in waits for */
 static const int kChapterStart[10] = {0, STORY_STG0_19_BLOOPER_BATTLE, STORY_STG1_END_TO_STAGE_2,
                                       STORY_STG2_47_AFTER_GETTING_THE_TICKET, STORY_STG3_52_DARKLY,
@@ -231,6 +235,17 @@ static void setTrackValue(int chapter, int value) {
     u8* p = &gp->gsw[PORT_OPEN_TRACKS + chapter * 2];
     p[0] = (u8)value;
     p[1] = (u8)(value >> 8);
+}
+
+/* tests (the full-seed playthrough's finale, port/include/port/rando_fullrun.h): a chapter's own story set, as
+ * $TTYD_OPEN_TRACKS sets it at the stamp */
+void portOpenTestTrack(int chapter, int story) {
+    if (gp == NULL || !portOpenOn() || chapter < 1 || chapter > 8) {
+        return;
+    }
+    setTrackValue(chapter, story);
+    printf("[open] test: chapter %d's story %d\n", chapter, story);
+    fflush(stdout);
 }
 
 static int chaptersDone(void) {
@@ -338,17 +353,40 @@ static int doorIsChapter8(void) {
     return trackValue(8) > kChapterStart[8] || goalHeld();
 }
 
+/* General White's hunt (chapter 7's story 354): in the game it asks round four towns, a scene each, and their main rooms
+ * followed chapter 7 for it. Here their own chapters' scenes can still be owed (Twilight Town's gate, the Glitz Pit's
+ * egg and Super Hammer), and the round can't end without places those lead to. So White is found and awake as the hunt
+ * starts, as an Archipelago file has him, and Goldbob's go-ahead at Poshley Heights is all that is left. Only his
+ * family's talk reads chapter 7 there (portOpenStoryCaseNpc); a file in the middle of the hunt goes on the same way. */
+static int trackOf(int write);
 static int inHunt(void) {
-    size_t i;
-    if (chapterCount() < 7 || trackValue(7) != STORY_STG7_02_MAYOR_BOB) {
-        return 0;
+    return chapterCount() >= 7 && trackValue(7) == STORY_STG7_02_MAYOR_BOB;
+}
+
+static void huntRoom(void) {
+    if (!portOpenOn() || gp->gsw0 < STORY_STG0_19_BLOOPER_BATTLE || !inHunt()) {
+        return;
     }
-    for (i = 0; i < sizeof(kHuntMaps) / sizeof(kHuntMaps[0]); i++) {
-        if (isMap(kHuntMaps[i])) {
-            return 1;
-        }
+    if (!swGet(GSWF_STG7_WHITE_TWILIGHT_HINT) || !swGet(GSWF_BOM02_GENERAL_WHITE_WOKEN)) {
+        swSet(GSWF_STG7_WHITE_TWILIGHT_HINT);
+        swSet(GSWF_BOM02_GENERAL_WHITE_WOKEN);
+        printf("[open] chapter 7: General White is found and awake: Goldbob's go-ahead is left\n");
+        fflush(stdout);
     }
-    return 0;
+    if (swGet(GSWF_PIK00_GOLDBOB_CANNON_APPROVAL)) {
+        printf("[open] chapter 7: story 354 -> 355 (Goldbob's go-ahead given, White awake)\n");
+        fflush(stdout);
+        setTrackValue(7, STORY_STG7_03_WHERES_WHITE);
+    }
+}
+
+/* the story a CASE_LESS(step) of an NPC's own script compares: Goldbob, his wife and son at Poshley's station (pik_00) as
+ * chapter 7's story has them during the hunt; the room itself, the train's arrival in it too, is chapter 6's */
+int portOpenStoryCaseNpc(int story, int step) {
+    return gp != NULL && portOpenOn() && inHunt() && isMap("pik_00") && trackOf(0) == 6 && story == trackValue(6) &&
+                   (step == STORY_STG6_54_WELCOME_BACK || step == STORY_STG7_02_MAYOR_BOB)
+               ? trackValue(7)
+               : story;
 }
 
 /* the chapter last played, noted (title cards and intermissions read it) unless only peeking */
@@ -377,12 +415,17 @@ static int trackOf(int write) {
             return sticky;
         }
     }
+    if (chapterCount() >= 8 && trackValue(8) == STORY_STG8_15_GRODUS &&
+        (enteredBy("sekai_yami1") || enteredBy("sekai_yami2") || enteredBy("minnnanokoe"))) {
+        /* the Shadow Queen's darkness over the world and everyone's voices (las_29 at 400): Rogueport,
+         * Petalburg, the Great Tree, Glitzville, Twilight Town, Keelhaul, Poshley, Fahr... entered by those scenes'
+         * own ways (sekai_yami1, sekai_yami2, minnnanokoe) read chapter 8's, as their
+         * scenes ask (gor_01's init: story 400 and the way in) */
+        return 8;
+    }
     m = marioGetPtr();
     if (m != NULL && m->characterId != 0) {
         return sticky; /* Peach and Bowser: the chapter they follow */
-    }
-    if (inHunt()) {
-        return 7; /* General White asked about */
     }
     if (isMap("gor_00")) {
         if (harborIsChapter5()) {
@@ -441,6 +484,11 @@ static int sRoomEntered;
  * and wrote 233, the story dropping back (the jump then waits for the next room) */
 static int sApRoomRead;
 static void muteScene(EventEntry* entry); /* (a joining scene's lines, below) */
+static void namelessRoom(void);
+static void lockRoom(void);
+static void flurrieRoom(void);
+static void trainRoom(void);
+static void stonesRoom(void);
 
 static void noteRoom(void) {
     static int sLoads = -1;
@@ -457,7 +505,114 @@ static void noteRoom(void) {
         sApRoomRead = 1;
         sRoomChapter = 0;
         muteScene(NULL);
+        namelessRoom();
+        huntRoom();
+        lockRoom();
+        flurrieRoom();
+        trainRoom();
+        stonesRoom();
     }
+}
+
+/* --- chapter 4 while Doopliss has Mario's name --- */
+
+/* The game keeps Mario in Twilight Town, its trail and the steeple from Doopliss's first battle to his second
+ * (stories 201 to 211), because the Superbombomb Vivian waits for lies in town. In the open world it can be anywhere
+ * (and so can Vivian, whose Veil or the Ultra Boots the steeple's parrot room then takes): Mario would be shut in for
+ * good. So here he may leave from 202 on, by the pipe (usu_00.c) or by fast travel, and outside he is himself: the
+ * partners Doopliss took walk with him again, the shadow look is off. They stay noted in PORT_OPEN_AWAY, so back in
+ * Twilight they are Doopliss's again and his second battle brings them back as ever (portOpenPartyJoin). */
+static int inTwilight(const char* map) {
+    return strncmp(map, "usu_", 4) == 0 || strncmp(map, "gra_", 4) == 0 || strncmp(map, "jin_", 4) == 0;
+}
+
+static int nameless(void) {
+    return portOpenOn() && gp->gsw0 >= STORY_STG0_19_BLOOPER_BATTLE &&
+           trackValue(4) >= STORY_STG4_10_02_TRADING_PLACES && trackValue(4) < STORY_STG4_15_02_BACK_TO_NORMAL;
+}
+
+int portOpenNamelessMayLeave(void) {
+    return nameless() && trackValue(4) >= STORY_STG4_11_SUPERBOMBBOMB_LOST;
+}
+
+int portEvtOpenNamelessMayLeave(struct EventEntry* event, int isFirstCall) {
+    (void)isFirstCall;
+    evtSetValue(event, event->args[0], gp != NULL && portOpenNamelessMayLeave());
+    return EVT_RETURN_DONE;
+}
+
+/* a map change (seqSetSeq) out of Twilight: the partners he took come along again, one of them out if none was */
+void portOpenNamelessMapChange(const char* map) {
+    MarioWork* m;
+    PouchData* pouch;
+    int p, first = 0;
+    if (gp == NULL || map == NULL || !nameless() || inTwilight(map) || (m = marioGetPtr()) == NULL ||
+        m->characterId != 0) {
+        return;
+    }
+    pouch = pouchGetPtr();
+    for (p = 1; p <= 7; p++) {
+        if ((gp->gsw[PORT_OPEN_AWAY] & (1 << p)) && !(pouch->partyData[p].flags & POUCH_PARTY_FLAG_JOINED)) {
+            pouch->partyData[p].flags |= POUCH_PARTY_FLAG_JOINED;
+            first = first != 0 ? first : p;
+            printf("[open] nameless: partner %d back outside Twilight Town (to '%s')\n", p, map);
+        }
+    }
+    if (first != 0 && m->currPartySlotId[0] < 0 && m->prevPartyMemberId[0] == 0) {
+        m->prevPartyMemberId[0] = (s8)first;
+    }
+    fflush(stdout);
+}
+
+/* a room entered: in Twilight they are Doopliss's again; anywhere else the shadow look goes */
+static void namelessRoom(void) {
+    MarioWork* m = marioGetPtr();
+    PouchData* pouch = pouchGetPtr();
+    int p, i;
+    if (m == NULL || pouch == NULL || m->characterId != 0 || !nameless()) {
+        return;
+    }
+    if (!inTwilight(gp->currentMapName)) {
+        for (i = 0; i < 3; i++) {
+            if (m->paperAnimGroupId[i] >= 0) {
+                animPoseSetMaterialFlagOff(m->paperAnimGroupId[i], ANIM_MATERIAL_TEV_CALLBACK(10));
+            }
+        }
+        m->flags &= ~MARIO_FLAG_IS_SHADOW_MARIO;
+        return;
+    }
+    for (p = 1; p <= 7; p++) {
+        if ((gp->gsw[PORT_OPEN_AWAY] & (1 << p)) && (pouch->partyData[p].flags & POUCH_PARTY_FLAG_JOINED)) {
+            pouch->partyData[p].flags &= ~POUCH_PARTY_FLAG_JOINED;
+            if (m->prevPartyMemberId[0] == p) {
+                m->prevPartyMemberId[0] = 0;
+            }
+            printf("[open] nameless: partner %d is Doopliss's again (map '%.*s')\n", p,
+                   (int)sizeof(gp->currentMapName), gp->currentMapName);
+        }
+    }
+    fflush(stdout);
+}
+
+/* jin_04, before Doopliss's first battle: 0 if what frees Mario after it isn't in hand and isn't in Twilight either */
+int portEvtOpenNamelessReady(struct EventEntry* event, int isFirstCall) {
+    int ok = 1;
+    (void)isFirstCall;
+    if (gp != NULL && portOpenOn()) {
+        ok = portOpenNamelessReady();
+        printf("[open] Doopliss: %s\n", ok ? "can be finished" : "not yet: something for after the fight isn't in hand");
+        fflush(stdout);
+    }
+    evtSetValue(event, event->args[0], ok);
+    return EVT_RETURN_DONE;
+}
+
+/* the shadow rooms' party_kill: 1 if Mario's follower (the egg, Frankly, a Trouble's client) stays. The game has none
+ * with him there; in the open world one can be, and was lost for good */
+int portEvtOpenKeepFollower(struct EventEntry* event, int isFirstCall) {
+    (void)isFirstCall;
+    evtSetValue(event, event->args[0], gp != NULL && portOpenOn());
+    return EVT_RETURN_DONE;
 }
 
 int portEvtOpenRoomChapter(struct EventEntry* event, int isFirstCall) {
@@ -489,23 +644,73 @@ int portOpenStarsIn(void) {
     return starsHeld();
 }
 
+/* each chapter's story as its Crystal Star scene begins (gon_11, mri_01, tou_03, jin_04, muj_12, pik_03, aji_14) */
+int portOpenChapterStarDone(int chapter) {
+    static const int kStar[8] = {0,
+                                 STORY_STG1_17_FATHER_AND_SON_REUNITED,
+                                 STORY_STG2_25_AFTER_THE_BOSS_BATTLE,
+                                 STORY_STG3_32_BOSS_BATTLE,
+                                 STORY_STG4_15_03_THE_RUBY_STAR,
+                                 STORY_STG5_33_CORTEZ_AND_THE_TREASURE,
+                                 STORY_STG6_53_THE_REAL_GARNET_STAR,
+                                 STORY_STG7_20_LORD_CRUMP_DEFEATED};
+    return gp != NULL && portOpenOn() && chapter >= 1 && chapter <= 7 && trackValue(chapter) >= kStar[chapter] ? 1 : 0;
+}
+
 int portOpenPlaceFound(int type, int offset, int value) {
+    if (type == 0 && portRandoPoolStars()) {
+        /* (the Crystal Stars' places, the apworld's own words for them: here the chapter's story says it, only with
+           something else there; before, the star held did) */
+        static const short kPlace[7] = {1711, 1713, 1703, 1715, 1717, 1706, 1707};
+        static const unsigned char kValue[7] = {8, 11, 20, 8, 10, 42, 16};
+        int c;
+        for (c = 0; c < 7; c++) {
+            if (offset == kPlace[c] && value == kValue[c]) {
+                return portOpenChapterStarDone(c + 1);
+            }
+        }
+    }
     return type == 0 ? swByteGet(offset) >= value : swGet(offset) != 0;
 }
 
 void portOpenStampRead(char* seed, int seedMax, unsigned* pools, int* goal, int* logic) {
     snprintf(seed, (size_t)seedMax, "%s", portOpenFileSeed());
     *pools = portOpenOn() ? gp->gsw[PORT_OPEN_POOLS] : 0;
-    *goal = portOpenFileGoal();
+    /* (from logic version 3 on the byte itself, a hunt's count with its mark: before, a hunt's places were made as for
+     * all the Crystal Stars, not as its spoiler log and "Check this seed" have them; those files keep theirs) */
+    *goal = portOpenOn() && gp->gsw[PORT_OPEN_LOGIC] >= 3 ? gp->gsw[PORT_OPEN_GOAL] : portOpenFileGoal();
     *logic = portOpenOn() ? gp->gsw[PORT_OPEN_LOGIC] : 0;
+}
+
+static unsigned fileBits(int first, int n) {
+    unsigned v = 0;
+    int i;
+    for (i = 0; i < n; i++) {
+        v |= swGet(first + i) ? 1u << i : 0;
+    }
+    return v;
+}
+
+static void fileBitsSet(int first, int n, unsigned v) {
+    int i;
+    for (i = 0; i < n; i++) {
+        if (v & (1u << i)) {
+            swSet(first + i);
+        } else {
+            swClear(first + i);
+        }
+    }
 }
 
 void portOpenRulesRead(PortOpenRules* out) {
     const int on = portOpenOn();
+    out->logic = on ? gp->gsw[PORT_OPEN_LOGIC] : 0;
     out->level = on ? gp->gsw[PORT_OPEN_RULES] : 0;
     out->tricks = on ? gp->gsw[PORT_OPEN_RULES + 1] : 0;
     out->extra = on ? gp->gsw[PORT_OPEN_RULES + 2] : 0;
     out->entrances = on ? gp->gsw[PORT_OPEN_RULES + 3] : 0;
+    out->finds = on ? fileBits(PORT_GSWF_RANDO_FINDS_FIRST, 10) : 0;
+    out->designs = on ? fileBits(PORT_GSWF_RANDO_FINDS_FIRST + 10, 8) : 0;
 }
 
 /* The chapter gates (pc_world.h's pcGateRegions, in its order): each sewer pipe room and its pipe, and the
@@ -566,6 +771,12 @@ static int openGate(const char** map, const char** bero) {
             if (from < 4 && from != g) {
                 *map = kGates[from].sewer;
                 *bero = kGates[from].sewerPipe;
+                if (strcmp(*map, "tik_07") == 0 && !swGet(GSWF_TIK07_BIG_BLOCK_BROKEN)) {
+                    /* its stone, broken from the other side only (the Ultra Hammer), would shut Mario in */
+                    swSet(GSWF_TIK07_BIG_BLOCK_BROKEN);
+                    printf("[open] tik_07: its stone is gone: Mario comes out behind it\n");
+                    fflush(stdout);
+                }
             }
             return 1;
         }
@@ -592,6 +803,15 @@ static int rideLeaving(const char* map, const char* bero) {
 /* where ride `ride`'s departure goes, by its chapter's story now (its scripts' own choice, made for the ride it
  * stands in for): the first time through its chapter's title card */
 static void rideArrival(int ride, const char** map, const char** bero) {
+    /* the Excess Express's morning, afternoon and night cars, by chapter 6's story (as the game's event table) */
+    static const struct {
+        int from;
+        const char* car;
+    } kCars[] = {{STORY_STG6_45_DAY_3_STARTS, "rsh_02_a"},          {STORY_STG6_44_END_OF_DAY_2, "rsh_02_c"},
+                 {STORY_STG6_26_ZIP_TOAD_CAUGHT, "rsh_02_b"},       {STORY_STG6_21_DAY_2, "rsh_02_a"},
+                 {STORY_STG6_13_TALK_TO_THE_CONDUCTOR, "rsh_02_c"}, {STORY_STG6_07_SYLVIA, "rsh_02_b"},
+                 {STORY_STG6_00_START, "rsh_02_a"}};
+    int i;
     switch (ride) {
     case 0: /* gor_04's evt_hikousen */
         if (trackValue(3) < STORY_STG3_00_WELCOME_TO_GLITZVILLE) {
@@ -630,6 +850,13 @@ static void rideArrival(int ride, const char** map, const char** bero) {
         if (trackValue(6) < STORY_STG6_00_START) {
             *map = "sys_01";
             *bero = kTitleCard[6];
+        } else if (trackValue(6) < STORY_STG6_54_WELCOME_BACK) {
+            /* back aboard in the middle of the first ride (Mario left it by a trip): the car the story is in, whose
+             * doors lead on to where the train is; the attendant's own way in is for the rides after it */
+            for (i = 0; trackValue(6) < kCars[i].from; i++) {
+            }
+            *map = kCars[i].car;
+            *bero = "e_bero";
         } else {
             *map = "rsh_02_a";
             *bero = "nidome_start";
@@ -653,6 +880,57 @@ static int openRide(const char** map, const char** bero) {
     return 1;
 }
 
+/* chapter 6's train by the ways the game never offers before its end. Poshley Heights is open early here (tik_17's pipe),
+ * and pik_00's door leads straight into a car, past the title card and the attendant's question: from there the ride
+ * begins as from Rogueport (portEvtOpenStationDoor asked first), or goes on where it is. So does the attendant in
+ * Rogueport with a ride left half way. */
+static int trainWay(const char** map, const char** bero) {
+    const int t = trackValue(6);
+    if (isMap("pik_00") ? t >= STORY_STG6_48_01_ARRIVING_AT_POSHLEY || strcmp(*map, "rsh_01_a") != 0 || *bero == NULL ||
+                              strcmp(*bero, "s_bero") != 0
+                        : rideLeaving(*map, *bero) != 2 || t < STORY_STG6_00_START || t >= STORY_STG6_54_WELCOME_BACK) {
+        return 0;
+    }
+    rideArrival(2, map, bero);
+    printf("[open] aboard the train from %s: story %d, to %s\n", gp->currentMapName, t, *map);
+    fflush(stdout);
+    return 1;
+}
+
+static int wayMoved(const char* room, const char* map, const char* bero);
+
+/* Chapter 4's story goes through the trail's first room (gra_00) twice: Doopliss stops Mario there once he has his name
+ * (202 to 203: Vivian's scenes in town begin), and asks for the name there (209 to 210: the Ruby Star's battle). Town's
+ * east gate leads to that room in the game; by a mixed way it lies behind another door, and what opens that one can wait
+ * at Vivian or at the star. So at those two steps the gate leads to it as in the game. Neither asks for anything but the
+ * battle or the name, so whatever the gate leads to on this file is only a moment away again. */
+static int dooplissWaits(void) {
+    const int t = trackValue(4);
+    return (t == STORY_STG4_11_SUPERBOMBBOMB_LOST || t == STORY_STG4_13_04_THE_LETTER_P) &&
+           wayMoved("usu_01", "gra_00", "w_bero");
+}
+
+static int dooplissGate(const char* map, const char* bero) {
+    if (map == NULL || bero == NULL) {
+        return 0;
+    }
+    if (isMap("usu_01") && strcmp(map, "gra_00") == 0 && strcmp(bero, "w_bero") == 0 && dooplissWaits()) {
+        printf("[open] Twilight Town's gate leads to the trail: Doopliss waits (story %d)\n", trackValue(4));
+        fflush(stdout);
+        return 1;
+    }
+    /* and back to town while he has the name (a lost guess throws Mario out there), as in the game: town has its own
+     * pipe, the door this one leads to on the file may be one he hasn't opened yet */
+    if (isMap("gra_00") && strcmp(map, "usu_01") == 0 && strcmp(bero, "e_bero") == 0 &&
+        trackValue(4) >= STORY_STG4_11_SUPERBOMBBOMB_LOST && trackValue(4) <= STORY_STG4_14_NAME_GUESSING &&
+        wayMoved("usu_01", "gra_00", "w_bero")) {
+        printf("[open] the trail's way out leads to Twilight Town (story %d)\n", trackValue(4));
+        fflush(stdout);
+        return 1;
+    }
+    return 0;
+}
+
 /* seqSetSeq's map change, through the file's entrance shuffle: the chapter gates, the rides, the room doors and
  * the ways between areas. Not in the prologue (the game's own) nor for Peach or Bowser. */
 void portOpenGate(const char** map, const char** bero) {
@@ -661,12 +939,15 @@ void portOpenGate(const char** map, const char** bero) {
     if (gp == NULL || *map == NULL || !portOpenOn() || gp->gsw0 < STORY_STG0_19_BLOOPER_BATTLE) {
         return;
     }
-    entrances = gp->gsw[PORT_OPEN_RULES + 3];
-    if (entrances == 0) {
-        return;
-    }
     m = marioGetPtr();
     if (m != NULL && m->characterId != 0) {
+        return;
+    }
+    entrances = gp->gsw[PORT_OPEN_RULES + 3];
+    if ((isMap("pik_00") || !(entrances & PORT_OPEN_ENTRANCE_TRANSPORTS)) && trainWay(map, bero)) {
+        return;
+    }
+    if (entrances == 0) {
         return;
     }
     if ((entrances & PORT_OPEN_ENTRANCE_GATES) && openGate(map, bero)) {
@@ -675,8 +956,90 @@ void portOpenGate(const char** map, const char** bero) {
     if ((entrances & PORT_OPEN_ENTRANCE_TRANSPORTS) && openRide(map, bero)) {
         return;
     }
+    if ((entrances & PORT_OPEN_ENTRANCE_MIX) && isMap("mri_00") && strcmp(*map, "win_03") == 0) {
+        /* the tree's sealed door found, the way out goes straight to Flurrie's scenes (bero_lostitem). By a mixed way
+         * Mario goes back as he came: they wait in Boggly Woods for his own visit */
+        portOpenDoorLead(gp->currentMapName, "win_01", "n_bero", map, bero);
+        return;
+    }
+    if ((entrances & PORT_OPEN_ENTRANCE_MIX) && isMap("usu_00") && strcmp(*map, "gra_06") == 0) {
+        /* Doopliss has Mario's name, and the witches' scene puts Mario back before the steeple (usu00_3witch_event). He
+         * may have come into it by another area's door, without what the trail asks for: back to the door he came by */
+        portOpenDoorLead("jin_00", "gra_06", "n_bero", map, bero);
+        return;
+    }
+    if ((entrances & PORT_OPEN_ENTRANCE_MIX) && dooplissGate(*map, *bero)) {
+        return;
+    }
     if (entrances & (PORT_OPEN_ENTRANCE_ROOMS | PORT_OPEN_ENTRANCE_MIX)) {
         portOpenDoorLead(gp->currentMapName, *map, *bero, map, bero);
+    }
+}
+
+int portEvtOpenStationDoor(struct EventEntry* event, int isFirstCall) {
+    const char* say = NULL;
+    (void)isFirstCall;
+    if (gp != NULL && portOpenOn() && gp->gsw0 >= STORY_STG0_19_BLOOPER_BATTLE && trackValue(6) < STORY_STG6_00_START) {
+        if (pouchCheckItem(ITEM_TRAIN_TICKET) == 0) {
+            say = "train_05"; /* (the attendant's own words) */
+        } else if (!portOpenTripCanEnd(1)) {
+            say = "pc_open_trip_train";
+        }
+        printf("[open] the train at Poshley's station, chapter 6 not begun: %s\n", say != NULL ? say : "aboard");
+        fflush(stdout);
+    }
+    evtSetValue(event, event->args[0], say != NULL ? (EvtWord)say : 0);
+    return EVT_RETURN_DONE;
+}
+
+/* Boarded and nothing done yet (282), Mario is off the train again: he left by a trip, having come aboard without what
+ * the ride needs (0.7.0 let him in at Poshley's station). The chapter waits for its start as before, with its title card
+ * and first scene, and the attendant asks again. */
+static void trainRoom(void) {
+    if (portReplayActive() || trackValue(6) != STORY_STG6_00_START || isMap("rsh_") || isMap("sys_")) {
+        return;
+    }
+    printf("[open] chapter 6: story %d -> %d (off the train before the ride began)\n", STORY_STG6_00_START,
+           kChapterStart[6]);
+    fflush(stdout);
+    setTrackValue(6, kChapterStart[6]);
+}
+
+int portOpenWayHome(void) {
+    return gp != NULL && portOpenOn();
+}
+
+int portOpenMixed(void) {
+    return gp != NULL && portOpenOn() && gp->gsw[PORT_OPEN_RULES + 3] != 0;
+}
+
+/* a way between areas was moved: the door bero of map, as the game's room `room` leads to it */
+static int wayMoved(const char* room, const char* map, const char* bero) {
+    const char *toMap = NULL, *toBero = NULL;
+    return portOpenMixed() && (gp->gsw[PORT_OPEN_RULES + 3] & PORT_OPEN_ENTRANCE_MIX) &&
+           portOpenDoorLead(room, map, bero, &toMap, &toBero);
+}
+
+int portEvtOpenPoshleyPipe(struct EventEntry* event, int isFirstCall) {
+    const int moved = gp != NULL && wayMoved("pik_01", "tik_17", "dokan_1");
+    (void)isFirstCall;
+    if (moved && !swGet(GSWF_TIK17_PIPE_PIK_OPEN)) {
+        printf("[open] pik_01: the pipe is there (a mixed way leads out of it)\n");
+        fflush(stdout);
+    }
+    evtSetValue(event, event->args[0], moved || swGet(GSWF_TIK17_PIPE_PIK_OPEN));
+    return EVT_RETURN_DONE;
+}
+
+/* Flurrie's scenes in Boggly Woods wait for the Great Tree's sealed door to be found (story 76), the room next to them in
+ * the game. By a mixed way it can lie anywhere, past what asks for Flurrie herself too: they begin without it. */
+static void flurrieRoom(void) {
+    if (isMap("win_03") && trackOf(0) == 2 && trackValue(2) >= STORY_STG2_00_BOGGLY_WOODS &&
+        trackValue(2) < STORY_STG2_03_02_SEALED_ENTRANCE_2 && wayMoved("win_01", "mri_00", "w_bero")) {
+        printf("[open] chapter 2: story %d -> %d (the Great Tree's way leads elsewhere)\n", trackValue(2),
+               STORY_STG2_03_02_SEALED_ENTRANCE_2);
+        fflush(stdout);
+        setTrackValue(2, STORY_STG2_03_02_SEALED_ENTRANCE_2);
     }
 }
 
@@ -698,8 +1061,10 @@ void portOpenStampRules(const PortOpenRules* rules) {
     gp->gsw[PORT_OPEN_RULES + 1] = (u8)rules->tricks;
     gp->gsw[PORT_OPEN_RULES + 2] = (u8)rules->extra;
     gp->gsw[PORT_OPEN_RULES + 3] = (u8)rules->entrances;
-    printf("[open] file's rules: level %u, tricks %u, extra %u, entrances %u\n", rules->level, rules->tricks,
-           rules->extra, rules->entrances);
+    fileBitsSet(PORT_GSWF_RANDO_FINDS_FIRST, 10, rules->finds);
+    fileBitsSet(PORT_GSWF_RANDO_FINDS_FIRST + 10, 8, rules->designs);
+    printf("[open] file's rules: level %u, tricks %u, extra %u, entrances %u, finds %u, designs %u\n", rules->level,
+           rules->tricks, rules->extra, rules->entrances, rules->finds, rules->designs);
     fflush(stdout);
 }
 
@@ -822,20 +1187,565 @@ static void apWays(void) {
     }
     /* the moon (moon: Bobbery and the Goldbob Guide): Mayor Dour's hunt for General White (story 354) asks
      * around four other chapters' towns before White sleeps in Fahr Outpost. Here White is awake when the
-     * hunt starts, so Goldbob's go-ahead (pik_00) is all it waits for, and the Goldbob Guide in hand is that
+     * hunt starts (huntRoom), so Goldbob's go-ahead (pik_00) is all it waits for, and the Goldbob Guide in hand is that
      * go-ahead (pik_00 and bom_02 move the story to 355 once both are in) */
-    if (trackValue(7) == STORY_STG7_02_MAYOR_BOB) {
-        apFlag(GSWF_STG7_WHITE_TWILIGHT_HINT, 1, "General White's hunt: he's found");
-        apFlag(GSWF_BOM02_GENERAL_WHITE_WOKEN, 1, "General White's hunt: he's awake");
-        if (entry && pouchCheckItem(ITEM_GOLDBOB_GUIDE) > 0) {
-            apFlag(GSWF_PIK00_GOLDBOB_CANNON_APPROVAL, 1, "the Goldbob Guide: Goldbob's go-ahead for the cannon");
-            apTrack(7, STORY_STG7_03_WHERES_WHITE, "the cannon's go-ahead");
-        }
+    if (trackValue(7) == STORY_STG7_02_MAYOR_BOB && entry && pouchCheckItem(ITEM_GOLDBOB_GUIDE) > 0) {
+        apFlag(GSWF_PIK00_GOLDBOB_CANNON_APPROVAL, 1, "the Goldbob Guide: Goldbob's go-ahead for the cannon");
+        apTrack(7, STORY_STG7_03_WHERES_WHITE, "the cannon's go-ahead");
     }
 }
 
 int portOpenChapterStory(int chapter) {
     return portOpenOn() && chapter >= 1 && chapter <= 8 ? trackValue(chapter) : 0;
+}
+
+int portOpenChapterBegun(int chapter) {
+    return portOpenOn() && chapter >= 1 && chapter <= 8 && trackValue(chapter) > kChapterStart[chapter];
+}
+
+int portStoryMomentReached(int story) {
+    return gp != NULL && portOpenOn() && story <= STORY_STG0_END_TO_STAGE_1 ? gp->gsw0 >= story : portStoryReached(story);
+}
+
+/* tests (the full-seed playthrough, rando_fullrun_pc.c): which story a value is of here (0 Rogueport's, the game's
+ * own word; else a chapter's track), with the room it happens in (a chapter's own room is that chapter's, Peach's
+ * aji_ rooms the chapter whose range the value is in); the story now of that track */
+int portOpenMapChapter(const char* map) {
+    size_t i;
+    for (i = 0; map != NULL && i < sizeof(kMaps) / sizeof(kMaps[0]); i++) {
+        if (strncmp(map, kMaps[i].prefix, strlen(kMaps[i].prefix)) == 0) {
+            return kMaps[i].chapter;
+        }
+    }
+    return 0;
+}
+
+int portOpenStoryTrackOf(int value, const char* map) {
+    int c, range = 0, k;
+    for (c = 1; c <= 8; c++) {
+        if (value >= kChapterStart[c] && (c == 8 || value < kChapterStart[c + 1])) range = c;
+    }
+    c = portOpenMapChapter(map);
+    if (c != 0 && strncmp(map, "aji_", 4) != 0) {
+        return c;
+    }
+    if (c != 0) {
+        return range != 0 ? range : c; /* (Peach's rooms: the chapter she follows) */
+    }
+    for (k = 0; k < STRETCH_COUNT; k++) {
+        if (value >= kStretchStart[k] && value <= kStretchRest[k]) return 0;
+    }
+    return range; /* (a Rogueport room past its stretch: the chapter whose story it is, the harbour's ship chapter 5's) */
+}
+
+void portOpenSetChapterStory(int chapter, int value) {
+    if (portOpenOn() && chapter >= 1 && chapter <= 8) setTrackValue(chapter, value);
+}
+
+int portOpenStoryTaken(int chapter, int value) {
+    if (gp == NULL || !portOpenOn() || chapter < 1 || chapter > 8 || value <= trackValue(chapter) ||
+        value > (chapter < 8 ? kChapterStart[chapter + 1] : STORY_STG9_END_ROGUEPORT)) {
+        return 0;
+    }
+    if (value >= kInterlude[chapter][0] && value < kInterlude[chapter][1]) {
+        return 0; /* (inside Peach's and Bowser's turn every room reads it: their own to play, taken once it's over) */
+    }
+    printf("[open] chapter %d: story %d -> %d (another player's file is further)\n", chapter, trackValue(chapter), value);
+    fflush(stdout);
+    if (trackValue(chapter) < kChapterDone[chapter] && value >= kChapterDone[chapter]) {
+        noteDone(chapter);
+    }
+    setTrackValue(chapter, value);
+    return 1;
+}
+
+int portOpenInInterlude(void) {
+    int c;
+    if (!portOpenOn()) return 0;
+    for (c = 1; c <= 7; c++) {
+        if (c <= chapterCount() && trackValue(c) >= kInterlude[c][0] && trackValue(c) < kInterlude[c][1]) return c;
+    }
+    return 0;
+}
+
+int portOpenInterludeEnd(int chapter) {
+    return chapter >= 1 && chapter <= 8 ? kInterlude[chapter][1] : 0;
+}
+
+int portOpenStoryNow(int track) {
+    if (gp == NULL || !portOpenOn()) return 0;
+    return track >= 1 && track <= 8 ? trackValue(track) : gp->gsw0;
+}
+
+/* Chests whose room marks them opened once the chapter's story is past their own step (the game's order: no one
+ * comes back to them later). Here the story can pass the step first: Paper Mode takes Mario through gon_03's bars
+ * to its Castle Key (story 46) before gon_07's Black Key chest (43) or gon_06's black chest (45); gon_05's key (53)
+ * can come before gon_12's (51). While such a chest is shut its room reads the story as just before its step, so
+ * the room keeps it shut and its own scene gives what it holds; the step its scene then writes keeps the story
+ * where it is (portOpenStorySet). */
+static const struct {
+    const char* map;
+    int chapter, step, flag;
+} kChestSteps[] = {
+    {"gon_06", 1, STORY_STG1_13_01_01_PAPER_MAGE_2, GSWF_GON06_BLACK_CHEST_OPENED},
+    {"gon_07", 1, STORY_STG1_13_A_SUSPICIOUS_ROOM, GSWF_GON07_BLACK_KEY_CHEST_OPENED},
+    {"gon_12", 1, STORY_STG1_15_01_KEY_3, GSWF_GON12_CASTLE_KEY_CHEST_OPENED},
+};
+
+/* the chest step of this room still shut with the chapter's story past it, or -1 */
+static int chestStepHere(int chapter) {
+    size_t i;
+    for (i = 0; i < sizeof(kChestSteps) / sizeof(kChestSteps[0]); i++) {
+        if (kChestSteps[i].chapter == chapter && isMap(kChestSteps[i].map) && !swGet(kChestSteps[i].flag) &&
+            trackValue(chapter) >= kChestSteps[i].step) {
+            return (int)i;
+        }
+    }
+    return -1;
+}
+
+/* --- a key's place the story passed, and a used lock the story fell below --- */
+
+/* Rooms that make a key only while the chapter's story is below a step (or at one). In the open world another key, or
+ * another way round, passes that step first and the place was gone for good. So while the place isn't taken, that one
+ * compare reads the story just before its step (or at it); every other compare of the room, its lock's too, reads the
+ * story as it is. Taking it writes `written`, which must not take the story back (portOpenStorySet). */
+enum { KEY_IF_LESS, KEY_IF_EQUAL, KEY_CASE_LESS, KEY_CASE_EQUAL };
+enum { PAPER_TAKEN = 6036, /* (the Dubious Paper's place) */
+       YOSHI_PLACE = 6079 }; /* (the Glitz Pit's egg) */
+static const struct {
+    const char* map;
+    int chapter, kind, step, written, flag;
+} kKeyPlaces[] = {
+    {"gon_04", 1, KEY_IF_LESS, STORY_STG1_12_01_KEY, STORY_STG1_12_01_KEY, 6006},
+    {"gon_03", 1, KEY_IF_LESS, STORY_STG1_13_02_KEY_2, STORY_STG1_13_02_KEY_2, 6002},
+    {"gon_05", 1, KEY_IF_LESS, STORY_STG1_15_03_KEY_4, STORY_STG1_15_03_KEY_4, 6009},
+    {"tou_01", 3, KEY_CASE_EQUAL, STORY_STG3_20_00_MAJORS_8TH_PLACE, STORY_STG3_20_01_SUPER_HAMMER, 6026},
+    {"tou_10", 3, KEY_IF_LESS, STORY_STG3_20_04_CONFISCATED, STORY_STG3_20_04_CONFISCATED, PAPER_TAKEN},
+    {"tou_01", 3, KEY_IF_EQUAL, STORY_STG3_20_06_RAWK_HAWKS_WARNING, STORY_STG3_20_07_STORAGE_KEY, 6027},
+    {"tou_02", 3, KEY_IF_EQUAL, STORY_STG3_20_13_MAJORS_1ST_PL, STORY_STG3_20_14_LOBBY_POSTER, 6028},
+    {"gra_02", 4, KEY_IF_LESS, STORY_STG4_03_SHOP_KEY, STORY_STG4_03_SHOP_KEY, 6041},
+    {"jin_00", 4, KEY_IF_LESS, STORY_STG4_09_04_KEY, STORY_STG4_09_04_KEY, 6046},
+    {"hom_00", 6, KEY_CASE_LESS, STORY_STG6_28_STATION_KEY_OBTAINED, STORY_STG6_28_STATION_KEY_OBTAINED, 6118},
+    {"eki_02", 6, KEY_IF_LESS, STORY_STG6_31_KEY, STORY_STG6_31_KEY, 6059},
+    {"eki_05", 6, KEY_IF_LESS, STORY_STG6_36_SPRING_JUMP, STORY_STG6_36_SPRING_JUMP, GSWF_EKI05_ULTRA_BOOTS_CHEST_OPENED},
+    {"eki_05", 6, KEY_IF_LESS, STORY_STG6_37_ELEVATOR_KEY, STORY_STG6_37_ELEVATOR_KEY, 6065},
+    /* (a shelf on the train: from the return on it holds nothing, and the room itself marks its place taken) */
+    {"rsh_02", 6, KEY_IF_LESS, STORY_STG6_56_ROGUEPORT_STATION, -1, GSWF_RSH02_SHELF_DRIED_SHROOM},
+    {"aji_02", 7, KEY_IF_LESS, STORY_STG7_09_ELEVATOR_KEY_A_LIT_FLOOR, STORY_STG7_09_ELEVATOR_KEY_A_LIT_FLOOR,
+     GSWF_AJI02_ELEVATOR_KEY_CHEST_OPENED},
+    {"aji_04", 7, KEY_IF_EQUAL, STORY_STG7_13_QUIZ_CLEARED, STORY_STG7_14_ELEVATOR_KEY_B, 6069},
+    {"las_05", 8, KEY_IF_EQUAL, STORY_STG8_01_1000_DRY_BONES, STORY_STG8_01_01_KEY, 6071},
+    {"las_22", 8, KEY_IF_LESS, STORY_STG8_09_KEY, STORY_STG8_09_KEY, 6073},
+};
+#define KEY_PLACES (sizeof(kKeyPlaces) / sizeof(kKeyPlaces[0]))
+
+static int keyPlaceStory(int story, int step, int kind) {
+    static int told;
+    size_t i;
+    if (gp == NULL || !portOpenOn() || story < step) {
+        return story;
+    }
+    for (i = 0; i < KEY_PLACES; i++) {
+        if (kKeyPlaces[i].step != step || kKeyPlaces[i].kind != kind || !isMap(kKeyPlaces[i].map)) {
+            continue;
+        }
+        if (swGet(kKeyPlaces[i].flag) || trackOf(0) != kKeyPlaces[i].chapter ||
+            story != trackValue(kKeyPlaces[i].chapter)) {
+            return story;
+        }
+        if (kKeyPlaces[i].flag == PAPER_TAKEN && portOpenPlaceOwn(PAPER_TAKEN)) {
+            return story; /* (his own paper, taken before its place had a flag; nothing asks for it later) */
+        }
+        if (kind == KEY_CASE_EQUAL && pouchCheckItem(ITEM_SUPER_HAMMER) + pouchCheckItem(ITEM_ULTRA_HAMMER) > 0 &&
+            portOpenPlaceOwn(kKeyPlaces[i].flag)) {
+            return story; /* (his own Super Hammer, handed over before its place had a flag) */
+        }
+        if (kind == KEY_IF_EQUAL || kind == KEY_CASE_EQUAL) {
+            if (story == step) {
+                return story;
+            }
+            story = step;
+        } else {
+            story = step - 1;
+        }
+        if (told != (int)i + 1) { /* (a room's script can ask every frame) */
+            told = (int)i + 1;
+            printf("[open] chapter %d: story %d past an untaken place (flag %d, step %d): there still (map '%s')\n",
+                   kKeyPlaces[i].chapter, trackValue(kKeyPlaces[i].chapter), kKeyPlaces[i].flag, step, kKeyPlaces[i].map);
+            fflush(stdout);
+        }
+        return story;
+    }
+    return story;
+}
+
+/* the Pirate's Grotto's floodgate is up: noted as its step comes (7292), as the game keeps no flag of it; in files from
+ * before that, the Gate Handle found and gone says so, as nothing else takes it */
+enum { FLOODGATE_UP = 7292 };
+static int floodgateUp(void) {
+    return swGet(FLOODGATE_UP) || (pouchCheckItem(ITEM_GATE_HANDLE) == 0 && portOpenItemPlaceFound(ITEM_GATE_HANDLE));
+}
+
+int portOpenStoryIf(int story, int step, int less) {
+    if (less && step == STORY_STG5_22_FLOODGATE && story < step && gp != NULL && portOpenOn() &&
+        (isMap("dou_03") || isMap("dou_09")) && trackOf(0) == 5 && floodgateUp()) {
+        return step; /* (open once it is, whatever the island's story) */
+    }
+    if (!less && step == STORY_STG5_21_GROTTO_KEY && story != step && gp != NULL && portOpenOn() && isMap("dou_07") &&
+        trackOf(0) == 5 && swGet(GSWF_DOU07_EMBER_APPEARED) && !swGet(GSWF_DOU07_BLACK_CHEST_OPENED)) {
+        return step; /* (the black chest takes its key once its Ember has appeared: the step it wrote may be kept) */
+    }
+    if (less && step == STORY_STG3_20_07_00_STORAGE_ROOM_UNLOCKED && story < step && gp != NULL && portOpenOn() &&
+        isMap("tou_04") && trackOf(0) == 3 && swGet(GSWF_TOU04_STORAGE_LOCK_OPEN)) {
+        return step; /* (the storage room's door: open once its lock is, whatever the ranks' story) */
+    }
+    return keyPlaceStory(story, step, less ? KEY_IF_LESS : KEY_IF_EQUAL);
+}
+
+int portOpenStoryCase(int story, int step, int less) {
+    return keyPlaceStory(story, step, less ? KEY_CASE_LESS : KEY_CASE_EQUAL);
+}
+
+/* eki_00's lift works from the step eki_05's own Elevator Key writes; the key can come from anywhere here, and Riverside
+ * has no other way on or back. With the key in the pouch the lift's own compare reads that step. */
+int portOpenStoryIfReached(int story, int step) {
+    if (gp != NULL && step == STORY_STG6_37_ELEVATOR_KEY && story < step && portOpenOn() && isMap("eki_00") &&
+        trackOf(0) == 6 && pouchCheckItem(ITEM_ELEVATOR_KEY_0x1A) > 0) {
+        printf("[open] chapter 6: story %d: the Elevator Key is in hand, the lift takes it\n", story);
+        fflush(stdout);
+        return step;
+    }
+    if (gp != NULL && step == STORY_STG4_04_01_PAPER_MAGE_TUBE_MOD && story >= step && portOpenOn() && isMap("usu_01") &&
+        trackOf(0) == 4 && !swGet(GSWF_USU01_BLACK_CHEST_OPENED)) {
+        /* Twilight Town's black chest: the room marks it opened from its step on, and Flurrie at the straw tepee (188)
+         * passes that with the chest still shut. Only this compare: the townsfolk keep the story as it is */
+        printf("[open] chapter 4: story %d past Twilight Town's black chest: shut still\n", story);
+        fflush(stdout);
+        return step - 1;
+    }
+    return story;
+}
+
+/* A chapter's story never goes down: a chest, a switch, a key or a scene taken late writes its own step, and what the
+ * chapter needs to come back from there may be used up (a lock's key, the Gate Handle). These writes must go down: */
+static const struct {
+    const char* prefix;
+    int chapter, value, below;
+} kMayGoDown[] = {
+    /* the Great Tree: each scene waits for exactly the step before it (the elders' cells 94 and 101, the Blue Key's and
+       the Super Boots' chests 98 and 105, the floor 106); with a cell's key from elsewhere the story runs ahead of them,
+       and what hangs on them comes by playing on from there. Not once the chapter is done. */
+    {"mri_", 2, STORY_STG2_14_PUNI_ELDER_FREED, STORY_STG2_27_A_MAIL_FROM_PEACH},
+    {"mri_", 2, STORY_STG2_18_JABBLE, STORY_STG2_27_A_MAIL_FROM_PEACH},
+    {"mri_", 2, STORY_STG2_20_PUNIO_AND_PETUNI, STORY_STG2_27_A_MAIL_FROM_PEACH},
+    {"mri_", 2, STORY_STG2_21_03_SUPER_BOOTS, STORY_STG2_27_A_MAIL_FROM_PEACH},
+    {"mri_", 2, STORY_STG2_21_04_ESCAPE, STORY_STG2_27_A_MAIL_FROM_PEACH},
+    /* the Glitz Pit's ranks: the promotion and Mr. X's mails come with the rank, once each. A block or a Storage Key from
+       elsewhere had taken files up to 0.7.0 past them */
+    {"tou_", 3, STORY_STG3_20_MAJORS_10TH, STORY_STG3_30_NEW_CHAMPION},
+    {"tou_", 3, STORY_STG3_20_00_MAJORS_8TH_PLACE, STORY_STG3_30_NEW_CHAMPION},
+    {"tou_", 3, STORY_STG3_20_05_MAJORS_4TH_PL, STORY_STG3_30_NEW_CHAMPION},
+    {"tou_", 3, STORY_STG3_20_13_MAJORS_1ST_PL, STORY_STG3_30_NEW_CHAMPION},
+    /* Bobbery freed from his tree: Flavio's cola, Bobbery himself and the Skull Gem hang on the steps after it. In files
+       of older logics and Archipelago's the rock can open before; the way back up is lockRoom's */
+    {"muj_05", 5, STORY_STG5_15_RUNAWAY_SAILORS, 999},
+};
+
+static int sFromScript;
+void portOpenStoryScript(int on) {
+    sFromScript = on;
+}
+
+static int mayGoDown(int chapter, int value) {
+    size_t i;
+    if (!sFromScript || portReplayActive()) {
+        return 1; /* (a scene seen again sets its own story, and puts back the file's) */
+    }
+    for (i = 0; i < sizeof(kMayGoDown) / sizeof(kMayGoDown[0]); i++) {
+        if (kMayGoDown[i].chapter == chapter && kMayGoDown[i].value == value && trackValue(chapter) < kMayGoDown[i].below &&
+            strncmp(gp->currentMapName, kMayGoDown[i].prefix, strlen(kMayGoDown[i].prefix)) == 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* was this chapter ever done? (PORT_OPEN_ORDER keeps it, whatever its story says now) */
+static int everDone(int chapter) {
+    int i;
+    for (i = 0; i < 8; i++) {
+        if (gp->gsw[PORT_OPEN_ORDER + i] == chapter) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* a story step written: 1 if the chapter is past it already and keeps its story */
+static int keyPlaceSet(int chapter, int value) {
+    size_t i;
+    for (i = 0; i < KEY_PLACES; i++) {
+        if (kKeyPlaces[i].written == value && kKeyPlaces[i].chapter == chapter && isMap(kKeyPlaces[i].map)) {
+            swSet(kKeyPlaces[i].flag); /* (taken: also where the seed left the game's own item, whose place has no flag) */
+        }
+    }
+    if (chapter == 5 && (value == STORY_STG5_22_FLOODGATE || trackValue(5) >= STORY_STG5_22_FLOODGATE)) {
+        swSet(FLOODGATE_UP); /* (before a step that takes the story back down, too) */
+    }
+    if (trackValue(chapter) <= value || mayGoDown(chapter, value)) {
+        return 0;
+    }
+    printf("[open] chapter %d: story %d kept (not %d: a step taken late, map '%.*s')\n", chapter, trackValue(chapter),
+           value, (int)sizeof(gp->currentMapName), gp->currentMapName);
+    fflush(stdout);
+    return 1;
+}
+
+/* A used lock is never placed again, while its door reads the story: below the lock's step the door is shut for good.
+ * Files from before the rules above can be like that; on entering a room their story goes back up to the lock's. */
+static const struct {
+    const char* prefix;
+    int chapter, step, flag;
+} kLocks[] = {
+    {"gon_", 1, STORY_STG1_12_02_LOCK, GSWF_GON04_DOOR_UNLOCKED},
+    {"gon_", 1, STORY_STG1_13_03_LOCK_2, GSWF_GON05_DOOR_A_UNLOCKED},
+    {"gon_", 1, STORY_STG1_15_02_LOCK_3, GSWF_GON08_DOOR_UNLOCKED},
+    {"gon_", 1, STORY_STG1_15_04_LOCK_4, GSWF_GON05_DOOR_B_UNLOCKED},
+    {"usu_", 4, STORY_STG4_04_STORAGE_ROOM_UNLOCKED, GSWF_USU01_STOREROOM_UNLOCKED},
+    {"jin_", 4, STORY_STG4_09_05_LOCK, GSWF_JIN00_NORTH_DOOR_UNLOCKED},
+    {"hom_", 6, STORY_STG6_29_STATION_DOOR_UNLOCKED, GSWF_HOM00_STATION_DOOR_UNLOCKED},
+    {"eki_", 6, STORY_STG6_32_UNLOCKING_THE_DOOR, GSWF_EKI01_DOOR_UNLOCKED},
+    {"las_", 8, STORY_STG8_10_LOCK, GSWF_LAS22_DOOR_UNLOCKED},
+    {"las_", 8, STORY_STG8_14_LOCK, GSWF_LAS25_DOOR_UNLOCKED},
+};
+
+static void lockStory(int chapter, int step) {
+    printf("[open] chapter %d: story %d -> %d (its lock is open already, map '%.*s')\n", chapter, trackValue(chapter),
+           step, (int)sizeof(gp->currentMapName), gp->currentMapName);
+    fflush(stdout);
+    setTrackValue(chapter, step);
+}
+
+/* The Glitz Pit's storage room (tou_06) and the duct from its attic (tou_05), steps 147 to 152: with Storage Key 1 from
+ * elsewhere they come while the ranks are far below. The room then has its own steps, kept beside the story
+ * (PORT_OPEN_FLAG_STORAGE), so its places can be had at once, as the logic has it, and the ranks' own scenes (the egg, the
+ * Super Hammer, the yellow block) still come; at Rawk Hawk's warning (145) the story takes over from there (lockRoom). */
+static int storageStep(void) {
+    int s = STORY_STG3_20_07_00_STORAGE_ROOM_UNLOCKED - 1 +
+            ((gp->gsw[PORT_OPEN_FLAGS] & PORT_OPEN_FLAG_STORAGE) >> PORT_OPEN_FLAG_STORAGE_SHIFT);
+    if (s < STORY_STG3_20_07_00_STORAGE_ROOM_UNLOCKED) {
+        s = STORY_STG3_20_07_00_STORAGE_ROOM_UNLOCKED;
+    }
+    if (s < STORY_STG3_20_10_HIDDEN_STAIRWAY && swGet(GSWF_TOU06_STAIR_SWITCH_HIT)) {
+        s = STORY_STG3_20_10_HIDDEN_STAIRWAY;
+    }
+    if (s < STORY_STG3_20_11_HOLE_IN_THE_FLOOR && swGet(GSWF_TOU06_BIG_BLOCK_BROKEN)) {
+        s = STORY_STG3_20_11_HOLE_IN_THE_FLOOR;
+    }
+    return s;
+}
+
+static void storageNote(int step) {
+    const int n = step - (STORY_STG3_20_07_00_STORAGE_ROOM_UNLOCKED - 1);
+    if (step > storageStep() && step <= STORY_STG3_20_12_JOLENES_SECRET) {
+        gp->gsw[PORT_OPEN_FLAGS] = (u8)((gp->gsw[PORT_OPEN_FLAGS] & ~PORT_OPEN_FLAG_STORAGE) |
+                                        (n << PORT_OPEN_FLAG_STORAGE_SHIFT));
+    }
+}
+
+/* Mario in the storage room, or in the duct from its attic, ahead of the chapter's story */
+static int storageEarly(void) {
+    return trackValue(3) < STORY_STG3_20_07_00_STORAGE_ROOM_UNLOCKED && swGet(GSWF_TOU04_STORAGE_LOCK_OPEN) &&
+           (isMap("tou_06") || (isMap("tou_05") && enteredBy("fall")));
+}
+
+/* chapter 3's story written: 1 if it was the storage room's own step, the story as it was */
+static int storageSet(int value) {
+    if (value < STORY_STG3_20_07_00_STORAGE_ROOM_UNLOCKED || value > STORY_STG3_20_12_JOLENES_SECRET ||
+        !(storageEarly() || (isMap("tou_04") && value == STORY_STG3_20_07_00_STORAGE_ROOM_UNLOCKED &&
+                             trackValue(3) < STORY_STG3_20_06_RAWK_HAWKS_WARNING))) {
+        return 0;
+    }
+    printf("[open] chapter 3: story %d kept (the storage room's own step: %d)\n", trackValue(3), value);
+    fflush(stdout);
+    storageNote(value);
+    return 1;
+}
+
+/* The Dubious Paper behind the yellow block (tou_10) writes 143, whenever it is taken: before the block's step (142) the
+ * story stays. And with it gone the block's step is all there is to do there, so 142 goes on to 143. */
+static int paperSet(int* value) {
+    if (!isMap("tou_10")) {
+        return 0;
+    }
+    if (*value == STORY_STG3_20_04_CONFISCATED && trackValue(3) < STORY_STG3_20_03_THE_YELLOW_BLOCK) {
+        swSet(PAPER_TAKEN);
+        printf("[open] chapter 3: story %d kept (the paper taken before its step)\n", trackValue(3));
+        fflush(stdout);
+        return 1;
+    }
+    if (*value == STORY_STG3_20_03_THE_YELLOW_BLOCK && swGet(PAPER_TAKEN)) {
+        *value = STORY_STG3_20_04_CONFISCATED;
+    }
+    return 0;
+}
+
+/* Black chests a room marked opened once the story was past them, in files up to 0.7.0: only the chest takes its Black
+ * Key, so with the key in the pouch it was never opened and is shut again. */
+static const struct {
+    const char* map;
+    int key, flag;
+} kBlackChests[] = {
+    {"gon_06", ITEM_BLACK_KEY_0x22, GSWF_GON06_BLACK_CHEST_OPENED},
+    {"usu_01", ITEM_BLACK_KEY_0x23, GSWF_USU01_BLACK_CHEST_OPENED},
+};
+
+static void lockRoom(void) {
+    size_t i;
+    int s;
+    if (!portOpenOn() || gp->gsw0 < STORY_STG0_19_BLOOPER_BATTLE || portReplayActive()) {
+        return; /* (a scene seen again has its own story) */
+    }
+    for (i = 0; i < sizeof(kLocks) / sizeof(kLocks[0]); i++) {
+        if (strncmp(gp->currentMapName, kLocks[i].prefix, strlen(kLocks[i].prefix)) == 0 && swGet(kLocks[i].flag) &&
+            trackOf(0) == kLocks[i].chapter && trackValue(kLocks[i].chapter) < kLocks[i].step) {
+            lockStory(kLocks[i].chapter, kLocks[i].step);
+        }
+    }
+    /* A chapter done whose story a late step took back (the Great Tree's chests, the Pirate's Grotto's).
+     * (Bobbery's steps, 235 to 241, are played on first, whatever comes after them) */
+    s = trackOf(0);
+    if ((s == 2 || s == 5) && trackValue(s) < kChapterDone[s] && everDone(s) &&
+        !(s == 5 && trackValue(5) >= STORY_STG5_15_RUNAWAY_SAILORS && trackValue(5) < STORY_STG5_19_SKULL_ROCK)) {
+        printf("[open] chapter %d: story %d -> %d (done before, map '%.*s')\n", s, trackValue(s), kChapterDone[s],
+               (int)sizeof(gp->currentMapName), gp->currentMapName);
+        fflush(stdout);
+        setTrackValue(s, kChapterDone[s]);
+    }
+    if (s == 5 && trackValue(5) >= STORY_STG5_19_SKULL_ROCK && trackValue(5) < STORY_STG5_22_FLOODGATE &&
+        strncmp(gp->currentMapName, "dou_", 4) == 0 && floodgateUp()) {
+        lockStory(5, STORY_STG5_22_FLOODGATE);
+    }
+    for (i = 0; i < sizeof(kBlackChests) / sizeof(kBlackChests[0]); i++) {
+        if (isMap(kBlackChests[i].map) && swGet(kBlackChests[i].flag) && pouchCheckItem(kBlackChests[i].key) > 0) {
+            printf("[open] map '%s': its black chest was marked opened with its key unused: shut again\n",
+                   kBlackChests[i].map);
+            fflush(stdout);
+            swClear(kBlackChests[i].flag);
+        }
+    }
+    if (strncmp(gp->currentMapName, "tou_", 4) != 0 || trackOf(0) != 3) {
+        return;
+    }
+    /* (files up to 0.7.0 noted chapter 3 done at Bowser's match) */
+    if (trackValue(3) < kChapterDone[3] && everDone(3)) {
+        for (i = 0; i < 8 && gp->gsw[PORT_OPEN_ORDER + i] != 3; i++) {
+        }
+        for (; i < 8; i++) {
+            gp->gsw[PORT_OPEN_ORDER + i] = i < 7 ? gp->gsw[PORT_OPEN_ORDER + i + 1] : 0;
+        }
+        printf("[open] chapter 3: story %d: not done yet, taken out of the chapters done\n", trackValue(3));
+        fflush(stdout);
+    }
+    /* The Glitz Pit: the storage room opened before its step: the story goes on from what was done there */
+    s = trackValue(3);
+    if (swGet(GSWF_TOU04_STORAGE_LOCK_OPEN) &&
+        (s == STORY_STG3_20_06_RAWK_HAWKS_WARNING || s == STORY_STG3_20_07_STORAGE_KEY)) {
+        lockStory(3, storageStep());
+        s = trackValue(3);
+    }
+    if (swGet(GSWF_TOU04_STORAGE_LOCK_OPEN) && s >= STORY_STG3_20_07_00_STORAGE_ROOM_UNLOCKED) {
+        storageNote(s < STORY_STG3_20_12_JOLENES_SECRET ? s : STORY_STG3_20_12_JOLENES_SECRET);
+    }
+    if (s == STORY_STG3_20_03_THE_YELLOW_BLOCK && swGet(PAPER_TAKEN)) {
+        lockStory(3, STORY_STG3_20_04_CONFISCATED);
+        s = trackValue(3);
+    }
+    /* (only the yellow block writes 142: broken below that, it was too early, and the step needs it there again) */
+    if (s < STORY_STG3_20_03_THE_YELLOW_BLOCK && swGet(GSWF_TOU10_BIG_BLOCK_BROKEN)) {
+        printf("[open] chapter 3: story %d: the yellow block is there again\n", s);
+        fflush(stdout);
+        swClear(GSWF_TOU10_BIG_BLOCK_BROKEN);
+    }
+    if (swGet(GSWF_TOU06_LOCK_OPEN) && (s == STORY_STG3_20_13_MAJORS_1ST_PL || s == STORY_STG3_20_14_LOBBY_POSTER)) {
+        lockStory(3, swGet(GSWF_TOU12_BIG_BLOCK_BROKEN) ? STORY_STG3_20_16_FLATTENED
+                                                        : STORY_STG3_20_15_UNLOCKING_THE_DOOR);
+    }
+}
+
+int portEvtOpenStorageKeyEarly(struct EventEntry* event, int isFirstCall) {
+    const int early =
+        gp != NULL && portOpenOn() && trackOf(0) == 3 && trackValue(3) < STORY_STG3_20_13_MAJORS_1ST_PL;
+    (void)isFirstCall;
+    if (early) {
+        printf("[open] chapter 3: story %d: too early for Storage Key 2\n", trackValue(3));
+        fflush(stdout);
+    }
+    evtSetValue(event, event->args[0], early);
+    return EVT_RETURN_DONE;
+}
+
+/* The terminals refuse matches at 139 to 142, 144 to 150 and 153 to 155, steps the ranks reach from rank 8 up. A block or
+ * a Storage Key from elsewhere took files there from the minor league, or from rank 10 or 9 before the first e-mail: they
+ * book here. Nothing is written: the promotion's scene (138) and the first e-mail (139) set the story as ever. */
+int portEvtOpenRanksBook(struct EventEntry* event, int isFirstCall) {
+    const int major = evtGetValue(event, event->args[0]);
+    int rank, book = 0;
+    (void)isFirstCall;
+    if (gp != NULL && portOpenOn() && trackOf(0) == 3 && trackValue(3) < STORY_STG3_30_NEW_CHAMPION) {
+        rank = swByteGet(GSW_TOU_PLAYER_RANK);
+        book = major ? (rank == 9 || rank == 10) && !swGet(GSWF_TOU_MAIL1_RECEIVED) : rank >= 11;
+        if (book) {
+            printf("[open] chapter 3: story %d at rank %d: the terminal books\n", trackValue(3), rank);
+            fflush(stdout);
+        }
+    }
+    evtSetValue(event, event->args[1], book);
+    return EVT_RETURN_DONE;
+}
+
+/* Is Yoshi still to be found in this open-world file? The Glitz Pit counts on him from his egg on, and a seed can put him
+ * past it (logic 2 and older, and Archipelago's, gave the Super Hammer's and both Storage Keys' places without him) */
+static int yoshiMissing(void) {
+    return gp != NULL && portOpenOn() && !portOpenPartnerIn(PARTNER_YOSHI);
+}
+
+/* (all five kinds of attack reach them; their Defense is 0 in the game too) */
+static BattleUnitDefenseAttr sCleftsAttr = {{0, 0, 0, 0, 0}};
+
+int portEvtOpenIronClefts(struct EventEntry* event, int isFirstCall) {
+    BattleUnitPart* part;
+    (void)isFirstCall;
+    if (yoshiMissing()) {
+        part = BtlUnit_GetPartsPtr(BattleGetUnitPtr(_battleWorkPointer, BattleTransID(event, evtGetValue(event, event->args[0]))), 1);
+        if (part != NULL) {
+            part->defenseAttr = &sCleftsAttr;
+            printf("[open] an Iron Cleft without Yoshi in the party: it can be hurt\n");
+            fflush(stdout);
+        }
+    }
+    return EVT_RETURN_DONE;
+}
+
+int portEvtOpenYellowBlockEarly(struct EventEntry* event, int isFirstCall) {
+    int early;
+    (void)isFirstCall;
+    early = gp != NULL && portOpenOn() && trackOf(0) == 3 && trackValue(3) < STORY_STG3_20_02_BACK_TO_THE_MINORS;
+    if (early) {
+        printf("[open] chapter 3: story %d: too early for the yellow block\n", trackValue(3));
+        fflush(stdout);
+    }
+    evtSetValue(event, event->args[0], early);
+    return EVT_RETURN_DONE;
+}
+
+/* tik_00's teleporter: off from the last mail to the epilogue in the game; here what is still on the moon may be needed */
+int portEvtOpenMoonAgain(struct EventEntry* event, int isFirstCall) {
+    (void)isFirstCall;
+    evtSetValue(event, event->args[0],
+                gp != NULL && portOpenOn() && trackValue(7) >= STORY_STG7_26_THE_HIDEOUT_EXPLODES);
+    return EVT_RETURN_DONE;
 }
 
 int portOpenStoryGet(int raw) {
@@ -845,9 +1755,13 @@ int portOpenStoryGet(int raw) {
         apWays();
     }
     t = portOpenTrack();
+    if (t == 3 && storageEarly()) {
+        return storageStep();
+    }
     if (t != 0) {
+        const int c = chestStepHere(t);
         wayInFlags(t);
-        return trackValue(t);
+        return c >= 0 ? kChestSteps[c].step - 1 : trackValue(t);
     }
     if (portOpenOn() && raw >= STORY_STG0_19_BLOOPER_BATTLE) {
         hubCatchUp();
@@ -880,8 +1794,90 @@ int portOpenStoryPeek(int raw) {
     return raw;
 }
 
+/* the last value of each chapter's part of the story (Rogueport's scenes after it, the way to the next) */
+static const int kLast[8] = {STORY_STG0_END_TO_STAGE_1,   STORY_STG1_END_TO_STAGE_2,
+                             STORY_STG2_END_TO_GLITZVILLE, STORY_STG3_END_TO_STAGE_4,
+                             STORY_STG4_END_OFF_TO_THE_KEYS, STORY_STG5_END_THE_TRAIN_LEAVES,
+                             STORY_STG6_END_ULTRA_HAMMER, STORY_STG7_END_TO_THE_LAST_DUNGEON};
+
+int portStoryReached(int story) {
+    int c = 1;
+    if (gp == NULL) {
+        return 0;
+    }
+    if (!portOpenOn() || gp->gsw0 < STORY_STG0_19_BLOOPER_BATTLE || story <= STORY_STG1_00_PETAL_MEADOWS) {
+        return portOpenStoryPeek(gp->gsw0) >= story; /* (the prologue's end: as before, by any chapter's room) */
+    }
+    while (c < 8 && story > kLast[c]) {
+        c++;
+    }
+    return trackValue(c) >= (c < 8 && story > kChapterDone[c] ? kChapterDone[c] : story);
+}
+
+int portStoryPast(int story) {
+    int c;
+    for (c = 1; c < 8 && portOpenOn(); c++) {
+        if (story == kLast[c] + 1) {
+            return portStoryReached(kLast[c]);
+        }
+    }
+    return portStoryReached(story);
+}
+
+int portStoryRogueport(void) {
+    if (gp == NULL) {
+        return 0;
+    }
+    /* (after the Shadow Queen every map reads chapter 8's story, Rogueport's too, and gsw0 stays at its last stretch's
+       end: trackOf's first test. The other chapters' intermissions are no visit to Rogueport: its own stands) */
+    if (portOpenOn() && gp->gsw[PORT_OPEN_STICKY] == 8 && trackValue(8) > kInterlude[8][0] &&
+        trackValue(8) < kInterlude[8][1]) {
+        return trackValue(8);
+    }
+    return portOpenOn() ? gp->gsw0 : portOpenStoryPeek(gp->gsw0);
+}
+
+/* Poshley Heights is open before chapter 6 (tik_17's pipe), and the notice board at the sanctum's gate (pik_01) takes the
+ * story from any step to 335: the train's first ride, whose scenes give nine places, never comes. The logic counts the
+ * Garnet Star behind that board without the train, so the board stays, and the ride's places wait on the later rides
+ * (latePlacesFrame), but for those the story had reached: they were given. */
+enum { TRAIN_SKIPPED = 6578, RAGGED_DIARY_PLACE = 6116 };
+static const struct {
+    int step, flag; /* the step the place is given with; its own flag, or one of ours (6579..6585) */
+} kRidePlaces[] = {
+    {STORY_STG6_05_GALLEY_KETTLE_DISCOVERED, 6579}, {STORY_STG6_12_GIVE_AUTOGRAPH, GSWF_RSH04_SHINE_SPRITE_AUTOGRAPH},
+    {STORY_STG6_17_GHOST_DIARY, RAGGED_DIARY_PLACE}, {STORY_STG6_18_BLANKET_EXCHANGE, 6580},
+    {STORY_STG6_19_GIVE_BLANKET, 6581},             {STORY_STG6_23_VITAL_PAPER, 6582},
+    {STORY_STG6_26_ZIP_TOAD_CAUGHT, 6583},          {STORY_STG6_26_ZIP_TOAD_CAUGHT, 6584},
+    {STORY_STG6_26_ZIP_TOAD_CAUGHT, 6585},
+};
+
+static void rideSkipped(void) {
+    size_t i;
+    swSet(TRAIN_SKIPPED);
+    for (i = 0; i < sizeof(kRidePlaces) / sizeof(kRidePlaces[0]); i++) {
+        if (trackValue(6) >= kRidePlaces[i].step) {
+            swSet(kRidePlaces[i].flag);
+        }
+    }
+    printf("[open] chapter 6: story %d, the train's first ride passed by: its places wait on the train\n", trackValue(6));
+    fflush(stdout);
+}
+
 int portOpenStorySet(int value) {
-    const int t = portOpenTrack();
+    int t = portOpenTrack();
+    if (t == 6 && value == STORY_STG6_50_THE_SANCTUM_MANAGER && isMap("pik_01") &&
+        trackValue(6) < STORY_STG6_48_01_ARRIVING_AT_POSHLEY) {
+        rideSkipped();
+    }
+    if (value == STORY_STG7_03_WHERES_WHITE && isMap("pik_00") && portOpenOn() && inHunt()) {
+        t = 7; /* (Goldbob's go-ahead, in a room of chapter 6's) */
+    }
+    if (t == 3 && sFromScript && value == STORY_STG4_00_WELCOME_TO_STAGE_4 && isMap("tou_03")) {
+        /* Bowser's match: its music is faded with the story at 178 for that one call, then put back (evt_random_battle2).
+         * It isn't chapter 3's end */
+        return 1;
+    }
     if (t == 0) {
         int k;
         if (!portOpenOn() || gp->gsw0 < STORY_STG0_19_BLOOPER_BATTLE) {
@@ -914,6 +1910,24 @@ int portOpenStorySet(int value) {
          * stays open. (The chest itself waits: jin_08's evt_open_wait.) */
         printf("[open] chapter 4: story %d kept (not %d: before Vivian's scene)\n", trackValue(4), value);
         fflush(stdout);
+        return 1;
+    }
+    {
+        size_t i;
+        for (i = 0; i < sizeof(kChestSteps) / sizeof(kChestSteps[0]); i++) {
+            if (kChestSteps[i].chapter == t && isMap(kChestSteps[i].map) && value == kChestSteps[i].step &&
+                trackValue(t) > value) {
+                printf("[open] chapter %d: story %d kept (not %d: %s's chest opened after its step)\n", t,
+                       trackValue(t), value, kChestSteps[i].map);
+                fflush(stdout);
+                return 1;
+            }
+        }
+    }
+    if (t == 3 && (storageSet(value) || paperSet(&value))) {
+        return 1;
+    }
+    if (keyPlaceSet(t, value)) {
         return 1;
     }
     if (trackValue(t) != value) {
@@ -1106,6 +2120,93 @@ void portOpenPrepareItems(void) {
     prepareTokens();
 }
 
+/* --- keys of one kind, and the lock that needs them first --- */
+
+/* The steeple's two keys are one kind here, and it has two locks. The hall's north door (jin_00) leads to Doopliss, and
+ * with him to the Superbombomb, Vivian and the Ruby Star: the logic counts one key for it. The parrot room's (jin_08)
+ * only opens a shorter way back, and asks for no step of the story: Mario can stand before it first, by way of the
+ * cellar. One key spent there left the north door shut for good when the other lay behind it, and with two in hand that
+ * lock took both (mobj_lock takes one, the room's own script another: in the game, whose keys are two kinds, it finds
+ * none). So until the north door is open the parrot room's lock opens but leaves Mario the key.
+ * The other keys of one kind need no such rule: each of the castle's and the palace's locks is only placed while the
+ * chapter's story is below its own step, so a later one opened first leaves the ones before it open. */
+static int steepleKeyWaits(void) {
+    return gp != NULL && portOpenOn() && isMap("jin_08") && trackOf(0) == 4 && trackValue(4) < STORY_STG4_09_05_LOCK;
+}
+
+int portOpenLockKeepsKey(int item) {
+    if ((item != ITEM_STEEPLE_KEY_0x16 && item != ITEM_STEEPLE_KEY_0x17) || !steepleKeyWaits()) {
+        return 0;
+    }
+    printf("[open] chapter 4: story %d: the parrot room's lock leaves the Steeple Key (%d held)\n", trackValue(4),
+           (int)pouchCheckItem(ITEM_STEEPLE_KEY_0x16));
+    fflush(stdout);
+    return 1;
+}
+
+int portEvtOpenSteepleKeyKept(struct EventEntry* event, int isFirstCall) {
+    const int kept = gp == NULL || !portOpenOn() ? 0 : steepleKeyWaits() ? 1 : 2;
+    (void)isFirstCall;
+    if (kept != 0) {
+        printf("[open] the parrot room's door open, %d Steeple Key(s) in hand\n", (int)pouchCheckItem(ITEM_STEEPLE_KEY_0x16));
+        fflush(stdout);
+    }
+    evtSetValue(event, event->args[0], kept);
+    return EVT_RETURN_DONE;
+}
+
+static int itemLies(const char* name); /* (below) */
+
+/* Files in which a key went into the wrong lock before that was so get it back:
+ * - the parrot room's lock is open, the north door is not and no Steeple Key is in hand: one falls beside Mario in the
+ *   hall. (Another found later is one too many, and does no harm.)
+ * - the Great Tree's blue cell took the first of its two keys in hand, the red one, though the Blue Key was picked: the
+ *   Blue Key is still in the pouch then, which nothing else leaves there, and the red cell shut. They change places. */
+static void wrongLockFrame(void) {
+    static int sFree;
+    static char sName[] = "pc_open_key";
+    const MarioWork* mario;
+    PouchData* pouch;
+    const int steeple = gp != NULL && isMap("jin_00"), tree = gp != NULL && !steeple && isMap("mri_03");
+    int i, blue = -1;
+    if (!(steeple || tree) || !portOpenOn() || seqGetSeq() != SEQ_GAME || seqCheckSeq() || gp->inBattle ||
+        portReplayActive() || portStateSyncCoopGuest() || (mario = marioGetPtr()) == NULL || marioKeyOffChk() ||
+        marioCtrlOffChk() || (pouch = pouchGetPtr()) == NULL ||
+        (steeple && (!swGet(GSWF_JIN08_DOOR_UNLOCKED) || swGet(GSWF_JIN00_NORTH_DOOR_UNLOCKED) || trackOf(0) != 4 ||
+                     trackValue(4) >= STORY_STG4_09_05_LOCK || pouchCheckItem(ITEM_STEEPLE_KEY_0x16) > 0)) ||
+        (tree && (!swGet(GSWF_MRI03_BLUE_CELL_UNLOCKED) || swGet(GSWF_MRI03_RED_CELL_UNLOCKED) ||
+                  pouchCheckItem(ITEM_BLUE_KEY) == 0 || pouchCheckItem(ITEM_RED_KEY) > 0))) {
+        sFree = 0;
+        return;
+    }
+    if (++sFree < 30) {
+        return;
+    }
+    sFree = 0;
+    if (steeple) {
+        if (itemLies(sName) ||
+            itemEntry(mario->position.x, mario->position.y + 80.0f, mario->position.z, sName, ITEM_STEEPLE_KEY_0x16,
+                      ITEM_ENTRY_FALL, -1, NULL) == NULL) {
+            return;
+        }
+    } else {
+        for (i = 0; i < (int)(sizeof(pouch->keyItems) / sizeof(pouch->keyItems[0])); i++) {
+            if (pouch->keyItems[i] == ITEM_BLUE_KEY) {
+                blue = i;
+                break;
+            }
+        }
+        if (blue < 0) {
+            return;
+        }
+        pouch->keyItems[blue] = ITEM_RED_KEY;
+    }
+    portSaveStateNotice(portOpenText("A key had gone into the wrong lock. Here it is again."));
+    printf("[open] a key spent in the wrong lock given back: %s (map '%s')\n", steeple ? "the Steeple Key" : "the Red Key",
+           gp->currentMapName);
+    fflush(stdout);
+}
+
 unsigned portOpenItemAlias(unsigned item) {
     if (item >= ITEM_CASTLE_KEY_0x0C + 1 && item <= ITEM_CASTLE_KEY_0x0C + 3 && portOpenOn()) {
         return ITEM_CASTLE_KEY_0x0C; /* the four Castle Keys */
@@ -1150,6 +2251,19 @@ int portOpenGetItem(int item) {
         printf("[open] partner %d joins\n", partner);
         fflush(stdout);
         return 1;
+    }
+    if (item >= ITEM_DIAMOND_STAR && item <= ITEM_CRYSTAL_STAR && portRandoPoolStars()) {
+        /* a Crystal Star found by itself: its Star Power and a full gauge with it; then the key item, as any */
+        const int star = item - ITEM_DIAMOND_STAR + 1;
+        PouchData* pouch = pouchGetPtr();
+        if (!(pouch->starPowersObtained & (1 << star))) {
+            pouchGetStarStone((u32)star);
+            pouch->currentSP = pouch->maximumSP;
+            printf("[randopool] Crystal Star %d found: %d held, Star Power %d\n", star, starsHeld(),
+                   (int)pouch->maximumSP);
+            fflush(stdout);
+        }
+        return 0;
     }
     alias = portOpenItemAlias((unsigned)item);
     if (alias != (unsigned)item) {
@@ -1383,6 +2497,9 @@ void* portOpenChildScript(struct EventEntry* entry, void* script) {
     printf("[open] partner %d's scene: %s %d\n", partner, reward >= 0x1000 ? "partner" : "item",
            reward >= 0x1000 ? reward - 0x1000 : reward);
     fflush(stdout);
+    if (partner == PARTNER_YOSHI) {
+        swSet(YOSHI_PLACE); /* (the scene gives it: eggFrame gives it no second time) */
+    }
     if (reward == 0) {
         sLectureParty = partner;
         muteScene(NULL);
@@ -1489,6 +2606,7 @@ void portOpenStamp(const char* seed, unsigned pools, int goal) {
         return;
     }
     memset(&gp->gsw[PORT_OPEN_GSW], 0, PORT_OPEN_END - PORT_OPEN_GSW); /* only the open world's own bytes: the rest of 1920..2047 is other features' (PM64 2011..2019, Keelhaul switch 2030, hardcore 2040..2042) */
+    fileBitsSet(PORT_GSWF_RANDO_FINDS_FIRST, 18, 0);
     memcpy(&gp->gsw[PORT_OPEN_MAGIC], kMagic, 4);
     gp->gsw[PORT_OPEN_VERSION] = PORT_OPEN_STAGE;
     gp->gsw[PORT_OPEN_LOGIC] = PORT_OPEN_LOGIC_VERSION;
@@ -1558,6 +2676,16 @@ void portOpenStamp(const char* seed, unsigned pools, int goal) {
         if ((v = getenv("TTYD_OPEN_LOGIC")) != NULL) {
             gp->gsw[PORT_OPEN_LOGIC] = (u8)atoi(v);
         }
+        /* the rules beside the seed ($TTYD_OPEN_RULES "level,tricks,extra,entrances,finds,designs": PortOpenRules', the
+         * Randomizer page's logic level, tricks, PORT_OPEN_X_* and PORT_OPEN_ENTRANCE_* bits) */
+        if ((v = getenv("TTYD_OPEN_RULES")) != NULL) {
+            PortOpenRules rules = {0, 0, 0, 0, 0, 0, 0};
+            sscanf(v, "%u,%u,%u,%u,%u,%u", &rules.level, &rules.tricks, &rules.extra, &rules.entrances, &rules.finds,
+                   &rules.designs);
+            portOpenStampRules(&rules);
+            printf("[open] test: rules level %u, tricks %u, extra %u, entrances %u\n", rules.level, rules.tricks,
+                   rules.extra, rules.entrances);
+        }
         v = getenv("TTYD_OPEN_STARS");
         while (v != NULL && *v != '\0') {
             char* end;
@@ -1595,6 +2723,7 @@ void portOpenNewFile(void) {
     unsigned pools = 0;
     int goal = 0, armed;
     const char* test = portOpenTestSeed();
+    portApFileChanged(0); /* (the Archipelago client: another file from here; port/include/port/ap_native.h) */
     if (test != NULL) { /* a scripted run ($TTYD_OPEN_AP: an Archipelago file's, its door's stars $TTYD_OPEN_GOAL) */
         const char* ap = getenv("TTYD_OPEN_AP");
         if (ap != NULL && ap[0] == '1') {
@@ -1616,17 +2745,508 @@ void portOpenNewFile(void) {
      * host's, sent with the setup, or the recording's, kept in the replay; a
      * replay from before that stamps nothing: ttyd_rando.cpp) */
     armed = portOpenArmNewFile(seed, sizeof(seed), &pools, &goal);
+    if (armed <= 0) {
+        portRandoPoolNewFile(); /* (a classic run's finds are this file's: port/rando_pool.h) */
+    }
     if (armed > 0) {
-        PortOpenRules rules = {0, 0, 0, 0};
+        PortOpenRules rules = {0, 0, 0, 0, 0, 0, 0};
         portOpenStamp(seed, pools, goal);
         portOpenArmRules(&rules);
         portOpenStampRules(&rules);
+        gp->gsw[PORT_OPEN_LOGIC] = (u8)rules.logic; /* (an older permalink's seed: its places as then) */
+        printf("[open] the seed's logic: %u\n", rules.logic);
+        fflush(stdout);
+        if (portOpenArmOtherDay()) {
+            gp->gsw[PORT_OPEN_FLAGS] |= PORT_OPEN_FLAG_OTHER_DAY;
+        }
     } else if (armed < 0) {
         /* (the reason is in the log and the Randomizer tab's "This run") */
         portSaveStateNotice(portOpenText("The open world's seed can't be made: this file is the game's own story."));
         printf("[open] the seed can't be made: a file of the game's own\n");
         fflush(stdout);
     }
+}
+
+/* the best of three tiers held (Boots, Super, Ultra; Hammer, Super, Ultra): 0 none */
+static int heldTier(int first) {
+    return pouchCheckItem((u32)(first + 2)) ? 3 : pouchCheckItem((u32)(first + 1)) ? 2 : pouchCheckItem((u32)first) ? 1 : 0;
+}
+
+/* The pouch keeps the boots' and hammer's levels beside the key items (jumpLevel, hammerLevel: the battle menu's
+ * Jump and Hammer moves, their icons and power read them), set by each give to that item's tier. A randomizer gives
+ * them in any order, so a file could keep a level the boots held don't have (a player's report, 0.7.0:
+ * "the game thinks I have ultra boots when I have super boots"); pouchGetItem and pouchRemoveItem now keep them to
+ * the best held, and a file saved before that is put right here, in the field. Not online (a guest's levels are the
+ * host's) nor in a replay (as recorded). force: the self-test's, wherever it runs */
+static void gearFrame(int force) {
+    PouchData* p;
+    int jump, hammer;
+    if (!force && (gp == NULL || seqGetSeq() != SEQ_GAME || seqCheckSeq() || gp->inBattle ||
+                   !(portOpenOn() || portApNativeOn()) || portStateSyncOn() || portReplayActive())) {
+        return;
+    }
+    p = pouchGetPtr();
+    if (p == NULL) {
+        return;
+    }
+    jump = heldTier(ITEM_BOOTS);
+    hammer = heldTier(ITEM_HAMMER);
+    if (jump > 0 && p->jumpLevel != jump) {
+        printf("[open] the boots' level %d put right: %d, as the boots held\n", (int)p->jumpLevel, jump);
+        fflush(stdout);
+        p->jumpLevel = (s8)jump;
+    }
+    if (hammer > 0 && p->hammerLevel != hammer) {
+        printf("[open] the hammer's level %d put right: %d, as the hammers held\n", (int)p->hammerLevel, hammer);
+        fflush(stdout);
+        p->hammerLevel = (s8)hammer;
+    }
+}
+
+/* Lies an item of this name in the room? itemNameToPtr also finds one Mario has taken: its place in the list keeps the
+ * name until the room is left, and what waited for it to be gone waited for the next visit. */
+ItemWork* portItemGetWork(void); /* itemdrv.c (PC port) */
+static int itemLies(const char* name) {
+    const ItemWork* wp = portItemGetWork();
+    int i;
+    for (i = 0; wp->entries != NULL && i < wp->count; i++) {
+        if ((wp->entries[i].flags & ITEM_FLAG_USED) && strcmp(wp->entries[i].name, name) == 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* The Glitz Pit's egg hatches after a lost match against the Iron Clefts, and only while Yoshi isn't in the party: with
+ * him found elsewhere, or the Clefts beaten at once, the scene never played and what the seed put at his place was gone.
+ * So once they were fought and Mario is free in a locker room (the minors', the majors', the champion's), it drops there
+ * and the egg goes. Its flag says it was given. A file from before the flag that lost to them may have had the scene:
+ * there it only drops when the seed needs it and Mario hasn't got it. */
+static void eggFrame(void) {
+    static int sFree;
+    static char sName[] = "pc_open_egg";
+    const MarioWork* mario;
+    long long place;
+    int item, had;
+    s32 id;
+    if (gp == NULL || !portOpenOn() || seqGetSeq() != SEQ_GAME || seqCheckSeq() || gp->inBattle ||
+        !(isMap("tou_10") || isMap("tou_08") || isMap("tou_07")) || swGet(YOSHI_PLACE) ||
+        !(swGet(GSWF_TOU_IRON_CLEFTS_BEATEN) || swByteGet(GSW_TOU_IRON_CLEFTS_LOSSES) > 0) ||
+        portStateSyncCoopGuest() || (mario = marioGetPtr()) == NULL || marioKeyOffChk() || marioCtrlOffChk() ||
+        swGet(GSWF_TOU_MATCH_RESULT_PENDING) || swGet(GSWF_TOU_PROMOTION_PENDING)) {
+        sFree = 0;
+        return;
+    }
+    if (++sFree < 30) {
+        return;
+    }
+    sFree = 0;
+    place = portApNativePlaceOf(PORT_AP_PLACE_PARTNER, PARTNER_YOSHI);
+    if (portOpenApFile()) {
+        if (place < 0 || portApNativePlaceDone(place) || !portApNativePlaceGive(place)) {
+            return; /* (no session now, or the scene gave it, or no room: next time) */
+        }
+        item = -1;
+        swSet(YOSHI_PLACE);
+    } else {
+        item = portOpenPlaceItem(YOSHI_PLACE, &had);
+        if (item == 0) {
+            return;
+        }
+        if (swByteGet(GSW_TOU_IRON_CLEFTS_LOSSES) > 0 && had) {
+            swSet(YOSHI_PLACE);
+            return;
+        }
+        if (itemLies(sName)) {
+            return;
+        }
+        if (itemEntry(mario->position.x, mario->position.y + 80.0f, mario->position.z, sName, item, ITEM_ENTRY_FALL,
+                      GSWF(YOSHI_PLACE), NULL) == NULL) {
+            return;
+        }
+    }
+    id = marioGetExtraPartyId();
+    if (id >= 0 && partyGetPtr(id) != NULL && partyGetPtr(id)->currentMemberId == 8) {
+        partyKill2(id);
+    }
+    printf("[open] the egg's place at the Glitz Pit, never given: item %d (map '%s')\n", item, gp->currentMapName);
+    fflush(stdout);
+}
+
+/* --- what a scene takes and hands out itself --- */
+
+/* Flavio's cola goes to Bobbery, the driver's Autograph to Bub, the rolling Superbombomb to Vivian, Flavio's gem into
+ * Skull Rock. In the open world the item can come from elsewhere, and used at once it took the story past the one who
+ * hands it out here, with what the seed left there. Until that place's own step the scene that takes the item doesn't
+ * see it, and says what it says to a Mario without it. (The other scenes like these only open on that step.) */
+enum { SKULL_GEM_PLACE = 6108, KOOPS_PLACE = 6077, FLURRIE_PLACE = 6078 };
+
+int portOpenItemEarly(int item) {
+    int early = 0;
+    if (gp == NULL || !portOpenOn()) {
+        return 0;
+    }
+    if (item == ITEM_CHUCKOLA_COLA) {
+        early = isMap("muj_05") && trackOf(0) == 5 && trackValue(5) < STORY_STG5_17_WINE_OBTAINED;
+    } else if (item == ITEM_AUTOGRAPH) {
+        early = isMap("rsh_04") && trackOf(0) == 6 && trackValue(6) < STORY_STG6_11_OBTAIN_AUTOGRAPH;
+    } else if (item == ITEM_SUPERBOMBOMB) {
+        early = isMap("usu_00") && trackOf(0) == 4 && trackValue(4) < STORY_STG4_12_01_SUPERBOMBBOMB_FOUND;
+    } else if (item == ITEM_SKULL_GEM) {
+        /* (an Archipelago file's place there is given by its rule: ttyd_ap.cpp's kScenePlaces) */
+        early = isMap("muj_05") && !portOpenApFile() && !swGet(SKULL_GEM_PLACE) && !portOpenPlaceOwn(SKULL_GEM_PLACE);
+    }
+    if (early && pouchCheckItem((u32)item) > 0) {
+        printf("[open] item %d kept: its own place here comes first (map '%s')\n", item, gp->currentMapName);
+        fflush(stdout);
+        return 1;
+    }
+    return 0;
+}
+
+/* Places the story has passed all the same: what they held falls beside Mario in their room, once.
+ * - Koops's and Flurrie's own and the Necklace's, in any file: with those partners from elsewhere Petal Meadows' two
+ *   switches and the cloud on the Great Tree take the story past their scenes. Skull Rock's gem in files up to 0.7.0.
+ *   `scene` is the flag the scene itself left (or the place's): without it nothing was given.
+ * - places that left no such flag, in files of the logic versions before 3 (0.7.0): what the logic asks for and Mario
+ *   doesn't hold (one he has used already then comes a second time, which does no harm).
+ * - the train's first ride's, passed by from Poshley Heights (rideSkipped), in any file, one after another. Riverside's
+ *   station door was never unlocked then; files from before that was noted are known by it.
+ * An Archipelago file knows itself what was given. And Vivian, who joined with a Superbombomb from elsewhere before the
+ * ball here took the story back a step: it goes on again. */
+static int booItem(void);
+static void latePlacesFrame(void) {
+    static const struct {
+        const char* map;
+        int chapter, past, flag, scene;
+        long long id; /* (its place: ttyd_ap_data.h) */
+        const char* place;
+    } kLate[] = {
+        {"hei_01", 1, STORY_STG1_08_OPENING_THE_PATH, KOOPS_PLACE, GSWF_HEI01_KOOPS_ASKED_TO_JOIN, 78780185,
+         "Petal Meadows Bridge Room: Koops"},
+        {"hei_08", 1, STORY_STG1_08_OPENING_THE_PATH, 7191, 0, 78780169, "Petal Meadows Sewers West Key Room: Moon Stone"},
+        {"hei_12", 1, STORY_STG1_08_OPENING_THE_PATH, 7207, 0, 78780171, "Petal Meadows Sewers East Key Room: Sun Stone"},
+        {"win_00", 2, STORY_STG2_09_FLURRIE_JOINS, GSWF_WIN00_NECKLACE_TAKEN, GSWF_WIN00_NECKLACE_TAKEN, 78780215,
+         "Boggly Woods Shadow Sirens Room: Necklace"},
+        {"win_04", 2, STORY_STG2_10_SECRET_ENTRANCE_REVEALED, FLURRIE_PLACE, GSWF_WIN04_FLURRIE_JOINED, 78780227,
+         "Boggly Woods Flurrie's House: Flurrie"},
+        {"jin_00", 4, STORY_STG4_09_03_1000_BOOS, 7209, 0, 78780434, "Creepy Steeple Main Hall: Lucky Start"},
+        {"jin_07", 4, STORY_STG4_09_02_BOO_BOX, 0, 0, 78780444, "Creepy Steeple Boo Chest Room: Ultra Shroom"},
+        {"muj_01", 5, STORY_STG5_18_BOBBERY_RESCUE_2, 7189, 0, 78780461, "Keelhaul Key Town: Chuckola Cola"},
+        {"muj_05", 5, STORY_STG5_19_SKULL_ROCK, SKULL_GEM_PLACE, SKULL_GEM_PLACE, 78780489,
+         "Keelhaul Key Grotto Entrance: Skull Gem"},
+        {"rsh_00", 6, STORY_STG6_12_GIVE_AUTOGRAPH, 7190, 0, 78780512, "Excess Express Locomotive: Autograph"},
+        {"rsh_02", 6, STORY_STG6_56_ROGUEPORT_STATION, 7208, 0, 78780518,
+         "Excess Express Middle Passenger Car: Dried Shroom"},
+        /* the first ride's, all in the car every later ride begins in */
+        {"rsh_02", 6, STORY_STG6_50_THE_SANCTUM_MANAGER, 6579, 0, 78780519,
+         "Excess Express Middle Passenger Car: Galley Pot"},
+        {"rsh_02", 6, STORY_STG6_50_THE_SANCTUM_MANAGER, GSWF_RSH04_SHINE_SPRITE_AUTOGRAPH, 0, 78780533,
+         "Excess Express Back Passenger Car: Shine Sprite"},
+        {"rsh_02", 6, STORY_STG6_50_THE_SANCTUM_MANAGER, RAGGED_DIARY_PLACE, 0, 78780535,
+         "Excess Express Storage Car: Ragged Diary"},
+        {"rsh_02", 6, STORY_STG6_50_THE_SANCTUM_MANAGER, 6580, 0, 78780516,
+         "Excess Express Middle Passenger Car: Blanket"},
+        {"rsh_02", 6, STORY_STG6_50_THE_SANCTUM_MANAGER, 6581, 0, 78780532,
+         "Excess Express Back Passenger Car: Mushroom"},
+        {"rsh_02", 6, STORY_STG6_50_THE_SANCTUM_MANAGER, 6582, 0, 78780514,
+         "Excess Express Front Passenger Car: Vital Paper"},
+        {"rsh_02", 6, STORY_STG6_50_THE_SANCTUM_MANAGER, 6583, 0, 78780517,
+         "Excess Express Middle Passenger Car: Briefcase"},
+        {"rsh_02", 6, STORY_STG6_50_THE_SANCTUM_MANAGER, 6584, 0, 78780520,
+         "Excess Express Middle Passenger Car: Gold Ring"},
+        {"rsh_02", 6, STORY_STG6_50_THE_SANCTUM_MANAGER, 6585, 0, 78780521,
+         "Excess Express Middle Passenger Car: Shell Earrings"},
+    }; /* (the Boos' box, which a Steeple Key from elsewhere passes, is a place in Archipelago files only: flag 0;
+        * 7189 to 7191, 7207 to 7209: save_words.h's OPEN_LATE_PLACES) */
+    enum { LATE = sizeof(kLate) / sizeof(kLate[0]) };
+    static int sFree;
+    static char sName[] = "pc_open_late";
+    const MarioWork* mario;
+    int i, item, had;
+    if (gp == NULL || !portOpenOn() || gp->gsw0 < STORY_STG0_19_BLOOPER_BATTLE || seqGetSeq() != SEQ_GAME ||
+        seqCheckSeq() || gp->inBattle || portStateSyncCoopGuest() || (mario = marioGetPtr()) == NULL ||
+        marioKeyOffChk() || marioCtrlOffChk()) {
+        sFree = 0;
+        return;
+    }
+    if (++sFree < 30) {
+        return;
+    }
+    sFree = 0;
+    if (isMap("usu_00")) {
+        if (trackOf(0) == 4 && trackValue(4) == STORY_STG4_12_01_SUPERBOMBBOMB_FOUND &&
+            pouchCheckItem(ITEM_SUPERBOMBOMB) == 0 && portOpenItemPlaceFound(ITEM_SUPERBOMBOMB)) {
+            printf("[open] chapter 4: story %d -> %d (the Superbombomb is Vivian's already)\n", trackValue(4),
+                   STORY_STG4_13_VIVIAN_JOINS);
+            fflush(stdout);
+            setTrackValue(4, STORY_STG4_13_VIVIAN_JOINS);
+        }
+        return;
+    }
+    for (i = 0; i < LATE; i++) {
+        const int ride = kLate[i].past == STORY_STG6_50_THE_SANCTUM_MANAGER;
+        if (!isMap(kLate[i].map) || trackOf(0) != kLate[i].chapter || trackValue(kLate[i].chapter) < kLate[i].past ||
+            (kLate[i].flag != 0 ? swGet(kLate[i].flag) : !portOpenApFile()) ||
+            (kLate[i].scene != 0 && swGet(kLate[i].scene))) {
+            continue;
+        }
+        if ((kLate[i].flag == 7209 && (!swGet(GSWF_JIN00_ATOMIC_BOO_DEFEATED) ||
+                                       !swGet(GSWF_JIN00_ATOMIC_BOO_LUCKY_START_TAKEN) || booItem() == 0)) ||
+            (kLate[i].flag == 7191 && !swGet(GSWF_HEI_MOON_STONE_TAKEN)) ||
+            (kLate[i].flag == 7207 && !swGet(GSWF_HEI_SUN_STONE_TAKEN)) ||
+            (kLate[i].flag == 7208 && !swGet(GSWF_RSH02_SHELF_DRIED_SHROOM))) {
+            continue; /* (it lies in the room itself) */
+        }
+        if (ride && !swGet(TRAIN_SKIPPED)) {
+            if (swGet(GSWF_HOM00_STATION_DOOR_UNLOCKED)) {
+                continue; /* (the ride was played: all nine come before Riverside) */
+            }
+            if (!swGet(GSWF_RSH04_SHINE_SPRITE_AUTOGRAPH) && !swGet(RAGGED_DIARY_PLACE)) {
+                swSet(TRAIN_SKIPPED); /* (a file from before it was noted; left half way, only what Mario lacks) */
+            }
+        }
+        if (portOpenApFile()) {
+            if (portApNativePlaceDone(kLate[i].id) || !portApNativePlaceGive(kLate[i].id)) {
+                continue; /* (given, no session now, or no room: next time) */
+            }
+            if (kLate[i].flag != 0) {
+                swSet(kLate[i].flag);
+            }
+            item = -1;
+        } else {
+            if (kLate[i].scene == 0 && !ride && gp->gsw[PORT_OPEN_LOGIC] >= 3) {
+                continue;
+            }
+            if (kLate[i].flag == SKULL_GEM_PLACE && portOpenPlaceOwn(SKULL_GEM_PLACE)) {
+                continue; /* (the game's own gem, in the rock) */
+            }
+            item = portOpenPlaceItemNamed(kLate[i].place, &had);
+            if (item == 0 && ride) {
+                /* (not one of the seed's places: the game's own, Bub's Shine Sprite in most seeds, was lost as well) */
+                item = portOpenPlaceUnmoved(kLate[i].place);
+                had = kLate[i].flag != GSWF_RSH04_SHINE_SPRITE_AUTOGRAPH && kLate[i].flag != RAGGED_DIARY_PLACE;
+            }
+            if (item == 0) {
+                continue;
+            }
+            if (had && kLate[i].scene == 0 && !(ride && swGet(TRAIN_SKIPPED))) {
+                swSet(kLate[i].flag);
+                continue;
+            }
+            if (itemLies(sName) ||
+                itemEntry(mario->position.x, mario->position.y + 80.0f, mario->position.z, sName, item, ITEM_ENTRY_FALL,
+                          GSWF(kLate[i].flag), NULL) == NULL) {
+                return; /* (one at a time) */
+            }
+        }
+        printf("[open] %s, never given: item %d (map '%s')\n", kLate[i].place, item, gp->currentMapName);
+        fflush(stdout);
+        return;
+    }
+}
+
+/* What an open-world file is told, once each: the way back to Rogueport; and, with mixed entrances, from a seed of an older logic that
+ * counts on an item behind a way that leads elsewhere, that place's item, beside Mario once he has been to the area the
+ * seed counted it to. Its place is taken with it. */
+enum { HOME_TOLD = 7293 };
+static void mixedFrame(void) {
+    static int sFree;
+    static char sName[] = "pc_open_lost";
+    const MarioWork* mario;
+    int item, flag = 0;
+    if (!portOpenWayHome() || gp->gsw0 < STORY_STG0_19_BLOOPER_BATTLE || seqGetSeq() != SEQ_GAME || seqCheckSeq() ||
+        gp->inBattle || portReplayActive() || portStateSyncCoopGuest() || (mario = marioGetPtr()) == NULL ||
+        mario->characterId != 0 || marioKeyOffChk() || marioCtrlOffChk()) {
+        sFree = 0;
+        return;
+    }
+    if (++sFree < 60) {
+        return;
+    }
+    sFree = 0;
+    if (!swGet(HOME_TOLD)) {
+        swSet(HOME_TOLD);
+        portSaveStateNotice(portOpenText("Lost? The Journal's map always takes Mario back to Rogueport."));
+        printf("[open] the way back to Rogueport told\n");
+        fflush(stdout);
+        return;
+    }
+    {
+        /* where chapter 4 goes on, told in town at each of the two steps (dooplissWaits) */
+        static int sTold;
+        if ((isMap("usu_00") || isMap("usu_01")) && sTold != trackValue(4) && dooplissWaits()) {
+            sTold = trackValue(4);
+            portSaveStateNotice(portOpenText("Your name's thief waits past this town's east gate."));
+            printf("[open] told: Doopliss waits beyond the gate (story %d)\n", trackValue(4));
+            fflush(stdout);
+            return;
+        }
+    }
+    if (!portOpenMixed() || portOpenApFile() || gp->gsw[PORT_OPEN_LOGIC] >= 3 || itemLies(sName)) {
+        return;
+    }
+    item = portOpenLostPlace(trackValue(2) > kChapterStart[2], trackValue(4) > kChapterStart[4], &flag);
+    if (item == 0 || itemEntry(mario->position.x, mario->position.y + 80.0f, mario->position.z, sName, item,
+                               ITEM_ENTRY_FALL, GSWF(flag), NULL) == NULL) {
+        return;
+    }
+    portSaveStateNotice(portOpenText("This seed had put an item out of reach. Here it is."));
+    printf("[open] out of reach on this seed: item %d, flag %d (map '%s')\n", item, flag, gp->currentMapName);
+    fflush(stdout);
+}
+
+/* muj_02 below story 261 marks the Keel Mango's place taken as it is set up (its tree has none yet; from then on it is
+ * set up again at every visit): not found yet, so a tracker or an Archipelago server isn't told so. */
+static void mangoFrame(void) {
+    if (gp != NULL && portOpenOn() && isMap("muj_02") && seqGetSeq() == SEQ_GAME && !seqCheckSeq() && trackOf(0) == 5 &&
+        trackValue(5) < STORY_STG5_43_X_NAUTS_RETREAT && swGet(GSWF_MUJ02_KEEL_MANGO_TAKEN)) {
+        swClear(GSWF_MUJ02_KEEL_MANGO_TAKEN);
+    }
+}
+
+/* --- the Atomic Boo's drop --- */
+#define BOO_DROP "item_99"
+static const EvtWord* sBooScene;
+static unsigned sBooWords;
+static const void* sBooItemEntry;
+
+void portBooSceneSet(const void* scene, unsigned words, const void* itemEntryFunc) {
+    sBooScene = (const EvtWord*)scene;
+    sBooWords = words;
+    sBooItemEntry = itemEntryFunc;
+}
+
+/* what the scene throws out now (a randomizer writes its item into the script), 0 for a badge: that one goes to the
+ * badge shop when it's left, as in the game */
+static int booItem(void) {
+    unsigned i;
+    for (i = 0; sBooScene != NULL && i + 2 < sBooWords; i++) {
+        if (sBooScene[i] == (EvtWord)sBooItemEntry) {
+            const int item = (int)sBooScene[i + 2];
+            return item >= BADGE_MIN && item < BADGE_MAX ? 0 : item;
+        }
+    }
+    return 0;
+}
+
+int portOpenDropKept(int gswf) {
+    if (gswf != GSWF_JIN00_ATOMIC_BOO_LUCKY_START_TAKEN || gp == NULL || !isMap("jin_00") || booItem() == 0) {
+        return 0;
+    }
+    return itemLies(BOO_DROP);
+}
+
+/* left lying, it falls beside Mario on the next visit, until he has it */
+static void booFrame(void) {
+    static int sFree;
+    const MarioWork* mario;
+    int item;
+    if (gp == NULL || !isMap("jin_00") || !swGet(GSWF_JIN00_ATOMIC_BOO_DEFEATED) ||
+        swGet(GSWF_JIN00_ATOMIC_BOO_LUCKY_START_TAKEN) || seqGetSeq() != SEQ_GAME || seqCheckSeq() || gp->inBattle ||
+        portStateSyncCoopGuest() || (mario = marioGetPtr()) == NULL || marioKeyOffChk() || marioCtrlOffChk() ||
+        itemLies(BOO_DROP) || (item = booItem()) == 0) {
+        sFree = 0;
+        return;
+    }
+    if (++sFree < 30) {
+        return;
+    }
+    sFree = 0;
+    if (itemEntry(mario->position.x, mario->position.y + 80.0f, mario->position.z, BOO_DROP, item, ITEM_ENTRY_FALL,
+                  GSWF(GSWF_JIN00_ATOMIC_BOO_LUCKY_START_TAKEN), NULL) != NULL) {
+        printf("[open] the Atomic Boo's drop, left lying: item %d again\n", item);
+        fflush(stdout);
+    }
+}
+
+/* Rawk Hawk's match, once Mario is out of the locked room (story 157): a booking made anew marks it as the first one, which
+ * leads to the locked room each time, and only its way out below 157 took that mark back. */
+static void titleFrame(void) {
+    if (gp != NULL && portOpenOn() && strncmp(gp->currentMapName, "tou_", 4) == 0 && swGet(GSWF_TOU_TITLE_MATCH_RESERVED) &&
+        trackOf(0) == 3 && trackValue(3) == STORY_STG3_21_1ST_MATCH_WITH_RAWK_HAWK) {
+        swClear(GSWF_TOU_TITLE_MATCH_RESERVED);
+        printf("[open] chapter 3: story 157: the title match goes to the ring, not to the locked room again\n");
+        fflush(stdout);
+    }
+}
+
+/* hei_00 with the way to the castle open marks both stones taken as it is set up (the game had them by then). Here its
+ * switches may have been hit without them, and their rooms would hold nothing any more: what wasn't taken as Mario came
+ * in is untaken again. */
+static int sStonesLeft; /* bit 0 the Moon Stone, bit 1 the Sun Stone */
+
+static void stonesRoom(void) {
+    sStonesLeft = isMap("hei_00") && !portOpenApFile()
+                      ? !swGet(GSWF_HEI_MOON_STONE_TAKEN) | (!swGet(GSWF_HEI_SUN_STONE_TAKEN) << 1) : 0;
+}
+
+static void stonesFrame(void) {
+    if (sStonesLeft == 0 || gp == NULL || !portOpenOn() || !isMap("hei_00") || seqGetSeq() != SEQ_GAME || seqCheckSeq()) {
+        return;
+    }
+    if (((sStonesLeft & 1) && swGet(GSWF_HEI_MOON_STONE_TAKEN)) || ((sStonesLeft & 2) && swGet(GSWF_HEI_SUN_STONE_TAKEN))) {
+        if (sStonesLeft & 1) swClear(GSWF_HEI_MOON_STONE_TAKEN);
+        if (sStonesLeft & 2) swClear(GSWF_HEI_SUN_STONE_TAKEN);
+        printf("[open] chapter 1: the way to the castle is open, the stones not taken stay in their rooms\n");
+        fflush(stdout);
+    }
+}
+
+/* The Glitz Pit's two gaps only Yoshi's flutter crosses: to the locker with the paper (tou_10) and to the storage
+ * attic's big block (tou_06). While he is still to be found a floating block stands in the middle of each, its top level
+ * with both sides, so a jump and another cross it. */
+static s32 stepMain(MapObjectEntry* mobj) {
+    (void)mobj;
+    return 0;
+}
+
+static void stepFrame(void) {
+    static const struct {
+        const char* map;
+        f32 x, top, z;
+    } kSteps[] = {{"tou_10", -410.0f, 90.0f, -38.0f}, {"tou_06", -228.0f, 250.0f, -25.0f}};
+    static const char kName[] = "pc_open_step", kModel[] = "MOBJ_green_FlowBlock";
+    MapObjectEntry* mobj;
+    AnimationPoseData* data;
+    int i;
+    if (gp == NULL || seqGetSeq() != SEQ_GAME || seqCheckSeq() || gp->inBattle || !yoshiMissing()) {
+        return;
+    }
+    for (i = 0; !isMap(kSteps[i].map); i++) {
+        if (i + 1 == (int)(sizeof(kSteps) / sizeof(kSteps[0]))) {
+            return;
+        }
+    }
+    if (mobjNameToPtrNoAssert(kName) != NULL || !animGroupBaseAsync(kModel, 0, NULL)) {
+        return; /* (there, or its model still loading: next frame) */
+    }
+    mobjEntry(kName, kModel);
+    if ((mobj = mobjNameToPtrNoAssert(kName)) == NULL) {
+        return;
+    }
+    data = animPoseGetAnimBaseDataPtr(mobj->poseId);
+    mobjSetPosition(kName, kSteps[i].x, kSteps[i].top - 10.0f * data->bboxMax.y, kSteps[i].z);
+    mobj->mainFunc = stepMain;
+    mobj->flags |= MOBJ_FLAG_CALC_MTX;
+    mobjCalcMtx(mobj);
+    animPoseSetAnim(mobj->poseId, "A_1", 1);
+    printf("[open] %s without Yoshi: a block to step on at %.0f %.0f %.0f, %.0f wide, %.0f tall\n", kSteps[i].map,
+           kSteps[i].x, kSteps[i].top, kSteps[i].z, 10.0f * (data->bboxMax.x - data->bboxMin.x), 10.0f * data->bboxMax.y);
+    fflush(stdout);
+}
+
+void portOpenGearFrame(void) {
+    gearFrame(0);
+    eggFrame();
+    stepFrame();
+    latePlacesFrame();
+    wrongLockFrame();
+    mixedFrame();
+    stonesFrame();
+    mangoFrame();
+    titleFrame();
+    booFrame();
 }
 
 /* Professor Frankly follows Mario from gor_02 (story 9, kurihakase_lecture's end) to the Thousand-Year Door, and
@@ -1689,11 +3309,44 @@ void portOpenSelfTest(void) {
     selfCheck(pouchCheckItem(ITEM_CASTLE_KEY_0x0C) == 0, "a lock takes the one key");
     pouchGetItem(ITEM_STEEPLE_KEY_0x16);
     selfCheck(pouchCheckItem(ITEM_STEEPLE_KEY_0x17) == 1, "either Steeple Key opens the parrot's door");
+    if (raw >= STORY_STG0_19_BLOOPER_BATTLE) {
+        /* ... whose lock leaves it to Mario until the hall's north door is open */
+        const int ch4 = trackValue(4);
+        memcpy(map, gp->currentMapName, sizeof(map));
+        strcpy(gp->currentMapName, "jin_08");
+        setTrackValue(4, STORY_STG4_09_05_LOCK - 1);
+        selfCheck(portOpenLockKeepsKey(ITEM_STEEPLE_KEY_0x17) == 1 && portOpenLockKeepsKey(ITEM_CASTLE_KEY_0x0C) == 0,
+                  "the parrot's lock leaves the key while the north door is shut");
+        setTrackValue(4, STORY_STG4_09_05_LOCK);
+        selfCheck(portOpenLockKeepsKey(ITEM_STEEPLE_KEY_0x17) == 0, "and takes it once that is open");
+        strcpy(gp->currentMapName, "jin_00");
+        setTrackValue(4, STORY_STG4_09_05_LOCK - 1);
+        selfCheck(portOpenLockKeepsKey(ITEM_STEEPLE_KEY_0x16) == 0, "the north door's lock takes its key");
+        setTrackValue(4, ch4);
+        memcpy(gp->currentMapName, map, sizeof(map));
+    }
     pouchRemoveItem(ITEM_STEEPLE_KEY_0x17);
     /* the Super Boots twice: the Ultra Boots */
     pouchGetItem(ITEM_SUPER_BOOTS);
     pouchGetItem(ITEM_SUPER_BOOTS);
     selfCheck(pouchCheckItem(ITEM_ULTRA_BOOTS) == 1, "a second Super Boots is the Ultra Boots");
+    selfCheck(pouchGetPtr()->jumpLevel == 3, "the Ultra Boots' level for the battle menu");
+    /* the boots' level is the best held, whatever the order (a player's report: the battle menu's
+       jumps read it): the Ultra Boots taken back leaves the Super Boots' level, not the Ultra's */
+    pouchRemoveItem(ITEM_ULTRA_BOOTS);
+    selfCheck(pouchGetPtr()->jumpLevel == 2 && pouchCheckItem(ITEM_SUPER_BOOTS) == 1,
+              "the Super Boots' level once the Ultra Boots are gone");
+    /* ... and a stale level (a 0.7.0 file's) is put right in the field, by the boots held */
+    pouchGetPtr()->jumpLevel = 3;
+    gearFrame(1);
+    selfCheck(pouchGetPtr()->jumpLevel == 2, "a stale Ultra Boots level put back to the Super Boots'");
+    /* the Ultra Boots alone (their place reached first, the boots not in the seed's pools), then the Super Boots */
+    pouchGetItem(ITEM_ULTRA_BOOTS);
+    pouchRemoveItem(ITEM_SUPER_BOOTS);
+    pouchGetItem(ITEM_SUPER_BOOTS);
+    selfCheck(pouchGetPtr()->jumpLevel == 3 && pouchCheckItem(ITEM_ULTRA_BOOTS) == 1 &&
+                  pouchCheckItem(ITEM_SUPER_BOOTS) == 1,
+              "a Super Boots after the Ultra Boots keeps the Ultra's level");
     /* a party sent away comes back as it was: Koops yes, Yoshi (not found) no */
     portOpenPartyLeft(PARTNER_KOOPS);
     portOpenPartyLeft(PARTNER_YOSHI);
@@ -1758,6 +3411,30 @@ void portOpenSelfTest(void) {
         selfCheck(swByteGet(0) == STORY_STG4_13_04_THE_LETTER_P, "and comes after it");
         setTrackValue(4, ch4);
     }
+    if (raw >= STORY_STG0_19_BLOOPER_BATTLE) {
+        /* a step taken late: a script's write doesn't take a chapter's story back, but where a scene waits for it */
+        const int ch2 = trackValue(2), ch3 = trackValue(3);
+        u8 order[8];
+        memcpy(order, &gp->gsw[PORT_OPEN_ORDER], sizeof(order));
+        portOpenStoryScript(1);
+        strcpy(gp->currentMapName, "mri_10");
+        setTrackValue(2, STORY_STG2_27_A_MAIL_FROM_PEACH);
+        swByteSet(0, STORY_STG2_21_03_SUPER_BOOTS);
+        selfCheck(trackValue(2) == STORY_STG2_27_A_MAIL_FROM_PEACH, "a chest after chapter 2's end leaves it done");
+        strcpy(gp->currentMapName, "mri_03");
+        setTrackValue(2, STORY_STG2_20_PUNIO_AND_PETUNI);
+        swByteSet(0, STORY_STG2_14_PUNI_ELDER_FREED);
+        selfCheck(trackValue(2) == STORY_STG2_14_PUNI_ELDER_FREED, "the Puni elder freed late still plays on from there");
+        strcpy(gp->currentMapName, "tou_03");
+        setTrackValue(3, STORY_STG3_20_12_JOLENES_SECRET);
+        swByteSet(0, STORY_STG4_00_WELCOME_TO_STAGE_4);
+        swByteSet(0, STORY_STG3_20_12_JOLENES_SECRET);
+        selfCheck(trackValue(3) == STORY_STG3_20_12_JOLENES_SECRET && !everDone(3), "Bowser's match isn't chapter 3's end");
+        portOpenStoryScript(0);
+        setTrackValue(2, ch2);
+        setTrackValue(3, ch3);
+        memcpy(&gp->gsw[PORT_OPEN_ORDER], order, sizeof(order));
+    }
     strcpy(gp->currentMapName, "gor_01");
     selfCheck(swByteGet(0) == gp->gsw0, "Rogueport reads the game's own");
     /* the palace's keys: any of the three regular ones opens any lock */
@@ -1779,11 +3456,51 @@ void portOpenSelfTest(void) {
         sRoomChapter = 3;
         selfCheck(portOpenTrack() == 3, "and the blimp's at the blimp's");
         sRoomChapter = 0;
+        /* the Shadow Queen's darkness: Rogueport by its scene's way reads chapter 8's at 400, by any other its own */
+        {
+            const int was8 = trackValue(8);
+            setTrackValue(8, STORY_STG8_15_GRODUS);
+            strcpy(gp->currentMapName, "gor_01");
+            strcpy(gp->beroEnterName, "sekai_yami1");
+            selfCheck(portOpenTrack() == 8 && swByteGet(0) == STORY_STG8_15_GRODUS, "the darkness reads chapter 8's");
+            strcpy(gp->beroEnterName, "");
+            selfCheck(portOpenTrack() == 0, "and Rogueport its own by its doors");
+            setTrackValue(8, was8);
+        }
+        /* Hooktail Castle's chests past their steps: gon_07's shut chest reads as before it, its step kept */
+        {
+            const int was1 = trackValue(1), had = swGet(GSWF_GON07_BLACK_KEY_CHEST_OPENED);
+            setTrackValue(1, STORY_STG1_13_02_KEY_2);
+            swClear(GSWF_GON07_BLACK_KEY_CHEST_OPENED);
+            strcpy(gp->currentMapName, "gon_07");
+            selfCheck(swByteGet(0) == STORY_STG1_12_02_LOCK, "a shut chest past its step reads as before it");
+            swByteSet(0, STORY_STG1_13_A_SUSPICIOUS_ROOM);
+            selfCheck(trackValue(1) == STORY_STG1_13_02_KEY_2, "and its step keeps the story");
+            swSet(GSWF_GON07_BLACK_KEY_CHEST_OPENED);
+            selfCheck(swByteGet(0) == STORY_STG1_13_02_KEY_2, "and once opened the room reads the story");
+            if (!had) swClear(GSWF_GON07_BLACK_KEY_CHEST_OPENED);
+            setTrackValue(1, was1);
+        }
         memcpy(gp->beroEnterName, enter, sizeof(enter));
-        /* chapter 7's hunt: Petalburg reads chapter 7's, then its own again */
+        /* chapter 7's hunt: the towns stay their own chapters', only Goldbob's talk is the hunt's */
         setTrackValue(7, STORY_STG7_02_MAYOR_BOB);
         strcpy(gp->currentMapName, "nok_00");
-        selfCheck(portOpenTrack() == 7, "General White's hunt asks in Petalburg");
+        selfCheck(portOpenTrack() == 1, "Petalburg stays chapter 1's during General White's hunt");
+        strcpy(gp->currentMapName, "pik_00");
+        selfCheck(portOpenTrack() == 6 &&
+                      portOpenStoryCaseNpc(trackValue(6), STORY_STG7_02_MAYOR_BOB) == STORY_STG7_02_MAYOR_BOB,
+                  "Goldbob asks about the hunt in a room of chapter 6's");
+        {
+            /* and a town's own chapter's scene writes its own story (Twilight Town's 202) */
+            const int was4 = trackValue(4);
+            strcpy(gp->currentMapName, "usu_00");
+            setTrackValue(4, STORY_STG4_10_02_TRADING_PLACES);
+            portOpenStorySet(STORY_STG4_11_SUPERBOMBBOMB_LOST);
+            selfCheck(trackValue(7) == STORY_STG7_02_MAYOR_BOB && trackValue(4) == STORY_STG4_11_SUPERBOMBBOMB_LOST,
+                      "a town's own chapter's scene keeps the hunt's story");
+            setTrackValue(4, was4);
+            strcpy(gp->currentMapName, "nok_00");
+        }
         setTrackValue(7, STORY_STG7_03_WHERES_WHITE);
         selfCheck(portOpenTrack() == 1, "after the hunt Petalburg is chapter 1's");
         /* the door: Rogueport's without the goal's stars */
@@ -1800,11 +3517,81 @@ void portOpenSelfTest(void) {
     /* the door's stars: only the ones Mario has; the pedestal's: the chapters in the order done */
     selfCheck(portOpenStarShown(7) == ((pouchGetPtr()->starPowersObtained >> 7) & 1),
               "the door shows only the stars Mario has");
+    if (!swGet(TRAIN_SKIPPED)) {
+        /* Poshley's notice board before the train's first ride: what the ride had given is noted, the rest waits */
+        const int was6 = trackValue(6);
+        size_t k;
+        int had[sizeof(kRidePlaces) / sizeof(kRidePlaces[0])];
+        for (k = 0; k < sizeof(kRidePlaces) / sizeof(kRidePlaces[0]); k++) {
+            had[k] = swGet(kRidePlaces[k].flag);
+            swClear(kRidePlaces[k].flag);
+        }
+        strcpy(gp->currentMapName, "pik_01");
+        setTrackValue(6, STORY_STG6_18_BLANKET_EXCHANGE);
+        portOpenStorySet(STORY_STG6_50_THE_SANCTUM_MANAGER);
+        selfCheck(swGet(TRAIN_SKIPPED) && swGet(kRidePlaces[0].flag) && swGet(kRidePlaces[3].flag) &&
+                      !swGet(kRidePlaces[4].flag) && !swGet(kRidePlaces[8].flag),
+                  "Poshley's board before the train: the ride's places wait");
+        swClear(TRAIN_SKIPPED);
+        for (k = 0; k < sizeof(kRidePlaces) / sizeof(kRidePlaces[0]); k++) {
+            had[k] ? swSet(kRidePlaces[k].flag) : swClear(kRidePlaces[k].flag);
+        }
+        setTrackValue(6, was6);
+    }
     setTrackValue(3, kChapterDone[3]);
     noteDone(3);
     setTrackValue(1, kChapterDone[1]);
     noteDone(1);
     selfCheck(nthDone(1) == 3 && nthDone(2) == 1, "the pedestal's stars go in the order the chapters were done");
+    {
+        /* the train by Poshley's station: the title card before chapter 6, then the car the story is in, and once the
+         * train has arrived the game's own door */
+        static const struct {
+            int story;
+            const char* map;
+        } kBoard[] = {{STORY_STG5_66_BELDAM_FINDS_OUT, "sys_01"},     {STORY_STG6_00_START, "rsh_02_a"},
+                      {STORY_STG6_10_THE_CONDUCTOR_ZIP_TOAD, "rsh_02_b"}, {STORY_STG6_20_END_OF_DAY_1, "rsh_02_c"},
+                      {STORY_STG6_25_ZIP_TOAD_APPEARS, "rsh_02_a"},   {STORY_STG6_38_RIDE_THE_ELEVATOR, "rsh_02_b"},
+                      {STORY_STG6_44_END_OF_DAY_2, "rsh_02_c"},       {STORY_STG6_50_THE_SANCTUM_MANAGER, "rsh_01_a"}};
+        int i, ok = 1;
+        for (i = 0; i < (int)(sizeof(kBoard) / sizeof(kBoard[0])); i++) {
+            const char *to = "rsh_01_a", *by = "s_bero";
+            strcpy(gp->currentMapName, "pik_00");
+            setTrackValue(6, kBoard[i].story);
+            portOpenGate(&to, &by);
+            ok = ok && strcmp(to, kBoard[i].map) == 0;
+        }
+        selfCheck(ok, "the train is boarded at Poshley in the car the story is in");
+        setTrackValue(6, STORY_STG6_00_START);
+        strcpy(gp->currentMapName, "gor_01");
+        trainRoom();
+        selfCheck(trackValue(6) == kChapterStart[6], "off the train with nothing done, chapter 6 waits for its start");
+    }
+    /* mixed ways: Twilight Town's gate leads to Doopliss while his story waits on the trail, and where the file says
+     * otherwise */
+    gp->gsw[PORT_OPEN_RULES + 3] = PORT_OPEN_ENTRANCE_MIX;
+    if (wayMoved("usu_01", "gra_00", "w_bero")) {
+        static const struct {
+            int story, waits, back; /* the gate leads to the trail; the trail's way out to town */
+        } kGate[] = {{STORY_STG4_11_SUPERBOMBBOMB_LOST - 1, 0, 0}, {STORY_STG4_11_SUPERBOMBBOMB_LOST, 1, 1},
+                     {STORY_STG4_11_SUPERBOMBBOMB_LOST + 1, 0, 1}, {STORY_STG4_13_04_THE_LETTER_P, 1, 1},
+                     {STORY_STG4_14_NAME_GUESSING, 0, 1},          {STORY_STG4_14_NAME_GUESSING + 1, 0, 0}};
+        int i, ok = 1;
+        for (i = 0; i < (int)(sizeof(kGate) / sizeof(kGate[0])); i++) {
+            const char *to = "gra_00", *by = "w_bero";
+            setTrackValue(4, kGate[i].story);
+            strcpy(gp->currentMapName, "usu_01");
+            portOpenGate(&to, &by);
+            ok = ok && (strcmp(to, "gra_00") == 0) == kGate[i].waits;
+            to = "usu_01", by = "e_bero";
+            strcpy(gp->currentMapName, "gra_00");
+            portOpenGate(&to, &by);
+            ok = ok && (strcmp(to, "usu_01") == 0 && strcmp(by, "e_bero") == 0) == kGate[i].back;
+        }
+        selfCheck(ok, "Twilight Town's gate leads to Doopliss while he waits there");
+    } else {
+        printf("[open] selftest: this seed leaves Twilight Town's gate alone\n");
+    }
     memcpy(gp->currentMapName, map, sizeof(map));
     memcpy(&gp->gsw[PORT_OPEN_GSW], saved, sizeof(saved));
     pouchRemoveItem(ITEM_ULTRA_BOOTS);

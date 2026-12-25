@@ -24,7 +24,8 @@
  * Tests: $TTYD_TROPHY_SHELF_SEED=id[:YYYY-MM-DD],... the achievements the shelf counts as earned (the file's
  * own and the records left out; "none": nothing earned), $TTYD_TROPHY_SHELF_AT=x,y,z,dx,dy,reach the shelf's
  * first place, the step along it (the house's back wall, a diagonal of the world's) and up to its next row,
- * and how far before it Mario can stand to look at it (calibration); $TTYD_TROPHY_SHELF_DEBUG=1 each trophy's item
+ * and how far before it Mario can stand to look at it (calibration); $TTYD_TROPHY_SHELF_BUMP_AT=x,y,z,reach the
+ * golden Whacka Bump's place; $TTYD_TROPHY_SHELF_DEBUG=1 each trophy's item
  * and icon every 2 seconds inside. Logs "[trophy-shelf] ...". */
 #include "port/postgame.h"
 #include "port/postgame_extra.h"
@@ -34,6 +35,7 @@
 #include "port/special_places.h"
 #include "port/tr.h"
 #include "port/glitz_career.h"
+#include "port/gold_bump.h"
 #include "port/pit1000.h"
 #include "port/playmodes.h"
 #include "port/rogue_meta.h"
@@ -51,6 +53,7 @@
 #include "mario/mario.h"
 #include "mario/mario_pouch.h"
 #include "mario/mariost.h"
+#include "system.h" /* compAngle, angleABf */
 
 #include <math.h>
 #include <stdio.h>
@@ -235,6 +238,12 @@ static int earnedCount(int* all) {
 static float sAt[6] = {-35.1f, 56.0f, -317.9f, 24.0f, 56.0f, 84.0f};
 #define PER_ROW 7
 
+/* The golden Whacka Bump's own place (x, y, z; how near Mario reads it from): its place in the row is the third, behind
+ * the room's post for the room's camera. That one stays empty, so every other trophy keeps its own, and it stands on
+ * the round table (A_tukue_set, top y 55: mapdump), between the cups. */
+static float sBumpAt[4] = {-71.4f, 55.0f, -191.6f, 66.0f};
+#define COL_BUMP PER_ROW /* its column, after the row's own */
+
 /* along the wall (the house's +x) and toward it (the house's -z), in the world's x and z */
 static float sAlongX, sAlongZ, sWallX, sWallZ;
 
@@ -243,6 +252,10 @@ static void readAt(void) {
     const float yaw = HOUSE_YAW_DEG * 3.14159265f / 180.0f;
     if (env != NULL) {
         sscanf(env, "%f,%f,%f,%f,%f,%f", &sAt[0], &sAt[1], &sAt[2], &sAt[3], &sAt[4], &sAt[5]);
+    }
+    env = getenv("TTYD_TROPHY_SHELF_BUMP_AT");
+    if (env != NULL) {
+        sscanf(env, "%f,%f,%f,%f", &sBumpAt[0], &sBumpAt[1], &sBumpAt[2], &sBumpAt[3]);
     }
     /* (mapdump's joint matrix: a joint's x axis is (cos, -sin) in the world's x, z; its z axis (sin, cos)) */
     sAlongX = cosf(yaw);
@@ -267,6 +280,9 @@ static void collect(void) {
                 break;
             }
         }
+        if (ach < 0 && !seeded() && tr->ach[0] != NULL && strcmp(tr->ach[0], "pit_whacka") == 0 && portPitWhackaBeaten()) {
+            ach = portAchievementFind("pit_whacka"); /* (the save's own flag: achievements off, or the record lost) */
+        }
         if (ach >= 0) {
             has = 1;
             if (portAchievementItem(ach) > 0) {
@@ -290,6 +306,9 @@ static void collect(void) {
              * top rank) */
             item = ITEM_ULTRA_STONE;
         }
+        if (item == ITEM_WHACKA_BUMP) {
+            item = PORT_ITEM_GOLD_BUMP; /* (Whacka beaten in the Pit: a golden one, port/gold_bump.h) */
+        }
         {
             Placed* p = &sPlaced[sCount];
             const int col = sCount % PER_ROW, row = sCount / PER_ROW;
@@ -300,6 +319,11 @@ static void collect(void) {
             p->x = sAt[0] + sAlongX * sAt[3] * (float)col;
             p->y = sAt[1] + sAt[4] * (float)row;
             p->z = sAt[2] + sAlongZ * sAt[3] * (float)col;
+            if (item == PORT_ITEM_GOLD_BUMP) {
+                p->x = sBumpAt[0];
+                p->y = sBumpAt[1];
+                p->z = sBumpAt[2];
+            }
             snprintf(p->item_name, sizeof(p->item_name), "pc_shelf%02d", sCount);
             sCount++;
         }
@@ -396,6 +420,21 @@ static void textOf(const Placed* p, char* out, size_t size) {
 
 USER_FUNC(evt_shelf_text);
 
+/* the column trophy i is read at */
+static int columnOf(int i) {
+    return sPlaced[i].item == PORT_ITEM_GOLD_BUMP ? COL_BUMP : i % PER_ROW;
+}
+
+/* the first trophy (the top of the list) from trophy i on that is read at column col, -1 none */
+static int nextAt(int col, int i) {
+    for (; i < sCount; i++) {
+        if (columnOf(i) == col) {
+            return i;
+        }
+    }
+    return -1;
+}
+
 /* the examine case's script (caseMain starts it on A, Mario facing the shelf before a trophy) */
 static EVT_BEGIN(shelf_examine)
     CALL(evt_shelf_text)
@@ -412,7 +451,7 @@ USER_FUNC(evt_shelf_text) {
     (void)event;
     (void)isFirstCall;
     raw[0] = '\0';
-    for (i = col; i < sCount; i += PER_ROW) {
+    for (i = nextAt(col, 0); i >= 0; i = nextAt(col, i + 1)) {
         textOf(&sPlaced[i], one, sizeof(one));
         if (at < (int)sizeof(raw)) {
             at += snprintf(raw + at, sizeof(raw) - (size_t)at, "%s%s", at > 0 ? "<p>" : "", one);
@@ -496,7 +535,14 @@ static int columnAt(const MarioWork* mario) {
     const float along = dx * sAlongX + dz * sAlongZ;
     const float before = -(dx * sWallX + dz * sWallZ); /* (how far in front of the row: toward the camera) */
     const int col = (int)(along / sAt[3] + (along >= 0.0f ? 0.5f : -0.5f));
-    if (before < -10.0f || before > sAt[5] || col < 0 || col >= PER_ROW || col >= sCount) {
+    const float bx = mario->position.x - sBumpAt[0], bz = mario->position.z - sBumpAt[2];
+    /* (turned to it: from between the table and the shelf he can read either) */
+    if (bx * bx + bz * bz <= sBumpAt[3] * sBumpAt[3] && nextAt(COL_BUMP, 0) >= 0 &&
+        fabsf(compAngle(mario->moveDirection, angleABf(mario->position.x, mario->position.z, sBumpAt[0], sBumpAt[2]))) <
+            60.0f) {
+        return COL_BUMP;
+    }
+    if (before < -10.0f || before > sAt[5] || col < 0 || col >= PER_ROW || nextAt(col, 0) < 0) {
         return -1;
     }
     return col;
@@ -533,7 +579,7 @@ static void examineFrame(void) {
     if (sCase >= 0 && col != sColumn) {
         sColumn = col;
         printf("[trophy-shelf] prompt: column %d (%s) on %s\n", col,
-               sPlaced[col].ach >= 0 ? portAchievementName(sPlaced[col].ach) : "record", sCaseHit);
+               sPlaced[nextAt(col, 0)].ach >= 0 ? portAchievementName(sPlaced[nextAt(col, 0)].ach) : "record", sCaseHit);
         fflush(stdout);
     }
 }

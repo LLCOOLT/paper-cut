@@ -23,6 +23,7 @@
 #include "rogue_internal.h"
 #include "port/date_seed.h"
 #include "port/mods.h"
+#include "port/room_shakes.h"
 #include "port/statesync.h"
 #include "data/npc_data.h"
 #include "driver/animdrv.h"
@@ -292,6 +293,7 @@ USER_FUNC(evt_rogue_area_room);
 USER_FUNC(evt_rogue_area_setup);
 USER_FUNC(evt_rogue_area_ready);
 USER_FUNC(evt_rogue_area_music);
+USER_FUNC(evt_rogue_area_shakes);
 USER_FUNC(evt_rogue_area_fight);
 USER_FUNC(evt_rogue_area_fight_end);
 
@@ -332,6 +334,11 @@ static EVT_BEGIN(rogue_area_init)
         SPAWN_EVENT(rogue_area_fight_evt)
     ELSE
         CALL(evt_npc_change_fbat_mode, 1)
+    END_IF
+    /* its trees and bushes sway at a blow, and give nothing */
+    CALL(evt_rogue_area_shakes, LW(3))
+    IF_INT_NOT_EQUAL(LW(3), 0)
+        CALL_CHILD(LW(3))
     END_IF
     RETURN
 EVT_END()
@@ -383,6 +390,15 @@ static const AreaStretch* roomHere(int* room) {
         }
     }
     return NULL;
+}
+
+/* out: the script that sets the room's trees and bushes up (port/room_shakes.h), 0 none */
+USER_FUNC(evt_rogue_area_shakes) {
+    int room = 0;
+    const AreaStretch* s = roomHere(&room);
+    (void)isFirstCall;
+    evtSetValue(event, event->args[0], (EvtWord)(s != NULL ? portRoomShakes(s->rooms[room].files) : NULL));
+    return EVT_RETURN_DONE;
 }
 
 /* out: the room's ways (0: not a room of the run's area now) */

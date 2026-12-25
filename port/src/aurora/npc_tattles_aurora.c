@@ -246,7 +246,8 @@ static const PortPgText kTattles[] = {
     /* Sticker Star Thing collector Toad in Star Haven (ss_things_aurora.c) */
     {"pc_ssth_toad",
      "That's a Toad who collects Things--odd objects from another world!<p>They're pricey, but each one unleashes "
-     "a huge attack in battle.<k>",
+     "a huge attack in battle.<p>He only has one of each, though, and once you use a Thing, it's gone for good. "
+     "Choose carefully, Mario!<k>",
      1},
     /* Paper Cut's other people the room and the world stand (a tattle under each one's NPC name): the Glitz Pit
        career's Grubba and Jolene (glitz_career_aurora.c), Prince Mush, the two ushers, the projectionist, the

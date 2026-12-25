@@ -11,6 +11,7 @@
 #include "port/companion_menu.h"
 #include "port/pause_forms.h"
 #include "port/remake_music.h"
+#include "port/remake_menu_sfx.h"
 #include "port/sticker_star.h"
 #include "port/rules.h"
 #include "port/settings.h"
@@ -174,6 +175,7 @@ void remakeTracks() {
                     bgm > 0 ? portBgmName(bgm) : "", i);
       if (ImGui::Selectable(label, sRemakePlaying == i)) {
         portRemakeMusicJukeboxPlay(i);
+        portRemakeUiSfx(RMS_JUKE_PLAY, 0);
         sRemakePlaying = i;
       }
     }
@@ -196,6 +198,7 @@ void ssTracks() {
       std::snprintf(label, sizeof(label), "%s##ss%d", portSsTrackTitle(i), i);
       if (ImGui::Selectable(label, portSsMusicJukeboxPlaying() == i)) {
         portSsMusicJukeboxPlay(i);
+        portRemakeUiSfx(RMS_JUKE_PLAY, 0);
       }
     }
   }
@@ -217,6 +220,7 @@ void jukebox(int) {
   ImGui::BeginDisabled(portJukeboxPlaying() < 0);
   if (ImGui::Button(portTrLabel("Back to the map's music"))) {
     portJukeboxPlay(-1);
+    portRemakeUiSfx(RMS_JUKE_STOP, 0);
   }
   ImGui::EndDisabled();
   remakeTracks();
@@ -228,6 +232,7 @@ void jukebox(int) {
     for (int i = 1; i < portBgmCount(); i++) {
       if (portJukeboxKnown(i) && ImGui::Selectable(portBgmName(i), portJukeboxPlaying() == i)) {
         portJukeboxPlay(i);
+        portRemakeUiSfx(RMS_JUKE_PLAY, 0);
       }
     }
   }

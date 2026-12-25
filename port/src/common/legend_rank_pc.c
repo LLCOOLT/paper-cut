@@ -20,6 +20,7 @@
  */
 #include "port/legend_rank.h"
 #include "port/look_hp.h"
+#include "port/members.h"
 #include "port/labs.h"
 #include "port/pm64.h"
 #include "port/save_words.h"
@@ -122,11 +123,13 @@ static int flagOf(int party) {
 
 int portLegendRank(int party) {
     PouchData* pouch;
-    if (party < 1 || party > 7 || gp == NULL || !portLegendOn()) {
+    if (party < 1 || party > 7 || gp == NULL || !portLegendOn() ||
+        portMembersPlaceRanks()) { /* (a mode's lent pouch: the file's Legend isn't in it) */
         return 0;
     }
     pouch = pouchGetPtr();
-    if (pouch == NULL || pouch->partyData[party].techLevel < 2) {
+    /* (the partner's own rank, not her place's pouch: a friend at Ultra worn there made her Legend count, #149) */
+    if (pouch == NULL || portMemberRank(party) < 2) {
         return 0;
     }
     return swGet(flagOf(party)) ? 1 : 0;
@@ -258,7 +261,7 @@ int portLegendPicking(void) {
 int portLegendCanRaise(int party) {
     PouchData* pouch = pouchGetPtr();
     return party >= 1 && party <= 7 && pouch != NULL && partyChkJoin((PartyId)party) &&
-           pouch->partyData[party].techLevel >= 2 && !portLegendRank(party);
+           portMemberRank(party) >= 2 && !portLegendRank(party);
 }
 
 /* out LW: 1 Merlon offers Legend rank now. On: the setting, Bonetail beaten in the Pit, nobody with Mario who can
@@ -272,7 +275,7 @@ static USER_FUNC(evt_legend_offer) {
             if (!partyChkJoin((PartyId)p)) {
                 continue;
             }
-            if (pouch->partyData[p].techLevel < 2) {
+            if (portMemberRank(p) < 2) {
                 below = 1;
             } else if (!portLegendRank(p)) {
                 raisable++;
@@ -298,6 +301,7 @@ static USER_FUNC(evt_legend_grant) {
     PouchData* pouch = pouchGetPtr();
     (void)isFirstCall;
     if (pouch != NULL && portLegendCanRaise(party) && pouchGetSuperCoin() >= PORT_LEGEND_PRICE) {
+        portMemberCanonical(1); /* (her own record in the pouch for the HP: a friend worn on her place keeps his) */
         pouchSetSuperCoin((s16)(pouchGetSuperCoin() - PORT_LEGEND_PRICE));
         portLegendSetRank(party, 3);
         pouchRevisePartyParam();
@@ -306,6 +310,7 @@ static USER_FUNC(evt_legend_grant) {
         printf("[legend] Merlon: partner %d made Legend rank, max HP %d, Shine Sprites left %d\n", party,
                (int)pouch->partyData[party].maximumHP, (int)pouchGetSuperCoin());
         fflush(stdout);
+        portMemberCanonical(0);
     }
     return EVT_RETURN_DONE;
 }
@@ -538,7 +543,9 @@ void portLegendAddWeapons(BattleCommand* cmd, int type, int* num) {
     }
     party = BattleTransPartyId(actor->currentKind);
     /* (a Paper Mario 64 partner in that partner's place has moves of its own) */
-    if (!portLegendRank(party) || portPm64PartnerOn(party) != 0 || (w = portLegendWeapon(party)) == NULL) {
+    /* (and any friend worn there: the Legend move is the partner's own, #149) */
+    if (!portLegendRank(party) || portPm64PartnerOn(party) != 0 || portMemberWorn(party) != party ||
+        (w = portLegendWeapon(party)) == NULL) {
         return;
     }
     e = &cmd->weapon[*num];

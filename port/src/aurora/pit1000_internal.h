@@ -3,6 +3,7 @@
 #ifndef PIT1000_INTERNAL_H
 #define PIT1000_INTERNAL_H
 
+#include "port/members.h"
 #include "port/pit1000.h"
 #include "mario/mario_pouch.h"
 
@@ -22,8 +23,10 @@ typedef struct Pit1000Save {
 
 /* pit1000_save_aurora.c */
 void pit1000SaveInit(void); /* the history's lock, at start */
-int pit1000SaveWrite(const Pit1000Save* s);
-int pit1000SaveRead(Pit1000Save* s); /* 1: a valid one */
+/* (the lend's part after the run's record, port/members.h PortLentKeep: an older build reads the record alone, and a
+   run an older build kept has none, read as zeroes; NULL: not asked for) */
+int pit1000SaveWrite(const Pit1000Save* s, const PortLentKeep* k);
+int pit1000SaveRead(Pit1000Save* s, PortLentKeep* k); /* 1: a valid one */
 void pit1000SaveRemove(void);
 void pit1000HistoryWrite(const PortPit1000Run* r);
 

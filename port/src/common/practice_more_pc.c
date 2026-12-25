@@ -32,7 +32,7 @@
 
 int portPracticeGiveBadgeWorn(int id) {
     BattleWork* wp = _battleWorkPointer;
-    if (!portPracticeCanEdit() || id < BADGE_MIN || id >= BADGE_MAX || !portPracticeItemListed(id)) {
+    if (!portPracticeCanEdit() || !portPracticeItemListedIn(1, id)) {
         return 0;
     }
     if (!pouchGetItem((ItemType)id)) {
@@ -360,6 +360,11 @@ int portRoomWarpEntrances(const char* map, const char** out, int max) {
         }
     }
     return n;
+}
+
+const char* portRoomFirstWay(const char* map) {
+    const char* way[1];
+    return map != NULL && portRoomWarpEntrances(map, way, 1) > 0 ? way[0] : NULL;
 }
 
 static char sWarpMap[16], sWarpEntrance[32];

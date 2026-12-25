@@ -5,6 +5,7 @@
 
 #include <SDL3/SDL.h>
 
+#include <algorithm>
 #include <cctype>
 #include <chrono>
 #include <cstdio>
@@ -64,7 +65,8 @@ void Client::start(const Settings& settings) {
   return;
 #endif
   setStatus(Status::Connecting, "connecting to " + settings.server);
-  mStartedAt = std::chrono::steady_clock::now();
+  mStartedAt = mPolledAt = std::chrono::steady_clock::now();
+  mBackUntil = {};
   std::thread(&Client::run, mLink, settings).detach(); // never waited for: see Link
 }
 
@@ -94,6 +96,11 @@ void Client::stop() {
   }
   mLink->status = status;
   mLink->message = std::move(message);
+}
+
+void Client::leave() {
+  stop();
+  setStatus(Status::Off, "disconnected");
 }
 
 void Client::setStatusOf(Link& link, Status s, std::string message) {
@@ -196,6 +203,7 @@ void Client::run(std::shared_ptr<Link> link, Settings settings) {
       return;
     }
     link->socket = socket;
+    link->heard = std::chrono::steady_clock::now();
   }
   if (!socket) {
     setStatusOf(*link, Status::Failed, "can't connect to " + settings.server + ": " + error);
@@ -213,6 +221,7 @@ void Client::run(std::shared_ptr<Link> link, Settings settings) {
     if (link->stop) {
       break;
     }
+    link->heard = std::chrono::steady_clock::now();
     for (Json& cmd : packet.items) {
       link->inbox.push_back(std::move(cmd));
     }
@@ -250,7 +259,29 @@ bool Client::inject(const std::string& text) {
 // timeouts (websocket.cpp, ap_tls_socket.cpp); this is the whole of it, the slot's Connected included
 constexpr auto kConnectTimeout = std::chrono::seconds(60);
 
+// A game that stood still (Preparing graphics on a cold start, a phone's app in the background, a computer asleep)
+// neither read the server's words nor sent its own: that time counts against neither the connection's minute nor the
+// server. The link itself is asked at once (keepAlive), with kBackGrace to answer: it may well be gone
+constexpr auto kAway = std::chrono::seconds(2);
+constexpr auto kBackGrace = std::chrono::seconds(10);
+
+void Client::away() {
+  const auto now = std::chrono::steady_clock::now();
+  const auto still = now - mPolledAt;
+  if (mPolledAt != std::chrono::steady_clock::time_point{} && still > kAway) {
+    if (mStartedAt != std::chrono::steady_clock::time_point{}) mStartedAt += still;
+    std::lock_guard lock(mLink->lock);
+    if (mBackUntil == std::chrono::steady_clock::time_point{} || mLink->heard > mBackUntil - kBackGrace) {
+      // (once for each word heard: a game that stops for seconds again and again never let a dead link go)
+      mBackUntil = now + kBackGrace;
+      mPingAt = {};
+    }
+  }
+  mPolledAt = now;
+}
+
 void Client::expire() {
+  away();
   if (mStartedAt == std::chrono::steady_clock::time_point{} || mJoinHeld || status() != Status::Connecting ||
       std::chrono::steady_clock::now() - mStartedAt < kConnectTimeout) {
     return;
@@ -293,8 +324,55 @@ void Client::pollJoin() {
   }
 }
 
+// A server that hangs without closing (its machine still answering TCP, a relay or NAT that dropped the link
+// quietly) sends nothing, and a receive waits on it for good: an Archipelago server sends nothing between
+// events, and no pings. So, connected: a Get of no keys (answered with an empty Retrieved, nothing changed) once
+// the room's been quiet kKeepAliveQuiet, and a link that hears nothing at all for kKeepAliveDead closed and
+// failed, connected again by itself. Text packets both ways: the same on WinHTTP and the Mbed TLS socket
+constexpr auto kKeepAliveQuiet = std::chrono::seconds(15);
+constexpr auto kKeepAliveDead = std::chrono::seconds(45);
+// Only silence while poll() runs counts towards that. A slot joined in the launcher waits there unpolled (pollJoin
+// sends no keepalives), as does a game held up or a phone's app in the background: after a gap this long nothing was
+// asked, so the server's silence says nothing, and the link gets its whole time again.
+constexpr auto kKeepAliveGap = std::chrono::seconds(5);
+
+void Client::keepAlive() {
+  if (status() != Status::Connected) {
+    mPingAt = mWatchedAt = {};
+    return;
+  }
+  const auto now = std::chrono::steady_clock::now();
+  if (mWatchedAt == std::chrono::steady_clock::time_point{} || now - mWatchedAt > kKeepAliveGap) {
+    mWatchedSince = now;
+  }
+  mWatchedAt = now;
+  std::chrono::steady_clock::time_point heard;
+  {
+    std::lock_guard lock(mLink->lock);
+    heard = mLink->heard;
+  }
+  if (heard == std::chrono::steady_clock::time_point{}) {
+    return;
+  }
+  // back from standing still in this watch: the link was asked then, and away()'s shorter time holds
+  const auto since = mBackUntil > mWatchedSince ? heard : std::max(heard, mWatchedSince);
+  if (now - since > kKeepAliveDead && now >= mBackUntil) {
+    const long long quiet = (long long)std::chrono::duration_cast<std::chrono::seconds>(now - heard).count();
+    SDL_Log("archipelago: nothing from the server in %lld s (keepalives unanswered): the link closed", quiet);
+    stop();
+    setStatus(Status::Failed, "the server stopped answering (nothing in " + std::to_string(quiet) + " s)");
+    return;
+  }
+  if (now - heard >= kKeepAliveQuiet &&
+      (mPingAt == std::chrono::steady_clock::time_point{} || now - mPingAt >= kKeepAliveQuiet)) {
+    mPingAt = now;
+    send(port_json::object({{"cmd", port_json::string("Get")}, {"keys", port_json::array()}}));
+  }
+}
+
 void Client::poll() {
   expire();
+  keepAlive();
   std::deque<Json> inbox;
   {
     std::lock_guard lock(mLink->lock);

@@ -216,7 +216,11 @@ static const char* cardName(int unit) {
         return i < 0 ? portPartyEnemyName(unit) : "";
     }
     portPm64EnemyName(i, n, (int)sizeof(n));
-    snprintf(sNames[i], sizeof(sNames[i]), "%s (64)", n);
+    {
+        char drawn[48];
+        portTextForGame(n, drawn, sizeof(drawn));
+        snprintf(sNames[i], sizeof(sNames[i]), "%s (64)", drawn);
+    }
     return sNames[i];
 }
 
@@ -697,16 +701,32 @@ static void end(void);
 
 /* a host's duel that this game can show: every number from the network that indexes a table here in its
    range (a host on another build, or a bad packet, is refused instead of read past a table's end) */
+static int netCardOk(int card) {
+    /* (none, a kind of the game's, or one of the other games': those this game doesn't have show no name) */
+    return card >= 0 && (card < PORT_PARTY_UNITS || (card >= PORT_CARDS_PM64 && card < PORT_CARDS_JOURNEY + 0x100));
+}
+
 static int netValid(const DuelNet* n) {
-    int k;
+    int k, i;
     if (n->state < D_OFF || n->state > D_OVER || n->opponent < 0 || n->opponent > PORT_DUEL_PLAYER ||
         n->steps < 0 || n->steps >= (int)(sizeof(n->stepHp) / sizeof(n->stepHp[0])) || n->clock < 0 ||
         n->poolCount < 0 || n->poolCount > POOL || n->poolCursor < 0 || n->poolCursor >= POOL ||
-        n->poolTaken < 0 || n->roundWinner < -2 || n->roundWinner > 1 || n->winner < -1 || n->winner > 1) {
+        n->poolTaken < 0 || n->draftTurn < 0 || n->round < 0 || n->roundWinner < -2 || n->roundWinner > 1 ||
+        n->winner < -1 || n->winner > 1) {
         return 0;
+    }
+    for (i = 0; i < POOL; i++) {
+        if (!netCardOk(n->pool[i])) {
+            return 0;
+        }
     }
     for (k = 0; k < 2; k++) {
         const Side* s = &n->side[k];
+        for (i = 0; i < MAX_CARDS; i++) {
+            if (!netCardOk(s->cards[i])) {
+                return 0;
+            }
+        }
         if (s->count < 0 || s->count > MAX_CARDS || s->pick < -1 || s->pick >= MAX_CARDS || s->cursor < 0 ||
             s->cursor >= MAX_CARDS || (s->pick >= 0 && s->pick >= s->count && s->count > 0)) {
             return 0;
@@ -1482,7 +1502,10 @@ void portCardsFrame(void) {
         }
         k = sAsk - 1;
         sAsk = 0;
-        if (portCardsStageOn() && !sRemote) {
+        /* (playing together, a card player's duel is this window's: the stage is a room of its own, and the others,
+           who follow the host from room to room, were sent back from it and followed again until the duel's end) */
+        if (portCardsStageOn() && !sRemote &&
+            !(k < PORT_DUEL_PLAYER && portStateSyncLinked() && portStateSyncCoopOn())) {
             int deck[MAX_CARDS];
             const int n = portCardsStageDeck(deck);
             if (n > 0) {

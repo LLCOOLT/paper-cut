@@ -18,6 +18,8 @@ extern "C" {
 
 /* the frame hook (battlex_aurora.c, beside the Scrapbook's) */
 void portSealsInit(void);
+/* the record written and dropped, to be read again (a file about to load) */
+void portSealsFlush(void);
 /* the file select: slot 0-3's seals (chapters, bosses and the story), from its record; 0 with the setting off */
 int portSealsCount(int slot);
 

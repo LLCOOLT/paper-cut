@@ -8,11 +8,13 @@
 #include "port/overlay_place.h"
 #include "port/pou.h"
 #include "port/practice.h"
+#include "port/practice_edit.h"
 #include "port/practice_jump.h"
 #include "port/practice_tools.h"
 #include "port/settings.h"
 #include "port/statesync.h"
 #include "port/tr.h"
+#include "port/ui_click.h"
 #include "port/ui_kit.h"
 #include "../game_look.h"
 #include "../settings_ui.h"
@@ -390,19 +392,95 @@ void statsSection(int) {
   }
   static const char* const kNames[PORT_STAT_COUNT] = {"Coins", "HP", "Max HP (base)", "FP", "Max FP (base)",
                                                       "BP", "Star Power", "Max Star Power", "Level",
-                                                      "Star Points", "Star Pieces", "Shine Sprites", "Pianta tokens"};
+                                                      "Star Points", "Star Pieces", "Shine Sprites", "Pianta tokens",
+                                                      "Crystal Stars"};
   for (int i = 0; i < PORT_STAT_COUNT; i++) {
     int v = portPracticeStat(i);
     ImGui::PushID(i);
     ImGui::SetNextItemWidth(ImGui::GetFontSize() * 7.f);
     if (ImGui::InputInt(kNames[i], &v, 1, 10, ImGuiInputTextFlags_EnterReturnsTrue) ||
         (ImGui::IsItemDeactivatedAfterEdit())) {
-      portPracticeSetStat(i, std::clamp(v, 0, i == PORT_STAT_PIANTA_TOKENS ? 99999 : 9999));
+      portPracticeSetStat(i, std::clamp(v, 0, i == PORT_STAT_PIANTA_TOKENS ? 99999
+                                              : i == PORT_STAT_CRYSTAL_STARS ? 7
+                                                                             : 9999));
     }
     ImGui::PopID();
     if (i % 2 == 0 && i + 1 < PORT_STAT_COUNT) {
       ImGui::SameLine(ImGui::GetFontSize() * 16.f);
     }
+  }
+  hint("Crystal Stars: each one brings its Special move and 100 more max Star Power.");
+}
+
+// Items' list for Badges and Key items (port/include/port/practice_edit.h): each one held, with Remove. A badge comes
+// off first if worn (its BP back); a key item asks once more (Sure?), since the story may need it again. The
+// buttons' ids ("rm_0x116") let a test's ui_click press them.
+void ownedList(int kind) {
+  static int sArmed = -1, sArmedKind = -1; // the key item slot whose Remove asks "Sure?"
+  static const char* sWhy = nullptr;
+  static int sWhyKind = -1;
+  if (sArmedKind != kind) {
+    sArmed = -1;
+    sArmedKind = kind;
+  }
+  char name[96];
+  int count = 0;
+  for (int slot = 0; slot < portPracticeOwnedSlots(kind); slot++) {
+    count += portPracticeOwned(kind, slot) != 0 ? 1 : 0;
+  }
+  if (count == 0) {
+    ImGui::TextDisabled("%s", portTr(kind == 1 ? "No badges." : "No key items."));
+    return;
+  }
+  ImGui::TextDisabled("%s", portTr(kind == 1 ? "Badges (Remove: a worn one comes off first, its BP back):"
+                                             : "Key items:"));
+  if (kind == 2) {
+    hint("Removing a key item the story needs can leave the file stuck. Remove asks once more.");
+  }
+  const float rowH = ImGui::GetFrameHeightWithSpacing();
+  if (ImGui::BeginTable("owned", kind == 1 ? 3 : 2,
+                        ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollY | ImGuiTableFlags_SizingStretchProp,
+                        ImVec2(0.f, rowH * static_cast<float>(std::min(count, 8)) + 4.f))) {
+    for (int slot = 0; slot < portPracticeOwnedSlots(kind); slot++) {
+      const int id = portPracticeOwned(kind, slot);
+      if (id == 0) {
+        continue;
+      }
+      ImGui::PushID(slot);
+      ImGui::TableNextRow();
+      ImGui::TableNextColumn();
+      ImGui::AlignTextToFramePadding();
+      const bool worn = kind == 1 && portPracticeBadgeWornAt(slot);
+      if (worn) {
+        ImGui::TextColored(ImVec4(0.55f, 0.95f, 0.55f, 1.f), "%s  (%s)", portPracticeItemName(id, name, sizeof(name)),
+                           portTr("worn"));
+      } else {
+        ImGui::TextUnformatted(portPracticeItemName(id, name, sizeof(name)));
+      }
+      if (kind == 1) {
+        ImGui::TableNextColumn();
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextDisabled(portTr("%d BP"), portPracticeItemBp(id));
+      }
+      ImGui::TableNextColumn();
+      char label[64];
+      const bool asking = kind == 2 && sArmed == slot;
+      std::snprintf(label, sizeof(label), "%s##rm_0x%X", portTr(asking ? "Sure?" : "Remove"), id);
+      if (portui::button(label, true)) {
+        if (kind == 2 && !asking) {
+          sArmed = slot; // (asks once more)
+        } else {
+          sWhy = portPracticeRemoveOwned(kind, slot);
+          sWhyKind = kind;
+          sArmed = -1;
+        }
+      }
+      ImGui::PopID();
+    }
+    ImGui::EndTable();
+  }
+  if (sWhy != nullptr && sWhyKind == kind) {
+    ImGui::TextDisabled("%s", portTr(sWhy));
   }
 }
 
@@ -419,23 +497,55 @@ void itemsSection(int) {
   if (ImGui::Combo("##kind", &sKind, kKinds, 3)) {
     sItem = -1;
   }
+  for (int k = 0; k < 3; k++) { // (a test's ui_click items_kind_N: the kind picked, as the list's pick does)
+    char kindId[24];
+    std::snprintf(kindId, sizeof(kindId), "##items_kind_%d", k);
+    if (portUiClickTake(kindId)) {
+      sKind = k;
+      sItem = -1;
+    }
+  }
   ImGui::SameLine();
   const int first = portPracticeItemFirst(sKind), end = portPracticeItemEnd(sKind);
-  if (sItem < first || sItem >= end || !portPracticeItemListed(sItem)) {
+  if (sItem < first || sItem >= end || !portPracticeItemListedIn(sKind, sItem)) {
     sItem = first;
-    while (sItem < end - 1 && !portPracticeItemListed(sItem)) {
+    while (sItem < end - 1 && !portPracticeItemListedIn(sKind, sItem)) {
       sItem++; // (the first real one: the table's unused "Invalid Item" entries are left out)
     }
   }
+  for (int id = first; id < end; id++) { // (a test's ui_click items_pick_N: that entry picked)
+    char pickId[24];
+    std::snprintf(pickId, sizeof(pickId), "##items_pick_%d", id);
+    if (portUiClickTake(pickId) && portPracticeItemListedIn(sKind, id)) {
+      sItem = id;
+    }
+  }
+  // (a test's ui_click items_open: the picker clicked open, a press and its release a frame apart)
+  static ImVec2 sPicker;
+  static int sOpenClick;
+  if (portUiClickTake("##items_open")) {
+    sOpenClick = 3;
+  }
+  if (sOpenClick > 0 && sPicker.x > 0.f) {
+    ImGui::GetIO().AddMousePosEvent(sPicker.x, sPicker.y);
+    ImGui::GetIO().AddMouseButtonEvent(0, sOpenClick == 3);
+    sOpenClick--;
+  }
   ImGui::SetNextItemWidth(ImGui::GetFontSize() * 12.f);
-  if (ImGui::BeginCombo("##item", portPracticeItemName(sItem, name, sizeof(name)))) {
+  const bool pickerOpen = ImGui::BeginCombo("##item", portPracticeItemName(sItem, name, sizeof(name)));
+  sPicker = ImVec2((ImGui::GetItemRectMin().x + ImGui::GetItemRectMax().x) * 0.5f,
+                   (ImGui::GetItemRectMin().y + ImGui::GetItemRectMax().y) * 0.5f);
+  if (pickerOpen) {
     for (int id = first; id < end; id++) {
-      if (!portPracticeItemListed(id)) {
+      if (!portPracticeItemListedIn(sKind, id)) {
         continue; // (unused entries: "Invalid Item")
       }
       ImGui::PushID(id);
       if (ImGui::Selectable(portPracticeItemName(id, name, sizeof(name)), id == sItem)) {
         sItem = id;
+      }
+      if (id == sItem) {
+        ImGui::SetItemDefaultFocus(); // (the list opens at the chosen one)
       }
       ImGui::PopID();
     }
@@ -449,6 +559,10 @@ void itemsSection(int) {
   if (sFull) {
     ImGui::SameLine();
     ImGui::TextDisabled("%s", portTr("No room"));
+  }
+  if (sKind != 0) {
+    ownedList(sKind); // (badges and key items: each with Remove)
+    return;
   }
   ImGui::TextDisabled("%s", portTr("Held items (click to drop):"));
   for (int i = 0; i < 20; i++) {
@@ -678,8 +792,8 @@ struct Register {
                           PORT_SETTING_CHANGES_PLAY | kInGame, "rng_fixed", "rng random seed luck");
     portSettingsAddSection(kTab, "RNG", nullptr, kInGame, rngSection, "rng random seed rand luck");
     portSettingsAddSection(kTab, "Stats", "Changes count as practice: no achievements until a file is loaded.",
-                           kInGame, statsSection, "coins hp fp bp level star points pieces shine pianta tokens edit cheat");
-    portSettingsAddSection(kTab, "Items", nullptr, kInGame, itemsSection, "items badges key items give edit cheat");
+                           kInGame, statsSection, "coins hp fp bp level star points pieces shine pianta tokens crystal stars special moves sp edit cheat");
+    portSettingsAddSection(kTab, "Items", nullptr, kInGame, itemsSection, "items badges key items give remove drop edit cheat");
     portSettingsAddSection(kTab, "Story and flags",
                            "The story's progress and what has happened so far, to read or change.", kInGame,
                            flagsSection, "gsw gswfflags story progress edit sequence");

@@ -276,5 +276,8 @@ struct Register {
 } // namespace
 
 const char* portAreaPlaceName(const char* map) {
+  if (const char* own = portPlaceNameOwnRoom(map)) {
+    return portTr(own);
+  }
   return map != nullptr && map[0] != '\0' ? areaName(map) : "";
 }

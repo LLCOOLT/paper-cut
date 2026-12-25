@@ -5,6 +5,7 @@
 
 #include "port/rando_seeds.h"
 #include "port/ap_native.h"
+#include "port/statesync.h"
 #include "port/tr.h"
 #include "port/ui_kit.h"
 #include "../settings/file_util.h"
@@ -60,6 +61,23 @@ int sDeathWait;              // frames since Mario's HP went to 0 for one (game 
 // giving
 uint32_t sFullAt = UINT32_MAX; // the item that had no room (said once)
 int sGiveWait;                 // game frames before the next item (frames, not the clock, as sDeathWait)
+// the question about the file in play
+struct FileAsk {
+  bool up = false;
+  unsigned serial = 0, key = 0;
+  Uint64 next = 0;
+  bool told = false; // (online no question can be asked: the notice instead, once a file)
+  unsigned toldSerial = 0;
+  void (*done)(bool) = nullptr;
+} sFileAsk;
+
+void fileAnswered(int answer) {
+  FileAsk& a = sFileAsk;
+  a.up = false;
+  a.next = SDL_GetTicks() + 3000; // (dropped: asked again at the next quiet moment)
+  if (answer < 0 || a.serial != portApFileSerial() || a.done == nullptr) return;
+  a.done(answer == 1);
+}
 // reconnecting
 Uint64 sReconnectAt;
 int sReconnectTries;
@@ -119,6 +137,8 @@ void giveItems(port_ap::Client& client, const std::vector<port_ap::NetworkItem>&
   while (index < items.size() && items[index].player == client.slot() && items[index].location > 0 &&
          lookups.givenInGame(items[index].location)) {
     index++;
+    SDL_Log("archipelago: item %lld passed over (its place gave it in the game), %u of %u",
+            (long long)items[index - 1].item, index, unsigned(items.size()));
   }
   if (index >= items.size()) {
     return;
@@ -192,14 +212,43 @@ void deathLinkFrame(port_ap::Client& client, bool enabled, bool canDie) {
   }
 }
 
-bool reconnectDue(const port_ap::Client& client) {
+void askFile(unsigned key, const std::string& slotName, bool played, void (*done)(bool yes)) {
+  FileAsk& a = sFileAsk;
+  if (portStateSyncOn()) {
+    if (a.toldSerial != portApFileSerial()) {
+      a.toldSerial = portApFileSerial();
+      notice(portTr("Is this file your Archipelago slot's? Say so on the Archipelago page. Until then nothing is sent "
+                    "or given."));
+    }
+    return;
+  }
+  if (a.up) {
+    if (a.key != key || a.serial != portApFileSerial()) askFileOver(); // (another room or file since: nobody's answer)
+    return;
+  }
+  if (SDL_GetTicks() < a.next) return;
+  a.next = SDL_GetTicks() + 1000;
+  a.serial = portApFileSerial();
+  a.key = key;
+  a.done = done;
+  a.up = true;
+  if (!portApFileAsk(slotName.c_str(), played ? 1 : 0, fileAnswered)) a.up = false;
+}
+
+void askFileOver() {
+  if (!sFileAsk.up) return;
+  sFileAsk.done = nullptr;
+  portApFileAskClose();
+}
+
+bool reconnectDue(const port_ap::Client& client, int wait) {
   if (client.status() != port_ap::Status::Failed || client.refused()) {
     return false;
   }
   const Uint64 now = SDL_GetTicks();
   if (sReconnectAt == 0) {
     static const int kWaits[] = {5, 10, 20};
-    const int wait = sReconnectTries < 3 ? kWaits[sReconnectTries] : 60;
+    if (wait <= 0) wait = sReconnectTries < 3 ? kWaits[sReconnectTries] : 60;
     sReconnectAt = now + Uint64(wait) * 1000;
     SDL_Log("archipelago: connecting again in %d s", wait);
     return false;

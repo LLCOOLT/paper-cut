@@ -7,14 +7,17 @@
  * berth), two partners he has talk about the chapter in the dark before morning: a few lines in the game's own
  * message window, each page under the speaker's face and name (the disc's names, Yoshi's the one he was given).
  * Paper Cut's own words, in every menu language; Mario's name follows Play as. Each chat plays once a file (kept
- * beside the save, never in it); one chance in two at a rest that has an unheard one.
+ * beside the save, never in it); one chance in two at a rest that has an unheard one. A rest with no unheard chat
+ * that fits has one chance in INN_CHAT_REPEAT_ODDS (10) that a heard one plays again: any heard chat that fits the
+ * chapter and the partners Mario has, a heard reunion too (its setting on, its partner along), never the same one
+ * twice in a row when another fits.
  *
  * Never changes the game: no flag, no number of the game's random generator, nothing in the save. Local only: not
  * while an online room is linked (host or guest: the windows would hold one game's script and not the others'),
  * not while a replay records or plays (it would play differently).
  *
  * $TTYD_INN_CHAT (tests): "always" plays the first unheard chat that fits every time; a number plays that chat
- * whatever the chapter and partners; "never" none. Set, each rest logs "[inn-chat] ..." (what played, or why
+ * whatever the chapter and partners; "never" none; "repeat" counts every chat as heard and makes the repeat sure. Set, each rest logs "[inn-chat] ..." (what played, or why
  * none). */
 
 #ifdef __cplusplus

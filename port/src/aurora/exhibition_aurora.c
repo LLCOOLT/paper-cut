@@ -19,11 +19,14 @@
  *     Gloomtail's, in night's colours, with Bonetail's sleepy breath, on
  *     Gloomtail's stage in the Palace. After the credits.
  * None of them runs online or in a replay. */
+#include "port/open_world.h"
+#include "port/mode_holds.h"
 #include "port/statesync.h"
 #include "port/postgame_extra.h"
 #include "port/b2_adventure.h"
 #include "port/enemy_variant.h"
 #include "port/tattles_plus.h"
+#include "port/modes.h"
 #include "port/mods.h"
 #include "port/online.h"
 #include "port/replay.h"
@@ -31,6 +34,7 @@
 #include "port/file_pc.h"
 #include "port/file_write.h"
 #include "port/labs.h"
+#include "port/remake_music.h"
 #include "port/results.h"
 #include "port/playbill.h"
 #include "port/tr.h"
@@ -145,6 +149,7 @@ static int finished(void) {
 }
 
 static int allowed(const char** why) {
+    const char* refusal;
     if (gp == NULL || seqGetSeq() != SEQ_GAME || gp->inBattle) {
         *why = "Start it in the field, with a file loaded.";
         return 0;
@@ -155,6 +160,10 @@ static int allowed(const char** why) {
     }
     if (sKind != FIGHT_NONE) {
         *why = "A fight is already on.";
+        return 0;
+    }
+    if ((refusal = portModeStartRefusal()) != NULL) {
+        *why = refusal; /* (another mode, indoors, and the story's stretches, as every mode) */
         return 0;
     }
     return 1;
@@ -180,7 +189,7 @@ int portExhibitionOpen(int team) {
     if (gp == NULL || team < 0 || team >= TEAMS) {
         return 0;
     }
-    if (swByteGet(0) >= STORY_STG3_34_RETURN_TO_ROGUEPORT) {
+    if (portStoryReached(STORY_STG3_34_RETURN_TO_ROGUEPORT)) {
         return 1; /* the champion: everyone is below him */
     }
     return kTeams[team].fighter != 0 && swGet(GSWF_TOU_FIGHTER_BELOW_BASE + kTeams[team].fighter);
@@ -569,6 +578,7 @@ USER_FUNC(evt_pg_fight) {
         goBack();
         return EVT_RETURN_DONE;
     }
+    portRemakeMusicFightPlace(sKind == FIGHT_MUSH ? "tou_pg" : NULL, sKind == FIGHT_MUSH ? "tou_mush" : NULL);
     sInfo = tbl[setup];
     sInfo.fixedItem = 0;
     sInfo.swFlag = -1;
@@ -828,6 +838,13 @@ static void returnToSpot(void) {
     fflush(stdout);
 }
 
+void portExhibitionFileGone(void) {
+    sKind = FIGHT_NONE; /* (kept, the next file's fights never started) */
+    sGauntlet = 0;
+    sReturnPosAsked = 0;
+    __atomic_store_n(&sAskKind, 0, __ATOMIC_SEQ_CST);
+}
+
 void portExhibitionFrame(void) {
     int kind;
     if (gp == NULL) {
@@ -841,6 +858,9 @@ void portExhibitionFrame(void) {
         return;
     }
     returnToSpot();
+    if (portModeStartWaits()) {
+        return; /* (a talk or a scene has Mario: once it is over) */
+    }
     kind = __atomic_exchange_n(&sAskKind, 0, __ATOMIC_SEQ_CST);
     if (kind == FIGHT_NONE || sKind != FIGHT_NONE) {
         return;

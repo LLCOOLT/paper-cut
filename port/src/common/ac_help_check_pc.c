@@ -114,6 +114,10 @@ static const char* const kHelp[][2] = {
     {"msg_ac_monoshiri", "ac21"},
     {"msg_ac_koura_no_mamori", "ac12"},
     {"sl_tq_spike_ac", "timing_a"}, /* Torque's Spike Guard (luigi_torque_pc.c) */
+    {"sl_tq_drop_ac", "timing_a"},  /* Torque's Shell Drop (luigi_torque_pc.c) */
+    {"sl_je_demo_ac", "buttons"},   /* Jerry's Demolition (luigi_jerry_pc.c) */
+    {"sl_sc_sap_ac", "mash_a"},     /* Screamy's Soul Sap (luigi_screamy_pc.c) */
+    {"sl_pa_order_ac", "buttons"},  /* Patty's Tall Order (luigi_patty_pc.c) */
 };
 
 static const char* helpKinds(const char* tag) {

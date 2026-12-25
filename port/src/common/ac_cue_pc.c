@@ -99,9 +99,15 @@ static int sLag[3] = {0, 4, 4}; /* judgement after the landing, by kind (learned
  * pressed after the hit or too early for a Superguard's 3 frames */
 #define LAG_KEY 32 /* (a lag kept as lag + LAG_KEY: 0 not yet, and a guard judged before the landing, a PM64 enemy's
                       drawn body touching first (gPortAcCueJudgeBack), negative) */
-static s8 sLagOf[3][256] = {[2] = {[UNIT_GOOMBA] = 0 + LAG_KEY, [UNIT_SPIKY_GOOMBA] = 4 + LAG_KEY}};
+static s8 sLagOf[3][256] = {[2] = {[UNIT_GOOMBA] = 0 + LAG_KEY, [UNIT_SPIKY_GOOMBA] = 4 + LAG_KEY,
+                                  [UNIT_UNUSED_PENNINGTON] = 0 + LAG_KEY /* Prince Mush */}};
 static s8 sLagOfPm64[3][64]; /* (the same for a PM64 enemy in a TTYD one's place, by the PM64 enemy: its drawn body
                                  lands when it lands, not when the host's model would) */
+/* Prince Mush, a tinted one too (not a PM64 enemy in his unused type's place): each kick of his combo is a jump */
+static int kicksInARow(const BattleUnit* u) {
+    const PortEnemyVariant* v = portEnemyVariantOf(u);
+    return u->currentKind == UNIT_UNUSED_PENNINGTON && (v == NULL || v->pm64 <= 0);
+}
 static s8* lagSlot(int kind, const BattleUnit* u) {
     const PortEnemyVariant* v = portEnemyVariantOf(u);
     return v != NULL && v->pm64 > 0 ? &sLagOfPm64[kind][v->pm64 & 63] : &sLagOf[kind][u->currentKind & 0xFF];
@@ -535,6 +541,9 @@ void portAcCueAttack(void* attacker, void* target, const void* where) {
     int i;
     if (a == NULL || t == NULL || wp == NULL || a->alliance == 0 ||
         (t != BattleGetMarioPtr(wp) && t != BattleGetPartyPtr(wp))) {
+        /* a new attack, on none of ours (one turned to Koops' shell, an ally's own move): the last one is over */
+        sAtk = NULL;
+        sAtkTarget = NULL;
         return;
     }
     x = (s16)((s32)a->homePosition.x / 8);
@@ -564,10 +573,20 @@ void portAcCueAttack(void* attacker, void* target, const void* where) {
     }
 }
 
+/* Mario or his partner acting now (a menu, their move): no enemy attack is coming. (Between acts, the phase's
+ * events, a stage event's hazard included, still count as coming: the last actor's token is off by then.) */
+static int playerActing(const BattleWork* wp) {
+    const BattleUnit* active = wp != NULL ? BattleGetUnitPtr((BattleWork*)wp, wp->activeUnitId) : NULL;
+    return active != NULL && active->alliance == 0 && (active->tokenFlags & TOKEN_FLAG_CURRENTLY_ACTING);
+}
+
 /* the unit an enemy's declared attack is aimed at, until its first hit is
- * judged (NULL: none): the remake guard stances (field_remake_pc.c) */
+ * judged (NULL: none): the remake guard stances (field_remake_pc.c). An attack
+ * that never reached a guard (it missed, or its target was hidden in Vivian's
+ * Veil or a stage event) ends with its attacker's act, not 20 s later. */
 void* portAcCueDefender(void) {
-    if (sAtk == NULL || (int)(VIGetRetraceCount() - sAtkAt) > 1200 || !liveUnit(_battleWorkPointer, sAtkTarget)) {
+    if (sAtk == NULL || (int)(VIGetRetraceCount() - sAtkAt) > 1200 || !liveUnit(_battleWorkPointer, sAtkTarget) ||
+        playerActing(_battleWorkPointer)) {
         return NULL;
     }
     return sAtkTarget;
@@ -698,7 +717,17 @@ void portAcCueUpdate(BattleWork* wp) {
             sKind = 0;
         }
     }
-    if (sAtkTarget != NULL && !liveUnit(wp, sAtkTarget)) {
+    if (sAtkTarget != NULL && (!liveUnit(wp, sAtkTarget) || playerActing(wp))) {
+        /* (gone, or Mario's side acts again: the attack never reached a guard, and is no longer coming) */
+        static int sLog = -1;
+        if (sLog < 0) {
+            sLog = getenv("TTYD_AC_LOG") != NULL;
+        }
+        if (sLog && sAtk != NULL && liveUnit(wp, sAtkTarget)) {
+            printf("[accue] the attack on unit kind %d never reached a guard: over as Mario's side acts\n",
+                   (int)sAtkTarget->currentKind);
+            fflush(stdout);
+        }
         sAtk = NULL;
         sAtkTarget = NULL;
     }
@@ -733,7 +762,7 @@ void portAcCueUpdate(BattleWork* wp) {
             sWindow = battleAcTimingA_GetSuccessFrame(wp);
             sCued = 0;
         } else if (ac->maincb == NULL && j != BattleGetMarioPtr(wp) && j != BattleGetPartyPtr(wp) &&
-                   !(j == sDoneUnit && (s32)(VIGetRetraceCount() - sDoneUntil) < 0) &&
+                   !(j == sDoneUnit && (s32)(VIGetRetraceCount() - sDoneUntil) < 0 && !kicksInARow(j)) &&
                    (sGuarder = landsOnPlayer(wp, j)) != NULL) {
             sKind = 2;
             sWindow = guardWindow(sGuarder);

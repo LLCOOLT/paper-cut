@@ -29,6 +29,16 @@ void portAchievementCounterBit(const char* key, int bit);
 /* The counter's value on this file (0 if never counted). */
 int portAchievementCounter(const char* key);
 
+/* A watch of the chapters' ends (each one's boss beaten, haven_rivals.h), each frame of play: bits 0-7, the chapters
+ * whose end was crossed since the last call. fresh: this look starts the watch (a file loaded, a mode over: what is
+ * reached already isn't crossed). Up to 0.7.0 a chapter was paid at the next one's start: on a file saved between
+ * the two by 0.7.0 its end is past unpaid, so it still counts there, unless this file's record (the counter key's
+ * bits) has it paid. pay: what is crossed is paid now (its bit is kept). */
+typedef struct PortChapterWatch {
+    unsigned ends, old; /* the chapters' ends reached at the last look, and 0.7.0's */
+} PortChapterWatch;
+unsigned portAchievementChaptersCrossed(PortChapterWatch* w, const char* key, int fresh, int pay);
+
 /* 0.5.0's battle feats, from the battle's own record (achievements_pc.c):
  * a battle over (battlex_pc.c, result 1 won), and a Special move chosen
  * (battle_seq_command.c, the weapon from superActionTable). */
@@ -41,12 +51,15 @@ void portAchievementsSpecialUsed(const void* weapon);
  * own screen; when the copy is kept as file slot (0-3: coop_copy_pc.c, the launcher), the record becomes that
  * file's (with Souvenir). On one computer players 2-4 play player 1's file, so theirs count on it. */
 void portAchievementsCoopCopyKept(int slot);
+/* that copy (from) goes on under another name (to), a new one in its place: the record is both's so far */
+void portAchievementsCoopCopyAside(const char* from, const char* to);
 
 /* Aurora builds: the modes watched for their counters, each game frame
  * (port/src/aurora/achievements_modes_aurora.c, from postgame_aurora.c). */
 void portAchievementsModesFrame(void);
 
-/* tests: toasts up or waiting their turn (an input script's end waits for them under $TTYD_ACHIEVEMENT_SHOTS) */
+/* toasts up or waiting their turn (an input script's end waits for them under $TTYD_ACHIEVEMENT_SHOTS; a chapter's
+   numbers card waits for them, scrapbook_aurora.c) */
 int portAchievementToastsPending(void);
 
 /* The list in Recomp Achievements' model (achievements_pc.c's kList; the launcher's side is recomp_ach_pc.c, its

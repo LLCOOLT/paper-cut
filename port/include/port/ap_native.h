@@ -63,6 +63,9 @@ void portApEvtTaint(struct EventEntry* entry, const void* word);
  * picked up (around its pouchGetItem: begin with the entry, end with NULL) */
 struct ItemEntry;
 void portApItemMade(struct ItemEntry* entry);
+/* a field item made for a place whose saved flag isn't the item's own (a Shine Sprite block's item, which the block
+ * marks taken itself): its place by that flag (a GSWF index), so its pickup checks that place and no other */
+void portApItemMadeBy(struct ItemEntry* entry, int gswf);
 void portApItemPickup(struct ItemEntry* entry);
 /* the place a field item or a shop shelf's word stands for (-1: none known) */
 long long portApItemPlace(const struct ItemEntry* entry);
@@ -89,6 +92,28 @@ int portApOnceItem(const void* word, int item, int handed, int* collectFlag);
  * world's, or as the slot's shop_purchase_limit says; listed by ttyd_ap.cpp's place) whose place is found:
  * 1, the shelf sold out, as the mod has it (a shop sells its stock again and again otherwise) */
 int portApOnceSoldOut(const void* word, int item);
+/* evt_shop.c: such a word's item was bought with no Archipelago session (the built-in randomizer's shop finds): its
+ * place is found; and whether a word holds one (never sold several at once) */
+void portApOnceBought(const void* word, int item);
+int portApOnceIs(const void* word, int item);
+
+/* A shop shelf the story reads (rando_gen's storyShelf: the Westside shop's Dried Shroom and Dizzy Dial, whose
+ * purchase in that order is the Pianta Parlor's password, gor_03's uraguchi_check) holding a seed's item: its word
+ * and what the disc has there (item and price), listed by ttyd_ap.cpp's place before it writes the seed's. Kept until
+ * an area of another name is listed (word NULL: only that); the first listing of a word wins (the disc's own, not a writer's before). */
+void portApShelfAdd(const char* area, const void* word, int own, int ownPrice);
+/* evt_shop.c: 1 and the shelf's own item and price for such a word (else 0): the shop's after-buy script counts a
+ * purchase there as the game's own item, and once the seed's one-off item there is found the shelf sells its own
+ * item again (not sold out), so the story's purchase can always be made */
+int portApShelfOwn(const void* word, int* own, int* ownPrice);
+/* A second goods list a shop shows for a while with the same shelves (gor_01's beside a Super Luigi book,
+ * port/src/common/shop_books_pc.c): `bytes` from `shown` on are asked about as the words of `of` (their place, their
+ * one-off item, their own stock), until the next area is linked or another pair is given */
+void portApShelfAlias(const void* shown, const void* of, int bytes);
+/* The randomizer's shop finds: a shelf (its item's word, its price's after it) sells `rom` once for `price`, its
+ * place's flag the GSWF `flag`, then its stock: item `stock` at its own price, or (0) what the disc has there. Written
+ * into the shop's table here. */
+void portApShelfFind(const char* area, void* shelf, int flag, int rom, int price, int stock);
 
 /* Another world's item (PORT_AP_ROM_REMOTE) as the game shows it: its name with whose it is
  * ("Luigi's Hammer") and a line for the help box, in the game's encoding, for a field item or a
@@ -250,6 +275,27 @@ void portApNativeSetOpenArm(int (*arm)(char* seed, int seedMax, int* doorStars))
 /* open_world_pc.c's new file: 1 with the seed text and the door's stars when the client armed one */
 int portApNativeOpenArm(char* seed, int seedMax, int* doorStars);
 
+/* --- the slot a file plays (docs/ARCHIPELAGO.md, "One file, one slot") ---
+ * A slot acts only on its own file: nothing is given, checked, placed or reported on any other. A new file is the
+ * connected slot's; an open-world file's stamp names its room and slot (0.6.0 on); a file with neither is asked
+ * about once, and the answer is kept in the file (save_words.h's AP_SLOT). */
+/* the slot's key kept in the file (0: none); *no: the player said the file isn't that slot's */
+unsigned portApFileSlot(int* no);
+void portApFileSlotSet(unsigned key, int no);
+/* 1: a TTYD slot has played this file (the AP mod's words in use, or items received on it) */
+int portApFilePlayed(void);
+/* a file was loaded or started (cardsave_pc.c, open_world_pc.c); the count so far, for the client to see a change */
+void portApFileChanged(int loaded);
+unsigned portApFileSerial(void);
+/* 1: the file in play is a scripted run's own ($TTYD_MAP, tests), not one loaded: the slot takes it with no question
+ * ($TTYD_AP_ASK: asked as any other) */
+int portApFileScripted(void);
+/* the question about the file in play, over the field once it is quiet (port/src/aurora/ap_file_ask_aurora.c; headless:
+ * $TTYD_AP_FILE_ANSWER). slot: its name, UTF-8; played: a slot has played it. done(1) it is the slot's, done(0) it
+ * isn't, done(-1) no answer. 0: another question is up */
+int portApFileAsk(const char* slot, int played, void (*done)(int answer));
+void portApFileAskClose(void); /* that question taken back (done(-1)), if it is up or waiting */
+
 /* --- Paper Cut's own world (tools/archipelago/papercut; port/archipelago/papercut_ap.cpp) ---
  * A file played on a slot of the "Paper Cut" game keeps, in its own save words, that it is one, which of Paper
  * Cut's features the slot gates (its slot data: the modes, the Special places, the Paper Mario 64 partners, the
@@ -269,12 +315,22 @@ void portPcApUnlock(int kind, int index);
 void portPcApLuigiFrame(void);
 /* 1: the file in play is a Paper Cut slot's, it gates kind, and index isn't found yet */
 int portPcApLocked(int kind, int index);
+/* the row's own mark, whatever is gated */
+int portPcApUnlocked(int kind, int index);
+/* the file gates that kind */
+int portPcApGated(int kind);
+/* an area linked again: its one-off words and shelves are listed afresh (another file's seed left nothing) */
+void portApAreaListsReset(const char* area);
 /* the same for a mode, by its row in the Modes list (labs.h portModeAt; settings_layout.cpp's portModeSetLocked) */
 int portPcApModeLocked(int modeRow);
 /* A Paper Cut slot (key: its seed's and slot's hash) and the file in play: 1 when the file is that slot's, or now
  * becomes it (a file no slot played yet, or one of this world's from before 0.7.0, moved to its own words once);
  * 0 when it is another slot's (another Paper Cut slot's, a TTYD slot's): nothing of the slot's then */
 int portPcApBind(unsigned key);
+/* the same looked up, nothing written: PORT_PCAP_OURS this slot's, _OTHER another's, _ASK a file no slot is known to
+ * play (the player is asked before portPcApBind) */
+enum { PORT_PCAP_OTHER = 0, PORT_PCAP_OURS = 1, PORT_PCAP_ASK = 2 };
+int portPcApTie(unsigned key);
 /* the slot's items given on the file in play (its own count, apart from a TTYD slot's) */
 unsigned portPcApReceived(void);
 void portPcApSetReceived(unsigned count);

@@ -24,6 +24,8 @@
 #include "port/tr.h"
 #include "port/versions.h"
 #include "../../archipelago/ttyd_rando.h"
+#include "../../archipelago/daily_day.h"
+#include "../../archipelago/rando_link.h"
 #include "../settings_ui.h"
 #include "daily_board.h"
 #include "../relay_util.h"
@@ -62,7 +64,7 @@ const Rule kDrawn[] = {
     {"challenge_commands", 1, "Harder attack commands"},
     {"difficulty", 2, "Hard enemies (HP and attacks 150 %)"},
 };
-constexpr int kDrawnCount = int(sizeof(kDrawn) / sizeof(kDrawn[0]));
+static_assert(std::size(kDrawn) == size_t(ttyd_rando::kDayRules), "the date draws from these (daily_day.h)");
 
 // every rule a daily sets (the drawn ones, or their defaults), so all players' games match
 const char* const kKeys[] = {"difficulty",        "ac_attack_assist", "ac_guard_assist",           "gameover_retry",
@@ -102,26 +104,10 @@ bool dailyValue(const std::string& key, int* v) {
   return false;
 }
 
-struct Day {
-  int date = 0;
-  std::string seed;
-  int rule[2] = {0, 1};
-  bool shines = false;
-};
-
-Day dayOf(int date) {
-  Day d;
-  d.date = date;
-  char seed[32];
-  std::snprintf(seed, sizeof(seed), "DAILY-%08d", date);
-  d.seed = seed;
-  PortPartyRand r;
-  r.s = portPartyHash(seed);
-  d.rule[0] = portPartyBelow(&r, kDrawnCount);
-  d.rule[1] = (d.rule[0] + 1 + portPartyBelow(&r, kDrawnCount - 1)) % kDrawnCount;
-  d.shines = portPartyBelow(&r, 2) != 0;
-  return d;
-}
+// (what the day fixes in the randomizer's settings: daily_day.h's table)
+using ttyd_rando::Day;
+using ttyd_rando::DayKept;
+using ttyd_rando::dayOf;
 
 // the rules' settings declared (the challenge and remix ones are declared where they're first used)
 void declareRules() {
@@ -155,34 +141,40 @@ bool haveBefore() {
   return true;
 }
 
+// ... as text ("" none)
+std::string beforeText() {
+  std::string text;
+  if (FILE* f = portFopen(beforePath().c_str(), "r")) {
+    char part[512];
+    for (size_t n; (n = std::fread(part, 1, sizeof(part), f)) > 0;) {
+      text.append(part, n);
+    }
+    std::fclose(f);
+  }
+  return text;
+}
+
 // the player's own settings kept, then the day's put in place
 void playDay(const Day& d) {
   declareRules();
   PortRandoSettings* s = portRandoSettings(portSettingsUserPath());
-  if (!haveBefore()) {
+  // (kept by an older version: what it didn't name it left as it was, so that is still the player's)
+  const std::string before = beforeText();
+  DayKept kept = ttyd_rando::dayKeptOf(before);
+  ttyd_rando::dayKeep(kept, *s);
+  for (const std::string& key : dailyKeys()) {
+    int v = 0;
+    if (!kept.hasSetting(key) && dailyValue(key, &v)) {
+      kept.settings.emplace_back(key, v);
+    }
+  }
+  if (const std::string text = ttyd_rando::dayKeptText(kept); text != before) {
     if (FILE* f = portFileWriteOpen(beforePath().c_str(), "w")) { // (to .tmp, renamed over it once whole)
-      std::fprintf(f, "rando %d %d %d %d %d %d %d %d\nseed %s\n", s->enabled, s->badges, s->items, s->starPieces,
-                   s->shineSprites, s->keyItems, s->spoiler, s->openWorld, s->seed[0] != '\0' ? s->seed : "-");
-      std::fprintf(f, "goal %d\n", s->openGoal);
-      for (const std::string& key : dailyKeys()) {
-        int v = 0;
-        if (dailyValue(key, &v)) {
-          std::fprintf(f, "set %s %d\n", key.c_str(), v);
-        }
-      }
+      std::fputs(text.c_str(), f);
       portFileWriteClose(f, beforePath().c_str()); // (a full disk keeps no cut-short copy of the settings)
     }
   }
-  s->enabled = 1;
-  s->openWorld = 1;
-  s->keyItems = 0;
-  s->badges = 1;
-  s->items = 1;
-  s->starPieces = 1;
-  s->shineSprites = d.shines ? 1 : 0;
-  s->spoiler = 0;
-  s->openGoal = portDailyGoalStars();
-  std::snprintf(s->seed, sizeof(s->seed), "%s", d.seed.c_str());
+  ttyd_rando::daySet(d, *s);
   portRandoSaveSettings();
   for (const std::string& key : dailyKeys()) {
     int v = 0;
@@ -195,38 +187,17 @@ void playDay(const Day& d) {
 }
 
 bool putBack() {
-  FILE* f = portFopen(beforePath().c_str(), "r");
-  if (f == nullptr) {
+  if (!haveBefore()) {
     return false;
   }
-  PortRandoSettings* s = portRandoSettings(portSettingsUserPath());
-  char line[256];
-  while (std::fgets(line, sizeof(line), f) != nullptr) {
-    char key[64], seed[64];
-    int v = 0;
-    int a[8];
-    if (std::sscanf(line, "rando %d %d %d %d %d %d %d %d", &a[0], &a[1], &a[2], &a[3], &a[4], &a[5], &a[6],
-                    &a[7]) == 8) {
-      s->enabled = a[0];
-      s->badges = a[1];
-      s->items = a[2];
-      s->starPieces = a[3];
-      s->shineSprites = a[4];
-      s->keyItems = a[5];
-      s->spoiler = a[6];
-      s->openWorld = a[7];
-    } else if (std::sscanf(line, "goal %d", &v) == 1) {
-      s->openGoal = v;
-    } else if (std::sscanf(line, "seed %63s", seed) == 1) {
-      std::snprintf(s->seed, sizeof(s->seed), "%s", std::strcmp(seed, "-") == 0 ? "" : seed);
-    } else if (std::sscanf(line, "set %63s %d", key, &v) == 2) {
-      int now = 0;
-      if (dailyValue(key, &now)) {
-        portSettingsSetKey(key, std::to_string(v).c_str());
-      }
+  const DayKept kept = ttyd_rando::dayKeptOf(beforeText());
+  ttyd_rando::dayPutBack(kept, *portRandoSettings(portSettingsUserPath()));
+  for (const auto& [key, value] : kept.settings) {
+    int now = 0;
+    if (dailyValue(key, &now)) {
+      portSettingsSetKey(key.c_str(), std::to_string(value).c_str());
     }
   }
-  std::fclose(f);
   portRemove(beforePath().c_str());
   portRandoSaveSettings();
   portSettingsApply();
@@ -234,19 +205,21 @@ bool putBack() {
   return true;
 }
 
-bool dayInPlace(const Day& d) {
+// the first of the day's settings (its rules, every setting that changes play) that isn't as the day has it, "" none
+std::string ruleOther(const Day& d) {
   declareRules();
-  PortRandoSettings* s = portRandoSettings(portSettingsUserPath());
-  if (!s->enabled || !s->openWorld || s->openGoal != portDailyGoalStars() || d.seed != s->seed) {
-    return false;
-  }
   for (const std::string& key : dailyKeys()) {
     int v = 0;
     if (dailyValue(key, &v) && v != valueFor(d, key.c_str())) {
-      return false; // (a setting that changes play moved since: not the day's game)
+      return key;
     }
   }
-  return true;
+  return "";
+}
+
+// (anything of it moved since: not the day's game)
+bool dayInPlace(const Day& d) {
+  return ttyd_rando::dayOther(d, *portRandoSettings(portSettingsUserPath())) == nullptr && ruleOther(d).empty();
 }
 
 std::string clock(unsigned long long ms) {
@@ -273,8 +246,9 @@ struct Entry {
 
 std::mutex sLock;
 std::vector<Entry> sBoard;
-int sBoardDate = 0, sBoardCount = 0, sYourRank = 0;
+int sBoardDate = 0, sBoardCount = 0, sYourRank = 0, sBoardLogic = 0;
 std::string sBoardError;
+const char kNoBoard[] = "This version's results board isn't available yet. No time was sent.";
 std::atomic<bool> sBusy{false};
 char sName[32] = "";
 bool sNameRead = false;
@@ -308,16 +282,51 @@ using portrelay::percent;
 
 using portrelay::unpercent;
 
-// "daily <DATE> <COUNT> [<YOUR RANK>]", then "<rank> <ms> <name> <game>" lines
-void fetchBoard(std::string url, int date) {
+// the relay keeps this date's board for this logic: its answer's second line says so. An older relay ignores the
+// word, shows the board of logic 2 and would take a time for it
+bool splitAnswer(const std::vector<uint8_t>& body, int date, int logic) {
+  const std::string text(body.begin(), body.end());
+  int gotDate = 0, count = 0, gotLogic = 0;
+  const size_t line = text.find('\n');
+  return line != std::string::npos && std::sscanf(text.c_str(), "daily %d %d", &gotDate, &count) == 2 &&
+         gotDate == date && std::sscanf(text.c_str() + line + 1, "logic %d", &gotLogic) == 1 && gotLogic == logic;
+}
+
+// "daily <DATE> <COUNT> [<YOUR RANK>]", from logic 3 on "logic <N>", then "<rank> <ms> <name> <game>" lines.
+// send: the time's own words ("" only a look). From logic 3 on a time goes out only once a look at the board came back
+// as this logic's
+void fetchBoard(std::string url, std::string send, int date, int logic) {
   std::vector<uint8_t> body;
   std::string error;
-  const bool ok = port_http::fetch(url, body, 64 * 1024, error);
+  const bool split = logic > ttyd_rando::kLinkOldLogic;
+  if (split) {
+    url += "?logic=" + std::to_string(logic);
+  }
+  bool ok = true, apart = true;
+  if (split || send.empty()) {
+    ok = port_http::fetch(url, body, 64 * 1024, error);
+    apart = !ok || !split || splitAnswer(body, date, logic);
+  }
+  if (ok && apart && !send.empty()) {
+    body.clear();
+    ok = port_http::fetch(url + (split ? "&" : "?") + send, body, 64 * 1024, error);
+    apart = !ok || !split || splitAnswer(body, date, logic);
+  }
   std::lock_guard<std::mutex> lock(sLock);
   if (!ok) {
     std::printf("[daily] board %08d: not fetched (%s)\n", date, error.c_str());
     std::fflush(stdout);
     sBoardError = error;
+    sBusy = false;
+    return;
+  }
+  if (!apart) {
+    std::printf("[daily] board %08d: the relay has none for logic %d%s\n", date, logic,
+                send.empty() ? "" : ": the time not sent");
+    std::fflush(stdout);
+    sBoardError = kNoBoard;
+    sBoard.clear();
+    sBoardDate = sBoardCount = sYourRank = 0;
     sBusy = false;
     return;
   }
@@ -350,10 +359,11 @@ void fetchBoard(std::string url, int date) {
   if (header && rank == 0) {
     // a look (the Board button's): your rank from your line on it, else the one your time got that day, so a
     // refresh never loses it
-    rank = mine > 0 ? mine : (sBoardDate == (gotDate != 0 ? gotDate : date) ? sYourRank : 0);
+    rank = mine > 0 ? mine : (sBoardDate == (gotDate != 0 ? gotDate : date) && sBoardLogic == logic ? sYourRank : 0);
   }
   std::printf("[daily] board %08d: %s, %d finished, %d shown, your rank %d\n", date,
               header ? "fetched" : "not understood", count, int(got.size()), rank);
+  std::printf("[daily] board %08d: logic %d%s\n", date, logic, send.empty() ? "" : ", a time sent");
   std::fflush(stdout);
   if (!header) {
     sBoardError = "The board's answer wasn't understood.";
@@ -362,6 +372,7 @@ void fetchBoard(std::string url, int date) {
     sBoardDate = gotDate != 0 ? gotDate : date;
     sBoardCount = count;
     sYourRank = rank;
+    sBoardLogic = logic;
     sBoardError.clear();
   }
   sBusy = false;
@@ -370,7 +381,12 @@ void fetchBoard(std::string url, int date) {
 static int sBoardFrames; // the page's frames drawn (section)
 bool sAsked = false;     // a board asked for this run (portDailyBoardView)
 
-void askBoard(int date, unsigned long long sendMs) {
+// the logic of the day's places: the day's file's own when it's the one in play, else a new file's
+int logicOf(int date) {
+  return portDailyFileDate() == date ? portDailyFileLogic() : ttyd_rando::Options::kPcLogicVersion;
+}
+
+void askBoard(int date, unsigned long long sendMs, int logic) {
   if (sBusy) {
     return;
   }
@@ -382,16 +398,18 @@ void askBoard(int date, unsigned long long sendMs) {
   }
   char path[64];
   std::snprintf(path, sizeof(path), "/daily/%08d", date);
-  std::string url = base + path;
+  std::string send;
   if (sendMs > 0) {
     char game[8];
     std::snprintf(game, sizeof(game), "%.6s", portVersionSelf()->id);
-    url += "?name=" + percent(sName) + "&ms=" + std::to_string(sendMs) + "&game=" + game + "&v=" + PORT_VERSION;
+    send = "name=" + percent(sName) + "&ms=" + std::to_string(sendMs) + "&game=" + game + "&v=" + PORT_VERSION;
   }
   sBusy = true;
   sAsked = true;
-  portDetach(fetchBoard, url, date);
+  portDetach(fetchBoard, base + path, send, date, logic);
 }
+
+const char kOtherFile[] = "This file has a daily seed, but not the day's other choices: its time doesn't count for the day.";
 
 // --- the page ---------------------------------------------------------------------
 
@@ -448,13 +466,18 @@ void section(int inGame) {
       ImGui::SameLine();
       ImGui::BeginDisabled(sName[0] == '\0' || sBusy);
       if (ImGui::Button(portTrLabel("Send my time##daily"))) {
-        askBoard(fileDate, msOf(done));
+        askBoard(fileDate, msOf(done), portDailyFileLogic());
       }
       ImGui::EndDisabled();
     } else {
       ImGui::Text(portTr("This file: the daily of %s, %s so far"), dateText(fileDate).c_str(),
                   clock(msOf(portDailyFrames())).c_str());
     }
+  }
+
+  if (portDailyFileOther() != 0) {
+    ImGui::Separator();
+    ImGui::TextWrapped("%s", portTr(kOtherFile));
   }
 
   portui::heading(portTr("Results board"));
@@ -472,7 +495,7 @@ void section(int inGame) {
       }
       std::printf("[daily] test: today's time sent, %lld ms\n", std::atoll(ms));
       std::fflush(stdout);
-      askBoard(today.date, static_cast<unsigned long long>(std::atoll(ms)));
+      askBoard(today.date, static_cast<unsigned long long>(std::atoll(ms)), logicOf(today.date));
     }
   }
   // (a test's press counted on every draw and made once the board is free: gated on a free board, its count
@@ -482,7 +505,7 @@ void section(int inGame) {
   ImGui::BeginDisabled(sBusy);
   if (ImGui::Button(portTrLabel("Show the board##daily")) || (sTestPressDue && !sBusy)) {
     sTestPressDue = false;
-    askBoard(boardDate, 0);
+    askBoard(boardDate, 0, logicOf(boardDate));
   }
   ImGui::EndDisabled();
   {
@@ -577,7 +600,8 @@ int boardLines(char (*out)[PORT_PAUSE_LINE], int max) {
     return n;
   }
   if (!sBoardError.empty()) {
-    std::snprintf(out[n++], PORT_PAUSE_LINE, "%s", gameText(sBoardError).c_str());
+    std::snprintf(out[n++], PORT_PAUSE_LINE, "%s",
+                  sBoardError == kNoBoard ? portTrGame(kNoBoard) : gameText(sBoardError).c_str());
   }
   if (sBoardDate != 0 && n < max) {
     char line[PORT_PAUSE_LINE];
@@ -595,7 +619,7 @@ int boardLines(char (*out)[PORT_PAUSE_LINE], int max) {
 
 int boardButton(int button) {
   if (button == 'A') {
-    askBoard(sShownDate, 0);
+    askBoard(sShownDate, 0, logicOf(sShownDate));
   }
   return 0;
 }
@@ -610,7 +634,7 @@ void nameTyped(const char* text) {
   saveName();
 }
 
-enum { kRowToday, kRowPlay, kRowBack, kRowRestart, kRowName, kRowSend, kRowBoard };
+enum { kRowToday, kRowPlay, kRowBack, kRowRestart, kRowOther, kRowName, kRowSend, kRowBoard };
 
 int formRows(PortPauseRow* out, int max) {
   int n = 0;
@@ -640,6 +664,9 @@ int formRows(PortPauseRow* out, int max) {
   if (set && fileDate == 0 && portRestartSupported()) {
     out[n++] = portPauseRow("Restart now", "Press {A} twice to restart; quick resume brings you back.", nullptr,
                             kRowRestart, PORT_PAUSE_ROW_CONFIRM);
+  }
+  if (portDailyFileOther() != 0) {
+    out[n++] = portPauseRow("This file doesn't count", kOtherFile, nullptr, kRowOther, PORT_PAUSE_ROW_DIM);
   }
   if (fileDate != 0) {
     const unsigned done = portDailyDoneFrames();
@@ -692,6 +719,8 @@ const char* formAct(int id, int dir) {
     }
     portRestartRequest(0);
     return nullptr;
+  case kRowOther:
+    return kOtherFile;
   case kRowName:
   {
     char shown[sizeof(sName) * 2];
@@ -703,13 +732,13 @@ const char* formAct(int id, int dir) {
     if (sName[0] == 0) {
       return "The name your time goes to the board with.";
     }
-    askBoard(fileDate, msOf(portDailyDoneFrames()));
+    askBoard(fileDate, msOf(portDailyDoneFrames()), portDailyFileLogic());
     sShownDate = fileDate;
     portPauseInfoOpen(&kBoardInfo);
     return nullptr;
   case kRowBoard:
     sShownDate = fileDate != 0 ? fileDate : today.date;
-    askBoard(sShownDate, 0);
+    askBoard(sShownDate, 0, logicOf(sShownDate));
     portPauseInfoOpen(&kBoardInfo);
     return nullptr;
   }
@@ -738,6 +767,7 @@ void portDailyBoardView(PortDailyBoardView* out) {
   out->date = sBoardDate;
   out->count = sBoardCount;
   out->rank = sYourRank;
+  out->logic = sBoardLogic;
   out->top.clear();
   for (const Entry& e : sBoard) {
     PortDailyBoardLine l;
@@ -747,7 +777,9 @@ void portDailyBoardView(PortDailyBoardView* out) {
   }
 }
 
-void portDailyBoardAsk(int date) { askBoard(date, 0); }
+void portDailyBoardAsk(int date) { askBoard(date, 0, ttyd_rando::Options::kPcLogicVersion); }
+
+bool portDailyBoardNewest(const PortDailyBoardView& v) { return v.logic == ttyd_rando::Options::kPcLogicVersion; }
 
 // --- for the "This week" page (port/settings/features/this_week.cpp): today's seed, its rules, its Play ---
 
@@ -758,6 +790,13 @@ extern "C" int portDailyTodayInfo(char* seed, int size, const char** ruleA, cons
   *ruleB = kDrawn[today.rule[1]].label;
   *shines = today.shines ? 1 : 0;
   return portRandoSupported() ? 1 : 0;
+}
+
+// (a new file of the day: ttyd_rando.cpp's portOpenArmOtherDay)
+extern "C" const char* portDailyRulesOther(int date) {
+  static std::string sKey;
+  sKey = ruleOther(dayOf(date));
+  return sKey.empty() ? nullptr : sKey.c_str();
 }
 
 extern "C" int portDailyRulesInPlace(void) { return portSettingsUserPath() != nullptr && haveBefore() ? 1 : 0; }

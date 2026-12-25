@@ -41,6 +41,7 @@
 #include "port/replay.h"
 #include "port/restart.h"
 #include "port/seals.h"
+#include "port/legend_mode.h"
 #include "port/settings.h"
 #include "port/statesync.h"
 #include "port/tr.h"
@@ -1401,9 +1402,25 @@ int portAdventureChipsDraw(int slot, float cx, float top, float w, int dim) {
     const char* rests[4];
     char text[4][96];
     float width[4], total = 0.0f, k, x;
-    int i, n, seals;
+    int i, n, seals, legend, legendAt = -1;
     n = portAdventureChipParts(slot, NULL, names, rests, 4);
     n = n < 0 ? 0 : n;
+    /* the Legend difficulty's mark (port/include/port/legend_mode.h): a gold chip, first; it takes the last place
+       when the card's four are full (the record's chips are the file's own words: the mark is earned) */
+    legend = portSaveFilesLegendMark(slot);
+    if (legend > 0) {
+        if (n >= 4) {
+            n = 3;
+        }
+        for (i = n; i > 0; i--) {
+            names[i] = names[i - 1];
+            rests[i] = rests[i - 1];
+        }
+        names[0] = legend == 2 ? "Legend cleared" : "Legend";
+        rests[0] = "";
+        legendAt = 0;
+        n++;
+    }
     /* the file's challenge seals (port/include/port/seals.h): a chip after the others */
     seals = n < 4 ? portSealsCount(slot) : 0;
     if (seals > 0) {
@@ -1430,7 +1447,9 @@ int portAdventureChipsDraw(int slot, float cx, float top, float w, int dim) {
     x = cx - total * k * 0.5f;
     for (i = 0; i < n; i++) {
         const float bw = width[i] * k;
-        portUiFlat(x, top, bw, CHIP_H, dim ? 0x607088E0u : PORT_UI_TAB, CHIP_H * 0.5f);
+        /* (the Legend mark in the gold of the game's star rank, the others the kit's tab blue) */
+        portUiFlat(x, top, bw, CHIP_H, i == legendAt ? (dim ? 0x8C7438E0u : 0xC8A030FFu) : dim ? 0x607088E0u : PORT_UI_TAB,
+                   CHIP_H * 0.5f);
         portUiText(x + bw * 0.5f, top - 1.0f, CHIP_SCALE, dim ? 0xE0E0E0FFu : 0xFFFFFFFFu, PORT_UI_CENTRE | PORT_UI_SQUEEZE,
                    bw - 2.0f * CHIP_PAD * k, text[i]);
         x += bw + CHIP_GAP * k;

@@ -1,6 +1,7 @@
 /* The play modes' game side (port/include/port/playmodes.h): one hook on
  * marioStMain runs each mode's frame. Nothing happens in them until a mode
  * is started or turned on. */
+#include "port/ap_bribe.h"
 #include "port/dark_boo.h"
 #include "port/sorry.h"
 #include "port/playmodes.h"
@@ -43,6 +44,7 @@ void portPlayModesInit(void) {
     portPixlInit(); /* Pixls v2: each Pixl's own field ability in its host's place (port/include/port/pixl.h) */
     portPm64MediaInit(); /* Paper Mario 64 enemies, badges and touches (port/include/port/pm64_enemy.h) */
     portLuigiPartnerRegister(); /* Luigi's partners (Blooey, Jerry, Torque, Hayzee, Screamy) */
+    portApBribeRegister(); /* Archipelago: Grubba's bribe in his office (port/include/port/ap_bribe.h) */
     portDarkBooRegister(); /* the Atomic Dark Boo in Creepy Steeple (port/include/port/dark_boo.h) */
     portSorryRegister(); /* after the story, Doopliss, Beldam and Marilyn say sorry (port/include/port/sorry.h) */
 }

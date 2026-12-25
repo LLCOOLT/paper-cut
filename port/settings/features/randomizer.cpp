@@ -376,12 +376,17 @@ void section(int inGame) {
 
   ImGui::SetNextItemWidth(ImGui::GetFontSize() * 14.0f);
   if (ImGui::InputText(portTrLabel("Seed"), s->seed, sizeof(s->seed))) {
+    s->designs = 0; // (another seed: the badges designed now, not the last one's)
+    s->logic = ttyd_rando::Options::kPcLogicVersion; // (typed by hand: the newest)
     changed = true;
   }
   portui::sameLineOrButton(portTrLabel("New seed"));
   if (ImGui::Button(portTrLabel("New seed"))) {
     portRandoNewSeed();
     sCheck.clear();
+  }
+  if (portRandoSeedOld()) {
+    hint("An older seed: its places are as in 0.7.0 and before. A new seed uses the newest logic.");
   }
   if (s->seed[0] == '\0') {
     hint("Any text. Empty: a random one is made at the start (and kept here).");
@@ -409,7 +414,7 @@ void section(int inGame) {
   box("Partner moves", s->moves);
   hint("Each partner's Super and Ultra rank moves wait at places around the world instead, so Rally Wink can come "
        "early or late. Merlon's ranks still raise HP and power.");
-  if (s->pm64 != 0 || (!s->openWorld && portPm64Linked() != 0)) {
+  if (s->pm64 != 0) { // (More partners turns them on now: rando_more_finds.cpp)
     box("PM64 partners", s->pm64);
     hint("PM64 partners: eight places whose item is filler each hold one of the Paper Mario 64 partners, who joins "
          "once that place is found (the place still gives its item). Not in Paper Cut's open world.");
@@ -485,6 +490,11 @@ void section(int inGame) {
   if (shared) changed = false;
   ImGui::Separator();
   presetRows(s, changed);
+  if (const char* missing = portRandoMissing()) {
+    ImGui::TextWrapped("%s", portTrf("This seed holds things from %s, not on this device. They show as Mysteries and are "
+                          "kept; the seed can be finished without them.",
+                                     missing));
+  }
   ImGui::EndDisabled();
   trackerRows(inGame);
   ImGui::BeginDisabled(shared);

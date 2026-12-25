@@ -21,6 +21,8 @@
 //   in the game, so the region is the same place to the logic; the way's
 //   rule is both ways' own (what the exit's side asked for and what the
 //   entrance's side did), which is never less than either side needs. The
+//   rooms a way leads into before what its own rule asks for are regions of
+//   their own (pc_world.h's pcEntryRegions). The
 //   logic counts only these ways forward; the way back is the game's bonus.
 // - The rides (kEntranceTransports): the blimp, Flavio's ship and the train
 //   lead to one another's destinations; a ride's rule is its ticket (what its

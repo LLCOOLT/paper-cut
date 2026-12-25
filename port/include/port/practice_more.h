@@ -44,6 +44,9 @@ const char* portRoomWarpMap(int i);
 const char* portRoomWarpArea(int i);
 /* the room's ways in (its exits' names), for a spawn other than the safe one */
 int portRoomWarpEntrances(const char* map, const char** out, int max);
+/* the first of them (NULL: none): how a mode brings Mario back to a room without his old spot in it, as no entrance at
+ * all is the map's origin (inside the ticket booth in Glitzville, over the void in Petal Meadows) */
+const char* portRoomFirstWay(const char* map);
 /* warps there (entrance NULL: the room's own start, safe), in the field
  * once no scene or menu is up; FALSE: refused (not in the field, online, a
  * replay, a mode running: portPracticeModeRefusal) */

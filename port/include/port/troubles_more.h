@@ -67,6 +67,28 @@ int portTroubleReachable(int id);
 /* the map's area (3 letters) where Trouble id's note goes for its place i, or NULL past the last */
 const char* portTroubleNoteArea(int id, int i);
 
+/* Trouble id's working flag n (0 GSWF_TROUBLE_WORK_BASE, 1 GSWF_TROUBLE_WORK_1...) or byte n (0
+ * GSW_TROUBLE_WORK_FIRST...), held or not the one taken now: the game's when they are its, else those put aside.
+ * Nothing changes. 0 when it isn't held. */
+int portTroubleWorkFlag(int id, int n);
+int portTroubleWorkByte(int id, int n);
+
+/* A hint for a Trouble held (part of "coin_hints": the Journal's rows, port/settings/features/qol.cpp):
+ * PORT_TROUBLE_HINT_PRICE coins for the step the job is at, again when it has moved on. The words, the steps and the
+ * price are Paper Cut's own. A hint bought stays with the file (gameplus2_pc.c) until the Trouble is taken again,
+ * given up or solved. Never online or in a replay. */
+#define PORT_TROUBLE_HINT_PRICE 10 /* (what the Journal's other hint costs) */
+/* the step Trouble id is at (1 the first), or 0: not held */
+int portTroubleHintStep(int id);
+/* step's words, translated, in the game's encoding; its length (0: nothing to say) */
+int portTroubleHintText(int id, int step, char* out, int size);
+/* one is for sale: held, with a step not bought yet */
+int portTroubleHintSale(int id);
+/* 1 bought, 0 too few coins, -1 nothing to sell, -2 not in the field */
+int portTroubleHintBuy(int id);
+/* the step bought on this file (0 none); set 1: step from now on (gameplus2_pc.c) */
+int portTroubleHintKept(int id, int set, int step);
+
 /* gor_irai.c's clerk, asked about the Trouble taken or to give one up with several held: "Which one of your
  * Troubles?" and the held ones by number and client, then Never mind; the one picked made the one taken. LW(15) 1:
  * go on (one picked, or only one held), 0: Never mind. */
