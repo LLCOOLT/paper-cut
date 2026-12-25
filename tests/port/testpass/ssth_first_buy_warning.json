@@ -1,0 +1,76 @@
+{
+ "desc": "Suggestion 12-16: before a file's first Thing the Star Haven collector says each Thing is a one-time buy and asks again (pc_ssth_07, Buy / Not now). Not now goes back to his list; the next pick in the same talk buys at once (asked once a talk). Shots: the list, the warning's question, the list again",
+ "groups": [
+  "ss_things"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "390",
+  "TTYD_EXIT_FRAMES": 60000,
+  "TTYD_GOD": "1",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "0",
+  "TTYD_SS_SOURCE": "{ssgame}",
+  "TTYD_SSTH_TEST": "1"
+ },
+ "settings": {
+  "ss_things": 1,
+  "background_input": 1,
+  "skip_any_scene": 1
+ },
+ "input": [
+  "wait 240",
+  "press_until_control b 3000",
+  "wait 600",
+  "until control 1800",
+  "coins 300",
+  "walk_to 200 130 600",
+  "stick 127 0 6",
+  "wait 20",
+  "until control 600",
+  "press a",
+  "press_until_holds a list 1500",
+  "wait 30",
+  "shot list",
+  "press a",
+  "press_until_holds a choice 1500",
+  "wait 20",
+  "shot warn_ask",
+  "press down",
+  "wait 10",
+  "press a",
+  "until list 900",
+  "wait 30",
+  "shot list_again",
+  "press a",
+  "press_until_holds a list 1500",
+  "press b",
+  "press_until_holds a control 1500",
+  "end"
+ ],
+ "expect_shots": [
+  "list",
+  "warn_ask",
+  "list_again"
+ ],
+ "log_must": [
+  "^\\[ssthings\\] the collector waits in Star Haven at .*: 11 to sell, 0 later",
+  "^\\[ssthings\\] the collector: one-time warning before the first Thing: not now$",
+  "^\\[ssthings\\] bought: .* \\(1 of 11 on this file\\)$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "STUCK",
+  "no clear spot",
+  "\\[flows\\] FAIL",
+  "\\[input\\] FAIL",
+  "^\\[ssthings\\] the collector: one-time warning before the first Thing: buy$"
+ ],
+ "timeout": 900
+}

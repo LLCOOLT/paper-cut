@@ -1,0 +1,56 @@
+{
+ "desc": "The randomizer's more finds: Paper Mario 64's partners, its ROM linked, with only Goombella joined, so two come along before the partner whose place they take, in a chest (Hooktail's Castle), a block (the sewers) and on a shop's shelf (Petalburg, sold once), each taken the game's way and come into the file",
+ "groups": [
+  "rando",
+  "release"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "21",
+  "TTYD_PARTY": "1",
+  "TTYD_OPEN_SEED": "RANDOPOOL1",
+  "TTYD_OPEN_RULES": "0,0,0,0,80,0",
+  "TTYD_OPEN_PLACE": "1502=1346568689,5531=1346568690,6218=1346568693",
+  "TTYD_FULLRUN_ONLY": "78780193,78780133,78780173",
+  "TTYD_GOD": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_AUTO_BATTLE_RUN": "1",
+  "TTYD_EXIT_FRAMES": 60000,
+  "TTYD_PM64_ROM": "{pm64rom}"
+ },
+ "settings": {
+  "pm64_partners": 1
+ },
+ "input": [
+  "wait 120",
+  "press_until_control a 3000",
+  "fullrun 40000",
+  "wait 60",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "\\[open\\] file's rules: .*finds 80, designs 0",
+  "\\[fullrun\\] check \\d+ Hooktail's Castle Entrance: Power Bounce \\(.*expected .*\\(0x1F1\\).*: PASS",
+  "\\[fullrun\\] check \\d+ Rogueport Sewers Petal Meadows Pipe: Shine Sprite \\(.*expected .*\\(0x1F2\\).*: PASS",
+  "\\[fullrun\\] check \\d+ Petalburg Westside Shop: Fire Flower \\(.*expected .*\\(0x1F5\\).*: PASS",
+  "\\[fullrun\\] walk over: 3 checks, 3 pass, 0 fail, 0 given",
+  "\\[shop\\] the seed's item \\d+ bought: GSWF 6218",
+  "^\\[input\\] end",
+  "TTYD_PM64_ROM: linked",
+  "\\[randopool\\] found item 0x1F1: .* joins the party!",
+  "\\[randopool\\] found item 0x1F2: .* joins the party!",
+  "\\[randopool\\] found item 0x1F5: .* joins the party!"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 600
+}

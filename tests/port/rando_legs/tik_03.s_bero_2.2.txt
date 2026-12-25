@@ -1,0 +1,4 @@
+# from the story chain's 39b_blimp_ticket (tools/port/rando_legs.py)
+#at -13 -50 -56
+walk_to -100 -50 300
+walk_to s_bero_1 1200

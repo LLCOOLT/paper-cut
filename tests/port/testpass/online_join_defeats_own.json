@@ -1,0 +1,59 @@
+{
+ "desc": "a guest who had beaten a room's enemy in their own game joins a host standing in the same room: the host's enemy is still there (before: joining took it out of the host's world, unbeaten)",
+ "groups": [
+  "online",
+  "together"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_MAP": "tik_01",
+  "TTYD_STORY": "21",
+  "TTYD_GSWF": "235",
+  "TTYD_EXIT_FRAMES": 3400
+ },
+ "online": {
+  "pace": 60,
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 2600"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_SYNC_SEAT_YES": "1"
+    },
+    "log_must": [
+     "co-op: player 2 plays seat 2"
+    ],
+    "log_must_not": [
+     "defeated here too",
+     "tik_01's defeats"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait 2600"
+    ],
+    "env": {
+     "TTYD_SYNC_AT": 1400,
+     "TTYD_SYNC_CORRUPT": "npc_dead:enemy@1000"
+    },
+    "log_must": [
+     "defeated here, unsaid",
+     "tik_01 entered again as the host's file has it"
+    ]
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false
+  }
+ },
+ "timeout": 360
+}

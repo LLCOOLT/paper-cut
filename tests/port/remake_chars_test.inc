@@ -14,7 +14,7 @@ static void test_chars() {
     near("sil colour G (sRGB 30)", c[1], 0.0129830, 2e-6);
     near("sil colour B (sRGB 20)", c[2], 0.0069954, 2e-6);
     near("sil k = 1 - 0.98^6", rchm::silK(), 0.1141576, 2e-6);
-    // fully behind a wall (V 0, target 1), from E 0 after EnableSilhouette: E_n = 1 - (1 - k)^n
+    // fully behind a wall (V 0, target 1), from E 0 after #ha6f0ee490bd48400: E_n = 1 - (1 - k)^n
     rchm::SilState s;
     s.E = 0.0f;
     const int at[4] = {1, 5, 10, 30};
@@ -53,7 +53,7 @@ static void test_chars() {
     yes("sil over paper unchanged", pp.x == 0.5f && pp.y == 0.4f && pp.z == 0.3f && rchm::silE76(15) == 0.0f);
     yes("sil row 0 tinted", rchm::silE76(0) == 1.0f);
     near("sil V none counted", rchm::silVisibility(0, 0), 0.0, 0.0);
-    // FixPlayerSilhouette(false) from 3: two more frozen calcs
+    // #hcc81224c39e13323(false) from 3: two more frozen calcs
     rchm::SilState f;
     f.E = 0.3f;
     f.fix = 2;

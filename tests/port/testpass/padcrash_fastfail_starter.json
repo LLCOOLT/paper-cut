@@ -1,0 +1,41 @@
+{
+ "desc": "A crash no handler in the game sees (a fast fail, 0xC0000409: a security check or a library ending the game at once; TTYD_CRASH_TEST=<frames>:fastfail), started as a player starts it, through Paper Cut.exe: the game writes nothing, Paper Cut.exe sees it end with that status and no report of the game's own and writes crash_report.txt in its place from what the game kept with it (its version, build, where it was, its last log lines). A 0.7.0 player's game closed this way and the next report held a 0.5.0 crash from weeks before; padcrash_fastfail_next is the next start. Alone: under Paper Cut.exe the game's console is a no-size window that other rows' window guards would take for theirs.",
+ "groups": [
+  "platform",
+  "recovery",
+  "padcrash"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "starter": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_EXIT_FRAMES": 4000,
+  "TTYD_CRASH_TEST": "900:fastfail"
+ },
+ "log_must": [
+  "\\[crash\\] Paper Cut.exe keeps this run's crash details too",
+  "\\[crash test\\] fastfail after 900 frames"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash: exception"
+ ],
+ "file_must": {
+  "user/crash_report.txt": [
+   "^Paper Cut: ",
+   "^Paper Cut crash report",
+   "^version: US \\(G8ME01\\), built ",
+   "^written by: Paper Cut.exe",
+   "^\\*\\*\\* crash: the game ended with status 0xc0000409, a fast fail",
+   "^last log lines:"
+  ]
+ },
+ "allow_failures": [
+  "crash"
+ ],
+ "exit": "any",
+ "timeout": 180,
+ "alone": true
+}

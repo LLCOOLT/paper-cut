@@ -73,9 +73,9 @@ _ = None
 FITS = {
     #                      Mario              Luigi              Peach                    Bowser
     "Koopa shell":         [(0, 1, 0, 0, 0), (0, 1, 0, 0, 0), (0, 1.0, 0.0, 0.25, 0.2), (1, 1, 0, 0, 0)],
-    "Paratroopa wings":    [(0, 1, 0, 0, 0), (0, 1, 0, 0, 0), (0, 1.0, 0.0, 0.0, 0.2), (0, 0.6, 0.0, 0.1, 0.4)],
+    "Paratroopa wings":    [(0, 0.85, 0, 0.2, 0), (0, 0.85, 0, 0.2, 0), (0, 0.95, 0.0, 0.12, 0.2), (0, 1.5, 0.0, 0.25, 0.4)],
     "Spiky Goomba helmet": [(0, 1, 0, 0, 0), (0, 1, 0, 0, 0), (0, 1.0, 0.0, 0.15, 0.2), (0, 1.0, 0, 0, 0.6)],
-    "Paragoomba wings":    [(0, 1, 0, 0, 0), (0, 1, 0, 0, 0), (0, 0.85, 0.0, 0.0, 0.2), (0, 0.6, 0.0, 0.1, 0.4)],
+    "Paragoomba wings":    [(0, 1, 0, 0.17, 0), (0, 1, 0, 0.17, 0), (0, 1.05, 0.0, 0.12, 0.2), (0, 1.7, 0.0, 0.3, 0.4)],
     "Boo sheet":           [(0, 1, 0, 0, 0), (0, 1, 0, 0, 0), (0, 1.0, 0.0, 0.0, 0.2), (0, 1.0, 0, 0, 0.4)],
     "X-Naut hood":         [(0, 1, 0, 0, 0), (0, 1, 0, 0, 0), (0, 0.85, 0.0, 0.3, 0.2), (0, 1.0, 0, 0, 0.6)],
     "Bob-omb key":         [(0, 1, 0, 0, 0), (0, 1, 0, 0, 0), (0, 1.0, 0.0, 0.2, 0.2), (0, 0.7, 0.0, 0.0, 0.4)],
@@ -83,6 +83,23 @@ FITS = {
     "Spiny shell":         [(0, 1, 0, 0, 0), (0, 1, 0, 0, 0), (0, 1.0, 0.0, 0.25, 0.2), (1, 1, 0, 0, 0)],
 }
 PICKS = ("Mario", "Luigi", "Peach", "Bowser")
+
+# The same from behind, on the wearers' back-facing models (a_mario_r, c_peach_r, c_koopa_r; Luigi's away poses are
+# his front ones on the disc, so his are never used): x and y the whole offset from the slot's middle, in sizes of
+# the slot (x toward his back's side: their back views are three-quarter ones, facing -x), and size the picture's
+# own scale: a card of costume_back.py at the size it was made (Mario's), or the costume's size of kCostumes.
+BACK_FITS = {
+    #                      Mario                      Luigi              Peach                    Bowser
+    "Koopa shell":         [(0, 1.0, 0.17, 0.08, 0), (0, 1, 0, 0, 0), (0, 1.0, 0.0, 0.30, 0), (1, 1, 0, 0, 0)],
+    "Paratroopa wings":    [(0, 0.85, 0.36, 0.47, 0), (0, 1, 0, 0, 0), (0, 0.95, 0.0, 0.40, 0), (0, 1.5, 0.05, 0.17, 0)],
+    "Spiky Goomba helmet": [(0, 0.9, 0.05, 0.35, 0), (0, 1, 0, 0, 0), (0, 0.98, 0.0, 0.50, 0), (0, 1.0, 0.03, 0.35, 0)],
+    "Paragoomba wings":    [(0, 1.0, 0.34, 0.36, 0), (0, 1, 0, 0, 0), (0, 1.05, 0.0, 0.36, 0), (0, 1.7, 0.05, 0.17, 0)],
+    "Boo sheet":           [(0, 0.9, 0.04, 0.19, 0), (0, 1, 0, 0, 0), (0, 1.07, 0.0, 0.19, 0), (0, 1.84, 0, 0.27, 0)],
+    "X-Naut hood":         [(0, 0.9, 0.02, 0.0, 0), (0, 1, 0, 0, 0), (0, 0.87, 0.0, 0.3, 0), (0, 0.93, 0.03, 0, 0)],
+    "Bob-omb key":         [(0, 1.0, 0.17, 0.10, 0), (0, 1, 0, 0, 0), (0, 1.0, 0.0, 0.32, 0), (0, 1.5, 0.04, 0.1, 0)],
+    "Buzzy Beetle shell":  [(0, 1.0, 0.17, 0.08, 0), (0, 1, 0, 0, 0), (0, 1.0, 0.0, 0.30, 0), (1, 1, 0, 0, 0)],
+    "Spiny shell":         [(0, 1.0, 0.17, 0.12, 0), (0, 1, 0, 0, 0), (0, 1.0, 0.0, 0.32, 0), (1, 1, 0, 0, 0)],
+}
 
 USABLE = 0.5    # a group's matrix is usable while its picture-plane scale stays at least this
 FRAMES = 4      # frames looked at per animation for that
@@ -256,6 +273,11 @@ def generate(disc):
     for c in COSTUMES:
         cells = ["{%d, %s, %s, %s, %s}" % (h, _f(sz), _f(x), _f(y), _f(dz)) for h, sz, x, y, dz in FITS[c]]
         lines.append("    {" + ", ".join(cells) + "}, /* " + c + " */")
+    lines += ["};", "", "/* the same from behind: x and y from the slot's middle, size the picture's */",
+              "static const struct Fit kBackFits[COSTUMES][PORT_PLAY_AS_COUNT] = {"]
+    for c in COSTUMES:
+        cells = ["{%d, %s, %s, %s, %s}" % (h, _f(sz), _f(x), _f(y), _f(dz)) for h, sz, x, y, dz in BACK_FITS[c]]
+        lines.append("    {" + ", ".join(cells) + "}, /* " + c + " */")
     lines += ["};", ""]
     return "\n".join(lines), rows
 
@@ -267,7 +289,7 @@ def main(argv):
     ap.add_argument("--report", action="store_true")
     a = ap.parse_args(argv)
     for c in COSTUMES:
-        if len(FITS[c]) != len(PICKS):
+        if len(FITS[c]) != len(PICKS) or len(BACK_FITS[c]) != len(PICKS):
             raise SystemExit("gen_costume_fit: %s has %d fits, not %d" % (c, len(FITS[c]), len(PICKS)))
     text, rows = generate(a.disc or _default_disc_dir())
     if a.report:

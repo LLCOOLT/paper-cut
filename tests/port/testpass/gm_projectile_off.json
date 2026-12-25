@@ -1,5 +1,5 @@
 {
- "desc": "Gameplay matrix, off: Remake > Field projectiles hurt turned off from its row in the Start menu ($TTYD_PAUSE_ROW puts the cursor there), the menu closed; then a Dull Bones' thrown bone: 1 HP and a blink instead of a battle (a Dull Bones' bone touching Mario: 1 HP and a blink (on), a battle (off). Mario waits between two of them, in throwing range: walked into one, its body started the fight and no bone was thrown (fin35)) (0.6.0: the change has no row of its own; its category's switch, Remake rules > Custom > Field, sets it)",
+ "desc": "Gameplay matrix, off: Remake > Field projectiles hurt turned off from its row in the Start menu ($TTYD_PAUSE_ROW puts the cursor there), the menu closed; then a Dry Bones' thrown bone: 1 HP and a blink instead of a battle (a Dry Bones' bone touching Mario: 1 HP and a blink (on), a battle (off). Mario put on the Palace of Shadow's middle ledge, 92 from the one there, in its sight with the rest of the Field changes on too (the shorter notice range: x1.54). (Hooktail Castle's Dull Bones of gon_04 throw nothing, their honenoko2 events only lie down and walk: the row never had a bone, int071_g)) (0.6.0: the change has no row of its own; its category's switch, Remake rules > Custom > Field, sets it)",
  "groups": [
   "gameplay_matrix",
   "gm_off"
@@ -9,8 +9,8 @@
  ],
  "new": true,
  "env": {
-  "TTYD_MAP": "gon_04",
-  "TTYD_STORY": "30",
+  "TTYD_MAP": "las_02",
+  "TTYD_STORY": "390",
   "TTYD_AUTO_TEXT": "1",
   "TTYD_RULE_TRACE": "1",
   "TTYD_EXIT_FRAMES": 60000,
@@ -31,6 +31,7 @@
   "remake_plane_steady": 1,
   "remake_yoshi": 1,
   "rules_spider_strike": 1,
+  "remake_spring_ceiling": 1,
   "coin_cap": 0
  },
  "input": [
@@ -57,9 +58,10 @@
   "back",
   "wait 90",
   "where",
-  "walk_to -90 0 300",
-  "until still 1600",
+  "goto 140 210 -19",
   "wait 20",
+  "where",
+  "wait 400",
   "shot 03_field",
   "wait 300",
   "shot clip_end",
@@ -82,7 +84,7 @@
   "frames": 7200,
   "window": "640x480",
   "feature": "Field projectiles hurt (off)",
-  "shows": "Start menu > Settings > Remake > Field projectiles hurt turned off -> a Dull Bones' thrown bone: 1 HP and a blink instead of a battle"
+  "shows": "Start menu > Settings > Remake > Field projectiles hurt turned off -> a Dry Bones' thrown bone: 1 HP and a blink instead of a battle"
  },
  "log_must_not": [
   "(?s)\\[shot\\] wrote [^\\n]*__02_set\\.png$.*^\\[rule\\] remake_projectile_hurt on: "

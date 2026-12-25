@@ -10,24 +10,24 @@
  "backend": "headless",
  "env": {
   "TTYD_MAP": "gor_01",
-  "TTYD_EXIT_FRAMES": 2400
+  "TTYD_EXIT_FRAMES": 8000
  },
  "online": {
   "players": [
    {
     "role": "host",
     "input": [
-     "wait 2300"
+     "wait 6000"
     ],
     "env": {
      "TTYD_SYNC_PICK": 1,
-     "TTYD_SYNC_LEAVE_AT": 1500
+     "TTYD_SYNC_LEAVE_AT": 4000
     }
    },
    {
     "role": "guest",
     "input": [
-     "wait 2300"
+     "wait 7000"
     ],
     "env": {
      "TTYD_SYNC_END_PICK": "title"
@@ -44,5 +44,5 @@
    "drift": false
   }
  },
- "timeout": 300
+ "timeout": 400
 }

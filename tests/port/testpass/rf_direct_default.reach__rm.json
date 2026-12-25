@@ -14,7 +14,8 @@
   "TTYD_EXIT_FRAMES": 2700,
   "TTYD_SYNC_STUN": "none",
   "TTYD_LABS": "all",
-  "TTYD_SHOT_FINAL": "1"
+  "TTYD_SHOT_FINAL": "1",
+  "TTYD_SET_lab_online_own": "1"
  },
  "online": {
   "players": [

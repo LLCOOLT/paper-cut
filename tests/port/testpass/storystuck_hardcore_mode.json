@@ -1,0 +1,49 @@
+{
+ "desc": "A hardcore file (its mark set by the row) loses a roguelike run: the run's Game Over is the mode's own, and the file isn't marked fallen",
+ "groups": [
+  "rows071",
+  "storystuck"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 40000,
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_ACHIEVEMENT_FILE": "1",
+  "TTYD_ROGUE_TEST": "77,5,3,1",
+  "TTYD_ROGUE_PICK": "30",
+  "TTYD_ROGUE_EXIT": "300",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_GSW": "2040:197,2041:3,2042:1",
+  "TTYD_RESULTS_PICK": "leave"
+ },
+ "settings": {
+  "background_input": 1,
+  "achievements": 1,
+  "skip_scenes": 1,
+  "skip_any_scene": 1,
+  "battle_speed": 2,
+  "difficulty": 3,
+  "difficulty_enemy_hp": 300,
+  "difficulty_enemy_attack": 300,
+  "challenge_guard": 1,
+  "gameover_retry": 1
+ },
+ "log_must": [
+  "\\[rogue\\] run over: lost on floor 1",
+  "^\\[remix\\] hardcore file 769: a mode's Game Over"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "Assertion",
+  "\\[flows\\] FAIL",
+  "\\[input\\] FAIL",
+  "\\[mapchange\\] no map",
+  "\\[remix\\] hardcore file 769 fell"
+ ],
+ "timeout": 600
+}

@@ -1,0 +1,39 @@
+{
+ "desc": "The daily seed's own choices: a new file with a day's seed (2026-11-08's) and every other choice the day's, but Badges off (changed after Play today's seed, by hand or by a preset): begun as an open-world file, and marked as not the day's (GSW 1997's 0x20), so it keeps no daily clock and sends no time",
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "timeout": 600,
+ "groups": [
+  "rando",
+  "bugs"
+ ],
+ "user_files": [
+  "tests/port/testpass/modes/daily_other_choices/randomizer.json"
+ ],
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 30000,
+  "TTYD_MAP": "gor_00",
+  "TTYD_STORY": "21",
+  "TTYD_PARTY": "1"
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control a 3000",
+  "where gsw 1997",
+  "end"
+ ],
+ "log_must": [
+  "file stamped: seed 'DAILY-20261108', pools 10, goal 3, logic 3",
+  "DAILY-20261108: badges isn't as the day has it",
+  "where gsw \\S+ \\(1997\\) = 32$",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ]
+}

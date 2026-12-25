@@ -1,0 +1,10 @@
+# from the story chain's 77_station (tools/port/rando_legs.py)
+#at -210 60 0
+walk_to 236 -60 900
+walk_to 236 -80 60
+stick 0 127 3
+wait 10
+press a
+wait 30
+press_until_control a 3000
+walk_to s_bero 1500

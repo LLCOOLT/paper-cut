@@ -1,0 +1,59 @@
+{
+ "desc": "Day and night in Hooktail Castle's bench hall (gon_06, the playtester's room): its two windows and their shafts of light follow the hour",
+ "groups": [
+  "daynight",
+  "looks"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "env": {
+  "TTYD_MAP": "gon_06",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 30000,
+  "TTYD_AUTO_BATTLE": "1"
+ },
+ "settings": {
+  "daynight": 1,
+  "widescreen": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "background_input": 1,
+  "skip_any_scene": 1
+ },
+ "input": [
+  "press_until_control b 3000",
+  "wait 60",
+  "setting daynight_test_hour 49",
+  "wait 60",
+  "walk_to -350 0 900 run",
+  "wait 90",
+  "press_until_control b 3000",
+  "wait 90",
+  "shot noon",
+  "setting daynight_test_hour 89",
+  "wait 150",
+  "shot night",
+  "end"
+ ],
+ "expect_shots": [
+  "noon",
+  "night"
+ ],
+ "log_must": [
+  "^\\[daynight\\] \\d+ shafts of light in gon_06 follow the hour$",
+  "^\\[daynight\\] 22:00 in gon_06: indoors, the time of day in its windows$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "(?i)validation error",
+  "(?i)device lost",
+  "(?i)WGSL",
+  "(?i)shader.*(error|failed)",
+  "daynight: day and night isn't supported",
+  "\\*\\*\\* crash"
+ ],
+ "timeout": 900,
+ "new": true
+}

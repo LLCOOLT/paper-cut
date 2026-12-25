@@ -1,0 +1,54 @@
+{
+ "desc": "The randomizer's more finds: Crystal Stars in a chest (Hooktail's Castle), a block (the sewers) and on a shop's shelf (Petalburg, sold once), each taken the game's way and come into the file",
+ "groups": [
+  "rando",
+  "release"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "21",
+  "TTYD_PARTY": "1",
+  "TTYD_OPEN_SEED": "RANDOPOOL1",
+  "TTYD_OPEN_RULES": "0,0,0,0,17,0",
+  "TTYD_OPEN_PLACE": "1502=77772055,5531=77772044,6218=77772160",
+  "TTYD_FULLRUN_ONLY": "78780193,78780133,78780173",
+  "TTYD_GOD": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_AUTO_BATTLE_RUN": "1",
+  "TTYD_EXIT_FRAMES": 60000
+ },
+ "input": [
+  "wait 120",
+  "press_until_control a 3000",
+  "fullrun 40000",
+  "wait 60",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "\\[open\\] file's rules: .*finds 17, designs 0",
+  "\\[fullrun\\] check \\d+ Hooktail's Castle Entrance: Power Bounce \\(.*expected .*.*: PASS",
+  "\\[fullrun\\] check \\d+ Rogueport Sewers Petal Meadows Pipe: Shine Sprite \\(.*expected .*.*: PASS",
+  "\\[fullrun\\] check \\d+ Petalburg Westside Shop: Fire Flower \\(.*expected .*.*: PASS",
+  "\\[fullrun\\] walk over: 3 checks, 3 pass, 0 fail, 0 given",
+  "\\[shop\\] the seed's item \\d+ bought: GSWF 6218",
+  "^\\[input\\] end",
+  "\\[randopool\\] Crystal Star 1 found: ",
+  "\\[randopool\\] Crystal Star 2 found: ",
+  "\\[randopool\\] Crystal Star 5 found: ",
+  "\\[randopool\\] Crystal Star \\d found: 1 held, Star Power 100",
+  "\\[randopool\\] Crystal Star \\d found: 2 held, Star Power 200",
+  "\\[randopool\\] Crystal Star \\d found: 3 held, Star Power 300"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 600
+}

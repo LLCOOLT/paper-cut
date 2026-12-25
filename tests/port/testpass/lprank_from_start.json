@@ -1,0 +1,43 @@
+{
+ "desc": "Luigi's partners 'from the start' (luigi_met_all) on a file at story 281 (chapter 5's end): all six join at once and each has the rank that story gives (Super: Blooey, Jerry, Torque, Patty; Hayzee and Screamy Normal), quietly with the one short notice",
+ "groups": [
+  "luigi_partners",
+  "lprank"
+ ],
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": 281,
+  "TTYD_PARTY": "1,2,3,4,5,6,7",
+  "TTYD_EXIT_FRAMES": 2500,
+  "TTYD_PM64_LOG": 1
+ },
+ "settings": {
+  "pm64_partners": 0,
+  "luigi_partners": 1,
+  "luigi_met_all": 1,
+  "background_input": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "wait 60",
+  "end"
+ ],
+ "log_must": [
+  "^\\[luigi\\] Blooey joined \\(start\\)$",
+  "^\\[luigi\\] rank: Jerry is now Super rank \\(story 281, caught up\\)$",
+  "^\\[luigi\\] ranks: .*Blooey 1 Jerry 1 Torque 1 Hayzee 0 Screamy 0 Patty 1$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[story\\] STUCK",
+  "rank: told:"
+ ],
+ "timeout": 300,
+ "versions": [
+  "us"
+ ],
+ "new": true
+}

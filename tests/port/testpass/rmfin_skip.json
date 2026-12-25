@@ -1,0 +1,44 @@
+{
+ "desc": "The voices skipped in each room: every room still takes its own set and the scenes go on to the last battle's room",
+ "groups": [
+  "rmfin"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_MAP": "gor_01,minnnanokoe",
+  "TTYD_STORY": "400",
+  "TTYD_EXIT_FRAMES": 40000,
+  "TTYD_SHOT_FINAL": "1",
+  "TTYD_WINDOW_SIZE": "1280x720",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_MODELS": "1",
+  "TTYD_REMAKE_MAPS": "1"
+ },
+ "settings": {
+  "skip_any_scene": 1,
+  "background_input": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1
+ },
+ "input": [
+  "wait 60",
+  "press_until_control b 9000",
+  "where",
+  "end"
+ ],
+ "expect_shots": [],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[remake3d\\] light nok_01: the finale's voices on set nok_01_\\w+[^2\\W]: "
+ ],
+ "log_must_not": [
+  "OSPanic"
+ ],
+ "timeout": 900,
+ "new": true
+}

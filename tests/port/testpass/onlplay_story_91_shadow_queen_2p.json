@@ -1,0 +1,152 @@
+{
+ "desc": "Playing together with 2 players through the Shadow Queen (91_shadow_queen), every battle fought for real (no god mode, so it can be lost): the guests choose their own units' commands in the menus, time their own action commands and guards and use the shared bag; in the field each does its own part (block); every room, scene and battle followed, and at the end every game holds the host's world",
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 120000,
+  "TTYD_SYNC_BATTLE_LOG": 1,
+  "TTYD_LABS": "none",
+  "TTYD_SYNC_DIRECT": "off",
+  "TTYD_LOAD_SAVE": "{out}/user/start.gci",
+  "TTYD_STORY_WATCH": "120",
+  "TTYD_PAD_UNPLUG": "2@0,3@0,4@0",
+  "TTYD_ONLINE_FOLLOW": 1,
+  "TTYD_HANDS": "1",
+  "TTYD_P1_PRESS": "a@ac,left+full@acstart..zone",
+  "TTYD_AUTO_BATTLE_TURNS": "120",
+  "TTYD_AUTO_BATTLE_FRAMES": "7200",
+  "TTYD_HANDS_GUARD": "1",
+  "TTYD_HANDS_GUARD_PCT": "100",
+  "TTYD_HANDS_HEAL": "50",
+  "TTYD_AUTO_CHOICE": "pc_cj_rows:1",
+  "TTYD_AUTO_BATTLE_ITEMS": 1
+ },
+ "timeout": 2700,
+ "online": {
+  "players": [
+   {
+    "role": "host",
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_SET_playable_luigi": 0
+    },
+    "input": [
+     "wait_seq 2 3000",
+     "press_until_control a 3000",
+     "wait_peer coop1 12000",
+     "wait 120",
+     "press_until_control a 3000",
+     "where",
+     "walk_to e_bero 3000",
+     "press_until_control a 3000",
+     "wait_peer acts:1 20000",
+     "press_until_control a 6000",
+     "wait 60",
+     "where",
+     "walk_to e_bero 6000",
+     "where",
+     "press_until_map a gor_11 80000",
+     "where",
+     "save",
+     "wait_peer here1 60000",
+     "wait 300",
+     "wait_seq 2 30000",
+     "wait 300",
+     "online last_pause",
+     "online hold_pause on",
+     "wait 400",
+     "wait_peer world",
+     "wait 240",
+     "wait_peer here1 60000",
+     "wait 1200",
+     "online hold_pause off",
+     "wait 120",
+     "wait_peer here1 60000",
+     "wait_peer !last_seen 60000",
+     "wait 600",
+     "end"
+    ],
+    "log_must": [
+     "^\\[input\\] save: slot \\d+, map 'gor_11'.*, story 402\\b",
+     "^\\[story\\] test hooks: hands",
+     "player 2's menu shown here closed \\(chosen"
+    ],
+    "allow_failures": [
+     "input",
+     "stuck"
+    ],
+    "log_must_not": [
+     "\\*\\*\\* crash",
+     "OSPanic"
+    ]
+   },
+   {
+    "role": "guest",
+    "env": {
+     "TTYD_SYNC_END_PICK": "own",
+     "TTYD_SET_playable_luigi": 0
+    },
+    "input": [
+     "wait_seq 2 4000",
+     "wait_peer here 12000",
+     "wait_peer map=las_30 60000",
+     "wait_peer room 6000",
+     "wait 240",
+     "wait_peer act:block 12000",
+     "wait 120",
+     "wait_peer map=gor_11 80000",
+     "wait_peer paused_last 60000",
+     "wait 120",
+     "wait_peer world",
+     "wait_peer !paused 60000",
+     "wait_peer host 60000",
+     "wait_peer !paused 60000",
+     "wait 300",
+     "end"
+    ],
+    "allow_failures": [
+     "input",
+     "stuck"
+    ],
+    "log_must": [
+     "^\\[story\\] test hooks: hands",
+     "^\\[hands\\] ring \\(the partner\\): .*: A$"
+    ],
+    "log_must_not": [
+     "\\*\\*\\* crash",
+     "OSPanic",
+     "^\\[hands\\] .*the computer enters it"
+    ]
+   }
+  ],
+  "link": "local",
+  "check": {
+   "linked": true,
+   "drift": true,
+   "names": true,
+   "progress": false,
+   "same_where": false,
+   "battle_ended": false,
+   "follow": true,
+   "same_world": true
+  },
+  "seed": 608401799,
+  "pace": 240
+ },
+ "user_gen": [
+  {
+   "script": "tools/port/full_run_card.py",
+   "args": [
+    "91_shadow_queen",
+    "--hands"
+   ],
+   "dest": "start.gci"
+  }
+ ],
+ "groups": [
+  "online_play"
+ ]
+}

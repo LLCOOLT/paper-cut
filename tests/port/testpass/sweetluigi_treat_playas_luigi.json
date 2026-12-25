@@ -1,0 +1,70 @@
+{
+ "desc": "Sweet Treat with Play as Luigi: the heads are Luigi's own face (made from the disc), never Mario's; the shots are the heads falling and the heal after",
+ "groups": [
+  "brothers"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_MAP": "hei_00",
+  "TTYD_STORY": "25",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_FOE_HP": "99",
+  "TTYD_EXIT_FRAMES": 7000,
+  "TTYD_AUTO_BATTLE_ITEMS": "-1",
+  "TTYD_VERSUS_CPU_SAC": "0",
+  "TTYD_SET_playable_luigi": "1"
+ },
+ "input": [
+  "wait 120",
+  "stars 1",
+  "maxsp 800",
+  "sp 800",
+  "hp 3",
+  "wait 30",
+  "battle 4",
+  "wait_seq 4 1200",
+  "wait 450",
+  "wait 70",
+  "shot heads_00",
+  "wait 70",
+  "shot heads_01",
+  "wait 70",
+  "shot heads_02",
+  "wait 70",
+  "shot heads_03",
+  "wait 70",
+  "shot heads_04",
+  "wait 70",
+  "shot heads_05",
+  "wait 70",
+  "shot heads_06",
+  "wait 70",
+  "shot heads_07",
+  "until battle menu 4800",
+  "wait 20",
+  "shot after",
+  "end"
+ ],
+ "expect_shots": [
+  "heads_00",
+  "heads_01",
+  "heads_02",
+  "heads_03",
+  "heads_04",
+  "heads_05",
+  "heads_06",
+  "heads_07",
+  "after"
+ ],
+ "log_must": [
+  "^\\[sweet treat\\] Sweet Treat: the heads are Luigi's face \\(pick 1\\)",
+  "^\\[input\\] end"
+ ],
+ "timeout": 300
+}

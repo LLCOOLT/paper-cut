@@ -71,11 +71,19 @@
      "where: map 'gor_01'"
     ],
     "log_must_not": [
-     "(?s)(?:\\[spm\\] Pixl names:.*?){4}",
-     "(?s)(?:\\[spm\\] Pixl \\S+: its icon \\(the lists' picture\\).*?){27}",
      "\\(again: \\d+ more times in the last second\\)",
      "\\[anim\\] pool full",
      "\\*\\*\\* crash"
+    ],
+    "log_count": [
+     {
+      "rx": "\\[spm\\] Pixl names:",
+      "max": 3
+     },
+     {
+      "rx": "\\[spm\\] Pixl \\S+: its icon \\(the lists' picture\\)",
+      "max": 26
+     }
     ]
    }
   ],

@@ -1,0 +1,248 @@
+{
+ "desc": "Online, the host plays Bowser (shell blue) and stands with no input until Mario's yawn and nap (his event model e_mario, after 50 s): the guest's screen still draws Bowser, as the host's does. Then the guest's connection drops for a moment while the host changes the shell to purple: back again, the guest sees Bowser, purple. It drew Mario from the nap on",
+ "groups": [
+  "online",
+  "colour_sync"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "tik_01",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_GOD": 1,
+  "TTYD_EXIT_FRAMES": 30000
+ },
+ "online": {
+  "link": "relay",
+  "players": [
+   {
+    "role": "host",
+    "backend": "offscreen",
+    "env": {
+     "TTYD_SYNC_PICK": 1
+    },
+    "settings": {
+     "cosmetic_cap": 4,
+     "cosmetic_luigi_cap": 9,
+     "cosmetic_peach_dress": 6,
+     "cosmetic_bowser_shell": 6,
+     "playable_luigi": 3,
+     "achievements": 0
+    },
+    "input": [
+     "wait_peer coop 6000",
+     "wait_peer look=2,1 9000",
+     "wait 100",
+     "stick -127 0 40",
+     "wait 200",
+     "setting cosmetic_bobbery_body 1",
+     "wait 30",
+     "wait_peer look=2,2 9000",
+     "wait 150",
+     "shot stand",
+     "setting cosmetic_bobbery_body 2",
+     "wait 30",
+     "wait_peer look=2,3 9000",
+     "wait 3600",
+     "setting cosmetic_bobbery_body 3",
+     "wait 30",
+     "wait_peer look=2,4 9000",
+     "wait 150",
+     "shot nap",
+     "setting cosmetic_bobbery_fuse 5",
+     "wait 30",
+     "wait_peer look=2,5 9000",
+     "wait 60",
+     "setting cosmetic_mowz_mask 3",
+     "wait_peer !here 9000",
+     "setting cosmetic_bowser_shell 4",
+     "wait 30",
+     "wait_peer here 20000",
+     "wait 400",
+     "shot back",
+     "wait 2500",
+     "wait 60"
+    ]
+   },
+   {
+    "role": "guest",
+    "backend": "offscreen",
+    "settings": {
+     "cosmetic_cap": 2,
+     "cosmetic_bowser_shell": 9,
+     "playable_luigi": 1,
+     "achievements": 0
+    },
+    "input": [
+     "wait_peer here 6000",
+     "wait_peer look=1,1 9000",
+     "wait 100",
+     "stick 127 0 40",
+     "wait 200",
+     "setting cosmetic_bobbery_body 1",
+     "wait 30",
+     "wait_peer look=1,2 9000",
+     "wait 150",
+     "shot stand",
+     "setting cosmetic_bobbery_body 2",
+     "wait 30",
+     "wait_peer look=1,3 9000",
+     "wait 3600",
+     "setting cosmetic_bobbery_body 3",
+     "wait 30",
+     "wait_peer look=1,4 9000",
+     "wait 150",
+     "shot nap",
+     "setting cosmetic_bobbery_fuse 5",
+     "wait 30",
+     "wait_peer look=1,5 9000",
+     "wait_peer !here 9000",
+     "wait_peer here 20000",
+     "wait 400",
+     "shot back",
+     "wait 60",
+     "wait 60"
+    ],
+    "hue_check": {
+     "stand": [
+      {
+       "what": "Bowser's shell blue (the host's)",
+       "box": [
+        0.0625,
+        0.4792,
+        0.4688,
+        0.7917
+       ],
+       "hue": [
+        215,
+        245
+       ],
+       "min": 0.0125
+      },
+      {
+       "what": "Bowser's hide and hair orange",
+       "box": [
+        0.0625,
+        0.4792,
+        0.4688,
+        0.7917
+       ],
+       "hue": [
+        8,
+        40
+       ],
+       "min": 0.0591
+      }
+     ],
+     "nap": [
+      {
+       "what": "Bowser's shell blue (the host's)",
+       "box": [
+        0.0625,
+        0.4792,
+        0.4688,
+        0.7917
+       ],
+       "hue": [
+        215,
+        245
+       ],
+       "min": 0.0124
+      },
+      {
+       "what": "Bowser's hide and hair orange",
+       "box": [
+        0.0625,
+        0.4792,
+        0.4688,
+        0.7917
+       ],
+       "hue": [
+        8,
+        40
+       ],
+       "min": 0.0584
+      },
+      {
+       "what": "his face by the HP",
+       "box": [
+        0.025,
+        0.1208,
+        0.0813,
+        0.2083
+       ],
+       "hue": [
+        8,
+        22
+       ],
+       "min": 0.0691
+      }
+     ],
+     "back": [
+      {
+       "what": "Bowser's shell purple (the host's)",
+       "box": [
+        0.0625,
+        0.4792,
+        0.4688,
+        0.7917
+       ],
+       "hue": [
+        262,
+        300
+       ],
+       "min": 0.0107
+      },
+      {
+       "what": "Bowser's hide and hair orange",
+       "box": [
+        0.0625,
+        0.4792,
+        0.4688,
+        0.7917
+       ],
+       "hue": [
+        8,
+        40
+       ],
+       "min": 0.0583
+      },
+      {
+       "what": "his face by the HP",
+       "box": [
+        0.025,
+        0.1208,
+        0.0813,
+        0.2083
+       ],
+       "hue": [
+        8,
+        22
+       ],
+       "min": 0.0691
+      }
+     ]
+    }
+   }
+  ],
+  "check": {
+   "progress": false
+  },
+  "relay_args": [
+   "--kill",
+   "guest:0",
+   "--forget",
+   "guest:0:4"
+  ],
+  "relay_go": {
+   "role": "host",
+   "log": "\\[input\\] setting cosmetic_mowz_mask = 3"
+  }
+ },
+ "timeout": 900
+}

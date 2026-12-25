@@ -35,9 +35,9 @@ def _mulv(m, x, y, z):
     return tuple(m[r][0] * x + m[r][1] * y + m[r][2] * z + m[r][3] for r in range(3))
 
 
-def draw_pose(pose, images, anim, frame, scale, img, ox, oy, w, h, ev=None, geo=None, pitch=0.0):
-    """the pose at `frame` into img (rows of RGBA lists), its origin (the feet) at ox, oy; `pitch`: the
-    camera looking down by that many degrees (the field camera does, so higher parts are nearer it)"""
+def pose_tris(pose, images, anim, frame, scale, ox, oy, ev=None, geo=None, pitch=0.0, root=None, only=None):
+    """the triangles of the pose at `frame` as _raster takes them: [(depth, group, corners, picture)], its origin
+    (the feet) at ox, oy. `root` (a 4x4) goes before every group's matrix; `only`: these groups' names alone."""
     cp, sp = math.cos(math.radians(pitch)), math.sin(math.radians(pitch))
     ev = ev or T.Evaluator(pose)
     geo = geo or T.Geometry(pose)
@@ -45,9 +45,9 @@ def draw_pose(pose, images, anim, frame, scale, img, ox, oy, w, h, ev=None, geo=
     mats = ev.world_matrices(node, vis)
     tris = []
     for gi, g in enumerate(pose.groups()):
-        if g.shape < 0 or mats[gi] is None:
+        if g.shape < 0 or mats[gi] is None or (only is not None and g.name not in only):
             continue
-        m = mats[gi]
+        m = mats[gi] if root is None else T._mul(root, mats[gi])
         for di, fan in geo.shape_polys(g.shape):
             dr = geo.draws[di]
             im = None
@@ -68,6 +68,17 @@ def draw_pose(pose, images, anim, frame, scale, img, ox, oy, w, h, ev=None, geo=
             for k in range(1, len(pts) - 1):
                 tri = (pts[0], pts[k], pts[k + 1])
                 tris.append((sum(p[2] for p in tri) / 3.0, gi, tri, im))
+    return tris
+
+
+def draw_pose(pose, images, anim, frame, scale, img, ox, oy, w, h, ev=None, geo=None, pitch=0.0):
+    """the pose at `frame` into img (rows of RGBA lists), its origin (the feet) at ox, oy; `pitch`: the
+    camera looking down by that many degrees (the field camera does, so higher parts are nearer it)"""
+    draw_tris(pose_tris(pose, images, anim, frame, scale, ox, oy, ev, geo, pitch), img, w, h, pitch)
+
+
+def draw_tris(tris, img, w, h, pitch=0.0):
+    """pose_tris' triangles into img, back to front"""
     tris.sort(key=lambda t: (t[0], t[1]))
     zbuf = {} if pitch else None  # (tilted: the parts' depth by the pixel, as the game's z-buffer has it)
     for _z, _g, tri, im in tris:

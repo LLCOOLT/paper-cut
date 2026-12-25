@@ -1,0 +1,3 @@
+# from the story chain's 52_tree_trunk (tools/port/rando_legs.py)
+#at 395 31 -450
+walk_to 100 -440 300

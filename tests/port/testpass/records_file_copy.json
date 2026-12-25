@@ -1,0 +1,111 @@
+{
+ "desc": "The file select's Copy, File 1 onto File 2: File 1 keeps its records and the copy starts with the same",
+ "groups": [
+  "records"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 30000,
+  "TTYD_LABS": "all",
+  "TTYD_SET_lab_scrapbook": "1"
+ },
+ "settings": {
+  "skip_intro": 1,
+  "achievements": 1,
+  "widescreen": 1
+ },
+ "user_gen": [
+  {
+   "script": "tools/port/full_run_card.py",
+   "args": [
+    "92_ending"
+   ],
+   "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+  },
+  {
+   "script": "tools/port/records_seed.py",
+   "args": [
+    "--name",
+    "A",
+    "--card-id",
+    "aa11bb22cc33",
+    "--owner",
+    "aa11bb22cc33"
+   ],
+   "dest": "seeded.txt"
+  }
+ ],
+ "user_kept": [
+  "Album",
+  "Scrapbook",
+  "Seals",
+  "Stats",
+  "Achievements",
+  "TattleCounts",
+  "ShopLedger",
+  "AreaMaps",
+  "Stickers",
+  "Recap",
+  "gameplus_us_file1.txt",
+  "journal_us_file1.txt",
+  "USA"
+ ],
+ "input": [
+  "wait_seq 1 4800",
+  "press_until_seq start 6 1200",
+  "wait 420",
+  "press down",
+  "wait 90",
+  "shot k0",
+  "press down",
+  "wait 90",
+  "shot k1",
+  "press right",
+  "wait 90",
+  "shot k2",
+  "press a",
+  "wait 90",
+  "shot k3",
+  "press a",
+  "wait 90",
+  "shot k4",
+  "press right",
+  "wait 90",
+  "shot k5",
+  "press a",
+  "wait 90",
+  "shot k6",
+  "wait 300",
+  "shot done",
+  "wait 200",
+  "end"
+ ],
+ "log_must": [
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\[input\\] FAIL",
+  "OSPanic",
+  "\\*\\*\\* crash"
+ ],
+ "timeout": 600,
+ "file_must": {
+  "user/Album/G8ME01/file2.txt": [
+   "^had 131$",
+   "^hint 45$"
+  ],
+  "user/Seals/G8ME01/file2.txt": [
+   "^boss 1 32$"
+  ],
+  "user/Scrapbook/G8ME01/file2/book.txt": [
+   "^pic 39 1 1 1 039_1_1.png$"
+  ]
+ },
+ "expect_shots": [
+  "done"
+ ]
+}

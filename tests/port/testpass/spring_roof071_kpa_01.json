@@ -1,0 +1,41 @@
+{
+ "desc": "f1317aa48 with the remake linked and Spring Jump ceilings on: Bowser's level (kpa_01) plays as before: it loads, runs and ends with no crash",
+ "groups": [
+  "remake_spring_ceiling",
+  "spring_roofs_071"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_MAP": "kpa_01",
+  "TTYD_STORY": "405",
+  "TTYD_JUMP_LOG": "1",
+  "TTYD_EXIT_FRAMES": 4000
+ },
+ "settings": {
+  "playable_luigi": 0,
+  "hold_spring": 1,
+  "remake_spring_ceiling": 1,
+  "remake_look": 0,
+  "remake_rooms": 0
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "wait 900",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "\\[input\\] where: map 'kpa_01'"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 300
+}

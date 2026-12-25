@@ -1,0 +1,55 @@
+{
+ "desc": "Remake rules > Spring Jump ceilings on, no remake linked: tik_06, whose own ceiling (250) stops the jump: the camera follows Mario up for the bump.",
+ "groups": [
+  "remake_spring_ceiling"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "tik_06",
+  "TTYD_STORY": "405",
+  "TTYD_JUMP_LOG": "1",
+  "TTYD_EXIT_FRAMES": 4000
+ },
+ "settings": {
+  "playable_luigi": 0,
+  "hold_spring": 1,
+  "remake_spring_ceiling": 1
+ },
+ "input": [
+  "press_until_control b 900",
+  "give 0x7",
+  "give 0x8",
+  "goto -150 60 0",
+  "until still 300",
+  "where",
+  "shot 01_floor",
+  "stick 0 0 100 a # held: the Spring Jump (Hold to Spring Jump), charged to the full",
+  "release",
+  "wait 30",
+  "where",
+  "shot 02_rise",
+  "wait 420",
+  "until still 600",
+  "where",
+  "shot 03_down",
+  "end"
+ ],
+ "expect_shots": [
+  "01_floor",
+  "02_rise",
+  "03_down"
+ ],
+ "log_must": [
+  "\\[jump\\] a Spring Jump from holding A",
+  "\\[spring ceiling\\] tik_06: the bump at y 21[0-3], the camera follows",
+  "\\[input\\] where: map 'tik_06', Mario at -?\\d+ 21[0-3] -?\\d+,",
+  "\\[input\\] where: map 'tik_06', Mario at -?\\d+ 0 -?\\d+,"
+ ],
+ "log_must_not": [
+  "\\[spring ceiling\\] .*(bonk at|out of reach|in reach)"
+ ],
+ "timeout": 300
+}

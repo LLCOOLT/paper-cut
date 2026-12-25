@@ -1,0 +1,4 @@
+# from the story chain's 78_fahr_outpost (tools/port/rando_legs.py)
+#at -448 130 -57
+hold down 30
+press_until_map a bom_00 3000

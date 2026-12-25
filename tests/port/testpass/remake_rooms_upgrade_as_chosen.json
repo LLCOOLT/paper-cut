@@ -1,0 +1,42 @@
+{
+ "desc": "A settings.txt from before 0.6.0's one Remake look switch (remake_models_on=1, the upgrade marks not set), a remake linked: the upgrade turns the characters' look on as before, and the Remake rooms stay as the player chose them, Off. Before, the split's step turned the rooms on unasked (0.6.0 had the rooms out and wrote them back Off; 0.7.0, with them in, kept them On): rooms the player never picked, the frame cost of GitHub #138's battles in them. The settings dump: remake_rooms 0",
+ "groups": [
+  "settings",
+  "remake"
+ ],
+ "versions": [
+  "us"
+ ],
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": 405,
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_LABS": null,
+  "TTYD_SETTINGS_DUMP": "{out}/dump.txt",
+  "TTYD_EXIT_FRAMES": 900
+ },
+ "settings": {
+  "remake_models_on": 1,
+  "remake_look_060": 0
+ },
+ "input": [
+  "wait 200",
+  "end"
+ ],
+ "timeout": 240,
+ "log_must": [
+  "^\\[remake look\\] from the settings before it: on$",
+  "^\\[remake look\\] from the settings before the one switch: characters and menus on, rooms as chosen$",
+  "^\\[remake look\\] from the two rows before the split: characters \\S.*, rooms off$",
+  "^\\[input\\] (frame \\d+: )?end\\b"
+ ],
+ "log_must_not": [
+  "characters and menus and rooms on"
+ ],
+ "file_must": {
+  "dump.txt": [
+   "^extra\\tremake_rooms\\t0\\t"
+  ]
+ },
+ "new": true
+}

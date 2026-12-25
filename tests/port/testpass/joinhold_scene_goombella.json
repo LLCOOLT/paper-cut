@@ -1,0 +1,80 @@
+{
+ "desc": "The story's own scene in which Goombella joins (the full run's 01_goombella), Goombario already put on the place: the scene, and the room after it, keep Goombella until Goombario is picked; then Goombario is out",
+ "groups": [
+  "joinhold",
+  "pm64"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "user_gen": [
+  {
+   "script": "tools/port/full_run_card.py",
+   "args": [
+    "01_goombella"
+   ],
+   "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+  },
+  {
+   "script": "tools/port/full_run_card.py",
+   "args": [
+    "01_goombella"
+   ],
+   "dest": "start.gci"
+  }
+ ],
+ "env": {
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_GOD": 1,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_STORY_WATCH": 120,
+  "TTYD_AUTO_CHOICE": "pc_cj_rows:1",
+  "TTYD_WATCHDOG": 60,
+  "TTYD_LOAD_SAVE": "{out}/user/start.gci",
+  "TTYD_PM64_ROM": "{pm64rom}"
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "practice member 8 join",
+  "gsw 2012 1",
+  "press_until_control a 3000",
+  "walk_to -190 240 400",
+  "walk_to -220 90 400",
+  "walk_to -220 -150 400",
+  "press_until_control a 6000",
+  "walk_to 20 -160 1200",
+  "press_until_control a 20000",
+  "walk_to 420 -260 600",
+  "press_until_control a 20000",
+  "walk_to 330 -380 300",
+  "walk_to 230 -480 300",
+  "walk_to 120 -560 300",
+  "walk_to n_bero 6000",
+  "press_until_story a 7 6000",
+  "practice member 1 show",
+  "press_until_control a 6000",
+  "wait 60",
+  "practice member 1 show",
+  "practice member 8 wear",
+  "wait 200",
+  "practice member 8 show",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "(?s)member 1 show: [^\\n]* worn 1;.*member 1 show: [^\\n]* worn 1;.*member 8 wear: [^\\n]* worn 1;.*member 8 show: [^\\n]* worn 1;",
+  "^\\[input\\] end"
+ ],
+ "allow_failures": [
+  "input",
+  "stuck"
+ ],
+ "timeout": 900,
+ "new": true,
+ "settings": {
+  "pm64_partners": 1,
+  "pm64_join": 0,
+  "pm64_met_all": 0
+ }
+}

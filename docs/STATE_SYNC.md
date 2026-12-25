@@ -28,7 +28,7 @@ a third online.
    - **Party**: the host's pick from a picture menu: Versus, Raid boss, Boss rush, Quiz party,
      Tattle-card duel, Bingo (on the room, no code of its own) and Dungeon
      master (one of you commands the bosses). No save needed.
-4. **Who's who** shows who plays what. Ask for a seat and its player says yes
+4. **Who's who** (**Seats...**) shows who plays what. Ask for a seat and its player says yes
    with one button; the host can move anyone. A swap happens at the next calm
    moment (in the field, no scene or battle). A guest can play Mario too.
 5. **Leave the room** any time: a guest goes on alone with everything they
@@ -40,10 +40,10 @@ their action command (Nice or better), a "Team bonus!" pop-up and a little
 extra Star Power. The host's setting (Multiplayer > Brothers and teams > Team bonus); the host's
 world gives it.
 
-**Watching**: **Online...**, **Watch...**, a room's code or the host's
+**Watching**: **Online...**, **Other ways...**, **Watch...**, a room's code or the host's
 address: your game follows the host's and shows their battles; you don't play.
 
-**By address:** **Host by address** and **Join by address** work without the
+**By address:** **Host by address** and **Join by address** (**Online...**, **Other ways...**) work without the
 relay: the host forwards TCP port 47700 (the **Port** row), or everyone joins
 one Tailscale or ZeroTier network.
 
@@ -186,9 +186,10 @@ over.
   computer walks it ([PLAYERS.md](PLAYERS.md)): it moves on the guest's screen
   in the frame the stick is pushed, whatever the ping. Each frame the guest's
   game sends where it is, its pose and the way its paper faces, and the host's
-  game plays those reports back smoothly, a little behind (as far as the most
-  they've come late lately): its walk, its pose and its turns as the guest's
-  screen had them, never standing between reports in a walking pose (a step
+  game plays those reports back smoothly, as little behind as the link allows
+  ("How late the others are drawn", below): its walk, its pose and its turns as the guest's
+  screen had them, never standing between reports in a walking pose (with no
+  report for 1.3 s, that game standing still, the character stands; a step
   past what a walk can do is cut to it; a jump far from where the host has it
   and from Mario is refused). While the host's game walks it instead, the
   guest draws it from the host's word interpolated with the host's Mario, as
@@ -207,6 +208,36 @@ over.
   Each hold starts a new epoch, and the guest's word counts only with the
   current one, so when a hold ends the character starts where the host's game
   has it.
+- **Taken and given back** (`statesync_hold_pc.inc`; switch `HOLD`). When the host
+  takes a guest's character (a talk, a menu, its move), it stands on the
+  guest's screen where it was until the host's word of it has walked up to
+  it, half a second at most; what is left between the two is eased, or folds
+  like paper past 120 units. The host's game walks the last reports still on
+  their way to their end meanwhile, unless a scene moves the character. Given
+  back, it goes on from where it was drawn. Nothing of the host's waits.
+- **A short drop** (the same file and switch). A guest whose line is gone for
+  less than 10 seconds keeps its seat: the others still see its character,
+  standing, and the guest walks on in its own game, where no exit opens and
+  no action goes out. Mario's seat goes to the host after 3 seconds when a
+  text, a scene or a battle waits for him. One who left, was removed or
+  stepped away gets no such wait.
+- **A guest in Mario's seat** (`statesync_mario_pc.inc`; the rules alone in
+  `mario_lead_core_pc.c`, tested by `tests/port/mario_lead_test.c`; switch
+  `MARIO`, both games). The guest's own Mario walks and jumps at once: the
+  lock on his keys is open inside `marioMain` and nowhere else, so a pickup, a
+  touch, a block or a talk is still the host's. The host's game plays the same
+  controller frames on its own Mario, one by one, and keeps him on the
+  guest's path: a small difference is pulled in, a big one settled (the
+  guest is right when the host's room has that floor and a way there, else the
+  host's place counts). A press on someone or something goes as what it was
+  for, so a talk never becomes a jump. In a scene, a menu, a battle, damage,
+  a pipe or any move not in the groups (`$TTYD_ONL_MARIO_GROUPS`) the host has
+  him, as before, and the guest's own Mario is drawn where and as the host's
+  word has him, so every look stays on. The host's game says how its Mario
+  moves (`marioGroups`: Luigi's high jump, Peach's parasol, the Moon's
+  gravity); each player keeps their own look. Not led at all: Peach's and
+  Bowser's own chapters, the 8-bit Mario and rooms of moving floors
+  (`mario_lead_rooms.inc`).
 - **The guest's field actions.** What a guest's buttons do with its own
   character starts on its own screen in the frame they're pressed, too:
   Luigi's hammer swing and his talk (A in front of someone), a partner's or
@@ -276,8 +307,7 @@ host again afterwards.
 - **The host leaves, in a room on the online service.** With "The
   room goes on without its host" on in the host's game, the room goes on.
   (Without it, the host's Leave ends the room, as below by address.) The host's game keeps every guest told who comes after it (the guests in
-  player order) and what taking its place needs (its session and its relay
-  ticket). **Leave the room** asks who takes it (or **End the room for
+  player order) and what taking its place needs (its session). **Leave the room** asks who takes it (or **End the room for
   everyone**); a plain Leave passes it to the first. That guest's game hosts
   on at once from its own game: its world is its mirror of the host's, at the
   same revision, so the other guests see their host come back (the same
@@ -288,6 +318,23 @@ host again afterwards.
   after 15 seconds (the next 10 seconds later, if the room is still without a
   host); a host that only went silent, after 45. Meanwhile each guest waits
   with "Waiting for *Name* to come back..." and the world held, as before.
+  An old host that comes back after that asks whether anyone hosts the room
+  now, and joins it as a player; what was played meanwhile stays.
+  **Who hosts the room** is what the relay or the room itself says, never a
+  timer or what a game remembers. From 0.7.1 the relay numbers a room's hosts
+  and decides who may take the place (`docs/ONLINE_RELAY.md`, "Who hosts a
+  room"): the host names its players to it, each takes the room with its own
+  ticket, and nobody gets the host's. A host that was away learns in one answer
+  whether the place is still its own; if not, it joins as a player. On a relay
+  from before 0.7.1 nobody can host on.
+  The adventure in memory belongs to the last host whose whole world was
+    taken here, and co-op copies go under that room's name alone. The player
+  who hosts on has a co-op copy of it, kept a new room at most every 30
+  seconds, else every 3 minutes.
+  What a file has and the shared world hasn't (the play time, the badge
+  shops' stock, shop points, mail, the lottery, the parlor) comes from the old
+  host's last save, with the time played since; that save also goes to the
+  guests soon after the host buys or receives something.
 - **Closing the app** (its window, Quit) leaves the room first, as **Leave the room**
   does: the others are told at once (a host's room passes on, or ends), never
   a wait for a game that might come back.
@@ -307,7 +354,7 @@ host again afterwards.
   room again** (below).
 - **A guest leaves.** **Leave the room** asks the same two choices.
 - **Passing the room on** (0.6.0: `statesync_handoff_pc.inc`). In a room on
-  the online service, the host's **Pass the room...** (the Multiplayer page)
+  the online service, the host's **Pass the room...** (Multiplayer, **Online...**)
   gives the room to a guest playing the adventure; **Leave the room** asks
   the same (who takes it, or **End the room for everyone**), and a phone's
   app going to the background (or closed, which goes through the background)
@@ -317,8 +364,9 @@ host again afterwards.
   world is held still, its save as it stands goes to that guest, whose game
   loads it (through a card slot in memory only, put back at once: never
   written over a file) and opens the room with the host's session id and
-  relay ticket. The relay gives it the host place at once, closing the old
-  host's connection ("Replaced"): the atomic switch. Every other game sees
+  its own ticket, which the host has told the relay to let in. The relay gives
+  it the host place at once, closing
+  the old host's connection: the atomic switch. Every other game sees
   its host come back, the same session (as after a host's relaunch), and
   keeps its player number and seat; the old host joins as a guest in the new
   host's old place (back in its own seat: Mario's if it had it), or leaves
@@ -330,8 +378,8 @@ host again afterwards.
   menu, a scene or a battle). Drops: no answer within 10 seconds, or no take
   of the place within 12 after the go, and the host goes on (its guests
   never lost it); the new host gone after it took the place, before the old
-  host is in its room, and the old host hosts again after 20 seconds with
-  its own session and ticket (the others wait as for any host's return:
+  host is in its room, and the old host hosts again after 20 seconds (45 since
+  the new one went, by 0.7.1's relay) with its own session and ticket (the others wait as for any host's return:
   "The room is moving to *Name*..." with **Leave the room**); a late take
   after that is followed once, never fought over. By address it can't be
   done (the host's computer is the room). The words are one message type of
@@ -343,14 +391,18 @@ host again afterwards.
 - **Coming back.** A guest that joins the same room code or address again
   (or whose connection comes back by itself) has the same session id, so the
   host gives it the same player number and seat ("Welcome back: you're 2P
-  again."), if no one has taken the seat meanwhile.
+  again."), if no one has taken the seat meanwhile. If another player has its
+  place in the relay's room by then, it asks for player 3 or 4's instead, or
+  waits for one to be free. While its host is away, it goes on asking for as
+  long as it waits for the host.
 - **Players.** The Multiplayer page's **Players...** lists everyone in the
   room: their seat, their computer and their connection (good, fair or poor
   and the round trip in ms: the slowest tenth of the last 10 seconds' pings,
   [ONLINE_RELAY.md](ONLINE_RELAY.md#what-the-player-sees-of-the-connection)),
   and whether the room goes through the relay or by address. The host can remove a player
   (asked twice): that guest sees "The host removed you from the room." with
-  the same choices, and its game is turned away if it comes back this session.
+  the same choices, and its game is turned away if it comes back this session
+  (from a room in the list, its address too, for a few minutes).
 - **Rules.** As a guest joins, a note says "Playing on *host*'s rules" or
   "Same rules as yours"; **Rules...** lists the rule settings that differ,
   the player's own value then the host's (never display, sound or controls).
@@ -359,7 +411,9 @@ host again afterwards.
   at once after a drop, then from half a second to one and a half, 2, 4 and 8
   seconds, at most 15), every way in (Host, Join by code, the launcher's, an
   invite link) says "Can't reach the online service. Try again, or play on one
-  computer." with **Try again** and **Back**; never a wait without end. A relay
+  computer." with **Try again** and **Back**; never a wait without end. A host
+  that was in its room keeps the room: its game goes on asking behind that
+  window, and Try again asks for the same room, not a new one. A relay
   that restarts (a deploy) or cuts a long session is no loss: each game is back
   in a moment with its ticket, its session resumed.
 - **Stepping away (phones).** When a phone's app goes to the background (a
@@ -374,17 +428,23 @@ host again afterwards.
   shorter than 8 seconds (a tunnel) is ridden out on the same connection.
 - **After a crash.** While a game plays in a room it keeps
   `<user>/online_resume.txt` (the room, its session id and the relay's ticket,
-  its seat), gone on a Leave. If the game ends without a Leave (a crash, the
+  its seat), emptied on a Leave. If the game ends without a Leave (a crash, the
   system ending a phone's app in the background), for 15 minutes its title and
   Multiplayer page offer **Rejoin the room** (a guest: back in the same seat)
   or **Open your room again** (the host: the same code), never joined by
   itself; **Forget that room** lets it go.
-- **Names.** **Your name** (on the Multiplayer page before hosting or joining,
+- **Names.** **Your name** (Multiplayer, **Online...**, **Online options...**,
   and the launcher's) starts as the computer's user name, or Player; up to 24
   letters.
 - **Co-op copies.** Settings > Saves > Saving > **Co-op copies** lists every copy
   kept (the host, the room, when, where in the story), with **Keep as a file**
-  (into an empty file of the card, from the launcher) and **Delete**.
+  (into an empty file of the card, from the launcher) and **Delete**. A copy
+  the player hosted on in, with play of their own, is marked (`.mine` beside it,
+  with the room's session) and listed as "With *Name*, hosted on by you". The
+  saves of the same session go over it, wherever the room is passed; another
+  session's (two friends' own room has one name every evening), or an older one,
+  first moves it to a name with the date. Once kept as a file it is an ordinary
+  copy again. Test: `coop_save_test`.
 
 ## Testing
 
@@ -410,8 +470,14 @@ TTYD_SYNC_JOIN_ROOM=K7P2-QX9M   join it
   for the relay over plain TCP, nothing sealed (the older tests' path).
 - `TTYD_ONLINE_FOLLOW=1` (tests): `[online-follow]` lines, where this game is
   each time that changes (`statesync_follow_pc.inc`; `tools/port/online_follow.py`).
+- `wait_peer act:talk|act:block|act:x|act:r|act:l`, `acts:N`, `drop`, `kill`, `world` (an input
+  script's, tests; `statesync_test_pc.inc`): a guest's own turn in the field, the host waiting for N of
+  them, this game's link down or its app ended at that step, and its world on one `[online-world]` line
+  (the check `same_world`, `tools/port/online_world.py`).
 - `TTYD_ONLINE_VERSION=<name>` (tests): the build this game says it is.
 - `TTYD_ONLINE_PROTOCOL=<n>` (tests): the protocol this game says it plays.
+- `TTYD_SYNC_SAVE_AT=<frame>` (tests): the host sends its save to the guests at
+  that frame.
 - `TTYD_SYNC_LIST=<name>` (tests): the room the host opens is in the room
   list under that name; `TTYD_SYNC_JOIN_ROOM=listed` (tests, with the local
   stand-in) joins the first room in the list.
@@ -454,15 +520,15 @@ answer to its hello, and keeps it for that guest's session id, so a guest that
 comes back after a drop is the same player; a fifth game is turned away
 ("The host's game has four players already"). Or by a room on the relay
 ([ONLINE_RELAY.md](ONLINE_RELAY.md)): the code is
-`ROOM-SECRET`, the relay only ever told the room's half. The host is the hub
+`ROOM-SECRET`, the relay only told the room's half (a listed room's host gives it both). The host is the hub
 there too. The first player to join takes the relay's guest place (player 2);
 when the relay says that place is taken, the next ones ask for a "peer" place
 (players 3 and 4, two of them). A peer's messages reach the host marked with
 its place, and the host's reach that peer alone, so the host keeps one
 connection per player exactly as by address. The host and each player agree a
 key of their own from the secret half (EC J-PAKE) and everything after it is
-sealed (ChaCha20-Poly1305), so the relay can neither read nor change it, and
-one player can't read another's messages to the host. The relay counts
+sealed (ChaCha20-Poly1305), so the relay can neither read nor change it (a listed room's
+relay, which has the secret, is the exception), and one player can't read another's messages to the host. The relay counts
 messages, so the games send in batches, one relay message per player, and only
 when something in it can't wait: what a player does (every reliable message, a
 co-op guest's controller and character, a change in a player's state: a map, a
@@ -503,14 +569,14 @@ Either way there are two kinds of message:
   is acknowledged (at most 4 seconds), so a change made just before the end
   isn't lost with the program.
 
-**Direct connection** (the setting Multiplayer > Online > Direct connection; off by
-default, and it must be on in both games: the other games see your internet address, which the
-relay never shows them; the relay is the fallback). In a room, a few seconds after a player's hello the host offers
-that player a direct way over UDP: ICE (libjuice), with Cloudflare's public
+**Direct connection** (the setting Multiplayer > Online > Direct connection: Off,
+Friends' rooms or All rooms; both players must want it: the other games see your
+internet address, which the relay never shows them; the relay is the fallback). In a room, once a player's game has said
+its player wants one, the host offers it a direct way over UDP: ICE (libjuice), with Cloudflare's public
 STUN server to find each side's outside address and no TURN server, the offer,
 the answer and the candidates going through the relay as sealed reliable
 messages. Once a packet comes through each way, that pair's messages go direct,
-at the same pace as that player's relay batches would (several to a packet, a
+each frame with no wait for a batch (several to a packet, a
 long one in pieces, one over 32 KB by the relay), every packet sealed with the
 pair's key, with its own count (a repeat is dropped, and an unreliable message
 older than one already taken). The reliable ones keep their numbers, and one
@@ -521,10 +587,52 @@ most once a round trip) and leaves out those held, and on the direct way only,
 one not acknowledged goes again after the measured round trip (1.25 x the
 smoothed one + 4 x its variance, 200 ms to 2 s). The relay's connection stays open and quiet (a
 WebSocket ping every 20 s keeps it). From 0.6 s with nothing direct, everything
-goes both ways; after 2 s the direct way is given up: everything goes by the
-relay at once, what wasn't acknowledged goes again there, and the host tries
-again later (20 s, then a minute, two, five). The other game sees this one's
-internet address, which the relay never shows: that is why it's a choice.
+goes both ways. After 2 s with nothing direct **while the relay still brings the
+other game's words**, the direct way is broken and given up: everything goes by
+the relay at once, what wasn't acknowledged goes again there, and the host tries
+again later (2 s after a way that had worked for ten seconds, else 20 s, then a
+minute, two, five). With nothing by either way the other game itself stands
+still (a room loading, shaders compiling, a phone's app away a moment): the way
+is kept, up to 20 s, and goes on where it was. A game's own standstill counts
+for nothing either. When a relay link drops and the pair's key is made again,
+the direct way ends with the old key and is made again half a second later.
+
+*What changed* (0.7.1, `port/online_delta.h`, `SS_MSG_DELTA`; both games must
+take it, `SS_ABIL_DELTA`): places, lists of enemies and controllers go as the
+bytes that differ from an earlier message of the same key which the other game
+is known to have (each side says every 170 ms at most which packets came), or
+from nothing while none is known. The link layer makes the same message again
+at the other end, checked, or none at all, as if its packet had been lost; no
+message ever waits for another. Up to 32 of a key's messages are kept at each
+side, 50 ms apart or more; while nothing new is known to be there (that game
+stands still) one a second, so that the earlier one stays usable. By the relay's
+stream it's the same, with the last one that went as the earlier one. The
+packets to such a game carry one or two bytes of length for each message, and
+that word of what came rides along with them. Tests:
+`tests/port/online_delta_check.py`, `online_route_check.py --case less`,
+`TTYD_ONL_DELTA=0` (this game sends every message whole), `TTYD_ONL_BYTES=10`
+(the log's count by kind of message, every ten seconds).
+
+*Friends' rooms* (0.7.1, `port/online_direct.h`) goes direct only in a room
+joined by its code alone. The host's game knows whether a stranger could have
+found it: in the room list, on the raid board, shown on the network. Once one
+could, its code stays public on that computer (`online_public.txt`), and the
+host tells its players' games (an older host says nothing: no friends' room). A
+room a player found in a list is public whatever its host says. Nobody is
+asked: a player who never chose is Off. A public room goes direct only between
+players who each chose All rooms in Settings. The host tells each player's game
+which kind of room it is (`PORT_ICE_ROOM`, numbered), and the game answers
+whether its player wants a direct way there (`PORT_ICE_WANT`, with that number).
+Until that very yes is in, the host offers nothing and names no address; a yes
+taken back stops it at once, and the player's game answers a direct offer with
+no unless its own player allows it. A direct try or way belongs to the word of the room
+it began under: when the word changes (a friends' room turns public, another host, the link
+made again) it ends at once, and a new one needs a yes to the new word. Every line of a
+try leaves through one function (`sig`, `online_ice_pc.c`), which lets one of a direct try go only
+while both yeses stand at that moment, on either side. Nobody's address is in a log or a report.
+Tests: `tests/port/online_route_check.py --say` (what the two games' messages hold, for each pair of
+choices, and for each moment a yes can go), `online_direct_test` (the choice, earlier files, which room is a friends' one).
+
 Not in the browser (no UDP), and not by address (already a connection of its
 own). Tests: `TTYD_SYNC_DIRECT=force|off`, `TTYD_SYNC_STUN=none`,
 `TTYD_SYNC_UDP_FAULTS` (`drop:`, `dup:`, `delay:`, `blackhole_at:`, `nocand`;
@@ -592,7 +700,53 @@ Each game has a random session id. A hello with an id the other game hasn't
 seen starts a new session: the numbering starts again, and each game merges
 the other's whole progress (below).
 
+### What a game takes beyond 0.7.0
+
+0.7.1's protocol is 14 and 0.7.0's 13: the two don't play together, and each is told who has to update. The room list
+shows each only its own rooms, and a room on the same network says it is another version's. What 0.7.1 added crosses
+only between two games that both said they take it, as each part has its switch: a hello carries a set of bits (`Hello.abil`; `SS_ABIL_*` in `port/include/port/statesync.h`),
+zero with every part off. `ssNetAbil(player)` is what both ends of that link take, `ssRoomAbil()` what
+every game in the room does (the host works it out and tells its guests; a game whose link is down a moment, its place
+kept, still counts). `port/include/port/online_wire.h` has every
+message and the rules for more; its other end reads each from the start of a message at least as long as it is.
+
+What the host has counted of a lone guest's bundles (`WorldDone`, with the world) is kept under a name made one way from
+that guest's session id, never under the id: everyone reads it, and an id is what takes a player's place back. A bundle
+whole in shape but with a change this host can't take (a newer game's kind, a value no game has) is refused with a reason,
+so its guest never waits for nothing. The host's shop points, prizes and badge stock go to each guest that may split up
+(`SS_R_SHOP`): at its session's start, on any change, and before a yes to `SS_R_ROOM_GO`.
+
+A session that waits for the friends' proof keeps up to 1 MB of what comes meanwhile and hands it on in order; past that
+nothing more is acknowledged, so the other side keeps it and sends it again. No proof in 30 s ends the link (told so,
+not banned). A reliable message lost for good (no memory for it) starts the session again: the link alone would go on past the
+hole.
+
+Each part has a switch (`port/src/common/online_switch_pc.c`), each game's own, read once as a session begins. With a
+part off its bits are not said, and the game sends and does what it did before it existed. For tests, `TTYD_ONL_ALL=1`
+turns all on and `TTYD_ONL_<NAME>=0|1` one; `TTYD_ONL_WIRE_TEST=<frames>` sends one of each new message every so often.
+
 ## Layer 1: a shared world, each player free
+
+**Each at the pace of their own line** (`PORT_ONL_PACE`). What a game says of its own player goes to each other
+player as that player's line allows, chosen by what was last said to *them*: every frame or two on a direct line, the
+relay's few places (carried on in between) to one who has the relay alone. Without the part everybody gets what the
+poorest line takes. The host passes a guest's small places on to those with room on a direct line; the others have the
+whole ones (and what ends a movement, below). `TTYD_ONL_PACE_LOG=<seconds>` logs how many went to each.
+
+**Where a movement ends.** A game past a player's newest place carries them on along the line of the last ones, and the
+sender goes quiet once everyone has them right. So every place says by itself who stands: how long each body in it has been
+where it is and looked that way (`PlayerMsg.stands` and `standsHelper`, `OwnMsg.stands`, a byte a body in a `PLACE`: frames up
+to 15, the place's and 16 times the direction's; bytes that were 0 before and that an older game doesn't read). Nobody who
+stands is carried on, whatever the game had of them before and however long nothing came: the first word after a silence is
+enough. A place that says somebody has just stopped, or finished turning where they stand, or that everyone stands,
+isn't held back by a line that stands still, is shaky or fills up (`portLineStops`), and what is said in one moment goes together (`PORT_LINE_MOMENT_MS`).
+So that a lost last place costs a moment only, on a line that can lose it (the direct one and the hidden route) it goes again
+three times within 0.2 s; the relay's stream loses nothing and gets none. When a player's way changes (a dead direct line
+given up for the relay), nothing sent before counts any more. The host does the same for each guest's places it passes on: it
+keeps what each other player has of them, sends whole what went alone where a movement ended, and repeats it on lines that
+lose. A place that comes after a newer one is still put where it belongs. The same holds for a guest's own character (`OWN`).
+`tests/port/net_carry_check.py` loses exactly those packets, plays a silence of 100 ms to 2.5 s from every moment around a
+stop and a turn's end on, on every kind of line, and prints what the relay carries a minute.
 
 **Where each player is.** Every 3 frames (a host with a co-op guest: every frame) each game sends
 (in a relay room: when it changed, with another player in the room; every 15
@@ -614,19 +768,57 @@ pick standing in, Brothers mode's Luigi, and for co-op guests the host's
 follower and companion; taken only while the pool has room to spare). A co-op
 guest has no ghost of its own: the character it plays is the host's. It's drawn as the
 partner and Mario are drawn, and it only draws: no game state, no random
-numbers. Its place is interpolated 100 ms behind the other game's clock,
-between the two samples around that time, and the clocks' offset is measured
-from the samples. When the places come further apart (a relay room's batches,
-a jittery link) the ghost is drawn as far behind as the longest wait for the
-next place lately, and a little more (at most 400 ms), eased a few ms a frame
-so it never jumps; a player standing still and setting off sends their last
+numbers. Its place is interpolated between the two samples around the time it is
+drawn at ("How late the others are drawn", below); a player standing still and setting off sends their last
 still place first, so their ghost sets off when they did. In a relay room the
 room's NPC lists that come together in one batch are played out one per 3
 frames, as the owner made them. A ghost leaving the room is let go with its poses.
 
+**How late the others are drawn** (0.7.1, `port/net_smooth.h`). Each place that
+comes says how late it could be drawn at the soonest; the smallest of those is
+the way there itself, the rest is batches, jitter and a held-up stream. A ghost,
+and a guest's character in the host's game, is drawn as late as all but one in
+twenty of the last 64 places needed (no older than 8 seconds), and 6 ms (before: 100 ms at least,
+up to 400). With `TTYD_ONL_NPC` a long frame of this game's own (a hitch) is left out of it: what waited for it says
+nothing about the line, and a word that comes then is held against the last frame on the screen, not against where the
+character would have been carried on to unseen. With `TTYD_ONL_NET` a moving player's place goes every frame, not every
+second one, while every line is direct and has room (`portIceRoomy`: no queue, under 13% lost; never by the relay or
+the hidden route). One made less than two frames after a whole `PLAYER` or `OWN` message goes as its places alone
+(`SS_MSG_PLACE`, some 50 bytes for 612; the message it goes by is one the other game holds, else it lets the place go).
+`tests/port/net_smooth_check.py` replays both over made-up lines and fails when the parts draw anyone later, or put
+them right more often, than without them; `release.py` runs it before it builds. It rises at a quarter of the time passing (the character walks a
+little slower) and falls at a twentieth, and moves at once only while the
+character stands still, when nobody can see it. What waited for this game's own
+standstill isn't counted against the link. A place that comes later than that is
+carried on to by the character's own way, and the difference is eased out over a
+tenth of a second. The log says it as it changes: `smooth: player 2 drawn 14 ms
+past the way there (jitter 8 ms, relay)`. `TTYD_NET_DELAY_LOG=1` and
+`tools/port/net_delay.py` measure it.
+
+**The online recording** (Settings, Multiplayer, "Online recording"; on in
+playtest builds, off in a release until the player turns it on;
+`TTYD_ONL_SEE=0|1` in tests). Each game writes how its session felt to
+`online_recordings/<date>-p<seat>.txt` in its user folder (the newest 10 kept,
+2 MB each at most): delay, jitter, loss, stalls, how late the others are drawn,
+corrections, pops, enemies that stand still in their walk, how far the host moved
+this player's own character, presses until they show. Numbers only: no names,
+codes, addresses or text. Nothing sends it: the player does, with Report a
+problem's zip or from the folder (Online diagnostics opens it).
+`port/include/port/net_feel_core.h` says what feeds what,
+`port/src/common/statesync_feel_pc.inc` feeds it.
+`tools/port/net_feel.py HOST_FILE GUEST_FILE` lines up both players' files and
+prints the table online play is held to; `tools/port/net_delay.py row --line far`
+plays a delayed two-player row and prints it. `TTYD_LOOK_CHECK=3` also logs each
+pop, correction and throw-back as it happens (`look: FEEL:pop npc 3 in gor_01: 41
+units`), the room's NPCs too. Two real devices on a bad line:
+`tools/port/net_shape_lan.py`.
+
 **The shared progress.** Each frame a game compares its progress with a copy
 (the *shadow*), and sends what changed as reliable messages. The other game
 applies them, to its own copy too, so they aren't sent back:
+
+The join column is the general rule. Each saved word and flag has its own row in [ONLINE_SHARING.md](ONLINE_SHARING.md): items, Shine Sprites
+and Star Pieces are counted from the places emptied, and passing states follow the player further in the story.
 
 | What | A change (live) | A join (whole, both ways) |
 |---|---|---|
@@ -639,7 +831,7 @@ applies them, to its own copy too, so they aren't sent back:
 | Mario's level | the higher level wins with its HP, FP, BP and Star Points; at the same level, the more Star Points | same |
 | Star power, rank, boots, hammer | the higher (star powers: union) | same |
 | Partners | joined: union (a partner joining one game joins the other); each partner's HP, attack and tech levels the higher | same |
-| Each player's own | current HP and FP, equipped badges, which partner is out, where they are | |
+| Each player's own | current HP and FP, equipped badges, which partner is out, where they are (playing together the host's HP, FP, Star Power and worn badges are everyone's: below) | |
 
 With more than two players the host is where the progress meets: a guest's
 changes go to the host, which applies them and passes them on to the other
@@ -667,6 +859,63 @@ went), and two such changes in different parts, one after the other, aren't
 a drift; nor is a digest that waited here for this game's battle to end
 (it's from before the battle's changes crossed).
 
+**The party's numbers, playing together** (0.7.1, `statesync_party_pc.inc`).
+The host's current HP, FP and Star Power, its partners' HP, Luigi's, and the
+badges its Mario wears go to every guest as they change in the field, at a join
+and after each battle, and each guest's game keeps its own at them. A guest
+playing Mario sees their own item or badge at once; the host's numbers after it
+say what came of it (an item the bag no longer had is refused, a badge there is
+no BP for comes off again, both with the reason). What an item heals is read
+from the host's own item table, never from the message.
+
+**Lists, playing together** (0.7.1). An item, badge, partner or stat list that
+opens in the host's game (selling, storage, a full bag, cooking, badge shops,
+Merlon, Chet Rippo, Grifty's tales) opens on the screen of the guest it is for:
+the one playing Mario, or the one whose character began the talk. Their choice
+goes to the host's game, which checks it against its own list. A list that can't
+be shown there (a guest on 0.7.0) is worked by the host's own controller, and
+the guest is told "The host makes this choice." A shop's prize list shows on
+that guest's screen.
+
+**Pages, playing together** (0.7.1, `portStateSyncPage`). The Trouble Center's
+board and the name's letters are drawn on the screen of the guest who works
+them, the Pianta Parlor's slot machines and ranking board on every guest's, from
+a few numbers the host's game says as they change. The guest's stick and buttons
+work them as Mario's do, in the host's game. A guest whose game can't show one
+(0.7.0) leaves it to the host's controller, as a list.
+The counts of coins, Shine Sprites and Piantas shown in a talk, the "You got"
+box and a scene's fade to dark (an inn's night) are pages too, on every guest's
+screen; a guest's game that stays dark without a word opens again by itself.
+
+**Defeated enemies, playing together** (0.7.1). Only the host's own battles beat
+its world's enemies. A guest's own defeats go as the host's world comes, and a
+room made with one of them is entered again.
+
+**Mario's player away, playing together** (0.7.1). Five seconds after the guest
+playing Mario puts the game in the background, the host plays Mario; the guest
+is Mario again once back (never in the middle of a battle). In a talk, scene or
+list whose player presses nothing for 12 seconds, the host's own controller
+counts too.
+
+**A guest's own game** (0.7.1). As the host's world comes, the guest's game as
+it stands is kept in memory, and "Back to your own adventure" goes back to it,
+with what wasn't saved. It is never written to the card by itself; choosing the
+title screen says once that unsaved progress will be lost. A watcher's own game
+is kept the same way. It stays kept through a battle lost together and the way
+back from its title, is renewed while a party game is played in each player's own
+file, and never comes back over a save made since.
+A guest who took the room over keeps it too: leaving the room asks them where to
+go, as a guest, and the file select brings that file back as it was kept.
+It is that file's only while the card's slot has the same save id. A save warp's
+game (File 4 borrowed) comes back by "Back to your own adventure" alone, still
+borrowed: File 4 picked in the file select is the player's own. A kept game with
+unsaved progress that won't come back by itself (its file copied over, erased or
+put back from a backup, a save warp's, or another file loaded) goes into Save
+files as a file of its own, "*Name*, before online play", and a notice says so.
+Test: `coop_save_test`.
+
+These use new kinds of the co-op message.
+
 **What shows a change.** A flag changed in the other game is in this game's
 memory straight away. A room that reads that flag when it loads shows the
 change the next time it's entered, as when a flag changes in another room in
@@ -674,7 +923,7 @@ the original game.
 
 **The ghosts' looks.** Each ghost is the player's Play as pick from this game's own models of it,
 wearing their costume (fitted to that pick), with Brothers mode's Luigi beside
-them when he walks in their field. **See-through players** under Online...
+them when he walks in their field. **See-through players** under Online..., Online options...
 (this player's own setting) draws every ghost see-through.
 
 ## Layer 2: the room's enemies and objects
@@ -704,6 +953,39 @@ when the owner's do. In the owner's game an enemy chases whichever player is
 nearest it: while its own find checks and events run, Mario stands where that
 player is, and is put back right after; the player it reaches starts the
 battle in their own game, which invites the others as any battle does.
+
+**Enemies and townsfolk drawn between the lists** (0.7.1, `port/npc_smooth.h`; the part `TTYD_ONL_NPC`). Every list
+says when it was made and its number (`ListTail`). The follower draws each NPC between the two lists around the
+moment the owner's own Mario is drawn at, or a little later where the lists need it: they come every third frame, his
+places may come every frame, and at his moment alone the NPCs would often be carried on too far and put right. How late
+the lists need is measured as his is; the later of the two counts, 60 ms past his at most (over made-up lines about 10 ms
+on a good direct line, 33 ms on a far one that loses packets, 53 ms with an owner at 30 frames). An enemy that touches
+Mario on the owner's screen touches him here too, or a frame or two after; the moment told to the owner for a hit
+(`ssRoomDrawnMoment`) is the one drawn;
+pose, facing and hidden wait with the place. With no newer list an NPC goes on in a line for 250 ms at most, never
+through this room's walls, then stands with its pose stopped. What a new list corrects is eased out; a move no walk
+makes (a script's) is shown at once. The moment itself moves at most a quarter faster or slower than time: Mario's
+may change at once while he stands still, the NPCs walk on. While a co-op guest's seat is kept through a short drop
+of the link, the NPCs stay the host's: they stand until its lists come again. A list that hasn't changed isn't sent for up to 20 frames, on every kind of link,
+but once more just after the last change (twice where a direct link is up): "it stopped here". By the direct way a list
+of more than 9 goes in parts of a packet each, so a lost packet costs 9 NPCs one list, not all of them; an NPC is gone
+only when a whole list hasn't it. An owner that says no time (0.7.0, or with the part off) is followed as before: its
+newest list, those of one batch 3 frames apart. `tests/port/npc_smooth_test.c` runs the smoothing over made-up lines.
+
+**A guest's touch, judged where the guest saw the enemy** (0.7.1, `port/seen_past.h` and `port/seen_touch.h`; the same
+part `TTYD_ONL_NPC`, for Mario's seat too). A guest sees the enemies a while ago, and its character reaches the host a while
+later. With its character's place it says the moment, by the host's clock, it draws the enemies at (`OwnMsg.drawn`,
+`MarioMsg.seen`). The host keeps where its enemies were, and puts them there for that character's check alone: the partner's and
+companions' touch, the companions' first strike, Luigi's touch, stomp, hammer and spin, and what the game's own check finds for
+Mario when a guest leads him. The limits, all the host's: 750 ms back at most, older is cut there (a good line needs 100 ms, a far direct one about 270, a
+relay that loses a packet in twenty about 610; cut short, most fights there were ones the guest never saw); a moment ahead of the
+host's, or over 2 s old, isn't believed; the time back moves at most a quarter as fast as time; an enemy dead or gone now can't
+be touched, nor one that came since, nor is one put back that leapt meanwhile (a script moved it) or is more than 300 units from
+there; the history ends with the room and with a battle. While nothing was heard of a guest's character for 0.9 s (1.4 s for one
+that stood) no enemy's touch counts for it: its own screen shows none of it. A fight that starts so leaves the enemy where it was judged, so the two touch on the host's screen too. The first touch
+the host judges wins. Not rewound: items, which lie still; blocks and pushing; the enemies' own sight; the partner's shell, bomb
+and gust, which the host's game moves; a character the host's game walks. `tests/port/seen_past_test.c` has the rules and the
+numbers.
 
 These are shared both ways, whoever owns the room:
 
@@ -752,6 +1034,21 @@ The per-type field lists, as sm64coopdx's sync objects declare theirs:
 | The map's defeats | | `deadInfo` mask per map, union |
 | The records each game keeps, on a change of that list (and a new session or newcomer) | | the maps whose records this game's own rule keeps, with their masks (joined there), and a map whose enemies just came back (forgotten there) |
 | The room's digest, every 150 frames | the map's defeat mask; a hash per enemy alive, per map object (and whether it is used), per item on the ground placed by name | |
+
+**Coming into the host's room.** A co-op guest that comes into the room after
+the host, loads it again, or is back from a battle or a dropped link makes it
+by its own set-up, with everything that already went in the host's room. So it
+asks the host (`SS_R_ROOM_ASK`) and takes the answer (`SS_R_ROOM_STATE`, the
+room's digest, reliable and in order with the news above) at once: enemies
+defeated, objects gone or used and items taken there are so here too. The
+digests below are compared from then on, and never while news still waits here
+for a scene's or a battle's end. A guest with
+no answer goes by the digests, as before.
+
+**A guest's own scripts don't change rooms.** A guest's copy of a room's
+scripts runs on its own time and on its copy of Mario. When one comes to a map
+change it waits; the guest goes when the host's game does, by the same
+entrance, and loads the room again when the host's game does.
 
 **When a room drifts.** Each piece of news above crosses once. One that never
 takes (lost with a session, come before its room was made in the other game,
@@ -870,7 +1167,19 @@ together, that game watches from the field too, told it was too slow. Tests:
      versus side's its player's, the enemies' moves a dungeon master's.
      That player's game opens the command menu and sends what was chosen
      (the move or item, its target, a tactic) when it's chosen; the other
-     games skip the menu and take it. An action command's outcome, a guard
+     games take it. Meanwhile every other screen shows that player's menu
+     as they move through it (0.7.1): the deciding game sends where its menu
+     is whenever that changes (the list open, the act, every cursor, the
+     hand's target), and each other game opens the same menu itself and
+     follows it, its cursors set to the player's and each list entered or
+     left by an A or a B on that unit's controller there, so the game's own
+     menu code draws and animates it. That copy never chooses (no press is
+     made where an A would decide, and the local controller, mouse and touch
+     never reach it); the player's choice closes it. The same goes for their
+     action commands: their controller crosses frame by frame while their
+     command runs, and the copy of that command on the other screens shows
+     the same presses (its gauge, its stick), the outcome still theirs. A
+     versus fight keeps each side's menu to itself. An action command's outcome, a guard
      (or Superguard) and a Stylish press are measured on the screen of the
      player who plays that unit, so the timing is fair to them, and sent as
      the outcome the battle reads; the other games' scripts hold at that
@@ -880,14 +1189,35 @@ together, that game watches from the field too, told it was too slow. Tests:
      (every kind: a timed press, a mash, a hold, the stick, a gauge, a
      guard and a Superguard, a Stylish). A Brothers-mode or duo move's two
      halves are each judged on their own player's screen the same way.
+   - **The Special Moves' minigames** (Sweet Treat, Earth Tremor, Clock Out,
+     Power Lift, Art Attack, Sweet Feast, Showstopper, Supernova). The player
+     whose unit makes the move plays the minigame at once, on their own
+     screen. Their controller, as the minigame reads it, crosses six frames
+     at a time, and each other game runs the same minigame from it a moment
+     behind: the same start, each frame's random numbers made from the
+     start's and the frame's number, so the same things fall in the same
+     places. It holds still when the presses run out. The outcome (the hearts
+     and flowers, the bars filled, the rounds) is the player's game's in
+     every game. A copy with no presses to follow (another version, a player
+     come in under way) runs with none and still takes the outcome.
    - **An outcome late or lost.** Each game tells A where it is several
      times a second (its step and the outcomes it has passed). An outcome
-     a game has passed that hasn't reached A a second later, or one A waits
-     on while that game says nothing for a second and a half, is a miss
-     (no press: a failed command, no guard, no Stylish). A sends the miss
-     as its own, every game takes it, and the player's own game (which went
-     on with its own) is put right by A's next step; each game logs it. A
-     game that is merely behind (still before that point) is waited for.
+     a game has passed that hasn't reached A 2.5 seconds later never was sent
+     (they come in order), so it is a miss (no press: a failed command, no
+     guard, no Stylish). Otherwise there is one limit, 8 seconds from when A
+     needed it: a line that says nothing for a few seconds costs nobody a
+     press that had landed (`PORT_ONL_BATTLE`; with that part off, 4 seconds
+     of silence and a share of the round trip). A sends the miss as its own,
+     every game takes it, and the player's own game (which went on with its
+     own) is put right by A's next step; each game logs it.
+   - **Catching up** (`port/include/port/battle_pace.h`, the same part): a game
+     three of A's steps behind plays twice as fast until it is there; its
+     player's own turn and level-up choice are always at play speed. After a
+     game was out (its link gone while A played its units, or it came in under
+     way) or is 12 steps behind, a black curtain closes, says *Catching up with
+     the battle...*, and the steps run eight times as fast behind it. With the
+     part off, eight times as fast in view from two steps on.
+     `tests/port/battle_pace_check.py` plays both rules over good and bad lines.
    - **The crowd throws nothing** in a shared battle (no mushrooms, no
      rocks or cans), on every screen: each game's crowd would roll its own
      throws while its command menu is open, and the menus stay open for
@@ -907,6 +1237,12 @@ together, that game watches from the field too, told it was too slow. Tests:
    The battle's start and end screens (the tally, a level up) and the
    audience's BINGO reels are each screen's own; what they change is A's
    (its snapshot, its progress afterwards).
+   - **A player who takes their time** keeps their turn. Their game's beat
+     says it stands at that choice, and their menu is on the others' screens
+     under *Waiting for <name>...*. A's player steps in only once their menu
+     hasn't moved for three minutes (one, for a game that shows no menu).
+     A player still on their own tally or level-up screen when A is back in
+     the field finishes it at their own speed (two minutes at most).
    - **A player whose link drops** (5 seconds unreachable, or 20 seconds of
      A waiting on a game that says nothing): A's player plays their units
      meanwhile with A's controller, as one player plays both in
@@ -970,7 +1306,16 @@ answer within 3 seconds, A fights alone.
   again depends on the computer), so the games' rolls stay closer to A's between steps.
 - **A game over** in a shared battle takes the other games to their game over
   too, also when the sharing had ended early (the connection) and the others
-  were finishing the battle alone.
+  were finishing the battle alone. Only player 1's game over does: its game
+  decides the battle. Another player's (a game that fell out of the battle
+  and lost its own copy of it alone) is left out. Playing together, everyone
+  is then on their title; once the host is in a file again, the guests' games
+  come into it by themselves, as at the join.
+- **Who starts what.** Playing together, battles, scenes and versus fights
+  come from the host's game alone; the same message from a guest is dropped
+  and logged. A battle's set-up from another game (its first strike, the
+  match's condition, the enemies' places and sides) is checked before use,
+  and one that can't be right isn't started.
 
 **Versus fights.** The host's Party picture menu has **Versus**:
 its Versus page's set-up crosses with the start, and both games begin the

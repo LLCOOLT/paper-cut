@@ -1,0 +1,38 @@
+{
+ "desc": "0.7.1 hundredfull: Director's Cut off (the default): the sewers' area map and counts leave out its three cut pipe rooms (tik_09, tik_10, tik_14), which nothing leads to then, so 'Down Under' and 'Cartographer' can be earned: 19 rooms. The settings page's Area map (Helpers > Travel and maps) from tik_00, story 405.",
+ "groups": [
+  "rows071",
+  "settings"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "tik_00",
+  "TTYD_STORY": "405",
+  "TTYD_TEST_F1_AT": 300,
+  "TTYD_SETTINGS_TAB": "Helpers/Travel and maps",
+  "TTYD_EXIT_FRAMES": 800
+ },
+ "settings": {
+  "directors_cut": 0
+ },
+ "input": [
+  "wait 500",
+  "shot area_map",
+  "end"
+ ],
+ "expect_shots": [
+  "area_map"
+ ],
+ "log_must": [
+  "^\\[test\\] the settings page opened",
+  "^\\[areamaps\\] tab: \\d+ of 19 rooms visited$"
+ ],
+ "timeout": 150,
+ "log_must_not": [
+  "OSPanic",
+  "^\\[areamaps\\] tab: \\d+ of 22 rooms visited$"
+ ]
+}

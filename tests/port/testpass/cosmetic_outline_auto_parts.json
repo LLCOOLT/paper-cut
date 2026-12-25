@@ -138,10 +138,10 @@
   "battle_hammer_c"
  ],
  "log_must": [
-  "\\[cosmetics\\] dump a_a_mario_ #\\d+: auto ink part 0 215325 [1-9]\\d* texels",
-  "\\[cosmetics\\] dump a_a_mario_ #\\d+: auto ink part 1 816E19 [1-9]\\d* texels",
-  "\\[cosmetics\\] dump owner1 #\\d+: auto ink part 6 212E73 [1-9]\\d* texels",
-  "\\[cosmetics\\] dump owner1 #\\d+: auto ink part 7 8C4706 [1-9]\\d* texels"
+  "\\[cosmetics\\] dump a_a_mario_ #\\d+: auto ink part 0 [0-9A-F]{6} [1-9]\\d* texels, line/part \\d\\.\\d\\d game \\d\\.\\d\\d now",
+  "\\[cosmetics\\] dump a_a_mario_ #\\d+: auto ink part 1 [0-9A-F]{6} [1-9]\\d* texels, line/part \\d\\.\\d\\d game \\d\\.\\d\\d now",
+  "\\[cosmetics\\] dump owner1 #\\d+: auto ink part 6 [0-9A-F]{6} [1-9]\\d* texels, line/part \\d\\.\\d\\d game \\d\\.\\d\\d now",
+  "\\[cosmetics\\] dump owner1 #\\d+: auto ink part 7 [0-9A-F]{6} [1-9]\\d* texels, line/part \\d\\.\\d\\d game \\d\\.\\d\\d now"
  ],
  "timeout": 420,
  "log_must_not": [

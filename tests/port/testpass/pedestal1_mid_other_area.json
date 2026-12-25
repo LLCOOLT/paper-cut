@@ -1,0 +1,42 @@
+{
+ "desc": "Fast travel mid-chapter (pedestal1): at story 121 (Don Pianta waits in gor_03) a trip to another area (gor_02 to nok_00) doesn't stop: the step stays ahead, as on foot",
+ "groups": [
+  "travel",
+  "travel_story",
+  "pedestal1",
+  "pedestal1_mid"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "settings": {
+  "fast_travel": 1
+ },
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 4000,
+  "TTYD_MAP": "gor_02",
+  "TTYD_STORY": "121",
+  "TTYD_AREA_RECORD": "{repo}/tests/port/testpass/travel/record_ch8.txt",
+  "TTYD_TRAVEL_TO": "nok_00",
+  "TTYD_TRAVEL_TO_AFTER": "400"
+ },
+ "input": [
+  "wait 1000",
+  "press_until_control a 3000",
+  "wait 600",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "^\\[travel\\] trip: nok_00 ",
+  "^\\[input\\] where: map 'nok_00'.*story 121\\b"
+ ],
+ "log_must_not": [
+  "story stop:",
+  "OSPanic",
+  "Assertion"
+ ],
+ "timeout": 300
+}

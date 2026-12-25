@@ -1,5 +1,5 @@
 {
- "desc": "The remake's soundtrack (docs/REMAKE_MUSIC.md), an ordinary Palace of Shadow battle (las_01, battle 18): with synthetic Switch Opus files named as the remake names the chapter 1 battle theme and its Intro, Think and Win parts, and Battle - Extra (tools/port/make_nx_opus_test.py: no game audio), Chapter 1 plays with its intro laid over its start, its Think layer ready for the battle menu, as the remake's battle table gives the Palace (before, the game's music played here; Extra is the courtyard's and tower's)",
+ "desc": "The remake's soundtrack (docs/REMAKE_MUSIC.md), an ordinary Palace of Shadow battle (las_01, battle 18): with synthetic Switch Opus files named as the remake names the chapter 1 battle theme and its Intro, Think and Win parts, and Battle - Extra (tools/port/make_nx_opus_test.py: no game audio), Chapter 1 plays with its intro laid over its start, its Think layer ready for the battle menu, since this folder has music and no sound data (with the sound data these fights go on under the room's music: rfm_palace_win; Extra is the courtyard's and tower's)",
  "groups": [
   "audio",
   "remake_music"

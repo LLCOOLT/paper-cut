@@ -1,0 +1,50 @@
+{
+ "desc": "Watt with General Guy, Doopliss's stretch: General Guy won from the list (TTYD_MODE_TEST=pm64:4) with \"Won from their bosses\" at story 205 (Doopliss has Mario's name and party, 201-211): back in Rogueport his win is kept but Ms. Mowz's slot stays empty until Back to Normal",
+ "env": {
+  "TTYD_PM64_ROM": "{pm64rom}",
+  "TTYD_PM64_LOG": 1,
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_AUTO_BATTLE_TURNS": 200,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_AUTO_TEXT_DELAY": 120,
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": 205,
+  "TTYD_PARTY": "6",
+  "TTYD_MODE_TEST": "pm64:4:1",
+  "TTYD_RESULTS_PICK": "leave",
+  "TTYD_GOD": 1,
+  "TTYD_EXIT_FRAMES": 32000
+ },
+ "settings": {
+  "pm64_partners": 1,
+  "pm64_join": 1,
+  "pm64_boss_scale": 1
+ },
+ "input": [
+  "wait 60",
+  "shot before",
+  "wait 31000",
+  "shot after",
+  "end"
+ ],
+ "expect_shots": [
+  "before",
+  "after"
+ ],
+ "log_must": [
+  "\\[pm64\\] boss 4 beaten on this file",
+  "\\[modes\\] back at"
+ ],
+ "log_must_not": [
+  "\\[member\\] Mowz slot held by",
+  "\\[pm64\\] notice: Watt joined too",
+  "\\[pm64\\] Ms. Mowz joined"
+ ],
+ "timeout": 2600,
+ "groups": [
+  "pm64"
+ ],
+ "versions": [
+  "us"
+ ]
+}

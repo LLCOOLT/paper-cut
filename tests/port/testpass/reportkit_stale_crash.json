@@ -1,0 +1,59 @@
+{
+ "desc": "Make a report file with an old crash report in the user folder (last_crash.txt written by a build before 0.6.0, no crash at the last run: a 0.7.0 player's report held 0.5.0's as if it were the last crash): report.txt and last_crash.txt both say when it was written and that it is an older run's, not the last run's, and which build wrote it; the last run's flight record and the online diagnostics are in the zip too. Launcher's About, keyboard, as reportkit_launcher_keys.",
+ "groups": [
+  "reportkit",
+  "launcher",
+  "padcrash"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "library": [
+  "us"
+ ],
+ "disc": false,
+ "settings": {
+  "window_w": 1280,
+  "window_h": 720,
+  "text_speed": 3
+ },
+ "env": {
+  "TTYD_NO_LAUNCHER": null,
+  "TTYD_LAUNCHER_TAB": "About",
+  "TTYD_LAUNCHER_STILL": 1,
+  "TTYD_LAUNCHER_SHOT_EXIT": 1,
+  "TTYD_EXIT_FRAMES": 120,
+  "TTYD_REPORT_KIT_TEST": 1,
+  "TTYD_LAUNCHER_INPUT": "3:enter",
+  "TTYD_LAUNCHER_SHOT": "5:reportkit_stale_crash_end",
+  "TTYD_REPORT_KIT_FOCUS": 60
+ },
+ "log_must": [
+  "^\\[reportkit\\] focus on the button \\(about\\)",
+  "\\[launcher\\] test input: enter\\n(?:.*\\n)*?\\[reportkit\\] pressed \\(about\\)",
+  "^\\[reportkit\\] made reports/papercut-report-test\\.zip \\(about\\): \\d+ files, \\d+ bytes: report\\.txt .*last_crash\\.txt .*online_diagnostics\\.txt.* log\\.txt$"
+ ],
+ "log_must_not": [
+  "^\\[reportkit\\] made .*\\.(gci|sav|raw|iso|gcm|ciso|rvz|state)\\b",
+  "no such item",
+  "^\\[reportkit\\] not made"
+ ],
+ "file_must": {
+  "user/reports/papercut-report-test.zip": [
+   "^Last crash report: written \\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d; an older run's crash, not the last run's: that one wrote no report; by a build before 0\\.6\\.0 \\(US \\(G8ME01\\), built Nov 10 2026 08:03:19\\)",
+   "last_crash\\.txt\\(this report: written \\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d; an older run's crash, not the last run's: that one wrote no report\\)\\nPaper Cut crash report",
+   "marioGetPartyId\\+0xe"
+  ]
+ },
+ "file_must_not": {
+  "user/reports/papercut-report-test.zip": [
+   "the last run's crash\\)"
+  ]
+ },
+ "exit": "any",
+ "timeout": 120,
+ "user_files": [
+  "tests/port/padcrash/last_crash_old.txt>last_crash.txt"
+ ]
+}

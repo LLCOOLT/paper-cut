@@ -1,0 +1,48 @@
+{
+ "desc": "... and off with Console-accurate mode on",
+ "groups": [
+  "upgrade",
+  "olddata",
+  "setups"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "user_gen": [
+  {
+   "script": "tools/port/old_files.py",
+   "args": [
+    "settings",
+    "0.7.0 setup classic,original,",
+    "skip_intro=1",
+    "fullscreen=0",
+    "discord_status=0",
+    "settings_hint_shown=1",
+    "update_check=0",
+    "paper_notes=0",
+    "background_input=1",
+    "console_accurate=1"
+   ],
+   "dest": "settings.txt"
+  }
+ ],
+ "env": {
+  "TTYD_LABS": null,
+  "TTYD_SETUP_BASELINE": null,
+  "TTYD_PRESETS_TEST": "show",
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 400,
+  "TTYD_SETTINGS_DUMP": "{out}/settings_dump.txt"
+ },
+ "file_must": {
+  "settings_dump.txt": [
+   "^\\w+\\tshop_ledger\\t0\\t",
+   "^\\w+\\ttattle_counts\\t0\\t",
+   "^\\w+\\tarea_banner_more\\t0\\t",
+   "^\\w+\\tstar_finder\\t0\\t"
+  ]
+ },
+ "timeout": 400
+}

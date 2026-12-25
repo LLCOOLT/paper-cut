@@ -1,5 +1,5 @@
 {
- "desc": "The GameCube-look partner wheel's motion and preview (Remake menus off), the pad, 16:9: held open ($TTYD_WHEEL_TEST, nobody pointed at) the stick goes round the ring (clip), each partner pointed at growing over its glow and shown small beside Mario; then a Thousand-Year Door partner (still ttyd_grown), X and a Paper Mario 64 partner (still pm64_grown), X and a Pixl (still pixl_grown), each grown with its preview (the log); let go, the Pixl picked pops as the ring eases shut",
+ "desc": "The GameCube-look partner wheel's motion and preview (Remake menus off), the pad, 16:9: held open ($TTYD_WHEEL_TEST, nobody pointed at) the stick goes round the ring (clip), each partner pointed at growing over its glow and shown small beside Mario; then a Thousand-Year Door partner (still ttyd_grown), X and a Paper Mario 64 partner (still pm64_grown), X and a Pixl (still pixl_grown), each grown with its preview (the log); let go, the Pixl picked pops as the ring eases shut. The Thousand-Year Door set is 8 with Alone (0.7.0); Wheel abilities off, as X with a partner pointed at would ask for the ability instead of the next set (lpm_wheel_set_pad likewise)",
  "groups": [
   "gcwheel"
  ],
@@ -34,7 +34,8 @@
   "remake_look": 0,
   "remake_rooms": 0,
   "pixls_told": 1,
-  "pixls_told_hosts": 255
+  "pixls_told_hosts": 255,
+  "wheel_abilities": 0
  },
  "input": [
   "wait_seq 2 3000",
@@ -84,7 +85,7 @@
   "shows": "pointing round the ring, then each set's pick, then the let-go"
  },
  "log_must": [
-  "^\\[wheel\\] test: set 0, 7 shown",
+  "^\\[wheel\\] test: set 0, 8 shown",
   "^\\[wheel\\] grow: [1-7] pointed at, grown in \\d+ ms",
   "^\\[wheel\\] preview: [1-7] shown beside Mario",
   "^\\[wheel\\] preview: [1-7] made ",

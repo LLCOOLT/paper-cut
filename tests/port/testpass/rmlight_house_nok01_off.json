@@ -1,0 +1,62 @@
+{
+ "desc": "rmlight_house_nok01 with both switches off (TTYD_REMAKE_SUBBLEND=0, TTYD_REMAKE_HOUSELAMPCLIP=0), to compare the captures: the old light, set 12 frames after he is in",
+ "groups": [
+  "remake_rooms",
+  "remake_light"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_MAP": "nok_01",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 4000,
+  "TTYD_WINDOW_SIZE": "1280x720",
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_ROOMS_DEV": "1",
+  "TTYD_REMAKE_SUBPARAMS_LOG": "1",
+  "TTYD_REMAKE_SUBBLEND": "0",
+  "TTYD_REMAKE_HOUSELAMPCLIP": "0"
+ },
+ "settings": {
+  "skip_scenes": 1,
+  "skip_any_scene": 1,
+  "background_input": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1
+ },
+ "input": [
+  "press_until_control b 900",
+  "wait 240",
+  "goto A_taro_doa",
+  "wait 60",
+  "stick 0 60 4",
+  "wait 2",
+  "press a",
+  "wait 240",
+  "shot inside",
+  "goto A_taro_doa",
+  "wait 30",
+  "stick 0 -60 4",
+  "wait 2",
+  "press a",
+  "wait 300",
+  "shot outside",
+  "end"
+ ],
+ "log_must": [
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 600,
+ "expect_shots": [
+  "inside",
+  "outside"
+ ]
+}

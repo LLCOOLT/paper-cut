@@ -10,7 +10,8 @@
  "env": {
   "TTYD_MAP": "gor_01",
   "TTYD_EXIT_FRAMES": 900,
-  "TTYD_LABS": "all"
+  "TTYD_LABS": "all",
+  "TTYD_SET_lab_online_own": "1"
  },
  "online": {
   "link": "relay",
@@ -25,7 +26,7 @@
      "TTYD_SET_streamer_mode": 1
     },
     "log_must": [
-     "\\[friends\\] remembered player 'Test Guest' of room [0-9A-Z]{4}-\\*\\*\\*\\* \\(hosted\\)"
+     "\\[friends\\] remembered a player of this room \\(hosted\\)"
     ]
    },
    {
@@ -34,7 +35,7 @@
      "wait 800"
     ],
     "log_must": [
-     "\\[friends\\] remembered player 'Test Host' of room [0-9A-Z]{4}-\\*\\*\\*\\*"
+     "\\[friends\\] remembered a player of this room"
     ]
    }
   ],

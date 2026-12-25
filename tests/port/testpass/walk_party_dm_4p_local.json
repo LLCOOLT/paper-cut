@@ -1,5 +1,5 @@
 {
- "desc": "One computer, 4 controllers; the Multiplayer page picks dm: its start",
+ "desc": "One computer, 4 controllers; the Multiplayer page picks dm: its start, then its end and the field again",
  "env": {
   "TTYD_MAP": "gor_01",
   "TTYD_STORY": "21",
@@ -11,9 +11,12 @@
   "TTYD_P3_PRESS": "a@410,a@500,a@590,a@680,a@770,a@860,a@950,a@1040,a@1130,a@1220,a@1310,a@1400,a@1490,a@1580,a@1670,a@1760,a@1850,a@1940,a@2030,a@2120",
   "TTYD_P4_PRESS": "a@420,a@510,a@600,a@690,a@780,a@870,a@960,a@1050,a@1140,a@1230,a@1320,a@1410,a@1500,a@1590,a@1680,a@1770,a@1860,a@1950,a@2040,a@2130",
   "TTYD_TOGETHER_PICK": "300:dm",
-  "TTYD_EXIT_FRAMES": 4000
+  "TTYD_EXIT_FRAMES": 90000,
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_RESULTS_PICK": "leave",
+  "TTYD_MODE_STOP": 5000
  },
- "timeout": 400,
+ "timeout": 1800,
  "input": [
   "wait 200 # timed: TTYD_P2_PRESS,TTYD_P3_PRESS,TTYD_P4_PRESS count frames from the script's first step",
   "shot 70_before",
@@ -89,6 +92,9 @@
   "press a",
   "wait 90",
   "shot 71_party_23",
+  "press_until_control a 40000",
+  "wait 60",
+  "where",
   "end"
  ],
  "groups": [
@@ -105,6 +111,8 @@
   "^\\[coop\\] Player 2 joined",
   "^launcher shot: ",
   "^\\[input\\] end$",
-  "^\\[dm\\] look ahead: "
+  "^\\[dm\\] look ahead: ",
+  "^\\[modes\\] boss rush (stopped|won|lost)",
+  "^\\[input\\] where: map '\\w+', .*control 1,"
  ]
 }

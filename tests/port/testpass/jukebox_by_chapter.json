@@ -1,0 +1,66 @@
+{
+ "desc": "The Jukebox by chapter (0.7.1), the remake linked: chapter 1 done with its three Shine Sprites, in a file that had none open before (its had= line). The list read from the linked copy; left from the first track goes to chapter 1's last one, which plays",
+ "groups": [
+  "remake_pages"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "75",
+  "TTYD_GSWF": "5538,5539,5540",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_RULE_TRACE": "1",
+  "TTYD_PAUSE_ROW": "Audio/Soundtrack/Jukebox",
+  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_REMAKE_MUSIC_DIR": "{remakedir}"
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "jukebox": 1,
+  "jukebox_unlock": 1
+ },
+ "user_files": [
+  "tests/port/testpass/modes/art_chapters/gameplus_us_file1.txt"
+ ],
+ "input": [
+  "wait 240",
+  "press_until_control b 1500",
+  "wait 30",
+  "press start",
+  "wait 60",
+  "press_until_tab right settings 600",
+  "wait 20",
+  "press a",
+  "wait 60",
+  "press a",
+  "wait 30",
+  "press down",
+  "wait 10",
+  "shot 01_track",
+  "press left",
+  "wait 10",
+  "shot 02_last",
+  "press a",
+  "wait 60",
+  "end"
+ ],
+ "expect_shots": [
+  "01_track",
+  "02_last"
+ ],
+ "log_must": [
+  "^\\[rule\\] jukebox_unlock on: the Jukebox's tracks: by chapter, its Shine Sprites found",
+  "^\\[jukebox\\] the linked remake's list: [1-9]\\d+ of the game's tracks in \\d+ chapters",
+  "^\\[jukebox\\] plays BGM_\\w+",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 600
+}

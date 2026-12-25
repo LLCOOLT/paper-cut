@@ -25,7 +25,7 @@
   "end"
  ],
  "log_must": [
-  "mods: dev\\.ttyd\\.hello-native: code running \\(mod API 2\\)",
+  "mods: dev\\.ttyd\\.hello-native: code running \\(mod API \\d+\\)",
   "\\[dev\\.ttyd\\.hello-native\\] map hei_01, story 70, Mario at -?\\d+ -?\\d+ -?\\d+",
   "\\[dev\\.ttyd\\.hello-native\\] item get 148 \\(now [1-9]\\d*\\)",
   "\\[dev\\.ttyd\\.hello-native\\] battle start",

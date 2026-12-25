@@ -1,0 +1,77 @@
+{
+ "desc": "Continue from quick resume's snapshot into File 1: its records read and kept as from the file select",
+ "groups": [
+  "records"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 30000,
+  "TTYD_LABS": "all",
+  "TTYD_SET_lab_scrapbook": "1",
+  "TTYD_LOAD_SAVE": "{out}/user/resume_test.gci",
+  "TTYD_LOAD_SAVE_SLOT": "0"
+ },
+ "settings": {
+  "skip_intro": 1,
+  "achievements": 1,
+  "widescreen": 1
+ },
+ "user_gen": [
+  {
+   "script": "tools/port/full_run_card.py",
+   "args": [
+    "92_ending"
+   ],
+   "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+  },
+  {
+   "script": "tools/port/full_run_card.py",
+   "args": [
+    "92_ending"
+   ],
+   "dest": "resume_test.gci"
+  },
+  {
+   "script": "tools/port/records_seed.py",
+   "args": [
+    "--name",
+    "A"
+   ],
+   "dest": "seeded.txt"
+  }
+ ],
+ "user_kept": [
+  "Album",
+  "Scrapbook",
+  "Seals",
+  "Stats",
+  "Achievements",
+  "TattleCounts",
+  "ShopLedger",
+  "AreaMaps",
+  "Stickers",
+  "Recap",
+  "gameplus_us_file1.txt",
+  "journal_us_file1.txt",
+  "USA"
+ ],
+ "input": [
+  "wait_seq 2 6000",
+  "until map ready 1800",
+  "wait 200",
+  "end"
+ ],
+ "log_must": [
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\[input\\] FAIL",
+  "OSPanic",
+  "\\*\\*\\* crash"
+ ],
+ "timeout": 600
+}

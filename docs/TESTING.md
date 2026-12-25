@@ -139,6 +139,8 @@ Small JSON (or TOML) files in `tests/port/testpass/`, named by their file:
 | `library_last` | `true`: the library's first disc is also the one last played (`last_disc.txt`), the one "Skip the launcher" plays at start |
 | `timeout`, `exit` | seconds before it is stopped (default 180); the exit codes that pass (default `[0]`, or `"any"`) |
 | `log_must`, `log_must_not` | regular expressions over the log |
+| `log_count` | `[{"rx": ..., "min": N, "max": N}]`: how many times a pattern is in the log (a `min` is a positive check). Lint refuses a log pattern that repeats a part with an open-ended run more than 8 times, like `(X[\s\S]*){32}`: a miss backtracks for hours, so count the line here instead |
+| `user_kept` | files and folders of the user folder that nothing may be lost from: what is there when the game starts must be there at the end, each text line the same or with its numbers grown (`["Album", "Scrapbook"]`) |
 | `file_must`, `file_must_not` | `{"file under the run folder": [regular expressions]}` (a crash report, a dump); a `file_must` file must be there (with `[]`, not empty; a folder, not empty) |
 | `shots_partial` | `true`: captures a frame or two apart (a GIF's) or past where the run ends: some are dropped, so at least one must be made, not every one |
 | `new` | `true`: its captures have no reference yet; a `compare` otherwise fails a capture the reference hasn't ("no reference"; a scenario the reference never ran at all is a skip either way) |
@@ -154,7 +156,7 @@ Small JSON (or TOML) files in `tests/port/testpass/`, named by their file:
 | `online` | two to four games playing together (below) |
 | `strict_waits` | `true`: the script's bare fixed waits over 60 frames before a press or a shot fail lint (below) |
 
-**Wait for the event, not a count of frames.** A loaded machine runs late: a fixed `wait 1200` before a guest's join came before the host's room did, and a press after `wait 90` landed while another page still had the cursor. `until COND [MAX]` (no input until COND holds, at most MAX frames, default 3600) waits for the event itself, with the same checks as `dev until`: `still` (Mario on a floor, at rest, unmoved for 4 frames: a warp's fall over), `map ready` / `map ready=NAME`, `menu`, `nomenu`, `control`, `settled`, `battle start`, `battle menu [mario|partner]`, `battle over`, `message idle`, `message waiting`, `message typed` (a page all typed: waiting for A, or its choice up), `message typing` (the next page begun), `language applied`, `setting KEY=V`, `drawn`, `lan rooms N`, `pick changed`, `map=NAME` and the rest of `dev until`'s. One not reached prints `[flows] FAIL: until COND not reached` and ends the run, which fails the row; `allow_failures` can't let a `[flows]` FAIL by. `shot NAME` holds the script until its frame is drawn and copied, so the next step's change (a language, a press) is never in the still. `testpass.py lint` counts the bare fixed waits over 60 frames that stand right before a press or a shot (`--waits` lists them, `--strict-waits` fails them); a wait kept on purpose (a clip's dwell, a press timed into an animation) says so with a `# dwell` or `# timed` comment on its line. It also fails a `log_must` that a harness line meets by itself (a press "chosen by the press before", an `ifnot`'s way out).
+**Wait for the event, not a count of frames.** A loaded machine runs late: a fixed `wait 1200` before a guest's join came before the host's room did, and a press after `wait 90` landed while another page still had the cursor. `until COND [MAX]` (no input until COND holds, at most MAX frames, default 3600) waits for the event itself, with the same checks as `dev until`: `still` (Mario on a floor, at rest, unmoved for 4 frames: a warp's fall over), `map ready` / `map ready=NAME`, `menu`, `nomenu`, `control` (Mario free and the fade in over: Start would be taken), `settled`, `battle start`, `battle menu [mario|partner]`, `battle over`, `message idle`, `message waiting`, `message typed` (a page all typed: waiting for A, or its choice up), `message typing` (the next page begun), `language applied`, `setting KEY=V`, `drawn`, `lan rooms N`, `movie at MS` (the remake movie playing at MS of its own clock), `pick changed`, `showstopper N M` (Showstopper's row N, 1-5, M frames into its change, 0 once it stands and takes presses; give a MAX after it), `map=NAME` and the rest of `dev until`'s. One not reached prints `[flows] FAIL: until COND not reached` and ends the run, which fails the row; `allow_failures` can't let a `[flows]` FAIL by. `shot NAME` holds the script until its frame is drawn and copied, so the next step's change (a language, a press) is never in the still. `testpass.py lint` counts the bare fixed waits over 60 frames that stand right before a press or a shot (`--waits` lists them, `--strict-waits` fails them); a wait kept on purpose (a clip's dwell, a press timed into an animation) says so with a `# dwell` or `# timed` comment on its line. It also fails a `log_must` that a harness line meets by itself (a press "chosen by the press before", an `ifnot`'s way out).
 
 **No false passes.** A scenario must have a positive check: `log_must`, `expect_shots`, `file_must`, `save_matches` or `fingerprint` (online: `linked` or `progress` left on, or a player's `log_must`). Without one, a run fails, and so does `testpass.py lint`, which also checks that every file parses and its fields and versions are known. On Aurora every capture asked for (`shots` frames, a script's `shot NAME`) must be made, with MSAA too. A file that doesn't parse, an unknown `--versions`, a run that selects nothing, and a scenario whose `user_from` failed all fail.
 
@@ -192,12 +194,58 @@ scenario on the real relay through `tools/port/relay_bridge.py`, only with
 `testpass.py run --real-relay` (skipped otherwise), each with a hard budget of
 the relay's requests (`--real-budget`, default 2,000).
 
+### Saves from older versions
+
+`tools/port/save_folder.py FOLDER` plays a folder of saves on this build, on copies: `.gci` card files, raw card images
+and slot files, from any version. Each file is loaded from the file select, saved at once, played a room and saved
+again, then loaded in a new start and saved once more. What the saves hold is compared at each step (the story, items,
+badges, partners, ranks, coins, the game's saved flags, the name, Paper Cut's id and settings). FOLDER is only read.
+The last line is `PASS`, `FAIL` or `NOT PLAYED` (exit 0, 1, 2). `--list` says what is in the folder, without a game.
+The oldest saves the repo has are in `tests/port/upgrade`:
+
+```
+python tools/port/save_folder.py tests/port/upgrade --out saves_played
+```
+
+### The save checker
+
+`tools/port/savecheck.py` checks the save code without the game. It compiles the real files (`cardmgr.c`,
+`resume_aurora.c`, `chapters_aurora.c`, `save_files.cpp` and about 50 more, listed in
+`tests/port/savecheck/modules.txt`) into a small library with a memory card, a user folder and a clock of its own, and
+drives it through orders of what a player does: a new game, play, a Save Block, autosave, Continue, chapter select,
+copy, erase, Save files, a lent run, shared storage, closing, a crash. After each step it compares every saved word, each
+file's identity, the library and the records beside the card with a book of what the player owns. A failure prints the
+shortest order in a player's words.
+
+    python tools/port/savecheck.py --build <an Aurora build folder> --depth 4 --faults
+
+The build folder is only read, for its compile commands. `--faults` cuts off every write (the program killed before it or
+half way through it, the power gone, a full disk, a file held by another program, killed on a full disk). `--old v0.7.0` adds going back to that
+release and updating again, `--devices` a second device, `--fast-display` a display faster than the game, and
+`--random <seconds>` long orders (the seed is printed; `--seed` plays them again). `--rev <commit>` checks any commit
+without a checkout of it, `--order` tells one order step by step. A step's fault is `:<kind>:<change>`, the
+change a number or `@` and part of a file's name (its first write to that file; with a `$` after it, a name that ends so).
+
+Orders that once lost something are kept in `tests/port/savecheck/orders.json` and run each time. "NOT LOOKED AT" names
+functions new in the game that answer 0 in the checker, which can hide what they are for: add their file to `modules.txt`,
+or their name to `standins.txt` when 0 is right. Before a release, on the final commit:
+
+    python tools/port/savecheck.py --build <folder> --rev <commit> --depth 4 --devices --old v0.7.0 --random 120 --brief
+    python tools/port/savecheck.py --build <folder> --rev <commit> --depth 3 --faults --random 120 --brief
+
+`--mistakes` checks the checker: each deliberate mistake in `tests/port/savecheck/mistakes.json`, put into a copy of the
+save code, has to be found. `tools/port/savecheck_real.py` plays a few of its orders in the real game (offscreen) and
+compares the two cards.
+
+The rows are `savecheck_short` (each merge) and `savecheck_long` (a release). Not covered: online play, rooms' own
+scripts, code mods, JP and EU, and what a stand-in answers in place of a feature that isn't compiled in.
+
 ### The online story playthrough
 
 The testpass group `online_story` (written by `tools/port/gen_online_story.py`) plays the
 story chain online: for every full-run segment the host plays the segment's own script
 and a guest joins at its start and follows. Both games are headless with `TTYD_FAST`, on
-the real relay's code run here (`"link": "local"`: `wrangler dev` in `port/relay`, one
+the real relay's code run here (`"link": "local"`: `tools/port/relay_local.mjs`, storage in memory, one
 for the whole run) through the shipped client path: the relay's WebSocket and the rooms'
 sealing, which the headless build has too (`port/include/port/net_sdl.h`).
 
@@ -217,6 +265,15 @@ live relay smoke (`online_story_live_smoke`, `"link": "live"`, only with
 python tools/port/testpass.py run online_story --run NAME --versions us --jobs 2
 python tools/port/online_follow.py <output>/testpass/NAME/online_story_02_frankly/us
 ```
+
+### The online rows in which the guests play
+
+The group `online_play` (written by `tools/port/gen_online_play.py`) plays story parts, every chapter's
+boss and faults with players who act (`online_play_soak`: the soaks; `online_play_regions`: JP and
+EU, not part of the 0.7.1 round): battles are fought for real (`TTYD_HANDS`, no
+god mode), each guest chooses its own commands and has its turns in the field (`wait_peer act:talk`). With
+`"check": {"same_world": true}` every game's last `[online-world]` line (`wait_peer world`) must be the
+host's: story, room, HP, coins, items, badges and the progress's digests.
 
 ### The online matrix
 
@@ -391,7 +448,9 @@ unsealed, so the mutations reach the game's own messages):
   `TTYD_NET_FUZZ_LAYERS` picks the handlers (default `mrdtfs`): `m` the
   unreliable messages, `r` every reliable one, `d` the connection's own (ack,
   ping, the reliable wrapper), `t` the relay's words, `f` the relay's frames,
-  `s` wrong seats, `p` before the handshake; `h` hellos, `k` the key's rounds
+  `n` the shaped ones (0.7.1's messages, the co-op's words, the hand-off's, the
+  battle menus', a room's state, and any message as what changed in it; with
+  `TTYD_ONL_ALL=1`), `s` wrong seats, `p` before the handshake; `h` hellos, `k` the key's rounds
   and `w` raw bytes into the reader restart sessions, so they're off unless
   asked for. `TTYD_NET_FUZZ_SEED` seeds it. With `TTYD_NET_FUZZ_LAST=<file>`
   each mutant is written there first; `TTYD_NET_FUZZ_REPLAY=<file>` hands that
@@ -426,26 +485,37 @@ A failed round's folder keeps its plan (the seeds), the logs, the relay's log
 and the last mutant. For memory errors, run it on the sanitizer build (below,
 "Sanitizer builds") with `--asan`, which puts the sanitizer's DLL on the path.
 
-### Online soak
+### A hostile player against the relay-only connection
 
-`tools/port/sync_longsoak.py` plays one long session: two to four headless
-games in a room on the stand-in relay walk about, go through hei_03 and
-hei_02's doors, open the Start menu, meet the rooms' enemies, and the guests leave the
-room and join it again about every `--rejoin-minutes` (12) of game time, under
-mild network faults (`--faults`; `--relay-faults` adds the relay's quiet
-drops). Every `--every` seconds it samples each game's memory and its
-`[sync] status:` line (linked, sent, got, resends, reconnects, unacknowledged),
-and at the end fails on a crash, a hang, memory growing more than
-`--max-mb-per-hour` per game-hour, messages per status line growing past 1.5x
-from the first quarter to the last, a game linked less than 80% of the time,
-or unacknowledged messages that never drain:
+`tools/port/ice_hostile.py --build <headless build>` checks that libjuice's
+relay-only mode (`port/third_party/libjuice/`) never sends a packet from the
+player's real address to another player: 100 tries of false candidates of every
+kind, against our `agent.c` (none may reach the test) and against libjuice's own
+(every try must). Build `ice_tool ice_tool_rules ice_tool_stock` first. It uses
+libjuice's own TURN server, on this computer only; `ice_tool turn` starts one for
+other tests (`tests/port/ice_tool.c`). About six minutes; `--long` adds two
+tries of a minute.
+
+### Hours of play
+
+`tools/port/sync_longsoak.py` plays one long session of headless games and measures them: with `--alone` a game by
+itself, with `--players 2` to `4` games together in a room on the stand-in relay on this computer (never the players'
+relay). They walk about, go through hei_03 and hei_02's doors, open the Start menu, meet the rooms' enemies, the one
+alone saves, and the guests leave the room and join it again about every `--rejoin-minutes` (12) of game time, under
+mild network faults (`--faults`; `--relay-faults` adds the relay's quiet drops).
 
 ```
-python tools/port/sync_longsoak.py --exe build-pc-us-headless/ttyd-us.exe \
-    --iso orig/G8ME01/game.iso --out soak --players 4 --game-hours 2
+python tools/port/sync_longsoak.py --alone --players 2 --game-hours 8 --out soak
 ```
 
-`<out>/samples.jsonl` has every sample and `<out>/summary.json` the verdict.
+Every few seconds each game's private memory, open handles, threads and processor time a frame are taken. At the end
+each is judged for steady growth: the first fifth is left out, the rest compared in eight parts by their medians, so
+that noise, one step, a sawtooth or a warm-up that levels off are no failure (`game_runs.py --selftest` holds that rule
+against made-up runs). It also fails on a crash, a hang, messages per status line growing past 1.5x from the first
+quarter to the last, a game linked less than 80% of the time, or unacknowledged messages that never drain. Its last
+line is `PASS`, `FAIL` or `NOT DONE` (exit 0, 1, 2; `NOT DONE`: too few samples to judge), after `--minutes` at the
+latest. `<out>/samples.jsonl` has every sample and `<out>/summary.json` the verdict.
+
 A game's exit code 6 is a test step that failed, most often a battle the auto
 battler couldn't end (`[story] STUCK` in its log, after 60 commands). A fight
 nothing on Mario's side can hurt (Bald Clefts' Defence against a Jump and a
@@ -453,6 +523,61 @@ Headbonk) isn't one: after 16 commands running with nothing that hurts and no
 foe's HP down, the auto battler runs away (`running away (nothing hurts the
 foes)`). Games still running when the host's game ends are stopped by the soak,
 and their exit code then counts for nothing.
+### The randomizer, played
+
+`randofull_*` rows warp from room to room and hand over what they can't take, so they prove what each place gives,
+never that a seed can be finished. These play a seed for real. From the first room of Rogueport Mario goes on foot
+through the rooms' own doors, along the logic's order, with the partners and items found so far, and he is never given
+anything (`port/src/test/rando_walk.c`, headless builds, or Aurora with `-DTTYD_TEST_WALK=ON`; never in a player's
+build):
+
+```
+python tools/port/rando_walks.py short --exe <headless ttyd-us.exe> --out <folder>     # for each merge
+python tools/port/rando_walks.py long  --exe ... --out ... --random 10                 # for a release
+python tools/port/rando_walks.py one "SEED;pools=31;goal=0;shines=0;rules=0,0,0,0" --exe ... --out ...
+```
+
+A game that can't go on says `[rwalk] STUCK` with the seed, the room, the story, what Mario has and what he wanted. A
+`[rwalk] HOP` is a room the walk couldn't cross and was helped over (`--strict` fails on one), a `HAND` a step played by
+its script, a `FIGHT LEFT` a fight run from after 60 commands: read those before calling a pass a proof. Fights are
+fought with the test hands' own strength, not a player's, and nothing is lost in them. Troubles are not played yet
+(`NOT WALKED`). Ways that need a ride, a switch or a flight are written by hand in `tests/port/rando_legs`.
+
+Every step is also one line of JSON (`[rstep]`): the room, the story, the chapters' stories and what changed.
+`[rcheck]` (also with `TTYD_RANDO_CHECK=1` in any test run of a file) counts what each found place should have given
+against what came, and fails on an item lost, given twice, or needed and used up.
+
+`tools/port/rando_soak.py play` draws random seeds and settings until it is stopped, one line each in `results.tsv`,
+the log and save kept for failures; `again N` plays a line again, `causes` groups the failures. `solve` runs seeds
+through the generator and the separate solver only (`rando_solve`), thousands at a time.
+
+### The randomizer, without the game
+
+Most of the randomizer is proved without playing. A game is only for what a scene does.
+
+- **`rando_solve`** (`tests/port/rando_solve.cpp`, a test program) makes seeds and plays them with a player of its own.
+  `--ingame N` plays N open-world seeds as the game lets a player do, `--from M` begins at seed M, `--threads T`. The
+  settings are the numbers a file keeps: `--entrances` (1 gates, 2 room doors, 4 ways, 8 rides), `--extra`, `--level`,
+  `--tricks`, `--pools`, `--goal`, `--shines`. `--seed CODE` plays one and prints its doors, ways and rides. `--ingame 1 --seed CODE` plays one
+  as the game lets a player do.
+- **Files of an earlier version**: `--pclogic 2` makes the places as 0.7.0 did, and `--handover` adds what the game hands
+  over in such a file. Every one of them has to finish too.
+- **`--plant gate|room|way|ride|shop|hunt|trick|name`** breaks something after the seed is made. The solver has to report
+  it, else its "solved" says nothing. `name` takes away the cure that brings Mario to Doopliss with the ways mixed.
+- **`rando_finds_solve`** does the same for More finds and More partners, **`shop_books_test`** checks Rogueport's shelves
+  beside a Super Luigi book.
+- **`tools/port/rando_facts.py OUT.json`** reads from the rooms' scripts every door, every scene that changes the room,
+  every door or wall that is shut, and the story, flags and items asked for on the way there. About a minute. The file
+  holds the disc's content: never commit it. `--count` says what was read and what couldn't be.
+- **`tools/port/rando_tables.py`** compares the generator's tables with those facts: the rooms, ways, doors, ways back and
+  shop lists. It prints what doesn't agree and has no written reason, and fails then; the release script runs it.
+  `--all` shows the explained differences, `--bare` the same without the reasons (for a second reader), `--asks` what the
+  scripts ask on each way, `--plant` puts a wrong line into each table and expects each to be found. A new shop list
+  that no place is written to is found here (`SHOP_LISTS` has the reasons).
+
+Rows for what only a game shows: `ways_doopliss_gate` (an old mixed file gets to Doopliss's question) and
+`rando_shop_books` (a seed's shelves beside a book).
+
 ### Sanitizer builds
 
 A crash only a phone shows is often a memory error a computer gets away with. A
@@ -485,7 +610,9 @@ Scenarios can add `"ERROR: AddressSanitizer"` and `"runtime error:"` to their
 
 The overnight soak, `tools/port/asan_soak.py [--hours 8] [--undrawn]`, does that round after round with every
 headless scenario (online ones too, never the real relay) until its deadline, and collects every sanitizer
-report, one entry per place in the code, in `asan_soak/<name>/findings.txt` of the git-ignored output folder.
+report, one entry per place in the code, in `asan_soak/<name>/findings.txt` of the git-ignored output folder. The last
+round has `--last-round` minutes past the deadline, then it is ended. Its last line is `PASS`, `FAIL` or `NOT DONE`
+(exit 0, 1, 2); a round whose scenarios didn't all run is `NOT DONE`.
 
 Two test hooks reproduce how a phone runs:
 
@@ -569,3 +696,25 @@ python tools/port/android_dualscreen_test.py --apk app-us-release.apk --keep
   real dual-screen handheld: that its second display is reported as built in
   (`Display.getType()`), how its own launcher places the game on either
   screen, touch on its panel, and its performance.
+
+## Stuck on purpose
+
+`tools/port/rando_stuck.py` tries to get stuck in the randomizer's open world. The rule it holds the game to: from any
+place where a player can save there is a way on, or a way back to Rogueport. It plays headless games, needs a disc in
+`orig/G8ME01` and two programs of the headless build: the game and `rando_stuck_min` (`ninja rando_stuck_min`).
+
+- `areas`: each row of `tests/port/rando_stuck/areas.json` is a place with a Save Block. Mario starts there with exactly
+  the fewest things the logic lets him in with (`rando_stuck_min` works them out) and walks out by the doors, on his own
+  feet (`port/src/test/rando_walk.c`). `--variants plain,reload,lost`: also after saving and starting the game again,
+  and after a lost fight and the file loaded from the title. `--all-sets`: with every smallest set. A row with `trip` is
+  a one-way trip, whose way on is its chapter's end: SKIP before that story, since only the full walk plays it.
+- `orders` (`orders.json`): several chapters open at once, walked between; no story may fall back.
+- `arrivals` (`arrivals.json`): every shuffled door, gate and one-way scene Mario can arrive by, left again by the same door.
+  `tools/port/rando_leave.py arrivals` reads from the rooms' scripts, without a game, at which story steps that door shuts.
+- `cases` (`cases.json`): files loaded one after another in one session, New Game+, a full bag, the windows after a boss.
+- `mix N`: N areas and N/4 orders drawn at random. It prints `--from SEED`; the same seed draws the same mix.
+- `one NAME/STORY/VARIANT/SET`: one again, as its line names it.
+
+In the game: the input script's `rstuck` step (`port/include/port/rando_stuck.h`), in test builds only. A STUCK line says
+where Mario stands, every chapter's story, what he holds, and whether fast travel would still take him out. It may be the
+walk's fault: look at the room before calling it a softlock.

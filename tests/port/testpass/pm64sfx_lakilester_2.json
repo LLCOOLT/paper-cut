@@ -1,5 +1,5 @@
 {
- "desc": "Paper Mario 64 sound effects (on): Lakilester in battle in the Rogueport Sewers, move 2, on Aurora (offscreen: the PM64 partners and enemies are Aurora's, pm64_aurora.c; headless has none), the mixed sound written to audio.wav (music muted: the effects alone)",
+ "desc": "Paper Mario 64 sound effects (on): Lakilester in battle in the Rogueport Sewers, move 2 (Spiny Surge; its command done for you), on Aurora (offscreen: the PM64 partners and enemies are Aurora's, pm64_aurora.c; headless has none), the mixed sound written to audio.wav (music muted: the effects alone)",
  "groups": [
   "pm64",
   "pm64sfx"
@@ -17,21 +17,32 @@
   "TTYD_EXIT_FRAMES": 3000,
   "TTYD_PM64_LOG": 1,
   "TTYD_PM64_SFX_LOG": 1,
-  "TTYD_AUDIO_WAV": "{out}/audio.wav"
+  "TTYD_SURROUND_WAV": "{out}/audio.wav",
+  "TTYD_MUSIC_LOG": 1,
+  "TTYD_SFX_LOG": 1,
+  "TTYD_PM64_SFX_DUMP": "{out}|LAKILESTER_THROW_SPINY_A,LAKILESTER_THROW_SPINY_B"
  },
  "settings": {
   "pm64_join": 0,
   "pm64_partners": 1,
   "pm64_met_all": 1,
   "pm64_sfx": 1,
-  "music_mute": 1
+  "music_mute": 1,
+  "ac_attack_assist": 2
  },
  "input": "tests/port/input/pm64sfx_move1.txt",
  "log_must": [
   "\\[pm64\\] TTYD_PM64_ROM: linked US",
   "\\[pm64\\] Lakilester in ",
-  "\\[pm64sfx\\] SFX_"
+  "^\\[pm64sfx\\] \\S+ -> 0x\\w+ LAKILESTER_THROW_SPINY_A "
  ],
  "log_must_not": [],
- "timeout": 240
+ "timeout": 240,
+ "audio_oracle": {
+  "music": false,
+  "pm64_heard": {
+   "LAKILESTER_THROW_SPINY_A": 1,
+   "LAKILESTER_THROW_SPINY_B": 1
+  }
+ }
 }

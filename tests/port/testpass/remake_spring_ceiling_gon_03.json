@@ -1,0 +1,49 @@
+{
+ "desc": "Remake rules > Spring Jump ceilings on, the remake linked (its roofs read on the device): gon_03 (Hooktail Castle): the GameCube's own ceiling is over Mario within its jump's reach, so it comes first and no roof is added; the Spring Jump bonks it as the GameCube game has it and comes back down.",
+ "groups": [
+  "remake_spring_ceiling"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_MAP": "gon_03",
+  "TTYD_STORY": "405",
+  "TTYD_JUMP_LOG": "1",
+  "TTYD_EXIT_FRAMES": 3000
+ },
+ "settings": {
+  "playable_luigi": 0,
+  "hold_spring": 1,
+  "remake_spring_ceiling": 1,
+  "remake_look": 0,
+  "remake_rooms": 0
+ },
+ "input": [
+  "press_until_control b 900",
+  "give 0x7",
+  "give 0x8",
+  "goto -117 40 -68",
+  "wait 120",
+  "where",
+  "stick 0 0 100 a # held: the Spring Jump (Hold to Spring Jump), charged to the full",
+  "release",
+  "wait 30",
+  "where",
+  "wait 400",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "\\[jump\\] a Spring Jump from holding A",
+  "\\[spring ceiling\\] gon_03: the GameCube's own ceiling at y 200 comes first \\(roof \\d+\\)",
+  "\\[input\\] where: map 'gon_03', Mario at -?\\d+ 163 -?\\d+,"
+ ],
+ "log_must_not": [
+  "\\[spring ceiling\\] gon_03: (bonk at|roof at)"
+ ],
+ "timeout": 240
+}

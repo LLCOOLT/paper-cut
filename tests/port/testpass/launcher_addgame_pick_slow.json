@@ -1,0 +1,43 @@
+{
+ "desc": "Add a game's picked file (as the file dialog answers it: TTYD_LAUNCHER_PICK) is read behind the link's stage on a thread of its own, the window drawing all along, then added (the Onn tablet, 0.7.0: the window went dark after the pick and nothing was added). A slow device's reading is made with TTYD_LAUNCHER_PICK_SLOW_MS so the stage shows; then the disc is in the list.",
+ "groups": [
+  "menus",
+  "launcher",
+  "footlights"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "settings": {
+  "window_w": 1600,
+  "window_h": 900
+ },
+ "env": {
+  "TTYD_NO_LAUNCHER": null,
+  "TTYD_LAUNCHER_STILL": 1,
+  "TTYD_LAUNCHER_SHOT_EXIT": 1,
+  "TTYD_EXIT_FRAMES": 120,
+  "TTYD_LAUNCHER_PICK": "1:{iso}",
+  "TTYD_LAUNCHER_PICK_SLOW_MS": 1500,
+  "TTYD_LAUNCHER_SHOT": "6:addgame_pick_slow"
+ },
+ "expect_shots": [
+  "addgame_pick_slow"
+ ],
+ "log_must": [
+  "^\\[launcher\\] picked: .* \\(read behind the stage\\)$",
+  "^\\[link\\] Adding the game: started$",
+  "^\\[link\\] Adding the game: shown after \\d+ ms$",
+  "^\\[link\\] Adding the game: stage shown \\d+ frames$",
+  "^\\[link\\] Adding the game: done in \\d+ ms",
+  "^\\[add a game\\] said: Found Paper Mario: The Thousand-Year Door \\(.*\\)\\. It's in your discs\\.$",
+  "^\\[launcher\\] picked and added: .* \\(G8ME01\\)$"
+ ],
+ "log_must_not": [
+  "^\\[link\\] .*: cancelled"
+ ],
+ "exit": "any",
+ "timeout": 90,
+ "disc": false
+}

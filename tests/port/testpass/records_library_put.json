@@ -1,0 +1,86 @@
+{
+ "desc": "Save files' Put into File 1 (its button's own code, by $TTYD_SAVE_PUT): the file that was there takes its Album, seals and Scrapbook to its library entry, the one put in brings its own (0.7.0 wiped the first one's)",
+ "groups": [
+  "records"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 30000,
+  "TTYD_LABS": "all",
+  "TTYD_SET_lab_scrapbook": "1",
+  "TTYD_SAVE_PUT": "dd44ee55ff66:1"
+ },
+ "settings": {
+  "skip_intro": 1,
+  "achievements": 1,
+  "widescreen": 1
+ },
+ "user_gen": [
+  {
+   "script": "tools/port/full_run_card.py",
+   "args": [
+    "92_ending"
+   ],
+   "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+  },
+  {
+   "script": "tools/port/records_seed.py",
+   "args": [
+    "--name",
+    "A",
+    "--card-id",
+    "aa11bb22cc33",
+    "--kept",
+    "dd44ee55ff66"
+   ],
+   "dest": "seeded.txt"
+  }
+ ],
+ "input": [
+  "wait_seq 1 4800",
+  "press_until_seq start 6 1200",
+  "wait 420",
+  "press a",
+  "wait 90",
+  "press a",
+  "wait_seq 2 3000",
+  "until map ready 1800",
+  "wait 200",
+  "end"
+ ],
+ "log_must": [
+  "^\\[savefiles\\] test: put dd44ee55ff66:1: done$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\[input\\] FAIL",
+  "OSPanic",
+  "\\*\\*\\* crash"
+ ],
+ "timeout": 600,
+ "file_must": {
+  "user/Save files/USA/aa11bb22cc33/slot/album.txt": [
+   "^had 131$",
+   "^hint 45$"
+  ],
+  "user/Save files/USA/aa11bb22cc33/slot/seals.txt": [
+   "^boss 1 32$"
+  ],
+  "user/Save files/USA/aa11bb22cc33/slot/scrapbook/book.txt": [
+   "^pic 39 1 1 1 039_1_1.png$"
+  ],
+  "user/Album/G8ME01/file1.txt": [
+   "^had 60$"
+  ],
+  "user/Seals/G8ME01/file1.txt": [
+   "^chapter 3 16$"
+  ],
+  "user/Scrapbook/G8ME01/file1/book.txt": [
+   "^pic 56 1 1 1 056_1_1.png$"
+  ]
+ }
+}

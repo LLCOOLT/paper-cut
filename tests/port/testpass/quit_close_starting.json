@@ -1,5 +1,5 @@
 {
- "desc": "The window's close before the first frame is drawn, the graphics API still starting ($TTYD_QUIT_AT=1): a clean exit, and gpu_start.txt keeps no 'starting' line (only a crash or a hang inside the driver passes an API over). quit_close_starting_next starts again from its user folder",
+ "desc": "The window's close before the first frame is drawn, the graphics API still starting ($TTYD_QUIT_AT=1; $TTYD_WARMUP=0: no Preparing graphics first, whose frames are drawn ones: on a cache the build hadn't filled yet it drew before the close, int071_g): a clean exit, and gpu_start.txt keeps no 'starting' line (only a crash or a hang inside the driver passes an API over). quit_close_starting_next starts again from its user folder",
  "groups": [
   "quit",
   "platform"
@@ -8,7 +8,8 @@
   "us"
  ],
  "env": {
-  "TTYD_QUIT_AT": 1
+  "TTYD_QUIT_AT": 1,
+  "TTYD_WARMUP": "0"
  },
  "input": [
   "wait 600",

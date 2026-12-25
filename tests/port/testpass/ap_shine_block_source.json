@@ -1,0 +1,75 @@
+{
+ "desc": "Archipelago built in (found by the full-seed playthrough, randofull_ap_smoke): a Shine Sprite block's item checks its own place. The block's item was made with no saved flag, so the pickup's place was found by the item's kind alone and a shelf of the same area holding the same item was checked instead (gor_02's block's Fire Flower checked Rogueport Westside Shop: Volt Shroom in gor_03). The stand-in server's seed puts a Fire Flower (77772059) at both; Mario hits pblk1 in gor_02: its place is checked by its source, the shelf isn't",
+ "groups": [
+  "ap_fix071",
+  "randofull"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "user_gen": [
+  {
+   "script": "tools/port/ap_standin_server.py",
+   "args": [
+    "--spawn",
+    "--port",
+    "{aport}",
+    "--slot",
+    "Mario",
+    "--seconds",
+    "420",
+    "--missing",
+    "78780062,78780102",
+    "--placements",
+    "78780062:77772059:1,78780102:77772059:1"
+   ],
+   "dest": "ap_server.jsonl"
+  }
+ ],
+ "env": {
+  "TTYD_MAP": "gor_02",
+  "TTYD_PARTY": "1",
+  "TTYD_NO_MODS": "1",
+  "TTYD_AP_SERVER": "ws://127.0.0.1:{aport}",
+  "TTYD_AP_SLOT": "Mario",
+  "TTYD_AP_SOCKET": "mbedtls",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_STORY": "21",
+  "TTYD_OPEN_SEED": "APWAYS",
+  "TTYD_OPEN_AP": "1"
+ },
+ "input": [
+  "wait 120",
+  "press_until_control b 3000",
+  "wait 600",
+  "mobj_hit pblk1",
+  "wait 120",
+  "press_until_control a 3000",
+  "wait 120",
+  "where flag 5525",
+  "where flag 6207",
+  "end"
+ ],
+ "log_must": [
+  "archipelago: connected as Mario",
+  "archipelago: the game's side built in",
+  "\\[mobj\\] Shine Sprite block pblk1: item 132",
+  "\\[input\\] where flag GSWF_GOR02_SHINE_SPRITE_1 \\(5525\\) = 1",
+  "\\[input\\] where flag - \\(6207\\) = 0",
+  "\\[input\\] end"
+ ],
+ "log_must_not": [
+  "archipelago: the server refused",
+  "archipelago: can't connect",
+  "picked up 0x84"
+ ],
+ "file_must": {
+  "user/ap_server.jsonl": [
+   "\"cmd\": \"LocationChecks\", \"locations\": \\[[^\\]]*78780062"
+  ]
+ },
+ "timeout": 400
+}

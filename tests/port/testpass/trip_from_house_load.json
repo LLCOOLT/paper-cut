@@ -1,0 +1,64 @@
+{
+ "desc": "The file autosaved as Mario came back from a special place begun inside Glitzville's bar (trip_from_house), loaded: he stands on the ground in tou_01 and walks. Before he fell for ever, with no menu to be opened",
+ "groups": [
+  "special",
+  "saves",
+  "world"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "user_from": "trip_from_house",
+ "user_gen": [
+  {
+   "script": "tools/port/mp_card.py",
+   "dest": "reload.gci",
+   "args": [
+    "@USA/Card A/01-G8ME-mariost_save_file.gci",
+    "--slot",
+    "0",
+    "--region",
+    "{version}"
+   ]
+  }
+ ],
+ "env": {
+  "TTYD_LOAD_SAVE": "{out}/user/reload.gci",
+  "TTYD_LOAD_SAVE_SLOT": "0",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 20000
+ },
+ "settings": {
+  "skip_any_scene": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "until still 300",
+  "where",
+  "hold down 60",
+  "wait 60",
+  "where",
+  "shot loaded",
+  "press start",
+  "dev until menu 120",
+  "end"
+ ],
+ "expect_shots": [
+  "loaded"
+ ],
+ "log_must": [
+  "\\[warp\\] save reload\\.gci",
+  "\\[input\\] where: map 'tou_01'",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "\\[flows\\] FAIL",
+  "Mario at -?\\d+ -\\d\\d+"
+ ],
+ "timeout": 400
+}

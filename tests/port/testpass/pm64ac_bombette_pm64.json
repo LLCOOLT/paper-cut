@@ -48,10 +48,10 @@
  ],
  "log_must": [
   "\\[pm64\\] TTYD_PM64_ROM: linked",
-  "^\\[movesweep\\] \\S+ 'Body Slam' \\(row \\d+ of \\d+, rank 2\\): the move took \\d+ frames$",
-  "^\\[movesweep\\] \\S+ 'Bomb' \\(row \\d+ of \\d+, rank 2\\): the move took \\d+ frames$",
-  "^\\[movesweep\\] \\S+ 'Power Bomb' \\(row \\d+ of \\d+, rank 2\\): the move took \\d+ frames$",
-  "^\\[movesweep\\] \\S+ 'Mega Bomb' \\(row \\d+ of \\d+, rank 2\\): the move took \\d+ frames$"
+  "^\\[movesweep\\] \\S+ 'Body Slam' \\(row \\d+ of \\d+, rank 2\\): the move took \\d+ frames\\b",
+  "^\\[movesweep\\] \\S+ 'Bomb' \\(row \\d+ of \\d+, rank 2\\): the move took \\d+ frames\\b",
+  "^\\[movesweep\\] \\S+ 'Power Bomb' \\(row \\d+ of \\d+, rank 2\\): the move took \\d+ frames\\b",
+  "^\\[movesweep\\] \\S+ 'Mega Bomb' \\(row \\d+ of \\d+, rank 2\\): the move took \\d+ frames\\b"
  ],
  "log_must_not": [
   "\\[movesweep\\] .*STUCK",

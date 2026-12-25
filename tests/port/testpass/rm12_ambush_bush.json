@@ -1,0 +1,76 @@
+{
+ "desc": "Petal Meadows' bush: passing it a Koopa Troopa leaps out, the fight starts and is won, and passing again brings no second one",
+ "groups": [
+  "world",
+  "maps_remake",
+  "ambush"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_RULE_TRACE": "1",
+  "TTYD_EXIT_FRAMES": 26000,
+  "TTYD_MAP": "hei_02",
+  "TTYD_STORY": "30",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_AUTO_BATTLE_TURNS": 200,
+  "TTYD_GOD": "1",
+  "TTYD_GOD_POWER": "10"
+ },
+ "settings": {
+  "remake_ambushes": 2
+ },
+ "input": [
+  "wait 120",
+  "press_until_control b 1500",
+  "wait 30",
+  "shot before",
+  "goto 20 0 40",
+  "wait 20",
+  "goto 80 0 40",
+  "wait 3",
+  "walk_to 110 40 300",
+  "wait 60",
+  "shot bush",
+  "wait 100",
+  "shot leap",
+  "until battle 2400",
+  "shot battle",
+  "until battle over 9000",
+  "until control 3000",
+  "wait 60",
+  "where",
+  "goto 20 0 40",
+  "wait 20",
+  "goto 130 0 40",
+  "wait 60",
+  "until control 6000",
+  "goto 20 0 40",
+  "wait 20",
+  "goto 130 0 40",
+  "wait 60",
+  "until control 6000",
+  "where",
+  "end"
+ ],
+ "timeout": 400,
+ "log_must": [
+  "hei_02: the ambush waits",
+  "^\\[remake\\] hei_02: the ambush, Mario",
+  "^\\[remake\\] hei_02: the ambush's fight",
+  "(?s)the ambush's fight.*\\[music\\] battle music",
+  "^\\[remake\\] hei_02: the ambush is over, won",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "(?s)the ambush, Mario.*the ambush, Mario",
+  "(?s)the ambush's fight.*the ambush's fight"
+ ]
+}

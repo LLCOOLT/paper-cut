@@ -1,0 +1,46 @@
+{
+ "desc": "The randomizer's Pit and Dazzle on (32, with Paper Cut badges, 2): the Pit of 100 Trials' chest on floor 10 gives the seed's badge (0x16B) and its flag is set",
+ "groups": [
+  "rando",
+  "release"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "21",
+  "TTYD_PARTY": "1",
+  "TTYD_OPEN_SEED": "RANDOPOOL1",
+  "TTYD_OPEN_RULES": "0,0,0,0,34,0",
+  "TTYD_OPEN_PLACE": "5075=1346568555",
+  "TTYD_FULLRUN_ONLY": "78780638",
+  "TTYD_GOD": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_AUTO_BATTLE_RUN": "1",
+  "TTYD_EXIT_FRAMES": 40000
+ },
+ "input": [
+  "wait 120",
+  "press_until_control a 3000",
+  "fullrun 30000",
+  "wait 60",
+  "where flag 5075",
+  "where have 363",
+  "end"
+ ],
+ "log_must": [
+  "\\[fullrun\\] check 1 Pit of 100 Trials Floor 10: Sleepy Stomp .*\\(0x16B\\).*: PASS",
+  "where flag \\S+ \\(5075\\) = 1",
+  "where have 363 = 1",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 400
+}

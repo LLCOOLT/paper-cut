@@ -1,0 +1,140 @@
+{
+ "desc": "The storage list at a shop's counter (Sell > From storage, more items than it shows) as the picture changes shape while it's open, the GameCube menus: 20:9, 4:3, 32:9, 16:9 and the window's own again; each list whole inside its window, scrolled to its end and back",
+ "groups": [
+  "map_frame",
+  "menus"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_AUTO_TEXT": "0",
+  "TTYD_EXIT_FRAMES": 60000,
+  "TTYD_GSWF": "0",
+  "TTYD_STORY_KICK": "talk:shopper_talk_evt",
+  "TTYD_STORY_KICK_AFTER": "1100",
+  "TTYD_AUTO_CHOICE": "*:p",
+  "TTYD_SHOT_FINAL": "1"
+ },
+ "settings": {
+  "background_input": 1,
+  "widescreen": 1,
+  "aspect_ratio": 6,
+  "window_w": 1600,
+  "window_h": 720,
+  "remake_look": 0,
+  "texture_remake_ui": 0,
+  "texture_remake_icons": 0,
+  "shop_plus": 1,
+  "skip_any_scene": 1
+ },
+ "input": [
+  "wait 240",
+  "press_until_control b 1500",
+  "wait 30",
+  "keep 0x80",
+  "keep 0x81",
+  "keep 0x82",
+  "keep 0x83",
+  "keep 0x84",
+  "keep 0x85",
+  "keep 0x86",
+  "keep 0x87",
+  "keep 0x88",
+  "keep 0x89",
+  "keep 0x8A",
+  "keep 0x8B",
+  "keep 0x94",
+  "keep 0x95",
+  "press_until_choice a 2500",
+  "wait 20",
+  "press down",
+  "wait 10",
+  "press a",
+  "press_until_choice a 600",
+  "wait 20",
+  "press down",
+  "wait 10",
+  "press a",
+  "wait 60",
+  "press a",
+  "wait 90",
+  "press a",
+  "wait 240",
+  "shot list_209",
+  "setting aspect_ratio 1",
+  "wait 40",
+  "shot list_43",
+  "setting aspect_ratio 5",
+  "wait 40",
+  "shot list_329",
+  "hold down 200",
+  "wait 40",
+  "shot list_329_end",
+  "setting aspect_ratio 2",
+  "wait 40",
+  "shot list_169_end",
+  "hold up 200",
+  "wait 40",
+  "setting aspect_ratio 6",
+  "wait 40",
+  "shot list_209_again",
+  "end"
+ ],
+ "expect_shots": [
+  "list_209",
+  "list_43",
+  "list_329",
+  "list_329_end",
+  "list_169_end",
+  "list_209_again"
+ ],
+ "timeout": 600,
+ "hue_check": {
+  "list_209": [
+   {
+    "what": "the list's title: the list is up",
+    "box": [
+     0.55,
+     0.235,
+     0.69,
+     0.28
+    ],
+    "hue": [
+     195,
+     220
+    ],
+    "sat": 0.5,
+    "light": [
+     0.3,
+     0.7
+    ],
+    "min": 0.4
+   }
+  ],
+  "list_209_again": [
+   {
+    "what": "the list's title: the list is up",
+    "box": [
+     0.55,
+     0.235,
+     0.69,
+     0.28
+    ],
+    "hue": [
+     195,
+     220
+    ],
+    "sat": 0.5,
+    "light": [
+     0.3,
+     0.7
+    ],
+    "min": 0.4
+   }
+  ]
+ }
+}

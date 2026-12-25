@@ -98,7 +98,7 @@
   "^\\[ac\\] command 10 of unit kind 222: result 2 \\(success\\)",
   "^\\[input\\] end$",
   "^\\[remake3d\\] b_mario M_J_1B -> ",
-  "^\\[remakefx\\] effKamekiTornadeN64Entry type 0 -> MAR/Eff_MAR_BTL_Tatumaki \\(3 emitters\\) at .* x1\\.00$"
+  "^\\[remakefx\\] effKamekiTornadeN64Entry type 0 -> MAR/#h9c5031db8b0ebfe1 \\(3 emitters\\) at .* x1\\.00$"
  ],
  "log_must_not": [
   "OSPanic",

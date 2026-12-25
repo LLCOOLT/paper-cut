@@ -1,0 +1,51 @@
+{
+ "desc": "Paper Mario 64's bosses in their own chapters ('once it's over'): muj_01 at story 278, one before the train ticket (STG5_65): the camp's people stand as they finally do from then on (muj_01.c), the castaways' coming and going there before it: nobody there yet",
+ "groups": [
+  "after_chapter",
+  "pm64",
+  "pm64_chapter"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "pm64_partners": 1,
+  "pm64_join": 1,
+  "pm64_bosses": 1
+ },
+ "env": {
+  "TTYD_MAP": "muj_01",
+  "TTYD_STORY": 278,
+  "TTYD_PARTY": "1,2,3,4,5,6,7",
+  "TTYD_EXIT_FRAMES": 3000,
+  "TTYD_PM64_ROM": "{pm64rom}",
+  "TTYD_PM64_LOG": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "until still 900",
+  "shot room",
+  "where npcs",
+  "wait 60",
+  "end"
+ ],
+ "expect_shots": [
+  "room"
+ ],
+ "log_must": [
+  "^\\[pm64\\] story bosses in muj_01: none$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "\\[pm64\\] story boss: .* waits in muj_01"
+ ],
+ "timeout": 240
+}

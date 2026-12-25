@@ -76,8 +76,12 @@ If Paper Cut finds a plain Super Paper Mario image where it looks, the card says
 
 ## The Switch remake
 
-Pick the folder you extracted from **your own copy** of the 2024 Switch remake, extracted by you. The right folder
-has `sound`, `ui`, `character` and `map` in it. This page gives no steps for dumping or extracting a game.
+This link takes a **folder**, not a game file: the whole `romfs` folder you extracted from **your own copy** of the 2024
+Switch remake, or the folder it's in. The `romfs` folder has `sound`, `ui`, `character` and `map` right inside it, and
+every feature below needs the whole of it: `ui/cmn` or `character/pera` on their own aren't enough. The base game
+(1.0.0) works, and so does the base game with the 1.0.1 update merged in; the update dumped on its own doesn't (it
+has only the files the update changed). Not an `.nsp` or `.xci`, not `exefs`, not a folder inside `romfs`. On iOS and
+Android the picker opens in folder mode. This page gives no steps for dumping or extracting a game.
 
 It unlocks:
 
@@ -100,8 +104,11 @@ Settings > Graphics has the remake look in two rows, each on once the folder is 
 room: if it runs clearly under 60 frames a second it steps down once and says so once. The row shows what Auto chose, for example "Auto (lighter)". Pick a level yourself to keep it.
 
 The 2D art is made by itself on your device, from the folder and your own GameCube disc, as soon as the folder is
-linked: in the launcher, or in the background while you play. The game shows its own art until it is ready, then
-switches in place; a small line in the corner says how far it is. Nothing needs pressing.
+linked: in the launcher, or, when you press Play before it is done, on the "Preparing graphics" screen before the game
+starts (RecompLauncher's setup step makes it too). That happens once; later starts go straight in. Any button, key,
+click or tap on that screen starts the game at once: the rest is then made in the background while you play, the
+game showing its own art until it is ready and a small line in the corner saying how far it is. Nothing needs
+pressing.
 
 When the folder isn't the right one, the card says what it found:
 
@@ -113,7 +120,10 @@ When the folder isn't the right one, the card says what it found:
 - **Not found here: ...**: the folders it lacks.
 - **Packed game files**: Paper Cut never opens NSP, XCI or NCA files; pick the folder already extracted.
 
-With no folder picked, a folder named `remake_music` in Paper Cut's user folder is used when it's there.
+With no folder picked, a folder named `remake_music` in Paper Cut's user folder is used when it's there. On iPhone and
+iPad, the `romfs` folder copied into Paper Cut's own folder in the Files app (On My iPhone > Paper Cut, beside your
+disc) is found too: `romfs` itself, a folder holding it, or a `romfs` under another name. Forget the folder (or
+Unlink) on a folder found this way keeps it unlinked until you pick one.
 
 ## When a linked folder moves
 
@@ -130,7 +140,10 @@ More: [REMAKE_MUSIC.md](REMAKE_MUSIC.md), [REMAKE_ICONS.md](REMAKE_ICONS.md).
   that folder. A picked remake folder works as on a computer: its music, icons, menus, characters and rooms are all
   read from it where it is (nothing copied). Pick the romfs folder itself or the one with romfs in it: Android lets
   Paper Cut read nothing above the folder picked.
-- **iPhone and iPad:** the document picker; Paper Cut keeps access to the folder you pick for the next launch.
+- **iPhone and iPad:** the document picker; Paper Cut keeps access to the folder you pick for the next launch and
+  reads it where it is (nothing copied), in iCloud Drive or on the device. In the picker, go into the `romfs` folder
+  (or the folder holding it) and press **Open**. Or skip the picker: copy the `romfs` folder into Paper Cut's folder in
+  the Files app and it's found by itself. A picker that couldn't open says why on the card; press the button again.
 
 ## Each game's own page
 
@@ -139,3 +152,6 @@ its foes and bosses, then its looks and sounds. **Remake** (Link the remake, its
 **Paper Mario 64** and **PM64: foes and more** (its bosses, foes, badges, recipes, looks and sounds), **Super Paper
 Mario** (Link Super Paper Mario, Pixls, Flip to 3D, Flip secrets, its bosses and foes) and **Sticker Star**. Each
 link row is the same link as its card here, with a button that opens Your games.
+
+HD texture packs made for Paper Mario 64, Super Paper Mario and Sticker Star work with their linked game's pictures:
+[MODDING.md](MODDING.md#packs-for-the-linked-games) says where they go, and Mods > Browse > Texture packs lists some.

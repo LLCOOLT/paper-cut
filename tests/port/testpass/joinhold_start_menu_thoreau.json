@@ -1,0 +1,91 @@
+{
+ "desc": "In the room a partner joined in, who stands in the place is the player's to pick (0.7.0: the friend picked was saved but never came out until Mario left the room). Koops joins in hei_01, then the Start menu's Koops row (Your games) steps to Thoreau: he is out once the menu closes",
+ "groups": [
+  "joinhold",
+  "pm64"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_MAP": "hei_01,w_bero",
+  "TTYD_STORY": 25,
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_PAUSE_ROW": "Games and mods/Your games/Koops",
+  "TTYD_LABS": "spm_link,spm_pixl_party",
+  "TTYD_SPM_SOURCE": "{spmdisc}"
+ },
+ "settings": {
+  "pm64_partners": 0,
+  "pm64_join": 0,
+  "spm_pixl_met_all": 1,
+  "spm_pixl_join": 0,
+  "spm_pixl_on_1": 0,
+  "spm_pixl_on_2": 0,
+  "background_input": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "party 2",
+  "until still 900",
+  "wait 60",
+  "dev pad 1 attach",
+  "dev wait 30",
+  "dev pad 1 start 4",
+  "dev until menu 120",
+  "dev wait 40",
+  "dev ifnot tab=settings then pad 1 right 4",
+  "dev wait 16",
+  "dev ifnot tab=settings then pad 1 right 4",
+  "dev wait 16",
+  "dev ifnot tab=settings then pad 1 right 4",
+  "dev wait 16",
+  "dev ifnot tab=settings then pad 1 right 4",
+  "dev wait 16",
+  "dev ifnot tab=settings then pad 1 right 4",
+  "dev wait 16",
+  "dev ifnot tab=settings then pad 1 right 4",
+  "dev wait 16",
+  "dev ifnot tab=settings then pad 1 right 4",
+  "dev wait 16",
+  "dev ifnot tab=settings then pad 1 right 4",
+  "dev wait 16",
+  "dev expect tab=settings",
+  "dev pad 1 a 4",
+  "dev wait 60",
+  "dev pad 1 a 4",
+  "dev wait 40",
+  "shot row",
+  "dev pad 1 b 4",
+  "dev wait 30",
+  "dev pad 1 b 4",
+  "dev wait 30",
+  "dev ifnot nomenu then pad 1 start 4",
+  "dev until nomenu 300",
+  "dev wait 200",
+  "practice member 17 show",
+  "shot field",
+  "end"
+ ],
+ "expect_shots": [
+  "row",
+  "field"
+ ],
+ "log_must": [
+  "^\\[spm\\] Pixl party: Thoreau in partner 2's place \\(the Start menu\\)$",
+  "^\\[spm\\] Pixl Thoreau: in the field in partner 2's place",
+  "^\\[input\\] practice member 17 show: .* worn 1;",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "\\[story\\] STUCK",
+  "\\[flows\\] (FAIL|STUCK)",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 420
+}

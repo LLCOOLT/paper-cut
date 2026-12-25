@@ -1,0 +1,13 @@
+# from the story chain's 21_first_star (tools/port/rando_legs.py)
+#at -38 75 -95
+#party 2
+party 2
+wait_hit a_ugo_yuka_1 x <= -158
+walk_to -240 -100 300
+walk_to -250 -100 120
+stick -100 0 10 a
+stick -100 0 4
+wait 15
+walk_to -280 -100 120
+hold down 30
+press_until_map a tik_15 900

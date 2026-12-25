@@ -92,7 +92,7 @@ Lua is 5.4 ([lua.org manual](https://www.lua.org/manual/5.4/)).
 | `battle_end` | | the battle ends |
 | `item_get`, `item_lose` | item | an item went into the pouch, or out of it (used, sold, thrown away) |
 | `badge_equip` | badge, on | a badge was put on (`on` true) or taken off |
-| `formation` | area, map, units | a field fight is about to be set up ([Master Quest](MASTER_QUEST.md)'s hook, Master Quest on or not): `units` lists its enemies' kinds (`UNIT_*`), the first first; **change the list or return another** (1 to 5). A kind the area has no fight with is left out (its data isn't loaded there); bosses, scripted fights and the like stay as they are |
+| `formation` | area, map, units | a field fight is about to be set up ([Master Quest](MASTER_QUEST.md)'s hook, Master Quest on or not): `units` lists its enemies' kinds (`UNIT_*`), the first first; **change the list or return another** (1 to 5). An entry may also be a Paper Mario 64 enemy's English name (`"Dry Bones"`): its cousin's kind ([below](#paper-mario-64-enemies)). A kind the area has no fight with is left out (its data isn't loaded there); bosses, scripted fights and the like stay as they are |
 | `enemy_changes` | area, kind, changes | an enemy enters such a fight, with Master Quest's changes for it (unchanged ones without it): `hp_add`, `hp_percent`, `atk_add`, `element` (-1 its own, else `ELEMENT_*`), `pierce`, `hit` and `start` (up to two `{status =, chance =, turns =, strength =}` each, `STATUS_*`: an attack's, and a status it starts the fight with; the ones a Master Quest set can use). **Change the table or return another** |
 | `state_load` | kind | a save state was loaded (`"state"`) or rewind stepped back (`"rewind"`): the game is now as it was then (below) |
 
@@ -197,6 +197,38 @@ Drawn over the game, in the game's own 640 x 480 coordinates (the picture's, wha
 ### rules
 
 The challenge rules (Settings > Adventure > Challenges, [MODES.md](MODES.md)) set by the mod while it runs, above the settings: `rules.set("challenge_ohko", 1)`, `rules.set(key, nil)` gives the setting back; `rules.get(key)` is the mods' value or nil. The keys: `challenge_ohko` (0, 1), `challenge_guard` (0 off, 1 no Guard, 2 no Guard or Superguard), `challenge_commands` (0-2), `challenge_no_battle_items` (0, 1). The first mod in the order wins.
+
+### Paper Mario 64 enemies
+
+With the player's own Paper Mario ROM linked ([PM64_LINK.md](PM64_LINK.md)), a mod can make fights Paper Mario 64's enemies, wherever it wants them: set the rules where they should come and take them back elsewhere.
+
+| | |
+|---|---|
+| `rules.set("pm64_enemies", n)` | the fights here get them: 1 a quarter, 2 half, 3 three quarters, 4 all (over the setting "Paper Mario 64 enemies"); `nil` takes it back |
+| `rules.set("pm64_only", 1)` | and each enemy with no Paper Mario 64 cousin is swapped for one of the area's kinds that has one, near the room's depth |
+| `pm64.ready()` | they can come: a ROM linked (online: every player's) |
+| `pm64.active()` | they come in this room now (a mod asks, and ready) |
+| `pm64.linked()` | this computer has a ROM linked |
+| `pm64.enemies()` | every Paper Mario 64 enemy's English name |
+| `pm64.cousin(kind)` | the one a kind fights as (`"Dry Bones"`), or nil |
+| `pm64.kind(name)` | the kind a Paper Mario 64 enemy fights as, or nil |
+| `pm64.home(name)`, `pm64.depth()` | its PM64 chapter (1-8); the room's depth as a chapter (0-8: the Pit's floor, the story's chapter) |
+
+In the Pit of 100 Trials and the other modes they are the modes' Paper Mario 64 fights; in the story's areas, the story's (the field enemies wander as them). Their HP and attack follow the depth ([ROM_EXTRAS.md](ROM_EXTRAS.md)). Without a ROM the usual enemies fight and the game says so in the room.
+
+```lua
+local function scope(room)
+  local pit = room:sub(1, 4) == "jon_"
+  rules.set("pm64_enemies", pit and 4 or nil)
+  rules.set("pm64_only", pit and 1 or nil)
+  return pit
+end
+scope(map.name())
+ttyd.on("map_load", scope)
+ttyd.on("formation", function(area, room, units) scope(room) end) -- (a room's fights are set up before map_load)
+```
+
+[`examples/mods/lua-pm64-pit`](../examples/mods/lua-pm64-pit) is a whole one: a pipe in Star Haven down to a Pit of Paper Mario 64 enemies ([MAP_EDITOR.md](MAP_EDITOR.md#star-haven-and-the-pit)). Online they come only when every player has the same Lua mods and a ROM linked.
 
 ## Online
 

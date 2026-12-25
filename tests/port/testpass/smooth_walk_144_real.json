@@ -1,0 +1,54 @@
+{
+ "desc": "144 Hz on the real clock (no $TTYD_FAST): a walk across Rogueport's plaza (gor_01), right then left, the camera panning with Mario. Every frame shown logged ($TTYD_SMOOTH_LOG: when it was drawn, due and handed over, and the camera's eye and Mario's position it drew) and read by tools/port/smooth_check.py: the frames handed over on time and on the display's grid, and a vsync screen's refreshes stepping evenly through the game's time. Timing: run it alone on a machine that isn't busy (the thresholds are a quiet desktop's)",
+ "groups": [
+  "interp",
+  "hz144",
+  "smooth"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_FAST": null,
+  "TTYD_MAP": "gor_01",
+  "TTYD_FRAMERATE": 144,
+  "TTYD_WINDOW_SIZE": "640x480",
+  "TTYD_SMOOTH_LOG": 1560,
+  "TTYD_SMOOTH_FROM": 640
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_scenes": 1,
+  "skip_any_scene": 1
+ },
+ "input": [
+  "press_until_control b 3000",
+  "wait 30",
+  "hold right 200",
+  "hold left 200",
+  "wait 30",
+  "end"
+ ],
+ "log_must": [
+  "^\\[interp\\] 2\\.40 frames per game frame \\(144 Hz\\)$",
+  "^\\[smooth\\] r \\d+ k 1 ",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "OSPanic",
+  "\\[input\\] FAIL"
+ ],
+ "smooth_check": {
+  "rate": 144,
+  "max_late_share": 0.05,
+  "max_off_grid": 0.02,
+  "max_judder": 0.05,
+  "max_judder_due": 0.01,
+  "min_moving": 300
+ },
+ "timeout": 300,
+ "alone": true
+}

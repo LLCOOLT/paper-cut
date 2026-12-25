@@ -1,0 +1,63 @@
+{
+ "desc": "#14's hint walked: the house farthest right in Petalburg's east half is Toce T.'s",
+ "groups": [
+  "remake_pages",
+  "troubles"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_MAP": "nok_01",
+  "TTYD_STORY": "120",
+  "TTYD_PARTY": "1,2,3,4,5,6,7",
+  "TTYD_GOD": "1",
+  "TTYD_EXIT_FRAMES": 12000
+ },
+ "settings": {
+  "skip_any_scene": 1,
+  "background_input": 1
+ },
+ "input": [
+  "press_until_control b 1200",
+  "wait 60",
+  "where start",
+  "shot 01_village",
+  "walk_to 300 -120 600",
+  "jump_to 300 -200",
+  "jump_to 290 -250",
+  "where steps",
+  "walk_to A_ie_doa stop 600",
+  "walk_to 274 -290 120",
+  "hold up 6",
+  "where door",
+  "shot 02_door",
+  "press a",
+  "wait 240",
+  "where inside",
+  "shot 03_inside",
+  "walk_to npc ノコノコK 400",
+  "press a",
+  "wait 90",
+  "shot 04_toce",
+  "end"
+ ],
+ "expect_shots": [
+  "01_village",
+  "02_door",
+  "03_inside",
+  "04_toce"
+ ],
+ "log_must": [
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "not reached"
+ ],
+ "timeout": 600
+}

@@ -26,6 +26,7 @@ DROPPED = {
     "fun_paper_thin": "Paper-thin cut in 0.6.0",
     "fun_luigi_voice": "Luigi's voice for Mario cut in 0.6.0",
     "remake_teeter": "Ledge teetering removed in 0.6.0 (4a37fd644)",
+    "launcher_style": "the launcher has one look, the crumpled paper, since 0.7.1 (df70634bd): the choice has nothing to pick",
     "pm64_partners_look": "no row since 0.5.1 itself (a6cd775c0 then a008e20ce: saved choices read as the sprites)",
 }
 # lines of a 0.5.1 settings.txt that are marks and the window's, not settings of the pages

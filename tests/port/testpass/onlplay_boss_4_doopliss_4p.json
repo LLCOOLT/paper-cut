@@ -1,0 +1,332 @@
+{
+ "desc": "Four players in chapter 4's boss fight (59d_doopliss_again), fought for real: in the fight the third player's connection is down for 10 s and the fourth's game is killed and opened again (Rejoin); the fight is won, the story goes on, and at the end all four games hold the host's world",
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 120000,
+  "TTYD_SYNC_BATTLE_LOG": 1,
+  "TTYD_LABS": "none",
+  "TTYD_SYNC_DIRECT": "off",
+  "TTYD_LOAD_SAVE": "{out}/user/start.gci",
+  "TTYD_STORY_WATCH": "120",
+  "TTYD_AUTO_BATTLE_ITEMS": 1,
+  "TTYD_AUTO_CHOICE": "peach_aji_175_sel:1,peach_aji_179_sel:0,peach_aji_183_sel:2,peach_aji_185_sel:1,peach_aji_187_sel:2,pc_cj_rows:1",
+  "TTYD_ONLINE_FOLLOW": 1,
+  "TTYD_HANDS": "1",
+  "TTYD_P1_PRESS": "a@ac,left+full@acstart..zone",
+  "TTYD_AUTO_BATTLE_TURNS": "120",
+  "TTYD_AUTO_BATTLE_FRAMES": "7200",
+  "TTYD_HANDS_GUARD": "1",
+  "TTYD_HANDS_GUARD_PCT": "70",
+  "TTYD_HANDS_HEAL": "35"
+ },
+ "timeout": 2700,
+ "online": {
+  "players": [
+   {
+    "role": "host",
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_SET_playable_luigi": 0
+    },
+    "input": [
+     "wait_seq 2 3000",
+     "press_until_control a 3000",
+     "wait_peer coop3 12000",
+     "wait 120",
+     "press_until_control a 3000",
+     "walk_to -65 -235 900",
+     "walk_to -65 -245 60",
+     "stick -90 90 3",
+     "wait 10",
+     "press a",
+     "press_until_map a jin_01 1200",
+     "press_until_control a 1200",
+     "where",
+     "walk_to 455 10 900",
+     "stick 127 0 3",
+     "wait 10",
+     "press b",
+     "wait 30",
+     "press_until_control a 1200",
+     "walk_to 315 25 900",
+     "walk_to 315 40 60",
+     "stick 90 -90 3",
+     "wait 10",
+     "press a",
+     "press_until_map a jin_03 1200",
+     "press_until_control a 1200",
+     "walk_to 80 -155 600",
+     "walk_to 70 -155 60",
+     "stick -127 0 4 a",
+     "stick -127 0 18",
+     "stick -127 0 4 a",
+     "stick -127 0 18",
+     "stick -127 0 4 a",
+     "stick -127 0 18",
+     "stick -127 0 4 a",
+     "stick -127 0 18",
+     "stick -127 0 4 a",
+     "stick -127 0 18",
+     "stick -127 0 4 a",
+     "stick -127 0 18",
+     "stick -127 0 4 a",
+     "stick -127 0 18",
+     "stick -127 0 4 a",
+     "stick -127 0 18",
+     "walk_to -170 -155 120",
+     "stick -127 0 10",
+     "wait 10",
+     "press a",
+     "press_until_map a jin_00 1200",
+     "press_until_control a 1200",
+     "walk_to 300 -185 600",
+     "walk_to 0 -185 600",
+     "walk_to -290 -185 600",
+     "stick -127 0 4",
+     "stick -127 0 30 a",
+     "walk_to -435 -225 600",
+     "walk_to -435 -232 60",
+     "where",
+     "stick 0 127 3",
+     "wait 10",
+     "press a",
+     "press_until_map a jin_04 1200",
+     "press_until_control a 1200",
+     "walk_to 130 80 300",
+     "walk_to 135 -10 300",
+     "walk_to 130 -80 300",
+     "walk_to -100 -80 300",
+     "walk_to -115 0 300",
+     "walk_to -115 140 300",
+     "walk_to -50 150 300",
+     "walk_to 30 150 300",
+     "walk_to 110 130 300",
+     "walk_to 110 60 300",
+     "walk_to 110 -10 300",
+     "walk_to 110 -40 300",
+     "walk_to 90 -60 300",
+     "walk_to -100 -60 300",
+     "walk_to -100 0 300",
+     "walk_to -100 90 300",
+     "walk_to -40 115 300",
+     "walk_to 20 110 300",
+     "walk_to 100 90 300",
+     "walk_to 100 20 300",
+     "walk_to 100 -40 300",
+     "walk_to -80 -40 300",
+     "walk_to -100 30 300",
+     "walk_to -75 90 300",
+     "walk_to -75 100 120",
+     "wait 120",
+     "where",
+     "press_until_story a 211 20000",
+     "where",
+     "press_until_story a 213 20000",
+     "where",
+     "wait_map kpa_03 50000",
+     "where",
+     "wait 300",
+     "press_until_control a 3000",
+     "where",
+     "where npcs",
+     "save",
+     "wait_peer here3 60000",
+     "wait 300",
+     "wait_seq 2 30000",
+     "press_until_control a 30000",
+     "where coop 900",
+     "wait_seq 2 30000",
+     "wait 300",
+     "press_until_control b 3000",
+     "online last_pause",
+     "online hold_pause on",
+     "wait 400",
+     "wait_peer world",
+     "wait 240",
+     "wait_peer here3 60000",
+     "wait 1200",
+     "online hold_pause off",
+     "wait 120",
+     "wait_peer here3 60000",
+     "wait_peer !last_seen 60000",
+     "wait 600",
+     "end"
+    ],
+    "log_must": [
+     "^\\[input\\] save: slot \\d+, map 'kpa_03'.*, story 216\\b",
+     "^\\[story\\] test hooks: hands",
+     "player \\d is back"
+    ],
+    "allow_failures": [
+     "input",
+     "stuck"
+    ],
+    "log_must_not": [
+     "\\*\\*\\* crash",
+     "OSPanic"
+    ]
+   },
+   {
+    "role": "guest",
+    "env": {
+     "TTYD_SYNC_END_PICK": "own",
+     "TTYD_SET_playable_luigi": 0
+    },
+    "input": [
+     "wait_seq 2 4000",
+     "wait_peer here 12000",
+     "wait_peer map=kpa_03 60000",
+     "wait_peer paused_last 60000",
+     "wait 120",
+     "where coop 2400",
+     "wait_peer world",
+     "wait_peer !paused 60000",
+     "wait_peer host 60000",
+     "wait_peer !paused 60000",
+     "wait 300",
+     "end"
+    ],
+    "allow_failures": [
+     "input",
+     "stuck"
+    ],
+    "log_must": [
+     "^\\[story\\] test hooks: hands"
+    ],
+    "log_must_not": [
+     "\\*\\*\\* crash",
+     "OSPanic"
+    ]
+   },
+   {
+    "role": "guest2",
+    "env": {
+     "TTYD_SYNC_END_PICK": "own",
+     "TTYD_SET_playable_luigi": 0,
+     "TTYD_NET_FAULTS": "offline_battle:4000000000-10000"
+    },
+    "input": [
+     "wait_seq 2 4000",
+     "wait_peer here 12000",
+     "wait_peer map=jin_04 90000",
+     "wait_peer battle 90000",
+     "wait_seq 4 9000",
+     "wait 900",
+     "wait_peer drop",
+     "wait_peer map=kpa_03 60000",
+     "wait_peer paused_last 60000",
+     "wait 120",
+     "where coop 2400",
+     "wait_peer world",
+     "wait_peer !paused 60000",
+     "wait_peer host 60000",
+     "wait_peer !paused 60000",
+     "wait 300",
+     "end"
+    ],
+    "allow_failures": [
+     "input",
+     "stuck"
+    ],
+    "log_must": [
+     "^\\[story\\] test hooks: hands",
+     "\\[netfaults\\] offline at frame",
+     "\\[netfaults\\] online again"
+    ],
+    "log_must_not": [
+     "\\*\\*\\* crash",
+     "OSPanic"
+    ]
+   },
+   {
+    "role": "guest3",
+    "env": {
+     "TTYD_SYNC_END_PICK": "own",
+     "TTYD_SET_playable_luigi": 0
+    },
+    "input": [
+     "wait_seq 2 4000",
+     "wait_peer here 12000",
+     "wait_peer map=jin_04 90000",
+     "wait_peer battle 90000",
+     "wait_seq 4 9000",
+     "wait 1500",
+     "wait_peer kill",
+     "wait_peer map=kpa_03 60000",
+     "wait_peer paused_last 60000",
+     "wait 120",
+     "where coop 2400",
+     "wait_peer world",
+     "wait_peer !paused 60000",
+     "wait_peer host 60000",
+     "wait_peer !paused 60000",
+     "wait 300",
+     "end"
+    ],
+    "allow_failures": [
+     "input",
+     "stuck"
+    ],
+    "log_must": [
+     "^\\[story\\] test hooks: hands",
+     "test: the system ends the app",
+     "\\[testpass\\] guest3: the program ended",
+     "resume: back in the room"
+    ],
+    "log_must_not": [
+     "\\*\\*\\* crash",
+     "OSPanic"
+    ],
+    "relaunch": {
+     "env": {
+      "TTYD_SYNC_JOIN_ROOM": null,
+      "TTYD_SYNC_RESUME": 1,
+      "TTYD_LOAD_SAVE": null
+     },
+     "input": [
+      "wait_peer here 60000",
+      "wait_peer map=kpa_03 60000",
+      "wait_peer paused_last 60000",
+      "wait 120",
+      "where coop 2400",
+      "wait_peer world",
+      "wait_peer !paused 60000",
+      "wait_peer host 60000",
+      "wait_peer !paused 60000",
+      "wait 300"
+     ]
+    }
+   }
+  ],
+  "link": "local",
+  "check": {
+   "linked": true,
+   "drift": true,
+   "names": true,
+   "progress": false,
+   "same_where": true,
+   "battle_ended": false,
+   "follow": false,
+   "same_world": true
+  },
+  "seed": 246545086,
+  "pace": 240
+ },
+ "user_gen": [
+  {
+   "script": "tools/port/full_run_card.py",
+   "args": [
+    "59d_doopliss_again",
+    "--hands"
+   ],
+   "dest": "start.gci"
+  }
+ ],
+ "groups": [
+  "online_play"
+ ]
+}

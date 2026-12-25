@@ -26,7 +26,7 @@
     "backend": "offscreen",
     "env": {
      "TTYD_SYNC_PICK": 1,
-     "TTYD_ONLINE_ROW": "Copy invite link>Online...>Streamer mode",
+     "TTYD_ONLINE_ROW": "Online...>Copy invite link>Online options...>Streamer mode",
      "TTYD_TEXT_FIT": "{out}/fit.txt",
      "TTYD_EXIT_FRAMES": 900000
     },
@@ -51,8 +51,12 @@
      "press a",
      "wait 120",
      "press a",
+     "wait 60",
+     "press a",
      "wait 180",
      "shot online_page",
+     "press b",
+     "wait 20",
      "press b",
      "wait 20",
      "press b",
@@ -75,7 +79,7 @@
     "role": "guest",
     "backend": "offscreen",
     "env": {
-     "TTYD_ONLINE_ROW": "Online...>Streamer mode",
+     "TTYD_ONLINE_ROW": "Online...>Online options...>Streamer mode",
      "TTYD_TEXT_FIT": "{out}/fit.txt"
     },
     "input": [
@@ -101,7 +105,11 @@
      "wait 120",
      "press a",
      "wait 180",
+     "press a",
+     "wait 40",
      "shot online_page",
+     "press b",
+     "wait 20",
      "press b",
      "wait 20",
      "press b",

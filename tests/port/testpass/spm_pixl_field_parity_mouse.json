@@ -1,5 +1,5 @@
 {
- "desc": "Super Paper Mario's Pixls as your partners (Labs spm_link, spm_pixl_party; Experimental) on the tester's own disc ($PAPERCUT_SPM_DISC; skipped without it), input parity by mouse: in Petal Meadows with Koops out (Thoreau, his place's default), Koops' row of the Start menu's Link Super Paper Mario form changed to the next Pixl (Barry) by mouse; out of the menu, the partner's ability by a click on the Pixl (the partner out): the mouse's own way to it: Barry flies out where Koops' shell would and back. The form's row and the ability are the game's own input, nothing new bound",
+ "desc": "Super Paper Mario's Pixls as your partners (Labs spm_link, spm_pixl_party; Experimental) on the tester's own disc ($PAPERCUT_SPM_DISC; skipped without it), input parity by mouse: in Petal Meadows with Koops out (himself at first: the Pixls join with no look worn), Koops' row of the Start menu's Link Super Paper Mario form clicked twice, Thoreau then Barry (the second click by its place: flows lets a same-row click after an A be); out of the menu, the partner's ability by a click on the Pixl (the partner out): the mouse's own way to it: Barry flies out where Koops' shell would and back. The form's row and the ability are the game's own input, nothing new bound",
  "groups": [
   "spm",
   "spm_pixl_field",
@@ -39,7 +39,7 @@
   "dev wait 60",
   "dev click row:Koops",
   "dev wait 20",
-  "dev click row:Koops",
+  "dev click 0.711 0.367",
   "dev wait 30",
   "shot row",
   "dev click 0.5 0.5 right",

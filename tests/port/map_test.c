@@ -6,6 +6,7 @@
  * animation tables -- with a relocation table, decodes it and checks the
  * native graph, relocation coverage, the ARAM-style copy + rebase, and the
  * TPL detach/attach round trip mapdrv uses for the map texture file. */
+#include "damage.h"
 #include "port/bedecode.h"
 #include "port/gx_arrays.h"
 #include "port/map_pc.h"
@@ -550,6 +551,29 @@ static void testCoverageAndErrors(void) {
     portMapErrorHook = NULL;
 }
 
+/* a mod's or a patched disc's map damaged at random: refused or decoded, never past its memory */
+static void testDamaged(void) {
+    int i;
+    portMapErrorHook = onError;
+    for (i = 0; i < 20000; i++) {
+        Layout L;
+        uint8_t* f = buildMap(&L, 0);
+        uint8_t* bad = (uint8_t*)malloc(L.size);
+        size_t n;
+        PortMapData* d;
+        memcpy(bad, f, L.size);
+        n = damage(bad, L.size, 0);
+        portPutBE32(bad, (uint32_t)n); /* (its size right, or every cut one is refused for it alone) */
+        d = portMapDecode(bad, (uint32_t)n, "damaged.map");
+        if (d != NULL) {
+            portMapRelease(d);
+        }
+        free(bad);
+        free(f);
+    }
+    portMapErrorHook = NULL;
+}
+
 /* ------------------------------------------- TPL detach / attach (bmapLoad) */
 static void testTplRoundTrip(void) {
     enum { SZ = 0x80, DESC = 0xC, TEX = 0x20, DATA = 0x60 };
@@ -596,6 +620,7 @@ static void testTplRoundTrip(void) {
 int main(void) {
     testDecode();
     testCoverageAndErrors();
+    testDamaged();
     testTplRoundTrip();
     printf("map_test: %d checks, %d failures\n", sChecks, sFailures);
     return sFailures ? 1 : 0;

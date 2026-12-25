@@ -1,0 +1,69 @@
+{
+ "desc": "Day and night on the water: Petal Meadows' river under the bridge (hei_01) at noon, dawn, the golden hour, sunset and night; the water keeps its own colour, the low sun warming it",
+ "groups": [
+  "daynight",
+  "looks"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_MAP": "hei_01",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 4000
+ },
+ "settings": {
+  "daynight": 1,
+  "widescreen": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "background_input": 1
+ },
+ "input": [
+  "wait 200",
+  "wait 60",
+  "setting daynight_test_hour 49",
+  "wait 150",
+  "shot noon",
+  "wait 2",
+  "setting daynight_test_hour 24",
+  "wait 150",
+  "shot dawn",
+  "wait 2",
+  "setting daynight_test_hour 71",
+  "wait 150",
+  "shot golden",
+  "wait 2",
+  "setting daynight_test_hour 76",
+  "wait 150",
+  "shot sunset",
+  "wait 2",
+  "setting daynight_test_hour 93",
+  "wait 150",
+  "shot night",
+  "wait 2",
+  "end"
+ ],
+ "expect_shots": [
+  "noon",
+  "dawn",
+  "golden",
+  "sunset",
+  "night"
+ ],
+ "log_must": [
+  "^\\[daynight\\] 23:00 in hei_01: outdoors, the time of day$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "(?i)validation error",
+  "(?i)device lost",
+  "(?i)WGSL",
+  "(?i)shader.*(error|failed)",
+  "daynight: day and night isn't supported",
+  "\\*\\*\\* crash"
+ ],
+ "timeout": 480
+}

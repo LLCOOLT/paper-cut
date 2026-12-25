@@ -1,0 +1,87 @@
+{
+ "desc": "Playing again with a friend. The host leaves the room with player 2 still in it, player 2 leaves too, both by the menu, and the host presses Play again: though its game no longer knows the old room's ticket (as after a restart): the host had passed the room to player 2 as it left, and that offer stands for a minute, so the relay says no until then; the host's page says Getting your room back... meanwhile, its game asks on by itself and has the same code within 75 seconds, never told the room is gone. Player 2 presses Play again too and is in. Before, the relay refused the code for 11 minutes (the real relay's code, docs/ONLINE_RELAY.md \"Who hosts a room\": an older relay fails it)",
+ "groups": [
+  "online"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "gor_01"
+ },
+ "online": {
+  "link": "local",
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 60",
+     "coins 150",
+     "wait_peer here 60000",
+     "wait 900",
+     "online leave",
+     "wait 1200",
+     "online join again",
+     "wait_peer here 60000",
+     "wait 900"
+    ],
+    "env": {
+     "TTYD_SET_lab_succession": "1",
+     "TTYD_SET_lab_handoff": "1",
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_EXIT_FRAMES": 60000,
+     "TTYD_SYNC_TEST_AGAIN": "fresh"
+    },
+    "log_must": [
+     "remembered a player of this room \\(hosted\\)",
+     "test: Play again: on",
+     "(?s)this game is the room's host number 1.*this game is the room's host number 1",
+     "(?s)test: Play again.*session with player 2",
+     "(?s)That room isn't this game's to host.*this game is the room's host number 1",
+     "room back: shown: Getting your room back\\.\\.\\. \\| Its code can stay locked for up to 12 minutes"
+    ],
+    "log_must_not": [
+     "is the room's host number [2-9]",
+     "\\] f[0-9]+ end: ",
+     "fail: shown taken"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait_peer here 60000",
+     "wait_peer !here 60000",
+     "wait 30",
+     "online leave",
+     "wait 1500",
+     "online join again",
+     "wait_peer here 60000",
+     "wait 600"
+    ],
+    "env": {
+     "TTYD_SET_lab_succession": "1",
+     "TTYD_SET_lab_handoff": "1",
+     "TTYD_EXIT_FRAMES": 60000,
+     "TTYD_SYNC_TEST_AGAIN": "1",
+     "TTYD_SYNC_TEST_BUSY": "1",
+     "TTYD_SYNC_END_PICK": "stay"
+    },
+    "log_must": [
+     "test: Play again: on",
+     "(?s)test: Play again.*session with player 1"
+    ],
+    "log_must_not": [
+     "this game takes the room"
+    ]
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false,
+   "linked": false,
+   "names": false
+  }
+ },
+ "timeout": 600
+}

@@ -1,0 +1,10 @@
+# from the story chain's 59c_trail_up (tools/port/rando_legs.py)
+#at -14 0 250
+walk_to -5 140 300
+walk_to 25 -235 1500
+walk_to 25 -250 60
+wait 10
+stick 90 90 3
+wait 10
+press a
+press_until_map a jin_00 1200

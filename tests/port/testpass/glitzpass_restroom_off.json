@@ -1,0 +1,54 @@
+{
+ "desc": "Champion's pass off: the restroom door in the major-league locker room (tou_08) stays 'OCCUPIED!' after chapter 3, as in the GameCube game",
+ "groups": [
+  "glitz_champ_pass",
+  "t_postgame"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "glitz_champ_pass": 0
+ },
+ "env": {
+  "TTYD_MAP": "tou_08,n_bero",
+  "TTYD_STORY": 172,
+  "TTYD_PARTY": "1,2,3",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 12000,
+  "TTYD_GSWF": "2496,2500"
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "until still 600",
+  "walk_to -200 138 900",
+  "walk_to -226 130 300",
+  "hold left 15",
+  "wait 20",
+  "press a",
+  "wait 90",
+  "shot occupied",
+  "press_until_control a 1200",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "\\[input\\] where: map 'tou_08'",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[glitzpass\\]",
+  "\\[input\\] FAIL"
+ ],
+ "expect_shots": [
+  "occupied"
+ ],
+ "timeout": 300
+}

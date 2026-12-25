@@ -1,0 +1,70 @@
+{
+ "desc": "a guest who leads Mario jumps into a ? Block: it is hit in the host's game as he touches it on the guest's screen, and what comes out is in both games' bags",
+ "groups": [
+  "online",
+  "together",
+  "onl10"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "hei_00",
+  "TTYD_STORY": 405,
+  "TTYD_PARTY": "1,2",
+  "TTYD_GSWF": "0,235",
+  "TTYD_EXIT_FRAMES": 4600,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_GOD": 1,
+  "TTYD_ONL_MARIO": 1
+ },
+ "online": {
+  "pace": 60,
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 1100",
+     "goto 450 1 0",
+     "wait 2600"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_SYNC_SEAT_YES": "1",
+     "TTYD_AUTO_CHOICE": "*:0"
+    },
+    "log_must": [
+     "mario: led by player 2",
+     "status: party.* 1 items"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait 1500",
+     "press a",
+     "wait 300",
+     "press a",
+     "wait 60",
+     "press a",
+     "wait 600"
+    ],
+    "env": {
+     "TTYD_AUTO_CHOICE": "*:0",
+     "TTYD_SYNC_SEAT_ASK_AT": "700:1"
+    },
+    "log_must": [
+     "mario: this game's own leads",
+     "status: party.* 1 items"
+    ]
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false
+  },
+  "faults": "delay:50-50"
+ },
+ "timeout": 420
+}

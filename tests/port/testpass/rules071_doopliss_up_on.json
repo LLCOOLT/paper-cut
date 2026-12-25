@@ -1,0 +1,53 @@
+{
+ "desc": "Remake: Doopliss on: beaten in the first turns of the second fight he gets up again, holding nothing; once Vivian is with Mario he stays down",
+ "groups": [
+  "rules",
+  "rules071"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_RULE_TRACE": "1",
+  "TTYD_EXIT_FRAMES": 40000,
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_AUTO_BATTLE_TURNS": "200",
+  "TTYD_GOD": "1",
+  "TTYD_GOD_POWER": "99",
+  "TTYD_PARTY": "1",
+  "TTYD_MAP": "jin_00",
+  "TTYD_STORY": "405"
+ },
+ "settings": {
+  "skip_any_scene": 1,
+  "rules_doopliss": 1
+ },
+ "input": [
+  "wait 240",
+  "press_until_control b 1500",
+  "battle 6",
+  "wait_seq 4 1500",
+  "until battle menu mario 3000",
+  "shot start",
+  "wait_seq 2 30000",
+  "wait 90",
+  "where",
+  "end"
+ ],
+ "timeout": 500,
+ "log_must": [
+  "^\\[rule\\] rules_doopliss on: Doopliss beaten, Vivian not there yet: he gets up again$",
+  "^\\[rule\\] rules_doopliss on: Doopliss beaten, Vivian at Mario's side: he stays down$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "holds a Life Shroom"
+ ],
+ "expect_shots": [
+  "start"
+ ]
+}

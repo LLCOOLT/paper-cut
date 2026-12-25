@@ -1,0 +1,55 @@
+{
+ "desc": "Continue after the card's file was changed elsewhere, 1: file 1 played here, saved and walked on after it; quick resume's save is of it",
+ "groups": [
+  "saves",
+  "save_safety",
+  "resume",
+  "launcher"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "settings": {
+  "background_input": 1,
+  "autosave": 0
+ },
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_LOAD_SAVE": "{out}/user/start.gci",
+  "TTYD_LOAD_SAVE_SLOT": "0"
+ },
+ "user_gen": [
+  {
+   "script": "tools/port/save_card.py",
+   "args": [
+    "02_frankly,id=aa01,pieces=7"
+   ],
+   "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+  },
+  {
+   "script": "tools/port/save_card.py",
+   "args": [
+    "02_frankly,id=aa01,pieces=7"
+   ],
+   "dest": "start.gci"
+  }
+ ],
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control a 3000",
+  "wait 120",
+  "save",
+  "wait 200",
+  "walk_to 0 50 900",
+  "wait 120",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "\\[input\\] save: slot 0",
+  "\\[resume\\] written"
+ ],
+ "timeout": 400
+}

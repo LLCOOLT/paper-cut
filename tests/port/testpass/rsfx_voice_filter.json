@@ -1,0 +1,48 @@
+{
+ "desc": "Remake sound effects through their voices' own filters: a scene's rumble through a low-pass, the paper boat's splash through a high-pass, Mario's damage through the wide band-pass (before, none). The waves as played are dumped beside the log; a run with --env TTYD_REMAKE_SFX_FILTER=0 gives them unfiltered to compare",
+ "groups": [
+  "remake_sfx",
+  "audio"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "headless",
+ "env": {
+  "TTYD_REMAKE_MUSIC_DIR": "{remakedir}",
+  "TTYD_REMAKE_SFX": "1",
+  "TTYD_REMAKE_SFX_LOG": "1",
+  "TTYD_REMAKE_SFX_DUMP": "{out}",
+  "TTYD_AUDIO_WAV": "{out}/audio.wav",
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_REMAKE_SFX_PLAY": "+7600,SFX_STG4_KAIDAN_MOVE1,SFX_MARIO_SHIP2,SFX_MARIO_DAMAGE1",
+  "TTYD_EXIT_FRAMES": 9000
+ },
+ "settings": {
+  "remake_sfx_on": 1,
+  "music_volume": 0,
+  "ambience_volume": 0
+ },
+ "input": [
+  "wait 200",
+  "until still 900",
+  "wait 7200  # (a fresh user folder: the remake's sound tables are made from its files first, a minute or two)",
+  "wait 1000",
+  "end"
+ ],
+ "timeout": 900,
+ "log_must": [
+  "^\\[remake sound\\] tables from the remake's files",
+  "^\\[remake sfx\\]   slot \\d+ layer 1: #hbe17f81c0291be18 .*, low-pass [1-9]\\d* Hz, high-pass 0 Hz, band-pass 0",
+  "^\\[remake sfx\\] SFX_MARIO_SHIP2: its voice's filters: low-pass 0 Hz, high-pass [1-9]\\d* Hz, band-pass 0",
+  "^\\[remake sfx\\]   slot \\d+ layer 1: #hfb4a9df659a1cb20 .*, low-pass 0 Hz, high-pass 0 Hz, band-pass 1",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\[input\\] FAIL",
+  "^\\[remake sfx\\] no sound archive"
+ ]
+}

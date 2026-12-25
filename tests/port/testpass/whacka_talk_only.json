@@ -1,0 +1,56 @@
+{
+ "desc": "0.7.1 whackahit: talking to Whacka in the Pit only talks, with a hint at the hammer: no battle starts; the hint's page is shown",
+ "groups": [
+  "t_battle",
+  "t_postgame"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "tik_06",
+  "TTYD_EXIT_FRAMES": 18000,
+  "TTYD_STORY": "405",
+  "TTYD_GSW": "721:8",
+  "TTYD_PARTY": "1,2,3,4,5,6,7",
+  "TTYD_AUTO_BATTLE": "0",
+  "TTYD_GOD": "1",
+  "TTYD_GOD_POWER": "10",
+  "TTYD_AUTO_TEXT": "0"
+ },
+ "settings": {
+  "pg_pit_whacka": 1
+ },
+ "input": [
+  "wait 60",
+  "flag 5085",
+  "gsw 1321 99",
+  "practice warp jon_06",
+  "wait_map jon_06 900",
+  "until still 900",
+  "wait 20",
+  "shot k0_floor100",
+  "where npcs",
+  "talk pg_whacka",
+  "wait 200",
+  "shot talk_hint",
+  "wait 400",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[postgame\\] Whacka: talk, no fight$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "Whacka beaten",
+  "Whacka: the fight starts",
+  "Whacka: hit, his line"
+ ],
+ "timeout": 500,
+ "expect_shots": [
+  "talk_hint"
+ ]
+}

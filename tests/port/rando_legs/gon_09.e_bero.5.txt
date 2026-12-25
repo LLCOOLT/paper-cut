@@ -1,0 +1,88 @@
+# from the story chain's 19_hooktail (tools/port/rando_legs.py)
+#at 553 -50 132
+#party 2
+party 2
+hold right 4
+wait 10
+press b
+wait 450
+walk_to 454 127 200
+walk_to 452 80 200
+walk_to 550 138 200
+hold left 4
+wait 10
+hold x 40
+stick 0 0 20 x
+stick -75 123 83 x
+stick -127 0 72 x
+stick 0 -127 52 x
+stick 127 0 18 x
+stick 0 0 10 x
+wait 30
+wait_y 200 600
+wait 20
+walk_to 322 80 60
+walk_to 322 112 60
+walk_to -150 112 600
+walk_to -182 112 100
+stick 0 127 20
+hold r 40
+stick 0 127 60 r
+walk_to -150 0 200
+wait 20
+hold right 4
+wait 10
+press y
+wait 55
+stick -127 0 4
+wait 8
+stick -127 0 4
+wait 8
+stick -127 0 4
+wait 8
+stick -127 0 4
+wait 8
+stick -127 0 4
+wait 8
+stick -127 0 4
+wait 8
+stick -127 0 4
+wait 8
+stick -127 0 4
+wait 8
+stick -127 0 4
+wait 8
+stick -127 0 4
+wait 8
+stick -127 0 4
+wait 8
+stick -127 0 4
+wait 8
+stick -127 0 4
+wait 8
+stick -127 0 4
+wait 8
+stick -127 0 4
+wait 8
+stick -127 0 4
+wait 8
+stick -127 0 4
+wait 8
+stick -127 0 4
+wait 8
+stick -127 0 4
+wait 8
+stick -127 0 4
+wait 8
+stick -127 0 4
+wait 8
+stick -127 0 4
+wait 8
+stick -127 0 4
+wait 8
+stick -127 0 4
+wait 8
+stick -127 0 4
+wait 8
+wait 30
+walk_to e_bero 600

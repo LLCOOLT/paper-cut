@@ -1,0 +1,67 @@
+{
+ "desc": "A save state and the room a partner joined in. The saved pick (Kooper, on Koops's place) stands there once a state is loaded; a state taken before the pick brings Koops back, and Kooper can be picked again",
+ "groups": [
+  "joinhold",
+  "pm64"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_MAP": "hei_01,w_bero",
+  "TTYD_STORY": 405,
+  "TTYD_PARTY": "1",
+  "TTYD_PM64_ROM": "{pm64rom}",
+  "TTYD_PM64_LOG": 1,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_EXIT_FRAMES": 9000
+ },
+ "settings": {
+  "pm64_partners": 1,
+  "pm64_join": 0,
+  "pm64_met_all": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "party 2",
+  "wait 200",
+  "state save 2",
+  "wait 60",
+  "gsw 2013 2",
+  "wait 30",
+  "practice member 9 show",
+  "state save 1",
+  "wait 60",
+  "state load 1",
+  "wait 120",
+  "practice member 9 show",
+  "shot kooper",
+  "state load 2",
+  "wait 120",
+  "practice member 2 show",
+  "shot koops",
+  "practice member 9 wear",
+  "wait 200",
+  "practice member 9 show",
+  "shot again",
+  "end"
+ ],
+ "expect_shots": [
+  "kooper",
+  "koops",
+  "again"
+ ],
+ "log_must": [
+  "(?s)member 9 show: [^\\n]* worn 0;.*Loaded state 1.*member 9 show: [^\\n]* worn 1;.*Loaded state 2.*member 2 show: [^\\n]* worn 1;.*member 9 wear: [^\\n]* worn 1;.*member 9 show: [^\\n]* worn 1;",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "\\[story\\] STUCK",
+  "\\[flows\\] (FAIL|STUCK)",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 360
+}

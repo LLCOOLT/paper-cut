@@ -1,0 +1,56 @@
+{
+ "desc": "A file past Riverside Station without the Ultra Boots (story 345, their chest unopened): the chest stands in eki_05 again, gives them, and the story stays where it was",
+ "groups": [
+  "rows071",
+  "storystuck"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_MAP": "eki_05",
+  "TTYD_STORY": "345"
+ },
+ "settings": {
+  "background_input": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "wait 60",
+  "where have 8",
+  "goto -85 295 45",
+  "wait 40",
+  "where mobjs",
+  "shot chest",
+  "hold up 4",
+  "wait 5",
+  "press a",
+  "wait 300",
+  "press_until_control a 6000",
+  "where",
+  "where have 8",
+  "where flag GSWF_EKI05_ULTRA_BOOTS_CHEST_OPENED",
+  "end"
+ ],
+ "log_must": [
+  "^\\[storyline\\] eki_05: the Ultra Boots were passed by",
+  "^\\[input\\] where have 8 = 1 ",
+  "^\\[input\\] where: map 'eki_05'.*story 345\\b",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "Assertion",
+  "\\[flows\\] FAIL",
+  "\\[input\\] FAIL",
+  "\\[mapchange\\] no map"
+ ],
+ "timeout": 600,
+ "expect_shots": [
+  "chest"
+ ]
+}

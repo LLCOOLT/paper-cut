@@ -1,0 +1,82 @@
+{
+ "desc": "Player 1's card's Character strip with the whole party joined: the seven, the eight Paper Mario 64 partners, the thirteen Pixls and Luigi's six (34). The strip held 32 and left Luigi's last two off; now it holds them all (the strip's log line counts them; the shot shows it)",
+ "groups": [
+  "partysweep",
+  "coop_bars"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_PM64_ROM": "{pm64rom}",
+  "TTYD_SPM_SOURCE": "{spmdisc}",
+  "TTYD_LABS": "spm_link,spm_pixl_party",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "21",
+  "TTYD_SET_second_player": "1",
+  "TTYD_PARTY": "1,2,3,4,5,6,7",
+  "TTYD_P2_PRESS": "x@5000",
+  "TTYD_EXIT_FRAMES": 1400
+ },
+ "settings": {
+  "pm64_partners": 1,
+  "pm64_join": 0,
+  "pm64_met_all": 1,
+  "luigi_partners": 1,
+  "widescreen": 0
+ },
+ "input": [
+  "wait 200",
+  "practice member 8 join",
+  "practice member 9 join",
+  "practice member 10 join",
+  "practice member 11 join",
+  "practice member 12 join",
+  "practice member 13 join",
+  "practice member 14 join",
+  "practice member 15 join",
+  "practice member 16 join",
+  "practice member 17 join",
+  "practice member 18 join",
+  "practice member 19 join",
+  "practice member 20 join",
+  "practice member 21 join",
+  "practice member 22 join",
+  "practice member 23 join",
+  "practice member 24 join",
+  "practice member 25 join",
+  "practice member 26 join",
+  "practice member 27 join",
+  "practice member 28 join",
+  "practice member 29 join",
+  "practice member 30 join",
+  "practice member 31 join",
+  "practice member 32 join",
+  "practice member 33 join",
+  "practice member 34 join",
+  "wait 80",
+  "tap 0.131 0.952",
+  "wait 30",
+  "press a",
+  "wait 20",
+  "shot strip",
+  "press b",
+  "wait 20",
+  "press b",
+  "wait 40",
+  "end"
+ ],
+ "log_must": [
+  "^\\[playermenu\\] player 1: opened their menu",
+  "^\\[playermenu\\] player 1's Character strip: 3[34] partners \\(of 34\\), the last 3[78]",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "SIGSEGV",
+  "\\*\\*\\* crash"
+ ],
+ "timeout": 400
+}

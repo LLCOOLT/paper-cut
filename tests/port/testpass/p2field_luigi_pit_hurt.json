@@ -1,0 +1,42 @@
+{
+ "desc": "Playtest of 0.7.1: player 2's Luigi fell into water and the void and came back unhurt. Brothers mode, hei_00: player 2 walks Luigi and he is dropped far below the room (a pit's fall): back beside Mario with 1 HP less, as Mario's fall costs him",
+ "groups": [
+  "brothers",
+  "coop",
+  "release"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_PARTY": "1",
+  "TTYD_SET_second_player": "1",
+  "TTYD_SET_brothers_mode": "1",
+  "TTYD_MAP": "hei_00",
+  "TTYD_STORY": "48",
+  "TTYD_EXIT_FRAMES": 1400,
+  "TTYD_COOP_CLIP_AT": "5:300,-2000,0",
+  "TTYD_P2_PRESS": "right+full@400+40",
+  "TTYD_COOP_WALL_TRACE": "1"
+ },
+ "input": [
+  "wait 100",
+  "press_until_control a 600",
+  "goto 300 0 60",
+  "where coop",
+  "wait 500",
+  "where coop",
+  "shot after",
+  "end"
+ ],
+ "log_must": [
+  "^\\[brothers\\] Luigi hurt by water or a pit in hei_00: HP (\\d+) -> (\\d+)",
+  "^\\[brothers\\] Luigi HP \\d+/\\d+ .*\\(water or a pit;"
+ ],
+ "log_must_not": [
+  "OSPanic"
+ ],
+ "timeout": 300
+}

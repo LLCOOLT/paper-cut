@@ -26,7 +26,7 @@
     "backend": "offscreen",
     "env": {
      "TTYD_SYNC_HOST_ROOM": null,
-     "TTYD_ONLINE_ROW": "Hub lobbies..."
+     "TTYD_ONLINE_ROW": "Party and more...>Hub lobbies..."
     },
     "input": [
      "until still 1600",
@@ -48,7 +48,11 @@
      "press a",
      "wait 40",
      "wait 80",
+     "press a",
+     "wait 40",
      "shot hub_row_absent",
+     "press b",
+     "wait 20",
      "press b",
      "wait 20",
      "press b",

@@ -12,7 +12,8 @@
   "TTYD_PARTY": "1",
   "TTYD_EXIT_FRAMES": 2600,
   "TTYD_LABS": "lua_party",
-  "TTYD_SET_lab_lua_party": "1"
+  "TTYD_SET_lab_lua_party": "1",
+  "TTYD_SET_lab_online_own": "1"
  },
  "user_files": [
   "tests/port/testpass/files/luaparty/mods"
@@ -27,7 +28,7 @@
     "role": "host",
     "env": {
      "TTYD_SYNC_PICK": -1,
-     "TTYD_ONLINE_ROW": "Mod party modes...>Quick test",
+     "TTYD_ONLINE_ROW": "Party and more...>Mod party modes...>Quick test",
      "TTYD_SET_lab_lua_party": "1"
     },
     "input": [
@@ -53,10 +54,14 @@
      "shot page_front",
      "press a",
      "wait 40",
+     "press a",
+     "wait 40",
      "shot lua_page",
      "press a",
      "wait 60",
      "shot lua_asked",
+     "press b",
+     "wait 20",
      "press b",
      "wait 20",
      "press b",

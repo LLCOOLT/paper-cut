@@ -2,6 +2,7 @@
  * extracted folder, WIA and RVZ images (compression none, purge, RVZ packing with its padding generator, and
  * Zstandard when the build has it), the plain images that must be refused, LZ77 (0x10 and 0x11), and BRSTM with
  * DSP-ADPCM (port/src/common/wii_disc_pc.c, brstm_pc.c). Prints "spm_reader_test: ok" and exits 0. */
+#include "damage.h"
 #include "port/brstm.h"
 #include "port/wii_disc.h"
 
@@ -249,6 +250,26 @@ static void testBrstm(void) {
     memcpy(sBrstm, "RSTX", 4);
     CHECK(brstmOpen(memRead, NULL, &info, why, sizeof(why)) == NULL);
     memcpy(sBrstm, "RSTM", 4);
+    /* damaged at random: refused or played, never past its memory */
+    {
+        static unsigned char sGood[sizeof(sBrstm)];
+        const size_t goodLen = sBrstmLen;
+        memcpy(sGood, sBrstm, sizeof(sBrstm));
+        for (i = 0; i < 40000; i++) {
+            sBrstmLen = damage(sBrstm, goodLen, 0x100);
+            b = brstmOpen(memRead, NULL, &info, why, sizeof(why));
+            if (b != NULL) {
+                brstmRead(b, out, B_SAMPLES);
+                brstmSeek(b, info.length / 2);
+                brstmRead(b, out, B_SAMPLES);
+                brstmSeek(b, info.loopStart);
+                brstmRead(b, out, 5);
+                brstmClose(b);
+            }
+            memcpy(sBrstm, sGood, sizeof(sBrstm));
+        }
+        sBrstmLen = goodLen;
+    }
 }
 
 /* ---- A partition's data: a boot block and a file system table with three files ---- */

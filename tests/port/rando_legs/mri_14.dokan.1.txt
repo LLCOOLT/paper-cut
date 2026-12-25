@@ -1,0 +1,4 @@
+# from the story chain's 38c_crump_bomb (tools/port/rando_legs.py)
+#at 263 0 -162
+stick 127 0 60
+press_until_control a 3000

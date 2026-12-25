@@ -30,7 +30,7 @@
     "role": "guest",
     "backend": "offscreen",
     "env": {
-     "TTYD_ONLINE_ROW": "Online...>Copy diagnostics",
+     "TTYD_ONLINE_ROW": "Options...>Copy diagnostics",
      "TTYD_DIAG_ECHO": "1"
     },
     "input": [
@@ -74,11 +74,13 @@
      "diag: Paper Cut online diagnostics",
      "diag: build .* \\| protocol \\d+ \\|",
      "diag: online: guest \\(player 2\\) \\| through the relay",
-     "diag: join: done"
+     "diag: join: done",
+     "diag: player 1: way relay, jitter \\d+ ms, drawn \\d+ ms past"
     ],
     "log_must_not": [
      "diag: .*RXYM",
-     "diagnostics not copied"
+     "diagnostics not copied",
+     "diag: .*\\d+\\.\\d+\\.\\d+\\.\\d+"
     ]
    }
   ],

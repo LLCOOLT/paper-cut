@@ -1,0 +1,51 @@
+{
+ "desc": "Place banners (0.7.1) with the remake linked ($PAPERCUT_REMAKE_DIR as TTYD_REMAKE_ROOT) and Language > Text from the remake on: the Pit of 100 Trials' first-visit banner (tik_06 to jon_00, story 100) takes its name from the remake's own #h8e6e9435cbe78c11, read from the player's files (nothing kept in Paper Cut). Stills: up, gone",
+ "groups": [
+  "place_names",
+  "place_banners_071",
+  "remake_text"
+ ],
+ "new": true,
+ "versions": [
+  "us"
+ ],
+ "env": {
+  "TTYD_MAP": "tik_06",
+  "TTYD_STORY": "100",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_MUSIC_DIR": "{remakedir}"
+ },
+ "settings": {
+  "remake_text_lang": 1,
+  "remake_models_on": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "until control 1500",
+  "wait 1500",
+  "practice warp jon_00",
+  "wait_map jon_00 1500",
+  "until control 1500",
+  "wait 70",
+  "shot banner",
+  "wait 260",
+  "shot gone",
+  "end"
+ ],
+ "timeout": 480,
+ "expect_shots": [
+  "banner",
+  "gone"
+ ],
+ "log_must": [
+  "^\\[place\\] banner for jon \\(map jon_00\\)$",
+  "^\\[place\\] jon's name: the remake's #h8e6e9435cbe78c11$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "font: no glyph for"
+ ]
+}

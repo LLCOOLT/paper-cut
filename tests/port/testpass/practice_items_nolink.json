@@ -1,0 +1,39 @@
+{
+ "desc": "Practice's Items and Badges with nothing linked: the lists are the game's own (no Paper Mario 64 or Sticker Star entries) and Give refuses their items",
+ "groups": [
+  "practice",
+  "release"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_EXIT_FRAMES": 600
+ },
+ "settings": {
+  "pm64_badges": 1,
+  "pm64_recipes": 1,
+  "ss_things": 1,
+  "skip_scenes": 1
+ },
+ "input": [
+  "wait 120",
+  "practice items",
+  "practice give 0x1b4",
+  "practice give 0x1a0",
+  "practice give 0x1e0",
+  "end"
+ ],
+ "log_must": [
+  "^\\[practice\\] give 0x1B4: refused, in the bag 0$",
+  "^\\[practice\\] give 0x1A0: refused, in the bag 0$",
+  "^\\[practice\\] give 0x1E0: refused, in the bag 0$"
+ ],
+ "log_must_not": [
+  "^\\[practice\\] items: .*BAD",
+  "^\\[practice\\] give .*: given"
+ ],
+ "timeout": 180
+}

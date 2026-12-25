@@ -1,0 +1,60 @@
+{
+ "desc": "Remake rules > Spring Jump ceilings off: the town under Rogueport keeps the GameCube's jump from a rooftop and from the street.",
+ "groups": [
+  "remake_spring_ceiling"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "tik_00",
+  "TTYD_STORY": "405",
+  "TTYD_JUMP_LOG": "1",
+  "TTYD_EXIT_FRAMES": 2840
+ },
+ "settings": {
+  "playable_luigi": 0,
+  "hold_spring": 1,
+  "remake_spring_ceiling": 0
+ },
+ "input": [
+  "press_until_control b 900",
+  "give 0x7",
+  "give 0x8",
+  "goto -150 253 -420",
+  "until still 300",
+  "where",
+  "stick 0 0 100 a",
+  "release",
+  "wait 30",
+  "where",
+  "wait 12",
+  "shot 01_bonk",
+  "wait 60",
+  "until still 600",
+  "goto 0 8 0",
+  "until still 300",
+  "where",
+  "stick 0 0 100 a",
+  "release",
+  "wait 30",
+  "where",
+  "wait 12",
+  "shot 02_bonk",
+  "wait 60",
+  "until still 600",
+  "end"
+ ],
+ "expect_shots": [
+  "01_bonk",
+  "02_bonk"
+ ],
+ "log_must": [
+  "\\[input\\] where: map 'tik_00', Mario at -150 (4[6-9]\\d|5\\d\\d) "
+ ],
+ "log_must_not": [
+  "\\[spring ceiling\\]"
+ ],
+ "timeout": 420
+}

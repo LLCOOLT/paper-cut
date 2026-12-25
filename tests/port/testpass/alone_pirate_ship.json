@@ -1,0 +1,52 @@
+{
+ "desc": "The pirates against the X-Nauts (muj_00, story 259) with Mario alone: both ships' decks turn with the partner on one, who is back as the scene begins; the battle is won and the X-Nauts are sent off (260 and on). The game went through a partner who wasn't there",
+ "groups": [
+  "alone"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "headless",
+ "env": {
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_WHEEL_TEST": "31",
+  "TTYD_WATCHDOG": 60,
+  "TTYD_MAP": "gor_01",
+  "TTYD_PARTY": "1",
+  "TTYD_STORY": 259,
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_GOD": 1,
+  "TTYD_GOD_POWER": 10,
+  "TTYD_EXIT_FRAMES": 40000
+ },
+ "settings": {
+  "background_input": 1
+ },
+ "input": [
+  "until map ready 1800",
+  "until gsw 2023=1 900",
+  "where",
+  "practice warp muj_00",
+  "until map ready=muj_00 1800",
+  "press_until_story a 260 15000",
+  "where",
+  "press_until_story a 261 15000",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "^\\[alone\\] Mario goes alone: the partner rests \\(partner 1\\)",
+  "^\\[alone\\] a scene with the partner in it: partner 1 back for the scene",
+  "where: map 'gor_01'.*partner 0 \\(none\\)",
+  "where: map .*story 260",
+  "where: map .*story 261",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\[flows\\] (FAIL|STUCK)",
+  "\\*\\*\\* crash"
+ ],
+ "timeout": 900
+}

@@ -1,0 +1,255 @@
+{
+ "desc": "Playing together with 4 players through the Glitz Pit's title match, Rawk Hawk (48d_rawk_hawk), every battle fought for real (no god mode, so it can be lost): the guests choose their own units' commands in the menus, time their own action commands and guards and use the shared bag; in the field each does its own part (talk); every room, scene and battle followed, and at the end every game holds the host's world",
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 120000,
+  "TTYD_SYNC_BATTLE_LOG": 1,
+  "TTYD_LABS": "none",
+  "TTYD_SYNC_DIRECT": "off",
+  "TTYD_LOAD_SAVE": "{out}/user/start.gci",
+  "TTYD_STORY_WATCH": "120",
+  "TTYD_GLITZ_RULE": "none",
+  "TTYD_ONLINE_FOLLOW": 1,
+  "TTYD_HANDS": "1",
+  "TTYD_P1_PRESS": "a@ac,left+full@acstart..zone",
+  "TTYD_AUTO_BATTLE_TURNS": "120",
+  "TTYD_AUTO_BATTLE_FRAMES": "7200",
+  "TTYD_HANDS_GUARD": "1",
+  "TTYD_HANDS_GUARD_PCT": "70",
+  "TTYD_HANDS_HEAL": "35",
+  "TTYD_AUTO_CHOICE": "pc_cj_rows:1",
+  "TTYD_AUTO_BATTLE_ITEMS": 1
+ },
+ "timeout": 2700,
+ "online": {
+  "players": [
+   {
+    "role": "host",
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_SET_playable_luigi": 0
+    },
+    "input": [
+     "wait_seq 2 3000",
+     "press_until_control a 3000",
+     "wait_peer coop3 12000",
+     "wait 120",
+     "press_until_control a 3000",
+     "wait_peer acts:3 20000",
+     "press_until_control a 6000",
+     "wait 60",
+     "where",
+     "where flag GSWF_TOU_MATCH_RESERVED",
+     "walk_to -262 114 120",
+     "hold right 8",
+     "wait 15",
+     "where hits t_door_3",
+     "press a",
+     "wait 30",
+     "press_until_control a 3000 fresh",
+     "where",
+     "walk_to 0 130 600",
+     "walk_to n_bero stop 600",
+     "hold up 4",
+     "press_until_map a tou_04 600",
+     "press_until_control a 3000",
+     "where",
+     "where hits n_bero_2",
+     "walk_to n_bero_2 stop 1500",
+     "where",
+     "press_until_map a tou_03 900",
+     "press_until_seq a 4 9000",
+     "where",
+     "wait_seq 2 40000",
+     "press_until_map a tou_07 12000",
+     "press_until_story a 158 6000",
+     "press_until_control a 3000",
+     "where",
+     "save",
+     "wait_peer here3 60000",
+     "wait 300",
+     "wait_seq 2 30000",
+     "press_until_control a 30000",
+     "where coop 900",
+     "wait_seq 2 30000",
+     "wait 300",
+     "press_until_control b 3000",
+     "online last_pause",
+     "press start",
+     "wait 400",
+     "wait_peer world",
+     "wait 240",
+     "wait_peer here3 60000",
+     "wait 1200",
+     "press b",
+     "press_until_control b 600",
+     "wait 120",
+     "wait_peer here3 60000",
+     "wait_peer !last_seen 60000",
+     "wait 600",
+     "end"
+    ],
+    "log_must": [
+     "^\\[input\\] save: slot \\d+, map 'tou_07'.*, story 158\\b",
+     "^\\[story\\] test hooks: hands",
+     "player 2's menu shown here closed \\(chosen"
+    ],
+    "allow_failures": [
+     "input",
+     "stuck"
+    ],
+    "log_must_not": [
+     "\\*\\*\\* crash",
+     "OSPanic"
+    ]
+   },
+   {
+    "role": "guest",
+    "env": {
+     "TTYD_SYNC_END_PICK": "own",
+     "TTYD_SET_playable_luigi": 0
+    },
+    "input": [
+     "wait_seq 2 4000",
+     "wait_peer here 12000",
+     "wait_peer map=tou_08 60000",
+     "wait_peer room 6000",
+     "wait 240",
+     "wait_peer act:talk 12000",
+     "wait 120",
+     "wait_peer map=tou_07 60000",
+     "wait_peer paused_last 60000",
+     "wait 120",
+     "where coop 2400",
+     "wait_peer world",
+     "wait_peer !paused 60000",
+     "wait_peer host 60000",
+     "wait_peer !paused 60000",
+     "wait 300",
+     "end"
+    ],
+    "allow_failures": [
+     "input",
+     "stuck"
+    ],
+    "log_must": [
+     "^\\[story\\] test hooks: hands",
+     "^\\[hands\\] ring \\(the partner\\): .*: A$"
+    ],
+    "log_must_not": [
+     "\\*\\*\\* crash",
+     "OSPanic",
+     "^\\[hands\\] .*the computer enters it"
+    ]
+   },
+   {
+    "role": "guest2",
+    "env": {
+     "TTYD_SYNC_END_PICK": "own",
+     "TTYD_SET_playable_luigi": 0
+    },
+    "input": [
+     "wait_seq 2 4000",
+     "wait_peer here 12000",
+     "wait_peer map=tou_08 60000",
+     "wait_peer room 6000",
+     "wait 240",
+     "wait_peer act:talk 12000",
+     "wait 120",
+     "wait_peer map=tou_07 60000",
+     "wait_peer paused_last 60000",
+     "wait 120",
+     "where coop 2400",
+     "wait_peer world",
+     "wait_peer !paused 60000",
+     "wait_peer host 60000",
+     "wait_peer !paused 60000",
+     "wait 300",
+     "end"
+    ],
+    "allow_failures": [
+     "input",
+     "stuck"
+    ],
+    "log_must": [
+     "^\\[story\\] test hooks: hands",
+     "^\\[hands\\] ring \\(the partner\\): .*: A$"
+    ],
+    "log_must_not": [
+     "\\*\\*\\* crash",
+     "OSPanic",
+     "^\\[hands\\] .*the computer enters it"
+    ]
+   },
+   {
+    "role": "guest3",
+    "env": {
+     "TTYD_SYNC_END_PICK": "own",
+     "TTYD_SET_playable_luigi": 0
+    },
+    "input": [
+     "wait_seq 2 4000",
+     "wait_peer here 12000",
+     "wait_peer map=tou_08 60000",
+     "wait_peer room 6000",
+     "wait 240",
+     "wait_peer act:talk 12000",
+     "wait 120",
+     "wait_peer map=tou_07 60000",
+     "wait_peer paused_last 60000",
+     "wait 120",
+     "where coop 2400",
+     "wait_peer world",
+     "wait_peer !paused 60000",
+     "wait_peer host 60000",
+     "wait_peer !paused 60000",
+     "wait 300",
+     "end"
+    ],
+    "allow_failures": [
+     "input",
+     "stuck"
+    ],
+    "log_must": [
+     "^\\[story\\] test hooks: hands",
+     "^\\[hands\\] ring \\(the partner\\): .*: A$"
+    ],
+    "log_must_not": [
+     "\\*\\*\\* crash",
+     "OSPanic",
+     "^\\[hands\\] .*the computer enters it"
+    ]
+   }
+  ],
+  "link": "local",
+  "check": {
+   "linked": true,
+   "drift": true,
+   "names": true,
+   "progress": false,
+   "same_where": true,
+   "battle_ended": false,
+   "follow": true,
+   "same_world": true
+  },
+  "seed": 1049188799,
+  "pace": 240
+ },
+ "user_gen": [
+  {
+   "script": "tools/port/full_run_card.py",
+   "args": [
+    "48d_rawk_hawk",
+    "--hands"
+   ],
+   "dest": "start.gci"
+  }
+ ],
+ "groups": [
+  "online_play"
+ ]
+}

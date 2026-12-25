@@ -1,0 +1,60 @@
+{
+ "desc": "Started again after remakeset_killed: the older menus are still drawn, the making goes on where it stopped instead of from nothing, ends whole, and takes the older set's place at a room change",
+ "groups": [
+  "remake_set",
+  "rmauto"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "user_from": "remakeset_killed",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "24",
+  "TTYD_PARTY": "1",
+  "TTYD_REMAKE_MUSIC_DIR": "{remakedir}",
+  "TTYD_EXIT_FRAMES": 60000
+ },
+ "settings": {
+  "background_input": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1,
+  "remake_look": 1,
+  "remake_menus": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "wait 60",
+  "until remake art 40000",
+  "wait 60",
+  "practice warp gor_00",
+  "wait_map gor_00 1500",
+  "press_until_control b 1500",
+  "wait 120",
+  "coins 1",
+  "wait 40",
+  "shot newer",
+  "end"
+ ],
+ "expect_shots": [
+  "newer"
+ ],
+ "log_must": [
+  "^\\[remake ui\\] set registered: .*ui-t61$",
+  "^\\[remake ui\\] went on where the last run stopped: [1-9]\\d\\d+ pieces were made already$",
+  "^\\[remake ui\\] [1-9]\\d* pieces made, 0 rows not in the remake, \\d+ not on this disc, 0 failed$",
+  "^\\[remake art\\] registered at a room change, in the place of the set from before the update: ",
+  "^\\[remake ui\\] an older version's set removed: ui-t61$"
+ ],
+ "log_must_not": [
+  "texture_replacement: (failed to load|could not|expected \\d+x\\d+|virtual read callback threw)",
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 1500
+}

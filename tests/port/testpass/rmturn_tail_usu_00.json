@@ -1,0 +1,72 @@
+{
+ "desc": "Remake look: Vivian in usu_00: her tail follows her down to the floor, trails sideways, sways when she stands, no smear on the first frame (a clip)",
+ "groups": [
+  "rmturn"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "library": [
+  "us"
+ ],
+ "env": {
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_STORY": "405",
+  "TTYD_WINDOW_SIZE": "1280x720",
+  "TTYD_MAP": "usu_00",
+  "TTYD_REMAKE_TURN_LOG": "1",
+  "TTYD_EXIT_FRAMES": 6000,
+  "TTYD_PARTY": "6"
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "remake_look": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1,
+  "remake_text_lang": 1,
+  "widescreen": 1
+ },
+ "timeout": 600,
+ "input": [
+  "press_until_control b 1500",
+  "wait 60 # settle",
+  "shot a",
+  "stick 90 0 60",
+  "shot trail",
+  "wait 90 # she stands and sways",
+  "stick -90 0 40",
+  "wait 20 # the turn ends",
+  "stick 0 -90 40",
+  "shot toward",
+  "wait 90 # she stands and sways",
+  "shot b",
+  "wait 5",
+  "end"
+ ],
+ "clip": {
+  "from": "@a",
+  "to": "@b",
+  "step": 1,
+  "width": 720,
+  "max_mb": 20,
+  "feature": "Vivian's tail",
+  "shows": "walks, the tip trails; stands, a slow sway"
+ },
+ "expect_shots": [
+  "trail",
+  "toward"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[remake3d\\] tail \\S+: [45] joints"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ]
+}

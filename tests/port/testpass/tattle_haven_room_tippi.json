@@ -1,0 +1,60 @@
+{
+ "desc": "Playtest report: in Star Haven (tik_hv, a map borrowed from the sewers' name) Tippi's room Tattle was her Rogueport Sewers line. Tippi in Goombella's place: the partner button (her Pointer), A on nothing: the room's Tattle is Star Haven's own line; her bubble captured, then B and the controls back",
+ "groups": [
+  "pixl_v2",
+  "pixlv2_tippi",
+  "release"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_MAP": "tik_hv,e_bero",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_LABS": "spm_link,spm_pixl_party",
+  "TTYD_SPM_SOURCE": "{spmdisc}",
+  "TTYD_EXIT_FRAMES": 6000
+ },
+ "settings": {
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1,
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "pm64_partners": 0,
+  "spm_pixl_on_1": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "until still 900",
+  "wait 30",
+  "where",
+  "press x",
+  "wait 60",
+  "press a",
+  "until message waiting 600",
+  "wait 30",
+  "shot told",
+  "press_until_control b 900",
+  "wait 20",
+  "end"
+ ],
+ "timeout": 400,
+ "expect_shots": [
+  "told"
+ ],
+ "log_must": [
+  "^\\[pixl\\] Tippi: pointer out$",
+  "^\\[pixl\\] Tippi: her own words for the room tik_hv: So many warm hearts",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "No messages",
+  "\\[msg\\] missing",
+  "dark down here"
+ ]
+}

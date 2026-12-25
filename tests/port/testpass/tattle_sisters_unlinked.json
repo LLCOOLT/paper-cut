@@ -1,0 +1,78 @@
+{
+ "desc": "Tattle Log's Super Paper Mario and Sticker Star logs: with neither game linked their keys aren't on the Tattle Log's strip; X goes straight to the Card players",
+ "groups": [
+  "tattle_sisters"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "0",
+  "TTYD_MODERUN": "1",
+  "TTYD_MODERUN_TATTLES": "all",
+  "TTYD_LABS": "all,-pm64_integration",
+  "TTYD_EXIT_FRAMES": 30000,
+  "TTYD_MAP": "gor_01",
+  "TTYD_SPM_SOURCE": "unlink",
+  "TTYD_SS_SOURCE": "unlink",
+  "TTYD_GOD": "1"
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_scenes": 1,
+  "skip_any_scene": 1,
+  "widescreen": 1,
+  "window_w": 1280,
+  "window_h": 720
+ },
+ "user_files": [
+  "tests/port/testpass/files/tattle_sisters/spm_foes_seen.txt>spm_foes_seen.txt",
+  "tests/port/testpass/files/tattle_sisters/pc_tattles.txt>pc_tattles.txt"
+ ],
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "wait 240",
+  "press start",
+  "wait 60",
+  "press right",
+  "wait 20",
+  "press right",
+  "wait 20",
+  "press right",
+  "wait 20",
+  "press right",
+  "wait 20",
+  "press a",
+  "wait 40",
+  "press_until_log down tattle 300",
+  "wait 20",
+  "press a",
+  "wait 60",
+  "press x",
+  "wait 60",
+  "shot strip",
+  "press b",
+  "wait 30",
+  "end"
+ ],
+ "expect_shots": [
+  "strip"
+ ],
+ "log_must": [
+  "^\\[s3\\] journal: Tattle Log page Card players$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\[tattle-sisters\\]",
+  "Tattle Log page Super Paper Mario",
+  "Tattle Log page Sticker Star",
+  "OSPanic",
+  "\\*\\*\\* crash"
+ ],
+ "timeout": 600
+}

@@ -1,0 +1,50 @@
+{
+ "desc": "The same Pit floor's fight with examples/mods/lua-pm64-pit on and no PM64 ROM linked: the game says plainly that the mod's Paper Mario 64 enemies need the ROM (a notice in the room), and the Pit's usual enemies fight",
+ "groups": [
+  "pm64pitmod",
+  "mods"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "user_files": [
+  "examples/mods/lua-pm64-pit>mods/lua-pm64-pit"
+ ],
+ "settings": {
+  "pm64_enemies": 0
+ },
+ "env": {
+  "TTYD_MAP": "jon_00",
+  "TTYD_STORY": 405,
+  "TTYD_GSW": "1321:24",
+  "TTYD_PM64_LOG": 1,
+  "TTYD_EXIT_FRAMES": 4000
+ },
+ "input": [
+  "until still 900",
+  "wait 30",
+  "shot notice",
+  "battle",
+  "until battle menu 1800",
+  "wait 20",
+  "shot battle",
+  "end"
+ ],
+ "expect_shots": [
+  "notice",
+  "battle"
+ ],
+ "log_must": [
+  "^\\[pm64\\] mod: Paper Mario 64 enemies asked in jon_00, no ROM linked: the usual enemies fight$",
+  "^\\[coop\\] A mod asks for Paper Mario 64 enemies here\\. Link your Paper Mario ROM",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\[pm64\\] enemies: ",
+  "\\[pm64\\] modes: pit fight",
+  "\\[flows\\] (FAIL|STUCK)",
+  "\\*\\*\\* crash"
+ ],
+ "timeout": 240
+}

@@ -1,0 +1,58 @@
+# from the story chain's 86a_garden_boat (tools/port/rando_legs.py)
+#at -764 -5 -116
+#party 3
+party 3
+walk_to -640 -140 300
+walk_to -640 -175 300
+walk_to -662 -185 300
+hold x 30
+wait 480
+press_until_control a 1500
+walk_to -700 -150 300
+jump_to -700 -200
+wait 20
+hold down 30
+press_until_control a 1500
+walk_to -575 -1300 600
+jump_to -540 -1300
+press_until_control a 1500
+walk_to -700 -1300 600
+hold down 30
+press_until_control a 1500
+walk_to -700 -150 300
+walk_to -760 -60 600
+walk_to -774 6 600
+walk_to -654 126 600
+walk_to -474 126 600
+walk_to -414 126 200
+walk_to -390 140 200
+walk_to -330 162 300
+walk_to -306 174 200
+walk_to -186 174 300
+walk_to -150 210 200
+walk_to 150 210 900
+walk_to 318 210 600
+walk_to 290 170 600
+walk_to 100 360 900
+walk_to 120 450 600
+walk_to 200 560 600
+walk_to 220 610 600
+walk_to 220 730 600
+walk_to 150 810 600
+walk_to 60 855 600
+walk_to 0 820 400
+stick 0 100 6
+wait 10
+press y
+wait 150
+walk_to 0 400 1500
+walk_to 0 -100 1500
+walk_to 0 -300 1500
+stick 0 127 40
+press b
+wait 120
+stick 0 127 20
+press b
+wait 120
+press_until_control a 1500
+walk_to n_bero 1500

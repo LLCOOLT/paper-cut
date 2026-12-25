@@ -1,0 +1,92 @@
+{
+ "desc": "Day and night with the remake look's rooms: Hooktail Castle's long hall (gon_02): the windows' white glass takes the hour (sunset, night), it stayed white at night without the fix",
+ "groups": [
+  "daynight",
+  "looks"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "env": {
+  "TTYD_MAP": "gon_02",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 3000,
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_LABS": "all",
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_ROOMS_DEV": "1",
+  "TTYD_REMAKE_TEXPACK": "0"
+ },
+ "settings": {
+  "daynight": 1,
+  "widescreen": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1,
+  "remake_look": 1
+ },
+ "input": [
+  "press_until_control b 3000",
+  "wait 60",
+  "setting daynight_test_hour 49",
+  "wait 150",
+  "shot noon",
+  "wait 2",
+  "setting daynight_test_hour 76",
+  "wait 150",
+  "shot sunset",
+  "wait 2",
+  "setting daynight_test_hour 93",
+  "wait 150",
+  "shot night",
+  "wait 2",
+  "end"
+ ],
+ "expect_shots": [
+  "night",
+  "noon",
+  "sunset"
+ ],
+ "log_must": [
+  "^\\[daynight\\] the remake's window glass in gon_02 takes the sky$",
+  "^\\[daynight\\] 23:00 in gon_02: indoors, the time of day in its windows$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "(?i)validation error",
+  "(?i)device lost",
+  "(?i)WGSL",
+  "(?i)shader.*(error|failed)",
+  "daynight: day and night isn't supported",
+  "\\*\\*\\* crash"
+ ],
+ "timeout": 420,
+ "new": true,
+ "hue_check": {
+  "night": [
+   {
+    "what": "the glass between the bars at the barred window's top",
+    "box": [
+     0.676,
+     0.32,
+     0.744,
+     0.37
+    ],
+    "hue": [
+     0,
+     360
+    ],
+    "sat": 0.0,
+    "light": [
+     0.6,
+     1.0
+    ],
+    "max": 0.015
+   }
+  ]
+ }
+}

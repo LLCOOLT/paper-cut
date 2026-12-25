@@ -1,0 +1,71 @@
+{
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "timeout": 900,
+ "desc": "Open world: a file whose chapter 6 was taken past the train's first ride by the notice board at Poshley Heights (tik_17's pipe; story 335): the next ride gives what the first would have, one after another beside Mario; Bub's Shine Sprite, no place of this seed's, as the game's own",
+ "groups": [
+  "rando",
+  "randofull"
+ ],
+ "env": {
+  "TTYD_STORY": "21",
+  "TTYD_OPEN_SEED": "RFDEFAULT1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_GOD_POWER": "2",
+  "TTYD_EXIT_FRAMES": 60000,
+  "TTYD_MAP": "rsh_02_a,e_bero",
+  "TTYD_PARTY": "1,2,3,4,5,6",
+  "TTYD_OPEN_TRACKS": "6:335",
+  "TTYD_OPEN_ITEMS": "53"
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control a 3000",
+  "where",
+  "wait 120",
+  "press_until_control a 3000",
+  "wait 120",
+  "press_until_control a 3000",
+  "wait 120",
+  "press_until_control a 3000",
+  "wait 120",
+  "press_until_control a 3000",
+  "wait 120",
+  "press_until_control a 3000",
+  "wait 120",
+  "press_until_control a 3000",
+  "wait 120",
+  "press_until_control a 3000",
+  "wait 120",
+  "press_until_control a 3000",
+  "wait 120",
+  "press_until_control a 3000",
+  "wait 120",
+  "press_until_control a 3000",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "Excess Express Middle Passenger Car: Galley Pot, never given",
+  "Excess Express Back Passenger Car: Shine Sprite, never given",
+  "Excess Express Storage Car: Ragged Diary, never given",
+  "Excess Express Middle Passenger Car: Blanket, never given",
+  "Excess Express Back Passenger Car: Mushroom, never given",
+  "Excess Express Front Passenger Car: Vital Paper, never given",
+  "Excess Express Middle Passenger Car: Briefcase, never given",
+  "Excess Express Middle Passenger Car: Gold Ring, never given",
+  "Excess Express Middle Passenger Car: Shell Earrings, never given",
+  "where: map 'rsh_02_a'[^\\n]*story 335\\b",
+  "\\[input\\] end"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "Galley Pot, never given.*[\\s\\S]*Galley Pot, never given"
+ ]
+}

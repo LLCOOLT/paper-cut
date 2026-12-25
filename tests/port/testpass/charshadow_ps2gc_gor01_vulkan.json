@@ -1,0 +1,58 @@
+{
+ "desc": "Remake rooms: characters' shadows. Rogueport Square (gor_01) on Vulkan at 1920x1080, GameCube-drawn characters in the remake room, Paper shadows High. Before: no character had any shadow in a remake room (the GameCube's round shadow drew under the deferred light pass, which painted over it, and the remake models' own Shadow circles were left out). Now each remake model casts its own Shadow-bone stencil circle, as the remake does, and a GameCube-drawn character gets the game's round shadow as a stencil circle; the jump still shows it off the ground, landed shows it back. Full-size stills: stand, jump, landed",
+ "groups": [
+  "refl142",
+  "charshadow"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 2400,
+  "TTYD_SHOT_FINAL": "1",
+  "TTYD_WINDOW_SIZE": "1920x1080",
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_MODELS": "0",
+  "TTYD_REMAKE_MAPS": "1",
+  "TTYD_GPU": "vulkan"
+ },
+ "settings": {
+  "skip_any_scene": 1,
+  "background_input": 1,
+  "remake_models_on": 0,
+  "remake_maps_on": 1,
+  "paper_shadows": 2
+ },
+ "input": [
+  "press_until_control b 900",
+  "wait 240",
+  "shot stand",
+  "press a",
+  "wait 7",
+  "shot jump",
+  "wait 60",
+  "shot landed",
+  "end"
+ ],
+ "expect_shots": [
+  "stand",
+  "jump",
+  "landed"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[remake3d\\] character shadows gor_01: the GameCube's round shadows skipped",
+  "^\\[rmdeferred\\] stencil shadow: \\d+ ellipse, [1-9]\\d* circle, \\d+ rounded box casters$",
+  "^\\[paper\\] shadows 2$",
+  "^\\[remake3d\\] deferred: GameCube-drawn characters lit as the remake's in gor_01"
+ ],
+ "log_must_not": [
+  "OSPanic"
+ ],
+ "timeout": 600,
+ "new": true
+}

@@ -2,20 +2,21 @@
  "desc": "The title's Multiplayer page (TTYD_OPEN_MULTIPLAYER) left with B on a controller: Party... opened and B back to the front list, B to the tabs, B again closes the pages (the title's buttons)",
  "env": {
   "TTYD_OPEN_MULTIPLAYER": 1,
-  "TTYD_TITLE_MENU": 1
+  "TTYD_TITLE_MENU": 1,
+  "TTYD_ONLINE_ROW": "Party and more...>Party..."
  },
  "input": [
   "wait_seq 1 2000",
   "wait 420",
-  "press down",
-  "wait 20",
-  "press down",
-  "wait 20",
+  "press a",
+  "wait 45",
   "press a",
   "wait 60",
   "press b",
   "wait 30",
   "shot 20_b_party_back",
+  "press b",
+  "wait 30",
   "press b",
   "wait 30",
   "press b",

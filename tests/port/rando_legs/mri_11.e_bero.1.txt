@@ -1,0 +1,3 @@
+# from the story chain's 37_super_boots (tools/port/rando_legs.py)
+#at -387 0 -33
+walk_to e_bero 1800

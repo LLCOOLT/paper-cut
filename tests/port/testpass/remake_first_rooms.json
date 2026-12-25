@@ -1,0 +1,56 @@
+{
+ "desc": "The remake's one-time work before the game with Remake rooms on (TTYD_REMAKE_MAPS=1): a fresh user folder, the tester's own remake linked: the names, the bridge table (built on its own thread from the player's files, 15-45 s), the room scripts and both 2D sets are all made behind the Preparing graphics stage before the game's first frame; the first remake room (gor_01) then loads with nothing of it still being made (no wait for the room scripts at its load)",
+ "groups": [
+  "rmauto",
+  "remake_first"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "24",
+  "TTYD_PARTY": "1",
+  "TTYD_REMAKE_MUSIC_DIR": "{remakedir}",
+  "TTYD_REMAKE_MAPS": "1",
+  "TTYD_REMAKE_PREPARE_FIRST": "1",
+  "TTYD_EXIT_FRAMES": 20000
+ },
+ "settings": {
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1,
+  "background_input": 1,
+  "remake_look": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "coins 10 # a value changed: the status bar opens (closed at rest, as the game)",
+  "wait 60",
+  "shot remake_hud",
+  "end"
+ ],
+ "expect_shots": [
+  "remake_hud"
+ ],
+ "log_must": [
+  "^\\[remake ui\\] status bar layout: read ",
+  "^\\[remake prepare\\] started \\(before the game\\): ",
+  "(?s)^\\[remake-bridge\\] building the table on its own thread.*^\\[remake prepare\\] done in \\d+ ms: names ready; bridge and room scripts ready; icons ready[^\\n]*, windows ready[^\\n]*\\n.*^\\[start\\] the game starts: its first frame next$"
+ ],
+ "log_must_not": [
+  "texture_replacement: (failed to load|could not|expected \\d+x\\d+|virtual read callback threw)",
+  "\\[remake art\\] notice shown",
+  "registered at a quiet frame",
+  "(?s)\\[remake icons\\] set registered: [^\\n]*items\\n.*\\[remake icons\\] set registered: [^\\n]*items\\n",
+  "(?s)^\\[start\\] the game starts.*^\\[remake art\\] (icons|windows): made by itself",
+  "^\\[remake prepare\\] (stopped|skipped)",
+  "STUCK",
+  "OSPanic",
+  "(?s)^\\[start\\] the game starts.*^\\[remake-bridge\\] building the table",
+  "states: waited \\d+ ms for the room scripts"
+ ],
+ "timeout": 1500
+}

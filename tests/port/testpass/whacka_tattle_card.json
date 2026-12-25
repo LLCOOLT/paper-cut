@@ -1,0 +1,63 @@
+{
+ "desc": "0.7.1 whackahit: Goombella Tattles Whacka in the Pit: his card names him and its place (the Pit of 100 Trials), no 'No messages' on it (215. Whacka)",
+ "groups": [
+  "t_battle",
+  "t_postgame"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "tik_06",
+  "TTYD_EXIT_FRAMES": 18000,
+  "TTYD_STORY": "405",
+  "TTYD_GSW": "721:8",
+  "TTYD_PARTY": "1,2,3,4,5,6,7",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_GOD": "1",
+  "TTYD_GOD_POWER": "10",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_AUTO_TATTLE": "1",
+  "TTYD_TATTLE_SHOT": "1"
+ },
+ "settings": {
+  "pg_pit_whacka": 1
+ },
+ "input": [
+  "wait 60",
+  "flag 5085",
+  "gsw 1321 99",
+  "practice warp jon_06",
+  "wait_map jon_06 900",
+  "until still 900",
+  "wait 20",
+  "shot k0_floor100",
+  "where npcs",
+  "hit pg_whacka 30000",
+  "wait_seq 4 1200",
+  "wait 400",
+  "wait_seq 2 12000",
+  "wait 120",
+  "end"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[tattle\\] card: kind 215 .* texts ok$",
+  "^\\[postgame\\] Whacka beaten in the Pit"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\[msg\\] missing",
+  "texts missing"
+ ],
+ "timeout": 500,
+ "tattle_check": {
+  "min": 0.04,
+  "max": 0.95,
+  "count": 1,
+  "aspect": true,
+  "solid": 0.02
+ },
+ "backend": "offscreen"
+}

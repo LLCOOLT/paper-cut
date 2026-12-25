@@ -1,0 +1,49 @@
+{
+ "desc": "Remix v2's bosses at Hard in a story room that isn't the boss rush map's files: Magnus von Grapple's fight on mri_01 (the Great Tree's entrance, story row 128 'Boss Battle' as the story sweep starts it) gets its remix. Before, the story's room was matched against kPitBoss's files (mri_20), so Magnus, Crump's chapter-5 fight (muj_00) and Magnus 2.0 (aji_14) played unremixed",
+ "groups": [
+  "remix2",
+  "remix2_play"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_EVENT": "128",
+  "TTYD_STORY_KICK": "walk:-20:_",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_AUTO_TEXT": "2",
+  "TTYD_GOD": "1",
+  "TTYD_GOD_POWER": "30",
+  "TTYD_LABS": "remix_v2",
+  "TTYD_EXIT_FRAMES": 60000
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_scenes": 1,
+  "skip_any_scene": 1,
+  "battle_speed": 2,
+  "remix2_bosses": 2
+ },
+ "input": [
+  "wait_seq 4 30000",
+  "wait 400",
+  "shot 01_fight",
+  "wait_seq 2 40000",
+  "wait 300",
+  "shot 02_after",
+  "end"
+ ],
+ "expect_shots": [
+  "01_fight",
+  "02_after"
+ ],
+ "log_must": [
+  "\\[bossrush2\\] the story's Magnus von Grapple: its remix \\(Remix, Hard\\)",
+  "\\[bossrush2\\] Magnus von Grapple: the remix begins"
+ ],
+ "log_must_not": [
+  "Assertion"
+ ],
+ "timeout": 2400
+}

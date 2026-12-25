@@ -1,0 +1,84 @@
+{
+ "desc": "Remake place names in the session the remake is linked in (reported: the map kept the name from before until a restart). A fresh user folder with the remake's folder only linked, its files' names not read yet ($TTYD_REMAKE_NAMES_DELAY holds the scan, a slow device's first launch): Start, the Journal's map, the sewers' fast travel map while the names are still being read (Paper Cut's own 'Rogueport Underground', shot map_early), back to the Journal's map until they are read, and the sewers' map again: 'Rogueport Underground' in the same session (the log and shot map_after)",
+ "groups": [
+  "place_names",
+  "lab_place_names"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "tik_02",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 42000,
+  "TTYD_TRAVEL_AREA": "gor,tik",
+  "TTYD_LABS": "place_names",
+  "TTYD_REMAKE_MUSIC_DIR": "{remakedir}",
+  "TTYD_REMAKE_NAMES_DELAY": "75000"
+ },
+ "settings": {
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1,
+  "background_input": 1,
+  "fast_travel": 1,
+  "area_banner_every": 0,
+  "remake_place_names": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "until still 900",
+  "dev pad 1 attach",
+  "dev wait 30",
+  "dev pad 1 start 4",
+  "dev wait 50",
+  "dev until menu 120",
+  "dev wait 20",
+  "dev pad 1 right 4",
+  "dev wait 50",
+  "dev pad 1 right 4",
+  "dev wait 50",
+  "dev pad 1 right 4",
+  "dev wait 50",
+  "dev pad 1 right 4",
+  "dev wait 50",
+  "dev pad 1 a 4",
+  "dev wait 60",
+  "dev pad 1 a 4",
+  "dev wait 120",
+  "dev pad 1 a 4",
+  "dev wait 120",
+  "dev pad 1 cancel 4",
+  "dev wait 60",
+  "dev pad 1 a 4",
+  "dev wait 120",
+  "shot map_early",
+  "dev pad 1 cancel 4",
+  "dev wait 34000 # dwell: the names are read in this time (75 s held, then the scan)",
+  "dev pad 1 a 4",
+  "dev wait 120",
+  "shot map_after",
+  "dev mash pad 1 cancel nomenu 600",
+  "dev wait 40",
+  "end"
+ ],
+ "expect_shots": [
+  "map_early",
+  "map_after"
+ ],
+ "log_must": [
+  "(?s)\\[warpmap\\] area tik \\(\\d+ rooms\\): Rogueport Underground\\n.*\\[rmnames\\] \\d+ of \\d+ keys answered by your remake files.*\\[warpmap\\] area tik \\(\\d+ rooms\\): Rogueport Underground\\n",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "STUCK",
+  "OSPanic",
+  "\\[input\\] FAIL",
+  "\\*\\*\\* crash"
+ ],
+ "timeout": 1200
+}

@@ -1,0 +1,6 @@
+# from the story chain's 69d_crump (tools/port/rando_legs.py)
+#at 1046 35 -908
+stick 0 127 4
+stick 0 127 20 a
+wait 10
+walk_to n_bero_02 1500

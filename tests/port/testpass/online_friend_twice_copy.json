@@ -1,0 +1,77 @@
+{
+ "desc": "a friends' room twice: the friend leaves the first evening, the guest hosts on and saves with 555 coins; the next evening the friend opens the room with the older adventure and the guest joins: the copy with the 555 coins stays in Save files under a name of its own, beside the new one (before: written over as soon as the guest joined)",
+ "groups": [
+  "online",
+  "online_aurora",
+  "save_safety"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "gor_01,s_bero",
+  "TTYD_STORY": "21",
+  "TTYD_PARTY": "1",
+  "TTYD_SYNC_STUN": "none",
+  "TTYD_EXIT_FRAMES": 26000,
+  "TTYD_SET_lab_succession": "1",
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_SYNC_END_PICK": "stay"
+ },
+ "online": {
+  "link": "local",
+  "check": {
+   "progress": false,
+   "drift": false,
+   "names": false
+  },
+  "players": [
+   {
+    "role": "host",
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_FRIEND_AT": "1:add:2,1:until:1,1:leave,1:play:0,1:host,1:joined,1:until:1,1500:leave,10000:play:0,1:host,1:joined,1:until:1,1:list"
+    },
+    "input": [
+     "wait 24000"
+    ],
+    "log_must": [
+     "\\[friends\\] test: joined: done"
+    ],
+    "log_must_not": [],
+    "backend": "offscreen"
+   },
+   {
+    "role": "guest",
+    "env": {
+     "TTYD_FRIEND_AT": "1:until:1,1:leave,900:play:0,1:wait,1:joined,1:until:1,4600:leave,10500:play:0,1:wait,1:joined,1:until:1,1:list"
+    },
+    "input": [
+     "dev until fieldask 6000",
+     "wait 50",
+     "press a",
+     "wait 2100",
+     "coins 555",
+     "where",
+     "wait 60",
+     "save",
+     "wait 14000",
+     "where"
+    ],
+    "expect_shots": [],
+    "log_must": [
+     "Saved to your copy of the room's adventure|handoff: a save: kept as this player's co-op copy",
+     "(?s)handoff: a save: kept as this player's co-op copy.*\\[coop\\] a copy this player hosted on in stays in Save files \\(\\d{8}-\\d{4}\\).*co-op: the host's save kept as this player's copy"
+    ],
+    "log_must_not": [
+     "\\*\\*\\* crash",
+     "(?s)a copy this player hosted on in stays.*a copy this player hosted on in stays"
+    ],
+    "backend": "offscreen"
+   }
+  ]
+ },
+ "timeout": 700,
+ "new": true
+}

@@ -1,0 +1,53 @@
+{
+ "desc": "0.7.1 remake decomp row 2 (lamp scenes): the Excess Express by night (rsh_04_c, remake look): the lamp set and every lamp's parameters come from the lamp file's first scene, and the night scene (#h3b56932fc7684c8a) only drives colour and intensity; its switched-off lamps stay lit as the first scene left them",
+ "groups": [
+  "rows071",
+  "remakelight"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_EXIT_FRAMES": 6000,
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_WINDOW_SIZE": "1280x720",
+  "TTYD_MAP": "rsh_04_c",
+  "TTYD_STORY": "290"
+ },
+ "settings": {
+  "background_input": 1,
+  "playable_luigi": 0,
+  "remake_levels_060": 1,
+  "remake_look": 2,
+  "remake_menus": 0,
+  "remake_rooms": 2,
+  "widescreen": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 1500",
+  "until still 600",
+  "wait 30",
+  "shot night",
+  "wait 10",
+  "end"
+ ],
+ "expect_shots": [
+  "night"
+ ],
+ "log_must": [
+  "^\\[remake3d\\] lamps: scene #h3b56932fc7684c8a over scene 0's \\d+ lamps: \\d+ animated by it, \\d+ held as scene 0 left them",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "OSPanic",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 420
+}

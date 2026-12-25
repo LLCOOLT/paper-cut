@@ -1,0 +1,87 @@
+{
+ "desc": "The story's own scene in which Vivian joins (the full run's 57_vivian), Bow already put on the place: the scene, and the room after it, keep Vivian until Bow is picked; then Bow is out",
+ "groups": [
+  "joinhold",
+  "pm64"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "user_gen": [
+  {
+   "script": "tools/port/full_run_card.py",
+   "args": [
+    "57_vivian"
+   ],
+   "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+  },
+  {
+   "script": "tools/port/full_run_card.py",
+   "args": [
+    "57_vivian"
+   ],
+   "dest": "start.gci"
+  }
+ ],
+ "env": {
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_GOD": 1,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_STORY_WATCH": 120,
+  "TTYD_GOD_POWER": 2,
+  "TTYD_AUTO_CHOICE": "pc_cj_rows:1",
+  "TTYD_WATCHDOG": 60,
+  "TTYD_LOAD_SAVE": "{out}/user/start.gci",
+  "TTYD_PM64_ROM": "{pm64rom}"
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "practice member 15 join",
+  "gsw 2017 8",
+  "press_until_control a 3000",
+  "walk_to w_bero 2000",
+  "press_until_map a usu_00 600",
+  "press_until_story a 204 3000",
+  "press_until_control a 3000",
+  "walk_to -260 350 900",
+  "stick 0 127 4",
+  "wait 10",
+  "press a",
+  "wait 90",
+  "walk_to -300 300 200",
+  "walk_to -277 240 200",
+  "press_until_story a 205 1200",
+  "press_until_control a 1200",
+  "walk_to npc sjis:8372837283418393 900",
+  "press a",
+  "wait 60",
+  "press a",
+  "wait 60",
+  "press_until_story a 206 8000",
+  "practice member 6 show",
+  "press_until_control a 6000",
+  "wait 60",
+  "practice member 6 show",
+  "practice member 15 wear",
+  "wait 200",
+  "practice member 15 show",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "(?s)member 6 show: [^\\n]* worn 1;.*member 6 show: [^\\n]* worn 1;.*member 15 wear: [^\\n]* worn 1;.*member 15 show: [^\\n]* worn 1;",
+  "^\\[input\\] end"
+ ],
+ "allow_failures": [
+  "input",
+  "stuck"
+ ],
+ "timeout": 900,
+ "new": true,
+ "settings": {
+  "pm64_partners": 1,
+  "pm64_join": 0,
+  "pm64_met_all": 0
+ }
+}

@@ -1,0 +1,73 @@
+{
+ "desc": "Fahr Outpost's shop, in by its door and out again: what stands before the camera (the big cannon) fades as one picture while the camera is near and comes back after, the shop's light comes and goes once",
+ "groups": [
+  "rmnear"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_MAP": "bom_02",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 6000,
+  "TTYD_SHOT_FINAL": "1",
+  "TTYD_WINDOW_SIZE": "1280x720",
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_MODELS": "1",
+  "TTYD_REMAKE_MAPS": "1"
+ },
+ "settings": {
+  "skip_any_scene": 1,
+  "background_input": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1,
+  "widescreen": 1
+ },
+ "input": [
+  "press_until_control b 1500",
+  "wait 120",
+  "goto A__ie2_door2_u",
+  "wait 30",
+  "press a",
+  "wait 240 # out: the door's own way, so the town's dark is the game's from here on",
+  "shot start",
+  "hold up 12",
+  "press a",
+  "wait 240",
+  "shot inside",
+  "hold down 10",
+  "press a",
+  "wait 240",
+  "shot out",
+  "end"
+ ],
+ "expect_shots": [
+  "start",
+  "inside",
+  "leaving",
+  "out"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[remake3d\\] near fade bom_02: [1-9]\\d* objects fade by the camera",
+  "^\\[remake3d\\] near fade bom_02 .*: goes",
+  "^\\[remake3d\\] near fade bom_02 .*: back"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\[rmdeferred\\] texcheck"
+ ],
+ "timeout": 600,
+ "new": true,
+ "clip": {
+  "from": "@start",
+  "to": "@out",
+  "step": 1,
+  "width": 1280,
+  "gif": false,
+  "feature": "Near fade",
+  "shows": "in by the shop's door and out again: the cannon thinning out as the camera passes it"
+ }
+}

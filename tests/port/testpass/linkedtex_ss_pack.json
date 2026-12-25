@@ -1,0 +1,56 @@
+{
+ "desc": "Linked game packs, Sticker Star (the tester's own game linked; skipped without it): Kersti beside Mario in Rogueport (Lab ss_kersti): a test pack in textures/ss/test made from linkedtex_ss_dump's pictures (tools/port/gen_linked_test_pack.py: the 2 largest, red/green/blue turned round, 4x) is read and drawn: the still shows the recoloured pictures where linkedtex_ss_dump's shows the game's own",
+ "groups": [
+  "linked_tex"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_from": "linkedtex_ss_dump",
+ "env": {
+  "TTYD_SS_SOURCE": "{ssgame}",
+  "TTYD_LABS": "ss_link,ss_kersti",
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "11",
+  "TTYD_PARTY": "1",
+  "TTYD_EXIT_FRAMES": 1200
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1
+ },
+ "user_gen": [
+  {
+   "script": "tools/port/gen_linked_test_pack.py",
+   "dest": "textures/ss/test",
+   "args": [
+    "{repo}/local-docs/testpass/{run}/linkedtex_ss_dump/{version}/dump",
+    "ss",
+    "2"
+   ]
+  }
+ ],
+ "input": [
+  "wait 240",
+  "press_until_control b 1500",
+  "wait 400",
+  "shot field",
+  "wait 60",
+  "end"
+ ],
+ "expect_shots": [
+  "field"
+ ],
+ "log_must": [
+  "^\\[linkedtex\\] ss: 1 packs \\(0 off\\), 2 pictures",
+  "^\\[linkedtex\\] ss texture \\d+x\\d+ replaced by test/tex1_"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "(?i)out of memory",
+  "not a picture read here"
+ ],
+ "timeout": 240
+}

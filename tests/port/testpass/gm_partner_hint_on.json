@@ -15,7 +15,7 @@
   "TTYD_RULE_TRACE": "1",
   "TTYD_EXIT_FRAMES": 60000,
   "TTYD_PARTY": "1",
-  "TTYD_PAUSE_ROW": "Adventure/Remake rules/Partner hint"
+  "TTYD_PAUSE_ROW": "Helpers/Travel and maps/Partner hint"
  },
  "settings": {
   "background_input": 1,

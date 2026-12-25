@@ -1,0 +1,73 @@
+{
+ "desc": "Remake look, Play as Luigi: the clip that belongs to the side he shows (remake_3d_sideclips.inc); his L reads right both ways",
+ "groups": [
+  "rmblook_side"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_WINDOW_SIZE": "1280x720",
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_REMAKE_MODEL_LOG": "1",
+  "TTYD_REMAKE_UNITLOOK_LOG": "1",
+  "TTYD_MAP": "hei_00"
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "widescreen": 1,
+  "remake_look": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1,
+  "playable_luigi": 1
+ },
+ "input": [
+  "press_until_control b 900",
+  "goto -100 27 50",
+  "wait 60",
+  "stick 60 0 40",
+  "wait 2",
+  "shot right_walk",
+  "wait 40",
+  "shot right_stand",
+  "stick -60 0 40",
+  "wait 2",
+  "shot left_walk",
+  "wait 40",
+  "shot left_stand",
+  "wait 10",
+  "end"
+ ],
+ "expect_shots": [
+  "right_walk",
+  "right_stand",
+  "left_walk",
+  "left_stand"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[remake3d\\] side clips \\S+: \\d+ pairs"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 600,
+ "clip": {
+  "from": "@right_walk",
+  "to": "@left_stand",
+  "step": 2,
+  "feature": "Luigi's L",
+  "shows": "walks right, then left"
+ }
+}

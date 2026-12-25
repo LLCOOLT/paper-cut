@@ -1,0 +1,57 @@
+{
+ "desc": "A settings file from before the split (PM64 sounds Everywhere, pm64_sfx_jump 0, no pm64_sfx_hammer): the hammer follows the saved Off, so Mario's jumps and hammer swings both stay the game's while Everywhere's other sounds are Paper Mario's",
+ "groups": [
+  "pm64sfx",
+  "pm64sfx_split"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_MAP": "hei_00",
+  "TTYD_STORY": "24",
+  "TTYD_PM64_ROM": "{pm64rom}",
+  "TTYD_PM64_SFX_LOG": 1,
+  "TTYD_SFX_LOG": 1,
+  "TTYD_EXIT_FRAMES": 3000
+ },
+ "settings": {
+  "music_volume": 0,
+  "ambience_volume": 0,
+  "pm64_sfx": 1,
+  "pm64_sfx_general": 1,
+  "pm64_sfx_jump": 0
+ },
+ "input": [
+  "press_until_control b 900",
+  "wait 60",
+  "press a",
+  "wait 60",
+  "press a",
+  "wait 60",
+  "press a",
+  "wait 90",
+  "press b",
+  "wait 60",
+  "press b",
+  "wait 60",
+  "press b",
+  "wait 90",
+  "end"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[sfx log\\] frame \\d+: SFX_MARIO_JUMP1,",
+  "^\\[sfx log\\] frame \\d+: SFX_MARIO_HAMMER_"
+ ],
+ "log_must_not": [
+  "STUCK",
+  "OSPanic",
+  "\\[input\\] FAIL",
+  "^\\[pm64sfx\\] SFX_MARIO_JUMP1 ",
+  "^\\[pm64sfx\\] SFX_MARIO_HAMMER_"
+ ],
+ "timeout": 300
+}

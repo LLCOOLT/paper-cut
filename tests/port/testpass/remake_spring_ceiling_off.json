@@ -1,0 +1,54 @@
+{
+ "desc": "Remake rules > Spring Jump ceilings off (Classic): tik_01 as the GameCube game has it, nothing over it: the Spring Jump flies Mario up off the top of the screen, then back down to the floor.",
+ "groups": [
+  "remake_spring_ceiling"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "tik_01",
+  "TTYD_STORY": "405",
+  "TTYD_JUMP_LOG": "1",
+  "TTYD_EXIT_FRAMES": 4000
+ },
+ "settings": {
+  "playable_luigi": 0,
+  "hold_spring": 1,
+  "remake_spring_ceiling": 0
+ },
+ "input": [
+  "press_until_control b 900",
+  "give 0x7",
+  "give 0x8",
+  "goto -250 160 0",
+  "until still 300",
+  "where",
+  "shot 01_floor",
+  "stick 0 0 100 a # held: the Spring Jump (Hold to Spring Jump), charged to the full",
+  "release",
+  "wait 30",
+  "where",
+  "shot 02_rise",
+  "wait 420",
+  "until still 600",
+  "where",
+  "shot 03_down",
+  "end"
+ ],
+ "expect_shots": [
+  "01_floor",
+  "02_rise",
+  "03_down"
+ ],
+ "log_must": [
+  "\\[jump\\] a Spring Jump from holding A",
+  "\\[input\\] where: map 'tik_01', Mario at -?\\d+ (3[2-9]\\d|[4-9]\\d\\d) -?\\d+,",
+  "\\[input\\] where: map 'tik_01', Mario at -?\\d+ [78]\\d -?\\d+,"
+ ],
+ "log_must_not": [
+  "\\[spring ceiling\\]"
+ ],
+ "timeout": 300
+}

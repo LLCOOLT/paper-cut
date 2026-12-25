@@ -1,0 +1,82 @@
+{
+ "desc": "Archipelago's enemy randomizer (the stand-in server's slot data: enemy_randomizer 2, singular formations) x a ceiling kind on Twilight Trail: gra's fights 8 and 5 are drawn Swoopulas (the Pit's set-up, in flight) on Twilight Trail's stages (no ceiling); they start in flight, and none hangs from the top of the stage. Shots: each fight's opening",
+ "groups": [
+  "foe_place",
+  "moderun"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_gen": [
+  {
+   "script": "tools/port/ap_standin_server.py",
+   "args": [
+    "--spawn",
+    "--port",
+    "{aport}",
+    "--slot",
+    "Mario",
+    "--seconds",
+    "560",
+    "--slot-data",
+    "{\"goal\": 1, \"remote_items\": 0, \"death_link\": 0, \"enemy_randomizer\": 2, \"enemy_formations\": 1, \"boss_randomizer\": 0, \"disable_intermissions\": 0}"
+   ],
+   "dest": "ap_server.jsonl"
+  }
+ ],
+ "env": {
+  "TTYD_MAP": "gra_00",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_NO_MODS": "1",
+  "TTYD_AP_SERVER": "ws://127.0.0.1:{aport}",
+  "TTYD_AP_SLOT": "Mario",
+  "TTYD_AP_SOCKET": "mbedtls",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 16000,
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_AUTO_BATTLE_TURNS": "200",
+  "TTYD_GOD": "1",
+  "TTYD_GOD_POWER": "10",
+  "TTYD_BATTLE_UNIT_LOG": "1",
+  "TTYD_FOE_PLACE_LOG": "1"
+ },
+ "input": [
+  "wait 120",
+  "press_until_control a 3000",
+  "wait 600",
+  "battle 8",
+  "until battle start 2000",
+  "wait 200",
+  "shot ap1",
+  "until battle over 9000",
+  "wait 200",
+  "press_until_control b 1500",
+  "wait 30",
+  "battle 5",
+  "until battle start 2000",
+  "wait 200",
+  "shot ap2",
+  "until battle over 9000",
+  "wait 200",
+  "press_until_control b 1500",
+  "wait 30",
+  "end"
+ ],
+ "log_must": [
+  "archipelago: connected as Mario",
+  "\\[ap\\] enemies: gra_00 btlgrp_gra_gra_03_04_off_1 \\(encounter\\): .* -> btl_un_basabasa_chururu, btl_un_basabasa_chururu",
+  "^\\[foeplace\\] btl_un_basabasa_chururu on stg_04_[01]: in flight, as set up"
+ ],
+ "log_must_not": [
+  "^\\[foeplace\\] .*hangs from the ceiling",
+  "loads its RELs as modules"
+ ],
+ "timeout": 600,
+ "expect_shots": [
+  "ap1",
+  "ap2"
+ ]
+}

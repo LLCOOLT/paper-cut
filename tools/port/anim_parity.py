@@ -31,14 +31,19 @@ what Mario does, for as long as he does it.
       more than colours; for Mario's Paper Mario 64 look, if any animation of
       his has no entry, is drawn as a stand-in (PM64's standing, walking or a
       mid-air frame for what isn't), or a paper form put on him is neither
-      drawn as PM64's nor deliberately TTYD's (CI; needs no disc)
+      drawn as PM64's nor deliberately TTYD's; if a pick's counterpart of
+      an animation Mario plays with his eyes shut throughout (asleep, the
+      yawn, worn out: EYES_SHUT) has its eyes open at any key (CI; needs
+      no disc)
   anim_parity.py report [--md FILE]
       the whole inventory: every animation of Mario's, where it's played,
       and each pick's counterpart
   anim_parity.py disc ISO [ISO ...] [--write]
       Mario's set and the picks' disc sets as the discs have them, against
       the copy here (anim_parity_set.py: names, loop and length only, no
-      pixels or models); --write refreshes that copy
+      pixels or models); --write refreshes that copy. Also EYES_SHUT
+      against Mario's eye drawings, PICK_EYES against the picks' groups
+      and EYES_SHUT_DISC against the picks' disc animations
   anim_parity.py model SRC NAME [--recipe FILE] [--md FILE]
       coverage for any model (a pick to be): each of Mario's animations is
       its own (the model has one of Mario's name, or the recipe makes one:
@@ -384,6 +389,146 @@ def coverage_problems():
                     "needs its own PICKS row" % fields))
     if '{"Mr. L", ' not in src:
         out.append(("Mr. L", "-", "-", "not among Luigi's looks any more: check where it went"))
+    return out
+
+
+# Mario's animations with his eyes shut the whole time: his eye drawings (R_Eye, L_Eye: e_mario's and
+# b_mario's texture slots 11 and 12) on their shut drawing at every key. Asleep (M_N_5A, battle's M_N_5, M_I_6),
+# the yawn before he dozes (M_I_5), worn out (M_I_S), and the story's sighs and sobs (M_I_7, M_I_Z, M_F_2).
+# Each pick's counterpart must shut its eyes as well: a stand-in with its eyes open is what let the picks stand
+# wide awake through every doze (playtest 0.7.1). `disc` checks this list against the discs, both ways.
+EYES_SHUT = {("field", n) for n in ("M_I_5", "M_N_5A", "M_I_6", "M_I_7", "M_I_Z", "M_F_2", "M_I_S")} | {
+    ("battle", n) for n in ("M_N_5", "M_I_S")}
+MARIO_EYE_SLOTS = (11, 12)
+# how each pick's own animation (its pack's, on the model the port makes: the disc model's indices, the hammer's
+# after them) shows its eyes shut, at every key: (kind, index, test). luigi_motions.py and the motions scripts'
+# rigs: Luigi's eyes (group1) squeezed to a line; Peach's eye drawings (pPlane13, pPlane14) on 3; Bowser's
+# (eye) on 4 or his eyelids (mabuta) down. `disc` checks the indices against the groups' names.
+PICK_EYES = {
+    "Luigi": [("c_luigi", "group1", "node", 264 + 4, lambda v: v <= 0.5)],
+    "Peach": [("c_peach", "pPlane13", "tex", 31, lambda v: v == 3), ("c_peach", "pPlane14", "tex", 32, lambda v: v == 3)],
+    "Bowser": [("c_koopa", "eye", "tex", 8, lambda v: v == 4), ("c_koopa", "mabuta", "node", 72 + 4, lambda v: v >= 0.5)],
+}
+PICK_EYES_ANY = {"Bowser"}  # either test is his eyes shut; the others need all of theirs
+# a pick's disc animation a map gives for one of EYES_SHUT: its eyes shut there too (checked by `disc`)
+EYES_SHUT_DISC = {"Bowser": {"KPA_N_2"}}
+
+
+def _eyes_shut_at_keys(who, ev, anim):
+    """for each key of anim on the pick's model: are its eyes shut (PICK_EYES)"""
+    out = []
+    for k in range(len(anim.keys)):
+        node, _vis, _pos, tex = ev.at_key(anim, k)
+        res = [test(node[i] if kind == "node" else tex[i][0]) for _m, _g, kind, i, test in PICK_EYES[who]]
+        out.append(any(res) if who in PICK_EYES_ANY else all(res))
+    return out
+
+
+class _RestModel:
+    """a model's rest values for the Evaluator, with no disc: the eyes' channels at rest (all the check reads)"""
+
+    def __init__(self, who):
+        self.base_node = [1.0] * 2000
+        self.base_vis = [1] * 200
+        self.base_pos = []
+        self.base_tex = [(0, 0.0, 0.0)] * 64
+        if who == "Bowser":
+            self.base_node[72 + 4] = 0.001  # (his eyelids at rest: scaled to nothing)
+
+
+def eyes_shut_problems(rows):
+    """[(who, context, name, what)]: each pick's counterpart of EYES_SHUT keeps its eyes shut"""
+    import luigi_pack
+    import ttyd_anim as T
+    out = []
+    blobs = {}
+    for p in PICKS.values():
+        for k in p["front"][1]:
+            with open(os.path.join(PACKS, "%s_anims.bin" % k), "rb") as f:
+                blobs[k] = dict(luigi_pack.read_pack(f.read())["anims"])
+    seen = set()
+    for ctx, name, _t, _f, _only, res in rows:
+        if (ctx, name) not in EYES_SHUT:
+            continue
+        seen.add((ctx, name))
+        for who, (cls, anim, where, _tm) in res.items():
+            if cls == "disc":
+                if anim not in EYES_SHUT_DISC.get(who, ()):
+                    out.append((who, ctx, name, "Mario's eyes are shut; %s (disc) isn't known to shut %s's "
+                                "(EYES_SHUT_DISC, checked by `disc`)" % (anim, who)))
+                continue
+            if cls != "own" or where != "front":
+                continue
+            key = PICKS[who]["front"][1][0]
+            a = T.Anim.parse(anim, blobs[key][anim])
+            ev = T.Evaluator.__new__(T.Evaluator)
+            rest = _RestModel(who)
+            ev.base_node, ev.base_vis, ev.base_pos, ev.base_tex = (rest.base_node, rest.base_vis, rest.base_pos,
+                                                                  rest.base_tex)
+            shut = _eyes_shut_at_keys(who, ev, a)
+            if not all(shut):
+                out.append((who, ctx, name, "Mario's eyes are shut throughout; ours (%s) has %s open at %d of %d "
+                            "keys" % (anim, "hers" if who == "Peach" else "his", shut.count(False), len(shut))))
+    for ctx, name in sorted(EYES_SHUT - seen):
+        out.append(("Mario", ctx, name, "in EYES_SHUT but not one of his animations"))
+    return out
+
+
+def disc_eyes_problems(iso):
+    """the discs against EYES_SHUT (Mario's animations with his eyes shut at every key, exactly those),
+    PICK_EYES (the groups' indices) and EYES_SHUT_DISC (those disc animations shut the pick's eyes)"""
+    import gcdisc
+    import ttyd_anim as T
+    d = gcdisc.Disc(iso)
+    out = []
+    found = set()
+    for f, ctx in (("a_mario", "field"), ("e_mario", "field"), ("b_mario", "battle")):
+        p = T.PoseFile.parse(d.read("a/" + f))
+        ev = T.Evaluator(p)
+        for a in p.anims:
+            if is_back(a.name) or not a.keys:
+                continue
+            shut = True
+            for k in range(len(a.keys)):
+                tex = ev.at_key(a, k)[3]
+                if any(tex[s][0] - ev.base_tex[s][0] != 1 for s in MARIO_EYE_SLOTS):
+                    shut = False
+                    break
+            if shut:
+                found.add((ctx, a.name))
+    for x in sorted(found - EYES_SHUT):
+        out.append("%s: Mario's %s %s has his eyes shut throughout: add it to EYES_SHUT" % (d.game_id, x[0], x[1]))
+    for x in sorted(EYES_SHUT - found):
+        out.append("%s: Mario's %s %s doesn't have his eyes shut throughout: take it out of EYES_SHUT"
+                   % (d.game_id, x[0], x[1]))
+    models = {}
+    for who, tests in PICK_EYES.items():
+        for m, g, kind, i, _t in tests:
+            if m not in models:
+                models[m] = T.PoseFile.parse(d.read("a/" + m))
+            p = models[m]
+            grp = [x for x in p.groups() if x.name == g]
+            if not grp:
+                out.append("%s: %s has no group %s (PICK_EYES)" % (d.game_id, m, g))
+                continue
+            if kind == "node":
+                ok = grp[0].node + 4 == i
+            else:
+                geo = T.Geometry(p)
+                sh = geo.shapes[grp[0].shape]
+                ok = i in [geo.draws[di]["tex_data"][0] for di in range(sh["draw_start"], sh["draw_start"] +
+                                                                        sh["draw_count"]) if geo.draws[di]["tex_count"]]
+            if not ok:
+                out.append("%s: PICK_EYES %s %s %s %d isn't that group's" % (d.game_id, who, g, kind, i))
+    for who, names in EYES_SHUT_DISC.items():
+        m = PICK_EYES[who][0][0]
+        p = models[m]
+        ev = T.Evaluator(p)
+        for n in names:
+            a = p.anim(n)
+            shut = _eyes_shut_at_keys(who, ev, a)
+            if not all(shut):
+                out.append("%s: %s's %s doesn't keep the eyes shut (EYES_SHUT_DISC)" % (d.game_id, who, n))
     return out
 
 
@@ -747,9 +892,43 @@ def cmd_spm(a):
     return 1 if probs else 0
 
 
+def spm_playas_problems():
+    """Play as from Super Paper Mario's sprites (tools/port/spm_playas.py): each pick's recipe makes only animations
+    of Mario's names (or the map's own moments), each with Mario's length and loop (they take his clock), none of
+    the eyes-shut ones (EYES_SHUT: SPM's poses there have their eyes open, so today's stay), and its C tables are
+    the recipe's. Where SPM has none, the pick's own above (the parity proper) plays: checked there."""
+    import anim_recipe
+    import spm_playas
+    out = []
+    mario = spm_playas.mario_set()
+    shut = {n if c == "field" else n + "@b" for c, n in EYES_SHUT}
+    for char, ch in spm_playas.CHARS.items():
+        jpath = os.path.join(REPO, "port", "assets", "luigi", "art", "recipes", "spm_%s.anim" % char)
+        ipath = os.path.join(REPO, "port", "src", "common", "spm_playas_%s.inc" % char)
+        r = json.load(open(jpath, encoding="utf-8"))
+        who = char.capitalize() + " (SPM)"
+        for name, spec in r["anims"].items():
+            if name in spm_playas.EXTRA or name in ch.get("own", {}):
+                continue
+            if name not in mario:
+                out.append((who, "spm", name, "not one of Mario's animations"))
+                continue
+            end, loop = mario[name]
+            if float(spec.get("end", -1)) != float(end) or bool(spec.get("loop")) != bool(loop):
+                out.append((who, "spm", name, "length/loop %s/%s, Mario's %s/%s" % (spec.get("end"), spec.get("loop"),
+                                                                                    end, loop)))
+            if name in shut or name.rstrip("R") in shut:
+                out.append((who, "spm", name, "an eyes-shut animation: SPM's poses have them open"))
+        text = anim_recipe.cinc_text(r, ch["symbol"], "port/assets/luigi/art/recipes/spm_%s.anim" % char)
+        if not os.path.exists(ipath) or open(ipath, encoding="utf-8").read() != text:
+            out.append((who, "spm", os.path.basename(ipath), "not the recipe's tables (spm_playas.py recipes)"))
+    return out
+
+
 def cmd_check(_a):
     rows, cmaps, files = inventory()
-    probs = problems(rows, cmaps, files) + coverage_problems() + pixl_problems() + pm64_look_problems(rows)
+    probs = (problems(rows, cmaps, files) + coverage_problems() + pixl_problems() + pm64_look_problems(rows) +
+             eyes_shut_problems(rows) + spm_playas_problems())
     for p in probs:
         print("anim_parity: %s, %s %s: %s" % p)
     print("anim_parity: %d animations of Mario's x %d picks, %d problems" % (len(rows), len(PICKS), len(probs)))
@@ -811,6 +990,10 @@ def cmd_disc(a):
         mine = {n: (lp, e) for n, lp, e in files[f]}
         if mine != have.get(f):
             print("%s differs from anim_parity_set.py (anim_parity.py disc --write)" % f)
+            bad += 1
+    for iso in a.iso:
+        for line in disc_eyes_problems(iso):
+            print(line)
             bad += 1
     print("%d discs, %s" % (len(discs), "the set here matches" if not bad else "%d differences" % bad))
     return 1 if bad else 0

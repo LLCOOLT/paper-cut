@@ -1,0 +1,82 @@
+{
+ "desc": "Hooktail Castle's stair hall in the remake's room, chapter 1 over: into the lower side pipe, out of the upper one, back down it, up again and off its ledge to the hall's floor",
+ "groups": [
+  "world",
+  "maps_remake",
+  "shortcut_pipes",
+  "linked"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_SHOT_FINAL": "1",
+  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_RULE_TRACE": "1",
+  "TTYD_MAP": "gon_05",
+  "TTYD_STORY": "62",
+  "TTYD_GSWF": "1503"
+ },
+ "settings": {
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1,
+  "background_input": 1,
+  "remake_models_on": 0,
+  "remake_maps_on": 1,
+  "texture_remake_icons": 0,
+  "texture_remake_ui": 0,
+  "texture_remake_hud": 0,
+  "texture_remake_battle": 0,
+  "texture_remake_tattle": 0,
+  "playable_luigi": 0,
+  "remake_shortcut_pipes": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "until still 900",
+  "wait 120",
+  "goto 180 915 150",
+  "wait 60",
+  "where",
+  "shot lower",
+  "hold right 60",
+  "until control 1800",
+  "wait 60",
+  "where",
+  "shot upper",
+  "hold right 90",
+  "until control 1800",
+  "wait 60",
+  "where",
+  "shot lower_again",
+  "hold right 60",
+  "until control 1800",
+  "wait 60",
+  "where",
+  "hold left 150",
+  "wait 120",
+  "until control 900",
+  "where",
+  "shot below",
+  "end"
+ ],
+ "timeout": 600,
+ "log_must": [
+  "gon_05: the side pipes lead to each other",
+  "\\[rcol\\] gon_05: the linked room's ledge",
+  "(?s)into the lower side pipe.*into the upper side pipe.*into the lower side pipe",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "gon_05: pipe to gon_01"
+ ]
+}

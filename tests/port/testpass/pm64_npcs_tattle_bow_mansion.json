@@ -1,0 +1,87 @@
+{
+ "desc": "Playtest 12-16 (a screenshot): Goombella's Tattle of Bow standing in Creepy Steeple's hall (jin_00 after the Atomic Boo, story 405, Goombella out) reads the linked Paper Mario 64's own description of her, whose English had her home in Forever Forest a \"castle\". With Text fixes on (the default) it says mansion (text_fixes_pc.c portTextFixesPm64, the same line the Party tab reads). Shots: each Tattle page",
+ "groups": [
+  "pm64",
+  "pm64_npcs",
+  "text_fixes"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "jin_00",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1,2,3,4,5,6,7",
+  "TTYD_GSWF": "2226",
+  "TTYD_AUTO_TEXT": "0",
+  "TTYD_EXIT_FRAMES": 30000,
+  "TTYD_PM64_ROM": "{pm64rom}",
+  "TTYD_PM64_LOG": 1,
+  "TTYD_LABS": "pm64_npcs",
+  "TTYD_PM64_NPC_TEST": "1",
+  "TTYD_GOD": 1,
+  "TTYD_AUTO_BATTLE": 1
+ },
+ "settings": {
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1,
+  "background_input": 1,
+  "pm64_partners": 1,
+  "pm64_npcs": 1,
+  "pm64_join": 0,
+  "pm64_met_all": 1,
+  "text_fixes": 1
+ },
+ "input": [
+  "# (jin_00 after the Atomic Boo: its Boos are enemies again; the auto battler fights any that bump Mario first)",
+  "wait 300",
+  "press_until_control a 8000",
+  "wait 240",
+  "press_until_control a 8000",
+  "wait 240",
+  "press_until_control a 8000",
+  "wait 120",
+  "walk_to npc pc_pm64_np8 300",
+  "dev wait 20",
+  "shot before_tattle",
+  "dev key x 4",
+  "dev wait 60",
+  "until message waiting 900",
+  "dev wait 30",
+  "shot tattle_p1",
+  "dev key a 4",
+  "dev wait 20",
+  "until message waiting 900",
+  "dev wait 30",
+  "shot tattle_p2",
+  "dev key a 4",
+  "dev wait 20",
+  "until message waiting 900",
+  "dev wait 30",
+  "shot tattle_p3",
+  "dev key a 4",
+  "dev wait 20",
+  "until message idle 600",
+  "end"
+ ],
+ "expect_shots": [
+  "tattle_p1",
+  "tattle_p2"
+ ],
+ "log_must": [
+  "^\\[pm64\\] npcs: Bow waits in jin_00",
+  "^\\[pm64\\] partner menu line 6 of Bow as pc_np_tattle8: 3 pages, the last waiting for A",
+  "^\\[text-fix\\] pm64 Bow's description: fixed$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "STUCK",
+  "OSPanic",
+  "\\[input\\] FAIL",
+  "\\[flows\\] FAIL",
+  "^\\[text-fix\\] pm64 Bow's description: switched off$"
+ ],
+ "timeout": 900
+}

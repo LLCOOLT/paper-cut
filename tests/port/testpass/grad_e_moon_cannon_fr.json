@@ -78,7 +78,7 @@
    "^over\t"
   ],
   "tr_miss.txt": [
-   "^\\w+\t\\w+\t(Shall we fire you to the Moon again\\?|Fire away!|Not now)$"
+   "^\\w+\t\\w+\t(Shall we fire you(?:\\s|\\\\n)to the Moon again\\?|Fire away!|Not now)$"
   ]
  }
 }

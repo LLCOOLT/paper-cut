@@ -1,0 +1,64 @@
+{
+ "desc": "one Mushroom used twice by the guest playing Mario before the host's word is back: the first heals, the second is refused with the reason, and the party is healed once (before: twice, for one item)",
+ "groups": [
+  "online",
+  "together"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "21",
+  "TTYD_GSWF": "235",
+  "TTYD_EXIT_FRAMES": 3600
+ },
+ "online": {
+  "pace": 60,
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 200",
+     "maxhp 30",
+     "hp 2",
+     "give 0x94",
+     "wait 3000"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_SYNC_SEAT_YES": "1"
+    },
+    "log_must": [
+     "fieldact: player 2's item #\\d+: done here",
+     "fieldact: player 2's item #\\d+: .*none left in the bag",
+     "status: party HP 7/"
+    ],
+    "log_must_not": [
+     "status: party HP 12/"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait 3400"
+    ],
+    "env": {
+     "TTYD_SYNC_SEAT_ASK_AT": "700:1",
+     "TTYD_SYNC_ITEM_TEST": "1700:0x94:twice"
+    },
+    "log_must": [
+     "fieldact: the host's word on item #\\d+: refused"
+    ]
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false
+  },
+  "faults": "delay:70-80"
+ },
+ "timeout": 360
+}

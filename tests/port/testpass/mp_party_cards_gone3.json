@@ -1,0 +1,131 @@
+{
+ "desc": "Party games, a player leaving a card duel for good (a relay room of three on the full run's segment 3 checkpoint): the host picks it, all three are in it; player 3 leaves the room mid-game and the game goes on for the others; then the host's app closes: the game is over in player 2's game too, which is back in the field with control, nobody left waiting",
+ "groups": [
+  "mpparty",
+  "mpparty_leave"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_gen": [
+  {
+   "script": "tools/port/mp_card.py",
+   "dest": "start.gci",
+   "args": [
+    "tests/port/full_run/checkpoints/{version}/03_sewers.sav",
+    "--region",
+    "{version}",
+    "--card"
+   ]
+  }
+ ],
+ "env": {
+  "TTYD_LOAD_SAVE": "{out}/user/start.gci",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_GOD": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_STORY_WATCH": "1200",
+  "TTYD_RESULTS_PICK": "leave"
+ },
+ "online": {
+  "link": "relay",
+  "players": [
+   {
+    "role": "host",
+    "backend": "offscreen",
+    "env": {
+     "TTYD_SYNC_PICK": 1
+    },
+    "input": [
+     "wait_seq 2 3000",
+     "press_until_control a 3000",
+     "wait_peer coop2 9000",
+     "wait 200",
+     "together cards",
+     "press_until_pick none 14 3000",
+     "wait 600",
+     "wait_peer <here2 9000",
+     "wait 900",
+     "where",
+     "online quit",
+     "wait 600"
+    ],
+    "log_must": [
+     "\\[together\\] pick 14 ",
+     "net: connection lost \\(player [23] left the room\\)"
+    ],
+    "checked": false,
+    "exit": "any"
+   },
+   {
+    "role": "guest",
+    "backend": "offscreen",
+    "env": {
+     "TTYD_SYNC_AT": 400
+    },
+    "input": [
+     "wait_seq 2 3000",
+     "wait_peer here 6000",
+     "press_until_pick none 14 12000",
+     "wait 600",
+     "wait_peer !here 20000",
+     "wait 600",
+     "wait_peer !here 20000",
+     "wait 300",
+     "press_until_control a 6000",
+     "wait 300",
+     "where",
+     "shot after",
+     "wait 60"
+    ],
+    "log_must": [
+     "\\[together\\] the host picked 14 ",
+     "^\\[cards2?\\] the host's duel is (gone|over)",
+     "\\[input\\] where: map '\\w+', .*control 1,"
+    ],
+    "expect_shots": [
+     "after"
+    ]
+   },
+   {
+    "role": "guest2",
+    "backend": "offscreen",
+    "env": {
+     "TTYD_SYNC_AT": 700
+    },
+    "input": [
+     "wait_seq 2 3000",
+     "wait_peer here 6000",
+     "press_until_pick none 14 12000",
+     "wait 600",
+     "online leave",
+     "wait 300",
+     "press_until_control a 6000",
+     "wait 300",
+     "where",
+     "shot after",
+     "wait 60"
+    ],
+    "log_must": [
+     "\\[together\\] the host picked 14 ",
+     "\\[input\\] where: map '\\w+', .*control 1,"
+    ],
+    "expect_shots": [
+     "after"
+    ]
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false,
+   "linked": false,
+   "names": false
+  }
+ },
+ "log_must_not": [
+  "\\*\\*\\* crash"
+ ],
+ "timeout": 900
+}

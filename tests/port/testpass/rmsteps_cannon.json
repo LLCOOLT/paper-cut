@@ -1,0 +1,96 @@
+{
+ "desc": "Remake rooms, bom_01: the giant cannon lies under the ground and the square is whole (first visit and after coming back); the mayor's launch scene opens the gate, raises the cannon and turns its barrel",
+ "groups": [
+  "remake_ground"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_NO_LAUNCHER": "1",
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_MODELS": "1",
+  "TTYD_REMAKE_MODEL_LOG": "1",
+  "TTYD_GOD": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_PARTY": "3",
+  "TTYD_MAP": "bom_01",
+  "TTYD_STORY": "356",
+  "TTYD_EXIT_FRAMES": 40000,
+  "TTYD_WINDOW_SIZE": "1280x720",
+  "TTYD_AUTO_CHOICE": "pc_cj_rows:1"
+ },
+ "settings": {
+  "skip_any_scene": 0,
+  "skip_scenes": 0,
+  "background_input": 1,
+  "remake_look": 1,
+  "remake_rooms": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1
+ },
+ "input": [
+  "press_until_control b 1200",
+  "wait 60",
+  "shot start",
+  "walk_to -350 60 900 run",
+  "walk_to 0 100 900 run",
+  "wait 40",
+  "shot square",
+  "walk_to 350 60 900 run",
+  "wait 40",
+  "shot east",
+  "walk_to 540 0 900 run",
+  "wait_map bom_02 3000",
+  "press_until_control b 1200",
+  "walk_to w_bero 1500",
+  "wait_map bom_01 3000",
+  "press_until_control b 1200",
+  "wait 60",
+  "shot again",
+  "walk_to npc 村長 900",
+  "shot clip_start",
+  "press a",
+  "press_until_story cdown 358 14000",
+  "shot clip_end",
+  "end"
+ ],
+ "expect_shots": [
+  "start",
+  "square",
+  "east",
+  "again"
+ ],
+ "log_must": [
+  "^\\[remake3d\\] square gate bom_01: \\S+ \\(its leaves -?0 apart",
+  "^\\[remake3d\\] square gate bom_01: #hcbb18ab1a365a848 ",
+  "^\\[remake3d\\] square gate bom_01: (C3|#h090f7d07b5a736d3) ",
+  "^\\[remake3d\\] door follow bom_01: #h63a71a556fa2ad5a not drawn \\(under the ground, its shaft closed\\)",
+  "^\\[remake3d\\] door follow bom_01: #h63a71a556fa2ad5a drawn \\(its shaft is open\\)",
+  "^\\[remake3d\\] door follow bom_01: S_dekatai moved",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "takes [0-9]+ kept parts near it.*h63a7",
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ],
+ "repeat_ok": [
+  "^\\[remakefx\\] \\S+ follows its work's place"
+ ],
+ "timeout": 1800,
+ "clip": {
+  "from": "@clip_start",
+  "to": "@clip_end",
+  "frames": 12000,
+  "step": 5,
+  "window": "1280x720",
+  "width": 854,
+  "feature": "The giant cannon",
+  "shows": "the square opens, the cannon rises, aims and fires"
+ },
+ "backend": "offscreen"
+}

@@ -1,0 +1,50 @@
+{
+ "desc": "The Pirate's Grotto before its black chest was opened: no Bulky Bob-omb falls",
+ "groups": [
+  "world",
+  "maps_remake",
+  "ambush"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_RULE_TRACE": "1",
+  "TTYD_EXIT_FRAMES": 26000,
+  "TTYD_MAP": "dou_13",
+  "TTYD_STORY": "255",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_AUTO_BATTLE_TURNS": 200,
+  "TTYD_GOD": "1",
+  "TTYD_GOD_POWER": "10"
+ },
+ "settings": {
+  "remake_ambushes": 2
+ },
+ "input": [
+  "wait 120",
+  "press_until_control b 1500",
+  "wait 30",
+  "goto 400 50 0",
+  "wait 20",
+  "goto 500 50 0",
+  "wait 60",
+  "until control 9000",
+  "where",
+  "end"
+ ],
+ "timeout": 400,
+ "log_must": [
+  "dou_13: the ambush waits",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "the ambush, Mario"
+ ]
+}

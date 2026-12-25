@@ -1,0 +1,85 @@
+{
+ "desc": "A new game in File 2, where an erased file's records still lie: it starts its own, the old Album and seals set aside as .old, none written over",
+ "groups": [
+  "records"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 30000,
+  "TTYD_LABS": "all",
+  "TTYD_SET_lab_scrapbook": "1"
+ },
+ "settings": {
+  "skip_intro": 1,
+  "skip_any_scene": 1
+ },
+ "user_gen": [
+  {
+   "script": "tools/port/full_run_card.py",
+   "args": [
+    "92_ending"
+   ],
+   "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+  },
+  {
+   "script": "tools/port/records_seed.py",
+   "args": [
+    "--name",
+    "A",
+    "--file",
+    "2"
+   ],
+   "dest": "seeded.txt"
+  }
+ ],
+ "input": [
+  "press_until_seq a 1 4800",
+  "press_until_seq start 6 1200",
+  "wait 600",
+  "press right",
+  "wait 30",
+  "press a",
+  "wait 300",
+  "press a",
+  "wait 30",
+  "press start",
+  "wait 120",
+  "press up",
+  "wait 10",
+  "press a",
+  "wait 600",
+  "press a",
+  "wait_map aaa_00 3000",
+  "wait 300",
+  "wait 200",
+  "end"
+ ],
+ "log_must": [
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\[input\\] FAIL",
+  "OSPanic",
+  "\\*\\*\\* crash"
+ ],
+ "timeout": 600,
+ "file_must": {
+  "user/Album/G8ME01/file2.txt.old": [
+   "^had 131$",
+   "^hint 45$"
+  ],
+  "user/Seals/G8ME01/file2.txt.old": [
+   "^boss 1 32$"
+  ],
+  "user/Scrapbook/G8ME01/file2/old_book.txt": [
+   "^hw 405$"
+  ],
+  "user/Stickers/G8ME01/file2.txt.old": [
+   "^had 245$"
+  ]
+ }
+}

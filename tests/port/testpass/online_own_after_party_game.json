@@ -1,0 +1,68 @@
+{
+ "desc": "the host has picked a party game that each player plays in their own file; a guest there saves with 77 coins and then has 5 left, and the host goes back to the adventure: back in their own adventure at the end the guest has the 5 (before: the game as it was when they joined came back, over the newer save)",
+ "groups": [
+  "online",
+  "together"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "21",
+  "TTYD_GSWF": "235",
+  "TTYD_EXIT_FRAMES": 5400
+ },
+ "online": {
+  "pace": 60,
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 4600"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 10,
+     "TTYD_SYNC_SEAT_YES": "1",
+     "TTYD_SYNC_LEAVE_AT": 3500,
+     "TTYD_SYNC_PICK_AT": "2300:1"
+    },
+    "log_must": [
+     "test: the host picks 1"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait 1200",
+     "coins 77",
+     "save",
+     "wait 60",
+     "coins 5",
+     "wait 2900",
+     "until control 900",
+     "where",
+     "wait 200"
+    ],
+    "env": {
+     "TTYD_SYNC_AT": 300,
+     "TTYD_SYNC_END_PICK": "own"
+    },
+    "log_must": [
+     "end: chose",
+     "\\[input\\] where: map 'gor_01'.*coins 5,"
+    ],
+    "user_files": [
+     "tests/port/upgrade/0.4.1/card1.gci>USA/Card A/01-G8ME-mariost_save_file.gci"
+    ]
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false
+  }
+ },
+ "timeout": 360
+}

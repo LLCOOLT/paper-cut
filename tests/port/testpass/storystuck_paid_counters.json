@@ -1,0 +1,50 @@
+{
+ "desc": "Photo jobs and wanted posters paid while achievements didn't count (the flags set, no counter): the counters follow the flags, all 10 and 8",
+ "groups": [
+  "rows071",
+  "storystuck"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_ACHIEVEMENT_FILE": "1",
+  "TTYD_LABS": "photo_jobs,wanted_posters",
+  "TTYD_GSWF": "7336,7337,7338,7339,7340,7341,7342,7343,7344,7345,7016,7017,7018,7019,7020,7021,7022,7023"
+ },
+ "settings": {
+  "background_input": 1,
+  "achievements": 1,
+  "photo_jobs": 1,
+  "wanted_posters": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "wait 60",
+  "wait 700",
+  "end"
+ ],
+ "log_must": [
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "Assertion",
+  "\\[flows\\] FAIL",
+  "\\[input\\] FAIL",
+  "\\[mapchange\\] no map"
+ ],
+ "timeout": 600,
+ "file_must": {
+  "user/Achievements/G8ME01/file1.txt": [
+   "^c photo_jobs 10$",
+   "^c wanted_bounties 8$"
+  ]
+ }
+}

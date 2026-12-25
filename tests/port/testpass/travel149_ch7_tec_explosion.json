@@ -1,0 +1,48 @@
+{
+ "desc": "Chapter 7's end (GitHub #149 c): Bowser's interlude over (story 375), Mario in the fortress (aji_18); a trip to tik_05 stops in TEC's room (aji_17) for TEC's farewell and the last mail (story 376), then goes as the teleporter's ride (moo_04: the hideout explodes, story 377) to the sewers' teleporter house (tik_00), where the trip stops: Professor Frankly's scene needs Mario to walk out through its door (refused, said on screen)",
+ "groups": [
+  "travel",
+  "travel_story",
+  "gh149"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "settings": {
+  "fast_travel": 1
+ },
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 12000,
+  "TTYD_MAP": "aji_18",
+  "TTYD_STORY": "375",
+  "TTYD_AREA_RECORD": "{repo}/tests/port/testpass/travel/record_ch7.txt",
+  "TTYD_TRAVEL_TO": "tik_05",
+  "TTYD_TRAVEL_TO_AFTER": "400"
+ },
+ "input": [
+  "wait 1000",
+  "press_until_control a 6000",
+  "wait 600",
+  "press_until_control a 6000",
+  "wait 1500",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "^\\[travel\\] story stop: aji_17 w_bero first \\(.*story 375\\)",
+  "^\\[travel\\] story stop: over \\(story 376, ",
+  "^\\[travel\\] story stop: moo_04 - first \\(.*story 376\\)",
+  "^\\[travel\\] story stop: over \\(story 377, ",
+  "^\\[travel\\] dropped: Not yet: walk out through the door first\\.",
+  "^\\[input\\] where: map 'tik_00'.*story 377\\b"
+ ],
+ "log_must_not": [
+  "story stop: no scene",
+  "story stop: dropped",
+  "OSPanic",
+  "Assertion"
+ ],
+ "timeout": 900
+}

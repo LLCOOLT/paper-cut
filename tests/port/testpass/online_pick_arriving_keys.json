@@ -1,0 +1,57 @@
+{
+ "desc": "the host picks a party game just as a guest is arriving in a room (TTYD_SYNC_PICK_ARRIVING: the pick reaches it in the frames the arrival holds Mario's keys): the arrival gives the keys back and the guest can walk (before: the pick gave them back too, one too many, and the guest had no controls for good)",
+ "groups": [
+  "online",
+  "together"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_MAP": "gor_01,s_bero",
+  "TTYD_STORY": "21",
+  "TTYD_GSWF": "235",
+  "TTYD_EXIT_FRAMES": 3200
+ },
+ "online": {
+  "pace": 60,
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 2400"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 10
+    }
+   },
+   {
+    "role": "guest",
+    "input": [
+     "until control 900",
+     "wait 300",
+     "until control 60",
+     "where",
+     "wait 600"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK_ARRIVING": 1
+    },
+    "log_must": [
+     "test: the pick comes as this room's arrival holds the keys"
+    ],
+    "log_must_not": [
+     "until COND not reached",
+     "given back once too often"
+    ]
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false
+  }
+ },
+ "timeout": 360
+}

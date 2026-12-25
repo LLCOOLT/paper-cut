@@ -1,0 +1,49 @@
+{
+ "desc": "Remake: no Glitz Pit confusion on: in a battle with a condition ($TTYD_BATTLE_RULE) the Atomic Boo's confusion misses Mario's side",
+ "groups": [
+  "rules",
+  "rules071"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_RULE_TRACE": "1",
+  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_AUTO_BATTLE_TURNS": "200",
+  "TTYD_GOD": "1",
+  "TTYD_PARTY": "1",
+  "TTYD_MAP": "jin_00",
+  "TTYD_STORY": "405",
+  "TTYD_AUTO_PICK": "defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend",
+  "TTYD_AUTO_PARTY_PICK": "defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend",
+  "TTYD_BATTLE_RULE": "0x30",
+  "TTYD_AUTO_BATTLE_ASSIST": "0"
+ },
+ "settings": {
+  "skip_any_scene": 1,
+  "rules_glitz_clear_head": 1
+ },
+ "input": [
+  "wait 240",
+  "press_until_control b 1500",
+  "battle 7",
+  "wait_seq 4 1500",
+  "wait_command mario 3000",
+  "foe_hp 200",
+  "wait 2400",
+  "end"
+ ],
+ "timeout": 900,
+ "log_must": [
+  "^\\[rule\\] rules_glitz_clear_head on: confusion on Mario's side in a match with condition 0x30: it misses$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ]
+}

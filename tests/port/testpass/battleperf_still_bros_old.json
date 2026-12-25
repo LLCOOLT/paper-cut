@@ -1,0 +1,43 @@
+{
+ "desc": "0.7.1 battle frame cost: the before of battleperf_still_bros ($AURORA_TEX_HASH_MEMO=0: each texture object hashes its picture again after every GXInvalidateTexAll, as 0.7.0); its stills are the reference the new way's must equal",
+ "groups": [
+  "battleperf"
+ ],
+ "versions": [
+  "us"
+ ],
+ "env": {
+  "TTYD_GFX_STATS": 60,
+  "TTYD_LABS": null,
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_GOD": 1,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_MAP": "hei_01,w_bero",
+  "TTYD_STORY": "25",
+  "TTYD_PARTY": "1,2",
+  "TTYD_SET_brothers_mode": "1",
+  "TTYD_SET_brothers_luigi_partner": "1",
+  "AURORA_TEX_HASH_MEMO": "0"
+ },
+ "input": [
+  "wait 160",
+  "battle",
+  "wait_seq 4 1500",
+  "wait 400",
+  "shot b1",
+  "wait 300",
+  "shot b2",
+  "where",
+  "end"
+ ],
+ "timeout": 240,
+ "new": true,
+ "log_must": [
+  "^\\[gfxstats\\] frame (9|1[0-9])\\d\\d: draws \\d+ .*hashed \\d{4,} KB$",
+  "^\\[input\\] (frame \\d+: )?end\\b"
+ ],
+ "expect_shots": [
+  "b1",
+  "b2"
+ ]
+}

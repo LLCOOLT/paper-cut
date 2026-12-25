@@ -347,6 +347,70 @@ int main(int argc, char** argv) {
     std::string r((std::istreambuf_iterator<char>(reg)), std::istreambuf_iterator<char>());
     CHECK(r == "eu", "region.txt written by the roll forward");
   }
+  std::printf("16. files with names only this system or none can write: ordinary ones move and are restored, an odd one "
+              "is left out and named, and neither keeps the saves from moving\n");
+  {
+    // (as the app's own writers have them; names Windows can't hold are only made elsewhere)
+    std::vector<std::string> ordinary = {"music/my song..mp3", "music/...a.ogg"}, odd = {"../out.txt", "/abs.txt", "a/../../b.txt"};
+#ifdef _WIN32
+    odd.insert(odd.end(), {"music/aux.mp3", "music/Act 1: Rogueport.mp3", "music/a\nb.mp3"});
+#else
+    ordinary.insert(ordinary.end(), {"music/aux.mp3", "con.txt", "music/Act 1: Rogueport.mp3", "music/a\\b.mp3"});
+    odd.insert(odd.end(), {"music/a\nb c.mp3", "music/tab\t.mp3"});
+#endif
+    const std::string src = root + "/names", card = "JAP/Card A/01-G8MJ-mariost.gci";
+    put(src + "/card.gci", gci('J', 'n'));
+    std::vector<std::pair<std::string, std::string>> entries = {{"Saves/" + card, src + "/card.gci"}};
+    std::string manifest = "papercut-move 1\nfrom jp\n";
+    manifest += appdata::sha256File(src + "/card.gci") + " 1 " + card + "\n";
+    int i = 0;
+    for (const auto* names : {&ordinary, &odd}) {
+      for (const std::string& n : *names) {
+        const std::string file = src + "/" + std::to_string(i++);
+        put(file, n);
+        entries.push_back({"Saves/" + n, file});
+        manifest += appdata::sha256File(file) + " 1 " + n + "\n";
+      }
+    }
+    const appdata::Places to = places(root + "/namesuni"), back = places(root + "/namesback");
+    appdata::atStart(to);
+    appdata::atStart(back);
+    CHECK(appdata::writeZip(root + "/names.zip", entries, {{"papercut-move.txt", manifest}}, why), "a move file with them");
+    appdata::Staged s;
+    CHECK(appdata::stageImport(to, root + "/names.zip", s, why), ("staged and checked " + why).c_str());
+    CHECK(s.files == int(ordinary.size()) + 1 && s.left.size() == odd.size(), "the ordinary ones staged, the odd ones named");
+    CHECK(appdata::requestImport(to, s, true, why), "asked for");
+    std::string said = appdata::atStart(to);
+    CHECK(said.find("Left out, because of their names: ") != std::string::npos, said.c_str());
+    fs::create_directories(back.backups);
+    const std::string zip = "papercut-backup-20261224-010203-names.zip";
+    CHECK(appdata::writeZip(back.backups + "/" + zip, entries, {{"papercut-backup.txt", "x\n"}}, why) &&
+              appdata::requestRestore(back, zip, why), "a backup with them, its restore asked for");
+    said = appdata::atStart(back);
+    CHECK(said.find("Restored") == 0 && said.find("Left out, because of their names: ") != std::string::npos, said.c_str());
+    for (const appdata::Places* p : {&to, &back}) {
+      const Hashes h = hashes(p->user);
+      CHECK(h.count(card) && h.at(card) == appdata::sha256File(src + "/card.gci"), "the save is there");
+      for (const std::string& n : ordinary) {
+        CHECK(h.count(n) && h.at(n) == appdata::sha256Bytes(n.data(), n.size()), ("there whole: " + n).c_str());
+      }
+      CHECK(h.size() == ordinary.size() + 1, "and nothing else");
+    }
+    CHECK(!fs::exists(root + "/out.txt") && !fs::exists(root + "/b.txt") && !fs::exists("/abs.txt"),
+          "nothing beside the folder");
+#ifndef _WIN32
+    // the whole way with this app's own writer, a line end in one name
+    const appdata::Places old2 = places(root + "/namesold"), uni2 = places(root + "/namesuni2");
+    put(old2.user + "/" + card, gci('J', 'w'));
+    put(old2.user + "/music/Act 1: Rogueport.mp3", "a song");
+    put(old2.user + "/music/a\nb.mp3", "another");
+    CHECK(appdata::writeMoveArchive(old2.user, "jp", root + "/names2.zip", nullptr, why), "the old app's own move file");
+    CHECK(appdata::stageImport(uni2, root + "/names2.zip", s, why) && s.files == 2 && s.left.size() == 1 &&
+              appdata::requestImport(uni2, s, true, why), ("staged: " + why).c_str());
+    appdata::atStart(uni2);
+    CHECK(fs::exists(uni2.user + "/" + card) && fs::exists(uni2.user + "/music/Act 1: Rogueport.mp3"), "both moved");
+#endif
+  }
   CHECK(hashes(old.user) == oldBefore, "the old app's folder never changed");
   show("old app's files (unchanged)", hashes(old.user));
   std::printf("%s: %d failed\n", sFailed ? "FAILED" : "PASSED", sFailed);

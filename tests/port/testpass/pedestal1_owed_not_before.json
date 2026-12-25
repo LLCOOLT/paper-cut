@@ -1,0 +1,32 @@
+{
+ "desc": "Chapter 3's end the normal way (pedestal1): off the blimp in gor_04 at story 172, into gor_03: no owed mail (gor_04 comes before gor_03; the room's own mail plays there)",
+ "groups": [
+  "travel_story",
+  "pedestal1"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 3000,
+  "TTYD_MAP": "gor_04",
+  "TTYD_STORY": "172"
+ },
+ "input": [
+  "wait 600",
+  "press_until_control a 2000",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "^\\[input\\] where: map 'gor_04'.*story 172\\b"
+ ],
+ "log_must_not": [
+  "\\[owedmail\\]",
+  "OSPanic",
+  "Assertion"
+ ],
+ "timeout": 300
+}

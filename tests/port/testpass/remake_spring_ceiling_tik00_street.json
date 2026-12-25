@@ -1,0 +1,76 @@
+{
+ "desc": "Remake rules > Spring Jump ceilings on, the remake linked: the town under Rogueport from its street: the Spring Jump is the GameCube's, no roof in its way.",
+ "groups": [
+  "remake_spring_ceiling"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_MAP": "tik_00",
+  "TTYD_STORY": "405",
+  "TTYD_JUMP_LOG": "1",
+  "TTYD_EXIT_FRAMES": 3260
+ },
+ "settings": {
+  "playable_luigi": 0,
+  "hold_spring": 1,
+  "remake_spring_ceiling": 1,
+  "remake_look": 0,
+  "remake_rooms": 0
+ },
+ "input": [
+  "press_until_control b 900",
+  "give 0x7",
+  "give 0x8",
+  "goto 0 8 0",
+  "until still 300",
+  "where",
+  "stick 0 0 100 a",
+  "release",
+  "wait 30",
+  "where",
+  "wait 12",
+  "shot 01_bonk",
+  "wait 60",
+  "until still 600",
+  "goto -300 28 100",
+  "until still 300",
+  "where",
+  "stick 0 0 100 a",
+  "release",
+  "wait 30",
+  "where",
+  "wait 12",
+  "shot 02_bonk",
+  "wait 60",
+  "until still 600",
+  "goto 300 28 100",
+  "until still 300",
+  "where",
+  "stick 0 0 100 a",
+  "release",
+  "wait 30",
+  "where",
+  "wait 12",
+  "shot 03_bonk",
+  "wait 60",
+  "until still 600",
+  "end"
+ ],
+ "expect_shots": [
+  "01_bonk",
+  "02_bonk",
+  "03_bonk"
+ ],
+ "log_must": [
+  "\\[input\\] where: map 'tik_00', Mario at -?\\d+ (2[2-9]\\d|3\\d\\d) "
+ ],
+ "log_must_not": [
+  "\\[spring ceiling\\] .*(bonk|in reach)"
+ ],
+ "timeout": 420
+}

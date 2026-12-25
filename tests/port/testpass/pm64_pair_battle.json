@@ -1,5 +1,5 @@
 {
- "desc": "Paper Mario 64 partners in the battle's partner change: Goombella out, Goombario met. Mario's Tactics, Change Partner: the list has Goombella (out: taken) and right after her Goombario (his face, his name), Koops and Kooper. Down to Goombario, A: Goombella jumps back and Goombario comes out in her place (GSW 2012 now Goombario: the wheel's path), with his own moves on his turn. Shots: the ring, Tactics, the list, the cursor on Goombario, the change, his turn and moves",
+ "desc": "Paper Mario 64 partners in the battle's partner change: Goombella out, Goombario met. Mario's Tactics, Change Partner: the list has Goombella (out: taken), Koops, then Goombario (his face, his name) and Kooper. Down to Goombario, A: Goombella jumps back and Goombario comes out in her place (GSW 2012 now Goombario: the wheel's path), with his own moves on his turn. Shots: the ring, Tactics, the list, the cursor on Goombario, the change, his turn and moves",
  "groups": [
   "pm64",
   "pm64_battle"
@@ -20,7 +20,36 @@
   "pm64_partners": 1,
   "pm64_met_all": 1
  },
- "input": "tests/port/input/pm64_pair_battle.txt",
+ "input": [
+  "wait 160",
+  "shot field",
+  "battle 25",
+  "wait 300",
+  "shot ring",
+  "press left",
+  "wait 25",
+  "shot ring_tactics",
+  "press a",
+  "wait 30",
+  "shot tactics",
+  "press a",
+  "wait 30",
+  "shot partner_list",
+  "press down",
+  "wait 10",
+  "press down",
+  "wait 20",
+  "shot partner_goombario",
+  "press a",
+  "wait 240",
+  "shot changed",
+  "wait 120",
+  "shot partner_turn",
+  "press a",
+  "wait 40",
+  "shot moves",
+  "end"
+ ],
  "log_must": [
   "\\[pm64\\] TTYD_PM64_ROM: linked US",
   "\\[pm64\\] battle: Goombario in 1's place"

@@ -1,0 +1,70 @@
+{
+ "desc": "Archipelago and a file that isn't the slot's: Paper Cut's own world, the No kept in the file: not asked again in a new start",
+ "groups": [
+  "archipelago",
+  "ap_file"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "user_from": "ap_pc_file_normal_no",
+ "user_gen": [
+  {
+   "script": "tools/port/ap_standin_server.py",
+   "args": [
+    "--spawn",
+    "--port",
+    "{aport}",
+    "--slot",
+    "Mario",
+    "--seconds",
+    "420",
+    "--items",
+    "1346568199,1346568272",
+    "--missing",
+    "1346600960,1346600961",
+    "--game",
+    "Paper Cut",
+    "--slot-data",
+    "{\"goal\": 0, \"modes_as_items\": 1, \"special_places\": 1, \"death_link\": 0}"
+   ],
+   "dest": "ap_pc_file_no_kept.jsonl"
+  }
+ ],
+ "env": {
+  "TTYD_NO_MODS": "1",
+  "TTYD_AP_SERVER": "ws://127.0.0.1:{aport}",
+  "TTYD_AP_SLOT": "Mario",
+  "TTYD_LOAD_SAVE": "{out}/user/USA/Card A/01-G8ME-mariost_save_file.gci",
+  "TTYD_LOAD_SAVE_SLOT": "0",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_AP_FILE_ANSWER": "yes"
+ },
+ "input": [
+  "wait_seq 2 6000",
+  "press_until_control a 3000",
+  "wait 600",
+  "end"
+ ],
+ "log_must": [
+  "archipelago: connected as Mario",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "archipelago: Paper Cut: gave",
+  "archipelago: Paper Cut: checked",
+  "\\[ask\\] ap-file",
+  "archipelago: the server refused",
+  "archipelago: can't connect",
+  "\\[input\\] FAIL"
+ ],
+ "file_must_not": {
+  "user/ap_pc_file_no_kept.jsonl": [
+   "\"cmd\": \"LocationChecks\""
+  ]
+ },
+ "timeout": 300
+}

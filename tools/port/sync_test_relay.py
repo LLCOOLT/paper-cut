@@ -65,7 +65,9 @@ game must notice by itself). --zombie ROLE:SECONDS: the relay forgets that role'
 the others told it's gone) but leaves its socket open and silent. --forget ROLE:SECONDS[:HOLD]: the relay no longer
 knows that role's ticket and keeps its place taken HOLD seconds more (default 15), as a real relay keeps a vanished
 game's connection a while: with --quiet at the same moment, its tries are turned away as a new game's (host or
-guest); the game must join afresh, not ask with that ticket for ever. --drop-word WORD:N: the
+guest); the game must join afresh, not ask with that ticket for ever. --hold ROLE:SECONDS: that role's place stays
+taken that long after its connection ended, the others told nothing (a connection dead without a word, which a real
+relay notices late; the place's ticket takes it at once). --drop-word WORD:N: the
 relay's word WORD (e.g. framed) never sent the Nth time (a host's reconnect's welcome without it: the host must
 learn the relay again, never take it for an old one from one missing word). --short ROLE:SECONDS: a message of
 three bytes (a length's start, nothing after) to that role that long after its first open: the game must not wait
@@ -73,8 +75,18 @@ on it for good (every later message would be read out of step). --big ROLE:SECON
 biggest (1 MB less 64 bytes: a frame of a kind no game takes, zeros after; its first 1000 bytes 0.3 s before
 the rest) to that role that long after its first open: the game must read it whole and play on (the stand-in pipe's reading stopped for good on one).
 Every 5 seconds (while they change) a "counts" line: the frames into the relay by role and kind.
+Who hosts (docs/ONLINE_RELAY.md, "Who hosts a room"): to games with &hosts=1, the room's hosts numbered and named as
+the relay does ("hosting", "host", "succ", "pass", "over", "here?"). --no-hosts: none of it, as a relay before 0.7.1
+(so too with --forget, --no-framed, --no-caps: older relays' ways). --host-keep SECONDS: the empty place is its host's
+alone this long (default 14, the relay's).
 --lifetime SECONDS: each connection closed that long after it was let in, as the relay's old 6-hour cut did:
 "close 1009" (the games take it as "come back now", as a restart).
+--turn HOST:PORT:USER:PASSWORD[:SECONDS]: a game's text "turn" answered as the relay's Turn class does (docs/
+ONLINE_RELAY.md, "The faster route"), every credential this one: a TURN server on this computer (`ice_tool turn`), its
+life SECONDS (default 3600). Without it the word is left unanswered, as by the relay before 0.7.1.
+--turn-answer HOW: instead, "no:WHY[:WAIT]" (off, alone, wait, today, busy), "garbled" (a broken line, then one far too
+long) or "slow:SECONDS" (the right answer, that late). --turn-stop SECONDS[:WHY]: that long after the first credential,
+everyone who has one is told "turn stop WHY" (default busy) and gets none after.
 --forge SECONDS: that long after the guest is first in, a message as the guest's carrying a FROM_PEER
 frame for place 0 (a key agreement's first step) goes to the host (the host must leave it out).
 
@@ -84,6 +96,8 @@ its ticket refused after), "... block" (a squatter) closes it without words and 
 BLOCK_SECONDS (here: the stand-in's own attackers' mark, &x=..., since every game is on 127.0.0.1).
 --squat SECONDS: that long after the host is first in, an attacker takes the guest's place without the code
 (sends garbage, never a key round), and comes back each second for 90 s: the host must take it out.
+--keyflood SECONDS: that long after the host is first in, an attacker takes the guest's place without the code and
+sends 5000 broken key rounds in one message, then more: the host must answer a few at most and take it out.
 --flood SECONDS: that long after the host is first in, an attacker in a peer's place sends 400 messages a
 second; closed as the relay closes a connection over FLOOD_MESSAGES a second FLOOD_SECONDS seconds running.
 --guess N: two seconds after the host is first in, an attacker tries N random room halves, held to the
@@ -125,6 +139,18 @@ class Room:
         self.counts = {}
         self.total = {}
         self.since = time.time()
+        # who hosts (0.7.1): the host's number (0: a room by the old rules), who may take it (place -> ticket), a
+        # pass under way (place, ticket, until), since when the place is empty,
+        # the ticket the present host took it with, the earlier hosts' tickets -> the place's each was changed for
+        self.n = 0
+        self.succ = {}
+        self.passed = None
+        self.empty = None
+        self.by = None
+        self.was = {}
+        self.said = False  # the present host has named someone (its first "succ")
+        self.heard = 0.0  # the last message from the host
+        self.asked = 0.0  # "here?" sent
         self.split = False  # the host asked for one message for all its players (&caps=1): "caps split"
 
     def playing(self):
@@ -204,6 +230,115 @@ HELD_BACK = b"The relay is holding this network's tries back a moment: it tries 
 DROP = re.compile(r"^drop (guest|peer ([01]))( block)?$")
 
 
+NO_HOSTS = False  # --no-hosts
+HOST_KEEP = 14.0  # --host-keep; the rest as index.js's HOST_SILENT_MS, HERE_MS, OLD_HOST_MS, PASS_MS, SEEN_KEEP_MS
+HOST_SILENT = 45.0
+HERE_WAIT = 10.0
+OLD_HOST = 45.0
+PASS_KEEP = 60.0
+ROOM_KEEP = 660.0
+WORDS = set()  # the connections that know the words (&hosts=1)
+PLACES = ("guest", "peer0", "peer1")
+HOST_WORDS = re.compile(r"^(succ|pass)((?: (?:guest|peer[01]))*)$")
+# (the games' own words for the relay's reasons, online_link.h)
+HOST_TAKEN = b"That room already has a host"
+HOST_WAIT = b"That room is still its host's for a moment."
+OLD_HOST_SAID = b"That room has another host now."
+NOT_NAMED = b"That room isn't this game's to host."
+
+
+async def may_host(room, words, ticket, n):
+    """may a game with that ticket and number be the host now, as index.js's mayHost: (from, the ticket it took the place
+    with or None) or the refusal's words"""
+    now = time.time()
+    host = room.conn["host"]
+    others = any(room.conn.get(k) is not None and room.conn[k] not in WORDS for k in ("host",) + PLACES)
+    if room.n == 0 and not (words and others):
+        return "new", None
+    if room.n == 0 or not words:
+        # (0.7.0's rooms and 0.7.1's never mix)
+        return HOST_TAKEN if host is not None else NOT_NAMED
+    empty = -1.0 if host is not None else now - (room.empty or 0.0)
+    if empty > ROOM_KEEP:
+        return "new", None
+    if ticket is not None and ticket in (room.ticket["host"], room.by):
+        return "same", None
+    if host is None and ticket in room.was and (room.was[ticket] is None or not room.said) and \
+            room.was[ticket] not in room.refused:
+        return ("old", ticket) if empty >= OLD_HOST else HOST_WAIT
+    if n is not None and n < room.n:
+        return OLD_HOST_SAID
+    p = room.passed
+    if ticket is not None and p is not None and p[2] > now and p[1] == ticket:
+        return p[0], p[1]
+    named = next(((k, t) for k, t in room.succ.items() if ticket is not None and t == ticket), None)
+    if named is None:
+        return HOST_TAKEN if host is not None else NOT_NAMED
+    if host is None:
+        return named if empty >= HOST_KEEP else HOST_WAIT
+    if now - room.heard < HOST_SILENT:
+        return HOST_TAKEN
+    if room.asked < room.heard:
+        room.asked = now
+        await send(host, 1, b"here?")
+        return HOST_TAKEN
+    return named if now - room.asked >= HERE_WAIT else HOST_TAKEN
+
+
+async def host_out(room, half, took):
+    """another game takes the host's place: the one before it out of the room, the taker out of its own"""
+    host = room.conn["host"]
+    passed = room.passed is not None and room.passed[1] == took
+    if host is not None:
+        room.conn["host"] = None
+        if host in WORDS:
+            await send(host, 1, b"passed %d" % (room.n + 1))
+        log(half, "host", "out: another takes the place", "(passed)" if passed else "(silent)")
+        await replace(host, 4004 if passed else 4000)
+    for k in PLACES:
+        if room.ticket.get(k) == took:
+            w = room.conn.get(k)
+            room.conn[k] = None
+            room.ticket[k] = None
+            if w is not None:
+                await replace(w)
+
+
+async def host_words(room, half, text):
+    """the host's "succ ...", "pass ...", "over", "here": True when it was one"""
+    m = HOST_WORDS.match(text)
+    if not m and text not in ("over", "here"):
+        return False
+    if text == "here" or room.n == 0:
+        return True
+    log(half, "host", "says", text)
+    if text == "over":
+        # (its code anyone's; whoever is still in it stays in this room, by itself)
+        room.n = 0
+        if ROOMS.get(half) is room:
+            del ROOMS[half]
+        return True
+    found = [(k, room.ticket[k]) for k in dict.fromkeys(m.group(2).split())
+             if room.ticket.get(k) and room.ticket[k] not in room.refused
+             and (room.conn.get(k) is None or room.conn[k] in WORDS)]
+    if m.group(1) == "succ":
+        room.succ = dict(found)
+        room.said = True
+        await send(room.conn["host"], 1, " ".join(["succ"] + [k for k, _ in found]).encode())
+    else:
+        room.passed = found[0] + (time.time() + PASS_KEEP,) if found else None
+    return True
+
+
+def refuse_ticket(room, ticket):
+    """a game the host dropped: neither named, nor let back by the ticket it once hosted with"""
+    room.refused.add(ticket)
+    room.refused.update(t for t, k in room.was.items() if k == ticket)
+    room.succ = {k: v for k, v in room.succ.items() if v != ticket}
+    if room.passed is not None and room.passed[1] == ticket:
+        room.passed = None
+
+
 ROOMS = {}
 KILLS = []
 QUIETS = []  # --quiet: (role, seconds, fail seconds)
@@ -219,6 +354,7 @@ ROLE_START = {}  # (half, role) -> its first open (ms): a role's stalls keep one
 CONNS = set()  # every writer still open (--restart cuts them)
 ZOMBIES = []  # --zombie: (role, seconds)
 FORGETS = []  # --forget: (role, seconds, hold seconds)
+HOLDS = {}  # --hold: role -> seconds its place stays taken after its connection ended (a dead one not noticed)
 HELD_PLACE = {}  # --forget: role -> until when its place stays taken (its old connection, as kept a while)
 SHORTS = []  # --short: (role, seconds)
 BIGS = []  # --big: (role, seconds)
@@ -567,13 +703,13 @@ def quiet_given_up(w, who):
         log(who, "quiet connection given up by the game after %.1f s" % (time.time() - at))
 
 
-async def replace(old):
+async def replace(old, code=4000):
     """a place's old connection let go for the one that came with its ticket: told as the relay's 4000 "Replaced"
     (the host hand-off's sign that the new host took the place), nothing more passed from or to it, then closed"""
     quiet_given_up(old, ROLE_OF.get(old, "?"))
     if old.is_closing():
         return
-    await send(old, 2, b"close 4000")
+    await send(old, 2, b"close %d" % code)
     DEAF.add(old)
     if old not in LINKS:  # (a shaped link's words go out on its own pump: closed once they had time to)
         try:
@@ -633,6 +769,8 @@ async def zombie(role, seconds, room, w):
     log("zombie", role)
     DEAF.add(w)
     room.conn[role] = None
+    if role == "host":
+        room.empty = time.time()
     if role.startswith("peer"):
         await send(room.conn["host"], 1, ("peergone %s" % role[4:]).encode())
     else:
@@ -736,7 +874,7 @@ async def drop_cmd(room, half, text):
         # (left already, as a told removed player's game does at once: its last ticket refused all the same,
         # as the relay's Room.drop)
         if not block and room.ticket.get(key):
-            room.refused.add(room.ticket[key])
+            refuse_ticket(room, room.ticket[key])
         log(half, key, "drop asked: nobody there" + ("" if block else " (its last ticket refused)"))
         return
     room.conn[key] = None  # (out now: its own end tells no one again)
@@ -744,12 +882,60 @@ async def drop_cmd(room, half, text):
         if room.mark.get(key):
             BLOCKED[room.mark[key]] = time.time() + BLOCK_SECONDS
     elif room.ticket.get(key):
-        room.refused.add(room.ticket[key])
+        refuse_ticket(room, room.ticket[key])
     log(half, key, "dropped by the host" + (" (block)" if block else ""))
     if not block:
         await send(w, 2, REMOVED)
     w.close()
     await send(room.conn["host"], 1, b"gone" if key == "guest" else ("peergone " + m.group(2)).encode())
+
+
+TURN = {"give": None, "life": 3600, "answer": None, "stop": None, "stopped": None, "has": {}, "first": None}
+
+
+async def turn_cmd(room, half, role, w):
+    """a game's "turn": as the relay's Room.turnAsk (--turn, --turn-answer, --turn-stop). Its log never has the credential"""
+    if TURN["give"] is None and TURN["answer"] is None:
+        return  # (as the relay before 0.7.1)
+    how, _, rest = (TURN["answer"] or "").partition(":")
+    if TURN["stopped"]:
+        how, rest = "no", TURN["stopped"] + ":600"
+    elif room.conn["host"] is None or room.playing() < 2:
+        how, rest = "no", "alone"
+    if how == "no":
+        why, _, wait = rest.partition(":")
+        log(half, role, "turn: no", why)
+        await send(w, 1, ("turn no %s %s" % (why, wait or "0")).encode())
+        return
+    if how == "garbled":
+        log(half, role, "turn: garbled")
+        await send(w, 1, b"turn 3600 turn.example")
+        await send(w, 1, b"turn 3600 turn.example " + b"u" * 4000 + b" p")
+        return
+    if TURN["give"] is None:
+        return
+    if how == "slow":
+        await asyncio.sleep(float(rest or 5))
+    now = time.time()
+    until = TURN["has"].get((half, role), (0, None))[0]
+    if until - now < min(900, TURN["life"] / 4):
+        until = now + TURN["life"]
+    TURN["has"][(half, role)] = (until, w)
+    log(half, role, "turn: given, %d s left" % (until - now))
+    await send(w, 1, ("turn %d %s" % (until - now, TURN["give"])).encode())
+    if TURN["first"] is None:
+        TURN["first"] = now
+        if TURN["stop"]:
+            asyncio.ensure_future(turn_stopper(*TURN["stop"]))
+
+
+async def turn_stopper(seconds, why):
+    await asyncio.sleep(seconds)
+    TURN["stopped"] = why
+    for (half, role), (_, w) in list(TURN["has"].items()):
+        log(half, role, "turn: stopped,", why)
+        await send(w, 1, ("turn stop " + why).encode())
+    TURN["has"].clear()
 
 
 def held_back(mark):
@@ -805,6 +991,46 @@ async def squatter(half, seconds):
         log("squat: out after %.1f s (%s)" % (time.time() - start, how))
         w.close()
         await asyncio.sleep(1.0)
+
+
+KEYFLOOD = None  # --keyflood SECONDS
+
+
+async def keyflooder(half, seconds):
+    """--keyflood: the guest's place taken without the code, and one message of 5000 broken key rounds sent: the
+    host must not answer each (a curve's work every time), and takes it out"""
+    await asyncio.sleep(seconds)
+    try:
+        r, w = await attacker_open("/room/%s?role=guest&x=keyflood" % half)
+    except OSError:
+        return
+    start = time.time()
+    answers = 0
+
+    async def send_on():
+        # (after the big one a broken round each fifth of a second: a place that never sends a real one is taken out)
+        n = 5000
+        while not w.is_closing():
+            msg = struct.pack("<IBB", 2, 1, 0) * n
+            w.write(struct.pack("<IB", len(msg) + 1, 0) + msg)
+            await w.drain()
+            n = 1
+            await asyncio.sleep(0.2)
+
+    sender = None
+    try:
+        while time.time() - start < 15:
+            kind, data = await asyncio.wait_for(read_frame(r), 15)
+            if kind == 1 and data == b"open":
+                sender = asyncio.ensure_future(send_on())
+            elif kind == 0:
+                answers += sum(1 for k, _ in frames_of(data) or [] if k == 1)
+    except Exception:
+        pass
+    if sender is not None:
+        sender.cancel()
+    log("keyflood: %d answers to its broken rounds, out after %.1f s" % (answers, time.time() - start))
+    w.close()
 
 
 async def flooder(half, seconds):
@@ -1107,6 +1333,7 @@ async def client(r, w):
         await client_in(r, w)
     finally:
         CONNS.discard(w)
+        WORDS.discard(w)
         unshape(w)
 
 
@@ -1211,6 +1438,30 @@ async def client_in(r, w):
         await send(w, 2, b"role: host, guest, seat or watch" if NO_PEER else b"role: host, guest or peer")
         w.close()
         return
+    words = q.get("hosts", [""])[0] == "1" and not NO_HOSTS
+    if words:
+        WORDS.add(w)
+    said = took = None
+    if role == "host" and not NO_HOSTS:
+        n = q.get("n", [""])[0]
+        got = await may_host(room, words, ticket, int(n) if re.match(r"^[1-9][0-9]{0,8}$", n) else None)
+        if isinstance(got, bytes):
+            log(half, role, "refused:", got.decode())
+            await send(w, 2, got)
+            w.close()
+            return
+        said, took = got
+        if took is not None:
+            await host_out(room, half, took)
+        elif ticket is not None and ticket == room.by:
+            ticket = room.ticket["host"]  # (it took the place, and its welcome was lost)
+    if role in ("guest", "peer") and ticket is not None and room.was.get(ticket, "") is None:
+        # (an earlier host, as a player: a new ticket, the old one used up)
+        room.was[ticket] = secrets.token_hex(8)
+        old_ticket, ticket = ticket, None
+        fresh = room.was[old_ticket]
+    else:
+        old_ticket = fresh = None
     if role == "host" and "list" in q and room.conn["host"] is None:
         mx = min(max(int(q.get("max", ["2"])[0] or 2), 2), 4)
         room.list = (half + q["list"][0], q.get("name", [""])[0][:24], q.get("game", [""])[0],
@@ -1218,10 +1469,12 @@ async def client_in(r, w):
         log(half, "listed", room.list[1], room.list[3], "max", mx)
     if role == "peer":
         # players 3 and 4 ("sync what matters"): a place each, kept by ticket (as the relay's peers)
-        await peer_client(r, w, half, room, ticket, mark)
+        await peer_client(r, w, half, room, ticket, mark, old_ticket, fresh)
         return
     other = "guest" if role == "host" else "host"
-    reconnect = ticket is not None and ticket == room.ticket.get(role)
+    reconnect = took is None and ticket is not None and ticket == room.ticket.get(role)
+    if old_ticket is not None and (room.conn["host"] is None or room.conn["guest"] is not None):
+        room.was[old_ticket] = None  # (no place for it: not used up)
     if not reconnect:
         if role == "host" and room.conn["host"] is not None:
             await send(w, 2, b"That room already has a host")
@@ -1233,7 +1486,11 @@ async def client_in(r, w):
             return
         if role == "guest" and (room.conn["guest"] is not None or HELD_PLACE.get(role, 0) > time.time()):
             # (--forget: the place's old connection as a real relay keeps a vanished one's a while)
-            await send(w, 2, b"That room is full")
+            # (a game that brings a ticket: the relay's "expired", in the games' own words for it, but for --forget's
+            # held place, which stands for a relay from before that reason)
+            lost = ticket is not None and room.conn["guest"] is not None and HELD_PLACE.get(role, 0) <= time.time()
+            await send(w, 2, b"Your place in the room was taken while you were away." if lost
+                       else b"That room is full")
             w.close()
             return
         if role == "host" and HELD_PLACE.get(role, 0) > time.time():
@@ -1252,13 +1509,35 @@ async def client_in(r, w):
     if old is not None:
         log(half, role, "replaced (ticket)")
         await replace(old)
+    if role == "host" and words:
+        if room.n == 0:
+            n = q.get("n", [""])[0]
+            room.n = int(n) if ticket is not None and re.match(r"^[1-9][0-9]{0,8}$", n) else 1
+            room.succ, room.passed, room.said, room.by = {}, None, False, None
+        elif said != "same":
+            if room.ticket["host"]:
+                room.was[room.ticket["host"]] = None
+            room.was.pop(took, None)
+            room.n += 1
+            room.succ = {k: v for k, v in room.succ.items() if v != took}  # (until its own first "succ")
+            room.passed, room.said = None, False
+            room.by = took if said != "old" else None
+        room.empty = None
+        room.heard = time.time()
     if not reconnect:
-        room.ticket[role] = secrets.token_hex(8)
+        room.ticket[role] = fresh or secrets.token_hex(8)
     log(half, role, "in" + (" again" if reconnect else ""))
     let_in(w)
     await send(w, 1, b"open")
     await send(w, 1, b"you 127.0.0.1:1")
     await send(w, 1, ("ticket " + room.ticket[role]).encode())
+    if words and room.n > 0:
+        await send(w, 1, b"hosting %d" % room.n if role == "host" else b"host %d same" % room.n)
+    if role == "host" and room.n > 0:
+        log(half, "host number", room.n, said)
+        for k in PLACES:
+            if room.conn.get(k) in WORDS:
+                await send(room.conn[k], 1, b"host %d %s" % (room.n, said.encode()))
     if role == "host" and room.framed:
         await send(w, 1, b"framed")
     if role == "host" and room.split:
@@ -1282,6 +1561,8 @@ async def client_in(r, w):
             asyncio.ensure_future(forger(room, FORGE))
         if role == "host" and SQUAT is not None:
             asyncio.ensure_future(squatter(half, SQUAT))
+        if role == "host" and KEYFLOOD is not None:
+            asyncio.ensure_future(keyflooder(half, KEYFLOOD))
         if role == "host" and FLOOD is not None:
             asyncio.ensure_future(flooder(half, FLOOD))
         if role == "host" and GUESS > 0:
@@ -1297,7 +1578,14 @@ async def client_in(r, w):
             if w in DEAF:
                 continue  # (gone quiet: what it sends goes nowhere)
             room.count(role)
+            if role == "host" and room.conn["host"] is w:
+                room.heard = time.time()
+            if kind == 1 and data == b"turn":
+                asyncio.ensure_future(turn_cmd(room, half, role, w))
+                continue
             if kind == 1 and role == "host" and room.conn["host"] is w:
+                if w in WORDS and await host_words(room, half, data.decode(errors="replace")):
+                    continue
                 await drop_cmd(room, half, data.decode(errors="replace"))
                 continue
             if kind == 0 and role == "guest" and (room.framed and len(data) > MAX_FRAMED):
@@ -1321,8 +1609,14 @@ async def client_in(r, w):
         if not isinstance(e, asyncio.IncompleteReadError):
             log(half, role, "ended:", type(e).__name__, e)
     quiet_given_up(w, half + " " + role)
+    if room.conn[role] is w and HOLDS.get(role, 0) > 0:
+        log(half, role, "ended without a word: its place held %.0f s" % HOLDS[role])
+        w.close()
+        await asyncio.sleep(HOLDS[role])
     if room.conn[role] is w:
         room.conn[role] = None
+        if role == "host":
+            room.empty = time.time()
         log(half, role, "gone")
         await send(room.conn[other], 1, b"gone")
         if role == "host":
@@ -1331,12 +1625,15 @@ async def client_in(r, w):
     w.close()
 
 
-async def peer_client(r, w, half, room, ticket, mark=None):
+async def peer_client(r, w, half, room, ticket, mark=None, old_ticket=None, fresh=None):
     slot = None
     for n in (0, 1):
         if ticket is not None and room.ticket.get("peer%d" % n) == ticket:
             slot = n  # (its place again)
     if slot is None:
+        if old_ticket is not None and (room.conn["host"] is None or
+                                       all(room.conn.get("peer%d" % n) is not None for n in (0, 1))):
+            room.was[old_ticket] = None  # (no place for it: not used up)
         if room.conn["host"] is None:
             await send(w, 2, b"No one is hosting that room")
             w.close()
@@ -1347,7 +1644,7 @@ async def peer_client(r, w, half, room, ticket, mark=None):
             w.close()
             return
         slot = free[0]
-        room.ticket["peer%d" % slot] = secrets.token_hex(8)
+        room.ticket["peer%d" % slot] = fresh or secrets.token_hex(8)
     key = "peer%d" % slot
     old = room.conn.get(key)
     room.conn[key] = w
@@ -1364,6 +1661,8 @@ async def peer_client(r, w, half, room, ticket, mark=None):
     await send(w, 1, b"open")
     await send(w, 1, b"you 127.0.0.1:1")
     await send(w, 1, ("ticket " + room.ticket[key]).encode())
+    if w in WORDS and room.n > 0:
+        await send(w, 1, b"host %d same" % room.n)
     if room.conn["host"] is not None:
         await send(w, 1, b"peer")
         await send(room.conn["host"], 1, ("peer %d" % slot).encode())
@@ -1379,6 +1678,9 @@ async def peer_client(r, w, half, room, ticket, mark=None):
             if w in DEAF:
                 continue  # (gone quiet: what it sends goes nowhere)
             room.count(key)
+            if kind == 1 and data == b"turn":
+                asyncio.ensure_future(turn_cmd(room, half, key, w))
+                continue
             if mark is not None:
                 # (the relay's FLOOD_MESSAGES cap, kept to the stand-in's attackers: a test game, sped up,
                 # isn't held to real time)
@@ -1415,6 +1717,7 @@ async def restarter(at, down, port):
     while (not any(k[1] in ("host", "hub") for k in ROLE_START)
            and not any(k.startswith("host") for k in FIRST)):
         await asyncio.sleep(0.1)
+    await gone_go()
     await asyncio.sleep(at)
     log("restart: every connection cut, rooms forgotten, closed for %.1f s" % down)
     SERVER.close()
@@ -1468,8 +1771,11 @@ async def main():
     ap.add_argument("--hostile", default=None)
     ap.add_argument("--squat", type=float, default=None)
     ap.add_argument("--flood", type=float, default=None)
+    ap.add_argument("--keyflood", type=float, default=None)
     ap.add_argument("--guess", type=int, default=0)
     ap.add_argument("--no-caps", action="store_true")
+    ap.add_argument("--no-hosts", action="store_true")
+    ap.add_argument("--host-keep", type=float, default=14.0)
     ap.add_argument("--budget", type=int, default=None)
     ap.add_argument("--net", default="")
     ap.add_argument("--net-role", nargs="*", default=[])
@@ -1478,6 +1784,7 @@ async def main():
     ap.add_argument("--halfopen", nargs="*", default=[])
     ap.add_argument("--zombie", nargs="*", default=[])
     ap.add_argument("--forget", nargs="*", default=[])
+    ap.add_argument("--hold", nargs="*", default=[])
     ap.add_argument("--drop-word", nargs="*", default=[])
     ap.add_argument("--short", nargs="*", default=[])
     ap.add_argument("--big", nargs="*", default=[])
@@ -1486,7 +1793,18 @@ async def main():
     ap.add_argument("--hub-closed", action="store_true")
     ap.add_argument("--hub-cut", default=None)
     ap.add_argument("--go", default=None)
+    ap.add_argument("--turn", default=None)
+    ap.add_argument("--turn-answer", default=None)
+    ap.add_argument("--turn-stop", default=None)
     a = ap.parse_args()
+    if a.turn:
+        host, port, user, password, *life = a.turn.split(":")
+        TURN["give"] = "%s:%s %s %s" % (host, port, user, password)
+        TURN["life"] = int(life[0]) if life else 3600
+    TURN["answer"] = a.turn_answer
+    if a.turn_stop:
+        s, _, why = a.turn_stop.partition(":")
+        TURN["stop"] = (float(s), why or "busy")
     global NET, SEED, SERVER
     NET, SEED = a.net, a.seed
     netshape.parse(NET)  # (a typo fails at once, never a run with no faults)
@@ -1500,6 +1818,9 @@ async def main():
     for k in a.zombie:
         role, s = k.split(":")
         ZOMBIES.append((role, float(s)))
+    for k in a.hold:
+        role, s = k.split(":")
+        HOLDS[role] = float(s)
     for k in a.forget:
         parts = k.split(":")
         FORGETS.append((parts[0], float(parts[1]), float(parts[2]) if len(parts) > 2 else 15.0))
@@ -1520,7 +1841,8 @@ async def main():
                    time.time() + float(parts[3]) if len(parts) > 3 and parts[3] else None,
                    time.time() + (float(parts[4]) if len(parts) > 4 and parts[4] else 0.0))
     global NO_PEER, NO_FRAMED, FORGE, FULL_TODAY, NO_CAPS, BUDGET, LIFETIME
-    global SQUAT, FLOOD, GUESS, PORT, GO
+    global SQUAT, FLOOD, GUESS, PORT, GO, KEYFLOOD
+    KEYFLOOD = a.keyflood
     GO = a.go
     LIFETIME = a.lifetime
     HUB_MAX[0], HUB_CLOSED[0] = a.hub_max, a.hub_closed
@@ -1532,6 +1854,9 @@ async def main():
     global NEVER_ANSWER
     NEVER_ANSWER = a.never_answer
     NO_CAPS = a.no_caps
+    global NO_HOSTS, HOST_KEEP
+    NO_HOSTS = a.no_hosts or a.no_caps or a.no_framed or bool(a.forget)
+    HOST_KEEP = a.host_keep
     BUDGET = a.budget
     NO_PEER = a.no_peer
     NO_FRAMED = a.no_framed

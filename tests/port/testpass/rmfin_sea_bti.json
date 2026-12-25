@@ -1,0 +1,47 @@
+{
+ "desc": "A room whose set keeps the sway's numbers but hides it: none",
+ "groups": [
+  "rmfin"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_MAP": "bti_01",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 40000,
+  "TTYD_SHOT_FINAL": "1",
+  "TTYD_WINDOW_SIZE": "1280x720",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_MODELS": "1",
+  "TTYD_REMAKE_MAPS": "1"
+ },
+ "settings": {
+  "skip_any_scene": 0,
+  "background_input": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1
+ },
+ "input": [
+  "press_until_control b 1500",
+  "wait 60",
+  "shot a",
+  "end"
+ ],
+ "expect_shots": [
+  "a"
+ ],
+ "log_must": [
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "its waves read",
+  "remake sway: what lies under"
+ ],
+ "timeout": 900,
+ "new": true
+}

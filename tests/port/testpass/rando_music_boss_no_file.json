@@ -1,0 +1,51 @@
+{
+ "desc": "The randomizer's music shuffle on a boss track that lands on one with no file (4d0fe9210's portSoundRemapBgm fallback): seed BOSSGONE6 (randomizer.json: music on) shuffles Hooktail's BGM_BOSS_STG1_GONBABA1 to The pirate ship's BGM_BOSS_STG5_SHIP1, whose stream is on no disc; the fallback follows the shuffle on to BGM_BOSS_STG6_GREAT_MOAMOA1. Hooktail's fight (gon_04, battle 20) has that track from the start, never silence",
+ "groups": [
+  "rando",
+  "music"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "user_files": [
+  "tests/port/testpass/modes/rando_bossgone/randomizer.json"
+ ],
+ "env": {
+  "TTYD_MUSIC_LOG": 1,
+  "TTYD_MAP": "gon_04",
+  "TTYD_PARTY": "1,2",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_EXIT_FRAMES": 20000
+ },
+ "settings": {
+  "sfx_volume": 0,
+  "ambience_volume": 0,
+  "custom_music": 0
+ },
+ "input": [
+  "wait 60",
+  "battle 20",
+  "wait_seq 4 1500",
+  "wait 30",
+  "where bgm",
+  "wait 300",
+  "where bgm",
+  "end"
+ ],
+ "log_must": [
+  "randomizer: seed BOSSGONE6",
+  "^\\[input\\] where bgm: 1 heard: BGM_BOSS_STG6_GREAT_MOAMOA1 \\(channel 1\\)$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "battle with no music",
+  "where bgm: 0 heard",
+  "BGM_BOSS_STG5_SHIP1 \\(channel",
+  "OSPanic",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 300
+}

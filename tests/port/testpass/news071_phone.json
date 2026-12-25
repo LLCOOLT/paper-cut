@@ -1,0 +1,61 @@
+{
+ "desc": "news071: the 0.7.1 card on the touch build held sideways (874x402): it scrolls by the wheel, and a tap on the packs line's button opens Settings on Games and mods > Mods",
+ "groups": [
+  "menus",
+  "launcher",
+  "news071"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "library": [
+  "us"
+ ],
+ "user_files": [
+  "tests/port/upgrade/0.7.0/news/settings.txt>settings.txt"
+ ],
+ "settings": {
+  "window_w": 874,
+  "window_h": 402
+ },
+ "env": {
+  "TTYD_NO_LAUNCHER": null,
+  "TTYD_LAUNCHER_NEWS": "auto",
+  "TTYD_LAUNCHER_STILL": 1,
+  "TTYD_LAUNCHER_SHOT_EXIT": 1,
+  "TTYD_SETTINGS_TABS_LOG": 1,
+  "TTYD_WINDOW_POS": null,
+  "TTYD_WINDOW_SIZE": "874x402",
+  "TTYD_TR_MISS": "{out}/tr_miss.txt",
+  "TTYD_TEXT_FIT": "{out}/fit.txt",
+  "TTYD_LAUNCHER_TOUCH": 1,
+  "TTYD_LAUNCHER_INPUT": "5:wheel:4@0.6,6.5:tap:news_packs",
+  "TTYD_LAUNCHER_SHOT": "4:news071_phone_card,6:news071_phone_scrolled,9:news071_phone_landed"
+ },
+ "expect_shots": [
+  "news071_phone_card",
+  "news071_phone_scrolled",
+  "news071_phone_landed"
+ ],
+ "log_must": [
+  "^\\[launcher\\] news due: 1 \\(build 0\\.7\\.1 = 701, seen 700\\)$",
+  "^\\[launcher\\] news card: 11 lines",
+  "^\\[launcher\\] test input: tap news_packs at",
+  "^\\[launcher\\] news: news_packs pressed: tab 1, page Games and mods/Mods, search -$",
+  "^\\[launcher\\] news seen: 701$",
+  "^\\[s3\\] settings page: Games and mods > Mods"
+ ],
+ "log_must_not": [
+  "test input: [^\\n]*no such item"
+ ],
+ "file_must_not": {
+  "fit.txt": [
+   "launcher news line"
+  ]
+ },
+ "exit": "any",
+ "timeout": 300,
+ "disc": false,
+ "build": "touch"
+}

@@ -1,0 +1,51 @@
+{
+ "desc": "The storyteller in Rogueport (gor_02) names his tale: Grifty talked to, the list's tale bought, then the same one again, heard before; his offer and his \"already told\" line are written with the tale's name, never the message's \"%.*s\" (the spoken lines, written to speech.txt: his offer with its price once, then the other line at each further telling)",
+ "groups": [
+  "strangers"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_MAP": "gor_02",
+  "TTYD_STORY": "405",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_AUTO_TEXT_DELAY": "60",
+  "TTYD_AUTO_CHOICE": "johoyaperfect_02:0",
+  "TTYD_SPEECH_LOG": "{out}/speech.txt",
+  "TTYD_EXIT_FRAMES": 4000
+ },
+ "settings": {
+  "tts": 2,
+  "background_input": 1
+ },
+ "input": [
+  "wait 200",
+  "coins 100",
+  "talk sjis:8fee95f189ae8aaee0f8 900",
+  "wait 60",
+  "end"
+ ],
+ "file_must_not": {
+  "speech.txt": [
+   "%"
+  ]
+ },
+ "log_must": [
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "STUCK",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 400,
+ "file_must": {
+  "speech.txt": [
+   "(?m)^[^\\n%]*\\b5\\b[^\\n%]*\\.\\.\\.$",
+   "(?m)^([^\\n%]{40,})\\n\\1$"
+  ]
+ }
+}

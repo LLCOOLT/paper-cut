@@ -1,0 +1,89 @@
+{
+ "desc": "Playing together, a shared battle that ends in a level up: the host is through its own at once and back in the field, the guest takes 50 seconds over its choice, still in it 30 seconds later (paced at 60). The guest's level-up screen goes on at its own speed and the battle ends there when the guest is done (before: many times too fast, its choice hurried past, and after 8 s the guest was out of the battle)",
+ "groups": [
+  "online",
+  "online_battle"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_GOD": 1,
+  "TTYD_GOD_POWER": "9",
+  "TTYD_MAP": "hei_03",
+  "TTYD_STORY": 11,
+  "TTYD_PARTY": "1",
+  "TTYD_SYNC_PACE": 60,
+  "TTYD_SYNC_BATTLE_LOG": 1,
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_EXIT_FRAMES": 16000
+ },
+ "online": {
+  "players": [
+   {
+    "role": "host",
+    "env": {
+     "TTYD_SYNC_PICK": 1
+    },
+    "input": [
+     "wait_peer coop1 6000",
+     "wait_peer room1 4000",
+     "wait 300",
+     "starpoints 99",
+     "give 148",
+     "battle 4",
+     "wait_seq 4 2500",
+     "wait_seq 2 9000",
+     "wait 1800 # dwell (30 s in the field: the guest is still choosing)",
+     "wait_peer battle 60",
+     "wait_peer !battle 9000",
+     "wait 300"
+    ],
+    "log_must": [
+     "the shared battle ends .back in the field"
+    ],
+    "log_must_not": [
+     "\\*\\*\\* crash",
+     "OSPanic"
+    ]
+   },
+   {
+    "role": "guest",
+    "env": {
+     "TTYD_AUTO_LVUP_OFF": 1,
+     "TTYD_AUTO_BATTLE_FRAMES": 20000
+    },
+    "input": [
+     "wait_peer battle 9000",
+     "wait_peer !battle 9000",
+     "wait 3000 # dwell (over the level up: 50 seconds at the game's own speed)",
+     "press right",
+     "wait 60",
+     "press right",
+     "wait 60",
+     "press a",
+     "wait 90",
+     "press a",
+     "wait 90",
+     "press_until_seq a 2 6000",
+     "wait 300"
+    ],
+    "log_must": [
+     "the shared battle ends .back in the field"
+    ],
+    "log_must_not": [
+     "\\*\\*\\* crash",
+     "OSPanic",
+     "out of the battle for 8 s",
+     "out of the battle: this battle alone"
+    ]
+   }
+  ],
+  "check": {
+   "battle_ended": true
+  }
+ },
+ "timeout": 900
+}

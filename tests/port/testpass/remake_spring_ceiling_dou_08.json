@@ -1,0 +1,61 @@
+{
+ "desc": "Remake rules > Spring Jump ceilings on, the remake linked (its roofs read on the device): dou_08 (Pirate's Grotto), the raised planks: the GameCube has its ceiling higher than the one it draws; Mario meets the drawn one, the same as from the floor beside them, lands with control and leaves by the east door.",
+ "groups": [
+  "remake_spring_ceiling"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_MAP": "dou_08",
+  "TTYD_STORY": "405",
+  "TTYD_JUMP_LOG": "1",
+  "TTYD_EXIT_FRAMES": 4500,
+  "TTYD_AUTO_TEXT": "1"
+ },
+ "settings": {
+  "playable_luigi": 0,
+  "hold_spring": 1,
+  "remake_spring_ceiling": 1,
+  "remake_look": 0,
+  "remake_rooms": 0
+ },
+ "input": [
+  "press_until_control b 900",
+  "give 0x7",
+  "give 0x8",
+  "wait 300",
+  "press_until_control b 600",
+  "npc_pin 0 -300 15 0 # the Embers off the planks",
+  "goto 427 63 10",
+  "wait 120",
+  "where",
+  "stick 0 0 100 a # held: the Spring Jump (Hold to Spring Jump), charged to the full",
+  "release",
+  "wait 30",
+  "where",
+  "wait 300",
+  "until control 900",
+  "where",
+  "walk_to e_bero 900",
+  "wait 240",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "\\[jump\\] a Spring Jump from holding A",
+  "\\[spring ceiling\\] dou_08: bonk at y 213 \\(roof 250\\)",
+  "\\[input\\] where: map 'dou_08', Mario at -?\\d+ 55 -?\\d+, story \\d+, sequence \\d+, control 1",
+  "\\[input\\] where: map '(?!dou_08)"
+ ],
+ "log_must_not": [
+  "\\[spring ceiling\\] dou_08: the GameCube's own ceiling",
+  "\\[input\\] FAIL",
+  "OSPanic",
+  "\\*\\*\\* crash"
+ ],
+ "timeout": 300
+}

@@ -29,7 +29,7 @@
   "end"
  ],
  "log_must": [
-  "^\\[remake sfx\\] the sound tables are read now: [1-9]\\d* cached sounds' ducking set",
+  "^\\[remake sfx\\] the sound tables are read now: [1-9]\\d* cached sounds' ducking and echo set \\([1-9]\\d* were kept without a room's echo\\)",
   "^\\[remake sfx\\] SFX_MARIO_JUMP1 -> #h[0-9a-f]{16}",
   "^\\[input\\] end$"
  ],

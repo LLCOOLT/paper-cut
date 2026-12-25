@@ -1,0 +1,96 @@
+{
+ "desc": "Archipelago built in: Grubba's bribe, the TTYD AP mod's (port/include/port/ap_bribe.h). An Archipelago file in the major league (story 140), Mario No. 20 with 100 coins, talks to Grubba in his office (the server's seed: the apworld's defaults, both ways at 20 coins a place); he offers places 1 to 20; Mario picks No. 16 to 20, then No. 18 (40 coins), pays, and the board puts him at No. 18 with 60 coins left. Before, Grubba's talk there was the sign-up's again",
+ "groups": [
+  "moderun",
+  "ap_fix071"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_gen": [
+  {
+   "script": "tools/port/ap_standin_server.py",
+   "args": [
+    "--spawn",
+    "--port",
+    "{aport}",
+    "--slot",
+    "Mario",
+    "--seconds",
+    "420",
+    "--missing",
+    "78780289",
+    "--placements",
+    "78780289:77772177:1"
+   ],
+   "dest": "ap_server.jsonl"
+  }
+ ],
+ "env": {
+  "TTYD_MAP": "tou_05",
+  "TTYD_PARTY": "1",
+  "TTYD_NO_MODS": "1",
+  "TTYD_AP_SERVER": "ws://127.0.0.1:{aport}",
+  "TTYD_AP_SLOT": "Mario",
+  "TTYD_AP_SOCKET": "mbedtls",
+  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_STORY": "140",
+  "TTYD_OPEN_SEED": "APWAYS",
+  "TTYD_OPEN_AP": "1",
+  "TTYD_OPEN_TRACKS": "3:140"
+ },
+ "input": [
+  "wait 120",
+  "press_until_control b 3000",
+  "wait 300",
+  "coins 100",
+  "until still 900",
+  "where npcs",
+  "walk_to npc ガンス 900",
+  "press_until_choice a 1800",
+  "wait 10",
+  "press down",
+  "wait 8",
+  "press down",
+  "wait 8",
+  "press down",
+  "wait 8",
+  "press a",
+  "until choice closed 300",
+  "press_until_choice a 1800",
+  "shot places",
+  "wait 10",
+  "press down",
+  "wait 8",
+  "press down",
+  "wait 8",
+  "press a",
+  "until choice closed 300",
+  "press_until_choice a 1800",
+  "wait 10",
+  "press a",
+  "until choice closed 300",
+  "press_until_control a 3000",
+  "wait 30",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "archipelago: connected as Mario",
+  "^\\[ap\\] Grubba's bribe: Grubba's talk in tou_05 is the Archipelago play's$",
+  "^\\[ap\\] Grubba's bribe: offered by Grubba: Mario No\\. 20, places 1 to 20, 20 coins a place \\(both cost\\)$",
+  "^\\[ap\\] Grubba's bribe: No\\. 20 -> No\\. 18 for 40 coins: now No\\. 18 \\(60 coins left\\)$",
+  "\\[input\\] end"
+ ],
+ "log_must_not": [
+  "archipelago: the server refused",
+  "archipelago: can't connect",
+  "walk_to \\S+: not reached"
+ ],
+ "timeout": 400,
+ "expect_shots": [
+  "places"
+ ]
+}

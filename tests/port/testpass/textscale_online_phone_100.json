@@ -4,7 +4,8 @@
   "TTYD_MAP": "gor_01",
   "TTYD_STORY": "150",
   "TTYD_EXIT_FRAMES": 1300,
-  "TTYD_TOUCH_DEVICE": "2532x1170@460,141,0,141,63"
+  "TTYD_TOUCH_DEVICE": "2532x1170@460,141,0,141,63",
+  "TTYD_ONLINE_ROW": "Seats...>Brothers mode"
  },
  "input": [
   "wait 120",
@@ -15,6 +16,8 @@
   "press a",
   "wait 45",
   "shot 30_mp_page_in_game",
+  "press a",
+  "wait 45",
   "press a",
   "wait 45",
   "shot 31_first_row_brothers",

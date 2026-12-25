@@ -1,0 +1,70 @@
+{
+ "desc": "0.7.1 Ultra moves: Screamy's Soul Sap at Ultra rank, the command never answered: the failed result (assist 0), only that row of his menu (the move sweep), Rogueport Sewers (tik_01, battle 25)",
+ "groups": [
+  "luigi_partners",
+  "luigi_partners_ultra"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "tik_01",
+  "TTYD_STORY": 405,
+  "TTYD_PARTY": "6,1,2,3,4,5,7",
+  "TTYD_PARTY_RANK": 2,
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_AUTO_BATTLE_ASSIST": 0,
+  "TTYD_AUTO_BATTLE_TURNS": 200,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_MOVE_SWEEP": 1,
+  "TTYD_MOVE_SWEEP_IMMUNE": 1,
+  "TTYD_MOVE_SWEEP_PARTNER_FIRST": 1,
+  "TTYD_GOD": 1,
+  "TTYD_FOE_HP": 999,
+  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_LUIGI_JOINED": 32,
+  "TTYD_LUIGI_WORN": "5",
+  "TTYD_LUIGI_RANK": "5:2",
+  "TTYD_MOVE_SWEEP_ONLY": "Soul Sap"
+ },
+ "settings": {
+  "pm64_partners": 0,
+  "luigi_partners": 1,
+  "widescreen": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "background_input": 1,
+  "playable_luigi": 1
+ },
+ "input": [
+  "wait 160",
+  "rank 2",
+  "maxfp 99",
+  "fp 99",
+  "battle 25",
+  "wait_seq 4 2500",
+  "wait 20",
+  "wait 900",
+  "end"
+ ],
+ "log_must": [
+  "^\\[movesweep\\] sl_sc_sap 'Soul Sap' \\(row 4 of 4, rank 2\\): used$",
+  "^\\[screamy\\] Soul Sap: RepeatedlyLv command missed, level 0$",
+  "^\\[screamy\\] Soul Sap hits unit kind \\d+: 1 \\(gauge level 0\\)$",
+  "^\\[screamy\\] Soul Sap: drained 1, Mario \\+1 HP$"
+ ],
+ "log_must_not": [
+  "\\[tex\\] draw skipped",
+  "\\[eff\\] effect skipped",
+  "\\[story\\] STUCK",
+  "pose name not found",
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[movesweep\\] .*STUCK",
+  "^\\[movesweep\\] .*: not usable now",
+  "^\\[achelp\\] MISMATCH",
+  "^\\[screamy\\] Soul Sap: RepeatedlyLv command ok"
+ ],
+ "timeout": 900
+}

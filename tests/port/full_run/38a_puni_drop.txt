@@ -21,6 +21,47 @@ press_until_control a 3000
 wait 120                         # (the Punies come in after Mario)
 wait_punies 101 1800             # (all 101 following before going on; its line says how many)
 where
+# Back for the ones left behind, as a player does (seed CLASSIC1's chain: 18 stood behind the cage, x -30..40 z -97, or
+# on the pipe's east side): along the back of the cage to the pipe and back, twice at most.
+unless punies 101; walk_to e_bero_2 1800
+press_until_control a 3000
+on_map mri_17 wait 120
+on_map mri_17 walk_to -60 -100 900
+on_map mri_17 wait 200
+on_map mri_17 walk_to 25 -100 600
+on_map mri_17 wait 200
+on_map mri_17 walk_to 100 -100 400
+on_map mri_17 walk_to 140 -60 400
+on_map mri_17 wait 200
+on_map mri_17 walk_to 100 -100 400
+on_map mri_17 walk_to 25 -100 400
+on_map mri_17 wait 200
+on_map mri_17 walk_to -60 -100 400
+on_map mri_17 wait 300
+on_map mri_17 walk_to w_bero 1800
+press_until_control a 3000
+wait 120
+wait_punies 101 1800
+unless punies 101; walk_to e_bero_2 1800
+press_until_control a 3000
+on_map mri_17 wait 120
+on_map mri_17 walk_to -60 -100 900
+on_map mri_17 wait 200
+on_map mri_17 walk_to 25 -100 600
+on_map mri_17 wait 200
+on_map mri_17 walk_to 100 -100 400
+on_map mri_17 walk_to 140 -60 400
+on_map mri_17 wait 200
+on_map mri_17 walk_to 100 -100 400
+on_map mri_17 walk_to 25 -100 400
+on_map mri_17 wait 200
+on_map mri_17 walk_to -60 -100 400
+on_map mri_17 wait 300
+on_map mri_17 walk_to w_bero 1800
+press_until_control a 3000
+wait 120
+wait_punies 101 1800
+where
 walk_to -150 -52 600             # east of the side pipe dokan2 (-166 -294 -52), pushed west into it: up to dokan1
 stick -127 0 60
 press_until_control a 3000

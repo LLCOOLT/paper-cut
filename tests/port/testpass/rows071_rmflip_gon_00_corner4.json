@@ -1,0 +1,55 @@
+{
+ "desc": "Remake rooms: the room sweep's gon_00 s405 corner4 still taken once the field is live. Its corner walks leave the room (the third runs through the east door into gon_01, the fourth back into gon_00; here the walk to that door, then the fourth corner), and a fixed 20-frame wait after the walk shot gon_00's fade in at a step that moved from run to run (the remake room's cover holds that fade closed for a wall-clock time while its loads finish): mean 17.3 / 19.9 on one build, 21.6 / 24.7 on another, the camera identical. The sweep's walks now settle on wait_live first (tools/port/remake_gates.py settle); the screen is live at the shot",
+ "groups": [
+  "remake_look"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gon_00",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 6000,
+  "TTYD_WINDOW_SIZE": "960x540",
+  "TTYD_SHOT_FINAL": "1",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_AUTO_BATTLE_RUN": "1",
+  "TTYD_REMAKE_ROOT": "{remakedir}"
+ },
+ "settings": {
+  "skip_any_scene": 1,
+  "background_input": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1
+ },
+ "input": [
+  "wait_live 1800",
+  "wait 50",
+  "shot spawn",
+  "walk_to e_bero_3 240",
+  "wait_live 1800",
+  "wait 10",
+  "walk_to -3000 3000 240 run",
+  "wait_live 1800",
+  "wait 10",
+  "where screen",
+  "shot corner4",
+  "end"
+ ],
+ "expect_shots": [
+  "spawn",
+  "corner4"
+ ],
+ "log_must": [
+  "^\\[input\\] frame \\d+: walk_to: reached \\(map gon_01\\)",
+  "^\\[input\\] frame \\d+: walk_to: reached \\(map gon_00\\)",
+  "^\\[input\\] where screen: live ",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "where screen: (?!live)"
+ ],
+ "timeout": 900
+}

@@ -15,7 +15,8 @@
   "TTYD_PARTY": "1",
   "TTYD_AUTO_TEXT": "1",
   "TTYD_EXIT_FRAMES": 1100,
-  "TTYD_SHOT_FINAL": "1"
+  "TTYD_SHOT_FINAL": "1",
+  "TTYD_ONLINE_ROW": "Seats...>Brothers mode"
  },
  "settings": {
   "widescreen": 1,
@@ -41,10 +42,14 @@
   "press a",
   "wait 60",
   "shot 10_mp_page",
+  "press a",
+  "wait 45",
   "shot 11_brothers_row",
   "press a",
   "wait 30",
   "shot 12_brothers_on",
+  "press b",
+  "wait 30",
   "press b",
   "wait 30",
   "press b",

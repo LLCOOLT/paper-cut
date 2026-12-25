@@ -1,0 +1,12 @@
+# from the story chain's 77c_poshley (tools/port/rando_legs.py)
+#at -271 230 -979
+walk_to -100 -930 900
+walk_to -166 -970 900
+stick 0 127 10 a
+stick 0 127 4
+wait 15
+walk_to -166 -1010 60
+hold down 30
+wait 60
+press_until_control a 3000
+walk_to h_bero 900

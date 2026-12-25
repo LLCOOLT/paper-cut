@@ -1,0 +1,3 @@
+# from the story chain's 50_twilight_town (tools/port/rando_legs.py)
+#at 270 15 0
+walk_to w_bero 900

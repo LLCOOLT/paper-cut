@@ -41,8 +41,8 @@
  ],
  "log_must": [
   "^\\[remakenpc\\] nok_00 ノコノコB: c_kinopio -> c_nokonoko \\(the remake's tribe\\)$",
-  "^\\[remake3d\\] c_nokonoko NOK_S_1 -> NOK\\.bfres\\.zst ",
-  "^\\[remake3d\\] c_kokinopio CKP_\\S+ -> KNPJR\\.bfres\\.zst ",
+  "^\\[remake3d\\] c_nokonoko NOK_S_1 -> #h36f71919c2eb1543\\.bfres\\.zst ",
+  "^\\[remake3d\\] c_kokinopio CKP_\\S+ -> #h7a0226b0d7753d58\\.bfres\\.zst ",
   "^\\[input\\] end$"
  ],
  "log_must_not": [

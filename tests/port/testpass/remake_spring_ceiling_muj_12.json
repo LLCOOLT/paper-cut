@@ -1,0 +1,49 @@
+{
+ "desc": "Remake rules > Spring Jump ceilings on, the remake linked (its roofs read on the device): muj_12 (Keelhaul Key): the GameCube's own ceiling is over Mario within its jump's reach, so it comes first and no roof is added; the Spring Jump bonks it as the GameCube game has it and comes back down.",
+ "groups": [
+  "remake_spring_ceiling"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_MAP": "muj_12",
+  "TTYD_STORY": "405",
+  "TTYD_JUMP_LOG": "1",
+  "TTYD_EXIT_FRAMES": 3000
+ },
+ "settings": {
+  "playable_luigi": 0,
+  "hold_spring": 1,
+  "remake_spring_ceiling": 1,
+  "remake_look": 0,
+  "remake_rooms": 0
+ },
+ "input": [
+  "press_until_control b 900",
+  "give 0x7",
+  "give 0x8",
+  "goto -3 70 24",
+  "wait 120",
+  "where",
+  "stick 0 0 100 a # held: the Spring Jump (Hold to Spring Jump), charged to the full",
+  "release",
+  "wait 30",
+  "where",
+  "wait 400",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "\\[jump\\] a Spring Jump from holding A",
+  "\\[spring ceiling\\] muj_12: the GameCube's own ceiling at y 182 comes first \\(roof \\d+\\)",
+  "\\[input\\] where: map 'muj_12', Mario at -?\\d+ 143 -?\\d+,"
+ ],
+ "log_must_not": [
+  "\\[spring ceiling\\] muj_12: (bonk at|roof at)"
+ ],
+ "timeout": 240
+}

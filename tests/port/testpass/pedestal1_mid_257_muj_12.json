@@ -1,0 +1,44 @@
+{
+ "desc": "Fast travel mid-chapter (pedestal1): at story 257 (STORY_STG5_40_TRUE_IDENTITY) the step in muj_12 (chapter 5: the true identity) waits; a trip to a room of its area, muj_00 to muj_01, stops in muj_12 first so its scene plays (or ends there when it waits for a walk), never past it",
+ "groups": [
+  "travel",
+  "travel_story",
+  "pedestal1",
+  "pedestal1_mid"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "settings": {
+  "fast_travel": 1
+ },
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_GOD": 1,
+  "TTYD_EXIT_FRAMES": 30000,
+  "TTYD_MAP": "muj_00",
+  "TTYD_STORY": "257",
+  "TTYD_AREA_RECORD": "{repo}/tests/port/testpass/travel/record_ch8.txt",
+  "TTYD_TRAVEL_TO": "muj_01",
+  "TTYD_TRAVEL_TO_AFTER": "400",
+  "TTYD_GOD_POWER": 2
+ },
+ "input": [
+  "wait 6000",
+  "press_until_control a 15000",
+  "wait 600",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "^\\[travel\\] story stop: muj_12 \\S+ first \\(.*story 257\\), then muj_01",
+  "^\\[travel\\] story stop: (over \\(story \\d+, |no scene yet in muj_12 )"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "Assertion"
+ ],
+ "timeout": 900
+}

@@ -1,0 +1,53 @@
+{
+ "desc": "Launcher, Mods > Browse > Texture packs with no other game linked: TTYD's texture packs only, no other game's listing asked for, and the game filter offers TTYD alone",
+ "env": {
+  "TTYD_NO_LAUNCHER": null,
+  "TTYD_LAUNCHER_TAB": "Mods",
+  "TTYD_LAUNCHER_STILL": 1,
+  "TTYD_LAUNCHER_SHOT_EXIT": 1,
+  "TTYD_MODS_DOWNLOADS": "{out}/user/fake_downloads",
+  "TTYD_MODS_VIEW": "browse",
+  "TTYD_MODBROWSE_API": "{out}/user/modbrowse/listing.json",
+  "TTYD_MODS_BROWSE_LIST": "textures",
+  "TTYD_LAUNCHER_SHOT": "4:texbrowse_none_linked"
+ },
+ "user_gen": [
+  {
+   "script": "tools/port/make_modbrowse_fixture.py",
+   "args": [
+    "texlisting"
+   ],
+   "dest": "modbrowse"
+  }
+ ],
+ "log_must": [
+  "^\\[modbrowse\\] listed 6 mods \\(the test's file\\)$",
+  "^\\[modbrowse\\] texture packs: showing 4 of 4 \\(game all, search \"\", sort Last updated\\): first Crisp Menus HD$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "font: no glyph for",
+  "\\[modbrowse\\] .*https://images\\.gamebanana\\.com",
+  "Another Game's Mod",
+  "A question, not a mod",
+  "listed \\d+ mods for ",
+  "texture pack (pm64|spm|ss):"
+ ],
+ "exit": "any",
+ "timeout": 90,
+ "disc": false,
+ "groups": [
+  "menus",
+  "modbrowse",
+  "texbrowse"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "ui_shots": true,
+ "new": true,
+ "expect_shots": [
+  "texbrowse_none_linked"
+ ]
+}

@@ -36,6 +36,10 @@ GROUP = "online_story"
 FOUR = ["03_sewers", "19_hooktail", "41_minors", "73_excess_express"]
 SWAP = [("02_frankly", "03_sewers"), ("10_koops", "11_castle"), ("50_twilight_town", "51_tube_mode")]
 AURORA = ["03_sewers", "13_dry_bones"]
+# (the guest's relay connection dropped mid-segment for 4 s and made again (its own faults, offline_ms: the local
+# relay link takes no relay_args), at a session frame each: a room with a house door, the boss, a partner join, the
+# train)
+RECONNECT = {"02_frankly": 1800, "19_hooktail": 4000, "57_vivian": 1500, "73_excess_express": 3000}
 LIVE = "03_sewers"
 
 
@@ -140,6 +144,14 @@ def main():
         r = story_row(seg, f"online_story_aurora_{seg}", backend="offscreen")
         r["online"]["players"][1]["env"]["TTYD_SET_playable_luigi"] = 1  # (Luigi on the guest's screen in battle)
         rows[f"online_story_aurora_{seg}"] = r
+    for seg in RECONNECT:
+        if seg in segments():
+            r = story_row(seg, f"online_story_rc_{seg}")
+            g = r["online"]["players"][1]
+            g["faults"] = f"offline_ms:{RECONNECT[seg]}-4000"
+            g["log_must"] = g.get("log_must", []) + [r"\[netfaults\] offline at frame", r"\[netfaults\] online again"]
+            r["desc"] += "; the guest's relay connection drops for 4 s mid-segment and is made again"
+            rows[f"online_story_rc_{seg}"] = r
     rows["online_story_live_smoke"] = live_row()
     old = [f for f in os.listdir(OUT) if f.startswith("online_story") and f.endswith(".json")]
     for f in old:

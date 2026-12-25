@@ -1,0 +1,76 @@
+{
+ "desc": "Playing again when the old code can't be had. The host leaves with player 2 still in the room, player 2's game ends without a word, and the host's game no longer knows the room's ticket (as after a restart), so the relay keeps the code for 11 minutes. The host presses Play again: Getting your room back... until it gives up (75 seconds here, 13 minutes for players), then That room isn't this game's to host. with Start a new room, which opens one with another code at once (the real relay's code, docs/ONLINE_RELAY.md \"Who hosts a room\")",
+ "groups": [
+  "online"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "gor_01"
+ },
+ "online": {
+  "link": "local",
+  "relay_vars": {
+   "RELAY_RESUME_KEEP_MS": 660000
+  },
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 60",
+     "coins 150",
+     "wait_peer here 60000",
+     "wait 900",
+     "online leave",
+     "wait 600",
+     "online join again",
+     "wait 27000",
+     "online join new",
+     "wait 1500"
+    ],
+    "env": {
+     "TTYD_SET_lab_succession": "1",
+     "TTYD_SET_lab_handoff": "1",
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_EXIT_FRAMES": 60000,
+     "TTYD_SYNC_TEST_AGAIN": "fresh",
+     "TTYD_SYNC_GIVE_UP": "75"
+    },
+    "log_must": [
+     "test: Play again: on",
+     "(?s)room back: shown: Getting your room back\\.\\.\\. \\| Its code can stay locked for up to 12 minutes.*fail: shown taken \\(host\\): That room isn't this game's to host\\. \\| Start a new room to get a new code\\.",
+     "net: the relay said no for 7[5-9] s",
+     "(?s)test: Start a new room: on.*net: in the relay's room \\S+ as the host"
+    ],
+    "log_must_not": [
+     "test: Start a new room: not offered"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait_peer here 60000",
+     "wait 6000"
+    ],
+    "env": {
+     "TTYD_SET_lab_succession": "1",
+     "TTYD_SET_lab_handoff": "1",
+     "TTYD_EXIT_FRAMES": 60000,
+     "TTYD_SYNC_BACKGROUND_AT": "h:0:crash",
+     "TTYD_SYNC_TEST_BUSY": "1"
+    },
+    "checked": false,
+    "exit": "any"
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false,
+   "linked": false,
+   "names": false
+  }
+ },
+ "timeout": 600
+}

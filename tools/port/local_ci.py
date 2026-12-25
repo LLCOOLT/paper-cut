@@ -194,8 +194,10 @@ def stage_build(s):
         s.run(["ninja", "-C", d, "-k", "0"], downloads=True)
 
 
-UNIT_TARGETS = ["bedecode_test", "anim_test", "loaders_test", "map_test", "dtk_test", "musyx_swap_test",
-                "rando_test", "musyx_mixer_test", "disc_sweep", "musyx_seq_sweep"]
+UNIT_TARGETS = ["bedecode_test", "share_count_test", "anim_test", "loaders_test", "map_test", "dtk_test", "musyx_swap_test",
+                "rando_test", "daily_day_test", "rando_finds_solve", "musyx_mixer_test", "disc_sweep", "musyx_seq_sweep", "story_line_test",
+                "online_direct_test", "place_names_test", "text_language_auto_test", "level_hold_test",
+                "coop_save_test"]
 
 
 def stage_unit(s):
@@ -217,14 +219,30 @@ def stage_audits(s):
     s.run([sys.executable, "tools/port/gen_playas_look.py", "--check"])  # Play as's look scenarios as generated
     s.run([sys.executable, "tools/port/gen_cosmetics_look.py", "--check"])  # the Wardrobe's, as generated
     s.run([sys.executable, "tools/port/gen_labs_off.py", "--check"])  # each Lab's OFF twin of its ON scenario
-    s.run([sys.executable, "tools/port/gen_labs_b.py", "--check"])  # group B's Labs graduation scenarios
     s.run([sys.executable, "tools/port/gen_practice_look.py", "--check"])  # Practice, Mods and the settings tours
     s.run([sys.executable, "tools/port/gen_ftmap_scenarios.py", "--check"])  # fast travel's map with the pictures
     s.run([sys.executable, "tools/port/gen_chapter_scenarios.py", "--check"])  # Chapter select's runs
     # every test row as written and the source checks, the Archipelago table's scripts among them (ap_drift.py)
     s.run([sys.executable, "tools/port/testpass.py", "lint"])
     s.run([sys.executable, "tools/port/save_words.py", "--check"])
+    s.run([sys.executable, "tools/port/online_share.py", "--check"])  # how two players' files share each saved value
+    s.run([sys.executable, "tools/port/mode_starts.py"])  # every way to start a mode asks the story first
+    s.run([sys.executable, "tools/port/goal_places.py"])  # a goal's people really stand there
     s.run([sys.executable, "tools/port/pm64_swap_check.py", "all"])
+    s.run([sys.executable, "tests/port/net_feel_check.py"])  # the online recorder and its table
+    s.run([sys.executable, "tests/port/feel_private_check.py"])  # nothing of a player in a recording
+    s.run([sys.executable, "tests/port/net_smooth_check.py"])  # how late the others are drawn online
+    s.run([sys.executable, "tests/port/net_carry_check.py"])  # both ends carry a player on alike
+    s.run([sys.executable, "tests/port/first_strike_check.py"])  # a shared battle takes every first strike the game has
+    s.run([sys.executable, "tests/port/battle_pace_check.py"])  # no shared battle races, or waits longer than the limit
+    s.run([sys.executable, "tests/port/online_delta_check.py"])  # only what changed is sent: the right message or none
+    s.run([sys.executable, "tests/port/online_line_check.py"])  # the line: order, presses, the pace
+    s.run([sys.executable, "tests/port/online_kept_check.py", "--each", "4"])  # no address leaves, first or again, without both yeses
+    s.run([sys.executable, "tests/port/online_ws_check.py"])  # a relay link given up says no more of the games' messages
+    s.run([sys.executable, "tests/port/online_turn_check.py"])  # the faster route's credential and when it is used
+    s.run([sys.executable, "tools/port/gen_mario_lead_rooms.py", "--check"])  # where a guest who plays Mario doesn't lead
+    s.run([sys.executable, "tests/port/netshape_check.py"])  # the bad lines the online rows play on
+    s.run([sys.executable, "tests/port/release_test_addresses_check.py"])
     s.run([sys.executable, "tools/port/diag_census.py"] + [build_dir(short, "headless") for _, short in VERSIONS])
 
 

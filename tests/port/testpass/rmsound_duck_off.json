@@ -1,0 +1,53 @@
+{
+ "desc": "The same three sounds and hits with the remake's limits, layers and voices off: nothing is turned down, as before",
+ "groups": [
+  "remake_sfx",
+  "audio",
+  "rmsound"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "headless",
+ "env": {
+  "TTYD_REMAKE_MUSIC_DIR": "{remakedir}",
+  "TTYD_REMAKE_SFX": "1",
+  "TTYD_REMAKE_SFX_LOG": "1",
+  "TTYD_AUDIO_WAV": "{out}/audio.wav",
+  "TTYD_GOD": "1",
+  "TTYD_MAP": "hei_00",
+  "TTYD_STORY": "405",
+  "TTYD_REMAKE_SFX_PLAY": "+15000,SFX_ITEM_FIRE_FLOWER1,+35,SFX_MARIO_DAMAGE1,+200,SFX_ITEM_ICE_WIND1,+35,SFX_MARIO_DAMAGE1,+200,SFX_ITEM_QUAKE1,+35,SFX_MARIO_DAMAGE1",
+  "TTYD_EXIT_FRAMES": 26000,
+  "TTYD_PARTY": "1",
+  "TTYD_REMAKE_SND_SEQ": "0",
+  "TTYD_REMAKE_SND_LIMITS": "0",
+  "TTYD_REMAKE_SND_TALK": "0",
+  "TTYD_REMAKE_MSG_VOICES": "0"
+ },
+ "settings": {
+  "remake_sfx_on": 1,
+  "music_volume": 0,
+  "ambience_volume": 0
+ },
+ "input": [
+  "wait 200",
+  "until still 900",
+  "wait 14400  # (a fresh user folder: the remake's sound tables, then its scripts' voices, are made from its files first)",
+  "wait 1700",
+  "end"
+ ],
+ "timeout": 1500,
+ "log_must": [
+  "^\\[remake sfx\\] test plays SFX_MARIO_DAMAGE1$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "STUCK",
+  "\\[input\\] FAIL",
+  "^\\[remake sfx\\] no sound archive",
+  "^\\[remake sfx\\] group "
+ ]
+}

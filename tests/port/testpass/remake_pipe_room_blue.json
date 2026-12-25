@@ -41,12 +41,12 @@
  ],
  "log_must": [
   "\\[map edits\\] tik_16: pipe to gor_01",
-  "\\[map edits\\] tik_16: me\\d+_1 blue",
-  "\\[map edits\\] tik_17: me\\d+_0 blue",
-  "\\[map edits\\] tik_17: me\\d+_1 blue"
+  "\\[map edits\\] tik_16: rm_pipe_3 blue",
+  "\\[map edits\\] tik_17: rm_pipe_4 blue",
+  "\\[map edits\\] tik_17: rm_pipe_7 blue"
  ],
  "log_must_not": [
-  "\\[map edits\\] tik_16: me\\d+_0 blue"
+  "\\[map edits\\] tik_16: rm_pipe_0 blue"
  ],
  "timeout": 300
 }

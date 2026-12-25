@@ -1,0 +1,116 @@
+{
+ "desc": "The Journal's badge log and Tattle Log by mouse and touch (the GameCube menus): a click and a tap on a badge's cell and on a Tattle row move the cursor there, and the page arrows turn the page",
+ "groups": [
+  "cooking",
+  "pm64_recipes"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_LOAD_SAVE": "{out}/user/start.gci",
+  "TTYD_LOAD_SAVE_SLOT": "0",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 5000
+ },
+ "settings": {
+  "skip_scenes": 1,
+  "remake_menus": 0,
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1,
+  "background_input": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "until control 3000",
+  "wait 120",
+  "press start",
+  "wait 60",
+  "press right",
+  "wait 20",
+  "press right",
+  "wait 20",
+  "press right",
+  "wait 20",
+  "press right",
+  "wait 20",
+  "press a",
+  "wait 40",
+  "dev click lrow:3",
+  "wait 20",
+  "dev click lrow:3",
+  "wait 60",
+  "shot badges",
+  "dev click 0.511 0.423",
+  "wait 30",
+  "shot badges_click",
+  "tap 0.705 0.306",
+  "wait 30",
+  "shot badges_tap",
+  "dev click 0.811 0.746",
+  "wait 40",
+  "shot badges_page2",
+  "tap 0.811 0.254",
+  "wait 40",
+  "press b",
+  "wait 40",
+  "dev click lrow:2",
+  "wait 20",
+  "dev click lrow:2",
+  "wait 60",
+  "shot tattle",
+  "dev click 0.387 0.481",
+  "wait 30",
+  "shot tattle_click",
+  "tap 0.639 0.381",
+  "wait 30",
+  "shot tattle_tap",
+  "dev click 0.814 0.767",
+  "wait 40",
+  "shot tattle_page2",
+  "tap 0.814 0.231",
+  "wait 40",
+  "shot tattle_page1",
+  "end"
+ ],
+ "expect_shots": [
+  "badges",
+  "badges_click",
+  "badges_tap",
+  "badges_page2",
+  "tattle",
+  "tattle_click",
+  "tattle_tap",
+  "tattle_page2",
+  "tattle_page1"
+ ],
+ "log_must": [
+  "^\\[journal\\] pointer: cell 9$",
+  "^\\[journal\\] pointer: cell 5$",
+  "^\\[journal\\] pointer: page down$",
+  "^\\[journal\\] pointer: tattle row 4$",
+  "^\\[journal\\] pointer: tattle row 10$",
+  "^\\[journal\\] pointer: page up$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\bassert",
+  "\\[input\\] (FAIL|STUCK)",
+  "\\[flows\\] (FAIL|STUCK)"
+ ],
+ "timeout": 300,
+ "user_gen": [
+  {
+   "script": "tools/port/mp_card.py",
+   "dest": "start.gci",
+   "args": [
+    "tests/port/full_run/checkpoints/{version}/07_kroop.sav",
+    "--region",
+    "{version}",
+    "--card"
+   ]
+  }
+ ]
+}

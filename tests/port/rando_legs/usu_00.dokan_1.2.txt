@@ -1,0 +1,9 @@
+# from the story chain's 59e_bowser_sea (tools/port/rando_legs.py)
+#at -90 0 -50
+walk_to -252 84 1200
+stick 0 -100 12 a
+stick 0 0 4
+wait 15
+walk_to -252 128 60
+hold down 40
+press_until_map a tik_08 900

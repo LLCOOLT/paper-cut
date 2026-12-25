@@ -1,0 +1,47 @@
+{
+ "desc": "0.7.1 battle frame cost (Discord #support: keep game speed in a battle on a slow GPU ($TTYD_TEST_RENDER_DELAY_MS 20: every frame shown 20 ms longer) at 144 Hz; the battle's game frames keep 60 a second of real time ([pacing] game ... over 10 s), only fewer are shown",
+ "groups": [
+  "battleperf"
+ ],
+ "versions": [
+  "us"
+ ],
+ "env": {
+  "TTYD_FAST": null,
+  "TTYD_FPS_LOG": 1,
+  "TTYD_WATCHDOG": 120,
+  "TTYD_GFX_STATS": 60,
+  "TTYD_REMAKE_PERF": 1,
+  "TTYD_LABS": null,
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_GOD": 1,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_MAP": "gon_04",
+  "TTYD_PARTY": "1,2",
+  "TTYD_TEST_RENDER_DELAY_MS": 20
+ },
+ "input": [
+  "wait 60",
+  "battle 20",
+  "wait_seq 4 1500",
+  "where",
+  "wait 1200",
+  "where",
+  "shot battle",
+  "end"
+ ],
+ "timeout": 240,
+ "new": true,
+ "log_must": [
+  "^\\[pacing\\] test: 20 ms more for every frame shown$",
+  "^\\[pacing\\] caught up \\d+ frames",
+  "^\\[pacing\\] game (59|60)\\.\\d frames/s over 10 s, ",
+  "^\\[input\\] (frame \\d+: )?end\\b"
+ ],
+ "settings": {
+  "framerate": "144"
+ },
+ "log_must_not": [
+  "^\\[pacing\\] game ([0-4]\\d|5[0-7])\\.\\d frames/s over 10 s, "
+ ]
+}

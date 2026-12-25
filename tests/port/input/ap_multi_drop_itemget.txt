@@ -1,0 +1,28 @@
+# Archipelago: the link dropped mid-item-get (tests/port/testpass/ap_multi_drop_itemget.json): Checker's three
+# finds come in during a pause (no frames: nothing given yet); then a few frames give the first ones and the
+# relay cuts the link (on the second give's line) while the game sleeps
+wait 120
+press_until_control a 3000
+wait 600       # the slot's starting items given
+pause 6000
+wait 60                       # two of Checker's three given (one each 42 frames)
+pause 3000                    # the cut (on the second one's notice), no frames meanwhile
+flag 6099                     # offline: the Old Letter's place found
+wait 300
+pause 4000
+wait 300
+pause 4000
+wait 300
+pause 4000
+wait 300
+pause 4000
+wait 300
+pause 4000
+wait 300
+pause 4000
+wait 2400
+pause 2000
+wait 1200
+where have 1                  # (the count's cue: ap_multi_check.py)
+pause 5000
+end

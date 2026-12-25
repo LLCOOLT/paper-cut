@@ -1,0 +1,48 @@
+{
+ "desc": "Keelhaul Key's camp (muj_01, story 250, remake_keelhaul on): the camp's spring stands west of the inn tent, not in front of its door (it sat at x 320, on the doorstep; now 240); a shot of the tent",
+ "groups": [
+  "world",
+  "maps_remake",
+  "keelhaul"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_MAP": "muj_01",
+  "TTYD_STORY": "250",
+  "TTYD_GSW": "2030:1",
+  "TTYD_PARTY": "1,2,3,4,5,6,7",
+  "TTYD_EXIT_FRAMES": 3000
+ },
+ "settings": {
+  "remake_keelhaul": 1
+ },
+ "input": [
+  "until still 900",
+  "wait 60",
+  "where start",
+  "shot room",
+  "walk_to 230 40 1000",
+  "wait 30",
+  "where east",
+  "shot east",
+  "end"
+ ],
+ "expect_shots": [
+  "room",
+  "east"
+ ],
+ "log_must": [
+  "\\[mapedits\\] spring .* at 240 0 -20"
+ ],
+ "log_must_not": [
+  "at 320 0 -20",
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 240
+}

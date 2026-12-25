@@ -17,7 +17,8 @@
   "TTYD_STAGE_FORCE": "0x381",
   "TTYD_SYNC_BATTLE_LOG": 1,
   "TTYD_FOE_HP": 3,
-  "TTYD_LABS": "all"
+  "TTYD_LABS": "all",
+  "TTYD_SET_lab_online_own": "1"
  },
  "online": {
   "players": [

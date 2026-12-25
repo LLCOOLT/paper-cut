@@ -1,0 +1,62 @@
+{
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "timeout": 600,
+ "desc": "Open world with needed items on the shops' shelves (More finds: shops): after chapter 4, Zess T.'s lens delivered, Rogueport's shop offers a Super Luigi book on its first shelf. The seed's own things stay on the other five; the one key the sixth holds is bought and counts as that place's, then the shelf has its stock",
+ "groups": [
+  "rando",
+  "randofull"
+ ],
+ "env": {
+  "TTYD_STORY": "227",
+  "TTYD_OPEN_SEED": "FINDS111",
+  "TTYD_OPEN_POOLS": "10",
+  "TTYD_OPEN_GOAL": "5",
+  "TTYD_OPEN_RULES": "0,0,25,0,16,216",
+  "TTYD_OPEN_TRACKS": "1:63,2:119,3:172,4:219",
+  "TTYD_OPEN_FLAGS": "1188",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_SHOP_LOG": "1",
+  "TTYD_MAP": "gor_01",
+  "TTYD_PARTY": "1",
+  "TTYD_EXIT_FRAMES": 12000,
+  "TTYD_AUTO_CHOICE": "gor_shop1_31:1"
+ },
+ "input": [
+  "wait 300",
+  "press_until_control a 3000",
+  "coins 500",
+  "walk_to -200 80 900",
+  "walk_to -114 -30 600",
+  "walk_to A_ie_02_f1_doa01 stop 600",
+  "hold up 8",
+  "press a",
+  "wait 30",
+  "press_until_control a 900",
+  "walk_to A_item_06 stop 400",
+  "hold up 6",
+  "press a",
+  "press_until_control a 1500",
+  "hold up 6",
+  "press a",
+  "press_until_control a 1500",
+  "where have 5 149",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "\\[shop\\] beside the book: 5 shelves as the file has them",
+  "\\[shop\\] gor_01 shelf 0: item 55,",
+  "\\[shop\\] gor_01 shelf 3: item 150,",
+  "\\[shop\\] gor_01 shelf 5: item 5,",
+  "\\[shop\\] the seed's item 5 bought: GSWF 6205",
+  "\\[input\\] end"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ]
+}

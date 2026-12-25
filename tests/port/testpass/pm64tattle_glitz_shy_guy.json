@@ -1,0 +1,47 @@
+{
+ "desc": "Tattle Log, Paper Mario 64 page (Discord #support 12-18, 'tattle don't work': Shy Guy never recorded): the endless Glitz Pit with Paper Mario 64 enemies on, every fight ($TTYD_MODE_TEST=pit on a finished file, round 1, $TTYD_MODE_PIT_TEAM=1: the Goomba Bros., the Glitz Pit's Goombas: Shy Guys); the team's Shy Guy fights as its Paper Mario cousin and the Tattle Log marks it met (pm64_tattles.txt, the log line); the auto-battler with god mode plays on",
+ "groups": [
+  "pm64",
+  "pm64tattle"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "settings": {
+  "pm64_enemies": 1,
+  "pm64_enemies_mix": 3
+ },
+ "env": {
+  "TTYD_PM64_ROM": "{pm64rom}",
+  "TTYD_PM64_LOG": 1,
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_MODE_TEST": "pit",
+  "TTYD_MODE_STEP": "1",
+  "TTYD_MODE_PIT_TEAM": "1",
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_GOD": 1,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_EXIT_FRAMES": 3000
+ },
+ "input": [
+  "wait 2400",
+  "shot glitz",
+  "end"
+ ],
+ "expect_shots": [
+  "glitz"
+ ],
+ "log_must": [
+  "\\[modes\\] endless pit started",
+  "\\[pm64\\] modes: glitz pit fight \\(depth \\d\\) picked, [1-9]\\d* cousins armed",
+  "\\[pm64\\] enemies: Shy Guy for kind \\d+, depth \\d",
+  "\\[pm64\\] tattle log: Shy Guy met \\(No\\. \\d+\\)"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\bassert"
+ ],
+ "timeout": 240
+}

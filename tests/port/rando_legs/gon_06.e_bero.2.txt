@@ -1,0 +1,4 @@
+# from the story chain's 15_black_key (tools/port/rando_legs.py)
+#at 99 0 -80
+walk_to 200 -90 100
+walk_to e_bero 600

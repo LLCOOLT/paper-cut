@@ -1,0 +1,16 @@
+# from the story chain's 59_letter_p (tools/port/rando_legs.py)
+#at 130 0 0
+#party 6
+party 6
+stick 127 0 200
+press x
+wait 300
+press x
+wait 60
+walk_to 300 0 300
+walk_to 500 -100 600
+walk_to 514 -135 200
+stick 0 127 3
+wait 10
+press a
+press_until_map a jin_11 600

@@ -1,0 +1,3 @@
+# from the story chain's 49_grubbas_plans (tools/port/rando_legs.py)
+#at 138 80 -103
+walk_to e_bero 900

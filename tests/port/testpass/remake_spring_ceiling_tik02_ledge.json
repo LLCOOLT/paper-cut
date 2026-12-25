@@ -1,0 +1,95 @@
+{
+ "desc": "Remake rules > Spring Jump ceilings on, the remake linked (its roofs read on the device): tik_02's ledge by the way in: the linked room's own roof is in reach from there, not ours, and still out of reach from the floor.",
+ "groups": [
+  "remake_spring_ceiling"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_MAP": "tik_02",
+  "TTYD_STORY": "405",
+  "TTYD_JUMP_LOG": "1",
+  "TTYD_EXIT_FRAMES": 4300,
+  "TTYD_REMAKE_ROOT": "{remakedir}"
+ },
+ "settings": {
+  "playable_luigi": 0,
+  "hold_spring": 1,
+  "remake_spring_ceiling": 1,
+  "remake_look": 0,
+  "remake_rooms": 0
+ },
+ "input": [
+  "press_until_control b 900",
+  "give 0x7",
+  "give 0x8",
+  "goto -560 125 -80",
+  "until still 300",
+  "wait 30",
+  "where",
+  "shot 01_floor",
+  "stick 0 0 100 a",
+  "release",
+  "wait 12",
+  "shot 01_rise",
+  "wait 18",
+  "where",
+  "wait 12",
+  "shot 01_peak",
+  "wait 60",
+  "until still 600",
+  "where",
+  "shot 01_down",
+  "goto -500 8 40",
+  "until still 300",
+  "wait 30",
+  "where",
+  "shot 02_floor",
+  "stick 0 0 100 a",
+  "release",
+  "wait 12",
+  "shot 02_rise",
+  "wait 18",
+  "where",
+  "wait 12",
+  "shot 02_peak",
+  "wait 60",
+  "until still 600",
+  "where",
+  "shot 02_down",
+  "end"
+ ],
+ "expect_shots": [
+  "01_floor",
+  "01_rise",
+  "01_peak",
+  "01_down",
+  "02_floor",
+  "02_rise",
+  "02_peak",
+  "02_down"
+ ],
+ "log_must": [
+  "\\[jump\\] a Spring Jump from holding A",
+  "\\[spring ceiling\\] tik_02: bonk at y \\d+ \\(roof \\d+\\)",
+  "\\[spring ceiling\\] tik_02: the bump at y \\d+, the camera follows",
+  "\\[input\\] where: map 'tik_02', Mario at -5\\d\\d 12\\d -\\d+,.*motion 0,",
+  "\\[spring ceiling\\] tik_02: roof at y \\d+ over the floor at -?\\d+: out of reach",
+  "\\[spring ceiling\\] tik_02: roof at y \\d+ over the floor at 12\\d: in reach"
+ ],
+ "log_must_not": [
+  "\\[spring ceiling\\] .*comes first",
+  "our own roof"
+ ],
+ "timeout": 420,
+ "log_count": [
+  {
+   "rx": "^\\[spring ceiling\\] tik_02: bonk",
+   "min": 1,
+   "max": 1
+  }
+ ]
+}

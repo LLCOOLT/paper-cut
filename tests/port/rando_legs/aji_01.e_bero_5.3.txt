@@ -1,0 +1,9 @@
+# from the story chain's 85_magnus (tools/port/rando_legs.py)
+#at 939 0 0
+walk_to 602 -30 3000
+stick 0 127 6
+wait 10
+press a
+wait 30
+press_until_control cdown 3000
+walk_to e_bero_5 3000

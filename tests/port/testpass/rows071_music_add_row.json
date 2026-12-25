@@ -1,0 +1,71 @@
+{
+ "groups": [
+  "rows071"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "desc": "0.7.1 row 10: the Start menu's Audio > Music folder form's 'Add music files...' row with TTYD_MUSIC_PICK answering as the picker (a tiny generated WAV in picksrc/): A copies it into the music folder, the folder is scanned again (1 file found, the form's line says so) and the copy is on disk. Android's content-URI path needs a device.",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": 405,
+  "TTYD_PAUSE_ROW": "Audio/Music folder",
+  "TTYD_EXIT_FRAMES": 2400,
+  "TTYD_MUSIC_PICK": "{out}/user/picksrc/picked_track.wav"
+ },
+ "settings": {
+  "background_input": 1
+ },
+ "timeout": 300,
+ "input": [
+  "press_until_control b 600",
+  "wait 60",
+  "press start",
+  "wait 45",
+  "press_until_tab right settings 600",
+  "wait 30",
+  "press a",
+  "wait 40",
+  "shot form",
+  "press a",
+  "wait 40",
+  "shot form_open",
+  "press down",
+  "wait 20",
+  "shot add_row",
+  "press a",
+  "wait 40",
+  "shot after_add",
+  "wait 30",
+  "end"
+ ],
+ "expect_shots": [
+  "form",
+  "form_open",
+  "add_row",
+  "after_add"
+ ],
+ "log_must": [
+  "^\\[pause\\] row 'Audio/Music folder': the cursor on it",
+  "^\\[input\\] end$",
+  "^\\[music\\] picker \\(TTYD_MUSIC_PICK\\): ",
+  "^\\[music\\] added 1 music files, 0 failed; 1 found in "
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\[flows\\] FAIL",
+  "\\[pause\\] row '.*': not found"
+ ],
+ "user_gen": [
+  {
+   "script": "tools/port/make_loop_test_wav.py",
+   "args": [],
+   "dest": "picksrc/picked_track.wav"
+  }
+ ],
+ "file_must": {
+  "user/music/picked_track.wav": []
+ }
+}

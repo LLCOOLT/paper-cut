@@ -1,0 +1,65 @@
+{
+ "desc": "A listed room with All rooms chosen by both players themselves: direct",
+ "groups": [
+  "online"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_EXIT_FRAMES": 1500,
+  "TTYD_SYNC_STUN": "none",
+  "TTYD_SYNC_DIRECT": "auto"
+ },
+ "online": {
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 1400"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_SYNC_LIST": "Tester",
+     "TTYD_SYNC_DIRECT": "auto"
+    },
+    "log_must": [
+     "direct connection to player 2 up"
+    ],
+    "log_must_not": [
+     "WIRE:"
+    ],
+    "settings": {
+     "online_direct": 1
+    }
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait 1400"
+    ],
+    "env": {
+     "TTYD_SYNC_JOIN_ROOM": "listed",
+     "TTYD_SYNC_DIRECT": "auto"
+    },
+    "log_must": [
+     "direct connection to player 1 up"
+    ],
+    "log_must_not": [
+     "WIRE:"
+    ],
+    "settings": {
+     "online_direct": 1
+    }
+   }
+  ],
+  "link": "relay",
+  "pace": 60,
+  "check": {
+   "progress": false
+  }
+ },
+ "timeout": 300
+}

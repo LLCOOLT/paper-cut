@@ -1,0 +1,57 @@
+{
+ "desc": "upgrade: this release on that folder: file 1 loads; the setup still reads Classic+, the Champion's pass (new, on by default, off in Classic+) is off, and Faster text outside battle is back to the game's speed, once (#136); Remake place names is on, no remake linked",
+ "groups": [
+  "upgrade",
+  "upgrade070"
+ ],
+ "versions": [
+  "us"
+ ],
+ "user_from": "upgrade070_classic",
+ "settings": {
+  "spm_pixl_join": 1
+ },
+ "env": {
+  "TTYD_LABS": null,
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 14000,
+  "TTYD_SETUP_BASELINE": null,
+  "TTYD_SETTINGS_SAVE_AT_END": "1",
+  "TTYD_PRESETS_TEST": "show",
+  "TTYD_SETTINGS_DUMP": "{out}/settings_dump.txt"
+ },
+ "input": [
+  "press_until_seq a 1 4800",
+  "press_until_seq start 6 1200",
+  "wait 600",
+  "shot l1_files",
+  "press a",
+  "wait 300",
+  "shot l1_list",
+  "press_until_map a aaa_00 3000",
+  "wait 600",
+  "shot l2_loaded",
+  "where",
+  "save",
+  "wait 200",
+  "end"
+ ],
+ "expect_shots": [
+  "l1_files",
+  "l2_loaded"
+ ],
+ "log_must": [
+  "^\\[input\\] where: map 'aaa_00', Mario at",
+  "^\\[setup\\] 0\\.7\\.0's Classic\\+: Faster text outside battle off",
+  "^\\[setup\\] 0\\.7\\.0's Classic\\+, Original: new settings as it has them: glitz_champ_pass=0$",
+  "^\\[setup\\] shown: Classic\\+, Original \\(0 differ"
+ ],
+ "file_must": {
+  "settings_dump.txt": [
+   "^\\w+\\tfast_field_text\\t0\\t",
+   "^\\w+\\tglitz_champ_pass\\t0\\t",
+   "^\\w+\\tremake_place_names\\t1\\t"
+  ]
+ },
+ "timeout": 500
+}

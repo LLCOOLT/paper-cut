@@ -1,0 +1,106 @@
+{
+ "desc": "Remake look, Play as Luigi with a PM64 partner: his L reads right paper-thin and as a tube, facing right and left; then a battle: the partner, put first, goes grey once his turn is over (a GameCube-made model), and Luigi after his own",
+ "groups": [
+  "rmblook"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "7,1,2,3,4,5,6",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_WINDOW_SIZE": "1280x720",
+  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_REMAKE_MODEL_LOG": "1",
+  "TTYD_REMAKE_UNITLOOK_LOG": "1",
+  "TTYD_MAP": "hei_00",
+  "TTYD_PM64_ROM": "{pm64rom}",
+  "TTYD_WHEEL_TEST": "9,60",
+  "TTYD_REMAKE_TURN_LOG": "1"
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "widescreen": 1,
+  "remake_look": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1,
+  "pm64_partners": 1,
+  "pm64_met_all": 1,
+  "pm64_join": 0,
+  "playable_luigi": 1
+ },
+ "input": [
+  "press_until_control b 900",
+  "give 0x2",
+  "give 0x3",
+  "give 0xA",
+  "goto -100 27 50",
+  "wait 60",
+  "dev hold key r 300",
+  "dev wait 280",
+  "dev state tube",
+  "dev wait 60",
+  "stick 100 0 40",
+  "shot tube_right",
+  "stick -100 0 40",
+  "shot tube_left",
+  "press r",
+  "wait 90",
+  "press_until_control b 1500",
+  "wait 60",
+  "battle 4",
+  "until battle menu mario 3000",
+  "foe_hp 99",
+  "wait 30",
+  "shot before",
+  "press_until_holds a battle menu partner 1500",
+  "wait 30",
+  "shot luigi_grey",
+  "wait 10",
+  "press_until_holds a battle menu mario 5000 # the next round",
+  "press y # the partner first",
+  "until battle menu partner 600",
+  "wait 30",
+  "press_until_holds a battle menu mario 1500",
+  "wait 30",
+  "shot partner_grey",
+  "wait 10",
+  "end"
+ ],
+ "expect_shots": [
+  "tube_right",
+  "tube_left",
+  "before",
+  "luigi_grey",
+  "partner_grey"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[flows\\] state tube: .*Mario's motion 22$",
+  "^\\[paperside\\] pose \\d+ shows its picture as taken",
+  "^\\[paperside\\] pose \\d+ shows its picture mirrored",
+  "^\\[unitlook\\] unit \\d+ kind \\d+ \\S+:.* grey",
+  "^\\[unitlook\\] fighter \\d+ kind 22[4-9]: grey",
+  "^\\[unitlook\\] a GameCube-made fighter's (picture|palette|colours) in grey"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 900,
+ "clip": {
+  "from": "@tube_right",
+  "to": "@luigi_grey",
+  "step": 4,
+  "feature": "Luigi in the remake look",
+  "shows": "his L on the paper forms; the partner and then Luigi grey after their turns"
+ }
+}

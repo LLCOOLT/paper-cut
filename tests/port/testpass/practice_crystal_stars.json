@@ -1,0 +1,69 @@
+{
+ "desc": "Practice > Stats' Crystal Stars (Discord suggestion, 0.7.1) on a new file in Petal Meadows: set to 3, 7, 2 and 0 through the page's own call, each with its stars' key items, Specials (Sweet Treat with any star) and max Star Power 100 a Special; a star's key item removed in Items (its Special and Star Power go with it) and another given (its Special comes with it, never a second copy); 9 asked: 7; Star Power clamped to a lower max; then in a battle (the Goombas) set to 5 at the first command: the battle's Special list reads the pouch's; stills of the field and the battle",
+ "groups": [
+  "practice",
+  "release"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_MAP": "hei_00",
+  "TTYD_EXIT_FRAMES": 12000,
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "1"
+ },
+ "input": [
+  "wait 200",
+  "practice stat stars 3",
+  "practice stat stars 7",
+  "practice stat stars 2",
+  "practice remove 0x72",
+  "practice give 0x77",
+  "practice give 0x77",
+  "practice stat stars 0",
+  "practice stat stars 9",
+  "practice stat sp 800",
+  "practice stat stars 1",
+  "practice show",
+  "wait 30",
+  "shot field",
+  "battle 4",
+  "wait_seq 4 1200",
+  "wait 150",
+  "practice stat stars 5",
+  "wait 30",
+  "shot battle",
+  "wait_seq 2 9000",
+  "wait 30",
+  "end"
+ ],
+ "expect_shots": [
+  "field",
+  "battle"
+ ],
+ "log_must": [
+  "^\\[practice\\] crystal stars 3: star powers 0x0F, max SP 400, SP \\d+, star key items 3$",
+  "^\\[input\\] practice stat stars: now 3$",
+  "^\\[practice\\] crystal stars 7: star powers 0xFF, max SP 800, SP \\d+, star key items 7$",
+  "^\\[practice\\] crystal stars 2: star powers 0x07, max SP 300, SP \\d+, star key items 2$",
+  "^\\[practice\\] key item 0x72 removed: jump \\d, hammer \\d, star powers 0x05, max SP 200$",
+  "^\\[practice\\] crystal star given: star powers 0x45, max SP 300, SP \\d+, star key items 2$",
+  "crystal star given: star powers 0x45[^\\n]*\\n(?:[^\\n]*\\n)*?\\[practice\\] crystal star given: star powers 0x45, max SP 300, SP \\d+, star key items 2$",
+  "^\\[practice\\] crystal stars 0: star powers 0x01, max SP 100, SP \\d+, star key items 0$",
+  "^\\[practice\\] crystal stars 7: star powers 0xFF, max SP 800, SP \\d+, star key items 7$[\\s\\S]*^\\[input\\] practice stat sp: now 800$",
+  "^\\[practice\\] crystal stars 1: star powers 0x03, max SP 200, SP 200, star key items 1$",
+  "^\\[practice\\] crystal stars 5: star powers 0x3F, max SP 600, SP \\d+, star key items 5$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "STUCK",
+  "\\[input\\] FAIL",
+  "\\[input\\] practice .*: refused"
+ ],
+ "timeout": 360
+}

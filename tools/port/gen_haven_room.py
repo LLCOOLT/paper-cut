@@ -513,8 +513,10 @@ def build():
     for s, name in ((-1, "w"), (1, "e")):
         bero = Joint(name + "_bero", attr=4)
         x = s * BERO_X
-        zc0, zc1 = WALK_Z0 + 20, WALK_Z1 - 20
-        quad(bero.part(hm), (x, 0.0, zc0), (x, 0.0, zc1), (x, 70.0, zc1), (x, 70.0, zc0), (-float(s), 0.0, 0.0),
+        # (the whole way across, wall to wall: 20 short of each, Mario along the front edge, 10 from its wall, walked
+        # past the exit into the box; as high as the box)
+        zc0, zc1 = WALK_Z0, WALK_Z1
+        quad(bero.part(hm), (x, 0.0, zc0), (x, 0.0, zc1), (x, 120.0, zc1), (x, 120.0, zc0), (-float(s), 0.0, 0.0),
              [(0, 0)] * 4, flat((0, 0, 0, 255)))
         hit.children.append(bero)
         box = Joint(name + "_yuka")

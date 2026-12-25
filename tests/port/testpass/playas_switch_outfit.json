@@ -1,0 +1,344 @@
+{
+ "desc": "Play as changed in the field from the settings, with no press of the D-pad or Start: from Luigi on, every switch between Mario, Luigi, Peach and Bowser, each in its own Wardrobe colour (cap purple, Luigi's pink, the dress and the shell blue). Mario is himself again after Luigi: he stayed in Luigi's green (the L Emblem's outfit) until the D-pad, Start or a scene",
+ "groups": [
+  "play_as",
+  "cosmetics"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "tik_01",
+  "TTYD_STORY": "405",
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_EXIT_FRAMES": 6000
+ },
+ "settings": {
+  "playable_luigi": 1,
+  "achievements": 0,
+  "cosmetic_cap": 4,
+  "cosmetic_luigi_cap": 9,
+  "cosmetic_peach_dress": 6,
+  "cosmetic_bowser_shell": 6
+ },
+ "input": [
+  "press_until_control b 900",
+  "wait 60",
+  "stick -127 0 30",
+  "wait 40",
+  "stick 60 0 3",
+  "wait 60",
+  "wait 60",
+  "shot 00_luigi",
+  "setting playable_luigi 0",
+  "wait 60",
+  "shot 01_mario",
+  "setting playable_luigi 2",
+  "wait 60",
+  "shot 02_peach",
+  "setting playable_luigi 0",
+  "wait 60",
+  "shot 03_mario",
+  "setting playable_luigi 3",
+  "wait 60",
+  "shot 04_bowser",
+  "setting playable_luigi 1",
+  "wait 60",
+  "shot 05_luigi",
+  "setting playable_luigi 2",
+  "wait 60",
+  "shot 06_peach",
+  "setting playable_luigi 1",
+  "wait 60",
+  "shot 07_luigi",
+  "setting playable_luigi 3",
+  "wait 60",
+  "shot 08_bowser",
+  "setting playable_luigi 2",
+  "wait 60",
+  "shot 09_peach",
+  "setting playable_luigi 3",
+  "wait 60",
+  "shot 10_bowser",
+  "setting playable_luigi 0",
+  "wait 60",
+  "shot 11_mario",
+  "setting playable_luigi 1",
+  "wait 60",
+  "shot 12_luigi",
+  "wait 5",
+  "end"
+ ],
+ "timeout": 600,
+ "expect_shots": [
+  "00_luigi",
+  "01_mario",
+  "02_peach",
+  "03_mario",
+  "04_bowser",
+  "05_luigi",
+  "06_peach",
+  "07_luigi",
+  "08_bowser",
+  "09_peach",
+  "10_bowser",
+  "11_mario",
+  "12_luigi"
+ ],
+ "log_must": [
+  "^\\[input\\] end$"
+ ],
+ "hue_check": {
+  "00_luigi": [
+   {
+    "what": "Luigi's cap pink",
+    "box": [
+     0.4688,
+     0.4688,
+     0.6875,
+     0.7604
+    ],
+    "hue": [
+     310,
+     345
+    ],
+    "min": 0.017
+   }
+  ],
+  "01_mario": [
+   {
+    "what": "Mario's cap purple",
+    "box": [
+     0.4688,
+     0.4688,
+     0.6875,
+     0.7604
+    ],
+    "hue": [
+     262,
+     300
+    ],
+    "min": 0.013
+   },
+   {
+    "what": "Mario not in Luigi's green",
+    "box": [
+     0.4688,
+     0.4688,
+     0.6875,
+     0.7604
+    ],
+    "hue": [
+     95,
+     150
+    ],
+    "max": 0.004
+   }
+  ],
+  "02_peach": [
+   {
+    "what": "Peach's dress blue",
+    "box": [
+     0.4688,
+     0.4688,
+     0.6875,
+     0.7604
+    ],
+    "hue": [
+     215,
+     245
+    ],
+    "min": 0.055
+   }
+  ],
+  "03_mario": [
+   {
+    "what": "Mario's cap purple",
+    "box": [
+     0.4688,
+     0.4688,
+     0.6875,
+     0.7604
+    ],
+    "hue": [
+     262,
+     300
+    ],
+    "min": 0.013
+   },
+   {
+    "what": "Mario not in Luigi's green",
+    "box": [
+     0.4688,
+     0.4688,
+     0.6875,
+     0.7604
+    ],
+    "hue": [
+     95,
+     150
+    ],
+    "max": 0.004
+   }
+  ],
+  "04_bowser": [
+   {
+    "what": "Bowser's shell blue",
+    "box": [
+     0.4688,
+     0.4688,
+     0.6875,
+     0.7604
+    ],
+    "hue": [
+     215,
+     245
+    ],
+    "min": 0.024
+   }
+  ],
+  "05_luigi": [
+   {
+    "what": "Luigi's cap pink",
+    "box": [
+     0.4688,
+     0.4688,
+     0.6875,
+     0.7604
+    ],
+    "hue": [
+     310,
+     345
+    ],
+    "min": 0.017
+   }
+  ],
+  "06_peach": [
+   {
+    "what": "Peach's dress blue",
+    "box": [
+     0.4688,
+     0.4688,
+     0.6875,
+     0.7604
+    ],
+    "hue": [
+     215,
+     245
+    ],
+    "min": 0.055
+   }
+  ],
+  "07_luigi": [
+   {
+    "what": "Luigi's cap pink",
+    "box": [
+     0.4688,
+     0.4688,
+     0.6875,
+     0.7604
+    ],
+    "hue": [
+     310,
+     345
+    ],
+    "min": 0.017
+   }
+  ],
+  "08_bowser": [
+   {
+    "what": "Bowser's shell blue",
+    "box": [
+     0.4688,
+     0.4688,
+     0.6875,
+     0.7604
+    ],
+    "hue": [
+     215,
+     245
+    ],
+    "min": 0.024
+   }
+  ],
+  "09_peach": [
+   {
+    "what": "Peach's dress blue",
+    "box": [
+     0.4688,
+     0.4688,
+     0.6875,
+     0.7604
+    ],
+    "hue": [
+     215,
+     245
+    ],
+    "min": 0.055
+   }
+  ],
+  "10_bowser": [
+   {
+    "what": "Bowser's shell blue",
+    "box": [
+     0.4688,
+     0.4688,
+     0.6875,
+     0.7604
+    ],
+    "hue": [
+     215,
+     245
+    ],
+    "min": 0.024
+   }
+  ],
+  "11_mario": [
+   {
+    "what": "Mario's cap purple",
+    "box": [
+     0.4688,
+     0.4688,
+     0.6875,
+     0.7604
+    ],
+    "hue": [
+     262,
+     300
+    ],
+    "min": 0.013
+   },
+   {
+    "what": "Mario not in Luigi's green",
+    "box": [
+     0.4688,
+     0.4688,
+     0.6875,
+     0.7604
+    ],
+    "hue": [
+     95,
+     150
+    ],
+    "max": 0.004
+   }
+  ],
+  "12_luigi": [
+   {
+    "what": "Luigi's cap pink",
+    "box": [
+     0.4688,
+     0.4688,
+     0.6875,
+     0.7604
+    ],
+    "hue": [
+     310,
+     345
+    ],
+    "min": 0.017
+   }
+  ]
+ }
+}

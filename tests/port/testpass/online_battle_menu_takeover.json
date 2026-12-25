@@ -1,5 +1,5 @@
 {
- "desc": "2 games together, hei_02_02's Paragoomba and Koopa: player 2 never chooses for the partner, so after 20 s player 1 takes the turn over and plays it; player 2's open command menu closes then (never left drawn over the rest of the battle and the Star Points screen: walk_battle_4p_online's \"Attack\"), and the battle ends on both",
+ "desc": "2 games together, hei_02_02's Paragoomba and Koopa: player 2's menu is open and never touched, a player who walked away (3 minutes; 20 s here, TTYD_SYNC_IDLE), so player 1 takes the turn over and plays it; player 2's open command menu closes then (never left drawn over the rest of the battle and the Star Points screen: walk_battle_4p_online's \"Attack\"), and the battle ends on both. A player who is only slow keeps the turn: online_slow_player_keeps_turn",
  "groups": [
   "online"
  ],
@@ -263,7 +263,8 @@
      "shot 50_after"
     ],
     "env": {
-     "TTYD_SYNC_PICK": 1
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_SYNC_IDLE": 20
     },
     "log_must": [
      "says nothing: their units are this player.s"

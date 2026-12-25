@@ -1,0 +1,3 @@
+heard=ffffffff,ffffffff,ffffffff,ffffffff,ffffffff,ffffffff,ffffffff,ffffffff,ffffffff
+seen=00000000,00000000
+stock=0

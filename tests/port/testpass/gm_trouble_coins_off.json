@@ -36,6 +36,9 @@
   "rules_flee_coins": 1,
   "shop_plus": 1,
   "coin_hints": 1,
+  "rules_hints_once": 1,
+  "rules_glitz_pay": 1,
+  "rules_merlee_99": 1,
   "save_file_details": 0
  },
  "input": [

@@ -1,0 +1,51 @@
+{
+ "desc": "Kersti (the linked Sticker Star's, beside Mario: Lab ss_kersti) falls asleep with Mario once he naps deeply (tik_01, idle 60 s): her own sleep clip made from her model's animations, the game's Z's",
+ "groups": [
+  "sleepanim",
+  "sleepanim_kersti"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_SS_SOURCE": "{ssgame}",
+  "TTYD_LABS": "ss_link,ss_kersti",
+  "TTYD_PARTY": "7,1,2,3,4,5,6",
+  "TTYD_STORY": 405,
+  "TTYD_MAP": "tik_01",
+  "TTYD_EXIT_FRAMES": 9000
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "ac_attack_assist": 2,
+  "pm64_partners": 0
+ },
+ "input": [
+  "wait 160",
+  "until still 600",
+  "hold left 30",
+  "wait 4000",
+  "shot field_asleep_0",
+  "wait 45",
+  "shot field_asleep_45",
+  "wait 45",
+  "shot field_asleep_90",
+  "end"
+ ],
+ "expect_shots": [
+  "field_asleep_0",
+  "field_asleep_90"
+ ],
+ "log_must": [
+  "^\\[sleep\\] Kersti asleep \\(field\\): ",
+  "^\\[sleep\\] Kersti's eyes asleep \\(field\\): shut "
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "OSPanic",
+  "pose name not found"
+ ],
+ "timeout": 900
+}

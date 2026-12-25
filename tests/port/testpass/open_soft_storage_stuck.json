@@ -1,0 +1,47 @@
+{
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "timeout": 900,
+ "desc": "Open world: a file already shut out of the storage room (its lock used early, then the story written back to 145 at rank 4) opens again as Mario enters the corridor, and he walks in",
+ "groups": [
+  "rando",
+  "randofull"
+ ],
+ "env": {
+  "TTYD_STORY": "21",
+  "TTYD_OPEN_SEED": "RFDEFAULT1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_GOD_POWER": "2",
+  "TTYD_EXIT_FRAMES": 40000,
+  "TTYD_MAP": "tou_04,s_bero_6",
+  "TTYD_PARTY": "1,2,3,4,5,6",
+  "TTYD_OPEN_TRACKS": "3:145",
+  "TTYD_OPEN_FLAGS": "2436,2420"
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control a 3000",
+  "where",
+  "walk_to 0 -525 1500",
+  "press_until_control a 3000",
+  "walk_to s_bero_4 stop 600",
+  "hold down 4",
+  "press_until_map a tou_06 900",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "chapter 3: story 145 -> 147",
+  "where: map 'tou_06'",
+  "\\[input\\] end"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ]
+}

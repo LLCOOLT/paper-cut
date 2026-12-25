@@ -1,0 +1,68 @@
+{
+ "desc": "The host passes the room to player 2, who takes it with its own ticket while the host is there. The old host is in its room as a player right after (the real relay's code, docs/ONLINE_RELAY.md \"Who hosts a room\": an older relay fails it)",
+ "groups": [
+  "online"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "gor_01"
+ },
+ "online": {
+  "link": "local",
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 60",
+     "coins 150",
+     "wait_peer here 60000",
+     "wait 9000"
+    ],
+    "env": {
+     "TTYD_SET_lab_succession": "1",
+     "TTYD_SET_lab_handoff": "1",
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_EXIT_FRAMES": 60000,
+     "TTYD_SYNC_HANDOFF_AT": "4000:2"
+    },
+    "log_must": [
+     "net: told the relay: pass guest",
+     "handoff: this game's host place is taken \\(the relay: another game took it\\)",
+     "handoff: in the new host's room as player \\d: done"
+    ],
+    "log_must_not": [
+     "\\] f[0-9]+ end: "
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait_peer here 60000",
+     "wait 9000"
+    ],
+    "env": {
+     "TTYD_SET_lab_succession": "1",
+     "TTYD_SET_lab_handoff": "1",
+     "TTYD_EXIT_FRAMES": 60000
+    },
+    "log_must": [
+     "net: the relay: this game is the room's host number 2",
+     "handoff: the room is this game's"
+    ],
+    "log_must_not": [
+     "\\] f[0-9]+ end: "
+    ]
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false,
+   "linked": false,
+   "names": false
+  }
+ },
+ "timeout": 480
+}

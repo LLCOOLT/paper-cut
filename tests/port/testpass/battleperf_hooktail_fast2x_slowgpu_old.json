@@ -1,0 +1,48 @@
+{
+ "desc": "0.7.1 battle pacing, the before of battleperf_hooktail_fast2x_slowgpu ($TTYD_FF_BEHIND_OLD=1: fast-forward's undrawn frames capped at the speed's one per frame shown, as 0.7.0)",
+ "groups": [
+  "battleperf"
+ ],
+ "versions": [
+  "us"
+ ],
+ "env": {
+  "TTYD_FAST": null,
+  "TTYD_FPS_LOG": 1,
+  "TTYD_WATCHDOG": 120,
+  "TTYD_GFX_STATS": 60,
+  "TTYD_REMAKE_PERF": 1,
+  "TTYD_LABS": null,
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_GOD": 1,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_MAP": "gon_04",
+  "TTYD_PARTY": "1,2",
+  "TTYD_TEST_RENDER_DELAY_MS": 30,
+  "TTYD_BATTLE_SPEED_LOG": 1,
+  "TTYD_FF_BEHIND_OLD": "1"
+ },
+ "input": [
+  "wait 60",
+  "battle 20",
+  "wait_seq 4 1500",
+  "where",
+  "wait 1200",
+  "where",
+  "shot battle",
+  "end"
+ ],
+ "timeout": 240,
+ "new": true,
+ "log_must": [
+  "^\\[battlespeed\\] retrace \\d+: 200%$",
+  "^\\[input\\] (frame \\d+: )?end\\b"
+ ],
+ "settings": {
+  "framerate": "60",
+  "battle_speed": 2
+ },
+ "log_must_not": [
+  "^\\[speed\\] \\d+%: the drawing a field behind"
+ ]
+}

@@ -1,0 +1,42 @@
+{
+ "desc": "Windows and macOS (TTYD_PICKER=auto: the choice as a player gets it, the system's picker only logged): Add a game by a click asks the system's; by a controller Paper Cut's own opens, and its System picker (three to the right on the D-pad: with no file to choose here the cursor starts on the buttons) hands over; asked by the controller again, B leaves it with nothing added, and by a click it is the system's again",
+ "groups": [
+  "menus",
+  "launcher",
+  "filepick"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "settings": {
+  "window_w": 1600,
+  "window_h": 900
+ },
+ "env": {
+  "TTYD_NO_LAUNCHER": null,
+  "TTYD_LAUNCHER_STILL": 1,
+  "TTYD_LAUNCHER_SHOT_EXIT": 1,
+  "TTYD_EXIT_FRAMES": 120,
+  "TTYD_PICKER": "auto",
+  "TTYD_PICKER_START": "{out}/user",
+  "TTYD_LAUNCHER_INPUT": "1.5:click:add_game,2.5:vpad_attach,3.5:vpad_y,4.5:vpad_dright,5:vpad_dright,5.5:vpad_dright,6.5:shot:filepick_choice_button,7:vpad_a,8:vpad_y,9:vpad_x,10:click:add_game",
+  "TTYD_LAUNCHER_SHOT": "11.5:filepick_choice_end"
+ },
+ "expect_shots": [
+  "filepick_choice_button",
+  "filepick_choice_end"
+ ],
+ "log_must": [
+  "\\[launcher\\] test input: click add_game[^\\n]*\\n(?:.*\\n)*?\\[offscreen\\] disc picker: not shown[^\\n]*\\n(?:.*\\n)*?\\[launcher\\] test input: vpad_y[^\\n]*\\n(?:.*\\n)*?\\[browse\\] asked for a file[^\\n]*\\n(?:.*\\n)*?\\[browse\\] folder .*: read[^\\n]*\\n(?:.*\\n)*?\\[launcher\\] test input: vpad_a[^\\n]*\\n(?:.*\\n)*?\\[browse\\] handed over to the system's picker[^\\n]*\\n(?:.*\\n)*?\\[offscreen\\] file picker: not shown[^\\n]*\\n(?:.*\\n)*?\\[browse\\] asked for a file[^\\n]*\\n(?:.*\\n)*?\\[browse\\] cancelled[^\\n]*\\n(?:.*\\n)*?\\[launcher\\] test input: click add_game[^\\n]*\\n(?:.*\\n)*?\\[offscreen\\] disc picker: not shown"
+ ],
+ "log_must_not": [
+  "^\\[launcher\\] clipped: ",
+  "no such item",
+  "no virtual controller"
+ ],
+ "exit": "any",
+ "timeout": 240,
+ "disc": false
+}

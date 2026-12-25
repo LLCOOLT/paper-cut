@@ -13,7 +13,8 @@
   "TTYD_MAP": "gor_01",
   "TTYD_EXIT_FRAMES": 6000,
   "TTYD_STORY": "11",
-  "TTYD_PARTY": "1"
+  "TTYD_PARTY": "1",
+  "TTYD_REMAKE_ROOT": "{remakedir}"
  },
  "settings": {
   "background_input": 1,
@@ -41,5 +42,6 @@
  "log_must_not": [
   "^\\[msg\\] missing '(Where next|Ensuite|The story)"
  ],
- "timeout": 300
+ "timeout": 300,
+ "user_from": "remake2d_prepare"
 }

@@ -1,0 +1,120 @@
+{
+ "desc": "Archipelago built in against a REAL server (Archipelago 0.6.8's MultiServer.py with the TTYD apworld 0.14.1 and Paper Cut's own: the ap-rig folder, tools/port/ap_real_server.py) with a second player (tools/port/ap_real_peer.py, a scripted client in the same room); tools/port/ap_multi_check.py counts what went where: seed ttyd_smoke (Mario, TTYD; Checker, ChecksFinder), release and collect allowed any time. Both ways: Mario's find of Checker's Map Bombs reaches Checker once; Checker's three finds and its !release (the rest of its world) reach Mario, each given once, in the index's order, with its notice; Checker's !hint about its item in Mario's world comes to Mario as a hint",
+ "groups": [
+  "ap_real",
+  "ap_multi"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "needs_ap_rig": [
+  "ttyd_smoke"
+ ],
+ "user_gen": [
+  {
+   "script": "tools/port/ap_real_server.py",
+   "args": [
+    "--seed",
+    "ttyd_smoke",
+    "--port",
+    "{aport}",
+    "--seconds",
+    "1200",
+    "--extra",
+    "--release_mode enabled --collect_mode enabled"
+   ],
+   "dest": "ap_server.log"
+  }
+ ],
+ "mid_gen": [
+  {
+   "script": "tools/port/ap_real_peer.py",
+   "args": [
+    "--slot",
+    "Checker",
+    "--game",
+    "ChecksFinder",
+    "--port",
+    "{aport}",
+    "--items",
+    "7",
+    "--wait",
+    "4",
+    "--do",
+    "check:Tile 1|Tile 2|Tile 3",
+    "--do",
+    "say:!hint Map Width",
+    "--do",
+    "sleep:3",
+    "--do",
+    "say:!release",
+    "--detach"
+   ],
+   "dest": "ap_peer.jsonl",
+   "when": "archipelago: the server's seed: \\d+ placements"
+  },
+  {
+   "script": "tools/port/ap_multi_check.py",
+   "args": [
+    "--log",
+    "{out}/log.txt",
+    "--server",
+    "{user}/ap_server.log",
+    "--slot",
+    "Mario",
+    "--peer",
+    "{user}/ap_peer.jsonl",
+    "--peer-slot",
+    "Checker",
+    "--from",
+    "Checker",
+    "--min-given",
+    "15",
+    "--sent",
+    "Rogueport Westside: Star Piece 2"
+   ],
+   "dest": "ap_check.txt",
+   "when": "\\[input\\] where have 1 = "
+  }
+ ],
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_PARTY": "1",
+  "TTYD_NO_MODS": "1",
+  "TTYD_AP_SERVER": "ws://127.0.0.1:{aport}",
+  "TTYD_AP_SLOT": "Mario",
+  "TTYD_AP_SOCKET": "mbedtls",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 200000
+ },
+ "input": "tests/port/input/ap_multi_ttyd_both_ways.txt",
+ "log_must": [
+  "archipelago: connected as Mario",
+  "archipelago: Received Ruin Powder from Checker\\.",
+  "archipelago: hint: \\[Hint\\]: Checker's Map Width is at Rogueport Westside: Train Ticket in Mario's World",
+  "\\[input\\] end"
+ ],
+ "log_must_not": [
+  "archipelago: the server refused",
+  "\\*\\*\\* crash"
+ ],
+ "file_must": {
+  "user/ap_check.txt": [
+   "^verdict: ok$"
+  ],
+  "user/ap_server.log": [
+   "\\(Team #1\\) Mario sent Map Bombs to Checker \\(Rogueport Westside: Star Piece 2\\)",
+   "Checker \\(Team #1\\) has released all remaining items from their world"
+  ]
+ },
+ "timeout": 300,
+ "log_count": [
+  {
+   "rx": "archipelago: Received Ruin Powder from Checker\\.",
+   "min": 1,
+   "max": 2
+  }
+ ]
+}

@@ -58,7 +58,9 @@ A row asks for it with `"audio_oracle": {...}`; any threshold below can be set t
 `seams_min` (seams that must be heard right), `expect` (`[{"track": regex, "file": regex}]`), `anchor`
 (`"gc"`: the refs folder's `gc_anchor.json`, written by `aoracle_tour_gc`), `sfx` / `sfx_expect` / `sfx_ignore`,
 `restart_ok` (a restart the game asked for is allowed), `other_sounds` (the mix has more than the music),
-`music: false` (no music checks), `write_anchor`, `pm64_dump`, `sfx_baseline` (the GameCube row of the same scenario,
+`music: false` (no music checks), `write_anchor`, `pm64_dump`, `sfx_phase`
+(`{sound regex: max dB}`: a repeated sound's whole stretch against the baseline's, so one that rings on under its own
+next plays fails), `sfx_baseline` (the GameCube row of the same scenario,
 whose report says which effects an onset can show at all).
 
 The report is `<run>/audio_oracle/report.json`. Every failing or borderline window also gets a PNG (reference and
@@ -94,6 +96,8 @@ first frame can place it before that frame (its head, zero before), so a file op
 | unexplained / track | the log says a file is heard but the mix matches none of it; a started file not what the mix plays; the row's `expect` | |
 | clip | runs of 3+ samples at full scale beyond `clip_runs` | 0 |
 | drift | a file's place against the mix's clock over a run (`drift_ppm`, `drift_ms`); the log's own clock moving between two of a file's clock lines (`log_drift_ms`) | 300 ppm, 30 ms, 50 ms |
+| attack_fx | (`attack_fx`: `heard`, `only`, `ttyd`, `moves`, `second_pm64`, `min_hits`, `pair`) which Attack FX badge's sound each of Mario's hits made, from the mix against the five Paper Mario sounds the run renders (`TTYD_PM64_SFX_DUMP`); `pair` names the same fight with another badge: the two recordings may differ by the two Paper Mario sounds alone, so the game's own is silent under them; rows: `gen_attackfx_rows.py` |
+| pm64_heard | (`{"SOUND": times}`) a Paper Mario sound the log armed is in the mix, by the wave the run renders of it (`TTYD_PM64_SFX_DUMP`) |
 | sfx | with `sfx_baseline`: an effect heard in the GameCube run of the same scenario and never here; without: logged effects with no onset (spectral flux) or 6 dB rise within -40..+90 ms, more than `sfx_missing_share` of them; either way one effect whose 15-250 ms self-correlation passes `sfx_double_corr` with no second event logged (heard twice). Where the run dumped the remake's waves, an effect with no onset is heard if its own wave, with the effects started near it fitted and taken out, matches the mix at `sfx_wave_corr` | 10 %, 0.7, 0.5 |
 | muffle / squash | (with `"tone": true`) in each window at least `tone_level_db` loud, inside an unbroken stretch of the same files at a steady gain (no track change in the last 2 s, no duck, no seam): the mix against the placed files at their fitted gains, band by band. muffle: its highs (5 kHz to `tone_hi_hz`) more than `tone_hf_db` under the files' own, against its mids (0.5-2 kHz). squash: the files explain less than `tone_snr_db` of the mix (a limiter bending a loud chorus, a filter, a second copy). The report's `tone` lists each file's worst and median | -40 dBFS, 16 kHz, 3 dB, 20 dB |
 | sfx_like | (with `"sfx_not_like": {"like": [names], "events": regex, "corr": 0.5}`) at each logged effect the regex names, none of the `like` effects' dumped remake waves is in the mix at `corr` (an attack that plays a jump). Each `like` wave, laid into a copy of the mix at its median-level 2 s at -25 dBFS, must be found there at `corr` (the check can hear it) | 0.5 |

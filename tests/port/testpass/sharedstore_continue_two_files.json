@@ -1,0 +1,71 @@
+{
+ "desc": "Shared storage after an update from 0.7.0, whose autosave had changed File 1's id: Continue of File 1 (the file select never opened) finds its own place in the box again, and File 2's stays File 2's. Before, File 1 took File 2's place, and File 2's stored items went in twice at its next load",
+ "groups": [
+  "saves",
+  "save_safety"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "settings": {
+  "background_input": 1,
+  "autosave": 0,
+  "shared_storage": 1
+ },
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_LABS": "shared_storage",
+  "TTYD_LOAD_SAVE": "{out}/user/start.gci",
+  "TTYD_LOAD_SAVE_SLOT": "0"
+ },
+ "user_gen": [
+  {
+   "script": "tools/port/save_card.py",
+   "args": [
+    "02_frankly,id=cc03,char=mario,stored=148/149",
+    "02_frankly,id=bb02,char=mario,stored=148/149"
+   ],
+   "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+  },
+  {
+   "script": "tools/port/save_card.py",
+   "args": [
+    "02_frankly,id=cc03,char=mario,stored=148/149"
+   ],
+   "dest": "start.gci"
+  },
+  {
+   "script": "tools/port/save_card.py",
+   "args": [
+    "--shared-box=777:5:148/149:aa01/bb02"
+   ],
+   "dest": "shared_storage_us.txt"
+  }
+ ],
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control a 3000",
+  "wait 120",
+  "save",
+  "wait 200",
+  "end"
+ ],
+ "log_must": [
+  "\\[sharedstorage\\] this file shared under an earlier id",
+  "\\[sharedstorage\\] file 1 takes the shared storage: 2 items",
+  "\\[input\\] save: slot 0"
+ ],
+ "log_must_not": [
+  "joined:"
+ ],
+ "timeout": 400,
+ "file_must": {
+  "user/shared_storage_us.txt": [
+   "(?m)^box=148,149\\r?$",
+   "(?m)^member=bb02\\r?$",
+   "(?m)^member=cc03\\r?$"
+  ]
+ }
+}

@@ -1,0 +1,105 @@
+{
+ "desc": "Gameplay matrix, on: Remake > Remake: Merluvlee's hints turned on from its row in the Start menu ($TTYD_PAUSE_ROW puts the cursor there), the menu closed; then Merluvlee with every Star Piece hint told: none told again, the coins back (off: one told again) (every Star Piece hint already told on the file ($TTYD_HINT_LOG); the reading asked for from where the room starts Mario (her box's own wait, uranai_box_pc.c)) (0.6.0: the change has no row of its own; its category's switch, Remake rules > Custom > Items and coins, sets it)",
+ "groups": [
+  "gameplay_matrix",
+  "gm_on"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "tik_00",
+  "TTYD_STORY": "200",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_RULE_TRACE": "1",
+  "TTYD_EXIT_FRAMES": 60000,
+  "TTYD_AUTO_CHOICE": "uranaisi_03:0,uranaisi_02:p,*:1",
+  "TTYD_STORY_KICK": "case:uranai",
+  "TTYD_STORY_KICK_AFTER": "1100",
+  "TTYD_HINT_LOG": "sp:0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99",
+  "TTYD_PAUSE_ROW": "Adventure/Remake rules/Items and coins"
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "rules_hints_once": 0,
+  "full_bag_use": 0,
+  "coin_cap": 0,
+  "rules_sleepy_sheep": 0,
+  "rules_power_lift": 0,
+  "rules_sweet_treat": 0,
+  "rules_mystery_box": 0,
+  "rules_lottery": 0,
+  "rules_pit_shop": 0,
+  "rules_trouble_coins": 0,
+  "rules_boss_coins": 0,
+  "rules_flee_coins": 0,
+  "shop_plus": 0,
+  "coin_hints": 0,
+  "rules_glitz_pay": 0,
+  "rules_merlee_99": 0,
+  "save_file_details": 1
+ },
+ "input": [
+  "wait 240",
+  "press_until_control b 1500",
+  "wait 30",
+  "coins 100",
+  "shot clip_start",
+  "press start",
+  "wait 60",
+  "press_until_tab right settings 600",
+  "wait 20",
+  "press a",
+  "wait 90",
+  "press a",
+  "wait 40",
+  "shot 01_row",
+  "press right",
+  "wait 12",
+  "wait 30",
+  "shot 02_set",
+  "back",
+  "wait 30",
+  "back",
+  "wait 30",
+  "back",
+  "wait 30",
+  "back",
+  "wait 90",
+  "where",
+  "wait 2400",
+  "press_until_control b 3000",
+  "wait 30",
+  "shot 03_after",
+  "shot clip_end",
+  "wait 120",
+  "end"
+ ],
+ "expect_shots": [
+  "01_row",
+  "02_set"
+ ],
+ "log_must": [
+  "^\\[rule\\] rules_hints_once on: Merluvlee's star piece hint \\d+ told before: not told again$"
+ ],
+ "timeout": 600,
+ "clip": {
+  "from": "@clip_start",
+  "to": "@clip_end",
+  "step": 4,
+  "frames": 7200,
+  "window": "640x480",
+  "feature": "Remake: Merluvlee's hints (on)",
+  "shows": "Start menu > Settings > Remake > Remake: Merluvlee's hints turned on -> Merluvlee with every Star Piece hint told: none told again, the coins back (off: one told again)"
+ },
+ "log_must_not": [
+  "^\\[hints\\] told"
+ ],
+ "file_must": {
+  "user/settings.txt": [
+   "(?m)^rules_hints_once=1$"
+  ]
+ }
+}

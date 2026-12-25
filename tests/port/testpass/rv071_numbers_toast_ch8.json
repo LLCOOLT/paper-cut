@@ -1,0 +1,64 @@
+{
+ "desc": "0.7.1 review F7: chapter 8's end crossed by a script's write (story_played 402 from 401, Rogueport's plaza) earns The Door Closes (and Superstar with it: two toasts, one after the other) and brings up the 'Chapter 8 in numbers' card (Lab adventure_numbers) at once: the card waits until the achievement's toast has played out, then comes up alone; the toast never opens under or over it (before: the card opened over chapter 7's and 8's toasts and covered their Options line). Stills: the toast alone, the card alone after it.",
+ "groups": [
+  "rows071",
+  "rv071_reviewvis"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "401",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 4000,
+  "TTYD_ACHIEVEMENT_FILE": "1",
+  "TTYD_LABS": "adventure_numbers,-progress_hub,-scrapbook"
+ },
+ "settings": {
+  "background_input": 1,
+  "achievements": 1
+ },
+ "timeout": 400,
+ "input": [
+  "wait 240",
+  "press_until_control b 1500",
+  "until still 600",
+  "wait 20",
+  "story_played 402",
+  "wait 90",
+  "shot toast",
+  "wait 200",
+  "shot toast_late",
+  "until toasts over 1800",
+  "wait 90",
+  "shot card",
+  "wait 60",
+  "shot card_late",
+  "press a",
+  "wait 90",
+  "shot closed",
+  "end"
+ ],
+ "expect_shots": [
+  "toast",
+  "card"
+ ],
+ "log_must": [
+  "^\\[achievement\\] The Door Closes$",
+  "^\\[achievement\\] toast shown: The Door Closes$",
+  "^\\[numbers\\] chapter 8 card waits for \\d+ achievement toast",
+  "^\\[numbers\\] chapter 8 card after the toasts",
+  "^\\[numbers\\] chapter 8 card: time ",
+  "^\\[numbers\\] card closed"
+ ],
+ "log_must_not": [
+  "toast held while a menu is up",
+  "toast done as a menu opens",
+  "OSPanic",
+  "SIGSEGV",
+  "\\[input\\] FAIL"
+ ]
+}

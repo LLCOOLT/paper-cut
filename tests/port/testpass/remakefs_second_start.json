@@ -1,0 +1,91 @@
+{
+ "desc": "Remake menus on, a second start (the 2D set and remake_names.tsv both made at the launch before, remake2d_prepare's): the title has the remake's logo, credit line and Press Start, the file select its hanging prompt window with cords and the copy's arrows (beside, across, below). Every name a layout is asked for is answered from the layout's own file (0.7.1's review: the prompt window and the title's fades were asked by keys no name answered, so the GameCube's box was drawn on every start)",
+ "groups": [
+  "remake_2d",
+  "remake_title"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "user_files": [
+  "tests/port/upgrade/0.4.1/card1.gci>USA/Card A/01-G8ME-mariost_save_file.gci"
+ ],
+ "env": {
+  "TTYD_TITLE_MENU": 1,
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_REMAKE_MUSIC_DIR": "{remakedir}",
+  "TTYD_EXIT_FRAMES": 12000
+ },
+ "settings": {
+  "background_input": 1,
+  "texture_remake_icons": 1,
+  "texture_remake_ui": 1,
+  "texture_remake_hud": 1,
+  "texture_remake_battle": 1,
+  "texture_remake_tattle": 1,
+  "window_w": 1280,
+  "window_h": 720
+ },
+ "input": [
+  "wait_seq 1 2000",
+  "wait 900",
+  "shot title",
+  "press start",
+  "wait 120",
+  "shot title_menu",
+  "press a",
+  "wait_seq 6 900",
+  "wait 60",
+  "dev until message none 1200",
+  "wait 180",
+  "shot file_select",
+  "press down",
+  "wait 20",
+  "press down",
+  "wait 20",
+  "press right",
+  "wait 20",
+  "shot on_copy",
+  "press a",
+  "wait 40",
+  "shot copy_from",
+  "press a",
+  "wait 40",
+  "shot arrow_side",
+  "press down",
+  "wait 40",
+  "shot arrow_across",
+  "press left",
+  "wait 40",
+  "shot arrow_below",
+  "wait 30",
+  "end"
+ ],
+ "expect_shots": [
+  "title",
+  "title_menu",
+  "file_select",
+  "copy_from",
+  "arrow_side",
+  "arrow_across",
+  "arrow_below"
+ ],
+ "log_must": [
+  "^\\[remake ui\\] set registered: ",
+  "^\\[remake layout\\] ui/demo/#h639b4b4f4e2e7b4b\\.bfres\\.zst: read",
+  "^\\[remake layout\\] ui/demo/#h530995c441a7f79c\\.bfres\\.zst: read",
+  "^\\[remake files\\] the prompt's window is the remake's",
+  "^\\[remake files\\] the copy's arrow is the remake's",
+  "^\\[remake files\\] the title's logo is the remake's",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "^\\[remake layout\\] .*: no name in it answers",
+  "texture_replacement: (failed to load|could not|expected \\d+x\\d+|virtual read callback threw)",
+  "OSPanic",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 600
+}

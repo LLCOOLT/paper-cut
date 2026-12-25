@@ -34,12 +34,15 @@ The clips this makes (the rest of his pack stays byte for byte):
         (was the whole model hopping or sliding)
   D_3   flipped onto his back, feet paddling up top; D_4 the tumble, right over on his shell: his parts roll him
         about his middle together (roll()), not the whole model turning
+  A_4A  Shell Drop, the spring: a deep crouch, then he launches, the head snapping in and the feet tucking up
   W_1 R_1 W_2 R_2 J_1A F_3 N_1 G_1  their 12-08 motion with the parts' little squashes dropped
   build and sheet refuse a model any of whose animations keys the whole model or a part's scale (guard())
 
-  torque.py build --disc ISO|DIR [--pack FILE] [--out FILE]
+  torque.py build --disc ISO|DIR [--pack FILE] [--out FILE] [--only A_4A,...]
       his LUPK rebuilt from the disc's c_lp_met and the clips above, written into a copy of the pack (default:
-      the committed pack, rewritten in place; --out elsewhere for a scratch check)
+      the committed pack, rewritten in place; --out elsewhere for a scratch check). Use --only for new or changed
+      clips: Y_1, A_1C and G_2 start from the pack's own clip of their name, so a full rebuild over the committed
+      pack adds their tracks a second time
   torque.py sheet --disc ISO|DIR [--pack FILE] OUT.png [--anims A_3A,...] [--every 2]
       contact sheet of the clips (built in memory), every `every` frames
   torque.py check --disc ISO|DIR [--pack FILE]
@@ -383,6 +386,23 @@ def clips():
     put(add, HEAD, "tx", [(0, 0.0), (4, 1.2), (14, 1.2), (18, -0.4), (20, 0.0)])
     put(add, WRENCH, "rz", [(0, 0.0), (4, -20.0), (14, 10.0), (17, -8.0), (20, 0.0)])
     a["D_4"] = still(20, add)
+
+    # ---- Shell Drop (his Ultra move) ----
+    # A_4A: the spring (18): he sinks deep on splayed feet, the shell rocking back and the wrench drawn back
+    # (anticipation, held a beat), then launches: the shell shoots up off his feet, the head snaps into it and the
+    # wrench whips upright; the feet leave the ground after the shell and tuck up under it (held: he's in the air)
+    add = {}
+    put(add, HIPS, "ty", [(0, 0.0), (6, -1.3), (8, -1.3), (11, 2.6, "linear"), (14, 3.0), (18, 3.0)])
+    put(add, HIPS, "rz", [(0, 0.0), (6, -8.0), (8, -8.0), (11, 6.0), (15, 0.0), (18, 0.0)])
+    put(add, HEAD, "tx", [(0, 0.0), (6, 0.5), (8, 0.5), (11, brace("tx", HEAD)), (18, brace("tx", HEAD))])
+    put(add, HEAD, "ty", [(0, 0.0), (6, -0.2), (11, brace("ty", HEAD)), (18, brace("ty", HEAD))])
+    put(add, HEAD, "rz", [(0, 0.0), (6, -10.0), (8, -10.0), (11, 0.0), (18, 0.0)])
+    for g, s, lag in ((FRONT_FEET, -1, 0), (BACK_FEET, 1, 1)):
+        put(add, g, "tx", [(0, 0.0), (6, s * 0.9), (8, s * 0.9), (11, s * 0.3), (18, 0.0)])
+        put(add, g, "ty", [(0, 0.0), (9 + lag, 0.0), (12 + lag, 1.4), (15 + lag, 2.6), (18, 2.6)])
+    put(add, WRENCH, "rz", [(0, 0.0), (6, -26.0), (8, -26.0), (11, 18.0), (14, -6.0), (18, 0.0)])
+    put(add, WRENCH, "ty", [(0, 0.0), (6, -0.2), (11, 0.3), (18, 0.0)])
+    a["A_4A"] = still(18, add)
     return a
 
 
@@ -528,11 +548,20 @@ def rebuild(pack, base, specs, check=True):
 
 def cmd_build(a):
     pack = open(a.pack, "rb").read()
-    new, _pose = rebuild(pack, read_disc(a.disc, "a/" + MODEL), clips())
+    specs = clips()
+    if a.only:
+        # (only these clips made: the "strip" clips (Y_1, A_1C, G_2) start from the pack's own clip of the same
+        # name, so remaking them over a pack that already has them adds their tracks twice)
+        names = a.only.split(",")
+        missing = [n for n in names if n not in specs]
+        if missing:
+            raise SystemExit("no such clip of his: %s" % " ".join(missing))
+        specs = {n: specs[n] for n in names}
+    new, _pose = rebuild(pack, read_disc(a.disc, "a/" + MODEL), specs)
     with open(a.out or a.pack, "wb") as f:
         f.write(new)
-    print("%s: %d bytes (was %d), %s's clips: %s" % (a.out or a.pack, len(new), len(pack), MODEL,
-                                                     ", ".join(sorted(clips()))))
+    print("%s: %d bytes (was %d), %s's clips made: %s" % (a.out or a.pack, len(new), len(pack), MODEL,
+                                                          ", ".join(sorted(specs))))
 
 
 def cmd_check(a):
@@ -564,6 +593,7 @@ def main(argv=None):
         s.add_argument("--pack", default=PACK)
         if n == "build":
             s.add_argument("--out")
+            s.add_argument("--only", help="these clips only (A,B,...): the rest of his pack kept byte for byte")
         if n == "sheet":
             s.add_argument("out")
             s.add_argument("--anims")

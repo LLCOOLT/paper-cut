@@ -76,6 +76,7 @@
   "^\\[pixl\\] spm sound SFX_P_MARIO_3D2D_EFFECT1$",
   "^\\[pixl\\] spm sound SFX_P_MARIO_3D2D_CHANGE1$",
   "^\\[flip3d\\] to 3D in hei_00 \\(Tippi: the partner button held\\)$",
+  "^\\[flip3d\\] spm box: done, the card gone -[1-9]\\d+ across and -?\\d+ up with Mario$",
   "^\\[flip3d\\] flipped \\(hei_00\\)$",
   "^\\[flip3d\\] spm box: back to 2D, the card turning (right|left) \\(a/OFF_rot A_[13]\\)$",
   "^\\[flip3d\\] spm box: edge-on, back to 2D \\(a/OFF_rot A_[56]\\)$",

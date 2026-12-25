@@ -1,0 +1,38 @@
+{
+ "desc": "The randomizer's boots level (a player's report, 0.7.0: 'the game thinks I have ultra boots when I have super boots'): in a warped-in open-world file the battle menu's boots level follows the boots held, whatever the order they come in: the Ultra Boots taken back leave the Super Boots' level, a stale Ultra level is put right in the field, and a Super Boots after the Ultra Boots keeps the Ultra's level",
+ "groups": [
+  "rando"
+ ],
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_OPEN_SEED": "BOOTSLV1",
+  "TTYD_OPEN_SELFTEST": "1",
+  "TTYD_STORY": "21",
+  "TTYD_EXIT_FRAMES": 900
+ },
+ "input": [
+  "wait 300",
+  "shot gor_01",
+  "end"
+ ],
+ "expect_shots": [
+  "gor_01"
+ ],
+ "log_must": [
+  "\\[open\\] file stamped: seed 'BOOTSLV1'",
+  "\\[open\\] selftest PASS: a second Super Boots is the Ultra Boots",
+  "\\[open\\] selftest PASS: the Ultra Boots' level for the battle menu",
+  "\\[open\\] selftest PASS: the Super Boots' level once the Ultra Boots are gone",
+  "\\[open\\] the boots' level 3 put right: 2, as the boots held",
+  "\\[open\\] selftest PASS: a stale Ultra Boots level put back to the Super Boots'",
+  "\\[open\\] selftest PASS: a Super Boots after the Ultra Boots keeps the Ultra's level"
+ ],
+ "log_must_not": [
+  "\\[open\\] selftest FAIL"
+ ],
+ "timeout": 180,
+ "versions": [
+  "us"
+ ],
+ "new": true
+}

@@ -1,0 +1,71 @@
+{
+ "desc": "Autosave in the Pit of 100 Trials at Autosave's default for a new player (at a room change, every 5 minutes; GitHub #124 asked for a save on each floor): the Pit's floors save whatever the minutes. Set in the row (3) because the test's user folder has a settings.txt, which keeps an older file's Off once. A finished file warped onto floor 1 (dokan_2), floor 1's enemy fought, Mario down the pipe to floor 2: the file is saved there, on floor 2, and the card written",
+ "groups": [
+  "autosave"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "user_gen": [
+  {
+   "script": "tools/port/mp_card.py",
+   "dest": "start.gci",
+   "args": [
+    "tests/port/full_run/checkpoints/{version}/92_ending.sav",
+    "--region",
+    "{version}",
+    "--card"
+   ]
+  }
+ ],
+ "env": {
+  "TTYD_MAP": "jon_00,dokan_2",
+  "TTYD_STORY": "405",
+  "TTYD_SET_skip_scenes": "1",
+  "TTYD_SET_battle_speed": "2",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_AUTO_BATTLE_TURNS": 200,
+  "TTYD_GOD": "1",
+  "TTYD_GOD_POWER": "10",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_SET_autosave": "3"
+ },
+ "input": [
+  "wait_map jon_00 3000",
+  "wait 120",
+  "where",
+  "where gsw 1321",
+  "fight 3000",
+  "wait 300",
+  "walk_to 0 70 900",
+  "wait 10",
+  "hold up+a 12",
+  "hold up 6",
+  "wait 30",
+  "walk_to 0 0 120",
+  "where",
+  "hold down 60",
+  "wait 400",
+  "where",
+  "where gsw 1321",
+  "wait 300",
+  "end"
+ ],
+ "log_must": [
+  "\\[input\\] where gsw .*\\(1321\\) = 0$",
+  "\\[input\\] frame \\d+: fight enemy: beaten after \\d+ frames",
+  "^\\[autosave\\] file 1 saved in jon_00, Pit floor 2$",
+  "\\[input\\] where: map 'jon_00'.*control 1",
+  "\\[input\\] where gsw .*\\(1321\\) = 1$"
+ ],
+ "log_must_not": [
+  "\\[autosave\\] file \\d saved in jon_00, Pit floor 1$",
+  "\\[autosave\\] file \\d: no snapshot",
+  "\\[input\\] fight: no enemy NPC on this map",
+  "\\[input\\] frame \\d+: walk_to .*: not reached"
+ ],
+ "timeout": 400
+}

@@ -55,7 +55,7 @@ A mod for several platforms builds on each and merges the `lib/` folders: the pa
 
 ## Testing
 
-Put the zip (or the `build/package/<name>` folder) in Paper Cut's mods folder, or drop the zip on Paper Cut's window. The Mods page (Settings > Games and mods > **Mods**, or the launcher's Mods tab) shows the mod and **Code: running.** under it once the game has started; turning a mod's code on or off takes effect at the next start. The mod's `log` lines go to Paper Cut's log as `[mod id] text`, with the game's own lines about it (`mods: <id>: code running (mod API 2)`, or why not).
+Put the zip (or the `build/package/<name>` folder) in Paper Cut's mods folder, or drop the zip on Paper Cut's window. The Mods page (Settings > Games and mods > **Mods**, or the launcher's Mods tab) shows the mod and **Code: running.** under it once the game has started; turning a mod's code on or off takes effect at the next start. The mod's `log` lines go to Paper Cut's log as `[mod id] text`, with the game's own lines about it (`mods: <id>: code running (mod API 3)`, or why not).
 
 A refused mod says why on the Mods page, under its name:
 
@@ -99,6 +99,7 @@ PCMOD_ENTRY(h) {
 | `itemGet` | an item, badge or key item put in the pouch |
 | `shop` | a shop's goods being set up: change items and prices in place |
 | `renderOverlay` | drawing over the picture, every frame shown |
+| `formation` | a field fight about to be set up: its enemies' unit kinds (1 to 5); change them in place and return the count (API 3) |
 
 **Tables** in the host:
 
@@ -107,12 +108,27 @@ PCMOD_ENTRY(h) {
 | `core` | `log`, `setEvents`, `setMessage` (a message by tag, as a `messages/` file would) |
 | `draw` | `text` and `rect` over the picture, in the game's 640x480 (from `renderOverlay`) |
 | `game` | Mario's pouch (`stat`, `setStat`: coins, HP, FP, Star Pieces...), items (`itemId("ITEM_MUSHROOM")`, `itemCount`, `itemGive`, `itemTake`), the story (`story`, `setStory`), the save's flags and words by their names in the game's headers (`flagId("GSWF_...")`, `flag`, `setFlag`, `wordId`, `word`, `setWord`), Mario's `position`, the `map`, `area` and `inBattle` |
+| `game`, API 3 | Paper Mario 64 enemies (`pm64Ready`, `setPm64Enemies`, `pm64Kind`) and map edits (`mapPlace`, `mapRemove`): below |
 | `settings` | `addBool`, `addInt`, `addChoice`: settings shown on the Mods page under the mod (kept in `mods/options.txt`); `get` reads one |
 | `advanced` | not stable: below |
 
 The `game` table checks everything: before a file is being played a read gives -1 and a write is refused, out-of-range ids are refused, and the flags and words Paper Cut keeps for its own features (the randomizer, Archipelago, the postgame extras) can't be written. A mod can still change the game in ways nobody planned for; that's what mods are for, but test with a save you don't mind losing.
 
 Settings can also be declared in `mod.json` (`options`: see [MODDING.md](MODDING.md), "Options"), with notes and "From the next start". A key in both is `mod.json`'s.
+
+### Paper Mario 64 enemies and map edits
+
+```c
+host->game->setPm64Enemies(host, "jon_", 100, 1);  /* the Pit's rooms: every fight, only Paper Mario 64 enemies */
+host->game->mapPlace(host, "{\"type\": \"pipe\", \"pos\": [0, 0, 140], \"to\": \"jon_00\", \"entrance\": \"dokan_2\"}");
+```
+
+- `setPm64Enemies(host, prefix, share, only)`: fights in the rooms whose name starts with `prefix` (`""` every room) get Paper Mario 64 enemies, `share` percent of them (25, 50, 75, 100; 0 takes it back); `only` 1 swaps each enemy with no Paper Mario 64 cousin for one of the area's that has one. As Lua's rules ([LUA_MODDING.md](LUA_MODDING.md#paper-mario-64-enemies)); a Lua mod's ask comes first.
+- `pm64Ready`: 1 when they can come (the player's own Paper Mario ROM linked; online, every player's). Without, the usual enemies fight and the game says so.
+- `pm64Kind(host, "Dry Bones")`: the unit kind it fights as, for the `formation` event.
+- `mapPlace(host, json)`: one thing of a `maps/<room>.json` ([MAP_EDITOR.md](MAP_EDITOR.md)) placed in the room now, until it changes; `mapRemove(host, id)`. A mod's own `maps/` folder places things every visit without code; a native mod's zip carries it as any mod's.
+
+[`examples/mods/native-pm64-pit`](../examples/mods/native-pm64-pit) uses all of it (`build.ps1 examples\mods\native-pm64-pit`); [`examples/mods/lua-pm64-pit`](../examples/mods/lua-pm64-pit) is the same in Lua.
 
 ### Why it survives releases
 

@@ -1,5 +1,5 @@
 {
- "desc": "Super Paper Mario bosses' move sweep, Mimi: $TTYD_SPMB_TEST takes Mario to it in Star Haven, the fight starts as spmb/ssb_fight_* rows do, and $TTYD_SPMB_SWEEP=1 has it play each of its moves in turn (its second form's after the change), held up until all have been, three stills of each from its move's script (wind-up, release, hit: spmbsheet_*); tools/port/boss_sheet.py auto makes the contact sheet",
+ "desc": "Super Paper Mario bosses' move sweep, Mimi: $TTYD_SPMB_TEST takes Mario to it in Star Haven, the fight starts as spmb/ssb_fight_* rows do, and $TTYD_SPMB_SWEEP=1 has it play each of its moves in turn (its second form's after the change), held up until all have been, three stills of each from its move's script (wind-up, release, hit: spmbsheet_*); tools/port/boss_sheet.py auto makes the contact sheet. What hits it lands on what's drawn and its shadow is about its size ($TTYD_BOSS_CONTACT)",
  "groups": [
   "spm_bosses",
   "spmb_sweep"
@@ -19,7 +19,8 @@
   "TTYD_AUTO_BATTLE": "1",
   "TTYD_SPM_SOURCE": "{spmdisc}",
   "TTYD_SPMB_TEST": "1",
-  "TTYD_SPMB_SWEEP": "1"
+  "TTYD_SPMB_SWEEP": "1",
+  "TTYD_BOSS_CONTACT": "1"
  },
  "settings": {
   "background_input": 1,
@@ -44,12 +45,14 @@
  "log_must": [
   "^\\[spmb\\] Mimi: the fight is set",
   "^\\[spmb\\] sweep: Mimi plays move",
-  "^\\[spmb\\] sheet: Mimi move 1 c_hit"
+  "^\\[spmb\\] sheet: Mimi move 1 c_hit",
+  "^\\[contact\\] .*: its shadow .*: OK$"
  ],
  "log_must_not": [
   "OSPanic",
   "STUCK",
-  "\\*\\*\\* crash"
+  "\\*\\*\\* crash",
+  "^\\[contact\\] .*: (THROUGH|SHORT|OVERSIZED|SMALL)$"
  ],
  "timeout": 2700,
  "expect_shots": [

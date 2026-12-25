@@ -1,0 +1,83 @@
+{
+ "desc": "Issue 143: a remake folder found by itself (remake_music in the user folder; on iOS also the romfs in Documents) can be forgotten. Start menu, Settings tab, Audio > Soundtrack, A on Link the remake and A again into its page (Folder remake_music, Tracks matched, Pick the folder, Look again, Forget the folder), down four times to Forget the folder, A and A to confirm; the folder is dropped and stays dropped (before the fix it was found again at once). A synthetic big-endian PCM16 BFSTM named after a game track (tools/port/make_nx_audio_test.py: no remake data)",
+ "groups": [
+  "audio",
+  "remake_music"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "user_gen": [
+  {
+   "script": "tools/port/make_nx_audio_test.py",
+   "args": [
+    "--kind",
+    "bfstm",
+    "--codec",
+    "pcm16",
+    "--big-endian",
+    "--seconds",
+    "1"
+   ],
+   "dest": "remake_music/BGM_EVT_HAPPY1.bfstm"
+  }
+ ],
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "24",
+  "TTYD_PARTY": "1",
+  "TTYD_PAUSE_ROW": "Audio/Soundtrack/Remake music",
+  "TTYD_EXIT_FRAMES": 20000
+ },
+ "settings": {
+  "background_input": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "wait 120",
+  "press_until_menu start 600",
+  "wait 50",
+  "press_until_tab right settings 600",
+  "wait 20",
+  "press a",
+  "wait 40",
+  "shot forget_panel",
+  "press a",
+  "wait 30",
+  "press down",
+  "wait 10",
+  "press down",
+  "wait 10",
+  "press down",
+  "wait 10",
+  "press down",
+  "wait 20",
+  "shot forget_row",
+  "press a",
+  "wait 30",
+  "press a",
+  "wait 60",
+  "shot forget_done",
+  "press b",
+  "wait 30",
+  "press b",
+  "wait 30",
+  "press b",
+  "wait 30",
+  "end"
+ ],
+ "expect_shots": [
+  "forget_panel",
+  "forget_row",
+  "forget_done"
+ ],
+ "log_must": [
+  "\\[pause\\] row 'Audio/Soundtrack/Remake music': the cursor on it",
+  "^\\[remake\\] folder: 1 music files, 1 playable, ",
+  "^\\[remake\\] folder picked: \\(none\\)$",
+  "^\\[remake\\] unlinked: no folder looked for until one is picked$"
+ ],
+ "timeout": 240
+}

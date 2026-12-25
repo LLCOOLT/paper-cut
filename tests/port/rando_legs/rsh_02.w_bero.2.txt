@@ -1,0 +1,6 @@
+# from the story chain's 73_excess_express (tools/port/rando_legs.py)
+#at -362 0 -5
+walk_to -380 -100 300
+stick -127 0 30
+press a
+press_until_control a 3000

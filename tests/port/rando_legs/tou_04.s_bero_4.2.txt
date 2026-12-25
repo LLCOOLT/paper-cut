@@ -1,0 +1,5 @@
+# from the story chain's 47_storage_room (tools/port/rando_legs.py)
+#at -8 0 -532
+walk_to s_bero_4 stop 300
+hold down 4
+press_until_map a tou_06 600

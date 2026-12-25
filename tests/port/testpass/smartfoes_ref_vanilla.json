@@ -1,5 +1,5 @@
 {
- "desc": "Smarter enemies, the reference: the first fight at Petal Meadows played out by the computer (TTYD_AUTO_BATTLE, no god mode) on a build without Smarter enemies (run it with --tree on next-int); smartfoes_off_same plays the same fight on this build with the option off and must come out the same (log_same_as)",
+ "desc": "Smarter enemies, the reference: the first fight at Petal Meadows played out by the computer (TTYD_AUTO_BATTLE, no god mode) on a build without Smarter enemies (run it with --tree on such a build); smartfoes_off_same plays the same fight on this build with the option off and must come out the same (log_same_as)",
  "groups": [
   "smart_foes"
  ],

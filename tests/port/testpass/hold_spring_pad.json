@@ -1,0 +1,45 @@
+{
+ "desc": "Hold to Spring Jump on, a virtual controller: A held on the pad 40 frames is the Spring Jump; a tap of A a plain jump.",
+ "groups": [
+  "spring_jump",
+  "release"
+ ],
+ "versions": [
+  "us"
+ ],
+ "env": {
+  "TTYD_MAP": "hei_00",
+  "TTYD_STORY": "405",
+  "TTYD_JUMP_LOG": "1",
+  "TTYD_EXIT_FRAMES": 2000
+ },
+ "settings": {
+  "playable_luigi": 0,
+  "hold_spring": 1
+ },
+ "input": [
+  "press_until_control b 900",
+  "dev pad 1 attach",
+  "dev wait 60",
+  "give 0x7",
+  "give 0x8",
+  "goto -100 27 50",
+  "until still 900",
+  "wait 20",
+  "dev pad 1 a 3",
+  "watch 60",
+  "expect motion stand 30",
+  "wait 20",
+  "dev pad 1 a 40",
+  "watch 120",
+  "expect control 30",
+  "expect motion stand 30",
+  "end"
+ ],
+ "log_must": [
+  "\\[jump\\] a plain jump \\(a tap",
+  "\\[jump\\] a Spring Jump from holding A"
+ ],
+ "timeout": 300,
+ "backend": "offscreen"
+}

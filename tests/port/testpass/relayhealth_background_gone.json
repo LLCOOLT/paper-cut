@@ -1,0 +1,60 @@
+{
+ "desc": "The relay's health: a phone guest's app goes to the background (its connection closed as going away, 1001) and the system ends it there, never back (TTYD_SYNC_BACKGROUND_AT ...:gone): once its place's wait is over the relay counts that session 'away', not a leave or a drop (the host's own end, quitting at TTYD_EXIT_FRAMES)",
+ "groups": [
+  "online",
+  "relayhealth"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "alone": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_EXIT_FRAMES": 3000
+ },
+ "online": {
+  "link": "local",
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 2900"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_EXIT_FRAMES": 3000
+    }
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait 2900"
+    ],
+    "env": {
+     "TTYD_SYNC_BACKGROUND_AT": "1200:600:gone"
+    },
+    "log_must": [
+     "net: the app goes to the background: its connections closed, its place kept",
+     "online: relay: [0-9]+ messages sent; closed \\(going away\\)",
+     "test: the system ends the app in the background, its connections closed"
+    ],
+    "exit": 0
+   }
+  ],
+  "check": {
+   "linked": false,
+   "progress": false,
+   "names": false,
+   "drift": false,
+   "relay_health": {
+    "join.guest": 1,
+    "end.away": 1,
+    "end.dropped": "<=1",
+    "resume.ok": 0,
+    "close.c1001": 1
+   }
+  }
+ },
+ "timeout": 400
+}

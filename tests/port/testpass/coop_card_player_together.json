@@ -1,0 +1,96 @@
+{
+ "desc": "Playing together, the host takes on one of Rogueport's card players by talking to them: the duel is played in its window where both stand. The host was taken to the duel's own stage, and the other player's game followed there, was sent back and followed again, over and over until the duel's end",
+ "groups": [
+  "mpparty",
+  "cards_online"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_02,w_bero",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1,2",
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_EXIT_FRAMES": 40000,
+  "TTYD_LABS": "online_party,cards_stage",
+  "TTYD_SET_cards_classic": 0,
+  "TTYD_MODERUN": "1",
+  "TTYD_MODERUN_TATTLES": "all",
+  "TTYD_CARDS_AUTO": "2",
+  "TTYD_RESULTS_PICK": "leave"
+ },
+ "online": {
+  "link": "relay",
+  "check": {
+   "progress": false,
+   "drift": false
+  },
+  "players": [
+   {
+    "role": "host",
+    "backend": "offscreen",
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_AUTO_TEXT": "0"
+    },
+    "input": [
+     "wait_peer coop 6000",
+     "wait 300",
+     "press_until_control b 3000",
+     "walk_to npc クリボー４ 900",
+     "wait 20",
+     "press_until_choice a 900",
+     "wait 30",
+     "press a",
+     "wait 120",
+     "shot duel",
+     "wait 300",
+     "dev mash key a cards over 6000",
+     "wait 300",
+     "press_until_control b 6000",
+     "where",
+     "wait 300"
+    ],
+    "log_must": [
+     "^\\[cards\\] duel against ",
+     "^\\[cards\\] the duel is over: ",
+     "\\[input\\] where: map 'gor_02', .*control 1,"
+    ],
+    "expect_shots": [
+     "duel"
+    ]
+   },
+   {
+    "role": "guest",
+    "backend": "offscreen",
+    "env": {},
+    "input": [
+     "wait_peer here 6000",
+     "wait 1500",
+     "shot meanwhile",
+     "wait 1500",
+     "where",
+     "wait 6000"
+    ],
+    "log_must": [
+     "\\[input\\] where: map 'gor_02',"
+    ],
+    "log_must_not": [
+     "co-op: the host went to gor_td",
+     "\\[cards2\\] in gor_td with no duel"
+    ],
+    "expect_shots": [
+     "meanwhile"
+    ]
+   }
+  ]
+ },
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "\\[warp\\] .*to gor_td"
+ ],
+ "timeout": 900
+}

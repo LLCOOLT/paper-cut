@@ -1,0 +1,68 @@
+{
+ "desc": "Day and night's on-screen time (Real time, the hour forced by daynight_test_hour) in Rogueport's plaza at 16:9: noon and night, 12-hour then 24-hour, then Show the time off",
+ "groups": [
+  "daynight",
+  "looks"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 3000
+ },
+ "settings": {
+  "daynight": 1,
+  "widescreen": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "background_input": 1
+ },
+ "input": [
+  "press_until_control b 600",
+  "until still",
+  "setting daynight_test_hour 49",
+  "wait 150 # dwell",
+  "shot noon_12h",
+  "coins 50",
+  "wait 40 # dwell",
+  "shot hud_out",
+  "setting daynight_test_hour 85",
+  "wait 150 # dwell",
+  "shot night_12h",
+  "setting daynight_clock_form 1",
+  "wait 30 # dwell",
+  "shot night_24h",
+  "setting daynight_test_hour 49",
+  "wait 150 # dwell",
+  "shot noon_24h",
+  "setting daynight_clock 0",
+  "wait 30 # dwell",
+  "shot off",
+  "end"
+ ],
+ "expect_shots": [
+  "noon_12h",
+  "night_12h",
+  "night_24h",
+  "noon_24h",
+  "off",
+  "hud_out"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[daynight\\] clock shown: 12:00 PM \\(12-hour, Real time, the sun\\)$",
+  "^\\[daynight\\] clock shown: 21:00 \\(24-hour, Real time, the moon\\)$",
+  "^\\[daynight\\] clock hidden: Show the time off$"
+ ],
+ "log_must_not": [
+  "(?i)validation error",
+  "(?i)device lost",
+  "\\[hooks\\] FULL",
+  "\\*\\*\\* crash"
+ ],
+ "timeout": 420
+}

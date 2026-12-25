@@ -1,0 +1,44 @@
+{
+ "desc": "Place sign (#118): \"Place name on every area entry\" at Banner, the remake linked: the big banner on entry, no small sign",
+ "groups": [
+  "place_names",
+  "place_sign"
+ ],
+ "new": true,
+ "versions": [
+  "us"
+ ],
+ "settings": {
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1,
+  "area_banner_every": 1
+ },
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 3000,
+  "TTYD_REMAKE_ROOT": "{remakedir}"
+ },
+ "timeout": 300,
+ "input": [
+  "wait 150",
+  "shot banner",
+  "wait 800",
+  "shot later",
+  "end"
+ ],
+ "expect_shots": [
+  "banner",
+  "later"
+ ],
+ "log_must": [
+  "^\\[place\\] banner for tik \\(map tik_01\\)$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "^\\[place\\] sign"
+ ],
+ "start": "tik_01@dokan_2.s405",
+ "user_from": "remake2d_prepare"
+}

@@ -1,0 +1,40 @@
+{
+ "desc": "Art Attack drawn as Play as Luigi with the remake look at 144 Hz (a 0.5.1 report from RecompLauncher, RTX 5060: 'art attack crashes game'): three loops steered round the enemies (hei_00, battle 4), each closed with its screen capture made, the cut-outs and the move's end, no crash",
+ "groups": [
+  "battle",
+  "artattack"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "hei_00",
+  "TTYD_PARTY": "1",
+  "TTYD_GOD": "1",
+  "TTYD_SP": "800",
+  "TTYD_EXIT_FRAMES": 4000
+ },
+ "settings": {
+  "framerate": "144",
+  "playable_luigi": 1,
+  "remake_look": 1,
+  "remake_models_on": 1
+ },
+ "input": "tests/port/input/star_art_attack_draw.txt",
+ "expect_shots": [
+  "ready",
+  "loop1",
+  "after"
+ ],
+ "timeout": 240,
+ "log_must": [
+  "^\\[artattack\\] loop closed: \\d+ points, capture made$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "\\[artattack\\] loop closed: .*out of memory",
+  "OSPanic"
+ ]
+}

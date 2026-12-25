@@ -1,0 +1,6 @@
+look=Gold Mario
+pick=0
+costume=0
+theme=0
+pm64=0
+slots=12:d7a528,12:d7a528

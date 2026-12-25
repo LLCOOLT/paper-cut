@@ -25,18 +25,14 @@
     "input": [
      "wait_seq 1 2000",
      "wait 420",
-     "press down",
-     "wait 20",
      "press a",
      "wait 45",
-     "press down",
-     "wait 20",
      "press a",
      "wait 120",
      "press b",
      "wait 30",
-     "press down",
-     "wait 20",
+     "press a",
+     "wait 45",
      "press a",
      "wait 45",
      "shot 10_party_pictures_in_room",
@@ -51,7 +47,8 @@
      "shot 11_party_no_save_file"
     ],
     "env": {
-     "TTYD_SYNC_TEST_RELAY": "127.0.0.1:{relay}"
+     "TTYD_SYNC_TEST_RELAY": "127.0.0.1:{relay}",
+     "TTYD_ONLINE_ROW": "Online...>Host a room>Party and more...>Party..."
     },
     "log_must": [
      "(?s)^\\[online\\] a room hosted from the title.*net: in the relay's room.*^\\[online\\] page: pictures.*^\\[together\\] pick 13 \\(Quiz party\\), arg 0, sent.*^\\[title\\] temporary file: to "

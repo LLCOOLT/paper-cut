@@ -8,7 +8,7 @@
 # Needs CMake 3.20 or newer and Visual Studio 2022 (or its Build Tools) with
 # "Desktop development with C++". Double-clicking build.bat builds the template.
 param(
-    [Parameter(Position = 0)][string]$Mod = "",
+    [string]$Mod = "", # (no [Parameter()]: that makes the script advanced, whose own -Debug clashes with ours)
     [switch]$New,
     [string]$Id = "",
     [switch]$Debug,

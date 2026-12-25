@@ -1,0 +1,80 @@
+{
+ "desc": "A slot of Paper Cut's own world and a file from before it: the player says it is the slot's; its achievements go to the room, the items come",
+ "groups": [
+  "archipelago",
+  "ap_file"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "user_gen": [
+  {
+   "script": "tools/port/mp_card.py",
+   "dest": "start.gci",
+   "args": [
+    "tests/port/full_run/checkpoints/{version}/06_petalburg.sav",
+    "--region",
+    "{version}",
+    "--card"
+   ]
+  },
+  {
+   "script": "tools/port/ap_standin_server.py",
+   "args": [
+    "--spawn",
+    "--port",
+    "{aport}",
+    "--slot",
+    "Mario",
+    "--seconds",
+    "420",
+    "--items",
+    "1346568199,1346568272",
+    "--missing",
+    "1346600960,1346600961",
+    "--game",
+    "Paper Cut",
+    "--slot-data",
+    "{\"goal\": 0, \"modes_as_items\": 1, \"special_places\": 1, \"death_link\": 0}"
+   ],
+   "dest": "ap_server.jsonl"
+  }
+ ],
+ "env": {
+  "TTYD_NO_MODS": "1",
+  "TTYD_AP_SERVER": "ws://127.0.0.1:{aport}",
+  "TTYD_AP_SLOT": "Mario",
+  "TTYD_LOAD_SAVE": "{out}/user/USA/Card A/01-G8ME-mariost_save_file.gci",
+  "TTYD_LOAD_SAVE_SLOT": "0",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_AP_FILE_ANSWER": "yes"
+ },
+ "input": [
+  "wait_seq 2 6000",
+  "press_until_control a 3000",
+  "wait 900",
+  "save",
+  "wait 60",
+  "end"
+ ],
+ "log_must": [
+  "\\[ask\\] ap-file: slot Mario, played 0: yes",
+  "archipelago: Paper Cut: gave Mushroom \\(2 of 2\\)",
+  "archipelago: Paper Cut: checked A Paper Adventure",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "archipelago: the server refused",
+  "archipelago: can't connect",
+  "\\[input\\] FAIL"
+ ],
+ "file_must": {
+  "user/ap_server.jsonl": [
+   "\"cmd\": \"LocationChecks\""
+  ]
+ },
+ "timeout": 300
+}

@@ -1,0 +1,6 @@
+# from the story chain's 79_general_white (tools/port/rando_legs.py)
+#at -321 0 30
+walk_to npc 繝励ル譌擾ｼ� 900
+press a
+press_until_control a 3000
+walk_to w_bero 900

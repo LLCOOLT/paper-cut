@@ -1,0 +1,49 @@
+{
+ "desc": "perf071_battle_remake_rooms_cold as 0.7.0 played it ($TTYD_REMAKE_NORMALAHEAD=0, $AURORA_DRAW_PIPELINE_THREAD=0): the boot's warmup at the layout before the rooms', every pipeline queued again behind the title and built through play; the battle's draws waiting behind them",
+ "groups": [
+  "perf071"
+ ],
+ "versions": [
+  "us"
+ ],
+ "env": {
+  "TTYD_FAST": null,
+  "TTYD_FPS_LOG": 1,
+  "TTYD_WATCHDOG": 240,
+  "TTYD_MAP": "muj_01",
+  "TTYD_STORY": 405,
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_GOD": 1,
+  "TTYD_PROFILE": "{out}/profile.txt",
+  "TTYD_PROFILE_FRAMES": "500-1700",
+  "TTYD_LABS": null,
+  "TTYD_REMAKE_PERF": 1,
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_MODELS": "1",
+  "TTYD_REMAKE_MAPS": "1",
+  "TTYD_WARMUP": "1",
+  "TTYD_REMAKE_NORMALAHEAD": "0",
+  "AURORA_DRAW_PIPELINE_THREAD": "0"
+ },
+ "input": [
+  "wait 240",
+  "where",
+  "audience 200",
+  "battle 0",
+  "wait 1500",
+  "where",
+  "shot end",
+  "end"
+ ],
+ "timeout": 420,
+ "new": true,
+ "log_must": [
+  "^\\[fps\\] present \\d+: ",
+  "^\\[input\\] (frame \\d+: )?end\\b"
+ ],
+ "cold_pipelines": true,
+ "log_must_not": [
+  "^\\[warmup\\] remake rooms: the normal buffer asked for",
+  "one kept for the draws'"
+ ]
+}

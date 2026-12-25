@@ -8,7 +8,8 @@
  ],
  "backend": "headless",
  "env": {
-  "TTYD_MAP": "gor_01"
+  "TTYD_MAP": "gor_01",
+  "TTYD_SET_lab_handoff": "1"
  },
  "online": {
   "link": "relay",

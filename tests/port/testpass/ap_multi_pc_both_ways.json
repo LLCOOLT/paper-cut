@@ -1,0 +1,118 @@
+{
+ "desc": "Archipelago built in against a REAL server (Archipelago 0.6.8's MultiServer.py with the TTYD apworld 0.14.1 and Paper Cut's own: the ap-rig folder, tools/port/ap_real_server.py) with a second player (tools/port/ap_real_peer.py, a scripted client in the same room); tools/port/ap_multi_check.py counts what went where: seed multi2_ttyd_papercut (Mario, TTYD, the peer; Cut, Paper Cut, the game), release allowed any time. Cut's !hint about its mode in Mario's world is answered; its !release sends Mario every item of his in Cut's world, each received once; the peer's three finds reach Cut, each given once with its notice; achievements earned after the release send nothing again",
+ "groups": [
+  "ap_real",
+  "ap_multi"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "needs_ap_rig": [
+  "multi2_ttyd_papercut"
+ ],
+ "user_gen": [
+  {
+   "script": "tools/port/ap_real_server.py",
+   "args": [
+    "--seed",
+    "multi2_ttyd_papercut",
+    "--port",
+    "{aport}",
+    "--seconds",
+    "1200",
+    "--extra",
+    "--release_mode enabled"
+   ],
+   "dest": "ap_server.log"
+  }
+ ],
+ "mid_gen": [
+  {
+   "script": "tools/port/ap_real_peer.py",
+   "args": [
+    "--slot",
+    "Mario",
+    "--game",
+    "Paper Mario: The Thousand-Year Door",
+    "--port",
+    "{aport}",
+    "--items",
+    "7",
+    "--wait",
+    "4",
+    "--do",
+    "check:Rogueport Westside: Star Piece 2|Rogueport Eastside: Star Piece 1|Rogueport Westside Shop: Thunder Bolt",
+    "--detach"
+   ],
+   "dest": "ap_peer.jsonl",
+   "when": "archipelago: Paper Cut's own world"
+  },
+  {
+   "script": "tools/port/ap_multi_check.py",
+   "args": [
+    "--log",
+    "{out}/log.txt",
+    "--server",
+    "{user}/ap_server.log",
+    "--slot",
+    "Cut",
+    "--pc",
+    "--peer",
+    "{user}/ap_peer.jsonl",
+    "--peer-slot",
+    "Mario",
+    "--from",
+    "Mario",
+    "--min-given",
+    "3"
+   ],
+   "dest": "ap_check.txt",
+   "when": "\\[input\\] where have 1 = "
+  }
+ ],
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_PARTY": "1",
+  "TTYD_NO_MODS": "1",
+  "TTYD_AP_SERVER": "ws://127.0.0.1:{aport}",
+  "TTYD_AP_SLOT": "Cut",
+  "TTYD_AP_SOCKET": "mbedtls",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 200000,
+  "TTYD_STORY": "25",
+  "TTYD_AP_SAY": "!hint Mode: Exhibition matches;!release"
+ },
+ "input": "tests/port/input/ap_multi_pc_both_ways.txt",
+ "log_must": [
+  "archipelago: connected as Cut",
+  "archipelago: Paper Cut's own world",
+  "archipelago: hint: \\[Hint\\]: Cut's Mode: Exhibition matches is at Rogueport Eastside: Star Piece 1 in Mario's World",
+  "archipelago: Received Maple Syrup from Mario\\.",
+  "archipelago: Paper Cut: gave Mode: Exhibition matches",
+  "\\[input\\] end"
+ ],
+ "log_must_not": [
+  "archipelago: the server refused",
+  "\\*\\*\\* crash",
+  "archipelago: Paper Cut: checked Name Recalled"
+ ],
+ "file_must": {
+  "user/ap_check.txt": [
+   "^verdict: ok$"
+  ],
+  "user/ap_server.log": [
+   "Cut \\(Team #1\\) has released all remaining items from their world",
+   "\\(Team #1\\) Cut sent Star Piece to Mario \\(Name Recalled\\)"
+  ]
+ },
+ "timeout": 300,
+ "log_count": [
+  {
+   "rx": "archipelago: Received Maple Syrup from Mario\\.",
+   "min": 1,
+   "max": 1
+  }
+ ]
+}

@@ -1,0 +1,67 @@
+{
+ "desc": "The host of a room in the list removes a player: the relay keeps that player's address out a few minutes as well as its ticket, so its game started again (a new session id) is not back a moment later. Before, only the ticket and the session id were refused, and a restart had neither",
+ "groups": [
+  "online"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "gor_01"
+ },
+ "online": {
+  "link": "relay",
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait_peer here 60000",
+     "wait_peer !here 60000",
+     "wait 1200"
+    ],
+    "env": {
+     "TTYD_SYNC_LIST": "Tester",
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_EXIT_FRAMES": 60000,
+     "TTYD_SYNC_REMOVE_AT": "6000:2"
+    },
+    "log_must": [
+     "net: the relay asked to take player 2's place's game out \\(removed from a listed room\\), its address kept out a while",
+     "net: player 2 removed from the room"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait_peer here 60000",
+     "wait_peer !here 60000",
+     "wait 900"
+    ],
+    "env": {
+     "TTYD_EXIT_FRAMES": 60000,
+     "TTYD_SYNC_END_PICK": "title"
+    },
+    "log_must": [
+     "co-op: the host removed this player",
+     "end: The host removed you from the room"
+    ],
+    "log_must_not": [
+     "check its second half"
+    ]
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false,
+   "linked": false,
+   "names": false
+  }
+ },
+ "file_must": {
+  "relay.txt": [
+   "guest dropped by the host \\(block\\)"
+  ]
+ },
+ "timeout": 400
+}

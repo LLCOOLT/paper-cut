@@ -1,0 +1,108 @@
+# from the story chain's 84_card_keys (tools/port/rando_legs.py)
+#at 283 0 -19
+walk_to 225 -25 100
+wait 16
+walk_to 225 25 100
+wait 16
+walk_to 225 75 100
+wait 16
+walk_to 225 125 100
+wait 16
+walk_to 175 125 100
+wait 16
+walk_to 125 125 100
+wait 16
+walk_to 125 75 100
+wait 16
+walk_to 125 25 100
+wait 16
+walk_to 125 -25 100
+wait 16
+walk_to 125 -75 100
+wait 16
+walk_to 125 -125 100
+wait 16
+walk_to 75 -125 100
+wait 16
+walk_to 25 -125 100
+wait 16
+walk_to 25 -75 100
+wait 16
+walk_to 25 -25 100
+wait 16
+walk_to -25 -25 100
+wait 16
+walk_to -25 25 100
+wait 16
+walk_to -75 25 100
+wait 16
+walk_to -75 75 100
+wait 16
+walk_to -125 75 100
+wait 16
+walk_to -125 125 100
+wait 16
+walk_to -75 125 100
+wait 16
+walk_to -25 125 100
+wait 16
+walk_to 25 125 100
+wait 16
+walk_to 75 125 100
+wait 16
+walk_to 75 75 100
+wait 16
+walk_to 125 75 100
+wait 16
+walk_to 175 75 100
+wait 16
+walk_to 175 25 100
+wait 16
+walk_to 175 -25 100
+wait 16
+walk_to 175 -75 100
+wait 16
+walk_to 175 -125 100
+wait 16
+walk_to 125 -125 100
+wait 16
+walk_to 75 -125 100
+wait 16
+walk_to 75 -75 100
+wait 16
+walk_to 25 -75 100
+wait 16
+walk_to -25 -75 100
+wait 16
+walk_to -75 -75 100
+wait 16
+walk_to -125 -75 100
+wait 16
+walk_to -125 -125 100
+wait 16
+walk_to -175 -125 100
+wait 16
+walk_to -175 -75 100
+wait 16
+walk_to -175 -25 100
+wait 16
+walk_to -175 25 100
+wait 16
+walk_to -175 75 100
+wait 16
+walk_to -175 25 100
+wait 16
+walk_to -175 -25 100
+wait 16
+walk_to -225 -25 100
+wait 16
+walk_to -275 -25 100
+wait 16
+walk_to -325 -25 100
+walk_to -350 25 200
+stick 0 127 10
+wait 15
+press a
+press_until_control cdown 3000
+walk_to -275 -25 200
+walk_to e_bero 3000

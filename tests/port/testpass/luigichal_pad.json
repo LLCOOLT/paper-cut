@@ -1,0 +1,100 @@
+{
+ "desc": "Luigi's challenge turned on by a controller alone in the Start menu's Settings, its Starting BP one step up (24), the menu closed: 24 BP on the file",
+ "groups": [
+  "luigichal",
+  "challenges"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_LUIGICHAL_COSTS": "1",
+  "TTYD_EXIT_FRAMES": 12000,
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_PAUSE_ROW": "Adventure/Rule sets/Luigi's challenge"
+ },
+ "settings": {
+  "background_input": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1
+ },
+ "input": [
+  "wait 60",
+  "press_until_control b 1500",
+  "dev pad 1 attach",
+  "dev wait 30",
+  "dev pad 1 start 4",
+  "dev until menu 120",
+  "dev wait 40",
+  "dev ifnot tab=settings then pad 1 right 4",
+  "dev wait 16",
+  "dev ifnot tab=settings then pad 1 right 4",
+  "dev wait 16",
+  "dev ifnot tab=settings then pad 1 right 4",
+  "dev wait 16",
+  "dev ifnot tab=settings then pad 1 right 4",
+  "dev wait 16",
+  "dev ifnot tab=settings then pad 1 right 4",
+  "dev wait 16",
+  "dev ifnot tab=settings then pad 1 right 4",
+  "dev wait 16",
+  "dev ifnot tab=settings then pad 1 right 4",
+  "dev wait 16",
+  "dev ifnot tab=settings then pad 1 right 4",
+  "dev wait 16",
+  "dev ifnot tab=settings then pad 1 right 4",
+  "dev wait 16",
+  "dev expect tab=settings",
+  "dev pad 1 a 4",
+  "dev wait 90",
+  "dev expect page=settings",
+  "shot off",
+  "dev pad 1 a 4",
+  "dev wait 30",
+  "dev expect setting challenge_luigi=1",
+  "dev pad 1 down 4",
+  "dev wait 30",
+  "dev pad 1 a 4",
+  "dev wait 30",
+  "dev expect setting challenge_luigi_bp=3",
+  "shot on",
+  "dev ifnot control then pad 1 cancel 4",
+  "dev wait 30",
+  "dev ifnot control then pad 1 cancel 4",
+  "dev wait 30",
+  "dev ifnot control then pad 1 cancel 4",
+  "dev wait 30",
+  "dev ifnot control then pad 1 cancel 4",
+  "dev wait 30",
+  "dev ifnot control then pad 1 cancel 4",
+  "dev wait 30",
+  "dev ifnot control then pad 1 cancel 4",
+  "dev wait 30",
+  "wait 90",
+  "shot notice",
+  "end"
+ ],
+ "timeout": 600,
+ "log_must": [
+  "^\\[luigichal\\] file on: BP 3 -> 24 ",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "\\[flows\\] FAIL",
+  "font: no glyph for"
+ ],
+ "expect_shots": [
+  "off",
+  "on",
+  "notice"
+ ]
+}

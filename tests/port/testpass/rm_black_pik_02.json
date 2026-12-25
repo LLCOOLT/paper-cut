@@ -1,0 +1,59 @@
+{
+ "desc": "Remake rooms: Poshley Sanctum's walls turned from the sun are lit (a room exponent of 0 gave no number, black)",
+ "groups": [
+  "remake_rooms_black"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_NO_LAUNCHER": "1",
+  "TTYD_MAP": "pik_02",
+  "TTYD_STORY": "338",
+  "TTYD_PARTY": "1",
+  "TTYD_GOD": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_WINDOW_SIZE": "1920x1080",
+  "TTYD_SHOT_FINAL": "1",
+  "TTYD_CLEAN_FRAME": "1",
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_MODELS": "1",
+  "TTYD_REMAKE_MAPS": "1",
+  "TTYD_REMAKE_ROOMS_DEV": "1",
+  "TTYD_REMAKE_DEFERRED_CHECK": "1"
+ },
+ "settings": {
+  "skip_any_scene": 1,
+  "skip_scenes": 1,
+  "background_input": 1,
+  "skip_intro": 1,
+  "widescreen": 1,
+  "window_w": 1920,
+  "window_h": 1080,
+  "remake_look": 1,
+  "remake_rooms": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1
+ },
+ "input": [
+  "press_until_control b 1500",
+  "wait 300",
+  "where",
+  "shot entry",
+  "end"
+ ],
+ "log_must": [
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "post bloom bright.*FAIL"
+ ],
+ "expect_shots": [
+  "entry"
+ ],
+ "timeout": 420,
+ "user_from": "remake2d_prepare"
+}

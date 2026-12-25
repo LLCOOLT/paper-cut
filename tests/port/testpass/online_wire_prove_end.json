@@ -1,0 +1,53 @@
+{
+ "desc": "A friends' proof that never comes: after a while the link ends in words, never waited for without end, and both games go on",
+ "groups": [
+  "online"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_EXIT_FRAMES": 3600
+ },
+ "online": {
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 3000"
+    ],
+    "env": {
+     "TTYD_SYNC_PROVE_TEST": "600000",
+     "TTYD_SYNC_PROVE_END": "2000"
+    },
+    "log_must": [
+     "player 2's session waits for the friends' proof",
+     "player 2's proof never came: the link ends"
+    ],
+    "log_must_not": [
+     "player 2's session begins",
+     "removed from the room"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait 3000"
+    ],
+    "env": {},
+    "log_must": [
+     "Removed|removed"
+    ]
+   }
+  ],
+  "link": "relay",
+  "check": {
+   "progress": false,
+   "names": false,
+   "linked": false
+  }
+ },
+ "timeout": 420
+}

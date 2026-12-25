@@ -1,0 +1,108 @@
+{
+ "desc": "a guest who leads Mario runs into the host's enemy: the host's game has it touched, the battle is shared, and they lead him again after it",
+ "groups": [
+  "online",
+  "together",
+  "onl10"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "win_00",
+  "TTYD_STORY": 76,
+  "TTYD_PARTY": "1",
+  "TTYD_GSWF": "0",
+  "TTYD_EXIT_FRAMES": 14000,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_GOD": 1,
+  "TTYD_ONL_MARIO": 1,
+    "TTYD_ONL_NPC": 1,
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_GOD_POWER": 2
+ },
+ "online": {
+  "pace": 60,
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait_peer coop1 4000",
+     "wait 1100",
+     "online enemy_to_seat",
+     "wait_peer battle 9000",
+     "wait 2000",
+     "wait_seq 2 12000",
+     "wait 1200"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_SYNC_SEAT_YES": "1",
+     "TTYD_SYNC_ENEMY_TO_SEAT": "0:1:60:0"
+    },
+    "log_must": [
+     "mario: led by player 2",
+     "test: the enemy .* put by seat 1's character",
+          "room: .* touched where its player saw it, \\d+ units from here[\\s\\S]*mario: led by player 2"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait_peer room1 4000",
+     "wait 1200",
+     "stick 127 0 60",
+     "stick -127 0 40",
+     "stick 127 0 60",
+     "stick -127 0 40",
+     "stick 127 0 60",
+     "stick -127 0 40",
+     "stick 127 0 60",
+     "stick -127 0 40",
+     "stick 127 0 60",
+     "stick -127 0 40",
+     "stick 127 0 60",
+     "stick -127 0 40",
+     "stick 127 0 60",
+     "stick -127 0 40",
+     "stick 127 0 60",
+     "stick -127 0 40",
+     "stick 127 0 60",
+     "stick -127 0 40",
+     "stick 127 0 60",
+     "stick -127 0 40",
+     "stick 127 0 60",
+     "stick -127 0 40",
+     "stick 127 0 60",
+     "stick -127 0 40",
+     "stick 127 0 60",
+     "stick -127 0 40",
+     "stick 127 0 60",
+     "stick -127 0 40",
+     "wait_peer battle 6000",
+     "wait_peer field 12000",
+     "wait 300",
+     "stick -127 0 30",
+     "wait 300"
+    ],
+    "env": {
+     "TTYD_SYNC_SEAT_ASK_AT": "700:1"
+    },
+    "log_must": [
+     "mario: this game's own leads",
+     "battle \\d+: joining the other player's battle"
+    ],
+    "log_must_not": [
+     "invitation dropped"
+    ]
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false
+  },
+  "faults": "delay:50-50"
+ },
+ "timeout": 420
+}

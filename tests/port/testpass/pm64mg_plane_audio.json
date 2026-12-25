@@ -1,0 +1,57 @@
+{
+ "desc": "Audio oracle, Paper Mario 64's minigame music: the Pianta Parlor's Plane game (yuu_00) with the Soundtrack on Paper Mario 64's and the tester's ROM: its game starts and BGM_EVT_MINIGAME1 plays PM64's Playroom (song 0x85) from the ROM, the port's own sequence player; the 48 kHz mix checked against the song's own offline render (tools/port/audio_oracle.py): the right song, heard, its level against the GameCube anchor, no gap, clip or restart",
+ "groups": [
+  "audio",
+  "audio_oracle",
+  "pm64",
+  "pm64_minigame_music"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "env": {
+  "TTYD_AUDIO_WAV": "{out}/audio.wav",
+  "TTYD_AUDIO_RATE": 48000,
+  "TTYD_MUSIC_LOG": 1,
+  "TTYD_MAP": "yuu_00",
+  "TTYD_STORY": "405",
+  "TTYD_PM64_ROM": "{pm64rom}",
+  "TTYD_PM64_LOG": 1,
+  "TTYD_PM64_LOUDNESS": 40,
+  "TTYD_PM64_SONG_DUMP": "{out}/pm64",
+  "TTYD_EXIT_FRAMES": 3600,
+  "TTYD_WATCHDOG": "300"
+ },
+ "settings": {
+  "sfx_volume": 0,
+  "ambience_volume": 0,
+  "pm64_music": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "wait 2400",
+  "end"
+ ],
+ "log_must": [
+  "^\\[pm64\\] TTYD_PM64_ROM: linked US",
+  "^\\[pm64\\] music: Paper Mario 64: Playroom$",
+  "^\\[music log\\] frame \\d+: open Paper Mario 64: Playroom: 32000 Hz, song 0x85,",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "can't be played",
+  "can't be read",
+  "STUCK",
+  "OSPanic",
+  "\\[input\\] FAIL",
+  "TWICE: "
+ ],
+ "timeout": 1200,
+ "audio_oracle": {
+  "anchor": "gc",
+  "need_music": true,
+  "pm64_dump": "{out}/pm64"
+ }
+}

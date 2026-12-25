@@ -1,0 +1,71 @@
+{
+ "desc": "Luigi's challenge by the mouse alone on the Start menu's Settings: its row clicked on, its Starting BP clicked from 16 to 24, the menu closed: the file starts at 24 BP",
+ "groups": [
+  "luigichal",
+  "challenges"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_LUIGICHAL_COSTS": "1",
+  "TTYD_EXIT_FRAMES": 12000,
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_PAUSE_ROW": "Adventure/Rule sets/Challenge seals"
+ },
+ "settings": {
+  "background_input": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1
+ },
+ "input": [
+  "until still 1200",
+  "dev click 0.5 0.62 right",
+  "dev wait 30",
+  "dev ifnot menu then click 0.5 0.62 right",
+  "dev wait 30",
+  "dev until menu 120",
+  "dev wait 40",
+  "dev click tab:settings",
+  "dev wait 40",
+  "dev click tab:settings",
+  "dev wait 60",
+  "dev click row:Luigi's_challenge",
+  "dev wait 20",
+  "dev ifnot setting challenge_luigi=1 then click row:Luigi's_challenge",
+  "dev wait 20",
+  "dev expect setting challenge_luigi=1",
+  "dev click row:Starting_BP",
+  "dev wait 20",
+  "dev ifnot setting challenge_luigi_bp=3 then click row:Starting_BP",
+  "dev wait 20",
+  "dev expect setting challenge_luigi_bp=3",
+  "shot rows",
+  "press_until_control b 900",
+  "wait 60",
+  "shot notice",
+  "end"
+ ],
+ "timeout": 600,
+ "log_must": [
+  "^\\[luigichal\\] file on: BP 3 -> 24 ",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "\\[flows\\] FAIL",
+  "font: no glyph for"
+ ],
+ "expect_shots": [
+  "rows",
+  "notice"
+ ]
+}

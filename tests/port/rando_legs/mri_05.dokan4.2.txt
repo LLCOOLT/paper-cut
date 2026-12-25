@@ -1,0 +1,10 @@
+# from the story chain's 35_crowd (tools/port/rando_legs.py)
+#at 241 -140 -3
+walk_to 215 -100 600
+walk_to 215 -132 60
+stick 127 0 10 a
+stick 127 0 4
+wait 15
+walk_to 248 -132 60
+hold down 30
+press_until_control a 3000

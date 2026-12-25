@@ -1,0 +1,85 @@
+{
+ "desc": "Star Finder at an Archipelago seed's Dazzle (a stand-in server; Dazzle Item 1, location 78780974, holds an item; none given yet, GSW 1726 = 0; one Star Piece in hand): his list is Star Finder (free) and the seed's reward beside it; A on Star Finder, Yes: in the pouch, the Star Piece kept, the seed's reward not taken (GSW 1726 still 0, no check sent for 78780974)",
+ "groups": [
+  "star_finder",
+  "archipelago"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_NO_MODS": "1",
+  "TTYD_AP_SERVER": "ws://127.0.0.1:{aport}",
+  "TTYD_AP_SLOT": "Mario",
+  "TTYD_AP_SOCKET": "mbedtls",
+  "TTYD_MAP": "tik_00",
+  "TTYD_STORY": 405,
+  "TTYD_PARTY": "1",
+  "TTYD_GSW": "1726:0",
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_STORY_KICK": "talk:rel_tik__starmaniac_talk",
+  "TTYD_STORY_KICK_AFTER": "400"
+ },
+ "settings": {
+  "star_finder": 1,
+  "badge_try": 0,
+  "skip_scenes": 1
+ },
+ "user_gen": [
+  {
+   "script": "tools/port/ap_standin_server.py",
+   "args": ["--spawn", "--port", "{aport}", "--slot", "Mario", "--seconds", "900", "--items", "", "--slot-data",
+            "{\"goal\":1,\"remote_items\":0,\"death_link\":0}", "--missing", "78780974,78780975",
+            "--placements", "78780974:77772120:1,78780975:77772120:1"],
+   "dest": "ap_server.jsonl"
+  }
+ ],
+ "input": [
+  "wait 200",
+  "practice stat pieces 1",
+  "wait 100",
+  "where have 365",
+  "press_until_choice a 2400",
+  "press a",
+  "press_until_holds a list 900",
+  "wait 20",
+  "shot 01_list",
+  "press a",
+  "press_until_choice a 900",
+  "shot 02_ask",
+  "press a",
+  "wait 60",
+  "press_until_control b 1500",
+  "wait 60",
+  "where have 365",
+  "where gsw 1726",
+  "end"
+ ],
+ "expect_shots": [
+  "01_list",
+  "02_ask"
+ ],
+ "log_must": [
+  "archipelago: connected as Mario",
+  "^\\[star finder\\] in Dazzle's list beside a seed's reward \\(item 0x[0-9A-F]+, 1 Star Pieces\\)$",
+  "^\\[input\\] where have 365 = 0(?: \\(\\S+\\))?$",
+  "^\\[star finder\\] in the pouch$",
+  "^\\[input\\] where have 365 = 1(?: \\(\\S+\\))?$",
+  "^\\[input\\] where gsw \\S+ \\(1726\\) = 0$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\[ap\\] Dazzle's reward 1 ",
+  "\\[input\\] FAIL",
+  "OSPanic",
+  "archipelago: can't connect"
+ ],
+ "file_must_not": {
+  "user/ap_server.jsonl": [
+   "\"cmd\": \"LocationChecks\", \"locations\": \\[[^\\]]*\\b78780974\\b"
+  ]
+ },
+ "timeout": 700
+}

@@ -1,0 +1,72 @@
+{
+ "desc": "The same with the finale's light off",
+ "groups": [
+  "rmfin"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_MAP": "usu_00,sekai_yami2",
+  "TTYD_STORY": "400",
+  "TTYD_EXIT_FRAMES": 40000,
+  "TTYD_SHOT_FINAL": "1",
+  "TTYD_WINDOW_SIZE": "1280x720",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_MODELS": "1",
+  "TTYD_REMAKE_MAPS": "1",
+  "TTYD_REMAKE_FINALE": "0"
+ },
+ "settings": {
+  "skip_any_scene": 0,
+  "background_input": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1
+ },
+ "input": [
+  "wait 90 # dwell",
+  "shot usu_00_0",
+  "wait 90 # dwell",
+  "shot usu_00_1",
+  "wait_map muj_01 6000",
+  "wait 90 # dwell",
+  "shot muj_01_0",
+  "wait 90 # dwell",
+  "shot muj_01_1",
+  "wait_map pik_01 6000",
+  "wait 90 # dwell",
+  "shot pik_01_0",
+  "wait 90 # dwell",
+  "shot pik_01_1",
+  "wait_map bom_02 6000",
+  "wait 90 # dwell",
+  "shot bom_02_0",
+  "wait 90 # dwell",
+  "shot bom_02_1",
+  "wait_map las_26 6000",
+  "where",
+  "end"
+ ],
+ "expect_shots": [
+  "usu_00_0",
+  "usu_00_1",
+  "muj_01_0",
+  "muj_01_1",
+  "pik_01_0",
+  "pik_01_1",
+  "bom_02_0",
+  "bom_02_1"
+ ],
+ "log_must": [
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "the finale's"
+ ],
+ "timeout": 900,
+ "new": true
+}

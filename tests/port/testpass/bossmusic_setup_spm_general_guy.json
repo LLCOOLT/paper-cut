@@ -1,0 +1,44 @@
+{
+ "desc": "PM64 bosses keep their own battle theme whatever the setup: Classic+, Original and the Super Paper Mario pack put in place with a PM64 ROM linked (no Paper Mario 64 pack) once set pm64_boss_music off, so General Guy's refight from the board (TTYD_MODE_TEST=pm64:4:2) played TTYD's mid-boss theme (0.7.1 playtest: every PM64 boss, SPM bosses fine); it plays PM64's General Guy Battle",
+ "groups": [
+  "pm64",
+  "bossmusic"
+ ],
+ "versions": [
+  "us"
+ ],
+ "settings": {
+  "pm64_join": 0,
+  "skip_scenes": 1,
+  "skip_any_scene": 1
+ },
+ "env": {
+  "TTYD_PM64_ROM": "{pm64rom}",
+  "TTYD_PM64_LOG": 1,
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": 405,
+  "TTYD_MODE_TEST": "pm64:4:2",
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_SETUP_USE": "plus,original,spm",
+  "TTYD_SETUP_BASELINE": null
+ },
+ "input": [
+  "wait_seq 4 6000",
+  "wait 300",
+  "end"
+ ],
+ "log_must": [
+  "\\[pm64\\] TTYD_PM64_ROM: linked US",
+  "\\[setup\\] put in place: ",
+  "\\[pm64\\] boss: General Guy",
+  "\\[music\\] BGM_CHUBOSS_BATTLE1: Paper Mario 64: General Guy Battle \\(a Paper Mario 64 boss's own\\)",
+  "\\[music\\] battle music: BGM_CHUBOSS_BATTLE1"
+ ],
+ "log_must_not": [
+  "\\[music\\] battle with no music",
+  "boss song 0x[0-9A-F]+ can't be played",
+  "boss song 0x[0-9A-F]+ not played"
+ ],
+ "timeout": 600
+}

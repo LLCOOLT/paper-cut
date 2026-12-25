@@ -4,6 +4,7 @@
  * relative to the AnimData), decodes it with portAnimDecode and checks the
  * native graph field by field, which parts stay big-endian in the blob, the
  * read patterns animdrv uses, idempotency/release, and the error paths. */
+#include "damage.h"
 #include "port/anim_pc.h"
 #include "port/bedecode.h"
 #include "driver/animdrv.h"
@@ -154,7 +155,7 @@ static uint8_t* buildModel(void) {
         portPutBE32(m + O_POSIDX + i * 4, 2 - i);
         portPutBE32(m + O_NRMIDX + i * 4, i & 1);
         portPutBE32(m + O_CLRIDX + i * 4, 1);
-        portPutBE32(m + O_TEXIDX0 + i * 4, 0x10000 + i); /* high half set: truncated to u16 */
+        portPutBE32(m + O_TEXIDX0 + i * 4, 0x10000 + (i & 1)); /* high half set: truncated to u16 */
     }
     m[O_CLR + 0] = 0x11; m[O_CLR + 1] = 0x22; m[O_CLR + 2] = 0x33; m[O_CLR + 3] = 0x44;
     for (i = 0; i < 4; i++) putF(m + O_TEXVTX + i * 4, 0.25f * i);
@@ -270,7 +271,7 @@ static void testDecode(void) {
     for (i = 0; i < 3; i++) {
         idx = (u16*)((u32*)r->posIndex + i) + 1;
         CHECK(portBE16(idx) == 2 - i);
-        CHECK((u16)portBE32((u32*)r->texIndex[0] + i) == i); /* multi-texture path truncates the u32 */
+        CHECK((u16)portBE32((u32*)r->texIndex[0] + i) == (i & 1)); /* multi-texture path truncates the u32 */
     }
 
     CHECK(r->texData[0].bindId == 0 && r->texData[0].wrapFlags == -1);
@@ -401,10 +402,73 @@ static void testErrors(void) {
     CHECK(portAnimLiveCount() == 0); /* failures register nothing */
 }
 
+/* a damaged model that decodes: nothing in it reaches past its own tables (the game's code doesn't look) */
+static void checkInside(const AnimationPoseData* r) {
+    s32 i, j, c, k;
+    for (i = 0; i < r->shapeCount; i++) {
+        for (j = 0; j < r->shapes[i].shapeDrawCount; j++) {
+            const AnimPoseShapeDraw* d = &r->draws[r->shapes[i].shapeDrawStart + j];
+            for (c = 0; c < d->drawCallCount; c++) {
+                const AnimDrawCallEntry* dc = &r->drawCalls[d->firstDrawCall + c];
+                CHECK(dc->count <= 0 || (s64)dc->first + d->firstIdPos + dc->count <= r->bufferPosIdxNum);
+            }
+        }
+    }
+    for (i = 0; i < r->animCount; i++) {
+        const AnimData* a = r->anims[i].data;
+        for (k = 0; a != NULL && k < a->keyframeCount; k++) {
+            const AnimKeyframe* kf = &a->keyframes[k];
+            s32 at = 0;
+            for (j = 0; j < kf->vtxPosCount; j++) {
+                at += a->vtxPosDeltas[(kf->vtxPosStart + j) * 4];
+                CHECK(at < r->bufferPosNum);
+            }
+        }
+    }
+}
+
+static void testDamaged(void) {
+    uint32_t before;
+    uint8_t* m;
+    AnimationPoseData* r;
+    int i;
+    /* a draw call past the index arrays: left out; a point's number past the points: the first one's */
+    m = buildModel();
+    before = portAnimMended();
+    portPutBE32(m + O_DRAWCALLS + 4, 4000);
+    portPutBE32(m + O_POSIDX + 8, 0x7000);
+    r = portAnimDecode(m, MODEL_SIZE, "far");
+    CHECK(r != NULL && r->drawCalls[0].count == 0 && r->drawCalls[1].count == 2 && portAnimMended() > before);
+    portAnimRelease(m);
+    free(m);
+    /* a change of a point past the points: that run ends before it */
+    m = buildModel();
+    m[O_ANIM_A + A_POSD + 4] = 200;
+    r = portAnimDecode(m, MODEL_SIZE, "far change");
+    CHECK(r != NULL && r->anims[0].data->keyframes[1].vtxPosCount == 1);
+    portAnimRelease(m);
+    free(m);
+    for (i = 0; i < 60000; i++) {
+        static uint8_t* sBlob; /* (static: kept over the longjmp) */
+        size_t n;
+        m = buildModel();
+        n = damage(m, MODEL_SIZE, 0);
+        sBlob = (uint8_t*)malloc(n + 1);
+        memcpy(sBlob, m, n);
+        free(m);
+        if (!decodeFails(sBlob, (uint32_t)n)) {
+            checkInside(portAnimRoot(sBlob));
+            portAnimRelease(sBlob);
+        }
+        free(sBlob);
+    }
+}
+
 int main(void) {
     portAnimErrorHook = onError;
     testDecode();
     testErrors();
+    testDamaged();
     printf("anim_test: %d checks, %d failures\n", sChecks, sFailures);
     return sFailures ? 1 : 0;
 }

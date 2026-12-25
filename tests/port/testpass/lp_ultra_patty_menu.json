@@ -1,0 +1,91 @@
+{
+ "desc": "0.7.1 Ultra moves: Patty's menu at Super rank has his three moves and no Tall Order; at Ultra rank the same three then Tall Order as the fourth row, every row used (the move sweep), tik_01 battle 25; story 345 (back in Rogueport after chapter 6), where the story gives Super rank: from 373 (Lord Crump beaten in chapter 7, haven_rivals.h) it catches Patty up to Ultra (luigi_rank_pc.c)",
+ "groups": [
+  "luigi_partners",
+  "luigi_partners_ultra"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "tik_01",
+  "TTYD_STORY": 345,
+  "TTYD_PARTY": "4,1,2,3,5,6,7",
+  "TTYD_PARTY_RANK": 1,
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_AUTO_BATTLE_ASSIST": 2,
+  "TTYD_AUTO_BATTLE_TURNS": 200,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_MOVE_SWEEP": 1,
+  "TTYD_MOVE_SWEEP_IMMUNE": 1,
+  "TTYD_MOVE_SWEEP_PARTNER_FIRST": 1,
+  "TTYD_GOD": 1,
+  "TTYD_FOE_HP": 999,
+  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_LUIGI_JOINED": 64,
+  "TTYD_LUIGI_WORN": "6",
+  "TTYD_LUIGI_RANK": "6:1"
+ },
+ "settings": {
+  "pm64_partners": 0,
+  "luigi_partners": 1,
+  "widescreen": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "background_input": 1,
+  "playable_luigi": 1
+ },
+ "input": [
+  "wait 160",
+  "practice member 34 join",
+  "practice member 34 wear",
+  "practice member 34 show",
+  "wait 30",
+  "practice member 34 rank 1",
+  "practice member 34 show",
+  "maxfp 99",
+  "fp 99",
+  "battle 25",
+  "wait_seq 4 2500",
+  "wait 20",
+  "wait_seq 2 30000",
+  "wait 60",
+  "press_until_control b 1500",
+  "wait 30",
+  "practice member 34 rank 2",
+  "practice member 34 show",
+  "maxfp 99",
+  "fp 99",
+  "battle 25",
+  "wait_seq 4 2500",
+  "wait 20",
+  "wait_seq 2 30000",
+  "wait 30",
+  "end"
+ ],
+ "log_must": [
+  "^\\[movesweep\\] sl_pa_hop 'Spin Hop' \\(row 1 of 3, rank 1\\): used$",
+  "^\\[movesweep\\] sl_pa_spin 'Top Spin' \\(row 2 of 3, rank 1\\): used$",
+  "^\\[movesweep\\] sl_pa_toss 'Layer Toss' \\(row 3 of 3, rank 1\\): used$",
+  "^\\[movesweep\\] sl_pa_hop 'Spin Hop' \\(row 1 of 4, rank 2\\): used$",
+  "^\\[movesweep\\] sl_pa_spin 'Top Spin' \\(row 2 of 4, rank 2\\): used$",
+  "^\\[movesweep\\] sl_pa_toss 'Layer Toss' \\(row 3 of 4, rank 2\\): used$",
+  "^\\[movesweep\\] sl_pa_order 'Tall Order' \\(row 4 of 4, rank 2\\): used$",
+  "^\\[movesweep\\] rank 1: all 3 moves used$",
+  "^\\[movesweep\\] rank 2: all 4 moves used$"
+ ],
+ "log_must_not": [
+  "\\[tex\\] draw skipped",
+  "\\[eff\\] effect skipped",
+  "\\[story\\] STUCK",
+  "pose name not found",
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[movesweep\\] .*STUCK",
+  "^\\[movesweep\\] .*: not usable now",
+  "^\\[achelp\\] MISMATCH",
+  "^\\[movesweep\\] sl_pa_order .*rank 1"
+ ],
+ "timeout": 2400
+}

@@ -1,0 +1,53 @@
+{
+ "desc": "Star Finder at Dazzle's in German (menu_language 2): as star_finder_dazzle; the list's description of it, laid out at the game's 30 columns, fits his two-line box",
+ "groups": [
+  "star_finder"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_MAP": "tik_00",
+  "TTYD_STORY": 405,
+  "TTYD_PARTY": "1",
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_STORY_KICK": "talk:rel_tik__starmaniac_talk",
+  "TTYD_STORY_KICK_AFTER": "300"
+ },
+ "settings": {
+  "star_finder": 1,
+  "badge_try": 0,
+  "skip_scenes": 1,
+  "menu_language": 2
+ },
+ "input": [
+  "wait 200",
+  "practice stat pieces 1",
+  "wait 100",
+  "where have 365",
+  "press_until_choice a 2400",
+  "press a",
+  "press_until_holds a list 900",
+  "wait 20",
+  "shot 01_list",
+  "press b",
+  "press_until_control b 1500",
+  "where have 365",
+  "end"
+ ],
+ "expect_shots": [
+  "01_list"
+ ],
+ "log_must": [
+  "^\\[input\\] where have 365 = 0(?: \\(\\S+\\))?$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\[input\\] FAIL",
+  "OSPanic",
+  "font: no glyph for"
+ ],
+ "timeout": 600
+}

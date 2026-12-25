@@ -1,0 +1,21 @@
+#start map=gor_00,n_bero story=228 party=1
+#end story=232 map=muj_00
+# The full-seed playthrough's own segment (port/src/common/rando_fullrun_pc.c, TTYD_FULLRUN_SEGMENTS): an open-world
+# file's chapter 5 starts at "To the Port" (228), where the story chain's segment 60 is past Bobbery's yes. Its last
+# part: down the harbour's stairs from gor_01, round the water to Flavio's ship, all aboard (229), the logbook (230),
+# the ghosts at sea (231), Keelhaul Key (232).
+wait_seq 2 3000
+press_until_control a 3000
+walk_to 0 -260 600               # round the west of the water to the ship
+walk_to -300 -260 600
+walk_to -232 -200 600
+walk_to -232 100 600
+walk_to -232 200 600
+walk_to 90 200 600
+stick 0 127 6
+stick 0 127 20 a                 # up onto the deck's edge (y 40)
+walk_to npc マルコ 900
+press_until_story a 229 3000     # all aboard: off to the Keys (229)
+press_until_map a muj_00 20000   # the logbook (230), the ghosts at sea (231), Keelhaul Key (232)
+press_until_control a 6000
+where

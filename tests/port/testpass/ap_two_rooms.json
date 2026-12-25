@@ -1,0 +1,72 @@
+{
+ "desc": "Archipelago, two rooms in one run: the slot connected in one room, then another room joined (TTYD_AP_THEN, as the page's Connect) whose slot has received nothing: a file that has had none of its items yet (the received count back at 0) gets none of the first room's, and the first room's places aren't kept as the second's",
+ "groups": [
+  "archipelago",
+  "ap_file"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "user_gen": [
+  {
+   "script": "tools/port/ap_standin_server.py",
+   "args": [
+    "--spawn",
+    "--port",
+    "{aport}",
+    "--slot",
+    "Mario",
+    "--seconds",
+    "420",
+    "--items",
+    "77772162,77772177",
+    "--missing",
+    "78780004,78780001",
+    "--placements",
+    "78780004:77772124:1,78780001:1:2",
+    "--second-room",
+    "another"
+   ],
+   "dest": "ap_server.jsonl"
+  }
+ ],
+ "env": {
+  "TTYD_NO_MODS": "1",
+  "TTYD_AP_SERVER": "ws://127.0.0.1:{aport}",
+  "TTYD_AP_SLOT": "Mario",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "25",
+  "TTYD_PARTY": "1",
+  "TTYD_AP_THEN": "400 ws://127.0.0.1:{aport}"
+ },
+ "input": [
+  "wait 120",
+  "press_until_control a 3000",
+  "wait 200",
+  "gsw 1792 0",
+  "gsw 1793 0",
+  "wait 900",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "archipelago: gave item[\\s\\S]*archipelago: test: ws://[\\s\\S]*archipelago: connected as Mario",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "archipelago: test: ws://[\\s\\S]*archipelago: gave item",
+  "archipelago: the server refused",
+  "archipelago: can't connect",
+  "\\[input\\] FAIL"
+ ],
+ "file_must": {
+  "user/ap_server.jsonl": [
+   "\"cmd\": \"Connect\".*\"room\": \"another\""
+  ]
+ },
+ "timeout": 300
+}

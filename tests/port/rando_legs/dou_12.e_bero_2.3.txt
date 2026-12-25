@@ -1,0 +1,5 @@
+# from the story chain's 65_grotto (tools/port/rando_legs.py)
+#at -470 50 -98
+walk_to 0 -95 900
+walk_to 470 -95 1200
+walk_to e_bero_2 900

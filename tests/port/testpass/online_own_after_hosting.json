@@ -1,0 +1,80 @@
+{
+ "desc": "a guest who plays file 1, 77 coins not saved yet, and has another save in file 4 joins; the host's connection is down 30 s and the guest hosts the room on, passes it back to them once they are there again and is a guest again; then they leave: their own adventure is file 1's with the 77 coins (before: file 4 was opened)",
+ "groups": [
+  "online"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "21",
+  "TTYD_GSWF": "235",
+  "TTYD_SET_lab_succession": "1",
+  "TTYD_EXIT_FRAMES": 11000,
+  "TTYD_SET_lab_handoff": "1"
+ },
+ "online": {
+  "link": "relay",
+  "pace": 60,
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 10800"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_NET_FAULTS": "offline_ms:3400-30000"
+    },
+    "log_must": [
+     "\\[netfaults\\] offline at frame"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait 200",
+     "coins 10",
+     "save",
+     "wait 60",
+     "save 1200 4",
+     "wait 60",
+     "coins 77",
+     "wait 5400",
+     "online handoff 2",
+     "wait 2000",
+     "online leave",
+     "wait 400",
+     "until control 900",
+     "where",
+     "wait 200"
+    ],
+    "env": {
+     "TTYD_SYNC_AT": 1600,
+     "TTYD_SYNC_END_PICK": "own"
+    },
+    "log_must": [
+     "handoff: the room's save loaded and the room hosted",
+     "handoff: in the new host's room as player \\d+: done",
+     "end: back to the player's own adventure \\(file 1\\)",
+     "\\[input\\] where: map 'gor_01'.*coins 77,"
+    ],
+    "log_must_not": [
+     "\\*\\*\\* crash"
+    ],
+    "user_files": [
+     "tests/port/upgrade/0.4.1/card1.gci>USA/Card A/01-G8ME-mariost_save_file.gci"
+    ]
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false,
+   "names": false
+  }
+ },
+ "timeout": 500
+}

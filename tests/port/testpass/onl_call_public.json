@@ -1,0 +1,65 @@
+{
+ "desc": "Calls and friends in a room anyone can find (onl-call, onl-friend): the host's call isn't sent, a guest's ask to be friends puts no card up; Go to Mario still works for a character that is stuck",
+ "groups": [
+  "online",
+  "online_aurora"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "gor_01,s_bero",
+  "TTYD_STORY": "21",
+  "TTYD_PARTY": "1",
+  "TTYD_SYNC_STUN": "none",
+  "TTYD_EXIT_FRAMES": 6000
+ },
+ "online": {
+  "link": "local",
+  "check": {
+   "progress": false
+  },
+  "players": [
+   {
+    "role": "host",
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_SYNC_LIST": "Test Host",
+     "TTYD_CALL_AT": "1500:come:2"
+    },
+    "input": [
+     "wait 5500"
+    ],
+    "log_must": [
+     "call: test: not sent: Not in a room that anyone can find"
+    ],
+    "log_must_not": [
+     "\\[flows\\] FAIL",
+     "\\[friends\\].*Test (Host|Guest)",
+     "ask: friend: up"
+    ],
+    "backend": "offscreen"
+   },
+   {
+    "role": "guest",
+    "env": {
+     "TTYD_CALL_AT": "2600:go:1",
+     "TTYD_FRIEND_AT": "1:add:1"
+    },
+    "input": [
+     "wait 5000"
+    ],
+    "log_must": [
+     "call: go to player 1"
+    ],
+    "log_must_not": [
+     "\\[flows\\] FAIL",
+     "\\[friends\\].*Test (Host|Guest)"
+    ],
+    "backend": "offscreen"
+   }
+  ]
+ },
+ "timeout": 480
+}

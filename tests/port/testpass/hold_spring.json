@@ -1,0 +1,44 @@
+{
+ "desc": "Hold to Spring Jump (hold_spring on): with the Ultra Boots, standing, A held 40 frames is a Spring Jump with no stick turned; a tap of A is a plain jump (begun as A comes up).",
+ "groups": [
+  "spring_jump",
+  "release"
+ ],
+ "versions": [
+  "us"
+ ],
+ "env": {
+  "TTYD_MAP": "hei_00",
+  "TTYD_STORY": "405",
+  "TTYD_JUMP_LOG": "1",
+  "TTYD_EXIT_FRAMES": 2000
+ },
+ "settings": {
+  "playable_luigi": 0,
+  "hold_spring": 1
+ },
+ "input": [
+  "press_until_control b 900",
+  "give 0x7",
+  "give 0x8",
+  "goto -100 27 50",
+  "until still 900",
+  "wait 20",
+  "press a",
+  "watch 60",
+  "expect motion stand 30",
+  "wait 20",
+  "stick 0 0 40 a",
+  "release",
+  "watch 120",
+  "expect control 30",
+  "expect motion stand 30",
+  "end"
+ ],
+ "log_must": [
+  "\\[jump\\] a plain jump \\(a tap",
+  "\\[jump\\] a Spring Jump from holding A"
+ ],
+ "timeout": 300,
+ "backend": "headless"
+}

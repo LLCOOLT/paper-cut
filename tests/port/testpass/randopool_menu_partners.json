@@ -1,0 +1,67 @@
+{
+ "desc": "Settings, Adventure, Randomizer, More partners in the Start menu, by controller: Luigi's partners turn on with nothing linked and are kept in randomizer.json (256)",
+ "groups": [
+  "rando",
+  "release"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_PAUSE_ROW": "Adventure/Randomizer/More partners",
+  "TTYD_SHOT_FINAL": "1"
+ },
+ "settings": {
+  "background_input": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "until still 900",
+  "press_until_menu start 600",
+  "wait 50",
+  "press_until_tab right settings 600",
+  "wait 60",
+  "press a",
+  "wait 60",
+  "press a",
+  "wait 40",
+  "shot partners",
+  "press down",
+  "wait 20",
+  "press down",
+  "wait 20",
+  "press a",
+  "wait 40",
+  "shot partners_on",
+  "wait 30",
+  "end"
+ ],
+ "expect_shots": [
+  "partners",
+  "partners_on"
+ ],
+ "file_must": {
+  "user/randomizer.json": [
+   "\"finds\":\\s*256\\b"
+  ]
+ },
+ "log_must": [
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "font: no glyph for"
+ ],
+ "timeout": 300
+}

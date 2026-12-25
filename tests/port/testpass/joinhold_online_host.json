@@ -1,0 +1,91 @@
+{
+ "desc": "In the room a partner joined in, who stands in the place is the player's to pick (0.7.0: the friend picked was saved but never came out until Mario left the room). Online, playing together: Koops joins the host's party in hei_01, the host picks Kooper on the Party page: Kooper is out in the host's game and in the guest's",
+ "groups": [
+  "joinhold",
+  "pm64"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "env": {
+  "TTYD_MAP": "hei_01,w_bero",
+  "TTYD_STORY": 405,
+  "TTYD_PARTY": "1",
+  "TTYD_PM64_ROM": "{pm64rom}",
+  "TTYD_PM64_LOG": 1,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_EXIT_FRAMES": 9000
+ },
+ "online": {
+  "players": [
+   {
+    "role": "host",
+    "backend": "offscreen",
+    "input": [
+     "wait_peer coop1 6000",
+     "wait_peer room1 6000",
+     "wait 200",
+     "party 2",
+     "wait 300",
+     "press start",
+     "wait 90",
+     "press_until_tab right 1 600",
+     "wait 40",
+     "press a",
+     "wait 40",
+     "press r",
+     "wait 40",
+     "press right",
+     "wait 60",
+     "shot page",
+     "press a",
+     "wait 200",
+     "practice member 9 show",
+     "where",
+     "shot host",
+     "wait 3500"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_SET_pm64_partners": 1,
+     "TTYD_SET_pm64_met_all": 1,
+     "TTYD_SET_pm64_join": 0
+    },
+    "log_must": [
+     "^\\[member\\] Party tab: Kooper out \\(engine 2\\)$",
+     "^\\[pm64\\] the field partner drawn as Kooper",
+     "^\\[input\\] practice member 9 show: .* worn 1;"
+    ]
+   },
+   {
+    "role": "guest",
+    "backend": "offscreen",
+    "input": [
+     "wait_peer here 6000",
+     "wait_peer room1 6000",
+     "wait 2200",
+     "where",
+     "shot guest",
+     "wait 60"
+    ],
+    "env": {
+     "TTYD_SET_pm64_partners": 1,
+     "TTYD_SET_pm64_met_all": 1,
+     "TTYD_SET_pm64_join": 0
+    },
+    "log_must": [
+     "^\\[pm64\\] partner 2's icon as Kooper",
+     "^\\[input\\] where: map 'hei_01', .*partner 2 \\(Koops\\)"
+    ]
+   }
+  ]
+ },
+ "log_must_not": [
+  "OSPanic",
+  "DRIFT",
+  "WORLD MISMATCH"
+ ],
+ "timeout": 480
+}

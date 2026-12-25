@@ -1,0 +1,42 @@
+{
+ "desc": "Remake rooms on: the Magnus von Grapple 2.0 reveal in aji_14 (story row 436, STG7_20) goes on to the battle. evt_boss waits for the robot's R_1 animation, but the remake's shot of the moment looks up at its head and its feet (its position) are out of the field camera's view, so npcMain never drew it and its animation stood still. evt_npc_wait_anim keeps an out-of-view NPC's clock (npcdrv.c portNpcKeepClock). The fight after it, 70 HP by the auto-battler, takes over 180 s of game time with the story unchanged: the watch is 600 s",
+ "groups": [
+  "remake"
+ ],
+ "versions": [
+  "us"
+ ],
+ "env": {
+  "TTYD_EVENT": 436,
+  "TTYD_STORY_UNTIL": 373,
+  "TTYD_STORY_WATCH": 600,
+  "TTYD_STORY_SETTLE": 120,
+  "TTYD_AUTO_TEXT": 2,
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_GOD": 1,
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_MUSIC_DIR": "{remakedir}",
+  "TTYD_REMAKE_MODELS": "1",
+  "TTYD_REMAKE_MAPS": "1",
+  "TTYD_LABS": "remake_maps",
+  "TTYD_WINDOW_SIZE": "640x360"
+ },
+ "settings": {
+  "remake_look": 1,
+  "remake_rooms": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1,
+  "remake_music": 1,
+  "remake_sfx_on": 1,
+  "remake_text_lang": 1
+ },
+ "log_must": [
+  "^\\[event\\] frame \\d+: on aji_14",
+  "^\\[npc\\] a script waits on an NPC's animation out of the camera's view",
+  "^\\[story\\] PASS: story 373"
+ ],
+ "expect_shots": [
+  "story"
+ ],
+ "timeout": 1500
+}

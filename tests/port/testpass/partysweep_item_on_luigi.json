@@ -1,0 +1,78 @@
+{
+ "desc": "The second screen's Start menu: a Mushroom used on Jerry, one of Luigi's partners (member 30, past the seven) with the whole party joined (TTYD, Paper Mario 64, Pixls, Luigi's partners). The pad carried three bits of the target: member 30 arrived as member 6 and healed the wrong one. Now the member goes ahead in a byte of its own and the Mushroom heals that member",
+ "groups": [
+  "partysweep"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_PM64_ROM": "{pm64rom}",
+  "TTYD_SPM_SOURCE": "{spmdisc}",
+  "TTYD_LABS": "spm_link,spm_pixl_party",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_MAP": "tik_01",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1,2,3,4,5,6,7",
+  "TTYD_ITEMS": "0x94",
+  "TTYD_COMPANION_ITEM_ON_TEST": "0,30,500",
+  "TTYD_EXIT_FRAMES": 1600
+ },
+ "settings": {
+  "pm64_partners": 1,
+  "pm64_join": 0,
+  "pm64_met_all": 1,
+  "luigi_partners": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "wait 60",
+  "practice member 8 join",
+  "practice member 9 join",
+  "practice member 10 join",
+  "practice member 11 join",
+  "practice member 12 join",
+  "practice member 13 join",
+  "practice member 14 join",
+  "practice member 15 join",
+  "practice member 16 join",
+  "practice member 17 join",
+  "practice member 18 join",
+  "practice member 19 join",
+  "practice member 20 join",
+  "practice member 21 join",
+  "practice member 22 join",
+  "practice member 23 join",
+  "practice member 24 join",
+  "practice member 25 join",
+  "practice member 26 join",
+  "practice member 27 join",
+  "practice member 28 join",
+  "practice member 29 join",
+  "practice member 30 join",
+  "practice member 31 join",
+  "practice member 32 join",
+  "practice member 33 join",
+  "practice member 34 join",
+  "practice member 30 hp 1",
+  "wait 600",
+  "practice member 30 show",
+  "wait 30",
+  "end"
+ ],
+ "log_must": [
+  "^\\[companion\\] TTYD_COMPANION_ITEM_ON_TEST: bag slot 0 on member 30",
+  "^\\[companion\\] item 148 \\(slot 0\\) used on partner 30 \\(",
+  "^\\[companion\\] tap 3 0 30 ",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "used on partner 6 \\(",
+  "used on Mario",
+  "OSPanic",
+  "SIGSEGV",
+  "\\*\\*\\* crash"
+ ],
+ "timeout": 400
+}

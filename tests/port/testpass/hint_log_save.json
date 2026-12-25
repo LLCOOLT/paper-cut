@@ -1,0 +1,44 @@
+{
+ "desc": "Merluvlee's hint log kept in the save: three Star Piece and one Shine Sprite hint told ($TTYD_HINT_LOG), file 1 saved (its block's hints= line), then quick resume's Continue loads it: the loaded save holds the same hints",
+ "groups": [
+  "hint_log",
+  "saves"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "160",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 30000,
+  "TTYD_HINT_LOG": "sp:0,1,2;sh:0"
+ },
+ "settings": {
+  "quick_resume": 1
+ },
+ "input": [
+  "wait 120",
+  "press_until_control b 1500",
+  "wait 60",
+  "save",
+  "wait 60",
+  "resume_continue",
+  "wait 600",
+  "press_until_control b 1500",
+  "wait 60",
+  "end"
+ ],
+ "log_must": [
+  "^\\[hints\\] saved: 3 star piece, 1 shine sprite hints$",
+  "^\\[hints\\] file 1 loaded: its save has 3 star piece, 1 shine sprite hints",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "STUCK"
+ ],
+ "timeout": 600
+}

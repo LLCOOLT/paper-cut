@@ -1,0 +1,55 @@
+{
+ "desc": "Place banners (0.7.1): Shhwonk Fortress, a place inside Petal Meadows the game's Journal names but gives no banner: walked into (hei_06 to hei_07, story 30, its first visit) it shows the game's own name in the banner once; out to hei_06 and in again, none (its first visit's was shown). Stills: the banner, gone, and the second entry with none",
+ "groups": [
+  "place_names",
+  "place_banners_071"
+ ],
+ "new": true,
+ "versions": [
+  "us"
+ ],
+ "env": {
+  "TTYD_MAP": "hei_06",
+  "TTYD_STORY": "30",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 6000
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "until control 1500",
+  "wait 60",
+  "practice warp hei_07",
+  "wait_map hei_07 1500",
+  "until control 1500",
+  "wait 70",
+  "shot banner",
+  "wait 260",
+  "shot gone",
+  "practice warp hei_06",
+  "wait_map hei_06 1500",
+  "until control 1500",
+  "wait 60",
+  "practice warp hei_07",
+  "wait_map hei_07 1500",
+  "until control 1500",
+  "wait 70",
+  "shot again",
+  "end"
+ ],
+ "timeout": 300,
+ "expect_shots": [
+  "banner",
+  "gone",
+  "again"
+ ],
+ "log_must": [
+  "^\\[place\\] banner for stn \\(map hei_07\\)$",
+  "^\\[place\\] stn: its first visit's banner, once a file$",
+  "^\\[place\\] stn: no banner \\(its first visit's was shown\\)$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "font: no glyph for"
+ ]
+}

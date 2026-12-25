@@ -92,7 +92,9 @@ their own way (co-op: the host's way, everyone along).
   a boss (not the last), the first choice of the pick is a partner's next rank. With a linked Paper Mario 64 ROM and
   its partners on (Games and mods > Paper Mario 64 > **Paper Mario 64 partners**), a partner pick or a new friend may be one of Paper
   Mario's: he joins in his TTYD partner's place, as that setting puts him, with Paper Mario's moves; the file's own
-  partner looks come back when the run ends. The hero is whoever Play as picks: the run's texts name them.
+  partner looks come back when the run ends. Whoever joins, by a pick or the unlock "A partner to start", comes at the
+  lowest rank with that rank's HP and moves, however far the file's own had come, and goes up a rank at a time. A
+  partner of Luigi's can stand in only once the run has his place's partner. The hero is whoever Play as picks: the run's texts name them.
 - **Mario starts alone**, at level 1 with the plain boots and hammer, no badges and no Star Powers; he levels up from
   the fights as ever.
 - **Difficulty.** Easy: more HP, FP and BP and a few Mushrooms to start, enemies at 75% HP and attack, shallower sets.
@@ -150,7 +152,8 @@ Mario 64's songs for their tracks. The HUD says so under the floor. Not online o
 The story file is never saved during a run (the game's Save Blocks, autosave and quick resume skip it, as for every
 mode that lends). The run itself is kept in `roguelike_run.bin` in the user folder after every floor, so a run left by
 closing the game can be continued later (on any file: the run's pouch is its own). It is removed when the run ends. The run file keeps the run's own extras too: its shops, events and Paper Mario 64
-floors, the revives left and the Paper Mario partners worn.
+floors, the revives left, the Paper Mario partners worn, and every one who came with the run, put away or not. A run kept
+by 0.7.0 still continues: who came is taken from the drafts' picks and who is worn.
 
 The run profile is `roguelike_profile.txt` in the user folder (`medals=`, `earned=`, `unlocks=` the keys bought),
 never a story save.
@@ -229,6 +232,11 @@ file and the history), `rogue_chapters_aurora.c` (the chapter areas), `port/incl
    file's pouch and Mario's partner out are kept; the run's pouch is put in (level 1, the difficulty's HP, FP and BP,
    every partner left, no badges, the plain gear by `portModeLendGear`); the floors are planned from the seed; the room
    and Mario's spot are kept to come back to.
+   Every member's rank, the HP he keeps while another stands in his place and who is worn there are save words, not the
+   pouch's: `portMembersLend` (port/include/port/members.h, as every mode that lends a pouch) keeps the file's, reads a
+   rank from the run's pouch only (all who share a place share its rank and HP), and `portMembersReturn` puts the file's
+   back at the end, with the Badges page's found marks. A Pixl met on the file can stand in once the run has that
+   place's partner, at the place's rank. What was tattled in a run stays in the Tattle Log.
 2. **A floor** is one of the run's own maps (`portModsAddHostMap`, as the modes' maps are): the Pit's rooms `jon_g0`
    to `jon_g5` (the files of `jon_00` to `jon_05`, so the map change loads the Pit's REL and its battle table), and a
    map per boss in its area (`hei_g0` reads `hei_10`: the area's REL and battle table). The map's only script starts the
@@ -264,7 +272,10 @@ shops' and events' draws stay their own (they choose among the battle floors lef
 floor: it keeps its chapter's enemies and music.
 
 - **The rooms** are maps of the run's own (`hei_c0` reads `hei_05` ...), so the room's scripts, NPCs and setup-file
-  enemies never run and no story flag is read or set: the ground only. The init script gives the room its ways
+  enemies never run and no story flag is read or set: the ground only. So nothing falls out of its trees and
+  bushes: that is the story file's (an item once, its flag set), and a run keeps to what it hands out itself. They
+  sway all the same, with the game's own leaves and sound (`room_shakes_aurora.c`, shared with the Paper Tower): only
+  the scripts that give something are left out. The init script gives the room its ways
   (`BeroEntry` on the room's own hit objects: the way in back to the room before, by its way out, or this room again;
   every other way on to the next room, or from the last to the boss's map) and its music.
 - **Walking rooms** are the Paper Tower's corridor rooms, each crossed with only its ground (no field ability). Their

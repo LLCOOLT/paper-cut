@@ -1,0 +1,69 @@
+{
+ "desc": "Keelhaul Key's sea cave, off, at the beach (remake_keelhaul off, story 274, Sushie): in from muj_01, Mario swims out to the broken rock the Black Skull sailed out of and into it: nothing there takes him anywhere (the game's own n_bero in it, which the game never lets Mario reach, left out of the room's exits: Sushie reached it and dropped Mario from the sky into the hidden dock, which has no entrance for it), the room stays muj_00",
+ "groups": [
+  "world",
+  "maps_remake",
+  "keelhaul",
+  "pm64_field"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "muj_00,e_bero",
+  "TTYD_STORY": "274",
+  "TTYD_PARTY": "6,1,2,3,4,5,7",
+  "TTYD_PM64_ROM": "{pm64rom}",
+  "TTYD_PM64_LOG": 1,
+  "TTYD_WHEEL_TEST": "14,40",
+  "TTYD_RULE_TRACE": "1",
+  "TTYD_EXIT_FRAMES": 7000
+ },
+ "settings": {
+  "remake_keelhaul": 0,
+  "pm64_join": 0,
+  "pm64_partners": 1,
+  "pm64_met_all": 1
+ },
+ "input": [
+  "until still 1200",
+  "wait 60",
+  "where start",
+  "shot start",
+  "hold down 200",
+  "hold left 400",
+  "where sea",
+  "shot sea",
+  "walk_to -100 300 900",
+  "walk_to -100 -800 1200",
+  "walk_to 0 -1250 600",
+  "where before_rock",
+  "shot before_rock",
+  "hold up 200",
+  "wait 30",
+  "where rock",
+  "shot rock",
+  "end"
+ ],
+ "expect_shots": [
+  "start",
+  "sea",
+  "before_rock",
+  "rock"
+ ],
+ "log_must": [
+  "\\[rule\\] remake_keelhaul off: muj_00: the sea cave shut",
+  "\\[remake\\] muj_00: the sea cave shut, its n_bero left out",
+  "\\[pm64\\] Sushie: swimming",
+  "\\[input\\] where: map 'muj_00', Mario at -?[0-9]{1,3} -30 -1[34][0-9][0-9], "
+ ],
+ "log_must_not": [
+  "\\[remake\\] muj_00: the sea cave open",
+  "\\[input\\] where: map 'muj_10'"
+ ],
+ "timeout": 420,
+ "allow_failures": [
+  "walk_to"
+ ]
+}

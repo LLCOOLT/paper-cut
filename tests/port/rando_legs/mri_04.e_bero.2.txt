@@ -1,0 +1,5 @@
+# from the story chain's 30_dark_figure (tools/port/rando_legs.py)
+#at 110 0 -2
+walk_to item item_key 300
+press_until_control a 3000
+walk_to e_bero 1200

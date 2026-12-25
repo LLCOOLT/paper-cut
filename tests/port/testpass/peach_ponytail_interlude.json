@@ -1,0 +1,69 @@
+{
+ "desc": "Peach's ponytail (GitHub issue #146, the Wardrobe's Hairstyle row): her interlude (aji_16, story 113, her room in the X-Naut Fortress, before any shower) in Original, then Hairstyle Ponytail set at run time: her stand, walk, run and back view switch to the game's own after-shower animations (her smile and blush face as in aji_15) and her long hair is tied up as it is after aji_15's shower (field shots wait while a fade hides the picture, $TTYD_SHOT_LIVE: a room's fade in held for its pipelines on a busy PC was in them)",
+ "groups": [
+  "cosmetics",
+  "peach_hair"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_MAP": "aji_16",
+  "TTYD_STORY": "113",
+  "TTYD_PARTY": "0",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 5000,
+  "TTYD_SHOT_LIVE": "1"
+ },
+ "settings": {
+  "background_input": 1,
+  "peach_ponytail": 0
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control a 3000",
+  "wait 30",
+  "shot original",
+  "setting peach_ponytail 1",
+  "wait 20",
+  "shot ponytail_stand",
+  "stick 60 0 40",
+  "shot ponytail_walk",
+  "wait 40",
+  "stick -127 0 30",
+  "shot ponytail_run",
+  "wait 40",
+  "stick 0 127 30",
+  "shot ponytail_back",
+  "wait 40",
+  "stick 0 -127 12",
+  "wait 30",
+  "shot ponytail_front",
+  "setting peach_ponytail 0",
+  "stick 0 -127 10",
+  "wait 30",
+  "shot original_again",
+  "end"
+ ],
+ "expect_shots": [
+  "original",
+  "ponytail_stand",
+  "ponytail_walk",
+  "ponytail_run",
+  "ponytail_back",
+  "ponytail_front",
+  "original_again"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[peach_hair\\] c_peach: the ponytail is 3 part\\(s\\) of P_Z_2",
+  "^\\[peach_hair\\] ponytail on c_peach P_S_2: her own after-shower animation, her smile and blush",
+  "^\\[peach_hair\\] ponytail on c_peach P_(W|R)_2: her own after-shower animation"
+ ],
+ "log_must_not": [
+  "OSPanic"
+ ],
+ "timeout": 400
+}

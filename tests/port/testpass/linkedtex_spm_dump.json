@@ -1,0 +1,40 @@
+{
+ "desc": "Linked game packs, Super Paper Mario (the tester's own disc linked; skipped without it): its Mario model (a/p_mario) beside Mario in Rogueport's plaza: $TTYD_LINKEDTEX_DUMP writes each of its textures under the name its community packs give it (the start of a pack; linkedtex_spm_pack makes a test pack from these)",
+ "groups": [
+  "linked_tex"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": 405,
+  "TTYD_LABS": "spm_link",
+  "TTYD_SPM_SOURCE": "{spmdisc}",
+  "TTYD_SPM_MODEL": "p_mario",
+  "TTYD_EXIT_FRAMES": 900,
+  "TTYD_LINKEDTEX_DUMP": "{out}/dump"
+ },
+ "settings": {},
+ "input": [
+  "wait 240",
+  "press_until_control b 1500",
+  "wait 400",
+  "shot field",
+  "wait 60",
+  "end"
+ ],
+ "expect_shots": [
+  "field"
+ ],
+ "log_must": [
+  "^\\[linkedtex\\] dumped spm/tex1_\\d+x\\d+(_m)?_[0-9a-f]{16}_\\d+\\.png$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "(?i)out of memory"
+ ],
+ "timeout": 240
+}

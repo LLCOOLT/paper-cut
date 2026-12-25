@@ -1,0 +1,54 @@
+{
+ "desc": "Continue and the file select, part 2, the next start: File 1 copied over File 2 at the file select; what Continue had of the old File 2 is dropped, so it can never go back over the copy",
+ "groups": [
+  "saves",
+  "save_safety"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "settings": {
+  "background_input": 1,
+  "quick_resume": 1,
+  "autosave": 0
+ },
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 15000
+ },
+ "user_from": "resume_copy_over_make",
+ "input": [
+  "press_until_seq a 1 4800",
+  "press_until_seq start 6 1200",
+  "wait 420",
+  "press down",
+  "wait 20",
+  "press down",
+  "wait 20",
+  "press right",
+  "wait 20",
+  "press a",
+  "wait 60",
+  "press a",
+  "wait 60",
+  "press right",
+  "wait 20",
+  "press a",
+  "wait 90",
+  "press a",
+  "wait 90",
+  "press up",
+  "wait 10",
+  "press a",
+  "wait 600",
+  "end"
+ ],
+ "log_must": [
+  "file 2 dropped: the file was replaced"
+ ],
+ "log_must_not": [
+  "file 1 dropped"
+ ],
+ "timeout": 400
+}

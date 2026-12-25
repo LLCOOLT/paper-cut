@@ -1,0 +1,46 @@
+{
+ "desc": "Setup for moderun_pit1000_continue_unmet: a file whose Pixls joined with their partners (spm_pixl_join 0) starts the Pit of 1000 on floor 11 (TTYD_PIT1000_TEST) and leaves as it begins: the user folder holds a kept run with Tippi in it",
+ "groups": [
+  "moderun"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1,2,3,4,5,6,7",
+  "TTYD_LABS": "pit1000,spm_link,spm_pixl_party",
+  "TTYD_SPM_SOURCE": "{spmdisc}",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_PIT1000_TEST": "7,11",
+  "TTYD_PIT1000_LEAVE_ON": "11",
+  "TTYD_PIT1000_EXIT": "60",
+  "TTYD_RESULTS_PICK": "leave",
+  "TTYD_EXIT_FRAMES": 12000
+ },
+ "settings": {
+  "skip_scenes": 1,
+  "skip_any_scene": 1,
+  "pm64_partners": 0,
+  "luigi_partners": 0,
+  "spm_pixl_on_1": 0,
+  "spm_pixl_on_2": 0,
+  "spm_bosses": 1,
+  "spm_pixl_join": 0
+ },
+ "log_must": [
+  "\\[pixl\\] join: \\S+ joins with partner 1$",
+  "\\[pit1000\\] run from gor_01: seed 7, floor 11",
+  "\\[pit1000\\] run kept: next floor 11",
+  "\\[pit1000\\] run left, kept on floor 11",
+  "\\[pit1000\\] test done"
+ ],
+ "log_must_not": [
+  "\\[pit1000\\] test start refused",
+  "\\[pit1000\\] the run couldn't be kept"
+ ],
+ "timeout": 420
+}

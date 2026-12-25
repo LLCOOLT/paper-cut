@@ -1,0 +1,15 @@
+# from the story chain's 78_fahr_outpost (tools/port/rando_legs.py)
+#at -199 100 -114
+walk_to -255 -50 300
+hold left 6
+press b
+wait 60
+press_until_control a 600
+walk_to -400 -52 300
+walk_to -420 -52 300
+stick -127 0 10 a
+stick -127 0 4
+wait 15
+walk_to -450 -52 60
+hold down 30
+press_until_map a bom_00 3000

@@ -1,0 +1,17 @@
+# The full-seed playthrough (port/include/port/rando_fullrun.h, tests/port/rando_fullrun.py): from the warp's room
+# with control, every place of the file's seed walked in an order its logic allows, each checked; then from las_28
+# (chapter 8's story at 400) the Shadow Queen and the credits, as the story chain's segments 91 and 92 play them.
+wait 60
+press_until_control a 3000
+fullrun
+where
+press_until_control a 3000
+walk_to e_bero 3000
+press_until_control a 3000
+walk_to e_bero 6000
+where
+press_until_map a gor_11 80000
+where
+press_until_map a end_00 60000
+where
+end

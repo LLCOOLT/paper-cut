@@ -13,13 +13,13 @@
  },
  "env": {
   "TTYD_MAP": "gor_01",
-  "TTYD_STORY": "70",
+  "TTYD_STORY": "55",
   "TTYD_ACHIEVEMENT_FILE": "3",
   "TTYD_EXIT_FRAMES": 600
  },
  "input": [
   "wait 200",
-  "story 71",
+  "story_played 56",
   "wait 300",
   "end"
  ],

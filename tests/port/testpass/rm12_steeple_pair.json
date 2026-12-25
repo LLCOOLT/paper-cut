@@ -1,0 +1,51 @@
+{
+ "desc": "While Mario has no body or name the Creepy Steeple's basement pipe comes out at Twilight Town's own pipe, not in the house",
+ "groups": [
+  "world",
+  "maps_remake",
+  "shortcut_pipes"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_RULE_TRACE": "1",
+  "TTYD_EXIT_FRAMES": 26000,
+  "TTYD_MAP": "jin_08",
+  "TTYD_STORY": "205"
+ },
+ "settings": {
+  "remake_shortcut_pipes": 1,
+  "skip_any_scene": 1
+ },
+ "input": [
+  "wait 120",
+  "press_until_control b 1500",
+  "wait 30",
+  "goto -60 60 115",
+  "wait 60",
+  "where",
+  "hold down 60",
+  "until map=usu_00 900",
+  "until control 1800",
+  "until still 900",
+  "wait 30",
+  "where",
+  "shot town",
+  "end"
+ ],
+ "timeout": 400,
+ "log_must": [
+  "(?s)where: map 'jin_08'.*where: map 'usu_00'",
+  "usu_00",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ]
+}

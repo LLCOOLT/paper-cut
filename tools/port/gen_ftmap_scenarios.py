@@ -32,6 +32,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from event_waits import eventize  # noqa: E402
+from scenario_write import keep_release  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
@@ -205,8 +206,9 @@ def scenarios():
 
 def main():
     check = "--check" in sys.argv
-    want = {PREFIX + k + ".json": json.dumps(eventize(v), indent=1, ensure_ascii=False) + "\n"
-            for k, v in scenarios().items()}  # (event waits: event_waits.py)
+    want = {PREFIX + k + ".json": json.dumps(keep_release(os.path.join(OUT, PREFIX + k + ".json"), eventize(v)),
+                                             indent=1, ensure_ascii=False) + "\n"
+            for k, v in scenarios().items()}  # (event waits: event_waits.py; a hand-set "release" tag kept)
     bad = 0
     for name in sorted(os.listdir(OUT)):
         if name.startswith(PREFIX) and name.endswith(".json") and name not in want:

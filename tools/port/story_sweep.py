@@ -40,6 +40,9 @@ import sys
 import threading
 import time
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import local_paths  # noqa: E402,F401  (this machine's paths: $PAPERCUT_REMAKE_DIR for the remake profile)
+
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 VERSIONS = {"us": "G8ME01", "jp": "G8MJ01", "eu": "G8MP01"}
 
@@ -65,6 +68,21 @@ PROFILES = {
     "open_world": {"env": {"TTYD_OPEN_SEED": "PAPERCUT"}, "regions": ["us"]},
     "master_quest": {"settings": {"master_quest": 1}},
     "directors_cut": {"settings": {"directors_cut": 1}},
+    # Remix's presets (port/src/common/remix2_pc.c kPresets) and Custom's first mix (remixed fights + area traits),
+    # Remix's own switch on (lab_remix_v2, off by default). Their fights and bosses are port/src/aurora's: Aurora only
+    "remix": {"settings": {"lab_remix_v2": 1, "remix2_fights": 1, "remix2_bosses": 1, "remix_badge_draft": 1}},
+    "remix_master": {"settings": {"lab_remix_v2": 1, "remix2_fights": 2, "remix2_traits": 1, "remix2_bosses": 2, "remix_badge_draft": 1}},
+    "remix_custom": {"settings": {"lab_remix_v2": 1, "remix2_fights": 1, "remix2_traits": 1}},
+    # the remake's look (rooms, characters, effects, music, text) from the tester's remake folder
+    # ($PAPERCUT_REMAKE_DIR, local_paths): drawn, so Aurora only, in a small picture (the rules don't change with
+    # its size; a beat runs about twice as fast); compare its failures with the same rows in "gc_aurora"
+    "remake": {"settings": {"remake_look": 1, "remake_rooms": 1, "remake_models_on": 1,
+                            "remake_maps_on": 1, "remake_music": 1, "remake_sfx_on": 1, "remake_text_lang": 1,
+                            "remake_chapter_cards": 1},
+               "env": {"TTYD_REMAKE_MODELS": "1", "TTYD_REMAKE_MAPS": "1", "TTYD_LABS": "remake_maps", "TTYD_WINDOW_SIZE": "640x360",
+                       "TTYD_REMAKE_FEETLOG": "1", "TTYD_REMAKE_FEETLOG_EVERY": "60"},
+               "remake_root": True, "aurora_only": True, "regions": ["us"]},
+    "gc_aurora": {"env": {"TTYD_WINDOW_SIZE": "640x360"}, "aurora_only": True},
 }
 MATRIX = ["default", "luigi", "peach", "bowser", "brothers", "open_world", "master_quest", "directors_cut"]
 
@@ -206,6 +224,11 @@ def run_beat(a, beats, i, lock):
                 SDL_WINDOW_ACTIVATE_WHEN_SHOWN="0", TTYD_WINDOW_POS="-5000,-5000", TTYD_USER_DIR=user,
                 TTYD_CACHE_DIR=cache, TTYD_SHOT_DIR=d, TTYD_AUTO_BATTLE="1", TTYD_GOD="1", TTYD_GOD_POWER="8",
                 TTYD_AUTO_TEXT="2", TTYD_WARP_LIMIT="90")
+    if a.backend == "aurora":
+        full["TTYD_OFFSCREEN"] = "1"  # (never a window)
+    if prof.get("remake_root"):
+        root = os.environ.get("PAPERCUT_REMAKE_DIR", "")
+        full.update(TTYD_REMAKE_ROOT=root, TTYD_REMAKE_MUSIC_DIR=root)
     full.update(prof.get("env", {}))  # the profile's, then the beat's own (OVERRIDES', a boss's power)
     full.update(env)
     for k in ("TTYD_MAP", "TTYD_INPUT", "TTYD_STORY", "TTYD_LOAD_SAVE"):

@@ -29,6 +29,9 @@ documented there). The clips this writes, and what plays them (luigi_screamy_pc.
   A_2C  Scream recoil: blown back by it, feet up, blink, and settle          (one-shot, 28)
   A_3   Shade hold: hovering over Luigi, looking down at him, feet tucked   (loop, 40)
   A_3B  Shade settle: feet spread round him, eyes closing, as the smoke goes (one-shot, 14) NEW
+  A_4A  Soul Sap latch: a gape, then onto the foe, mouth closed round it    (one-shot, 14) NEW
+  A_4B  Soul Sap drink: gulping, swelling taller with each, eyes shut        (loop, 24)   NEW
+  A_4C  Soul Sap let go: a full hiccup hop backwards, pleased, settles       (one-shot, 28) NEW
   O_3   Appeal: crouch, startled straight up with an "eep", eyes huge, a blink (one-shot, 56) NEW
         (O_1, the battle's appeal pose, plays it too; O_2 is it over 40 frames)
   F_3   Look: eyes searching left, right and up, a blink, weight shifting   (loop, 80)
@@ -554,6 +557,56 @@ def clips():
     put(add, MOUTH, "sy", [(0, 1.0), (14, 0.6)])
     a["A_3B"] = bend(still(14, add), shear=[(0, 1.6), (5, -3.0), (9, -2.2), (14, -2.6)],
                      lift=[(0, 0.0), (4, -1.2), (8, -0.4), (14, -0.8)])
+
+    # ---- Soul Sap (Ultra) ----
+    # latch: from the Swarm's ready lean (A_1D's first frame) a pull back with the mouth gaping and the eyes popping,
+    # then he throws himself onto the foe, stretched long, the crown streaming back; the mouth closes round it half
+    # way (latched on, not a chomp), eyes squeezed shut, the feet kicked up behind him; held
+    add = {}
+    put(add, BODY, "rz", [(0, 10.0), (3, 0.0), (6, 36.0), (8, 31.0), (14, 32.0)])
+    put(add, BODY, "tx", [(0, 0.0), (3, 0.5), (6, -1.8), (14, -1.6)])
+    put(add, ROOT, "ty", [(0, 0.0), (3, -0.4), (6, 0.6), (9, 0.3), (14, 0.4)])
+    feet(add, "rz", [(0, 40.0), (3, 10.0), (6, 76.0), (9, 64.0), (14, 68.0)],
+         [(0, -6.0), (3, 6.0), (6, 80.0), (9, 70.0), (14, 72.0)])
+    feet(add, "ty", [(0, 0.4), (6, 1.2), (14, 1.1)], [(0, 0.4), (6, 1.3), (14, 1.2)])
+    put(add, MOUTH, "sx", [(0, 0.8), (3, 1.3), (6, 1.4), (8, 1.25), (14, 1.25)])
+    put(add, MOUTH, "sy", [(0, 1.0), (3, 1.5), (6, 1.6), (8, 0.9), (14, 0.9)])
+    eyes(add, [(0, 1.08), (3, 1.3), (6, 1.2), (14, 1.15)], [(0, 0.55), (3, 1.3), (6, 0.3), (8, 0.18), (14, 0.2)])
+    a["A_4A"] = bend(still(14, add), shear=[(0, 1.6), (3, -0.8), (6, 3.0), (9, 2.4), (14, 2.6)],
+                     lift=[(0, 0.0), (3, -0.6), (6, 1.4), (9, 0.9), (14, 1.0)])
+
+    # sap: latched on, drinking: two gulps a loop. Each gulp the mouth works (wide, then pinched) and the body card
+    # swells taller and rounder with what he draws in, the crown trembling back; eyes shut, blissful; the feet
+    # paddle slowly behind him, kicking on each swallow
+    add = {}
+    put(add, BODY, "rz", [(0, 32.0), (6, 28.0), (12, 32.0), (18, 28.0), (24, 32.0)])
+    put(add, BODY, "tx", [(0, -1.6), (24, -1.6)])
+    put(add, ROOT, "ty", [(0, 0.4), (6, 0.8), (12, 0.4), (18, 0.8), (24, 0.4)])
+    feet(add, "rz", wave(0, 24, 2, 68.0, 52.0), wave(0, 24, 2, 56.0, 74.0))
+    feet(add, "ty", [(0, 1.1), (24, 1.1)], [(0, 1.2), (24, 1.2)])
+    put(add, MOUTH, "sx", [(0, 1.3), (4, 0.9), (8, 1.4), (12, 1.3), (16, 0.9), (20, 1.4), (24, 1.3)])
+    put(add, MOUTH, "sy", [(0, 1.0), (4, 0.4), (8, 1.3), (12, 1.0), (16, 0.4), (20, 1.3), (24, 1.0)])
+    eyes(add, [(0, 1.15), (6, 1.22), (12, 1.15), (18, 1.22), (24, 1.15)],
+         [(0, 0.2), (6, 0.14), (12, 0.2), (18, 0.14), (24, 0.2)])
+    a["A_4B"] = bend(still(24, add, loop=True), shear=[(0, 2.6), (6, 3.2), (12, 2.6), (18, 3.2), (24, 2.6)],
+                     lift=[(0, 0.8), (6, 2.8), (12, 0.8), (18, 2.8), (24, 0.8)])
+
+    # let go: he pops off the foe backwards, full (a hiccup: a hop up with the feet kicking, the mouth a small "o",
+    # eyes popped), floats down still round and tall, eyes half shut and pleased with a wide mouth, and settles
+    # upright with a blink
+    add = {}
+    put(add, BODY, "rz", [(0, 32.0), (5, -22.0), (10, -16.0), (17, 8.0), (22, -3.0), (28, 0.0)])
+    put(add, BODY, "tx", [(0, -1.6), (6, 1.0), (14, 0.6), (28, 0.0)])
+    put(add, ROOT, "ty", [(0, 0.4), (6, 2.0), (10, 1.8), (17, 0.0), (20, -0.4), (24, 0.0), (28, 0.0)])
+    feet(add, "rz", [(0, 68.0), (6, -50.0), (11, -40.0), (17, 12.0), (22, -6.0), (28, 0.0)],
+         [(0, 72.0), (6, -38.0), (11, -30.0), (17, 10.0), (22, -4.0), (28, 0.0)])
+    feet(add, "ty", [(0, 1.1), (12, 0.2), (28, 0.0)], [(0, 1.2), (12, 0.2), (28, 0.0)])
+    put(add, MOUTH, "sx", [(0, 1.25), (5, 0.55), (10, 0.6), (15, 1.35), (24, 1.3), (28, 1.0)])
+    put(add, MOUTH, "sy", [(0, 0.9), (5, 0.6), (10, 0.65), (15, 0.5), (24, 0.55), (28, 1.0)])
+    eyes(add, [(0, 1.15), (5, 1.3), (12, 1.1), (28, 1.0)],
+         [(0, 0.2), (5, 1.3), (10, 1.2), (15, 0.4), (22, 0.4), (24, 0.12), (26, 0.4), (28, 1.0)])
+    a["A_4C"] = bend(still(28, add), shear=[(0, 2.6), (5, -2.0), (10, -1.4), (17, 1.0), (22, -0.3), (28, 0.0)],
+                     lift=[(0, 1.0), (6, 2.4), (12, 2.0), (20, 1.4), (28, 0.0)])
 
     # ---- Appeal ----
     # his own: a tiny scream at nothing. A deep crouch, then he startles straight up (the "eep" at 8), stretched

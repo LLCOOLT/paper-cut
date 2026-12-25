@@ -1,0 +1,17 @@
+# from the story chain's 18_paper_bridges (tools/port/rando_legs.py)
+#at 67 0 94
+#party 2
+party 2
+walk_to -200 100 300
+stick 0 127 25 a
+walk_to 40 -185 300
+hold right 4
+wait 10
+hold x 40
+stick 0 0 20 x
+stick -31 -127 80 x
+stick 0 127 6 x
+stick 0 0 10 x
+wait 30
+wait_y 690 900
+walk_to w_bero 900

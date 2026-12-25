@@ -1,0 +1,46 @@
+{
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "timeout": 600,
+ "desc": "Open world (found by the full-seed playthrough): Hooktail Castle's Black Key chest in gon_07 after chapter 1's story passed its step. Paper Mode takes Mario through gon_03's bars to its Castle Key (story 46) first; the room's init marked the chest opened from story 43 on, so it stayed empty and its place was never found. Now the shut chest's room reads the story as just before its step, the chest gives the seed's item (RFDEFAULT1: the Card Key) and the step its scene writes keeps the story at 46",
+ "groups": [
+  "rando",
+  "randofull"
+ ],
+ "env": {
+  "TTYD_MAP": "gon_07",
+  "TTYD_STORY": "21",
+  "TTYD_PARTY": "1,2",
+  "TTYD_OPEN_SEED": "RFDEFAULT1",
+  "TTYD_OPEN_TRACKS": "1:46",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_EXIT_FRAMES": 20000
+ },
+ "input": [
+  "wait 120",
+  "press_until_control a 3000",
+  "where",
+  "mobj_hit gon07treasure front",
+  "wait 60",
+  "press_until_control a 3000",
+  "where flag 1494",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "\\[input\\] where: map 'gon_07'.*story 42\\b",
+  "\\[randofinds\\] [A-Za-z ]*: Card Key\\b",
+  "\\[open\\] chapter 1: story 46 kept \\(not 43",
+  "\\[input\\] where flag GSWF_GON07_BLACK_KEY_CHEST_OPENED \\(1494\\) = 1",
+  "\\[input\\] where: map 'gon_07'.*story 46\\b",
+  "\\[input\\] end"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "chapter 1: story 46 -> 43"
+ ]
+}

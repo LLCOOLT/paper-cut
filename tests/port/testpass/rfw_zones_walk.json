@@ -1,0 +1,64 @@
+{
+ "desc": "The remake's music by where Mario stands (port/remake_music_zones.h): in Petal Meadows (hei_00, chapter 1) with the tester's remake the music changes toward the back of the field and changes back at its start, by the player's own zones",
+ "groups": [
+  "audio",
+  "remake_music",
+  "remake_music_zones"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "env": {
+  "TTYD_MUSIC_LOG": 1,
+  "TTYD_GOD": "1",
+  "TTYD_REMAKE_MUSIC_DIR": "{remakedir}",
+  "TTYD_REMAKE_SFX": "1",
+  "TTYD_EXIT_FRAMES": 30000,
+  "TTYD_MAP": "hei_00",
+  "TTYD_STORY": "25",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_AUDIO_WAV": "{out}/audio.wav"
+ },
+ "settings": {
+  "remake_music": 1,
+  "background_input": 1,
+  "remake_sfx_on": 1
+ },
+ "input": [
+  "wait 200",
+  "until still 900",
+  "online stall 15000  # (the files are read on the wall clock, one kind after another, each begun by a frame: a stall, some frames, and again)",
+  "wait 30",
+  "online stall 15000",
+  "wait 30",
+  "online stall 15000",
+  "wait 30",
+  "online stall 15000",
+  "wait 30",
+  "online stall 15000",
+  "wait 30",
+  "wait 600",
+  "wait 200",
+  "goto 164 100 -465",
+  "wait 400",
+  "goto -346 100 -24",
+  "wait 400",
+  "end"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[music zones\\] frame \\d+: hei_00: mark \\d+; levels 0\\.\\d\\d ",
+  "^\\[music zones\\] frame \\d+: hei_00: mark \\d+; levels 1\\.00 "
+ ],
+ "log_must_not": [
+  "STUCK",
+  "OSPanic",
+  "\\[input\\] FAIL",
+  "TWICE: ",
+  "can't be played"
+ ],
+ "timeout": 900
+}

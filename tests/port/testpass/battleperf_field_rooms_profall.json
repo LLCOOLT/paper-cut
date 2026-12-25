@@ -1,0 +1,44 @@
+{
+ "desc": "0.7.1 battle frame cost: the field to compare with Hooktail's battle (gon_04, Remake rooms and characters), real timing; $TTYD_PROFILE_ALL: the sampling profile of every thread over frames 1000-1300",
+ "groups": [
+  "battleperf"
+ ],
+ "versions": [
+  "us"
+ ],
+ "env": {
+  "TTYD_FAST": null,
+  "TTYD_FPS_LOG": 1,
+  "TTYD_WATCHDOG": 120,
+  "TTYD_GFX_STATS": 60,
+  "TTYD_REMAKE_PERF": 1,
+  "TTYD_LABS": null,
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_GOD": 1,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_MAP": "gon_04",
+  "TTYD_PARTY": "1,2",
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_MODELS": "1",
+  "TTYD_REMAKE_MAPS": "1",
+  "TTYD_PROFILE": "{out}/profile.txt",
+  "TTYD_PROFILE_FRAMES": "1000-1300",
+  "TTYD_PROFILE_ALL": "1"
+ },
+ "input": [
+  "wait 300",
+  "where",
+  "hold left 120",
+  "hold right 120",
+  "wait 1200",
+  "where",
+  "shot field",
+  "end"
+ ],
+ "timeout": 240,
+ "new": true,
+ "log_must": [
+  "^\\[fps\\] present \\d+: ",
+  "^\\[input\\] (frame \\d+: )?end\\b"
+ ]
+}

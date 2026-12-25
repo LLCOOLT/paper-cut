@@ -1,0 +1,79 @@
+{
+ "desc": "The same with the fade off: objects as before",
+ "groups": [
+  "rmnear"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_MAP": "gor_03",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 6000,
+  "TTYD_SHOT_FINAL": "1",
+  "TTYD_WINDOW_SIZE": "1920x1080",
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_MODELS": "1",
+  "TTYD_REMAKE_MAPS": "1",
+  "TTYD_REMAKE_NEARFADE": "0"
+ },
+ "settings": {
+  "skip_any_scene": 1,
+  "background_input": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1
+ },
+ "input": [
+  "press_until_control b 1500",
+  "wait 120",
+  "goto 535 0 116",
+  "wait 40",
+  "shot at0",
+  "goto 535 0 0",
+  "wait 40",
+  "shot at1",
+  "goto 535 0 -100",
+  "wait 40",
+  "shot at2",
+  "goto 535 0 -200",
+  "wait 40",
+  "shot at3",
+  "goto 535 0 -300",
+  "wait 40",
+  "shot at4",
+  "goto 535 0 -400",
+  "wait 40",
+  "shot at5",
+  "stick 0 127 60",
+  "shot walk",
+  "wait 3",
+  "shot walk3",
+  "wait 3",
+  "shot walk6",
+  "wait 20",
+  "end"
+ ],
+ "expect_shots": [
+  "at0",
+  "at1",
+  "at2",
+  "at3",
+  "at4",
+  "at5",
+  "walk",
+  "walk3",
+  "walk6"
+ ],
+ "log_must": [
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\[rmdeferred\\] texcheck",
+  "near fade gor_03"
+ ],
+ "timeout": 600,
+ "new": true
+}

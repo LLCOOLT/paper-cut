@@ -1,0 +1,58 @@
+{
+ "desc": "luigichal_load's save (the challenge turned off) loaded with it off: nothing changes again, 3 BP",
+ "groups": [
+  "luigichal",
+  "challenges"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_LUIGICHAL_COSTS": "1",
+  "TTYD_EXIT_FRAMES": 12000
+ },
+ "settings": {
+  "background_input": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1
+ },
+ "input": [
+  "press_until_seq a 1 4800",
+  "press_until_seq start 6 1200",
+  "wait 600 # timed",
+  "press_until_map a gor_01 3000",
+  "press_until_control b 1500",
+  "until control 600",
+  "press_until_menu start 600",
+  "wait 40",
+  "press_until_tab right 3 600",
+  "wait 20",
+  "press a",
+  "wait 40",
+  "shot loaded",
+  "press_until_control b 900",
+  "until control 600",
+  "end"
+ ],
+ "timeout": 600,
+ "log_must": [
+  "^\\[luigichal\\] table: \\d+ BP in all, [1-9]\\d+ over 1, ",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "\\[flows\\] FAIL",
+  "font: no glyph for",
+  "\\[luigichal\\] (file|costs)"
+ ],
+ "expect_shots": [
+  "loaded"
+ ],
+ "user_from": "luigichal_load"
+}

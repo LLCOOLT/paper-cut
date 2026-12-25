@@ -24,12 +24,19 @@
 //   rando_solve [seeds per combination] [--threads N] [--logic pc|ap|vanilla|all]
 //   rando_solve --seed TEXT [--pools N] [--goal N] [--logic pc]   (one seed, in detail)
 //   rando_solve --digests N   (print a digest per seed: compare two machines' runs, or two discs' builds)
-//   both also take [--entrances N] [--level N] [--tricks N] [--extra N] (Options' bits, as a seed's settings
-//     give them): the seed is made with them, but the solver's own models stay glitchless and know nothing
-//     of shuffled shops, gates, ways or rides, so with those only "refused" (the generator's own check) counts
+//   both also take [--entrances N] [--level N] [--tricks N] [--extra N] [--shines N] (Options' bits, as a
+//     seed's settings give them). The models know them (Paper Cut's open world): the chapter gates, the room
+//     doors, the ways between areas and the rides lead where the game's own calls say (gateTarget, doorTargets,
+//     rideTarget), each door taken for itself; the chosen tricks add their ways and places; shuffled shelves
+//     are checked for what the story buys; a Shine Sprite hunt opens the door by Shine Sprites
+//   --plant gate|room|way|ride|shop|hunt|trick|name breaks the world after the seed is made (a gate shut, a region cut
+//     apart, a way or ride gone, a story shelf's item moved, the hunt one short, the tricks not to be done,
+//     Twilight Town's gate not leading to Doopliss's scenes): the solver has to find it, else its "solved" means nothing
 //   rando_solve --ingame N [--goal N] [--pools N] [--pclogic N]
 //     (N open-world seeds played as the game plays them: each trip taken when the game's own
-//     check, heldOf and pcTripCanEnd from what the game sees, lets him; every seed must finish)
+//     check, heldOf and pcTripCanEnd from what the game sees, lets him; every seed must finish.
+//     --ingame 1 --seed CODE plays that one;
+//     --handover, with an older --pclogic: with what the game hands over in files begun then)
 //
 // The guard comparisons build what Mario holds as the game does (gameHeld: heldOf, the code
 // open_world_trips.cpp runs), from a pouch of keys used up and everything else eaten.
@@ -37,6 +44,7 @@
 #include "../../port/archipelago/ttyd_ap_data.h"
 #include "../../port/archipelago/ttyd_rando_logic.h"
 #include "../../port/archipelago/pc_world.h"
+#include "../../port/archipelago/pc_doors.h"
 
 #include <algorithm>
 #include <atomic>
@@ -44,8 +52,10 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <deque>
 #include <functional>
 #include <map>
+#include <memory>
 #include <mutex>
 #include <set>
 #include <string>
@@ -59,6 +69,9 @@ namespace {
 constexpr int kLocs = int(sizeof(kTtydRandoLocations) / sizeof(kTtydRandoLocations[0]));
 constexpr int kItemN = int(sizeof(kTtydRandoItems) / sizeof(kTtydRandoItems[0]));
 constexpr int kApLocs = int(sizeof(kTtydApLocations) / sizeof(kTtydApLocations[0]));
+
+std::string gPlant; // --plant's fault
+bool planted(const char* what) { return gPlant == what; }
 
 int regionOf(const char* name) {
   for (int i = 0; i < RANDO_REGION_COUNT; i++) {
@@ -143,6 +156,8 @@ struct State {
   std::vector<char> reached = std::vector<char>(kLocs, 0);
   std::vector<char> left = std::vector<char>(kLocs, 0); // reached, its item left lying (the withholding)
   int goal = 7;
+  int version = Options::kPcLogicVersion; // the seed's logic (Options::pcLogic)
+  int hunt = 0; // the Shine Sprites that open the door (0: the goal's Crystal Stars)
   unsigned tripDone = 0; // the game model's trips, by kGameTraps index
 
   void collect(int64_t item) {
@@ -175,9 +190,14 @@ struct State {
     switch (r.op) {
     case PcRule::kTrue: return true;
     case PcRule::kHas: return count(r.name) >= r.count;
-    case PcRule::kGoal: return have[0] >= goal;
+    case PcRule::kGoal: return hunt > 0 ? count("Shine Sprite") >= hunt : have[0] >= goal;
+    case PcRule::kSince: // the logic's version is count or later; with a need: asked from that version on
+      return r.kids.empty() ? version >= r.count : version < r.count || rule(r.kids[0]);
     case PcRule::kReach: return reached[T().locIndex.at(r.name)] != 0;
-    case PcRule::kRegion: return region[regionOf(r.name.c_str())] != 0;
+    case PcRule::kRegion:
+      // (the generator's own names for rooms on a way: this program asks for the room itself, placeOpen's nameRoom)
+      if (r.name == "Twilight Trail Entrance") return true;
+      return region[regionOf(r.name.c_str())] != 0;
     case PcRule::kAll:
       for (const PcRule& k : r.kids)
         if (!rule(k)) return false;
@@ -201,19 +221,185 @@ struct PcModel {
   };
   std::vector<Edge> edges;
   std::vector<const PcRule*> extra = std::vector<const PcRule*>(kLocs, nullptr);
+  std::vector<const PcRule*> replaced = std::vector<const PcRule*>(kLocs, nullptr); // a trick's own rule for a place
+  // a place in a room behind a way between areas that the logic counts to the region before it (gra_00 to Twilight
+  // Town): with that way moved, only the exit that leads there now takes Mario to it (its region and rule)
+  struct Behind {
+    int region = -1;
+    const PcRule* rule = nullptr;
+  };
+  std::vector<Behind> behind = std::vector<Behind>(kLocs);
+  Behind nameRoom; // gra_00: how Mario gets there when Doopliss's story waits in it
   std::vector<int> goalPlaces;
-  PcModel() {
+  std::deque<PcRule> owned;          // rules made here (the edges point at them)
+  std::set<size_t> moved;            // the edges move() has set already
+  std::vector<std::string> problems; // what the shuffled doors break
+
+  // a way or ride the shuffle moved: out of `from`, no longer to `to` but to `now`, for both their rules
+  void move(const char* from, const char* to, const char* now, const PcRule& rule) {
+    size_t n = 0;
+    for (size_t k = 0; k < edges.size(); k++) {
+      if (edges[k].from != regionOf(from) || edges[k].to != regionOf(to) || moved.count(k)) continue;
+      owned.push_back(rule);
+      edges[k] = {edges[k].from, regionOf(now), &owned.back()};
+      moved.insert(k);
+      n++;
+    }
+    if (n != 1) problems.push_back(std::string("the shuffled way ") + from + " -> " + to + " is " + std::to_string(n) + " edges, not one");
+  }
+  static const PcRule* ruleOf(const char* from, const char* to) {
+    for (const PcEdge& e : pcWorld().edges)
+      if (std::strcmp(e.from, from) == 0 && std::strcmp(e.to, to) == 0) return &e.rule;
+    return nullptr;
+  }
+  static const PcRule& shut() {
+    static const PcRule never = [] { PcRule r; r.op = PcRule::kAny; return r; }();
+    return never;
+  }
+
+  void shuffled(const Options& o) {
+    // the chapter gates: only the sewers' pipes are moved, not another way into the same region
+    auto gateAt = [](const char* from, const char* to) {
+      for (int g = 0; g < 4; g++)
+        if (std::strncmp(from, "Rogueport Sewers", 16) == 0 && std::strcmp(pcGateRegions()[g], to) == 0) return g;
+      return -1;
+    };
+    auto lead = [&](const char* from, const char* to) {
+      const int g = gateAt(from, to);
+      return regionOf(g < 0 ? to : pcGateRegions()[gateTarget(o, g)]);
+    };
+    edges.clear();
+    for (const PcEdge& e : w.edges)
+      edges.push_back({regionOf(e.from), lead(e.from, e.to), planted("gate") && gateAt(e.from, e.to) == 1 ? &shut() : &e.rule});
+    std::set<int> gates;
+    for (int g = 0; g < 4; g++) gates.insert(gateTarget(o, g));
+    if (gates.size() != 4) problems.push_back("two chapter gates lead to one chapter");
+
+    // the doors, each for itself: door h leads to door t[h] and back
+    std::vector<int> t = doorTargets(o);
+    const std::vector<DoorHalf>& halves = doorHalves();
+    const std::vector<PcRoomDoor>& rooms = pcRoomDoors();
+    const std::vector<PcWay>& ways = pcWays();
+    const int roomHalves = int(rooms.size()) * 2;
+    if (t.size() != halves.size() || int(halves.size()) != roomHalves + int(ways.size()) * 2) {
+      problems.push_back("the doors' list isn't as long as the doors'");
+      return;
+    }
+    if (planted("room")) { // (the dead end's door, gor_02's or whichever it leads to, joined to its own room's other)
+      for (int a = 0; a < roomHalves; a++) {
+        int b = a + 1;
+        while (b < roomHalves && std::strcmp(halves[a].map, halves[b].map) != 0) b++;
+        if (b >= roomHalves || t[a] == b) continue;
+        const int c = t[a], d = t[b];
+        t[a] = b, t[b] = a, t[c] = d, t[d] = c;
+        break;
+      }
+    }
+    for (int h = 0; h < int(t.size()); h++) {
+      if (t[h] < 0 || t[h] >= int(t.size()) || t[t[h]] != h || t[h] == h) {
+        problems.push_back(std::string("a door that doesn't lead back: ") + halves[h].map + " " + halves[h].bero);
+        return;
+      }
+      if ((h < roomHalves) != (t[h] < roomHalves)) problems.push_back(std::string("a room door swapped with a way: ") + halves[h].map);
+    }
+    static const PcRule kFree = pcTrue();
+    std::map<std::string, std::set<std::string>> next;    // room -> the rooms its doors lead to
+    std::map<std::string, std::set<std::string>> roomsOf; // region -> its rooms with such doors
+    for (int h = 0; h < roomHalves; h++) {
+      next[halves[h].map].insert(halves[t[h]].map);
+      roomsOf[rooms[h / 2].region].insert(halves[h].map);
+      const int a = regionOf(rooms[h / 2].region), b = regionOf(rooms[t[h] / 2].region);
+      if (a != b) edges.push_back({a, b, &kFree});
+    }
+    // a region is one place to the logic only while its rooms still join up through these doors
+    for (const auto& [region, list] : roomsOf) {
+      std::set<std::string> seen = {*list.begin()};
+      std::vector<std::string> todo = {*list.begin()};
+      while (!todo.empty()) {
+        const std::string at = todo.back();
+        todo.pop_back();
+        for (const std::string& n : next[at])
+          if (seen.insert(n).second) todo.push_back(n);
+      }
+      for (const std::string& room : list)
+        if (!seen.count(room)) problems.push_back(region + " is cut apart: no doors from " + *list.begin() + " to " + room);
+    }
+    // the ways between areas: exit k leads to way p's entrance, for both ways' rules
+    for (int k = 0; k < int(ways.size()); k++) {
+      const int p = (t[roomHalves + k * 2] - roomHalves) / 2;
+      if ((t[roomHalves + k * 2] - roomHalves) % 2 != 1) {
+        problems.push_back(std::string("a way leads to a way's exit: ") + ways[k].name);
+        continue;
+      }
+      const PcRule *a = ruleOf(ways[k].from, ways[k].to), *b = ruleOf(ways[p].from, ways[p].to);
+      if (a == nullptr || b == nullptr) problems.push_back(std::string("no edge for the way ") + ways[k].name);
+      else if (planted("way") && k == 1) move(ways[k].from, ways[k].to, ways[p].to, shut());
+      // (exits 1 and 2, win_01's path and usu_01's gate, are walked through with nothing: what their edge asks for
+      // stands behind their own entrance, mri_00's door and gra_02)
+      else if (p != k) move(ways[k].from, ways[k].to, ways[p].to, k == 1 || k == 2 ? *b : pcAll({*a, *b}));
+    }
+    // the rooms such a way leads into that belong to the region before it, by the room each place is given in
+    // (tools/port/rando_tables.py finds them). The exit's own rule holds for them, but for the Great Tree's path and
+    // Twilight Town's gate: what those ways ask for stands behind them (Flurrie at mri_00's door, the Tube at gra_02),
+    // so they are walked through with nothing: never more is asked here than the game does
+    static const std::pair<const char*, const char*> kBehind[] = {
+        {"mri_00", "mri_00"}, {"gra_00", "gra_00"}, {"gra_00", "gra_01"}, {"gra_00", "gra_02"}};
+    for (const auto& [entrance, room] : kBehind) {
+      for (int k = 0; k < int(ways.size()); k++) {
+        const int p = (t[roomHalves + k * 2] - roomHalves) / 2;
+        if (p == k || std::strcmp(ways[p].entrance.map, entrance) != 0) continue;
+        for (int i = 0; i < kLocs; i++) {
+          if (T().apOf[i] < 0 || kTtydRandoLocations[i].region != regionOf(ways[p].from)) continue;
+          const TtydApLocation& l = kTtydApLocations[T().apOf[i]];
+          for (int n = l.first; n < l.first + l.count; n++) {
+            if (std::strncmp(kTtydApTargets[n].name, room, 6) == 0) behind[i] = {regionOf(ways[k].from), k == 1 || k == 2 ? &kFree : ruleOf(ways[k].from, ways[k].to)};
+          }
+        }
+      }
+    }
+    // Twice Doopliss's story waits in gra_00: the witches with the bomb (story 202 to 203, and Vivian and the
+    // Superbombomb come after it) and his name asked for (209 to 210, before the Ruby Star's battle). Twilight Town's
+    // gate leads there on those steps, wherever it leads otherwise (dooplissGate, open_world_pc.c)
+    nameRoom = Behind{regionOf("Twilight Town"), &kFree};
+    if (planted("name")) { // (the gate leads on where the shuffle says, as it did)
+      const int trail = T().locById.at(78780319) /* Twilight Trail Entrance: 10 Coins, in gra_00 */;
+      if (behind[trail].rule != nullptr) nameRoom = behind[trail];
+    }
+    // the rides: ride k's own ticket, and what its destination asks for
+    const std::vector<PcRide>& rides = pcRides();
+    std::set<int> where;
+    for (int k = 0; k < int(rides.size()); k++) {
+      const int p = rideTarget(o, k);
+      where.insert(p);
+      if (planted("ride") && k == 0) move(rides[k].from, rides[k].to, rides[p].to, shut());
+      else if (p != k) move(rides[k].from, rides[k].to, rides[p].to, pcAll({rides[k].leave, rides[p].arrive}));
+    }
+    if (where.size() != rides.size()) problems.push_back("two rides lead to one place");
+    // the chosen tricks' ways, and their places' own rules
+    if (o.logicLevel == kTricks && !planted("trick")) {
+      for (const PcTrick& trick : pcTricks()) {
+        if (!(o.tricks & trick.bit)) continue;
+        for (const PcEdge& e : trick.edges) edges.push_back({regionOf(e.from), lead(e.from, e.to), &e.rule});
+        for (const PcPlaceRule& p : trick.replace) replaced[T().locIndex.at(p.location)] = &p.rule;
+      }
+    }
+  }
+  explicit PcModel(const Options* o = nullptr) {
     for (const char* r : w.regions) on[regionOf(r)] = 1;
     for (const PcEdge& e : w.edges) edges.push_back({regionOf(e.from), regionOf(e.to), &e.rule});
+    if (o != nullptr) shuffled(*o);
     for (const auto* list : {&w.places, &w.hubScenes}) {
       for (const PcPlaceRule& p : *list) extra[T().locIndex.at(p.location)] = &p.rule;
     }
     for (int64_t id : w.goal) goalPlaces.push_back(T().locById.at(id));
   }
 };
+// the world of the seed being solved on this thread (makeSeed sets it, the seed keeps it): the game's own unless
+// its settings move ways or count tricks
+thread_local const PcModel* tWorld = nullptr;
 const PcModel& PC() {
   static const PcModel m;
-  return m;
+  return tWorld != nullptr ? *tWorld : m;
 }
 
 // --- the game's one-way trips (the "game" model) ---
@@ -262,12 +448,14 @@ const std::vector<Trap>& genTraps() {
 
 struct Seed {
   Options o;
+  std::shared_ptr<const PcModel> world; // (none: the game's own)
   Result r;
   std::vector<int64_t> at = std::vector<int64_t>(kLocs, 0); // what each logic location gives
   std::vector<char> inLogic = std::vector<char>(kLocs, 0);
   std::vector<char> placed = std::vector<char>(kLocs, 0);
 };
 
+int huntOf(const Options& o) { return o.logic == kPaperCut && o.goalShines > 0 ? o.goalShines : 0; }
 int goalOf(const Options& o) {
   const int all = int(pcWorld().goal.size());
   return o.goalStars > 0 && o.goalStars < all ? o.goalStars : all;
@@ -288,7 +476,19 @@ struct Sweeper {
 
   bool placeOpen(const State& st, int i) const {
     const TtydRandoLocation& l = kTtydRandoLocations[i];
-    if (!st.region[l.region] || !st.node(l.rule)) return false;
+    // (behind a moved way: from the exit that leads there now, and not from its old region at all)
+    if (pc && PC().behind[i].rule != nullptr) {
+      if (!st.region[PC().behind[i].region] || !st.rule(*PC().behind[i].rule)) return false;
+    } else if (!st.region[l.region]) {
+      return false;
+    }
+    if (pc && PC().nameRoom.rule != nullptr && (l.id == 78780437 /* Creepy Steeple Upper Room: Ruby Star */ ||
+        l.id == 78780304 /* Superbombomb */ || l.id == 78780305 /* Vivian */)) {
+      const PcModel::Behind& b = PC().nameRoom;
+      if (!st.region[b.region] || !st.rule(*b.rule)) return false;
+    }
+    const PcRule* own = pc ? PC().replaced[i] : nullptr;
+    if (own != nullptr ? !st.rule(*own) : !st.node(l.rule)) return false;
     return !pc || PC().extra[i] == nullptr || st.rule(*PC().extra[i]);
   }
 
@@ -473,8 +673,26 @@ std::string itemsAt(const Seed& s, const State& st) {
 Seed makeSeed(const Options& o) {
   Seed s;
   s.o = o;
+  tWorld = nullptr;
+  if (o.logic == kPaperCut && (o.entrances != 0 || o.logicLevel == kTricks || !gPlant.empty())) {
+    s.world = std::make_shared<const PcModel>(&o);
+    tWorld = s.world.get();
+  }
   s.r = generate(o);
   if (!s.r.ok) return s;
+  if (planted("shop")) { // (the first story shelf's item and the first other shelf's change places)
+    int story = -1, other = -1;
+    for (int i = 0; i < int(s.r.placements.size()); i++) {
+      if (kTtydApLocations[s.r.placements[i].location].flags & TTYD_AP_SHOP) other = i;
+    }
+    for (int i = 0; i < kApLocs && story < 0; i++)
+      if (storyShelf(kTtydApLocations[i].id)) story = i;
+    if (story >= 0 && other >= 0) {
+      const int64_t own = kTtydRandoLocations[T().locById.at(kTtydApLocations[story].id)].vanilla;
+      s.r.placements.push_back({story, s.r.placements[other].item, true});
+      s.r.placements[other].item = own;
+    }
+  }
   for (int i = 0; i < kLocs; i++) {
     const TtydRandoLocation& l = kTtydRandoLocations[i];
     s.at[i] = l.vanilla;
@@ -527,6 +745,7 @@ bool gameGuard(const Seed& s, const State& st, int trip, bool ate) {
 Verdict solve(Seed& s, bool detail) {
   Verdict v;
   const Result& r = s.r;
+  v.problems = PC().problems;
   // --- what every location gives ---
   std::set<int> seen;
   std::multiset<int64_t> before, after;
@@ -566,7 +785,9 @@ Verdict solve(Seed& s, bool detail) {
       }
     }
     if (s.o.logic == kPaperCut) {
-      if (loc.flags & (TTYD_AP_SHOP | TTYD_AP_TATTLE)) v.problems.push_back(std::string("a shop or tattle took part: ") + loc.name);
+      if (storyShelf(loc.id) && p.item != kTtydRandoLocations[i].vanilla)
+        v.problems.push_back(std::string("a shelf the story buys from moved: ") + loc.name);
+      if (loc.flags & ((s.o.extra & kExtraShops ? 0 : TTYD_AP_SHOP) | TTYD_AP_TATTLE)) v.problems.push_back(std::string("a shop or tattle took part: ") + loc.name);
       const int64_t id = loc.id;
       for (int64_t f : pcWorld().fixed)
         if (f == id && p.item != kTtydRandoLocations[i].vanilla) v.problems.push_back(std::string("a prologue place moved: ") + loc.name);
@@ -609,6 +830,13 @@ Verdict solve(Seed& s, bool detail) {
     if (!same) v.problems.push_back("the items placed are not the ones taken");
   }
 
+  if (planted("hunt") && s.o.goalShines > 0) {
+    // (Shine Sprites taken away until the hunt is one short)
+    int left = 0;
+    for (int i = 0; i < kLocs; i++) {
+      if (s.inLogic[i] && s.at[i] == itemByName("Shine Sprite") && ++left >= s.o.goalShines) s.at[i] = 0;
+    }
+  }
   Sweeper sw(s);
   if (s.o.logic == kVanillaStory) {
     v.genGoal = v.genWays = v.genDoor = v.genQueen = v.gameGoal = v.gameQueen = v.problems.empty();
@@ -617,6 +845,8 @@ Verdict solve(Seed& s, bool detail) {
   // --- "gen": the generator's logic ---
   State st;
   st.goal = goalOf(s.o);
+  st.hunt = huntOf(s.o);
+  st.version = s.o.pcLogic;
   sw.run(st, nullptr, nullptr, &genTraps());
   if (s.o.logic == kOpenWorld) {
     v.genGoal = v.genWays = v.genDoor = v.genQueen = v.gameGoal = v.gameQueen = st.region[RANDO_REGION_GOAL] != 0;
@@ -625,14 +855,16 @@ Verdict solve(Seed& s, bool detail) {
   }
   int stars = 0;
   for (int g : PC().goalPlaces) stars += st.reached[g] != 0;
-  v.genGoal = stars >= st.goal;
+  v.genGoal = st.hunt > 0 ? st.count("Shine Sprite") >= st.hunt : stars >= st.goal;
   v.genWays = true;
   for (const char* way : pcWorld().ways) v.genWays = v.genWays && st.region[regionOf(way)];
   v.genDoor = st.region[regionOf("Palace of Shadow")] != 0;
   v.genQueen = st.region[regionOf("Shadow Queen")] != 0;
   if (!(v.genGoal && v.genWays && v.genDoor && v.genQueen)) {
     std::string what = "gen:";
-    if (!v.genGoal) what += " the goal's stars (" + std::to_string(stars) + " of " + std::to_string(st.goal) + ")";
+    if (!v.genGoal && st.hunt > 0)
+      what += " the hunt's Shine Sprites (" + std::to_string(st.count("Shine Sprite")) + " of " + std::to_string(st.hunt) + ")";
+    else if (!v.genGoal) what += " the goal's stars (" + std::to_string(stars) + " of " + std::to_string(st.goal) + ")";
     for (const char* way : pcWorld().ways)
       if (!st.region[regionOf(way)]) what += std::string(" [") + way + "]";
     if (!v.genQueen) what += " the Shadow Queen";
@@ -643,10 +875,12 @@ Verdict solve(Seed& s, bool detail) {
   const auto& traps = kGameTraps();
   State g;
   g.goal = goalOf(s.o);
+  g.hunt = huntOf(s.o);
+  g.version = s.o.pcLogic;
   sw.run(g, nullptr, nullptr, &traps);
   int gstars = 0;
   for (int i : PC().goalPlaces) gstars += g.reached[i] != 0;
-  v.gameGoal = gstars >= g.goal;
+  v.gameGoal = g.hunt > 0 ? g.count("Shine Sprite") >= g.hunt : gstars >= g.goal;
   v.gameQueen = g.region[regionOf("Shadow Queen")] != 0;
   if (!v.gameGoal || !v.gameQueen) v.blocked.push_back("game: not reached; key items not reached:\n" + itemsAt(s, g));
   if (detail) {
@@ -660,6 +894,8 @@ Verdict solve(Seed& s, bool detail) {
     for (const Trap& t : traps) {
       State full;
       full.goal = goalOf(s.o);
+      full.hunt = huntOf(s.o);
+      full.version = s.o.pcLogic;
       std::vector<char> fence(RANDO_REGION_COUNT, 0);
       for (const char* r : t.inside) fence[regionOf(r)] = 1;
       sw.run(full, nullptr, &fence);
@@ -690,6 +926,8 @@ Verdict solve(Seed& s, bool detail) {
         for (const char* r : t.inside) fence[regionOf(r)] = 1;
         State out;
         out.goal = goalOf(s.o);
+        out.hunt = huntOf(s.o);
+        out.version = s.o.pcLogic;
         // (the other trips taken only when they end: one trip at a time)
         sw.run(out, &limit, &fence, &traps);
         // the trip's way in, open without the item?
@@ -809,9 +1047,10 @@ void one(const Options& o, Totals& t) {
 } // namespace
 
 int main(int argc, char** argv) {
-  int perCombo = 20, threads = 4, digests = 0, ingame = 0, entrances = 0, pcLogic = -1;
+  [[maybe_unused]] bool handover = false;
+  int perCombo = 20, threads = 4, digests = 0, ingame = 0, from = 0, entrances = 0, pcLogic = -1;
   std::string only = "all", seed;
-  int pools = -1, goal = 0, level = 0, extra = 0;
+  int pools = -1, goal = 0, level = 0, extra = 0, shines = 0;
   unsigned trickBits = 0;
   for (int i = 1; i < argc; i++) {
     const std::string a = argv[i];
@@ -823,10 +1062,14 @@ int main(int argc, char** argv) {
     else if (a == "--goal") goal = std::atoi(next().c_str());
     else if (a == "--digests") digests = std::atoi(next().c_str());
     else if (a == "--ingame") ingame = std::atoi(next().c_str());
+    else if (a == "--from") from = std::atoi(next().c_str()); // (--ingame's first seed)
     else if (a == "--entrances") entrances = std::atoi(next().c_str());
     else if (a == "--pclogic") pcLogic = std::atoi(next().c_str());
     else if (a == "--level") level = std::atoi(next().c_str());
     else if (a == "--tricks") trickBits = unsigned(std::atoi(next().c_str()));
+    else if (a == "--shines") shines = std::atoi(next().c_str());
+    else if (a == "--plant") gPlant = next();
+    else if (a == "--handover") handover = true;
     else if (a == "--extra") extra = std::atoi(next().c_str());
     else if (!a.empty() && a.find_first_not_of("0123456789") == std::string::npos) perCombo = std::atoi(a.c_str());
     else {
@@ -836,13 +1079,18 @@ int main(int argc, char** argv) {
       return 2;
     }
   }
+  if (!gPlant.empty() && gPlant != "gate" && gPlant != "room" && gPlant != "way" && gPlant != "ride" && gPlant != "shop" &&
+      gPlant != "hunt" && gPlant != "trick" && gPlant != "name") {
+    std::fprintf(stderr, "rando_solve: --plant %s: no such fault\n", gPlant.c_str());
+    return 2;
+  }
   if (only != "all" && only != "vanilla" && only != "ap" && only != "pc") {
     std::fprintf(stderr, "rando_solve: --logic %s: not all, vanilla, ap or pc\n", only.c_str());
     return 2;
   }
   const unsigned kAll = kBadges | kItems | kStarPieces | kShineSprites;
 
-  if (!seed.empty()) { // one seed, in detail
+  if (!seed.empty() && ingame == 0) { // one seed, in detail
     Options o;
     o.seed = seed;
     o.logic = only == "ap" ? kOpenWorld : only == "vanilla" ? kVanillaStory : kPaperCut;
@@ -852,11 +1100,18 @@ int main(int argc, char** argv) {
     o.logicLevel = level;
     o.tricks = trickBits;
     o.extra = unsigned(extra);
+    o.goalShines = shines;
     if (pcLogic >= 0) o.pcLogic = pcLogic;
     Seed s = makeSeed(o);
     if (!s.r.ok) {
       std::printf("refused: %s\n", s.r.error.c_str());
       return 1;
+    }
+    if (const std::vector<int> t = doorTargets(o); !t.empty()) { // where each door leads (for the room tests)
+      for (size_t h = 0; h < t.size(); h++) {
+        const DoorHalf &a = doorHalves()[h], &b = doorHalves()[size_t(t[h])];
+        if (t[h] != int(h ^ 1)) std::printf("door %s.%s leads to %s.%s\n", a.map, a.bero, b.map, b.bero);
+      }
     }
     const Verdict v = solve(s, true);
     std::printf("%s: %d tries; gen goal %d ways %d door %d queen %d; game goal %d queen %d\n", describe(o).c_str(),
@@ -890,8 +1145,9 @@ int main(int argc, char** argv) {
           o.logicLevel = level;
           o.tricks = trickBits;
           o.extra = unsigned(extra);
+          o.goalShines = shines;
           if (pcLogic >= 0) o.pcLogic = pcLogic; // (an older file's logic)
-          o.seed = seedText(uint64_t(i) * 104729 + 17);
+          o.seed = !seed.empty() ? seed : seedText(uint64_t(from + i) * 104729 + 17);
           Seed s = makeSeed(o);
           if (!s.r.ok) {
             refused++;
@@ -906,16 +1162,28 @@ int main(int argc, char** argv) {
             std::lock_guard<std::mutex> l(m);
             bad.push_back("PROBLEM " + describe(o) + ": " + v.problems[0]);
           }
+          std::shared_ptr<PcModel> given;
+          if (handover) { // a file already begun: what the game hands over is counted where that logic had it
+            given = std::make_shared<PcModel>(PC());
+            const std::vector<int> lost = lostBehindWays(o, s.r.placements);
+            for (int k = 0; k < kLocs; k++) {
+              if (std::find(lost.begin(), lost.end(), T().apOf[k]) != lost.end()) given->behind[k] = {};
+            }
+            tWorld = given.get();
+          }
           for (const bool ate : {false, true}) {
             Sweeper sw(s);
             sw.guard = [&s, ate](const State& st, int trip) { return gameGuard(s, st, trip, ate); };
             State g;
             g.goal = goalOf(o);
+            g.hunt = huntOf(o);
+            g.version = o.pcLogic;
             sw.run(g, nullptr, nullptr, &kGameTraps());
             int stars = 0;
             for (int p : PC().goalPlaces) stars += g.reached[p] != 0;
             const bool queen = g.region[regionOf("Shadow Queen")] != 0;
-            if (stars >= g.goal && queen && sw.stuck.empty()) continue;
+            const bool met = g.hunt > 0 ? g.count("Shine Sprite") >= g.hunt : stars >= g.goal;
+            if (met && queen && sw.stuck.empty()) continue;
             failed++;
             std::string why = sw.stuck.empty() ? std::string() : " " + sw.stuck[0] + ";";
             for (size_t t = 0; t < kGameTraps().size(); t++) {

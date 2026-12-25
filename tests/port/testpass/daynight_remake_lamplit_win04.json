@@ -1,0 +1,149 @@
+{
+ "desc": "Day and night with the remake look's rooms: Flurrie's house (win_04) at night keeps its chandelier light (the left wall, the floor and the stage's front went almost black) and its windows turn dark",
+ "groups": [
+  "daynight",
+  "looks"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "env": {
+  "TTYD_MAP": "win_04",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 3000,
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_LABS": "all",
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_ROOMS_DEV": "1",
+  "TTYD_REMAKE_TEXPACK": "0"
+ },
+ "settings": {
+  "daynight": 1,
+  "widescreen": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1,
+  "remake_look": 1
+ },
+ "input": [
+  "press_until_control b 3000",
+  "wait 60",
+  "setting daynight_test_hour 49",
+  "wait 150",
+  "shot noon",
+  "wait 2",
+  "setting daynight_test_hour 76",
+  "wait 150",
+  "shot sunset",
+  "wait 2",
+  "setting daynight_test_hour 93",
+  "wait 150",
+  "shot night",
+  "wait 2",
+  "end"
+ ],
+ "expect_shots": [
+  "night",
+  "noon",
+  "sunset"
+ ],
+ "log_must": [
+  "^\\[daynight\\] the remake's window glass in win_04 takes the sky$",
+  "^\\[daynight\\] 23:00 in win_04: indoors, the time of day in its windows$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "(?i)validation error",
+  "(?i)device lost",
+  "(?i)WGSL",
+  "(?i)shader.*(error|failed)",
+  "daynight: day and night isn't supported",
+  "\\*\\*\\* crash"
+ ],
+ "timeout": 420,
+ "new": true,
+ "hue_check": {
+  "night": [
+   {
+    "what": "the left wall is lit",
+    "box": [
+     0.02,
+     0.3,
+     0.11,
+     0.7
+    ],
+    "hue": [
+     0,
+     360
+    ],
+    "sat": 0.0,
+    "light": [
+     0.08,
+     1.0
+    ],
+    "min": 0.8
+   },
+   {
+    "what": "the floor in front is lit",
+    "box": [
+     0.03,
+     0.83,
+     0.27,
+     0.96
+    ],
+    "hue": [
+     0,
+     360
+    ],
+    "sat": 0.0,
+    "light": [
+     0.08,
+     1.0
+    ],
+    "min": 0.8
+   },
+   {
+    "what": "the stage's front is lit",
+    "box": [
+     0.45,
+     0.76,
+     0.9,
+     0.9
+    ],
+    "hue": [
+     0,
+     360
+    ],
+    "sat": 0.0,
+    "light": [
+     0.08,
+     1.0
+    ],
+    "min": 0.8
+   },
+   {
+    "what": "the window is dark",
+    "box": [
+     0.385,
+     0.03,
+     0.41,
+     0.2
+    ],
+    "hue": [
+     0,
+     360
+    ],
+    "sat": 0.0,
+    "light": [
+     0.5,
+     1.0
+    ],
+    "max": 0.03
+   }
+  ]
+ }
+}

@@ -1,0 +1,15 @@
+# Archipelago multiworld (tests/port/testpass/ap_multi_ttyd_collect_goal.json): Mario's slot says !collect at
+# connect (TTYD_AP_SAY): every item of his in Checker's world comes to him; his file is past the Shadow Queen
+# (an open-world file, chapter 8's story at 402), so the goal goes out and the server releases his world's
+# items to their owners (release_mode auto): the peer, connecting after, gets Checker's; Mario gets his own,
+# hundreds, given until the pouch is full (the rest wait for room, as the game has it).
+wait 120
+press_until_control a 3000
+wait 120
+pause 8000
+wait 2400
+pause 2000
+wait 1200
+where have 1                  # (the count's cue: ap_multi_check.py)
+pause 5000
+end

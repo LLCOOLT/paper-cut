@@ -1,0 +1,36 @@
+{
+ "desc": "A hold that ends at 1.9 s: no loading sign",
+ "groups": [
+  "release",
+  "loadsign"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": 405,
+  "TTYD_PARTY": "1",
+  "TTYD_EXIT_FRAMES": 200000,
+  "TTYD_FADE_HOLD_TEST": 1900
+ },
+ "input": [
+  "until control 150000",
+  "wait 30",
+  "shot after",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "\\[pipelines\\] the fade in held \\d+ ms for the custom draws' pipelines its room asked for ",
+  "^\\[input\\] where: map 'gor_01'",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "^\\[loadsign\\]",
+  "\\*\\*\\* stall",
+  "\\*\\*\\* crash"
+ ],
+ "timeout": 240
+}

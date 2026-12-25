@@ -1,0 +1,88 @@
+{
+ "desc": "A texture pack's own pictures of the L Emblem's plane sheet (orange, made at test time; the fold's four, not the plane's two) are Luigi's: he folds in them and flies on the paper with his own picture; Peach keeps hers through the fold",
+ "groups": [
+  "paper_sheets",
+  "play_as"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_gen": [
+  {
+   "script": "tests/port/gen_sheet_pack.py",
+   "args": [
+    "{iso}"
+   ],
+   "dest": "textures/sheets"
+  }
+ ],
+ "env": {
+  "TTYD_MAP": "tik_04",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_EXIT_FRAMES": 6000
+ },
+ "settings": {
+  "playable_luigi": 1,
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "resolution": 3
+ },
+ "input": [
+  "wait 60",
+  "give 0x4",
+  "goto a_hikou",
+  "wait 30",
+  "press y",
+  "wait 26",
+  "shot luigi_fold1",
+  "wait 14",
+  "shot luigi_fold2",
+  "wait 14",
+  "shot luigi_fold3",
+  "wait 44",
+  "shot luigi_glide",
+  "wait 120",
+  "setting playable_luigi 2",
+  "practice warp tik_04",
+  "wait_map tik_04 900",
+  "wait 90",
+  "give 0x4",
+  "goto a_hikou",
+  "wait 30",
+  "press y",
+  "wait 26",
+  "shot peach_fold1",
+  "wait 14",
+  "shot peach_fold2",
+  "wait 14",
+  "shot peach_fold3",
+  "wait 44",
+  "shot peach_glide",
+  "wait 20",
+  "end"
+ ],
+ "expect_shots": [
+  "luigi_fold1",
+  "luigi_fold2",
+  "luigi_glide",
+  "peach_fold1",
+  "peach_glide"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[paper sheets\\] a texture pack's own pictures: 0x3c$",
+  "^\\[paper sheets\\] p_hikohki: \\S*c_peach\\S* own picture on the plane$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "^\\[paper sheets\\] .*not made"
+ ],
+ "timeout": 600
+}

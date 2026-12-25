@@ -1,0 +1,53 @@
+{
+ "desc": "Remake rules > Spring Jump ceilings on, the remake linked (its roofs read on the device): gor_03 (West Rogueport), in the house with the loft, on the open floor in front of it: nothing is drawn over Mario at the loft's height, so the GameCube's ceiling comes first and he does not bump his head in the open.",
+ "groups": [
+  "remake_spring_ceiling"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_MAP": "gor_03",
+  "TTYD_STORY": "405",
+  "TTYD_JUMP_LOG": "1",
+  "TTYD_EXIT_FRAMES": 4500,
+  "TTYD_AUTO_TEXT": "1"
+ },
+ "settings": {
+  "playable_luigi": 0,
+  "hold_spring": 1,
+  "remake_spring_ceiling": 1,
+  "remake_look": 0,
+  "remake_rooms": 0
+ },
+ "input": [
+  "press_until_control b 900",
+  "give 0x7",
+  "give 0x8",
+  "goto 150 28 -410",
+  "wait 120",
+  "where",
+  "stick 0 0 100 a # held: the Spring Jump (Hold to Spring Jump), charged to the full",
+  "release",
+  "wait 30",
+  "where",
+  "wait 300",
+  "until control 900",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "\\[jump\\] a Spring Jump from holding A",
+  "\\[spring ceiling\\] gor_03: the GameCube's own ceiling at y -?\\d+ comes first \\(roof \\d+\\)"
+ ],
+ "log_must_not": [
+  "\\[spring ceiling\\] gor_03: (bonk at|roof at)",
+  "\\[input\\] FAIL",
+  "OSPanic",
+  "\\*\\*\\* crash"
+ ],
+ "timeout": 300
+}

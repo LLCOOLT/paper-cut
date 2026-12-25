@@ -1,0 +1,67 @@
+{
+ "desc": "the line of the guest who leads Mario is gone 2 seconds while they run: Mario walks on in their game, their seat is kept, and the host's Mario is with them again afterwards",
+ "groups": [
+  "online",
+  "together",
+  "onl10"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "gor_01,s_bero",
+  "TTYD_STORY": "21",
+  "TTYD_PARTY": "1",
+  "TTYD_GSWF": "235",
+  "TTYD_EXIT_FRAMES": 4600,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_GOD": 1,
+  "TTYD_ONL_MARIO": 1,
+  "TTYD_ONL_HOLD": 1
+ },
+ "online": {
+  "pace": 60,
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 4200"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_SYNC_SEAT_YES": "1"
+    },
+    "log_must": [
+     "mario: led by player 2",
+     "hold: player 2's link is back after \\d+ ms: the same seat"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait 1500",
+     "stick 127 0 30",
+     "wait 60",
+     "stick -127 0 60",
+     "stick 127 0 60",
+     "wait 900",
+     "stick -127 0 30",
+     "wait 600"
+    ],
+    "env": {
+     "TTYD_SYNC_SEAT_ASK_AT": "700:1"
+    },
+    "log_must": [
+     "mario: this game's own leads"
+    ]
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false
+  },
+  "faults": "delay:50-50,offline_ms:1600-2000"
+ },
+ "timeout": 420
+}

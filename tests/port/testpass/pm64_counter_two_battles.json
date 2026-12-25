@@ -263,8 +263,8 @@
  "log_must": [
   "\\[pm64\\] TTYD_PM64_ROM: linked US",
   "\\[pm64\\] Goombario's move 0 hit \\S+: 0 damage.*result -1",
-  "\\[pm64\\] move cut short by a counter: its leftovers cleared",
-  "(?s:cut short by a counter.*battle with .*Goombario's move 0 hit \\S+: 0 damage[^\\n]*result -1)"
+  "\\[pm64\\] move cut short by a hit: its leftovers cleared",
+  "(?s:cut short by a hit.*battle with .*Goombario's move 0 hit \\S+: 0 damage[^\\n]*result -1)"
  ],
  "log_must_not": [
   "\\[pm64\\] no free slot",

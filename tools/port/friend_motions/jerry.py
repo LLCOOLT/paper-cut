@@ -47,8 +47,8 @@ FRONT, BACK = "locator5", "locator4"  # the feet's steps
 FRONT_ROLL, BACK_ROLL = "pPlane6", "pPlane5"  # the feet's rolls
 KEY_VIS = 5  # locator3's visibility index: on while he winds himself
 # clips the pack didn't have: the disc's own stand, talk and idle (ours replace them by name in the merge) and the
-# Big Bang build-up's second stage
-ADDED = ("S_1", "T_1", "Z_1", "A_2C")
+# Big Bang build-up's second stage, and Demolition's rigging and tamp (his Ultra move)
+ADDED = ("S_1", "T_1", "Z_1", "A_2C", "A_4A", "A_4B")
 WHOLE = ("locator1", "locator2")  # the whole model's groups: never keyed
 SCALE_FIELDS = (3, 4, 5)  # sx sy sz: never keyed on any part
 
@@ -441,6 +441,35 @@ def clips_main():
     put(add, BACK, "ty", [(0, 0.0), (4, 0.8), (8, 0.0)])
     put(add, FUSE, "rz", [(0, 32.0), (4, 26.0), (8, 32.0)])
     a["Q_1"] = spec(8, add, True)
+
+    # ---- Demolition (his Ultra move): A_4A rigging the charge at the foe (loop), A_4B one hard tamp of it ----
+    # A_4A: up against the foe's armour, shoulder to it: feet braced wide, the back foot dug in and pushing, the body
+    # low and leaning hard in, heaving against it in a slow rhythm; the fuse burned low, twitching
+    rig = {"body_ty": -1.1, "body_rz": 20.0, "front": -1.4, "back": 2.0, "fuse": -22.0}
+    add = {}
+    put(add, FRONT, "tx", [(0, rig["front"]), (24, rig["front"])])
+    put(add, BACK, "tx", loop(24, 8, lambda u: rig["back"] + 0.25 * math.sin(2 * math.pi * u)))
+    put(add, BACK_ROLL, "rz", loop(24, 8, lambda u: 14.0 + 4.0 * math.sin(2 * math.pi * u)))
+    put(add, FRONT_ROLL, "rz", loop(24, 8, lambda u: -6.0 + 3.0 * math.sin(2 * math.pi * u + 0.8)))
+    put(add, BODY, "ty", loop(24, 8, lambda u: rig["body_ty"] + 0.3 * math.sin(2 * math.pi * u)))
+    put(add, BODY, "rz", loop(24, 8, lambda u: rig["body_rz"] + 3.0 * math.sin(2 * math.pi * u - 0.6)))
+    put(add, FUSE, "rz", quiver(0, 24, rig["fuse"], 4.0, 3))
+    a["A_4A"] = spec(24, add, True)
+    # A_4B: the tamp (14): he rears up off the foe (anticipation, the front foot lifting), rams his whole body back in
+    # with a stamp of the front foot (held a beat on the hit), then settles back into the rigging lean (A_4A's
+    # first frame); the fuse whips back on the rear-up and forward on the hit
+    add = {}
+    put(add, FRONT, "tx", [(0, rig["front"]), (4, rig["front"] + 0.5), (6, rig["front"] - 0.4), (9, rig["front"] - 0.4),
+                           (14, rig["front"])])
+    put(add, FRONT, "ty", [(0, 0.0), (4, 1.6), (6, 0.0), (14, 0.0)])
+    put(add, FRONT_ROLL, "rz", [(0, -6.0), (4, -24.0), (6, 6.0), (9, 4.0), (14, -6.0)])
+    put(add, BACK, "tx", [(0, rig["back"]), (4, rig["back"] - 0.4), (6, rig["back"] + 0.4), (9, rig["back"] + 0.4),
+                          (14, rig["back"])])
+    put(add, BACK_ROLL, "rz", [(0, 14.0), (4, 4.0), (6, 22.0), (9, 20.0), (14, 14.0)])
+    put(add, BODY, "ty", [(0, rig["body_ty"]), (4, 0.4), (6, -1.8, "linear"), (9, -1.6), (14, rig["body_ty"])])
+    put(add, BODY, "rz", [(0, rig["body_rz"]), (4, -4.0), (6, 30.0, "linear"), (9, 27.0), (14, rig["body_rz"])])
+    put(add, FUSE, "rz", [(0, rig["fuse"]), (4, -40.0), (6, 18.0), (9, -6.0), (14, rig["fuse"])])
+    a["A_4B"] = spec(14, add)
     return a
 
 

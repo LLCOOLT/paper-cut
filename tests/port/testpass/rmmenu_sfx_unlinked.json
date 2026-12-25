@@ -1,0 +1,66 @@
+{
+ "desc": "No remake linked: the menus' calls play the game's sounds, nothing of the remake's",
+ "groups": [
+  "audio",
+  "remake_sfx",
+  "remake_menu_sfx"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "headless",
+ "env": {
+  "TTYD_REMAKE_MUSIC_DIR": null,
+  "TTYD_REMAKE_SFX": null,
+  "TTYD_REMAKE_SFX_LOG": "1",
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1,2,3,4,5,6,7",
+  "TTYD_ITEMS": "128,129,130,131",
+  "TTYD_BADGES": "240,241,242,243,244,245,246,247,248,249",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 30000
+ },
+ "settings": {
+  "background_input": 1,
+  "remake_sfx_on": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "until still 1320",
+  "wait 7200  # (a fresh user folder: the remake's sound tables are made from its files first, a minute or two)",
+  "press start",
+  "wait 90",
+  "press_until_tab right 2 600",
+  "wait 40",
+  "press a",
+  "wait 40",
+  "press down",
+  "wait 40",
+  "press up",
+  "wait 40",
+  "press a",
+  "wait 40",
+  "press right",
+  "wait 40",
+  "press b",
+  "wait 40",
+  "press b",
+  "wait 40",
+  "wait 60",
+  "end"
+ ],
+ "log_must": [
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "STUCK",
+  "OSPanic",
+  "\\[input\\] FAIL",
+  "\\*\\*\\* crash",
+  "^\\[remake sfx\\] own "
+ ],
+ "timeout": 900
+}

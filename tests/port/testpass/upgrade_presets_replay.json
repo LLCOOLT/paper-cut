@@ -1,0 +1,29 @@
+{
+ "desc": "upgrade, every preset: settings files as 0.5.1's and 0.6.0's presets, 0.7.0's setups and playtest 2's left them (tests/port/upgrade/presets_replay.txt, from the releases' own sources) through every upgrade step: each keeps its values but what the notes say changes, still reads as its preset or setup (Enhanced as Story), with 0.7.0's defaults for the rest; and again with one setting at a time changed by hand, which stays the player's. A setting added or a preset's value changed without its step fails here",
+ "groups": [
+  "upgrade",
+  "presets",
+  "setups",
+  "release"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_LABS": null,
+  "TTYD_PRESETS_TEST": "replay",
+  "TTYD_UPGRADE_FILES": "{repo}/tests/port/upgrade/presets_replay.txt",
+  "TTYD_UPGRADE_DEFAULTS": "{repo}/tests/port/upgrade/0.7.0/defaults.txt",
+  "TTYD_EXIT_FRAMES": 400
+ },
+ "log_must": [
+  "^\\[replay\\] done: \\d{2,} files, \\d{3,} with one changed, 1\\d{3} defaults, 0 problems$"
+ ],
+ "timeout": 600,
+ "repeat_ok": [
+  "^\\[\\w[\\w ]*\\]"
+ ]
+}

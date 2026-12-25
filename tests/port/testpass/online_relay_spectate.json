@@ -13,7 +13,8 @@
   "TTYD_AUTO_TEXT": 1,
   "TTYD_STORY": 11,
   "TTYD_EXIT_FRAMES": 6000,
-  "TTYD_LABS": "all"
+  "TTYD_LABS": "all",
+  "TTYD_SET_lab_online_own": "1"
  },
  "online": {
   "link": "relay",

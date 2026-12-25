@@ -1,0 +1,51 @@
+{
+ "desc": "Remake: Swoopulas on with the remake linked: the roll between a swoop and a drink goes by its weights",
+ "groups": [
+  "rules",
+  "rules071"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_RULE_TRACE": "1",
+  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_AUTO_BATTLE_TURNS": "200",
+  "TTYD_GOD": "1",
+  "TTYD_PARTY": "1",
+  "TTYD_MAP": "las_01",
+  "TTYD_STORY": "405",
+  "TTYD_AUTO_PICK": "defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend",
+  "TTYD_AUTO_PARTY_PICK": "defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend",
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_MUSIC_DIR": "{remakedir}"
+ },
+ "settings": {
+  "skip_any_scene": 1,
+  "rules_swoopula_swoop": 1
+ },
+ "input": [
+  "wait 240",
+  "press_until_control b 1500",
+  "battle 18",
+  "wait_seq 4 1500",
+  "wait_command mario 3000",
+  "foe_hp 90",
+  "wait 2400",
+  "end"
+ ],
+ "timeout": 900,
+ "log_must": [
+  "^\\[rule\\] rules_swoopula_swoop, why on: a roll$",
+  "^\\[rule\\] rules_swoopula_swoop on: "
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "\\[remake script\\] start value .* not read"
+ ]
+}

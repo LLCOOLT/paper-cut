@@ -1,5 +1,5 @@
 {
- "desc": "Things to try's Show me for remix lands on its row: Modes shown/Remix on Modes",
+ "desc": "Things to try's Show me for remix lands on its row: Remix on Adventure > Twists (its preset row, there with the switch off since 0.7.1)",
  "groups": [
   "discover",
   "discover_showme"
@@ -43,8 +43,8 @@
   "landed"
  ],
  "log_must": [
-  "^\\[discover\\] show me remix: Modes\\ shown/Remix on Modes$",
-  "^\\[pause\\] search: landed on Modes\\ shown/Remix$",
+  "^\\[discover\\] show me remix: Remix on Adventure$",
+  "^\\[pause\\] search: landed on Remix$",
   "^\\[input\\] end$"
  ],
  "timeout": 300

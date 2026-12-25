@@ -1,0 +1,41 @@
+{
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "timeout": 900,
+ "desc": "Open world, ways between areas mixed (the steeple's door is the Great Tree's): Doopliss has Mario's name, and the witches' scene in Twilight Town puts him back at the door he came into the steeple by, not before the steeple he can't leave without the Tube Curse",
+ "groups": [
+  "rando",
+  "randofull"
+ ],
+ "env": {
+  "TTYD_STORY": "21",
+  "TTYD_OPEN_SEED": "TIKC",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_EXIT_FRAMES": 40000,
+  "TTYD_OPEN_RULES": "0,0,0,4",
+  "TTYD_MAP": "usu_00,evt_majo3",
+  "TTYD_PARTY": "1,2,3,4",
+  "TTYD_OPEN_TRACKS": "4:201",
+  "TTYD_OPEN_FLAGS": "2226,2227,2228",
+  "TTYD_OPEN_ITEMS": "2,3,4,7,10"
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_map a win_01 12000",
+  "press_until_control a 3000",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "where: map 'win_01'[^\\n]*control 1",
+  "\\[input\\] end"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ]
+}

@@ -273,6 +273,157 @@ def own_moves(a):
     a["A_3"] = still(6, loop=True, add=add)
 
 
+# ---- Tall Order (Ultra): he stacks himself up a layer for every button of the order, teeters, and topples onto the
+# foes, his layers tumbling off across the stage; then they hop back home, the bottom first ----
+# The layers are placed by where their card centres are in the world (his feet the origin, y up, forward FWD x), so
+# a layer can tip about his feet, fly and tumble: a locator turns about his feet and then moves (tx ty), under the
+# body's rest stretch (TALL in y) and the rest's SPREAD (with_rest adds it to every ty).
+FWD = -1.0      # his forward along x (toward the foe he faces)
+RISE = 1.4      # world units each step of the order opens a gap under a layer (times its place in the stack)
+ORDER = 4       # the order's buttons: heights 0 .. ORDER
+TIP = 55.0      # degrees the whole tower tips before the layers come off
+# each layer's place in the stack (0 the bottom ring .. 4 the bun; the face and brows one piece) and where it lands
+PLACE = {BOTTOM: 0, LETTUCE: 1, PATTY: 2, FACE: 3, BROWS: 3, BUN: 4}
+LAND_X = {0: 14.0, 1: 29.0, 2: 44.0, 3: 59.0, 4: 74.0}  # (model units ahead of him: about 26 .. 136 in battle)
+
+
+def rest_y(g):
+    """layer g's card centre height in his rest (world units)"""
+    return (CENTRE[g] + SPREAD.get(g, 0.0)) * TALL
+
+
+def place(g, x, y, th):
+    """(tx, ty, rz) putting layer g's card centre at world (x, y), the card turned th degrees forward"""
+    q = math.radians(th) * -FWD
+    c0 = CENTRE[g]
+    return (round(x + c0 * math.sin(q), 4), round(y / TALL - SPREAD.get(g, 0.0) - c0 * math.cos(q), 4),
+            round(math.degrees(q), 3))
+
+
+def rigid(g, d, phi):
+    """the card centre of layer g whose rest centre is d up the tower's axis, the axis tipped phi degrees forward
+    about his feet (the face and brows one body: the brows keep their place over the face)"""
+    r = math.radians(phi)
+    return (FWD * d * math.sin(r), d * math.cos(r))
+
+
+def height_at(g, k):
+    """layer g's centre up the tower with the order at k"""
+    return rest_y(g) + RISE * k * PLACE[g]
+
+
+def keyed(add, end, fn, step=2):
+    """every `step` frames to `end`: fn(g, t) -> (x, y, th) for each layer: its tx, ty and rz keys (joined
+    linearly)"""
+    rows = {g: {"tx": [], "ty": [], "rz": []} for g, _h in LAYERS}
+    for t in sorted(set(list(range(0, end, step)) + [end])):
+        for g, _h in LAYERS:
+            x, y, th = fn(g, t)
+            tx, ty, rz = place(g, x, y, th)
+            rows[g]["tx"].append((t, tx, "linear"))
+            rows[g]["ty"].append((t, ty, "linear"))
+            rows[g]["rz"].append((t, rz, "linear"))
+    for g, ch in rows.items():
+        for c, pts in ch.items():
+            put(add, g, c, pts)
+    return add
+
+
+def ease(u):
+    u = max(0.0, min(1.0, u))
+    return u * u * (3 - 2 * u)
+
+
+def tall_order(a):
+    # A_4C<k> the tower at height k teetering: the axis rocking forward and back, each layer a little later up the
+    # stack so it bends like a wobbly tower; more the taller it is; eyes wider and wider (and glancing up)
+    for k in range(ORDER + 1):
+        amp, period = 2.0 + 2.5 * k, 40
+
+        def sway(g, t, k=k, amp=amp, period=period):
+            phi = amp * math.sin(2 * math.pi * t / period - 0.45 * PLACE[g])
+            x, y = rigid(g, height_at(g, k), phi)
+            return x, y, phi
+        add = keyed({}, period, sway)
+        wide = 1.0 + 0.06 * k
+        eyes(add, [(0, wide), (period, wide)], [(0, wide), (period, wide)], [(0, 6.0 * k), (period, 6.0 * k)])
+        a["A_4C%d" % k] = still(period, loop=True, add=add)
+    # A_4B<k> a step of the order: the gaps under every layer spring open from height k - 1 to k, the bottom first
+    # and the bun last, overshooting and settling; a pleased squint at the top of it
+    for k in range(1, ORDER + 1):
+        end = 10
+
+        def rise(g, t, k=k, end=end):
+            lag = 0.8 * PLACE[g]
+            u = (t - lag) / (end - 4.0)
+            over = 0.35 * math.sin(math.pi * min(1.0, max(0.0, u)) * 1.5) if u > 0.0 else 0.0
+            kk = (k - 1) + min(1.0, ease(u)) + over * (1.0 - min(1.0, max(0.0, u - 0.5) * 2.0))
+            x, y = rigid(g, height_at(g, kk), 0.0)
+            return x, y, 0.0
+        add = keyed({}, end, rise, step=1)
+        wide = 1.0 + 0.06 * k
+        eyes(add, [(0, wide), (4, 1.2), (end, wide)], [(0, wide), (3, 0.5), (6, 0.5), (end, wide)],
+             [(0, 6.0 * (k - 1)), (end, 6.0 * k)])
+        a["A_4B%d" % k] = still(end, add=add)
+    # A_4D<k> the topple from height k: a lean back, the whole tower tips forward (the top a beat behind), then each
+    # layer comes off and tumbles once in a long arc onto the floor ahead, the bottom nearest and first, the bun the
+    # farthest and last; each lands flat with a bounce. Eyes shut tight from the tip on
+    for k in range(ORDER + 1):
+        end = 44
+        t_tip, t_off = 4.0, 12.0
+
+        def topple(g, t, k=k):
+            i = PLACE[g]
+            d = height_at(g, k)
+            if t <= t_tip:
+                phi = -6.0 * ease(t / t_tip)
+            else:
+                u = min(1.0, max(0.0, (t - t_tip - 0.6 * i) / (t_off - t_tip)))
+                phi = -6.0 + (TIP + 6.0) * u * u
+            if t <= t_off:
+                x, y = rigid(g, d, phi)
+                return x, y, phi
+            # off the tower: a tumbling arc from where it came off to its spot on the floor
+            x0, y0 = rigid(g, d, TIP)
+            dur = 10.0 + 2.5 * i
+            u = (t - t_off) / dur
+            xl, yl = FWD * LAND_X[i], 1.8 + 0.35 * i
+            if u <= 1.0:
+                x = x0 + (xl - x0) * u
+                y = y0 + (yl - y0) * u + (8.0 + 3.0 * i) * 4.0 * u * (1.0 - u)
+                th = TIP + (360.0 - TIP) * u
+                return x, y, th
+            v = (t - t_off - dur)  # a bounce where it lands, then still
+            hop = 1.6 * math.sin(math.pi * min(1.0, v / 6.0)) if v < 6.0 else 0.0
+            return xl, yl + hop, 360.0
+        add = keyed({}, end, topple)
+        eyes(add, [(0, 1.0 + 0.06 * k), (t_tip, 1.3), (end, 1.3)],
+             [(0, 1.0 + 0.06 * k), (t_tip, 1.25), (t_off, 0.3), (end, 0.3)])
+        a["A_4D%d" % k] = still(end, add=add)
+    # A_4E back together: from where they lie, the layers hop home one after the other, the bottom first and the bun
+    # last, each leaning back as it flies, and he settles into his stand (rest: everything at 0)
+    end = 34
+
+    def restack(g, t):
+        i = PLACE[g]
+        t0, dur = 2.0 + 4.0 * i, 10.0
+        xl, yl = FWD * LAND_X[i], 1.8 + 0.35 * i
+        xr, yr = rigid(g, rest_y(g), 0.0)
+        u = (t - t0) / dur
+        if u <= 0.0:
+            return xl, yl, 0.0
+        if u <= 1.0:
+            x = xl + (xr - xl) * ease(u)
+            y = yl + (yr - yl) * u + (10.0 + 2.0 * i) * 4.0 * u * (1.0 - u)
+            return x, y, -20.0 * math.sin(math.pi * u)  # (leaning back as it comes, flat again on the stack)
+        v = t - t0 - dur  # landing on the stack: a little give
+        dip = -0.9 * math.sin(math.pi * min(1.0, v / 5.0)) if v < 5.0 else 0.0
+        return xr, yr + dip, 0.0
+    add = keyed({}, end, restack)
+    eyes(add, [(0, 1.3), (20, 1.3), (26, 1.0), (end, 1.0)], [(0, 0.3), (20, 0.3), (26, 1.0), (end, 1.0)])
+    a["A_4E"] = still(end, add=add)
+
+
 def anims():
     a = {}
     # ---- the disc's own (his stand, talk, idle) and the Spania's (the same rig), on his rest ----
@@ -483,6 +634,8 @@ def anims():
                                                                                        (20, 0.0)])
     a["A_3C"] = still(20, add=add)
 
+    tall_order(a)
+
     # ---- Spin Ride (field: F_1 spin-up, F_2 the ride, F_3 the hover) ----
     add = {}
     turn(add, spin(0, 20, 2, ease_in=True), 20)
@@ -511,7 +664,7 @@ SCALES = ("sx", "sy", "sz")
 
 
 def guard(recipe):
-    """no clip keys the whole model or uses a scale as animation (owner 12-11): the one exception, the fixed rest
+    """no clip keys the whole model or uses a scale as animation: the one exception, the fixed rest
     proportion (REST: the root's sy, one key, TALL), is the same in every clip. Raises with the offenders"""
     bad = []
     rest = {(g, c): [[0, v]] for g, c, v in REST if c in SCALES}

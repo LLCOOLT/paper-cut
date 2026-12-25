@@ -1,0 +1,78 @@
+{
+ "desc": "The remake's ambience and sounds under talks and menus (port/remake_snd_env.h): Twilight Town with the tester's remake, a talk with a villager turns the ambience down and back, the Start menu holds the room's sounds and lets them go on",
+ "groups": [
+  "audio",
+  "remake_music",
+  "remake_fight_music"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "env": {
+  "TTYD_MUSIC_LOG": 1,
+  "TTYD_GOD": "1",
+  "TTYD_REMAKE_MUSIC_DIR": "{remakedir}",
+  "TTYD_REMAKE_SFX": "1",
+  "TTYD_EXIT_FRAMES": 30000,
+  "TTYD_MAP": "usu_00",
+  "TTYD_STORY": "354"
+ },
+ "settings": {
+  "remake_music": 1,
+  "background_input": 1,
+  "remake_sfx_on": 1
+ },
+ "input": [
+  "wait 200",
+  "until still 900",
+  "online stall 15000  # (the files are read on the wall clock, a headless game is over before that)",
+  "online stall 15000  # (the files are read on the wall clock, a headless game is over before that)",
+  "online stall 15000  # (the files are read on the wall clock, a headless game is over before that)",
+  "wait 600",
+  "walk_to npc 4 600",
+  "wait 30",
+  "hold a 6",
+  "wait 400",
+  "press a",
+  "wait 150",
+  "press a",
+  "wait 150",
+  "press a",
+  "wait 150",
+  "press a",
+  "wait 150",
+  "press a",
+  "wait 150",
+  "press a",
+  "wait 150",
+  "press a",
+  "wait 150",
+  "press a",
+  "wait 150",
+  "press_until_control a 3000",
+  "wait 60",
+  "press_until_menu start 600",
+  "wait 300",
+  "press b",
+  "wait 400",
+  "end"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[music log\\] frame \\d+: env sounds: ambience 0\\.\\d+, with the option 0\\.\\d+",
+  "^\\[music log\\] frame \\d+: env sounds: ambience 1\\.000, with the option 1\\.000",
+  "^\\[music log\\] frame \\d+: the room's sounds wait under a menu",
+  "^\\[music log\\] frame \\d+: the room's sounds come back"
+ ],
+ "log_must_not": [
+  "STUCK",
+  "OSPanic",
+  "\\[input\\] FAIL",
+  "TWICE: ",
+  "can't be played",
+  "STUCK LOOP"
+ ],
+ "timeout": 900
+}

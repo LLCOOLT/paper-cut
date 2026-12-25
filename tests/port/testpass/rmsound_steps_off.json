@@ -1,0 +1,62 @@
+{
+ "desc": "The same walk with the remake's layers, limits and voices off (TTYD_REMAKE_SND_SEQ=0 and the others): each sound is one wave, as before",
+ "groups": [
+  "remake_sfx",
+  "audio",
+  "rmsound"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "headless",
+ "env": {
+  "TTYD_REMAKE_MUSIC_DIR": "{remakedir}",
+  "TTYD_REMAKE_SFX": "1",
+  "TTYD_REMAKE_SFX_LOG": "1",
+  "TTYD_AUDIO_WAV": "{out}/audio.wav",
+  "TTYD_GOD": "1",
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_REMAKE_SFX_PLAY": "+14200,SFX_COIN_GET1,SFX_MARIO_HAMMER_DON1,SFX_ITEM_MARIO_USE1,SFX_MARIO_DAMAGE1,SFX_BTL_SAC_BODY1",
+  "TTYD_REMAKE_SND_SEQ": "0",
+  "TTYD_REMAKE_SND_LIMITS": "0",
+  "TTYD_REMAKE_SND_TALK": "0",
+  "TTYD_REMAKE_MSG_VOICES": "0",
+  "TTYD_EXIT_FRAMES": 24000
+ },
+ "settings": {
+  "remake_sfx_on": 1,
+  "music_volume": 0,
+  "ambience_volume": 0
+ },
+ "input": [
+  "wait 200",
+  "until still 900",
+  "wait 14400  # (a fresh user folder: the remake's sound tables, then its scripts' voices, are made from its files first)",
+  "hold right 90",
+  "wait 20",
+  "hold left 90",
+  "wait 20",
+  "hold right 60",
+  "press a",
+  "wait 60",
+  "press a",
+  "wait 90",
+  "end"
+ ],
+ "timeout": 1500,
+ "log_must": [
+  "^\\[remake sfx\\] SFX_MARIO_MOVE1[LR] -> #h[0-9a-f]{16}",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "STUCK",
+  "\\[input\\] FAIL",
+  "^\\[remake sfx\\] no sound archive",
+  "^\\[remake sfx\\]   slot \\d+ layer",
+  "^\\[remake talk\\]",
+  "refused: limit"
+ ]
+}

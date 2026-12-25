@@ -1,0 +1,47 @@
+{
+ "desc": "The same places with the story's own ways open (the interlude after chapter 5's ship sails, chapter 6's ticket not used yet, after the Moon): nothing is asked",
+ "groups": [
+  "rows071",
+  "storystuck"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "0",
+  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "275"
+ },
+ "settings": {
+  "background_input": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "wait 60",
+  "wait 200",
+  "story 282",
+  "practice warp gor_01",
+  "wait 400",
+  "story 380",
+  "practice warp gor_01",
+  "wait 400",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "^\\[input\\] where: map 'gor_01'",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "Assertion",
+  "\\[flows\\] FAIL",
+  "\\[input\\] FAIL",
+  "\\[mapchange\\] no map",
+  "\\[storyline\\]"
+ ],
+ "timeout": 600
+}

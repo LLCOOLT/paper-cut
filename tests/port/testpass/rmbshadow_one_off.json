@@ -1,0 +1,56 @@
+{
+ "desc": "The same with $TTYD_REMAKE_FIGHTSHADOW=0: the round shadows, as before",
+ "groups": [
+  "rmbshadow"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_MODELS": "1",
+  "TTYD_REMAKE_MAPS": "1",
+  "TTYD_REMAKE_FIGHTSHADOW": "0",
+  "TTYD_WINDOW_SIZE": "1280x720",
+  "TTYD_MAP": "hei_01",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_SHOT_FINAL": "1",
+  "TTYD_EXIT_FRAMES": 9000
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "widescreen": 1,
+  "remake_look": 2,
+  "remake_models_on": 1,
+  "remake_maps_on": 1
+ },
+ "input": [
+  "press_until_control b 1500",
+  "wait 30",
+  "battle 0",
+  "until battle menu mario 3000",
+  "wait 60",
+  "shot rest",
+  "end"
+ ],
+ "expect_shots": [
+  "rest"
+ ],
+ "log_must": [
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "\\[remake3d\\] fight "
+ ],
+ "timeout": 900
+}

@@ -1,0 +1,32 @@
+{
+ "desc": "upgrade, 0.7.0 side: Console-accurate mode turned on over Classic+ (the settings kept in console_accurate.txt) (skip_intro on: the 0.7.0 folder's Classic keeps the intro, which holds the TTYD_MAP warp at the title)",
+ "groups": [
+  "upgrade",
+  "upgrade070"
+ ],
+ "versions": [
+  "us"
+ ],
+ "tree": "ref070",
+ "user_from": "upgrade070_classic",
+ "settings": {
+  "spm_pixl_join": 1,
+  "console_accurate": 1,
+  "skip_intro": 1
+ },
+ "env": {
+  "TTYD_LABS": null,
+  "TTYD_SETUP_BASELINE": null,
+  "TTYD_PRESETS_TEST": "show",
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 1500,
+  "TTYD_SETTINGS_DUMP": "{out}/settings_dump.txt"
+ },
+ "file_must": {
+  "user/console_accurate.txt": [
+   "^fast_field_text=1$"
+  ]
+ },
+ "timeout": 300
+}

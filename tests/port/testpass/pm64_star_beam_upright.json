@@ -1,0 +1,97 @@
+{
+ "desc": "The Star Beam's Spirits stand upright (a player's report, 12-18: some stood on their heads): the effect's pictures are kept foot row first in the ROM and are read that way. With a Paper Mario 64 ROM linked, the Star Beam in a Rogueport Sewers battle (tik_01, battle 25), a still every 12 frames through the ring's whole turn (144 frames at 2.5 degrees a frame), then the ring over the enemies and the beam: every Spirit's head up in each",
+ "groups": [
+  "pm64"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "tik_01",
+  "TTYD_STORY": 405,
+  "TTYD_PM64_ROM": "{pm64rom}",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_AUTO_BATTLE_TURNS": "200",
+  "TTYD_GOD": "1",
+  "TTYD_AUTO_PICK": "starbeam",
+  "TTYD_EXIT_FRAMES": 20000
+ },
+ "settings": {
+  "pm64_star_beam": 1,
+  "pm64_spirit_moves": 1
+ },
+ "input": [
+  "wait 160",
+  "stars 0xFF",
+  "maxsp 800",
+  "sp 800",
+  "battle 25",
+  "wait_command mario 3000",
+  "foe_hp 30",
+  "wait 4",
+  "wait_vfx StarBeamAppear 4000",
+  "wait 30",
+  "wait 12",
+  "shot circle00",
+  "wait 12",
+  "shot circle01",
+  "wait 12",
+  "shot circle02",
+  "wait 12",
+  "shot circle03",
+  "wait 12",
+  "shot circle04",
+  "wait 12",
+  "shot circle05",
+  "wait 12",
+  "shot circle06",
+  "wait 12",
+  "shot circle07",
+  "wait 12",
+  "shot circle08",
+  "wait 12",
+  "shot circle09",
+  "wait 12",
+  "shot circle10",
+  "wait 12",
+  "shot circle11",
+  "wait_vfx StarBeamFire 4000",
+  "wait 10",
+  "shot fire",
+  "wait 20",
+  "shot fire2",
+  "wait_vfx StarBeamLeave 4000",
+  "wait 10",
+  "shot leave",
+  "end"
+ ],
+ "expect_shots": [
+  "circle00",
+  "circle01",
+  "circle02",
+  "circle03",
+  "circle04",
+  "circle05",
+  "circle06",
+  "circle07",
+  "circle08",
+  "circle09",
+  "circle10",
+  "circle11",
+  "fire",
+  "fire2",
+  "leave"
+ ],
+ "log_must": [
+  "\\[starbeam\\] the Spirits' pictures read foot row first, upright",
+  "\\[starbeam\\] the effect's art from the ROM: 9 of 9 pictures",
+  "\\[vfx\\] StarBeamAppear drawn",
+  "\\[vfx\\] StarBeamFire drawn"
+ ],
+ "log_must_not": [
+  "the forced pick starbeam can't be made"
+ ],
+ "timeout": 600
+}

@@ -1,0 +1,124 @@
+{
+ "desc": "A tree or bush of the modes' own copy of hei_04 (the Paper Tower's floor, the Roguelike's area rooms run the same script): hit ten times with the hammer it sways each time, and nothing falls, no coin, no saved flag; the GameCube look",
+ "groups": [
+  "modes",
+  "rogue",
+  "room_shakes"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_TOWER_TEST": "hei_04",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_LABS": "all,-pm64_integration",
+  "TTYD_EXIT_FRAMES": 16000
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_scenes": 1,
+  "skip_any_scene": 1,
+  "paper_tower_seed": 4242,
+  "menu_language": 1,
+  "aspect_ratio": 2,
+  "window_w": 1280,
+  "window_h": 720
+ },
+ "input": [
+  "wait_seq 2 2000",
+  "wait 60",
+  "until control 3000",
+  "wait 60",
+  "walk_to a_ki_1 stop 1500",
+  "until control 600",
+  "wait 20",
+  "where words",
+  "where items",
+  "where",
+  "shot 01_still",
+  "press b",
+  "wait 8",
+  "shot 02_sway_1",
+  "wait 8",
+  "shot 02_sway_2",
+  "wait 8",
+  "shot 02_sway_3",
+  "wait 8",
+  "shot 02_sway_4",
+  "wait 90",
+  "press b",
+  "wait 90",
+  "press b",
+  "wait 90",
+  "press b",
+  "wait 90",
+  "press b",
+  "wait 90",
+  "press b",
+  "wait 90",
+  "press b",
+  "wait 90",
+  "press b",
+  "wait 90",
+  "press b",
+  "wait 90",
+  "press b",
+  "wait 120",
+  "where words",
+  "where items",
+  "where",
+  "goto -16 24 112",
+  "wait 30",
+  "hold down 1",
+  "wait 3",
+  "press a",
+  "wait 12",
+  "shot 03_a_kisa_5",
+  "wait 90",
+  "goto -30 24 140",
+  "wait 30",
+  "hold up 2",
+  "wait 3",
+  "press b",
+  "wait 12",
+  "shot 04_a_kisa_5_blow",
+  "wait 90",
+  "end"
+ ],
+ "expect_shots": [
+  "01_still",
+  "02_sway_1",
+  "02_sway_2",
+  "02_sway_3",
+  "02_sway_4",
+  "03_a_kisa_5",
+  "04_a_kisa_5_blow"
+ ],
+ "log_must": [
+  "\\[shake\\] \\S+: a_kisa_5\\b",
+  "(?s)\\[input\\] where words gswf:([^\\n]*)\\n.*\\[input\\] where words gswf:\\1\\r?\\n",
+  "(?s)\\[input\\] where words lswf:([^\\n]*)\\n.*\\[input\\] where words lswf:\\1\\r?\\n",
+  "(?s)\\[input\\] where: map [^\\n]* coins (\\d+), .*\\[input\\] where: map [^\\n]* coins \\1, ",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\[flows\\] FAIL",
+  "STUCK",
+  "walk_to \\S+: not reached"
+ ],
+ "timeout": 700,
+ "log_count": [
+  {
+   "rx": "\\[shake\\] \\S+: a_ki_1\\b",
+   "min": 10
+  },
+  {
+   "rx": "\\[shake\\] \\S+: a_kisa_5\\b",
+   "min": 2
+  }
+ ],
+ "backend": "offscreen"
+}

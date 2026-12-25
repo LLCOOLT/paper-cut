@@ -1,0 +1,63 @@
+{
+ "desc": "Who's speaking, a long name at 4:3, Name tag Top right: the Atomic Dark Boo in Creepy Steeple's hall (Paper Cut's own NPC on the Atomic Boo's model: its spawner names it now, it had no tag) is tagged Atomic Dark Boo; the tag fits on the balloon's top right corner, clear of the tail, with its question's choice open. Still: boo (the balloon and the choice)",
+ "groups": [
+  "aid_who_speaks",
+  "who_speaks_names",
+  "who_speaks_tag"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_MAP": "jin_00",
+  "TTYD_STORY": "405",
+  "TTYD_GSWF": "2226",
+  "TTYD_PARTY": "1,2,3,4,5,6,7",
+  "TTYD_GOD": "1",
+  "TTYD_EXIT_FRAMES": 6000
+ },
+ "settings": {
+  "pg_dark_boo": 1,
+  "background_input": 1,
+  "who_speaks": 2,
+  "who_speaks_tag": 1,
+  "window_w": 960,
+  "window_h": 720,
+  "widescreen": 0
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "npc_pin 11 510 -1000 300",
+  "npc_pin 12 520 -1000 300",
+  "npc_pin 13 530 -1000 300",
+  "npc_pin 14 540 -1000 300",
+  "npc_pin 15 550 -1000 300",
+  "npc_pin 16 560 -1000 300",
+  "wait 30",
+  "until still 900",
+  "wait 60",
+  "walk_to npc pc_darkboo 900",
+  "wait 20",
+  "press_until_choice a 1800",
+  "wait 20",
+  "shot boo",
+  "end"
+ ],
+ "log_must": [
+  "^\\[speaker\\] Atomic Dark Boo \\(pc_darkboo\\)$",
+  "^\\[speaker\\] tag at the top right$",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "STUCK",
+  "\\*\\*\\* crash"
+ ],
+ "timeout": 420,
+ "expect_shots": [
+  "boo"
+ ]
+}

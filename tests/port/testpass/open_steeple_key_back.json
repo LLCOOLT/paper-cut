@@ -1,0 +1,59 @@
+{
+ "desc": "Open world, a file whose only Steeple Key went into the parrot room's lock (GSWF 2231 set, story 198, the Atomic Boo beaten, none in hand): in the steeple's hall one falls beside Mario, once, and opens the north door (199)",
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "timeout": 600,
+ "groups": [
+  "rando",
+  "bugs"
+ ],
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_EXIT_FRAMES": 30000,
+  "TTYD_MAP": "jin_00,e_bero_1",
+  "TTYD_STORY": "21",
+  "TTYD_OPEN_SEED": "LB3HJ28S7E",
+  "TTYD_OPEN_TRACKS": "4:198",
+  "TTYD_OPEN_ITEMS": "2,3,4,7",
+  "TTYD_OPEN_FLAGS": "2231,2226",
+  "TTYD_PARTY": "1,2",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_GOD_POWER": "2"
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control a 3000",
+  "wait 240",
+  "wait 60",
+  "press_until_control a 3000",
+  "walk_to 300 -185 600",
+  "walk_to 0 -185 600",
+  "walk_to -290 -185 600",
+  "stick -127 0 4",
+  "stick -127 0 30 a",
+  "walk_to -435 -225 600",
+  "walk_to -435 -232 60",
+  "stick 0 127 3",
+  "wait 10",
+  "press a",
+  "wait 60",
+  "press_until_story a 199 1200",
+  "press_until_control a 1200",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "a key spent in the wrong lock given back: the Steeple Key",
+  "\\[input\\] where: map 'jin_00'.*story 199\\b",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "walk_to \\S+: not reached"
+ ]
+}

@@ -1,0 +1,42 @@
+{
+ "desc": "New Save and Heart Blocks at The remake's, none linked: nothing to read, so Paper Cut's own stand there",
+ "groups": [
+  "world",
+  "maps_remake",
+  "blocks"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_RULE_TRACE": "1",
+  "TTYD_EXIT_FRAMES": 26000,
+  "TTYD_MAP": "tik_06",
+  "TTYD_STORY": "30"
+ },
+ "settings": {
+  "remake_blocks": 2
+ },
+ "input": [
+  "wait 120",
+  "press_until_control b 1500",
+  "wait 30",
+  "wait 90",
+  "where",
+  "shot blocks",
+  "end"
+ ],
+ "timeout": 400,
+ "log_must": [
+  "^\\[map edits\\] tik_06: save_block",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ]
+}

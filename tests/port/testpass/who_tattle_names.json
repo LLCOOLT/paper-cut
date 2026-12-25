@@ -1,0 +1,51 @@
+{
+ "desc": "Who's speaking, heard by Goombella's Tattle: Rogueport's plaza on a fresh file (no one heard yet); Goombella's Tattle of each NPC (\"That's Goomther the Goomba...\") names them, the save keeps it, and Goomther's balloon is then tagged Goomther (before it, his kind's Goomba: who_goomther_unheard). Still: balloon (the first tagged balloon)",
+ "groups": [
+  "aid_who_speaks",
+  "who_speaks_names",
+  "who_speaks_people"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 40000,
+  "TTYD_SPEAKER_SHOT": "1",
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1"
+ },
+ "settings": {
+  "who_speaks": 1,
+  "background_input": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "wait 60",
+  "tattle_all 900",
+  "wait 60",
+  "press_until_control b 1500",
+  "talk クリボー１ 1500",
+  "wait 60",
+  "end"
+ ],
+ "log_must": [
+  "^\\[speaker\\] heard the name of Goomther$",
+  "^\\[speaker\\] heard the name of Podley$",
+  "^\\[speaker\\] Goomther \\(person Goomther\\)$",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "STUCK",
+  "\\*\\*\\* crash"
+ ],
+ "timeout": 900,
+ "expect_shots": [
+  "balloon"
+ ]
+}

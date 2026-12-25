@@ -1,0 +1,10 @@
+# from the story chain's 31_punies (tools/port/rando_legs.py)
+#at 253 -90 107
+walk_to 232 -95 600
+walk_to 232 -100 120
+stick 0 127 10 a
+stick 0 127 4
+wait 15
+walk_to 232 -130 60
+hold down 30
+press_until_control a 3000

@@ -1,0 +1,97 @@
+{
+ "desc": "The golden Whacka Bump, the Progress Album's and the Gold Medal's counts on its file, the remake linked: the same linked and unlinked (goldbump_counts_linked, goldbump_counts_unlinked)",
+ "groups": [
+  "t_postgame",
+  "goldbump"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "user_from": "goldbump_old_file",
+ "user_gen": [
+  {
+   "script": "tools/port/mp_card.py",
+   "dest": "gold.gci",
+   "args": [
+    "@USA/Card A/01-G8ME-mariost_save_file.gci",
+    "--slot",
+    "0",
+    "--region",
+    "{version}"
+   ]
+  }
+ ],
+ "env": {
+  "TTYD_LOAD_SAVE": "{out}/user/gold.gci",
+  "TTYD_LOAD_SAVE_SLOT": "0",
+  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_REMAKE_MUSIC_DIR": "{remakedir}",
+  "TTYD_ACHIEVEMENT_FILE": "1",
+  "TTYD_LABS": "album,progress_hub"
+ },
+ "settings": {
+  "pg_pit_whacka": 1,
+  "fast_travel": 1,
+  "background_input": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "wait 300",
+  "wait 600",
+  "press_until_menu start 600",
+  "dev expect menu open",
+  "wait 60",
+  "press right",
+  "wait 20",
+  "press right",
+  "wait 20",
+  "press right",
+  "wait 20",
+  "press right",
+  "wait 20",
+  "press a",
+  "wait 40",
+  "press down",
+  "wait 20",
+  "press down",
+  "wait 20",
+  "press down",
+  "wait 20",
+  "press down",
+  "wait 30",
+  "press a",
+  "wait 60",
+  "shot hub",
+  "press x",
+  "wait 40",
+  "press x",
+  "wait 40",
+  "press x",
+  "wait 40",
+  "press x",
+  "wait 40",
+  "shot cnt_album",
+  "end"
+ ],
+ "log_must": [
+  "^\\[gold bump\\] remake linked: its words read \\(language \\d+\\), picture the remake's$",
+  "^\\[album\\] Key items: \\d+ of 104$",
+  "^\\[achievement\\] Gold Medal: \\d+ of ",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\[input\\] FAIL",
+  "font: no glyph for",
+  "trophy-shelf\\] placed \\d+: .*no item slot"
+ ],
+ "expect_shots": [
+  "cnt_album"
+ ],
+ "timeout": 300
+}

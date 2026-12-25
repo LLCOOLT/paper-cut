@@ -1,0 +1,59 @@
+{
+ "desc": "Input parity, touch in the field (the touch build): in Rogueport's plaza a quick tap on the bearded trader some way off (NPC 17) walks Mario up to him and A is pressed there: his talk opens, as the mouse's click does (mouse_click_talk_npc); the tap never pings",
+ "groups": [
+  "input_parity",
+  "touch",
+  "field_click"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_EXIT_FRAMES": 3000
+ },
+ "settings": {
+  "background_input": 1,
+  "coop_pings": 1
+ },
+ "input": [
+  "press_until_control b 900",
+  "dev wait 30",
+  "dev expect touch shown",
+  "goto -330 0 60",
+  "until still 300",
+  "wait 20",
+  "shot before",
+  "dev finger npc:17 4",
+  "dev wait 30",
+  "shot walking",
+  "dev until message up 480",
+  "dev wait 30",
+  "shot talking",
+  "where after",
+  "end"
+ ],
+ "expect_shots": [
+  "before",
+  "walking",
+  "talking"
+ ],
+ "log_must": [
+  "^\\[menu\\] a click on .+ in the field: Mario walks up to talk \\(A there\\)$",
+  "^\\[menu\\] the click's walk reached .+ after \\d+ frames: talk \\(A\\)$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\[ping\\] player 1 sent a ping",
+  "the click's walk to .* stopped",
+  "\\[flows\\] FAIL",
+  "OSPanic",
+  "STUCK"
+ ],
+ "timeout": 300,
+ "build": "touch",
+ "backend": "offscreen"
+}

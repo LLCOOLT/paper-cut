@@ -1,0 +1,93 @@
+{
+ "desc": "Playing together, a guest puts the controller down in a battle, their menu open and the game left running (paced at 60; 15 s here for the 3 minutes, TTYD_SYNC_IDLE): the host's game takes that one turn over after the wait, their game says they're away, and their next turns are played at once; their first press says they're back, and they choose their next move themselves (before: every one of their turns waited the whole time again)",
+ "groups": [
+  "online",
+  "online_battle"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_GOD": 1,
+  "TTYD_MAP": "hei_03",
+  "TTYD_STORY": 11,
+  "TTYD_PARTY": "1",
+  "TTYD_SYNC_PACE": 60,
+  "TTYD_SYNC_BATTLE_LOG": 1,
+  "TTYD_EXIT_FRAMES": 30000,
+  "TTYD_FOE_HP": 60
+ },
+ "online": {
+  "players": [
+   {
+    "role": "host",
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_AUTO_BATTLE": 1,
+     "TTYD_SYNC_IDLE": 15
+    },
+    "input": [
+     "wait_peer coop1 6000",
+     "wait_peer room1 4000",
+     "wait 300",
+     "battle 5",
+     "wait_seq 4 2500",
+     "wait 9000 # dwell (the whole test: the guest leaves, and comes back)",
+     "end"
+    ],
+    "log_must": [
+     "co-op: player 2 stepped away",
+     "co-op: player 2 is back",
+     "battle \\d+: player 2 is back: their units are theirs again",
+     "player 2's choice for unit \\d+ taken"
+    ],
+    "log_must_not": [
+     "\\*\\*\\* crash",
+     "OSPanic"
+    ],
+    "log_count": [
+     {
+      "rx": "player 2's game says nothing",
+      "min": 1,
+      "max": 1
+     }
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait_peer here 4000",
+     "wait_seq 4 6000",
+     "until battle menu partner 4000",
+     "wait 4200 # dwell (nobody at the controller: the first wait, then turns played without them)",
+     "press b",
+     "until battle menu partner 4000",
+     "wait 60",
+     "press a",
+     "wait 60",
+     "press a",
+     "wait 60",
+     "press a",
+     "wait 600",
+     "end"
+    ],
+    "log_must": [
+     "this player left a battle's menu standing",
+     "this player is back",
+     "choice for unit \\d+ sent"
+    ],
+    "log_must_not": [
+     "\\*\\*\\* crash",
+     "OSPanic"
+    ]
+   }
+  ],
+  "check": {
+   "battle_ended": false,
+   "progress": false
+  }
+ },
+ "timeout": 900
+}

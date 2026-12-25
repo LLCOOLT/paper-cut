@@ -51,7 +51,15 @@ The program isn't signed by Microsoft or Apple, so the system warns you the firs
   **Open Anyway**. (Before macOS 15: right-click the app > Open.)
 
 Then the launcher opens. Choose your language and a style of play (you can change all of it later), add your disc
-image on the **Play** tab, pick it and press **Play**.
+image on the **Play** tab, pick it and press **Play**. The first time with a new disc image, "Reading your game"
+shows while Paper Cut looks it over; it remembers the result for the next starts.
+
+On Linux systems without a file picker of their own (Batocera, ROCKNIX, a Steam Deck in Game Mode) Paper Cut shows
+its own, which a controller can use. **Places** lists your home folder, drives and game folders. Disc images put in
+`discs` in the user folder (`~/.local/share/ttyd/discs`) are listed by themselves at each start.
+
+On Windows and macOS the same one opens when you ask with a controller; with mouse, keyboard or touch the system's
+opens. **System picker** in Paper Cut's own switches to the system's.
 
 ## Steam Deck
 
@@ -93,7 +101,8 @@ page (or let AltStore or SideStore do it). Paper Cut is not on Flathub or any ap
 
 - After a crash, the next start offers to copy the crash report. It is `last_crash.txt` in your user folder:
   `%APPDATA%\ttyd` on Windows, `~/Library/Application Support/ttyd` on macOS, `~/.local/share/ttyd` on Linux
-  (Flatpak: `~/.var/app/io.github.llcoolt.PaperCut/data/ttyd`). On Linux, `start_linux.txt` there says how far the
+  (Flatpak: `~/.var/app/io.github.llcoolt.PaperCut/data/ttyd`). It says when it was written, and whether it is the last
+  run's. On Linux, `start_linux.txt` there says how far the
   start got.
 - **Settings > General > Updates and help > Report a problem** gathers all of it for you.
 - **Make a report file** (the launcher's About page, and Settings > General > Updates and help) zips your settings, system and last log for whoever is helping you. It holds no saves, and your name is taken out of folder paths.

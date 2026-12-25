@@ -1,5 +1,5 @@
 {
- "desc": "The white/see-through checks' own test: every third pack picture fully transparent (gen_texpack_real.py clearsome), what dropped draws of broken pack pictures look like; the hue_check rows whitetex_oom_pack_win_00 passes on must see it (its rows here inverted: those surfaces gone)",
+ "desc": "The white/see-through checks' own test: every third pack picture fully transparent (gen_texpack_real.py clearsome), what dropped draws of broken pack pictures look like; the hue_check rows whitetex_oom_pack_win_00 passes on must see it (its rows here inverted: those surfaces gone). A picture made see-through only drops where the game blends by its alpha: of this third the hedge spikes behind the grass go, Mario's overalls (opaque) stay as drawn, as they did from the row's first run (0.6.0)",
  "groups": [
   "whitetex",
   "platform-tex"
@@ -41,10 +41,10 @@
  "new": true,
  "hue_check": {
   "arrive": [
-   {"what": "Mario's overalls gone", "box": [0.45, 0.48, 0.56, 0.66], "hue": [200, 250], "sat": 0.4, "light": [0.2, 0.8], "max": 0.035}
+   {"what": "the hedge spikes behind the grass gone (left of Mario; 10% when drawn)", "box": [0.2, 0.475, 0.44, 0.52], "hue": [0, 360], "sat": 0, "light": [0.5, 1.0], "max": 0.02}
   ],
   "later": [
-   {"what": "Mario's overalls gone", "box": [0.45, 0.48, 0.56, 0.66], "hue": [200, 250], "sat": 0.4, "light": [0.2, 0.8], "max": 0.035}
+   {"what": "the hedge spikes behind the grass gone (left of Mario; 10% when drawn)", "box": [0.2, 0.475, 0.44, 0.52], "hue": [0, 360], "sat": 0, "light": [0.5, 1.0], "max": 0.02}
   ]
  }
 }

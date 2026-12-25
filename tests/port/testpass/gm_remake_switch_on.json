@@ -128,7 +128,19 @@
    "(?m)^rules_doopliss_shed=1$",
    "(?m)^rules_glitz_conditions=1$",
    "(?m)^rules_tremor_stagehand=1$",
-   "(?m)^remake_pipe_room=1$"
+   "(?m)^remake_pipe_room=1$",
+   "(?m)^rules_hints_once=1$",
+   "(?m)^remake_great_tree_music=1$",
+   "(?m)^remake_ledge_drops=1$",
+   "(?m)^remake_spring_ceiling=1$",
+   "(?m)^rules_glitz_pay=1$",
+   "(?m)^rules_hurt_mercy=1$",
+   "(?m)^rules_audience_gifts=1$",
+   "(?m)^rules_status_turns=1$",
+   "(?m)^rules_run_streak=1$",
+   "(?m)^rules_glitz_clear_head=1$",
+   "(?m)^rules_merlee_99=1$",
+   "(?m)^rules_enemy_levels=1$"
   ]
  }
 }

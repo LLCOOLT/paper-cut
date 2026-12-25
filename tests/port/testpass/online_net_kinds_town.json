@@ -1,0 +1,155 @@
+{
+ "desc": "Where a session's bytes go, by kind of message: two players in Rogueport stand 30 s, walk 30 s, have their menu open 25 s (the log's \"bytes:\" lines, one report each 10 s)",
+ "groups": [
+  "online"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_GOD": 1,
+  "TTYD_ONL_NET": 1,
+  "TTYD_ONL_NPC": 1,
+  "TTYD_ONL_SEE": 1,
+  "TTYD_ONL_HOLD": 1,
+  "TTYD_ONL_BYTES": 10,
+  "TTYD_SYNC_DIRECT": "force",
+  "TTYD_SYNC_STUN": "none",
+  "TTYD_SYNC_UDP_FAULTS": "line:good",
+  "TTYD_MAP": "gor_01,s_bero",
+  "TTYD_STORY": "21",
+  "TTYD_PARTY": "1",
+  "TTYD_EXIT_FRAMES": 7200
+ },
+ "online": {
+  "players": [
+   {
+    "role": "host",
+    "env": {
+     "TTYD_SYNC_PICK": 1
+    },
+    "input": [
+     "wait_peer here 6000",
+     "wait 600",
+     "wait 1800",
+     "stick 127 0 60",
+     "wait 30",
+     "stick -127 0 60",
+     "wait 30",
+     "stick 0 90 60",
+     "wait 30",
+     "stick 0 -90 60",
+     "wait 30",
+     "stick 90 60 60",
+     "wait 30",
+     "stick -90 -60 60",
+     "wait 30",
+     "stick 127 0 60",
+     "wait 30",
+     "stick -127 0 60",
+     "wait 30",
+     "stick 0 90 60",
+     "wait 30",
+     "stick 0 -90 60",
+     "wait 30",
+     "stick 90 60 60",
+     "wait 30",
+     "stick -90 -60 60",
+     "wait 30",
+     "stick 127 0 60",
+     "wait 30",
+     "stick -127 0 60",
+     "wait 30",
+     "stick 0 90 60",
+     "wait 30",
+     "stick 0 -90 60",
+     "wait 30",
+     "stick 90 60 60",
+     "wait 30",
+     "stick -90 -60 60",
+     "wait 30",
+     "stick 127 0 60",
+     "wait 30",
+     "stick -127 0 60",
+     "wait 30",
+     "wait 120",
+     "press start",
+     "wait 1500",
+     "press b",
+     "wait 60"
+    ],
+    "log_must": [
+     "bytes: out"
+    ],
+    "log_must_not": [
+     "WIRE:"
+    ]
+   },
+   {
+    "role": "guest",
+    "env": {},
+    "input": [
+     "wait_peer here 6000",
+     "wait 600",
+     "wait 1800",
+     "stick -127 0 60",
+     "wait 30",
+     "stick 127 0 60",
+     "wait 30",
+     "stick 0 -90 60",
+     "wait 30",
+     "stick 0 90 60",
+     "wait 30",
+     "stick -90 -60 60",
+     "wait 30",
+     "stick 90 60 60",
+     "wait 30",
+     "stick -127 0 60",
+     "wait 30",
+     "stick 127 0 60",
+     "wait 30",
+     "stick 0 -90 60",
+     "wait 30",
+     "stick 0 90 60",
+     "wait 30",
+     "stick -90 -60 60",
+     "wait 30",
+     "stick 90 60 60",
+     "wait 30",
+     "stick -127 0 60",
+     "wait 30",
+     "stick 127 0 60",
+     "wait 30",
+     "stick 0 -90 60",
+     "wait 30",
+     "stick 0 90 60",
+     "wait 30",
+     "stick -90 -60 60",
+     "wait 30",
+     "stick 90 60 60",
+     "wait 30",
+     "stick -127 0 60",
+     "wait 30",
+     "stick 127 0 60",
+     "wait 30",
+     "wait 120",
+     "press start",
+     "wait 1500",
+     "press b",
+     "wait 60"
+    ],
+    "log_must": [
+     "bytes: out"
+    ],
+    "log_must_not": [
+     "WIRE:"
+    ]
+   }
+  ],
+  "link": "relay",
+  "pace": 60
+ },
+ "timeout": 600
+}

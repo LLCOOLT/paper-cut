@@ -1,0 +1,50 @@
+{
+ "desc": "The randomizer's more finds: a partner under a star panel (Rogueport's docks) and in a Shine Sprite block (Rogueport's east side): Kersti and the last Pixl, whose item ids are past the game's own (the Super Boots given first: a panel turns only for their spin jump)",
+ "groups": [
+  "rando",
+  "release"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "21",
+  "TTYD_PARTY": "1",
+  "TTYD_OPEN_SEED": "RANDOPOOL1",
+  "TTYD_OPEN_RULES": "0,0,0,0,896,0",
+  "TTYD_OPEN_PLACE": "5568=1346568715,5525=1346568708",
+  "TTYD_FULLRUN_ONLY": "78780001,78780062",
+  "TTYD_GOD": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_AUTO_BATTLE_RUN": "1",
+  "TTYD_EXIT_FRAMES": 60000
+ },
+ "input": [
+  "wait 120",
+  "press_until_control a 3000",
+  "practice give 0x7",
+  "wait 30",
+  "fullrun 40000",
+  "wait 60",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "\\[open\\] file's rules: .*finds 896, designs 0",
+  "\\[fullrun\\] check \\d+ Rogueport Docks: Star Piece \\(.*expected .*\\(0x20B\\).*: PASS",
+  "\\[fullrun\\] check \\d+ Rogueport Eastside: Shine Sprite 1 \\(.*expected .*\\(0x204\\).*: PASS",
+  "\\[fullrun\\] walk over: 2 checks, 2 pass, 0 fail, 0 given",
+  "\\[randopool\\] found item 0x20B",
+  "\\[randopool\\] found item 0x204",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 600
+}

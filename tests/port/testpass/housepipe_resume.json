@@ -1,0 +1,77 @@
+{
+ "desc": "Out of the pipe in Twilight Town's house, quick resume and autosave wait until Mario is out of it: Continue asked for in the house is the Steeple's basement, after the door it is the street in front of it, on its ground",
+ "groups": [
+  "world",
+  "maps_remake",
+  "shortcut_pipes"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 40000,
+  "TTYD_MAP": "jin_08",
+  "TTYD_STORY": "212"
+ },
+ "settings": {
+  "remake_shortcut_pipes": 1,
+  "skip_any_scene": 1,
+  "quick_resume": 1,
+  "autosave": 1
+ },
+ "input": [
+  "wait 120",
+  "press_until_control b 1500",
+  "wait 150",
+  "goto -60 60 115",
+  "wait 60",
+  "where",
+  "hold down 60",
+  "until map=usu_01 900",
+  "until control 1800",
+  "until still 900",
+  "wait 200",
+  "where",
+  "shot in_house",
+  "resume_continue",
+  "wait 600",
+  "press_until_control b 1500",
+  "wait 60",
+  "where",
+  "shot resumed_steeple",
+  "goto -60 60 115",
+  "wait 60",
+  "hold down 60",
+  "until map=usu_01 900",
+  "until control 1800",
+  "until still 900",
+  "wait 30",
+  "walk_to 285 -228 300",
+  "wait 20",
+  "stick 0 -127 30",
+  "stick 0 -127 4 a",
+  "wait 30",
+  "until control 900",
+  "wait 200",
+  "where",
+  "resume_continue",
+  "wait 600",
+  "press_until_control b 1500",
+  "wait 60",
+  "where",
+  "shot resumed_street",
+  "end"
+ ],
+ "timeout": 700,
+ "log_must": [
+  "(?s)where: map 'usu_01', Mario at 285 30 -306.*\\[resume\\] continue.*where: map 'jin_08'.*where: map 'usu_01', Mario at 2[0-4]\\d 0 -1[4-9]\\d.*\\[resume\\] continue.*where: map 'usu_01', Mario at 2[0-4]\\d 0 -1[4-9]\\d",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ]
+}

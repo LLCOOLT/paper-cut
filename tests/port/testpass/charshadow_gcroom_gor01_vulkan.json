@@ -1,0 +1,55 @@
+{
+ "desc": "Remake rooms: characters' shadows, GameCube side. Rogueport Square (gor_01) on Vulkan at 1920x1080 in the GameCube room (no remake maps or models), Paper shadows High: the GameCube's own round shadows and paper shadows, pixel-identical to the build before the change (stand, jump, landed).",
+ "groups": [
+  "refl142",
+  "charshadow"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 2400,
+  "TTYD_SHOT_FINAL": "1",
+  "TTYD_WINDOW_SIZE": "1920x1080",
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_MODELS": "0",
+  "TTYD_REMAKE_MAPS": "0",
+  "TTYD_GPU": "vulkan"
+ },
+ "settings": {
+  "skip_any_scene": 1,
+  "background_input": 1,
+  "remake_models_on": 0,
+  "remake_maps_on": 0,
+  "paper_shadows": 2
+ },
+ "input": [
+  "press_until_control b 900",
+  "wait 240",
+  "shot stand",
+  "press a",
+  "wait 7",
+  "shot jump",
+  "wait 60",
+  "shot landed",
+  "end"
+ ],
+ "expect_shots": [
+  "stand",
+  "jump",
+  "landed"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[paper\\] shadows 2$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "character shadows gor_01"
+ ],
+ "timeout": 600,
+ "new": true
+}

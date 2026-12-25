@@ -1,0 +1,43 @@
+{
+ "desc": "The Palace of Shadow's last hall for the first time at the last battles: no pipe yet, the flag for the next visit is set",
+ "groups": [
+  "world",
+  "maps_remake",
+  "shortcut_pipes"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_RULE_TRACE": "1",
+  "TTYD_EXIT_FRAMES": 26000,
+  "TTYD_MAP": "las_30,w_bero",
+  "TTYD_STORY": "400"
+ },
+ "settings": {
+  "remake_shortcut_pipes": 1
+ },
+ "input": [
+  "wait 120",
+  "press_until_control b 1500",
+  "wait 30",
+  "wait 60",
+  "where",
+  "shot hall",
+  "end"
+ ],
+ "timeout": 400,
+ "log_must": [
+  "^\\[remake\\] las_30: reached",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "las_30: pipe to las_00"
+ ]
+}

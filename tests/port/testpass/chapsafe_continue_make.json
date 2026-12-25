@@ -1,0 +1,57 @@
+{
+ "desc": "Chapter select and Continue, part 1: a finished file (File 1) starts chapter 1 again, is saved in it and played on, quick resume's save written",
+ "groups": [
+  "saves",
+  "save_safety"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "settings": {
+  "background_input": 1,
+  "quick_resume": 1,
+  "autosave": 0
+ },
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 15000,
+  "TTYD_LOAD_SAVE": "{out}/user/start.gci",
+  "TTYD_LOAD_SAVE_SLOT": "0",
+  "TTYD_PLAY_TEST": "chapter:1",
+  "TTYD_MODE_TEST_FRAME": "120"
+ },
+ "user_gen": [
+  {
+   "script": "tools/port/save_card.py",
+   "args": [
+    "92_ending,story=405,map=gor_01,id=aa01"
+   ],
+   "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+  },
+  {
+   "script": "tools/port/save_card.py",
+   "args": [
+    "92_ending,story=405,map=gor_01,id=aa01"
+   ],
+   "dest": "start.gci"
+  }
+ ],
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control a 3000",
+  "press_until_map a hei_00 6000",
+  "press_until_control a 6000",
+  "wait 120",
+  "save",
+  "wait 300",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "\\[chapters\\] chapter 1 again from gor_01",
+  "\\[input\\] save: slot 0",
+  "\\[resume\\] written: hei_00"
+ ],
+ "timeout": 400
+}

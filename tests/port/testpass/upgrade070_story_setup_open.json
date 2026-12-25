@@ -1,0 +1,34 @@
+{
+ "desc": "upgrade: this release on that folder: it still reads Classic+, Story, with the Champion's pass off and the remake's rules new in 0.7.1 on with the rest (skip_intro on: the 0.7.0 folder's Classic keeps the intro, which holds the TTYD_MAP warp at the title)",
+ "groups": [
+  "upgrade",
+  "upgrade070"
+ ],
+ "versions": [
+  "us"
+ ],
+ "user_from": "upgrade070_story_setup",
+ "settings": {
+  "spm_pixl_join": 1,
+  "skip_intro": 1
+ },
+ "env": {
+  "TTYD_LABS": null,
+  "TTYD_SETUP_BASELINE": null,
+  "TTYD_PRESETS_TEST": "show",
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 400,
+  "TTYD_SETTINGS_DUMP": "{out}/settings_dump.txt"
+ },
+ "log_must": [
+  "^\\[setup\\] shown: Classic\\+, Story \\(0 differ"
+ ],
+ "file_must": {
+  "settings_dump.txt": [
+   "^\\w+\\tglitz_champ_pass\\t0\\t",
+   "^\\w+\\trules_hints_once\\t1\\t"
+  ]
+ },
+ "timeout": 300
+}

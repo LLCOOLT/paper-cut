@@ -9,8 +9,9 @@
  "backend": "headless",
  "env": {
   "TTYD_MAP": "gor_01",
-  "TTYD_EXIT_FRAMES": 6000,
-  "TTYD_LABS": "all"
+  "TTYD_EXIT_FRAMES": 8000,
+  "TTYD_LABS": "all",
+  "TTYD_SET_lab_online_own": "1"
  },
  "online": {
   "pace": 100,
@@ -26,7 +27,7 @@
      "wait_peer here3 1500",
      "give 149",
      "flag 1001",
-     "wait 600"
+     "wait 2000"
     ],
     "log_must": [
      "net: connection to a player lost \\(quiet\\)|net: connection lost \\(player [34] left the room\\)",
@@ -43,7 +44,7 @@
      "wait_peer here3 3000",
      "wait 2500",
      "wait_peer here3 1500",
-     "wait 800"
+     "wait 1500"
     ],
     "log_must": [
      "net: connection lost \\("
@@ -55,7 +56,7 @@
      "wait_peer here3 3000",
      "wait 2500",
      "wait_peer here3 1500",
-     "wait 800"
+     "wait 1500"
     ]
    },
    {
@@ -64,7 +65,7 @@
      "wait_peer here3 3000",
      "wait 2500",
      "wait_peer here3 1500",
-     "wait 800"
+     "wait 1500"
     ]
    }
   ],

@@ -1,0 +1,3 @@
+# from the story chain's 17_key_2 (tools/port/rando_legs.py)
+#at 538 150 -50
+walk_to w_bero_1 2000

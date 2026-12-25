@@ -1,0 +1,87 @@
+{
+ "desc": "0.7.1 Ultra moves: Screamy's menu at Super rank has his three moves and no Soul Sap; at Ultra rank the same three then Soul Sap as the fourth row, every row used (the move sweep), tik_01 battle 25; story 375 (after Lord Crump in chapter 7, before the last dungeon), where the story gives Super rank: at 405 it catches Screamy up to Ultra (luigi_rank_pc.c)",
+ "groups": [
+  "luigi_partners",
+  "luigi_partners_ultra"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "tik_01",
+  "TTYD_STORY": 375,
+  "TTYD_PARTY": "6,1,2,3,4,5,7",
+  "TTYD_PARTY_RANK": 1,
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_AUTO_BATTLE_ASSIST": 2,
+  "TTYD_AUTO_BATTLE_TURNS": 200,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_MOVE_SWEEP": 1,
+  "TTYD_MOVE_SWEEP_IMMUNE": 1,
+  "TTYD_MOVE_SWEEP_PARTNER_FIRST": 1,
+  "TTYD_GOD": 1,
+  "TTYD_FOE_HP": 999,
+  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_LUIGI_JOINED": 32,
+  "TTYD_LUIGI_WORN": "5",
+  "TTYD_LUIGI_RANK": "5:1"
+ },
+ "settings": {
+  "pm64_partners": 0,
+  "luigi_partners": 1,
+  "widescreen": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "background_input": 1,
+  "playable_luigi": 1
+ },
+ "input": [
+  "wait 160",
+  "practice member 33 rank 1",
+  "practice member 33 show",
+  "maxfp 99",
+  "fp 99",
+  "battle 25",
+  "wait_seq 4 2500",
+  "wait 20",
+  "wait_seq 2 30000",
+  "wait 60",
+  "press_until_control b 1500",
+  "wait 30",
+  "practice member 33 rank 2",
+  "practice member 33 show",
+  "maxfp 99",
+  "fp 99",
+  "battle 25",
+  "wait_seq 4 2500",
+  "wait 20",
+  "wait_seq 2 30000",
+  "wait 30",
+  "end"
+ ],
+ "log_must": [
+  "^\\[movesweep\\] sl_sc_swarm 'Swarm' \\(row 1 of 3, rank 1\\): used$",
+  "^\\[movesweep\\] sl_sc_shade 'Shade' \\(row 2 of 3, rank 1\\): used$",
+  "^\\[movesweep\\] sl_sc_scream 'Scream' \\(row 3 of 3, rank 1\\): used$",
+  "^\\[movesweep\\] sl_sc_swarm 'Swarm' \\(row 1 of 4, rank 2\\): used$",
+  "^\\[movesweep\\] sl_sc_shade 'Shade' \\(row 2 of 4, rank 2\\): used$",
+  "^\\[movesweep\\] sl_sc_scream 'Scream' \\(row 3 of 4, rank 2\\): used$",
+  "^\\[movesweep\\] sl_sc_sap 'Soul Sap' \\(row 4 of 4, rank 2\\): used$",
+  "^\\[movesweep\\] rank 1: all 3 moves used$",
+  "^\\[movesweep\\] rank 2: all 4 moves used$"
+ ],
+ "log_must_not": [
+  "\\[tex\\] draw skipped",
+  "\\[eff\\] effect skipped",
+  "\\[story\\] STUCK",
+  "pose name not found",
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[movesweep\\] .*STUCK",
+  "^\\[movesweep\\] .*: not usable now",
+  "^\\[achelp\\] MISMATCH",
+  "^\\[movesweep\\] sl_sc_sap .*rank 1"
+ ],
+ "timeout": 2400
+}

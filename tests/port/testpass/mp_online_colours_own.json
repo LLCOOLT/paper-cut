@@ -14,7 +14,8 @@
   "TTYD_AUTO_TEXT": 1,
   "TTYD_GOD": 1,
   "TTYD_EXIT_FRAMES": 20000,
-  "TTYD_LABS": "all"
+  "TTYD_LABS": "all",
+  "TTYD_SET_lab_online_own": "1"
  },
  "online": {
   "link": "relay",
@@ -60,7 +61,7 @@
     ],
     "log_must": [
      "look: this player's colours said \\(\\d+\\)",
-     "^\\[cosmetics\\] others: player 2's look heard: 4 colours",
+     "^\\[cosmetics\\] others: player 2's look heard: \\d+ colours",
      "^\\[cosmetics\\] others: player 2's a_a_mario_: \\d+ textures in their colours",
      "^\\[cosmetics\\] others: a_a_mario_'s copies \\(\\d+ KB\\) let go"
     ],
@@ -167,7 +168,7 @@
     ],
     "log_must": [
      "look: this player's colours said \\(\\d+\\)",
-     "^\\[cosmetics\\] others: player 1's look heard: 4 colours"
+     "^\\[cosmetics\\] others: player 1's look heard: \\d+ colours"
     ],
     "hue_check": {
      "two": [

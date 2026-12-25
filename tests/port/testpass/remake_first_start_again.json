@@ -1,0 +1,57 @@
+{
+ "desc": "The remake's one-time work is done once: the second start of remake_first_start (its user folder: the names and both 2D sets made) finds nothing to prepare, shows no stage, makes nothing, and registers both sets at the game's start as before (shot remake_hud, opened by a coin change)",
+ "groups": [
+  "rmauto",
+  "remake_first"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "user_from": "remake_first_start",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "24",
+  "TTYD_PARTY": "1",
+  "TTYD_REMAKE_MUSIC_DIR": "{remakedir}",
+  "TTYD_REMAKE_MAPS": "0",
+  "TTYD_REMAKE_PREPARE_FIRST": "1",
+  "TTYD_EXIT_FRAMES": 20000
+ },
+ "settings": {
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1,
+  "background_input": 1,
+  "remake_look": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "coins 10 # a value changed: the status bar opens (closed at rest, as the game)",
+  "wait 60",
+  "shot remake_hud",
+  "end"
+ ],
+ "expect_shots": [
+  "remake_hud"
+ ],
+ "log_must": [
+  "^\\[remake ui\\] status bar layout: read ",
+  "(?s)^\\[remake prepare\\] nothing to prepare: names ready; bridge and room scripts not wanted \\(Remake rooms off\\); icons ready, windows ready\\n.*^\\[remake icons\\] set registered: [^\\n]*items\\n.*^\\[start\\] the game starts: its first frame next$"
+ ],
+ "log_must_not": [
+  "texture_replacement: (failed to load|could not|expected \\d+x\\d+|virtual read callback threw)",
+  "\\[remake art\\] notice shown",
+  "registered at a quiet frame",
+  "(?s)\\[remake icons\\] set registered: [^\\n]*items\\n.*\\[remake icons\\] set registered: [^\\n]*items\\n",
+  "(?s)^\\[start\\] the game starts.*^\\[remake art\\] (icons|windows): made by itself",
+  "^\\[remake prepare\\] (stopped|skipped)",
+  "STUCK",
+  "OSPanic",
+  "^\\[remake prepare\\] (started|the stage shown)",
+  "\\[remake art\\] (icons|windows): made by itself",
+  "^\\[remake (icons|ui)\\] making \\d+"
+ ],
+ "timeout": 600
+}

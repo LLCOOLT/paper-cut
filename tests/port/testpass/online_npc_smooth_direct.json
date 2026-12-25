@@ -1,0 +1,89 @@
+{
+ "desc": "The same by the direct way with one packet in twenty lost: the plaza's list crosses in parts, and the guest puts them together (who is there comes from whole lists: it follows more than nine)",
+ "groups": [
+  "online",
+  "together",
+  "onl_npc"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "gor_01,s_bero",
+  "TTYD_STORY": "21",
+  "TTYD_PARTY": "1",
+  "TTYD_EXIT_FRAMES": 2700,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_GOD": 1,
+  "TTYD_ONL_NPC": 1,
+  "TTYD_SYNC_DIRECT": "force",
+  "TTYD_SYNC_UDP_FAULTS": "drop:5,delay:65-85"
+ },
+ "online": {
+  "pace": 60,
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 2600"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 1
+    },
+    "log_must": [
+     "co-op: player 2 plays seat 2",
+     "direct connection to player 2 up"
+    ],
+    "log_must_not": [
+     "WIRE:"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait 1300",
+     "stick 127 0 30",
+     "wait 90",
+     "stick -127 0 30",
+     "wait 90",
+     "stick 127 0 30",
+     "wait 90",
+     "stick -127 0 30",
+     "wait 90",
+     "stick 127 0 30",
+     "wait 90",
+     "stick -127 0 30",
+     "wait 90",
+     "stick 127 0 30",
+     "wait 90",
+     "stick -127 0 30",
+     "wait 90",
+     "wait 600"
+    ],
+    "env": {},
+    "log_must": [
+     "room: following the other game's NPCs",
+     "direct connection to player 1 up",
+     "NPCs drawn between player 1's lists",
+     "room: following gor_01: [1-9]\\d NPCs of theirs"
+    ],
+    "log_must_not": [
+     "WIRE:",
+     "the owner's NPC list left out"
+    ]
+   }
+  ],
+  "check": {
+   "progress": false
+  },
+  "link": "relay",
+  "relay_args": [
+   "--net",
+   "lat:65,jitter:20",
+   "--seed",
+   "7"
+  ]
+ },
+ "timeout": 300
+}

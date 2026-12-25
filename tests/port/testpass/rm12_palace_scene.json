@@ -1,0 +1,45 @@
+{
+ "desc": "The Palace of Shadow's last hall again: near the new pipe Mario's partner points it out, once",
+ "groups": [
+  "world",
+  "maps_remake",
+  "shortcut_pipes"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_RULE_TRACE": "1",
+  "TTYD_EXIT_FRAMES": 26000,
+  "TTYD_MAP": "las_30",
+  "TTYD_STORY": "400",
+  "TTYD_GSWF": "7180"
+ },
+ "settings": {
+  "remake_shortcut_pipes": 1
+ },
+ "input": [
+  "wait 120",
+  "press_until_control b 1500",
+  "wait 30",
+  "wait 60",
+  "goto 1000 0 40",
+  "wait 400",
+  "where",
+  "shot said",
+  "end"
+ ],
+ "timeout": 400,
+ "log_must": [
+  "^\\[remake\\] las_30: the new pipe pointed out",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ]
+}

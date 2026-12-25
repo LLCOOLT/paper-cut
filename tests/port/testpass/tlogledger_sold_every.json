@@ -1,0 +1,73 @@
+{
+ "desc": "Where sold (0.7.1), Every shop: on a file with no shuffle, a Fire Flower's help lists Rogueport's shelf as this file saw it (10 coins) and then the shops not visited yet from their tables on the disc (other towns' shelves that sell it). Stills: the help, its next page",
+ "groups": [
+  "tlogledger",
+  "b2qol"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "settings": {
+  "shop_ledger": 2,
+  "exact_numbers": 0
+ },
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_ITEMS": "132",
+  "TTYD_ACHIEVEMENT_FILE": "1",
+  "TTYD_EXIT_FRAMES": 3600
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "wait 60",
+  "shot clip_start",
+  "press_until_menu start 600",
+  "wait 40",
+  "press_until_tab right 2 600",
+  "wait 20",
+  "press a",
+  "wait 40",
+  "press a",
+  "wait 40",
+  "shot item_help",
+  "wait 240",
+  "shot item_ledger",
+  "press b",
+  "wait 30",
+  "press b",
+  "wait 30",
+  "press b",
+  "wait 30",
+  "shot clip_end",
+  "end"
+ ],
+ "expect_shots": [
+  "item_help",
+  "item_ledger"
+ ],
+ "log_must": [
+  "^\\[ledger\\] gor_01: 6 items$",
+  "^\\[ledger\\] \\w+ \\(item 0x84\\): Sold: Rogueport 10 coins, .+ \\d+ coins",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "STUCK",
+  "\\[input\\] FAIL",
+  "font: no glyph for"
+ ],
+ "clip": {
+  "from": "@clip_start",
+  "to": "@clip_end",
+  "step": 4,
+  "feature": "Where sold",
+  "shows": "an item's help listing the visited shop and the others from the disc"
+ },
+ "timeout": 300
+}

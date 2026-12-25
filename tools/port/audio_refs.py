@@ -155,6 +155,33 @@ def wav_smpl_loop(path):
     return None
 
 
+def sidecar_loop(path, length):
+    """a <name>.loop file's loop beside the file (music_pc.c loopSidecar: LOOPSTART=, LOOPLENGTH= or LOOPEND= lines in
+    the file's own samples, over its tags; a start alone runs to the end), or None"""
+    side = os.path.splitext(path)[0] + ".loop"
+    try:
+        text = open(side, "rb").read()
+    except OSError:
+        return None
+    if not text or len(text) > 1024:
+        return None
+    vals = {}
+    for line in text.decode("utf-8", "replace").splitlines():
+        line = line.split("#", 1)[0].replace(" ", "").replace("\t", "")
+        if not line:
+            continue
+        k, _, v = line.partition("=")
+        if not v.isdigit():
+            return None
+        vals[k.upper()] = int(v)
+    s = vals.get("LOOPSTART", 0)
+    if "LOOPLENGTH" in vals:
+        return s, s + vals["LOOPLENGTH"]
+    if "LOOPEND" in vals:
+        return s, vals["LOOPEND"]
+    return (s, length) if "LOOPSTART" in vals else None
+
+
 def tag_loop(path):
     """LOOPSTART/LOOPLENGTH (or LOOPEND) tags (OGG, FLAC, MP3) through ffprobe, or None"""
     r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format_tags:stream_tags", "-of", "json", path],
@@ -515,7 +542,9 @@ def build_file(path):
                     volume=lp["volume"] if lp else None, archive_row=lp is not None)
         return pcm, 48000, meta
     pcm, rate, ch = ffmpeg_pcm(path)
-    lp = wav_smpl_loop(path) if head[:4] == b"RIFF" else tag_loop(path)
+    lp = sidecar_loop(path, len(pcm))
+    if lp is None:
+        lp = wav_smpl_loop(path) if head[:4] == b"RIFF" else tag_loop(path)
     meta = dict(format=os.path.splitext(path)[1].lstrip(".").upper(), channels=ch, loops=lp is not None,
                 loop_start=lp[0] if lp else 0, loop_end=lp[1] if lp else 0)
     return pcm, rate, meta

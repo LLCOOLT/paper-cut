@@ -1,0 +1,64 @@
+{
+ "desc": "Remake rooms: characters' shadows by an object's. Rogueport Square (gor_01) on Vulkan at 1920x1080, remake models, Paper shadows Off: Mario walks right toward the floating Save Block. Each still: Mario's own Shadow circle under him and the block's rounded-box shadow under it, both kept, never doubled. Full-size stills: walk1..walk4. Since 0.7.1 each also casts his own outline (room_papercast.inc) and has no GameCube round shadow; his model's own Shadow circle stays",
+ "groups": [
+  "refl142",
+  "charshadow"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 2400,
+  "TTYD_SHOT_FINAL": "1",
+  "TTYD_WINDOW_SIZE": "1920x1080",
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_MODELS": "1",
+  "TTYD_REMAKE_MAPS": "1",
+  "TTYD_GPU": "vulkan"
+ },
+ "settings": {
+  "skip_any_scene": 1,
+  "background_input": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1,
+  "paper_shadows": 0
+ },
+ "input": [
+  "press_until_control b 900",
+  "wait 240",
+  "stick 127 0 12",
+  "wait 20",
+  "shot walk1",
+  "stick 127 0 12",
+  "wait 20",
+  "shot walk2",
+  "stick 127 0 12",
+  "wait 20",
+  "shot walk3",
+  "stick 127 0 12",
+  "wait 20",
+  "shot walk4",
+  "end"
+ ],
+ "expect_shots": [
+  "walk1",
+  "walk2",
+  "walk3",
+  "walk4"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[remake3d\\] character shadows gor_01: the GameCube's round shadows skipped",
+  "^\\[rmdeferred\\] stencil shadow: \\d+ ellipse, [1-9]\\d* circle, \\d+ rounded box casters$",
+  "^\\[remake3d\\] pera gor_01: [1-9]\\d* of \\d+ casters, light "
+ ],
+ "log_must_not": [
+  "OSPanic"
+ ],
+ "timeout": 600,
+ "new": true
+}

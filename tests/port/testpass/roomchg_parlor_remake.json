@@ -1,5 +1,5 @@
 {
- "desc": "Room changes with the remake's: trips from inside the Pianta Parlor (its music on channel 1 over the town's held track): fast travel to Rogueport's square, to Petalburg, a practice warp to the underground; after each only the new room's track heard (where bgm), the parlor's gone. The 48 kHz mix against each file's reference (tools/port/audio_oracle.py): never a track twice (two copies at once) or restarted over itself; the log never says TWICE",
+ "desc": "Room changes with the remake's: trips from inside the Pianta Parlor (its music on channel 1 over the town's held track): fast travel to Rogueport's square, to Petalburg, a practice warp to the underground; after each only the new room's track heard (where bgm), the parlor's gone. Then the remake's silences on the parlor's track: the Start menu inside, and a talk outdoors with it playing from the Jukebox. The 48 kHz mix against each file's reference (tools/port/audio_oracle.py): never a track twice (two copies at once) or restarted over itself; the log never says TWICE",
  "groups": [
   "audio",
   "audio_oracle",
@@ -86,19 +86,41 @@
   "press a",
   "wait 400",
   "where bgm",
+  "wait 240",
+  "press start",
+  "wait 300",
+  "press b",
+  "wait 400",
   "practice warp tik_01",
   "wait_map tik_01 1800",
   "press_until_control b 1500",
   "wait 240",
   "wait 300",
   "where bgm",
+  "practice warp gor_01",
+  "wait_map gor_01 1500",
+  "press_until_control b 1500",
+  "wait 240",
+  "until still 900",
+  "jukebox BGM_STG0_CSN1",
+  "goto 0 0 4",
+  "npc_pin 2 90 0 4",
+  "wait 300",
+  "where bgm",
+  "walk_to npc 2 300",
+  "wait 120",
+  "hold a 6",
+  "wait 60",
+  "press_until_control b 3000",
+  "wait 400",
   "end"
  ],
  "log_must": [
   "^\\[input\\] end$",
   "^\\[input\\] where bgm: 1 heard: \\S+ \\(channel 1\\)$",
   "^\\[music\\] the port's map change: \\S+ on channel 1 out, channel 0's held \\S+$",
-  "^\\[input\\] where bgm: 1 heard: \\S+ \\(channel 0\\)$"
+  "^\\[input\\] where bgm: 1 heard: \\S+ \\(channel 0\\)$",
+  "^\\[jukebox\\] plays BGM_STG0_CSN1$"
  ],
  "log_must_not": [
   "STUCK",
@@ -110,6 +132,7 @@
  "timeout": 1500,
  "audio_oracle": {
   "anchor": "gc",
-  "need_music": true
+  "need_music": true,
+  "env_min": 4
  }
 }

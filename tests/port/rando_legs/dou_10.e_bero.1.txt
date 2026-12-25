@@ -1,0 +1,4 @@
+# from the story chain's 69_wave_dodging (tools/port/rando_legs.py)
+#at -720 0 100
+wave_dodge 1150 9000
+walk_to e_bero 900

@@ -1,0 +1,60 @@
+{
+ "desc": "news071: the 0.7.1 card in German (long words) on a desktop: every line translated, no word past its column; the Wardrobe line's button opens Settings' Wardrobe page",
+ "groups": [
+  "menus",
+  "launcher",
+  "news071"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "library": [
+  "us"
+ ],
+ "user_files": [
+  "tests/port/upgrade/0.7.0/news/settings.txt>settings.txt"
+ ],
+ "settings": {
+  "window_w": 1280,
+  "window_h": 720,
+  "menu_language": 2
+ },
+ "env": {
+  "TTYD_NO_LAUNCHER": null,
+  "TTYD_LAUNCHER_NEWS": "auto",
+  "TTYD_LAUNCHER_STILL": 1,
+  "TTYD_LAUNCHER_SHOT_EXIT": 1,
+  "TTYD_SETTINGS_TABS_LOG": 1,
+  "TTYD_WINDOW_POS": null,
+  "TTYD_WINDOW_SIZE": "1280x720",
+  "TTYD_TR_MISS": "{out}/tr_miss.txt",
+  "TTYD_TEXT_FIT": "{out}/fit.txt",
+  "TTYD_LAUNCHER_SHOT": "4:news071_desktop_de,8:news071_desktop_de_wardrobe",
+  "TTYD_LAUNCHER_INPUT": "5:click:news_wardrobe"
+ },
+ "expect_shots": [
+  "news071_desktop_de",
+  "news071_desktop_de_wardrobe"
+ ],
+ "log_must": [
+  "^\\[launcher\\] news due: 1 \\(build 0\\.7\\.1 = 701, seen 700\\)$",
+  "^\\[launcher\\] news card: 11 lines",
+  "^\\[launcher\\] news: news_wardrobe pressed: tab 1, page Wardrobe/Mario and Luigi, search -$",
+  "^\\[s3\\] settings page: Wardrobe > Mario and Luigi"
+ ],
+ "log_must_not": [
+  "test input: [^\\n]*no such item"
+ ],
+ "file_must_not": {
+  "fit.txt": [
+   "launcher news line"
+  ],
+  "tr_miss.txt": [
+   "Day and night: outdoor|difficulty above Expert|New in the Wardrobe|own poses, from|Dazzle's new badge|can hide more badges|opens on L, as|HD texture packs for your|Online play responds|plays the story's scenes|Battles run faster"
+  ]
+ },
+ "exit": "any",
+ "timeout": 300,
+ "disc": false
+}

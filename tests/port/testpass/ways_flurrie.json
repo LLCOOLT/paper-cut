@@ -1,0 +1,45 @@
+{
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "timeout": 900,
+ "desc": "Open world, ways mixed: Boggly Woods' path no longer leads to the Great Tree, whose sealed door Flurrie's scenes wait for in the game: they play all the same, up to the necklace she lost (78)",
+ "groups": [
+  "rando",
+  "randofull"
+ ],
+ "env": {
+  "TTYD_STORY": "21",
+  "TTYD_OPEN_SEED": "ZVDLQEGPLU",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_GOD_POWER": "2",
+  "TTYD_EXIT_FRAMES": 40000,
+  "TTYD_OPEN_RULES": "0,0,0,4",
+  "TTYD_OPEN_POOLS": "27",
+  "TTYD_MAP": "win_03,w_bero",
+  "TTYD_PARTY": "1,2",
+  "TTYD_OPEN_TRACKS": "2:73",
+  "TTYD_OPEN_ITEMS": "2,7,10"
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_story a 78 9000",
+  "press_until_control a 6000",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "chapter 2: story 73 -> 76 \\(the Great Tree's way leads elsewhere",
+  "story 77 -> 78",
+  "where: map 'win_01'",
+  "\\[input\\] end"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ]
+}

@@ -1,0 +1,95 @@
+{
+ "desc": "Cook from the recipe book on the Japanese disc, the longest names: First Love Pudding in the book, neither of its ingredients in the bag. Her line that names all three (the dish, a Mango Delight's, a Mystic Egg's) breaks into lines that stay in the bubble. Still: look",
+ "groups": [
+  "cooking",
+  "recipe_cook"
+ ],
+ "versions": [
+  "jp"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_EXIT_FRAMES": 12000,
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "200",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_AUTO_CHOICE": "gor_01_select:0,gor_01_cook_002:1",
+  "TTYD_GSWF": "1188,1197,5392,102",
+  "TTYD_ITEMS": "0x94",
+  "TTYD_STORY_KICK": "talk:rel_gor__nancy_talk",
+  "TTYD_STORY_KICK_AFTER": "60",
+  "TTYD_AUTO_TEXT_DELAY": "240"
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_scenes": 1,
+  "zess_orders": 0,
+  "recipe_cook": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "wait 110",
+  "shot line00",
+  "wait 110",
+  "shot line01",
+  "wait 110",
+  "shot line02",
+  "wait 110",
+  "shot line03",
+  "wait 110",
+  "shot line04",
+  "wait 110",
+  "shot line05",
+  "wait 110",
+  "shot line06",
+  "wait 110",
+  "shot line07",
+  "wait 110",
+  "shot line08",
+  "wait 110",
+  "shot line09",
+  "wait 110",
+  "shot line10",
+  "wait 110",
+  "shot line11",
+  "wait 110",
+  "shot line12",
+  "wait 110",
+  "shot line13",
+  "wait 110",
+  "shot line14",
+  "wait 110",
+  "shot line15",
+  "end"
+ ],
+ "log_must": [
+  "^\\[recipe cook\\] book: 1 dishes, 0 the bag can make now$",
+  "^\\[recipe cook\\] 0xd8: missing from 0xd7 \\+ 0xa8$|^\\[recipe cook\\] 0xd8: missing from 0xa8 \\+ 0xd7$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "STUCK",
+  "^\\[input\\] FAIL"
+ ],
+ "timeout": 600,
+ "expect_shots": [
+  "line00",
+  "line01",
+  "line02",
+  "line03",
+  "line04",
+  "line05",
+  "line06",
+  "line07",
+  "line08",
+  "line09",
+  "line10",
+  "line11",
+  "line12",
+  "line13",
+  "line14",
+  "line15"
+ ]
+}

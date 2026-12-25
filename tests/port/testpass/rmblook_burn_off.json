@@ -1,0 +1,78 @@
+{
+ "desc": "The switch off ($TTYD_REMAKE_UNITLOOK=0): the burnt Goomba as before",
+ "groups": [
+  "rmblook"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "6",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_WINDOW_SIZE": "1280x720",
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_REMAKE_MODEL_LOG": "1",
+  "TTYD_REMAKE_UNITLOOK_LOG": "1",
+  "TTYD_MAP": "hei_00",
+  "TTYD_REMAKE_UNITLOOK": "0"
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "widescreen": 1,
+  "remake_look": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1
+ },
+ "input": [
+  "press_until_control b 1500",
+  "wait 30",
+  "battle 4",
+  "until battle menu mario 3000",
+  "foe_hp 99",
+  "wait 30",
+  "press a",
+  "wait 30",
+  "press a",
+  "wait 30",
+  "press a",
+  "until battle menu partner 1500",
+  "shot burn_from",
+  "press a",
+  "wait 30",
+  "press a",
+  "wait 30",
+  "press a",
+  "wait 60",
+  "shot burn_a",
+  "wait 40",
+  "shot burn_b",
+  "wait 40",
+  "shot burn_c",
+  "until battle menu mario 3000",
+  "shot burn_to",
+  "wait 10",
+  "end"
+ ],
+ "expect_shots": [
+  "burn_a",
+  "burn_b",
+  "burn_c"
+ ],
+ "log_must": [
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "^\\[unitlook\\]"
+ ],
+ "timeout": 600
+}

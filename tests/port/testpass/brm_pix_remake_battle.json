@@ -1,0 +1,60 @@
+{
+ "desc": "Bundle check: a remake battle at its command menu, to compare with an older build",
+ "groups": [
+  "brm_pix"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": false,
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_MODEL_LOG": "1",
+  "TTYD_SHOT_FINAL": "1",
+  "TTYD_LABS": null,
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_BATTLE_SETUP": "15",
+  "TTYD_REMAKE_AUDIENCE_FIT": "0",
+  "TTYD_REMAKE_AUDIENCE_TURN": "0",
+  "TTYD_REMAKE_SND_LIMITS": "0",
+  "TTYD_REMAKE_SND_SEQ": "0"
+ },
+ "settings": {
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1,
+  "background_input": 1,
+  "remake_look": 1,
+  "playable_luigi": 0
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "until still 900",
+  "wait 30",
+  "battle",
+  "wait_seq 4 1500",
+  "until battle menu 2400",
+  "wait 60",
+  "shot battle_stage",
+  "where",
+  "end"
+ ],
+ "expect_shots": [
+  "battle_stage"
+ ],
+ "log_must": [
+  "^\\[remake3d\\] stage: hei\\[10\\] as the remake's hei #haf0420191d9ba017",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "STUCK",
+  "OSPanic",
+  "\\bassert"
+ ],
+ "timeout": 500,
+ "start": "hei_00.s405.p1-2-3-4-5-6-7"
+}

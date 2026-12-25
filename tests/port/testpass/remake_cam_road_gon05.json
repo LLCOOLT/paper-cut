@@ -1,0 +1,70 @@
+{
+ "desc": "Remake camera, gon_05: down in the hall the road shows the hidden pipe; Mario stands at the pipe once, and back down the ordinary road is there",
+ "groups": [
+  "remake_cam"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_MAP": "gon_05",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 3500,
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_CAM_FRAMELOG": "1"
+ },
+ "settings": {
+  "skip_any_scene": 0,
+  "background_input": 1,
+  "remake_look": 1,
+  "remake_rooms": 1,
+  "aspect_ratio": 2,
+  "window_w": 1280,
+  "window_h": 720
+ },
+ "input": [
+  "press_until_control b 900",
+  "goto 345 15 5",
+  "wait 120",
+  "shot clip_start",
+  "wait 30",
+  "stick 80 0 20",
+  "stick -80 0 20",
+  "wait 30",
+  "goto 409 935 150",
+  "wait 60",
+  "goto 345 15 5",
+  "wait 90",
+  "stick 80 0 20",
+  "stick -80 0 20",
+  "wait 30",
+  "shot clip_end",
+  "wait 10",
+  "end"
+ ],
+ "clip": {
+  "from": "@clip_start",
+  "to": "@clip_end",
+  "step": 2,
+  "width": 480,
+  "feature": "The hidden pipe's road",
+  "shows": "Remake camera, gon_05: down in the hall the road shows the hidden pipe; Mario st"
+ },
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[remake-cam\\] gon_05: the hidden pipe's box read",
+  "^\\[remake-cam\\] gon_05: on curve #h(713a10d9887dbb86|babbb31d6cc820c2)",
+  "^\\[remake-cam\\] gon_05: curve #h(713a10d9887dbb86|babbb31d6cc820c2) off \\(in the room\\)"
+ ],
+ "repeat_ok": [
+  "\\[rcam(frame|pose)\\]"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 600
+}

@@ -32,6 +32,7 @@ import math
 import bpy
 
 import ttyd_blender as TB
+from char_motions import eyes_shut
 
 PREFIX = "c_luigi_pc"
 DEG = math.pi / 180.0
@@ -525,13 +526,20 @@ MOTIONS["M_I_G"] = {"end": 6, "tracks": {
     "pPlane16": {"rz": [(0, 0.0), (2, -38.0), (6, -34.0)]},
     "pPlane15": {"rz": [(0, 0.0), (2, -48.0), (6, -44.0)]}}}
 
-# thinking, hand to his chin (M_I_5, 50 frames)
+# a yawn, a hand over his mouth (M_I_5, 50 frames): Mario's yawn before he dozes off (mot_stay.c; gor's
+# sleepy scene plays it with SFX_VOICE_MARIO_YAWN1). As Mario's: eyes shut and mouth wide from the first
+# frame, head back, the body rocking on his 8-frame beat; the mouth shuts at 40, the eyes stay shut.
+YAWN_ROCK = [(0, 0.0)] + [(t + d, v) for t in range(0, 40, 8) for d, v in ((4, 4.0), (6, 2.0), (8, 0.0))] + [
+    (50, 0.0)]
 MOTIONS["M_I_5"] = {"end": 50, "tracks": {
     "pPlane14": {"rz": [(0, -14.1), (4, -16.1), (6, -15.2), (8, -14.2), (12, -16.1), (14, -15.2), (16, -14.2),
                         (20, -16.1), (22, -15.2), (24, -14.2), (28, -16.1), (30, -15.2), (32, -14.2),
                         (36, -16.1), (38, -15.5), (40, -14.2), (42, -13.3), (50, -13.3)]},
-    "pPlane16": {"rz": [(0, 206.0), (50, 206.0)]}, "pPlane3": {"rz": [(0, 40.0), (50, 40.0)]},
-    "pPlane15": {"rz": [(0, -20.0), (50, -20.0)]}}}
+    "locator3": {"rz": YAWN_ROCK},
+    "pPlane16": {"rz": [(0, 214.0), (50, 214.0)]}, "pPlane3": {"rz": [(0, 30.0), (50, 30.0)]},
+    "pPlane15": {"rz": [(0, -20.0), (50, -20.0)]},
+    "group1": {"sy": [(0, 0.18, "step"), (50, 0.18, "step")]},
+    "pPlane12": {"vis": [(0, 1, "step"), (40, 0, "step"), (50, 0, "step")]}}}
 
 # marching on the spot (M_N_7, an 18-frame loop): a step every 4.5 frames
 MOTIONS["M_N_7"] = {"end": 18, "loop": True, "tracks": {
@@ -574,11 +582,16 @@ MOTIONS["M_N_5B"] = {"end": 32, "keys": [
     (32, {"group1": {"sy": 1.25}}),  # (wide eyes held: scale steps in sixteenths)
 ]}
 
-# standing, breathing (M_N_5A, a 140-frame loop): a slow sway of the body
+# asleep on his feet (M_N_5A, a 140-frame loop; battle's M_N_5): eyes shut, mouth open, head dropped forward
+# and arms hanging, breathing slowly on Mario's keys (his body's sway, his face's rise at 115)
 MOTIONS["M_N_5A"] = {"end": 140, "loop": True, "tracks": {
     "locator3": {"rz": [(0, 0.0), (26, 4.0), (40, 5.0), (50, 6.0), (60, 5.0), (74, 3.0), (110, 1.0),
                         (140, 0.0)]},
-    "pPlane14": {"rz": [(0, 0.0), (50, -3.0), (110, -1.0), (140, 0.0)]}}}
+    "pPlane14": {"rz": [(0, 12.0), (26, 13.0), (50, 15.0), (74, 14.0), (115, 10.5), (140, 12.0)]},
+    "pPlane16": {"rz": [(0, 6.0), (50, 8.0), (115, 5.0), (140, 6.0)]},
+    "pPlane15": {"rz": [(0, 6.0), (50, 8.0), (115, 5.0), (140, 6.0)]},
+    "group1": {"sy": [(0, 0.18, "step"), (140, 0.18, "step")]},
+    "pPlane12": {"vis": [(0, 1, "step"), (140, 1, "step")]}}}
 
 # fists together, ready (M_C_3, 16 frames)
 _READY = {"locator2": {"ty": 0.3}, "locator3": {"sy": 1.0625}, "pPlane14": {"rz": -6}, "pPlane16": {"rz": -66},
@@ -1027,3 +1040,9 @@ MOTIONS["SL_HANG"] = {"end": 40, "loop": True, "keys": [
               pPlane14={"rz": 4})),
     (40, dict(_HANG, locator4={"rz": -20, "ty": -0.4}, locator5={"rz": 12, "ty": -0.4}, locator2={"rz": 4})),
 ]}
+
+# Mario's eyes are shut all through these (anim_parity.py EYES_SHUT): worn out, standing with eyes shut, the
+# story's sigh and the frozen stride; ours shut theirs from the first frame as his do
+for _n in ("M_I_S", "M_I_7", "M_I_Z", "M_F_2"):
+    MOTIONS[_n] = eyes_shut(MOTIONS[_n], {"group1": {"sy": 0.18}})
+MOTIONS["M_I_S@b"] = MOTIONS["M_I_S"]

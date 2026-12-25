@@ -1,0 +1,56 @@
+{
+ "desc": "A shop's card with the tester's remake (Rogueport's item shop): in, from one ware to another, out",
+ "groups": [
+  "audio",
+  "remake_sfx",
+  "remake_menu_sfx"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "380",
+  "TTYD_PARTY": "1",
+  "TTYD_STORY_KICK": "case:A_ie_02_f1_doa01",
+  "TTYD_STORY_KICK_AFTER": 200,
+  "TTYD_EXIT_FRAMES": 60000,
+  "TTYD_REMAKE_MUSIC_DIR": "{remakedir}",
+  "TTYD_REMAKE_SFX": "1",
+  "TTYD_REMAKE_SFX_LOG": "1"
+ },
+ "settings": {
+  "background_input": 1,
+  "texture_remake_icons": 1,
+  "texture_remake_ui": 1,
+  "texture_remake_hud": 1,
+  "texture_remake_battle": 1,
+  "texture_remake_tattle": 1,
+  "playable_luigi": 0,
+  "remake_sfx_on": 1
+ },
+ "input": [
+  "wait 900",
+  "wait 7200  # (a fresh user folder: the remake's sound tables are made from its files first, a minute or two)",
+  "walk_to A_item_02 stop 400",
+  "wait 60",
+  "walk_to A_item_03 stop 400",
+  "wait 60",
+  "walk_to a_shop_keihin stop 400",
+  "wait 60",
+  "end"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[remake sfx\\] own #ha6f1f564b305dd39 ",
+  "^\\[remake sfx\\] own #h5633bcb87c10f2e4 ",
+  "^\\[remake sfx\\] own #h7d4b531c140d0a3a "
+ ],
+ "log_must_not": [
+  "texture_replacement: (failed to load|could not|expected \\d+x\\d+|virtual read callback threw)"
+ ],
+ "timeout": 900
+}

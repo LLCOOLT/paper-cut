@@ -1,0 +1,61 @@
+{
+ "desc": "Chapter select inside a roguelike's run: refused, the Mario the run lent is never kept as the file's own",
+ "groups": [
+  "saves",
+  "save_safety"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "settings": {
+  "background_input": 1,
+  "autosave": 0,
+  "skip_scenes": 1
+ },
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 15000,
+  "TTYD_LOAD_SAVE": "{out}/user/start.gci",
+  "TTYD_LOAD_SAVE_SLOT": "0",
+  "TTYD_ROGUE_TEST": "4242,5,1",
+  "TTYD_PLAY_TEST": "chapter:1",
+  "TTYD_MODE_TEST_FRAME": "5000",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_GOD": "1"
+ },
+ "user_gen": [
+  {
+   "script": "tools/port/save_card.py",
+   "args": [
+    "92_ending,story=405,map=gor_01,id=aa01"
+   ],
+   "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+  },
+  {
+   "script": "tools/port/save_card.py",
+   "args": [
+    "92_ending,story=405,map=gor_01,id=aa01"
+   ],
+   "dest": "start.gci"
+  }
+ ],
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control a 3000",
+  "wait 9000",
+  "end"
+ ],
+ "log_must": [
+  "\\[rogue\\] run from gor_01",
+  "\\[playmodes\\] test not started: Another mode is running"
+ ],
+ "log_must_not": [
+  "\\[chapters\\] chapter 1 again"
+ ],
+ "allow_failures": [
+  "input",
+  "stuck"
+ ],
+ "timeout": 400
+}

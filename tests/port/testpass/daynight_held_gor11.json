@@ -1,0 +1,50 @@
+{
+ "desc": "Day and night on the sea before Rogueport (gor_11): the story's own dusk, held; the on-screen time hidden",
+ "groups": [
+  "daynight",
+  "looks"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "env": {
+  "TTYD_MAP": "gor_11",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 3000,
+  "TTYD_AUTO_BATTLE": "1"
+ },
+ "settings": {
+  "daynight": 1,
+  "widescreen": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "background_input": 1,
+  "skip_any_scene": 1
+ },
+ "input": [
+  "wait 600",
+  "setting daynight_test_hour 49",
+  "wait 150",
+  "shot noon",
+  "wait 2",
+  "end"
+ ],
+ "expect_shots": [
+  "noon"
+ ],
+ "log_must": [
+  "^\\[daynight\\] 12:00 in gor_11: held at its own time \\(Rogueport's sea approach: the story's dusk\\)$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "(?i)validation error",
+  "(?i)device lost",
+  "(?i)WGSL",
+  "(?i)shader.*(error|failed)",
+  "daynight: day and night isn't supported",
+  "\\*\\*\\* crash"
+ ],
+ "timeout": 420,
+ "new": true
+}

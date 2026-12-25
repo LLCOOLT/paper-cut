@@ -34,7 +34,7 @@
   "\\[input\\] FAIL"
  ],
  "timeout": 600,
- "desc": "Remake look, Rogueport East (gor_02) from the west way in: the cockroach S_goki_02 by the pipe's pen (the remake's Mobj_Cockroach drawn on it) at a bug's size, not a giant red cut-out over the fence (Thor playtest 3); the Star Piece tracker top right",
+ "desc": "Remake look, Rogueport East (gor_02) from the west way in: the cockroach S_goki_02 by the pipe's pen (the remake's #h9b3d1bd2dbc1845b drawn on it) at a bug's size, not a giant red cut-out over the fence (Thor playtest 3); the Star Piece tracker top right",
  "input": [
   "press_until_control b 1200",
   "wait 60",

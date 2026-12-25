@@ -1,0 +1,53 @@
+{
+ "desc": "The sun shadow fitted to the map (tou_02): the box round the room's whole collision mesh, read once as the room loads; Mario runs both ways, and the shadows on the ground must not swim or change sharpness between the captures",
+ "groups": [
+  "remake_rooms",
+  "remake_light"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_MAP": "tou_02",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 4000,
+  "TTYD_WINDOW_SIZE": "1280x720",
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_ROOMS_DEV": "1",
+  "TTYD_REMAKE_SUBPARAMS_LOG": "1"
+ },
+ "settings": {
+  "skip_scenes": 1,
+  "skip_any_scene": 1,
+  "background_input": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1
+ },
+ "input": [
+  "press_until_control b 900",
+  "wait 120",
+  "shot still",
+  "hold right 60",
+  "shot right",
+  "hold left 60",
+  "shot back",
+  "end"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[remake3d\\] sun shadow tou_02: the map's box "
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "^\\[remake3d\\] sun shadow \\S+ no collision mesh"
+ ],
+ "timeout": 600,
+ "expect_shots": [
+  "still",
+  "right",
+  "back"
+ ]
+}

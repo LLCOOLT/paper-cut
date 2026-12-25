@@ -1,5 +1,5 @@
 {
- "desc": "Card players across the journey: every card player but the X-Naut at the first story point they are offered from, a practice warp to their room then: each one's NPC there and their talk offering cards at that story, a still of each room",
+ "desc": "Card players across the journey: every card player but the X-Naut at the first story point they are offered from, a practice warp to their room then (the businessman at 303 and Frankly at 403, the first their scripts stand them at): each one standing there (never under the floor) and their talk offering cards at that story, a still of each room. Whacka comes up once Mario is near him, so Mario goes there; the flags a played file has by each point are set (the Great Tree left after chapter 2, Glitzville left as the champion)",
  "groups": [
   "cards3",
   "cards3_sweep"
@@ -20,7 +20,8 @@
   "TTYD_CARDS3_FORCE_WIN": "0",
   "TTYD_RESULTS_PICK": "leave",
   "TTYD_EXIT_FRAMES": 30000,
-  "TTYD_MAP": "gor_00"
+  "TTYD_MAP": "gor_00",
+  "TTYD_GSWF": "2402,2403,2496,2884"
  },
  "settings": {
   "background_input": 1,
@@ -107,10 +108,12 @@
   "story 274",
   "practice warp muj_00",
   "wait 420",
-  "story 283",
+  "goto 535 35 -1190",
+  "wait 240",
+  "story 303",
   "practice warp rsh_04",
   "wait 420",
-  "shot rsh_04_283",
+  "shot rsh_04_303",
   "story 283",
   "practice warp rsh_00",
   "wait 420",
@@ -127,10 +130,10 @@
   "practice warp bom_02",
   "wait 420",
   "shot bom_02_354",
-  "story 402",
+  "story 403",
   "practice warp gor_02",
   "wait 420",
-  "shot gor_02_402",
+  "shot gor_02_403",
   "story 402",
   "practice warp tik_00",
   "wait 420",
@@ -156,12 +159,12 @@
   "gor_03_230",
   "muj_00_274",
   "muj_01_274",
-  "rsh_04_283",
+  "rsh_04_303",
   "rsh_00_283",
   "pik_00_339",
   "bom_01_353",
   "bom_02_354",
-  "gor_02_402",
+  "gor_02_403",
   "tik_00_402"
  ],
  "log_must": [
@@ -184,12 +187,12 @@
   "\\[cards3\\] Whacka's talk offers cards in muj_00(_[a-z])? \\(story 274\\)",
   "\\[cards3\\] Castaway sailor's talk offers cards in muj_01(_[a-z])? \\(story 274\\)",
   "\\[cards3\\] Cortez's talk offers cards in muj_00(_[a-z])? \\(story 274\\)",
-  "\\[cards3\\] Express businessman's talk offers cards in rsh_04(_[a-z])? \\(story 283\\)",
+  "\\[cards3\\] Express businessman's talk offers cards in rsh_04(_[a-z])? \\(story 303\\)",
   "\\[cards3\\] Train engineer's talk offers cards in rsh_00(_[a-z])? \\(story 283\\)",
   "\\[cards3\\] Goldbob's talk offers cards in pik_00(_[a-z])? \\(story 339\\)",
   "\\[cards3\\] Mayor Bob's talk offers cards in bom_02(_[a-z])? \\(story 354\\)",
   "\\[cards3\\] Fahr Bob-omb's talk offers cards in bom_01(_[a-z])? \\(story 353\\)",
-  "\\[cards3\\] Professor Frankly's talk offers cards in gor_02(_[a-z])? \\(story 402\\)",
+  "\\[cards3\\] Professor Frankly's talk offers cards in gor_02(_[a-z])? \\(story 403\\)",
   "\\[cards3\\] Merluvlee, grand master's talk offers cards in tik_00(_[a-z])? \\(story 402\\)",
   "^\\[input\\] end$"
  ],

@@ -1,0 +1,61 @@
+{
+ "desc": "The same switched on by its own row (Remake rooms: Custom, Battle shadows), no test switch: each one's own outline on the stage, no round shadow under them, nothing dark on the backdrop or on another fighter",
+ "groups": [
+  "rmbshadow"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_WINDOW_SIZE": "1280x720",
+  "TTYD_MAP": "hei_01",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_SHOT_FINAL": "1",
+  "TTYD_EXIT_FRAMES": 9000
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "widescreen": 1,
+  "remake_look": 2,
+  "remake_models_on": 1,
+  "remake_maps_on": 1,
+  "remake_levels_060": 1,
+  "remake_rooms": 4,
+  "remake_r_maps": 1,
+  "remake_r_objects": 1,
+  "remake_r_shadows": 1,
+  "remake_r_cameras": 1,
+  "remake_r_light": 0,
+  "remake_r_fighters": 1
+ },
+ "input": [
+  "press_until_control b 1500",
+  "wait 30",
+  "battle 0",
+  "until battle menu mario 3000",
+  "wait 60",
+  "shot rest",
+  "end"
+ ],
+ "expect_shots": [
+  "rest"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[remake3d\\] fight \\S+: [1-9]\\d* of \\d+ casters, light "
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 900
+}

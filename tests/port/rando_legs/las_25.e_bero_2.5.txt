@@ -1,0 +1,26 @@
+# from the story chain's 89g_palace_key_two (tools/port/rando_legs.py)
+#at -25 -150 -60
+walk_to -25 30 200
+walk_to -25 95 200
+wait 30
+walk_to -635 75 900 run
+walk_to -635 75 60
+stick -127 0 8 a
+stick 0 0 4
+stick 0 127 90
+stick 0 0 10
+wait 60
+walk_to -550 0 300
+stick 127 0 3
+wait 20
+press y
+glide_to 640 900 far -300
+wait 30
+press_until_control a 600
+walk_to 655 0 120
+hold right 4
+wait 10
+press a
+wait 30
+press_until_control a 3000
+walk_to e_bero_2 600

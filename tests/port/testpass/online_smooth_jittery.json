@@ -1,0 +1,120 @@
+{
+ "desc": "Playing together by the relay on a jittery link: the other player is drawn later, by as much as the link jitters (measured on the relay at 120 ms jitter: 150-190 ms at its most, 55-75 ms at the end; past 250 ms at any time, or past 200 ms at the end, is lag come back)",
+ "groups": [
+  "online",
+  "together"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "gor_01,s_bero",
+  "TTYD_STORY": "21",
+  "TTYD_PARTY": "1",
+  "TTYD_EXIT_FRAMES": 2700,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_GOD": 1,
+  "TTYD_LOOK_CHECK": 1
+ },
+ "online": {
+  "pace": 60,
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 1300",
+     "stick -127 60 40",
+     "wait 60",
+     "stick 127 60 40",
+     "wait 60",
+     "stick -127 -60 40",
+     "wait 60",
+     "stick 127 -60 40",
+     "wait 60",
+     "stick -127 60 40",
+     "wait 60",
+     "stick 127 60 40",
+     "wait 60",
+     "stick -127 -60 40",
+     "wait 60",
+     "stick 127 -60 40",
+     "wait 60",
+     "stick -127 60 40",
+     "wait 60",
+     "stick 127 60 40",
+     "wait 60",
+     "stick -127 -60 40",
+     "wait 60",
+     "stick 127 -60 40",
+     "wait 60",
+     "wait 1700"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 1
+    },
+    "log_must": [
+     "co-op: player 2 plays seat 2",
+     "f(1[5-9]|2[0-9]|3[0-5])\\d\\d smooth: player 2 drawn ([89][0-9]|1[0-9][0-9]|2[0-4][0-9]) ms past",
+     "smooth: at the end player 2 drawn ([3-9][0-9]|1[0-9][0-9]) ms past"
+    ],
+    "log_must_not": [
+     "WIRE:",
+     "smooth: (at the end )?player 2 drawn (2[5-9][0-9]|[3-9][0-9][0-9]|[0-9]{4,}) ms past"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait 1300",
+     "stick 127 0 30",
+     "wait 90",
+     "stick -127 0 30",
+     "wait 90",
+     "stick 127 0 30",
+     "wait 90",
+     "stick -127 0 30",
+     "wait 90",
+     "stick 127 0 30",
+     "wait 90",
+     "stick -127 0 30",
+     "wait 90",
+     "stick 127 0 30",
+     "wait 90",
+     "stick -127 0 30",
+     "wait 90",
+     "stick 127 0 30",
+     "wait 90",
+     "stick -127 0 30",
+     "wait 90",
+     "stick 127 0 30",
+     "wait 90",
+     "stick -127 0 30",
+     "wait 90",
+     "wait 1500"
+    ],
+    "env": {},
+    "log_must": [
+     "co-op: this guest walks its own character \\(seat 2\\)",
+     "f(1[5-9]|2[0-9]|3[0-5])\\d\\d smooth: player 1 drawn ([89][0-9]|1[0-9][0-9]|2[0-4][0-9]) ms past",
+     "smooth: at the end player 1 drawn ([3-9][0-9]|1[0-9][0-9]) ms past"
+    ],
+    "log_must_not": [
+     "WIRE:",
+     "smooth: (at the end )?player 1 drawn (2[5-9][0-9]|[3-9][0-9][0-9]|[0-9]{4,}) ms past"
+    ]
+   }
+  ],
+  "check": {
+   "progress": false
+  },
+  "link": "relay",
+  "relay_args": [
+   "--net",
+   "lat:30,jitter:120,loss:1",
+   "--seed",
+   "7"
+  ]
+ },
+ "timeout": 300
+}

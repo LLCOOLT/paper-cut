@@ -1,0 +1,5 @@
+# from the story chain's 61_keelhaul (tools/port/rando_legs.py)
+#at 1202 10 -145
+stick 127 0 3
+stick 127 0 20 a
+walk_to e_bero 900

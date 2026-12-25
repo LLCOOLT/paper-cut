@@ -1,0 +1,4 @@
+# from the story chain's 67_black_chest (tools/port/rando_legs.py)
+#at -182 20 79
+walk_to -250 95 300
+walk_to n_bero 900

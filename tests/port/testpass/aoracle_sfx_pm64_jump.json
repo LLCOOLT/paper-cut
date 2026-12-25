@@ -1,5 +1,5 @@
 {
- "desc": "Audio oracle, PM64 jump and hammer alone (pm64: pm64_sfx_jump 1, PM64 sounds Off): Mario's jumps and hammer swings in Petal Meadows are Paper Mario's, the battle menu's cursor stays the game's (logged, no PM64 menu sound armed); every logged effect has its onset in the mix, none twice",
+ "desc": "Audio oracle, PM64 jump and PM64 hammer alone (pm64: pm64_sfx_jump 1, pm64_sfx_hammer never set so as the jump, PM64 sounds Off): Mario's jumps and hammer swings in Petal Meadows are Paper Mario's, the battle menu's cursor stays the game's (logged, no PM64 menu sound armed); every logged effect has its onset in the mix, none twice",
  "groups": [
   "audio",
   "audio_oracle",

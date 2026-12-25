@@ -1,0 +1,68 @@
+{
+ "desc": "The Pirate's Grotto once its black chest is open and the room's Bill Blasters are beaten: a Bulky Bob-omb falls, the fight is won, and no second one comes",
+ "groups": [
+  "world",
+  "maps_remake",
+  "ambush"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_RULE_TRACE": "1",
+  "TTYD_EXIT_FRAMES": 26000,
+  "TTYD_MAP": "dou_13",
+  "TTYD_STORY": "255",
+  "TTYD_GSWF": "2980",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_AUTO_BATTLE_TURNS": 200,
+  "TTYD_GOD": "1",
+  "TTYD_GOD_POWER": "10"
+ },
+ "settings": {
+  "remake_ambushes": 2
+ },
+ "input": [
+  "wait 120",
+  "press_until_control b 1500",
+  "wait 30",
+  "fight 6000 any",
+  "until control 3000",
+  "goto -480 50 20",
+  "walk_to npc 6 600",
+  "until battle over 9000",
+  "until control 3000",
+  "where npcs",
+  "goto 400 50 0",
+  "wait 20",
+  "goto 440 50 0",
+  "wait 3",
+  "walk_to 480 0 300",
+  "until battle 2400",
+  "until battle over 9000",
+  "until control 3000",
+  "goto 400 50 0",
+  "wait 20",
+  "goto 500 50 0",
+  "wait 60",
+  "until control 6000",
+  "where",
+  "end"
+ ],
+ "timeout": 400,
+ "log_must": [
+  "^\\[remake\\] dou_13: the ambush's fight",
+  "^\\[remake\\] dou_13: the ambush is over, won",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "(?s)the ambush, Mario.*the ambush, Mario",
+  "(?s)the ambush's fight.*the ambush's fight"
+ ]
+}

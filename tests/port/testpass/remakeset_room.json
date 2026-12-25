@@ -1,0 +1,55 @@
+{
+ "desc": "The same update with no room for the new sets ($TTYD_REMAKE_SET_FREE_MB=1): nothing is started, the older menus stay and aren't deleted, and the game says once how much is needed",
+ "groups": [
+  "remake_set",
+  "rmauto"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "user_from": "remakeset_old070",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "24",
+  "TTYD_PARTY": "1",
+  "TTYD_REMAKE_MUSIC_DIR": "{remakedir}",
+  "TTYD_EXIT_FRAMES": 60000,
+  "TTYD_REMAKE_SET_FREE_MB": "1"
+ },
+ "settings": {
+  "background_input": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1,
+  "remake_look": 1,
+  "remake_menus": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "wait 200",
+  "shot notice",
+  "wait 900",
+  "shot older",
+  "end"
+ ],
+ "expect_shots": [
+  "notice",
+  "older"
+ ],
+ "log_must": [
+  "^\\[remake ui\\] set registered: .*ui-t61$",
+  "^\\[remake art\\] no room notice shown: 0\\.\\d GB$"
+ ],
+ "log_must_not": [
+  "texture_replacement: (failed to load|could not|expected \\d+x\\d+|virtual read callback threw)",
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "an older version's set removed",
+  "(?s)no room notice shown.*no room notice shown"
+ ],
+ "timeout": 600
+}

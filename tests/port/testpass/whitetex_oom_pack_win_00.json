@@ -63,6 +63,7 @@
    {"what": "the foreground leaves drawn (bottom band)", "box": [0.0, 0.8, 1.0, 0.92], "hue": [0, 360], "sat": 0, "light": [0.45, 1.0], "min": 0.25},
    {"what": "Mario's cap and shirt", "box": [0.45, 0.48, 0.56, 0.66], "hue": [345, 20], "sat": 0.5, "light": [0.2, 0.8], "min": 0.09},
    {"what": "Mario's overalls", "box": [0.45, 0.48, 0.56, 0.66], "hue": [200, 250], "sat": 0.4, "light": [0.2, 0.8], "min": 0.04},
+   {"what": "the hedge spikes behind the grass drawn (left of Mario)", "box": [0.2, 0.475, 0.44, 0.52], "hue": [0, 360], "sat": 0, "light": [0.5, 1.0], "min": 0.06},
    {"what": "no white slab on the ground", "box": [0.0, 0.62, 0.5, 0.8], "hue": [0, 360], "sat": 0, "light": [0.9, 1.0], "max": 0.12},
    {"what": "not a black frame", "box": [0.0, 0.0, 1.0, 1.0], "hue": [0, 360], "sat": 0, "light": [0, 0.12], "max": 0.6}
   ],
@@ -76,6 +77,7 @@
    {"what": "the foreground leaves drawn (bottom band)", "box": [0.0, 0.8, 1.0, 0.92], "hue": [0, 360], "sat": 0, "light": [0.45, 1.0], "min": 0.25},
    {"what": "Mario's cap and shirt", "box": [0.45, 0.48, 0.56, 0.66], "hue": [345, 20], "sat": 0.5, "light": [0.2, 0.8], "min": 0.09},
    {"what": "Mario's overalls", "box": [0.45, 0.48, 0.56, 0.66], "hue": [200, 250], "sat": 0.4, "light": [0.2, 0.8], "min": 0.04},
+   {"what": "the hedge spikes behind the grass drawn (left of Mario)", "box": [0.2, 0.475, 0.44, 0.52], "hue": [0, 360], "sat": 0, "light": [0.5, 1.0], "min": 0.06},
    {"what": "no white slab on the ground", "box": [0.0, 0.62, 0.5, 0.8], "hue": [0, 360], "sat": 0, "light": [0.9, 1.0], "max": 0.12},
    {"what": "not a black frame", "box": [0.0, 0.0, 1.0, 1.0], "hue": [0, 360], "sat": 0, "light": [0, 0.12], "max": 0.6}
   ]

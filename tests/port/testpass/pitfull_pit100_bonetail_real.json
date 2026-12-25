@@ -1,0 +1,80 @@
+{
+ "desc": "The Pit of 100 Trials played through on the full run's late-game file (90_grodus: ultra gear, every partner, HP 125), floors 100-100 (tools/port/gen_pit_full.py): each battle floor's enemy touched in the field and its battle won (the auto battler, god mode for Mario's HP only: no battle-win hook, the damage his own), down the risen pipe; each rest floor's chest opened and down its pipe; floor 100's Bonetail fought, his chest (Return Postage) and the pipe home to tik_06. No Mover (the test's switch). Bonetail fought for real.",
+ "groups": [
+  "pitfull"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "user_gen": [
+  {
+   "script": "tools/port/full_run_card.py",
+   "args": [
+    "90_grodus"
+   ],
+   "dest": "start.gci"
+  }
+ ],
+ "settings": {
+  "skip_scenes": 1,
+  "skip_any_scene": 1,
+  "battle_speed": 2
+ },
+ "env": {
+  "TTYD_LOAD_SAVE": "{out}/user/start.gci",
+  "TTYD_LOAD_SAVE_SLOT": "0",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_AUTO_BATTLE_TURNS": 600,
+  "TTYD_GOD": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_MODERUN_PITCOOP": "999,menu",
+  "TTYD_EXIT_FRAMES": 204000
+ },
+ "input": [
+  "until control 3000",
+  "gsw 1321 99",
+  "practice warp jon_06 dokan_2",
+  "wait_map jon_06 3000",
+  "where have 291",
+  "where gsw 1321",
+  "until battle start 4000",
+  "until battle over 150000",
+  "until control 3000",
+  "wait 120",
+  "where mobjs",
+  "walk_to 60 250 900",
+  "walk_to 250 250 600",
+  "walk_to 250 204 300",
+  "wait 10",
+  "press a",
+  "wait 200",
+  "press_until_control a 900",
+  "wait 30",
+  "walk_to dokan_1 3000",
+  "wait_map tik_06 3000",
+  "until control 1500",
+  "where",
+  "where have 291",
+  "end"
+ ],
+ "log_must": [
+  "\\[input\\] where gsw .*\\(1321\\) = 99$",
+  "(?s)where have 291 = 0 .*where have 291 = [1-9]",
+  "\\[input\\] where: map 'tik_06'",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\[input\\] FAIL",
+  "\\[flows\\] (FAIL|STUCK)",
+  "\\[story\\] STUCK",
+  "fight: no enemy NPC on this map",
+  "walk_to \\S+.*: not reached",
+  "running away",
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\bassert"
+ ],
+ "timeout": 5400
+}

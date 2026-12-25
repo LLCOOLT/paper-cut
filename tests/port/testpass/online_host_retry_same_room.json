@@ -1,0 +1,64 @@
+{
+ "desc": "The host can't reach the online service for a while (the stand-in relay down 14 s, the host's patience cut to 4 s by TTYD_SYNC_SERVICE_GRACE) and is told so; it picks Try again: the same room asked for again, the same code, session and places, and its guest is linked with it again. Before, Try again opened a new room under a new code and the guest waited in the old one for good",
+ "groups": [
+  "online"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "gor_01"
+ },
+ "online": {
+  "link": "relay",
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 60",
+     "coins 150",
+     "wait_peer here 60000",
+     "wait_peer !here 60000",
+     "wait_peer here 60000",
+     "coins 20",
+     "wait 900"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_EXIT_FRAMES": 40000,
+     "TTYD_SYNC_SERVICE_GRACE": 4,
+     "TTYD_SYNC_END_PICK": "retry"
+    },
+    "log_must": [
+     "net: Can't reach the online service",
+     "net: Try again: the same room 2TST asked for again",
+     "net: session (resumed )?with player 2"
+    ],
+    "log_must_not": [
+     "nothing to try again"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait_peer here 60000",
+     "wait_peer !here 60000",
+     "wait_peer here 60000",
+     "wait 1200"
+    ],
+    "env": {
+     "TTYD_EXIT_FRAMES": 40000
+    },
+    "log_must_not": [
+     "\\] f[0-9]+ end: "
+    ]
+   }
+  ],
+  "relay_args": [
+   "--restart",
+   "12:14"
+  ]
+ },
+ "timeout": 400
+}

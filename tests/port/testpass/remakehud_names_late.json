@@ -1,0 +1,65 @@
+{
+ "desc": "Remake HUD, the first launch after an update (\"I lost the HUD from the remake\", 0.7.0): a 0.6.0 settings file (its remake upgrade marks set, Remake characters Auto, Remake menus On) and the remake linked and prepared (remake2d_prepare's user folder), but its names cache (remake_names.tsv) from an older build, so the names are made again while the game already draws ($TTYD_REMAKE_NAMES_DELAY holds the scan 4 s). Petal Meadows (hei_01): the status bar is drawn before any name is known; its layout waits for them and is read once they land, the remake's bar for the rest of the session (before: \"status bar layout: none (the game's bar)\", the GameCube's bar all session). Stills: the bar after the coins change, late",
+ "groups": [
+  "remakehud",
+  "hud"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "user_from": "remake2d_prepare",
+ "user_files": [
+  "tests/port/testpass/files/remake_names_stale/remake_names.tsv"
+ ],
+ "env": {
+  "TTYD_MAP": "hei_01",
+  "TTYD_STORY": "25",
+  "TTYD_PARTY": "2,1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 5000,
+  "TTYD_REMAKE_NAMES_DELAY": "4000"
+ },
+ "settings": {
+  "background_input": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1,
+  "remake_look_060": 1,
+  "remake_rooms_060": 1,
+  "remake_levels_060": 1,
+  "remake_look": 1,
+  "remake_menus": 1,
+  "remake_rooms": 0
+ },
+ "input": [
+  "wait 60",
+  "coins 10",
+  "wait 120",
+  "shot bar_early",
+  "wait 3000 # dwell: the names land in this time (4 s held, then the scan)",
+  "coins 50",
+  "wait 40",
+  "shot bar_late",
+  "end"
+ ],
+ "expect_shots": [
+  "bar_early",
+  "bar_late"
+ ],
+ "log_must": [
+  "^\\[remake ui\\] status bar layout: waiting for the remake's names$",
+  "^\\[rmnames\\] \\d+ of \\d+ keys answered by your remake files",
+  "^\\[remake ui\\] status bar layout: read ",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "OSPanic",
+  "\\[input\\] FAIL",
+  "^\\[remake ui\\] status bar layout: none",
+  "^\\[remake ui\\] status bar: the game's bar"
+ ],
+ "timeout": 600
+}

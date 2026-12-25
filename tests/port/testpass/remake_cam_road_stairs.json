@@ -1,0 +1,76 @@
+{
+ "desc": "Remake camera, gon_04's stairs at 16:9 as a clip: six jumps up, then a short walk back and forth on top; the height follows a little slower than Mario and small steps do not move the view",
+ "groups": [
+  "remake_cam"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_MAP": "gon_04",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 3500,
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_CAM_FRAMELOG": "1"
+ },
+ "settings": {
+  "skip_any_scene": 0,
+  "background_input": 1,
+  "remake_look": 1,
+  "remake_rooms": 1,
+  "aspect_ratio": 2,
+  "window_w": 1280,
+  "window_h": 720
+ },
+ "input": [
+  "press_until_control b 900",
+  "goto 100 0 -120",
+  "wait 120",
+  "shot clip_start",
+  "wait 10",
+  "stick 127 0 3",
+  "stick 127 0 18 a",
+  "stick 127 0 3",
+  "stick 127 0 18 a",
+  "stick 127 0 3",
+  "stick 127 0 18 a",
+  "stick 127 0 3",
+  "stick 127 0 18 a",
+  "stick 127 0 3",
+  "stick 127 0 18 a",
+  "stick 127 0 3",
+  "stick 127 0 18 a",
+  "wait 40",
+  "stick -80 0 8",
+  "wait 10",
+  "stick 80 0 8",
+  "wait 40",
+  "shot clip_end",
+  "wait 10",
+  "end"
+ ],
+ "clip": {
+  "from": "@clip_start",
+  "to": "@clip_end",
+  "step": 2,
+  "width": 480,
+  "feature": "The camera on stairs",
+  "shows": "Remake camera, gon_04's stairs at 16:9 as a clip: six jumps up, then a short wal"
+ },
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[remake-cam\\] gon_04: on curve #hee4cee7770b45eb4",
+  "^\\[rcamframe\\] #hee4cee7770b45eb4 pivot 11\\d floor 7\\.50"
+ ],
+ "repeat_ok": [
+  "\\[rcam(frame|pose)\\]"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 600
+}

@@ -1,0 +1,49 @@
+{
+ "desc": "Remake rules > Ledge drops on: the Creepy Steeple's tower (jin_04) at story 203 (his name taken and alone): two drops from the stairs change no story step and the door back to the hall is open",
+ "groups": [
+  "remake_ledge_drops"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "jin_04",
+  "TTYD_STORY": "203",
+  "TTYD_PARTY": "0",
+  "TTYD_EXIT_FRAMES": 20000
+ },
+ "settings": {
+  "remake_ledge_drops": 1
+ },
+ "input": [
+  "press_until_control b 1500",
+  "goto -110 126 10",
+  "until still 300",
+  "jump_to -50 10",
+  "until still 600",
+  "expect control 300",
+  "where",
+  "goto -70 436 20",
+  "until still 300",
+  "jump_to 0 30",
+  "until still 600",
+  "expect control 300",
+  "where",
+  "walk_to s_bero 1800",
+  "wait_map jin_00 900",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "where: map 'jin_00', .* story 203,"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "where: map .* story (?!203,)"
+ ],
+ "timeout": 900
+}

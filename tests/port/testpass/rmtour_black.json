@@ -1,0 +1,73 @@
+{
+ "desc": "Remake rooms, two rooms that drew black: Petalburg's road and the Sanctum's walls",
+ "groups": [
+  "remake_night"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_WINDOW_SIZE": "1600x900",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_EXIT_FRAMES": 40000,
+  "TTYD_SHOT_FINAL": "1",
+  "TTYD_SHOT_LIVE": "1",
+  "TTYD_CLEAN_FRAME": "1",
+  "TTYD_MAP": "gor_01",
+  "TTYD_REMAKE_DEFERRED_CHECK": "1"
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "skip_scenes": 1,
+  "widescreen": 1,
+  "remake_look": 1,
+  "remake_rooms": 1,
+  "remake_menus": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1
+ },
+ "input": [
+  "press_until_control b 1500",
+  "story 62",
+  "practice warp nok_01",
+  "wait_map nok_01 2400",
+  "press_until_control b 1500",
+  "wait_live 1800",
+  "wait 240",
+  "where",
+  "shot nok_01",
+  "story 338",
+  "practice warp pik_02",
+  "wait_map pik_02 2400",
+  "press_until_control b 1500",
+  "wait_live 1800",
+  "wait 240",
+  "where",
+  "shot pik_02",
+  "end"
+ ],
+ "expect_shots": [
+  "nok_01",
+  "pik_02"
+ ],
+ "log_must": [
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 900,
+ "repeat_ok": [
+  "^\\[remake3d\\] region dropped "
+ ]
+}

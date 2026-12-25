@@ -1,0 +1,60 @@
+{
+ "desc": "Luigi's partners, the Ultra moves: Jerry at Ultra rank uses his fourth move, Demolition, the menu's fourth row, through the battle menu (the move sweep, only that row), the action command played right (the assist): the full effect; the Rogueport Sewers (tik_01, battle 25); stills every 24 frames through it",
+ "groups": [
+  "luigi_partners",
+  "luigi_partners_ultra"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "tik_01",
+  "TTYD_STORY": 405,
+  "TTYD_PARTY": "3,1,2,4,5,6,7",
+  "TTYD_PARTY_RANK": 2,
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_AUTO_BATTLE_ASSIST": 2,
+  "TTYD_AUTO_BATTLE_TURNS": 200,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_MOVE_SWEEP": 1,
+  "TTYD_MOVE_SWEEP_PARTNER_FIRST": 1,
+  "TTYD_GOD": 1,
+  "TTYD_FOE_HP": 999,
+  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_LUIGI_JOINED": 4,
+  "TTYD_LUIGI_WORN": "2",
+  "TTYD_LUIGI_RANK": "2:2",
+  "TTYD_MOVE_SWEEP_ONLY": "Demolition"
+ },
+ "settings": {
+  "pm64_partners": 0,
+  "luigi_partners": 1,
+  "playable_luigi": 1,
+  "background_input": 1
+ },
+ "input": "tests/port/input/lp_ultra_moves.txt",
+ "log_must": [
+  "^\\[luigi_partners\\] Jerry in partner slot 3$",
+  "^\\[movesweep\\] sl_je_demo 'Demolition' \\(row 4 of 4, rank 2\\): used$",
+  "^\\[jerry\\] Demolition: 3 charge\\(s\\) packed, Defense -3 for 2 turns$"
+ ],
+ "log_must_not": [
+  "^\\[achelp\\] MISMATCH",
+  "\\[tex\\] draw skipped",
+  "pose name not found",
+  "\\[eff\\] effect skipped",
+  "\\[movesweep\\] .*STUCK",
+  "\\[movesweep\\] .*: not usable now",
+  "\\[movesweep\\] .*a sound left playing",
+  "\\[story\\] STUCK",
+  "OSPanic",
+  "\\*\\*\\* crash"
+ ],
+ "expect_shots": [
+  "m04",
+  "m08",
+  "m12"
+ ],
+ "timeout": 1500
+}

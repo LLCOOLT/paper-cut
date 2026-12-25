@@ -1,0 +1,60 @@
+{
+ "desc": "Champion's pass: after chapter 3, Glitzville left as champion but not signed up again with Jolene: guard 1 kept the minor-league locker room shut; with the pass Mario walks into tou_10, and its terminal sends him to Jolene first",
+ "groups": [
+  "glitz_champ_pass",
+  "t_postgame"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1
+ },
+ "env": {
+  "TTYD_MAP": "tou_04,e_bero",
+  "TTYD_STORY": 172,
+  "TTYD_PARTY": "1,2,3",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 12000,
+  "TTYD_GSWF": "2496"
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "wait 60",
+  "where npcs",
+  "walk_to s_bero_7 stop 900",
+  "hold right 6",
+  "press_until_map a tou_10 600",
+  "press_until_control b 3000",
+  "where",
+  "until still 600",
+  "shot room",
+  "walk_to M_make stop 600",
+  "press a",
+  "wait 90",
+  "press a",
+  "wait 240",
+  "press_until_control a 1200",
+  "end"
+ ],
+ "log_must": [
+  "^\\[glitzpass\\] tou_04: every door but the ring's open for the champion \\(story 172\\)$",
+  "\\[input\\] where: map 'tou_10'",
+  "^\\[glitzpass\\] terminal: rank \\d+ in room 0 \\(own \\d\\): not booked here \\(3\\)$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "walk_to \\S+: not reached"
+ ],
+ "expect_shots": [
+  "room"
+ ],
+ "timeout": 300
+}

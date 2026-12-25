@@ -1,5 +1,5 @@
 {
- "desc": "a guest that can't take the room now says no (TTYD_SYNC_HANDOFF_REFUSE=1, as a guest with a menu, a scene or a battle up): the host's held world goes on at once, it's told '... is busy (a menu, a scene or a battle): the room passes once they're free.', offers it again at the next calm moments (the retry) and is still the host; nothing moved, the same progress at the end",
+ "desc": "a guest that can't take the room now says no (TTYD_SYNC_HANDOFF_REFUSE=1, as a guest with a menu, a scene or a battle up): the host's held world goes on at once, it's told '... is busy (a menu, a scene or a battle): the room passes once they're free.', offers it again at the next calm moments (the retry) and is still the host; nothing moved, the same progress at the end. The host waits for its guests to be in before it passes the room, however late they start",
  "groups": [
   "online"
  ],
@@ -8,7 +8,8 @@
  ],
  "backend": "headless",
  "env": {
-  "TTYD_MAP": "gor_01"
+  "TTYD_MAP": "gor_01",
+  "TTYD_SET_lab_handoff": "1"
  },
  "online": {
   "link": "relay",
@@ -17,6 +18,7 @@
     "role": "host",
     "input": [
      "wait 60",
+     "wait_peer here 60000",
      "coins 150",
      "wait 1400",
      "online handoff 2",
@@ -26,7 +28,7 @@
     ],
     "env": {
      "TTYD_SYNC_PICK": 1,
-     "TTYD_EXIT_FRAMES": 3500
+     "TTYD_EXIT_FRAMES": 12500
     },
     "log_must": [
      "handoff: the save and the room offered to player 2",
@@ -43,10 +45,11 @@
    {
     "role": "guest",
     "input": [
-     "wait 3400"
+     "wait_peer here 60000",
+     "wait 6400"
     ],
     "env": {
-     "TTYD_EXIT_FRAMES": 3500,
+     "TTYD_EXIT_FRAMES": 12500,
      "TTYD_SYNC_HANDOFF_REFUSE": 1
     },
     "log_must": [

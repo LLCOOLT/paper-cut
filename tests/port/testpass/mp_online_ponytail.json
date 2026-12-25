@@ -1,0 +1,77 @@
+{
+ "desc": "Peach's ponytail online (GitHub issue #146): the host plays as Peach with Hairstyle Ponytail; the guest's own Hairstyle is Original. The hairstyle travels in the Wardrobe look's message (an entry older games skip): the guest's screen shows the host's Peach with the ponytail (her own after-shower stand and walk), as the host's does",
+ "groups": [
+  "online",
+  "colour_sync",
+  "cosmetics",
+  "peach_hair"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "tik_01",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_GOD": 1,
+  "TTYD_EXIT_FRAMES": 20000
+ },
+ "online": {
+  "link": "relay",
+  "players": [
+   {
+    "role": "host",
+    "backend": "offscreen",
+    "env": {
+     "TTYD_SYNC_PICK": 1
+    },
+    "settings": {
+     "playable_luigi": 2,
+     "peach_ponytail": 1,
+     "achievements": 0
+    },
+    "input": [
+     "wait_peer coop 6000",
+     "wait_peer look=2,1 9000",
+     "wait 100",
+     "wait 300",
+     "shot host_peach",
+     "wait 200",
+     "wait 300"
+    ],
+    "log_must": [
+     "look: this player's colours said \\(\\d+\\)",
+     "^\\[peach_hair\\] ponytail on c_peach(_r)?_pc P_S_2R?: her own after-shower animation"
+    ]
+   },
+   {
+    "role": "guest",
+    "backend": "offscreen",
+    "settings": {
+     "peach_ponytail": 0,
+     "achievements": 0
+    },
+    "input": [
+     "wait_peer here 6000",
+     "wait_peer look=1,1 9000",
+     "wait 100",
+     "wait 300",
+     "until still 600",
+     "shot guest_sees_host_peach",
+     "wait 200"
+    ],
+    "log_must": [
+     "^\\[cosmetics\\] others: player 1's look heard: \\d+ colours, Peach's ponytail",
+     "^\\[peach_hair\\] ponytail on c_peach(_r)?_pc P_S_2R?: her own after-shower animation"
+    ]
+   }
+  ],
+  "check": {
+   "progress": false
+  }
+ },
+ "timeout": 600,
+ "versions": [
+  "us"
+ ],
+ "new": true
+}

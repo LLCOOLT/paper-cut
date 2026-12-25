@@ -1,0 +1,3 @@
+# from the story chain's 84a_conveyor_room (tools/port/rando_legs.py)
+#at 642 450 -40
+walk_to e_bero 600

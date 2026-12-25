@@ -1,0 +1,4 @@
+# from the story chain's 85a_hideout_explodes (tools/port/rando_legs.py)
+#at 535 1000 0
+walk_to -215 -25 2000
+walk_to n_bero_2 600

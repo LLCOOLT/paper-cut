@@ -1,0 +1,89 @@
+{
+ "desc": "Gold (#15) upgrade from 0.7.0: a player who wore 0.7.0's flat \"Gold Mario\" preset (the cap and overalls set to the palette's Gold, index 12) and saved it as a look (a 0.7.0 wardrobe_looks.txt, no gold= line) keeps exactly those colours: the settings load as they were (cap and overalls Gold, gold_look 0), the saved look wears without a refusal and without turning the new Gold on, the Looks row reads Your own (the preset is gone, never an invalid index), and Mario is drawn with a gold cap and overalls as before",
+ "groups": [
+  "cosmetics",
+  "gold_look"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "user_files": [
+  "tests/port/testpass/files/gold070/wardrobe_looks.txt>wardrobe_looks.txt"
+ ],
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_WARDROBE_ROW": "Look",
+  "TTYD_SPEECH_LOG": "{out}/speech.txt",
+  "TTYD_SETTINGS_DUMP": "{out}/settings_dump.txt",
+  "TTYD_COSMETIC_DUMP": "{out}",
+  "TTYD_EXIT_FRAMES": 2000
+ },
+ "settings": {
+  "tts": 2,
+  "playable_luigi": 0,
+  "cosmetic_cap": 12,
+  "cosmetic_overalls": 12
+ },
+ "input": [
+  "press_until_control b 900",
+  "wait 60",
+  "press start",
+  "wait 60",
+  "press_until_tab right wardrobe 600",
+  "wait 20",
+  "press a",
+  "wait 50",
+  "press right",
+  "wait 60",
+  "shot wardrobe_look_worn",
+  "press up",
+  "wait 12",
+  "press up",
+  "wait 12",
+  "press up",
+  "wait 12",
+  "press up",
+  "wait 12",
+  "press up",
+  "wait 12",
+  "press up",
+  "wait 30",
+  "shot wardrobe_looks_row",
+  "press b",
+  "wait 10",
+  "press b",
+  "wait 10",
+  "press b",
+  "wait 60",
+  "shot field_gold070",
+  "end"
+ ],
+ "expect_shots": [
+  "wardrobe_look_worn",
+  "wardrobe_looks_row",
+  "field_gold070"
+ ],
+ "log_must": [
+  "\\[wardrobe\\] look 1 worn: Gold Mario\\r?$",
+  "\\[cosmetics\\] dump a_a_mario_ #"
+ ],
+ "log_must_not": [
+  "\\[gold\\] look on",
+  "look 1 worn: Gold Mario \\(in part\\)"
+ ],
+ "file_must": {
+  "speech.txt": [
+   "Looks, Your own\\."
+  ],
+  "settings_dump.txt": [
+   "(?m)^\\S+\\tcosmetic_cap\\t12\\t",
+   "(?m)^\\S+\\tcosmetic_overalls\\t12\\t",
+   "(?m)^\\S+\\tgold_look\\t0\\t"
+  ]
+ },
+ "timeout": 300
+}

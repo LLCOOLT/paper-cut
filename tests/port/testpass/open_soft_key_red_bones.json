@@ -1,0 +1,56 @@
+{
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "timeout": 900,
+ "desc": "Open world: Hooktail's Castle's Red Bones Room key after gon_05's first lock was opened with another Castle Key (story 47). The room made it only below 46, so the place was gone; it lies there still, and taking it doesn't put the story back below the lock",
+ "groups": [
+  "rando",
+  "randofull"
+ ],
+ "env": {
+  "TTYD_STORY": "21",
+  "TTYD_OPEN_SEED": "RFDEFAULT1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_GOD_POWER": "2",
+  "TTYD_EXIT_FRAMES": 40000,
+  "TTYD_MAP": "gon_03",
+  "TTYD_PARTY": "1,2,3,4,5,6",
+  "TTYD_OPEN_TRACKS": "1:47",
+  "TTYD_OPEN_FLAGS": "1488,1489",
+  "TTYD_OPEN_ITEMS": "2,3,4,7,10"
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control a 3000",
+  "where",
+  "where items",
+  "walk_to -120 -110 900",
+  "walk_to -209 -110 100",
+  "stick 0 127 20",
+  "wait 30",
+  "hold r 40",
+  "stick 0 127 120 r",
+  "where",
+  "walk_to 200 -200 600",
+  "press_until_control a 3000",
+  "where",
+  "where flag 6002",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "where flag [^\\n]*6002[^\\n]*= 1",
+  "where: map 'gon_03'[^\\n]*story 47\\b",
+  "\\[input\\] end"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "story 47 -> 46"
+ ]
+}

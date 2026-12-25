@@ -1,0 +1,56 @@
+{
+ "desc": "The battle music's thinking layer: a fight in Petal Meadows (hei_01, battle 0) with the tester's remake; Mario's menu left alone for 20 s, then up and down only: the music never turns to it",
+ "groups": [
+  "audio",
+  "remake_music",
+  "remake_fight_music",
+  "remake_think"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "env": {
+  "TTYD_MUSIC_LOG": 1,
+  "TTYD_GOD": "1",
+  "TTYD_REMAKE_MUSIC_DIR": "{remakedir}",
+  "TTYD_REMAKE_SFX": "1",
+  "TTYD_EXIT_FRAMES": 30000,
+  "TTYD_MAP": "hei_01",
+  "TTYD_STORY": "25",
+  "TTYD_PARTY": "1"
+ },
+ "settings": {
+  "remake_music": 1,
+  "background_input": 1,
+  "remake_sfx_on": 1
+ },
+ "input": [
+  "wait 200",
+  "until still 900",
+  "wait 7200  # (a fresh user folder: the remake's sound tables are made from its files first, a minute or two)",
+  "battle 0",
+  "wait_command mario 3000",
+  "wait 1200",
+  "press up",
+  "wait 30",
+  "press down",
+  "wait 600",
+  "end"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[music\\] BGM_ZAKO_BATTLE1: Remake: .*its Think layer"
+ ],
+ "log_must_not": [
+  "STUCK",
+  "OSPanic",
+  "\\[input\\] FAIL",
+  "TWICE: ",
+  "can't be played",
+  "its Think layer comes in",
+  "a battle menu is up \\("
+ ],
+ "timeout": 900
+}

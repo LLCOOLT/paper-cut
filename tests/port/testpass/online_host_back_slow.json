@@ -1,0 +1,82 @@
+{
+ "desc": "The host's game crashes, player 2 hosts the room on, and the old host opens its game again with its internet still gone: its tries to join fail for half a minute. It goes on trying and joins as a player. Before, it hosted the room again after 20 s with its old ticket, which put player 2 out and everyone back into its world from before the crash",
+ "groups": [
+  "online"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "gor_01"
+ },
+ "online": {
+  "link": "relay",
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 60",
+     "coins 150",
+     "wait 9000"
+    ],
+    "env": {
+     "TTYD_SET_lab_succession": "1",
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_EXIT_FRAMES": 60000,
+     "TTYD_SYNC_BACKGROUND_AT": "4000:0:crash"
+    },
+    "relaunch": {
+     "delay": 25,
+     "env": {
+      "TTYD_SYNC_HOST_ROOM": null,
+      "TTYD_SYNC_RESUME": 1,
+      "TTYD_SYNC_HANDOFF_JOIN_FAIL": 5,
+      "TTYD_EXIT_FRAMES": 60000
+     },
+     "input": [
+      "wait_peer here 60000",
+      "wait 1500"
+     ]
+    },
+    "log_must": [
+     "test: this try into the guest's place fails",
+     "handoff: in the new host's room as player \\d: done"
+    ],
+    "log_must_not": [
+     "this game hosts it again"
+    ],
+    "checked": false,
+    "exit": "any"
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait_peer here 60000",
+     "wait_peer !here 60000",
+     "wait_peer here 60000",
+     "wait 2400"
+    ],
+    "env": {
+     "TTYD_SET_lab_succession": "1",
+     "TTYD_EXIT_FRAMES": 60000
+    },
+    "log_must": [
+     "this game takes the room",
+     "net: session with player \\d \\(they joined, new\\)"
+    ],
+    "log_must_not": [
+     "the old host is back in its place",
+     "\\] f[0-9]+ end: "
+    ]
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false,
+   "linked": false,
+   "names": false
+  }
+ },
+ "timeout": 480
+}

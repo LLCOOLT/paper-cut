@@ -1,0 +1,49 @@
+{
+ "desc": "Remake: enemy levels on with the remake linked: an X-Naut's level is the remake's, read on the device",
+ "groups": [
+  "rules",
+  "rules071"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_RULE_TRACE": "1",
+  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_AUTO_BATTLE_TURNS": "200",
+  "TTYD_GOD": "1",
+  "TTYD_PARTY": "1",
+  "TTYD_MAP": "aji_04",
+  "TTYD_STORY": "405",
+  "TTYD_GOD_POWER": "50",
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_MUSIC_DIR": "{remakedir}"
+ },
+ "settings": {
+  "skip_any_scene": 1,
+  "rules_enemy_levels": 1
+ },
+ "input": [
+  "wait 240",
+  "press_until_control b 1500",
+  "level 30",
+  "battle 0",
+  "wait_seq 4 1500",
+  "wait_seq 2 12000",
+  "wait 120",
+  "end"
+ ],
+ "timeout": 900,
+ "log_must": [
+  "^\\[rule\\] rules_enemy_levels on: enemy kind 0x[0-9A-F]+: the linked remake's level [1-9][0-9]*$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "^\\[rule\\] rules_enemy_levels off: enemy kind 0x(1C|78):"
+ ]
+}

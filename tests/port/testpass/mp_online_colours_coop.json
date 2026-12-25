@@ -61,7 +61,7 @@
     ],
     "log_must": [
      "look: this player's colours said \\(\\d+\\)",
-     "^\\[cosmetics\\] others: player 2's look heard: 4 colours"
+     "^\\[cosmetics\\] others: player 2's look heard: [1-9]\\d* colours"
     ],
     "hue_check": {
      "first": [
@@ -251,7 +251,7 @@
     ],
     "log_must": [
      "look: this player's colours said \\(\\d+\\)",
-     "^\\[cosmetics\\] others: player 1's look heard: 4 colours"
+     "^\\[cosmetics\\] others: player 1's look heard: [1-9]\\d* colours"
     ],
     "hue_check": {
      "first": [

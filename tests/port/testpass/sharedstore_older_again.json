@@ -1,0 +1,70 @@
+{
+ "desc": "Shared storage here, then back on 0.7.0 (it drops the box's number, and its autosave changed the file's id), then here again: the file shares already, its two items are there once. Before, it joined anew and they were there twice",
+ "groups": [
+  "saves",
+  "save_safety"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "settings": {
+  "background_input": 1,
+  "autosave": 0,
+  "shared_storage": 1
+ },
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_LABS": "shared_storage",
+  "TTYD_LOAD_SAVE": "{out}/user/start.gci",
+  "TTYD_LOAD_SAVE_SLOT": "0"
+ },
+ "user_gen": [
+  {
+   "script": "tools/port/save_card.py",
+   "args": [
+    "02_frankly,id=cc03,char=mario,stored=148/149,box=777:5"
+   ],
+   "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+  },
+  {
+   "script": "tools/port/save_card.py",
+   "args": [
+    "02_frankly,id=cc03,char=mario,stored=148/149,box=777:5"
+   ],
+   "dest": "start.gci"
+  },
+  {
+   "script": "tools/port/save_card.py",
+   "args": [
+    "--shared-box=0:0:148/149:aa01"
+   ],
+   "dest": "shared_storage_us.txt"
+  }
+ ],
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control a 3000",
+  "wait 120",
+  "save",
+  "wait 200",
+  "end"
+ ],
+ "log_must": [
+  "\\[sharedstorage\\] this file shared under an earlier id",
+  "\\[sharedstorage\\] file 1 takes the shared storage: 2 items",
+  "\\[input\\] save: slot 0"
+ ],
+ "log_must_not": [
+  "joined:"
+ ],
+ "timeout": 400,
+ "file_must": {
+  "user/shared_storage_us.txt": [
+   "(?m)^box=148,149\\r?$",
+   "(?m)^older=1\\r?$",
+   "(?m)^member=cc03\\r?$"
+  ]
+ }
+}

@@ -1,0 +1,58 @@
+{
+ "desc": "The European disc's text in another language from one start to the next, 1 of 2: a file played and saved in English at Rogueport's Save Block (items, key items and a letter, Goombella out), the window closed on the plaza: quick resume's save is written",
+ "groups": [
+  "saves",
+  "resume",
+  "text_language"
+ ],
+ "versions": [
+  "eu"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_LANGUAGE": "en",
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1,2",
+  "TTYD_EXIT_FRAMES": 6000,
+  "TTYD_QUIT_AT": "2400"
+ },
+ "settings": {
+  "background_input": 1,
+  "quick_resume": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1,
+  "menu_language": 0
+ },
+ "input": [
+  "wait 240",
+  "press_until_control b 1500",
+  "give 0x94",
+  "give 0x8A",
+  "keep 0x95",
+  "mail 1",
+  "wait 60",
+  "hold right 90",
+  "hold up 45",
+  "press a",
+  "wait 60",
+  "press_until_control a 3000",
+  "wait 60",
+  "where",
+  "shot en_saved",
+  "wait 3000"
+ ],
+ "expect_shots": [
+  "en_saved"
+ ],
+ "log_must": [
+  "\\[savefiles\\] file \\w+ saved",
+  "^\\[resume\\] written: ",
+  "^\\[quit\\] test: the window"
+ ],
+ "exit": "any",
+ "timeout": 300
+}

@@ -45,5 +45,9 @@
   "OSPanic"
  ],
  "timeout": 400,
- "new": true
+ "new": true,
+ "repeat_ok": [
+  "^\\[rcamframe\\] ",
+  "^\\[rcampose\\] "
+ ]
 }

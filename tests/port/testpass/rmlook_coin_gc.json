@@ -1,0 +1,64 @@
+{
+ "desc": "The GameCube's bar (Remake look off): one coin brings the whole bar down as it always did",
+ "groups": [
+  "rmlook"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "library": [
+  "us"
+ ],
+ "env": {
+  "TTYD_REMAKE_ROOT": null,
+  "TTYD_STORY": "405",
+  "TTYD_WINDOW_SIZE": "1280x720",
+  "TTYD_MAP": "gor_01",
+  "TTYD_EXIT_FRAMES": 6000
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "remake_look": 0,
+  "remake_models_on": 0,
+  "remake_maps_on": 0,
+  "remake_text_lang": 0,
+  "widescreen": 1
+ },
+ "timeout": 900,
+ "input": [
+  "press_until_control b 1500",
+  "coins 50",
+  "wait 30",
+  "stick 90 0 20",
+  "wait 40",
+  "stick -90 0 20",
+  "wait 240",
+  "drop 0x79",
+  "wait 4",
+  "shot in",
+  "wait 26",
+  "shot hold",
+  "wait 150",
+  "shot out",
+  "wait 30",
+  "shot gone",
+  "end"
+ ],
+ "expect_shots": [
+  "hold"
+ ],
+ "log_must": [
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[flows\\] FAIL",
+  "\\[input\\] FAIL",
+  "the coin counter alone"
+ ]
+}

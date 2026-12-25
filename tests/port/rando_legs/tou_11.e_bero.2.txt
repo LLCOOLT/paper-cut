@@ -1,0 +1,4 @@
+# from the story chain's 48c_title_room (tools/port/rando_legs.py)
+#at 231 0 112
+walk_to 300 110 600
+walk_to e_bero 900

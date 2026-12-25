@@ -36,10 +36,45 @@ except ImportError:  # pragma: no cover
     _zstd = None
 
 DEFAULT_REMAKE = os.environ.get("PAPERCUT_REMAKE_DIR", "")
+_RN = None
+
+
+def rn(s):
+    """s with each remake-name key in it made the name again (this PC's tools/port/remake_names.py cache, made by its
+    --dict from the player's own files: the tree keeps the remake's names as keys; without the cache keys stay keys)"""
+    global _RN
+    if "#h" not in s:
+        return s
+    if _RN is None:
+        _RN = {}
+        try:
+            import pickle
+            sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+            import remake_names
+            _RN = {remake_names.key(t): t for t in pickle.load(open(remake_names.CACHE, "rb"))}
+        except (Exception, SystemExit):  # (no cache, or no local paths)
+            pass
+    return re.sub(r"#h[0-9a-f]{16}", lambda k: _RN.get(k.group(0), k.group(0)), s)
+
+
+KEYC = re.compile(r"#c([0-9a-f]{8})([0-9a-f]{2})")
 
 
 def crc(s):
-    return zlib.crc32(s.encode("utf-8")) & 0xFFFFFFFF
+    """the settings files' own number for a name: its CRC-32. The files hold no names, so the parameters are written
+    here as "#c" keys (the name's CRC-32 and its length: remake_names.py --crc), alone or after plain text; the
+    CRC-32 of the joined text comes from the parts' (no name is needed)"""
+    c = at = 0
+    for m in KEYC.finditer(s):
+        c = zlib.crc32(s[at:m.start()].encode("utf-8"), c)
+        c = crc_after(c, int(m.group(2), 16)) ^ int(m.group(1), 16)
+        at = m.end()
+    return zlib.crc32(s[at:].encode("utf-8"), c) & 0xFFFFFFFF
+
+
+def crc_after(c, n):
+    """c, the CRC-32 of a text, as it counts in the CRC-32 of that text with n more bytes behind it"""
+    return zlib.crc32(bytes(n), c) ^ zlib.crc32(bytes(n))
 
 
 def unzst(path):
@@ -140,8 +175,8 @@ class Remake:
     def __init__(self, root):
         self.root = root
         st = os.path.join(root, "graphics", "settings")
-        self.rp = Settings(os.path.join(st, "render_params.data"))
-        self.sub = Settings(os.path.join(st, "sub_render_params.data"))
+        self.rp = Settings(os.path.join(st, rn("#hca8492089021e80c.data")))
+        self.sub = Settings(os.path.join(st, rn("#h2581580bec1a9bf5.data")))
         self.chara = Settings(os.path.join(st, "chara.data"))
         self.item = Settings(os.path.join(st, "item.data"))
         self.effect = Settings(os.path.join(st, "effect.data"))
@@ -159,8 +194,8 @@ class Remake:
             base.add(f.split(".")[0])
         cands = set(base)
         for n in base:
-            for suf in ("_noon", "_evening", "_night", "_moamoa", "_after", "_red", "_ED", "_KAG", "_KAG2", "_dark",
-                        "_quiz", "_afterSTG4"):
+            for suf in (rn("#h9cb7a873b4467a68"), rn("#h56d2110146b139f6"), rn("#h635f706ac1feca90"), "_moamoa", "_after", "_red", "_ED", "_" + rn("#h50cb5019d1815ca2"), "_" + rn("#h50cb5019d1815ca2") + "2", rn("#h908aebc80a2cc712"),
+                        rn("#h58961d79bf32610b"), "_afterSTG4"):
                 cands.add(n + suf)
         cands.add("fld_default")
         for n in cands:
@@ -175,7 +210,7 @@ class Remake:
             return []
         out = []
         for i in range(1, 13):
-            if crc("/C%d/globalLightColor" % i) in s or crc("/C%d/globalExposureBias" % i) in s:
+            if crc("/C%d/#c9520062410" % i) in s or crc("/C%d/#c8e7fbed912" % i) in s:  # (a sun colour, an exposure)
                 out.append("C%d" % i)
         return out
 
@@ -312,7 +347,7 @@ class Expected:
         self.base = SetView(rm.rp.get(sid_data))
         subs = rm.sub.get(sid + "_Sub")
         self.catv = SetView(subs, "/%s/" % cat) if cat and subs else None
-        if cat and (not subs or not self.catv.has("globalLightColor")):
+        if cat and (not subs or not self.catv.has("#c9520062410")):
             self.notes["category"] = "the set has no category %s" % cat
             self.catv = None
         self.v["set"] = sid
@@ -335,22 +370,22 @@ class Expected:
     def build(self):
         b, v = self.base, self.v
         # ---- room switches (1.2)
-        manual = b.on("/env/manualSunEnable", True)
-        dyn = b.on("/env/dynamicShadowEnable", True)
+        manual = b.on("#c14b47e2014", True)
+        dyn = b.on("#cd185da4018", True)
         v["sun.manual"] = manual
         v["shadow.dynamic_on"] = dyn
-        v["dark_frame.on"] = b.on("/env/darkFrameEnable", False)
+        v["dark_frame.on"] = b.on("#c920cf5b314", False)
         # ---- exposure (2.1, 7.1)
-        ev = self.c("globalExposureBias", b.num("/env/exposure/bias", 0.0))
+        ev = self.c("#c8e7fbed912", b.num("#c2caa701f12", 0.0))
         v["exposure.ev"] = ev
         v["exposure.mul"] = 2.0 ** ev
         # ---- the sun (2.1)
-        sun_rgb = self.c("globalLightColor", b.vec("/env/globalLightColor", [1, 1, 1]))
-        az = self.c("globalLightAzimuth", b.num("/env/azimuth", DEF_SUN_AZ))
-        alt = self.c("globalLightAltitude", b.num("/env/altitude", DEF_SUN_ALT))
+        sun_rgb = self.c("#c9520062410", b.vec("#c3708a74615", [1, 1, 1]))
+        az = self.c("#cf24a45ab12", b.num("#cdc24eacd0c", DEF_SUN_AZ))
+        alt = self.c("#cf521165013", b.num("#c51debc920d", DEF_SUN_ALT))
         if not manual:
             ph = self.rm.probe_header(self.probe_set())
-            mul = self.c("bakeSunIntensityMultiplier", b.vec("/env/bakeSunIntensityMultiplier", [1, 1, 1]))
+            mul = self.c("#c7ba937b11a", b.vec("#ca7c3cef71f", [1, 1, 1]))
             ent = None
             if ph:
                 for e in ph["entries"]:
@@ -372,191 +407,190 @@ class Expected:
         v["sun.toward"] = [-x for x in d]
         v["sun.on"] = any(x > 0 for x in sun_rgb)
         # ---- ambient and IBL (2.1)
-        v["ambient.rgb"] = self.c("globalLightAmbient", b.vec("/env/globalLightAmbient", [0, 0, 0]))
-        dt = self.c("globalLightDiffIblIntensity", b.vec("/env/globalLightDiffIblIntensity", sun_rgb))
-        de = self.c("diffIblExposure", b.num("/env/diffIblExposure", 1.0))
-        st = self.c("globalLightSpecAmbient", b.vec("/env/globalLightSpecAmbient", sun_rgb))
-        se = self.c("specIblExposure", b.num("/env/specIblExposure", 1.0))
-        mt = self.c("globalLightMetalIblIntensity", b.vec("/env/globalLightSpecAmbient_metal", sun_rgb))
-        me = self.c("metalIblExposure", b.num("/env/specIblExposure_metal", 1.0))
+        v["ambient.rgb"] = self.c("#cac21d42a12", b.vec("#c5a3bec5917", [0, 0, 0]))
+        dt = self.c("#c147e8eae1b", b.vec("#c8b1d00f220", sun_rgb))
+        de = self.c("#c33f88a000f", b.num("#c7c289a2314", 1.0))
+        st = self.c("#c103dbe9416", b.vec("#ca73ca83c1b", sun_rgb))
+        se = self.c("#c0116c2a70f", b.num("#c4ec6d28414", 1.0))
+        mt = self.c("#c1fed6e6b1c", b.vec("#c1f7f072821", sun_rgb))
+        me = self.c("#cc76c748a10", b.num("#c156c73b21a", 1.0))
         v["ibl.diffuse"] = [x * de for x in dt]
         v["ibl.specular"] = [x * se for x in st]
         v["ibl.metal"] = [x * me for x in mt]
-        v["ibl.rot_h"] = self.c("iblRotateH", b.num("/env/iblRotateH", 0.0))
-        v["ibl.rot_v"] = self.c("iblRotateV", b.num("/env/iblRotateV", 0.0))
-        v["ibl.rot_h_metal"] = self.c("iblRotateH_metal", b.num("/env/iblRotateH_metal", 0.0))
-        v["ibl.rot_v_metal"] = self.c("iblRotateV_metal", b.num("/env/iblRotateV_metal", 0.0))
+        v["ibl.rot_h"] = self.c("#ccafc5eae0a", b.num("#c0090a0930f", 0.0))
+        v["ibl.rot_v"] = self.c("#c30f363cd0a", b.num("#cfa9f9df00f", 0.0))
+        v["ibl.rot_h_metal"] = self.c("#cbee7a3e810", b.num("#c1ccf028a15", 0.0))
+        v["ibl.rot_v_metal"] = self.c("#c8906447b10", b.num("#c2b2ee51915", 0.0))
         # (Q12: the room's names at load, an empty diffuse derived from the spec name, an empty or unknown one falling
-        # back by index (Env0_Specular-CC, Env0_Diffuse-CC, nok_01_Specular-CC); a category's iblName_* then only when
+        # back by index (#h6feb34238067574c-CC, #h6c4c5fb5d3643861-CC, #h0599e9e5a8ff7fd9-CC); a category's iblName_* then only when
         # not empty: an empty one keeps the cube in force)
-        spec = b.text("/env/ibl", "")
-        diff = b.text("/env/ibl_diffuse", "") or spec.replace("Specular-CC", "Diffuse-CC")
-        metal = b.text("/env/ibl_metal", "") or spec
-        spec, diff, metal = spec or "Env0_Specular-CC", diff or "Env0_Diffuse-CC", metal or "nok_01_Specular-CC"
-        v["ibl.name_spec"] = self.c("iblName_spec", "") or spec
-        v["ibl.name_diff"] = self.c("iblName_diff", "") or diff
-        v["ibl.name_metal"] = self.c("iblName_metal", "") or metal
+        spec = b.text("#c740edc0508", "")
+        diff = b.text("#cc832772610", "") or spec.replace("Specular-CC", "Diffuse-CC")
+        metal = b.text("#ce5b5ac010e", "") or spec
+        spec, diff, metal = spec or rn("#h6feb34238067574c-CC"), diff or rn("#h6c4c5fb5d3643861-CC"), metal or rn("#h0599e9e5a8ff7fd9-CC")
+        v["ibl.name_spec"] = self.c("#cee0d00b50c", "") or spec
+        v["ibl.name_diff"] = self.c("#c6b7350200c", "") or diff
+        v["ibl.name_metal"] = self.c("#cba26ad760d", "") or metal
         # ---- probes' light (4.2, 4.3)
-        v["gi.indirect"] = self.c("indirectIntensity", b.num("/env/indirectIntensity", 1.0))
-        v["gi.saturation"] = self.c("indirectSaturation", b.num("/env/indirectSaturation", 0.0))
-        v["probe_shadow.intensity"] = self.c("probeShadowIntensity", b.num("/env/probeShadowIntensity", 1.0))
-        v["probe_shadow.as_bright"] = self.c("probeShadowIntensityAsBright",
-                                             b.on("/env/probeShadowIntensityAsBright", False))
-        v["probe_shadow.enhance_low"] = self.c("probeShadow_EnhanceLow", b.num("/env/probeShadow_EnhanceLow", 0.0))
-        v["probe_shadow.enhance_high"] = self.c("probeShadow_EnhanceHigh",
-                                                b.num("/env/probeShadow_EnhanceHigh", 0.0))
+        v["gi.indirect"] = self.c("#cf931203811", b.num("#c5a2f08ed16", 1.0))
+        v["gi.saturation"] = self.c("#c1c3964e612", b.num("#cea235c9517", 0.0))
+        v["probe_shadow.intensity"] = self.c("#cbbba056a14", b.num("#c97aa61db19", 1.0))
+        v["probe_shadow.as_bright"] = self.c("#ca2b864001c",
+                                             b.on("#cc0fa1a5121", False))
+        v["probe_shadow.enhance_low"] = self.c("#c1805080d16", b.num("#caf041ea51b", 0.0))
+        v["probe_shadow.enhance_high"] = self.c("#c2eef86e617",
+                                                b.num("#cf655ac2a1c", 0.0))
         # ---- high luminance (2.4)
-        v["hl.intensity"] = self.c("highLuminance_Intensity", b.num("/env/highLuminance_Intensity", 0.0))
-        v["hl.level"] = self.c("highLuminance_BufferLevel", b.num("/env/highLuminance_BufferLevel", 128.0))
-        v["ao.mix_albedo"] = self.c("aoMixAlbedo", b.num("/env/aoMixAlbedo", 0.5))
+        v["hl.intensity"] = self.c("#cd53fa58a17", b.num("#c0d858f461c", 0.0))
+        v["hl.level"] = self.c("#ca9d2925419", b.num("#c15261b7a1e", 128.0))
+        v["ao.mix_albedo"] = self.c("#c7ea6c1c90b", b.num("#c2604e12610", 0.5))
         # ---- the screen-space occlusion (12.7; the room's own /ssao/ block)
-        v["ssao.on"] = b.on("/ssao/visible", True)
-        v["ssao.radius"] = b.num("/ssao/radius", 2.0)
-        v["ssao.bias"] = b.num("/ssao/bias", 0.5)
-        v["ssao.power"] = b.num("/ssao/power_exponent", 5.0)
-        v["ssao.only_chara"] = b.on("/ssao/applyOnlyChara", False)
+        v["ssao.on"] = b.on("#cd51bd9520d", True)
+        v["ssao.radius"] = b.num("#c9a5629f30c", 2.0)
+        v["ssao.bias"] = b.num("#c421cae040a", 0.5)
+        v["ssao.power"] = b.num("#c8db0ccf514", 5.0)
+        v["ssao.only_chara"] = b.on("#cfa82757c14", False)
         # ---- tone curve (7.2)
-        for key, nm, dv in (("max_brightness", "maxBrightness", 1.0), ("contrast", "contrast", 1.0),
-                            ("linear_start", "linearSectionStart", 0.22), ("linear_length", "linearSectionLength", 0.4),
-                            ("black_tightness", "blackTightness", 1.33), ("black_pedestal", "blackPedestal", 0.0),
-                            ("exponent", "exponent", 1.0)):
-            v["tone." + key] = self.c("tonemap/" + nm, b.num("/tonemap/triple/" + nm, dv))
-        # ---- bloom (7.4): the room block, a category's bloomParams over it
+        for key, nm, dv in (("max_brightness", "#cc41cd2360d", 1.0), ("contrast", "#ca34d3a0808", 1.0),
+                            ("linear_start", "#cc8bd711c12", 0.22), ("linear_length", "#c682c986813", 0.4),
+                            ("black_tightness", "#c6582efce0e", 1.33), ("black_pedestal", "#c65b07c720d", 0.0),
+                            ("exponent", "#c0b1d785008", 1.0)):
+            v["tone." + key] = self.c("#c575d207e08" + nm, b.num("#c4135640710" + nm, dv))
+        # ---- bloom (7.4): the room block, a category's own four over it
         # (F13: one hidden flag; visible=0 at load skips the other /bloom/ keys, which keep 1, 1, 1; each category
-        # apply copies its bloomParams in and sets hidden = w <= 0)
-        bon = b.on("/bloom/visible", True)
-        bp = ([b.num("/bloom/threshold", 1.0), b.num("/bloom/power", 1.0), b.num("/bloom/blendfactor", 1.0), 1.0]
+        # apply copies its own in and sets hidden = w <= 0)
+        bon = b.on("#c80dae7580e", True)
+        bp = ([b.num("#c62defc2c10", 1.0), b.num("#c2931d9f80c", 1.0), b.num("#c29e891ab12", 1.0), 1.0]
               if bon else [1.0, 1.0, 1.0, 0.0])
-        bp = self.c("bloomParams", bp)
+        bp = self.c("#cf13401ca0b", bp)
         v["bloom.on"] = bp[3] > 0.0
         v["bloom.threshold"] = bp[0]
         v["bloom.power"] = bp[1]
         v["bloom.blend"] = bp[2]
-        v["bloom.mesh_mask"] = self.c("enableCustomBloom", b.on("/bloom/meshBloomMask", False) and bon)  # (F16)
-        v["bloom.custom_threshold"] = self.c("customBloom_Threshold", b.num("/bloom/custom_threshold", 1.0) if bon else 1.0)
-        v["bloom.custom_power"] = self.c("customBloom_Power", b.num("/bloom/custom_power", 1.0) if bon else 1.0)
-        # (the chain's first size blurred: 0 at 1/2 with expensiveOption, else 1 at 1/4; Q14)
-        v["bloom.first"] = 0 if b.on("/bloom/expensiveOption", False) else 1
-        v["bloom.smooth"] = b.on("/bloom/enableSmoothFilter", False)
-        v["bloom.fast"] = b.on("/bloom/enableFastMode", False)
+        v["bloom.mesh_mask"] = self.c("#c53ed48e311", b.on("#c9aa92dc114", False) and bon)  # (F16)
+        v["bloom.custom_threshold"] = self.c("#cca82f92915", b.num("#cf4d4720b17", 1.0) if bon else 1.0)
+        v["bloom.custom_power"] = self.c("#c430d8b3211", b.num("#ca69787ee13", 1.0) if bon else 1.0)
+        # (the chain's first size blurred: 0 at 1/2 with the set's dearer option, else 1 at 1/4; Q14)
+        v["bloom.first"] = 0 if b.on("#c5415cdfd16", False) else 1
+        v["bloom.smooth"] = b.on("#c2397f59119", False)
+        v["bloom.fast"] = b.on("#c73a3c37a15", False)
         # ---- vignette (7.3)
-        v["vignette.on"] = b.on("/vignette/visible", False)
-        v["vignette.type"] = int(b.num("/vignette/type", 1))
-        v["vignette.radius"] = b.num("/vignette/radius", 1.4)
-        v["vignette.softness"] = b.num("/vignette/softness", 0.8)
-        v["vignette.falloff"] = b.num("/vignette/falloff", 0.35)
-        v["vignette.ellipse"] = b.on("/vignette/ellipse", True)
+        v["vignette.on"] = b.on("#c54a6175911", False)
+        v["vignette.type"] = int(b.num("#cc39bf6e10e", 1))
+        v["vignette.radius"] = b.num("#c998eef2710", 1.4)
+        v["vignette.softness"] = b.num("#cb0294ae912", 0.8)
+        v["vignette.falloff"] = b.num("#c617bd3f811", 0.35)
+        v["vignette.ellipse"] = b.on("#c6215796a11", True)
         # ---- fog (8.1, 8.2): the room's two enables stay the room's
-        fvis = b.on("/expfog/visible", True) and self.c("expFog_visible", True)
-        dist_on = b.on("/expfog/distFogEnable", False)
-        h_on = b.on("/expfog/heightEnable", False)
+        fvis = b.on("#ca058998b0f", True) and self.c("#c50b100ef0e", True)
+        dist_on = b.on("#c4baacaff15", False)
+        h_on = b.on("#cc38f41e814", False)
         v["fog.on"] = fvis and (dist_on or h_on)
         v["fog.dist_on"] = dist_on
         v["fog.height_on"] = h_on
-        v["fog.start"] = self.c("expFog_distFogStart", b.num("/expfog/distFogStart", 0.0))
-        v["fog.end"] = self.c("expFog_distFogEnd", b.num("/expfog/distFogEnd", 100.0))
-        v["fog.exp"] = self.c("expFog_distFogExp1", b.num("/expfog/distFogExp", 2.0))
-        v["fog.height_start"] = self.c("expFog_heightFogStart", b.num("/expfog/heightFogStart", 0.0))
-        v["fog.height_end"] = self.c("expFog_heightFogEnd", b.num("/expfog/heightFogEnd", 0.0))
-        v["fog.height_exp"] = self.c("expFog_heightFogExp1", b.num("/expfog/heightFogExp", 2.0))
-        v["fog.height_type"] = int(b.num("/expfog/heightFogStartType", 0))
-        v["fog.height_farzclip"] = b.num("/expfog/heightFogFarZClip", -500.0)
-        col = self.c("expFog_color", b.vec("/expfog/color", [1, 1, 1]))
-        inten = self.c("expFog_intensity", b.num("/expfog/intensity", 1.0))
+        v["fog.start"] = self.c("#c36abe28913", b.num("#c28de97b814", 0.0))
+        v["fog.end"] = self.c("#c72af382611", b.num("#c442430a512", 100.0))
+        v["fog.exp"] = self.c("#c67a6cde512", b.num("#c4266510f12", 2.0))
+        v["fog.height_start"] = self.c("#c8ab2426715", b.num("#c6c80de1316", 0.0))
+        v["fog.height_end"] = self.c("#c3b56326a13", b.num("#c2523475b14", 0.0))
+        v["fog.height_exp"] = self.c("#c1885395414", b.num("#c236126f114", 2.0))
+        v["fog.height_type"] = int(b.num("#c96d0ad641a", 0))
+        v["fog.height_farzclip"] = b.num("#cae6764be19", -500.0)
+        col = self.c("#cce72547e0c", b.vec("#ca70ec5310d", [1, 1, 1]))
+        inten = self.c("#cf5fcf1e710", b.num("#c7dbe844d11", 1.0))
         v["fog.rgb"] = [x * inten for x in col]
-        v["fog.additive"] = b.num("/expfog/blend", 0.0) == 0.0
+        v["fog.additive"] = b.num("#c6ac5fcf00d", 0.0) == 0.0
         # ---- depth of field (7.6), sharpen (7.7): the room's own
-        v["dof.on"] = b.on("/dof/visible", False) and b.num("/dof/blurSize", 0.0) > 0.0
-        v["dof.near_start"] = b.num("/dof/nearStart", 0.0)
-        v["dof.near_end"] = b.num("/dof/nearEnd", 0.0)
-        v["dof.far_start"] = b.num("/dof/farStart", 0.0)
-        v["dof.far_end"] = b.num("/dof/farEnd", 0.0)
-        v["dof.blur"] = b.num("/dof/blurSize", 0.0)
-        v["dof.only_far"] = b.on("/dof/onlyFarOptimization", False)
-        v["sharpen.limit"] = b.num("/sharpen/round_color_limit", 1.0)
+        v["dof.on"] = b.on("#c396287520c", False) and b.num("#c82202e4c0d", 0.0) > 0.0
+        v["dof.near_start"] = b.num("#c27eb609a0e", 0.0)
+        v["dof.near_end"] = b.num("#cff9a838d0c", 0.0)
+        v["dof.far_start"] = b.num("#c17861bbf0d", 0.0)
+        v["dof.far_end"] = b.num("#c767db6250b", 0.0)
+        v["dof.blur"] = b.num("#c82202e4c0d", 0.0)
+        v["dof.only_far"] = b.on("#cc68b6bbf18", False)
+        v["sharpen.limit"] = b.num("#c704a57f01a", 1.0)
         # ---- shadows (5.1 - 5.3)
-        sun_shadow = self.c("sunShadowEnable", b.on("/env/sunShadowEnable", True))
-        v["shadow.sun_on"] = sun_shadow  # (the notes, F12: env/dynamicShadowEnable is the lamps' shadows only)
-        v["shadow.darkness"] = self.c("sunShadowDarkness", b.num("/receiveShadow/sunShadowDarkness", 40.0))
-        v["shadow.to_occlusion"] = b.num("/receiveShadow/sunShadowToOcclusion", 0.0)
-        v["shadow.point_darkness"] = b.num("/receiveShadow/pointLightShadowDarkness", 100.0)
-        nofs = b.on("/receiveShadow/normalOffset", True)
+        sun_shadow = self.c("#ca1b9c8860f", b.on("#cee69d8a514", True))
+        v["shadow.sun_on"] = sun_shadow  # (the notes, F12: the other switch is the lamps' shadows only)
+        v["shadow.darkness"] = self.c("#c6c18660211", b.num("#c9a5c1f9220", 40.0))
+        v["shadow.to_occlusion"] = b.num("#cd404602f23", 0.0)
+        v["shadow.point_darkness"] = b.num("#cdac05e6827", 100.0)
+        nofs = b.on("#cc6756e631b", True)
         v["shadow.normal_offset"] = 0.2 if nofs else 0.0
-        v["shadow.paper_offset_scale"] = -0.5 if b.on("/receiveShadow/reversePeraCharaNormalOffset", False) else 1.0
-        v["shadow.on_base"] = b.on("/receiveShadow/receiveSunDynamicOnBase", True)
-        v["shadow.mul_bake_ratio"] = self.c("dynamicShadowMulBakeShadowRatio",
-                                            b.num("/env/dynamicShadowMulBakeShadowRatio", 0.0))
-        v["shadow.correct_scale"] = self.c("shadowCorrect_BrightScale", b.num("/env/shadowCorrect_BrightScale", 1.0))
-        v["shadow.correct_begin"] = self.c("shadowCorrect_BrightBegin", b.num("/env/shadowCorrect_BrightBegin", 0.0))
-        v["shadow.diff_ibl_k"] = b.num("/env/dynamicShadowForDiffIbl", 0.0)
-        v["shadow.diff_ibl_exp"] = b.num("/env/dynamicShadowForDiffIblExponent", 1.0)
+        v["shadow.paper_offset_scale"] = -0.5 if b.on("#c15a49dad2b", False) else 1.0
+        v["shadow.on_base"] = b.on("#c1fc50ce326", True)
+        v["shadow.mul_bake_ratio"] = self.c("#c8461fbf51f",
+                                            b.num("#cc071cbd424", 0.0))
+        v["shadow.correct_scale"] = self.c("#c319d22ae19", b.num("#c8d69ab801e", 1.0))
+        v["shadow.correct_begin"] = self.c("#ca75e923f19", b.num("#c1baa1b111e", 0.0))
+        v["shadow.diff_ibl_k"] = b.num("#c4adffd001c", 0.0)
+        v["shadow.diff_ibl_exp"] = b.num("#c06e9af0d24", 1.0)
         v["shadow.depth_bias"] = 0.001
         # the casting light (5.1): the event shadow light, else the cascades' own direction, else the sun in use
-        if b.on("/event/shadowLightEnable", False):
-            sd = sun_dir(b.num("/event/shadowLightAzimuth", 225.0), b.num("/event/shadowLightAltitude", 45.0))
-        elif b.on("/depthShadow/enableCustomLightDir", False):
-            sd = sun_dir(b.num("/depthShadow/azimuth", 170.0), b.num("/depthShadow/altitude", 40.0))
+        if b.on("#ca460313b18", False):
+            sd = sun_dir(b.num("#c64f10b1419", 225.0), b.num("#cae6903031a", 45.0))
+        elif b.on("#ccdcf68ea21", False):
+            sd = sun_dir(b.num("#c423932c314", 170.0), b.num("#cb6f88c4d15", 40.0))
         else:
             sd = d
         v["shadow.toward"] = [-x for x in sd]
         # ---- paper shadow (5.4, 1.5)
-        # (room keys under /pera_shadow/, the PeraObjShadow constructor's defaults; a category's peraShadow_* keys
-        # over channel 1, the fade ones renamed: darknessFadeMin/Max, blurFadeMin/Max, shadowDarkness; channel 2
-        # has no category form)
-        PS = "/pera_shadow/"
-        own = self.c("peraShadow_usePeraShadowLightDir", b.on(PS + "usePeraShadowLightDir", False))
+        # (the room's own block, with the remake's defaults; a category's keys over channel 1; channel 2 has no
+        # category form)
+        PS = "#c0a0465b90d"
+        own = self.c("#cc9b623b520", b.on(PS + "#cccfa7a0e15", False))
         v["paper.own_dir"] = own
-        v["paper.az"] = self.c("peraShadow_azimuth", b.num(PS + "azimuth", 125.0))
-        v["paper.alt"] = self.c("peraShadow_altitude", b.num(PS + "altitude", 70.0))
-        v["paper.offset_dir"] = self.c("peraShadow_useOffsetLightDir", b.on(PS + "useOffsetLightDir", True))
-        v["paper.threshold"] = self.c("peraShadow_thresholdAngleDeg", b.num(PS + "thresholdAngleDeg", 60.0))
-        v["paper.dark_fade_on"] = self.c("peraShadow_enableDarknessFade", b.on(PS + "enableDarknessFade", True))
-        v["paper.dark_fade"] = [self.c("peraShadow_darknessFadeMin", b.num(PS + "darknessMinRate", 0.0)),
-                                self.c("peraShadow_darknessFadeMax", b.num(PS + "darknessMaxRate", 8.0))]
-        v["paper.blur_fade_on"] = self.c("peraShadow_enableBlurFade", b.on(PS + "enableBlurFade", True))
-        v["paper.blur_fade"] = [self.c("peraShadow_blurFadeMin", b.num(PS + "blurMinRate", 0.2)),
-                                self.c("peraShadow_blurFadeMax", b.num(PS + "blurMaxRate", 2.0))]
-        v["paper.blur_taps"] = float(int(self.c("peraShadow_blurSamplingCount", b.num(PS + "blurSamplingCount", 8.0))))
-        v["paper.blur_intensity"] = self.c("peraShadow_blurIntensity", b.num(PS + "blurIntensity", 10.0))
-        v["paper.blur_bias"] = self.c("peraShadow_blurBias", b.num(PS + "blurBias", 20.0))
-        v["paper2.own_dark"] = b.on(PS + "usePeraShadowDarkness2", False)
-        v["paper2.darkness"] = b.num(PS + "peraShadowDarkness2", 100.0)
-        v["paper2.dark_fade_on"] = b.on(PS + "enableDarknessFade2", True)
-        v["paper2.dark_fade"] = [b.num(PS + "darknessMinRate2", 0.0), b.num(PS + "darknessMaxRate2", 8.0)]
-        v["paper2.blur_fade_on"] = b.on(PS + "enableBlurFade2", True)
-        v["paper2.blur_fade"] = [b.num(PS + "blurMinRate2", 0.2), b.num(PS + "blurMaxRate2", 2.0)]
-        if self.c("peraShadow_usePeraShadowDarkness", b.on(PS + "usePeraShadowDarkness", False)):
-            pd = self.c("peraShadow_shadowDarkness", b.num(PS + "peraShadowDarkness", 100.0))
+        v["paper.az"] = self.c("#c6e6576e212", b.num(PS + "#c1d7a734907", 125.0))
+        v["paper.alt"] = self.c("#cfabdc05713", b.num(PS + "#cbbcaa53208", 70.0))
+        v["paper.offset_dir"] = self.c("#c7b969b391c", b.on(PS + "#c18a2c66111", True))
+        v["paper.threshold"] = self.c("#cb63398ad1c", b.num(PS + "#cd507c5f511", 60.0))
+        v["paper.dark_fade_on"] = self.c("#c91e09d461d", b.on(PS + "#cf43370dd12", True))
+        v["paper.dark_fade"] = [self.c("#c581561961a", b.num(PS + "#c21099b840f", 0.0)),
+                                self.c("#c64185ecf1a", b.num(PS + "#c22fa7bcb0f", 8.0))]
+        v["paper.blur_fade_on"] = self.c("#cf19b29be19", b.on(PS + "#c7fc030b80e", True))
+        v["paper.blur_fade"] = [self.c("#c861cd04916", b.num(PS + "#c8e1aa6800b", 0.2)),
+                                self.c("#cba11ef1016", b.num(PS + "#c8de946cf0b", 2.0))]
+        v["paper.blur_taps"] = float(int(self.c("#cfeb45ed21c", b.num(PS + "#c9d80038a11", 8.0))))
+        v["paper.blur_intensity"] = self.c("#c59f6720818", b.num(PS + "#cbc008d950d", 10.0))
+        v["paper.blur_bias"] = self.c("#ce1810eff13", b.num(PS + "#ca0f66b9a08", 20.0))
+        v["paper2.own_dark"] = b.on(PS + "#c1c9a418516", False)
+        v["paper2.darkness"] = b.num(PS + "#cbfcd9bbf13", 100.0)
+        v["paper2.dark_fade_on"] = b.on(PS + "#ce243231413", True)
+        v["paper2.dark_fade"] = [b.num(PS + "#cf021f0af10", 0.0), b.num(PS + "#c16415f4e10", 8.0)]
+        v["paper2.blur_fade_on"] = b.on(PS + "#cdf1045830f", True)
+        v["paper2.blur_fade"] = [b.num(PS + "#cf7e3278b0c", 0.2), b.num(PS + "#c1183886a0c", 2.0)]
+        if self.c("#cfc06cefe20", b.on(PS + "#cf94a974515", False)):
+            pd = self.c("#c0a2f29c819", b.num(PS + "#c1290d92712", 100.0))
         else:
             pd = v["shadow.darkness"]
         v["paper.darkness"] = pd
         # (5.4: every frame, every visible model with a casting paper-shadow component; no set switch turns it off)
-        v["paper.on"] = b.on("/pera_shadow/visible", True)
+        v["paper.on"] = b.on(PS + "#c7ab0e85907", True)
         # (F18: the paper cards are kept out of the sun's cascades while the room shows paper shadows)
         v["shadow.cards_in_sun"] = not v["paper.on"]  # (the notes, F12: 0 only in gor_10, tou_20, one more)
         # ---- clear colour (2.1): sRGB to linear, over the exposure
-        cc = b.vec("/env/clearColor", [0, 0, 0])
+        cc = b.vec("#c3bf48e3c0f", [0, 0, 0])
         v["clear.linear"] = [srgb_to_linear(x) / v["exposure.mul"] for x in cc]
-        # ---- reflections (12.7, 1.5, 1.3): the room block, then the category's ssr_* keys over it
-        v["ssr.on"] = b.on("/ssr/isActiveSSR", False) and not self.c("ssr_onlyIBL", b.on("/ssr/new/onlyIBL", False))
-        v["ssr.normal_y"] = self.c("ssr_normalYThreshold", b.num("/ssr/normalYThreshold", 1.0))
-        dcr = self.c("ssr_directColorRatio", b.num("/ssr/new/directColorRatio", 0.0))
+        # ---- reflections (12.7, 1.5, 1.3): the room block, then the category's own keys over it
+        v["ssr.on"] = b.on("#cd299cc7710", False) and not self.c("#c84f100b30b", b.on("#c022fe1fc10", False))
+        v["ssr.normal_y"] = self.c("#c9a1e9f6c14", b.num("#c6ba6a5ef15", 1.0))
+        dcr = self.c("#c955d3f5514", b.num("#ce81959a119", 0.0))
         v["ssr.direct"] = dcr if dcr > 0 else -1.0
-        v["ssr.color_range"] = self.c("ssr_colorRange", b.num("/ssr/colorRange", 1.0))
-        v["ssr.ci_begin"] = self.c("ssr_colorIntensity_begin", b.num("/ssr/new/colorIntensity_begin", 1.0))
-        v["ssr.ci_end"] = self.c("ssr_colorIntensity_end", b.num("/ssr/new/colorIntensity_end", 1.0))
-        v["ssr.ci_distance"] = self.c("ssr_colorIntensity_distance", b.num("/ssr/new/colorIntensity_distance", 1.0))
-        v["ssr.model_ci_begin"] = b.num("/ssr/new/model_ref/colorIntensity_begin", 0.5)
-        v["ssr.model_ci_end"] = b.num("/ssr/new/model_ref/colorIntensity_end", 0.25)
-        v["ssr.model_ci_distance"] = b.num("/ssr/new/model_ref/colorIntensity_distance", 10.0)
-        v["caustics.on"] = b.on("/caustics/applyCaustics", False)
+        v["ssr.color_range"] = self.c("#cf2829ffe0e", b.num("#cd6854a2e0f", 1.0))
+        v["ssr.ci_begin"] = self.c("#c6ab77f5818", b.num("#c9548ceba1d", 1.0))
+        v["ssr.ci_end"] = self.c("#c283f9af616", b.num("#cfc3e07661b", 1.0))
+        v["ssr.ci_distance"] = self.c("#c0896cee41b", b.num("#c722cbaa120", 1.0))
+        v["ssr.model_ci_begin"] = b.num("#c1384ff2f27", 0.5)
+        v["ssr.model_ci_end"] = b.num("#cc5fcb9b525", 0.25)
+        v["ssr.model_ci_distance"] = b.num("#cdd7b49152a", 10.0)
+        v["caustics.on"] = b.on("#c271b671417", False)
         # ---- characters (6.1)
         self.build_chara()
         # ---- effect.data (11.2)
         es = self.rm.effect.get(self.room)
         ev_ = SetView(es, "/0/")
-        v["fxdata.ratio"] = ev_.num("nonMetalBeautyLightingRatio", 100.0) if es else 100.0
-        v["fxdata.exposure"] = ev_.num("nonMetalExposureOnUnlit", 0.0) if es else 0.0
+        v["fxdata.ratio"] = ev_.num("#c1a8218801b", 100.0) if es else 100.0
+        v["fxdata.exposure"] = ev_.num("#c30b5d97817", 0.0) if es else 0.0
         # ---- probes (4.1, 4.4)
         ps = self.probe_set()
         ph = self.rm.probe_header(ps)
@@ -571,7 +605,7 @@ class Expected:
 
     def probe_set(self):
         """the probe set (4.4): the place's when the category names one, else the render set id's"""
-        place = self.catv.text("place", "") if self.catv is not None else ""
+        place = self.catv.text("#c741d53cd05", "") if self.catv is not None else ""
         if place and self.rm.probe_header(place):
             return place
         # (Q2: the riddle-tower passages' scripts load <room>_after probes alone from STG8_06 (390) on)
@@ -581,7 +615,7 @@ class Expected:
 
     def build_chara(self):
         v = self.v
-        # (the notes, P1: a set reached by script, rsh_04_noon, switches the chara set of its own name where one
+        # (the notes, P1: a set reached by script, #hfc61347ed7909122, switches the chara set of its own name where one
         # exists, else the map's stays)
         name = "P_" + self.set
         cs = self.rm.chara.get(name)
@@ -593,25 +627,25 @@ class Expected:
             cs = self.rm.chara.get(name)
         cv = SetView(cs, "/")
         v["chara.set"] = name if cs is not None else ""
-        use = cv.on("peraCharaUseSubSetting", False)
+        use = cv.on("#c283691ee16", False)
         v["chara.use_sub"] = use
-        vals = {"indirect": cv.num("peraCharaIndirectIntensity", 0.85),
-                "probe_shadow": cv.num("peraCharaProbeShadowIntensity", 1.0),
-                "emission": cv.num("peraCharaEmission", 0.15), "shading": cv.num("peraCharaShadingType", 0.5),
-                "ratio": cv.num("peraCharaLightingRatio", 100.0), "direct": cv.num("peraCharaDirectIntensity", 1.0)}
+        vals = {"indirect": cv.num("#c1c926b031a", 0.85),
+                "probe_shadow": cv.num("#ccfd66b621d", 1.0),
+                "emission": cv.num("#c3bdae5df11", 0.15), "shading": cv.num("#c69ddd76314", 0.5),
+                "ratio": cv.num("#c87bbc61c16", 100.0), "direct": cv.num("#cc5ea27dd18", 1.0)}
         if use and self.catv is not None:
-            # (the notes, P2: a C category's own pera keys, else the entry constants it was snapshotted with; only
+            # (the notes, P2: a C category's own paper keys, else the entry constants it was snapshotted with; only
             # "default" holds the chara set's)
             entry = {"indirect": 1.0, "probe_shadow": 1.0, "emission": 0.0, "shading": 1.0, "ratio": 100.0,
                      "direct": 1.0}
-            for k, key in (("indirect", "peraIndirectScale"), ("probe_shadow", "peraCharaProbeShadowIntensity"),
-                           ("emission", "peraEmission"), ("shading", "peraIsHalfLambert"),
-                           ("ratio", "peraLightingRatio"), ("direct", "peraCharaDirectScale")):
+            for k, key in (("indirect", "#ce0d925d611"), ("probe_shadow", "#ccfd66b621d"),
+                           ("emission", "#cabce5c680c"), ("shading", "#c7209060e11"),
+                           ("ratio", "#c2f4892be11"), ("direct", "#c93171c4714")):
                 vals[k] = self.c(key, entry[k])
         for k, x in vals.items():
             v["chara." + k] = x
-        v["chara.add_on"] = cv.on("peraCharaEnableAddColorParam", False)
-        v["chara.add"] = cv.vec("peraCharaAddColorParam", [0, 0, 0])
+        v["chara.add_on"] = cv.on("#cab1f26ce1c", False)
+        v["chara.add"] = cv.vec("#cbbe4b70816", [0, 0, 0])
 
 
 # ------------------------------------------------------------------------- the rest each room's script gives ---
@@ -625,16 +659,16 @@ REST = {
 
 
 def rest_of(room, dump_set, story=405):
-    # (a2 follow-up, story 405) the fortress's load_draw_pram: aji_NN_red from STG7_25 (376) through STG8_END (402),
+    # (a2 follow-up, story 405) the fortress's #hfa658ad3488aef89: aji_NN_red from STG7_25 (376) through STG8_END (402),
     # plain before and after; aji_04 then plays map anim C1 (evt_emergency); its quiz set only during the quiz
     if room == "aji_17" and story == 375:
-        return ("aji_17_dark", "C1", "Q6: load_draw_pram, aji_17 at 375: its dark set, then C1")
+        return (rn("#h8e6a5ad64534622f"), "C1", rn("Q6: #hfa658ad3488aef89, aji_17 at 375: its dark set, then C1"))
     if room.startswith("aji_"):
         red = 376 <= story <= 402
         st = room + "_red" if red and dump_set == room + "_red" else room
         # (aji_04's "C1" is a map animation, not a sub render category: the render category stays the set's own)
-        return (st, "", "Q5/Q6: load_draw_pram" + (" (_red)" if red else ""))
-    # gon_11 from STG1_16 (55): ChangeSubRenderParams("C1", 0), the set stays gon_11
+        return (st, "", rn("Q5/Q6: #hfa658ad3488aef89") + (" (_red)" if red else ""))
+    # gon_11 from STG1_16 (55): #h1ef3e49c5deb87e3("C1", 0), the set stays gon_11
     if room == "gon_11":
         return ("gon_11", "C1" if story >= 55 else "", "Q5: C1 from STG1_16")
     if room in REST:
@@ -646,8 +680,9 @@ def rest_of(room, dump_set, story=405):
 
 # ------------------------------------------------------------------------------------------------- comparing ---
 def close(kind, e, a):
-    if kind in ("s",):
-        return str(e) == str(a)
+    if kind in ("s",):  # (a name this PC's cache doesn't answer is still a key in e: a's names as keys then)
+        return str(e) == str(a) or ("#h" in str(e) and
+                                    str(e) == re.sub(r"[A-Za-z0-9_]+", lambda m: name_key(m.group(0)), str(a)))
     if kind == "b":
         return bool(e) == bool(a)
     if kind == "i":
@@ -734,7 +769,7 @@ def compare_one(rm, dump):
     # (a set a script reached: whether its call also switched the chara set is known for the rsh rooms only)
     if sname != room and exp.v.get("chara.set") == "P_" + sname and not room.startswith("rsh_"):
         rows = [(r[0], "question", r[2], r[3], r[4], "6.1: did the script that reached this set switch the chara set "
-                 "too (ChangeRenderParamsAndTryOther) or not?") if r[0].startswith("chara.") and r[1] == "MISMATCH"
+                 "too (" + rn("#hb8c20bb97cc1b79d") + ") or not?") if r[0].startswith("chara.") and r[1] == "MISMATCH"
                 else r for r in rows]
     # (a story-state probe set, las_NN_after, with no render set of that name: which call loads it, and whether the
     # render set then falls to fld_default, is not in the notes)
@@ -747,7 +782,7 @@ def compare_one(rm, dump):
     if room == "aji_04" and "map.clip" in act:
         want = "C2" if _STORY[0] == 376 else "C1"
         rows.append(("map.clip", "ok" if act["map.clip"] == want else "MISMATCH", want, act["map.clip"], "Q15",
-                     "gmap::ChangeAnime by evt_emergency"))
+                     "the map animation the emergency event plays"))
     # lists (lamps, effects, decals, camera): their own comparers
     for key, fn in LIST_COMPARERS.items():
         if key in dump:
@@ -758,7 +793,7 @@ def compare_one(rm, dump):
 # ---- the road camera (camera notes 3): map/field/<room>.cam(.zst), an object file whose .data holds a header (field of
 # view, near, far as its first three floats) and the curve records, each starting with its CamCrv_ name. In a record,
 # distance, elevation and look-at turn are each a float followed by its animation hook (enable, curve index); the
-# offsets below are this tool's own census (the placeholder CamCrv_Rserve's 60 / 16 / -6 in every room that has only it)
+# offsets below are this tool's own census (the placeholder #h24572aed81e79813's 60 / 16 / -6 in every room that has only it)
 CAM_DIST, CAM_ELEV, CAM_TURN = 0x6C, 0x78, 0x84
 
 
@@ -813,7 +848,7 @@ def cmp_camera(rm, room, sname, cat, cam):
         rows.append(("camera.curve", "MISMATCH" if curve else "unused", sorted(c["curves"]), curve, "camera 5.1",
                      "the curve followed is not in the room's file"))
         return rows
-    # (a placeholder-only room follows Mario on CamCrv_Rserve like any road: 9.3, 11-29j, over camera 5.6)
+    # (a placeholder-only room follows Mario on #h24572aed81e79813 like any road: 9.3, 11-29j, over camera 5.6)
     for key in ("distance", "elevation", "turn"):
         if rec[key + "_animated"]:
             rows.append(("camera." + key, "n/a", rec[key], cam.get(key), "camera 3",
@@ -927,7 +962,7 @@ def cmp_emitters(rm, room, sname, cat, ems):
     return rows
 
 
-# ---- the light decals (12.2, 12.6): each decal shape is <bone>__<material>; the bone's user data DecalParams (15
+# ---- the light decals (12.2, 12.6): each decal shape is <bone>__<material>; the bone's user data #h0e31ec3668d93a34 (15
 # floats: 9 intensity, 10 shadow reception, 11 kind). Read from the map model by its strings: a user-data entry is
 # (name string, data, count u32, type u32: 1 float), a bone record (name string, its user-data array, ...), each
 # string a u16 length and its characters
@@ -949,7 +984,7 @@ def decal_params(rm, mapname):
             n = struct.unpack_from("<H", d, o)[0]
             return d[o + 2:o + 2 + n].decode("ascii", "replace")
 
-        so = d.find(bytes([11, 0]) + b"DecalParams")
+        so = d.find(bytes([11, 0]) + rn("#h0e31ec3668d93a34").encode())
         j = 0
         ptr = struct.pack("<Q", so) if so >= 0 else None
         while ptr is not None:
@@ -994,14 +1029,14 @@ def cmp_decals(rm, room, sname, cat, decals):
             if close("f", vals[i], dc.get(k, float("nan"))):
                 n_ok += 1
             else:
-                rows.append((tag + "." + k, "MISMATCH", vals[i], dc.get(k), "12.2 / 12.6", "DecalParams %d" % i))
+                rows.append((tag + "." + k, "MISMATCH", vals[i], dc.get(k), "12.2 / 12.6", rn("#h0e31ec3668d93a34") + " %d" % i))
     rows.append(("decals (%d)" % len(decals), "ok", n_ok, n_ok, "12.2", "light decal fields that match"))
     return rows
 
 
 # ---- the lamps (3.1 - 3.3): map/field/<model>.light.bfres(.zst), its light animations (FLIT records: the magic,
 # then the name string at +8, the user-data array at +0x20, the type string, point or spot, at +0x30). A lamp takes
-# its settings from the light animation of its key's name with a LightParams float array; the first in the file
+# its settings from the light animation of its key's name with a #h3fed5adacd82b8bd float array; the first in the file
 # stands in for scene 0's [the file's first scene holds every lamp in the rooms checked]. Colour and animated
 # intensity come from curves, not read here
 _LIGHTS = {}
@@ -1040,7 +1075,7 @@ def light_params(rm, model):
                     if un is None:
                         break
                     dp, cnt, typ = struct.unpack_from("<QII", d, e + 8)
-                    if un == "LightParams" and typ == 1 and 0 < cnt < 32:
+                    if un == rn("#h3fed5adacd82b8bd") and typ == 1 and 0 < cnt < 32:
                         out[name] = (kind, list(struct.unpack_from("<%df" % cnt, d, dp)))
                         break
             f = d.find(b"FLIT", f + 4)
@@ -1053,7 +1088,7 @@ def lamp_expected(kind, lp):
         return lp[i] if i < len(lp) else dflt
     if kind == "point":
         inner, outer = at(1, 1.0), at(2, 5.0)
-        v = {"shadow": at(3, 0) != 0, "dark_flame": at(7, 0) != 0, "diffuse_off": at(8, 0) != 0,
+        v = {"shadow": at(3, 0) != 0, rn("#hde43b634628fde01"): at(7, 0) != 0, "diffuse_off": at(8, 0) != 0,
              "channel": at(9, 0) >= 1, "wrap": at(10, 1.0), "spec": at(11, 1.0), "back": at(12, 0) == 0}
         hi = 200.0
     else:
@@ -1097,13 +1132,13 @@ def cmp_lamps(rm, room, sname, cat, lamps):
         want = held.get(name_key(lm.get("name", "")))
         hit = table.get(lm.get("name", ""))
         if want is not None:
-            got = float(lm.get("intensity", 0.0)) * float(lm.get("anim", 0.0))  # (Q14: LightParams[0] x anim x)
+            got = float(lm.get("intensity", 0.0)) * float(lm.get("anim", 0.0))  # (Q14: #h3fed5adacd82b8bd[0] x anim x)
             want = (want[0] * (hit[1][0] if hit and hit[1] else 0.0), want[1])
             ok = abs(got - want[0]) <= max(1e-3, 1e-3 * want[0])
             n_ok += ok
             if not ok:
                 rows.append(("lamp %s.held_intensity" % lm.get("name"), "MISMATCH", want[0], got, "Q7",
-                             "LightParams[0] x the script's light animation's intensity"))
+                             rn("#h3fed5adacd82b8bd") + "[0] x the script's light animation's intensity"))
             if want[1] is not None and "rgb" in lm:
                 if close("f", list(want[1]), lm["rgb"]):
                     n_ok += 1

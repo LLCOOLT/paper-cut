@@ -1,0 +1,44 @@
+{
+ "desc": "The lamps round a red or blue switch (las_22): the room's own clip of the switch's light file by its script's list, not muj_03's in every room",
+ "groups": [
+  "remake_rooms",
+  "remake_light"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_MAP": "las_22",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 3000,
+  "TTYD_WINDOW_SIZE": "1280x720",
+  "TTYD_REMAKE_ROOT": "{remakedir}"
+ },
+ "settings": {
+  "skip_scenes": 1,
+  "skip_any_scene": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1
+ },
+ "input": [
+  "press_until_control b 900",
+  "wait 120",
+  "shot room",
+  "end"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[remake3d\\] switch lamps: [1-9][0-9]* and [0-9]+ rooms with a clip"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "start value \\S+ not read"
+ ],
+ "timeout": 600,
+ "expect_shots": [
+  "room"
+ ]
+}

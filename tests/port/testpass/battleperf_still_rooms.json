@@ -1,0 +1,45 @@
+{
+ "desc": "0.7.1 battle frame cost (Discord #support: battles too slow on a Radeon 780M handheld): Hooktail's battle with Remake rooms and characters, TTYD_FAST (the same frames every run): the remake's textures stay cached through the game's GXInvalidateTexAll (Aurora's kept objects), so a battle frame hashes almost no texture bytes ([gfxstats] hashed: 70 MB a frame before with the rooms); stills identical to battleperf_still_rooms_old's (the old way)",
+ "groups": [
+  "battleperf"
+ ],
+ "versions": [
+  "us"
+ ],
+ "env": {
+  "TTYD_GFX_STATS": 60,
+  "TTYD_LABS": null,
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_GOD": 1,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_MAP": "gon_04",
+  "TTYD_PARTY": "1,2",
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_MODELS": "1",
+  "TTYD_REMAKE_MAPS": "1"
+ },
+ "input": [
+  "wait 60",
+  "battle 20",
+  "wait_seq 4 1500",
+  "wait 400",
+  "shot b1",
+  "wait 300",
+  "shot b2",
+  "where",
+  "end"
+ ],
+ "timeout": 240,
+ "new": true,
+ "log_must": [
+  "^\\[gfxstats\\] frame (9|1[0-9])\\d\\d: draws \\d+ .*hashed \\d{1,3} KB$",
+  "^\\[input\\] (frame \\d+: )?end\\b"
+ ],
+ "log_must_not": [
+  "^\\[gfxstats\\] frame (9|1[0-9])\\d\\d: draws \\d+ .*hashed \\d{4,} KB$"
+ ],
+ "expect_shots": [
+  "b1",
+  "b2"
+ ]
+}

@@ -1,0 +1,4 @@
+# from the story chain's 89g_palace_key_two (tools/port/rando_legs.py)
+#at 51 40 -98
+walk_to 640 -100 900 run
+walk_to e_bero 600

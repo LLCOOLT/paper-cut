@@ -26,7 +26,8 @@
   "TTYD_P1_PRESS": "a@ac",
   "TTYD_LABS": "all",
   "TTYD_FOE_HP": 6,
-  "TTYD_PAD_TYPE": "1:gc"
+  "TTYD_PAD_TYPE": "1:gc",
+  "TTYD_SET_lab_online_own": "1"
  },
  "online": {
   "pace": 60,

@@ -28,7 +28,7 @@
     "backend": "offscreen",
     "env": {
      "TTYD_SYNC_PICK": -1,
-     "TTYD_ONLINE_ROW": "Each in their own game"
+     "TTYD_ONLINE_ROW": "Party and more...>Each in their own game"
     },
     "input": [
      "wait_peer here 6000",
@@ -49,9 +49,13 @@
      "wait 20",
      "press a",
      "wait 40",
+     "press a",
+     "wait 40",
      "shot row",
      "wait 60",
      "shot own_absent",
+     "press b",
+     "wait 20",
      "press b",
      "wait 20",
      "press b",

@@ -18,8 +18,10 @@
  },
  "input": [
   "wait 60",
-  "hold right 20",
-  "wait 20",
+  "goto -40 25 -60",
+  "wait 30",
+  "stick -60 0 3",
+  "wait 40",
   "hold x 12",
   "shot held_12",
   "hold x 30",
@@ -38,5 +40,12 @@
  "expect_shots": [
   "held_12",
   "held_42"
+ ],
+ "log_must": [
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "^\\[koops-aim\\] marker at -?\\d+ -?\\d+",
+  "corner map: room (?!hei_00)"
  ]
 }

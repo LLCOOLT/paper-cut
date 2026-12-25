@@ -1,0 +1,4 @@
+# from the story chain's 21_first_star (tools/port/rando_legs.py)
+#at -359 104 -31
+hold down 40
+press_until_map a tik_02 900

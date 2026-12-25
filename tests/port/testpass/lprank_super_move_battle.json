@@ -1,0 +1,49 @@
+{
+ "desc": "Blooey at Super by the story (story 229, caught up at once) fights with his Super move: in a Petal Meadows battle (auto battle) he uses Tentacle Hold, which his menu offers from Super rank (Torpedo, Ink Squirt, Ink Read at Normal)",
+ "groups": [
+  "luigi_partners",
+  "lprank"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "hei_01,w_bero",
+  "TTYD_STORY": 229,
+  "TTYD_PARTY": "1,2,3,4,5,6,7",
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_LUIGI_JOINED": 2,
+  "TTYD_LUIGI_WORN": "1",
+  "TTYD_PM64_LOG": 1,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_AUTO_BATTLE_TURNS": 200,
+  "TTYD_GOD": 1
+ },
+ "settings": {
+  "pm64_partners": 0,
+  "luigi_partners": 1
+ },
+ "input": [
+  "wait 120",
+  "press_until_control b 1500",
+  "wait 60",
+  "battle 25",
+  "wait_seq 4 2500",
+  "wait 900",
+  "end"
+ ],
+ "log_must": [
+  "^\\[luigi\\] rank: Blooey is now Super rank \\(story 229, caught up\\)$",
+  "^\\[luigi\\] ranks: .*Blooey 1$",
+  "^\\[battle log\\] Blooey: Tentacle Hold$"
+ ],
+ "timeout": 400,
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[story\\] STUCK"
+ ]
+}

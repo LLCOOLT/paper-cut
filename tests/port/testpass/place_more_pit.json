@@ -1,0 +1,44 @@
+{
+ "desc": "Place banners (0.7.1, Discord #support): More place banners (on by default) gives the Pit of 100 Trials the game's area banner the first time Mario walks in: from tik_06 (story 100) to jon_00 by Practice's warp; once he is free the banner says Pit of 100 Trials (Paper Cut's name; the remake's own with Text from the remake), and its flag is set. Stills: the banner up, then gone",
+ "groups": [
+  "place_names",
+  "place_banners_071"
+ ],
+ "new": true,
+ "versions": [
+  "us"
+ ],
+ "env": {
+  "TTYD_MAP": "tik_06",
+  "TTYD_STORY": "100",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 6000
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "until control 1500",
+  "wait 60",
+  "practice warp jon_00",
+  "wait_map jon_00 1500",
+  "until control 1500",
+  "wait 70",
+  "shot banner",
+  "wait 260",
+  "shot gone",
+  "end"
+ ],
+ "timeout": 300,
+ "expect_shots": [
+  "banner",
+  "gone"
+ ],
+ "log_must": [
+  "^\\[place\\] banner for jon \\(map jon_00\\)$",
+  "^\\[place\\] jon: its first visit's banner, once a file$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "font: no glyph for"
+ ]
+}

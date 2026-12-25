@@ -1,0 +1,42 @@
+{
+ "desc": "An open-world randomizer file with no chapter done, in tik_07 (chapter 7's way in, its story 351): no time trial course is open, no boss past Blooper is beaten and the endless Pit is shut. Before, the room's story opened six courses, eleven bosses and the Pit.",
+ "groups": [
+  "after_chapter",
+  "courses"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_OPEN_SEED": "OWWAYS1",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_STORY": "21",
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_AFTERCH_PROBE": 1,
+  "TTYD_MAP": "tik_07"
+ },
+ "settings": {
+  "background_input": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "wait 60",
+  "end"
+ ],
+ "log_must": [
+  "^\\[afterch\\] story 351: courses petal_dash=0,shhwonk_road=0,rogueport_rush=0,boggly_run=0,twilight_trail=0,keelhaul_jungle=0,fahr_loop=0,sewer_sprint=0$",
+  "^\\[afterch\\] story 351: bosses beaten \\d+, the endless Pit 0$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 420
+}

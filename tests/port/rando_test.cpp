@@ -7,13 +7,16 @@
 //
 //   clang++ -std=c++20 -Iport/include tests/port/rando_test.cpp port/archipelago/rando_gen.cpp -o rando_test
 //   ./rando_test [seeds]
+#include "../../port/archipelago/rando_defaults.h"
 #include "../../port/archipelago/rando_gen.h"
+#include "../../port/archipelago/rando_link.h"
 #include "../../port/archipelago/ttyd_ap_data.h"
 #include "../../port/archipelago/ttyd_rando_logic.h"
 #include "../../port/archipelago/pc_world.h"
 
 #include <algorithm>
 #include <chrono>
+#include <cstring>
 #include <functional>
 #include <cstdio>
 #include <cstdlib>
@@ -587,13 +590,41 @@ int main(int argc, char** argv) {
     Options pcPinned;
     pcPinned.logic = kPaperCut;
     pcPinned.seed = "PaperCut";
-    check(digest(generate(pcPinned)) == 0x573DAED1494A0547ull, "Paper Cut's open world's PaperCut placements changed");
+    pcPinned.pcLogic = 2; // (a file or permalink from before logic 3: its places as they were)
+    check(digest(generate(pcPinned)) == 0x573DAED1494A0547ull, "Paper Cut's open world's PaperCut placements changed (logic 2)");
+    pcPinned.pcLogic = 3;
+    const uint64_t three = digest(generate(pcPinned));
+    std::printf("PaperCut: Paper Cut open world, logic 3, digest %016llX\n", (unsigned long long)three);
+    check(three == 0x0C9214BBFD40BB7Full, "Paper Cut's open world's PaperCut placements changed (logic 3)");
   }
 #if defined(VERSION_G8MJ01)
   check(digest(w) == 0x3F8D789B78975656ull, "the open world's PaperCut placements changed");
 #else
   check(digest(w) == 0x23F0CB2040C2B904ull, "the open world's PaperCut placements changed");
 #endif
+
+  // Permalinks (rando_link.h): the logic's version in an open world's, "PC1-" as 0.7.0 and older made them
+  {
+    Link l;
+    check(linkText(3, 0x2F, "SEED") == "PC3-000002F-SEED", "link: an open world's names its logic");
+    check(linkText(2, 0x2F, "SEED") == "PC1-000002F-SEED", "link: logic 2's is 0.7.0's own");
+    check(linkText(3, 0x0F, "SEED") == "PC1-000000F-SEED", "link: a classic seed's is 0.7.0's own");
+    check(linkParse("PC3-000002F-A-B", l) == nullptr && l.logic == 3 && l.code == 0x2F && l.seed == "A-B", "link: logic 3 read");
+    check(linkParse("PC1-000002F-A-B", l) == nullptr && l.logic == 2 && l.seed == "A-B", "link: an old one plays logic 2");
+    check(linkParse("PC1-1000A002F-S", l) == nullptr && l.code == 0x1000A002Full, "link: nine digits");
+    check(linkParse("PC3-7FFFE0000002F-S", l) == nullptr && l.code == 0x7FFFE0000002Full && l.logic == 3,
+          "link: thirteen digits, more finds and the badge maker's slots");
+    check(linkText(3, 0x7FFFE0000002Full, "S") == "PC3-7FFFE0000002F-S", "link: thirteen digits written");
+    check(linkParse("PC1-0000003-S", l) == nullptr && l.logic == Options::kPcLogicVersion, "link: a classic one");
+    for (const char* bad : {"", "PC", "PC-0000003-S", "PC0-000002F-S", "PC1-03-S", "PC1-000000G-S", "PC1-FFFFFFFFFFFFF-S",
+                            "PC1-000002F", "XC1-000002F-S"}) {
+      check(linkParse(bad, l) != nullptr, std::string("link: \"") + bad + "\" is refused");
+    }
+    const std::string next = "PC" + std::to_string(Options::kPcLogicVersion + 1) + "-000002F-S";
+    check(std::strstr(linkParse(next, l), "newer") != nullptr, "link: a newer logic's says to update");
+    // 0.7.0's own reading (its linkDigits): "PC1-" only, so it refuses this one and never plays other places
+    check(linkText(Options::kPcLogicVersion, 0x2F, "S").compare(0, 4, "PC1-") != 0, "link: 0.7.0 refuses a new one");
+  }
 
   // Plan your own: the player's places keep the items given, the rest go round them by the same logic; the plan
   // as text and back; a place planned twice, or a seed naming a plan this side hasn't, refused
@@ -704,6 +735,118 @@ int main(int argc, char** argv) {
         break;
       }
     }
+  }
+
+  // Troubles' rewards in the shuffle: the tracker shows each open once its trouble can be taken on (all showed locked
+  // for good), and nothing else changes with them: the generator still counts on none
+  {
+    Options pc;
+    pc.logic = kPaperCut;
+    pc.seed = "PaperCut";
+    pc.extra = kExtraTroubles;
+    const Result r = generate(pc);
+    check(r.ok, "troubles: the seed made");
+    std::vector<int64_t> all;
+    std::map<int64_t, int64_t> placed; // (each place's item: a trouble asks for things of its own too, left where they were)
+    for (const Placement& p : r.placements) placed[kTtydApLocations[p.location].id] = p.item;
+    for (const TtydRandoLocation& l : kTtydRandoLocations) {
+      const auto it = placed.find(l.id);
+      const int64_t got = it != placed.end() ? it->second : l.vanilla;
+      if (got != 0) all.push_back(got);
+    }
+    all.push_back(77772235); // (a Courage Shell Pack and a Contact Lens: from a shop's shelf, no place's item)
+    all.push_back(77772036);
+    std::vector<int> pit; // (Swob asks for the Strange Sack's floor, which no seed's logic has: open once it is done)
+    for (const TtydApLocation& l : kTtydApLocations) {
+      if (std::strstr(l.name, "Floor 50") != nullptr) pit.push_back(int(&l - kTtydApLocations));
+    }
+    int troubles = 0, open = 0, early = 0;
+    const auto isTrouble = [](int location) {
+      for (size_t i = 0; i < sizeof(kTtydRandoLocations) / sizeof(kTtydRandoLocations[0]); i++) {
+        if (kTtydRandoLocations[i].id == kTtydApLocations[location].id) {
+          return (kTtydRandoLocations[i].tags & RANDO_TAG_TROUBLE) != 0;
+        }
+      }
+      return false;
+    };
+    for (const Tracked& x : track(pc, r.placements, all, pit)) {
+      if (!isTrouble(x.location)) continue;
+      troubles++;
+      open += x.reachable;
+      if (!x.reachable) std::printf("rando_test: troubles: %s is locked\n", kTtydApLocations[x.location].name);
+      if (x.reachable) check(why(pc, r.placements, all, pit, x.location).reachable, "troubles: Why has a reason");
+    }
+    for (const Tracked& x : track(pc, r.placements, {}, {})) early += x.reachable && isTrouble(x.location);
+    std::printf("rando_test: troubles: %d in the shuffle, %d open with everything in hand, %d with nothing\n", troubles, open,
+                early);
+    check(troubles > 0 && open == troubles, "troubles: each open once it can be taken on");
+    check(early < troubles, "troubles: not all open with nothing in hand");
+  }
+
+  // A one-way trip's places are reachable once what is in hand lets it be finished with what it finds on the way:
+  // everything from outside Keelhaul Key (each place's item, the Crystal Stars too) and the Pirate's Grotto in hand, the ship's landing site
+  // shows reachable (the tracker had it locked, Bobbery and the trip's keys being its own: the full-seed playthrough)
+  {
+    int seen = 0;
+    for (int n = 0; n < 6; n++) {
+      Options pc;
+      pc.logic = kPaperCut;
+      pc.seed = "trip" + std::to_string(n);
+      pc.pools |= kKeyItems;
+      const Result r = generate(pc);
+      check(r.ok, "trip: the seed made");
+      auto inTrip = [](int location) {
+        const char* name = kTtydApLocations[location].name;
+        return std::strncmp(name, "Keelhaul Key", 12) == 0 || std::strncmp(name, "Pirate's Grotto", 15) == 0;
+      };
+      std::vector<int64_t> held;
+      bool inside = false;
+      std::map<int64_t, int64_t> placed; // (AP location id: its item)
+      for (const Placement& p : r.placements) {
+        const bool key = paperCutPoolOf(p.item) == kKeyItems || partnerOf(p.item) != 0;
+        if (key && inTrip(p.location)) inside = true;
+        placed[kTtydApLocations[p.location].id] = p.item;
+      }
+      for (const TtydRandoLocation& l : kTtydRandoLocations) {
+        int ap = -1;
+        for (const TtydApLocation& a : kTtydApLocations) {
+          if (a.id == l.id) ap = int(&a - kTtydApLocations);
+        }
+        if (ap < 0 || inTrip(ap)) continue;
+        const auto it = placed.find(l.id);
+        const int64_t got = it != placed.end() ? it->second : l.vanilla; // (all from outside, stars too)
+        if (got != 0) held.push_back(got);
+      }
+      if (!inside) continue; // (nothing the trip needs lies in it)
+      bool landing = false;
+      for (const Tracked& t : track(pc, r.placements, held, {})) {
+        if (std::strncmp(kTtydApLocations[t.location].name, "Keelhaul Key Landing Site:", 26) == 0 && t.reachable) {
+          landing = true;
+        }
+      }
+      check(landing, "trip: Keelhaul Key reachable with all from outside it in hand (" + pc.seed + ")");
+      seen++;
+    }
+    check(seen > 0, "trip: seeds with the trip's own keys in it");
+  }
+
+  {
+    // what a new game, a link and saved settings are played with: the logic lands in "logic", whatever field is added
+    PortRandoSettings want;
+    std::memset(&want, 0, sizeof(want));
+    want.badges = want.items = want.starPieces = want.shineSprites = want.spoiler = 1;
+    want.logic = 3;
+    const PortRandoSettings got = defaultSettings();
+    check(std::memcmp(&want, &got, sizeof(got)) == 0, "settings: a new game has the newest logic and its own pools only");
+    check(settingsLogic(0, false) == 3 && settingsLogic(1, false) == 1 && settingsLogic(2, false) == 2 &&
+              settingsLogic(3, false) == 3 && settingsLogic(4, false) == 3 && settingsLogic(-1, false) == 3,
+          "settings: a saved logic of 0 is the newest, the others stay");
+    check(settingsLogic(0, true) == 0 && settingsLogic(2, true) == 2, "settings: a recorded run keeps its logic");
+    Link link;
+    check(linkParse("PC1-000002F-OLD", link) == nullptr && link.logic == 2, "link: PC1- is 0.7.0's logic");
+    check(linkParse("PC3-000002F-NEW", link) == nullptr && link.logic == 3, "link: PC3- is this one's");
+    check(linkText(3, 0x2F, "X").compare(0, 4, "PC3-") == 0 && linkText(2, 0x2F, "X").compare(0, 4, "PC1-") == 0,
+          "link: a seed's link names its logic");
   }
 
   const double s = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();

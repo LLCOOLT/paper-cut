@@ -1,0 +1,79 @@
+{
+ "desc": "0.7.1 crash report (Pit, Brothers mode, Luigi's partners): Jerry's field Blast catches the Pit's floor-1 foe, his first strike opens the battle and the Stylish on his landing (TTYD_STYLISH_AUTO) is declared. It crashed in btlevtcmd_AudienceDeclareAcrobatResult (address 0x20): the landing asked the command menu for the move's weapon, and a first strike has none (NULL). Then his moves in turn (the move sweep: Lit Fuse, Short Fuse, Big Bang, Demolition, each landing's Stylish too) until the foes are gone; the frame's graphics stats every 300 frames, and no frame buffer may fill",
+ "groups": [
+  "luigi_partners",
+  "brothers"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "jon_00,dokan_2",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "3,1,2,4,5,6,7",
+  "TTYD_PARTY_RANK": 2,
+  "TTYD_LUIGI_JOINED": 4,
+  "TTYD_LUIGI_WORN": "2",
+  "TTYD_LUIGI_RANK": "2:2",
+  "TTYD_STYLISH_AUTO": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_GFX_STATS": "300",
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_MOVE_SWEEP": 1,
+  "TTYD_AUTO_BATTLE_TURNS": 60
+ },
+ "settings": {
+  "pm64_partners": 0,
+  "luigi_partners": 1,
+  "playable_luigi": 1,
+  "brothers_mode": 1,
+  "background_input": 1,
+  "ac_attack_assist": 2
+ },
+ "input": [
+  "wait_map jon_00 3000",
+  "wait 120",
+  "press_until_control b 1500",
+  "wait 20",
+  "maxfp 99",
+  "fp 99",
+  "where",
+  "where npcs",
+  "npc_pin 0 40 0 0",
+  "goto -20 0 0",
+  "wait 30",
+  "stick 60 0 2",
+  "wait 20",
+  "hold x 30",
+  "wait 60",
+  "wait_seq 4 900",
+  "wait 30",
+  "shot battle_open",
+  "until battle over 6000",
+  "wait 300",
+  "end"
+ ],
+ "log_must": [
+  "^\\[luigi_partners\\] Jerry in partner slot 3$",
+  "^\\[superluigi\\] Jerry's Blast at ",
+  "^\\[brothers\\] first strike 8",
+  "^\\[stylish\\] good: unit \\d+, weapon (?!\\(none\\))",
+  "^\\[gfxstats\\] "
+ ],
+ "log_must_not": [
+  "Frame \\w+ buffer full",
+  "\\*\\*\\* crash",
+  "OSPanic",
+  "\\[story\\] STUCK"
+ ],
+ "expect_shots": [
+  "battle_open"
+ ],
+ "timeout": 600,
+ "repeat_ok": [
+  "^\\[hud\\] blink:"
+ ]
+}

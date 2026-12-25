@@ -1,0 +1,45 @@
+{
+ "desc": "#149's mending leaves a file whose ranks are all paid for alone: 3 Shine Sprites found and none held, Goombella and Koops at Super (2 ranks held for 1 paid: the one taken from a friend is kept, never taken away): nothing given back, no notice",
+ "groups": [
+  "ranks149"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_02",
+  "TTYD_STORY": 210,
+  "TTYD_PARTY": "1,2",
+  "TTYD_PARTY_RANK": 1,
+  "TTYD_GSWF": "5554,5555,5556",
+  "TTYD_EXIT_FRAMES": 3000,
+  "TTYD_AUTO_TEXT": 1
+ },
+ "settings": {
+  "background_input": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "wait 60",
+  "where words",
+  "end"
+ ],
+ "log_must": [
+  "^\\[member\\] rank mend: 3 Shine Sprites found, 0 held, 0 Legend, the seven hold 2 ranks \\(1 paid\\)$",
+  "^\\[member\\] rank mend: nothing owed$",
+  "^\\[input\\] where words gswf:.* 7177\\b",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\bassert",
+  "\\*\\*\\* crash",
+  "\\[input\\] (FAIL|STUCK)",
+  "\\[flows\\] (FAIL|STUCK)",
+  "Shine Sprites given back"
+ ],
+ "timeout": 200
+}

@@ -1,0 +1,62 @@
+{
+ "desc": "A file saved with Paper Cut's own file browser (TTYD_PICKER=unsupported) from the settings page over the game: Save as a file... (a preset) asks where, with its name filled in; the controller's Start saves it there, and the page is back under it; asked again, the same name is asked about first, and a second Start replaces it",
+ "groups": [
+  "filepick",
+  "presets"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "ui_shots": true,
+ "settings": {
+  "background_input": 1
+ },
+ "user_files": [
+  "docs/INSTALL.md>Games/readme.md"
+ ],
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_SETTINGS_OPEN": 1,
+  "TTYD_SETTINGS_SEARCH": "settings presets",
+  "TTYD_PICKER": "unsupported",
+  "TTYD_PICKER_START": "{out}/user/Games",
+  "TTYD_EXIT_FRAMES": 3000
+ },
+ "input": [
+  "dev pad 1 attach",
+  "until still 1200",
+  "wait 20",
+  "ui_click Save as a file...",
+  "wait 90",
+  "shot save_browser",
+  "dev pad 1 start 4",
+  "wait 90",
+  "shot save_done",
+  "ui_click Save as a file...",
+  "wait 90",
+  "dev pad 1 start 4",
+  "wait 30",
+  "shot save_replace",
+  "dev pad 1 start 4",
+  "wait 90",
+  "end"
+ ],
+ "expect_shots": [
+  "save_browser_ui",
+  "save_done_ui",
+  "save_replace_ui"
+ ],
+ "file_must": {
+  "user/Games/paper-cut-preset.txt": [
+   "Paper Cut settings preset"
+  ]
+ },
+ "log_must": [
+  "\\[browse\\] asked where to save[^\\n]*\\n(?:.*\\n)*?\\[browse\\] chosen: .*/Games/paper-cut-preset\\.txt[^\\n]*\\n(?:.*\\n)*?\\[browse\\] asked where to save[^\\n]*\\n(?:.*\\n)*?\\[browse\\] chosen: .*/Games/paper-cut-preset\\.txt",
+  "^\\[input\\] end$"
+ ],
+ "timeout": 240
+}

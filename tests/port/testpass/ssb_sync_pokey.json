@@ -1,0 +1,71 @@
+{
+ "desc": "Tower Power Pokey's Spike Slam (the Gooper Blooper playtest's sweep, 2026-12-20): its hit on the frame the tower comes down on its target, not as its base sways against it (boss_tells.h: points newly in the target's box, a share of its own); a clip of the sweep for the eye",
+ "groups": [
+  "ss_bosses",
+  "ssb_sync"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "60",
+  "TTYD_EXIT_FRAMES": 60000,
+  "TTYD_GOD": "1",
+  "TTYD_PARTY": "2,1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_SS_SOURCE": "{ssdisc}",
+  "TTYD_SSB_TEST": "1",
+  "TTYD_SSB_SWEEP": "1"
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1,
+  "lab_ss_link": 1,
+  "ss_bosses": 1
+ },
+ "input": [
+  "wait 240",
+  "press_until_control b 3000",
+  "wait 600",
+  "talk pc_ssb_1 30000",
+  "wait_seq 4 1500",
+  "wait_battle 600",
+  "shot battle",
+  "shot clip_start",
+  "wait_seq 2 50000",
+  "wait 120",
+  "end"
+ ],
+ "log_must": [
+  "^\\[ssb\\] Tower Power Pokey: the fight is set",
+  "^\\[ssb\\] sweep: Tower Power Pokey plays move",
+  "^\\[ssb\\] sheet: Tower Power Pokey move 1 c_hit",
+  "^\\[ssb\\] Tower Power Pokey: Spike Slam touches on frame (1[4-9]|[2-9]\\d|1\\d\\d) of its strike \\("
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "STUCK",
+  "\\*\\*\\* crash",
+  "^\\[ssb\\] Tower Power Pokey: Spike Slam touches on frame [0-9] of"
+ ],
+ "timeout": 2700,
+ "expect_shots": [
+  "battle"
+ ],
+ "clip": {
+  "from": "@clip_start",
+  "frames": 4500,
+  "step": 3,
+  "width": 640,
+  "max_mb": 48,
+  "feature": "Tower Power Pokey: hits on the tower's fall",
+  "shows": "each move in turn: the hit as the tower lands"
+ }
+}

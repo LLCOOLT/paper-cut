@@ -1,0 +1,89 @@
+{
+ "desc": "The host passes the room on, the new host's game ends at once and the old host hosts the room again (online_handoff_drop_taken): what it had counted of player 3's bundles stays counted, though it was counted once, before the hand-off",
+ "groups": [
+  "online"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_SET_lab_handoff": "1",
+  "TTYD_ONL_ALL": "1",
+  "TTYD_ONL_WIRE_TEST": 60,
+  "TTYD_ONL_DONE_TEST": 77
+ },
+ "online": {
+  "link": "relay",
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 60",
+     "wait_peer here2 60000",
+     "coins 150",
+     "wait 1800",
+     "online handoff 2",
+     "wait 5000",
+     "give 149",
+     "wait 2000"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_EXIT_FRAMES": 12000,
+     "TTYD_SYNC_HANDOFF_REVERT": 8
+    },
+    "log_must": [
+     "handoff: this game's host place is taken \\(the relay: another game took it\\)",
+     "handoff: into player 2's old place as a guest",
+     "handoff: player 2's game never hosted the room: this game hosts it again \\(on\\)",
+     "handoff: said: Test Guest didn't come: you host the room again\\.",
+     "net: resuming the session this game had when it closed \\(its session id and the relay's ticket\\)",
+     "world: the room hosted again: what was counted of 2 players' bundles stays counted"
+    ],
+    "log_must_not": [
+     "\\] f[0-9]+ end: ",
+     "handoff: in the new host's room as player"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait 11900"
+    ],
+    "env": {
+     "TTYD_EXIT_FRAMES": 12000,
+     "TTYD_SYNC_HANDOFF_CRASH": "taken"
+    },
+    "checked": false,
+    "exit": "any",
+    "log_must": [
+     "handoff: the room's save loaded and the room hosted with the host's session",
+     "test: the game ends at once mid-hand-off \\(taken: no word, no Leave\\)"
+    ]
+   },
+   {
+    "role": "guest2",
+    "input": [
+     "wait 11900"
+    ],
+    "env": {
+     "TTYD_EXIT_FRAMES": 12000
+    },
+    "log_must": [
+     "handoff: idle -> moving",
+     "co-op: the host's game is back after [0-9]+ ms: the wait is over",
+     "(?s)the world says this game is done up to 77.*co-op: the host's game is back after.*world: the host's whole world taken.*the world says this game is done up to 77"
+    ],
+    "log_must_not": [
+     "\\] f[0-9]+ end: "
+    ]
+   }
+  ],
+  "check": {
+   "names": false
+  }
+ },
+ "timeout": 600
+}

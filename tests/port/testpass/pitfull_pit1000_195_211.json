@@ -1,0 +1,98 @@
+{
+ "desc": "Pit of 1000 past floor 100 (tools/port/gen_pit_full.py): the late-game file (90_grodus) lent, a run from floor 195 (TTYD_PIT1000_TEST), every floor's battle won (the auto battler, god mode, TTYD_GOD_POWER as the battle-win hook), each rest's and boss's pick taken by itself, each hundredth floor's rule card closed by itself. Floors 195-210: floor 200's boss and its rule, No battle items; leaves on 211.",
+ "groups": [
+  "pitfull"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_gen": [
+  {
+   "script": "tools/port/full_run_card.py",
+   "args": [
+    "90_grodus"
+   ],
+   "dest": "start.gci"
+  }
+ ],
+ "settings": {
+  "skip_scenes": 1,
+  "skip_any_scene": 1,
+  "battle_speed": 2
+ },
+ "env": {
+  "TTYD_LOAD_SAVE": "{out}/user/start.gci",
+  "TTYD_LOAD_SAVE_SLOT": "0",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_AUTO_BATTLE_TURNS": 300,
+  "TTYD_GOD": "1",
+  "TTYD_GOD_POWER": "10",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_PIT1000_EXIT": "300",
+  "TTYD_PIT1000_TEST": "7,195",
+  "TTYD_PIT1000_CARD": "90",
+  "TTYD_ROGUE_PICK": "30",
+  "TTYD_EXIT_FRAMES": 104000,
+  "TTYD_PIT1000_LEAVE_ON": "211"
+ },
+ "input": [
+  "until control 3000",
+  "practice warp gor_01",
+  "wait_map gor_01 3000",
+  "until control 1500",
+  "wait 104000"
+ ],
+ "log_must": [
+  "\\[pit1000\\] run from gor_01: seed 7, floor 195",
+  "\\[pit1000\\] floor 195: (battle|rest|boss) \\(",
+  "\\[pit1000\\] floor 196: (battle|rest|boss) \\(",
+  "\\[pit1000\\] floor 197: (battle|rest|boss) \\(",
+  "\\[pit1000\\] floor 198: (battle|rest|boss) \\(",
+  "\\[pit1000\\] floor 199: (battle|rest|boss) \\(",
+  "\\[pit1000\\] floor 200: (battle|rest|boss) \\(",
+  "\\[pit1000\\] floor 201: (battle|rest|boss) \\(",
+  "\\[pit1000\\] floor 202: (battle|rest|boss) \\(",
+  "\\[pit1000\\] floor 203: (battle|rest|boss) \\(",
+  "\\[pit1000\\] floor 204: (battle|rest|boss) \\(",
+  "\\[pit1000\\] floor 205: (battle|rest|boss) \\(",
+  "\\[pit1000\\] floor 206: (battle|rest|boss) \\(",
+  "\\[pit1000\\] floor 207: (battle|rest|boss) \\(",
+  "\\[pit1000\\] floor 208: (battle|rest|boss) \\(",
+  "\\[pit1000\\] floor 209: (battle|rest|boss) \\(",
+  "\\[pit1000\\] floor 210: (battle|rest|boss) \\(",
+  "\\[pit1000\\] floor 195: battle over \\(1\\)",
+  "\\[pit1000\\] floor 196: battle over \\(1\\)",
+  "\\[pit1000\\] floor 197: battle over \\(1\\)",
+  "\\[pit1000\\] floor 198: battle over \\(1\\)",
+  "\\[pit1000\\] floor 199: battle over \\(1\\)",
+  "\\[pit1000\\] floor 200: battle over \\(1\\)",
+  "\\[pit1000\\] floor 201: battle over \\(1\\)",
+  "\\[pit1000\\] floor 202: battle over \\(1\\)",
+  "\\[pit1000\\] floor 203: battle over \\(1\\)",
+  "\\[pit1000\\] floor 204: battle over \\(1\\)",
+  "\\[pit1000\\] floor 205: battle over \\(1\\)",
+  "\\[pit1000\\] floor 206: battle over \\(1\\)",
+  "\\[pit1000\\] floor 207: battle over \\(1\\)",
+  "\\[pit1000\\] floor 208: battle over \\(1\\)",
+  "\\[pit1000\\] floor 209: battle over \\(1\\)",
+  "\\[pit1000\\] floor 200: a new rule: No battle items",
+  "\\[pit1000\\] test: leaving on floor 211",
+  "\\[pit1000\\] run left, kept on floor 211",
+  "\\[pit1000\\] the file's pouch back",
+  "\\[pit1000\\] test done"
+ ],
+ "log_must_not": [
+  "\\[pit1000\\] run lost",
+  "\\[pit1000\\] test start refused",
+  "\\[pit1000\\] the run couldn't be kept",
+  "\\[flows\\] (FAIL|STUCK)",
+  "\\[story\\] STUCK",
+  "running away",
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\bassert"
+ ],
+ "timeout": 3600
+}

@@ -43,8 +43,25 @@ void encodings() {
   // Q18: B = 1 - linear _m0.g (no bake map: W = 1 -> 0)
   near("Q18 t2 B no bake", packT2(0.1f, 0.1f, 1.0f, 0, false).b, 0.0, 1e-7);
   // round trips through the 8-bit row id
-  for (int r = 0; r < 64; r++) {
+  for (int r = 0; r < kRows; r++) {
     yes("Q16 row id trunc(255 a)", unpackRow(float(r) / 255.0f) == r);
+  }
+  {
+    // the own rows' values: a plain one is a plain row; one light comes through takes no bake; the back faces their own
+    float r[16] = {0, 1, 0, 1, 1, 1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 1}, plain[16], back[4];
+    std::copy(r, r + 16, plain);
+    OwnVals v;
+    ownRow(v, false, r);
+    yes("own row: plain unchanged", std::equal(r, r + 16, plain));
+    ownRowBack(v.amb, v.hdr, back);
+    yes("own row: plain, nothing from behind", back[0] == 0 && back[1] == 0 && back[2] == 1 && back[3] == 0);
+    v.hdr = 0.25f, v.scale = 0.5f, v.wrap = 0.75f, v.mask = 1.0f, v.scaleBack = 2.0f;
+    ownRow(v, false, r);
+    yes("own row: front", r[1] == 0 && r[2] == 1 && r[3] == 0.5f && r[6] == 0.75f && r[15] == 0.5f);
+    ownRow(v, true, r);
+    yes("own row: back", r[1] == 1 && r[2] == 1 && r[3] == 2.0f && r[6] == 0.75f && r[15] == 0.5f);
+    ownRowBack(v.amb, v.hdr, back);
+    yes("own row: from behind, by the picture", back[0] == 0 && back[1] == 0.25f && back[3] < 0);
   }
   // Q18: t1 spheremap of |z| with the sign in alpha, both hemispheres; blue = 0.1 x emission.x
   const V3 ns[] = {norm(v3(0.3f, 0.5f, 0.8f)), norm(v3(-0.7f, 0.1f, -0.2f)), v3(0, 0, 1), v3(0, 0, -1),
@@ -65,16 +82,16 @@ void rows() {
   RowIn in;
   yes("Q20a plain row 0", rowId(in) == 0);
   in.metalMask = true;
-  yes("Q20a metal_mask v 1", rowId(in) == 1);
+  yes("Q20a #hd6b8f2377fa89635 v 1", rowId(in) == 1);
   in.applyBloomOff = true;
-  yes("Q20a metal_mask wins over apply_bloom 0", rowId(in) == 1);
+  yes("Q20a #hd6b8f2377fa89635 wins over #h91b59f72980aa04f 0", rowId(in) == 1);
   in.metalMask = false;
-  yes("Q20a apply_bloom 0 v 2", rowId(in) == 2);
+  yes("Q20a #h91b59f72980aa04f 0 v 2", rowId(in) == 2);
   in.useExtra = 1;
   in.colcorNo = 3;
   yes("Q20a type x 3 + v", rowId(in) == 11);
   in.useExtra = 0;
-  yes("Q20a type 0 without use_extra", rowId(in) == 2);
+  yes("Q20a type 0 without #h3b4e7ae501f97bdd", rowId(in) == 2);
   RowIn s;
   s.starstone = true;
   yes("Q20a starstone 16", rowId(s) == 16);
@@ -145,7 +162,50 @@ void shadowChain() {
   // Q7: Chebyshev, min variance 1e-4; lit in front of the mean
   near("Q7 VSM lit", chebyshev(0.3f, 0.4f, 0.16f), 1.0, 0);
   near("Q7 VSM min variance", chebyshev(0.41f, 0.4f, 0.16f), 1e-4 / (1e-4 + 1e-4), 1e-4);
-  near("Q7 VSM blur weights sum", kVsmBlur[0] + 2 * (kVsmBlur[1] + kVsmBlur[2] + kVsmBlur[3]), 1.0, 0.002);
+  {
+    // the two late values of the sun's shadow: 0 changes nothing; a receiver just behind its caster is lit again, one far
+    // behind is not moved; the order of depths is kept; a texel of two depths gives the nearer back, one of a single
+    // depth stays; never outside 0..1, never not a number
+    near("close receiver off", closeReceiver(0.41f, 0.4f, 0.0f), 0.41f, 0);
+    yes("close receiver nearer", closeReceiver(0.4002f, 0.4f, 0.0008f) < 0.4f);
+    near("close receiver far", closeReceiver(0.45f, 0.4f, 0.0008f), 0.45, 1e-7);
+    bool rising = true, sane = true;
+    float was = 0.0f;
+    for (int i = 0; i <= 200; i++) {
+      const float d = closeReceiver(0.4f + float(i) * 5e-5f, 0.4f, 0.0008f);
+      rising = rising && (i <= 1 || d >= was);
+      was = d;
+    }
+    yes("close receiver keeps the order", rising);
+    near("caster depth off", casterDepth(0.4f, 0.17f, 0.5f, 0.3f, 0.0f), 0.4f, 0);
+    for (float part : {0.9f, 0.5f, 0.2f}) { // (that much caster at 0.3, the rest ground at 0.5)
+      const float m1 = part * 0.3f + (1 - part) * 0.5f, m2 = part * 0.09f + (1 - part) * 0.25f;
+      near("caster depth of a mix", casterDepth(m1, m2, 0.5f, chebyshev(0.5f, m1, m2), 1.0f), 0.3, 2e-4);
+    }
+    near("caster depth alone", casterDepth(0.3f, 0.09f, 0.5f, chebyshev(0.5f, 0.3f, 0.09f), 1.0f), 0.3, 1e-5);
+    for (float m1 : {0.0f, 0.3f, 1.0f}) {
+      for (float m2 : {0.0f, 0.2f, 1.0f}) {
+        for (float d : {0.0f, 0.300001f, 1.0f}) {
+          const float z = casterDepth(m1, m2, d, chebyshev(d, m1, m2), 1.0f);
+          sane = sane && z >= 0.0f && z <= 1.0f;
+        }
+      }
+    }
+    yes("caster depth sane", sane);
+  }
+  // (the set's own blur triple, made up here)
+  float vw[kVsmTapsMax];
+  near("Q7 VSM blur taps", vsmBlurWeights(5.0f, 2.0f, 0.4f, vw), 5, 0);
+  near("Q7 VSM blur weights sum", vw[0] + 2 * (vw[1] + vw[2] + vw[3] + vw[4]), 1.0, 1e-5);
+  // (made-up counts and falls: the centre and both sides sum to 1, the strength cancels, no taps past the count)
+  float blur[kVsmTapsMax], twice[kVsmTapsMax];
+  yes("Q7 VSM blur taps", vsmBlurWeights(3.0f, 1.0f, 0.5f, blur) == 3 && blur[3] == 0.0f);
+  near("Q7 VSM blur weights sum", blur[0] + 2 * (blur[1] + blur[2]), 1.0, 1e-5);
+  yes("Q7 VSM blur weights fall", blur[0] > blur[1] && blur[1] > blur[2] && blur[2] > 0.0f);
+  vsmBlurWeights(3.0f, 2.0f, 0.5f, twice);
+  near("Q7 VSM blur strength cancels", twice[1], blur[1], 1e-6);
+  yes("Q7 VSM blur none", vsmBlurWeights(0.0f, 1.0f, 0.5f, twice) == 0 && twice[0] == 0.0f);
+  yes("Q7 VSM blur most", vsmBlurWeights(99.0f, 1.0f, 0.0f, twice) == kVsmTapsMax);
   // Q10: the CPU clamp and the fade (gor_01 t0..t1 1..20)
   near("Q10 t0 clamp", ddClampT0(25.0f, 20.0f), 19.999, 1e-4);
   near("Q10 t0 clamp neg", ddClampT0(-3.0f, 10.0f), 0.0, 0);
@@ -161,7 +221,7 @@ void ao() {
   // Q1 / tik_03 worked: in the realtime shadow w 0.36 -> aoT 0.47 (#he931aeee10f7d4eb albedo, aoAlbedoMix 0.5)
   const V3 alb = v3(0.361f, 0.352f, 0.332f);
   near("Q1 tik_03 aoT", lumY(aoT(0.36f, 1.0f, alb, 0.5f)), 0.47, 0.005);
-  // gor_01 shadowed: w 0.53 -> aoT 0.56 (GroundSoil albedo)
+  // gor_01 shadowed: w 0.53 -> aoT 0.56 (#h9224580023285b6d albedo)
   const V3 soil = v3(0.171f, 0.141f, 0.084f);
   const float nl70 = std::sin(70.0f * 3.14159265f / 180.0f);
   near("Q1 gor_01 aoT", lumY(aoT(receiveW(1.0f, nl70, 0.0f, 50.0f), 1.0f, soil, 0.5f)), 0.56, 0.006);
@@ -176,7 +236,7 @@ void litSums() {
   const V3 sNok = sunTerm(road, v3(0.3f, 0.3f, 0.1f), std::sin(70 * d2r), 0.0f, 1.0f, 1.0f);
   near("Q4 nok road sun Y", lumY(sNok), 0.178, 0.0015);
   near("Q4 nok road lit", 0.178 + 0.020 + 0.427, 0.625, 1e-9); // (its display: tone(), Q23)
-  // gor_01 GroundSoil lit: sun 0.125
+  // gor_01 #h9224580023285b6d lit: sun 0.125
   const V3 soil = v3(0.171f, 0.141f, 0.084f);
   near("Q4 gor_01 sun Y", lumY(sunTerm(soil, v3(0.8f, 1.0f, 0.5f), std::sin(70 * d2r), 0, 1, 1)), 0.125, 0.001);
   // ... shadowed: x Vrt 0.2 (V_sun = min(Vb 1, 0.2)) -> 0.025; IBL 0.169 x 0.2 = 0.034
@@ -445,7 +505,7 @@ void rowTable() {
 
 // Q29: forward translucents
 void forward() {
-  // the worked pixel: mri_01 Mt_BlueFilter1, trans, unlit, row 0 (e36 1, e40 1, emission 0); a (0, 0.0078, 0.651),
+  // the worked pixel: mri_01 #h01d2e8d06133d456, trans, unlit, row 0 (e36 1, e40 1, emission 0); a (0, 0.0078, 0.651),
   // alpha 0.53 over (0.30, 0.25, 0.20): (0.141, 0.122, 0.439)
   const Row r0 = rowBase(0);
   const V3 o = fwdUnlit(v3(0.0f, 0.0078f, 0.651f), r0.unlit, 0.0f, r0.ratio);
@@ -525,7 +585,7 @@ void shade() {
 }
 // the forward probe shadow and the shadow factor's colour and lift (their worked numbers)
 void probeShadowAndLift() {
-  // gor_01 Mt_Puddle facing up: s 0.30, intensity 0.9 -> x = r = V_sun = 0.370; the sun diffuse x 0.370
+  // gor_01 #hcc895dfa60696edd facing up: s 0.30, intensity 0.9 -> x = r = V_sun = 0.370; the sun diffuse x 0.370
   const float r = shadeB(0.30f, 0.9f, false, 0, 0, 1);
   near("probe shadow r (gor_01 puddle)", r, 0.370, 5e-4);
   const V3 sun = fwdSun(V3{0.8f, 1.0f, 0.5f}, std::sin(70.0f * 3.14159265f / 180.0f), v3(0.3f), 1.0f, 1.0f);
@@ -651,15 +711,27 @@ void cascades() {
 #include "remake_casc_test.inc"
 #include "remake_post_test.inc"
 #include "remake_lamps_test.inc"
+#include "remake_lightfade_test.inc" // (the timed light changes)
+#include "remake_nearfade_test.inc" // (the objects that fade near the camera)
 #include "remake_chars_test.inc"
 #include "remake_offs_test.inc"
 #include "remake_decal_test.inc"
+#include "remake_ground_test.inc"
 #include "remake_nmap_test.inc" // (the normal maps)
+#include "remake_papercast_test.inc" // (the paper-shaped shadows)
 #include "remake_lod_test.inc"  // (the model level of detail)
 #include "remake_leaf_test.inc" // (the tracing-paper leaves)
+#include "remake_finale_test.inc" // (the finale's light)
+#include "remake_hands_test.inc" // (the finale's hands)
+#include "remake_star_test.inc" // (the star tiles)
+#include "remake_sea_test.inc" // (the moving sea and the sway under it)
 
 int main() {
   forward();
+  paperTurn();
+  paperBox();
+  paperPack();
+  paperShade();
   probeShadowAndLift();
   ssao();
   paperCut();
@@ -683,12 +755,21 @@ int main() {
   test_coat();
   test_post();
   test_lamps();
+  test_lightfade();
+  test_nearfade();
   test_chars();
   test_offs();
   test_decal();
+  test_ground();
+  test_grass();
+  test_prints();
   test_nmap();
   test_lod();
   test_leaf();
+  test_finale();
+  test_sea();
+  test_star();
+  test_hands();
   std::printf("remake_deferred_test: %d checks, %d failed\n", sChecks, sFails);
   return sFails == 0 ? 0 : 1;
 }

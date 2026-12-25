@@ -1,0 +1,56 @@
+{
+ "desc": "Once a file: with the bush's ambush over, passing it again starts none; the Koopa Troopa walks the room as the game's own",
+ "groups": [
+  "world",
+  "maps_remake",
+  "ambush"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_RULE_TRACE": "1",
+  "TTYD_EXIT_FRAMES": 26000,
+  "TTYD_MAP": "hei_02",
+  "TTYD_STORY": "30",
+  "TTYD_GSWF": "7183",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_AUTO_BATTLE_TURNS": 200,
+  "TTYD_GOD": "1",
+  "TTYD_GOD_POWER": "10"
+ },
+ "settings": {
+  "remake_ambushes": 2
+ },
+ "input": [
+  "wait 120",
+  "press_until_control b 1500",
+  "wait 30",
+  "goto 20 0 40",
+  "wait 20",
+  "goto 130 0 40",
+  "wait 60",
+  "until control 9000",
+  "goto 20 0 40",
+  "wait 20",
+  "goto 130 0 40",
+  "wait 60",
+  "until control 9000",
+  "where",
+  "end"
+ ],
+ "timeout": 400,
+ "log_must": [
+  "hei_02: the ambush is over",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "the ambush, Mario"
+ ]
+}

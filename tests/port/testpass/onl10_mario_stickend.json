@@ -1,0 +1,65 @@
+{
+ "desc": "the stick from before a guest led Mario is never played again: tilted as they begin to lead, let go long before the host leads him again, and he stands still then (before: he ran by himself for up to a second)",
+ "groups": [
+  "online",
+  "together",
+  "onl10"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "gor_01,s_bero",
+  "TTYD_STORY": "21",
+  "TTYD_PARTY": "1",
+  "TTYD_GSWF": "235",
+  "TTYD_EXIT_FRAMES": 3000,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_GOD": 1,
+  "TTYD_ONL_MARIO": 1
+ },
+ "online": {
+  "pace": 60,
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 2700"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_SYNC_SEAT_YES": "1",
+     "TTYD_ONL_MARIO_END": 2200
+    },
+    "log_must": [
+     "mario: led by player 2",
+     "test: the guest's lead ends \\(it led\\)",
+     "test: a second after the lead's end Mario has moved 0\\.\\d units"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait 690",
+     "stick 127 0 200",
+     "wait 200",
+     "stick -127 0 60",
+     "wait 1800"
+    ],
+    "env": {
+     "TTYD_SYNC_SEAT_ASK_AT": "700:1"
+    },
+    "log_must": [
+     "mario: this game's own leads"
+    ]
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false
+  },
+  "faults": "delay:65-85,drop:5"
+ },
+ "timeout": 420
+}

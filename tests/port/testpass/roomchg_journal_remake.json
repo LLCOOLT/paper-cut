@@ -141,6 +141,8 @@
   "anchor": "gc",
   "need_music": true,
   "resume_s": 12,
+  "quiet_max_db": 14,
+  "rise_max_db": 8,
   "cont_ms": 12
  }
 }

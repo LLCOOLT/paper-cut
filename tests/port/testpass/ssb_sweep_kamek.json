@@ -1,5 +1,5 @@
 {
- "desc": "Sticker Star bosses' move sweep, Kamek: $TTYD_SSB_TEST takes Mario to it in Star Haven, the fight starts as spmb/ssb_fight_* rows do, and $TTYD_SSB_SWEEP=1 has it play each of its moves in turn (its second form's after the change), held up until all have been, three stills of each from its move's script (wind-up, release, hit: ssbsheet_*); tools/port/boss_sheet.py auto makes the contact sheet",
+ "desc": "Sticker Star bosses' move sweep, Kamek: $TTYD_SSB_TEST takes Mario to it in Star Haven, the fight starts as spmb/ssb_fight_* rows do, and $TTYD_SSB_SWEEP=1 has it play each of its moves in turn (its second form's after the change), held up until all have been, three stills of each from its move's script (wind-up, release, hit: ssbsheet_*); tools/port/boss_sheet.py auto makes the contact sheet. What hits it lands on what's drawn and its shadow is about its size ($TTYD_BOSS_CONTACT)",
  "groups": [
   "ss_bosses",
   "ssb_sweep"
@@ -19,7 +19,8 @@
   "TTYD_AUTO_BATTLE": "1",
   "TTYD_SS_SOURCE": "{ssdisc}",
   "TTYD_SSB_TEST": "5",
-  "TTYD_SSB_SWEEP": "1"
+  "TTYD_SSB_SWEEP": "1",
+  "TTYD_BOSS_CONTACT": "1"
  },
  "settings": {
   "background_input": 1,
@@ -27,7 +28,7 @@
   "window_w": 1280,
   "window_h": 720,
   "widescreen": 1,
-  "ss_link": 1,
+  "lab_ss_link": 1,
   "ss_bosses": 1
  },
  "input": [
@@ -45,12 +46,14 @@
  "log_must": [
   "^\\[ssb\\] Kamek: the fight is set",
   "^\\[ssb\\] sweep: Kamek plays move",
-  "^\\[ssb\\] sheet: Kamek move 1 c_hit"
+  "^\\[ssb\\] sheet: Kamek move 1 c_hit",
+  "^\\[contact\\] .*: its shadow .*: OK$"
  ],
  "log_must_not": [
   "OSPanic",
   "STUCK",
-  "\\*\\*\\* crash"
+  "\\*\\*\\* crash",
+  "^\\[contact\\] .*: (THROUGH|SHORT|OVERSIZED|SMALL)$"
  ],
  "timeout": 2700,
  "expect_shots": [

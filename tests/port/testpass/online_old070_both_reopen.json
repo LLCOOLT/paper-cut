@@ -1,0 +1,124 @@
+{
+ "desc": "As online_old070_both, but the guest's app is ended by the system in the background and opened again: back in the same room and seat with its session and ticket (the Multiplayer page's Rejoin), then the host leaves with The room goes on without its host on: it names the guest, who hosts the room on, on the same relay",
+ "groups": [
+  "online",
+  "online_old"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "env": {
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_GOD": 1,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_MAP": "hei_03",
+  "TTYD_STORY": 29,
+  "TTYD_PARTY": "1",
+  "TTYD_EXIT_FRAMES": 60000,
+  "TTYD_LABS": "succession",
+  "TTYD_SET_lab_succession": "1"
+ },
+ "online": {
+  "link": "local",
+  "code": "7K3Q-RXYM",
+  "relay_vars": {
+   "RELAY_DAY_REQUESTS": 100000000
+  },
+  "players": [
+   {
+    "role": "host",
+    "tree": "ref070",
+    "input": [
+     "wait_peer coop1 60000",
+     "wait_peer room1 60000",
+     "wait 300",
+     "battle 4",
+     "wait_seq 4 3000",
+     "wait_seq 2 12000",
+     "wait 300",
+     "walk_to e_bero 3000",
+     "wait_map hei_04 3000",
+     "wait_peer map=hei_04 12000",
+     "wait 200",
+     "give 148",
+     "coins 20",
+     "wait_peer !here 60000",
+     "wait 60",
+     "give 149",
+     "coins 7",
+     "wait_peer here 60000",
+     "wait_peer map=hei_04 12000",
+     "wait 900",
+     "online leave",
+     "wait 1500"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 1
+    },
+    "log_must": [
+     "net: in the relay's room 7K3Q as the host",
+     "net: session with player 2",
+     "the shared battle begins",
+     "co-op: player 2 is back: seat 2 again",
+     "succession: the host leaves: the room passes to player 2"
+    ],
+    "log_must_not": [
+     "another game took this place",
+     "WORLD MISMATCH",
+     "DRIFT",
+     "this battle alone",
+     "That room code isn't from",
+     "There's no relay"
+    ]
+   },
+   {
+    "role": "guest",
+    "tree": "ref070",
+    "input": [
+     "wait_peer here 60000",
+     "wait 60000"
+    ],
+    "env": {
+     "TTYD_SYNC_BACKGROUND_AT": "9000:1000:kill"
+    },
+    "log_must": [
+     "net: in the relay's room 7K3Q as the guest",
+     "net: session with player 1",
+     "co-op: the host went to hei_04",
+     "the shared battle begins",
+     "test: the system ends the app in the background \\(no Leave\\)",
+     "resume: back in the room this game was in \\(player 2, seat 2\\): on",
+     "co-op: welcome back: seat 2 \\(again\\)",
+     "succession: the host left and named this game: this game takes the room",
+     "handoff: the room's save loaded and the room hosted .*: on"
+    ],
+    "log_must_not": [
+     "another game took this place",
+     "WORLD MISMATCH",
+     "DRIFT",
+     "this battle alone",
+     "That room code isn't from",
+     "There's no relay"
+    ],
+    "relaunch": {
+     "env": {
+      "TTYD_SYNC_JOIN_ROOM": null,
+      "TTYD_SYNC_RESUME": 1
+     },
+     "input": [
+      "wait_peer here 60000",
+      "wait_map hei_04 60000",
+      "wait_peer !here 60000",
+      "wait 3000"
+     ]
+    }
+   }
+  ],
+  "check": {
+   "progress": false,
+   "battle_ended": true
+  }
+ },
+ "timeout": 600
+}

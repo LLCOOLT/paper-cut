@@ -1,0 +1,157 @@
+{
+ "desc": "The Art page opens a chapter at a time (0.7.1), a real file from chapter 1 whose story and Star Pieces come on as it plays: the story over, every Star Piece of chapter 1 found and nine of chapter 2's ten. Chapter 1, chapter 8 and the specials are open and marked New, the rest shut with what opens them; the last piece looked at full screen, and its New is gone",
+ "groups": [
+  "remake_pages"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_LABS": "trophy_gallery,remake_music",
+  "TTYD_REMAKE_MUSIC_DIR": "{remakedir}",
+  "TTYD_TROPHY_GALLERY_TEST": "wall",
+  "TTYD_ART_GALLERY_TEST": "0",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_PAUSE_ROW": "Modes/Story/Visit the trophy room",
+  "TTYD_MODERUN": "1",
+  "TTYD_LOAD_SAVE": "{out}/user/start.gci",
+  "TTYD_LOAD_SAVE_SLOT": "0"
+ },
+ "settings": {
+  "background_input": 1,
+  "achievements": 1,
+  "remake_gallery": 1,
+  "skip_scenes": 1,
+  "skip_any_scene": 1,
+  "aspect_ratio": 2,
+  "window_w": 1280,
+  "window_h": 720
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control a 3000",
+  "wait 60",
+  "story 405",
+  "flag 5603",
+  "flag 5604",
+  "flag 5605",
+  "flag 5606",
+  "flag 5607",
+  "flag 5598",
+  "flag 5599",
+  "flag 5600",
+  "flag 5601",
+  "flag 5602",
+  "flag 5612",
+  "flag 5613",
+  "flag 5614",
+  "flag 5615",
+  "flag 5616",
+  "flag 5617",
+  "flag 5608",
+  "flag 5610",
+  "flag 5609",
+  "dev wait 60",
+  "dev pad 1 attach",
+  "dev wait 30",
+  "dev pad 1 start 4",
+  "dev until menu 120",
+  "dev wait 40",
+  "dev ifnot tab=settings then pad 1 right 4",
+  "dev wait 16",
+  "dev ifnot tab=settings then pad 1 right 4",
+  "dev wait 16",
+  "dev ifnot tab=settings then pad 1 right 4",
+  "dev wait 16",
+  "dev ifnot tab=settings then pad 1 right 4",
+  "dev wait 16",
+  "dev ifnot tab=settings then pad 1 right 4",
+  "dev wait 16",
+  "dev ifnot tab=settings then pad 1 right 4",
+  "dev wait 16",
+  "dev ifnot tab=settings then pad 1 right 4",
+  "dev wait 16",
+  "dev ifnot tab=settings then pad 1 right 4",
+  "dev wait 16",
+  "dev ifnot tab=settings then pad 1 right 4",
+  "dev wait 16",
+  "dev ifnot tab=settings then pad 1 right 4",
+  "dev wait 16",
+  "dev expect tab=settings",
+  "dev pad 1 a 4",
+  "dev wait 90",
+  "dev expect page=settings",
+  "dev pad 1 a 4",
+  "dev wait 14",
+  "dev pad 1 a 4",
+  "dev wait 14",
+  "dev until map=tik_t0 3000",
+  "press_until_control a 3000",
+  "dev wait 420",
+  "shot 01_shut",
+  "dev pad 1 up 4",
+  "dev wait 40",
+  "dev wait 200",
+  "shot 02_new",
+  "dev pad 1 a 4",
+  "dev wait 300",
+  "shot 03_piece",
+  "dev pad 1 cancel 4",
+  "dev wait 40",
+  "shot 04_seen",
+  "end"
+ ],
+ "expect_shots": [
+  "01_shut",
+  "02_new",
+  "03_piece",
+  "04_seen"
+ ],
+ "log_must": [
+  "^\\[gameplus\\] file 1 had 0 Star Pieces",
+  "^\\[trophy\\] visit from gor_01",
+  "^\\[art\\] test: \\d+ pieces, \\d+ open",
+  "^\\[art\\] group 0: shut, Star Pieces 0 of 31",
+  "^\\[art\\] group 1: open, Star Pieces 10 of 10",
+  "^\\[art\\] group 2: shut, Star Pieces 9 of 10",
+  "^\\[art\\] group 8: open, Star Pieces 0 of 0",
+  "^\\[art\\] group 9: open, Star Pieces 0 of 0",
+  "^\\[art\\] piece (\\d+) of \\1: Specials",
+  "^\\[art\\] back to the list"
+ ],
+ "log_must_not": [
+  "\\[flows\\] (FAIL|STUCK)",
+  "OSPanic",
+  "font: no glyph for",
+  "\\[trophy-gallery\\] closed: out of the room"
+ ],
+ "timeout": 900,
+ "clip": {
+  "from": "@01_shut",
+  "to": "@04_seen",
+  "step": 2,
+  "width": 1280,
+  "max_mb": 60,
+  "feature": "Art Gallery by chapter",
+  "shows": "shut chapters, a new piece, the piece full screen, back with New gone"
+ },
+ "user_gen": [
+  {
+   "script": "tools/port/full_run_card.py",
+   "args": [
+    "02_frankly"
+   ],
+   "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+  },
+  {
+   "script": "tools/port/full_run_card.py",
+   "args": [
+    "02_frankly"
+   ],
+   "dest": "start.gci"
+  }
+ ]
+}

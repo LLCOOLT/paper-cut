@@ -1,0 +1,78 @@
+{
+ "desc": "a guest with 77 coins not saved yet joins, takes the room over when the host leaves, and goes to the title without leaving it (as a Game Over does): their file picked in the file select is their game as they left it to join, with the 77 coins (before: the older save, without a word)",
+ "groups": [
+  "online"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "21",
+  "TTYD_GSWF": "235",
+  "TTYD_SET_lab_succession": "1",
+  "TTYD_EXIT_FRAMES": 14000
+ },
+ "online": {
+  "link": "relay",
+  "pace": 60,
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait_peer coop1 6000",
+     "wait 900",
+     "online leave",
+     "wait 300"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 1
+    },
+    "checked": false,
+    "exit": "any"
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait 200",
+     "coins 10",
+     "save",
+     "wait 60",
+     "coins 77",
+     "wait 4300",
+     "hold b+x+start 60",
+     "wait_seq 1 900",
+     "wait 120",
+     "press_until_seq start 6 1200",
+     "wait 600",
+     "press_until_map a gor_01 3000",
+     "until control 1500",
+     "where",
+     "wait 200"
+    ],
+    "env": {
+     "TTYD_SYNC_AT": 1600
+    },
+    "log_must": [
+     "handoff: the room's save loaded and the room hosted",
+     "\\[coop\\] file 1: this player's own game as it was kept",
+     "\\[input\\] where: map 'gor_01'.*coins 77,"
+    ],
+    "log_must_not": [
+     "\\*\\*\\* crash"
+    ],
+    "user_files": [
+     "tests/port/upgrade/0.4.1/card1.gci>USA/Card A/01-G8ME-mariost_save_file.gci"
+    ]
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false,
+   "names": false
+  }
+ },
+ "timeout": 500
+}

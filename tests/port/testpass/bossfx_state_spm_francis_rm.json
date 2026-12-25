@@ -20,6 +20,7 @@
   "TTYD_SPM_SOURCE": "{spmdisc}",
   "TTYD_SPMB_TEST": "4",
   "TTYD_SPMB_SWEEP": "1",
+  "TTYD_BOSS_CONTACT": "1",
   "TTYD_BOSSFX_CHECK": "1",
   "TTYD_BOSSFX_EXPECT": "{repo}/tests/port/bossfx_expect.txt",
   "TTYD_REMAKE_ROOT": "{remakedir}",
@@ -50,6 +51,7 @@
   "^\\[spmb\\] Francis: the fight is set",
   "^\\[spmb\\] sweep: Francis plays move",
   "^\\[spmb\\] sheet: Francis move 1 c_hit",
+  "^\\[contact\\] .*: its shadow .*: OK$",
   "^\\[bossfx\\] expected table: [1-9]",
   "^\\[bossfx\\] Francis move 1: anim ok / fx .* ok / visible ok",
   "^\\[bossfx\\] Francis move 2: anim ok / fx .* ok / visible ok",
@@ -60,6 +62,7 @@
   "OSPanic",
   "STUCK",
   "\\*\\*\\* crash",
+  "^\\[contact\\] .*: (THROUGH|SHORT|OVERSIZED|SMALL)$",
   "^\\[bossfx\\] .*FAIL"
  ],
  "timeout": 2700,

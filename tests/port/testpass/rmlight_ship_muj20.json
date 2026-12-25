@@ -39,6 +39,7 @@
   "sub_C4_after"
  ],
  "log_must": [
+  "^\\[subparams\\] blend C[0-9]+ even: biggest step",
   "^\\[subparams\\] ship_ghosts: C4 over [1-9][0-9]* ms after [1-9][0-9]* ms \\(from the player's scripts\\)",
   "^\\[subparams\\] blend C4 done after [1-9][0-9]* ms",
   "^\\[subparams\\] ship_mist: C6 over [1-9][0-9]* ms after [0-9]+ ms \\(from the player's scripts\\)",
@@ -47,8 +48,17 @@
   "^\\[subparams\\] blend C7 done after [1-9][0-9]* ms"
  ],
  "log_must_not": [
+  "^\\[subparams\\] blend [A-Za-z0-9]+ UNEVEN",
   "OSPanic",
   "\\[input\\] FAIL"
  ],
- "timeout": 900
+ "timeout": 900,
+ "clip": {
+  "from": 900,
+  "to": 1330,
+  "step": 2,
+  "width": 1280,
+  "feature": "The remake's light fades from one look to the next",
+  "shows": "the ship at sea: day to night and back to day"
+ }
 }

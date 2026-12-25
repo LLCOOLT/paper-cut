@@ -1,0 +1,57 @@
+{
+ "desc": "A stranger without the code takes the free place of a room whose host waits, and sends 5000 broken key rounds in one message, then more (sync_test_relay.py --keyflood): the host answers a few, asks the relay to take it out, plays on, and the friend with the code gets in after. Before, it answered every one, each a new round of the key's work, its game standing still meanwhile",
+ "groups": [
+  "online"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "gor_01"
+ },
+ "online": {
+  "link": "relay",
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 60",
+     "coins 150",
+     "wait_peer here 90000",
+     "wait 900"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_EXIT_FRAMES": 40000
+    },
+    "log_must": [
+     "net: too many key rounds at once from player 2's place",
+     "key rounds in a row that weren't: out",
+     "the relay asked to take player 2's place's game out"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait_peer here 90000",
+     "wait 1200"
+    ],
+    "env": {
+     "TTYD_EXIT_FRAMES": 40000,
+     "TTYD_SYNC_AT": 4500
+    }
+   }
+  ],
+  "relay_args": [
+   "--keyflood",
+   "1"
+  ]
+ },
+ "file_must": {
+  "relay.txt": [
+   "keyflood: \\d\\d? answers to its broken rounds"
+  ]
+ },
+ "timeout": 400
+}

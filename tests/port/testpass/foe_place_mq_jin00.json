@@ -1,0 +1,87 @@
+{
+ "desc": "Creepy Steeple (jin_00, battle 8: BTLNO_JIN_00_02's Boo fights on stg_04_2, a stage the game never hangs an enemy on) with Master Quest's fights (remix2_fights 2, the curated set): four fights on four remix seeds, so some draw its 'BOO SWOOPER BOO SWOOPER' line. Its Swoopers are the steeple hall's set-ups (hanging); on this stage they now start in flight, as the Pit's and the Glitz Pit's do. Shots: each fight's opening",
+ "groups": [
+  "foe_place",
+  "master_quest",
+  "battles"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "settings": {
+  "lab_remix_v2": 1,
+  "remix2_fights": 2,
+  "remix2_notes": 0,
+  "battle_speed": 2,
+  "remix2_traits": 1
+ },
+ "env": {
+  "TTYD_MAP": "jin_00",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_LABS": "remix_v2",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_AUTO_BATTLE_TURNS": "200",
+  "TTYD_GOD": "1",
+  "TTYD_GOD_POWER": "10",
+  "TTYD_BATTLE_UNIT_LOG": "1",
+  "TTYD_FOE_PLACE_LOG": "1",
+  "TTYD_EXIT_FRAMES": 30000
+ },
+ "input": [
+  "wait 240",
+  "press_until_control b 1500",
+  "wait 30",
+  "setting remix_seed 11",
+  "battle 8",
+  "until battle start 2000",
+  "wait 200",
+  "shot fight1",
+  "until battle over 9000",
+  "wait 200",
+  "press_until_control b 1500",
+  "wait 30",
+  "setting remix_seed 12",
+  "battle 8",
+  "until battle start 2000",
+  "wait 200",
+  "shot fight2",
+  "until battle over 9000",
+  "wait 200",
+  "press_until_control b 1500",
+  "wait 30",
+  "setting remix_seed 13",
+  "battle 8",
+  "until battle start 2000",
+  "wait 200",
+  "shot fight3",
+  "until battle over 9000",
+  "wait 200",
+  "press_until_control b 1500",
+  "wait 30",
+  "setting remix_seed 14",
+  "battle 8",
+  "until battle start 2000",
+  "wait 200",
+  "shot fight4",
+  "until battle over 9000",
+  "wait 200",
+  "press_until_control b 1500",
+  "wait 30",
+  "end"
+ ],
+ "expect_shots": [
+  "fight1",
+  "fight2"
+ ],
+ "log_must": [
+  "^\\[battle\\] unit btl_un_basabasa: ",
+  "^\\[foeplace\\] btl_un_basabasa on stg_04_2: no ceiling to hang from; starts in flight"
+ ],
+ "log_must_not": [
+  "^\\[foeplace\\] \\S+ on stg_04_2: hangs from the ceiling"
+ ],
+ "timeout": 900
+}

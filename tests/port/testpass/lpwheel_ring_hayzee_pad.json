@@ -1,0 +1,56 @@
+{
+ "desc": "0.7.1: the Partner wheel held open as Luigi (Luigi's partners on, all six joined, Jerry out, story 300) opens on Luigi's partners' set: six tiles with their own faces, Hayzee pointed at (his name, and under it his next rank's moment, 'Super rank after chapter 6'), let go: Hayzee out in Flurrie's place. Shots: the ring, the field after",
+ "groups": [
+  "luigi_partners",
+  "lpwheel"
+ ],
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": 300,
+  "TTYD_PARTY": "1,2,3,4,5,6,7",
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_EXIT_FRAMES": 4000,
+  "TTYD_LUIGI_JOINED": 126,
+  "TTYD_WHEEL_TEST": "36,600,3",
+  "TTYD_LUIGI_WORN": "2"
+ },
+ "settings": {
+  "pm64_partners": 0,
+  "luigi_partners": 1,
+  "playable_luigi": 1,
+  "background_input": 1,
+  "wheel_abilities": 0
+ },
+ "input": [
+  "wait 120",
+  "press_until_control b 1500",
+  "wait 40",
+  "shot ring",
+  "wait 900",
+  "shot after",
+  "where",
+  "end"
+ ],
+ "expect_shots": [
+  "ring",
+  "after"
+ ],
+ "log_must": [
+  "^\\[wheel\\] test: set 3, 6 shown$",
+  "^\\[wheel\\] next rank: 36: Super rank after chapter 6$",
+  "^\\[wheel\\] partner 36 chosen$",
+  "^\\[luigi\\] wheel: Hayzee in partner 5's place$",
+  "where: .*partner 5 ",
+  "^\\[input\\] end$"
+ ],
+ "timeout": 300,
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[story\\] STUCK"
+ ]
+}

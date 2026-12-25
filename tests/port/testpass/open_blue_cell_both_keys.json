@@ -1,0 +1,52 @@
+{
+ "desc": "Open world: the blue cell (mri_03) opened with both cells' keys in hand (chapter 2 at story 95): the Blue Key picked, the Blue Key taken, the Red Key still in hand for the red cell (the lock took the red one, and the red cell stayed shut)",
+ "groups": [
+  "rando",
+  "bugs"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "mri_03,w_bero",
+  "TTYD_STORY": "95",
+  "TTYD_PARTY": "1",
+  "TTYD_OPEN_SEED": "OWMRI03",
+  "TTYD_OPEN_TRACKS": "2:95",
+  "TTYD_OPEN_ITEMS": "0x10,0x11",
+  "TTYD_OPEN_FLAGS": "2876,2879,2832,2833",
+  "TTYD_GSW": "651:9",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_EXIT_FRAMES": 30000
+ },
+ "input": [
+  "wait 120",
+  "press_until_control a 3000",
+  "where have 16 17",
+  "walk_to -245 -30 900",
+  "walk_to -245 -45 100",
+  "hold up 6",
+  "press a",
+  "press_until_story a 101 9000",
+  "press_until_control a 3000",
+  "where have 16 17",
+  "where flag GSWF_MRI03_BLUE_CELL_UNLOCKED",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "\\[open\\] file stamped: seed 'OWMRI03'",
+  "\\[open\\] test: item 0x11 in hand",
+  "\\[input\\] where: map 'mri_03'.*story 101\\b",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "walk_to \\S+: not reached",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 600
+}

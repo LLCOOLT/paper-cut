@@ -1,0 +1,15 @@
+{
+ "desc": "The save checker (no game: tools/port/savecheck.py): the save code driven through every short order of a player's actions (a new game, play, a Save Block, autosave, quick resume and Continue, chapter select, copy, erase, Save files, a lent run, shared storage); after every step what the player owns is one true copy of it",
+ "groups": [
+  "savecheck",
+  "saves"
+ ],
+ "versions": [
+  "us"
+ ],
+ "tool": ["savecheck.py", "--build", "{aurora}", "--depth", "3", "--jobs", "2", "--limit", "20", "--brief"],
+ "log_must": [
+  "orders up to 3"
+ ],
+ "timeout": 600
+}

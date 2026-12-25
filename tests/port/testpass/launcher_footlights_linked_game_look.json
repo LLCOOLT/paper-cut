@@ -12,7 +12,6 @@
  "settings": {
   "window_w": 1600,
   "window_h": 900,
-  "launcher_style": 1,
   "launcher_popup": 0
  },
  "env": {

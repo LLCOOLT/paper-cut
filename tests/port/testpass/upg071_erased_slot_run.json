@@ -1,0 +1,93 @@
+{
+ "desc": "A new file in the slot of a file played before in the same start: file 1 loaded (its randomizer run is this start's), back to the title, file 1 erased and a new game started in its place: the new file has this start's run like any new file. Before, the slot still counted as the loaded file's, the new save had no run, and its next load started the game again without the randomizer",
+ "groups": [
+  "saves",
+  "settings3"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "user_gen": [
+  {
+   "script": "tools/port/s5_card.py",
+   "args": [
+    "02_frankly",
+    "--file",
+    "id=00000000a7100001|char=mario|s.playable_luigi=0|run.rando=PC1-000000F-S5FILEB|run.ap=-"
+   ],
+   "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+  }
+ ],
+ "user_files": [
+  "tests/port/testpass/files/s5/randomizer_b.json>randomizer.json",
+  "tests/port/testpass/files/s5/asked.txt>Save files/USA/randomizer_files.txt"
+ ],
+ "settings": {
+  "settings_per_file": 1
+ },
+ "env": {
+  "TTYD_EXIT_FRAMES": 16000
+ },
+ "input": [
+  "press_until_seq a 1 4800",
+  "press_until_seq start 6 1200",
+  "wait 600",
+  "press_until_seq a 2 3000",
+  "wait 300",
+  "hold b+x+start 60",
+  "wait_seq 1 1800",
+  "wait 120",
+  "press_until_seq start 6 1800",
+  "wait 720",
+  "hold down 6",
+  "wait 30",
+  "hold down 6",
+  "wait 30",
+  "press a",
+  "wait 60",
+  "press a",
+  "wait 200",
+  "shot erase_ask",
+  "press up",
+  "wait 20",
+  "press a",
+  "wait 600",
+  "shot erased",
+  "press a",
+  "wait 200",
+  "hold up 6",
+  "wait 30",
+  "hold up 6",
+  "wait 30",
+  "shot empty",
+  "press a",
+  "wait 300",
+  "press a",
+  "wait 30",
+  "press start",
+  "wait 120",
+  "shot name",
+  "press up",
+  "wait 10",
+  "press a",
+  "wait 900",
+  "shot saved",
+  "end"
+ ],
+ "log_must": [
+  "^\\[s5\\] file 1: its run is this start's",
+  "^\\[s5\\] file \\S+: its run stamped \\(a new file\\): rando PC1-000000F-S5FILEB, ap -"
+ ],
+ "file_must": {
+  "user/USA/Card A/01-G8ME-mariost_save_file.gci": [
+   "run\\.rando=PC1-000000F-S5FILEB\\n"
+  ]
+ },
+ "file_must_not": {
+  "user/USA/Card A/01-G8ME-mariost_save_file.gci": [
+   "id=00000000a7100001"
+  ]
+ },
+ "timeout": 400
+}

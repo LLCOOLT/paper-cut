@@ -1,0 +1,58 @@
+{
+ "groups": [
+  "choice139"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "desc": "#139's choices with Text from the remake off (the disc's text) and Play as Bowser: Rogueport's item shop (gor_01): the choice opens with its rows, down picks the second (sell), A, the list, B backs out to Mario free. No crash, no choice read from a closed window, no text without its <select>",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 8000,
+  "TTYD_STORY_KICK": "talk:shopper_talk_evt",
+  "TTYD_STORY_KICK_AFTER": "60"
+ },
+ "settings": {
+  "background_input": 1,
+  "playable_luigi": 3,
+  "remake_text_lang": 0
+ },
+ "timeout": 600,
+ "input": [
+  "wait 300",
+  "press_until_choice a 1500",
+  "dev wait 30",
+  "shot choice",
+  "press down",
+  "wait 10",
+  "press a",
+  "wait 120",
+  "shot after",
+  "press_until_control b 1500",
+  "wait 30",
+  "where",
+  "end"
+ ],
+ "expect_shots": [
+  "choice",
+  "after"
+ ],
+ "log_must": [
+  "^\\[choice\\] frame x ",
+  "^\\[input\\] where: map 'gor_01'",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\[flows\\] FAIL",
+  "SIGSEGV",
+  "\\*\\*\\* crash",
+  "\\bassert",
+  "its window closed before a pick",
+  "its text has no <select>",
+  "^\\[remake text\\] "
+ ]
+}

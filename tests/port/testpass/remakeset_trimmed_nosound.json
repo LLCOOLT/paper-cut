@@ -1,0 +1,53 @@
+{
+ "desc": "A copy of the remake with ui and data, and font and msg, which the windows' lettering is made from, without sound: every icon, menu and window is made. The windows are 889 or more, 0 rows left out: 0.7.0 had 889, and the table grows with each version",
+ "groups": [
+  "remake_set"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "disc": false,
+ "library": [
+  "us"
+ ],
+ "library_last": true,
+ "env": {
+  "TTYD_NO_LAUNCHER": null,
+  "TTYD_LAUNCHER_TAB": "Settings",
+  "TTYD_SETTINGS_SEARCH": "Remake",
+  "TTYD_LABS": "remake_icons,remake_maps",
+  "TTYD_REMAKE_PREPARE": "exit",
+  "TTYD_REMAKE_PICK": "trimns",
+  "TTYD_LAUNCHER_SHOT": "1:prepare_running",
+  "TTYD_LAUNCHER_STILL": 1,
+  "TTYD_WATCHDOG": 300
+ },
+ "settings": {
+  "remake_look": 1
+ },
+ "log_must": [
+  "^\\[remake icons\\] 425 made, 0 not in the remake's set, \\d+ not on this disc, 0 failed$",
+  "^\\[remake ui\\] (?:889|89\\d|9\\d\\d|[1-9]\\d{3,}) pieces made, 0 rows not in the remake, \\d+ not on this disc, 0 failed$",
+  "^\\[remake\\] both sets prepared"
+ ],
+ "exit": "any",
+ "timeout": 480,
+ "user_gen": [
+  {
+   "script": "tools/port/trim_remake_copy.py",
+   "args": [
+    "{remakedir}",
+    "ui",
+    "data",
+    "font",
+    "msg"
+   ],
+   "dest": "trimns"
+  }
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash"
+ ]
+}

@@ -1,0 +1,64 @@
+{
+ "desc": "The host's phone holds its game 30 s with its connection closed (TTYD_SYNC_BACKGROUND_AT ...:close) and the guest's own app is away 2 s meanwhile: the relay lets no guest in without a host, and the guest goes on asking for as long as it waits for its host (TTYD_SYNC_GIVE_UP=10 is a joining game's patience, not its), so both are together again. Before, it stopped trying while the window still said it was waiting",
+ "groups": [
+  "online"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "gor_01"
+ },
+ "online": {
+  "link": "local",
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 60",
+     "coins 150",
+     "wait_peer here 60000",
+     "wait_peer !here 60000",
+     "wait_peer here 60000",
+     "coins 20",
+     "wait 900"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_EXIT_FRAMES": 40000,
+     "TTYD_SYNC_BACKGROUND_AT": "4000:30000:close"
+    },
+    "log_must": [
+     "net: back from the background after 30 s"
+    ],
+    "log_must_not": [
+     "\\] f[0-9]+ end: "
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait_peer here 60000",
+     "wait_peer !here 60000",
+     "wait_peer here 60000",
+     "wait 2400"
+    ],
+    "env": {
+     "TTYD_EXIT_FRAMES": 60000,
+     "TTYD_SYNC_BACKGROUND_AT": "5000:2000:close",
+     "TTYD_SYNC_GIVE_UP": 10
+    },
+    "log_must": [
+     "asking the relay again \\(it said: No one is hosting",
+     "co-op: the host's game is back after"
+    ],
+    "log_must_not": [
+     "no more tries until Try again",
+     "\\] f[0-9]+ end: "
+    ]
+   }
+  ]
+ },
+ "timeout": 400
+}

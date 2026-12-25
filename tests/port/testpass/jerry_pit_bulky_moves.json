@@ -1,0 +1,71 @@
+{
+ "desc": "0.7.1 crash report (Pit, Brothers mode, Luigi's partners: 'Jerry caused a big bob-omb to explode and then the game crashed'): Jerry's moves in turn (the move sweep) against the Pit's floor-42 lineup of Bulky Bob-ombs (BTLNO_JON_42): his Lit Fuse lights one, it goes off on its turn and sets the others off, every Stylish of his landing taken, until the battle is won; no crash (it crashed in btlevtcmd_AudienceDeclareAcrobatResult), the graphics stats every 300 frames and no frame buffer filling",
+ "groups": [
+  "luigi_partners",
+  "brothers"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "jon_00,dokan_2",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "3,1,2,4,5,6,7",
+  "TTYD_PARTY_RANK": 2,
+  "TTYD_LUIGI_JOINED": 4,
+  "TTYD_LUIGI_WORN": "2",
+  "TTYD_LUIGI_RANK": "2:2",
+  "TTYD_STYLISH_AUTO": "1",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_MOVE_SWEEP": 1,
+  "TTYD_AUTO_BATTLE_TURNS": 200,
+  "TTYD_GOD": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GFX_STATS": "300",
+  "TTYD_EXIT_FRAMES": 30000
+ },
+ "settings": {
+  "pm64_partners": 0,
+  "luigi_partners": 1,
+  "playable_luigi": 1,
+  "brothers_mode": 1,
+  "background_input": 1,
+  "ac_attack_assist": 2,
+  "battle_speed": 2
+ },
+ "input": [
+  "wait_map jon_00 3000",
+  "wait 120",
+  "press_until_control b 1500",
+  "wait 20",
+  "maxfp 99",
+  "fp 99",
+  "battle 22",
+  "wait_seq 4 900",
+  "until battle over 20000",
+  "until control 1200",
+  "wait 120",
+  "end"
+ ],
+ "log_must": [
+  "^\\[luigi_partners\\] Jerry in partner slot 3$",
+  "^\\[movesweep\\] sl_je_lit 'Lit Fuse' .*: used",
+  "^\\[battle log\\] Bulky Bob-omb \\w+ takes \\d+ damage\\.",
+  "^\\[battle log\\] Bulky Bob-omb( \\w)? attacks\\.",
+  "^\\[stylish\\] good: unit \\d+, weapon sl_je_",
+  "^\\[battle log\\] The battle is won\\.",
+  "^\\[gfxstats\\] frame \\d+: .*frame storage \\d+ KB"
+ ],
+ "log_must_not": [
+  "Frame \\w+ buffer full",
+  "\\*\\*\\* crash",
+  "OSPanic",
+  "\\[story\\] STUCK",
+  "\\[gfx\\] guard:"
+ ],
+ "repeat_ok": [
+  "^\\[hud\\] blink:"
+ ],
+ "timeout": 1200
+}

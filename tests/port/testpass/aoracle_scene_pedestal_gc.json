@@ -1,0 +1,60 @@
+{
+ "desc": "Audio oracle, the pedestal scene in the Thousand-Year Door's room (tik_05 mahojin_event, the prologue) with the GameCube's sound effects, music and ambience at 0: the baseline for aoracle_scene_pedestal_remake. Its circle and map sounds (SFX_EVT_MAP_KAKAGERU2, _2_2) are song-type effects (MusyX sequences), held for seconds; left out: steps, landings, text blips, windows and the ambience (the walk up and the talk, quiet under the scene's sounds); the circle's sound swells in from silence with no onset (sfx_missing_share 0.2)",
+ "groups": [
+  "audio",
+  "audio_oracle",
+  "aoracle_sfx",
+  "aoracle_gc"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "env": {
+  "TTYD_AUDIO_WAV": "{out}/audio.wav",
+  "TTYD_AUDIO_RATE": 48000,
+  "TTYD_MUSIC_LOG": 1,
+  "TTYD_SFX_LOG": 1,
+  "TTYD_MAP": "tik_05",
+  "TTYD_STORY": "17",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 6000
+ },
+ "settings": {
+  "music_volume": 0,
+  "ambience_volume": 0,
+  "background_input": 1,
+  "skip_scenes": 0,
+  "skip_any_scene": 0
+ },
+ "input": [
+  "wait_map tik_05 900",
+  "press_until_control b 1500",
+  "wait 60",
+  "walk_to 0 -100 600",
+  "wait 200",
+  "walk_to 0 -250 600",
+  "wait 2700  # (the pedestal's scene: KAKAGERU2 at the circle, KAKAGERU2_2 under the map, ~30 s held)",
+  "end"
+ ],
+ "log_must": [
+  "^\\[sfx log\\] frame \\d+: SFX_EVT_MAP_KAKAGERU2, ",
+  "^\\[sfx log\\] frame \\d+: SFX_EVT_MAP_KAKAGERU2_2, ",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "STUCK",
+  "OSPanic",
+  "\\[input\\] FAIL",
+  "TWICE: "
+ ],
+ "timeout": 600,
+ "audio_oracle": {
+  "music": false,
+  "sfx": true,
+  "sfx_ignore": "^SFX_(AMB_|MARIO_MOVE|MARIO_LANDING|PARTY_|MESSAGE|WINDOW_)",
+  "sfx_missing_share": 0.2
+ }
+}

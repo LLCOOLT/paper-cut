@@ -49,7 +49,7 @@ SOURCES = {
     "ss": dict(env=dict(G.SOURCES["ss"]["env"]), settings={"ss_music": 1}, what="Sticker Star's"),
     # a place's own pick differing from the soundtrack: the remake's, Rogueport's square its game's own track,
     # Petal Meadows the remake's Petalburg file (the pick by its file name): the zone between them one file on
-    "place": dict(env=dict(R["env"], TTYD_PLACE_MUSIC_CODE="PCPLACES1 remake STG0_GOR1==|STG1_HEI1=BGM_FLD_Village_S1_opus"),
+    "place": dict(env=dict(R["env"], TTYD_PLACE_MUSIC_CODE="PCPLACES1 remake STG0_GOR1==|STG1_HEI1=#h8a14c3093dcdd2ca"),
                   settings={"remake_music": 1, "place_music": 1}, oracle={"other_sounds": True},
                   what="the remake's with places' own picks (Rogueport's square the game's own, Petal Meadows "
                        "Petalburg's file)"),
@@ -84,7 +84,9 @@ TRIP = (["wait_seq 2 3000"] + SETTLE
         # its rooms east to the meadow (the same track) and on
         + zone("e_bero", "hei_13") + zone("e_bero", "hei_01")
         # a fight, won; out through the zone the moment the field is back (its music coming back up)
-        + ["fight 6000 any", "wait_seq 2 3000", "press_until_control b 900"]
+        # (the fight is with whichever foe is nearest, so he comes out of it anywhere, and walk_to goes straight: set
+        # down at the footbridge's west end first, in line with the bridge and the zone, or he walks into the stream)
+        + ["fight 6000 any", "wait_seq 2 3000", "press_until_control b 900", "goto -150 0 5"]
         + zone("e_bero", "nok_00", False)
         # quick back and forth across a zone between two tracks: each room left as soon as it's there, the last
         # one's music still fading out
@@ -176,6 +178,13 @@ PARLOR_MUST = ["^\\[input\\] where bgm: 1 heard: \\S+ \\(channel 1\\)$",
                "^\\[music\\] the port's map change: \\S+ on channel 1 out, channel 0's held \\S+$",
                "^\\[input\\] where bgm: 1 heard: \\S+ \\(channel 0\\)$"]
 PARLOR_MUST_NOT = ["^\\[input\\] where bgm: [02] heard"]
+# with the remake's: its silences judged on the parlor's own track. Inside, the house's silence is on it already and the
+# quietest of the silences counts, so a talk there moves nothing: inside, the Start menu (the menu's silence over the
+# house's); then the same track outdoors, from the Jukebox, and a talk there a few seconds in (the talk's from none)
+PARLOR_MENU = ["wait 240", "press start", "wait 300", "press b", "wait 400"]
+PARLOR_TALK = (["practice warp gor_01", "wait_map gor_01 1500"] + SETTLE + ["until still 900",
+               "jukebox BGM_STG0_CSN1", "goto 0 0 4", "npc_pin 2 90 0 4", "wait 300", "where bgm",
+               "walk_to npc 2 300", "wait 120", "hold a 6", "wait 60", "press_until_control b 3000", "wait 400"])
 
 REMAKE_ROOMS = {"remake_rooms": 2}
 
@@ -242,6 +251,12 @@ def rows():
                 oracle["pm64_dump"] = "{out}/pm64"
             if kind in ("map", "mapback", "journal"):
                 oracle["resume_s"] = 12  # (the room's track back where it was, a place's on into the trip)
+            if kind == "journal" and src in ("remake", "place"):
+                # (the place's music under the glove: held down once, 10.5 dB by the remake's menu volume, never by
+                # Music on the map's own hush on top (7 dB more); the files' own levels up to 2 dB apart. And no jump
+                # in the middle of it as the trip leaves)
+                oracle["quiet_max_db"] = 14
+                oracle["rise_max_db"] = 8
             if oracle.get("music") is False:
                 oracle = {"music": False}
             name, r = G.row(f"roomchg_{kind}_{src}",
@@ -261,6 +276,15 @@ def rows():
             if kind == "parlor":
                 r["log_must"] += PARLOR_MUST
                 r["log_must_not"] += PARLOR_MUST_NOT
+                if src == "remake":
+                    last = len(r["input"]) - 1 - r["input"][::-1].index("practice warp tik_01")
+                    r["input"][last:last] = PARLOR_MENU
+                    r["input"][-1:-1] = PARLOR_TALK
+                    r["log_must"] += ["^\\[jukebox\\] plays BGM_STG0_CSN1$"]
+                    r["audio_oracle"]["env_min"] = 4  # (the menu in and out, the talk in and out: no more in it)
+                    r["desc"] = r["desc"].replace(" The 48 kHz mix", " Then the remake's silences on the parlor's "
+                                                  "track: the Start menu inside, and a talk outdoors with it playing "
+                                                  "from the Jukebox. The 48 kHz mix", 1)
             out.append((name, r))
             if kind == "trip" and src in ("remake", "place", "spm", "own", "pm64"):
                 # the music through the 32 kHz mixer (a device at 32 kHz, the headphones' 3D, a clip's sound)

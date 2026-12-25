@@ -1,0 +1,55 @@
+{
+ "desc": "The Legend difficulty: a fight at hei_01 (Goombas, 2 HP, 1 attack): each enters with 6 HP, hits for 3 (god mode's log of the hit, no guards), and the fight's enemies take their Master Quest move sets (the curated set's hei lines) with Master Quest itself off",
+ "groups": [
+  "legend"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "hei_01",
+  "TTYD_STORY": "70",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_PARTY": "1",
+  "TTYD_GOD": "1",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_AUTO_BATTLE_TURNS": "60",
+  "TTYD_SYNC_BATTLE_LOG": "1",
+  "TTYD_BATTLE_UNIT_LOG": "1",
+  "TTYD_EXIT_FRAMES": 6000,
+  "TTYD_AUTO_BATTLE_ASSIST": "0",
+  "TTYD_AUTO_BATTLE_ITEMS": "-1"
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "difficulty": 4
+ },
+ "input": [
+  "wait 60",
+  "battle 0",
+  "until battle menu 1800",
+  "wait 20",
+  "shot battle",
+  "wait 1800",
+  "end"
+ ],
+ "expect_shots": [
+  "battle"
+ ],
+ "log_must": [
+  "\\[gameplus\\] difficulty: enemy HP 2 -> 6(?![0-9])",
+  "^\\[battle\\] unit .+: 6 HP \\(its kind's 2\\)",
+  "\\[gameplus\\] difficulty: enemy attack 1 -> 3(?![0-9])",
+  "^\\[legend\\] this fight's enemies take their Master Quest move sets \\(hei\\)$",
+  "^\\[master quest\\] Legend's move sets: \\d+ enemy lines$",
+  "\\[gameplus\\] difficulty: enemy attack 2 -> 6(?![0-9])|^\\[story\\] damage: unit \\d+ hits unit \\d+ \\(kind 22[24], HP \\d+\\): 6$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\bassert",
+  "STUCK"
+ ],
+ "timeout": 600
+}

@@ -1,0 +1,56 @@
+{
+ "desc": "The friends page (onl-friend) with nobody on it: how to make a friend, and Host a room and Join by code... right there",
+ "groups": [
+  "online",
+  "online_aurora",
+  "review"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "env": {
+  "TTYD_MAP": "gor_01,s_bero",
+  "TTYD_STORY": "21",
+  "TTYD_PARTY": "1",
+  "TTYD_EXIT_FRAMES": 1000,
+  "TTYD_ONLINE_ROW": "Friends..."
+ },
+ "input": [
+  "dev until still 900",
+  "press start",
+  "dev until menu 120",
+  "wait 40",
+  "press right",
+  "wait 20",
+  "press right",
+  "wait 20",
+  "press right",
+  "wait 20",
+  "press right",
+  "wait 20",
+  "press right",
+  "wait 20",
+  "press right",
+  "wait 20",
+  "press a",
+  "wait 40",
+  "shot front",
+  "press a",
+  "wait 40",
+  "shot friends",
+  "wait 5",
+  "end"
+ ],
+ "expect_shots": [
+  "front",
+  "friends"
+ ],
+ "log_must": [
+  "\\[online\\] page: my friends"
+ ],
+ "log_must_not": [
+  "\\[flows\\] FAIL"
+ ],
+ "timeout": 420
+}

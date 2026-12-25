@@ -1,0 +1,89 @@
+{
+ "desc": "Prince Mush can still be beaten with the challenge \"Guarding\" on No guarding at all (challenge_guard 2, every Superguard refused): his bout from the Glitz Pit hall, his second half from the first turn on (TTYD_PRINCE_MUSH_FURY 2). He powers up three times in a row and throws the whole fury, and after it he is off balance for the party's turn (before: his guard stance never broke and nothing could reach him, so the bout could not be won)",
+ "groups": [
+  "rows071"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_MAP": "tou_04,e_bero",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_GSWF": "5387,7032,7033",
+  "TTYD_EXIT_FRAMES": 16000,
+  "TTYD_QUIT_TO_LAUNCHER": "0",
+  "TTYD_PRINCE_MUSH_FURY": "2",
+  "TTYD_AC_LOG": "1",
+  "TTYD_HAPTICS_LOG": "1",
+  "TTYD_GOD": "1",
+  "TTYD_GOD_POWER": "20",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_AUTO_BATTLE_RUN": "50"
+ },
+ "settings": {
+  "background_input": 1,
+  "prince_mush": 1,
+  "challenge_guard": 2
+ },
+ "timeout": 900,
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "maxhp 99",
+  "wait 60",
+  "where npcs",
+  "walk_to -545 182 900",
+  "wait 30",
+  "hold left 4",
+  "wait 40",
+  "dev pad 1 attach",
+  "dev wait 30",
+  "shot hall",
+  "dev pad 1 a 4",
+  "dev wait 30",
+  "dev until message typed 900",
+  "dev wait 24",
+  "shot card",
+  "press_until_choice a 1500",
+  "dev until message typed 900",
+  "dev wait 24",
+  "shot choice",
+  "dev pad 1 a 4",
+  "dev wait 30",
+  "dev until message typed 900",
+  "dev wait 24",
+  "dev pad 1 a 4",
+  "wait_map tou_pg 1500",
+  "wait 300",
+  "shot bout",
+  "wait_seq 2 12000",
+  "wait_map tou_04 3000",
+  "end"
+ ],
+ "expect_shots": [
+  "hall",
+  "card",
+  "choice",
+  "bout"
+ ],
+ "log_must": [
+  "^\\[prince mush\\] the bout set$",
+  "^\\[prince mush\\] powered up 3$",
+  "(?s)\\[prince mush\\] powered up 3.*\\[prince mush\\] no Superguards by the challenge.*\\[prince mush\\] hit 5 of 5",
+  "^\\[prince mush\\] the bout: won$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\[input\\] FAIL",
+  "Assertion",
+  "OSPanic",
+  "font: no glyph for",
+  "missing 'pc_un_mush'",
+  "missing 'pc_hlp_mush'",
+  "\\[prince mush\\] not in the hall",
+  "superguarded at hit"
+ ]
+}

@@ -1,0 +1,8 @@
+# Paper Cut bindings profile
+name=Old
+bind_quick_swap_pad=7
+bind_quick_swap_pad2=-1
+bind_notes_read_pad=9
+bind_notes_read_pad2=-1
+bind_walk_boost_pad=9
+bind_walk_boost_pad2=-1

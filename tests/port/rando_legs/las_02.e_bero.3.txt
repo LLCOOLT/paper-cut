@@ -1,0 +1,5 @@
+# from the story chain's 85c_dark_bones (tools/port/rando_legs.py)
+#at -434 85 -35
+walk_to -505 50 600
+walk_to 515 60 2000
+walk_to e_bero 1500

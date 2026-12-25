@@ -1,0 +1,68 @@
+{
+ "desc": "A save kept in the library by 0.7.0 (Classic+), put in File 1 again from Saves > Save files after the update (upg071_file_library_load loads it)",
+ "groups": [
+  "upgrade",
+  "olddata",
+  "saves"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "user_gen": [
+  {
+   "script": "tools/port/old_files.py",
+   "args": [
+    "settings",
+    "0.7.0 setup plus,original,",
+    "skip_intro=1",
+    "fullscreen=0",
+    "discord_status=0",
+    "settings_hint_shown=1",
+    "update_check=0",
+    "paper_notes=0",
+    "background_input=1"
+   ],
+   "dest": "settings.txt"
+  },
+  {
+   "script": "tools/port/old_files.py",
+   "args": [
+    "card",
+    "02_frankly",
+    "--file",
+    "id=00000000a7100001|char=mario|@0.7.0 setup plus,original,",
+    "--file",
+    "id=00000000a7100002|char=mario|@0.7.0 setup plus,original,"
+   ],
+   "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+  }
+ ],
+ "env": {
+  "TTYD_LABS": null,
+  "TTYD_SETUP_BASELINE": null,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_EXIT_FRAMES": 1500,
+  "TTYD_SETTINGS_SAVE_AT_END": 1,
+  "TTYD_SETTINGS_DUMP": "{out}/settings_dump.txt",
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_SETTINGS_OPEN": 1,
+  "TTYD_SETTINGS_TAB": "Saves"
+ },
+ "ui_shots": true,
+ "input": [
+  "wait 300",
+  "ui_click library_add",
+  "wait 60",
+  "ui_click place",
+  "wait 120",
+  "ui_click place",
+  "wait 300",
+  "end"
+ ],
+ "log_must": [
+  "^\\[savefiles\\] file \\S+ put in File 1 of the card"
+ ],
+ "timeout": 400
+}

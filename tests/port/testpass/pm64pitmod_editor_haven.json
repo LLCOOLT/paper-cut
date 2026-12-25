@@ -1,0 +1,67 @@
+{
+ "desc": "The map editor in Star Haven (tik_hv, Paper Cut's own room, $TTYD_MAPEDIT_TEST=haven): opened there, a pipe placed beside Mario and led to the Pit as the Room picker's Pit row leads it (jon_00, dokan_2, the floor word to floor 1), saved to the mod, closed; then Mario goes down the saved pipe into the Pit's first floor",
+ "groups": [
+  "pm64pitmod",
+  "mapedit",
+  "lab_pm64_integration"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "settings": {
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1,
+  "background_input": 1,
+  "pm64_partners": 1,
+  "pm64_join": 0
+ },
+ "env": {
+  "TTYD_MAPEDIT_TEST": "haven",
+  "TTYD_LABS": "pm64_integration",
+  "TTYD_PM64_ROM": "{pm64rom}",
+  "TTYD_GSW": "1321:37",
+  "TTYD_EXIT_FRAMES": 12000
+ },
+ "start": "gor_01.s405",
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "until still 900",
+  "wait 20",
+  "practice warp tik_hv e_bero",
+  "wait_map tik_hv 900",
+  "until still 900",
+  "wait 20",
+  "press_until_control a 1800",
+  "wait 400",
+  "shot pipe_placed",
+  "hold down 40",
+  "wait_map jon_00 3000",
+  "until still 900",
+  "wait 30",
+  "where",
+  "shot pit_floor_1",
+  "end"
+ ],
+ "expect_shots": [
+  "pipe_placed",
+  "pit_floor_1"
+ ],
+ "log_must": [
+  "\\[mapeditor\\] opened in tik_hv",
+  "\\[mapedit test\\] haven: a pipe beside Mario: on 1, test 0, room tik_hv, things 1, palette pipe, picked pipe",
+  "\\[mapedit test\\] haven: the pipe leads to jon_00 dokan_2, uses GSW 1321 = 0",
+  "\\[mapedit test\\] haven saved: .*maps/tik_hv\\.json, [1-9]\\d* bytes, the store has 1 of its things",
+  "\\[mapedit test\\] haven closed: on 0",
+  "\\[mapedit test\\] haven: Mario on the pipe at .*: 1",
+  "\\[input\\] where: map 'jon_00'",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\[flows\\] (FAIL|STUCK)",
+  "\\*\\*\\* crash"
+ ],
+ "timeout": 600
+}

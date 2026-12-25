@@ -1,0 +1,638 @@
+# What each saved value is when a guest is alone in another room than the host (tools/port/gen_split_rooms.py reads
+# this; its --check fails when a value isn't here). A row: kind | what | verdict | why
+#
+#   shared      crosses to every game as it changes, so a far room may write it (it goes to the host in a bundle)
+#   adds        shared, and carried as what was added: two at once both count
+#   own         each player's own, or this device's: a far room may write it and nobody else hears
+#   none        not a value of the file (the running game's, or never used), or a call that writes nothing of note
+#   shut:PLACE  not carried between the games, or only one game may write it: the talk, door or thing that writes it
+#               is shut (split_acts.inc), or the whole room when the room does it by itself. When it is carried one
+#               day, change the rows of that PLACE and run the generator
+#   asks        (portfile) only does anything when the player talks to an NPC of its own. split_acts.inc doesn't list
+#               that NPC, so the talk is shut and the room isn't
+#
+#   field       a field of the save slot (include/manager/cardmgr.h CardSaveSlot and the structs in it)
+#   gsw         story words by number, and their name
+#   flags       the game's named flags by their first part, and how many there are: a new one changes the count
+#   port        Paper Cut's own save words (port/include/port/save_words.h)
+#   record      a file Paper Cut keeps beside the card for each save file
+#   call        a C function the rooms' scripts call that writes the save (file:name, * for any)
+#   portfile    a file of the port that puts something in the field, gives something or saves something; with maps
+#               after it, the verdict is for those maps
+
+field | CardSaveSlot.flags | none | the slot's own marks and padding
+field | CardSaveSlot.pad_2 | none | the slot's own marks and padding
+field | CardSaveSlot.pad_tail | none | the slot's own marks and padding
+field | GlobalWork.flags | none | the running game's: loaded files don't take it
+field | GlobalWork.framerate | none | the running game's: loaded files don't take it
+field | GlobalWork.debugFlag | none | the running game's: loaded files don't take it
+field | GlobalWork.debugBattle | none | the running game's: loaded files don't take it
+field | GlobalWork.dvdError | none | the running game's: loaded files don't take it
+field | GlobalWork.inBattle | none | the running game's: loaded files don't take it
+field | GlobalWork.systemLevelFlags | none | the running game's: loaded files don't take it
+field | GlobalWork.retraceCount | none | the running game's: loaded files don't take it
+field | GlobalWork.retraceLocalTime | none | the running game's: loaded files don't take it
+field | GlobalWork.retraceDeltaTime | none | the running game's: loaded files don't take it
+field | GlobalWork.retraceTime | none | the running game's: loaded files don't take it
+field | GlobalWork.renderTime | none | the running game's: loaded files don't take it
+field | GlobalWork.renderFieldTime | none | the running game's: loaded files don't take it
+field | GlobalWork.systemLv0Time | none | the running game's: loaded files don't take it
+field | GlobalWork.systemLv1Time | none | the running game's: loaded files don't take it
+field | GlobalWork.systemLv2Time | none | the running game's: loaded files don't take it
+field | GlobalWork.systemLv3Time | none | the running game's: loaded files don't take it
+field | GlobalWork.pad_E8 | none | never used
+field | GlobalWork.mapFadeOutType | none | the running game's: loaded files don't take it
+field | GlobalWork.mapFadeOutDuration | none | the running game's: loaded files don't take it
+field | GlobalWork.mapFadeInType | none | the running game's: loaded files don't take it
+field | GlobalWork.mapFadeInDuration | none | the running game's: loaded files don't take it
+field | GlobalWork.areaFadeOutType | none | the running game's: loaded files don't take it
+field | GlobalWork.areaFadeOutDuration | none | the running game's: loaded files don't take it
+field | GlobalWork.areaFadeInType | none | the running game's: loaded files don't take it
+field | GlobalWork.areaFadeInDuration | none | the running game's: loaded files don't take it
+field | GlobalWork.didAreaChange | own | where this player is
+field | GlobalWork.beroEnterName | own | where this player is
+field | GlobalWork.currentMapName | own | where this player is
+field | GlobalWork.currentAreaName | own | where this player is
+field | GlobalWork.relocationBase | none | the running game's: loaded files don't take it
+field | GlobalWork.mapAlloc | none | the running game's: loaded files don't take it
+field | GlobalWork.mapEventId | none | the running game's: loaded files don't take it
+field | GlobalWork.fbatData | none | the running game's: loaded files don't take it
+field | GlobalWork.language | own | this player's options
+field | GlobalWork.fbWidth | none | the running game's: loaded files don't take it
+field | GlobalWork.efbHeight | none | the running game's: loaded files don't take it
+field | GlobalWork.gsw0 | shared | the story and its words: see the gsw, flags and port rows
+field | GlobalWork.gswf | shared | the story and its words: see the gsw, flags and port rows
+field | GlobalWork.gsw | shared | the story and its words: see the gsw, flags and port rows
+field | GlobalWork.lswf | shared | the area's words: only alike while the players are in one area, so no far room outside the host's area
+field | GlobalWork.lsw | shared | the area's words: only alike while the players are in one area, so no far room outside the host's area
+field | GlobalWork.lastSlot | own | written by a save, and a lone guest doesn't save the host's file
+field | GlobalWork.playerName | own | written by a save, and a lone guest doesn't save the host's file
+field | GlobalWork.saveSlot | own | written by a save, and a lone guest doesn't save the host's file
+field | GlobalWork.savePlayerPos | own | written by a save, and a lone guest doesn't save the host's file
+field | GlobalWork.savePartyId | own | written by a save, and a lone guest doesn't save the host's file
+field | GlobalWork.saveTime | own | written by a save, and a lone guest doesn't save the host's file
+field | GlobalWork.saveCount | own | written by a save, and a lone guest doesn't save the host's file
+field | GlobalWork.pad_11F4 | none | never used
+field | GlobalWork.soundMode | own | this player's options
+field | GlobalWork.resetType | none | the running game's: loaded files don't take it
+field | GlobalWork.resetButtonDown | none | the running game's: loaded files don't take it
+field | GlobalWork.softResetWait | none | the running game's: loaded files don't take it
+field | GlobalWork.pad_1284 | none | never used
+field | GlobalWork.softResetTimeout | none | the running game's: loaded files don't take it
+field | GlobalWork.restartChecked | none | the running game's: loaded files don't take it
+field | GlobalWork.rumbleEnabled | own | this player's options
+field | GlobalWork.pad_1298 | none | never used
+field | GlobalWork.rumbleStart | none | the running game's: loaded files don't take it
+field | GlobalWork.pad_12C4 | none | never used
+field | GlobalWork.rumbleStartTime | none | the running game's: loaded files don't take it
+field | GlobalWork.rumbleForcedOff | none | the running game's: loaded files don't take it
+field | GlobalWork.rumbleForcedOffLatch | none | the running game's: loaded files don't take it
+field | GlobalWork.rumbleForcedOffTime | none | the running game's: loaded files don't take it
+field | GlobalWork.rumbleHardStop | none | the running game's: loaded files don't take it
+field | GlobalWork.deltaGame | none | the running game's: loaded files don't take it
+field | GlobalWork.deltaRender | none | the running game's: loaded files don't take it
+field | GlobalWork.pad_131C | none | never used
+field | GlobalWork.keyDataValid | none | the running game's: loaded files don't take it
+field | GlobalWork.button | none | the running game's: loaded files don't take it
+field | GlobalWork.buttonNew | none | the running game's: loaded files don't take it
+field | GlobalWork.buttonRepeat | none | the running game's: loaded files don't take it
+field | GlobalWork.buttonRepeatDelay | none | the running game's: loaded files don't take it
+field | GlobalWork.buttonUp | none | the running game's: loaded files don't take it
+field | GlobalWork.dirs | none | the running game's: loaded files don't take it
+field | GlobalWork.dirsNew | none | the running game's: loaded files don't take it
+field | GlobalWork.dirsRepeat | none | the running game's: loaded files don't take it
+field | GlobalWork.dirsRepeatDelay | none | the running game's: loaded files don't take it
+field | GlobalWork.stickX | none | the running game's: loaded files don't take it
+field | GlobalWork.stickY | none | the running game's: loaded files don't take it
+field | GlobalWork.substickX | none | the running game's: loaded files don't take it
+field | GlobalWork.substickY | none | the running game's: loaded files don't take it
+field | GlobalWork.triggerLeft | none | the running game's: loaded files don't take it
+field | GlobalWork.triggerRight | none | the running game's: loaded files don't take it
+field | GlobalWork.rumbleStatus | none | the running game's: loaded files don't take it
+field | GlobalWork.prevRumbleStatus | none | the running game's: loaded files don't take it
+field | PouchData.currentHP | own | each player's own
+field | PouchData.maximumHP | own | worked out from the rest and this player's badges
+field | PouchData.currentFP | own | each player's own
+field | PouchData.maximumFP | own | worked out from the rest and this player's badges
+field | PouchData.coins | shared | carried as counts: a far room's go to the host and come back once
+field | PouchData.currentSP | own | each player's own
+field | PouchData.maximumSP | shared | carried with the stats; star points and a level come from a far fight as they do from a near one
+field | PouchData.reserved_7E | none | never used
+field | PouchData.reserved_80 | none | never used
+field | PouchData.pad_82 | none | never used
+field | PouchData.audienceCount | own | a fight's own; not carried: a far fight's audience and record stay with who fought it
+field | PouchData.rank | shared | carried with the stats; star points and a level come from a far fight as they do from a near one
+field | PouchData.level | shared | carried with the stats; star points and a level come from a far fight as they do from a near one
+field | PouchData.starPowersObtained | shared | carried with the stats; star points and a level come from a far fight as they do from a near one
+field | PouchData.baseMaxHP | shared | carried with the stats; star points and a level come from a far fight as they do from a near one
+field | PouchData.baseMaxFP | shared | carried with the stats; star points and a level come from a far fight as they do from a near one
+field | PouchData.availableBP | own | worked out from the rest and this player's badges
+field | PouchData.maximumBP | shared | carried with the stats; star points and a level come from a far fight as they do from a near one
+field | PouchData.starPoints | shared | carried with the stats; star points and a level come from a far fight as they do from a near one
+field | PouchData.jumpLevel | shared | carried with the stats; star points and a level come from a far fight as they do from a near one
+field | PouchData.hammerLevel | shared | carried with the stats; star points and a level come from a far fight as they do from a near one
+field | PouchData.starPieceCount | shared | carried as counts: a far room's go to the host and come back once
+field | PouchData.shineSpriteCount | shared | carried as counts: a far room's go to the host and come back once
+field | PouchData.powerBounceRecord | own | a fight's own; not carried: a far fight's audience and record stay with who fought it
+field | PouchData.keyItems | shared | carried as counts: a far room's go to the host and come back once
+field | PouchData.heldItems | shared | carried as counts: a far room's go to the host and come back once
+field | PouchData.storedItems | shared | carried as counts: a far room's go to the host and come back once
+field | PouchData.badges | shared | carried as counts: a far room's go to the host and come back once
+field | PouchData.equippedBadges | own | each player's own
+field | PouchData.emailIds | shut:mail | mail: not carried
+field | PouchData.pad_57E | none | never used
+field | PouchData.emailReceivedFlags | shut:mail | mail: not carried
+field | PouchData.emailReadFlags | shut:mail | mail: not carried
+field | PouchData.pad_5A0 | none | never used
+field | PouchData.shopPoints | adds | carried beside the world: added up, and the reset at 300 only from what it was
+field | PouchData.pad_5B2 | none | never used
+field | PouchData.shopPointRewardFlags | shared | carried beside the world: a reward taken twice refuses its whole bundle
+field | PouchData.merleeCurseUsesRemaining | shut:merlee | Merlee's charm: not carried. A fight counts it down too, wherever it is fought
+field | PouchData.turnsUntilMerleeActivation | shut:merlee | Merlee's charm: not carried. A fight counts it down too, wherever it is fought
+field | PouchData.merleeNextCurseType | shut:merlee | Merlee's charm: not carried. A fight counts it down too, wherever it is fought
+field | PouchData.superBowserCoins | shut:bowser | Bowser's stages: not carried
+field | PouchData.superBowserScore | shut:bowser | Bowser's stages: not carried
+field | PouchData.yoshiName | shut:yoshi-name | the Yoshi's name: not carried
+field | PouchData.pad_5D0 | none | never used
+field | NpcDeadInfo.mapName | own | which field enemies are beaten until the area is left: not carried, so each game's own rooms keep their own
+field | NpcDeadInfo.mask | own | which field enemies are beaten until the area is left: not carried, so each game's own rooms keep their own
+field | BadgeShopWork.special_table | shared | carried beside the world: a badge bought names the stock it was bought from; the last one bought twice refuses the second bundle
+field | BadgeShopWork.bargain_table | shared | carried beside the world: a badge bought names the stock it was bought from; the last one bought twice refuses the second bundle
+field | BadgeShopWork.starmaniac_table | shared | carried beside the world: a badge bought names the stock it was bought from; the last one bought twice refuses the second bundle
+field | BadgeShopWork.bottakuru_table | shared | carried beside the world: a badge bought names the stock it was bought from; the last one bought twice refuses the second bundle
+field | BadgeShopWork.bteresa_table | shut:badge-shop | a badge shop's stock (the Lovely Howz, Dazzle, Charlieton, the Pianta Parlor's prizes): not carried, so two players could buy one badge
+field | BadgeShopWork.align | none | never used
+field | BadgeShopWork.bargainBadges | shared | carried beside the world: a badge bought names the stock it was bought from; the last one bought twice refuses the second bundle
+field | BadgeShopWork.bargainNum | shared | carried beside the world: a badge bought names the stock it was bought from; the last one bought twice refuses the second bundle
+field | BadgeShopWork.reserved_110 | none | never used
+field | BadgeShopWork.restockFlags | own | only the host's game restocks: a far room neither marks nor runs it (seq_mapchange.c)
+field | BadgeShopWork.pad_116 | none | never used
+field | BadgeShopWork.pad_118 | none | never used
+field | BadgeShopWork.pad_11C | none | never used
+field | BadgeShopWork.pad_120 | none | never used
+field | PiantaParlorWork.flags | shut:parlor | the Pianta Parlor's tokens and records: not carried
+field | PiantaParlorWork.keptTokens | shut:parlor | the Pianta Parlor's tokens and records: not carried
+field | PiantaParlorWork.tokens | shut:parlor | the Pianta Parlor's tokens and records: not carried
+field | PiantaParlorWork.dispTick | shut:parlor | the Pianta Parlor's tokens and records: not carried
+field | PiantaParlorWork.dispTokens | shut:parlor | the Pianta Parlor's tokens and records: not carried
+field | PiantaParlorWork.recordOn | shut:parlor | the Pianta Parlor's tokens and records: not carried
+field | PiantaParlorWork.recordScore | shut:parlor | the Pianta Parlor's tokens and records: not carried
+field | PiantaParlorWork.recordParam | shut:parlor | the Pianta Parlor's tokens and records: not carried
+field | PiantaParlorWork.pad_134 | none | never used
+field | InformantUnknown.ketiRead | shut:rumors | rumors paid for: not carried
+field | InformantUnknown.perfectRead | shut:rumors | rumors paid for: not carried
+field | InformantUnknown.luigiRead | shut:rumors | rumors paid for: not carried
+field | InformantUnknown.pad_27 | none | never used
+field | CountdownWork.flags | none | a countdown runs only where one starts, and those rooms are shut (CLOCK)
+field | CountdownWork.pad_2 | none | never used
+field | CountdownWork.elapsed | none | a countdown runs only where one starts, and those rooms are shut (CLOCK)
+field | CountdownWork.prevTime | none | a countdown runs only where one starts, and those rooms are shut (CLOCK)
+field | CountdownWork.limit | none | a countdown runs only where one starts, and those rooms are shut (CLOCK)
+field | CountdownWork.restart | none | a countdown runs only where one starts, and those rooms are shut (CLOCK)
+field | CountdownWork.x | none | a countdown runs only where one starts, and those rooms are shut (CLOCK)
+field | CountdownWork.y | none | a countdown runs only where one starts, and those rooms are shut (CLOCK)
+field | CountdownWork.offX | none | a countdown runs only where one starts, and those rooms are shut (CLOCK)
+field | CountdownWork.offY | none | a countdown runs only where one starts, and those rooms are shut (CLOCK)
+field | CountdownWork.state | none | a countdown runs only where one starts, and those rooms are shut (CLOCK)
+field | CountdownWork.counter | none | a countdown runs only where one starts, and those rooms are shut (CLOCK)
+field | CountdownWork.sfxId | none | a countdown runs only where one starts, and those rooms are shut (CLOCK)
+field | CountdownWork.pad_3C | none | never used
+field | lottery_info.flags | shut:lottery | the Happy Lottery's ticket and draws: not carried
+field | lottery_info.pad_0x2 | none | never used
+field | lottery_info.lastTime | shut:lottery | the Happy Lottery's ticket and draws: not carried
+field | lottery_info.todayNum | shut:lottery | the Happy Lottery's ticket and draws: not carried
+field | lottery_info.pad_0x12 | none | never used
+field | lottery_info.buyTime | shut:lottery | the Happy Lottery's ticket and draws: not carried
+field | lottery_info.number | shut:lottery | the Happy Lottery's ticket and draws: not carried
+field | lottery_info.days | shut:lottery | the Happy Lottery's ticket and draws: not carried
+field | lottery_info.pad_0x2A | none | never used
+field | lottery_info.times | shut:lottery | the Happy Lottery's ticket and draws: not carried
+field | PouchPartyData.flags | shared | who has joined and their ranks (joining and upgrades are shut places of their own)
+field | PouchPartyData.maximumHP | own | worked out from the rest and this player's badges
+field | PouchPartyData.baseMaxHP | shared | who has joined and their ranks (joining and upgrades are shut places of their own)
+field | PouchPartyData.currentHP | own | each player's own
+field | PouchPartyData.HPLevel | shared | who has joined and their ranks (joining and upgrades are shut places of their own)
+field | PouchPartyData.attackLevel | shared | who has joined and their ranks (joining and upgrades are shut places of their own)
+field | PouchPartyData.techLevel | shared | who has joined and their ranks (joining and upgrades are shut places of their own)
+
+gsw | 0 GSW_STORY_PROGRESS | shared | the story; a far room never writes it (its rooms are shut below their last write)
+gsw | 1 GSW_INN_STAY_COUNT | adds | added up; the 50th stay gives 200 coins, so there the count must be what it was
+gsw | 2 GSW_GOR_STOLEN_COINS_LO | shut:thief | coins taken and given back once
+gsw | 3 GSW_GOR_STOLEN_COINS_HI | shut:thief | coins taken and given back once
+gsw | 4 GSW_SAVE_RESUME_KIND | own | how the save was made
+gsw | 5..12 GSW_MRI07_DOUBLE_POINTS_TIME | shared | a time by the host's play clock, which a far room is given (SS_R_ROOM_OK)
+gsw | 14..21 GSW_USU01_DOUBLE_POINTS_TIME | shared | a time by the host's play clock, which a far room is given (SS_R_ROOM_OK)
+gsw | 23..30 GSW_RSH03_DOUBLE_POINTS_TIME | shared | a time by the host's play clock, which a far room is given (SS_R_ROOM_OK)
+gsw | 32 GSW_POWER_BOUNCE_RECORD_LO | shared | a record
+gsw | 33 GSW_JON_DEEPEST_FLOOR | shut:pit | the Pit's record
+gsw | 34 GSW_JON_STAR_PIECES_FOUND | shut:pit | the Pit's sign
+gsw | 35 GSW_POWER_BOUNCE_RECORD_HI | shared | a record
+gsw | 100..107 GSW_GOR02_FRANKLY_STG6_TIME | shared | a time by the host's play clock, which a far room is given (SS_R_ROOM_OK)
+gsw | 108..115 GSW_GOR01_LENS_ORDER_TIME | shared | a time by the host's play clock, which a far room is given (SS_R_ROOM_OK)
+gsw | 116 GSW_GOR00_LUMPY_INVESTMENTS | shut:investment | coins given to Lumpy: paid back once, by how many times
+gsw | 117 GSW_GOR03_PARLOR_SECRET_TALKS | shut:parlor | the Parlor's talks heard
+gsw | 118..122 GSW_BADGESHOP_BARGAIN_SLOTS | shared | today's offers: chosen by the host's restock only, a far room marks one sold
+gsw | 301 GSW_HEI13_CAN_HITS | shut:counter | ten hits drop one thing; the room's load clears it: two rooms would undo each other
+gsw | 501 GSW_TOU_OPPONENT_ID | shut:glitz-pit | the Glitz Pit's match, ranks and points: one fighter's
+gsw | 502 GSW_TOU_MATCH_RULE | shut:glitz-pit | the Glitz Pit's match, ranks and points: one fighter's
+gsw | 503 GSW_TOU_MATCH_RULE_PARAM1 | shut:glitz-pit | the Glitz Pit's match, ranks and points: one fighter's
+gsw | 504 GSW_TOU_MATCH_RULE_PARAM2 | shut:glitz-pit | the Glitz Pit's match, ranks and points: one fighter's
+gsw | 505 GSW_TOU_IRON_CLEFTS_LOSSES | shut:glitz-pit | the Glitz Pit's match, ranks and points: one fighter's
+gsw | 506 GSW_TOU_RANK_BEFORE_MATCH | shut:glitz-pit | the Glitz Pit's match, ranks and points: one fighter's
+gsw | 507 GSW_TOU_LAST_OPPONENT_ID | shut:glitz-pit | the Glitz Pit's match, ranks and points: one fighter's
+gsw | 508..515 GSW_TOU_EGG_TIME | shut:clock | when the Yoshi's egg was found: its colour, by this file's play time
+gsw | 519..564 GSW_TOU_FIGHTER_POINTS_BASE | shut:glitz-pit | the Glitz Pit's match, ranks and points: one fighter's
+gsw | 580 GSW_TOU_PLAYER_RANK | shut:glitz-pit | the Glitz Pit's match, ranks and points: one fighter's
+gsw | 651 GSW_MRI_PUNI_FOLLOWERS | shut:punies | the Punies who follow the host's Mario
+gsw | 652..664 GSW_MRI_PUNI_TRAPPED_BITS | shut:punies | the Punies who follow the host's Mario
+gsw | 665 GSW_MRI_PUNI_CUR_MAP | shut:punies | the Punies who follow the host's Mario
+gsw | 666 GSW_MRI_PUNI_PREV_MAP | shut:punies | the Punies who follow the host's Mario
+gsw | 667 GSW_MRI_PUNI_COUNTER_HERE | shut:punies | the Punies who follow the host's Mario
+gsw | 668 GSW_MRI_PUNI_COUNTER_TOTAL | shut:punies | the Punies who follow the host's Mario
+gsw | 721 GSW_MUJ00_WHACKA_BUMPS | shared | Whacka's bumps, one given a hit: the count must be what it was
+gsw | 821 GSW_RSH_RANDOM_NPC_STATE_A | shut:train | the Excess Express's passengers
+gsw | 822 GSW_RSH_RANDOM_NPC_STATE_B | shut:train | the Excess Express's passengers
+gsw | 823 GSW_RSH_RANDOM_NPC_STATE_C | shut:train | the Excess Express's passengers
+gsw | 870 GSW_TRAIN_LEG | shut:train | the Excess Express
+gsw | 1071 GSW_AJI01_LOCKED_DOOR_TRIES | shut:counter | tries at a door, counted
+gsw | 1121 GSW_LAS08_CORRIDOR_STREAK | shut:counter | doors chosen right in a row; a room's load clears it
+gsw | 1122 GSW_LAS10_KEYS_USED | shut:counter | keys used up, one a turn
+gsw | 1123 GSW_LAS17_ENEMY_ORDER | shut:counter | enemies beaten in order; the room's load clears it
+gsw | 1124 GSW_SHADOW_QUEEN_HP | shut:boss | the last fight
+gsw | 1221 GSW_KPA_LIVES | shut:bowser | Bowser's stages
+gsw | 1222 GSW_KPA_TIME_LEFT | shut:bowser | Bowser's stages
+gsw | 1223 GSW_KPA_BOWSER_POWER | shut:bowser | Bowser's stages
+gsw | 1321 GSW_JON_FLOOR | shut:pit | the Pit's floor: each game's own word, one Pit
+gsw | 1420 GSW_TROUBLE_ACTIVE | shut:trouble | the Trouble Center's one job at a time, its steps and its time
+gsw | 1421..1428 GSW_GON08_TROUBLE07_TIME | shut:trouble | the Trouble Center's one job at a time, its steps and its time
+gsw | 1429..1436 GSW_TIK06_TROUBLE12_TIME | shut:trouble | the Trouble Center's one job at a time, its steps and its time
+gsw | 1437..1444 GSW_TOU_JOLENE_TROUBLE_TIME | shut:glitz-pit | the Glitz Pit's match, ranks and points: one fighter's
+gsw | 1445..1452 GSW_NOK00_TROUBLE15_TIME | shut:trouble | the Trouble Center's one job at a time, its steps and its time
+gsw | 1453..1460 GSW_USU01_TROUBLE20_TIME | shut:trouble | the Trouble Center's one job at a time, its steps and its time
+gsw | 1461..1468 GSW_BOM02_TROUBLE26_TIME | shut:trouble | the Trouble Center's one job at a time, its steps and its time
+gsw | 1469..1473 GSW_TROUBLE_WORK_FIRST | shut:trouble | the Trouble Center's one job at a time, its steps and its time
+gsw | 1474 GSW_TROUBLE_WORK_LAST | shut:trouble | the Trouble Center's one job at a time, its steps and its time
+
+flags | GSWF_AJI 45 | shared | marks (done, taken, heard): carried bit by bit; one a room takes back is caught by the generator
+flags | GSWF_BADGE 1 | shared | marks (done, taken, heard): carried bit by bit; one a room takes back is caught by the generator
+flags | GSWF_BADGESHOP 8 | shut:badge-shop | the badge shops' stock
+flags | GSWF_BOM 17 | shared | marks (done, taken, heard): carried bit by bit; one a room takes back is caught by the generator
+flags | GSWF_DOU 28 | shared | marks (done, taken, heard): carried bit by bit; one a room takes back is caught by the generator
+flags | GSWF_EKI 34 | shared | marks (done, taken, heard): carried bit by bit; one a room takes back is caught by the generator
+flags | GSWF_GON 41 | shared | marks (done, taken, heard): carried bit by bit; one a room takes back is caught by the generator
+flags | GSWF_GOR 89 | shared | marks (done, taken, heard): carried bit by bit; one a room takes back is caught by the generator
+flags | GSWF_GRA 17 | shared | marks (done, taken, heard): carried bit by bit; one a room takes back is caught by the generator
+flags | GSWF_GUS 1 | shared | marks (done, taken, heard): carried bit by bit; one a room takes back is caught by the generator
+flags | GSWF_HEART 1 | shared | marks (done, taken, heard): carried bit by bit; one a room takes back is caught by the generator
+flags | GSWF_HEI 35 | shared | marks (done, taken, heard): carried bit by bit; one a room takes back is caught by the generator
+flags | GSWF_HOM 3 | shared | marks (done, taken, heard): carried bit by bit; one a room takes back is caught by the generator
+flags | GSWF_ITEM 1 | shared | marks (done, taken, heard): carried bit by bit; one a room takes back is caught by the generator
+flags | GSWF_JIN 23 | shared | marks (done, taken, heard): carried bit by bit; one a room takes back is caught by the generator
+flags | GSWF_JON 11 | shut:pit | the Pit's chests
+flags | GSWF_KPA 1 | shut:bowser | Bowser's stages
+flags | GSWF_LAS 70 | shared | marks (done, taken, heard): carried bit by bit; one a room takes back is caught by the generator
+flags | GSWF_LOG 4 | shared | marks (done, taken, heard): carried bit by bit; one a room takes back is caught by the generator
+flags | GSWF_MAIL 18 | shut:mail | mail: which have come and been read
+flags | GSWF_MERLON 1 | shared | marks (done, taken, heard): carried bit by bit; one a room takes back is caught by the generator
+flags | GSWF_MOO 16 | shared | marks (done, taken, heard): carried bit by bit; one a room takes back is caught by the generator
+flags | GSWF_MRI 71 | shared | marks (done, taken, heard): carried bit by bit; one a room takes back is caught by the generator
+flags | GSWF_MUJ 36 | shared | marks (done, taken, heard): carried bit by bit; one a room takes back is caught by the generator
+flags | GSWF_NOK 8 | shared | marks (done, taken, heard): carried bit by bit; one a room takes back is caught by the generator
+flags | GSWF_PARLOR 4 | shut:parlor | the Pianta Parlor
+flags | GSWF_PIK 13 | shared | marks (done, taken, heard): carried bit by bit; one a room takes back is caught by the generator
+flags | GSWF_RECIPE 2 | shared | marks (done, taken, heard): carried bit by bit; one a room takes back is caught by the generator
+flags | GSWF_RSH 44 | shut:train | the Excess Express
+flags | GSWF_SAVE 2 | shared | marks (done, taken, heard): carried bit by bit; one a room takes back is caught by the generator
+flags | GSWF_SHIP 1 | shut:ship | the ship under way
+flags | GSWF_SHOP 2 | shared | marks (done, taken, heard): carried bit by bit; one a room takes back is caught by the generator
+flags | GSWF_STG 7 | shared | marks (done, taken, heard): carried bit by bit; one a room takes back is caught by the generator
+flags | GSWF_TATTLE 4 | shared | marks (done, taken, heard): carried bit by bit; one a room takes back is caught by the generator
+flags | GSWF_TELOP 1 | shared | marks (done, taken, heard): carried bit by bit; one a room takes back is caught by the generator
+flags | GSWF_TIK 72 | shared | marks (done, taken, heard): carried bit by bit; one a room takes back is caught by the generator
+flags | GSWF_TOU 139 | shared | marks (done, taken, heard): carried bit by bit; one a room takes back is caught by the generator
+flags | GSWF_TRAIN 8 | own | where the Excess Express stands, set by each station as it loads: a far room's stays there. The ride itself is shut
+flags | GSWF_TROUBLE 40 | shut:trouble | the Trouble Center's jobs: solved marks, and working flags every job uses again
+flags | GSWF_USU 19 | shared | marks (done, taken, heard): carried bit by bit; one a room takes back is caught by the generator
+flags | GSWF_WIN 18 | shared | marks (done, taken, heard): carried bit by bit; one a room takes back is caught by the generator
+flags | GSWF_YUU 9 | shut:parlor | the Parlor's games
+
+gswf | 2384 GSWF_TOU04_ARRIVED_FROM_TOILET_A | own | which way this player just came: made on the way out, asked on the way in
+gswf | 2385 GSWF_TOU04_ARRIVED_FROM_TOILET_B | own | which way this player just came: made on the way out, asked on the way in
+gswf | 2526 GSWF_TOU_DOOR_BUSY | own | one door at a time in this room, set and cleared as it moves
+port | GSW PLAYER_TROUBLE | shut:trouble | jobs taken and paid, a few at a time
+port | GSW WRAPPED | shared | bits or a count of this file
+port | GSW TROUBLES_MORE | shut:trouble | jobs taken and paid, a few at a time
+port | GSW LUIGI_CHALLENGE | shared | bits or a count of this file
+port | GSW AP_DIRTY | shared | what kind of file this is and its rules: the host's word, which a far room's bundle never changes
+port | GSW AP_LOCATIONS | shared | bits or a count of this file
+port | GSW AP_RECEIVED | shared | what kind of file this is and its rules: the host's word, which a far room's bundle never changes
+port | GSW AP_COUNTERS | shared | what kind of file this is and its rules: the host's word, which a far room's bundle never changes
+port | GSW LOOK_HP | own | each player's own look, partner or badges
+port | GSW LOOK_HP_POUCH | own | each player's own look, partner or badges
+port | GSW SIDE_JOBS | shared | off online (side_jobs_aurora.c), so never written there
+port | GSW RUN_RULES | shared | what kind of file this is and its rules: the host's word, which a far room's bundle never changes
+port | GSW PIT_KEPT | shut:pit | the Pit's floor kept
+port | GSW BADGE_BUILDER | own | each player's own look, partner or badges
+port | GSW LOOK_HP_MAX | own | each player's own look, partner or badges
+port | GSW PCAP_SLOT | shared | what kind of file this is and its rules: the host's word, which a far room's bundle never changes
+port | GSW OPEN | shared | what kind of file this is and its rules: the host's word, which a far room's bundle never changes
+port | GSW PM64 | own | each player's own look, partner or badges
+port | GSW MEMBERS | shared | what kind of file this is and its rules: the host's word, which a far room's bundle never changes
+port | GSW PCAP_RECEIVED | shared | what kind of file this is and its rules: the host's word, which a far room's bundle never changes
+port | GSW ALONE | own | each player's own look, partner or badges
+port | GSW PM64_BOSSES | shared | bits or a count of this file
+port | GSW PM64_HAVEN | shared | bits or a count of this file
+port | GSW PM64_GIFT | shared | bits or a count of this file
+port | GSW KEELHAUL | shared | bits or a count of this file
+port | GSW TWILIGHT_PIPE | shared | bits or a count of this file
+port | GSW PALACE_PIPE | shared | bits or a count of this file
+port | GSW LOAD_MODES | own | each player's own look, partner or badges
+port | GSW B2_ADVENTURE | shared | bits or a count of this file
+port | GSW HARDCORE | shared | what kind of file this is and its rules: the host's word, which a far room's bundle never changes
+port | GSW PM64_DOJO | shared | bits or a count of this file
+port | GSW LUIGI_PARTNERS | shared | bits or a count of this file
+port | GSW SPM_BOSSES | shared | bits or a count of this file
+port | GSW SS_BOSSES | shared | bits or a count of this file
+port | GSW EXPRESS_MYSTERY | shut:train | this ride's mystery
+port | GSWF TROUBLES_MORE | shut:trouble | jobs taken and paid, a few at a time
+port | GSWF CLUE_NOTEBOOK | shared | one-way marks: carried bit by bit
+port | GSWF AP_LOCATIONS | shared | one-way marks: carried bit by bit
+port | GSWF AP_EVER | shared | one-way marks: carried bit by bit
+port | GSWF PCAP | shared | one-way marks: carried bit by bit
+port | GSWF B2_ADVENTURE | shared | one-way marks: carried bit by bit
+port | GSWF MEMBER_JOINED | shared | one-way marks: carried bit by bit
+port | GSWF PIXL_JOIN_SEEN | shared | one-way marks: carried bit by bit
+port | GSWF MEMBER_RANK | shared | one-way marks: carried bit by bit
+port | GSWF SUPER_BLOCKS | shared | one-way marks: carried bit by bit
+port | GSWF ULTRA_STONE | shared | one-way marks: carried bit by bit
+port | GSWF RANK_MEND | shared | one-way marks: carried bit by bit
+port | GSWF MOVE_ITEMS | shared | one-way marks: carried bit by bit
+port | GSWF FLIP_SECRETS | shared | one-way marks: carried bit by bit
+port | GSWF LUIGI_PARTNERS | shared | one-way marks: carried bit by bit
+port | GSWF SIDE_JOBS | shared | one-way marks: carried bit by bit
+port | GSWF WHO_NAMES_MORE | shared | one-way marks: carried bit by bit
+port | GSWF PLACE_BANNERS | shared | one-way marks: carried bit by bit
+port | GSWF FIELD_TRIALS | shared | one-way marks: carried bit by bit
+port | GSWF LOOK_HP_LUIGI | own | each player's own look, partner or badges
+port | GSWF PIXL_GATES | shared | one-way marks: carried bit by bit
+port | GSWF WHO_NAMES | shared | one-way marks: carried bit by bit
+port | GSWF POSTGAME | shared | one-way marks: carried bit by bit
+port | GSWF PLAYER_TROUBLE | shut:trouble | jobs taken and paid, a few at a time
+port | GSWF LEGEND | shared | one-way marks: carried bit by bit
+port | GSWF EXPRESS_MYSTERY | shared | one-way marks: carried bit by bit
+port | GSWF SPM_REMATCH | shared | one-way marks: carried bit by bit
+port | GSWF SS_THINGS | shared | one-way marks: carried bit by bit
+
+record | achievements_pc.c | own | kept beside this device's card, for its owner
+record | album_aurora.c | own | kept beside this device's card, for its owner
+record | area_maps_pc.c | own | kept beside this device's card, for its owner
+record | pm64_food_pc.c | own | kept beside this device's card, for its owner
+record | shop_ledger_pc.c | own | kept beside this device's card, for its owner
+record | stats_pc.c | own | kept beside this device's card, for its owner
+record | sticker_pc.c | own | kept beside this device's card, for its owner
+record | story_recap_aurora.c | own | kept beside this device's card, for its owner
+record | tlog_counts_pc.c | own | kept beside this device's card, for its owner
+
+call | evt_shop.c:* | shared | the item shops: items, coins, shop points, rewards
+call | evt_badgeshop.c:* | shared | the badge shops' stock
+call | field_study_aurora.c:evt_fs_offer | none | Frankly's field study: off online (its allowed())
+call | treasure_maps_aurora.c:evt_tm_shop | none | the week's treasure map: a side job, off online
+call | legend_rank_pc.c:evt_legend_offer | none | Legend rank at Merlon's: off online (portLegendOn)
+call | legend_rank_pc.c:evt_legend_grant | none | only after evt_legend_offer said yes: off online
+call | legend_rank_pc.c:evt_legend_hoard_check | none | Bonetail's hoard: off online (portLegendOn)
+call | legend_rank_pc.c:evt_legend_pit_floor | shut:pit | the Pit's trip begins anew: only in the Pit, which is shut
+call | evt_lottery.c:evt_lottery_error_check | none | looks at the ticket
+call | evt_lottery.c:* | shut:lottery | the Happy Lottery
+call | evt_johoya.c:johoya_data_alloc | none | the list made as the room loads: no memory of the file
+call | evt_johoya.c:* | shut:rumors | the rumor seller
+call | evt_uranaisi.c:uranaisi_table_clear | none | the list cleared as the room loads
+call | evt_uranaisi.c:* | shut:fortune | Merluvlee's fortunes: paid for, and what she points at
+call | evt_yuugijou.c:yuugijou_montemedal_keep | own | a room's load and its doors: this game's own copy, which nobody hears; what plays for tokens is shut
+call | evt_yuugijou.c:monteCountDisp | own | a room's load and its doors: this game's own copy, which nobody hears; what plays for tokens is shut
+call | evt_yuugijou.c:yuugijou_set_yupflag | own | a room's load and its doors: this game's own copy, which nobody hears; what plays for tokens is shut
+call | evt_yuugijou.c:yuugijou_get_takeoutflag | own | a room's load and its doors: this game's own copy, which nobody hears; what plays for tokens is shut
+call | evt_yuugijou.c:yuugijou_get_montemedal_keep | own | a room's load and its doors: this game's own copy, which nobody hears; what plays for tokens is shut
+call | evt_yuugijou.c:* | shut:parlor | the Pianta Parlor
+call | evt_yuuranking.c:* | shut:parlor | the Pianta Parlor's records
+call | yuu_00.c:* | shut:parlor | a Parlor game
+call | yuu_01.c:* | shut:parlor | a Parlor game
+call | yuu_02.c:* | shut:parlor | a Parlor game
+call | yuu_03.c:* | shut:parlor | a Parlor game
+call | parlor_league_aurora.c:* | shut:parlor | the Parlor league
+call | evt_pouch.c:evt_pouch_receive_mail | shut:mail | mail
+call | evt_pouch.c:evt_pouch_open_mail | shut:mail | mail
+call | evt_pouch.c:evt_pouch_majinai_set | shut:merlee | Merlee's charm
+call | evt_pouch.c:evt_pouch_set_yoshiname | shut:yoshi-name | naming the Yoshi
+call | evt_pouch.c:evt_pouch_get_starstone | shut:crystal-star | a Crystal Star: the story's, once
+call | evt_pouch.c:evt_pouch_party_join | none | judged by the script itself (PARTNER)
+call | evt_pouch.c:evt_pouch_party_left | none | judged by the script itself (PARTNER)
+call | evt_pouch.c:evt_pouch_mario_recovery | own | this player's HP and FP
+call | evt_pouch.c:evt_pouch_all_party_recovery | own | this player's partners' HP
+call | evt_pouch.c:* | shared | items, coins and Star Pieces: a bundle carries them
+call | evt_sub.c:evt_sub_get_coin | shared | coins
+call | evt_sub.c:evt_sub_countdown_start | none | judged by the script itself (CLOCK)
+call | evt_sub.c:evt_sub_save_playtime | none | a time put into words, each judged as a gsw row
+call | evt_sub.c:* | none | the status bar's own copies
+call | evt_item.c:evt_item_entry | shared | an item on the floor, taken once by its flag
+call | evt_item.c:evt_item_delete | none | takes an item off the floor
+call | evt_mario.c:evt_mario_dump_item | shared | an item thrown away
+call | evt_mario.c:* | own | the partner put out or away (someone of the story is judged by the script: FOLLOWER)
+call | evt_mobj.c:evt_mobj_koopa_* | shut:bowser | Bowser's stages
+call | evt_mobj.c:evt_mobj_lv_blk | shared | a block only a strong hammer breaks: a flag
+call | evt_mobj.c:evt_mobj_save_blk | own | a Save Block: a lone guest must be told no there (nothing a table can stop)
+call | evt_mobj.c:evt_mobj_recovery_blk | own | a Heart Block: this player's coins, HP and FP
+call | evt_mobj.c:* | shared | blocks, chests and locks: a flag each, their coins and items by it
+call | evt_bero.c:evt_bero_mapchange | none | judged by the script itself (RIDE)
+call | evt_bero.c:evt_bero_get_info | none | every room's ways; a mail owed on the way back only at the story steps shut already
+call | evt_seq.c:evt_seq_set_seq | none | judged by the script itself (RIDE)
+call | evt_npc.c:evt_npc_battle_start | none | judged by the script itself (FIGHT)
+call | evt_npc.c:evt_npc_getback_item_entry | shared | an item stolen, dropped again
+call | evt_msg.c:* | own | a clue read is noted for the notebook
+call | evt_telop.c:* | own | a place's name shown once
+call | evt_win.c:unitwin_set_bought | none | the shelf shown empty
+call | evt_win.c:unitwin_set* | shut:upgrades | Merlon's upgrades: Shine Sprites for a rank
+call | evt_win.c:unitwin_getpartylank | none | reads a rank for Merlon's table
+call | battle_item_data.c:_full_ap_recover | own | this player's SP
+call | winmgr.c:evt_win_party_lank* | shut:upgrades | Merlon's table
+call | evt_window.c:* | none | a window
+call | evt_kinopio.c:breakfast | own | the inn's meal: this player's
+call | evt_memcard.c:* | own | a save asked for by a script
+call | rank_mend_pc.c:portEvtMerlonPartner | shut:upgrades | Merlon's table
+call | kpa*.c:* | shut:bowser | Bowser's rooms
+call | gor_irai.c:* | shut:trouble | the Trouble Center
+call | troubles_more_pc.c:* | shut:trouble | the Trouble Center
+call | player_trouble_pc.c:* | shut:trouble | the Trouble Center's board
+call | mri_puni.c:* | shut:punies | the Punies who follow
+call | tou.c:* | shut:glitz-pit | the Glitz Pit's ranks
+call | tou2.c:* | shut:glitz-pit | the Glitz Pit's ranks
+call | rsh.c:* | shut:train | the Excess Express
+call | tou_10.c:setYoshiColor | shut:clock | the Yoshi's colour, by how long the egg was kept
+call | tou_07.c:mario_recovery | own | this player's HP and FP
+call | tou_06.c:pc_ap_trunks | shared | an item by its flag
+call | las_04.c:coin_entry | shared | coins on the floor
+call | gor_01.c:cooking_flag | shared | a recipe made: a flag each
+call | gor_02.c:monosiri_on | shared | a mark
+call | gor_03.c:fall_rtn | none | tokens falling after a slot machine's play, which is shut
+call | gor_03.c:kuzi_get_keihin | shut:lottery | a lottery prize
+call | gor_00.c:*_cb | shared | a mark of the area
+call | mri_01.c:*_cb | shared | a mark of the area
+call | nok_00.c:*_cb | shared | a mark of the area
+call | statesync_modes_pc.inc:* | shut:pit | the Pit's floor
+call | pit_return_aurora.c:* | shut:pit | the Pit's floor kept
+call | gameplus_pc.c:portEvtPitFloorCoins | shut:pit | the Pit's coins
+call | gameplus_pc.c:portEvtQuickStart | shut:story | a new game's quick start
+call | postgame_extra_pc.c:portEvtCranePrize | shut:parlor | the crane's prizes
+call | curtain_call_aurora.c:* | shut:story | the ending's curtain call
+call | coop_mobj_hit_pc.c:* | shared | a key or a partner lost, given back on the host's game only
+call | special_places_pc.c:* | none | a visit's way back: no visit is begun online
+call | cards_aurora.c:* | none | a card duel: off online
+call | rules_pc.c:* | own | this player's HP and SP
+call | ap_native_game_pc.c:portEvtApDazzleBuy | shut:badge-shop | Dazzle
+call | mario_pouch.c:pouchRemoveItem | shared | items: a bundle carries them
+call | countdown.c:* | none | judged by the script itself (CLOCK)
+
+portfile | achievements_pc.c | none | asks whether the game is online, and leaves it to the host or stays off
+portfile | album_aurora.c | own | a hint bought in the album: this player's coins, wherever they are
+portfile | alone_pc.c | none | asks whether the game is online, and leaves it to the host or stays off
+portfile | ap_bribe_pc.c | none | asks whether the game is online, and leaves it to the host or stays off
+portfile | ap_game_pc.c | none | Archipelago: the host's game takes and gives what comes
+portfile | ap_native_game_pc.c | none | asks whether the game is online, and leaves it to the host or stays off
+portfile | autosave_pc.c | none | one mark of a match reserved cleared as a file is saved
+portfile | badge_builder_pc.c | none | asks whether the game is online, and leaves it to the host or stays off
+portfile | battle_aids_pc.c | none | asks whether the game is online, and leaves it to the host or stays off
+portfile | battlex_aurora.c gor_01 | asks | the Paper Cut merchant: only by a talk with an NPC of its own, which split_acts.inc doesn't list, so shut
+portfile | bros_attacks_pc.c | none | a battle's team attack
+portfile | cards_aurora.c | none | asks whether the game is online, and leaves it to the host or stays off
+portfile | cards_journey_aurora.c | none | asks whether the game is online, and leaves it to the host or stays off
+portfile | cards_stage_aurora.c | none | its own maps and a lent file: started from the Start menu, never in a far room
+portfile | chaos_pc.c | none | chaos mode's effects in the running game
+portfile | chapters_aurora.c | none | its own maps and a lent file: started from the Start menu, never in a far room
+portfile | clue_notebook_pc.c | shared | a clue read: a flag
+portfile | companion_pc.c | shut:mail | mail read on the companion screen
+portfile | coop_extras_aurora.c | none | its own maps and a lent file: started from the Start menu, never in a far room
+portfile | coop_extras_pc.c | none | its own maps and a lent file: started from the Start menu, never in a far room
+portfile | coop_mobj_hit_pc.c | none | asks whether the game is online, and leaves it to the host or stays off
+portfile | courses_aurora.c | none | asks whether the game is online, and leaves it to the host or stays off
+portfile | curtain_call_aurora.c | none | asks whether the game is online, and leaves it to the host or stays off
+portfile | dark_boo_pc.c | none | asks whether the game is online, and leaves it to the host or stays off
+portfile | dojo_aurora.c | none | asks whether the game is online, and leaves it to the host or stays off
+portfile | exhibition_aurora.c | none | asks whether the game is online, and leaves it to the host or stays off
+portfile | express_mysteries_aurora.c | none | asks whether the game is online, and leaves it to the host or stays off
+portfile | fast_travel_pc.c | none | asks whether the game is online, and leaves it to the host or stays off
+portfile | fast_travel_story_pc.c | none | a trip's own marks: a lone guest's trip is refused by whoever lets them go, no table can
+portfile | field_remake_pc.c | shared | a coin under a cockroach
+portfile | field_study_aurora.c | none | asks whether the game is online, and leaves it to the host or stays off
+portfile | field_trials_aurora.c | none | asks whether the game is online, and leaves it to the host or stays off
+portfile | flip_secrets_pc.c | none | asks whether the game is online, and leaves it to the host or stays off
+portfile | full_bag_store_pc.c | shared | an item sent to storage
+portfile | gameplus_pc.c | none | asks whether the game is online, and leaves it to the host or stays off
+portfile | glitz_career_aurora.c | none | asks whether the game is online, and leaves it to the host or stays off
+portfile | input_pc.c | none | asks whether the game is online, and leaves it to the host or stays off
+portfile | legend_rank_pc.c | none | asks whether the game is online, and leaves it to the host or stays off
+portfile | levels_aurora.c | none | asks whether the game is online, and leaves it to the host or stays off
+portfile | look_hp_pc.c | own | each member's HP while put away
+portfile | lottery_practice_pc.c | none | a practice page of the lottery
+portfile | lua_game_aurora.c | none | mods: the players' mods must match to play together
+portfile | luigi_blooey_pc.c | none | a partner's own ability: runs the room's script for it
+portfile | luigi_challenge_pc.c | none | asks whether the game is online, and leaves it to the host or stays off
+portfile | luigi_jerry_pc.c | none | a partner's own ability: runs the room's script for it
+portfile | luigi_join_pc.c | none | asks whether the game is online, and leaves it to the host or stays off
+portfile | luigi_partners_pc.c | none | a partner's own ability: runs the room's script for it
+portfile | luigi_rank_pc.c | none | asks whether the game is online, and leaves it to the host or stays off
+portfile | map_edits_pc.c | none | rooms changed by a mod or the editor: the players' mods must match to play together
+portfile | members_pc.c | none | asks whether the game is online, and leaves it to the host or stays off
+portfile | mod_sdk_game_aurora.c | none | mods: the players' mods must match to play together
+portfile | moderun_party_aurora.c | none | its own maps and a lent file: started from the Start menu, never in a far room
+portfile | modes_aurora.c | none | asks whether the game is online, and leaves it to the host or stays off
+portfile | move_items_pc.c | shared | randomizer: a move found, a flag
+portfile | nostalgic_pc.c | none | asks whether the game is online, and leaves it to the host or stays off
+portfile | open_world_pc.c | none | asks whether the game is online, and leaves it to the host or stays off
+portfile | owed_mail_pc.c | none | mail owed on the way back: only at the story steps shut already
+portfile | paper_tower_aurora.c | none | its own maps and a lent file: started from the Start menu, never in a far room
+portfile | parlor_league_aurora.c | shut:parlor | the Parlor league's medals and pay
+portfile | partner_wheel_pc.c | none | a test's stand-in
+portfile | photo_jobs_aurora.c gor_01 | asks | photo jobs: only by a talk with an NPC of its own, which split_acts.inc doesn't list, so shut
+portfile | pit1000_aurora.c | none | asks whether the game is online, and leaves it to the host or stays off
+portfile | pit_coop_aurora.c | none | its own maps and a lent file: started from the Start menu, never in a far room
+portfile | pit_return_aurora.c | none | asks whether the game is online, and leaves it to the host or stays off
+portfile | pit_whacka_aurora.c | none | asks whether the game is online, and leaves it to the host or stays off
+portfile | pixl_boomer_pc.c | none | a Pixl's own ability: runs the room's script for it
+portfile | pixl_cudge_pc.c | none | a Pixl's own ability: a hint
+portfile | pixl_gates_pc.c | shared | a Pixl's gate: a flag solved, a flag for its reward
+portfile | pixl_thudley_pc.c | none | a Pixl's own ability: a shake
+portfile | pixl_tippi_pc.c | none | a Pixl's own ability: a message
+portfile | pixl_tiptron_pc.c | none | a Pixl's own ability: a message
+portfile | place_names_aurora.c | shared | a banner shown: a flag
+portfile | playbill_aurora.c | none | asks whether the game is online, and leaves it to the host or stays off
+portfile | playbill_usher_aurora.c | none | asks whether the game is online, and leaves it to the host or stays off
+portfile | player_trouble_pc.c | none | asks whether the game is online, and leaves it to the host or stays off
+portfile | pm64_badges_aurora.c gor_01 | asks | Rowf's badges: only by a talk with an NPC of its own, which split_acts.inc doesn't list, so shut
+portfile | pm64_board_aurora.c | none | a board to read; its fights are a mode
+portfile | pm64_bosses_aurora.c | none | asks whether the game is online, and leaves it to the host or stays off
+portfile | pm64_dojo_aurora.c | none | asks whether the game is online, and leaves it to the host or stays off
+portfile | pm64_gift_pc.c | none | asks whether the game is online, and leaves it to the host or stays off
+portfile | pm64_haven_aurora.c | none | Star Haven, a map of the port's own: not in the table, so shut
+portfile | pm64_npcs_aurora.c | none | a partner standing about, who comes along when asked: this player's own partner
+portfile | pm64_partner_pc.c | own | which partner each player wears
+portfile | pm64_story_aurora.c | none | a boss standing there: its fight is refused online (portPm64BossesReady)
+portfile | postgame_extra_pc.c | none | asks whether the game is online, and leaves it to the host or stays off
+portfile | postgame_more_aurora.c | none | asks whether the game is online, and leaves it to the host or stays off
+portfile | practice_jump_aurora.c | none | its own maps and a lent file: started from the Start menu, never in a far room
+portfile | practice_jump_pc.c | none | its own maps and a lent file: started from the Start menu, never in a far room
+portfile | practice_more_pc.c | none | asks whether the game is online, and leaves it to the host or stays off
+portfile | practice_tools_pc.c | none | asks whether the game is online, and leaves it to the host or stays off
+portfile | prince_mush_aurora.c | none | asks whether the game is online, and leaves it to the host or stays off
+portfile | puzzle_help_aurora.c | none | asks whether the game is online, and leaves it to the host or stays off
+portfile | puzzles_aurora.c | none | its own maps and a lent file: started from the Start menu, never in a far room
+portfile | qol_pc.c | none | asks whether the game is online, and leaves it to the host or stays off
+portfile | raid_aurora.c | none | its own maps and a lent file: started from the Start menu, never in a far room
+portfile | rando_fullrun_pc.c | none | a test's run
+portfile | rank_blocks_aurora.c | shut:upgrades | Super Blocks and the Ultra Stone: a partner's rank
+portfile | rank_mend_pc.c | shut:upgrades | Merlon's table
+portfile | remake_maps_pc.c mri_00 muj_10 | asks | the remake's merchants: only by a talk with an NPC of its own, which split_acts.inc doesn't list, so shut
+portfile | remix_aurora.c | none | its own maps and a lent file: started from the Start menu, never in a far room
+portfile | rogue_aurora.c | none | its own maps and a lent file: started from the Start menu, never in a far room
+portfile | rogue_chapters_aurora.c | none | asks whether the game is online, and leaves it to the host or stays off
+portfile | rogue_draft_aurora.c | none | its own maps and a lent file: started from the Start menu, never in a far room
+portfile | rogue_meta_aurora.c | none | its own maps and a lent file: started from the Start menu, never in a far room
+portfile | rogue_shop_aurora.c | none | its own maps and a lent file: started from the Start menu, never in a far room
+portfile | rules_pc.c | none | asks whether the game is online, and leaves it to the host or stays off
+portfile | run_rules_pc.c | shared | the file's rules
+portfile | screening_pc.c | none | asks whether the game is online, and leaves it to the host or stays off
+portfile | screening_room_aurora.c | none | asks whether the game is online, and leaves it to the host or stays off
+portfile | second_player_pc.c | none | asks whether the game is online, and leaves it to the host or stays off
+call | shop_qty_pc.c:portEvtShopQtySell | shared | several sold at once: one bundle
+portfile | shop_qty_pc.c | shared | several bought at once: one bundle
+portfile | side_jobs_aurora.c | none | asks whether the game is online, and leaves it to the host or stays off
+portfile | soft_reset_pc.c | none | the reset
+portfile | sorry_pc.c | none | asks whether the game is online, and leaves it to the host or stays off
+portfile | special_places_pc.c | none | asks whether the game is online, and leaves it to the host or stays off
+portfile | spm_bosses_aurora.c | none | asks whether the game is online, and leaves it to the host or stays off
+portfile | spm_pixl_party_pc.c | none | asks whether the game is online, and leaves it to the host or stays off
+portfile | ss_bosses_aurora.c | none | asks whether the game is online, and leaves it to the host or stays off
+portfile | ss_kersti_pc.c | none | asks whether the game is online, and leaves it to the host or stays off
+portfile | ss_things_aurora.c | shut:shop | the collector in Star Haven
+portfile | ss_things_pc.c | none | asks whether the game is online, and leaves it to the host or stays off
+portfile | star_finder_pc.c | none | asks whether the game is online, and leaves it to the host or stays off
+portfile | statesync_battle_pc.c | none | asks whether the game is online, and leaves it to the host or stays off
+portfile | statesync_coop_pc.inc | none | asks whether the game is online, and leaves it to the host or stays off
+portfile | statesync_modes_pc.inc | shut:pit | the Pit together
+portfile | statesync_pc.c | none | asks whether the game is online, and leaves it to the host or stays off
+portfile | statesync_resync_pc.inc | none | asks whether the game is online, and leaves it to the host or stays off
+portfile | statesync_room_pc.c | none | asks whether the game is online, and leaves it to the host or stays off
+portfile | statesync_spectate_pc.inc | none | watching: writes nothing of the file
+portfile | story_names_gen.c | none | a list of names
+portfile | story_test_aurora.c | none | asks whether the game is online, and leaves it to the host or stays off
+portfile | title_menu_aurora.c | none | asks whether the game is online, and leaves it to the host or stays off
+portfile | trace_pc.c | none | a test's trace
+portfile | treasure_maps_aurora.c | shared | dug up once a week: its word of the week goes with the coins, so a second bundle is refused
+portfile | tricks_aurora.c | none | its own maps and a lent file: started from the Start menu, never in a far room
+portfile | trophy_room_aurora.c | none | a map of the port's own: not in the table, so shut
+portfile | trophy_shelf_aurora.c | none | shelves in Mario's house, shut already
+portfile | troubles_more_pc.c | none | asks whether the game is online, and leaves it to the host or stays off
+portfile | versus_aurora.c | none | asks whether the game is online, and leaves it to the host or stays off
+portfile | wanted_posters_aurora.c gor_01 | asks | bounties: only by a talk with an NPC of its own, which split_acts.inc doesn't list, so shut
+portfile | who_speaks_people_pc.c | shared | a name heard: a flag
+portfile | world_entrances_aurora.c | none | asks whether the game is online, and leaves it to the host or stays off
+portfile | world_people_aurora.c | none | asks whether the game is online, and leaves it to the host or stays off
+portfile | zess_orders_aurora.c | none | off online (sideJobsOn)

@@ -1,0 +1,67 @@
+{
+ "desc": "Remake rooms, co-op with player 2 in their own window, the Palace of Shadow's candle room: while player 2 is away the main picture's flames are neither missing nor doubled (stills together, away and after)",
+ "groups": [
+  "remake_night"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_WINDOW_SIZE": "1280x720",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_MAP": "las_29",
+  "TTYD_SHOT_FINAL": "1",
+  "TTYD_SET_second_player": "1",
+  "TTYD_REMAKE_FX_BLEND_LOG": "2"
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "skip_scenes": 1,
+  "widescreen": 1,
+  "remake_look": 1,
+  "remake_rooms": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1,
+  "split_screen": 0,
+  "p2_window": 1
+ },
+ "input": [
+  "press_until_control b 1500",
+  "until still 600",
+  "wait 60",
+  "where",
+  "shot together",
+  "pad 2 right 200",
+  "wait 230",
+  "where coop",
+  "shot away",
+  "pad 2 left 120",
+  "wait 160",
+  "shot after",
+  "end"
+ ],
+ "expect_shots": [
+  "together",
+  "away",
+  "after"
+ ],
+ "log_must": [
+  "^\\[remakefx\\] blend las_29: .* as alpha, premultiplied",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 600
+}

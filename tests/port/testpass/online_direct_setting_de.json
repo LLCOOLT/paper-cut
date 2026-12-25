@@ -1,0 +1,85 @@
+{
+ "desc": "The same row in German: its choices and help fit and are translated",
+ "groups": [
+  "online",
+  "online_aurora"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "env": {
+  "TTYD_MAP": "gor_01,s_bero",
+  "TTYD_STORY": "21",
+  "TTYD_PARTY": "1",
+  "TTYD_EXIT_FRAMES": 4000,
+  "TTYD_PAUSE_ROW": "Multiplayer/Online/Direct connection",
+  "TTYD_TEXT_FIT": "{out}/fit.txt",
+  "TTYD_TR_MISS": "{out}/tr_miss.txt"
+ },
+ "input": [
+  "until still 900",
+  "press start",
+  "wait 60",
+  "press right",
+  "wait 20",
+  "press right",
+  "wait 20",
+  "press right",
+  "wait 20",
+  "press right",
+  "wait 20",
+  "press right",
+  "wait 20",
+  "press right",
+  "wait 20",
+  "press right",
+  "wait 20",
+  "press a",
+  "wait 70",
+  "shot row",
+  "press a",
+  "wait 30",
+  "shot friends",
+  "press a",
+  "wait 30",
+  "shot all",
+  "press a",
+  "wait 30",
+  "press b",
+  "wait 20",
+  "press b",
+  "wait 20",
+  "press b",
+  "wait 20",
+  "dev until nomenu 120",
+  "end"
+ ],
+ "expect_shots": [
+  "row",
+  "friends",
+  "all"
+ ],
+ "log_must": [
+  "\\[pause\\] row 'Multiplayer/Online/Direct connection': the cursor on it",
+  "\\[pause\\] set Direct connection: .* \\(1\\)",
+  "\\[pause\\] set Direct connection: .* \\(2\\)",
+  "\\[pause\\] set Direct connection: .* \\(0\\)"
+ ],
+ "log_must_not": [
+  "\\[flows\\] FAIL"
+ ],
+ "timeout": 300,
+ "settings": {
+  "menu_language": 2
+ },
+ "file_must_not": {
+  "fit.txt": [
+   "^over\t",
+   "^english\t"
+  ],
+  "tr_miss.txt": [
+   "\\S"
+  ]
+ }
+}

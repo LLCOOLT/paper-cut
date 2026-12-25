@@ -1,0 +1,38 @@
+{
+ "desc": "Wheel on L on, the Partner wheel put on the left stick press on the Bindings page, Paper notes' button: Swap gives it that and the notes L, and the wheel opens from the left stick press (it read back as L, as if nothing was picked). The pick stays in a profile saved and loaded; a profile of the defaults still follows Wheel on L",
+ "groups": [
+  "menus",
+  "padbind",
+  "fieldfix"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "30",
+  "TTYD_PARTY": "1",
+  "TTYD_EXIT_FRAMES": 30000,
+  "TTYD_SETTINGS_OPEN": 1,
+  "TTYD_SETTINGS_TAB": "Controls",
+  "TTYD_PADBIND_TEST": "xbox:wheel_ls"
+ },
+ "settings": {
+  "background_input": 1
+ },
+ "timeout": 200,
+ "log_must": [
+  "\\[padbind\\] wheel: the right shoulder as the wheel's: the question \\(Paper notes",
+  "\\[padbind\\] wheel: Partner wheel \\(hold\\)'s button LS, Z's RB, Paper notes' LB$",
+  "\\[padbind\\] wheel: the right shoulder held: the partner wheel open",
+  "\\[padbind\\] wheel: the pick's profile loaded: the wheel LS, Paper notes LB$",
+  "\\[padbind\\] wheel: the pick's profile, Wheel on L off: the wheel LS, Paper notes ",
+  "\\[padbind\\] wheel: the default's profile loaded: the wheel LB, Paper notes LS$",
+  "\\[padbind\\] wheel: the default's profile, Wheel on L off: the wheel LS, Paper notes LB$",
+  "\\[padbind\\] wheel: done"
+ ],
+ "log_must_not": [
+  "\\[padbind\\].*(STILL|still up|no virtual controller|NOT)"
+ ]
+}

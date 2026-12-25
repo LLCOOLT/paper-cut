@@ -1,0 +1,51 @@
+{
+ "desc": "Remake look: the moments townspeople show their backs are read from the linked scripts in the background; ordinary play in Rogueport shows no back outside them",
+ "groups": [
+  "rmturn"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "library": [
+  "us"
+ ],
+ "env": {
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_STORY": "405",
+  "TTYD_WINDOW_SIZE": "1280x720",
+  "TTYD_MAP": "gor_01",
+  "TTYD_REMAKE_TURN_LOG": "1",
+  "TTYD_EXIT_FRAMES": 6000,
+  "TTYD_PARTY": "1"
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "remake_look": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1,
+  "remake_text_lang": 1,
+  "widescreen": 1
+ },
+ "timeout": 900,
+ "input": [
+  "press_until_control b 1500",
+  "wait 2400 # the first reading, behind the game",
+  "stick 90 0 60",
+  "stick -90 0 60",
+  "end"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[remakebacks\\] 8\\d moments read from the remake's scripts"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "^\\[remakebacks\\] gor_01 .*his back is shown"
+ ]
+}

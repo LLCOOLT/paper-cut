@@ -1,0 +1,42 @@
+{
+ "desc": "Great Tree music off (Classic), after chapter 2 (story 120): the GameCube game's own music, unchanged: mri_01's BGM_STG2_MRI1 becomes the Punis' theme (BGM_STG2_MRI2), and mri_03's BGM_EVT_STG2_PUNI2 (not on the disc) starts nothing",
+ "groups": [
+  "remake_rules",
+  "great_tree_music"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "mri_01",
+  "TTYD_STORY": "120",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_RULE_TRACE": "1",
+  "TTYD_EXIT_FRAMES": 6000
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "remake_great_tree_music": 0
+ },
+ "input": [
+  "wait 240",
+  "where",
+  "practice warp mri_03",
+  "wait_map mri_03 1200",
+  "wait 180",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "^\\[great tree music\\] mri_01 story 120: BGM_STG2_MRI1 asked for, BGM_STG2_MRI2 plays in its place \\(chapter 2 over, setting off\\)",
+  "^\\[great tree music\\] mri_03 story 120: BGM_EVT_STG2_PUNI2 asked for, not on the disc: the music goes on \\(chapter 2 over, setting off\\)",
+  "\\[rule\\] remake_great_tree_music off: mri_01 after chapter 2 plays the Punis' theme"
+ ],
+ "log_must_not": [
+  "BGM_STG2_MRI1 plays \\(",
+  "BGM_STG2_MRI1 in its place"
+ ],
+ "timeout": 300
+}

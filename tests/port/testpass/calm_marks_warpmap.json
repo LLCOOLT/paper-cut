@@ -1,0 +1,49 @@
+{
+ "desc": "Less flashing on: the chosen place on the warp map's world map is lit and doesn't blink: five stills in a row, less than a blink apart",
+ "groups": [
+  "accessibility"
+ ],
+ "versions": [
+  "us"
+ ],
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 4000
+ },
+ "input": [
+  "wait 240",
+  "press_until_control b 1500",
+  "practice warpmap",
+  "wait 90",
+  "shot mark_0",
+  "wait 7",
+  "shot mark_1",
+  "wait 7",
+  "shot mark_2",
+  "wait 7",
+  "shot mark_3",
+  "wait 7",
+  "shot mark_4",
+  "wait 7",
+  "end"
+ ],
+ "log_must": [
+  "\\[warpmap\\] open on gor",
+  "^\\[input\\] end$"
+ ],
+ "expect_shots": [
+  "mark_0",
+  "mark_1",
+  "mark_2",
+  "mark_3",
+  "mark_4"
+ ],
+ "timeout": 300,
+ "new": true,
+ "settings": {
+  "background_input": 1,
+  "less_flashing": 1
+ }
+}

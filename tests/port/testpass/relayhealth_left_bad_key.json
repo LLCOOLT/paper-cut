@@ -1,0 +1,60 @@
+{
+ "desc": "The relay's health: a guest joins with the room's first half right and its second half wrong: the key doesn't match, the guest is told 'That code isn't right: check its second half.', tells the relay why ('note left_bad_key') and closes as going away, not a leave",
+ "groups": [
+  "online",
+  "relayhealth"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "alone": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_EXIT_FRAMES": 1500
+ },
+ "online": {
+  "link": "local",
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 1400"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_EXIT_FRAMES": 1500
+    },
+    "checked": false
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait 1400"
+    ],
+    "env": {
+     "TTYD_SYNC_JOIN_ROOM": "RH7K-QX9N",
+     "TTYD_EXIT_FRAMES": 1500
+    },
+    "log_must": [
+     "net: the room's key didn't match: another code's second half",
+     "net: leaving the room by itself \\(bad_key\\): told the relay's health",
+     "online: relay: [0-9]+ messages sent; closed \\(going away\\)"
+    ]
+   }
+  ],
+  "check": {
+   "linked": false,
+   "progress": false,
+   "names": false,
+   "drift": false,
+   "relay_health": {
+    "play.guest_left": 1,
+    "left.bad_key": 1,
+    "close.c1001": ">=1"
+   }
+  },
+  "code": "RH7K-QX9M"
+ },
+ "timeout": 400
+}

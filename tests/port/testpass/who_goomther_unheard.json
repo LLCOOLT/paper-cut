@@ -1,0 +1,48 @@
+{
+ "desc": "Who's speaking, a named person not yet heard: Rogueport's Goomther (the plaza's クリボー１) on a file that has never heard his name; his line names no one, so his tag is his kind's, Goomba, never his name. Still: balloon",
+ "groups": [
+  "aid_who_speaks",
+  "who_speaks_names",
+  "who_speaks_people"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 6000,
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_SPEAKER_SHOT": "1"
+ },
+ "settings": {
+  "who_speaks": 1,
+  "background_input": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "wait 60",
+  "walk_to npc クリボー１ 900",
+  "talk クリボー１ 1500",
+  "wait 60",
+  "end"
+ ],
+ "log_must": [
+  "^\\[speaker\\] Goomba \\(c_kuribo_n\\)$",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "STUCK",
+  "\\*\\*\\* crash",
+  "heard the name of Goomther",
+  "person Goomther"
+ ],
+ "timeout": 420,
+ "expect_shots": [
+  "balloon"
+ ]
+}

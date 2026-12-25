@@ -1,0 +1,83 @@
+{
+ "desc": "Remake rules > Spring Jump ceilings on, no remake linked, played as Luigi: tik_01's lowest floor and its main floor: the Spring Jump bonks the room's one roof of ours.",
+ "groups": [
+  "remake_spring_ceiling"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "tik_01",
+  "TTYD_STORY": "405",
+  "TTYD_JUMP_LOG": "1",
+  "TTYD_EXIT_FRAMES": 3260
+ },
+ "settings": {
+  "playable_luigi": 1,
+  "hold_spring": 1,
+  "remake_spring_ceiling": 1
+ },
+ "input": [
+  "press_until_control b 900",
+  "give 0x7",
+  "give 0x8",
+  "npc_pin 0 500 -1000 300",
+  "npc_pin 1 510 -1000 300",
+  "npc_pin 2 520 -1000 300",
+  "npc_pin 3 530 -1000 300",
+  "where npcs",
+  "goto -178 8 33",
+  "until still 300",
+  "where",
+  "stick 0 0 100 a",
+  "release",
+  "wait 30",
+  "where",
+  "wait 12",
+  "shot 01_bonk",
+  "wait 60",
+  "until still 600",
+  "goto -250 83 0",
+  "until still 300",
+  "where",
+  "stick 0 0 100 a",
+  "release",
+  "wait 30",
+  "where",
+  "wait 12",
+  "shot 02_bonk",
+  "wait 60",
+  "until still 600",
+  "goto 422 -42 33",
+  "until still 300",
+  "where",
+  "stick 0 0 100 a",
+  "release",
+  "wait 30",
+  "where",
+  "wait 12",
+  "shot 03_bonk",
+  "wait 60",
+  "until still 600",
+  "end"
+ ],
+ "expect_shots": [
+  "01_bonk",
+  "02_bonk",
+  "03_bonk"
+ ],
+ "log_must": [
+  "^\\[spring ceiling\\] tik_01: our own roof at y|^\\[spring ceiling\\] tik_01: roof at y"
+ ],
+ "log_must_not": [
+  "\\[spring ceiling\\] .*(out of reach|comes first|no roof)"
+ ],
+ "timeout": 420,
+ "log_count": [
+  {
+   "rx": "^\\[spring ceiling\\] tik_01: bonk at y \\d+ \\(roof \\d+\\)",
+   "min": 3
+  }
+ ]
+}

@@ -1,0 +1,66 @@
+{
+ "desc": "messages no real game sends, about the party's numbers, worn badges and lists (TTYD_NET_FUZZ_INJECT): numbers out of range are held to this game's own limits, a list with rows this game doesn't have is dropped and said once, a page's numbers out of range never leave its grid, a choice from a list that isn't open is left out; both games play on",
+ "groups": [
+  "online",
+  "together",
+  "online_fuzz"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "21",
+  "TTYD_GSWF": "235",
+  "TTYD_EXIT_FRAMES": 3600
+ },
+ "online": {
+  "pace": 60,
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 2600"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_SYNC_SEAT_YES": "1",
+     "TTYD_NET_FUZZ_FROM": 1000,
+     "TTYD_NET_FUZZ_INJECT": "r:2:35:28@0=12@4=01000700@8=ffffff7f;r:2:35:28@0=0c@4=03000000@8=88130000@12=01000000;r:2:35:28@0=0c@4=01000000@8=ffffff7f"
+    },
+    "log_must": [
+     "fuzz: inject: taken \\(no crash\\)"
+    ],
+    "log_must_not": [
+     "list \\d+: player 2 chose"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait 2600"
+    ],
+    "env": {
+     "TTYD_NET_FUZZ_FROM": 1000,
+     "TTYD_NET_FUZZ_INJECT": "r:1:35:28@0=10@4=ffffff7f@8=ffffffff@12=00000080@16=ffffffff@20=ffffffff@24=ffffffff;r:1:35:28@0=11@4=07030000;r:1:35:28@0=12@4=01000100@8=0f270000@16=04000000;r:1:35:28@0=12@4=02000100@8=01000000@16=04000000;r:1:35:28@0=12@4=02000200@12=ffff0000;r:1:35:28@0=12@4=01000a00@8=ffffff7f@12=ffffffff@16=1e000000;r:1:35:28@0=12@4=02000a00@8=f9ff0300@12=01ff7f80@16=ffffffff@20=ffffffff@24=ffffffff;r:1:35:28@0=12@4=03000a00@8=ffffffff@12=ffffffff@16=ffffffff@20=ffffffff@24=ffffffff;r:1:35:28@0=12@4=04000a00@8=ffffffff@12=ffffff7f"
+    },
+    "log_must": [
+     "a list of worn badges out of order",
+     "list 1: not one this game can show",
+     "list 2: row 0 \\(65535\\) isn't one of this game's: dropped",
+     "status: party HP 10/10 FP 0/5 star power 0"
+    ],
+    "log_must_not": [
+     "the host's list here"
+    ]
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false
+  }
+ },
+ "timeout": 360
+}

@@ -1,0 +1,71 @@
+{
+ "desc": "Remake camera, a flight in tik_04 off the panel: the flight road goes on as Mario folds and off once he is himself again",
+ "groups": [
+  "remake_cam"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_MAP": "tik_04",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 3500,
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_CAM_FRAMELOG": "1",
+  "TTYD_PARTY": "1",
+  "TTYD_GOD": "1"
+ },
+ "settings": {
+  "skip_any_scene": 0,
+  "background_input": 1,
+  "remake_look": 1,
+  "remake_rooms": 1,
+  "aspect_ratio": 2,
+  "window_w": 1280,
+  "window_h": 720
+ },
+ "input": [
+  "wait 60",
+  "press_until_control b 900",
+  "give 0x4",
+  "goto 600 225 0",
+  "wait 120",
+  "goto a_hikou",
+  "wait 20",
+  "shot clip_start",
+  "press y",
+  "wait 60",
+  "where plane",
+  "wait 40",
+  "stick 0 -60 30",
+  "wait 160",
+  "shot clip_end",
+  "wait 10",
+  "end"
+ ],
+ "clip": {
+  "from": "@clip_start",
+  "to": "@clip_end",
+  "step": 2,
+  "width": 480,
+  "feature": "The paper airplane's road",
+  "shows": "Remake camera, a flight in tik_04 off the panel: the flight road goes on as Mari"
+ },
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[remake-cam\\] tik_04: curve #h1ca641ab7e22378a on \\(the plane\\)",
+  "^\\[remake-cam\\] tik_04: curve #h1ca641ab7e22378a off \\(the plane\\)",
+  "^\\[input\\] where: map 'tik_04', .*motion 24,"
+ ],
+ "repeat_ok": [
+  "\\[rcam(frame|pose)\\]"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 600
+}

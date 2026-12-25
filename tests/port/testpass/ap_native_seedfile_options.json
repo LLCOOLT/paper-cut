@@ -23,7 +23,7 @@
   {
    "script": "tools/port/ap_standin_server.py",
    "args": [
-    "--spawn",
+    "--spawn", "--seed-name", "test",
     "--port",
     "{aport}",
     "--slot",

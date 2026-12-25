@@ -1,0 +1,65 @@
+{
+ "desc": "Practice > Items, Remove (Discord suggestion, 0.7.1), by the input script's calls (the page's own): HP Plus worn (TTYD_BADGES) taken off and away, its BP back in full and max HP 15 back to 10; Super Boots given then removed, Mario's jump level back as the boots left have it; with 12 held items in the Strange Sack, removing the sack is refused (Drop held items down to 10 first); a badge not held: not held",
+ "groups": [
+  "practice",
+  "release"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": 405,
+  "TTYD_PARTY": "1",
+  "TTYD_EXIT_FRAMES": 6000,
+  "TTYD_BADGES": "0x116",
+  "TTYD_AUTO_TEXT": "1"
+ },
+ "input": [
+  "wait 200",
+  "practice show",
+  "practice remove 0x116",
+  "practice show",
+  "practice remove 0x116",
+  "practice give 0x7",
+  "practice remove 0x7",
+  "practice give 0x1",
+  "practice give 0x94",
+  "practice give 0x94",
+  "practice give 0x94",
+  "practice give 0x94",
+  "practice give 0x94",
+  "practice give 0x94",
+  "practice give 0x94",
+  "practice give 0x94",
+  "practice give 0x94",
+  "practice give 0x94",
+  "practice give 0x94",
+  "practice give 0x94",
+  "practice remove 0x1",
+  "wait 30",
+  "shot field",
+  "end"
+ ],
+ "expect_shots": [
+  "field"
+ ],
+ "log_must": [
+  "^\\[practice\\] show: pouch hp \\d+/15 [\\s\\S]*^\\[practice\\] badge 0x116 removed \\(worn 1\\): BP (\\d+) of \\1, max HP 10, ",
+  "^\\[practice\\] badge 0x116 removed[^\\n]*\\n(?:[^\\n]*\\n)*?\\[practice\\] show: pouch hp \\d+/10 ",
+  "^\\[practice\\] remove 0x116: not held$",
+  "^\\[practice\\] give 0x7: given$",
+  "^\\[practice\\] key item 0x7 removed: jump [01], hammer \\d, ",
+  "^\\[practice\\] remove 0x1: Drop held items down to 10 first\\.$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "STUCK",
+  "\\[input\\] FAIL",
+  "^\\[practice\\] key item 0x1 removed"
+ ],
+ "timeout": 300
+}

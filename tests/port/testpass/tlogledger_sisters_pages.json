@@ -1,0 +1,98 @@
+{
+ "desc": "Defeat counts (0.7.1) on the Super Paper Mario and Sticker Star logs, both games linked at 16:9: a file that has defeated 100 SPM Goombas and the Megasparkle Goomba 100 times (TTYD_TLOG_SEED; seeded met/tattled files as tattle_sisters_log). The Journal's Tattle Log, X to the SPM log: the Goomba's spread with its model's room framed gold and Defeated: 100; R: the Paragoomba, unmet, no count; X to the Sticker Star log: Megasparkle Goomba's spread gold, Defeated: 100. Stills: each",
+ "groups": [
+  "tlogledger"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "0",
+  "TTYD_MODERUN": "1",
+  "TTYD_MODERUN_TATTLES": "all",
+  "TTYD_LABS": "all,-pm64_integration",
+  "TTYD_EXIT_FRAMES": 12000,
+  "TTYD_MAP": "gor_01",
+  "TTYD_SPM_SOURCE": "{spmdisc}",
+  "TTYD_SS_SOURCE": "{ssdisc}",
+  "TTYD_GOD": "1",
+  "TTYD_ACHIEVEMENT_FILE": "1",
+  "TTYD_TLOG_SEED": "s:Goomba=100,xb:ssb_goomba=100"
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_scenes": 1,
+  "skip_any_scene": 1,
+  "widescreen": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "lab_ss_link": 1,
+  "ss_bosses": 1,
+  "spm_bosses": 1,
+  "spm_foes": 1,
+  "tattle_counts": 1
+ },
+ "user_files": [
+  "tests/port/testpass/files/tattle_sisters/spm_foes_seen.txt>spm_foes_seen.txt",
+  "tests/port/testpass/files/tattle_sisters/pc_tattles.txt>pc_tattles.txt"
+ ],
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "wait 240",
+  "press start",
+  "wait 60",
+  "press right",
+  "wait 20",
+  "press right",
+  "wait 20",
+  "press right",
+  "wait 20",
+  "press right",
+  "wait 20",
+  "press a",
+  "wait 40",
+  "press_until_log down tattle 300",
+  "wait 20",
+  "press a",
+  "wait 60",
+  "press x",
+  "wait 90",
+  "shot spm_gold",
+  "press r",
+  "wait 40",
+  "shot spm_page2",
+  "press x",
+  "wait 90",
+  "shot ss_gold",
+  "press b",
+  "wait 40",
+  "end"
+ ],
+ "expect_shots": [
+  "spm_gold",
+  "spm_page2",
+  "ss_gold"
+ ],
+ "log_must": [
+  "^\\[tlog\\] test file 1: counted as loaded, seeded$",
+  "^\\[tattle-sisters\\] Super Paper Mario page 1/[0-9]+: Goomba, met 1, tattled 1, model (?!none)",
+  "^\\[tlog\\] page s:Goomba: 100 gold$",
+  "^\\[tattle-sisters\\] Sticker Star page 1/8: Megasparkle Goomba, met 1, tattled 1, model (?!none)",
+  "^\\[tlog\\] page xb:ssb_goomba: 100 gold$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "Assertion",
+  "No messages",
+  "font: no glyph for",
+  "Brobot L-type, met"
+ ],
+ "timeout": 600
+}

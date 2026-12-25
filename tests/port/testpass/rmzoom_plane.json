@@ -1,0 +1,71 @@
+{
+ "desc": "Remake rooms: the picture closes in while Mario folds into the plane and goes back out in flight",
+ "groups": [
+  "rmzoom"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "library": [
+  "us"
+ ],
+ "env": {
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_STORY": "405",
+  "TTYD_WINDOW_SIZE": "1280x720",
+  "TTYD_MAP": "tik_04",
+  "TTYD_CAM_FRAMELOG": "1",
+  "TTYD_GOD": "1",
+  "TTYD_EXIT_FRAMES": 6000,
+  "TTYD_PARTY": "1"
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "remake_look": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1,
+  "remake_text_lang": 1,
+  "widescreen": 1
+ },
+ "timeout": 900,
+ "input": [
+  "wait 60",
+  "give 0x4",
+  "goto a_hikou",
+  "wait 30",
+  "shot plane_start",
+  "press y",
+  "wait 45",
+  "shot folding",
+  "wait 200",
+  "shot flight",
+  "end"
+ ],
+ "expect_shots": [
+  "folding",
+  "flight"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[rcamzoom\\] motion 24 .* scale 1\\.[0-9]*[1-9]"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[flows\\] FAIL",
+  "\\[input\\] FAIL"
+ ],
+ "clip": {
+  "from": "@plane_start",
+  "to": "@flight",
+  "step": 3,
+  "width": 1280,
+  "gif": false,
+  "feature": "Ability zoom",
+  "shows": "the plane fold and its zoom"
+ }
+}

@@ -1,0 +1,67 @@
+{
+ "desc": "a guest at 30 frames a second who leads Mario presses A at Rogueport's notice board, the host at 60, on a line of 150 ms: its text opens and the host's game has Mario for it (before: the press was given in a frame the host's Mario skipped, and nothing came of it)",
+ "groups": [
+  "online",
+  "together",
+  "onl10"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "gor_01,s_bero",
+  "TTYD_STORY": 21,
+  "TTYD_PARTY": "1,2",
+  "TTYD_GSWF": "235",
+  "TTYD_EXIT_FRAMES": 4600,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_GOD": 1,
+  "TTYD_ONL_MARIO": 1
+ },
+ "online": {
+  "pace": 60,
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 4200"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_SYNC_SEAT_YES": "1"
+    },
+    "log_must": [
+     "mario: led by player 2",
+     "mario: held player 2"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait 300",
+     "walk_to A_keizi_mae stop 900",
+     "wait 30",
+     "press a",
+     "wait 300",
+     "wait 300"
+    ],
+    "env": {
+     "TTYD_SYNC_PACE": 30,
+     "TTYD_SYNC_SEAT_ASK_AT": "700:1"
+    },
+    "log_must": [
+     "mario: this game's own leads",
+     "mario: A for the host: a check",
+     "mario: the host's again \\((?!no word)"
+    ]
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false
+  },
+  "faults": "delay:65-85,drop:5"
+ },
+ "timeout": 420
+}

@@ -1,0 +1,8 @@
+# from the story chain's 08_bristles (tools/port/rando_legs.py)
+#at 311 75 -35
+hold up 6
+press a
+wait 90
+walk_to item item_kusa_12 600
+press_until_control a 1200
+walk_to e_bero 3000

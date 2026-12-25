@@ -1,5 +1,5 @@
 {
- "desc": "Whacka in the Pit: Bonetail beaten, the 100th floor; talk, fight (won), his Bump; Keelhaul Key's Whacka gone first (GSW 721 at 8, the remake's way in) and still gone after",
+ "desc": "Whacka in the Pit: Bonetail beaten, the 100th floor; talk (only talks), then a hit (his line, the fight, won), his Bump; Keelhaul Key's Whacka gone first (GSW 721 at 8, the remake's way in) and still gone after",
  "groups": [
   "t_battle",
   "t_postgame"
@@ -28,6 +28,9 @@
   "shot k0_floor100",
   "where npcs",
   "talk pg_whacka",
+  "wait 400",
+  "shot k0_talk",
+  "hit pg_whacka 30000",
   "wait 240",
   "shot k1_battle",
   "wait 1200",
@@ -46,7 +49,10 @@
  ],
  "log_must": [
   "\\[postgame\\] Whacka beaten in the Pit",
-  "GSW\\(721\\)[^\\n]*= 8|721[^\\n]*8"
+  "GSW\\(721\\)[^\\n]*= 8|721[^\\n]*8",
+  "^\\[postgame\\] Whacka: talk, no fight$",
+  "^\\[postgame\\] Whacka: hit, his line$",
+  "^\\[postgame\\] Whacka: the fight starts$"
  ],
  "log_must_not": [
   "OSPanic"

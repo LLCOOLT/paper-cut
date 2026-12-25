@@ -131,7 +131,21 @@ Rooms take up to 128 things. A thing with a mistake (an unknown type, a missing 
 
 All mods' map edits add up, in the mods' order, with the built-in remake set's.
 
+## Star Haven and the Pit
+
+Map edits work in Paper Cut's own room, Star Haven (`tik_hv`), as in the game's: open the editor there, place, save. The editor's **Room** picker lists, after the area maps' rooms, the ones those maps don't draw: the Pit of 100 Trials' rooms (`jon_00` to `jon_06`, each entered by its pipe from above, `dokan_2`) and Star Haven (`e_bero` its east walkway, `w_bero` its west one). Picking a Pit room also sets the pipe's `uses` to that room's first floor (`GSW_JON_FLOOR`, 0 for floor 1), so the Pit starts where it should.
+
+```json
+{"room": "tik_hv", "things": [
+  {"type": "pipe", "pos": [0, 0, 140], "to": "jon_00", "entrance": "dokan_2", "uses": {"gsw": "GSW_JON_FLOOR", "value": 0}}
+]}
+```
+
+The way back is the Pit's own way out, pointed at Star Haven: an `exit` on `dokan_1` (the rest floors' and floor 100's pipe up) in `maps/jon_03.json` to `jon_06.json`, `"to": "tik_hv", "entrance": "e_bero"`. [`examples/mods/lua-pm64-pit`](../examples/mods/lua-pm64-pit) does both, with a Pit of Paper Mario 64 enemies ([LUA_MODDING.md](LUA_MODDING.md#paper-mario-64-enemies)).
+
 ## Lua
+
+A native mod does the same with `game->mapPlace` and `game->mapRemove` ([MOD_SDK.md](MOD_SDK.md)).
 
 `map.place{...}` puts a thing in the room now, with the same fields (`type`, `pos` or `x`/`y`/`z`, `to`, `say`, `item`, `flag_gswf`...), until the room changes; it returns true if it was placed. `map.remove(id)` takes away a placed thing by its id (a map edit's or map.place's). `map.edits()` counts the room's map edits. They change the game, so they do nothing while `ttyd.can_change()` is false ([LUA_MODDING.md](LUA_MODDING.md)).
 

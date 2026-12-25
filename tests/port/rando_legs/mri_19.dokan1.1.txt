@@ -1,0 +1,4 @@
+# from the story chain's 39_magnus (tools/port/rando_legs.py)
+#at 348 110 -113
+stick 127 0 60
+press_until_control a 3000

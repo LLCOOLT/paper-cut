@@ -1,0 +1,115 @@
+{
+ "desc": "Round 9's faults with the remake's effects on: the flower ring, the meadow's grass, Fahr Outpost's shop door and its chimney smoke",
+ "groups": [
+  "rmtour"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_WINDOW_SIZE": "1280x720",
+  "TTYD_STORY": "120",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_EXIT_FRAMES": 40000,
+  "TTYD_SHOT_FINAL": "1",
+  "TTYD_SHOT_LIVE": "1",
+  "TTYD_CLEAN_FRAME": "1",
+  "TTYD_MAP": "win_01",
+  "TTYD_REMAKE_MODELS": "1",
+  "TTYD_REMAKE_FX_LOG": "1",
+  "TTYD_REMAKE_FX_BLEND_LOG": "2"
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "skip_scenes": 1,
+  "widescreen": 1,
+  "remake_rooms": 1,
+  "remake_menus": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1
+ },
+ "input": [
+  "press_until_control b 1500",
+  "wait 240",
+  "goto -366 0 60",
+  "wait 60",
+  "walk_to -366 20 300",
+  "shot in",
+  "wait 60",
+  "shot standing",
+  "hold right 20",
+  "shot moving",
+  "wait 30",
+  "practice warp hei_00",
+  "wait_map hei_00 2400",
+  "press_until_control b 1500",
+  "wait_live 1800",
+  "wait 200",
+  "shot still",
+  "hold left 40",
+  "shot run",
+  "press b",
+  "wait 14",
+  "shot hammer",
+  "wait 60",
+  "story 405",
+  "practice warp bom_02",
+  "wait_map bom_02 2400",
+  "press_until_control b 1500",
+  "wait_live 1800",
+  "wait 200",
+  "goto A__ie2_door2_u",
+  "wait 30",
+  "press a",
+  "wait 240 # out: the door's own way, so the town's dark is the game's from here on",
+  "shot start",
+  "hold up 12",
+  "press a",
+  "wait 240",
+  "shot inside",
+  "hold down 10",
+  "press a",
+  "wait 240",
+  "shot out",
+  "end"
+ ],
+ "expect_shots": [
+  "in",
+  "standing",
+  "moving",
+  "still",
+  "run",
+  "hammer",
+  "start",
+  "inside",
+  "out"
+ ],
+ "log_must": [
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 900,
+ "repeat_ok": [
+  "^\\[remake3d\\] region dropped "
+ ],
+ "clip": {
+  "from": "@start",
+  "to": "@out",
+  "step": 2,
+  "width": 1280,
+  "gif": false,
+  "feature": "Shop door",
+  "shows": "in and out of Fahr Outpost's shop"
+ }
+}

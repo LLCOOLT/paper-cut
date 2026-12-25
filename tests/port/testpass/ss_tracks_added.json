@@ -1,0 +1,40 @@
+{
+ "desc": "A Sticker Star tracks.txt written at a link with one track (tests/port/tracks/ss_short.txt), the tester's own game ($PAPERCUT_SS_DISC; skipped without it) linked again: the tracks it doesn't name are added at its end, with one line, for Fahr Outpost's track, where the file had only Paper Cut's own empty one; Petal Meadows', commented out by the player, and the Moon's, emptied, stay the game's own. Fails before: nothing was ever added",
+ "groups": [
+  "audio",
+  "sticker_star",
+  "ss_music"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "user_files": [
+  "tests/port/tracks/ss_short.txt>sticker_star/tracks.txt"
+ ],
+ "env": {
+  "TTYD_SS_SOURCE": "{ssdisc}",
+  "TTYD_LABS": "ss_link",
+  "TTYD_MAP": "hei_01",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_SS_MUSIC_CHECK": "bom_01:BGM_STG7_BOM1,hei_01:BGM_STG1_HEI1,moo_01:BGM_STG7_MON1",
+  "TTYD_EXIT_FRAMES": 900
+ },
+ "settings": {
+  "ss_music": 1
+ },
+ "log_must": [
+  "^\\[ss\\] TTYD_SS_SOURCE: linked",
+  "^\\[ss\\] tracks\\.txt: \\d+ streams it didn't name added, 1 lines for them",
+  "^\\[ss\\] music check: BGM_STG7_BOM1 in bom_01: (?!\\(the game's\\))",
+  "^\\[ss\\] music check: BGM_STG1_HEI1 in hei_01: \\(the game's\\)$",
+  "^\\[ss\\] music check: BGM_STG7_MON1 in moo_01: \\(the game's\\)$"
+ ],
+ "log_must_not": [
+  "can't be played",
+  "\\[ss\\] link refused"
+ ],
+ "timeout": 300
+}

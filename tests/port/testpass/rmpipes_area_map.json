@@ -1,0 +1,38 @@
+{
+ "desc": "GitHub #104: the area map of the sewers (Helpers > Travel and maps) with the remake's pipe room on, after chapter 7: the pipe rooms' new pipes are ways out of the area (Rogueport, Glitzville, Twilight Town, Fahr Outpost), and tik_17's ledge pipe leads to Keelhaul Key's village",
+ "groups": [
+  "world",
+  "pipe_room",
+  "gh104"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "tik_17",
+  "TTYD_STORY": "405",
+  "TTYD_TEST_F1_AT": 300,
+  "TTYD_SETTINGS_TAB": "Helpers/Travel and maps",
+  "TTYD_EXIT_FRAMES": 800
+ },
+ "settings": {
+  "remake_pipe_room": 1
+ },
+ "input": [
+  "wait 500",
+  "shot area_map",
+  "end"
+ ],
+ "expect_shots": [
+  "area_map"
+ ],
+ "log_must": [
+  "^\\[test\\] the settings page opened",
+  "^\\[areamaps\\] tab: \\d+ of \\d+ rooms visited$"
+ ],
+ "timeout": 150,
+ "log_must_not": [
+  "OSPanic"
+ ]
+}

@@ -1,0 +1,48 @@
+{
+ "desc": "The loading sign (loadsign_169) on a faked phone held upright, the touch controls on (Aurora built with TTYD_TOUCH_OVERLAY=ON)",
+ "groups": [
+  "release",
+  "loadsign"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "build": "touch",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": 405,
+  "TTYD_PARTY": "1",
+  "TTYD_EXIT_FRAMES": 200000,
+  "TTYD_FADE_HOLD_TEST": 4000,
+  "TTYD_LOADSIGN_SHOT": 1,
+  "TTYD_TOUCH_DEVICE": "1080x2400@405,0,96,0,63"
+ },
+ "input": [
+  "until control 150000",
+  "wait 30",
+  "shot after",
+  "where",
+  "end"
+ ],
+ "ui_shots": true,
+ "expect_shots": [
+  "loadsign",
+  "after"
+ ],
+ "black_ok": [
+  "loadsign"
+ ],
+ "log_must": [
+  "^\\[loadsign\\] shown after 2[0-3]\\d\\d ms: Preparing graphics ",
+  "^\\[loadsign\\] gone, up \\d+ ms$",
+  "\\[pipelines\\] the fade in held \\d+ ms for the custom draws' pipelines its room asked for ",
+  "^\\[input\\] where: map 'gor_01'",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* stall",
+  "\\*\\*\\* crash"
+ ],
+ "timeout": 240
+}

@@ -1,0 +1,71 @@
+{
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "timeout": 900,
+ "desc": "Open world: the sewers' teleporter after the fortress is done (story 377), fast travel off: it takes Mario back up, and home again",
+ "groups": [
+  "rando",
+  "randofull"
+ ],
+ "env": {
+  "TTYD_STORY": "350",
+  "TTYD_OPEN_SEED": "RFDEFAULT1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_GOD_POWER": "2",
+  "TTYD_EXIT_FRAMES": 40000,
+  "TTYD_MAP": "tik_00",
+  "TTYD_PARTY": "1,2,3,4,5,6",
+  "TTYD_OPEN_TRACKS": "7:377,8:382",
+  "TTYD_OPEN_STARS": "1,2,3,4,5,6,7",
+  "TTYD_OPEN_FLAGS": "1327"
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control a 3000",
+  "where",
+  "walk_to a_door_4 stop 900",
+  "walk_to -350 -20 200",
+  "hold up 4",
+  "press a",
+  "wait 60",
+  "press_until_control a 3000",
+  "where",
+  "walk_to -349 -262 600",
+  "walk_to -349 -278 90",
+  "stick 0 127 8",
+  "wait 10",
+  "press a",
+  "wait 120",
+  "press_until_control a 3000",
+  "walk_to -289 -250 300",
+  "press_until_map a aji_07 3000",
+  "press_until_control a 6000",
+  "where",
+  "walk_to 5 -5 600",
+  "walk_to -68 -72 300",
+  "stick 0 127 6",
+  "wait 10",
+  "press a",
+  "wait 120",
+  "press_until_control a 1200",
+  "walk_to -100 0 300",
+  "press_until_map a tik_00 3000",
+  "press_until_control a 6000",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "where: map 'aji_07'[^\\n]*story 377\\b",
+  "where: map 'tik_00'[^\\n]*story 382\\b",
+  "\\[input\\] end"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ]
+}

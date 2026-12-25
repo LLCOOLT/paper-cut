@@ -1,0 +1,71 @@
+{
+ "desc": "Full-seed playthrough against a REAL Archipelago server (ap-rig seed ttyd_allon: every shuffle on (tattles, recipes, shops, shines, keys, troubles, Dazzle, the Pit; 5-star goal)): every place of the slot walked in an order the apworld's logic allows from the items the server sent, each taken the game's way where the harness knows one, its check sent and its item checked (port/include/port/rando_fullrun.h)",
+ "groups": [
+  "ap_real",
+  "randofull"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "needs_ap_rig": [
+  "ttyd_allon"
+ ],
+ "user_gen": [
+  {
+   "script": "tools/port/ap_real_server.py",
+   "args": [
+    "--seed",
+    "ttyd_allon",
+    "--port",
+    "{aport}",
+    "--seconds",
+    "3700"
+   ],
+   "dest": "ap_server.log"
+  }
+ ],
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_PARTY": "1",
+  "TTYD_NO_MODS": "1",
+  "TTYD_AP_SERVER": "ws://127.0.0.1:{aport}",
+  "TTYD_AP_SLOT": "Mario",
+  "TTYD_AP_SOCKET": "mbedtls",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_GOD": "1",
+  "TTYD_EXIT_FRAMES": 4000000,
+  "TTYD_STORY": "21",
+  "TTYD_OPEN_SEED": "APWAYS",
+  "TTYD_OPEN_AP": "1",
+  "TTYD_GOD_POWER": "4",
+  "TTYD_AUTO_BATTLE_RUN": "1",
+  "TTYD_FULLRUN_SEGMENTS": "{repo}/tests/port/full_run;{repo}/tests/port/fullrun_open",
+  "TTYD_AUTO_CHOICE": "pc_cj_rows:1,mac_0_084_02_yesno:0,mac_0_084_03_yesno:1,mac_majin_17:1,mac_0_103_03_yesno:1,mac_0_121_02_yesno:1",
+  "TTYD_PAD_UNPLUG": "2@0,3@0,4@0"
+ },
+ "input": "tests/port/input/rando_fullrun.txt",
+ "log_must": [
+  "archipelago: connected as Mario",
+  "\\[fullrun\\] start: an Archipelago file",
+  "\\[fullrun\\] walk over: \\d+ checks, \\d+ pass, 0 fail, \\d+ given, \\d+ impossible, 0 out of logic",
+  "\\[fullrun\\] goal: \\d+ Crystal Stars in hand, \\d+ asked: the door opens",
+  "\\[input\\] where: map 'end_00'",
+  "archipelago: goal reached",
+  "\\[input\\] end"
+ ],
+ "log_must_not": [
+  "\\[fullrun\\] FAIL",
+  ": FAIL \\(",
+  "FAIL: out of logic",
+  "\\*\\*\\* crash",
+  "archipelago: the server refused"
+ ],
+ "timeout": 12600,
+ "allow_failures": [
+  "stuck",
+  "input"
+ ]
+}

@@ -1,0 +1,130 @@
+{
+ "desc": "Party games, a player leaving a co-op roguelike run for good (a relay room of three): player 3 leaves the room mid-run and has their own pouch and control back; the run goes on for the others; then the host's app closes: the run is over in player 2's game too, its own pouch back, in the field with control",
+ "groups": [
+  "mpparty",
+  "mpparty_leave"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_gen": [
+  {
+   "script": "tools/port/mp_card.py",
+   "dest": "start.gci",
+   "args": [
+    "tests/port/full_run/checkpoints/{version}/03_sewers.sav",
+    "--region",
+    "{version}",
+    "--card"
+   ]
+  }
+ ],
+ "env": {
+  "TTYD_RESULTS_PICK": "leave",
+  "TTYD_LOAD_SAVE": "{out}/user/start.gci",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_AUTO_BATTLE_TURNS": 200,
+  "TTYD_GOD": "1",
+  "TTYD_GOD_POWER": "10",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_STORY_WATCH": "1200",
+  "TTYD_LABS": "all"
+ },
+ "online": {
+  "link": "relay",
+  "players": [
+   {
+    "role": "host",
+    "backend": "offscreen",
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_ROGUE_NET": "coop,4243,9,1",
+     "TTYD_ROGUE_PICK": "60"
+    },
+    "input": [
+     "wait_seq 2 3000",
+     "press_until_control a 3000",
+     "wait_peer coop2 9000",
+     "wait_peer <here2 9000",
+     "wait 900",
+     "where",
+     "online quit",
+     "wait 600"
+    ],
+    "log_must": [
+     "\\[roguenet\\] test: coop run asked",
+     "net: connection lost \\(player [23] left the room\\)"
+    ],
+    "checked": false,
+    "exit": "any"
+   },
+   {
+    "role": "guest",
+    "backend": "offscreen",
+    "env": {
+     "TTYD_SYNC_AT": 400
+    },
+    "input": [
+     "wait_seq 2 3000",
+     "wait_peer here 6000",
+     "wait_peer !here 20000",
+     "wait 600",
+     "wait_peer !here 20000",
+     "wait 300",
+     "press_until_control a 9000",
+     "wait 300",
+     "where",
+     "shot after",
+     "wait 60"
+    ],
+    "log_must": [
+     "\\[roguenet\\] following the host's run: seed 4243",
+     "\\[roguenet\\] the host's run is over here \\(no host\\): this game's pouch back",
+     "\\[input\\] where: map '\\w+', .*control 1,"
+    ],
+    "expect_shots": [
+     "after"
+    ]
+   },
+   {
+    "role": "guest2",
+    "backend": "offscreen",
+    "env": {
+     "TTYD_SYNC_AT": 700
+    },
+    "input": [
+     "wait_seq 2 3000",
+     "wait_peer here 6000",
+     "wait 3000",
+     "online leave",
+     "wait 300",
+     "press_until_control a 9000",
+     "wait 300",
+     "where",
+     "shot after",
+     "wait 60"
+    ],
+    "log_must": [
+     "\\[roguenet\\] following the host's run: seed 4243",
+     "\\[roguenet\\] the host's run is over here \\(no host\\): this game's pouch back",
+     "\\[input\\] where: map '\\w+', .*control 1,"
+    ],
+    "expect_shots": [
+     "after"
+    ]
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false,
+   "linked": false,
+   "names": false
+  }
+ },
+ "log_must_not": [
+  "\\*\\*\\* crash"
+ ],
+ "timeout": 900
+}

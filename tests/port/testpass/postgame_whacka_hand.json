@@ -1,5 +1,5 @@
 {
- "desc": "Whacka in the Pit by hand: the Jump menu, the target cursor on him, a hit",
+ "desc": "Whacka in the Pit by hand: a hit on him (his line, then the fight), the Jump menu, the target cursor on him, a hit",
  "groups": [
   "t_battle",
   "t_postgame"
@@ -26,7 +26,7 @@
   "wait 20",
   "shot k0_floor100",
   "where npcs",
-  "talk pg_whacka",
+  "hit pg_whacka 30000",
   "wait 300",
   "shot h1_menu",
   "press a",
@@ -46,8 +46,8 @@
  "log_must": [
   "^\\[warp\\] frame \\d+: to tik_06\\b",
   "^\\[practice\\] warp: ",
-  "^\\[story\\] frame \\d+: choice '",
-  "^\\[input\\] end$"
+  "^\\[input\\] end$",
+  "^\\[postgame\\] Whacka: the fight starts$"
  ],
  "log_must_not": [
   "OSPanic"

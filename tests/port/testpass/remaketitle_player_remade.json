@@ -26,19 +26,9 @@
   "press start",
   "wait 120",
   "shot title_menu_while_made",
-  "wait 600",
-  "shot title_wait_0",
-  "wait 600",
-  "shot title_wait_1",
+  "until remake art 60000",
   "shot clip_start",
-  "wait 600",
-  "shot title_wait_2",
-  "wait 600",
-  "shot title_wait_3",
-  "wait 600",
-  "shot title_wait_4",
-  "wait 600",
-  "shot title_wait_5",
+  "wait 300",
   "shot title_menu",
   "press a",
   "wait 30",
@@ -90,14 +80,14 @@
    "args": [
     "C:/moved/remake"
    ],
-   "dest": "textures/_remake/ui-t61/ready.txt"
+   "dest": "textures/_remake/ui-t62/ready.txt"
   },
   {
    "script": "tools/port/user_text_file.py",
    "args": [
     "C:/moved/remake"
    ],
-   "dest": "textures/_remake/icons-t10/ready.txt"
+   "dest": "textures/_remake/icons-t11/ready.txt"
   }
  ]
 }

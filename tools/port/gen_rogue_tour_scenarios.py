@@ -32,7 +32,7 @@ ENV = {
     "TTYD_GOD_POWER": "10",
     "TTYD_LABS": "rogue",
     "TTYD_MODERUN": "1",
-    "TTYD_PAUSE_ROW": "Modes/Runs/Start a run",
+    "TTYD_PAUSE_ROW": "Modes/Roguelike/Start a run",
     "TTYD_EXIT_FRAMES": 60000,
     "TTYD_AUTO_TEXT": "1",
 }

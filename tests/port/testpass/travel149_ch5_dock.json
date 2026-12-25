@@ -1,0 +1,52 @@
+{
+ "groups": [
+  "travel",
+  "travel_story",
+  "gh149"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "settings": {
+  "fast_travel": 1
+ },
+ "timeout": 600,
+ "desc": "Chapter 5's end (GitHub #149 sweep): home on Cortez's ship (gor_00 at story 268, the homecoming scene, story 269); Peach's mail waits for Mario to walk onto the dock, and gor_00's only way in (the plaza's) isn't there, so a trip asked meanwhile is refused saying so; walked onto the dock, the mail comes (story 270) and the trip to Rogueport's plaza goes",
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 12000,
+  "TTYD_MAP": "gor_00",
+  "TTYD_STORY": "268",
+  "TTYD_AREA_RECORD": "{repo}/tests/port/testpass/travel/record_ch5.txt",
+  "TTYD_TRAVEL_TO": "tik_05",
+  "TTYD_TRAVEL_TO_AFTER": "300"
+ },
+ "input": [
+  "wait 600",
+  "press_until_control a 6000",
+  "wait 300",
+  "where",
+  "walk_to -200 225 900",
+  "wait 60",
+  "press_until_control a 4000",
+  "wait 120",
+  "where",
+  "travel 0",
+  "wait 900",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "^\\[travel\\] dropped: Not yet: a story scene waits in this room\\. Walk on first\\.",
+  "^\\[input\\] where: map 'gor_00'.*story 269\\b",
+  "^\\[input\\] where: map 'gor_00'.*story 270\\b",
+  "^\\[travel\\] trip: gor_01 ",
+  "^\\[input\\] where: map 'gor_01'.*story 270\\b"
+ ],
+ "log_must_not": [
+  "story stop:",
+  "OSPanic",
+  "Assertion"
+ ]
+}

@@ -1,0 +1,32 @@
+{
+ "desc": "Chapter 2's start (pedestal1): coming into tik_03 at story 65 without tik_04 (where the Puni's second glimpse sets 66) gives 66 there, so the Punies' meetings in tik_03 start",
+ "groups": [
+  "travel_story",
+  "pedestal1"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 3000,
+  "TTYD_MAP": "tik_03",
+  "TTYD_STORY": "65"
+ },
+ "input": [
+  "wait 600",
+  "press_until_control a 2000",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "^\\[owedmail\\] tik_03: the step in tik_04 was owed \\(story 65\\): story 66",
+  "^\\[input\\] where: map 'tik_03'.*story 66\\b"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "Assertion"
+ ],
+ "timeout": 300
+}

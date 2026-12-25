@@ -1,0 +1,51 @@
+{
+ "desc": "A Super Paper Mario tracks.txt written at a link without this music (tests/port/tracks/spm_short.txt), the made-up disc linked again: the stream the file doesn't name is added at its end, with one line, for Rogueport's track, where the file had only Paper Cut's own empty one; the track the player commented out and the one they emptied stay the game's own. Fails before: nothing was ever added",
+ "groups": [
+  "audio",
+  "spm"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "user_gen": [
+  {
+   "script": "tools/port/make_spm_test.py",
+   "args": [
+    "--seconds",
+    "3"
+   ],
+   "dest": "spm_disc"
+  }
+ ],
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": 405,
+  "TTYD_LABS": "spm_link",
+  "TTYD_SPM_SOURCE": "{out}/user/spm_disc",
+  "TTYD_AUDIO_WAV": "{out}/audio.wav",
+  "TTYD_EXIT_FRAMES": 900,
+  "TTYD_SPM_MUSIC_CHECK": "gor_01:BGM_STG0_GOR1,hei_01:BGM_STG1_HEI1,nok_00:BGM_STG1_NOK1"
+ },
+ "settings": {
+  "spm_music": 1
+ },
+ "log_must": [
+  "^\\[spm\\] linked: Dolphin folder R8PE01 US v0, 3 files, 1 models, 1 music tracks",
+  "^\\[spm\\] TTYD_SPM_SOURCE: linked",
+  "^\\[music\\] BGM_STG0_GOR1: Super Paper Mario: bgm_test_field \\(32000 Hz, its loop\\)",
+  "^\\[spm\\] tracks\\.txt: 1 streams it didn't name added, 1 lines for them",
+  "^\\[spm\\] music check: BGM_STG0_GOR1 in gor_01: bgm_test_field$",
+  "^\\[spm\\] music check: BGM_STG1_HEI1 in hei_01: \\(the game's\\)$",
+  "^\\[spm\\] music check: BGM_STG1_NOK1 in nok_00: \\(the game's\\)$"
+ ],
+ "log_must_not": [
+  "can't be played",
+  "\\[spm\\] link refused"
+ ],
+ "timeout": 180,
+ "new": true,
+ "user_files": [
+  "tests/port/tracks/spm_short.txt>spm/tracks.txt"
+ ]
+}

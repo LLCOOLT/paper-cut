@@ -1,0 +1,53 @@
+{
+ "desc": "A file saved by the released 0.7.0 with Shared storage on: its three stored items are the shared ones",
+ "groups": [
+  "saves",
+  "save_safety",
+  "upgrade070"
+ ],
+ "versions": [
+  "us"
+ ],
+ "tree": "ref070",
+ "settings": {
+  "background_input": 1,
+  "autosave": 0,
+  "shared_storage": 1
+ },
+ "env": {
+  "TTYD_LABS": "shared_storage",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 15000,
+  "TTYD_LOAD_SAVE": "{out}/user/start.gci",
+  "TTYD_LOAD_SAVE_SLOT": "0"
+ },
+ "user_gen": [
+  {
+   "script": "tools/port/save_card.py",
+   "args": [
+    "02_frankly,id=aa01,char=mario,stored=148/149/150"
+   ],
+   "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+  },
+  {
+   "script": "tools/port/save_card.py",
+   "args": [
+    "02_frankly,id=aa01,char=mario,stored=148/149/150"
+   ],
+   "dest": "start.gci"
+  }
+ ],
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control a 3000",
+  "wait 120",
+  "where",
+  "save",
+  "wait 200",
+  "end"
+ ],
+ "log_must": [
+  "\\[sharedstorage\\] file 1 joined: 3 items in"
+ ],
+ "timeout": 500
+}

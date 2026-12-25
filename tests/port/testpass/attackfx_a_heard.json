@@ -1,0 +1,67 @@
+{
+ "desc": "PM64 Attack FX A alone, its ROM linked and no PM64 setting touched (PM64 badges at its default, Off): every hit is LIFE_SHROOM_CHIME, heard in the mix, jumps and hammers",
+ "groups": [
+  "audio",
+  "audio_oracle",
+  "pm64sfx",
+  "pm64_attackfx"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "env": {
+  "TTYD_AUDIO_WAV": "{out}/audio.wav",
+  "TTYD_AUDIO_RATE": 48000,
+  "TTYD_MUSIC_LOG": 1,
+  "TTYD_SFX_LOG": 1,
+  "TTYD_PM64_SFX_LOG": 1,
+  "TTYD_MAP": "hei_01",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_AUTO_BATTLE_TURNS": "400",
+  "TTYD_GOD": "1",
+  "TTYD_FOE_HP": "99",
+  "TTYD_BADGES": "0x1A0",
+  "TTYD_EXIT_FRAMES": 13000,
+  "TTYD_PM64_ROM": "{pm64rom}",
+  "TTYD_PM64_SFX_DUMP": "{out}|LIFE_SHROOM_CHIME,SLIDE_WHISTLE_OUT,HIT_WHACKA,PLANTS_BELL,YOSHI"
+ },
+ "settings": {
+  "music_volume": 0,
+  "ambience_volume": 0
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "wait 120",
+  "battle 12",
+  "wait_seq 4 1500",
+  "wait 8000",
+  "end"
+ ],
+ "log_must": [
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "STUCK",
+  "OSPanic",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 900,
+ "audio_oracle": {
+  "music": false,
+  "attack_fx": {
+   "min_hits": 12,
+   "heard": {
+    "LIFE_SHROOM_CHIME": 12
+   },
+   "only": true,
+   "moves": true,
+   "pair": "attackfx_b_heard"
+  },
+  "sfx_baseline": "attackfx_b_heard"
+ }
+}

@@ -1,5 +1,5 @@
 {
- "desc": "Badges v2, the badge folder's stall (Lab badge_stall) by the mouse alone (clicks for A and B, the choice's row and the builder's Combine row clicked by name: choice:1, prow:Combine): Mario walks up to the badge folder in Rogueport's plaza, talks (A), picks Fold two badges into one; the Start menu opens on the Badges tab with the builder titled The badge folder's stall; down to Combine, A twice folds Power Jump and Charge into one (coins); B back out. Shots: the talk, the choice, the stall's page, the folded badge; the talk itself started by the keyboard's A (a click in the field is a co-op ping: no click-to-talk); A on until the Badges page is open (the folder's answer runs a page more)",
+ "desc": "Badges v2, the badge folder's stall (Lab badge_stall) by the mouse alone (clicks for A and B, the choice's row and the builder's list rows, Combine key and Split back tab clicked by name: choice:1, prow:list1, prow:Combine): Mario walks up to the badge folder in Rogueport's plaza, talks (A), picks Fold two badges into one; the Start menu opens on the Badges tab with the builder titled The badge folder's stall; list1 clicked (it has the cursor: picked), list2 clicked twice (chosen, picked), Combine clicked twice folds Power Jump and Charge into one (coins); B back out. Shots: the talk, the choice, the stall's page, the folded badge; the talk itself started by the keyboard's A (a click in the field is a co-op ping: no click-to-talk); A on until the Badges page is open (the folder's answer runs a page more)",
  "groups": [
   "badges_v2"
  ],
@@ -73,15 +73,21 @@
   "dev expect menu",
   "wait 60",
   "shot stall_page",
+  "dev click prow:list1",
+  "dev wait 20",
+  "wait 10",
+  "dev click prow:list2",
+  "dev wait 20",
+  "wait 10",
+  "dev click prow:list2",
+  "dev wait 20",
+  "wait 10",
   "dev click prow:Combine",
   "dev wait 20",
   "wait 10",
   "dev click prow:Combine",
   "dev wait 20",
-  "wait 20",
-  "dev click prow:Combine",
-  "dev wait 20",
-  "wait 40",
+  "wait 10",
   "shot folded",
   "dev click 0.5 0.5 right",
   "dev wait 20",
@@ -110,7 +116,7 @@
   "\\[badges\\] stall: the builder opened at the stall",
   "\\[badgebuild\\] combined 0x[0-9a-f]+ \\(\\d+ BP\\) \\+ 0x[0-9a-f]+ \\(\\d+ BP\\): slot 0, item 0x1d0",
   "\\[flows\\] click choice:1: at ",
-  "\\[flows\\] click prow:Combine: at ",
+  "\\[flows\\] click prow:list1: at ",
   "^\\[input\\] end$"
  ],
  "log_must_not": [

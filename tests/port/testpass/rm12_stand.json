@@ -1,0 +1,48 @@
+{
+ "desc": "Keelhaul Key's jungle: the blue switch on the west ledge drops a jump stand below it, which throws Mario up there",
+ "groups": [
+  "world",
+  "maps_remake",
+  "stand"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_RULE_TRACE": "1",
+  "TTYD_EXIT_FRAMES": 26000,
+  "TTYD_MAP": "muj_03",
+  "TTYD_STORY": "240"
+ },
+ "settings": {
+  "remake_keelhaul": 1
+ },
+ "input": [
+  "wait 120",
+  "press_until_control b 1500",
+  "wait 30",
+  "goto -240 180 -75",
+  "wait 60",
+  "goto -260 180 -75",
+  "press a",
+  "wait 30",
+  "hold a 10",
+  "wait 400",
+  "where",
+  "shot stand",
+  "end"
+ ],
+ "timeout": 400,
+ "log_must": [
+  "muj_03: jump_stand",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ]
+}

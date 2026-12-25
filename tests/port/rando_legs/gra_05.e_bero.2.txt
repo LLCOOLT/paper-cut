@@ -1,0 +1,5 @@
+# from the story chain's 52_tree_trunk (tools/port/rando_legs.py)
+#at -190 0 0
+walk_to 0 -20 300
+press_until_control a 1200
+walk_to e_bero 1800

@@ -1,0 +1,36 @@
+{
+ "desc": "GitHub #136: a new install's default setup (Classic+, Original) leaves Faster text outside battle off: the story's text at the GameCube's speed (Classic+'s own comforts on: Hold to skip text)",
+ "groups": [
+  "setups"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "user_from": "setup_new_install_skip",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_EXIT_FRAMES": 240,
+  "TTYD_RULE_TRACE": "1",
+  "TTYD_STORY": "405"
+ },
+ "log_must_not": [
+  "^\\[setup\\] 0\\.7\\.0's Classic\\+"
+ ],
+ "file_must_not": {
+  "user/settings.txt": [
+   "(?m)^fast_field_text=1$"
+  ]
+ },
+ "timeout": 120,
+ "file_must": {
+  "user/settings.txt": [
+   "(?m)^text_hold_skip=1$",
+   "(?m)^field_text_071=1$"
+  ]
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_intro": 1
+ }
+}

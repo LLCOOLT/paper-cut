@@ -1,0 +1,82 @@
+{
+ "desc": "Archipelago built in: Grubba's bribe with too few coins. An Archipelago file in the minor league (story 134), Mario No. 20 with 10 coins: Grubba offers only the minors' places (11 to 20, as the mod until the major league is reached); Mario picks No. 11 to 15, then No. 11 (180 coins) and Pay: Grubba sends him off, no coins taken and the board unchanged",
+ "groups": [
+  "moderun",
+  "ap_fix071"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_gen": [
+  {
+   "script": "tools/port/ap_standin_server.py",
+   "args": [
+    "--spawn",
+    "--port",
+    "{aport}",
+    "--slot",
+    "Mario",
+    "--seconds",
+    "420",
+    "--missing",
+    "78780289",
+    "--placements",
+    "78780289:77772177:1"
+   ],
+   "dest": "ap_server.jsonl"
+  }
+ ],
+ "env": {
+  "TTYD_MAP": "tou_05",
+  "TTYD_PARTY": "1",
+  "TTYD_NO_MODS": "1",
+  "TTYD_AP_SERVER": "ws://127.0.0.1:{aport}",
+  "TTYD_AP_SLOT": "Mario",
+  "TTYD_AP_SOCKET": "mbedtls",
+  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_STORY": "134",
+  "TTYD_OPEN_SEED": "APWAYS",
+  "TTYD_OPEN_AP": "1",
+  "TTYD_OPEN_TRACKS": "3:134"
+ },
+ "input": [
+  "wait 120",
+  "press_until_control b 3000",
+  "wait 300",
+  "coins 10",
+  "until still 900",
+  "where npcs",
+  "walk_to npc ガンス 900",
+  "press_until_choice a 1800",
+  "wait 10",
+  "press a",
+  "until choice closed 300",
+  "press_until_choice a 1800",
+  "wait 10",
+  "press a",
+  "until choice closed 300",
+  "press_until_choice a 1800",
+  "wait 10",
+  "press a",
+  "until choice closed 300",
+  "press_until_control a 3000",
+  "wait 30",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "archipelago: connected as Mario",
+  "^\\[ap\\] Grubba's bribe: offered by Grubba: Mario No\\. 20, places 11 to 20, 20 coins a place \\(both cost\\)$",
+  "^\\[ap\\] Grubba's bribe: No\\. 11 for 180 coins: short \\(10 held\\)$",
+  "\\[input\\] end"
+ ],
+ "log_must_not": [
+  "archipelago: the server refused",
+  "archipelago: can't connect",
+  "walk_to \\S+: not reached",
+  "\\[ap\\] Grubba's bribe: No\\. 20 -> "
+ ],
+ "timeout": 400
+}

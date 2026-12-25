@@ -1,0 +1,100 @@
+{
+ "desc": "Place banners (0.7.1) in Russian (menu language, the bundled Noto letters; a long language): Shhwonk Fortress's first visit (hei_06 to hei_07, story 30; the disc's own name), then the Pit of 100 Trials' (to jon_00; Paper Cut's name, translated); first Start > Settings with the cursor on Display > HUD and pop-ups > More place banners. Stills: each banner, the row and its help line; checked by eye for fit",
+ "groups": [
+  "place_names",
+  "place_banners_071"
+ ],
+ "new": true,
+ "versions": [
+  "us"
+ ],
+ "env": {
+  "TTYD_MAP": "hei_06",
+  "TTYD_STORY": "30",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_PAUSE_ROW": "Display/More place banners",
+  "TTYD_TEXT_FIT": "{out}/fit.txt",
+  "TTYD_TR_MISS": "{out}/tr_miss.txt"
+ },
+ "settings": {
+  "background_input": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1,
+  "menu_language": 8
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "until control 1500",
+  "wait 60",
+  "dev pad 1 attach",
+  "dev wait 30",
+  "dev pad 1 start 4",
+  "dev until menu 120",
+  "dev wait 40",
+  "dev ifnot tab=settings then pad 1 right 4",
+  "dev wait 16",
+  "dev ifnot tab=settings then pad 1 right 4",
+  "dev wait 16",
+  "dev ifnot tab=settings then pad 1 right 4",
+  "dev wait 16",
+  "dev ifnot tab=settings then pad 1 right 4",
+  "dev wait 16",
+  "dev ifnot tab=settings then pad 1 right 4",
+  "dev wait 16",
+  "dev ifnot tab=settings then pad 1 right 4",
+  "dev wait 16",
+  "dev ifnot tab=settings then pad 1 right 4",
+  "dev wait 16",
+  "dev ifnot tab=settings then pad 1 right 4",
+  "dev wait 16",
+  "dev expect tab=settings",
+  "dev pad 1 a 4",
+  "dev wait 90",
+  "shot row",
+  "dev ifnot nomenu then pad 1 start 4",
+  "dev wait 30",
+  "dev ifnot nomenu then pad 1 cancel 4",
+  "dev wait 30",
+  "dev ifnot nomenu then pad 1 start 4",
+  "dev wait 30",
+  "dev ifnot nomenu then pad 1 cancel 4",
+  "dev wait 30",
+  "dev ifnot nomenu then pad 1 start 4",
+  "dev wait 30",
+  "dev ifnot nomenu then pad 1 cancel 4",
+  "dev wait 30",
+  "dev until nomenu 300",
+  "until control 900",
+  "wait 60",
+  "practice warp hei_07",
+  "wait_map hei_07 1500",
+  "until control 1500",
+  "wait 70",
+  "shot fortress",
+  "wait 260",
+  "practice warp jon_00",
+  "wait_map jon_00 1500",
+  "until control 1500",
+  "wait 42",
+  "shot pit",
+  "end"
+ ],
+ "timeout": 480,
+ "expect_shots": [
+  "row",
+  "fortress",
+  "pit"
+ ],
+ "log_must": [
+  "^\\[place\\] banner for stn \\(map hei_07\\)$",
+  "^\\[place\\] banner for jon \\(map jon_00\\)$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "font: no glyph for",
+  "\\[input\\] FAIL"
+ ]
+}

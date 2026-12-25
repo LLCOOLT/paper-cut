@@ -1,0 +1,49 @@
+{
+ "desc": "Luigi's partners on a file already past their moments when it is played (story 300; all six joined by the file's own flags): each gets the rank the story gives at once (Blooey, Jerry, Torque, Patty Super; Hayzee, Screamy Normal), no fanfare, one short notice ('Luigi's partners caught up with the story...'). Shot: the notice",
+ "groups": [
+  "luigi_partners",
+  "lprank"
+ ],
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": 300,
+  "TTYD_PARTY": "1,2,3,4,5,6,7",
+  "TTYD_EXIT_FRAMES": 2500,
+  "TTYD_GSWF": "7241,7242,7243,7244,7245,7246",
+  "TTYD_PM64_LOG": 1
+ },
+ "settings": {
+  "pm64_partners": 0,
+  "luigi_partners": 1,
+  "background_input": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "wait 20",
+  "shot notice",
+  "wait 60",
+  "end"
+ ],
+ "expect_shots": [
+  "notice"
+ ],
+ "log_must": [
+  "^\\[luigi\\] rank: Blooey is now Super rank \\(story 300, caught up\\)$",
+  "^\\[luigi\\] rank: Patty is now Super rank \\(story 300, caught up\\)$",
+  "^\\[luigi\\] rank: notice: caught up \\(4\\)$",
+  "^\\[luigi\\] ranks: .*Blooey 1 Jerry 1 Torque 1 Hayzee 0 Screamy 0 Patty 1$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[story\\] STUCK",
+  "rank: told:"
+ ],
+ "timeout": 300,
+ "versions": [
+  "us"
+ ],
+ "new": true
+}

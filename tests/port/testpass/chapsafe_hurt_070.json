@@ -1,0 +1,63 @@
+{
+ "desc": "A finished file 0.7.0 left in chapter 1's story (started again, quit, Continue, played on past the chapter's end): its story is put back from the kept state still on disk, the card as it was kept beside it first",
+ "groups": [
+  "saves",
+  "save_safety"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "settings": {
+  "background_input": 1,
+  "autosave": 0,
+  "quick_resume": 0
+ },
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 15000,
+  "TTYD_LOAD_SAVE": "{out}/user/start.gci",
+  "TTYD_LOAD_SAVE_SLOT": "0"
+ },
+ "user_gen": [
+  {
+   "script": "tools/port/save_card.py",
+   "args": [
+    "92_ending,story=75,map=gor_01"
+   ],
+   "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+  },
+  {
+   "script": "tools/port/save_card.py",
+   "args": [
+    "92_ending,story=75,map=gor_01"
+   ],
+   "dest": "start.gci"
+  },
+  {
+   "script": "tools/port/save_card.py",
+   "args": [
+    "92_ending,story=405,map=gor_01",
+    "--kept-story",
+    "1",
+    "1"
+   ],
+   "dest": "chapter_replay_0.bin"
+  }
+ ],
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control a 3000",
+  "wait 120",
+  "press_until_map a gor_01 4000",
+  "press_until_control a 3000",
+  "wait 60",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "\\[saves\\] kept: .*before its story came back\\.gci",
+  "where: map 'gor_01', .*story 405"
+ ],
+ "timeout": 400
+}

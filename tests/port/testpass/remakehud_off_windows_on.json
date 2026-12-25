@@ -1,0 +1,56 @@
+{
+ "desc": "Remake HUD off by choice: Remake menus Custom with HUD off and Menus and windows on: the remake's windows set is registered, and the status bar is the GameCube's as chosen (before, the remake's bar came with Menus and windows whatever HUD said). Petal Meadows (hei_01), the bar shown after the coins change",
+ "groups": [
+  "remakehud",
+  "hud"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_MAP": "hei_01",
+  "TTYD_STORY": "25",
+  "TTYD_PARTY": "2,1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 5000
+ },
+ "settings": {
+  "background_input": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1,
+  "remake_levels_060": 1,
+  "remake_look": 0,
+  "remake_menus": 2,
+  "remake_rooms": 0,
+  "remake_m_windows": 1,
+  "remake_m_hud": 0
+ },
+ "input": [
+  "wait 60",
+  "coins 10",
+  "wait 300",
+  "coins 50",
+  "wait 40",
+  "shot bar_gc",
+  "end"
+ ],
+ "expect_shots": [
+  "bar_gc"
+ ],
+ "log_must": [
+  "^\\[remake ui\\] set registered",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "OSPanic",
+  "\\[input\\] FAIL",
+  "^\\[remake ui\\] status bar layout:",
+  "^\\[remake ui\\] the status bar alone: on"
+ ],
+ "timeout": 400
+}

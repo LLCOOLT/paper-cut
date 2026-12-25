@@ -84,6 +84,36 @@ int portPm64BossBeaten(int p) { (void)p; return 0; }
 int portSpmPixlJoinByBoss(void) { return 0; }
 int portSpmPixlBoss(int i) { (void)i; return 0; }
 int portSpmBossBeaten(int b) { (void)b; return 0; }
+int portRandoPoolFree(int m) { (void)m; return 0; }
+int portLuigiPartnersSetting(void) { return 0; }
+int portLookHpPouchMember(int host) { (void)host; return 0; }
+void portLookHpTopUp(int m, int maxHp) { (void)m; (void)maxHp; }
+u32 marioStGetSystemLevel(void) { return 0; }
+BOOL marioCheckMenuDisable(void) { return 0; }
+MarioWork* marioGetPtr(void) { return NULL; }
+BOOL marioBgmodeChk(void) { return 0; }
+int portStateSyncCoopHostWorn(int party, int* p) { (void)party; (void)p; return 0; }
+void portPm64SlotLook(int slot, int pm64Partner) { (void)slot; (void)pm64Partner; }
+void portSpmPixlSlotLook(int slot, int which) { (void)slot; (void)which; }
+void portLuigiSlotLook(int slot, int friendId) { (void)slot; (void)friendId; }
+void portSlSetMessage(const char* tag, const char* text) { (void)tag; (void)text; }
+void portModsSetMessage(const char* tag, const char* text) { (void)tag; (void)text; }
+char* pouchGetYoshiName(void) { static char s_name[] = "Yoshi"; return s_name; }
+int portMsgHas(const char* tag) { (void)tag; return 1; }
+const char* portTrGameNoPlayAs(const char* english) { return english; }
+int portStateSyncOn(void) { return 0; }
+int portStateSyncCoopHost(void) { return 0; }
+int portStateSyncCoopGuest(void) { return 0; }
+void portMemberHp(int m, int* hp, int* maxHp) { (void)m; *hp = *maxHp = 10; }
+int portSettingsExtraRaw(const char* key, int* value) { (void)key; (void)value; return 0; }
+int portGameplus(const char* key) { (void)key; return 0; }
+int portLookHpSeed(int m) { (void)m; return 0; }
+int portSettingsExtraWasSet(const char* key) { (void)key; return 0; }
+int portSpmPixlNthOn(int host, int k) { (void)host; (void)k; return 0; }
+void portMemberMendFrame(void) {}
+int portPm64WattTime(void) { return 0; }
+void portSpmPixlStandInJoin(int which) { (void)which; }
+int portStoryReached(int story) { (void)story; return 0; }
 
 int main(void) {
     int p, i;

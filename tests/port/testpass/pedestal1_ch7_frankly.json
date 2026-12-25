@@ -1,0 +1,39 @@
+{
+ "desc": "Chapter 7's end (pedestal1): the hideout exploded (377), Mario walks from the plaza (gor_01) to the harbor (gor_00), not out of the teleporter house (a way that skipped its door): the story is set as Professor Frankly's scene by the door leaves it (378), him waiting at the pedestal",
+ "groups": [
+  "travel_story",
+  "pedestal1"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_GOD": 1,
+  "TTYD_EXIT_FRAMES": 14000,
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "378"
+ },
+ "input": [
+  "wait 1000",
+  "press_until_control a 3000",
+  "story 377",
+  "wait 30",
+  "walk_to s_bero 1800",
+  "press_until_control a 9000",
+  "wait 600",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "^\\[owedmail\\] gor_00: Frankly's scene by the door was owed \\(story 377\\): story 378",
+  "^\\[input\\] where: map 'gor_00'.*story 378\\b"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "Assertion"
+ ],
+ "timeout": 600
+}

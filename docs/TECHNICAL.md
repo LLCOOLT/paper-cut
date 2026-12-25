@@ -278,8 +278,8 @@ round, L and R held bring it in and out, and A puts it back as it was; it
 plays its idle animation. Not in battle, online or in a replay, and not for
 Smorg.
 
-Partner wheel (Controls > Mouse and more; `port/settings/features/partner_wheel.cpp`): hold
-Partner quick-swap (V, the left stick pressed in, or the on-screen swap
+Partner wheel (Controls > Wheels; `port/settings/features/partner_wheel.cpp`): hold
+Partner quick-swap (V, the controller's L or, with Wheel on L off, the left stick pressed in, or the on-screen swap
 button) for a ring of the partners who have joined; point with a stick, the
 movement keys, the mouse or a finger dragged from the button, and let go. A
 quick tap is still the quick swap. The choice travels in the controller's
@@ -318,6 +318,21 @@ those after the save (`TTYD_FAST`) in the field, in a battle, and after a map
 and an area (REL) change (macOS); in the field and a battle on Windows (40
 frames on, still equal). Android: built, the sections and their bounds
 linked; not yet run on a device.
+
+Each state is marked with what it was made in: the save file, and the mode, trial or level running with which run of it
+(or none). It loads only into the same (`port/include/port/play_mark.h`); otherwise the load is refused in words. What
+can hold the game is one table, `port/src/aurora/mode_holds_aurora.c` (`port/include/port/mode_holds.h`): whatever lends
+or replaces the file's pouch, story or flags has a row there, with the states that may be made in it and how it ends
+when its file goes. The title, a Game Over and another file's load end every row still on. No state of the player's is
+made in a mode, a trial or a level. A new mode that keeps a pouch, words or flags aside: a row, or `mode_holds_lint`
+fails.
+
+The save file is known by the card's slot it is played as and by its id. A save warp's or a practice state's play is
+never the card's file, not even of the same save, until a Save Block makes it file 4. A save with no id (from a
+GameCube, or from an older release and not saved here since) is known by a name instead, the time and count of its save
+on the card, which stay the same until its first save here gives it an id. What is made of its play carries that name:
+`file=` beside quick resume's save and the crash-safe snapshots and in a practice state, `was=` in the block of a save
+made here. So Continue, a snapshot and the file select load one file, whichever comes first (`file_in_play_test`).
 
 Fast-forward (`port/src/aurora/speed_aurora.c`): Tab, a controller's Back +
 right stick click (the click alone is Sprint's) or the on-screen `>>`. The game clock runs at the chosen multiple
@@ -363,13 +378,14 @@ Environment switches (all optional):
 | `TTYD_MARIO_SHIP=1` | tests, with `TTYD_MAP`: Mario arrives on the boat (Pirate's Grotto's channels), as the story table's boat rows arrive |
 | `TTYD_AUTO_BATTLE=1` | Aurora, tests: Mario's and the partner's commands chosen by the versus computer (at its hardest, any enemy a target, no Star Powers, attacks only: items with `TTYD_AUTO_BATTLE_ITEMS=1`, or without `TTYD_GOD` when Mario or the partner is at a quarter of their HP), action commands and guards automatic, A pressed now and then once the battle is ending (a level-up); Bill Blasters targeted first; `[story] STUCK` after `TTYD_AUTO_BATTLE_TURNS` commands in one battle (default 60), then Run Away and exit 6; also exit 6 after `TTYD_AUTO_BATTLE_FRAMES` frames (default 3600) with no command and no step of the battle (a move or an enemy turn that never ends; a party asleep still counts as moving) |
 | `TTYD_GOD=1`, `TTYD_GOD_POWER=<k>` | Aurora, tests: Mario's side takes no damage in battle and its HP and FP are kept full in the field; Mario's side's hits on the enemies do k times the damage, and at least k whatever their defence |
+| `TTYD_VERSUS_CPU_SAC=<n>`, `TTYD_VERSUS_CPU_SAC_PRESS=<N>[,R]` | Tests, with `TTYD_AUTO_BATTLE`: Star Power n used whenever it can be; Showstopper's buttons all pressed right, N frames apart (with R, a wrong one as row R's second) |
 | `TTYD_FOE_HP=<n>` | Aurora, tests, with `TTYD_AUTO_BATTLE`: every enemy's HP and its most set to n at the battle's first command, on every game of a shared battle alike (a foe that outlasts a first hit) |
 | `TTYD_AUTO_TEXT=1`, `TTYD_AUTO_CHOICE=<tag>:<n>,...,*:<n>` | Aurora, tests: A pressed whenever a message waits for it, and now and then when Mario has no control and nothing is printed (a list, a screen that waits; with `TTYD_AUTO_TEXT=2` every 10 s with control too, for a title card that waits with Mario's keys on); a choice answered with its n-th option (0 the first, -1 the last) when its text or the message before it has that tag, else `*`'s (default the first), or left to the input script's own presses with n `p`; never an idle A on a roguelike run's draft, shop or event; `TTYD_AUTO_TEXT_DELAY=<n>` holds each message page n frames before the A (a slow reader: long scenes last as long as they do for a player) |
 | `TTYD_STORY_WATCH=<s>` | Aurora, tests: each change of the story (`GSW(0)`) logged with its frame (`[story] frame F: A -> B`); `[story] STUCK` with the running scripts when it hasn't changed in s seconds of game time |
 | `TTYD_CONTROL_WATCH=<s>` | tests (monkey runs): in the field, Mario without control for s seconds of game time is a softlock: `[story] NO CONTROL` with the running scripts, exit 6 |
 | `TTYD_RANDOM_LOG=1`, `TTYD_RANDOM_SKIP=I,J-K` | the input scripts' `random`: each random action logged (`[random] #I frame F: ...`); those actions played as no input, the others unchanged |
 | `TTYD_STORY_UNTIL=<v>`, `TTYD_STORY_UNTIL_MAP=<map>`, `TTYD_STORY_UNTIL_CONTROL=<n>`, `TTYD_STORY_SETTLE=<frames>` | Aurora, tests: once the story reaches v (or that map is reached, or Mario has had control n frames on `TTYD_EVENT`'s map: a scene that leaves the story as it was is over), run that many frames more (default 300), save `story.png` in `TTYD_SHOT_DIR` and exit 0 (`[story] PASS`); exit 6 when stuck (with `TTYD_STORY_WATCH`), 7 at a Game Over |
-| `TTYD_STORY_KICK=<sym>[,...]`, `TTYD_STORY_KICK_AFTER=<frames>` | Aurora, tests: when the story hasn't moved and Mario has had control that long (default 240), start the next of these scripts as the game would: the case (A in front, a touch), the NPC's talk or the map object that runs it, else on its own. A name as the executable exports it (`rel_<area>__<name>`; `*` before a static's `port_static__` pointer); `case:<hit>` triggers that hit object's case (a door), `talk:<sym>` runs a talk script only as an NPC's talk, `walk:<hit>` or `walk:<x>:<z>` (`_` keeps Mario's own) walks Mario there |
+| `TTYD_STORY_KICK=<sym>[,...]`, `TTYD_STORY_KICK_AFTER=<frames>` | Aurora, tests: when the story hasn't moved and Mario has had control that long (default 240), start the next of these scripts as the game would: the case (A in front, a touch), the NPC's talk or the map object that runs it, else on its own. A name as the executable exports it (`rel_<area>__<name>`; `*` before a static's `port_static__` pointer); `case:<hit>` triggers that hit object's case (a door), `talk:<sym>` runs a talk script only as an NPC's talk, `walk:<hit>` or `walk:<x>:<z>` (`_` keeps Mario's own) walks Mario there. `TTYD_STORY_KICK_HELD=1`: with Mario's keys off too (a co-op guest's own copy of a scene) |
 | `TTYD_TOWER_TEST=<room>[,r][,g][,fN]` | with `TTYD_MAP` and `TTYD_STORY=405`: start a Paper Tower climb (docs/POSTGAME.md) with that room (`hei_02`) on floor 1, in by its east way with `r`, no gates unless `g`; `fN` starts on floor N |
 | `TTYD_TOWER_SET=plane[,r]`, `boat`, `both`, `none`; `TTYD_TOWER_GILT=1` | the Paper Tower playbill: its set pieces (the paper plane on floor 27, the paper boat on floor 28; `r`: the plane from the east ledge) instead of the seed's draw, every other floor the seed's; the Gilded flats owned (worn with the setting `paper_tower_gilt`) |
 | `TTYD_TROPHY_TEST=1` | a visit to the trophy room (docs/POSTGAME.md) once a game runs (with `TTYD_LOAD_SAVE` or `TTYD_MAP`) |
@@ -392,7 +408,8 @@ Environment switches (all optional):
 | `AURORA_D3D_COMPILER=fxc` | Aurora on Windows: Direct3D 12 shaders compiled with FXC (the older compiler) instead of DXC, for an older driver that draws wrongly with DXC's shaders; `TTYD_GPU=d3d11` tries Direct3D 11 |
 | `AURORA_FAIL_BACKEND=d3d12[,vulkan,...]` | Aurora, tests: that graphics API's start reports a device-creation failure, as a driver in a bad state makes Dawn report one; it is passed over and the next API in the order starts (Direct3D 12, Vulkan, Direct3D 11 on Windows) |
 | `AURORA_BLOCKING_BUDGET_MS=N` | Aurora: how long a frame waits in all for pipelines it blocks on (`no_pop_in`) before building the rest in the background (1000; 0 no limit, the default with `TTYD_FAST`) |
-| `AURORA_EVEN_PACING=0` | Aurora: no even frame delivery (patch 0129): each frame is presented as soon as it is encoded, as before, instead of a frame that is ready early waiting for its slot, one frame interval after the present before it |
+| `AURORA_EVEN_PACING=0` or `=1` | Aurora: even frame delivery (patches 0131-0132; the Even frame pacing switch, Display > Frame rate) off or on whatever the switch says. On, a frame that is ready early waits for its slot, one frame interval after the present before it (the interval of the frames shown: 6.94 ms at 144 Hz), on Windows with a high-resolution timer; off, each frame is presented as soon as it is encoded. Never with `TTYD_FAST`, in lockstep, fast-forward, slow speed, battery saver or a paused window |
+| `AURORA_PRESENT_LOG=1` | Aurora, tests: every 600 presents, a `[present]` line with the time between present calls and between their returns (p50, p90, p99, the longest) and the frames the even pacing held |
 | `TTYD_WINDOW_POS=x,y` | Aurora window position (off-screen for unattended runs) |
 | `TTYD_OFFSCREEN=1` | Aurora on a desktop, tests: the window is never shown, raised or focused (created hidden; on Windows no taskbar button), the game runs and draws as usual and every capture works, the sound goes to no device; message boxes, pickers and opened links are left out and logged (`[offscreen] ... not shown`). Not on Wayland, where a hidden window gets no surface ([TESTING.md](TESTING.md)) |
 | `TTYD_USER_DIR` | the user folder elsewhere: memory cards (both backends), Aurora's settings |
@@ -432,6 +449,7 @@ Environment switches (all optional):
 | `TTYD_ART=off/lazy` | Aurora: the art recipes not run (the drawn art stands in), or each image made when first asked for |
 | `TTYD_COSTUMES_ALL`, `TTYD_STICKERS_ALL` | every costume, or every sticker, unlocked whatever the file has ([COSTUMES.md](COSTUMES.md)) |
 | `TTYD_FUN_TRACE`, `TTYD_LUIGI_TRACE` | log the head groups Big heads finds in each model; log Play as's stand-in model and pose changes in each place (field, battle, menu, journal, versus) |
+| `TTYD_PAPER_SHEETS=0` | Play as: the plane's and the boat's paper as the disc has it, Mario painted on it, instead of the pick's own picture (`port/include/port/paper_sheets.h`) |
 | `TTYD_PM64_ROM=<file>` / `unlink`, `TTYD_PM64_UNLINK_AT=<frames>`, `TTYD_PM64_LOG=1` | tests: that Paper Mario ROM linked into the user folder as the settings page's picker links it (or the link undone) at the first look at the cache, `[pm64] TTYD_PM64_ROM: ...`; the ROM itself isn't kept ([ROM_LINK.md](ROM_LINK.md)). `TTYD_PM64_UNLINK_AT` unlinks that many frames into play, as the settings page's Unlink while playing. With the log, the PM64 partners' field abilities as they act (Sushie swimming, Watt's fog and sparks, Lakilester over spikes, Parakarry's flutter), each room's water, spike, lava and boat-panel hit objects, the moves worn with their FP and damage by rank, Mega Shock's stop chance, and the Paper Mario enemies armed for a battle |
 | `TTYD_PFOLLOW_LOG=1`, `TTYD_PFOLLOW_OFF=1` | tests: the Paper Mario 64 partner out checked each field frame as it follows Mario (port/src/common/pm64_follow_pc.c): `[pfollow] <partner> ...` lines, a `FAIL` one for a jump of its drawn place, too far from Mario, its animation not matching how it moves, its facing, a flier not floating or a walker off the floor (the `pfollow_*` rows, tools/port/gen_pfollow_rows.py). `TTYD_PFOLLOW_OFF` gives each its host's own follow again (the rows' before) |
 | `TTYD_WHEEL_TEST=<id>[,<frames>]` | tests: the Partner wheel held open that many frames (default 90) once the field is free, pointing at partner id (1-7, a Paper Mario 64 partner 9-15), then let go; its entries logged |
@@ -450,7 +468,7 @@ Environment switches (all optional):
 | `TTYD_RUMBLE_LOG` | Log each motor command the game sends (rumble, stop, hard stop) as it reaches the backend, and why Settings turned one off; Aurora also logs where each port's rumble goes (the controller's motors, the device's vibrator, or no motor; with the controller's name, whether SDL's HIDAPI or the system drives it, and whether it has motors) whenever that changes |
 | `TTYD_RUMBLE_TEST=<frame>` | The game's own rumble calls on controller 1 at that frame (counted from the start): padRumbleOn, padRumbleOff 30 frames later, padRumbleHardOff 30 after that, so the rumble can be checked without a scene that rumbles |
 | `TTYD_RUMBLE_TEST_PAD=vvvv:pppp` | Aurora: the rumble route takes controller 1 as that USB vendor and product (hex), so a controller's own rules (a Switch 2 controller's, `057e:2073`) can be checked without it |
-| `TTYD_BATTLE_SPEED_LOG` | log Faster battles' speed changes and guard windows |
+| `TTYD_BATTLE_SPEED_LOG` | log Faster battles' speed changes, guard windows and Real-time guards' enemy attacks at 1x |
 | `TTYD_CAPTION_LOG` | Aurora: log each caption for a sound as it comes (`[caption] ... (where N)`), and each new pan of a positioned sound (`[caption] pan N`, 0 left to 127 right; mirror mode swaps it). An input script's `sfx NAME DX DY DZ` plays a sound that far from Mario |
 | `TTYD_SPEECH_LOG=<file>` | Aurora: what Read text aloud would say, a line each in the file, no voice |
 | `TTYD_DALTON_LOG` | Aurora: log the colour-blind filter's matrix when it changes |
@@ -477,6 +495,8 @@ Environment switches (all optional):
 | `TTYD_UPDATE_API=<url>`, `TTYD_UPDATE_INSTALL` | Aurora: a test release on this computer instead of GitHub's; press Install without the page ([UPDATES.md](UPDATES.md)) |
 | `TTYD_UPDATE_APPLIED=<version>` | Aurora: the version just installed, shown on the General tab (set by the update as it starts the new version) |
 | `TTYD_URL_SCHEME_TEST` | Aurora on Windows: register `papercut-test://` links instead of `papercut://` (the registration's own test) |
+| `TTYD_LOAD_SAVE_AGAIN=<frames>` | tests, with `TTYD_LOAD_SAVE`: the same save loaded once more, that many frames in, over whatever runs |
+| `TTYD_COURSE_TEST_OVER=<frames>` | Aurora, tests, with `TTYD_COURSE_TEST`: a Game Over that many frames into the time trial |
 | `TTYD_LOAD_SAVE_SLOT=0-3` | with `TTYD_LOAD_SAVE`: that save as this file slot (the launcher's Continue) |
 | `TTYD_LAUNCHER_TAB=<tab>` | Aurora: the launcher opens on that tab (Play, Settings, Mods, About; `Online`, the old Multiplayer tab, is Play), and is shown, not skipped (an invite link sets Play) |
 | `TTYD_LAUNCHER_NEW=1` | Aurora, tests: the Play card's New adventure question (where it starts) asked at once, with no save yet and Start in Rogueport on Offer |
@@ -487,7 +507,11 @@ Environment switches (all optional):
 | `TTYD_LAUNCHER_ADD=<s>:<path>` | Aurora: that disc image added to the launcher's list after that many seconds, as if picked |
 | `TTYD_BRAND_WORDMARK=<png>` | Aurora: that picture as the launcher's wordmark in place of the drawn letters (trying a new logo) |
 | `TTYD_LAUNCHER_PAD=xbox/ps/switch`, `TTYD_LAUNCHER_TOUCH` | Aurora: the launcher as with that controller in use; sized as on a phone or tablet |
+| `TTYD_PICKER=unsupported`, `TTYD_PICKER_START=<folder or file>` | Aurora, tests: the system's file picker as on a Linux without one: Paper Cut's own file browser (`port/settings/features/file_browser.cpp`) opens for every pick, offscreen too; and where it starts (`!` before it: nowhere else is tried). `TTYD_PICKER=auto`, on Windows and macOS: the choice as a player gets it (a controller's press: Paper Cut's own; mouse, keyboard or touch: the system's, only logged offscreen) |
 | `TTYD_LAUNCHER_STILL=1` | Aurora: the launcher's stage keeps still (no sway or twinkle), as with the system's animations off |
+| `TTYD_REMAKE_PICK=picker`, `TTYD_PICK_TREE_AT=<folder>` | Android: the system's folder picker opened by itself at the start for the linked remake, at that folder of the shared storage |
+| `TTYD_REMAKE_SET_KILL=<set>:<n>` | Aurora: the process ended outright at step n of making the remake's icons (`i`) or windows (`w`) |
+| `TTYD_REMAKE_SET_FREE_MB=<n>` | Aurora: that much free space assumed when the remake's 2D sets are made |
 | `TTYD_UPDATE_REPO=<owner>/<repo>` | Aurora: check another repository's releases for updates |
 
 Crashes and `abort()` print a symbolized backtrace.
@@ -974,22 +998,19 @@ map the room's scripts never name (or another than the exit's). `--areas`,
 
 ### Settings fuzzer and Start menu crawler
 
-`tools/port/settings_fuzz.py EXE --iso DISC` plays random combinations of the
-settings, after a pairwise covering set of the ones most likely to clash
-(Play as, Brothers mode, difficulty, the randomizer's seed, Master Quest,
-Director's Cut, Remix, hardcore, level sync, console-accurate mode, the fun
-toggles, chaos, aspect ratio, speeds, battle extras, challenges...). Each
-combination is a fresh user folder and settings.txt, then a play run
-(`TTYD_MAP`, default `hei_00`, or `--event ROW`; a walk, a fight with
-`TTYD_AUTO_BATTLE`, a save: `tests/port/input/settings_fuzz_play.txt`) and a
-reload run (the save loaded back with `TTYD_LOAD_SAVE`). A combination fails
-on a crash, a hang, a panic or assert, a script step not reached, or a setting
-outside its range in `$TTYD_SETTINGS_DUMP` after either run. Each failure is
-written as `fail_NNNN.json` (the seed and the combination); `--repro FILE`
-runs it again. `--list` writes every setting with its range
-(`settings_list.json`: those the run declared, and those in the source it
-didn't reach). `--aurora` on the Aurora build: the picture's and sound's
-settings, a map and a few seconds each. `--no-fight` leaves the fight out.
+`tools/port/settings_fuzz.py [EXE]` plays mixes of the settings: a covering set of those that lean on each other
+(Play as, Brothers mode, difficulty, the randomizer's seed, Master Quest, Remix, partners from linked games,
+challenges, autosave, shared storage, settings per file, and linked games there, refused, missing or gone at the
+restart, all made-up stand-ins), every other declared setting dealt out over the same mixes and each changed at least
+once, then `--runs` mixes at random. Each mix is a new user folder and two starts: a walk, a fight, a door, a save
+(`tests/port/input/settings_fuzz_play.txt`), then the save loaded in a new start, saved again and compared
+(`settings_fuzz_reload.txt`). A mix fails on a crash, a hang, a panic or assert, a script step not reached, a setting
+outside its range in `$TTYD_SETTINGS_DUMP`, or a save that lost something over the restart. It ends with one line,
+`PASS`, `FAIL` or `NOT DONE` (exit 0, 1, 2), at the latest `--minutes` (90) after its start and the mixes then under
+way. Each failure is written as `fail_NNNN.json`; `--repro FILE` runs it again. `--plan --table DUMP` says what would be
+played without a game, and names the settings left alone. The headless build declares about half of the settings: run it
+on the Aurora build too. `--aurora`, on the Aurora build: the picture's and sound's settings alone, a map and a few
+seconds each.
 
 A nightly workflow (`.github/workflows/nightly.yml`) runs it on the
 self-hosted runner, the seed being the run's number.

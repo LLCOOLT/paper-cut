@@ -62,7 +62,8 @@ yours (with achievements on, once a file is loaded), and its plaque shows in the
   in a second row behind. Unlinking takes them off again.
 - **Their TTYD counterparts.** Each belongs with a TTYD partner: Goombario with Goombella, Kooper with Koops,
   Bombette with Bobbery, Parakarry with Yoshi, Lakilester with Flurrie, Sushie and Bow with Vivian; Watt comes
-  after chapter 4 and takes Ms. Mowz's place even if she hasn't joined (she isn't on the wheel then, and her own
+  after chapter 4 (at **Won from their bosses**, as soon as General Guy is beaten: he waits in Glitzville
+  from the end of chapter 3 with **Rogueport and their chapters**) and takes Ms. Mowz's place even if she hasn't joined (she isn't on the wheel then, and her own
   quest and joining are as ever: once she joins, both are there).
 - **Joining: won from their bosses.** Settings > Games and mods > Paper Mario 64 >
   **Paper Mario 64 partners** at **Won from their bosses**: each Paper Mario partner joins once you beat its Paper
@@ -200,9 +201,9 @@ replays play the same with it on or off, and with no ROM linked nothing changes.
 
 **PM64 sounds** at **Everywhere** goes further: Mario's jump (and the
 Stylish jump combo), his hammer, coins, hearts, flowers, Star Points, items, saving and the menus' cursor
-take Paper Mario's sounds too. **PM64 jump and hammer**, in PM64 sounds' panel, gives Mario's jump and hammer
-Paper Mario's sounds on their own, whatever PM64 sounds is set to (on when Everywhere is picked; off, Everywhere
-keeps only the rest).
+take Paper Mario's sounds too. **PM64 jump** and **PM64 hammer**, in PM64 sounds' panel, give Mario's jump and
+his hammer Paper Mario's sounds each on its own, whatever PM64 sounds is set to (on when Everywhere is picked; off,
+Everywhere keeps only the rest). A settings file from before they were split keeps its one choice for both.
 
 ### For scripts and mods: Paper Mario's sounds by name
 

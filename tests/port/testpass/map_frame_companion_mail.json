@@ -1,0 +1,83 @@
+{
+ "desc": "The Mailbox SP's letters and one open on the second screen's Start menu (TTYD_COMPANION_WINDOW) while the main picture is 20:9: the letters are cut by the second screen's own 4:3 picture, whole to their window's sides, not as narrow as the wide picture draws a page",
+ "groups": [
+  "map_frame",
+  "menus",
+  "companion"
+ ],
+ "versions": [
+  "us"
+ ],
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_COMPANION_WINDOW": 1,
+  "TTYD_COMPANION_VIEW": "menu",
+  "TTYD_COMPANION_DUMP": 1,
+  "TTYD_COMPANION_TAB": 2,
+  "TTYD_EXIT_FRAMES": 6000
+ },
+ "input": [
+  "wait 100",
+  "mail 1",
+  "wait 200",
+  "companion button a",
+  "wait 100",
+  "companion button down",
+  "wait 60",
+  "companion button a",
+  "wait 100",
+  "companion shot c00_important",
+  "wait 100",
+  "companion button a",
+  "wait 100",
+  "companion shot c01_letters",
+  "wait 100",
+  "companion button a",
+  "wait 150",
+  "companion shot c02_letter",
+  "wait 150",
+  "end"
+ ],
+ "timeout": 300,
+ "log_must": [
+  "\\[companion\\] menu: the Mailbox SP asked for",
+  "\\[companion\\] the Mailbox SP: added to the pouch",
+  "\\[companion\\] tap 9 1 ",
+  "\\[companion\\] mail 1 read"
+ ],
+ "log_must_not": [
+  "\\[companion\\] tap refused"
+ ],
+ "new": true,
+ "settings": {
+  "background_input": 1,
+  "widescreen": 1,
+  "aspect_ratio": 6,
+  "window_w": 1600,
+  "window_h": 720
+ },
+ "hue_check": {
+  "c02_letter": [
+   {
+    "what": "the letter's right side",
+    "box": [
+     0.74,
+     0.24,
+     0.83,
+     0.6
+    ],
+    "hue": [
+     325,
+     350
+    ],
+    "sat": 0.2,
+    "light": [
+     0.6,
+     0.9
+    ],
+    "min": 0.5
+   }
+  ]
+ }
+}

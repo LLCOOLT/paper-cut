@@ -32,7 +32,7 @@
     "role": "host",
     "env": {
      "TTYD_SYNC_PICK": 1,
-     "TTYD_ONLINE_ROW": "Friends...>Test Guest>Write a letter...>Send",
+     "TTYD_ONLINE_ROW": "Online...>Friends...>Played before...>Test Guest>Write a letter...>Send",
      "TTYD_TEXT_FIT": "{out}/fit.txt",
      "TTYD_TR_MISS": "{out}/tr_miss.txt"
     },
@@ -59,7 +59,11 @@
      "shot page_front",
      "press a",
      "wait 40",
+     "press a",
+     "wait 40",
      "shot friends_page",
+     "press a",
+     "wait 40",
      "press a",
      "wait 40",
      "shot friend",
@@ -69,6 +73,10 @@
      "press a",
      "wait 180",
      "shot letter_sent",
+     "press b",
+     "wait 20",
+     "press b",
+     "wait 20",
      "press b",
      "wait 20",
      "press b",
@@ -92,7 +100,7 @@
      "letter_sent"
     ],
     "log_must": [
-     "\\[friends\\] remembered player 'Test Guest' of room [0-9A-Z]{4}-\\*\\*\\*\\* \\(hosted\\)",
+     "\\[friends\\] remembered a player of this room \\(hosted\\)",
      "^\\[letters\\] player 2's letters address heard",
      "^\\[online\\] a letter to friend 0: phrase \\d+, word \\d+",
      "^\\[letters\\] send to [0-9A-Z]{2}\\*{6}: 200 ok ",
@@ -124,9 +132,9 @@
      "wait 1500"
     ],
     "log_must": [
-     "\\[friends\\] remembered player 'Test Host' of room [0-9A-Z]{4}-\\*\\*\\*\\*",
+     "\\[friends\\] remembered a player of this room",
      "^\\[letters\\] the box looked at: 1 waiting",
-     "^\\[letters\\] 1 new letter \\(the first from 'Test Host'\\)"
+     "^\\[letters\\] 1 new letter"
     ]
    }
   ]

@@ -1,0 +1,42 @@
+{
+ "desc": "While Mario has no body or name the pipe from Twilight Town to the Steeple isn't there",
+ "groups": [
+  "world",
+  "maps_remake",
+  "shortcut_pipes"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_RULE_TRACE": "1",
+  "TTYD_EXIT_FRAMES": 26000,
+  "TTYD_MAP": "usu_01",
+  "TTYD_STORY": "205",
+  "TTYD_GSWF": "7182"
+ },
+ "settings": {
+  "remake_shortcut_pipes": 1
+ },
+ "input": [
+  "wait 120",
+  "press_until_control b 1500",
+  "wait 30",
+  "wait 60",
+  "where",
+  "end"
+ ],
+ "timeout": 400,
+ "log_must": [
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "usu_01: pipe to jin_08"
+ ]
+}

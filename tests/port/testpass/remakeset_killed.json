@@ -1,0 +1,48 @@
+{
+ "desc": "The same update, the app ended outright half way through the menus' set ($TTYD_REMAKE_SET_KILL), as a phone ends one in the background: remakeset_resume starts from what is left",
+ "groups": [
+  "remake_set",
+  "rmauto"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "user_from": "remakeset_old070",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "24",
+  "TTYD_PARTY": "1",
+  "TTYD_REMAKE_MUSIC_DIR": "{remakedir}",
+  "TTYD_EXIT_FRAMES": 60000,
+  "TTYD_REMAKE_SET_KILL": "w:450"
+ },
+ "settings": {
+  "background_input": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1,
+  "remake_look": 1,
+  "remake_menus": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "until remake art 40000",
+  "end"
+ ],
+ "log_must": [
+  "^\\[remake ui\\] set registered: .*ui-t61$",
+  "^\\[remake art\\] test: ended outright at step 450 of the windows$"
+ ],
+ "log_must_not": [
+  "texture_replacement: (failed to load|could not|expected \\d+x\\d+|virtual read callback threw)",
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "an older version's set removed: ui-t61"
+ ],
+ "exit": "any",
+ "timeout": 1500
+}

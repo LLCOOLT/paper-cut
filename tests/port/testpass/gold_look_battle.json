@@ -1,0 +1,50 @@
+{
+ "desc": "Gold (GitHub discussion #15) in the field and in battle: the look worn (setting on, the condition granted by $TTYD_GOLD_GRANT), Mario's field model and his battle model (b_mario draws a_mario's textures) in metallic gold paper; the same shots as gold_look_battle_plain, Mario in his own colours, for a side-by-side",
+ "groups": [
+  "cosmetics",
+  "gold_look"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "hei_01",
+  "TTYD_STORY": "70",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 4000,
+  "TTYD_GOD": "1",
+  "TTYD_PARTY": "1",
+  "TTYD_GOLD_GRANT": "1"
+ },
+ "settings": {
+  "gold_look": 1,
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "playable_luigi": 0
+ },
+ "input": [
+  "wait 240",
+  "press_until_control b 1500",
+  "wait 60",
+  "shot field",
+  "where",
+  "battle 0",
+  "wait_seq 4 1500",
+  "wait 20",
+  "wait_command mario 3000",
+  "wait 30",
+  "shot battle",
+  "end"
+ ],
+ "expect_shots": [
+  "field",
+  "battle"
+ ],
+ "log_must": [
+  "\\[gold\\] test grant: every Tattle, badge and recipe set; condition now 1",
+  "\\[gold\\] unlocked: every Tattle"
+ ],
+ "log_must_not": [],
+ "timeout": 300
+}

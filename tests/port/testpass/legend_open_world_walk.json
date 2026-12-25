@@ -1,0 +1,51 @@
+{
+ "desc": "A Legend file of the open-world randomizer: the prologue over, from Rogueport (story 21) to the station (gor_04: chapter 3's own story): the Legend mark stays. Before, the other room's story read as a jump into another chapter and the mark was gone.",
+ "groups": [
+  "legend",
+  "open_world_ways"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_OPEN_SEED": "OWWAYS1",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_MAP": "gor_03",
+  "TTYD_STORY": "0",
+  "TTYD_EXIT_FRAMES": 20000
+ },
+ "settings": {
+  "background_input": 1,
+  "difficulty": 4
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "wait 30",
+  "story_played 21",
+  "wait 60",
+  "where",
+  "walk_to n_bero 1200",
+  "press_until_control a 3000",
+  "where",
+  "wait 60",
+  "end"
+ ],
+ "log_must": [
+  "\\[open\\] file stamped: seed 'OWWAYS1'",
+  "^\\[legend\\] file \\d+ at story 0: Legend on, the mark 1$",
+  "\\[input\\] where: map 'gor_04'",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "the file's Legend mark is gone",
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 420
+}

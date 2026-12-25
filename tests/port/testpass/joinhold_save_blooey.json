@@ -1,0 +1,63 @@
+{
+ "desc": "In the room a partner joined in, who stands in the place is the player's to pick (0.7.0: the friend picked was saved but never came out until Mario left the room). Goombella joins in gor_01, the wheel picks Blooey, the game is saved there and continued by quick resume: Blooey is out before and after",
+ "groups": [
+  "joinhold",
+  "pm64"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_files": [
+  "tests/port/upgrade/0.4.1/card1.gci>USA/Card A/01-G8ME-mariost_save_file.gci"
+ ],
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": 405,
+  "TTYD_PARTY": "2,1",
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_WHEEL_TEST": "33,60",
+  "TTYD_LUIGI_JOINED": "0x2"
+ },
+ "settings": {
+  "pm64_partners": 0,
+  "luigi_partners": 1,
+  "quick_resume": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "party 1",
+  "wait 700",
+  "practice member 29 show",
+  "shot before",
+  "save",
+  "wait 60",
+  "resume_continue",
+  "wait 600",
+  "press_until_control b 1500",
+  "wait 90",
+  "practice member 29 show",
+  "where",
+  "shot resumed",
+  "end"
+ ],
+ "expect_shots": [
+  "before",
+  "resumed"
+ ],
+ "log_must": [
+  "^\\[input\\] practice member 29 show: .* worn 1;",
+  "^\\[input\\] save: ",
+  "\\[resume\\] continue: file 1",
+  "(?s)\\[resume\\] continue: file 1.*\\[input\\] practice member 29 show: [^\\n]* worn 1;",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "\\[story\\] STUCK",
+  "\\[flows\\] (FAIL|STUCK)",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 360
+}

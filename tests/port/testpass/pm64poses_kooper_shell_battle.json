@@ -1,5 +1,5 @@
 {
- "desc": "PM64 partners, TTYD look (playtest2 11-25, coincraze255): Kooper's Shell Toss in battle (tik_01's Spinias) drawn with a TTYD Koopa shell recoloured to Kooper's PM64 blue (the disc's own shell, a recipe on it) while he is in his shell: into it, the spin, the shot and out; stills through the move",
+ "desc": "PM64 partners, TTYD look (playtest 2): Kooper's Shell Toss in battle (tik_01's Spinias) drawn with a TTYD Koopa shell recoloured to Kooper's PM64 blue (the disc's own shell, a recipe on it) while he is in his shell: into it, the spin, the shot and out; stills through the move. The community-made model has the shell in its own animations now (the log names the one that spins), so the disc's shell isn't drawn over it",
  "groups": [
   "pm64",
   "pm64poses"
@@ -132,7 +132,7 @@
  "log_must": [
   "\\[pm64\\] Kooper in 2's place",
   "\\[pm64\\] TTYD look: Kooper drawn as a TTYD model \\(battle\\)$",
-  "\\[pm64\\] TTYD look: Kooper's shell drawn as a TTYD Koopa shell, blue"
+  "\\[pm64\\] model: Kooper drawn as c_kameki_pc, PB10 \\(battle\\)"
  ],
  "log_must_not": [
   "OSPanic",

@@ -1,0 +1,61 @@
+{
+ "desc": "Console-accurate mode on since a 0.7.1 playtest, over a player's own Where sold on Every shop: it is off while the mode is on, and kept with the settings the mode gives back",
+ "groups": [
+  "upgrade",
+  "olddata",
+  "setups"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "user_gen": [
+  {
+   "script": "tools/port/old_files.py",
+   "args": [
+    "settings",
+    "playtest 2 setup plus,original,",
+    "skip_intro=1",
+    "fullscreen=0",
+    "discord_status=0",
+    "settings_hint_shown=1",
+    "update_check=0",
+    "paper_notes=0",
+    "background_input=1",
+    "console_accurate=1",
+    "shop_ledger=2"
+   ],
+   "dest": "settings.txt"
+  },
+  {
+   "script": "tools/port/old_files.py",
+   "args": [
+    "settings",
+    "playtest 2 setup plus,original,"
+   ],
+   "dest": "console_accurate.txt"
+  }
+ ],
+ "env": {
+  "TTYD_LABS": null,
+  "TTYD_SETUP_BASELINE": null,
+  "TTYD_PRESETS_TEST": "show",
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 400,
+  "TTYD_SETTINGS_DUMP": "{out}/settings_dump.txt"
+ },
+ "log_must": [
+  "^\\[console\\] 1 setting\\(s\\) locked since an update kept too"
+ ],
+ "file_must": {
+  "settings_dump.txt": [
+   "^\\w+\\tshop_ledger\\t0\\t"
+  ],
+  "user/console_accurate.txt": [
+   "(?m)^shop_ledger=2$",
+   "(?m)^quick_swap=1$"
+  ]
+ },
+ "timeout": 400
+}

@@ -1,0 +1,42 @@
+{
+ "desc": "settings.txt left empty by a power cut: the copy beside it, on the disk since the last change, is used and put back; the picture's size is the player's, not the default",
+ "groups": [
+  "saves",
+  "save_safety"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 3000
+ },
+ "user_gen": [
+  {
+   "script": "tools/port/cut_settings.py",
+   "args": [
+    "keep",
+    "background_input=1",
+    "text_scale=130"
+   ],
+   "dest": "settings.txt.safe"
+  },
+  {
+   "script": "tools/port/cut_settings.py",
+   "args": [
+    "zero",
+    "0"
+   ],
+   "dest": "settings.txt"
+  }
+ ],
+ "input": [
+  "wait 200",
+  "end"
+ ],
+ "log_must": [
+  "\\[settings\\] settings\\.txt was damaged \\(a power cut\\?\\): its copy is used, [1-9]\\d+ bytes"
+ ],
+ "timeout": 400
+}

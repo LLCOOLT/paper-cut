@@ -1,0 +1,75 @@
+{
+ "desc": "The Journal's recipe log (Start menu) with Paper Mario 64 linked and its recipes on: Paper Mario 64's dishes follow the game's recipes in the grid, counted apart (the page's count stays the game's)",
+ "groups": [
+  "practice",
+  "pm64_recipes"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": 405,
+  "TTYD_PARTY": "1",
+  "TTYD_PM64_ROM": "{pm64rom}",
+  "TTYD_EXIT_FRAMES": 3000,
+  "TTYD_GSWF": "64"
+ },
+ "settings": {
+  "pm64_recipes": 1,
+  "skip_scenes": 1
+ },
+ "input": [
+  "wait 300",
+  "press start",
+  "wait 60",
+  "press right",
+  "wait 20",
+  "press right",
+  "wait 20",
+  "press right",
+  "wait 20",
+  "press right",
+  "wait 20",
+  "press a",
+  "wait 40",
+  "shot journal_list",
+  "press down",
+  "wait 20",
+  "wait 20",
+  "press down",
+  "wait 20",
+  "press down",
+  "wait 20",
+  "press down",
+  "wait 20",
+  "press a",
+  "wait 60",
+  "shot recipe_log",
+  "press down",
+  "wait 20",
+  "press down",
+  "wait 20",
+  "press down",
+  "wait 20",
+  "press down",
+  "wait 20",
+  "press down",
+  "wait 20",
+  "press down",
+  "wait 40",
+  "shot recipe_log_end",
+  "end"
+ ],
+ "expect_shots": [
+  "journal_list",
+  "recipe_log",
+  "recipe_log_end"
+ ],
+ "log_must": [
+  "^\\[journal\\] recipe log: \\d+ of the game's, 21 of Paper Mario 64's, 0 cooked$"
+ ],
+ "timeout": 300,
+ "ui_shots": true
+}

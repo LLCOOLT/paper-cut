@@ -1,0 +1,55 @@
+{
+ "desc": "A message lost for want of memory while the host's game waits for the friends' proof: the session starts again on both sides, and the guest's 1,600 numbered messages all come in order after it",
+ "groups": [
+  "online"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_EXIT_FRAMES": 60000,
+  "TTYD_ONL_ALL": "1",
+  "TTYD_ONL_HELD_TEST": 1600
+ },
+ "online": {
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait_peer here 60000",
+     "wait 1500"
+    ],
+    "env": {
+     "TTYD_SYNC_PROVE_TEST": "6000",
+     "TTYD_SYNC_LOSE_TEST": "100"
+    },
+    "log_must": [
+     "(?s)net: no memory for player 2's message.*connection to a player lost \\(write failed\\).*net: session with player 2 \\(they joined, new\\)",
+     "player 2's 1600 numbered messages came, every one in order"
+    ],
+    "log_must_not": [
+     "numbered messages have a hole"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait_peer here 60000",
+     "wait 1500"
+    ],
+    "env": {},
+    "log_must": [
+     "net: session with player 1",
+     "player 1's 1600 numbered messages came, every one in order"
+    ],
+    "log_must_not": [
+     "numbered messages have a hole"
+    ]
+   }
+  ],
+  "link": "relay"
+ },
+ "timeout": 600
+}

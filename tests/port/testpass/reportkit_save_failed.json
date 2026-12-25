@@ -1,0 +1,74 @@
+{
+ "desc": "A report file the picked place doesn't take (a phone's document left empty: $TTYD_REPORT_KIT_SAVE=fail), by touch on the touch build: the notice says it wasn't saved, with Try again and Copy as text; both pressed. The zip in the reports folder is whole. Before, the player was left with a 0-byte file",
+ "groups": [
+  "reportkit",
+  "launcher"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "library": [
+  "us"
+ ],
+ "disc": false,
+ "settings": {
+  "window_w": 1280,
+  "window_h": 720,
+  "text_speed": 3
+ },
+ "env": {
+  "TTYD_NO_LAUNCHER": null,
+  "TTYD_LAUNCHER_TAB": "About",
+  "TTYD_LAUNCHER_STILL": 1,
+  "TTYD_LAUNCHER_SHOT_EXIT": 1,
+  "TTYD_EXIT_FRAMES": 120,
+  "TTYD_REPORT_KIT_TEST": 1,
+  "TTYD_LAUNCHER_INPUT": "1.5:wheel:2,3:tap:report_kit,4.5:shot:reportkit_save_failed_notice,5:tap:report_kit_again,6:tap:report_kit_text,7:shot:reportkit_save_failed_copied",
+  "TTYD_LAUNCHER_SHOT": "9:reportkit_save_failed_end",
+  "TTYD_REPORT_KIT_SAVE": "fail"
+ },
+ "expect_shots": [
+  "reportkit_save_failed_notice",
+  "reportkit_save_failed_copied"
+ ],
+ "log_must": [
+  "^\\[reportkit\\] made reports/papercut-report-test\\.zip \\(about\\): \\d+ files, \\d+ bytes: report\\.txt",
+  "^\\[reportkit\\] not saved there: the file came out empty or cut short\\n(?:.*\\n)*?\\[reportkit\\] not saved there: the file came out",
+  "^\\[reportkit\\] copy as text: \\d{4,} bytes \\(offscreen: not set\\)"
+ ],
+ "log_must_not": [
+  "^\\[reportkit\\] made .*\\.(gci|sav|raw|iso|gcm|ciso|rvz|state)\\b",
+  "no such item",
+  "^\\[reportkit\\] not made"
+ ],
+ "file_must": {
+  "user/reports/papercut-report-test.zip": [
+   "report\\.txt",
+   "settings\\.txt",
+   "library\\.txt",
+   "log\\.txt",
+   "Paper Cut report file",
+   "Version: ",
+   "Build: ",
+   "Disc: US \\(G8ME01\\)",
+   "Graphics API: ",
+   "Linked games:",
+   "Paper Mario 64: ",
+   "Mods:",
+   "Texture packs:",
+   "^text_speed=3$",
+   "(<home>|Users[/\\\\]<user>)[/\\\\]Repos"
+  ]
+ },
+ "file_must_not": {
+  "user/reports/papercut-report-test.zip": [
+   "Users[/\\\\]LT\\b",
+   "papercut-runs",
+   "reportkit_[a-z_]+[/\\\\]us[/\\\\]user"
+  ]
+ },
+ "exit": "any",
+ "timeout": 120,
+ "build": "touch"
+}

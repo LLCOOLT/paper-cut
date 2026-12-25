@@ -1,0 +1,52 @@
+{
+ "desc": "The screening room (tik_t1, a map borrowed from the room west of the Thousand-Year Door): Goombella's room Tattle is the screening room's own line, not the sewers', with 'Tattles of Paper Cut's own' off too; her bubble captured, then the controls back",
+ "groups": [
+  "lab_tattles_plus",
+  "release"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_MAP": "tik_t1,e_bero",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_LABS": "all,-tattles_plus",
+  "TTYD_EXIT_FRAMES": 6000
+ },
+ "settings": {
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1,
+  "background_input": 1,
+  "skip_any_scene": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "until still 900",
+  "wait 30",
+  "where",
+  "press x",
+  "until message waiting 600",
+  "wait 30",
+  "shot told",
+  "press_until_control b 900",
+  "wait 20",
+  "end"
+ ],
+ "timeout": 400,
+ "expect_shots": [
+  "told"
+ ],
+ "log_must": [
+  "^\\[tattles\\+\\] field: tik_t1 pc_tp_place_screening",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "No messages",
+  "\\[msg\\] missing"
+ ]
+}

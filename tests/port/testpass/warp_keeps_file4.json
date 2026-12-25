@@ -1,0 +1,70 @@
+{
+ "desc": "A save warp from the title, before any file select, on a card whose File 4 is the player's own: he walks through a door with autosave on, and File 4 on the card stays the player's. The game hadn't read the card yet, took File 4 for empty, and the first autosave put the warp's save over it",
+ "groups": [
+  "saves",
+  "save_safety"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "headless",
+ "settings": {
+  "background_input": 1,
+  "autosave": 1
+ },
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_LOAD_SAVE": "{out}/user/start.gci"
+ },
+ "user_gen": [
+  {
+   "script": "tools/port/save_card.py",
+   "args": [
+    "02_frankly,id=aa01",
+    "-",
+    "-",
+    "02_frankly,id=dd04,map=nok_00,story=30"
+   ],
+   "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+  },
+  {
+   "script": "tools/port/save_card.py",
+   "args": [
+    "02_frankly,id=aa01"
+   ],
+   "dest": "start.gci"
+  }
+ ],
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control a 3000",
+  "walk_to 0 50 900",
+  "walk_to e_bero 1800",
+  "wait_map gor_02 2400",
+  "until still 2400",
+  "press_until_control a 1800",
+  "wait 300",
+  "end"
+ ],
+ "log_must": [
+  "^\\[warp\\] save start\\.gci .*as file 4 \\(a real one is there: nothing saves by itself\\)"
+ ],
+ "log_must_not": [
+  "^\\[autosave\\] file \\d saved",
+  "\\[flows\\] FAIL"
+ ],
+ "file_must": {
+  "user/USA/Card A/01-G8ME-mariost_save_file.gci": [
+   "id=dd04",
+   "nok_00"
+  ]
+ },
+ "file_must_not": {
+  "user/USA/Card A/01-G8ME-mariost_save_file.gci": [
+   "gor_02"
+  ]
+ },
+ "timeout": 240
+}

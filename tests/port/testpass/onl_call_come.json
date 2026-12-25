@@ -1,0 +1,83 @@
+{
+ "desc": "Calls (onl-call): the guest walks away; the host's Come to me asks them, their A on the card says Go, and they land beside Mario; they walk away again and Go to Mario brings them back with no question. Never at the room's origin, the field goes on meanwhile",
+ "groups": [
+  "online",
+  "online_aurora"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "gor_01,s_bero",
+  "TTYD_STORY": "21",
+  "TTYD_PARTY": "1",
+  "TTYD_SYNC_STUN": "none",
+  "TTYD_EXIT_FRAMES": 18000,
+  "TTYD_CALL_GAP_MS": "1500"
+ },
+ "online": {
+  "link": "local",
+  "check": {
+   "progress": false
+  },
+  "players": [
+   {
+    "role": "host",
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_CALL_AT": "5000:come:2"
+    },
+    "input": [
+     "wait 15000"
+    ],
+    "log_must": [
+     "call: come to me, to player 2",
+     "call: seat 2 landed beside seat 1, [0-9]{1,2} away"
+    ],
+    "log_must_not": [
+     "\\[flows\\] FAIL",
+     "\\[friends\\].*Test (Host|Guest)"
+    ],
+    "backend": "offscreen"
+   },
+   {
+    "role": "guest",
+    "env": {
+     "TTYD_CALL_AT": "9500:go:1"
+    },
+    "input": [
+     "wait_peer here 6000",
+     "wait 700",
+     "stick 0 127 40",
+     "stick 127 0 90",
+     "dev until fieldask 9000",
+     "wait 60",
+     "shot card",
+     "press a",
+     "wait 300",
+     "shot beside",
+     "stick 0 127 40",
+     "stick 127 0 90",
+     "wait 8000",
+     "shot beside2"
+    ],
+    "expect_shots": [
+     "card",
+     "beside",
+     "beside2"
+    ],
+    "log_must": [
+     "ask: call: yes \\(A\\)",
+     "call: go to player 1"
+    ],
+    "log_must_not": [
+     "\\[flows\\] FAIL",
+     "\\[friends\\].*Test (Host|Guest)"
+    ],
+    "backend": "offscreen"
+   }
+  ]
+ },
+ "timeout": 480
+}

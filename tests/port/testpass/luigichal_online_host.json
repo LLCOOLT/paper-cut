@@ -1,0 +1,123 @@
+{
+ "desc": "Luigi's challenge online, the host's on and the guest's off: the guest's badges cost 1 BP while they play together, a shared battle won, no Star Points; the guest leaves: its costs are back and its own file never had the challenge's record or BP",
+ "groups": [
+  "luigichal",
+  "online"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "user_gen": [
+  {
+   "script": "tools/port/mp_card.py",
+   "dest": "start.gci",
+   "args": [
+    "tests/port/full_run/checkpoints/{version}/03_sewers.sav",
+    "--region",
+    "{version}",
+    "--card"
+   ]
+  }
+ ],
+ "env": {
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_GOD": 1,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_LUIGICHAL_COSTS": "1",
+  "TTYD_SYNC_END_PICK": "own",
+  "TTYD_EXIT_FRAMES": 16000
+ },
+ "online": {
+  "link": "relay",
+  "players": [
+   {
+    "role": "host",
+    "settings": {
+     "challenge_luigi": 1
+    },
+    "env": {
+     "TTYD_MAP": "hei_03",
+     "TTYD_STORY": 11,
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_SYNC_BATTLE_LOG": 1
+    },
+    "input": [
+     "wait_peer coop1 6000",
+     "wait_peer field 6000",
+     "wait 300",
+     "practice wear 0xF0",
+     "practice wear 0x116",
+     "wait 120",
+     "battle 4",
+     "wait_seq 4 3000",
+     "wait_seq 2 9000",
+     "until still 900",
+     "wait_peer !here 9000",
+     "wait 300",
+     "where",
+     "end"
+    ],
+    "log_must": [
+     "the shared battle begins",
+     "\\[input\\] end$",
+     "\\[luigichal\\] costs: [1-9]\\d+ badges at 1 BP",
+     "\\[luigichal\\] file on: BP 3 -> 16 ",
+     "star points won: 0 "
+    ],
+    "log_must_not": [
+     "this battle alone",
+     "DRIFT",
+     "WORLD MISMATCH"
+    ]
+   },
+   {
+    "role": "guest",
+    "settings": {
+     "challenge_luigi": 0
+    },
+    "env": {
+     "TTYD_LOAD_SAVE": "{out}/user/start.gci",
+     "TTYD_SYNC_AT": 1200,
+     "TTYD_SYNC_BATTLE_LOG": 1
+    },
+    "input": [
+     "wait_seq 2 4000",
+     "press_until_control a 3000",
+     "wait_peer here 9000",
+     "wait_peer field 6000",
+     "wait_peer battle 9000",
+     "wait_seq 4 4000",
+     "wait_seq 2 9000",
+     "until still 900",
+     "wait 300",
+     "where",
+     "online leave",
+     "wait 900",
+     "press_until_control a 3000",
+     "wait 120",
+     "where",
+     "end"
+    ],
+    "log_must": [
+     "the shared battle begins",
+     "end: back to the player's own adventure",
+     "\\[input\\] end$",
+     "(?s)badges at 1 BP.*table: \\d+ BP in all, 0 over 1.*the shared battle begins.*star points won: 0 .*left the room.*costs: as they were.*the player's own adventure.*pouch: level 1, BP 3, record 0 0 0"
+    ],
+    "log_must_not": [
+     "this battle alone",
+     "DRIFT",
+     "WORLD MISMATCH",
+     "\\[luigichal\\] file on"
+    ]
+   }
+  ],
+  "check": {
+   "battle_ended": true,
+   "progress": false
+  }
+ },
+ "timeout": 700
+}

@@ -1,0 +1,42 @@
+{
+ "desc": "Fast travel mid-chapter (pedestal1): at story 213 (STORY_STG4_15_03_THE_RUBY_STAR) the step in usu_00 (chapter 4: the Shadow Sirens and Doopliss) waits; a trip to a room of its area, gra_00 to usu_01, stops in usu_00 first so its scene plays (or ends there when it waits for a walk), never past it (here the scene goes on into Peach's interlude, aji_1x)",
+ "groups": [
+  "travel",
+  "travel_story",
+  "pedestal1",
+  "pedestal1_mid"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "settings": {
+  "fast_travel": 1
+ },
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_GOD": 1,
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_MAP": "gra_00",
+  "TTYD_STORY": "213",
+  "TTYD_AREA_RECORD": "{repo}/tests/port/testpass/travel/record_ch8.txt",
+  "TTYD_TRAVEL_TO": "usu_01",
+  "TTYD_TRAVEL_TO_AFTER": "400",
+  "TTYD_GOD_POWER": 2
+ },
+ "input": [
+  "wait 6000",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "^\\[travel\\] story stop: usu_00 \\S+ first \\(.*story 213\\), then usu_01",
+  "^\\[input\\] where: map 'aji_1"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "Assertion"
+ ],
+ "timeout": 400
+}

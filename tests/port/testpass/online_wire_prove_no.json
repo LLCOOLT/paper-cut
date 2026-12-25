@@ -1,0 +1,47 @@
+{
+ "desc": "A newcomer who isn't the friend the room is for: the link ends in words, both games go on",
+ "groups": [
+  "online"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_EXIT_FRAMES": 3600
+ },
+ "online": {
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 3000"
+    ],
+    "env": {
+     "TTYD_SYNC_PROVE_TEST": "-1"
+    },
+    "log_must": [
+     "player 2 isn't the friend this room is for"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait 3000"
+    ],
+    "env": {},
+    "log_must": [
+     "Removed|removed"
+    ]
+   }
+  ],
+  "link": "relay",
+  "check": {
+   "progress": false,
+   "names": false,
+   "linked": false
+  }
+ },
+ "timeout": 420
+}

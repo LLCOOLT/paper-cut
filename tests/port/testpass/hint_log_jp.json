@@ -1,0 +1,79 @@
+{
+ "desc": "Merluvlee's hint log on the Japanese release: her words with her own line breaks (Japanese has no spaces; the book keeps the lines as her balloon lays them out), the place names in Japanese. Stills to check by eye: the Star Piece and Shine Sprite pages",
+ "groups": [
+  "hint_log",
+  "hint_log_jp"
+ ],
+ "versions": [
+  "jp"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 8000,
+  "TTYD_HINT_LOG": "sp:0,1,2;sh:0",
+  "TTYD_GSWF": "5567,5568,5569,5570,5571,5572,5573,5574,5575,5576,5577,5578,5579,5580,5581,5582,5583,5584,5585,5586,5587,5588,5589,5590,5591,5592,5593,5594,5595,5596,5597,5598,5599,5600,5601,5602,5603,5604,5605,5606,5607,5608,5609,5610,5611,5612,5613,5614,5615,5616,5617,5618,5619,5620,5621,5622,5623,5624,5625,5626,5627,5628,5629,5630,5631,5632,5633,5634,5635,5636,5637,5638,5639,5640,5641,5642,5643,5644,5645,5646,5647,5648,5649,5650,5651,5652,5653,5654,5655,5656,5657,5658,5659,5660,5661,5662,5663,5664,5665,5666"
+ },
+ "settings": {
+  "background_input": 1,
+  "widescreen": 1,
+  "window_w": 1280,
+  "window_h": 720
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "until still 900",
+  "press_until_menu start 600",
+  "wait 50",
+  "press_until_tab right 4 600",
+  "wait 20",
+  "press a",
+  "wait 40",
+  "press_until_log down 13 300",
+  "wait 20",
+  "press a",
+  "wait_page 300",
+  "wait 40",
+  "press up",
+  "wait 20",
+  "shot notes_row",
+  "press a",
+  "wait 40",
+  "wait 30",
+  "shot book_sp",
+  "press right",
+  "wait 30",
+  "shot book_sh",
+  "press left",
+  "wait 30",
+  "press b",
+  "wait 30",
+  "shot notes_back",
+  "end"
+ ],
+ "log_must": [
+  "^\\[hints\\] test preset: 3 star piece, 1 shine sprite hints$",
+  "^\\[hints\\] the disc's hints: \\d+ star piece, \\d+ shine sprite$",
+  "^\\[hints\\] book: 3 star piece hints \\(3 found\\), 1 shine sprite hints \\(0 found\\)$",
+  "^\\[hints\\] book: star piece hint 0 \\(row 1\\): \\w+_\\d+, flag \\d+, found$",
+  "^\\[hints\\] book: shine sprite$",
+  "^\\[hints\\] book: shine sprite hint 0 \\(row 1\\): \\w+_\\d+, flag \\d+, not found yet$",
+  "^\\[hints\\] book: back to Notes$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "STUCK",
+  "^\\[input\\] FAIL",
+  "font: no glyph for"
+ ],
+ "expect_shots": [
+  "book_sp",
+  "book_sh",
+  "notes_back"
+ ],
+ "timeout": 600
+}

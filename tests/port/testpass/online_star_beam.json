@@ -1,5 +1,5 @@
 {
- "desc": "The Star Beam in a shared battle (statesync_battle_pc.c: found by what it is): the host (a Paper Mario 64 ROM linked, every Crystal Star) and a guest without a ROM share hei_03's Goomba battle; the host's Mario fires the Star Beam after every enemy got Attack Up and Charge (a test input on the host's game only) and the beam ends them; the guest's game finds the pick (no Wait in its place) and runs the same Star Beam, and the battle ends back in the field",
+ "desc": "The Star Beam in a shared battle (statesync_battle_pc.c: found by what it is): the host (a Paper Mario 64 ROM linked, every Crystal Star) and a guest with its own ROM linked (the partners need one in every game) share hei_03's Goomba battle; the host's Mario fires the Star Beam after every enemy got Attack Up and Charge (a test input on the host's game only) and the beam ends them; the guest's game finds the pick (no Wait in its place) and runs the same Star Beam, and the battle ends back in the field",
  "groups": [
   "online",
   "pm64"
@@ -28,7 +28,7 @@
     "role": "host",
     "backend": "offscreen",
     "env": {
-     "TTYD_SYNC_PICK": -1,
+     "TTYD_SYNC_PICK": 1,
      "TTYD_PM64_ROM": "{pm64rom}",
      "TTYD_AUTO_PICK": "starbeam"
     },
@@ -65,7 +65,10 @@
      "\\[starbeam\\] the Star Beam \\(0 SP\\)",
      "\\[starbeam\\] unit \\d+ \\(kind \\d+\\): "
     ],
-    "backend": "offscreen"
+    "backend": "offscreen",
+    "env": {
+     "TTYD_PM64_ROM": "{pm64rom}"
+    }
    }
   ],
   "check": {

@@ -1,0 +1,61 @@
+{
+ "desc": "The remake's one-time work before the game (a player on Linux: a hitch on the first start, the game loading while it built the remake's art): a fresh user folder, the tester's own remake linked ($TTYD_REMAKE_MUSIC_DIR), Remake look on, Remake rooms off, the step asked for in this scripted run (TTYD_REMAKE_PREPARE_FIRST=1). The names and both 2D sets (icons and Tattle pictures, then menus and windows) are made behind the Preparing graphics stage before the game's first frame, the sets registered whole at the game's start: no corner line, no set swapped in at a quiet frame, nothing made while the game runs. The status bar is the remake's from the first control (shot remake_hud, opened by a coin change)",
+ "groups": [
+  "rmauto",
+  "remake_first"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "24",
+  "TTYD_PARTY": "1",
+  "TTYD_REMAKE_MUSIC_DIR": "{remakedir}",
+  "TTYD_REMAKE_MAPS": "0",
+  "TTYD_REMAKE_PREPARE_FIRST": "1",
+  "TTYD_EXIT_FRAMES": 20000
+ },
+ "settings": {
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1,
+  "background_input": 1,
+  "remake_look": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "coins 10 # a value changed: the status bar opens (closed at rest, as the game)",
+  "wait 60",
+  "shot remake_hud",
+  "end"
+ ],
+ "expect_shots": [
+  "remake_hud"
+ ],
+ "log_must": [
+  "^\\[remake ui\\] status bar layout: read ",
+  "^\\[remake prepare\\] started \\(before the game\\): ",
+  "^\\[remake art\\] icons: made by itself \\(before the game starts\\)$",
+  "^\\[remake art\\] windows: made by itself \\(before the game starts\\)$",
+  "^\\[remake icons\\] making \\d+ icons .*before the game starts\\)$",
+  "^\\[remake ui\\] making \\d+ rows .*before the game starts\\)$",
+  "^\\[remake icons\\] [1-9]\\d* made, \\d+ not in the remake's set, \\d+ not on this disc, 0 failed$",
+  "^\\[remake ui\\] [1-9]\\d* pieces made, 0 rows not in the remake, \\d+ not on this disc, 0 failed$",
+  "^\\[remake prepare\\] the stage shown [1-9]\\d* frames$",
+  "(?s)^\\[remake prepare\\] done in \\d+ ms: names ready; bridge and room scripts not wanted \\(Remake rooms off\\); icons ready \\(made now\\), windows ready \\(made now\\)\\n.*^\\[remake icons\\] set registered: [^\\n]*items\\n.*^\\[remake ui\\] set registered: [^\\n]*\\n.*^\\[start\\] the game starts: its first frame next$"
+ ],
+ "log_must_not": [
+  "texture_replacement: (failed to load|could not|expected \\d+x\\d+|virtual read callback threw)",
+  "\\[remake art\\] notice shown",
+  "registered at a quiet frame",
+  "(?s)\\[remake icons\\] set registered: [^\\n]*items\\n.*\\[remake icons\\] set registered: [^\\n]*items\\n",
+  "(?s)^\\[start\\] the game starts.*^\\[remake art\\] (icons|windows): made by itself",
+  "^\\[remake prepare\\] (stopped|skipped)",
+  "STUCK",
+  "OSPanic"
+ ],
+ "timeout": 1200
+}

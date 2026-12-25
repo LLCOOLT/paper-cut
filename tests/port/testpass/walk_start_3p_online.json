@@ -22,7 +22,8 @@
      "shot 11_first_settled",
      "wait 240",
      "shot 12_first_later",
-     "wait 600"
+     "wait 600",
+     "where coop 2400"
     ],
     "env": {
      "TTYD_TITLE_MENU": 1,
@@ -46,11 +47,15 @@
      "shot 11_first_settled",
      "wait 240",
      "shot 12_first_later",
-     "wait 400"
+     "wait 400",
+     "where coop 2400"
     ],
     "env": {
      "TTYD_TITLE_MENU": 1
-    }
+    },
+    "log_must": [
+     "^\\[mp\\] where: map 'gor_\\d+'.*\\| settled$"
+    ]
    },
    {
     "role": "guest2",
@@ -68,16 +73,21 @@
      "shot 11_first_settled",
      "wait 240",
      "shot 12_first_later",
-     "wait 400"
+     "wait 400",
+     "where coop 2400"
     ],
     "env": {
      "TTYD_TITLE_MENU": 1
-    }
+    },
+    "log_must": [
+     "^\\[mp\\] where: map 'gor_\\d+'.*\\| settled$"
+    ]
    }
   ],
   "check": {
    "progress": false,
-   "drift": false
+   "drift": false,
+   "same_where": true
   }
  },
  "timeout": 1200,

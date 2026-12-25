@@ -2,6 +2,7 @@
  * translations' core (port/include/port/translations.h), from files made up here: random "discs", tiny
  * GameCube images with a file table, and patches written by small encoders in this file (VCDIFF with and
  * without its LZMA secondary compression, BPS, IPS, PPF). No game data and no real translation. */
+#include "damage.h"
 #include "port/patch_apply.h"
 #include "port/translations.h"
 #include <stdio.h>
@@ -89,6 +90,38 @@ static uint8_t rnd(void) {
     return (uint8_t)(sRand >> 16);
 }
 
+/* a patch damaged at random, over and over: refused or applied, never read or written past its memory */
+static int memWriteSmall(void* user, uint64_t at, const void* d, size_t len) {
+    return at <= (1u << 22) && len <= (1u << 22) - at && memWrite(user, at, d, len);
+}
+static void damaged(const Buf* patch, Buf* source, int times) {
+    for (; times > 0; times--) {
+        Buf bad = {0}, out = {0};
+        PortPatchReader p, s = reader(source);
+        PortPatchWriter w;
+        PortPatchInfo info;
+        uint64_t size = 0;
+        char why[256] = "";
+        /* (as long as its bytes: a read past them is seen) */
+        bad.p = (uint8_t*)malloc(patch->len);
+        memcpy(bad.p, patch->p, patch->len);
+        bad.len = damage(bad.p, patch->len, times & 1 ? 64 : 0);
+        if (bad.len > 12 && memcmp(bad.p, "BPS1", 4) == 0) { /* (its own checksum right again: past the first check) */
+            const uint32_t crc = portPatchCrc32(0, bad.p, bad.len - 4);
+            const uint8_t le[4] = {(uint8_t)crc, (uint8_t)(crc >> 8), (uint8_t)(crc >> 16), (uint8_t)(crc >> 24)};
+            memcpy(bad.p + bad.len - 4, le, 4);
+        }
+        p = reader(&bad);
+        w.user = &out;
+        w.write = memWriteSmall;
+        w.read = memRead;
+        portPatchProbe(&p, &info, why, sizeof(why));
+        portPatchApply(&p, &s, &w, &size, NULL, NULL, why, sizeof(why));
+        free(bad.p);
+        free(out.p);
+    }
+}
+
 /* applies patch to source; 1 if the result equals want */
 static int applyEq(Buf* patch, Buf* source, const Buf* want, char* why) {
     Buf out = {0};
@@ -100,6 +133,9 @@ static int applyEq(Buf* patch, Buf* source, const Buf* want, char* why) {
     w.write = memWrite;
     w.read = memRead;
     r = portPatchApply(&p, &s, &w, &size, NULL, NULL, why, 256);
+    if (want != NULL) {
+        damaged(patch, source, 1500);
+    }
     eq = r == PORT_PATCH_OK && want != NULL && size == want->len && memcmp(out.p, want->p, want->len) == 0;
     if (r != PORT_PATCH_OK && want != NULL) {
         printf("  apply failed: %s\n", why);
@@ -432,6 +468,57 @@ static void testVcdiff(void) {
     free(tgt.p);
     free(patch.p);
     free(other.p);
+}
+
+/* sizes and places so big that adding to them comes round to a small one: refused */
+static void testWrapped(void) {
+    Buf src = {0}, patch = {0};
+    char why[256];
+    uint8_t text[64];
+    VcWin w = {0};
+    makeDisc(&src, 4096);
+    memset(text, 'x', sizeof(text));
+    /* a source window that starts below zero */
+    w.segLen = 1000;
+    w.here = 1000;
+    vcCopy(&w, 500, 64, 0, src.p);
+    vcHeader(&patch, 0);
+    vcWindow(&patch, &w, 1, ~(uint64_t)0 - 499, 1, 0, NULL);
+    CHECK(applyEq(&patch, &src, NULL, why) == PORT_PATCH_FAILED);
+    vcFree(&w);
+    /* an add as long as takes what was made back to nothing */
+    patch.len = 0;
+    vcAdd(&w, text, sizeof(text));
+    put1(&w.inst, 1);
+    vcVarint(&w.inst, ~(uint64_t)0 - 31);
+    vcHeader(&patch, 0);
+    vcWindow(&patch, &w, 0, 0, 0, 0, NULL);
+    CHECK(applyEq(&patch, &src, NULL, why) == PORT_PATCH_FAILED);
+    vcFree(&w);
+    /* PPF 3.0: bytes at a place no image has */
+    patch.len = 0;
+    put(&patch, "PPF30", 5);
+    put1(&patch, 2);
+    put(&patch, "                                                  ", 50);
+    put(&patch, "\0\0\0\0", 4);
+    putLe32(&patch, 0xFFFFFFFEu);
+    putLe32(&patch, 0xFFFFFFFFu);
+    put1(&patch, 5);
+    put(&patch, "HELLO", 5);
+    CHECK(applyEq(&patch, &src, NULL, why) == PORT_PATCH_FAILED);
+    /* IPS: a truncation to more than the image has */
+    patch.len = 0;
+    put(&patch, "PATCHEOF\xFF\xFF\xFF", 11);
+    {
+        Buf out = {0};
+        PortPatchReader p = reader(&patch), s = reader(&src);
+        PortPatchWriter o = {&out, memWrite, memRead};
+        uint64_t size = 0;
+        CHECK(portPatchApply(&p, &s, &o, &size, NULL, NULL, why, sizeof(why)) == PORT_PATCH_OK && size == src.len);
+        free(out.p);
+    }
+    free(src.p);
+    free(patch.p);
 }
 
 static void testVcdiffLzma(void) {
@@ -804,6 +891,30 @@ static void testDiscScenario(void) {
     CHECK(portDiscDiff(&s, &o, onChanged, &changed, &system, &removed, NULL, NULL, why, sizeof(why)) ==
               PORT_PATCH_OK &&
           (system & PORT_DISC_DOL) != 0);
+    /* its file table damaged (a mod's image, a patch's result): refused or read, every path one that ends */
+    for (i = 0; i < 3000; i++) {
+        Buf bad = {0};
+        PortPatchReader b;
+        int k;
+        bad.p = (uint8_t*)malloc(out.len);
+        memcpy(bad.p, out.p, out.len);
+        bad.len = out.len;
+        if (i & 1) {
+            damage(bad.p, 0x440, 0);
+        }
+        for (k = 0; k < 2; k++) {
+            const uint32_t fst = (uint32_t)bad.p[0x424] << 24 | (uint32_t)bad.p[0x425] << 16 |
+                                 (uint32_t)bad.p[0x426] << 8 | bad.p[0x427];
+            if (fst < bad.len) {
+                damage(bad.p + fst, bad.len - fst < 0x100 ? bad.len - fst : 0x100, 0x60);
+            }
+        }
+        b = reader(&bad);
+        memset(&changed, 0, sizeof(changed));
+        portDiscDiff(&s, &b, onChanged, &changed, &system, &removed, NULL, NULL, why, sizeof(why));
+        portDiscDiff(&b, &s, onChanged, &changed, &system, &removed, NULL, NULL, why, sizeof(why));
+        free(bad.p);
+    }
     /* not a GameCube image */
     {
         Buf junk = {0};
@@ -888,6 +999,7 @@ static void testCore(void) {
 int main(void) {
     testCrc();
     testVcdiff();
+    testWrapped();
     testVcdiffLzma();
     testBps();
     testIps();

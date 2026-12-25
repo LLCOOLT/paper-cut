@@ -1,0 +1,8 @@
+# from the story chain's 38_escape (tools/port/rando_legs.py)
+#at 364 -320 -89
+stick 0 127 10 a
+stick 0 127 4
+wait 15
+walk_to 372 -130 60
+hold down 30
+press_until_control a 3000

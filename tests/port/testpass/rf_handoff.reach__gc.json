@@ -24,7 +24,7 @@
     "env": {
      "TTYD_SYNC_PICK": 1,
      "TTYD_EXIT_FRAMES": 6600,
-     "TTYD_ONLINE_ROW": "Pass the room...>Test Guest",
+     "TTYD_ONLINE_ROW": "Online...>Pass the room...>Test Guest",
      "TTYD_SHOT_FINAL": "1"
     },
     "input": [
@@ -49,11 +49,15 @@
      "wait 40",
      "shot page_front",
      "press a",
+     "wait 40",
+     "press a",
      "wait 60",
      "shot handoff_page",
      "press a",
      "wait 90",
      "shot asked",
+     "press b",
+     "wait 20",
      "press b",
      "wait 20",
      "press b",

@@ -1,0 +1,11 @@
+# from the story chain's 84_card_keys (tools/port/rando_legs.py)
+#at 71 0 -33
+walk_to 75 25 200
+walk_to 75 75 200
+walk_to 125 75 200
+walk_to 125 125 200
+walk_to 175 125 200
+walk_to 225 125 200
+walk_to 275 125 200
+walk_to 275 75 200
+walk_to e_bero 1500

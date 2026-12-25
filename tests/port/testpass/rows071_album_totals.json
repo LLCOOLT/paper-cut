@@ -1,0 +1,102 @@
+{
+ "desc": "0.7.1 row 13: the Progress Album's totals leave out the unused 'in_unknown_item' entries (badges 0x14F/0x150, key items 0x54/0x59/0x5A): Badges are 96 (were 98) and Key items 104 (were 108; hundredfix: the Star Stone, 0x69, that nothing gives, out too), Items 109. As ideasm1_album_on: the Journal's Progress book opened to the Album tab (counts logged by portAlbumOpen)",
+ "groups": [
+  "rows071"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 5000,
+  "TTYD_LABS": "album,progress_hub"
+ },
+ "settings": {
+  "background_input": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1
+ },
+ "input": [
+  "until still 1200",
+  "wait 20",
+  "coins 99",
+  "give 114",
+  "wait 30",
+  "press_until_menu start 600",
+  "dev expect menu open",
+  "wait 60",
+  "press right",
+  "wait 20",
+  "press right",
+  "wait 20",
+  "press right",
+  "wait 20",
+  "press right",
+  "wait 20",
+  "press a",
+  "wait 40",
+  "press down",
+  "wait 20",
+  "press down",
+  "wait 20",
+  "press down",
+  "wait 20",
+  "press down",
+  "wait 30",
+  "press a",
+  "wait 60",
+  "shot hub",
+  "press x",
+  "wait 40",
+  "press x",
+  "wait 40",
+  "press x",
+  "wait 40",
+  "press x",
+  "wait 40",
+  "shot album_tab",
+  "press right",
+  "wait 20",
+  "shot album_pick",
+  "press a",
+  "wait 40",
+  "shot album_hint",
+  "press r",
+  "wait 30",
+  "shot album_items",
+  "press b",
+  "wait 30",
+  "press b",
+  "wait 30",
+  "press start",
+  "wait 60",
+  "press_until_control b 1500",
+  "expect control 90",
+  "shot clip_end",
+  "end"
+ ],
+ "timeout": 360,
+ "expect_shots": [
+  "hub",
+  "album_tab",
+  "album_pick",
+  "album_hint",
+  "clip_end"
+ ],
+ "start": "gor_01.s405.p1-2",
+ "log_must": [
+  "^\\[album\\] Badges: \\d+ of 96$",
+  "^\\[album\\] Items: \\d+ of 109$",
+  "^\\[album\\] Key items: \\d+ of 104$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\[input\\] FAIL",
+  "OSPanic",
+  "font: no glyph for",
+  "^\\[album\\] Badges: \\d+ of 9[789]$",
+  "^\\[album\\] Key items: \\d+ of 10[5-9]$"
+ ]
+}

@@ -1,0 +1,48 @@
+{
+ "desc": "A save in a replay and a chapter started again, part 2: the file's last save is loaded, still in the first replay; at its end the finished story is the one that save was made from, without the Star Piece found later and never saved. Before, the newer story came back to the older save's bag",
+ "groups": [
+  "saves",
+  "save_safety"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "settings": {
+  "background_input": 1,
+  "quick_resume": 0,
+  "crash_safe_resume": 0,
+  "autosave": 0
+ },
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 15000
+ },
+ "user_from": "chapsafe_again_unsaved_make",
+ "input": [
+  "press_until_seq a 1 4800",
+  "press_until_seq start 6 1200",
+  "wait 420",
+  "press a",
+  "wait 90",
+  "press a",
+  "wait_seq 2 4000",
+  "until map ready 1800",
+  "press_until_control a 3000",
+  "wait 120",
+  "where",
+  "story 70",
+  "press_until_map a gor_01 4000",
+  "press_until_control a 3000",
+  "wait 60",
+  "where",
+  "where flag 5600",
+  "end"
+ ],
+ "log_must": [
+  "\\[chapters\\] a save made during chapter 1's replay: it goes on",
+  "where: map 'gor_01', .*story 405",
+  "\\[chapters\\] chapter 1 played to its end[\\s\\S]*\\[input\\] where flag.*5600[^\\n]*= ?0"
+ ],
+ "timeout": 400
+}

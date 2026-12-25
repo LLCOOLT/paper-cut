@@ -1,0 +1,52 @@
+{
+ "desc": "A fight in Petal Meadows with the remake's sounds: layers, its limits, a group turned down under another, each unit's own text voice",
+ "groups": [
+  "remake_sfx",
+  "audio",
+  "rmsound"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "headless",
+ "env": {
+  "TTYD_REMAKE_MUSIC_DIR": "{remakedir}",
+  "TTYD_REMAKE_SFX": "1",
+  "TTYD_REMAKE_SFX_LOG": "1",
+  "TTYD_AUDIO_WAV": "{out}/audio.wav",
+  "TTYD_GOD": "1",
+  "TTYD_MAP": "hei_02",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_AUTO_BATTLE_TURNS": "200",
+  "TTYD_EXIT_FRAMES": 30000
+ },
+ "settings": {
+  "remake_sfx_on": 1,
+  "music_volume": 0,
+  "ambience_volume": 0
+ },
+ "input": [
+  "wait 14400  # (a fresh user folder: the remake's sound tables, then its scripts' voices, are made from its files first)",
+  "battle 0",
+  "wait_seq 4 2500",
+  "wait_seq 2 9000",
+  "wait 300",
+  "end"
+ ],
+ "timeout": 1500,
+ "log_must": [
+  "^\\[remake sfx\\]   slot \\d+ layer [1-9]: #h[0-9a-f]{16} after \\d+ ms",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "STUCK",
+  "\\[input\\] FAIL",
+  "^\\[remake sfx\\] no sound archive",
+  "(?<! 0 )can't be read"
+ ]
+}

@@ -1,0 +1,81 @@
+{
+ "desc": "Less flashing on: the launcher opens at once (no curtain, nothing popping up), three tabs change with no page turning and its stage stands still: frames of the opening and around each change",
+ "groups": [
+  "launcher",
+  "accessibility"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "library": [
+  "us"
+ ],
+ "env": {
+  "TTYD_NO_LAUNCHER": null,
+  "TTYD_LAUNCHER_TAB": "Settings@3,Mods@4,About@5",
+  "TTYD_LAUNCHER_SHOT": "0:open_000,0.05:open_005,0.1:open_010,0.15:open_015,0.2:open_020,0.3:open_030,0.4:open_040,0.6:open_060,0.8:open_080,1:open_100,1.3:open_130,1.6:open_160,2:open_200,2.950:settings_00,3.000:settings_01,3.050:settings_02,3.100:settings_03,3.150:settings_04,3.200:settings_05,3.250:settings_06,3.300:settings_07,3.350:settings_08,3.400:settings_09,3.950:mods_00,4.000:mods_01,4.050:mods_02,4.100:mods_03,4.150:mods_04,4.200:mods_05,4.250:mods_06,4.300:mods_07,4.350:mods_08,4.400:mods_09,4.950:about_00,5.000:about_01,5.050:about_02,5.100:about_03,5.150:about_04,5.200:about_05,5.250:about_06,5.300:about_07,5.350:about_08,5.400:about_09",
+  "TTYD_LAUNCHER_SHOT_EXIT": 1
+ },
+ "settings": {
+  "launcher_skip": 0,
+  "launcher_popup": 1,
+  "less_flashing": 1
+ },
+ "expect_shots": [
+  "open_000",
+  "open_005",
+  "open_010",
+  "open_015",
+  "open_020",
+  "open_030",
+  "open_040",
+  "open_060",
+  "open_080",
+  "open_100",
+  "open_130",
+  "open_160",
+  "open_200",
+  "settings_00",
+  "settings_01",
+  "settings_02",
+  "settings_03",
+  "settings_04",
+  "settings_05",
+  "settings_06",
+  "settings_07",
+  "settings_08",
+  "settings_09",
+  "mods_00",
+  "mods_01",
+  "mods_02",
+  "mods_03",
+  "mods_04",
+  "mods_05",
+  "mods_06",
+  "mods_07",
+  "mods_08",
+  "mods_09",
+  "about_00",
+  "about_01",
+  "about_02",
+  "about_03",
+  "about_04",
+  "about_05",
+  "about_06",
+  "about_07",
+  "about_08",
+  "about_09"
+ ],
+ "log_must": [
+  "\\[launcher\\] the captures made"
+ ],
+ "log_must_not": [
+  "^\\[launcher\\] skipped",
+  "\\[launcher\\] pop-up playing"
+ ],
+ "exit": "any",
+ "timeout": 200,
+ "disc": false,
+ "library_last": true
+}

@@ -1,0 +1,77 @@
+{
+ "desc": "Remake title: each character comes in from its own side (above, below, left, right) in half a second and hops into place; the pillars sway at their own speed",
+ "groups": [
+  "rmlook"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_TITLE_MENU": 1,
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_REMAKE_MUSIC_DIR": "{remakedir}",
+  "TTYD_REMAKE_TITLE_FURTHEST": "999,fe,1",
+  "TTYD_WINDOW_SIZE": "1280x720"
+ },
+ "settings": {
+  "background_input": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "texture_remake_icons": 1,
+  "texture_remake_ui": 1,
+  "texture_remake_hud": 1,
+  "texture_remake_battle": 1,
+  "texture_remake_tattle": 1,
+  "remake_music": 1
+ },
+ "input": [
+  "wait 2",
+  "dev until remake scripts 12000",
+  "wait_seq 1 2000",
+  "shot START",
+  "wait 45",
+  "shot in1",
+  "wait 20",
+  "shot in2",
+  "wait 20",
+  "shot in3",
+  "wait 265",
+  "shot END",
+  "end"
+ ],
+ "expect_shots": [
+  "in1",
+  "in2",
+  "in3"
+ ],
+ "log_must": [
+  "^\\[remake ui\\] set registered: ",
+  "^\\[remake title\\] the pillars' sways from the title script: read",
+  "^\\[remake title\\] the stage's characters from the title script: [0-9]+ \\(an entrance of [0-9]+ frames, [1-9][0-9]* hops, a title clip read\\)",
+  "^\\[remake title\\] on the stage: 12 of [0-9]+ characters"
+ ],
+ "log_must_not": [
+  "texture_replacement: (failed to load|could not|expected \\d+x\\d+|virtual read callback threw)",
+  "OSPanic",
+  "\\[input\\] FAIL",
+  "\\[remake3d\\] missing: character/"
+ ],
+ "timeout": 600,
+ "clip": {
+  "from": "@START",
+  "to": "@END",
+  "step": 1,
+  "width": 1280,
+  "window": "1280x720",
+  "max_mb": 30,
+  "feature": "Remake title",
+  "shows": "the characters coming in, the pillars swaying"
+ },
+ "black_ok": [
+  "START",
+  "in1"
+ ],
+ "backend": "offscreen"
+}

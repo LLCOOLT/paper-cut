@@ -162,18 +162,18 @@
     "hue_check": {
      "first": [
       {
-       "what": "Mario's cap purple (the host's)",
+       "what": "Mario's cap purple (the host's), anywhere left of the partners (each guest's camera follows its own character: guest 3's stood a step further on in rel071_us_r1, Mario outside a cap-sized box)",
        "box": [
-        0.181,
-        0.544,
-        0.303,
-        0.683
+        0.1,
+        0.53,
+        0.47,
+        0.75
        ],
        "hue": [
         262,
         300
        ],
-       "min": 0.0365
+       "min": 0.012
       },
       {
        "what": "Goombella's hair blue (guest 1's)",
@@ -265,18 +265,18 @@
     "hue_check": {
      "first": [
       {
-       "what": "Mario's cap purple (the host's)",
+       "what": "Mario's cap purple (the host's), anywhere left of the partners (each guest's camera follows its own character: guest 3's stood a step further on in rel071_us_r1, Mario outside a cap-sized box)",
        "box": [
-        0.114,
-        0.578,
-        0.242,
-        0.723
+        0.1,
+        0.53,
+        0.47,
+        0.75
        ],
        "hue": [
         262,
         300
        ],
-       "min": 0.0381
+       "min": 0.012
       },
       {
        "what": "Goombella's hair blue (guest 1's)",
@@ -368,18 +368,18 @@
     "hue_check": {
      "first": [
       {
-       "what": "Mario's cap purple (the host's)",
+       "what": "Mario's cap purple (the host's), anywhere left of the partners (each guest's camera follows its own character: guest 3's stood a step further on in rel071_us_r1, Mario outside a cap-sized box)",
        "box": [
-        0.197,
-        0.578,
-        0.324,
-        0.723
+        0.1,
+        0.53,
+        0.47,
+        0.75
        ],
        "hue": [
         262,
         300
        ],
-       "min": 0.0383
+       "min": 0.012
       },
       {
        "what": "Goombella's hair blue (guest 1's)",

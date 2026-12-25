@@ -1,0 +1,60 @@
+{
+ "desc": "The relay's health: a phone guest's app goes to the background as iOS suspends it (TTYD_SYNC_BACKGROUND_AT ...:close), its relay connection closed as going away (1001), and it's back 3 s on with its ticket: one session on /health (no away end, a reconnect, one end each when the games quit: TTYD_EXIT_FRAMES)",
+ "groups": [
+  "online",
+  "relayhealth"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "alone": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_EXIT_FRAMES": 4000
+ },
+ "online": {
+  "link": "local",
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 3900"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_EXIT_FRAMES": 4000
+    }
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait 3400"
+    ],
+    "env": {
+     "TTYD_EXIT_FRAMES": 3500,
+     "TTYD_SYNC_BACKGROUND_AT": "1200:3000:close"
+    },
+    "log_must": [
+     "net: the app goes to the background: its connections closed, its place kept",
+     "online: relay: [0-9]+ messages sent; closed \\(going away\\)",
+     "net: session resumed with player 1"
+    ]
+   }
+  ],
+  "check": {
+   "linked": false,
+   "progress": false,
+   "names": false,
+   "drift": false,
+   "relay_health": {
+    "join.guest": 1,
+    "resume.ok": ">=1",
+    "end.away": 0,
+    "end.dropped": "<=2",
+    "close.c1001": ">=1"
+   }
+  }
+ },
+ "timeout": 400
+}

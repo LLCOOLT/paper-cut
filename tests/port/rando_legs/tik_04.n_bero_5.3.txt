@@ -1,0 +1,5 @@
+# from the story chain's 04_plane (tools/port/rando_legs.py)
+#at 408 175 -33
+walk_to 300 -74 300
+walk_to 490 -120 300
+walk_to n_bero_5 600

@@ -1,0 +1,63 @@
+{
+ "desc": "Practice > Items on the settings page (Tools > Edit the file), Remove pressed on the page itself (Discord suggestion, 0.7.1): Badges picked, HP Plus (worn, TTYD_BADGES) shown with (worn) and its BP, its Remove takes it off and away (BP back); Key items picked, Super Boots (given) asks Sure? first, the second press removes them; Stats shows Crystal Stars set to 4. Stills of the badge list, the Sure? ask, the key list after and Stats",
+ "groups": [
+  "practice",
+  "release"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_STORY": 405,
+  "TTYD_MAP": "gor_01",
+  "TTYD_PARTY": "1",
+  "TTYD_EXIT_FRAMES": 3000,
+  "TTYD_BADGES": "0x116",
+  "TTYD_SETTINGS_OPEN": "1",
+  "TTYD_SETTINGS_TAB": "Tools/Edit the file",
+  "TTYD_SETTINGS_FOCUS": "Items"
+ },
+ "input": [
+  "wait 400",
+  "practice give 0x7",
+  "practice stat stars 4",
+  "ui_click items_kind_1",
+  "wait 30",
+  "shot badges",
+  "ui_click rm_0x116",
+  "wait 30",
+  "shot badge_removed",
+  "ui_click items_kind_2",
+  "wait 30",
+  "ui_click rm_0x7",
+  "wait 30",
+  "shot key_sure",
+  "ui_click rm_0x7",
+  "wait 30",
+  "shot key_removed",
+  "end"
+ ],
+ "expect_shots": [
+  "badges",
+  "badge_removed",
+  "key_sure",
+  "key_removed"
+ ],
+ "log_must": [
+  "^\\[ui\\] click items_kind_1",
+  "^\\[ui\\] click rm_0x116",
+  "^\\[practice\\] badge 0x116 removed \\(worn 1\\): BP (\\d+) of \\1, ",
+  "^\\[ui\\] click items_kind_2",
+  "^\\[ui\\] click rm_0x7[^\\n]*\\n(?:[^\\n]*\\n)*?\\[ui\\] click rm_0x7[^\\n]*\\n(?:[^\\n]*\\n)*?\\[practice\\] key item 0x7 removed: ",
+  "^\\[practice\\] crystal stars 4: star powers 0x1F, max SP 500, ",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 240,
+ "ui_shots": true
+}

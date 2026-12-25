@@ -1,0 +1,64 @@
+{
+ "groups": [
+  "remake_cam"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "settings": {
+  "skip_any_scene": 1,
+  "background_input": 1
+ },
+ "timeout": 400,
+ "desc": "Remake cameras: the Pianta Parlor's rolling course (yuu_02), the only room whose curves (TurnR, TurnL, the course's two ends) have the fixed-direction byte: read as such (the frame log's curve list) and filmed as a road running along world +X there. The middle of the course is the overlapping course curves (the later of equal floors wins, as the remake's search). Stills of the start and four rolls",
+ "env": {
+  "TTYD_MAP": "yuu_02",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 3000,
+  "TTYD_WINDOW_SIZE": "1280x720",
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_MODELS": "1",
+  "TTYD_REMAKE_MAPS": "1",
+  "TTYD_CAM_FRAMELOG": "1"
+ },
+ "input": [
+  "wait 600",
+  "shot start",
+  "stick 127 0 240",
+  "where",
+  "shot roll1",
+  "stick 127 0 180",
+  "where",
+  "shot roll2",
+  "stick 127 0 180",
+  "where",
+  "shot roll3",
+  "stick -127 0 180",
+  "where",
+  "shot roll4",
+  "end"
+ ],
+ "expect_shots": [
+  "start",
+  "roll1",
+  "roll2",
+  "roll3",
+  "roll4"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[remake-cam\\] yuu_02 \\(yuu_02\\): \\d+ curves",
+  "^\\[rcamcurve\\] \\d+ #h2e2bbdf82ea0c541 on \\d flagsA \\d\\d1\\d .* sides 1 ",
+  "^\\[remake-cam\\] yuu_02: on curve #h"
+ ],
+ "log_must_not": [
+  "OSPanic"
+ ],
+ "repeat_ok": [
+  "^\\[rcamframe\\] ",
+  "^\\[rcampose\\] "
+ ]
+}

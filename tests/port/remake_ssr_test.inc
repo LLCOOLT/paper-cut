@@ -62,7 +62,7 @@ static void test_ssr() {
   near("SSR Z_fade", zf, 0.863, 0.001);
   const float w = 0.630f * zf;
   near("SSR w", w, 0.544, 0.001);
-  // PreDFG (0.0028, 0.697) at F0 0.329: E 0.231, M 1.143, E M 0.265
+  // #hca862fc9f44791e5 (0.0028, 0.697) at F0 0.329: E 0.231, M 1.143, E M 0.265
   const float F0 = 84.0f / 255.0f, A = 0.0028f, B = 0.697f;
   const float E = A + F0 * (B - A), M = 1.0f + F0 * (1.0f / B - 1.0f);
   near("SSR E", E, 0.231, 0.001);

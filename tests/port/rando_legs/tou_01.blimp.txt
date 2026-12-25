@@ -1,0 +1,17 @@
+# Glitzville: the blimp man back to Rogueport (segment 49c), and off the pier by its pipe
+# (a leg of the real playthrough, port/include/port/rando_walk.h: from anywhere in the room, by hand as the story chain does it)
+walk_to npc 飛空船 1200
+press a                          # back to Rogueport? yes
+press_until_map a gor_04 9000
+press_until_control a 6000
+walk_to 495 -352 300             # east along the pier
+wait 10
+stick 127 0 8 a                  # a jump east onto the pipe
+wait 30
+walk_to 530 -352 60
+wait 10
+hold down 30                     # down: out of dokan_1
+wait 30
+press_until_control a 3000
+walk_to 470 175 300              # off it south, round the barrier
+walk_to 300 180 600

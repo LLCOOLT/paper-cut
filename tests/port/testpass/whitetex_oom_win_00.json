@@ -36,6 +36,11 @@
  "log_must": [
   "Out of video memory: texture caches let go"
  ],
+ "repeat_ok": [
+  "Out of video memory: texture caches let go",
+  "Out of video memory \\(\\d+\\): AURORA_FAKE_TEXTURE_OOM",
+  "texture_replacement: out of video memory: \\d+ loaded pictures let go"
+ ],
  "timeout": 300,
  "new": true,
  "hue_check": {

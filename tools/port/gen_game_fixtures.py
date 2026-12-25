@@ -12,6 +12,7 @@ KIND:
   remake       a folder with the remake's folder names (sound, ui, character/pera, map/field), empty
   remake_part  a folder with ui only (part of the remake's files)
   unknown      a text file: not one of the games
+  rvz_broken   an RVZ file's magic and nothing readable after it: a damaged or half-copied disc image
 
 Made at test time (testpass.py's user_gen), never committed as data.
 """
@@ -52,6 +53,9 @@ def main():
         names = ("sound", "ui", "character/pera", "map/field") if kind == "remake" else ("ui",)
         for name in names:
             os.makedirs(os.path.join(dest, name), exist_ok=True)
+    elif kind == "rvz_broken":
+        with open(dest, "wb") as f:
+            f.write(b"RVZ\x01" + bytes(0x4000))
     elif kind == "unknown":
         with open(dest, "w") as f:
             f.write("Not a game: a test file for Add a game.\n" * 64)

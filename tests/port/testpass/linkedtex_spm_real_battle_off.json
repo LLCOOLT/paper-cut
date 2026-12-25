@@ -1,0 +1,54 @@
+{
+ "groups": [
+  "linked_tex",
+  "linked_tex_real"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_MAP": "tik_01",
+  "TTYD_STORY": 405,
+  "TTYD_PARTY": "1,2,3,4,5,6,7",
+  "TTYD_LABS": "spm_link,spm_pixl_partners,-spm_pixl_party",
+  "TTYD_SPM_SOURCE": "{spmdisc}",
+  "TTYD_EXIT_FRAMES": 3000,
+  "TTYD_LINKEDTEX_DUMP": "{out}/dump",
+  "TTYD_PARTY_RANK": 2
+ },
+ "input": "tests/port/input/pm64_battle.txt",
+ "expect_shots": [
+  "start",
+  "moves",
+  "hit"
+ ],
+ "user_gen": [
+  {
+   "script": "tools/port/copy_test_pack.py",
+   "dest": "textures/spm/razius",
+   "args": [
+    "{testmods}/spm_razius/files/Super Paper Mario (4x-PNG)/R8PE01"
+   ]
+  }
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "(?i)out of memory",
+  "not a picture read here",
+  "^\\[linkedtex\\] spm: ",
+  "^\\[linkedtex\\] replaced: (pm64 [1-9]|.*spm [1-9])"
+ ],
+ "timeout": 300,
+ "settings": {
+  "spm_pixl_partner": 1,
+  "pm64_partners": 0,
+  "linked_tex": 0
+ },
+ "desc": "linkedtex_spm_real_battle with Linked game packs off (linked_tex 0): the game's own pictures, the before stills for linkedtex_spm_real_battle's, and the pack read not at all; $TTYD_LINKEDTEX_DUMP names every linked texture made, to count how many the pack names",
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[spm\\] Pixl Tippi: in battle in partner 1's place"
+ ]
+}

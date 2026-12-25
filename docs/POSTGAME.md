@@ -47,6 +47,8 @@ Settings tab), on the same rules.
   escapes and the like), never into rooms the story has closed, never while
   someone follows him, and only as Mario. A place with no room to go to is a
   dark dot.
+- A trip past a story scene that the walk would have met (Peach's mail after a
+  chapter, for one) stops in that room, plays the scene, then goes on.
 - A trip waits for any scene or battle to end; if the story changed meanwhile
   so that it no longer fits, it is dropped.
 - Not in replays. Online, only while every player playing has it on.
@@ -186,12 +188,22 @@ is started; the ones that change play are locked by Console-accurate and don't
 run online or in a replay. What a file has done is kept in the save itself.
 
 - **Whacka in the Pit.** Once Bonetail has fallen, Whacka waits on the 100th
-  floor for a fight: his own disc model with Paper Cut's own moves (a butting
+  floor for a fight (talking to him gives a hint; hit him with a jump, the hammer,
+  a shell or a bomb and he says his line, then the fight starts): his own disc model with Paper Cut's own moves (a butting
   rush, a floor-shaking quake every third turn, and a snack of his own bumps
   when he's hurt). Each win drops a Whacka Bump; after the first, the Whacka
   on Keelhaul Key never runs out of bumps.
+  The first win also earns a golden one: with your remake linked, a keepsake
+  in the Important Things (its picture, name and words read from your copy);
+  either way, a golden trophy on the table in Mario's house. A file that
+  beat him before gets both. It is kept as the win itself, never as an item in
+  the save, so unlinking the remake or an older version has nothing to misread.
 - **Pit Mover.** At the Pit's entrance, once the Pit has been cleared:
-  straight down to the 50th floor's rest room.
+  straight down to the 50th floor's rest room. The Mover stands there himself
+  too: talk to him and say Yes, free of charge.
+- **Champion's pass** (Extras > After the story; on with the Explorer pack,
+  otherwise turn it on there). After chapter 3, the Glitz Pit's guards let the
+  champion into every room but the ring.
 - **Exhibition matches.** Any Glitz Pit team ranked below Mario (all of them
   once he's champion), with no match conditions, Wings of Night and the
   Destructors included. Back where you started after it, won or lost.
@@ -200,7 +212,11 @@ run online or in a replay. What a file has done is kept in the save itself.
   with the Enemy maker's tools) in the Glitz Pit, and Nighttail (Gloomtail's
   model in night's colours, with Bonetail's sleepy breath) in the Palace.
 - **Gold Medal.** Every Tattle, badge and recipe: a plaque in the trophy
-  room and a gold look for Mario and Luigi in the Wardrobe's looks.
+  room and Gold, the remake's reward for a complete Journal: the Wardrobe's
+  Gold row (Locked until then, with the condition named) puts whoever you
+  play in metallic gold paper, repainted from his own textures on your disc,
+  in the field, in battle, in his paper forms and on the remake's model.
+  "Gold unlocked" is said once when the file earns it.
 - **Gallery.** On the Start menu (Modes, Story, Gallery): the disc's enemy
   and boss models turning round, chapter by chapter, named in the game's own
   text. A chapter opens once its story is done and half the Star Pieces of its

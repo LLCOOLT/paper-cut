@@ -1,0 +1,77 @@
+{
+ "desc": "Sweet Treat in a shared battle, two players together: the host plays its minigame, and the guest's game shows that same minigame from the host's presses, to the same outcome (before: the guest saw a Mario who did nothing, with an outcome of its own)",
+ "groups": [
+  "online",
+  "online_battle",
+  "online_specials"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_MAP": "hei_03",
+  "TTYD_STORY": 11,
+  "TTYD_PARTY": "1",
+  "TTYD_SYNC_BATTLE_LOG": 1,
+  "TTYD_GOD": 1,
+  "TTYD_SP": 800,
+  "TTYD_VERSUS_CPU_SAC": "0",
+  "TTYD_FOE_HP": 60,
+  "TTYD_EXIT_FRAMES": 16000
+ },
+ "online": {
+  "players": [
+   {
+    "role": "host",
+    "env": {
+     "TTYD_SYNC_PICK": 1
+    },
+    "input": [
+     "wait_peer coop1 6000",
+     "wait_peer field 4000",
+     "wait 200",
+     "give 148",
+     "battle 4",
+     "wait_seq 4 3000",
+     "wait 6000"
+    ],
+    "log_must": [
+     "minigame begins: played here",
+     "\\[sac\\] Sweet Treat: hearts",
+     "the minigame's outcome sent"
+    ],
+    "log_must_not": [
+     "\\*\\*\\* crash",
+     "OSPanic"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait_peer battle 8000",
+     "wait_seq 4 3000",
+     "wait 6500"
+    ],
+    "log_must": [
+     "player 1's minigame shown here",
+     "\\[sac\\] Sweet Treat: hearts",
+     "the minigame's outcome is player 1's: .*the same here"
+    ],
+    "log_must_not": [
+     "\\*\\*\\* crash",
+     "OSPanic",
+     "the minigame's outcome is player 1's: .*(another|not followed)",
+     "outcome never came"
+    ]
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false
+  }
+ },
+ "timeout": 900
+}

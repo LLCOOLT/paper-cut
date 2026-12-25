@@ -1,5 +1,5 @@
 """Graduated features with no switch of their own (settings_layout.cpp kAppear / kOwnRow), for the row generators
-(gen_labs_grad_c, gen_labs_b, gen_labs_off; gen_remake_feat follows their rows).
+(gen_labs_grad_c, gen_labs_off; gen_remake_feat follows their rows).
 
 A player can't turn one of these off by a switch, so its rows press none: the play looks at its row (row, the Start
 menu's path; None: it just appears) and plays. Its OFF row is either not applicable (off None: the generators drop

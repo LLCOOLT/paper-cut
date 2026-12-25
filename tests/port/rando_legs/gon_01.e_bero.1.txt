@@ -1,0 +1,16 @@
+# from the story chain's 12_castle_letter (tools/port/rando_legs.py)
+#at -327 222 1
+walk_to -240 0 300
+wait 20
+press y
+wait 60
+hold left 30
+wait 30
+hold left 30
+wait 30
+hold left 30
+wait 30
+hold left 30
+wait 30
+wait 90
+walk_to e_bero_2 900

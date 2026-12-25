@@ -1,0 +1,71 @@
+{
+ "desc": "Console-accurate mode keeps the game's own text for its Attack FX badges",
+ "groups": [
+  "pm64_attackfx",
+  "attackfx_text"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_BADGES": "0x13B,0x13C,0x13D,0x13E,0x13F",
+  "TTYD_EXIT_FRAMES": 20000
+ },
+ "settings": {
+  "background_input": 1,
+  "console_accurate": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "wait 30",
+  "press_until_menu start 600",
+  "wait 50",
+  "press_until_tab right badges 600",
+  "wait 30",
+  "press a",
+  "wait 40",
+  "press a",
+  "wait 40",
+  "shot console_P",
+  "press down",
+  "wait 30",
+  "shot console_Y",
+  "press down",
+  "wait 30",
+  "shot console_G",
+  "press down",
+  "wait 30",
+  "shot console_B",
+  "press down",
+  "wait 30",
+  "shot console_R",
+  "press down",
+  "wait 30",
+  "press_until_control b 900",
+  "wait 30",
+  "end"
+ ],
+ "expect_shots": [
+  "console_P",
+  "console_Y",
+  "console_G",
+  "console_B",
+  "console_R"
+ ],
+ "log_must": [
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\[input\\] FAIL",
+  "\\[flows\\] FAIL",
+  "^\\[attackfx\\] text "
+ ],
+ "timeout": 900
+}

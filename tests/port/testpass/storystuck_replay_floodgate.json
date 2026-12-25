@@ -1,0 +1,84 @@
+{
+ "desc": "Chapter 5 played again with the file's own Mario, who has Boat Mode already: the floodgate first, the black chest after it. The chest's step doesn't take the story back, and the gate stays open",
+ "groups": [
+  "rows071",
+  "storystuck"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1,2,3,4,5,6",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_ACHIEVEMENT_FILE": "1",
+  "TTYD_CHAPTER_TEST": "5",
+  "TTYD_EXIT_FRAMES": 60000,
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_AUTO_BATTLE_TURNS": "200",
+  "TTYD_GOD": "1",
+  "TTYD_GOD_POWER": "10",
+  "TTYD_ITEMS": "5,72",
+  "TTYD_LABS": "all,-pm64_integration,-badge_stall,-cards_stage,-paper_tower2,-progress_hub,-chapters2"
+ },
+ "settings": {
+  "background_input": 1,
+  "achievements": 1,
+  "skip_scenes": 1,
+  "skip_any_scene": 1,
+  "battle_speed": 2
+ },
+ "input": [
+  "wait 700",
+  "press_until_control a 9000",
+  "practice warp dou_03",
+  "press_until_control a 3000",
+  "wait 30",
+  "goto 200 50 40",
+  "wait 30",
+  "stick 0 127 6",
+  "wait 10",
+  "press a",
+  "wait 60",
+  "shot winch",
+  "press_until_control a 3000",
+  "where",
+  "practice warp dou_07",
+  "press_until_control a 3000",
+  "wait 30",
+  "goto -33 0 92",
+  "wait 30",
+  "stick 0 127 10",
+  "wait 10",
+  "press a",
+  "press_until_control a 9000",
+  "fight 3000",
+  "press_until_control a 6000",
+  "practice warp dou_03",
+  "press_until_control a 3000",
+  "wait 60",
+  "where",
+  "shot gate",
+  "end"
+ ],
+ "log_must": [
+  "\\[chapters\\] chapter 5 again from",
+  "chapter played again: story 248 kept \\(not 246",
+  "where: map 'dou_03'[^\\n]*story 248\\b",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "Assertion",
+  "\\[flows\\] FAIL",
+  "\\[input\\] FAIL",
+  "\\[mapchange\\] no map"
+ ],
+ "timeout": 900,
+ "expect_shots": [
+  "winch",
+  "gate"
+ ]
+}

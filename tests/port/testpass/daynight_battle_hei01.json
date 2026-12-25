@@ -1,0 +1,50 @@
+{
+ "desc": "Day and night stays out of battles: Petal Meadows east at night (story 70), then its battle 0 (the stage, its HUD and menus the game's own), the field's night again after",
+ "groups": [
+  "daynight"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_MAP": "hei_01",
+  "TTYD_STORY": 70,
+  "TTYD_EXIT_FRAMES": 4000,
+  "TTYD_DAYNIGHT_HOUR": "23"
+ },
+ "settings": {
+  "daynight": 1,
+  "widescreen": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "background_input": 1
+ },
+ "input": [
+  "until map ready 1800",
+  "wait 60",
+  "shot field",
+  "battle 0",
+  "until battle menu mario 1800",
+  "wait 20",
+  "shot battle",
+  "end"
+ ],
+ "expect_shots": [
+  "field",
+  "battle"
+ ],
+ "log_must": [
+  "^\\[daynight\\] 23:00 in hei_01: outdoors, the time of day$",
+  "^\\[daynight\\] 23:00 in hei_01: the game's own$",
+  "^\\[daynight\\] pass drawn \\(depth yes\\)$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "(?i)validation error",
+  "(?i)device lost",
+  "\\*\\*\\* crash"
+ ],
+ "timeout": 300
+}

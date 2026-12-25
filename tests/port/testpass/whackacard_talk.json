@@ -1,0 +1,54 @@
+{
+ "desc": "0.7.1 whackacard: Keelhaul Key's Whacka (muj_00 from its east way, story 405) takes the card talk once Mario stands beside him (his own talk is on only near him). The A press itself isn't asserted: the script's press didn't open his talk",
+ "groups": [
+  "rows071",
+  "cards3"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "0",
+  "TTYD_ACHIEVEMENT_FILE": "1",
+  "TTYD_MODERUN": "1",
+  "TTYD_MODERUN_TATTLES": "all",
+  "TTYD_LABS": "all,-pm64_integration",
+  "TTYD_CARDS_AUTO": "1",
+  "TTYD_CARDS3_FORCE_WIN": "1",
+  "TTYD_RESULTS_PICK": "leave",
+  "TTYD_EXIT_FRAMES": 4000,
+  "TTYD_MAP": "muj_00,e_bero"
+ },
+ "settings": {
+  "background_input": 1,
+  "achievements": 1,
+  "skip_scenes": 1,
+  "skip_any_scene": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "walk_to 600 -1200 1800",
+  "wait 30",
+  "walk_to 590 -1226 300",
+  "wait 150",
+  "shot near",
+  "end"
+ ],
+ "expect_shots": [
+  "near"
+ ],
+ "log_must": [
+  "\\[cards3\\] Whacka's talk offers cards in muj_00",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\[cards3\\] test: .* not offered here",
+  "Assertion",
+  "OSPanic"
+ ],
+ "timeout": 300
+}

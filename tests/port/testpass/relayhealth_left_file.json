@@ -1,0 +1,67 @@
+{
+ "desc": "The relay's health: each their own game (no co-op pick) with files of another kind (the guest's an open-world randomizer seed): the host says why and waits a moment before removing it, the guest leaves by itself saying why (in game, and to the relay: 'note guest_left' + 'note left_file'), so /health counts the leave by its reason; the guest's notice of why comes up after it has left (before, it was dropped with the room's)",
+ "groups": [
+  "online",
+  "relayhealth"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "alone": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_EXIT_FRAMES": 2400
+ },
+ "online": {
+  "link": "local",
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 2300"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": -1,
+     "TTYD_EXIT_FRAMES": 2400,
+     "TTYD_LABS": "all,online_own"
+    },
+    "log_must": [
+     "net: refused: The other player's file is a randomizer, Archipelago or hardcore file and yours isn't"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait 2300"
+    ],
+    "env": {
+     "TTYD_OPEN_SEED": "TRIAGE1",
+     "TTYD_SYNC_AT": 400,
+     "TTYD_LABS": "all,online_own"
+    },
+    "log_must": [
+     "net: refused: Your file is a randomizer, Archipelago or hardcore file and the other player's isn't",
+     "net: leaving the room by itself \\(file\\): told the relay's health",
+     "net: off \\(this player left\\)",
+     "\\[coop\\] Your file is a randomizer, Archipelago or hardcore file"
+    ],
+    "log_must_not": [
+     "\\[coop\\] notice dropped \\(this game left the room\\): Your file is"
+    ]
+   }
+  ],
+  "check": {
+   "linked": false,
+   "progress": false,
+   "names": false,
+   "drift": false,
+   "relay_health": {
+    "play.guest_left": 1,
+    "left.file": 1,
+    "guard.drop": 0
+   }
+  }
+ },
+ "timeout": 400
+}

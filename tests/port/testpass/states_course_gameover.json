@@ -1,0 +1,46 @@
+{
+ "desc": "A Game Over in a time trial ($TTYD_COURSE_TEST_OVER): the trial ends and the game is as it was before it, said over the picture; its own states no longer load, and a state of the file is made and loaded again. In the trial itself no state is made",
+ "groups": [
+  "saves"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "timeout": 300,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_COURSE_TEST": "rogueport_rush",
+  "TTYD_COURSE_TEST_OVER": 240,
+  "TTYD_EXIT_FRAMES": 9000
+ },
+ "input": [
+  "dev until control 1800",
+  "wait 120",
+  "state save 1",
+  "wait 1500",
+  "dev until control 1800",
+  "shot back",
+  "where",
+  "state save 1",
+  "wait 90",
+  "state load 1",
+  "wait 90",
+  "where",
+  "end"
+ ],
+ "expect_shots": [
+  "back"
+ ],
+ "log_must": [
+  "\\[savestate\\] Not during a time trial\\.",
+  "(?s)\\[course\\] .*test: a Game Over.*\\[course\\] .*a Game Over: back to before the trial.*\\[course\\] .*left: the game as it was\\b",
+  "(?s)left: the game as it was\\b.*where: map 'gor_01'.*state 1 made in: file \\d+, holder 0.*Saved state 1.*Loaded state 1\\b.*where: map 'gor_01'"
+ ],
+ "log_must_not": [
+  "still holds after its end"
+ ]
+}

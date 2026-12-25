@@ -1,0 +1,43 @@
+{
+ "desc": "Remix at Master Quest: the story's end (row 475 'After the Battle', las_29, the story 401 -> 402 as the story sweep starts it) gives the Playbill's Master Quest end goal and the badge draft's top rank. The chapter watch ran on every tenth frame and the map changes two frames after the last rise, so it was mostly missed",
+ "groups": [
+  "remix2",
+  "remix2_play"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_EVENT": "475",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_AUTO_TEXT": "2",
+  "TTYD_GOD": "1",
+  "TTYD_LABS": "remix_v2",
+  "TTYD_EXIT_FRAMES": 12000
+ },
+ "settings": {
+  "background_input": 1,
+  "remix2_fights": 2,
+  "remix2_traits": 1,
+  "remix2_bosses": 2,
+  "remix_badge_draft": 1
+ },
+ "input": [
+  "wait_map gor_11 20000",
+  "wait 400",
+  "shot 01_after",
+  "end"
+ ],
+ "expect_shots": [
+  "01_after"
+ ],
+ "log_must": [
+  "\\[playbill\\] \\+\\d+ tickets \\(remix, goal mq_end\\)",
+  "\\[playbill\\] \\+\\d+ tickets \\(badges, goal draft\\)"
+ ],
+ "log_must_not": [
+  "Assertion"
+ ],
+ "timeout": 900
+}

@@ -1,5 +1,5 @@
 {
- "desc": "the host hand-off with three players: the host passes the relay room to player 3 (a peer's place); player 3's game hosts with the host's session, player 2 sees its host come back (the same session: 'The room is moving to ...' while it waits, no 'welcome back', no room's end) and keeps seat 2, player 3, the host now, takes Mario's seat and the old host takes player 3's old place and its seat 3; the same progress at the end",
+ "desc": "the host hand-off with three players: the host passes the relay room to player 3 (a peer's place); player 3's game hosts with the host's session, player 2 sees its host come back (the same session: 'The room is moving to ...' while it waits, no 'welcome back', no room's end) and keeps seat 2, player 3, the host now, takes Mario's seat and the old host takes player 3's old place and its seat 3; the same progress at the end. The host waits for its guests to be in before it passes the room, however late they start",
  "groups": [
   "online"
  ],
@@ -8,7 +8,8 @@
  ],
  "backend": "headless",
  "env": {
-  "TTYD_MAP": "gor_01"
+  "TTYD_MAP": "gor_01",
+  "TTYD_SET_lab_handoff": "1"
  },
  "online": {
   "link": "relay",
@@ -18,6 +19,7 @@
     "input": [
      "wait 60",
      "give 148",
+     "wait_peer here2 60000",
      "coins 150",
      "wait 1800",
      "online handoff 3",
@@ -27,7 +29,7 @@
     ],
     "env": {
      "TTYD_SYNC_PICK": 1,
-     "TTYD_EXIT_FRAMES": 7000
+     "TTYD_EXIT_FRAMES": 16000
     },
     "log_must": [
      "handoff: the save and the room offered to player 3",
@@ -41,10 +43,11 @@
    {
     "role": "guest",
     "input": [
-     "wait 6800"
+     "wait_peer here2 60000",
+     "wait 9800"
     ],
     "env": {
-     "TTYD_EXIT_FRAMES": 7000
+     "TTYD_EXIT_FRAMES": 16000
     },
     "log_must": [
      "handoff: idle -> moving",
@@ -60,10 +63,11 @@
    {
     "role": "guest2",
     "input": [
-     "wait 6800"
+     "wait_peer here2 60000",
+     "wait 9800"
     ],
     "env": {
-     "TTYD_EXIT_FRAMES": 7000
+     "TTYD_EXIT_FRAMES": 16000
     },
     "log_must": [
      "handoff: the go: this game takes the room",

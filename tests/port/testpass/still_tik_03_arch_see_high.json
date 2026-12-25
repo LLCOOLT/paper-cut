@@ -1,5 +1,5 @@
 {
- "desc": "Still: Rogueport Underground (tik_03) with the remake on at High: the arches in front of the stairs go see-through while Mario stands within the room script's x range and solid again out of it, as the room script plays them (x -10.0 to 5.5, opacity 1 -> 0.5 over 14 frames). In: the stairs show through (near-dark pixels in the arch's box at most 40%; solid 55%); out (x 180): solid as before (at least 70%). $TTYD_REMAKE_TRANSLUCENT=0 keeps them solid",
+ "desc": "Still: Rogueport Underground (tik_03) with the remake on at High: the arches in front of the stairs go see-through while Mario stands within the room script's x range and solid again out of it, as the room script plays them (x -10.0 to 5.5, opacity 1 -> 0.5 over 14 frames). In: the arch's grey covers at most 53% of its box over the stairs' gold band (see-through 38%, solid 68%); out (x 180): at least 50% (solid 63-77%, see-through 27%). Checked both ways: $TTYD_REMAKE_TRANSLUCENT=0 (always solid) fails 'in', $TTYD_REMAKE_TRANSLUCENT=see (always see-through) fails 'out'. The 'in' shot waits on the room's script module read (until remake script) and the screen shown (until map ready), not a count of frames: a first launch's bridge build held the script reader past the old 180 frames at four games at once, the shot catching the cover or the arch before its setup (12-18)",
  "groups": [
   "remake_flicker"
  ],
@@ -27,7 +27,9 @@
  },
  "input": [
   "wait_map tik_03 900",
-  "wait 180",
+  "until remake script 1800",
+  "until map ready 900",
+  "wait 30",
   "shot in",
   "expect control 1500",
   "goto 180 0 0",
@@ -40,12 +42,12 @@
  "hue_check": {
   "in": [
    {
-    "what": "near-dark pixels where the see-through arch stands over the stairs",
+    "what": "the arch's grey (lightness under 0.30) over the stairs' white and gold band: see-through, the band shows (0.38 see-through, 0.68 solid)",
     "box": [
-     0.42,
-     0.55,
-     0.7,
-     0.9
+     0.3,
+     0.66,
+     0.6,
+     0.8
     ],
     "hue": [
      0,
@@ -54,19 +56,19 @@
     "sat": 0.0,
     "light": [
      0.0,
-     0.16
+     0.3
     ],
-    "max": 0.4
+    "max": 0.53
    }
   ],
   "out": [
    {
-    "what": "near-dark pixels of the solid arch, Mario out of its range",
+    "what": "the arch's grey (lightness under 0.30) over the stairs' white and gold band, Mario out of its range: solid, the band hidden (0.63-0.77 solid, 0.27 see-through)",
     "box": [
-     0.15,
-     0.75,
      0.3,
-     0.95
+     0.66,
+     0.55,
+     0.8
     ],
     "hue": [
      0,
@@ -75,16 +77,16 @@
     "sat": 0.0,
     "light": [
      0.0,
-     0.16
+     0.3
     ],
-    "min": 0.7
+    "min": 0.5
    }
   ]
  },
  "log_must": [
   "^\\[input\\] end$",
-  "^\\[remake3d\\] translucent tik_03 #hd510ffa05c860984: Transparency_Disappear while the player's x is in -10\\.00\\.\\.5\\.50",
-  "^\\[remake3d\\] translucent tik_03 #hd510ffa05c860984: Mario at x [-0-9.]+ \\(remake\\), Transparency_Appear at 14\\.0 of 14 frames: opacity 1\\.00"
+  "^\\[remake3d\\] translucent tik_03 #hd510ffa05c860984: #h0b33eb6512ba0a7d while the player's x is in -10\\.00\\.\\.5\\.50",
+  "^\\[remake3d\\] translucent tik_03 #hd510ffa05c860984: Mario at x [-0-9.]+ \\(remake\\), #h2bf8fdb2b4655491 at 14\\.0 of 14 frames: opacity 1\\.00"
  ],
  "log_must_not": [
   "OSPanic"

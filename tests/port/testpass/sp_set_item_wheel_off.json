@@ -13,7 +13,7 @@
   "TTYD_STORY": "24",
   "TTYD_PARTY": "1",
   "TTYD_EXIT_FRAMES": 60000,
-  "TTYD_PAUSE_ROW": "Controls/Mouse and more/Item wheel",
+  "TTYD_PAUSE_ROW": "Controls/Wheels/Item wheel",
   "TTYD_LABS": "all"
  },
  "settings": {
@@ -52,7 +52,7 @@
   "v0_fx"
  ],
  "log_must": [
-  "\\[pause\\] row 'Controls/Mouse and more/Item wheel': the cursor on it"
+  "\\[pause\\] row 'Controls/Wheels/Item wheel': the cursor on it"
  ],
  "log_must_not": [
   "\\[pause\\] set Item wheel: "

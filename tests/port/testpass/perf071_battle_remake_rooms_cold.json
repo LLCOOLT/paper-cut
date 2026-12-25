@@ -1,0 +1,48 @@
+{
+ "desc": "Battle frame time in the remake rooms on a fresh install's empty pipeline cache (GitHub #138, 0.7.0: battles dropping to a few frames a second and freezing a second at a time): Keelhaul Key's jungle, a full audience, auto battle, no Labs, real timing, Preparing graphics waited for as a player's start does. The rooms' normal buffer is asked for before Preparing graphics (the '[warmup] remake rooms' line), so it builds the layout the rooms draw with, and a draw's pipeline is built on a compile thread kept for the draws (Aurora's 'one kept for the draws'), not behind the warmup's: no frame waits Aurora's whole budget ('Blocking pipeline waits over', a second); and Preparing graphics builds them all ('0 left') on more compile threads while it waits (AuroraSetPipelineWarmupBoost): 10500 in 23 s, before 90 s and half left. perf071_battle_remake_rooms_cold_old: the same as 0.7.0 ($TTYD_REMAKE_NORMALAHEAD=0, $AURORA_DRAW_PIPELINE_THREAD=0); compare their [remakeperf] second lines",
+ "groups": [
+  "perf071"
+ ],
+ "versions": [
+  "us"
+ ],
+ "env": {
+  "TTYD_FAST": null,
+  "TTYD_FPS_LOG": 1,
+  "TTYD_WATCHDOG": 240,
+  "TTYD_MAP": "muj_01",
+  "TTYD_STORY": 405,
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_GOD": 1,
+  "TTYD_PROFILE": "{out}/profile.txt",
+  "TTYD_PROFILE_FRAMES": "500-1700",
+  "TTYD_LABS": null,
+  "TTYD_REMAKE_PERF": 1,
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_MODELS": "1",
+  "TTYD_REMAKE_MAPS": "1",
+  "TTYD_WARMUP": "1"
+ },
+ "input": [
+  "wait 240",
+  "where",
+  "audience 200",
+  "battle 0",
+  "wait 1500",
+  "where",
+  "shot end",
+  "end"
+ ],
+ "timeout": 420,
+ "new": true,
+ "log_must": [
+  "^\\[fps\\] present \\d+: ",
+  "^\\[input\\] (frame \\d+: )?end\\b",
+  "Pipeline compile threads: \\d+, and one kept for the draws'",
+  "^\\[warmup\\] Preparing graphics done: \\d+ pipelines built in \\d+ ms .*[,;] 0 left, .*; [1-9]\\d* more compile threads meanwhile\\)$"
+ ],
+ "cold_pipelines": true,
+ "log_must_not": [
+  "Blocking pipeline waits over"
+ ]
+}

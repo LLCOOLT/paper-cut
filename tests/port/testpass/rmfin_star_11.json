@@ -1,0 +1,74 @@
+{
+ "desc": "The Palace of Shadow's star tiles: each star brightens and dims in its own time, the floor as bright as before (ten stills over a loop)",
+ "groups": [
+  "rmfin"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_MAP": "las_11",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 40000,
+  "TTYD_SHOT_FINAL": "1",
+  "TTYD_WINDOW_SIZE": "1280x720",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_MODELS": "1",
+  "TTYD_REMAKE_MAPS": "1"
+ },
+ "settings": {
+  "skip_any_scene": 0,
+  "background_input": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1
+ },
+ "input": [
+  "press_until_control b 3000",
+  "wait 60",
+  "wait 12",
+  "shot s0",
+  "wait 12",
+  "shot s1",
+  "wait 12",
+  "shot s2",
+  "wait 12",
+  "shot s3",
+  "wait 12",
+  "shot s4",
+  "wait 12",
+  "shot s5",
+  "wait 12",
+  "shot s6",
+  "wait 12",
+  "shot s7",
+  "wait 12",
+  "shot s8",
+  "wait 12",
+  "shot s9",
+  "end"
+ ],
+ "expect_shots": [
+  "s0",
+  "s1",
+  "s2",
+  "s3",
+  "s4",
+  "s5",
+  "s6",
+  "s7",
+  "s8",
+  "s9"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[remake3d\\] star tiles las_11: each star in its own time$"
+ ],
+ "log_must_not": [
+  "OSPanic"
+ ],
+ "timeout": 900,
+ "new": true
+}

@@ -114,7 +114,9 @@
   "\\[cards2\\] the duel is over: ",
   "\\[cards3\\] Harbour deckhand beaten \\(1-0\\), first: Bilge Goomba",
   "^\\[input\\] end$",
-  "^\\[s3\\] journal: Tattle Log page Card players$"
+  "^\\[s3\\] journal: Tattle Log page Card players$",
+  "^\\[cards3\\] Card players book: a tap on the left page$",
+  "^\\[cards3\\] Card players book: a tap on the right page$"
  ],
  "log_must_not": [
   "didn't load",

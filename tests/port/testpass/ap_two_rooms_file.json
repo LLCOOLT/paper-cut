@@ -1,0 +1,88 @@
+{
+ "desc": "Archipelago, two rooms in one run and the first one's file in play: tied to the first (TTYD_AP_FILE_ANSWER), and once the second room is joined nothing of it is sent there",
+ "groups": [
+  "archipelago",
+  "ap_file"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "user_gen": [
+  {
+   "script": "tools/port/mp_card.py",
+   "dest": "start.gci",
+   "args": [
+    "tests/port/full_run/checkpoints/{version}/06_petalburg.sav",
+    "--region",
+    "{version}",
+    "--card"
+   ]
+  },
+  {
+   "script": "tools/port/ap_standin_server.py",
+   "args": [
+    "--spawn",
+    "--port",
+    "{aport}",
+    "--slot",
+    "Mario",
+    "--seconds",
+    "420",
+    "--items",
+    "77772162,77772177",
+    "--missing",
+    "78780004,78780001",
+    "--placements",
+    "78780004:77772124:1,78780001:1:2",
+    "--second-room",
+    "another"
+   ],
+   "dest": "ap_server.jsonl"
+  }
+ ],
+ "env": {
+  "TTYD_NO_MODS": "1",
+  "TTYD_AP_SERVER": "ws://127.0.0.1:{aport}",
+  "TTYD_AP_SLOT": "Mario",
+  "TTYD_LOAD_SAVE": "{out}/user/USA/Card A/01-G8ME-mariost_save_file.gci",
+  "TTYD_LOAD_SAVE_SLOT": "0",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_AP_FILE_ANSWER": "yes",
+  "TTYD_AP_THEN": "600 ws://127.0.0.1:{aport}"
+ },
+ "input": [
+  "wait_seq 2 6000",
+  "press_until_control a 3000",
+  "story 402",
+  "flag 6099",
+  "wait 1500",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "archipelago: gave item \\d+ \\(game item 0x[0-9A-F]+\\), 2 of 2",
+  "archipelago: test: ws://[\\s\\S]*archipelago: the file in play is another slot's: nothing given or checked on it",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "archipelago: test: ws://[\\s\\S]*archipelago: (gave item|goal reached)",
+  "archipelago: the server refused",
+  "archipelago: can't connect",
+  "\\[input\\] FAIL"
+ ],
+ "file_must": {
+  "user/ap_server.jsonl": [
+   "\"cmd\": \"LocationChecks\", \"locations\": \\[[^\\]]*\\b78780004\\b",
+   "\"cmd\": \"Connect\".*\"room\": \"another\""
+  ]
+ },
+ "file_must_not": {
+  "user/ap_server.jsonl": [
+   "\"cmd\": \"(LocationChecks|StatusUpdate)\", \"(locations|status)\": (\\[|30).*\"room\": \"another\""
+  ]
+ },
+ "timeout": 300
+}

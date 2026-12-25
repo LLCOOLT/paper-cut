@@ -1,0 +1,75 @@
+{
+ "desc": "Remake look: Mario's turn over (his Jump, then the partner's menu): his colours stay a moment, then he is grey, no darker",
+ "groups": [
+  "rmblook"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_WINDOW_SIZE": "1280x720",
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_REMAKE_MODEL_LOG": "1",
+  "TTYD_REMAKE_UNITLOOK_LOG": "1",
+  "TTYD_MAP": "hei_00"
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "widescreen": 1,
+  "remake_look": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1
+ },
+ "input": [
+  "press_until_control b 1500",
+  "wait 30",
+  "battle 4",
+  "until battle menu mario 3000",
+  "foe_hp 99",
+  "wait 30",
+  "shot before",
+  "press a",
+  "wait 30",
+  "press a",
+  "wait 30",
+  "press a",
+  "until battle menu partner 1500",
+  "shot turn_over",
+  "wait 30",
+  "shot grey",
+  "wait 30 # dwell",
+  "shot grey_late",
+  "wait 10",
+  "end"
+ ],
+ "expect_shots": [
+  "before",
+  "grey"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[unitlook\\] unit \\d+ kind \\d+ \\S+:.* grey.*, \\d+ frames after it last changed"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 600,
+ "clip": {
+  "from": "@turn_over",
+  "to": "@grey_late",
+  "step": 2,
+  "feature": "Turn over",
+  "shows": "Mario keeps his colours, then is grey"
+ }
+}

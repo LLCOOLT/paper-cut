@@ -1,5 +1,5 @@
 {
- "desc": "Gameplay matrix, on: Remake > Keelhaul Key and the Grotto turned on from its row in the Start menu ($TTYD_PAUSE_ROW puts the cursor there), the menu closed; then the Grotto's second barrel (0.6.0: the change has no row of its own; its category's switch, Remake rules > Custom > Maps and places, sets it)",
+ "desc": "Gameplay matrix, on: Remake > Keelhaul Key and the Grotto turned on from its row in the Start menu ($TTYD_PAUSE_ROW puts the cursor there), the menu closed; then the Grotto's second pair of barrels after chapter 5 (0.6.0: the change has no row of its own; its category's switch, Remake rules > Custom > Maps and places, sets it)",
  "groups": [
   "gameplay_matrix",
   "gm_on"
@@ -30,6 +30,8 @@
   "remake_blocks": 0,
   "remake_ambushes": 0,
   "remake_merchants": 0,
+  "remake_great_tree_music": 0,
+  "remake_ledge_drops": 0,
   "coin_cap": 1
  },
  "input": [
@@ -55,8 +57,8 @@
   "back",
   "wait 90",
   "where",
-  "practice warp dou_03",
-  "wait_map dou_03 1200",
+  "practice warp dou_11",
+  "wait_map dou_11 1200",
   "wait 120",
   "wait 60",
   "where",
@@ -70,7 +72,7 @@
   "02_set"
  ],
  "log_must": [
-  "\\[remake\\] dou_03 asks remake_keelhaul: on"
+  "\\[remake\\] dou_11 asks remake_keelhaul: on"
  ],
  "timeout": 600,
  "clip": {
@@ -80,7 +82,7 @@
   "frames": 7200,
   "window": "640x480",
   "feature": "Keelhaul Key and the Grotto (on)",
-  "shows": "Start menu > Settings > Remake > Keelhaul Key and the Grotto turned on -> the Grotto's second barrel"
+  "shows": "Start menu > Settings > Remake > Keelhaul Key and the Grotto turned on -> the Grotto's second pair of barrels after chapter 5"
  },
  "file_must": {
   "user/settings.txt": [

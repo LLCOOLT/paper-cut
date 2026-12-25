@@ -1,0 +1,69 @@
+{
+ "desc": "0.7.1: the Partner wheel's pick of each of Luigi's partners, as Mario (Luigi's partners on, all six joined): each through the controller's partner tap (the wheel's let-go), each out in his host's place (before: ids past 31 refused, nothing swapped)",
+ "groups": [
+  "luigi_partners",
+  "lpwheel"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": 405,
+  "TTYD_PARTY": "1,2,3,4,5,6,7",
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_EXIT_FRAMES": 4000,
+  "TTYD_LUIGI_JOINED": 126
+ },
+ "settings": {
+  "pm64_partners": 0,
+  "luigi_partners": 1
+ },
+ "input": [
+  "wait 120",
+  "press_until_control b 1500",
+  "wait 60",
+  "companion partner 33",
+  "wait 150",
+  "where",
+  "companion partner 34",
+  "wait 150",
+  "where",
+  "companion partner 35",
+  "wait 150",
+  "where",
+  "companion partner 36",
+  "wait 150",
+  "where",
+  "companion partner 37",
+  "wait 150",
+  "where",
+  "companion partner 38",
+  "wait 150",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "^\\[luigi\\] wheel: Blooey in partner 1's place$",
+  "^\\[luigi\\] wheel: Jerry in partner 3's place$",
+  "^\\[luigi\\] wheel: Torque in partner 2's place$",
+  "^\\[luigi\\] wheel: Hayzee in partner 5's place$",
+  "^\\[luigi\\] wheel: Screamy in partner 6's place$",
+  "^\\[luigi\\] wheel: Patty in partner 4's place$",
+  "where: .*partner 1 ",
+  "where: .*partner 3 ",
+  "where: .*partner 2 ",
+  "where: .*partner 5 ",
+  "where: .*partner 6 ",
+  "where: .*partner 4 ",
+  "^\\[input\\] end$"
+ ],
+ "timeout": 300,
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[story\\] STUCK"
+ ]
+}

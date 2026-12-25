@@ -1,0 +1,85 @@
+{
+ "desc": "Merlon ranks the Thousand-Year Door's partners only, each rank its own: Blooey joined and worn in Goombella's place (story 210, before Doopliss is beaten: Normal), 3 Shine Sprites, Merlon's partner list (Goombella's row, her own face), A on her: the Sprites paid, Goombella Super; Blooey still Normal (they share no rank), and back in her place after. Shots: the ceremony (list), after",
+ "groups": [
+  "luigi_partners",
+  "lprank"
+ ],
+ "env": {
+  "TTYD_MAP": "gor_02",
+  "TTYD_STORY": 210,
+  "TTYD_PARTY": "1,2",
+  "TTYD_EXIT_FRAMES": 8000,
+  "TTYD_LUIGI_JOINED": 2,
+  "TTYD_LUIGI_WORN": "1",
+  "TTYD_PM64_LOG": 1,
+  "TTYD_AUTO_TEXT": 1
+ },
+ "settings": {
+  "pm64_partners": 0,
+  "luigi_partners": 1,
+  "skip_scenes": 1,
+  "background_input": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "wait 120",
+  "practice stat shines 3",
+  "goto -362 0 -120",
+  "wait 30",
+  "walk_to A_i01_doa01 stop 300",
+  "wait 20",
+  "press a",
+  "wait 120",
+  "walk_to A_power_up stop 300",
+  "wait 20",
+  "expect control 900",
+  "wait 30",
+  "walk_to -430 -150 150",
+  "walk_to -410 -205 150",
+  "walk_to -400 -204 60",
+  "wait 10",
+  "hold right 12",
+  "wait 20",
+  "press a",
+  "wait 600",
+  "shot list",
+  "press a",
+  "wait 300",
+  "shot confirm",
+  "press a",
+  "wait 2400",
+  "shot ceremony",
+  "wait 300",
+  "shot again",
+  "press b",
+  "wait 300",
+  "shot out",
+  "press_until_control b 900",
+  "wait 60",
+  "practice member 1 show",
+  "practice member 29 show",
+  "shot after",
+  "end"
+ ],
+ "expect_shots": [
+  "list",
+  "after"
+ ],
+ "log_must": [
+  "^\\[member\\] Merlon: Goombella rank 1$",
+  "^\\[input\\] practice member 1 show: joined 1, HP \\d+/\\d+, rank 1",
+  "^\\[input\\] practice member 29 show: joined 1, HP \\d+/\\d+, rank 0",
+  "^\\[luigi\\] ranks: Goombella 1 .*Blooey 0"
+ ],
+ "timeout": 500,
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[story\\] STUCK"
+ ]
+}

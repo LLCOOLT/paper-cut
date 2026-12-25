@@ -1,0 +1,50 @@
+{
+ "desc": "The Legend difficulty (port/include/port/legend_mode.h): Challenges > Rule sets' Legend preset pressed on the full settings page (beside Expert): difficulty 4 with no retry and Expert's attack commands, the page says Now: Legend",
+ "groups": [
+  "legend",
+  "challenges"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "ui_shots": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "70",
+  "TTYD_SETTINGS_OPEN": 1,
+  "TTYD_SETTINGS_SEARCH": "rule sets",
+  "TTYD_SETTINGS_PRESS": "challenge_preset_Legend",
+  "TTYD_EXIT_FRAMES": 900
+ },
+ "settings": {
+  "background_input": 1,
+  "difficulty": 0,
+  "gameover_retry": 1
+ },
+ "input": [
+  "until still 1200",
+  "wait 120",
+  "shot legend_preset",
+  "end"
+ ],
+ "expect_shots": [
+  "legend_preset_ui"
+ ],
+ "log_must": [
+  "^\\[challenges\\] preset Legend applied$",
+  "^\\[input\\] end$"
+ ],
+ "file_must": {
+  "user/settings.txt": [
+   "(?m)^difficulty=4$",
+   "(?m)^challenge_commands=1$"
+  ]
+ },
+ "timeout": 180,
+ "file_must_not": {
+  "user/settings.txt": [
+   "(?m)^gameover_retry=1$"
+  ]
+ }
+}

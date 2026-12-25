@@ -1,0 +1,15 @@
+{
+ "desc": "The save checker's long run, for a release: every order to six actions, an older release gone back to and updated from, a second device, a display faster than the game, and long orders at random (the seed is printed)",
+ "groups": [
+  "savecheck_long",
+  "release"
+ ],
+ "versions": [
+  "us"
+ ],
+ "tool": ["savecheck.py", "--build", "{aurora}", "--depth", "6", "--faults", "--old", "v0.7.0", "--devices", "--fast-display", "--limit", "1500", "--random", "600", "--brief"],
+ "log_must": [
+  "orders of 6 to 24 at random"
+ ],
+ "timeout": 5400
+}

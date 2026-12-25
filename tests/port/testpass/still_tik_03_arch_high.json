@@ -1,5 +1,5 @@
 {
- "desc": "Still: Rogueport Underground (tik_03, the stairs with the arch in front: a forward/base cut-out card, blend trans, apply_sun_shading) with the remake on at High: the pale stone arch takes the deferred light once (dim, as the room is), not lit twice into a near-black teal silhouette over the stairs; $TTYD_REMAKE_FWDCARD=0 TTYD_REMAKE_FWDUNMARK=0 show the old dark arch (69% near-black at 0.16, 30% at 0.12)",
+ "desc": "Still: Rogueport Underground (tik_03, the stairs with the arch in front: a forward/base cut-out card, blend trans, #hea2439f0fe8bcdf7) with the remake on at High: the pale stone arch takes the deferred light once (dim, as the room is), not lit twice into a near-black teal silhouette over the stairs; $TTYD_REMAKE_FWDCARD=0 TTYD_REMAKE_FWDUNMARK=0 show the old dark arch (69% near-black at 0.16, 30% at 0.12)",
  "groups": [
   "remake_flicker"
  ],
@@ -26,7 +26,9 @@
  },
  "input": [
   "wait_map tik_03 900",
-  "wait 180",
+  "until remake script 1800",
+  "until map ready 900",
+  "wait 30",
   "shot arch",
   "wait 30",
   "end"

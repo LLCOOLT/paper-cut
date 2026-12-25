@@ -1,0 +1,51 @@
+{
+ "desc": "The randomizer's more finds: Luigi's partners in a chest (Hooktail's Castle), a block (the sewers) and on a shop's shelf (Petalburg, sold once), each taken the game's way and come into the file",
+ "groups": [
+  "rando",
+  "release"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "21",
+  "TTYD_PARTY": "1",
+  "TTYD_OPEN_SEED": "RANDOPOOL1",
+  "TTYD_OPEN_RULES": "0,0,0,0,272,0",
+  "TTYD_OPEN_PLACE": "1502=1346568709,5531=1346568710,6218=1346568711",
+  "TTYD_FULLRUN_ONLY": "78780193,78780133,78780173",
+  "TTYD_GOD": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_AUTO_BATTLE_RUN": "1",
+  "TTYD_EXIT_FRAMES": 60000
+ },
+ "input": [
+  "wait 120",
+  "press_until_control a 3000",
+  "fullrun 40000",
+  "wait 60",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "\\[open\\] file's rules: .*finds 272, designs 0",
+  "\\[fullrun\\] check \\d+ Hooktail's Castle Entrance: Power Bounce \\(.*expected .*\\(0x205\\).*: PASS",
+  "\\[fullrun\\] check \\d+ Rogueport Sewers Petal Meadows Pipe: Shine Sprite \\(.*expected .*\\(0x206\\).*: PASS",
+  "\\[fullrun\\] check \\d+ Petalburg Westside Shop: Fire Flower \\(.*expected .*\\(0x207\\).*: PASS",
+  "\\[fullrun\\] walk over: 3 checks, 3 pass, 0 fail, 0 given",
+  "\\[shop\\] the seed's item \\d+ bought: GSWF 6218",
+  "^\\[input\\] end",
+  "\\[randopool\\] found item 0x205",
+  "\\[randopool\\] found item 0x206",
+  "\\[randopool\\] found item 0x207"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 600
+}

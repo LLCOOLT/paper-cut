@@ -1,0 +1,92 @@
+{
+ "desc": "Fuse badges under Luigi's challenge: every badge of the list at 1 BP, two fused at 1 BP too (the coins as without the rule); turned off, the fused badge has its real cost",
+ "groups": [
+  "luigichal",
+  "challenges"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_LUIGICHAL_COSTS": "1",
+  "TTYD_EXIT_FRAMES": 12000,
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_BADGE_BUILD": "$:200:10:20",
+  "TTYD_ITEMS": "0xF0,0x100,0xF1,0x116,0x113"
+ },
+ "settings": {
+  "background_input": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1,
+  "challenge_luigi": 1,
+  "badge_builder": 1
+ },
+ "input": [
+  "wait 60",
+  "press_until_menu start 600",
+  "wait 40",
+  "press_until_tab right 3 600",
+  "wait 20",
+  "press a",
+  "wait 30",
+  "press up",
+  "wait 15",
+  "press a",
+  "wait 30",
+  "press down",
+  "wait 10",
+  "press a",
+  "wait 30",
+  "shot page",
+  "dev click prow:list1",
+  "wait 20",
+  "dev click prow:list2",
+  "wait 10",
+  "dev click prow:list2",
+  "wait 20",
+  "shot picked",
+  "dev click prow:Combine",
+  "wait 20",
+  "dev click prow:Combine",
+  "wait 30",
+  "shot made",
+  "press_until_control b 900",
+  "until control 600",
+  "wait 60",
+  "setting challenge_luigi 0",
+  "wait 200 # dwell",
+  "press_until_menu start 600",
+  "wait 40",
+  "press_until_tab right 3 600",
+  "wait 20",
+  "press a",
+  "wait 40",
+  "shot off",
+  "end"
+ ],
+ "timeout": 600,
+ "log_must": [
+  "^\\[luigichal\\] costs: [1-9]\\d+ badges at 1 BP$",
+  "^\\[badgebuild\\] combined .*, 6 BP, paid \\d+ coins",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "\\[flows\\] FAIL",
+  "font: no glyph for"
+ ],
+ "expect_shots": [
+  "page",
+  "picked",
+  "made",
+  "off"
+ ]
+}

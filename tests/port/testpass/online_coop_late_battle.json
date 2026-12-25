@@ -47,7 +47,7 @@
      "TTYD_SYNC_BATTLE_LOG": 1
     },
     "log_must": [
-     "co-op: player 2 is back: seat 2 again",
+     "co-op: player 2 is back: seat 2 again|hold: player 2's link is back after \\d+ ms: the same seat",
      "battle \\d+: player 2 joins it under way at frame \\d+, as a watcher"
     ],
     "log_must_not": [

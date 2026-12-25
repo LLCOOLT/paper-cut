@@ -12,9 +12,10 @@ and page breaks - and fails on a page of more than three lines or a line wider t
 What it reads:
   - every English text in port/assets/lang/*.txt and */*.txt with a message window's stop (<k>, <p>, <o>) and
     every translation of it, in each language (en; de, fr, es, it, nl, pt-br in the US and EU fonts; ja and
-    ja_game in the JP release's font; ru, pl, ko, zh-hans in the bundled font, measured approximately and
-    reported, not failed);
-  - every such string literal in port/src (adjacent literals joined) that no language file has.
+    ja_game in the JP release's font; ru, pl, ko, zh-hans with the bundled fonts' letters as the game sizes them -
+    without fontTools measured approximately and reported, not failed);
+  - every such string literal in port/src, and in what Paper Cut added to rels/ and src/ (adjacent literals joined),
+    that no language file has.
 A text laid out by the code (no line break of its own) is put through gameLayout first, as the game gets it.
 Texts that place their own text (<pos>, <select>, <kanban>, ...: large_text_pc.c's portLargeTextMsgFits) are
 skipped, as the window's own rules apply there.
@@ -41,9 +42,11 @@ import gcdisc  # noqa: E402
 
 ROOT = gen_lang.ROOT
 PAGE_LINES = 3  # a speech window's lines a page (msgdrv.c portMsgLarge at 100 %)
-ROOM = 470.0  # the bubble's text width: 560 less the text's left 62 and the border (msgdrv.c portMsgPageGuard)
+ROOM = 430.0  # the bubble's text width: its edge is about 450 from the text's left at its widest, nearer on the first and
+# last line; the discs' own lines stop at 427 (msgdrv.c PORT_PAGE_ROOM)
 COLS, SPEECH_LINES = 30, 3  # battlex_aurora.c gameLayout's SPEECH_COLS, SPEECH_LINES
 STAR_COLS = 2
+SYSTEM_ROOM = 470.0  # a <system> box's: a plain frame, straight to its corners (msgdrv.c PORT_PAGE_ROOM_SYSTEM)
 ICON_W = 40.0  # an <icon>'s advance (msgdrv.c portMsgIconWidth with no extra)
 # a sample for a format's fill-ins: a name, a number
 FILL = {"s": "Goombella", "d": "99", "i": "99", "u": "99", "x": "ff", "X": "FF", "c": "A"}
@@ -52,6 +55,11 @@ NO_FIT = {"pos", "wpos", "select", "scaleX", "center", "r", "small", "plate", "k
 STOPS = re.compile(r"<(k|p|o)>")
 EXACT = ["en", "de", "fr", "es", "it", "nl", "pt-br", "ja", "ja_game"]
 APPROX = sorted(gen_lang.EXT_LANGS & set(gen_lang.LANGS))
+try:  # (their letters are the bundled fonts', measured with fontTools: ExtLetters; without it, by guess)
+    import fontTools  # noqa: E402,F401
+    EXACT, APPROX = EXACT + APPROX, []
+except ImportError:
+    pass
 
 
 # --- the game's fonts, from the discs ---------------------------------------------------------------------------
@@ -76,6 +84,9 @@ class Font:
             elif magic == b"WID1":
                 first, last = struct.unpack_from(">HH", data, at + 8)
                 self.wids.append((first, last, data[at + 0xC:at + 0xC + 2 * (last - first + 1)]))
+            elif magic == b"GLY1":
+                self.gly = struct.unpack_from(">HHHHIHHHHH", data, at + 8)
+                self.sheet = data[at + 0x20:]
             at += size
 
     def glyph(self, code):
@@ -112,6 +123,76 @@ class Font:
             if first <= g <= last:
                 return w[2 * (g - first) + 1]
         return 0
+
+
+class ExtLetters:
+    """the advances of the letters the game's font lacks (Cyrillic, Polish, Korean, Chinese), as
+    port/settings/font_ext.cpp sizes the bundled fonts' to the US and EU font: its capital height, and no wider on
+    average than its lower case"""
+
+    FILES = ("NotoSans-Medium-pc.ttf", "NotoSansSC-Medium-pc.otf", "NotoSansKR-Medium-pc.otf")
+    TALL = ("\u00c5\u00c9\u0419gjy\u0414\u0444", "\u56fd\u9f8d\u7231", "\ud55c\ubdc1\uae00")
+
+    def __init__(self, font):
+        from fontTools.pens.boundsPen import BoundsPen
+        from fontTools.ttLib import TTFont
+        self.pen = BoundsPen
+        self.faces, self.seen = [], {}
+        for name in self.FILES:
+            f = TTFont(os.path.join(ROOT, "port", "assets", "fonts", name))
+            self.faces.append((f, f.getBestCmap(), f.getGlyphSet(), f["head"].unitsPerEm))
+        first, _last, cell_w, cell_h, _size, _fmt, per_row, rows, sheet_w, _sheet_h = font.gly
+        self.cell = max(cell_w, cell_h)
+        g = font.glyph(ord("H")) - first
+        cx, cy = g % per_row * cell_w, g // per_row % rows * cell_h
+        inked = [y for y in range(2, cell_h)
+                 if any(self.texel(font.sheet, sheet_w, cx + x, cy + y) >= 7.5 for x in range(cell_w))]
+        base = inked[-1] + 1
+        scale = (base - inked[0]) / self.box(0, "H")[3]
+        lower = [chr(c) for c in range(ord("a"), ord("z") + 1)]
+        game = sum(font.width(ord(c)) for c in lower)
+        ours = sum(self.advance(0, c) for c in lower) * scale
+        if ours > game * 1.04:
+            scale *= game * 1.04 / ours
+        self.scales = []
+        for k, tall in enumerate(self.TALL):
+            s = scale * self.faces[0][3] / self.faces[k][3]
+            boxes = [b for b in (self.box(k, c) for c in tall) if b]
+            top, bottom = max(b[3] for b in boxes), min([0] + [b[1] for b in boxes])
+            s = min(s, (base - 2) / top)
+            if bottom < 0:
+                s = min(s, (cell_h - base) / -bottom)
+            self.scales.append(s)
+
+    @staticmethod
+    def texel(sheet, sheet_w, x, y):
+        b = sheet[((y // 8) * (sheet_w // 8) + x // 8) * 32 + ((y % 8) * 8 + x % 8) // 2]
+        return b & 0xF if x & 1 else b >> 4
+
+    def box(self, k, c):
+        _, cmap, glyphs, _ = self.faces[k]
+        if ord(c) not in cmap:
+            return None
+        pen = self.pen(glyphs)
+        glyphs[cmap[ord(c)]].draw(pen)
+        return pen.bounds or (0, 0, 0, 0)
+
+    def advance(self, k, c):
+        f, cmap, _, _ = self.faces[k]
+        return f["hmtx"][cmap[ord(c)]][0]
+
+    def width(self, c):
+        """the game texels c takes, or None (no bundled font has it)"""
+        if c not in self.seen:
+            hangul = 0xAC00 <= ord(c) <= 0xD7A3 or 0x1100 <= ord(c) <= 0x11FF or 0x3130 <= ord(c) <= 0x318F
+            k = next((k for k in ((2, 1, 0) if hangul else (0, 1, 2)) if ord(c) in self.faces[k][1]), None)
+            if k is None:
+                self.seen[c] = None
+            else:
+                box, s = self.box(k, c), self.scales[k]
+                right = max(self.advance(k, c) * s, box[2] * s) + max(0.0, -box[0] * s)
+                self.seen[c] = min(max(1, int(right + 0.5)), self.cell)
+        return self.seen[c]
 
 
 def disc_file(iso_dir, game_id, name):
@@ -277,7 +358,9 @@ def measure(text, letter_w):
             if name == "p":
                 pages.append([0.0])
             elif name == "icon":
-                pages[-1][-1] += ICON_W * scale
+                # (<icon name scale x y advance>)
+                more = re.match(r"icon \S+(?: \S+){3} (-?\d+)$", body)
+                pages[-1][-1] += (ICON_W + (int(more.group(1)) if more else 0)) * scale
             elif name == "scale":
                 try:
                     scale = float(body.split(" ")[1])
@@ -304,13 +387,59 @@ def measure(text, letter_w):
     return out
 
 
+def rewrap(text, letter_w):
+    """msgdrv.c portMsgPageGuard on a text gameLayout laid out: a line too wide goes on in the next one, as a
+    paragraph does. None when that takes a line more than its page has room for (the window would add a page)"""
+    pages = []
+    for page in text.split("\n<k>\n<p>\n"):
+        lines, out, rest = page.split("\n"), [], ""
+        for k, line in enumerate(lines):
+            if line.startswith("<k>"):
+                out += [rest] if rest else []
+                out.append(line)
+                rest = ""
+                continue
+            glue = " " if rest and line and not is_cjk(line[0]) else ""
+            line, rest = rest + glue + line, ""
+            while measure(line, letter_w)[0][1] > ROOM:
+                cut = max([i for i, c in enumerate(line) if i and (c in " \u3000" or is_cjk(c))
+                           and measure(line[:i], letter_w)[0][1] <= ROOM] or [0])
+                if not cut:
+                    return None  # (a word wider than the bubble)
+                head, tail = line[:cut], line[cut:].lstrip(" \u3000")
+                if rest:
+                    out.append(head)
+                    line = tail
+                    continue
+                if k + 1 < len(lines) and not lines[k + 1].startswith("<k>"):
+                    line, rest = head, tail
+                else:
+                    out.append(head)
+                    line = tail
+            out.append(line)
+        if rest:
+            out.append(rest)
+        if len([x for x in out if x and not x.startswith("<k>")]) > PAGE_LINES:
+            return None
+        pages.append("\n".join(out))
+    return "\n<k>\n<p>\n".join(pages)
+
+
 def latin_width(font):
+    try:
+        ext = ExtLetters(font)
+    except ImportError:  # (no fontTools: the bundled fonts' letters by guess)
+        ext = None
+
     def w(c):
         if c == " ":
             c = " "
         try:
             code = c.encode("latin-1")[0]
         except UnicodeEncodeError:
+            own = ext.width(c) if ext is not None else None
+            if own is not None:
+                return float(own + font.charspace)
             # (a letter the bundled font draws: a Cyrillic or Polish one about a Latin capital's 'N', a CJK one
             # about a full-width one)
             return 26.0 if ord(c) >= 0x2E80 else float(font.width(ord("N")) + font.charspace)
@@ -357,20 +486,60 @@ def c_unescape(s):
             .replace("\\\\", "\\"))
 
 
+PC_COND = re.compile(r"\b(?:TARGET_PC|TTYD_BACKEND_\w+|__ANDROID__|_WIN32)\b")
+
+
+def added(src):
+    """src with every line but Paper Cut's own blanked, each letter in its place: what an #if on the PC port holds (an #else the other way)"""
+    if not PC_COND.search(src):
+        return re.sub(r"[^\n]", " ", src)
+    out, stack = [], []  # (stack: [this branch is the PC port's, another of its branches may be])
+    for line in src.split("\n"):
+        m = re.match(r"\s*#\s*(if|ifdef|ifndef|elif|else|endif)\b(.*)", line)
+        if m:
+            word, cond = m.groups()
+            pc = bool(PC_COND.search(cond))
+            no = word == "ifndef" or bool(re.search(r"!\s*defined\s*\(?\s*(?:TARGET_PC|TTYD_BACKEND)", cond))
+            if word.startswith("if"):
+                stack.append([pc and not no, pc and no])
+            elif word == "endif":
+                if stack:
+                    stack.pop()
+            elif stack:
+                stack[-1] = [stack[-1][1] if word == "else" else pc and not no, False]
+            line = " " * len(line)
+        out.append(line if any(s[0] for s in stack) else " " * len(line))
+    return "\n".join(out)
+
+
+# the release's own lines beside the ones that take their place (msgdrv.c kMsgFitFixes: what is looked for, not shown)
+RELEASE = ("I've been waiting, Gonzales!\n<wait 250>\nToday's the day you join the head trauma ward!",
+           "So you're back, Gonzales!\n<wait 250>\nI'll make sure you never get back to the majors!!")
+
+
 def source_texts():
-    """{text: where} of every string literal in port/src with a message window's stop"""
+    """{text: where} of every string literal with a message window's stop in port/src, and in what Paper Cut added to
+    rels/ and src/"""
     out = {}
-    for path in glob.glob(os.path.join(ROOT, "port", "src", "**", "*.*"), recursive=True):
+    paths = []
+    for top in ("port/src", "rels", "src"):
+        paths += glob.glob(os.path.join(ROOT, *top.split("/"), "**", "*.*"), recursive=True)
+    for path in paths:
         if not path.endswith((".c", ".cpp", ".inc", ".h")):
             continue
         try:
             src = open(path, encoding="utf-8", errors="replace").read()
         except OSError:
             continue
+        ours = os.path.relpath(path, ROOT).startswith("port")
+        if not ours and not (PC_COND.search(src) and STOPS.search(src)):
+            continue
         src = COMMENT.sub(lambda m: re.sub(r"[^\n]", " ", m.group(0)), src)
+        if not ours:
+            src = added(src)
         for m in JOINED.finditer(src):
             text = "".join(c_unescape(x) for x in LITERAL.findall(m.group(0)))
-            if STOPS.search(text) and len(STOPS.sub("", text)) > 12:
+            if STOPS.search(text) and len(STOPS.sub("", text)) > 12 and not text.startswith(RELEASE):
                 line = src.count("\n", 0, m.start()) + 1
                 out.setdefault(text, "%s:%d" % (os.path.relpath(path, ROOT).replace("\\", "/"), line))
     return out
@@ -407,11 +576,19 @@ def shown_forms(code, en, text):
     return forms
 
 
+def room(text):
+    return SYSTEM_ROOM if "<system>" in text else ROOM
+
+
 def check_text(code, en, text, letter_w):
     """(fits, pages measured, the text as laid out): the worst of its forms"""
     for shown in shown_forms(code, en, text):
         pages = measure(shown, letter_w)
-        if not all(lines <= PAGE_LINES and widest <= ROOM for lines, widest in pages):
+        if "\n" not in en and not (code == "ja_game" and "\n" in text) and any(w > ROOM for _, w in pages):
+            again = rewrap(shown, letter_w)  # (laid out by columns: the window moves its line breaks)
+            if again is not None:
+                shown, pages = again, measure(again, letter_w)
+        if not all(lines <= PAGE_LINES and widest <= room(shown) for lines, widest in pages):
             return False, pages, shown
     return True, pages, shown
 
@@ -470,7 +647,7 @@ def run(fonts, langs=None, verbose=False):
                 bad += 1
                 pages, laid = worst
                 over = [f"page {k + 1}: {ln} lines, {wd:.0f} px" for k, (ln, wd) in enumerate(pages)
-                        if ln > PAGE_LINES or wd > ROOM]
+                        if ln > PAGE_LINES or wd > room(laid)]
                 where = en_texts.get(en, "")
                 report.append(f"  {code}: {where}: {en[:70]!r}: " + "; ".join(over))
                 if verbose:

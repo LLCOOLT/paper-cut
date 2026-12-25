@@ -1,0 +1,204 @@
+{
+ "desc": "Four players by UDP over a line that turns packets round (20-80 ms, 2% lost): players 2, 3 and 4 walk and the host passes each one's places on. A newer place of one never throws away another's (0.7.0 judged late by the message's outer type alone: how many it would have lost is in the log, more than 0)",
+ "groups": [
+  "online"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_ONL_NET": "1",
+  "TTYD_GOD": 1,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_SYNC_DIRECT": "force",
+  "TTYD_SYNC_STUN": "none",
+  "TTYD_SYNC_UDP_FAULTS": "lat:20,jitter:60,loss:2,seed:3",
+  "TTYD_PARTY": "1"
+ },
+ "online": {
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait_peer here3 6000",
+     "wait 2400"
+    ],
+    "log_must": [
+     "direct connection to player 2 up",
+     "direct connection to player 3 up",
+     "direct connection to player 4 up"
+    ],
+    "env": {},
+    "log_must_not": [
+     "WIRE:",
+     "DRIFT"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait_peer here3 6000",
+     "wait 600",
+     "stick 127 40 60",
+     "wait 20",
+     "stick -127 40 60",
+     "wait 20",
+     "stick 127 -40 60",
+     "wait 20",
+     "stick -127 -40 60",
+     "wait 20",
+     "stick 127 40 60",
+     "wait 20",
+     "stick -127 40 60",
+     "wait 20",
+     "stick 127 -40 60",
+     "wait 20",
+     "stick -127 -40 60",
+     "wait 20",
+     "stick 127 40 60",
+     "wait 20",
+     "stick -127 40 60",
+     "wait 20",
+     "stick 127 -40 60",
+     "wait 20",
+     "stick -127 -40 60",
+     "wait 20",
+     "stick 127 40 60",
+     "wait 20",
+     "stick -127 40 60",
+     "wait 20",
+     "stick 127 -40 60",
+     "wait 20",
+     "stick -127 -40 60",
+     "wait 20",
+     "stick 127 40 60",
+     "wait 20",
+     "stick -127 40 60",
+     "wait 20",
+     "wait 400"
+    ],
+    "log_must": [
+     "direct connection to player 1 up",
+     "late ones let go, [1-9]\\d* kept that another player's"
+    ],
+    "env": {},
+    "log_must_not": [
+     "WIRE:",
+     "DRIFT"
+    ]
+   },
+   {
+    "role": "guest2",
+    "input": [
+     "wait_peer here3 6000",
+     "wait 600",
+     "stick 127 40 60",
+     "wait 20",
+     "stick -127 40 60",
+     "wait 20",
+     "stick 127 -40 60",
+     "wait 20",
+     "stick -127 -40 60",
+     "wait 20",
+     "stick 127 40 60",
+     "wait 20",
+     "stick -127 40 60",
+     "wait 20",
+     "stick 127 -40 60",
+     "wait 20",
+     "stick -127 -40 60",
+     "wait 20",
+     "stick 127 40 60",
+     "wait 20",
+     "stick -127 40 60",
+     "wait 20",
+     "stick 127 -40 60",
+     "wait 20",
+     "stick -127 -40 60",
+     "wait 20",
+     "stick 127 40 60",
+     "wait 20",
+     "stick -127 40 60",
+     "wait 20",
+     "stick 127 -40 60",
+     "wait 20",
+     "stick -127 -40 60",
+     "wait 20",
+     "stick 127 40 60",
+     "wait 20",
+     "stick -127 40 60",
+     "wait 20",
+     "wait 400"
+    ],
+    "log_must": [
+     "direct connection to player 1 up",
+     "late ones let go, [1-9]\\d* kept that another player's"
+    ],
+    "env": {},
+    "log_must_not": [
+     "WIRE:",
+     "DRIFT"
+    ]
+   },
+   {
+    "role": "guest3",
+    "input": [
+     "wait_peer here3 6000",
+     "wait 600",
+     "stick 127 40 60",
+     "wait 20",
+     "stick -127 40 60",
+     "wait 20",
+     "stick 127 -40 60",
+     "wait 20",
+     "stick -127 -40 60",
+     "wait 20",
+     "stick 127 40 60",
+     "wait 20",
+     "stick -127 40 60",
+     "wait 20",
+     "stick 127 -40 60",
+     "wait 20",
+     "stick -127 -40 60",
+     "wait 20",
+     "stick 127 40 60",
+     "wait 20",
+     "stick -127 40 60",
+     "wait 20",
+     "stick 127 -40 60",
+     "wait 20",
+     "stick -127 -40 60",
+     "wait 20",
+     "stick 127 40 60",
+     "wait 20",
+     "stick -127 40 60",
+     "wait 20",
+     "stick 127 -40 60",
+     "wait 20",
+     "stick -127 -40 60",
+     "wait 20",
+     "stick 127 40 60",
+     "wait 20",
+     "stick -127 40 60",
+     "wait 20",
+     "wait 400"
+    ],
+    "log_must": [
+     "direct connection to player 1 up",
+     "late ones let go, [1-9]\\d* kept that another player's"
+    ],
+    "env": {},
+    "log_must_not": [
+     "WIRE:",
+     "DRIFT"
+    ]
+   }
+  ],
+  "link": "relay",
+  "pace": 60
+ },
+ "timeout": 600
+}

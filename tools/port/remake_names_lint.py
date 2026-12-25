@@ -12,9 +12,14 @@ It fails on:
   1. a name of the list in tools/port/remake_names_lint.txt (sha256[:16] only, so the list repeats nothing):
      in the remake look's files (tools/port/remake_names.py in_scope) a name anywhere outside code identifiers
      ("n"), or a plain word that is one of the remake's names in a string or table field ("d"); in every other file a
-     name shaped like the remake's (a sound, music, object, effect or clip name);
+     name shaped like the remake's (a sound, music, object, effect or clip name), or any name of the list's
+     "a" kind (a remake name that is plain in no file at all: shader and script option names, UI layout and
+     text folder names, clip names), or one that ends as the list's "s" kind says (a room's light state: the room's
+     name is the game's own, what follows it the remake's), in strings, comments, rows and docs;
   2. remake_name_keys.inc out of date (a key added to a table but not to the game's wanted list);
-  3. notes on the remake's script flow (its inlined script functions).
+  3. notes on the remake's script flow (its inlined script functions);
+  4. a source that unpacks a remake file by itself and hands none of its names on (remake_names.py unread(): the keys
+     only that file answers would never be answered; remake_names.py --answers checks every key against the files).
 """
 import hashlib
 import os
@@ -40,12 +45,13 @@ def h(tok):
 def main():
     root = sys.argv[1] if len(sys.argv) > 1 else rn.REPO
     rn.REPO = root
-    names, data = set(), set()
+    names, data, anywhere, ends = set(), set(), set(), set()
     for line in open(os.path.join(root, rn.LINT_TXT), encoding="utf-8"):
         p = line.split()
-        if len(p) == 2 and p[0] in ("n", "d"):
-            (names if p[0] == "n" else data).add(p[1])
-    bad = []
+        if len(p) == 2 and p[0] in ("n", "d", "a", "s"):
+            {"n": names, "d": data, "a": anywhere, "s": ends}[p[0]].add(p[1])
+    bad = ["%s: unpacks a remake file and hands none of its names on: call rtex::namesSeen on the bytes" % rel
+           for rel in rn.unread(root)]
     keys = set()
     for rel in rn.git_files():
         if rel in SELF or not rel.endswith(rn.TEXT_EXT) or rel.startswith(rn.GC_DIRS):
@@ -63,7 +69,8 @@ def main():
                 if len(t) < 3 or GC_FAMILY.match(t):
                     continue
                 hh = h(t)
-                hit = (hh in names and (scope or SHAPED.search(t))) or (scope and not comment and hh in data)
+                hit = (hh in names and (scope or SHAPED.search(t))) or (scope and not comment and hh in data) or \
+                    hh in anywhere or ("_" in t and h(t[t.rindex("_"):]) in ends)
                 if hit:
                     bad.append("%s:%d: a remake name in plain text%s (write it as its key: tools/port/remake_names.py"
                                " --hash)" % (rel, text.count("\n", 0, m.start()) + 1,

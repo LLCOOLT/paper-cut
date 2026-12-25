@@ -20,7 +20,7 @@
   "TTYD_SSB_TEST": "0"
  },
  "settings": {
-  "ss_link": 1,
+  "lab_ss_link": 1,
   "ss_bosses": 1,
   "background_input": 1,
   "skip_any_scene": 1,

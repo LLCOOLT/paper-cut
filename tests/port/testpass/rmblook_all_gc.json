@@ -1,0 +1,63 @@
+{
+ "desc": "The GameCube look: Mario poisoned, charged and dodgy as the GameCube draws him, none of the remake's status looks",
+ "groups": [
+  "rmblook"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_WINDOW_SIZE": "1280x720",
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_REMAKE_MODEL_LOG": "1",
+  "TTYD_REMAKE_UNITLOOK_LOG": "1",
+  "TTYD_MAP": "hei_00"
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "widescreen": 1,
+  "remake_look": 0,
+  "remake_models_on": 0,
+  "remake_maps_on": 0
+ },
+ "input": [
+  "press_until_control b 1500",
+  "wait 30",
+  "battle 4",
+  "until battle menu mario 3000",
+  "foe_hp 99",
+  "wait 30",
+  "mario_status 0x4 1",
+  "mario_status 0x10 3",
+  "mario_status 0x7 1",
+  "wait 20",
+  "shot look_a",
+  "wait 45",
+  "shot look_b",
+  "wait 10",
+  "end"
+ ],
+ "expect_shots": [
+  "look_a",
+  "look_b"
+ ],
+ "log_must": [
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "^\\[unitlook\\]"
+ ],
+ "timeout": 600
+}

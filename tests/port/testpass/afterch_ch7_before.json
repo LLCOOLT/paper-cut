@@ -1,0 +1,44 @@
+{
+ "desc": "What is told to come after chapter 7 (field trials, the coach, the Pit of 100 Trials, wanted posters, treasure spots, Sticker Star's Things) at story 372, the point right before chapter 7's boss is beaten (haven_rivals.h 373): still closed ($TTYD_AFTERCH_PROBE's lines in field_trials_aurora.c). Before, they came only at chapter 8's title card.",
+ "groups": [
+  "after_chapter"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "settings": {
+  "field_trials": 1,
+  "background_input": 1,
+  "skip_any_scene": 1
+ },
+ "env": {
+  "TTYD_MAP": "gor_01,s_bero",
+  "TTYD_STORY": 372,
+  "TTYD_PARTY": "1,2,3,4,5,6,7",
+  "TTYD_AFTERCH_PROBE": 1,
+  "TTYD_EXIT_FRAMES": 3000
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "until still 600",
+  "shot plaza",
+  "wait 60",
+  "end"
+ ],
+ "expect_shots": [
+  "plaza"
+ ],
+ "log_must": [
+  "^\\[afterch\\] story 372: trials koops_grotto=o,flurrie_posters=o,bobbery_sewers=o,vivian_palace=s,mowz_meadows=o,goombella_meadows=o,goombella_sewers=o,yoshi_meadows=o,yoshi_moon=s,bobbery_moon=s,flurrie_sewers=o,mowz_keelhaul=o$",
+  "^\\[afterch\\] story 372: coach 1, pit 1, posters 6, treasure spots 11, things 10$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 240
+}

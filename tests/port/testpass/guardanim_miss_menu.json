@@ -1,0 +1,66 @@
+{
+ "desc": "Guard stances after a missed attack (playtest, 0.7.1): Mario alone at Petal Meadows east (battle 0) wearing 20 Lucky Days, Remake guard stances on. Mario jumps; the foes' attacks on him miss (no guard judged); then B and A in his next command menu. Before, a missed attack stayed 'coming' for 20 s and those menu presses played the guard stances (M_C_4/M_B_2); now the attack is over as Mario acts and no stance fires",
+ "groups": [
+  "battles",
+  "field_remake"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_MAP": "hei_01",
+  "TTYD_STORY": 70,
+  "TTYD_PARTY": "1",
+  "TTYD_WHEEL_TEST": "31,60,0",
+  "TTYD_BADGES": "0x12F,0x12F,0x12F,0x12F,0x12F,0x12F,0x12F,0x12F,0x12F,0x12F,0x12F,0x12F,0x12F,0x12F,0x12F,0x12F,0x12F,0x12F,0x12F,0x12F",
+  "TTYD_AC_LOG": 1,
+  "TTYD_RULE_TRACE": 1,
+  "TTYD_EXIT_FRAMES": 6000
+ },
+ "settings": {
+  "partner_wheel": 1,
+  "remake_guard_stance": 1,
+  "ac_attack_assist": 2
+ },
+ "input": [
+  "until map ready 1800",
+  "dev wait 400",
+  "battle 0",
+  "until battle menu mario 1800",
+  "until battle cursor=jump 300",
+  "press a",
+  "wait 30",
+  "press a",
+  "until battle menu mario 3000",
+  "wait 20",
+  "shot menu2",
+  "press b",
+  "wait 4  # timed: the stance would show for 14 frames",
+  "shot after_b",
+  "wait 20",
+  "press a",
+  "wait 4  # timed: the stance would show for 14 frames",
+  "shot after_a",
+  "wait 30",
+  "end"
+ ],
+ "expect_shots": [
+  "menu2",
+  "after_b",
+  "after_a"
+ ],
+ "log_must": [
+  "^\\[alone\\] battle: Mario fights alone \\(no partner unit\\)",
+  "^\\[accue\\] the attack on unit kind 222 never reached a guard: over as Mario's side acts$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\[rule\\] remake_guard_stance on: [AB] pressed at an attack: a stance shown",
+  "\\[flows\\] (FAIL|STUCK)",
+  "\\[battle log\\] Mario takes"
+ ],
+ "timeout": 400
+}

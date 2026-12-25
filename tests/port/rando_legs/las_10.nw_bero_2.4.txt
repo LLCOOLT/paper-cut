@@ -1,0 +1,6 @@
+# from the story chain's 88_riddle_keys (tools/port/rando_legs.py)
+#at 52 190 99
+walk_to 44 170 400
+walk_to -200 200 600
+walk_to -300 0 600
+walk_to nw_bero_2 3000

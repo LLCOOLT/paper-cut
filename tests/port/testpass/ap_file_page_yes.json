@@ -1,0 +1,103 @@
+{
+ "desc": "Archipelago's question about a file, answered on the Start menu's page (\"Use this file for the slot\", twice) before its card came up: the card is taken back, and the yes stays (Start pressed until the menu is up: the card comes 60 quiet frames after control)",
+ "groups": [
+  "archipelago",
+  "ap_file"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_gen": [
+  {
+   "script": "tools/port/mp_card.py",
+   "dest": "start.gci",
+   "args": [
+    "tests/port/full_run/checkpoints/{version}/06_petalburg.sav",
+    "--region",
+    "{version}",
+    "--card"
+   ]
+  },
+  {
+   "script": "tools/port/ap_standin_server.py",
+   "args": [
+    "--spawn",
+    "--port",
+    "{aport}",
+    "--slot",
+    "Mario",
+    "--seconds",
+    "420",
+    "--items",
+    "77772162,77772177",
+    "--missing",
+    "78780004,78780001",
+    "--placements",
+    "78780004:77772124:1,78780001:1:2"
+   ],
+   "dest": "ap_server.jsonl"
+  }
+ ],
+ "env": {
+  "TTYD_NO_MODS": "1",
+  "TTYD_AP_SERVER": "ws://127.0.0.1:{aport}",
+  "TTYD_AP_SLOT": "Mario",
+  "TTYD_LOAD_SAVE": "{out}/user/USA/Card A/01-G8ME-mariost_save_file.gci",
+  "TTYD_LOAD_SAVE_SLOT": "0",
+  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_PAUSE_ROW": "Adventure/Randomizer/Use this file for the slot"
+ },
+ "input": [
+  "wait_seq 2 6000",
+  "dev mash key start menu 1200",
+  "wait 60",
+  "dev ifnot tab=settings then key left 4",
+  "dev wait 16",
+  "dev ifnot tab=settings then key left 4",
+  "dev wait 16",
+  "dev ifnot tab=settings then key left 4",
+  "dev wait 16",
+  "dev expect tab=settings",
+  "wait 30",
+  "dev key a",
+  "wait 60",
+  "shot page",
+  "dev key a",
+  "wait 30",
+  "dev key a",
+  "wait 60",
+  "shot used",
+  "dev mash key b nomenu 600",
+  "wait 400",
+  "shot after",
+  "press a",
+  "wait 200",
+  "end"
+ ],
+ "log_must": [
+  "archipelago: connected as Mario",
+  "archipelago: the player says this file is this slot's",
+  "archipelago: gave item",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "archipelago: the server refused",
+  "\\[ask\\] ap-file: shown",
+  "the player says this file isn't",
+  "\\[input\\] FAIL",
+  "\\[flows\\] FAIL"
+ ],
+ "file_must": {
+  "user/ap_server.jsonl": [
+   "\"cmd\": \"Connect\""
+  ]
+ },
+ "timeout": 300,
+ "expect_shots": [
+  "page",
+  "used",
+  "after"
+ ]
+}

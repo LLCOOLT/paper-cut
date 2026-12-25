@@ -1,0 +1,51 @@
+{
+ "groups": [
+  "linked_tex",
+  "linked_tex_real"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_MAP": "tik_01",
+  "TTYD_STORY": 405,
+  "TTYD_PARTY": "1,2,3,4,5,6,7",
+  "TTYD_LABS": "spm_link,spm_pixl_partners,-spm_pixl_party",
+  "TTYD_SPM_SOURCE": "{spmdisc}",
+  "TTYD_EXIT_FRAMES": 3000,
+  "TTYD_PARTY_RANK": 2
+ },
+ "input": "tests/port/input/pm64_battle.txt",
+ "expect_shots": [
+  "start",
+  "moves",
+  "hit"
+ ],
+ "user_gen": [
+  {
+   "script": "tools/port/copy_test_pack.py",
+   "dest": "textures/spm/razius",
+   "args": [
+    "{testmods}/spm_razius/files/Super Paper Mario (4x-PNG)/R8PE01"
+   ]
+  }
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "(?i)out of memory",
+  "not a picture read here"
+ ],
+ "timeout": 300,
+ "settings": {
+  "spm_pixl_partner": 1,
+  "pm64_partners": 0
+ },
+ "desc": "Linked game packs with a real community pack (the tester's own copy, {testmods}/spm_razius/files/Super Paper Mario (4x-PNG)/R8PE01: skipped without it; never committed): Super Paper Mario's Tippi as a Pixl partner in Goombella's place (a/FRY_infom), in the Rogueport Sewers and a battle (25). The pack's pictures are drawn where the game's own were (compare linkedtex_spm_real_battle_off's stills); the log tallies the textures made and how many the pack replaced",
+ "log_must": [
+  "^\\[linkedtex\\] spm: 1 packs \\(0 off\\), [1-9]\\d* pictures",
+  "^\\[linkedtex\\] replaced: .*spm [1-9]\\d* pictures read",
+  "^\\[spm\\] Pixl Tippi: in battle in partner 1's place"
+ ]
+}

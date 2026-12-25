@@ -1,0 +1,53 @@
+{
+ "desc": "Remake rules > Spring Jump ceilings on, no remake linked: dou_08 (Pirate's Grotto), where the GameCube room draws a ceiling (250) with no collision: the Spring Jump bonks it, read from the disc's own room, and floats back down.",
+ "groups": [
+  "remake_spring_ceiling"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "dou_08",
+  "TTYD_STORY": "405",
+  "TTYD_JUMP_LOG": "1",
+  "TTYD_EXIT_FRAMES": 4000
+ },
+ "settings": {
+  "playable_luigi": 0,
+  "hold_spring": 1,
+  "remake_spring_ceiling": 1
+ },
+ "input": [
+  "press_until_control b 900",
+  "give 0x7",
+  "give 0x8",
+  "goto 483 45 100",
+  "until still 300",
+  "where",
+  "shot 01_floor",
+  "stick 0 0 100 a # held: the Spring Jump (Hold to Spring Jump), charged to the full",
+  "release",
+  "wait 30",
+  "where",
+  "shot 02_rise",
+  "wait 420",
+  "until still 600",
+  "where",
+  "shot 03_down",
+  "end"
+ ],
+ "expect_shots": [
+  "01_floor",
+  "02_rise",
+  "03_down"
+ ],
+ "log_must": [
+  "\\[jump\\] a Spring Jump from holding A",
+  "\\[spring ceiling\\] dou_08: roof at y 250 over the floor at \\d+: in reach",
+  "\\[spring ceiling\\] dou_08: bonk at y 21\\d \\(roof 250\\)",
+  "\\[input\\] where: map 'dou_08', Mario at -?\\d+ 21\\d -?\\d+,"
+ ],
+ "log_must_not": [],
+ "timeout": 300
+}

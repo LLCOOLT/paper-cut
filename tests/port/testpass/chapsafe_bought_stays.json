@@ -1,0 +1,68 @@
+{
+ "desc": "What was paid for in a replayed chapter stays with what it cost: a finished file with 9 Shine Sprites plays chapter 1 again on its own Mario, gets Goombella's Legend rank (6 spent), combines two badges and wins a Pixl boss's prize; all three are there after the chapter's end, and a flag of the town's story is as it was before. Once, only the cost stayed",
+ "groups": [
+  "saves",
+  "save_safety"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "settings": {
+  "background_input": 1,
+  "autosave": 0,
+  "badge_builder": 1
+ },
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 15000,
+  "TTYD_LOAD_SAVE": "{out}/user/start.gci",
+  "TTYD_LOAD_SAVE_SLOT": "0",
+  "TTYD_LABS": "chapters2,badge_builder",
+  "TTYD_RESULTS_PICK": "leave",
+  "TTYD_PLAY_TEST": "chapter:1",
+  "TTYD_MODE_TEST_FRAME": "120"
+ },
+ "user_gen": [
+  {
+   "script": "tools/port/save_card.py",
+   "args": [
+    "92_ending,story=405,map=gor_01,pieces=20,shines=9"
+   ],
+   "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+  },
+  {
+   "script": "tools/port/save_card.py",
+   "args": [
+    "92_ending,story=405,map=gor_01,pieces=20,shines=9"
+   ],
+   "dest": "start.gci"
+  }
+ ],
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control a 3000",
+  "press_until_map a hei_00 6000",
+  "press_until_control a 6000",
+  "wait 120",
+  "flag 8161",
+  "gsw 1856 5",
+  "gsw 1857 9",
+  "gsw 2045 1",
+  "flag 1240",
+  "where flag 8161 1240",
+  "where gsw 1856 1857 2045",
+  "story 70",
+  "press_until_map a gor_01 4000",
+  "press_until_control a 3000",
+  "wait 60",
+  "where",
+  "where flag 8161 1240",
+  "where gsw 1856 1857 2045",
+  "end"
+ ],
+ "log_must": [
+  "(?s)chapter 1 played to its end.*where flag \\S+ \\(8161\\) = 1\\b.*\\(1240\\) = 0\\b.*\\(1856\\) = 5\\b.*\\(1857\\) = 9\\b.*\\(2045\\) = 1\\b"
+ ],
+ "timeout": 400
+}

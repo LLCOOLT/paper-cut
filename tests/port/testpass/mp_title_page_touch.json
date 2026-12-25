@@ -13,7 +13,8 @@
  "env": {
   "TTYD_OPEN_MULTIPLAYER": 1,
   "TTYD_TITLE_MENU": 1,
-  "TTYD_TOUCH_DEVICE": "2532x1170@460"
+  "TTYD_TOUCH_DEVICE": "2532x1170@460",
+  "TTYD_ONLINE_ROW": "Seats...>Brothers mode"
  },
  "settings": {
   "widescreen": 1,
@@ -24,6 +25,8 @@
   "wait_seq 1 2000",
   "wait 420",
   "shot 50_phone_mp_page",
+  "press a",
+  "wait 45",
   "press a",
   "wait 30",
   "shot 51_phone_brothers_on",

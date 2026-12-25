@@ -1,0 +1,76 @@
+{
+ "desc": "Remake rooms, hei_00: the light shafts' textures slide as the camera travels (0.7.1): still for ten seconds while Mario stands (01 and 02 alike but for their own slow scroll), moved after a walk left, back after a walk right",
+ "groups": [
+  "remake_pages"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_NO_LAUNCHER": "1",
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_MODELS": "1",
+  "TTYD_REMAKE_MODEL_LOG": "1",
+  "TTYD_GOD": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_PARTY": "1",
+  "TTYD_MAP": "hei_00",
+  "TTYD_STORY": "25",
+  "TTYD_EXIT_FRAMES": 12000,
+  "TTYD_WINDOW_SIZE": "1280x720",
+  "TTYD_REMAKE_FX_LOG_DRAW": "ight"
+ },
+ "settings": {
+  "skip_any_scene": 1,
+  "skip_scenes": 1,
+  "background_input": 1,
+  "remake_look": 1,
+  "remake_rooms": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1
+ },
+ "input": [
+  "press_until_control b 1200",
+  "wait 300",
+  "shot 01_still",
+  "wait 600",
+  "shot 02_still_10s",
+  "hold left 120",
+  "wait 60",
+  "shot 03_left",
+  "hold right 100",
+  "wait 60",
+  "shot 04_right",
+  "end"
+ ],
+ "expect_shots": [
+  "01_still",
+  "02_still_10s",
+  "03_left",
+  "04_right"
+ ],
+ "log_must": [
+  "^\\[remakefx\\] hei: [1-9]\\d* light shafts slide with the camera",
+  "^\\[remakefx\\] draw .* slides: offsets",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 900,
+ "clip": {
+  "from": "@01_still",
+  "to": "@04_right",
+  "step": 2,
+  "width": 1280,
+  "max_mb": 60,
+  "feature": "Light shafts",
+  "shows": "standing still ten seconds, then a walk left and a walk right"
+ },
+ "repeat_ok": [
+  "^\\[remakefx\\] draw "
+ ]
+}

@@ -1,0 +1,62 @@
+{
+ "desc": "0.7.1 review F3/F8 (zh menus on the US release): Shhwonk Fortress's first-visit banner (hei_06 to hei_07, story 30) and then Flurrie's House's (to win_04) in the menu language's official name (Paper Cut translation), not the US disc's English; in the house, the sign on its way out names the woods without a room number. Stills: each banner (checked by eye), the sign",
+ "versions": [
+  "us"
+ ],
+ "env": {
+  "TTYD_MAP": "hei_06",
+  "TTYD_STORY": "30",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 6000,
+  "TTYD_TR_MISS": "{out}/tr_miss.txt"
+ },
+ "settings": {
+  "menu_language": 11,
+  "widescreen": 1,
+  "window_w": 1280,
+  "window_h": 720
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "until control 1500",
+  "wait 60",
+  "practice warp hei_07",
+  "wait_map hei_07 1500",
+  "until control 1500",
+  "wait 70",
+  "shot fortress",
+  "practice warp win_04",
+  "wait_map win_04 1500",
+  "until control 1500",
+  "wait 70",
+  "shot house",
+  "wait 260",
+  "shot sign",
+  "end"
+ ],
+ "timeout": 300,
+ "expect_shots": [
+  "fortress",
+  "house",
+  "sign"
+ ],
+ "log_must": [
+  "^\\[place\\] banner for stn \\(map hei_07\\)$",
+  "^\\[place\\] stn's name: Paper Cut's, in the menu language$",
+  "^\\[place\\] banner for hou \\(map win_04\\)$",
+  "^\\[place\\] hou's name: Paper Cut's, in the menu language$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "font: no glyph for",
+  "\\[input\\] FAIL",
+  "signpost .* -> win_0\\d: .* 0\\d$"
+ ],
+ "groups": [
+  "place_names",
+  "place_banners_071",
+  "reviewtext_071"
+ ],
+ "new": true
+}

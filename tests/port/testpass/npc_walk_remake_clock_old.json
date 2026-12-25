@@ -1,0 +1,45 @@
+{
+ "desc": "The same as npc_walk_remake_clock with $TTYD_REMAKE_WALKCLOCK=0 (as 0.7.0): each looping remake clip shown by the GameCube's frame, cut at the GameCube loop's wrap; the [walktrace] lines say so (no 'clock'). tools/port/walktrace.py reads the two",
+ "groups": [
+  "remake_anim",
+  "perf071"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_MODELS": "1",
+  "TTYD_REMAKE_WALK_TRACE": "1",
+  "TTYD_EXIT_FRAMES": 3000,
+  "TTYD_REMAKE_WALKCLOCK": "0"
+ },
+ "settings": {
+  "skip_any_scene": 1
+ },
+ "input": [
+  "wait 300",
+  "where",
+  "shot square",
+  "wait 600",
+  "shot square_later",
+  "end"
+ ],
+ "expect_shots": [
+  "square",
+  "square_later"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[walktrace\\] d \\d+ i \\d+ \\S+ \\S+ gc [0-9.]+ -> \\S+ [0-9.]+/[0-9.]+ at "
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "^\\[remake3d\\] walk clock: ",
+  "^\\[walktrace\\] .* clock at "
+ ],
+ "timeout": 400
+}

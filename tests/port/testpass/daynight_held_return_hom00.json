@@ -1,0 +1,65 @@
+{
+ "desc": "Day and night: a held place (Riverside Station, its own dusk) hides the clock but time goes on: 21:00 in, about 60 s (2 cycle hours) there, back out at 23:00 with the clock shown again and the look on",
+ "groups": [
+  "daynight",
+  "looks"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 9000
+ },
+ "settings": {
+  "daynight": 2,
+  "widescreen": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "daynight_length": 0
+ },
+ "input": [
+  "press_until_control b 3000",
+  "wait 60",
+  "setting daynight_test_set 22",
+  "wait 90",
+  "until control 1500",
+  "practice warp hom_00",
+  "wait_map hom_00 1500",
+  "wait 3600",
+  "shot held",
+  "until control 1500",
+  "practice warp gor_01",
+  "wait_map gor_01 1500",
+  "wait 150",
+  "shot back",
+  "end"
+ ],
+ "expect_shots": [
+  "held",
+  "back"
+ ],
+ "log_must": [
+  "^\\[daynight\\] the cycle set to 21:00$",
+  "^\\[daynight\\] 21:\\d\\d in gor_01: the game's own$",
+  "^\\[daynight\\] \\d\\d:\\d\\d in hom_00: held at its own time \\(Riverside Station's dusk\\)$",
+  "^\\[daynight\\] clock hidden: a place with its own time$",
+  "^\\[daynight\\] (2[2-3]|0\\d):\\d\\d in gor_01: outdoors, the time of day$",
+  "^\\[daynight\\] clock shown: \\d+:\\d\\d [AP]M \\(12-hour, Cycle, the moon\\)$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "(?i)validation error",
+  "(?i)device lost",
+  "(?i)WGSL",
+  "(?i)shader.*(error|failed)",
+  "daynight: day and night isn't supported",
+  "\\*\\*\\* crash"
+ ],
+ "timeout": 600,
+ "new": true
+}

@@ -18,7 +18,7 @@ The easiest way in is the **mod manager** (below): drop a mod on Paper Cut's win
 
 ## The mod manager
 
-The launcher's **Mods** tab, and the settings page (F1) over the game at Games and mods > Mods (the Mods page), list every mod in the mods folder, in order, with its icon, name, version, author and what it holds (files, textures, text, data, scripts, Lua, code, a language pack).
+The launcher's **Mods** tab, and the settings page (F1) over the game at Games and mods > Mods (the Mods page), list every mod in the mods folder, in order, with its icon, name, version, author and what it holds (files, textures, text, data, scripts, Lua, code, a language pack, sounds, music).
 
 - **Installing.** Drop a mod on the window, the launcher's or the game's: a `.ttydmod` or `.zip`, a mod's folder, a folder holding several mods, a language pack, a Dolphin texture pack (a folder or zip of `tex1_...` files: it becomes a mod of its own, so it can be turned off and ordered), a `.lua` file (it becomes a Lua mod), or a mod made for Dolphin as an extracted disc's files (a folder or zip with `root/` as GC Rebuilder makes it, `files/` or `DATA/files/` as Dolphin's Extract Entire Disc does, or the disc's own folders such as `a/`, `msg/US/` and `sound/`): it becomes a mod whose `overlay/` holds those files, so there is no disc to rebuild. Its `mod.json` is made for the release its `msg/` folders are for, and its details list any file your disc hasn't (added as a new file). It may be a few folders deep, with a readme around it; when a zip holds more than one tree (a main one and option folders beside it, such as a "Mario Fix" folder), the largest is the mod and each other becomes a mod of its own, off, listed above it so that it wins once turned on. A loose file the disc has by name (`global.txt`, `a_mario`) goes where the disc has it. A Riivolution pack installs its files; the memory patches in its XML aren't applied. **Add a mod...** and **Add a folder...** do the same with the system's dialog. A mod with the id of one already installed replaces it ("Updated Hello from 1.0 to 1.1"); the one replaced is moved to `mods_old` in the user folder, never deleted. On phones there is no drag and drop: on Android **Add a mod...** picks a file and **Add a folder...** a folder with Android's own folder picker (its files are copied in, six folders deep); on iOS **Add a mod...** and **Add a folder...** use the system's document picker (or put the mod in the Files app's Paper Cut folder, Saves > mods, and press **Reload**). Paper Cut only installs your own files: it never downloads mods.
 - **On, off and the order.** Each mod's switch turns it on or off; drag a row up or down to change the order (or **Move up** / **Move down**, for a controller). The higher mod wins where two change the same thing; a mod that loses somewhere says "Overlaps another mod", and its page says where and which one wins (see [Order and conflicts](#order-and-conflicts)).
@@ -39,7 +39,7 @@ For the rest of a mod's code to run, it has to be converted from its source ([Co
 
 Online play needs the same mods on for every player, as far as they change the game:
 
-- Texture packs and language packs only change the look: each player's own, they needn't match.
+- Texture packs and language packs only change the look, and sound and music packs only what is heard: each player's own, they needn't match.
 - Lua-only mods run when every player has the same Lua mods ([Lua mods](LUA_MODDING.md#online)); otherwise they're paused and the session goes on. The mod manager says which, in the lobby and while playing.
 - Every other mod that is on must be on for every player, or the game won't start together. Mods turned off don't count.
 
@@ -62,6 +62,7 @@ lib/         its code, a library per platform (see "Code mods")
 lua/         Lua scripts, main.lua first (see LUA_MODDING.md)
 maps/        map edits: things placed in rooms, <room>.json (see MAP_EDITOR.md)
 sounds/      sound effects it replaces, <SFX name>.wav (see "sounds/: sound packs")
+music/       music it replaces, <track>.ogg / .opus / .flac / .wav (see "music/: music packs")
 creations/   levels, Troubles, battles and enemies made in Paper Cut (see below)
 ```
 
@@ -108,7 +109,7 @@ The files are in the disc's own formats, as the game reads them. A file the game
 
 ### textures/: texture packs
 
-Replacement textures named as **Dolphin** names them: `tex1_{w}x{h}[_m]_{hash}[_{tlut hash}]_{format}.png` or `.dds`, with `_mip1`, `_mip2`... files for mipmaps (drawn, as in Dolphin, only for `_m` names: textures the game mipmaps; elsewhere a picture is drawn from its full size; and, as in Dolphin, a `_m` name and the same name without it are two textures, each replacing only its own) and `$` in place of a hash to match any. The hashes are Dolphin's (XXH64 of the GameCube texture data), so a **Dolphin texture pack for this game works as it is**: copy its files into a mod's `textures/` folder, or straight into the user folder's `textures/` folder (any folders inside are fine). Replacements can be larger than the original. DDS can be BC1–BC7 compressed.
+Replacement textures named as **Dolphin** names them: `tex1_{w}x{h}[_m]_{hash}[_{tlut hash}]_{format}.png` or `.dds`, with `_mip1`, `_mip2`... files for mipmaps (drawn, as in Dolphin, only for `_m` names: textures the game mipmaps; elsewhere a picture is drawn from its full size; and, as in Dolphin, a `_m` name and the same name without it are two textures, each replacing only its own) and `$` in place of a hash to match any. The hashes are Dolphin's (XXH64 of the GameCube texture data), so a **Dolphin texture pack for this game works as it is**: copy its files into a mod's `textures/` folder, or straight into the user folder's `textures/` folder (any folders inside are fine). Replacements can be larger than the original. DDS can be BC1–BC7 compressed. The plane's and the boat's paper (`p_hikohki`, `p_hune` and their `_g`, `_y` and `_v` copies) carries the Play as pick's own picture; Luigi keeps a mod's or a pack's pictures of the `_g` and `_v` ones (the L Emblem's), one by one, where there are any.
 
 To make a pack: turn on **Dump textures** (Mods page, Texture packs; it takes effect at once, while you play) or set `TTYD_DUMP_TEXTURES=1`, and play. Every texture drawn that has no replacement yet is saved under its replacement name, in `texture_dumps` in the cache folder (the user folder on desktop; "Open the dump folder" on the Mods page). Edit one, put it in `textures/`, press **Reload the packs**, and it shows at once.
 
@@ -118,6 +119,22 @@ A pack's textures load in the background as the game first draws them (the game'
 
 **Name collisions.** A name is the texture's size, format and a hash of its pixels (and palette), as Dolphin makes it, so two files with the same name replace the same texture and only one is used: between mods the one higher in the list, a mod's before the textures folder's, and inside one folder either of them (keep one). The section lists the names given by more than one file and the packs giving them. Textures with the same pixels share a name, so one file replaces every use of them; a name with `$` for a hash covers every texture it stands for.
 
+#### Packs for the linked games
+
+A linked game's own pictures (Paper Mario 64's sprites, Super Paper Mario's models and Pixls, Sticker Star's models) take HD packs too, made for that game's emulator and named as it names them. Each game has its own folder in the user folder's `textures/`, and each pack in it is a folder or a `.zip`:
+
+```
+textures/pm64/<pack>/   Paper Mario 64: Rice / GLideN64 hi-res names, e.g. PAPER MARIO#1A2B3C4D#2#0#5E6F7A8B_ciByRGBA.png
+textures/spm/<pack>/    Super Paper Mario: Dolphin's names (tex1_...), as the TTYD packs; a Dolphin pack's R8PE01 folder works as it is
+textures/ss/<pack>/     Sticker Star: Citra's / Azahar's names (tex1_<w>x<h>_<hash>_<format>[_mip0].png) and its pack.json
+```
+
+- **Paper Mario 64**: `<ROM name>#<crc>#<fmt>#<siz>[#<palette crc>]` then `_all.png`, `_ciByRGBA.png`, `_allciByRGBA.png`, or `_rgb.png` with an `_a.png` for its alpha; `$` for either checksum matches any. The checksums are Rice's (as GLideN64 makes them for hi-res packs), worked out from your own ROM's sprite data. Sprites drawn whole are covered (field, battle, the journal); a sprite cut into parts for the TTYD look isn't. A sprite with a pack picture is drawn from it, not smoothed. Where the pack names a texture with one palette that is none of the sprite's own (a palette the game made as it ran, as Goombario's in the Mollymutt pack), the picture is matched by its texture alone; where its palette is one of the sprite's (Goombas of several colours sharing pictures), only that palette's draw takes it.
+- **Super Paper Mario**: its textures are the Wii disc's own, which Aurora names exactly as Dolphin does, so the files are registered as a TTYD pack's are (PNG or DDS, `_mipN` files), for the textures of Super Paper Mario's own files the game is handed (its models, Pixls and effects). A Wii pack also names textures the two games share (Toads, fonts): those are left to the TTYD packs. Dolphin's old names (`R8PE01_<crc>_<fmt>.png`) and `$` names aren't read.
+- **Sticker Star**: packs that use Citra's new hash (pack.json's `"use_new_hash": true`, as Citra and Azahar dump since 2023); `flip_png_files` is read (true: the pictures stand upright, as dumped); the `textures` map in pack.json is read too. Old-hash packs (no pack.json, or `use_new_hash` false) aren't read: their hash is of Citra's own decoded copy. PNG only (not DDS or KTX).
+
+Each pack is on or off in `texture_packs_<game>.txt` in the user folder (`texture_packs_pm64.txt`, `_spm.txt`, `_ss.txt`: one `off <pack>` line for each pack turned off, as `texture_packs.txt`). **Linked game packs** (Games and mods > Mods, in Texture packs' panel; on by default) turns them all on or off. A picture is read when the game makes its texture, before it is first drawn, so it never swaps in on screen; a file that isn't a PNG at most 4096 pixels a side (64 MB) is skipped, and the pictures held stay under 1 GB (256 MB on phones). Paper Cut never downloads a pack: use your own. The packs reload with the textures folder (**Reload the packs**, or the watched folder).
+
 Not every image can be replaced this way: pictures the game draws into itself (paper effects, captures) have no fixed texture.
 
 ### sounds/: sound packs
@@ -125,6 +142,29 @@ Not every image can be replaced this way: pictures the game draws into itself (p
 A WAV named as one of the game's sound effects replaces it, as a texture does a picture: `sounds/SFX_MARIO_JUMP1.wav` plays wherever the game plays `SFX_MARIO_JUMP1` (the names are the ones the randomizer's sound editor lists; any case; folders inside `sounds/` are fine, the file's own name is what counts). The game's own sound still runs, silent, so its timing and everything that waits on it stay the same; the file plays at the game's volume, pan and distance for that sound, under the **Sound effects** (or **Ambience**) volume. Where two mods replace one sound, the higher one in the list wins. A sound pack is heard only, so online each player keeps their own.
 
 The files are checked the first time each plays: WAV, PCM 8, 16, 24 or 32 bits or 32-bit float, mono or stereo, any sample rate (made the mixer's 32 kHz), at most 30 seconds. A file whose peak is over -1 dB, or that is louder overall than the game's loud effects, is made quieter to fit (the log says by how much). A WAV with loop points (its `smpl` chunk) loops until the game stops the sound; any other plays once. A file that can't be played is named in the log and the game's own sound plays instead.
+
+### music/: music packs
+
+A music file named after one of the game's tracks replaces it, as the music folder's files do (Settings > Audio > Music folder): `music/BGM_STG1_NOK1.ogg`, or by Paper Cut's readable name, `music/petalburg.opus`, plays wherever the game plays Petalburg's music. [MUSIC_TRACKS.md](MUSIC_TRACKS.md) lists every name, made from the code: the game's tracks (field, battle, fanfares, scenes), their readable names, and the names for Paper Mario 64's songs (`PM64_...`) and Super Paper Mario's streams (`SPM_...`) where those games are linked; a file named after one of the remake's own tracks or titles plays in its place as well. Any case.
+
+```
+music/
+  petalburg.opus          Petalburg's music
+  petalburg.loop          its loop (optional): LOOPSTART=... and LOOPLENGTH=... lines
+  BGM_ZAKO_BATTLE1.flac   the usual battle theme
+  battle/extra.ogg        a battle theme for Music shuffle (named after no track)
+```
+
+- **Formats:** WAV, OGG Vorbis, Ogg Opus (`.opus`), FLAC and MP3, any rate, mono or stereo (more channels: the first two).
+- **Loops:** a `<name>.loop` text file beside it (`LOOPSTART=n`, then `LOOPLENGTH=n` or `LOOPEND=n`, in the file's own samples; 48 kHz ones for Opus), else the file's own `LOOPSTART`/`LOOPLENGTH` (or `LOOPEND`) tags, else a WAV's sampler loop, else the whole file. Fanfares play once.
+- **What a pack doesn't name** plays as it would without it: the music folder's file for it, else the soundtrack chosen (the game's, the remake's...).
+- **Order:** the higher mod's file wins where two mods name the same track, and every mod's comes before the music folder's. The Mods page shows a pack's tracks under What it changes > Music tracks, and "Also changed by" where another mod names the same one.
+- **On and off:** a pack's music plays while the mod is on, whatever Audio > Soundtrack is set to (Nostalgic Tunes still plays the disc's music). Turning it on or off, or moving it, changes the music playing at once.
+- **Files not named after a track** join Music shuffle (field music; in `music/battle/`, battle music) when Soundtrack is "Yours and the game's, shuffled".
+- **Checks:** only `music/` and `music/battle/` are read, files with plain names and these extensions, at most 96 MB each (a `.loop` at most 1 KB), 512 tracks a mod; anything else in `music/` is left out and the log says how many. A zip's music is copied out to the cache folder once (kept while the zip is the same) and plays from there.
+- **Online:** music is heard only, so each player's own packs: they needn't match.
+
+Paper Cut never downloads or ships music: a pack holds the music its maker made or has the right to share.
 
 ### messages/: text
 
@@ -355,7 +395,7 @@ The data comes from the apworld: [`tools/port/gen_ttyd_ap.py`](../tools/port/gen
 
 ## Order and conflicts
 
-The first mod in the list wins: where two mods replace the same disc file, texture, message or data field, the higher one's is used. Loose textures in the user folder's `textures/` are below every mod. Changes made on the Mods page apply at once: textures right away, files and messages the next time the game reads them.
+The first mod in the list wins: where two mods replace the same disc file, texture, message, data field or music track, the higher one's is used. Loose textures in the user folder's `textures/` are below every mod. Changes made on the Mods page apply at once: textures right away, files and messages the next time the game reads them.
 
 The Mods page (also the launcher's Mods tab) shows, for each mod, **what it changes** (its files, textures, messages, data changes, the hook slots its code took, its maps) and **where another enabled mod changes the same thing**: "Also changed by B: 3 files (...). Those of B are used (it is higher in the list)." Two mods' pre and post hooks on one slot both run; of two replacements only the higher mod's does. Data changes meet where they write the same place, even under different names (`itemDataTable[*]` and `itemDataTable[ITEM_MUSHROOM]`).
 
@@ -379,6 +419,7 @@ The Mods page (also the launcher's Mods tab) shows, for each mod, **what it chan
 - Disc files: Aurora's DVD overlay (`aurora_dvd_overlay_files`), so every read the game makes, through any path, sees the mod's file.
 - Textures: Aurora's texture replacement (`aurora::texture`), which implements Dolphin's names and hashes; folders load from disk, zips through virtual files.
 - Messages: `msgSearch` (`src/driver/msgdrv.c`) asks `portModMsgSearch` first.
+- Music: the mods' `music/` files go to the music player (`portMusicSetModFiles`, `port/src/common/music_pc.c`), ahead of the music folder's; a zip's are copied to `<cache>/mod_music` first.
 - Code: `port/mods/mod_api.cpp` (hook slots, the API, loading libraries), `port/src/aurora/mod_game_aurora.c` (the shop and battle services). Each hookable function's definition is renamed `name__body` (`PORT_HOOKABLE`, only with mods), and a generated dispatcher named `name` (`port/include/port/hooks/*.inc`, included at the end of its file) calls the hooks around it. There is no code patching, so it works on iOS. The GameCube build gets the plain name.
 - Data: `port/mods/reflect.spec` lists the variables; `tools/port/gen_reflect.py` reads their types from the headers with clang and writes `port/src/aurora/reflect_gen.c` (addresses, fields by name with `offsetof`/`sizeof`, enum constants) and [MOD_DATA.md](MOD_DATA.md). Run it after changing the spec; local CI checks both are current.
 

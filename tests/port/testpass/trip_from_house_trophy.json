@@ -1,0 +1,100 @@
+{
+ "desc": "The trophy room asked for in the Start menu's Modes from inside Glitzville's bar: out of its door he is back in the lobby's doorway, on the ground, not falling out of the shut bar",
+ "groups": [
+  "special",
+  "saves",
+  "world"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "user_gen": [
+  {
+   "script": "tools/port/full_run_card.py",
+   "args": [
+    "49c_twilight_pipe"
+   ],
+   "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+  },
+  {
+   "script": "tools/port/full_run_card.py",
+   "args": [
+    "49c_twilight_pipe"
+   ],
+   "dest": "start.gci"
+  }
+ ],
+ "env": {
+  "TTYD_LOAD_SAVE": "{out}/user/start.gci",
+  "TTYD_LOAD_SAVE_SLOT": "0",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_PAUSE_ROW": "Modes/Story/Visit the trophy room",
+  "TTYD_MODERUN": "1"
+ },
+ "settings": {
+  "fast_travel": 1,
+  "quick_resume": 1,
+  "autosave": 1,
+  "skip_any_scene": 1,
+  "special_bowser": 0,
+  "special_more": 0,
+  "special_peach": 0
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "wait 30",
+  "walk_to a_door_2 stop 1500",
+  "hold right 25",
+  "stick 90 0 6 a",
+  "wait 30",
+  "until control 900",
+  "wait 60",
+  "hold right 25",
+  "wait 60",
+  "where",
+  "shot in_bar",
+  "press_until_menu start 600",
+  "wait 60",
+  "press_until_tab right settings 600",
+  "wait 20",
+  "press a",
+  "wait 90",
+  "press a",
+  "wait 20",
+  "press a",
+  "until map=tik_t0 1500",
+  "press_until_control a 3000",
+  "wait 60",
+  "where",
+  "walk_to e_bero 1800",
+  "until map=tou_01 1500",
+  "until control 1800",
+  "wait 60",
+  "where",
+  "shot back",
+  "until still 300",
+  "wait 60",
+  "where",
+  "end"
+ ],
+ "expect_shots": [
+  "in_bar",
+  "back"
+ ],
+ "log_must": [
+  "\\[trophy\\] visit from tou_01",
+  "^\\[trophy\\] back in tou_01 by \\S+: the house he was in is shut",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "\\[flows\\] FAIL",
+  "Mario at -?\\d+ -\\d\\d+"
+ ],
+ "timeout": 600
+}

@@ -1,0 +1,58 @@
+{
+ "desc": "The Legend difficulty: 3 items a battle. The auto battler with Thunder Rages in the bag (each beats a Jump) against hei_01's Goombas held at 30 HP: after the third item the Items command is greyed (its reason's message: pc_lgdiff_items)",
+ "groups": [
+  "legend"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "hei_01",
+  "TTYD_STORY": "70",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_PARTY": "1",
+  "TTYD_GOD": "1",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_AUTO_BATTLE_TURNS": "60",
+  "TTYD_SYNC_BATTLE_LOG": "1",
+  "TTYD_BATTLE_UNIT_LOG": "1",
+  "TTYD_EXIT_FRAMES": 12000,
+  "TTYD_AUTO_BATTLE_ASSIST": "2",
+  "TTYD_AUTO_BATTLE_ITEMS": "1",
+  "TTYD_ITEMS": "0x81,0x81,0x81,0x81,0x81,0x81"
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "difficulty": 4
+ },
+ "input": [
+  "wait 60",
+  "battle 0",
+  "until battle menu 1800",
+  "wait_command mario 3000",
+  "foe_hp 30",
+  "wait 20",
+  "shot battle",
+  "wait 3600",
+  "shot later",
+  "wait_battle 4800",
+  "foe_hp 1",
+  "wait_seq 2 9000",
+  "wait 60",
+  "end"
+ ],
+ "expect_shots": [
+  "battle"
+ ],
+ "log_must": [
+  "^\\[legend\\] items this battle: 3 of 3, the Items command shut$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\bassert",
+  "^\\[legend\\] items this battle: [4-9] of 3"
+ ],
+ "timeout": 600
+}

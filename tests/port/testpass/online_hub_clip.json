@@ -24,7 +24,7 @@
     "backend": "offscreen",
     "env": {
      "TTYD_SYNC_HOST_ROOM": null,
-     "TTYD_ONLINE_ROW": "Hub lobbies...>Rogueport>Emote...>Hello!"
+     "TTYD_ONLINE_ROW": "Party and more...>Hub lobbies...>Rogueport>Emote...>Hello!"
     },
     "input": [
      "until still 1600",
@@ -50,11 +50,15 @@
      "press a",
      "wait 40",
      "press a",
+     "wait 40",
+     "press a",
      "wait 240",
      "press a",
      "wait 40",
      "press a",
      "wait 90",
+     "press b",
+     "wait 20",
      "press b",
      "wait 20",
      "press b",

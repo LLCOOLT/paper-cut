@@ -1,0 +1,4 @@
+# from the story chain's 30_dark_figure (tools/port/rando_legs.py)
+#at -60 0 30
+walk_to dokan stop 1200
+press_until_control a 3000

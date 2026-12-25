@@ -1,0 +1,58 @@
+{
+ "desc": "Star Haven (tik_hv) has its own room Tattle (playtest report), Tattles of Paper Cut's own on: Goombella out, her field Tattle by the partner button with no target near gives the Haven's line pc_tp_place_haven, not the Thousand-Year Door room's; its text box captured (TTYD_TATTLE_SHOT), then the controls back.",
+ "groups": [
+  "lab_tattles_plus"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "settings": {
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1,
+  "background_input": 1,
+  "skip_any_scene": 1
+ },
+ "env": {
+  "TTYD_MAP": "tik_hv,e_bero",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_LABS": "all",
+  "TTYD_TATTLE_SHOT": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_AUTO_TEXT_DELAY": 120,
+  "TTYD_EXIT_FRAMES": 6000
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "until still 900",
+  "wait 30",
+  "where",
+  "shot place",
+  "press x",
+  "wait 60",
+  "shot tattle_1",
+  "wait 300",
+  "press_until_control b 900",
+  "wait 20",
+  "shot clip_end",
+  "end"
+ ],
+ "timeout": 400,
+ "expect_shots": [
+  "place",
+  "tattle_1",
+  "clip_end"
+ ],
+ "log_must": [
+  "^\\[tattles\\+\\] field: tik_hv pc_tp_place_haven",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "No messages",
+  "\\[msg\\] missing"
+ ]
+}

@@ -206,6 +206,14 @@ elseif (NOT _pcd_target STREQUAL "")
     _pcd(SDL3_PREBUILT pkg/sdl3-3.4.10-${_pcd_target} "${_pcd_ver}" "AURORA_SDL3_VERSION \"3.4.10\"")
   endif ()
   _pcd(NOD_PREBUILT pkg/nod-v2.0.0-alpha.12-${_pcd_target} "${_pcd_ver}" "AURORA_NOD_VERSION \"v2.0.0-alpha.12\"")
+  if (_pcd_target STREQUAL "ios-arm64")
+    # nod has no iOS package: built from source as on Android (cmake/NodNoKeys.cmake's vendor copy), so its
+    # source and Corrosion come from here too instead of a clone from GitHub
+    _pcd(AURORA_NOD src/nod-v2.0.0-alpha.12 "${_pcd_ver}" "AURORA_NOD_VERSION \"v2.0.0-alpha.12\"")
+    if (_pcd_used MATCHES "AURORA_NOD")
+      _pcd(CORROSION src/corrosion-v0.6.1 "${_pcd_root}/src/nod-v2.0.0-alpha.12/CMakeLists.txt" "GIT_TAG v0.6.1")
+    endif ()
+  endif ()
 endif ()
 
 if (_pcd_used STREQUAL "")

@@ -1,0 +1,45 @@
+{
+ "groups": [
+  "gfx"
+ ],
+ "versions": [
+  "us"
+ ],
+ "env": {
+  "TTYD_MAP": "mri_00",
+  "TTYD_STORY": "111",
+  "TTYD_PARTY": "1",
+  "TTYD_EXIT_FRAMES": 4000,
+  "TTYD_GOD": "1",
+  "TTYD_AUTO_TEXT": "1"
+ },
+ "settings": {
+  "skip_any_scene": 1,
+  "background_input": 1
+ },
+ "input": [
+  "wait 600",
+  "shot p1",
+  "wait 300",
+  "shot p2",
+  "wait 300",
+  "shot p3",
+  "end"
+ ],
+ "expect_shots": [
+  "p1",
+  "p2",
+  "p3"
+ ],
+ "timeout": 400,
+ "new": true,
+ "log_must": [
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "texture memo stale",
+  "kept texture changed"
+ ],
+ "desc": "Texture memo (Aurora patch 0130): the Great Tree's front (mri_00, story 111) and its Punies (punidrv/extdrv, their textures written each frame), stills at 10, 15 and 20 s; the same with AURORA_TEX_HASH_MEMO=0 must match, and with AURORA_TEX_HASH_VERIFY=1 no memo entry or kept texture goes stale"
+}

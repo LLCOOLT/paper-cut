@@ -1,6 +1,6 @@
 {
  "build": "touch",
- "desc": "Place names (Lab place_names) from their real entry: after the ending (story 405) in Petalburg (nok_00) with Goombella; Start, the Settings tab, Remake > Scenes and text (the cursor put on \"Place name on every area entry\" by $TTYD_PAUSE_ROW) switched on, the menu backed out of: the area banner (the game's own, in its UI look) says Petalburg once Mario is free, about three seconds; then west out of Petalburg into Petal Meadows (hei_01): its banner too. Variant phone: a phone sideways (2532x1170, the touch build): the on-screen controls and taps",
+ "desc": "Place names (Lab place_names) from their real entry: after the ending (story 405) in Petalburg (nok_00) with Goombella; Start, the Settings tab, Remake > Scenes and text (the cursor put on \"Place name on every area entry\" by $TTYD_PAUSE_ROW) switched on, the menu backed out of: no banner in Petalburg (switching it on there is no entry); west into Petal Meadows (hei_01): its banner (the game's own, in its UI look) once Mario is free, about three seconds; then back east into Petalburg: Petalburg's banner, the entry the game itself shows none for. Variant phone: a phone sideways (2532x1170, the touch build): the on-screen controls and taps",
  "groups": [
   "grad_e",
   "grad_place_names",
@@ -44,15 +44,21 @@
   "shot rows_on",
   "dev mash touch b nomenu 600",
   "expect control 300",
-  "wait 50",
-  "shot banner_nok",
-  "wait 260",
+  "wait 300                    # dwell: no banner here (switching it on is no entry)",
+  "shot no_banner_nok",
   "where",
   "walk_to w_bero 1800",
   "wait_map hei_01 600",
   "expect control 600",
   "wait 50",
   "shot banner_hei",
+  "wait 260",
+  "where",
+  "walk_to e_bero 1800",
+  "wait_map nok_00 600",
+  "expect control 600",
+  "wait 50",
+  "shot banner_nok",
   "wait 260",
   "where",
   "shot clip_end",
@@ -63,15 +69,17 @@
   "clip_start",
   "rows_before",
   "rows_on",
-  "banner_nok",
+  "no_banner_nok",
   "banner_hei",
+  "banner_nok",
   "clip_end"
  ],
  "log_must": [
   "^\\[flows\\] ok: menu open",
-  "^\\[place\\] banner for nok \\(map nok_00\\)$",
   "^\\[place\\] banner for hei \\(map hei_01\\)$",
-  "^\\[input\\] where: map 'hei_01', .*story 405"
+  "^\\[place\\] banner for nok \\(map nok_00\\)$",
+  "^\\[input\\] where: map 'hei_01', .*story 405",
+  "^\\[input\\] where: map 'nok_00', .*story 405"
  ],
  "log_must_not": [
   "\\[input\\] FAIL",

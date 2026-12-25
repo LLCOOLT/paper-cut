@@ -1,0 +1,13 @@
+# Luigi's partners' Ultra moves (tests/port/testpass/lp_ultra_*_super_menu.json): one fight with the Rogueport
+# Sewers' three Spinias (tik_01, battle 25); the move sweep uses every row of the partner's menu
+wait 160
+maxfp 99
+fp 99
+battle 25
+wait_seq 4 2500
+# (the menu itself: 20 frames after the battle began was still its fade from black)
+until battle menu 2500
+shot menu
+wait_seq 2 30000
+wait 30
+end

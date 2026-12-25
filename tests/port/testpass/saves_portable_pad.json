@@ -1,0 +1,67 @@
+{
+ "desc": "Saves > Portable mode by the controller, twice: A on Make this copy portable, A again on the same button (it keeps the focus when its text changes), then once more over the User folder that made: the page says that one is kept whole before, and where after, both in view (German menus, the longest texts)",
+ "groups": [
+  "saves",
+  "platform-portable"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "settings": {
+  "background_input": 1,
+  "menu_language": 2
+ },
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_PAUSE_ROW": "Full settings page",
+  "TTYD_PORTABLE_BASE": "{out}/program",
+  "TTYD_SETTINGS_FOCUS": "Portable mode",
+  "TTYD_SETTINGS_TAB": "Saves/Backups and sync"
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "until still 900",
+  "wait 60",
+  "press_until_menu start 600",
+  "wait 50",
+  "press_until_tab right settings 600",
+  "wait 90",
+  "press a",
+  "wait 60",
+  "dev pad 1 attach xbox",
+  "dev wait 20",
+  "dev pad 1 a 4",
+  "dev wait 120",
+  "dev pad 1 a 4",
+  "dev wait 90",
+  "dev pad 1 a 4",
+  "dev wait 600",
+  "dev pad 1 a 4",
+  "dev wait 90",
+  "shot pad_asked",
+  "dev pad 1 a 4",
+  "dev wait 600",
+  "shot pad_done",
+  "end"
+ ],
+ "expect_shots": [
+  "pad_asked",
+  "pad_done"
+ ],
+ "log_must": [
+  "^\\[portable\\] .+ copied to .+User: ok",
+  "^\\[portable\\] the User folder that was there is kept: .+program/User 20\\d\\d-\\d\\d-\\d\\d \\d\\d\\.\\d\\d",
+  "^\\[input\\] end$"
+ ],
+ "timeout": 300,
+ "ui_shots": true,
+ "file_must": {
+  "program/portable.txt": [],
+  "program/User": []
+ }
+}

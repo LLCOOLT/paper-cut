@@ -1,0 +1,57 @@
+{
+ "desc": "The Legend difficulty: only a Superguard fully blocks. The auto battler's automatic guards against hei_01's Goombas (1 attack): a Guard takes its 1 off after the 3x (3 - 1 = 2), where before it took it off first (3 x 0 = nothing)",
+ "groups": [
+  "legend"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "hei_01",
+  "TTYD_STORY": "70",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_PARTY": "1",
+  "TTYD_GOD": "1",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_AUTO_BATTLE_TURNS": "60",
+  "TTYD_SYNC_BATTLE_LOG": "1",
+  "TTYD_BATTLE_UNIT_LOG": "1",
+  "TTYD_EXIT_FRAMES": 12000,
+  "TTYD_AUTO_BATTLE_ASSIST": "2",
+  "TTYD_AUTO_BATTLE_ITEMS": "-1"
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "difficulty": 4
+ },
+ "input": [
+  "wait 60",
+  "battle 0",
+  "until battle menu 1800",
+  "wait_command mario 3000",
+  "foe_hp 30",
+  "wait 20",
+  "shot battle",
+  "wait 2400",
+  "wait_battle 4800",
+  "foe_hp 1",
+  "wait_seq 2 9000",
+  "wait 60",
+  "end"
+ ],
+ "expect_shots": [
+  "battle"
+ ],
+ "log_must": [
+  "^\\[legend\\] a Guard: its 1 off after the 300 %$",
+  "^\\[story\\] damage: unit \\d+ hits unit \\d+ \\(kind \\d+, HP \\d+\\): 2$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\bassert",
+  "STUCK"
+ ],
+ "timeout": 600
+}

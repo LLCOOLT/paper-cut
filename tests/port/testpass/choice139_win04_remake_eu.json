@@ -1,0 +1,62 @@
+{
+ "groups": [
+  "choice139"
+ ],
+ "versions": [
+  "eu"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "desc": "#141 on the European (G8MP01, the #141 reporter's) release: Flurrie's house (win_04), story 82, her request at the front door with its Yes/No (stg2_win_e05_00_12_yn), Text from the remake on (the tester's own remake linked and prepared first, choice139_prepare_eu), remake lettering and Sharp text on: the choice opens with its rows, A takes the first, the talk goes on to Mario free. No crash, no choice read from a closed window",
+ "env": {
+  "TTYD_MAP": "win_04",
+  "TTYD_STORY": "82",
+  "TTYD_PARTY": "1,2",
+  "TTYD_EXIT_FRAMES": 12000,
+  "TTYD_STORY_KICK": "case:e_bero",
+  "TTYD_STORY_KICK_AFTER": "120",
+  "TTYD_REMAKE_ROOT": "{remakedir}"
+ },
+ "settings": {
+  "background_input": 1,
+  "readable_font": 1,
+  "sharp_text": 1,
+  "remake_text_lang": 1
+ },
+ "timeout": 900,
+ "input": [
+  "wait 300",
+  "press_until_choice a 4000",
+  "dev wait 30",
+  "shot choice",
+  "press a",
+  "wait 120",
+  "shot after",
+  "press_until_control a 3000",
+  "wait 30",
+  "where",
+  "end"
+ ],
+ "expect_shots": [
+  "choice",
+  "after"
+ ],
+ "log_must": [
+  "^\\[remake text\\] on: ",
+  "^\\[choice\\] frame x ",
+  "^\\[input\\] where: map 'win_04'",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\[flows\\] FAIL",
+  "SIGSEGV",
+  "\\*\\*\\* crash",
+  "\\bassert",
+  "its window closed before a pick"
+ ],
+ "user_from": "choice139_prepare_eu",
+ "library": [
+  "eu"
+ ]
+}

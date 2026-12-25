@@ -1,8 +1,8 @@
 # Brothers mode
 
-Multiplayer → Brothers and teams → **Brothers mode** (setting `brothers_mode`, off by default; also the first row of the game's
+Multiplayer → Brothers and teams → **Brothers mode** (setting `brothers_mode`, off by default; also under **Seats...** on the game's
 Multiplayer page, at the title and in the Start menu; its
-Multiplayer settings... row opens the rest of Settings → Multiplayer there):
+**Options...**, **Multiplayer settings...** opens the rest of Settings → Multiplayer there):
 Luigi joins Mario as a second hero, not a skin. Player 2 plays him with the
 second controller (Start on another controller joins, as for co-op); with nobody on
 the second controller he follows Mario by himself, and player 1 plays his turns
@@ -21,7 +21,11 @@ controls are player 1's then).
   it comes down on is a first strike, as with Mario's hammer). Luigi's first
   strikes are his own in the battle: he opens it with his jump or his hammer.
 - Star Power and audience heals for the heroes (Sweet Treat, Sweet Feast, the
-  BINGO! reels, Refresh) heal both brothers, each his own HP and FP.
+  BINGO! reels, Refresh) heal both brothers, each his own HP and FP. In Sweet
+  Treat and Sweet Feast each brother has his own heads to shoot, with his own
+  face and total: the caster's heal the caster, the other's heal the other (as
+  many of each as Mario had alone; the items fall a little faster to fit them).
+  When Luigi plays it, Mario steps back out of his way and comes home after.
 - **A** in front of someone Mario could talk to starts the talk, as Mario's A
   would, while Mario is near (the scene is Mario's: they turn to him).
 - Left alone for a few seconds, he follows Mario's steps again, hopping where
@@ -83,14 +87,14 @@ the disc's Luigi model (stand, walk, run, jump: no hammer).
   gets either one up, as it does Mario) and skips his turns; the battle is lost
   when both brothers are down.
 - While Luigi acts, the battle's "Mario" is Luigi: his moves, their FP and
-  Star Powers are his (Sweet Treat and Sweet Feast heal him and the partner).
+  Star Powers are his (Sweet Treat's and Sweet Feast's heads with his face heal him).
 - His HP and FP show under the game's, with his face; the game's keep
   Mario's, also while Luigi acts.
 
 ## Luigi as the partner
 
 Multiplayer → Brothers and teams → **Brothers mode** at **Luigi in the partner's place** (setting
-`brothers_luigi_partner`, off by default; also the game's Multiplayer page's **Brothers mode** row, which steps
+`brothers_luigi_partner`, off by default; also the **Brothers mode** row of the Multiplayer page's **Seats...**, which steps
 Off, **Beside Mario**, **Partner's place**): a Mario & Luigi style run, just Mario and Luigi. Luigi takes the
 partner's place:
 
@@ -171,7 +175,7 @@ Playing together online, the guest in seat 2 is Luigi: their controller walks
 him in the host's game, which every game shows, and they play his turns and
 guards in shared battles ([STATE_SYNC.md](STATE_SYNC.md#playing-together)).
 Brothers mode and Luigi in the partner's place are the host's: the host picks
-them (the Multiplayer page's **Brothers mode** row, or Settings), before or
+them (Multiplayer, **Seats...**, **Brothers mode**, or Settings), before or
 during the session, and every game in the room plays them; a guest's row says
 that only the host can change it. With Luigi in the partner's place the partner
 walks unseen in every game (it comes out for its field move, as offline), and

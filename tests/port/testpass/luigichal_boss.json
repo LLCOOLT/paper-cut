@@ -1,0 +1,59 @@
+{
+ "desc": "Hooktail (gon_04, battle 20) beaten under Luigi's challenge at level 1 with badges worn at 1 BP each: no Star Points on the battle's screen or at its end, no level-up, Mario's controls back",
+ "groups": [
+  "luigichal",
+  "challenges"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_LUIGICHAL_COSTS": "1",
+  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_MAP": "gon_04",
+  "TTYD_STORY": "60",
+  "TTYD_PARTY": "1,2",
+  "TTYD_BADGES": "0xF0,0x116,0x10C",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_GOD": "1",
+  "TTYD_GOD_POWER": "10"
+ },
+ "settings": {
+  "background_input": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1,
+  "challenge_luigi": 1
+ },
+ "input": [
+  "wait 60",
+  "battle 20",
+  "wait_seq 4 1200",
+  "wait_command mario 3600",
+  "shot fight",
+  "wait_seq 2 14000",
+  "press_until_control b 3000",
+  "end"
+ ],
+ "timeout": 600,
+ "log_must": [
+  "^\\[luigichal\\] costs: [1-9]\\d+ badges at 1 BP$",
+  "^\\[luigichal\\] file on: BP 3 -> 16 ",
+  "^\\[battle\\] star points won: 0 \\(Mario level 1\\)$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "\\[flows\\] FAIL",
+  "font: no glyph for",
+  "\\[lvup\\]"
+ ],
+ "expect_shots": [
+  "fight"
+ ]
+}

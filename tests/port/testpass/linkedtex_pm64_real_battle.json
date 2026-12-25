@@ -1,0 +1,51 @@
+{
+ "groups": [
+  "linked_tex",
+  "linked_tex_real"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_MAP": "tik_01",
+  "TTYD_STORY": 405,
+  "TTYD_PARTY": "6,1,2,3,4,5,7",
+  "TTYD_PM64_ROM": "{pm64rom}",
+  "TTYD_WHEEL_TEST": "11,60",
+  "TTYD_EXIT_FRAMES": 3000
+ },
+ "input": "tests/port/input/pm64_battle.txt",
+ "expect_shots": [
+  "start",
+  "moves",
+  "hit"
+ ],
+ "user_gen": [
+  {
+   "script": "tools/port/copy_test_pack.py",
+   "dest": "textures/pm64/mollymutt",
+   "args": [
+    "{testmods}/pm64_mollymutt/files"
+   ]
+  }
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "(?i)out of memory",
+  "not a picture read here"
+ ],
+ "timeout": 300,
+ "settings": {
+  "pm64_join": 0,
+  "pm64_partners": 1,
+  "pm64_met_all": 1,
+  "pm64_paper_look": 0
+ },
+ "desc": "Linked game packs with a real community pack (the tester's own copy, {testmods}/pm64_mollymutt/files: skipped without it; never committed): Paper Mario 64's Bombette (picked on the party wheel) in the Rogueport Sewers and a battle (25), TTYD look off. The pack's pictures are drawn where the game's own were (compare linkedtex_pm64_real_battle_off's stills); the log tallies the textures made and how many the pack replaced",
+ "log_must": [
+  "^\\[linkedtex\\] pm64: 1 packs \\(0 off\\), [1-9]\\d* pictures",
+  "^\\[linkedtex\\] replaced: pm64 [1-9]\\d* of \\d+ textures made"
+ ]
+}

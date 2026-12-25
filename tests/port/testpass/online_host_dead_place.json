@@ -1,0 +1,75 @@
+{
+ "desc": "The host's connection dies without a word and its game is back 17 s later, while the relay still holds the place for the dead one (--hold). Its ticket gives it the place at once, and it hosts on in the same session. Before 0.7.1 it had to ask until the place was free",
+ "groups": [
+  "online"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "gor_01"
+ },
+ "online": {
+  "link": "relay",
+  "relay_args": [
+   "--hold",
+   "host:22"
+  ],
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 60",
+     "coins 150",
+     "wait_peer here 60000",
+     "wait_peer !here 60000",
+     "wait_peer here 60000",
+     "wait 1500"
+    ],
+    "env": {
+     "TTYD_SET_lab_succession": "1",
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_EXIT_FRAMES": 60000,
+     "TTYD_SYNC_BACKGROUND_AT": "4000:17000:close"
+    },
+    "log_must": [
+     "net: the relay: this game is the room's host number 1"
+    ],
+    "log_must_not": [
+     "net: the room has another host now",
+     "\\] f[0-9]+ end: ",
+     "asking first whether one does",
+     "the relay doesn't give this game the host's place"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait_peer here 60000",
+     "wait_peer !here 60000",
+     "wait_peer here 60000",
+     "wait 1200"
+    ],
+    "env": {
+     "TTYD_SET_lab_succession": "1",
+     "TTYD_EXIT_FRAMES": 60000
+    },
+    "log_must": [
+     "at the end, map \\S+ story -?\\d+ coins 150"
+    ],
+    "log_must_not": [
+     "this game takes the room",
+     "\\] f[0-9]+ end: "
+    ]
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false,
+   "linked": true,
+   "names": false
+  }
+ },
+ "timeout": 480
+}

@@ -1,0 +1,87 @@
+{
+ "desc": "the host hand-off in a relay room, the old host's way into the new host's room failing at first (statesync_handoff_pc.inc hoRejoinFrame; $TTYD_SYNC_HANDOFF_JOIN_FAIL=2: its first two tries never get on line, as a relay failure): it tries again 2 s and 4 s later and is in on the third, a guest in seat 2, both playing on. Tried once, one relay failure left it out of the room for good (online_story_swap_02, of1). Each player's last changes wait for the old host to be back in (wait_peer): the tries are 2 s and 4 s of real time, many more frames in a fast game, so fixed waits had them made while it was still out",
+ "groups": [
+  "online"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_SET_lab_handoff": "1"
+ },
+ "online": {
+  "link": "relay",
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 60",
+     "wait_peer here 60000",
+     "give 148",
+     "coins 150",
+     "wait 1400",
+     "online handoff 2",
+     "wait 600",
+     "wait_peer here 60000",
+     "wait 300",
+     "give 149",
+     "coins 20",
+     "wait 1900"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_EXIT_FRAMES": 20000,
+     "TTYD_SYNC_HANDOFF_JOIN_FAIL": 2
+    },
+    "log_must": [
+     "\\[input\\] online handoff 2: asked",
+     "handoff: player 2 says yes",
+     "handoff: this game's host place is taken \\(the relay: another game took it\\)",
+     "test: this try into the guest's place fails \\(the relay not reached\\)",
+     "handoff: not in the room as a guest \\(never on line\\): try 2",
+     "handoff: not in the room as a guest \\(never on line\\): try 3",
+     "handoff: into the room again as a guest: on",
+     "handoff: in the room as a guest after 2 more tries",
+     "handoff: in the new host's room as player 2: done"
+    ],
+    "log_must_not": [
+     "\\] f[0-9]+ end: ",
+     "handoff: player 2's game never hosted the room",
+     "co-op: the host leaves: the guests told",
+     "The room didn't move: couldn't rejoin"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait_peer here 60000",
+     "wait 1400",
+     "wait_peer coop 60000",
+     "wait 300",
+     "give 150",
+     "coins 7",
+     "wait 1900"
+    ],
+    "env": {
+     "TTYD_EXIT_FRAMES": 20000
+    },
+    "log_must": [
+     "handoff: the go: this game takes the room",
+     "handoff: the room's save loaded and the room hosted with the host's session",
+     "handoff: the old host is in this room as player 2|handoff: the room is this game's \\(the old host is in it\\)",
+     "co-op: player 2 is back: seat 2 again"
+    ],
+    "log_must_not": [
+     "\\] f[0-9]+ end: ",
+     "That room already has a host"
+    ]
+   }
+  ],
+  "check": {
+   "names": false
+  }
+ },
+ "timeout": 450
+}

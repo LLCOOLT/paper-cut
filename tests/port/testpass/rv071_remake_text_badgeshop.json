@@ -1,0 +1,80 @@
+{
+ "groups": [
+  "rows071",
+  "rv071_reviewvis"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "desc": "0.7.1 review F1: Text from the remake on (the tester's own remake linked), the Lovely Howz of Badges in Rogueport's plaza (gor_01): the clerk's greeting (badgeshop_04: one paragraph in the remake) shows in the window's own lines and pages, every line inside the balloon; the choice's page holds the question whole (\"So! What can I do for you?!\", not \"you?!\" alone); after I'm buying! the next text (badgeshop_36, added to the open window) starts on its own page, not glued to the last line (\"you?!What kind of badges interes\" past the balloon's edge before); Special Deals and its answer too. Stills of every page.",
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "30",
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_STORY_KICK": "talk:rel_gor__badgeshopper_talk_evt",
+  "TTYD_STORY_KICK_AFTER": "60",
+  "TTYD_EXIT_FRAMES": 6000,
+  "TTYD_REMAKE_TEXT_RAW": "1"
+ },
+ "settings": {
+  "remake_text_lang": 1,
+  "background_input": 1
+ },
+ "timeout": 600,
+ "input": [
+  "wait 300",
+  "dev until message typed 1500",
+  "dev wait 24",
+  "shot p1",
+  "press a",
+  "dev until message typed 600",
+  "dev wait 24",
+  "shot p2",
+  "press_until_choice a 900",
+  "dev until message typed 600",
+  "dev wait 24",
+  "shot choice",
+  "press a",
+  "dev until choice 600",
+  "dev until message typed 600",
+  "dev wait 24",
+  "shot after",
+  "press a",
+  "wait 30",
+  "dev until message typed 600",
+  "dev wait 24",
+  "shot deals",
+  "press_until_control a 1500",
+  "wait 30",
+  "where",
+  "end"
+ ],
+ "expect_shots": [
+  "p1",
+  "p2",
+  "choice",
+  "after",
+  "deals"
+ ],
+ "log_must": [
+  "^\\[input\\] where: map 'gor_01'",
+  "^\\[input\\] end$",
+  "^\\[choice\\] frame x ",
+  "^\\[remake text\\] badgeshop_04: the disc's window kept: start '', end '<o>'",
+  "^\\[remake text\\] laid badgeshop_04 \\(\\d+ columns\\): "
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\[flows\\] FAIL",
+  "SIGSEGV",
+  "\\*\\*\\* crash",
+  "\\bassert",
+  "\\[msg pages\\] Paper Cut's text paged"
+ ],
+ "library": [
+  "us"
+ ]
+}

@@ -1,0 +1,18 @@
+{
+ "desc": "A first start: the pictures the art recipes make from the disc are all made and kept, none waited for on the disk (a flush each held the first frame for seconds, over a minute on a busy disk)",
+ "groups": ["platform"],
+ "versions": ["us"],
+ "env": {
+  "TTYD_WAIT_LOG": 1,
+  "TTYD_EXIT_FRAMES": 120
+ },
+ "log_must": [
+  "art: \\d+ images from the disc's \\(1\\d\\d made, 0 kept from before",
+  "(?m)^\\[start\\] the game starts: its first frame next$"
+ ],
+ "log_must_not": [
+  "art: can't keep"
+ ],
+ "timeout": 240,
+ "new": true
+}

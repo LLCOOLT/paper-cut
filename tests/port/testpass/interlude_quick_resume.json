@@ -1,0 +1,98 @@
+{
+ "desc": "Continue in Peach's and Bowser's parts: from chapter 2's interlude (full run 39a's checkpoint), Peach in the fortress's hall (aji_01, a room that keeps her but never makes her) continued by quick resume: Peach again, her music and doors, and on to TEC and the waltz; then Bowser's stage (kpa_02), continued from its start: Bowser again",
+ "groups": [
+  "saves",
+  "release"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "user_gen": [
+  {
+   "script": "tools/port/full_run_card.py",
+   "args": [
+    "39a_interludes"
+   ],
+   "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+  },
+  {
+   "script": "tools/port/full_run_card.py",
+   "args": [
+    "39a_interludes"
+   ],
+   "dest": "start.gci"
+  }
+ ],
+ "env": {
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_GOD": 1,
+  "TTYD_STORY_WATCH": 600,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_GOD_POWER": 2,
+  "TTYD_AUTO_CHOICE": "pc_cj_rows:1",
+  "TTYD_WATCHDOG": 60,
+  "TTYD_LOAD_SAVE": "{out}/user/start.gci",
+  "TTYD_EXIT_FRAMES": 90000
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control a 3000",
+  "walk_to e_bero 900",
+  "press_until_control a 3000",
+  "walk_to 300 0 900",
+  "wait 180",
+  "where",
+  "shot peach_before",
+  "resume_continue",
+  "wait 600",
+  "press_until_control b 1500",
+  "wait 60",
+  "where",
+  "shot peach_resumed",
+  "walk_to 950 0 1200",
+  "press_until_control a 3000",
+  "walk_to e_bero_5 900",
+  "dance 30000",
+  "wait_map kpa_02 40000",
+  "press_until_control a 3000",
+  "wait 180",
+  "where",
+  "shot bowser_before",
+  "resume_continue",
+  "wait 600",
+  "press_until_control a 3000",
+  "wait 60",
+  "where",
+  "walk_to -1150 -5 600",
+  "where",
+  "shot bowser_resumed",
+  "end"
+ ],
+ "log_must": [
+  "(?s)\\[resume\\] continue: file \\d.*\\[snapshot\\] loaded with Mario's state: Peach.*\\[input\\] where: map 'aji_01'[^\\n]*partner 0 [^\\n]*pose P_",
+  "\\[story\\] frame \\d+: 113 -> 114 \\(map 'aji_17'",
+  "(?s)\\[resume\\] written: kpa_02.*\\[resume\\] continue: file \\d.*\\[input\\] where: map 'kpa_02'[^\\n]*pose KPA",
+  "^\\[input\\] end"
+ ],
+ "allow_failures": [
+  "input",
+  "stuck"
+ ],
+ "timeout": 900,
+ "new": true,
+ "settings": {
+  "quick_resume": 1,
+  "autosave": 1
+ },
+ "expect_shots": [
+  "peach_before",
+  "peach_resumed",
+  "bowser_before",
+  "bowser_resumed"
+ ],
+ "log_must_not": [
+  "\\[resume\\] continue: no snapshot yet",
+  "pose M_"
+ ]
+}

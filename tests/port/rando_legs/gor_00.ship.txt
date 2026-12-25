@@ -1,0 +1,14 @@
+# Rogueport harbour: the ship to Keelhaul Key, once it is Cortez's (segment 70)
+# (a leg of the real playthrough, port/include/port/rando_walk.h: from anywhere in the room, by hand as the story chain does it)
+walk_to 0 -260 600               # round the west of the water to the pier
+walk_to -300 -260 600
+walk_to -232 -200 600
+walk_to -232 100 600
+walk_to -232 200 600
+walk_to 200 195 600
+stick 0 127 6
+stick 0 127 20 a                 # a jump north onto the deck
+walk_to npc コルテス 900
+press a                          # sail (yes)
+press_until_map a muj_00 20000
+press_until_control a 6000

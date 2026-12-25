@@ -218,7 +218,9 @@ on broken models made for it (and `--disc ISO` on every model of a disc).
 - Paper forms: `animPaperPoseDispSub` (the capture a paper form, spin,
   plane, boat, ..., is drawn with) draws Luigi's stand-in and frames it with
   his animation's bounds while there is one; the paper overlay itself still
-  draws through Mario's pose.
+  draws through Mario's pose. The plane's and the boat's paper is painted on
+  the disc with Mario on it, folded in one picture for each step: those are
+  made again with the pick's capture on them (`port/paper_sheets.h`).
 
 ## What ships
 

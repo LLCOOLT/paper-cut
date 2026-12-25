@@ -1,0 +1,80 @@
+{
+ "desc": "A card duel online whose host sends three states that aren't a duel in the middle of it (TTYD_CARDS_BAD: an event's side past the two players, a unit that is no card, a cursor past the hand), as a broken or hostile game may: the other player's game leaves them out, says so once and shows the duel to its end",
+ "groups": [
+  "mpparty",
+  "cards_online"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01,s_bero",
+  "TTYD_STORY": "21",
+  "TTYD_PARTY": "1,2",
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_EXIT_FRAMES": 40000,
+  "TTYD_LABS": "online_party,cards_stage",
+  "TTYD_SET_cards_classic": 0,
+  "TTYD_MODERUN": "1",
+  "TTYD_MODERUN_TATTLES": "all",
+  "TTYD_CARDS_AUTO": "2",
+  "TTYD_RESULTS_PICK": "leave"
+ },
+ "online": {
+  "link": "relay",
+  "check": {
+   "progress": false,
+   "drift": false
+  },
+  "players": [
+   {
+    "role": "host",
+    "backend": "offscreen",
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_CARDS_BAD": "1"
+    },
+    "input": [
+     "wait_peer coop 6000",
+     "wait 300",
+     "together cards",
+     "press_until_pick none 14 3000",
+     "dev until cards over 12000",
+     "wait 400",
+     "press_until_pick a 1 30000",
+     "press_until_control a 3600",
+     "wait 300"
+    ],
+    "log_must": [
+     "^\\[cards2\\] test: three states that aren't a duel sent",
+     "^\\[cards2\\] the duel is over: ",
+     "\\[together\\] the party game is over: back to the adventure"
+    ]
+   },
+   {
+    "role": "guest",
+    "backend": "offscreen",
+    "env": {},
+    "input": [
+     "wait_peer here 6000",
+     "press_until_pick none 14 9000",
+     "dev until cards over 12000",
+     "wait 400",
+     "press_until_pick a 1 30000",
+     "wait 200",
+     "where"
+    ],
+    "log_must": [
+     "^\\[cards2\\] a duel from the host this game can't show \\((an event|a unit's card|a side)\\): left out",
+     "\\[input\\] where: map 'gor_01',"
+    ]
+   }
+  ]
+ },
+ "log_must_not": [
+  "\\*\\*\\* crash"
+ ],
+ "timeout": 900
+}

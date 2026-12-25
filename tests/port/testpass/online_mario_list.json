@@ -1,0 +1,77 @@
+{
+ "desc": "a list the host's game opens for Mario (a full bag's, here) opens on the screen of the guest who plays him, and what they choose there is what's done: the guest throws out the bag's first item, in both games (before: the list was the host's screen's alone, the guest pressing blind)",
+ "groups": [
+  "online",
+  "together"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "21",
+  "TTYD_GSWF": "235",
+  "TTYD_EXIT_FRAMES": 3600
+ },
+ "online": {
+  "pace": 60,
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 200",
+     "give 0x94",
+     "give 0x94",
+     "give 0x94",
+     "give 0x94",
+     "give 0x94",
+     "give 0x94",
+     "give 0x94",
+     "give 0x94",
+     "give 0x94",
+     "give 0x94",
+     "wait 900",
+     "drop 0x95",
+     "wait 600",
+     "until control 900",
+     "wait 900"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_SYNC_SEAT_YES": "1"
+    },
+    "log_must": [
+     "list \\d+: type \\d+, 1[01] rows, for player 2 \\(shown there\\)",
+     "list \\d+: up on player 2's screen",
+     "list \\d+: player 2 chose row 2"
+    ],
+    "log_must_not": [
+     "until COND not reached",
+     "the host's own controller"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait 3400"
+    ],
+    "env": {
+     "TTYD_SYNC_SEAT_ASK_AT": "700:1",
+     "TTYD_SYNC_LIST_PICK": "2"
+    },
+    "log_must": [
+     "list \\d+: the host's list here: type \\d+",
+     "list \\d+: chosen here: row 2"
+    ]
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false
+  },
+  "faults": "delay:70-80"
+ },
+ "timeout": 360
+}

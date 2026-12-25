@@ -1,0 +1,58 @@
+{
+ "desc": "Versus against the computer in the remake look: whoever has had his turn is grey, both sides alike",
+ "groups": [
+  "rmblook"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_WINDOW_SIZE": "1280x720",
+  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_REMAKE_MODEL_LOG": "1",
+  "TTYD_REMAKE_UNITLOOK_LOG": "1",
+  "TTYD_MAP": "gor_01",
+  "TTYD_VERSUS_TEST": "1",
+  "TTYD_MODERUN_VERSUS_CPU": "1",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_AUTO_BATTLE_TURNS": 300
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "widescreen": 1,
+  "remake_look": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1,
+  "skip_scenes": 1
+ },
+ "input": [
+  "wait_seq 4 9000",
+  "wait 900 # dwell",
+  "shot battle",
+  "wait 10",
+  "end"
+ ],
+ "expect_shots": [
+  "battle"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[unitlook\\] unit \\d+ kind \\d+ \\S+:.* grey"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "\\[versus\\] test not started"
+ ],
+ "timeout": 600
+}

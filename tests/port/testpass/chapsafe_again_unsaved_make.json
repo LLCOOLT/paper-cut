@@ -1,0 +1,45 @@
+{
+ "desc": "A save in a replay and a chapter started again, part 1 (of 2): the file saved in chapter 1 is loaded, its replay ends and isn't saved; a Star Piece is found after it (its flag), and chapter 2 is started from the results page, not saved either",
+ "groups": [
+  "saves",
+  "save_safety"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "settings": {
+  "background_input": 1,
+  "quick_resume": 0,
+  "crash_safe_resume": 0,
+  "autosave": 0
+ },
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 15000,
+  "TTYD_LOAD_SAVE": "{out}/user/USA/Card A/01-G8ME-mariost_save_file.gci",
+  "TTYD_LOAD_SAVE_SLOT": "0"
+ },
+ "user_from": "chapsafe_unsaved_end_make",
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control a 3000",
+  "wait 120",
+  "story 70",
+  "press_until_map a gor_01 4000",
+  "press_until_control a 3000",
+  "wait 60",
+  "flag 5600",
+  "where flag 5600",
+  "press_until_map a win_06 9000",
+  "press_until_control a 6000",
+  "wait 120",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "\\[chapters\\] a save made during chapter 1's replay: it goes on",
+  "\\[input\\] where flag.*5600[^\\n]*= ?1[\\s\\S]*\\[chapters\\] chapter 2 again from gor_01"
+ ],
+ "timeout": 400
+}

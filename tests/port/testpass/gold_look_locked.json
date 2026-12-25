@@ -1,0 +1,72 @@
+{
+ "desc": "Gold (GitHub discussion #15), locked: a file without every Tattle, badge and recipe; the Wardrobe's Gold row reads Locked and says how it is earned, left/right and A do nothing (the refusal sound), nothing is painted gold, and the setting is in the settings dump",
+ "groups": [
+  "cosmetics",
+  "gold_look"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_WARDROBE_ROW": "Gold",
+  "TTYD_SPEECH_LOG": "{out}/speech.txt",
+  "TTYD_SETTINGS_DUMP": "{out}/settings_dump.txt",
+  "TTYD_COSMETIC_DUMP": "{out}",
+  "TTYD_EXIT_FRAMES": 1500
+ },
+ "settings": {
+  "tts": 2,
+  "playable_luigi": 0
+ },
+ "input": [
+  "press_until_control b 900",
+  "wait 60",
+  "press start",
+  "wait 60",
+  "press_until_tab right wardrobe 600",
+  "wait 20",
+  "press a",
+  "wait 50",
+  "shot wardrobe_locked",
+  "press right",
+  "wait 30",
+  "press a",
+  "wait 30",
+  "shot wardrobe_locked_pressed",
+  "press b",
+  "wait 10",
+  "press b",
+  "wait 10",
+  "press b",
+  "wait 60",
+  "shot field_plain",
+  "end"
+ ],
+ "expect_shots": [
+  "wardrobe_locked",
+  "wardrobe_locked_pressed",
+  "field_plain"
+ ],
+ "log_must": [
+  "\\[gold\\] file in play: locked"
+ ],
+ "log_must_not": [
+  "\\[gold\\] look on",
+  "\\[gold\\] unlocked",
+  "\\[cosmetics\\] dump a_a_mario"
+ ],
+ "file_must": {
+  "speech.txt": [
+   "Gold, Locked\\. Earned with every Tattle, badge and recipe"
+  ],
+  "settings_dump.txt": [
+   "(?m)^\\S+\\tgold_look\\t0\\t"
+  ]
+ },
+ "timeout": 240
+}

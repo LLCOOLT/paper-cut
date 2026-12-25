@@ -15,7 +15,16 @@ mod, no game data. The tests never reach GameBanana ($TTYD_MODBROWSE_API names t
   make_modbrowse_fixture.py DEST cache       DEST (a file: mods_browse_cache.json) as Paper Cut keeps the listing, an
                                              hour old: two made-up mods (the list shown with no connection)
   make_modbrowse_fixture.py DEST opened      DEST (a file: mods_browse_opened.txt) saying Get opened "Shine Sprite
-                                             Hats" a minute ago"""
+                                             Hats" a minute ago
+  make_modbrowse_fixture.py DEST texlisting  the six, then made-up packs of the linked games (their own GameBanana game
+                                             ids: Paper Mario 8116, Super Paper Mario 6576, Sticker Star 6571), one of
+                                             them not a texture pack (Browse's Texture packs list)
+  make_modbrowse_fixture.py DEST texdownloads  DEST as a Downloads folder: "Flipside HD Pack/" (a Dolphin pack in its
+                                             R8PE01 folder: Super Paper Mario's), Toad_Town_Retexture_v2.zip (an N64
+                                             pack's PAPER MARIO#... files, opened with Get from the list) and a
+                                             mods_browse_opened.txt beside it (copied in by the row's user_gen)
+  make_modbrowse_fixture.py DEST texopened   DEST (a file: mods_browse_opened.txt) saying Get opened Paper Mario's
+                                             "Toad Town Retexture" a minute ago"""
 import json
 import os
 import struct
@@ -43,6 +52,15 @@ def png(path, w, h, seed):
                 chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
 
 
+# the linked games' made-up packs: id, name, author, category, GameBanana game, picture
+LINKED = [
+    (1000201, "Petal Meadows HD", "BloomTex", "Textures", 8116, True),
+    (1000202, "Toad Town Retexture", "MushroomInk", "Skins", 8116, False),
+    (1000203, "Flipside HD Textures", "PixlPaint", "Skins", 6576, True),
+    (1000204, "Pixl Glow Tweak", "PixlPaint", "Other/Misc", 6576, True),
+    (1000205, "Sticker Shine Pack", "StickyFingers", "Skins", 6571, True),
+]
+
 MODS = [
     # id, name, author, category, version, likes, views, updated (days ago), added (days ago), picture
     (1000001, "Goombella Recolor (US)", "PaperFan01", "Partner", "1.0", 12, 900, 3, 40, True),
@@ -62,7 +80,7 @@ EXTRA = [(1000100 + n, "%s %s %d" % (EXTRA_WORDS[n % 10], EXTRA_KINDS[n % 6], n 
          for n in range(24)]
 
 
-def listing(dest, many=False):
+def listing(dest, many=False, linked=False):
     os.makedirs(dest, exist_ok=True)
     now = int(time.time())
     records = []
@@ -83,6 +101,18 @@ def listing(dest, many=False):
             r["_aPreviewMedia"]["_aImages"].append({"_sType": "screenshot",
                                                      "_sBaseUrl": "https://images.gamebanana.com/img/ss/mods",
                                                      "_sFile": file, "_sFile220": file})
+        records.append(r)
+    for i, (mid, name, author, cat, game, pic) in enumerate(LINKED if linked else []):
+        r = dict(records[0], _idRow=mid, _sName=name, _aSubmitter={"_idRow": 9100 + i, "_sName": author},
+                 _aGame={"_idRow": game, "_sName": "made-up"}, _aRootCategory={"_sName": cat}, _sVersion="",
+                 _nLikeCount=5 + i, _nViewCount=100 + i, _tsDateModified=now - (2 + i) * 86400,
+                 _aPreviewMedia={"_aImages": []})
+        if pic:
+            file = "thumb_%d.png" % mid
+            png(os.path.join(dest, file), 110, 88, (i + 3) % 9)
+            r["_aPreviewMedia"] = {"_aImages": [{"_sType": "screenshot",
+                                                 "_sBaseUrl": "https://images.gamebanana.com/img/ss/mods",
+                                                 "_sFile": file, "_sFile220": file}]}
         records.append(r)
     # not this game's, and not a mod: both left out
     records.append(dict(records[0], _idRow=1000099, _sName="Another Game's Mod", _aGame={"_idRow": 19143}))
@@ -120,6 +150,25 @@ def downloads(dest, one):
         f.write(b"7z\xbc\xaf\x27\x1c synthetic")
 
 
+def texdownloads(dest):
+    os.makedirs(dest, exist_ok=True)
+    spm = os.path.join(dest, "Flipside HD Pack", "R8PE01")
+    os.makedirs(spm, exist_ok=True)
+    png(os.path.join(spm, "tex1_8x8_00000000cafef00d_14.png"), 8, 8, 5)
+    with zipfile.ZipFile(os.path.join(dest, "Toad_Town_Retexture_v2.zip"), "w") as z:
+        z.writestr("PAPER MARIO/readme.txt", "Synthetic test pack for Paper Cut (no game data).\n")
+        buf = os.path.join(dest, "_pm64.png")
+        png(buf, 8, 8, 6)
+        z.write(buf, "PAPER MARIO/PAPER MARIO#1234ABCD#0#2_all.png")
+        os.remove(buf)
+
+
+def texopened(dest):
+    os.makedirs(os.path.dirname(os.path.abspath(dest)), exist_ok=True)
+    with open(dest, "w", encoding="utf-8", newline="\n") as f:
+        f.write("%d\tToad Town Retexture\tpm64\n" % (int(time.time()) - 60))
+
+
 def opened(dest):
     os.makedirs(os.path.dirname(os.path.abspath(dest)), exist_ok=True)
     with open(dest, "w", encoding="utf-8", newline="\n") as f:
@@ -139,8 +188,12 @@ def main():
     if len(sys.argv) != 3:
         sys.exit(__doc__)
     dest, what = sys.argv[1], sys.argv[2]
-    if what in ("listing", "many"):
-        listing(dest, what == "many")
+    if what in ("listing", "many", "texlisting"):
+        listing(dest, what == "many", what == "texlisting")
+    elif what == "texdownloads":
+        texdownloads(dest)
+    elif what == "texopened":
+        texopened(dest)
     elif what in ("downloads", "one"):
         downloads(dest, what == "one")
     elif what == "cache":

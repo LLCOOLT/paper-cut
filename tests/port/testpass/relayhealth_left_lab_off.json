@@ -1,0 +1,60 @@
+{
+ "desc": "The relay's health: the host picks each their own game (online_own), an experimental mode the guest has off (TTYD_LABS none): the guest is told 'The host is playing an experimental mode. Turn it on in Settings to join.', leaves, and tells the relay why ('note left_lab_off'); the guest's notice of why comes up after it has left (before, it was dropped with the room's)",
+ "groups": [
+  "online",
+  "relayhealth"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "alone": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_EXIT_FRAMES": 2400
+ },
+ "online": {
+  "link": "local",
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 2300"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": -1,
+     "TTYD_EXIT_FRAMES": 2400,
+     "TTYD_LABS": "all,online_own"
+    }
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait 2300"
+    ],
+    "env": {
+     "TTYD_LABS": "none"
+    },
+    "log_must": [
+     "labs: the host plays a mode that is a Lab here \\(off\\): off line",
+     "net: leaving the room by itself \\(lab_off\\): told the relay's health",
+     "\\[coop\\] The host is playing an experimental mode\\. Turn it on in Settings to join\\."
+    ],
+    "log_must_not": [
+     "\\[coop\\] notice dropped \\(this game left the room\\): The host is playing an experimental mode"
+    ]
+   }
+  ],
+  "check": {
+   "linked": false,
+   "progress": false,
+   "names": false,
+   "drift": false,
+   "relay_health": {
+    "play.guest_left": 1,
+    "left.lab_off": 1
+   }
+  }
+ },
+ "timeout": 400
+}

@@ -1,0 +1,74 @@
+{
+ "desc": "Audio oracle, the pedestal scene (tik_05 mahojin_event) with the remake's sound effects: the circle and map sounds, the remake's #h44bb199f2d2ca724/5 standing in for the GameCube's song-type effects, heard and held against aoracle_scene_pedestal_gc (playtest 12-20: silent, the stand-in muted at 0 because the game's sequence voices weren't counted as their slot's, so the game's sound read as never heard); left out: steps, landings, text blips, windows and the ambience (the walk up and the talk, quiet under the scene's sounds); the remake's circle and map sounds swell in from silence with no onset: heard by their own dumped waves at 0.35 (0.4 found; 0 when muted), held by sfx_hold",
+ "groups": [
+  "audio",
+  "audio_oracle",
+  "aoracle_sfx",
+  "aoracle_remake",
+  "remake_sfx"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "env": {
+  "TTYD_AUDIO_WAV": "{out}/audio.wav",
+  "TTYD_AUDIO_RATE": 48000,
+  "TTYD_MUSIC_LOG": 1,
+  "TTYD_SFX_LOG": 1,
+  "TTYD_MAP": "tik_05",
+  "TTYD_STORY": "17",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 6000,
+  "TTYD_REMAKE_MUSIC_DIR": "{remakedir}",
+  "TTYD_REMAKE_SFX": "1",
+  "TTYD_REMAKE_SFX_LOG": "1",
+  "TTYD_REMAKE_SFX_DUMP": "{out}"
+ },
+ "settings": {
+  "music_volume": 0,
+  "ambience_volume": 0,
+  "background_input": 1,
+  "skip_scenes": 0,
+  "skip_any_scene": 0,
+  "remake_music": 1,
+  "remake_sfx_on": 1
+ },
+ "input": [
+  "wait_map tik_05 900",
+  "press_until_control b 1500",
+  "wait 60",
+  "walk_to 0 -100 600",
+  "wait 200",
+  "walk_to 0 -250 600",
+  "wait 2700  # (the pedestal's scene: KAKAGERU2 at the circle, KAKAGERU2_2 under the map, ~30 s held)",
+  "end"
+ ],
+ "log_must": [
+  "^\\[remake sfx\\] SFX_EVT_MAP_KAKAGERU2 -> #h44bb199f2d2ca724 ",
+  "^\\[sfx log\\] frame \\d+: SFX_EVT_MAP_KAKAGERU2, ",
+  "^\\[sfx log\\] frame \\d+: SFX_EVT_MAP_KAKAGERU2_2, ",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "STUCK",
+  "OSPanic",
+  "\\[input\\] FAIL",
+  "TWICE: ",
+  "(?<! 0 )can't be read"
+ ],
+ "timeout": 600,
+ "audio_oracle": {
+  "music": false,
+  "sfx": true,
+  "sfx_baseline": "aoracle_scene_pedestal_gc",
+  "sfx_hold": [
+   "^SFX_EVT_MAP_KAKAGERU2$",
+   "^SFX_EVT_MAP_KAKAGERU2_2$"
+  ],
+  "sfx_ignore": "^SFX_(AMB_|MARIO_MOVE|MARIO_LANDING|PARTY_|MESSAGE|WINDOW_)",
+  "sfx_wave_corr": 0.35
+ }
+}

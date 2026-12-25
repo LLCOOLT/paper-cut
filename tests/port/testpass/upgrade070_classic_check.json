@@ -1,0 +1,39 @@
+{
+ "desc": "upgrade: tools/port/upgrade070_compare.py --classic (upgrade_compare.txt): every setting 0.7.0 had on its Classic+ reads the same in this release but Faster text outside battle",
+ "groups": [
+  "upgrade",
+  "upgrade070"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "user_from": "upgrade070_classic_open",
+ "user_gen": [
+  {
+   "script": "tools/port/upgrade070_compare.py",
+   "dest": "upgrade_compare.txt",
+   "args": [
+    "{repo}/local-docs/testpass/{run}",
+    "{version}",
+    "--classic"
+   ]
+  }
+ ],
+ "env": {
+  "TTYD_LABS": null,
+  "TTYD_MAP": "gor_01",
+  "TTYD_EXIT_FRAMES": 30
+ },
+ "file_must": {
+  "user/upgrade_compare.txt": [
+   "^RESULT ok$"
+  ]
+ },
+ "file_must_not": {
+  "user/upgrade_compare.txt": [
+   "^FAIL "
+  ]
+ },
+ "timeout": 120
+}

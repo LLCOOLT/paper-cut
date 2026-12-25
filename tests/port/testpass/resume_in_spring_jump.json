@@ -1,0 +1,134 @@
+{
+ "desc": "The game closed in the middle of a Spring Jump (Petal Meadows, hei_00): the snapshot for Continue is the last one on the ground, so Continue has him stand there",
+ "groups": [
+  "saves",
+  "save_safety"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_gen": [
+  {
+   "script": "tools/port/save_card.py",
+   "args": [
+    "89_sirens"
+   ],
+   "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+  },
+  {
+   "script": "tools/port/save_card.py",
+   "args": [
+    "89_sirens,map=hei_00,pos=-100:27:50",
+    "--resume",
+    "1"
+   ],
+   "dest": "start.gci"
+  }
+ ],
+ "settings": {
+  "quick_resume": 1,
+  "autosave": 0,
+  "background_input": 1,
+  "spring_jump_standing": 0
+ },
+ "env": {
+  "TTYD_LOAD_SAVE": "{out}/user/start.gci",
+  "TTYD_LOAD_SAVE_SLOT": "0",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 12000
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control a 6000",
+  "wait 120",
+  "where",
+  "stick 0 0 21 a",
+  "stick 100 0 1 a",
+  "stick 71 71 1 a",
+  "stick 0 100 1 a",
+  "stick -71 71 1 a",
+  "stick -100 0 1 a",
+  "stick -71 -71 1 a",
+  "stick 0 -100 1 a",
+  "stick 71 -71 1 a",
+  "stick 100 0 1 a",
+  "stick 71 71 1 a",
+  "stick 0 100 1 a",
+  "stick -71 71 1 a",
+  "stick -100 0 1 a",
+  "stick -71 -71 1 a",
+  "stick 0 -100 1 a",
+  "stick 71 -71 1 a",
+  "stick 100 0 1 a",
+  "stick 71 71 1 a",
+  "stick 0 100 1 a",
+  "stick -71 71 1 a",
+  "stick -100 0 1 a",
+  "stick -71 -71 1 a",
+  "stick 0 -100 1 a",
+  "stick 71 -71 1 a",
+  "stick 100 0 1 a",
+  "stick 71 71 1 a",
+  "stick 0 100 1 a",
+  "stick -71 71 1 a",
+  "stick -100 0 1 a",
+  "stick -71 -71 1 a",
+  "stick 0 -100 1 a",
+  "stick 71 -71 1 a",
+  "stick 100 0 1 a",
+  "stick 71 71 1 a",
+  "stick 0 100 1 a",
+  "stick -71 71 1 a",
+  "stick -100 0 1 a",
+  "stick -71 -71 1 a",
+  "stick 0 -100 1 a",
+  "stick 71 -71 1 a",
+  "stick 100 0 1 a",
+  "stick 71 71 1 a",
+  "stick 0 100 1 a",
+  "stick -71 71 1 a",
+  "stick -100 0 1 a",
+  "stick -71 -71 1 a",
+  "stick 0 -100 1 a",
+  "stick 71 -71 1 a",
+  "stick 100 0 1 a",
+  "stick 71 71 1 a",
+  "stick 0 100 1 a",
+  "stick -71 71 1 a",
+  "stick -100 0 1 a",
+  "stick -71 -71 1 a",
+  "stick 0 -100 1 a",
+  "stick 71 -71 1 a",
+  "wait 24",
+  "where",
+  "shot springing",
+  "resume_continue",
+  "wait 300",
+  "wait 120",
+  "press_until_control b 3000",
+  "wait 60",
+  "where",
+  "shot continued",
+  "press_until_menu start 600",
+  "wait 60",
+  "press b",
+  "wait 60",
+  "where",
+  "end"
+ ],
+ "expect_shots": [
+  "springing",
+  "continued"
+ ],
+ "log_must": [
+  "(?s)motion 20, .*\\[resume\\] continue: file 1",
+  "(?s)\\[resume\\] continue: file 1.*where: map 'hei_00', Mario at -?\\d+ \\d\\d? .*control 1.* motion 0,",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "\\[resume\\] no floor where the save was made"
+ ],
+ "timeout": 400
+}

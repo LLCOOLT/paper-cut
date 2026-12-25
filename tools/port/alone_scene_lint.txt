@@ -1,0 +1,75 @@
+# Every place that reads the partner without asking whether anyone is out, and why it is safe with Mario alone
+# (tools/port/alone_scene_lint.py; port/include/port/alone.h).
+#   <C|loop> <file> <function or script> | why
+C rels/eki/src/eki_00.c moamoa_hit_check | nokonokoGetStatus(NULL) is 0, and only Koops or Bobbery out goes further
+C rels/las/src/las_05.c party_hit | party_hit_check is 0 with nobody out, asked first
+C rels/las/src/las_05.c party_hit_check | party_hit_check is 0 with nobody out, asked first
+C rels/muj/src/muj.c muj_npc_buruburu | the partner is only read for the actor "extparty", which the scenes with a follower name
+C rels/rsh/src/rsh_05.c moamoa_hit_check | nokonokoGetStatus(NULL) is 0, and only Koops or Bobbery out goes further
+C rels/rsh/src/rsh_06.c moamoa_hit_check | nokonokoGetStatus(NULL) is 0, and only Koops or Bobbery out goes further
+C rels/tik/src/tik_02.c tik_npc_buruburu | the partner is only read for the actor "extparty", which the scenes with a follower name
+C src/event/evt_mario.c evt_mario_set_prev_party_dokan | the partner it has just put out itself
+C src/mario/mario.c marioCheckMenuDisable | reads the slot only as Vivian hides him or Yoshi carries him
+C src/mario/mario_party.c marioUseParty | leaves before it with slot 0 empty
+C src/motion/mot_dokan.c _partyEntry | the partner it has just put out itself
+C src/party.c partyCountActive | the slot is looked at first (partyPtrTbl)
+C src/party.c partyEntry | the partner it has just put out itself
+C src/party.c partyEntry2 | the partner it has just put out itself
+C src/party.c partyEntry2Hello | the partner it has just put out itself
+C src/party.c partyEntry2Pos | the partner it has just put out itself
+C src/party.c partyEntryMain | the partner it has just put out itself
+C src/party.c partyEntryPos | the partner it has just put out itself
+C src/party.c partyKill | leaves with a NULL partner first
+C src/party/party_chuchu.c chuchu_searchObject | Ms. Mowz's own script: she is out
+C src/party/party_chuchu.c set_msg | Ms. Mowz's own script: she is out
+C src/party/party_motion.c party_motion_homing_walk | a partner's own walk: he is out
+C src/party/party_nokonoko.c nokonoko_use_cancel | nokonokoGetStatus(NULL) is 0
+C src/party/party_yoshi.c marioRideYoshi | only while riding (yoshiGetStatus is 0 with nobody out)
+C src/party/party_yoshi.c marioYoshiForceCancel | only while riding (yoshiGetStatus is 0 with nobody out)
+loop rels/aji/src/aji_01.c ele_1 | waits for the shell and the bomb to be over: 0 with nobody out; the ride ends by its own time
+loop rels/aji/src/aji_01.c ele_2 | waits for the shell and the bomb to be over: 0 with nobody out; the ride ends by its own time
+loop rels/aji/src/aji_06.c aji_06_init_evt | ends after 30 turns at the latest, at once where Mario stands in
+loop rels/aji/src/aji_07.c aji_07_init_evt | ends after 30 turns at the latest, at once where Mario stands in
+loop rels/aji/src/aji_09.c aji_09_init_evt | ends after 30 turns at the latest, at once where Mario stands in
+loop rels/bom/src/bom_01.c evt_taihou | ends by its own time; the partner is only carried along
+loop rels/dou/src/dou_04.c box_trans | runs as long as the room; a name of 0 (nobody) carries nobody
+loop rels/dou/src/dou_04.c lift_event_00 | runs as long as the room; a name of 0 (nobody) carries nobody
+loop rels/dou/src/dou_04.c lift_event_01 | runs as long as the room; a name of 0 (nobody) carries nobody
+loop rels/gon/src/gon_03.c tegami_event | Koops is brought out for it first
+loop rels/gon/src/gon_04.c evt_kaidan_pera | a counted loop
+loop rels/gor/src/gor_00.c option_ship_mario | ends by Mario's way aboard
+loop rels/gor/src/gor_03.c uraguchi_event | waits for the partner to pass the clerk: Mario stands in, past him
+loop rels/gra/src/gra_00.c name_seikai | the partner is out: evt_party_stop_scene just before it
+loop rels/hei/src/hei_01.c evt_nokorin | waits for the partner to pass the Koopa: Mario stands in; the first partner line brings the partner back
+loop rels/jin/src/jin_04.c hontonosugata_mario | the Ruby Star follows the partner, or Mario standing in, till the scene deletes it
+loop rels/jin/src/jin_06.c jin_06_jumpstand | only with a partner out (evt_mario_get_party first)
+loop rels/jin/src/jin_07.c evt_teresa_box_open | a counted loop
+loop rels/jin/src/jin_08.c oumu_check | the crows and doors that listen only while Vivian hides Mario: needs her by design, stops nothing
+loop rels/jin/src/jin_10.c unpush_evt | ends by Mario; the partner's part only with one out (evt_mario_get_party first)
+loop rels/jin/src/jin_10.c vivi_chk | runs as long as the room
+loop rels/las/src/las_05.c senkaron_event | ends by Mario near him too
+loop rels/las/src/las_18.c vivian_check | the crows and doors that listen only while Vivian hides Mario: needs her by design, stops nothing
+loop rels/las/src/las_21.c floatblk_evt | the lift goes by who stands on it: Mario's own part is enough
+loop rels/las/src/las_22.c kaitendai_evt | runs as long as the room; a name of 0 (nobody) carries nobody
+loop rels/las/src/las_24.c jump_evt | a name of 0 (nobody) is on no block
+loop rels/moo/src/moo_00.c evt_first | a counted loop
+loop rels/mri/src/mri_13.c yuka_event | the floor waits for both within its edge: Mario stands in
+loop rels/mri/src/mri_17.c trap_check | the trap waits for both inside it: Mario stands in
+loop rels/muj/src/muj_00.c option_ship_mario | ends by Mario's way aboard
+loop rels/pik/src/pik_04.c evt_down | ends by its own time; the partner is only carried along
+loop rels/pik/src/pik_04.c evt_up | ends by its own time; the partner is only carried along
+loop rels/tik/src/tik_03.c puni_soguu_3 | the partner has spoken before it, so is out
+loop rels/tik/src/tik_07.c tik_07_down_evt | ends after 30 turns at the latest, at once where Mario stands in
+loop rels/tou/src/tou_01.c evt_gondora_updown | ends by its own time; the partner is only carried along
+loop rels/tou/src/tou_04.c evt_gardman3 | the partner has spoken before it, so is out
+loop rels/tou/src/tou_06.c tou_06_init_evt | ends after 30 turns at the latest, at once where Mario stands in
+loop rels/usu/src/usu_00.c usu00_check_vivian | the crows and doors that listen only while Vivian hides Mario: needs her by design, stops nothing
+loop rels/usu/src/usu_00.c usu00_crowAB_talk_event | the crows and doors that listen only while Vivian hides Mario: needs her by design, stops nothing
+loop rels/usu/src/usu_00.c usu00_crowCDE_talk_event | the crows and doors that listen only while Vivian hides Mario: needs her by design, stops nothing
+loop rels/usu/src/usu_01.c usu01_check_vivian | the crows and doors that listen only while Vivian hides Mario: needs her by design, stops nothing
+loop rels/usu/src/usu_01.c usu01_crowFG_talk_event | the crows and doors that listen only while Vivian hides Mario: needs her by design, stops nothing
+loop rels/usu/src/usu_01.c usu01_crowHI_talk_event | the crows and doors that listen only while Vivian hides Mario: needs her by design, stops nothing
+loop rels/usu/src/usu_01.c usu01_crowJ_talk_event | the crows and doors that listen only while Vivian hides Mario: needs her by design, stops nothing
+loop rels/win/src/window/win_04.c meet_clouda2 | an early Japanese version's scene, not built here
+loop src/event/evt_movefloor.c moving_floor | ends by its own time; the partner is only carried along
+loop src/event/evt_movefloor.c ridedown_floor | runs as long as the room; a name of 0 (nobody) carries nobody

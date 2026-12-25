@@ -124,7 +124,7 @@ def g5_start():
              "Remake rules goes to the Remake page, the cursor on Play it like the remake",
              ["settings_p2b_g5", "your_games", "menus"])
     d.update({
-        "env": dict({"TTYD_MAP": "gor_01", "TTYD_STORY": "150", "TTYD_PAUSE_ROW": "Adventure/Remake rules/Remake rules",
+        "env": dict({"TTYD_MAP": "gor_01", "TTYD_STORY": "150", "TTYD_PAUSE_ROW": "Games and mods/Your games/Remake rules",
                      "TTYD_REMAKE_PICK": "{remakedir}", "TTYD_EXIT_FRAMES": 3000, "TTYD_WATCHDOG": 300},
                     **NOWHERE, **PHONE),
         "settings": {"background_input": 1, "menu_language": 1, "lab_hd_textures": 1, "remake_look": 1},

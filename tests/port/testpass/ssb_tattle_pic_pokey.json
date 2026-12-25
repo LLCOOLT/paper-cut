@@ -1,0 +1,65 @@
+{
+ "desc": "Tattle card picture of Tower Power Pokey (a Sticker Star boss; the card's picture was small and at the top of its frame, playtest 2026-12-20): $TTYD_SSB_TEST=1 takes Mario to Star Haven, he talks to it and picks Bring it on!, Goombella tattles it (TTYD_AUTO_TATTLE) and the card is captured once it rests (TTYD_TATTLE_SHOT); tattle_check wants its picture to fill a good share of the frame",
+ "groups": [
+  "ss_bosses",
+  "tattle"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "60",
+  "TTYD_EXIT_FRAMES": 30000,
+  "TTYD_GOD": "1",
+  "TTYD_PARTY": "2,1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_SS_SOURCE": "{ssdisc}",
+  "TTYD_SSB_TEST": "1",
+  "TTYD_AUTO_TATTLE": "1",
+  "TTYD_TATTLE_SHOT": "1",
+  "TTYD_AUTO_BATTLE": "1"
+ },
+ "settings": {
+  "lab_ss_link": 1,
+  "ss_bosses": 1,
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1
+ },
+ "input": [
+  "wait 240",
+  "press_until_control b 3000",
+  "wait 600",
+  "talk pc_ssb_1 30000",
+  "wait_seq 4 1500",
+  "wait_battle 600",
+  "wait_battle 2400",
+  "wait 60",
+  "end"
+ ],
+ "log_must": [
+  "^\\[ssb\\] Tower Power Pokey waits in Star Haven",
+  "^\\[tattle\\] card: kind \\d+ ",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "STUCK",
+  "\\*\\*\\* crash",
+  "\\[ssb\\] Gooper Blooper: the model .* (isn't there|wasn't made)",
+  "\\[ssb\\] Gooper Blooper: no fight"
+ ],
+ "timeout": 900,
+ "expect_shots": [],
+ "tattle_check": {
+  "min": 0.12,
+  "max": 0.95,
+  "count": 1,
+  "aspect": true
+ }
+}

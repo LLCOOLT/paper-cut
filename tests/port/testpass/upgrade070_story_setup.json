@@ -1,0 +1,26 @@
+{
+ "desc": "upgrade, 0.7.0 side: a first start of 0.7.0 with its Story setup put in place (Classic+, Story rules)",
+ "groups": [
+  "upgrade",
+  "upgrade070"
+ ],
+ "versions": [
+  "us"
+ ],
+ "tree": "ref070",
+ "fresh_install": true,
+ "env": {
+  "TTYD_LABS": null,
+  "TTYD_SETUP_BASELINE": null,
+  "TTYD_PRESETS_TEST": "show",
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 400,
+  "TTYD_SETUP_USE": "plus,story,",
+  "TTYD_SETTINGS_DUMP": "{out}/settings_dump.txt"
+ },
+ "log_must": [
+  "^\\[setup\\] shown: Classic\\+, Story \\(0 differ"
+ ],
+ "timeout": 300
+}

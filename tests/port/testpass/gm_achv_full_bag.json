@@ -15,7 +15,8 @@
   "TTYD_AUTO_TEXT": "1",
   "TTYD_RULE_TRACE": "1",
   "TTYD_EXIT_FRAMES": 20000,
-  "TTYD_ACHIEVEMENT_FILE": "1"
+  "TTYD_ACHIEVEMENT_FILE": "1",
+  "TTYD_SHOT_LIVE": "1"
  },
  "settings": {
   "background_input": 1,
@@ -26,6 +27,7 @@
   "wait 240",
   "press_until_control b 1500",
   "wait 30",
+  "until map ready 900",
   "give 0x1",
   "give 0x94",
   "give 0x94",

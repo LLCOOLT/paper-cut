@@ -1,0 +1,81 @@
+{
+ "desc": "Day and night in the Great Tree (mri_02): a save state taken at night and loaded by day has the shafts of light as the game draws them by day. Each hour's change lists the map's objects ($TTYD_DAYNIGHT_OBJS): the shafts are dim in the two lists made at night, not in the one after the load. Before, they stayed dim until the room was loaded again.",
+ "groups": [
+  "daynight",
+  "quick_states"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_MAP": "mri_02",
+  "TTYD_STORY": "98",
+  "TTYD_PARTY": "1,2,3",
+  "TTYD_DAYNIGHT_OBJS": "1",
+  "TTYD_GOD": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 6000
+ },
+ "settings": {
+  "background_input": 1,
+  "daynight": 1,
+  "daynight_test_hour": 49,
+  "widescreen": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "skip_any_scene": 1
+ },
+ "input": [
+  "press_until_control b 3000",
+  "wait 60",
+  "setting daynight_test_hour 50",
+  "wait 60",
+  "shot day",
+  "setting daynight_test_hour 89",
+  "wait 240",
+  "setting daynight_test_hour 90",
+  "wait 60",
+  "shot night",
+  "state save 1",
+  "wait 60",
+  "setting daynight_test_hour 49",
+  "wait 240",
+  "setting daynight_test_hour 50",
+  "wait 60",
+  "state load 1",
+  "wait 240",
+  "setting daynight_test_hour 51",
+  "wait 30",
+  "shot loaded_by_day",
+  "setting daynight_test_hour 89",
+  "wait 240",
+  "shot loaded_night",
+  "end"
+ ],
+ "log_must": [
+  "^\\[savestate\\] Saved state 1 ",
+  "^\\[savestate\\] Loaded state 1 ",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 420,
+ "expect_shots": [
+  "day",
+  "night",
+  "loaded_by_day",
+  "loaded_night"
+ ],
+ "log_count": [
+  {
+   "rx": "^\\[dnobj\\] mri_02 \\d+: .* col=(?!00000000)\\w{8} .*tex=\\S*hikari",
+   "min": 2,
+   "max": 2
+  }
+ ]
+}

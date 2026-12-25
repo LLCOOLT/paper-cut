@@ -13,7 +13,7 @@
  "env": {
   "TTYD_EXIT_FRAMES": 3300,
   "TTYD_LABS": null,
-  "TTYD_PAUSE_ROW": "Controls/Mouse and more/Item wheel"
+  "TTYD_PAUSE_ROW": "Controls/Wheels/Item wheel"
  },
  "input": [
   "wait_seq 2 3000",

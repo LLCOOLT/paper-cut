@@ -1,0 +1,124 @@
+{
+ "desc": "The host's save copy (16 KB) by UDP at 10% loss, eight times, with coins and story flags right behind each: it goes in pieces, each sent again alone, so what comes behind it waits two round trips at most (nearly always) and the saves arrive whole. Before, one lost piece sent all 16 KB again",
+ "groups": [
+  "online"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_ONL_NET": "1",
+  "TTYD_GOD": 1,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_SYNC_DIRECT": "force",
+  "TTYD_SYNC_STUN": "none",
+  "TTYD_SYNC_UDP_FAULTS": "lat:65,jitter:20,loss:10,seed:5"
+ },
+ "online": {
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait_peer here 6000",
+     "wait 600",
+     "save",
+     "wait 6",
+     "coins 3",
+     "wait 6",
+     "flag 1000",
+     "wait 6",
+     "coins 2",
+     "wait 240",
+     "save",
+     "wait 6",
+     "coins 3",
+     "wait 6",
+     "flag 1001",
+     "wait 6",
+     "coins 2",
+     "wait 240",
+     "save",
+     "wait 6",
+     "coins 3",
+     "wait 6",
+     "flag 1002",
+     "wait 6",
+     "coins 2",
+     "wait 240",
+     "save",
+     "wait 6",
+     "coins 3",
+     "wait 6",
+     "flag 1003",
+     "wait 6",
+     "coins 2",
+     "wait 240",
+     "save",
+     "wait 6",
+     "coins 3",
+     "wait 6",
+     "flag 1004",
+     "wait 6",
+     "coins 2",
+     "wait 240",
+     "save",
+     "wait 6",
+     "coins 3",
+     "wait 6",
+     "flag 1005",
+     "wait 6",
+     "coins 2",
+     "wait 240",
+     "save",
+     "wait 6",
+     "coins 3",
+     "wait 6",
+     "flag 1006",
+     "wait 6",
+     "coins 2",
+     "wait 240",
+     "save",
+     "wait 6",
+     "coins 3",
+     "wait 6",
+     "flag 1007",
+     "wait 6",
+     "coins 2",
+     "wait 240",
+     "wait 300"
+    ],
+    "log_must": [
+     "direct connection to player 2 up",
+     "co-op: the host's save to the guests for their copies \\(it saved\\)"
+    ],
+    "env": {},
+    "log_must_not": [
+     "WIRE:",
+     "DRIFT"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait_peer here 6000",
+     "wait 3200"
+    ],
+    "log_must": [
+     "direct connection to player 1 up",
+     "reliable: \\d+ waited for an earlier one, [0-9] over two round trips"
+    ],
+    "env": {},
+    "log_must_not": [
+     "WIRE:",
+     "DRIFT"
+    ]
+   }
+  ],
+  "link": "relay",
+  "pace": 60
+ },
+ "timeout": 600
+}

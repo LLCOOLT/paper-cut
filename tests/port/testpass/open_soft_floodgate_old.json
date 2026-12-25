@@ -1,0 +1,44 @@
+{
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "timeout": 900,
+ "desc": "Open world: a file whose floodgate was up and whose story went back to 247 (the Gate Handle found and used): put right on entering, and the gate is a way out again",
+ "groups": [
+  "rando",
+  "randofull"
+ ],
+ "env": {
+  "TTYD_STORY": "21",
+  "TTYD_OPEN_SEED": "RFDEFAULT1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_GOD_POWER": "2",
+  "TTYD_EXIT_FRAMES": 40000,
+  "TTYD_MAP": "dou_03,s_bero",
+  "TTYD_PARTY": "1,2,3,4,5,6",
+  "TTYD_OPEN_TRACKS": "5:247",
+  "TTYD_OPEN_FLAGS": "1784",
+  "TTYD_OPEN_ITEMS": "2,3,4,7,8,10,11"
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control a 3000",
+  "where",
+  "where hits s_bero",
+  "end"
+ ],
+ "log_must": [
+  "story 247 -> 248",
+  "where: map 'dou_03'[^\\n]*story 248\\b",
+  "'s_bero' at [^\\n]*exit to dou_09",
+  "\\[input\\] end"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ]
+}

@@ -1,0 +1,50 @@
+{
+ "desc": "Mario's own look in the same field and battle shots as gold_look_battle (its side-by-side reference): Gold off, nothing painted",
+ "groups": [
+  "cosmetics",
+  "gold_look"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "hei_01",
+  "TTYD_STORY": "70",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 4000,
+  "TTYD_GOD": "1",
+  "TTYD_PARTY": "1"
+ },
+ "settings": {
+  "gold_look": 0,
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "playable_luigi": 0
+ },
+ "input": [
+  "wait 240",
+  "press_until_control b 1500",
+  "wait 60",
+  "shot field",
+  "where",
+  "battle 0",
+  "wait_seq 4 1500",
+  "wait 20",
+  "wait_command mario 3000",
+  "wait 30",
+  "shot battle",
+  "end"
+ ],
+ "expect_shots": [
+  "field",
+  "battle"
+ ],
+ "log_must": [
+  "\\[gold\\] file in play: locked"
+ ],
+ "log_must_not": [
+  "\\[gold\\] unlocked"
+ ],
+ "timeout": 300
+}

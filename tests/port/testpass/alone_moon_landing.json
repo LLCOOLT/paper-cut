@@ -1,0 +1,47 @@
+{
+ "desc": "The landing on the Moon (moo_00 before story 358) with Mario alone: the scene moves the partner about long before a line, so Goombella is back as it begins; it is played to its end (358) and Mario walks. The game went through a partner who wasn't there",
+ "groups": [
+  "alone"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "headless",
+ "env": {
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_WHEEL_TEST": "31",
+  "TTYD_WATCHDOG": 60,
+  "TTYD_MAP": "gor_01",
+  "TTYD_PARTY": "1",
+  "TTYD_STORY": 357,
+  "TTYD_EXIT_FRAMES": 12000
+ },
+ "settings": {
+  "background_input": 1
+ },
+ "input": [
+  "until map ready 1800",
+  "until gsw 2023=1 900",
+  "where",
+  "practice warp moo_00",
+  "until map ready=moo_00 1800",
+  "press_until_story a 358 6000",
+  "press_until_control a 3000",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "^\\[alone\\] Mario goes alone: the partner rests \\(partner 1\\)",
+  "^\\[alone\\] a scene with the partner in it: partner 1 back for the scene",
+  "where: map 'gor_01'.*partner 0 \\(none\\)",
+  "where: map 'moo_00'.*story 358.*control 1.*partner 1",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\[flows\\] (FAIL|STUCK)",
+  "\\*\\*\\* crash"
+ ],
+ "timeout": 400
+}

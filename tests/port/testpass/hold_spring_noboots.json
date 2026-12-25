@@ -1,0 +1,47 @@
+{
+ "desc": "Hold to Spring Jump on (hold_spring), no Ultra Boots: A held 40 frames is a plain jump, no Spring Jump, and a tap too.",
+ "groups": [
+  "spring_jump",
+  "release"
+ ],
+ "versions": [
+  "us"
+ ],
+ "env": {
+  "TTYD_MAP": "hei_00",
+  "TTYD_STORY": "405",
+  "TTYD_JUMP_LOG": "1",
+  "TTYD_EXIT_FRAMES": 2000
+ },
+ "settings": {
+  "playable_luigi": 0,
+  "hold_spring": 1
+ },
+ "input": [
+  "press_until_control b 900",
+  "goto -100 27 50",
+  "until still 900",
+  "wait 20",
+  "press a",
+  "watch 60",
+  "expect motion stand 30",
+  "wait 20",
+  "stick 0 0 40 a",
+  "watch 60",
+  "expect motion stand 30",
+  "release",
+  "watch 120",
+  "expect control 30",
+  "expect motion stand 30",
+  "end"
+ ],
+ "log_must": [
+  "\\[jump\\] a jump: the top"
+ ],
+ "timeout": 300,
+ "log_must_not": [
+  "Spring Jump from holding",
+  "a plain jump \\(a tap"
+ ],
+ "backend": "headless"
+}

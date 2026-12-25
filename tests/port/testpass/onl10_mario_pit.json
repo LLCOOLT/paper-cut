@@ -1,0 +1,66 @@
+{
+ "desc": "a guest who leads Mario walks off an edge: he falls once, on both screens, and never on the host's alone",
+ "groups": [
+  "online",
+  "together",
+  "onl10"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "dou_03",
+  "TTYD_STORY": 405,
+  "TTYD_PARTY": "1",
+  "TTYD_GSWF": "0",
+  "TTYD_EXIT_FRAMES": 5600,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_GOD": 1,
+  "TTYD_ONL_MARIO": 1
+ },
+ "online": {
+  "pace": 60,
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "goto 150 268 -440",
+     "wait 200",
+     "press_until_control b 900",
+     "goto 150 268 -440",
+     "wait 3400"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_SYNC_SEAT_YES": "1"
+    },
+    "log_must": [
+     "mario: led by player 2[\\s\\S]*mario: held player 2[\\s\\S]*mario: led by player 2"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait 2300",
+     "stick 0 -127 90",
+     "wait 900",
+     "stick 0 -127 30",
+     "wait 300"
+    ],
+    "env": {
+     "TTYD_SYNC_SEAT_ASK_AT": "1800:1"
+    },
+    "log_must": [
+     "mario: this game's own leads[\\s\\S]*mario: the host's again \\((?!no word)[\\s\\S]*mario: this game's own leads"
+    ]
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false
+  },
+  "faults": "delay:50-50"
+ },
+ "timeout": 420
+}

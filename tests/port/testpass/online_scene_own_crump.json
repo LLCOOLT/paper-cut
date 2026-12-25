@@ -1,0 +1,129 @@
+{
+ "desc": "a guest whose own game still plays the scene after Lord Crump when the host's is over: the Crystal Star the host's takes away stays until the guest's own scene is done (before: taken from under its script, which crashed in Glitzville)",
+ "groups": [
+  "online",
+  "together"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_STORY": "373",
+  "TTYD_PARTY": "1,2",
+  "TTYD_GSWF": "0,235",
+  "TTYD_EXIT_FRAMES": 7600,
+  "TTYD_MAP": "aji_14"
+ },
+ "online": {
+  "pace": 60,
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 7400"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_AUTO_TEXT": 1,
+     "TTYD_STORY_KICK": "rel_aji__evt_boss2",
+     "TTYD_STORY_KICK_AFTER": "1500",
+     "TTYD_STORY_KICK_ROUNDS": 1
+    },
+    "settings": {
+     "skip_any_scene": 0
+    },
+    "log_must_not": [
+     "\\*\\*\\* crash"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait 4500",
+     "press a",
+     "wait 60",
+     "press a",
+     "wait 60",
+     "press a",
+     "wait 60",
+     "press a",
+     "wait 60",
+     "press a",
+     "wait 60",
+     "press a",
+     "wait 60",
+     "press a",
+     "wait 60",
+     "press a",
+     "wait 60",
+     "press a",
+     "wait 60",
+     "press a",
+     "wait 60",
+     "press a",
+     "wait 60",
+     "press a",
+     "wait 60",
+     "press a",
+     "wait 60",
+     "press a",
+     "wait 60",
+     "press a",
+     "wait 60",
+     "press a",
+     "wait 60",
+     "press a",
+     "wait 60",
+     "press a",
+     "wait 60",
+     "press a",
+     "wait 60",
+     "press a",
+     "wait 60",
+     "press a",
+     "wait 60",
+     "press a",
+     "wait 60",
+     "press a",
+     "wait 60",
+     "press a",
+     "wait 60",
+     "press a",
+     "wait 60",
+     "press a",
+     "wait 60",
+     "press a",
+     "wait 60",
+     "press a",
+     "wait 60",
+     "press a",
+     "wait 60",
+     "press a",
+     "wait 60"
+    ],
+    "env": {
+     "TTYD_STORY_KICK": "rel_aji__evt_boss2",
+     "TTYD_STORY_KICK_AFTER": "600",
+     "TTYD_STORY_KICK_ROUNDS": 1,
+     "TTYD_STORY_KICK_HELD": 1
+    },
+    "settings": {
+     "skip_any_scene": 0
+    },
+    "log_must": [
+     "item dummy gone in the other game's \\S+: here once this game's own scene is over"
+    ],
+    "log_must_not": [
+     "\\*\\*\\* crash",
+     "item dummy \\(\\d+\\) taken by the other player: gone here too"
+    ]
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false
+  }
+ },
+ "timeout": 600
+}

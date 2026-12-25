@@ -1,0 +1,27 @@
+{
+ "desc": "Even frame pacing (Display > Frame rate, even_pacing; Aurora 0131-0132): the switch on is read, held off under $TTYD_FAST as the frames run on the game's clock, and Aurora's present log (AURORA_PRESENT_LOG) gives its intervals every 600 presents with the hold off",
+ "groups": [
+  "settings",
+  "display"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "settings": {
+  "even_pacing": 1
+ },
+ "env": {
+  "AURORA_PRESENT_LOG": "1",
+  "TTYD_EXIT_FRAMES": 1500
+ },
+ "log_must": [
+  "^\\[display\\] even frame pacing: off under \\$TTYD_FAST",
+  "^\\[present\\] 600 presents, hold off \\(interval 0\\.00 ms\\): calls p50 [0-9.]+ p90 [0-9.]+ p99 [0-9.]+"
+ ],
+ "log_must_not": [
+  "^\\[display\\] even frame pacing: each frame shown"
+ ],
+ "timeout": 200
+}

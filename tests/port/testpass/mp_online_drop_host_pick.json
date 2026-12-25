@@ -1,0 +1,156 @@
+{
+ "desc": "Online, the host's connection drops for a moment while it changes from Luigi to Bowser and the shell's colour: once it is back the guest sees Bowser in the new colour, and his face by the HP",
+ "groups": [
+  "online",
+  "colour_sync"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "tik_01",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_GOD": 1,
+  "TTYD_EXIT_FRAMES": 30000
+ },
+ "online": {
+  "link": "relay",
+  "players": [
+   {
+    "role": "host",
+    "backend": "offscreen",
+    "env": {
+     "TTYD_SYNC_PICK": 1
+    },
+    "settings": {
+     "cosmetic_cap": 4,
+     "cosmetic_luigi_cap": 9,
+     "cosmetic_peach_dress": 6,
+     "cosmetic_bowser_shell": 6,
+     "playable_luigi": 1,
+     "achievements": 0
+    },
+    "input": [
+     "wait_peer coop 6000",
+     "wait_peer look=2,1 9000",
+     "wait 100",
+     "stick -127 0 40",
+     "wait 200",
+     "setting cosmetic_bobbery_body 1",
+     "wait 30",
+     "wait_peer look=2,2 9000",
+     "wait 150",
+     "shot before",
+     "setting cosmetic_bobbery_fuse 5",
+     "wait 30",
+     "wait_peer look=2,3 9000",
+     "wait 60",
+     "setting cosmetic_mowz_mask 3",
+     "wait_peer !here 9000",
+     "setting playable_luigi 3",
+     "setting cosmetic_bowser_shell 4",
+     "wait 30",
+     "wait_peer here 20000",
+     "wait 400",
+     "shot after",
+     "wait 2500"
+    ]
+   },
+   {
+    "role": "guest",
+    "backend": "offscreen",
+    "settings": {
+     "cosmetic_bowser_shell": 9,
+     "cosmetic_peach_dress": 2,
+     "playable_luigi": 2,
+     "achievements": 0
+    },
+    "input": [
+     "wait_peer here 6000",
+     "wait_peer look=1,1 9000",
+     "wait 100",
+     "stick 127 0 40",
+     "wait 200",
+     "setting cosmetic_bobbery_body 1",
+     "wait 30",
+     "wait_peer look=1,2 9000",
+     "wait 150",
+     "shot before",
+     "setting cosmetic_bobbery_fuse 5",
+     "wait 30",
+     "wait_peer look=1,3 9000",
+     "wait_peer !here 9000",
+     "wait_peer here 20000",
+     "wait 400",
+     "shot after",
+     "wait 60",
+     "wait 60"
+    ],
+    "hue_check": {
+     "after": [
+      {
+       "what": "Bowser's shell purple (the host's)",
+       "box": [
+        0.0625,
+        0.4792,
+        0.4688,
+        0.7917
+       ],
+       "hue": [
+        262,
+        300
+       ],
+       "min": 0.0105
+      },
+      {
+       "what": "Bowser's hide and hair orange",
+       "box": [
+        0.0625,
+        0.4792,
+        0.4688,
+        0.7917
+       ],
+       "hue": [
+        8,
+        40
+       ],
+       "min": 0.0593
+      },
+      {
+       "what": "his face by the HP",
+       "box": [
+        0.025,
+        0.1208,
+        0.0813,
+        0.2083
+       ],
+       "hue": [
+        8,
+        22
+       ],
+       "min": 0.0691
+      }
+     ]
+    }
+   }
+  ],
+  "check": {
+   "progress": false
+  },
+  "relay_args": [
+   "--kill",
+   "host:0",
+   "--forget",
+   "host:0:4"
+  ],
+  "relay_go": {
+   "role": "host",
+   "log": "\\[input\\] setting cosmetic_mowz_mask = 3"
+  }
+ },
+ "timeout": 900
+}

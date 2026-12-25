@@ -6470,6 +6470,20 @@
    ],
    "uses": 1
   },
+  "tou_11.s405.p5-1-2-3-4-6-7": {
+   "map": "tou_11",
+   "env": {
+    "TTYD_MAP": "tou_11",
+    "TTYD_STORY": "405",
+    "TTYD_PARTY": "5,1,2,3,4,6,7"
+   },
+   "foes": "beat",
+   "source": "derive",
+   "used_by": [
+    "lp_gate_hayzee_tou11_poster"
+   ],
+   "uses": 1
+  },
   "tou_12.s163": {
    "map": "tou_12",
    "env": {

@@ -1,0 +1,18 @@
+# from the story chain's 23_great_tree (tools/port/rando_legs.py)
+#at -51 0 0
+walk_to -30 0 120
+stick 127 0 10 a
+stick 127 0 4
+wait 15
+walk_to 0 0 60
+hold down 30
+press_until_control a 3000
+walk_to -105 -450 300
+stick 127 0 34
+stick 127 0 24 a
+wait 10
+walk_to 85 -450 300
+stick 127 0 30
+stick 127 0 24 a
+wait 10
+walk_to n_bero 3000

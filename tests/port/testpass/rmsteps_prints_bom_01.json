@@ -1,0 +1,69 @@
+{
+ "desc": "Remake rooms, bom_01: Mario and Goombella leave the remake's footprints in the snow, which fade in four seconds (0.7.1, row 124)",
+ "groups": [
+  "remake_ground"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_NO_LAUNCHER": "1",
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_MODELS": "1",
+  "TTYD_REMAKE_MODEL_LOG": "1",
+  "TTYD_REMAKE_FX_LOG": "1",
+  "TTYD_GOD": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_PARTY": "1",
+  "TTYD_MAP": "bom_01",
+  "TTYD_STORY": "310",
+  "TTYD_EXIT_FRAMES": 30000,
+  "TTYD_WINDOW_SIZE": "1280x720"
+ },
+ "settings": {
+  "skip_any_scene": 1,
+  "skip_scenes": 1,
+  "background_input": 1,
+  "remake_look": 1,
+  "remake_rooms": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1
+ },
+ "input": [
+  "press_until_control b 1200",
+  "walk_to 275 90 900 run",
+  "wait 240",
+  "practice member 1 show",
+  "wait 60",
+  "shot still",
+  "hold right 120",
+  "shot walked",
+  "wait 128",
+  "shot half",
+  "wait 160",
+  "shot gone",
+  "end"
+ ],
+ "expect_shots": [
+  "still",
+  "walked",
+  "half",
+  "gone"
+ ],
+ "log_must": [
+  "^\\[remake3d\\] footprints: bom_01, ready",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "walk_to .*: not reached",
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ],
+ "repeat_ok": [
+  "^\\[remakefx\\] \\S+ follows its work's place"
+ ],
+ "timeout": 900
+}

@@ -1,0 +1,71 @@
+{
+ "desc": "New Game+ from a file on Luigi's challenge (luigichal_new_file's, 16 BP of which 13 are the challenge's): the new file 2 gets the file's own 3 BP, then the challenge's start again; turned off there, 3 BP",
+ "groups": [
+  "luigichal",
+  "challenges"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_LUIGICHAL_COSTS": "1",
+  "TTYD_EXIT_FRAMES": 20000
+ },
+ "settings": {
+  "background_input": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1,
+  "challenge_luigi": 1,
+  "skip_any_scene": 1,
+  "new_game_plus": 1,
+  "new_game_plus_from": 1,
+  "rogueport_start": 0
+ },
+ "input": [
+  "press_until_seq a 1 4800",
+  "press_until_seq start 6 1200",
+  "wait 600 # timed",
+  "press right",
+  "wait 30",
+  "press a",
+  "wait 300 # timed",
+  "press a",
+  "wait 30",
+  "press start",
+  "wait 120 # timed",
+  "press up",
+  "wait 10",
+  "press a",
+  "wait 600 # timed",
+  "press a",
+  "wait_map aaa_00 3000",
+  "press_until_control a 12000",
+  "wait 60",
+  "shot new",
+  "setting challenge_luigi 0",
+  "wait 60",
+  "end"
+ ],
+ "timeout": 600,
+ "log_must": [
+  "^\\[gameplus\\] new game\\+: level \\d+ from file 1",
+  "^\\[luigichal\\] file on: BP 3 -> 16 ",
+  "^\\[luigichal\\] file off: BP 16 -> 3 ",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "\\[flows\\] FAIL",
+  "font: no glyph for"
+ ],
+ "expect_shots": [
+  "new"
+ ],
+ "user_from": "luigichal_new_file"
+}

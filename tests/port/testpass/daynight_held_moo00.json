@@ -1,0 +1,59 @@
+{
+ "desc": "Day and night holds the Moon (moo_00) at its own time: with Cycle at noon and at midnight the picture is the game's own (as with Day and night off), no look drawn and no clock shown",
+ "groups": [
+  "daynight",
+  "looks"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_MAP": "moo_00",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 4000
+ },
+ "settings": {
+  "daynight": 0,
+  "daynight_length": 0,
+  "widescreen": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "background_input": 1,
+  "skip_any_scene": 1
+ },
+ "input": [
+  "press_until_control b 3000",
+  "until still",
+  "shot off",
+  "setting daynight 2",
+  "setting daynight_test_set 13",
+  "wait 150 # dwell: the hour's ease",
+  "shot noon",
+  "setting daynight_test_set 1",
+  "wait 150 # dwell: the hour's ease",
+  "shot midnight",
+  "end"
+ ],
+ "expect_shots": [
+  "off",
+  "noon",
+  "midnight"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[daynight\\] the cycle set to 12:00$",
+  "^\\[daynight\\] the cycle set to 00:00$",
+  "^\\[daynight\\] \\d\\d:\\d\\d in moo_00: held at its own time \\(the Moon: space\\)$",
+  "^\\[daynight\\] clock hidden: a place with its own time$"
+ ],
+ "log_must_not": [
+  "(?i)validation error",
+  "(?i)device lost",
+  "\\*\\*\\* crash",
+  "^\\[daynight\\] clock shown",
+  "in moo_00: outdoors"
+ ],
+ "timeout": 420
+}

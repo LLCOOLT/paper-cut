@@ -1,0 +1,29 @@
+# from the story chain's 67_black_chest (tools/port/rando_legs.py)
+#at 570 50 -100
+#party 2
+party 2
+walk_to 480 0 600
+run_jump 425 338 243 148
+walk_to 85 0 300
+run_jump 28
+walk_to -150 0 900
+press_until_control a 20000
+walk_to -150 0 600
+press_until_control a 20000
+walk_to -150 0 600
+run_jump -193
+walk_to -330 0 600
+press_until_control a 20000
+walk_to -470 0 900
+press_until_control a 20000
+walk_to -470 0 300
+stick -127 0 20 a
+wait 30
+party 3
+wait 40
+walk_to -560 0 300
+hold left 4
+hold x 30
+wait 240
+press_until_control a 3000
+walk_to w_bero 1200

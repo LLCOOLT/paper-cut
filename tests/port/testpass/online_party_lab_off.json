@@ -27,7 +27,7 @@
     "backend": "offscreen",
     "env": {
      "TTYD_SYNC_PICK": 1,
-     "TTYD_ONLINE_ROW": "Party...",
+     "TTYD_ONLINE_ROW": "Party and more...>Party...",
      "TTYD_TOGETHER_PICK": "1800:versus"
     },
     "input": [
@@ -51,7 +51,11 @@
      "wait 20",
      "press a",
      "wait 120",
+     "press a",
+     "wait 40",
      "shot party_row_absent_host",
+     "press b",
+     "wait 20",
      "press b",
      "wait 20",
      "press b",
@@ -74,7 +78,7 @@
     "role": "guest",
     "backend": "offscreen",
     "env": {
-     "TTYD_ONLINE_ROW": "Party..."
+     "TTYD_ONLINE_ROW": "Party and more...>Party..."
     },
     "input": [
      "wait_peer here 6000",
@@ -96,7 +100,11 @@
      "press a",
      "wait 90",
      "wait 30",
+     "press a",
+     "wait 40",
      "shot party_row_absent_guest",
+     "press b",
+     "wait 20",
      "press b",
      "wait 20",
      "press b",

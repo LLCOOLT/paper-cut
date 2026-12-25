@@ -3,6 +3,9 @@
  * (slot and metadata conversion, cardmgr glue) and the U8 archive reader (src/sdk/arc.c
  * built for PC, big-endian FST read through accessors). Each format is built
  * synthetically in GameCube byte order from the layouts the game code reads. */
+#include "damage.h"
+#include "port/ap_native.h"
+#include "port/battlex.h"
 #include "port/bedecode.h"
 #include "port/camroad_pc.h"
 #include "port/cardsave_pc.h"
@@ -20,6 +23,11 @@ BOOL ARCGetCurrentDir(ARCHandle* handle, char* path, u32 maxlen); /* through the
 #include <stdlib.h>
 #include <string.h>
 
+/* the Archipelago client's word that another file is in play (cardsave_pc.c, port/ap_native.h): nobody here */
+void portApFileChanged(int loaded) {
+    (void)loaded;
+}
+
 static int sFailures, sChecks;
 #define CHECK(c)                                                                  \
     do {                                                                          \
@@ -29,6 +37,9 @@ static int sFailures, sChecks;
             fprintf(stderr, "%s:%d: CHECK failed: %s\n", __FILE__, __LINE__, #c); \
         }                                                                         \
     } while (0)
+
+/* port/src/common/font_pc.c says a letter the font lacks */
+void OSReport(const char* msg, ...) { (void)msg; }
 
 /* src/sdk/arc.c calls OSPanic on a bad magic. */
 static int sPanics;
@@ -367,6 +378,94 @@ static void fillSlot(CardSaveSlot* s) {
     nativeCheckSum(s);
 }
 
+/* a save image with a right checksum again after a change (a replay's or a host's made by hand) */
+static void imageSum(uint8_t* img) {
+    portPutBE32(img + 0x3FF8, byteSum(img, PORT_CARD_GC_DATA_SIZE));
+    portPutBE32(img + 0x3FFC, ~portBE32(img + 0x3FF8));
+}
+
+/* saves whose sum is right and whose numbers aren't: put right or refused; the game's own stay as they are */
+static void testDamagedSaves(const uint8_t* good, const CardSaveSlot* honest) {
+    CardSaveSlot* s = (CardSaveSlot*)calloc(1, sizeof(CardSaveSlot));
+    uint8_t* img = (uint8_t*)malloc(PORT_CARD_SLOT_SIZE);
+    uint8_t* again = (uint8_t*)calloc(1, PORT_CARD_SLOT_SIZE);
+    PouchData* p = &s->data.pouch;
+    int i, k;
+    enum { POUCH = 0x13E0, GW = 0x8 };
+
+    memcpy(s, honest, sizeof(*s));
+    CHECK(portCardSlotMend(s) == 0 && memcmp(s, honest, sizeof(*s)) == 0);
+
+    /* badges: one no item has goes, the ones after it move up, each worn one with its own */
+    memset(s, 0, sizeof(*s));
+    strcpy(s->data.global.currentMapName, "gor_01");
+    p->badges[0] = 0x100;
+    p->badges[1] = 0x7000;
+    p->badges[2] = 0x101;
+    p->badges[3] = -5;
+    p->badges[4] = 0x102;
+    p->equippedBadges[0] = 0x100;
+    p->equippedBadges[2] = 0x101;
+    p->equippedBadges[4] = 0x6FFF;
+    p->heldItems[0] = 0x4000;
+    p->heldItems[1] = 0x80;
+    p->partyData[1].attackLevel = 90;
+    p->partyData[2].HPLevel = -1;
+    p->rank = 99;
+    p->emailIds[3] = 0xF0;
+    s->data.global.savePartyId[0] = 1000;
+    s->data.badgeShop.bargainBadges[2] = 0x12345;
+    s->data.badgeShop.bargainNum = -1;
+    s->data.global.savePlayerPos.x = 1e39f * 10.0f; /* (infinite) */
+    memset(p->yoshiName, '<', sizeof(p->yoshiName));
+    nativeCheckSum(s);
+    CHECK(portCardSlotToImage(s, img));
+    imageSum(img);
+    CHECK(portCardSlotFromImage(img, s) && nativeDataCheck(s));
+    CHECK(p->badges[0] == 0x100 && p->badges[1] == 0x101 && p->badges[2] == 0x102 && p->badges[3] == 0);
+    CHECK(p->equippedBadges[0] == 0x100 && p->equippedBadges[1] == 0x101 && p->equippedBadges[2] == 0 &&
+          p->equippedBadges[4] == 0);
+    CHECK(p->heldItems[0] == 0x80 && p->heldItems[1] == 0);
+    CHECK(p->partyData[1].attackLevel == 3 && p->partyData[2].HPLevel == 0 && p->rank == 3 && p->emailIds[3] == 0);
+    CHECK(s->data.global.savePartyId[0] == 0 && s->data.badgeShop.bargainBadges[2] == 0 &&
+          s->data.badgeShop.bargainNum == 0 && s->data.global.savePlayerPos.x == 0.0f);
+    CHECK(memchr(p->yoshiName, '\0', sizeof(p->yoshiName)) != NULL && strchr(p->yoshiName, '<') == NULL);
+    CHECK(portCardSlotMend(s) == 0); /* (put right once) */
+
+    /* a map's name that leaves the map folder, or never ends: refused */
+    memcpy(img, good, PORT_CARD_SLOT_SIZE);
+    strcpy((char*)img + GW + 0x12C, "../../a");
+    imageSum(img);
+    CHECK(!portCardSlotFromImage(img, s) && !nativeDataCheck(s));
+    memset(img + GW + 0x12C, 'a', sizeof(s->data.global.currentMapName));
+    imageSum(img);
+    CHECK(!portCardSlotFromImage(img, s) && !nativeDataCheck(s));
+
+    /* any bytes at all with a right sum: refused, or loaded with every number one the game's tables have */
+    for (i = 0; i < 20000; i++) {
+        memcpy(img, good, PORT_CARD_SLOT_SIZE);
+        for (k = 0; k < 40; k++) {
+            const size_t at = k < 30 ? POUCH + damageRand() % 0x5D4 : damageRand() % PORT_CARD_GC_DATA_SIZE;
+            img[at] = (uint8_t)damageRand();
+        }
+        imageSum(img);
+        if (!portCardSlotFromImage(img, s) || (s->data.flags & 3) != 0) {
+            continue;
+        }
+        for (k = 0; k < MAX_BADGES; k++) {
+            CHECK(p->badges[k] >= 0 && p->badges[k] < PORT_ITEM_TABLE_SIZE && p->equippedBadges[k] >= 0 &&
+                  p->equippedBadges[k] < PORT_ITEM_TABLE_SIZE);
+        }
+        for (k = 0; k < 8; k++) {
+            CHECK(p->partyData[k].techLevel >= 0 && p->partyData[k].techLevel <= 3);
+        }
+        CHECK(portCardSlotMend(s) == 0 && portCardSlotToImage(s, again));
+    }
+    free(s);
+    free(img);
+    free(again);
+}
+
 static void testCardSave(void) {
     CardSaveSlot* a = (CardSaveSlot*)calloc(1, sizeof(CardSaveSlot));
     CardSaveSlot* b = (CardSaveSlot*)calloc(1, sizeof(CardSaveSlot));
@@ -423,6 +522,8 @@ static void testCardSave(void) {
     CHECK(!portCardSlotFromImage(img, b));
     CHECK(!nativeDataCheck(b));
     img[0x100] ^= 0x40;
+
+    testDamagedSaves(img, a);
 
     /* an empty (never written) slot: invalid both ways */
     memset(img, 0, PORT_CARD_SLOT_SIZE);

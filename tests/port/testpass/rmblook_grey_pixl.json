@@ -1,0 +1,90 @@
+{
+ "desc": "A Super Paper Mario partner beside the remake's Mario (a GameCube-made model): put first, the partner goes grey once the turn is over",
+ "groups": [
+  "rmblook"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1,2,3,4,5,6,7",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_WINDOW_SIZE": "1280x720",
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_REMAKE_MODEL_LOG": "1",
+  "TTYD_REMAKE_UNITLOOK_LOG": "1",
+  "TTYD_MAP": "hei_00",
+  "TTYD_SPM_SOURCE": "{spmdisc}",
+  "TTYD_LABS": "spm_link,spm_pixl_party"
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "widescreen": 1,
+  "remake_look": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1,
+  "pixls": 1,
+  "spm_pixl_met_all": 1,
+  "spm_pixl_join": 0
+ },
+ "input": [
+  "press_until_control b 1500",
+  "practice member 16 join",
+  "practice member 16 wear",
+  "wait 30",
+  "wait 30",
+  "battle 4",
+  "until battle menu mario 3000",
+  "foe_hp 99",
+  "wait 30",
+  "shot before",
+  "press y",
+  "until battle menu partner 600",
+  "wait 30",
+  "press_until_holds a battle menu mario 1500",
+  "shot turn_over",
+  "wait 30",
+  "shot grey",
+  "wait 30",
+  "press a",
+  "wait 30",
+  "press a",
+  "wait 30",
+  "press a",
+  "wait 120 # dwell",
+  "until battle menu 3000",
+  "wait 30",
+  "shot back",
+  "wait 10",
+  "end"
+ ],
+ "expect_shots": [
+  "before",
+  "grey",
+  "back"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[unitlook\\] a GameCube-made fighter's picture in grey"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 600,
+ "clip": {
+  "from": "@turn_over",
+  "to": "@back",
+  "step": 2,
+  "feature": "Turn over",
+  "shows": "the Pixl, having had its turn first, goes grey beside Mario and comes back"
+ }
+}

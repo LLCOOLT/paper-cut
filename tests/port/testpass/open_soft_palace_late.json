@@ -1,0 +1,52 @@
+{
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "timeout": 900,
+ "desc": "Open world: the Palace of Shadow's breaking floor taken after the second lock was opened with a Palace Key from elsewhere (story 398): the story stays past the lock; it went back to 396, and the lock never opens twice",
+ "groups": [
+  "rando",
+  "randofull"
+ ],
+ "env": {
+  "TTYD_STORY": "21",
+  "TTYD_OPEN_SEED": "RFDEFAULT1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_GOD_POWER": "2",
+  "TTYD_EXIT_FRAMES": 40000,
+  "TTYD_MAP": "las_24,w_bero",
+  "TTYD_PARTY": "1,2,3,4,5,6",
+  "TTYD_OPEN_TRACKS": "8:398",
+  "TTYD_OPEN_FLAGS": "4356,4357,4359",
+  "TTYD_OPEN_ITEMS": "2,3,4,5,7,8,9,10,11,12"
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control a 3000",
+  "where",
+  "walk_to -497 0 900",
+  "hold a 14",
+  "wait 4",
+  "press a",
+  "wait 150",
+  "press_until_control a 900",
+  "where flag 4358",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "story 398 kept \\(not 396",
+  "where flag [^\\n]*4358[^\\n]*= 1",
+  "where: map 'las_24'[^\\n]*story 398\\b",
+  "\\[input\\] end"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "story 398 -> 396"
+ ]
+}

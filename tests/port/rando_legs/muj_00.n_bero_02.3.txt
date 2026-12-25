@@ -1,0 +1,12 @@
+# from the story chain's 69d_crump (tools/port/rando_legs.py)
+#at 1285 35 -80
+walk_to 1288 -150 300
+walk_to 1288 -245 300
+walk_to 1290 -300 300
+walk_to 1200 -345 300
+walk_to 1100 -600 900
+walk_to 1040 -915 900
+stick 0 127 4
+stick 0 127 20 a
+wait 10
+walk_to n_bero_02 1500

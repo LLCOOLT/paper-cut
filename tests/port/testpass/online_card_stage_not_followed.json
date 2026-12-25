@@ -1,0 +1,75 @@
+{
+ "desc": "the host's game goes to the card duels' stage, a room of its two players' alone: the guest waits where they are and is never taken along (before: they went along, were sent back for having no duel, and went along again until it was over)",
+ "groups": [
+  "online",
+  "online_aurora"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1,2",
+  "TTYD_GSWF": "0,235",
+  "TTYD_EXIT_FRAMES": 5000
+ },
+ "online": {
+  "pace": 60,
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 200",
+     "wait 900",
+     "practice warp gor_td",
+     "wait 1000",
+     "wait 20",
+     "shot s00",
+     "wait 20",
+     "shot s01",
+     "wait 1200"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_SYNC_SEAT_YES": "1",
+     "TTYD_AUTO_CHOICE": "*:0"
+    },
+    "settings": {
+     "skip_any_scene": 0
+    },
+    "log_must": [],
+    "log_must_not": []
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait 1200",
+     "wait 1500",
+     "wait_map gor_01 60",
+     "wait 60"
+    ],
+    "env": {
+     "TTYD_SYNC_SEAT_ASK_AT": "700:1",
+     "TTYD_SYNC_LIST_PICK": "0,b,b,b",
+     "TTYD_AUTO_CHOICE": "*:0"
+    },
+    "log_must": [
+     "\\[sync\\].*seats now 1:2 2:1"
+    ],
+    "log_must_not": [
+     "the host went to gor_td: along",
+     "cards2\\] in gor_td"
+    ]
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false
+  }
+ },
+ "timeout": 900
+}

@@ -1,0 +1,63 @@
+{
+ "desc": "The Scrapbook's story moments in the same walk: none comes as Mario enters the station and none twice; chapter 3's end alone, once, as it is played",
+ "groups": [
+  "records",
+  "open_world_ways"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 30000,
+  "TTYD_LABS": "all",
+  "TTYD_SET_lab_scrapbook": "1",
+  "TTYD_OPEN_SEED": "OWWAYS1",
+  "TTYD_OPEN_TRACKS": "1:40,3:165",
+  "TTYD_PARTY": "1",
+  "TTYD_GOD": "1",
+  "TTYD_MAP": "gor_03",
+  "TTYD_STORY": "21"
+ },
+ "settings": {
+  "skip_intro": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "wait 30",
+  "where",
+  "walk_to n_bero 1200",
+  "press_until_control a 3000",
+  "where",
+  "wait 60",
+  "walk_to s_bero 1200",
+  "press_until_control a 3000",
+  "where",
+  "wait 60",
+  "walk_to n_bero 1200",
+  "press_until_control a 3000",
+  "wait 60",
+  "where",
+  "story_played 177",
+  "wait 900",
+  "wait 200",
+  "end"
+ ],
+ "log_must": [
+  "\\[open\\] file stamped: seed 'OWWAYS1'",
+  "\\[input\\] where: map 'gor_04'",
+  "^\\[scrapbook\\] picture ",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\[numbers\\] chapter [0124-9]'s end",
+  "\\[scrapbook\\] picture \\S+(039|056|112|158|126|070)_",
+  "\\[scrapbook\\] picture .*chapter [0124-9],",
+  "\\[input\\] FAIL",
+  "OSPanic",
+  "\\*\\*\\* crash"
+ ],
+ "timeout": 600
+}

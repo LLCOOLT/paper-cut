@@ -1,0 +1,101 @@
+{
+ "desc": "Copy diagnostics over a direct connection: the way used, its round trip, jitter and how late the other player is drawn, its tries and drops; no address",
+ "groups": [
+  "online"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "gor_01,s_bero",
+  "TTYD_STORY": "21",
+  "TTYD_PARTY": "1",
+  "TTYD_EXIT_FRAMES": 3600
+ },
+ "online": {
+  "link": "relay",
+  "pace": 60,
+  "players": [
+   {
+    "role": "host",
+    "backend": "offscreen",
+    "env": {
+     "TTYD_SYNC_PICK": 1
+    },
+    "input": [
+     "wait_peer here 6000",
+     "wait 2400"
+    ],
+    "settings": {
+     "online_direct": 1
+    }
+   },
+   {
+    "role": "guest",
+    "backend": "offscreen",
+    "env": {
+     "TTYD_ONLINE_ROW": "Options...>Copy diagnostics",
+     "TTYD_DIAG_ECHO": "1"
+    },
+    "input": [
+     "wait_peer here 6000",
+     "wait 300",
+     "shot clip_start",
+     "press start",
+     "wait 60",
+     "press right",
+     "wait 20",
+     "press right",
+     "wait 20",
+     "press right",
+     "wait 20",
+     "press right",
+     "wait 20",
+     "press right",
+     "wait 20",
+     "press a",
+     "wait 90",
+     "press a",
+     "wait 40",
+     "shot invite_page",
+     "press a",
+     "wait 60",
+     "shot clip_end",
+     "press b",
+     "wait 20",
+     "press b",
+     "wait 20",
+     "press b",
+     "wait 300"
+    ],
+    "log_must": [
+     "^\\[playermenu\\] player 2: the Multiplayer page asked for$",
+     "^\\[playermenu\\] the Start menu opened on the Multiplayer page",
+     "^\\[online\\] page: front",
+     "^\\[online\\] test: the cursor on 'Online\\.\\.\\.'",
+     "^\\[online\\] test: the cursor on 'Copy diagnostics'",
+     "^\\[online\\] diagnostics copied from the Multiplayer page$",
+     "diag: Paper Cut online diagnostics",
+     "diag: build .* \\| protocol \\d+ \\|",
+     "diag: online: guest \\(player 2\\) \\| through the relay",
+     "diag: join: done",
+     "diag: player 1: way direct, jitter \\d+ ms, drawn \\d+ ms past .*direct: round trip \\d+ ms \\+- \\d+, \\d+ tries, up \\d+ times"
+    ],
+    "log_must_not": [
+     "diag: .*RXYM",
+     "diagnostics not copied",
+     "diag: .*\\d+\\.\\d+\\.\\d+\\.\\d+"
+    ],
+    "settings": {
+     "online_direct": 1
+    }
+   }
+  ],
+  "check": {
+   "progress": false
+  }
+ },
+ "timeout": 400,
+ "versions": [
+  "us"
+ ],
+ "new": true
+}

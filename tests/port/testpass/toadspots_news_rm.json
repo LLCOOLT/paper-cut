@@ -1,0 +1,88 @@
+{
+ "desc": "Mode host Toads' own spot colours, remake look: the newsletter's readers (pg_news_reader in nok_00, tou_01, usu_00) each drawn with the cap's red spots turned to the host's colour (the [toadspots] line once a room per host and look, the remake picture recoloured), the face, vest and the game's own Toads as they were; a still beside each",
+ "groups": [
+  "toadspots"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_LABS": "all,-pm64_integration",
+  "TTYD_EXIT_FRAMES": 12000,
+  "TTYD_WINDOW_SIZE": "1280x720",
+  "TTYD_REMAKE_ROOT": "{remakedir}"
+ },
+ "settings": {
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1,
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "world_entrances": 1,
+  "field_trials": 1,
+  "pg_newsletter": 1,
+  "wanted_posters": 1,
+  "pc_badges": 1,
+  "playable_luigi": 0,
+  "remake_levels_060": 1,
+  "remake_look": 2,
+  "remake_menus": 0,
+  "remake_rooms": 2
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "until still 900",
+  "wait 60",
+  "flag 8101",
+  "practice warp nok_00",
+  "wait_map nok_00 900",
+  "until still 900",
+  "wait 60",
+  "where npcs",
+  "walk_to npc pg_news_reader 900",
+  "wait 30",
+  "shot at_reader_nok_00",
+  "practice warp tou_01",
+  "wait_map tou_01 900",
+  "until still 900",
+  "wait 60",
+  "where npcs",
+  "walk_to npc pg_news_reader 900",
+  "wait 30",
+  "shot at_reader_tou_01",
+  "practice warp usu_00",
+  "wait_map usu_00 900",
+  "until still 900",
+  "wait 60",
+  "where npcs",
+  "walk_to npc pg_news_reader 900",
+  "wait 30",
+  "shot at_reader_usu_00",
+  "end"
+ ],
+ "expect_shots": [
+  "at_reader_nok_00",
+  "at_reader_tou_01",
+  "at_reader_usu_00"
+ ],
+ "log_must": [
+  "^\\[toadspots\\] pg_news_reader in nok_00: spots [a-z ]+ \\(hue \\+\\d+\\), remake look$",
+  "^\\[toadspots\\] pg_news_reader in tou_01: spots [a-z ]+ \\(hue \\+\\d+\\), remake look$",
+  "^\\[toadspots\\] pg_news_reader in usu_00: spots [a-z ]+ \\(hue \\+\\d+\\), remake look$",
+  "^\\[remake3d\\] toad spots: \\S+ \\S+ hue \\+\\d+: \\d+ pixels$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "OSPanic",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 600
+}

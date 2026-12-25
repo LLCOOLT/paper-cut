@@ -1,0 +1,32 @@
+{
+ "desc": "A new player's first start, no remake linked: Remake place names is on, as 0.7.0 showed the sewers' name, and the setup reads Classic+, Original, nothing away from it",
+ "groups": [
+  "place_names",
+  "setups"
+ ],
+ "versions": [
+  "us"
+ ],
+ "env": {
+  "TTYD_LABS": null,
+  "TTYD_SETUP_BASELINE": null,
+  "TTYD_PRESETS_TEST": "show",
+  "TTYD_EXIT_FRAMES": 1200,
+  "TTYD_SETTINGS_DUMP": "{out}/settings_dump.txt"
+ },
+ "timeout": 300,
+ "log_must": [
+  "^\\[setup\\] new install: the default setup",
+  "^\\[setup\\] shown: Classic\\+, Original \\(0 differ"
+ ],
+ "file_must": {
+  "settings_dump.txt": [
+   "^\\w+\\tremake_place_names\\t1\\t"
+  ]
+ },
+ "fresh_install": true,
+ "input": [
+  "wait 200",
+  "end"
+ ]
+}

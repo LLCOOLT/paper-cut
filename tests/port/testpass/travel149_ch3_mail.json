@@ -1,0 +1,50 @@
+{
+ "desc": "Chapter 3's end (GitHub #149 c): back from Glitzville (story 172) in Glitzville's plaza; a trip to tik_05 stops in gor_03 by its south way, where Peach's mail comes (story 173), then the pedestal takes the star (story 174)",
+ "groups": [
+  "travel",
+  "travel_story",
+  "gh149"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "settings": {
+  "fast_travel": 1
+ },
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 12000,
+  "TTYD_MAP": "tou_01",
+  "TTYD_STORY": "172",
+  "TTYD_AREA_RECORD": "{repo}/tests/port/testpass/travel/record_ch4.txt",
+  "TTYD_TRAVEL_TO": "tik_05",
+  "TTYD_TRAVEL_TO_AFTER": "400"
+ },
+ "input": [
+  "wait 1000",
+  "press_until_control a 4000",
+  "wait 900",
+  "where",
+  "walk_to a_dai stop 900",
+  "press_until_holds a map=gor_02 6000",
+  "wait 300",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "^\\[travel\\] story stop: gor_03 s_bero first \\(.*story 172\\)",
+  "^\\[travel\\] story stop: over \\(story 173, ",
+  "^\\[travel\\] trip: tik_05 ",
+  "^\\[input\\] where: map 'tik_05'.*story 173\\b",
+  "^\\[input\\] where: map '(tik_05|gor_02)'.*story (174|175)\\b"
+ ],
+ "log_must_not": [
+  "^\\[travel\\] (refused|dropped)",
+  "story stop: no scene",
+  "story stop: dropped",
+  "OSPanic",
+  "Assertion"
+ ],
+ "timeout": 600
+}

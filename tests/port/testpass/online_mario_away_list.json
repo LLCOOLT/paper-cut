@@ -1,0 +1,74 @@
+{
+ "desc": "the guest playing Mario goes to the background (a phone's app) while the host's world waits for Mario's buttons (a full bag's list): five seconds later the host has Mario, closes the list with its own controller and walks on; the guest back in front is Mario again (before: the host waited as long as the guest was away, up to ten minutes)",
+ "groups": [
+  "online",
+  "together"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "21",
+  "TTYD_GSWF": "235",
+  "TTYD_EXIT_FRAMES": 7000
+ },
+ "online": {
+  "pace": 60,
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 200",
+     "give 0x94",
+     "give 0x94",
+     "give 0x94",
+     "give 0x94",
+     "give 0x94",
+     "give 0x94",
+     "give 0x94",
+     "give 0x94",
+     "give 0x94",
+     "give 0x94",
+     "wait 500",
+     "drop 0x95",
+     "wait 600",
+     "press_until_control b 900",
+     "until control 60",
+     "wait 3000"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_SYNC_SEAT_YES": "1"
+    },
+    "log_must": [
+     "co-op: seat 1's player 2 stepped away: the host plays Mario until they're back",
+     "co-op: player 2 is back: seat 1 again \\(the host to seat 2\\)"
+    ],
+    "log_must_not": [
+     "until COND not reached"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait 5400"
+    ],
+    "env": {
+     "TTYD_SYNC_SEAT_ASK_AT": "700:1",
+     "TTYD_SYNC_BACKGROUND_AT": "1300:32000"
+    },
+    "log_must": [
+     "co-op: this player is back"
+    ]
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false
+  }
+ },
+ "timeout": 360
+}

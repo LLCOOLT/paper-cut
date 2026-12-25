@@ -8,7 +8,7 @@
  "env": {"TTYD_MAP": "gor_01", "TTYD_EXIT_FRAMES": 600},
  "input": ["wait 300", "end"],
  "log_must": [
-  "mods: com\\.example\\.my-mod: code running \\(mod API 2\\)",
+  "mods: com\\.example\\.my-mod: code running \\(mod API \\d+\\)",
   "\\[com\\.example\\.my-mod\\] started on G8M[JEP]01 with mod API \\d+",
   "\\[com\\.example\\.my-mod\\] map gor_01 \\(room 1 this session\\)",
   "\\[input\\] end"

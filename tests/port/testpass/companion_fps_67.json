@@ -1,9 +1,11 @@
 {
- "desc": "GitHub #67 (AYN Thor): the second screen's frame rate. The menu's picture is copied out every game frame and read back several at a time (before: one copy in flight, a picture every 2-3 frames). TTYD_COMPANION_DUMP logs '[companion] menu fps' every 300 frames the menu runs; here it must be at least 50 pictures a second (60 is one per game frame). companion_fps_67_before is the same run with the old one-in-flight readback, for the before number",
+ "desc": "GitHub #67 (AYN Thor): the second screen's frame rate. The menu's picture is copied out every game frame and read back several at a time (before: one copy in flight, a picture every 2-3 frames). TTYD_COMPANION_DUMP logs '[companion] menu fps' every 300 frames the menu runs; here it must be at least 50 pictures a second (60 is one per game frame). companion_fps_67_before is the same run with the old one-in-flight readback, for the before number. Real timing (no TTYD_FAST) and alone (no other game on the GPU): a fast run's frames come quicker than the GPU's copies return (43.6 alone, fast), and six games beside it read 40; paced and alone 57.8-60 (before: 20)",
  "groups": ["menus", "companion", "release"],
  "versions": ["us"],
+ "alone": true,
  "new": true,
  "env": {
+  "TTYD_FAST": null,
   "TTYD_MAP": "gor_01",
   "TTYD_STORY": "405",
   "TTYD_COMPANION_WINDOW": 1,

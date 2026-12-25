@@ -1,0 +1,14 @@
+# from the story chain's 68_floodgate (tools/port/rando_legs.py)
+#at 61 50 -97
+#party 6
+party 6
+party 4
+wait 40
+stick -127 0 3
+press x
+wait 30
+wait_hit a02_yari y >= 60
+wait_hit a02_yari y <= 22.5
+stick 127 0 130
+stick 127 0 60
+wait_map dou_12 300

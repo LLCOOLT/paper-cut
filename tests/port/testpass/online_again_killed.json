@@ -1,0 +1,84 @@
+{
+ "desc": "Playing again after a friend's game was killed. The host leaves with player 2 still in the room, and player 2's game ends without a word before it took the room. The relay keeps the code for whoever may come back; the host presses Play again, its game brings the room's last ticket and has the code at once. Player 2, opened again, is back in (the real relay's code, docs/ONLINE_RELAY.md \"Who hosts a room\": an older relay fails it)",
+ "groups": [
+  "online"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "gor_01"
+ },
+ "online": {
+  "link": "local",
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 60",
+     "coins 150",
+     "wait_peer here 60000",
+     "wait 900",
+     "online leave",
+     "wait 1200",
+     "online join again",
+     "wait_peer here 60000",
+     "wait 900"
+    ],
+    "env": {
+     "TTYD_SET_lab_succession": "1",
+     "TTYD_SET_lab_handoff": "1",
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_EXIT_FRAMES": 60000,
+     "TTYD_SYNC_TEST_AGAIN": "1"
+    },
+    "log_must": [
+     "test: Play again: on",
+     "net: a room this game hosted before: it brings its ticket \\(host number 1\\)",
+     "(?s)test: Play again.*session with player 2"
+    ],
+    "log_must_not": [
+     "That room isn't this game's to host",
+     "That room code is taken"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait_peer here 60000",
+     "wait 6000"
+    ],
+    "env": {
+     "TTYD_SET_lab_succession": "1",
+     "TTYD_SET_lab_handoff": "1",
+     "TTYD_EXIT_FRAMES": 60000,
+     "TTYD_SYNC_BACKGROUND_AT": "h:0:crash",
+     "TTYD_SYNC_TEST_BUSY": "1"
+    },
+    "relaunch": {
+     "delay": 15,
+     "env": {
+      "TTYD_SYNC_BACKGROUND_AT": null,
+      "TTYD_SYNC_TEST_BUSY": null,
+      "TTYD_SYNC_RESUME": 1,
+      "TTYD_EXIT_FRAMES": 60000
+     },
+     "input": [
+      "wait_peer here 60000",
+      "wait 600"
+     ]
+    },
+    "checked": false,
+    "exit": "any"
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false,
+   "linked": false,
+   "names": false
+  }
+ },
+ "timeout": 600
+}

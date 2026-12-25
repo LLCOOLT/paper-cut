@@ -1,0 +1,91 @@
+{
+ "desc": "Fighters' shadows, a fighter in the air: Mario's Jump on Petal Meadows (hei_00, battle 4): his shadow stays on the stage under the light, leaves his feet as he goes up and meets them as he lands, never cut off or a picture late",
+ "groups": [
+  "rmbshadow"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_MODELS": "1",
+  "TTYD_REMAKE_MAPS": "1",
+  "TTYD_REMAKE_FIGHTSHADOW": "1",
+  "TTYD_WINDOW_SIZE": "1280x720",
+  "TTYD_MAP": "hei_00",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_SHOT_FINAL": "1",
+  "TTYD_EXIT_FRAMES": 9000
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "widescreen": 1,
+  "remake_look": 2,
+  "remake_models_on": 1,
+  "remake_maps_on": 1
+ },
+ "input": [
+  "press_until_control b 1500",
+  "wait 30",
+  "battle 4",
+  "until battle menu mario 3000",
+  "wait 60",
+  "foe_hp 99",
+  "shot clip_start",
+  "wait 10 # dwell",
+  "shot rest",
+  "press a",
+  "wait 30",
+  "press a",
+  "wait 30",
+  "press a",
+  "wait 20",
+  "shot run",
+  "wait 20",
+  "shot up",
+  "wait 15",
+  "shot over",
+  "wait 15",
+  "shot down",
+  "wait 120",
+  "shot after",
+  "wait 30 # dwell",
+  "shot clip_end",
+  "end"
+ ],
+ "expect_shots": [
+  "rest",
+  "run",
+  "up",
+  "over",
+  "down",
+  "after"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[remake3d\\] fight \\S+: [1-9]\\d* of \\d+ casters, light ",
+  "^\\[burst\\] \\S*clip_end: until frame"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 900,
+ "clip": {
+  "step": 2,
+  "width": 640,
+  "window": "1280x720",
+  "feature": "Battle shadows",
+  "from": "@clip_start",
+  "to": "@clip_end",
+  "shows": "standing, the run, the jump and the way back"
+ }
+}

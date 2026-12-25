@@ -1,0 +1,42 @@
+{
+ "desc": "Windows (TTYD_PICKER=auto), 640x480: a folder the system keeps to itself says there is no permission, not that it is empty, and the cursor is on System picker, so a controller's A hands over",
+ "groups": [
+  "menus",
+  "launcher",
+  "filepick"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "settings": {
+  "window_w": 640,
+  "window_h": 480
+ },
+ "env": {
+  "TTYD_NO_LAUNCHER": null,
+  "TTYD_LAUNCHER_STILL": 1,
+  "TTYD_LAUNCHER_SHOT_EXIT": 1,
+  "TTYD_EXIT_FRAMES": 120,
+  "TTYD_PICKER": "auto",
+  "TTYD_PICKER_START": "!C:/System Volume Information",
+  "TTYD_LAUNCHER_INPUT": "2:vpad_attach,3:vpad_y,4.5:shot:filepick_denied,5:vpad_a",
+  "TTYD_LAUNCHER_SHOT": "6.5:filepick_denied_end"
+ },
+ "expect_shots": [
+  "filepick_denied",
+  "filepick_denied_end"
+ ],
+ "log_must": [
+  "\\[browse\\] asked for a file[^\\n]*\\n(?:.*\\n)*?\\[browse\\] folder C:/System Volume Information: no permission[^\\n]*\\n(?:.*\\n)*?\\[launcher\\] test input: vpad_a[^\\n]*\\n(?:.*\\n)*?\\[browse\\] handed over to the system's picker[^\\n]*\\n(?:.*\\n)*?\\[offscreen\\] file picker: not shown"
+ ],
+ "log_must_not": [
+  "^\\[launcher\\] clipped: ",
+  "no such item",
+  "no virtual controller"
+ ],
+ "exit": "any",
+ "timeout": 240,
+ "disc": false
+}

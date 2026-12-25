@@ -1,0 +1,42 @@
+{
+ "desc": "Speed of the remake's rooms in Hooktail Castle's bench hall (gon_06) with day and night off: the speed to compare against; real timing (no TTYD_FAST), [fps] lines a second, [gfxstats] every 60 frames",
+ "backend": "offscreen",
+ "env": {
+  "TTYD_FAST": null,
+  "TTYD_FPS_LOG": 1,
+  "TTYD_GFX_STATS": 60,
+  "TTYD_REMAKE_PERF": 1,
+  "TTYD_WATCHDOG": 120,
+  "TTYD_MAP": "gon_06",
+  "TTYD_STORY": "405",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_MODELS": "1",
+  "TTYD_REMAKE_MAPS": "1"
+ },
+ "settings": {
+  "daynight": 0,
+  "widescreen": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "background_input": 1,
+  "skip_any_scene": 1
+ },
+ "input": [
+  "press_until_control b 3000",
+  "wait 60",
+  "wait 120",
+  "walk_to -350 0 900 run",
+  "wait 600",
+  "shot speed",
+  "end"
+ ],
+ "log_must": [
+  "^\\[fps\\] present \\d+: ",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic"
+ ],
+ "timeout": 400
+}

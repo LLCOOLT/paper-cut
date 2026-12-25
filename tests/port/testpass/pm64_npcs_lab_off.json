@@ -16,9 +16,14 @@
   "TTYD_LABS": "none",
   "TTYD_PM64_LOG": "1",
   "TTYD_PM64_ROM": "{pm64rom}",
-  "TTYD_EXIT_FRAMES": 700
+  "TTYD_EXIT_FRAMES": 3000,
+  "TTYD_GSWF": "2226",
+  "TTYD_MAP": "jin_00",
+  "TTYD_STORY": 405,
+  "TTYD_PARTY": "1,2,3,4,5,6,7"
  },
  "input": [
+  "wait_seq 2 3000",
   "wait 400",
   "end"
  ],
@@ -28,6 +33,5 @@
  "log_must_not": [
   "npcs: .* waits in"
  ],
- "timeout": 240,
- "start": "jin_00.s405.p1-2-3-4-5-6-7"
+ "timeout": 240
 }

@@ -1,0 +1,105 @@
+{
+ "desc": "Day and night, mri_01 (the Great Tree) by its Heart Block and Save Block: at night the whole room takes the hour, people and blocks evenly, and the Heart Block's price stays white; it fails without the fix (the floor's leaves kept daylight's yellow, the price turned dark blue)",
+ "groups": [
+  "daynight",
+  "looks"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "env": {
+  "TTYD_MAP": "mri_01",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 3000,
+  "TTYD_AUTO_BATTLE": "1"
+ },
+ "settings": {
+  "daynight": 1,
+  "widescreen": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "background_input": 1,
+  "skip_any_scene": 1
+ },
+ "input": [
+  "press_until_control b 3000",
+  "wait 60",
+  "goto 330 0 40",
+  "wait 120",
+  "setting daynight_test_hour 49",
+  "wait 150",
+  "shot noon",
+  "wait 2",
+  "setting daynight_test_hour 76",
+  "wait 150",
+  "shot sunset",
+  "wait 2",
+  "setting daynight_test_hour 7",
+  "wait 150",
+  "shot night",
+  "wait 2",
+  "end"
+ ],
+ "expect_shots": [
+  "night",
+  "noon",
+  "sunset"
+ ],
+ "log_must": [
+  "^\\[daynight\\] 01:30 in mri_01: indoors, the time of day in its windows$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "(?i)validation error",
+  "(?i)device lost",
+  "(?i)WGSL",
+  "(?i)shader.*(error|failed)",
+  "daynight: day and night isn't supported",
+  "\\*\\*\\* crash"
+ ],
+ "timeout": 420,
+ "new": true,
+ "hue_check": {
+  "night": [
+   {
+    "what": "the Heart Block's price sign, white",
+    "box": [
+     0.372,
+     0.3,
+     0.392,
+     0.33
+    ],
+    "hue": [
+     0,
+     360
+    ],
+    "sat": 0.0,
+    "light": [
+     0.85,
+     1.0
+    ],
+    "min": 0.3
+   },
+   {
+    "what": "daylight's yellow on the floor's leaves",
+    "box": [
+     0.2,
+     0.72,
+     0.7,
+     0.9
+    ],
+    "hue": [
+     45,
+     75
+    ],
+    "sat": 0.4,
+    "light": [
+     0.45,
+     1.0
+    ],
+    "max": 0.03
+   }
+  ]
+ }
+}

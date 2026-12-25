@@ -48,6 +48,7 @@
   "sub_C2_after"
  ],
  "log_must": [
+  "^\\[subparams\\] blend C[0-9]+ even: biggest step",
   "^\\[subparams\\] charm_start: C1 over [1-9][0-9]* ms after [0-9]+ ms \\(from the player's scripts\\)",
   "^\\[subparams\\] blend C1 done after [1-9][0-9]* ms",
   "^\\[subparams\\] charm_ball: C2 over [1-9][0-9]* ms after [0-9]+ ms \\(from the player's scripts\\)",
@@ -57,6 +58,7 @@
   "^\\[subparams\\] blend default done after [1-9][0-9]* ms"
  ],
  "log_must_not": [
+  "^\\[subparams\\] blend [A-Za-z0-9]+ UNEVEN",
   "OSPanic",
   "\\[input\\] FAIL"
  ],

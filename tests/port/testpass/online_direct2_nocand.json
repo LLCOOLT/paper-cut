@@ -13,7 +13,8 @@
   "TTYD_SYNC_STUN": "none",
   "TTYD_SYNC_DIRECT": "force",
   "TTYD_SYNC_UDP_FAULTS": "nocand",
-  "TTYD_LABS": "all"
+  "TTYD_LABS": "all",
+  "TTYD_SET_lab_online_own": "1"
  },
  "online": {
   "players": [

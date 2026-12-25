@@ -1,0 +1,66 @@
+{
+ "desc": "The randomizer's music shuffle (randomizer.json: music and sounds on, seed MODESTEST1) heard in play: Petal Meadows' field track and two fights' tracks, each the seed's pick and each with music (a track on no disc never picked: 4d0fe9210); the seed's placements as before",
+ "groups": [
+  "rando",
+  "music"
+ ],
+ "versions": [
+  "us",
+  "jp",
+  "eu"
+ ],
+ "user_files": [
+  "tests/port/testpass/modes/rando_vanilla/randomizer.json"
+ ],
+ "env": {
+  "TTYD_MUSIC_LOG": 1,
+  "TTYD_MAP": "hei_01",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_AUTO_BATTLE_TURNS": "200",
+  "TTYD_EXIT_FRAMES": 30000
+ },
+ "settings": {
+  "sfx_volume": 0,
+  "ambience_volume": 0,
+  "custom_music": 0
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 1500",
+  "wait 120",
+  "where bgm",
+  "battle 4",
+  "wait_seq 4 1500",
+  "wait 300",
+  "where bgm",
+  "wait_seq 2 9000",
+  "press_until_control b 1500",
+  "wait 30",
+  "practice warp hei_00",
+  "wait_map hei_00 1500",
+  "press_until_control b 1500",
+  "wait 60",
+  "where bgm",
+  "battle 4",
+  "wait_seq 4 1500",
+  "wait 300",
+  "where bgm",
+  "wait_seq 2 9000",
+  "press_until_control b 1500",
+  "end"
+ ],
+ "log_must": [
+  "randomizer: seed MODESTEST1: .*items moved; spoiler log: ",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "battle with no music",
+  "OSPanic",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 500
+}

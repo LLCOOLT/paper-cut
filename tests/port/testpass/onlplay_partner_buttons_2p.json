@@ -1,0 +1,111 @@
+{
+ "desc": "Playing together, player 2 uses their partner's buttons in Rogueport's plaza: X (Goombella's Tattle), R (to Koops), X (Koops's shell), L (back to Goombella, not on to Flurrie): each is shown on their own screen, done in the host's game, and both games end in the same world",
+ "groups": [
+  "online_play"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_MAP": "gor_01,s_bero",
+  "TTYD_STORY": "21",
+  "TTYD_PARTY": "1,2,3",
+  "TTYD_LABS": "none",
+  "TTYD_EXIT_FRAMES": 14000
+ },
+ "settings": {
+  "playable_luigi": 0
+ },
+ "timeout": 600,
+ "online": {
+  "link": "relay",
+  "pace": 120,
+  "players": [
+   {
+    "role": "host",
+    "env": {
+     "TTYD_SYNC_PICK": 1
+    },
+    "input": [
+     "wait_peer coop1 6000",
+     "wait_peer room1 6000",
+     "wait_peer acts:4 9000",
+     "wait 300",
+     "where coop 900",
+     "wait_peer world",
+     "wait 900",
+     "end"
+    ],
+    "log_must": [
+     "fieldact: player 2's swap #\\d+ \\(2\\): begun here, watched",
+     "fieldact: player 2's swap #\\d+ \\(1\\): begun here, watched"
+    ],
+    "log_must_not": [
+     "\\*\\*\\* crash",
+     "OSPanic"
+    ],
+    "log_count": [
+     {
+      "rx": "\\[coop\\] player 2's X \\(an online guest's action\\) goes to the partner's field move",
+      "min": 2
+     },
+     {
+      "rx": "fieldact: player 2's swap #\\d+: swapped here",
+      "min": 2
+     }
+    ]
+   },
+   {
+    "role": "guest",
+    "env": {
+     "TTYD_SYNC_END_PICK": "own"
+    },
+    "input": [
+     "wait_peer here 6000",
+     "wait_peer room1 6000",
+     "wait 300",
+     "stick 127 0 20",
+     "wait 60 # dwell (its character comes to a stand)",
+     "wait_peer act:x 2400",
+     "wait 360 # dwell (the move's text or shell over)",
+     "wait_peer act:r 2400",
+     "wait 360 # dwell (the move's text or shell over)",
+     "wait_peer act:x 2400",
+     "wait 360 # dwell (the move's text or shell over)",
+     "wait_peer act:l 2400",
+     "wait 360 # dwell (the move's text or shell over)",
+     "where coop 1200",
+     "wait_peer world",
+     "wait 600",
+     "end"
+    ],
+    "log_must": [
+     "co-op: this guest walks its own character \\(seat 2\\)",
+     "\\[coop\\] this guest's partner is 2 here at once",
+     "\\[coop\\] this guest's partner is 1 here at once"
+    ],
+    "log_must_not": [
+     "\\*\\*\\* crash",
+     "OSPanic"
+    ],
+    "log_count": [
+     {
+      "rx": "fieldact: the host's word on ability #\\d+: done \\(started\\)",
+      "min": 2
+     },
+     {
+      "rx": "fieldact: the host's word on swap #\\d+: done \\(swapped\\)",
+      "min": 2
+     }
+    ]
+   }
+  ],
+  "check": {
+   "progress": false,
+   "same_where": true,
+   "same_world": true
+  }
+ }
+}

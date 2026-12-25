@@ -27,7 +27,7 @@
     },
     "env": {
      "TTYD_SYNC_PICK": 1,
-     "TTYD_ONLINE_ROW": "Copy invite link"
+     "TTYD_ONLINE_ROW": "Online...>Copy invite link"
     },
     "input": [
      "wait_peer here 6000",
@@ -52,7 +52,11 @@
      "shot front_dots",
      "dev key a 4",
      "wait 40",
+     "dev key a 4",
+     "wait 40",
      "shot copied",
+     "dev key b 4",
+     "wait 20",
      "dev key b 4",
      "wait 20",
      "dev key b 4",

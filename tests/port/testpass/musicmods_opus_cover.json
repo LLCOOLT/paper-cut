@@ -1,0 +1,71 @@
+{
+ "desc": "A mod's .opus files with a picture in their comment header: one with a 300,000-byte cover before its loop's tags plays with its loop; one whose picture's comment says it is 4 GB long, and one whose header goes on to the end of the file, are refused with their reason and the game's own music goes on (generated tones; headless, handed over by $TTYD_MUSIC_MODS)",
+ "groups": [
+  "musicmods"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "env": {
+  "TTYD_MUSIC_LOG": 1,
+  "TTYD_MUSIC_MODS": "{out}/user/mods/pack",
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_EXIT_FRAMES": 9000
+ },
+ "settings": {
+  "custom_music": 1,
+  "music_shuffle": 0
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 1500",
+  "wait 300",
+  "practice warp tik_01",
+  "wait_map tik_01 1500",
+  "press_until_control b 1500",
+  "wait 300",
+  "practice warp nok_00",
+  "wait_map nok_00 1500",
+  "press_until_control b 1500",
+  "wait 300",
+  "end"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[music\\] BGM_STG0_GOR1: BGM_STG0_GOR1\\.opus \\(48000 Hz, its own loop\\) from the mod pack$",
+  "BGM_STG0_TIK1\\.opus.*can't be played.*its OpusTags header is damaged",
+  "BGM_STG1_NOK1\\.opus.*can't be played.*its OpusTags header is missing"
+ ],
+ "log_must_not": [
+  "STUCK",
+  "OSPanic",
+  "\\[input\\] FAIL",
+  "a packet in it is too large",
+  "BGM_STG0_(TIK1|NOK1): .*from the mod pack"
+ ],
+ "user_gen": [
+  {
+   "script": "tools/port/gen_test_music_mod.py",
+   "args": [
+    "--id",
+    "test.pack",
+    "--name",
+    "Cover pack",
+    "--track",
+    "BGM_STG0_GOR1.opus:12:2.0,10.0:cover=300000",
+    "--track",
+    "BGM_STG0_TIK1.opus:8:none:badlength=300000",
+    "--track",
+    "BGM_STG1_NOK1.opus:8:none:endless=600000"
+   ],
+   "dest": "mods/pack"
+  }
+ ],
+ "timeout": 300
+}

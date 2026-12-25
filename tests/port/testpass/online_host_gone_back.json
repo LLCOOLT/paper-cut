@@ -19,15 +19,15 @@
      "wait 60",
      "give 148",
      "coins 150",
-     "wait 12000",
+     "wait 15000",
      "give 149",
      "coins 20",
      "wait 2800"
     ],
     "env": {
      "TTYD_SYNC_PICK": 1,
-     "TTYD_EXIT_FRAMES": 15000,
-     "TTYD_NET_FAULTS": "offline_ms:1500-30000",
+     "TTYD_EXIT_FRAMES": 19000,
+     "TTYD_NET_FAULTS": "offline_ms:4000-30000",
      "TTYD_SYNC_SUCCESSION_OFF": 1
     },
     "log_must": [
@@ -41,10 +41,10 @@
    {
     "role": "guest",
     "input": [
-     "wait 14900"
+     "wait 18900"
     ],
     "env": {
-     "TTYD_EXIT_FRAMES": 15000
+     "TTYD_EXIT_FRAMES": 19100
     },
     "log_must": [
      "co-op: the host's game is gone: waiting 120 seconds for it",
@@ -59,5 +59,5 @@
    }
   ]
  },
- "timeout": 400
+ "timeout": 480
 }

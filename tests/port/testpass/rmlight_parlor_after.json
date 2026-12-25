@@ -1,0 +1,52 @@
+{
+ "desc": "The Pianta Parlor's light (gor_03) by the story, in chapter 6: its place has two slots, and the room's own script says which. The two rows' captures must differ in the light, and their 'house light' lines in the slot",
+ "groups": [
+  "remake_rooms",
+  "remake_light"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_MAP": "gor_03",
+  "TTYD_STORY": "290",
+  "TTYD_EXIT_FRAMES": 4000,
+  "TTYD_WINDOW_SIZE": "1280x720",
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_ROOMS_DEV": "1"
+ },
+ "settings": {
+  "skip_scenes": 1,
+  "skip_any_scene": 1,
+  "background_input": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1
+ },
+ "input": [
+  "press_until_control b 900",
+  "wait 240",
+  "goto A_ie_02_f1_doa_l02______",
+  "wait 60",
+  "stick 0 60 4",
+  "wait 2",
+  "press a",
+  "wait 420",
+  "shot inside",
+  "end"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[remake3d\\] house light gor_03 \\S+: C[0-9]+ over"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 600,
+ "expect_shots": [
+  "inside"
+ ]
+}

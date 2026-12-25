@@ -1,0 +1,48 @@
+{
+ "desc": "Practice's Items picker opened (Paper Mario 64 and Sticker Star linked), the list at a Thing: Paper Mario 64's dishes and Sticker Star's Things stand among the items",
+ "groups": [
+  "practice",
+  "pm64_recipes"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_PM64_ROM": "{pm64rom}",
+  "TTYD_SS_SOURCE": "{ssgame}",
+  "TTYD_EXIT_FRAMES": 1800,
+  "TTYD_STORY": 405,
+  "TTYD_PARTY": "1",
+  "TTYD_SETTINGS_OPEN": "1",
+  "TTYD_SETTINGS_TAB": "Tools/Edit the file",
+  "TTYD_SETTINGS_FOCUS": "Items"
+ },
+ "settings": {
+  "pm64_badges": 1,
+  "pm64_recipes": 1,
+  "ss_things": 1,
+  "skip_scenes": 1
+ },
+ "input": [
+  "wait 400",
+  "ui_click items_pick_480",
+  "wait 20",
+  "ui_click items_open",
+  "wait 40",
+  "shot picker_things",
+  "end"
+ ],
+ "expect_shots": [
+  "picker_things"
+ ],
+ "log_must": [
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "^\\[practice\\] items: .*BAD"
+ ],
+ "timeout": 300,
+ "ui_shots": true
+}

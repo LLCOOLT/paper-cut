@@ -1,0 +1,19 @@
+{
+ "desc": "Another program's crash handler takes the game's (an overlay's DLL setting the process's unhandled-exception filter, which would end a crash with no report; TTYD_CRASH_TEST=<frames>:takeover), then a plain crash 600 frames on: the game puts its own handler back within 128 frames (the log names whose had it) and the crash's report is written as ever.",
+ "groups": ["platform", "recovery", "padcrash"],
+ "versions": ["us"],
+ "new": true,
+ "env": {"TTYD_MAP": "gor_01", "TTYD_EXIT_FRAMES": 4000, "TTYD_CRASH_TEST": "600:takeover"},
+ "log_must": [
+  "\\[crash test\\] takeover after 600 frames",
+  "\\[crash\\] another crash handler had taken over \\(ttyd-us.exe\\): Paper Cut's is back",
+  "\\[crash test\\] segv after 1200 frames",
+  "\\*\\*\\* crash: exception 0xc0000005"
+ ],
+ "file_must": {
+  "user/crash_report.txt": ["^\\*\\*\\* crash: exception 0xc0000005"]
+ },
+ "allow_failures": ["crash"],
+ "exit": "any",
+ "timeout": 180
+}

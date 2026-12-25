@@ -1,0 +1,27 @@
+{
+ "desc": "upgrade, 0.7.0 side: a new player's first start of 0.7.0, its default setup (Classic+: Faster text outside battle on) and nothing changed: a new file 1, saved at name entry",
+ "groups": [
+  "upgrade",
+  "upgrade070"
+ ],
+ "versions": [
+  "us"
+ ],
+ "tree": "ref070",
+ "fresh_install": true,
+ "env": {
+  "TTYD_LABS": null,
+  "TTYD_SETUP_BASELINE": null,
+  "TTYD_SETTINGS_DUMP": "{out}/settings_dump.txt"
+ },
+ "input": "tests/port/input/save_new_file.txt",
+ "expect_shots": [
+  "s2_created",
+  "s5_saved",
+  "s5_prologue"
+ ],
+ "log_must": [
+  "^\\[setup\\] new install: the default setup"
+ ],
+ "timeout": 500
+}

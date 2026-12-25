@@ -1,0 +1,79 @@
+{
+ "desc": "Three friends in a relay room: player 2's connection is down 12 s (TTYD_NET_FAULTS offline_ms) and a third joins meanwhile, into the place it left. Player 2's ticket is answered 'Your place in the room was taken while you were away' (port/relay's expired, sync_test_relay.py): it asks for player 3 or 4's place and is back in the room, in the free seat. Before, it asked for the taken place alone until the wait for the host ran out, and was told the host had left",
+ "groups": [
+  "online"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "gor_01"
+ },
+ "online": {
+  "link": "relay",
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 60",
+     "coins 150",
+     "wait_peer here2 60000",
+     "wait 1200",
+     "coins 20",
+     "wait 900"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_EXIT_FRAMES": 30000
+    },
+    "log_must": [
+     "net: session with player 3"
+    ],
+    "log_must_not": [
+     "\\] f[0-9]+ end: "
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait_peer here 60000",
+     "wait_peer !here 60000",
+     "wait_peer here 60000",
+     "wait 1800"
+    ],
+    "env": {
+     "TTYD_EXIT_FRAMES": 30000,
+     "TTYD_NET_FAULTS": "offline_ms:1200-12000"
+    },
+    "log_must": [
+     "net: the relay: Your place in the room was taken while you were away",
+     "it asks for player 3 or 4's place",
+     "net: in the relay's room 2TST as the player 3 or 4",
+     "co-op: welcome back: seat 3"
+    ],
+    "log_must_not": [
+     "\\] f[0-9]+ end: "
+    ]
+   },
+   {
+    "role": "guest2",
+    "input": [
+     "wait_peer here2 60000",
+     "wait 1800"
+    ],
+    "env": {
+     "TTYD_EXIT_FRAMES": 30000,
+     "TTYD_SYNC_AT": 2400
+    },
+    "log_must": [
+     "net: in the relay's room 2TST as the guest"
+    ],
+    "log_must_not": [
+     "\\] f[0-9]+ end: "
+    ]
+   }
+  ]
+ },
+ "timeout": 400
+}

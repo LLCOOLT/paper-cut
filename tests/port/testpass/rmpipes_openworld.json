@@ -1,0 +1,53 @@
+{
+ "desc": "GitHub #104: in an open-world file the pipe room's ledge pipes stay the game's (tik_17's to the beach, muj_02: the logic counts on it), while the floor's pipes lead to the remake's towns",
+ "groups": [
+  "world",
+  "maps_remake",
+  "pipe_room",
+  "gh104",
+  "open_world"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 26000,
+  "TTYD_MAP": "tik_17",
+  "TTYD_STORY": "70",
+  "TTYD_OPEN_SEED": "PIPES104",
+  "TTYD_OPEN_TRACKS": "4:221,5:274,7:380",
+  "TTYD_NO_MODS": "1",
+  "TTYD_GSWF": "1349"
+ },
+ "settings": {
+  "skip_any_scene": 1,
+  "remake_pipe_room": 1
+ },
+ "input": [
+  "wait 120",
+  "press_until_control b 1500",
+  "goto dokan_2",
+  "wait 60",
+  "where",
+  "hold down 60",
+  "until map=muj_02 900",
+  "until control 1800",
+  "wait 30",
+  "where",
+  "shot beach",
+  "end"
+ ],
+ "timeout": 400,
+ "log_must": [
+  "\\[input\\] where: map 'muj_02'"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "\\[input\\] where: map 'muj_01'"
+ ]
+}

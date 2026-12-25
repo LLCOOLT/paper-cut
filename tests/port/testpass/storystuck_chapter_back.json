@@ -1,0 +1,62 @@
+{
+ "desc": "A chapter played again, started in Glitzville and left at once: Mario comes back by the room's way in, not inside the ticket booth (the map's origin), and can walk",
+ "groups": [
+  "rows071",
+  "storystuck"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "tou_01,a_door_mon",
+  "TTYD_STORY": "405",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_ACHIEVEMENT_FILE": "1",
+  "TTYD_MODERUN": "1",
+  "TTYD_MODERUN_EXIT": "4000",
+  "TTYD_CHAPTER_TEST": "1",
+  "TTYD_EXIT_FRAMES": 200000,
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_AUTO_BATTLE_TURNS": "200",
+  "TTYD_GOD": "1",
+  "TTYD_GOD_POWER": "10",
+  "TTYD_MODERUN_LEAVE": "3000",
+  "TTYD_LABS": "all,-pm64_integration,-badge_stall,-cards_stage,-paper_tower2,-progress_hub,-chapters2",
+  "TTYD_RESULTS_PICK": "leave"
+ },
+ "settings": {
+  "background_input": 1,
+  "achievements": 1,
+  "skip_scenes": 1,
+  "skip_any_scene": 1,
+  "battle_speed": 2
+ },
+ "input": [
+  "wait 1500",
+  "wait_map tou_01 9000",
+  "press_until_control a 3000",
+  "wait 30",
+  "where",
+  "shot back",
+  "hold down 60",
+  "wait 20",
+  "where",
+  "end"
+ ],
+ "expect_shots": [
+  "back"
+ ],
+ "log_must": [
+  "\\[chapters\\] chapter 1 again from tou_01",
+  "\\[chapters\\] chapter 1 left",
+  "^\\[input\\] where: map 'tou_01'",
+  "^\\[input\\] end$"
+ ],
+ "timeout": 600,
+ "log_must_not": [
+  "OSPanic",
+  "Assertion",
+  "\\[input\\] FAIL"
+ ]
+}

@@ -47,8 +47,9 @@ extern "C" {
 
 /* The API this header describes. 1 was the old ttyd_mod.h (built against the
  * game's own headers, one library per game version); 2 is the first stable
- * one. Raised whenever a table grows. */
-#define PCMOD_API_VERSION 2
+ * one; 3 added Paper Mario 64 enemies, map edits and the formation event.
+ * Raised whenever a table grows. */
+#define PCMOD_API_VERSION 3
 /* The API the mod needs at least (what PCMOD_ENTRY exports): this header's,
  * unless the mod sets it lower before including this file, to also load on
  * an older Paper Cut (and check with PCMOD_HAS before using anything newer). */
@@ -107,6 +108,15 @@ typedef struct PcModEvents {
     /* Drawing over the picture, every frame shown: draw->text and draw->rect
      * from here. */
     void (*renderOverlay)(void* user);
+
+    /* --- API 3 --- */
+    /* A field fight about to be set up in map: its enemies' unit kinds
+     * (count, 1 to 5), the first first. Change them in place (a kind from
+     * game->pm64Kind, or any the area has fights with) and return how many
+     * there are now; the game leaves out a kind the area has no fight with.
+     * Bosses, scripted fights and the play modes' own fights don't come here.
+     * Each mod gets the list the one before left. */
+    int (*formation)(void* user, const char* area, const char* map, int* units, int count);
 } PcModEvents;
 
 /* --- what the game offers: tables in the host --------------------------- */
@@ -194,6 +204,30 @@ typedef struct PcModGameApi {
     const char* (*map)(const PcModHost* host);
     const char* (*area)(const PcModHost* host);
     int (*inBattle)(const PcModHost* host);
+
+    /* --- API 3 --- */
+    /* Paper Mario 64 enemies (they need the player's own Paper Mario ROM,
+     * linked on the Your games page). pm64Ready: 1 if they can come (a ROM
+     * linked; online, every player's). setPm64Enemies: fights in the rooms
+     * whose name starts with mapPrefix ("jon_" the Pit of 100 Trials, "" every
+     * room) get them, share percent of the fights (25, 50, 75, 100; 0 takes
+     * the mod's ask back); only 1 also swaps each enemy with no Paper Mario 64
+     * cousin for one of the area's that has one. Without a ROM the usual
+     * enemies fight and the game says so. 0, or -1 if refused. pm64Kind: the
+     * unit kind a Paper Mario 64 enemy fights as, by its English name ("Dry
+     * Bones"), for the formation event; -1 if there is none. */
+    int (*pm64Ready)(const PcModHost* host);
+    int (*setPm64Enemies)(const PcModHost* host, const char* mapPrefix, int share, int only);
+    int (*pm64Kind)(const PcModHost* host, const char* name);
+    /* Map edits (docs/MAP_EDITOR.md) placed in the room now, until it
+     * changes: thing is one thing of a maps/<room>.json, as JSON text
+     * ({"type": "pipe", "pos": [0, 0, 0], "to": "jon_00", "entrance":
+     * "dokan_2"}). 1 if it was placed, 0 if not (a field room isn't up, or the
+     * thing is wrong: the log says why). A mod's own maps/ folder places its
+     * things in every visit by itself; this is for things the code decides.
+     * mapRemove takes one away by its "id": 1 if it was there. */
+    int (*mapPlace)(const PcModHost* host, const char* thing);
+    int (*mapRemove)(const PcModHost* host, const char* id);
 } PcModGameApi;
 
 /* The mod's settings, on the Mods tab under the mod (with any mod.json

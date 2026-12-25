@@ -1,0 +1,19 @@
+# Rogueport station: aboard the train, once its trip is done (segment 72)
+# (a leg of the real playthrough, port/include/port/rando_walk.h: from anywhere in the room, by hand as the story chain does it)
+walk_to 0 170 600
+walk_to -50 150 300              # the foot of the platform's steps (a jump a riser)
+stick -127 0 18 a
+stick -127 0 4
+stick -127 0 18 a
+stick -127 0 4
+stick -127 0 18 a
+stick -127 0 4
+stick -127 0 18 a
+stick -127 0 4
+stick -127 0 18 a
+stick -127 0 4
+walk_to -250 150 300
+walk_to npc 駅員 900
+press a                          # aboard (yes)
+press_until_map a pik_00 20000
+press_until_control a 6000

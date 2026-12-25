@@ -1,0 +1,11 @@
+# from the story chain's 05_blooper (tools/port/rando_legs.py)
+#at -64 0 -4
+stick 127 0 22 a
+wait 30
+walk_to 30 0 90
+stick 127 0 10 a
+stick 127 0 4
+wait 15
+walk_to 75 0 60
+hold down 40
+press_until_map a hei_00 3600

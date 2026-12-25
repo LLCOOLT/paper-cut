@@ -20,11 +20,11 @@
     "input": [
      "wait 60",
      "coins 150",
-     "wait 1500"
+     "wait 4500"
     ],
     "env": {
      "TTYD_SYNC_PICK": 1,
-     "TTYD_SYNC_BACKGROUND_AT": "1500:0:crash",
+     "TTYD_SYNC_BACKGROUND_AT": "4000:0:crash",
      "TTYD_SET_lab_succession": "1"
     },
     "relaunch": {
@@ -55,10 +55,10 @@
    {
     "role": "guest",
     "input": [
-     "wait 9000"
+     "wait 14000"
     ],
     "env": {
-     "TTYD_EXIT_FRAMES": 9200,
+     "TTYD_EXIT_FRAMES": 14200,
      "TTYD_SET_lab_succession": "1"
     },
     "log_must": [
@@ -75,10 +75,10 @@
    {
     "role": "guest2",
     "input": [
-     "wait 9000"
+     "wait 14000"
     ],
     "env": {
-     "TTYD_EXIT_FRAMES": 9200,
+     "TTYD_EXIT_FRAMES": 14200,
      "TTYD_SET_lab_succession": "1"
     },
     "log_must": [

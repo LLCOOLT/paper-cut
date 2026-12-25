@@ -1,0 +1,67 @@
+{
+ "desc": "A guest's link is cut for four seconds while its seat is kept (TTYD_ONL_HOLD): the host's enemies and townsfolk stay the host's in the guest's room (tik_15), they aren't let loose, and are followed again after. No enemy's touch starts a battle (TTYD_NPC_TRACE_NOFIGHT): one began in the host's game before the guest had come in",
+ "groups": [
+  "online",
+  "together",
+  "onl_npc"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "tik_15,e_bero",
+  "TTYD_STORY": "21",
+  "TTYD_PARTY": "1",
+  "TTYD_EXIT_FRAMES": 2700,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_GOD": 1,
+  "TTYD_ONL_NPC": 1,
+  "TTYD_ONL_HOLD": 1,
+  "TTYD_NPC_TRACE_NOFIGHT": 1
+ },
+ "online": {
+  "pace": 60,
+  "link": "relay",
+  "check": {
+   "progress": false
+  },
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 2600"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 1
+    },
+    "log_must": [
+     "co-op: player 2 plays seat 2"
+    ],
+    "log_must_not": [
+     "WIRE:"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait 900",
+     "stick -127 0 30",
+     "wait 30",
+     "wait 1700"
+    ],
+    "env": {},
+    "faults": "offline_ms:1300-4000",
+    "log_must": [
+     "room: following the other game's NPCs in tik_15",
+     "room: the link is down a moment: tik_15's NPCs stay the host's[\\s\\S]*room: following tik_15: \\d+ NPCs of theirs"
+    ],
+    "log_must_not": [
+     "WIRE:",
+     "this game runs tik_15's NPCs again[\\s\\S]*room: following tik_15"
+    ]
+   }
+  ]
+ },
+ "timeout": 300
+}

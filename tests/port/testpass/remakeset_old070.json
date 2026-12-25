@@ -1,0 +1,47 @@
+{
+ "desc": "The remake's 2D sets as the 0.7.0 release makes them (tree ref070), whole: what a player has the moment before updating. The rows remakeset_update, _killed and _room start from its user folder",
+ "groups": [
+  "remake_set",
+  "rmauto"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "disc": false,
+ "library": [
+  "us"
+ ],
+ "library_last": true,
+ "env": {
+  "TTYD_NO_LAUNCHER": null,
+  "TTYD_LAUNCHER_TAB": "Settings",
+  "TTYD_SETTINGS_SEARCH": "Remake",
+  "TTYD_LABS": "remake_icons,remake_maps",
+  "TTYD_REMAKE_PREPARE": "exit",
+  "TTYD_REMAKE_PICK": "{remakedir}",
+  "TTYD_LAUNCHER_SHOT": "1:prepare_running",
+  "TTYD_LAUNCHER_STILL": 1,
+  "TTYD_WATCHDOG": 300
+ },
+ "settings": {
+  "remake_look": 1
+ },
+ "log_must": [
+  "^\\[remake\\] picker \\(TTYD_REMAKE_PICK\\): ",
+  "^\\[remake art\\] icons: made by itself \\(in the launcher\\)",
+  "^\\[remake art\\] windows: made by itself \\(in the launcher\\)",
+  "^\\[remake ui\\] \\d+ pieces made",
+  "^\\[remake icons\\] Tattle pictures: [1-9]\\d* made, \\d+ missing, 0 failed$",
+  "^\\[remake icons\\] [1-9]\\d* made, \\d+ not in the remake's set, \\d+ not on this disc, 0 failed$",
+  "^\\[remake ui\\] [1-9]\\d* pieces made, 0 rows not in the remake, \\d+ not on this disc, 0 failed$",
+  "^\\[remake\\] both sets prepared"
+ ],
+ "file_must": {
+  "user/textures/_remake/README.txt": []
+ },
+ "exit": "any",
+ "timeout": 480,
+ "tree": "ref070",
+ "backend": "offscreen"
+}

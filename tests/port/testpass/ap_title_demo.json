@@ -1,0 +1,73 @@
+{
+ "desc": "Archipelago at the title: the opening's storybook the title plays by itself is no file: not asked about, nothing sent",
+ "groups": [
+  "archipelago",
+  "ap_file"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "user_gen": [
+  {
+   "script": "tools/port/ap_standin_server.py",
+   "args": [
+    "--spawn",
+    "--port",
+    "{aport}",
+    "--slot",
+    "Mario",
+    "--seconds",
+    "420",
+    "--items",
+    "77772162,77772177",
+    "--missing",
+    "78780004,78780001",
+    "--placements",
+    "78780004:77772124:1,78780001:1:2"
+   ],
+   "dest": "ap_server.jsonl"
+  }
+ ],
+ "env": {
+  "TTYD_NO_MODS": "1",
+  "TTYD_AP_SERVER": "ws://127.0.0.1:{aport}",
+  "TTYD_AP_SLOT": "Mario",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_AP_FILE_ANSWER": "yes"
+ },
+ "input": [
+  "wait_seq 2 6000",
+  "wait 900",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "archipelago: connected as Mario",
+  "\\[input\\] where: map 'dmo_00'",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "archipelago: gave item",
+  "archipelago: goal reached",
+  "\\[ask\\] ap-file",
+  "archipelago: the server refused",
+  "archipelago: can't connect",
+  "\\[input\\] FAIL"
+ ],
+ "file_must": {
+  "user/ap_server.jsonl": [
+   "\"cmd\": \"Connect\""
+  ]
+ },
+ "file_must_not": {
+  "user/ap_server.jsonl": [
+   "\"cmd\": \"LocationChecks\", \"locations\": \\[[^\\]]*\\b78780004\\b",
+   "\"cmd\": \"StatusUpdate\", \"status\": 30",
+   "\"cmd\": \"LocationChecks\""
+  ]
+ },
+ "timeout": 300
+}

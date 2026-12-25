@@ -1,0 +1,389 @@
+# The settings each release kept in a save file's block (Settings per save file), and its Remake rules in
+# the packed line's order. Made by tools/port/gen_presets_replay.py from the releases' own sources
+[0.5.1]
+quick_swap
+bigger_bag
+partner_revive
+levelup_dpad
+heal_all_partners
+save_no_prompt
+difficulty
+difficulty_enemy_hp
+difficulty_enemy_attack
+ac_attack_assist
+ac_guard_assist
+remake_balance
+fast_battle_menus
+gameover_retry
+skip_scenes
+fast_travel
+new_game_plus
+pit_plus
+glitz_pit_kind
+battle_popups
+free_tattle
+new_game_plus_from
+badge_loadouts
+storage_anywhere
+walk_boost
+walk_boost_speed
+coin_multiplier
+exp_multiplier
+collectible_tracker
+fast_field_text
+sell_helper
+challenge_ohko
+challenge_guard
+challenge_commands
+challenge_no_battle_items
+remix_enemies
+remix_badge_draft
+remix_seed
+coin_cap
+full_bag_use
+levelup_heal_party
+[0.6.0]
+quick_swap
+bigger_bag
+partner_revive
+levelup_dpad
+heal_all_partners
+shared_partner_hp
+save_no_prompt
+difficulty
+difficulty_enemy_hp
+difficulty_enemy_attack
+ac_attack_assist
+ac_guard_assist
+remake_balance
+fast_battle_menus
+gameover_retry
+skip_scenes
+fast_travel
+new_game_plus
+pit_plus
+glitz_pit_kind
+battle_popups
+free_tattle
+new_game_plus_from
+badge_loadouts
+storage_anywhere
+walk_boost
+walk_boost_speed
+coin_multiplier
+exp_multiplier
+collectible_tracker
+fast_field_text
+sell_helper
+challenge_ohko
+challenge_guard
+challenge_commands
+challenge_no_battle_items
+remix_enemies
+remix_badge_draft
+remix_seed
+coin_cap
+full_bag_use
+levelup_heal_party
+stat_caps
+remix2_fights
+remix2_traits
+remix2_bosses
+playable_luigi
+mirror_mode
+directors_cut
+rule remake_balance
+rule bigger_bag
+rule skip_scenes
+rule full_bag_use
+rule coin_cap
+rule levelup_heal_party
+rule partner_hint
+rule talk_prompts
+rule mail_no_stop
+rule shop_plus
+rule bowser_retry
+rule jukebox_unlock
+rule coin_hints
+rule list_lr_scroll
+rule save_file_details
+rule remake_notice_range
+rule remake_projectile_hurt
+rule remake_pipe_a
+rule remake_field_hammer
+rule remake_koops_aim
+rule remake_plane_steady
+rule remake_yoshi
+rule remake_guard_stance
+rule remake_warp_pipes
+rule remake_shortcut_pipes
+rule remake_express_skip
+rule remake_chapter_shortcuts
+rule remake_keelhaul
+rule remake_steeple_stairs
+rule remake_twilight
+rule remake_blocks
+rule remake_ambushes
+rule remake_merchants
+rule rules_sleepy_sheep
+rule rules_power_lift
+rule rules_sweet_treat
+rule rules_mystery_box
+rule rules_lottery
+rule rules_pit_shop
+rule rules_trouble_coins
+rule rules_boss_coins
+rule rules_flee_coins
+rule rules_hazard_pierce
+rule rules_deep_sleep
+rule rules_bomb_no_sp
+rule rules_buzzy_blast
+rule rules_flower_fuzzy
+rule rules_bandit_returns
+rule rules_spider_strike
+rule rules_retattle
+rule battle_fp_preview
+rule battle_sp_grey
+rule spring_jump_cue
+rule rules_swoopula_swoop
+rule rules_chomp_still
+rule battle_immune_cross
+rule rules_audience_pause
+rule rules_sp_fill_wait
+rule rules_doopliss
+rule rules_doopliss_shed
+rule rules_glitz_conditions
+rule rules_tremor_stagehand
+rule remake_pipe_room
+[0.7.0]
+quick_swap
+bigger_bag
+partner_revive
+levelup_dpad
+heal_all_partners
+shared_partner_hp
+save_no_prompt
+difficulty
+difficulty_enemy_hp
+difficulty_enemy_attack
+ac_attack_assist
+ac_guard_assist
+remake_balance
+fast_battle_menus
+gameover_retry
+skip_scenes
+fast_travel
+new_game_plus
+pit_plus
+glitz_pit_kind
+battle_popups
+free_tattle
+new_game_plus_from
+badge_loadouts
+storage_anywhere
+walk_boost
+walk_boost_speed
+coin_multiplier
+exp_multiplier
+collectible_tracker
+fast_field_text
+sell_helper
+challenge_ohko
+challenge_guard
+challenge_commands
+challenge_no_battle_items
+remix_enemies
+remix_badge_draft
+remix_seed
+coin_cap
+full_bag_use
+levelup_heal_party
+stat_caps
+remix2_fights
+remix2_traits
+remix2_bosses
+playable_luigi
+mirror_mode
+directors_cut
+luigi_partners
+rule remake_balance
+rule bigger_bag
+rule skip_scenes
+rule full_bag_use
+rule coin_cap
+rule levelup_heal_party
+rule partner_hint
+rule talk_prompts
+rule mail_no_stop
+rule shop_plus
+rule bowser_retry
+rule jukebox_unlock
+rule coin_hints
+rule list_lr_scroll
+rule save_file_details
+rule remake_notice_range
+rule remake_projectile_hurt
+rule remake_pipe_a
+rule remake_field_hammer
+rule remake_koops_aim
+rule remake_plane_steady
+rule remake_yoshi
+rule remake_guard_stance
+rule remake_warp_pipes
+rule remake_shortcut_pipes
+rule remake_express_skip
+rule remake_chapter_shortcuts
+rule remake_keelhaul
+rule remake_steeple_stairs
+rule remake_twilight
+rule remake_blocks
+rule remake_ambushes
+rule remake_merchants
+rule rules_sleepy_sheep
+rule rules_power_lift
+rule rules_sweet_treat
+rule rules_mystery_box
+rule rules_lottery
+rule rules_pit_shop
+rule rules_trouble_coins
+rule rules_boss_coins
+rule rules_flee_coins
+rule rules_hazard_pierce
+rule rules_deep_sleep
+rule rules_bomb_no_sp
+rule rules_buzzy_blast
+rule rules_flower_fuzzy
+rule rules_bandit_returns
+rule rules_spider_strike
+rule rules_retattle
+rule battle_fp_preview
+rule battle_sp_grey
+rule spring_jump_cue
+rule rules_swoopula_swoop
+rule rules_chomp_still
+rule battle_immune_cross
+rule rules_audience_pause
+rule rules_sp_fill_wait
+rule rules_doopliss
+rule rules_doopliss_shed
+rule rules_glitz_conditions
+rule rules_tremor_stagehand
+rule remake_pipe_room
+[playtest 2]
+quick_swap
+bigger_bag
+partner_revive
+levelup_dpad
+heal_all_partners
+shared_partner_hp
+save_no_prompt
+difficulty
+difficulty_enemy_hp
+difficulty_enemy_attack
+ac_attack_assist
+ac_guard_assist
+remake_balance
+fast_battle_menus
+gameover_retry
+skip_scenes
+fast_travel
+new_game_plus
+pit_plus
+glitz_pit_kind
+battle_popups
+free_tattle
+new_game_plus_from
+badge_loadouts
+storage_anywhere
+walk_boost
+walk_boost_speed
+coin_multiplier
+exp_multiplier
+collectible_tracker
+fast_field_text
+sell_helper
+challenge_ohko
+challenge_guard
+challenge_commands
+challenge_no_battle_items
+remix_enemies
+remix_badge_draft
+remix_seed
+coin_cap
+full_bag_use
+levelup_heal_party
+stat_caps
+remix2_fights
+remix2_traits
+remix2_bosses
+playable_luigi
+mirror_mode
+directors_cut
+luigi_partners
+rule remake_balance
+rule bigger_bag
+rule skip_scenes
+rule full_bag_use
+rule coin_cap
+rule levelup_heal_party
+rule partner_hint
+rule talk_prompts
+rule mail_no_stop
+rule shop_plus
+rule bowser_retry
+rule jukebox_unlock
+rule coin_hints
+rule list_lr_scroll
+rule save_file_details
+rule remake_notice_range
+rule remake_projectile_hurt
+rule remake_pipe_a
+rule remake_field_hammer
+rule remake_koops_aim
+rule remake_plane_steady
+rule remake_yoshi
+rule remake_guard_stance
+rule remake_warp_pipes
+rule remake_shortcut_pipes
+rule remake_express_skip
+rule remake_chapter_shortcuts
+rule remake_keelhaul
+rule remake_steeple_stairs
+rule remake_twilight
+rule remake_blocks
+rule remake_ambushes
+rule remake_merchants
+rule rules_sleepy_sheep
+rule rules_power_lift
+rule rules_sweet_treat
+rule rules_mystery_box
+rule rules_lottery
+rule rules_pit_shop
+rule rules_trouble_coins
+rule rules_boss_coins
+rule rules_flee_coins
+rule rules_hazard_pierce
+rule rules_deep_sleep
+rule rules_bomb_no_sp
+rule rules_buzzy_blast
+rule rules_flower_fuzzy
+rule rules_bandit_returns
+rule rules_spider_strike
+rule rules_retattle
+rule battle_fp_preview
+rule battle_sp_grey
+rule spring_jump_cue
+rule rules_swoopula_swoop
+rule rules_chomp_still
+rule battle_immune_cross
+rule rules_audience_pause
+rule rules_sp_fill_wait
+rule rules_doopliss
+rule rules_doopliss_shed
+rule rules_glitz_conditions
+rule rules_tremor_stagehand
+rule remake_pipe_room
+rule rules_hints_once
+rule remake_great_tree_music
+rule remake_ledge_drops
+rule remake_spring_ceiling

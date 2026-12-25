@@ -1,0 +1,51 @@
+{
+ "desc": "Continue and the file select, part 1: File 2 played, quick resume's save written for it",
+ "groups": [
+  "saves",
+  "save_safety"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "settings": {
+  "background_input": 1,
+  "quick_resume": 1,
+  "autosave": 0
+ },
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 15000,
+  "TTYD_LOAD_SAVE": "{out}/user/start.gci",
+  "TTYD_LOAD_SAVE_SLOT": "1"
+ },
+ "user_gen": [
+  {
+   "script": "tools/port/save_card.py",
+   "args": [
+    "06_petalburg,id=aa01",
+    "02_frankly,id=bb02"
+   ],
+   "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+  },
+  {
+   "script": "tools/port/save_card.py",
+   "args": [
+    "02_frankly,id=bb02"
+   ],
+   "dest": "start.gci"
+  }
+ ],
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control a 3000",
+  "wait 300",
+  "save",
+  "wait 300",
+  "end"
+ ],
+ "log_must": [
+  "\\[resume\\] written: gor_\\d+, file 2"
+ ],
+ "timeout": 400
+}

@@ -1,0 +1,78 @@
+{
+ "desc": "The online recorder finds a jump of the host planted in the guest's picture (look: FEEL:pop)",
+ "groups": [
+  "online",
+  "online_feel"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "gor_01,s_bero",
+  "TTYD_STORY": "21",
+  "TTYD_PARTY": "1",
+  "TTYD_EXIT_FRAMES": 3300,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_GOD": 1,
+  "TTYD_ONL_SEE": 1,
+  "TTYD_SET_brothers_mode": 1,
+  "TTYD_LOOK_CHECK": 3
+ },
+ "online": {
+  "pace": 60,
+  "link": "relay",
+  "players": [
+   {
+    "role": "host",
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_SYNC_NAME": "Zorvath Qel"
+    },
+    "input": [
+     "wait 900",
+     "stick -90 60 60",
+     "wait 60",
+     "stick 90 -60 60",
+     "wait 60",
+     "press start",
+     "wait 100",
+     "press b",
+     "wait 60",
+     "stick 100 0 60",
+     "wait 300"
+    ],
+    "log_must": [
+     "feel: recording"
+    ]
+   },
+   {
+    "role": "guest",
+    "env": {
+     "TTYD_SYNC_NAME": "Mirelda Vox",
+     "TTYD_FEEL_PLANT": "pop:10"
+    },
+    "input": [
+     "wait 900",
+     "stick -100 0 60",
+     "wait 40",
+     "press a",
+     "wait 60",
+     "stick 100 0 60",
+     "wait 40",
+     "press a",
+     "wait 300"
+    ],
+    "log_must": [
+     "feel: recording",
+     "planted a pop",
+     "look: FEEL:pop player 1"
+    ]
+   }
+  ],
+  "check": {
+   "progress": false
+  }
+ },
+ "timeout": 300
+}

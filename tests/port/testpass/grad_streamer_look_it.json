@@ -37,7 +37,7 @@
     },
     "env": {
      "TTYD_SYNC_PICK": 1,
-     "TTYD_ONLINE_ROW": "Online...>Streamer mode",
+     "TTYD_ONLINE_ROW": "Online...>Online options...>Streamer mode",
      "TTYD_TEXT_FIT": "{out}/fit.txt",
      "TTYD_TR_MISS": "{out}/tr_miss.txt"
     },
@@ -66,8 +66,12 @@
      "wait 60",
      "shot invite_before",
      "press a",
+     "wait 40",
+     "press a",
      "wait 90",
      "shot invite_dots",
+     "press b",
+     "wait 20",
      "press b",
      "wait 20",
      "wait 60",

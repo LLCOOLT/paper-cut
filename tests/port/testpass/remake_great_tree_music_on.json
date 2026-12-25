@@ -1,0 +1,43 @@
+{
+ "desc": "Remake rules > Maps and places > Great Tree music on, after chapter 2 (story 120, Thousand-Year Door): the Great Tree's room by the Elder (mri_01) asks for BGM_STG2_MRI1 and it plays, not the Punis' theme the GameCube game swaps in for good (psndBGMOn); the Punis' room (mri_03) asks for its BGM_EVT_STG2_PUNI2 (not on the disc) and gets the Great Tree's music, which also stays itself there. As the remake does from Praise from the Puni on",
+ "groups": [
+  "remake_rules",
+  "great_tree_music"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "mri_01",
+  "TTYD_STORY": "120",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_RULE_TRACE": "1",
+  "TTYD_EXIT_FRAMES": 6000
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "remake_great_tree_music": 1
+ },
+ "input": [
+  "wait 240",
+  "where",
+  "practice warp mri_03",
+  "wait_map mri_03 1200",
+  "wait 180",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "^\\[great tree music\\] mri_01 story 120: BGM_STG2_MRI1 asked for, BGM_STG2_MRI1 plays \\(chapter 2 over, setting on\\)",
+  "^\\[great tree music\\] mri_03 story 120: BGM_EVT_STG2_PUNI2 asked for, BGM_STG2_MRI1 in its place \\(chapter 2 over, setting on\\)",
+  "\\[rule\\] remake_great_tree_music on: mri_01 after chapter 2 plays the Great Tree's music",
+  "^\\[great tree music\\] mri_03 story 120: BGM_STG2_MRI1 asked for, BGM_STG2_MRI1 plays \\(chapter 2 over, setting on\\)"
+ ],
+ "log_must_not": [
+  "BGM_STG2_MRI2 plays in its place",
+  "not on the disc: the music goes on"
+ ],
+ "timeout": 300
+}

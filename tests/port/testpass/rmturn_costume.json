@@ -1,0 +1,85 @@
+{
+ "desc": "Remake look: Mario in a Wardrobe costume turns right, left and away: hat and all stay on him through each turn and sit on his back (a clip to slow down for the owner)",
+ "groups": [
+  "rmturn"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "library": [
+  "us"
+ ],
+ "env": {
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_STORY": "405",
+  "TTYD_WINDOW_SIZE": "1280x720",
+  "TTYD_MAP": "gor_01",
+  "TTYD_REMAKE_TURN_LOG": "1",
+  "TTYD_EXIT_FRAMES": 6000,
+  "TTYD_PARTY": "1",
+  "TTYD_COSTUMES_ALL": "1",
+  "TTYD_COSTUME_LOG": "1"
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "remake_look": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1,
+  "remake_text_lang": 1,
+  "widescreen": 1
+ },
+ "timeout": 600,
+ "input": [
+  "press_until_control b 1500",
+  "setting costume 1",
+  "wait 60 # settle",
+  "stick 90 0 20",
+  "wait 40 # the turn ends",
+  "shot front",
+  "stick -90 0 20",
+  "wait 40 # the turn ends",
+  "stick 0 90 40",
+  "shot back_walk",
+  "wait 40 # the turn ends",
+  "shot back_stand",
+  "stick -90 0 20",
+  "wait 40 # the turn ends",
+  "stick -10 90 40",
+  "wait 40 # the turn ends",
+  "shot back_left",
+  "stick 0 -90 40",
+  "wait 40 # the turn ends",
+  "shot front_again",
+  "wait 5",
+  "end"
+ ],
+ "clip": {
+  "from": "@front",
+  "to": "@front_again",
+  "step": 1,
+  "width": 720,
+  "max_mb": 20,
+  "feature": "Costumes on the remake's turn",
+  "shows": "right -> left -> away -> front"
+ },
+ "expect_shots": [
+  "front",
+  "back_walk",
+  "back_stand",
+  "front_again"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[remake3d\\] back a_mario\\S*: its own clip",
+  "^\\[costume\\] .* on a_mario"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ]
+}

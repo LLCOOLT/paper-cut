@@ -587,9 +587,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "a30e1638f191213e",
-  "frames": 22477,
-  "inputs": "eeac25bae1e3fcc4",
+  "fingerprint": "a7059cbe35e3b279",
+  "frames": 22053,
+  "inputs": "cfbe1b647db8aa17",
   "map": "mri_16",
   "story": 106
  },
@@ -1229,9 +1229,9 @@
    "TTYD_GOD_POWER": "4",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "f96c9db5169f4947",
-  "frames": 7369,
-  "inputs": "f24e3151ae8e6f15",
+  "fingerprint": "d2f3e46ccc498a59",
+  "frames": 7373,
+  "inputs": "9bd49c154dd8e286",
   "map": "muj_04",
   "story": 233
  },
@@ -1621,7 +1621,7 @@
   },
   "fingerprint": "9fd1ad79a815d6d0",
   "frames": 18412,
-  "inputs": "38c9518577454160",
+  "inputs": "aeec58acbe870d89",
   "map": "gor_04",
   "story": 346
  },
@@ -1815,9 +1815,9 @@
    "TTYD_PAD_UNPLUG": "2@0,3@0,4@0",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "0f38aba679403b56",
-  "frames": 69254,
-  "inputs": "6ed2368cd99e5b10",
+  "fingerprint": "a029aa1c1465482d",
+  "frames": 77066,
+  "inputs": "8aa71fe5051f3444",
   "map": "las_05",
   "story": 385
  },

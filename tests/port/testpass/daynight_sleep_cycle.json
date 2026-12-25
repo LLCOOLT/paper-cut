@@ -1,0 +1,46 @@
+{
+ "desc": "Day and night's Cycle and a night's sleep: the Rogueport inn's rest (gor_01) moves the cycle on 8 of its hours (daynight_shift, kept in settings.txt)",
+ "groups": [
+  "daynight",
+  "world"
+ ],
+ "versions": [
+  "us"
+ ],
+ "user_files": [
+  "tests/port/testpass/world/mods"
+ ],
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "380",
+  "TTYD_EXIT_FRAMES": 3000,
+  "TTYD_STORY_KICK": "talk:kinopio_house_talk_evt",
+  "TTYD_STORY_KICK_AFTER": "60",
+  "TTYD_AUTO_TEXT": "1"
+ },
+ "settings": {
+  "daynight": 2,
+  "daynight_length": 1
+ },
+ "input": [
+  "wait 1500",
+  "where",
+  "shot after",
+  "end"
+ ],
+ "timeout": 240,
+ "log_must": [
+  "test-items: gave true",
+  "^\\[daynight\\] slept at \\d\\d:\\d\\d: the cycle 8 hours on, \\d\\d:\\d\\d$"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "expect_shots": [
+  "after"
+ ],
+ "log_must_not": [
+  "(?i)validation error",
+  "(?i)device lost",
+  "\\*\\*\\* crash"
+ ]
+}

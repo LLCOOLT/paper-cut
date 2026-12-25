@@ -1,0 +1,76 @@
+{
+ "desc": "Remake look: over someone A talks to, the GameCube's white bubble with three dots, in the remake's room (its light pass drew the wall over it) and with Custom's Effects picked (a black scribble on grey before)",
+ "groups": [
+  "rmlook"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "library": [
+  "us"
+ ],
+ "env": {
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_STORY": "405",
+  "TTYD_WINDOW_SIZE": "1600x900",
+  "TTYD_MAP": "nok_00",
+  "TTYD_EXIT_FRAMES": 6000,
+  "TTYD_NO_LAUNCHER": "1",
+  "TTYD_REMAKE_FX_LOG": "1",
+  "TTYD_PROMPT_LOG": "1"
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "remake_look": 2,
+  "remake_models_on": 1,
+  "remake_maps_on": 1,
+  "remake_text_lang": 1,
+  "widescreen": 1,
+  "remake_rooms": 1,
+  "remake_c_people": 1,
+  "remake_c_enemies": 1
+ },
+ "timeout": 900,
+ "input": [
+  "press_until_control b 1500",
+  "wait 60",
+  "where npcs",
+  "walk_to npc 0 900",
+  "wait 50",
+  "shot talk1",
+  "wait 20",
+  "shot talk2",
+  "setting remake_c_effects 1",
+  "setting remake_look 4",
+  "wait 30",
+  "stick 127 0 20",
+  "wait 20",
+  "walk_to npc 0 900",
+  "wait 50",
+  "shot fx1",
+  "wait 25",
+  "shot fx2",
+  "end"
+ ],
+ "expect_shots": [
+  "talk1",
+  "talk2",
+  "fx1",
+  "fx2"
+ ],
+ "log_must": [
+  "\\[prompt\\] shown in nok_00 .*npc.*: ok",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[flows\\] FAIL",
+  "\\[input\\] FAIL",
+  "^\\[remakefx\\].*effMarioBalloonEntry"
+ ]
+}

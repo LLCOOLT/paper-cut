@@ -165,6 +165,17 @@ SEVERITY = {
 NEEDS_DISC = {"ref-model", "ref-hit", "ref-npc", "msg-missing-all", "msg-missing-some"}
 
 
+def port_items():
+    """Paper Cut's own item ids (port/include/port/battlex.h): [first, end), for its own scripts"""
+    with open(os.path.join(HERE, "..", "..", "port", "include", "port", "battlex.h"), encoding="utf-8") as f:
+        text = f.read()
+    return tuple(int(re.search(r"#define %s (0x[0-9A-Fa-f]+)" % n, text).group(1), 16)
+                 for n in ("PORT_ITEM_MIN", "PORT_ITEM_END"))
+
+
+PORT_ITEMS = port_items()
+
+
 class Finding:
     __slots__ = ("cat", "path", "script", "detail", "where", "origin", "subject", "maps")
 
@@ -1082,7 +1093,8 @@ class Linter:
                 continue
             if "item" in kinds and isinstance(a, int) and not isvar:
                 v = s32(a)
-                if v not in (0, -1) and not (1 <= v < self.consts.get("BADGE_MAX", 339)):
+                own = rel.startswith("port/") and PORT_ITEMS[0] <= v < PORT_ITEMS[1]
+                if v not in (0, -1) and not own and not (1 <= v < self.consts.get("BADGE_MAX", 339)):
                     self.add("ref-item", rel, name, "%s arg %d: item id %d out of range" % (fn, i, v), where, fn)
             for s in cands:
                 self.check_name(rel, name, fn, i, s, kinds, mps, where, given, op)

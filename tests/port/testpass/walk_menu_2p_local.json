@@ -1,5 +1,5 @@
 {
- "desc": "One computer, 2 players: 2P-2P open their cards together; 2P's Who's who; a test swap asked of 2P (TTYD_PLAYER_MENU_ASK) and 2P's A; then 1P's Start menu ('1P has the menu')",
+ "desc": "One computer, 2 players: 2P-2P open their cards together; a test swap asked of 2P (TTYD_PLAYER_MENU_ASK: on 2P's card till it's answered) and 2P's A; 2P's Who's who; then 1P's Start menu ('1P has the menu')",
  "env": {
   "TTYD_MAP": "gor_01",
   "TTYD_STORY": "21",
@@ -7,7 +7,7 @@
   "TTYD_AUTO_TEXT": "1",
   "TTYD_SET_second_player": "1",
   "TTYD_EXIT_FRAMES": 2000,
-  "TTYD_P2_PRESS": "start@104,b@200,start@300,right@330,a@350,b@420,b@440,a@520",
+  "TTYD_P2_PRESS": "start@104,start@200,start@300,a@400,right@480,a@500,b@600,b@620",
   "TTYD_PLAYER_MENU_ASK": "1"
  },
  "timeout": 300,
@@ -15,13 +15,14 @@
   "wait 140 # timed: TTYD_P2_PRESS count frames from the script's first step",
   "shot 50_cards",
   "wait 240",
-  "shot 53_whoswho",
-  "wait 110",
   "shot 54_swap_ask",
   "wait 40",
   "shot 55_swap_00",
-  "wait 60",
+  "wait 40",
   "shot 55_swap_01",
+  "wait 80",
+  "shot 53_whoswho",
+  "wait 100",
   "press start",
   "wait 50",
   "shot 51_p1_menu",
@@ -41,6 +42,8 @@
   "^\\[warp\\] frame \\d+: to gor_01\\b",
   "^\\[coop\\] Player 2 joined",
   "^launcher shot: ",
-  "^\\[input\\] end$"
+  "^\\[input\\] end$",
+  "^\\[playermenu\\] player 2: opened their menu",
+  "^\\[playermenu\\] player 2: said yes to a swap"
  ]
 }

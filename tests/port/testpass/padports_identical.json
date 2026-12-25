@@ -1,0 +1,56 @@
+{
+ "desc": "Two identical controllers (DualSense-type devices, no serial numbers, as two pads for local co-op are) each get a port of their own and a new one takes the lowest free port: two plugged in (ports 1 and 2), the first pulled out (the second becomes player 1, as the game keeps a controller in port 1) and another plugged in (port 2), the same again, then a third beside them (port 3). Checked: no two controllers in one port, each arrival's port logged.",
+ "groups": [
+  "padcrash",
+  "coop"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_EXIT_FRAMES": 1500
+ },
+ "settings": {
+  "background_input": 1,
+  "second_player": 1
+ },
+ "input": [
+  "wait 60",
+  "device 2 attach ps",
+  "wait 20",
+  "device 3 attach ps",
+  "wait 20",
+  "device 2 detach",
+  "wait 20",
+  "device 2 attach ps",
+  "wait 20",
+  "device 3 detach",
+  "wait 20",
+  "device 3 attach ps",
+  "wait 20",
+  "device 4 attach ps",
+  "wait 60",
+  "shot padports_after",
+  "wait 20"
+ ],
+ "log_must": [
+  "\\[pads\\] controller added: '.*' \\(instance \\d+\\) in port 1, 1 connected",
+  "\\[pads\\] controller added: '.*' \\(instance \\d+\\) in port 2, 2 connected",
+  "\\[pads\\] controller added: '.*' \\(instance \\d+\\) in port 3, 3 connected"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "\\[pads\\] script: .*(can't|no virtual)",
+  "\\[pads\\] port clash",
+  "in port 0, ",
+  "in port 1, [23] connected",
+  "in port 2, 3 connected",
+  "in port 4, "
+ ],
+ "expect_shots": [
+  "padports_after"
+ ],
+ "exit": "any",
+ "timeout": 300
+}

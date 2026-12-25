@@ -7,7 +7,8 @@ Input: port/mods/hooks.spec:
   @files GLOB    every function a mod can name defined in these sources: not
                  static or inline, declared in a game header a C++ mod can
                  include (ttyd_mod/game_all.h), not variadic, with the same
-                 signature in every version; the rest are left out quietly
+                 signature in every version; the rest are left out quietly,
+                 the port's own (port...) with them
   -name          a function the @files sets leave out (hot, or unsafe to hook)
   @skip GLOB     sources the @files sets leave out
 '#' starts a comment.
@@ -322,6 +323,8 @@ def file_definitions(version, src):
 def file_definitions_uncached(version, src):
     clang = os.environ.get("CLANG", "clang")
     flags = [f for f in compile_flags(version, src) if f != "-DPORT_MODS=1"]
+    # (nor the headless hooks a few sources have of their own without it: they'd bring in what this script wrote)
+    flags.append("-DPORT_HOOKS_SCAN=1")
     cmd = [clang, "-fsyntax-only", "-w", *flags, "-Xclang", "-ast-dump", os.path.join(ROOT, src)]
     r = subprocess.run(cmd, cwd=ROOT, capture_output=True)
     if r.returncode != 0:
@@ -510,6 +513,8 @@ def collect(spec, apply, report):
             why = None
             if name in spec.excluded:
                 why = "excluded in hooks.spec"
+            elif re.match(r"port[A-Z]", name):
+                why = "the port's own, not the game's (hand-pick it to give it a slot)"
             elif name not in protos:
                 why = "no prototype in a header a mod can include"
             elif "..." in ftype:

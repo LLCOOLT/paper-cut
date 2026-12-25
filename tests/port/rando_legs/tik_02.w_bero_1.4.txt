@@ -1,0 +1,17 @@
+# from the story chain's 21_first_star (tools/port/rando_legs.py)
+#at 75 30 0
+#party 2
+party 2
+walk_to 8 0 120
+wait_hit a_ugo_yuka_2 x >= -96
+stick -127 0 22 a
+wait 30
+walk_to -165 0 200
+wait_hit a_ugo_yuka_1 x >= -277
+stick -127 0 18 a
+wait 30
+walk_to -345 0 200
+wait_hit a_ugo_yuka_1 x <= -305
+stick -127 0 18 a
+wait 30
+walk_to w_bero_1 900

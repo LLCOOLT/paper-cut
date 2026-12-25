@@ -1,0 +1,33 @@
+{
+ "desc": "Story beat 280 (STG5_18_01, Bobbery joins in muj_05): the story test's kick starts the sleeping Bobbery's dead event (sanders_nakama) owned by him, as hitting him does (fbatTalkMode's mode 3); run alone its \"me\" was nobody and evt_npc_set_tribe crashed on a NULL NPC. Passes once the story moves 238 -> 239",
+ "groups": [
+  "story"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "headless",
+ "env": {
+  "TTYD_EVENT": "280",
+  "TTYD_STORY_UNTIL": "239",
+  "TTYD_STORY_KICK": "rel_muj__sanders_nakama",
+  "TTYD_STORY_WATCH": "180",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_GOD": "1",
+  "TTYD_AUTO_TEXT": "2",
+  "TTYD_WATCHDOG": "60",
+  "TTYD_WARP_LIMIT": "90"
+ },
+ "log_must": [
+  "^\\[story\\] frame \\d+: kick rel_muj__sanders_nakama: hit ",
+  "^\\[story\\] frame \\d+: 238 -> 239 ",
+  "^\\[story\\] PASS: story 239 "
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "OSPanic",
+  "kick rel_muj__sanders_nakama: on its own"
+ ],
+ "timeout": 600
+}

@@ -1,0 +1,4 @@
+# from the story chain's 09_fortress (tools/port/rando_legs.py)
+#at -110 -15 -80
+walk_to -100 0 300
+walk_to w_bero 3000

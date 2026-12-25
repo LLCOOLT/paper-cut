@@ -15,8 +15,7 @@
   "TTYD_MAP": "gor_01",
   "TTYD_STORY": "405",
   "TTYD_PAUSE_ROW": "Modes/Story/Chapter 1",
-  "TTYD_LABS": "chapters2,ghost_races",
-  "TTYD_SET_playbill": "0"
+  "TTYD_LABS": "chapters2,ghost_races,-playbill"
  },
  "settings": {
   "background_input": 1,

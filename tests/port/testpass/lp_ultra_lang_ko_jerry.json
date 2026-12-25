@@ -1,0 +1,73 @@
+{
+ "desc": "0.7.1 Ultra moves, translated: Jerry's battle menu at Ultra rank in Korean, the fourth row (Demolition) picked: its name, FP and help line in Korean (stills list_top and list_ultra); Rogueport Sewers (tik_01, battle 25)",
+ "groups": [
+  "luigi_partners",
+  "luigi_partners_ultra",
+  "luigi_partners_lang"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "tik_01",
+  "TTYD_STORY": 405,
+  "TTYD_PARTY": "3,1,2,4,5,6,7",
+  "TTYD_PARTY_RANK": 2,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_GOD": 1,
+  "TTYD_EXIT_FRAMES": 6000,
+  "TTYD_LUIGI_JOINED": 4,
+  "TTYD_LUIGI_WORN": "2",
+  "TTYD_LUIGI_RANK": "2:2",
+  "TTYD_TR_MISS": "{out}/tr_miss.txt"
+ },
+ "settings": {
+  "pm64_partners": 0,
+  "luigi_partners": 1,
+  "widescreen": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "background_input": 1,
+  "playable_luigi": 1,
+  "menu_language": 12
+ },
+ "input": [
+  "wait 160",
+  "maxfp 99",
+  "fp 99",
+  "battle 25",
+  "wait_seq 4 2500",
+  "until battle menu 2400",
+  "wait 60",
+  "press y",
+  "wait 90",
+  "shot partner_wheel",
+  "press a",
+  "wait 40",
+  "shot list_top",
+  "press down",
+  "wait 15",
+  "press down",
+  "wait 15",
+  "press down",
+  "wait 30",
+  "shot list_ultra",
+  "end"
+ ],
+ "log_must": [
+  "^\\[luigi_partners\\] Jerry in partner slot 3$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "pose name not found",
+  "^\\[achelp\\] MISMATCH"
+ ],
+ "expect_shots": [
+  "partner_wheel",
+  "list_top",
+  "list_ultra"
+ ],
+ "timeout": 300
+}

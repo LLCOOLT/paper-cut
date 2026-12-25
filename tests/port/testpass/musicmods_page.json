@@ -1,0 +1,81 @@
+{
+ "desc": "The Mods page shows what a music pack replaces: the folder pack shown in full (Games and mods > Mods, $TTYD_MODS_SHOW), What it changes > Music tracks open with its three tracks by the game's name and readable name, and the zip pack above it named where both replace Rogueport's music (the zip's used). Generated tones only",
+ "groups": [
+  "musicmods",
+  "mods"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_SETTINGS_OPEN": "1",
+  "TTYD_SETTINGS_TAB": "Games and mods/Mods",
+  "TTYD_MODS_SHOW": "test.folderpack",
+  "TTYD_MODS_DOWNLOADS": "{out}/user/no_downloads",
+  "TTYD_EXIT_FRAMES": 900
+ },
+ "settings": {
+  "background_input": 1
+ },
+ "input": [
+  "until still 1200",
+  "wait 30",
+  "shot mods_page",
+  "end"
+ ],
+ "expect_shots": [
+  "mods_page"
+ ],
+ "ui_shots": true,
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[mods\\] shown: test\\.folderpack: 3 music tracks; music tracks: BGM_STG0_TIK1 \\(rogueport-sewers\\), battle/extra \\(battle shuffle\\), BGM_STG0_GOR1 \\(rogueport\\)$",
+  "^\\[mods\\] shown: test\\.folderpack: also changed by Zip pack: 1 music tracks \\(BGM_STG0_GOR1 \\(rogueport\\)\\), the other's used$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 200,
+ "user_gen": [
+  {
+   "script": "tools/port/gen_test_music_mod.py",
+   "args": [
+    "--zip",
+    "--listed",
+    "--id",
+    "test.zippack",
+    "--name",
+    "Zip pack",
+    "--track",
+    "BGM_STG0_GOR1.ogg:12:2.0,10.0"
+   ],
+   "dest": "mods/zip_pack.ttydmod"
+  },
+  {
+   "script": "tools/port/gen_test_music_mod.py",
+   "args": [
+    "--listed",
+    "--id",
+    "test.folderpack",
+    "--name",
+    "Folder pack",
+    "--track",
+    "rogueport.wav:12:2.0,10.0",
+    "--track",
+    "BGM_STG0_TIK1.opus:12:2.0,10.0",
+    "--track",
+    "battle/extra.flac:8:none",
+    "--extra",
+    "notes.exe:16",
+    "--extra",
+    "deep/x.ogg:16"
+   ],
+   "dest": "mods/folder_pack"
+  }
+ ]
+}

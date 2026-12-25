@@ -1,0 +1,89 @@
+{
+ "desc": "The Jukebox's own sounds with the tester's remake: another track, played",
+ "groups": [
+  "audio",
+  "remake_sfx",
+  "remake_menu_sfx"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "start": "gor_01.s405",
+ "env": {
+  "TTYD_EXIT_FRAMES": 60000,
+  "TTYD_REMAKE_MUSIC_DIR": "{remakedir}",
+  "TTYD_PAUSE_ROW": "Audio/Soundtrack/Remake track",
+  "TTYD_REMAKE_SFX": "1",
+  "TTYD_REMAKE_SFX_LOG": "1"
+ },
+ "settings": {
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1,
+  "background_input": 1,
+  "remake_music": 1,
+  "jukebox": 1,
+  "remake_sfx_on": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "until still 900",
+  "wait 7200  # (a fresh user folder: the remake's sound tables are made from its files first, a minute or two)",
+  "dev pad 1 attach",
+  "dev wait 30",
+  "shot clip_start",
+  "dev pad 1 start 4",
+  "dev wait 40",
+  "dev until menu 120",
+  "dev wait 30",
+  "dev ifnot tab=settings then pad 1 right 4",
+  "dev wait 16",
+  "dev ifnot tab=settings then pad 1 right 4",
+  "dev wait 16",
+  "dev ifnot tab=settings then pad 1 right 4",
+  "dev wait 16",
+  "dev ifnot tab=settings then pad 1 right 4",
+  "dev wait 16",
+  "dev ifnot tab=settings then pad 1 right 4",
+  "dev wait 16",
+  "dev ifnot tab=settings then pad 1 right 4",
+  "dev wait 16",
+  "dev ifnot tab=settings then pad 1 right 4",
+  "dev wait 16",
+  "dev ifnot tab=settings then pad 1 right 4",
+  "dev wait 16",
+  "dev ifnot tab=settings then pad 1 right 4",
+  "dev wait 16",
+  "dev ifnot tab=settings then pad 1 right 4",
+  "dev wait 16",
+  "dev expect tab=settings",
+  "dev pad 1 a 4",
+  "dev wait 90",
+  "shot jukebox_row",
+  "dev pad 1 right 4",
+  "dev wait 20",
+  "dev pad 1 right 4",
+  "dev wait 20",
+  "dev pad 1 a 4",
+  "dev wait 60",
+  "shot played",
+  "dev mash pad 1 cancel nomenu 600",
+  "dev wait 30",
+  "shot clip_end",
+  "end"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[remake sfx\\] own #h8685d4ec356c53f7 ",
+  "^\\[remake sfx\\] own #h3e909face9aacf89 "
+ ],
+ "log_must_not": [
+  "STUCK",
+  "OSPanic",
+  "\\[input\\] FAIL",
+  "\\[pause\\] row '.*': not found"
+ ],
+ "timeout": 900
+}

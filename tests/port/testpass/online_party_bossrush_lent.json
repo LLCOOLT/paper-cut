@@ -1,0 +1,73 @@
+{
+ "desc": "Online, a boss rush from the Multiplayer page's Party: it lends the middle loadout, everyone at Super rank. Jerry, one of Luigi's partners, is at Ultra on the host's file and stands on Bobbery's place. Both games give him Super rank and its three moves in the shared battle; the guest's read the file's Ultra rank before, and a move the host's menu didn't have was lost. The rush stopped, both have the file's ranks back.",
+ "groups": [
+  "online",
+  "together"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "settings": {
+  "luigi_partners": 1,
+  "battle_speed": 2
+ },
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": 405,
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_GOD": 1,
+  "TTYD_PARTY": "3,1,2"
+ },
+ "online": {
+  "players": [
+   {
+    "role": "host",
+    "backend": "offscreen",
+    "input": [
+     "wait 8900"
+    ],
+    "env": {
+     "TTYD_TOGETHER_PICK": "900:bossrush",
+     "TTYD_MODE_STOP": 5000,
+     "TTYD_LUIGI_JOINED": 4,
+     "TTYD_LUIGI_RANK": "2:2",
+     "TTYD_LUIGI_WORN": "2",
+     "TTYD_PARTY_RANK": "2"
+    },
+    "log_must": [
+     "\\[together\\] pick 12 ",
+     "\\[member\\] the boss modes: the file's partners lent:.* Jerry r2 ",
+     "battle \\d+: the partners as a mode lends them \\(1\\):.* 30 r1 \\d+ moves,",
+     "\\[member\\] the boss modes: the file's partners back:.* Jerry r2 "
+    ],
+    "log_must_not": [
+     "couldn't start",
+     "as a mode lends them \\(1\\):.* 30 r[02]"
+    ]
+   },
+   {
+    "role": "guest",
+    "backend": "offscreen",
+    "input": [
+     "wait 8900"
+    ],
+    "env": {},
+    "log_must": [
+     "\\[together\\] the host picked 12 ",
+     "battle \\d+: the partners as a mode lends them \\(1\\):.* 30 r1 \\d+ moves,"
+    ],
+    "log_must_not": [
+     "as a mode lends them \\(1\\):.* 30 r[02]"
+    ]
+   }
+  ],
+  "check": {
+   "progress": false
+  }
+ },
+ "timeout": 900
+}

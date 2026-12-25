@@ -1,12 +1,12 @@
 <p align="center"><img src="https://raw.githubusercontent.com/LLCOOLT/paper-cut/main/docs/images/banner@2x.png" alt="Paper Cut" width="640"></p>
 
-<p align="center"><a href="https://discord.gg/qkSQuRPzcQ"><img src="https://img.shields.io/badge/Discord-Join%20us-5865F2?logo=discord&logoColor=white" alt="Join the Paper Cut Discord"></a></p>
-
 <p align="center"><a href="https://recomplauncher.com/game/paper-cut"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a></p>
 
 # Paper Cut
 
 Paper Cut is a reverse-engineered reimplementation of the GameCube platform that the decompilation of Paper Mario: The Thousand-Year Door runs on. It builds that decompiled game code ([LLCOOLT/ttyd](https://github.com/LLCOOLT/ttyd)) for Windows, macOS, Linux, iOS and Android, with the GameCube's graphics, audio, input and storage provided by [Aurora](https://github.com/encounter/aurora). It is not an emulator.
+
+[Join the Paper Cut Discord](https://discord.gg/qkSQuRPzcQ)
 
 > [!IMPORTANT]
 > This repository does **not** contain or provide any copyrighted game assets. You are required to provide a supported copy of the game, dumped from a disc you own. Paper Cut reads it on your device and never downloads game content.
@@ -41,7 +41,7 @@ Each version's changes, fixes and known issues are listed in its release notes o
 - Controllers, keyboard and mouse, and touch, all rebindable
 - Co-op for up to four players, at home or online
 - Accessibility options: captions for sound cues, colour-blind filters, larger text and an action-command cue
-- Mods: texture packs, text packs and Lua scripts
+- Mods: texture packs, music packs, text packs and Lua scripts
 - Practice tools: a speedrun timer with LiveSplit support, save states and replays
 
 ## Platforms
@@ -60,7 +60,7 @@ See [docs/BUILDING.md](docs/BUILDING.md).
 
 ## Documentation
 
-[Saves](docs/SAVE_FILES.md), [handhelds](docs/HANDHELDS.md), [Steam](docs/STEAM.md), [modding](docs/MODDING.md), [Lua modding](docs/LUA_MODDING.md), [testing](docs/TESTING.md) and [translating](docs/TRANSLATING.md).
+[Saves](docs/SAVE_FILES.md), [playing together](docs/PLAYERS.md), [online play and privacy](docs/ONLINE_RELAY.md), [handhelds](docs/HANDHELDS.md), [Steam](docs/STEAM.md), [modding](docs/MODDING.md), [Lua modding](docs/LUA_MODDING.md), [testing](docs/TESTING.md) and [translating](docs/TRANSLATING.md).
 
 ## Reporting problems
 

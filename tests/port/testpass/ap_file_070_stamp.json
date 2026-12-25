@@ -1,0 +1,52 @@
+{
+ "desc": "A 0.7.0 Archipelago file (its seed and slot in the open world's stamp, no slot of its own yet), made and saved (chain: ap_file_070_same, ap_file_070_other)",
+ "groups": [
+  "archipelago",
+  "ap_file"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "user_gen": [
+  {
+   "script": "tools/port/mp_card.py",
+   "dest": "start.gci",
+   "args": [
+    "tests/port/full_run/checkpoints/{version}/06_petalburg.sav",
+    "--region",
+    "{version}",
+    "--card"
+   ]
+  }
+ ],
+ "env": {
+  "TTYD_NO_MODS": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "25",
+  "TTYD_PARTY": "1",
+  "TTYD_OPEN_SEED": "AP standin 1",
+  "TTYD_OPEN_AP": "1"
+ },
+ "input": [
+  "wait 120",
+  "press_until_control a 3000",
+  "save",
+  "wait 60",
+  "end"
+ ],
+ "log_must": [
+  "\\[open\\] archipelago file: seed 'AP standin 1'",
+  "^\\[input\\] save: ",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "archipelago: the server refused",
+  "archipelago: can't connect",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 300
+}

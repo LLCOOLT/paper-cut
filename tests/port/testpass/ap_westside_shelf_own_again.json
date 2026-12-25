@@ -1,0 +1,109 @@
+{
+ "desc": "Archipelago built in (Discord report, 0.7.0): a story shelf whose seed's one-off item is found sells its own item again instead of standing sold out, so the Pianta Parlor's password (Dried Shroom then Dizzy Dial, gor_03's uraguchi_check) can always be bought. The Dried Shroom's shelf (78780073) holds another player's item, the Dizzy Dial's (78780072) the slot's own Gold Bar. Mario buys the other player's item (the place found), the room is entered again (Practice's warp to gor_03): shelf 2 sells the Dried Shroom (152, 2 coins) again; he buys it, then the Gold Bar (counted as the Dizzy Dial), answers yellow and the back door opens",
+ "groups": [
+  "moderun",
+  "ap_fix071"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_gen": [
+  {
+   "script": "tools/port/ap_standin_server.py",
+   "args": [
+    "--spawn",
+    "--port",
+    "{aport}",
+    "--slot",
+    "Mario",
+    "--seconds",
+    "420",
+    "--missing",
+    "78780072,78780073",
+    "--placements",
+    "78780073:77772025:2,78780072:77772072:1"
+   ],
+   "dest": "ap_server.jsonl"
+  }
+ ],
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_PARTY": "1",
+  "TTYD_NO_MODS": "1",
+  "TTYD_AP_SERVER": "ws://127.0.0.1:{aport}",
+  "TTYD_AP_SLOT": "Mario",
+  "TTYD_AP_SOCKET": "mbedtls",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_AUTO_CHOICE": "mac_2_041_select:2",
+  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_STORY": "45",
+  "TTYD_GSWF": "0,1188",
+  "TTYD_SHOP_LOG": "1",
+  "TTYD_OPEN_SEED": "APWAYS",
+  "TTYD_OPEN_AP": "1",
+  "TTYD_OPEN_TRACKS": "1:45"
+ },
+ "input": [
+  "wait 120",
+  "press_until_control b 3000",
+  "wait 600",
+  "coins 300",
+  "walk_to w_bero 1800",
+  "press_until_control a 3000",
+  "where",
+  "walk_to 100 80 600",
+  "walk_to -200 80 600",
+  "walk_to -420 185 600",
+  "walk_to A_ie01_doa_m01 stop 300",
+  "hold up 8",
+  "press a",
+  "wait 30",
+  "press_until_control a 600",
+  "walk_to A_item_03 stop 300",
+  "hold up 6",
+  "press a",
+  "press_until_control a 1200",
+  "practice warp gor_03 e_bero",
+  "wait 60",
+  "press_until_control a 3000",
+  "walk_to 100 80 600",
+  "walk_to -200 80 600",
+  "walk_to -420 185 600",
+  "walk_to A_ie01_doa_m01 stop 300",
+  "hold up 8",
+  "press a",
+  "wait 30",
+  "press_until_control a 600",
+  "walk_to A_item_03 stop 300",
+  "hold up 6",
+  "press a",
+  "press_until_control a 1200",
+  "walk_to A_item_05 stop 300",
+  "hold up 6",
+  "press a",
+  "press_until_control a 3000",
+  "where flag GSWF_GOR03_SYNDICATE_BACKDOOR_OPEN",
+  "end"
+ ],
+ "log_must": [
+  "archipelago: connected as Mario",
+  "^\\[shop\\] gor_03 shelf 2: bought item 113, counted as its own 152$",
+  "^\\[shop\\] gor_03 shelf 2: the seed's item found; its own item 152 again \\(2 coins\\)$",
+  "^\\[shop\\] gor_03 shelf 4: bought item 126, counted as its own 141$",
+  "\\[input\\] where flag GSWF_GOR03_SYNDICATE_BACKDOOR_OPEN \\(\\d+\\) = 1",
+  "\\[input\\] end"
+ ],
+ "log_must_not": [
+  "archipelago: the server refused",
+  "archipelago: can't connect"
+ ],
+ "file_must": {
+  "user/ap_server.jsonl": [
+   "78780073",
+   "78780072"
+  ]
+ },
+ "timeout": 400
+}

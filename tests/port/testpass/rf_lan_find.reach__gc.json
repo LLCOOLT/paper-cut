@@ -89,7 +89,7 @@
     "link": false,
     "env": {
      "TTYD_LAN_PORT": "{port}",
-     "TTYD_ONLINE_ROW": "Online...>Test Host",
+     "TTYD_ONLINE_ROW": "Online...>Other ways...>Test Host",
      "TTYD_SHOT_FINAL": "1"
     },
     "input": [
@@ -118,9 +118,13 @@
      "wait 60",
      "shot room_found",
      "press a",
+     "wait 40",
+     "press a",
      "wait_peer here 6000",
      "wait 120",
      "shot joined",
+     "press b",
+     "wait 20",
      "press b",
      "wait 20",
      "press b",

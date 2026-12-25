@@ -25,6 +25,9 @@ JOIN_FAILS = [
     ("full", "room full"),
     ("watch_full", "watchers full"),
     ("host_taken", "room has a host"),
+    ("old_host", "another game hosts since"),
+    ("host_wait", "the host's place, just empty"),
+    ("not_named", "not named to host on"),
     ("removed", "ticket removed by the host"),
     ("blocked", "address blocked by the host"),
     ("today", "relay's day used up"),
@@ -90,6 +93,11 @@ def day_lines(d):
                "the relay's guards" % (ends, end.get("clean", 0), dropped, pct(dropped, ends), end.get("replaced", 0),
                                        sum(end.get(k, 0) for k in ("removed", "blocked", "flood", "too_long",
                                                                    "bad_split"))))
+    left = {k: v for k, v in c.get("left", {}).items() if v}
+    if g("play", "guest_left") or left:
+        out.append("  guests that left by themselves %d%s" % (
+            g("play", "guest_left"), " (" + ", ".join("%s %d" % (k.replace("_", " "), v) for k, v in left.items()) + ")"
+            if left else ""))
     re_ = c.get("room_end", {})
     if sum(re_.values()):
         out.append("  rooms ended: host left %d, host away %d, host dropped mid-room %d, other %d" % (

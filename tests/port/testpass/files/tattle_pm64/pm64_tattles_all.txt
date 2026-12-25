@@ -1,0 +1,51 @@
+# all
+Goomba
+Spiked Goomba
+Paragoomba
+Koopa Troopa
+Paratroopa
+Fuzzy
+Bob-omb
+Bullet Bill
+Bill Blaster
+Monty Mole
+Cleft
+Pokey
+Bandit
+Pokey Mummy
+Buzzy Beetle
+Swooper
+Stone Chomp
+Forest Fuzzy
+Hyper Goomba
+Hyper Paragoomba
+Hyper Cleft
+Shy Guy
+Jungle Fuzzy
+Putrid Piranha
+Lava Bubble
+Spike Top
+Lakitu
+Spiny
+Crazee Dayzee
+Amazy Dayzee
+Ruff Puff
+Frost Piranha
+Ember
+Dry Bones
+Bony Beetle
+Magikoopa
+Koopatrol
+Hammer Bro
+Gloomba
+Paragloomba
+Spiked Gloomba
+Dark Koopa
+Dark Paratroopa
+Groove Guy
+Spy Guy
+Pyro Guy
+Medi Guy
+Clubba
+Duplighost
+Spear Guy

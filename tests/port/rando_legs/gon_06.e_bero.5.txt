@@ -1,0 +1,17 @@
+# from the story chain's 15_black_key (tools/port/rando_legs.py)
+#at -538 0 0
+#party 2
+party 2
+walk_to -183 140 1500
+walk_to 40 120 300
+stick -127 0 2
+hold x 40
+stick 0 0 20 x
+stick -127 60 30 x
+stick -127 0 60 x
+stick 0 127 45 x
+stick 127 25 120 x
+wait 40
+walk_to 100 -90 60
+walk_to 200 -90 100
+walk_to e_bero 600

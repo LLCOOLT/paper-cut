@@ -1,0 +1,63 @@
+{
+ "desc": "A guest presses 10,000 times over a bad line (150 ms there and back, 5% lost, nothing at all for 2 s of every 20), by the relay: the host's game gets every press and every letting go, in order",
+ "groups": [
+  "online"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_EXIT_FRAMES": 27500,
+  "TTYD_ONL_NET": "1",
+  "TTYD_GOD": 1,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_SYNC_DIRECT": "off"
+ },
+ "online": {
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait_peer here 6000",
+     "wait 20900"
+    ],
+    "log_must": [
+     "those that came: \\d+ waited for an older one, 0 of (2\\d{4}|19[5-9]\\d\\d) button changes lost"
+    ],
+    "env": {},
+    "log_must_not": [
+     "WIRE:",
+     "DRIFT"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait_peer here 6000",
+     "wait 20800"
+    ],
+    "env": {
+     "TTYD_P1_PRESS": "y+mash@900+20000"
+    },
+    "log_must": [
+     "the controller's messages [1-9]\\d{3,}"
+    ],
+    "log_must_not": [
+     "WIRE:",
+     "DRIFT"
+    ]
+   }
+  ],
+  "link": "relay",
+  "pace": 60,
+  "relay_args": [
+   "--net",
+   "lat:65,jitter:20,loss:5,stall:20+2/40+2/60+2/80+2/100+2/120+2/140+2/160+2/180+2/200+2/220+2/240+2/260+2/280+2/300+2/320+2/340+2/360+2/380+2",
+   "--seed",
+   "7"
+  ]
+ },
+ "timeout": 900
+}

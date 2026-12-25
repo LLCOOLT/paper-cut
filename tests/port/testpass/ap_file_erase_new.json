@@ -1,0 +1,92 @@
+{
+ "desc": "Archipelago: the slot's file erased and a new one started in its place while connected: the new file is this slot's from its first frame",
+ "groups": [
+  "archipelago",
+  "ap_file"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "user_from": "ap_file_normal_yes",
+ "user_gen": [
+  {
+   "script": "tools/port/ap_standin_server.py",
+   "args": [
+    "--spawn",
+    "--port",
+    "{aport}",
+    "--slot",
+    "Mario",
+    "--seconds",
+    "420",
+    "--items",
+    "77772162,77772177",
+    "--missing",
+    "78780004,78780001",
+    "--placements",
+    "78780004:77772124:1,78780001:1:2"
+   ],
+   "dest": "ap_file_erase_new.jsonl"
+  }
+ ],
+ "env": {
+  "TTYD_NO_MODS": "1",
+  "TTYD_AP_SERVER": "ws://127.0.0.1:{aport}",
+  "TTYD_AP_SLOT": "Mario",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 20000
+ },
+ "input": [
+  "press_until_seq a 1 4800",
+  "press_until_seq start 6 1200",
+  "wait 420",
+  "press down",
+  "wait 20",
+  "press down",
+  "wait 20",
+  "press a",
+  "wait 40",
+  "press a",
+  "wait 200",
+  "press a",
+  "wait 200",
+  "press a",
+  "wait 200",
+  "press a",
+  "wait 200",
+  "press up",
+  "wait 20",
+  "press up",
+  "wait 20",
+  "press a",
+  "wait 60",
+  "press a",
+  "wait 300",
+  "press a",
+  "wait 30",
+  "press start",
+  "wait 120",
+  "press up",
+  "wait 10",
+  "press a",
+  "wait 600",
+  "press a",
+  "wait_map aaa_00 3000",
+  "wait 60",
+  "end"
+ ],
+ "log_must": [
+  "archipelago: a new file: this slot's",
+  "\\[open\\] archipelago file: seed 'AP standin 1'",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "\\[ask\\] ap-file",
+  "archipelago: the server refused",
+  "archipelago: can't connect",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 300
+}

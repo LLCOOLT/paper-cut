@@ -1,0 +1,9 @@
+# from the story chain's 39_magnus (tools/port/rando_legs.py)
+#at -42 0 6
+walk_to -130 95 900
+hold left 6
+press a
+wait 90
+walk_to -140 30 600
+hold left 6
+press_until_map a mri_06 600

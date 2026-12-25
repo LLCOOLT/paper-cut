@@ -1,0 +1,53 @@
+{
+ "desc": "Remake rule 'Remake: Merluvlee's hints' on: every Star Piece hint already told on this file ($TTYD_HINT_LOG), Mario asks Merluvlee for a Star Piece reading (story 200, Rogueport Sewers): she has none left to tell and gives the 5 coins back (the remake: each hint once) (Mario walked up to her first: her card ritual measures her on screen)",
+ "groups": [
+  "hint_log",
+  "hint_log_rule"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_EXIT_FRAMES": 14000,
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_AUTO_CHOICE": "uranaisi_03:0,uranaisi_02:p,*:1",
+  "TTYD_MAP": "tik_00",
+  "TTYD_STORY": "200",
+  "TTYD_STORY_KICK": "case:uranai",
+  "TTYD_STORY_KICK_AFTER": "1100",
+  "TTYD_RULE_TRACE": "1",
+  "TTYD_HINT_LOG": "sp:0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99"
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "rules_hints_once": 1
+ },
+ "input": [
+  "wait 240",
+  "press_until_control b 1500",
+  "wait 30",
+  "coins 100",
+  "walk_to 225 -155 500",
+  "wait 2400",
+  "press_until_control b 3000",
+  "wait 30",
+  "shot after",
+  "end"
+ ],
+ "log_must": [
+  "^\\[rule\\] rules_hints_once on: Merluvlee's star piece hint \\d+ told before: not told again$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "^\\[hints\\] told",
+  "OSPanic",
+  "STUCK"
+ ],
+ "expect_shots": [
+  "after"
+ ],
+ "timeout": 600
+}

@@ -1,0 +1,35 @@
+{
+ "desc": "Names the game keeps by pointer (poses, the next room, help tags) are kept in a lasting copy first (port/keep_str.h): the self-test (a name from a buffer written again afterwards still reads as kept; the same text is the same copy), then Mario walks, hops and walks on in gor_01 with every pose going through the kept names (online_brothers_luigi_look covers a door's map change)",
+ "groups": [
+  "baseline"
+ ],
+ "versions": [
+  "us"
+ ],
+ "env": {
+  "TTYD_MAP": "gor_01,s_bero",
+  "TTYD_STORY": "21",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_GOD": 1,
+  "TTYD_EXIT_FRAMES": 1500,
+  "TTYD_KEEPSTR_SELFTEST": 1
+ },
+ "input": [
+  "until control 1200",
+  "stick 100 0 40",
+  "press a",
+  "wait 40 # timed",
+  "walk_to 290 450 900",
+  "walk_to 300 50 600",
+  "wait 30",
+  "end"
+ ],
+ "log_must": [
+  "\\[keepstr\\] self-test ok"
+ ],
+ "log_must_not": [
+  "\\[keepstr\\] self-test FAILED",
+  "\\[keepstr\\] full at"
+ ]
+}

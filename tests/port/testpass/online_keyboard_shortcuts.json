@@ -13,7 +13,8 @@
   "TTYD_STORY": "21",
   "TTYD_PARTY": "1",
   "TTYD_AUTO_TEXT": "1",
-  "TTYD_ONLINE_RELAY": "ws://10.255.255.1:9"
+  "TTYD_ONLINE_RELAY": "ws://10.255.255.1:9",
+  "TTYD_ONLINE_ROW": "Online...>Join by code..."
  },
  "settings": {
   "background_input": 1
@@ -49,15 +50,9 @@
   "dev wait 20",
   "dev pad 1 confirm 4",
   "dev wait 20",
-  "dev pad 1 down 4",
-  "dev wait 20",
   "dev pad 1 confirm 4",
   "dev wait 40",
   "dev state the Online page",
-  "dev pad 1 down 4",
-  "dev wait 20",
-  "dev pad 1 down 4",
-  "dev wait 20",
   "dev pad 1 confirm 4",
   "dev wait 30",
   "dev pad 1 confirm 4",

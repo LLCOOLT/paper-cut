@@ -1,0 +1,33 @@
+{
+ "desc": "Chapter 1's end, back in Rogueport's plaza without the meadows (pedestal1: a mode's way home, a pipe, a trip in 0.7.0): at story 62 coming into gor_01 plays Peach's owed mail there (story 63)",
+ "groups": [
+  "travel_story",
+  "pedestal1"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 4000,
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "62"
+ },
+ "input": [
+  "wait 600",
+  "press_until_control a 3000",
+  "wait 300",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "^\\[owedmail\\] gor_01: Peach's mail 0 was owed",
+  "^\\[input\\] where: map 'gor_01'.*story 63\\b"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "Assertion"
+ ],
+ "timeout": 300
+}

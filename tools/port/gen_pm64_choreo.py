@@ -36,6 +36,8 @@ MAP, BATTLE, WHERE = "tik_01", "battle 25", "tik_01, battle 25: three Spinias"
 # Hammer Bro: nothing spiky)
 JUMP_BATTLE, JUMP_WHERE = "battle 18", "tik_01, battle 18: Magikoopas, a Paragoomba or a Hammer Bro"
 JUMPERS = ("goombario", "parakarry")
+# The won battles (pm64_win_*) are all battle 18: on the Spinias Mario's jumps, Sushie's Belly Flop and Lakilester's
+# Spiny Flip do nothing, so those fights were never won, and Bow's and Bombette's not before the script's end
 SETTINGS = {"pm64_join": 0, "pm64_partners": 1, "pm64_met_all": 1}
 LINKED = r"\[pm64\] TTYD_PM64_ROM: linked US"
 
@@ -119,7 +121,7 @@ def front_script():
 def win_script():
     """Turn after turn of Mario's jump and the partner's first move (A through every menu and command), the
     attack badges on, until the battle is won: the victory pose captured."""
-    s = ["wait 160", BATTLE, "wait 300", "shot idle"]
+    s = ["wait 160", JUMP_BATTLE, "wait 300", "shot idle"]
     for i in range(150):
         s += ["press a", "wait 14"]
         if i % 3 == 2:
@@ -182,11 +184,15 @@ def main():
             "Paper Mario 64 partners: %s swapped to the front (Y) in a battle in the Rogueport Sewers (%s), its "
             "first move, then the enemies' turn at it (hurt, captured often); written by "
             "tools/port/gen_pm64_choreo.py" % (cap, WHERE), party, wheel, front_script(), 2600, "0x118,0x118,0x118"))
-        write("pm64_win_%s" % name, scenario(
+        sc = scenario(
             "Paper Mario 64 partners: %s and Mario win a battle in the Rogueport Sewers (%s), A through every "
             "turn with the attack badges on, the victory pose captured; written by "
-            "tools/port/gen_pm64_choreo.py" % (cap, WHERE), party, wheel, win_script(), 3600,
-            "0x118,0x118,0x118,0x104,0x104,0x104,0x105,0x105,0x105"))
+            "tools/port/gen_pm64_choreo.py" % (cap, JUMP_WHERE), party, wheel, win_script(), 3600,
+            "0x118,0x118,0x118,0x104,0x104,0x104,0x105,0x105,0x105")
+        # (won: without it a fight that never ended passed. The pose is for the pictures: the log names it in the TTYD
+        # look alone, pm64ac_win_*)
+        sc["log_must"] += [r"^\[recap\] battle won: "]
+        write("pm64_win_%s" % name, sc)
     for name, party, wheel in PARTNERS:
         for move in range(4):
             write("pm64_choreo_%s_%d" % (name, move + 1), {

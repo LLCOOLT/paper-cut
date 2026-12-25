@@ -6,28 +6,41 @@ Mario's player and up to three more, on one computer, online, or both at once.
 
 One page for all of it: the title menu's **Multiplayer** button, or the Start
 menu's **Multiplayer** tab. Online play lives only here. The adventure needs no
-button: co-op is on by default (Multiplayer settings, Second player), so a
+button: co-op is on by default (Options..., Multiplayer settings, Second player), so a
 controller's **Start** joins at any time, and the page's header says so: the
 open seats, and **Start** on a controller (its own Start icon, even while you
 play on the keyboard).
 
-- **Brothers mode:** player 2 plays Luigi beside Mario ([BROTHERS.md](BROTHERS.md)).
-- **Online...:** host a room and send its code, join one by code, from the room
-  list or by address, an invite link's room, watching, and the room's options
+Nothing on it scrolls: the front has six rows or fewer, and each opens a short
+page (**Seats...**, **Party and more...**, **Options...**). What waits for an
+answer (an invite, a room to go back to, a seat asked for) comes first.
+[Every page and its rows](ONLINE_PAGES.md).
+
+- **Play with <friend>** and **Friends...**: the people you've played with, with no
+  code to type ([ONLINE_RELAY.md](ONLINE_RELAY.md#friends-071)).
+- **Seats...**: **Brothers mode** (player 2 plays Luigi beside Mario,
+  [BROTHERS.md](BROTHERS.md)), **Who's who...** and **Team bonus**.
+- **Online...:** host a room and send its code, join one by code or from the room
+  list; **Other ways...** has the rooms on this network, joining and hosting by
+  address and watching; **Online options...** has your name and who can find the room
   ([STATE_SYNC.md](STATE_SYNC.md)). **Host a room** opens the room at once,
   in a game or over the title. From the title, with no file, the host then
   picks **Party...** (no save needed) or closes the page and picks **Play**:
   once the host is in a file, everyone comes into that adventure. Until the
   host picks, guests wait in the room.
+- **Party and more...**: **Party...**, **Hub lobbies...** and **Paper notes...**.
 - **Party...:** a picture menu of seven party games: Versus, Raid boss, Boss
   rush, Quiz party, Tattle-card duel, Bingo and Dungeon master (pick who
   commands the bosses). The host picks; everyone goes straight in, no save
   needed ([MODES.md](MODES.md#party-the-multiplayer-page)).
-- **Who's who...:** each seat and who sits there (a controller's name, or an
+- **Who's who...** (Seats...): each seat and who sits there (a controller's name, or an
   online player's).
 - **Close / Back:** a button under the page, on every page and list of it:
   tap or click it, or press **B** (Esc on the keyboard). Close leaves the menu
-  (over the title, back to its buttons); Back goes back to the page's front.
+  (over the title, back to its buttons); Back goes back to the row
+  that opened the page.
+- **Options...**: **Multiplayer settings...**, **How multiplayer works**, **Paper
+  echoes**, **Co-op pings** and **Copy diagnostics**; a guest's **Rules...** too.
 - **Team bonus:** with two players or more, when everyone who acts in a turn
   lands their action command (Nice or better), a "Team bonus!" pop-up and a
   quarter of a Star Power bar. Off by default (Multiplayer > Brothers and teams > Team bonus turns it on);
@@ -473,6 +486,24 @@ on one computer and friends online mix. Any player can ask for another seat
   still Mario's, with everyone at his side.
 - One who leaves frees their seat; their character follows Mario again (a
   companion goes). Nobody else's game ends for it.
+- In a shared battle every screen shows the menu of whoever is choosing, and
+  their action command. (Versus keeps menus private.)
+- A guest who arrives while a battle is on joins it.
+
+**Versions.** To play online, everyone needs 0.7.1. A game on 0.7.0 is told to
+update, and its rooms aren't in 0.7.1's room list.
+
+**Direct connection** (Settings > Multiplayer > Online) joins two games straight
+to each other instead of by the relay: quicker, when both networks allow it and
+both players want it. The other players' games can see your internet address,
+which the relay never shows them. It's Off until you choose, and if only one of
+you allows it, neither sees the other's address.
+
+- **Off:** never straight to each other.
+- **Friends' rooms:** only in a room joined by its code that was never listed.
+- **All rooms:** listed rooms too, with players who also picked All rooms.
+
+If a direct connection can't be made or drops, the room goes on by the relay.
 
 ## Co-op pings
 

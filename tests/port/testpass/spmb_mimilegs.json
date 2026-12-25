@@ -1,0 +1,65 @@
+{
+ "desc": "Mimi's true form on her long legs: her hit spots fitted to what's drawn ($TTYD_SPMB_FIT=1: the drawn heights logged, her second form Burned once fitted and her first hits in it shot as they land). The sweep's run ($TTYD_SPMB_SWEEP) brings her true form on her fourth turn. Watch: spmbfit_burn and spmbfit_burntick (the turn-start Burn flame, the flame on her raised body, not between her legs), spmbfit_hit1..3 (Mario's and the partner's hits landing on her body or at her legs, not in the empty space under her)",
+ "groups": [
+  "spm_bosses",
+  "spmb_fit"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "60",
+  "TTYD_EXIT_FRAMES": 60000,
+  "TTYD_GOD": "1",
+  "TTYD_PARTY": "2,1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_SPM_SOURCE": "{spmdisc}",
+  "TTYD_SPMB_TEST": "1",
+  "TTYD_SPMB_SWEEP": "1",
+  "TTYD_SPMB_FIT": "1"
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1,
+  "spm_bosses": 1
+ },
+ "input": [
+  "wait 240",
+  "press_until_control b 3000",
+  "wait 600",
+  "talk pc_spmb_1 30000",
+  "wait_seq 4 1500",
+  "wait_battle 600",
+  "shot battle",
+  "wait_seq 2 50000",
+  "wait 120",
+  "end"
+ ],
+ "log_must": [
+  "^\\[spmb\\] Mimi: the fight is set",
+  "^\\[spmb\\] Mimi drawn in its second form",
+  "^\\[spmb\\] Mimi \\(second form\\): fitted to what's drawn: [0-9]+ tall, raised on its legs",
+  "^\\[spmb\\] Mimi fit: Burned to see its flame",
+  "^\\[spmb\\] Mimi fit: hit 1 taken at",
+  "^\\[spmb\\] Mimi fit: its burn's flame at [0-9]+ over its feet"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "STUCK",
+  "\\*\\*\\* crash"
+ ],
+ "timeout": 2700,
+ "expect_shots": [
+  "battle",
+  "spmbfit_burn",
+  "spmbfit_hit1",
+  "spmbfit_burntick"
+ ]
+}

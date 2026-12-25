@@ -60,7 +60,7 @@
   "end"
  ],
  "log_must": [
-  "^\\[pm64\\] Watt joins into Ms\\. Mowz's slot",
+  "^\\[member\\] Mowz slot held by Watt$",
   "^\\[input\\] save: ",
   "\\[resume\\] continue: file 1",
   "(?s)\\[resume\\] continue: file 1.*\\[input\\] where: map 'gor_01', .*partner 7 \\(Ms\\. Mowz\\)",

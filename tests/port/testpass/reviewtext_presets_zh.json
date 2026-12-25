@@ -1,0 +1,44 @@
+{
+ "desc": "0.7.1 review F9: the launcher's Settings > Presets (zh) with the test house's settings (Classic+, Remake and packs partly on, as in the review's still): Custom's line, (partly), Your settings differ ... in 1 place, Which ones open, the plan line, all in the menu language (the JP launcher showed them in English). Still: the page",
+ "groups": [
+  "setups",
+  "menus",
+  "reviewtext_071"
+ ],
+ "versions": [
+  "us"
+ ],
+ "ui_shots": true,
+ "library": [
+  "us"
+ ],
+ "env": {
+  "TTYD_NO_LAUNCHER": null,
+  "TTYD_LAUNCHER_TAB": "Settings",
+  "TTYD_SETTINGS_TAB": "Presets",
+  "TTYD_LAUNCHER_STILL": 1,
+  "TTYD_LAUNCHER_SHOT_EXIT": 1,
+  "TTYD_LAUNCHER_SHOT": "5:reviewtext_presets_zh",
+  "TTYD_TR_MISS": "{out}/tr_miss.txt"
+ },
+ "file_must_not": {
+  "tr_miss.txt": [
+   "Custom: %s",
+   "Which ones",
+   "\\(partly\\)",
+   "Your settings differ",
+   "this setup: %s",
+   "is partly on"
+  ]
+ },
+ "expect_shots": [
+  "reviewtext_presets_zh"
+ ],
+ "exit": "any",
+ "timeout": 60,
+ "disc": false,
+ "settings": {
+  "menu_language": 11
+ },
+ "new": true
+}

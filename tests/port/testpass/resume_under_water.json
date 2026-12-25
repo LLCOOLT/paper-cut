@@ -1,0 +1,78 @@
+{
+ "desc": "The game closed while Mario is under water (Keelhaul Key's shore, muj_00, a second after he fell in): the snapshot for Continue is the last one on land, so Continue has him stand there and the Start menu opens. Before 0.7.1 it was made under water, and he fell under the sea for ever at each Continue",
+ "groups": [
+  "saves",
+  "save_safety"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_gen": [
+  {
+   "script": "tools/port/save_card.py",
+   "args": [
+    "61_keelhaul"
+   ],
+   "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+  },
+  {
+   "script": "tools/port/save_card.py",
+   "args": [
+    "61_keelhaul",
+    "--resume",
+    "1"
+   ],
+   "dest": "start.gci"
+  }
+ ],
+ "settings": {
+  "quick_resume": 1,
+  "autosave": 0,
+  "background_input": 1
+ },
+ "env": {
+  "TTYD_LOAD_SAVE": "{out}/user/start.gci",
+  "TTYD_LOAD_SAVE_SLOT": "0",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 12000
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control a 6000",
+  "wait 120",
+  "where",
+  "hold down 40",
+  "wait 60",
+  "where",
+  "shot under_water",
+  "resume_continue",
+  "wait 300",
+  "wait 120",
+  "press_until_control b 3000",
+  "wait 60",
+  "where",
+  "shot continued",
+  "press_until_menu start 600",
+  "wait 60",
+  "press b",
+  "wait 60",
+  "where",
+  "end"
+ ],
+ "expect_shots": [
+  "under_water",
+  "continued"
+ ],
+ "log_must": [
+  "\\[snapshot\\] none while: Mario hurt by water",
+  "(?s)motion 31, .*\\[resume\\] continue: file 1",
+  "(?s)\\[resume\\] continue: file 1.*where: map 'muj_00', Mario at \\S+ -?\\d\\d? .*control 1.* motion 0,",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "\\[resume\\] no floor where the save was made"
+ ],
+ "timeout": 400
+}

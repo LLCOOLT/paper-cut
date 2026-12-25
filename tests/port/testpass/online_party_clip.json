@@ -26,7 +26,7 @@
     "backend": "offscreen",
     "env": {
      "TTYD_SYNC_PICK": 1,
-     "TTYD_ONLINE_ROW": "Party..."
+     "TTYD_ONLINE_ROW": "Party and more...>Party..."
     },
     "input": [
      "wait_peer here 6000",
@@ -49,9 +49,13 @@
      "press a",
      "wait 40",
      "press a",
+     "wait 40",
+     "press a",
      "wait 60",
      "press a",
      "wait 90",
+     "press b",
+     "wait 20",
      "press b",
      "wait 20",
      "press b",

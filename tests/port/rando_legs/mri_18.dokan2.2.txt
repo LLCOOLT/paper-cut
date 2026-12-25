@@ -1,0 +1,9 @@
+# from the story chain's 38a_puni_drop (tools/port/rando_legs.py)
+#at -197 -320 -87
+walk_to -202 -95 300
+stick 0 127 10 a
+stick 0 127 4
+wait 15
+walk_to -202 -130 60
+hold down 30
+press_until_control a 3000

@@ -1,0 +1,70 @@
+{
+ "desc": "Keelhaul Key's sea cave, before chapter 5 is over (remake_keelhaul on, story 256: the Black Skull still moored in the hidden dock): no way out at the cove's east end: its unused exit's plane a wall where the cove's wall is drawn, Mario on Sushie's back stops at it (he swam through it before and fell off the floor past it), the ship there as the game has it",
+ "groups": [
+  "world",
+  "maps_remake",
+  "keelhaul",
+  "pm64_field"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "muj_10",
+  "TTYD_STORY": "256",
+  "TTYD_PARTY": "6,1,2,3,4,5,7",
+  "TTYD_PM64_ROM": "{pm64rom}",
+  "TTYD_PM64_LOG": 1,
+  "TTYD_WHEEL_TEST": "14,40",
+  "TTYD_RULE_TRACE": "1",
+  "TTYD_EXIT_FRAMES": 7000
+ },
+ "settings": {
+  "remake_keelhaul": 1,
+  "pm64_join": 0,
+  "pm64_partners": 1,
+  "pm64_met_all": 1
+ },
+ "input": [
+  "until still 1200",
+  "wait 30",
+  "where start",
+  "shot dock",
+  "goto -380 25 10",
+  "wait 30",
+  "hold right 3",
+  "wait 10",
+  "press x",
+  "wait 60",
+  "where boarded",
+  "shot boarded",
+  "walk_to -200 120 600",
+  "walk_to 300 120 900",
+  "walk_to 430 -20 600",
+  "where cove_mouth",
+  "shot cove_mouth",
+  "hold right 200",
+  "wait 60",
+  "where east_wall",
+  "shot east_wall",
+  "end"
+ ],
+ "expect_shots": [
+  "dock",
+  "boarded",
+  "cove_mouth",
+  "east_wall"
+ ],
+ "log_must": [
+  "\\[rule\\] remake_keelhaul on: muj_10: the sea cave shut",
+  "\\[input\\] where: map 'muj_10', Mario at 4[0-9][0-9] [0-9] -?[0-9]{1,2}, .*pose M_Y_1",
+  "\\[input\\] where: map 'muj_10', Mario at 4[6-9][0-9] [0-9] -?[0-9]{1,2}, .*pose M_Y_1"
+ ],
+ "log_must_not": [
+  "\\[remake\\] muj_10: the sea cave open",
+  "\\[input\\] where: map 'muj_00'",
+  "wait_map"
+ ],
+ "timeout": 420
+}

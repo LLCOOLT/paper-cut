@@ -1,0 +1,220 @@
+{
+ "desc": "Day and night's stars over Rogueport's harbour (gor_00), whose sky is teal, at 4:40 AM from the upper ledge by the stairs (reported: no stars there after they were limited to blue skies): the picture as the player sees it has stars in the open sky above the wall, the same ones a second later, and none on the clouds, the wall or the stairs' wall",
+ "groups": [
+  "daynight",
+  "looks"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_00,n_bero",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 4000,
+  "TTYD_DAYNIGHT_HOUR": "4.6667",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_SHOT_FINAL": "1"
+ },
+ "settings": {
+  "daynight": 1,
+  "daynight_clock": 1,
+  "widescreen": 1,
+  "window_w": 1920,
+  "window_h": 1080,
+  "resolution": 3,
+  "background_input": 1,
+  "skip_any_scene": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 1500",
+  "until still 600",
+  "wait 90",
+  "hold right 25",
+  "wait 120",
+  "where",
+  "shot stars",
+  "wait 60",
+  "shot stars_later",
+  "end"
+ ],
+ "expect_shots": [
+  "stars",
+  "stars_later"
+ ],
+ "log_must": [
+  "^\\[daynight\\] 04:40 in gor_00: outdoors, the time of day$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "(?i)validation error",
+  "(?i)device lost",
+  "(?i)WGSL",
+  "(?i)shader.*(error|failed)",
+  "daynight: day and night isn't supported",
+  "\\*\\*\\* crash"
+ ],
+ "timeout": 420,
+ "hue_check": {
+  "stars": [
+   {
+    "what": "stars in the open sky above the wall",
+    "box": [
+     0,
+     0,
+     0.82,
+     0.16
+    ],
+    "min": 0.0002,
+    "max": 0.004,
+    "hue": [
+     195,
+     255
+    ],
+    "light": [
+     0.45,
+     1.0
+    ],
+    "sat": 0.2
+   },
+   {
+    "what": "no star on the big cloud",
+    "box": [
+     0.16,
+     0.13,
+     0.25,
+     0.21
+    ],
+    "max": 0,
+    "hue": [
+     195,
+     255
+    ],
+    "light": [
+     0.45,
+     1.0
+    ],
+    "sat": 0.2
+   },
+   {
+    "what": "no star on the wall",
+    "box": [
+     0,
+     0.32,
+     0.28,
+     0.4
+    ],
+    "max": 0,
+    "hue": [
+     195,
+     255
+    ],
+    "light": [
+     0.45,
+     1.0
+    ],
+    "sat": 0.2
+   },
+   {
+    "what": "no star on the stairs' wall",
+    "box": [
+     0.82,
+     0.26,
+     1,
+     0.5
+    ],
+    "max": 0,
+    "hue": [
+     195,
+     255
+    ],
+    "light": [
+     0.45,
+     1.0
+    ],
+    "sat": 0.2
+   }
+  ],
+  "stars_later": [
+   {
+    "what": "stars in the open sky above the wall",
+    "box": [
+     0,
+     0,
+     0.82,
+     0.16
+    ],
+    "min": 0.0002,
+    "max": 0.004,
+    "hue": [
+     195,
+     255
+    ],
+    "light": [
+     0.45,
+     1.0
+    ],
+    "sat": 0.2
+   },
+   {
+    "what": "no star on the big cloud",
+    "box": [
+     0.16,
+     0.13,
+     0.25,
+     0.21
+    ],
+    "max": 0,
+    "hue": [
+     195,
+     255
+    ],
+    "light": [
+     0.45,
+     1.0
+    ],
+    "sat": 0.2
+   },
+   {
+    "what": "no star on the wall",
+    "box": [
+     0,
+     0.32,
+     0.28,
+     0.4
+    ],
+    "max": 0,
+    "hue": [
+     195,
+     255
+    ],
+    "light": [
+     0.45,
+     1.0
+    ],
+    "sat": 0.2
+   },
+   {
+    "what": "no star on the stairs' wall",
+    "box": [
+     0.82,
+     0.26,
+     1,
+     0.5
+    ],
+    "max": 0,
+    "hue": [
+     195,
+     255
+    ],
+    "light": [
+     0.45,
+     1.0
+    ],
+    "sat": 0.2
+   }
+  ]
+ }
+}

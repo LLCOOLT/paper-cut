@@ -1,0 +1,61 @@
+{
+ "desc": "An open-world randomizer file after the Shadow Queen (chapter 8's own story 405, the chapter last played, Rogueport's own still 21): the Journal's Quests lists all 30 Troubles, as the Trouble Center's board does (every map reads chapter 8's story then). It once went by Rogueport's own story alone and left out the later ones.",
+ "groups": [
+  "after_chapter",
+  "lab_quests"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_OPEN_SEED": "OWWAYS1",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_STORY": "21",
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_MAP": "gor_02",
+  "TTYD_OPEN_TRACKS": "8:405"
+ },
+ "settings": {
+  "background_input": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "wait 60",
+  "gsw 1926 8",
+  "wait 30",
+  "until still 900",
+  "press start",
+  "wait 60",
+  "press_until_tab right journal 600",
+  "wait 20",
+  "press a",
+  "wait 30",
+  "press_until_log up quests 300",
+  "wait 30",
+  "press a",
+  "wait_page 300",
+  "wait 30",
+  "press a",
+  "wait 60",
+  "shot quests",
+  "end"
+ ],
+ "log_must": [
+  "^\\[journal\\] quests book: 30 open Troubles, the last #30$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 420,
+ "expect_shots": [
+  "quests"
+ ]
+}

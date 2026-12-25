@@ -1,0 +1,70 @@
+{
+ "desc": "Garbled messages of every kind 0.7.1 added, shaped right and then broken, 100 a frame in the host's game and in each guest's: nobody crashes, freezes or ends the session",
+ "groups": [
+  "online"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_EXIT_FRAMES": 14000,
+  "TTYD_ONL_ALL": "1",
+  "TTYD_NET_FUZZ": 1,
+  "TTYD_NET_FUZZ_LAYERS": "n",
+  "TTYD_NET_FUZZ_RATE": 100,
+  "TTYD_NET_FUZZ_FROM": 300,
+  "TTYD_NET_FUZZ_TO": 8000,
+  "TTYD_GOD": 1
+ },
+ "online": {
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait_peer here2 9000",
+     "wait 9000"
+    ],
+    "env": {
+     "TTYD_NET_FUZZ_SEED": 11
+    },
+    "log_must": [
+     "handed on: new [0-9]{6}"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait_peer here2 9000",
+     "wait 9000"
+    ],
+    "env": {
+     "TTYD_NET_FUZZ_SEED": 22
+    },
+    "log_must": [
+     "handed on: new [0-9]{6}"
+    ]
+   },
+   {
+    "role": "guest2",
+    "input": [
+     "wait_peer here2 9000",
+     "wait 9000"
+    ],
+    "env": {
+     "TTYD_NET_FUZZ_SEED": 33
+    },
+    "log_must": [
+     "handed on: new [0-9]{6}"
+    ]
+   }
+  ],
+  "link": "relay",
+  "check": {
+   "progress": false,
+   "drift": false
+  }
+ },
+ "timeout": 1500
+}

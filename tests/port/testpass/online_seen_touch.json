@@ -1,0 +1,69 @@
+{
+ "desc": "A guest's partner touches the host's walking enemy where that guest saw it (TTYD_ONL_NPC, port/seen_touch.h), 75 ms each way: the host's log says the touch was judged there, the fight is shared and ends. The one row for this rule: every seat goes through the same calls, the rule itself is tests/port/seen_past_test.c's",
+ "groups": [
+  "online",
+  "together",
+  "onl10"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_GOD": 1,
+  "TTYD_MAP": "tik_01",
+  "TTYD_STORY": 21,
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_EXIT_FRAMES": 6000,
+  "TTYD_ONL_NPC": 1
+ },
+ "online": {
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait_peer coop1 4000",
+     "wait_peer room1 4000",
+     "wait 5000"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_SYNC_ENEMY_TO_SEAT": "1100:2:0:45"
+    },
+    "log_must": [
+     "co-op: seat 2's character walked by player 2's own game",
+     "test: the enemy .* put by seat 2's character",
+     "battle \\d+: what the battle changed goes to the others",
+     "room: .* touched where its player saw it, \\d+ units from here: the fight begins there"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait_peer here 4000",
+     "wait_peer room1 4000",
+     "wait 300",
+     "stick 110 -64 90",
+     "wait 4600"
+    ],
+    "env": {
+     "TTYD_SYNC_OWN_SEEK": "1130"
+    },
+    "log_must": [
+     "co-op: this guest walks its own character \\(seat 2\\)",
+     "battle \\d+: the shared party's HP \\d+, FP \\d+, star power \\d+ kept here"
+    ]
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false,
+   "battle_ended": true
+  },
+  "pace": 60,
+  "faults": "delay:70-80"
+ },
+ "timeout": 420
+}

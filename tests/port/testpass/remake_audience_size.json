@@ -1,0 +1,67 @@
+{
+ "desc": "Audience sizes (#69): a full house with the remake's audience, each kind at its own model's size, and thrown junk at the props' own size (stills: the crowd from the rest camera, a throw)",
+ "groups": [
+  "place_sign",
+  "battles"
+ ],
+ "new": true,
+ "versions": [
+  "us"
+ ],
+ "settings": {
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1,
+  "remake_look": 1,
+  "rules_audience_pause": 1
+ },
+ "env": {
+  "TTYD_MAP": "hei_01",
+  "TTYD_STORY": 70,
+  "TTYD_PARTY": "1",
+  "TTYD_EXIT_FRAMES": 2400,
+  "TTYD_REMAKE_ROOT": "{remakedir}"
+ },
+ "input": [
+  "wait 160",
+  "stars 0xff",
+  "rank 3",
+  "audience 200",
+  "battle 0",
+  "wait 420",
+  "shot clip_start",
+  "wait 80",
+  "shot crowd",
+  "audience_throw",
+  "wait 40",
+  "shot throw_1",
+  "wait 20",
+  "shot throw_2",
+  "wait 160",
+  "shot clip_end",
+  "end"
+ ],
+ "expect_shots": [
+  "crowd",
+  "throw_1",
+  "throw_2"
+ ],
+ "log_must": [
+  "^\\[remake audience\\] kind \\d+ at its own size: \\d+ units tall$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic"
+ ],
+ "timeout": 300,
+ "user_from": "remake2d_prepare",
+ "clip": {
+  "from": "@clip_start",
+  "to": "@clip_end",
+  "step": 2,
+  "width": 1280,
+  "max_mb": 100,
+  "feature": "The audience at its own size",
+  "shows": "a full house in battle, and a throw"
+ }
+}

@@ -79,6 +79,7 @@
   "end"
  ],
  "log_must": [
+  "^\\[pixl\\] -: first strike: \\S+ on unit \\d+$",
   "^\\[party\\] partner 4 drawn as c_lp_hannya",
   "^\\[battle log\\] Patty appeals to the crowd\\.$"
  ],

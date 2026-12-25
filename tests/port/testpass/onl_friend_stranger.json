@@ -1,0 +1,63 @@
+{
+ "desc": "Friends (onl-friend): someone who only knows the code of a pair's room (a game that forgot the friendship) opens it first: the friend's game isn't let into it, and says so",
+ "groups": [
+  "online"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "env": {
+  "TTYD_MAP": "gor_01,s_bero",
+  "TTYD_STORY": "21",
+  "TTYD_PARTY": "1",
+  "TTYD_SYNC_STUN": "none",
+  "TTYD_EXIT_FRAMES": 9000
+ },
+ "online": {
+  "link": "local",
+  "check": {
+   "progress": false
+  },
+  "players": [
+   {
+    "role": "host",
+    "backend": "offscreen",
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_FRIEND_AT": "1:add:2,1:until:1,1:leave,1:keep:0,1:forget:0,1:strange"
+    },
+    "input": [
+     "wait 8700"
+    ],
+    "log_must": [
+     "\\[friends\\] test: strange: done"
+    ],
+    "log_must_not": [
+     "\\[flows\\] FAIL",
+     "\\[friends\\].*Test (Host|Guest)"
+    ]
+   },
+   {
+    "role": "guest",
+    "backend": "offscreen",
+    "env": {
+     "TTYD_FRIEND_AT": "1:until:1,1:leave,900:play:0,1:host",
+     "TTYD_FIELD_ASK": "yes"
+    },
+    "input": [
+     "wait 8700"
+    ],
+    "log_must": [
+     "\\[friends\\] test: play: done"
+    ],
+    "log_must_not": [
+     "\\[flows\\] FAIL",
+     "\\[friends\\].*Test (Host|Guest)",
+     "\\[friends\\] play: the proof"
+    ]
+   }
+  ]
+ },
+ "timeout": 480
+}

@@ -1,5 +1,5 @@
 {
- "desc": "Paper Mario 64 partners: Bombette and Mario win a battle in the Rogueport Sewers (tik_01, battle 25: three Spinias), A through every turn with the attack badges on, the victory pose captured; written by tools/port/gen_pm64_choreo.py",
+ "desc": "Paper Mario 64 partners: Bombette and Mario win a battle in the Rogueport Sewers (tik_01, battle 18: Magikoopas, a Paragoomba or a Hammer Bro), A through every turn with the attack badges on, the victory pose captured; written by tools/port/gen_pm64_choreo.py",
  "groups": [
   "pm64_choreo"
  ],
@@ -24,7 +24,7 @@
  },
  "input": [
   "wait 160",
-  "battle 25",
+  "battle 18",
   "until battle menu 1800",
   "wait 20",
   "shot idle",
@@ -386,7 +386,8 @@
   "idle"
  ],
  "log_must": [
-  "\\[pm64\\] TTYD_PM64_ROM: linked US"
+  "\\[pm64\\] TTYD_PM64_ROM: linked US",
+  "^\\[recap\\] battle won: "
  ],
  "timeout": 300
 }

@@ -19,6 +19,7 @@
   "TTYD_SPM_SOURCE": "{spmdisc}",
   "TTYD_SPMB_TEST": "3",
   "TTYD_SPMB_SWEEP": "1",
+  "TTYD_BOSS_CONTACT": "1",
   "TTYD_BOSSFX_CHECK": "1",
   "TTYD_BOSSFX_EXPECT": "{repo}/tests/port/bossfx_expect.txt"
  },
@@ -46,6 +47,7 @@
   "^\\[spmb\\] Fracktail: the fight is set",
   "^\\[spmb\\] sweep: Fracktail plays move",
   "^\\[spmb\\] sheet: Fracktail move 1 c_hit",
+  "^\\[contact\\] .*: its shadow .*: OK$",
   "^\\[bossfx\\] expected table: [1-9]",
   "^\\[bossfx\\] Fracktail move 1: anim ok / fx .* ok / visible ok",
   "^\\[bossfx\\] Fracktail move 2: anim ok / fx .* ok / visible ok",
@@ -55,6 +57,7 @@
   "OSPanic",
   "STUCK",
   "\\*\\*\\* crash",
+  "^\\[contact\\] .*: (THROUGH|SHORT|OVERSIZED|SMALL)$",
   "^\\[bossfx\\] .*FAIL"
  ],
  "timeout": 2700,

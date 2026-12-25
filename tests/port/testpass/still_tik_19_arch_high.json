@@ -1,5 +1,5 @@
 {
- "desc": "Still: Rogueport Underground (tik_19, the chest room with the arch in front: a forward/base cut-out card, blend trans, apply_sun_shading) with the remake on at High: the arch draws as pale stone with its brick edges, deferred lit once, not a black silhouette (lit by GX and then again by the light pass with the wall's light); $TTYD_REMAKE_FWDCARD=0 TTYD_REMAKE_FWDUNMARK=0 show the old black arch (99% of the beam near-black)",
+ "desc": "Still: Rogueport Underground (tik_19, the chest room with the arch in front: a forward/base cut-out card, blend trans, #hea2439f0fe8bcdf7) with the remake on at High: the arch draws as pale stone with its brick edges, deferred lit once, not a black silhouette (lit by GX and then again by the light pass with the wall's light); $TTYD_REMAKE_FWDCARD=0 TTYD_REMAKE_FWDUNMARK=0 show the old black arch (99% of the beam near-black)",
  "groups": [
   "remake_flicker"
  ],

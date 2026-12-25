@@ -29,6 +29,7 @@
   "TTYD_LABS": "remake_music",
   "TTYD_REMAKE_MUSIC_DIR": "{remakedir}",
   "TTYD_MUSIC_LOG": "1",
+  "TTYD_MUSIC_THINK_PRESS": "0",
   "TTYD_AUDIO_WAV": "{out}/mix.wav",
   "TTYD_EXIT_FRAMES": "3200"
  },

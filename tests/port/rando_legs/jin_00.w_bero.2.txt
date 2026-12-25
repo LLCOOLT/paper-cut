@@ -1,0 +1,6 @@
+# from the story chain's 55_doopliss (tools/port/rando_legs.py)
+#at -435 200 -190
+walk_to -330 -185 300
+wait 30
+walk_to -560 0 900
+walk_to w_bero 300

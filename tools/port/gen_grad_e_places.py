@@ -232,7 +232,7 @@ def moon(v, answer=0, stem="moon_cannon"):
         "the first, Fire away!, fires Mario off: the flight (moo_03), the Moon's first crater (moo_00) with "
         "control, story still 405.", "the second, Not now: nothing, Mario keeps the controls in Fahr Outpost.")
     return base(stem, "moon_cannon", v, MOON_ENV, {"moon_cannon": 1}, desc, steps, must, must_not=must_not,
-                shots=shots, tr=[esc(t) for t in ("Shall we fire you to the Moon again?", "Fire away!", "Not now")],
+                shots=shots, tr=["Shall we fire you(?:\\s|\\\\n)to the Moon again\\?"] + [esc(t) for t in ("Fire away!", "Not now")],
                 exit_frames=8000, timeout=500)
 
 
@@ -298,9 +298,10 @@ def bunk(v, answer=0, stem="bunk"):
 PLACE_ROWS = ["Place name on every area entry"]
 PLACE_DESC = ("Place names (Lab place_names) from their real entry: after the ending (story 405) in Petalburg "
               "(nok_00) with Goombella; Start, the Settings tab, Remake > Scenes and text (the cursor put on \"Place "
-              "name on every area entry\" by $TTYD_PAUSE_ROW) switched on, the "
-              "menu backed out of: the area banner (the game's own, in its UI look) says Petalburg once Mario is "
-              "free, about three seconds; then west out of Petalburg into Petal Meadows (hei_01): its banner too.")
+              "name on every area entry\" by $TTYD_PAUSE_ROW) switched on, the menu backed out of: no banner in "
+              "Petalburg (switching it on there is no entry); west into Petal Meadows (hei_01): its banner (the "
+              "game's own, in its UI look) once Mario is free, about three seconds; then back east into Petalburg: "
+              "Petalburg's banner, the entry the game itself shows none for.")
 
 
 def place(v):
@@ -316,18 +317,23 @@ def place(v):
     else:
         steps += d.open_menu() + ["wait 45"] + d.settings_page() + ["shot rows_before"]
         steps += d.toggle_rows(PLACE_ROWS) + ["shot rows_on"] + d.close_menu()
-        steps += ["wait 50", "shot banner_nok", "wait 260"]
+        steps += ["wait 300                    # dwell: no banner here (switching it on is no entry)",
+                  "shot no_banner_nok"]
     steps += ["where", "walk_to w_bero 1800", "wait_map hei_01 600", "expect control 600", "wait 50",
-              "shot banner_hei", "wait 260", "where", "shot clip_end", "end"]
+              "shot banner_hei", "wait 260", "where"]
+    if not off:
+        steps += ["walk_to e_bero 1800", "wait_map nok_00 600", "expect control 600", "wait 50", "shot banner_nok",
+                  "wait 260", "where"]
+    steps += ["shot clip_end", "end"]
     if off:
         must = ["^\\[input\\] where: map 'hei_01', .*story 405"]
         must_not = ["^\\[place\\] banner for"]
         shots = ["clip_start", "no_banner_nok", "banner_hei", "clip_end"]
     else:
-        must = ["^\\[place\\] banner for nok \\(map nok_00\\)$", "^\\[place\\] banner for hei \\(map hei_01\\)$",
-                "^\\[input\\] where: map 'hei_01', .*story 405"]
+        must = ["^\\[place\\] banner for hei \\(map hei_01\\)$", "^\\[place\\] banner for nok \\(map nok_00\\)$",
+                "^\\[input\\] where: map 'hei_01', .*story 405", "^\\[input\\] where: map 'nok_00', .*story 405"]
         must_not = ["^\\[place\\] banner for \\w+: not shown"]
-        shots = ["clip_start", "rows_before", "rows_on", "banner_nok", "banner_hei", "clip_end"]
+        shots = ["clip_start", "rows_before", "rows_on", "no_banner_nok", "banner_hei", "banner_nok", "clip_end"]
         if v != "ja" and not VARIANTS[v]["lang"]:
             must.insert(0, "^\\[flows\\] ok: menu open")
     return base("place_names", "place_names", v, env, settings, PLACE_DESC, steps, must, must_not=must_not,

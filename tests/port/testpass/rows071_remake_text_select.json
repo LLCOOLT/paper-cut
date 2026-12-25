@@ -1,0 +1,60 @@
+{
+ "groups": [
+  "rows071"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "desc": "0.7.1 row 11 (#139): Text from the remake on (remake_text_lang 1, the tester's own remake linked) in Rogueport's plaza (gor_01): the Lovely Howz of Badges' talk puts up a <select> choice (badgeshop_24). The room is entered and the choice appears and works (A takes it, the talk goes on) with no crash (before the fix: SIGSEGV at 0x0 in evt_msg_select). Stills: the choice, after it. Checked: the remake's text is in use, laid out as the window's own pages (badgeshop_04 keeps the disc's <o>; the page guard never has to cut it, 0.7.1 review F1: the choice's page read only \"you?!\" and the next text ran on in that line past the balloon), the choice is up, A takes it and the talk goes on to its next choice (badgeshop_35).",
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "30",
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_STORY_KICK": "talk:rel_gor__badgeshopper_talk_evt",
+  "TTYD_STORY_KICK_AFTER": "60",
+  "TTYD_EXIT_FRAMES": 6000
+ },
+ "settings": {
+  "remake_text_lang": 1,
+  "background_input": 1
+ },
+ "timeout": 600,
+ "input": [
+  "wait 300",
+  "press_until_choice a 1500",
+  "dev until message typed 900",
+  "dev wait 24",
+  "shot choice",
+  "press a",
+  "wait 120",
+  "shot after",
+  "wait 200",
+  "where",
+  "end"
+ ],
+ "expect_shots": [
+  "choice",
+  "after"
+ ],
+ "log_must": [
+  "^\\[input\\] where: map 'gor_01'",
+  "^\\[input\\] end$",
+  "^\\[choice\\] frame x ",
+  "a message choice badgeshop_35",
+  "^\\[remake text\\] badgeshop_04: the disc's window kept: start '', end '<o>'"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\[flows\\] FAIL",
+  "SIGSEGV",
+  "\\*\\*\\* crash",
+  "\\bassert",
+  "\\[msg pages\\] Paper Cut's text paged"
+ ],
+ "library": [
+  "us"
+ ]
+}

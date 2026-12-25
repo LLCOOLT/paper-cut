@@ -1,0 +1,40 @@
+{
+ "desc": "Poshley Heights while chapter 7's story waits on the Moon (story 365): Mario is left where he is, not thrown to the Moon",
+ "groups": [
+  "rows071",
+  "storystuck"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "0",
+  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_MAP": "pik_00",
+  "TTYD_STORY": "365"
+ },
+ "settings": {
+  "background_input": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "wait 400",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "^\\[input\\] where: map 'pik_00'.*story 365\\b",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "Assertion",
+  "\\[flows\\] FAIL",
+  "\\[input\\] FAIL",
+  "\\[mapchange\\] no map",
+  "\\[storyline\\]"
+ ],
+ "timeout": 600
+}

@@ -40,7 +40,6 @@
   "tap choice:0",
   "wait 40",
   "shot choice",
-  "tap choice:0",
   "wait 600",
   "shot stage",
   "wait 6000",

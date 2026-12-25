@@ -34,7 +34,7 @@
   "^\\[remake icons\\] making \\d+ icons .*while the game runs\\)$",
   "^\\[remake ui\\] making \\d+ rows .*while the game runs\\)$",
   "^\\[remake icons\\] [1-9]\\d* made, \\d+ not in the remake's set, \\d+ not on this disc, 0 failed$",
-  "^\\[remake ui\\] [1-9]\\d* pieces made, \\d+ rows not in the remake, \\d+ not on this disc, 0 failed$",
+  "^\\[remake ui\\] [1-9]\\d* pieces made, 0 rows not in the remake, \\d+ not on this disc, 0 failed$",
   "^\\[remake art\\] notice shown: Getting the remake's art ready: \\d+%",
   "^\\[remake art\\] registered at a quiet frame: icons on, windows on$",
   "^\\[remake icons\\] set registered: .*items$",

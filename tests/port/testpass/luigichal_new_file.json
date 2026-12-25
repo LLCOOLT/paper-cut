@@ -1,0 +1,102 @@
+{
+ "desc": "Luigi's challenge on for a new file from the title (the opening skipped by Start in Rogueport): 16 BP at level 1, every badge 1 BP, Lord Crump's Star Points not given; two badges put on (Power Jump, Power Smash), the Badges page (still badges); a battle won gives no Star Points; the file saved",
+ "groups": [
+  "luigichal",
+  "challenges"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_LUIGICHAL_COSTS": "1",
+  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_GOD": "1",
+  "TTYD_AUTO_BATTLE": "1"
+ },
+ "settings": {
+  "background_input": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1,
+  "challenge_luigi": 1,
+  "rogueport_start": 1
+ },
+ "input": [
+  "press_until_seq a 1 4800",
+  "press_until_seq start 6 1200",
+  "wait 420 # timed",
+  "press a",
+  "wait 600 # timed",
+  "press a",
+  "wait 300 # timed",
+  "press a",
+  "wait 20",
+  "press down",
+  "wait 10",
+  "press a",
+  "wait 300 # timed",
+  "press a",
+  "wait 30",
+  "press start",
+  "wait 120 # timed",
+  "press up",
+  "wait 10",
+  "press a",
+  "wait 600 # timed",
+  "press a",
+  "wait_map gor_01 3000",
+  "press_until_control a 3000",
+  "until control 600",
+  "shot arrive",
+  "practice wear 0xF0",
+  "practice wear 0x116",
+  "practice wear 0x113",
+  "wait 30",
+  "press_until_menu start 600",
+  "wait 40",
+  "press_until_tab right 3 600",
+  "wait 20",
+  "press a",
+  "wait 40",
+  "shot badges",
+  "press_until_control b 900",
+  "until control 600",
+  "battle 0",
+  "wait_seq 4 1500",
+  "wait_command mario 3600",
+  "foe_hp 1",
+  "shot battle",
+  "wait_seq 2 6000",
+  "press_until_control b 1500",
+  "until control 600",
+  "where",
+  "save",
+  "end"
+ ],
+ "timeout": 600,
+ "log_must": [
+  "^\\[luigichal\\] costs: [1-9]\\d+ badges at 1 BP$",
+  "^\\[luigichal\\] table: \\d+ BP in all, 0 over 1, ",
+  "^\\[luigichal\\] file on: BP 3 -> 16 \\(16 left\\), level 1$",
+  "start in Rogueport: story 7, 0 star points",
+  "^\\[battle\\] star points won: 0 \\(Mario level 1\\)$",
+  "save: slot 0, map 'gor_01'",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "\\[flows\\] FAIL",
+  "font: no glyph for",
+  "\\[luigichal\\] file off",
+  "\\[lvup\\]"
+ ],
+ "expect_shots": [
+  "arrive",
+  "badges",
+  "battle"
+ ]
+}

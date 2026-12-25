@@ -1,0 +1,58 @@
+{
+ "desc": "Spring Jump ceilings, roofs from the remake (945330dff): gor_03 at 410 0 -310, inside a house (goto), the remake linked, the setting on: the GameCube room draws the house's roof right over him, so the remake's roof still counts there: he bonks it, lands with control, the camera comes back, and he leaves by e_bero",
+ "groups": [
+  "remake_spring_ceiling",
+  "spring_roofs_071"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_MAP": "gor_03",
+  "TTYD_STORY": "405",
+  "TTYD_JUMP_LOG": "1",
+  "TTYD_EXIT_FRAMES": 4000
+ },
+ "settings": {
+  "playable_luigi": 0,
+  "hold_spring": 1,
+  "remake_spring_ceiling": 1,
+  "remake_look": 0,
+  "remake_rooms": 0
+ },
+ "input": [
+  "press_until_control b 900",
+  "give 0x7",
+  "give 0x8",
+  "goto 410 8 -310",
+  "wait 120",
+  "where",
+  "stick 0 0 100 a # held: the Spring Jump, charged to the full",
+  "release",
+  "wait 30",
+  "where",
+  "wait 300",
+  "until control 900",
+  "where",
+  "walk_to e_bero 900",
+  "wait 240",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "\\[jump\\] a Spring Jump from holding A",
+  "\\[input\\] where: map '(?!gor_03')",
+  "\\[spring ceiling\\] gor_03: bonk at y "
+ ],
+ "log_must_not": [
+  "walk_to \\S+: not reached",
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "\\[spring ceiling\\] gor_03: the GameCube's own ceiling"
+ ],
+ "timeout": 300
+}

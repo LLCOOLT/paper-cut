@@ -1,0 +1,63 @@
+{
+ "desc": "Remake rooms, gor_00: Mario runs through a puddle: the shallow splashes at his feet (0.7.1, row 25)",
+ "groups": [
+  "remake_ground"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_NO_LAUNCHER": "1",
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_MODELS": "1",
+  "TTYD_REMAKE_MODEL_LOG": "1",
+  "TTYD_REMAKE_FX_LOG": "1",
+  "TTYD_GOD": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_PARTY": "1",
+  "TTYD_MAP": "gor_00",
+  "TTYD_STORY": "25",
+  "TTYD_EXIT_FRAMES": 30000,
+  "TTYD_WINDOW_SIZE": "1280x720"
+ },
+ "settings": {
+  "skip_any_scene": 1,
+  "skip_scenes": 1,
+  "background_input": 1,
+  "remake_look": 1,
+  "remake_rooms": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1
+ },
+ "input": [
+  "press_until_control b 1200",
+  "wait 240",
+  "goto -215 0 190",
+  "wait 60",
+  "stick 127 0 20",
+  "shot run",
+  "stick -127 0 20",
+  "press b",
+  "wait 14",
+  "shot hammer",
+  "wait 60",
+  "end"
+ ],
+ "expect_shots": [
+  "run",
+  "hammer"
+ ],
+ "log_must": [
+  "^\\[remake3d\\] ground: gor_00, [1-9]",
+  "^\\[remakefx\\] ground: action 0 on 7 in form 0 -> #h",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 900
+}

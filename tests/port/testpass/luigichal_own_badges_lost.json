@@ -1,0 +1,84 @@
+{
+ "desc": "Luigi's challenge and each in their own game: the host's game is gone for good while a guest wears two badges at its 1 BP. They stay on for the minute the guest's game keeps the host's rules; those over, the one that no longer fits its own 3 BP comes off with a notice",
+ "groups": [
+  "luigichal",
+  "online"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01,s_bero",
+  "TTYD_STORY": 21,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_GOD": 1,
+  "TTYD_LUIGICHAL_COSTS": "1",
+  "TTYD_LABS": "all",
+  "TTYD_SET_lab_online_own": "1",
+  "TTYD_EXIT_FRAMES": 40000
+ },
+ "online": {
+  "players": [
+   {
+    "role": "host",
+    "env": {
+     "TTYD_SYNC_PICK": -1
+    },
+    "input": [
+     "wait_seq 2 4000",
+     "press_until_control b 3000",
+     "wait_peer here 6000",
+     "wait 900",
+     "end"
+    ],
+    "log_must": [
+     "\\[input\\] end"
+    ],
+    "log_must_not": [
+     "OSPanic",
+     "DRIFT"
+    ],
+    "settings": {
+     "challenge_luigi": 1
+    }
+   },
+   {
+    "role": "guest",
+    "env": {
+     "TTYD_BADGES": "0x104,0x116",
+     "TTYD_SYNC_AT": 900
+    },
+    "input": [
+     "wait_seq 2 4000",
+     "press_until_control b 3000",
+     "wait_peer here 9000",
+     "wait 600",
+     "loadout_store 1",
+     "wait_peer !here 9000",
+     "wait 27000",
+     "loadout_store 2",
+     "end"
+    ],
+    "log_must": [
+     "(?s)loadout_store 1: 2 badges.*own 1 field rules back \\(no host for a minute\\).*the host's rule is over: 1 badges off \\(BP 3, 0 left\\).*notice: Luigi's challenge: It's off: .*were taken off\\..*loadout_store 2: 1 badges.*\\[input\\] end"
+    ],
+    "log_must_not": [
+     "OSPanic",
+     "DRIFT",
+     "\\[luigichal\\] file",
+     "pouch: level 1, BP (?!3,)"
+    ],
+    "settings": {
+     "challenge_luigi": 0
+    }
+   }
+  ],
+  "check": {
+   "progress": false
+  },
+  "link": "relay"
+ },
+ "timeout": 700
+}

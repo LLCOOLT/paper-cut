@@ -1,0 +1,55 @@
+{
+ "desc": "The before of rmlook_frame_0: the GameCube's frame",
+ "groups": [
+  "rmlook"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "library": [
+  "us"
+ ],
+ "env": {
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_STORY": "405",
+  "TTYD_WINDOW_SIZE": "1280x720",
+  "TTYD_MAP": "las_01",
+  "TTYD_REMAKE_STAGE_LOG": "1",
+  "TTYD_EXIT_FRAMES": 6000,
+  "TTYD_REMAKE_STAGE_GCFRAME": "1"
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "remake_look": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1,
+  "remake_text_lang": 1,
+  "widescreen": 1
+ },
+ "timeout": 900,
+ "input": [
+  "wait 60",
+  "star_rank 0",
+  "battle",
+  "dev until battle menu 2400",
+  "dev wait 30",
+  "shot hang",
+  "end"
+ ],
+ "expect_shots": [
+  "hang"
+ ],
+ "log_must": [
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[flows\\] FAIL",
+  "\\[input\\] FAIL"
+ ]
+}

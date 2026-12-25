@@ -1,0 +1,75 @@
+{
+ "groups": [
+  "worldnpc_audit",
+  "toadtalk"
+ ],
+ "versions": [
+  "eu"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "timeout": 600,
+ "desc": "The game started in Rogueport's plaza (a European disc, its texts in English, the menus in Spanish): the badge folder, the stage door's Toad and the newsletter's editor all answer. Quick resume's save is written there",
+ "settings": {
+  "window_w": 1280,
+  "window_h": 576,
+  "aspect_ratio": 3,
+  "menu_language": 4,
+  "language": 1,
+  "background_input": 1,
+  "pc_badges": 1,
+  "badge_builder": 1,
+  "world_entrances": 1,
+  "pg_newsletter": 1,
+  "quick_resume": 1,
+  "autosave": 0
+ },
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_LABS": "all,-pm64_integration",
+  "TTYD_EXIT_FRAMES": 30000
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "wait 45",
+  "walk_to npc pc_merchant 1500",
+  "wait 20",
+  "press a",
+  "wait 90",
+  "press_until_choice a 900",
+  "wait 30",
+  "shot choice",
+  "press_until_control b 1500",
+  "wait 60",
+  "walk_to npc pc_we_stage 1500",
+  "wait 20",
+  "press a",
+  "wait 90",
+  "press_until_control b 1500",
+  "wait 60",
+  "walk_to npc pg_news_editor 1500",
+  "wait 20",
+  "press a",
+  "wait 90",
+  "press_until_control b 1500",
+  "wait 60",
+  "wait 120",
+  "end"
+ ],
+ "expect_shots": [
+  "choice"
+ ],
+ "log_must": [
+  "\\[talk\\] starts with pc_merchant",
+  "\\[talk\\] starts with pc_we_stage",
+  "\\[talk\\] starts with pg_news_editor",
+  "\\[resume\\] written: gor_01",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "not talkable in gor_01",
+  "\\[input\\] FAIL"
+ ]
+}

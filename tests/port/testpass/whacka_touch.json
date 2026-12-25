@@ -1,0 +1,60 @@
+{
+ "desc": "0.7.1 whackahit: the on-screen B button swings the hammer at Whacka in the Pit: his line, the fight, control back",
+ "groups": [
+  "t_battle",
+  "t_postgame"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "tik_06",
+  "TTYD_EXIT_FRAMES": 18000,
+  "TTYD_STORY": "405",
+  "TTYD_GSW": "721:8",
+  "TTYD_PARTY": "1,2,3,4,5,6,7",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_GOD": "1",
+  "TTYD_GOD_POWER": "10",
+  "TTYD_AUTO_TEXT": "1"
+ },
+ "settings": {
+  "pg_pit_whacka": 1
+ },
+ "input": [
+  "wait 60",
+  "flag 5085",
+  "gsw 1321 99",
+  "practice warp jon_06",
+  "wait_map jon_06 900",
+  "until still 900",
+  "wait 20",
+  "shot k0_floor100",
+  "where npcs",
+  "walk_to -60 -60 600",
+  "walk_to -30 -60 300",
+  "wait 10",
+  "dev touch b 4",
+  "wait 120",
+  "wait_seq 4 3000",
+  "wait_seq 2 12000",
+  "wait 120",
+  "expect control 900",
+  "end"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[postgame\\] Whacka: hit, his line$",
+  "^\\[postgame\\] Whacka: the fight starts$",
+  "^\\[postgame\\] Whacka beaten in the Pit",
+  "expect control: back after"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "Whacka: talk, no fight",
+  "FAIL"
+ ],
+ "timeout": 500,
+ "build": "touch"
+}

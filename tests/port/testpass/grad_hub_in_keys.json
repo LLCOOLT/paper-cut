@@ -25,7 +25,7 @@
     "role": "host",
     "env": {
      "TTYD_SYNC_HOST_ROOM": null,
-     "TTYD_ONLINE_ROW": "Hub lobbies...>Rogueport>Emote...>Hello!"
+     "TTYD_ONLINE_ROW": "Party and more...>Hub lobbies...>Rogueport>Emote...>Hello!"
     },
     "input": [
      "until still 1600",
@@ -51,6 +51,8 @@
      "shot page_front",
      "dev key a 4",
      "wait 40",
+     "dev key a 4",
+     "wait 40",
      "shot hub_page",
      "dev key a 4",
      "wait 240",
@@ -62,6 +64,8 @@
      "dev key a 4",
      "wait 90",
      "shot hub_sent",
+     "dev key b 4",
+     "wait 20",
      "dev key b 4",
      "wait 20",
      "dev key b 4",

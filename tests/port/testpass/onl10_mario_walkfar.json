@@ -1,0 +1,126 @@
+{
+ "desc": "a guest who leads Mario on a line of 150 ms that loses one message in twenty: he walks and jumps at once and the host's place never wins",
+ "groups": [
+  "online",
+  "together",
+  "onl10"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "gor_01,s_bero",
+  "TTYD_STORY": "21",
+  "TTYD_PARTY": "1",
+  "TTYD_GSWF": "235",
+  "TTYD_EXIT_FRAMES": 4600,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_GOD": 1,
+  "TTYD_ONL_MARIO": 1
+ },
+ "online": {
+  "pace": 60,
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 4200"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_SYNC_SEAT_YES": "1"
+    },
+    "log_must": [
+     "mario: led by player 2"
+    ],
+    "log_must_not": [
+     "mario: the host's place won",
+     "mario: the guest was right \\(lost to \\d+, ([5-9]|\\d\\d+)\\.\\d apart\\)$"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait 1500",
+     "stick 127 0 30",
+     "wait 60",
+     "press a",
+     "wait 70",
+     "stick -127 0 30",
+     "wait 60",
+     "stick 127 0 30",
+     "wait 60",
+     "press a",
+     "wait 70",
+     "stick -127 0 30",
+     "wait 60",
+     "stick 127 0 30",
+     "wait 60",
+     "press a",
+     "wait 70",
+     "stick -127 0 30",
+     "wait 60",
+     "stick 127 0 30",
+     "wait 60",
+     "press a",
+     "wait 70",
+     "stick -127 0 30",
+     "wait 60",
+     "stick 127 0 30",
+     "wait 60",
+     "press a",
+     "wait 70",
+     "stick -127 0 30",
+     "wait 60",
+     "stick 127 0 30",
+     "wait 60",
+     "press a",
+     "wait 70",
+     "stick -127 0 30",
+     "wait 60",
+     "stick 127 0 30",
+     "wait 60",
+     "press a",
+     "wait 70",
+     "stick -127 0 30",
+     "wait 60",
+     "stick 127 0 30",
+     "wait 60",
+     "press a",
+     "wait 70",
+     "stick -127 0 30",
+     "wait 60",
+     "stick 127 0 30",
+     "wait 60",
+     "press a",
+     "wait 70",
+     "stick -127 0 30",
+     "wait 60",
+     "stick 127 0 30",
+     "wait 60",
+     "press a",
+     "wait 70",
+     "stick -127 0 30",
+     "wait 60",
+     "wait 200"
+    ],
+    "env": {
+     "TTYD_SYNC_SEAT_ASK_AT": "700:1"
+    },
+    "log_must": [
+     "mario: this game's own leads"
+    ],
+    "log_must_not": [
+     "mario: stood \\d+ ms"
+    ]
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false
+  },
+  "faults": "delay:65-85,drop:5"
+ },
+ "timeout": 420
+}

@@ -1,0 +1,63 @@
+{
+ "desc": "Each their own game: a player past chapter 4 joins one who is still Doopliss's shadow in it. The shadow's flag is the further player's (not set) for both. 0.7.0 made the first a shadow again",
+ "groups": [
+  "online",
+  "online_own_share"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_EXIT_FRAMES": 40000,
+  "TTYD_SET_lab_online_own": "1",
+  "TTYD_MAP": "gor_01",
+  "TTYD_ITEMS": "0x94"
+ },
+ "online": {
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait_peer here 9000",
+     "wait 400",
+     "unless gswf 2081; practice has 0x94",
+     "wait 700"
+    ],
+    "env": {
+     "TTYD_STORY": 250,
+     "TTYD_SYNC_PICK": -1
+    },
+    "log_must": [
+     "merge: joined the other game's progress",
+     "has 0x94: held 1"
+    ],
+    "log_must_not": [
+     "DRIFT progress"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait_peer here 9000",
+     "wait 400",
+     "unless gswf 2081; practice has 0x94",
+     "wait 700"
+    ],
+    "env": {
+     "TTYD_STORY": 197,
+     "TTYD_GSWF": "2081",
+     "TTYD_SYNC_AT": 400
+    },
+    "log_must": [
+     "merge: joined the other game's progress",
+     "has 0x94: held 1"
+    ],
+    "log_must_not": [
+     "DRIFT progress"
+    ]
+   }
+  ]
+ },
+ "timeout": 300
+}

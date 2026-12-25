@@ -1,0 +1,5 @@
+# from the story chain's 18_paper_bridges (tools/port/rando_legs.py)
+#at 5 914 -174
+walk_to -400 -180 400
+walk_to -400 -100 200
+walk_to w_bero_2 900

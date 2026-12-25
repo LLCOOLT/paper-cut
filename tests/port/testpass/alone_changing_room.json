@@ -1,0 +1,51 @@
+{
+ "desc": "The X-Naut changing room's booth (aji_09, dropped in from the ceiling) with Mario alone: he turns 8-bit and is given his keys back. The game changed a partner who wasn't there",
+ "groups": [
+  "alone"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "headless",
+ "env": {
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_WHEEL_TEST": "31",
+  "TTYD_WATCHDOG": 60,
+  "TTYD_MAP": "gor_01",
+  "TTYD_PARTY": "1",
+  "TTYD_STORY": 366,
+  "TTYD_EXIT_FRAMES": 9000
+ },
+ "settings": {
+  "background_input": 1
+ },
+ "input": [
+  "until map ready 1800",
+  "until gsw 2023=1 900",
+  "practice warp aji_09 tenjo",
+  "until map ready=aji_09 1800",
+  "press_until_control a 1200",
+  "where",
+  "walk_to A_kou2_ka_omo stop 600",
+  "where",
+  "press a",
+  "wait 200",
+  "press_until_control a 600",
+  "where flag GSWF_AJI09_PIXEL_MARIO_ACTIVE",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "^\\[alone\\] Mario goes alone: the partner rests \\(partner 1\\)",
+  "where: map 'aji_09'.*control 1.*partner 0 \\(none\\)",
+  "GSWF_AJI09_PIXEL_MARIO_ACTIVE.*1",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\[flows\\] (FAIL|STUCK)",
+  "\\*\\*\\* crash"
+ ],
+ "timeout": 400
+}

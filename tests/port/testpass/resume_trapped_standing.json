@@ -1,0 +1,74 @@
+{
+ "desc": "A quick resume save an older release made while Mario was under water where there is a floor under it (Petalburg's pond, nok_00: he would stand on its bed): on Continue he comes in by the room's entrance at once, stands, and the Start menu opens",
+ "groups": [
+  "saves",
+  "save_safety"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_gen": [
+  {
+   "script": "tools/port/save_card.py",
+   "args": [
+    "07_kroop"
+   ],
+   "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+  },
+  {
+   "script": "tools/port/save_card.py",
+   "args": [
+    "07_kroop,map=nok_00,pos=-40:-20:36",
+    "--resume",
+    "1"
+   ],
+   "dest": "resume_G8ME01.gci"
+  },
+  {
+   "script": "tools/port/user_text_file.py",
+   "args": [
+    "0\nv2\nmap=nok_00\n"
+   ],
+   "dest": "resume_G8ME01.txt"
+  }
+ ],
+ "settings": {
+  "quick_resume": 1,
+  "autosave": 0,
+  "background_input": 1
+ },
+ "env": {
+  "TTYD_LOAD_SAVE": "{out}/user/resume_G8ME01.gci",
+  "TTYD_LOAD_SAVE_SLOT": "0",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 12000
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "wait 400",
+  "wait 120",
+  "press_until_control b 3000",
+  "wait 60",
+  "where",
+  "shot back_in",
+  "press_until_menu start 600",
+  "wait 60",
+  "press b",
+  "wait 60",
+  "where",
+  "end"
+ ],
+ "expect_shots": [
+  "back_in"
+ ],
+ "log_must": [
+  "^\\[warp\\] save resume_G8ME01\\.gci .*as file 1",
+  "\\[resume\\] no floor where the save was made in nok_00: Mario comes in by \\S+_bero",
+  "(?s)no floor where.*where: map 'nok_00', Mario at \\S+ -?\\d\\d? .*control 1.* motion 0,",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [],
+ "timeout": 400
+}

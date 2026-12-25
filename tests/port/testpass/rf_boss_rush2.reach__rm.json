@@ -129,5 +129,8 @@
  "timeout": 3840,
  "start": "gor_01.s405",
  "backend": "offscreen",
- "user_from": "remake2d_prepare"
+ "user_from": "remake2d_prepare",
+ "repeat_ok": [
+  "\\[remake3d\\] (door follow|plate bake fade)"
+ ]
 }

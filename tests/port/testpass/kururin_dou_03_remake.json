@@ -1,0 +1,67 @@
+{
+ "desc": "Flipping floor panel (MOBJ_KururinFloor) at y=275 in dou_03 with Remake rooms on (remake_look=1, remake_rooms=1): a Super Boots spin jump while standing on the panel triggers the half flip (state 10), which writes Mario's height from worldPositions[0][1]. With the remake model replacing the draw, animPoseDrawMtx must still evaluate the GameCube joints for MOBJ_ poses with ANIM_POSE_FLAG_WORLD_POSITIONS so Mario stays on the panel instead of dropping to y=0 under the floor",
+ "groups": [
+  "kururin",
+  "remake"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_MAP": "dou_03",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 6000,
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_MODEL_LOG": "1"
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_scenes": 1,
+  "skip_any_scene": 1,
+  "remake_look": 1,
+  "remake_rooms": 1
+ },
+ "input": [
+  "wait 60",
+  "press_until_control b 1200",
+  "wait 30",
+  "give 0x7",
+  "wait 10",
+  "goto 450 285 -550",
+  "wait 30",
+  "until still 300",
+  "where",
+  "where mobjs",
+  "hold a 13",
+  "wait 1",
+  "press a",
+  "wait 18",
+  "where",
+  "where mobjs",
+  "wait 10",
+  "where",
+  "where mobjs",
+  "wait 10",
+  "where",
+  "where mobjs",
+  "wait 60",
+  "where",
+  "where mobjs",
+  "end"
+ ],
+ "log_must": [
+  "^\\[remake3d\\] MOBJ_KururinFloor A_1 ->",
+  "where mobj \\d+: '\\S+' \\(MOBJ_KururinFloor\\) at 450 275 -550, state 10",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "Mario at -?\\d+ (-\\d+|\\d{1,2}|1\\d\\d|2[0-5]\\d) "
+ ],
+ "timeout": 600
+}

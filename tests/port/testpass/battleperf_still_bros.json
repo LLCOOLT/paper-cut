@@ -1,0 +1,45 @@
+{
+ "desc": "0.7.1 battle frame cost (Discord #support: battles too slow on a Radeon 780M handheld): a Brothers mode battle in Petal Meadows (Luigi in the partner's place), classic look, TTYD_FAST (the same frames every run): a picture in game memory is hashed once between two GXInvalidateTexAll, not once for each texture object that shows it (22 objects of one 512x512 stage picture: 4.4 MB hashed a frame before), so the frame hashes under 1 MB ([gfxstats] hashed); stills identical to battleperf_still_bros_old's",
+ "groups": [
+  "battleperf"
+ ],
+ "versions": [
+  "us"
+ ],
+ "env": {
+  "TTYD_GFX_STATS": 60,
+  "TTYD_LABS": null,
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_GOD": 1,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_MAP": "hei_01,w_bero",
+  "TTYD_STORY": "25",
+  "TTYD_PARTY": "1,2",
+  "TTYD_SET_brothers_mode": "1",
+  "TTYD_SET_brothers_luigi_partner": "1"
+ },
+ "input": [
+  "wait 160",
+  "battle",
+  "wait_seq 4 1500",
+  "wait 400",
+  "shot b1",
+  "wait 300",
+  "shot b2",
+  "where",
+  "end"
+ ],
+ "timeout": 240,
+ "new": true,
+ "log_must": [
+  "^\\[gfxstats\\] frame (9|1[0-9])\\d\\d: draws \\d+ .*hashed \\d{1,3} KB$",
+  "^\\[input\\] (frame \\d+: )?end\\b"
+ ],
+ "log_must_not": [
+  "^\\[gfxstats\\] frame (9|1[0-9])\\d\\d: draws \\d+ .*hashed \\d{4,} KB$"
+ ],
+ "expect_shots": [
+  "b1",
+  "b2"
+ ]
+}

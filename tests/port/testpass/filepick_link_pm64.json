@@ -1,0 +1,50 @@
+{
+ "desc": "A linked game with Paper Cut's own file browser (TTYD_PICKER=unsupported), by the mouse: Add a game opens it, a click goes into the N64 folder, a click on the Paper Mario ROM there links it; the text file beside it shows only with Show all files",
+ "groups": [
+  "menus",
+  "launcher",
+  "filepick"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "settings": {
+  "window_w": 1600,
+  "window_h": 900
+ },
+ "env": {
+  "TTYD_NO_LAUNCHER": null,
+  "TTYD_LAUNCHER_STILL": 1,
+  "TTYD_LAUNCHER_SHOT_EXIT": 1,
+  "TTYD_EXIT_FRAMES": 120,
+  "TTYD_PICKER": "unsupported",
+  "TTYD_PICKER_START": "{out}/user/Games",
+  "TTYD_LAUNCHER_ADD": "1:{iso}",
+  "TTYD_PM64_ASK_ANSWER": "no",
+  "TTYD_LAUNCHER_INPUT": "3:click:add_game,4:click:fb_row0,5:shot:filepick_link_rom,5.4:click:fb_all,5.9:shot:filepick_link_all,6.2:click:fb_all,6.8:click:fb_row0",
+  "TTYD_LAUNCHER_SHOT": "20:filepick_link_done"
+ },
+ "expect_shots": [
+  "filepick_link_rom",
+  "filepick_link_all",
+  "filepick_link_done"
+ ],
+ "log_must": [
+  "\\[browse\\] asked for a file[^\\n]*\\n(?:.*\\n)*?\\[browse\\] folder .*/Games/N64: read, 1 rows, 1 left out[^\\n]*\\n(?:.*\\n)*?\\[browse\\] all files shown[^\\n]*\\n(?:.*\\n)*?\\[browse\\] the kinds asked for shown[^\\n]*\\n(?:.*\\n)*?\\[browse\\] chosen: .*/Games/N64/x\\.z64",
+  "\\[pm64\\] linked US"
+ ],
+ "log_must_not": [
+  "^\\[launcher\\] clipped: ",
+  "no such item",
+  "no virtual controller"
+ ],
+ "exit": "any",
+ "timeout": 240,
+ "disc": false,
+ "user_files": [
+  "{pm64rom}>Games/N64/x.z64",
+  "docs/INSTALL.md>Games/N64/readme.md"
+ ]
+}

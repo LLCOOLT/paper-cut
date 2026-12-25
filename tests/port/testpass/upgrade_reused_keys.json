@@ -1,0 +1,33 @@
+{
+ "desc": "upgrade, the reused keys: tools/port/reused_keys_check.py over the sources: no setting 0.7.0 had (keys.txt, rows.tsv) gets a new row or name, or joins the presets, setups or Remake rules, without its upgrade written down (remake_place_names, a hidden part of Remake menus made a Remake rule, was taken for one 0.7.0's setups had)",
+ "groups": [
+  "upgrade",
+  "release"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "user_gen": [
+  {
+   "script": "tools/port/reused_keys_check.py",
+   "dest": "reused_keys.txt"
+  }
+ ],
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_EXIT_FRAMES": 30
+ },
+ "file_must": {
+  "user/reused_keys.txt": [
+   "^RESULT ok$"
+  ]
+ },
+ "file_must_not": {
+  "user/reused_keys.txt": [
+   "^FAIL "
+  ]
+ },
+ "timeout": 120
+}

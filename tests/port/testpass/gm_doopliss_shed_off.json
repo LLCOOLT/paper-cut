@@ -34,6 +34,7 @@
   "rules_retattle": 1,
   "rules_doopliss": 1,
   "rules_glitz_conditions": 1,
+  "rules_enemy_levels": 1,
   "coin_cap": 0
  },
  "input": [

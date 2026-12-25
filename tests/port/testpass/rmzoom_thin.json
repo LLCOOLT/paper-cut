@@ -1,0 +1,69 @@
+{
+ "desc": "Remake rooms: Paper Mode through Hooktail Castle's cell bars (gon_03, the way of tests/port/full_run/17_key_2.txt): the picture closes in a little while Mario slips through and goes back out",
+ "groups": [
+  "rmzoom"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "library": [
+  "us"
+ ],
+ "env": {
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_STORY": "405",
+  "TTYD_WINDOW_SIZE": "1280x720",
+  "TTYD_MAP": "gon_04",
+  "TTYD_CAM_FRAMELOG": "1",
+  "TTYD_EXIT_FRAMES": 6000,
+  "TTYD_GOD": "1"
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "remake_look": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1,
+  "remake_text_lang": 1,
+  "widescreen": 1
+ },
+ "timeout": 900,
+ "input": [
+  "wait 60",
+  "give 0x2",
+  "practice warp gon_03 e_bero",
+  "wait_map gon_03 1500",
+  "until control 1800",
+  "walk_to -120 -110 900",
+  "walk_to -209 -110 100",
+  "stick 0 127 20",
+  "wait 30",
+  "hold r 40",
+  "shot before",
+  "stick 0 127 14 r",
+  "shot through",
+  "stick 0 127 106 r",
+  "wait 60",
+  "shot after",
+  "where",
+  "end"
+ ],
+ "expect_shots": [
+  "before",
+  "through",
+  "after"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[rcamzoom\\] motion 21 .* own 0\\.[0-9]*[1-9]"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[flows\\] FAIL",
+  "\\[input\\] FAIL"
+ ]
+}

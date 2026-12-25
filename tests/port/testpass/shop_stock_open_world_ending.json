@@ -1,0 +1,50 @@
+{
+ "desc": "An open-world randomizer file as the Shadow Queen is beaten (chapter 8's own story 405 now read by every map, Rogueport's own still 21): the notice of the Rogueport shop's last new stock comes, once. It once went by Rogueport's own story alone and never came.",
+ "groups": [
+  "after_chapter"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "headless",
+ "env": {
+  "TTYD_OPEN_SEED": "OWWAYS1",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_STORY": "21",
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_MAP": "gor_02",
+  "TTYD_OPEN_TRACKS": "8:405"
+ },
+ "settings": {
+  "background_input": 1,
+  "shop_plus": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "wait 60",
+  "wait 180",
+  "gsw 1926 8",
+  "wait 300",
+  "end"
+ ],
+ "log_must": [
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 420,
+ "log_count": [
+  {
+   "rx": "^\\[shop\\] new stock at the Rogueport shop: stage 5, story 405$",
+   "min": 1,
+   "max": 1
+  }
+ ]
+}

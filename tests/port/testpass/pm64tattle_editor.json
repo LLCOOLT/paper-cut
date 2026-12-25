@@ -1,0 +1,87 @@
+{
+ "desc": "Tools > Edit the file > PM64 Tattle Log: the Tattle Log's Paper Mario 64 page edited from the Practice tools, by its buttons (ui_click, as a click, tap, key or controller press does): with the 36 enemies a player had met (pm64_tattles.txt), Goomba cleared, Groove Guy (a newcomer with its own page, No. 44) marked met, the first boss entry marked tattled then cleared; then Mark all fills every one of the 80 pages and Clear all (asked once more: Sure?) empties them. Shots: the section after the single edits, after Mark all, after Clear all",
+ "groups": [
+  "pm64",
+  "pm64tattle",
+  "practice"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "user_files": [
+  "tests/port/testpass/pm64/pm64tattle_36_met.txt>pm64_tattles.txt"
+ ],
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_PM64_ROM": "{pm64rom}",
+  "TTYD_PM64_LOG": 1,
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 30000,
+  "TTYD_SETTINGS_TAB": "Tools",
+  "TTYD_SETTINGS_FOCUS": "PM64 Tattle Log",
+  "TTYD_SETTINGS_TABS_LOG": 1
+ },
+ "settings": {
+  "background_input": 1
+ },
+ "input": [
+  "wait 240",
+  "dev key f1 4",
+  "wait 90",
+  "shot clip_start",
+  "ui_click tlog_e_0",
+  "wait 20",
+  "ui_click tlog_n_0",
+  "wait 20",
+  "ui_click tlog_b_0",
+  "wait 20",
+  "shot section_edited",
+  "ui_click tlog_b_0",
+  "wait 20",
+  "ui_click tlog_all",
+  "wait 30",
+  "shot section_all",
+  "ui_click tlog_none",
+  "wait 20",
+  "ui_click tlog_none",
+  "wait 30",
+  "shot section_none",
+  "dev key esc 4",
+  "wait 40",
+  "shot clip_end",
+  "end"
+ ],
+ "expect_shots": [
+  "section_edited",
+  "section_all",
+  "section_none"
+ ],
+ "log_must": [
+  "^\\[ui\\] click tlog_e_0",
+  "^\\[pm64\\] tattle log edit: Goomba cleared \\(No\\. 1\\), 35 of 50$",
+  "^\\[pm64\\] tattle log edit: Groove Guy marked met \\(No\\. 44\\), 36 of 50$",
+  "^\\[pm64\\] tattle log edit: boss \\S.* marked tattled$",
+  "^\\[pm64\\] tattle log edit: boss \\S.* cleared$",
+  "^\\[pm64\\] tattle log edit: all marked$",
+  "^\\[pm64\\] tattle log edit: Dark Paratroopa cleared \\(No\\. 43\\)",
+  "^\\[pm64\\] tattle log edit: all cleared$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\bassert",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 400,
+ "clip": {
+  "from": "@clip_start",
+  "to": "@clip_end",
+  "step": 4,
+  "width": 480,
+  "feature": "PM64 Tattle Log editor",
+  "shows": "Tools > Edit the file > PM64 Tattle Log: single pages marked and cleared, Mark all, Clear all"
+ }
+}

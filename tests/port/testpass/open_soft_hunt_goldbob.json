@@ -1,0 +1,51 @@
+{
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "timeout": 900,
+ "desc": "Open world: the hunt begun, no town asked: Goldbob at Poshley's station (chapter 6 not begun) gives his go-ahead, and the hunt is over (355)",
+ "groups": [
+  "rando",
+  "randofull"
+ ],
+ "env": {
+  "TTYD_STORY": "21",
+  "TTYD_OPEN_SEED": "RFDEFAULT1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_GOD_POWER": "2",
+  "TTYD_EXIT_FRAMES": 40000,
+  "TTYD_MAP": "pik_00,n_bero",
+  "TTYD_PARTY": "1,2,3,4,5,6",
+  "TTYD_OPEN_TRACKS": "7:354",
+  "TTYD_AUTO_CHOICE": "stg7_pik_04_yn:3"
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control a 3000",
+  "where",
+  "walk_to 9 -200 900",
+  "walk_to 9 -30 600",
+  "walk_to -100 280 900",
+  "walk_to -200 300 600",
+  "walk_to -230 345 300",
+  "walk_to npc sjis:8369838A834C839383708370 300",
+  "press a",
+  "press_until_control cdown 6000",
+  "where flag 3874",
+  "end"
+ ],
+ "log_must": [
+  "General White is found and awake",
+  "chapter 7: story 354 -> 355",
+  "where flag [^\\n]*3874[^\\n]*= 1",
+  "\\[input\\] end"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ]
+}

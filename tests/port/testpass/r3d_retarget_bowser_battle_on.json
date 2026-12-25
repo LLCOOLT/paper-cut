@@ -315,8 +315,8 @@
   "^\\[input\\] end$",
   "^\\[ac\\] guard by unit kind \\d+: result \\d+,",
   "^\\[remake3d\\] rowcover (c_koopa_pc|c_koopa_r_pc): remake model",
-  "^\\[remake3d\\] c_koopa_pc KPA_S_1 -> KPA\\.bfres\\.zst N_WaitA1 \\(table\\)",
-  "^\\[remake3d\\] c_koopa_pc M_C_3@b -> KPA\\.bfres\\.zst \\S+ \\(table\\)"
+  "^\\[remake3d\\] c_koopa_pc KPA_S_1 -> #h50fe4619d1aca53d\\.bfres\\.zst N_WaitA1 \\(table\\)",
+  "^\\[remake3d\\] c_koopa_pc M_C_3@b -> #h50fe4619d1aca53d\\.bfres\\.zst \\S+ \\(table\\)"
  ],
  "log_must_not": [
   "OSPanic",

@@ -1,0 +1,130 @@
+{
+ "desc": "Controllers plugged in and pulled out while playing together online (a player's 0.7.0 game closed when a DualSense was plugged in mid-session): two games linked in a relay room in Petal Meadows (hei_02, story 11), the guest on the partner. The host plugs a DualSense into port 2, presses its Start, plugs another into port 3, pulls port 2 out and back in, and walks into an enemy; in the battle the guest plugs two in (one presses Start), pulls one and plugs it back; after the battle the host pulls every new one out. Checked: no crash on either game, each controller seen arriving and leaving, the guest still on the partner, the battle won and both back in the field.",
+ "groups": [
+  "online",
+  "padcrash"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "hei_02,w_bero",
+  "TTYD_STORY": "11",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_GOD": 1,
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_EXIT_FRAMES": 9000
+ },
+ "settings": {
+  "background_input": 1
+ },
+ "online": {
+  "link": "relay",
+  "players": [
+   {
+    "role": "host",
+    "backend": "offscreen",
+    "env": {
+     "TTYD_SYNC_PICK": 1
+    },
+    "input": [
+     "wait_peer here 6000",
+     "wait 120",
+     "device 2 attach ps",
+     "wait 30",
+     "device 2 press start",
+     "wait 6",
+     "device 2 release start",
+     "wait 60",
+     "device 3 attach ps",
+     "wait 30",
+     "device 2 detach",
+     "wait 20",
+     "device 2 attach ps",
+     "wait 60",
+     "shot host_pads_field",
+     "fight 3000",
+     "wait 60",
+     "device 2 detach",
+     "device 3 detach",
+     "wait 60",
+     "device 4 attach ps",
+     "wait 30",
+     "device 4 detach",
+     "wait_peer field 6000",
+     "wait 300",
+     "shot host_after",
+     "wait 300"
+    ],
+    "log_must": [
+     "fight enemy: beaten after \\d+ frames",
+     "\\[pads\\] controller removed: instance \\d+, \\d connected \\(online"
+    ],
+    "allow_failures": [
+     "stuck"
+    ],
+    "expect_shots": [
+     "host_pads_field",
+     "host_after"
+    ],
+    "log_must_not": [
+     "\\*\\*\\* crash",
+     "\\[pads\\] script: .*(can't|no virtual)"
+    ]
+   },
+   {
+    "role": "guest",
+    "backend": "offscreen",
+    "env": {
+     "TTYD_MAP": "hei_02,e_bero"
+    },
+    "input": [
+     "wait_peer here 6000",
+     "wait_seq 4 6000",
+     "wait 200",
+     "device 1 attach ps",
+     "wait 20",
+     "device 2 attach ps",
+     "wait 20",
+     "device 2 press start",
+     "wait 6",
+     "device 2 release start",
+     "wait 40",
+     "device 1 detach",
+     "wait 20",
+     "device 1 attach ps",
+     "shot guest_battle_pads",
+     "wait_seq 2 12000",
+     "wait 120",
+     "device 1 detach",
+     "device 2 detach",
+     "until still 900",
+     "shot guest_after",
+     "wait 600"
+    ],
+    "log_must": [
+     "\\[pads\\] controller removed: instance \\d+, \\d connected \\(online"
+    ],
+    "allow_failures": [
+     "stuck"
+    ],
+    "expect_shots": [
+     "guest_battle_pads",
+     "guest_after"
+    ],
+    "log_must_not": [
+     "\\*\\*\\* crash",
+     "\\[pads\\] script: .*(can't|no virtual)"
+    ]
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false
+  }
+ },
+ "timeout": 1500
+}

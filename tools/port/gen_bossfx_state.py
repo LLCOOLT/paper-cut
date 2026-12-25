@@ -37,6 +37,8 @@ def bosses_of(row, game, tab):
     if game == "pm64":
         names = [n.split(":")[0] for n in str(env.get("TTYD_PM64_FORCE", "")).split(";") if n]
         return [b for b in tab.get("pm64", {}) if b in names or b.split(" f")[0] in names]
+    if "TTYD_SPMB_LTYPE" in env:
+        return [b for b in tab.get(game, {}) if b == "Brobot L-type"]  # (Mr. L's rematch: a sweep of its own)
     want = re.search(r"\\\[s[sp]m?b\\\] (.+?): the fight is set", " ".join(row.get("log_must", [])))
     if want:
         name = want.group(1).replace("\\", "")

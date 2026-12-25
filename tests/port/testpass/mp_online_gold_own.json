@@ -1,0 +1,102 @@
+{
+ "desc": "Gold online, each player in their own game: the host wears Gold, the guest the same character in the original colours without it. On the host's screen the host's Mario is gold and the guest's is in his own colours, a copy of the textures made for him (0.7.1's review: he was drawn gold too)",
+ "groups": [
+  "online",
+  "colour_sync",
+  "cosmetics",
+  "gold_look"
+ ],
+ "backend": "headless",
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "tik_01",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_GOD": 1,
+  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_LABS": "all",
+  "TTYD_SET_lab_online_own": "1"
+ },
+ "online": {
+  "link": "relay",
+  "players": [
+   {
+    "role": "host",
+    "backend": "offscreen",
+    "settings": {
+     "gold_look": 1,
+     "playable_luigi": 0,
+     "cosmetic_partner": 6,
+     "achievements": 0
+    },
+    "env": {
+     "TTYD_SYNC_PICK": -1,
+     "TTYD_GOLD_GRANT": "1"
+    },
+    "input": [
+     "wait_peer here 6000",
+     "wait_peer field 4000",
+     "wait_peer look=2,1 9000",
+     "wait 100",
+     "stick -127 0 40",
+     "wait 400",
+     "shot two",
+     "wait 300"
+    ],
+    "log_must": [
+     "^\\[gold\\] test grant: ",
+     "^\\[cosmetics\\] others: player 2's a_a_mario_: \\d+ textures in their colours"
+    ],
+    "hue_check": {
+     "two": [
+      {
+       "what": "a red cap (the guest's Mario, in the game's own colours)",
+       "box": [
+        0.78,
+        0.4,
+        1.0,
+        0.66
+       ],
+       "hue": [
+        4,
+        22
+       ],
+       "min": 0.008
+      }
+     ]
+    }
+   },
+   {
+    "role": "guest",
+    "backend": "offscreen",
+    "settings": {
+     "gold_look": 0,
+     "playable_luigi": 0,
+     "cosmetic_partner": 9,
+     "achievements": 0
+    },
+    "input": [
+     "wait_peer here 6000",
+     "wait_peer field 4000",
+     "wait_peer look=1,1 9000",
+     "wait 100",
+     "stick 127 0 40",
+     "wait 400",
+     "shot two",
+     "wait 300"
+    ],
+    "log_must": [
+     "^\\[cosmetics\\] others: player 1's look heard: "
+    ]
+   }
+  ],
+  "check": {
+   "progress": false
+  }
+ },
+ "timeout": 900
+}

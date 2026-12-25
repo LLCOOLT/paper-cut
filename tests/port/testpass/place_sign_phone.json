@@ -1,0 +1,49 @@
+{
+ "desc": "Place sign (#118) on a phone held upright with the touch controls: the remake's small sign, clear of the HUD and the buttons",
+ "groups": [
+  "place_names",
+  "place_sign"
+ ],
+ "new": true,
+ "versions": [
+  "us"
+ ],
+ "settings": {},
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 3000,
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_TOUCH_DEVICE": "1170x2532@460,0,141,0,102"
+ },
+ "timeout": 300,
+ "input": [
+  "wait 40",
+  "shot sign_in",
+  "wait 100",
+  "shot sign",
+  "wait 200",
+  "shot gone",
+  "wait 700",
+  "shot bar_sign",
+  "end"
+ ],
+ "expect_shots": [
+  "sign",
+  "gone",
+  "bar_sign"
+ ],
+ "log_must": [
+  "^\\[place\\] sign layout: ",
+  "^\\[place\\] sign picture: read$",
+  "^\\[place\\] sign \\(map tik_01\\)$",
+  "^\\[place\\] sign closing: its time$",
+  "^\\[place\\] sign \\(map tik_01\\) with the status bar$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic"
+ ],
+ "start": "tik_01@dokan_2.s405",
+ "user_from": "remake2d_prepare",
+ "build": "touch"
+}

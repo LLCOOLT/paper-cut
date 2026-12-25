@@ -1,0 +1,85 @@
+{
+ "desc": "Playing together, the guest plays Mario and buys from the shelf of Rogueport's shop: the question comes on the guest's screen, its Yes buys, and the coins and the item are the same in both games",
+ "groups": [
+  "online_play"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "380",
+  "TTYD_PARTY": "1",
+  "TTYD_GSWF": "0",
+  "TTYD_RULE_TRACE": "1",
+  "TTYD_EXIT_FRAMES": 12000,
+  "TTYD_LABS": "none"
+ },
+ "settings": {
+  "shop_qty": 0,
+  "playable_luigi": 0
+ },
+ "timeout": 600,
+ "online": {
+  "link": "relay",
+  "pace": 120,
+  "players": [
+   {
+    "role": "host",
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_SYNC_SEAT_YES": 1,
+     "TTYD_STORY_KICK": "case:A_ie_02_f1_doa01",
+     "TTYD_STORY_KICK_AFTER": 1200,
+     "TTYD_STORY_KICK_ROUNDS": 1,
+     "TTYD_AUTO_CHOICE": "*:p"
+    },
+    "input": [
+     "wait_peer coop1 6000",
+     "wait 900",
+     "coins 500",
+     "wait 120",
+     "wait_peer world",
+     "wait 3000",
+     "where coop 900",
+     "wait_peer world",
+     "wait 900"
+    ],
+    "log_must": [
+     "co-op: the seats changed: 1:2 2:1",
+     "^\\[rule\\] shop_qty off: buying item \\d+ at \\d+ coins: one"
+    ]
+   },
+   {
+    "role": "guest",
+    "env": {
+     "TTYD_SYNC_SEAT_ASK_AT": "900:1",
+     "TTYD_AUTO_CHOICE": "*:0"
+    },
+    "input": [
+     "wait_peer here 6000",
+     "wait 1750",
+     "where",
+     "stick 100 0 20",
+     "stick 0 100 60",
+     "wait 30 # dwell (the host's Mario comes to a stand)",
+     "where",
+     "press a",
+     "wait 1500",
+     "where coop 2400",
+     "wait_peer world",
+     "wait 1200"
+    ],
+    "log_must": [
+     "co-op: seats now 1:2 2:1"
+    ]
+   }
+  ],
+  "check": {
+   "progress": false,
+   "same_world": true
+  }
+ }
+}

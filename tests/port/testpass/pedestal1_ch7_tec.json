@@ -1,0 +1,39 @@
+{
+ "desc": "Chapter 7's end (pedestal1): Bowser's turn over (story 375), Mario, in the plaza (gor_01) at that value, walks down to the harbor (gor_00): away from the fortress without TEC's room (a mode's or special place's way home, the fortress's teleporter): the way goes to aji_17 first, where TEC's farewell plays (376)",
+ "groups": [
+  "travel_story",
+  "pedestal1"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_GOD": 1,
+  "TTYD_EXIT_FRAMES": 14000,
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "378"
+ },
+ "input": [
+  "wait 1000",
+  "press_until_control a 3000",
+  "story 375",
+  "wait 30",
+  "walk_to s_bero 1800",
+  "press_until_control a 9000",
+  "wait 600",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "^\\[owedmail\\] gor_00: TEC's farewell was owed \\(story 375\\): to aji_17 w_bero first",
+  "^\\[input\\] where: map 'aji_1[78]'.*story 37[67]\\b"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "Assertion"
+ ],
+ "timeout": 600
+}

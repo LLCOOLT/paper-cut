@@ -1,0 +1,16 @@
+# from the story chain's 59a_trail_down (tools/port/rando_legs.py)
+#at -90 0 39
+walk_to -140 130 300
+stick 0 127 4
+wait 10
+press a
+wait 60
+press_until_control a 1200
+walk_to 170 25 300
+walk_to 180 25 60
+stick 127 0 4
+wait 10
+press a
+wait 60
+press_until_control a 1200
+walk_to e_bero_1 600

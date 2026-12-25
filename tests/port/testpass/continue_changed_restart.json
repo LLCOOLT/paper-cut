@@ -1,0 +1,58 @@
+{
+ "desc": "Restart now with a card another device played on, brought as the game starts again: quick resume's save, named to the start as Restart now does, isn't loaded by itself. The question over the title (a picture); the save as usual, and the file select loads the newer save, with its Star Pieces",
+ "groups": [
+  "saves",
+  "save_safety",
+  "resume"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "user_from": "continue_changed_make",
+ "user_gen": [
+  {
+   "script": "tools/port/save_card.py",
+   "args": [
+    "06_petalburg,id=aa01,pieces=33"
+   ],
+   "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+  }
+ ],
+ "env": {
+  "TTYD_LOAD_SAVE": "{out}/user/resume_G8ME01.gci",
+  "TTYD_LOAD_SAVE_SLOT": "0",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 9000
+ },
+ "input": [
+  "press_until_seq a 1 4800",
+  "wait 240",
+  "shot restart_question",
+  "ui_click continue_question_load",
+  "wait 60",
+  "press_until_seq start 6 1200",
+  "wait 420",
+  "press a",
+  "wait 90",
+  "press a",
+  "wait_seq 2 4000",
+  "press_until_control a 3000",
+  "wait 60",
+  "where",
+  "where have 125",
+  "end"
+ ],
+ "log_must": [
+  "^\\[resume\\] G8ME01's file 1 on the card is another save",
+  "^\\[warp\\] asked: quick resume's save, or file 1 as usual",
+  "^\\[warp\\] answered: the save as usual",
+  "where have 125 = 33 "
+ ],
+ "log_must_not": [
+  "^\\[warp\\] save resume_G8ME01"
+ ],
+ "exit": "any",
+ "timeout": 400,
+ "ui_shots": true
+}

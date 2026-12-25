@@ -27,7 +27,7 @@
   "TTYD_PM64_LOG": 1,
   "TTYD_REMAKE_MUSIC_DIR": "{remakedir}",
   "TTYD_REMAKE_ROOMS_DEV": 1,
-  "TTYD_PLACE_MUSIC_CODE": "PCPLACES1 remake STG0_GOR1==|STG1_HEI1=BGM_FLD_Village_S1_opus",
+  "TTYD_PLACE_MUSIC_CODE": "PCPLACES1 remake STG0_GOR1==|STG1_HEI1=#h8a14c3093dcdd2ca",
   "TTYD_LABS": "pm64_integration",
   "TTYD_EXIT_FRAMES": 24000
  },
@@ -64,6 +64,7 @@
   "fight 6000 any",
   "wait_seq 2 3000",
   "press_until_control b 900",
+  "goto -150 0 5",
   "walk_to e_bero 1800",
   "wait_map nok_00 1500",
   "press_until_control b 900",

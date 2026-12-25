@@ -1,0 +1,65 @@
+{
+ "desc": "Each their own game with one randomizer seed: the guest opens Hooktail's Castle's second lock (its flag and the chapter's story). The host's file has both, so the door it switches off below that story stays usable. 0.7.0 gave the host the opened lock and not the story: the door shut for good and the key gone",
+ "groups": [
+  "online",
+  "online_own_share"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_EXIT_FRAMES": 40000,
+  "TTYD_SET_lab_online_own": "1",
+  "TTYD_OPEN_SEED": "TRIAGE1",
+  "TTYD_MAP": "gon_05",
+  "TTYD_OPEN_TRACKS": "1:46",
+  "TTYD_ITEMS": "0xC",
+  "TTYD_STORY": 21
+ },
+ "online": {
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait_peer here 9000",
+     "until gswf 1489 6000",
+     "until gsw 1978=47 600",
+     "wait 700"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": -1
+    },
+    "log_must": [
+     "merge: joined the other game's progress",
+     "chapter 1: story 46 -> 47"
+    ],
+    "log_must_not": [
+     "DRIFT"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait_peer here 9000",
+     "wait 1200",
+     "flag 1489",
+     "story 47",
+     "wait 60",
+     "until gsw 1978=47 60",
+     "wait 1400"
+    ],
+    "env": {
+     "TTYD_SYNC_AT": 400
+    },
+    "log_must": [
+     "merge: joined the other game's progress"
+    ],
+    "log_must_not": [
+     "DRIFT"
+    ]
+   }
+  ]
+ },
+ "timeout": 300
+}

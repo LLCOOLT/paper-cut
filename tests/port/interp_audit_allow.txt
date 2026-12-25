@@ -100,6 +100,18 @@ global aurora::*             # Aurora's renderer: draw/bind/texture caches, fram
 global `anonymous namespace'::sNextTexObjId*   # Aurora GX (GXTexture.cpp, patch 0073): texture object ids for the content cache
 global `anonymous namespace'::sBeginFifoSize*  # Aurora GX (GXVert.cpp): the FIFO's size at GXBegin, set each draw
 global `anonymous namespace'::sModelMissing*   # remake_3d.cpp: remake model files found missing (a cache of lookups)
+global rfx3d::`anonymous namespace'::sFxModels*  # remake_3d.cpp fxModel: the remake effects' models by file#name, loaded once
+#   (a missing one kept as null). A spawn made in a draw (the status marks' "@status") can be the first to ask
+#   for one. Pure: the model depends only on the remake's files, so the spawn gets the same model whether it was
+#   read now or on a game frame, and nothing the game reads changes; only memory and when the read happens do.
+#   Filling it on game frames only would make an in-between frame's spawn find no model and keep the GameCube
+#   effect, which then stays bound, a visible difference (2026-12-18)
+global rfx3d::`anonymous namespace'::sFxFiles*   # remake_3d.cpp fxModel: the effect files' bytes (CMN.bfres...), read once
+#   for all of a file's models and kept for the run (an unreadable one kept empty; fxModelsForgetMissing drops those
+#   on the names' arrival, a game frame). The same spawn in a draw reads it as sFxModels above; its bytes depend only
+#   on the remake's files. The one other reader, battlePreload's fxModelFile (a game frame, at a battle's start), only
+#   skips asking the reader threads for a file already read: when the read happened, never what the game reads
+#   (2026-12-18; came with the battle effect preload)
 global `anonymous namespace'::sLeafName*       # remake_3d.cpp: the last drawn GameCube part, for the report after it
 global `anonymous namespace'::sLeafPos*        # the same, its place
 global `anonymous namespace'::sOldRelay*       # echoes.cpp: "the relay has no echoes", set from its network thread

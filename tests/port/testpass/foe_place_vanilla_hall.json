@@ -1,0 +1,61 @@
+{
+ "desc": "The game's own Swooper fights (jin's BTLNO_JIN_01_03, fought from jin_00) on the Creepy Steeple hall's stage (stg_04_3, with its ceiling and chandelier): its Swoopers still hang from the ceiling at the start, as the game sets them up (nothing changed where the stage has a ceiling). Shots: two fights' openings",
+ "groups": [
+  "foe_place",
+  "master_quest",
+  "battles"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "settings": {
+  "battle_speed": 2
+ },
+ "env": {
+  "TTYD_MAP": "jin_00",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_AUTO_BATTLE_TURNS": "200",
+  "TTYD_GOD": "1",
+  "TTYD_GOD_POWER": "10",
+  "TTYD_BATTLE_UNIT_LOG": "1",
+  "TTYD_FOE_PLACE_LOG": "1",
+  "TTYD_EXIT_FRAMES": 30000
+ },
+ "input": [
+  "wait 240",
+  "press_until_control b 1500",
+  "wait 30",
+  "battle 14",
+  "until battle start 2000",
+  "wait 200",
+  "shot hall1",
+  "until battle over 9000",
+  "wait 200",
+  "press_until_control b 1500",
+  "wait 30",
+  "battle 14",
+  "until battle start 2000",
+  "wait 200",
+  "shot hall2",
+  "until battle over 9000",
+  "wait 200",
+  "press_until_control b 1500",
+  "wait 30",
+  "end"
+ ],
+ "expect_shots": [
+  "hall1",
+  "hall2"
+ ],
+ "log_must": [
+  "^\\[foeplace\\] btl_un_basabasa on stg_04_3: hangs from the ceiling, as set up \\(y 130\\)"
+ ],
+ "log_must_not": [
+  "^\\[foeplace\\] .*no ceiling to hang from"
+ ],
+ "timeout": 900
+}

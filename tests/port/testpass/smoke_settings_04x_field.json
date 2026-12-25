@@ -66,7 +66,7 @@
   "quick_resume": 1,
   "menu_mouse": 1,
   "tts_rate": 120,
-  "soundtrack": 1,
+  "custom_music": 1,
   "battery_saver": 1
  },
  "env": {

@@ -1,0 +1,41 @@
+{
+ "desc": "Tattle Log, Paper Mario 64 page, the newcomers' own pages: Duplighost joins a story fight with its own moves (pm64_bosses/story_foes.c: the Palace of Shadow's Duplighosts (Bowser's Castle's); Paper Mario 64 enemies in the story, all) and, drawn in battle, is marked met on its own page after the 43 enemies (No. 49, pm64_newcomers_pc.c): before 12-20 it had no page at all, so fighting it recorded nothing",
+ "groups": [
+  "pm64",
+  "pm64tattle"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "settings": {
+  "pm64_story_enemies": 2
+ },
+ "env": {
+  "TTYD_MAP": "las_03",
+  "TTYD_STORY": 400,
+  "TTYD_PM64_ROM": "{pm64rom}",
+  "TTYD_PM64_LOG": 1,
+  "TTYD_EXIT_FRAMES": 1500
+ },
+ "input": [
+  "wait 60 # the room in",
+  "battle",
+  "wait 400",
+  "shot battle",
+  "end"
+ ],
+ "expect_shots": [
+  "battle"
+ ],
+ "log_must": [
+  "\\[pm64\\] story: las_03 Duplighost joins",
+  "\\[pm64\\] tattle log: Duplighost met \\(No\\. 49\\), \\d+ of 50 enemies"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\bassert",
+  "battle: no enemy NPC"
+ ],
+ "timeout": 200
+}

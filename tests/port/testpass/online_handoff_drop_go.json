@@ -8,7 +8,8 @@
  ],
  "backend": "headless",
  "env": {
-  "TTYD_MAP": "gor_01"
+  "TTYD_MAP": "gor_01",
+  "TTYD_SET_lab_handoff": "1"
  },
  "online": {
   "link": "relay",
@@ -17,6 +18,7 @@
     "role": "host",
     "input": [
      "wait 60",
+     "wait_peer here 60000",
      "coins 150",
      "wait 1400",
      "online handoff 2",
@@ -24,7 +26,7 @@
     ],
     "env": {
      "TTYD_SYNC_PICK": 1,
-     "TTYD_EXIT_FRAMES": 5000,
+     "TTYD_EXIT_FRAMES": 14000,
      "TTYD_SYNC_HANDOFF_TAKE": 5
     },
     "log_must": [
@@ -41,10 +43,11 @@
    {
     "role": "guest",
     "input": [
-     "wait 4900"
+     "wait_peer here 60000",
+     "wait 7900"
     ],
     "env": {
-     "TTYD_EXIT_FRAMES": 5000,
+     "TTYD_EXIT_FRAMES": 14000,
      "TTYD_SYNC_HANDOFF_CRASH": "go"
     },
     "checked": false,

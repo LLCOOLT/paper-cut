@@ -1,0 +1,70 @@
+{
+ "desc": "Peach's ponytail (GitHub issue #146) in Play as Peach: the Wardrobe's Hairstyle row (under Peach's Hair) turned to Ponytail and back by the pad, the stage showing her; in the field her stand and walk are her own after-shower animations with her smile and blush face, and her jump (Play as Peach's own animation) wears the ponytail's parts",
+ "groups": [
+  "cosmetics",
+  "play_as",
+  "peach_hair"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_STORY": "405",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_MAP": "gor_01",
+  "TTYD_PARTY": "1",
+  "TTYD_WARDROBE_ROW": "Hairstyle",
+  "TTYD_EXIT_FRAMES": 5000
+ },
+ "settings": {
+  "playable_luigi": 2,
+  "peach_ponytail": 0
+ },
+ "input": [
+  "until still 1200",
+  "wait 30",
+  "shot field_original",
+  "press start",
+  "wait 60",
+  "press_until_tab right wardrobe 600",
+  "wait 20",
+  "press a",
+  "wait 40",
+  "shot wardrobe_original",
+  "press right",
+  "wait 30",
+  "shot wardrobe_ponytail",
+  "press b",
+  "wait 30",
+  "press start",
+  "wait 60",
+  "shot field_ponytail",
+  "stick 60 0 40",
+  "shot walk_ponytail",
+  "wait 30",
+  "stick 127 0 15 a",
+  "shot jump_ponytail",
+  "wait 60",
+  "end"
+ ],
+ "expect_shots": [
+  "field_original",
+  "wardrobe_original",
+  "wardrobe_ponytail",
+  "field_ponytail",
+  "walk_ponytail",
+  "jump_ponytail"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[peach_hair\\] hairstyle Ponytail",
+  "^\\[peach_hair\\] ponytail on c_peach_pc P_S_2: her own after-shower animation, her smile and blush",
+  "^\\[peach_hair\\] ponytail on c_peach_pc M_J_1[ABC]: the ponytail's parts over this animation"
+ ],
+ "log_must_not": [
+  "OSPanic"
+ ],
+ "timeout": 400
+}

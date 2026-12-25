@@ -1,5 +1,5 @@
 {
- "desc": "Pit of 1000, continue after a save: a run started on floor 10 (TTYD_PIT1000_TEST=7,10); its rest's pick keeps the run in pit1000_run.bin (next floor 11). Floor 11 begins and the test leaves: the run stays kept, the file's pouch back. 300 free frames later the test continues it (TTYD_PIT1000_CONTINUE): the run file read back (seed 7, deepest 11), the run's pouch in again, floor 11 again (the same battle, from the seed), where the test leaves a second time and exits.",
+ "desc": "Pit of 1000, continue after a save: a run started on floor 10 (TTYD_PIT1000_TEST=7,10); its rest's pick keeps the run in pit1000_run.bin (next floor 11). Floor 11 begins and the test leaves: the run stays kept, the file's pouch back. 300 free frames later the test continues it (TTYD_PIT1000_CONTINUE): the run file read back (seed 7, deepest 11), the run's pouch in again, floor 11 again (the same battle, from the seed), where the test leaves a second time and exits. Blooey, one of Luigi's partners, at Ultra rank by the story, is with the run at that rank before and after.",
  "groups": [
   "moderun"
  ],
@@ -10,7 +10,8 @@
  "settings": {
   "skip_scenes": 1,
   "skip_any_scene": 1,
-  "battle_speed": 2
+  "battle_speed": 2,
+  "luigi_partners": 1
  },
  "env": {
   "TTYD_MAP": "gor_01",
@@ -26,7 +27,8 @@
   "TTYD_PIT1000_LEAVE_ON": "11",
   "TTYD_PIT1000_CONTINUE": "300",
   "TTYD_ROGUE_PICK": "30",
-  "TTYD_RESULTS_PICK": "leave"
+  "TTYD_RESULTS_PICK": "leave",
+  "TTYD_LUIGI_JOINED": 2
  },
  "log_must": [
   "\\[pit1000\\] run from gor_01: seed 7, floor 10",
@@ -35,6 +37,7 @@
   "\\[pit1000\\] test: leaving on floor 11",
   "\\[pit1000\\] run left, kept on floor 11",
   "\\[pit1000\\] the file's pouch back",
+  "\\[member\\] the Pit of 1000 goes on:.* Blooey r2 (\\d+)/\\1,.* as kept",
   "\\[pit1000\\] run continued from gor_01: seed 7, floor 11 \\(deepest 11, level \\d+\\)",
   "\\[pit1000\\] back at .* in gor_01",
   "\\[pit1000\\] test done"

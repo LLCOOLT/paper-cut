@@ -1,0 +1,63 @@
+{
+ "desc": "The remake linked and every part of its look off: a room and a battle as without it",
+ "groups": [
+  "remake_night"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_WINDOW_SIZE": "1280x720",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_EXIT_FRAMES": 40000,
+  "TTYD_MAP": "gor_01"
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "widescreen": 1,
+  "remake_look": 0,
+  "remake_rooms": 0,
+  "remake_menus": 0,
+  "remake_levels_060": 1
+ },
+ "input": [
+  "press_until_control b 1500",
+  "until still 600",
+  "wait 60",
+  "shot room_a",
+  "stick 90 0 30",
+  "wait 60",
+  "shot room_b",
+  "practice warp hei_01",
+  "wait_map hei_01 2400",
+  "press_until_control b 1500",
+  "wait 60",
+  "battle 0",
+  "until battle menu mario 3000",
+  "wait 60",
+  "shot battle",
+  "end"
+ ],
+ "expect_shots": [
+  "room_a",
+  "room_b",
+  "battle"
+ ],
+ "log_must": [
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 900
+}

@@ -1,0 +1,10 @@
+# from the story chain's 17_key_2 (tools/port/rando_legs.py)
+#at 384 0 37
+walk_to 250 -100 300
+walk_to 120 -100 300
+walk_to 91 -100 100
+stick 0 -127 20
+hold r 40
+stick 0 -127 120 r
+walk_to -200 0 300
+walk_to w_bero 1200

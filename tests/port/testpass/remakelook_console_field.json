@@ -54,6 +54,8 @@
   "wait 10",
   "press b",
   "wait 40",
+  "press b",
+  "wait 40",
   "dev click row:Audio",
   "wait 20",
   "dev click row:Audio",

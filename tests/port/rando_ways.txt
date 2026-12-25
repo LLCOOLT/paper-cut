@@ -1,0 +1,15 @@
+# The randomizer walk's small tests (port/src/common/rando_fullrun_pc.c, $TTYD_RWALK_WAYS; docs/TESTING.md): one line
+# for each kind of way it once couldn't take. <room> <door he comes in by> <room to get to> <what he has>
+# a side pipe, entered by its mouth
+tik_15 dokan_2 tik_01 story=23 item=0x4 hammer=2
+tik_18 dokan_2 tik_07 story=23 item=0x4 hammer=2
+# a glide across a gap (Plane Mode): a way taken from the story chain, its button presses with it
+tik_01 dokan_2 tik_02 story=23 item=0x4 hammer=2
+tik_04 dokan tik_05 story=23 item=0x4 hammer=2
+# a moving platform and a jump onto a pipe
+tik_01 dokan_2 tik_15 story=23 item=0x4 hammer=2
+# a pipe gone down from its top
+tik_15 dokan_1 tik_04 story=23 item=0x4 hammer=2
+gor_02 w_bero tik_01 story=23 item=0x4 hammer=2
+# hidden behind steps and up a stair
+tik_04 dokan tik_19 story=23 item=0x4 hammer=2

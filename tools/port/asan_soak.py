@@ -20,8 +20,13 @@ read for them. The findings, after each round:
   <git-ignored output folder>/asan_soak/<name>/rounds.txt     each round's run name, its scenarios' pass count,
                                                               its time
 
+No round starts after --hours; the one running then has --last-round minutes more, then it is ended. A line a minute
+says how far the round is. For Paper Cut's hours of play without the memory checker (memory, handles, threads and frame
+time over time) see sync_longsoak.py.
+
 Build first: `cmake --preset headless-asan-us && cmake --build --preset headless-asan-us` (or hbsan.sh).
-Exit 0: no sanitizer report and every round passed; 1: findings or failed scenarios; 2: can't start.
+Exit 0: PASS, no sanitizer report and every scenario of every round passed; 1: FAIL, findings or failed scenarios;
+2: NOT DONE: can't start, or a round that was ended or whose scenarios didn't all run (skipped ones too).
 """
 import argparse
 import datetime
@@ -33,6 +38,9 @@ import shutil
 import subprocess
 import sys
 import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import testpass  # noqa: E402
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SCENARIOS = os.path.join(REPO, "tests", "port", "testpass")
@@ -169,6 +177,7 @@ def main():
     ap.add_argument("--undrawn", action="store_true", help="every other round with TTYD_TEST_UNDRAWN=1 (a phone's)")
     ap.add_argument("--timeout-scale", type=float, default=3.0,
                     help="testpass's --timeout-scale (default 3: the checked build runs about 2-3x slower)")
+    ap.add_argument("--last-round", type=float, default=60, help="minutes a round may go on past --hours (default 60)")
     ap.add_argument("--dry-run", action="store_true", help="say what would run, and stop")
     a = ap.parse_args()
 
@@ -176,7 +185,7 @@ def main():
     names = [n for n in (a.scenarios or "").split(",") if n]
     picked = scenarios(groups, names)
     if not picked:
-        print("asan_soak: no headless scenario selected")
+        print("asan_soak: NOT DONE: no headless scenario selected")
         return 2
     versions = [v for v in a.versions.split(",") if v]
     missing = []
@@ -193,7 +202,7 @@ def main():
             print(f"  (not built yet: {m})")
         return 0
     if missing:
-        print("asan_soak: build it first (cmake --preset headless-asan-<version>, or hbsan.sh):\n  " + "\n  ".join(missing))
+        print("asan_soak: NOT DONE: build it first (cmake --preset headless-asan-<version>, or hbsan.sh):\n  " + "\n  ".join(missing))
         return 2
 
     env = dict(os.environ)
@@ -209,7 +218,8 @@ def main():
     out = os.path.join(REPO, "local-docs", "asan_soak", a.name)
     os.makedirs(out, exist_ok=True)
     findings = {}
-    failed_rounds = 0
+    failed_rounds, not_done = 0, []
+    expected = len(picked) * len(versions)
     deadline = time.time() + a.hours * 3600
     n = 0
     while time.time() < deadline and (not a.rounds or n < a.rounds):
@@ -223,18 +233,36 @@ def main():
             cmd += ["--env", "TTYD_TEST_UNDRAWN=1"]
         began = time.time()
         print(f"asan_soak: round {n} ({run}{', undrawn frames' if undrawn else ''})", flush=True)
-        subprocess.run(cmd, env=env, cwd=REPO)
-        run_dir = os.path.join(REPO, "local-docs", "testpass", run)
+        run_dir = os.path.join(testpass.OUT_ROOT, run)
+        p, ended, said = subprocess.Popen(cmd, env=env, cwd=REPO), False, time.time()
+        while p.poll() is None:
+            time.sleep(0.5)
+            if time.time() - said >= 60:
+                said = time.time()
+                ok, bad = passed(run_dir)
+                print(f"asan_soak: round {n}, {(said - began) / 60:.0f} min: {ok} passed, {bad} failed of {expected}; "
+                      f"{max(0, deadline - said) / 3600:.1f} h until the last round", flush=True)
+            if time.time() > deadline + a.last_round * 60:
+                ended = True
+                testpass.kill_pid(p.pid)  # (this round and the games it started)
+                p.wait()
         scan(run_dir, findings)
         ok, bad = passed(run_dir)
         failed_rounds += bad > 0
+        if ended or ok + bad < expected:
+            not_done.append(f"round {n}: {ok + bad} of {expected} scenarios have a result"
+                            + (", ended at the time limit" if ended else ""))
         with open(os.path.join(out, "rounds.txt"), "a", encoding="utf-8", newline="\n") as f:
             f.write(f"{run}: {ok} passed, {bad} failed, {int(time.time() - began) // 60} min"
                     f"{' (undrawn)' if undrawn else ''}; {len(findings)} sanitizer places so far\n")
         write(out, findings)
         print(f"asan_soak: round {n}: {ok} passed, {bad} failed; {len(findings)} sanitizer places so far", flush=True)
-    print(f"asan_soak: {n} round(s); findings in {out}")
-    return 0 if not findings and not failed_rounds else 1
+    verdict = "FAIL" if findings or failed_rounds else "NOT DONE" if not_done or not n else "PASS"
+    for line in not_done:
+        print("  " + line)
+    print(f"asan_soak: {verdict}: {n} round(s), {failed_rounds} with failed scenarios, {len(findings)} sanitizer places; "
+          f"findings in {out}")
+    return {"PASS": 0, "FAIL": 1, "NOT DONE": 2}[verdict]
 
 
 if __name__ == "__main__":

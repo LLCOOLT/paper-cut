@@ -1,0 +1,86 @@
+{
+ "desc": "Player 2 hosts a room on after its host's game ended, loses its own connection for 20 s and is back in the place by its ticket, held by its dead connection meanwhile. A Save Block's save still goes to its co-op copy",
+ "groups": [
+  "online"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "gor_01"
+ },
+ "online": {
+  "link": "relay",
+  "relay_args": [
+   "--hold",
+   "host:26"
+  ],
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 60",
+     "coins 150",
+     "wait 9000"
+    ],
+    "env": {
+     "TTYD_SET_lab_succession": "1",
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_EXIT_FRAMES": 60000,
+     "TTYD_SYNC_BACKGROUND_AT": "3000:0:crash"
+    },
+    "checked": false,
+    "exit": "any"
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait_peer here2 60000",
+     "wait_peer !here 60000",
+     "wait_peer here 60000",
+     "wait_peer !here 60000",
+     "wait_peer here 60000",
+     "wait 600",
+     "save",
+     "wait 300"
+    ],
+    "env": {
+     "TTYD_SET_lab_succession": "1",
+     "TTYD_EXIT_FRAMES": 90000,
+     "TTYD_SYNC_SUCCESSION_WAIT": 3,
+     "TTYD_SYNC_BACKGROUND_AT": "12000:20000:close"
+    },
+    "log_must": [
+     "this game takes the room",
+     "handoff: a save: kept as this player's co-op copy"
+    ],
+    "log_must_not": [
+     "co-op: a save refused",
+     "\\] f[0-9]+ end: ",
+     "the relay doesn't give this game the host's place"
+    ]
+   },
+   {
+    "role": "guest2",
+    "input": [
+     "wait_peer here2 60000",
+     "wait 30000"
+    ],
+    "env": {
+     "TTYD_SYNC_SUCCESSION_OFF": 1,
+     "TTYD_EXIT_FRAMES": 90000
+    },
+    "checked": false,
+    "exit": "any"
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false,
+   "linked": false,
+   "names": false
+  }
+ },
+ "timeout": 480
+}

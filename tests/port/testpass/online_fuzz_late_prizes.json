@@ -1,0 +1,56 @@
+{
+ "desc": "two words of the host's that come garbled or late (TTYD_NET_FUZZ_INJECT, as the host's): a shop's prize list opened for a guest in a room without a shop (it had left it) isn't opened, where its windows drew a shop that isn't there and the game crashed; and a seat's character past the party's table is nobody, never brought out. Both games play on",
+ "groups": [
+  "online",
+  "online_fuzz"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_MAP": "hei_03",
+  "TTYD_STORY": "21",
+  "TTYD_GOD": 1,
+  "TTYD_EXIT_FRAMES": 3600
+ },
+ "online": {
+  "pace": 60,
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 2600"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_SYNC_SEAT_YES": "1"
+    }
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait 2600"
+    ],
+    "env": {
+     "TTYD_NET_FUZZ_FROM": 1000,
+     "TTYD_NET_FUZZ_INJECT": "r:1:35:28@0=12@4=00000900@8=01000000;r:1:35:28@0=01@4=01000000@12=02000000@20=00ff0001"
+    },
+    "log_must": [
+     "fuzz: inject: taken \\(no crash\\)",
+     "co-op: the host's seats' characters 2:-1 3:0 4:-1"
+    ],
+    "log_must_not": [
+     "\\*\\*\\* crash",
+     "companion is the host's \\((2[0-9]|[0-9]{3})\\)"
+    ]
+   }
+  ],
+  "check": {
+   "linked": true,
+   "drift": false
+  }
+ },
+ "timeout": 300
+}

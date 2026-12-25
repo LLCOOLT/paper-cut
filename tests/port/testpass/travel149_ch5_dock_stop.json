@@ -1,0 +1,44 @@
+{
+ "groups": [
+  "travel",
+  "travel_story",
+  "gh149"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "settings": {
+  "fast_travel": 1
+ },
+ "timeout": 600,
+ "desc": "Chapter 5's end (GitHub #149 c): a file left at story 269 away from the harbor (a trip taken before the dock's mail, 0.7.0); a trip to tik_05 stops in gor_00 by the plaza's way, where the mail waits for Mario to walk onto the dock: the trip ends there saying so (said on screen), and another trip from there is refused with the same reason until he has (travel149_ch5_dock walks it)",
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 12000,
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "269",
+  "TTYD_AREA_RECORD": "{repo}/tests/port/testpass/travel/record_ch5.txt",
+  "TTYD_TRAVEL_TO": "tik_05",
+  "TTYD_TRAVEL_TO_AFTER": "400"
+ },
+ "input": [
+  "wait 1500",
+  "where",
+  "travel 0",
+  "wait 120",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "^\\[travel\\] story stop: gor_00 n_bero first \\(.*story 269\\)",
+  "^\\[travel\\] story stop: no scene yet in gor_00 \\(story 269\\), the trip to tik_05 ends here",
+  "^\\[travel\\] refused: Not yet: a story scene waits in this room\\. Walk on first\\.",
+  "^\\[input\\] where: map 'gor_00'.*story 269\\b"
+ ],
+ "log_must_not": [
+  "^\\[travel\\] trip: (tik_05|gor_01)",
+  "OSPanic",
+  "Assertion"
+ ]
+}

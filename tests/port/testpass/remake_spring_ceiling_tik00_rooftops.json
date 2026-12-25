@@ -1,0 +1,91 @@
+{
+ "desc": "Remake rules > Spring Jump ceilings on, the remake linked: the town under Rogueport (tik_00) from its four house roofs: each Spring Jump bonks a roof over the town.",
+ "groups": [
+  "remake_spring_ceiling"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_MAP": "tik_00",
+  "TTYD_STORY": "405",
+  "TTYD_JUMP_LOG": "1",
+  "TTYD_EXIT_FRAMES": 3680
+ },
+ "settings": {
+  "playable_luigi": 0,
+  "hold_spring": 1,
+  "remake_spring_ceiling": 1,
+  "remake_look": 0,
+  "remake_rooms": 0
+ },
+ "input": [
+  "press_until_control b 900",
+  "give 0x7",
+  "give 0x8",
+  "goto -150 253 -420",
+  "until still 300",
+  "where",
+  "stick 0 0 100 a",
+  "release",
+  "wait 30",
+  "where",
+  "wait 12",
+  "shot 01_bonk",
+  "wait 60",
+  "until still 600",
+  "goto 350 178 -170",
+  "until still 300",
+  "where",
+  "stick 0 0 100 a",
+  "release",
+  "wait 30",
+  "where",
+  "wait 12",
+  "shot 02_bonk",
+  "wait 60",
+  "until still 600",
+  "goto 150 254 -420",
+  "until still 300",
+  "where",
+  "stick 0 0 100 a",
+  "release",
+  "wait 30",
+  "where",
+  "wait 12",
+  "shot 03_bonk",
+  "wait 60",
+  "until still 600",
+  "goto -353 288 -157",
+  "until still 300",
+  "where",
+  "stick 0 0 100 a",
+  "release",
+  "wait 30",
+  "where",
+  "wait 60",
+  "until still 600",
+  "end"
+ ],
+ "expect_shots": [
+  "01_bonk",
+  "02_bonk",
+  "03_bonk"
+ ],
+ "log_must": [
+  "^\\[spring ceiling\\] tik_00: our own roof at y|^\\[spring ceiling\\] tik_00: roof at y"
+ ],
+ "log_must_not": [
+  "\\[spring ceiling\\] .*(out of reach|comes first|no roof)"
+ ],
+ "timeout": 420,
+ "log_count": [
+  {
+   "rx": "^\\[spring ceiling\\] tik_00: bonk at y \\d+ \\(roof \\d+\\)",
+   "min": 4
+  }
+ ]
+}

@@ -1,0 +1,49 @@
+{
+ "desc": "The same talk with TTYD_REMAKE_MSG_VOICES=0: her own voice to the end",
+ "groups": [
+  "remake_sfx",
+  "audio",
+  "rmsound"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_REMAKE_MUSIC_DIR": "{remakedir}",
+  "TTYD_REMAKE_SFX": "1",
+  "TTYD_REMAKE_SFX_LOG": "1",
+  "TTYD_AUDIO_WAV": "{out}/audio.wav",
+  "TTYD_GOD": "1",
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "25",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_STORY_KICK": "walk:-490:90",
+  "TTYD_STORY_KICK_AFTER": "14600",
+  "TTYD_REMAKE_MSG_VOICES": "0",
+  "TTYD_EXIT_FRAMES": 24000
+ },
+ "settings": {
+  "remake_sfx_on": 1,
+  "music_volume": 0,
+  "ambience_volume": 0
+ },
+ "input": [
+  "wait 18500",
+  "end"
+ ],
+ "timeout": 1500,
+ "log_must": [
+  "^\\[remake talk\\] gor_01_001 by someone: #h96b6baada400ed35",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "STUCK",
+  "\\[input\\] FAIL",
+  "^\\[remake sfx\\] no sound archive",
+  "#h60e8fb38edf186f3",
+  "the scripts' voices"
+ ]
+}

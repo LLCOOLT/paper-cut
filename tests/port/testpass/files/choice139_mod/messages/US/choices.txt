@@ -1,0 +1,11 @@
+The badge shop's two choices as a careless text mod writes them: plain lines,
+no <select> markup. Before 0.7.1 the choice opened as a text box and the game
+crashed once it was read (GitHub #139).
+
+[badgeshop_23]
+Buying or selling, it's up to you!
+<k>
+
+[badgeshop_24]
+Yes or no?
+<k>

@@ -1,0 +1,87 @@
+{
+ "desc": "0.7.1 row 15: Prince Mush below half HP attacks instead of looping Charge. As b2_prince_mush (the bout from the Glitz Pit hall, his stance open for the automatic battle) but Mario hits for 3 (TTYD_GOD_POWER), so the bout runs long: once his guard stance begins at half HP (\"his guard stance\") he must attack (\"Prince Mush attacks.\") after powering up (before the fix mush_hop clobbered LW(1) and every turn was another Charge: no attack ever came, the fight never ended). The five-kick fury, none of its kicks Superguarded (\"hit 5 of 5\"; TTYD_PRINCE_MUSH_FURY: never the single blow), is the proof of the powered-up attack, and no stance is broken by a hit that wasn't Superguarded.",
+ "groups": [
+  "rows071"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_MAP": "tou_04,e_bero",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_GSWF": "5387,7032,7033",
+  "TTYD_PRINCE_MUSH_OPEN": "1",
+  "TTYD_EXIT_FRAMES": 16000,
+  "TTYD_QUIT_TO_LAUNCHER": "0",
+  "TTYD_GOD": "1",
+  "TTYD_GOD_POWER": "3",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_PRINCE_MUSH_FURY": "1"
+ },
+ "settings": {
+  "background_input": 1,
+  "prince_mush": 1
+ },
+ "timeout": 900,
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "wait 60",
+  "where npcs",
+  "walk_to -545 182 900",
+  "wait 30",
+  "hold left 4",
+  "wait 40",
+  "dev pad 1 attach",
+  "dev wait 30",
+  "shot hall",
+  "dev pad 1 a 4",
+  "dev wait 30",
+  "dev until message typed 900",
+  "dev wait 24",
+  "shot card",
+  "press_until_choice a 1500",
+  "dev until message typed 900",
+  "dev wait 24",
+  "shot choice",
+  "dev pad 1 a 4",
+  "dev wait 30",
+  "dev until message typed 900",
+  "dev wait 24",
+  "dev pad 1 a 4",
+  "wait_map tou_pg 1500",
+  "wait 300",
+  "shot bout",
+  "wait 6000 # dwell",
+  "shot late",
+  "end"
+ ],
+ "expect_shots": [
+  "hall",
+  "card",
+  "choice",
+  "bout",
+  "late"
+ ],
+ "log_must": [
+  "^\\[prince mush\\] set in tou_04 at ",
+  "^\\[prince mush\\] the bout set$",
+  "^\\[prince mush\\] his guard stance: Superguard to break it$",
+  "(?s)his guard stance: Superguard to break it.*\\[battle log\\] Prince Mush attacks\\.",
+  "^\\[input\\] end$",
+  "(?s)his guard stance: Superguard to break it.*powered up 3.*\\[prince mush\\] hit 5 of 5"
+ ],
+ "log_must_not": [
+  "\\[input\\] FAIL",
+  "Assertion",
+  "OSPanic",
+  "font: no glyph for",
+  "missing 'pc_un_mush'",
+  "missing 'pc_hlp_mush'",
+  "\\[prince mush\\] not in the hall",
+  "his stance broken"
+ ]
+}

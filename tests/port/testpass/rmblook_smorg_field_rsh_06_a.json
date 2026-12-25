@@ -1,0 +1,56 @@
+{
+ "desc": "Remake look, rsh_06_a: the swarm in the room before the fight, the remake's figures; stills",
+ "groups": [
+  "rmblook_swarm"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_STORY": "331",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_WINDOW_SIZE": "1280x720",
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_REMAKE_MODEL_LOG": "1",
+  "TTYD_REMAKE_UNITLOOK_LOG": "1",
+  "TTYD_MAP": "rsh_06_a",
+  "TTYD_REMAKE_SMORG_LOG": "1"
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 0,
+  "widescreen": 1,
+  "remake_look": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1
+ },
+ "input": [
+  "wait 300 # dwell",
+  "shot room_a",
+  "wait 240 # dwell",
+  "shot room_b",
+  "wait 10",
+  "end"
+ ],
+ "expect_shots": [
+  "room_a",
+  "room_b"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[remake3d\\] swarm: \\d+ of the remake's figures, \\d+ poses, \\d+ draws"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "^\\[remake3d\\] swarm: the GameCube's sprites"
+ ],
+ "timeout": 600
+}

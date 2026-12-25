@@ -1,0 +1,70 @@
+{
+ "desc": "Launcher, Mods > Browse > Texture packs with Paper Mario and Super Paper Mario linked (a test listing: made-up packs, generated pictures, never the network): TTYD's texture packs (Textures and Skins) and each linked game's own listing's packs in one list, the card saying whose it is; Sticker Star's left out (not linked), a linked game's mod that isn't a texture pack left out; Get on Petal Meadows HD (a test click) opens its GameBanana page and is remembered with its game for the pickup",
+ "env": {
+  "TTYD_NO_LAUNCHER": null,
+  "TTYD_LAUNCHER_TAB": "Mods",
+  "TTYD_LAUNCHER_STILL": 1,
+  "TTYD_LAUNCHER_SHOT_EXIT": 1,
+  "TTYD_MODS_DOWNLOADS": "{out}/user/fake_downloads",
+  "TTYD_MODS_VIEW": "browse",
+  "TTYD_MODBROWSE_API": "{out}/user/modbrowse/listing.json",
+  "TTYD_MODS_BROWSE_LIST": "textures",
+  "TTYD_TEXBROWSE_LINKED": "pm64,spm",
+  "TTYD_UI_CLICK": "get1000201",
+  "TTYD_LAUNCHER_SHOT": "4:texbrowse_list"
+ },
+ "user_gen": [
+  {
+   "script": "tools/port/make_modbrowse_fixture.py",
+   "args": [
+    "texlisting"
+   ],
+   "dest": "modbrowse"
+  }
+ ],
+ "log_must": [
+  "^\\[modbrowse\\] listed 6 mods \\(the test's file\\)$",
+  "^\\[modbrowse\\] listed 2 mods for pm64 \\(the test's file\\)$",
+  "^\\[modbrowse\\] listed 2 mods for spm \\(the test's file\\)$",
+  "^\\[modbrowse\\] texture packs: showing 7 of 7 \\(game all, search \"\", sort Last updated\\): first Crisp Menus HD$",
+  "^\\[modbrowse\\] texture pack pm64: Petal Meadows HD by BloomTex \\(Textures\\)$",
+  "^\\[modbrowse\\] texture pack spm: Flipside HD Textures by PixlPaint \\(Skins\\)$",
+  "^\\[modbrowse\\] texture pack ttyd: Rogueport Sunset by TexturePal \\(Textures\\)$",
+  "^\\[ui\\] click get1000201",
+  "^\\[modbrowse\\] get Petal Meadows HD for pm64: https://gamebanana\\.com/mods/1000201$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "font: no glyph for",
+  "\\[modbrowse\\] .*https://images\\.gamebanana\\.com",
+  "Another Game's Mod",
+  "A question, not a mod",
+  "Sticker Shine Pack",
+  "for ss",
+  "texture pack .*Pixl Glow",
+  "texture pack .*Koops Jacket",
+  "texture pack .*Goombella Recolor"
+ ],
+ "exit": "any",
+ "timeout": 90,
+ "disc": false,
+ "groups": [
+  "menus",
+  "modbrowse",
+  "texbrowse"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "ui_shots": true,
+ "new": true,
+ "expect_shots": [
+  "texbrowse_list"
+ ],
+ "file_must": {
+  "user/mods_browse_opened.txt": [
+   "^\\d+\\tPetal Meadows HD\\tpm64$"
+  ]
+ }
+}

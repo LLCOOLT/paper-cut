@@ -12,7 +12,7 @@
  "env": {
   "TTYD_MAP": "gor_01",
   "TTYD_STORY": "150",
-  "TTYD_PAUSE_ROW": "Controls/Controllers/Bindings...",
+  "TTYD_PAUSE_ROW": "Controls/Controllers/Bindings",
   "TTYD_EXIT_FRAMES": 30000,
   "TTYD_PADBIND_TEST": "xbox:pause"
  },

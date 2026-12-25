@@ -1,0 +1,74 @@
+{
+ "desc": "Launcher, the Downloads pickup with Paper Mario and Super Paper Mario linked: a Dolphin pack in its R8PE01 folder offered as a Super Paper Mario texture pack, a zip of PAPER MARIO#... files that Get opened from the Texture packs list offered by its title as a Paper Mario one; Install (test clicks) puts each in its game's folder (textures/spm, textures/pm64), never the mods folder; Installed lists them with whose each is, and its switch (a test click) turns the Super Paper Mario one off in texture_packs_spm.txt",
+ "env": {
+  "TTYD_NO_LAUNCHER": null,
+  "TTYD_LAUNCHER_TAB": "Mods",
+  "TTYD_LAUNCHER_STILL": 1,
+  "TTYD_LAUNCHER_SHOT_EXIT": 1,
+  "TTYD_MODS_DOWNLOADS": "{out}/user/fake_downloads",
+  "TTYD_MODBROWSE_API": "{out}/user/no_listing.json",
+  "TTYD_TEXBROWSE_LINKED": "pm64,spm",
+  "TTYD_PICKUP_EVERY_MS": 300,
+  "TTYD_UI_CLICK": "Install Flipside HD Pack?|Install Toad Town Retexture?|texg_on_spm/Flipside HD Pack",
+  "TTYD_LAUNCHER_SHOT": "14:texbrowse_pickup"
+ },
+ "user_gen": [
+  {
+   "script": "tools/port/make_modbrowse_fixture.py",
+   "args": [
+    "texdownloads"
+   ],
+   "dest": "fake_downloads"
+  },
+  {
+   "script": "tools/port/make_modbrowse_fixture.py",
+   "args": [
+    "texopened"
+   ],
+   "dest": "mods_browse_opened.txt"
+  }
+ ],
+ "log_must": [
+  "^\\[pickup\\] offered Flipside HD Pack: Flipside HD Pack \\(a Super Paper Mario texture pack\\) \\[\\d+\\]$",
+  "^\\[pickup\\] offered Toad_Town_Retexture_v2\\.zip: Toad Town Retexture \\(a Paper Mario texture pack\\), opened with Get \\[\\d+\\]$",
+  "^\\[pickup\\] install Flipside HD Pack$",
+  "^\\[mods\\] texture pack for spm: textures/spm/Flipside HD Pack$",
+  "^\\[mods\\] texture pack for pm64: textures/pm64/Toad_Town_Retexture_v2\\.zip$",
+  "^\\[texgames\\] installed 2: pm64/Toad_Town_Retexture_v2\\.zip on; spm/Flipside HD Pack on;$",
+  "^\\[texgames\\] spm/Flipside HD Pack off$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "font: no glyph for",
+  "\\[modbrowse\\] .*https://images\\.gamebanana\\.com",
+  "Another Game's Mod",
+  "A question, not a mod",
+  "\\[mods\\] install failed",
+  "^\\[pickup\\] Flipside HD Pack: not offered"
+ ],
+ "exit": "any",
+ "timeout": 120,
+ "disc": false,
+ "groups": [
+  "menus",
+  "modbrowse",
+  "texbrowse"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "ui_shots": true,
+ "new": true,
+ "expect_shots": [
+  "texbrowse_pickup"
+ ],
+ "file_must": {
+  "user/textures/spm/Flipside HD Pack/R8PE01/tex1_8x8_00000000cafef00d_14.png": [],
+  "user/textures/pm64/Toad_Town_Retexture_v2.zip": [],
+  "user/fake_downloads/Toad_Town_Retexture_v2.zip": [],
+  "user/texture_packs_spm.txt": [
+   "^Flipside HD Pack$"
+  ]
+ }
+}

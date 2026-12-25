@@ -1,0 +1,5 @@
+# from the story chain's 89c_star_room_lift (tools/port/rando_legs.py)
+#at -159 -200 4
+walk_to 60 0 300
+walk_to 235 100 300
+walk_to s_bero_2 600

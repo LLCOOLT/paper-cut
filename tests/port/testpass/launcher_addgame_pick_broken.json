@@ -1,0 +1,47 @@
+{
+ "desc": "Add a game's picked file that has an RVZ header but can't be opened (damaged or half copied) is said as such on the Play tab, not as 'not one of the games', and nothing is added",
+ "groups": [
+  "menus",
+  "launcher",
+  "footlights"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "settings": {
+  "window_w": 1600,
+  "window_h": 900
+ },
+ "env": {
+  "TTYD_NO_LAUNCHER": null,
+  "TTYD_LAUNCHER_STILL": 1,
+  "TTYD_LAUNCHER_SHOT_EXIT": 1,
+  "TTYD_EXIT_FRAMES": 120,
+  "TTYD_LAUNCHER_PICK": "1:{out}/user/fixtures/broken.rvz",
+  "TTYD_LAUNCHER_SHOT": "4:addgame_pick_broken"
+ },
+ "user_gen": [
+  {
+   "script": "tools/port/gen_game_fixtures.py",
+   "args": [
+    "rvz_broken"
+   ],
+   "dest": "fixtures/broken.rvz"
+  }
+ ],
+ "expect_shots": [
+  "addgame_pick_broken"
+ ],
+ "log_must": [
+  "^\\[add a game\\] .*broken\\.rvz: a disc image's header \\(RVZ.\\), but it can't be opened$",
+  "^\\[add a game\\] .*broken\\.rvz: a disc image that can't be opened$",
+  "^\\[add a game\\] said: That disc image can't be opened\\."
+ ],
+ "log_must_not": [
+  "^\\[launcher\\] picked and added"
+ ],
+ "exit": "any",
+ "timeout": 60,
+ "disc": false
+}

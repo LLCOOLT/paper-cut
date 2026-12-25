@@ -1,0 +1,57 @@
+{
+ "desc": "An open-world randomizer file with chapter 6 alone done (its own story 346), in Petal Meadows (chapter 1's story): Riverside Station is a Special place there too, Bowser's second stage (chapter 4) isn't. The visit has its story as after chapter 6 (345), and home puts the file back. Before, both went by the room's story: none was seen.",
+ "groups": [
+  "special",
+  "after_chapter"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "headless",
+ "env": {
+  "TTYD_OPEN_SEED": "OWWAYS1",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_STORY": "21",
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_MAP": "hei_00",
+  "TTYD_OPEN_TRACKS": "6:346"
+ },
+ "settings": {
+  "background_input": 1,
+  "fast_travel": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "wait 60",
+  "special 3",
+  "wait 5",
+  "special 5",
+  "wait 60",
+  "until control 3000",
+  "wait 60",
+  "where",
+  "special -1",
+  "wait 60",
+  "until control 3000",
+  "wait 30",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "^\\[special\\] refused: Bowser's stage 2: Not seen in the story yet\\.$",
+  "^\\[special\\] asked: Riverside Station$",
+  "^\\[special\\] arrive Riverside Station stage 345$",
+  "^\\[special\\] home: save words as before the visit",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 420
+}

@@ -1,0 +1,89 @@
+{
+ "desc": "Archipelago's seed file chosen in the game (port/settings/features/ap_seed_file.cpp), by the controller: on the Start menu's Archipelago page, A on Choose a seed... answers the picker ($TTYD_AP_SEED_PICK) first with a text file named .apttyd (refused: not a seed, its copy deleted, nothing chosen), then with a real seed file (copied into the user folder's archipelago/seeds, checked, named in archipelago.json; its seed, player and slot, places and options shown, Slot filled from it)",
+ "groups": [
+  "archipelago",
+  "input_parity",
+  "review"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "user_gen": [
+  {
+   "script": "tests/port/ap_test_seed.py",
+   "args": [
+    "--opt=full_run_bar=1",
+    "--opt=permanent_peekaboo=1"
+   ],
+   "dest": "Downloads/my-room.apttyd"
+  },
+  {
+   "script": "tests/port/ap_test_seed.py",
+   "args": [
+    "--junk"
+   ],
+   "dest": "Downloads/broken.apttyd"
+  }
+ ],
+ "env": {
+  "TTYD_MAP": "gon_02,e_bero",
+  "TTYD_STORY": "45",
+  "TTYD_PARTY": "1",
+  "TTYD_NO_MODS": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_LABS": "archipelago",
+  "TTYD_EXIT_FRAMES": 40000,
+  "TTYD_PAUSE_ROW": "Adventure/Randomizer/Choose a seed",
+  "TTYD_AP_SEED_PICK": "{out}/user/Downloads/broken.apttyd;{out}/user/Downloads/my-room.apttyd"
+ },
+ "input": [
+  "wait 120",
+  "press_until_control a 3000",
+  "until still 900",
+  "wait 20",
+  "press start",
+  "wait 60",
+  "press_until_tab left settings 600",
+  "wait 30",
+  "press a",
+  "wait 60",
+  "shot page_before",
+  "press a",
+  "wait 180",
+  "shot refused",
+  "press a",
+  "wait 180",
+  "shot loaded",
+  "press_until_control b 600",
+  "wait 30",
+  "end"
+ ],
+ "log_must": [
+  "\\[pause\\] row 'Adventure/Randomizer/Choose a seed': the cursor on it",
+  "\\[apseed\\] picker \\(TTYD_AP_SEED_PICK\\): \\S+broken\\.apttyd",
+  "\\[apseed\\] not a seed: ",
+  "\\[apseed\\] refused: \\S+broken\\.apttyd",
+  "\\[apseed\\] picker \\(TTYD_AP_SEED_PICK\\): \\S+my-room\\.apttyd",
+  "\\[apseed\\] copied: \\S+my-room\\.apttyd",
+  "\\[apseed\\] loaded: seed test, Mario \\(slot 1\\), 2 places, \\d+ options, for the next start: archipelago/seeds/test_P1_Mario\\.apttyd",
+  "\\[input\\] end"
+ ],
+ "log_must_not": [
+  "\\[flows\\] FAIL",
+  "\\[input\\] FAIL"
+ ],
+ "file_must": {
+  "user/archipelago.json": [
+   "\"seed\": ?\"archipelago/seeds/test_P1_Mario\\.apttyd\""
+  ],
+  "user/archipelago/seeds/test_P1_Mario.apttyd": []
+ },
+ "expect_shots": [
+  "page_before",
+  "refused",
+  "loaded"
+ ],
+ "timeout": 600
+}

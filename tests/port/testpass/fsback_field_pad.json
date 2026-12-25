@@ -1,0 +1,80 @@
+{
+ "desc": "Back to file select (the Start menu's Quit tab, a controller): in the field and played on, L wraps to the X, A: the question with the cursor on Stay and 'Progress since your last save will be lost.'; up three rows to Back to file select, A: the game goes to its title its own way (the console's reset), the title goes on to the files by itself, and a file loaded from there (A, then Yes to the game's own question) plays (the room, Mario free) (this card's File 1 is a file saved at story 0 with no name: the game's own file select draws it as New; fsback_real_save_pad/keys show a played file under its name)",
+ "groups": [
+  "menus",
+  "quit",
+  "file_select_back"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "user_files": [
+  "tests/port/upgrade/0.4.1/card1.gci>USA/Card A/01-G8ME-mariost_save_file.gci"
+ ],
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 9000
+ },
+ "input": [
+  "wait 300",
+  "press start",
+  "wait 60",
+  "press l",
+  "wait 30",
+  "dev expect tab=8",
+  "press a",
+  "wait_tab 8",
+  "wait 20",
+  "shot fsb_question",
+  "press up",
+  "wait 12",
+  "press up",
+  "wait 12",
+  "press up",
+  "wait 20",
+  "shot fsb_on_files",
+  "press a",
+  "wait 4",
+  "shot fsb_going",
+  "wait_seq 6 1800",
+  "wait 200",
+  "shot fsb_files",
+  "press a",
+  "wait 90",
+  "press a",
+  "wait_seq 2 3000",
+  "until map ready 1800",
+  "wait 120",
+  "shot fsb_loaded",
+  "where",
+  "end"
+ ],
+ "expect_shots": [
+  "fsb_question",
+  "fsb_on_files",
+  "fsb_going",
+  "fsb_files",
+  "fsb_loaded"
+ ],
+ "log_must": [
+  "\\[quit\\] the Start menu's question \\(progress since the last save\\)",
+  "\\[quit\\] confirmed \\(the Start menu\\): back to file select",
+  "\\[file-select\\] asked \\(progress since the last save\\)",
+  "\\[reset\\] type 1 from sequence 2: back to the title",
+  "\\[file-select\\] at the title",
+  "\\[file-select\\] the title goes on to the files",
+  "\\[file-select\\] at the file select",
+  "^\\[file-select\\] File 1: New, '', level 1, story 0$",
+  "\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\[file-select\\] .*never came",
+  "\\[quit\\] asked for",
+  "\\[launcher-back\\] asked",
+  "\\[flows\\] FAIL"
+ ],
+ "ui_shots": true,
+ "timeout": 400
+}

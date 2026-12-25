@@ -1,0 +1,58 @@
+{
+ "desc": "f1317aa48's changed roof (A): dou_01 at -80 780 0, the remake linked, Spring Jump ceilings on: Mario bonks the roof, lands with control, the camera comes back, and he leaves by w_bero",
+ "groups": [
+  "remake_spring_ceiling",
+  "spring_roofs_071"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_MAP": "dou_01",
+  "TTYD_STORY": "405",
+  "TTYD_JUMP_LOG": "1",
+  "TTYD_EXIT_FRAMES": 4000
+ },
+ "settings": {
+  "playable_luigi": 0,
+  "hold_spring": 1,
+  "remake_spring_ceiling": 1,
+  "remake_look": 0,
+  "remake_rooms": 0
+ },
+ "input": [
+  "press_until_control b 900",
+  "give 0x7",
+  "give 0x8",
+  "goto -80 788 0",
+  "wait 120",
+  "where",
+  "stick 0 0 100 a # held: the Spring Jump, charged to the full",
+  "release",
+  "wait 30",
+  "where",
+  "wait 300",
+  "until control 900",
+  "where",
+  "walk_to w_bero 900",
+  "wait 240",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "\\[jump\\] a Spring Jump from holding A",
+  "\\[spring ceiling\\] dou_01: bonk at y ",
+  "\\[input\\] where: map '(?!dou_01')"
+ ],
+ "log_must_not": [
+  "walk_to \\S+: not reached",
+  "\\[spring ceiling\\] dou_01: the GameCube's own ceiling",
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 300
+}

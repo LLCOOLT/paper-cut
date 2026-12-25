@@ -185,24 +185,35 @@ def exits(room):
 CORNERS = ((-3000, -3000), (3000, -3000), (3000, 3000), (-3000, 3000))
 
 
+# a settle before a shot (the room's first, after a walk, inside a house): the field on screen first (wait_live: 10
+# frames live, the fades done), then the rest of the old fixed wait. The first room's fade is held closed by the cover
+# too (rsh_04_c's spawn: black, mid-fade or lit in 4 runs of one build). A walk that left the room (gon_00's fourth
+# corner runs through its east door to gon_01 and back) lands in the next room's fade in, and a remake room's fade is
+# held closed while its loads finish (the cover, a wall-clock wait): a fixed wait shot that fade at a different step
+# each run (gon_00 corner4: mean 17.3 / 19.9 on one build, 21.6 / 24.7 on another, the same camera). Live already, it
+# takes the same frames as before
+def settle(frames):
+    return ["wait_live 1800", f"wait {frames - 10}"]
+
+
 def flick(name):
     return [f"shot {name}", "wait 1", f"shot {name}_f1", "wait 1", f"shot {name}_f2"]
 
 
 def input_room(room):
-    ln = ["wait 60"] + flick("spawn")
+    ln = settle(60) + flick("spawn")
     for k, (x, z) in enumerate(CORNERS):
-        ln += [f"walk_to {x} {z} 240 run", "wait 20", f"shot corner{k + 1}"]
+        ln += [f"walk_to {x} {z} 240 run"] + settle(20) + [f"shot corner{k + 1}"]
     for k, e in enumerate(exits(room)[:8]):
-        ln += ["wait 10", f"walk_to {e} 60", "wait 15", f"shot exit{k + 1}"]
+        ln += ["wait 10", f"walk_to {e} 60"] + settle(15) + [f"shot exit{k + 1}"]
     return ln + ["end"]
 
 
 def input_door(hit):
-    return (["wait 60", f"goto {hit}", "wait 20", "shot door_out", "stick 0 60 4", "wait 2", "press a", "wait 150",
-             "press_until_control b 300", "wait 20"] + flick("inside") +
-            [f"walk_to {CORNERS[0][0]} {CORNERS[0][1]} 120 run", "wait 20", "shot inside_c1",
-             f"walk_to {CORNERS[2][0]} {CORNERS[2][1]} 160 run", "wait 20", "shot inside_c2", "end"])
+    return (settle(60) + [f"goto {hit}", "wait 20", "shot door_out", "stick 0 60 4", "wait 2", "press a", "wait 150",
+             "press_until_control b 300"] + settle(20) + flick("inside") +
+            [f"walk_to {CORNERS[0][0]} {CORNERS[0][1]} 120 run"] + settle(20) + ["shot inside_c1",
+             f"walk_to {CORNERS[2][0]} {CORNERS[2][1]} 160 run"] + settle(20) + ["shot inside_c2", "end"])
 
 
 def cams_room(room):
@@ -218,9 +229,9 @@ CAMS_DOOR = ["door_out", "inside", "inside_f1", "inside_f2", "inside_c1", "insid
 # door and inside. Corners, the other exits and the inside walks come in the full pass.
 def input_room_quick(room):
     ex = exits(room)[:1]
-    walk = ["wait 10", f"walk_to {ex[0]} 60", "wait 15", "shot exit1"] if ex else \
-        [f"walk_to {CORNERS[0][0]} {CORNERS[0][1]} 240 run", "wait 20", "shot corner1"]
-    return ["wait 60"] + flick("spawn") + walk + ["end"]
+    walk = ["wait 10", f"walk_to {ex[0]} 60"] + settle(15) + ["shot exit1"] if ex else \
+        [f"walk_to {CORNERS[0][0]} {CORNERS[0][1]} 240 run"] + settle(20) + ["shot corner1"]
+    return settle(60) + flick("spawn") + walk + ["end"]
 
 
 def cams_room_quick(room):
@@ -228,8 +239,8 @@ def cams_room_quick(room):
 
 
 def input_door_quick(hit):
-    return (["wait 60", f"goto {hit}", "wait 20", "shot door_out", "stick 0 60 4", "wait 2", "press a", "wait 150",
-             "press_until_control b 300", "wait 20"] + flick("inside") + ["end"])
+    return (settle(60) + [f"goto {hit}", "wait 20", "shot door_out", "stick 0 60 4", "wait 2", "press a", "wait 150",
+             "press_until_control b 300"] + settle(20) + flick("inside") + ["end"])
 
 
 CAMS_DOOR_QUICK = ["door_out", "inside", "inside_f1", "inside_f2"]

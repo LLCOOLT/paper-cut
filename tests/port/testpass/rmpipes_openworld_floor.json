@@ -1,0 +1,67 @@
+{
+ "desc": "GitHub #104, an open-world file whose chapter 3 is over while Rogueport's story is still early: Glitzville's pipe leads to tik_16's west floor, the pipe still stands there after a walk to tik_17 and back, and takes Mario back; the big block stays (the logic asks for the Super Hammer)",
+ "groups": [
+  "world",
+  "maps_remake",
+  "pipe_room",
+  "gh104",
+  "open_world"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 26000,
+  "TTYD_MAP": "tou_01",
+  "TTYD_STORY": "70",
+  "TTYD_OPEN_SEED": "PIPES104",
+  "TTYD_OPEN_TRACKS": "3:174",
+  "TTYD_NO_MODS": "1"
+ },
+ "settings": {
+  "skip_any_scene": 1,
+  "remake_pipe_room": 1
+ },
+ "input": [
+  "wait 120",
+  "press_until_control b 1500",
+  "goto 500 55 480",
+  "wait 60",
+  "where",
+  "hold down 60",
+  "until map=tik_16 900",
+  "until control 1800",
+  "where",
+  "practice warp tik_17",
+  "wait_map tik_17 1200",
+  "wait 120",
+  "practice warp tik_16",
+  "wait_map tik_16 1200",
+  "wait 120",
+  "goto -120 0 0",
+  "wait 30",
+  "hold right 90",
+  "wait 30",
+  "where",
+  "goto -200 45 -30",
+  "wait 60",
+  "where",
+  "hold down 60",
+  "until map=tou_01 900",
+  "until control 1800",
+  "where",
+  "end"
+ ],
+ "timeout": 400,
+ "log_must": [
+  "(?s)where: map 'tik_16'.*map 'tik_16', Mario at -\\d+ 0 .*map 'tik_16', Mario at -200 30 -30,.*where: map 'tou_01'"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ]
+}

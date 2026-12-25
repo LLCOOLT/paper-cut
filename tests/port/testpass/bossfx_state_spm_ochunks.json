@@ -19,6 +19,7 @@
   "TTYD_SPM_SOURCE": "{spmdisc}",
   "TTYD_SPMB_TEST": "0",
   "TTYD_SPMB_SWEEP": "1",
+  "TTYD_BOSS_CONTACT": "1",
   "TTYD_BOSSFX_CHECK": "1",
   "TTYD_BOSSFX_EXPECT": "{repo}/tests/port/bossfx_expect.txt"
  },
@@ -46,12 +47,14 @@
   "^\\[spmb\\] O.Chunks: the fight is set",
   "^\\[spmb\\] sweep: O.Chunks plays move",
   "^\\[spmb\\] sheet: O.Chunks move 1 c_hit",
+  "^\\[contact\\] .*: its shadow .*: OK$",
   "^\\[bossfx\\] expected table: [1-9]"
  ],
  "log_must_not": [
   "OSPanic",
   "STUCK",
   "\\*\\*\\* crash",
+  "^\\[contact\\] .*: (THROUGH|SHORT|OVERSIZED|SMALL)$",
   "^\\[bossfx\\] .*FAIL"
  ],
  "timeout": 2700,

@@ -9162,8 +9162,8 @@ Ho ho! Your friends have grown so strong... I sense a power sleeping beyond Ultr
 Hold Partner quick-swap ({SWAP}, or the on-screen swap button) for a ring of your partners; point at one with a stick, the movement keys, the mouse or your finger, and let go. A quick tap still swaps to the next one (with Partner quick-swap on).
 레상 주료도 니료-세파 ({SWAP}, 초 뉴 점-티설세 세파 파초상) 테 초 작오 가 게확 지차종오; 다에 투 무 무모 초 추상, 뉴 어미한정 오메, 뉴 비파 초 게확 고점시, 인 다 두. 열 니료 추 친소 키어 테 뉴 노초 무 (무모 주료도 니료-세파 점).
 
-Hold R and spin the stick to roll up, then roll under.
-레상 사 인 네자 뉴 추상 테 도도 하, 가투 도도 상쇠.
+Hold {R} and spin the stick to roll up, then roll under.
+{R} 레상 사 인 네자 뉴 추상 테 도도 하, 가투 도도 상쇠.
 
 Hold R in the field (or the Item wheel key in Bindings) for a ring of your items: point at one and let go, or click or tap it.
 레상 사 제 뉴 리게 (초 뉴 고사 데차 히 제 투타부비) 테 초 작오 가 게확 마누: 다에 투 무 인 다 두, 초 정헤 초 추 점.
@@ -9171,8 +9171,8 @@ Hold R in the field (or the Item wheel key in Bindings) for a ring of your items
 Hold R in the field to pick an item from a wheel.
 레상 사 제 뉴 리게 테 뉴티 가 데오 타추 초 데차.
 
-Hold R to turn side-on and slip between the slats.
-레상 사 테 체키 조보-점 인 토우 나미케 뉴 취부.
+Hold {R} to turn side-on and slip between the slats.
+{R} 레상 사 테 체키 조보-점 인 토우 나미케 뉴 취부.
 
 Hold all seven Crystal Stars on an open-world file.
 레상 전 이모 게쇠차 세어 점 가 확확-하푸 푸우.
@@ -10302,8 +10302,8 @@ Jump down the Steeple's stairs
 Jump on it: a timed press lands the second hit.
 두면 점 점: 초 쿠케 료도 리비 뉴 티피초 구.
 
-Jump on the springboard, or hold A and spin the stick for a Spring Jump.
-두면 점 뉴 인어보소우, 초 테인 열 인 네자 뉴 추상 테 초 포쇠오 두면.
+Jump on the springboard, or hold {A} and spin the stick for a Spring Jump.
+{A} 두면 점 뉴 인어보소우, 초 테인 열 인 네자 뉴 추상 테 초 포쇠오 두면.
 
 Jump over the trapdoor, or it drops you back to the last mark.
 두면 모투 뉴 취추고피, 초 점 상한 호 취소 테 뉴 부헤 보게.
@@ -14184,8 +14184,8 @@ Online play
 Online play is in the Start menu's Online tab (open the Start menu, then the Online tab), or the launcher's Online tab before the game: one hosts a room, the other joins it with its code.
 리로국 화열 헤 제 뉴 쿠피 추이'이 리로국 타 (확확 뉴 쿠피 추이, 가투 뉴 리로국 타), 초 뉴 시소확타'이 리로국 타 화아네 뉴 료게: 무 메면 초 투베, 뉴 취디 뉴어 점 무모 포 자주.
 
-Online play's direct connection uses libjuice (Mozilla Public License 2.0, unchanged; its source: github.com/paullouisageneau/libjuice).
-리로국 화열'이 주네모 모게보점드 게타 조헤우히 (전히주 열모장 지시쇠 2.0, 로토비드; 포 보추체: 택정저.확/데도누세로장카/조헤우히).
+Online play's direct connection uses libjuice (Mozilla Public License 2.0, one file changed; its source: github.com/paullouisageneau/libjuice, the changed file: github.com/LLCOOLT/paper-cut).
+리로국 화열'이 주네모 모게보점드 게타 조헤우히 (전히주 열모장 지시쇠 2.0, 무 푸우 히료택; 포 보추체: 택정저.확/데도누세로장카/조헤우히, 뉴 히료택 푸우: 택정저.확/작차사/쿠파-사).
 
 Online rebuilt: a bad connection no longer drops you.
 리로국 도선레: 초 토 모게보점드 루 종리푸 상한 호.
@@ -18348,7 +18348,7 @@ Seen only
 Select / Back (or skip)
 조시시 / 한지 (초 러카)
 
-Sell from your bag or from storage?
+Sell from your bag\nor from storage?
 구테 타추 게확 디 초 타추 베언히?
 
 Send
@@ -18483,7 +18483,7 @@ Shadow Walker
 Shakes every enemy on the ground. 7 FP.
 열하모 러타 나마 점 뉴 료토임. 7 고.
 
-Shall we fire you to the Moon again?
+Shall we fire you\nto the Moon again?
 카자 친 누제 호 테 뉴 오라 레메?
 
 Shape cues
@@ -19419,11 +19419,11 @@ Stand by the Pit's entrance, under Rogueport.
 Stand in one of the places, in a game, to hide it there.
 라마 제 무 가 뉴 지리데, 제 초 료게, 테 주인 점 설파.
 
-Stand on the dock panel and press Y to sail. At the far dock, press Y again.
-라마 점 뉴 점쇠 나국 인 료도 우 테 나주. 자 뉴 나 점쇠, 료도 우 레메.
+Stand on the dock panel and press {Y} to sail. At the far dock, press {Y} again.
+{Y} 라마 점 뉴 점쇠 나국 인 료도 우 테 나주. 자 뉴 나 점쇠, 료도 우 레메.
 
-Stand on the glowing panel and press Y to fly. Wait for the spotlight to sweep past first.
-라마 점 뉴 네상메 나국 인 료도 우 테 체. 키마 테 뉴 쇠후타베 테 로리 열오 다이.
+Stand on the glowing panel and press {Y} to fly. Wait for the spotlight to sweep past first.
+{Y} 라마 점 뉴 네상메 나국 인 료도 우 테 체. 키마 테 뉴 쇠후타베 테 로리 열오 다이.
 
 Stand on the pedestal to read the plaques.
 라마 점 뉴 저택기드 테 게국 뉴 쿠두체.
@@ -19887,7 +19887,7 @@ Stop and save
 Stop at Riverside
 비디 투 차정선어
 
-Stop at Riverside Station on the way?
+Stop at Riverside Station\non the way?
 비디 투 차정선어 뉴어자 점 뉴 노?
 
 Stop attack
@@ -20523,8 +20523,8 @@ Team bonus!
 Teamwork!
 소호구포!
 
-Tear the banner down with the hammer (B).
-구전 뉴 히수어 자레 무모 뉴 하취쿠 (에).
+Tear the banner down with the hammer ({B}).
+{B} 구전 뉴 히수어 자레 무모 뉴 하취쿠 (에).
 
 Tell the other player this code: they choose Join by code.
 게초 뉴 취디 토키아 소시 자주: 보쿠 추노리 다가 제 자주.
@@ -24246,8 +24246,8 @@ Turn replays play in the field or a battle, where save states work.
 Turn right
 피쿠 선모
 
-Turn side-on with R and the wind can't push you.
-피쿠 조보-점 무모 사 인 뉴 차아 노'루 열두 호.
+Turn side-on with {R} and the wind can't push you.
+{R} 피쿠 조보-점 무모 사 인 뉴 차아 노'루 열두 호.
 
 Turn the Koopa over first; then it's soft.
 피쿠 뉴 아코 모투 다이; 가투 점'이 하파.

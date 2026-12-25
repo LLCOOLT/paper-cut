@@ -7,15 +7,18 @@ Each --file gives one file's block as lines joined by '|' ("id=...|s.playable_lu
 magic line comes first by itself. "keep" leaves the checkpoint's own block; "none" clears it (a GameCube or Dolphin
 save). "{user}" in a block stands for the user folder (DEST's, two folders up from "USA/Card A"), with forward
 slashes. --one N writes a card file holding only file N (1-4) as file 1, for a save warp ($TTYD_LOAD_SAVE).
+--gswf N,N,... sets those saved flags in every file (what a row needs before the game's first frame).
 
-usage: s5_card.py DEST SEGMENT --file SPEC [--file SPEC ...] [--one N] [--region us]
+usage: s5_card.py DEST SEGMENT --file SPEC [--file SPEC ...] [--one N] [--gswf N,N,...] [--region us]
 """
 import argparse
 import os
+import struct
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import full_run  # noqa: E402
+import save_diff  # noqa: E402  (the slot's layout)
 
 EXTRA_AT, EXTRA_SIZE, MAGIC = 0x3800, 0x7F0, b"pcx1\n"
 
@@ -33,12 +36,25 @@ def with_block(slot, spec):
     return bytes(image)
 
 
+def with_flags(slot, flags):
+    image = bytearray(slot)
+    total = struct.unpack_from(">I", image, 0x3FF8)[0]
+    for n in flags:
+        at = save_diff.G + save_diff.GW["gswf"] + (n // 32) * 4 + 3 - (n % 32) // 8
+        if not image[at] >> (n % 8) & 1:
+            image[at] |= 1 << (n % 8)
+            total += 1 << (n % 8)
+    struct.pack_into(">II", image, 0x3FF8, total & 0xFFFFFFFF, ~total & 0xFFFFFFFF)
+    return bytes(image)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("dest")
     ap.add_argument("segment", help="its name (02_frankly) or index")
     ap.add_argument("--file", action="append", default=[], help="a file's block (see above), in order")
     ap.add_argument("--one", type=int, default=0, help="only this file (1-4), as file 1")
+    ap.add_argument("--gswf", default="", help="saved flags set in every file")
     ap.add_argument("--region", default="us", choices=sorted(full_run.REGIONS))
     a = ap.parse_args()
     if not 1 <= len(a.file) <= 4:
@@ -51,7 +67,7 @@ def main():
     if ck is None:
         sys.exit(f"s5_card: {name} has no checkpoint (full_run.py --record, or --gen)")
     with open(ck, "rb") as f:
-        slot = f.read()
+        slot = with_flags(f.read(), [int(n) for n in a.gswf.split(",") if n])
     user = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(a.dest)))).replace(os.sep, "/")
     files = [with_block(slot, spec.replace("{user}", user)) for spec in a.file]
     if a.one:

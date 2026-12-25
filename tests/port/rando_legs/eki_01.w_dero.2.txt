@@ -1,0 +1,4 @@
+# from the story chain's 77_station (tools/port/rando_legs.py)
+#at 340 0 0
+walk_to 300 0 900
+walk_to w_dero 1500

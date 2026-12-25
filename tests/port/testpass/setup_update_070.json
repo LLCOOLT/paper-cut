@@ -1,0 +1,25 @@
+{
+ "desc": "An update from 0.7.0 on every setup (each base with each rules, each pack, the quick picks): the settings it hadn't, found at their defaults, get the setup's values, so it reads as the same setup; Custom is left alone. Every setting a setup names that 0.7.0 hadn't (tests/port/upgrade/0.7.0/keys.txt) is in the list the update goes by (settings_new071.h kNew071): a new one left out fails here",
+ "groups": [
+  "setups",
+  "upgrade",
+  "release"
+ ],
+ "versions": [
+  "us"
+ ],
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_PRESETS_TEST": "update",
+  "TTYD_SETUP_KEYS_070": "{repo}/tests/port/upgrade/0.7.0/keys.txt",
+  "TTYD_EXIT_FRAMES": 400
+ },
+ "log_must": [
+  "^\\[setup\\] update test done: \\d{2,} setups, [1-9]\\d* settled, \\d read as Custom before it, 0 problems$"
+ ],
+ "log_must_not": [
+  "^\\[setup\\] update: "
+ ],
+ "timeout": 180
+}

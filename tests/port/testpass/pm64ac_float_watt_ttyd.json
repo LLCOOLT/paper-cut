@@ -52,7 +52,7 @@
   "battle_01_start"
  ],
  "log_must": [
-  "^\\[movesweep\\] \\S+ 'Electro Dash' \\(row \\d+ of \\d+, rank 2\\): the move took \\d+ frames$"
+  "^\\[movesweep\\] \\S+ 'Electro Dash' \\(row \\d+ of \\d+, rank 2\\): the move took \\d+ frames\\b"
  ],
  "log_must_not": [
   "\\[movesweep\\] .*STUCK",

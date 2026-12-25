@@ -1,0 +1,11 @@
+# from the story chain's 55_doopliss (tools/port/rando_legs.py)
+#at -109 105 -70
+walk_to 130 -80 400
+walk_to 135 -10 400
+walk_to 130 80 400
+walk_to 5 150 400
+walk_to 5 200 300
+stick 0 -127 3
+wait 10
+press a
+press_until_map a jin_00 1200

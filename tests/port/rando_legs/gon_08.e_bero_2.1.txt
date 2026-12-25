@@ -1,0 +1,3 @@
+# from the story chain's 19_hooktail (tools/port/rando_legs.py)
+#at 223 700 0
+walk_to e_bero_2 900

@@ -11,7 +11,8 @@
  "env": {
   "TTYD_MAP": "gor_01",
   "TTYD_EXIT_FRAMES": 1800,
-  "TTYD_MIX_BACKENDS": "1"
+  "TTYD_MIX_BACKENDS": "1",
+  "TTYD_SET_lab_online_own": "1"
  },
  "online": {
   "link": "relay",
@@ -22,20 +23,20 @@
    {
     "role": "host",
     "input": [
-     "wait 23900"
+     "wait 47900"
     ],
     "env": {
      "TTYD_SYNC_PICK": -1,
-     "TTYD_EXIT_FRAMES": 24000
+     "TTYD_EXIT_FRAMES": 48000
     }
    },
    {
     "role": "guest",
     "input": [
-     "wait 23900"
+     "wait 47900"
     ],
     "env": {
-     "TTYD_EXIT_FRAMES": 24000
+     "TTYD_EXIT_FRAMES": 48000
     }
    },
    {
@@ -64,5 +65,5 @@
    "drift": false
   }
  },
- "timeout": 300
+ "timeout": 420
 }

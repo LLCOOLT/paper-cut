@@ -1,0 +1,61 @@
+{
+ "desc": "Fights under the room's music: a fight during the Great Tree's countdown (mri_02, story 110) with the tester's remake: the countdown's music opens with its fight piece in step, crosses to it as the fight starts and back after the win; no fight theme, no fanfare",
+ "groups": [
+  "audio",
+  "remake_music",
+  "remake_fight_music"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "env": {
+  "TTYD_MUSIC_LOG": 1,
+  "TTYD_GOD": "1",
+  "TTYD_REMAKE_MUSIC_DIR": "{remakedir}",
+  "TTYD_REMAKE_SFX": "1",
+  "TTYD_EXIT_FRAMES": 30000,
+  "TTYD_MAP": "mri_02",
+  "TTYD_STORY": "110",
+  "TTYD_PARTY": "1,2",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_AUTO_BATTLE_TURNS": "200",
+  "TTYD_AUTO_TEXT": "1"
+ },
+ "settings": {
+  "remake_music": 1,
+  "background_input": 1,
+  "remake_sfx_on": 1
+ },
+ "input": [
+  "wait 200",
+  "until still 900",
+  "wait 7200  # (a fresh user folder: the remake's sound tables are made from its files first, a minute or two)",
+  "battle 0",
+  "wait_command mario 3000",
+  "foe_hp 1",
+  "wait_seq 2 9000",
+  "wait 300",
+  "end"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[music\\] BGM_EVT_DANGER4: Remake: ",
+  "^\\[remake\\] music: #h6f85978b75699aad \\(volume [0-9.]+\\) with .*#h6f85948b75699594",
+  "^\\[fight music\\] the countdown's fight: to its other piece over [1-9]\\d* ms; its start sound played",
+  "^\\[remake\\] countdown music: the fight's over [1-9]\\d* ms",
+  "^\\[remake\\] countdown music: the field's over [1-9]\\d* ms",
+  "^\\[fight music\\] won with \\d+ Star Points: "
+ ],
+ "log_must_not": [
+  "STUCK",
+  "OSPanic",
+  "\\[input\\] FAIL",
+  "TWICE: ",
+  "can't be played",
+  "^\\[music\\] BGM_ZAKO_BATTLE1:",
+  "^\\[music\\] BGM_BATTLE_WIN[12]:"
+ ],
+ "timeout": 900
+}

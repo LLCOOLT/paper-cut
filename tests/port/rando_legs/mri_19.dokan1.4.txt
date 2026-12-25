@@ -1,0 +1,10 @@
+# from the story chain's 39_magnus (tools/port/rando_legs.py)
+#at -296 -320 -113
+stick -127 0 60
+press_until_control a 3000
+wait 60
+walk_to -380 110 600
+walk_to 300 110 1500
+walk_to dokan1 stop 900
+stick 127 0 60
+press_until_control a 3000

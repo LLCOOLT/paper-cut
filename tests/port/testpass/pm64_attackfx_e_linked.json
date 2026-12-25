@@ -1,0 +1,56 @@
+{
+ "desc": "PM64 Attack FX E worn, ROM linked (PM64 sounds as by default): Mario's hammer lands with Paper Mario's Yoshi call (SOUND_YOSHI on the TTYD Attack FX P sound as its stand-in)",
+ "groups": [
+  "pm64sfx",
+  "pm64_attackfx",
+  "pm64_battle"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_MAP": "hei_01",
+  "TTYD_STORY": "25",
+  "TTYD_PM64_SFX_LOG": 1,
+  "TTYD_SFX_LOG": 1,
+  "TTYD_GOD": "1",
+  "TTYD_EXIT_FRAMES": 4000,
+  "TTYD_PM64_ROM": "{pm64rom}",
+  "TTYD_BADGES": "0x1A4"
+ },
+ "settings": {
+  "pm64_badges": 1,
+  "ac_attack_assist": 2
+ },
+ "input": [
+  "wait 60",
+  "battle 4",
+  "until battle menu 1800",
+  "wait 30",
+  "press_until_holds right battle cursor=hammer 300",
+  "wait 10",
+  "press a",
+  "wait 30",
+  "press a",
+  "wait 30",
+  "press a",
+  "wait 300",
+  "end"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[badges\\] TTYD_BADGES: 420 \\(0x1a4\\) worn$",
+  "^\\[attackfx\\] Attack FX E: SOUND_YOSHI \\(PM64\\), stand-in SFX_MARIO_HAMMER_PIKKYO_P1$",
+  "^\\[pm64sfx\\] \\S*PIKKYO_P1 -> 0x2072 YOSHI "
+ ],
+ "log_must_not": [
+  "STUCK",
+  "OSPanic",
+  "\\[input\\] FAIL",
+  "\\[input\\] .*: refused",
+  "^\\[attackfx\\] .*\\(TTYD: "
+ ],
+ "timeout": 300
+}

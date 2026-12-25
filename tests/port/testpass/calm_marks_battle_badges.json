@@ -1,0 +1,84 @@
+{
+ "desc": "Less flashing on: the arrows of a long battle badge list (Badges in battle, eight worn, four rows shown) stay lit: five stills in a row, less than a blink (32 frames, 12 of them dark) apart",
+ "groups": [
+  "accessibility"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_MAP": "hei_00",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 60000,
+  "TTYD_GOD": "1",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_RULE_TRACE": "1",
+  "TTYD_BADGES": "0x116,0x104,0x105,0x106,0x107,0x108,0x109,0x10A",
+  "TTYD_BP": "60"
+ },
+ "settings": {
+  "battle_log": 0,
+  "audience_notes": 0,
+  "battle_badges": 1,
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "less_flashing": 1
+ },
+ "input": [
+  "wait 240",
+  "press_until_control b 1500",
+  "wait 30",
+  "battle 4",
+  "wait_seq 4 1500",
+  "wait 20",
+  "wait_command mario 3000",
+  "wait 30",
+  "press left",
+  "wait 30",
+  "press a",
+  "wait 30",
+  "press up",
+  "wait 20",
+  "press a",
+  "wait 30",
+  "press down",
+  "wait 8",
+  "press down",
+  "wait 8",
+  "press down",
+  "wait 8",
+  "press down",
+  "wait 8",
+  "wait 12",
+  "shot mark_0",
+  "wait 7",
+  "shot mark_1",
+  "wait 7",
+  "shot mark_2",
+  "wait 7",
+  "shot mark_3",
+  "wait 7",
+  "shot mark_4",
+  "wait 7",
+  "end"
+ ],
+ "log_must": [
+  "^\\[badges\\] open: \\d+ badges worn, see them$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "STUCK"
+ ],
+ "timeout": 600,
+ "expect_shots": [
+  "mark_0",
+  "mark_1",
+  "mark_2",
+  "mark_3",
+  "mark_4"
+ ]
+}

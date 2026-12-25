@@ -1,0 +1,56 @@
+{
+ "desc": "Photo assignment 5: two Punies in the Great Tree, really standing there in play; the player's screenshot has them and the job is shot",
+ "groups": [
+  "rows071",
+  "storystuck",
+  "sj_photo"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_MAP": "mri_06",
+  "TTYD_STORY": "200",
+  "TTYD_GSW": "1846:6",
+  "TTYD_GSWF": "2884"
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "photo_jobs": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "wait 60",
+  "goto -150 -310 110",
+  "wait 60",
+  "where npcs",
+  "shot subject",
+  "wait 10",
+  "key F12",
+  "wait 90",
+  "where flag 7325",
+  "end"
+ ],
+ "log_must": [
+  "^\\[photo jobs\\] a picture for job 5: ([2-9]|[1-9][0-9]) of 2 in it",
+  "\\(7325\\) = 1",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "Assertion",
+  "\\[flows\\] FAIL",
+  "\\[input\\] FAIL",
+  "\\[mapchange\\] no map"
+ ],
+ "timeout": 600,
+ "expect_shots": [
+  "subject"
+ ]
+}

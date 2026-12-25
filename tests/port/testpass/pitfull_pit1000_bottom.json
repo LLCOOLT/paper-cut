@@ -1,0 +1,85 @@
+{
+ "desc": "Pit of 1000 past floor 100 (tools/port/gen_pit_full.py): the late-game file (90_grodus) lent, a run from floor 991 (TTYD_PIT1000_TEST), every floor's battle won (the auto battler, god mode, TTYD_GOD_POWER as the battle-win hook), each rest's and boss's pick taken by itself, each hundredth floor's rule card closed by itself. Floors 991-1000: every rule in play, Bonetail at the bottom, the run won.",
+ "groups": [
+  "pitfull"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_gen": [
+  {
+   "script": "tools/port/full_run_card.py",
+   "args": [
+    "90_grodus"
+   ],
+   "dest": "start.gci"
+  }
+ ],
+ "settings": {
+  "skip_scenes": 1,
+  "skip_any_scene": 1,
+  "battle_speed": 2
+ },
+ "env": {
+  "TTYD_LOAD_SAVE": "{out}/user/start.gci",
+  "TTYD_LOAD_SAVE_SLOT": "0",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_AUTO_BATTLE_TURNS": 300,
+  "TTYD_GOD": "1",
+  "TTYD_GOD_POWER": "10",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_PIT1000_EXIT": "300",
+  "TTYD_PIT1000_TEST": "7,991",
+  "TTYD_PIT1000_CARD": "90",
+  "TTYD_ROGUE_PICK": "30",
+  "TTYD_EXIT_FRAMES": 80000
+ },
+ "input": [
+  "until control 3000",
+  "practice warp gor_01",
+  "wait_map gor_01 3000",
+  "until control 1500",
+  "wait 80000"
+ ],
+ "log_must": [
+  "\\[pit1000\\] run from gor_01: seed 7, floor 991",
+  "\\[pit1000\\] floor 991: (battle|rest|boss) \\(",
+  "\\[pit1000\\] floor 992: (battle|rest|boss) \\(",
+  "\\[pit1000\\] floor 993: (battle|rest|boss) \\(",
+  "\\[pit1000\\] floor 994: (battle|rest|boss) \\(",
+  "\\[pit1000\\] floor 995: (battle|rest|boss) \\(",
+  "\\[pit1000\\] floor 996: (battle|rest|boss) \\(",
+  "\\[pit1000\\] floor 997: (battle|rest|boss) \\(",
+  "\\[pit1000\\] floor 998: (battle|rest|boss) \\(",
+  "\\[pit1000\\] floor 999: (battle|rest|boss) \\(",
+  "\\[pit1000\\] floor 1000: (battle|rest|boss) \\(",
+  "\\[pit1000\\] floor 991: battle over \\(1\\)",
+  "\\[pit1000\\] floor 992: battle over \\(1\\)",
+  "\\[pit1000\\] floor 993: battle over \\(1\\)",
+  "\\[pit1000\\] floor 994: battle over \\(1\\)",
+  "\\[pit1000\\] floor 995: battle over \\(1\\)",
+  "\\[pit1000\\] floor 996: battle over \\(1\\)",
+  "\\[pit1000\\] floor 997: battle over \\(1\\)",
+  "\\[pit1000\\] floor 998: battle over \\(1\\)",
+  "\\[pit1000\\] floor 999: battle over \\(1\\)",
+  "\\[pit1000\\] floor 1000: battle over \\(1\\)",
+  "\\[pit1000\\] floor 1000: boss \\(Bonetail",
+  "\\[pit1000\\] run won on floor 1000",
+  "\\[pit1000\\] the file's pouch back",
+  "\\[pit1000\\] test done"
+ ],
+ "log_must_not": [
+  "\\[pit1000\\] run lost",
+  "\\[pit1000\\] test start refused",
+  "\\[pit1000\\] the run couldn't be kept",
+  "\\[flows\\] (FAIL|STUCK)",
+  "\\[story\\] STUCK",
+  "running away",
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\bassert"
+ ],
+ "timeout": 3600
+}

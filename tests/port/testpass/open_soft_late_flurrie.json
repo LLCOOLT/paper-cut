@@ -1,0 +1,47 @@
+{
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "timeout": 900,
+ "desc": "Open world: the cloud on the Great Tree blown off by a Flurrie from elsewhere (story 88) before her scene at her house: what the seed left with her falls beside Mario there, once",
+ "groups": [
+  "rando",
+  "randofull"
+ ],
+ "env": {
+  "TTYD_STORY": "21",
+  "TTYD_OPEN_SEED": "RFDEFAULT1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_GOD_POWER": "2",
+  "TTYD_EXIT_FRAMES": 40000,
+  "TTYD_MAP": "win_04,w_bero",
+  "TTYD_PARTY": "1,2,3,4,5,6",
+  "TTYD_OPEN_TRACKS": "2:88",
+  "TTYD_OPEN_PLACE": "6078=77772165"
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control a 3000",
+  "where",
+  "wait 200",
+  "press_until_control a 1200",
+  "where flag 6078",
+  "where items",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "never given: item \\d+ \\(map 'win_04",
+  "\\[input\\] where flag [^=]*= 1",
+  "where: map 'win_04'[^\\n]*story 88\\b",
+  "\\[input\\] end"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ]
+}

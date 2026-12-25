@@ -11,6 +11,7 @@
   "TTYD_MAP": "gor_01",
   "TTYD_STORY": "405",
   "TTYD_COMPANION_WINDOW": 1,
+  "TTYD_SET_lab_second_screen_controls": "1",
   "TTYD_COMPANION_VIEW": "menu",
   "TTYD_COMPANION_DUMP": 1,
   "TTYD_EXIT_FRAMES": 9000,

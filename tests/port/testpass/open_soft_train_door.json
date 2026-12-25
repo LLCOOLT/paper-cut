@@ -1,0 +1,49 @@
+{
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "timeout": 900,
+ "desc": "Open world: Poshley Heights' station before chapter 6, the Train Ticket in hand but not what the first ride needs: the train's door says why not and stays shut; it let Mario onto a train with no way off (story 282)",
+ "groups": [
+  "rando",
+  "randofull"
+ ],
+ "env": {
+  "TTYD_STORY": "21",
+  "TTYD_OPEN_SEED": "RFDEFAULT1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_GOD_POWER": "2",
+  "TTYD_EXIT_FRAMES": 40000,
+  "TTYD_MAP": "pik_00,se_bero",
+  "TTYD_PARTY": "1,2,3,4,5,6",
+  "TTYD_OPEN_ITEMS": "2,7,53"
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control a 3000",
+  "where",
+  "walk_to n_bero stop 1500",
+  "where hits n_bero",
+  "press a",
+  "wait 60",
+  "press_until_control a 1500",
+  "wait 60",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "the train at Poshley's station, chapter 6 not begun: pc_open_trip_train",
+  "where: map 'pik_00'[^\\n]*story 280\\b",
+  "\\[input\\] end"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "story 280 -> 28",
+  "aboard the train"
+ ]
+}

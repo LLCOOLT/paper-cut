@@ -1,0 +1,66 @@
+{
+ "desc": "Objects that fade near the camera in the Palace's tower room",
+ "groups": [
+  "rmnear"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_MAP": "las_09",
+  "TTYD_STORY": "388",
+  "TTYD_EXIT_FRAMES": 6000,
+  "TTYD_SHOT_FINAL": "1",
+  "TTYD_WINDOW_SIZE": "1920x1080",
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_MODELS": "1",
+  "TTYD_REMAKE_MAPS": "1"
+ },
+ "settings": {
+  "skip_any_scene": 1,
+  "background_input": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1
+ },
+ "input": [
+  "press_until_control b 1500",
+  "wait 120",
+  "goto -60 20 500",
+  "wait 40",
+  "shot at0",
+  "goto -60 20 300",
+  "wait 40",
+  "shot at1",
+  "goto -60 20 100",
+  "wait 40",
+  "shot at2",
+  "goto -60 20 -50",
+  "wait 40",
+  "shot at3",
+  "goto -60 20 -200",
+  "wait 40",
+  "shot at4",
+  "wait 20",
+  "end"
+ ],
+ "expect_shots": [
+  "at0",
+  "at1",
+  "at2",
+  "at3",
+  "at4"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[remake3d\\] near fade las_09: [1-9]\\d* objects fade by the camera",
+  "^\\[remake3d\\] near fade las_09 .*: goes"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\[rmdeferred\\] texcheck"
+ ],
+ "timeout": 600,
+ "new": true
+}

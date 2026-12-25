@@ -1,5 +1,5 @@
 {
- "desc": "Gameplay matrix, off: Remake > Prompts over things to check turned off from its row in the Start menu ($TTYD_PAUSE_ROW puts the cursor there), the menu closed; then the \"!\" over a spot the game left unmarked (0.6.0: the change has no row of its own; its category's switch, Remake rules > Custom > Scenes and text, sets it)",
+ "desc": "Gameplay matrix, off: Remake > Prompts over things to check turned off from its row in the Start menu ($TTYD_PAUSE_ROW puts the cursor there), the menu closed; then the \"!\" over Don Pianta's desk, a spot the game left unmarked (0.6.0: the change has no row of its own; its category's switch, Remake rules > Custom > Scenes and text, sets it)",
  "groups": [
   "gameplay_matrix",
   "gm_off"
@@ -9,7 +9,7 @@
  ],
  "new": true,
  "env": {
-  "TTYD_MAP": "tou_03",
+  "TTYD_MAP": "gor_03",
   "TTYD_STORY": "405",
   "TTYD_AUTO_TEXT": "1",
   "TTYD_RULE_TRACE": "1",
@@ -51,11 +51,22 @@
   "back",
   "wait 90",
   "where",
-  "walk_to npc kyaku1 900",
-  "wait 40 # timed",
-  "shot 03_prompt",
-  "hold down 30",
+  "goto -440 0 -255",
   "wait 30",
+  "walk_to -360 -260 300",
+  "walk_to -319 -393 600",
+  "hold up 30",
+  "walk_to -340 -423 200",
+  "walk_to A_ie_02_f2_doa01 stop 300",
+  "hold up 8",
+  "press a",
+  "wait 30",
+  "press_until_control a 600",
+  "walk_to -197 -180 300",
+  "hold right 10",
+  "wait 40",
+  "where",
+  "shot 03_prompt",
   "shot clip_end",
   "wait 120",
   "end"
@@ -75,7 +86,7 @@
   "frames": 7200,
   "window": "640x480",
   "feature": "Prompts over things to check (off)",
-  "shows": "Start menu > Settings > Remake > Prompts over things to check turned off -> the \"!\" over a spot the game left unmarked"
+  "shows": "Start menu > Settings > Remake > Prompts over things to check turned off -> the \"!\" over Don Pianta's desk, a spot the game left unmarked"
  },
  "log_must_not": [
   "(?s)\\[shot\\] wrote [^\\n]*__02_set\\.png$.*^\\[rule\\] talk_prompts on: "

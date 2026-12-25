@@ -1,5 +1,5 @@
 {
- "desc": "Wardrobe colours on Play as Luigi's paper forms (playtest2, coincraze255: the plane's sheet and the plane wore the default colours): cap blue, overalls orange, outline red; the plane panel's fold (the sheet) and the plane's take-off and glide (a/p_hikohki-, pictures of its own: recoloured and dumped) wear them as his field model does (Play as Luigi wears the L Emblem's paper forms: a/p_hikohki_g-, a/p_hune_g-, recoloured and dumped). Input from playas_look_luigi_field_plane.json",
+ "desc": "Wardrobe colours on Play as Luigi's paper forms: before, the plane's sheet and the plane wore the default colours. Cap blue, overalls orange, outline red; through the plane panel's fold and after it, the picture on the paper is Luigi's own in those colours (port/paper_sheets.h). Input from playas_look_luigi_field_plane.json",
  "groups": [
   "cosmetics",
   "cosmetic_paper"
@@ -12,8 +12,7 @@
   "TTYD_MAP": "tik_04",
   "TTYD_STORY": "405",
   "TTYD_PARTY": "1",
-  "TTYD_EXIT_FRAMES": 1500,
-  "TTYD_COSMETIC_DUMP": "{out}"
+  "TTYD_EXIT_FRAMES": 1500
  },
  "settings": {
   "playable_luigi": 1,
@@ -62,7 +61,7 @@
  "log_must": [
   "^\\[input\\] frame \\d+: where plane\\s*\\n\\[input\\] where: map '\\w+', Mario at -?\\d+ -?\\d+ -?\\d+, .*motion 24,",
   "^\\[input\\] end$",
-  "^\\[cosmetics\\] dump a_p_hikohki_g_ #2:"
+  "^\\[paper sheets\\] p_hikohki_g: c_luigi_pc's own picture on the plane$"
  ],
  "log_must_not": [
   "OSPanic"

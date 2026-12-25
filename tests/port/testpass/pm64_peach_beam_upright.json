@@ -1,0 +1,103 @@
+{
+ "desc": "The Peach Beam's Spirits and Twink stand upright (a player's report, 12-18): Paper Mario 64's Bowser as in pm64_star_beam_bowser, the Star Beam failing on his barrier, then the Peach Beam, a still every 12 frames through its ring's whole turn: every Spirit's and Twink's head up",
+ "groups": [
+  "pm64"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": 420,
+  "TTYD_MODE_TEST": "rush:2",
+  "TTYD_MODE_STEP": 26,
+  "TTYD_PM64_ROM": "{pm64rom}",
+  "TTYD_EXIT_FRAMES": 30000,
+  "TTYD_PM64_LOG": 1,
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_AUTO_BATTLE_TURNS": 200,
+  "TTYD_GOD": 1,
+  "TTYD_AUTO_TEXT": 1
+ },
+ "settings": {
+  "pm64_bosses": 1,
+  "pm64_star_beam": 1
+ },
+ "input": [
+  "wait_command mario 6000",
+  "stars 0xFF",
+  "maxsp 800",
+  "sp 800",
+  "wait_vfx StarBeamFire 20000",
+  "wait 30",
+  "shot star_beam_fire",
+  "wait_vfx StarBeamScatter 4000",
+  "wait 20",
+  "shot star_beam_scatter",
+  "wait_vfx StarBeamAppear 20000",
+  "wait 30",
+  "wait 12",
+  "shot peach_circle00",
+  "wait 12",
+  "shot peach_circle01",
+  "wait 12",
+  "shot peach_circle02",
+  "wait 12",
+  "shot peach_circle03",
+  "wait 12",
+  "shot peach_circle04",
+  "wait 12",
+  "shot peach_circle05",
+  "wait 12",
+  "shot peach_circle06",
+  "wait 12",
+  "shot peach_circle07",
+  "wait 12",
+  "shot peach_circle08",
+  "wait 12",
+  "shot peach_circle09",
+  "wait 12",
+  "shot peach_circle10",
+  "wait 12",
+  "shot peach_circle11",
+  "wait_vfx StarBeamFire 6000",
+  "wait 30",
+  "shot peach_fire",
+  "wait 600",
+  "shot after",
+  "end"
+ ],
+ "expect_shots": [
+  "star_beam_fire",
+  "star_beam_scatter",
+  "peach_circle00",
+  "peach_circle01",
+  "peach_circle02",
+  "peach_circle03",
+  "peach_circle04",
+  "peach_circle05",
+  "peach_circle06",
+  "peach_circle07",
+  "peach_circle08",
+  "peach_circle09",
+  "peach_circle10",
+  "peach_circle11",
+  "peach_fire",
+  "after"
+ ],
+ "log_must": [
+  "\\[starbeam\\] the Spirits' pictures read foot row first, upright",
+  "\\[pm64\\] boss: Bowser raises the Star Rod barrier",
+  "\\[starbeam\\] the Star Beam \\(0 SP\\)",
+  "Star Rod barrier: the Star Beam can't \\(its taunt\\)",
+  "the Star Beam becomes the Peach Beam for this battle",
+  "\\[starbeam\\] the Peach Beam \\(0 SP\\)",
+  "Star Rod barrier: the Peach Beam breaks it",
+  "\\[pm64\\] boss: Bowser's barrier breaks"
+ ],
+ "log_must_not": [
+  "\\[story\\] STUCK"
+ ],
+ "timeout": 2400
+}

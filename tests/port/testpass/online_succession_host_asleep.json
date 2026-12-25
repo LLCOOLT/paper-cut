@@ -1,0 +1,78 @@
+{
+ "desc": "The room goes on without its host, and the host comes back: its game stands still 25 s with its connection closed (a laptop asleep, a phone's app in the background), player 2 takes the room and goes from 150 coins to 20. The old host, awake, first asks whether anyone hosts the room, joins it as a player and has the 20; its own adventure as it was is kept as a copy. Before, it took the room back with its ticket and everyone was put back into its world from before it went",
+ "groups": [
+  "online"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "gor_01"
+ },
+ "online": {
+  "link": "relay",
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 60",
+     "coins 150",
+     "wait_peer here 60000",
+     "wait_peer !here 60000",
+     "wait_peer here 60000",
+     "wait 1500"
+    ],
+    "env": {
+     "TTYD_SET_lab_succession": "1",
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_EXIT_FRAMES": 60000,
+     "TTYD_SYNC_SUCCESSION_WAIT": 3,
+     "TTYD_SYNC_BACKGROUND_AT": "4000:25000:close"
+    },
+    "log_must": [
+     "net: the room has another host now",
+     "succession: a guest hosts the room now: this game joins it as a player",
+     "co-op copy of Test Host's adventure kept",
+     "handoff: in the new host's room as player \\d: done",
+     "at the end, map \\S+ story -?\\d+ coins 20"
+    ],
+    "log_must_not": [
+     "WORLD MISMATCH"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait_peer here 60000",
+     "wait_peer !here 60000",
+     "wait 3600",
+     "coins 20",
+     "wait_peer here 60000",
+     "wait 2100"
+    ],
+    "env": {
+     "TTYD_SET_lab_succession": "1",
+     "TTYD_EXIT_FRAMES": 60000,
+     "TTYD_SYNC_SUCCESSION_WAIT": 3
+    },
+    "log_must": [
+     "this game takes the room",
+     "at the end, map \\S+ story -?\\d+ coins 20"
+    ],
+    "log_must_not": [
+     "the old host is back in its place",
+     "WORLD MISMATCH",
+     "\\] f[0-9]+ end: "
+    ]
+   }
+  ],
+  "check": {
+   "names": false
+  }
+ },
+ "file_must": {
+  "host/user/coop": []
+ },
+ "timeout": 400
+}

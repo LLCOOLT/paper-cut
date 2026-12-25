@@ -1,0 +1,108 @@
+{
+ "desc": "The Wardrobe as Mario, in English: the Looks row turned to its last preset, Ice Mario (sky-blue cap and shirt, red overalls), the stage at the left wearing it; its name measured against its box",
+ "groups": [
+  "cosmetics_look",
+  "cosmetics"
+ ],
+ "versions": [
+  "us"
+ ],
+ "env": {
+  "TTYD_STORY": "405",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_MAP": "gor_01",
+  "TTYD_PARTY": "1,2,3,4,5,6,7",
+  "TTYD_COSTUMES_ALL": "1",
+  "TTYD_EXIT_FRAMES": 3000,
+  "TTYD_TEXT_FIT": "{out}/fit.txt",
+  "TTYD_TR_MISS": "{out}/tr_miss.txt"
+ },
+ "settings": {
+  "playable_luigi": 0
+ },
+ "input": [
+  "wait 300",
+  "press start",
+  "wait 60",
+  "press_until_tab right wardrobe 600",
+  "wait 20",
+  "press a",
+  "wait 40",
+  "shot top",
+  "press right",
+  "wait 18",
+  "press right",
+  "wait 18",
+  "press right",
+  "wait 18",
+  "press right",
+  "wait 18",
+  "press right",
+  "wait 18",
+  "wait 20",
+  "shot ice",
+  "press b",
+  "wait 30",
+  "end"
+ ],
+ "expect_shots": [
+  "top",
+  "ice"
+ ],
+ "hue_check": {
+  "ice": [
+   {
+    "what": "the stage's cap sky blue",
+    "box": [
+     0.12,
+     0.17,
+     0.38,
+     0.36
+    ],
+    "hue": [
+     180,
+     215
+    ],
+    "sat": 0.3,
+    "light": [
+     0.3,
+     0.95
+    ],
+    "min": 0.08
+   },
+   {
+    "what": "the stage's overalls red",
+    "box": [
+     0.15,
+     0.42,
+     0.36,
+     0.62
+    ],
+    "hue": [
+     345,
+     20
+    ],
+    "sat": 0.4,
+    "light": [
+     0.2,
+     0.8
+    ],
+    "min": 0.05
+   }
+  ]
+ },
+ "log_must": [
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "font: no glyph for"
+ ],
+ "timeout": 300,
+ "new": true,
+ "file_must_not": {
+  "fit.txt": [
+   "^over\t"
+  ]
+ }
+}

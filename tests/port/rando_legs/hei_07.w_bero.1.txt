@@ -1,0 +1,3 @@
+# from the story chain's 10_koops (tools/port/rando_legs.py)
+#at 69 20 0
+walk_to w_bero 3000

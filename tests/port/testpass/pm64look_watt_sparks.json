@@ -25,8 +25,8 @@
   "pm64_met_all": 1
  },
  "input": [
-  "until still 1200",
-  "wait 20",
+  "wait_live",
+  "wait 200",
   "shot field_00",
   "wait 15",
   "shot field_15",

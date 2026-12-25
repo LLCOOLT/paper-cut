@@ -1,0 +1,49 @@
+{
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "timeout": 900,
+ "desc": "Open world: the Atomic Boo beaten and what the seed gave him (the Sun Stone, no badge) left lying: its place isn't found yet, and on coming back it falls beside Mario, once (it was marked taken as it fell and gone with the room)",
+ "groups": [
+  "rando",
+  "randofull"
+ ],
+ "env": {
+  "TTYD_STORY": "21",
+  "TTYD_OPEN_SEED": "RFDEFAULT1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_GOD_POWER": "2",
+  "TTYD_EXIT_FRAMES": 40000,
+  "TTYD_MAP": "jin_00,w_bero",
+  "TTYD_PARTY": "1,2,4,5",
+  "TTYD_OPEN_ITEMS": "2,3,4,7,9,10",
+  "TTYD_OPEN_PLACE": "2242=77772186",
+  "TTYD_OPEN_TRACKS": "4:198",
+  "TTYD_OPEN_FLAGS": "2226"
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control a 3000",
+  "where",
+  "wait 200",
+  "press_until_control a 3000",
+  "where flag 2242",
+  "wait 200",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "the Atomic Boo's drop, left lying: item \\d+ again",
+  "\\[input\\] where flag [^=]*= 1",
+  "\\[input\\] end"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "(?s)left lying: item.*left lying: item"
+ ]
+}

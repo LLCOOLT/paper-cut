@@ -1,0 +1,45 @@
+{
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "timeout": 900,
+ "desc": "Open world: a file whose palace story already went back (397, the second lock open): put right on entering, and the room of Grodus's hall plays its scene on arrival (399)",
+ "groups": [
+  "rando",
+  "randofull"
+ ],
+ "env": {
+  "TTYD_STORY": "21",
+  "TTYD_OPEN_SEED": "RFDEFAULT1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_GOD_POWER": "2",
+  "TTYD_EXIT_FRAMES": 40000,
+  "TTYD_MAP": "las_27,w_bero",
+  "TTYD_PARTY": "1,2,3,4,5,6",
+  "TTYD_OPEN_TRACKS": "8:397",
+  "TTYD_OPEN_FLAGS": "4356,4357,4358,4359,4370",
+  "TTYD_OPEN_ITEMS": "2,3,4,5,7,8,9,10,11,12"
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control a 3000",
+  "where",
+  "walk_to e_bero 2500",
+  "press_until_story a 399 9000",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "story 397 -> 398",
+  "story 398 -> 399",
+  "\\[input\\] end"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ]
+}

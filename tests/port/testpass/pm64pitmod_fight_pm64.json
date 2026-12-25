@@ -1,0 +1,56 @@
+{
+ "desc": "A Pit floor's fight with examples/mods/lua-pm64-pit on and the player's PM64 ROM linked (floor 25, the setting 'Paper Mario 64 enemies' off): the mod's rules make every Pit fight PM64's, its enemies with no PM64 cousin swapped for the Pit's kinds that have one, armed as their cousins; the floor's field enemy wanders as its fight's first PM64 enemy",
+ "groups": [
+  "pm64pitmod",
+  "mods",
+  "pm64"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "user_files": [
+  "examples/mods/lua-pm64-pit>mods/lua-pm64-pit"
+ ],
+ "settings": {
+  "pm64_enemies": 0
+ },
+ "env": {
+  "TTYD_MAP": "jon_00",
+  "TTYD_STORY": 405,
+  "TTYD_GSW": "1321:24",
+  "TTYD_PM64_LOG": 1,
+  "TTYD_EXIT_FRAMES": 4000,
+  "TTYD_PM64_ROM": "{pm64rom}"
+ },
+ "input": [
+  "until still 900",
+  "wait 20",
+  "shot floor",
+  "battle",
+  "until battle menu 1800",
+  "wait 20",
+  "shot battle",
+  "end"
+ ],
+ "expect_shots": [
+  "floor",
+  "battle"
+ ],
+ "log_must": [
+  "\\[pm64\\] TTYD_PM64_ROM: linked US",
+  "\\[pm64\\] mod: only Paper Mario 64 enemies in jon_00 \\(depth 2\\)|\\[dev\\.ttyd\\.lua-pm64-pit\\] jon_00: ",
+  "\\[pm64\\] modes: pit fight \\(depth 2\\) picked, [1-9] cousins armed",
+  "\\[pm64\\] enemies: ",
+  "\\[pm64\\] field: jon_00 \\S+ as "
+ ],
+ "log_must_not": [
+  "\\[pm64\\] mod: Paper Mario 64 enemies asked",
+  "\\[flows\\] (FAIL|STUCK)",
+  "\\*\\*\\* crash"
+ ],
+ "timeout": 240,
+ "repeat_ok": [
+  "^\\[pm64\\] part: "
+ ]
+}

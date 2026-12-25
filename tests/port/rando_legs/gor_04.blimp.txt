@@ -1,0 +1,17 @@
+# Rogueport station: the blimp to Glitzville (segment 40)
+# (a leg of the real playthrough, port/include/port/rando_walk.h: from anywhere in the room, by hand as the story chain does it)
+walk_to 280 140 900              # the blimp attendant (307 130), the barrier at x 336
+hold right 4
+press a
+press_until_control a 3000
+walk_to 470 160 600              # south of the pipe (dokan_1, 470 130, top 30) to the gondola's side
+stick 0 127 10 a                 # a jump north onto it
+stick 0 0 4
+wait 15
+walk_to 470 130 60
+hold down 30
+press_until_control a 3000       # out at the gondola (A_dokan_h00)
+walk_to A_noriba stop 1200       # the gondola (A on it)
+press a
+press_until_map a tou_01 9000
+press_until_control a 6000

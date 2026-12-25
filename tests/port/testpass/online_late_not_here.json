@@ -1,0 +1,67 @@
+{
+ "desc": "Playing together, a guest that missed the start of the host's battle (its game stood still 12 s across it, TTYD_SYNC_STALL_AT: the host waited for it as for an arriving guest, then went on) joins it under way; its first two under-way invitations find the enemy not set up yet (as a game still arriving finds them: $TTYD_SYNC_LATE_NOT_HERE=2, declined as 'that enemy isn't here'): it asks again a second later, the host invites it again although it already counts it as a watcher, and it joins on the third (statesync_battle_pc.c takeLate, the B_LATE_INVITE handler). Before, the host's watcher bit refused every later ask ('not now') and the guest missed the battle (online_story_85c, las_02, of1). hei_03, battle 4",
+ "groups": [
+  "online"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_GOD": 1,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_MAP": "hei_03",
+  "TTYD_STORY": 11,
+  "TTYD_EXIT_FRAMES": 7600,
+  "TTYD_LABS": "all"
+ },
+ "online": {
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait_peer field 20000",
+     "wait 300",
+     "give 148",
+     "battle 4",
+     "wait 6400"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 1
+    },
+    "log_must": [
+     "battle \\d+: player 2 asked again \\(its invitation not taken there yet\\): invited again",
+     "battle \\d+: player 2 joins it under way at frame \\d+, as a watcher"
+    ],
+    "log_must_not": [
+     "battle \\d+: player 2 asked to join it: not now"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait_peer field 20000",
+     "wait 7000"
+    ],
+    "env": {
+     "TTYD_SYNC_LATE_NOT_HERE": 2,
+     "TTYD_SYNC_STALL_AT": "850:12000"
+    },
+    "log_must": [
+     "test: this game stands still 12000 ms",
+     "battle \\d+: invited to fight .*, but that enemy isn't here \\(test: still arriving\\)",
+     "battle \\d+: the invitation to join it under way not taken yet: asking again \\(2\\)",
+     "battle \\d+: joining it under way \\(player 1 at frame \\d+\\), as a watcher"
+    ],
+    "log_must_not": [
+     "asked to join it: not now"
+    ]
+   }
+  ],
+  "check": {
+   "battle_ended": true
+  }
+ },
+ "timeout": 420
+}

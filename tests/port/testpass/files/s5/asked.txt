@@ -1,0 +1,2 @@
+# Paper Cut: which save file from before 0.6.0 is the randomizer file (asked once)
+asked

@@ -10,7 +10,8 @@
  "env": {
   "TTYD_MAP": "gor_01",
   "TTYD_EXIT_FRAMES": 1200,
-  "TTYD_LABS": "all"
+  "TTYD_LABS": "all",
+  "TTYD_SET_lab_online_own": "1"
  },
  "online": {
   "link": "relay",
@@ -27,7 +28,7 @@
     "log_must": [
      "^\\[letters\\] a letters address made: ",
      "^\\[letters\\] player 2's letters address heard",
-     "^\\[friends\\] 'Test Guest' can be written to \\(letters address ",
+     "^\\[friends\\] a player's letters address kept",
      "^\\[letters\\] send to [0-9A-Z]{2}\\*{6}: 200 ok "
     ],
     "log_must_not": [
@@ -45,9 +46,9 @@
     "log_must": [
      "^\\[letters\\] a letters address made: ",
      "^\\[letters\\] player 1's letters address heard",
-     "^\\[friends\\] 'Test Host' can be written to \\(letters address ",
+     "^\\[friends\\] a player's letters address kept",
      "^\\[letters\\] the box looked at: 1 waiting",
-     "^\\[letters\\] 1 new letter \\(the first from 'Test Host'\\)"
+     "^\\[letters\\] 1 new letter"
     ]
    }
   ],

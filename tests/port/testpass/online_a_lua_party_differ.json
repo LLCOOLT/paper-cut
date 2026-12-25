@@ -11,8 +11,9 @@
  "backend": "headless",
  "env": {
   "TTYD_MAP": "gor_01,s_bero",
-  "TTYD_EXIT_FRAMES": 1100,
-  "TTYD_LABS": "all,lua_party"
+  "TTYD_EXIT_FRAMES": 12000,
+  "TTYD_LABS": "all,lua_party",
+  "TTYD_SET_lab_online_own": "1"
  },
  "online": {
   "link": "relay",
@@ -20,7 +21,8 @@
    {
     "role": "host",
     "input": [
-     "wait 1000"
+     "wait_peer field 9000",
+     "wait 300"
     ],
     "user_files": [
      "tests/port/testpass/files/luaparty/mods"
@@ -40,7 +42,8 @@
    {
     "role": "guest",
     "input": [
-     "wait 1000"
+     "wait_peer field 9000",
+     "wait 600"
     ],
     "log_must_not": [
      "^\\[luaparty\\]"

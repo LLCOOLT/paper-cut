@@ -1,0 +1,67 @@
+{
+ "desc": "#145: the launcher as RecompLauncher shows it (a disc in the Library, chosen, but never played here: no last_disc.txt), the tester's remake folder linked, Settings > Games and mods > Your games: HD textures' Prepare pressed (it reads the disc the launcher has chosen, never 'Choose your disc in the launcher's Library first'), then its Go there (the HD textures rows found): the launcher keeps drawing (the texture pack list it also finds looked over behind the frame) (no 'Frame slot 0 not free'), the small set is made, Play, and the game draws the plaza",
+ "groups": [
+  "i145",
+  "your_games",
+  "hd_prepare",
+  "launcher"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "disc": false,
+ "library": [
+  "us"
+ ],
+ "env": {
+  "TTYD_NO_LAUNCHER": null,
+  "TTYD_LABS": "all",
+  "TTYD_LAUNCHER_TAB": "Settings",
+  "TTYD_SETTINGS_TAB": "Games and mods/Your games",
+  "TTYD_REMAKE_PICK": "{remakedir}",
+  "TTYD_UI_CLICK": "yg_act_hd_textures|yg_go_hd_textures",
+  "TTYD_HD_PREPARE_ONLY": "a/a_mario,m/gor_01/",
+  "TTYD_LAUNCHER_SHOT": "20:went_there",
+  "TTYD_LAUNCHER_PLAY_AT": "45",
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "24",
+  "TTYD_WATCHDOG": 300,
+  "TTYD_EXIT_FRAMES": 3000
+ },
+ "settings": {
+  "texture_hd": 2,
+  "lab_hd_textures": 1,
+  "remake_look": 1,
+  "background_input": 1
+ },
+ "input": [
+  "until map ready 3000",
+  "until still 900",
+  "wait 20",
+  "shot played",
+  "end"
+ ],
+ "expect_shots": [
+  "played"
+ ],
+ "log_must": [
+  "^\\[remake\\] picker \\(TTYD_REMAKE_PICK\\): ",
+  "^\\[ui\\] click yg_act_hd_textures",
+  "^\\[ui\\] click yg_go_hd_textures",
+  "^\\[your games\\] go there: HD textures$",
+  "^\\[texpacks\\] list: \\d+ packs, looked over behind the frame in \\d+ ms$",
+  "^\\[hd\\] Done: [1-9]\\d* textures made",
+  "^\\[launcher\\] TTYD_LAUNCHER_PLAY_AT: Play",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "Frame slot \\d+ not free",
+  "The GPU stopped responding",
+  "Choose your disc in the launcher's Library first",
+  "(?i)validation error",
+  "(?i)device lost"
+ ],
+ "timeout": 400
+}

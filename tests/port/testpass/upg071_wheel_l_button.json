@@ -1,0 +1,56 @@
+{
+ "desc": "A 0.7.0 player had given L1 to one of the game's own buttons (B): the Partner wheel had no button left at all with Wheel on L. It is off for them, the wheel stays on the left stick press",
+ "groups": [
+  "upgrade",
+  "olddata",
+  "controls"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "user_gen": [
+  {
+   "script": "tools/port/old_files.py",
+   "args": [
+    "settings",
+    "0.7.0 setup plus,original,",
+    "skip_intro=1",
+    "fullscreen=0",
+    "discord_status=0",
+    "settings_hint_shown=1",
+    "update_check=0",
+    "paper_notes=0",
+    "background_input=1",
+    "pad2_b_p1=9"
+   ],
+   "dest": "settings.txt"
+  },
+  {
+   "script": "tools/port/old_files.py",
+   "args": [
+    "card",
+    "02_frankly",
+    "--file",
+    "none"
+   ],
+   "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+  }
+ ],
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "30",
+  "TTYD_PARTY": "1",
+  "TTYD_EXIT_FRAMES": 30000,
+  "TTYD_PADBIND_TEST": "xbox:lwheel",
+  "TTYD_LABS": null,
+  "TTYD_SETUP_BASELINE": null
+ },
+ "log_must": [
+  "^\\[padbind\\] lwheel: .*setting off$",
+  "^\\[padbind\\] lwheel: the left stick pressed held: the partner wheel open$",
+  "^\\[padbind\\] lwheel: L held: the partner wheel not open$",
+  "^\\[bindings\\] Wheel on L off: "
+ ],
+ "timeout": 400
+}

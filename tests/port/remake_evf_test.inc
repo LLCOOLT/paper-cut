@@ -12,7 +12,7 @@ static void test_evf() {
   using revfm::sat;
   using revfm::V3;
   using revfm::v3;
-  // ---- EventFilter: gor_01 starstone_white_end, frame 30 of 60 (pass mode 0, mask mode 1, one layer)
+  // ---- EventFilter: gor_01 #h3e7f8a6ce44cef3e, frame 30 of 60 (pass mode 0, mask mode 1, one layer)
   EventFilter f;
   beginFilter(f);
   f.maskMode = 1;
@@ -22,7 +22,7 @@ static void test_evf() {
   const LayerParams lp = layerParams(f.layer[0]);
   near("evf 1.10 params r", lp.rgb.x, 1.0, 1e-6);
   near("evf 1.10 params w", lp.w, 0.5, 1e-6);
-  // the white fade takes 1000 ms at the remake's cadence: get_frame_count is 2 per calc, 30 calcs of 33.3 ms
+  // the white fade takes 1000 ms at the remake's cadence: #he310e976a7b739ed is 2 per calc, 30 calcs of 33.3 ms
   near("evf time white_end 30 calcs", starWhiteAlpha(30 * kRemakeCalcUnits), 0.0, 1e-6);
   yes("evf 1.2 0x80 idle in mode 0", drawStageAt(f, kPt80) == -1);
   yes("evf 1.2 0x8e stage 2 in mode 0", drawStageAt(f, kPt8e) == 2);
@@ -41,7 +41,7 @@ static void test_evf() {
                                           drawStageAt(g, kPt80) == -1 && passModeLdr(2));
     g.passMode = 3;
     yes("evf 1.2 mode 3 at 0x8f only", drawStageAt(g, kPt8f) == 0 && drawStageAt(g, kPt8e) == -1);
-    // EndFilter hides 0x8e but not the TransferObj points (passMode kept)
+    // #he4a1004bff72ad24 hides 0x8e but not the TransferObj points (passMode kept)
     g.passMode = 1;
     endFilter(g);
     yes("evf 1.2 hidden 0x8e, 0x80 still", drawStageAt(g, kPt8e) == -1 && drawStageAt(g, kPt80) == 1);
@@ -194,7 +194,7 @@ static void test_evf() {
     feedbackOn(z, 0, 0);
     feedbackDraw(z);
     feedbackCalc(z, 2.0f);
-    yes("evf 3.2 msec 0 needs envBlurStop", !feedbackDone(z) && z.elapsed == 0.0f);
+    yes("evf 3.2 msec 0 needs #hdfd631ad7c0c2cdd", !feedbackDone(z) && z.elapsed == 0.0f);
   }
 
   // ---- distortion
@@ -228,7 +228,7 @@ static void test_evf() {
     yes("evf 4.1 amplitude 0 skipped", !distortionDraws(Distortion{}));
   }
 
-  // ---- monitor: the tec_screen_on state, pixel (0.25, 0.75), T 500; G and B read 0.40 and 0.30, R 0.60
+  // ---- monitor: the #h6d8d228abbc07ff8 state, pixel (0.25, 0.75), T 500; G and B read 0.40 and 0.30, R 0.60
   {
     Monitor m;
     m.caOn = true;
@@ -248,7 +248,7 @@ static void test_evf() {
     yes("evf 5.3 blur 0 without history", monitorConsts(Monitor{}).blurAlpha == 0.0f);
   }
 
-  // ---- OverWriteColor
+  // ---- #h345531b0f837a4a5
   {
     // the fill pixel: albedo (1.0, 0.5, 0.0), alpha 0.25, emission 2.0, emissionAlpha 1.0; t0 (0.2, 0.4, 0.6, 0.8);
     // t1.b 0.1
@@ -290,7 +290,7 @@ static void test_evf() {
     near("evf 6.10 t0 g", t0.y, 0.3031, 5e-5);
     near("evf 6.10 t0 b", t0.z, 0.2193, 5e-5);
     yes("evf 6.10 bytes", std::lround(t0.x * 255) == 103 && std::lround(t0.y * 255) == 77 && std::lround(t0.z * 255) == 56);
-    // under an owc_mask decal with a 0.8 and L 0.25: m 0.40, not painted
+    // under an #h104591f9ac089529 decal with a 0.8 and L 0.25: m 0.40, not painted
     const float m = 1.0f - 0.8f * (1.0f - 0.25f);
     near("evf 6.10 decal m", m, 0.40, 1e-6);
     near("evf 6.10 masked", owcWaveAlpha(w, v3(15.5f, 4.0f, -3.0f), 0.0f, m), 0.0, 1e-6);

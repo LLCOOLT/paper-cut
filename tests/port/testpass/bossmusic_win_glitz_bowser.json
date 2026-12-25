@@ -1,0 +1,52 @@
+{
+ "desc": "Bowser's fight at the Glitz Pit with the remake's music (the tester's own copy): the scene's track on the field's channel as the scene starts it, then his fight (tou_03's battle 24, chapter 3). The remake's theme for this fight plays with the scene's held, its win piece after it, and both are gone back in the field, where the scene's music comes back (the GameCube game keeps the scene's music all through: bossmusic_glitz_bowser_no_scene). (An area's ordinary win is logged by its key, a boss's by its file's own name: it isn't in the map)",
+ "groups": [
+  "bossmusic",
+  "remake_music"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "tou_03",
+  "TTYD_STORY": 143,
+  "TTYD_GOD": "1",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_REMAKE_MUSIC_DIR": "{remakedir}",
+  "TTYD_MUSIC_LOG": "1",
+  "TTYD_EXIT_FRAMES": 14000
+ },
+ "settings": {
+  "remake_music": 1
+ },
+ "input": [
+  "wait 60",
+  "bgm_field 195",
+  "wait 120",
+  "battle 24",
+  "wait_seq 4 3000",
+  "wait_command mario 3000",
+  "foe_hp 1",
+  "wait_seq 2 8000",
+  "wait 180",
+  "where bgm",
+  "end"
+ ],
+ "log_must": [
+  "^\\[music\\] BGM_EVT_KUPPA2: Remake: ",
+  "^\\[music\\] BGM_BOSS_STG8_KOOPA: Remake: #hf54f389440cb9ea8",
+  "^\\[music\\] BGM_BATTLE_WIN1: Remake: (?!#h)\\S+_Win_opus",
+  "BGM_EVT_KUPPA2 \\(channel 0\\)",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "STUCK",
+  "OSPanic",
+  "\\[input\\] FAIL",
+  "can't be played"
+ ],
+ "timeout": 600
+}

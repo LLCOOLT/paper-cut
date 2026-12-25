@@ -1,0 +1,47 @@
+{
+ "desc": "GitHub #142 follow-up: Rogueport Square (gor_01) on Vulkan, remake models in the remake room, Paper shadows Off: the shadows under Mario and Goombella to compare with On and High. Full-size still: stand",
+ "groups": [
+  "refl142"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 2400,
+  "TTYD_SHOT_FINAL": "1",
+  "TTYD_WINDOW_SIZE": "1920x1080",
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_MODELS": "1",
+  "TTYD_REMAKE_MAPS": "1",
+  "TTYD_GPU": "vulkan"
+ },
+ "settings": {
+  "skip_any_scene": 1,
+  "background_input": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1,
+  "paper_shadows": 0
+ },
+ "input": [
+  "press_until_control b 900",
+  "wait 240",
+  "shot stand",
+  "end"
+ ],
+ "expect_shots": [
+  "stand"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[remake3d\\] reflection stage gor_01: cubes .*; its own passes not drawn \\(unused\\)$"
+ ],
+ "log_must_not": [
+  "OSPanic"
+ ],
+ "timeout": 600,
+ "new": true
+}

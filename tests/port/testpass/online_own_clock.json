@@ -1,0 +1,67 @@
+{
+ "desc": "Each their own game: the guest's file has a contact lens ordered at a play time days past the host's clock, the host's none. The host's order is made on its own clock (0.7.0 took the time as it was and waited for hours). Then the host makes one: made on the guest's clock too, and the guest's time never comes back over the host's own",
+ "groups": [
+  "online",
+  "online_own_share"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_EXIT_FRAMES": 40000,
+  "TTYD_SET_lab_online_own": "1",
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": 70
+ },
+ "online": {
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait_peer here 9000",
+     "until gswf 1489 9000",
+     "wait 200",
+     "until gsw 110=0 600",
+     "gsw 115 5",
+     "wait 500",
+     "until gsw 115=5 30",
+     "wait 700"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": -1
+    },
+    "log_must": [
+     "merge: joined the other game's progress",
+     "merge: GSW 108: the other game's time"
+    ],
+    "log_must_not": [
+     "DRIFT"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait_peer here 9000",
+     "wait 200",
+     "until gsw 110=0 600",
+     "wait 2400"
+    ],
+    "env": {
+     "TTYD_GSW": "110:16,111:1",
+     "TTYD_SYNC_AT": 400,
+     "TTYD_GSWF": "1489"
+    },
+    "log_must": [
+     "merge: joined the other game's progress",
+     "\\[share\\] GSW 108: a time",
+     "merge: GSW 108: a time made in the other game: now"
+    ],
+    "log_must_not": [
+     "DRIFT"
+    ]
+   }
+  ]
+ },
+ "timeout": 300
+}

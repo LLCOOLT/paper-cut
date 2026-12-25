@@ -1,0 +1,62 @@
+{
+ "desc": "Real-time guards off (Faster battles 2x): enemy attacks stay at 2x and their guard windows are widened to the same time instead, as before 0.7.1",
+ "groups": [
+  "battle_speed"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "hei_01",
+  "TTYD_STORY": "70",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 30000,
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_AUTO_BATTLE_TURNS": "200",
+  "TTYD_GOD": "1",
+  "TTYD_BATTLE_SPEED_LOG": "1",
+  "TTYD_PARTY": "1"
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "battle_speed": 2,
+  "battle_speed_guard": 0
+ },
+ "input": [
+  "wait 240",
+  "press_until_control b 1500",
+  "wait 30",
+  "where",
+  "battle 0",
+  "wait_seq 4 1500",
+  "wait 20",
+  "wait_command mario 3000",
+  "foe_hp 30",
+  "wait 220",
+  "shot 01_battle",
+  "wait 1500",
+  "shot 02_battle",
+  "wait_battle 2400",
+  "foe_hp 1",
+  "wait_seq 2 30000",
+  "until still 900",
+  "wait 60",
+  "end"
+ ],
+ "expect_shots": [
+  "01_battle",
+  "02_battle"
+ ],
+ "log_must": [
+  "^\\[battlespeed\\] retrace \\d+: 200%",
+  "^\\[battlespeed\\] retrace \\d+: a guard judged at 200%",
+  "^\\[battlespeed\\] retrace \\d+: a guard window of \\d+ frames is \\d+ at 200%"
+ ],
+ "log_must_not": [
+  "an enemy attacks: guard at 1x",
+  "declared: 1x until its guard"
+ ],
+ "timeout": 600
+}

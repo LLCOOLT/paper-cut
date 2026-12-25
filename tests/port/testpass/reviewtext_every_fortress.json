@@ -1,0 +1,57 @@
+{
+ "desc": "0.7.1 review F2: Place name on every area entry on, story 200: Petalburg's west field (hei_06) shows Petal Meadows, and walked into Shhwonk Fortress (hei_07) while it is still up, that banner goes with the room (as the game's own does) and the fortress's own comes up once Mario is free: the still says Shhwonk Fortress, never Petal Meadows. Stills: the fortress's banner, gone, Petal Meadows' again",
+ "versions": [
+  "us"
+ ],
+ "env": {
+  "TTYD_MAP": "hei_06",
+  "TTYD_STORY": "200",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 6000
+ },
+ "settings": {
+  "area_banner_every": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "until control 1500",
+  "wait 60",
+  "practice warp hei_07",
+  "wait_map hei_07 1500",
+  "until control 1500",
+  "wait 70",
+  "shot banner",
+  "wait 260",
+  "shot gone",
+  "practice warp hei_06",
+  "wait_map hei_06 1500",
+  "until control 1500",
+  "wait 70",
+  "shot back",
+  "end"
+ ],
+ "timeout": 300,
+ "expect_shots": [
+  "banner",
+  "gone",
+  "back"
+ ],
+ "log_must": [
+  "^\\[place\\] banner for hei cut: the room changes$",
+  "^\\[place\\] banner for stn \\(map hei_07\\)$",
+  "^\\[place\\] stn's name: the English$",
+  "^\\[place\\] banner for hei \\(map hei_06\\)$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "font: no glyph for",
+  "\\[input\\] FAIL"
+ ],
+ "groups": [
+  "place_names",
+  "place_banners_071",
+  "reviewtext_071"
+ ],
+ "new": true
+}

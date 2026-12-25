@@ -1,5 +1,5 @@
 {
- "desc": "Super Paper Mario bosses' move sweep, Mr. L's rematch: as spmb_sweep_mrl, with $TTYD_SPMB_LTYPE=1 (spmb_fight_ltype's set-up): Brobot L-type plays each of its moves (Rocket Punch, Mustache Cutter, Missile Volley, Hand Slam), breaks, and Mr. L plays his on foot, three stills of each (spmbsheet_ltype_*); tools/port/boss_sheet.py auto makes the contact sheet",
+ "desc": "Super Paper Mario bosses' move sweep, Mr. L's rematch: as spmb_sweep_mrl, with $TTYD_SPMB_LTYPE=1 (spmb_fight_ltype's set-up): Brobot L-type plays each of its moves (Rocket Punch, Mustache Cutter, Missile Volley, Hand Slam), breaks, and Mr. L plays his on foot, three stills of each (spmbsheet_ltype_*); tools/port/boss_sheet.py auto makes the contact sheet. What hits it lands on what's drawn and its shadow is about its size ($TTYD_BOSS_CONTACT)",
  "groups": [
   "spm_bosses",
   "spmb_sweep"
@@ -20,7 +20,8 @@
   "TTYD_SPM_SOURCE": "{spmdisc}",
   "TTYD_SPMB_TEST": "5",
   "TTYD_SPMB_LTYPE": "1",
-  "TTYD_SPMB_SWEEP": "1"
+  "TTYD_SPMB_SWEEP": "1",
+  "TTYD_BOSS_CONTACT": "1"
  },
  "settings": {
   "background_input": 1,
@@ -46,12 +47,14 @@
   "^\\[spmb\\] Mr\\. L: his rematch, in Brobot L-type",
   "^\\[spmb\\] sweep: Mr\\. L plays move 45 ",
   "^\\[spmb\\] Brobot L-type breaks: Mr\\. L jumps out",
-  "^\\[spmb\\] sheet: Mr\\. L move 1 c_hit"
+  "^\\[spmb\\] sheet: Mr\\. L move 1 c_hit",
+  "^\\[contact\\] .*: its shadow .*: OK$"
  ],
  "log_must_not": [
   "OSPanic",
   "STUCK",
-  "\\*\\*\\* crash"
+  "\\*\\*\\* crash",
+  "^\\[contact\\] .*: (THROUGH|SHORT|OVERSIZED|SMALL)$"
  ],
  "timeout": 2700,
  "expect_shots": [

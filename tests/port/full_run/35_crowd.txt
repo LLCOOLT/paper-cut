@@ -239,6 +239,33 @@ walk_to -10 -80 600
 walk_to -10 180 600
 walk_to 130 180 400
 walk_to 130 -110 600
+wait 200                         # not up before the crowd is here (seed CLASSIC1: 17 stayed at 70..99, 71..149 on this
+wait_punies 95 600               # floor for good and 38b's platform wanted them): round again for the ones left behind
+unless punies 95; walk_to 130 110 600
+unless punies 95; walk_to 85 110 400
+unless punies 95; wait 200
+unless punies 95; walk_to -10 180 600
+unless punies 95; walk_to -10 -80 600
+unless punies 95; wait 120
+unless punies 95; walk_to -10 180 600
+unless punies 95; walk_to 85 110 600
+unless punies 95; wait 200
+unless punies 95; walk_to 130 110 400
+unless punies 95; walk_to 130 -110 600
+unless punies 95; wait 200
+unless punies 95; walk_to 130 110 600
+unless punies 95; walk_to 85 110 400
+unless punies 95; wait 200
+unless punies 95; walk_to -10 180 600
+unless punies 95; walk_to -10 -80 600
+unless punies 95; wait 120
+unless punies 95; walk_to -10 180 600
+unless punies 95; walk_to 85 110 600
+unless punies 95; wait 200
+unless punies 95; walk_to 130 110 400
+unless punies 95; walk_to 130 -110 600
+unless punies 95; wait 200
+wait_punies 95 600
 walk_to 125 -124 100             # west of the floor's side pipe dokan3 (141 -294 -124): up to dokan2 (y 30)
 wait 200
 stick 127 0 60

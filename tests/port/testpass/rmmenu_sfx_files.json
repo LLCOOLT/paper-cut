@@ -1,0 +1,69 @@
+{
+ "desc": "The file select's own sounds with the tester's remake: in, along it, a file chosen and started",
+ "groups": [
+  "audio",
+  "remake_sfx",
+  "remake_menu_sfx"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "user_files": [
+  "tests/port/upgrade/0.4.1/card1.gci>USA/Card A/01-G8ME-mariost_save_file.gci"
+ ],
+ "env": {
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_TITLE_MENU": 1,
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 60000,
+  "TTYD_REMAKE_MUSIC_DIR": "{remakedir}",
+  "TTYD_REMAKE_SFX": "1",
+  "TTYD_REMAKE_SFX_LOG": "1"
+ },
+ "settings": {
+  "background_input": 1,
+  "remake_models_on": 0,
+  "remake_maps_on": 0,
+  "texture_remake_icons": 1,
+  "texture_remake_ui": 1,
+  "texture_remake_hud": 1,
+  "texture_remake_battle": 1,
+  "texture_remake_tattle": 1,
+  "remake_sfx_on": 1,
+  "remake_look": 0
+ },
+ "input": [
+  "wait 900",
+  "wait 7200  # (a fresh user folder: the remake's sound tables are made from its files first, a minute or two)",
+  "press start",
+  "wait 120",
+  "press a",
+  "wait_seq 6 900",
+  "wait 480",
+  "press right",
+  "wait 40",
+  "press left",
+  "wait 40",
+  "press a",
+  "wait 120",
+  "press b",
+  "wait 60",
+  "press a",
+  "wait 60",
+  "press a",
+  "wait_seq 2 3000",
+  "wait 240",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[remake sfx\\] own #hfaa453628d6c7d99 ",
+  "^\\[remake sfx\\] own #ha6c71c1aca004f44 ",
+  "^\\[remake sfx\\] own #hc9aab2637048fa92 ",
+  "^\\[remake sfx\\] own #hfee7e17d9c6b2a9d "
+ ],
+ "exit": "any",
+ "timeout": 900
+}

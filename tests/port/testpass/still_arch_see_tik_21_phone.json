@@ -1,5 +1,5 @@
 {
- "desc": "Still: Rogueport Underground, the spike room (tik_21) with the remake on (the phone tier): the arch, which the room script fades to its Transparency_Disappear opacity while Mario stands in its x range, drawn as the remake's forward pass blends it: the arch lit on its own (its picture, its bake) and laid over the lit room behind at that opacity, so what is behind shows through a soft arch. Shots: out (solid), mid (partway through the fade), in (faded). $TTYD_REMAKE_TRANSLUCENT=0 keeps them solid",
+ "desc": "Still: Rogueport Underground, the spike room (tik_21) with the remake on (the phone tier): the arch, which the room script fades to its #h0b33eb6512ba0a7d opacity while Mario stands in its x range, drawn as the remake's forward pass blends it: the arch lit on its own (its picture, its bake) and laid over the lit room behind at that opacity, so what is behind shows through a soft arch. Shots: out (solid), mid (partway through the fade), in (faded). $TTYD_REMAKE_TRANSLUCENT=0 keeps them solid",
  "groups": [
   "remake_flicker"
  ],
@@ -43,7 +43,7 @@
  ],
  "log_must": [
   "^\\[input\\] end$",
-  "^\\[remake3d\\] translucent tik_21 (#hd51102a05c860e9d|#hd510ffa05c860984|#hd51100a05c860b37|#hd510fda05c86061e|#hd510fea05c8607d1|#hd510fba05c8602b8): Transparency_Disappear while the player's x is in"
+  "^\\[remake3d\\] translucent tik_21 (#hd51102a05c860e9d|#hd510ffa05c860984|#hd51100a05c860b37|#hd510fda05c86061e|#hd510fea05c8607d1|#hd510fba05c8602b8): #h0b33eb6512ba0a7d while the player's x is in"
  ],
  "log_must_not": [
   "OSPanic",

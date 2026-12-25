@@ -74,6 +74,7 @@
   "end"
  ],
  "log_must": [
+  "^\\[pixl\\] -: first strike: \\S+ on unit \\d+$",
   "^\\[luigi_partners\\] Blooey in partner slot 1$",
   "^\\[luigi_partners\\] first strike on '",
   "^\\[battle log\\] Blooey appeals to the crowd\\.$"

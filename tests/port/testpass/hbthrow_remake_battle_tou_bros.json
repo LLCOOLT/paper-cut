@@ -1,5 +1,5 @@
 {
- "desc": "Hammer, Fire and Boomerang Bros in battle, remake look (playtest 3 report: 'Hammer Bros, Fire Bros and Boomerang Bros throw their bro and not their weapon'): the Glitz Pit's Hamma, Bamma and Flare match (tou setup 17), Remake characters On with the tester's remake, Remake rooms and 2D off. Each Bro is the remake's model (BRSH, BRSF, BRSB: two of them named by key, so the characters ask for the remake's names themselves), and what it throws (parts 2-7 of c_burosu_h, _f, _b: no main part, untargetable, placed in the world, BRO_A_1B) stays the GameCube's hammer, fireball and boomerang, logged once each as not a character. Stills every 10 frames over the first enemy turns (the Hammer Bro's hammers near b050, the Fire Bro's fireball near b200, the Boomerang Bro's boomerang near b210)",
+ "desc": "Hammer, Fire and Boomerang Bros in battle, remake look (playtest 3 report: 'Hammer Bros, Fire Bros and Boomerang Bros throw their bro and not their weapon'): the Glitz Pit's Hamma, Bamma and Flare match (tou setup 17), Remake characters On with the tester's remake, Remake rooms and 2D off. Each Bro is the remake's model (#h510304a76914a4ce, #h5102fea769149a9c, BRSB: two of them named by key, so the characters ask for the remake's names themselves), and what it throws (parts 2-7 of c_burosu_h, _f, _b: no main part, untargetable, placed in the world, BRO_A_1B) stays the GameCube's hammer, fireball and boomerang, logged once each as not a character. Stills every 10 frames over the first enemy turns (the Hammer Bro's hammers near b050, the Fire Bro's fireball near b200, the Boomerang Bro's boomerang near b210)",
  "groups": [
   "rmcharsonly",
   "hbthrow"
@@ -275,9 +275,9 @@
   "wait 10",
   "shot b118",
   "wait 10",
-  "shot b119",
+  "shot brosfx119",
   "wait 10",
-  "shot b120",
+  "shot brosfx120",
   "wait 10",
   "shot b121",
   "wait 10",
@@ -309,7 +309,7 @@
   "wait 10",
   "shot b135",
   "wait 10",
-  "shot b136",
+  "shot brosfx136",
   "wait 10",
   "shot b137",
   "wait 10",
@@ -359,7 +359,7 @@
   "wait 10",
   "shot b160",
   "wait 10",
-  "shot b161",
+  "shot brosfx161",
   "wait 10",
   "shot b162",
   "wait 10",
@@ -647,9 +647,9 @@
  ],
  "log_must": [
   "^\\[input\\] battle with ",
-  "^\\[remake3d\\] c_burosu_h BRO_S_1 -> BRSH\\.bfres\\.zst ",
-  "^\\[remake3d\\] c_burosu_f BRO_S_1 -> BRSF\\.bfres\\.zst ",
-  "^\\[remake3d\\] c_burosu_b BRO_S_1 -> BRSB\\.bfres\\.zst ",
+  "^\\[remake3d\\] c_burosu_h BRO_S_1 -> #h510304a76914a4ce\\.bfres\\.zst ",
+  "^\\[remake3d\\] c_burosu_f BRO_S_1 -> #h5102fea769149a9c\\.bfres\\.zst ",
+  "^\\[remake3d\\] c_burosu_b BRO_S_1 -> #h5102faa7691493d0\\.bfres\\.zst ",
   "^\\[remake3d\\] not a character: c_burosu_h BRO_A_1B \\(a part thrown apart from its unit\\): the GameCube's$",
   "^\\[remake3d\\] not a character: c_burosu_f BRO_A_1B \\(a part thrown apart from its unit\\): the GameCube's$",
   "^\\[remake3d\\] not a character: c_burosu_b BRO_A_1B \\(a part thrown apart from its unit\\): the GameCube's$"

@@ -1,0 +1,71 @@
+{
+ "desc": "upgrade, going back: 0.7.0 on the folder this release wrote (a Legend setting, a Legend rank, hints, the Star Finder badge worn): the file select, file 1 loads where it was saved, its badge page opens, a fight is won and it saves again; the settings as 0.7.0 reads them (its own shuffle can draw a track the disc hasn't, silent till 0.7.1: let through here)",
+ "groups": [
+  "upgrade",
+  "upgrade070"
+ ],
+ "versions": [
+  "us"
+ ],
+ "tree": "ref070",
+ "user_from": "upgrade070_new",
+ "allow_failures": [
+  "silent_battle"
+ ],
+ "env": {
+  "TTYD_LABS": null,
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 14000,
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_GOD": "1",
+  "TTYD_SETTINGS_SAVE_AT_END": "1",
+  "TTYD_SETTINGS_DUMP": "{out}/settings_dump.txt"
+ },
+ "input": [
+  "press_until_seq a 1 4800",
+  "press_until_seq start 6 1200",
+  "wait 600",
+  "shot l1_files",
+  "press a",
+  "wait 300",
+  "shot l1_list",
+  "press_until_map a gor_04 3000",
+  "wait 300",
+  "press_until_control b 1500",
+  "wait 30",
+  "shot l2_loaded",
+  "where",
+  "press_until_menu start 600",
+  "press_until_tab right badges 600",
+  "press a",
+  "wait 60",
+  "shot badges",
+  "press b",
+  "wait 40",
+  "press b",
+  "wait 40",
+  "press b",
+  "press_until_control b 600",
+  "wait 30",
+  "battle 1",
+  "wait 120",
+  "wait_battle 9000",
+  "press_until_control b 1500",
+  "wait 60",
+  "shot after_battle",
+  "save",
+  "wait 200",
+  "end"
+ ],
+ "expect_shots": [
+  "l1_files",
+  "l1_list",
+  "l2_loaded",
+  "badges",
+  "after_battle"
+ ],
+ "log_must": [
+  "^\\[input\\] where: map 'gor_04', Mario at"
+ ],
+ "timeout": 500
+}

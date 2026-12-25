@@ -1,0 +1,48 @@
+{
+ "desc": "Full-seed playthrough, Paper Cut's open world with shops, troubles, Mystery, partner moves and every entrance shuffle on (seed RFHEAVY2: badges, items, Star Pieces, Shine Sprites, key items and partners by its logic): every place walked in an order the logic allows from what the file holds, each taken the game's way where the harness knows one (field item, block, chest, bush, script) and checked against the seed (port/include/port/rando_fullrun.h)",
+ "groups": [
+  "rando",
+  "randofull"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "21",
+  "TTYD_PARTY": "1",
+  "TTYD_OPEN_SEED": "RFHEAVY2",
+  "TTYD_GOD": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_EXIT_FRAMES": 4000000,
+  "TTYD_OPEN_RULES": "0,0,23,15",
+  "TTYD_GOD_POWER": "4",
+  "TTYD_AUTO_BATTLE_RUN": "1",
+  "TTYD_FULLRUN_SEGMENTS": "{repo}/tests/port/full_run;{repo}/tests/port/fullrun_open",
+  "TTYD_AUTO_CHOICE": "pc_cj_rows:1,mac_0_084_02_yesno:0,mac_0_084_03_yesno:1,mac_majin_17:1,mac_0_103_03_yesno:1,mac_0_121_02_yesno:1",
+  "TTYD_PAD_UNPLUG": "2@0,3@0,4@0"
+ },
+ "input": "tests/port/input/rando_fullrun.txt",
+ "log_must": [
+  "\\[fullrun\\] start: an open-world file",
+  "\\[fullrun\\] walk over: \\d+ checks, \\d+ pass, 0 fail, \\d+ given, \\d+ impossible, 0 out of logic",
+  "\\[fullrun\\] goal: \\d+ Crystal Stars in hand, \\d+ asked: the door opens",
+  "\\[input\\] where: map 'end_00'",
+  "\\[input\\] end"
+ ],
+ "log_must_not": [
+  "\\[fullrun\\] FAIL",
+  ": FAIL \\(",
+  "FAIL: out of logic",
+  "\\*\\*\\* crash",
+  "archipelago: the server refused"
+ ],
+ "timeout": 12600,
+ "allow_failures": [
+  "stuck",
+  "input"
+ ]
+}

@@ -1,0 +1,54 @@
+{
+ "desc": "Back to file select asked during a battle (its command menu up, $TTYD_FILE_SELECT_BACK_AT as the confirmed row asks): the reset waits for the battle, which ends the game's own way (the field put back), then the title and the files; a file loaded from there plays",
+ "groups": [
+  "battles",
+  "file_select_back"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "user_files": [
+  "tests/port/upgrade/0.4.1/card1.gci>USA/Card A/01-G8ME-mariost_save_file.gci"
+ ],
+ "env": {
+  "TTYD_MAP": "hei_01",
+  "TTYD_STORY": 70,
+  "TTYD_FILE_SELECT_BACK_AT": "1400",
+  "TTYD_EXIT_FRAMES": 9000
+ },
+ "input": [
+  "until map ready 1800",
+  "battle 0",
+  "until battle menu mario 1200",
+  "shot fsbt_battle",
+  "wait_seq 6 2400",
+  "wait 200",
+  "shot fsbt_files",
+  "press a",
+  "wait 90",
+  "press a",
+  "wait_seq 2 3000",
+  "until map ready 1800",
+  "wait 60",
+  "shot fsbt_loaded",
+  "where",
+  "end"
+ ],
+ "expect_shots": [
+  "fsbt_battle",
+  "fsbt_files",
+  "fsbt_loaded"
+ ],
+ "log_must": [
+  "\\[file-select\\] TTYD_FILE_SELECT_BACK_AT: asked",
+  "\\[reset\\] type 1 from sequence 4: back to the title",
+  "\\[file-select\\] at the file select",
+  "\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\[file-select\\] .*never came",
+  "\\[file-select\\] refused"
+ ],
+ "timeout": 400
+}

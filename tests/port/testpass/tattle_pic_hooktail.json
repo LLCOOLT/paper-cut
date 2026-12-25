@@ -1,0 +1,44 @@
+{
+ "desc": "Tattle card picture of Hooktail (a vanilla boss, the reference for the Sticker Star bosses': the picture fills its frame): the raid's Hooktail tattled by Goombella (TTYD_AUTO_TATTLE), the card captured (TTYD_TATTLE_SHOT); tattle_check wants its picture to fill a good share of the frame",
+ "groups": [
+  "tattle"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "settings": {
+  "skip_scenes": 1,
+  "skip_any_scene": 1
+ },
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1,2,3,4,5,6,7",
+  "TTYD_RAID_TEST": "1",
+  "TTYD_RAID_SOLO": "1",
+  "TTYD_RAID_WEEK": "1",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_AUTO_BATTLE_TURNS": 200,
+  "TTYD_AUTO_TATTLE": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_TATTLE_SHOT": "1",
+  "TTYD_AUTO_TEXT_DELAY": 100,
+  "TTYD_EXIT_FRAMES": 14000
+ },
+ "expect_shots": [],
+ "log_must": [
+  "\\[tattle\\] card: kind 23 "
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash"
+ ],
+ "timeout": 500,
+ "tattle_check": {
+  "min": 0.12,
+  "max": 0.95,
+  "count": 1,
+  "aspect": true
+ }
+}

@@ -1,0 +1,64 @@
+{
+ "desc": "Place sign (#118): the remake linked, \"Place name on every area entry\" never picked, so the remake's small sign: it slides in once Mario is free in the sewers (tik_01), goes after three seconds, and comes back with the status bar when Mario stands still ten seconds",
+ "groups": [
+  "place_names",
+  "place_sign"
+ ],
+ "new": true,
+ "versions": [
+  "us"
+ ],
+ "settings": {
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1
+ },
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 3000,
+  "TTYD_REMAKE_ROOT": "{remakedir}"
+ },
+ "timeout": 300,
+ "input": [
+  "shot clip_start",
+  "wait 40",
+  "shot sign_in",
+  "wait 100",
+  "shot sign",
+  "wait 130",
+  "shot clip_end",
+  "wait 70",
+  "shot gone",
+  "stick 127 0 50",
+  "wait 760",
+  "shot bar_sign",
+  "end"
+ ],
+ "expect_shots": [
+  "sign",
+  "gone",
+  "bar_sign"
+ ],
+ "log_must": [
+  "^\\[place\\] sign layout: ",
+  "^\\[place\\] sign picture: read$",
+  "^\\[place\\] sign \\(map tik_01\\)$",
+  "^\\[place\\] sign closing: its time$",
+  "^\\[place\\] sign \\(map tik_01\\) with the status bar$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic"
+ ],
+ "start": "tik_01@dokan_2.s405",
+ "user_from": "remake2d_prepare",
+ "clip": {
+  "from": "@clip_start",
+  "to": "@clip_end",
+  "step": 2,
+  "width": 1280,
+  "max_mb": 100,
+  "feature": "The small place sign",
+  "shows": "entering an area: the sign slides in, stays three seconds, slides out"
+ }
+}

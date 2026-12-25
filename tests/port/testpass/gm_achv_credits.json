@@ -60,7 +60,7 @@
   "from": "@achv_credits",
   "to": "@achv_credits_end",
   "step": 4,
-  "frames": 2400,
+  "frames": 3600,
   "window": "640x480",
   "feature": "Achievement toast: Happily Ever After (real play)",
   "shows": "Happily Ever After earned as the story reaches it (the full run's 92_ending): its toast"

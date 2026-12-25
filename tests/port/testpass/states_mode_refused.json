@@ -1,0 +1,43 @@
+{
+ "desc": "A save state against a mode: one made in the story, then the boss rush begins: loading the story's state and saving one of its own are both refused in words, and the rush goes on (a loaded one left the rush running over the story, with the lent pouch the file's)",
+ "groups": [
+  "saves"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "timeout": 300,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_MODE_TEST": "rush:1",
+  "TTYD_EXIT_FRAMES": 6000
+ },
+ "input": [
+  "dev until control 1800",
+  "state save 1",
+  "wait 60",
+  "wait 1500",
+  "state load 1",
+  "wait 30",
+  "shot refused",
+  "wait 30",
+  "state save 2",
+  "wait 60",
+  "end"
+ ],
+ "expect_shots": [
+  "refused"
+ ],
+ "log_must": [
+  "\\[savestate\\] state 1 made in: file \\d+, holder 0, run 0",
+  "(?s)\\[savestate\\] Saved state 1.*\\[modes\\] boss rush started.*\\[savestate\\] Not while a mode runs: leave it first\\..*\\[savestate\\] Not while a mode runs: leave it first\\."
+ ],
+ "log_must_not": [
+  "\\[savestate\\] Loaded state",
+  "\\[savestate\\] Saved state 2"
+ ]
+}

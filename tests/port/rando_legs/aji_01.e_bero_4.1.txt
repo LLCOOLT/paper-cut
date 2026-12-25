@@ -1,0 +1,3 @@
+# from the story chain's 84_card_keys (tools/port/rando_legs.py)
+#at 161 0 0
+walk_to e_bero_4 3000

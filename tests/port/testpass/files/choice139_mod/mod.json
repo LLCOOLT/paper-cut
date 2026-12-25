@@ -1,0 +1,8 @@
+{
+  "id": "test.paper-cut.choice139",
+  "name": "Choice test (#139)",
+  "version": "1.0",
+  "author": "Paper Cut tests",
+  "description": "A text mod whose lines for the badge shop's two choices have no <select> in them: the game shows its own choice in their place (choice139_mod_no_select).",
+  "games": ["G8ME01"]
+}

@@ -1,0 +1,54 @@
+{
+ "desc": "Playing together, a guest's message for others that holds a change to the world (its story, items or coins; TTYD_NET_FUZZ_INJECT on the host, as player 2's) is left out and said once: only a battle's or a scene's words go that way. Before, the host took it past the check on what a guest may change",
+ "groups": [
+  "online"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "gor_01"
+ },
+ "online": {
+  "link": "relay",
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 60",
+     "coins 150",
+     "wait_peer here 60000",
+     "wait 1500"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_EXIT_FRAMES": 30000,
+     "TTYD_NET_FUZZ_FROM": 600,
+     "TTYD_NET_FUZZ_INJECT": "r:2:50:8@0=81089CFF00000000;r:2:50:6@0=810490010000"
+    },
+    "log_must": [
+     "fuzz: inject: taken",
+     "player 2's message for others holds one of type 8: left out",
+     "player 2's message for others holds one of type 4: left out",
+     "at the end, map \\S+ story -?\\d+ coins 150"
+    ],
+    "log_must_not": [
+     "merge: story",
+     "merge: coins"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait_peer here 60000",
+     "wait 2100"
+    ],
+    "env": {
+     "TTYD_EXIT_FRAMES": 30000
+    }
+   }
+  ]
+ },
+ "timeout": 400
+}

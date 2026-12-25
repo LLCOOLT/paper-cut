@@ -1,0 +1,78 @@
+{
+ "desc": "A Paper Mario 64 boss fought in Star Haven plays its own battle theme: a 0.7.0 settings file a setup left with pm64_boss_music off (no row shows it) gets it back once (pm64_boss_music_071), then Jr. Troopa met in Star Haven as a memory (the plaza's gold pipe, the bump into him) plays PM64's Jr. Troopa Battle, not TTYD's mid-boss theme (0.7.1 playtest: every PM64 boss)",
+ "groups": [
+  "pm64",
+  "bossmusic"
+ ],
+ "versions": [
+  "us"
+ ],
+ "settings": {
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1,
+  "background_input": 1,
+  "pm64_partners": 1,
+  "pm64_join": 1,
+  "pm64_bosses": 1,
+  "pm64_story_bosses": 1,
+  "pm64_haven_bosses": 1,
+  "pm64_boss_music": 0,
+  "pm64_boss_music_071": 0
+ },
+ "env": {
+  "TTYD_LABS": "pm64_integration",
+  "TTYD_PM64_ROM": "{pm64rom}",
+  "TTYD_PM64_LOG": 1,
+  "TTYD_GOD": 1,
+  "TTYD_GSW": "2024:1",
+  "TTYD_GOD_POWER": 10,
+  "TTYD_EXIT_FRAMES": 16000,
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": 405,
+  "TTYD_PARTY": "1"
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "until still 900",
+  "wait 20",
+  "goto 350 60 410",
+  "wait 40",
+  "hold down 40",
+  "wait_map tik_hv 900",
+  "until still 900",
+  "until message waiting 900",
+  "wait 20",
+  "press_until_control a 1800",
+  "wait 60",
+  "shot room",
+  "walk_to npc pc_pm64_sb22",
+  "until still 600",
+  "wait 20",
+  "shot boss",
+  "press a",
+  "wait_seq 4 900",
+  "wait_command mario 3000",
+  "wait 120",
+  "end"
+ ],
+ "expect_shots": [
+  "room",
+  "boss"
+ ],
+ "log_must": [
+  "\\[pm64\\] TTYD_PM64_ROM: linked US",
+  "\\[setup\\] Paper Mario 64 bosses' own battle themes back on",
+  "\\[pm64\\] story boss: Jr\\. Troopa met \\(talk\\) in tik_hv",
+  "\\[music\\] BGM_CHUBOSS_BATTLE1: Paper Mario 64: Jr\\. Troopa Battle \\(a Paper Mario 64 boss's own\\)",
+  "\\[music\\] battle music: BGM_CHUBOSS_BATTLE1",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\[music\\] battle with no music",
+  "boss song 0x[0-9A-F]+ (can't be|not) played",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 600
+}

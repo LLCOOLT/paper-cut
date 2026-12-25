@@ -1,0 +1,3 @@
+# from the story chain's 81_moon (tools/port/rando_legs.py)
+#at -113 0 -170
+walk_to e_bero 3000

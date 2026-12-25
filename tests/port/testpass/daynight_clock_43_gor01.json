@@ -1,0 +1,59 @@
+{
+ "desc": "Day and night's on-screen time at 4:3 (no widescreen): noon and night in 12-hour, night in 24-hour; it stays under the coins inside the picture",
+ "groups": [
+  "daynight",
+  "looks"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 3000
+ },
+ "settings": {
+  "daynight": 1,
+  "widescreen": 0,
+  "window_w": 960,
+  "window_h": 720,
+  "background_input": 1
+ },
+ "input": [
+  "press_until_control b 600",
+  "until still",
+  "setting daynight_test_hour 49",
+  "wait 150 # dwell",
+  "shot noon_12h",
+  "coins 50",
+  "wait 40 # dwell",
+  "shot hud_out",
+  "setting daynight_test_hour 85",
+  "wait 150 # dwell",
+  "shot night_12h",
+  "setting daynight_clock_form 1",
+  "wait 30 # dwell",
+  "shot night_24h",
+  "end"
+ ],
+ "expect_shots": [
+  "noon_12h",
+  "night_12h",
+  "night_24h",
+  "hud_out"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[daynight\\] clock shown: 12:00 PM \\(12-hour, Real time, the sun\\)$",
+  "^\\[daynight\\] clock shown: 21:00 \\(24-hour, Real time, the moon\\)$"
+ ],
+ "log_must_not": [
+  "(?i)validation error",
+  "(?i)device lost",
+  "\\[hooks\\] FULL",
+  "\\*\\*\\* crash"
+ ],
+ "timeout": 420
+}

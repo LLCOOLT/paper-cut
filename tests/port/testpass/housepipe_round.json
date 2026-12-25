@@ -1,0 +1,91 @@
+{
+ "desc": "The Creepy Steeple's pipe comes out inside a house of Twilight Town, open round Mario; out by its door, in again by the door, and down the pipe back to the Steeple",
+ "groups": [
+  "world",
+  "maps_remake",
+  "shortcut_pipes"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 40000,
+  "TTYD_MAP": "jin_08",
+  "TTYD_STORY": "212"
+ },
+ "settings": {
+  "remake_shortcut_pipes": 1,
+  "skip_any_scene": 1
+ },
+ "input": [
+  "wait 120",
+  "press_until_control b 1500",
+  "wait 30",
+  "goto -60 60 115",
+  "wait 60",
+  "where",
+  "hold down 60",
+  "until map=usu_01 900",
+  "shot arrive",
+  "until control 1800",
+  "until still 900",
+  "wait 30",
+  "where",
+  "where npcs",
+  "where mobjs",
+  "where bgm",
+  "shot house",
+  "stick 60 -30 40",
+  "wait 30",
+  "where",
+  "shot beside",
+  "walk_to 285 -228 300",
+  "wait 20",
+  "where hits doaa",
+  "stick 0 -127 30",
+  "stick 0 -127 4 a",
+  "wait 30",
+  "shot leaving",
+  "until control 900",
+  "wait 60",
+  "where",
+  "where bgm",
+  "shot street",
+  "wait 30",
+  "walk_to 238 -181 300",
+  "stick 90 90 10",
+  "stick 90 90 4 a",
+  "wait 30",
+  "until control 900",
+  "wait 90",
+  "where",
+  "where bgm",
+  "shot again",
+  "goto 285 60 -306",
+  "wait 60",
+  "where",
+  "shot on_pipe",
+  "hold down 60",
+  "until map=jin_08 900",
+  "until control 1800",
+  "until still 900",
+  "wait 30",
+  "where",
+  "where bgm",
+  "shot back",
+  "end"
+ ],
+ "timeout": 700,
+ "log_must": [
+  "(?s)where: map 'jin_08'.*where: map 'usu_01', Mario at 285 30 -306.*where: map 'usu_01', Mario at 2[0-4]\\d 0 -1[4-9]\\d.*where: map 'usu_01', Mario at 2[6-9]\\d 0 -2[0-9]\\d.*\\[remake\\] usu_01: down the pipe in the house.*where: map 'jin_08'",
+  "^\\[remake\\] usu_01: out of the pipe in the house$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ]
+}

@@ -1,0 +1,41 @@
+{
+ "desc": "Place sign (#118): \"Place name on every area entry\" picked Off with the remake linked: neither sign nor banner",
+ "groups": [
+  "place_names",
+  "place_sign"
+ ],
+ "new": true,
+ "versions": [
+  "us"
+ ],
+ "settings": {
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1,
+  "area_banner_every": 0
+ },
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 3000,
+  "TTYD_REMAKE_ROOT": "{remakedir}"
+ },
+ "timeout": 300,
+ "input": [
+  "wait 900",
+  "shot none",
+  "end"
+ ],
+ "expect_shots": [
+  "none"
+ ],
+ "log_must": [
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "^\\[place\\] sign",
+  "^\\[place\\] banner for tik"
+ ],
+ "start": "tik_01@dokan_2.s405",
+ "user_from": "remake2d_prepare"
+}

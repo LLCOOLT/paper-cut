@@ -1,0 +1,22 @@
+# from the story chain's 89b_north_road (tools/port/rando_legs.py)
+#at 353 -440 -41
+#party 5
+party 5
+party 4
+wait 40
+walk_to 346 -45 200
+press x
+wait 60
+stick -127 0 10
+stick -127 0 10 a
+stick -127 0 10 a
+stick -127 0 10 a
+stick -127 0 10 a
+stick -127 0 10 a
+stick -127 0 10 a
+stick -127 0 10 a
+stick -127 0 4
+wait 30
+press b
+wait 60
+walk_to n_bero 600

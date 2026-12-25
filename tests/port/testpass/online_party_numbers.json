@@ -1,0 +1,62 @@
+{
+ "desc": "HP, FP and Star Power are the same on every screen in the field: the host's Mario is at 3 HP, 2 FP and 0.50 Star Power, and so is the guest's screen, at the join and after each change (before: each screen kept its own numbers)",
+ "groups": [
+  "online",
+  "together"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "21",
+  "TTYD_GSWF": "235",
+  "TTYD_EXIT_FRAMES": 3600
+ },
+ "online": {
+  "pace": 60,
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 200",
+     "maxsp 300",
+     "hp 3",
+     "fp 2",
+     "sp 50",
+     "wait 1300",
+     "hp 7",
+     "fp 4",
+     "sp 120",
+     "wait 1800"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_SYNC_SEAT_YES": "1"
+    },
+    "log_must": [
+     "status: party HP 3/\\d+ FP 2/\\d+ star power 50",
+     "status: party HP 7/\\d+ FP 4/\\d+ star power 120"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait 3400"
+    ],
+    "log_must": [
+     "status: party HP 3/\\d+ FP 2/\\d+ star power 50",
+     "status: party HP 7/\\d+ FP 4/\\d+ star power 120"
+    ]
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false
+  },
+  "faults": "delay:70-80"
+ },
+ "timeout": 360
+}

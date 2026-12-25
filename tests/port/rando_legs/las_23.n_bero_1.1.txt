@@ -1,0 +1,48 @@
+# from the story chain's 89e_palace_key (tools/port/rando_legs.py)
+#at -421 0 53
+hold a 40
+stick 0 127 3 a
+stick 90 90 3 a
+stick 127 0 3 a
+stick 90 -90 3 a
+stick 0 -127 3 a
+stick -90 -90 3 a
+stick -127 0 3 a
+stick -90 90 3 a
+stick 0 127 3 a
+stick 90 90 3 a
+stick 127 0 3 a
+stick 90 -90 3 a
+stick 0 -127 3 a
+stick -90 -90 3 a
+stick -127 0 3 a
+stick -90 90 3 a
+stick 0 127 3 a
+stick 90 90 3 a
+stick 127 0 3 a
+stick 90 -90 3 a
+stick 0 -127 3 a
+stick -90 -90 3 a
+stick -127 0 3 a
+stick -90 90 3 a
+stick 0 127 3 a
+stick 90 90 3 a
+stick 127 0 3 a
+stick 90 -90 3 a
+stick 0 -127 3 a
+stick -90 -90 3 a
+stick -127 0 3 a
+stick -90 90 3 a
+stick 0 127 3 a
+stick 90 90 3 a
+stick 127 0 3 a
+stick 90 -90 3 a
+stick 0 -127 3 a
+stick -90 -90 3 a
+stick -127 0 3 a
+stick -90 90 3 a
+wait 70
+stick 127 0 300
+press a
+wait 60
+walk_to n_bero_1 600

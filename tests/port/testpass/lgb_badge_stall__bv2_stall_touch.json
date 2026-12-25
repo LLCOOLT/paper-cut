@@ -1,5 +1,5 @@
 {
- "desc": "Labs B, badge_stall alone (TTYD_LABS=badge_stall,badge_builder): Badges v2, the badge folder's stall (Lab badge_stall) by the touch controls: Mario walks up to the badge folder in Rogueport's plaza, talks (A), picks Fold two badges into one; the Start menu opens on the Badges tab with the builder titled The badge folder's stall; down to Combine, A twice folds Power Jump and Charge into one (coins); B back out. Shots: the talk, the choice, the stall's page, the folded badge; A on until the Badges page is open (the folder's answer runs a page more)",
+ "desc": "Labs B, badge_stall alone (TTYD_LABS=badge_stall,badge_builder): Badges v2, the badge folder's stall (Lab badge_stall) by the touch controls: Mario walks up to the badge folder in Rogueport's plaza, talks (A), picks Fold two badges into one; the Start menu opens on the Badges tab with the builder titled The badge folder's stall; A picks the first badge in the list, down and A the second, A twice on Combine folds Power Jump and Charge into one (coins); B back out. Shots: the talk, the choice, the stall's page, the folded badge; A on until the Badges page is open (the folder's answer runs a page more)",
  "groups": [
   "labs_b",
   "labs_b_badge_stall",
@@ -44,13 +44,13 @@
   "dev wait 20",
   "wait 60",
   "shot stall_page",
-  "dev touch stick-down 4",
+  "dev touch a 4",
   "dev wait 20",
   "wait 10",
   "dev touch stick-down 4",
   "dev wait 20",
   "wait 10",
-  "dev touch stick-down 4",
+  "dev touch a 4",
   "dev wait 20",
   "wait 10",
   "dev touch a 4",

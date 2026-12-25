@@ -1,0 +1,55 @@
+{
+ "desc": "Cycle, Set the time picked in the Start menu (the cycle held while it is up): held at the hour picked, and the day goes on from it as the menu closes. Before, the hour held from the menu's opening came back.",
+ "groups": [
+  "daynight"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 6000
+ },
+ "settings": {
+  "background_input": 1,
+  "daynight": 2,
+  "daynight_length": 0,
+  "widescreen": 1,
+  "window_w": 1280,
+  "window_h": 720
+ },
+ "input": [
+  "press_until_control b 600",
+  "until still",
+  "setting daynight_test_set 13",
+  "wait 60",
+  "press_until_menu start 300",
+  "wait 60",
+  "setting daynight_test_set 22",
+  "wait 120",
+  "press start",
+  "wait 120 # dwell",
+  "shot after",
+  "end"
+ ],
+ "log_must": [
+  "^\\[daynight\\] held: a menu or pause is up, the cycle stands at 12:",
+  "^\\[daynight\\] the cycle set to 21:00$",
+  "^\\[daynight\\] released after \\d+ s: the cycle kept at 21:",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "the cycle MOVED",
+  "released after \\d+ s: the cycle \\w+ at 12:",
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 420,
+ "expect_shots": [
+  "after"
+ ]
+}

@@ -37,6 +37,9 @@
   "rules_boss_coins": 0,
   "shop_plus": 0,
   "coin_hints": 0,
+  "rules_hints_once": 0,
+  "rules_glitz_pay": 0,
+  "rules_merlee_99": 0,
   "save_file_details": 1
  },
  "input": [

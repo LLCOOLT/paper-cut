@@ -25,7 +25,7 @@
   "wait 120",
   "where npcs",
   "where floor 20 300",
-  "goto -235 0 30",
+  "goto -195 0 70",
   "wait 60",
   "shot 01_usher",
   "walk_to npc pb_usher 120",
@@ -89,7 +89,7 @@
   "end"
  ],
  "log_must": [
-  "^\\[playbill\\] usher set in gor_03 at -295 0 25",
+  "^\\[playbill\\] usher set in gor_03 at -275 0 63",
   "^\\[playbill\\] usher: hello \\(120 tickets",
   "^\\[playbill\\] usher: the counter, [1-5] rows",
   "^\\[playbill\\] usher: dealt ",

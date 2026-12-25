@@ -1,0 +1,74 @@
+{
+ "desc": "Star Haven's rivals before chapter 1's boss: story 50 (Hooktail's Castle, Ms. Mowz): no Fracktail or Megasparkle Goomba yet, and the board says they come after chapter 1. Stills: haven, west (Mario walked to the board's side: the bosses there, Fracktail by the wall), board",
+ "groups": [
+  "spm_bosses",
+  "haven_rivals"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "settings": {
+  "spm_bosses": 1,
+  "lab_ss_link": 1,
+  "ss_bosses": 1,
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1
+ },
+ "env": {
+  "TTYD_MAP": "gor_01,s_bero",
+  "TTYD_STORY": 50,
+  "TTYD_PARTY": "1,2",
+  "TTYD_GSW": "2026:1",
+  "TTYD_SPM_SOURCE": "{spmdisc}",
+  "TTYD_SS_SOURCE": "{ssdisc}",
+  "TTYD_EXIT_FRAMES": 6000
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "until still 900",
+  "wait 30",
+  "goto 350 60 410",
+  "wait 40",
+  "dev key down 14",
+  "wait_map tik_hv 900",
+  "until still 900",
+  "expect control 600",
+  "wait 120",
+  "where",
+  "shot haven",
+  "goto -300 0 -110",
+  "until still 300",
+  "wait 30",
+  "shot west",
+  "mobj_event pc_pm64_board",
+  "wait 150",
+  "shot board",
+  "press_until_control a 600",
+  "end"
+ ],
+ "expect_shots": [
+  "haven",
+  "west",
+  "board"
+ ],
+ "log_must": [
+  "\\[input\\] where: map 'tik_hv'",
+  "^\\[haven\\] rivals board: next Fracktail and Megasparkle Goomba, after chapter 1$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "font: no glyph for",
+  "\\[spmb\\] Fracktail waits",
+  "\\[ssb\\] Megasparkle Goomba waits"
+ ],
+ "timeout": 420
+}

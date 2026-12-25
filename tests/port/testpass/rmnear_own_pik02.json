@@ -1,0 +1,56 @@
+{
+ "desc": "Curtains and cloths with light behind them glow, both sides",
+ "groups": [
+  "rmnear"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_MAP": "pik_02",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 6000,
+  "TTYD_SHOT_FINAL": "1",
+  "TTYD_WINDOW_SIZE": "1920x1080",
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_MODELS": "1",
+  "TTYD_REMAKE_MAPS": "1"
+ },
+ "settings": {
+  "skip_any_scene": 1,
+  "background_input": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1
+ },
+ "input": [
+  "press_until_control b 1500",
+  "wait 120",
+  "shot entry",
+  "stick 127 0 40",
+  "wait 30",
+  "shot right",
+  "stick -127 0 80",
+  "wait 30",
+  "shot left",
+  "wait 20",
+  "end"
+ ],
+ "expect_shots": [
+  "entry",
+  "right",
+  "left"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[remake3d\\] own row pik_02 \\d+: .*light through it yes"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\[rmdeferred\\] texcheck",
+  "more own-row materials"
+ ],
+ "timeout": 600,
+ "new": true
+}

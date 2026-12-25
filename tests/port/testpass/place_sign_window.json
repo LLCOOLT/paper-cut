@@ -1,0 +1,50 @@
+{
+ "desc": "Place sign (#118) without a linked remake: Small sign picked, Paper Cut's own small window in the HUD's style with the same times",
+ "groups": [
+  "place_names",
+  "place_sign"
+ ],
+ "new": true,
+ "versions": [
+  "us"
+ ],
+ "settings": {
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1,
+  "area_banner_every": 2
+ },
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 3000
+ },
+ "timeout": 300,
+ "input": [
+  "wait 40",
+  "shot sign_in",
+  "wait 100",
+  "shot sign",
+  "wait 200",
+  "shot gone",
+  "stick 127 0 50",
+  "wait 760",
+  "shot bar_sign",
+  "end"
+ ],
+ "expect_shots": [
+  "sign",
+  "gone",
+  "bar_sign"
+ ],
+ "log_must": [
+  "^\\[place\\] sign \\(map tik_01\\)$",
+  "^\\[place\\] sign closing: its time$",
+  "^\\[place\\] sign \\(map tik_01\\) with the status bar$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "sign picture"
+ ],
+ "start": "tik_01@dokan_2.s405"
+}

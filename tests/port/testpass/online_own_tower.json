@@ -1,0 +1,64 @@
+{
+ "desc": "Each their own game: four of the Riddle Tower's eight keys put in by each player before they join. The count is the stands' (8), and the door they open together opens (the globe's scene, on to las_19). 0.7.0 kept a count of 4 with every stand full, and no key was left to open the door",
+ "groups": [
+  "online",
+  "online_own_share"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_EXIT_FRAMES": 40000,
+  "TTYD_SET_lab_online_own": "1",
+  "TTYD_MAP": "las_10",
+  "TTYD_STORY": 389,
+  "TTYD_AUTO_TEXT": 1
+ },
+ "online": {
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait_peer here 9000",
+     "until gswf 4338 3000",
+     "until gswf 4331 3000",
+     "until gsw 1122=8 600",
+     "wait_map las_19 9000",
+     "wait 120"
+    ],
+    "env": {
+     "TTYD_GSWF": "4331,4332,4333,4334",
+     "TTYD_GSW": "1122:4",
+     "TTYD_SYNC_PICK": -1
+    },
+    "log_must": [
+     "merge: joined the other game's progress",
+     "every stand full and the door shut: opened now"
+    ],
+    "log_must_not": []
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait_peer here 9000",
+     "until gswf 4338 3000",
+     "until gswf 4331 3000",
+     "until gsw 1122=8 600",
+     "wait_map las_19 9000",
+     "wait 120"
+    ],
+    "env": {
+     "TTYD_GSWF": "4335,4336,4337,4338",
+     "TTYD_GSW": "1122:4",
+     "TTYD_SYNC_AT": 400
+    },
+    "log_must": [
+     "merge: joined the other game's progress"
+    ],
+    "log_must_not": []
+   }
+  ]
+ },
+ "timeout": 420
+}

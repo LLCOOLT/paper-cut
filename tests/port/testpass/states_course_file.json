@@ -1,0 +1,41 @@
+{
+ "desc": "Another file loaded over the field in a time trial ($TTYD_LOAD_SAVE_AGAIN): the trial ends with the file it was in, before the new one is in, and nothing of it comes back after",
+ "groups": [
+  "saves"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "timeout": 300,
+ "env": {
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_COURSE_TEST": "rogueport_rush",
+  "TTYD_LOAD_SAVE_AGAIN": 1500,
+  "TTYD_EXIT_FRAMES": 9000
+ },
+ "start": "gor_01.s405",
+ "input": [
+  "wait 2600",
+  "dev until control 1800",
+  "where",
+  "state save 1",
+  "wait 90",
+  "state load 1",
+  "wait 90",
+  "where",
+  "shot end",
+  "end"
+ ],
+ "expect_shots": [
+  "end"
+ ],
+ "log_must": [
+  "(?s)\\[course\\] .*\\[holds\\] course: ended with its file \\(another file loads\\).*\\[course\\] .*over: its file is gone.*Saved state 1.*Loaded state 1\\b"
+ ],
+ "log_must_not": [
+  "still holds after its end",
+  "\\[course\\] .*leave"
+ ]
+}

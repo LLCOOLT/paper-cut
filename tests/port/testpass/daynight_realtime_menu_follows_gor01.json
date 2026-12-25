@@ -1,0 +1,47 @@
+{
+ "desc": "Real time: the Start menu open about 20 s never holds; the hour follows the clock",
+ "groups": [
+  "daynight"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 6000
+ },
+ "settings": {
+  "daynight": 1,
+  "daynight_length": 0,
+  "widescreen": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "background_input": 1
+ },
+ "input": [
+  "press_until_control b 600",
+  "until still",
+  "setting daynight_test_set 13",
+  "wait 60 # dwell",
+  "press start",
+  "wait 1200 # dwell, menu open about 20 s",
+  "press start",
+  "wait 120 # dwell",
+  "end"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[daynight\\] clock shown: .*Real time"
+ ],
+ "log_must_not": [
+  "(?i)validation error",
+  "(?i)device lost",
+  "\\[hooks\\] FULL",
+  "\\*\\*\\* crash",
+  "held: a menu or pause"
+ ],
+ "timeout": 600
+}

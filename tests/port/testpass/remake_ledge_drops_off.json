@@ -1,0 +1,48 @@
+{
+ "desc": "Remake rules > Ledge drops off: the Creepy Steeple's hall (jin_00). Mario on the south balcony walks into its railing and stops there (still on the balcony at y 200), then jumps at it and is still on the balcony: the GameCube's wall over the railing stands; no wall lowered.",
+ "groups": [
+  "remake_ledge_drops"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "jin_00",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 6000
+ },
+ "settings": {
+  "remake_ledge_drops": 0
+ },
+ "input": [
+  "press_until_control b 900",
+  "goto 0 200 190",
+  "until still 300",
+  "where",
+  "shot 01_balcony",
+  "stick 0 127 60",
+  "until still 300",
+  "where",
+  "shot 02_at_railing",
+  "stick 0 127 40 a",
+  "until still 600",
+  "where",
+  "shot 03_still_up",
+  "end"
+ ],
+ "expect_shots": [
+  "01_balcony",
+  "02_at_railing",
+  "03_still_up"
+ ],
+ "log_must": [
+  "\\[input\\] where: map 'jin_00', Mario at -?\\d+ 200 1[3-9]\\d,",
+  "\\[input\\] where: map 'jin_00', Mario at -?\\d+ 200 1[2-4]\\d,"
+ ],
+ "log_must_not": [
+  "\\[ledge drops\\] .* lowered",
+  "\\[input\\] where: map 'jin_00', Mario at -?\\d+ -?1?\\d -?\\d+,"
+ ],
+ "timeout": 300
+}

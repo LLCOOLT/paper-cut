@@ -1,0 +1,61 @@
+{
+ "desc": "The guest who takes over a room keeps this player's copy of the adventure as it plays on (at most 30 s after a new room, every 3 minutes): the host's game ends without a word, player 2 hosts on alone and its game ends just as suddenly later. Its copy has the room it was in and its coins. Before, nothing was written for it but a Save Block's save",
+ "groups": [
+  "online"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "gor_01"
+ },
+ "online": {
+  "link": "relay",
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 60",
+     "coins 150",
+     "wait 9000"
+    ],
+    "env": {
+     "TTYD_SET_lab_succession": "1",
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_EXIT_FRAMES": 60000,
+     "TTYD_SYNC_BACKGROUND_AT": "4000:0:crash"
+    },
+    "checked": false,
+    "exit": "any"
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait_peer here 60000",
+     "wait_peer !here 60000",
+     "wait 9000"
+    ],
+    "env": {
+     "TTYD_SET_lab_succession": "1",
+     "TTYD_EXIT_FRAMES": 30000,
+     "TTYD_SYNC_SUCCESSION_WAIT": 3
+    },
+    "log_must": [
+     "this game takes the room",
+     "co-op copy of Test Host's adventure kept \\(a new room; "
+    ],
+    "log_must_not": [
+     "\\] f[0-9]+ end: "
+    ]
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false,
+   "linked": false,
+   "names": false
+  }
+ },
+ "timeout": 400
+}

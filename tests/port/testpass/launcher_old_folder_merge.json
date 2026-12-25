@@ -1,0 +1,24 @@
+{
+ "desc": "0.7.1: under Quiver or RecompLauncher ($RECOMPLAUNCHER_DATA) the first start with the launcher's folder brings in the saves and settings 0.6.0 kept in the system's folder (here the run's user/ folder stands for it: TTYD_OLD_USER_DIR); the launcher's User was empty, as a 0.7.0 that started fresh. The card and settings.txt are copied, the merge is marked done",
+ "groups": ["platform-portable", "launcher_merge"],
+ "versions": ["us"],
+ "new": true,
+ "user_files": ["tests/port/upgrade/0.4.1/card1.gci>USA/Card A/01-G8ME-mariost_save_file.gci"],
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_EXIT_FRAMES": 300,
+  "TTYD_USER_DIR": null,
+  "RECOMPLAUNCHER_DATA": "{out}/rl",
+  "TTYD_OLD_USER_DIR": "{out}/user"
+ },
+ "input": ["until still 1200", "end"],
+ "log_must": [
+  "^\\[user folder\\] the launcher's folder .*rl[/\\\\]User/: [1-9]\\d* file\\(s\\) brought from the old folder .*user/, 0 already the same, 0 replaced by the old folder's, 0 newer kept, 0 failed$"
+ ],
+ "file_must": {
+  "rl/User/USA/Card A/01-G8ME-mariost_save_file.gci": [],
+  "rl/User/settings.txt": [],
+  "rl/User/.old_folder_merged.txt": ["^Paper Cut brought its saves and settings here"]
+ },
+ "timeout": 150
+}

@@ -1,0 +1,40 @@
+{
+ "desc": "Remake: Pit shop on, nothing linked: Charlieton keeps the game's goods and prices, with Ultra Shroom and Jammin' Jelly too",
+ "groups": [
+  "rules",
+  "rules071"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "headless",
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_RULE_TRACE": "1",
+  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405"
+ },
+ "settings": {
+  "skip_any_scene": 1,
+  "rules_pit_shop": 1
+ },
+ "input": [
+  "wait 240",
+  "press_until_control b 1500",
+  "where",
+  "end"
+ ],
+ "timeout": 400,
+ "log_must": [
+  "^\\[rule\\] pit shop good 8: ",
+  "the Pit's shop is our own$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "^\\[rule\\] pit shop good 9: "
+ ]
+}

@@ -1,0 +1,930 @@
+{
+ "desc": "Remake 2D art ON at 4:3: Showstopper's five button rows (sac_suki.c, 3 to 7 buttons), each while it slides in and once it stands, every button pressed right: the remake's plate is whole, never cut by the game's own strip, and nothing of the last row shows above it",
+ "env": {
+  "TTYD_MAP": "hei_03",
+  "TTYD_STORY": "11",
+  "TTYD_PARTY": "1",
+  "TTYD_GOD": "1",
+  "TTYD_FOE_HP": 99,
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_VERSUS_CPU_SAC": "6",
+  "TTYD_VERSUS_CPU_SAC_PRESS": "20",
+  "TTYD_EXIT_FRAMES": 6000,
+  "TTYD_WINDOW_SIZE": "640x480"
+ },
+ "settings": {
+  "background_input": 1,
+  "texture_remake_icons": 1,
+  "texture_remake_ui": 1,
+  "texture_remake_hud": 1,
+  "texture_remake_battle": 1,
+  "texture_remake_tattle": 1,
+  "widescreen": 0
+ },
+ "input": [
+  "wait 120",
+  "stars 127",
+  "maxsp 800",
+  "sp 800",
+  "battle 0",
+  "wait_seq 4 900",
+  "until showstopper 1 12 3000",
+  "shot row1_12",
+  "until showstopper 1 0 900",
+  "wait 3",
+  "shot row1_on",
+  "until showstopper 2 4 3000",
+  "shot row2_04",
+  "until showstopper 2 12 3000",
+  "shot row2_12",
+  "until showstopper 2 0 900",
+  "wait 3",
+  "shot row2_on",
+  "until showstopper 3 4 3000",
+  "shot row3_04",
+  "until showstopper 3 12 3000",
+  "shot row3_12",
+  "until showstopper 3 0 900",
+  "wait 3",
+  "shot row3_on",
+  "until showstopper 4 4 3000",
+  "shot row4_04",
+  "until showstopper 4 12 3000",
+  "shot row4_12",
+  "until showstopper 4 0 900",
+  "wait 3",
+  "shot row4_on",
+  "until showstopper 5 4 3000",
+  "shot row5_04",
+  "until showstopper 5 12 3000",
+  "shot row5_12",
+  "until showstopper 5 0 900",
+  "wait 3",
+  "shot row5_on",
+  "until showstopper 6 1 3000",
+  "wait 200",
+  "shot stars",
+  "wait 60",
+  "end"
+ ],
+ "expect_shots": [
+  "row1_12",
+  "row1_on",
+  "row2_04",
+  "row2_12",
+  "row2_on",
+  "row3_04",
+  "row3_12",
+  "row3_on",
+  "row4_04",
+  "row4_12",
+  "row4_on",
+  "row5_04",
+  "row5_12",
+  "row5_on",
+  "stars"
+ ],
+ "hue_check": {
+  "row1_12": [
+   {
+    "what": "nothing of the plate above it (the last row's cut edge)",
+    "box": [
+     0.05,
+     0.28,
+     0.95,
+     0.33
+    ],
+    "hue": [
+     218,
+     245
+    ],
+    "sat": 0.35,
+    "light": [
+     0.2,
+     0.9
+    ],
+    "max": 0.002
+   },
+   {
+    "what": "the plate's top edge",
+    "box": [
+     0.05,
+     0.34,
+     0.95,
+     0.36
+    ],
+    "hue": [
+     218,
+     245
+    ],
+    "sat": 0.35,
+    "light": [
+     0.2,
+     0.9
+    ],
+    "min": 0.03
+   },
+   {
+    "what": "the plate's bottom edge, under the game's own strip (line 225): cut there before 0.7.1",
+    "box": [
+     0.05,
+     0.474,
+     0.95,
+     0.487
+    ],
+    "hue": [
+     218,
+     245
+    ],
+    "sat": 0.35,
+    "light": [
+     0.2,
+     0.9
+    ],
+    "min": 0.05
+   }
+  ],
+  "row1_on": [
+   {
+    "what": "nothing of the plate above it (the last row's cut edge)",
+    "box": [
+     0.05,
+     0.28,
+     0.95,
+     0.33
+    ],
+    "hue": [
+     218,
+     245
+    ],
+    "sat": 0.35,
+    "light": [
+     0.2,
+     0.9
+    ],
+    "max": 0.002
+   },
+   {
+    "what": "the plate's top edge",
+    "box": [
+     0.05,
+     0.34,
+     0.95,
+     0.36
+    ],
+    "hue": [
+     218,
+     245
+    ],
+    "sat": 0.35,
+    "light": [
+     0.2,
+     0.9
+    ],
+    "min": 0.05
+   },
+   {
+    "what": "the plate's bottom edge, under the game's own strip (line 225): cut there before 0.7.1",
+    "box": [
+     0.05,
+     0.474,
+     0.95,
+     0.487
+    ],
+    "hue": [
+     218,
+     245
+    ],
+    "sat": 0.35,
+    "light": [
+     0.2,
+     0.9
+    ],
+    "min": 0.08
+   }
+  ],
+  "row2_04": [
+   {
+    "what": "nothing of the plate above it (the last row's cut edge)",
+    "box": [
+     0.05,
+     0.28,
+     0.95,
+     0.33
+    ],
+    "hue": [
+     218,
+     245
+    ],
+    "sat": 0.35,
+    "light": [
+     0.2,
+     0.9
+    ],
+    "max": 0.002
+   },
+   {
+    "what": "the plate's top edge",
+    "box": [
+     0.05,
+     0.34,
+     0.95,
+     0.36
+    ],
+    "hue": [
+     218,
+     245
+    ],
+    "sat": 0.35,
+    "light": [
+     0.2,
+     0.9
+    ],
+    "min": 0.03
+   },
+   {
+    "what": "the plate's bottom edge, under the game's own strip (line 225): cut there before 0.7.1",
+    "box": [
+     0.05,
+     0.474,
+     0.95,
+     0.487
+    ],
+    "hue": [
+     218,
+     245
+    ],
+    "sat": 0.35,
+    "light": [
+     0.2,
+     0.9
+    ],
+    "min": 0.05
+   }
+  ],
+  "row2_12": [
+   {
+    "what": "nothing of the plate above it (the last row's cut edge)",
+    "box": [
+     0.05,
+     0.28,
+     0.95,
+     0.33
+    ],
+    "hue": [
+     218,
+     245
+    ],
+    "sat": 0.35,
+    "light": [
+     0.2,
+     0.9
+    ],
+    "max": 0.002
+   },
+   {
+    "what": "the plate's top edge",
+    "box": [
+     0.05,
+     0.34,
+     0.95,
+     0.36
+    ],
+    "hue": [
+     218,
+     245
+    ],
+    "sat": 0.35,
+    "light": [
+     0.2,
+     0.9
+    ],
+    "min": 0.03
+   },
+   {
+    "what": "the plate's bottom edge, under the game's own strip (line 225): cut there before 0.7.1",
+    "box": [
+     0.05,
+     0.474,
+     0.95,
+     0.487
+    ],
+    "hue": [
+     218,
+     245
+    ],
+    "sat": 0.35,
+    "light": [
+     0.2,
+     0.9
+    ],
+    "min": 0.05
+   }
+  ],
+  "row2_on": [
+   {
+    "what": "nothing of the plate above it (the last row's cut edge)",
+    "box": [
+     0.05,
+     0.28,
+     0.95,
+     0.33
+    ],
+    "hue": [
+     218,
+     245
+    ],
+    "sat": 0.35,
+    "light": [
+     0.2,
+     0.9
+    ],
+    "max": 0.002
+   },
+   {
+    "what": "the plate's top edge",
+    "box": [
+     0.05,
+     0.34,
+     0.95,
+     0.36
+    ],
+    "hue": [
+     218,
+     245
+    ],
+    "sat": 0.35,
+    "light": [
+     0.2,
+     0.9
+    ],
+    "min": 0.05
+   },
+   {
+    "what": "the plate's bottom edge, under the game's own strip (line 225): cut there before 0.7.1",
+    "box": [
+     0.05,
+     0.474,
+     0.95,
+     0.487
+    ],
+    "hue": [
+     218,
+     245
+    ],
+    "sat": 0.35,
+    "light": [
+     0.2,
+     0.9
+    ],
+    "min": 0.08
+   }
+  ],
+  "row3_12": [
+   {
+    "what": "nothing of the plate above it (the last row's cut edge)",
+    "box": [
+     0.05,
+     0.28,
+     0.95,
+     0.33
+    ],
+    "hue": [
+     218,
+     245
+    ],
+    "sat": 0.35,
+    "light": [
+     0.2,
+     0.9
+    ],
+    "max": 0.002
+   },
+   {
+    "what": "the plate's top edge",
+    "box": [
+     0.05,
+     0.34,
+     0.95,
+     0.36
+    ],
+    "hue": [
+     218,
+     245
+    ],
+    "sat": 0.35,
+    "light": [
+     0.2,
+     0.9
+    ],
+    "min": 0.03
+   },
+   {
+    "what": "the plate's bottom edge, under the game's own strip (line 225): cut there before 0.7.1",
+    "box": [
+     0.05,
+     0.474,
+     0.95,
+     0.487
+    ],
+    "hue": [
+     218,
+     245
+    ],
+    "sat": 0.35,
+    "light": [
+     0.2,
+     0.9
+    ],
+    "min": 0.05
+   }
+  ],
+  "row3_on": [
+   {
+    "what": "nothing of the plate above it (the last row's cut edge)",
+    "box": [
+     0.05,
+     0.28,
+     0.95,
+     0.33
+    ],
+    "hue": [
+     218,
+     245
+    ],
+    "sat": 0.35,
+    "light": [
+     0.2,
+     0.9
+    ],
+    "max": 0.002
+   },
+   {
+    "what": "the plate's top edge",
+    "box": [
+     0.05,
+     0.34,
+     0.95,
+     0.36
+    ],
+    "hue": [
+     218,
+     245
+    ],
+    "sat": 0.35,
+    "light": [
+     0.2,
+     0.9
+    ],
+    "min": 0.05
+   },
+   {
+    "what": "the plate's bottom edge, under the game's own strip (line 225): cut there before 0.7.1",
+    "box": [
+     0.05,
+     0.474,
+     0.95,
+     0.487
+    ],
+    "hue": [
+     218,
+     245
+    ],
+    "sat": 0.35,
+    "light": [
+     0.2,
+     0.9
+    ],
+    "min": 0.08
+   }
+  ],
+  "row4_12": [
+   {
+    "what": "nothing of the plate above it (the last row's cut edge)",
+    "box": [
+     0.05,
+     0.28,
+     0.95,
+     0.33
+    ],
+    "hue": [
+     218,
+     245
+    ],
+    "sat": 0.35,
+    "light": [
+     0.2,
+     0.9
+    ],
+    "max": 0.002
+   },
+   {
+    "what": "the plate's top edge",
+    "box": [
+     0.05,
+     0.34,
+     0.95,
+     0.36
+    ],
+    "hue": [
+     218,
+     245
+    ],
+    "sat": 0.35,
+    "light": [
+     0.2,
+     0.9
+    ],
+    "min": 0.03
+   },
+   {
+    "what": "the plate's bottom edge, under the game's own strip (line 225): cut there before 0.7.1",
+    "box": [
+     0.05,
+     0.474,
+     0.95,
+     0.487
+    ],
+    "hue": [
+     218,
+     245
+    ],
+    "sat": 0.35,
+    "light": [
+     0.2,
+     0.9
+    ],
+    "min": 0.05
+   }
+  ],
+  "row4_on": [
+   {
+    "what": "nothing of the plate above it (the last row's cut edge)",
+    "box": [
+     0.05,
+     0.28,
+     0.95,
+     0.33
+    ],
+    "hue": [
+     218,
+     245
+    ],
+    "sat": 0.35,
+    "light": [
+     0.2,
+     0.9
+    ],
+    "max": 0.002
+   },
+   {
+    "what": "the plate's top edge",
+    "box": [
+     0.05,
+     0.34,
+     0.95,
+     0.36
+    ],
+    "hue": [
+     218,
+     245
+    ],
+    "sat": 0.35,
+    "light": [
+     0.2,
+     0.9
+    ],
+    "min": 0.05
+   },
+   {
+    "what": "the plate's bottom edge, under the game's own strip (line 225): cut there before 0.7.1",
+    "box": [
+     0.05,
+     0.474,
+     0.95,
+     0.487
+    ],
+    "hue": [
+     218,
+     245
+    ],
+    "sat": 0.35,
+    "light": [
+     0.2,
+     0.9
+    ],
+    "min": 0.08
+   }
+  ],
+  "row5_04": [
+   {
+    "what": "nothing of the plate above it (the last row's cut edge)",
+    "box": [
+     0.05,
+     0.28,
+     0.95,
+     0.33
+    ],
+    "hue": [
+     218,
+     245
+    ],
+    "sat": 0.35,
+    "light": [
+     0.2,
+     0.9
+    ],
+    "max": 0.002
+   },
+   {
+    "what": "the plate's top edge",
+    "box": [
+     0.05,
+     0.34,
+     0.95,
+     0.36
+    ],
+    "hue": [
+     218,
+     245
+    ],
+    "sat": 0.35,
+    "light": [
+     0.2,
+     0.9
+    ],
+    "min": 0.03
+   },
+   {
+    "what": "the plate's bottom edge, under the game's own strip (line 225): cut there before 0.7.1",
+    "box": [
+     0.05,
+     0.474,
+     0.95,
+     0.487
+    ],
+    "hue": [
+     218,
+     245
+    ],
+    "sat": 0.35,
+    "light": [
+     0.2,
+     0.9
+    ],
+    "min": 0.05
+   }
+  ],
+  "row5_12": [
+   {
+    "what": "nothing of the plate above it (the last row's cut edge)",
+    "box": [
+     0.05,
+     0.28,
+     0.95,
+     0.33
+    ],
+    "hue": [
+     218,
+     245
+    ],
+    "sat": 0.35,
+    "light": [
+     0.2,
+     0.9
+    ],
+    "max": 0.002
+   },
+   {
+    "what": "the plate's top edge",
+    "box": [
+     0.05,
+     0.34,
+     0.95,
+     0.36
+    ],
+    "hue": [
+     218,
+     245
+    ],
+    "sat": 0.35,
+    "light": [
+     0.2,
+     0.9
+    ],
+    "min": 0.03
+   },
+   {
+    "what": "the plate's bottom edge, under the game's own strip (line 225): cut there before 0.7.1",
+    "box": [
+     0.05,
+     0.474,
+     0.95,
+     0.487
+    ],
+    "hue": [
+     218,
+     245
+    ],
+    "sat": 0.35,
+    "light": [
+     0.2,
+     0.9
+    ],
+    "min": 0.05
+   }
+  ],
+  "row5_on": [
+   {
+    "what": "nothing of the plate above it (the last row's cut edge)",
+    "box": [
+     0.05,
+     0.28,
+     0.95,
+     0.33
+    ],
+    "hue": [
+     218,
+     245
+    ],
+    "sat": 0.35,
+    "light": [
+     0.2,
+     0.9
+    ],
+    "max": 0.002
+   },
+   {
+    "what": "the plate's top edge",
+    "box": [
+     0.05,
+     0.34,
+     0.95,
+     0.36
+    ],
+    "hue": [
+     218,
+     245
+    ],
+    "sat": 0.35,
+    "light": [
+     0.2,
+     0.9
+    ],
+    "min": 0.05
+   },
+   {
+    "what": "the plate's bottom edge, under the game's own strip (line 225): cut there before 0.7.1",
+    "box": [
+     0.05,
+     0.474,
+     0.95,
+     0.487
+    ],
+    "hue": [
+     218,
+     245
+    ],
+    "sat": 0.35,
+    "light": [
+     0.2,
+     0.9
+    ],
+    "min": 0.08
+   }
+  ],
+  "row3_04": [
+   {
+    "what": "nothing of the plate above it (the last row's cut edge)",
+    "box": [
+     0.05,
+     0.28,
+     0.95,
+     0.33
+    ],
+    "hue": [
+     218,
+     245
+    ],
+    "sat": 0.35,
+    "light": [
+     0.2,
+     0.9
+    ],
+    "max": 0.002
+   },
+   {
+    "what": "the plate's top edge",
+    "box": [
+     0.05,
+     0.34,
+     0.95,
+     0.36
+    ],
+    "hue": [
+     218,
+     245
+    ],
+    "sat": 0.35,
+    "light": [
+     0.2,
+     0.9
+    ],
+    "min": 0.03
+   },
+   {
+    "what": "the plate's bottom edge, under the game's own strip (line 225): cut there before 0.7.1",
+    "box": [
+     0.05,
+     0.474,
+     0.95,
+     0.487
+    ],
+    "hue": [
+     218,
+     245
+    ],
+    "sat": 0.35,
+    "light": [
+     0.2,
+     0.9
+    ],
+    "min": 0.05
+   }
+  ],
+  "row4_04": [
+   {
+    "what": "nothing of the plate above it (the last row's cut edge)",
+    "box": [
+     0.05,
+     0.28,
+     0.95,
+     0.33
+    ],
+    "hue": [
+     218,
+     245
+    ],
+    "sat": 0.35,
+    "light": [
+     0.2,
+     0.9
+    ],
+    "max": 0.002
+   },
+   {
+    "what": "the plate's top edge",
+    "box": [
+     0.05,
+     0.34,
+     0.95,
+     0.36
+    ],
+    "hue": [
+     218,
+     245
+    ],
+    "sat": 0.35,
+    "light": [
+     0.2,
+     0.9
+    ],
+    "min": 0.03
+   },
+   {
+    "what": "the plate's bottom edge, under the game's own strip (line 225): cut there before 0.7.1",
+    "box": [
+     0.05,
+     0.474,
+     0.95,
+     0.487
+    ],
+    "hue": [
+     218,
+     245
+    ],
+    "sat": 0.35,
+    "light": [
+     0.2,
+     0.9
+    ],
+    "min": 0.05
+   }
+  ]
+ },
+ "user_from": "remake2d_prepare",
+ "log_must": [
+  "^\\[remake icons\\] set registered: .*battle$",
+  "^\\[input\\] end$"
+ ],
+ "groups": [
+  "remake_2d",
+  "remake_2d_on"
+ ],
+ "timeout": 900,
+ "versions": [
+  "us"
+ ],
+ "new": true
+}

@@ -1,0 +1,37 @@
+{
+ "desc": "Plumbing Inspector counts the warp pipes Mario raised himself: with the remake's pipe room on after the story, its four ledge pipes stand open, and with only Twilight Town's reached the count is 1 of 5",
+ "groups": [
+  "achievements",
+  "pipe_room",
+  "gh104"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "settings": {
+  "achievements": 1,
+  "remake_pipe_room": 1
+ },
+ "env": {
+  "TTYD_MAP": "tik_00",
+  "TTYD_STORY": "405",
+  "TTYD_ACHIEVEMENT_FILE": "1",
+  "TTYD_EXIT_FRAMES": 600,
+  "TTYD_GSWF": "1341"
+ },
+ "input": [
+  "wait 200",
+  "wait 300",
+  "end"
+ ],
+ "log_must": [
+  "\\[achievement\\] Plumbing Inspector: 1 of 5"
+ ],
+ "timeout": 150,
+ "new": true,
+ "log_must_not": [
+  "OSPanic",
+  "\\[achievement\\] Plumbing Inspector$"
+ ]
+}

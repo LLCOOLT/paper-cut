@@ -1,0 +1,107 @@
+{
+ "desc": "Luigi's challenge, playing together and then each in their own game: the guest has the host's world (16 BP, 13 of them the challenge's), the host picks each in their own game, and the guest reaches level 2 there (+3). The host takes the real 6 BP and stays at 16 with 10 recorded; the challenge turned off, it has 6. The guest leaves and its own file has its own 3",
+ "groups": [
+  "luigichal",
+  "online"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01,s_bero",
+  "TTYD_STORY": 21,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_GOD": 1,
+  "TTYD_LUIGICHAL_COSTS": "1",
+  "TTYD_LABS": "all",
+  "TTYD_SET_lab_online_own": "1",
+  "TTYD_EXIT_FRAMES": 16000
+ },
+ "online": {
+  "players": [
+   {
+    "role": "host",
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_SYNC_PICK_AT": "4500:-1"
+    },
+    "input": [
+     "wait_seq 2 4000",
+     "press_until_control b 3000",
+     "wait_peer here 6000",
+     "wait_peer coop1 6000",
+     "wait 4500",
+     "wait_peer !here 12000",
+     "wait 200",
+     "setting challenge_luigi 0",
+     "wait 200",
+     "where",
+     "end"
+    ],
+    "log_must": [
+     "(?s)file on: BP 3 -> 16 .*the host picks -1.*pouch: level 2, BP 16, record 10 0 1.*file off: BP 16 -> 6 .*pouch: level 2, BP 6, record 0 0 0.*\\[input\\] end"
+    ],
+    "log_must_not": [
+     "OSPanic",
+     "DRIFT",
+     "pouch: level 2, BP (?!16, record 10 0 1|6, record 0 0 0)"
+    ],
+    "settings": {
+     "challenge_luigi": 1
+    }
+   },
+   {
+    "role": "guest",
+    "env": {
+     "TTYD_SYNC_AT": 1200,
+     "TTYD_SYNC_END_PICK": "own",
+     "TTYD_LOAD_SAVE": "{out}/user/start.gci"
+    },
+    "input": [
+     "wait_seq 2 4000",
+     "press_until_control b 3000",
+     "wait_peer here 9000",
+     "wait 600",
+     "maxbp 19",
+     "level 2",
+     "wait 900",
+     "online leave",
+     "wait 900",
+     "press_until_control a 3000",
+     "wait 120",
+     "where",
+     "end"
+    ],
+    "log_must": [
+     "(?s)pouch: level 1, BP 16, record 13 0 1.*the host picked -1.*pouch: level 2, BP 19, record 13 0 1.*after the leave:.*pouch: level 1, BP 3, record 0 0 0.*\\[input\\] end"
+    ],
+    "log_must_not": [
+     "OSPanic",
+     "DRIFT",
+     "\\[luigichal\\] file"
+    ],
+    "settings": {
+     "challenge_luigi": 0
+    }
+   }
+  ],
+  "check": {
+   "progress": false
+  }
+ },
+ "timeout": 700,
+ "user_gen": [
+  {
+   "script": "tools/port/mp_card.py",
+   "dest": "start.gci",
+   "args": [
+    "tests/port/full_run/checkpoints/{version}/03_sewers.sav",
+    "--region",
+    "{version}",
+    "--card"
+   ]
+  }
+ ]
+}

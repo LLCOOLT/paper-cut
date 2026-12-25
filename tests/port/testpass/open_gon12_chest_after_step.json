@@ -1,0 +1,46 @@
+{
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "timeout": 600,
+ "desc": "Open world (found by the full-seed playthrough): Hooktail Castle's storeroom Castle Key chest (gon_12) after chapter 1's story passed its step. gon_05's Castle Key (story 53) can come first; the room's init marked the chest opened from story 51 on. Now the shut chest's room reads the story as just before its step (50), the chest gives the seed's item (RFDEFAULT1: Double Dip P) and its step keeps the story at 53",
+ "groups": [
+  "rando",
+  "randofull"
+ ],
+ "env": {
+  "TTYD_MAP": "gon_12",
+  "TTYD_STORY": "21",
+  "TTYD_PARTY": "1,2",
+  "TTYD_OPEN_SEED": "RFDEFAULT1",
+  "TTYD_OPEN_TRACKS": "1:53",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_EXIT_FRAMES": 20000
+ },
+ "input": [
+  "wait 120",
+  "press_until_control a 3000",
+  "where",
+  "mobj_hit mobj_box00 front",
+  "wait 60",
+  "press_until_control a 3000",
+  "where flag 1507",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "\\[input\\] where: map 'gon_12'.*story 50\\b",
+  "\\[randofinds\\] [A-Za-z ]*: Double Dip P\\b",
+  "\\[open\\] chapter 1: story 53 kept \\(not 51",
+  "\\[input\\] where flag GSWF_GON12_CASTLE_KEY_CHEST_OPENED \\(1507\\) = 1",
+  "\\[input\\] where: map 'gon_12'.*story 53\\b",
+  "\\[input\\] end"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "chapter 1: story 53 -> 51"
+ ]
+}

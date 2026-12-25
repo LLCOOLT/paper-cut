@@ -91,9 +91,7 @@
     },
     "log_must": [
      "\\[together\\] the host picked 13 ",
-     "\\[quiz\\] the host's quiz shown here",
-     "\\[quiz\\] this player left the host's quiz",
-     "\\[quiz\\] the host's quiz this player left is over",
+     "\\[quiz\\] this player left the host's show$",
      "\\[mp\\] where: map 'gor_02' .*guest 1"
     ]
    }

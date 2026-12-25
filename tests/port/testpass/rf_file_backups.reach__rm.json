@@ -23,10 +23,7 @@
  "input": [
   "press_until_seq a 1 4800",
   "press_until_seq start 6 1200",
-  "wait 420",
-  "press a",
-  "wait 600",
-  "press a",
+  "wait 420 # dwell: the curtain up and the co-op copy's offer open (no press: here an A already answers it)",
   "wait 280",
   "shot clip_start",
   "wait 20",

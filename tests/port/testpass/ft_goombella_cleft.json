@@ -1,0 +1,56 @@
+{
+ "desc": "GitHub #148: Goombella's Meadow Tattles puts a Bald Cleft back on hei_03's floor (the story takes the pillar guards away once the gate opens); started in hei_03 ($TTYD_FIELD_TRIAL_TEST_ROOM), it finds Mario and its battle is the room's own (BTLNO_HEI_03_01, Bald Cleft x2)",
+ "groups": [
+  "side_jobs",
+  "field_trials"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_FIELD_TRIAL_TEST": "goombella_meadows",
+  "TTYD_MAP": "tik_01",
+  "TTYD_STORY": "300",
+  "TTYD_PARTY": "1,2,3",
+  "TTYD_EXIT_FRAMES": 16000,
+  "TTYD_FIELD_TRIAL_TEST_ROOM": "hei_03",
+  "TTYD_BATTLE_UNIT_LOG": "1"
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "field_trials": 1
+ },
+ "input": [
+  "until map ready=hei_03 2400",
+  "wait 1  # the trial's start: its Bald Cleft finds Mario by itself",
+  "until battle start 2400",
+  "until battle menu mario 1800",
+  "wait 30",
+  "shot battle",
+  "end"
+ ],
+ "log_must": [
+  "^\\[trials\\] goombella_meadows: warp to hei_03, 5 targets$",
+  "^\\[trials\\] hei_03: pc_ft_cleft added$",
+  "^\\[trials\\] goombella_meadows: ready$",
+  "^\\[battle\\] unit btl_un_sinnosuke: ",
+  "^\\[input\\] frame \\d+: until battle menu mario",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "STUCK",
+  "crash:",
+  "font: no glyph for",
+  "^\\[input\\] FAIL",
+  "^\\[trials\\] test not started"
+ ],
+ "timeout": 900,
+ "expect_shots": [
+  "battle"
+ ]
+}

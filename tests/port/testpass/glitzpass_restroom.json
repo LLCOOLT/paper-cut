@@ -1,0 +1,68 @@
+{
+ "desc": "Champion's pass: after chapter 3 the restroom door in the major-league locker room (tou_08) is no longer 'OCCUPIED!': Mario walks into the stall and out again by its door",
+ "groups": [
+  "glitz_champ_pass",
+  "t_postgame"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1
+ },
+ "env": {
+  "TTYD_MAP": "tou_04,s_bero_4",
+  "TTYD_STORY": 172,
+  "TTYD_PARTY": "1,2,3",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 12000,
+  "TTYD_GSWF": "2496,2500"
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "wait 60",
+  "walk_to -560 -470 900",
+  "walk_to s_bero_6 stop 900",
+  "hold down 6",
+  "press_until_map a tou_08 600",
+  "press_until_control b 3000",
+  "until still 600",
+  "walk_to -200 138 900",
+  "walk_to -226 130 300",
+  "hold left 15",
+  "wait 20",
+  "press a",
+  "until still 1800",
+  "until control 1800",
+  "where",
+  "shot stall",
+  "walk_to -240 130 600",
+  "hold down 6",
+  "press a",
+  "until still 1800",
+  "until control 1800",
+  "where",
+  "shot back",
+  "end"
+ ],
+ "log_must": [
+  "^\\[glitzpass\\] tou_08: the restroom door open for the champion \\(story 172\\)$",
+  "\\[input\\] where: map 'tou_08'",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "walk_to \\S+: not reached"
+ ],
+ "expect_shots": [
+  "stall",
+  "back"
+ ],
+ "timeout": 300
+}

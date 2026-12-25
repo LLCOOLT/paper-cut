@@ -1,0 +1,90 @@
+{
+ "desc": "Luigi's challenge and each in their own game, the guest's own file on it (3 BP raised to 16, four badges of 18 BP worn at 1 BP each) and the host's game not: in the room the badges cost what they do, so the one past the file's 16 BP comes off with a notice. Back out of the room it is on again at 1 BP",
+ "groups": [
+  "luigichal",
+  "online"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01,s_bero",
+  "TTYD_STORY": 21,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_GOD": 1,
+  "TTYD_LUIGICHAL_COSTS": "1",
+  "TTYD_LABS": "all",
+  "TTYD_SET_lab_online_own": "1",
+  "TTYD_EXIT_FRAMES": 16000
+ },
+ "online": {
+  "players": [
+   {
+    "role": "host",
+    "env": {
+     "TTYD_SYNC_PICK": -1
+    },
+    "input": [
+     "wait_seq 2 4000",
+     "press_until_control b 3000",
+     "wait_peer here 6000",
+     "wait_peer !here 9000",
+     "wait 200",
+     "end"
+    ],
+    "log_must": [
+     "\\[input\\] end"
+    ],
+    "log_must_not": [
+     "OSPanic",
+     "DRIFT",
+     "\\[luigichal\\] file"
+    ],
+    "settings": {
+     "challenge_luigi": 0
+    }
+   },
+   {
+    "role": "guest",
+    "env": {
+     "TTYD_SYNC_AT": 1200,
+     "TTYD_BADGES": "0x104,0x116,0x104,0x116"
+    },
+    "input": [
+     "wait_seq 2 4000",
+     "maxbp 16",
+     "gsw 1692 13",
+     "gsw 1694 1",
+     "press_until_control b 3000",
+     "loadout_store 1",
+     "wait_peer here 9000",
+     "wait 600",
+     "loadout_store 2",
+     "online leave",
+     "wait 300",
+     "loadout_store 3",
+     "where",
+     "end"
+    ],
+    "log_must": [
+     "(?s)loadout_store 1: 4 badges.*costs: as they were.*the host has no challenge: 1 badges off \\(BP 16, .* left\\).*notice: Luigi's challenge: It's off: .*were taken off\\..*loadout_store 2: 3 badges.*after the leave:.*1 badges on again.*loadout_store 3: 4 badges.*\\[input\\] end"
+    ],
+    "log_must_not": [
+     "OSPanic",
+     "DRIFT",
+     "\\[luigichal\\] file",
+     "pouch: level 1, BP (?!3, record 0 0 0|16, record )"
+    ],
+    "settings": {
+     "challenge_luigi": 1
+    }
+   }
+  ],
+  "check": {
+   "progress": false
+  }
+ },
+ "timeout": 700
+}

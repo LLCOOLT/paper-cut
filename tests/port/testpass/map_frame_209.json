@@ -1,0 +1,123 @@
+{
+ "desc": "The Journal's world map at 20:9 (a phone's shape), the GameCube menus: the map only inside its frame. Beside the frame, left and right, the page's blue and no map (hue_check, two strips); a widened picture showed the map past both sides of the frame, over the room",
+ "groups": [
+  "map_frame",
+  "menus"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 8000,
+  "TTYD_SHOT_FINAL": "1"
+ },
+ "settings": {
+  "background_input": 1,
+  "widescreen": 1,
+  "aspect_ratio": 6,
+  "window_w": 1600,
+  "window_h": 720,
+  "remake_look": 0,
+  "texture_remake_ui": 0,
+  "texture_remake_icons": 0
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "press_until_menu start 600",
+  "press_until_tab right 4 600",
+  "press_until_journal_map a 600",
+  "wait_journal_map - 600",
+  "shot map_open",
+  "end"
+ ],
+ "expect_shots": [
+  "map_open"
+ ],
+ "timeout": 600,
+ "hue_check": {
+  "map_open": [
+   {
+    "what": "the page left of the frame",
+    "box": [
+     0.2375,
+     0.236,
+     0.2712,
+     0.68
+    ],
+    "hue": [
+     190,
+     225
+    ],
+    "sat": 0.3,
+    "light": [
+     0.4,
+     0.97
+    ],
+    "min": 0.9
+   },
+   {
+    "what": "the map left of its frame",
+    "box": [
+     0.2375,
+     0.236,
+     0.2712,
+     0.68
+    ],
+    "hue": [
+     15,
+     175
+    ],
+    "sat": 0.12,
+    "light": [
+     0.05,
+     0.95
+    ],
+    "max": 0.01
+   },
+   {
+    "what": "the page right of the frame",
+    "box": [
+     0.7288,
+     0.236,
+     0.7625,
+     0.68
+    ],
+    "hue": [
+     190,
+     225
+    ],
+    "sat": 0.3,
+    "light": [
+     0.4,
+     0.97
+    ],
+    "min": 0.9
+   },
+   {
+    "what": "the map right of its frame",
+    "box": [
+     0.7288,
+     0.236,
+     0.7625,
+     0.68
+    ],
+    "hue": [
+     15,
+     175
+    ],
+    "sat": 0.12,
+    "light": [
+     0.05,
+     0.95
+    ],
+    "max": 0.01
+   }
+  ]
+ }
+}

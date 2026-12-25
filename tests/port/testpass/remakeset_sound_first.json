@@ -1,0 +1,49 @@
+{
+ "desc": "The remake's sound folder linked alone first (for its music): the names it can't answer aren't remembered as the whole copy's (remakeset_sound_then_main)",
+ "groups": [
+  "remake_set"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "disc": false,
+ "library": [
+  "us"
+ ],
+ "library_last": true,
+ "env": {
+  "TTYD_NO_LAUNCHER": null,
+  "TTYD_LAUNCHER_TAB": "Settings",
+  "TTYD_SETTINGS_SEARCH": "Remake",
+  "TTYD_LABS": "remake_icons,remake_maps",
+  "TTYD_REMAKE_PREPARE": "exit",
+  "TTYD_REMAKE_PICK": "snd",
+  "TTYD_LAUNCHER_SHOT": "1:prepare_running",
+  "TTYD_LAUNCHER_STILL": 1,
+  "TTYD_WATCHDOG": 300
+ },
+ "settings": {
+  "remake_look": 1
+ },
+ "log_must": [
+  "^\\[remake\\] picker \\(TTYD_REMAKE_PICK\\): ",
+  "^\\[rmnames\\] \\d+ of \\d+ keys answered by your remake files"
+ ],
+ "exit": "any",
+ "timeout": 45,
+ "user_gen": [
+  {
+   "script": "tools/port/trim_remake_copy.py",
+   "args": [
+    "{remakedir}",
+    "sound/*"
+   ],
+   "dest": "snd"
+  }
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash"
+ ]
+}

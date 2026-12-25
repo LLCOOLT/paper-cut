@@ -23,6 +23,8 @@
 static u8 sAram[ARAM_SIZE];
 u8* portAramPtr(u32 addr) { return sAram + addr; }
 u32 ARGetSize(void) { return ARAM_SIZE; }
+/* (hw_pc.c names the frame a recording starts at) */
+u32 VIGetRetraceCount(void) { return 0; }
 void portAudioMixExtra(s16* out, u32 frames) {
   (void)out;
   (void)frames;

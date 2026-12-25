@@ -1,0 +1,53 @@
+{
+ "desc": "... and loaded, after file 2: the library's file from 0.7.0 is upgraded as the card's are, at the game's text speed (#136)",
+ "groups": [
+  "upgrade",
+  "olddata",
+  "saves"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "user_from": "upg071_file_library",
+ "env": {
+  "TTYD_LABS": null,
+  "TTYD_SETUP_BASELINE": null,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_EXIT_FRAMES": 30000,
+  "TTYD_SETTINGS_SAVE_AT_END": 1,
+  "TTYD_SETTINGS_DUMP": "{out}/settings_dump.txt"
+ },
+ "input": [
+  "press_until_seq a 1 4800",
+  "press_until_seq start 6 1200",
+  "wait 600",
+  "hold right 6",
+  "wait 30",
+  "press_until_seq a 2 3000",
+  "wait 200",
+  "press_until_control b 3000",
+  "wait 60",
+  "save",
+  "wait 400",
+  "hold b+x+start 60",
+  "wait_seq 1 1800",
+  "wait 120",
+  "press_until_seq start 6 1800",
+  "wait 720",
+  "press_until_seq a 2 3000",
+  "wait 200",
+  "press_until_control b 3000",
+  "wait 60",
+  "save",
+  "wait 400",
+  "end"
+ ],
+ "file_must": {
+  "user/USA/Card A/01-G8ME-mariost_save_file.gci": [
+   "id=(?!00000000a710000)[0-9a-f]+\\n(?:(?!pcx1)[^\\x00])*?s\\.fast_field_text=0\\n",
+   "id=00000000a7100002\\n(?:(?!pcx1)[^\\x00])*?s\\.fast_field_text=0\\n"
+  ]
+ },
+ "timeout": 400
+}

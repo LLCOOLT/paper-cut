@@ -1,0 +1,48 @@
+{
+ "desc": "The same talk with TTYD_REMAKE_SND_TALK=0: blips by the speaker's model as before",
+ "groups": [
+  "remake_sfx",
+  "audio",
+  "rmsound"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_REMAKE_MUSIC_DIR": "{remakedir}",
+  "TTYD_REMAKE_SFX": "1",
+  "TTYD_REMAKE_SFX_LOG": "1",
+  "TTYD_AUDIO_WAV": "{out}/audio.wav",
+  "TTYD_GOD": "1",
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "25",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_STORY_KICK": "walk:-490:90",
+  "TTYD_STORY_KICK_AFTER": "14600",
+  "TTYD_REMAKE_SND_TALK": "0",
+  "TTYD_EXIT_FRAMES": 24000
+ },
+ "settings": {
+  "remake_sfx_on": 1,
+  "music_volume": 0,
+  "ambience_volume": 0
+ },
+ "input": [
+  "wait 18500",
+  "end"
+ ],
+ "timeout": 1500,
+ "log_must": [
+  "^\\[remake sfx\\] SFX_MESSAGE1_1( -> #h[0-9a-f]{16} \\(the speaker's|: the game's)",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "STUCK",
+  "\\[input\\] FAIL",
+  "^\\[remake sfx\\] no sound archive",
+  "by someone: #h"
+ ]
+}

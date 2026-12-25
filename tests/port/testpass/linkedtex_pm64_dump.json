@@ -1,0 +1,45 @@
+{
+ "desc": "Linked game packs, Paper Mario 64 (the tester's own ROM linked; skipped without it): Goombario picked from the party wheel (as achv_pm64_goombario) in Rogueport's plaza as his ROM sprite (TTYD look off): $TTYD_LINKEDTEX_DUMP writes each of its textures under the name its community packs give it (the start of a pack; linkedtex_pm64_pack makes a test pack from these)",
+ "groups": [
+  "linked_tex"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": 405,
+  "TTYD_PARTY": "1",
+  "TTYD_PM64_ROM": "{pm64rom}",
+  "TTYD_EXIT_FRAMES": 900,
+  "TTYD_LINKEDTEX_DUMP": "{out}/dump",
+  "TTYD_WHEEL_TEST": "9,90"
+ },
+ "settings": {
+  "pm64_join": 0,
+  "pm64_partners": 1,
+  "pm64_met_all": 1,
+  "pm64_paper_look": 0
+ },
+ "input": [
+  "wait 240",
+  "press_until_control b 1500",
+  "wait 400",
+  "shot field",
+  "wait 60",
+  "end"
+ ],
+ "expect_shots": [
+  "field"
+ ],
+ "log_must": [
+  "^\\[linkedtex\\] dumped pm64/PAPER MARIO#[0-9A-F]{8}#2#0#[0-9A-F]{8}_ciByRGBA\\.png$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "(?i)out of memory"
+ ],
+ "timeout": 240
+}

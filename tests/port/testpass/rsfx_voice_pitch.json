@@ -1,0 +1,48 @@
+{
+ "desc": "Remake sound effects at their voices' own pitch: the harbor's sea lower than its wave, Yoshi's ride jump higher, a flip higher with a random part (before, each played at its wave's own pitch). The waves as played are dumped beside the log",
+ "groups": [
+  "remake_sfx",
+  "audio"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "headless",
+ "env": {
+  "TTYD_REMAKE_MUSIC_DIR": "{remakedir}",
+  "TTYD_REMAKE_SFX": "1",
+  "TTYD_REMAKE_SFX_LOG": "1",
+  "TTYD_REMAKE_SFX_DUMP": "{out}",
+  "TTYD_AUDIO_WAV": "{out}/audio.wav",
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_REMAKE_SFX_PLAY": "+7600,SFX_AMB_SEA1,SFX_PARTY_YOSH_RIDE1,SFX_BTL_SAC_BODY1",
+  "TTYD_EXIT_FRAMES": 9000
+ },
+ "settings": {
+  "remake_sfx_on": 1,
+  "music_volume": 0,
+  "ambience_volume": 0
+ },
+ "input": [
+  "wait 200",
+  "until still 900",
+  "wait 7200  # (a fresh user folder: the remake's sound tables are made from its files first, a minute or two)",
+  "wait 1000",
+  "end"
+ ],
+ "timeout": 900,
+ "log_must": [
+  "^\\[remake sound\\] tables from the remake's files",
+  "^\\[remake sfx\\] SFX_AMB_SEA1: its voice plays at -[1-9]\\d*\\.\\d\\d semitones",
+  "^\\[remake sfx\\]   slot \\d+ layer 1: #h950c518922b1a62c after \\d+ ms, \\S+ dB, \\+[1-9]\\d*\\.\\d\\d semitones",
+  "^\\[remake sfx\\]   slot \\d+ layer 1: #h01088cdb59d29470 after \\d+ ms, \\S+ dB, \\+[1-9]\\d*\\.\\d\\d semitones \\([+-](?!0\\.00)\\S+ of it at random\\)",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\[input\\] FAIL",
+  "^\\[remake sfx\\] no sound archive"
+ ]
+}

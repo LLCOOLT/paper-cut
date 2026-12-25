@@ -14,7 +14,7 @@
   "TTYD_AUTO_TEXT": "1",
   "TTYD_RULE_TRACE": "1",
   "TTYD_EXIT_FRAMES": 60000,
-  "TTYD_PAUSE_ROW": "Adventure/Remake rules/Start in Rogueport"
+  "TTYD_PAUSE_ROW": "Helpers/Skip and rewind/Start in Rogueport"
  },
  "settings": {
   "background_input": 1,

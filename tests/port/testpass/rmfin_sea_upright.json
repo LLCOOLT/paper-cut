@@ -1,0 +1,49 @@
+{
+ "desc": "The sea on an upright phone: its sheets reach past both edges of the picture, standing and swimming",
+ "groups": [
+  "rmfin"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_MAP": "kpa_03",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 40000,
+  "TTYD_SHOT_FINAL": "1",
+  "TTYD_WINDOW_SIZE": "540x1170",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_MODELS": "1",
+  "TTYD_REMAKE_MAPS": "1"
+ },
+ "settings": {
+  "skip_any_scene": 0,
+  "background_input": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1,
+  "widescreen": 0
+ },
+ "input": [
+  "wait 300",
+  "shot a",
+  "stick 60 0 90",
+  "shot b",
+  "end"
+ ],
+ "expect_shots": [
+  "a",
+  "b"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[remake3d\\] sea kpa_03: its waves read$"
+ ],
+ "log_must_not": [
+  "OSPanic"
+ ],
+ "timeout": 900,
+ "new": true
+}

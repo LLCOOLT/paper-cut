@@ -1,0 +1,122 @@
+{
+ "desc": "Online co-op on the local relay, the owner's report: the host sees its guest's own character's animations. The guest takes player 2's partner (Goombella) and walks, stops, turns, runs and hops her over a jittery link, then its relay connection drops for 3 s and comes back and it walks again. The host's game logs each pose its guest's game gives the character, and its look check (TTYD_LOOK_CHECK) of the character as it draws it must see her walk and stand poses, never sliding in a stand or facing wrong (walking in place is allowed: the guest's own character walks against what stops it, and the host draws that too); the host's shots show her walking, running, hopping and standing. The host's game ends first: what its own game does with the partner once its guest has left is not this row's",
+ "groups": [
+  "online",
+  "together"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "env": {
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_GOD": 1,
+  "TTYD_MAP": "gor_01,s_bero",
+  "TTYD_STORY": "21",
+  "TTYD_PARTY": "1",
+  "TTYD_EXIT_FRAMES": 4200,
+  "TTYD_LOOK_CHECK": 1
+ },
+ "online": {
+  "link": "relay",
+  "pace": 60,
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait_peer coop1 4000",
+     "wait_peer room1 4000",
+     "wait 700 # timed",
+     "shot anim00",
+     "wait 40 # timed",
+     "shot anim01",
+     "wait 40 # timed",
+     "shot anim02",
+     "wait 40 # timed",
+     "shot anim03",
+     "wait 40 # timed",
+     "shot anim04",
+     "wait 40 # timed",
+     "shot anim05",
+     "wait 40 # timed",
+     "shot anim06",
+     "wait 40 # timed",
+     "shot anim07",
+     "wait 40 # timed",
+     "shot anim08",
+     "wait 40 # timed",
+     "shot anim09",
+     "wait 40 # timed",
+     "shot anim10",
+     "wait 40 # timed",
+     "shot anim11",
+     "wait 40 # timed",
+     "shot anim12",
+     "wait 40 # timed",
+     "shot anim13",
+     "wait 40 # timed",
+     "shot anim14",
+     "wait 40 # timed",
+     "shot anim15",
+     "wait 40 # timed",
+     "wait 1900"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_EXIT_FRAMES": 3800
+    },
+    "log_must": [
+     "co-op: seat 2's character walked by player 2's own game",
+     "co-op: seat 2's character's pose \\S*W_1, as its guest's game has it",
+     "co-op: seat 2's character's pose \\S*S_1, as its guest's game has it",
+     "look: seat2-partner \\(32\\) at .* pose \\S*W_1 ",
+     "look: seat2-partner \\(32\\) at .* pose \\S*S_1 "
+    ],
+    "log_must_not": [
+     "look: BAD:(slide|facing) (seat2-partner|ghost-partner) ",
+     "a guest's pose names past"
+    ]
+   },
+   {
+    "role": "guest",
+    "faults": "delay:20-120,offline_ms:2300-3000",
+    "input": [
+     "wait_peer here 4000",
+     "wait_peer room1 4000",
+     "wait 700",
+     "stick -90 0 70",
+     "wait 50",
+     "stick 90 0 70",
+     "wait 50",
+     "stick 0 90 25",
+     "wait 40",
+     "press a",
+     "wait 60",
+     "stick -127 0 40",
+     "stick -127 0 20 a",
+     "wait 60",
+     "stick 90 0 6",
+     "wait 60",
+     "stick 0 -90 50",
+     "wait 900",
+     "stick 90 0 70",
+     "wait 50",
+     "stick -90 0 70",
+     "wait 50",
+     "stick 0 90 30",
+     "wait 600"
+    ],
+    "log_must": [
+     "co-op: this guest walks its own character \\(seat 2\\)",
+     "\\[netfaults\\] offline at frame",
+     "\\[netfaults\\] online again"
+    ]
+   }
+  ],
+  "check": {
+   "progress": false
+  }
+ },
+ "timeout": 480,
+ "new": true
+}

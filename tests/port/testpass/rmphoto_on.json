@@ -1,0 +1,70 @@
+{
+ "desc": "SPOILER, the ending: before the book's film Mario, Luigi, Peach and Toadsworth stand for an old photograph (keep the clip)",
+ "groups": [
+  "rmphoto"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_MAP": "aaa_00,epilogue2",
+  "TTYD_STORY": "402",
+  "TTYD_EXIT_FRAMES": 40000,
+  "TTYD_SHOT_FINAL": "1",
+  "TTYD_WINDOW_SIZE": "1280x720",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_MODELS": "1",
+  "TTYD_REMAKE_MAPS": "1",
+  "TTYD_MOVIE_SHOTS": "1",
+  "TTYD_REMAKE_PHOTO": "1"
+ },
+ "settings": {
+  "skip_any_scene": 0,
+  "background_input": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1,
+  "remake_look": 1
+ },
+ "input": [
+  "wait_npc 2 x >= 70 # at the door, about to be gone",
+  "shot before",
+  "wait_npc 2 x <= -80 # her place in the photograph",
+  "wait 90",
+  "shot photo",
+  "wait 150",
+  "shot photo_later",
+  "wait 420",
+  "shot film",
+  "press_until_map a end_00 20000",
+  "where",
+  "end"
+ ],
+ "expect_shots": [
+  "before",
+  "photo",
+  "photo_later",
+  "film"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[remake\\] the ending's photograph: shown$",
+  "^\\[movie\\] ending: playing"
+ ],
+ "log_must_not": [
+  "OSPanic"
+ ],
+ "timeout": 1200,
+ "new": true,
+ "clip": {
+  "from": "@before",
+  "to": "@film",
+  "step": 2,
+  "width": 1280,
+  "gif": false,
+  "feature": "SPOILER: the ending's photograph",
+  "shows": "the last spotlight, the photograph, the film"
+ }
+}

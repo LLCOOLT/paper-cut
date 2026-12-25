@@ -1,0 +1,80 @@
+{
+ "desc": "The host's game ends without a word; while its guests wait for it, player 2's own copy of the room gives its game 500 coins nobody earned. It takes the room from the host's world as last sent (150 coins), with the host's badge shops and Pianta Parlor from its last save, and player 3 has the same. Before, whatever its own game had written by then became everyone's",
+ "groups": [
+  "online"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "gor_01"
+ },
+ "online": {
+  "link": "relay",
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 60",
+     "coins 150",
+     "wait 9000"
+    ],
+    "env": {
+     "TTYD_SET_lab_succession": "1",
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_EXIT_FRAMES": 60000,
+     "TTYD_SYNC_BACKGROUND_AT": "5000:0:crash"
+    },
+    "checked": false,
+    "exit": "any"
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait_peer here2 60000",
+     "wait_peer !here 60000",
+     "coins 500",
+     "wait_peer here 60000",
+     "wait 9000"
+    ],
+    "env": {
+     "TTYD_SET_lab_succession": "1",
+     "TTYD_EXIT_FRAMES": 60000
+    },
+    "log_must": [
+     "this game takes the room",
+     "succession: the badge shops and the Pianta Parlor from the old host's last save",
+     "at the end, map \\S+ story -?\\d+ coins 150"
+    ],
+    "log_must_not": [
+     "\\] f[0-9]+ end: ",
+     "WORLD MISMATCH"
+    ]
+   },
+   {
+    "role": "guest2",
+    "input": [
+     "wait_peer here2 60000",
+     "wait 9000"
+    ],
+    "env": {
+     "TTYD_SET_lab_succession": "1",
+     "TTYD_EXIT_FRAMES": 60000
+    },
+    "log_must": [
+     "at the end, map \\S+ story -?\\d+ coins 150"
+    ],
+    "log_must_not": [
+     "\\] f[0-9]+ end: ",
+     "WORLD MISMATCH"
+    ]
+   }
+  ],
+  "check": {
+   "names": false,
+   "drift": true
+  }
+ },
+ "timeout": 480
+}

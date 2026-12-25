@@ -17,6 +17,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import full_run  # noqa: E402
+from scenario_write import keep_release  # noqa: E402
 
 REPO = full_run.ROOT
 OUT = os.path.join(REPO, "tests", "port", "testpass")
@@ -55,6 +56,8 @@ def scenario(idx, name, script, pm64, hands=False):
         env.update(TTYD_PM64_ROM="{pm64rom}", TTYD_PM64_LOG=1)
         s["settings"] = {"pm64_partners": 1, "pm64_join": 1, "pm64_met_all": 0, "pm64_bosses": 1,
                          "pm64_story_bosses": 1}
+        if os.path.dirname(os.path.abspath(script)) == os.path.abspath(full_run.PM64_DIR):
+            s["settings"]["pm64_boss_places"] = 0  # (the PM64 boss segments fight them in Rogueport, as scripted)
     if d["setting"]:  # the segment's '#setting' lines (fast_travel=1)
         s.setdefault("settings", {}).update({k: int(v) if re.fullmatch(r"-?\d+", v) else v
                                              for k, v in d["setting"].items()})
@@ -168,7 +171,7 @@ def main():
         for part in BOSS_PARTS:
             fn = os.path.join(OUT, f"storyboss_{name}{part[0]}.json")
             want.add(os.path.basename(fn))
-            text = json.dumps(boss_scenario(idx, name, script, part), indent=1, ensure_ascii=False) + "\n"
+            text = json.dumps(keep_release(fn, boss_scenario(idx, name, script, part)), indent=1, ensure_ascii=False) + "\n"
             old = open(fn, encoding="utf-8").read() if os.path.exists(fn) else None
             if old != text:
                 stale += 1
@@ -183,7 +186,7 @@ def main():
                 pass  # (the PM64 set's TTYD segments run too: PM64 content must not break the story)
             fn = os.path.join(OUT, f"{'pm64run' if pm64 else 'storyhands' if hands else 'fullrun'}_{name}.json")
             want.add(os.path.basename(fn))
-            text = json.dumps(scenario(idx, name, script, pm64, hands), indent=1, ensure_ascii=False) + "\n"
+            text = json.dumps(keep_release(fn, scenario(idx, name, script, pm64, hands)), indent=1, ensure_ascii=False) + "\n"
             old = open(fn, encoding="utf-8").read() if os.path.exists(fn) else None
             if old != text:
                 stale += 1

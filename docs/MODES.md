@@ -40,7 +40,7 @@ The Pit of 100 Trials, the Paper Tower, chapter select and the daily seed are si
 
 With the title menu on (Settings > General > Starting > **Title menu**), the title screen's buttons are **Play**, **Modes**, **Multiplayer** and **Settings**. **Modes** opens the Modes page over the title, with every mode that needs no save file: the boss rush and boss refights, the endless Glitz Pit, battle puzzles, the action-command dojo, the roguelike (Start a run, Continue the run), the Paper Tower, the Pit of 100 Trials in co-op, versus battles, the raid boss, the quiz party and Tattle cards, with their settings and the story's remixes (Master Quest and its set). Pick one and it starts at once (the curtain, then the mode's own room); when it's over, left or lost, the game goes back to the title and the Modes page opens again where you were. A mode that can't start says why there. B closes the page.
 
-These modes play on a file of their own, in memory only: a new file with the story at its end, Mario at mid-game (level 15, Super Boots and Hammer, the first four Star Powers) with all seven partners, and the whole Tattle Log lent for the Tattle-card decks. The modes that lend their own loadout (the boss rush, the roguelike) still do. The Multiplayer page's **Party** games use the same file.
+These modes play on a file of their own, in memory only (the list says so as it opens, and so does a mode's start when it asks to confirm): a new file with the story at its end, Mario at mid-game (level 15, Super Boots and Hammer, the first four Star Powers) with all seven partners, and the whole Tattle Log lent for the Tattle-card decks. The modes that lend their own loadout (the boss rush, the roguelike) still do. The Multiplayer page's **Party** games use the same file.
 
 That file is never saved: no save blocks, autosave and quick resume skip it, the Records (lifetime stats) don't count it, and the file's achievements are held as for the practice tools'. The modes' own records are kept as ever (the quiz's last winner, the ladder, the boss rush's best times). Playing together starts from the title menu's **Multiplayer** ([PLAYERS.md](PLAYERS.md)): a Party game goes to the file of its own (online too: host a room there and pick it, no save needed), the title's Play to your files.
 
@@ -135,7 +135,8 @@ Once a file has finished the game (saved back in Rogueport after the credits), a
 
 - **The start:** the file's story state is kept (the saved words and flags, the area's own, and the key items, partners and Star Powers the story gives); the story is set to the end of the chapter before, and the chapter's areas' flags are cleared (`port/src/aurora/chapters_aurora.c`, the flag blocks of 150 per area). The party is the one the story has at the chapter's start (Goombella and Koops for chapter 2, ...; Ms. Mowz from chapter 7), since the chapter's scenes have no lines for partners who join later; the others come back at the end.
 - **The end:** when the story reaches the chapter's last step (on the way to the next chapter), the kept state is put back and Mario returns to the room he left. Levels, items, badges and coins won stay. **Leave the chapter** ends it early the same way.
-- **Saving during it:** the kept state is also in `chapter_replay_<slot>.bin` in the user folder, so a save made during the replay goes on with it when loaded.
+- **Saving during it:** the kept state is also in `chapter_replay_<slot>.bin` in the user folder, so a save made during the replay goes on with it however it is loaded, Continue too ([SAVE_FILES.md](SAVE_FILES.md)). It can't start while another mode lends the Mario (a roguelike's run, a visit).
+- **Star Pieces and Shine Sprites:** those found in the replay go at its end; those spent stay spent, as what they bought stays: a partner's rank (a Legend one too), a combined badge, a prize. On the Stage kit nothing stays, but a shared storage is as it is by then.
 - Single player only: not an online game. Not during a replay.
 
 ## Remix modes (Settings > Adventure > Twists)
@@ -170,6 +171,8 @@ Every enemy in the Tattle Log is a card (`port/src/aurora/cards_aurora.c`) with 
 
 A duel is best of five rounds. Each round both players play a card from their hand at once, unseen; the two trade hits, each doing the attacker's Attack less the other's Defense (1 at least), the cheaper card striking first (the same cost: both at once), until one falls and its player loses the round. Three rounds win.
 
+A duel is fought on a battle stage from the area where the Tattle Log says the other side's strongest card lives: Hooktail's cards bring Hooktail Castle, a Dayzee's Twilight Trail. Cards from "various places" and from linked games are passed over for the next strongest; Rogueport's own cards, and a deck with no other, are fought on Lord Crump's stage at the harbour. Online the host's game picks the stage and both play on it; with an older game in the duel it is the harbour's (`port/src/aurora/cards_arena_aurora.c`). Classic duels stay in their window.
+
 - **The card players at Rogueport's Westside:** a rookie, a regular and a champion, each with a deck drawn from the whole Tattle Log and more stars to spend, the champion playing what beats your hand. A win pays a few coins (10, 30, 60). Mario must be in the Westside. Online, the host duels them, with the host's controller and the host's deck (it goes with the host's setup), from the Start menu or by talking to them, and the other games of the session watch. They are three of the Westside's townsfolk: the rookie is a mouse, the regular a Goomba and the champion a Bandit, and talking to one (after their own line) starts a duel with them, as the menu does; **Talking to them starts a duel too** on the Tattle cards page turns that off. Z leaves a duel.
 - **A second controller:** both players draft five cards in turn from the same twelve (the file's own tattles first), then duel.
 - **Online, the other player:** the same draft. The host picks it from the Multiplayer page's Party: the host's game runs the duel and the other player (player 2) picks on their own screen. Each player's own hand is drawn at the front. Z leaves on either side: when player 2 leaves (or leaves the room), the duel ends for both and the host is told. Players 3 and 4 watch it, with Z to stop watching.
@@ -178,9 +181,9 @@ Start a duel from the Modes page or the Start menu; it begins once the menu is c
 
 ## Daily seed (Modes tab)
 
-Everyone gets the same game each day (`port/settings/features/daily.cpp`): Paper Cut's open world ([RANDOMIZER.md](RANDOMIZER.md)) from the seed `DAILY-YYYYMMDD`, the date in UTC so the day changes at the same moment everywhere , with two challenge rules drawn from the date (an enemy remix, a badge draft, no items in battle, Superguards only, harder attack commands or hard enemies) and every other rule at its default, so every player's file plays the same. **Play today's seed** keeps your own randomizer and challenge settings and puts the day's in place; begin a new file from the title screen (Restart now first if a file is in play). **Put my settings back** returns yours.
+Everyone gets the same game each day (`port/settings/features/daily.cpp`): Paper Cut's open world ([RANDOMIZER.md](RANDOMIZER.md)) from the seed `DAILY-YYYYMMDD`, the date in UTC so the day changes at the same moment everywhere , with two challenge rules drawn from the date (an enemy remix, a badge draft, no items in battle, Superguards only, harder attack commands or hard enemies) and every other rule and randomizer choice at its default, so every player's file plays the same. **Play today's seed** keeps your own randomizer and challenge settings and puts the day's in place; begin a new file from the title screen (Restart now first if a file is in play). **Put my settings back** returns yours. A choice or a rule changed before the file is begun (by hand, by a preset or a permalink) makes another game: such a file keeps no daily clock, sends no time and its page says so.
 
-The goal is any three Crystal Stars, from whichever of the open world's chapters (all of them, while it has fewer than three); the file's own goal is set to it, so the logic makes sure three can be reached. The daily follows the open world: when it opens more chapters, so does the daily, still three stars for one sitting. The clock is the file's own (`daily_YYYYMMDD.txt`): every frame the daily file is played, menus included, kept across restarts and loads. Once done, **Send my time** puts it on the day's results board on the relay under your name (the best per name is kept), and **Show the board** shows the 50 best. The day's seed is the same on every version, its places each version's own ([RANDOMIZER.md](RANDOMIZER.md)), so the board compares players of the same version best.
+The goal is any three Crystal Stars, from whichever of the open world's chapters (all of them, while it has fewer than three); the file's own goal is set to it, so the logic makes sure three can be reached. The daily follows the open world: when it opens more chapters, so does the daily, still three stars for one sitting. The clock is the file's own (`daily_YYYYMMDD_logic3.txt`; a file from 0.7.0 or older keeps `daily_YYYYMMDD.txt`): every frame the daily file is played, menus included, kept across restarts and loads. Once done, **Send my time** puts it on the day's results board on the relay under your name (the best per name is kept), and **Show the board** shows the 50 best. The day's seed is the same on every version, but its places come from the open world's logic ([RANDOMIZER.md](RANDOMIZER.md)), which 0.7.1 changed: each logic has its own board, and a file goes to the board of the logic it was made with. On a relay without such a board the page says so and sends nothing.
 
 ## Trick practice (Settings > Tools > Practice states)
 
@@ -189,6 +192,16 @@ Warps to set-ups: a room with the story where it is for a known trick or fight (
 ## Splits for LiveSplit (Settings > Tools > Timer)
 
 Each attempt of the speedrun timer (Any%'s chapters, or `splits.txt`'s) updates `splits/<category>.lss` in the user folder, in LiveSplit's own format (Open Splits): the segments, the personal best's split times, the best segments and the attempt count, in game time (load-free) and real time. The numbers are kept beside it in `<category>.txt`. "Every story step" has no fixed segments, so nothing is kept for it.
+
+## Luigi's challenge (Settings > Adventure > Challenges > Rule sets)
+
+Known from Paper Mario 64 mods; Experimental, off by default. It doesn't change who is played.
+
+- **No level-ups:** battles give no Star Points.
+- **Every badge costs 1 BP** (one that costs 0 stays 0), wherever it's worn, shown or sold. Prices stay. The modes that lend Mario a loadout keep the game's costs.
+- **Starting BP:** 8, 12, 16 (the default), 24 or 32, set once, when the challenge starts on a file. A file with more keeps it. Turned off, the BP it added goes, the costs come back, and worn badges that no longer fit come off with a notice. BP it added and Mario traded away isn't added again.
+
+Online, the host's setting holds for everyone. Code: `port/src/common/luigi_challenge_pc.c`.
 
 ## Your challenges (Settings > Tools > Editors)
 
@@ -236,6 +249,15 @@ Off while recording or playing a replay, and with console-accurate mode on. It u
 ## Console-accurate mode (Settings > Adventure > Style and hero)
 
 One switch for the game as the GameCube plays it. Turned on, every setting marked "changes play" goes back to the original game's value and is locked, along with Text speed, Faster text outside battle, Menu speed, Rewind and the fun toggles. The values they had are kept in `console_accurate.txt` by `settings.txt`, and come back when it is turned off. Paper Cut never patches out the game's glitches, so every speedrun trick is there either way. Online, the host's switch and values travel with its settings. Races and leaderboards can require it: the game side asks `portConsoleAccurate()` (`port/include/port/toggles.h`).
+
+## The Legend difficulty (Settings > Adventure > Difficulty and battle rules)
+
+**Difficulty** has a value above the rest, **Legend** (off by default; also in a new file's setup, the Start menu
+and the rule sets, above Expert): enemies have three times the HP and attack and use their Master Quest moves, a Guard
+takes off its 1 only after that, so only a Superguard blocks a hit whole, a battle allows 3 items, there's no running from a
+boss, and no retry. A mode with a scaling of its own uses that instead. A file begun on Legend and never taken off
+it wears a gold mark on the file select, and finishing the story on it earns **Living Legend**. It isn't Legend rank, the
+partners' rank after Ultra ([LEGEND_RANK.md](LEGEND_RANK.md)).
 
 ## Enemies match your level (Settings > Adventure > Difficulty and battle rules)
 

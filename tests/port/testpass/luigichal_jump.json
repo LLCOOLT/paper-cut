@@ -1,0 +1,54 @@
+{
+ "desc": "Practice's Jump to chapter 3 under Luigi's challenge: the point's own BP comes in place of the file's, the challenge starts over on it, and turned off it's the point's BP that is left",
+ "groups": [
+  "luigichal",
+  "challenges"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_LUIGICHAL_COSTS": "1",
+  "TTYD_EXIT_FRAMES": 30000,
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "160"
+ },
+ "settings": {
+  "background_input": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1,
+  "challenge_luigi": 1
+ },
+ "input": [
+  "wait 60",
+  "practice jump 3",
+  "press_until_map a tou_01 12000",
+  "press_until_control a 9000",
+  "wait 60",
+  "setting challenge_luigi 0",
+  "wait 60",
+  "shot off",
+  "end"
+ ],
+ "timeout": 600,
+ "log_must": [
+  "^\\[luigichal\\] file on: BP 3 -> 16 ",
+  "^\\[practice\\] jump: point 3 ",
+  "^\\[luigichal\\] file off: BP \\d+ -> ([6-9]|[1-9]\\d) ",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "\\[flows\\] FAIL",
+  "font: no glyph for"
+ ],
+ "expect_shots": [
+  "off"
+ ]
+}

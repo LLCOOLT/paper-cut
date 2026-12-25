@@ -109,6 +109,8 @@
      "dev until lan rooms 1 6000",
      "wait 60",
      "shot room_found",
+     "dev finger orow:Other_ways...",
+     "wait 40",
      "dev finger orow:Test_Host",
      "dev until nomenu 600",
      "wait_peer here 6000",

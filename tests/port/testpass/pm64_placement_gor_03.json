@@ -12,7 +12,8 @@
   "pm64_partners": 1,
   "pm64_join": 1,
   "pm64_bosses": 1,
-  "pm64_badges": 1
+  "pm64_badges": 1,
+  "pm64_boss_places": 0
  },
  "env": {
   "TTYD_PM64_ROM": "{pm64rom}",

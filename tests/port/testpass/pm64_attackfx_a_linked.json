@@ -1,0 +1,57 @@
+{
+ "desc": "PM64 Attack FX A worn, ROM linked, PM64 sounds Off: Mario's hammer lands with Paper Mario's Life Shroom chime (SOUND_LIFE_SHROOM_CHIME, armed on the TTYD Attack FX R sound as its stand-in), the badge's own pick whatever PM64 sounds is set to",
+ "groups": [
+  "pm64sfx",
+  "pm64_attackfx",
+  "pm64_battle"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_MAP": "hei_01",
+  "TTYD_STORY": "25",
+  "TTYD_PM64_SFX_LOG": 1,
+  "TTYD_SFX_LOG": 1,
+  "TTYD_GOD": "1",
+  "TTYD_EXIT_FRAMES": 4000,
+  "TTYD_PM64_ROM": "{pm64rom}",
+  "TTYD_BADGES": "0x1A0"
+ },
+ "settings": {
+  "pm64_badges": 1,
+  "ac_attack_assist": 2,
+  "pm64_sfx": 0
+ },
+ "input": [
+  "wait 60",
+  "battle 4",
+  "until battle menu 1800",
+  "wait 30",
+  "press_until_holds right battle cursor=hammer 300",
+  "wait 10",
+  "press a",
+  "wait 30",
+  "press a",
+  "wait 30",
+  "press a",
+  "wait 300",
+  "end"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[badges\\] TTYD_BADGES: 416 \\(0x1a0\\) worn$",
+  "^\\[attackfx\\] Attack FX A: SOUND_LIFE_SHROOM_CHIME \\(PM64\\), stand-in SFX_MARIO_HAMMER_PIKKYO_R1$",
+  "^\\[pm64sfx\\] \\S*PIKKYO_R1 -> 0x0372 LIFE_SHROOM_CHIME "
+ ],
+ "log_must_not": [
+  "STUCK",
+  "OSPanic",
+  "\\[input\\] FAIL",
+  "\\[input\\] .*: refused",
+  "^\\[attackfx\\] .*\\(TTYD: "
+ ],
+ "timeout": 300
+}

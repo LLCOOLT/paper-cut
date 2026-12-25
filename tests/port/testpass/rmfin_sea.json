@@ -1,0 +1,66 @@
+{
+ "desc": "Bowser's underwater level: the sea rolls and the sunken view sways; Bowser and the counters above don't (stills a, b and c half a second apart)",
+ "groups": [
+  "rmfin"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_MAP": "kpa_03",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 40000,
+  "TTYD_SHOT_FINAL": "1",
+  "TTYD_WINDOW_SIZE": "1280x720",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_MODELS": "1",
+  "TTYD_REMAKE_MAPS": "1"
+ },
+ "settings": {
+  "skip_any_scene": 0,
+  "background_input": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1,
+  "widescreen": 1
+ },
+ "input": [
+  "wait 300",
+  "shot a",
+  "wait 30",
+  "shot b",
+  "wait 30",
+  "shot c",
+  "wait 180",
+  "shot d",
+  "end"
+ ],
+ "expect_shots": [
+  "a",
+  "b",
+  "c",
+  "d"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[remake3d\\] sea kpa_03: its waves read$",
+  "remake sway: what lies under"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "room transition: not lit after"
+ ],
+ "timeout": 900,
+ "new": true,
+ "clip": {
+  "from": "@a",
+  "to": "@d",
+  "step": 1,
+  "width": 1280,
+  "gif": false,
+  "feature": "Bowser's sea",
+  "shows": "the sea rolls, the sunken view sways, Bowser and the counters hold still"
+ }
+}

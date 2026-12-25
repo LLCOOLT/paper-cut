@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Starts the relay's web side as a local stand-in for one test (a scenario's user_gen):
 
-  relay_http_standin.py LOG --port P [--seconds S] [--fill BOARD=N ...] [--fill-daily N]
+  relay_http_standin.py LOG --port P [--seconds S] [--fill BOARD=N ...] [--fill-daily N] [--no-logic]
 
 runs tools/port/relay_http_standin.mjs (the real worker, port/relay/src/index.js, under node) on
 http://127.0.0.1:P on its own, its lines ("[relay-standin] GET /board?... -> 200 board 3") into LOG (the
@@ -33,6 +33,7 @@ def main():
     ap.add_argument("--seconds", type=int, default=900)
     ap.add_argument("--fill", action="append", default=[])
     ap.add_argument("--fill-daily", type=int, default=0)
+    ap.add_argument("--no-logic", action="store_true", help="a relay from before the daily boards by logic")
     a = ap.parse_args()
     node = shutil.which("node")
     if node is None:
@@ -46,6 +47,8 @@ def main():
         args += ["--fill", f]
     if a.fill_daily > 0:
         args += ["--fill-daily", str(a.fill_daily)]
+    if a.no_logic:
+        args += ["--no-logic"]
     flags = {}
     if os.name == "nt":
         flags["creationflags"] = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP

@@ -1,0 +1,46 @@
+{
+ "desc": "Remake: Doopliss on: in the fight he can't be hurt in, Run Away's gauge starts full",
+ "groups": [
+  "rules",
+  "rules071"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_RULE_TRACE": "1",
+  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_AUTO_BATTLE_TURNS": "200",
+  "TTYD_GOD": "1",
+  "TTYD_PARTY": "1",
+  "TTYD_MAP": "gra_00",
+  "TTYD_STORY": "405",
+  "TTYD_AUTO_PICK": "run,run,run"
+ },
+ "settings": {
+  "skip_any_scene": 1,
+  "rules_doopliss": 1
+ },
+ "input": [
+  "wait 240",
+  "press_until_control b 1500",
+  "battle 2",
+  "wait_seq 4 1500",
+  "wait_command mario 3000",
+  "wait 420",
+  "wait 300",
+  "end"
+ ],
+ "timeout": 900,
+ "log_must": [
+  "^\\[rule\\] rules_doopliss on: Run Away from Doopliss kind 0x4E: the gauge starts at 100$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ]
+}

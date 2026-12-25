@@ -1,0 +1,99 @@
+{
+ "desc": "The file select's Erase of File 1: its records, pictures too, are kept under its id and none is left for the next game there",
+ "groups": [
+  "records"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 30000,
+  "TTYD_LABS": "all",
+  "TTYD_SET_lab_scrapbook": "1"
+ },
+ "settings": {
+  "skip_intro": 1,
+  "achievements": 1,
+  "widescreen": 1
+ },
+ "user_gen": [
+  {
+   "script": "tools/port/full_run_card.py",
+   "args": [
+    "92_ending"
+   ],
+   "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+  },
+  {
+   "script": "tools/port/records_seed.py",
+   "args": [
+    "--name",
+    "A",
+    "--card-id",
+    "aa11bb22cc33",
+    "--owner",
+    "aa11bb22cc33"
+   ],
+   "dest": "seeded.txt"
+  }
+ ],
+ "input": [
+  "wait_seq 1 4800",
+  "press_until_seq start 6 1200",
+  "wait 420",
+  "press down",
+  "wait 90",
+  "shot k0",
+  "press down",
+  "wait 90",
+  "shot k1",
+  "press a",
+  "wait 90",
+  "shot k2",
+  "press a",
+  "wait 90",
+  "shot k3",
+  "press left",
+  "wait 90",
+  "shot k4",
+  "press a",
+  "wait 90",
+  "shot k5",
+  "press a",
+  "wait 90",
+  "shot k6",
+  "wait 300",
+  "shot done",
+  "wait 200",
+  "end"
+ ],
+ "log_must": [
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\[input\\] FAIL",
+  "OSPanic",
+  "\\*\\*\\* crash"
+ ],
+ "timeout": 600,
+ "file_must": {
+  "user/Save files/USA/aa11bb22cc33/slot/album.txt": [
+   "^had 131$",
+   "^hint 45$"
+  ],
+  "user/Save files/USA/aa11bb22cc33/slot/seals.txt": [
+   "^boss 1 32$"
+  ],
+  "user/Save files/USA/aa11bb22cc33/slot/scrapbook/book.txt": [
+   "^pic 39 1 1 1 039_1_1.png$"
+  ],
+  "user/Save files/USA/record_owners.txt": [
+   "^file1=$"
+  ]
+ },
+ "expect_shots": [
+  "done"
+ ]
+}

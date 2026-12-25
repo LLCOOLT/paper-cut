@@ -1,0 +1,134 @@
+{
+ "desc": "A player with a 0.7.0 file (Classic+, Remake rules off) plays as a co-op guest on a host's Remake rules, leaves, goes back to the title and loads that file: it is upgraded on its own settings (the game's text speed, no Remake rule), nothing of the host's in it",
+ "groups": [
+  "online",
+  "upgrade",
+  "olddata",
+  "saves"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_EXIT_FRAMES": 30000,
+  "TTYD_LABS": null
+ },
+ "online": {
+  "players": [
+   {
+    "role": "host",
+    "user_gen": [
+     {
+      "script": "tools/port/old_files.py",
+      "args": [
+       "settings",
+       "0.7.0 setup plus,remake,",
+       "skip_intro=1",
+       "fullscreen=0",
+       "discord_status=0",
+       "settings_hint_shown=1",
+       "update_check=0",
+       "paper_notes=0",
+       "background_input=1"
+      ],
+      "dest": "settings.txt"
+     },
+     {
+      "script": "tools/port/old_files.py",
+      "args": [
+       "card",
+       "02_frankly",
+       "--file",
+       "id=00000000a7100009|char=mario|@0.7.0 setup plus,remake,"
+      ],
+      "dest": "start.gci"
+     }
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_AUTO_TEXT": 1,
+     "TTYD_LOAD_SAVE": "{out}/user/start.gci",
+     "TTYD_LOAD_SAVE_SLOT": "0"
+    },
+    "input": [
+     "wait_peer here 20000",
+     "wait_peer !here 20000",
+     "wait 60"
+    ]
+   },
+   {
+    "role": "guest",
+    "user_gen": [
+     {
+      "script": "tools/port/old_files.py",
+      "args": [
+       "settings",
+       "0.7.0 setup plus,original,",
+       "skip_intro=1",
+       "fullscreen=0",
+       "discord_status=0",
+       "settings_hint_shown=1",
+       "update_check=0",
+       "paper_notes=0",
+       "background_input=1"
+      ],
+      "dest": "settings.txt"
+     },
+     {
+      "script": "tools/port/old_files.py",
+      "args": [
+       "card",
+       "02_frankly",
+       "--file",
+       "id=00000000a7100001|char=mario|@0.7.0 setup plus,original,"
+      ],
+      "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+     }
+    ],
+    "env": {
+     "TTYD_AUTO_TEXT": 1
+    },
+    "input": [
+     "press_until_seq a 1 4800",
+     "wait_peer here 20000",
+     "wait_seq 2 6000",
+     "wait 600",
+     "online leave",
+     "wait 200",
+     "hold b+x+start 60",
+     "wait_seq 1 1800",
+     "wait 120",
+     "press_until_seq start 6 1800",
+     "wait 720",
+     "press_until_seq a 2 3000",
+     "wait 200",
+     "press_until_control b 3000",
+     "wait 60",
+     "save",
+     "wait 400",
+     "end"
+    ],
+    "log_must": [
+     "the session's field rules are the host's here",
+     "^\\[s5\\] file 1 loaded:",
+     "its settings upgraded$"
+    ]
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false,
+   "names": false
+  }
+ },
+ "file_must": {
+  "guest/user/USA/Card A/01-G8ME-mariost_save_file.gci": [
+   "id=00000000a7100001\\n(?:(?!pcx1)[^\\x00])*?s\\.fast_field_text=0\\n",
+   "id=00000000a7100001\\n(?:(?!pcx1)[^\\x00])*?s\\.remake_rules_060=\\w{8}:\\d{63}0{13}\\n",
+   "id=00000000a7100001\\n(?:(?!pcx1)[^\\x00])*?s\\.saved_071=1\\n"
+  ]
+ },
+ "timeout": 600
+}

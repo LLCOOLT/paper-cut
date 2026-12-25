@@ -49,6 +49,8 @@
   "press a",
   "wait 40",
   "press up",
+  "wait 20",
+  "press up",
   "wait 30",
   "shot journal_row",
   "press a",

@@ -1,0 +1,44 @@
+{
+ "desc": "Tattle Log, Paper Mario 64 page (Discord #support 12-18: 'shy guy i know did not get recorded'): a Paper Mario 64 enemy with no TTYD cousin in the fight joins it with its own moves (pm64_bosses/story_foes.c: Boggly Woods' Hyper Goombas, beside a Cleft; the same newcomers as Shy Guy and the Hyper Paragoomba in the modes' fights), here the story's (Paper Mario 64 enemies in the story: all, every area: pm64_foes_fit off; the battle step fights the nearest enemy that is no Pale Piranha); drawn in battle it is marked met on the Tattle Log's enemy page. Before, only cousins were: a newcomer Shy Guy, Hyper Goomba or Hyper Paragoomba never was",
+ "groups": [
+  "pm64",
+  "pm64tattle"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "settings": {
+  "pm64_story_enemies": 2,
+  "pm64_foes_fit": 0
+ },
+ "env": {
+  "TTYD_MAP": "win_00",
+  "TTYD_STORY": 60,
+  "TTYD_PM64_ROM": "{pm64rom}",
+  "TTYD_PM64_LOG": 1,
+  "TTYD_BATTLE_NPC": "!パックン",
+  "TTYD_EXIT_FRAMES": 1500
+ },
+ "input": [
+  "wait 20 # the room in",
+  "battle",
+  "wait 400",
+  "shot battle",
+  "end"
+ ],
+ "expect_shots": [
+  "battle"
+ ],
+ "log_must": [
+  "\\[pm64\\] story: win_00 Hyper Goomba joins",
+  "\\[pm64\\] story: win_00 Cleft for kind \\d+",
+  "\\[pm64\\] tattle log: Hyper Goomba met \\(No\\. 19\\)"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\bassert",
+  "battle: no enemy NPC"
+ ],
+ "timeout": 200
+}

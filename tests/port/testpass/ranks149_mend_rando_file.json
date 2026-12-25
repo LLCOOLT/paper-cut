@@ -1,0 +1,57 @@
+{
+ "desc": "#149's mending on a save file started in the classic randomizer (its own run line, Shine Sprites shuffled), loaded with the randomizer off and Settings per save file off, so this start plays without it: still left alone, by the file's own line",
+ "groups": [
+  "ranks149"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_EXIT_FRAMES": 12000,
+  "TTYD_AUTO_TEXT": 1
+ },
+ "settings": {
+  "background_input": 1,
+  "settings_per_file": 0
+ },
+ "user_gen": [
+  {
+   "script": "tools/port/s5_card.py",
+   "args": [
+    "02_frankly",
+    "--file",
+    "id=00000000a5a50001|run.rando=PC1-000000F-S5FILEA|run.ap=-",
+    "--gswf",
+    "5554,5555,5556,5557,5558,5561,5562,5565,5566"
+   ],
+   "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+  }
+ ],
+ "input": [
+  "press_until_seq a 1 4800",
+  "press_until_seq start 6 1200",
+  "wait 600 # timed",
+  "press_until_seq a 2 3000",
+  "press_until_control b 1500",
+  "wait 60",
+  "where words",
+  "end"
+ ],
+ "log_must": [
+  "^\\[member\\] rank mend: not knowable on this file",
+  "^\\[input\\] where words gswf:.* 5566\\b.* 7177\\b",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\bassert",
+  "\\*\\*\\* crash",
+  "\\[input\\] (FAIL|STUCK)",
+  "\\[flows\\] (FAIL|STUCK)",
+  "Shine Sprites given back",
+  "rank mend: nothing owed"
+ ],
+ "timeout": 400
+}

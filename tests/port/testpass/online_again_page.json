@@ -1,0 +1,144 @@
+{
+ "desc": "The Multiplayer page of a host whose old room's code is refused: Getting your room back... with Start a new room and Back at once and no code shown, then the refusal for good (after 75 seconds here), and Start a new room by a click. The cursor by controller and keys (online_again_refused has the rules)",
+ "groups": [
+  "online",
+  "online_aurora",
+  "review"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "gor_01"
+ },
+ "online": {
+  "link": "local",
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 60",
+     "coins 150",
+     "wait_peer here 60000",
+     "wait 900",
+     "online leave",
+     "wait 600",
+     "online join again",
+     "dev until control 3600",
+     "dev pad 1 attach",
+     "dev wait 60",
+     "dev pad 1 start 4",
+     "dev until menu 240",
+     "dev wait 40",
+     "dev click tab:online",
+     "dev wait 50",
+     "dev click tab:online",
+     "dev wait 60",
+     "shot back",
+     "dev click orow:Online...",
+     "dev wait 14",
+     "dev click orow:Online...",
+     "dev wait 40",
+     "dev ifnot orow=Start_a_new_room then pad 1 up 4",
+     "dev wait 12",
+     "dev ifnot orow=Start_a_new_room then pad 1 up 4",
+     "dev wait 12",
+     "dev ifnot orow=Start_a_new_room then pad 1 up 4",
+     "dev wait 12",
+     "dev ifnot orow=Start_a_new_room then pad 1 up 4",
+     "dev wait 12",
+     "dev ifnot orow=Start_a_new_room then pad 1 up 4",
+     "dev wait 12",
+     "dev ifnot orow=Start_a_new_room then pad 1 up 4",
+     "dev wait 12",
+     "dev ifnot orow=Start_a_new_room then pad 1 up 4",
+     "dev wait 12",
+     "dev expect orow=Start_a_new_room",
+     "shot back_online",
+     "wait 5400 # timed (75 seconds of asking, by the clock)",
+     "dev ifnot orow=Start_a_new_room then key up 4",
+     "dev wait 12",
+     "dev ifnot orow=Start_a_new_room then key up 4",
+     "dev wait 12",
+     "dev ifnot orow=Start_a_new_room then key up 4",
+     "dev wait 12",
+     "dev ifnot orow=Start_a_new_room then key up 4",
+     "dev wait 12",
+     "dev ifnot orow=Start_a_new_room then key up 4",
+     "dev wait 12",
+     "dev ifnot orow=Start_a_new_room then key up 4",
+     "dev wait 12",
+     "dev ifnot orow=Start_a_new_room then key up 4",
+     "dev wait 12",
+     "dev expect orow=Start_a_new_room",
+     "shot gone",
+     "dev click orow:Start_a_new_room",
+     "dev wait 200",
+     "shot new_room",
+     "wait 200"
+    ],
+    "env": {
+     "TTYD_SET_lab_succession": "1",
+     "TTYD_SET_lab_handoff": "1",
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_EXIT_FRAMES": 60000,
+     "TTYD_SYNC_TEST_AGAIN": "fresh",
+     "TTYD_SYNC_GIVE_UP": "75",
+     "TTYD_UI_OVERLAP": 1,
+     "TTYD_ONL_PAGES": "1"
+    },
+    "log_must": [
+     "test: Play again: on",
+     "(?s)room back: shown: Getting your room back\\.\\.\\..*fail: shown taken \\(host\\): That room isn't this game's to host\\.",
+     "(?s)fail: shown taken \\(host\\).*net: in the relay's room \\S+ as the host"
+    ],
+    "log_must_not": [
+     "\\[flows\\] FAIL",
+     "^\\[ui-overlap\\] .* over "
+    ],
+    "backend": "offscreen",
+    "settings": {
+     "widescreen": 1,
+     "window_w": 1280,
+     "window_h": 720
+    },
+    "expect_shots": [
+     "back",
+     "back_online",
+     "gone",
+     "new_room"
+    ]
+   },
+   {
+    "role": "guest",
+    "backend": "offscreen",
+    "input": [
+     "wait_peer here 60000",
+     "wait 6000"
+    ],
+    "env": {
+     "TTYD_SET_lab_succession": "1",
+     "TTYD_SET_lab_handoff": "1",
+     "TTYD_EXIT_FRAMES": 60000,
+     "TTYD_SYNC_BACKGROUND_AT": "h:0:crash",
+     "TTYD_SYNC_TEST_BUSY": "1"
+    },
+    "checked": false,
+    "exit": "any"
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false,
+   "linked": false,
+   "names": false
+  },
+  "pace": 60,
+  "relay_vars": {
+   "RELAY_RESUME_KEEP_MS": 660000
+  }
+ },
+ "timeout": 600,
+ "ui_shots": true
+}

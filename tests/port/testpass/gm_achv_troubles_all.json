@@ -14,7 +14,8 @@
   "TTYD_AUTO_TEXT": "1",
   "TTYD_RULE_TRACE": "1",
   "TTYD_EXIT_FRAMES": 20000,
-  "TTYD_ACHIEVEMENT_FILE": "1"
+  "TTYD_ACHIEVEMENT_FILE": "1",
+  "TTYD_SHOT_LIVE": "1"
  },
  "settings": {
   "background_input": 1,
@@ -24,8 +25,21 @@
  "input": [
   "wait 240",
   "press_until_control b 1500",
-  "until still 900",
-  "wait 20",
+  "wait 30",
+  "wait 60",
+  "flag 5375",
+  "flag 5376",
+  "flag 5377",
+  "flag 5378",
+  "flag 5379",
+  "flag 5380",
+  "flag 5381",
+  "flag 5382",
+  "flag 5383",
+  "flag 5384",
+  "wait 60",
+  "until toasts over 3000",
+  "wait 30",
   "shot clip_start",
   "flag 5375",
   "flag 5376",

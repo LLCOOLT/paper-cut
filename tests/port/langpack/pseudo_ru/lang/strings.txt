@@ -9162,8 +9162,8 @@ Ho ho! Your friends have grown so strong... I sense a power sleeping beyond Ultr
 Hold Partner quick-swap ({SWAP}, or the on-screen swap button) for a ring of your partners; point at one with a stick, the movement keys, the mouse or your finger, and let go. A quick tap still swaps to the next one (with Partner quick-swap on).
 Холд Партнер куицк-сшап ({SWAP}, ор тхе он-сцреен сшап буттон) фор а ринг оф ыоур партнерс; поинт ат оне шитх а стицк, тхе мовемент кеыс, тхе моусе ор ыоур фингер, анд лет го. А куицк тап стилл сшапс то тхе нежт оне (шитх Партнер куицк-сшап он).
 
-Hold R and spin the stick to roll up, then roll under.
-Холд Р анд спин тхе стицк то ролл уп, тхен ролл ундер.
+Hold {R} and spin the stick to roll up, then roll under.
+{R} Холд Р анд спин тхе стицк то ролл уп, тхен ролл ундер.
 
 Hold R in the field (or the Item wheel key in Bindings) for a ring of your items: point at one and let go, or click or tap it.
 Холд Р ин тхе фиелд (ор тхе Итем шхеел кеы ин Биндингс) фор а ринг оф ыоур итемс: поинт ат оне анд лет го, ор цлицк ор тап ит.
@@ -9171,8 +9171,8 @@ Hold R in the field (or the Item wheel key in Bindings) for a ring of your items
 Hold R in the field to pick an item from a wheel.
 Холд Р ин тхе фиелд то пицк ан итем фром а шхеел.
 
-Hold R to turn side-on and slip between the slats.
-Холд Р то турн сиде-он анд слип бетшеен тхе слатс.
+Hold {R} to turn side-on and slip between the slats.
+{R} Холд Р то турн сиде-он анд слип бетшеен тхе слатс.
 
 Hold all seven Crystal Stars on an open-world file.
 Холд алл севен Црыстал Старс он ан опен-шорлд филе.
@@ -10302,8 +10302,8 @@ Jump down the Steeple's stairs
 Jump on it: a timed press lands the second hit.
 Йумп он ит: а тимед пресс ландс тхе сецонд хит.
 
-Jump on the springboard, or hold A and spin the stick for a Spring Jump.
-Йумп он тхе спрингбоард, ор холд А анд спин тхе стицк фор а Спринг Йумп.
+Jump on the springboard, or hold {A} and spin the stick for a Spring Jump.
+{A} Йумп он тхе спрингбоард, ор холд А анд спин тхе стицк фор а Спринг Йумп.
 
 Jump over the trapdoor, or it drops you back to the last mark.
 Йумп овер тхе трапдоор, ор ит дропс ыоу бацк то тхе ласт марк.
@@ -14184,8 +14184,8 @@ Online play
 Online play is in the Start menu's Online tab (open the Start menu, then the Online tab), or the launcher's Online tab before the game: one hosts a room, the other joins it with its code.
 Онлине плаы ис ин тхе Старт мену'с Онлине таб (опен тхе Старт мену, тхен тхе Онлине таб), ор тхе лаунцхер'с Онлине таб бефоре тхе гаме: оне хостс а роом, тхе отхер йоинс ит шитх итс цоде.
 
-Online play's direct connection uses libjuice (Mozilla Public License 2.0, unchanged; its source: github.com/paullouisageneau/libjuice).
-Онлине плаы'с дирецт цоннецтион усес либйуице (Мозилла Публиц Лиценсе 2.0, унцхангед; итс соурце: гитхуб.цом/пауллоуисагенеау/либйуице).
+Online play's direct connection uses libjuice (Mozilla Public License 2.0, one file changed; its source: github.com/paullouisageneau/libjuice, the changed file: github.com/LLCOOLT/paper-cut).
+Онлине плаы'с дирецт цоннецтион усес либйуице (Мозилла Публиц Лиценсе 2.0, оне филе цхангед; итс соурце: гитхуб.цом/пауллоуисагенеау/либйуице, тхе цхангед филе: гитхуб.цом/ЛЛЦООЛТ/папер-цут).
 
 Online rebuilt: a bad connection no longer drops you.
 Онлине ребуилт: а бад цоннецтион но лонгер дропс ыоу.
@@ -18348,7 +18348,7 @@ Seen only
 Select / Back (or skip)
 Селецт / Бацк (ор скип)
 
-Sell from your bag or from storage?
+Sell from your bag\nor from storage?
 Селл фром ыоур баг ор фром стораге?
 
 Send
@@ -18483,7 +18483,7 @@ Shadow Walker
 Shakes every enemy on the ground. 7 FP.
 Схакес еверы енемы он тхе гроунд. 7 ФП.
 
-Shall we fire you to the Moon again?
+Shall we fire you\nto the Moon again?
 Схалл ше фире ыоу то тхе Моон агаин?
 
 Shape cues
@@ -19419,11 +19419,11 @@ Stand by the Pit's entrance, under Rogueport.
 Stand in one of the places, in a game, to hide it there.
 Станд ин оне оф тхе плацес, ин а гаме, то хиде ит тхере.
 
-Stand on the dock panel and press Y to sail. At the far dock, press Y again.
-Станд он тхе доцк панел анд пресс Ы то саил. Ат тхе фар доцк, пресс Ы агаин.
+Stand on the dock panel and press {Y} to sail. At the far dock, press {Y} again.
+{Y} Станд он тхе доцк панел анд пресс Ы то саил. Ат тхе фар доцк, пресс Ы агаин.
 
-Stand on the glowing panel and press Y to fly. Wait for the spotlight to sweep past first.
-Станд он тхе глошинг панел анд пресс Ы то флы. Шаит фор тхе спотлигхт то сшееп паст фирст.
+Stand on the glowing panel and press {Y} to fly. Wait for the spotlight to sweep past first.
+{Y} Станд он тхе глошинг панел анд пресс Ы то флы. Шаит фор тхе спотлигхт то сшееп паст фирст.
 
 Stand on the pedestal to read the plaques.
 Станд он тхе педестал то реад тхе плакуес.
@@ -19887,7 +19887,7 @@ Stop and save
 Stop at Riverside
 Стоп ат Риверсиде
 
-Stop at Riverside Station on the way?
+Stop at Riverside Station\non the way?
 Стоп ат Риверсиде Статион он тхе шаы?
 
 Stop attack
@@ -20523,8 +20523,8 @@ Team bonus!
 Teamwork!
 Теамшорк!
 
-Tear the banner down with the hammer (B).
-Теар тхе баннер дошн шитх тхе хаммер (Б).
+Tear the banner down with the hammer ({B}).
+{B} Теар тхе баннер дошн шитх тхе хаммер (Б).
 
 Tell the other player this code: they choose Join by code.
 Телл тхе отхер плаыер тхис цоде: тхеы цхоосе Йоин бы цоде.
@@ -24246,8 +24246,8 @@ Turn replays play in the field or a battle, where save states work.
 Turn right
 Турн ригхт
 
-Turn side-on with R and the wind can't push you.
-Турн сиде-он шитх Р анд тхе шинд цан'т пусх ыоу.
+Turn side-on with {R} and the wind can't push you.
+{R} Турн сиде-он шитх Р анд тхе шинд цан'т пусх ыоу.
 
 Turn the Koopa over first; then it's soft.
 Турн тхе Коопа овер фирст; тхен ит'с софт.

@@ -1,5 +1,5 @@
 {
- "desc": "The one Remake look switch off (its default) with a remake linked and no part set by the row: Rogueport's plaza stays the GameCube's, no remake room or model loaded (the models and maps were on by default before 0.6.0's one switch)",
+ "desc": "Remake characters, menus and rooms Off (they are on Auto by default) with a remake linked: Rogueport's plaza stays the GameCube's, no remake room or model loaded (the models and maps were on by default before 0.6.0's one switch)",
  "groups": [
   "remake_look"
  ],
@@ -16,7 +16,11 @@
   "TTYD_REMAKE_ROOT": "{remakedir}"
  },
  "settings": {
-  "background_input": 1
+  "background_input": 1,
+  "remake_look": 0,
+  "remake_rooms": 0,
+  "remake_menus": 0,
+  "remake_levels_060": 1
  },
  "input": [
   "press_until_control b 900",

@@ -18,7 +18,8 @@
   "TTYD_GSWF": "2226",
   "TTYD_PARTY": "1,2,3,4,5,6,7",
   "TTYD_SYNC_BATTLE_LOG": 1,
-  "TTYD_EXIT_FRAMES": 9500
+  "TTYD_EXIT_FRAMES": 9500,
+  "TTYD_SET_lab_online_own": "1"
  },
  "online": {
   "players": [

@@ -1,0 +1,35 @@
+{
+ "desc": "Great Tree music on, during chapter 2 (story 106, the escape from the trap: the Punis follow Mario again): the Punis' theme still plays in the Great Tree's rooms (mri_01's BGM_STG2_MRI1 becomes BGM_STG2_MRI2), as in both the GameCube game and the remake (up to STG2_26)",
+ "groups": [
+  "remake_rules",
+  "great_tree_music"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "mri_01",
+  "TTYD_STORY": "106",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_RULE_TRACE": "1",
+  "TTYD_EXIT_FRAMES": 6000
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "remake_great_tree_music": 1
+ },
+ "input": [
+  "wait 240",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "^\\[great tree music\\] mri_01 story 106: BGM_STG2_MRI1 asked for, BGM_STG2_MRI2 plays in its place \\(chapter 2 not over, setting on\\)"
+ ],
+ "log_must_not": [
+  "BGM_STG2_MRI1 plays \\("
+ ],
+ "timeout": 300
+}

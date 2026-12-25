@@ -1,5 +1,5 @@
 {
- "desc": "Settings in 13 tabs (the regroup): the Start menu's Settings tab, Graphics as 5 pages, ZR through each with a still in the GameCube menu look, 16:9 (1280x720): the review stills",
+ "desc": "Settings in 13 tabs (the regroup): the Start menu's Settings tab, Graphics as 6 pages (Time of day its own since 0.7.1), ZR through each with a still in the GameCube menu look, 16:9 (1280x720): the review stills",
  "groups": [
   "subtabs_b",
   "subtabs_b_tabs",
@@ -48,6 +48,9 @@
   "press r",
   "wait 40",
   "shot s5",
+  "press r",
+  "wait 40",
+  "shot s6",
   "end"
  ],
  "expect_shots": [
@@ -55,12 +58,14 @@
   "s2",
   "s3",
   "s4",
-  "s5"
+  "s5",
+  "s6"
  ],
  "log_must": [
   "^\\[pause\\] row 'Graphics/Quality/Internal\\ resolution': the cursor on it$",
   "^\\[pause\\] sub-tab Remake\\ look\\ and\\ HD \\(by pad\\)",
   "^\\[pause\\] sub-tab Remaster\\ and\\ light \\(by pad\\)",
+  "^\\[pause\\] sub-tab Time\\ of\\ day \\(by pad\\)",
   "^\\[pause\\] sub-tab Paper\\ and\\ 3D \\(by pad\\)",
   "^\\[pause\\] sub-tab Loading\\ and\\ drivers \\(by pad\\)",
   "^\\[input\\] end$"

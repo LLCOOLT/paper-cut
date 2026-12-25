@@ -1,0 +1,65 @@
+{
+ "desc": "a guest who leads Mario talks to the townsfolk: the talk begins in the host's game with the one they faced, never a jump instead",
+ "groups": [
+  "online",
+  "together",
+  "onl10"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "gor_01,s_bero",
+  "TTYD_STORY": "21",
+  "TTYD_PARTY": "1",
+  "TTYD_GSWF": "235",
+  "TTYD_EXIT_FRAMES": 5200,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_GOD": 1,
+  "TTYD_ONL_MARIO": 1
+ },
+ "online": {
+  "pace": 60,
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 4800"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_SYNC_SEAT_YES": "1"
+    },
+    "log_must": [
+     "mario: player 2's talk started"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait 1500",
+     "walk_to npc クリボー１ 1500",
+     "wait 3",
+     "press a",
+     "wait 900",
+     "press_until_control b 600",
+     "wait 300"
+    ],
+    "env": {
+     "TTYD_SYNC_SEAT_ASK_AT": "700:1"
+    },
+    "log_must": [
+     "mario: this game's own leads",
+     "mario: A for the host: a talk"
+    ]
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false
+  },
+  "faults": "delay:50-50"
+ },
+ "timeout": 420
+}

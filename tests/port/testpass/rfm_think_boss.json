@@ -1,0 +1,59 @@
+{
+ "desc": "The battle music's thinking layer in a boss's own music: Hooktail (gon_04, battle 20) with the tester's remake; right in Mario's menu brings her theme's layer, a swap of places keeps it",
+ "groups": [
+  "audio",
+  "remake_music",
+  "remake_fight_music",
+  "remake_think"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "env": {
+  "TTYD_MUSIC_LOG": 1,
+  "TTYD_GOD": "1",
+  "TTYD_REMAKE_MUSIC_DIR": "{remakedir}",
+  "TTYD_REMAKE_SFX": "1",
+  "TTYD_EXIT_FRAMES": 30000,
+  "TTYD_AUDIO_RATE": "48000",
+  "TTYD_AUDIO_WAV": "{out}/mix.wav",
+  "TTYD_MAP": "gon_04",
+  "TTYD_STORY": "53",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "1"
+ },
+ "settings": {
+  "remake_music": 1,
+  "background_input": 1
+ },
+ "input": [
+  "wait 200",
+  "until still 900",
+  "wait 7200  # (a fresh user folder: the remake's sound tables are made from its files first, a minute or two)",
+  "battle 20",
+  "until battle menu mario 6000",
+  "wait 30",
+  "press right",
+  "wait 401  # (thinking)",
+  "press y",
+  "wait 30",
+  "until battle menu partner 900",
+  "wait 302  # (still)",
+  "end"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[music\\] BGM_(?!ZAKO)\\w+: Remake: .*its Think layer",
+  "wait 401[\\s\\S]*?its Think layer comes in(?:(?!back from its Think layer)[\\s\\S])*wait 302(?:(?!back from its Think layer)[\\s\\S])*\\[input\\] end"
+ ],
+ "log_must_not": [
+  "STUCK",
+  "OSPanic",
+  "\\[input\\] FAIL",
+  "TWICE: ",
+  "can't be played"
+ ],
+ "timeout": 900
+}

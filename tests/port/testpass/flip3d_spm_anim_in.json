@@ -64,6 +64,7 @@
   "^\\[pixl\\] spm sound SFX_P_MARIO_3D2D_EFFECT1$",
   "^\\[pixl\\] spm sound SFX_P_MARIO_3D2D_CHANGE1$",
   "^\\[flip3d\\] to 3D in hei_00 \\(Tippi: the partner button held\\)$",
+  "^\\[flip3d\\] spm box: done, the card gone -[1-9]\\d+ across and -?\\d+ up with Mario$",
   "^\\[flip3d\\] flipped \\(hei_00\\)$"
  ],
  "log_must_not": [

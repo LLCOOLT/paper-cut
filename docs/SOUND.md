@@ -11,7 +11,9 @@ Audio > Soundtrack > **Soundtrack** chooses what music plays. Only you hear it: 
 | The game's, shuffled | each room's music is another of the game's: field music for field music, battle music for battle music. Scenes, jingles and fanfares stay as they are |
 | Yours and the game's, shuffled | the same, with the folder's files joining in: one named after a field or battle track as that kind, any other as field music (in `music/battle/`, as battle music) |
 
-WAV files always play; OGG, MP3 and FLAC where the build has their decoders. A file loops at its LOOPSTART and LOOPLENGTH (or LOOPEND) tags, or a WAV's sampler loop, otherwise as a whole. Audio > Soundtrack > Music folder opens the folder and looks for files again.
+WAV, OGG Vorbis, Ogg Opus (`.opus`), MP3 and FLAC files play. A file may also take the track's readable name (`petalburg.opus`); [MUSIC_TRACKS.md](MUSIC_TRACKS.md) lists every name. A file loops at a `<name>.loop` file's `LOOPSTART=` and `LOOPLENGTH=` (or `LOOPEND=`) lines, else its own LOOPSTART and LOOPLENGTH (or LOOPEND) tags, or a WAV's sampler loop, otherwise as a whole. Audio > Soundtrack > Music folder opens the folder and looks for files again.
+
+Mods can carry music too, a `music/` folder of files named the same way ([MODDING.md](MODDING.md#music-music-packs)): theirs play while the mod is on, whatever the Soundtrack choice, ahead of the music folder's.
 
 The choice is kept in `settings.txt` as three settings, as before: `music_shuffle` (the shuffle), `custom_music` (your music) and `music_shuffle_custom` (the shuffle picks your files). With the shuffle and your music on but `music_shuffle_custom` off (an older settings file can have that), the row shows Yours and the game's, shuffled; your files then play only in place of the tracks they are named after, and the file stays as it is until the row is changed. Code: `port/settings/features/music.cpp`, `port/src/common/music_pc.c`.
 
@@ -47,8 +49,8 @@ Paper Mario 64 (73 songs). "Plays for": the bosses and places it is picked for, 
 | `PM64_FOREVER_FOREST` | Forever Forest | `BGM_STG2_WIN1`, `BGM_STG4_GRA1` |
 | `PM64_BOOS_MANSION` | Boo's Mansion | `BGM_STG4_JIN1` |
 | `PM64_GUSTY_GULCH` | Gusty Gulch | `BGM_STG4_USU1` |
-| `PM64_SHY_GUYS_TOY_BOX` | Shy Guy's Toy Box | `BGM_STG3_URN1` |
-| `PM64_TOY_BOX_TRAIN` | Toy Box Train | `BGM_STG3_TOU1` |
+| `PM64_SHY_GUYS_TOY_BOX` | Shy Guy's Toy Box | `BGM_STG3_URN1`; the Pianta Parlor's Paper game |
+| `PM64_TOY_BOX_TRAIN` | Toy Box Train | `BGM_STG3_TOU1`; the Pianta Parlor's Tube game |
 | `PM64_JADE_JUNGLE` | Jade Jungle | `BGM_STG5_MUJ1`, `BGM_STGK_FIELD3`, `BGM_STGK_FIELD3_UP1` |
 | `PM64_DEEP_JUNGLE` | Deep Jungle | `BGM_STG2_MRI1` |
 | `PM64_YOSHIS_VILLAGE` | Yoshi's Village | `BGM_STG2_MRI2` |
@@ -89,11 +91,11 @@ Paper Mario 64 (73 songs). "Plays for": the bosses and places it is picked for, 
 | `PM64_RIDING_THE_RAILS` | Riding the Rails | `BGM_STG6_RSH1`, `BGM_EVT_STG4_TRAIN1` |
 | `PM64_RIDING_THE_WHALE` | Riding the Whale | `BGM_EVT_SAILING1` |
 | `PM64_NEW_PARTNER` | New Partner | `BGM_FF_GET_PARTY1` |
-| `PM64_PLAYROOM` | Playroom | `BGM_STG3_TOU2`, `BGM_EVT_DOT_MARIO1` |
+| `PM64_PLAYROOM` | Playroom | `BGM_STG3_TOU2`, `BGM_EVT_DOT_MARIO1`, `BGM_EVT_MINIGAME1` (the Pianta Parlor's Plane game) |
 | `PM64_GAME_OVER` | Game Over | `BGM_BATTLE_LOSE1`, `BGM_FF_KUPPA_DOWN1` |
 | `PM64_TAKING_A_REST` | Taking a Rest | `BGM_EVT_REST1`, `BGM_FF_GO_SLEEPING1` |
 | `PM64_BATTLE_WON` | Battle Won | `BGM_BATTLE_WIN1`, `BGM_BATTLE_WIN2`, `BGM_BATTLE_WIN3` |
-| `PM64_BOO_MINIGAME` | Boo Minigame | `BGM_EVT_MINIGAME1` |
+| `PM64_BOO_MINIGAME` | Boo Minigame | the Pianta Parlor's Boat game |
 | `PM64_LEVEL_UP` | Level Up | `BGM_FF_POWERUP1` |
 | `PM64_MARIO_BROS_HOUSE` | Mario Bros.' House | `BGM_EVT_MARIO_HOUSE1`, `BGM_EVT_MARIO_HOUSE2` |
 | `PM64_STORY` | Story | `BGM_OPENING1` |

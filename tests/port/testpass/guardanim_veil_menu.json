@@ -1,0 +1,71 @@
+{
+ "desc": "Guard stances after a hide (playtest, 0.7.1): Petal Meadows east's battle 0 with Vivian, Remake guard stances on. Mario jumps, Vivian's Veil hides them both; A is mashed through the Goombas' turn (their attacks miss the veiled pair: no stance while Mario is hidden), then A and B in Mario's next command menu. Before, the missed attacks were still 'coming' for 20 s, so those menu presses crouched Mario in the guard stances",
+ "groups": [
+  "battles",
+  "field_remake"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "hei_01",
+  "TTYD_STORY": 70,
+  "TTYD_PARTY": "6,1",
+  "TTYD_AC_LOG": 1,
+  "TTYD_RULE_TRACE": 1,
+  "TTYD_EXIT_FRAMES": 6000
+ },
+ "settings": {
+  "remake_guard_stance": 1,
+  "ac_attack_assist": 2
+ },
+ "input": [
+  "until map ready 1800",
+  "battle 0",
+  "until battle menu mario 1800",
+  "until battle cursor=jump 300",
+  "press a",
+  "wait 30",
+  "press a",
+  "until battle menu partner 1800",
+  "wait 30",
+  "shot partner_menu",
+  "press a",
+  "wait 40",
+  "press down",
+  "wait 20",
+  "shot moves",
+  "press a",
+  "wait 40",
+  "shot target",
+  "press a",
+  "dev mash pad 1 a battle menu mario 3000",
+  "wait 20",
+  "shot back_out",
+  "press b",
+  "wait 8",
+  "press b",
+  "wait 8",
+  "press a",
+  "wait 12",
+  "shot menu_press",
+  "press b",
+  "wait 30",
+  "shot menu_after",
+  "end"
+ ],
+ "expect_shots": [
+  "moves",
+  "back_out",
+  "menu_press"
+ ],
+ "log_must": [
+  "^\\[accue\\] the attack on unit kind \\d+ never reached a guard: over as Mario's side acts$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\[rule\\] remake_guard_stance on: [AB] pressed at an attack: a stance shown"
+ ],
+ "timeout": 300
+}

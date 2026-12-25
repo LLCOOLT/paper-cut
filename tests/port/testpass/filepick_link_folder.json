@@ -1,0 +1,47 @@
+{
+ "desc": "A folder with Paper Cut's own file browser (TTYD_PICKER=unsupported): Super Paper Mario's Link..., A folder, opens it from the small choice over the cards; by touch, a tap goes into the folder and Use this folder gives it to the link (which then says what is wrong with it: it holds no game)",
+ "groups": [
+  "menus",
+  "launcher",
+  "filepick"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "settings": {
+  "window_w": 1600,
+  "window_h": 900
+ },
+ "env": {
+  "TTYD_NO_LAUNCHER": null,
+  "TTYD_LAUNCHER_STILL": 1,
+  "TTYD_LAUNCHER_SHOT_EXIT": 1,
+  "TTYD_EXIT_FRAMES": 120,
+  "TTYD_PICKER": "unsupported",
+  "TTYD_PICKER_START": "{out}/user/Games",
+  "TTYD_LAUNCHER_ADD": "1:{iso}",
+  "TTYD_SPM_FIND_IN": "{out}/user/none",
+  "TTYD_LAUNCHER_INPUT": "3:click:spm_pick,4:click:spm_link_folder,5:tap:fb_row0,6:shot:filepick_folder,6.4:tap:fb_main",
+  "TTYD_LAUNCHER_SHOT": "7.9:filepick_folder_end"
+ },
+ "expect_shots": [
+  "filepick_folder",
+  "filepick_folder_end"
+ ],
+ "log_must": [
+  "\\[browse\\] asked for a folder[^\\n]*\\n(?:.*\\n)*?\\[browse\\] folder .*/Games: read, 1 rows[^\\n]*\\n(?:.*\\n)*?\\[browse\\] folder .*/Games/SPM: read, 0 rows[^\\n]*\\n(?:.*\\n)*?\\[browse\\] chosen: .*/Games/SPM[^\\n]*\\n(?:.*\\n)*?\\[link\\] Linking Super Paper Mario"
+ ],
+ "log_must_not": [
+  "^\\[launcher\\] clipped: ",
+  "no such item",
+  "no virtual controller"
+ ],
+ "exit": "any",
+ "timeout": 240,
+ "disc": false,
+ "user_files": [
+  "docs/INSTALL.md>Games/SPM/readme.md"
+ ]
+}

@@ -1,0 +1,58 @@
+{
+ "desc": "The Album after a power cut, 2: what was written in the last seconds is empty (the record, and until 0.7.1 its backup written with it): the backup is from before, so nothing found earlier is lost",
+ "groups": [
+  "records",
+  "save_safety"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 30000
+ },
+ "settings": {
+  "achievements": 1,
+  "autosave": 0
+ },
+ "user_from": "record_power_cut_make",
+ "user_gen": [
+  {
+   "script": "tools/port/power_cut.py",
+   "args": [
+    "Album",
+    "1"
+   ],
+   "dest": "cut.txt"
+  }
+ ],
+ "input": [
+  "press_until_seq a 1 4800",
+  "press_until_seq start 6 1200",
+  "wait 420",
+  "press a",
+  "wait 90",
+  "press a",
+  "wait_seq 2 3000",
+  "until map ready 1800",
+  "press_until_control a 3000",
+  "wait 120",
+  "wait 300",
+  "where",
+  "end"
+ ],
+ "file_must": {
+  "user/Album/G8ME01/file1.txt": [
+   "^hint 45$",
+   "^had 330$"
+  ],
+  "user/cut.txt": [
+   "file1\\.txt$"
+  ]
+ },
+ "log_must": [
+  "^\\[input\\] end$"
+ ],
+ "timeout": 600
+}

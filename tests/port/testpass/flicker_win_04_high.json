@@ -1,5 +1,5 @@
 {
- "desc": "Flicker sweep: win_04 (lamps on curves) with the remake on at High (cap 7): 360 frames shown, Mario still for 120, then walked right and back; no cell of the picture pops and comes back, no lamp set churn, no light state flicker (flicker_check)",
+ "desc": "Flicker sweep: win_04 (lamps on curves) with the remake on at High (cap 7): 360 frames shown, in from the west door (with no door named he stood inside the stage, off the remake's camera road, and the camera cut as he came out through its side), Mario still for 120, then walked right in front of the stage and back; no cell of the picture pops and comes back, no lamp set churn, no light state flicker (flicker_check, the camera's pan measured out: at 320x240 the bright window panes and the Save Block carried across the cells' edges read as 13 to 16 flickers, on 0.7.0 too; nothing pops)",
  "groups": [
   "remake_flicker"
  ],
@@ -10,10 +10,10 @@
  "new": true,
  "user_from": "remake2d_prepare",
  "env": {
-  "TTYD_MAP": "win_04",
+  "TTYD_MAP": "win_04,w_bero",
   "TTYD_STORY": "405",
   "TTYD_EXIT_FRAMES": 3000,
-  "TTYD_WINDOW_SIZE": "320x240",
+  "TTYD_WINDOW_SIZE": "640x480",
   "TTYD_REMAKE_ROOT": "{remakedir}",
   "TTYD_USER_SHOT": "@flk:360",
   "TTYD_USER_SHOT_INBETWEEN": 1,
@@ -29,25 +29,29 @@
  },
  "input": [
   "press_until_control b 900",
+  "walk_to -140 90 600",
   "wait 90",
   "shot flk",
   "wait 120",
   "hold right 90",
   "wait 30",
-  "hold left 90",
+  "hold left 80",
   "wait 60",
   "end"
  ],
  "flicker_check": {
   "dir": "burst",
-  "frames": 300
+  "frames": 300,
+  "motion": true
  },
  "log_must": [
   "^\\[burst\\] done: 360 frames \\(0 failed\\)",
   "^\\[input\\] end$",
-  "^\\[remake3d\\] light win_04: state"
+  "^\\[remake3d\\] light win_04: state",
+  "^\\[remake-cam\\] win_04: on curve [\\s\\S]*^\\[burst\\] win_04__flk: from frame"
  ],
  "log_must_not": [
+  "walk_to \\S+.*: not reached",
   "OSPanic"
  ],
  "timeout": 600,

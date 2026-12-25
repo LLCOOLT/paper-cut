@@ -1,0 +1,189 @@
+{
+ "desc": "4 players in one adventure under faults (3% loss, doubles, reordering, 20-90 ms delays, two disconnects each): a talk, room changes and battles, twice; every battle shared by all, and the same world in every game at the end",
+ "groups": [
+  "online_play"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_GOD": 1,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_MAP": "nok_00",
+  "TTYD_STORY": 26,
+  "TTYD_PARTY": "1,2,5",
+  "TTYD_SYNC_BATTLE_LOG": 1,
+  "TTYD_ONLINE_FOLLOW": 1,
+  "TTYD_LABS": "none",
+  "TTYD_EXIT_FRAMES": 60000
+ },
+ "timeout": 1500,
+ "online": {
+  "link": "relay",
+  "players": [
+   {
+    "role": "host",
+    "env": {
+     "TTYD_SYNC_PICK": 1
+    },
+    "input": [
+     "wait_seq 2 3000",
+     "press_until_control a 3000",
+     "wait_peer coop3 20000",
+     "wait_peer room3 6000",
+     "wait 120",
+     "talk 0 1800",
+     "press_until_control a 3000",
+     "coins 57",
+     "give 148",
+     "walk_to w_bero 2400",
+     "press_until_map a hei_01 3000",
+     "press_until_control a 6000",
+     "wait_peer room3 20000",
+     "wait 60",
+     "battle 4",
+     "wait_seq 4 3000",
+     "wait_seq 2 30000",
+     "press_until_control a 6000",
+     "wait 60",
+     "walk_to e_bero 2400",
+     "press_until_map a nok_00 3000",
+     "press_until_control a 6000",
+     "wait_peer room3 20000",
+     "wait 60",
+     "talk 0 1800",
+     "press_until_control a 3000",
+     "coins 64",
+     "give 148",
+     "walk_to w_bero 2400",
+     "press_until_map a hei_01 3000",
+     "press_until_control a 6000",
+     "wait_peer room3 20000",
+     "wait 60",
+     "battle 4",
+     "wait_seq 4 3000",
+     "wait_seq 2 30000",
+     "press_until_control a 6000",
+     "wait 60",
+     "walk_to e_bero 2400",
+     "press_until_map a nok_00 3000",
+     "press_until_control a 6000",
+     "wait_peer room3 20000",
+     "wait 60",
+     "wait_peer fresh3 60000",
+     "where coop 900",
+     "online last_pause",
+     "press start",
+     "wait 400",
+     "wait_peer world",
+     "wait_peer here3 60000",
+     "wait 2400",
+     "press b",
+     "press_until_control b 600",
+     "wait_peer !last_seen 60000",
+     "wait 600",
+     "end"
+    ],
+    "log_count": [
+     {
+      "rx": "the shared battle ends \\(back in the field\\)",
+      "min": 2
+     }
+    ]
+   },
+   {
+    "role": "guest",
+    "env": {
+     "TTYD_SYNC_END_PICK": "own"
+    },
+    "input": [
+     "wait_seq 2 6000",
+     "wait_peer here 12000",
+     "wait_peer paused_last 200000",
+     "wait 120",
+     "where coop 2000",
+     "wait_peer world",
+     "wait_peer !paused 60000",
+     "wait 300",
+     "end"
+    ],
+    "log_count": [
+     {
+      "rx": "^\\[sync\\].*the shared battle begins",
+      "min": 2
+     }
+    ],
+    "log_must": [
+     "scene \\d+: here in nok_00 beside the other player, held while their scene plays",
+     "^\\[netfaults\\] the connection dropped at frame"
+    ]
+   },
+   {
+    "role": "guest2",
+    "env": {
+     "TTYD_SYNC_END_PICK": "own"
+    },
+    "input": [
+     "wait_seq 2 6000",
+     "wait_peer here 12000",
+     "wait_peer paused_last 200000",
+     "wait 120",
+     "where coop 2000",
+     "wait_peer world",
+     "wait_peer !paused 60000",
+     "wait 300",
+     "end"
+    ],
+    "log_count": [
+     {
+      "rx": "^\\[sync\\].*the shared battle begins",
+      "min": 2
+     }
+    ],
+    "log_must": [
+     "scene \\d+: here in nok_00 beside the other player, held while their scene plays",
+     "^\\[netfaults\\] the connection dropped at frame"
+    ]
+   },
+   {
+    "role": "guest3",
+    "env": {
+     "TTYD_SYNC_END_PICK": "own"
+    },
+    "input": [
+     "wait_seq 2 6000",
+     "wait_peer here 12000",
+     "wait_peer paused_last 200000",
+     "wait 120",
+     "where coop 2000",
+     "wait_peer world",
+     "wait_peer !paused 60000",
+     "wait 300",
+     "end"
+    ],
+    "log_count": [
+     {
+      "rx": "^\\[sync\\].*the shared battle begins",
+      "min": 2
+     }
+    ],
+    "log_must": [
+     "scene \\d+: here in nok_00 beside the other player, held while their scene plays",
+     "^\\[netfaults\\] the connection dropped at frame"
+    ]
+   }
+  ],
+  "pace": 240,
+  "check": {
+   "progress": false,
+   "same_where": true,
+   "same_world": true,
+   "same_hits": false,
+   "battle_ended": true,
+   "follow": false
+  },
+  "faults": "drop:3,dup:2,reorder:3,delay:20-90,quiet:3000,disconnect_at:3500/9000"
+ }
+}

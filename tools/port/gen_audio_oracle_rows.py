@@ -251,6 +251,56 @@ def sfx_levels_must(src, named):
     return named
 
 
+# an action command's sounds as its presses play them: name, frames between plays, plays (press_rows)
+PRESSES = [("SFX_AC_COMMAND_OK1", 12, 8), ("SFX_AC_COMMAND_NG1", 30, 2), ("SFX_AC_PI1", 20, 3), ("SFX_AC_PONE1", 30, 2),
+           ("SFX_AC_BUTTON_PUSH1", 6, 20), ("SFX_AC_CURSOR_MOVE1", 12, 8), ("SFX_AC_GAUGE_MOVE1", 12, 8),
+           ("SFX_BTL_SAC_SUKKIRI1", 12, 8), ("SFX_BTL_SAC_SUKKIRI2", 30, 2), ("SFX_BTL_SAC_DOKKAN2", 20, 8),
+           ("SFX_BTL_SAC_DOKKAN3", 30, 2), ("SFX_BTL_SAC_BODY3", 12, 8), ("SFX_BTL_SAC_BODY4", 12, 8),
+           ("SFX_BTL_SAC_BODY5", 30, 2), ("SFX_BTL_SAC_BODY6", 30, 4), ("SFX_BTL_SAC_KAKONDEPON1", 6, 20),
+           ("SFX_BTL_SAC_ZUBA_STAR2", 30, 4), ("SFX_BTL_SAC_TIME4", 60, 2), ("SFX_BTL_SAC_HEART_SHOOT1", 12, 6),
+           ("SFX_BTL_SAC_HEART_SHOOT2", 12, 6)]
+PRESS_DB = 2.0     # dB over the GameCube's a repeated press may come to
+
+
+def press_rows():
+    """the action commands' press sounds, with a GameCube run each: every one at its command's pace (press), and
+    Showstopper played through (showstopper)"""
+    out = []
+    play, at = "+200", 200
+    for name, gap, n in PRESSES:
+        for i in range(n):
+            step = gap if i < n - 1 else 240
+            play += f",{name},+{step}"
+            at += step
+    for src in ("gc", "remake"):
+        e, st = SFX_SOURCES[src]
+        st = dict({"music_volume": 0, "ambience_volume": 0}, **st)
+        base = None if src == "gc" else "aoracle_sfx_press_gc"
+        env = dict(AUDIO_ENV, TTYD_SFX_LOG=1, TTYD_MAP="gor_01", TTYD_STORY="405", TTYD_REMAKE_SFX_PLAY=play, **e)
+        spec = dict(sfx_spec(src, base), sfx_ignore="^SFX_FLD_NPC_",
+                    sfx_phase={f"^{name}$": PRESS_DB for name, _, _ in PRESSES})
+        out.append(sfx_levels_must(src, row(f"aoracle_sfx_press_{src}",
+                       f"Audio oracle, the action commands' press sounds ({src}): each played over and over at its "
+                       f"command's pace (Showstopper's and Earth Tremor's right and wrong buttons, Power Lift's cursor, "
+                       f"Art Attack's line, the mash, the lights ...), music and ambience at 0; each one's whole "
+                       f"stretch at most {PRESS_DB:.0f} dB over the GameCube run's, so a press whose sound rings on under the "
+                       f"next ones fails", env, st, [f"wait {at + 100}", "end"], spec,
+                       ["aoracle_sfx", f"aoracle_{src}"], 900, None, at + 700)))
+        env = dict(AUDIO_ENV, TTYD_SFX_LOG=1, TTYD_MAP="hei_03", TTYD_STORY="11", TTYD_PARTY="1", TTYD_AUTO_TEXT="1",
+                   TTYD_AUTO_BATTLE="1", TTYD_GOD="1", TTYD_FOE_HP=99, TTYD_VERSUS_CPU_SAC="6",
+                   TTYD_VERSUS_CPU_SAC_PRESS="15", **e)
+        base = None if src == "gc" else "aoracle_sfx_showstopper_gc"
+        spec = dict(sfx_spec(src, base), sfx_phase={"^SFX_BTL_SAC_SUKKIRI1$": PRESS_DB})
+        out.append(sfx_levels_must(src, row(f"aoracle_sfx_showstopper_{src}",
+                       f"Audio oracle, Showstopper played through ({src}): all five rows' 25 buttons pressed right, 15 "
+                       f"frames apart, 146 in the audience, then its stars, music and ambience at 0; the rows' whole "
+                       f"stretch at most {PRESS_DB:.0f} dB over the GameCube run's",
+                       env, st, ["wait 120", "stars 127", "maxsp 800", "sp 800", "audience 146", "battle 0",
+                                 "until showstopper 6 1 4500", "wait 700", "end"], spec,
+                       ["aoracle_sfx", f"aoracle_{src}"], 900, None, 6000)))
+    return out
+
+
 def sfx_rows():
     out = []
     for src, (e, st) in SFX_SOURCES.items():
@@ -272,8 +322,9 @@ def sfx_rows():
                        ["wait_seq 2 3000", "wait_seq 4 1500", "wait_seq 2 9000", "wait 300", "end"],
                        sfx_spec(src, "aoracle_sfx_battle_gc"), ["aoracle_sfx", f"aoracle_{src}"], 900, None,
                                                    14000)))
-    # PM64 jump and hammer on its own (pm64_sfx_jump, pm64_media.cpp), and PM64 sounds' Everywhere as saved before it
-    # (pm64_sfx_general 1, pm64_sfx_jump never set: the jump and hammer with it). Petal Meadows (story 24): jumps and
+    # PM64 jump and PM64 hammer on their own (pm64_sfx_jump, and pm64_sfx_hammer never set: as the jump, as a settings
+    # file from before the 0.7.1 split; pm64_media.cpp), and PM64 sounds' Everywhere as saved before them
+    # (pm64_sfx_general 1, neither set: the jump and hammer with it). Petal Meadows (story 24): jumps and
     # hammer swings in the field, then its first fight's battle menu (the cursor moved and picked: the menu sounds
     # that Everywhere makes Paper Mario's), with a GameCube run of the same as their baseline
     env = dict(AUDIO_ENV, TTYD_SFX_LOG=1, TTYD_MAP="hei_00", TTYD_STORY="24")
@@ -294,19 +345,20 @@ def sfx_rows():
             "^\\[pm64sfx\\] SFX_MARIO_HAMMER_\\w+ -> 0x\\w+ HAMMER_"]
     menu = "^\\[pm64sfx\\] SFX_BTL_CURSOR_\\w+ -> 0x\\w+ MENU_"
     n, r = row("aoracle_sfx_pm64_jump",
-               "Audio oracle, PM64 jump and hammer alone (pm64: pm64_sfx_jump 1, PM64 sounds Off): Mario's jumps and "
-               "hammer swings in Petal Meadows are Paper Mario's, the battle menu's cursor stays the game's (logged, "
-               "no PM64 menu sound armed); every logged effect has its onset in the mix, none twice",
+               "Audio oracle, PM64 jump and PM64 hammer alone (pm64: pm64_sfx_jump 1, pm64_sfx_hammer never set so "
+               "as the jump, PM64 sounds Off): Mario's jumps and hammer swings in Petal Meadows are Paper Mario's, "
+               "the battle menu's cursor stays the game's (logged, no PM64 menu sound armed); every logged effect has "
+               "its onset in the mix, none twice",
                env, dict(st, pm64_sfx=0, pm64_sfx_general=0, pm64_sfx_jump=1), inp,
                sfx_spec("pm64", "aoracle_sfx_menu_gc"), ["aoracle_sfx", "aoracle_pm64", "pm64sfx"], 600, None, 4000)
     r["log_must"] += jump + ["^\\[sfx log\\] frame \\d+: SFX_BTL_CURSOR_"]
     r["log_must_not"] += ["^\\[pm64sfx\\] SFX_(BTL_|FILE_)?CURSOR_", "^\\[pm64sfx\\] SFX_COIN_"]
     out.append((n, r))
     n, r = row("aoracle_sfx_pm64_everywhere",
-               "Audio oracle, PM64 sounds' Everywhere as saved before PM64 jump and hammer (pm64_sfx and "
-               "pm64_sfx_general 1, pm64_sfx_jump never set): Mario's jumps and hammer swings in Petal Meadows and "
-               "the battle menu's cursor are all Paper Mario's, as before; every logged effect has its onset in the "
-               "mix, none twice",
+               "Audio oracle, PM64 sounds' Everywhere as saved before PM64 jump and PM64 hammer (pm64_sfx and "
+               "pm64_sfx_general 1, pm64_sfx_jump and pm64_sfx_hammer never set): Mario's jumps and hammer swings in "
+               "Petal Meadows and the battle menu's cursor are all Paper Mario's, as before; every logged effect has "
+               "its onset in the mix, none twice",
                env, dict(st, pm64_sfx=1, pm64_sfx_general=1), inp,
                sfx_spec("pm64", "aoracle_sfx_menu_gc"), ["aoracle_sfx", "aoracle_pm64", "pm64sfx"], 600, None, 4000)
     r["log_must"] += jump + [menu]
@@ -502,7 +554,7 @@ def boss_rows():
 
 def main():
     check = "--check" in sys.argv
-    rows = tours() + scenes() + sfx_rows() + field_rows() + boss_rows()
+    rows = tours() + scenes() + sfx_rows() + press_rows() + field_rows() + boss_rows()
     changed = 0
     for name, r in rows:
         p = os.path.join(OUT, name + ".json")

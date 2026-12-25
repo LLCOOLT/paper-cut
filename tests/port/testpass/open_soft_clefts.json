@@ -1,0 +1,50 @@
+{
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "timeout": 900,
+ "desc": "Open world: the Armored Harriers' match without Yoshi in the party: the Iron Clefts, whom only his Gulp hurts in the game, take Mario's hammer and are beaten (base Hammer, no strengthened hits)",
+ "groups": [
+  "rando",
+  "randofull"
+ ],
+ "env": {
+  "TTYD_STORY": "21",
+  "TTYD_OPEN_SEED": "RFDEFAULT1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_GOD_POWER": "1",
+  "TTYD_EXIT_FRAMES": 40000,
+  "TTYD_MAP": "tou_03",
+  "TTYD_OPEN_TRACKS": "3:137",
+  "TTYD_OPEN_ITEMS": "2,3,4,7",
+  "TTYD_AUTO_BATTLE_TURNS": "40",
+  "TTYD_PARTY": "1,2"
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "wait 30",
+  "battle 10",
+  "wait_seq 4 1500",
+  "wait_battle 3000",
+  "wait_seq 2 20000",
+  "wait 60",
+  "press_until_control a 3000",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "an Iron Cleft without Yoshi in the party: it can be hurt",
+  "\\[input\\] end"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "nothing hurts the foes",
+  "STUCK: battle over"
+ ]
+}

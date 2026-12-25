@@ -1,0 +1,51 @@
+{
+ "desc": "Back to file select's question in menu language 2: four rows and the notes fit the page, the row's help line in the box; Back to file select chosen, the files come",
+ "groups": [
+  "menus",
+  "quit",
+  "file_select_back",
+  "langshot"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "settings": {
+  "menu_language": 2
+ },
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 5000
+ },
+ "input": [
+  "wait 300",
+  "press start",
+  "wait 60",
+  "press l",
+  "wait 30",
+  "press a",
+  "wait_tab 8",
+  "wait 20",
+  "press up",
+  "wait 12",
+  "press up",
+  "wait 12",
+  "press up",
+  "wait 30",
+  "shot fsq_de",
+  "press a",
+  "wait_seq 6 1800",
+  "wait 60",
+  "end"
+ ],
+ "expect_shots": [
+  "fsq_de"
+ ],
+ "log_must": [
+  "\\[file-select\\] at the file select",
+  "\\[input\\] end$"
+ ],
+ "ui_shots": true,
+ "timeout": 300
+}

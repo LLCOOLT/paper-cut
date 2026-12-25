@@ -1,0 +1,49 @@
+{
+ "desc": "...and loaded again with both games linked: the dish, badge and Thing still there, still the same items",
+ "groups": [
+  "practice",
+  "pm64_recipes"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "user_from": "itemsave_unlinked",
+ "env": {
+  "TTYD_PM64_ROM": "{pm64rom}",
+  "TTYD_SS_SOURCE": "{ssgame}",
+  "TTYD_LOAD_SAVE": "{out}/user/USA/Card A/01-G8ME-mariost_save_file.gci",
+  "TTYD_LOAD_SAVE_SLOT": "0",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 4000
+ },
+ "settings": {
+  "pm64_badges": 1,
+  "pm64_recipes": 1,
+  "ss_things": 1,
+  "skip_scenes": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "until control 3000",
+  "wait 120",
+  "practice has 0x1B4",
+  "practice has 0x1E0",
+  "practice has 0x1EA",
+  "practice has 0x1A0",
+  "practice things",
+  "end"
+ ],
+ "log_must": [
+  "^\\[practice\\] has 0x1B4: held 1, badges 0, worn 0$",
+  "^\\[practice\\] has 0x1A0: held 0, badges 1, worn 1$",
+  "^\\[practice\\] things: [1-9]"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\bassert",
+  "\\[input\\] (FAIL|STUCK)",
+  "\\[flows\\] (FAIL|STUCK)"
+ ],
+ "timeout": 300
+}

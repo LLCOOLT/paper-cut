@@ -1,0 +1,68 @@
+{
+ "desc": "Archipelago, the slot's own file (ap_file_normal_yes) in a new start: known without a question, its items not given again; the same room joined again after a drop (TTYD_AP_THEN) plays on",
+ "groups": [
+  "archipelago",
+  "ap_file"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "user_from": "ap_file_normal_yes",
+ "user_gen": [
+  {
+   "script": "tools/port/ap_standin_server.py",
+   "args": [
+    "--spawn",
+    "--port",
+    "{aport}",
+    "--slot",
+    "Mario",
+    "--seconds",
+    "420",
+    "--items",
+    "77772162,77772177",
+    "--missing",
+    "78780004,78780001",
+    "--placements",
+    "78780004:77772124:1,78780001:1:2"
+   ],
+   "dest": "ap_file_yes_reload.jsonl"
+  }
+ ],
+ "env": {
+  "TTYD_NO_MODS": "1",
+  "TTYD_AP_SERVER": "ws://127.0.0.1:{aport}",
+  "TTYD_AP_SLOT": "Mario",
+  "TTYD_LOAD_SAVE": "{out}/user/USA/Card A/01-G8ME-mariost_save_file.gci",
+  "TTYD_LOAD_SAVE_SLOT": "0",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_AP_THEN": "300 ws://127.0.0.1:{aport}"
+ },
+ "input": [
+  "wait_seq 2 6000",
+  "press_until_control a 3000",
+  "wait 900",
+  "end"
+ ],
+ "log_must": [
+  "archipelago: the file in play is this slot's",
+  "archipelago: the same room again",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "\\[ask\\] ap-file",
+  "archipelago: gave item",
+  "archipelago: the server refused",
+  "archipelago: can't connect",
+  "\\[input\\] FAIL"
+ ],
+ "file_must": {
+  "user/ap_file_yes_reload.jsonl": [
+   "\"cmd\": \"Connect\""
+  ]
+ },
+ "timeout": 300
+}

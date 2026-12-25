@@ -30,6 +30,7 @@
     },
     "input": [
      "wait 900",
+     "until control 3600",
      "press start",
      "wait 60",
      "press right",
@@ -79,10 +80,11 @@
     "link": false,
     "env": {
      "TTYD_LAN_PORT": "{port}",
-     "TTYD_ONLINE_ROW": "Online...>Test Host"
+     "TTYD_ONLINE_ROW": "Online...>Other ways...>Test Host"
     },
     "input": [
      "wait 300",
+     "until control 3600",
      "press start",
      "wait 60",
      "press right",
@@ -106,6 +108,8 @@
      "dev until lan rooms 1 6000",
      "wait 60",
      "shot room_found",
+     "press a",
+     "wait 40",
      "press a",
      "dev until nomenu 600",
      "wait_peer here 6000",

@@ -20,7 +20,6 @@
   "TTYD_PAUSE_ROW": "Helpers/Speed/Fly through text"
  },
  "settings": {
-  "zess_orders": 0,
   "background_input": 1,
   "skip_any_scene": 1,
   "text_hold_skip": 1
@@ -41,6 +40,8 @@
   "wait 12",
   "wait 30",
   "shot 02_set",
+  "back",
+  "wait 30",
   "back",
   "wait 30",
   "back",

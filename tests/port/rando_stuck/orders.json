@@ -1,0 +1,18 @@
+{
+ "note": "Chapters open side by side (tools/port/rando_stuck.py orders): Rogueport's story (hub), each chapter's own (tracks), the stars held, and the rooms walked to one after another by the doors, with every move in hand. No story may fall back, none may move that its own rooms didn't move, every room must be reached. places: what a random mix draws from: a chapter's rooms to go to and the stories it may be left at halfway",
+ "orders": [
+  {"name": "1_then_4_then_2", "hub": 21, "stars": [], "tracks": {"1": 46, "4": 185, "2": 80}, "route": ["nok_00", "gor_01", "usu_00", "gor_01", "win_06", "gor_01"]},
+  {"name": "4_done_first", "hub": 21, "stars": [4], "tracks": {"4": 219, "1": 28}, "route": ["gor_02", "nok_00", "gor_01", "usu_00", "gor_01"]},
+  {"name": "7_before_1", "hub": 21, "stars": [], "tracks": {"7": 354}, "route": ["bom_02", "gor_01", "nok_00", "win_00", "usu_00", "bom_02", "gor_01"]},
+  {"name": "hunt_with_4_at_201", "hub": 21, "stars": [], "tracks": {"7": 354, "4": 199}, "route": ["usu_00", "gor_01", "bom_02"]},
+  {"name": "5_done_first", "hub": 21, "stars": [5], "tracks": {"5": 269}, "route": ["gor_00", "gor_01", "gor_02", "tik_05", "gor_01"]},
+  {"name": "three_done_hub_behind", "hub": 21, "stars": [2, 4, 6], "tracks": {"2": 119, "4": 219, "6": 346, "1": 42}, "route": ["gor_02", "gor_01", "gor_03", "tik_07", "nok_00", "gor_01"]},
+  {"name": "all_open", "hub": 21, "stars": [], "tracks": {"1": 46, "2": 97, "3": 137, "4": 195, "5": 269, "6": 346, "7": 353}, "route": ["nok_00", "win_06", "usu_00", "bom_02", "tik_05", "gor_01"]}
+ ],
+ "places": {
+  "1": {"rooms": ["hei_00", "nok_00", "gon_00"], "stories": [23, 28, 33, 46, 55, 63]},
+  "2": {"rooms": ["win_06", "win_00", "mri_01"], "stories": [71, 80, 97, 107, 119]},
+  "4": {"rooms": ["usu_00", "gra_00"], "stories": [179, 185, 195, 199, 219]},
+  "7": {"rooms": ["bom_00", "bom_02"], "stories": [353, 354, 356]}
+ }
+}

@@ -15,7 +15,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 USED = re.compile(r"^\[movesweep\] \S+ '([^']+)' \(row \d+ of \d+, rank \d\): used$")
 OVER = re.compile(r"^\[movesweep\] \S+ '([^']+)' \(row \d+ of \d+, rank \d\): (?:back to the menu|battle over) \((\d+) frames\)$")
 PARAMS = re.compile(r"^\[ac\] command (\d+) params ([-\d ]+), gauge ([-\d ]+), flags (\d+), ran (\d+) frames$")
-TOOK = re.compile(r"^\[movesweep\] \S+ '([^']+)' \(row \d+ of \d+, rank \d\): the move took (\d+) frames$")
+TOOK = re.compile(r"^\[movesweep\] \S+ '([^']+)' \(row \d+ of \d+, rank \d\): the move took (\d+) frames\b")
 RESULT = re.compile(r"^\[ac\] command (\d+) of unit kind \d+: result (\d+) \((\w+)\), auto \d, out (-?\d+) (-?\d+) (-?\d+)")
 
 

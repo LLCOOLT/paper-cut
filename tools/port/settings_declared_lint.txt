@@ -1,0 +1,10 @@
+# tools/port/settings_declared_lint.py: what it finds and is right as it is
+read menu_language port/src/common/flows_pc.c   # a test's wait for the language asked for: the headless build has the disc's alone
+read online_direct_mode port/src/aurora/pause_online_aurora.c   # a choice made of two settings: found by portSettingsChoiceOfValue next
+row iso_path plat_crash_report   # a made-up line with a name in it: the crash report must leave it out
+row online_name plat_crash_report   # the same
+row fun_luigi_voice upgrade070_make upgrade_051_make_1   # an old release's file: cut in 0.6.0
+row fun_paper_thin upgrade070_make upgrade_051_make_1   # the same
+row launcher_style upgrade070_make upgrade_051_make_1   # the same: the launcher has one look since 0.7.1
+row pad2_b_p1 upgrade070_make upgrade_051_make_1   # the same: 0.5.1's second pad binding
+row new_settings_071 upgrade_names_playtest3 upgrade_names_off_stays   # declared through a constant (settings_new071.h kMark071)

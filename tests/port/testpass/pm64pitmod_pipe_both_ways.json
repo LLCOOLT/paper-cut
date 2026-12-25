@@ -1,0 +1,81 @@
+{
+ "desc": "A mod's Star Haven pipe to its own Pit (examples/mods/lua-pm64-pit, map edits in tik_hv, Paper Cut's own room): from a Pit rest floor (floor 10, jon_03) its way out, the exit retargeted by maps/jon_03.json, brings Mario to Star Haven (tik_hv, by its east walkway); there the mod's pipe (maps/tik_hv.json, at 0 0 140) takes him down to the Pit's first floor (jon_00 by dokan_2, the floor word set to floor 1 as it's used)",
+ "groups": [
+  "pm64pitmod",
+  "mods",
+  "lab_pm64_integration"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "user_files": [
+  "examples/mods/lua-pm64-pit>mods/lua-pm64-pit"
+ ],
+ "settings": {
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1,
+  "background_input": 1,
+  "pm64_partners": 1,
+  "pm64_join": 0
+ },
+ "env": {
+  "TTYD_MAP": "jon_03",
+  "TTYD_STORY": "405",
+  "TTYD_GSW": "1321:9",
+  "TTYD_PARTY": "1",
+  "TTYD_LABS": "pm64_integration",
+  "TTYD_PM64_ROM": "{pm64rom}",
+  "TTYD_PM64_LOG": 1,
+  "TTYD_EXIT_FRAMES": 12000
+ },
+ "input": [
+  "until still 1200",
+  "press_until_control b 900",
+  "where",
+  "shot rest_floor",
+  "walk_to dokan_1 3000",
+  "wait_map tik_hv 3000",
+  "until still 900",
+  "wait 20",
+  "press_until_control a 1800",
+  "wait 30",
+  "where",
+  "shot haven_pipe",
+  "goto 0 45 140",
+  "until still 300",
+  "where",
+  "shot on_pipe",
+  "hold down 40",
+  "wait_map jon_00 3000",
+  "until still 900",
+  "wait 30",
+  "where",
+  "shot pit_floor_1",
+  "end"
+ ],
+ "expect_shots": [
+  "rest_floor",
+  "haven_pipe",
+  "on_pipe",
+  "pit_floor_1"
+ ],
+ "log_must": [
+  "\\[pm64\\] TTYD_PM64_ROM: linked US",
+  "mods: dev\\.ttyd\\.lua-pm64-pit 1\\.0: ",
+  "\\[input\\] where: map 'tik_hv', Mario at 0 30 140",
+  "\\[pm64\\] mod: only Paper Mario 64 enemies in jon_00 \\(depth 1\\)",
+  "\\[input\\] where: map 'jon_03'",
+  "\\[input\\] where: map 'tik_hv'",
+  "\\[input\\] where: map 'jon_00'",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\[input\\] FAIL",
+  "\\[flows\\] (FAIL|STUCK)",
+  "\\[mapedits\\].*(error|isn't)",
+  "\\*\\*\\* crash"
+ ],
+ "timeout": 600
+}

@@ -1,0 +1,51 @@
+{
+ "desc": "Luigi's challenge on the full settings page: the row ticked, its starting BP under it",
+ "groups": [
+  "luigichal",
+  "challenges"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_LUIGICHAL_COSTS": "1",
+  "TTYD_EXIT_FRAMES": 3000,
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "70",
+  "TTYD_SETTINGS_OPEN": 1,
+  "TTYD_SETTINGS_SEARCH": "luigi's challenge"
+ },
+ "settings": {
+  "background_input": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1,
+  "challenge_luigi": 1,
+  "challenge_luigi_bp": 3
+ },
+ "input": [
+  "until still 1200",
+  "wait 120 # dwell",
+  "shot page",
+  "end"
+ ],
+ "timeout": 600,
+ "log_must": [
+  "^\\[luigichal\\] file on: BP 3 -> 24 ",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "\\[flows\\] FAIL",
+  "font: no glyph for"
+ ],
+ "expect_shots": [
+  "page_ui"
+ ],
+ "ui_shots": true
+}

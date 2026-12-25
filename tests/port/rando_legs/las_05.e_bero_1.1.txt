@@ -1,0 +1,3 @@
+# from the story chain's 85d_lit_torches (tools/port/rando_legs.py)
+#at 575 0 -5
+walk_to e_bero_1 2000

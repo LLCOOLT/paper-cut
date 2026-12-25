@@ -1,0 +1,91 @@
+{
+ "desc": "A finished file with no Album record at all (the full run's save before Grodus, its story set to the end), not a randomizer's: as the book opens, every key item the story hands over is there. (78 of 104; 40 before.) Still a question mark: only prizes, shop goods, side jobs' things and what never reaches the bag",
+ "groups": [
+  "records"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 30000,
+  "TTYD_LABS": "all",
+  "TTYD_SET_lab_scrapbook": "1"
+ },
+ "settings": {
+  "skip_intro": 1,
+  "achievements": 1,
+  "widescreen": 1
+ },
+ "user_gen": [
+  {
+   "script": "tools/port/full_run_card.py",
+   "args": [
+    "90_grodus"
+   ],
+   "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+  }
+ ],
+ "input": [
+  "wait_seq 1 4800",
+  "press_until_seq start 6 1200",
+  "wait 420",
+  "press a",
+  "wait 90",
+  "press a",
+  "wait_seq 2 3000",
+  "until map ready 1800",
+  "until still 1200",
+  "press_until_control b 1500",
+  "story 405",
+  "wait 30",
+  "press_until_menu start 600",
+  "dev expect menu open",
+  "wait 60",
+  "press right",
+  "wait 20",
+  "press right",
+  "wait 20",
+  "press right",
+  "wait 20",
+  "press right",
+  "wait 20",
+  "press a",
+  "wait 40",
+  "press down",
+  "wait 20",
+  "press down",
+  "wait 20",
+  "press down",
+  "wait 20",
+  "press down",
+  "wait 20",
+  "press a",
+  "wait 60",
+  "press x",
+  "wait 40",
+  "press x",
+  "wait 40",
+  "press x",
+  "wait 40",
+  "press x",
+  "wait 40",
+  "shot album_tab",
+  "wait 200",
+  "end"
+ ],
+ "log_must": [
+  "^\\[album\\] Key items: 78 of 104$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\[input\\] FAIL",
+  "OSPanic",
+  "\\*\\*\\* crash"
+ ],
+ "timeout": 900,
+ "expect_shots": [
+  "album_tab"
+ ]
+}

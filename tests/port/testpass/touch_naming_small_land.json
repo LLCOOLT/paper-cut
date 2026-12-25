@@ -1,0 +1,65 @@
+{
+ "desc": "The game's name entry (a new file) on a small phone (iPhone SE) held sideways, the touch build: the touch controls it has no use for are hidden, no letter or button is under one that stays; a letter, End and Yes tapped",
+ "groups": [
+  "touch",
+  "sizes"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "build": "touch",
+ "backend": "offscreen",
+ "env": {
+  "TTYD_TOUCH_DEVICE": "1334x750@326"
+ },
+ "settings": {
+  "background_input": 1
+ },
+ "input": [
+  "press_until_seq a 1 4800",
+  "press_until_seq start 6 1200",
+  "wait 420",
+  "press a",
+  "wait 600",
+  "press a",
+  "wait 300",
+  "press a",
+  "dev until naming 900",
+  "dev wait 60",
+  "dev keys",
+  "shot grid",
+  "dev finger name:M 4",
+  "wait 20",
+  "dev finger name:M 4",
+  "wait 20",
+  "dev finger name:end 4",
+  "wait 20",
+  "dev finger name:end 4",
+  "wait 60",
+  "dev until asking 120",
+  "shot question",
+  "dev finger name:yes 4",
+  "wait 20",
+  "dev finger name:yes 4",
+  "wait 60",
+  "wait 600",
+  "press a",
+  "wait_map aaa_00 3000",
+  "end"
+ ],
+ "log_must": [
+  "^\\[menu\\] name entry: tap on \\d+, \\d+ \\(chosen\\)$",
+  "^\\[menu\\] name entry's question: tap on row 0 \\(selected: 0\\), chosen$",
+  "\\[touch\\] an on-screen keyboard: only the controls it uses"
+ ],
+ "log_must_not": [
+  "\\[flows\\] FAIL",
+  "\\[input\\] FAIL"
+ ],
+ "expect_shots": [
+  "grid",
+  "question"
+ ],
+ "timeout": 900
+}

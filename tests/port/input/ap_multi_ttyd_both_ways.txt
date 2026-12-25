@@ -1,0 +1,16 @@
+# Archipelago multiworld (tests/port/testpass/ap_multi_ttyd_both_ways.json): Mario's TTYD slot and Checker's
+# ChecksFinder slot (a scripted peer). Mario finds Rogueport Westside's Star Piece 2 (GSWF 5581), which holds
+# Checker's Map Bombs; the peer finds three tiles holding Mario's items, asks !hint Map Width (an item of its
+# own in Mario's world) and then !release (every item left in its world goes out, most of them Mario's).
+# "pause" sleeps real time with no frames while the peer plays; then the frames to give it all.
+wait 120
+press_until_control a 3000
+flag 5581                     # Rogueport Westside: Star Piece 2 (Checker's Map Bombs)
+wait 120
+pause 12000
+wait 2400
+pause 2000
+wait 1200
+where have 1                  # (the count's cue: ap_multi_check.py)
+pause 5000
+end

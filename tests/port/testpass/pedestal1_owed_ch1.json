@@ -1,0 +1,40 @@
+{
+ "desc": "Chapter 1's end by a way that missed Peach's mail room (pedestal1): Mario comes into the Thousand-Year Door's room (tik_05) at story 62; the owed mail plays there (mail 0, story 63) before the room reads the story, and the pedestal then takes the Crystal Star (Frankly's house, gor_02, after)",
+ "groups": [
+  "travel_story",
+  "pedestal1",
+  "story"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 12000,
+  "TTYD_MAP": "tik_05",
+  "TTYD_STORY": "62"
+ },
+ "input": [
+  "wait 600",
+  "press_until_control a 3000",
+  "wait 300",
+  "where",
+  "walk_to a_dai stop 900",
+  "press_until_holds a map=gor_02 6000",
+  "wait 300",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "^\\[owedmail\\] tik_05: Peach's mail 0 was owed .*story 62\\): played here, story 63",
+  "^\\[owedmail\\] read: mail 0",
+  "^\\[input\\] where: map 'tik_05'.*story 63\\b",
+  "^\\[input\\] where: map 'gor_02'"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "Assertion"
+ ],
+ "timeout": 600
+}

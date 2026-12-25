@@ -1,0 +1,46 @@
+{
+ "desc": "Paper-light clamp A/B (new, $TTYD_REMAKE_PERACLAMPDIR): tik_03 remake room, 150 frames in (after tik_03's front arch has faded), the paper light logged",
+ "groups": [
+  "remakeshadow_clamp"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "env": {
+  "TTYD_SHOT_FINAL": "1",
+  "TTYD_WINDOW_SIZE": "960x540",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_AUTO_BATTLE_RUN": "1",
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_MODELS": "1",
+  "TTYD_REMAKE_MAPS": "1",
+  "TTYD_REMAKE_FEETLOG": "1",
+  "TTYD_REMAKE_DOORCHECK": "1",
+  "TTYD_MAP": "tik_03",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_REMAKE_PERALOG": "1"
+ },
+ "settings": {
+  "skip_any_scene": 1,
+  "background_input": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1
+ },
+ "input": [
+  "wait 150",
+  "shot settled",
+  "wait 2",
+  "end"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[remake3d\\] pera tik_03: \\d+ of \\d+ casters, light "
+ ],
+ "timeout": 600,
+ "new": true,
+ "expect_shots": [
+  "settled"
+ ]
+}

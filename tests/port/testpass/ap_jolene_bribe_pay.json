@@ -1,0 +1,87 @@
+{
+ "desc": "Archipelago built in: after chapter 3 Jolene keeps Grubba's bribe at his desk (the AP mod's Jolene bribe). An Archipelago file with chapter 3 over (story 177), signed up with her again (GSWF 2500), not yet promoted again: Mario No. 20 with 200 coins talks to Jolene in the office; she offers the minors' places 11 to 20; Mario picks No. 11 to 15, then No. 11 (9 places, 180 coins), pays, and is No. 11 with 20 coins left",
+ "groups": [
+  "moderun",
+  "ap_fix071"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_gen": [
+  {
+   "script": "tools/port/ap_standin_server.py",
+   "args": [
+    "--spawn",
+    "--port",
+    "{aport}",
+    "--slot",
+    "Mario",
+    "--seconds",
+    "420",
+    "--missing",
+    "78780289",
+    "--placements",
+    "78780289:77772177:1"
+   ],
+   "dest": "ap_server.jsonl"
+  }
+ ],
+ "env": {
+  "TTYD_MAP": "tou_05",
+  "TTYD_PARTY": "1",
+  "TTYD_NO_MODS": "1",
+  "TTYD_AP_SERVER": "ws://127.0.0.1:{aport}",
+  "TTYD_AP_SLOT": "Mario",
+  "TTYD_AP_SOCKET": "mbedtls",
+  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_STORY": "177",
+  "TTYD_OPEN_SEED": "APWAYS",
+  "TTYD_OPEN_AP": "1",
+  "TTYD_OPEN_TRACKS": "3:177",
+  "TTYD_GSWF": "2500"
+ },
+ "input": [
+  "wait 120",
+  "press_until_control b 3000",
+  "wait 300",
+  "coins 200",
+  "until still 900",
+  "where npcs",
+  "walk_to npc キノシコワ 900",
+  "press_until_choice a 1800",
+  "wait 10",
+  "press a",
+  "until choice closed 300",
+  "press_until_choice a 1800",
+  "shot places",
+  "wait 10",
+  "press a",
+  "until choice closed 300",
+  "press_until_choice a 1800",
+  "wait 10",
+  "press a",
+  "until choice closed 300",
+  "press_until_control a 3000",
+  "wait 30",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "archipelago: connected as Mario",
+  "^\\[ap\\] Grubba's bribe: Jolene's talk in tou_05 is the Archipelago play's$",
+  "^\\[ap\\] Grubba's bribe: offered by Jolene: Mario No\\. 20, places 11 to 20, 20 coins a place \\(both cost\\)$",
+  "^\\[ap\\] Grubba's bribe: No\\. 20 -> No\\. 11 for 180 coins: now No\\. 11 \\(20 coins left\\)$",
+  "\\[input\\] end"
+ ],
+ "log_must_not": [
+  "archipelago: the server refused",
+  "archipelago: can't connect",
+  "walk_to \\S+: not reached"
+ ],
+ "timeout": 400,
+ "expect_shots": [
+  "places"
+ ]
+}

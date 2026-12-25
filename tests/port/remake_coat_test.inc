@@ -72,7 +72,7 @@ static void test_coat() {
   near("coat alpha r 0.2", al.a, 0.04, 1e-7);
   near("coat alpha_b floor", coatAlphas(0.2f, 1.0f).ab, 0.002, 1e-7);
 
-  // the partner / NPC image (pera_combine_shading): a (0.8, 0.6, 0.4), row 14 defaults (e24 1, e44 0.5, e60 0.85,
+  // the partner / NPC image (#h4b7059c4bc2c7acc): a (0.8, 0.6, 0.4), row 14 defaults (e24 1, e44 0.5, e60 0.85,
   // e36 1), nlc 0.7 (wrap 0.71125), sun colour 1, V_sun 1; GI 0.3; ambient 0; diffuse IBL 0.2; self 0:
   // lit = a 1.0773 = (0.862, 0.646, 0.431), RGBA8 (220, 165, 110)
   near("pera wrap 0.7", peraWrap(0.7f, 0.5f), 0.71125, 1e-6);
@@ -88,7 +88,7 @@ static void test_coat() {
   near("pera lit b", lit.z, 0.431, 1e-3);
   yes("pera lit RGBA8", int(lit.x * 255.0f + 0.5f) == 220 && int(lit.y * 255.0f + 0.5f) == 165 &&
                             int(lit.z * 255.0f + 0.5f) == 110);
-  // the model_fade worked sun (the same sun): a 0.6, e44 0.5, nlc 0.5 -> wrap 0.53125, sun 0.2789
+  // the #h7e88ef42fffde841 worked sun (the same sun): a 0.6, e44 0.5, nlc 0.5 -> wrap 0.53125, sun 0.2789
   near("pera wrap 0.5", peraWrap(0.5f, 0.5f), 0.53125, 1e-6);
   PeraIn s2;
   s2.a = v3(0.6f);

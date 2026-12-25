@@ -1,0 +1,66 @@
+{
+ "desc": "Remake menus On (the remake linked and Prepared): the Party tab's Luigi's partners page in the remake's layout shows each one's next rank moment after his rank marks, as the GameCube layout's Rank row does (story 300): Blooey (Super) 'Ultra after ch. 6', Right three times to Hayzee (Normal) 'Super after ch. 6'. Shots: Blooey's page, Hayzee's",
+ "groups": [
+  "luigi_partners",
+  "lprank"
+ ],
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": 300,
+  "TTYD_PARTY": "1,2,3,4,5,6,7",
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_EXIT_FRAMES": 5000,
+  "TTYD_LUIGI_JOINED": 126,
+  "TTYD_LUIGI_WORN": "1",
+  "TTYD_REMAKE_ROOT": "{remakedir}"
+ },
+ "settings": {
+  "pm64_partners": 0,
+  "luigi_partners": 1,
+  "background_input": 1,
+  "remake_levels_060": 1,
+  "remake_menus": 1,
+  "remake_rooms": 0,
+  "remake_look": 2,
+  "widescreen": 1
+ },
+ "input": [
+  "wait 120",
+  "press_until_control b 1500",
+  "wait 30",
+  "press_until_menu start 600",
+  "wait 40",
+  "press_until_tab right 1 600",
+  "wait 40",
+  "press a",
+  "wait 60",
+  "shot blooey",
+  "press right",
+  "wait 70",
+  "press right",
+  "wait 70",
+  "press right",
+  "wait 70",
+  "shot browse_3",
+  "end"
+ ],
+ "expect_shots": [
+  "blooey",
+  "browse_3"
+ ],
+ "log_must": [
+  "^\\[party\\] next rank \\(remake menus\\): Blooey: Ultra after ch\\. 6$",
+  "^\\[party\\] next rank \\(remake menus\\): Hayzee: Super after ch\\. 6$"
+ ],
+ "timeout": 400,
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[story\\] STUCK"
+ ],
+ "user_from": "remake2d_prepare"
+}

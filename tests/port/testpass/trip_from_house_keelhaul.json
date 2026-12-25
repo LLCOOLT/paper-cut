@@ -1,0 +1,58 @@
+{
+ "desc": "A special place asked for in Keelhaul Key's shop, whose door is a script of the room's own (no indoor sound flag): back he comes in by the beach's way and walks out, not unseen in the shut shop",
+ "groups": [
+  "special",
+  "saves",
+  "world"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 30000,
+  "TTYD_MAP": "muj_01,w_bero",
+  "TTYD_STORY": "405"
+ },
+ "settings": {
+  "fast_travel": 1,
+  "quick_resume": 1,
+  "autosave": 1,
+  "skip_any_scene": 1
+ },
+ "input": [
+  "press_until_control b 3000",
+  "wait 30",
+  "walk_to A_mise_doa stop 1800",
+  "where",
+  "stick 0 127 20",
+  "until control 600",
+  "wait 60",
+  "where",
+  "where",
+  "special 0",
+  "until map=aaa_00 1800",
+  "until control 1800",
+  "wait 60",
+  "special -1",
+  "until map=muj_01 1500",
+  "until control 1800",
+  "wait 60",
+  "where",
+  "walk_to w_bero 2400",
+  "until map=muj_00 900",
+  "end"
+ ],
+ "log_must": [
+  "(?s)on 'A_mise_yuka'.*\\[special\\] back in muj_01 by w_bero: the house he was in is shut.*where: map 'muj_01'",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "Mario at -?\\d+ -\\d\\d+"
+ ],
+ "timeout": 600
+}

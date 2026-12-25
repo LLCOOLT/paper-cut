@@ -1,0 +1,52 @@
+{
+ "desc": "Star Finder (Dazzle's badge, port/include/port/star_finder.h) put on by its test: in Rogueport's plaza (gor_01), Mario put 160 units from the Star Piece on the ground by the east houses (item_00, GSWF 5570): it is the one near, chimes start; he walks onto it and picks it up: that one is found, silent at once, and never chimes again; then put by nothing not found: no chime",
+ "groups": [
+  "star_finder"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_STAR_FINDER": "wear",
+  "TTYD_EXIT_FRAMES": 9000
+ },
+ "settings": {
+  "background_input": 1,
+  "star_finder": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "wait 30",
+  "goto 330 0 245",
+  "wait 240",
+  "walk_to 490 245 600",
+  "wait 60",
+  "press_until_control b 1500",
+  "wait 120",
+  "where flag GSWF_GOR01_STAR_PIECE_1",
+  "goto -120 0 120",
+  "wait 240",
+  "end"
+ ],
+ "log_must": [
+  "^\\[star finder\\] test: the badge put on$",
+  "^\\[star finder\\] worn$",
+  "^\\[star finder\\] near: GSWF 5570 in gor_01 \\(a Star Piece\\), \\d+ units$",
+  "^\\[star finder\\] chime: GSWF 5570, \\d+ units, next in \\d+ frames$",
+  "^\\[star finder\\] found: GSWF 5570 in gor_01, silent$",
+  "^\\[input\\] where flag GSWF_GOR01_STAR_PIECE_1 \\(\\d+\\) = 1$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "(?s)found: GSWF 5570 in gor_01, silent.*chime: GSWF 5570,",
+  "\\[input\\] FAIL",
+  "OSPanic"
+ ],
+ "timeout": 600
+}

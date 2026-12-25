@@ -33,7 +33,7 @@ SPM_MOVES = {
     "dimentio": ["Magic Box", "Box Barrage", "Dimension Snap", "Ciao Bomb (set)", "Ciao Bomb (burst)"],
     "fracktail": ["Chomp", "Tail Sweep", "Ground Pound"],
     "francis": ["Tongue Lash", "Chameleo-Bomb", "Camouflage", "Nerd Rage"],
-    "mrl": ["Mirror Jump", "Hammer", "Spin Hammer", "Spin Jump", "Green Thunder", "Mock", "Brobot", "Robo Punch", "Missile Volley",
+    "mrl": ["Mirror Jump", "Hammer", "Spin Hammer", "Spin Jump", "Green Thunder", "Mock", "Brobot", "Head Butt", "Missile Volley",
             "Brobot Stomp"],
     "bonechill": ["Frost Breath", "Ice Shard", "Bone Claw", "Deep Freeze", "Blizzard"],
     "bleck": ["Void Orb", "Dark Wave", "Curse", "Chaos (gather)", "Void Burst"],

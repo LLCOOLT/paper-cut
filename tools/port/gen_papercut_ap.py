@@ -315,7 +315,7 @@ LONG_IDS = {"level_50", "level_99", "coins_10000", "coins_spent", "photo_25", "d
 # earned only on another kind of file than the slot's (a randomizer file, a hardcore one, Master Quest's, a quick
 # start's): never in the world
 OTHER_FILE_IDS = {"rando_file", "rando_3", "rando_7", "rando_everything", "hardcore_ch1", "hardcore_game",
-                  "mq_chapter", "mq_done", "quick_start_ch1"}
+                  "mq_chapter", "mq_done", "quick_start_ch1", "legend_story"}
 # an achievement earned in a mode with no Lab of its own (its counter is the mode's): the mode it needs (kModes' id)
 MODE_OF_ACHIEVEMENT = [
     (r"tower_", "paper_tower"), (r"bossrush_", "boss_rush"), (r"glitz_10$", "endless_pit"),
@@ -327,6 +327,10 @@ MODE_OF_ACHIEVEMENT = [
 
 
 def chapter_of_story(value):
+    # (haven_rivals.h's "after chapter n" steps: the boss beaten, so chapter n done)
+    m = re.match(r"PORT_HAVEN_AFTER_CH(\d)$", value)
+    if m:
+        return int(m.group(1))
     for prefix, ch in STORY_CHAPTER:
         if value.startswith(prefix):
             return ch

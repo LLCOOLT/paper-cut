@@ -1,0 +1,9 @@
+# the black chest: its demon's talk, the Black Key given to him (as the story chain's 04_plane does it)
+walk_to 0 -15 600
+walk_to MOBJ_box stop 300
+press_until_control a 6000
+walk_to 0 -15 300
+walk_to MOBJ_box stop 300
+press a
+wait 90
+press_until_control a+y 9000     # his lesson wants Y on its panel

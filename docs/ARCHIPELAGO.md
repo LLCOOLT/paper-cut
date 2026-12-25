@@ -47,6 +47,10 @@ The ids, names and places come from the apworld's published tables (`items.json`
 
 - **Items received**: each one given through the game's own pouch (`pouchGetItem`), with the apworld's own ids handled as it defines them: the partners (they join the party), 10 coins, the Progressive Boots and Hammer (Super, then Ultra), a Crystal Star with its Star Power and a bar of Star Power. An item there's no room for waits until there is. The save keeps how many have been given, so loading an older save gives what it hadn't had yet.
 - **Every place gives the seed's item in the game**, the server's copy then passed over: a script word that is the game's item there (another numbered key, a coin, a Shine Sprite block's empty word) takes the seed's, as do the places the apworld keeps in tables of the mod's own: **Dazzle's 15 rewards**, sold one at a time in order at the apworld's Star Piece counts (`Data.py`'s `dazzle_counts`); **the 20 Battle Trunks** in Glitzville's storage room once chapter 3's fight is won (their rule); **Zess T.'s 57 recipes** with *Cooksanity*, each one's first dish the place's item, and every ingredient Mario has ever held on her list to cook with; the **partners' joining scenes** (their own partner, another one, or an item, the partner's NPC then stepping away), the **four black chests**, the **Whacka's bumps**, the **Boo's gift** in the steeple, the Briefcase at Zip Toad's catch, and the troubles that pay coins and the Excess Express madam's.
+- **The floor panels** (a Spin Jump beside one flips it) give their place's item: the game's own code always gave a Star Piece, whatever the place held.
+- **The Westside shop's story shelves**: buying what the seed put on the Dried Shroom's shelf, then on the Dizzy Dial's, is the Pianta Parlor's password, as buying those two is; once a shelf's one-off item is found, the shelf sells its own item again rather than standing sold out.
+- **Grubba's office** is open from the first fight in the Glitz Pit, as the apworld has it (the guard steps aside); the game shut it until Grubba's plans.
+- **Grubba's bribe** (the mod's own, *Grubba Bribe Direction* and *Grubba Bribe Cost*): talk to Grubba in his office after the first fight, pick a place on the board and pay its price (the cost a place times the places moved; the direction the seed leaves free costs nothing) and he moves you there; your next match is the fighter just above. The minors' places (11 to 20) until you reach the major league, then 1 to 20, up to the title match. After chapter 3 Jolene keeps the deal at the same desk once you've signed up with her again. A server's seed (no seed file) doesn't carry these two options, so it plays the apworld's defaults: both ways, 20 coins a place. Nothing in the apworld's logic asks for it.
 - **Locations found**: from the game's own flags where it has one for the place (about 340 of the apworld's locations, plus the tattles); the rest, which only the AP mod flags, by the pickup's own source: the field item it was (its saved flag, or the script word that made it), the shop shelf it was bought from, or the script word the event giving it read. Two places in one area that give the same item (Hooktail's Castle's Castle Keys, a Whacka's bumps) are two checks: the one picked up is the one checked. An item whose source isn't known is taken by its kind only when no other unchecked place in the area gives it. This world's own items found that way aren't given twice when the server sends them back.
 - **Another world's item** in the game is nothing in the pouch: its finder sees whose it was ("Found Luigi's Hammer for Luigi."), and before that, its name and owner in the field and on a shelf.
 - **The game options** (the apworld's own definitions, `Options.py`), played without the mod:
@@ -60,12 +64,13 @@ The ids, names and places come from the apworld's published tables (`items.json`
   - *Badge BP Cost*, *Badge FP Cost*, *Partner FP Cost*: shuffled among the badges or moves, or random from 0 to 6, the same every time for that seed (First Attack and Power Bounce, which the option names as unique, keep theirs);
   - *Block Visibility* (all visible) and *Flip Panel Hints*: a spark marks each hidden block and each floor panel not yet flipped (a big one when Mario can flip it now);
   - *Yoshi Color* and *Yoshi Name*: his, once he's in the party;
+  - *Grubba Bribe Direction* and *Grubba Bribe Cost*: Grubba's bribe in his office, above;
   - *Mirror Mode*, *Music* (silent, or shuffled), *Skip Cutscenes* (Helpers' **Skip scenes**, always) and *Fast Travel*: Paper Cut's own settings, held at the seed's value while the session plays (settings.txt keeps yours). In an Archipelago file Fast travel is on whatever the seed says: it is the one-way trips' way back;
   - *Starting Partner* (the item at Goombella's place), *Remote Items*, *Shop Purchase Limit*, *Tattlesanity*, *Troublesanity*, *Dazzle Rewards*, *Cooksanity* and *DeathLink*: as above;
   - *In-Game Tracker*: the Archipelago page's tracker (always there);
   - the rest only shape the seed when it's generated (*Star Shuffle*, *Piecesanity*, *Shopsanity*, *Shinesanity*, *Keysanity*, *Pit Items*, *Limit Chapter Logic* and *Limit Chapter 8*, *Required Stars*, *Encounter Shuffle Type*): the game plays the placements they made.
 
-  A seed file's `options.json` carries every option; a server's seed (no seed file) only the slot data's above, so the others stay the game's own (and the palace door, whose required chapters the slot data doesn't name, opens with any of its stars). Three aren't the game's to play: *Console Mode* (the mod's build for a console), *Multiplayer* (the mod's other players shown in the field) and *Grubba Bribe Direction* and *Cost* (a bribe the mod adds to Grubba's office; nothing in the apworld's logic asks for it).
+  A seed file's `options.json` carries every option; a server's seed (no seed file) only the slot data's above, so the others stay the game's own (and the palace door, whose required chapters the slot data doesn't name, opens with any of its stars). Two aren't the game's to play: *Console Mode* (the mod's build for a console) and *Multiplayer* (the mod's other players shown in the field).
 
 ### Chapters in any order
 
@@ -88,13 +93,22 @@ A file started before connecting, past its prologue, keeps the game's own story.
 
 **The prologue** is the game's own (the apworld has none: its Rogueport and sewers are open from the start). Its way to the Thousand-Year Door stays open whatever the seed holds: while a file is in its prologue, tik_04's Black Key and tik_19's black chest give the game's own key and Plane Mode (Frankly's walk to the door needs the plane), their places still checked by their flags and their items sent by the server; Mario keeps that Plane Mode. The two places the apworld checks by the TTYD AP mod's own counter, *Goombella* (her joining) and *Power Smash* (Professor Frankly's badge lecture), are checked from the story itself, so a prologue played before connecting still sends them. Dazzle opens once the badge lecture is over, as in the game.
 
+### One file, one slot
+
+A slot is played only on its own file: a check, or the goal, can't be taken back from a room, and an item given can't be taken out of a save. A new file started while connected is the slot's, and the file keeps which room (its seed) and slot it belongs to. On any other file nothing is sent, given or changed, and the enemies, prices and places are the game's own:
+
+- another room's or slot's file, or one of the built-in randomizer's: a notice says so;
+- a file that doesn't say (a normal file, or one from before files kept their slot): the game asks once whether it is the slot's, **No** first. The answer is kept in the file at its next save. Playing online, the answer is given on the Archipelago page instead. After a No, **Use this file for the slot** on that page changes it.
+
+Archipelago files from 0.6.0 and 0.7.0 with their chapters in any order carry their seed and slot already and go on without a question. Copies of a file belong to the same slot. A seed file chosen for another room or slot plays nothing until the right one is chosen. **Disconnect** is remembered: the next start doesn't connect by itself until **Connect** is pressed. In someone else's world (playing together as a guest) the slot rests.
+
 ### Without the TTYD AP mod
 
 Every location gives its seed's item in the game, and every option the game itself plays is played. What's left:
 
 - items lying in the room Mario is in when the server's seed first arrives are the disc's until he comes back (connect at the title, then load your file);
-- a server's seed (no seed file) carries only the slot data's options, so the others are the game's own (said once on connecting: choose the slot's `.apttyd` as the seed for *Full Run Bar*, *Permanent Peekaboo*, the costs and the rest);
-- the mod's own additions with no place in the game (*Grubba Bribe*, *Multiplayer*'s other players, *Console Mode*), above.
+- a server's seed (no seed file) carries only the slot data's options, so the others are the game's own (said once on connecting: choose the slot's `.apttyd` with the page's **Choose a seed...** for *Full Run Bar*, *Permanent Peekaboo*, the costs and the rest);
+- the mod's own additions with no place in the game (*Multiplayer*'s other players, *Console Mode*), above.
 
 With the mod installed (a code mod named TTYDAP), the client hands the game side to it, as before.
 
@@ -107,9 +121,18 @@ Paper Cut also has an Archipelago world of its own, `Paper Cut` ([`tools/archipe
 - **Goal**: the Shadow Queen beaten, the end credits seen, or *Achievement Goal* of the slot's achievement checks.
 - **DeathLink**, as with TTYD's.
 
-Connecting is the same: the client tries the slot as TTYD's first, and when the server answers that it plays another game (`InvalidGame`), as `Paper Cut`. A file played while connected to such a slot becomes that slot's (its save words keep the slot) when no slot played it yet: its gates hold whether connected or not, it keeps its own count of the slot's items, and any other file is never gated. A file of another slot (another Paper Cut slot's, or a TTYD slot's) is left as it is: nothing is given or checked on it, and a notice asks for the slot's own file or a new one. An achievement is counted when it's earned, or when its progress is at its goal (with Achievements switched off it isn't earned, but its check still goes out).
+Connecting is the same: the client tries the slot as TTYD's first, and when the server answers that it plays another game (`InvalidGame`), as `Paper Cut`. A new file started while connected to such a slot becomes that slot's (its save words keep the slot), and so does one the player says is its (above, *One file, one slot*): its gates hold whether connected or not, it keeps its own count of the slot's items, and any other file is never gated. A file of another slot (another Paper Cut slot's, or a TTYD slot's) is left as it is: nothing is given or checked on it, and a notice asks for the slot's own file or a new one. An achievement is counted when it's earned, or when its progress is at its goal (with Achievements switched off it isn't earned, but its check still goes out).
 
 Its tables are written from Paper Cut's own code by [`tools/port/gen_papercut_ap.py`](../tools/port/gen_papercut_ap.py): the achievements (`port/src/common/achievements_pc.c`), the modes (`port/settings/settings_layout.cpp`), the Special places (`port/src/common/special_places_pc.c`), the Paper Mario 64 partners (`port/include/port/pm64.h`), the Pixls (`port/src/common/spm_pixls_pc.c`) and Luigi's partners (`port/include/port/superluigi.h`), into the world's `data.json` and the game side's `port/archipelago/papercut_ap_data.h`. An id once given is kept (by its row's kind and tag). `gen_papercut_ap.py --check` fails when either is out of date; `--apworld papercut.apworld` packs the world for Archipelago's `custom_worlds`. It was written from Archipelago's public world API and Paper Cut's own code only.
+
+### What the randomizer's More finds would need here
+
+[More finds and more partners](RANDOMIZER.md#more-finds-and-more-partners) belong to the built-in randomizer only; no Archipelago item or place was added or changed for them. To offer them in a multiworld, a world file would need:
+
+- **Items:** the badges (Paper Cut's, the unused ones, PM64's) as filler or useful, and the Pixls and PM64, Luigi's and Kersti as useful, never progression. A player's own badge designs can't be items, since every player's differ.
+- **An option for each linked game**, so nothing is sent to a player who hasn't linked it.
+- **Places:** the shops' shelves as one-time places, with needed things free, or a rule that counts coins. The Pit and Dazzle stay excluded from progression.
+- **Crystal Stars as items**, with an event at each chapter's end, since the door counts stars and Rogueport's story counts chapters.
 
 ## How it's built
 
@@ -129,6 +152,8 @@ The TLS link stays on TLS 1.2: online play's relay link may be doing TLS on its 
 
 A connection with no seed file chosen takes the server's seed. A seed file (`.apttyd`) still works as before: its placements and options are applied at start, and the server is used for items and checks.
 
+**Choose a seed...** on the Archipelago page (the Start menu's and the settings page's, on every platform: phones and tablets too) picks the slot's `.apttyd` with the system's own file picker. The file is untrusted: it is read up to 16 MB, copied to `archipelago/seeds/<seed>_P<slot>_<name>.apttyd` in the user folder, and checked there with the seed loader's own zip reader and JSON parser (`options.json` must name a seed, a player and a slot; `options.json` and `locations.json` are size-capped from the zip's directory before they are read). A file that isn't a seed is refused, and its copy is deleted. A good one becomes the next start's seed (`archipelago.json`'s `seed`, relative to the user folder), and its player fills **Slot**. The page then shows the seed, the player and slot, its places, and **Seed's options** (every option the file sets: *Full Run Bar*, *Permanent Peekaboo*, the costs...). **Restart now** applies it where the program can restart itself (on a phone: close and reopen the app). **Clear the seed** goes back to the server's seed. Tests answer the picker with `$TTYD_AP_SEED_PICK` (paths, `;` between them, one per pick).
+
 ## Licences, and how this was written
 
 - The **TTYD apworld** ([jamesbrq/ArchipelagoTTYD](https://github.com/jamesbrq/ArchipelagoTTYD)) is MIT-licensed. Its item and location ids, names and places are facts its tables publish; Paper Cut reads them to interoperate.
@@ -146,4 +171,8 @@ The group `ap_real` plays the same client against Archipelago's own server (`Mul
 | `TTYD_AP_SERVER` | the server for this run (with no seed file: the server's seed) |
 | `TTYD_AP_SLOT` | the slot for this run, with no seed file |
 | `TTYD_AP_SOCKET` | `mbedtls`: the Mbed TLS socket on Windows too |
+| `TTYD_AP_THEN` | `FRAMES ws://...`, `FRAMES leave` or `FRAMES use`: that many frames after connecting (or failing to) in a file, another room joined, Disconnect, or "Use this file for the slot" |
+| `TTYD_AP_ASK` | `1`: a run started on a map (`TTYD_MAP`) asks whose its file is, as a player's file does (otherwise it is the slot's) |
+| `TTYD_AP_FILE_ANSWER` | headless: the answer to that question, `yes` or `no`; `wait`: left waiting, as under an open menu (none: no answer) |
+| `TTYD_AP_HOLD_MS` | `65000` or `70000@600`: the game stands still that long at its first look at the connection, or at its 600th |
 | `TTYD_AP_SAY` | once connected, these server commands (`;` between them), as the Start menu page's rows send them |

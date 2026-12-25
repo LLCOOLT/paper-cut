@@ -1,0 +1,3 @@
+# from the story chain's 59_letter_p (tools/port/rando_legs.py)
+#at 835 114 5
+press_until_map a jin_07 600

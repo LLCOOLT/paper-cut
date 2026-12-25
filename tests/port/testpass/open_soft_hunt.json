@@ -1,0 +1,41 @@
+{
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "timeout": 900,
+ "desc": "Open world: a file stamped with a hunt of 5 Shine Sprites: the game makes its places again for that hunt, as its spoiler log has them, not as for all the Crystal Stars",
+ "groups": [
+  "rando",
+  "randofull"
+ ],
+ "env": {
+  "TTYD_STORY": "21",
+  "TTYD_OPEN_SEED": "RFDEFAULT1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_GOD_POWER": "2",
+  "TTYD_EXIT_FRAMES": 40000,
+  "TTYD_MAP": "gor_01",
+  "TTYD_OPEN_SHINES": "5",
+  "TTYD_OPEN_POOLS": "31"
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control a 3000",
+  "where",
+  "wait 120",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "this file's seed made: logic 3, Crystal Stars 0, Shine Sprites 5",
+  "\\[input\\] end"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ]
+}

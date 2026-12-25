@@ -1,0 +1,54 @@
+{
+ "desc": "Playtest 12-16 (a still with the cylinders shown): Fracktail's cylinder in Star Haven, what Mario bumps into, was 0.8 of his whole drawn length (tail along the floor, head in the air) and took in the open floor round his neck. Now it's his chest and the neck's foot, 0.4 of the box (40..70 across), his shadow kept its size. $TTYD_SPMB_TEST=3 puts Mario beside him; then Mario walks at him and is stopped within 60 of his middle (the old cylinder held him about 80 off). Stills: boss, close",
+ "groups": [
+  "spm_bosses"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "60",
+  "TTYD_EXIT_FRAMES": 60000,
+  "TTYD_GOD": "1",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_SPM_SOURCE": "{spmdisc}",
+  "TTYD_SPMB_TEST": "3"
+ },
+ "settings": {
+  "spm_bosses": 1,
+  "background_input": 1,
+  "skip_any_scene": 1
+ },
+ "input": [
+  "wait 240",
+  "press_until_control b 3000",
+  "wait 600",
+  "shot boss",
+  "walk_to npc pc_spmb_3 300",
+  "wait 20",
+  "shot close",
+  "where npcs",
+  "end"
+ ],
+ "log_must": [
+  "^\\[spmb\\] test: to Star Haven for Fracktail",
+  "^\\[spmb\\] Fracktail waits in Star Haven",
+  "^\\[spmb\\] Fracktail: its cylinder ([4-6]\\d|70) across, \\d+ tall \\(drawn \\d+ wide\\)$",
+  "^\\[input\\] frame \\d+: walk_to npc pc_spmb_3: blocked at [1-5]?\\d units, facing$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "STUCK",
+  "\\[spmb\\] Fracktail: the model a/"
+ ],
+ "timeout": 600,
+ "expect_shots": [
+  "boss",
+  "close"
+ ]
+}

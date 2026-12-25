@@ -1,0 +1,61 @@
+{
+ "desc": "Huff N. Puff's Hurricane Breath wind loop (SOUND_HEAVY_WIND_LOOP) ends with the move: asked to stop (\"[pm64sfx] stop ... (asked)\"), never left to its cap or on past the battle. Needs a linked PM64 ROM",
+ "groups": [
+  "audio",
+  "pm64_boss",
+  "loopsfx"
+ ],
+ "versions": [
+  "us"
+ ],
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": 420,
+  "TTYD_MODE_TEST": "rush:2",
+  "TTYD_MODE_STEP": 23,
+  "TTYD_PM64_ROM": "{pm64rom}",
+  "TTYD_EXIT_FRAMES": 30000,
+  "TTYD_PM64_LOG": 1,
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_AUTO_BATTLE_TURNS": 400,
+  "TTYD_GOD": 1,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_PM64_FORCE": "Huff N. Puff:2",
+  "TTYD_PM64_SFX_LOG": 1,
+  "TTYD_SURROUND_WAV": "{out}/audio.wav",
+  "TTYD_SFX_LOG": 1
+ },
+ "settings": {
+  "pm64_bosses": 1,
+  "pm64_sfx": 1,
+  "sfx_volume": 0,
+  "music_volume": 0,
+  "ambience_volume": 0,
+  "background_input": 1,
+  "skip_any_scene": 1
+ },
+ "input": [
+  "wait 900",
+  "shot fx_start",
+  "wait_battle 9000",
+  "wait 60",
+  "end"
+ ],
+ "expect_shots": [
+  "fx_start"
+ ],
+ "log_must": [
+  "\\[pm64sfx\\] stop 0x[0-9A-F]+ \\(asked\\)",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "outlasted its move",
+  "still sounding after its release",
+  "\\[sfx\\] battle over: stopped .*MAHO",
+  "OSPanic",
+  "\\*\\*\\* crash"
+ ],
+ "new": true,
+ "timeout": 1500,
+ "backend": "offscreen"
+}

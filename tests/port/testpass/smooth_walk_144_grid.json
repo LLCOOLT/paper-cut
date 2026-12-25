@@ -1,0 +1,52 @@
+{
+ "desc": "144 Hz on $TTYD_FAST's virtual clock, every game frame between two of the display's run undrawn as on the real clock ($TTYD_TEST_GRID_UNDRAWN): a walk across Rogueport's plaza (gor_01), right then left. Every frame shown logged ($TTYD_SMOOTH_LOG) and read by tools/port/smooth_check.py: every frame on the display's even 1/144 s grid, and a vsync screen's every refresh 1/144 s of game time on from the one before. Before 0.7.1 the first dust puff of a walk (a draw new in the list) drew its game frame and showed it off the grid: Mario's step 0.24 and then 1.6 of his even one",
+ "groups": [
+  "interp",
+  "hz144",
+  "smooth",
+  "release"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_FRAMERATE": 144,
+  "TTYD_WINDOW_SIZE": "640x480",
+  "TTYD_SMOOTH_LOG": 1560,
+  "TTYD_SMOOTH_FROM": 640,
+  "TTYD_TEST_GRID_UNDRAWN": 1
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_scenes": 1,
+  "skip_any_scene": 1
+ },
+ "input": [
+  "press_until_control b 3000",
+  "wait 30",
+  "hold right 200",
+  "hold left 200",
+  "wait 30",
+  "end"
+ ],
+ "log_must": [
+  "^\\[interp\\] 2\\.40 frames per game frame \\(144 Hz\\)$",
+  "^\\[smooth\\] r \\d+ k 1 ",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "OSPanic",
+  "\\[input\\] FAIL"
+ ],
+ "smooth_check": {
+  "rate": 144,
+  "max_off_grid": 0.0,
+  "max_judder_due": 0.0,
+  "min_moving": 300
+ },
+ "timeout": 300
+}

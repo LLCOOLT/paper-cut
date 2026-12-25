@@ -1,0 +1,62 @@
+{
+ "groups": [
+  "remake_cam"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "settings": {
+  "skip_any_scene": 1,
+  "background_input": 1
+ },
+ "timeout": 400,
+ "desc": "Remake cameras: Poshley Sanctum's floors (pik_02): curves whose side limits the old read had off, so the pivot is now held to the limits and the usable stretch's ends. Stand and walk stills",
+ "env": {
+  "TTYD_MAP": "pik_02",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 3000,
+  "TTYD_WINDOW_SIZE": "1280x720",
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_MODELS": "1",
+  "TTYD_REMAKE_MAPS": "1",
+  "TTYD_CAM_FRAMELOG": "1"
+ },
+ "input": [
+  "press_until_control b 900",
+  "wait 60",
+  "shot stand",
+  "stick 127 0 60",
+  "wait 20",
+  "shot right",
+  "stick -127 0 120",
+  "wait 20",
+  "shot left",
+  "stick 0 127 60",
+  "wait 20",
+  "shot up",
+  "where",
+  "end"
+ ],
+ "expect_shots": [
+  "stand",
+  "right",
+  "left",
+  "up"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[remake-cam\\] pik_02 \\(pik_02\\): \\d+ curves",
+  "^\\[remake-cam\\] pik_02: on curve #h",
+  "^\\[rcamcurve\\] \\d+ #h\\w+ on \\d .* sides 1 "
+ ],
+ "log_must_not": [
+  "OSPanic"
+ ],
+ "repeat_ok": [
+  "^\\[rcamframe\\] ",
+  "^\\[rcampose\\] "
+ ]
+}

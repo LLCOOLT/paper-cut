@@ -1,0 +1,66 @@
+{
+ "desc": "Sushie: each move each way (done right, left alone, dodged, countered, hit in the middle, confused, the fight won with it) leaves its user as it was: story_test_aurora.c's $TTYD_MOVE_SWEEP_WAYS. Written by tools/port/gen_move_rest.py",
+ "groups": [
+  "move_rest",
+  "pm64"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "hei_01",
+  "TTYD_STORY": 405,
+  "TTYD_PARTY": "1,2,3,4,5,6,7",
+  "TTYD_PARTY_RANK": 2,
+  "TTYD_PM64_ROM": "{pm64rom}",
+  "TTYD_LABS": "spm_link,spm_pixl_party",
+  "TTYD_SPM_SOURCE": "{spmdisc}",
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_AUTO_BATTLE_ASSIST": 2,
+  "TTYD_AUTO_BATTLE_TURNS": 100000,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_MOVE_SWEEP": 1,
+  "TTYD_MOVE_SWEEP_IMMUNE": 1,
+  "TTYD_MOVE_SWEEP_WAYS": "ok,fail,miss,counter,hurt,ally,ko",
+  "TTYD_MOVE_REST_SHOTS": 1,
+  "TTYD_GOD": 1,
+  "TTYD_FOE_HP": 999
+ },
+ "settings": {
+  "pm64_join": 0,
+  "pm64_partners": 1,
+  "pm64_met_all": 1,
+  "luigi_partners": 1,
+  "playable_luigi": 1
+ },
+ "input": [
+  "wait 160",
+  "maxfp 99",
+  "fp 99",
+  "rank 2",
+  "practice member 13 join",
+  "practice member 13 wear",
+  "practice member 13 rank 2",
+  "wait 60",
+  "swap_to 6 900",
+  "wait 90",
+  "battle 4",
+  "wait_seq 4 2500",
+  "wait_seq 2 200000",
+  "wait 60",
+  "end"
+ ],
+ "log_must": [
+  "\\[pm64\\] TTYD_PM64_ROM: linked",
+  "^\\[moverest\\] .*, victory: as before$"
+ ],
+ "log_must_not": [
+  "^\\[moverest\\] .*NOT BACK",
+  "^\\[moverest\\] .*: \\d+ uses, [1-9]\\d* not back",
+  "\\[movesweep\\] .*STUCK",
+  "\\[story\\] STUCK",
+  "after the move: NOT BACK"
+ ],
+ "timeout": 900
+}

@@ -1,0 +1,58 @@
+{
+ "desc": "The remake's fades switched off (TTYD_REMAKE_SOUND_FADES=0): the game's own fade times, and the room's music only silent under a fight (hei_01, battle 0)",
+ "groups": [
+  "audio",
+  "remake_music",
+  "remake_fight_music"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "env": {
+  "TTYD_MUSIC_LOG": 1,
+  "TTYD_GOD": "1",
+  "TTYD_REMAKE_MUSIC_DIR": "{remakedir}",
+  "TTYD_REMAKE_SFX": "1",
+  "TTYD_EXIT_FRAMES": 30000,
+  "TTYD_MAP": "hei_01",
+  "TTYD_STORY": "25",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_AUTO_BATTLE_TURNS": "200",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_REMAKE_SOUND_FADES": "0"
+ },
+ "settings": {
+  "remake_music": 1,
+  "background_input": 1,
+  "remake_sfx_on": 1
+ },
+ "input": [
+  "wait 200",
+  "until still 900",
+  "wait 7200  # (a fresh user folder: the remake's sound tables are made from its files first, a minute or two)",
+  "battle 0",
+  "wait_command mario 3000",
+  "wait 300",
+  "foe_hp 1",
+  "wait_seq 2 9000",
+  "wait 200",
+  "end"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[music\\] BGM_ZAKO_BATTLE1: Remake: "
+ ],
+ "log_must_not": [
+  "STUCK",
+  "OSPanic",
+  "\\[input\\] FAIL",
+  "TWICE: ",
+  "can't be played",
+  "the room's music waits at its frame",
+  "frames on, after the room's before"
+ ],
+ "timeout": 900
+}

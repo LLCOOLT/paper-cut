@@ -1,0 +1,95 @@
+{
+ "desc": "The friends pages (onl-friend) with 32 made-up friends: Start, Multiplayer (its first row: Play with Kylie), Friends... in pages with More as the last row (nothing scrolls), a friend's page, Remove friend asked once more. 16:9, by the mouse alone",
+ "groups": [
+  "online",
+  "online_aurora",
+  "review"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "env": {
+  "TTYD_MAP": "gor_01,s_bero",
+  "TTYD_STORY": "21",
+  "TTYD_PARTY": "1",
+  "TTYD_EXIT_FRAMES": 1700,
+  "TTYD_FRIENDS_TEST": "32",
+  "TTYD_UI_OVERLAP": "1"
+ },
+ "input": [
+  "dev until still 900",
+  "dev click 0.5 0.5 right",
+  "dev until menu 120",
+  "wait 40",
+  "dev click tab:online",
+  "wait 50",
+  "dev click tab:online",
+  "wait 40",
+  "shot front",
+  "dev click orow:Friends...",
+  "wait 14",
+  "dev click orow:Friends...",
+  "wait 40",
+  "shot friends",
+  "dev click orow:More",
+  "wait 14",
+  "dev click orow:More",
+  "wait 40",
+  "shot page2",
+  "dev click orow:More",
+  "wait 14",
+  "dev click orow:More",
+  "wait 40",
+  "shot page3",
+  "dev click 0.5 0.5 right",
+  "wait 40",
+  "dev click orow:Friends...",
+  "wait 14",
+  "dev click orow:Friends...",
+  "wait 40",
+  "dev click orow:Player_no._13",
+  "wait 14",
+  "dev click orow:Player_no._13",
+  "wait 40",
+  "shot friend",
+  "dev click orow:Mute",
+  "wait 14",
+  "dev click orow:Mute",
+  "wait 40",
+  "shot muted",
+  "dev click orow:Remove_friend",
+  "wait 14",
+  "shot remove",
+  "dev click 0.5 0.5 right",
+  "wait 40",
+  "shot back",
+  "wait 5",
+  "end"
+ ],
+ "expect_shots": [
+  "front",
+  "friends",
+  "page2",
+  "page3",
+  "friend",
+  "muted",
+  "remove",
+  "back"
+ ],
+ "log_must": [
+  "\\[online\\] page: my friends",
+  "\\[online\\] page: my friend$"
+ ],
+ "log_must_not": [
+  "\\[flows\\] FAIL",
+  "^\\[ui-overlap\\] .* over ",
+  "\\[friends\\].*Kylie"
+ ],
+ "timeout": 420,
+ "settings": {
+  "widescreen": 1,
+  "window_w": 1280,
+  "window_h": 720
+ }
+}

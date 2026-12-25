@@ -1,0 +1,6 @@
+# from the story chain's 59d_doopliss_again (tools/port/rando_legs.py)
+#at 320 0 32
+stick 90 -90 3
+wait 10
+press a
+press_until_map a jin_03 1200

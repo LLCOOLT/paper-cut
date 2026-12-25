@@ -1,5 +1,5 @@
 {
- "desc": "The daily seed, part 2 of 2: moderun_daily's card loaded from the title (file 1, on hei_01): still the daily file (the stamp's PCOW and 'DAILY-' in the save words), and its clock goes on from the one daily_20261108.txt kept (the result counts the first launch's frames too: 1000 and more, where this launch alone has had a few hundred when the goal comes); the goal's three Crystal Stars given by the script (three chapters can't be played in a test), the daily done, Daily Grind earned; then a field fight more on the reloaded file",
+ "desc": "The daily seed, part 2 of 2: moderun_daily's card loaded from the title (file 1, on hei_01): still the daily file (the stamp's PCOW and 'DAILY-' in the save words), and its clock goes on from the one daily_20261108_logic3.txt kept (the result counts the first launch's frames too: 1000 and more, where this launch alone has had a few hundred when the goal comes); the goal's three Crystal Stars given by the script (three chapters can't be played in a test), the daily done, Daily Grind earned; then a field fight more on the reloaded file",
  "groups": [
   "moderun"
  ],
@@ -64,7 +64,7 @@
   "\\[input\\] battle with "
  ],
  "file_must": {
-  "user/daily_20261108.txt": [
+  "user/daily_20261108_logic3.txt": [
    "done [1-9]\\d{3,}"
   ]
  },

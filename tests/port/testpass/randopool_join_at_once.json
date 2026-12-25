@@ -1,0 +1,68 @@
+{
+ "desc": "A Paper Mario 64 partner found as the randomizer's item (Bombette, 0x1F2) with Bobbery, whose place she takes, not joined: she is on the Partner wheel and comes out at once; her field move is held (the game's can't sound, no explosion), so nothing opens early; Mario walks on with her",
+ "groups": [
+  "rando",
+  "release"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_PM64_ROM": "{pm64rom}",
+  "TTYD_MAP": "nok_00",
+  "TTYD_STORY": "21",
+  "TTYD_PARTY": "1",
+  "TTYD_OPEN_SEED": "RANDOPOOL1",
+  "TTYD_OPEN_RULES": "0,0,0,0,64,0",
+  "TTYD_OPEN_ITEMS": "0x1F2",
+  "TTYD_WHEEL_TEST": "11,60",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 6000
+ },
+ "settings": {
+  "background_input": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1,
+  "pm64_partners": 1,
+  "pm64_field": 1
+ },
+ "input": [
+  "wait 120",
+  "press_until_control a 3000",
+  "wait 40",
+  "shot wheel",
+  "wait 400",
+  "press_until_control b 1500",
+  "where",
+  "shot out",
+  "press x",
+  "wait 90",
+  "shot held",
+  "hold right 40",
+  "wait 30",
+  "where",
+  "shot walks",
+  "end"
+ ],
+ "expect_shots": [
+  "out",
+  "held",
+  "walks"
+ ],
+ "log_must": [
+  "TTYD_PM64_ROM: linked",
+  "\\[randopool\\] found item 0x1F2: Bombette ",
+  "\\[pm64\\] Bombette in 3's place",
+  "\\[randopool\\] Bombette's field move held: partner 3 hasn't joined",
+  "^\\[input\\] where: map 'nok_00'.*partner 3 ",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 300
+}

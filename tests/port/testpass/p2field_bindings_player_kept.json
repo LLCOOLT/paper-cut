@@ -1,0 +1,29 @@
+{
+ "desc": "Playtest of 0.7.1: in Settings, Controls, the bindings' player picked (Player 2, 3 or 4) went back to Player 1 at once: the Start menu's and Controls at a glance's reads (player 1's) set the page's player to Player 1 for good. Now they read as player 1 and leave the page's pick as it was",
+ "groups": [
+  "coop",
+  "release"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "hei_00",
+  "TTYD_STORY": "11",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 300,
+  "TTYD_BINDINGS_PLAYER_TEST": "1"
+ },
+ "input": [
+  "wait 200",
+  "end"
+ ],
+ "log_must": [
+  "^\\[bindings\\] the page's player after the menu's reads: Player 2 \\(Player 2 picked\\)"
+ ],
+ "log_must_not": [
+  "OSPanic"
+ ],
+ "timeout": 200
+}

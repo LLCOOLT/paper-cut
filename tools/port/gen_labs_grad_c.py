@@ -229,7 +229,7 @@ spec_fragments.extend(LABS, "gen_labs_grad_c", globals())
 # appears (no switch), where its first row of its own is: the Start menu's tab and page (the 13 tabs' places).
 REAL = {
     "menu_search": ("Extras", True),
-    "item_wheel": ("Controls/Mouse and more", True),
+    "item_wheel": ("Controls/Wheels", True),
     "quests": (None, False),  # (no switch, no rows: the Journal's pins and Quests page just appear)
     "shared_storage": ("Helpers/Saving and collecting", False),
     "file_backups": (None, False),

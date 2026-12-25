@@ -1,0 +1,72 @@
+{
+ "desc": "The host quits in the middle of a scene that has just given the room an item and coins, the guest held in it: the guest lets the scene go, takes what the host sent meanwhile and hosts on from that (7 coins in place of 150, the item). Before, what waited for the scene's end was thrown away with the old session",
+ "groups": [
+  "online"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "gor_01"
+ },
+ "online": {
+  "link": "relay",
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait_peer here 60000",
+     "wait 600",
+     "coins 150",
+     "wait 600",
+     "msg menu_enemy_142",
+     "wait 300",
+     "give 148",
+     "coins 7",
+     "wait 60",
+     "online quit"
+    ],
+    "env": {
+     "TTYD_SET_lab_succession": "1",
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_EXIT_FRAMES": 60000
+    },
+    "log_must": [
+     "item 148 \\+1 here",
+     "coins -143"
+    ],
+    "checked": false,
+    "exit": "any"
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait_peer here 60000",
+     "wait_peer !here 60000",
+     "wait 2400"
+    ],
+    "env": {
+     "TTYD_SET_lab_succession": "1",
+     "TTYD_EXIT_FRAMES": 30000
+    },
+    "log_must": [
+     "held while their scene plays",
+     "succession: held in the old host's scene as it goes",
+     "this game takes the room",
+     "at the end, map \\S+ story -?\\d+ coins 7"
+    ],
+    "log_must_not": [
+     "\\] f[0-9]+ end: "
+    ]
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false,
+   "linked": false,
+   "names": false
+  }
+ },
+ "timeout": 400
+}

@@ -13,7 +13,8 @@
  },
  "env": {
   "TTYD_AUTO_TEXT": "1",
-  "TTYD_EXIT_FRAMES": 2400
+  "TTYD_EXIT_FRAMES": 2400,
+  "TTYD_REMAKE_ROOT": "{remakedir}"
  },
  "timeout": 240,
  "input": [
@@ -34,5 +35,6 @@
  "log_must_not": [
   "OSPanic"
  ],
- "start": "tik_01@dokan_2.s405"
+ "start": "tik_01@dokan_2.s405",
+ "user_from": "remake2d_prepare"
 }

@@ -1,0 +1,9 @@
+# A tracks.txt as a link with no music for these left it (made up): the player's own lines among Paper Cut's.
+# (places 1207)
+
+# BGM_STG0_GOR1 = 
+# BGM_STG1_HEI1 = my_old_pick
+BGM_STG1_NOK1 = 
+
+# Its streams:
+#   my_old_pick

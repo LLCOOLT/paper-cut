@@ -1,0 +1,47 @@
+{
+ "desc": "Remake rooms: Koopa Village (nok_00) at story 405 with the feet log on keeps presenting frames: the stairs report probed every cell of its 145 staircases against every drawn triangle, over 60 s of one frame (the 0.7.1 remake sweep's 'no frame for 60 s', every nok_00 row, and bom_01, hom_00, mri_00, las_09, yuu_00); the drawn floor faces are now binned once for the report. The room loads, Mario walks to the middle, the game reaches its end line",
+ "groups": [
+  "remake_look"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_MAP": "nok_00",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_EXIT_FRAMES": 3000,
+  "TTYD_WINDOW_SIZE": "960x540",
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_FEETLOG": "1"
+ },
+ "settings": {
+  "skip_scenes": 1,
+  "skip_any_scene": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1
+ },
+ "input": [
+  "wait_map nok_00 900",
+  "wait 60",
+  "shot room_spawn",
+  "walk_to 0 0",
+  "wait 45",
+  "shot room_center",
+  "end"
+ ],
+ "expect_shots": [
+  "room_spawn",
+  "room_center"
+ ],
+ "log_must": [
+  "^\\[remake3d\\] nok_00: autofit: stairs fit: \\d+ staircases ok, \\d+ over .*; measured in \\d+ ms \\(probed, \\d+ floor faces binned\\)",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "no frame for"
+ ],
+ "timeout": 300
+}

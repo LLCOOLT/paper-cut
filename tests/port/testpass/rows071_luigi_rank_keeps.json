@@ -1,0 +1,62 @@
+{
+ "groups": [
+  "rows071"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "desc": "0.7.1 row 6: Luigi's partners keep the host partner's rank. Rogueport plaza (story 405) with Goombella, Koops and Bobbery; Bobbery (member 3) at Ultra rank (2); Jerry (member 30, Bobbery's place) is recruited (joined) and put on in his place, then Bobbery put back and Jerry again. Bobbery's rank must read 2 at every step (before the fix the swap wrote Jerry's rank 0 over the host's).",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1,2,3",
+  "TTYD_EXIT_FRAMES": 3000,
+  "TTYD_GOD": 1
+ },
+ "settings": {
+  "luigi_partners": 1
+ },
+ "timeout": 300,
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "until still 900",
+  "wait 30",
+  "practice member 3 rank 2",
+  "wait 10",
+  "practice member 3 show",
+  "practice member 30 join",
+  "wait 10",
+  "practice member 3 show",
+  "practice member 30 wear",
+  "wait 60",
+  "practice member 3 show",
+  "practice member 30 show",
+  "practice member 3 wear",
+  "wait 60",
+  "practice member 3 show",
+  "practice member 30 wear",
+  "wait 60",
+  "practice member 3 show",
+  "practice member 3 wear",
+  "wait 60",
+  "practice member 3 show",
+  "end"
+ ],
+ "log_must": [
+  "^\\[input\\] practice member 3 rank: joined 1, HP \\d+/\\d+, rank 2, worn 1",
+  "^\\[input\\] practice member 30 join: ",
+  "^\\[input\\] practice member 30 wear: .*worn 1",
+  "^\\[input\\] practice member 3 show: .*rank 2, worn 0",
+  "^\\[input\\] practice member 3 wear: .*rank 2, worn 1",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\[flows\\] FAIL",
+  "\\[input\\] practice member 3 (show|wear): joined \\d, HP \\d+/\\d+, rank [01],",
+  "\\bassert"
+ ]
+}

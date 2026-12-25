@@ -48,7 +48,7 @@
     },
     "log_must": [
      "co-op: this player steps away",
-     "net: back from the background after 20 s: connecting again at once",
+     "net: back from the background after 2[0-9] s: connecting again at once",
      "net: session resumed with player 1"
     ],
     "log_must_not": [

@@ -12,7 +12,8 @@
   "pm64_partners": 1,
   "pm64_join": 1,
   "pm64_bosses": 1,
-  "pm64_badges": 1
+  "pm64_badges": 1,
+  "pm64_boss_places": 0
  },
  "env": {
   "TTYD_PM64_ROM": "{pm64rom}",
@@ -33,7 +34,7 @@
   "until still 900",
   "wait 20",
   "shot placement_koopa_bros_rematch",
-  "goto 280 0 480",
+  "goto 150 0 510",
   "until still 900",
   "wait 20",
   "shot placement_crystal_king",

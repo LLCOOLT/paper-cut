@@ -1,0 +1,150 @@
+{
+ "groups": [
+  "rows071"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "desc": "0.7.1 row 14: Partner chats at inns in the Glitz Pit's bed (tou_07, evt_tou_bed): story 150, Goombella and Flurrie, TTYD_INN_CHAT=always; Mario rests (yes), the screen goes black and the chat's lines show in their windows over it (before the fix the 3D spot fade covered the message windows) Checked by the capture's top third: the light speech bubble is there in the shots taken during the chat (at least 30% of the box).",
+ "env": {
+  "TTYD_MAP": "tou_07",
+  "TTYD_STORY": "150",
+  "TTYD_PARTY": "1,5",
+  "TTYD_INN_CHAT": "always",
+  "TTYD_LABS": "inn_chats",
+  "TTYD_EXIT_FRAMES": 3000,
+  "TTYD_STORY_KICK": "case:a_bed",
+  "TTYD_STORY_KICK_AFTER": "60",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_AUTO_TEXT_DELAY": "90",
+  "TTYD_SHOT": "150,250,350,450,550,650,750,850,950,1050,1150,1250,1350,1450,1550,1650,1750,1850,1950,2050,2150,2250,2350"
+ },
+ "settings": {
+  "background_input": 1
+ },
+ "timeout": 400,
+ "input": [
+  "wait 2400 # dwell",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "^\\[inn-chat\\] played \\d+: chapter 3, partners 1 and 5$",
+  "^\\[inn-chat\\] line 3: ",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\[flows\\] FAIL"
+ ],
+ "shots_partial": true,
+ "hue_check": {
+  "shot_1250": [
+   {
+    "what": "the chat's speech bubble over the black",
+    "box": [
+     0.0,
+     0.0,
+     1.0,
+     0.3
+    ],
+    "hue": [
+     0,
+     360
+    ],
+    "sat": 0.0,
+    "light": [
+     0.8,
+     0.95
+    ],
+    "min": 0.3
+   }
+  ],
+  "shot_1450": [
+   {
+    "what": "the chat's speech bubble over the black",
+    "box": [
+     0.0,
+     0.0,
+     1.0,
+     0.3
+    ],
+    "hue": [
+     0,
+     360
+    ],
+    "sat": 0.0,
+    "light": [
+     0.8,
+     0.95
+    ],
+    "min": 0.3
+   }
+  ],
+  "shot_1650": [
+   {
+    "what": "the chat's speech bubble over the black",
+    "box": [
+     0.0,
+     0.0,
+     1.0,
+     0.3
+    ],
+    "hue": [
+     0,
+     360
+    ],
+    "sat": 0.0,
+    "light": [
+     0.8,
+     0.95
+    ],
+    "min": 0.3
+   }
+  ],
+  "shot_1850": [
+   {
+    "what": "the chat's speech bubble over the black",
+    "box": [
+     0.0,
+     0.0,
+     1.0,
+     0.3
+    ],
+    "hue": [
+     0,
+     360
+    ],
+    "sat": 0.0,
+    "light": [
+     0.8,
+     0.95
+    ],
+    "min": 0.3
+   }
+  ],
+  "shot_2050": [
+   {
+    "what": "the chat's speech bubble over the black",
+    "box": [
+     0.0,
+     0.0,
+     1.0,
+     0.3
+    ],
+    "hue": [
+     0,
+     360
+    ],
+    "sat": 0.0,
+    "light": [
+     0.8,
+     0.95
+    ],
+    "min": 0.3
+   }
+  ]
+ }
+}

@@ -1,0 +1,52 @@
+{
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "timeout": 900,
+ "desc": "Open world, nothing mixed, fast travel and Warp home off: the way back to Rogueport is told once and takes Mario from Twilight Town to the plaza, his story as it was",
+ "groups": [
+  "rando",
+  "randofull"
+ ],
+ "env": {
+  "TTYD_STORY": "21",
+  "TTYD_OPEN_SEED": "RFDEFAULT1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_GOD_POWER": "2",
+  "TTYD_EXIT_FRAMES": 40000,
+  "TTYD_MAP": "usu_00",
+  "TTYD_PARTY": "1,2,3,4,5,6",
+  "TTYD_OPEN_TRACKS": "4:185",
+  "TTYD_TRAVEL_HOME": "240"
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control a 3000",
+  "where",
+  "press_until_map a gor_01 3000",
+  "press_until_control a 3000",
+  "where",
+  "gsw 0",
+  "end"
+ ],
+ "log_must": [
+  "\\[open\\] the way back to Rogueport told",
+  "\\[travel\\] home: asked \\(gor_01\\)",
+  "where: map 'gor_01'",
+  "\\[input\\] end"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "story 185 -> ",
+  "\\[travel\\] home: refused"
+ ],
+ "settings": {
+  "fast_travel": 0,
+  "travel_home": 0
+ }
+}

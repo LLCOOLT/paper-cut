@@ -1,0 +1,46 @@
+{
+ "desc": "Multiplayer > About online on the settings page, on a phone held upright (the touch build), in German: its whole text on the page, nothing past its edge, the page scrolling to its last line",
+ "groups": [
+  "online_privacy"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "ui_shots": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_SETTINGS_OPEN": 1,
+  "TTYD_SETTINGS_TAB": "Multiplayer/Online",
+  "TTYD_EXIT_FRAMES": 2400,
+  "TTYD_TOUCH_DEVICE": "1170x2532@460,0,141,0,102"
+ },
+ "settings": {
+  "background_input": 1,
+  "menu_language": 2
+ },
+ "input": [
+  "wait 400",
+  "shot top",
+  "wheel -5",
+  "wait 30",
+  "shot middle",
+  "wheel -40",
+  "wait 30",
+  "shot bottom",
+  "end"
+ ],
+ "expect_shots": [
+  "top_ui",
+  "middle_ui",
+  "bottom_ui"
+ ],
+ "log_must_not": [
+  "Assertion",
+  "font: no glyph for"
+ ],
+ "timeout": 300,
+ "shots_partial": true,
+ "build": "touch"
+}

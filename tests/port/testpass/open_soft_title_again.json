@@ -1,0 +1,52 @@
+{
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "timeout": 900,
+ "desc": "Open world, an Archipelago file at story 157 (out of the locked room) whose title match was booked anew after Grubba's office cancelled it: the mark that leads back to the locked room goes, and the ring's way leads to Rawk Hawk",
+ "groups": [
+  "rando",
+  "randofull"
+ ],
+ "env": {
+  "TTYD_STORY": "21",
+  "TTYD_OPEN_SEED": "RFDEFAULT1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_GOD_POWER": "2",
+  "TTYD_EXIT_FRAMES": 40000,
+  "TTYD_MAP": "tou_08,n_bero",
+  "TTYD_PARTY": "1,2,3,4,5,6",
+  "TTYD_OPEN_AP": "1",
+  "TTYD_OPEN_TRACKS": "3:157",
+  "TTYD_OPEN_FLAGS": "2383,2388"
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control a 3000",
+  "where",
+  "where flag 2383",
+  "walk_to n_bero stop 600",
+  "hold up 4",
+  "press_until_map a tou_04 600",
+  "press_until_control a 3000",
+  "walk_to n_bero_2 stop 1500",
+  "press_until_map a tou_03 900",
+  "press_until_seq a 4 9000",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "the title match goes to the ring",
+  "where flag [^\\n]*2383[^\\n]*= 0",
+  "where: map 'tou_03'[^\\n]*story 157\\b[^\\n]*sequence 4",
+  "\\[input\\] end"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "Grubba's office: open"
+ ]
+}

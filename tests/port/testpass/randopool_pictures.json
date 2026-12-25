@@ -1,0 +1,102 @@
+{
+ "desc": "Pictures of the more finds somewhere new, in Petalburg's shop (nok_00, up its stairs and in by its door): its shelves with a Paper Cut badge for its price, a Crystal Star and two linked partners for nothing; the star asked for and bought (its get), then Kooper, who joins",
+ "groups": [
+  "rando",
+  "release"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_PM64_ROM": "{pm64rom}",
+  "TTYD_MAP": "nok_00",
+  "TTYD_STORY": "21",
+  "TTYD_PARTY": "1,2",
+  "TTYD_GSWF": "0",
+  "TTYD_OPEN_SEED": "RANDOPOOL1",
+  "TTYD_OPEN_RULES": "0,0,0,0,339,0",
+  "TTYD_OPEN_PLACE": "6218=1346568544,6219=77772070,6220=1346568689,6221=1346568709",
+  "TTYD_SHOP_LOG": "1",
+  "TTYD_EXIT_FRAMES": 12000
+ },
+ "settings": {
+  "background_input": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1,
+  "pm64_partners": 1
+ },
+ "input": [
+  "wait 900",
+  "press_until_control a 1500",
+  "coins 500",
+  "walk_to 0 60 700",
+  "walk_to 85 40 300",
+  "walk_to 85 -150 300",
+  "walk_to 97 -240 300",
+  "walk_to A_mise_doa stop 200",
+  "wait 60",
+  "press a",
+  "wait 240",
+  "press_until_control a 600",
+  "shot inside",
+  "walk_to A_item_01 stop 400",
+  "wait 30",
+  "shot shelf_badge",
+  "walk_to A_item_02 stop 400",
+  "wait 30",
+  "shot shelf_star",
+  "press a",
+  "wait 90",
+  "shot star_ask",
+  "press a",
+  "wait 60",
+  "shot star_get",
+  "wait 60",
+  "shot star_get2",
+  "press_until_control a 1500",
+  "wait 60",
+  "where have 119",
+  "walk_to A_item_03 stop 400",
+  "wait 30",
+  "shot shelf_partner",
+  "press a",
+  "wait 90",
+  "shot partner_ask",
+  "press a",
+  "wait 60",
+  "shot partner_get",
+  "wait 60",
+  "shot partner_get2",
+  "press_until_control a 1500",
+  "wait 60",
+  "shot after",
+  "end"
+ ],
+ "expect_shots": [
+  "inside",
+  "shelf_badge",
+  "shelf_star",
+  "star_get",
+  "shelf_partner",
+  "partner_get",
+  "after"
+ ],
+ "log_must": [
+  "\\[shop\\] nok_00 shelf 0: item 352, [1-9]\\d* coins",
+  "\\[shop\\] nok_00 shelf 1: item 119, 0 coins",
+  "\\[shop\\] nok_00 shelf 2: item 497, 0 coins",
+  "\\[shop\\] nok_00 shelf 3: item 517, 0 coins",
+  "\\[randopool\\] Crystal Star 6 found: 1 held",
+  "\\[randopool\\] found item 0x1F1: Kooper joins",
+  "^\\[input\\] where have 119 = 1",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 300
+}

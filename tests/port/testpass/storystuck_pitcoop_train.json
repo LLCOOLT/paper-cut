@@ -1,0 +1,44 @@
+{
+ "desc": "The Pit in co-op asked for on the Excess Express (story 296): refused, as every mode is there (its run ends in Rogueport, and there was no way back to the night's cars)",
+ "groups": [
+  "rows071",
+  "storystuck"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_MAP": "rsh_02_c",
+  "TTYD_STORY": "296",
+  "TTYD_MODERUN_PITCOOP": "1",
+  "TTYD_ACHIEVEMENT_FILE": "1"
+ },
+ "settings": {
+  "background_input": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "wait 60",
+  "wait 900",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "^\\[moderun\\] Pit in co-op not started: Not now: the story keeps Mario here\\.$",
+  "^\\[input\\] where: map 'rsh_02_c'",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "Assertion",
+  "\\[flows\\] FAIL",
+  "\\[input\\] FAIL",
+  "\\[mapchange\\] no map",
+  "\\[moderun\\] Pit in co-op asked"
+ ],
+ "timeout": 600
+}

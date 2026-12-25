@@ -1,0 +1,66 @@
+{
+ "desc": "Remake look: Beldam, Marilyn and Vivian in battle: their tails stand on the stage, no stretch, no gap (stills)",
+ "groups": [
+  "rmturn"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "library": [
+  "us"
+ ],
+ "env": {
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_STORY": "405",
+  "TTYD_WINDOW_SIZE": "1280x720",
+  "TTYD_MAP": "gor_01",
+  "TTYD_REMAKE_TURN_LOG": "1",
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_MODE_TEST": "rush2:2:2",
+  "TTYD_MODE_STEP": 5,
+  "TTYD_MODE_LAST": 5,
+  "TTYD_GOD": "1",
+  "TTYD_GOD_POWER": "10",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_PARTY": "6"
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "remake_look": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1,
+  "remake_text_lang": 1,
+  "widescreen": 1,
+  "skip_scenes": 1,
+  "battle_speed": 1
+ },
+ "timeout": 900,
+ "input": [
+  "wait_seq 4 3000",
+  "wait_command mario 3600",
+  "wait 30 # the camera rests",
+  "shot ring",
+  "press a",
+  "wait 200 # her turn",
+  "shot later",
+  "end"
+ ],
+ "expect_shots": [
+  "ring",
+  "later"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[remake3d\\] tail \\S+: 5 joints",
+  "^\\[remake3d\\] tail \\S+: 4 joints"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ]
+}

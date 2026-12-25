@@ -1,0 +1,77 @@
+{
+ "desc": "luigichal_new_file's save loaded from the title with the challenge still on: its 16 BP and worn badges as they were (the challenge not started a second time); then turned off: the BP it added is gone (3), the badge that no longer fits comes off with a notice, the costs back; saved",
+ "groups": [
+  "luigichal",
+  "challenges"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_LUIGICHAL_COSTS": "1",
+  "TTYD_EXIT_FRAMES": 12000
+ },
+ "settings": {
+  "background_input": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1,
+  "challenge_luigi": 1
+ },
+ "input": [
+  "press_until_seq a 1 4800",
+  "press_until_seq start 6 1200",
+  "wait 600 # timed",
+  "press_until_map a gor_01 3000",
+  "press_until_control b 1500",
+  "until control 600",
+  "press_until_menu start 600",
+  "wait 40",
+  "press_until_tab right 3 600",
+  "wait 20",
+  "press a",
+  "wait 40",
+  "shot loaded",
+  "press_until_control b 900",
+  "until control 600",
+  "setting challenge_luigi 0",
+  "wait 120 # dwell",
+  "shot off_notice",
+  "press_until_menu start 600",
+  "wait 40",
+  "press_until_tab right 3 600",
+  "wait 20",
+  "press a",
+  "wait 40",
+  "shot after_off",
+  "press_until_control b 900",
+  "until control 600",
+  "save",
+  "end"
+ ],
+ "timeout": 600,
+ "log_must": [
+  "^\\[luigichal\\] costs: [1-9]\\d+ badges at 1 BP$",
+  "^\\[luigichal\\] costs: as they were$",
+  "^\\[luigichal\\] file off: BP 16 -> 3 \\(\\d+ left\\), [1-9]\\d* badges off$",
+  "^\\[runrules\\] notice: Luigi's challenge: It's off: .* were taken off\\.$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "\\[flows\\] FAIL",
+  "font: no glyph for",
+  "\\[luigichal\\] file on"
+ ],
+ "expect_shots": [
+  "loaded",
+  "off_notice",
+  "after_off"
+ ],
+ "user_from": "luigichal_new_file"
+}

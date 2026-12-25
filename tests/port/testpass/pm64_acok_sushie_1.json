@@ -1,5 +1,5 @@
 {
- "desc": "Paper Mario 64 partners: Sushie's Belly Flop with its action command done for you (Action commands: attacks, Automatic) in a battle in the Rogueport Sewers (tik_01, battle 25: three Spinias): it must land (the hit logged with its effect)",
+ "desc": "Paper Mario 64 partners: Sushie's Belly Flop with its action command done for you (Action commands: attacks, Automatic) in a battle in the Rogueport Sewers (tik_01, battle 7: a Spinia without spikes, a jump on spikes hurts as in PM64): it must land (the hit logged with its effect)",
  "groups": [
   "pm64",
   "pm64_battle",
@@ -28,7 +28,7 @@
  },
  "input": [
   "wait 160",
-  "battle 25",
+  "battle 7",
   "until battle menu 1800",
   "wait 20",
   "shot idle",

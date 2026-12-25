@@ -1,0 +1,78 @@
+{
+ "desc": "The relay's day runs out while two play together (a local relay of the row's own, port/relay's code with a day of 300 requests, one network's share of it all). Both games say a few minutes before that online play stops, and never that the room plays on; at the limit the room ends at once for both, saying when online play is back, the guest's co-op copy made from the game as it stood. Needs both the relay that sends \"ends <MINUTES>\" (0.7.1's port/relay) and the game that reads it (its two branches; $TESTPASS_RELAY_SRC names another checkout's)",
+ "groups": [
+  "online"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "gor_01"
+ },
+ "online": {
+  "link": "local",
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 60",
+     "coins 150",
+     "wait_peer here 60000",
+     "wait 60000"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_EXIT_FRAMES": 60000,
+     "TTYD_SYNC_END_PICK": "back"
+    },
+    "log_must": [
+     "net: the relay's day is over in about \\d+ minutes",
+     "quality: online play stops in about \\d+ minutes \\(the relay's day\\): told the player",
+     "end: The online service is full for today"
+    ],
+    "log_must_not": [
+     "told the player\\)$",
+     "quality: the relay is busy today"
+    ],
+    "checked": false,
+    "exit": "any"
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait_peer here 60000",
+     "wait 60000"
+    ],
+    "env": {
+     "TTYD_EXIT_FRAMES": 60000,
+     "TTYD_SYNC_END_PICK": "title"
+    },
+    "log_must": [
+     "net: the relay's day is over in about \\d+ minutes",
+     "quality: online play stops in about \\d+ minutes \\(the relay's day\\): told the player",
+     "end: The online service is full for today",
+     "co-op copy of Test Host's adventure kept \\(the relay's day is over"
+    ],
+    "log_must_not": [
+     "quality: the relay is busy today",
+     "waiting 120 seconds[\\s\\S]*wait: Connection lost"
+    ]
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false,
+   "linked": false,
+   "names": false
+  },
+  "relay_vars": {
+   "RELAY_DAY_REQUESTS": 300
+  },
+  "relay_consts": {
+   "JOIN_ADVANCE": 0,
+   "NEW_SHARE": 1
+  }
+ },
+ "timeout": 600
+}

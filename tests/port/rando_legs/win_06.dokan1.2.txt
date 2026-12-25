@@ -1,0 +1,9 @@
+# from the story chain's 39b_blimp_ticket (tools/port/rando_legs.py)
+#at 432 0 0
+walk_to -30 0 900
+stick 127 0 10 a
+stick 127 0 4
+wait 15
+walk_to 0 0 60
+hold down 30
+press_until_map a tik_03 900

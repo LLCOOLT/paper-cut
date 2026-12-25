@@ -1,0 +1,31 @@
+# from the story chain's 77_station (tools/port/rando_legs.py)
+#at 272 0 5
+walk_to 280 -65 300
+walk_to 265 -67 120
+stick -127 0 14 a
+stick -127 0 4
+stick -127 0 14 a
+stick -127 0 4
+stick -127 0 14 a
+stick -127 0 4
+stick -127 0 14 a
+stick -127 0 4
+walk_to 40 -65 300
+stick -127 0 12 a
+stick -127 0 6
+stick -127 0 12 a
+stick -127 0 6
+stick -127 0 12 a
+stick -127 0 6
+stick -127 0 12 a
+stick -127 0 6
+stick -127 0 12 a
+stick -127 0 6
+stick -127 0 12 a
+stick -127 0 6
+stick -127 0 12 a
+stick -127 0 6
+stick -127 0 12 a
+stick -127 0 6
+walk_to -330 -65 600
+walk_to n_bero 2000

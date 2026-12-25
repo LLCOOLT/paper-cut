@@ -23,6 +23,19 @@
 #define removeDir(p) rmdir(p)
 #endif
 
+/* (what file_write_pc.c asks of the rest of the port: nothing counted here, the writer thread's work done at once) */
+unsigned long long portGameWaitBegin(void) {
+    return 0;
+}
+void portGameWaitEnd(unsigned long long begun, int kind, const char* what) {
+    (void)begun;
+    (void)kind;
+    (void)what;
+}
+void portBgReplaceSynced(const char* path, const char* data, size_t n) {
+    portFileWriteAll(path, data, n);
+}
+
 static int sFailed = 0;
 #define CHECK(c, what)                                                                                                \
     do {                                                                                                              \

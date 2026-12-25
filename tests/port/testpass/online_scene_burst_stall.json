@@ -1,0 +1,66 @@
+{
+ "desc": "Playing together, the host's short scenes reach a stalled guest in one burst (statesync_battle_pc.c pullOver): the guest's game stands still 10 s (TTYD_SYNC_STALL_AT) while the host opens and closes a text box three times, a second apart, in Rogueport's square (each a scene of the host's, a talk's keys off), so all three pulls and their ends come together. The older two are skipped for the newer, and the last is still shown on the guest's screen, a second at the host's camera, then over. Before, every pull's end cancelled it before it was shown, and the guest showed none of them (online_story_73, rsh_02_c, of1). The host's scenes start once the guest's link has gone quiet (wait_peer fresh, then !fresh: 1.5 to 4 s into its stall), so they sit inside it however far apart the two games were launched (a fixed wait assumed the host 280 frames ahead, TTYD_SYNC_PACE 60; under load the launches were further apart and the scenes came after the stall). How the burst's messages fall into the guest's first frames after the stall varies (all in one, or over two to four): the older pull skipped for the newer (\"skipped to the newer one\") when both land before either is shown, else each shown in turn; either way a scene over there before it was shown is still shown here, then over",
+ "groups": [
+  "online"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_EXIT_FRAMES": 3800,
+  "TTYD_SYNC_PACE": 60,
+  "TTYD_LABS": "all"
+ },
+ "online": {
+  "link": "relay",
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait_seq 2 3000",
+     "wait_peer here 12000",
+     "wait_peer fresh 3000",
+     "wait_peer !fresh 3000",
+     "msg menu_enemy_142",
+     "wait 30",
+     "msg close",
+     "wait 30",
+     "msg menu_enemy_142",
+     "wait 30",
+     "msg close",
+     "wait 30",
+     "msg menu_enemy_142",
+     "wait 30",
+     "msg close",
+     "wait 30",
+     "wait 1500"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 1
+    },
+    "log_must": [
+     "scene \\d+: a scene begins here in gor_01"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait_seq 2 3000",
+     "wait 3300"
+    ],
+    "env": {
+     "TTYD_SYNC_STALL_AT": "1500:10000"
+    },
+    "log_must": [
+     "test: this game stands still 10000 ms",
+     "scene \\d+: over there before it was shown here: shown a moment, then over",
+     "scene \\d+: here in gor_01 beside the other player, held while their scene plays",
+     "scene \\d+: (shown here after it was over there: over here too|over: free again)"
+    ]
+   }
+  ]
+ },
+ "timeout": 300
+}

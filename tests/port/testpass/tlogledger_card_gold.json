@@ -1,0 +1,92 @@
+{
+ "desc": "Defeat counts (0.7.1): the Journal's Tattle Log, Goomba's card on a file that has defeated 100 Goombas (TTYD_TLOG_SEED t1=100; every foe tattled: TTYD_MODERUN_TATTLES). Right of the picture the card reads Defeated: 100, and its picture frame is the card's own frame drawn gold. Stills: the list, the card",
+ "groups": [
+  "tlogledger",
+  "release"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "settings": {
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1,
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "guard_notes": 0,
+  "tattle_counts": 1
+ },
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "0",
+  "TTYD_MODERUN": "1",
+  "TTYD_MODERUN_TATTLES": "all",
+  "TTYD_ACHIEVEMENT_FILE": "1",
+  "TTYD_TLOG_SEED": "t1=100,t2=42",
+  "TTYD_EXIT_FRAMES": 6000,
+  "TTYD_SHOT_FINAL": "1"
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "wait 60",
+  "shot clip_start",
+  "press start",
+  "wait 60",
+  "press right",
+  "wait 20",
+  "press right",
+  "wait 20",
+  "press right",
+  "wait 20",
+  "press right",
+  "wait 20",
+  "press a",
+  "wait 40",
+  "press_until_log down tattle 300",
+  "wait 20",
+  "press a",
+  "wait 60",
+  "shot tattle_list",
+  "press a",
+  "wait 90",
+  "shot card_gold",
+  "press b",
+  "wait 40",
+  "press b",
+  "wait 40",
+  "press b",
+  "wait 40",
+  "press b",
+  "wait 40",
+  "shot clip_end",
+  "end"
+ ],
+ "expect_shots": [
+  "tattle_list",
+  "card_gold"
+ ],
+ "log_must": [
+  "^\\[tlog\\] test file 1: counted as loaded, seeded$",
+  "^\\[tlog\\] page t1: 100 gold$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "STUCK",
+  "\\[input\\] FAIL",
+  "font: no glyph for"
+ ],
+ "clip": {
+  "from": "@clip_start",
+  "to": "@clip_end",
+  "step": 3,
+  "feature": "Defeat counts",
+  "shows": "a Tattle card's count and its gold frame at 100"
+ },
+ "timeout": 420
+}

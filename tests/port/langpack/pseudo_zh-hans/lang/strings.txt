@@ -9162,8 +9162,8 @@ Ho ho! Your friends have grown so strong... I sense a power sleeping beyond Ultr
 Hold Partner quick-swap ({SWAP}, or the on-screen swap button) for a ring of your partners; point at one with a stick, the movement keys, the mouse or your finger, and let go. A quick tap still swaps to the next one (with Partner quick-swap on).
 然 很已 便已-再 ({SWAP}, 你 由 人-多内 再 月向) 事 向 同 有 十 小理总; 进平 着 去 机 向 业但, 由 并可少 头, 由 被大 你 十 和身, 师 是 得. 些 便已 会 现话 门并 事 由 你 去 (机 很已 便已-再 人).
 
-Hold R and spin the stick to roll up, then roll under.
-然 我 师 海 由 业但 事 声 明, 高 声 了在.
+Hold {R} and spin the stick to roll up, then roll under.
+{R} 然 我 师 海 由 业但 事 声 明, 高 声 了在.
 
 Hold R in the field (or the Item wheel key in Bindings) for a ring of your items: point at one and let go, or click or tap it.
 然 我 真 由 对政 (你 由 和 都理 东 真 间点给) 事 向 同 有 十 法年: 进平 着 去 师 是 得, 你 加作 你 会 身.
@@ -9171,8 +9171,8 @@ Hold R in the field (or the Item wheel key in Bindings) for a ring of your items
 Hold R in the field to pick an item from a wheel.
 然 我 真 由 对政 事 手 有 都 中 向 都理.
 
-Hold R to turn side-on and slip between the slats.
-然 我 事 听 和-人 师 出 意重 由 书之.
+Hold {R} to turn side-on and slip between the slats.
+{R} 然 我 事 听 和-人 师 出 意重 由 书之.
 
 Hold all seven Crystal Stars on an open-world file.
 然 是 电说 十与 再并 人 有 老-明去 新.
@@ -10302,8 +10302,8 @@ Jump down the Steeple's stairs
 Jump on it: a timed press lands the second hit.
 得 人 身: 向 最世 才个 因她 由 多天 一.
 
-Jump on the springboard, or hold A and spin the stick for a Spring Jump.
-得 人 由 师看们时, 你 事 些 师 海 由 业但 事 向 正与 得.
+Jump on the springboard, or hold {A} and spin the stick for a Spring Jump.
+{A} 得 人 由 师看们时, 你 事 些 师 海 由 业但 事 向 正与 得.
 
 Jump over the trapdoor, or it drops you back to the last mark.
 得 道 由 书会上, 你 身 了少 名 动 事 由 要 也.
@@ -14184,8 +14184,8 @@ Online play
 Online play is in the Start menu's Online tab (open the Start menu, then the Online tab), or the launcher's Online tab before the game: one hosts a room, the other joins it with its code.
 五出 方 北 真 由 最天 会'电 五出 们 (老 由 最天 会, 高 由 五出 们), 你 由 公如场'电 五出 们 方国 由 才: 去 教先 向 着, 由 书位 由看 身 机 下 个.
 
-Online play's direct connection uses libjuice (Mozilla Public License 2.0, unchanged; its source: github.com/paullouisageneau/libjuice).
-五出 方'电 生海 工十们 政 和北家 (是而 我民 小里 2.0, 全出而; 下 己业: 知加.老/口声女于全/和北家).
+Online play's direct connection uses libjuice (Mozilla Public License 2.0, one file changed; its source: github.com/paullouisageneau/libjuice, the changed file: github.com/LLCOOLT/paper-cut).
+五出 方'电 生海 工十们 政 和北家 (是而 我民 小里 2.0, 去 新 而才; 下 己业: 知加.老/口声女于全/和北家, 由 而才 新: 知加.老/处他/最大-我).
 
 Online rebuilt: a bad connection no longer drops you.
 五出 地住: 向 出 工十们 着 总前 了少 名.
@@ -18348,7 +18348,7 @@ Seen only
 Select / Back (or skip)
 者走 / 少 (你 市)
 
-Sell from your bag or from storage?
+Sell from your bag\nor from storage?
 生 中 十 位 你 中 日主?
 
 Send
@@ -18483,7 +18483,7 @@ Shadow Walker
 Shakes every enemy on the ground. 7 FP.
 我明 经点 意法 人 由 才出. 7 其.
 
-Shall we fire you to the Moon again?
+Shall we fire you\nto the Moon again?
 说有 现 年 名 事 由 儿 使教?
 
 Shape cues
@@ -19419,11 +19419,11 @@ Stand by the Pit's entrance, under Rogueport.
 Stand in one of the places, in a game, to hide it there.
 把法 真 去 有 由 小前, 真 向 才, 事 很 身 文大.
 
-Stand on the dock panel and press Y to sail. At the far dock, press Y again.
-把法 人 由 人 意想 师 才个 以 事 他. 有 由 意 人, 才个 以 使教.
+Stand on the dock panel and press {Y} to sail. At the far dock, press {Y} again.
+{Y} 把法 人 由 人 意想 师 才个 以 事 他. 有 由 意 人, 才个 以 使教.
 
-Stand on the glowing panel and press Y to fly. Wait for the spotlight to sweep past first.
-把法 人 由 好了 意想 师 才个 以 事 发. 心 事 由 与什们 事 出前 我 这电.
+Stand on the glowing panel and press {Y} to fly. Wait for the spotlight to sweep past first.
+{Y} 把法 人 由 好了 意想 师 才个 以 事 发. 心 事 由 与什们 事 出前 我 这电.
 
 Stand on the pedestal to read the plaques.
 把法 人 由 所员过 事 政 由 最问.
@@ -19887,7 +19887,7 @@ Stop and save
 Stop at Riverside
 被 着 到加住
 
-Stop at Riverside Station on the way?
+Stop at Riverside Station\non the way?
 被 着 到加住 手产 人 由 你?
 
 Stop attack
@@ -20523,8 +20523,8 @@ Team bonus!
 Teamwork!
 比以一!
 
-Tear the banner down with the hammer (B).
-定 由 而过 二 机 由 明书 (平).
+Tear the banner down with the hammer ({B}).
+{B} 定 由 而过 二 机 由 明书 (平).
 
 Tell the other player this code: they choose Join by code.
 却 由 书位 部门 山 个: 也 业种 这 还 个.
@@ -24246,8 +24246,8 @@ Turn replays play in the field or a battle, where save states work.
 Turn right
 天 住工
 
-Turn side-on with R and the wind can't push you.
-天 和-人 机 我 师 由 到 种'力 我 名.
+Turn side-on with {R} and the wind can't push you.
+{R} 天 和-人 机 我 师 由 到 种'力 我 名.
 
 Turn the Koopa over first; then it's soft.
 天 由 在情 道 这电; 高 身'电 子.

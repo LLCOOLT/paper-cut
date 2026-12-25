@@ -1,0 +1,36 @@
+{
+ "desc": "Achievements, Modes: Remix with a Custom Master Quest set (remix2_fights 3; a player's own set may be easy) as Chapter 1 ends: the chapter counts, Quest Master doesn't (the Playbill's Master Quest goals count only the curated set too)",
+ "groups": [
+  "achievements",
+  "master_quest"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "settings": {
+  "achievements": 1,
+  "lab_remix_v2": 1,
+  "remix2_fights": 3
+ },
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "55",
+  "TTYD_ACHIEVEMENT_FILE": "3",
+  "TTYD_EXIT_FRAMES": 600
+ },
+ "input": [
+  "wait 200",
+  "story_played 56",
+  "wait 300",
+  "end"
+ ],
+ "log_must": [
+  "\\[achievement\\] Castle Crasher$"
+ ],
+ "log_must_not": [
+  "\\[achievement\\] Quest Master$"
+ ],
+ "timeout": 150,
+ "new": true
+}

@@ -1,0 +1,53 @@
+{
+ "desc": "BP the challenge added and Mario traded away (as at Chet Rippo's) isn't made again by turning it off and on: 3 BP to 16, 12 spent, off 0, on again only what was left",
+ "groups": [
+  "luigichal",
+  "challenges"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_LUIGICHAL_COSTS": "1",
+  "TTYD_EXIT_FRAMES": 12000,
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1"
+ },
+ "settings": {
+  "background_input": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1
+ },
+ "input": [
+  "wait 60",
+  "press_until_control b 1500",
+  "maxbp 3",
+  "setting challenge_luigi 1",
+  "wait 90",
+  "maxbp 4",
+  "setting challenge_luigi 0",
+  "wait 90",
+  "setting challenge_luigi 1",
+  "wait 90",
+  "end"
+ ],
+ "timeout": 600,
+ "log_must": [
+  "^\\[luigichal\\] file on: BP 3 -> 16 ",
+  "^\\[luigichal\\] file off: BP 4 -> 0 ",
+  "^\\[luigichal\\] file on: BP 0 -> 7 ",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "\\[flows\\] FAIL",
+  "font: no glyph for"
+ ]
+}

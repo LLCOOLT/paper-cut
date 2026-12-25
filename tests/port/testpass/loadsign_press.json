@@ -1,0 +1,36 @@
+{
+ "desc": "A press ends a long hold (a 12 s test hold): the sign goes with it",
+ "groups": [
+  "release",
+  "loadsign"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": 405,
+  "TTYD_PARTY": "1",
+  "TTYD_EXIT_FRAMES": 200000,
+  "TTYD_FADE_HOLD_TEST": 12000
+ },
+ "input": [
+  "wait 300  # timed",
+  "press a",
+  "wait 30",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "^\\[loadsign\\] shown after 2[0-3]\\d\\d ms: Preparing graphics ",
+  "\\[pipelines\\] the fade in held \\d+ ms for the custom draws' pipelines its room asked for \\(\\d+ asked, \\d+ left: the player pressed\\)",
+  "^\\[loadsign\\] gone, up \\d+ ms$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* stall",
+  "\\*\\*\\* crash"
+ ],
+ "timeout": 240
+}

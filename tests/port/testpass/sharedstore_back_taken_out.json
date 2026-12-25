@@ -1,0 +1,59 @@
+{
+ "desc": "Shared storage on two devices: an item taken out on the other device is gone from the box here too when the file comes back, never there twice; what another file put in here meanwhile stays",
+ "groups": [
+  "saves",
+  "save_safety"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "settings": {
+  "background_input": 1,
+  "autosave": 0,
+  "shared_storage": 1
+ },
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_LABS": "shared_storage",
+  "TTYD_LOAD_SAVE": "{out}/user/start.gci",
+  "TTYD_LOAD_SAVE_SLOT": "0"
+ },
+ "user_gen": [
+  {
+   "script": "tools/port/save_card.py",
+   "args": [
+    "02_frankly,id=aa01,char=mario,stored=148,box=888:3"
+   ],
+   "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+  },
+  {
+   "script": "tools/port/save_card.py",
+   "args": [
+    "02_frankly,id=aa01,char=mario,stored=148,box=888:3"
+   ],
+   "dest": "start.gci"
+  },
+  {
+   "script": "tools/port/save_card.py",
+   "args": [
+    "--shared-box=777:5:148/149/151:aa01:4:148/149"
+   ],
+   "dest": "shared_storage_us.txt"
+  }
+ ],
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control a 3000",
+  "wait 120",
+  "end"
+ ],
+ "log_must": [
+  "\\[sharedstorage\\] changed while not attached: 0 in, 1 out; 2 shared"
+ ],
+ "log_must_not": [
+  "joined:"
+ ],
+ "timeout": 400
+}

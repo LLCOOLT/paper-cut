@@ -1,0 +1,37 @@
+{
+ "desc": "GitHub #136: 0.7.0's default setup (Classic+) had Faster text outside battle on, so every line of the story, the opening's first, printed three times as fast as on the GameCube. Started from setup_new_install_skip's new install (the default setup, which no longer turns it on) with the setting put back as 0.7.0 left it (fast_field_text=1, field_text_071 not done): the first start turns it off once, as it was a 0.7.0 file on Classic+",
+ "groups": [
+  "setups",
+  "olddata"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "user_from": "setup_new_install_skip",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_EXIT_FRAMES": 240,
+  "TTYD_STORY": "405"
+ },
+ "settings": {
+  "fast_field_text": 1,
+  "field_text_071": 0,
+  "background_input": 1,
+  "skip_intro": 1
+ },
+ "log_must": [
+  "^\\[setup\\] 0\\.7\\.0's Classic\\+: Faster text outside battle off, the game's text speed \\(#136\\)$"
+ ],
+ "file_must_not": {
+  "user/settings.txt": [
+   "(?m)^fast_field_text=1$"
+  ]
+ },
+ "file_must": {
+  "user/settings.txt": [
+   "(?m)^field_text_071=1$"
+  ]
+ },
+ "timeout": 120
+}

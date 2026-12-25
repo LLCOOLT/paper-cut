@@ -48,6 +48,8 @@
   "^\\[warp\\] frame \\d+: to gor_01\\b",
   "^\\[coop\\] Player 2 joined",
   "^launcher shot: ",
-  "^\\[input\\] end$"
+  "^\\[input\\] end$",
+  "^\\[coop\\] controller 2 pressed Start: player 2 joins",
+  "^\\[coop\\] controller 3 pressed Start: player 3 joins"
  ]
 }

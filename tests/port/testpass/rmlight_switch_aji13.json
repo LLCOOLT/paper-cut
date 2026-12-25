@@ -1,0 +1,50 @@
+{
+ "desc": "aji_13's second blue switch (on the ledge, before the hidden stairs): it lights the clip the room's own script gives it by its name, not the first switch's",
+ "groups": [
+  "remake_rooms",
+  "remake_light"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_MAP": "aji_13",
+  "TTYD_STORY": "369",
+  "TTYD_EXIT_FRAMES": 4000,
+  "TTYD_WINDOW_SIZE": "1280x720",
+  "TTYD_REMAKE_ROOT": "{remakedir}"
+ },
+ "settings": {
+  "skip_scenes": 1,
+  "skip_any_scene": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1
+ },
+ "input": [
+  "press_until_control b 900",
+  "goto -150 0 160",
+  "wait 60",
+  "shot first",
+  "goto 600 200 120",
+  "wait 120",
+  "shot second",
+  "end"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[remake3d\\] switch lamps aji_13: sw plays the clip its room's script gives it, #h"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\[input\\] FAIL",
+  "start value \\S+ not read"
+ ],
+ "timeout": 600,
+ "expect_shots": [
+  "first",
+  "second"
+ ]
+}

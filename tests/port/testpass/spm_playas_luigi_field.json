@@ -1,0 +1,77 @@
+{
+ "desc": "Play as Luigi from the linked Super Paper Mario's sprites, in the field (Petal Meadows): the ready notice, standing, walking, running, a jump and the hammer, each from SPM's model ((spm) in $TTYD_LUIGI_TRACE)",
+ "groups": [
+  "spm_playas",
+  "play_as",
+  "spm"
+ ],
+ "versions": [
+  "us"
+ ],
+ "env": {
+  "TTYD_MAP": "hei_00",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1,2",
+  "TTYD_EXIT_FRAMES": 4000,
+  "TTYD_LUIGI_TRACE": "1",
+  "TTYD_SPM_SOURCE": "{spmdisc}"
+ },
+ "settings": {
+  "playable_luigi": 1,
+  "spm_playas": 1,
+  "spm_playas_told": 0
+ },
+ "input": [
+  "wait 120",
+  "shot clip_start",
+  "wait 60",
+  "shot notice",
+  "stick -60 0 20",
+  "shot walk",
+  "stick -127 0 8",
+  "shot run",
+  "wait 20",
+  "press a",
+  "wait 6",
+  "shot jump",
+  "wait 40",
+  "press b",
+  "wait 4",
+  "shot hammer_a",
+  "wait 6",
+  "shot hammer_b",
+  "wait 40",
+  "shot clip_end",
+  "wait 10",
+  "end"
+ ],
+ "clip": {
+  "from": "@clip_start",
+  "to": "@clip_end",
+  "step": 2,
+  "width": 480,
+  "feature": "Play as Luigi, Super Paper Mario sprites: field",
+  "shows": "the ready notice, stand, walk, run, jump, the hammer"
+ },
+ "expect_shots": [
+  "notice",
+  "walk",
+  "run",
+  "jump",
+  "hammer_a"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[spm-playas\\] Luigi drawn from Super Paper Mario's a/p_luigi: \\d+ animations of Mario's made",
+  "^\\[spm-playas\\] notice: Luigi moves as in Super Paper Mario$",
+  "^\\[play-as\\] field: Mario M_W_1 1 M_W_1 \\(spm\\)$",
+  "^\\[play-as\\] field: Mario M_H_1 1 M_H_1 \\(spm\\)$"
+ ],
+ "log_must_not": [
+  "^\\[spm-playas\\] .*stays as before",
+  "OSPanic",
+  "^\\[play-as\\] \\S+ has no \\S+ \\(for Mario's"
+ ],
+ "timeout": 300,
+ "new": true
+}

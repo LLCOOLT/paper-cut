@@ -1,0 +1,46 @@
+{
+ "desc": "Chapter 6, the first night (story 296), a file already stranded in Rogueport: the station attendant's ride goes to the night's cars, where the story waits",
+ "groups": [
+  "rows071",
+  "storystuck"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_MAP": "gor_04",
+  "TTYD_STORY": "296"
+ },
+ "settings": {
+  "background_input": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "wait 60",
+  "give 0x35",
+  "goto -300 80 100",
+  "wait 20",
+  "walk_to npc sjis:897788F5 600",
+  "press a",
+  "press_until_map a rsh_02_c 3600",
+  "press_until_control a 3000",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "^\\[input\\] where: map 'rsh_02_c'.*story 296\\b",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "Assertion",
+  "\\[flows\\] FAIL",
+  "\\[input\\] FAIL",
+  "\\[mapchange\\] no map"
+ ],
+ "timeout": 600
+}

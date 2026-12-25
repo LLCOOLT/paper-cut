@@ -19,6 +19,7 @@
   "TTYD_PARTY": "1",
   "TTYD_OPEN_SEED": "DAILY-20261108",
   "TTYD_OPEN_GOAL": "3",
+  "TTYD_OPEN_POOLS": "7",
   "TTYD_ACHIEVEMENT_FILE": "1",
   "TTYD_EXIT_FRAMES": 30000,
   "TTYD_AUTO_BATTLE": "1",
@@ -73,7 +74,7 @@
   "before_save"
  ],
  "log_must": [
-  "\\[open\\] file stamped: seed 'DAILY-20261108', pools \\d+, goal 3,",
+  "\\[open\\] file stamped: seed 'DAILY-20261108', pools 7, goal 3,",
   "open world: seed DAILY-20261108: \\d+ places",
   "\\[input\\] battle with ",
   "\\[achievement\\] Shuffled$",
@@ -90,7 +91,7 @@
   "\\[daily\\] \\d+ done"
  ],
  "file_must": {
-  "user/daily_20261108.txt": [
+  "user/daily_20261108_logic3.txt": [
    "frames [1-9]\\d*"
   ]
  },

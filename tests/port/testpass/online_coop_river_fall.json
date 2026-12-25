@@ -1,0 +1,157 @@
+{
+ "desc": "Two games together in Petal Meadows: the host's Mario falls into the river eight times, walking and jumping, then walks away west. The guest's own Mario, kept where the host's is, falls with him and is on his feet again each time after it, its camera with the host's Mario (0.7.0: the fall's motion never ended in the guest's game, and its camera stood still for good)",
+ "groups": [
+  "online"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_GOD": 1,
+  "TTYD_MAP": "hei_01,w_bero",
+  "TTYD_STORY": "70",
+  "TTYD_PARTY": "1,2",
+  "TTYD_EXIT_FRAMES": 12000
+ },
+ "online": {
+  "players": [
+   {
+    "role": "host",
+    "env": {
+     "TTYD_SYNC_PICK": 1
+    },
+    "input": [
+     "wait_peer coop 4000",
+     "wait_peer room1 4000",
+     "wait 200",
+     "walk_to -120 90 900",
+     "stick 127 0 90",
+     "wait 30",
+     "where",
+     "press_until_control b 900",
+     "wait 250",
+     "where",
+     "walk_to -120 90 900",
+     "stick 127 0 6",
+     "stick 127 0 12 a",
+     "stick 127 0 60",
+     "wait 30",
+     "where",
+     "press_until_control b 900",
+     "wait 250",
+     "where",
+     "walk_to -120 90 900",
+     "stick 127 0 90",
+     "wait 30",
+     "where",
+     "press_until_control b 900",
+     "wait 250",
+     "where",
+     "walk_to -120 90 900",
+     "stick 127 0 10",
+     "stick 127 0 12 a",
+     "stick 127 0 60",
+     "wait 30",
+     "where",
+     "press_until_control b 900",
+     "wait 250",
+     "where",
+     "walk_to -120 90 900",
+     "stick 127 0 90",
+     "wait 30",
+     "where",
+     "press_until_control b 900",
+     "wait 250",
+     "where",
+     "walk_to -120 90 900",
+     "stick 127 0 14",
+     "stick 127 0 12 a",
+     "stick 127 0 60",
+     "wait 30",
+     "where",
+     "press_until_control b 900",
+     "wait 250",
+     "where",
+     "walk_to -120 90 900",
+     "stick 127 0 90",
+     "wait 30",
+     "where",
+     "press_until_control b 900",
+     "wait 250",
+     "where",
+     "walk_to -120 90 900",
+     "stick 127 0 18",
+     "stick 127 0 12 a",
+     "stick 127 0 60",
+     "wait 30",
+     "where",
+     "press_until_control b 900",
+     "wait 250",
+     "where",
+     "shot 11_after",
+     "walk_to -400 0 900",
+     "wait 200",
+     "shot 12_away",
+     "wait 900",
+     "where"
+    ],
+    "log_must": [
+     "where: map 'hei_01', Mario at .* motion 31"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait_peer here 4000",
+     "wait_peer room1 4000",
+     "wait 200",
+     "wait 300",
+     "where",
+     "wait 300",
+     "where",
+     "wait 300",
+     "where",
+     "wait 300",
+     "where",
+     "wait 300",
+     "where",
+     "wait 300",
+     "where",
+     "wait 300",
+     "where",
+     "wait 300",
+     "where",
+     "wait 300",
+     "where",
+     "wait 300",
+     "where",
+     "wait 300",
+     "where",
+     "wait 300",
+     "where",
+     "wait 300",
+     "where",
+     "wait 700",
+     "where",
+     "shot 12_away"
+    ],
+    "log_must": [
+     "the host's stands: over"
+    ],
+    "log_must_not": []
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false
+  }
+ },
+ "log_must": [],
+ "log_must_not": [
+  "OSPanic"
+ ],
+ "timeout": 600
+}

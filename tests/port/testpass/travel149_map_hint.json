@@ -1,0 +1,75 @@
+{
+ "desc": "The Journal's map with a story step owed on the way (GitHub #149): story 118 (the Punies' thanks given, Peach's mail in Boggly Woods not read yet), Mario in Rogueport's plaza; the sewers' room picked shows 'Story scene on the way' in its hint, then {A} on the room and on its way: the trip stops in win_01 for the mail first. Stills: the area, the ways, the stop",
+ "groups": [
+  "travel",
+  "travel_story",
+  "travel_map",
+  "gh149"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "settings": {
+  "fast_travel": 1
+ },
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "118",
+  "TTYD_AREA_RECORD": "{repo}/tests/port/testpass/travel/record_ch2.txt",
+  "TTYD_TRAVEL_AREA": "tik"
+ },
+ "input": [
+  "wait 240",
+  "wait 300  # dwell: the room's notices settle before the first Start",
+  "dev wait 10",
+  "dev mash key start menu 300",
+  "dev wait 30",
+  "dev key right 4",
+  "dev wait 40",
+  "dev key right 4",
+  "dev wait 40",
+  "dev key right 4",
+  "dev wait 40",
+  "dev key right 4",
+  "dev wait 40",
+  "dev key a 4",
+  "dev wait 40",
+  "dev key a 4",
+  "dev wait 40",
+  "dev wait 80",
+  "shot t01_area",
+  "dev key a 4",
+  "dev wait 40",
+  "dev wait 50",
+  "shot t02_ways",
+  "dev key a 4",
+  "dev wait 40",
+  "dev wait 20",
+  "dev key a 4",
+  "dev wait 40",
+  "wait 300",
+  "shot t03_stop",
+  "wait 1200",
+  "where",
+  "end"
+ ],
+ "expect_shots": [
+  "t01_area",
+  "t02_ways",
+  "t03_stop"
+ ],
+ "log_must": [
+  "^\\[warpmap\\] area tik \\(",
+  "^\\[warpmap\\] ride shown: Story scene on the way\\. ",
+  "^\\[travel\\] story stop: win_01 e_bero first \\(.*story 118\\)",
+  "^\\[travel\\] trip: win_01 e_bero"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "^\\[travel\\] (refused|dropped)"
+ ],
+ "timeout": 600
+}

@@ -1,0 +1,15 @@
+# from the story chain's 77e_ultra_hammer (tools/port/rando_legs.py)
+#at -405 125 -130
+walk_to 0 -110 900
+walk_to 300 -110 900
+walk_to 300 40 600
+walk_to -370 30 900
+walk_to -420 30 300
+walk_to -395 -40 300
+walk_to -395 -58 60
+stick 0 127 8 a
+stick 0 127 4
+wait 20
+walk_to -395 -100 60
+hold down 30
+press_until_map a tik_04 900

@@ -1,0 +1,64 @@
+{
+ "desc": "0.7.1 sweep (the playtest's cursor class): the battle's target hand with Remake menus points down at the enemy chosen (before: 11 pixels right of it, the remake finger fitted to the game hand's outline, not its fingertip). Petal Meadows battle 0, Jump's target. Shot: the hand over the Goomba",
+ "groups": [
+  "rmhud",
+  "remake_2d"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_MAP": "hei_01",
+  "TTYD_STORY": "70",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_GOD": "1"
+ },
+ "settings": {
+  "background_input": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1,
+  "remake_levels_060": 1,
+  "remake_look": 0,
+  "remake_menus": 2,
+  "remake_rooms": 0,
+  "remake_m_windows": 1,
+  "remake_m_icons": 1,
+  "remake_m_hud": 1,
+  "remake_m_battle": 1,
+  "skip_any_scene": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 1500",
+  "wait 60",
+  "battle 0",
+  "until battle menu 2400",
+  "wait 30",
+  "press a",
+  "wait 40",
+  "shot target",
+  "press b",
+  "wait 30",
+  "end"
+ ],
+ "expect_shots": [
+  "target"
+ ],
+ "log_must": [
+  "^\\[remake icons\\] set registered: .*icons-t11[/\\\\]hud$",
+  "^\\[remake ui\\] set registered: .*ui-t62$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "OSPanic",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 600
+}

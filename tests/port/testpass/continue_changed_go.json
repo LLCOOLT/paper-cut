@@ -1,0 +1,49 @@
+{
+ "desc": "Continue after the card's file was changed elsewhere, 3: the launcher asks, and Continue all the same goes back to where it was left",
+ "groups": [
+  "saves",
+  "save_safety",
+  "resume",
+  "launcher"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "user_from": "continue_changed_make",
+ "library": [
+  "us"
+ ],
+ "disc": false,
+ "user_gen": [
+  {
+   "script": "tools/port/save_card.py",
+   "args": [
+    "06_petalburg,id=aa01,pieces=33"
+   ],
+   "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+  }
+ ],
+ "env": {
+  "TTYD_NO_LAUNCHER": null,
+  "TTYD_LAUNCHER_INPUT": "3:pad_start,8:click:continue_go",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 9000
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control a 3000",
+  "wait 60",
+  "where have 125",
+  "end"
+ ],
+ "log_must": [
+  "^\\[resume\\] G8ME01's file 1 on the card is another save",
+  "^\\[launcher\\] the card's file changed since quick resume: Continue",
+  "^\\[warp\\] save resume_G8ME01\\.gci .*as file 1",
+  "where have 125 = 7 "
+ ],
+ "log_must_not": [],
+ "exit": "any",
+ "timeout": 400
+}

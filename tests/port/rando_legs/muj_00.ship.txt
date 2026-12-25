@@ -1,0 +1,15 @@
+# Keelhaul Key: Cortez's ship back to Rogueport (segment 72)
+# (a leg of the real playthrough, port/include/port/rando_walk.h: from anywhere in the room, by hand as the story chain does it)
+walk_to 1300 -440 1200           # the dock
+walk_to 760 -440 900
+walk_to 680 -450 300
+stick 0 127 6
+stick 0 127 20 a                 # a jump north onto the deck
+walk_to npc コルテス 600
+press a                          # sail (yes)
+press_until_map a gor_00 20000
+press_until_control a 6000
+walk_to 110 125 300
+stick 0 -127 25 a                # off the ship south onto the pier
+wait 10
+walk_to 82 210 300

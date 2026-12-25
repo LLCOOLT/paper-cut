@@ -1,0 +1,18 @@
+# the moving platform to the walkway pipe (to tik_15)
+# (a leg of the real playthrough, port/include/port/rando_walk.h: from anywhere in the room, by hand as the story chain does it)
+walk_to 0 0 900                  # the pit, then 03's way: its east ramp
+walk_to 20 0 600
+walk_to 60 0 300                 # the east floor (y 75)
+walk_to 210 -20 600              # east, to the gap in the railing (x 200..220)
+walk_to 210 -90 300              # through it, onto the north walkway
+walk_to 15 -100 600              # west along it, to its end
+wait_hit a_ugo_yuka_1 x >= -45   # the moving platform (x -160..-42, top y 75) come alongside
+walk_to -45 -100 60              # onto it
+wait_hit a_ugo_yuka_1 x <= -158  # ridden west, beside the walkway below the pipe
+walk_to -240 -100 300            # off it, onto the walkway below the pipe to tik_15
+walk_to -250 -100 120            # close to the pipe (dokan_1, -280 -100, top at y 105)
+stick -100 0 10 a                # jump west onto it (30 up, 30 across)
+stick -100 0 4
+wait 15
+walk_to -280 -100 120            # its middle
+hold down 30                     # down the pipe

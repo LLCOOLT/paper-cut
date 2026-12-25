@@ -1,0 +1,106 @@
+{
+ "desc": "The added partners through the story: full-run segment 77e_ultra_hammer (its script uses a field ability 1x) played as storyhands_77e_ultra_hammer does, with the pixl partners joined and worn on their places first (Tiptron, Barry, Thudley, Dashell, Piccolo, Cudge, Dottie; Kersti beside Mario): the story's own abilities and gates through them, no crash or stuck story; written by tools/port/gen_partners_full.py",
+ "groups": [
+  "partnersfull",
+  "partnersfull_story_pixl"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "user_gen": [
+  {
+   "script": "tools/port/full_run_card.py",
+   "args": [
+    "77e_ultra_hammer",
+    "--hands"
+   ],
+   "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+  },
+  {
+   "script": "tools/port/full_run_card.py",
+   "args": [
+    "77e_ultra_hammer",
+    "--hands"
+   ],
+   "dest": "start.gci"
+  }
+ ],
+ "env": {
+  "TTYD_HANDS": 1,
+  "TTYD_P1_PRESS": "a@ac,left+full@acstart..zone",
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_STORY_WATCH": 120,
+  "TTYD_AUTO_BATTLE_TURNS": 120,
+  "TTYD_AUTO_BATTLE_FRAMES": 7200,
+  "TTYD_HANDS_GUARD": 1,
+  "TTYD_HANDS_GUARD_PCT": 70,
+  "TTYD_HANDS_HEAL": 35,
+  "TTYD_AUTO_CHOICE": "lecture_u_hammer_09:1,pc_cj_rows:1",
+  "TTYD_WATCHDOG": 60,
+  "TTYD_LOAD_SAVE": "{out}/user/start.gci",
+  "TTYD_PM64_ROM": "{pm64rom}",
+  "TTYD_PM64_LOG": 1,
+  "TTYD_SPM_SOURCE": "{spmdisc}",
+  "TTYD_SS_SOURCE": "{ssdisc}",
+  "TTYD_LABS": "spm_link,spm_pixl_party"
+ },
+ "settings": {
+  "pm64_partners": 1,
+  "pm64_join": 0,
+  "pm64_met_all": 1,
+  "luigi_partners": 1,
+  "ss_kersti": 1,
+  "background_input": 1
+ },
+ "input_pre": [
+  "wait_seq 2 3000",
+  "practice member 28 join",
+  "practice member 25 join",
+  "practice member 20 join",
+  "practice member 26 join",
+  "practice member 27 join",
+  "practice member 23 join",
+  "practice member 24 join",
+  "practice member 28 rank 2",
+  "practice member 25 rank 2",
+  "practice member 20 rank 2",
+  "practice member 26 rank 2",
+  "practice member 27 rank 2",
+  "practice member 23 rank 2",
+  "practice member 24 rank 2",
+  "practice member 28 wear",
+  "practice member 25 wear",
+  "practice member 20 wear",
+  "practice member 26 wear",
+  "practice member 27 wear",
+  "practice member 23 wear",
+  "practice member 24 wear",
+  "wait 30"
+ ],
+ "input": "tests/port/full_run/77e_ultra_hammer.txt",
+ "log_must": [
+  "^\\[story\\] test hooks: hands",
+  "^\\[input\\] save: slot \\d+, map 'tik_07'.*, story 350\\b",
+  "^\\[input\\] end",
+  "^\\[input\\] practice member 27 wear: joined 1, .*worn 1"
+ ],
+ "log_must_not": [
+  "^\\[hands\\] .*the computer enters it",
+  "OSPanic",
+  "\\bassert",
+  "SIGSEGV",
+  "\\*\\*\\* crash",
+  "\\[flows\\] FAIL"
+ ],
+ "allow_failures": [
+  "input",
+  "stuck"
+ ],
+ "timeout": 2400,
+ "repeat_ok": [
+  "^\\[spm\\] Pixl \\S+: (field|battle) \\S+ plays ",
+  "^\\[spm\\] Pixl \\S+: rate: "
+ ]
+}

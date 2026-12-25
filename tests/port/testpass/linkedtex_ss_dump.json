@@ -1,0 +1,43 @@
+{
+ "desc": "Linked game packs, Sticker Star (the tester's own game linked; skipped without it): Kersti beside Mario in Rogueport (Lab ss_kersti): $TTYD_LINKEDTEX_DUMP writes each of its textures under the name its community packs give it (the start of a pack; linkedtex_ss_pack makes a test pack from these)",
+ "groups": [
+  "linked_tex"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_SS_SOURCE": "{ssgame}",
+  "TTYD_LABS": "ss_link,ss_kersti",
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "11",
+  "TTYD_PARTY": "1",
+  "TTYD_EXIT_FRAMES": 1200,
+  "TTYD_LINKEDTEX_DUMP": "{out}/dump"
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1
+ },
+ "input": [
+  "wait 240",
+  "press_until_control b 1500",
+  "wait 400",
+  "shot field",
+  "wait 60",
+  "end"
+ ],
+ "expect_shots": [
+  "field"
+ ],
+ "log_must": [
+  "^\\[linkedtex\\] dumped ss/tex1_\\d+x\\d+_[0-9A-F]{16}_\\d+_mip0\\.png$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "(?i)out of memory"
+ ],
+ "timeout": 240
+}

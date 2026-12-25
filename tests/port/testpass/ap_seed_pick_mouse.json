@@ -1,0 +1,79 @@
+{
+ "desc": "Archipelago's seed file chosen in the game (port/settings/features/ap_seed_file.cpp), by the mouse alone: a right click opens the Start menu, clicks on the Settings tab and on Choose a seed... answer the picker ($TTYD_AP_SEED_PICK) with a real seed file; then a click on Seed's options shows every option the file sets (Full Run Bar and Permanent Peekaboo on), its seed, player, slot and places",
+ "groups": [
+  "archipelago",
+  "input_parity",
+  "review"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "user_gen": [
+  {
+   "script": "tests/port/ap_test_seed.py",
+   "args": [
+    "--opt=full_run_bar=1",
+    "--opt=permanent_peekaboo=1"
+   ],
+   "dest": "Downloads/my-room.apttyd"
+  }
+ ],
+ "env": {
+  "TTYD_MAP": "gon_02,e_bero",
+  "TTYD_STORY": "45",
+  "TTYD_PARTY": "1",
+  "TTYD_NO_MODS": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_LABS": "archipelago",
+  "TTYD_EXIT_FRAMES": 40000,
+  "TTYD_AP_SEED_PICK": "{out}/user/Downloads/my-room.apttyd",
+  "TTYD_PAUSE_ROW": "Adventure/Randomizer/Choose a seed"
+ },
+ "input": [
+  "wait 120",
+  "press_until_control a 3000",
+  "wait 120",
+  "dev click 0.5 0.5 right",
+  "wait 60",
+  "dev click tab:settings",
+  "wait 40",
+  "dev click tab:settings",
+  "wait 60",
+  "wait 40",
+  "dev click row:Choose_a_seed",
+  "wait 30",
+  "dev click row:Choose_a_seed",
+  "wait 180",
+  "shot loaded",
+  "dev click row:Seed's_options",
+  "wait 30",
+  "dev click row:Seed's_options",
+  "wait 60",
+  "shot options",
+  "wait 30",
+  "end"
+ ],
+ "log_must": [
+  "\\[pause\\] row 'Adventure/Randomizer/Choose a seed': the cursor on it",
+  "\\[apseed\\] picker \\(TTYD_AP_SEED_PICK\\): \\S+my-room\\.apttyd",
+  "\\[apseed\\] loaded: seed test, Mario \\(slot 1\\), 2 places, \\d+ options, for the next start: archipelago/seeds/test_P1_Mario\\.apttyd",
+  "\\[input\\] end"
+ ],
+ "log_must_not": [
+  "\\[flows\\] FAIL",
+  "\\[input\\] FAIL",
+  "\\[apseed\\] refused"
+ ],
+ "file_must": {
+  "user/archipelago.json": [
+   "archipelago/seeds/test_P1_Mario\\.apttyd"
+  ]
+ },
+ "expect_shots": [
+  "loaded",
+  "options"
+ ],
+ "timeout": 600
+}

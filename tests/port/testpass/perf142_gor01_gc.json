@@ -1,0 +1,43 @@
+{
+ "desc": "GitHub #142 follow-up (graphics card load): Rogueport Square (gor_01) with Remake rooms off (remake models in the GameCube room), at the usual 60 frames a second (the graphics card's load is read beside it: nvidia-smi); Mario standing",
+ "groups": [
+  "perf142"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_FAST": null,
+  "TTYD_FPS_LOG": 1,
+  "TTYD_WATCHDOG": 120,
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_WINDOW_SIZE": "1600x900",
+  "TTYD_REMAKE_PERF": 1,
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_MODELS": "1",
+  "TTYD_REMAKE_MAPS": "0"
+ },
+ "settings": {
+  "skip_any_scene": 1,
+  "background_input": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 0
+ },
+ "input": [
+  "press_until_control b 900",
+  "wait 2400",
+  "end"
+ ],
+ "log_must": [
+  "^\\[fps\\] present \\d+: ",
+  "^\\[input\\] (frame \\d+: )?end\\b"
+ ],
+ "log_must_not": [
+  "OSPanic"
+ ],
+ "timeout": 400,
+ "new": true
+}

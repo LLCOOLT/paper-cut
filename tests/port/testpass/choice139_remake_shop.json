@@ -1,0 +1,60 @@
+{
+ "groups": [
+  "choice139"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "library": [
+  "us"
+ ],
+ "desc": "#139 (SIGSEGV in evt_msg_select, 0.7.0) with Text from the remake on (the tester's own remake linked): the reporter's own case, Rogueport's item shop (gor_01, its shopkeeper's talk). The question before the choice keeps the disc's <o> (its window stays open under the choice, logged), the choice opens with its rows, A takes the first (buy), the shop's list opens, B backs out to Mario free. Stills: the choice with its question, after. No crash, no choice read from a closed window",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 8000,
+  "TTYD_STORY_KICK": "talk:shopper_talk_evt",
+  "TTYD_STORY_KICK_AFTER": "60",
+  "TTYD_REMAKE_ROOT": "{remakedir}"
+ },
+ "settings": {
+  "background_input": 1,
+  "remake_text_lang": 1
+ },
+ "timeout": 600,
+ "input": [
+  "wait 300",
+  "press_until_choice a 1500",
+  "dev wait 30",
+  "shot choice",
+  "press a",
+  "wait 120",
+  "shot after",
+  "press_until_control b 1500",
+  "wait 30",
+  "where",
+  "end"
+ ],
+ "expect_shots": [
+  "choice",
+  "after"
+ ],
+ "log_must": [
+  "^\\[remake text\\] on: ",
+  "^\\[remake text\\] \\w+: the disc's window kept: start '[^']*', end '[^']*<o>'",
+  "^\\[choice\\] frame x ",
+  "^\\[input\\] where: map 'gor_01'",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\[flows\\] FAIL",
+  "SIGSEGV",
+  "\\*\\*\\* crash",
+  "\\bassert",
+  "its window closed before a pick"
+ ],
+ "user_from": "remake2d_prepare"
+}

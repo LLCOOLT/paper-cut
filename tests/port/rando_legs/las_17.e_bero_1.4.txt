@@ -1,0 +1,15 @@
+# from the story chain's 87_riddle_tower (tools/port/rando_legs.py)
+#at -22 0 104
+walk_to npc 3 600
+press_until_control a 6000
+walk_to -225 0 600
+press a
+wait 30
+press_until_control a 1500
+walk_to 0 25 600
+stick 0 100 4
+wait 10
+press a
+wait 30
+press_until_control a 1500
+walk_to e_bero_1 3000

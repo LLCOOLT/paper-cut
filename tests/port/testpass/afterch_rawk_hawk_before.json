@@ -1,0 +1,45 @@
+{
+ "desc": "Rawk Hawk in the locker room ('After chapter 3', pg_rawk_hawk): story 171, Grubba beaten but the Glitz Pit's end-of-chapter scenes still to come (tou_08.c's own talk changes at 172, tou_02 plays Mario's leaving): not there yet",
+ "groups": [
+  "after_chapter",
+  "t_postgame"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "pg_rawk_hawk": 1
+ },
+ "env": {
+  "TTYD_MAP": "tou_08",
+  "TTYD_STORY": 171,
+  "TTYD_PARTY": "1,2,3,4,5,6,7",
+  "TTYD_EXIT_FRAMES": 3000
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "until still 900",
+  "shot room",
+  "where npcs",
+  "wait 60",
+  "end"
+ ],
+ "expect_shots": [
+  "room"
+ ],
+ "log_must": [
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "^\\[postgame\\] pg_rawk_hawk set in tou_08"
+ ],
+ "timeout": 240
+}

@@ -1,0 +1,46 @@
+{
+ "desc": "The X-Naut Fortress's own Heart Block asks what the linked remake's does while the remake's blocks are on",
+ "groups": [
+  "world",
+  "maps_remake",
+  "blocks",
+  "linked"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_RULE_TRACE": "1",
+  "TTYD_EXIT_FRAMES": 26000,
+  "TTYD_MAP": "aji_13",
+  "TTYD_STORY": "370",
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_MUSIC_DIR": "{remakedir}"
+ },
+ "settings": {
+  "remake_blocks": 2
+ },
+ "input": [
+  "wait 120",
+  "press_until_control b 1500",
+  "wait 30",
+  "wait 12000  # (a fresh user folder: the room fits are made from the files first)",
+  "wait 90",
+  "where",
+  "shot blocks",
+  "end"
+ ],
+ "timeout": 400,
+ "log_must": [
+  "^\\[remake\\] aji_13: the Heart Block asks \\d+ coins$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ]
+}

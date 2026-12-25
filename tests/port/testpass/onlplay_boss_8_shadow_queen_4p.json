@@ -1,0 +1,238 @@
+{
+ "desc": "Four players in chapter 8's boss fight (91_shadow_queen), fought for real: in the fight the third player's connection is down for 10 s and the fourth's game is killed and opened again (Rejoin); the fight is won, the story goes on, and at the end all four games hold the host's world",
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 120000,
+  "TTYD_SYNC_BATTLE_LOG": 1,
+  "TTYD_LABS": "none",
+  "TTYD_SYNC_DIRECT": "off",
+  "TTYD_LOAD_SAVE": "{out}/user/start.gci",
+  "TTYD_STORY_WATCH": "120",
+  "TTYD_PAD_UNPLUG": "2@0,3@0,4@0",
+  "TTYD_ONLINE_FOLLOW": 1,
+  "TTYD_HANDS": "1",
+  "TTYD_P1_PRESS": "a@ac,left+full@acstart..zone",
+  "TTYD_AUTO_BATTLE_TURNS": "120",
+  "TTYD_AUTO_BATTLE_FRAMES": "7200",
+  "TTYD_HANDS_GUARD": "1",
+  "TTYD_HANDS_GUARD_PCT": "100",
+  "TTYD_HANDS_HEAL": "50",
+  "TTYD_AUTO_CHOICE": "pc_cj_rows:1",
+  "TTYD_AUTO_BATTLE_ITEMS": 1
+ },
+ "timeout": 2700,
+ "online": {
+  "players": [
+   {
+    "role": "host",
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_SET_playable_luigi": 0
+    },
+    "input": [
+     "wait_seq 2 3000",
+     "press_until_control a 3000",
+     "wait_peer coop3 12000",
+     "wait 120",
+     "press_until_control a 3000",
+     "where",
+     "walk_to e_bero 3000",
+     "press_until_control a 3000",
+     "where",
+     "walk_to e_bero 6000",
+     "where",
+     "press_until_map a gor_11 80000",
+     "where",
+     "save",
+     "wait_peer here3 60000",
+     "wait 300",
+     "wait_seq 2 30000",
+     "wait 300",
+     "online last_pause",
+     "online hold_pause on",
+     "wait 400",
+     "wait_peer world",
+     "wait 240",
+     "wait_peer here3 60000",
+     "wait 1200",
+     "online hold_pause off",
+     "wait 120",
+     "wait_peer here3 60000",
+     "wait_peer !last_seen 60000",
+     "wait 600",
+     "end"
+    ],
+    "log_must": [
+     "^\\[input\\] save: slot \\d+, map 'gor_11'.*, story 402\\b",
+     "^\\[story\\] test hooks: hands",
+     "player \\d is back"
+    ],
+    "allow_failures": [
+     "input",
+     "stuck"
+    ],
+    "log_must_not": [
+     "\\*\\*\\* crash",
+     "OSPanic"
+    ]
+   },
+   {
+    "role": "guest",
+    "env": {
+     "TTYD_SYNC_END_PICK": "own",
+     "TTYD_SET_playable_luigi": 0
+    },
+    "input": [
+     "wait_seq 2 4000",
+     "wait_peer here 12000",
+     "wait_peer map=gor_11 80000",
+     "wait_peer paused_last 60000",
+     "wait 120",
+     "wait_peer world",
+     "wait_peer !paused 60000",
+     "wait_peer host 60000",
+     "wait_peer !paused 60000",
+     "wait 300",
+     "end"
+    ],
+    "allow_failures": [
+     "input",
+     "stuck"
+    ],
+    "log_must": [
+     "^\\[story\\] test hooks: hands"
+    ],
+    "log_must_not": [
+     "\\*\\*\\* crash",
+     "OSPanic"
+    ]
+   },
+   {
+    "role": "guest2",
+    "env": {
+     "TTYD_SYNC_END_PICK": "own",
+     "TTYD_SET_playable_luigi": 0,
+     "TTYD_NET_FAULTS": "offline_battle:4000000000-10000"
+    },
+    "input": [
+     "wait_seq 2 4000",
+     "wait_peer here 12000",
+     "wait_peer map=las_29 90000",
+     "wait_peer battle 90000",
+     "wait_seq 4 9000",
+     "wait 900",
+     "wait_peer drop",
+     "wait_peer map=gor_11 80000",
+     "wait_peer paused_last 60000",
+     "wait 120",
+     "wait_peer world",
+     "wait_peer !paused 60000",
+     "wait_peer host 60000",
+     "wait_peer !paused 60000",
+     "wait 300",
+     "end"
+    ],
+    "allow_failures": [
+     "input",
+     "stuck"
+    ],
+    "log_must": [
+     "^\\[story\\] test hooks: hands",
+     "\\[netfaults\\] offline at frame",
+     "\\[netfaults\\] online again"
+    ],
+    "log_must_not": [
+     "\\*\\*\\* crash",
+     "OSPanic"
+    ]
+   },
+   {
+    "role": "guest3",
+    "env": {
+     "TTYD_SYNC_END_PICK": "own",
+     "TTYD_SET_playable_luigi": 0
+    },
+    "input": [
+     "wait_seq 2 4000",
+     "wait_peer here 12000",
+     "wait_peer map=las_29 90000",
+     "wait_peer battle 90000",
+     "wait_seq 4 9000",
+     "wait 1500",
+     "wait_peer kill",
+     "wait_peer map=gor_11 80000",
+     "wait_peer paused_last 60000",
+     "wait 120",
+     "wait_peer world",
+     "wait_peer !paused 60000",
+     "wait_peer host 60000",
+     "wait_peer !paused 60000",
+     "wait 300",
+     "end"
+    ],
+    "allow_failures": [
+     "input",
+     "stuck"
+    ],
+    "log_must": [
+     "^\\[story\\] test hooks: hands",
+     "test: the system ends the app",
+     "\\[testpass\\] guest3: the program ended",
+     "resume: back in the room"
+    ],
+    "log_must_not": [
+     "\\*\\*\\* crash",
+     "OSPanic"
+    ],
+    "relaunch": {
+     "env": {
+      "TTYD_SYNC_JOIN_ROOM": null,
+      "TTYD_SYNC_RESUME": 1,
+      "TTYD_LOAD_SAVE": null
+     },
+     "input": [
+      "wait_peer here 60000",
+      "wait_peer map=gor_11 80000",
+      "wait_peer paused_last 60000",
+      "wait 120",
+      "wait_peer world",
+      "wait_peer !paused 60000",
+      "wait_peer host 60000",
+      "wait_peer !paused 60000",
+      "wait 300"
+     ]
+    }
+   }
+  ],
+  "link": "local",
+  "check": {
+   "linked": true,
+   "drift": true,
+   "names": true,
+   "progress": false,
+   "same_where": false,
+   "battle_ended": false,
+   "follow": false,
+   "same_world": true
+  },
+  "seed": 83201733,
+  "pace": 240
+ },
+ "user_gen": [
+  {
+   "script": "tools/port/full_run_card.py",
+   "args": [
+    "91_shadow_queen",
+    "--hands"
+   ],
+   "dest": "start.gci"
+  }
+ ],
+ "groups": [
+  "online_play"
+ ]
+}

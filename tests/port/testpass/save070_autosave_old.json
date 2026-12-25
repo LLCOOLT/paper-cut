@@ -1,0 +1,60 @@
+{
+ "desc": "A file the released 0.7.0 autosaved in the next room after a save: its autosave gave the file a new id",
+ "groups": [
+  "saves",
+  "save_safety",
+  "upgrade070"
+ ],
+ "versions": [
+  "us"
+ ],
+ "tree": "ref070",
+ "settings": {
+  "background_input": 1,
+  "autosave": 1,
+  "shared_storage": 1,
+  "settings_per_file": 1,
+  "save_library": 1
+ },
+ "env": {
+  "TTYD_LABS": "shared_storage",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 15000,
+  "TTYD_LOAD_SAVE": "{out}/user/start.gci",
+  "TTYD_LOAD_SAVE_SLOT": "0"
+ },
+ "user_gen": [
+  {
+   "script": "tools/port/save_card.py",
+   "args": [
+    "02_frankly,id=aa01,char=mario,s.difficulty=2,stored=148/149"
+   ],
+   "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+  },
+  {
+   "script": "tools/port/save_card.py",
+   "args": [
+    "02_frankly,id=aa01,char=mario,s.difficulty=2,stored=148/149"
+   ],
+   "dest": "start.gci"
+  }
+ ],
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control a 3000",
+  "wait 120",
+  "save",
+  "wait 200",
+  "walk_to 0 50 900",
+  "walk_to e_bero 1800",
+  "until still 2400",
+  "press_until_control a 1800",
+  "wait 400",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "\\[autosave\\]"
+ ],
+ "timeout": 500
+}

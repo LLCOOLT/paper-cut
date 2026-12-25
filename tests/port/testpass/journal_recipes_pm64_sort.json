@@ -1,0 +1,83 @@
+{
+ "desc": "The Journal's recipe log with Paper Mario 64's dishes in it: sorted by kind, by kind reversed, then by name: the game's recipes always lead, in order. Before, the reversed kind put Paper Mario 64's first and the name sort then ordered only part of the game's.",
+ "groups": [
+  "pm64_recipes"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": 405,
+  "TTYD_PARTY": "1",
+  "TTYD_PM64_ROM": "{pm64rom}",
+  "TTYD_PM64_LOG": 1,
+  "TTYD_EXIT_FRAMES": 3000,
+  "TTYD_GSWF": "64"
+ },
+ "settings": {
+  "background_input": 1,
+  "pm64_recipes": 1,
+  "skip_scenes": 1
+ },
+ "input": [
+  "wait 300",
+  "press start",
+  "wait 60",
+  "press right",
+  "wait 20",
+  "press right",
+  "wait 20",
+  "press right",
+  "wait 20",
+  "press right",
+  "wait 20",
+  "press a",
+  "wait 40",
+  "shot journal_list",
+  "press down",
+  "wait 20",
+  "wait 20",
+  "press down",
+  "wait 20",
+  "press down",
+  "wait 20",
+  "press down",
+  "wait 20",
+  "press a",
+  "wait 60",
+  "press z",
+  "wait 40",
+  "press down",
+  "wait 20",
+  "press a",
+  "wait 20",
+  "press a",
+  "wait 20",
+  "press up",
+  "wait 20",
+  "press a",
+  "wait 30",
+  "shot by_name",
+  "end"
+ ],
+ "log_must": [
+  "^\\[journal\\] recipes sorted by kind: (\\d+) of the game's \\1 first, in order$",
+  "^\\[journal\\] recipes sorted by name: (\\d+) of the game's \\1 first, in order$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OUT OF ORDER",
+  "sorted by \\w+: 0 of",
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 420,
+ "ui_shots": true,
+ "expect_shots": [
+  "by_name"
+ ]
+}

@@ -1,0 +1,14 @@
+# from the story chain's 25_flurrie_request (tools/port/rando_legs.py)
+#at -59 30 -95
+hold down 30
+press_until_control a 3000
+stick 127 0 24 a
+wait 10
+stick 127 0 135
+stick 127 0 24 a
+wait 10
+stick 127 0 110
+stick 127 0 20 a
+wait 10
+stick 127 0 150
+press_until_map a win_04 600

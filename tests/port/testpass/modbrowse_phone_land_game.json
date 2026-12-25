@@ -52,8 +52,7 @@
  ],
  "settings": {
   "window_w": 1170,
-  "window_h": 540,
-  "launcher_style": 1
+  "window_h": 540
  },
  "build": "touch",
  "library": [

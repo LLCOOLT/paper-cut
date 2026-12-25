@@ -1,0 +1,78 @@
+{
+ "desc": "The Paper Tower from the title with no file, the game in Spanish (a player's report, Playtest 2: R did nothing at the first slats but the Item wheel's notice, the title's temporary file having no Paper Curse): floor 1's slats passed side-on with R held, nothing of the Item wheel's opened or said, on to floor 2; the card draws R as the button it is on. By the touch controls on a phone: the R button held, the stick right",
+ "groups": [
+  "modes",
+  "title_modes",
+  "tower2",
+  "item_wheel"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_TITLE_MENU": 1,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_PAUSE_ROW": "Modes/Runs/Climb the Paper Tower",
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_LABS": "all,-pm64_integration",
+  "TTYD_TOUCH_DEVICE": "2532x1170@460,141,0,141,63"
+ },
+ "settings": {
+  "background_input": 1,
+  "paper_tower_seed": 4242,
+  "item_wheel": 1,
+  "menu_language": 4
+ },
+ "input": [
+  "wait_seq 1 2000",
+  "wait 420",
+  "dev touch start 4",
+  "wait 40",
+  "dev touch stick-right 4",
+  "wait 20",
+  "dev touch a 4",
+  "wait 150",
+  "dev touch a 4",
+  "wait 20",
+  "dev touch a 4",
+  "until map ready=las_w20 3000",
+  "until control 1200",
+  "wait 30",
+  "shot 01_card",
+  "dev hold touch r 900",
+  "dev wait 20",
+  "dev touch stick-right 30",
+  "where",
+  "shot 02_side_on",
+  "dev touch stick-right 840",
+  "dev wait 30",
+  "dev touch stick-right 300",
+  "until map ready=gon_w05 3000",
+  "wait 60",
+  "shot 03_floor_2",
+  "end"
+ ],
+ "expect_shots": [
+  "01_card",
+  "02_side_on",
+  "03_floor_2"
+ ],
+ "timeout": 500,
+ "log_must": [
+  "\\[title\\] Modes: The Paper Tower picked: into it from the hold room",
+  "\\[tower\\] floor 1: las_00 \\(las_w20\\)",
+  "^\\[input\\] where: map 'las_w20', .*motion 21[^0-9]",
+  "\\[tower\\] floor 1: \\d+ ms \\(par \\d+, stamp \\d\\)",
+  "\\[tower\\] floor 2: ",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\[itemwheel\\]",
+  "\\[flows\\] FAIL",
+  "STUCK",
+  "\\[tower\\] floor \\d+ again"
+ ],
+ "build": "touch"
+}

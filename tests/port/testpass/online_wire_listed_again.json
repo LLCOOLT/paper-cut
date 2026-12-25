@@ -1,0 +1,68 @@
+{
+ "desc": "A room hosted in the public list, left, and then Play again with a friend: the friend's room is not in the list (its whole code was: anyone could walk in)",
+ "groups": [
+  "online"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_EXIT_FRAMES": 60000,
+  "TTYD_LABS": "all",
+  "TTYD_SET_lab_online_own": "1"
+ },
+ "online": {
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait_peer here 60000",
+     "wait 900"
+    ],
+    "env": {
+     "TTYD_SYNC_HOST_ROOM": null,
+     "TTYD_SYNC_MENU_HOST_AT": "300:listed",
+     "TTYD_SYNC_LEAVE_AT": 900,
+     "TTYD_SYNC_MENU_AGAIN_AT": "1500:2TSTRXYM",
+     "TTYD_SYNC_PICK": -1
+    },
+    "log_must": [
+     "test: the menu's Host a room: ",
+     "test: the menu's Play again: hosting"
+    ],
+    "log_count": []
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait_peer here 60000",
+     "wait 600"
+    ],
+    "env": {
+     "TTYD_SYNC_AT": 2400
+    },
+    "log_must": [
+     "net: session with player 1"
+    ]
+   }
+  ],
+  "link": "relay",
+  "check": {
+   "progress": false,
+   "names": false
+  }
+ },
+ "timeout": 420,
+ "file_must": {
+  "relay.txt": [
+   "listed Tester"
+  ]
+ },
+ "file_must_not": {
+  "relay.txt": [
+   "2TST listed"
+  ]
+ }
+}

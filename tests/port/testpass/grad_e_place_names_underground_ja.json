@@ -1,5 +1,5 @@
 {
- "desc": "Place names (Lab place_names) and the remake's names (remake_place_names, a part of the Remake look switch, set by its own key): both on (a saved choice), in Petal Meadows (hei_00, story 405) up the hill west to its pipe (dokan_2), onto it and down: the sewers (tik_02); the banner there says Rogueport Underground, the remake's name for the Rogueport Sewers. Variant ja: Japanese (JP disc, its own font), 16:9, a controller",
+ "desc": "Place names (Lab place_names) and the remake's names (remake_place_names, Remake rules > Scenes and text, with the player's own remake linked): both on (a saved choice), in Petal Meadows (hei_00, story 405) up the hill west to its pipe (dokan_2), onto it and down: the sewers (tik_02); the banner there says Rogueport Underground, the remake's name for the Rogueport Sewers. Variant ja: Japanese (JP disc, its own font), 16:9, a controller",
  "groups": [
   "grad_e",
   "grad_place_names",
@@ -16,7 +16,8 @@
   "TTYD_EXIT_FRAMES": 5000,
   "TTYD_LABS": "place_names,remake_maps",
   "TTYD_TEXT_FIT": "{out}/fit.txt",
-  "TTYD_TR_MISS": "{out}/tr_miss.txt"
+  "TTYD_TR_MISS": "{out}/tr_miss.txt",
+  "TTYD_REMAKE_ROOT": "{remakedir}"
  },
  "settings": {
   "background_input": 1,
@@ -71,5 +72,6 @@
   "tr_miss.txt": [
    "^\\w+\t\\w+\t(Rogueport Underground)$"
   ]
- }
+ },
+ "user_from": "remake2d_prepare"
 }

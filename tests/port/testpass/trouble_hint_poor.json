@@ -1,0 +1,83 @@
+{
+ "desc": "A hint for a Trouble held with 9 coins: not sold, no coin gone, and the message says why",
+ "groups": [
+  "remake_pages"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_TROUBLE_HINT_TEST": "9",
+  "TTYD_PAUSE_ROW": "Journal/Notes/Journal",
+  "TTYD_LOAD_SAVE": "{out}/user/start.gci",
+  "TTYD_LOAD_SAVE_SLOT": "0"
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "coin_hints": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 1500",
+  "wait 30",
+  "press start",
+  "wait 60",
+  "press_until_tab right settings 600",
+  "wait 20",
+  "press a",
+  "wait 60",
+  "press a",
+  "wait 60",
+  "press up",
+  "wait 20",
+  "shot 01_row",
+  "press a",
+  "wait 20",
+  "press a",
+  "wait 60",
+  "shot 02_bought",
+  "end"
+ ],
+ "expect_shots": [
+  "01_row",
+  "02_bought"
+ ],
+ "log_must": [
+  "^\\[troubles\\] hint #17 step 2: ",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\[input\\] FAIL",
+  "^\\[troubles\\] a hint for"
+ ],
+ "timeout": 600,
+ "user_gen": [
+  {
+   "script": "tools/port/full_run_card.py",
+   "args": [
+    "02_frankly",
+    "--gsw",
+    "0:405,1420:17",
+    "--gswf",
+    "5405,5406,5376"
+   ],
+   "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+  },
+  {
+   "script": "tools/port/full_run_card.py",
+   "args": [
+    "02_frankly",
+    "--gsw",
+    "0:405,1420:17",
+    "--gswf",
+    "5405,5406,5376"
+   ],
+   "dest": "start.gci"
+  }
+ ]
+}

@@ -1,0 +1,4 @@
+# from the story chain's 41_minors (tools/port/rando_legs.py)
+#at -546 0 540
+hold up 4
+press_until_map a tou_02 600

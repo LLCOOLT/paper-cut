@@ -1,0 +1,82 @@
+{
+ "desc": "Audio oracle, map arrivals under the remake's music (remake_snd_env_pc.c): Petal Meadows from room to room by the practice warp, the field music going on across each; an arrival's own key-off (the map's entry, the remake's entry stop) brings no talk silence: no environment moment logged, and the playing file's level never steps by more than 1 dB a quarter second (the game's own stream volume taken out). Also the remake's file volume made late on a fresh user folder: eased in, no step",
+ "groups": [
+  "audio",
+  "audio_oracle",
+  "aoracle_remake",
+  "remake_env"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "env": {
+  "TTYD_AUDIO_WAV": "{out}/audio.wav",
+  "TTYD_AUDIO_RATE": 48000,
+  "TTYD_MUSIC_LOG": 1,
+  "TTYD_MAP": "hei_00",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_REMAKE_MUSIC_DIR": "{remakedir}",
+  "TTYD_REMAKE_ROOMS_DEV": 1
+ },
+ "settings": {
+  "sfx_volume": 0,
+  "ambience_volume": 0,
+  "remake_music": 1,
+  "background_input": 1
+ },
+ "log_must_not": [
+  "STUCK",
+  "OSPanic",
+  "\\[input\\] FAIL",
+  "TWICE: "
+ ],
+ "timeout": 1200,
+ "input": [
+  "wait 200",
+  "until still 900",
+  "wait 7200  # (a fresh user folder: the remake's sound tables are made from its files first, a minute or two)",
+  "practice warp hei_01",
+  "wait_map hei_01 1200",
+  "until still 900",
+  "wait 300",
+  "practice warp hei_02",
+  "wait_map hei_02 1200",
+  "until still 900",
+  "wait 300",
+  "practice warp hei_03",
+  "wait_map hei_03 1200",
+  "until still 900",
+  "wait 300",
+  "practice warp hei_04",
+  "wait_map hei_04 1200",
+  "until still 900",
+  "wait 300",
+  "practice warp hei_05",
+  "wait_map hei_05 1200",
+  "until still 900",
+  "wait 300",
+  "practice warp hei_04",
+  "wait_map hei_04 1200",
+  "until still 900",
+  "wait 300",
+  "practice warp hei_03",
+  "wait_map hei_03 1200",
+  "until still 900",
+  "wait 300",
+  "end"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[music log\\] \\S+ env flags 0x[0-9a-f]+"
+ ],
+ "audio_oracle": {
+  "need_music": true,
+  "steps": true,
+  "env_never": [
+   "talk in"
+  ]
+ }
+}

@@ -1,0 +1,5 @@
+# from the story chain's 42_egg (tools/port/rando_legs.py)
+#at -550 0 490
+walk_to s_bero_7 stop 1200
+hold right 4
+press_until_map a tou_10 600

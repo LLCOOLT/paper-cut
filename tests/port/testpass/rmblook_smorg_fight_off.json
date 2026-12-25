@@ -1,0 +1,72 @@
+{
+ "desc": "The same fight with the GameCube's sprites ($TTYD_REMAKE_SMORG=0), to set beside it",
+ "groups": [
+  "rmblook_swarm"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_STORY": "331",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_WINDOW_SIZE": "1280x720",
+  "TTYD_EXIT_FRAMES": 40000,
+  "TTYD_REMAKE_MODEL_LOG": "1",
+  "TTYD_REMAKE_UNITLOOK_LOG": "1",
+  "TTYD_MAP": "rsh_06_a",
+  "TTYD_REMAKE_SMORG_LOG": "1",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_AUTO_BATTLE_TURNS": 200,
+  "TTYD_GOD_POWER": "4",
+  "TTYD_BATTLE_SHOTS": 300,
+  "TTYD_SFX_LOG": "1",
+  "TTYD_REMAKE_SMORG": "0"
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "widescreen": 1,
+  "remake_look": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1
+ },
+ "input": [
+  "press_until_control b 900",
+  "wait 30",
+  "battle 1",
+  "until battle menu mario 2400",
+  "foe_hp 20",
+  "until battle over 20000",
+  "wait 240",
+  "wait 10",
+  "end"
+ ],
+ "expect_shots": [],
+ "log_must": [
+  "^\\[input\\] end$",
+  "SFX_BOSS_MOA_G_ARM_DOWN1",
+  "SFX_BOSS_MOA_G_ARM_RESTORE2",
+  "SFX_BOSS_MOA_G_EXPLOSION1"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "^\\[remake3d\\] swarm: \\d+ of the remake's figures, \\d+ poses, \\d+ draws"
+ ],
+ "timeout": 1200,
+ "clip": {
+  "from": "@boss_turn01",
+  "to": "@boss_end",
+  "frames": 14400,
+  "step": 4,
+  "feature": "Smorg, the whole fight",
+  "shows": "the tentacles, the mouth, the swarm flying apart"
+ }
+}

@@ -91,7 +91,7 @@ tik_12	mise_ana_1	noequiv	mapping keep-lists it: drawn by neither the remake's r
 tik_12	mise_okou_asi_1	noequiv	mapping keep-lists it: drawn by neither the remake's room nor its placed objects; no remake record or room piece stands in its place
 tik_12	okou_2	noequiv	mapping keep-lists it: drawn by neither the remake's room nor its placed objects; no remake record or room piece stands in its place
 tik_12	senn	rec:#h73f7e3fdb5481915	the magic box (majinaisi table talk) by place: #h73f7e3fdb5481915 2 units off
-tik_12	uranai	bone:CrystalBall	the crystal ball (suisyou_kirakira) by place: the remake room mesh's crystal ball
+tik_12	uranai	bone:#h7f8bd5c5ba3a41c8	the crystal ball (suisyou_kirakira) by place: the remake room mesh's crystal ball
 tik_13	Tshatu	rec:#h650539dc7c4cf6fa	the hanging shirt by place: #h650539dc7c4cf6fa 3 units off
 tik_13	pCylinder6_q00008	noequiv	mapping keep-lists it: drawn by neither the remake's room nor its placed objects; no remake record or room piece stands in its place
 tik_18	S_Ship_Change_01	rec:#h5e0a03f0f0b367ac	record ボートパネル手前 holds it by place (inside 0.95)

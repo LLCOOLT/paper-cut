@@ -1,0 +1,3 @@
+# from the story chain's 83_password (tools/port/rando_legs.py)
+#at -560 1000 0
+walk_to n_bero_4 3000

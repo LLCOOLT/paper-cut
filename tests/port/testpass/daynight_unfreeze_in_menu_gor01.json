@@ -1,0 +1,53 @@
+{
+ "desc": "Cycle, Freeze time turned off in the Start menu at a held 9 PM: the day goes on from 9 PM. Before, the hold took the clock's own hour first and it came back as the menu closed.",
+ "groups": [
+  "daynight"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 6000
+ },
+ "settings": {
+  "background_input": 1,
+  "daynight": 2,
+  "daynight_length": 0,
+  "widescreen": 1,
+  "window_w": 1280,
+  "window_h": 720
+ },
+ "input": [
+  "press_until_control b 600",
+  "until still",
+  "setting daynight_test_set 5",
+  "wait 30",
+  "setting daynight_freeze 1",
+  "wait 30",
+  "setting daynight_test_set 22",
+  "wait 60",
+  "press_until_menu start 300",
+  "wait 60",
+  "setting daynight_freeze 0",
+  "wait 120",
+  "press start",
+  "wait 120 # dwell",
+  "end"
+ ],
+ "log_must": [
+  "^\\[daynight\\] time running again at 21:00$",
+  "^\\[daynight\\] released after \\d+ s: the cycle kept at 21:",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "the cycle MOVED",
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 420
+}

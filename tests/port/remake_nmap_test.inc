@@ -57,7 +57,7 @@ static void test_nmap() {
   const float uv0[2] = {0.25f, 0.75f}, uv1[2] = {0.6f, 0.1f};
   float o[2];
   nmUv(true, m, uv0, uv1, o);
-  yes("nmap use_normal_uv 1: UV0", std::fabs(o[0] - 0.25f) < 1e-6f && std::fabs(o[1] - 0.75f) < 1e-6f);
+  yes("nmap #hb3419e64c945000c 1: UV0", std::fabs(o[0] - 0.25f) < 1e-6f && std::fabs(o[1] - 0.75f) < 1e-6f);
   nmUv(false, m, uv0, uv1, o);
-  yes("nmap use_normal_uv 0: UV1", std::fabs(o[0] - 0.6f) < 1e-6f && std::fabs(o[1] - 0.1f) < 1e-6f);
+  yes("nmap #hb3419e64c945000c 0: UV1", std::fabs(o[0] - 0.6f) < 1e-6f && std::fabs(o[1] - 0.1f) < 1e-6f);
 }

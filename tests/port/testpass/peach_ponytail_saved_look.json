@@ -1,0 +1,56 @@
+{
+ "desc": "Peach's ponytail (GitHub issue #146) in the Wardrobe's saved looks: as Peach with Hairstyle Ponytail, Save this look keeps it (hair=1); the hairstyle then set back to Original; Look worn again (quick-switch): Ponytail again, the stage showing her with it",
+ "groups": [
+  "cosmetics",
+  "play_as",
+  "peach_hair"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 2400,
+  "TTYD_LABS": "wardrobe_looks",
+  "TTYD_WARDROBE_ROW": "Save this look"
+ },
+ "settings": {
+  "playable_luigi": 2,
+  "peach_ponytail": 1
+ },
+ "input": [
+  "wait 300",
+  "press start",
+  "wait 60",
+  "press_until_tab right wardrobe 600",
+  "wait 20",
+  "press a",
+  "wait 40",
+  "press a",
+  "wait 30",
+  "shot saved",
+  "setting peach_ponytail 0",
+  "wait 30",
+  "shot original",
+  "press up",
+  "wait 10",
+  "press right",
+  "wait 30",
+  "shot worn",
+  "end"
+ ],
+ "expect_shots": [
+  "saved",
+  "original",
+  "worn"
+ ],
+ "log_must": [
+  "\\[wardrobe\\] look 1 saved: Look 1 \\(pick 2, costume 0\\)",
+  "\\[wardrobe\\] look 1 worn: Look 1$",
+  "^\\[peach_hair\\] hairstyle Ponytail"
+ ],
+ "timeout": 240,
+ "start": "gor_01.s405"
+}

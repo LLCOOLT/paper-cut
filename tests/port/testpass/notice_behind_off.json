@@ -1,0 +1,74 @@
+{
+ "desc": "Enemies must see you, off: a Goomba, a Koopa Troopa, a Paragoomba, a Spiky Goomba and an Ember, with their backs to Mario, know of him all the same, as on the GameCube",
+ "groups": [
+  "world",
+  "notice"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 40000,
+  "TTYD_MAP": "hei_01",
+  "TTYD_STORY": "405",
+  "TTYD_NOTICE_LOG": "1",
+  "TTYD_NOTICE_TURN": "away"
+ },
+ "settings": {
+  "remake_notice_range": 0
+ },
+ "input": [
+  "wait 120",
+  "press_until_control b 1500",
+  "practice warp hei_01",
+  "wait_map hei_01 1500",
+  "press_until_control b 900",
+  "goto -110 0 50",
+  "wait 20",
+  "where npcs",
+  "practice warp hei_02",
+  "wait_map hei_02 1500",
+  "press_until_control b 900",
+  "goto 190 0 0",
+  "wait 20",
+  "where npcs",
+  "practice warp hei_02",
+  "wait_map hei_02 1500",
+  "press_until_control b 900",
+  "goto -190 50 0",
+  "wait 20",
+  "where npcs",
+  "practice warp hei_02",
+  "wait_map hei_02 1500",
+  "press_until_control b 900",
+  "goto 440 25 0",
+  "wait 20",
+  "where npcs",
+  "practice warp dou_05",
+  "wait_map dou_05 1500",
+  "press_until_control b 900",
+  "goto 60 0 29",
+  "wait 20",
+  "where npcs",
+  "end"
+ ],
+ "timeout": 400,
+ "log_must": [
+  "^\\[notice\\] hei_01 0 c_\\w+: rule off, knows of him behind it",
+  "^\\[notice\\] hei_02 1 c_\\w+: rule off, knows of him behind it",
+  "^\\[notice\\] hei_02 0 c_\\w+: rule off, knows of him behind it",
+  "^\\[notice\\] hei_02 2 c_\\w+: rule off, knows of him behind it",
+  "^\\[notice\\] dou_05 0 c_\\w+: rule off, knows of him behind it",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "not noticed",
+  "found him"
+ ]
+}

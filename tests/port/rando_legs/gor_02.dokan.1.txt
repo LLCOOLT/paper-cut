@@ -1,0 +1,4 @@
+# from the story chain's 03_sewers (tools/port/rando_legs.py)
+#at -198 30 334
+hold down 30
+press_until_map a tik_01 900

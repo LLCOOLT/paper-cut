@@ -1,0 +1,81 @@
+{
+ "desc": "Gooper Blooper (a playtest, 2026-12-20): each move's hit on the frame its tentacles land (\"[ssb] ... touches on frame\", never past its chain), the model in front of the Rogueport underground stage's rocks (\"[ssb] reach:\" back no further than the scenery, its z set by \"[ssb] ... stands at z\"), and its whole song: Sticker Star's five parts played in turn and looped (\"[ss] music: part ...\"). The move sweep ($TTYD_SSB_SWEEP=1) plays each move once; a clip of the fight for the eye",
+ "groups": [
+  "ss_bosses",
+  "ssb_sync"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "60",
+  "TTYD_EXIT_FRAMES": 60000,
+  "TTYD_GOD": "1",
+  "TTYD_PARTY": "2,1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_SS_SOURCE": "{ssdisc}",
+  "TTYD_SSB_TEST": "2",
+  "TTYD_SSB_SWEEP": "1",
+  "TTYD_MUSIC_LOG": "1",
+  "TTYD_SURROUND_WAV": "{out}/audio.wav"
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1,
+  "lab_ss_link": 1,
+  "ss_bosses": 1,
+  "sfx_volume": 0
+ },
+ "input": [
+  "wait 240",
+  "press_until_control b 3000",
+  "wait 600",
+  "talk pc_ssb_2 30000",
+  "wait_seq 4 1500",
+  "wait_battle 600",
+  "shot battle",
+  "shot clip_start",
+  "wait_seq 2 50000",
+  "wait 120",
+  "end"
+ ],
+ "clip": {
+  "from": "@clip_start",
+  "frames": 4500,
+  "step": 3,
+  "width": 640,
+  "max_mb": 48,
+  "feature": "Gooper Blooper: hits on the tentacles' landing, in front of the stage's rocks",
+  "shows": "each move in turn: wind-up, the tentacles landing with the hit, recovery"
+ },
+ "log_must": [
+  "^\\[ssb\\] Gooper Blooper: the fight is set",
+  "^\\[ss\\] .*STRM_BGM_BOSS_BATTLE_3_NORMAL1\\.bcstm: a song in 5 parts",
+  "^\\[ss\\] music: part NORMAL2 from the song's frame",
+  "^\\[ssb\\] Gooper Blooper: Tentacle Slap touches on frame \\d+ of its strike \\(",
+  "^\\[ssb\\] reach: Gooper Blooper Tentacle Slap: ",
+  "^\\[ssb\\] sheet: Gooper Blooper move 5 c_hit",
+  "^\\[ssb\\] Gooper Blooper: reaches z -?\\d+\\.\\.\\d+ over its animations \\(\\d+ poses\\): its depth drawn at 0\\.\\d+"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "STUCK",
+  "\\*\\*\\* crash",
+  "^\\[ssb\\] Gooper Blooper: .*\\(past its chain\\)",
+  "^\\[ssb\\] Gooper Blooper: Tentacle Slap: no touch read",
+  "^\\[ssb\\] Gooper Blooper: Tentacle Slap touches on frame [0-9] of"
+ ],
+ "timeout": 2700,
+ "expect_shots": [
+  "battle",
+  "ssbsheet_blooper_m1_c_hit",
+  "ssbsheet_blooper_m5_c_hit"
+ ]
+}

@@ -1,0 +1,66 @@
+{
+ "desc": "Archipelago: Disconnect after the connection had failed (no server at the address yet): it stays disconnected once the server is there, not joined again a minute later",
+ "groups": [
+  "archipelago",
+  "ap_file"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "env": {
+  "TTYD_NO_MODS": "1",
+  "TTYD_AP_SERVER": "ws://127.0.0.1:{aport}",
+  "TTYD_AP_SLOT": "Mario",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "25",
+  "TTYD_PARTY": "1",
+  "TTYD_AP_THEN": "20 leave"
+ },
+ "input": [
+  "wait 120",
+  "press_until_control a 3000",
+  "pause 8000",
+  "wait 200",
+  "pause 62000",
+  "wait 30",
+  "pause 3000",
+  "wait 900",
+  "end"
+ ],
+ "log_must": [
+  "archipelago: can't connect to[\\s\\S]*archipelago: test: leave[\\s\\S]*archipelago: disconnected",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "archipelago: connected as",
+  "archipelago: test: leave[\\s\\S]*archipelago: connecting to",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 300,
+ "mid_gen": [
+  {
+   "script": "tools/port/ap_standin_server.py",
+   "args": [
+    "--spawn",
+    "--port",
+    "{aport}",
+    "--slot",
+    "Mario",
+    "--seconds",
+    "420",
+    "--items",
+    "77772162,77772177",
+    "--missing",
+    "78780004,78780001",
+    "--placements",
+    "78780004:77772124:1,78780001:1:2"
+   ],
+   "dest": "ap_server.jsonl",
+   "when": "archipelago: can't connect to"
+  }
+ ]
+}

@@ -1,0 +1,67 @@
+{
+ "desc": "Mr. L out of Brobot L-type: the robot breaks at half its HP and he hops out, his shadow his own size and not the robot's (the report: \"his shadow on the ground is disproportionately large\", a playtest, 2026-12-21), then held at 30% ($TTYD_SPMB_HOLD) while Mario jumps and hammers him, each hit against his drawn outline ($TTYD_BOSS_CONTACT); his Green Thunder's flame goes with him. As spmb_contact_ltype",
+ "groups": [
+  "spm_bosses",
+  "boss_contact"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "60",
+  "TTYD_EXIT_FRAMES": 60000,
+  "TTYD_GOD": "1",
+  "TTYD_PARTY": "2,1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_SPM_SOURCE": "{spmdisc}",
+  "TTYD_SPMB_TEST": "5",
+  "TTYD_SPMB_LTYPE": "1",
+  "TTYD_BOSS_CONTACT": "shots",
+  "TTYD_BADGES": "0xF0,0xF1,0xF7",
+  "TTYD_AUTO_PICK": "move:0:0,move:1:0,move:0:0,move:1:0,move:0:0,move:1:0,move:0:0,move:1:0,move:0:0,move:1:0,move:0:0,move:1:0,move:0:0,move:1:0,move:0:0,move:1:0,move:0:0",
+  "TTYD_AUTO_PARTY_PICK": "move:6:0,move:6:0,move:6:0,move:6:0,move:6:0,move:6:0,move:6:0,move:6:0,move:6:0,move:6:0,move:6:0,move:6:0,move:6:0,move:6:0,move:6:0,move:6:0,move:6:0,move:6:0,move:6:0,move:6:0,move:6:0,move:6:0,move:6:0,move:6:0",
+  "TTYD_SPMB_HOLD": "30"
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1,
+  "spm_bosses": 1
+ },
+ "input": [
+  "wait 240",
+  "press_until_control b 3000",
+  "wait 600",
+  "talk pc_spmb_5 30000",
+  "wait_seq 4 1500",
+  "wait_battle 600",
+  "shot battle",
+  "wait_battle 15000",
+  "end"
+ ],
+ "log_must": [
+  "^\\[spmb\\] Brobot L-type breaks: Mr\\. L jumps out",
+  "^\\[spmb\\] Mr\\. L: touched [0-9]+ ahead of its middle",
+  "^\\[contact\\] Mr\\. L: its shadow .*: OK$",
+  "^\\[contact\\] Mr\\. L: jump by kind .*: OK$",
+  "^\\[contact\\] Mr\\. L: hammer by kind .*: OK$",
+  "^\\[bosslook\\] green_flame",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "STUCK",
+  "\\*\\*\\* crash",
+  "^\\[contact\\] .*: (THROUGH|SHORT|OVERSIZED|SMALL)$"
+ ],
+ "timeout": 2700,
+ "expect_shots": [
+  "battle"
+ ]
+}

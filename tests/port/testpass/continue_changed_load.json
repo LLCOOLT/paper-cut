@@ -1,0 +1,57 @@
+{
+ "desc": "Continue after the card's file was changed elsewhere, 2: the launcher asks, its focus on the save as usual; that one goes to the title, and the file select loads the newer save, with its Star Pieces",
+ "groups": [
+  "saves",
+  "save_safety",
+  "resume",
+  "launcher"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "user_from": "continue_changed_make",
+ "library": [
+  "us"
+ ],
+ "disc": false,
+ "user_gen": [
+  {
+   "script": "tools/port/save_card.py",
+   "args": [
+    "06_petalburg,id=aa01,pieces=33"
+   ],
+   "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+  }
+ ],
+ "env": {
+  "TTYD_NO_LAUNCHER": null,
+  "TTYD_LAUNCHER_INPUT": "3:pad_start,6:shot:ask,8:pad_a",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 9000
+ },
+ "input": [
+  "press_until_seq a 1 4800",
+  "press_until_seq start 6 1200",
+  "wait 420",
+  "press a",
+  "wait 90",
+  "press a",
+  "wait_seq 2 4000",
+  "press_until_control a 3000",
+  "wait 60",
+  "where",
+  "where have 125",
+  "end"
+ ],
+ "log_must": [
+  "^\\[resume\\] G8ME01's file 1 on the card is another save",
+  "^\\[launcher\\] the card's file changed since quick resume: the save as usual",
+  "where have 125 = 33 "
+ ],
+ "log_must_not": [
+  "^\\[warp\\] save resume_G8ME01"
+ ],
+ "exit": "any",
+ "timeout": 400
+}

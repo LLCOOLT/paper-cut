@@ -1,0 +1,71 @@
+{
+ "desc": "the host plays as Peach: the guest's own Mario floats as her jump does, off the ship's deck and down (over 50 units), and the host's place never wins (before: 'too high', thrown back, and the float ended in the host's game)",
+ "groups": [
+  "online",
+  "together",
+  "onl10"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "dou_03",
+  "TTYD_STORY": 405,
+  "TTYD_PARTY": "1",
+  "TTYD_GSWF": "0",
+  "TTYD_EXIT_FRAMES": 4600,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_GOD": 1,
+  "TTYD_ONL_MARIO": 1
+ },
+ "online": {
+  "pace": 60,
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "goto 150 268 -440",
+     "wait 4000"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_SYNC_SEAT_YES": "1"
+    },
+    "log_must": [
+     "mario: led by player 2"
+    ],
+    "log_must_not": [
+     "mario: the host's place won"
+    ],
+    "settings": {
+     "playable_luigi": 2
+    }
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait 1700",
+     "stick 0 -127 20",
+     "hold a 150",
+     "wait 200",
+     "stick 0 -127 60",
+     "hold a 150",
+     "wait 900"
+    ],
+    "env": {
+     "TTYD_SYNC_SEAT_ASK_AT": "700:1"
+    },
+    "log_must": [
+     "mario: this game's own leads"
+    ]
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false
+  },
+  "faults": "delay:65-85,drop:5"
+ },
+ "timeout": 420
+}

@@ -1,0 +1,48 @@
+{
+ "desc": "Defeat counts (0.7.1): a file with 99 Goombas defeated (TTYD_TLOG_SEED t1=99) fights Petal Meadows' battle 4 (hei_01: two Goombas, a Paragoomba and a Spiky Goomba) with the auto-battler; each defeat counts for its own Tattle Log page: the first Goomba makes 100 (gold), the second 101 (gold said only as it turns), the Paragoomba and the Spiky Goomba 1 each",
+ "groups": [
+  "tlogledger",
+  "t_battle"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "settings": {
+  "tattle_counts": 1
+ },
+ "env": {
+  "TTYD_MAP": "hei_01",
+  "TTYD_STORY": "24",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_GOD": "1",
+  "TTYD_GOD_POWER": "10",
+  "TTYD_ACHIEVEMENT_FILE": "1",
+  "TTYD_TLOG_SEED": "t1=99",
+  "TTYD_EXIT_FRAMES": 9000
+ },
+ "input": [
+  "wait 60",
+  "battle 4",
+  "wait_seq 4 1200",
+  "wait_seq 2 6000",
+  "wait 120",
+  "end"
+ ],
+ "log_must": [
+  "^\\[tlog\\] test file 1: counted as loaded, seeded$",
+  "^\\[tlog\\] defeated t1: 100 gold$",
+  "^\\[tlog\\] defeated t1: 101$",
+  "^\\[tlog\\] defeated t2: 1$",
+  "^\\[tlog\\] defeated t3: 1$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\[tlog\\] defeated t1: 10[2-9]",
+  "\\[tlog\\] defeated t[23]: 2"
+ ],
+ "timeout": 300,
+ "backend": "offscreen"
+}

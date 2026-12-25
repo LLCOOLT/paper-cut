@@ -1,5 +1,5 @@
 {
- "desc": "Remake rooms, every Plane Mode panel (playtest 11-26: the airplane panel was gone in remake rooms): a still of Mario on each panel the rooms' scripts set up (evt_map_entry_airport_harbor type 0) in Hooktail Castle, the X-Naut Fortress, the Great Tree, Poshley Heights, the sewers, Flurrie's stage, the Palace, Keelhaul's grotto and Glitzville; the panel draws under him (the GameCube's, kept: the remake places its own from its scripts) and he stands at its height. The boat panels have the remake's own Mobj_PlaceShipGap records",
+ "desc": "Remake rooms, every Plane Mode panel (playtest 11-26: the airplane panel was gone in remake rooms): a still of Mario on each panel the rooms' scripts set up (evt_map_entry_airport_harbor type 0) in Hooktail Castle, the X-Naut Fortress, the Great Tree, Poshley Heights, the sewers, Flurrie's stage, the Palace, Keelhaul's grotto and Glitzville; the panel draws under him (the GameCube's, kept: the remake places its own from its scripts) and he stands at its height. The boat panels have the remake's own #h4fdce3eaea733c75 records",
  "groups": [
   "remake_rooms",
   "release"

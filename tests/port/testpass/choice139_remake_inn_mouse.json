@@ -1,0 +1,109 @@
+{
+ "groups": [
+  "choice139"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "library": [
+  "us"
+ ],
+ "desc": "#139 with Text from the remake on, by the mouse: the Rogueport inn's talk (gor_01) turned by clicks on the picture, its choice's last row clicked (the cursor there), clicked again (chosen), the talk after it turned by clicks, Mario free. Faster text and Pages that turn themselves on too. (The inn's question, yado_00, has no line in the remake: the disc's text, as before.) No crash, no choice read from a closed window",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "380",
+  "TTYD_PARTY": "1",
+  "TTYD_EXIT_FRAMES": 8000,
+  "TTYD_STORY_KICK": "talk:kinopio_house_talk_evt",
+  "TTYD_STORY_KICK_AFTER": "60",
+  "TTYD_REMAKE_ROOT": "{remakedir}"
+ },
+ "settings": {
+  "background_input": 1,
+  "auto_pages": 1,
+  "remake_text_lang": 1,
+  "fast_field_text": 1
+ },
+ "timeout": 600,
+ "input": [
+  "dev wait 90",
+  "dev ifnot choice then click 0.5 0.3",
+  "dev wait 30",
+  "dev ifnot choice then click 0.5 0.3",
+  "dev wait 30",
+  "dev ifnot choice then click 0.5 0.3",
+  "dev wait 30",
+  "dev ifnot choice then click 0.5 0.3",
+  "dev wait 30",
+  "dev ifnot choice then click 0.5 0.3",
+  "dev wait 30",
+  "dev ifnot choice then click 0.5 0.3",
+  "dev wait 30",
+  "dev ifnot choice then click 0.5 0.3",
+  "dev wait 30",
+  "dev ifnot choice then click 0.5 0.3",
+  "dev wait 30",
+  "dev ifnot choice then click 0.5 0.3",
+  "dev wait 30",
+  "dev ifnot choice then click 0.5 0.3",
+  "dev wait 30",
+  "dev ifnot choice then click 0.5 0.3",
+  "dev wait 30",
+  "dev ifnot choice then click 0.5 0.3",
+  "dev wait 30",
+  "dev ifnot choice then click 0.5 0.3",
+  "dev wait 30",
+  "dev ifnot choice then click 0.5 0.3",
+  "dev wait 30",
+  "dev ifnot choice then click 0.5 0.3",
+  "dev wait 30",
+  "dev ifnot choice then click 0.5 0.3",
+  "dev wait 30",
+  "dev expect choice open",
+  "dev wait 20",
+  "shot choice",
+  "dev click choice:last",
+  "dev wait 30",
+  "dev expect choice open",
+  "dev click choice:last",
+  "dev wait 40",
+  "dev expect choice closed",
+  "dev ifnot choice then click 0.5 0.3",
+  "dev wait 30",
+  "dev ifnot choice then click 0.5 0.3",
+  "dev wait 30",
+  "dev ifnot choice then click 0.5 0.3",
+  "dev wait 30",
+  "dev ifnot choice then click 0.5 0.3",
+  "dev wait 30",
+  "dev ifnot choice then click 0.5 0.3",
+  "dev wait 30",
+  "dev ifnot choice then click 0.5 0.3",
+  "dev wait 30",
+  "shot after",
+  "end"
+ ],
+ "expect_shots": [
+  "choice",
+  "after"
+ ],
+ "log_must": [
+  "^\\[remake text\\] on: ",
+  "^\\[flows\\] ok: choice open",
+  "^\\[menu\\] choice: tap on row (\\d+) \\(selected: \\1\\), chosen$",
+  "^\\[flows\\] ok: choice closed",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\[flows\\] FAIL",
+  "SIGSEGV",
+  "\\*\\*\\* crash",
+  "\\bassert",
+  "its window closed before a pick",
+  "STUCK"
+ ],
+ "user_from": "remake2d_prepare"
+}

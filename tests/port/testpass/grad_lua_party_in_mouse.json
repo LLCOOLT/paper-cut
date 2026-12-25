@@ -12,7 +12,8 @@
   "TTYD_PARTY": "1",
   "TTYD_EXIT_FRAMES": 2600,
   "TTYD_LABS": "lua_party",
-  "TTYD_SET_lab_lua_party": "1"
+  "TTYD_SET_lab_lua_party": "1",
+  "TTYD_SET_lab_online_own": "1"
  },
  "user_files": [
   "tests/port/testpass/files/luaparty/mods"
@@ -41,6 +42,10 @@
      "dev click tab:online",
      "wait 40",
      "shot page_front",
+     "dev click orow:Party_and_more...",
+     "wait 14",
+     "dev click orow:Party_and_more...",
+     "wait 40",
      "dev click orow:Mod_party_modes...",
      "wait 14",
      "dev click orow:Mod_party_modes...",
@@ -51,6 +56,8 @@
      "dev click orow:Quick_test",
      "wait 60",
      "shot lua_asked",
+     "dev click 0.5 0.5 right",
+     "wait 20",
      "dev click 0.5 0.5 right",
      "wait 20",
      "dev click 0.5 0.5 right",

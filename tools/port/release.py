@@ -608,6 +608,10 @@ def check_package(path):
             keys = check_no_keys.check_blob(f"{os.path.basename(path)}: {info.filename}", blob)
             if keys:
                 sys.exit("release: console keys found, not releasable: " + "; ".join(keys))
+            # and online play's relay-only mode with its public-addresses rule (port/third_party/libjuice/README.md)
+            if b"papercut-relay-only:test-addresses" in blob:
+                sys.exit(f"release: {os.path.basename(path)}: {info.filename} was built with TTYD_JUICE_TEST_ADDRESSES "
+                         "(test builds only): not releasable")
     if probes:
         print(f"checked {os.path.basename(path)}: {count} files, no bytes of the {', '.join(sorted(have))} discs")
     print(f"checked {os.path.basename(path)}: {count} files, no console keys")
@@ -1462,6 +1466,21 @@ def main():
                                  capture_output=True, text=True).stdout.strip()
         if changed:
             sys.exit("release: the checkout has changes the tag hasn't; not published:\n" + changed)
+    # the randomizer's tables against the rooms' own scripts (docs/TESTING.md): a difference nobody gave a reason for
+    # can be a seed that can't be finished
+    if subprocess.run([sys.executable, "-B", "-W", "ignore", os.path.join(ROOT, "tools", "port", "rando_tables.py")]).returncode:
+        sys.exit("release: the randomizer's tables don't agree with the rooms' scripts (above)")
+    # online: nobody drawn later, or put right more often, than without 0.7.1's parts (two minutes)
+    if subprocess.run([sys.executable, os.path.join(ROOT, "tests", "port", "net_smooth_check.py")]).returncode != 0:
+        sys.exit("release: tests/port/net_smooth_check.py failed; nothing built")
+    # ... and both ends of a line carry a player on alike (a minute)
+    if subprocess.run([sys.executable, os.path.join(ROOT, "tests", "port", "net_carry_check.py")]).returncode != 0:
+        sys.exit("release: tests/port/net_carry_check.py failed; nothing built")
+    # a shared battle takes every first strike the game has (a guest left out of every one an enemy began, 12-24)
+    if subprocess.run([sys.executable, os.path.join(ROOT, "tests", "port", "first_strike_check.py")]).returncode != 0:
+        sys.exit("release: tests/port/first_strike_check.py failed; nothing built")
+    if subprocess.run([sys.executable, os.path.join(ROOT, "tests", "port", "battle_pace_check.py")]).returncode != 0:
+        sys.exit("release: tests/port/battle_pace_check.py failed; nothing built")
     shutil.rmtree(a.out, ignore_errors=True)
     os.makedirs(a.out, exist_ok=True)  # (exist_ok: a mounted folder, the Linux container's, stays)
     try:

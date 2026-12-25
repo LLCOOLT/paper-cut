@@ -1,0 +1,64 @@
+{
+ "desc": "The randomizer's Pit and Dazzle on (32, with Paper Cut badges, 2): Dazzle offers the seed's rewards one at a time; the first is taken for 1 Star Piece, is in the file, and the count of his rewards (GSW 1726) goes up",
+ "groups": [
+  "rando",
+  "release"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_MAP": "tik_00",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_OPEN_SEED": "RANDOPOOL1",
+  "TTYD_OPEN_RULES": "0,0,0,0,34,0",
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_STORY_KICK": "talk:rel_tik__starmaniac_talk",
+  "TTYD_STORY_KICK_AFTER": "400"
+ },
+ "settings": {
+  "background_input": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1,
+  "star_finder": 0,
+  "badge_try": 0,
+  "skip_scenes": 1
+ },
+ "input": [
+  "wait 200",
+  "practice stat pieces 1",
+  "wait 100",
+  "where gsw 1726",
+  "press_until_choice a 2400",
+  "press a",
+  "press_until_holds a list 900",
+  "wait 20",
+  "shot list",
+  "press a",
+  "press_until_choice a 900",
+  "press a",
+  "wait 60",
+  "press_until_control b 1500",
+  "wait 60",
+  "where gsw 1726",
+  "end"
+ ],
+ "expect_shots": [
+  "list"
+ ],
+ "log_must": [
+  "\\[ap\\] Dazzle's reward 1 \\(item 0x[0-9A-F]+, 1 Star Pieces\\) given",
+  "^\\[input\\] where gsw \\S+ \\(1726\\) = 0$",
+  "^\\[input\\] where gsw \\S+ \\(1726\\) = 1$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 400
+}

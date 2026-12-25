@@ -1,0 +1,57 @@
+{
+ "desc": "Launcher, Mods > Browse > Texture packs, its game filter on Super Paper Mario (the tests' start: $TTYD_TEXBROWSE_GAME): only that game's listing asked for (TTYD's and Paper Mario's not), its one texture pack shown, the filter saying Super Paper Mario",
+ "env": {
+  "TTYD_NO_LAUNCHER": null,
+  "TTYD_LAUNCHER_TAB": "Mods",
+  "TTYD_LAUNCHER_STILL": 1,
+  "TTYD_LAUNCHER_SHOT_EXIT": 1,
+  "TTYD_MODS_DOWNLOADS": "{out}/user/fake_downloads",
+  "TTYD_MODS_VIEW": "browse",
+  "TTYD_MODBROWSE_API": "{out}/user/modbrowse/listing.json",
+  "TTYD_MODS_BROWSE_LIST": "textures",
+  "TTYD_TEXBROWSE_LINKED": "pm64,spm",
+  "TTYD_TEXBROWSE_GAME": "spm",
+  "TTYD_LAUNCHER_SHOT": "4:texbrowse_game_spm"
+ },
+ "user_gen": [
+  {
+   "script": "tools/port/make_modbrowse_fixture.py",
+   "args": [
+    "texlisting"
+   ],
+   "dest": "modbrowse"
+  }
+ ],
+ "log_must": [
+  "^\\[modbrowse\\] listed 2 mods for spm \\(the test's file\\)$",
+  "^\\[modbrowse\\] texture packs: showing 1 of 1 \\(game spm, search \"\", sort Last updated\\): first Flipside HD Textures$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "font: no glyph for",
+  "\\[modbrowse\\] .*https://images\\.gamebanana\\.com",
+  "Another Game's Mod",
+  "A question, not a mod",
+  "^\\[modbrowse\\] listed \\d+ mods \\(",
+  "listed \\d+ mods for pm64",
+  "texture pack ttyd:",
+  "texture pack pm64:"
+ ],
+ "exit": "any",
+ "timeout": 90,
+ "disc": false,
+ "groups": [
+  "menus",
+  "modbrowse",
+  "texbrowse"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "ui_shots": true,
+ "new": true,
+ "expect_shots": [
+  "texbrowse_game_spm"
+ ]
+}

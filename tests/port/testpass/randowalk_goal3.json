@@ -1,0 +1,49 @@
+{
+ "desc": "Paper Cut's open world played on foot with three Crystal Stars asked, shops and troubles in (seed RWGOAL3): through the real doors with what was found, each place taken where it lies, nothing given; ends with the ending, no needed place missed, every found item come exactly once (port/include/port/rando_walk.h; tools/port/rando_walks.py plays the same)",
+ "groups": [
+  "rando",
+  "randowalk"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "21",
+  "TTYD_PARTY": "1",
+  "TTYD_OPEN_SEED": "RWGOAL3",
+  "TTYD_GOD": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_EXIT_FRAMES": 8000000,
+  "TTYD_GOD_POWER": "4",
+  "TTYD_AUTO_BATTLE_RUN": "1",
+  "TTYD_FULLRUN_SEGMENTS": "{repo}/tests/port/full_run;{repo}/tests/port/fullrun_open",
+  "TTYD_AUTO_CHOICE": "pc_cj_rows:1,mac_0_084_02_yesno:0,mac_0_084_03_yesno:1,mac_majin_17:1,mac_0_103_03_yesno:1,mac_0_121_02_yesno:1",
+  "TTYD_PAD_UNPLUG": "2@0,3@0,4@0",
+  "TTYD_OPEN_POOLS": "31",
+  "TTYD_OPEN_GOAL": "3",
+  "TTYD_OPEN_RULES": "0,0,3,0",
+  "TTYD_RWALK": "1",
+  "TTYD_RWALK_LEGS": "{repo}/tests/port/rando_legs"
+ },
+ "input": "tests/port/input/rando_fullrun.txt",
+ "log_must": [
+  "\\[rwalk\\] THE END",
+  "\\[rwalk\\] over: .*\\(0 needed\\)",
+  "\\[input\\] end"
+ ],
+ "log_must_not": [
+  "\\[rwalk\\] STUCK",
+  "\\[rcheck\\] FAIL",
+  "\\[fullrun\\].*FAIL",
+  "\\*\\*\\* crash"
+ ],
+ "timeout": 5400,
+ "allow_failures": [
+  "stuck",
+  "input"
+ ]
+}

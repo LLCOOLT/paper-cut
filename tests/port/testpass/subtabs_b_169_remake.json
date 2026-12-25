@@ -1,5 +1,5 @@
 {
- "desc": "Layout B prototype (settings_subtabs 1): the Start menu's Settings tab, Graphics as sub-tabs on a 16:9 window (1280x720), the remake menu look (remake_look 1 with a remake linked), Large text off. The page opens on Quality with the cursor on its first row (still row_focus); up puts the cursor on the strip (still strip_focus); ZR (the game's R) turns to each of the other four sub-tabs (a still each), every one a page with no scrolling (the remake's 2D sets made into the user folder first: remake2d_prepare, so its menus and windows are the remake's)",
+ "desc": "Layout B prototype (settings_subtabs 1): the Start menu's Settings tab, Graphics as sub-tabs on a 16:9 window (1280x720), the remake menu look (remake_look 1 with a remake linked), Large text off. The page opens on Quality with the cursor on its first row (still row_focus); up puts the cursor on the strip (still strip_focus); ZR (the game's R) turns to each of the other five sub-tabs (a still each), every one a page with no scrolling (the remake's 2D sets made into the user folder first: remake2d_prepare, so its menus and windows are the remake's)",
  "groups": [
   "subtabs_b"
  ],
@@ -52,6 +52,9 @@
   "press r",
   "wait 40",
   "shot page5",
+  "press r",
+  "wait 40",
+  "shot page_extra",
   "end"
  ],
  "expect_shots": [
@@ -64,6 +67,7 @@
  ],
  "log_must": [
   "^\\[pause\\] sub-tab Remake look and HD \\(by pad\\): \\d+ of \\d+ rows' room$",
+  "^\\[pause\\] sub-tab Time of day \\(by pad\\): \\d+ of \\d+ rows' room$",
   "^\\[pause\\] sub-tab Loading and drivers \\(by pad\\): \\d+ of \\d+ rows' room$",
   "^\\[pause\\] sub-tab Remaster and light \\(by pad\\): \\d+ of \\d+ rows' room$",
   "^\\[pause\\] sub-tab Paper and 3D \\(by pad\\): \\d+ of \\d+ rows' room$",

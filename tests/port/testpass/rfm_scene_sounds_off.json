@@ -1,0 +1,51 @@
+{
+ "desc": "The remake's ambience and sounds under menus switched off (TTYD_REMAKE_SCENE_SOUNDS=0): the Start menu in Twilight Town moves the music alone",
+ "groups": [
+  "audio",
+  "remake_music",
+  "remake_fight_music"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "env": {
+  "TTYD_MUSIC_LOG": 1,
+  "TTYD_GOD": "1",
+  "TTYD_REMAKE_MUSIC_DIR": "{remakedir}",
+  "TTYD_REMAKE_SFX": "1",
+  "TTYD_EXIT_FRAMES": 30000,
+  "TTYD_MAP": "usu_00",
+  "TTYD_STORY": "354",
+  "TTYD_REMAKE_SCENE_SOUNDS": "0"
+ },
+ "settings": {
+  "remake_music": 1,
+  "background_input": 1,
+  "remake_sfx_on": 1
+ },
+ "input": [
+  "wait 200",
+  "until still 900",
+  "wait 7200  # (a fresh user folder: the remake's sound tables are made from its files first, a minute or two)",
+  "press start",
+  "wait 300",
+  "press b",
+  "wait 400",
+  "end"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[music log\\] frame \\d+: env (talk in \\+ )?menu in: opt 0\\.\\d+"
+ ],
+ "log_must_not": [
+  "STUCK",
+  "OSPanic",
+  "\\[input\\] FAIL",
+  "TWICE: ",
+  "can't be played",
+  "the room's sounds wait under a menu"
+ ],
+ "timeout": 900
+}

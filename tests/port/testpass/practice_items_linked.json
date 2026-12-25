@@ -1,0 +1,56 @@
+{
+ "desc": "Practice's Items and Badges with Paper Mario 64 and Sticker Star linked: the lists carry their badges, dishes and Things (named, in the editor's lists), and Give puts one dish, one badge and one Thing in the bag",
+ "groups": [
+  "practice",
+  "pm64_recipes"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_PM64_ROM": "{pm64rom}",
+  "TTYD_SS_SOURCE": "{ssgame}",
+  "TTYD_EXIT_FRAMES": 1800,
+  "TTYD_STORY": 405,
+  "TTYD_PARTY": "1",
+  "TTYD_SETTINGS_OPEN": "1",
+  "TTYD_SETTINGS_TAB": "Tools/Edit the file",
+  "TTYD_SETTINGS_FOCUS": "Items"
+ },
+ "settings": {
+  "pm64_badges": 1,
+  "pm64_recipes": 1,
+  "ss_things": 1,
+  "skip_scenes": 1
+ },
+ "input": [
+  "wait 400",
+  "practice items",
+  "practice give 0x1B4",
+  "practice give 0x1A0",
+  "practice give 0x1E0",
+  "wait 30",
+  "shot held",
+  "ui_click items_kind_1",
+  "wait 30",
+  "shot badges",
+  "end"
+ ],
+ "expect_shots": [
+  "held",
+  "badges"
+ ],
+ "log_must": [
+  "^\\[practice\\] items: kind 0; [1-9]\\d+ listed, \\d+ left out$",
+  "^\\[practice\\] give 0x1B4: given, in the bag 1$",
+  "^\\[practice\\] give 0x1A0: given, in the bag 1$",
+  "^\\[practice\\] give 0x1E0: given, in the bag 1$"
+ ],
+ "log_must_not": [
+  "^\\[practice\\] items: .*BAD"
+ ],
+ "timeout": 300,
+ "ui_shots": true
+}

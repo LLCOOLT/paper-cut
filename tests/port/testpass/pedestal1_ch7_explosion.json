@@ -1,0 +1,39 @@
+{
+ "desc": "Chapter 7's end (pedestal1): the last mail read (376), Mario, in the plaza (gor_01) at that value, walks down to the harbor (gor_00): away from the fortress not by its teleporter's ride: the way goes by moo_04, the hideout explodes, and he is set down in the sewers' teleporter house (tik_00, 377)",
+ "groups": [
+  "travel_story",
+  "pedestal1"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_GOD": 1,
+  "TTYD_EXIT_FRAMES": 14000,
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "378"
+ },
+ "input": [
+  "wait 1000",
+  "press_until_control a 3000",
+  "story 376",
+  "wait 30",
+  "walk_to s_bero 1800",
+  "press_until_control a 9000",
+  "wait 600",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "^\\[owedmail\\] gor_00: the hideout's explosion was owed \\(story 376\\): the ride by moo_04",
+  "^\\[input\\] where: map 'tik_00'.*story 37[78]\\b"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "Assertion"
+ ],
+ "timeout": 600
+}

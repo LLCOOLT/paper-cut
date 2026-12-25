@@ -1,0 +1,58 @@
+{
+ "desc": "Luigi's partner Screamy Confused in battle (the game's own random pick: a single-target move usable while confused, at a random target, Mario included) against three Dry Bones at 1 HP, which collapse at 0 and get back up: every confused turn played out, the battle to its end, no crash (pfull_story_87_riddle_tower_luigi: Screamy's Swarm while Confused crashed in evtChildEntry)",
+ "groups": [
+  "luigibalance"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "6,1,2,3,4,5,7",
+  "TTYD_PARTY_RANK": 2,
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_AUTO_BATTLE_ASSIST": 2,
+  "TTYD_AUTO_BATTLE_TURNS": 40,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_GOD": 1,
+  "TTYD_FOE_HP": 1,
+  "TTYD_EXIT_FRAMES": 30000,
+  "TTYD_BATTLE_CODE": "PCBATTLE1:bj1Db25mdXNlZCBTY3JlYW15O2E9MTU7cz0wO2Y9MTMwLDEzMCwxMzA7dD0zO3A9NjtiPTtpPTtnPTA7bT04O3g9MDt3PTA="
+ },
+ "settings": {
+  "luigi_partners": 1,
+  "battle_speed": 2,
+  "skip_scenes": 1,
+  "skip_any_scene": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "wait 60",
+  "practice member 33 join",
+  "practice member 33 rank 2",
+  "practice member 33 wear",
+  "wait 90",
+  "wait_seq 4 2500",
+  "wait_command any 3000",
+  "partner_confuse 9",
+  "wait_seq 2 25000",
+  "wait 30",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "^\\[input\\] practice member 33 wear: joined 1, .*worn 1",
+  "^\\[input\\] partner_confuse 9: the partner is confused",
+  "^\\[battle log\\] Screamy: ",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[story\\] STUCK"
+ ],
+ "timeout": 900
+}

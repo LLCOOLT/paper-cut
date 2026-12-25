@@ -1,0 +1,54 @@
+{
+ "desc": "luigichal_own_badges_closed's file, saved as a guest under a host's 1 BP rule, loaded from the title with no room and no challenge: the badge that no longer fits its own 3 BP comes off with a notice, once",
+ "groups": [
+  "luigichal",
+  "challenges"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_LUIGICHAL_COSTS": "1",
+  "TTYD_EXIT_FRAMES": 12000,
+  "TTYD_LOAD_SAVE": "{out}/user/USA/Card A/01-G8ME-mariost_save_file.gci",
+  "TTYD_LOAD_SAVE_SLOT": "0"
+ },
+ "settings": {
+  "background_input": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1,
+  "challenge_luigi": 0
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "until control 3000",
+  "wait 60",
+  "shot notice",
+  "loadout_store 2",
+  "wait 200",
+  "end"
+ ],
+ "expect_shots": [
+  "notice"
+ ],
+ "log_must": [
+  "^\\[luigichal\\] the host's rule is over: 1 badges off \\(BP 3, 0 left\\)$",
+  "notice: Luigi's challenge: It's off: .*were taken off\\.",
+  "loadout_store 2: 1 badges",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "DRIFT",
+  "\\[input\\] FAIL",
+  "\\[luigichal\\] file",
+  "(?s)the host's rule is over.*the host's rule is over"
+ ],
+ "user_from": "luigichal_own_badges_closed",
+ "user_from_player": "guest",
+ "timeout": 600
+}

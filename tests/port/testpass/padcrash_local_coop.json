@@ -1,0 +1,73 @@
+{
+ "desc": "Controllers plugged in and pulled out on one computer through a session (SDL's own hotplug, DualSense-type devices: the input script's device steps): in Petal Meadows (hei_02) a DualSense plugged in and its Start joins as player 2; another plugged in beside it; a battle (an enemy walked into) with player 2 seated, player 2's pulled out mid-battle (their seat kept) and plugged back in (their seat again); fast travel to Rogueport (a room change) with a third plugged in on the way; then every one pulled out. Checked: no crash, each arrival and departure logged with its port, the joins, the kept seat and its return, the battle won.",
+ "groups": [
+  "padcrash",
+  "coop"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "hei_02,w_bero",
+  "TTYD_STORY": "11",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_GOD": 1,
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_EXIT_FRAMES": 6000
+ },
+ "settings": {
+  "background_input": 1,
+  "second_player": 1,
+  "fast_travel": 1
+ },
+ "input": [
+  "wait 200",
+  "device 2 attach ps",
+  "wait 30",
+  "device 2 press start",
+  "wait 6",
+  "device 2 release start",
+  "wait 60",
+  "device 3 attach ps",
+  "wait 30",
+  "device 3 press start",
+  "wait 6",
+  "device 3 release start",
+  "wait 60",
+  "where coop",
+  "fight 3000",
+  "wait 60",
+  "travel 0",
+  "device 4 attach ps",
+  "wait 400",
+  "where coop",
+  "device 2 detach",
+  "device 3 detach",
+  "device 4 detach",
+  "wait 120",
+  "shot padcrash_local_after",
+  "wait 60"
+ ],
+ "log_must": [
+  "\\[pads\\] controller added: '.*' \\(instance \\d+\\) in port \\d, 1 connected \\(one computer\\)",
+  "\\[coop\\] controller \\d pressed Start: player 2 joins",
+  "fight enemy: beaten after \\d+ frames",
+  "\\[pads\\] controller removed: instance \\d+, 0 connected \\(one computer\\)",
+  "\\[travel\\] asked: ",
+  "\\[coop\\] player 2's controller disconnected: their seat is kept"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "\\[pads\\] script: .*(can't|no virtual)"
+ ],
+ "expect_shots": [
+  "padcrash_local_after"
+ ],
+ "allow_failures": [
+  "stuck"
+ ],
+ "exit": "any",
+ "timeout": 600
+}

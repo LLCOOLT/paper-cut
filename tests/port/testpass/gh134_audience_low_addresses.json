@@ -1,5 +1,5 @@
 {
- "desc": "Issue #134: a battle from Rogueport's harbour (gor_00) with Captions for sounds on and the program's memory under 2 GiB (TTYD_LOW_ADDRESSES, as Windows with bottom-up or high-entropy ASLR off). At the battle's start the crowd's noise loop has nobody in the stands yet, so its name buffer is empty; under 2 GiB an empty buffer isn't text, so it was read as a sound id (the buffer's address), past the end of the sound list, and the captions read a garbage name and crashed (strcmp from portCaptionSfx). Now the empty name plays nothing, an id past a list plays nothing ([sfx] an id past the list, never here), and captions never read an id as text: the battle reaches its command menu",
+ "desc": "Issue #134: a battle from Rogueport's harbour (gor_00) with the program's memory under 2 GiB (TTYD_LOW_ADDRESSES, as Windows with bottom-up or high-entropy ASLR off). At the battle's start the crowd's noise loop has nobody in the stands yet, so its name buffer is empty; under 2 GiB an empty buffer isn't text, so it was read as a sound id (the buffer's address), past the end of the sound list, and the captions read a garbage name and crashed (strcmp from portCaptionSfx). Now the empty name plays nothing, an id past a list plays nothing ([sfx] an id past the list, never here), (and captions, which this build hasn't, never read an id as text): the battle reaches its command menu",
  "groups": [
   "platform",
   "low_addresses",
@@ -9,7 +9,7 @@
   "us"
  ],
  "settings": {
-  "captions": 1
+  
  },
  "env": {
   "TTYD_LOW_ADDRESSES": 1,

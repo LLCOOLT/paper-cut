@@ -1,0 +1,101 @@
+{
+ "desc": "A picker asked for in the game, from the Start menu (Archipelago's Choose a seed), on a system whose file picker can't open (TTYD_PICKER=unsupported): Paper Cut's own file browser over the game, by the controller alone (its real buttons), which the game doesn't get meanwhile: down to the second seed, B cancels, asked again, A chooses it; the Start menu is still up under it",
+ "groups": [
+  "filepick",
+  "input_parity"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "user_gen": [
+  {
+   "script": "tests/port/ap_test_seed.py",
+   "args": [
+    "--opt=full_run_bar=1",
+    "--opt=permanent_peekaboo=1"
+   ],
+   "dest": "Downloads/my-room.apttyd"
+  },
+  {
+   "script": "tests/port/ap_test_seed.py",
+   "args": [
+    "--junk"
+   ],
+   "dest": "Downloads/broken.apttyd"
+  }
+ ],
+ "env": {
+  "TTYD_MAP": "gon_02,e_bero",
+  "TTYD_STORY": "45",
+  "TTYD_PARTY": "1",
+  "TTYD_NO_MODS": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_LABS": "archipelago",
+  "TTYD_EXIT_FRAMES": 40000,
+  "TTYD_PAUSE_ROW": "Adventure/Randomizer/Choose a seed",
+  "TTYD_PICKER": "unsupported",
+  "TTYD_PICKER_START": "{out}/user/Downloads"
+ },
+ "input": [
+  "dev pad 1 attach",
+  "wait 120",
+  "press_until_control a 3000",
+  "until still 900",
+  "wait 20",
+  "press start",
+  "wait 60",
+  "press_until_tab left settings 600",
+  "wait 30",
+  "press a",
+  "wait 60",
+  "shot page_before",
+  "press a",
+  "wait 60",
+  "shot browser",
+  "dev pad 1 ddown 4",
+  "wait 30",
+  "shot browser_down",
+  "dev pad 1 x 4",
+  "wait 60",
+  "shot cancelled",
+  "press a",
+  "wait 60",
+  "dev pad 1 ddown 4",
+  "wait 30",
+  "dev pad 1 a 4",
+  "wait 180",
+  "shot loaded",
+  "press_until_control b 600",
+  "wait 30",
+  "end"
+ ],
+ "log_must": [
+  "\\[pause\\] row 'Adventure/Randomizer/Choose a seed': the cursor on it",
+  "\\[browse\\] asked for a file[^\\n]*\\n(?:.*\\n)*?\\[browse\\] folder .*/Downloads: read, 2 rows[^\\n]*\\n(?:.*\\n)*?\\[browse\\] cancelled[^\\n]*\\n(?:.*\\n)*?\\[browse\\] asked for a file[^\\n]*\\n(?:.*\\n)*?\\[browse\\] chosen: \\S+my-room\\.apttyd[^\\n]*\\n(?:.*\\n)*?\\[apseed\\] copied: \\S+my-room\\.apttyd",
+  "\\[input\\] end"
+ ],
+ "log_must_not": [
+  "\\[flows\\] FAIL",
+  "\\[input\\] FAIL"
+ ],
+ "file_must": {
+  "user/archipelago.json": [
+   "\"seed\": ?\"archipelago/seeds/test_P1_Mario\\.apttyd\""
+  ],
+  "user/archipelago/seeds/test_P1_Mario.apttyd": []
+ },
+ "expect_shots": [
+  "page_before",
+  "browser_ui",
+  "browser_down_ui",
+  "cancelled",
+  "loaded"
+ ],
+ "timeout": 600,
+ "ui_shots": true,
+ "settings": {
+  "background_input": 1
+ }
+}

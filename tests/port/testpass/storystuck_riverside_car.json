@@ -1,0 +1,43 @@
+{
+ "desc": "Chapter 6 at Riverside Station (story 312, the Ultra Boots not found yet): a fast travel to the train's car by the platform goes to the afternoon's rsh_01_b, whose south door is the platform, not the morning's rsh_01_a, whose south door is Poshley Heights (the boots were lost for good past there)",
+ "groups": [
+  "rows071",
+  "storystuck"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_MAP": "hom_00,n_bero_1",
+  "TTYD_STORY": "312",
+  "TTYD_AREA_RECORD": "{repo}/tests/port/testpass/travel/record_ch8.txt",
+  "TTYD_TRAVEL_TO": "rsh_01_b",
+  "TTYD_TRAVEL_TO_AFTER": "400"
+ },
+ "settings": {
+  "background_input": 1,
+  "fast_travel": 1
+ },
+ "input": [
+  "until map=rsh_01_b 6000",
+  "until still 1800",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "^\\[input\\] where: map 'rsh_01_b'.*story 312\\b",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "Assertion",
+  "\\[flows\\] FAIL",
+  "\\[input\\] FAIL",
+  "\\[mapchange\\] no map",
+  "map 'pik_00'"
+ ],
+ "timeout": 600
+}

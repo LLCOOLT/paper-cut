@@ -1,0 +1,46 @@
+{
+ "desc": "0.7.1 battle pacing (Discord #support: battles too slow on a Radeon 780M handheld): Hooktail's battle with Faster battles at 2x on a slow GPU ($TTYD_TEST_RENDER_DELAY_MS 30: every frame shown 30 ms longer, about 25 a second at most) at 60 Hz, auto battle, real timing. Faster battles turn keep game speed's catch-up off; fast-forward's undrawn frames were capped at one per frame shown, so the 2x battle ran at about 1.1x and the 1x parts slow. Now a frame a field late runs undrawn too: the game frames keep the battle's clock ([pacing] game ... over 10 s: 60 at 1x, up to 120 at 2x)",
+ "groups": [
+  "battleperf"
+ ],
+ "versions": [
+  "us"
+ ],
+ "env": {
+  "TTYD_FAST": null,
+  "TTYD_FPS_LOG": 1,
+  "TTYD_WATCHDOG": 120,
+  "TTYD_GFX_STATS": 60,
+  "TTYD_REMAKE_PERF": 1,
+  "TTYD_LABS": null,
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_GOD": 1,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_MAP": "gon_04",
+  "TTYD_PARTY": "1,2",
+  "TTYD_TEST_RENDER_DELAY_MS": 30,
+  "TTYD_BATTLE_SPEED_LOG": 1
+ },
+ "input": [
+  "wait 60",
+  "battle 20",
+  "wait_seq 4 1500",
+  "where",
+  "wait 1200",
+  "where",
+  "shot battle",
+  "end"
+ ],
+ "timeout": 240,
+ "new": true,
+ "log_must": [
+  "^\\[battlespeed\\] retrace \\d+: 200%$",
+  "^\\[speed\\] 200%: the drawing a field behind, more game frames undrawn \\(keep game speed\\)$",
+  "^\\[pacing\\] caught up \\d+ frames",
+  "^\\[input\\] (frame \\d+: )?end\\b"
+ ],
+ "settings": {
+  "framerate": "60",
+  "battle_speed": 2
+ }
+}

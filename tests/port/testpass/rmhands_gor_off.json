@@ -1,0 +1,69 @@
+{
+ "desc": "The same with the hands off: the room's light moves, the GameCube's tint on everyone, the scene as long",
+ "groups": [
+  "rmhands"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_MAP": "gor_01,sekai_yami1",
+  "TTYD_STORY": "400",
+  "TTYD_EXIT_FRAMES": 40000,
+  "TTYD_SHOT_FINAL": "1",
+  "TTYD_WINDOW_SIZE": "1280x720",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_MODELS": "1",
+  "TTYD_REMAKE_MAPS": "1",
+  "TTYD_REMAKE_HANDS": "0"
+ },
+ "settings": {
+  "skip_any_scene": 0,
+  "background_input": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1
+ },
+ "input": [
+  "wait 60 # dwell",
+  "shot gor_01_0",
+  "wait 60 # dwell",
+  "shot gor_01_1",
+  "wait 60 # dwell",
+  "shot gor_01_2",
+  "wait 60 # dwell",
+  "shot gor_01_3",
+  "wait 60 # dwell",
+  "shot gor_01_4",
+  "wait 60 # dwell",
+  "shot gor_01_5",
+  "wait 60 # dwell",
+  "shot gor_01_6",
+  "wait 60 # dwell",
+  "shot gor_01_7",
+  "wait_map nok_01 6000",
+  "where",
+  "end"
+ ],
+ "expect_shots": [
+  "gor_01_0",
+  "gor_01_1",
+  "gor_01_2",
+  "gor_01_3",
+  "gor_01_4",
+  "gor_01_5",
+  "gor_01_6",
+  "gor_01_7"
+ ],
+ "log_must": [
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "the finale's hands"
+ ],
+ "timeout": 900,
+ "new": true
+}

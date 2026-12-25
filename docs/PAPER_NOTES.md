@@ -49,7 +49,7 @@ each game shows it in its own language.
   A or a tap opens (the note he faces, or the nearest other one, is); walk
   away and back to open it again (to take it back). The note's balloon steps
   aside while the wheel and the "Your note is left here." notice are up.
-- **Leaving one**: the Start menu's Multiplayer tab → **Paper notes...**. Pick a **Phrase**
+- **Leaving one**: the Start menu's Multiplayer tab → **Party and more...** → **Paper notes...**. Pick a **Phrase**
   and a **Word** with left and right (the note reads out at the top), then
   **Leave this note here**: it is left where Mario stands. Three of yours per
   room at most, ten a day in an area.
@@ -95,7 +95,7 @@ fetched or shown.
   itself. They are only drawn (their text's random numbers put back), never
   read or touched by the game, so the players' games stay the same whether
   or not one of them shows notes. Leaving and rating wait until you're out
-  of the room: the Multiplayer tab shows **Paper notes...** off a session
+  of the room: the Multiplayer tab's **Party and more...** shows **Paper notes...** off a session
   only, so a room's Start menus are the same in every game, and no note opens
   (no "!" over it: A, L and the notes' button stay the game's; a guest's tap
   of L still spins with the Spin Dash on).

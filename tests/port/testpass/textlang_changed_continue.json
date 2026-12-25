@@ -1,0 +1,84 @@
+{
+ "desc": "The European disc's text in another language from one start to the next, 2 of 2: the same file by the launcher's Continue, the text Spanish now: the same place, items and partner, every name Spanish (the Items tab, the Journal's map), a talk, and saved again",
+ "groups": [
+  "saves",
+  "resume",
+  "text_language"
+ ],
+ "versions": [
+  "eu"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "user_from": "textlang_changed_make",
+ "library": [
+  "eu"
+ ],
+ "disc": false,
+ "env": {
+  "TTYD_NO_LAUNCHER": null,
+  "TTYD_LAUNCHER_INPUT": "3:pad_start",
+  "TTYD_LANGUAGE": "es",
+  "TTYD_AUTO_TEXT": 0,
+  "TTYD_EXIT_FRAMES": 12000
+ },
+ "settings": {
+  "background_input": 1,
+  "quick_resume": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1,
+  "menu_language": 0
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control a 3000",
+  "wait 60",
+  "where",
+  "where have 0x94",
+  "shot es_loaded",
+  "press_until_menu start 600",
+  "wait 60",
+  "press right",
+  "wait 60",
+  "press right",
+  "wait 60",
+  "press a",
+  "wait 60",
+  "shot es_items",
+  "press b",
+  "wait 60",
+  "press_until_tab right 4 600",
+  "press_until_journal_map a 600",
+  "wait_journal_map - 600",
+  "shot es_map",
+  "press_until_control b 1500",
+  "hold right 90",
+  "hold up 45",
+  "press a",
+  "wait 90",
+  "shot es_block",
+  "press_until_control a 3000",
+  "wait 60",
+  "shot es_saved",
+  "end"
+ ],
+ "expect_shots": [
+  "es_loaded",
+  "es_items",
+  "es_map",
+  "es_block"
+ ],
+ "log_must": [
+  "^\\[warp\\] save resume_G8MP01\\.gci .*as file 1",
+  "\\[savefiles\\] file \\w+ saved",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "font: no glyph for"
+ ],
+ "exit": "any",
+ "timeout": 300
+}

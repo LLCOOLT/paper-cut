@@ -16,7 +16,8 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const worker = path.resolve(here, "../../port/relay/src/index.js");
+// ($TESTPASS_RELAY_SRC: the port/relay of another checkout, as testpass.py's own rooms take it)
+const worker = path.resolve(process.env.TESTPASS_RELAY_SRC || path.resolve(here, "../../port/relay"), "src/index.js");
 
 // A Durable Object's storage, as the classes use it (compat.mjs's makeStorage)
 function makeStorage() {
@@ -123,10 +124,14 @@ const dailyFill = dailyAt >= 0 ? Number(args[dailyAt + 1]) || 0 : 0;
 async function fillFirst(pathAndQuery) {
   const url = new URL("https://relay" + pathAndQuery);
   const day = url.pathname.match(/^\/daily\/(\d{8})$/);
-  if (day && dailyFill > 0 && !filled.has("daily|" + day[1])) {
-    filled.add("daily|" + day[1]);
+  // (a board each logic of the randomizer has: ?logic=N)
+  const logic = url.searchParams.get("logic");
+  const dayBoard = day && "daily|" + day[1] + "|" + (logic || "");
+  if (day && dailyFill > 0 && !filled.has(dayBoard)) {
+    filled.add(dayBoard);
     for (let i = 0; i < dailyFill; i++) {
-      await through("GET", `/daily/${day[1]}?name=Runner%20${i + 1}&ms=${(20 + i) * 60000}&game=G8ME01&v=dev`,
+      await through("GET", `/daily/${day[1]}?name=Runner%20${i + 1}&ms=${(20 + i) * 60000}&game=G8ME01&v=dev` +
+                           (logic ? "&logic=" + logic : ""),
                     undefined, "198.51.100." + (150 + i));
     }
     return;
@@ -146,12 +151,18 @@ async function fillFirst(pathAndQuery) {
   }
 }
 
+// --no-logic: a relay from before the boards by logic, which never looks at the word
+const noLogic = args.includes("--no-logic");
+
 let fillChain = Promise.resolve();
 const server = http.createServer((req, res) => {
   const chunks = [];
   req.on("data", (c) => chunks.push(c));
   req.on("end", async () => {
     try {
+      if (noLogic) {
+        req.url = req.url.replace(/([?&])logic=[^&]*&?/, "$1").replace(/[?&]$/, "");
+      }
       // (one fill at a time, and every request waits for the fills before it: two requests at once never pass
       // a fill under way, as a time sent before the last seeded one did, r12 daily_standin_board)
       const fill = fillChain.then(() => fillFirst(req.url));

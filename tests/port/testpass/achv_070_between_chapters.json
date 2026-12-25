@@ -1,0 +1,58 @@
+{
+ "desc": "A file saved by 0.7.0 between Hooktail's end and Boggly Woods (story 60, chapter 1's end past but not paid: 0.7.0 paid it at 71), hardcore, a Quick Start and played as Luigi: chapter 1 still counts as Boggly Woods begins: Fast Forward, One Life, and one chapter as Luigi. Before, none could be earned any more.",
+ "groups": [
+  "achievements"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_ACHIEVEMENT_FILE": "3",
+  "TTYD_EXIT_FRAMES": 1200,
+  "TTYD_STORY": "60"
+ },
+ "settings": {
+  "background_input": 1,
+  "achievements": 1,
+  "playable_luigi": 1
+ },
+ "input": [
+  "wait 60",
+  "gsw 2040 197",
+  "wait 140",
+  "story_played 71",
+  "wait 300",
+  "end"
+ ],
+ "log_must": [
+  "^\\[achievement\\] Fast Forward$",
+  "^\\[achievement\\] One Life$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 420,
+ "user_gen": [
+  {
+   "script": "tools/port/achv_record.py",
+   "args": [
+    "name=Luigi",
+    "c quick_start 1"
+   ],
+   "dest": "Achievements/G8ME01/file3.txt"
+  }
+ ],
+ "file_must": {
+  "user/Achievements/G8ME01/file3.txt": [
+   "(?m)^c luigi_chapters 1$",
+   "(?m)^c hardcore_ch1 1$",
+   "(?m)^c quick_start_ch1 1$"
+  ]
+ }
+}

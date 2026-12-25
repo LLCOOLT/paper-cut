@@ -1,0 +1,60 @@
+{
+ "desc": "Fighters' shadows, Smorg (rsh_06_a, battle 1): the swarm casts as one crowd, its tentacles each their own, no round shadow left under it",
+ "groups": [
+  "rmbshadow"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_MODELS": "1",
+  "TTYD_REMAKE_MAPS": "1",
+  "TTYD_REMAKE_FIGHTSHADOW": "1",
+  "TTYD_WINDOW_SIZE": "1280x720",
+  "TTYD_MAP": "rsh_06_a",
+  "TTYD_STORY": "331",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_SHOT_FINAL": "1",
+  "TTYD_EXIT_FRAMES": 9000
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "widescreen": 1,
+  "remake_look": 2,
+  "remake_models_on": 1,
+  "remake_maps_on": 1
+ },
+ "input": [
+  "press_until_control b 1500",
+  "wait 30",
+  "battle 1",
+  "until battle menu mario 3000",
+  "wait 60",
+  "shot rest",
+  "wait 60",
+  "shot later",
+  "end"
+ ],
+ "expect_shots": [
+  "rest",
+  "later"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[remake3d\\] fight \\S+: [1-9]\\d* of \\d+ casters, light ",
+  "^\\[remake3d\\] swarm: \\d+ of the remake's figures"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 900
+}

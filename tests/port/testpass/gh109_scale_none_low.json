@@ -16,6 +16,7 @@
   "TTYD_PARTY": "1",
   "TTYD_EXIT_FRAMES": 12000,
   "AURORA_REPLACEMENT_VERIFY": "1",
+  "TTYD_SHOT_LIVE": "1",
   "TTYD_TEXPACK_BUDGET_MB": "64"
  },
  "settings": {

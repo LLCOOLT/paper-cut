@@ -1,0 +1,50 @@
+{
+ "desc": "A player's report: Hold to Spring Jump on, a standing jump by a tap (1 frame, then 5) rises to a held jump's top, about 38 (it was the lowest one: A is up as it begins, and the game cuts a jump short for that)",
+ "groups": [
+  "spring_jump",
+  "release"
+ ],
+ "versions": [
+  "us"
+ ],
+ "env": {
+  "TTYD_MAP": "hei_00",
+  "TTYD_STORY": "405",
+  "TTYD_JUMP_LOG": "1",
+  "TTYD_EXIT_FRAMES": 2000
+ },
+ "settings": {
+  "playable_luigi": 0,
+  "hold_spring": 1
+ },
+ "input": [
+  "press_until_control b 900",
+  "give 0x7",
+  "give 0x8",
+  "goto -100 27 50",
+  "until still 900",
+  "wait 20",
+  "press a",
+  "watch 60",
+  "expect motion stand 30",
+  "wait 20",
+  "stick 0 0 5 a",
+  "release",
+  "watch 60",
+  "expect motion stand 30",
+  "wait 20",
+  "stick 100 0 20",
+  "stick 100 0 5 a",
+  "stick 100 0 20",
+  "release",
+  "watch 60",
+  "expect motion stand 30",
+  "wait 20",
+  "end"
+ ],
+ "log_must": [
+  "(?:\\[jump\\] a plain jump \\(a tap[^\\n]*\\n(?:(?!\\[jump\\])[^\\n]*\\n)*\\[jump\\] a jump: the top 3[789]\\.[\\s\\S]*){2}"
+ ],
+ "timeout": 300,
+ "backend": "headless"
+}

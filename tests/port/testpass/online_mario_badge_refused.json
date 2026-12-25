@@ -1,0 +1,62 @@
+{
+ "desc": "the guest playing Mario puts on a badge the party has no BP for by the time the host's game hears of it: it comes off again on the guest's screen and the reason is said (before: the guest's game wore a badge the world's Mario didn't)",
+ "groups": [
+  "online",
+  "together"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "21",
+  "TTYD_GSWF": "235",
+  "TTYD_EXIT_FRAMES": 3600
+ },
+ "online": {
+  "pace": 60,
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 200",
+     "maxbp 0",
+     "give 0xF0",
+     "wait 2600"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_SYNC_SEAT_YES": "1"
+    },
+    "log_must_not": [
+     "status: party .*, 1 badges worn"
+    ],
+    "log_must": [
+     "co-op: seats|co-op: the seats changed: 1:2 2:1"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait 3400"
+    ],
+    "env": {
+     "TTYD_SYNC_SEAT_ASK_AT": "700:1",
+     "TTYD_SYNC_ITEM_TEST": "1852:0xF0"
+    },
+    "log_must": [
+     "test: this guest \\(Mario\\) puts on badge 240",
+     "1 worn badges here as the host's Mario wears them"
+    ]
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false
+  },
+  "faults": "delay:70-80"
+ },
+ "timeout": 360
+}

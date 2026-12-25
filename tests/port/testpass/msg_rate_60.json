@@ -1,0 +1,47 @@
+{
+ "desc": "GitHub #136, the reference: Goombella's hint (H) at Rogueport's harbor, 60 Hz (Frame rate's original). How far the message has printed every 10 game frames of its first 150 (Goombella's 22-letter hint prints in about 35) ($TTYD_MSG_TYPE_TRACE): the 120 Hz and display-rate rows must print the same letters on the same game frames",
+ "groups": [
+  "interp",
+  "msg_rate"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_EXIT_FRAMES": 6000,
+  "TTYD_MSG_TYPE_TRACE": 150,
+  "TTYD_WINDOW_SIZE": "640x480"
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "partner_hint": 1
+ },
+ "input": [
+  "wait 240",
+  "press_until_control b 1500",
+  "wait 30",
+  "key H 4",
+  "wait 160",
+  "where",
+  "press_until_control a 2000",
+  "wait 60",
+  "end"
+ ],
+ "log_must": [
+  "^\\[msgtype\\] message 1 frame 30: ",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "OSPanic",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 400,
+ "shots_unchecked": true
+}

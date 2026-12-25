@@ -1,0 +1,93 @@
+{
+ "desc": "Luigi's challenge and each in their own game, the guest's on and the host's off: the guest's level 10 file (9 BP raised to 16) reaches level 11 in the room (+3). The host takes 9, then 12, never the challenge's 7; the guest leaves, turns the challenge off and has 12",
+ "groups": [
+  "luigichal",
+  "online"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01,s_bero",
+  "TTYD_STORY": 21,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_GOD": 1,
+  "TTYD_LUIGICHAL_COSTS": "1",
+  "TTYD_LABS": "all",
+  "TTYD_SET_lab_online_own": "1",
+  "TTYD_EXIT_FRAMES": 16000
+ },
+ "online": {
+  "players": [
+   {
+    "role": "host",
+    "env": {
+     "TTYD_SYNC_PICK": -1
+    },
+    "input": [
+     "wait_seq 2 4000",
+     "press_until_control b 3000",
+     "wait_peer here 6000",
+     "wait_peer !here 9000",
+     "wait 200",
+     "where",
+     "end"
+    ],
+    "log_must": [
+     "(?s)pouch: level 1, BP 3, record 0 0 0.*pouch: level 10, BP 9, record 0 0 0.*pouch: level 11, BP 12, record 0 0 0.*\\[input\\] end"
+    ],
+    "log_must_not": [
+     "OSPanic",
+     "DRIFT",
+     ", record (?!0 0 0)",
+     "BP 1[69]",
+     "\\[luigichal\\] file"
+    ],
+    "settings": {
+     "challenge_luigi": 0
+    }
+   },
+   {
+    "role": "guest",
+    "env": {
+     "TTYD_SYNC_AT": 1200
+    },
+    "input": [
+     "wait_seq 2 4000",
+     "maxbp 16",
+     "gsw 1692 7",
+     "gsw 1694 1",
+     "level 10",
+     "press_until_control b 3000",
+     "wait_peer here 9000",
+     "wait 600",
+     "maxbp 19",
+     "level 11",
+     "wait 600",
+     "online leave",
+     "wait 300",
+     "setting challenge_luigi 0",
+     "wait 200",
+     "where",
+     "end"
+    ],
+    "log_must": [
+     "(?s)pouch: level 10, BP 16, record 7 0 1.*pouch: level 11, BP 19, record 7 0 1.*after the leave:.*file off: BP 19 -> 12 .*pouch: level 11, BP 12, record 0 0 0.*\\[input\\] end"
+    ],
+    "log_must_not": [
+     "OSPanic",
+     "DRIFT"
+    ],
+    "settings": {
+     "challenge_luigi": 1
+    }
+   }
+  ],
+  "check": {
+   "progress": false
+  }
+ },
+ "timeout": 700
+}

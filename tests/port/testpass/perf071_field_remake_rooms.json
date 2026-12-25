@@ -1,0 +1,36 @@
+{
+ "desc": "Keelhaul Key's jungle field in the remake rooms with a warm pipeline cache (GitHub #138 follow-up): the field's own frame time ([remakeperf] second lines) with Mario standing, unprofiled (the sampling profiler, TTYD_PROFILE, slows this room to 8-10 frames a second while it samples)",
+ "groups": [
+  "perf071"
+ ],
+ "versions": [
+  "us"
+ ],
+ "env": {
+  "TTYD_FAST": null,
+  "TTYD_FPS_LOG": 1,
+  "TTYD_WATCHDOG": 120,
+  "TTYD_MAP": "muj_01",
+  "TTYD_STORY": 405,
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_GOD": 1,
+  "TTYD_PROFILE": null,
+  "TTYD_LABS": null,
+  "TTYD_REMAKE_PERF": 1,
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_MODELS": "1",
+  "TTYD_REMAKE_MAPS": "1",
+  "TTYD_PROFILE_FRAMES": null
+ },
+ "input": [
+  "wait 1600",
+  "where",
+  "end"
+ ],
+ "timeout": 240,
+ "new": true,
+ "log_must": [
+  "^\\[remakeperf\\] second ",
+  "^\\[input\\] (frame \\d+: )?end\\b"
+ ]
+}

@@ -1,0 +1,54 @@
+{
+ "desc": "The status bar's two more button hints (0.7.1), the remake's bar: two partners with Mario and the Partner hint on, Mario standing still until the bar comes by itself: Partners and Hint beside the D-pad's four, over neither",
+ "groups": [
+  "remake_pages"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_MAP": "hei_01",
+  "TTYD_STORY": "25",
+  "TTYD_PARTY": "2,1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 6000
+ },
+ "settings": {
+  "background_input": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1,
+  "remake_levels_060": 1,
+  "remake_look": 0,
+  "remake_menus": 2,
+  "remake_rooms": 0,
+  "remake_m_windows": 0,
+  "remake_m_hud": 1,
+  "partner_hint": 1,
+  "partner_wheel": 1
+ },
+ "input": [
+  "wait 300",
+  "press_until_control b 1500",
+  "wait 600",
+  "shot hints",
+  "end"
+ ],
+ "expect_shots": [
+  "hints"
+ ],
+ "log_must": [
+  "^\\[remake ui\\] status bar layout: read ",
+  "^\\[hud\\] button hints beside the D-pad's: 2, \\{SWAP\\} ",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\[input\\] FAIL",
+  "^\\[remake ui\\] status bar: the game's bar"
+ ],
+ "timeout": 400
+}

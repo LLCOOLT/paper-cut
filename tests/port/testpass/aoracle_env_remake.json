@@ -1,0 +1,88 @@
+{
+ "desc": "Audio oracle, the remake's environment silences on its music (remake_snd_env_pc.c): Twilight Town, a talk with a villager (the letterbox bars' cinema volume and the talk's music volume, the lower one counting, over its fade, back when Mario is let go), the Start menu (the menu's volume at once, back over its fade), then Petal Meadows' Start menu; each step of the playing file's gain against the remake's own values and the file's own voice settings (env flags), within 1 dB; never a track twice, no gap or clip",
+ "groups": [
+  "audio",
+  "audio_oracle",
+  "aoracle_remake",
+  "remake_env"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "env": {
+  "TTYD_AUDIO_WAV": "{out}/audio.wav",
+  "TTYD_AUDIO_RATE": 48000,
+  "TTYD_MUSIC_LOG": 1,
+  "TTYD_MAP": "usu_00",
+  "TTYD_STORY": "354",
+  "TTYD_EXIT_FRAMES": 15000,
+  "TTYD_REMAKE_MUSIC_DIR": "{remakedir}",
+  "TTYD_REMAKE_ROOMS_DEV": 1
+ },
+ "settings": {
+  "sfx_volume": 0,
+  "ambience_volume": 0,
+  "remake_music": 1,
+  "background_input": 1
+ },
+ "input": [
+  "wait 200",
+  "until still 900",
+  "wait 7200  # (a fresh user folder: the remake's sound tables are made from its files first, a minute or two)",
+  "wait 400",
+  "walk_to npc 4 600",
+  "wait 30",
+  "hold a 6",
+  "wait 400",
+  "press a",
+  "wait 150",
+  "press a",
+  "wait 150",
+  "press a",
+  "wait 150",
+  "press a",
+  "wait 150",
+  "press a",
+  "wait 150",
+  "press a",
+  "wait 150",
+  "press a",
+  "wait 150",
+  "press a",
+  "wait 400",
+  "press start",
+  "wait 300",
+  "press b",
+  "wait 400",
+  "practice warp hei_02",
+  "wait_map hei_02 1200",
+  "until still 900",
+  "wait 400",
+  "press start",
+  "wait 300",
+  "press b",
+  "wait 400",
+  "end"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[music log\\] frame \\d+: env talk in: opt 0\\.[0-9]+",
+  "^\\[music log\\] frame \\d+: env (talk in \\+ )?menu in: opt 0\\.[0-9]+",
+  "^\\[music log\\] \\S+ env flags 0x[0-9a-f]+",
+  "^\\[music log\\] frame \\d+: env ([a-z ]+ \\+ )?cinema in( \\+ [a-z ]+)?: opt 0\\.[0-9]+"
+ ],
+ "log_must_not": [
+  "STUCK",
+  "OSPanic",
+  "\\[input\\] FAIL",
+  "TWICE: "
+ ],
+ "timeout": 900,
+ "audio_oracle": {
+  "need_music": true,
+  "env_min": 3,
+  "steps": true
+ }
+}

@@ -103,7 +103,7 @@ def sweep(tag, name, number, host, look):
         # off) ends the sweep there, so the moves after it in the list may not come)
         if m == "Fan Smack":
             continue  # (after Spook in the list: the fight is over; its own row is pm64ac_mash_fan_smack)
-        must.append("^\\[movesweep\\] \\S+ '" + m + "' \\(row \\d+ of \\d+, rank 2\\): the move took \\d+ frames$")
+        must.append("^\\[movesweep\\] \\S+ '" + m + "' \\(row \\d+ of \\d+, rank 2\\): the move took \\d+ frames\\b")
     return {
         "desc": f"PM64 move timing ({'TTYD look, the community models' if look == 'ttyd' else 'the PM64 sprites'}): "
                 f"{name}'s every move ({', '.join(EVERY[tag])}) at Ultra rank, the commands Automatic, in the "
@@ -271,7 +271,7 @@ def stills(row, tag, moves, look, every, why, press=None):
         "input": list(SWEEP_INPUT),
         "shots_partial": True,
         "expect_shots": ["battle_01_start"],
-        "log_must": ["^\\[movesweep\\] \\S+ '" + moves.split(",")[0] + "' \\(row \\d+ of \\d+, rank 2\\): the move took \\d+ frames$"],
+        "log_must": ["^\\[movesweep\\] \\S+ '" + moves.split(",")[0] + "' \\(row \\d+ of \\d+, rank 2\\): the move took \\d+ frames\\b"],
         "log_must_not": ["\\[movesweep\\] .*STUCK", "\\[story\\] STUCK"],
         "timeout": 900,
     }

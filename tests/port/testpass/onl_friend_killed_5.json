@@ -1,0 +1,77 @@
+{
+ "desc": "Friends (onl-friend): the host's program ends in the pair's room and is opened again 5 s later: Play with that friend takes them both back into a room of their own with no code",
+ "groups": [
+  "online"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "env": {
+  "TTYD_MAP": "gor_01,s_bero",
+  "TTYD_STORY": "21",
+  "TTYD_PARTY": "1",
+  "TTYD_SYNC_STUN": "none",
+  "TTYD_EXIT_FRAMES": 14000
+ },
+ "online": {
+  "link": "local",
+  "check": {
+   "progress": false
+  },
+  "players": [
+   {
+    "role": "host",
+    "backend": "offscreen",
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_FRIEND_AT": "1:add:2,1:until:1,1:leave,1:play:0,1:host,1:joined",
+     "TTYD_SYNC_BACKGROUND_AT": "5000:1000:kill"
+    },
+    "input": [
+     "wait 13700"
+    ],
+    "log_must": [
+     "the system ends the app",
+     "\\[testpass\\] host: the program ended",
+     "\\[friends\\] test: play: done"
+    ],
+    "log_must_not": [
+     "\\[flows\\] FAIL",
+     "\\[friends\\].*Test (Host|Guest)"
+    ],
+    "relaunch": {
+     "env": {
+      "TTYD_SYNC_HOST_ROOM": null,
+      "TTYD_SYNC_HOST": null,
+      "TTYD_FRIEND_AT": "300:play:0,1:host,1:joined,1:until:1,1:list",
+      "TTYD_EXIT_FRAMES": 7000
+     },
+     "input": [
+      "wait 6800"
+     ],
+     "delay": 5
+    }
+   },
+   {
+    "role": "guest",
+    "backend": "offscreen",
+    "env": {
+     "TTYD_FRIEND_AT": "1:until:1,1:leave,900:play:0,1:wait,1:joined",
+     "TTYD_FIELD_ASK": "yes"
+    },
+    "input": [
+     "wait 13700"
+    ],
+    "log_must": [
+     "\\[friends\\] play: the proof"
+    ],
+    "log_must_not": [
+     "\\[flows\\] FAIL",
+     "\\[friends\\].*Test (Host|Guest)"
+    ]
+   }
+  ]
+ },
+ "timeout": 700
+}

@@ -9,7 +9,8 @@
  "backend": "headless",
  "env": {
   "TTYD_MAP": "gor_01",
-  "TTYD_EXIT_FRAMES": 4800
+  "TTYD_EXIT_FRAMES": 4800,
+  "TTYD_SET_lab_online_own": "1"
  },
  "online": {
   "pace": 100,

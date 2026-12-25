@@ -1,0 +1,103 @@
+{
+ "desc": "0.7.1 playtest: an item list (the Rogueport shop's sell list, its talk read out slowly: $TTYD_AUTO_TEXT_DELAY) with Remake menus: the remake's finger cursor points at the row chosen, its fingertip where the game's hand's is (before: a third of a row above it, the remake finger's tip high in its picture). Shots every 25 frames from the talk to the list at rest",
+ "groups": [
+  "rmhud",
+  "remake_2d"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_GSWF": "0",
+  "TTYD_STORY_KICK": "talk:shopper_talk_evt",
+  "TTYD_STORY_KICK_AFTER": "1100",
+  "TTYD_AUTO_CHOICE": "*:1",
+  "TTYD_AUTO_TEXT_DELAY": "150"
+ },
+ "settings": {
+  "background_input": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1,
+  "remake_levels_060": 1,
+  "remake_look": 0,
+  "remake_menus": 2,
+  "remake_rooms": 0,
+  "remake_m_windows": 1,
+  "remake_m_icons": 1,
+  "remake_m_hud": 1,
+  "remake_m_battle": 1,
+  "skip_any_scene": 1
+ },
+ "input": [
+  "wait 240",
+  "press_until_control b 1500",
+  "wait 30",
+  "give 0x8A",
+  "give 0x94",
+  "give 0x94",
+  "give 0x94",
+  "give 0x84",
+  "give 0x84",
+  "give 0x8",
+  "give 0x8",
+  "wait 900",
+  "wait 25",
+  "shot s00",
+  "wait 25",
+  "shot s01",
+  "wait 25",
+  "shot s02",
+  "wait 25",
+  "shot s03",
+  "wait 25",
+  "shot s04",
+  "wait 25",
+  "shot s05",
+  "wait 25",
+  "shot s06",
+  "wait 25",
+  "shot s07",
+  "wait 25",
+  "shot s08",
+  "wait 25",
+  "shot s09",
+  "wait 25",
+  "shot s10",
+  "wait 25",
+  "shot s11",
+  "wait 25",
+  "shot s12",
+  "wait 25",
+  "shot s13",
+  "wait 25",
+  "shot s14",
+  "wait 25",
+  "shot s15",
+  "end"
+ ],
+ "expect_shots": [
+  "s00",
+  "s01",
+  "s02",
+  "s03"
+ ],
+ "log_must": [
+  "^\\[remake icons\\] set registered: .*icons-t11[/\\\\]hud$",
+  "^\\[remake ui\\] set registered: .*ui-t62$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "OSPanic",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 600
+}

@@ -1,0 +1,56 @@
+{
+ "desc": "GitHub #136 (the report's Frame rate: The display's rate): the same hint as msg_rate_60 on a 165 Hz display ($TTYD_TEST_DISPLAY_HZ; 2.75 frames shown a game frame, uneven). The letters printed by each game frame the same as at 60 Hz (log_same_as)",
+ "groups": [
+  "interp",
+  "msg_rate"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_EXIT_FRAMES": 6000,
+  "TTYD_MSG_TYPE_TRACE": 150,
+  "TTYD_WINDOW_SIZE": "640x480",
+  "TTYD_FRAMERATE": "display",
+  "TTYD_TEST_DISPLAY_HZ": 165
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "partner_hint": 1
+ },
+ "input": [
+  "wait 240",
+  "press_until_control b 1500",
+  "wait 30",
+  "key H 4",
+  "wait 160",
+  "where",
+  "press_until_control a 2000",
+  "wait 60",
+  "end"
+ ],
+ "log_must": [
+  "^\\[interp\\] 2\\.75 frames per game frame \\(165 Hz\\)$",
+  "^\\[msgtype\\] message 1 frame 30: ",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "OSPanic",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 400,
+ "shots_unchecked": true,
+ "log_same_as": {
+  "scenario": "msg_rate_60",
+  "lines": [
+   "^\\[msgtype\\] "
+  ]
+ }
+}

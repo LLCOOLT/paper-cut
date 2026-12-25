@@ -1,0 +1,57 @@
+{
+ "desc": "PM64 jump on, PM64 hammer off (PM64 sounds Off): in Petal Meadows Mario's jumps are Paper Mario's, his hammer swings stay the game's (logged as played, none armed as PM64's)",
+ "groups": [
+  "pm64sfx",
+  "pm64sfx_split"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_MAP": "hei_00",
+  "TTYD_STORY": "24",
+  "TTYD_PM64_ROM": "{pm64rom}",
+  "TTYD_PM64_SFX_LOG": 1,
+  "TTYD_SFX_LOG": 1,
+  "TTYD_EXIT_FRAMES": 3000
+ },
+ "settings": {
+  "music_volume": 0,
+  "ambience_volume": 0,
+  "pm64_sfx": 0,
+  "pm64_sfx_general": 0,
+  "pm64_sfx_jump": 1,
+  "pm64_sfx_hammer": 0
+ },
+ "input": [
+  "press_until_control b 900",
+  "wait 60",
+  "press a",
+  "wait 60",
+  "press a",
+  "wait 60",
+  "press a",
+  "wait 90",
+  "press b",
+  "wait 60",
+  "press b",
+  "wait 60",
+  "press b",
+  "wait 90",
+  "end"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[pm64sfx\\] SFX_MARIO_JUMP1 -> 0x\\w+ QUICK_PLAYER_JUMP ",
+  "^\\[sfx log\\] frame \\d+: SFX_MARIO_HAMMER_"
+ ],
+ "log_must_not": [
+  "STUCK",
+  "OSPanic",
+  "\\[input\\] FAIL",
+  "^\\[pm64sfx\\] SFX_MARIO_HAMMER_"
+ ],
+ "timeout": 300
+}

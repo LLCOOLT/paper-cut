@@ -1,0 +1,53 @@
+{
+ "desc": "A file saved by the released 0.7.0: an ordinary one, with its own settings",
+ "groups": [
+  "saves",
+  "save_safety",
+  "upgrade070"
+ ],
+ "versions": [
+  "us"
+ ],
+ "tree": "ref070",
+ "settings": {
+  "background_input": 1,
+  "autosave": 0,
+  "settings_per_file": 1
+ },
+ "env": {
+  "TTYD_LABS": null,
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 15000,
+  "TTYD_LOAD_SAVE": "{out}/user/start.gci",
+  "TTYD_LOAD_SAVE_SLOT": "0"
+ },
+ "user_gen": [
+  {
+   "script": "tools/port/save_card.py",
+   "args": [
+    "06_petalburg,id=aa01,char=mario,s.difficulty=2,stored=148/149,pieces=7"
+   ],
+   "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+  },
+  {
+   "script": "tools/port/save_card.py",
+   "args": [
+    "06_petalburg,id=aa01,char=mario,s.difficulty=2,stored=148/149,pieces=7"
+   ],
+   "dest": "start.gci"
+  }
+ ],
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control a 3000",
+  "wait 120",
+  "where",
+  "save",
+  "wait 200",
+  "end"
+ ],
+ "log_must": [
+  "\\[input\\] save: slot 0, map 'hei_00'"
+ ],
+ "timeout": 500
+}

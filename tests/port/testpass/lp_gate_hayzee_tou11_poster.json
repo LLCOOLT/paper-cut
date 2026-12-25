@@ -1,0 +1,53 @@
+{
+ "desc": "Luigi's partners joined and worn, playing as Luigi: in Glitzville's back room (tou_11) Hayzee is in Flurrie's place; Luigi at the poster (a_pos_1), facing east (right), X held: Hayzee's belt (Flurrie's gust underneath, his own use routed through the slot) blows it away through the game's own blow-away piece (GSWF_TOU11_POSTER_BLOWN), a second gust target beside gor_02's wall cover; Luigi in control after",
+ "groups": [
+  "luigi_partners",
+  "luigi_partners_gate"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_EXIT_FRAMES": 8000,
+  "TTYD_LUIGI_JOINED": 16,
+  "TTYD_LUIGI_WORN": "4"
+ },
+ "settings": {
+  "pm64_partners": 0,
+  "luigi_partners": 1,
+  "playable_luigi": 1
+ },
+ "input": [
+  "wait 120",
+  "press_until_control b 1500",
+  "wait 30",
+  "goto a_pos_1",
+  "wait 30",
+  "where",
+  "hold right 4",
+  "wait 20",
+  "hold x 300",
+  "wait 150",
+  "where flag GSWF_TOU11_POSTER_BLOWN",
+  "where after",
+  "end"
+ ],
+ "log_must": [
+  "^\\[luigi_partners\\] Hayzee in partner slot 5$",
+  "^\\[luigi_partners\\] Hayzee's field move: his own$",
+  "\\[input\\] where flag GSWF_TOU11_POSTER_BLOWN \\(\\d+\\) = 1",
+  "where: map 'tou_11', .*control 1, .*partner 5 "
+ ],
+ "log_must_not": [
+  "\\[tex\\] draw skipped",
+  "\\[eff\\] effect skipped",
+  "walk_to \\S+: not reached",
+  "\\[story\\] STUCK",
+  "\\[host_jobs\\] X prompt over Mario"
+ ],
+ "timeout": 400,
+ "start": "tou_11.s405.p5-1-2-3-4-6-7",
+ "backend": "offscreen"
+}

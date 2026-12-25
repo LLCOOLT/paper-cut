@@ -1,0 +1,45 @@
+{
+ "desc": "tik_06 (the Pit of 100 Trials' entrance) with every remake map switch on: the remake's Save Block and Heart Block placed either side of the Pit's pipe, captured from between them",
+ "groups": [
+  "world",
+  "maps_remake"
+ ],
+ "versions": [
+  "us",
+  "jp",
+  "eu"
+ ],
+ "env": {
+  "TTYD_MAP": "tik_06",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 3000
+ },
+ "settings": {
+  "remake_warp_pipes": 1,
+  "remake_shortcut_pipes": 1,
+  "remake_express_skip": 1,
+  "remake_chapter_shortcuts": 1,
+  "remake_keelhaul": 1,
+  "remake_steeple_stairs": 1,
+  "remake_twilight": 1,
+  "remake_blocks": 1,
+  "remake_ambushes": 0,
+  "remake_merchants": 1
+ },
+ "input": [
+  "wait 5",
+  "goto 0 10 -150",
+  "wait 120",
+  "where",
+  "shot near",
+  "end"
+ ],
+ "expect_shots": [
+  "near"
+ ],
+ "timeout": 200,
+ "log_must": [
+  "\\[map edits\\] tik_06: save_block",
+  "\\[map edits\\] tik_06: heart_block"
+ ]
+}

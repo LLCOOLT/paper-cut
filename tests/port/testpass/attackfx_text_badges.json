@@ -1,0 +1,74 @@
+{
+ "desc": "TTYD's own Attack FX R, B, G, Y and P each say which sound they make on the Badges page",
+ "groups": [
+  "pm64_attackfx",
+  "attackfx_text"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_BADGES": "0x13B,0x13C,0x13D,0x13E,0x13F",
+  "TTYD_EXIT_FRAMES": 20000
+ },
+ "settings": {
+  "background_input": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "wait 30",
+  "press_until_menu start 600",
+  "wait 50",
+  "press_until_tab right badges 600",
+  "wait 30",
+  "press a",
+  "wait 40",
+  "press a",
+  "wait 40",
+  "shot menu_P",
+  "press down",
+  "wait 30",
+  "shot menu_Y",
+  "press down",
+  "wait 30",
+  "shot menu_G",
+  "press down",
+  "wait 30",
+  "shot menu_B",
+  "press down",
+  "wait 30",
+  "shot menu_R",
+  "press down",
+  "wait 30",
+  "press_until_control b 900",
+  "wait 30",
+  "end"
+ ],
+ "expect_shots": [
+  "menu_P",
+  "menu_Y",
+  "menu_G",
+  "menu_B",
+  "menu_R"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[attackfx\\] text menu_pikkyoro_R: Mario's attacks chirp like a cricket\\.$",
+  "^\\[attackfx\\] text menu_pikkyoro_Y: Mario's attacks ring like a bell that rises in pitch\\.$",
+  "^\\[attackfx\\] text menu_pikkyoro_B: Mario's attacks squeak like a mouse\\.$",
+  "^\\[attackfx\\] text menu_pikkyoro_G: Mario's attacks giggle like a princess\\.$",
+  "^\\[attackfx\\] text menu_pikkyoro_P: Mario's attacks growl like the Koopa King\\.$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\[input\\] FAIL",
+  "\\[flows\\] FAIL"
+ ],
+ "timeout": 900
+}

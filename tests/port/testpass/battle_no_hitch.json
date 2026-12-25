@@ -1,0 +1,65 @@
+{
+ "desc": "No freeze as a story battle starts or ends (a player's phone, Playtest 2: the sound cut out 0.3 s at every battle's start and end, never in roguelike): two fights won in hei_00 and a third begun, with Retry on Game Over and Retry this battle on, every sync made 200 ms slower. From the second fight on the game's thread syncs no file but a new one's first write; each retry state holds it under 150 ms, copied at one moment and packed off its thread (before: 190 to 290 ms on a busy PC, and syncs at each battle)",
+ "groups": [
+  "world",
+  "battle_no_hitch"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_MAP": "hei_00",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 60000,
+  "TTYD_GOD": "1",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_WAIT_LOG": "1",
+  "TTYD_SLOW_FLUSH": "200",
+  "TTYD_STATE_CHECK": "1"
+ },
+ "settings": {
+  "gameover_retry": 1,
+  "battle_retry": 1,
+  "background_input": 1,
+  "skip_any_scene": 1
+ },
+ "input": [
+  "wait 240",
+  "press_until_control b 1500",
+  "wait 30",
+  "battle 4",
+  "wait_seq 4 1500",
+  "wait_seq 2 20000",
+  "wait 200",
+  "battle 4",
+  "wait_seq 4 1500",
+  "wait_seq 2 20000",
+  "wait 200",
+  "shot field_again",
+  "battle 4",
+  "wait_seq 4 1500",
+  "wait 60",
+  "end"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[savestate\\] the copy is of one moment: yes",
+  "^\\[savestate\\] state 11 packed off the game's thread: ",
+  "(?s)\\[wait\\] sequence 2 -> 4:.*\\[wait\\] sequence 4 -> 2:.*\\[wait\\] sequence 2 -> 4: 0 flushes and \\d+ of new files \\(\\d+ ms\\), [1-9]\\d* states? held.*\\[wait\\] sequence 4 -> 2: 0 flushes and \\d+ of new files \\(\\d+ ms\\), [1-9]\\d* states? held.*\\[wait\\] sequence 2 -> 4: 0 flushes and \\d+ of new files \\(\\d+ ms\\), [1-9]\\d* states? held"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "STUCK",
+  "one moment: NO",
+  "packed on the game's thread",
+  "^\\[wait\\] the game's thread: held for a save state, (1[5-9]\\d|[2-9]\\d\\d|\\d{4,})\\."
+ ],
+ "timeout": 600,
+ "expect_shots": [
+  "field_again"
+ ]
+}

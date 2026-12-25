@@ -1,0 +1,62 @@
+{
+ "desc": "the guest playing Mario puts a badge on: both games wear it, with the same BP left, and a badge the host's Mario wore before the join is worn on the guest's screen too (before: each game wore its own)",
+ "groups": [
+  "online",
+  "together"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "21",
+  "TTYD_GSWF": "235",
+  "TTYD_EXIT_FRAMES": 3600
+ },
+ "online": {
+  "pace": 60,
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 200",
+     "maxbp 9",
+     "give 0xF0",
+     "wait 3000"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_SYNC_SEAT_YES": "1",
+     "TTYD_BADGES": "0xF5"
+    },
+    "log_must": [
+     "co-op: player 2.*badge 240",
+     "status: party .*, 2 badges worn"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait 3400"
+    ],
+    "env": {
+     "TTYD_SYNC_SEAT_ASK_AT": "700:1",
+     "TTYD_SYNC_ITEM_TEST": "1900:0xF0"
+    },
+    "log_must": [
+     "test: this guest \\(Mario\\) puts on badge 240",
+     "status: party .*, 1 badges worn",
+     "status: party .*, 2 badges worn"
+    ]
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false
+  },
+  "faults": "delay:70-80"
+ },
+ "timeout": 360
+}

@@ -1,0 +1,163 @@
+{
+ "desc": "Archipelago built in against a REAL server (Archipelago 0.6.8's MultiServer.py with the TTYD apworld 0.14.1 and Paper Cut's own: the ap-rig folder, tools/port/ap_real_server.py) with a second player (tools/port/ap_real_peer.py, a scripted client in the same room); tools/port/ap_multi_check.py counts what went where: seed ttyd_smoke behind the server script's relay (--proxy), which a mid_gen step cuts (closed; new links refused for 8 s, so the client's first try again fails too). Mario in a battle (Petal Meadows' Goomba), its command menu up: the reconnect comes during the battle and the offline items wait for the field. Before the drop Checker's three finds reach Mario; while he is offline he finds the Old Letter's place (GSWF 6099) and Checker finds three more tiles of Mario's items. After the client connects again by itself: the offline find is sent (once), the offline items are given once each, none of the earlier ones again, in the index's order; the hints from before (Checker's !hint) are kept, and the notice about the patch file's options isn't shown again",
+ "groups": [
+  "ap_real",
+  "ap_multi"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "needs_ap_rig": [
+  "ttyd_smoke"
+ ],
+ "user_gen": [
+  {
+   "script": "tools/port/ap_real_server.py",
+   "args": [
+    "--seed",
+    "ttyd_smoke",
+    "--port",
+    "{aport}",
+    "--seconds",
+    "1200",
+    "--proxy"
+   ],
+   "dest": "ap_server.log"
+  }
+ ],
+ "mid_gen": [
+  {
+   "script": "tools/port/ap_real_peer.py",
+   "args": [
+    "--slot",
+    "Checker",
+    "--game",
+    "ChecksFinder",
+    "--port",
+    "{aport}",
+    "--items",
+    "7",
+    "--wait",
+    "1",
+    "--direct",
+    "--do",
+    "check:Tile 1|Tile 2|Tile 3",
+    "--do",
+    "say:!hint Map Width",
+    "--detach"
+   ],
+   "dest": "ap_peer.jsonl",
+   "when": "archipelago: the server's seed: \\d+ placements"
+  },
+  {
+   "script": "tools/port/ap_real_server.py",
+   "args": [
+    "--port",
+    "{aport}",
+    "--cut",
+    "close",
+    "--down",
+    "8"
+   ],
+   "dest": "ap_cut.log",
+   "when": "\\[input\\] where have 2 = "
+  },
+  {
+   "script": "tools/port/ap_real_peer.py",
+   "args": [
+    "--slot",
+    "Checker",
+    "--game",
+    "ChecksFinder",
+    "--port",
+    "{aport}",
+    "--items",
+    "7",
+    "--wait",
+    "1",
+    "--direct",
+    "--do",
+    "check:Tile 4|Tile 5|Tile 6"
+   ],
+   "dest": "ap_peer.jsonl",
+   "when": "archipelago: connecting again in \\d+ s"
+  },
+  {
+   "script": "tools/port/ap_multi_check.py",
+   "args": [
+    "--log",
+    "{out}/log.txt",
+    "--server",
+    "{user}/ap_server.log",
+    "--slot",
+    "Mario",
+    "--from",
+    "Checker",
+    "--min-given",
+    "6",
+    "--sent",
+    "Rogueport Center: Old Letter"
+   ],
+   "dest": "ap_check.txt",
+   "when": "\\[input\\] where have 1 = "
+  }
+ ],
+ "env": {
+  "TTYD_MAP": "hei_01",
+  "TTYD_PARTY": "1",
+  "TTYD_NO_MODS": "1",
+  "TTYD_AP_SERVER": "ws://127.0.0.1:{aport}",
+  "TTYD_AP_SLOT": "Mario",
+  "TTYD_AP_SOCKET": "mbedtls",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 200000,
+  "TTYD_STORY": "25",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_GOD": "1"
+ },
+ "input": "tests/port/input/ap_multi_drop_battle.txt",
+ "log_must": [
+  "archipelago: connected as Mario",
+  "archipelago: connecting again in \\d+ s",
+  "archipelago: hint: \\[Hint\\]: Checker's Map Width is at",
+  "archipelago: the same room again: [1-9]\\d* hint\\(s\\) kept",
+  "archipelago: connected as Mario[\\s\\S]*archipelago: connecting again[\\s\\S]*archipelago: connected as Mario",
+  "archipelago: Received Defend Plus P from Checker\\.",
+  "\\[input\\] end"
+ ],
+ "log_must_not": [
+  "archipelago: the server refused",
+  "\\*\\*\\* crash"
+ ],
+ "file_must": {
+  "user/ap_check.txt": [
+   "^verdict: ok$"
+  ],
+  "user/ap_server_proxy.log": [
+   "\\[proxy\\] .* cut \\((close|silent)\\): [1-9]"
+  ],
+  "user/ap_server.log": [
+   "\\(Team #1\\) Mario sent Close Call P to Mario \\(Rogueport Center: Old Letter\\)"
+  ]
+ },
+ "timeout": 300,
+ "log_count": [
+  {
+   "rx": "archipelago: Some of this seed's options",
+   "min": 1,
+   "max": 1
+  },
+  {
+   "rx": "archipelago: Received Defend Plus P from Checker\\.",
+   "min": 1,
+   "max": 1
+  },
+  {
+   "rx": "archipelago: Received Ruin Powder from Checker\\.",
+   "min": 1,
+   "max": 1
+  }
+ ]
+}

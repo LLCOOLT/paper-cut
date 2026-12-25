@@ -22,6 +22,7 @@
  * played and saved again by 0.4.0, and 0.4.0's by 0.1.0, 0.2.0 and 0.3.0, when they were
  * made; 0.4.1's by 0.5.0 (olddata_load), and that one by 0.4.1 again (olddata_back). */
 #include "../../../port/src/common/settings_extra.c" /* its tables, reset per case */
+#include "port/ap_native.h"
 #include "port/cardsave_pc.h"
 #include "manager/cardmgr.h"
 
@@ -29,6 +30,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+/* the Archipelago client's word that another file is in play (cardsave_pc.c, port/ap_native.h): nobody here */
+void portApFileChanged(int loaded) {
+    (void)loaded;
+}
 
 static int sFailures;
 #define CHECK(c, ...)                                                                                      \
@@ -152,6 +158,7 @@ static void readFixed(const char* source, Keys* out) {
 
 static void resetExtras(void) {
     memset(sExtra, 0, sizeof(sExtra));
+    memset(sIndex, 0, sizeof(sIndex)); /* (the keys' places in it) */
     sCount = 0;
 }
 

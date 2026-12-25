@@ -1,0 +1,90 @@
+[
+ {
+  "name": "an erased file's Continue is kept",
+  "file": "port/src/aurora/resume_aurora.c",
+  "old": "        portResumeForget(PORT_GAME_ID, slot);\n        return;",
+  "new": "        return;"
+ },
+ {
+  "name": "a save made during a replay loads as the file itself",
+  "file": "port/src/aurora/chapters_aurora.c",
+  "old": "    if (chapter != 0) {\n        file = bitsGet",
+  "new": "    if (chapter > 99) {\n        file = bitsGet"
+ },
+ {
+  "name": "a replay's end gives back the Star Pieces spent in it",
+  "file": "port/src/aurora/chapters_aurora.c",
+  "old": "    const int n = now - found;",
+  "new": "    const int n = now - found + 1;"
+ },
+ {
+  "name": "an older list of the shared storage put over the newer",
+  "file": "port/src/common/shared_storage_pc.c",
+  "old": "            if (rev >= sBox.rev) {",
+  "new": "            if (rev >= 1) {"
+ },
+ {
+  "name": "a copy keeps the identity of the file it was made from",
+  "file": "src/manager/cardmgr.c",
+  "old": "        portCardExtraCopy(from, to);",
+  "new": "        portCardExtraCopy(from, from);"
+ },
+ {
+  "name": "a save put into a slot doesn't bring its records",
+  "file": "port/settings/features/save_files.cpp",
+  "old": "bool swapSlotRecords(const std::string& out, const std::string& in, int file) {\n",
+  "new": "bool swapSlotRecords(const std::string& out, const std::string& in, int file) {\n  if (file >= 0) {\n    return true;\n  }\n",
+  "by": "tests/port/savecheck/sc_files.cpp"
+ },
+ {
+  "name": "autosave saves the Mario a mode lends",
+  "file": "port/src/common/autosave_pc.c",
+  "old": "        portModeLending() || /* (a mode lends: a loadout",
+  "new": "        0 || /* (a mode lends: a loadout"
+ },
+ {
+  "name": "quick resume keeps the Mario a mode lends",
+  "file": "port/src/aurora/resume_aurora.c",
+  "old": "           !portModeLending() &&       /* (a mode's: see above) */",
+  "new": ""
+ },
+ {
+  "name": "the copy of settings.txt put in place before it is on the disk",
+  "file": "port/src/aurora/file_write_aurora.c",
+  "old": "        ok = portFileSyncSdl(io);",
+  "new": "        ok = 1;"
+ },
+ {
+  "name": "a file's settings of its own not set as it loads",
+  "file": "port/settings/features/save_files.cpp",
+  "by": "tests/port/savecheck/sc_files.cpp",
+  "old": "  if (!*sPerFile || text.find(\"\\ns.\") == std::string::npos) {\n    menuChangesTaken(); // (in effect already)",
+  "new": "  if (true) {\n    menuChangesTaken(); // (in effect already)"
+ },
+ {
+  "name": "a save warp taken for the real File 4",
+  "file": "port/src/common/warp_pc.c",
+  "old": "    return portSaveCardImage(slot, image);",
+  "new": "    return 0;"
+ },
+ {
+  "name": "Continue of a file with a run of its own starts again from the card's save",
+  "file": "port/settings/features/save_files.cpp",
+  "by": "tests/port/savecheck/sc_files.cpp",
+  "old": "  if (load != nullptr && nextRunGci() != load) {",
+  "new": "  if (load != nullptr && nextRunGci() == load) {"
+ },
+ {
+  "name": "Restart now's own quick resume loads whatever the card has by now",
+  "file": "port/src/common/warp_pc.c",
+  "old": "getenv(\"TTYD_LOAD_SAVE_ASKED\") == NULL &&",
+  "new": "getenv(\"TTYD_LOAD_SAVE_ASKED\") != NULL &&"
+ },
+ {
+  "name": "a start made for a file loads what the card had when it was asked for",
+  "file": "port/settings/features/save_files.cpp",
+  "by": "tests/port/savecheck/sc_files.cpp",
+  "old": "modifiedAt(resume) > asked &&",
+  "new": "modifiedAt(resume) < 0 &&"
+ }
+]

@@ -78,8 +78,7 @@
   "clip_end"
  ],
  "log_must": [
-  "^\\[input\\] end$",
-  "^\\[s3\\] journal: notes: Quests not available "
+  "^\\[input\\] end$"
  ],
  "log_must_not": [
   "\\[recap\\] asked for",

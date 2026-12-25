@@ -1,0 +1,85 @@
+{
+ "desc": "Dazzle's trade (tik_00, 99 Star Pieces) under Luigi's challenge: his list at the Star Pieces it always has, down to Item Hog; no other cost read aloud (the game's shops never give a badge's BP)",
+ "groups": [
+  "luigichal",
+  "challenges"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_LUIGICHAL_COSTS": "1",
+  "TTYD_EXIT_FRAMES": 12000,
+  "TTYD_MAP": "tik_00",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_STORY_KICK": "talk:rel_tik__starmaniac_talk",
+  "TTYD_STORY_KICK_AFTER": "300",
+  "TTYD_SPEECH_LOG": "{out}/speech.txt"
+ },
+ "settings": {
+  "background_input": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1,
+  "challenge_luigi": 1,
+  "skip_scenes": 1,
+  "badge_try": 0,
+  "tts": 2
+ },
+ "input": [
+  "wait 200 # timed",
+  "practice stat pieces 99",
+  "press_until_choice a 2400",
+  "press a",
+  "press_until_holds a list 900",
+  "wait 30",
+  "shot list",
+  "press down",
+  "wait 40",
+  "press down",
+  "wait 40",
+  "press down",
+  "wait 40",
+  "press down",
+  "wait 40",
+  "press down",
+  "wait 40",
+  "press down",
+  "wait 40",
+  "press down",
+  "wait 40",
+  "press down",
+  "wait 40",
+  "press_until_control b 1500",
+  "end"
+ ],
+ "timeout": 600,
+ "log_must": [
+  "^\\[luigichal\\] costs: [1-9]\\d+ badges at 1 BP$",
+  "^\\[luigichal\\] table: \\d+ BP in all, 0 over 1, ",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "\\[flows\\] FAIL",
+  "font: no glyph for"
+ ],
+ "expect_shots": [
+  "list"
+ ],
+ "file_must": {
+  "speech.txt": [
+   "(?m)^Item Hog\\. "
+  ]
+ },
+ "file_must_not": {
+  "speech.txt": [
+   ", ([2-9]|1\\d) BP"
+  ]
+ }
+}

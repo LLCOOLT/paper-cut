@@ -1,0 +1,4 @@
+# from the story chain's 88a_tower_down (tools/port/rando_legs.py)
+#at -31 0 185
+walk_to -40 350 600
+walk_to s_bero 1500

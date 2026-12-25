@@ -1,0 +1,71 @@
+{
+ "desc": "Star Haven rivals' win talk holds Mario, Sticker Star's (playtest 12-20, the same class as Bonechill's): Megasparkle Goomba's fight from his talk (A in front of him), won by the auto battler; the stick held left all through his win line and badge. Must: the talk waits out the battle and holds Mario after it, Mario never walked during the talk. Watch: Mario stands still beside the Goomba while it talks",
+ "groups": [
+  "ss_bosses",
+  "talk_lock"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "60",
+  "TTYD_EXIT_FRAMES": 200000,
+  "TTYD_GOD": "1",
+  "TTYD_PARTY": "2,1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_SS_SOURCE": "{ssdisc}",
+  "TTYD_SSB_TEST": "0",
+  "TTYD_AUTO_BATTLE": "1"
+ },
+ "settings": {
+  "lab_ss_link": 1,
+  "ss_bosses": 1,
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1
+ },
+ "input": [
+  "wait 240",
+  "press_until_control b 3000",
+  "wait 600",
+  "walk_to npc pc_ssb_0 600",
+  "wait 10 # timed",
+  "press a",
+  "wait_seq 4 3000",
+  "wait_battle 600",
+  "wait_battle 5400",
+  "wait_battle 5400",
+  "wait_battle 5400",
+  "wait_seq 2 90000",
+  "stick -127 0 90",
+  "shot win_talk",
+  "stick -127 0 90",
+  "wait 120 # dwell",
+  "until control 1200",
+  "shot after",
+  "end"
+ ],
+ "log_must": [
+  "^\\[ssb\\] Megasparkle Goomba: the fight is set",
+  "^\\[ssb\\] Megasparkle Goomba: won.*\\(battle result 1\\)",
+  "^\\[talk\\] a battle from the talk: the talk waits for it",
+  "^\\[talk\\] after the battle: Mario held for the rest of the talk \\(keys held [1-9]",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "STUCK",
+  "\\*\\*\\* crash",
+  "\\[talk\\] someone walked during a talk"
+ ],
+ "timeout": 2400,
+ "expect_shots": [
+  "win_talk",
+  "after"
+ ]
+}

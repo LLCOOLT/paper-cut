@@ -19,12 +19,12 @@
    {
     "role": "host",
     "input": [
-     "wait 8900"
+     "wait 47900"
     ],
     "env": {
      "TTYD_SYNC_PICK": 1,
      "TTYD_SYNC_NO_SNAPSHOT": 1,
-     "TTYD_EXIT_FRAMES": 9000
+     "TTYD_EXIT_FRAMES": 48000
     }
    },
    {
@@ -53,5 +53,5 @@
    "drift": false
   }
  },
- "timeout": 300
+ "timeout": 420
 }

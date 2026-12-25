@@ -7,10 +7,13 @@
                               settings in a fresh user folder), logcat into ~/emu/NAME.log, screenshots pulled
                               into ~/emu/NAME/, ends when the app's process is gone or after --timeout
   emu_boot.py smoke PKG       start PKG with no disc for 60 s: alive, no crash (JP/EU)
+  emu_boot.py tree [FILES]    a folder linked through Android's own picker is listed whole: a made-up one of FILES
+                              (10000) empty files in nested folders, picked in the launcher, and the count in the
+                              app's log compared; then the app started again: the same count. Before each release
   emu_boot.py kill            shut the emulator down
 The disc is streamed in from the PC beforehand (adb exec-in), never stored on the Mac.
 """
-import os, subprocess, sys, time
+import os, re, subprocess, sys, time
 
 SDK = os.path.expanduser("~/Library/Android/sdk")
 ADB = f"{SDK}/platform-tools/adb"
@@ -159,6 +162,61 @@ def smoke(pkg):
     shell(f"am force-stop {pkg}")
 
 
+TREE = "papercut-list-test"
+
+
+def tap(*texts):
+    """taps the first button on screen whose text is one of texts (upper or lower case); False when none is there"""
+    shell("uiautomator dump /sdcard/ui.xml >/dev/null 2>&1", timeout=60)
+    xml = shell("cat /sdcard/ui.xml")
+    for node in re.findall(r"<node [^>]*>", xml):
+        text = re.search(r' text="([^"]*)"', node)
+        box = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+        if text and box and text.group(1).strip().lower() in [t.lower() for t in texts]:
+            x0, y0, x1, y1 = map(int, box.groups())
+            shell(f"input tap {(x0 + x1) // 2} {(y0 + y1) // 2}")
+            return True
+    return False
+
+
+def tree(count=10000, pkg="dev.ttyd.port.us"):
+    files = f"/sdcard/Android/data/{pkg}/files"
+    user = f"{files}/test-tree"
+    # 100 files a folder, the folders two to five deep; made up, empty
+    shell(f"am force-stop {pkg}; rm -rf /sdcard/{TREE} {user}; mkdir -p {user}")
+    shell(f"n=0; d=0; while [ $n -lt {count} ]; do p=/sdcard/{TREE}/a$((d % 7))/b$((d % 5)); "
+          f"[ $((d % 2)) = 1 ] && p=$p/c$d; [ $((d % 4)) = 3 ] && p=$p/e/f; mkdir -p $p; i=0; "
+          f"while [ $i -lt 100 ] && [ $n -lt {count} ]; do : > $p/n$n.bin; n=$((n + 1)); i=$((i + 1)); done; "
+          f"d=$((d + 1)); done", timeout=900)
+    there = int(shell(f"find /sdcard/{TREE} -type f | wc -l").strip() or 0)
+    if there != count:
+        sys.exit(f"tree: only {there} of {count} test files could be made")
+    os.makedirs(f"{OUT}/tree", exist_ok=True)
+    good = True
+    for start, env in (("picked", ["TTYD_REMAKE_PICK=picker", f"TTYD_PICK_TREE_AT={TREE}",
+                                   "TTYD_LAUNCHER_TAB=Settings", "TTYD_SETTINGS_SEARCH=Remake"]), ("started again", [])):
+        local = f"{OUT}/tree/env.txt"
+        open(local, "w").write("\n".join([f"TTYD_USER_DIR={user}", *env]) + "\n")
+        adb("push", local, f"{files}/env.txt", check=True)
+        shell(f"chmod -R 777 {user}; chmod 666 {files}/env.txt")
+        adb("logcat", "-c")
+        shell(f"monkey -p {pkg} -c android.intent.category.LAUNCHER 1", timeout=60)
+        got, end = None, time.time() + 300
+        while got is None and time.time() < end:
+            time.sleep(4)
+            if start == "picked":
+                tap("Use this folder", "Allow")
+            m = re.findall(r"\[remake\] the linked folder: .*?\((\d+) files", adb("logcat", "-d", timeout=60))
+            got = int(m[-1]) if m else None
+        open(f"{OUT}/tree/{start.replace(' ', '_')}.log", "w").write(adb("logcat", "-d", "-v", "time", timeout=60))
+        ok = got == count
+        good = good and ok
+        print(f"tree: VERDICT {'PASS' if ok else 'FAIL'} {start}: {got} of {count} files listed", flush=True)
+        shell(f"am force-stop {pkg}")
+    shell(f"rm -rf /sdcard/{TREE} {user} {files}/env.txt /sdcard/ui.xml")
+    sys.exit(0 if good else 1)
+
+
 if __name__ == "__main__":
     cmd = sys.argv[1]
     if cmd == "boot":
@@ -170,5 +228,7 @@ if __name__ == "__main__":
         run(sys.argv[2], sys.argv[3:])
     elif cmd == "smoke":
         smoke(sys.argv[2])
+    elif cmd == "tree":
+        tree(int(sys.argv[2]) if len(sys.argv) > 2 else 10000)
     elif cmd == "kill":
         adb("emu", "kill")

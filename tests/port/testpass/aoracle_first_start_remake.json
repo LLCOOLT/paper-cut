@@ -1,0 +1,58 @@
+{
+ "desc": "Audio oracle, a first start's music (remake_first.cpp): a fresh user folder, the remake's music on, the one-time work asked for in this scripted run (TTYD_REMAKE_PREPARE_FIRST=1). The remake's sound tables are made behind the Preparing graphics stage, before the game's first frame, so Twilight Town's music plays at its own volume from its first note: no late volume for it (no 'its late stems' line), and its level never steps by more than 1 dB a quarter second over the first minute",
+ "groups": [
+  "audio",
+  "audio_oracle",
+  "aoracle_remake",
+  "remake_first"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_MUSIC_LOG": 1,
+  "TTYD_MAP": "usu_00",
+  "TTYD_STORY": "354",
+  "TTYD_EXIT_FRAMES": 12000,
+  "TTYD_REMAKE_MUSIC_DIR": "{remakedir}",
+  "TTYD_REMAKE_ROOMS_DEV": 1,
+  "TTYD_REMAKE_PREPARE_FIRST": "1",
+  "TTYD_REMAKE_MAPS": "0",
+  "TTYD_SURROUND_WAV": "{out}/audio.wav"
+ },
+ "settings": {
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1,
+  "sfx_volume": 0,
+  "ambience_volume": 0,
+  "remake_music": 1,
+  "background_input": 1
+ },
+ "input": [
+  "wait 200",
+  "until still 900",
+  "wait 3600  # (a minute of the first song: a late volume would come in it)",
+  "end"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "(?s)^\\[remake prepare\\] sound tables ready \\(made now\\)\\n.*^\\[start\\] the game starts: its first frame next$",
+  "^\\[music log\\] \\S+ env flags 0x[0-9a-f]+"
+ ],
+ "log_must_not": [
+  "its late stems",
+  "^\\[remake prepare\\] (stopped|skipped)",
+  "STUCK",
+  "OSPanic",
+  "\\[input\\] FAIL",
+  "TWICE: "
+ ],
+ "timeout": 1500,
+ "audio_oracle": {
+  "need_music": true,
+  "steps": true
+ }
+}

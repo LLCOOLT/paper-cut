@@ -1,0 +1,66 @@
+{
+ "desc": "0.7.1 playtest (Remake menus on a phone): a Star Piece and a badge got with one frame shown in three ($TTYD_FF_TEST_DRAW=3, as keep game speed runs a slow phone's): the remake's \"You got\" plate grows in and its name is written (before: its way-in restarted every frame shown, only the description showed). Shots: the plate over Mario, then the badge's",
+ "groups": [
+  "rmhud",
+  "remake_2d"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_MAP": "hei_01",
+  "TTYD_STORY": "25",
+  "TTYD_PARTY": "2,1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 6000,
+  "TTYD_FF_TEST_DRAW": "3"
+ },
+ "settings": {
+  "background_input": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1,
+  "remake_levels_060": 1,
+  "remake_look": 0,
+  "remake_menus": 2,
+  "remake_rooms": 0,
+  "remake_m_windows": 1,
+  "remake_m_icons": 1,
+  "remake_m_hud": 1,
+  "remake_m_battle": 1
+ },
+ "input": [
+  "wait 300",
+  "drop 0x7D",
+  "wait 60",
+  "shot starpiece",
+  "press_until_control a 1200",
+  "wait 60",
+  "drop 0xF2",
+  "wait 60",
+  "shot badge",
+  "press_until_control a 1200",
+  "wait 30",
+  "end"
+ ],
+ "expect_shots": [
+  "starpiece",
+  "badge"
+ ],
+ "log_must": [
+  "^\\[speed\\] test: a frame shown of every 3 game frames$",
+  "(?s)\\[remake ui\\] item get plate in after .*\\[remake ui\\] item get plate in after ",
+  "^\\[remake icons\\] set registered: .*icons-t11[/\\\\]hud$",
+  "^\\[remake ui\\] set registered: .*ui-t62$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "OSPanic",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 600
+}

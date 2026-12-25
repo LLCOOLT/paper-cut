@@ -1,0 +1,8 @@
+# from the story chain's 40_glitzville (tools/port/rando_legs.py)
+#at -557 0 -491
+walk_to npc 5 600
+press a
+press_until_control a 3000
+walk_to s_bero_5 stop 600
+hold down 4
+press_until_map a tou_05 600

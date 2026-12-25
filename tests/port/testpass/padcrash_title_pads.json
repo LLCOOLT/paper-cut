@@ -1,0 +1,36 @@
+{
+ "desc": "Controllers plugged in and pulled out before a game is under way (no Mario yet: the 0.5.0 crash's class, the player menu naming the seats' characters with no Mario): at the title screen and in the file select, DualSense-type devices plugged into ports 2 and 3, Start pressed on one, pulled out and back. Checked: no crash, each arrival and departure logged.",
+ "groups": ["padcrash", "coop"],
+ "versions": ["us"],
+ "new": true,
+ "env": {"TTYD_EXIT_FRAMES": 1500},
+ "settings": {"background_input": 1, "second_player": 1},
+ "input": [
+  "wait 60",
+  "device 2 attach ps",
+  "wait 20",
+  "device 3 attach ps",
+  "wait 20",
+  "device 2 press start",
+  "wait 6",
+  "device 2 release start",
+  "wait 120",
+  "device 2 detach",
+  "wait 20",
+  "device 2 attach ps",
+  "wait 20",
+  "device 3 detach",
+  "device 2 detach",
+  "wait 60",
+  "shot padcrash_title_after",
+  "wait 30"
+ ],
+ "log_must": [
+  "\\[pads\\] controller added: '.*' \\(instance \\d+\\) in port \\d, 2 connected",
+  "\\[pads\\] controller removed: instance \\d+, 0 connected"
+ ],
+ "log_must_not": ["\\*\\*\\* crash", "\\[pads\\] script: .*(can't|no virtual)"],
+ "expect_shots": ["padcrash_title_after"],
+ "exit": "any",
+ "timeout": 300
+}

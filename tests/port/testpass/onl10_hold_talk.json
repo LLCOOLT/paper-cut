@@ -1,0 +1,158 @@
+{
+ "desc": "the host talks and opens menus while a guest runs about: the guest's own character is never thrown to where the host last heard of it",
+ "groups": [
+  "online",
+  "together",
+  "onl10"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "gor_01,s_bero",
+  "TTYD_STORY": "21",
+  "TTYD_PARTY": "1",
+  "TTYD_GSWF": "235",
+  "TTYD_EXIT_FRAMES": 4400,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_GOD": 1,
+  "TTYD_ONL_HOLD": 1
+ },
+ "online": {
+  "pace": 60,
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 1500",
+     "press start",
+     "wait 90",
+     "press_until_control b 200",
+     "wait 160",
+     "press start",
+     "wait 90",
+     "press_until_control b 200",
+     "wait 160",
+     "press start",
+     "wait 90",
+     "press_until_control b 200",
+     "wait 160",
+     "press start",
+     "wait 90",
+     "press_until_control b 200",
+     "wait 160",
+     "press start",
+     "wait 90",
+     "press_until_control b 200",
+     "wait 160",
+     "press start",
+     "wait 90",
+     "press_until_control b 200",
+     "wait 160",
+     "press start",
+     "wait 90",
+     "press_until_control b 200",
+     "wait 160",
+     "press start",
+     "wait 90",
+     "press_until_control b 200",
+     "wait 160",
+     "wait 300"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 1
+    },
+    "log_must": [
+     "co-op: seat 2's character held by the host",
+     "hold: seat 2's last steps walked: [01]\\.\\d units"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait 1300",
+     "stick 127 0 40",
+     "stick 0 -100 20",
+     "stick -127 0 40",
+     "stick 0 100 20",
+     "stick 127 0 40",
+     "stick 0 -100 20",
+     "stick -127 0 40",
+     "stick 0 100 20",
+     "stick 127 0 40",
+     "stick 0 -100 20",
+     "stick -127 0 40",
+     "stick 0 100 20",
+     "stick 127 0 40",
+     "stick 0 -100 20",
+     "stick -127 0 40",
+     "stick 0 100 20",
+     "stick 127 0 40",
+     "stick 0 -100 20",
+     "stick -127 0 40",
+     "stick 0 100 20",
+     "stick 127 0 40",
+     "stick 0 -100 20",
+     "stick -127 0 40",
+     "stick 0 100 20",
+     "stick 127 0 40",
+     "stick 0 -100 20",
+     "stick -127 0 40",
+     "stick 0 100 20",
+     "stick 127 0 40",
+     "stick 0 -100 20",
+     "stick -127 0 40",
+     "stick 0 100 20",
+     "stick 127 0 40",
+     "stick 0 -100 20",
+     "stick -127 0 40",
+     "stick 0 100 20",
+     "stick 127 0 40",
+     "stick 0 -100 20",
+     "stick -127 0 40",
+     "stick 0 100 20",
+     "stick 127 0 40",
+     "stick 0 -100 20",
+     "stick -127 0 40",
+     "stick 0 100 20",
+     "stick 127 0 40",
+     "stick 0 -100 20",
+     "stick -127 0 40",
+     "stick 0 100 20",
+     "stick 127 0 40",
+     "stick 0 -100 20",
+     "stick -127 0 40",
+     "stick 0 100 20",
+     "stick 127 0 40",
+     "stick 0 -100 20",
+     "stick -127 0 40",
+     "stick 0 100 20",
+     "stick 127 0 40",
+     "stick 0 -100 20",
+     "stick -127 0 40",
+     "stick 0 100 20",
+     "stick 127 0 40",
+     "stick 0 -100 20",
+     "stick -127 0 40",
+     "stick 0 100 20",
+     "wait 200"
+    ],
+    "env": {},
+    "log_must": [
+     "co-op: this guest walks its own character \\(seat 2\\)",
+     "hold: own character taken: \\d\\.\\d units"
+    ],
+    "log_must_not": [
+     "hold: own character taken: \\d\\d+\\.\\d units"
+    ]
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false
+  },
+  "faults": "delay:50-50"
+ },
+ "timeout": 420
+}

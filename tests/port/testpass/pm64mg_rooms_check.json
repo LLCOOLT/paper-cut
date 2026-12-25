@@ -1,0 +1,47 @@
+{
+ "desc": "Paper Mario 64's minigame music: with the Soundtrack on Paper Mario 64's and the tester's ROM linked, the Pianta Parlor's four games' shared track (BGM_EVT_MINIGAME1) plays PM64's own minigame and toy-box songs, one each by its mood: the Plane game (yuu_00) the Playroom's (Jump Attack and Smash Attack), the Boat game (yuu_01) the Boo Minigame, the Tube game (yuu_02) Toy Box Train, the Paper game (yuu_03) Shy Guy's Toy Box; the Parlor's hall (gor_03) keeps Club 64. Checked by the pick each room makes ($TTYD_PM64_MUSIC_CHECK), then the Plane game's room played: its song from the ROM",
+ "groups": [
+  "audio",
+  "pm64",
+  "pm64_minigame_music"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "env": {
+  "TTYD_MAP": "yuu_00",
+  "TTYD_STORY": "405",
+  "TTYD_PM64_ROM": "{pm64rom}",
+  "TTYD_PM64_LOG": 1,
+  "TTYD_PM64_MUSIC_CHECK": "yuu_00:BGM_EVT_MINIGAME1,yuu_01:BGM_EVT_MINIGAME1,yuu_02:BGM_EVT_MINIGAME1,yuu_03:BGM_EVT_MINIGAME1,gor_03:BGM_STG0_CSN1",
+  "TTYD_EXIT_FRAMES": 1500
+ },
+ "settings": {
+  "pm64_music": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "wait 900",
+  "end"
+ ],
+ "log_must": [
+  "^\\[pm64\\] TTYD_PM64_ROM: linked US",
+  "^\\[pm64\\] music check: BGM_EVT_MINIGAME1 in yuu_00: 0x85 Playroom$",
+  "^\\[pm64\\] music check: BGM_EVT_MINIGAME1 in yuu_01: 0x8D Boo Minigame$",
+  "^\\[pm64\\] music check: BGM_EVT_MINIGAME1 in yuu_02: 0x21 Toy Box Train$",
+  "^\\[pm64\\] music check: BGM_EVT_MINIGAME1 in yuu_03: 0x20 Shy Guy's Toy Box$",
+  "^\\[pm64\\] music check: BGM_STG0_CSN1 in gor_03: 0x5D Club 64$",
+  "^\\[pm64\\] music: Paper Mario 64: Playroom$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "can't be played",
+  "can't be read",
+  "STUCK",
+  "OSPanic",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 300
+}

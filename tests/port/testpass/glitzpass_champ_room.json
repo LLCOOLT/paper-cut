@@ -1,0 +1,60 @@
+{
+ "desc": "Champion's pass: after chapter 3 with the belt gone back to the ranking (a minor leaguer again), guard 6 let only the champion into the champion's room; with the pass Mario walks into tou_07, and its terminal won't book a minor leaguer's match there (Paper Cut's line, the league's own room named)",
+ "groups": [
+  "glitz_champ_pass",
+  "t_postgame"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1
+ },
+ "env": {
+  "TTYD_MAP": "tou_04,s_bero_4",
+  "TTYD_STORY": 172,
+  "TTYD_PARTY": "1,2,3",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 12000,
+  "TTYD_GSWF": "2496,2500"
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "wait 60",
+  "where npcs",
+  "walk_to s_bero_3 stop 900",
+  "hold down 6",
+  "press_until_map a tou_07 600",
+  "press_until_control b 3000",
+  "where",
+  "until still 600",
+  "shot room",
+  "walk_to M_make stop 600",
+  "press a",
+  "wait 90",
+  "press a",
+  "wait 240",
+  "press_until_control a 1200",
+  "end"
+ ],
+ "log_must": [
+  "^\\[glitzpass\\] tou_04: every door but the ring's open for the champion \\(story 172\\)$",
+  "\\[input\\] where: map 'tou_07'",
+  "^\\[glitzpass\\] terminal: rank \\d+ in room 2 \\(own 0\\): not booked here \\(2\\)$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "walk_to \\S+: not reached"
+ ],
+ "expect_shots": [
+  "room"
+ ],
+ "timeout": 300
+}

@@ -1,0 +1,63 @@
+{
+ "desc": "Express businessman at story 405 in pik_00: stands on the floor (not under it, where the game has them then), and A in front of them asks for a card duel",
+ "groups": [
+  "rows071",
+  "storystuck",
+  "cards3"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "0",
+  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_PARTY": "1",
+  "TTYD_ACHIEVEMENT_FILE": "1",
+  "TTYD_MODERUN": "1",
+  "TTYD_MODERUN_TATTLES": "all",
+  "TTYD_LABS": "all,-pm64_integration",
+  "TTYD_CARDS_AUTO": "1",
+  "TTYD_CARDS3_FORCE_WIN": "1",
+  "TTYD_RESULTS_PICK": "leave",
+  "TTYD_MAP": "pik_00",
+  "TTYD_STORY": "405",
+  "TTYD_GSWF": "2402,2403,2496,2884"
+ },
+ "settings": {
+  "background_input": 1,
+  "achievements": 1,
+  "skip_scenes": 1,
+  "skip_any_scene": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "wait 120",
+  "wait 60",
+  "goto 60 -5 90",
+  "wait 40",
+  "walk_to npc サラリーマン 300",
+  "wait 5",
+  "press a",
+  "until message waiting 600",
+  "wait 40",
+  "shot challenge",
+  "end"
+ ],
+ "log_must": [
+  "\\[cards3\\] Express businessman offered \\(",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "Assertion",
+  "\\[flows\\] FAIL",
+  "\\[input\\] FAIL",
+  "\\[mapchange\\] no map"
+ ],
+ "timeout": 600,
+ "expect_shots": [
+  "challenge"
+ ]
+}

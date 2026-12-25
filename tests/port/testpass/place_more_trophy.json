@@ -1,0 +1,42 @@
+{
+ "desc": "Place banners (0.7.1): Paper Cut's own trophy room (tik_t0) gets the banner on its arrival from Rogueport (gor_01, story 405; the room's test visit), named Trophy room, not the sewers whose files it reads. Stills: up, gone",
+ "groups": [
+  "place_names",
+  "place_banners_071"
+ ],
+ "new": true,
+ "versions": [
+  "us"
+ ],
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_TROPHY_TEST": 1,
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 6000
+ },
+ "input": [
+  "wait_map tik_t0 1500",
+  "until control 1500",
+  "wait 70",
+  "shot banner",
+  "wait 260",
+  "shot gone",
+  "end"
+ ],
+ "timeout": 300,
+ "expect_shots": [
+  "banner",
+  "gone"
+ ],
+ "log_must": [
+  "^\\[trophy\\] visit from gor_01$",
+  "^\\[place\\] banner for tik_t0 \\(map tik_t0\\)$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "^\\[place\\] banner for tik \\(",
+  "OSPanic",
+  "font: no glyph for"
+ ]
+}

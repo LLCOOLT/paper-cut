@@ -1,0 +1,63 @@
+{
+ "desc": "Play as Luigi left standing in the field (Petal Meadows, hei_00): after 50 seconds Mario's yawn (M_I_5, mot_stay.c) plays his own yawn, a hand over the mouth and eyes shut; then asleep on his feet (M_N_5A: eyes shut, head down, breathing; battle's M_N_5 is the same clip); a push of the stick wakes him. Playtest 0.7.1: the picks stood wide awake; anim_parity.py check now fails on open eyes there",
+ "groups": [
+  "play_as",
+  "playas_sleep"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "hei_00",
+  "TTYD_STORY": 405,
+  "TTYD_PARTY": "1",
+  "TTYD_GOD": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_LUIGI_TRACE": "1",
+  "TTYD_EXIT_FRAMES": 9000
+ },
+ "settings": {
+  "playable_luigi": 1,
+  "ac_attack_assist": 2,
+  "skip_any_scene": 1,
+  "stylish_cue": 0
+ },
+ "input": [
+  "wait 240",
+  "press_until_control b 1500",
+  "wait 30",
+  "wait 2650 # timed: the yawn comes 50 s into standing still (mot_stay.c)",
+  "shot yawn_a",
+  "wait 40 # timed",
+  "shot yawn_b",
+  "wait 40 # timed",
+  "shot yawn_c",
+  "wait 40 # timed",
+  "shot yawn_d",
+  "wait 430 # timed: asleep 150 frames after the yawn",
+  "shot asleep",
+  "wait 600 # dwell",
+  "shot deep",
+  "stick 127 0 10",
+  "wait 4",
+  "shot woke",
+  "wait 60",
+  "end"
+ ],
+ "expect_shots": [
+  "asleep",
+  "deep"
+ ],
+ "log_must": [
+  "^\\[play-as\\] field: Mario M_I_5 \\d+ M_I_5$",
+  "^\\[play-as\\] field: Mario M_N_5A \\d+ M_N_5A$",
+  "\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "OSPanic",
+  "\\[play-as\\] .* has no M_"
+ ],
+ "timeout": 400
+}

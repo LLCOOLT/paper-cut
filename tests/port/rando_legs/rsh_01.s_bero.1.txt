@@ -1,0 +1,5 @@
+# from the story chain's 77c_poshley (tools/port/rando_legs.py)
+#at 215 0 43
+walk_to 220 90 6
+press a
+press_until_control a 6000

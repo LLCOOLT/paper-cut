@@ -1,0 +1,58 @@
+{
+ "desc": "Remake rules > Spring Jump ceilings on, the remake linked (its roofs read on the device): pik_04 (Poshley Heights station), under the stall's awning beside the counter: a Spring Jump bonks the awning, Mario lands with control and leaves.",
+ "groups": [
+  "remake_spring_ceiling"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_MAP": "pik_04",
+  "TTYD_STORY": "405",
+  "TTYD_JUMP_LOG": "1",
+  "TTYD_EXIT_FRAMES": 4500,
+  "TTYD_AUTO_TEXT": "1"
+ },
+ "settings": {
+  "playable_luigi": 0,
+  "hold_spring": 1,
+  "remake_spring_ceiling": 1,
+  "remake_look": 0,
+  "remake_rooms": 0
+ },
+ "input": [
+  "press_until_control b 900",
+  "give 0x7",
+  "give 0x8",
+  "goto -312 8 160",
+  "wait 120",
+  "where",
+  "stick 0 0 100 a # held: the Spring Jump (Hold to Spring Jump), charged to the full",
+  "release",
+  "wait 30",
+  "where",
+  "wait 300",
+  "until control 900",
+  "where",
+  "walk_to nw_bero 900",
+  "wait 240",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "\\[jump\\] a Spring Jump from holding A",
+  "\\[spring ceiling\\] pik_04: bonk at y 33 \\(roof 70\\)",
+  "\\[input\\] where: map 'pik_04', Mario at -?\\d+ 0 -?\\d+, story \\d+, sequence \\d+, control 1",
+  "\\[input\\] where: map '(?!pik_04)"
+ ],
+ "log_must_not": [
+  "\\[spring ceiling\\] pik_04: the GameCube's own ceiling",
+  "\\[input\\] FAIL",
+  "OSPanic",
+  "\\*\\*\\* crash"
+ ],
+ "timeout": 300
+}

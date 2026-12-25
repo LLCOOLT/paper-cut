@@ -1,7 +1,8 @@
 {
  "desc": "upgrade, Labs carry-over: a 0.5.1 settings.txt has no lab_ lines (Labs did not exist), so item_wheel, bros_attacks, pm64_boss_places, pm64_haven_bosses and pm64_foes_fit take their 0.6.0 defaults (on: none of them read back off), not 'its switch was off'",
  "groups": [
-  "upgrade"
+  "upgrade",
+  "release"
  ],
  "versions": [
   "us"

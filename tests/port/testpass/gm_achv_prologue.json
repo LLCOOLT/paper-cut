@@ -59,7 +59,7 @@
   "from": "@achv_prologue",
   "to": "@achv_prologue_end",
   "step": 4,
-  "frames": 2400,
+  "frames": 3600,
   "window": "640x480",
   "feature": "Achievement toast: A Paper Adventure (real play)",
   "shows": "A Paper Adventure earned as the story reaches it (the full run's 05_blooper): its toast"

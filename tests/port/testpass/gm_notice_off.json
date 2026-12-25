@@ -1,5 +1,5 @@
 {
- "desc": "Gameplay matrix, off: Remake > Shorter enemy notice range turned off from its row in the Start menu ($TTYD_PAUSE_ROW puts the cursor there), the menu closed; then Petal Meadows' Goombas noticing Mario later (0.6.0: the change has no row of its own; its category's switch, Remake rules > Custom > Field, sets it)",
+ "desc": "Gameplay matrix, off: Remake > Enemies must see you turned off from its row in the Start menu ($TTYD_PAUSE_ROW puts the cursor there), the menu closed; then Petal Meadows' Goombas noticing Mario only where they look (0.6.0: the change has no row of its own; its category's switch, Remake rules > Custom > Field, sets it)",
  "groups": [
   "gameplay_matrix",
   "gm_off"
@@ -28,6 +28,7 @@
   "remake_plane_steady": 1,
   "remake_yoshi": 1,
   "rules_spider_strike": 1,
+  "remake_spring_ceiling": 1,
   "coin_cap": 0
  },
  "input": [
@@ -76,8 +77,8 @@
   "step": 4,
   "frames": 7200,
   "window": "640x480",
-  "feature": "Shorter enemy notice range (off)",
-  "shows": "Start menu > Settings > Remake > Shorter enemy notice range turned off -> Petal Meadows' Goombas noticing Mario later"
+  "feature": "Enemies must see you (off)",
+  "shows": "Start menu > Settings > Remake > Enemies must see you turned off -> Petal Meadows' Goombas noticing Mario only where they look"
  },
  "log_must_not": [
   "(?s)\\[shot\\] wrote [^\\n]*__02_set\\.png$.*^\\[rule\\] remake_notice_range on: "

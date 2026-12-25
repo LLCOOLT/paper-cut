@@ -1,0 +1,64 @@
+{
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "timeout": 900,
+ "desc": "Open world: a Superbombomb from elsewhere shown to Vivian while the one here still lies in its bush (story 204): she keeps looking; the ball picked up (205) she joins (206) (she joined at once, and the ball then took the story back to 205 for good)",
+ "groups": [
+  "rando",
+  "randofull"
+ ],
+ "env": {
+  "TTYD_STORY": "21",
+  "TTYD_OPEN_SEED": "RFDEFAULT1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_GOD_POWER": "2",
+  "TTYD_EXIT_FRAMES": 40000,
+  "TTYD_MAP": "usu_00,e_bero",
+  "TTYD_PARTY": "0",
+  "TTYD_OPEN_TRACKS": "4:204",
+  "TTYD_OPEN_ITEMS": "67"
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control a 3000",
+  "where",
+  "walk_to npc sjis:8372837283418393 900",
+  "press a",
+  "wait 60",
+  "press_until_control a 3000",
+  "where",
+  "walk_to -260 350 900",
+  "stick 0 127 4",
+  "wait 10",
+  "press a",
+  "wait 90",
+  "walk_to -300 300 200",
+  "walk_to -277 240 200",
+  "press_until_story a 205 1200",
+  "press_until_control a 1200",
+  "walk_to npc sjis:8372837283418393 900",
+  "press a",
+  "wait 60",
+  "press a",
+  "wait 60",
+  "press_until_story a 206 8000",
+  "press_until_control a 3000",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "item 67 kept: its own place here comes first \\(map 'usu_00'\\)",
+  "where: map 'usu_00'[^\\n]*story 204\\b",
+  "where: map 'usu_00'[^\\n]*story 206\\b",
+  "\\[input\\] end"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ]
+}

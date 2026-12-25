@@ -37,6 +37,19 @@ NOT_ASKED = {
     ("pc_guide", "headless"): "a setting's and Things to try's key (discover_pc.c), not a message: the guide's "
                               "Toad is Aurora's alone (pc_guide_aurora.c)",
 }
+# files whose "pc_..." literals are NPC names (a table matched against the field's NPCs), never a message: skipped
+# while the file asks for no message at all (MSG_CALL: one msgSearch/msgPrint/... and the file is read again)
+NPC_NAME_FILES = {
+    "port/src/common/toad_spots_pc.c": "the mode hosts' spot colours: kHosts names the field's NPCs (npcEntry "
+                                       "names, matched in animdrv's pose and texture loads on both builds); "
+                                       "no message is looked up there",
+    "rels/hei/src/data/battle/battle_database_hei.c": "the field trials' foes (ft_hei_foes, portFieldTrialFoesRel): "
+                                                     "\"pc_ft_cleft\" is the added Bald Cleft's npcEntry and battle "
+                                                     "setup name; no message is looked up there",
+    "rels/dou/src/data/battle/battle_database_dou.c": "the ambush's battle setup name (rm_dou_scene_battle, "
+                                                     "portRemakeSceneFoe); no message is looked up there",
+}
+MSG_CALL = re.compile(r"\b(msgSearch\w*|msgPrint\w*|msgWindow\w*|msgGet\w*|portMsg\w*|winMsg\w*)\s*\(")
 # tags whose text the code sets at run time under the tag before the game asks for it (portSlSetMessage,
 # portModsSetMessage), from a table this lint can't follow: answered on every build that asks
 SET_AT_RUNTIME = dict(
@@ -165,6 +178,8 @@ def pc_tag_problems():
             live = live_text(text, defs)
             rel = os.path.relpath(path, REPO).replace("\\", "/")
             side = "port" if rel.startswith("port/") else "game"
+            if rel in NPC_NAME_FILES and not MSG_CALL.search(live):
+                continue  # (NPC names, not messages: NPC_NAME_FILES)
             for m in PC_TAG.finditer(live):
                 if SETTING.search(live[max(0, m.start() - 48):m.start()]):
                     continue

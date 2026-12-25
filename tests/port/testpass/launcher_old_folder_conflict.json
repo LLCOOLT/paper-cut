@@ -1,0 +1,32 @@
+{
+ "desc": "0.7.1: the launcher's folder already holds saves (a player who copied 0.6.0's folder in by hand, then played on): the identical card is left, a card only the old folder has is copied, and where both differ the launcher folder's newer card is kept while the old folder's goes to Merge backup and Saves > Restore a backup (Backups/EUR). Nothing is lost",
+ "groups": ["platform-portable", "launcher_merge"],
+ "versions": ["us"],
+ "new": true,
+ "user_files": [
+  "tests/port/upgrade/0.4.1/card1.gci>USA/Card A/01-G8ME-mariost_save_file.gci",
+  "tests/port/upgrade/0.3.0/card1.gci>JAP/Card A/01-G8MJ-mariost_save_file.gci",
+  "tests/port/upgrade/0.3.0/card1.gci>EUR/Card A/01-G8MP-mariost_save_file.gci",
+  "tests/port/upgrade/0.4.1/card1.gci>../rl/User/USA/Card A/01-G8ME-mariost_save_file.gci",
+  "tests/port/upgrade/0.4.1/card1.gci>../rl/User/EUR/Card A/01-G8MP-mariost_save_file.gci"
+ ],
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_EXIT_FRAMES": 300,
+  "TTYD_USER_DIR": null,
+  "RECOMPLAUNCHER_DATA": "{out}/rl",
+  "TTYD_OLD_USER_DIR": "{out}/user"
+ },
+ "input": ["until still 1200", "end"],
+ "log_must": [
+  "^\\[user folder\\] EUR/Card A/01-G8MP-mariost_save_file\\.gci: the launcher folder's newer copy kept; the old folder's in .*Merge backup [^/]*/old folder/EUR/Card A/01-G8MP-mariost_save_file\\.gci$",
+  "^\\[user folder\\] EUR/Card A/01-G8MP-mariost_save_file\\.gci: also in Saves > Restore a backup ",
+  "^\\[user folder\\] the launcher's folder .*: [1-9]\\d* file\\(s\\) brought from the old folder .*, 1 already the same, \\d+ replaced by the old folder's, [1-9]\\d* newer kept, 0 failed$"
+ ],
+ "file_must": {
+  "rl/User/JAP/Card A/01-G8MJ-mariost_save_file.gci": [],
+  "rl/User/Backups/EUR": [],
+  "rl/User/.old_folder_merged.txt": ["^Paper Cut brought its saves and settings here"]
+ },
+ "timeout": 150
+}

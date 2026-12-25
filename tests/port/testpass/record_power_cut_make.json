@@ -1,0 +1,70 @@
+{
+ "desc": "The Album after a power cut, 1: a 0.7.0 player's Album loaded (its first write here is on the disk, with its backup), then a badge found some time later",
+ "groups": [
+  "records",
+  "save_safety"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 30000
+ },
+ "settings": {
+  "achievements": 1,
+  "autosave": 0
+ },
+ "user_gen": [
+  {
+   "script": "tools/port/save_card.py",
+   "args": [
+    "92_ending,story=405,map=gor_01"
+   ],
+   "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+  },
+  {
+   "script": "tools/port/records_seed.py",
+   "args": [
+    "--name",
+    "A",
+    "--album-only",
+    "--from-070"
+   ],
+   "dest": "seeded.txt"
+  }
+ ],
+ "input": [
+  "press_until_seq a 1 4800",
+  "press_until_seq start 6 1200",
+  "wait 420",
+  "press a",
+  "wait 90",
+  "press a",
+  "wait_seq 2 3000",
+  "until map ready 1800",
+  "press_until_control a 3000",
+  "wait 120",
+  "wait 900",
+  "give 250",
+  "press_until_control a 1800",
+  "wait 900",
+  "where",
+  "end"
+ ],
+ "file_must": {
+  "user/Album/G8ME01/file1.txt": [
+   "^hint 45$",
+   "^had 330$"
+  ],
+  "user/Album/G8ME01/file1.txt.prev": [
+   "^hint 45$",
+   "^had 330$"
+  ]
+ },
+ "log_must": [
+  "^\\[input\\] end$"
+ ],
+ "timeout": 600
+}

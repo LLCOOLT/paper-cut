@@ -20,6 +20,7 @@ pronoun  peach  EU-de  gor_0?/ボロドー２  # "Mario, das ist er!" (the one p
 pronoun  peach  EU-fr  jin_04/stg4_jin_26_nok  # "Mario, il est fort, ce type!" (the boss)
 pronoun  peach  EU-fr  muj_05/stg5_muj_49_viv  # "Dis, Mario, ... qu'il dort?" (someone asleep)
 pronoun  peach  EU-es  gon_11/stg1_gon_31_02  # "¡Mario, vamos a por él!" (the enemy)
+pronoun  peach  PC-en,PC-de,PC-fr  That's Grubba, the Glitz Pit's promoter.*  # "him" is Grubba; the name is spoken to
 
 # --- titles and agreement: the words found are another's, or agree with another word ---
 title  peach  EU-fr  nok_01/stg1_nok_24_01  # "C'est du Mario tout craché": the idiom's du whoever it is
@@ -32,6 +33,8 @@ agreement  peach  EU-it  global/butai_0?  # "è un astro nascente", "è ormai un
 agreement  peach  EU-it  usu_00/stg8_las_148_32  # "è nei guai": in trouble
 agreement  peach  EU-it  usu_01/stg4_usu_92  # "Quella Peach è proprio una tipa": already hers ("proprio" is "really")
 agreement  peach  PC-it  Mario is here.  # "è qui": here
+agreement  peach  PC-fr  Mario is in Star Haven.  # "est au Havre": a place
+agreement  peach  PC-es  Deal. ...Is Mario snoring?  # "está roncando": a gerund
 
 # --- brothers: true as they read with Luigi the player ---
 brother  luigi  US,EU-en  nok_01/stg1_nok_25_1*  # "Hey, Luigi... You're Mario's older brother?": a joke, true once swapped
@@ -61,3 +64,6 @@ nickname  peach,bowser  JP  tou_08/stg3_npc_08_02_*  # Spike's pun on トゲ and
 nickname  peach,bowser  JP  gor_00/salari_after_011  # a Koopa's own mustache
 name  luigi  JP  aaa_00/pro_0?  # (Luigi's にいさん to the player is ルイージ when he is the player: the prologue)
 name  luigi  JP  aaa_00/ep_32  # (the same: his epilogue mail)
+
+# --- nicknames: the mustache is someone else's ---
+nickname  peach,bowser  PC-de,PC-ja,PC-ja_game  Back for more, Mario?*  # Brobot L-type's new mustache, not the player's

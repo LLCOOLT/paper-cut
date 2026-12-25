@@ -1,0 +1,4 @@
+# from the story chain's 77e_ultra_hammer (tools/port/rando_legs.py)
+#at 8 -5 31
+hold r 40
+hold r 60

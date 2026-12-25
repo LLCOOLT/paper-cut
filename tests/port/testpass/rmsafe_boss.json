@@ -1,0 +1,75 @@
+{
+ "desc": "Remake look: Hooktail on the remake's stage: the menu, Mario's jump, the next turn",
+ "groups": [
+  "remake_night"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_WINDOW_SIZE": "1280x720",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_EXIT_FRAMES": 40000,
+  "TTYD_MAP": "gon_04",
+  "TTYD_SHOT_FINAL": "1",
+  "TTYD_REMAKE_MODEL_LOG": "1"
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "skip_scenes": 1,
+  "widescreen": 1,
+  "remake_look": 1,
+  "remake_rooms": 1,
+  "remake_menus": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1
+ },
+ "input": [
+  "press_until_control b 1500",
+  "wait 60",
+  "battle 20",
+  "until battle menu mario 3000",
+  "wait 60",
+  "shot menu",
+  "press a",
+  "wait 30",
+  "press a",
+  "wait 30",
+  "press a",
+  "wait 60",
+  "shot attack1",
+  "wait 20",
+  "shot attack2",
+  "wait 20",
+  "shot attack3",
+  "until battle menu 3000",
+  "wait 30",
+  "shot later",
+  "end"
+ ],
+ "expect_shots": [
+  "menu",
+  "attack1",
+  "attack2",
+  "attack3",
+  "later"
+ ],
+ "log_must": [
+  "^\\[remake3d\\] size c_gonbaba: ",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 900
+}

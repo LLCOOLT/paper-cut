@@ -183,8 +183,9 @@ COMPONENTS = [
     ("Mbed TLS", "online play's secure connection to its relay and its rooms' sealing", "Apache License 2.0",
      ["_deps/mbedtls-src/LICENSE"], None, None),
     ("libjuice", "online play's direct connection between players (ICE over UDP), by Paul-Louis Ageneau; its "
-     "source: https://github.com/paullouisageneau/libjuice (v1.7.4, unchanged)", "Mozilla Public License 2.0",
-     ["_deps/libjuice-src/LICENSE"], None, None),
+     "source: https://github.com/paullouisageneau/libjuice (v1.7.4), but for one file, src/agent.c, which Paper Cut "
+     "changed: https://github.com/LLCOOLT/paper-cut, port/third_party/libjuice", "Mozilla Public License 2.0",
+     ["@/port/third_party/libjuice/LICENSE"], None, None),
     ("QR Code generator", "the QR code for sending saves to another device, by Project Nayuki; its source: "
      "https://github.com/nayuki/QR-Code-generator (v1.8.0, unchanged)", "MIT", ["@/libs/qrcodegen/LICENSE"], None, None),
     ("Recomp Achievements", "telling RecompLauncher the achievements earned, by Ripalda; its source: "

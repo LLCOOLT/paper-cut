@@ -1,0 +1,59 @@
+{
+ "desc": "Saves > Copy a save to another release, pressed on the page: File 1's own settings and its Legend mark go with it to the Japanese card, without its id; File 2, played with the randomizer, is left out and the page says so (its places are this release's only)",
+ "groups": [
+  "saves",
+  "save_safety"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 900,
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_SETTINGS_OPEN": 1,
+  "TTYD_SETTINGS_TAB": "Saves/Move to another device"
+ },
+ "ui_shots": true,
+ "user_gen": [
+  {
+   "script": "tools/port/save_card.py",
+   "args": [
+    "02_frankly,id=aa01,char=luigi,s.difficulty=3,legend=1,run.rando=-,run.ap=-",
+    "06_petalburg,id=bb02,run.rando=TESTSEED,run.ap=-"
+   ],
+   "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+  }
+ ],
+ "input": [
+  "wait 300",
+  "ui_click copy_release",
+  "wait 60",
+  "shot copied",
+  "end"
+ ],
+ "expect_shots": [
+  "copied_ui"
+ ],
+ "log_must": [
+  "^\\[ui\\] click copy_release",
+  "^\\[saves\\] copied to Japan \\(JP\\): 1 files and backups",
+  "^\\[saves\\] left out for their randomizer: 2$"
+ ],
+ "file_must": {
+  "user/JAP/Card A/01-G8MJ-mariost_save_file.gci": [
+   "s\\.difficulty=3",
+   "legend=1"
+  ]
+ },
+ "file_must_not": {
+  "user/JAP/Card A/01-G8MJ-mariost_save_file.gci": [
+   "id=aa01",
+   "TESTSEED",
+   "run\\.rando"
+  ]
+ },
+ "timeout": 400
+}

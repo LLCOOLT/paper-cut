@@ -1,0 +1,3 @@
+# from the story chain's 77c_poshley (tools/port/rando_legs.py)
+#at -164 112 -1045
+walk_to h_bero 900

@@ -1,0 +1,73 @@
+{
+ "desc": "Each their own game: both players take the same HP Plus at the same moment, before either has heard of the other's. Both end with one. 0.7.0 gave both two",
+ "groups": [
+  "online",
+  "online_own_share"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_EXIT_FRAMES": 40000,
+  "TTYD_SET_lab_online_own": "1",
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": 70
+ },
+ "online": {
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait_peer here 9000",
+     "until gswf 1241 6000",
+     "wait 60",
+     "flag 1240",
+     "wait 30",
+     "flag 1501",
+     "give 0x116",
+     "wait 3000",
+     "practice has 0x116",
+     "wait 700"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": -1
+    },
+    "log_must": [
+     "merge: joined the other game's progress",
+     "taken back: two players emptied its place at once",
+     "has 0x116: held 0, badges 1"
+    ],
+    "log_must_not": [
+     "DRIFT"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait_peer here 9000",
+     "wait 120",
+     "flag 1241",
+     "until gswf 1240 6000",
+     "flag 1501",
+     "give 0x116",
+     "online stall 4000",
+     "wait 3000",
+     "practice has 0x116",
+     "wait 700"
+    ],
+    "env": {
+     "TTYD_SYNC_AT": 400
+    },
+    "log_must": [
+     "merge: joined the other game's progress",
+     "has 0x116: held 0, badges 1"
+    ],
+    "log_must_not": [
+     "DRIFT"
+    ]
+   }
+  ]
+ },
+ "timeout": 300
+}

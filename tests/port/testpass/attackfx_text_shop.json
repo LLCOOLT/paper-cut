@@ -1,0 +1,82 @@
+{
+ "desc": "The shops' and pick-ups' text for TTYD's own Attack FX badges (msg_pikkyoro_*) says the sound too; R a frog's with Hooktail fears frogs",
+ "groups": [
+  "pm64_attackfx",
+  "attackfx_text"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_BADGES": "0x13B,0x13C,0x13D,0x13E,0x13F",
+  "TTYD_EXIT_FRAMES": 20000
+ },
+ "settings": {
+  "background_input": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "wait 30",
+  "msg msg_pikkyoro_P",
+  "wait 90",
+  "shot shop_P",
+  "press_until_control a 900",
+  "wait 20",
+  "msg msg_pikkyoro_Y",
+  "wait 90",
+  "shot shop_Y",
+  "press_until_control a 900",
+  "wait 20",
+  "msg msg_pikkyoro_G",
+  "wait 90",
+  "shot shop_G",
+  "press_until_control a 900",
+  "wait 20",
+  "msg msg_pikkyoro_B",
+  "wait 90",
+  "shot shop_B",
+  "press_until_control a 900",
+  "wait 20",
+  "msg msg_pikkyoro_R",
+  "wait 90",
+  "shot shop_R",
+  "press_until_control a 900",
+  "wait 20",
+  "setting pg_jp_hooktail_frogs 1",
+  "wait 10",
+  "msg msg_pikkyoro_R",
+  "wait 90",
+  "shot shop_frog",
+  "press_until_control a 900",
+  "end"
+ ],
+ "expect_shots": [
+  "shop_P",
+  "shop_Y",
+  "shop_G",
+  "shop_B",
+  "shop_R",
+  "shop_frog"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[attackfx\\] text msg_pikkyoro_R: Mario's attacks chirp like a cricket\\.$",
+  "^\\[attackfx\\] text msg_pikkyoro_Y: Mario's attacks ring like a bell that rises in pitch\\.$",
+  "^\\[attackfx\\] text msg_pikkyoro_B: Mario's attacks squeak like a mouse\\.$",
+  "^\\[attackfx\\] text msg_pikkyoro_G: Mario's attacks giggle like a princess\\.$",
+  "^\\[attackfx\\] text msg_pikkyoro_P: Mario's attacks growl like the Koopa King\\.$",
+  "^\\[attackfx\\] text msg_pikkyoro_R: Mario's attacks croak like a frog\\.$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\[input\\] FAIL",
+  "\\[flows\\] FAIL"
+ ],
+ "timeout": 900
+}

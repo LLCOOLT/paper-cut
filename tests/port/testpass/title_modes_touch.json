@@ -38,6 +38,8 @@
   "dev touch b 4",
   "wait 40",
   "dev ifnot menu closed then touch b 4",
+  "wait 60",
+  "dev ifnot menu closed then touch b 4",
   "wait 90",
   "shot 02_the_buttons",
   "wait 30",

@@ -1,0 +1,58 @@
+{
+ "desc": "a guest who began a new game and never saved it joins a host and later goes back to their own adventure: it is there as they left it (before: no way back was offered, only the title screen, and the game was gone)",
+ "groups": [
+  "online",
+  "together"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "21",
+  "TTYD_GSWF": "235",
+  "TTYD_EXIT_FRAMES": 4400
+ },
+ "online": {
+  "pace": 60,
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 3600"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_SYNC_SEAT_YES": "1",
+     "TTYD_SYNC_LEAVE_AT": 2500
+    }
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait 200",
+     "coins 77",
+     "wait 1900",
+     "until control 900",
+     "where",
+     "wait 200"
+    ],
+    "env": {
+     "TTYD_SYNC_AT": 1300,
+     "TTYD_SYNC_END_PICK": "own"
+    },
+    "log_must": [
+     "end: chose \"Back to your own adventure\"",
+     "\\[input\\] where: map 'gor_01'.*coins 77,"
+    ]
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false
+  }
+ },
+ "timeout": 360
+}

@@ -1,0 +1,56 @@
+{
+ "desc": "Remake characters with Effects picked: a battle's shared effects are read ahead at its start as before, and what the battle never drew of them (its area's own file) is let go when the next area is entered, not held for the session",
+ "groups": [
+  "remake_fx"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_MAP": "hei_01",
+  "TTYD_STORY": "70",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_EXIT_FRAMES": 12000,
+  "TTYD_AUTO_BATTLE": 1
+ },
+ "settings": {
+  "background_input": 1,
+  "remake_levels_060": 1,
+  "remake_look": 4,
+  "remake_menus": 0,
+  "remake_rooms": 0,
+  "remake_c_effects": 1
+ },
+ "input": [
+  "press_until_control b 1500",
+  "wait 60",
+  "battle 0",
+  "wait_seq 4 1500",
+  "wait_seq 2 9000",
+  "press_until_control b 1500",
+  "practice warp tik_01",
+  "wait_map tik_01 1500",
+  "press_until_control b 1500",
+  "wait 60",
+  "battle 0",
+  "wait_seq 4 1500",
+  "wait 200",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "^\\[remakefx\\] battle start: [1-9] effect files read ahead",
+  "^\\[remakefx\\] [1-9] effect files read ahead and never drawn let go",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 600
+}

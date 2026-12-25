@@ -54,7 +54,24 @@ where
 swap                             # off his back (Vivian out): the rest on foot
 wait 40
 stick -127 0 50
-walk_to -284 -5 60               # against the west step (pCube2's 150 part, x -350..-290)
+walk_to -284 -5 60               # (a Putrid Piranha may come up here: the fight over, then on along the stones)
+wait_seq 2 20000
+press_until_control b 3000
+# Patty in Yoshi's place hops onto the foe in front instead (his X), and the fight leaves Mario east of the gap: the
+# ride and the flutters again, with no foe there now
+unless mario x<-90; party 4
+unless mario x<-90; wait 40
+unless mario x<-90; walk_to 140 0 200
+unless mario x<-90; stick -127 0 2
+unless mario x<-90; press x
+unless mario x<-90; wait 40
+unless mario x<-90; stick -127 0 26
+unless mario x<-90; stick -127 0 60 a
+unless mario x<-90; stick -127 0 3
+unless mario x<-90; stick -127 0 70 a
+unless mario x<-90; wait 10
+swap_to 6 600
+walk_to -284 -5 400              # against the west step (pCube2's 150 part, x -350..-290)
 stick -127 0 4
 stick -127 0 20 a                # up onto it (30: Mario jumps 38)
 wait 20

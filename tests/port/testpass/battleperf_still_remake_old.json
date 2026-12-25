@@ -1,0 +1,43 @@
+{
+ "desc": "0.7.1 battle frame cost: the before of battleperf_still_remake ($TTYD_REMAKE_TEXKEEP=0 and $AURORA_TEX_HASH_MEMO=0: the remake's textures hashed again after every GXInvalidateTexAll, as 0.7.0); its stills are the reference the new way's must equal",
+ "groups": [
+  "battleperf"
+ ],
+ "versions": [
+  "us"
+ ],
+ "env": {
+  "TTYD_GFX_STATS": 60,
+  "TTYD_LABS": null,
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_GOD": 1,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_MAP": "gon_04",
+  "TTYD_PARTY": "1,2",
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_MODELS": "1",
+  "TTYD_REMAKE_TEXKEEP": "0",
+  "AURORA_TEX_HASH_MEMO": "0"
+ },
+ "input": [
+  "wait 60",
+  "battle 20",
+  "wait_seq 4 1500",
+  "wait 400",
+  "shot b1",
+  "wait 300",
+  "shot b2",
+  "where",
+  "end"
+ ],
+ "timeout": 240,
+ "new": true,
+ "log_must": [
+  "^\\[gfxstats\\] frame (9|1[0-9])\\d\\d: draws \\d+ .*hashed \\d{4,} KB$",
+  "^\\[input\\] (frame \\d+: )?end\\b"
+ ],
+ "expect_shots": [
+  "b1",
+  "b2"
+ ]
+}

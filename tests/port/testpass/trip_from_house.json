@@ -1,0 +1,132 @@
+{
+ "desc": "A special place asked for on the Journal's map from inside Glitzville's bar, a house whose floor is only there while it is open: back from Mario's house he comes in by the lobby's door, on the ground, and can walk; autosave makes File 1 there (trip_from_house_load loads it). Before he was put back in the shut bar, fell out of the room, and the file was saved falling",
+ "groups": [
+  "special",
+  "saves",
+  "world"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "user_gen": [
+  {
+   "script": "tools/port/full_run_card.py",
+   "args": [
+    "49c_twilight_pipe"
+   ],
+   "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+  },
+  {
+   "script": "tools/port/full_run_card.py",
+   "args": [
+    "49c_twilight_pipe"
+   ],
+   "dest": "start.gci"
+  }
+ ],
+ "env": {
+  "TTYD_LOAD_SAVE": "{out}/user/start.gci",
+  "TTYD_LOAD_SAVE_SLOT": "0",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 20000
+ },
+ "settings": {
+  "fast_travel": 1,
+  "quick_resume": 1,
+  "autosave": 1,
+  "skip_any_scene": 1,
+  "special_bowser": 0,
+  "special_more": 0,
+  "special_peach": 0
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "wait 30",
+  "walk_to a_door_2 stop 1500",
+  "hold right 25",
+  "stick 90 0 6 a",
+  "wait 30",
+  "until control 900",
+  "wait 60",
+  "hold right 25",
+  "wait 60",
+  "where",
+  "shot in_bar",
+  "press start",
+  "wait 45",
+  "press right",
+  "wait 60",
+  "press right",
+  "wait 60",
+  "press right",
+  "wait 60",
+  "press right",
+  "wait 60",
+  "press a",
+  "wait 60",
+  "press a",
+  "wait 120",
+  "press x",
+  "wait 60",
+  "press a",
+  "until map=aaa_00 1500",
+  "until control 900",
+  "wait 60",
+  "press start",
+  "wait 45",
+  "press right",
+  "wait 60",
+  "press right",
+  "wait 60",
+  "press right",
+  "wait 60",
+  "press right",
+  "wait 60",
+  "press a",
+  "wait 60",
+  "press a",
+  "wait 120",
+  "press x",
+  "wait 60",
+  "press a",
+  "until map=tou_01 1500",
+  "until control 1800",
+  "wait 60",
+  "where",
+  "shot back",
+  "until still 300",
+  "wait 60",
+  "where",
+  "hold down 60",
+  "wait 30",
+  "where",
+  "wait 200",
+  "resume_continue",
+  "wait 300",
+  "press_until_control b 1500",
+  "until still 300",
+  "where",
+  "shot resumed",
+  "end"
+ ],
+ "expect_shots": [
+  "in_bar",
+  "back",
+  "resumed"
+ ],
+ "log_must": [
+  "(?s)Mario at 5\\d\\d 10 \\d+,.*\\[special\\] back asked: tou_01 .*\\[special\\] back in tou_01 by \\S+: the house he was in is shut.*where: map 'tou_01', Mario at .*\\[resume\\] continue.*where: map 'tou_01'",
+  "^\\[autosave\\] file 1 saved in tou_01",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "\\[flows\\] FAIL",
+  "Mario at -?\\d+ -\\d\\d+"
+ ],
+ "timeout": 600
+}

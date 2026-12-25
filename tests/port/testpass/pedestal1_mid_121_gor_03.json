@@ -1,0 +1,44 @@
+{
+ "desc": "Fast travel mid-chapter (pedestal1): at story 121 (STORY_STG2_41_FRANKLYS_HOUSE) the step in gor_03 (chapter 3: Don Pianta) waits; a trip to a room of its area, gor_00 to gor_01, stops in gor_03 first so its scene plays (or ends there when it waits for a walk), never past it",
+ "groups": [
+  "travel",
+  "travel_story",
+  "pedestal1",
+  "pedestal1_mid"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "settings": {
+  "fast_travel": 1
+ },
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_GOD": 1,
+  "TTYD_EXIT_FRAMES": 30000,
+  "TTYD_MAP": "gor_00",
+  "TTYD_STORY": "121",
+  "TTYD_AREA_RECORD": "{repo}/tests/port/testpass/travel/record_ch8.txt",
+  "TTYD_TRAVEL_TO": "gor_01",
+  "TTYD_TRAVEL_TO_AFTER": "400",
+  "TTYD_GOD_POWER": 2
+ },
+ "input": [
+  "wait 6000",
+  "press_until_control a 15000",
+  "wait 600",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "^\\[travel\\] story stop: gor_03 \\S+ first \\(.*story 121\\), then gor_01",
+  "^\\[travel\\] story stop: (over \\(story \\d+, |no scene yet in gor_03 )"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "Assertion"
+ ],
+ "timeout": 900
+}

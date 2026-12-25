@@ -1,0 +1,69 @@
+{
+ "desc": "Day and night's stars in Glitzville's plaza (tou_01; the playtest report: stars on its clouds): at noon (the game's sky and clouds) and at night with the free camera low and turned; the stars only in the open sky between the clouds, never on a cloud, its edge, far hills, buildings or glass",
+ "groups": [
+  "daynight",
+  "looks"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_MAP": "tou_01",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 4000
+ },
+ "settings": {
+  "daynight": 1,
+  "widescreen": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "free_camera": 1,
+  "mouse_camera": 1
+ },
+ "input": [
+  "press_until_control b 3000",
+  "wait 30",
+  "setting daynight_test_hour 49",
+  "wait 150 # dwell: the hour's ease",
+  "shot noon",
+  "wait 2",
+  "setting daynight_test_hour 93",
+  "wait 150 # dwell: the hour's ease",
+  "shot night",
+  "wait 2",
+  "mouse_look 0 -400",
+  "wait 60 # dwell: the camera's move",
+  "shot night_low",
+  "wait 2",
+  "mouse_look 250 0",
+  "wait 60 # dwell: the camera's move",
+  "shot night_turned",
+  "wait 2",
+  "end"
+ ],
+ "expect_shots": [
+  "noon",
+  "night",
+  "night_low",
+  "night_turned"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[daynight\\] pass drawn \\(depth yes\\)$",
+  "^\\[daynight\\] 23:00 in tou_01: outdoors, the time of day$",
+  "^\\[daynight\\] stars: only on the open sky$"
+ ],
+ "log_must_not": [
+  "(?i)validation error",
+  "(?i)device lost",
+  "(?i)WGSL",
+  "(?i)shader.*(error|failed)",
+  "daynight: day and night isn't supported",
+  "\\*\\*\\* crash"
+ ],
+ "timeout": 420
+}

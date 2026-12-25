@@ -1,0 +1,39 @@
+{
+ "desc": "upgrade: the folder 0.7.0 left on Classic+, started since by a 0.7.1 playtest (its marks) with the Champion's pass on: left on (skip_intro on: the 0.7.0 folder's Classic keeps the intro, which holds the TTYD_MAP warp at the title)",
+ "groups": [
+  "upgrade",
+  "upgrade070"
+ ],
+ "versions": [
+  "us"
+ ],
+ "user_from": "upgrade070_classic",
+ "env": {
+  "TTYD_LABS": null,
+  "TTYD_SETUP_BASELINE": null,
+  "TTYD_PRESETS_TEST": "show",
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 400,
+  "TTYD_SETTINGS_DUMP": "{out}/settings_dump.txt"
+ },
+ "settings": {
+  "spm_pixl_join": 1,
+  "field_text_071": 1,
+  "pm64_boss_music_071": 1,
+  "remake_rules_071": 1,
+  "skip_intro": 1
+ },
+ "log_must": [
+  "^\\[setup\\] away: glitz_champ_pass "
+ ],
+ "log_must_not": [
+  "new settings as it has them"
+ ],
+ "file_must": {
+  "settings_dump.txt": [
+   "^\\w+\\tglitz_champ_pass\\t1\\t"
+  ]
+ },
+ "timeout": 300
+}

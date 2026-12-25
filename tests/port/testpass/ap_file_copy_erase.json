@@ -1,0 +1,87 @@
+{
+ "desc": "Archipelago: the slot's file copied to file 2 and file 1 erased, on the file select; the copy loaded is still the slot's, with no question and no items given twice",
+ "groups": [
+  "archipelago",
+  "ap_file"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "user_from": "ap_file_normal_yes",
+ "user_gen": [
+  {
+   "script": "tools/port/ap_standin_server.py",
+   "args": [
+    "--spawn",
+    "--port",
+    "{aport}",
+    "--slot",
+    "Mario",
+    "--seconds",
+    "420",
+    "--items",
+    "77772162,77772177",
+    "--missing",
+    "78780004,78780001",
+    "--placements",
+    "78780004:77772124:1,78780001:1:2"
+   ],
+   "dest": "ap_file_copy_erase.jsonl"
+  }
+ ],
+ "env": {
+  "TTYD_NO_MODS": "1",
+  "TTYD_AP_SERVER": "ws://127.0.0.1:{aport}",
+  "TTYD_AP_SLOT": "Mario",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 20000
+ },
+ "input": [
+  "press_until_seq a 1 4800",
+  "press_until_seq start 6 1200",
+  "wait 420",
+  "press down",
+  "wait 20",
+  "press down",
+  "wait 20",
+  "press right",
+  "wait 20",
+  "press a",
+  "wait 40",
+  "press a",
+  "wait 40",
+  "press a",
+  "wait 700",
+  "press left",
+  "wait 20",
+  "press a",
+  "wait 40",
+  "press a",
+  "wait 700",
+  "press up",
+  "wait 20",
+  "press right",
+  "wait 20",
+  "press up",
+  "wait 20",
+  "press_until_seq a 2 1200",
+  "press_until_control a 3000",
+  "wait 600",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "archipelago: the file in play is this slot's",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "\\[ask\\] ap-file",
+  "archipelago: gave item",
+  "archipelago: the server refused",
+  "archipelago: can't connect",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 300
+}

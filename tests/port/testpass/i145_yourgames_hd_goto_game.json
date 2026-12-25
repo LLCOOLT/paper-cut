@@ -1,0 +1,46 @@
+{
+ "desc": "#145 in the game, no remake linked: the full settings page over gor_01 on Games and mods > Your games, HD textures' Go there pressed (the HD textures rows and the texture pack list found): the game keeps drawing (no 'Frame slot 0 not free'), a still of the game drawing after it",
+ "groups": [
+  "i145",
+  "your_games"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "24",
+  "TTYD_TEST_F1_AT": "600",
+  "TTYD_SETTINGS_TAB": "Games and mods/Your games",
+  "TTYD_UI_CLICK": "yg_go_hd_textures",
+  "TTYD_EXIT_FRAMES": 1500
+ },
+ "settings": {
+  "lab_hd_textures": 1,
+  "texture_hd": 2,
+  "background_input": 1
+ },
+ "input": [
+  "until map ready 3000",
+  "wait 700",
+  "shot went_there",
+  "end"
+ ],
+ "expect_shots": [
+  "went_there"
+ ],
+ "log_must": [
+  "^\\[ui\\] click yg_go_hd_textures",
+  "^\\[your games\\] go there: HD textures$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "Frame slot \\d+ not free",
+  "The GPU stopped responding",
+  "Choose your disc in the launcher's Library first",
+  "(?i)validation error"
+ ],
+ "timeout": 300
+}

@@ -1,0 +1,47 @@
+{
+ "desc": "0.7.1 review F8: in Flurrie's House (win_04, from win_03 at story 82) the sign on the way out names Boggly Woods, the place it leads to, not 'Boggly Woods 03' (the house is a place of its own); its banner says Flurrie's House. Stills: banner, sign",
+ "versions": [
+  "us"
+ ],
+ "env": {
+  "TTYD_MAP": "win_03",
+  "TTYD_STORY": "82",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 6000
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "until control 1500",
+  "wait 60",
+  "practice warp win_04",
+  "wait_map win_04 1500",
+  "until control 1500",
+  "wait 70",
+  "shot banner",
+  "wait 260",
+  "shot sign",
+  "end"
+ ],
+ "timeout": 300,
+ "expect_shots": [
+  "banner",
+  "sign"
+ ],
+ "log_must": [
+  "^\\[place\\] banner for hou \\(map win_04\\)$",
+  "^\\[explore\\] signpost door \\w+ -> win_0\\d: Boggly Woods$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "font: no glyph for",
+  "\\[input\\] FAIL",
+  "signpost .* -> win_0\\d: Boggly Woods 0\\d$"
+ ],
+ "groups": [
+  "place_names",
+  "place_banners_071",
+  "reviewtext_071"
+ ],
+ "new": true
+}

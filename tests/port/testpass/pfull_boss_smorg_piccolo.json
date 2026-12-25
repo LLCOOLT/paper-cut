@@ -1,0 +1,74 @@
+{
+ "desc": "The added partners at each chapter's boss: smorg (rsh_01_a's battle 1, story 405) with Piccolo out on Flurrie's place, rank 2, every move of its own used once (the move sweep), the battle played out (god mode); written by tools/port/gen_partners_full.py",
+ "groups": [
+  "partnersfull",
+  "partnersfull_boss"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "env": {
+  "TTYD_PM64_ROM": "{pm64rom}",
+  "TTYD_PM64_LOG": 1,
+  "TTYD_SPM_SOURCE": "{spmdisc}",
+  "TTYD_SS_SOURCE": "{ssdisc}",
+  "TTYD_LABS": "spm_link,spm_pixl_party",
+  "TTYD_MAP": "rsh_01_a",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "5,1,2,3,4,6,7",
+  "TTYD_PARTY_RANK": 2,
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_AUTO_BATTLE_ASSIST": 2,
+  "TTYD_AUTO_BATTLE_TURNS": 200,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_MOVE_SWEEP": 1,
+  "TTYD_GOD": 1,
+  "TTYD_EXIT_FRAMES": 60000
+ },
+ "settings": {
+  "pm64_partners": 1,
+  "pm64_join": 0,
+  "pm64_met_all": 1,
+  "luigi_partners": 1,
+  "ss_kersti": 1,
+  "background_input": 1,
+  "skip_scenes": 1,
+  "skip_any_scene": 1,
+  "battle_speed": 2
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "wait 60",
+  "practice member 27 join",
+  "practice member 27 rank 2",
+  "practice member 27 wear",
+  "wait 90",
+  "maxfp 99",
+  "fp 99",
+  "battle 1",
+  "wait_seq 4 2500",
+  "wait_seq 2 40000",
+  "wait 30",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "^\\[input\\] practice member 27 wear: joined 1, .*worn 1",
+  "^\\[input\\] battle 1 of ",
+  "^\\[movesweep\\] rank \\d+: all \\d+ moves used",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\bassert",
+  "SIGSEGV",
+  "\\*\\*\\* crash",
+  "\\[flows\\] FAIL",
+  "\\[story\\] STUCK",
+  "\\[movesweep\\] .*STUCK",
+  "^\\[movesweep\\] .*: not usable now"
+ ],
+ "timeout": 1500
+}

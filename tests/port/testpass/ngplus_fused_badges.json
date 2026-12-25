@@ -1,0 +1,61 @@
+{
+ "desc": "New Game+ with badges from a file with a fused badge (Power Jump + Charge): the new file has what the badge is made of too, so it works and splits",
+ "groups": [
+  "saves",
+  "save_safety"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "new_game_plus": 2,
+  "new_game_plus_from": 1,
+  "badge_builder": 1
+ },
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 20000
+ },
+ "user_gen": [
+  {
+   "script": "tools/port/save_card.py",
+   "args": [
+    "91_shadow_queen,badge=0x1D0,gsw=1856:1,gsw=1857:17"
+   ],
+   "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+  }
+ ],
+ "input": [
+  "press_until_seq a 1 4800",
+  "press_until_seq start 6 1200",
+  "wait 600",
+  "press right",
+  "wait 30",
+  "press a",
+  "wait 300",
+  "press a",
+  "wait 30",
+  "press start",
+  "wait 120 # timed",
+  "press up",
+  "wait 10",
+  "press a",
+  "wait 600",
+  "press a",
+  "wait_map aaa_00 3000",
+  "wait 200",
+  "where",
+  "wait 60",
+  "where gsw 1856 1857",
+  "end"
+ ],
+ "log_must": [
+  "^\\[gameplus\\] new game\\+: level \\d+ from file 1",
+  "where gsw .*\\(1856\\) = 1$",
+  "where gsw .*\\(1857\\) = 17$"
+ ],
+ "timeout": 400
+}

@@ -1,0 +1,58 @@
+{
+ "desc": "Who's speaking, the Pit's Mover (#playtest-reports: the grey Puni who says \"I'm a Mover\" was tagged Puni): on floor 61 with floor 50 cleared and the Pit extras on (the Mover then always comes) his tag is Mover from his first line, with Own names on its default (Once met). Still: balloon",
+ "groups": [
+  "aid_who_speaks",
+  "who_speaks_people",
+  "who_speaks_names"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 6000,
+  "TTYD_SPEAKER_SHOT": "1",
+  "TTYD_PARTY": "1,2,3,4,5,6,7"
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "who_speaks": 1,
+  "pit_plus": 1
+ },
+ "input": [
+  "wait 240",
+  "press_until_control b 1500",
+  "wait 30",
+  "gsw 33 60",
+  "gsw 1321 10",
+  "practice warp jon_01",
+  "wait_map jon_01 1200",
+  "wait 200",
+  "where npcs",
+  "walk_to npc sjis:88da93ae89ae 900",
+  "talk sjis:88da93ae89ae 1500",
+  "wait 60",
+  "end"
+ ],
+ "log_must": [
+  "^\\[speaker\\] Mover \\(role Mover\\)$",
+  "^\\[speaker\\] tag on the screen ",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "STUCK",
+  "\\*\\*\\* crash",
+  "\\[speaker\\] Puni",
+  "\\[speaker\\] tag off the screen"
+ ],
+ "timeout": 420,
+ "expect_shots": [
+  "balloon"
+ ]
+}

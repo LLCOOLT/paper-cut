@@ -1,0 +1,48 @@
+{
+ "desc": "Keelhaul Key's old pipe in the jungle, raised by its switch, is gone once number 5 stands by the village (story 274): no model, nothing to stand on, no way to the sewers",
+ "groups": [
+  "world",
+  "maps_remake",
+  "pipe_room",
+  "gh104"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 26000,
+  "TTYD_MAP": "muj_02",
+  "TTYD_STORY": "274",
+  "TTYD_GSWF": "1349"
+ },
+ "settings": {
+  "skip_any_scene": 1,
+  "remake_pipe_room": 1
+ },
+ "input": [
+  "wait 120",
+  "press_until_control b 1500",
+  "where hits dokan",
+  "goto dokan_1",
+  "wait 60",
+  "where",
+  "shot jungle",
+  "hold down 60",
+  "wait 300",
+  "where",
+  "end"
+ ],
+ "timeout": 400,
+ "log_must": [
+  "(?s)where: map 'muj_02', Mario at -?\\d+ -?[0-9] .*where: map 'muj_02'",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "where: map 'tik_17'"
+ ]
+}

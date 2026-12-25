@@ -1,0 +1,103 @@
+{
+ "desc": "Tattle Log's other logs with the remake look (its menus from the player's linked remake): both Super Paper Mario and Sticker Star linked, the log keys along the remake book's foot; each log's name readable there (review F11: 'Super Paper Mario' narrowed to unreadable: a long name on two lines), then each book's first page",
+ "groups": [
+  "tattle_sisters",
+  "remake_menus"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "0",
+  "TTYD_MODERUN": "1",
+  "TTYD_MODERUN_TATTLES": "all",
+  "TTYD_LABS": "all,-pm64_integration",
+  "TTYD_EXIT_FRAMES": 30000,
+  "TTYD_MAP": "gor_01",
+  "TTYD_SPM_SOURCE": "{spmdisc}",
+  "TTYD_SS_SOURCE": "{ssdisc}",
+  "TTYD_GOD": "1",
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_MODELS": "1",
+  "TTYD_REMAKE_MAPS": "1"
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_scenes": 1,
+  "skip_any_scene": 1,
+  "widescreen": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "lab_ss_link": 1,
+  "ss_bosses": 1,
+  "spm_bosses": 1,
+  "spm_foes": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1,
+  "texture_remake_icons": 1,
+  "texture_remake_ui": 1,
+  "texture_remake_hud": 1,
+  "texture_remake_battle": 1,
+  "texture_remake_tattle": 1,
+  "remake_look": 1
+ },
+ "user_files": [
+  "tests/port/testpass/files/tattle_sisters/spm_foes_seen.txt>spm_foes_seen.txt",
+  "tests/port/testpass/files/tattle_sisters/pc_tattles.txt>pc_tattles.txt"
+ ],
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "wait 240",
+  "press start",
+  "wait 60",
+  "press right",
+  "wait 20",
+  "press right",
+  "wait 20",
+  "press right",
+  "wait 20",
+  "press right",
+  "wait 20",
+  "press a",
+  "wait 40",
+  "press_until_log down tattle 300",
+  "wait 20",
+  "press a",
+  "wait 60",
+  "shot tattle_log",
+  "press x",
+  "wait 90",
+  "shot spm_goomba",
+  "press x",
+  "wait 90",
+  "shot ss_goomba",
+  "end"
+ ],
+ "expect_shots": [
+  "tattle_log",
+  "spm_goomba",
+  "ss_goomba"
+ ],
+ "log_must": [
+  "^\\[s3\\] journal: Tattle Log page Super Paper Mario$",
+  "^\\[s3\\] journal: Tattle Log page Sticker Star$",
+  "^\\[tattle-sisters\\] Sticker Star page 1/8: Megasparkle Goomba, met 1, tattled 1, model (?!none)",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "Assertion",
+  "No messages",
+  "font: no glyph for",
+  "Brobot L-type, met"
+ ],
+ "timeout": 900,
+ "user_from": "remake2d_prepare",
+ "ui_shots": false
+}

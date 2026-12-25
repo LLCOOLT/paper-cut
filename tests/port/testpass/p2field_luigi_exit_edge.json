@@ -1,0 +1,50 @@
+{
+ "desc": "Playtest of 0.7.1 (split screen on): player 2 walked Luigi out along an exit's road past its end and he fell into the void under the room (then put back by Mario). Brothers mode with Split screen, hei_01 (the reporter's room), Mario by the pipe, the room's enemies pinned away: player 2 holds Luigi west for 10 seconds, his own half of the screen following him; he stops at the road's end (held at the map's edge) and never falls or comes back hurt",
+ "groups": [
+  "brothers",
+  "coop",
+  "release"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "hei_01",
+  "TTYD_STORY": "48",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_PARTY": "1",
+  "TTYD_SET_second_player": "1",
+  "TTYD_SET_brothers_mode": "1",
+  "TTYD_EXIT_FRAMES": 2000,
+  "TTYD_COOP_WALL_TRACE": "1",
+  "TTYD_P2_PRESS": "left+full@600+600",
+  "TTYD_SET_split_screen": "1"
+ },
+ "input": [
+  "wait 60",
+  "npc_pin 0 3000 -900 3000",
+  "npc_pin 1 3050 -900 3000",
+  "npc_pin 2 3100 -900 3000",
+  "npc_pin 3 3150 -900 3000",
+  "npc_pin 4 3200 -900 3000",
+  "npc_pin 5 3250 -900 3000",
+  "press_until_control a 600",
+  "wait 150",
+  "goto -420 0 0",
+  "where coop",
+  "wait 700",
+  "where coop",
+  "shot after",
+  "end"
+ ],
+ "shots_partial": true,
+ "log_must": [
+  "^\\[brothers\\] Luigi held at the map's edge at "
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\[brothers\\] Luigi hurt by"
+ ],
+ "timeout": 300
+}

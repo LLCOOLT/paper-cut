@@ -30,7 +30,7 @@
     "backend": "offscreen",
     "env": {
      "TTYD_SYNC_PICK": -1,
-     "TTYD_ONLINE_ROW": "Mod party modes...",
+     "TTYD_ONLINE_ROW": "Party and more...>Mod party modes...",
      "TTYD_LUA_PARTY_START": "quick@1300"
     },
     "input": [
@@ -53,7 +53,11 @@
      "press a",
      "wait 40",
      "wait 20",
+     "press a",
+     "wait 40",
      "shot page_open",
+     "press b",
+     "wait 20",
      "press b",
      "wait 20",
      "press b",

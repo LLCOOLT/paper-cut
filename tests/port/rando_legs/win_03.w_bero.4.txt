@@ -1,0 +1,10 @@
+# from the story chain's 26_sirens (tools/port/rando_legs.py)
+#at 305 24 -449
+walk_to -180 -449 900
+hold down 30
+press_until_control a 3000
+walk_to 300 -45 900
+walk_to 256 -45 120
+hold r 40
+stick 0 -127 90 r
+walk_to w_bero 1800

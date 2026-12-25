@@ -48,10 +48,10 @@
  ],
  "log_must": [
   "\\[pm64\\] TTYD_PM64_ROM: linked",
-  "^\\[movesweep\\] \\S+ 'Spiny Flip' \\(row \\d+ of \\d+, rank 2\\): the move took \\d+ frames$",
-  "^\\[movesweep\\] \\S+ 'Hurricane' \\(row \\d+ of \\d+, rank 2\\): the move took \\d+ frames$",
-  "^\\[movesweep\\] \\S+ 'Spiny Surge' \\(row \\d+ of \\d+, rank 2\\): the move took \\d+ frames$",
-  "^\\[movesweep\\] \\S+ 'Cloud Nine' \\(row \\d+ of \\d+, rank 2\\): the move took \\d+ frames$"
+  "^\\[movesweep\\] \\S+ 'Spiny Flip' \\(row \\d+ of \\d+, rank 2\\): the move took \\d+ frames\\b",
+  "^\\[movesweep\\] \\S+ 'Hurricane' \\(row \\d+ of \\d+, rank 2\\): the move took \\d+ frames\\b",
+  "^\\[movesweep\\] \\S+ 'Spiny Surge' \\(row \\d+ of \\d+, rank 2\\): the move took \\d+ frames\\b",
+  "^\\[movesweep\\] \\S+ 'Cloud Nine' \\(row \\d+ of \\d+, rank 2\\): the move took \\d+ frames\\b"
  ],
  "log_must_not": [
   "\\[movesweep\\] .*STUCK",

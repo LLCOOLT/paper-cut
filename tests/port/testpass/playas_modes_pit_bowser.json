@@ -16,7 +16,8 @@
   "TTYD_GOD_POWER": "10",
   "TTYD_AUTO_TEXT": "1",
   "TTYD_LUIGI_TRACE": "1",
-  "TTYD_PLAY_AS_MSG_TEST": "pc_hlp_whacka"
+  "TTYD_PLAY_AS_MSG_TEST": "pc_hlp_whacka",
+  "TTYD_GSW": "721:8"
  },
  "input": [
   "wait 60",
@@ -28,7 +29,7 @@
   "wait 20",
   "shot k0_floor100",
   "where npcs",
-  "talk pg_whacka",
+  "hit pg_whacka 30000",
   "wait 240",
   "shot k1_battle",
   "wait 1200",
@@ -49,7 +50,7 @@
  ],
  "log_must": [
   "\\[postgame\\] Whacka beaten in the Pit",
-  "GSW\\(721\\)[^\\n]*= 5|721[^\\n]*5",
+  "GSW\\(721\\)[^\\n]*= 7|721[^\\n]*7",
   "^\\[play-as\\] battle: Mario \\S+ 3 [A-Za-z]",
   "^\\[play-as\\] message pc_hlp_whacka: Bowser 1, Mario 0$"
  ],

@@ -1,0 +1,18 @@
+# from the story chain's 04_plane (tools/port/rando_legs.py)
+#at 245 250 -8
+walk_to 75 0 300
+wait 20
+press y
+wait 60
+hold right 30
+wait 30
+hold right 30
+wait 30
+hold right 30
+wait 30
+hold right 30
+wait 30
+hold right 30
+wait 30
+wait 90
+walk_to w_bero 600

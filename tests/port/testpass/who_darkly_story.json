@@ -1,0 +1,45 @@
+{
+ "desc": "Who's speaking, named by the story: Darkly in Rogueport's east side on a file past the scene that names him (story 405, past STORY_STG3_52_DARKLY), his flag never set: his tag is Darkly (the Twilighters' model, told apart by the map's NPC name). Still: balloon",
+ "groups": [
+  "aid_who_speaks",
+  "who_speaks_names",
+  "who_speaks_people"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 6000,
+  "TTYD_MAP": "gor_02",
+  "TTYD_STORY": "405",
+  "TTYD_SPEAKER_SHOT": "1"
+ },
+ "settings": {
+  "who_speaks": 1,
+  "background_input": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "wait 60",
+  "talk クラガリさん 1500",
+  "wait 60",
+  "end"
+ ],
+ "log_must": [
+  "^\\[speaker\\] Darkly \\(person Darkly\\)$",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "STUCK",
+  "\\*\\*\\* crash"
+ ],
+ "timeout": 420,
+ "expect_shots": [
+  "balloon"
+ ]
+}

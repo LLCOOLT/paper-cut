@@ -1,0 +1,53 @@
+{
+ "desc": "joinhold_save_thoreau's file loaded from the title in a new launch: Thoreau, picked and saved in the room Koops joined in, is out",
+ "groups": [
+  "joinhold",
+  "pm64"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_from": "joinhold_save_thoreau",
+ "env": {
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_LABS": "spm_link,spm_pixl_party",
+  "TTYD_SPM_SOURCE": "{spmdisc}",
+  "TTYD_EXIT_FRAMES": 9000
+ },
+ "settings": {
+  "pm64_partners": 0,
+  "pm64_join": 0,
+  "spm_pixl_met_all": 1,
+  "spm_pixl_join": 0,
+  "spm_pixl_on_1": 0,
+  "spm_pixl_on_2": 0
+ },
+ "input": [
+  "press_until_seq a 1 4800",
+  "press_until_seq start 6 1200",
+  "wait 600",
+  "press_until_seq a 2 3000",
+  "press_until_control b 1500",
+  "wait 120",
+  "practice member 17 show",
+  "where",
+  "shot loaded",
+  "end"
+ ],
+ "expect_shots": [
+  "loaded"
+ ],
+ "log_must": [
+  "^\\[input\\] practice member 17 show: .* worn 1;",
+  "^\\[input\\] where: map 'hei_01', .*partner 2 ",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "\\[story\\] STUCK",
+  "\\[flows\\] (FAIL|STUCK)",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 360
+}

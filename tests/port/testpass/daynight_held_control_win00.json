@@ -1,0 +1,58 @@
+{
+ "desc": "Day and night still cycles in a normal outdoor room (win_00) next to the held places: Cycle at noon is the game's picture, at midnight the night look, the clock shown",
+ "groups": [
+  "daynight",
+  "looks"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_MAP": "win_00",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 4000
+ },
+ "settings": {
+  "daynight": 0,
+  "daynight_length": 0,
+  "widescreen": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "background_input": 1,
+  "skip_any_scene": 1
+ },
+ "input": [
+  "press_until_control b 3000",
+  "until still",
+  "shot off",
+  "setting daynight 2",
+  "setting daynight_test_set 13",
+  "wait 150 # dwell: the hour's ease",
+  "shot noon",
+  "setting daynight_test_set 1",
+  "wait 150 # dwell: the hour's ease",
+  "shot midnight",
+  "end"
+ ],
+ "expect_shots": [
+  "off",
+  "noon",
+  "midnight"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[daynight\\] the cycle set to 12:00$",
+  "^\\[daynight\\] the cycle set to 00:00$",
+  "^\\[daynight\\] \\d\\d:\\d\\d in win_00: outdoors, the time of day$",
+  "^\\[daynight\\] clock shown: 12:0\\d PM",
+  "^\\[daynight\\] clock shown: 12:0\\d AM"
+ ],
+ "log_must_not": [
+  "(?i)validation error",
+  "(?i)device lost",
+  "\\*\\*\\* crash"
+ ],
+ "timeout": 420
+}

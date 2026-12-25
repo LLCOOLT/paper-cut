@@ -1,0 +1,76 @@
+{
+ "desc": "Slim (Super Paper Mario's Pixl, the linked disc; Pixl party, in partner 6's place) asleep in the field once Mario naps deeply (tik_01, idle 60 s) and asleep in battle (partner_sleep): the Pixl's own N_1, no tilt of the whole model, with the game's Z's (the battle's stills at Mario's command menu, the stage's whole width in view: before his Jump and the next turn, still asleep; mid-Jump the battle's camera follows Mario and leaves the partner off the left edge, review F10)",
+ "groups": [
+  "sleepanim",
+  "sleepanim_pixl"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_SPM_SOURCE": "{spmdisc}",
+  "TTYD_LABS": "spm_link,spm_pixl_party",
+  "TTYD_PARTY": "6,1,2,3,4,5,7",
+  "TTYD_STORY": 405,
+  "TTYD_MAP": "tik_01",
+  "TTYD_EXIT_FRAMES": 9000
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "ac_attack_assist": 2,
+  "pm64_partners": 0,
+  "spm_pixl_on_6": 1
+ },
+ "input": [
+  "wait 160",
+  "until still 600",
+  "hold left 30",
+  "wait 4000",
+  "shot field_asleep_0",
+  "wait 45",
+  "shot field_asleep_45",
+  "wait 45",
+  "shot field_asleep_90",
+  "battle 25",
+  "wait_seq 4",
+  "wait_command mario 3600",
+  "foe_hp 99",
+  "partner_sleep 3",
+  "wait 90",
+  "shot battle_asleep_0",
+  "wait 30",
+  "shot battle_asleep_30",
+  "press a",
+  "wait 40",
+  "press a",
+  "wait 50",
+  "press a",
+  "wait_command mario 3600",
+  "wait 60",
+  "shot battle_asleep_60",
+  "end"
+ ],
+ "expect_shots": [
+  "field_asleep_0",
+  "field_asleep_90",
+  "battle_asleep_0",
+  "battle_asleep_60"
+ ],
+ "log_must": [
+  "^\\[sleep\\] Slim asleep \\(field\\): ",
+  "\\[input\\] partner_sleep 3: the partner is asleep",
+  "^\\[sleep\\] Slim asleep \\(battle\\): "
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "OSPanic",
+  "pose name not found"
+ ],
+ "timeout": 900,
+ "repeat_ok": [
+  "^\\[spm\\] Pixl \\w+: (field|battle) \\S+ plays ",
+  "^\\[spm\\] Pixl \\w+: \\S+ in the (field|battle) as "
+ ]
+}

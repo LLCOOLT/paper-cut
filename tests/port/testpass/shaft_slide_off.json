@@ -1,0 +1,63 @@
+{
+ "desc": "Remake rooms, hei_00 with the shafts' slide off ($TTYD_REMAKE_FX_SHAFT=0): one still texture, as before",
+ "groups": [
+  "remake_pages"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_NO_LAUNCHER": "1",
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_MODELS": "1",
+  "TTYD_REMAKE_MODEL_LOG": "1",
+  "TTYD_GOD": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_PARTY": "1",
+  "TTYD_MAP": "hei_00",
+  "TTYD_STORY": "25",
+  "TTYD_EXIT_FRAMES": 12000,
+  "TTYD_WINDOW_SIZE": "1280x720",
+  "TTYD_REMAKE_FX_SHAFT": "0"
+ },
+ "settings": {
+  "skip_any_scene": 1,
+  "skip_scenes": 1,
+  "background_input": 1,
+  "remake_look": 1,
+  "remake_rooms": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1
+ },
+ "input": [
+  "press_until_control b 1200",
+  "wait 300",
+  "shot 01_still",
+  "wait 600",
+  "shot 02_still_10s",
+  "hold right 120",
+  "wait 60",
+  "shot 03_right",
+  "hold left 120",
+  "wait 60",
+  "shot 04_left",
+  "end"
+ ],
+ "expect_shots": [
+  "01_still",
+  "02_still_10s",
+  "03_right",
+  "04_left"
+ ],
+ "log_must": [
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\[input\\] FAIL",
+  "^\\[remakefx\\] hei: [1-9]\\d* light shafts slide with the camera"
+ ],
+ "timeout": 900
+}

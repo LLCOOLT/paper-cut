@@ -1,0 +1,48 @@
+{
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "timeout": 900,
+ "desc": "Open world: Riverside Station's lift with the Elevator Key from elsewhere, eki_05 never seen (story 312): it takes the key and goes down; it stayed dead until eki_05's own key was picked up, and the train line has no other way out",
+ "groups": [
+  "rando",
+  "randofull"
+ ],
+ "env": {
+  "TTYD_STORY": "21",
+  "TTYD_OPEN_SEED": "RFDEFAULT1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_GOD_POWER": "2",
+  "TTYD_EXIT_FRAMES": 40000,
+  "TTYD_MAP": "eki_00",
+  "TTYD_PARTY": "1,2,3,4,5,6",
+  "TTYD_OPEN_TRACKS": "6:312",
+  "TTYD_OPEN_FLAGS": "3575",
+  "TTYD_OPEN_ITEMS": "0x1A,2,3,7,10"
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control a 3000",
+  "where",
+  "where hits a_suitti",
+  "walk_to a_suitti stop 1200",
+  "press a",
+  "press_until_control a 3000",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "the Elevator Key is in hand, the lift takes it",
+  "story 312 -> 321",
+  "where: map 'eki_00'[^\\n]*story 32[12]\\b",
+  "\\[input\\] end"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ]
+}

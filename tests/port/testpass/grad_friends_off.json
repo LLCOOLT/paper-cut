@@ -24,7 +24,7 @@
     "backend": "offscreen",
     "env": {
      "TTYD_SYNC_PICK": 1,
-     "TTYD_ONLINE_ROW": "Friends...",
+     "TTYD_ONLINE_ROW": "Online...>Friends...",
      "TTYD_LETTER_SEND": "900:12:0"
     },
     "input": [
@@ -47,7 +47,11 @@
      "press a",
      "wait 40",
      "wait 80",
+     "press a",
+     "wait 40",
      "shot friends_row_absent",
+     "press b",
+     "wait 20",
      "press b",
      "wait 20",
      "press b",

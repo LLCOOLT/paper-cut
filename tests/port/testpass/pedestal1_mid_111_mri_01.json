@@ -1,0 +1,42 @@
+{
+ "desc": "Fast travel mid-chapter (pedestal1): at story 111 (STORY_STG2_24_BOSS_BATTLE) the step in mri_01 (chapter 2: the boss beaten) waits; a trip to a room of its area, mri_00 to mri_02, stops in mri_01 first so its scene plays (or ends there when it waits for a walk), never past it (here the scene goes on into Peach's interlude, aji_1x)",
+ "groups": [
+  "travel",
+  "travel_story",
+  "pedestal1",
+  "pedestal1_mid"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "settings": {
+  "fast_travel": 1
+ },
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_GOD": 1,
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_MAP": "mri_00",
+  "TTYD_STORY": "111",
+  "TTYD_AREA_RECORD": "{repo}/tests/port/testpass/travel/record_ch8.txt",
+  "TTYD_TRAVEL_TO": "mri_02",
+  "TTYD_TRAVEL_TO_AFTER": "400",
+  "TTYD_GOD_POWER": 2
+ },
+ "input": [
+  "wait 6000",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "^\\[travel\\] story stop: mri_01 \\S+ first \\(.*story 111\\), then mri_02",
+  "^\\[input\\] where: map 'aji_1"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "Assertion"
+ ],
+ "timeout": 400
+}

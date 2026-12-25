@@ -1,0 +1,95 @@
+{
+ "desc": "Music added in play from the Start menu's Add music files is still there in the next room (0.7.1's review: the list looked up when the room was entered, before the file was added, took its place at the next room change, so the track was the game's own there and came back a room later). Your music on, in Rogueport; a file for the sewers' track added; the first way down into the sewers plays it, and so does the second",
+ "groups": [
+  "audio",
+  "rows071"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": 405,
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_MUSIC_LOG": 1,
+  "TTYD_PAUSE_ROW": "Audio/Music folder",
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_MUSIC_PICK": "{out}/user/picksrc/BGM_STG0_TIK1.ogg"
+ },
+ "settings": {
+  "background_input": 1,
+  "custom_music": 1,
+  "music_shuffle": 0
+ },
+ "user_gen": [
+  {
+   "script": "tools/port/gen_test_ogg.py",
+   "args": [
+    "--channels",
+    2,
+    "--seconds",
+    3
+   ],
+   "dest": "picksrc/BGM_STG0_TIK1.ogg"
+  }
+ ],
+ "input": [
+  "press_until_control b 1500",
+  "wait 300",
+  "press start",
+  "wait 45",
+  "press_until_tab right settings 600",
+  "wait 30",
+  "press a",
+  "wait 40",
+  "press a",
+  "wait 40",
+  "press down",
+  "wait 20",
+  "press a",
+  "wait 60",
+  "shot after_add",
+  "press b",
+  "wait 30",
+  "press b",
+  "wait 30",
+  "press b",
+  "wait 30",
+  "press b",
+  "wait 60",
+  "press_until_control b 600",
+  "practice warp tik_01",
+  "wait_map tik_01 1500",
+  "press_until_control b 1500",
+  "wait 120",
+  "where",
+  "practice warp gor_01",
+  "wait_map gor_01 1500",
+  "press_until_control b 1500",
+  "wait 120",
+  "practice warp tik_01",
+  "wait_map tik_01 1500",
+  "press_until_control b 1500",
+  "wait 120",
+  "where",
+  "end"
+ ],
+ "expect_shots": [
+  "after_add"
+ ],
+ "log_must": [
+  "^\\[music\\] added 1 music files, 0 failed; 1 found in ",
+  "(?s)added 1 music files.*?\\[music\\] BGM_STG0_TIK1: BGM_STG0_TIK1\\.ogg .*?\\[input\\] where: .*?\\[music\\] BGM_STG0_TIK1: BGM_STG0_TIK1\\.ogg .*?\\[input\\] where: ",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\[flows\\] FAIL",
+  "\\[input\\] FAIL",
+  "\\[pause\\] row '.*': not found"
+ ],
+ "timeout": 400
+}

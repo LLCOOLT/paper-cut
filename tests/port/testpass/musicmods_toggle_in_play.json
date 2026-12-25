@@ -1,0 +1,73 @@
+{
+ "desc": "A mod's music turned on and off in play is heard in the room at once (docs/MODDING.md), with Your music on as it is by default, so a room change's look at the music folder waits already made: Rogueport reached by a door-like warp, the pack turned off in the Mods page's own call and Rogueport's music is the game's again; turned on, the pack's track plays; off again, the game's own (0.7.1's review: each change was heard two rooms later)",
+ "groups": [
+  "musicmods",
+  "mods",
+  "audio"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_MAP": "tik_01",
+  "TTYD_STORY": "405",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_MUSIC_LOG": 1,
+  "TTYD_MODS_DOWNLOADS": "{out}/user/no_downloads",
+  "TTYD_EXIT_FRAMES": 8000
+ },
+ "settings": {
+  "background_input": 1,
+  "custom_music": 1,
+  "music_shuffle": 0
+ },
+ "user_gen": [
+  {
+   "script": "tools/port/gen_test_music_mod.py",
+   "args": [
+    "--listed",
+    "--id",
+    "test.togglepack",
+    "--name",
+    "Toggle pack",
+    "--track",
+    "BGM_STG0_GOR1.ogg:12:2.0,10.0"
+   ],
+   "dest": "mods/toggle_pack"
+  }
+ ],
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 1500",
+  "wait 120",
+  "practice warp gor_01",
+  "wait_map gor_01 1500",
+  "press_until_control b 1500",
+  "wait 300",
+  "practice mod off test.togglepack",
+  "wait 300",
+  "where",
+  "practice mod on test.togglepack",
+  "wait 300",
+  "where",
+  "practice mod off test.togglepack",
+  "wait 300",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "(?s)from the mod Toggle pack.*?\\[mods\\] page[^\\n]*test\\.togglepack off.*?\\[music\\] soundtrack changed: BGM_STG0_GOR1 .*?plays again from the new source.*?\\[input\\] where: .*?\\[mods\\] page[^\\n]*test\\.togglepack on.*?\\[music\\] BGM_STG0_GOR1: BGM_STG0_GOR1\\.ogg [^\\n]*from the mod Toggle pack.*?\\[music\\] soundtrack changed: BGM_STG0_GOR1 .*?\\[input\\] where: .*?\\[mods\\] page[^\\n]*test\\.togglepack off"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\[input\\] FAIL",
+  "can't be played",
+  "(?s)test\\.togglepack off(?:(?!test\\.togglepack on).)*?from the mod Toggle pack",
+  "(?s)\\[music\\] mods' music: 1 files(?:(?!from the mod Toggle pack|\\[input\\] where).)*?soundtrack changed"
+ ],
+ "timeout": 400
+}

@@ -1,0 +1,56 @@
+{
+ "desc": "A new room whose drawn code is another room's already (TTYD_SYNC_FIRST_CODE): the host draws another at once and its room is open. Before, it asked for the taken one for 10 minutes",
+ "groups": [
+  "online"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "gor_01"
+ },
+ "online": {
+  "link": "relay",
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 2400"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_EXIT_FRAMES": 2500
+    }
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait 1800"
+    ],
+    "env": {
+     "TTYD_SYNC_JOIN_ROOM": null,
+     "TTYD_SYNC_HOST_ROOM": "new",
+     "TTYD_SYNC_FIRST_CODE": "2TSTAAAA",
+     "TTYD_SYNC_AT": 600,
+     "TTYD_EXIT_FRAMES": 2500,
+     "TTYD_SYNC_PICK": 1
+    },
+    "log_must": [
+     "net: that room code is another room's: a new code",
+     "net: in the relay's room \\w{4} as the host"
+    ],
+    "log_must_not": [
+     "asking the relay again"
+    ]
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false,
+   "linked": false,
+   "names": false
+  }
+ },
+ "timeout": 400
+}

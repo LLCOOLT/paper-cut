@@ -405,6 +405,43 @@ swings the hammer (`port/src/common/fire_breath_pc.c`).
   reads only the game's state and input; the poses and sounds are drawn and
   played only.
 
+## With Super Paper Mario linked
+
+With your own Super Paper Mario linked (`port/include/port/spm.h`), Luigi, Peach and
+Bowser are drawn from that game's sprites: its models of them (`a/p_luigi`, `a/p_peach`, `a/p_kuppa`), read
+from the disc where it is when first needed and kept in memory for the run (nothing is copied or written).
+Settings > Adventure > Style and hero > Play as > **Super Paper Mario sprites** (`spm_playas`, off by default,
+shown while linked); the first time it is ready a notice says so.
+
+- `tools/port/spm_playas.py` holds the map (ours: names and numbers only): for each of Mario's animations, the
+  SPM animation of the same moment (its hurt, its knocked-flat and getting up, low HP panting, its thinking,
+  sitting, pushing, carrying, holding up an item, talking, cheering, its stylish poses in battle, and for Luigi
+  his own hammer swings), the part of it and how it is held. `recipes --disc DIR` writes it as recipes
+  (`port/assets/luigi/art/recipes/spm_<pick>.anim`, `port/src/common/spm_playas_<pick>.inc`); `map --disc DIR`
+  lists every animation and each pick's counterpart; `sheet` draws them.
+- `port/src/common/spm_playas_pc.c` makes the pick's model at link time: the recipe's animations made on SPM's
+  model (`anim_recipe_pc.c`), named as Mario's (battle ones `<name>@b`) with his length and loop, so they take
+  his clock; SPM's gear its own code hides (Chapter 4's helmet, the sprout) hidden; checked (`anim_check.h`).
+  Drawn at the TTYD model's height (their standing heights: Luigi x1.03, Peach x0.99, Bowser x1.17).
+- `luigi_pc.c`'s stand-in plays the SPM model's animation where it has Mario's, else the pick's TTYD animation
+  exactly as before (so every animation of Mario's still has a counterpart). Luigi's back-facing ones come from
+  SPM's own back views; Peach's back stays her TTYD one (SPM has none of her from behind); Bowser is front only.
+- A moment Mario has no animation of his own for: burned in battle, SPM's hot-footed hop (`SPM_BURN`).
+- Luigi's hammer: SPM's own frames on Mario's timing. In battle the wind-up raises the hammer and pulls it back
+  behind him (SPM's `H_1B`, 24 frames as Mario's), it is held there, leaning back, through the command, then the
+  strike brings it over his head and down in front (`H_1C`); the field swing is the strike. The hammer drawn is
+  the player's own rank's: the model is made three times, its three hammer pictures replaced by the TTYD disc's
+  wooden, Super and Ultra hammer drawings (`a_mario-`, the same size and format), and the stand-in loads the one
+  for `pouchGetHammerLv`.
+- Bowser's Fire Breath: SPM's own fire breath (`A_1_a`..`A_1_d`, his jump and stand), made under c_koopa's names
+  and lengths so the breath's clock drives them as before.
+- Kept as before: Peach's parasol for the hammer, Peach's float, the story's held poses, and the eyes-shut ones (asleep, yawning, worn out: SPM's poses
+  have their eyes open; the parity check refuses them). The Wardrobe's colours, a costume, Peach's ponytail or a
+  character pack keep the TTYD sprites (SPM's model has none of those). Versus's Luigi and online peers'
+  ghosts are as before.
+- `anim_parity.py check` checks the recipes: only Mario's names, his lengths and loops, no eyes-shut one, and the
+  C tables current.
+
 ## The Wardrobe
 
 The Start menu's Wardrobe ([COSTUMES.md](COSTUMES.md)) dresses whoever is
@@ -425,8 +462,8 @@ textures recoloured as they're drawn (`port/settings/features/cosmetics.cpp`:
 each part a colour range in the textures it's drawn from, the disc's model
 only while it's the pick, so a Peach or Bowser NPC keeps theirs), so they
 show in the field, in battle, in the menus' figures and on the status bar's
-face and the menus' head and emblem (by colour: their crown and hair are one
-gold there, so the faces take the hair's). The costume is fitted to each
+face and the menus' head and emblem (Peach's emblem is all one gold, so it
+takes the hair's). The costume is fitted to each
 one's head and body (`port/src/common/costume_pc.c`, its `kFits` table for
 the nudges). The settings keys are `cosmetic_luigi_*`, `cosmetic_peach_*`
 and `cosmetic_bowser_*` (each player's own choice; online the others see
@@ -444,6 +481,15 @@ or end as Mario's does, or if a map gives a one-shot where Mario's loops.
 The one deliberate exception is the thrown hammer, battle `M_H_12`: Mario's
 model draws only the flying hammer there, the same for everyone. It is
 listed in `DELIBERATE` with its reason.
+
+Having a counterpart isn't enough where Mario's eyes are shut the whole time
+(`EYES_SHUT`: asleep on his feet `M_N_5A` and in battle `M_N_5`, the yawn
+before it `M_I_5`, asleep on his back `M_I_6`, worn out `M_I_S`, and the
+story's `M_I_7`, `M_I_Z`, `M_F_2`): the check reads each pick's own animation
+from its pack and fails if its eyes are open at any key (`PICK_EYES`: Luigi's
+eyes squeezed shut, Peach's and Bowser's shut drawings or his eyelids). A disc
+animation a map gives for one must be listed in `EYES_SHUT_DISC`.
+`anim_parity.py disc` checks all three tables against the discs.
 
 `tools/port/anim_attach.py check` (needs the disc) looks at every pick's animations of ours frame by frame for
 a part come apart: a part farther from the rest of the body than the disc's own animations ever put it, or

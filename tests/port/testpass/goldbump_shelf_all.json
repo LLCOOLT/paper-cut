@@ -1,0 +1,79 @@
+{
+ "desc": "The golden Whacka Bump, every trophy earned (seeded), no remake linked, 16:9: the golden trophy in full view in Mario's house, covering no other trophy; A before it reads it",
+ "groups": [
+  "t_postgame",
+  "goldbump"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1,2",
+  "TTYD_TROPHY_SHELF_SEED": "credits,pit_cleared,pit_whacka,bossrush_won,pm64_rush,refight_won,glitz_10,gc_hall,tower_top,pitcoop_100,pit1000_won,rogue_encore,mq_done,hardcore_game,rando_everything,daily_7,party_all,raid_all,gold_medal",
+  "TTYD_EXIT_FRAMES": 9000
+ },
+ "settings": {
+  "pg_pit_whacka": 1,
+  "fast_travel": 1,
+  "background_input": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "wait 300",
+  "press_until_menu start 600",
+  "wait 60",
+  "press_until_tab right 4",
+  "press a",
+  "wait 40",
+  "press a",
+  "wait 120",
+  "press x",
+  "wait 60",
+  "press a",
+  "wait_map aaa_00 900",
+  "expect control 300",
+  "walk_to 165 -15 300",
+  "walk_to 95 -85 300",
+  "walk_to A_ie_door stop 300",
+  "press a",
+  "wait 180",
+  "shot all_house",
+  "walk_to 22 -204 150",
+  "wait 30",
+  "shot all_shelf0",
+  "walk_to 24 -188 200",
+  "walk_to -38 -120 200",
+  "walk_to -99 -163 200",
+  "hold up 8",
+  "wait 40",
+  "where",
+  "shot all_shelf",
+  "press a",
+  "wait 90",
+  "shot all_text",
+  "end"
+ ],
+ "log_must": [
+  "^\\[trophy-shelf\\] placed \\d+: .*, item 366 at ",
+  "^\\[trophy-shelf\\] examine \\d+ \\(Bump in the Road\\)$",
+  "^\\[gold bump\\] icon: the disc's in gold \\(\\d+ x \\d+\\)$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\[input\\] FAIL",
+  "font: no glyph for",
+  "trophy-shelf\\] placed \\d+: .*no item slot"
+ ],
+ "expect_shots": [
+  "all_shelf0"
+ ],
+ "timeout": 300
+}

@@ -1,0 +1,126 @@
+{
+ "desc": "Where a session's bytes go, by kind of message: two players walk 20 s by hei_03's enemies, then fight four Goombas (the log's \"bytes:\" lines, one report each 10 s)",
+ "groups": [
+  "online"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_GOD": 1,
+  "TTYD_ONL_NET": 1,
+  "TTYD_ONL_NPC": 1,
+  "TTYD_ONL_SEE": 1,
+  "TTYD_ONL_HOLD": 1,
+  "TTYD_ONL_BYTES": 10,
+  "TTYD_SYNC_DIRECT": "force",
+  "TTYD_SYNC_STUN": "none",
+  "TTYD_SYNC_UDP_FAULTS": "line:good",
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_MAP": "hei_03",
+  "TTYD_STORY": 11,
+  "TTYD_EXIT_FRAMES": 8400,
+  "TTYD_LABS": "all",
+  "TTYD_SET_lab_online_own": "1"
+ },
+ "online": {
+  "players": [
+   {
+    "role": "host",
+    "env": {
+     "TTYD_SYNC_PICK": 1
+    },
+    "input": [
+     "wait_peer here 6000",
+     "wait_peer field 4000",
+     "wait 200",
+     "stick 127 0 60",
+     "wait 30",
+     "stick -127 0 60",
+     "wait 30",
+     "stick 0 90 60",
+     "wait 30",
+     "stick 0 -90 60",
+     "wait 30",
+     "stick 90 60 60",
+     "wait 30",
+     "stick -90 -60 60",
+     "wait 30",
+     "stick 127 0 60",
+     "wait 30",
+     "stick -127 0 60",
+     "wait 30",
+     "stick 0 90 60",
+     "wait 30",
+     "stick 0 -90 60",
+     "wait 30",
+     "stick 90 60 60",
+     "wait 30",
+     "stick -90 -60 60",
+     "wait 30",
+     "stick 127 0 60",
+     "wait 30",
+     "give 148",
+     "battle 4",
+     "wait 6000"
+    ],
+    "log_must": [
+     "bytes: out"
+    ],
+    "log_must_not": [
+     "WIRE:"
+    ]
+   },
+   {
+    "role": "guest",
+    "env": {},
+    "input": [
+     "wait_peer here 6000",
+     "wait 200",
+     "stick -127 0 60",
+     "wait 30",
+     "stick 127 0 60",
+     "wait 30",
+     "stick 0 -90 60",
+     "wait 30",
+     "stick 0 90 60",
+     "wait 30",
+     "stick -90 -60 60",
+     "wait 30",
+     "stick 90 60 60",
+     "wait 30",
+     "stick -127 0 60",
+     "wait 30",
+     "stick 127 0 60",
+     "wait 30",
+     "stick 0 -90 60",
+     "wait 30",
+     "stick 0 90 60",
+     "wait 30",
+     "stick -90 -60 60",
+     "wait 30",
+     "stick 90 60 60",
+     "wait 30",
+     "stick -127 0 60",
+     "wait 30",
+     "wait_peer battle 8000",
+     "wait 6200"
+    ],
+    "log_must": [
+     "bytes: out"
+    ],
+    "log_must_not": [
+     "WIRE:"
+    ]
+   }
+  ],
+  "link": "relay",
+  "pace": 60,
+  "check": {
+   "battle_ended": true
+  }
+ },
+ "timeout": 600
+}

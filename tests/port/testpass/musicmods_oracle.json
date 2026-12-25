@@ -1,0 +1,107 @@
+{
+ "desc": "Mods' music (docs/MODDING.md music/: music packs) heard: two packs' music/ folders handed over as the mods loader does ($TTYD_MUSIC_MODS: the headless build has no mods), generated tones only. pack_hi's Ogg Opus BGM_STG0_GOR1 (its loop in LOOPSTART/LOOPLENGTH tags) wins over pack_lo's WAV and the music folder's WAV for Rogueport; pack_lo's FLAC named by its readable name, rogueport-sewers, plays in the sewers with its loop from a .loop file beside it. The 48 kHz mix against each file's own decode (tools/port/audio_oracle.py): the right file, every seam in place, never twice",
+ "groups": [
+  "audio",
+  "audio_oracle",
+  "musicmods"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "env": {
+  "TTYD_AUDIO_WAV": "{out}/audio.wav",
+  "TTYD_AUDIO_RATE": 48000,
+  "TTYD_MUSIC_LOG": 1,
+  "TTYD_MUSIC_MODS": "{out}/user/mods/pack_hi;{out}/user/mods/pack_lo",
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_EXIT_FRAMES": 9000
+ },
+ "settings": {
+  "sfx_volume": 0,
+  "ambience_volume": 0,
+  "custom_music": 1,
+  "music_shuffle": 0
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 1500",
+  "wait 1500",
+  "practice warp tik_01",
+  "wait_map tik_01 1500",
+  "press_until_control b 1500",
+  "wait 1500",
+  "practice warp gor_01",
+  "wait_map gor_01 1500",
+  "press_until_control b 1500",
+  "wait 300",
+  "end"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[music\\] mods' music: 3 files from the mods on$",
+  "^\\[music\\] BGM_STG0_GOR1: BGM_STG0_GOR1\\.opus \\(48000 Hz, its own loop\\) from the mod pack_hi$",
+  "^\\[music\\] rogueport-sewers\\.flac: its loop from rogueport-sewers\\.loop$",
+  "^\\[music\\] BGM_STG0_TIK1: rogueport-sewers\\.flac \\(44100 Hz, its own loop\\) from the mod pack_lo$"
+ ],
+ "log_must_not": [
+  "STUCK",
+  "OSPanic",
+  "\\[input\\] FAIL",
+  "TWICE: ",
+  "can't be played",
+  "can't be read",
+  "BGM_STG0_GOR1: BGM_STG0_GOR1\\.wav"
+ ],
+ "timeout": 900,
+ "audio_oracle": {
+  "anchor": "gc",
+  "need_music": true,
+  "seams_min": 2
+ },
+ "user_gen": [
+  {
+   "script": "tools/port/gen_test_music_mod.py",
+   "args": [
+    "--id",
+    "test.hi",
+    "--name",
+    "pack_hi",
+    "--track",
+    "BGM_STG0_GOR1.opus:24:3.5,21.0"
+   ],
+   "dest": "mods/pack_hi"
+  },
+  {
+   "script": "tools/port/gen_test_music_mod.py",
+   "args": [
+    "--id",
+    "test.lo",
+    "--name",
+    "pack_lo",
+    "--track",
+    "BGM_STG0_GOR1.wav:24:3.5,21.0",
+    "--track",
+    "rogueport-sewers.flac:24:3.5,21.0:sidecar"
+   ],
+   "dest": "mods/pack_lo"
+  },
+  {
+   "script": "tools/port/gen_test_music_wav.py",
+   "args": [
+    "--seconds",
+    24,
+    "--rate",
+    44100,
+    "--loop",
+    "3.5,21.0"
+   ],
+   "dest": "music/BGM_STG0_GOR1.wav"
+  }
+ ]
+}

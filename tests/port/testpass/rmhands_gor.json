@@ -1,0 +1,82 @@
+{
+ "desc": "The world goes dark in Rogueport: hands of shadow creep over the sky, the walls and the ground, everyone darkens evenly with them (keep the clip)",
+ "groups": [
+  "rmhands"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_MAP": "gor_01,sekai_yami1",
+  "TTYD_STORY": "400",
+  "TTYD_EXIT_FRAMES": 40000,
+  "TTYD_SHOT_FINAL": "1",
+  "TTYD_WINDOW_SIZE": "1280x720",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_MODELS": "1",
+  "TTYD_REMAKE_MAPS": "1"
+ },
+ "settings": {
+  "skip_any_scene": 0,
+  "background_input": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1
+ },
+ "input": [
+  "shot start",
+  "wait 60 # dwell",
+  "shot gor_01_0",
+  "wait 60 # dwell",
+  "shot gor_01_1",
+  "wait 60 # dwell",
+  "shot gor_01_2",
+  "wait 60 # dwell",
+  "shot gor_01_3",
+  "wait 60 # dwell",
+  "shot gor_01_4",
+  "wait 60 # dwell",
+  "shot gor_01_5",
+  "wait 60 # dwell",
+  "shot gor_01_6",
+  "wait 60 # dwell",
+  "shot gor_01_7",
+  "wait_map nok_01 6000",
+  "where",
+  "end"
+ ],
+ "expect_shots": [
+  "start",
+  "gor_01_0",
+  "gor_01_1",
+  "gor_01_2",
+  "gor_01_3",
+  "gor_01_4",
+  "gor_01_5",
+  "gor_01_6",
+  "gor_01_7"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[remake3d\\] light gor_01_\\w+[^2\\W]: the finale's hands: read$"
+ ],
+ "log_must_not": [
+  "OSPanic"
+ ],
+ "timeout": 900,
+ "new": true,
+ "clip": {
+  "from": "@start",
+  "to": "@gor_01_7",
+  "step": 1,
+  "width": 1280,
+  "gif": false,
+  "feature": "Hands of shadow",
+  "shows": "the hands creep over Rogueport"
+ },
+ "black_ok": [
+  "start"
+ ]
+}

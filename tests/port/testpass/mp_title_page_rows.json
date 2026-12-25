@@ -10,7 +10,8 @@
  "new": true,
  "env": {
   "TTYD_OPEN_MULTIPLAYER": 1,
-  "TTYD_TITLE_MENU": 1
+  "TTYD_TITLE_MENU": 1,
+  "TTYD_ONLINE_ROW": "Options...>Multiplayer settings..."
  },
  "settings": {
   "widescreen": 1,
@@ -22,19 +23,13 @@
   "wait 420",
   "shot 30_title_mp_page",
   "shot 31_title_brothers_row",
-  "press down",
-  "wait 15",
-  "press down",
-  "wait 15",
-  "press down",
-  "wait 15",
-  "press down",
-  "wait 15",
-  "press down",
-  "wait 20",
+  "press a",
+  "wait 45",
   "press a",
   "wait 45",
   "shot 32_title_mp_settings",
+  "key Escape",
+  "wait 40",
   "key Escape",
   "wait 40",
   "shot 33_title_back_on_page",

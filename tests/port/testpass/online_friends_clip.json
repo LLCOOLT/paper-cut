@@ -23,7 +23,7 @@
     "backend": "offscreen",
     "env": {
      "TTYD_SYNC_PICK": 1,
-     "TTYD_ONLINE_ROW": "Friends...>Test Guest>Write a letter...>Send"
+     "TTYD_ONLINE_ROW": "Online...>Friends...>Played before...>Test Guest>Write a letter...>Send"
     },
     "input": [
      "wait_peer here 6000",
@@ -50,9 +50,17 @@
      "press a",
      "wait 40",
      "press a",
+     "wait 40",
+     "press a",
+     "wait 40",
+     "press a",
      "wait 60",
      "press a",
      "wait 180",
+     "press b",
+     "wait 20",
+     "press b",
+     "wait 20",
      "press b",
      "wait 20",
      "press b",
@@ -67,7 +75,7 @@
      "wait 1200"
     ],
     "log_must": [
-     "\\[friends\\] remembered player 'Test Guest' of room [0-9A-Z]{4}-\\*\\*\\*\\* \\(hosted\\)",
+     "\\[friends\\] remembered a player of this room \\(hosted\\)",
      "^\\[letters\\] player 2's letters address heard",
      "^\\[online\\] test: the cursor on 'Friends\\.\\.\\.'",
      "^\\[online\\] test: the cursor on 'Test Guest'",
@@ -92,9 +100,9 @@
      "wait 1200"
     ],
     "log_must": [
-     "\\[friends\\] remembered player 'Test Host' of room [0-9A-Z]{4}-\\*\\*\\*\\*",
+     "\\[friends\\] remembered a player of this room",
      "^\\[letters\\] the box looked at: 1 waiting",
-     "^\\[letters\\] 1 new letter \\(the first from 'Test Host'\\)"
+     "^\\[letters\\] 1 new letter"
     ]
    }
   ],

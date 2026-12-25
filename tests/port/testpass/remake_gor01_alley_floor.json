@@ -35,7 +35,7 @@
   "partmatch gor_01: the remake's #ha659dfe2df7e912d follows"
  ],
  "timeout": 600,
- "desc": "Remake look, Rogueport plaza (gor_01): the remake's house BRDN drawn behind the Toad and the crate (it had followed a GameCube prop hidden at load and never drew; the black cover under it showed, Thor playtest 3); walks east along the back of the plaza",
+ "desc": "Remake look, Rogueport plaza (gor_01): the remake's house #h5127e8a769339177 drawn behind the Toad and the crate (it had followed a GameCube prop hidden at load and never drew; the black cover under it showed, Thor playtest 3); walks east along the back of the plaza",
  "input": [
   "press_until_control b 1200",
   "wait 60",

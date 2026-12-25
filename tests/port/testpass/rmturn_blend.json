@@ -1,0 +1,64 @@
+{
+ "desc": "Remake look: when Mario or his partner changes between standing, walking and running, the old movement plays on under the new one instead of freezing",
+ "groups": [
+  "rmturn"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "library": [
+  "us"
+ ],
+ "env": {
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_STORY": "405",
+  "TTYD_WINDOW_SIZE": "1280x720",
+  "TTYD_MAP": "gor_01",
+  "TTYD_REMAKE_TURN_LOG": "1",
+  "TTYD_EXIT_FRAMES": 6000,
+  "TTYD_PARTY": "1",
+  "TTYD_REMAKE_WALK_TRACE": "1"
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "remake_look": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1,
+  "remake_text_lang": 1,
+  "widescreen": 1
+ },
+ "timeout": 600,
+ "input": [
+  "press_until_control b 1500",
+  "wait 60 # settle",
+  "shot a",
+  "stick 90 0 40",
+  "wait 30 # stands",
+  "stick 40 0 40",
+  "wait 30 # stands",
+  "shot b",
+  "wait 5",
+  "end"
+ ],
+ "clip": {
+  "from": "@a",
+  "to": "@b",
+  "step": 1,
+  "feature": "Remake cross-fades",
+  "shows": "stand -> run -> stand -> walk -> stand"
+ },
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[walktrace\\] player a_mario\\S* fades into ",
+  "^\\[walktrace\\] partner c_\\S+ fades into "
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ]
+}

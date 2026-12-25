@@ -1,0 +1,129 @@
+{
+ "groups": [
+  "rows071"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "desc": "0.7.1 row 14: Partner chats at inns in the Excess Express's cabin bed (rsh_02_a, evt_normal_yado): chapter 6, Flurrie and Vivian, TTYD_INN_CHAT=always; Mario rests (yes) and the chat's lines show in their windows over the black screen (before the fix the 3D spot fade covered them) Checked by the capture's top third: the light speech bubble is there in the shots taken during the chat (at least 30% of the box).",
+ "env": {
+  "TTYD_MAP": "rsh_02_a,nidome_start",
+  "TTYD_STORY": "300",
+  "TTYD_PARTY": "5,6",
+  "TTYD_INN_CHAT": "always",
+  "TTYD_LABS": "inn_chats",
+  "TTYD_EXIT_FRAMES": 3200,
+  "TTYD_STORY_KICK": "case:bed",
+  "TTYD_STORY_KICK_AFTER": "60",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_AUTO_TEXT_DELAY": "90",
+  "TTYD_SHOT": "150,250,350,450,550,650,750,850,950,1050,1150,1250,1350,1450,1550,1650,1750,1850,1950,2050,2150,2250,2350,2450,2550"
+ },
+ "settings": {
+  "background_input": 1
+ },
+ "timeout": 400,
+ "input": [
+  "wait 2600 # dwell",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "^\\[inn-chat\\] played \\d+: chapter 6, partners 5 and 6$",
+  "^\\[inn-chat\\] line 3: ",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\[flows\\] FAIL"
+ ],
+ "shots_partial": true,
+ "hue_check": {
+  "shot_1350": [
+   {
+    "what": "the chat's speech bubble over the black",
+    "box": [
+     0.0,
+     0.0,
+     1.0,
+     0.3
+    ],
+    "hue": [
+     0,
+     360
+    ],
+    "sat": 0.0,
+    "light": [
+     0.8,
+     0.95
+    ],
+    "min": 0.3
+   }
+  ],
+  "shot_1550": [
+   {
+    "what": "the chat's speech bubble over the black",
+    "box": [
+     0.0,
+     0.0,
+     1.0,
+     0.3
+    ],
+    "hue": [
+     0,
+     360
+    ],
+    "sat": 0.0,
+    "light": [
+     0.8,
+     0.95
+    ],
+    "min": 0.3
+   }
+  ],
+  "shot_1750": [
+   {
+    "what": "the chat's speech bubble over the black",
+    "box": [
+     0.0,
+     0.0,
+     1.0,
+     0.3
+    ],
+    "hue": [
+     0,
+     360
+    ],
+    "sat": 0.0,
+    "light": [
+     0.8,
+     0.95
+    ],
+    "min": 0.3
+   }
+  ],
+  "shot_1950": [
+   {
+    "what": "the chat's speech bubble over the black",
+    "box": [
+     0.0,
+     0.0,
+     1.0,
+     0.3
+    ],
+    "hue": [
+     0,
+     360
+    ],
+    "sat": 0.0,
+    "light": [
+     0.8,
+     0.95
+    ],
+    "min": 0.3
+   }
+  ]
+ }
+}

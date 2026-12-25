@@ -1,0 +1,49 @@
+{
+ "desc": "Place sign (#118) on a phone held sideways with the touch controls",
+ "groups": [
+  "place_names",
+  "place_sign"
+ ],
+ "new": true,
+ "versions": [
+  "us"
+ ],
+ "settings": {},
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 3000,
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_TOUCH_DEVICE": "2532x1170@460,141,0,141,63"
+ },
+ "timeout": 300,
+ "input": [
+  "wait 40",
+  "shot sign_in",
+  "wait 100",
+  "shot sign",
+  "wait 200",
+  "shot gone",
+  "wait 700",
+  "shot bar_sign",
+  "end"
+ ],
+ "expect_shots": [
+  "sign",
+  "gone",
+  "bar_sign"
+ ],
+ "log_must": [
+  "^\\[place\\] sign layout: ",
+  "^\\[place\\] sign picture: read$",
+  "^\\[place\\] sign \\(map tik_01\\)$",
+  "^\\[place\\] sign closing: its time$",
+  "^\\[place\\] sign \\(map tik_01\\) with the status bar$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic"
+ ],
+ "start": "tik_01@dokan_2.s405",
+ "user_from": "remake2d_prepare",
+ "build": "touch"
+}

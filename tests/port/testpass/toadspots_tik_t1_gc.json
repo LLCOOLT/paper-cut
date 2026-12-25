@@ -1,0 +1,63 @@
+{
+ "desc": "Mode host Toads' own spot colours, game look: pc_sc_proj, pc_sc_aud3 (tik_t1) each drawn with the cap's red spots turned to the host's colour (the [toadspots] line once a room per host and look, a CMPR copy), the face, vest and the game's own Toads as they were; a still beside each",
+ "groups": [
+  "toadspots"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_MAP": "tik_t1",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_LABS": "all,-pm64_integration",
+  "TTYD_EXIT_FRAMES": 12000,
+  "TTYD_WINDOW_SIZE": "1280x720"
+ },
+ "settings": {
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1,
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "world_entrances": 1,
+  "field_trials": 1,
+  "pg_newsletter": 1,
+  "wanted_posters": 1,
+  "pc_badges": 1,
+  "playable_luigi": 0
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "until still 900",
+  "wait 120",
+  "where npcs",
+  "shot entry",
+  "walk_to npc pc_sc_proj 900",
+  "wait 30",
+  "shot at_pc_sc_proj",
+  "walk_to npc pc_sc_aud3 900",
+  "wait 30",
+  "shot at_pc_sc_aud3",
+  "end"
+ ],
+ "expect_shots": [
+  "entry",
+  "at_pc_sc_proj",
+  "at_pc_sc_aud3"
+ ],
+ "log_must": [
+  "^\\[toadspots\\] pc_sc_proj in tik_t1: spots [a-z ]+ \\(hue \\+\\d+\\), game look$",
+  "^\\[toadspots\\] pc_sc_aud3 in tik_t1: spots [a-z ]+ \\(hue \\+\\d+\\), game look$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "OSPanic",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 600
+}

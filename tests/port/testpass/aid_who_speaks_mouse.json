@@ -1,5 +1,5 @@
 {
- "desc": "Who's speaking, the mouse alone: set to Names with a click on its row (Accessibility, Hearing and reading; $TTYD_PAUSE_ROW), tagged Experimental, the menu closed by right clicks; then the inn's Toad's balloon has its tag",
+ "desc": "Who's speaking, the mouse alone: set to Names with a click on its row, which opens its panel (Who's speaking, Name tag), and one on the panel's switch (Accessibility, Hearing and reading; $TTYD_PAUSE_ROW), tagged Experimental, the menu closed by right clicks; then the inn's Toad's balloon has its tag",
  "groups": [
   "battle_aids",
   "aid_who_speaks",
@@ -40,6 +40,8 @@
   "shot row_before",
   "dev click row:Who's_speaking",
   "dev wait 120",
+  "dev click 0.73 0.32",
+  "dev wait 60",
   "shot row_after",
   "dev click 0.5 0.5 right",
   "dev wait 30",

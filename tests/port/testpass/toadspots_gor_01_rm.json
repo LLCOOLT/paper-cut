@@ -1,0 +1,85 @@
+{
+ "desc": "Mode host Toads' own spot colours, remake look: pc_guide, pc_we_stage, pc_wp_toad, pc_merchant, pg_news_editor (gor_01) each drawn with the cap's red spots turned to the host's colour (the [toadspots] line once a room per host and look, the remake picture recoloured), the face, vest and the game's own Toads as they were; a still beside each",
+ "groups": [
+  "toadspots"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_MAP": "gor_01,s_bero",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_LABS": "all,-pm64_integration",
+  "TTYD_EXIT_FRAMES": 12000,
+  "TTYD_WINDOW_SIZE": "1280x720",
+  "TTYD_REMAKE_ROOT": "{remakedir}"
+ },
+ "settings": {
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1,
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "world_entrances": 1,
+  "field_trials": 1,
+  "pg_newsletter": 1,
+  "wanted_posters": 1,
+  "pc_badges": 1,
+  "playable_luigi": 0,
+  "remake_levels_060": 1,
+  "remake_look": 2,
+  "remake_menus": 0,
+  "remake_rooms": 2
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "until still 900",
+  "wait 120",
+  "where npcs",
+  "shot entry",
+  "walk_to npc pc_guide 900",
+  "wait 30",
+  "shot at_pc_guide",
+  "walk_to npc pc_we_stage 900",
+  "wait 30",
+  "shot at_pc_we_stage",
+  "walk_to npc pc_wp_toad 900",
+  "wait 30",
+  "shot at_pc_wp_toad",
+  "walk_to npc pc_merchant 900",
+  "wait 30",
+  "shot at_pc_merchant",
+  "walk_to npc pg_news_editor 900",
+  "wait 30",
+  "shot at_pg_news_editor",
+  "end"
+ ],
+ "expect_shots": [
+  "entry",
+  "at_pc_guide",
+  "at_pc_we_stage",
+  "at_pc_wp_toad",
+  "at_pc_merchant",
+  "at_pg_news_editor"
+ ],
+ "log_must": [
+  "^\\[toadspots\\] pc_guide in gor_01: spots [a-z ]+ \\(hue \\+\\d+\\), remake look$",
+  "^\\[toadspots\\] pc_we_stage in gor_01: spots [a-z ]+ \\(hue \\+\\d+\\), remake look$",
+  "^\\[toadspots\\] pc_wp_toad in gor_01: spots [a-z ]+ \\(hue \\+\\d+\\), remake look$",
+  "^\\[toadspots\\] pc_merchant in gor_01: spots [a-z ]+ \\(hue \\+\\d+\\), remake look$",
+  "^\\[toadspots\\] pg_news_editor in gor_01: spots [a-z ]+ \\(hue \\+\\d+\\), remake look$",
+  "^\\[remake3d\\] toad spots: \\S+ \\S+ hue \\+\\d+: \\d+ pixels$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "OSPanic",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 600
+}

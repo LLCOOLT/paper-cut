@@ -1,0 +1,45 @@
+{
+ "desc": "Remake: badge prices turned off in play: the game's prices are back",
+ "groups": [
+  "rules",
+  "rules071"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_RULE_TRACE": "1",
+  "TTYD_EXIT_FRAMES": 40000,
+  "TTYD_PARTY": "1",
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_MUSIC_DIR": "{remakedir}"
+ },
+ "settings": {
+  "skip_any_scene": 1,
+  "rules_badge_prices": 1
+ },
+ "input": [
+  "wait 240",
+  "press_until_control b 1500",
+  "wait 60",
+  "setting rules_badge_prices 0",
+  "wait 30",
+  "setting rules_badge_prices 1",
+  "wait 30",
+  "end"
+ ],
+ "timeout": 500,
+ "log_must": [
+  "^\\[rule\\] rules_badge_prices on: [1-9][0-9]* prices from the linked remake, [01] items out of order; ",
+  "^\\[rule\\] rules_badge_prices off: [1-9][0-9]* prices back to the game's, [01] items out of order; "
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ]
+}

@@ -1,0 +1,59 @@
+{
+ "desc": "Shared storage and a save played on elsewhere (another device, a session online): the save's storage is the box as of a newer revision than the box file here has, so its three items are the shared storage now. Before 0.7.1 the box here, with two, came over them",
+ "groups": [
+  "saves",
+  "save_safety"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "settings": {
+  "background_input": 1,
+  "autosave": 0,
+  "shared_storage": 1
+ },
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_LABS": "shared_storage",
+  "TTYD_LOAD_SAVE": "{out}/user/start.gci",
+  "TTYD_LOAD_SAVE_SLOT": "0"
+ },
+ "user_gen": [
+  {
+   "script": "tools/port/save_card.py",
+   "args": [
+    "02_frankly,id=aa01,char=mario,stored=148/149/150,box=777:5"
+   ],
+   "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+  },
+  {
+   "script": "tools/port/save_card.py",
+   "args": [
+    "02_frankly,id=aa01,char=mario,stored=148/149/150,box=777:5"
+   ],
+   "dest": "start.gci"
+  },
+  {
+   "script": "tools/port/save_card.py",
+   "args": [
+    "--shared-box=777:4:148/149:aa01"
+   ],
+   "dest": "shared_storage_us.txt"
+  }
+ ],
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control a 3000",
+  "wait 120",
+  "end"
+ ],
+ "log_must": [
+  "\\[sharedstorage\\] file 1 went on from the newest: its 3 items are the shared storage"
+ ],
+ "log_must_not": [
+  "takes the shared storage: 2 items"
+ ],
+ "timeout": 400
+}

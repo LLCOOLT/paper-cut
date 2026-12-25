@@ -40,6 +40,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 PC_WORLD = os.path.join(ROOT, "port", "archipelago", "pc_world.h")
 OUT = os.path.join(ROOT, "tests", "port", "testpass")
+with open(os.path.join(ROOT, "port", "archipelago", "rando_gen.h"), encoding="utf-8") as _f:
+    LOGIC = int(re.search(r"kPcLogicVersion = (\d+)", _f.read()).group(1))  # (pc_world.h's pcSince)
 
 # --- the apworld's logic, run with stand-ins ---------------------------------------------------------------
 
@@ -253,6 +255,10 @@ class Parser:
             return ("reach", args[0])
         if name == "pcRegion":
             return ("region", args[0])
+        if name in ("pcSince", "pcNeedsSince"):  # (today's logic, rando_gen.h's kPcLogicVersion)
+            if args[0] <= LOGIC:
+                return args[1] if name == "pcNeedsSince" else ("all", [])
+            return ("all" if name == "pcNeedsSince" else "any", [])
         if name == "pcGoal":
             return ("goal",)
         if name in ("pcAll", "pcAny"):
@@ -508,6 +514,28 @@ def pc_places():
     return {p[0]: p[1] for p in world[5]}
 
 
+# A place's own order asks for an item our game stands in for while it is still to be found, in every open-world file and
+# so in an Archipelago one (open_world_pc.c's portOpenOn: the stamp both carry; logic 3 still asks for it, so our own
+# seeds never need the stand-in): {location: (the item, why the game gives the place without it, [(file, what makes it
+# so)])}. A stand-in gone from the sources counts as not there.
+AP_STAND_INS = {
+    "Glitzville Main Square: Super Hammer": (
+        "Yoshi", "the Iron Clefts at the minor league's top, whom only his Gulp hurts, take any hit without him", [
+            ("port/src/common/open_world_pc.c", "part->defenseAttr = &sCleftsAttr;"),
+            ("rels/tou2/src/unit/unit_iron_sinemon.c", "CALL(portEvtOpenIronClefts, BTL_UNIT_SELF)"),
+            ("rels/tou2/src/unit/unit_iron_sinemon2.c", "CALL(portEvtOpenIronClefts, BTL_UNIT_SELF)")]),
+}
+
+
+def ap_stand_in(name):
+    """the item the game does without for this place, or None"""
+    if name not in AP_STAND_INS:
+        return None
+    item, _why, where = AP_STAND_INS[name]
+    return item if all(text in open(os.path.join(ROOT, *path.split("/")), encoding="utf-8").read()
+                       for path, text in where) else None
+
+
 def ap_scene_places():
     """ttyd_ap.cpp's kScenePlaces: {location: (rooms, chapter, after)}"""
     src = open(TTYD_AP, encoding="utf-8").read()
@@ -550,7 +578,8 @@ def check_places(state_logic, regions, apworld, verbose):
         if name in scenes:
             return False  # (a chapter's story value besides: not the apworld's rule alone)
         if name in extra:
-            return game_holds(extra[name], have, depth)
+            stand_in = ap_stand_in(name)
+            return game_holds(extra[name], {**have, stand_in: 1} if stand_in else have, depth)
         return True
 
     def game_holds(rule, have, depth):

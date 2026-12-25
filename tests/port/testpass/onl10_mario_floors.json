@@ -1,0 +1,68 @@
+{
+ "desc": "a guest in Mario's seat in a room of moving floors: the host's game moves him as before, and says so",
+ "groups": [
+  "online",
+  "together",
+  "onl10"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "tik_07",
+  "TTYD_STORY": 405,
+  "TTYD_PARTY": "1",
+  "TTYD_GSWF": "0",
+  "TTYD_EXIT_FRAMES": 4600,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_GOD": 1,
+  "TTYD_ONL_MARIO": 1
+ },
+ "online": {
+  "pace": 60,
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 4200"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_SYNC_SEAT_YES": "1"
+    },
+    "log_must": [],
+    "log_must_not": [
+     "mario: led by player 2"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait 1500",
+     "stick 60 0 30",
+     "wait 90",
+     "press a",
+     "wait 200",
+     "stick -60 0 30",
+     "wait 400"
+    ],
+    "env": {
+     "TTYD_SYNC_SEAT_ASK_AT": "700:1"
+    },
+    "log_must": [
+     "mario: not led here: a room of moving floors"
+    ],
+    "log_must_not": [
+     "mario: this game's own leads"
+    ]
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false
+  },
+  "faults": "delay:50-50"
+ },
+ "timeout": 420
+}

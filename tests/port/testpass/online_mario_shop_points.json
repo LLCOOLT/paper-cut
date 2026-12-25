@@ -1,0 +1,139 @@
+{
+ "desc": "the guest playing Mario reads the prize list in Rogueport's shop: the prize list opens on their screen, and B there closes it (before: the host's screen alone showed it, and waited)",
+ "groups": [
+  "online",
+  "online_aurora"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_GSWF": "0,235",
+  "TTYD_EXIT_FRAMES": 6200
+ },
+ "online": {
+  "pace": 60,
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 200",
+     "give 0x94",
+     "give 0x8A",
+     "give 0x95",
+     "wait 5200"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_SYNC_SEAT_YES": "1",
+     "TTYD_STORY_KICK": "evt_shoplist",
+     "TTYD_STORY_KICK_AFTER": "1500",
+     "TTYD_AUTO_CHOICE": "*:0"
+    },
+    "settings": {
+     "skip_any_scene": 0
+    },
+    "log_must": [
+     "co-op: the shop's prize list on player 2's screen",
+     "co-op: the shop's prize list off player 2's screen"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait 1400",
+     "wait 50",
+     "shot s00",
+     "wait 50",
+     "shot s01",
+     "wait 50",
+     "shot s02",
+     "wait 50",
+     "shot s03",
+     "wait 50",
+     "shot s04",
+     "wait 50",
+     "shot s05",
+     "wait 50",
+     "shot s06",
+     "wait 50",
+     "shot s07",
+     "wait 50",
+     "shot s08",
+     "wait 50",
+     "shot s09",
+     "wait 50",
+     "shot s10",
+     "wait 50",
+     "shot s11",
+     "wait 50",
+     "shot s12",
+     "wait 50",
+     "shot s13",
+     "wait 50",
+     "shot s14",
+     "wait 50",
+     "shot s15",
+     "wait 50",
+     "shot s16",
+     "wait 50",
+     "shot s17",
+     "press b",
+     "wait 60",
+     "wait 50",
+     "shot t00",
+     "wait 50",
+     "shot t01",
+     "wait 50",
+     "shot t02",
+     "wait 50",
+     "shot t03",
+     "wait 50",
+     "shot t04",
+     "wait 50",
+     "shot t05",
+     "wait 50",
+     "shot t06",
+     "wait 50",
+     "shot t07",
+     "wait 50",
+     "shot t08",
+     "wait 50",
+     "shot t09",
+     "wait 50",
+     "shot t10",
+     "wait 50",
+     "shot t11",
+     "wait 50",
+     "shot t12",
+     "wait 50",
+     "shot t13",
+     "wait 50",
+     "shot t14",
+     "wait 50",
+     "shot t15",
+     "press b",
+     "wait 60"
+    ],
+    "env": {
+     "TTYD_SYNC_SEAT_ASK_AT": "700:1",
+     "TTYD_SYNC_LIST_PICK": "1,b,b,b",
+     "TTYD_AUTO_CHOICE": "*:0"
+    },
+    "log_must": [
+     "\\[sync\\].*seats now 1:2 2:1"
+    ]
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false
+  }
+ },
+ "timeout": 600
+}

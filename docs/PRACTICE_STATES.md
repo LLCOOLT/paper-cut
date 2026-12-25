@@ -23,9 +23,10 @@ How exact a load is depends on where the state comes from:
 | **From its save** | its save (the story, the items and badges, the party, the room) with Mario where he stood: another run of the game, an imported file, or an older state of this run |
 | **Gone (battle or scene)** | nothing: it was made in a battle or a scene, which only its own run could put back |
 
-A state's save is made as a Save Block makes one, only in the field with Mario free to move (not inside a house
-or shop, not during a mode). It loads as the card's file 4, never over your files 1 to 3. The file holds the
-release it was made with: a US state doesn't load in the Japanese or European release.
+A state's save is made as a Save Block makes one, only in the field with Mario free to move (not inside a
+house or shop, not during a mode). It loads as the card's file 4, never over your files 1 to 3; a file 4 of
+your own stays on the card until you save at a Save Block. The file holds the release it was made with: a US
+state doesn't load in the Japanese or European release.
 
 Like save states, practice states are never made or loaded online (or in a co-op guest's copy of the host's
 world), never in a replay, and never loaded on a hardcore file. A load counts as practice: no achievements until

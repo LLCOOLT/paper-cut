@@ -12,7 +12,7 @@
  "env": {
   "TTYD_EXIT_FRAMES": 3900,
   "TTYD_LABS": null,
-  "TTYD_PAUSE_ROW": "Controls/Mouse and more/Item wheel"
+  "TTYD_PAUSE_ROW": "Controls/Wheels/Item wheel"
  },
  "input": [
   "wait_seq 2 3000",
@@ -59,7 +59,7 @@
   "\\[itemwheel\\] open: 2 items",
   "\\[itemwheel\\] item 148 \\(bag place 0\\) chosen, on Mario",
   "\\[companion\\] item 148 \\(slot 0\\) used on Mario",
-  "\\[pause\\] row 'Controls/Mouse and more/Item wheel': the cursor on it",
+  "\\[pause\\] row 'Controls/Wheels/Item wheel': the cursor on it",
   "\\[pause\\] set Item wheel: .*\\(1\\)$",
   "^\\[input\\] end$"
  ],

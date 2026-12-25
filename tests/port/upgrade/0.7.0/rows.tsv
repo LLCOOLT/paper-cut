@@ -1,0 +1,516 @@
+# key, its row's name (- none), 1 when the presets or setups name it (tools/port/reused_keys_check.py --make)
+ac_attack_assist	Action commands: attacks	1
+ac_fast_timing	Faster action commands	0
+ac_guard_assist	Action commands: guards	1
+achievements	Achievements	1
+achievements_recomp	Recomp Achievements	0
+after_story_touches	After-the-story touches	0
+album	Album	1
+aniso	Anisotropic filtering	0
+area_banner_every	Place name on every area entry	0
+aspect_max	Widest picture	0
+aspect_ratio	Aspect ratio	0
+aspect_scene_limits	Bars where a scene ends	0
+audience_notes	Audience notes	1
+audience_players	Idle players in the crowd	1
+audience_requests	Audience requests	1
+audio_48k	Output rate	0
+auto_pages	Auto-turn pages	0
+auto_win_weak	-	1
+autosave	Autosave	0
+badge_builder	Fuse badges	1
+badge_favs	Badge favourites	0
+badge_loadouts	Badge loadouts	1
+badge_stall_on	The badge folder's stall	1
+badge_totals	Badge totals	1
+badge_try	Try badges first	1
+balanced_badges	-	1
+battery_saver	Battery saver	0
+battle_badges	Badges in battle	0
+battle_fp_preview	-	1
+battle_grades	Battle grades	1
+battle_immune_cross	-	1
+battle_log	Battle log	1
+battle_order	Turn order	0
+battle_popups	Battle pop-ups	1
+battle_recap	Battle recap	1
+battle_retry	Retry this battle	1
+battle_sp_grey	-	1
+battle_speed	Faster battles	1
+bigger_bag	Bag size	1
+bloom	Bloom	0
+bowser_retry	Retry in Bowser's stages	1
+bros_attacks	Bros. Attacks	1
+brothers_luigi_partner	-	1
+brothers_mode	-	1
+brothers_mode_choice	Brothers mode	0
+buddy_mode	Buddy mode	0
+button_prompts	Button prompts	0
+calm_camera	Calmer camera	1
+captions	Captions for sounds	1
+cards_classic	Classic duels	0
+challenge_commands	Attack commands	1
+challenge_guard	Guarding	1
+challenge_no_battle_items	No items in battle	1
+challenge_ohko	One-hit KO	1
+challenge_permadeath	Partner permadeath	0
+challenge_seals	Challenge seals	1
+chaos_mode	Chaos mode	1
+chapter_boards	Chapter boards	0
+chapter_clock	Replay clock	0
+character_pack	Use a character pack	0
+checkin	Check-in	1
+clip_that	Clip that	0
+clue_notebook	Clue notebook	1
+coin_cap	Coins up to 9,999	1
+coin_hints	Hints for coins	1
+coin_multiplier	Coins from battles	1
+collectible_tracker	Star Piece and Shine Sprite tracker	1
+colorblind	Colour-blind filter	0
+colorblind_strength	Filter strength	0
+community_goal	Weekend goal	0
+controller_haptics	Controller haptics	0
+controller_light	Controller light	0
+coop_camera	Co-op camera	0
+coop_moves	Moves for all	1
+coop_own_badges	Co-op players' own badges	0
+coop_own_partners	Own partners	0
+coop_pings	Co-op pings	1
+corner_map	Corner map	0
+cosmetic_others	Show other players' colours	0
+countdown_more_time	Longer timers	1
+crash_notice	Crash notice at start	0
+crash_safe_resume	Crash-safe snapshots	0
+crowd_control	Chat drives the audience	1
+crowd_cooldown	Cooldown	0
+crowd_harmful	Allow the harmful ones	0
+crowd_platform	Chat from	0
+daily_specials	Daily shop specials	1
+damage_preview	Damage preview	0
+danger_lines	Danger lines	1
+dev_view	Developer view	0
+difficulty	Difficulty	1
+difficulty_enemy_attack	Enemy attack (custom)	0
+difficulty_enemy_hp	Enemy HP (custom)	0
+directors_cut	Director's Cut	1
+discord_status	Discord status	0
+discover_notices	Feature notices	1
+dojo_feedback	Timing notes in every battle	0
+dress_up	Dress-up	1
+dualsense_speaker	Sound from the DualSense	0
+dungeon_master	Dungeon master	0
+duo_moves	Duo moves	1
+easy_first_strike	Easier First Strikes	1
+enemy_variants	Use my enemies	1
+exact_numbers	Exact numbers	1
+exp_multiplier	Star Points from battles	1
+express_mysteries	-	1
+fast_battle_menus	Faster battle menus	1
+fast_field_text	Faster text outside battle	1
+fast_travel	Fast travel	1
+field_study	Field studies	1
+field_trials	Field trials coach	1
+fight_preview	Fight preview	1
+flip_3d	Flip to 3D	1
+flip_secrets	Flip secrets	1
+four_fighters	Four fighters	1
+frame_advance	Frame advance keys	0
+free_camera	Free camera	0
+free_tattle	Tattle without a turn	1
+full_bag_store	Send it to storage	0
+full_bag_use	Use healing items when the bag is full	1
+fun_big_heads	Big heads	0
+fun_cool	Cool Mode	0
+fun_moon_gravity	Moon gravity	1
+fun_spin	Spinning paper	0
+gameover_retry	Retry on Game Over	1
+gfx_backend	Graphics API	0
+glitz_career_difficulty	Glitz Pit career difficulty	0
+glitz_pit_kind	Glitz Pit kindness	1
+guard_notes	Guard notes	1
+hazard_outline	Hazard outlines	0
+heal_all_partners	Items heal every partner	1
+hold_to_mash	Hold instead of mashing	1
+hold_toggle	Tap instead of holding	0
+hud_scale	HUD size	0
+hud_theme	Theme	0
+input_display	Input display	0
+install_expiry_warn	Install expiry	0
+item_wheel	Item wheel	1
+journal_books	Journal's own books	1
+jukebox	Jukebox	1
+jukebox_unlock	Jukebox tracks	1
+keep_game_speed	Keep game speed when graphics lag	0
+lab_adventure_numbers	-	1
+lab_curtain_call	-	1
+lab_remix_v2	-	1
+lab_scrapbook	-	1
+landing_marker	Landing marker	1
+launcher_popup	Pop-up launcher	0
+launcher_sounds	Launcher sounds	0
+less_flashing	-	1
+less_shake	-	1
+level_sync	Enemies match your level	1
+levelup_dpad	Level up with the D-pad	1
+levelup_heal_party	Level-ups heal every partner	1
+list_lr_scroll	Left and Right page through lists	1
+livesplit	LiveSplit	0
+loadout_codes	Loadout codes	1
+lod_bias	Texture detail	0
+lua_dev	Lua dev mode	0
+luigi_high_jump	Luigi's higher jump	0
+luigi_met_all	Luigi's partners from the start	0
+luigi_partners	Luigi's partners	1
+mail_no_stop	Mail without stopping	1
+mario_bunk	-	1
+master_quest	-	1
+memory_watch	Memory watch corner	0
+menu_language	Menu language	0
+menu_mouse	Mouse in menus	0
+menu_speed	Menu speed	1
+minigame_bowser_speed	Bowser's stages speed	0
+minigame_dance_speed	Peach's dance speed	0
+minigame_parlor_speed	Pianta Parlor speed	0
+mirror_mode	Mirror mode	1
+missable_headsup	Tattle heads-up	1
+mod_notes	Mod notes	0
+mode_on_bingo	-	1
+mode_on_boss_rush	-	1
+mode_on_box_office	-	1
+mode_on_cards	-	1
+mode_on_career	-	1
+mode_on_chapters	-	1
+mode_on_daily_seed	-	1
+mode_on_dojo	-	1
+mode_on_dungeon_master	-	1
+mode_on_endless_pit	-	1
+mode_on_exhibitions	-	1
+mode_on_ghost_races	-	1
+mode_on_leaderboards	-	1
+mode_on_levels	-	1
+mode_on_map_editor	-	1
+mode_on_paper_tower	-	1
+mode_on_pit1000	-	1
+mode_on_pit_coop	-	1
+mode_on_puzzles	-	1
+mode_on_quiz	-	1
+mode_on_raid	-	1
+mode_on_refights	-	1
+mode_on_rogue	-	1
+mode_on_screening	-	1
+mode_on_this_week	-	1
+mode_on_time_trials	-	1
+mode_on_trophy_room	-	1
+mode_on_troubles	-	1
+mode_on_versus	-	1
+mods_watch_downloads	Watch the Downloads folder	0
+moon_cannon	-	1
+more_music	Other soundtracks	0
+mouse_camera	Mouse camera	0
+mouse_camera_invert	Invert mouse camera	0
+mouse_camera_speed	Mouse camera speed	0
+music_carry_on	Music carries on	0
+music_duck	Music dips	0
+music_map_preview	Music on the map	0
+new_game_plus	New Game+	1
+new_game_plus_from	New Game+ from file	0
+no_audience_throws	-	1
+no_stage_hazards	-	1
+nostalgic_tunes	Nostalgic Tunes	0
+obs_overlay	OBS overlay	0
+obs_overlay_lan	OBS overlay for other devices	0
+obs_overlay_port	OBS overlay port	0
+one_switch	One-switch play	0
+one_switch_scan_ms	Scan speed	0
+online_direct	Direct connection	0
+online_lan_show	Show my room on this network	0
+online_quality_icon	Connection icon	0
+p2_window	Second window	0
+pace_trims	Shorter Glitz Pit and train trips	1
+page_turn	Room transitions	0
+paper_echoes	Paper echoes	0
+paper_edges	Smooth paper edges	0
+paper_grain	Grain	0
+paper_notes_choice	Paper notes	0
+paper_physics	Paper physics	0
+paper_shadows	Paper shadows	0
+paper_tower_seed	Paper Tower seed	0
+parlor_league	Parlor league	1
+partner_aids	Partner aids	1
+partner_hint	Partner hint	1
+partner_revive	Partners never at 0 HP	1
+partner_spots	Partner spots	0
+partner_wheel	Partner wheel	1
+partners_home	Partners at home	1
+pc_badges	Paper Cut badge set	1
+pc_guide	Paper Cut guide	1
+pc_recipes	Zess T.'s new dishes	1
+perf_overlay	Performance overlay	0
+pg_boo_quiz	Boo quiz in Creepy Steeple	1
+pg_buy_tokens	Buy Pianta tokens	1
+pg_crane_prizes	Crane game prizes	1
+pg_dark_boo	Atomic Dark Boo	1
+pg_hide_toadsworth	Hide Toadsworth after the ending	0
+pg_jp_bad_ending	Japanese bad ending	1
+pg_jp_hooktail_frogs	Hooktail fears frogs	1
+pg_jp_recipes	Japanese recipes	1
+pg_newsletter	Newsletter Trouble	1
+pg_pit_whacka	Whacka in the Pit	1
+pg_second_tattles	Second-fight Tattles	1
+pg_talk_blips	Talk blips	0
+photo_jobs	Photo assignments	1
+pit1000_seed	Pit of 1000 seed	0
+pit_plus	Pit of 100 Trials extras	1
+pit_return	Back to your Pit floor	1
+pixl_moves	Pixl moves	0
+pixls	Pixls	1
+place_music	Places' music	0
+play_as	Play as	0
+playable_luigi	Play as	1
+player_colours	Player colours	0
+player_troubles	Player Troubles	0
+pm64_badges	Paper Mario 64 badges	1
+pm64_boss_music	-	1
+pm64_boss_scale	-	1
+pm64_bosses	-	1
+pm64_bosses_where	Paper Mario 64 bosses	0
+pm64_dojo	PM64 dojo	1
+pm64_enemies	-	1
+pm64_enemies_mix	Enemies in the modes: how many	0
+pm64_enemies_where	Paper Mario 64 enemies	0
+pm64_field	Field abilities	1
+pm64_join	-	1
+pm64_jump_hammer	PM64 jump and hammer	0
+pm64_met_all	-	1
+pm64_paper_look	TTYD look	0
+pm64_partners	-	1
+pm64_partners_join	Paper Mario 64 partners	0
+pm64_recipes	Tayce T.'s recipes	1
+pm64_reunions	PM64 reunions	1
+pm64_save_gift	Rowf's parcel	0
+pm64_sfx	-	1
+pm64_sfx_general	-	1
+pm64_sounds	PM64 sounds	0
+pm64_spin	Spin Dash	1
+pm64_spin_look	Spin Dash look	0
+pm64_spirit_moves	Star Spirit moves	1
+pm64_sprite_smooth	Sprites	0
+pm64_star_beam	Star Beam	1
+pm64_star_spirits	Paper Mario 64 Star Spirits	1
+pm64_story_enemies	-	1
+pm64_stylish	Stylish moves	1
+post_filter	Picture filter	0
+postcards	Postcards	1
+practice_lag	Simulated lag	0
+prince_mush	Prince Mush	1
+puzzle_help	Puzzle help	1
+quick_chest	Chests	1
+quick_itemget	Item-get pose	1
+quick_moments	Quicker moments	1
+quick_pipe	Pipe trips	1
+quick_resume	Quick resume	0
+quick_saveblock	Save Block jump	1
+quick_states	Quick states	0
+quick_swap	Partner quick-swap	1
+rando_importance	Importance colours	1
+rando_readings	Merluvlee's readings	1
+rankup_preview	Rank-up moves	1
+readable_font	Readable text	0
+recipe_cook	Cook from the book	1
+relay_play	Relay playthrough	0
+remake_ambushes	-	1
+remake_balance	Remake balance	1
+remake_blocks	-	1
+remake_c_detail	Detail	0
+remake_chapter_cards	Chapter cards	0
+remake_chapter_shortcuts	-	1
+remake_express_skip	-	1
+remake_field_hammer	Remake field hammer	1
+remake_gallery	Art gallery	1
+remake_guard_stance	Guard stances	1
+remake_keelhaul	-	1
+remake_koops_aim	Koops' aim	1
+remake_merchants	-	1
+remake_notice_range	Shorter enemy notice range	1
+remake_pipe_a	Pipes with A	1
+remake_pipe_room	-	1
+remake_plane_steady	Steadier Paper Plane	1
+remake_projectile_hurt	Field projectiles hurt	1
+remake_r_light	Lighting	0
+remake_rules	Remake rules	0
+remake_sfx_on	Remake sound effects	1
+remake_shortcut_pipes	-	1
+remake_steeple_stairs	-	1
+remake_twilight	-	1
+remake_warp_pipes	-	1
+remake_yoshi	Remake Yoshi rides	1
+remaster_dof	Depth of field	0
+remaster_grading	Area colours	0
+remaster_preset	Remaster	0
+remaster_rim	Rim light	0
+remaster_shadows	High-resolution shadows	0
+remaster_ssao	Ambient occlusion	0
+remix2	Remix	0
+remix2_bosses	Remix: bosses	1
+remix2_fights	Remix: fights	1
+remix2_notes	Remix: tell me what changed	0
+remix2_traits	Remix: area traits	1
+remix_badge_draft	Badge draft	1
+remix_enemies	-	1
+remix_seed	Remix seed	0
+rewind	Rewind	0
+rewind_seconds	Rewind length	0
+rng_fixed	Fixed RNG	1
+rogue_difficulty	Roguelike difficulty	0
+rogue_encore	Roguelike encore	0
+rogue_floors	Roguelike floors	0
+rogue_pm64	Roguelike Paper Mario 64 floors	0
+rogue_seed	Roguelike seed	0
+rogue_unlocks	Roguelike unlocks in runs	0
+rogueport_start	Start in Rogueport	1
+rs_bunny_boo	-	1
+rs_chalk_outline	-	1
+rs_jp_flashes	-	1
+rs_xnaut_crowd	-	1
+rt_lighting	Soft shadows and bounce light	0
+rules_audience_pause	-	1
+rules_bandit_returns	-	1
+rules_bomb_no_sp	-	1
+rules_boss_coins	-	1
+rules_buzzy_blast	-	1
+rules_chomp_still	-	1
+rules_deep_sleep	-	1
+rules_doopliss	-	1
+rules_doopliss_shed	-	1
+rules_flee_coins	-	1
+rules_flower_fuzzy	-	1
+rules_glitz_conditions	-	1
+rules_hazard_pierce	-	1
+rules_legend_rank	Legend rank	0
+rules_lottery	-	1
+rules_mystery_box	-	1
+rules_pit_shop	-	1
+rules_power_lift	-	1
+rules_retattle	-	1
+rules_sleepy_sheep	-	1
+rules_sp_fill_wait	-	1
+rules_spider_strike	-	1
+rules_sweet_treat	-	1
+rules_swoopula_swoop	-	1
+rules_tremor_stagehand	-	1
+rules_trouble_coins	-	1
+run_speed	-	1
+safe_graphics	Safe graphics	0
+save_backups	Backups kept	0
+save_before_sleep	Save before sleep	0
+save_file_details	Save-file details	1
+save_library	Keep every save file	0
+save_no_prompt	Save Blocks save at once	1
+scene_describe	Scene descriptions	0
+scene_pause	Pause during scenes	0
+second_player	Co-op	1
+second_screen_bg	Second screen background	0
+second_screen_menu	Second screen	0
+second_text	Second language under the text	0
+see_enemy_hp	See enemy HP	1
+sell_helper	Mark duplicates when selling	1
+send_resume	Send where you stopped	0
+settings_moment	Settings for now	1
+settings_per_file	Settings per save file	0
+shape_cues	Shape cues	0
+shared_partner_hp	Shared partner HP	1
+shared_storage	Shared storage	0
+sharp_text	Sharp text	0
+shop_plus	Shop improvements	1
+shop_qty	Buy several at once	0
+side_bar_info	Side bar info	1
+signposts	Signposts	1
+skip_any_scene	Skip any scene	1
+skip_interludes	Skip Peach's and Bowser's interludes	1
+skip_scenes	Skip scenes	1
+skip_tutorials	Skip the tutorials	1
+slow_speed	Game speed	1
+slow_speed_battle	Slower only in battle	1
+smart_foes	Smarter enemies	0
+sound_guide	Sound guide	0
+sound_guide_pace	Guide pace	0
+sound_guide_reach	Guide reach	0
+sound_guide_volume	Guide volume	0
+soundtrack	Soundtrack	0
+speakers	Speakers	0
+special_bowser	-	1
+special_more	-	1
+special_peach	-	1
+special_places_more	More Special places	0
+speedrun_timer	Speedrun timer	1
+spin_hold	Hold to spin	1
+split_category	Splits	0
+split_screen	Split screen	0
+spm_bosses	Super Paper Mario bosses	1
+spm_foes	Super Paper Mario foes	1
+spm_music	-	1
+spm_pixl_join	-	1
+spm_pixl_join_how	Pixls join	0
+spm_pixl_met_all	-	1
+spring_jump_cue	-	1
+spring_jump_standing	-	1
+ss_bosses	Sticker Star bosses	1
+ss_kersti	Kersti	1
+ss_looks	Sticker Star looks	0
+ss_things	Sticker Star Things	1
+start_in_rogueport	-	1
+stat_caps	Stat caps	1
+status_odds	Status odds	1
+stay_beaten	Foes stay beaten	1
+stereo_3d	Stereoscopic 3D	0
+stereo_depth	3D depth	0
+stereo_screen	Screen distance	0
+storage_anywhere	Storage at every Save Block	1
+story_mode	Battles that play themselves	0
+story_recap	Story recap	0
+stylish_cue	Stylish cue	1
+supersample	Supersampling	0
+system_bars	Show the system bars	0
+tactics_extras	Tactics extras	1
+talk_prompts	Prompts over things to check	1
+team_bonus	Team bonus	1
+text_hold_skip	Fly through text	1
+text_language	Text language	0
+text_scale	-	1
+text_size	Text size	0
+texture_pack_memory_choice	Texture pack memory	0
+texture_packs_watch	Watch the textures folder	0
+texture_sharper	HD textures	0
+theatre_frame	Theatre frame	0
+timer_autostart	Start with a new file	1
+timer_load_removal	Load removal	1
+title_follows	Title follows your file	1
+title_menu	Title menu	1
+touch_ac_auto_button	Auto actions button	0
+touch_colours	GameCube colours	0
+touch_dpad_choice	On-screen D-pad	0
+touch_edit_button	Layout button	0
+touch_photo_button	Photo mode button	0
+touchpad_scroll	Touchpad scrolls menus	0
+translation	Translation	0
+travel_home	Warp home	1
+treasure_maps	Treasure maps	1
+trouble_notes	Troubles on the map	1
+troubles_more	Several Troubles	1
+try_changes	Try changes	0
+tts	Read text aloud	0
+tts_rate	Reading speed	0
+update_auto	Install updates automatically	0
+update_check	Check for updates at start	0
+volume_partner_voices	Partner voices	0
+vrr	Variable refresh rate	0
+walk_boost	Sprint	1
+walk_boost_speed	Boost speed	0
+wanted_posters	Wanted posters	1
+watch_crowd	Watchers in the crowd	1
+wheel_abilities	Wheel abilities	1
+who_speaks	Who's speaking	0
+wide_audience	Wide audience	0
+window_display	Start on screen	0
+world_entrances	Modes in the world	1
+zess_orders	Zess T.'s orders	1

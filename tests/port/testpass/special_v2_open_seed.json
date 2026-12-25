@@ -1,5 +1,5 @@
 {
- "desc": "Special places v2 (#48) on an open-world file stamped by $TTYD_OPEN_SEED (headless; chapter 6 not begun): Mario's house and Riverside Station (eki_00 and back) are the game's own story on the visit (the stamp lifted: Riverside once read chapter 6's 280 and hid Mario in the train's arrival scene), home with the file as before, the open world's chapter last played as before (the way home noted 6)",
+ "desc": "Special places v2 (#48) on an open-world file stamped by $TTYD_OPEN_SEED (headless; chapter 6 done by its own story, without which Riverside is not yet seen): Mario's house and Riverside Station (eki_00 and back) are the game's own story on the visit (the stamp lifted: Riverside once read chapter 6's 280 and hid Mario in the train's arrival scene), home with the file as before, the open world's chapter last played as before (the way home noted 6)",
  "groups": [
   "special",
   "gh48",
@@ -23,7 +23,8 @@
   "TTYD_AUTO_TEXT": "1",
   "TTYD_LABS": "special_more",
   "TTYD_EXIT_FRAMES": 12000,
-  "TTYD_OPEN_SEED": "SPV2OPEN"
+  "TTYD_OPEN_SEED": "SPV2OPEN",
+  "TTYD_OPEN_TRACKS": "6:346"
  },
  "input": [
   "wait 240",

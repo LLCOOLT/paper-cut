@@ -1,0 +1,40 @@
+{
+ "desc": "0.7.1 row 12 (Excess Express dusk music and train ambience): Dusk rides on, story 405, rsh_00_b entered as the dusk train's car (train not at Riverside): the dusk music BGM_STG6_RSH3 is asked for and the moving-train ambience (ENV_STG6_RSH1_4) is started by the car's nidome init script; before the fix the car played no music/ambience of its own",
+ "groups": [
+  "rows071",
+  "express_dusk"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_MAP": "rsh_00_b",
+  "TTYD_STORY": "405",
+  "TTYD_GOD": 1,
+  "TTYD_MUSIC_LOG": "1",
+  "TTYD_SFX_LOG": "1",
+  "TTYD_EXIT_FRAMES": 900
+ },
+ "settings": {
+  "pg_express_dusk": 1
+ },
+ "timeout": 300,
+ "input": [
+  "wait 300",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "^\\[input\\] where: map 'rsh_00_b'",
+  "\\[music log\\] BGM on: channel \\d+ asks BGM_STG6_RSH3",
+  "^\\[input\\] end$",
+  "\\[music log\\] ENV on: channel \\d+ asks ENV_STG6_RSH1_4 "
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\[flows\\] FAIL",
+  "\\[mapchange\\] no map"
+ ]
+}

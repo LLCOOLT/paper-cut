@@ -1,0 +1,12 @@
+# from the story chain's 48c_title_room (tools/port/rando_legs.py)
+#at 143 0 -7
+#party 5
+party 5
+walk_to 200 117 600
+walk_to 225 117 120
+hold right 6
+hold x 240
+wait 120
+press_until_control a 3000
+walk_to 300 110 600
+walk_to e_bero 900

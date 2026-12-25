@@ -1,0 +1,81 @@
+{
+ "desc": "Shadows at the feet in Rogueport's harbour side at 720x1280: a soft contact shadow under Mario and Goombella that meets the shoes standing, walking and landing and thins as he jumps; the outline beyond it soft, without steps",
+ "groups": [
+  "rmshadow_feet"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_EXIT_FRAMES": 6000,
+  "TTYD_SHOT_FINAL": "1",
+  "TTYD_WINDOW_SIZE": "720x1280",
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_MODELS": "1",
+  "TTYD_REMAKE_MAPS": "1"
+ },
+ "settings": {
+  "skip_any_scene": 1,
+  "background_input": 1,
+  "widescreen": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1
+ },
+ "input": [
+  "press_until_control b 1500",
+  "wait 120",
+  "shot clip_start",
+  "wait 30 # dwell",
+  "shot stand",
+  "stick 127 0 24",
+  "shot walk_right",
+  "stick -127 0 24",
+  "shot walk_left",
+  "stick 0 -127 16",
+  "shot walk_front",
+  "stick 0 127 16",
+  "wait 20",
+  "press a",
+  "wait 8",
+  "shot jump_up",
+  "wait 50 # dwell",
+  "shot landed",
+  "shot clip_end",
+  "end"
+ ],
+ "expect_shots": [
+  "stand",
+  "walk_right",
+  "walk_left",
+  "walk_front",
+  "jump_up",
+  "landed"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[remake3d\\] pera gor_01: [1-9]\\d* of \\d+ casters, light ",
+  "^\\[burst\\] \\S*clip_end: until frame"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "\\[rmdeferred\\] texcheck"
+ ],
+ "timeout": 900,
+ "clip": {
+  "from": "@clip_start",
+  "to": "@clip_end",
+  "step": 2,
+  "width": 640,
+  "window": "720x1280",
+  "feature": "Paper-shaped shadows",
+  "shows": "standing, walking right, left and toward the camera, a jump"
+ }
+}

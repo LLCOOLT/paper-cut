@@ -1,0 +1,7 @@
+# from the story chain's 37_super_boots (tools/port/rando_legs.py)
+#at 160 -310 -2
+walk_to -150 -52 600
+stick -127 0 60
+press_until_control a 3000
+wait 100
+walk_to e_bero 1800

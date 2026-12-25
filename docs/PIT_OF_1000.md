@@ -22,7 +22,7 @@ Modes > Runs > **Pit of 1000** (the Start menu's Modes tab, Runs; the settings p
 partners, gear and Paper Mario 64 partners), but on a copy of the file's pouch: the story file is never saved during a
 run (Save Blocks, autosave and quick resume skip it, as for every mode that lends), and it has its own pouch back when
 the run is left or over. So a run kept to continue can go on later on any file, nothing a run earns or spends (coins,
-items, levels, the picks) reaches the story, and a long run can't be used to farm the story file. The Pit of 100 Trials
+items, levels, the picks, a partner's rank or HP, a linked game's friend's too) reaches the story, and a long run can't be used to farm the story file. The Pit of 100 Trials
 itself is unchanged and still plays on the file.
 
 ## The floors
@@ -73,7 +73,10 @@ A challenge rule the player already has on stays on (the stricter of the two cou
 ## Saving
 
 The run is kept in `pit1000_run.bin` in the user folder at its start and after every tenth floor's pick (each rest
-and each boss): the floor to play next, the time, the seed, the deepest floor and the run's whole pouch. Leaving the
+and each boss): the floor to play next, the time, the seed, the deepest floor, the run's whole pouch, and who was with
+the run with each one's rank and HP, worn or put away (a linked game's friend too). Continued on a file further on, they
+are as the run had them, and Ms. Mowz's place is whose it was (hers, or Watt's or Dottie's standing in for
+her). A run kept by 0.7.0 still continues: it only knows the friends worn, those at the run's rank. Leaving the
 run, a warp out or going back to the title keeps it; **Continue the run** starts on the floor after the last save.
 A Game Over or the bottom reached removes it. Each run that ends (lost, won, or given up for a new one) is a line
 of `pit1000_history.txt`: `1|<day>|<seed>|<start floor>|<deepest>|<won/lost/left>|<ms>|<level>|<cause>`.

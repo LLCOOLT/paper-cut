@@ -1,0 +1,43 @@
+{
+ "desc": "Watt at Rogueport's 222 kept: \"Join with their partner\", story 221 (one before Frankly's house): no Watt in Ms. Mowz's slot yet",
+ "env": {
+  "TTYD_PM64_ROM": "{pm64rom}",
+  "TTYD_PM64_LOG": 1,
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": 221,
+  "TTYD_PARTY": "1,2,4,5,6",
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_GOD": 1,
+  "TTYD_EXIT_FRAMES": 3000
+ },
+ "settings": {
+  "pm64_partners": 1,
+  "pm64_join": 0,
+  "pm64_met_all": 0
+ },
+ "input": [
+  "wait 300",
+  "press_until_control a 2000",
+  "wait 600",
+  "shot 01_plaza",
+  "where",
+  "end"
+ ],
+ "expect_shots": [
+  "01_plaza"
+ ],
+ "log_must": [
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\[member\\] Mowz slot held by",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 600,
+ "groups": [
+  "pm64"
+ ],
+ "versions": [
+  "us"
+ ]
+}

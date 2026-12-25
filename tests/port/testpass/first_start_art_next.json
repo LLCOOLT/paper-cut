@@ -1,0 +1,16 @@
+{
+ "desc": "The start after first_start_art: every picture read back from the art cache, none made again",
+ "groups": ["platform"],
+ "versions": ["us"],
+ "user_from": "first_start_art",
+ "env": {
+  "TTYD_WAIT_LOG": 1,
+  "TTYD_EXIT_FRAMES": 120
+ },
+ "log_must": [
+  "art: \\d+ images from the disc's \\(0 made, 1\\d\\d kept from before",
+  "(?m)^\\[start\\] the game starts: its first frame next$"
+ ],
+ "timeout": 240,
+ "new": true
+}

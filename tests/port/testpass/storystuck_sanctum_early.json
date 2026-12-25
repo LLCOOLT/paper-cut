@@ -1,0 +1,39 @@
+{
+ "desc": "Poshley Heights before the train gets there (story 312, a file that went by the morning car's south door): Mario is taken back to Riverside Station before he can read the Sanctum's notice, the story as it was",
+ "groups": [
+  "rows071",
+  "storystuck"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_MAP": "pik_01",
+  "TTYD_STORY": "312"
+ },
+ "settings": {
+  "background_input": 1
+ },
+ "input": [
+  "until map=hom_00 3000",
+  "until still 1800",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "^\\[storyline\\] back from pik_01 to hom_00 n_bero_1 \\(story 312\\)$",
+  "^\\[input\\] where: map 'hom_00'.*story 312\\b",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "Assertion",
+  "\\[flows\\] FAIL",
+  "\\[input\\] FAIL",
+  "\\[mapchange\\] no map"
+ ],
+ "timeout": 600
+}

@@ -1,0 +1,48 @@
+{
+ "desc": "Who's speaking, a named person heard: the same Goomther on a file that has heard his name (his flag set, PORT_GSWF_WHO_NAMES + 30): his tag is Goomther, the plaza's クリボー１ told from the west side's Goomez by the map. Still: balloon",
+ "groups": [
+  "aid_who_speaks",
+  "who_speaks_names",
+  "who_speaks_people"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 6000,
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_GSWF": "8046",
+  "TTYD_SPEAKER_SHOT": "1"
+ },
+ "settings": {
+  "who_speaks": 1,
+  "background_input": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "wait 60",
+  "walk_to npc クリボー１ 900",
+  "talk クリボー１ 1500",
+  "wait 60",
+  "end"
+ ],
+ "log_must": [
+  "^\\[speaker\\] Goomther \\(person Goomther\\)$",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "STUCK",
+  "\\*\\*\\* crash",
+  "person Goomez"
+ ],
+ "timeout": 420,
+ "expect_shots": [
+  "balloon"
+ ]
+}

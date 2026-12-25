@@ -1,0 +1,40 @@
+{
+ "desc": "Chapter 7's end (GitHub #149): back in the sewers' teleporter house after the hideout explodes (story 377, tik_00): no trip can leave (refused: Not yet: walk out through the door first.), the story unchanged",
+ "groups": [
+  "travel",
+  "travel_story",
+  "gh149"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "settings": {
+  "fast_travel": 1
+ },
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 12000,
+  "TTYD_MAP": "tik_00",
+  "TTYD_STORY": "377",
+  "TTYD_AREA_RECORD": "{repo}/tests/port/testpass/travel/record_ch7.txt",
+  "TTYD_TRAVEL_TO": "gor_01",
+  "TTYD_TRAVEL_TO_AFTER": "400"
+ },
+ "input": [
+  "wait 1200",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "^\\[travel\\] test: a trip to gor_01",
+  "^\\[travel\\] refused: Not yet: walk out through the door first\\.",
+  "^\\[input\\] where: map 'tik_00'.*story 377\\b"
+ ],
+ "log_must_not": [
+  "^\\[travel\\] trip: ",
+  "OSPanic",
+  "Assertion"
+ ],
+ "timeout": 600
+}

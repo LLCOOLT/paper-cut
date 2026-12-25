@@ -1,0 +1,31 @@
+{
+ "desc": "upgrade_presets_replay with Paper Mario 64, Super Paper Mario and Sticker Star linked: the setups with their packs",
+ "groups": [
+  "upgrade",
+  "presets",
+  "setups"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_LABS": null,
+  "TTYD_PRESETS_TEST": "replay",
+  "TTYD_UPGRADE_FILES": "{repo}/tests/port/upgrade/presets_replay.txt",
+  "TTYD_UPGRADE_DEFAULTS": "{repo}/tests/port/upgrade/0.7.0/defaults.txt",
+  "TTYD_PM64_ROM": "{pm64rom}",
+  "TTYD_SPM_SOURCE": "{spmdisc}",
+  "TTYD_EXIT_FRAMES": 400,
+  "TTYD_SS_SOURCE": "{ssdisc}"
+ },
+ "log_must": [
+  "^\\[replay\\] done: \\d{2,} files, \\d{3,} with one changed, 1\\d{3} defaults, 0 problems$"
+ ],
+ "timeout": 600,
+ "repeat_ok": [
+  "^\\[\\w[\\w ]*\\]"
+ ]
+}

@@ -1,0 +1,81 @@
+{
+ "desc": "Detector: smooth_menu_144 with the real clock's smoothness fixes off ($TTYD_INTERP_SMOOTH_FIX=0, 0.7.0): the pause menu's windows step on the game's frames, and smooth_check fails",
+ "groups": [
+  "interp",
+  "hz144",
+  "smooth_detects"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_FRAMERATE": 144,
+  "TTYD_WINDOW_SIZE": "640x480",
+  "TTYD_SMOOTH_LOG": 900,
+  "TTYD_SMOOTH_FROM": 640,
+  "TTYD_SMOOTH_MENU": 1,
+  "TTYD_TEST_GRID_UNDRAWN": 1,
+  "TTYD_INTERP_SMOOTH_FIX": 0
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_scenes": 1,
+  "skip_any_scene": 1
+ },
+ "input": [
+  "press_until_control b 3000",
+  "wait 30",
+  "press_until_menu start 600",
+  "wait 40",
+  "press r",
+  "wait 40",
+  "press down",
+  "wait 30",
+  "press up",
+  "wait 30",
+  "press r",
+  "wait 40",
+  "press r",
+  "wait 40",
+  "press r",
+  "wait 40",
+  "press r",
+  "wait 40",
+  "press start",
+  "wait 40",
+  "end"
+ ],
+ "log_must": [
+  "^\\[interp\\] 2\\.40 frames per game frame \\(144 Hz\\)$",
+  "^\\[smooth\\] obj ",
+  "^\\[input\\] end$",
+  "^\\[interp\\] the real clock's smoothness fixes off \\(\\$TTYD_INTERP_SMOOTH_FIX=0\\)$"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "OSPanic",
+  "\\[input\\] FAIL"
+ ],
+ "smooth_check": {
+  "rate": 144,
+  "max_off_grid": 0.0,
+  "min_part_moving": 100,
+  "max_part_still": 0
+ },
+ "timeout": 300,
+ "repeat_ok": [
+  "^\\[smooth\\] obj "
+ ],
+ "expected_fail": {
+  "by": "the bug on purpose ($TTYD_INTERP_SMOOTH_FIX=0)",
+  "why": "0.7.0's 144 Hz: the menus' eased places stepped on the game's frames",
+  "match": [
+   "^smooth_check: map_(part|uv): \\d+ frames repeat the one before",
+   "^smooth_check: the map part / menu moves in only",
+   "^smooth_check: .*off the display's grid"
+  ]
+ }
+}

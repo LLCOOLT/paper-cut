@@ -18,7 +18,7 @@
   "TTYD_MAP": "gor_01",
   "TTYD_STORY": "405",
   "TTYD_EXIT_FRAMES": 4000,
-  "TTYD_PAUSE_ROW": "Display/Screen/Handheld setup",
+  "TTYD_PAUSE_ROW": "Display/Handheld/Handheld setup",
   "TTYD_HANDHELD_PC": "Legion Go"
  },
  "input": [

@@ -1,0 +1,135 @@
+{
+ "desc": "A player's page (onl-friend): Players..., the guest, Add as friend (Asked, then Friends once the guest's A says yes), Mute, New players: Kept out, and the invite's QR code. An upright phone, by fingers alone",
+ "groups": [
+  "online",
+  "online_aurora",
+  "review"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "gor_01,s_bero",
+  "TTYD_STORY": "21",
+  "TTYD_PARTY": "1",
+  "TTYD_EXIT_FRAMES": 7000,
+  "TTYD_SYNC_STUN": "none"
+ },
+ "online": {
+  "link": "local",
+  "check": {
+   "progress": false
+  },
+  "players": [
+   {
+    "role": "host",
+    "backend": "offscreen",
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_UI_OVERLAP": 1,
+     "TTYD_TOUCH_DEVICE": "1170x2532@460,0,141,0,102"
+    },
+    "input": [
+     "wait_peer here 6000",
+     "wait 400",
+     "dev touch start 4",
+     "dev until menu 120",
+     "wait 40",
+     "dev finger tab:online 4",
+     "wait 50",
+     "dev finger tab:online 4",
+     "wait 40",
+     "shot front",
+     "dev finger orow:Players...",
+     "wait 14",
+     "dev finger orow:Players...",
+     "wait 40",
+     "shot players",
+     "dev finger orow:Test_Guest",
+     "wait 14",
+     "dev finger orow:Test_Guest",
+     "wait 40",
+     "shot player",
+     "dev finger orow:Add_as_friend",
+     "wait 14",
+     "dev finger orow:Add_as_friend",
+     "wait 40",
+     "shot asked",
+     "dev finger orow:Mute",
+     "wait 14",
+     "dev finger orow:Mute",
+     "wait 40",
+     "shot muted",
+     "dev finger orow:Back 4",
+     "wait 40",
+     "shot players2",
+     "dev finger orow:New_players",
+     "wait 14",
+     "dev finger orow:New_players",
+     "wait 40",
+     "shot door",
+     "dev finger orow:Back 4",
+     "wait 40",
+     "dev finger orow:Online...",
+     "wait 14",
+     "dev finger orow:Online...",
+     "wait 40",
+     "shot online",
+     "dev finger orow:Show_QR_code",
+     "wait 14",
+     "dev finger orow:Show_QR_code",
+     "wait 40",
+     "shot qr",
+     "dev finger orow:Back 4",
+     "wait 40",
+     "dev finger orow:Back 4",
+     "wait 40",
+     "shot end",
+     "wait 300"
+    ],
+    "expect_shots": [
+     "front",
+     "players",
+     "player",
+     "asked",
+     "muted",
+     "players2",
+     "door",
+     "online",
+     "qr",
+     "end"
+    ],
+    "log_must": [
+     "\\[online\\] page: player",
+     "\\[friends\\] player 2 muted",
+     "the room is closed to new players",
+     "\\[online\\] page: qr code"
+    ],
+    "log_must_not": [
+     "\\[flows\\] FAIL",
+     "^\\[ui-overlap\\] .* over "
+    ],
+    "settings": {
+     "widescreen": 1,
+     "window_w": 1170,
+     "window_h": 2532
+    },
+    "build": "touch"
+   },
+   {
+    "role": "guest",
+    "backend": "offscreen",
+    "env": {},
+    "input": [
+     "dev until fieldask 6000",
+     "wait 50",
+     "press a",
+     "wait 5000"
+    ]
+   }
+  ]
+ },
+ "timeout": 700,
+ "ui_shots": true
+}

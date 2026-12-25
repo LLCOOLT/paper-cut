@@ -1,0 +1,57 @@
+{
+ "desc": "Continue on a 144 Hz display: File 1's Difficulty is changed after it, and the change is File 1's. Before 0.7.1 a picture drawn between the load and the first game frame counted as the title, and the change was kept for the next file loaded, whichever it was",
+ "groups": [
+  "saves",
+  "save_safety"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "settings": {
+  "background_input": 1,
+  "autosave": 0,
+  "settings_per_file": 1,
+  "save_library": 1
+ },
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_FRAMERATE": "144",
+  "TTYD_LOAD_SAVE": "{out}/user/start.gci",
+  "TTYD_LOAD_SAVE_SLOT": "0"
+ },
+ "user_gen": [
+  {
+   "script": "tools/port/save_card.py",
+   "args": [
+    "02_frankly,id=aa01,char=mario,s.difficulty=2",
+    "02_frankly,id=bb02,char=mario,s.difficulty=0"
+   ],
+   "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+  },
+  {
+   "script": "tools/port/save_card.py",
+   "args": [
+    "02_frankly,id=aa01,char=mario,s.difficulty=2"
+   ],
+   "dest": "start.gci"
+  }
+ ],
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control a 3000",
+  "wait 60",
+  "setting difficulty 1",
+  "wait 240",
+  "end"
+ ],
+ "log_must": [
+  "\\[input\\] setting difficulty = 1",
+  "\\[settings\\] changed since the last write"
+ ],
+ "log_must_not": [
+  "no file played: difficulty="
+ ],
+ "timeout": 400
+}

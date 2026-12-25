@@ -1,0 +1,58 @@
+{
+ "desc": "The host's game holds a new session until the friends' proof is there: 1,600 numbered messages (1.6 MB, more than it keeps) that the guest sends meanwhile all come, in order, on the same link, and both play on together",
+ "groups": [
+  "online"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_EXIT_FRAMES": 60000,
+  "TTYD_ONL_ALL": "1",
+  "TTYD_ONL_HELD_TEST": 1600
+ },
+ "online": {
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait_peer here 60000",
+     "wait 1500"
+    ],
+    "env": {
+     "TTYD_SYNC_PROVE_TEST": "6000"
+    },
+    "log_must": [
+     "player 2's session waits for the friends' proof",
+     "player 2's session waits with [0-9]{3,4} messages kept: the rest later",
+     "player 2's session begins \\(the friends' proof is there\\), [0-9]{3,4} messages kept",
+     "player 2's 1600 numbered messages came, every one in order"
+    ],
+    "log_must_not": [
+     "numbered messages have a hole",
+     "write failed"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait_peer here 60000",
+     "wait 1500"
+    ],
+    "env": {},
+    "log_must": [
+     "net: session with player 1",
+     "player 1's 1600 numbered messages came, every one in order"
+    ],
+    "log_must_not": [
+     "numbered messages have a hole",
+     "write failed"
+    ]
+   }
+  ],
+  "link": "relay"
+ },
+ "timeout": 600
+}

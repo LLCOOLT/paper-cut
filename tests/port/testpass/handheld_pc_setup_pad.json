@@ -1,5 +1,5 @@
 {
- "desc": "Handheld setup on a ROG Ally (TTYD_HANDHELD_PC): Display > Screen has the row, Use its settings by A twice puts its first start's settings back (full screen, 16:9, larger text, Xbox buttons, Battery saver on battery)",
+ "desc": "Handheld setup on a ROG Ally (TTYD_HANDHELD_PC): Display > Handheld has the row, Use its settings by A twice puts its first start's settings back (full screen, 16:9, larger text, Xbox buttons, Battery saver on battery)",
  "groups": [
   "handheld_pc"
  ],
@@ -15,7 +15,7 @@
   "TTYD_MAP": "gor_01",
   "TTYD_STORY": "405",
   "TTYD_EXIT_FRAMES": 4000,
-  "TTYD_PAUSE_ROW": "Display/Screen/Handheld setup",
+  "TTYD_PAUSE_ROW": "Display/Handheld/Handheld setup",
   "TTYD_HANDHELD_PC": "ROG Ally"
  },
  "input": [

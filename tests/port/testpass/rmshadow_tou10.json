@@ -1,0 +1,49 @@
+{
+ "desc": "Paper-shaped shadows in tou_10: the room gives no fades: one strength. Never a sliver",
+ "groups": [
+  "rmshadow"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_MAP": "tou_10",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 6000,
+  "TTYD_SHOT_FINAL": "1",
+  "TTYD_WINDOW_SIZE": "1920x1080",
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_MODELS": "1",
+  "TTYD_REMAKE_MAPS": "1"
+ },
+ "settings": {
+  "skip_any_scene": 1,
+  "background_input": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1
+ },
+ "input": [
+  "press_until_control b 1500",
+  "wait 240",
+  "shot settled",
+  "wait 60",
+  "shot later",
+  "end"
+ ],
+ "expect_shots": [
+  "settled",
+  "later"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[remake3d\\] pera tou_10: [1-9]\\d* of \\d+ casters, light "
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\[rmdeferred\\] texcheck"
+ ],
+ "timeout": 600,
+ "new": true
+}

@@ -1,0 +1,25 @@
+# from the story chain's 54_upstairs (tools/port/rando_legs.py)
+#at 125 0 190
+walk_to 80 145 600
+walk_to 70 145 60
+stick -127 0 4 a
+stick -127 0 18
+stick -127 0 4 a
+stick -127 0 18
+stick -127 0 4 a
+stick -127 0 18
+stick -127 0 4 a
+stick -127 0 18
+stick -127 0 4 a
+stick -127 0 18
+stick -127 0 4 a
+stick -127 0 18
+stick -127 0 4 a
+stick -127 0 18
+stick -127 0 4 a
+stick -127 0 18
+walk_to -170 145 120
+stick -127 0 10
+wait 10
+press a
+press_until_map a jin_00 1200

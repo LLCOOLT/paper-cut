@@ -1,5 +1,5 @@
 {
- "desc": "Remake characters swaps characters only (not projectiles): Remake characters On with the tester's remake, a Hammer Bro fight (tik's setup 13, from tik_01). The Hammer Bro takes the remake row (its model BRSH, named by key: the characters ask for the remake's names themselves), but the hammers it throws (its parts 2-6: no main part, untargetable, placed in the world, on its own file c_burosu_h) stay the GameCube's hammers, never the remake's whole Hammer Bro at the hammer's place: logged once per animation as not a character",
+ "desc": "Remake characters swaps characters only (not projectiles): Remake characters On with the tester's remake, a Hammer Bro fight (tik's setup 13, from tik_01). The Hammer Bro takes the remake row (its model #h510304a76914a4ce, named by key: the characters ask for the remake's names themselves), but the hammers it throws (its parts 2-6: no main part, untargetable, placed in the world, on its own file c_burosu_h) stay the GameCube's hammers, never the remake's whole Hammer Bro at the hammer's place: logged once per animation as not a character",
  "groups": [
   "rmcharsonly"
  ],
@@ -48,7 +48,7 @@
  "log_must": [
   "^\\[input\\] battle with ",
   "^\\[remake3d\\] MAR\\.bfres\\.zst: \\d+ bones, \\d+ shapes",
-  "^\\[remake3d\\] c_burosu_h BRO_\\w+ -> BRSH\\.bfres\\.zst ",
+  "^\\[remake3d\\] c_burosu_h BRO_\\w+ -> #h510304a76914a4ce\\.bfres\\.zst ",
   "^\\[remake3d\\] not a character: c_burosu_h BRO_\\w+ \\(a part thrown apart from its unit\\): the GameCube's$"
  ],
  "log_must_not": [

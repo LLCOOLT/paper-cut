@@ -1,0 +1,80 @@
+{
+ "desc": "Remake look, Play as Bowser: walks away, the back of the remake's own (stills and a clip)",
+ "groups": [
+  "rmturn"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "library": [
+  "us"
+ ],
+ "env": {
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_STORY": "405",
+  "TTYD_WINDOW_SIZE": "1280x720",
+  "TTYD_MAP": "gor_01",
+  "TTYD_REMAKE_TURN_LOG": "1",
+  "TTYD_EXIT_FRAMES": 6000,
+  "TTYD_PARTY": "1"
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "remake_look": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1,
+  "remake_text_lang": 1,
+  "widescreen": 1,
+  "playable_luigi": 3
+ },
+ "timeout": 600,
+ "input": [
+  "press_until_control b 1500",
+  "wait 60 # settle",
+  "stick 90 0 20",
+  "wait 40 # the turn ends",
+  "shot front",
+  "stick 0 90 40",
+  "shot back_walk",
+  "wait 40 # the turn ends",
+  "shot back_stand",
+  "stick -90 0 20",
+  "wait 40 # the turn ends",
+  "stick -10 90 40",
+  "wait 40 # the turn ends",
+  "shot back_left",
+  "stick 0 -90 40",
+  "wait 40 # the turn ends",
+  "shot front_again",
+  "wait 5",
+  "end"
+ ],
+ "clip": {
+  "from": "@front",
+  "to": "@front_again",
+  "step": 2,
+  "feature": "Remake backs",
+  "shows": "front -> walks away, his back -> front"
+ },
+ "expect_shots": [
+  "front",
+  "back_walk",
+  "back_stand",
+  "back_left",
+  "front_again"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[remake3d\\] back c_koopa\\S*: its own clip of the action"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "^\\[remake3d\\] back c_luigi"
+ ]
+}

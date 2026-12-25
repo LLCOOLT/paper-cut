@@ -15,7 +15,8 @@
   "TTYD_AUTO_TEXT": "1",
   "TTYD_EXIT_FRAMES": 4000,
   "TTYD_TRAVEL_AREA": "gor,tik",
-  "TTYD_LABS": "place_names"
+  "TTYD_LABS": "place_names",
+  "TTYD_REMAKE_ROOT": "{remakedir}"
  },
  "settings": {
   "window_w": 1280,
@@ -82,5 +83,6 @@
   "width": 480,
   "feature": "Remake place names: the maps",
   "shows": "fast travel's map naming the sewers Rogueport Underground"
- }
+ },
+ "user_from": "remake2d_prepare"
 }

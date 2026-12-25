@@ -19,6 +19,7 @@
   "TTYD_SS_SOURCE": "{ssdisc}",
   "TTYD_SSB_TEST": "4",
   "TTYD_SSB_SWEEP": "1",
+  "TTYD_BOSS_CONTACT": "1",
   "TTYD_BOSSFX_CHECK": "1",
   "TTYD_BOSSFX_EXPECT": "{repo}/tests/port/bossfx_expect.txt"
  },
@@ -28,7 +29,7 @@
   "window_w": 1280,
   "window_h": 720,
   "widescreen": 1,
-  "ss_link": 1,
+  "lab_ss_link": 1,
   "ss_bosses": 1
  },
  "input": [
@@ -47,6 +48,7 @@
   "^\\[ssb\\] Mizzter Blizzard: the fight is set",
   "^\\[ssb\\] sweep: Mizzter Blizzard plays move",
   "^\\[ssb\\] sheet: Mizzter Blizzard move 1 c_hit",
+  "^\\[contact\\] .*: its shadow .*: OK$",
   "^\\[bossfx\\] expected table: [1-9]",
   "^\\[bossfx\\] Mizzter\\ Blizzard move 1: anim ok / fx .* ok / visible ok",
   "^\\[bossfx\\] Mizzter\\ Blizzard move 2: anim ok / fx .* ok / visible ok",
@@ -59,6 +61,7 @@
   "OSPanic",
   "STUCK",
   "\\*\\*\\* crash",
+  "^\\[contact\\] .*: (THROUGH|SHORT|OVERSIZED|SMALL)$",
   "^\\[bossfx\\] .*FAIL"
  ],
  "timeout": 2700,

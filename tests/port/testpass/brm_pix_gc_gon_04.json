@@ -1,0 +1,46 @@
+{
+ "desc": "Bundle check: gon_04 stands still, then steps right, to compare pixel for pixel with an older build (the GameCube's look)",
+ "groups": [
+  "brm_pix"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": false,
+ "env": {
+  "TTYD_MAP": "gon_04",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_WINDOW_SIZE": "1280x720",
+  "TTYD_EXIT_FRAMES": 4000
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "widescreen": 1
+ },
+ "input": [
+  "press_until_control b 1500",
+  "until still 600",
+  "wait 60",
+  "shot a",
+  "stick 90 0 30",
+  "wait 60",
+  "shot b",
+  "end"
+ ],
+ "expect_shots": [
+  "a",
+  "b"
+ ],
+ "log_must": [
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 600
+}

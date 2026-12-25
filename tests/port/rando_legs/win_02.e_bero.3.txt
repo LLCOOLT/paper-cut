@@ -1,0 +1,72 @@
+# from the story chain's 27_flurrie_joins (tools/port/rando_legs.py)
+#at -470 0 0
+walk_to -200 -36 1500
+stick -127 0 90
+press_until_control a 3000
+walk_to -295 20 200
+hold right 4
+wait 20
+press y
+wait 55
+stick -127 0 5
+wait 8
+stick -127 0 5
+wait 8
+stick -127 0 5
+wait 8
+stick -127 0 5
+wait 8
+stick -127 0 5
+wait 8
+stick -127 0 5
+wait 8
+stick -127 0 5
+wait 8
+stick -127 0 5
+wait 8
+stick -127 0 5
+wait 8
+stick -127 0 5
+wait 8
+stick -127 0 5
+wait 8
+stick -127 0 5
+wait 8
+stick -127 0 5
+wait 8
+stick -127 0 5
+wait 8
+stick -127 0 5
+wait 8
+stick -127 0 5
+wait 8
+stick -127 0 5
+wait 8
+stick -127 0 5
+wait 8
+stick -127 0 5
+wait 8
+stick -127 0 5
+wait 8
+stick -127 0 5
+wait 8
+stick -127 0 5
+wait 8
+stick -127 0 5
+wait 8
+stick -127 0 5
+wait 8
+stick -127 0 5
+wait 8
+stick -127 0 5
+wait 8
+stick -127 0 5
+wait 8
+stick -127 0 5
+wait 8
+stick -127 0 5
+wait 8
+stick -127 0 5
+wait 8
+wait 60
+walk_to e_bero 1200

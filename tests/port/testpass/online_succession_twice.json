@@ -1,0 +1,82 @@
+{
+ "desc": "The room goes on twice: the host's game ends without a word and player 2 hosts on, then player 2's game ends the same way and player 3 hosts on with the same world. Before, a player who had taken a room named no one after it, so its crash or Leave ended the room for everyone",
+ "groups": [
+  "online"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "gor_01"
+ },
+ "online": {
+  "link": "relay",
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 60",
+     "coins 150",
+     "wait 9000"
+    ],
+    "env": {
+     "TTYD_SET_lab_succession": "1",
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_EXIT_FRAMES": 60000,
+     "TTYD_SYNC_BACKGROUND_AT": "4000:0:crash"
+    },
+    "checked": false,
+    "exit": "any"
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait_peer here2 60000",
+     "wait 40000"
+    ],
+    "env": {
+     "TTYD_SET_lab_succession": "1",
+     "TTYD_EXIT_FRAMES": 60000,
+     "TTYD_SYNC_SUCCESSION_WAIT": 3,
+     "TTYD_SYNC_BACKGROUND_AT": "12000:0:crash"
+    },
+    "log_must": [
+     "this game takes the room",
+     "succession: player 3 told who comes after this host"
+    ],
+    "checked": false,
+    "exit": "any"
+   },
+   {
+    "role": "guest2",
+    "input": [
+     "wait_peer here2 60000",
+     "wait_peer !here 60000",
+     "wait_peer here 60000",
+     "wait_peer !here 60000",
+     "wait 6000"
+    ],
+    "env": {
+     "TTYD_SET_lab_succession": "1",
+     "TTYD_EXIT_FRAMES": 60000,
+     "TTYD_SYNC_SUCCESSION_WAIT": 3
+    },
+    "log_must": [
+     "this game takes the room",
+     "at the end, map \\S+ story -?\\d+ coins 150"
+    ],
+    "log_must_not": [
+     "\\] f[0-9]+ end: "
+    ]
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false,
+   "linked": false,
+   "names": false
+  }
+ },
+ "timeout": 480
+}

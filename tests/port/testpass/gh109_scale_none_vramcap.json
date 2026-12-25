@@ -1,5 +1,5 @@
 {
- "desc": "GitHub #109 at a real pack's scale (the reporter's: 6,307 PNGs): a pack of 6,300 PNGs, this run's own dumped pictures x4 (gh109_texdump_walk) and filler under made-up hashes, Uncompressed at Maximum's budget on a card made to hold 1 GiB (AURORA_VRAM_CAP_MB: video memory runs out, the pack's pictures let go and loaded again); win_03, Boggly Woods' other rooms and Rogueport by warp, and win_03 again (its arrival scene, shot unchecked). AURORA_REPLACEMENT_VERIFY checks every texture each draw binds against the file its memory asks for: no MISMATCH (a replacement drawn for another texture: a cache, slot or handle given to the wrong one), and the hedges solid on the first visit",
+ "desc": "GitHub #109 at a real pack's scale (the reporter's: 6,307 PNGs): a pack of 6,300 PNGs, this run's own dumped pictures x4 (gh109_texdump_walk) and filler under made-up hashes, Uncompressed at Maximum's budget on a card made to hold 1 GiB (AURORA_VRAM_CAP_MB: video memory runs out, the pack's pictures let go and loaded again); win_03, Boggly Woods' other rooms and Rogueport by warp, and win_03 again (its arrival scene, shot unchecked). AURORA_REPLACEMENT_VERIFY checks every texture each draw binds against the file its memory asks for: no MISMATCH (a replacement drawn for another texture: a cache, slot or handle given to the wrong one), and the hedges solid on the first visit. Memory runs out once (log_must) and the walk goes on: before Aurora 0133 win_06's copy, a new texture every frame, held ~50 of them alive (200 MiB) and ran the memory out every frame from there (the caches let go 30+ times, the repeat check's failure)",
  "groups": [
   "gh_issues",
   "platform-tex",
@@ -16,6 +16,7 @@
   "TTYD_PARTY": "1",
   "TTYD_EXIT_FRAMES": 12000,
   "AURORA_REPLACEMENT_VERIFY": "1",
+  "TTYD_SHOT_LIVE": "1",
   "AURORA_VRAM_CAP_MB": "1024"
  },
  "settings": {
@@ -85,7 +86,8 @@
  ],
  "log_must": [
   "^\\[input\\] end$",
-  "^\\[texverify\\] frame \\d+: [1-9]\\d* binds checked, [1-9]\\d* from replacements"
+  "^\\[texverify\\] frame \\d+: [1-9]\\d* binds checked, [1-9]\\d* from replacements",
+  "Out of video memory: texture caches let go"
  ],
  "log_must_not": [
   "OSPanic",

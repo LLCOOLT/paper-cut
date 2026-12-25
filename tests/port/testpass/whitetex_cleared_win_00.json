@@ -1,5 +1,5 @@
 {
- "desc": "The white/see-through checks' own test: every pack picture fully transparent (gen_texpack_real.py clear), what dropped draws of broken pack pictures look like; the hue_check rows whitetex_oom_pack_win_00 passes on must see it (its rows here inverted: those surfaces gone)",
+ "desc": "The white/see-through checks' own test: every pack picture fully transparent (gen_texpack_real.py clear), what dropped draws of broken pack pictures look like; the hue_check rows whitetex_oom_pack_win_00 passes on must see it (its rows here inverted: those surfaces gone). Every picture see-through leaves the frame black (nothing drawn): black_ok, as it was from the row's first run (0.6.0)",
  "groups": [
   "whitetex",
   "platform-tex"
@@ -37,16 +37,22 @@
   "arrive",
   "later"
  ],
+ "black_ok": [
+  "arrive",
+  "later"
+ ],
  "timeout": 200,
  "new": true,
  "hue_check": {
   "arrive": [
    {"what": "grass tufts gone (middle)", "box": [0.34, 0.58, 0.54, 0.67], "hue": [0, 360], "sat": 0, "light": [0.85, 1.0], "max": 0.05},
-   {"what": "the canopy gone", "box": [0.05, 0.0, 0.85, 0.4], "hue": [0, 360], "sat": 0, "light": [0.85, 1.0], "max": 0.05}
+   {"what": "the canopy gone", "box": [0.05, 0.0, 0.85, 0.4], "hue": [0, 360], "sat": 0, "light": [0.85, 1.0], "max": 0.05},
+   {"what": "the hedge spikes behind the grass gone", "box": [0.2, 0.475, 0.44, 0.52], "hue": [0, 360], "sat": 0, "light": [0.5, 1.0], "max": 0.02}
   ],
   "later": [
    {"what": "grass tufts gone (middle)", "box": [0.34, 0.58, 0.54, 0.67], "hue": [0, 360], "sat": 0, "light": [0.85, 1.0], "max": 0.05},
-   {"what": "the canopy gone", "box": [0.05, 0.0, 0.85, 0.4], "hue": [0, 360], "sat": 0, "light": [0.85, 1.0], "max": 0.05}
+   {"what": "the canopy gone", "box": [0.05, 0.0, 0.85, 0.4], "hue": [0, 360], "sat": 0, "light": [0.85, 1.0], "max": 0.05},
+   {"what": "the hedge spikes behind the grass gone", "box": [0.2, 0.475, 0.44, 0.52], "hue": [0, 360], "sat": 0, "light": [0.5, 1.0], "max": 0.02}
   ]
  }
 }

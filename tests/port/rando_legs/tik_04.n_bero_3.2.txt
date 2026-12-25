@@ -1,0 +1,7 @@
+# from the story chain's 22_punio (tools/port/rando_legs.py)
+#at -276 25 -69
+walk_to -40 -130 600
+walk_to -79 -130 120
+hold r 40
+stick 0 127 60 r
+walk_to n_bero_1 600

@@ -1,0 +1,71 @@
+{
+ "desc": "Update from 0.7.0 with the remake's 2D sets made (remakeset_old070): the older sets are drawn from the first room on while this version's are made (\"I lost the entire remake interface\": the GameCube's menus until then, for good on a phone closed meanwhile); once whole the new ones take their place at a room change, never in the room, and the older ones are deleted. Stills: the bar with the older set, with the new one ready but not taken, after the room change",
+ "groups": [
+  "remake_set",
+  "rmauto"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "user_from": "remakeset_old070",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "24",
+  "TTYD_PARTY": "1",
+  "TTYD_REMAKE_MUSIC_DIR": "{remakedir}",
+  "TTYD_EXIT_FRAMES": 60000
+ },
+ "settings": {
+  "background_input": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1,
+  "remake_look": 1,
+  "remake_menus": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "wait 60",
+  "coins 1",
+  "wait 40",
+  "shot older",
+  "until remake art 40000",
+  "wait 120",
+  "coins 1",
+  "wait 40",
+  "shot before_change",
+  "practice warp gor_00",
+  "wait_map gor_00 1500",
+  "press_until_control b 1500",
+  "wait 120",
+  "coins 1",
+  "wait 40",
+  "shot newer",
+  "end"
+ ],
+ "expect_shots": [
+  "older",
+  "before_change",
+  "newer"
+ ],
+ "log_must": [
+  "^\\[remake ui\\] set registered: .*ui-t61$",
+  "^\\[remake ui\\] the set from before the update \\(61\\) is drawn until this version's \\(\\d+\\) is made$",
+  "^\\[remake ui\\] [1-9]\\d* pieces made, 0 rows not in the remake, \\d+ not on this disc, 0 failed$",
+  "^\\[remake art\\] registered at a room change, in the place of the set from before the update: icons on, windows on$",
+  "^\\[remake ui\\] an older version's set removed: ui-t61$",
+  "^\\[remake icons\\] an older version's set removed: icons-t10$"
+ ],
+ "log_must_not": [
+  "texture_replacement: (failed to load|could not|expected \\d+x\\d+|virtual read callback threw)",
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "^\\[remake art\\] registered at .*(icons off|windows off)$",
+  "went on where the last run stopped"
+ ],
+ "timeout": 1500
+}

@@ -1,0 +1,42 @@
+{
+ "desc": "No remake linked: the X-Naut Fortress's Heart Block asks the game's own price",
+ "groups": [
+  "world",
+  "maps_remake",
+  "blocks"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_RULE_TRACE": "1",
+  "TTYD_EXIT_FRAMES": 26000,
+  "TTYD_MAP": "aji_13",
+  "TTYD_STORY": "370"
+ },
+ "settings": {
+  "remake_blocks": 2
+ },
+ "input": [
+  "wait 120",
+  "press_until_control b 1500",
+  "wait 30",
+  "wait 90",
+  "where",
+  "shot blocks",
+  "end"
+ ],
+ "timeout": 400,
+ "log_must": [
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "the Heart Block asks"
+ ]
+}

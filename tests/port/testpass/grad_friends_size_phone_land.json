@@ -48,11 +48,19 @@
      "dev touch a 4",
      "wait 40",
      "shot page_front",
+     "dev finger orow:Online...",
+     "wait 14",
+     "dev finger orow:Online...",
+     "wait 40",
      "dev finger orow:Friends...",
      "wait 14",
      "dev finger orow:Friends...",
      "wait 40",
      "shot friends_page",
+     "dev finger orow:Played_before...",
+     "wait 14",
+     "dev finger orow:Played_before...",
+     "wait 40",
      "dev finger orow:Test_Guest",
      "wait 14",
      "dev finger orow:Test_Guest",
@@ -76,6 +84,10 @@
      "wait 20",
      "dev finger orow:Back",
      "wait 20",
+     "dev finger orow:Back",
+     "wait 20",
+     "dev finger orow:Back",
+     "wait 20",
      "dev until nomenu 120",
      "wait 60",
      "shot clip_end",
@@ -89,7 +101,7 @@
      "letter_sent"
     ],
     "log_must": [
-     "\\[friends\\] remembered player 'Test Guest' of room [0-9A-Z]{4}-\\*\\*\\*\\* \\(hosted\\)",
+     "\\[friends\\] remembered a player of this room \\(hosted\\)",
      "^\\[letters\\] player 2's letters address heard",
      "^\\[online\\] a letter to friend 0: phrase \\d+, word \\d+",
      "^\\[letters\\] send to [0-9A-Z]{2}\\*{6}: 200 ok ",
@@ -125,9 +137,9 @@
      "wait 1500"
     ],
     "log_must": [
-     "\\[friends\\] remembered player 'Test Host' of room [0-9A-Z]{4}-\\*\\*\\*\\*",
+     "\\[friends\\] remembered a player of this room",
      "^\\[letters\\] the box looked at: 1 waiting",
-     "^\\[letters\\] 1 new letter \\(the first from 'Test Host'\\)"
+     "^\\[letters\\] 1 new letter"
     ]
    }
   ]

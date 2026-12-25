@@ -1,5 +1,5 @@
 {
- "desc": "The remake's pipe room: tik_17 after chapter 7 (story 381): the west pipe, down to Fahr Outpost's own sewer pipe (bom_00)",
+ "desc": "The remake's pipe room: tik_17 after chapter 7 (story 381): the west pipe, down to Fahr Outpost (bom_02)",
  "groups": [
   "world",
   "maps_remake",
@@ -40,8 +40,8 @@
  ],
  "timeout": 240,
  "log_must": [
-  "\\[map edits\\] tik_17: pipe to bom_00",
+  "\\[map edits\\] tik_17: pipe to bom_02",
   "\\[input\\] where: map 'tik_17', Mario at -200 30 -30,",
-  "\\[input\\] where: map 'bom_00'"
+  "\\[input\\] where: map 'bom_02'"
  ]
 }

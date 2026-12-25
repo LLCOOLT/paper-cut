@@ -1,0 +1,61 @@
+{
+ "desc": "0.7.1 playtest: the game's status bar with the remake's HUD icons ($TTYD_REMAKE_GC_HUD=1: the bar the remake's layout doesn't draw), eight Crystal Stars and 4.5 of them in Star Power: the three empty slots show (the remake's empty orb made opaque; before it was a 30% shade, invisible on the bar, and the filling slot's middle black). Shot: the gauge, eight slots",
+ "groups": [
+  "rmhud",
+  "remake_2d"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_MAP": "hei_01",
+  "TTYD_STORY": "25",
+  "TTYD_PARTY": "2,1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 6000,
+  "TTYD_REMAKE_GC_HUD": "1"
+ },
+ "settings": {
+  "background_input": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1,
+  "remake_levels_060": 1,
+  "remake_look": 0,
+  "remake_menus": 2,
+  "remake_rooms": 0,
+  "remake_m_windows": 1,
+  "remake_m_icons": 1,
+  "remake_m_hud": 1,
+  "remake_m_battle": 1
+ },
+ "input": [
+  "wait 300",
+  "stars 255",
+  "maxsp 800",
+  "sp 450",
+  "coins 10",
+  "wait 200",
+  "coins 50",
+  "wait 40",
+  "shot gauge",
+  "end"
+ ],
+ "expect_shots": [
+  "gauge"
+ ],
+ "log_must": [
+  "^\\[remake icons\\] set registered: .*icons-t11[/\\\\]hud$",
+  "^\\[remake ui\\] set registered: .*ui-t62$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "OSPanic",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 600
+}

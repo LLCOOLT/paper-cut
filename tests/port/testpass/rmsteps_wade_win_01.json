@@ -1,0 +1,70 @@
+{
+ "desc": "Remake rooms, win_01: Mario goes into a flower ring, stands, moves and comes out: the petals' splash, the ring round him, the splash out (0.7.1, row 25)",
+ "groups": [
+  "remake_ground"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_NO_LAUNCHER": "1",
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_MODELS": "1",
+  "TTYD_REMAKE_MODEL_LOG": "1",
+  "TTYD_REMAKE_FX_LOG": "1",
+  "TTYD_GOD": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_PARTY": "1",
+  "TTYD_MAP": "win_01",
+  "TTYD_STORY": "120",
+  "TTYD_EXIT_FRAMES": 30000,
+  "TTYD_WINDOW_SIZE": "1280x720"
+ },
+ "settings": {
+  "skip_any_scene": 1,
+  "skip_scenes": 1,
+  "background_input": 1,
+  "remake_look": 1,
+  "remake_rooms": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1
+ },
+ "input": [
+  "press_until_control b 1200",
+  "wait 240",
+  "goto -366 0 60",
+  "wait 60",
+  "walk_to -366 20 300",
+  "shot in",
+  "wait 60",
+  "shot standing",
+  "hold right 20",
+  "shot moving",
+  "wait 60",
+  "walk_to -366 130 600",
+  "wait 30",
+  "shot out",
+  "end"
+ ],
+ "expect_shots": [
+  "in",
+  "standing",
+  "moving",
+  "out"
+ ],
+ "log_must": [
+  "^\\[remake3d\\] ground: win_01, [1-9]",
+  "^\\[remakefx\\] ground: action 4 on 3 in form 0 -> #h",
+  "^\\[remakefx\\] ground: action 7 on 3 in form 0 -> #h",
+  "^\\[remakefx\\] ground: action 5 on 3 in form 0 -> #h",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 900
+}

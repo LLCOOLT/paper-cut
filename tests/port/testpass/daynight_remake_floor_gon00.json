@@ -1,0 +1,106 @@
+{
+ "desc": "Day and night in a remake room with windows (gon_00): the pale patches the room's baked light lays on the floor under them are there at noon and gone at night",
+ "groups": [
+  "daynight",
+  "looks"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "env": {
+  "TTYD_MAP": "gon_00",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 3000,
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_LABS": "all",
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_ROOMS_DEV": "1",
+  "TTYD_REMAKE_TEXPACK": "0"
+ },
+ "settings": {
+  "daynight": 1,
+  "widescreen": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1,
+  "remake_look": 1
+ },
+ "input": [
+  "press_until_control b 3000",
+  "wait 60",
+  "setting daynight_test_hour 49",
+  "wait 150",
+  "shot noon",
+  "wait 2",
+  "setting daynight_test_hour 93",
+  "wait 150",
+  "shot night",
+  "wait 2",
+  "end"
+ ],
+ "expect_shots": [
+  "noon",
+  "night"
+ ],
+ "log_must": [
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "(?i)validation error",
+  "(?i)device lost",
+  "(?i)WGSL",
+  "(?i)shader.*(error|failed)",
+  "daynight: day and night isn't supported",
+  "\\*\\*\\* crash"
+ ],
+ "timeout": 420,
+ "new": true,
+ "hue_check": {
+  "noon": [
+   {
+    "what": "the floor patch by day",
+    "box": [
+     0.71,
+     0.815,
+     0.79,
+     0.845
+    ],
+    "hue": [
+     0,
+     360
+    ],
+    "sat": 0.0,
+    "light": [
+     0.45,
+     1.0
+    ],
+    "min": 0.6
+   }
+  ],
+  "night": [
+   {
+    "what": "the floor patch at night",
+    "box": [
+     0.71,
+     0.815,
+     0.79,
+     0.845
+    ],
+    "hue": [
+     0,
+     360
+    ],
+    "sat": 0.0,
+    "light": [
+     0.45,
+     1.0
+    ],
+    "max": 0.05
+   }
+  ]
+ }
+}

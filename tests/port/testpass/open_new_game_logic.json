@@ -1,0 +1,45 @@
+{
+ "desc": "Open world: a new game from settings a test build left with \"logic\": 0 (its new seeds' oldest logic): the file is stamped with the newest. And the Great Tree's red cell (mri_03): a file whose Red Key went into the blue cell's lock holds the Red Key again in place of the Blue one, once",
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "timeout": 600,
+ "groups": [
+  "rando",
+  "bugs"
+ ],
+ "user_files": [
+  "tests/port/testpass/modes/rando_open_logic0/randomizer.json"
+ ],
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_EXIT_FRAMES": 30000,
+  "TTYD_MAP": "mri_03,w_bero",
+  "TTYD_STORY": "21",
+  "TTYD_ITEMS": "17",
+  "TTYD_GSWF": "2834",
+  "TTYD_PARTY": "1"
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control a 3000",
+  "wait 200",
+  "press_until_control a 3000",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "file stamped: seed 'LOGICZERO1'",
+  "\\[open\\] the seed's logic: 3",
+  "a key spent in the wrong lock given back: the Red Key",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "walk_to \\S+: not reached"
+ ]
+}

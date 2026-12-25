@@ -1,0 +1,97 @@
+{
+ "desc": "Remake rules > Ledge drops, two games online in the Creepy Steeple's tower (jin_04), co-op: the guest walks its own character up the first steps and jumps the railing down, then the host's Mario drops from the middle and the top; everyone on the tower's floor with their controls",
+ "groups": [
+  "remake_ledge_drops",
+  "online"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "headless",
+ "env": {
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_MAP": "jin_04",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_EXIT_FRAMES": 6000
+ },
+ "settings": {
+  "remake_ledge_drops": 1
+ },
+ "online": {
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait_peer coop1 4000",
+     "wait_peer room1 4000",
+     "wait 1100",
+     "goto -110 126 10",
+     "until still 300",
+     "wait 60",
+     "where",
+     "jump_to -50 10",
+     "until still 600",
+     "expect control 300",
+     "wait 120",
+     "where",
+     "goto -70 436 20",
+     "until still 300",
+     "wait 60",
+     "where",
+     "jump_to 0 30",
+     "until still 600",
+     "expect control 300",
+     "wait 120",
+     "where",
+     "wait 200"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 1
+    },
+    "log_must": [
+     "co-op: the partner at \\(1[34]\\d\\.\\d, 35\\.\\d, -?\\d+\\.\\d\\), moved by player 2",
+     "co-op: the partner at \\([2-6]\\d\\.\\d, 0\\.0, -1\\d\\.\\d\\), moved by player 2",
+     "^\\[input\\] frame \\d+: jump_to -50 10: at -?\\d+ -?0 -?\\d+, .*\\(down\\)$",
+     "^\\[input\\] frame \\d+: jump_to 0 30: at -?\\d+ -?0 -?\\d+, .*\\(down\\)$"
+    ],
+    "log_must_not": [
+     "\\[input\\] FAIL"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait_peer here 4000",
+     "wait_peer room1 4000",
+     "wait 150",
+     "stick 0 -127 42",
+     "stick 127 0 56",
+     "stick 0 127 45",
+     "wait 90",
+     "where coop 60",
+     "stick -127 0 20",
+     "stick -127 0 40 a",
+     "wait 120",
+     "where coop 60",
+     "wait 1200"
+    ],
+    "log_must": [
+     "\\[mp\\] where:"
+    ],
+    "log_must_not": [
+     "\\[input\\] FAIL"
+    ]
+   }
+  ],
+  "check": {
+   "progress": false
+  }
+ },
+ "log_must_not": [
+  "OSPanic",
+  "assert"
+ ],
+ "timeout": 600
+}

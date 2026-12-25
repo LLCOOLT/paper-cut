@@ -1,0 +1,55 @@
+{
+ "desc": "Tippi following Mario (Lab spm_pixls, the Pixl beside Mario, not a partner) falls asleep with him once he naps deeply (tik_01, idle 60 s): her own N_1, the game's Z's; Goombella asleep beside",
+ "groups": [
+  "sleepanim",
+  "sleepanim_pixl"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_SPM_SOURCE": "{spmdisc}",
+  "TTYD_LABS": "spm_link,spm_pixls,-spm_pixl_party",
+  "TTYD_PARTY": "1,2,3,4,5,6,7",
+  "TTYD_STORY": 405,
+  "TTYD_MAP": "tik_01",
+  "TTYD_EXIT_FRAMES": 9000
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "ac_attack_assist": 2,
+  "pm64_partners": 0,
+  "spm_pixl": 1
+ },
+ "input": [
+  "wait 160",
+  "until still 600",
+  "hold left 30",
+  "wait 4000",
+  "shot field_asleep_0",
+  "wait 45",
+  "shot field_asleep_45",
+  "wait 45",
+  "shot field_asleep_90",
+  "end"
+ ],
+ "expect_shots": [
+  "field_asleep_0",
+  "field_asleep_90"
+ ],
+ "log_must": [
+  "^\\[sleep\\] Tippi asleep \\(field\\): "
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "OSPanic",
+  "pose name not found"
+ ],
+ "timeout": 900,
+ "repeat_ok": [
+  "^\\[spm\\] Pixl \\w+: (field|battle) \\S+ plays ",
+  "^\\[spm\\] Pixl \\w+: \\S+ in the (field|battle) as "
+ ]
+}

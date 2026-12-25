@@ -8,7 +8,8 @@
  ],
  "backend": "headless",
  "env": {
-  "TTYD_MAP": "gor_01"
+  "TTYD_MAP": "gor_01",
+  "TTYD_SET_lab_handoff": "1"
  },
  "online": {
   "link": "relay",
@@ -19,15 +20,15 @@
      "wait 60",
      "give 148",
      "coins 150",
-     "wait 3000",
+     "wait 5500",
      "give 149",
      "wait 2800"
     ],
     "env": {
      "TTYD_SYNC_PICK": 1,
-     "TTYD_EXIT_FRAMES": 6000,
+     "TTYD_EXIT_FRAMES": 15000,
      "TTYD_SYNC_HANDOFF_AWAY": 1,
-     "TTYD_SYNC_BACKGROUND_AT": "1500:20000"
+     "TTYD_SYNC_BACKGROUND_AT": "4000:20000"
     },
     "log_must": [
      "handoff: the save and the room offered to player 2 \\([0-9]+ bytes\\), the go with it",
@@ -47,7 +48,7 @@
      "wait 14900"
     ],
     "env": {
-     "TTYD_EXIT_FRAMES": 15000
+     "TTYD_EXIT_FRAMES": 24000
     },
     "log_must": [
      "handoff: the host offers this game the room \\(its app going to the background: now\\): yes",

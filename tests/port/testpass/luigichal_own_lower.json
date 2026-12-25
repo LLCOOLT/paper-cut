@@ -1,0 +1,128 @@
+{
+ "desc": "Luigi's challenge and each in their own game, three games: the host's level 10 file (9 BP raised to 16) with a level 1 friend not on the challenge and a level 1 friend on it (3 raised to 16). Both take level 10 with the host's own 9 BP: the first has 9 and no record, the second stays at 16 with 7 recorded as the challenge's, leaves, joins again and leaves; the challenge turned off, it and the host have 9",
+ "groups": [
+  "luigichal",
+  "online"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01,s_bero",
+  "TTYD_STORY": 21,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_GOD": 1,
+  "TTYD_LUIGICHAL_COSTS": "1",
+  "TTYD_LABS": "all",
+  "TTYD_SET_lab_online_own": "1",
+  "TTYD_EXIT_FRAMES": 16000
+ },
+ "online": {
+  "players": [
+   {
+    "role": "host",
+    "env": {
+     "TTYD_SYNC_PICK": -1,
+     "TTYD_BP": 9
+    },
+    "input": [
+     "wait_seq 2 4000",
+     "level 10",
+     "press_until_control b 3000",
+     "wait_peer here 6000",
+     "wait 3600",
+     "wait_peer !here 9000",
+     "wait 200",
+     "setting challenge_luigi 0",
+     "wait 200",
+     "where",
+     "end"
+    ],
+    "log_must": [
+     "(?s)file on: BP 9 -> 16 .*file off: BP 16 -> 9 .*pouch: level 10, BP 9, record 0 0 0.*\\[input\\] end"
+    ],
+    "log_must_not": [
+     "OSPanic",
+     "DRIFT",
+     "pouch: level 10, BP (?!9,|16, record 7 0 1)"
+    ],
+    "settings": {
+     "challenge_luigi": 1
+    }
+   },
+   {
+    "role": "guest",
+    "env": {
+     "TTYD_SYNC_AT": 900
+    },
+    "input": [
+     "wait_seq 2 4000",
+     "press_until_control b 3000",
+     "wait_peer here 9000",
+     "wait 2400",
+     "online leave",
+     "wait 300",
+     "where",
+     "end"
+    ],
+    "log_must": [
+     "(?s)pouch: level 1, BP 3, record 0 0 0.*pouch: level 10, BP 9, record 0 0 0.*after the leave:.*\\[input\\] end"
+    ],
+    "log_must_not": [
+     "OSPanic",
+     "DRIFT",
+     "BP 16",
+     ", record (?!0 0 0)",
+     "\\[luigichal\\] file"
+    ],
+    "settings": {
+     "challenge_luigi": 0
+    }
+   },
+   {
+    "role": "guest2",
+    "env": {
+     "TTYD_SYNC_AT": 1500,
+     "TTYD_SYNC_PORT": "{port}"
+    },
+    "input": [
+     "wait_seq 2 4000",
+     "press_until_control b 3000",
+     "gsw 1692 13",
+     "gsw 1694 1",
+     "maxbp 16",
+     "wait_peer here 9000",
+     "wait 600",
+     "online leave",
+     "wait 300",
+     "online join port",
+     "wait_peer here 6000",
+     "wait 600",
+     "online leave",
+     "wait 300",
+     "setting challenge_luigi 0",
+     "wait 200",
+     "where",
+     "end"
+    ],
+    "log_must": [
+     "(?s)pouch: level 1, BP 16, record 13 0 1.*pouch: level 10, BP 16, record 7 0 1.*after the leave:.*after the leave:.*file off: BP 16 -> 9 .*pouch: level 10, BP 9, record 0 0 0.*\\[input\\] end"
+    ],
+    "log_must_not": [
+     "OSPanic",
+     "DRIFT",
+     "pouch: level 10, BP (?!9,|16, record 7 0 1)"
+    ],
+    "settings": {
+     "challenge_luigi": 1
+    }
+   }
+  ],
+  "check": {
+   "progress": false
+  }
+ },
+ "timeout": 700
+}

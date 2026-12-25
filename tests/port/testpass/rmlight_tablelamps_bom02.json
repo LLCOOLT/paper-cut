@@ -1,0 +1,46 @@
+{
+ "desc": "Lamps of the houses' own tables (bom_02, Fahr Outpost): the shop, the inn and the general's house light the lamps their light files place in the room; captured on the street, where nothing changes",
+ "groups": [
+  "remake_rooms",
+  "remake_light"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_MAP": "bom_02",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 4000,
+  "TTYD_WINDOW_SIZE": "1280x720",
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_ROOMS_DEV": "1",
+  "TTYD_REMAKE_SUBPARAMS_LOG": "1"
+ },
+ "settings": {
+  "skip_scenes": 1,
+  "skip_any_scene": 1,
+  "background_input": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1
+ },
+ "input": [
+  "press_until_control b 900",
+  "wait 240",
+  "shot street",
+  "end"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "lamps bom_02: \\S+: [1-9][0-9]* at its own table's places, [0-9]+ lamps in the room's list"
+ ],
+ "log_must_not": [
+  "OSPanic"
+ ],
+ "timeout": 600,
+ "expect_shots": [
+  "street"
+ ]
+}

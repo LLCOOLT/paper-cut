@@ -1,0 +1,84 @@
+{
+ "desc": "Archipelago with a seed file of another room chosen: connected, the player told to choose this slot's, nothing sent or given (the places never matched, yet its checks and items were played)",
+ "groups": [
+  "archipelago",
+  "ap_file"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "user_gen": [
+  {
+   "script": "tests/port/ap_test_seed.py",
+   "args": [
+    "Rogueport Center: Old Letter=77772022:1:0"
+   ],
+   "dest": "native.apttyd"
+  },
+  {
+   "script": "tools/port/ap_standin_server.py",
+   "args": [
+    "--spawn",
+    "--port",
+    "{aport}",
+    "--slot",
+    "Mario",
+    "--seconds",
+    "420",
+    "--items",
+    "77772162,77772177",
+    "--missing",
+    "78780004,78780001",
+    "--placements",
+    "78780004:77772124:1,78780001:1:2"
+   ],
+   "dest": "ap_server.jsonl"
+  }
+ ],
+ "env": {
+  "TTYD_NO_MODS": "1",
+  "TTYD_AP_SERVER": "ws://127.0.0.1:{aport}",
+  "TTYD_AP_SLOT": "Mario",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "25",
+  "TTYD_PARTY": "1",
+  "TTYD_AP_SEED": "{out}/user/native.apttyd"
+ },
+ "input": [
+  "wait 120",
+  "press_until_control a 3000",
+  "story 402",
+  "flag 6099",
+  "wait 600",
+  "end"
+ ],
+ "log_must": [
+  "archipelago: the seed file is test's slot 1, the room is standin, slot 1: nothing is sent or given",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "archipelago: gave item",
+  "archipelago: goal reached",
+  "archipelago: the file in play is this slot's",
+  "archipelago: the server refused",
+  "archipelago: can't connect",
+  "\\[input\\] FAIL"
+ ],
+ "file_must": {
+  "user/ap_server.jsonl": [
+   "\"cmd\": \"Connect\""
+  ]
+ },
+ "file_must_not": {
+  "user/ap_server.jsonl": [
+   "\"cmd\": \"LocationChecks\", \"locations\": \\[[^\\]]*\\b78780004\\b",
+   "\"cmd\": \"StatusUpdate\", \"status\": 30",
+   "\"cmd\": \"LocationChecks\""
+  ]
+ },
+ "timeout": 300
+}

@@ -1,0 +1,70 @@
+{
+ "desc": "Day and night's Cycle (12-minute day): Set the time to 12:00 (noon look) and 21:00 (night look), shown on screen; Freeze time holds 21:00 through about 60 s (2 of the cycle's hours) of play; unfrozen it runs on",
+ "groups": [
+  "daynight",
+  "looks"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 6000
+ },
+ "settings": {
+  "daynight": 2,
+  "daynight_length": 0,
+  "widescreen": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "background_input": 1
+ },
+ "input": [
+  "press_until_control b 600",
+  "until still",
+  "setting daynight_test_set 13",
+  "wait 150 # dwell",
+  "shot cycle_noon",
+  "coins 50",
+  "wait 40 # dwell",
+  "shot hud_out",
+  "setting daynight_test_set 22",
+  "wait 150 # dwell",
+  "shot cycle_night",
+  "setting daynight_freeze 1",
+  "wait 3600 # dwell",
+  "setting daynight_clock_form 1",
+  "wait 30 # dwell",
+  "shot frozen_after_60s",
+  "setting daynight_freeze 0",
+  "wait 300 # dwell",
+  "shot running",
+  "end"
+ ],
+ "expect_shots": [
+  "cycle_noon",
+  "cycle_night",
+  "frozen_after_60s",
+  "running",
+  "hud_out"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[daynight\\] the cycle set to 12:00$",
+  "^\\[daynight\\] the cycle set to 21:00$",
+  "^\\[daynight\\] clock shown: 12:0\\d PM \\(12-hour, Cycle, the sun\\)$",
+  "^\\[daynight\\] time frozen at 21:0\\d$",
+  "^\\[daynight\\] clock shown: 21:0\\d \\(24-hour, Cycle, the moon\\)$",
+  "^\\[daynight\\] time running again at 21:0\\d$"
+ ],
+ "log_must_not": [
+  "(?i)validation error",
+  "(?i)device lost",
+  "\\[hooks\\] FULL",
+  "\\*\\*\\* crash"
+ ],
+ "timeout": 600
+}

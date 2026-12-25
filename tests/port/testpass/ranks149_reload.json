@@ -1,0 +1,62 @@
+{
+ "desc": "#149, ranks each partner's own (load): ranks149_save's card loaded from the title in a new launch: Goombella still Normal, Goombario still Super (worn in her place), Blooey still Ultra; Goombella worn again and back: the same",
+ "groups": [
+  "ranks149",
+  "pm64",
+  "luigi_partners"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "user_from": "ranks149_save",
+ "env": {
+  "TTYD_PM64_ROM": "{pm64rom}",
+  "TTYD_LOAD_SAVE": "{out}/user/USA/Card A/01-G8ME-mariost_save_file.gci",
+  "TTYD_LOAD_SAVE_SLOT": "0",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 4000,
+  "TTYD_PM64_LOG": 1
+ },
+ "settings": {
+  "pm64_join": 0,
+  "pm64_partners": 1,
+  "pm64_met_all": 1,
+  "luigi_partners": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control a 3000",
+  "wait 120",
+  "practice member 1 show",
+  "practice member 8 show",
+  "practice member 29 show",
+  "practice member 1 wear",
+  "wait 10",
+  "practice member 8 wear",
+  "wait 10",
+  "practice member 1 show",
+  "practice member 8 show",
+  "practice member 29 show",
+  "end"
+ ],
+ "log_must": [
+  "^\\[input\\] practice member 8 show: joined 1, HP \\d+/\\d+, rank 1, worn 1",
+  "^\\[input\\] practice member 1 show: joined 1, HP \\d+/\\d+, rank 0",
+  "^\\[input\\] practice member 29 show: joined 1, HP \\d+/\\d+, rank 2",
+  "^\\[input\\] practice member 1 wear: joined 1, HP \\d+/\\d+, rank 0, worn 1; place 1 pouch HP \\d+/\\d+, rank 0$",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\bassert",
+  "\\*\\*\\* crash",
+  "\\[input\\] (FAIL|STUCK)",
+  "\\[flows\\] (FAIL|STUCK)",
+  "practice member 1 \\w+: joined 1, HP \\d+/\\d+, rank [12]",
+  "practice member 8 \\w+: joined 1, HP \\d+/\\d+, rank [02]",
+  "practice member 29 \\w+: joined 1, HP \\d+/\\d+, rank [01]"
+ ],
+ "timeout": 240
+}

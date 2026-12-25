@@ -48,9 +48,9 @@
  ],
  "log_must": [
   "\\[pm64\\] TTYD_PM64_ROM: linked",
-  "^\\[movesweep\\] \\S+ 'Smack' \\(row \\d+ of \\d+, rank 2\\): the move took \\d+ frames$",
-  "^\\[movesweep\\] \\S+ 'Outta Sight' \\(row \\d+ of \\d+, rank 2\\): the move took \\d+ frames$",
-  "^\\[movesweep\\] \\S+ 'Spook' \\(row \\d+ of \\d+, rank 2\\): the move took \\d+ frames$"
+  "^\\[movesweep\\] \\S+ 'Smack' \\(row \\d+ of \\d+, rank 2\\): the move took \\d+ frames\\b",
+  "^\\[movesweep\\] \\S+ 'Outta Sight' \\(row \\d+ of \\d+, rank 2\\): the move took \\d+ frames\\b",
+  "^\\[movesweep\\] \\S+ 'Spook' \\(row \\d+ of \\d+, rank 2\\): the move took \\d+ frames\\b"
  ],
  "log_must_not": [
   "\\[movesweep\\] .*STUCK",

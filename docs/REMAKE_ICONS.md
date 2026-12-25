@@ -7,7 +7,7 @@ icons and the Tattle pictures. They have no rows of their own: they follow that 
 ## How it works
 
 1. Extract the RomFS of your own copy of the remake to a folder (the same folder the remake's soundtrack uses:
-   Settings > Audio > Soundtrack > **Remake music**). Paper Cut needs `ui/icon/icon.bntx.zst` inside it. Make sure
+   Settings > Audio > Music > **Remake music**). Paper Cut needs `ui/icon/icon.bntx.zst` inside it. Make sure
    you extract the **full base game** (or the merged base game + 1.0.1 update), **not** the 1.0.1 update alone —
    an update-only dump only contains the changed files and is missing most assets.
 2. Link that folder ([Your games](YOUR_GAMES.md), Settings > Games and mods > Remake > **Link the remake**) and

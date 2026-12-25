@@ -1,0 +1,61 @@
+{
+ "desc": "Remake rules > Spring Jump ceilings on, the remake linked (its roofs read on the device): gon_09 (Hooktail Castle), the tall hall by the west door: a small roof with nothing drawn at its height, so the GameCube's ceiling comes first and Mario does not bump his head in the open.",
+ "groups": [
+  "remake_spring_ceiling"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_MAP": "gon_09",
+  "TTYD_STORY": "405",
+  "TTYD_JUMP_LOG": "1",
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_GOD": "1"
+ },
+ "settings": {
+  "playable_luigi": 0,
+  "hold_spring": 1,
+  "remake_spring_ceiling": 1,
+  "remake_look": 0,
+  "remake_rooms": 0
+ },
+ "input": [
+  "press_until_control b 900",
+  "wait 60",
+  "press_until_control b 3000 # an enemy by the start picks a fight",
+  "give 0x7",
+  "give 0x8",
+  "npc_pin 0 575 0 0",
+  "npc_pin 1 600 0 0",
+  "npc_pin 2 625 0 0",
+  "npc_pin 3 650 0 0",
+  "goto -278 8 20",
+  "wait 120",
+  "where",
+  "stick 0 0 100 a # held: the Spring Jump (Hold to Spring Jump), charged to the full",
+  "release",
+  "wait 30",
+  "where",
+  "wait 300",
+  "until control 900",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "\\[jump\\] a Spring Jump from holding A",
+  "\\[spring ceiling\\] gon_09: the GameCube's own ceiling at y -?\\d+ comes first \\(roof \\d+\\)"
+ ],
+ "log_must_not": [
+  "\\[spring ceiling\\] gon_09: (bonk at|roof at)",
+  "\\[input\\] FAIL",
+  "OSPanic",
+  "\\*\\*\\* crash"
+ ],
+ "timeout": 300
+}

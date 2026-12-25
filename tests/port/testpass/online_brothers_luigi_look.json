@@ -42,7 +42,7 @@
      "wait 80",
      "stick 0 -100 40",
      "wait 900",
-     "walk_to 100 300 600",
+     "walk_to 290 450 900",
      "walk_to 300 50 600",
      "walk_to e_bero 1500",
      "wait_peer map=gor_02 4000",

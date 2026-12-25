@@ -1,0 +1,44 @@
+{
+ "desc": "0.7.0's ordinary file here: loaded from the file select where it was saved, its storage and Star Pieces as they were, and saved again",
+ "groups": [
+  "saves",
+  "save_safety",
+  "upgrade070"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "settings": {
+  "background_input": 1,
+  "autosave": 0,
+  "settings_per_file": 1
+ },
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 15000
+ },
+ "user_from": "save070_plain_old",
+ "input": [
+  "press_until_seq a 1 4800",
+  "press_until_seq start 6 1200",
+  "wait 420",
+  "press a",
+  "wait 90",
+  "press a",
+  "wait_seq 2 4000",
+  "until map ready 1800",
+  "press_until_control a 3000",
+  "wait 120",
+  "where",
+  "where have 125",
+  "save",
+  "wait 200",
+  "end"
+ ],
+ "log_must": [
+  "where: map 'hei_00'",
+  "where have 125 = 7 "
+ ],
+ "timeout": 500
+}

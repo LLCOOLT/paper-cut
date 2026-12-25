@@ -1,0 +1,70 @@
+{
+ "desc": "The title's Modes list says it plays on a ready-made Mario and leaves the saves alone (a player's report: a player with a finished save took the title's tower for their own file): the note as the list opens, in five languages at 4:3",
+ "groups": [
+  "modes",
+  "title_modes"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_TITLE_MENU": 1,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_LABS": "all,-pm64_integration"
+ },
+ "settings": {
+  "background_input": 1,
+  "paper_tower_seed": 4242,
+  "menu_language": 1,
+  "aspect_ratio": 1,
+  "window_w": 960,
+  "window_h": 720
+ },
+ "timeout": 400,
+ "input": [
+  "wait_seq 1 2000",
+  "wait 420",
+  "dev pad 1 attach",
+  "dev wait 30",
+  "dev pad 1 start 4",
+  "wait 40",
+  "dev pad 1 right 4",
+  "wait 20",
+  "dev pad 1 a 4",
+  "wait 150",
+  "setting menu_language 1",
+  "dev wait 10",
+  "shot 01_list_en",
+  "setting menu_language 2",
+  "dev wait 10",
+  "shot 01_list_de",
+  "setting menu_language 3",
+  "dev wait 10",
+  "shot 01_list_fr",
+  "setting menu_language 4",
+  "dev wait 10",
+  "shot 01_list_es",
+  "setting menu_language 5",
+  "dev wait 10",
+  "shot 01_list_it",
+  "end"
+ ],
+ "expect_shots": [
+  "01_list_en",
+  "01_list_de",
+  "01_list_fr",
+  "01_list_es",
+  "01_list_it"
+ ],
+ "log_must": [
+  "\\[title\\] Modes: the hub over the title",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\[flows\\] FAIL",
+  "STUCK"
+ ]
+}

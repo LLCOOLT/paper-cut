@@ -1,0 +1,57 @@
+{
+ "desc": "The remake's names kept from a start at which the linked folder lacked most of its files (120 names of thousands, the stamp current: tools/port/thin_remake_names.py), the folder whole now: they are made again and the remake's look is there. Before, such a file was taken as it was at each start, and the menus, characters and rooms stayed the GameCube's for good. A whole folder answers 6000 names or more (6514 to 6654 of 7299 in 0.7.1; the keys grow with each version)",
+ "groups": [
+  "remake_set",
+  "rmauto"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "user_from": "remakeset_update",
+ "user_gen": [
+  {
+   "script": "tools/port/thin_remake_names.py",
+   "dest": "remake_names.tsv"
+  }
+ ],
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "24",
+  "TTYD_PARTY": "1",
+  "TTYD_REMAKE_MUSIC_DIR": "{remakedir}",
+  "TTYD_EXIT_FRAMES": 60000
+ },
+ "settings": {
+  "background_input": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1,
+  "remake_look": 1,
+  "remake_menus": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "wait 900",
+  "coins 1",
+  "wait 40",
+  "shot bar",
+  "end"
+ ],
+ "expect_shots": [
+  "bar"
+ ],
+ "log_must": [
+  "^\\[rmnames\\] the names kept answer \\d+ of \\d+ keys: made while files were missing, made again$",
+  "^\\[rmnames\\] (?:[6-9]\\d{3}|[1-9]\\d{4,}) of \\d+ keys answered by your remake files"
+ ],
+ "log_must_not": [
+  "texture_replacement: (failed to load|could not|expected \\d+x\\d+|virtual read callback threw)",
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 600
+}

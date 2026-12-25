@@ -1,0 +1,46 @@
+{
+ "desc": "0.6.0's file and shared storage here: the same three items, none lost and none twice, and the box from before is kept beside",
+ "groups": [
+  "saves",
+  "save_safety",
+  "upgrade060"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "settings": {
+  "background_input": 1,
+  "autosave": 0,
+  "shared_storage": 1
+ },
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 15000,
+  "TTYD_LABS": "shared_storage"
+ },
+ "user_from": "save060_shared_old",
+ "input": [
+  "press_until_seq a 1 4800",
+  "press_until_seq start 6 1200",
+  "wait 420",
+  "press a",
+  "wait 90",
+  "press a",
+  "wait_seq 2 4000",
+  "until map ready 1800",
+  "press_until_control a 3000",
+  "wait 120",
+  "where",
+  "save",
+  "wait 200",
+  "end"
+ ],
+ "log_must": [
+  "\\[sharedstorage\\] file 1 takes the shared storage: 3 items"
+ ],
+ "timeout": 500,
+ "log_must_not": [
+  "joined: [1-9]"
+ ]
+}

@@ -1,0 +1,53 @@
+{
+ "groups": [
+  "gfx",
+  "remake"
+ ],
+ "versions": [
+  "us"
+ ],
+ "env": {
+  "TTYD_MAP": "mri_00",
+  "TTYD_STORY": "111",
+  "TTYD_PARTY": "1",
+  "TTYD_EXIT_FRAMES": 4000,
+  "TTYD_GOD": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_MODELS": "1"
+ },
+ "settings": {
+  "skip_any_scene": 1,
+  "background_input": 1,
+  "remake_look": 2,
+  "remake_rooms": 2,
+  "remake_models_on": 1,
+  "remake_maps_on": 1
+ },
+ "input": [
+  "wait 600",
+  "shot p1",
+  "wait 300",
+  "shot p2",
+  "wait 300",
+  "shot p3",
+  "end"
+ ],
+ "expect_shots": [
+  "p1",
+  "p2",
+  "p3"
+ ],
+ "timeout": 900,
+ "new": true,
+ "log_must": [
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "texture memo stale",
+  "kept texture changed"
+ ],
+ "desc": "texmemo_punies with Remake rooms and models On (the remake's kept textures beside the Punies')",
+ "user_from": "remake2d_prepare"
+}

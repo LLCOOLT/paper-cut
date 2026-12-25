@@ -1,0 +1,50 @@
+{
+ "desc": "Watt with General Guy: \"Won from their bosses\", story 200 (Doopliss's first battle, chapter 4) in Glitzville's plaza with General Guy never beaten: no Watt in Ms. Mowz's slot before 222 (the plaza's boss still waits there)",
+ "env": {
+  "TTYD_PM64_ROM": "{pm64rom}",
+  "TTYD_PM64_LOG": 1,
+  "TTYD_MAP": "tou_01",
+  "TTYD_STORY": 200,
+  "TTYD_PARTY": "1,2,4,5",
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_LABS": "pm64_bosses",
+  "TTYD_GOD": 1,
+  "TTYD_EXIT_FRAMES": 4000
+ },
+ "settings": {
+  "pm64_partners": 1,
+  "pm64_join": 1,
+  "pm64_bosses": 1,
+  "pm64_story_bosses": 1,
+  "pm64_boss_places": 1
+ },
+ "input": [
+  "wait 300",
+  "press_until_control a 2000",
+  "wait 900",
+  "shot 01_plaza",
+  "where",
+  "end"
+ ],
+ "expect_shots": [
+  "01_plaza"
+ ],
+ "log_must": [
+  "\\[pm64\\] story bosses in tou_01: .*General Guy;",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\[member\\] Mowz slot held by",
+  "\\[pm64\\] notice: Watt joined too",
+  "boss 4 beaten",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 600,
+ "groups": [
+  "pm64",
+  "pm64_story"
+ ],
+ "versions": [
+  "us"
+ ]
+}

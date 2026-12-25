@@ -1,0 +1,86 @@
+{
+ "desc": "Shared storage and Continue: the file saved, then an item stored at Howz of Badges and no save after; quick resume's Continue keeps it in the storage (the box took its list). Before 0.7.1 the box as last written came over it, and the item was nowhere",
+ "groups": [
+  "saves",
+  "save_safety"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "settings": {
+  "background_input": 1,
+  "shop_plus": 1,
+  "shared_storage": 1,
+  "quick_resume": 1
+ },
+ "env": {
+  "TTYD_AUTO_TEXT": null,
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "30",
+  "TTYD_LABS": "shared_storage",
+  "TTYD_STORY_KICK": "talk:rel_gor__badgeshopper_talk_evt",
+  "TTYD_STORY_KICK_AFTER": "60"
+ },
+ "user_files": [
+  "tests/port/testpass/world/mods"
+ ],
+ "user_gen": [
+  {
+   "script": "tools/port/full_run_card.py",
+   "dest": "USA/Card A/01-G8ME-mariost_save_file.gci",
+   "args": [
+    "0",
+    "--region",
+    "{version}"
+   ]
+  }
+ ],
+ "input": [
+  "wait 420",
+  "shot menu",
+  "press down",
+  "wait 10",
+  "press a",
+  "wait 90",
+  "shot store_list",
+  "press a",
+  "wait 90",
+  "shot stored",
+  "press b",
+  "wait 150",
+  "save",
+  "wait 60",
+  "press down",
+  "wait 10",
+  "press a",
+  "wait 90",
+  "press a",
+  "wait 90",
+  "press b",
+  "wait 150",
+  "press down",
+  "wait 10",
+  "press down",
+  "wait 10",
+  "press down",
+  "wait 10",
+  "press a",
+  "wait 300",
+  "press_until_control b 1500",
+  "wait 120",
+  "resume_continue",
+  "wait 600",
+  "press_until_control b 1500",
+  "wait 400",
+  "end"
+ ],
+ "log_must": [
+  "(?s)\\[input\\] save: .*\\[sharedstorage\\] [1-9]\\d* items shared \\(saved with the file\\).*\\[resume\\] continue: file 1.*\\[sharedstorage\\] file 1 takes the shared storage: 2 items"
+ ],
+ "log_must_not": [
+  "file 1 takes the shared storage: 1 items"
+ ],
+ "timeout": 400
+}

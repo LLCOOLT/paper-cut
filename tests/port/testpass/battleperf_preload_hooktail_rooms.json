@@ -1,0 +1,44 @@
+{
+ "desc": "0.7.1 battle effects read ahead: Hooktail (gon_04, battle 20) with Remake rooms and characters on a slow disk (TTYD_REMAKE_READ_DELAY_MS=1500 a file, an SD card); the battle's shared effects (CMN.ptcl, CMN.bfres) read at its start on the reader threads, not by its first effect on the game thread",
+ "groups": [
+  "battleperf"
+ ],
+ "versions": [
+  "us"
+ ],
+ "env": {
+  "TTYD_FAST": null,
+  "TTYD_FPS_LOG": 1,
+  "TTYD_WATCHDOG": 120,
+  "TTYD_GFX_STATS": 60,
+  "TTYD_REMAKE_PERF": 1,
+  "TTYD_LABS": null,
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_GOD": 1,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_MAP": "gon_04",
+  "TTYD_PARTY": "1,2",
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_MODELS": "1",
+  "TTYD_REMAKE_MAPS": "1",
+  "TTYD_REMAKE_READ_DELAY_MS": 1500
+ },
+ "input": [
+  "wait 60",
+  "battle 20",
+  "wait_seq 4 1500",
+  "where",
+  "wait 1200",
+  "where",
+  "shot battle",
+  "end"
+ ],
+ "timeout": 400,
+ "new": true,
+ "log_must": [
+  "^\\[fps\\] present \\d+: ",
+  "^\\[input\\] (frame \\d+: )?end\\b",
+  "^\\[remakefx\\] battle start: [1-9] effect files read ahead",
+  "^\\[remakefx\\] CMN: \\d+ KB, read in \\d{1,3} ms on the game thread \\(read ahead\\)$"
+ ]
+}

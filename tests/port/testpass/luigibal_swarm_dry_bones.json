@@ -1,0 +1,58 @@
+{
+ "desc": "Screamy's Swarm on Dry Bones (they collapse at 0 HP and get back up): his hits of 1 pierce Defense now, so a light hit can floor one mid-chain; his four moves used (the move sweep, the foes at 3 HP so Swarm's hits floor one mid-chain), the battle to its end, no crash (pfull_story_87_riddle_tower_luigi crashed in evtChildEntry after a Swarm on a 1-HP Dry Bones)",
+ "groups": [
+  "luigibalance"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "6,1,2,3,4,5,7",
+  "TTYD_PARTY_RANK": 2,
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_AUTO_BATTLE_ASSIST": 2,
+  "TTYD_AUTO_BATTLE_TURNS": 60,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_MOVE_SWEEP": 1,
+  "TTYD_GOD": 1,
+  "TTYD_EXIT_FRAMES": 30000,
+  "TTYD_BATTLE_CODE": "PCBATTLE1:bj1Td2FybSBEcnkgQm9uZXM7YT0xNTtzPTA7Zj0xMzAsMTMwLDEzMDt0PTM7cD02O2I9O2k9O2c9MDttPTg7eD0wO3c9MA==",
+  "TTYD_FOE_HP": 3
+ },
+ "settings": {
+  "luigi_partners": 1,
+  "battle_speed": 2,
+  "skip_scenes": 1,
+  "skip_any_scene": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "wait 60",
+  "practice member 33 join",
+  "practice member 33 rank 2",
+  "practice member 33 wear",
+  "wait 90",
+  "wait_seq 4 2500",
+  "wait_seq 2 25000",
+  "wait 30",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "^\\[input\\] practice member 33 wear: joined 1, .*worn 1",
+  "^\\[battle log\\] Screamy: Swarm",
+  "^\\[battle log\\] Dry Bones \\S* ?takes \\d+ damage",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[story\\] STUCK",
+  "\\[movesweep\\] .*STUCK"
+ ],
+ "timeout": 900
+}

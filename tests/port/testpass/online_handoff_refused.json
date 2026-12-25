@@ -1,5 +1,5 @@
 {
- "desc": "hand-off refusals are plain and change nothing: the guest's game plays as a version from before the hand-off (TTYD_SYNC_HANDOFF_OFF=1: it never says it can take a room), so the host's Pass the room is refused at once ('That player has Pass the room turned off in Online options, or is on an older version'); a hand-off to a player who isn't there is refused too; by address it can't be asked (online_handoff_refused_busy covers a guest that says no); the session plays on, the same progress at the end",
+ "desc": "hand-off refusals are plain and change nothing: the guest's game plays as a version from before the hand-off (TTYD_SYNC_HANDOFF_OFF=1: it never says it can take a room), so the host's Pass the room is refused at once ('That player has Pass the room turned off in Online options, or is on an older version'); a hand-off to a player who isn't there is refused too; by address it can't be asked (online_handoff_refused_busy covers a guest that says no); the session plays on, the same progress at the end. The host waits for its guests to be in before it passes the room, however late they start",
  "groups": [
   "online"
  ],
@@ -8,7 +8,8 @@
  ],
  "backend": "headless",
  "env": {
-  "TTYD_MAP": "gor_01"
+  "TTYD_MAP": "gor_01",
+  "TTYD_SET_lab_handoff": "1"
  },
  "online": {
   "link": "relay",
@@ -17,6 +18,7 @@
     "role": "host",
     "input": [
      "wait 60",
+     "wait_peer here 60000",
      "coins 150",
      "wait 1400",
      "online handoff 2",
@@ -27,7 +29,7 @@
     ],
     "env": {
      "TTYD_SYNC_PICK": 1,
-     "TTYD_EXIT_FRAMES": 3200
+     "TTYD_EXIT_FRAMES": 12200
     },
     "log_must": [
      "\\[input\\] online handoff 2: That player has Pass the room turned off in Online options, or is on an older version\\.",
@@ -41,10 +43,11 @@
    {
     "role": "guest",
     "input": [
-     "wait 3100"
+     "wait_peer here 60000",
+     "wait 6100"
     ],
     "env": {
-     "TTYD_EXIT_FRAMES": 3200,
+     "TTYD_EXIT_FRAMES": 12200,
      "TTYD_SYNC_HANDOFF_OFF": 1
     },
     "log_must_not": [

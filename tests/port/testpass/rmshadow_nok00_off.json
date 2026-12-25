@@ -1,0 +1,77 @@
+{
+ "desc": "The same with $TTYD_REMAKE_PAPERCAST=0: the round shadows, as before",
+ "groups": [
+  "rmshadow"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_MAP": "nok_00",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 6000,
+  "TTYD_SHOT_FINAL": "1",
+  "TTYD_WINDOW_SIZE": "1280x720",
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_MODELS": "1",
+  "TTYD_REMAKE_MAPS": "1",
+  "TTYD_REMAKE_PAPERCAST": "0"
+ },
+ "settings": {
+  "skip_any_scene": 1,
+  "background_input": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1
+ },
+ "input": [
+  "press_until_control b 1500",
+  "wait 120",
+  "shot clip_start",
+  "wait 30 # dwell",
+  "shot stand",
+  "press a",
+  "wait 10",
+  "shot jump",
+  "wait 50",
+  "stick 127 0 30",
+  "shot walk_right",
+  "wait 20",
+  "stick 0 -127 30",
+  "shot walk_front",
+  "stick -127 0 40",
+  "shot walk_left",
+  "stick 0 127 30",
+  "wait 40 # dwell",
+  "shot clip_end",
+  "end"
+ ],
+ "expect_shots": [
+  "stand",
+  "walk_right",
+  "jump",
+  "walk_front",
+  "walk_left"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[burst\\] \\S*clip_end: until frame"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\[rmdeferred\\] texcheck",
+  "\\[remake3d\\] pera "
+ ],
+ "timeout": 600,
+ "new": true,
+ "clip": {
+  "from": "@clip_start",
+  "to": "@clip_end",
+  "step": 2,
+  "width": 640,
+  "window": "1280x720",
+  "feature": "Paper-shaped shadows",
+  "shows": "standing, a jump, walking right, toward the camera, left, away"
+ }
+}

@@ -1,0 +1,55 @@
+{
+ "desc": "Remake: deep sleep on with the remake linked: the chance of the enemy's own attack, read on the device",
+ "groups": [
+  "rules",
+  "rules071"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_RULE_TRACE": "1",
+  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_AUTO_BATTLE_TURNS": "200",
+  "TTYD_PARTY": "1",
+  "TTYD_MAP": "hei_01",
+  "TTYD_STORY": "405",
+  "TTYD_AUTO_PICK": "defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend",
+  "TTYD_AUTO_PARTY_PICK": "defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend",
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_AUTO_BATTLE_ASSIST": "0",
+  "TTYD_REMAKE_MUSIC_DIR": "{remakedir}"
+ },
+ "settings": {
+  "skip_any_scene": 1,
+  "rules_deep_sleep": 1
+ },
+ "input": [
+  "wait 240",
+  "press_until_control b 1500",
+  "flag 235",
+  "level 30",
+  "maxhp 100",
+  "hp 100",
+  "battle 0",
+  "wait_seq 4 1500",
+  "wait_command mario 3000",
+  "foe_hp 200",
+  "mario_status 1 9",
+  "wait 1800",
+  "end"
+ ],
+ "timeout": 900,
+ "log_must": [
+  "^\\[rule\\] rules_deep_sleep on: an enemy's attack wakes a sleeper [0-9]+% of the time$",
+  "^\\[rule\\] rules_deep_sleep, by on: the linked remake's weapon$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ]
+}

@@ -1,0 +1,118 @@
+{
+ "desc": "A bad line with the new rules switched off: everything as 0.7.0 had it, and the games agree",
+ "groups": [
+  "online"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_ONL_NET": "0",
+  "TTYD_GOD": 1,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_SYNC_DIRECT": "force",
+  "TTYD_SYNC_STUN": "none",
+  "TTYD_SYNC_UDP_FAULTS": "line:far,seed:9"
+ },
+ "online": {
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait_peer here 6000",
+     "wait 600",
+     "save",
+     "coins 1",
+     "wait 10",
+     "flag 1100",
+     "wait 10",
+     "coins 1",
+     "wait 10",
+     "flag 1101",
+     "wait 10",
+     "coins 1",
+     "wait 10",
+     "flag 1102",
+     "wait 10",
+     "coins 1",
+     "wait 10",
+     "flag 1103",
+     "wait 10",
+     "coins 1",
+     "wait 10",
+     "flag 1104",
+     "wait 10",
+     "coins 1",
+     "wait 10",
+     "flag 1105",
+     "wait 10",
+     "coins 1",
+     "wait 10",
+     "flag 1106",
+     "wait 10",
+     "coins 1",
+     "wait 10",
+     "flag 1107",
+     "wait 10",
+     "coins 1",
+     "wait 10",
+     "flag 1108",
+     "wait 10",
+     "coins 1",
+     "wait 10",
+     "flag 1109",
+     "wait 10",
+     "wait 900"
+    ],
+    "log_must": [
+     "direct connection to player 2 up"
+    ],
+    "log_must_not": [
+     "net: line:",
+     "WIRE:",
+     "DRIFT"
+    ],
+    "env": {}
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait_peer here 6000",
+     "wait 600",
+     "stick 127 40 60",
+     "wait 20",
+     "stick -127 40 60",
+     "wait 20",
+     "stick 127 -40 60",
+     "wait 20",
+     "stick -127 -40 60",
+     "wait 20",
+     "stick 127 40 60",
+     "wait 20",
+     "stick -127 40 60",
+     "wait 20",
+     "stick 127 -40 60",
+     "wait 20",
+     "stick -127 -40 60",
+     "wait 20",
+     "wait 900"
+    ],
+    "log_must": [
+     "direct connection to player 1 up"
+    ],
+    "log_must_not": [
+     "net: line:",
+     "WIRE:",
+     "DRIFT"
+    ],
+    "env": {}
+   }
+  ],
+  "link": "relay",
+  "pace": 60
+ },
+ "timeout": 600
+}

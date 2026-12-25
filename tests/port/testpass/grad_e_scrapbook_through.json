@@ -25,7 +25,7 @@
   "TTYD_GOD": "1",
   "TTYD_AUTO_BATTLE": "1",
   "TTYD_EXIT_FRAMES": 12000,
-  "TTYD_LABS": "scrapbook,-progress_hub,-adventure_numbers"
+  "TTYD_LABS": "scrapbook,-progress_hub,-adventure_numbers,-postcards"
  },
  "settings": {
   "background_input": 1,

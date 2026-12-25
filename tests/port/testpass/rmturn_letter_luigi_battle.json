@@ -1,0 +1,121 @@
+{
+ "desc": "Remake look, Play as Luigi in battle: the L on his cap reads right facing the enemy, jumping, on his way back and running away (stills and a clip)",
+ "groups": [
+  "rmturn"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "library": [
+  "us"
+ ],
+ "env": {
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_STORY": "405",
+  "TTYD_WINDOW_SIZE": "1280x720",
+  "TTYD_MAP": "hei_00",
+  "TTYD_REMAKE_TURN_LOG": "1",
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_PARTY": "1,2",
+  "TTYD_LUIGI_TRACE": "1",
+  "TTYD_GOD": "1"
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "remake_look": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1,
+  "remake_text_lang": 1,
+  "widescreen": 1,
+  "playable_luigi": 1,
+  "hold_to_mash": 1
+ },
+ "timeout": 900,
+ "input": [
+  "wait 60",
+  "stars 0",
+  "maxhp 10",
+  "hp 1",
+  "battle 4",
+  "wait_seq 4",
+  "wait_command mario 3600",
+  "shot clip_start",
+  "shot peril_ring",
+  "press a",
+  "wait 30",
+  "press a",
+  "wait 30",
+  "press a",
+  "wait 90",
+  "shot peril_jump",
+  "wait_command partner 3600",
+  "wait 30",
+  "press a",
+  "wait 30",
+  "press a",
+  "wait 30",
+  "press a",
+  "wait 60",
+  "shot enemy_turn",
+  "hp 1",
+  "wait_command mario 3600",
+  "hp 1",
+  "foe_hp 99",
+  "wait 30",
+  "shot peril_again",
+  "stick -127 0 3",
+  "wait 20",
+  "press a",
+  "wait 30",
+  "stick 0 -127 3",
+  "wait 12",
+  "stick 0 -127 3",
+  "wait 12",
+  "stick 0 -127 3",
+  "wait 12",
+  "stick 0 -127 3",
+  "wait 12",
+  "stick 0 -127 3",
+  "wait 12",
+  "shot run_away_row",
+  "press a",
+  "wait 20",
+  "hold a 50",
+  "shot run_away_mash",
+  "hold a 190",
+  "shot run_away",
+  "wait_seq 2 3000",
+  "wait 60",
+  "shot field_after",
+  "shot clip_end",
+  "wait 10",
+  "end"
+ ],
+ "clip": {
+  "from": "@clip_start",
+  "to": "@clip_end",
+  "step": 4,
+  "feature": "Luigi's L",
+  "shows": "his turn, a jump, Run Away"
+ },
+ "expect_shots": [
+  "peril_jump",
+  "run_away_mash",
+  "field_after"
+ ],
+ "log_must": [
+  "^\\[input\\] frame \\d+: wait_seq 2",
+  "^\\[input\\] end$",
+  "^\\[remake3d\\] side clips \\S+: \\d+ pairs"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "^\\[remake3d\\] back c_luigi"
+ ]
+}

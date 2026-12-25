@@ -23,8 +23,9 @@
  "input": [
   "wait 240",
   "where",
-  "walk_to -330 330 600",
-  "stick -127 0 60",
+  "walk_to -450 330 600",
+  "wait 20",
+  "press a",
   "wait_seq 4 3000",
   "until battle menu 1800",
   "wait 20",

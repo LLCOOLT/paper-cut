@@ -1,0 +1,77 @@
+{
+ "desc": "Friends (onl-friend): the host asks a guest, the guest's A on the card says yes, both lists have it; both leave. The host chooses Play with them: nobody there, it opens the room. The guest chooses it too (asks again when it was first): in the friend's own room with no code, the host proved to be that friend. No name and no code in the log",
+ "groups": [
+  "online",
+  "online_aurora"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "gor_01,s_bero",
+  "TTYD_STORY": "21",
+  "TTYD_PARTY": "1",
+  "TTYD_SYNC_STUN": "none",
+  "TTYD_EXIT_FRAMES": 9000
+ },
+ "online": {
+  "link": "local",
+  "check": {
+   "progress": false
+  },
+  "players": [
+   {
+    "role": "host",
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_FRIEND_AT": "1:add:2,1:until:1,1:leave,1:play:0,1:host,1:joined,1:until:1,1:list"
+    },
+    "input": [
+     "wait 8500"
+    ],
+    "log_must": [
+     "\\[friends\\] test: add: done",
+     "\\[friends\\] play: nobody there",
+     "\\[friends\\] play: opens the room",
+     "\\[friends\\] test: joined: done",
+     "\\[friends\\] test: entry 0: friend, here",
+     "\\[friends\\] test: 1 in the list"
+    ],
+    "log_must_not": [
+     "\\[flows\\] FAIL",
+     "\\[friends\\].*Test (Host|Guest)"
+    ],
+    "backend": "offscreen"
+   },
+   {
+    "role": "guest",
+    "env": {
+     "TTYD_FRIEND_AT": "1:until:1,1:leave,900:play:0,1:wait,1:joined,1:until:1,1:list"
+    },
+    "input": [
+     "dev until fieldask 6000",
+     "wait 50",
+     "shot card",
+     "press a",
+     "wait 6000"
+    ],
+    "expect_shots": [
+     "card"
+    ],
+    "log_must": [
+     "ask: friend: yes \\(A\\)",
+     "\\[friends\\] play: the proof",
+     "\\[friends\\] test: joined: done",
+     "\\[friends\\] test: entry 0: friend, here"
+    ],
+    "log_must_not": [
+     "\\[flows\\] FAIL",
+     "\\[friends\\].*Test (Host|Guest)"
+    ],
+    "backend": "offscreen"
+   }
+  ]
+ },
+ "timeout": 480
+}

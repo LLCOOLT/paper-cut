@@ -74,7 +74,12 @@ Settings > Games and mods > PM64: foes and more > **Tattle Log: Paper Mario 64**
 
 The Journal has a **Paper Mario** entry too (after Records): a book page for each of the enemies above, with
 its sprite from your ROM, its HP, the enemy it fights as and its Tattle; the ones not met yet are a dark
-outline.
+outline, with where that one turns up. After them come the newcomers that join fights with their own moves and
+have no Thousand-Year Door cousin (Groove Guy, Spy Guy, Pyro Guy, Medi Guy, Clubba, Duplighost, Spear Guy), each
+with a Tattle of Paper Cut's own in Goombella's words, then each Paper Mario boss.
+
+Tools > Edit the file > **PM64 Tattle Log** marks any of those pages met (a boss's tattled) or clears it, one by one
+or all at once. An enemy marked by hand counts for the achievements only once you meet it in a fight.
 
 **Tattle cards**: each Paper Mario enemy is a card as well, marked "(64)": its cousin's Attack and Defense
 with Paper Mario's HP. Yours once you've met it in battle; the card players use them too. In an online duel
@@ -150,14 +155,14 @@ Thousand-Year Door chapter that matches its own Paper Mario chapter, paired as t
 | Paper Mario boss (its chapter) | Waits in | From |
 | --- | --- | --- |
 | Jr. Troopa (prologue, Goomba Village) | Petal Meadows, the low meadow by the pipe from Rogueport | the end of chapter 1, with Goombella |
-| Koopa Bros. (1, their fortress) | Petal Meadows, the raised meadow by the pipe | the end of chapter 1, with Koops |
-| Huff N. Puff (6, Flower Fields' sky) | Boggly Woods' first glade, its back edge | the end of chapter 2, with Flurrie |
-| Tubba Blubba (3, Boo's Mansion) | Creepy Steeple's hall, its west end | leaving Twilight Town (chapter 4), with Vivian |
-| General Guy (4, Shy Guy's Toy Box) | Glitzville's plaza, south-east | after chapter 4, as in Rogueport |
-| Tutankoopa (2, Dry Dry Ruins) | Keelhaul Key's jungle, the west nook | the end of chapter 5, with Yoshi |
-| Lava Piranha (5, Mt. Lavalava) | Keelhaul Key's jungle, the clearing | the end of chapter 5, with Vivian |
+| Koopa Bros. (1, their fortress) | Petalburg, the south-east corner | the end of chapter 1, with Koops |
+| Huff N. Puff (6, Flower Fields' sky) | Boggly Woods' first glade, its west side | the end of chapter 2, with Flurrie |
+| Tubba Blubba (3, Boo's Mansion) | Creepy Steeple's hall, the west side | leaving Twilight Town (chapter 4), with Vivian |
+| General Guy (4, Shy Guy's Toy Box) | Glitzville's plaza, south-east | the end of chapter 3, leaving Glitzville as champion (with "Won from their bosses", Watt joins as soon as he is beaten) |
+| Tutankoopa (2, Dry Dry Ruins) | Keelhaul Key's jungle, the south shore | the end of chapter 5, with Yoshi |
+| Lava Piranha (5, Mt. Lavalava) | Keelhaul Key's jungle, the clearing's east | the end of chapter 5, with Vivian |
 | Koopa Bros.' rematch | Glitzville's plaza, south-west (a rematch in the Glitz Pit's town) | the end of chapter 5, with Bobbery |
-| Crystal King (7, Crystal Palace) | Fahr Outpost, the south yard | after chapter 7, as in Rogueport |
+| Crystal King (7, Crystal Palace) | Fahr Outpost, the middle of the yard, to the south | after chapter 7, as in Rogueport |
 | Kammy Koopa (8) | the Palace of Shadow's entrance hall, north-east | reaching the Palace of Shadow |
 | Bowser (8, his castle) | the Palace of Shadow's entrance hall, south-west | after the credits |
 
@@ -199,11 +204,12 @@ training bouts, no reward again.
 
 Settings > Games and mods > PM64: foes and more > **Paper Mario 64 badges**: Rowf comes from Toad Town to the Star Haven corner of
 Rogueport's plaza (at the end of the partners' back row) and sells Paper Mario badges the Thousand-Year Door hasn't got, for
-coins. Their names, descriptions, BP and icons are your ROM's; Rowf is drawn as his sprite from it.
+coins. Their BP and icons are your ROM's, and their names and descriptions too where it has the game's language (else
+Paper Cut's own); Rowf is drawn as his sprite from it.
 
 | Badge | What it does here |
 | --- | --- |
-| Attack FX A, B, C, D, E | the sound of Mario's attacks changes (TTYD's Attack FX R, G, B, Y, P) |
+| Attack FX A, B, C, D, E | Mario's attacks play Paper Mario's own Attack FX sound, read from your ROM: A a Life Shroom's chime, B a slide whistle, C a bonked Whacka, D a Bellbell Plant, E a Yoshi's call; in battle each counts as TTYD's Attack FX R, G, B, Y, P (with the ROM's sounds unread, that badge's sound plays). Worn, they sound whatever Paper Mario 64 badges and PM64 sounds are set to; with TTYD's own worn too, every badge worn is as likely as the next (a colour worn twice takes turns) |
 | Dizzy Stomp | a Jump that makes the enemy dizzy (it takes Sleepy Stomp's place in the menu while no Sleepy Stomp is worn) |
 | Mega Jump, Mega Smash | Power Jump, Power Smash with one more power level (two of TTYD's badges in one) |
 | Power Quake, Mega Quake | Quake Hammer with one or two more power levels |
@@ -248,7 +254,8 @@ same either way.
 
 Settings > Games and mods > PM64: foes and more > **Tayce T.'s recipes**: Zess T. cooks Paper Mario's dishes too, from Paper Mario's
 own recipes (one ingredient, two ingredients with the Cookbook, and Tayce T.'s dishes cooked with something
-else). Their names, descriptions, icons and what they restore are your ROM's. Rowf, at the Star Haven corner of
+else). Their icons and what they restore are your ROM's, and their names and descriptions too where it has the game's
+language (else Paper Cut's own). Rowf, at the Star Haven corner of
 Rogueport's plaza, comes for them as well and sells the Paper Mario ingredients the game hasn't got.
 
 | Dish | Restores | Notes |
@@ -279,7 +286,7 @@ and Jelly Shrooms ...) are the game's own.
   maps are), so a new game starts a book of its own and the save itself stays the GameCube's.
 
 Online, only when every player has a ROM linked. Without a ROM the dishes in your bag stay food, with the
-game's look and their English names. As with Paper Cut's other items, a copy for Dolphin or a GameCube has them
+game's look and Paper Cut's own names. As with Paper Cut's other items, a copy for Dolphin or a GameCube has them
 sold (docs/SAVE_FILES.md).
 
 ## The partners in a paper look
@@ -320,7 +327,9 @@ rooms, recoloured), so neither game's files are in Paper Cut's.
   short scene. With either Paper Mario 64 **Soundtrack** choice, the room plays Paper Mario's own Star Haven theme
   from your ROM; otherwise the Thousand-Year Door chamber's theme.
 - With your Super Paper Mario disc linked and **Super Paper Mario bosses** on, its bosses wait there to be fought
-  again. That needs no Paper Mario ROM: the room opens for either.
+  again. That needs no Paper Mario ROM: the room opens for either. One more comes (as Sticker Star's do) as soon
+  as each chapter's boss is beaten, Fracktail once Hooktail is, and the board in the room says who comes next and
+  after which chapter.
 
 ## The partners around the world
 

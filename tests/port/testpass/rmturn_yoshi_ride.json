@@ -1,0 +1,72 @@
+{
+ "desc": "Remake look: on Yoshi, both turn together, front only, Mario stays in the saddle through the turn",
+ "groups": [
+  "rmturn"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "library": [
+  "us"
+ ],
+ "env": {
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_STORY": "405",
+  "TTYD_WINDOW_SIZE": "1280x720",
+  "TTYD_MAP": "gor_01",
+  "TTYD_REMAKE_TURN_LOG": "1",
+  "TTYD_EXIT_FRAMES": 6000,
+  "TTYD_PARTY": "4"
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "remake_look": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1,
+  "remake_text_lang": 1,
+  "widescreen": 1
+ },
+ "timeout": 600,
+ "input": [
+  "press_until_control b 1500",
+  "wait 60 # settle",
+  "press x",
+  "wait 60 # up on Yoshi",
+  "stick 90 0 30",
+  "wait 30 # the turn ends",
+  "shot ride_right",
+  "stick -90 0 8",
+  "shot ride_mid",
+  "wait 40 # the turn ends",
+  "shot ride_left",
+  "stick 0 90 30",
+  "shot ride_away",
+  "wait 10",
+  "end"
+ ],
+ "clip": {
+  "from": "@ride_right",
+  "to": "@ride_away",
+  "step": 1,
+  "feature": "Riding Yoshi",
+  "shows": "right -> left -> away"
+ },
+ "expect_shots": [
+  "ride_right",
+  "ride_left",
+  "ride_away"
+ ],
+ "log_must": [
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "^\\[remake3d\\] back "
+ ]
+}

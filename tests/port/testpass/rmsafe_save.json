@@ -1,0 +1,76 @@
+{
+ "desc": "The remake look on: a 0.7.0 file loaded from the title, coins given, saved",
+ "groups": [
+  "remake_night"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_WINDOW_SIZE": "1280x720",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_LABS": null,
+  "TTYD_SETUP_BASELINE": null,
+  "TTYD_EXIT_FRAMES": 40000
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "skip_scenes": 1,
+  "widescreen": 1,
+  "remake_look": 1,
+  "remake_rooms": 1,
+  "remake_menus": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1
+ },
+ "input": [
+  "press_until_seq a 1 4800",
+  "press_until_seq start 6 1200",
+  "wait 600",
+  "press_until_seq a 2 3000",
+  "wait 200",
+  "press_until_control b 3000",
+  "wait_live 1800",
+  "wait 120",
+  "where",
+  "shot loaded",
+  "coins 77",
+  "wait 30",
+  "save",
+  "wait 400",
+  "shot saved",
+  "where",
+  "end"
+ ],
+ "expect_shots": [
+  "loaded",
+  "saved"
+ ],
+ "log_must": [
+  "^\\[remake3d\\] ",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 900,
+ "user_gen": [
+  {
+   "script": "tools/port/old_files.py",
+   "args": [
+    "card",
+    "02_frankly",
+    "--file",
+    "id=00000000a7100001|char=mario|@0.7.0 setup plus,original,"
+   ],
+   "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+  }
+ ]
+}

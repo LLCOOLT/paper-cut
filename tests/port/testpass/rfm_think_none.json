@@ -1,0 +1,58 @@
+{
+ "desc": "A boss whose music has no thinking layer (the Shadow Queen's first battle, las_01, battle 16) with the tester's remake: right pressed in Mario's menu changes nothing, her theme goes on",
+ "groups": [
+  "audio",
+  "remake_music",
+  "remake_fight_music",
+  "remake_think"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "env": {
+  "TTYD_MUSIC_LOG": 1,
+  "TTYD_GOD": "1",
+  "TTYD_REMAKE_MUSIC_DIR": "{remakedir}",
+  "TTYD_REMAKE_SFX": "1",
+  "TTYD_EXIT_FRAMES": 30000,
+  "TTYD_AUDIO_RATE": "48000",
+  "TTYD_AUDIO_WAV": "{out}/mix.wav",
+  "TTYD_MAP": "las_01",
+  "TTYD_STORY": "390",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "1"
+ },
+ "settings": {
+  "remake_music": 1,
+  "background_input": 1
+ },
+ "input": [
+  "wait 200",
+  "until still 900",
+  "wait 7200  # (a fresh user folder: the remake's sound tables are made from its files first, a minute or two)",
+  "battle 16",
+  "until battle menu mario 6000",
+  "wait 30",
+  "press right",
+  "wait 600",
+  "press y",
+  "wait 300",
+  "end"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[music\\] BGM_BOSS_STG8_WITCH: Remake: "
+ ],
+ "log_must_not": [
+  "STUCK",
+  "OSPanic",
+  "\\[input\\] FAIL",
+  "TWICE: ",
+  "can't be played",
+  "its Think layer comes in",
+  "a battle menu is up \\("
+ ],
+ "timeout": 900
+}

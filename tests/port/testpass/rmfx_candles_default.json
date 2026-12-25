@@ -1,0 +1,73 @@
+{
+ "desc": "Remake rooms with Effects not picked (as it comes): the GameCube's candle flames sit on the remake's candles, one player",
+ "groups": [
+  "remake_night"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_WINDOW_SIZE": "1280x720",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_SHOT_FINAL": "1",
+  "TTYD_SHOT_LIVE": "1",
+  "TTYD_CLEAN_FRAME": "1",
+  "TTYD_MAP": "las_29",
+  "TTYD_REMAKE_DEFERRED_CHECK": "1"
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "skip_scenes": 1,
+  "widescreen": 1,
+  "remake_look": 1,
+  "remake_rooms": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1
+ },
+ "input": [
+  "press_until_control b 1500",
+  "wait_live 1800",
+  "wait 240",
+  "where",
+  "shot las_29",
+  "practice warp jin_00",
+  "wait_map jin_00 2400",
+  "press_until_control b 1500",
+  "wait_live 1800",
+  "wait 240",
+  "where",
+  "shot jin_00",
+  "practice warp las_05",
+  "wait_map las_05 2400",
+  "press_until_control b 1500",
+  "wait_live 1800",
+  "wait 240",
+  "where",
+  "shot las_05",
+  "end"
+ ],
+ "expect_shots": [
+  "las_29",
+  "jin_00",
+  "las_05"
+ ],
+ "log_must": [
+  "^\\[remakefx\\] off: ",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 1200
+}

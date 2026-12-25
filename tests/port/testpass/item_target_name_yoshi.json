@@ -1,0 +1,62 @@
+{
+ "desc": "0.7.1: the use-item-on box shows Yoshi's given name",
+ "groups": [
+  "items"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "hei_00",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "4,1,2,3,5,6,7",
+  "TTYD_EXIT_FRAMES": 6000
+ },
+ "settings": {},
+ "input": [
+  "wait 60",
+  "maxhp 99",
+  "maxfp 50",
+  "fp 50",
+  "give 0x94",
+  "wait 30",
+  "battle 4",
+  "wait_seq 4",
+  "wait_command mario 3600",
+  "foe_hp 99",
+  "until battle menu mario 900",
+  "until battle cursor=jump 900",
+  "wait 30",
+  "stick 127 0 3",
+  "wait 12",
+  "stick 127 0 3",
+  "wait 20",
+  "press a",
+  "wait 30",
+  "press a",
+  "wait 30",
+  "shot target_first",
+  "stick 127 0 3",
+  "wait 20",
+  "shot target_partner",
+  "stick -127 0 3",
+  "wait 20",
+  "shot target_back",
+  "press b",
+  "wait 30",
+  "end"
+ ],
+ "expect_shots": [
+  "target_partner"
+ ],
+ "log_must": [
+  "\\[member\\] target name: Yoshi",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\bassert"
+ ],
+ "timeout": 300
+}

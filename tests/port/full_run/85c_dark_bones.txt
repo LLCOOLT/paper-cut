@@ -78,6 +78,8 @@ where
 # took Mario to 30 -275, 78+ off: probe p85c) with the
 # hammer swung left and right between steps (it knocks the pushing bones off), the Veil there (hidden: no push, he
 # doesn't flee), and up again (X) when he comes within 70: rising within 80 stops him 60 frames; within 30, the fight.
+swap_to 5 600                    # (still for 5 seconds here the swarm buries Mario, a Game Over: a step between the
+stick 0 127 2                    # swaps, one more of them once Ms. Mowz's place is filled)
 swap_to 6 600
 where
 stick 0 127 10

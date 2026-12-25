@@ -1,0 +1,50 @@
+{
+ "desc": "Input parity, the mouse in the field: in Rogueport's plaza a left click on the house door right of the gallows (a spot A checks, the game's A_ie_03_f1_doa01 case) walks Mario up to it and A is pressed there: the door opens and Mario goes in, as a controller's A at the door does; the click never pings",
+ "groups": [
+  "input_parity",
+  "mouse_partner",
+  "field_click"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_EXIT_FRAMES": 3000
+ },
+ "settings": {
+  "background_input": 1,
+  "coop_pings": 1
+ },
+ "input": [
+  "press_until_control b 900",
+  "until still 300",
+  "wait 20",
+  "shot before",
+  "dev click check:A_ie_03_f1_doa01",
+  "dev wait 300",
+  "shot after",
+  "where after",
+  "end"
+ ],
+ "expect_shots": [
+  "before",
+  "after"
+ ],
+ "log_must": [
+  "^\\[menu\\] a click on the spot A_ie_03_f1_doa0[12] in the field: Mario walks up to check it \\(A there\\)$",
+  "^\\[menu\\] the click's walk reached the spot A_ie_03_f1_doa0[12] after \\d+ frames: check \\(A\\)$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\[ping\\] player 1 sent a ping",
+  "the click's walk to .* stopped",
+  "\\[flows\\] FAIL",
+  "OSPanic",
+  "STUCK"
+ ],
+ "timeout": 300
+}

@@ -191,6 +191,8 @@
   "wait 15",
   "dev touch stick-down 4",
   "wait 15",
+  "dev touch stick-down 4",
+  "wait 15",
   "dev touch a 4",
   "wait 40",
   "shot region",
@@ -201,6 +203,7 @@
   "end"
  ],
  "log_must": [
+  "\\[pause\\] page open: Checks",
   "\\[pause\\] row 'Adventure/Randomizer/Server': the cursor on it",
   "\\[pause\\] text 'Server' done \\(a click or tap on Done\\): 15 letters",
   "\\[pause\\] text 'Slot' done \\(a click or tap on Done\\): 5 letters",

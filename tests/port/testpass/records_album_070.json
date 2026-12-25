@@ -1,0 +1,72 @@
+{
+ "desc": "An Album as 0.7.0 and playtest 2 wrote it (no name line, no backup), a start with the opening on, File 1 loaded: every entry kept, and a backup made of it",
+ "groups": [
+  "records"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 30000,
+  "TTYD_LABS": "all",
+  "TTYD_SET_lab_scrapbook": "1"
+ },
+ "settings": {
+  "skip_intro": 0,
+  "achievements": 1
+ },
+ "user_gen": [
+  {
+   "script": "tools/port/full_run_card.py",
+   "args": [
+    "92_ending"
+   ],
+   "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+  },
+  {
+   "script": "tools/port/records_seed.py",
+   "args": [
+    "--name",
+    "A",
+    "--album-only",
+    "--from-070"
+   ],
+   "dest": "seeded.txt"
+  }
+ ],
+ "user_kept": [
+  "Album"
+ ],
+ "input": [
+  "wait_map dmo_00 6000",
+  "wait_seq 2 1200",
+  "wait 200",
+  "press_until_seq start 1 4800",
+  "press_until_seq start 6 1200",
+  "wait 420",
+  "press a",
+  "wait 90",
+  "press a",
+  "wait_seq 2 3000",
+  "until map ready 1800",
+  "wait 200",
+  "end"
+ ],
+ "log_must": [
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\[input\\] FAIL",
+  "OSPanic",
+  "\\*\\*\\* crash"
+ ],
+ "timeout": 600,
+ "file_must": {
+  "user/Album/G8ME01/file1.txt.prev": [
+   "^had 131$",
+   "^hint 45$"
+  ]
+ }
+}

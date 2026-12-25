@@ -1,0 +1,77 @@
+{
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "timeout": 900,
+ "desc": "Open world: a file whose black chest in Twilight Town was marked opened though its Black Key was never used (up to 0.7.0): it's shut again and gives its item, once",
+ "groups": [
+  "rando",
+  "randofull"
+ ],
+ "env": {
+  "TTYD_STORY": "21",
+  "TTYD_OPEN_SEED": "RFDEFAULT1",
+  "TTYD_GOD": "1",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_GOD_POWER": "2",
+  "TTYD_EXIT_FRAMES": 40000,
+  "TTYD_MAP": "usu_01",
+  "TTYD_PARTY": "1,2,5",
+  "TTYD_OPEN_ITEMS": "2,3,4,7,9,10,0x23",
+  "TTYD_OPEN_TRACKS": "4:188",
+  "TTYD_OPEN_FLAGS": "1926,1931"
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control a 3000",
+  "where",
+  "walk_to 39 -190 900",
+  "stick 0 127 40",
+  "wait 60",
+  "walk_to 39 -280 200",
+  "wait 60",
+  "walk_to 39 -280 200",
+  "wait 40",
+  "press_until_control b 600",
+  "walk_to 39 -290 300",
+  "walk_to 30 -340 200",
+  "walk_to -20 -360 200",
+  "walk_to -90 -380 200",
+  "walk_to -165 -415 200",
+  "walk_to -250 -450 200",
+  "walk_to -275 -445 100",
+  "wait 60",
+  "walk_to -300 -400 200",
+  "wait 60",
+  "walk_to -300 -400 200",
+  "wait 120",
+  "walk_to -289 -370 200",
+  "press_until_control a 600",
+  "walk_to -274 -377 200",
+  "walk_to -289 -341 40",
+  "press a",
+  "press_until_control a 3000",
+  "walk_to -274 -377 200",
+  "walk_to -289 -341 60",
+  "press_until_control a 3000",
+  "where flag 1931",
+  "where",
+  "walk_to -300 -400 200",
+  "wait 60",
+  "end"
+ ],
+ "log_must": [
+  "was marked opened with its key unused: shut again",
+  "black chest of curse 3: ",
+  "\\[input\\] where flag [^=]*= 1",
+  "chapter 4: story 188 kept",
+  "\\[input\\] end"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "chapter 4: story 188 -> 187"
+ ]
+}

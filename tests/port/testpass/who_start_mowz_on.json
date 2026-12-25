@@ -1,0 +1,51 @@
+{
+ "desc": "Who's speaking, Own names From the start: Hooktail Castle's first meeting with Ms. Mowz (gon_12, story 49, her scene runs on entry): her tag is Ms. Mowz from her first line, before she gives her name; never the game's ?????. Stills: the first tagged balloon, the scene, later",
+ "groups": [
+  "aid_who_speaks",
+  "who_speaks_names",
+  "who_speaks_start"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_PARTY": "1",
+  "TTYD_SPEAKER_SHOT": "1",
+  "TTYD_EXIT_FRAMES": 6000,
+  "TTYD_MAP": "gon_12",
+  "TTYD_STORY": "49"
+ },
+ "settings": {
+  "who_speaks": 1,
+  "who_speaks_names": 1,
+  "background_input": 1,
+  "playable_luigi": 0,
+  "skip_any_scene": 0
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "wait 300",
+  "shot scene",
+  "wait 900",
+  "shot later",
+  "end"
+ ],
+ "log_must": [
+  "^\\[speaker\\] own names from the start$",
+  "^\\[speaker\\] Ms\\. Mowz \\(c_tyutyu",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "^\\[speaker\\] \\?\\?\\?\\?\\? \\(c_tyutyu",
+  "OSPanic",
+  "STUCK",
+  "\\*\\*\\* crash"
+ ],
+ "timeout": 600,
+ "expect_shots": [
+  "balloon"
+ ]
+}

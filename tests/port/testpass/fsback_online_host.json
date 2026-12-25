@@ -1,0 +1,59 @@
+{
+ "desc": "Back to file select while hosting online: the host leaves the room first (its 'where now' window dropped), goes to its title and on to the files; the guest is told the host left, its copy of the adventure kept",
+ "groups": [
+  "online",
+  "online_aurora",
+  "file_select_back"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "21",
+  "TTYD_GOD": 1,
+  "TTYD_EXIT_FRAMES": 2800
+ },
+ "online": {
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 2700"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_FILE_SELECT_BACK_AT": "1500"
+    },
+    "log_must": [
+     "\\[file-select\\] asked \\(.*, online",
+     "\\[file-select\\] online: left the room",
+     "\\[file-select\\] at the title",
+     "\\[file-select\\] at the file select"
+    ],
+    "log_must_not": [
+     "end: chose",
+     "\\[file-select\\] .*never came"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait 2700"
+    ],
+    "log_must": [
+     "co-op",
+     "\\[sync\\] f\\d+ co-op: the host left the room"
+    ]
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false,
+   "linked": false
+  }
+ },
+ "timeout": 600
+}

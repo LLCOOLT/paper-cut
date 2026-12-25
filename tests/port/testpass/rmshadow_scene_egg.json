@@ -1,0 +1,59 @@
+{
+ "desc": "The runaway egg round the plaza: no shadow on its run, nor a round one; the others keep theirs",
+ "groups": [
+  "rmshadow",
+  "rmshadow_scene"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_MAP": "tou_01",
+  "TTYD_STORY": "135",
+  "TTYD_EXIT_FRAMES": 12000,
+  "TTYD_SHOT_FINAL": "1",
+  "TTYD_WINDOW_SIZE": "1280x720",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_MODELS": "1",
+  "TTYD_REMAKE_MAPS": "1",
+  "TTYD_REMAKE_PERALOG": "1"
+ },
+ "settings": {
+  "skip_any_scene": 0,
+  "background_input": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1
+ },
+ "input": [
+  "wait 120 # dwell",
+  "shot s01",
+  "wait 120 # dwell",
+  "shot s02",
+  "wait 120 # dwell",
+  "shot s03",
+  "wait 120 # dwell",
+  "shot s04",
+  "wait 120 # dwell",
+  "shot s05",
+  "end"
+ ],
+ "expect_shots": [
+  "s01",
+  "s02",
+  "s03",
+  "s04",
+  "s05"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[paper\\] scene shadow tou_01: set 1, 1 marked$"
+ ],
+ "log_must_not": [
+  "OSPanic"
+ ],
+ "timeout": 900,
+ "new": true
+}

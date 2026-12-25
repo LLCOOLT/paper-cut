@@ -14,6 +14,9 @@ import json
 import os
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from scenario_write import keep_release  # noqa: E402
+
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 OUT = os.path.join(ROOT, "tests", "port", "testpass")
 LABS_ON = "all,-pm64_integration"  # (the house's: the 2.0 stage on)
@@ -39,7 +42,7 @@ NO_FAULT = ["didn't load", "Assertion", "No messages", "font: no glyph for", "\\
 PICK = {
     "pad": ["press a", "wait 40", "shot choice", "press a"],
     "keys": ["key Space 4", "wait 40", "shot choice", "key Space 4"],
-    "touch": ["tap choice:0", "wait 40", "shot choice", "tap choice:0"],
+    "touch": ["tap choice:0", "wait 40", "shot choice"],  # (a tap on the row chooses it: a second tap had no row)
 }
 
 # the Journal: Start, the Journal's tab (the fourth right at story 405), A opens its list, down to the Tattle Log,
@@ -79,6 +82,7 @@ STORY_FROM = {
     "cortez": 274, "commuter": 283, "engineer": 283, "goldbob": 339, "mayor_bob": 354, "nitoro": 353, "xnaut": 361,
     "frankly": 402, "merluvlee": 402,
 }
+STANDS_FROM = dict(STORY_FROM, commuter=303, frankly=403)  # (the first story their rooms' scripts stand them at)
 
 
 def esc(s):
@@ -171,6 +175,9 @@ def build():
             ["challenge", "after", "journal_list", "book_1", "turn_r", "turn_stick", "turn_tap_left", "turn_tap_right"],
             settings=settings, groups=["cards3_look"], extra=extra)
         out["cards3_journal_" + look]["log_must"].append(JOURNAL_LOG)
+        # (each tap aimed at its page and turned it: "tap book:left" read as 0 0 once tapped the picture's middle)
+        out["cards3_journal_" + look]["log_must"] += [r"^\[cards3\] Card players book: a tap on the %s page$" % side
+                                                      for side in ("left", "right")]
 
     # the Tattle cards switch off: the deckhand's talk is his own, no Card players entry in the Journal
     out["cards3_off"] = scenario(
@@ -245,18 +252,24 @@ def build():
     window = ["wait_seq 2 3000", "press_until_control b 3000", "wait 60", "shot clip_start"]
     shots, seen = [], set()
     for key, map_, name in sorted((r for r in ROSTER if r[1] != "aji_01"), key=lambda r: STORY_FROM[r[0]]):
-        window += ["story " + str(STORY_FROM[key]), "practice warp " + map_, "wait 420"]
-        if (map_, STORY_FROM[key]) not in seen:
-            seen.add((map_, STORY_FROM[key]))
-            window += ["shot " + map_ + "_" + str(STORY_FROM[key])]
-            shots.append(map_ + "_" + str(STORY_FROM[key]))
+        at = STANDS_FROM[key]
+        window += ["story " + str(at), "practice warp " + map_, "wait 420"]
+        if (map_, at) not in seen:
+            seen.add((map_, at))
+            window += ["shot " + map_ + "_" + str(at)]
+            shots.append(map_ + "_" + str(at))
+        if key == "cortez":  # (the last visit there)
+            window += ["goto 535 35 -1190", "wait 240"]
     out["cards3_story_window"] = scenario(
         "Card players across the journey: every card player but the X-Naut at the first story point they are offered "
-        "from, a practice warp to their room then: each one's NPC there and their talk offering cards at that story, "
-        "a still of each room",
-        {"TTYD_MAP": "gor_00", "TTYD_STORY": "23", "TTYD_CARDS_AUTO": "0", "TTYD_CARDS3_FORCE_WIN": "0"},
+        "from, a practice warp to their room then (the businessman at 303 and Frankly at 403, the first their scripts "
+        "stand them at): each one standing there (never under the floor) and their talk offering cards at that story, "
+        "a still of each room. Whacka comes up once Mario is near him, so Mario goes there; the flags a played file "
+        "has by each point are set (the Great Tree left after chapter 2, Glitzville left as the champion)",
+        {"TTYD_MAP": "gor_00", "TTYD_STORY": "23", "TTYD_CARDS_AUTO": "0", "TTYD_CARDS3_FORCE_WIN": "0",
+         "TTYD_GSWF": "2402,2403,2496,2884"},
         window,
-        ["\\[cards3\\] " + esc(name) + "'s talk offers cards in " + map_ + "(_[a-z])? \\(story " + str(STORY_FROM[key]) +
+        ["\\[cards3\\] " + esc(name) + "'s talk offers cards in " + map_ + "(_[a-z])? \\(story " + str(STANDS_FROM[key]) +
          "\\)" for key, map_, name in ROSTER if map_ != "aji_01"],
         shots, groups=["cards3_sweep"], timeout=1800)
     del out["cards3_story_window"]["clip"]
@@ -294,7 +307,7 @@ def main():
     bad = 0
     for name, data in sorted(build().items()):
         path = os.path.join(OUT, name + ".json")
-        text = json.dumps(data, indent=1, ensure_ascii=False) + "\n"
+        text = json.dumps(keep_release(path, data), indent=1, ensure_ascii=False) + "\n"  # (a hand-set "release" kept)
         if check:
             try:
                 same = open(path, encoding="utf-8").read() == text

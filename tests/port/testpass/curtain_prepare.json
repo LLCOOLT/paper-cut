@@ -26,7 +26,6 @@
   "TTYD_WATCHDOG": 300
  },
  "settings": {
-  "settings_advanced": 1,
   "remake_look": 1
  },
  "log_must": [
@@ -36,7 +35,7 @@
   "^\\[remake ui\\] \\d+ pieces made",
   "^\\[remake icons\\] Tattle pictures: [1-9]\\d* made, \\d+ missing, 0 failed$",
   "^\\[remake icons\\] [1-9]\\d* made, \\d+ not in the remake's set, \\d+ not on this disc, 0 failed$",
-  "^\\[remake ui\\] [1-9]\\d* pieces made, \\d+ rows not in the remake, \\d+ not on this disc, 0 failed$",
+  "^\\[remake ui\\] [1-9]\\d* pieces made, 0 rows not in the remake, \\d+ not on this disc, 0 failed$",
   "^\\[remake\\] both sets prepared"
  ],
  "file_must": {

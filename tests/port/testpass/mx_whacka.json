@@ -29,6 +29,8 @@
   "shot k0_floor100",
   "where npcs",
   "talk pg_whacka",
+  "wait 400",
+  "hit pg_whacka 30000",
   "wait 240",
   "shot k1_battle",
   "wait 1200",
@@ -49,7 +51,9 @@
  ],
  "log_must": [
   "\\[postgame\\] Whacka beaten in the Pit",
-  "GSW\\(721\\)[^\\n]*= 8|721[^\\n]*8"
+  "GSW\\(721\\)[^\\n]*= 8|721[^\\n]*8",
+  "^\\[postgame\\] Whacka: hit, his line$",
+  "^\\[postgame\\] Whacka: the fight starts$"
  ],
  "log_must_not": [
   "OSPanic"

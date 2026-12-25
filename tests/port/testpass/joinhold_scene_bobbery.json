@@ -1,0 +1,124 @@
+{
+ "desc": "The story's own scene in which Bobbery joins (the full run's 63_bobbery_crew), Bombette already put on the place: the scene, and the room after it, keep Bobbery until Bombette is picked; then Bombette is out",
+ "groups": [
+  "joinhold",
+  "pm64"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "user_gen": [
+  {
+   "script": "tools/port/full_run_card.py",
+   "args": [
+    "63_bobbery_crew"
+   ],
+   "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+  },
+  {
+   "script": "tools/port/full_run_card.py",
+   "args": [
+    "63_bobbery_crew"
+   ],
+   "dest": "start.gci"
+  }
+ ],
+ "env": {
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_GOD": 1,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_STORY_WATCH": 120,
+  "TTYD_GOD_POWER": 4,
+  "TTYD_AUTO_CHOICE": "pc_cj_rows:1",
+  "TTYD_WATCHDOG": 60,
+  "TTYD_LOAD_SAVE": "{out}/user/start.gci",
+  "TTYD_PM64_ROM": "{pm64rom}"
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "practice member 10 join",
+  "gsw 2014 3",
+  "press_until_control a 3000",
+  "walk_to e_bero1 1500",
+  "press_until_control a 3000",
+  "walk_to e_bero 1200",
+  "press_until_control a 3000",
+  "walk_to e_bero 1200",
+  "press_until_control a 6000",
+  "walk_to -110 0 600",
+  "stick 127 0 12 a",
+  "wait 30",
+  "press a",
+  "wait 40",
+  "walk_to 300 100 1200",
+  "walk_to 450 100 300",
+  "walk_to 540 90 300",
+  "walk_to 520 0 300",
+  "walk_to 305 0 300",
+  "stick -127 0 28 a",
+  "walk_to 205 0 100",
+  "stick -127 0 28 a",
+  "walk_to 140 0 100",
+  "press x",
+  "wait 30",
+  "stick -127 0 25",
+  "stick -127 0 62 a",
+  "hold a 8",
+  "wait 30",
+  "stick -50 0 12",
+  "stick -127 0 70 a",
+  "hold a 8",
+  "wait 20",
+  "press b",
+  "wait 30",
+  "walk_to -260 0 200",
+  "stick -127 0 20 a",
+  "wait 20",
+  "stick -60 127 20 a",
+  "wait 20",
+  "walk_to -250 -40 200",
+  "stick 127 0 20 a",
+  "wait 20",
+  "walk_to e_bero 2000",
+  "press_until_control a 3000",
+  "walk_to e_bero 1500",
+  "press_until_control a 6000",
+  "walk_to npc sjis:83548393835f815b8358 900",
+  "press a",
+  "wait 60",
+  "press a",
+  "wait 30",
+  "press a",
+  "press_until_story a 238 1200",
+  "press_until_control a 3000",
+  "wait 60",
+  "hold right 4",
+  "press b",
+  "wait 1800",
+  "practice member 3 show",
+  "press_until_control a 6000",
+  "wait 60",
+  "practice member 3 show",
+  "practice member 10 wear",
+  "wait 200",
+  "practice member 10 show",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "(?s)member 3 show: [^\\n]* worn 1;.*member 3 show: [^\\n]* worn 1;.*member 10 wear: [^\\n]* worn 1;.*member 10 show: [^\\n]* worn 1;",
+  "^\\[input\\] end"
+ ],
+ "allow_failures": [
+  "input",
+  "stuck"
+ ],
+ "timeout": 900,
+ "new": true,
+ "settings": {
+  "pm64_partners": 1,
+  "pm64_join": 0,
+  "pm64_met_all": 0
+ }
+}

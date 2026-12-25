@@ -4,7 +4,7 @@ Two games play together online when they have the same disc and the same protoco
 statesync.h's PORT_SYNC_PROTOCOL), whatever their builds. So a build that changes what crosses must bump
 it, or a game a commit older takes its messages as something else. This reads every message's size
 (the WIRE_SIZE lines of port/src/common and port/include/port) and the message types (statesync.h's
-SS_MSG_ and SS_R_ values), and compares their digest with the record, tests/port/sync_protocol.txt:
+SS_MSG_ and SS_R_ values, and SS_ABIL_'s: a hello's bit never moves), and compares their digest with the record, tests/port/sync_protocol.txt:
 
 - the same protocol, another layout: fails (bump PORT_SYNC_PROTOCOL, then --update);
 - a newer protocol than the record: fails until --update writes the record again;
@@ -34,7 +34,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 HEADER = os.path.join(REPO, "port", "include", "port", "statesync.h")
 RECORD = os.path.join(REPO, "tests", "port", "sync_protocol.txt")
 WIRE = re.compile(r"^\s*WIRE_SIZE\(\s*(\w+)\s*,\s*(\w+)\s*\)\s*;", re.M)
-TYPE = re.compile(r"^\s*(SS_(?:MSG|R)_\w+)\s*=\s*(\w+)", re.M)
+TYPE = re.compile(r"^\s*(SS_(?:MSG|R|ABIL)_\w+)\s*=\s*(\w+)", re.M)
 PROTOCOL = re.compile(r"^\s*#\s*define\s+PORT_SYNC_PROTOCOL\s+(\d+)", re.M)
 HUB_HEADER = os.path.join(REPO, "port", "include", "port", "hub.h")
 HUB_SOURCE = os.path.join(REPO, "port", "src", "common", "hub_pc.c")

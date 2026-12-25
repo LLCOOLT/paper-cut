@@ -1,0 +1,71 @@
+{
+ "desc": "A modified guest asks the relay for the host's place while the host is there. The relay refuses it, and the host plays on. Before, every guest held the host's ticket and that put the host out (the real relay's code, docs/ONLINE_RELAY.md \"Who hosts a room\": an older relay fails it)",
+ "groups": [
+  "online"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "gor_01"
+ },
+ "online": {
+  "link": "local",
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 60",
+     "coins 150",
+     "wait_peer here 60000",
+     "wait 9000"
+    ],
+    "env": {
+     "TTYD_SET_lab_succession": "1",
+     "TTYD_SET_lab_handoff": "1",
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_EXIT_FRAMES": 60000
+    },
+    "log_must": [
+     "net: the relay: this game is the room's host number 1"
+    ],
+    "log_must_not": [
+     "Replaced: another game took this place",
+     "this game joins it as a player",
+     "the room passed to its host number",
+     "\\] f[0-9]+ end: "
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait_peer here 60000",
+     "wait 12000"
+    ],
+    "env": {
+     "TTYD_SET_lab_succession": "1",
+     "TTYD_SET_lab_handoff": "1",
+     "TTYD_EXIT_FRAMES": 60000,
+     "TTYD_SYNC_TEST_TAKE": "3000"
+    },
+    "checked": false,
+    "exit": "any",
+    "log_must": [
+     "test: a modified game asks for the host's place \\(the host there, with its own ticket\\)",
+     "the relay doesn't give this game the host's place"
+    ],
+    "log_must_not": [
+     "net: the relay: this game is the room's host number"
+    ]
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false,
+   "linked": false,
+   "names": false
+  }
+ },
+ "timeout": 480
+}

@@ -1,0 +1,73 @@
+{
+ "desc": "Day and night in the Great Tree (mri_06): the blue seen between the trunks is deep night blue at night, not the day's bright blue",
+ "groups": [
+  "daynight",
+  "looks"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "env": {
+  "TTYD_MAP": "mri_06",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 3000,
+  "TTYD_AUTO_BATTLE": "1"
+ },
+ "settings": {
+  "daynight": 1,
+  "widescreen": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "background_input": 1,
+  "skip_any_scene": 1
+ },
+ "input": [
+  "press_until_control b 3000",
+  "wait 60",
+  "setting daynight_test_hour 93",
+  "wait 150",
+  "shot night",
+  "wait 2",
+  "end"
+ ],
+ "expect_shots": [
+  "night"
+ ],
+ "log_must": [
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "(?i)validation error",
+  "(?i)device lost",
+  "(?i)WGSL",
+  "(?i)shader.*(error|failed)",
+  "daynight: day and night isn't supported",
+  "\\*\\*\\* crash"
+ ],
+ "timeout": 420,
+ "new": true,
+ "hue_check": {
+  "night": [
+   {
+    "what": "bright blue between the trunks",
+    "box": [
+     0,
+     0,
+     1,
+     0.65
+    ],
+    "hue": [
+     195,
+     235
+    ],
+    "sat": 0.45,
+    "light": [
+     0.3,
+     0.85
+    ],
+    "max": 0.02
+   }
+  ]
+ }
+}

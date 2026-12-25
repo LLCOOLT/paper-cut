@@ -81,7 +81,19 @@
   "rules_doopliss_shed": 1,
   "rules_glitz_conditions": 1,
   "rules_tremor_stagehand": 1,
-  "remake_pipe_room": 1
+  "remake_pipe_room": 1,
+  "rules_hints_once": 1,
+  "remake_great_tree_music": 1,
+  "remake_ledge_drops": 1,
+  "remake_spring_ceiling": 1,
+  "rules_glitz_pay": 1,
+  "rules_hurt_mercy": 1,
+  "rules_audience_gifts": 1,
+  "rules_status_turns": 1,
+  "rules_run_streak": 1,
+  "rules_glitz_clear_head": 1,
+  "rules_merlee_99": 1,
+  "rules_enemy_levels": 1
  },
  "input": [
   "wait 240",
@@ -191,7 +203,19 @@
    "(?m)^rules_doopliss_shed=1$",
    "(?m)^rules_glitz_conditions=1$",
    "(?m)^rules_tremor_stagehand=1$",
-   "(?m)^remake_pipe_room=1$"
+   "(?m)^remake_pipe_room=1$",
+   "(?m)^rules_hints_once=1$",
+   "(?m)^remake_great_tree_music=1$",
+   "(?m)^remake_ledge_drops=1$",
+   "(?m)^remake_spring_ceiling=1$",
+   "(?m)^rules_glitz_pay=1$",
+   "(?m)^rules_hurt_mercy=1$",
+   "(?m)^rules_audience_gifts=1$",
+   "(?m)^rules_status_turns=1$",
+   "(?m)^rules_run_streak=1$",
+   "(?m)^rules_glitz_clear_head=1$",
+   "(?m)^rules_merlee_99=1$",
+   "(?m)^rules_enemy_levels=1$"
   ]
  }
 }

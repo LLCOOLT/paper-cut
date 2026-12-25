@@ -1,0 +1,3 @@
+# from the story chain's 72_train_ticket (tools/port/rando_legs.py)
+#at -6 -5 -193
+walk_to n_bero 900

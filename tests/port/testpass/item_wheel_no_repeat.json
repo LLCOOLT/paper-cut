@@ -1,0 +1,50 @@
+{
+ "desc": "The Item wheel with nothing in the bag for the field, no Paper Curse: R held three times, a pause between: 'no item in the bag can be used here' is said the first time only (it stood over the picture at every hold: a player's report)",
+ "groups": [
+  "item_wheel"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_LABS": "item_wheel",
+  "TTYD_EXIT_FRAMES": 2000
+ },
+ "settings": {
+  "background_input": 1,
+  "item_wheel": 1
+ },
+ "input": [
+  "until still 1200",
+  "wait 20",
+  "dev hold key r 60",
+  "dev wait 40",
+  "shot said",
+  "dev wait 240",
+  "dev hold key r 60",
+  "dev wait 40",
+  "shot again",
+  "dev wait 200",
+  "dev hold key r 60",
+  "dev wait 100",
+  "end"
+ ],
+ "expect_shots": [
+  "said",
+  "again"
+ ],
+ "log_must": [
+  "\\[itemwheel\\] not opened: Item wheel: no item in the bag can be used here\\.",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "(?s)\\[itemwheel\\] not opened.*\\[itemwheel\\] not opened",
+  "\\[itemwheel\\] open:",
+  "\\[flows\\] FAIL"
+ ],
+ "timeout": 300
+}

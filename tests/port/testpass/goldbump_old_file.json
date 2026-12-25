@@ -1,0 +1,119 @@
+{
+ "desc": "The golden Whacka Bump (port/include/port/gold_bump.h), a file that beat Whacka in the Pit before it was made (the win's flag alone, GSWF 8100), its first time with the remake linked ({remakedir}), every remake look off: it stands last in the Important Things with the remake's picture, name and description, and on the shelf in Mario's house; then saved",
+ "groups": [
+  "t_postgame",
+  "goldbump"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "user_gen": [
+  {
+   "script": "tools/port/mp_card.py",
+   "dest": "start.gci",
+   "args": [
+    "tests/port/full_run/checkpoints/{version}/92_ending.sav",
+    "--region",
+    "{version}",
+    "--card"
+   ]
+  }
+ ],
+ "env": {
+  "TTYD_REMAKE_MUSIC_DIR": "{remakedir}",
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1,2",
+  "TTYD_ACHIEVEMENT_FILE": "1",
+  "TTYD_EXIT_FRAMES": 30000
+ },
+ "settings": {
+  "pg_pit_whacka": 1,
+  "fast_travel": 1,
+  "background_input": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "flag 5085",
+  "flag 8100",
+  "wait 9000",
+  "press_until_control b 3000",
+  "press_until_menu start 600",
+  "wait 60",
+  "press_until_tab right 2",
+  "press a",
+  "wait 60",
+  "press down",
+  "wait 30",
+  "press a",
+  "wait 60",
+  "press right",
+  "wait 40",
+  "shot old_item",
+  "press b",
+  "wait 30",
+  "press b",
+  "wait 30",
+  "press b",
+  "wait 30",
+  "press b",
+  "wait 60",
+  "save",
+  "wait 120",
+  "press_until_menu start 600",
+  "wait 60",
+  "press_until_tab right 4",
+  "press a",
+  "wait 40",
+  "press a",
+  "wait 120",
+  "press x",
+  "wait 60",
+  "press a",
+  "wait_map aaa_00 900",
+  "expect control 300",
+  "walk_to 165 -15 300",
+  "walk_to 95 -85 300",
+  "walk_to A_ie_door stop 300",
+  "press a",
+  "wait 180",
+  "shot old_house",
+  "walk_to 22 -204 150",
+  "wait 30",
+  "shot old_shelf0",
+  "walk_to -30 -233 200",
+  "hold down 8",
+  "wait 40",
+  "where",
+  "shot old_shelf",
+  "press a",
+  "wait 90",
+  "shot old_text",
+  "end"
+ ],
+ "log_must": [
+  "^\\[gold bump\\] remake linked: its words read \\(language \\d+\\), picture the remake's$",
+  "^\\[gold bump\\] in the Important Things: yes$",
+  "^\\[gold bump\\] icon: the remake's picture \\(\\d+ x \\d+\\)$",
+  "^\\[trophy-shelf\\] placed \\d+: .*, item 366 at ",
+  "^\\[trophy-shelf\\] examine \\d+ \\(Bump in the Road\\)$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\[input\\] FAIL",
+  "font: no glyph for",
+  "trophy-shelf\\] placed \\d+: .*no item slot",
+  "first win: given"
+ ],
+ "expect_shots": [
+  "old_item",
+  "old_shelf"
+ ],
+ "timeout": 500
+}

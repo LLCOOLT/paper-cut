@@ -1,0 +1,37 @@
+{
+ "desc": "Playtest of 0.7.1: player 2's controller never rumbled. Brothers mode with player 2 seated: the game's rumble on controller 1 ($TTYD_RUMBLE_TEST) reaches player 2's controller too (port 1's motor commands), and its stop",
+ "groups": [
+  "brothers",
+  "coop",
+  "release"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_PARTY": "1",
+  "TTYD_SET_second_player": "1",
+  "TTYD_SET_brothers_mode": "1",
+  "TTYD_MAP": "hei_00",
+  "TTYD_STORY": "11",
+  "TTYD_EXIT_FRAMES": 600,
+  "TTYD_RUMBLE_TEST": "300",
+  "TTYD_RUMBLE_LOG": "1",
+  "TTYD_P2_PRESS": "right@150+2"
+ },
+ "input": [
+  "wait 500",
+  "end"
+ ],
+ "log_must": [
+  "^\\[coop\\] player 2's controller rumbles with player 1's",
+  "^\\[rumble\\] port 1: rumble",
+  "^\\[rumble\\] port 1: (stop|hard stop)"
+ ],
+ "log_must_not": [
+  "OSPanic"
+ ],
+ "timeout": 300
+}

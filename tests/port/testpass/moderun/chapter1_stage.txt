@@ -164,6 +164,7 @@ where have 139
 walk_to e_bero 3000              # hei_05
 press_until_control a 3000
 where
+give 139                         # a second POW Block: the bush's went on hei_04's Paragoomba pair on the way out
 walk_to -118 -40 600             # before the west pillar (as hei_03's)
 hold up 6
 press a                          # it shakes: the Bristles jump down

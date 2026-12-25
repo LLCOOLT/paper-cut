@@ -7,8 +7,11 @@ Ways to change how the game looks, all in the **Wardrobe** (Y, or its **Wardrobe
 The Wardrobe's page shows the one being dressed on the left, turning slowly in
 his idle animation, and the rows on the right (`port/src/aurora/wardrobe_aurora.c`):
 
-- **Mario:** **Looks** (Mario as Luigi, Wario, Waluigi or Fire Mario in one
-  press), **Cap and shirt**, **Overalls**, **Outline**, **Costume** (below).
+- **Mario:** **Looks** (Mario as Luigi, Wario, Waluigi, Fire Mario or Ice Mario in
+  one press; Luigi has Fire Luigi and Ice Luigi), **Cap and shirt**, **Overalls**, **Outline**, **Costume** (below).
+- **Peach:** **Hairstyle** (Original or Ponytail: her hair tied up as after her
+  shower in the X-Naut Fortress, with that scene's smile and blush, wherever
+  she appears; not on the remake look's model).
 - **Partners**, in the order they join, each with their parts: Goombella's
   Hair and Helmet, Koops's Shell and Hoodie, Flurrie's Hair, Dress and Jewelry
   (her necklace, earrings and bracelets),
@@ -36,12 +39,20 @@ colours on the characters you play, and you see theirs (docs/ONLINE_COLOURS.md);
 the status bar's and menus' colours and the theme stay your own.
 
 **Outline** is the ink the game draws a character with, one colour for each.
-It starts on **Auto**: while the character's main part (Mario's cap, Peach's
-dress, Bowser's skin, Flurrie's dress, ...; the next part when that one is the
-game's own) has a colour of its own, the line is a deeper shade of it, as much
-darker as the game's own line is than the part's own colour; otherwise it is the
-game's own line. Yoshi's colours each have their own line already, so his Auto
-is the game's line. **Original** keeps the game's line whatever the parts wear,
+It starts on **Auto**: each stretch of the line follows the part it borders.
+The cap's line takes the cap's colour, the overalls' line the overalls', the
+dress's the dress's, in field and battle, on the GameCube look and the remake
+look. Each stretch is the game's own line at that spot, moved the way its part's
+colour moved: the hue turned as far, saturation and lightness scaled the same.
+The line keeps the darkness the game gives it against that part, so a part in
+the game's own colour keeps the game's own line, and a colour near it keeps
+nearly the same line. A white part still gets a dark line, and a
+dark part (navy, brown, black) a line in its own deeper shade, never black. Lines beside a part
+left in the game's colour, or with no Wardrobe row (skin, shoes), keep the
+game's ink. The Wardrobe's swatch shows the main part's line (Mario's cap,
+Peach's dress, Bowser's skin, ...; the next part when that one is the game's
+own). Yoshi's colours each have their own line already, so his Auto is the
+game's line. **Original** keeps the game's line whatever the parts wear,
 and the named and custom colours set it outright.
 
 The outline is one colour for each:
@@ -92,6 +103,8 @@ The Wardrobe's **Saved looks**, under the pick's rows, keep whole looks to wear 
 Looks are kept for the device, not the save file, in the user folder's `wardrobe_looks.txt`. A look's **Play as** is put on only where the settings page could change it: not online (the host's pick is everyone's), in a replay or in Brothers mode; the look's colours and costume are still worn and the help box says so. How it works: `port/src/aurora/wardrobe_looks_aurora.c`.
 
 How it works: `port/src/common/costume_pc.c`. Each costume is a row of its table: the enemy's model and the animation it stands in, the names of the model's parts that make the outfit, what it sits on (Mario's hat, body or whole figure), its size against his height, where it sits (toward his back, up) and in front of or behind him. The parts' names are the model's groups as the character tools list them ([CHARACTERS.md](CHARACTERS.md): `model.json`'s `groups`). The animation driver draws only those parts while the costume is drawn (`gPortAnimShapeMask` in `src/driver/animdrv.c`) and gives each part's place (`portAnimPoseGroupMatrices`), which is how the outfit is measured and fitted. Where it sits on each wearer's models (Mario's in the field, from behind and in battle, and each Play as pick's) is data: `port/src/common/costume_fit.inc`, written by `tools/port/gen_costume_fit.py` from the models as the game builds them, fastens each one's hat, body and whole figure to a group of that model's rig, so a costume follows the part it sits on through every animation; the same file has each costume's fit on each pick.
+
+From behind (Mario's `a_mario_r`, Peach's and Bowser's back views) a costume has a picture of its own. The enemies are never seen from behind in the game, so it's made at startup from their own drawings on your disc by `port/assets/luigi/art/recipes/costume_back.recipe`: the whole Koopa shell seen from outside, a pair of wings (worn from the front too), the Boo without its face, the key end-on, the Buzzy Beetle's dome and the Spiny's spikes in a shell's rim; they're the cards of a small model of the port's own, `a/pc_costume_back` (`tools/port/costume_back.py`). The hood is the X-Naut's without its goggles, the helmet the same from every side. Luigi's away poses show his front, as on the disc, so what he wears on his back stays behind him. `tools/port/costume_sheet.py` draws every costume on every wearer's model without the game, and its `--check` looks at each one in every animation from behind: all of it seen, and on the wearer.
 
 ## Partner skins
 

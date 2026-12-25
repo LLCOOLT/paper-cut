@@ -1,0 +1,55 @@
+{
+ "desc": "As itemsave_cook, in a user folder with the remake's 2D sets made (remake2d_prepare), for the remake's Journal",
+ "groups": [
+  "cooking",
+  "pm64_recipes"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_PM64_ROM": "{pm64rom}",
+  "TTYD_LOAD_SAVE": "{out}/user/start.gci",
+  "TTYD_LOAD_SAVE_SLOT": "0",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 3000
+ },
+ "settings": {
+  "pm64_recipes": 1,
+  "skip_scenes": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "until control 3000",
+  "wait 120",
+  "practice cooked 0x1B4",
+  "save",
+  "wait 60",
+  "end"
+ ],
+ "log_must": [
+  "^\\[practice\\] cooked 0x1B4: 1$",
+  "^\\[input\\] save: "
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\bassert",
+  "\\[input\\] (FAIL|STUCK)",
+  "\\[flows\\] (FAIL|STUCK)"
+ ],
+ "timeout": 400,
+ "user_gen": [
+  {
+   "script": "tools/port/mp_card.py",
+   "dest": "start.gci",
+   "args": [
+    "tests/port/full_run/checkpoints/{version}/02_frankly.sav",
+    "--region",
+    "{version}",
+    "--card"
+   ]
+  }
+ ],
+ "user_from": "remake2d_prepare"
+}

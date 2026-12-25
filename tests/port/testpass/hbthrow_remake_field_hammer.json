@@ -1,5 +1,5 @@
 {
- "desc": "Hammer Bro in the field, remake look (playtest 3, 'HAMER BROS THOROW': a second Hammer Bro spun over the first, no hammer): tik_07 after chapter 5's X-Nauts retreat, Remake characters on: the Hammer Bro the remake's (BRSH, named by key: the characters ask for the remake's names themselves). Mario walks up to the room's Hammer Bro until it sees him: the '!' over it, its wind-up (BRO_A_1A), and its hammer (its helper NPC slave_0, the Hammer Bro's file in BRO_A_1B) thrown in an arc at Mario as the GameCube's spinning hammer, never the remake's whole Hammer Bro at the hammer's place (logged as not a character: a part thrown apart from its unit). Field projectiles hurt off: the hammer reaching Mario starts the battle, the enemy's first strike. Stills every 8 frames over the throw",
+ "desc": "Hammer Bro in the field, remake look (playtest 3, 'HAMER BROS THOROW': a second Hammer Bro spun over the first, no hammer): tik_07 after chapter 5's X-Nauts retreat, Remake characters on: the Hammer Bro the remake's (#h510304a76914a4ce, named by key: the characters ask for the remake's names themselves). Mario walks up to the room's Hammer Bro until it sees him: the '!' over it, its wind-up (BRO_A_1A), and its hammer (its helper NPC slave_0, the Hammer Bro's file in BRO_A_1B) thrown in an arc at Mario as the GameCube's spinning hammer, never the remake's whole Hammer Bro at the hammer's place (logged as not a character: a part thrown apart from its unit). Field projectiles hurt off: the hammer reaching Mario starts the battle, the enemy's first strike. Stills every 8 frames over the throw",
  "groups": [
   "rmcharsonly",
   "hbthrow"
@@ -69,7 +69,7 @@
   "battle"
  ],
  "log_must": [
-  "^\\[remake3d\\] c_burosu_h BRO_\\w+ -> BRSH\\.bfres\\.zst ",
+  "^\\[remake3d\\] c_burosu_h BRO_\\w+ -> #h510304a76914a4ce\\.bfres\\.zst ",
   "^\\[remake3d\\] not a character: c_burosu_h BRO_A_1B \\(a part thrown apart from its unit\\): the GameCube's$",
   "^\\[fbat\\] the enemy struck first",
   "^\\[input\\] end$"

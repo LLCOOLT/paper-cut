@@ -1,0 +1,3 @@
+# from the story chain's 69b_cortez (tools/port/rando_legs.py)
+#at -98 45 -255
+walk_to A_b_bero03 600

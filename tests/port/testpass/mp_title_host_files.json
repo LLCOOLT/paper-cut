@@ -25,12 +25,8 @@
     "input": [
      "wait_seq 1 2000",
      "wait 420",
-     "press down",
-     "wait 20",
      "press a",
      "wait 45",
-     "press down",
-     "wait 20",
      "press a",
      "wait 120",
      "shot 10_room_open_on_title",
@@ -52,7 +48,8 @@
     ],
     "env": {
      "TTYD_SYNC_TEST_RELAY": "127.0.0.1:{relay}",
-     "TTYD_FILES_NEW": "0:1"
+     "TTYD_FILES_NEW": "0:1",
+     "TTYD_ONLINE_ROW": "Online...>Host a room"
     },
     "log_must": [
      "^\\[online\\] page: invite",

@@ -1,0 +1,64 @@
+{
+ "desc": "Luigi's partners rank up with the story (never Merlon's Shine Sprites, the 42 are the TTYD partners' 7 x 6). Blooey joined at story 210 (Normal); the story reaches 211 (Doopliss beaten, where after chapter 4 now comes) in play: once Mario is calm, Merlon's rank-up jingle and the game's window 'Blooey is now Super rank!'; then 332 (the Smorg beaten, after chapter 6): 'Blooey is now Ultra rank!'. Goombella in his place keeps her own rank (0). Shots: each window",
+ "groups": [
+  "luigi_partners",
+  "lprank"
+ ],
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": 210,
+  "TTYD_PARTY": "1,2,3,4,5,6,7",
+  "TTYD_AUTO_TEXT": 0,
+  "TTYD_EXIT_FRAMES": 5000,
+  "TTYD_LUIGI_JOINED": 2,
+  "TTYD_LUIGI_WORN": "1",
+  "TTYD_PM64_LOG": 1
+ },
+ "settings": {
+  "pm64_partners": 0,
+  "luigi_partners": 1,
+  "background_input": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "wait 60",
+  "story 211",
+  "wait 160",
+  "shot super",
+  "press_until_control a 600",
+  "wait 60",
+  "story 332",
+  "wait 160",
+  "shot ultra",
+  "press_until_control a 600",
+  "wait 30",
+  "practice member 29 show",
+  "practice member 1 show",
+  "end"
+ ],
+ "expect_shots": [
+  "super",
+  "ultra"
+ ],
+ "log_must": [
+  "^\\[luigi\\] rank: Blooey is now Super rank \\(story 211, told\\)$",
+  "^\\[luigi\\] rank: told: Blooey is now Super rank$",
+  "^\\[luigi\\] rank: Blooey is now Ultra rank \\(story 332, told\\)$",
+  "^\\[luigi\\] rank: told: Blooey is now Ultra rank$",
+  "^\\[input\\] practice member 29 show: joined 1, HP \\d+/\\d+, rank 2",
+  "^\\[input\\] practice member 1 show: joined 1, HP \\d+/\\d+, rank 0",
+  "^\\[luigi\\] ranks: Goombella 0 .*Blooey 2"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[story\\] STUCK",
+  "caught up"
+ ],
+ "timeout": 400,
+ "versions": [
+  "us"
+ ],
+ "new": true
+}

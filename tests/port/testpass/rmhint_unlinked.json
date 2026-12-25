@@ -1,0 +1,55 @@
+{
+ "desc": "No remake linked: today's line, nothing of the remake read",
+ "groups": [
+  "remake_hints",
+  "partner_hint"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_MAP": "hei_00",
+  "TTYD_STORY": "25",
+  "TTYD_PARTY": "1",
+  "TTYD_EXIT_FRAMES": 60000
+ },
+ "settings": {
+  "background_input": 1,
+  "partner_hint": 1,
+  "skip_any_scene": 1,
+  "widescreen": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "remake_look": 0,
+  "remake_menus": 0,
+  "remake_rooms": 0
+ },
+ "input": [
+  "wait 240",
+  "press_until_control b 3000",
+  "until still 1320",
+  "wait 120",
+  "shot clip_start",
+  "key H 4",
+  "wait 200",
+  "shot hint",
+  "press_until_control a 3000",
+  "wait 60",
+  "wait 60",
+  "shot clip_end",
+  "end"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[qol\\] partner hint: Where next: "
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\[input\\] FAIL",
+  "\\*\\*\\* crash",
+  "^\\[partner hint\\] "
+ ],
+ "timeout": 900
+}

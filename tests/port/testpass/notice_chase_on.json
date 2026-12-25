@@ -1,0 +1,52 @@
+{
+ "desc": "Enemies must see you with the linked remake's numbers: Petal Meadows' Goomba looks at Mario and finds him, and gives up a while after he is out of its sight and area",
+ "groups": [
+  "world",
+  "notice"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 40000,
+  "TTYD_MAP": "hei_01",
+  "TTYD_STORY": "405",
+  "TTYD_NOTICE_LOG": "1",
+  "TTYD_NOTICE_TURN": "toward",
+  "TTYD_REMAKE_MUSIC_DIR": "{remakedir}"
+ },
+ "settings": {
+  "remake_notice_range": 1
+ },
+ "input": [
+  "wait 120",
+  "press_until_control b 1500",
+  "online stall 15000  # (the files are read on the wall clock, a headless game is over before that)",
+  "online stall 15000  # (the files are read on the wall clock, a headless game is over before that)",
+  "online stall 15000  # (the files are read on the wall clock, a headless game is over before that)",
+  "practice warp hei_01",
+  "wait_map hei_01 1500",
+  "press_until_control b 900",
+  "goto -260 0 50",
+  "wait 40",
+  "goto 420 0 -10",
+  "wait 400",
+  "where npcs",
+  "end"
+ ],
+ "timeout": 400,
+ "log_must": [
+  "^\\[notice\\] hei_01: [1-9][0-9]* enemies by the linked remake",
+  "^\\[notice\\] hei_01 0 c_kuribo: found him",
+  "^\\[notice\\] hei_01 0 c_kuribo: lost him",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ]
+}

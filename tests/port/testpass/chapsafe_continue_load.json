@@ -1,0 +1,40 @@
+{
+ "desc": "Chapter select and Continue, part 2, the next start: the launcher's Continue loads quick resume's save straight into the field, and the replay goes on: at the chapter's end the file's finished story (405) is back. Before 0.7.1 Continue went on in the chapter's story with nothing to put the file's back, and the next autosave wrote it over the finished file",
+ "groups": [
+  "saves",
+  "save_safety"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "settings": {
+  "background_input": 1,
+  "quick_resume": 1,
+  "autosave": 0
+ },
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 15000,
+  "TTYD_LOAD_SAVE": "{out}/user/resume_G8ME01.gci",
+  "TTYD_LOAD_SAVE_SLOT": "0"
+ },
+ "user_from": "chapsafe_continue_make",
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control a 3000",
+  "wait 120",
+  "story 70",
+  "press_until_map a gor_01 4000",
+  "press_until_control a 3000",
+  "wait 60",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "\\[chapters\\] a save made during chapter 1's replay: it goes on",
+  "\\[chapters\\] chapter 1 played to its end",
+  "where: map 'gor_01', .*story 405"
+ ],
+ "timeout": 400
+}

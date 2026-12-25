@@ -1,0 +1,22 @@
+# from the story chain's 89e_palace_key (tools/port/rando_legs.py)
+#at -157 -281 -26
+walk_to -294 0 300 run
+jump_to -318 0
+jump_to -350 0
+jump_to -380 0
+jump_to -410 0
+jump_to -440 0
+jump_to -470 0
+jump_to -497 0
+jump_to -525 0
+jump_to -552 0
+jump_to -588 0
+jump_to -630 0
+walk_to -650 0 100
+walk_to -670 0 60
+hold left 4
+wait 10
+press a
+wait 30
+press_until_control a 3000
+walk_to w_bero 600

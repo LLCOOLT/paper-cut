@@ -1,0 +1,78 @@
+{
+ "desc": "Merluvlee's hint log by mouse and touch (4:3): the book opened by controller, then a tap on the Shine Sprites key (the list changes), a tap on the Star Pieces key, a tap on the second row (the hand moves there), a right click back to Notes. Stills: after each",
+ "groups": [
+  "hint_log"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 8000,
+  "TTYD_HINT_LOG": "sp:0,1,2;sh:0"
+ },
+ "settings": {
+  "background_input": 1,
+  "widescreen": 0,
+  "window_w": 960,
+  "window_h": 720
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "until still 900",
+  "press_until_menu start 600",
+  "wait 50",
+  "press_until_tab right 4 600",
+  "wait 20",
+  "press a",
+  "wait 40",
+  "press_until_log down 13 300",
+  "wait 20",
+  "press a",
+  "wait_page 300",
+  "wait 40",
+  "press up",
+  "wait 20",
+  "shot notes_row",
+  "press a",
+  "wait 40",
+  "wait 30",
+  "shot book",
+  "tap 0.485 0.308",
+  "wait 30",
+  "shot tap_sh",
+  "tap 0.33 0.308",
+  "wait 30",
+  "shot tap_sp",
+  "tap 0.34 0.419",
+  "wait 30",
+  "shot tap_row",
+  "back",
+  "wait 40",
+  "shot back",
+  "end"
+ ],
+ "log_must": [
+  "^\\[hints\\] book: 3 star piece hints \\(0 found\\), 1 shine sprite hints \\(0 found\\)$",
+  "(?s)\\[hints\\] book: shine sprite\\n.*\\[hints\\] book: star piece\\n",
+  "^\\[hints\\] book: star piece hint 1 \\(row 2\\)",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "STUCK",
+  "^\\[input\\] FAIL",
+  "font: no glyph for"
+ ],
+ "expect_shots": [
+  "book",
+  "tap_sh",
+  "tap_sp",
+  "tap_row"
+ ],
+ "timeout": 600
+}

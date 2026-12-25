@@ -1,0 +1,54 @@
+{
+ "desc": "Remake rooms, win_05: the grass's reaches, fades and window are the room's own from the linked copy (0.7.1, rows 84 and 101)",
+ "groups": [
+  "remake_ground"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_NO_LAUNCHER": "1",
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_MODELS": "1",
+  "TTYD_REMAKE_MODEL_LOG": "1",
+  "TTYD_REMAKE_FX_LOG": "1",
+  "TTYD_GOD": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_PARTY": "1",
+  "TTYD_MAP": "win_05",
+  "TTYD_STORY": "120",
+  "TTYD_EXIT_FRAMES": 30000,
+  "TTYD_WINDOW_SIZE": "1280x720"
+ },
+ "settings": {
+  "skip_any_scene": 1,
+  "skip_scenes": 1,
+  "background_input": 1,
+  "remake_look": 1,
+  "remake_rooms": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1
+ },
+ "input": [
+  "press_until_control b 1200",
+  "wait 240",
+  "hold right 40",
+  "shot run",
+  "end"
+ ],
+ "expect_shots": [
+  "run"
+ ],
+ "log_must": [
+  "^\\[remake3d\\] grass: win_05 has its own values",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 900
+}

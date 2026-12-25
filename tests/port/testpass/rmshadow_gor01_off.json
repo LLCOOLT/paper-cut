@@ -1,0 +1,74 @@
+{
+ "desc": "The same with $TTYD_REMAKE_PAPERCAST=0: the round shadows, as before",
+ "groups": [
+  "rmshadow"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 6000,
+  "TTYD_SHOT_FINAL": "1",
+  "TTYD_WINDOW_SIZE": "1920x1080",
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_MODELS": "1",
+  "TTYD_REMAKE_MAPS": "1",
+  "TTYD_REMAKE_PAPERCAST": "0"
+ },
+ "settings": {
+  "skip_any_scene": 1,
+  "background_input": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1
+ },
+ "input": [
+  "press_until_control b 1500",
+  "wait 240",
+  "shot stand",
+  "press a",
+  "wait 5",
+  "shot jump1",
+  "wait 5",
+  "shot jump2",
+  "wait 5",
+  "shot jump3",
+  "wait 5",
+  "shot jump4",
+  "wait 5",
+  "shot jump5",
+  "wait 60",
+  "shot landed",
+  "stick 127 0 30",
+  "shot walk1",
+  "wait 20",
+  "stick 0 127 20",
+  "shot walk2",
+  "wait 20",
+  "end"
+ ],
+ "expect_shots": [
+  "stand",
+  "jump1",
+  "jump2",
+  "jump3",
+  "jump4",
+  "jump5",
+  "landed",
+  "walk1",
+  "walk2"
+ ],
+ "log_must": [
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\[rmdeferred\\] texcheck",
+  "\\[remake3d\\] pera "
+ ],
+ "timeout": 600,
+ "new": true
+}

@@ -1,0 +1,57 @@
+{
+ "desc": "The remake's paper moves on its music (port/remake_snd_env.h): the plane in Rogueport's underground (tik_04) with the tester's remake dulls the room's music and turns its ambience down, and both come back after",
+ "groups": [
+  "audio",
+  "remake_music",
+  "remake_fight_music"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "env": {
+  "TTYD_MUSIC_LOG": 1,
+  "TTYD_GOD": "1",
+  "TTYD_REMAKE_MUSIC_DIR": "{remakedir}",
+  "TTYD_REMAKE_SFX": "1",
+  "TTYD_EXIT_FRAMES": 30000,
+  "TTYD_MAP": "tik_04",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1"
+ },
+ "settings": {
+  "remake_music": 1,
+  "background_input": 1,
+  "remake_sfx_on": 1,
+  "skip_any_scene": 1
+ },
+ "input": [
+  "wait 200",
+  "until still 900",
+  "wait 7200  # (a fresh user folder: the remake's sound tables are made from its files first, a minute or two)",
+  "give 0x4",
+  "goto a_hikou",
+  "wait 30",
+  "press y",
+  "wait 100",
+  "stick 0 -60 30",
+  "wait 200",
+  "end"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[music log\\] frame \\d+: paper move: the music's low-pass to 0\\.[0-9]*[1-9][0-9]* over [1-9]\\d* ms",
+  "^\\[music log\\] frame \\d+: paper move: the ambience to 0\\.\\d+ over",
+  "^\\[music log\\] frame \\d+: paper move: the music's low-pass to 0\\.000 over",
+  "^\\[music log\\] frame \\d+: paper move: the ambience to 1\\.000 over"
+ ],
+ "log_must_not": [
+  "STUCK",
+  "OSPanic",
+  "\\[input\\] FAIL",
+  "TWICE: ",
+  "can't be played"
+ ],
+ "timeout": 900
+}

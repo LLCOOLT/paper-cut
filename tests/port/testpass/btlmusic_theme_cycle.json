@@ -1,0 +1,80 @@
+{
+ "desc": "Switching the area's battle theme over and over in a fight (0.7.1 playtest, Settings > Sound > Battle music): 19 picks, named by their track, at short uneven gaps; music is heard at the end, never left silent till the fight's end. At one pick every stream channel is taken (streams_busy): the restart finds none free (it used to leave the channel empty for the rest of the fight), and the owed track plays once one is free",
+ "groups": [
+  "audio",
+  "btlmusic"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "env": {
+  "TTYD_MUSIC_LOG": 1,
+  "TTYD_MAP": "hei_01",
+  "TTYD_STORY": 70,
+  "TTYD_GOD": "1",
+  "TTYD_EXIT_FRAMES": 5000
+ },
+ "settings": {
+  "music_shuffle": 0
+ },
+ "input": [
+  "wait 60",
+  "battle 0",
+  "wait 240",
+  "setting pg_battle_theme_1 BGM_KOBOSS_BATTLE1",
+  "wait 20",
+  "setting pg_battle_theme_1 BGM_CHUBOSS_BATTLE1",
+  "wait 27",
+  "setting pg_battle_theme_1 BGM_BOSS_STG1_GONBABA1",
+  "wait 34",
+  "setting pg_battle_theme_1 BGM_BOSS_STG3_3WOMEN1",
+  "wait 41",
+  "setting pg_battle_theme_1 BGM_BOSS_STG3_CHAMP1",
+  "wait 48",
+  "setting pg_battle_theme_1 BGM_BOSS_STG3_GANCE1",
+  "wait 25",
+  "setting pg_battle_theme_1 BGM_BOSS_STG3_3RDLEADER1",
+  "wait 32",
+  "setting pg_battle_theme_1 BGM_BOSS_STG4_RUNPELL1",
+  "wait 39",
+  "setting pg_battle_theme_1 BGM_BOSS_STG4_FAKEMARIO1",
+  "wait 46",
+  "setting pg_battle_theme_1 BGM_BOSS_STG5_KORTESS1",
+  "wait 23",
+  "streams_busy 1",
+  "setting pg_battle_theme_1 BGM_BOSS_STG8_KOOPA",
+  "wait 60",
+  "streams_busy 0",
+  "wait 40",
+  "setting pg_battle_theme_1 BGM_BOSS_STG6_GREAT_MOAMOA1",
+  "wait 37",
+  "setting pg_battle_theme_1 BGM_ZAKO_BATTLE1",
+  "wait 44",
+  "setting pg_battle_theme_1 BGM_BOSS_STG3_CHAMP1",
+  "wait 21",
+  "setting pg_battle_theme_1 BGM_CHUBOSS_BATTLE1",
+  "wait 28",
+  "setting pg_battle_theme_1 0",
+  "wait 35",
+  "setting pg_battle_theme_1 BGM_BOSS_STG3_3WOMEN1",
+  "wait 42",
+  "setting pg_battle_theme_1 BGM_BOSS_STG3_3RDLEADER1",
+  "wait 49",
+  "setting pg_battle_theme_1 BGM_BOSS_STG3_CHAMP1",
+  "wait 500",
+  "where bgm",
+  "end"
+ ],
+ "log_must": [
+  "(?s)battle music: BGM_ZAKO_BATTLE1.*\\[music\\] battle theme in Petal Meadows.*\\[input\\] end",
+  "(?s)streams_busy 1.*no free stream: BGM_ZAKO_BATTLE1 owed.*streams_busy 0.*the owed track is playing again on channel 1.*soundtrack changed: BGM_ZAKO_BATTLE1 on BGM channel 1 plays again from the new source",
+  "^\\[input\\] where bgm: 1 heard: BGM_ZAKO_BATTLE1 \\(channel 1\\)$"
+ ],
+ "log_must_not": [
+  "heard: none(?s:(?!heard: ).)*\\[input\\] end",
+  "owed until one is free(?s:(?!the owed track is playing).)*\\[input\\] end"
+ ],
+ "timeout": 400
+}

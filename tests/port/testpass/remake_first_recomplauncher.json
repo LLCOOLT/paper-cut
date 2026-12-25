@@ -1,0 +1,77 @@
+{
+ "desc": "RecompLauncher's setup step makes the remake's one-time work too, so the first Play is smooth: the step as RecompLauncher runs it (tools/port/prepare_step.py: --prepare --game --link-remake with the tester's own remake folder, windowless) makes the disc's art, links the remake and makes its names and both 2D sets, with progress lines; the game then started on that user folder (the link from the step, no TTYD_REMAKE_MUSIC_DIR) finds nothing to prepare, shows no stage and registers both sets at its start",
+ "groups": [
+  "rmauto",
+  "remake_first"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "user_gen": [
+  {
+   "script": "tools/port/prepare_step.py",
+   "dest": "prepare_step.txt",
+   "args": [
+    "{tree}",
+    "{version}",
+    "{iso}",
+    "{remakedir}"
+   ]
+  }
+ ],
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "24",
+  "TTYD_PARTY": "1",
+  "TTYD_REMAKE_MAPS": "0",
+  "TTYD_REMAKE_PREPARE_FIRST": "1",
+  "TTYD_EXIT_FRAMES": 20000
+ },
+ "settings": {
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1,
+  "background_input": 1,
+  "remake_look": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "coins 10 # a value changed: the status bar opens (closed at rest, as the game)",
+  "wait 60",
+  "shot remake_hud",
+  "end"
+ ],
+ "expect_shots": [
+  "remake_hud"
+ ],
+ "file_must": {
+  "user/prepare_step.txt": [
+   "^\\[prepare\\] Paper Mario: The Thousand-Year Door for Nintendo Switch linked$",
+   "^\\[prepare\\] done: the art recipes' images",
+   "^\\[remake prepare\\] started \\(RecompLauncher's setup step\\): ",
+   "^progress 0\\.9\\d Getting the remake's art ready \\(\\d+%\\)$",
+   "^\\[remake prepare\\] done in \\d+ ms: names ready; .*icons ready \\(made now\\), windows ready \\(made now\\)$",
+   "^progress 1 Done$",
+   "^--- status 0 ---$"
+  ]
+ },
+ "log_must": [
+  "^\\[remake ui\\] status bar layout: read ",
+  "(?s)^\\[remake prepare\\] nothing to prepare: names ready; .*icons ready, windows ready\\n.*^\\[remake icons\\] set registered: [^\\n]*items\\n.*^\\[start\\] the game starts: its first frame next$"
+ ],
+ "log_must_not": [
+  "texture_replacement: (failed to load|could not|expected \\d+x\\d+|virtual read callback threw)",
+  "\\[remake art\\] notice shown",
+  "registered at a quiet frame",
+  "(?s)\\[remake icons\\] set registered: [^\\n]*items\\n.*\\[remake icons\\] set registered: [^\\n]*items\\n",
+  "(?s)^\\[start\\] the game starts.*^\\[remake art\\] (icons|windows): made by itself",
+  "^\\[remake prepare\\] (stopped|skipped)",
+  "STUCK",
+  "OSPanic",
+  "^\\[remake prepare\\] (started|the stage shown)",
+  "\\[remake art\\] (icons|windows): made by itself"
+ ],
+ "timeout": 2400
+}

@@ -1,0 +1,58 @@
+{
+ "desc": "Champion's pass: the second major-league locker room (tou_09) had its corridor door shut for good, its guard 7 in front of it; with the pass Mario walks in, and its own door takes him back out to the corridor",
+ "groups": [
+  "glitz_champ_pass",
+  "t_postgame"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1
+ },
+ "env": {
+  "TTYD_MAP": "tou_04,w_bero",
+  "TTYD_STORY": 172,
+  "TTYD_PARTY": "1,2,3",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 12000,
+  "TTYD_GSWF": "2496,2500"
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "wait 60",
+  "where npcs",
+  "walk_to s_bero_2 stop 900",
+  "hold left 6",
+  "press_until_map a tou_09 600",
+  "press_until_control b 3000",
+  "where",
+  "until still 600",
+  "shot room",
+  "walk_to n_bero stop 900",
+  "press_until_map a tou_04 600",
+  "press_until_control b 3000",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "^\\[glitzpass\\] tou_04: every door but the ring's open for the champion \\(story 172\\)$",
+  "\\[input\\] where: map 'tou_09'",
+  "^\\[glitzpass\\] tou_09: the corridor door open for the champion \\(story 172\\)$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "walk_to \\S+: not reached"
+ ],
+ "expect_shots": [
+  "room"
+ ],
+ "timeout": 300
+}

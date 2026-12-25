@@ -1,0 +1,43 @@
+{
+ "desc": "Battle Maker x a ceiling kind: a code ($TTYD_BATTLE_CODE) of two Swoopers (the Creepy Steeple's set-up: hanging) on the steeple's stage for battle 8 (stg_04_2, a stage the game never hangs an enemy on): they start in flight, not hung from the top of the stage; won by the auto-battler, Mario back in Rogueport",
+ "groups": [
+  "foe_place",
+  "ideasm7_battle_maker"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "settings": {
+  "skip_scenes": 1,
+  "skip_any_scene": 1,
+  "battle_speed": 2
+ },
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_ITEMS": "0x94,0x9A",
+  "TTYD_BADGES": "0xF0",
+  "TTYD_BATTLE_CODE": "PCBATTLE1:bj1Td29vcGVyczthPTQ7cz04O2Y9NzQsNzQ7dD0xO3A9MTtiPTtpPTtnPTA7bT01O3g9MDt3PTA=",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_MODERUN": "1",
+  "TTYD_MODERUN_EXIT": "60",
+  "TTYD_EXIT_FRAMES": 12000,
+  "TTYD_RESULTS_PICK": "leave",
+  "TTYD_GOD": "1",
+  "TTYD_GOD_POWER": "10",
+  "TTYD_FOE_PLACE_LOG": "1"
+ },
+ "log_must": [
+  "^\\[battle maker\\] Swoopers: 2 foes on jin's stage 8$",
+  "^\\[foeplace\\] btl_un_basabasa on stg_04_2: no ceiling to hang from; starts in flight \\(y 130\\)$",
+  "^\\[battle maker\\] Swoopers won in \\d+ turns: back to gor_01$"
+ ],
+ "log_must_not": [
+  "\\[battle maker\\] test code refused",
+  "\\[battle maker\\] .*: no (kind|battle) ",
+  "^\\[foeplace\\] .*hangs from the ceiling"
+ ],
+ "timeout": 300
+}

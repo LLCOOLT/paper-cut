@@ -1,0 +1,76 @@
+{
+ "desc": "Detector: smooth_walk_144_remake with the real clock's smoothness fixes off ($TTYD_INTERP_SMOOTH_FIX=0, 0.7.0): the remake room's idle loops step on the game's frames, and smooth_check fails. A control, not a defect: it proves smooth_check can fail (the fix is on for players)",
+ "groups": [
+  "interp",
+  "hz144",
+  "smooth_detects",
+  "remake"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_FRAMERATE": 144,
+  "TTYD_WINDOW_SIZE": "640x480",
+  "TTYD_SMOOTH_LOG": 1560,
+  "TTYD_SMOOTH_FROM": 640,
+  "TTYD_TEST_GRID_UNDRAWN": 1,
+  "TTYD_SMOOTH_REMAKE": 1,
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_ROOMS_DEV": "1",
+  "TTYD_REMAKE_TEXPACK": "0",
+  "TTYD_INTERP_SMOOTH_FIX": 0
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_scenes": 1,
+  "skip_any_scene": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1,
+  "remake_look": 1
+ },
+ "input": [
+  "press_until_control b 3000",
+  "wait 30",
+  "hold right 200",
+  "hold left 200",
+  "wait 30",
+  "end"
+ ],
+ "log_must": [
+  "^\\[interp\\] 2\\.40 frames per game frame \\(144 Hz\\)$",
+  "^\\[smooth\\] r \\d+ k 1 ",
+  "^\\[input\\] end$",
+  "^\\[interp\\] the real clock's smoothness fixes off \\(\\$TTYD_INTERP_SMOOTH_FIX=0\\)$"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "OSPanic",
+  "\\[input\\] FAIL"
+ ],
+ "smooth_check": {
+  "rate": 144,
+  "max_off_grid": 0.0,
+  "max_judder_due": 0.0,
+  "min_moving": 300,
+  "min_part_moving": 300,
+  "max_part_still": 0
+ },
+ "timeout": 420,
+ "repeat_ok": [
+  "^\\[smooth\\] obj "
+ ],
+ "expected_fail": {
+  "by": "the bug on purpose ($TTYD_INTERP_SMOOTH_FIX=0)",
+  "why": "0.7.0's 144 Hz: the remake's clips stepped on the game's frames",
+  "match": [
+   "^smooth_check: map_(part|uv): \\d+ frames repeat the one before",
+   "^smooth_check: the map part / menu moves in only",
+   "^smooth_check: .*off the display's grid",
+   "^smooth_check: .*refreshes step unevenly"
+  ]
+ }
+}

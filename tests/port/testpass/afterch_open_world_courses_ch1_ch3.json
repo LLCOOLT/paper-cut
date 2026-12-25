@@ -1,0 +1,43 @@
+{
+ "desc": "An open-world randomizer file with chapters 1 and 3 done (their own stories 63 and 172), in Petal Meadows: the three courses after chapter 1 are open, no other, and the endless Pit is. Before, none was: the room's story rests at 63, below the next chapter's first value the courses name.",
+ "groups": [
+  "after_chapter",
+  "courses"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_OPEN_SEED": "OWWAYS1",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_STORY": "21",
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_AFTERCH_PROBE": 1,
+  "TTYD_MAP": "hei_00",
+  "TTYD_OPEN_TRACKS": "1:63,3:172"
+ },
+ "settings": {
+  "background_input": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "wait 60",
+  "end"
+ ],
+ "log_must": [
+  "^\\[afterch\\] story 63: courses petal_dash=1,shhwonk_road=1,rogueport_rush=1,boggly_run=0,twilight_trail=0,keelhaul_jungle=0,fahr_loop=0,sewer_sprint=0$",
+  "^\\[afterch\\] story 63: bosses beaten \\d+, the endless Pit 1$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 420
+}

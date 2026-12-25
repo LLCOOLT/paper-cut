@@ -1,0 +1,63 @@
+{
+ "desc": "Remake rules > Ledge drops on: the Creepy Steeple's hall (jin_00). Mario on the south balcony walks into its railing and stops there (still on the balcony at y 200), then jumps it and lands on the hall's floor, as the remake lets him; then the same from the north balcony; the log names the nine balcony walls lowered to the railing's top.",
+ "groups": [
+  "remake_ledge_drops"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "jin_00",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 6000
+ },
+ "settings": {
+  "remake_ledge_drops": 1
+ },
+ "input": [
+  "press_until_control b 900",
+  "goto 0 200 190",
+  "until still 300",
+  "where",
+  "shot 01_balcony",
+  "stick 0 127 60",
+  "until still 300",
+  "where",
+  "shot 02_at_railing",
+  "stick 0 127 40 a",
+  "until still 600",
+  "where",
+  "shot 03_dropped",
+  "goto 0 200 -190",
+  "until still 300",
+  "stick 0 -127 60",
+  "until still 300",
+  "where",
+  "stick 0 -127 40 a",
+  "until still 600",
+  "where",
+  "shot 04_dropped_north",
+  "end"
+ ],
+ "expect_shots": [
+  "01_balcony",
+  "02_at_railing",
+  "03_dropped",
+  "04_dropped_north"
+ ],
+ "log_must": [
+  "\\[ledge drops\\] jin_00: polySurface138 lowered to y 222 \\(2 of 2 triangles\\)",
+  "\\[ledge drops\\] jin_00: polySurface144 lowered to y 227",
+  "\\[input\\] where: map 'jin_00', Mario at -?\\d+ 200 1[3-9]\\d,",
+  "\\[input\\] where: map 'jin_00', Mario at -?\\d+ 200 1[2-4]\\d,",
+  "\\[input\\] where: map 'jin_00', Mario at -?\\d+ -?1?\\d -?\\d+,",
+  "\\[ledge drops\\] jin_00: polySurface133 lowered to y 222",
+  "\\[input\\] where: map 'jin_00', Mario at -?\\d+ -?1?\\d -[0-9]{1,2},",
+  "\\[input\\] where: map 'jin_00', Mario at -?\\d+ 200 -1[2-4]\\d,"
+ ],
+ "log_must_not": [
+  "\\[ledge drops\\] .*is not the wall the table knows"
+ ],
+ "timeout": 300
+}

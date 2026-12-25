@@ -1,0 +1,6 @@
+Paper Cut crash report
+version: US (G8ME01), built Nov 10 2026 08:03:19
+game: ?
+
+*** crash: exception 0xc0000005 at 0000000000000000 (read from 0x291)
+  0000000000000000 marioGetPartyId+0xe

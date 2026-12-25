@@ -1,0 +1,67 @@
+{
+ "desc": "Back to file select by keyboard and mouse: Start (the keyboard's), the X tab clicked, A (the keyboard's), a click on Back to file select selects it and a second click chooses it; at the file select the keyboard's A loads the file and it plays (this card's File 1 is a file saved at story 0 with no name: the game's own file select draws it as New; fsback_real_save_pad/keys show a played file under its name)",
+ "groups": [
+  "menus",
+  "quit",
+  "file_select_back",
+  "flows"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "user_files": [
+  "tests/port/upgrade/0.4.1/card1.gci>USA/Card A/01-G8ME-mariost_save_file.gci"
+ ],
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 9000
+ },
+ "input": [
+  "wait 300",
+  "dev key start 4",
+  "dev wait 60",
+  "dev click tab:8",
+  "dev wait 30",
+  "dev expect tab=8",
+  "dev key a 4",
+  "wait_tab 8",
+  "wait 20",
+  "dev click qrow:Back_to_file_select",
+  "dev wait 20",
+  "shot fsk_selected",
+  "dev click qrow:Back_to_file_select",
+  "wait_seq 6 1800",
+  "wait 200",
+  "shot fsk_files",
+  "dev key a 4",
+  "wait 90",
+  "dev key a 4",
+  "wait_seq 2 3000",
+  "until map ready 1800",
+  "wait 120",
+  "shot fsk_loaded",
+  "where",
+  "end"
+ ],
+ "expect_shots": [
+  "fsk_selected",
+  "fsk_files",
+  "fsk_loaded"
+ ],
+ "log_must": [
+  "\\[menu\\] quit: tap on row 0 \\(selected: \\d\\)$",
+  "\\[menu\\] quit: tap on row 0 \\(selected: 0\\), chosen",
+  "\\[quit\\] confirmed \\(the Start menu\\): back to file select",
+  "\\[file-select\\] at the file select",
+  "^\\[file-select\\] File 1: New, '', level 1, story 0$",
+  "\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\[flows\\] FAIL",
+  "\\[file-select\\] .*never came"
+ ],
+ "ui_shots": true,
+ "timeout": 400
+}

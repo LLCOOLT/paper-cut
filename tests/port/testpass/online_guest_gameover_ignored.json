@@ -1,0 +1,77 @@
+{
+ "desc": "Playing together (the host's pick 1), hei_03's four Goombas: 300 battle frames in, the guest's game says 'game over' though the battle goes on (TTYD_SYNC_CORRUPT gameover@300: as a game that fell out of the battle and lost its own copy of it alone did, or one made up). Player 1's game decides the battle: the host leaves the word out, wins and is back in the field with its guest (0.7.0 before: the host went straight to the Game Over, everything since its last save lost)",
+ "groups": [
+  "online",
+  "online_battle_safe"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_MAP": "hei_03",
+  "TTYD_STORY": 11,
+  "TTYD_PARTY": "1",
+  "TTYD_SYNC_BATTLE_LOG": 1,
+  "TTYD_GOD": 1,
+  "TTYD_EXIT_FRAMES": 9000
+ },
+ "online": {
+  "players": [
+   {
+    "role": "host",
+    "env": {
+     "TTYD_SYNC_PICK": 1
+    },
+    "input": [
+     "wait_peer coop1 6000",
+     "wait_peer field 4000",
+     "wait 200",
+     "give 148",
+     "battle 4",
+     "wait_seq 4 3000",
+     "wait_seq 2 12000",
+     "wait_peer field 3000",
+     "wait 300",
+     "where coop 2400",
+     "wait 300"
+    ],
+    "log_must": [
+     "player 2's game over isn't this battle's",
+     "back in the field"
+    ],
+    "log_must_not": [
+     "\\*\\*\\* crash",
+     "OSPanic",
+     "this game's too"
+    ]
+   },
+   {
+    "role": "guest",
+    "env": {
+     "TTYD_SYNC_CORRUPT": "gameover@300"
+    },
+    "input": [
+     "wait_peer battle 8000",
+     "wait_peer !battle 12000",
+     "wait 300",
+     "where coop 2400",
+     "wait 600"
+    ],
+    "log_must": [
+     "test: corrupt: a game over said"
+    ],
+    "log_must_not": [
+     "\\*\\*\\* crash",
+     "OSPanic"
+    ]
+   }
+  ],
+  "check": {
+   "battle_ended": true
+  }
+ },
+ "timeout": 600
+}

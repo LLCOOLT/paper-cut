@@ -1,0 +1,54 @@
+{
+ "desc": "GitHub #104: pipe 5 raised by its Super Switch before the ship has made Keelhaul Key free to visit (story 273) is still the game's, to the beach and back, and the village has no pipe yet",
+ "groups": [
+  "world",
+  "maps_remake",
+  "pipe_room",
+  "gh104"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 26000,
+  "TTYD_MAP": "tik_17",
+  "TTYD_STORY": "273",
+  "TTYD_GSWF": "1349"
+ },
+ "settings": {
+  "skip_any_scene": 1,
+  "remake_pipe_room": 1
+ },
+ "input": [
+  "wait 120",
+  "press_until_control b 1500",
+  "goto dokan_2",
+  "wait 60",
+  "hold down 60",
+  "until map=muj_02 900",
+  "until control 1800",
+  "until still 900",
+  "where",
+  "press a",
+  "wait 60",
+  "hold down 60",
+  "until map=tik_17 900",
+  "until control 1800",
+  "where",
+  "end"
+ ],
+ "timeout": 400,
+ "log_must": [
+  "where: map 'muj_02'",
+  "where: map 'tik_17'"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "where: map 'muj_01'"
+ ]
+}

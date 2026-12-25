@@ -47,7 +47,7 @@ BENDS = {}
 # findings looked at by eye and meant (pick, animation): why. Each was drawn at its frame (check --sheet) and
 # every part is on the body: the pose is one the disc's own animations never make, so the check can't know it.
 _SEEN = [
-    ("luigi", "M_D_1 M_D_2 M_U_3 M_D_6 M_N_5B M_D_7B M_D_8 M_L_2 M_L_3 M_U_3@b M_D_6@b M_I_S M_I_S@b M_V_1@b "
+    ("luigi", "M_D_1 M_D_2 M_U_3 M_D_6 M_N_5B M_D_7B M_D_8 M_L_2 M_L_3 M_U_3@b M_D_6@b M_V_1@b "
               "M_H_16@b M_S_3 M_L_4",
      "his glove where his own animations never hold it (to his mouth, on his chest, out as he falls): on his arm"),
     ("luigi", "M_A_6@b M_Z_11@b", "knocked flat: his shoe turned with him, on his leg"),

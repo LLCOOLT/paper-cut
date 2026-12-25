@@ -1,0 +1,49 @@
+{
+ "desc": "dou_11 between Cortez and the end of chapter 5 (story 260) with remake_keelhaul on: the second pair of barrels is gone, as in both games (the setting isn't asked)",
+ "groups": [
+  "world",
+  "maps_remake",
+  "keelhaul"
+ ],
+ "versions": [
+  "us"
+ ],
+ "env": {
+  "TTYD_MAP": "dou_11,e_bero",
+  "TTYD_GSWF": "2983,2984",
+  "TTYD_EXIT_FRAMES": 4000,
+  "TTYD_STORY": "260"
+ },
+ "settings": {
+  "remake_warp_pipes": 0,
+  "remake_shortcut_pipes": 0,
+  "remake_express_skip": 0,
+  "remake_chapter_shortcuts": 0,
+  "remake_steeple_stairs": 0,
+  "remake_twilight": 0,
+  "remake_blocks": 0,
+  "remake_ambushes": 0,
+  "remake_merchants": 0,
+  "remake_keelhaul": 1
+ },
+ "input": [
+  "wait 120",
+  "wait 20",
+  "where",
+  "where hits taru_n0",
+  "shot room_cortez",
+  "end"
+ ],
+ "expect_shots": [
+  "room_cortez"
+ ],
+ "timeout": 240,
+ "log_must": [
+  "\\[input\\] where: map 'dou_11'",
+  "where hit \\* 'A_taru_n03' at 494 .*, off",
+  "where hit \\* 'A_taru_n04' at 558 .*, off"
+ ],
+ "log_must_not": [
+  "\\[remake\\] dou_11 asks remake_keelhaul"
+ ]
+}

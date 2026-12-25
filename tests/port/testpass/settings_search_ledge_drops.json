@@ -1,0 +1,64 @@
+{
+ "desc": "The Start menu's settings search with \"ledge drops\" typed, Remake rules off: the change has no row of its own, so Remake rules is found (shot results), whose Custom holds it",
+ "groups": [
+  "settings"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "settings": {
+  "background_input": 1
+ },
+ "env": {
+  "TTYD_MAP": "gor_03",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_PAUSE_ROW": "Search settings...",
+  "TTYD_EXIT_FRAMES": 1800,
+  "TTYD_SETTINGS_SEARCH": "ledge drops"
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "until still 900",
+  "wait 20",
+  "press_until_menu start 600",
+  "wait 45",
+  "press_until_tab right settings 600",
+  "wait 30",
+  "press a",
+  "wait 90",
+  "shot home",
+  "press a",
+  "wait 60",
+  "shot search_keys",
+  "press start",
+  "wait 60",
+  "shot results",
+  "press b",
+  "wait 30",
+  "press b",
+  "wait 30",
+  "end"
+ ],
+ "expect_shots": [
+  "home",
+  "search_keys",
+  "results"
+ ],
+ "log_must": [
+  "^\\[pause\\] search \"ledge drops\": [1-9]\\d* rows"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "STUCK",
+  "\\[input\\] FAIL",
+  "\\[flows\\] (FAIL|STUCK)",
+  "\\[pause\\] moment ",
+  "\\[pause_row\\] no match"
+ ],
+ "timeout": 240
+}

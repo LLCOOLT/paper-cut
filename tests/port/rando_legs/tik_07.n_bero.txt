@@ -1,0 +1,21 @@
+# the east walkway, Yoshi over the gap to the west one (to tik_08)
+# (a leg of the real playthrough, port/include/port/rando_walk.h: from anywhere in the room, by hand as the story chain does it)
+swap_to 4                        # Yoshi
+wait 30
+walk_to 75 0 300                 # the walkway's west end is x ~37; the west one's east end ~-57 (the gap, y 0 below)
+press x                          # Yoshi: ride
+wait 60
+stick -127 0 12                  # west, a run-up to the edge (ch3c3: 8 frames took 84 -> 57, and seven pulls from
+stick -127 0 10 a                # A while still on the walkway: the flutter, west over the gap (~94)
+stick -127 0 10 a
+stick -127 0 10 a
+stick -127 0 10 a
+stick -127 0 10 a
+stick -127 0 10 a
+stick -127 0 10 a
+stick -127 0 10 a                # an eighth: the west walkway runs on well past -57
+wait 30
+press b                          # off Yoshi
+wait 60
+walk_to -200 -120 900            # west along it, past the stone (mobj_blk01, -300 100 -50)
+walk_to n_bero 900               # its north door (x -280..-230): tik_08

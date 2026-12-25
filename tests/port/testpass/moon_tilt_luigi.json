@@ -1,0 +1,74 @@
+{
+ "desc": "The cannon to the Moon three times, Jerry (Luigi's partner) out: upright after every landing",
+ "groups": [
+  "places_060",
+  "gh77",
+  "release",
+  "moontilt"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_LABS": "moon_cannon",
+  "TTYD_MAP": "bom_01",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "3",
+  "TTYD_GOD": 1
+ },
+ "settings": {
+  "skip_any_scene": 1,
+  "moon_cannon": 1,
+  "luigi_partners": 1
+ },
+ "input": [
+  "wait 240",
+  "press_until_control b 1500",
+  "practice member 30 join",
+  "practice member 30 wear",
+  "wait 90",
+  "practice warp bom_01",
+  "wait_map bom_01 1200",
+  "wait 120",
+  "where",
+  "talk 0",
+  "wait_map moo_03 2400",
+  "wait_map moo_00 2400",
+  "wait 200",
+  "where",
+  "shot flight1_landed",
+  "practice warp bom_01",
+  "wait_map bom_01 1200",
+  "wait 120",
+  "where",
+  "talk 0",
+  "wait_map moo_03 2400",
+  "wait_map moo_00 2400",
+  "wait 200",
+  "where",
+  "shot flight2_landed",
+  "practice warp bom_01",
+  "wait_map bom_01 1200",
+  "wait 120",
+  "where",
+  "talk 0",
+  "wait_map moo_03 2400",
+  "wait_map moo_00 2400",
+  "wait 200",
+  "where",
+  "shot flight3_landed",
+  "end"
+ ],
+ "timeout": 1500,
+ "log_must": [
+  "^\\[moon cannon\\] offered",
+  "^\\[input\\] where: map 'moo_00', .*story 405, sequence 2, control 1",
+  "^\\[input\\] practice member 30 wear: joined 1, .*worn 1"
+ ],
+ "log_must_not": [
+  "map 'moo_04'"
+ ]
+}

@@ -28,7 +28,7 @@
     "backend": "offscreen",
     "env": {
      "TTYD_SYNC_PICK": 1,
-     "TTYD_ONLINE_ROW": "Party..."
+     "TTYD_ONLINE_ROW": "Party and more...>Party..."
     },
     "input": [
      "wait_peer here 6000",
@@ -52,11 +52,15 @@
      "dev wait 40",
      "shot row",
      "dev key a 4",
+     "wait 40",
+     "dev key a 4",
      "dev wait 60",
      "shot pictures",
      "dev key a 4",
      "dev wait 90",
      "shot picked",
+     "dev key b 4",
+     "dev wait 20",
      "dev key b 4",
      "dev wait 20",
      "dev key b 4",

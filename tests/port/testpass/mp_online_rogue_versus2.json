@@ -1,5 +1,5 @@
 {
- "desc": "Roguelike online, versus (Aurora, no window; docs/ROGUELIKE.md \"Online\", R10): two games in a relay room playing together on the full run's segment 3 checkpoint; the host starts a versus run (TTYD_ROGUE_NET=versus: seed 777, 3 floors, Easy) and both games start the same run, each its own (nobody follows anyone meanwhile: each floor its own, no shared battle), each draft taking its own picks (TTYD_ROGUE_PICK); each game hears the other's floors and its end (shown over the picture), both runs are won, the versus is over for everyone and the two play together again in the host's room",
+ "desc": "Roguelike online, versus (Aurora, no window; docs/ROGUELIKE.md \"Online\", R10): two games in a relay room playing together on the full run's segment 3 checkpoint; the host starts a versus run (TTYD_ROGUE_NET=versus: seed 777, 3 floors, Easy) and both games start the same run, each its own (nobody follows anyone meanwhile: each floor its own, no shared battle), each draft taking its own picks (TTYD_ROGUE_PICK); each game hears the other's floors and its end (shown over the picture), both runs are won, the versus is over for everyone and the two play together again in the host's room; the guest, still in its run as the host's world came, asks for it once they play together again, before any digest says drift",
  "groups": [
   "mpparty"
  ],
@@ -44,7 +44,7 @@
      "wait_peer coop 6000",
      "wait 12000",
      "where coop 600",
-     "wait 600"
+     "wait 4000"
     ],
     "env": {
      "TTYD_SYNC_PICK": 1,
@@ -66,7 +66,9 @@
     "input": [
      "wait_seq 2 3000",
      "wait_peer here 6000",
-     "wait 12600"
+     "wait 11400",
+     "where coop 600",
+     "wait 600"
     ],
     "env": {
      "TTYD_SYNC_AT": 400
@@ -76,7 +78,8 @@
      "\\[rogue\\] run from \\w+: seed 777, 3 floors, difficulty 0",
      "\\[roguenet\\] player 1's run: floor 3 of 3, won",
      "\\[rogue\\] run over: won on floor 3 of 3",
-     "\\[roguenet\\] the versus run is over for everyone: playing together again"
+     "\\[roguenet\\] the versus run is over for everyone: playing together again",
+     "world: the host's whole world asked for \\(playing together again\\)[\\s\\S]*world: the host's whole world taken at rev \\d+ \\(story \\d+\\)\\s"
     ]
    }
   ],

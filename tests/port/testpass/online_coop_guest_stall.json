@@ -29,7 +29,7 @@
      "wait_peer coop1 4000",
      "wait_peer room1 4000",
      "wait 200",
-     "walk_to 100 300 600",
+     "walk_to 290 450 900",
      "walk_to 300 50 600",
      "walk_to e_bero 1500",
      "wait_peer map=gor_02 6000",

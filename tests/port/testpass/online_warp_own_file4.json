@@ -1,0 +1,125 @@
+{
+ "desc": "a guest who went online from a save warp (File 4 borrowed, the player's own there) takes the room over, goes Back to file select and picks File 4: it is the player's own file (nok_00), and the warp's game with its 77 coins is in Save files under its own name (before: the warp's game was loaded as File 4, and the next autosave wrote it over the player's file)",
+ "groups": [
+  "online",
+  "online_aurora",
+  "save_safety"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "env": {
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "21",
+  "TTYD_GSWF": "235",
+  "TTYD_SET_lab_succession": "1",
+  "TTYD_EXIT_FRAMES": 14000
+ },
+ "online": {
+  "link": "relay",
+  "pace": 60,
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait_peer coop1 6000",
+     "wait 900",
+     "online leave",
+     "wait 300"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 1
+    },
+    "checked": false,
+    "exit": "any"
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait_seq 2 3000",
+     "press_until_control a 3000",
+     "coins 77",
+     "where",
+     "wait_seq 6 12000",
+     "wait 200",
+     "press down",
+     "wait 40",
+     "press a",
+     "wait 90",
+     "press right",
+     "wait 40",
+     "press down",
+     "wait 40",
+     "press a",
+     "wait 90",
+     "press a",
+     "wait_seq 2 4000",
+     "until map ready 1800",
+     "press_until_control a 3000",
+     "wait 120",
+     "shot file4",
+     "where",
+     "wait 60"
+    ],
+    "env": {
+     "TTYD_SYNC_AT": 1600,
+     "TTYD_LOAD_SAVE": "{out}/user/start.gci",
+     "TTYD_MAP": null,
+     "TTYD_STORY": null,
+     "TTYD_GSWF": null,
+     "TTYD_FILE_SELECT_BACK_AT": "7000",
+     "TTYD_TITLE_MENU": 1
+    },
+    "log_must": [
+     "^\\[warp\\] save start\\.gci .*as file 4 \\(a real one is there",
+     "handoff: the room's save loaded and the room hosted",
+     "\\[savefiles\\] the game left as file 4 to play online kept in the library as [0-9a-f]{16}",
+     "co-op copy offer closed \\(not now\\)",
+     "\\[coop\\] file 4: the game this player left to play online put into Save files \\(another game is played\\)",
+     "(?s)put into Save files.*\\[input\\] where: map 'nok_00'"
+    ],
+    "log_must_not": [
+     "\\*\\*\\* crash",
+     "\\[coop\\] file 4: this player's own game as it was kept"
+    ],
+    "user_files": [],
+    "user_gen": [
+     {
+      "script": "tools/port/save_card.py",
+      "args": [
+       "02_frankly,id=aa01",
+       "-",
+       "-",
+       "02_frankly,id=dd04,map=nok_00,story=30"
+      ],
+      "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+     },
+     {
+      "script": "tools/port/save_card.py",
+      "args": [
+       "02_frankly,id=aa01"
+      ],
+      "dest": "start.gci"
+     }
+    ],
+    "settings": {
+     "autosave": 3,
+     "background_input": 1,
+     "save_library": 1
+    },
+    "expect_shots": [
+     "file4"
+    ]
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false,
+   "names": false
+  }
+ },
+ "timeout": 500,
+ "new": true
+}

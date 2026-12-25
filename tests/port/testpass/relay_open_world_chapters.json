@@ -1,0 +1,52 @@
+{
+ "desc": "Relay playthrough in an open-world randomizer file: the chapter last played is the part's (none, then 3, then 5: a part each), and going back to chapter 3 goes on with its part, no fourth one. Before, every part went by Rogueport's own story, still 21: the prologue.",
+ "groups": [
+  "play_together",
+  "pt_relay",
+  "after_chapter"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "headless",
+ "env": {
+  "TTYD_OPEN_SEED": "OWWAYS1",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_STORY": "21",
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_MAP": "gor_01",
+  "TTYD_SYNC_NAME": "Relay Tester"
+ },
+ "settings": {
+  "background_input": 1,
+  "relay_play": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "wait 60",
+  "gsw 1926 3",
+  "wait 60",
+  "gsw 1926 5",
+  "wait 60",
+  "gsw 1926 3",
+  "wait 60",
+  "end"
+ ],
+ "log_must": [
+  "^\\[relay\\] part 1: chapter 0, Relay Tester$",
+  "^\\[relay\\] part 2: chapter 3, Relay Tester$",
+  "^\\[relay\\] part 3: chapter 5, Relay Tester$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "^\\[relay\\] part 4:",
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 420
+}

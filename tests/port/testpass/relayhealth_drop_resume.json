@@ -1,0 +1,59 @@
+{
+ "desc": "The relay's health (/health, the real relay's code here): a guest's connection drops mid-session (TTYD_NET_FAULTS disconnect_at) and it's back at once with its ticket; the game lets go of the link as going away (1001; the fault's dead network may keep even that from the relay, a 1006), never a leave, and the relay counts one session for it: no away end for the drop, one reconnect, and one end each when the games quit (TTYD_EXIT_FRAMES)",
+ "groups": [
+  "online",
+  "relayhealth"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "alone": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_EXIT_FRAMES": 3000
+ },
+ "online": {
+  "link": "local",
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 2900"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_EXIT_FRAMES": 3000
+    }
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait 2400"
+    ],
+    "env": {
+     "TTYD_EXIT_FRAMES": 2500
+    },
+    "log_must": [
+     "online: relay: [0-9]+ messages sent; closed \\(going away\\)",
+     "net: session resumed with player 1"
+    ],
+    "faults": "disconnect_at:900"
+   }
+  ],
+  "check": {
+   "linked": false,
+   "progress": false,
+   "names": false,
+   "drift": false,
+   "relay_health": {
+    "rooms.opened": 1,
+    "join.guest": 1,
+    "resume.ok": ">=1",
+    "end.dropped": "<=2",
+    "end.away": 0
+   }
+  }
+ },
+ "timeout": 400
+}

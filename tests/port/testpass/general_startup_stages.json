@@ -1,0 +1,42 @@
+{
+ "desc": "The start's steps are timed in the log before the launcher shows ([startup] lines: graphics, controllers, the disc read behind its stage, the first frame), and the launcher's picture is drawn after the reading",
+ "groups": [
+  "general",
+  "launcher"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "library": [
+  "us"
+ ],
+ "env": {
+  "TTYD_NO_LAUNCHER": null,
+  "TTYD_LAUNCHER_STILL": 1,
+  "TTYD_LAUNCHER_SHOT": "4:startup_stages",
+  "TTYD_LAUNCHER_SHOT_EXIT": 1
+ },
+ "settings": {
+  "launcher_skip": 0
+ },
+ "expect_shots": [
+  "startup_stages"
+ ],
+ "log_must": [
+  "\\[startup\\] Aurora up \\(window, graphics device, pipeline cache\\): \\+\\d+ ms, \\d+ ms in",
+  "\\[startup\\] PADInit \\(SDL gamepads\\): \\+\\d+ ms",
+  "\\[startup\\] launcher: discs read: \\+\\d+ ms",
+  "\\[startup\\] the library's discs read: \\d+ ms",
+  "\\[startup\\] launcher: first frame next",
+  "\\[launcher\\] first frame: ",
+  "\\[launcher\\] the captures made"
+ ],
+ "log_must_not": [
+  "^\\[launcher\\] skipped"
+ ],
+ "exit": "any",
+ "timeout": 150,
+ "disc": false,
+ "library_last": true
+}

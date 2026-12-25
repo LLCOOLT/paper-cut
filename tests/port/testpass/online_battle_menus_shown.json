@@ -1,0 +1,131 @@
+{
+ "desc": "Each player's battle menu on the other's screen (0.7.1, owner: the host couldn't see the partner's menu, nor the guest Mario's): 2 games together over the local relay, hei_03's Paragoomba and Koopa. In Mario's turn the host turns the ring, takes Jump and holds the target pick; the guest's screen shows the same ring and then the same hand (guest shots 10, 11). In Goombella's turn the guest opens her moves, moves the cursor and holds the target; the host's screen shows the list and the hand (host shots 20, 21), and the guest's presses in Headbonk's command play on the host's copy of it. The copies never choose: each player's own choice closes them, and the battle ends on both",
+ "groups": [
+  "online"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "ui_shots": true,
+ "env": {
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_GOD": 1,
+  "TTYD_GOD_POWER": "3",
+  "TTYD_MAP": "hei_03",
+  "TTYD_STORY": 11,
+  "TTYD_PARTY": "1",
+  "TTYD_EXIT_FRAMES": 12000,
+  "TTYD_SYNC_PACE": 60,
+  "TTYD_SYNC_BATTLE_LOG": 1
+ },
+ "online": {
+  "link": "relay",
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait_peer coop1 4000",
+     "wait_peer room1 4000",
+     "wait 90",
+     "wait_peer room1 2000",
+     "wait 400",
+     "give 148",
+     "battle 5",
+     "wait_seq 4 2500",
+     "until battle menu mario 1800",
+     "until battle cursor=jump 900",
+     "wait 240 # dwell (the guest's shot of this ring)",
+     "press right",
+     "wait 90 # dwell (the ring turns on both screens)",
+     "press left",
+     "until battle cursor=jump 300",
+     "press a",
+     "wait 300 # dwell (the guest's shot of the hand)",
+     "press a",
+     "until battle shown=list 3000",
+     "wait 30",
+     "shot 20_guest_list",
+     "until battle shown=target 3000",
+     "wait 20",
+     "shot 21_guest_target",
+     "press_until_seq a 2 6000",
+     "wait 200",
+     "shot 50_after"
+    ],
+    "log_must": [
+     "player 2's menu for unit \\d+ shown here",
+     "the menu shown here for player 2: a move list",
+     "the menu shown here for player 2: the target",
+     "player 2's menu shown here closed \\(chosen",
+     "player 2's presses in their action command shown here",
+     "this game's menu for unit \\d+: the target \\(act 0\\), shown to the others",
+     "the shared battle ends .back in the field"
+    ],
+    "log_must_not": [
+     "chose by itself"
+    ],
+    "expect_shots": [
+     "20_guest_list",
+     "21_guest_target"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait_peer here 4000",
+     "wait_peer room1 4000",
+     "wait 90",
+     "wait_seq 4 2500",
+     "until battle shown=ring 2400",
+     "wait 30",
+     "shot 10_host_ring",
+     "until battle shown=target 2400",
+     "wait 30",
+     "shot 11_host_target",
+     "until battle menu partner 2400",
+     "until battle cursor=partner 900",
+     "wait 120 # dwell (the host's copy opens)",
+     "press a",
+     "wait 240 # dwell (the host's shot of the list)",
+     "press down",
+     "wait 90 # dwell (the cursor moves on both screens)",
+     "press up",
+     "wait 60 # dwell",
+     "press a",
+     "wait 300 # dwell (the host's shot of the hand)",
+     "press a",
+     "wait 20 # timed (Headbonk's command: presses on its gauge)",
+     "press a",
+     "wait 10 # timed",
+     "press a",
+     "wait 10 # timed",
+     "press a",
+     "press_until_seq a 2 6000",
+     "wait 200",
+     "shot 50_after"
+    ],
+    "log_must": [
+     "player 1's menu for unit \\d+ shown here",
+     "the menu shown here for player 1: the target",
+     "player 1's menu shown here closed \\(chosen",
+     "this game's menu for unit \\d+: a move list \\(act 6\\), shown to the others",
+     "the shared battle ends .back in the field"
+    ],
+    "log_must_not": [
+     "chose by itself"
+    ],
+    "expect_shots": [
+     "10_host_ring",
+     "11_host_target"
+    ]
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false,
+   "battle_ended": true
+  }
+ },
+ "timeout": 900
+}

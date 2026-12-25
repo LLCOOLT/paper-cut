@@ -1,0 +1,75 @@
+{
+ "desc": "Who's speaking, Toadette (a character Paper Cut adds, #playtest-reports 'name every npc not by species name'): in Rogueport's plaza after the story her tag is Toadette, not Toad, and in each of the four Name tag corners it lies wholly inside the 16:9 picture (a tall balloon at the top of the screen had its tag cut off). Still: balloon",
+ "groups": [
+  "aid_who_speaks",
+  "who_speaks_names",
+  "who_speaks_tag",
+  "who_speaks_people",
+  "plaza_toadette"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "settings": {
+  "background_input": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1,
+  "skip_any_scene": 1,
+  "who_speaks": 1,
+  "who_speaks_tag": 0
+ },
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 6000,
+  "TTYD_MAP": "gor_01,s_bero",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1,2,3,4,5,6,7",
+  "TTYD_SPEAKER_SHOT": "1"
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "until still 900",
+  "wait 120",
+  "walk_to npc pc_plaza_piko 900",
+  "wait 20",
+  "talk pc_plaza_piko 900",
+  "wait 60",
+  "setting who_speaks_tag 1",
+  "talk pc_plaza_piko 900",
+  "wait 60",
+  "setting who_speaks_tag 2",
+  "talk pc_plaza_piko 900",
+  "wait 60",
+  "setting who_speaks_tag 3",
+  "talk pc_plaza_piko 900",
+  "wait 60",
+  "end"
+ ],
+ "timeout": 600,
+ "expect_shots": [
+  "balloon"
+ ],
+ "log_must": [
+  "^\\[people\\] pc_plaza_piko in gor_01: placed at ",
+  "^\\[speaker\\] Toadette \\(pc_plaza_piko\\)$",
+  "^\\[speaker\\] tag at the top left$",
+  "^\\[speaker\\] tag at the top right$",
+  "^\\[speaker\\] tag at the bottom left$",
+  "^\\[speaker\\] tag at the bottom right$",
+  "^\\[speaker\\] tag on the screen ",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\[input\\] FAIL",
+  "OSPanic",
+  "STUCK",
+  "\\*\\*\\* crash",
+  "font: no glyph for",
+  "\\[speaker\\] tag off the screen",
+  "\\[speaker\\] Toad \\("
+ ]
+}

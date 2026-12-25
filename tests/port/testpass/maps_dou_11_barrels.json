@@ -1,0 +1,62 @@
+{
+ "desc": "Pirate's Grotto, the island-switch room (dou_11) after chapter 5 (story 272, both switches pressed) with remake_keelhaul on: the second pair of barrels (S_taru_n03, n04), gone from Cortez on, floats again as in the remake (its dou_11 script hides them only for story STG5_33..STG5_58); Mario put on each stands on it, above the water",
+ "groups": [
+  "world",
+  "maps_remake",
+  "keelhaul",
+  "release"
+ ],
+ "versions": [
+  "us",
+  "jp",
+  "eu"
+ ],
+ "env": {
+  "TTYD_MAP": "dou_11,e_bero",
+  "TTYD_GSWF": "2983,2984",
+  "TTYD_EXIT_FRAMES": 4000,
+  "TTYD_STORY": "272"
+ },
+ "settings": {
+  "remake_warp_pipes": 0,
+  "remake_shortcut_pipes": 0,
+  "remake_express_skip": 0,
+  "remake_chapter_shortcuts": 0,
+  "remake_steeple_stairs": 0,
+  "remake_twilight": 0,
+  "remake_blocks": 0,
+  "remake_ambushes": 0,
+  "remake_merchants": 0,
+  "remake_keelhaul": 1
+ },
+ "input": [
+  "wait 120",
+  "where hits taru_n0",
+  "shot room",
+  "goto 494 80 0",
+  "wait 90",
+  "where",
+  "shot on_n03",
+  "goto 558 80 0",
+  "wait 90",
+  "where",
+  "shot on_n04",
+  "end"
+ ],
+ "expect_shots": [
+  "room",
+  "on_n03",
+  "on_n04"
+ ],
+ "timeout": 240,
+ "log_must": [
+  "\\[remake\\] dou_11 asks remake_keelhaul: on",
+  "where hit \\* 'A_taru_n03' at 494 .*attr 0x[0-9a-f]+(?!, off)",
+  "where hit \\* 'A_taru_n04' at 558 .*attr 0x[0-9a-f]+(?!, off)",
+  "\\[input\\] where: map 'dou_11', Mario at 49[0-9] (1[5-9]|2[0-9]|3[0-5]) -?[0-9],",
+  "\\[input\\] where: map 'dou_11', Mario at 55[0-9] (1[5-9]|2[0-9]|3[0-5]) -?[0-9],"
+ ],
+ "log_must_not": [
+  "'A_taru_n0[34]' .*, off"
+ ]
+}

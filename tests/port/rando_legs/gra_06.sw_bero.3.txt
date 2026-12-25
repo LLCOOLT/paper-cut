@@ -1,0 +1,5 @@
+# from the story chain's 56_trail_back (tools/port/rando_legs.py)
+#at 1 0 161
+walk_to -5 250 300
+walk_to -300 330 600
+walk_to sw_bero 900

@@ -26,9 +26,10 @@
  },
  "input": [
   "wait 240",
-  "walk_to -330 330 600",
+  "walk_to -450 330 600",
   "shot before_fight",
-  "stick -127 0 60",
+  "wait 20",
+  "press a",
   "wait_seq 4 3000",
   "wait 300",
   "end"

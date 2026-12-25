@@ -1,0 +1,51 @@
+{
+ "desc": "Suggestion 12-16, the Buy side (ssth_first_buy_warning): the talk played through with A, the warning before the file's first Thing is answered Buy and the Thing is bought; every Thing after it in the same talk is bought with no warning (asked once, before the first only)",
+ "groups": [
+  "ss_things"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "390",
+  "TTYD_EXIT_FRAMES": 60000,
+  "TTYD_GOD": "1",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "0",
+  "TTYD_SS_SOURCE": "{ssgame}",
+  "TTYD_SSTH_TEST": "1"
+ },
+ "settings": {
+  "ss_things": 1,
+  "background_input": 1,
+  "skip_any_scene": 1
+ },
+ "input": [
+  "wait 240",
+  "press_until_control b 3000",
+  "wait 600",
+  "until control 1800",
+  "coins 300",
+  "talk pc_ssth_toad 3000",
+  "until control 1800",
+  "end"
+ ],
+ "log_must": [
+  "^\\[ssthings\\] the collector: one-time warning before the first Thing: buy$",
+  "^\\[ssthings\\] bought: .* \\(1 of 11 on this file\\)$",
+  "^\\[ssthings\\] bought: .* \\(2 of 11 on this file\\)$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "STUCK",
+  "no clear spot",
+  "\\[flows\\] FAIL",
+  "\\[input\\] FAIL",
+  "^\\[ssthings\\] the collector: one-time warning before the first Thing: not now$"
+ ],
+ "timeout": 900
+}

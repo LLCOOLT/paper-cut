@@ -17,14 +17,24 @@ and a second player ("Luigi", another game) whose finds the slot receives.
                        [--deathlink-on-tag]           a DeathLink from Luigi as soon as the client turns
                                                       DeathLink on (its ConnectUpdate's tags), not on a clock
 
+                       [--seed-name NAME]             the room's seed (default "standin"): two servers with two names
+                                                      are two rooms; "test" is tests/port/ap_test_seed.py's own
+                       [--second-room NAME]           the second connection and all after it are to another room, seed
+                                                      NAME: the same slot, nothing received or checked in it (its
+                                                      LOG lines carry "room": NAME)
+                       [--silent-after CMD]           from the client's first CMD on nothing is answered or sent on that
+                                                      connection, its socket left open (a server that hung): the
+                                                      client's commands still go to LOG; the next connection is
+                                                      answered as usual
+
 It answers RoomInfo, GetDataPackage (a small package of the ids above), Connect (Connected, then
-ReceivedItems), Sync, LocationScouts (LocationInfo), LocationChecks (PrintJSON), ConnectUpdate,
+ReceivedItems), Sync, Get (Retrieved: the client's keepalive), LocationScouts (LocationInfo), LocationChecks (PrintJSON), ConnectUpdate,
 StatusUpdate, Bounce (Bounced to every client) and Say: "!hint NAME" answers with a Hint about the
 first of the slot's places still missing (PrintJSON "Hint"), "!getitem ID" sends the slot that item
 (ReceivedItems), "!release" says the slot's items were released. Every command a client sends is written
 to LOG, one JSON object per line (a test reads its LocationChecks there). --spawn starts the
 server on its own, returns once it listens (a scenario's user_gen: LOG is the file it makes),
-and the server ends after --seconds (default 600).
+and the server ends --seconds after its first client came (default 600).
 """
 import argparse
 import asyncio
@@ -80,6 +90,9 @@ def frame(text):
     return head + data
 
 
+WAIT_FIRST = 4 * 3600  # seconds a server waits for its first client
+
+
 class Room:
     def __init__(self, a):
         self.a = a
@@ -93,11 +106,17 @@ class Room:
                 self.placements[loc] = (item, player)
         self.slot_data = json.loads(a.slot_data)
         self.clients = set()
+        self.first = asyncio.Event()  # (a client has been here)
         self.death_sent = False  # (--deathlink-on-tag: once)
         self.death_clock = False  # (--deathlink-from set: the first Set seen)
+        self.joined = False  # (a client has connected: --second-room)
+        self.hung = False  # (--silent-after: the one connection that hangs has)
+        self.seed_name = a.seed_name
         self.log = open(a.log, "a", encoding="utf-8")
 
     def write_log(self, cmd):
+        if self.seed_name != self.a.seed_name:
+            cmd = dict(cmd, room=self.seed_name)
         self.log.write(json.dumps(cmd) + "\n")
         self.log.flush()
 
@@ -166,8 +185,13 @@ class Room:
             if cmd.get("slot_data"):
                 connected["slot_data"] = self.slot_data
             connected["hint_points"] = 10
-            return [connected, self.received(0),
+            # (as the real server: a slot that has received nothing is told nothing about items)
+            return [connected] + ([self.received(0)] if self.items else []) + [
                     {"cmd": "PrintJSON", "type": "Join", "data": [{"text": f"{self.a.slot} has joined."}]}]
+        if name == "Get":
+            # (as the real server: every key asked for, null for one never set. The client's keepalive asks for none;
+            # unanswered, the link was closed after 45 s and joined again, over and over)
+            return [dict(cmd, cmd="Retrieved", keys={k: None for k in cmd.get("keys", [])})]
         if name == "Sync":
             return [self.received(0)]
         if name == "LocationScouts":
@@ -196,7 +220,13 @@ class Room:
 
 
 async def serve(a):
-    room = Room(a)
+    rooms = [Room(a)]
+    if a.second_room:
+        second = Room(a)
+        second.seed_name = a.second_room
+        second.missing += second.checked
+        second.items, second.checked = [], []
+        rooms.append(second)
     quit_asked = asyncio.Event()
 
     async def client(reader, writer):
@@ -209,18 +239,23 @@ async def serve(a):
         if head.startswith(b"GET /standin-quit"):
             # a new stand-in for this port asks this one to go (a row run again while the last run's server
             # still listened: the game joined the old room, its log the old run's); only when no game is in it
-            free = not room.clients
+            free = not any(r.clients for r in rooms)
             writer.write(b"HTTP/1.1 " + (b"200 OK" if free else b"409 Conflict") + b"\r\nContent-Length: 0\r\n\r\n")
             await writer.drain()
             writer.close()
             if free:
                 quit_asked.set()
             return
+        room = rooms[0]
+        if room.joined and len(rooms) > 1:
+            room = rooms[1]
+        room.joined = True
         key = next((l.split(b":", 1)[1].strip() for l in head.split(b"\r\n") if l.lower().startswith(b"sec-websocket-key")), b"")
         accept = base64.b64encode(hashlib.sha1(key + GUID.encode()).digest())
         writer.write(b"HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
                      b"Sec-WebSocket-Accept: " + accept + b"\r\n\r\n")
         room.clients.add(writer)
+        room.first.set()
 
         def send(cmds):
             if cmds:
@@ -231,8 +266,9 @@ async def serve(a):
                "tags": ["AP"], "password": bool(a.password),
                "permissions": {"release": 2, "collect": 2, "remaining": 2}, "hint_cost": 10,
                "location_check_points": 1, "games": [a.game, OTHER],
-               "datapackage_checksums": {a.game: "standin", OTHER: "standin"}, "seed_name": "standin",
+               "datapackage_checksums": {a.game: "standin", OTHER: "standin"}, "seed_name": room.seed_name,
                "time": time.time()}])
+        silent = False
         try:
             while True:
                 text = await read_message(reader)
@@ -240,6 +276,10 @@ async def serve(a):
                     break
                 for cmd in json.loads(text):
                     room.write_log(cmd)
+                    if a.silent_after and not room.hung and cmd.get("cmd") == a.silent_after:
+                        silent = room.hung = True
+                    if silent:
+                        continue
                     on_tag = (a.deathlink_on_tag and not room.death_sent and cmd.get("cmd") == "ConnectUpdate"
                               and "DeathLink" in (cmd.get("tags") or []))
                     clock = "Set" if a.deathlink_from == "set" else "Connect"
@@ -274,10 +314,15 @@ async def serve(a):
 
     server = await asyncio.start_server(client, "127.0.0.1", a.port)
     async with server:
-        try:
-            await asyncio.wait_for(quit_asked.wait(), a.seconds)
-        except asyncio.TimeoutError:
-            pass
+        # (--seconds from the first client on: a row may stand hours in the queue for a game after its server started,
+        # which was gone by the time its game came; testpass asks it to go when the row ends, /standin-quit)
+        for left, until in ((WAIT_FIRST, rooms[0].first), (a.seconds, None)):
+            waits = [asyncio.ensure_future(e.wait()) for e in (quit_asked, until) if e is not None]
+            await asyncio.wait(waits, timeout=left, return_when=asyncio.FIRST_COMPLETED)
+            for w in waits:
+                w.cancel()
+            if quit_asked.is_set():
+                break
 
 
 def listening(port):
@@ -302,6 +347,9 @@ def main():
     ap.add_argument("--deathlink-after", type=float, default=0)
     ap.add_argument("--deathlink-on-tag", action="store_true")
     ap.add_argument("--deathlink-from", choices=["connect", "set"], default="connect")
+    ap.add_argument("--seed-name", default="standin")
+    ap.add_argument("--second-room", default="", metavar="NAME")
+    ap.add_argument("--silent-after", default="", metavar="CMD")
     ap.add_argument("--spawn", action="store_true")
     a = ap.parse_args()
     if a.spawn:

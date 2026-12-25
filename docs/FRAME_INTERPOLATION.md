@@ -131,6 +131,68 @@ overloaded starts the clock again from now instead of catching up (its in-betwee
 with vsync's queue full, late for good). Neither applies at 60 Hz, on the tests' virtual clocks or while
 fast-forwarding.
 
+## On the real clock (0.7.1)
+
+The test pass's runs use `$TTYD_FAST`'s virtual clock, where every frame is on time; three things went wrong only on
+the real one, at rates that aren't a multiple of 60 (144, 165 Hz):
+
+- **A new draw on an undrawn game frame** (`battery_aurora.c`): any draw callback new in the list (an effect's first
+  puff, a menu, a room's floor, a block) drew the game frame and showed it at its own time, off the display's grid,
+  its in-between frames spread over it alone. A walk in Rogueport at 144 Hz: Mario's step 0.24 and then 1.6 of his
+  even one at each dust puff. Now such a frame stays undrawn and the in-between frames around it show the new draw
+  (the first standing in for its draw); only a pass whose work is the game's own frame's alone draws it (extdrv's
+  and the Punies' textures, and the captures registered with `portInterpOwnFramePass`: the images' shadows, Art
+  Attack, Supernova, Kiss Thief).
+- **Little time for an undrawn game frame's first in-between frame** (`vi_aurora.c`): it is due 1/12 to 1/3 of a
+  refresh after the game frame's start (1.4 to 5.6 ms at 144 Hz) and was drawn only from that start, so a slower GPU
+  missed its refresh with it a dozen times a second. Its logic is already done: its in-between frames are drawn from
+  the refresh before, each still handed over at its own time.
+- **A frame handed over a whole refresh late** (`vi_aurora.c` `lateDrop`): it showed its slot's moment a refresh or
+  more later and took the next frame's refresh. It is left out now (counted in `[pacing] N in-between frames left out
+  a refresh late`); keep game speed's own drops (`catchUpDropAt`) only came once the GPU was found behind.
+
+`$TTYD_INTERP_SMOOTH_FIX=0` turns all three off (0.7.0's behaviour). `$TTYD_SMOOTH_LOG=N` (`smooth_log_aurora.c`)
+logs N frames shown from game frame `$TTYD_SMOOTH_FROM`: when each was handed over and due, its slack (drawn how long
+before its slot), and the camera's eye and Mario's position it drew. `tools/port/smooth_check.py <log>` reads them:
+the step from frame to frame in a pan or walk, frames off the display's grid, the slack by kind and place, and a
+model of a vsync screen (FIFO: each frame takes the first refresh after it is ready and after the one before) with the
+share of refreshes whose step of game time is uneven, from the frames as handed over and as due. The rows
+`smooth_walk_144_grid` (the virtual clock, the schedule itself) and `smooth_walk_144_real` (the real clock: run it
+on a machine that isn't busy) use it through `smooth_check`.
+
+What still stepped on the game's frames in the in-between frames (0.7.1), now drawn t of the way to the next:
+
+- **The map's animations and moving parts** (`interp_map_aurora.c`): at each game frame the time of every playing
+  map animation and every part's script transform (`mapObjRotate`/`Translate`/`Scale`) are kept; an in-between frame
+  evaluates each animation at its blended time (a loop's wrap followed): its joints' matrices and its material
+  (texture scroll), alpha and light tracks (`mapdrv.c` `portMapAnimTracksAt`), blends the script transforms (a turn of
+  over 90 degrees or a move of over 150 in a frame drawn as it is), and computes every part's world matrix again,
+  all put back after the frame (`portInterpKeepAlways`).
+- **Draws that move by the frame count** (`portInterpRetraceF`): the map's pulses and its light-ortho wave
+  (`mapdrv.c`), the environment's turning texture and sine texture generation and the water's scroll (`envdrv.c`),
+  the Shadow Sirens' tails (`himo.c`).
+- **Effects and menu figures that move by the frame count in their draw code** (`port/interp_clock.h`
+  `PORT_RETRACE_F()`): the speech bubble's light and turn (`eff_fukidashi.c`), particles' turns
+  (`eff_particle.c`), the sleep marks' sway (`eff_sleep.c`), the splash's and torch's texture scrolls
+  (`eff_splash.c`, `eff_torch.c`), the N64 magic bolt's colour pulse (`eff_magic1_n64.c`), the pause menu's Mario,
+  partner, book and journal figures' loops (`win_mario.c`, `win_party.c`, `win_root.c`, `win_log.c`) and the journal
+  map's arrows' bob. Blinks and every-N-frames spawns keep the game's count.
+- **The menus' eased places** (`interp_regions_aurora.c`, `REGION_MENU`): the pause menu's tabs, windows, help box
+  and sort menu, the Party wheel's turn, the lists' scrolls, the journal's pages, map and Crystal Star carousel, and
+  every open list's hand and scroll (`winmgr.c` `portWinMgrSelectSlot`); they slide up to about 160 a frame as a
+  window comes in, so their jump limit is 300 (a window put back off screen jumps 360 or more).
+- **The remake's clips** (`portInterpFrameT`): the room's idle loops, its material animations, the records' clips and
+  a translucent wall's fade play from `statFrameF()` (the remake's frame plus t), the battle theatre's pieces t of the
+  way from the frame before.
+
+`$TTYD_INTERP_SMOOTH_FIX=0` turns these off too. The smooth log follows them: `$TTYD_SMOOTH_MAPOBJ=<part>` (a map
+part's point; the map's playing animations are listed), `$TTYD_SMOOTH_MAPMAT=<material>` (its texture scrolls),
+`$TTYD_SMOOTH_MENU=1` (the pause menu's places), `$TTYD_SMOOTH_DRAWCLOCK=1` (the count the last `PORT_RETRACE_F` draw
+saw) and `$TTYD_SMOOTH_REMAKE=1` (the frame of the last remake idle loop
+drawn), each read by `smooth_check` as frames that repeat the one before mid-motion (`max_part_still`). Rows:
+`smooth_map_anim_144`, `smooth_menu_144`, `smooth_drawclock_144`, `smooth_walk_144_remake`, each with a `_detects`
+row.
+
 ## Purity: in-between frames must not change the game
 
 The logic never runs for these frames, but the game's draw code also writes

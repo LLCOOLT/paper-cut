@@ -1,0 +1,10 @@
+# from the story chain's 48c_title_room (tools/port/rando_legs.py)
+#at 270 0 130
+walk_to 268 100 120
+wait 10
+stick 127 0 8 a
+wait 30
+walk_to 303 85 60
+wait 10
+hold down 40
+press_until_map a tou_04 900

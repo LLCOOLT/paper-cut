@@ -23,7 +23,7 @@
     "env": {
      "TTYD_SYNC_PICK": 1,
      "TTYD_EXIT_FRAMES": 2400,
-     "TTYD_ONLINE_ROW": "Pass the room..."
+     "TTYD_ONLINE_ROW": "Online...>Pass the room..."
     },
     "input": [
      "wait_peer here 6000",
@@ -44,6 +44,8 @@
      "wait 20",
      "press a",
      "wait 60",
+     "press a",
+     "wait 40",
      "shot page_open",
      "press down",
      "wait 12",
@@ -65,6 +67,8 @@
      "press down",
      "wait 12",
      "shot page_rows_end",
+     "press b",
+     "wait 20",
      "press b",
      "wait 20",
      "press b",

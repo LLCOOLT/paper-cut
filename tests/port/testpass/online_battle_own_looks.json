@@ -1,0 +1,87 @@
+{
+ "desc": "A shared battle with 0.7.1's look settings set one way at the guest's and left at their defaults at the host's (Hairstyle, Gold, Day and night, who speaks, the Tattle log's counts, where an item is sold, the place banners and more): the guest's own stay in the battle, as every look of theirs does (0.7.1's review: the host's took their place until the battle's end, so a ponytail went); the run ends in the battle and its settings table says what it was playing on",
+ "groups": [
+  "online"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "env": {
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_GOD": 1,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_MAP": "hei_03",
+  "TTYD_STORY": 11,
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_LABS": "all",
+  "TTYD_SET_lab_online_own": "1"
+ },
+ "online": {
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait_peer here 6000",
+     "wait_peer field 4000",
+     "wait 500",
+     "battle 4",
+     "wait 900"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": -1
+    },
+    "settings": {
+     "battle_speed": 1
+    }
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait_peer battle 8000",
+     "wait 300",
+     "where",
+     "end"
+    ],
+    "settings": {
+     "peach_ponytail": 1,
+     "gold_look": 1,
+     "spm_playas": 1,
+     "daynight": 1,
+     "who_speaks_names": 1,
+     "tattle_counts": 0,
+     "shop_ledger": 0,
+     "area_banner_more": 0,
+     "hold_spring": 1
+    },
+    "env": {
+     "TTYD_SETTINGS_DUMP": "{out}/settings_dump.txt"
+    },
+    "log_must": [
+     "battle \\d+: [1-9]\\d* settings as the host's",
+     "\\[input\\] end"
+    ]
+   }
+  ],
+  "check": {
+   "progress": false
+  }
+ },
+ "file_must": {
+  "guest/settings_dump.txt": [
+   "^extra\\tbattle_speed\\t1\\t",
+   "^extra\\tpeach_ponytail\\t1\\t",
+   "^extra\\tgold_look\\t1\\t",
+   "^extra\\tspm_playas\\t1\\t",
+   "^extra\\tdaynight\\t1\\t",
+   "^extra\\twho_speaks_names\\t1\\t",
+   "^extra\\ttattle_counts\\t0\\t",
+   "^extra\\tshop_ledger\\t0\\t",
+   "^extra\\tarea_banner_more\\t0\\t",
+   "^extra\\twheel_on_l\\t0\\t",
+   "^extra\\thold_spring\\t1\\t"
+  ]
+ },
+ "timeout": 420
+}

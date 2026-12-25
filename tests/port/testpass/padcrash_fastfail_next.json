@@ -1,0 +1,28 @@
+{
+ "desc": "The start after padcrash_fastfail_starter's fast fail: the report Paper Cut.exe wrote is taken as the last run's crash (kept as last_crash.txt) and the recovery screen names it, its first line saying it is the last run's",
+ "groups": [
+  "platform",
+  "recovery",
+  "padcrash"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "user_from": "padcrash_fastfail_starter",
+ "env": {
+  "TTYD_EXIT_FRAMES": 900
+ },
+ "log_must": [
+  "\\[crash\\] the last run's report kept as last_crash.txt",
+  "\\[recovery\\] shown: crash: the game ended with status 0xc0000409, a fast fail"
+ ],
+ "file_must": {
+  "user/last_crash.txt": [
+   "^written by: Paper Cut.exe"
+  ]
+ },
+ "exit": "any",
+ "timeout": 180,
+ "alone": true
+}

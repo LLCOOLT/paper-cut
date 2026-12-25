@@ -1,0 +1,101 @@
+{
+ "desc": "Luigi's challenge and each in their own game: the host's level 1 file is on the challenge (3 BP raised to 16) and a level 10 friend with 18 BP joins, its connection drops and comes back, it reaches level 11 (21 BP) and leaves. The host takes the friend's level and BP with nothing left recorded as the challenge's, so turning the challenge off in the room takes nothing away; the friend's own BP is never the challenge's",
+ "groups": [
+  "luigichal",
+  "online"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01,s_bero",
+  "TTYD_STORY": 21,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_GOD": 1,
+  "TTYD_LUIGICHAL_COSTS": "1",
+  "TTYD_LABS": "all",
+  "TTYD_SET_lab_online_own": "1",
+  "TTYD_EXIT_FRAMES": 16000
+ },
+ "online": {
+  "players": [
+   {
+    "role": "host",
+    "env": {
+     "TTYD_SYNC_PICK": -1
+    },
+    "input": [
+     "wait_seq 2 4000",
+     "press_until_control b 3000",
+     "wait_peer here 6000",
+     "wait_peer field 6000",
+     "wait 1500",
+     "setting challenge_luigi 0",
+     "wait 300",
+     "where",
+     "wait_peer !here 9000",
+     "wait 200",
+     "end"
+    ],
+    "log_must": [
+     "(?s)file on: BP 3 -> 16 .*pouch: level 10, BP 18, record 0 0 1.*pouch: level 11, BP 21, record 0 0 1.*file off: BP 21 -> 21 .*pouch: level 11, BP 21, record 0 0 0.*\\[input\\] end"
+    ],
+    "log_must_not": [
+     "OSPanic",
+     "DRIFT",
+     "pouch: level 1[01], BP (?!18,|21,)"
+    ],
+    "settings": {
+     "challenge_luigi": 1
+    }
+   },
+   {
+    "role": "guest",
+    "env": {
+     "TTYD_SYNC_AT": 900
+    },
+    "input": [
+     "wait_seq 2 4000",
+     "press_until_control b 3000",
+     "maxbp 18",
+     "level 10",
+     "wait_peer here 9000",
+     "wait_peer field 6000",
+     "wait 700",
+     "maxbp 21",
+     "level 11",
+     "wait 1500",
+     "online leave",
+     "wait 300",
+     "where",
+     "end"
+    ],
+    "log_must": [
+     "connection to the relay was lost",
+     "resumed: the progress merged again both ways",
+     "(?s)pouch: level 11, BP 21, record 0 0 0.*after the leave:.*\\[input\\] end"
+    ],
+    "log_must_not": [
+     "OSPanic",
+     "DRIFT",
+     ", record (?!0 0 0)",
+     "\\[luigichal\\] file"
+    ],
+    "settings": {
+     "challenge_luigi": 0
+    }
+   }
+  ],
+  "check": {
+   "progress": false
+  },
+  "link": "relay",
+  "relay_args": [
+   "--kill",
+   "guest:3"
+  ]
+ },
+ "timeout": 700
+}

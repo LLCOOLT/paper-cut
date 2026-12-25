@@ -34,7 +34,7 @@
     "role": "host",
     "env": {
      "TTYD_SYNC_HOST_ROOM": null,
-     "TTYD_ONLINE_ROW": "Hub lobbies...>Rogueport>Emote...>Hello!",
+     "TTYD_ONLINE_ROW": "Party and more...>Hub lobbies...>Rogueport>Emote...>Hello!",
      "TTYD_TEXT_FIT": "{out}/fit.txt",
      "TTYD_TR_MISS": "{out}/tr_miss.txt"
     },
@@ -61,6 +61,8 @@
      "shot page_front",
      "press a",
      "wait 40",
+     "press a",
+     "wait 40",
      "shot hub_page",
      "press a",
      "wait 240",
@@ -72,6 +74,8 @@
      "press a",
      "wait 90",
      "shot hub_sent",
+     "press b",
+     "wait 20",
      "press b",
      "wait 20",
      "press b",

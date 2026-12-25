@@ -30,6 +30,8 @@
   "remake_blocks": 0,
   "remake_ambushes": 0,
   "remake_merchants": 0,
+  "remake_great_tree_music": 0,
+  "remake_ledge_drops": 0,
   "coin_cap": 1
  },
  "input": [

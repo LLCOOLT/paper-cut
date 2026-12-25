@@ -1,0 +1,66 @@
+{
+ "desc": "Partner hint with the tester's remake: at the start of chapter 1 in Petal Meadows Goombella says the player's own copy's line for it, on her talk's pages",
+ "groups": [
+  "remake_hints",
+  "partner_hint"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_MUSIC_DIR": "{remakedir}",
+  "TTYD_MAP": "hei_00",
+  "TTYD_STORY": "25",
+  "TTYD_PARTY": "1",
+  "TTYD_EXIT_FRAMES": 60000
+ },
+ "settings": {
+  "background_input": 1,
+  "partner_hint": 1,
+  "skip_any_scene": 1,
+  "widescreen": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "remake_look": 2,
+  "remake_menus": 1,
+  "remake_rooms": 0
+ },
+ "input": [
+  "wait 240",
+  "press_until_control b 3000",
+  "until still 1320",
+  "wait 120",
+  "shot clip_start",
+  "key H 4",
+  "wait 200",
+  "shot hint",
+  "press_until_control a 3000",
+  "wait 60",
+  "wait 60",
+  "shot clip_end",
+  "end"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[partner hint\\] step \\d+, hei_00, partner 1: #h6606dfe8354f84a8"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\[input\\] FAIL",
+  "\\*\\*\\* crash",
+  "^\\[qol\\] partner hint: "
+ ],
+ "timeout": 900,
+ "clip": {
+  "from": "@clip_start",
+  "to": "@clip_end",
+  "step": 2,
+  "width": 640,
+  "feature": "Partner hint",
+  "shows": "Goombella's hint for Petal Meadows at the start of chapter 1"
+ }
+}

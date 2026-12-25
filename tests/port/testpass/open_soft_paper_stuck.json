@@ -1,0 +1,42 @@
+{
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "timeout": 900,
+ "desc": "Open world: a file at rest at 142 with the Dubious Paper's place taken goes on to 143 as Mario enters",
+ "groups": [
+  "rando",
+  "randofull"
+ ],
+ "env": {
+  "TTYD_STORY": "21",
+  "TTYD_OPEN_SEED": "RFDEFAULT1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_GOD_POWER": "2",
+  "TTYD_EXIT_FRAMES": 40000,
+  "TTYD_PARTY": "1,2,3,4,5,6",
+  "TTYD_OPEN_ITEMS": "2,3,4,7,9,10",
+  "TTYD_GLITZ_RULE": "none",
+  "TTYD_MAP": "tou_10",
+  "TTYD_OPEN_TRACKS": "3:142",
+  "TTYD_OPEN_FLAGS": "2440,6036,6026,2416"
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control a 3000",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "chapter 3: story 142 -> 143",
+  "\\[input\\] end"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ]
+}

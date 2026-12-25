@@ -1,0 +1,57 @@
+{
+ "desc": "Remake look: the big padlock on Rogueport's east house shows its gold face and keyhole, not a blank white plate",
+ "groups": [
+  "remake_night"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_WINDOW_SIZE": "1280x720",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_EXIT_FRAMES": 40000,
+  "TTYD_SHOT_LIVE": "1",
+  "TTYD_CLEAN_FRAME": "1",
+  "TTYD_MAP": "gor_02",
+  "TTYD_REMAKE_DEFERRED_CHECK": "1",
+  "TTYD_GSWF": "7178,7179,7180,7181,7182,7185"
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "skip_scenes": 1,
+  "widescreen": 1,
+  "remake_look": 1,
+  "remake_rooms": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1,
+  "remake_pipe_room": 1
+ },
+ "input": [
+  "press_until_control b 3000",
+  "wait_live 1800",
+  "goto 420 5 110",
+  "wait 60",
+  "shot near",
+  "end"
+ ],
+ "expect_shots": [
+  "near"
+ ],
+ "log_must": [
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 900
+}

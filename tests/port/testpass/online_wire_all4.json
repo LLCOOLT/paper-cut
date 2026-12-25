@@ -1,0 +1,120 @@
+{
+ "desc": "Every 0.7.1 online part's messages between four games with every part on: each kind crosses, a long one in pieces, the count of bundles comes with the world, nothing is left out and nobody drifts",
+ "groups": [
+  "online"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_ONL_ALL": "1",
+  "TTYD_ONL_WIRE_TEST": 300,
+  "TTYD_GOD": 1
+ },
+ "online": {
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait_peer here3 6000",
+     "wait 2400"
+    ],
+    "env": {},
+    "log_must": [
+     "wire: test: player 2's message 44 taken \\(36[0-9][0-9] bytes",
+     "wire: test: player 2's message 42 taken",
+     "wire: test: player 2's message 46 taken",
+     "wire: test: player 2's message 70 taken",
+     "holds my place of 1",
+     "link 0x1ff room 0x1ff"
+    ],
+    "log_must_not": [
+     "left out: ",
+     "DRIFT",
+     "unknown",
+     "tells everyone this game's session id"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait_peer here3 6000",
+     "wait 2400"
+    ],
+    "env": {},
+    "log_must": [
+     "wire: test: player 1's message 45 taken",
+     "wire: test: player 1's message 43 taken",
+     "wire: test: player 1's message 70 taken",
+     "wire: test: a bundle of 3624 bytes in pieces",
+     "the world says this game is done up to [1-9]",
+     "link 0x1ff room 0x1ff",
+     "the host's shops: [3-9] points",
+     "the host's file has played [0-9]+ s, its shops heard",
+     "message 47 taken \\(288 bytes"
+    ],
+    "log_must_not": [
+     "left out: ",
+     "DRIFT",
+     "unknown",
+     "tells everyone this game's session id"
+    ]
+   },
+   {
+    "role": "guest2",
+    "input": [
+     "wait_peer here3 6000",
+     "wait 2400"
+    ],
+    "env": {},
+    "log_must": [
+     "wire: test: player 1's message 45 taken",
+     "wire: test: player 1's message 43 taken",
+     "wire: test: player 1's message 70 taken",
+     "wire: test: a bundle of 3624 bytes in pieces",
+     "the world says this game is done up to [1-9]",
+     "link 0x1ff room 0x1ff",
+     "the host's shops: [3-9] points",
+     "the host's file has played [0-9]+ s, its shops heard",
+     "message 47 taken \\(288 bytes"
+    ],
+    "log_must_not": [
+     "left out: ",
+     "DRIFT",
+     "unknown",
+     "tells everyone this game's session id"
+    ]
+   },
+   {
+    "role": "guest3",
+    "input": [
+     "wait_peer here3 6000",
+     "wait 2400"
+    ],
+    "env": {},
+    "log_must": [
+     "wire: test: player 1's message 45 taken",
+     "wire: test: player 1's message 43 taken",
+     "wire: test: player 1's message 70 taken",
+     "wire: test: a bundle of 3624 bytes in pieces",
+     "the world says this game is done up to [1-9]",
+     "link 0x1ff room 0x1ff",
+     "the host's shops: [3-9] points",
+     "the host's file has played [0-9]+ s, its shops heard",
+     "message 47 taken \\(288 bytes"
+    ],
+    "log_must_not": [
+     "left out: ",
+     "DRIFT",
+     "unknown",
+     "tells everyone this game's session id"
+    ]
+   }
+  ],
+  "link": "relay"
+ },
+ "timeout": 420
+}

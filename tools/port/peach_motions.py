@@ -30,7 +30,7 @@ Her back-facing model (c_peach_r, for Mario's R animations):
 import math
 
 from char_motions import (Rig, levels, field_hammer_name, merged, held, tracks, steps, blink_pairs, talk_pairs,
-                          slowed, hammer_swing_pts, battle_hammer_set)
+                          slowed, hammer_swing_pts, battle_hammer_set, eyes_shut)
 
 DEG = math.pi / 180.0
 FRONT = Rig("c_peach_pc", "peach", ["locator2", "locator4", "pPlane21", "pPlane23", "pPlane25"])
@@ -367,6 +367,9 @@ MOTIONS["M_V_1@b"] = {"end": 60, "keys": [
 EYES = [("pPlane14", "tex"), ("pPlane13", "tex")]
 MOUTH = [("pPlane15", "tex")]
 SHUT, OPEN, WIDE = 3, 0, 5
+# Mario's yawn's rock (M_I_5: his body on an 8-frame beat to 40), as luigi_motions.py's
+YAWN_ROCK = [(0, 0.0)] + [(t + d, v) for t in range(0, 40, 8) for d, v in ((4, 4.0), (6, 2.0), (8, 0.0))] + [
+    (50, 0.0)]
 
 
 def blinks(end, *pairs, base=OPEN):
@@ -602,11 +605,14 @@ MOTIONS["M_I_G"] = {"end": 6, "keys": [(0, {}), (2, _DETERMINED), (6, P(_DETERMI
 # a hand to her mouth (M_N_10, 6 frames): a little step back, eyes wide
 _GASP = P(lean(-4, 5), arms(150, None, -4, gf=1, ff=22), face(eyes=WIDE, mouth=4), hair(-3))
 MOTIONS["M_N_10"] = {"end": 6, "keys": [(0, {}), (3, P(_GASP, lean(-2, 4))), (6, _GASP)]}
-# thinking, a finger to her chin (M_I_5, 50 frames)
-MOTIONS["M_I_5"] = {"end": 50, "tracks": tracks(held(_CHIN, 50), head_track([
+# a yawn, a hand over her mouth (M_I_5, 50 frames; luigi_motions.py has Mario's): eyes shut and mouth
+# wide from the first frame, head back, rocking on his beat; the mouth shuts at 40, the eyes stay shut
+_YAWN = P(arms(150, None, gf=1, ff=22))
+MOTIONS["M_I_5"] = {"end": 50, "tracks": tracks(held(_YAWN, 50), head_track([
     (0, -10.0), (4, -12.0), (6, -11.0), (8, -10.0), (12, -12.0), (14, -11.0), (16, -10.0), (20, -12.0), (22, -11.0),
     (24, -10.0), (28, -12.0), (30, -11.0), (32, -10.0), (36, -12.0), (38, -11.3), (40, -10.0), (42, -9.3),
-    (50, -9.3)]))}
+    (50, -9.3)]), {"locator4": {"rz": [(f, v * -0.5) for f, v in YAWN_ROCK]}},
+    steps(EYES, [], SHUT, 50), steps(MOUTH, [(40, 0)], 5, 50))}
 # marching on the spot (M_N_7, an 18-frame loop): a step every 4.5 frames, arms swinging
 MOTIONS["M_N_7"] = {"end": 18, "loop": True, "tracks": tracks(bob(18, 4.5, up=0.6), {
     "pPlane21": {"rz": [(0, -40.0), (4.5, 30.0), (9, -40.0), (13.5, 30.0), (18, -40.0)]},
@@ -631,11 +637,12 @@ MOTIONS["M_N_5B"] = {"end": 32, "keys": [
      {"ease": "vector"}),
     (16, P({"locator2": {"sy": 0.9375}}, arms(180, 130, gf=1, gb=1), skirt(6), face(eyes=WIDE, mouth=2))),
     (32, face(eyes=WIDE))]}
-# standing, breathing (M_N_5A, a 140-frame loop): a slow sway
-MOTIONS["M_N_5A"] = {"end": 140, "loop": True, "tracks": {
+# asleep on her feet (M_N_5A, a 140-frame loop; battle's M_N_5): eyes shut, lips parted, head dropped
+# forward, breathing slowly on Mario's keys
+MOTIONS["M_N_5A"] = {"end": 140, "loop": True, "tracks": tracks({
     "locator4": {"rz": [(0, 0.0), (26, 3.0), (40, 4.0), (50, 4.5), (60, 4.0), (74, 2.0), (110, 0.8), (140, 0.0)]},
-    "locator3": {"rz": [(0, 0.0), (50, 2.0), (110, 0.0), (140, 0.0)]},
-    "group4": {"rz": [(0, 0.0), (60, 3.0), (140, 0.0)]}}}
+    "locator3": {"rz": [(0, 10.0), (26, 11.0), (50, 13.0), (74, 12.0), (115, 8.5), (140, 10.0)]},
+    "group4": {"rz": [(0, 0.0), (60, 3.0), (140, 0.0)]}}, steps(EYES, [], SHUT, 140), steps(MOUTH, [], 4, 140))}
 # fists together, ready (M_C_3, 16 frames)
 _READY = P({"locator2": {"ty": 0.3, "sy": 1.0625}}, lean(2, -5), arms(108, 128, 2, gf=8, gb=12), face(mouth=3))
 MOTIONS["M_C_3"] = {"end": 16, "keys": [(0, P(arms(130, 150, gf=8, gb=12), lean(0, -4))), (10, _READY), (16, _READY)]}
@@ -886,6 +893,12 @@ def face_safe(motions):
             if _crosses_face(world(p0), world(p1)):
                 keys[i] = (f0, p0, dict(o0[0] if o0 else {}, ease="step"))
 
+
+# Mario's eyes are shut all through these (anim_parity.py EYES_SHUT): worn out, standing with eyes shut, the
+# story's sigh and the frozen stride; ours shut theirs from the first frame as his do
+for _n in ("M_I_S", "M_I_7", "M_I_Z", "M_F_2"):
+    MOTIONS[_n] = eyes_shut(MOTIONS[_n], face(eyes=SHUT))
+MOTIONS["M_I_S@b"] = MOTIONS["M_I_S"]
 
 face_safe(MOTIONS)
 

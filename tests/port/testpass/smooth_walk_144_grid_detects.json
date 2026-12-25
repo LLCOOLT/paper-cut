@@ -1,0 +1,61 @@
+{
+ "desc": "Detector: smooth_walk_144_grid with the real clock's smoothness fixes off ($TTYD_INTERP_SMOOTH_FIX=0, 0.7.0): the walk's first dust puff draws its game frame off the display's grid, and smooth_check fails",
+ "groups": [
+  "interp",
+  "hz144",
+  "smooth_detects"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_FRAMERATE": 144,
+  "TTYD_WINDOW_SIZE": "640x480",
+  "TTYD_SMOOTH_LOG": 1560,
+  "TTYD_SMOOTH_FROM": 640,
+  "TTYD_TEST_GRID_UNDRAWN": 1,
+  "TTYD_INTERP_SMOOTH_FIX": 0
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_scenes": 1,
+  "skip_any_scene": 1
+ },
+ "input": [
+  "press_until_control b 3000",
+  "wait 30",
+  "hold right 200",
+  "hold left 200",
+  "wait 30",
+  "end"
+ ],
+ "log_must": [
+  "^\\[interp\\] 2\\.40 frames per game frame \\(144 Hz\\)$",
+  "^\\[smooth\\] r \\d+ k 1 ",
+  "^\\[input\\] end$",
+  "^\\[interp\\] the real clock's smoothness fixes off"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "OSPanic",
+  "\\[input\\] FAIL"
+ ],
+ "smooth_check": {
+  "rate": 144,
+  "max_off_grid": 0.0,
+  "max_judder_due": 0.0,
+  "min_moving": 300
+ },
+ "timeout": 300,
+ "expected_fail": {
+  "by": "the bug on purpose ($TTYD_INTERP_SMOOTH_FIX=0)",
+  "why": "0.7.0's 144 Hz: a new draw on an undrawn game frame drawn off the display's grid",
+  "match": [
+   "^smooth_check: .*off the display's grid",
+   "^smooth_check: .*refreshes step unevenly with frames on time"
+  ]
+ }
+}

@@ -1,0 +1,79 @@
+{
+ "desc": "Less flashing on: the Start menu opens and turns to its next tab with no slide: frames in a row (menu speed Original, so the slides would be the longest)",
+ "groups": [
+  "accessibility"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "24",
+  "TTYD_PARTY": "1",
+  "TTYD_EXIT_FRAMES": 20000
+ },
+ "settings": {
+  "background_input": 1,
+  "menu_speed": 0,
+  "less_flashing": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "wait 60",
+  "shot field",
+  "press start",
+  "wait 3",
+  "shot open_0",
+  "wait 3",
+  "shot open_1",
+  "wait 3",
+  "shot open_2",
+  "wait 3",
+  "shot open_3",
+  "wait 3",
+  "shot open_4",
+  "wait 3",
+  "shot open_5",
+  "wait 3",
+  "shot open_6",
+  "wait 3",
+  "shot open_7",
+  "wait 40",
+  "press right",
+  "wait 3",
+  "shot tab_0",
+  "wait 3",
+  "shot tab_1",
+  "wait 3",
+  "shot tab_2",
+  "wait 3",
+  "shot tab_3",
+  "wait 3",
+  "shot tab_4",
+  "wait 3",
+  "shot tab_5",
+  "wait 30",
+  "where",
+  "end"
+ ],
+ "expect_shots": [
+  "field",
+  "open_0",
+  "open_1",
+  "open_2",
+  "open_3",
+  "open_4",
+  "open_5",
+  "open_6",
+  "open_7",
+  "tab_0",
+  "tab_1",
+  "tab_2",
+  "tab_3",
+  "tab_4",
+  "tab_5"
+ ],
+ "timeout": 300
+}

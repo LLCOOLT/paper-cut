@@ -4,7 +4,7 @@ playing together (sync_soak.py's kinds: walking, a shared battle, three and four
 together), with hostile messages on purpose, two ways:
   in-process  one or more games hand mutated and made-up messages to every handler as they play
               ($TTYD_NET_FUZZ, port/src/common/statesync_fuzz_pc.inc: the corpus is what the others
-              really sent; layers m r d t f s p by default, h k w now and then)
+              really sent; layers m r d n t f s p by default, h k w now and then)
   hostile     the local stand-in relay (sync_test_relay.py --hostile) mutates, replays, duplicates and
               reorders the real traffic between the games, and adds junk words and too-big messages
 Each round picks a kind, a way (or both), seeds, a rate and layers; the fuzzing stops a while before the
@@ -42,7 +42,7 @@ KINDS = ["walk", "battle", "battle3", "relay4", "coop", "coopbattle", "relay", "
 LAYERS_EXTRA = "hkw"
 GRACE = 12  # seconds the games play on after the fuzzing stopped, before they all end
 FPS = {}  # kind -> game frames a wall-clock second, its fastest game's (measured as it goes; 120 until then)
-CRASH = ("*** crash", "*** stall","ERROR: AddressSanitizer", "AddressSanitizer:", "Assertion failed", "assert(")
+CRASH = ("*** crash", "*** stall", "fuzz: SLOW", "ERROR: AddressSanitizer", "AddressSanitizer:", "Assertion failed", "assert(")
 
 
 def asan_path() -> str | None:
@@ -60,7 +60,7 @@ def round_plan(rng: random.Random, n: int, forced_way: str | None) -> dict:
     k = sync_soak.KINDS[kind]
     roles = [g[0] for g in k["games"]]
     relay = bool(k.get("relay")) or way in ("hostile", "both") or rng.randrange(3) == 0
-    layers = "mrdtfsp" if relay else "mrdsp"
+    layers = "mrdntfsp" if relay else "mrdnsp"
     if rng.randrange(3) == 0:
         layers += rng.choice(LAYERS_EXTRA)
     frames = max(k["frames"], 4000) + rng.choice([0, 1800, 3600, 7200])
@@ -69,7 +69,8 @@ def round_plan(rng: random.Random, n: int, forced_way: str | None) -> dict:
     return {"kind": kind, "way": way, "relay": relay, "layers": layers, "victims": victims,
             "rate": rng.choice([1, 2, 4, 8, 16]), "from": rng.randrange(0, 400),
             "to": frames - 1500 - 1000, "frames": frames, "hostile": "%d:%d" % (rng.randrange(1 << 30), rng.choice([2, 5, 10, 20])),
-            "seed": rng.randrange(1 << 30)}
+            "seed": rng.randrange(1 << 30),
+            "all": rng.randrange(4) != 0}  # (every switch of online play on, as layer n's messages want; or as shipped)
 
 
 def check_round(plan: dict):
@@ -96,7 +97,8 @@ def check_round(plan: dict):
         ended_by_word = plan["way"] != "hostile" and any(
             r in plan["victims"] and any(w in texts[r] for w in ("co-op: the host left the room",
                                                                  "co-op: the host removed this player",
-                                                                 "refused: The host")) for r in roles)
+                                                                 "refused: The host",
+                                                                 "leaving the room by itself")) for r in roles)
         for role in roles:
             text = texts[role]
             for c in CRASH:
@@ -140,6 +142,8 @@ def run_round(n: int, plan: dict, a, out: Path, run: Path, iso: Path, env_more: 
     for g in k["games"]:
         role = g[0]
         e = dict(env_more)
+        if plan["all"]:
+            e["TTYD_ONL_ALL"] = "1"
         if plan["way"] in ("inproc", "both") and role in plan["victims"]:
             e.update({"TTYD_NET_FUZZ": "1", "TTYD_NET_FUZZ_SEED": str(plan["seed"] + len(role)),
                       "TTYD_NET_FUZZ_RATE": str(plan["rate"]), "TTYD_NET_FUZZ_FROM": str(plan["from"]),
@@ -157,7 +161,10 @@ def run_round(n: int, plan: dict, a, out: Path, run: Path, iso: Path, env_more: 
         """every fuzzing game's fuzzing stopped (and the relay's) GRACE seconds ago"""
         now = time.time()
         if not hasattr(stop_when, "since"):
-            done = all("fuzz: stopped" in (folder / v / "log.txt").read_text(errors="replace")
+            # (or that game left the room, its file another kind by a mutant's word, or crashed: its fuzzing is
+            # over with it)
+            done = all(re.search(r"fuzz: stopped|\*\*\* (crash|stall)|AddressSanitizer:|net: off \(this player left\)",
+                                 (folder / v / "log.txt").read_text(errors="replace"))
                        for v in more if more[v].get("TTYD_NET_FUZZ"))
             if relay_args:
                 rl = folder / "relay.txt"
@@ -207,6 +214,7 @@ def main() -> int:
     ap.add_argument("--port-base", type=int, default=48100)
     ap.add_argument("--slowness", type=float, default=3.0)
     ap.add_argument("--asan", action="store_true")
+    ap.add_argument("--watchdog", type=int, default=60, help="seconds a frame may take before its stack is printed")
     ap.add_argument("--keep-all", action="store_true")
     a = ap.parse_args()
     KINDS[:] = [x for x in a.kinds.split(",") if x in sync_soak.KINDS]
@@ -216,7 +224,7 @@ def main() -> int:
         return 2
     # (a game whose frame never ends: its stack printed and the game out, "*** stall", instead of a round that
     # ran past its time with no word of where)
-    env_more = {"TTYD_WATCHDOG": "60"}
+    env_more = {"TTYD_WATCHDOG": str(a.watchdog)}
     if a.asan:
         d = asan_path()
         if d is None:

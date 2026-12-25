@@ -51,7 +51,11 @@
     ],
     "env": {
      "TTYD_SYNC_PICK": 1
-    }
+    },
+    "log_must": [
+     "^\\[playermenu\\] player \\d: said yes to a swap",
+     "co-op: the seats changed: 1:2 2:1"
+    ]
    },
    {
     "role": "guest",
@@ -106,7 +110,13 @@
      "wait 600",
      "wait 400"
     ],
-    "env": {}
+    "env": {},
+    "log_must": [
+     "^\\[playermenu\\] player \\d: opened their menu",
+     "^\\[playermenu\\] the host's world is paused",
+     "^\\[playermenu\\] player \\d: asked for seat 1 \\(from 2\\)",
+     "co-op: seats now 1:2 2:1"
+    ]
    }
   ],
   "check": {

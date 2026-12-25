@@ -1,0 +1,53 @@
+{
+ "desc": "The host's adventure together ends (each in their own game: TTYD_SYNC_PICK_AT) after a guest's file began and before it has the host's world (TTYD_SYNC_WORLD_HOLD: the host holds the world back): the host, story 358, sends its whole progress at the pick and the guest, story 353, takes it; no two digests call it a drift. Without the host's send (TTYD_SYNC_NO_JOINFIX) the DRIFT line comes",
+ "groups": [
+  "online"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "bom_01",
+  "TTYD_EXIT_FRAMES": 2400,
+  "TTYD_LABS": "all",
+  "TTYD_SET_lab_online_own": "1"
+ },
+ "online": {
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 2300"
+    ],
+    "env": {
+     "TTYD_STORY": 358,
+     "TTYD_SYNC_PICK_AT": "900:-1",
+     "TTYD_SYNC_WORLD_HOLD": "1800"
+    },
+    "log_must": [
+     "test: the host picks -1"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait 2300"
+    ],
+    "env": {
+     "TTYD_STORY": 353,
+     "TTYD_SYNC_AT": 300
+    },
+    "log_must": [
+     "story 353 -> 358"
+    ],
+    "log_must_not": [
+     "DRIFT"
+    ]
+   }
+  ],
+  "check": {}
+ },
+ "timeout": 300,
+ "new": true
+}

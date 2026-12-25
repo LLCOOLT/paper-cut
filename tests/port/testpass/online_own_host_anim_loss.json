@@ -1,0 +1,92 @@
+{
+ "desc": "As online_own_host_anim with 15% of the guest's messages lost (and late, and its relay connection dropped for 3 s): every pose the guest's game gives its character still reaches the host's (changed looks are sent again a moment later) and the host never draws her standing while she moves. Walking in place a moment where a lost place leaves her standing still is position, not pose, and allowed here",
+ "groups": [
+  "online",
+  "together"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_GOD": 1,
+  "TTYD_MAP": "gor_01,s_bero",
+  "TTYD_STORY": "21",
+  "TTYD_PARTY": "1",
+  "TTYD_EXIT_FRAMES": 4200,
+  "TTYD_LOOK_CHECK": 1
+ },
+ "online": {
+  "link": "relay",
+  "pace": 60,
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait_peer coop1 4000",
+     "wait_peer room1 4000",
+     "wait 3900"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 1
+    },
+    "log_must": [
+     "co-op: seat 2's character walked by player 2's own game",
+     "co-op: seat 2's character's pose \\S*W_1, as its guest's game has it",
+     "co-op: seat 2's character's pose \\S*S_1, as its guest's game has it",
+     "look: seat2-partner \\(32\\) at .* pose \\S*W_1 ",
+     "look: seat2-partner \\(32\\) at .* pose \\S*S_1 ",
+     "co-op: seat 2's character's pose \\S*R_1, as its guest's game has it",
+     "co-op: seat 2's character's pose \\S*J_1A, as its guest's game has it"
+    ],
+    "log_must_not": [
+     "look: BAD:slide (seat2-partner|ghost-partner) ",
+     "a guest's pose names past"
+    ]
+   },
+   {
+    "role": "guest",
+    "faults": "drop:15,delay:20-120,offline_ms:2300-3000",
+    "input": [
+     "wait_peer here 4000",
+     "wait_peer room1 4000",
+     "wait 700",
+     "stick -90 0 70",
+     "wait 50",
+     "stick 90 0 70",
+     "wait 50",
+     "stick 0 90 25",
+     "wait 40",
+     "press a",
+     "wait 60",
+     "stick -127 0 40",
+     "stick -127 0 20 a",
+     "wait 60",
+     "stick 90 0 6",
+     "wait 60",
+     "stick 0 -90 50",
+     "wait 900",
+     "stick 90 0 70",
+     "wait 50",
+     "stick -90 0 70",
+     "wait 50",
+     "stick 0 90 30",
+     "wait 600"
+    ],
+    "log_must": [
+     "co-op: this guest walks its own character \\(seat 2\\)",
+     "\\[netfaults\\] offline at frame",
+     "\\[netfaults\\] online again"
+    ],
+    "log_must_not": [
+     "look: BAD:slide (seat2-partner|ghost-partner) "
+    ]
+   }
+  ],
+  "check": {
+   "progress": false
+  }
+ },
+ "timeout": 480
+}

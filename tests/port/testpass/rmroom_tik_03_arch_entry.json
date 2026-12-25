@@ -1,0 +1,58 @@
+{
+ "desc": "Remake rooms, tik_03 (Rogueport Underground, the arch room): the see-through arch in front of the camera (the room script's see-through call on its record, Mario's x in its range) shows at its see-through opacity from the room's first drawn frame, as the remake's helper starts it at its clip's end, never solid for ~40 frames and then fading. Stills 5 frames after the room's load (black: the room's cover), then at its first frame shown (f20: the cover holds while the room's script module is read, longer on a busy machine's first launch, 12-18) and 20 and 60 frames after; the log's first translucent line for the record is the Disappear clip at its end",
+ "groups": [
+  "remake_flicker"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_MAP": "tik_03",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_EXIT_FRAMES": 3000,
+  "TTYD_WINDOW_SIZE": "960x540",
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_AUTO_BATTLE_RUN": "1"
+ },
+ "settings": {
+  "skip_scenes": 1,
+  "skip_any_scene": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1
+ },
+ "input": [
+  "wait_map tik_03 900",
+  "wait 5",
+  "shot f05",
+  "where",
+  "until map ready 900",
+  "shot f20",
+  "wait 20",
+  "shot f40",
+  "wait 40",
+  "shot f80",
+  "end"
+ ],
+ "expect_shots": [
+  "f05",
+  "f20",
+  "f40",
+  "f80"
+ ],
+ "log_must": [
+  "^\\[remake3d\\] translucent tik_03 #hd510ffa05c860984: Mario at x [-0-9.]+ \\(remake\\), #h0b33eb6512ba0a7d at [0-9.]+ of 14 frames: opacity 0\\.50 \\((first seen|behind the cover: at its end)\\)",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "^\\[remake3d\\] translucent tik_03 \\S+: Mario at x [-0-9.]+ \\(remake\\), #h[0-9a-f]+ at 0\\.0 of"
+ ],
+ "timeout": 600,
+ "black_ok": [
+  "f05"
+ ]
+}

@@ -1,0 +1,107 @@
+{
+ "desc": "online co-op, the host with Super Paper Mario linked, the guest without it (nor Paper Mario 64): linked with no Pixl worn, then the host has Tippi in Goombella's place and meets an enemy. The guest's game can't build her unit: it watches that battle from the field and says which game it lacks (before: it built Goombella where the host had Tippi). Once the battle is over and Goombella herself is back in her place, the next battle is both games' again. Every Pixl and fighter: battle_watch_test",
+ "groups": [
+  "online",
+  "coop",
+  "lab_spm_pixl_party"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "env": {
+  "TTYD_GOD": 1,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_MAP": "hei_03",
+  "TTYD_STORY": 405,
+  "TTYD_PARTY": "1,2,3,4,5,6,7",
+  "TTYD_EXIT_FRAMES": 14000,
+  "TTYD_SYNC_BATTLE_LOG": 1
+ },
+ "online": {
+  "players": [
+   {
+    "role": "host",
+    "env": {
+     "TTYD_SPM_SOURCE": "{spmdisc}"
+    },
+    "settings": {
+     "pixls": 1,
+     "spm_pixl_met_all": 1,
+     "spm_pixl_join": 0
+    },
+    "input": [
+     "wait_peer here 6000",
+     "wait_peer field 4000",
+     "wait 600",
+     "gsw 2012 9",
+     "wait 120",
+     "battle 4",
+     "wait_seq 4 3000",
+     "until battle menu 2400",
+     "shot host_battle",
+     "wait_seq 2 12000",
+     "wait 300",
+     "gsw 2012 0",
+     "wait_peer field 4000",
+     "wait 300",
+     "battle 4",
+     "wait_seq 4 3000",
+     "wait_seq 2 12000",
+     "wait 200",
+     "where"
+    ],
+    "log_must": [
+     "TTYD_SPM_SOURCE: linked",
+     "\\[pixl\\] join: Tippi joins with partner 1",
+     "\\[spm\\] Pixl Tippi: in battle in partner 1's place",
+     "battle \\d+: player 2 watches it from the field \\(its Super Paper Mario Pixl isn't here\\)",
+     "^\\[coop\\] .* watches this battle from the field\\.",
+     "both games load the battle"
+    ],
+    "backend": "offscreen"
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait_peer field 9000",
+     "wait_peer battle 9000",
+     "wait 60",
+     "shot guest_watches",
+     "wait_peer field 14000",
+     "wait_peer battle 9000",
+     "wait 600",
+     "shot guest_plays",
+     "wait_peer field 14000",
+     "wait 200",
+     "where"
+    ],
+    "log_must": [
+     "battle \\d+: entry fail-safe: this game watches it from the field \\(its Super Paper Mario Pixl isn't here\\)",
+     "^\\[coop\\] You watch this battle from the field: Super Paper Mario isn't linked on this device\\.",
+     "battle \\d+: the battle watched from the field is over",
+     "both games load the battle"
+    ],
+    "log_must_not": [
+     "Paper Mario 64 isn't linked"
+    ],
+    "backend": "offscreen",
+    "settings": {
+     "pixls": 1
+    }
+   }
+  ],
+  "check": {
+   "linked": true,
+   "progress": false,
+   "drift": false
+  }
+ },
+ "log_must_not": [
+  "OSPanic",
+  "\\bassert"
+ ],
+ "timeout": 600
+}

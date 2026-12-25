@@ -1,0 +1,381 @@
+{
+ "desc": "Online, the status bar's face by the hero's HP is the character on the screen, the host's pick, never this game's own. The host plays Mario, then changes to Luigi, Peach and Bowser mid-session, each in the host's Wardrobe colours; the guest (own pick Bowser, then Luigi, in other colours) plays Goombella, then takes the hero's seat: the hero is Bowser still, on both screens",
+ "groups": [
+  "online",
+  "colour_sync"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "tik_01",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_GOD": 1,
+  "TTYD_EXIT_FRAMES": 30000
+ },
+ "online": {
+  "link": "relay",
+  "players": [
+   {
+    "role": "host",
+    "backend": "offscreen",
+    "env": {
+     "TTYD_SYNC_PICK": 1
+    },
+    "settings": {
+     "cosmetic_cap": 4,
+     "cosmetic_luigi_cap": 9,
+     "cosmetic_peach_dress": 6,
+     "cosmetic_peach_crown": 2,
+     "cosmetic_bowser_shell": 6,
+     "playable_luigi": 0,
+     "achievements": 0
+    },
+    "input": [
+     "wait_peer coop 6000",
+     "wait_peer look=2,1 9000",
+     "wait 100",
+     "stick -127 0 40",
+     "wait 200",
+     "setting cosmetic_bobbery_body 1",
+     "wait 30",
+     "wait_peer look=2,2 9000",
+     "wait 300",
+     "shot mario",
+     "setting cosmetic_bobbery_body 2",
+     "wait 30",
+     "wait_peer look=2,3 9000",
+     "setting playable_luigi 1",
+     "wait 60",
+     "setting cosmetic_bobbery_body 3",
+     "wait 30",
+     "wait_peer look=2,4 9000",
+     "wait 150",
+     "shot luigi",
+     "setting cosmetic_bobbery_body 4",
+     "wait 30",
+     "wait_peer look=2,5 9000",
+     "setting playable_luigi 2",
+     "wait 60",
+     "setting cosmetic_bobbery_body 5",
+     "wait 30",
+     "wait_peer look=2,6 9000",
+     "wait 150",
+     "shot peach",
+     "setting cosmetic_bobbery_body 6",
+     "wait 30",
+     "wait_peer look=2,7 9000",
+     "setting playable_luigi 3",
+     "wait 60",
+     "setting cosmetic_bobbery_body 1",
+     "wait 30",
+     "wait_peer look=2,8 9000",
+     "wait 150",
+     "shot bowser",
+     "setting cosmetic_bobbery_body 2",
+     "wait 30",
+     "wait_peer look=2,9 9000",
+     "together seat 1 2",
+     "wait 500",
+     "setting cosmetic_bobbery_body 3",
+     "wait 30",
+     "wait_peer look=2,10 9000",
+     "wait 150",
+     "shot swapped",
+     "setting cosmetic_bobbery_body 4",
+     "wait 30",
+     "wait_peer look=2,11 9000",
+     "wait 60"
+    ],
+    "hue_check": {
+     "mario": [
+      {
+       "what": "the hero's HP face: Mario's cap purple (the host's)",
+       "box": [
+        0.025,
+        0.05,
+        0.0813,
+        0.1333
+       ],
+       "hue": [
+        262,
+        300
+       ],
+       "min": 0.05
+      }
+     ],
+     "luigi": [
+      {
+       "what": "the hero's HP face: Luigi's cap pink (the host's)",
+       "box": [
+        0.025,
+        0.05,
+        0.0813,
+        0.1333
+       ],
+       "hue": [
+        310,
+        345
+       ],
+       "min": 0.045
+      }
+     ],
+     "peach": [
+      {
+       "what": "the hero's HP face: Peach's crown green (the host's)",
+       "box": [
+        0.025,
+        0.05,
+        0.0813,
+        0.1333
+       ],
+       "hue": [
+        100,
+        145
+       ],
+       "min": 0.012
+      }
+     ],
+     "bowser": [
+      {
+       "what": "the hero's HP face: Bowser's hair orange (the host's)",
+       "box": [
+        0.025,
+        0.05,
+        0.0813,
+        0.1333
+       ],
+       "hue": [
+        8,
+        22
+       ],
+       "min": 0.08
+      }
+     ],
+     "swapped": [
+      {
+       "what": "the hero's HP face: Bowser's hair orange (the host's)",
+       "box": [
+        0.025,
+        0.05,
+        0.0813,
+        0.1333
+       ],
+       "hue": [
+        8,
+        22
+       ],
+       "min": 0.08
+      }
+     ]
+    },
+    "log_must": [
+     "co-op: the seats changed: 1:2 2:1"
+    ],
+    "log_must_not": [
+     "^\\[faces\\] the hero's HP face: "
+    ]
+   },
+   {
+    "role": "guest",
+    "backend": "offscreen",
+    "settings": {
+     "cosmetic_cap": 2,
+     "cosmetic_luigi_cap": 6,
+     "cosmetic_peach_crown": 9,
+     "cosmetic_bowser_shell": 9,
+     "playable_luigi": 3,
+     "achievements": 0
+    },
+    "input": [
+     "wait_peer here 6000",
+     "wait_peer look=1,1 9000",
+     "wait 100",
+     "stick 127 0 40",
+     "wait 200",
+     "setting cosmetic_bobbery_body 1",
+     "wait 30",
+     "wait_peer look=1,2 9000",
+     "wait 300",
+     "shot mario",
+     "setting cosmetic_bobbery_body 2",
+     "wait 30",
+     "wait_peer look=1,3 9000",
+     "setting cosmetic_bobbery_body 3",
+     "wait 30",
+     "wait_peer look=1,4 9000",
+     "wait 150",
+     "shot luigi",
+     "setting cosmetic_bobbery_body 4",
+     "wait 30",
+     "wait_peer look=1,5 9000",
+     "setting cosmetic_bobbery_body 5",
+     "wait 30",
+     "wait_peer look=1,6 9000",
+     "wait 150",
+     "shot peach",
+     "setting cosmetic_bobbery_body 6",
+     "wait 30",
+     "wait_peer look=1,7 9000",
+     "setting cosmetic_bobbery_body 1",
+     "wait 30",
+     "wait_peer look=1,8 9000",
+     "wait 150",
+     "shot bowser",
+     "setting cosmetic_bobbery_body 2",
+     "wait 30",
+     "wait_peer look=1,9 9000",
+     "setting playable_luigi 1",
+     "wait 60",
+     "wait 500",
+     "setting cosmetic_bobbery_body 3",
+     "wait 30",
+     "wait_peer look=1,10 9000",
+     "wait 150",
+     "shot swapped",
+     "setting cosmetic_bobbery_body 4",
+     "wait 30",
+     "wait_peer look=1,11 9000",
+     "wait 60"
+    ],
+    "hue_check": {
+     "mario": [
+      {
+       "what": "the hero's HP face: Mario's cap purple (the host's)",
+       "box": [
+        0.025,
+        0.1208,
+        0.0813,
+        0.2083
+       ],
+       "hue": [
+        262,
+        300
+       ],
+       "min": 0.05
+      },
+      {
+       "what": "the hero's HP face: not Bowser (the guest's own pick)",
+       "box": [
+        0.025,
+        0.1208,
+        0.0813,
+        0.2083
+       ],
+       "hue": [
+        8,
+        22
+       ],
+       "max": 0.09
+      }
+     ],
+     "luigi": [
+      {
+       "what": "the hero's HP face: Luigi's cap pink (the host's)",
+       "box": [
+        0.025,
+        0.1208,
+        0.0813,
+        0.2083
+       ],
+       "hue": [
+        310,
+        345
+       ],
+       "min": 0.045
+      },
+      {
+       "what": "the hero's HP face: not Bowser (the guest's own pick)",
+       "box": [
+        0.025,
+        0.1208,
+        0.0813,
+        0.2083
+       ],
+       "hue": [
+        8,
+        22
+       ],
+       "max": 0.09
+      }
+     ],
+     "peach": [
+      {
+       "what": "the hero's HP face: Peach's crown green (the host's)",
+       "box": [
+        0.025,
+        0.1208,
+        0.0813,
+        0.2083
+       ],
+       "hue": [
+        100,
+        145
+       ],
+       "min": 0.012
+      },
+      {
+       "what": "the hero's HP face: not Bowser (the guest's own pick)",
+       "box": [
+        0.025,
+        0.1208,
+        0.0813,
+        0.2083
+       ],
+       "hue": [
+        8,
+        22
+       ],
+       "max": 0.09
+      }
+     ],
+     "bowser": [
+      {
+       "what": "the hero's HP face: Bowser's hair orange (the host's)",
+       "box": [
+        0.025,
+        0.1208,
+        0.0813,
+        0.2083
+       ],
+       "hue": [
+        8,
+        22
+       ],
+       "min": 0.08
+      }
+     ],
+     "swapped": [
+      {
+       "what": "the hero's HP face: Bowser's hair orange (the host's)",
+       "box": [
+        0.025,
+        0.05,
+        0.0813,
+        0.1333
+       ],
+       "hue": [
+        8,
+        22
+       ],
+       "min": 0.08
+      }
+     ]
+    },
+    "log_must": [
+     "^\\[faces\\] the hero's HP face: Mario \\(the host's pick; this game's own Bowser\\)",
+     "^\\[faces\\] the hero's HP face: Luigi \\(the host's pick; this game's own Bowser\\)",
+     "^\\[faces\\] the hero's HP face: Peach \\(the host's pick; this game's own Bowser\\)"
+    ]
+   }
+  ],
+  "check": {
+   "progress": false
+  }
+ },
+ "timeout": 900
+}

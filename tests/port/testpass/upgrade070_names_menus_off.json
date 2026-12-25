@@ -1,0 +1,36 @@
+{
+ "desc": "upgrade: the same with Remake menus off in 0.7.0, which showed the game's own place names: they stay",
+ "groups": [
+  "upgrade",
+  "upgrade070"
+ ],
+ "versions": [
+  "us"
+ ],
+ "user_from": "upgrade070_classic",
+ "settings": {
+  "skip_intro": 1,
+  "spm_pixl_join": 1,
+  "remake_menus": 0
+ },
+ "env": {
+  "TTYD_LABS": null,
+  "TTYD_SETUP_BASELINE": null,
+  "TTYD_PRESETS_TEST": "show",
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 400,
+  "TTYD_SETTINGS_DUMP": "{out}/settings_dump.txt",
+  "TTYD_REMAKE_ROOT": "{remakedir}"
+ },
+ "timeout": 300,
+ "log_must": [
+  "^\\[remake look\\] Remake place names off, as before 0\\.7\\.1 with Remake menus' off$",
+  "^\\[setup\\] shown: Classic\\+, Original \\(0 differ"
+ ],
+ "file_must": {
+  "settings_dump.txt": [
+   "^\\w+\\tremake_place_names\\t0\\t"
+  ]
+ }
+}

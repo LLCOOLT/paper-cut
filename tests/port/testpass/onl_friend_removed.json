@@ -1,0 +1,61 @@
+{
+ "desc": "Friends (onl-friend): the host removes a guest and closes the room to new players (the guest's name is on the page \"New players: Kept out\"): the guest's game is told, and asking for the room again is turned away",
+ "groups": [
+  "online",
+  "online_aurora"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "gor_01,s_bero",
+  "TTYD_STORY": "21",
+  "TTYD_PARTY": "1",
+  "TTYD_SYNC_STUN": "none",
+  "TTYD_EXIT_FRAMES": 6000
+ },
+ "online": {
+  "link": "local",
+  "check": {
+   "progress": false
+  },
+  "players": [
+   {
+    "role": "host",
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_FRIEND_AT": "1:add:2,900:close:2"
+    },
+    "input": [
+     "wait 5500"
+    ],
+    "log_must": [
+     "\\[friends\\] player 2 removed, the room closed to new players",
+     "\\[friends\\] test: close: done"
+    ],
+    "log_must_not": [
+     "\\[flows\\] FAIL",
+     "\\[friends\\].*Test (Host|Guest)"
+    ],
+    "backend": "offscreen"
+   },
+   {
+    "role": "guest",
+    "env": {},
+    "input": [
+     "wait 5000"
+    ],
+    "log_must": [
+     "removed"
+    ],
+    "log_must_not": [
+     "\\[flows\\] FAIL",
+     "\\[friends\\].*Test (Host|Guest)"
+    ],
+    "backend": "offscreen"
+   }
+  ]
+ },
+ "timeout": 480
+}

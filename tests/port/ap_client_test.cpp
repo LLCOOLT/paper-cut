@@ -5,6 +5,10 @@
 //   ap_client_test live PORT       against a stand-in server on 127.0.0.1:PORT
 //                                  (tools/port/ap_standin_server.py, slot "Mario"; tests/port/ap_client_check.py
 //                                  starts it): typed addresses, a quiet room, a refusal, nobody listening
+//   ap_client_test held PORT       the same server: a slot joined in the launcher and played 50 s later stays
+//                                  connected (a minute)
+//   ap_client_test silent PORT     the server started with --silent-after Get: a link that hangs is still closed
+//                                  while the game polls it (a minute)
 //
 // The players' reports it covers (0.5.0, Discussion #52): "no response from the server" (an address
 // without ws:// whose wss:// try never ended on Windows; no wss:// at all on Linux then), every received
@@ -331,11 +335,54 @@ void testLive(int port) {
   }
 }
 
+// joined in the launcher (pollJoin alone, longer than the 45 s a silent link gets), then the game's poll()
+void testHeld(int port) {
+  Recorder r;
+  port_ap::Client c(r.callbacks());
+  c.start(live("ws://127.0.0.1:" + std::to_string(port), "Mario"));
+  for (int t = 0; t < 500; t++) {
+    c.pollJoin();
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+  }
+  expect(has(c.message(), "connected as"), "held: joined in the launcher", c.message());
+  expect(waitFor(c, port_ap::Status::Connected, 2000), "held: the game takes the slot over", c.message());
+  for (int t = 0; t < 40; t++) {
+    c.poll();
+    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+  }
+  expect(c.status() == port_ap::Status::Connected && r.connected == 1, "held: still connected after", c.message());
+  const size_t before = r.items.size();
+  c.say("!getitem 77772177");
+  for (int t = 0; t < 60 && r.items.size() == before; t++) {
+    c.poll();
+    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+  }
+  expect(r.items.size() == before + 1, "held: an item sent then comes through");
+  c.stop();
+}
+
+void testSilent(int port) {
+  Recorder r;
+  port_ap::Client c(r.callbacks());
+  c.start(live("ws://127.0.0.1:" + std::to_string(port), "Mario"));
+  expect(waitFor(c, port_ap::Status::Connected, 8000), "silent: connected", c.message());
+  const auto start = std::chrono::steady_clock::now();
+  const bool failed = waitFor(c, port_ap::Status::Failed, 70000);
+  const double secs = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+  expect(failed && has(c.message(), "stopped answering"), "silent: a link that hangs is closed", c.message());
+  expect(secs > 40 && secs < 60, "silent: after 45 s", std::to_string(secs) + " s");
+  c.stop();
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
   if (argc >= 3 && std::strcmp(argv[1], "live") == 0) {
     testLive(std::atoi(argv[2]));
+  } else if (argc >= 3 && std::strcmp(argv[1], "held") == 0) {
+    testHeld(std::atoi(argv[2]));
+  } else if (argc >= 3 && std::strcmp(argv[1], "silent") == 0) {
+    testSilent(std::atoi(argv[2]));
   } else {
     testUrls();
     testHandshake();

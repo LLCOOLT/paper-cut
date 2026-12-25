@@ -1,0 +1,61 @@
+{
+ "desc": "Brothers mode, the Star Spirits' Smooch (a PM64 ROM linked): every hero and the partner standing on the player's side is healed (Mario at 3 HP, Luigi at 2: both go up), as every healing Special in Brothers mode does; the partner (Goombella, set to 2 HP) is healed too, and every hero ends above where he started (Mario 3, Luigi 2, partner 2)",
+ "groups": [
+  "brothers",
+  "pm64"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_SET_brothers_mode": "1",
+  "TTYD_MAP": "tik_01",
+  "TTYD_STORY": 405,
+  "TTYD_PM64_ROM": "{pm64rom}",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_AUTO_BATTLE_TURNS": "200",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_PICK": "spirit:4",
+  "TTYD_EXIT_FRAMES": 12000
+ },
+ "settings": {
+  "pm64_spirit_moves": 1,
+  "pm64_star_spirits": 1
+ },
+ "input": [
+  "wait 160",
+  "stars 0xFF",
+  "maxsp 800",
+  "sp 800",
+  "hp 3",
+  "bros_hp 2",
+  "bros_fp 0",
+  "practice partner 1 hp 2",
+  "battle 25",
+  "wait_command mario 3000",
+  "foe_hp 30",
+  "wait_vfx SpiritPower 4000",
+  "wait 60",
+  "shot power",
+  "until battle menu 3000",
+  "wait 20",
+  "shot after",
+  "end"
+ ],
+ "expect_shots": [
+  "power",
+  "after"
+ ],
+ "log_must": [
+  "\\[spirits\\] Misstar's Smooch \\(3 SP\\)",
+  "^\\[spirits\\] brothers: the heal is unit \\d+'s too",
+  "^\\[brothers\\] battle HUD: Luigi HP ([3-9]|\\d\\d)/\\d+ FP \\d+/\\d+, Mario HP ([4-9]|\\d\\d)/\\d+",
+  "^\\[input\\] practice partner 1 hp: now 2",
+  "^\\[brothers\\] battle HUD: Luigi HP ([3-9]|\\d\\d)/\\d+ FP \\d+/\\d+, Mario HP ([4-9]|\\d\\d)/\\d+ FP \\d+/\\d+ \\([^)]*\\), partner HP ([3-9]|\\d\\d)/",
+  "^\\[input\\] end"
+ ],
+ "timeout": 400
+}

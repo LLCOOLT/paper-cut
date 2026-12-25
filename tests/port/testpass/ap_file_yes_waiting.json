@@ -1,0 +1,77 @@
+{
+ "desc": "Archipelago's question about a file still waiting for a quiet moment when the player says yes on the page (\"Use this file for the slot\"): the question is taken back, not asked again, and the file stays the slot's",
+ "groups": [
+  "archipelago",
+  "ap_file"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "user_gen": [
+  {
+   "script": "tools/port/mp_card.py",
+   "dest": "start.gci",
+   "args": [
+    "tests/port/full_run/checkpoints/{version}/06_petalburg.sav",
+    "--region",
+    "{version}",
+    "--card"
+   ]
+  },
+  {
+   "script": "tools/port/ap_standin_server.py",
+   "args": [
+    "--spawn",
+    "--port",
+    "{aport}",
+    "--slot",
+    "Mario",
+    "--seconds",
+    "420",
+    "--items",
+    "77772162,77772177",
+    "--missing",
+    "78780004,78780001",
+    "--placements",
+    "78780004:77772124:1,78780001:1:2"
+   ],
+   "dest": "ap_server.jsonl"
+  }
+ ],
+ "env": {
+  "TTYD_NO_MODS": "1",
+  "TTYD_AP_SERVER": "ws://127.0.0.1:{aport}",
+  "TTYD_AP_SLOT": "Mario",
+  "TTYD_LOAD_SAVE": "{out}/user/USA/Card A/01-G8ME-mariost_save_file.gci",
+  "TTYD_LOAD_SAVE_SLOT": "0",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_AP_FILE_ANSWER": "wait",
+  "TTYD_AP_THEN": "400 use"
+ },
+ "input": [
+  "wait_seq 2 6000",
+  "press_until_control a 3000",
+  "wait 1500",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "\\[ask\\] ap-file: slot Mario, played 0: wait[\\s\\S]*archipelago: test: use[\\s\\S]*\\[ask\\] ap-file: taken back[\\s\\S]*archipelago: the player says this file is this slot's[\\s\\S]*archipelago: gave item",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "taken back[\\s\\S]*\\[ask\\] ap-file: slot",
+  "the player says this file isn't",
+  "taken back[\\s\\S]*isn't this slot's: nothing",
+  "\\[input\\] FAIL"
+ ],
+ "file_must": {
+  "user/ap_server.jsonl": [
+   "\"cmd\": \"Connect\""
+  ]
+ },
+ "timeout": 300
+}

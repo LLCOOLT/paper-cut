@@ -1,0 +1,75 @@
+{
+ "desc": "Merluvlee's reading asked for with Mario far from her table (where the room starts him, she off camera): her card ritual measures her on screen, a wait the GameCube never ends when she is not drawn; the port's own (uranai_box_pc.c) goes on with her box as at her table, so the reading is told and the book lists it",
+ "groups": [
+  "hint_log"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_EXIT_FRAMES": 14000,
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_AUTO_CHOICE": "uranaisi_03:0,uranaisi_02:p,*:1",
+  "TTYD_MAP": "tik_00",
+  "TTYD_STORY": "200",
+  "TTYD_STORY_KICK": "case:uranai",
+  "TTYD_STORY_KICK_AFTER": "1100"
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1
+ },
+ "input": [
+  "wait 240",
+  "press_until_control b 1500",
+  "wait 30",
+  "coins 100",
+  "wait 2400",
+  "press_until_control b 3000",
+  "wait 60",
+  "press_until_menu start 600",
+  "wait 50",
+  "press_until_tab right 4 600",
+  "wait 20",
+  "press a",
+  "wait 40",
+  "press_until_log down 13 300",
+  "wait 20",
+  "press a",
+  "wait_page 300",
+  "wait 40",
+  "press up",
+  "wait 20",
+  "shot notes_row",
+  "press a",
+  "wait 40",
+  "wait 30",
+  "shot book",
+  "press b",
+  "wait 30",
+  "end"
+ ],
+ "log_must": [
+  "^\\[uranai\\] her box: she was not drawn, as at her table \\(left \\d+\\)$",
+  "^\\[hints\\] told: star piece hint \\d+ \\(1 on this file\\)$",
+  "^\\[s3\\] journal: notes: Hints opened$",
+  "^\\[hints\\] book: 1 star piece hints \\(0 found\\), 0 shine sprite hints \\(0 found\\)$",
+  "^\\[hints\\] book: star piece hint \\d+ \\(row 1\\): \\w+_\\d+, flag \\d+, not found yet$",
+  "^\\[hints\\] book: back to Notes$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "STUCK",
+  "^\\[input\\] FAIL",
+  "font: no glyph for",
+  "^\\[uranai\\] her box: left"
+ ],
+ "expect_shots": [
+  "notes_row",
+  "book"
+ ],
+ "timeout": 600
+}

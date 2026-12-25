@@ -6,5 +6,7 @@
  "env": {"TTYD_MAP": "las_09", "TTYD_PARTY": "1,2", "TTYD_GOD": "1", "TTYD_EXIT_FRAMES": 3000, "TTYD_FUN_TRACE": "1"},
  "input": ["wait 60", "battle 14", "wait 260", "shot r1", "wait 300", "shot r2", "end"],
  "expect_shots": ["r1", "r2"],
+ "log_must": ["^\\[fun\\] cool c_gonbaba_b on locator\\d+: .* alpha 255"],
+ "repeat_ok": ["^\\[fun\\] cool \\w+ on "],
  "timeout": 240
 }

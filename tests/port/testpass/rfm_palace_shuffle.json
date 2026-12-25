@@ -1,0 +1,51 @@
+{
+ "desc": "Fights under the room's music: with the music shuffle on, the player's choice wins and a Palace fight (las_01, battle 18) starts a track of its own",
+ "groups": [
+  "audio",
+  "remake_music",
+  "remake_fight_music"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "env": {
+  "TTYD_MUSIC_LOG": 1,
+  "TTYD_GOD": "1",
+  "TTYD_REMAKE_MUSIC_DIR": "{remakedir}",
+  "TTYD_REMAKE_SFX": "1",
+  "TTYD_EXIT_FRAMES": 30000,
+  "TTYD_MAP": "las_01",
+  "TTYD_STORY": "380",
+  "TTYD_PARTY": "1,2"
+ },
+ "settings": {
+  "remake_music": 1,
+  "background_input": 1,
+  "remake_sfx_on": 1,
+  "music_shuffle": 1
+ },
+ "input": [
+  "wait 200",
+  "until still 900",
+  "wait 7200  # (a fresh user folder: the remake's sound tables are made from its files first, a minute or two)",
+  "battle 18",
+  "wait_seq 4 1500",
+  "wait 300",
+  "end"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[music\\] shuffle: BGM_ZAKO_BATTLE1 on channel 1 in las_01 plays as "
+ ],
+ "log_must_not": [
+  "STUCK",
+  "OSPanic",
+  "\\[input\\] FAIL",
+  "TWICE: ",
+  "can't be played",
+  "^\\[fight music\\] las_01: the room's music goes on"
+ ],
+ "timeout": 900
+}

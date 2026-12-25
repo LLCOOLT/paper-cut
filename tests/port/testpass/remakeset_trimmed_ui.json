@@ -1,0 +1,50 @@
+{
+ "desc": "A copy of the remake with only its ui folder: every icon and every menu and window picture is made. The lettering isn't: it is made from the font and msg folders, so its rows are the ones not found and the game's own words stay. 541 pieces or more (0.7.1's number; the table grows with each version), none failed",
+ "groups": [
+  "remake_set"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "disc": false,
+ "library": [
+  "us"
+ ],
+ "library_last": true,
+ "env": {
+  "TTYD_NO_LAUNCHER": null,
+  "TTYD_LAUNCHER_TAB": "Settings",
+  "TTYD_SETTINGS_SEARCH": "Remake",
+  "TTYD_LABS": "remake_icons,remake_maps",
+  "TTYD_REMAKE_PREPARE": "exit",
+  "TTYD_REMAKE_PICK": "trimui",
+  "TTYD_LAUNCHER_SHOT": "1:prepare_running",
+  "TTYD_LAUNCHER_STILL": 1,
+  "TTYD_WATCHDOG": 300
+ },
+ "settings": {
+  "remake_look": 1
+ },
+ "log_must": [
+  "^\\[remake icons\\] 425 made, 0 not in the remake's set, \\d+ not on this disc, 0 failed$",
+  "^\\[remake ui\\] (?:54[1-9]|5[5-9]\\d|[6-9]\\d\\d|[1-9]\\d{3,}) pieces made, [1-9]\\d* rows not in the remake, \\d+ not on this disc, 0 failed$",
+  "^\\[remake\\] both sets prepared"
+ ],
+ "exit": "any",
+ "timeout": 480,
+ "user_gen": [
+  {
+   "script": "tools/port/trim_remake_copy.py",
+   "args": [
+    "{remakedir}",
+    "ui"
+   ],
+   "dest": "trimui"
+  }
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash"
+ ]
+}

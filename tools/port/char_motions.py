@@ -310,6 +310,16 @@ def talk_pairs(times, open_, shut):
     return [(t, open_ if i % 2 == 0 else shut) for i, t in enumerate(times)]
 
 
+def eyes_shut(motion, shut):
+    """the motion with the eyes shut at every frame, as Mario's are where his are (anim_parity.py EYES_SHUT):
+    `shut` (the pose of the eyes shut) merged into every key, or held as tracks; a new motion, so another
+    name sharing the old one keeps its eyes"""
+    if "keys" in motion:
+        keys = [(f, merged(pose, shut), *opt) for f, pose, *opt in motion["keys"]]
+        return dict(motion, keys=keys)
+    return dict(motion, tracks=tracks(motion["tracks"], held(shut, motion["end"])))
+
+
 def slowed(motion, k):
     """the motion at 1/k speed (its keys' frames times k)"""
     return dict(motion, end=motion["end"] * k,

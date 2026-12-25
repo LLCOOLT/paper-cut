@@ -1,0 +1,69 @@
+{
+ "desc": "the guest playing Mario is there but never answers a list (a person who put the phone down with the game open): after twelve seconds the host's own controller counts too and the world goes on",
+ "groups": [
+  "online",
+  "together"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "21",
+  "TTYD_GSWF": "235",
+  "TTYD_EXIT_FRAMES": 3600
+ },
+ "online": {
+  "pace": 60,
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 200",
+     "give 0x94",
+     "give 0x94",
+     "give 0x94",
+     "give 0x94",
+     "give 0x94",
+     "give 0x94",
+     "give 0x94",
+     "give 0x94",
+     "give 0x94",
+     "give 0x94",
+     "wait 900",
+     "drop 0x95",
+     "wait 900",
+     "press_until_control b 900",
+     "until control 60",
+     "wait 300"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_SYNC_SEAT_YES": "1"
+    },
+    "log_must_not": [
+     "until COND not reached"
+    ],
+    "log_must": [
+     "hasn't moved in it for a while"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait 3400"
+    ],
+    "env": {
+     "TTYD_SYNC_SEAT_ASK_AT": "700:1"
+    }
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false
+  }
+ },
+ "timeout": 360
+}

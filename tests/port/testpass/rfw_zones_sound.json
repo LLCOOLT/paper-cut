@@ -1,0 +1,63 @@
+{
+ "desc": "Audio oracle: the walking music as recorded, toward the back of Petal Meadows and back: its stems where the log says, none twice, no gap or restart as they go and come",
+ "groups": [
+  "audio",
+  "audio_oracle",
+  "aoracle_remake",
+  "remake_music_zones"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "user_from": "rfw_zones_walk",
+ "new": true,
+ "env": {
+  "TTYD_MUSIC_LOG": 1,
+  "TTYD_GOD": "1",
+  "TTYD_REMAKE_MUSIC_DIR": "{remakedir}",
+  "TTYD_REMAKE_SFX": "1",
+  "TTYD_EXIT_FRAMES": 30000,
+  "TTYD_MAP": "hei_00",
+  "TTYD_STORY": "25",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_AUDIO_WAV": "{out}/audio.wav",
+  "TTYD_AUDIO_RATE": 48000
+ },
+ "settings": {
+  "remake_music": 1,
+  "background_input": 1,
+  "remake_sfx_on": 1,
+  "sfx_volume": 0,
+  "ambience_volume": 0
+ },
+ "input": [
+  "wait 200",
+  "until still 900",
+  "wait 7200  # (its tables are the walk row's, read again in a moment; no stall, which the recording would have as a gap)",
+  "wait 600",
+  "wait 200",
+  "goto 164 100 -465",
+  "wait 1200",
+  "goto -346 100 -24",
+  "wait 1200",
+  "end"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[music zones\\] frame \\d+: hei_00: mark \\d+; levels 0\\.\\d\\d ",
+  "^\\[music zones\\] frame \\d+: hei_00: mark \\d+; levels 1\\.00 "
+ ],
+ "log_must_not": [
+  "STUCK",
+  "OSPanic",
+  "\\[input\\] FAIL",
+  "TWICE: ",
+  "can't be played"
+ ],
+ "timeout": 900,
+ "audio_oracle": {
+  "music": true
+ }
+}

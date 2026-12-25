@@ -1,0 +1,86 @@
+{
+ "desc": "Mods' music through the real mods loader (Aurora): a zipped pack above a folder pack in mods.txt, generated tones only. The zip's OGG is copied out to the cache and plays for Rogueport over the folder pack's rogueport.wav (its readable name); the folder pack's Opus plays in the sewers; music/'s .exe and a file in a folder of its own are left out (the log counts them)",
+ "groups": [
+  "musicmods",
+  "mods"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_MODS_DOWNLOADS": "{out}/user/no_downloads",
+  "TTYD_EXIT_FRAMES": 4000
+ },
+ "settings": {
+  "background_input": 1,
+  "custom_music": 0
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 1500",
+  "wait 600",
+  "practice warp tik_01",
+  "wait_map tik_01 1500",
+  "press_until_control b 1500",
+  "wait 400",
+  "end"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[mods\\] music packs: Folder pack: 2 files in music/ left out",
+  "^\\[mods\\] music packs: 4 tracks from 2 mods",
+  "^\\[mods\\] music packs: 1 files from zips ready$",
+  "^\\[music\\] BGM_STG0_GOR1: BGM_STG0_GOR1\\.ogg \\(44100 Hz, its own loop\\) from the mod Zip pack$",
+  "^\\[music\\] BGM_STG0_TIK1: BGM_STG0_TIK1\\.opus \\(48000 Hz, its own loop\\) from the mod Folder pack$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\[input\\] FAIL",
+  "can't be played",
+  "can't be copied"
+ ],
+ "timeout": 400,
+ "user_gen": [
+  {
+   "script": "tools/port/gen_test_music_mod.py",
+   "args": [
+    "--zip",
+    "--listed",
+    "--id",
+    "test.zippack",
+    "--name",
+    "Zip pack",
+    "--track",
+    "BGM_STG0_GOR1.ogg:12:2.0,10.0"
+   ],
+   "dest": "mods/zip_pack.ttydmod"
+  },
+  {
+   "script": "tools/port/gen_test_music_mod.py",
+   "args": [
+    "--listed",
+    "--id",
+    "test.folderpack",
+    "--name",
+    "Folder pack",
+    "--track",
+    "rogueport.wav:12:2.0,10.0",
+    "--track",
+    "BGM_STG0_TIK1.opus:12:2.0,10.0",
+    "--track",
+    "battle/extra.flac:8:none",
+    "--extra",
+    "notes.exe:16",
+    "--extra",
+    "deep/x.ogg:16"
+   ],
+   "dest": "mods/folder_pack"
+  }
+ ]
+}

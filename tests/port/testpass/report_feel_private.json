@@ -1,0 +1,49 @@
+{
+ "desc": "Report a problem's zip with an online recording somebody wrote into: its lines of a letter and numbers go in, those with a name, a computer, a map or a ticket planted in the file don't",
+ "groups": [
+  "platform",
+  "launcher",
+  "online_feel"
+ ],
+ "versions": [
+  "us"
+ ],
+ "library": [
+  "us"
+ ],
+ "disc": false,
+ "env": {
+  "TTYD_NO_LAUNCHER": null,
+  "TTYD_LAUNCHER_TAB": "About",
+  "TTYD_REPORT_PROBLEM_TEST": 60,
+  "TTYD_LAUNCHER_SHOT": "3:report_problem",
+  "TTYD_LAUNCHER_STILL": 1,
+  "TTYD_LAUNCHER_SHOT_EXIT": 1
+ },
+ "expect_shots": [
+  "report_problem"
+ ],
+ "log_must": [
+  "^\\[report\\] zip: papercut-report-test\\.zip, \\d+ files, \\d+ bytes: .*online_recording\\.txt"
+ ],
+ "file_must": {
+  "user/papercut-report-test.zip": [
+   "PCFEEL 1\\s+H 0 2 0 80350903 701",
+   "L 4011 1 2 2000",
+   "E 4100 0 9"
+  ]
+ },
+ "file_must_not": {
+  "user/papercut-report-test.zip": [
+   "Zorvath",
+   "QUORVEX",
+   "6d92d309a32eb8b5",
+   "gor_01 "
+  ]
+ },
+ "timeout": 120,
+ "new": true,
+ "user_files": [
+  "tests/port/data/online_recording/20260101-000000-p2.txt>online_recordings/20260101-000000-p2.txt"
+ ]
+}

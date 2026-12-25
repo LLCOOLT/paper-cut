@@ -1,0 +1,49 @@
+{
+ "desc": "GitHub #142: Rogueport Square (gor_01) on Vulkan at 1920x1080, Paper shadows High, remake models in the GameCube room (unchanged path): every character's paper shadow a dark, soft cut-out on the floor. Before: with Remake rooms on, a remake model's flattened copy went into the G-buffer in full colour, a mirrored copy of each character lying on the floor (the reported 'bad reflections'). Full-size still: stand",
+ "groups": [
+  "refl142"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 2400,
+  "TTYD_SHOT_FINAL": "1",
+  "TTYD_WINDOW_SIZE": "1920x1080",
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_MODELS": "1",
+  "TTYD_REMAKE_MAPS": "0",
+  "TTYD_GPU": "vulkan",
+  "TTYD_SHOT_LIVE": "1"
+ },
+ "settings": {
+  "skip_any_scene": 1,
+  "background_input": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 0,
+  "paper_shadows": 2
+ },
+ "input": [
+  "press_until_control b 900",
+  "wait 240",
+  "shot stand",
+  "end"
+ ],
+ "expect_shots": [
+  "stand"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[paper\\] shadows 2$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "paper shadows in gor_01: drawn from the GameCube poses"
+ ],
+ "timeout": 600,
+ "new": true
+}

@@ -1,0 +1,64 @@
+{
+ "desc": "two brothers playing together, the host's Luigi at 6 HP: the guest sees 6, leaves for their own adventure (Luigi's HP full) and joins again: 6 again (before: their own Luigi's HP stayed, as the number had been taken once already)",
+ "groups": [
+  "online",
+  "together"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "21",
+  "TTYD_GSWF": "235",
+  "TTYD_SET_brothers_mode": 1,
+  "TTYD_EXIT_FRAMES": 6000
+ },
+ "online": {
+  "pace": 60,
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 200",
+     "bros_hp 6",
+     "wait 5600"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_SYNC_SEAT_YES": "1"
+    }
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait 200",
+     "save",
+     "wait 1800",
+     "online leave",
+     "wait 500",
+     "online join port",
+     "wait 1500"
+    ],
+    "env": {
+     "TTYD_SYNC_AT": 1200,
+     "TTYD_SYNC_PORT": "{port}",
+     "TTYD_SYNC_END_PICK": "own"
+    },
+    "log_must": [
+     "(?s)status: Luigi HP 6 FP.*end: chose.*status: Luigi HP 10 FP.*status: Luigi HP 6 FP"
+    ],
+    "user_files": [
+     "tests/port/upgrade/0.4.1/card1.gci>USA/Card A/01-G8ME-mariost_save_file.gci"
+    ]
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false
+  }
+ },
+ "timeout": 400
+}

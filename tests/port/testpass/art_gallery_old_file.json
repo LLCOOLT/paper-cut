@@ -1,0 +1,123 @@
+{
+ "desc": "The Art page in a file from before 0.7.1 (no had= line): 50 Star Pieces found, Rogueport's 31, chapter 1's ten and nine of chapter 2's, and the story over. What the old share for each piece had opened, half of them and more, stays open whatever its chapter, and nothing is marked New",
+ "groups": [
+  "remake_pages"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_LABS": "trophy_gallery,remake_music",
+  "TTYD_REMAKE_MUSIC_DIR": "{remakedir}",
+  "TTYD_TROPHY_GALLERY_TEST": "wall",
+  "TTYD_ART_GALLERY_TEST": "0",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_PAUSE_ROW": "Modes/Story/Visit the trophy room",
+  "TTYD_MODERUN": "1",
+  "TTYD_LOAD_SAVE": "{out}/user/start.gci",
+  "TTYD_LOAD_SAVE_SLOT": "0"
+ },
+ "settings": {
+  "background_input": 1,
+  "achievements": 1,
+  "remake_gallery": 1,
+  "skip_scenes": 1,
+  "skip_any_scene": 1,
+  "aspect_ratio": 2,
+  "window_w": 1280,
+  "window_h": 720
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control a 3000",
+  "wait 60",
+  "dev wait 60",
+  "dev pad 1 attach",
+  "dev wait 30",
+  "dev pad 1 start 4",
+  "dev until menu 120",
+  "dev wait 40",
+  "dev ifnot tab=settings then pad 1 right 4",
+  "dev wait 16",
+  "dev ifnot tab=settings then pad 1 right 4",
+  "dev wait 16",
+  "dev ifnot tab=settings then pad 1 right 4",
+  "dev wait 16",
+  "dev ifnot tab=settings then pad 1 right 4",
+  "dev wait 16",
+  "dev ifnot tab=settings then pad 1 right 4",
+  "dev wait 16",
+  "dev ifnot tab=settings then pad 1 right 4",
+  "dev wait 16",
+  "dev ifnot tab=settings then pad 1 right 4",
+  "dev wait 16",
+  "dev ifnot tab=settings then pad 1 right 4",
+  "dev wait 16",
+  "dev ifnot tab=settings then pad 1 right 4",
+  "dev wait 16",
+  "dev ifnot tab=settings then pad 1 right 4",
+  "dev wait 16",
+  "dev expect tab=settings",
+  "dev pad 1 a 4",
+  "dev wait 90",
+  "dev expect page=settings",
+  "dev pad 1 a 4",
+  "dev wait 14",
+  "dev pad 1 a 4",
+  "dev wait 14",
+  "dev until map=tik_t0 3000",
+  "press_until_control a 3000",
+  "dev wait 420",
+  "shot 01_first",
+  "dev pad 1 cancel 4",
+  "dev wait 40",
+  "shot 02_list",
+  "end"
+ ],
+ "expect_shots": [
+  "01_first",
+  "02_list"
+ ],
+ "log_must": [
+  "^\\[trophy\\] visit from gor_01",
+  "^\\[art\\] test: \\d+ pieces, \\d+ open",
+  "^\\[gameplus\\] file 1 had 50 Star Pieces",
+  "^\\[art\\] test: \\d+ pieces, [1-9]\\d+ open",
+  "^\\[art\\] group 2: shut, Star Pieces 9 of 10",
+  "^\\[art\\] piece 1 of \\d+: Prologue - 1"
+ ],
+ "log_must_not": [
+  "\\[flows\\] (FAIL|STUCK)",
+  "OSPanic",
+  "font: no glyph for",
+  "\\[trophy-gallery\\] closed: out of the room"
+ ],
+ "timeout": 900,
+ "user_gen": [
+  {
+   "script": "tools/port/full_run_card.py",
+   "args": [
+    "02_frankly",
+    "--gsw",
+    "0:405",
+    "--gswf",
+    "5567,5568,5570,5571,5572,5569,5573,5575,5576,5577,5574,5578,5580,5581,5582,5579,5584,5583,5585,5586,5587,5588,5589,5590,5591,5592,5593,5594,5595,5596,5597,5603,5604,5605,5606,5607,5598,5599,5600,5601,5602,5612,5613,5614,5615,5616,5617,5608,5610,5609"
+   ],
+   "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+  },
+  {
+   "script": "tools/port/full_run_card.py",
+   "args": [
+    "02_frankly",
+    "--gsw",
+    "0:405",
+    "--gswf",
+    "5567,5568,5570,5571,5572,5569,5573,5575,5576,5577,5574,5578,5580,5581,5582,5579,5584,5583,5585,5586,5587,5588,5589,5590,5591,5592,5593,5594,5595,5596,5597,5603,5604,5605,5606,5607,5598,5599,5600,5601,5602,5612,5613,5614,5615,5616,5617,5608,5610,5609"
+   ],
+   "dest": "start.gci"
+  }
+ ]
+}

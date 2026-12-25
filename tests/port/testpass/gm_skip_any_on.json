@@ -20,7 +20,6 @@
   "TTYD_PAUSE_ROW": "Helpers/Skip and rewind/Skip any scene"
  },
  "settings": {
-  "zess_orders": 0,
   "background_input": 1,
   "skip_any_scene": 0
  },

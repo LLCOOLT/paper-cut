@@ -1,0 +1,89 @@
+{
+ "desc": "Remake rooms, bom_01: Mario walks right, left, near and far in the snow: each print's toes point the way he went, left and right foot on their own sides (0.7.1, row 124)",
+ "groups": [
+  "remake_ground"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_NO_LAUNCHER": "1",
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_MODELS": "1",
+  "TTYD_REMAKE_MODEL_LOG": "1",
+  "TTYD_REMAKE_FX_LOG": "1",
+  "TTYD_GOD": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_PARTY": "1",
+  "TTYD_MAP": "bom_01",
+  "TTYD_STORY": "310",
+  "TTYD_EXIT_FRAMES": 30000,
+  "TTYD_WINDOW_SIZE": "1280x720"
+ },
+ "settings": {
+  "skip_any_scene": 1,
+  "skip_scenes": 1,
+  "background_input": 1,
+  "remake_look": 1,
+  "remake_rooms": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1
+ },
+ "input": [
+  "press_until_control b 1200",
+  "walk_to 295 90 900 run",
+  "wait 240",
+  "shot clip_start",
+  "stick 127 0 80",
+  "shot right",
+  "wait 270",
+  "stick -127 0 60",
+  "shot left",
+  "wait 270",
+  "stick 0 -127 45",
+  "shot near",
+  "wait 270",
+  "stick 0 127 45",
+  "shot far",
+  "wait 90",
+  "shot clip_end",
+  "end"
+ ],
+ "expect_shots": [
+  "right",
+  "left",
+  "near",
+  "far"
+ ],
+ "log_must": [
+  "^\\[remake3d\\] footprints: bom_01, ready",
+  "^\\[remake3d\\] footprint: walker 0 left foot ",
+  "^\\[remake3d\\] footprint: walker 0 right foot ",
+  "^\\[remake3d\\] footprint: walker 0 \\w+ foot at .*, toes right\\s*$",
+  "^\\[remake3d\\] footprint: walker 0 \\w+ foot at .*, toes left\\s*$",
+  "^\\[remake3d\\] footprint: walker 0 \\w+ foot at .*, toes near\\s*$",
+  "^\\[remake3d\\] footprint: walker 0 \\w+ foot at .*, toes far\\s*$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "walk_to .*: not reached",
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ],
+ "repeat_ok": [
+  "^\\[remakefx\\] \\S+ follows its work's place"
+ ],
+ "timeout": 900,
+ "clip": {
+  "from": "@clip_start",
+  "to": "@clip_end",
+  "frames": 1400,
+  "step": 2,
+  "window": "1280x720",
+  "feature": "Footprints in snow",
+  "shows": "right, left, near, far: the prints left behind each time"
+ }
+}

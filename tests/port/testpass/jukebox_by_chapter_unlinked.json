@@ -1,0 +1,63 @@
+{
+ "desc": "The Jukebox by chapter with no remake linked, a file from before 0.7.1 (no had= line) with five Shine Sprites: what their share had opened stays open, and plays",
+ "groups": [
+  "remake_pages"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "70",
+  "TTYD_GSWF": "5538,5539,5540,5525,5526",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_RULE_TRACE": "1",
+  "TTYD_PAUSE_ROW": "Audio/Soundtrack/Jukebox",
+  "TTYD_EXIT_FRAMES": 20000
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "jukebox": 1,
+  "jukebox_unlock": 1
+ },
+ "input": [
+  "wait 240",
+  "press_until_control b 1500",
+  "wait 30",
+  "press start",
+  "wait 60",
+  "press_until_tab right settings 600",
+  "wait 20",
+  "press a",
+  "wait 60",
+  "press a",
+  "wait 30",
+  "press down",
+  "wait 10",
+  "shot 01_track",
+  "press left",
+  "wait 10",
+  "shot 02_last",
+  "press a",
+  "wait 60",
+  "end"
+ ],
+ "expect_shots": [
+  "01_track",
+  "02_last"
+ ],
+ "log_must": [
+  "^\\[rule\\] jukebox_unlock on: the Jukebox's tracks: by chapter, its Shine Sprites found",
+  "^\\[gameplus\\] file 1 had 0 Star Pieces and 5 Shine Sprites",
+  "^\\[jukebox\\] plays BGM_\\w+",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\[input\\] FAIL",
+  "linked remake's list"
+ ],
+ "timeout": 600
+}

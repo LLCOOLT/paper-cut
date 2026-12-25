@@ -1,0 +1,95 @@
+{
+ "desc": "Luigi's challenge and each in their own game: a guest with two badges worn at the host's 1 BP saves its own file in the room and closes the game there (luigichal_own_badges_load loads it)",
+ "groups": [
+  "luigichal",
+  "online"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01,s_bero",
+  "TTYD_STORY": 21,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_GOD": 1,
+  "TTYD_LUIGICHAL_COSTS": "1",
+  "TTYD_LABS": "all",
+  "TTYD_SET_lab_online_own": "1",
+  "TTYD_EXIT_FRAMES": 16000
+ },
+ "online": {
+  "players": [
+   {
+    "role": "host",
+    "env": {
+     "TTYD_SYNC_PICK": -1
+    },
+    "input": [
+     "wait_seq 2 4000",
+     "press_until_control b 3000",
+     "wait_peer here 6000",
+     "wait_peer !here 9000",
+     "wait 200",
+     "end"
+    ],
+    "log_must": [
+     "\\[input\\] end"
+    ],
+    "log_must_not": [
+     "OSPanic",
+     "DRIFT"
+    ],
+    "settings": {
+     "challenge_luigi": 1
+    }
+   },
+   {
+    "role": "guest",
+    "env": {
+     "TTYD_BADGES": "0x104,0x116",
+     "TTYD_SYNC_AT": 900
+    },
+    "input": [
+     "wait_seq 2 4000",
+     "press_until_control b 3000",
+     "wait_peer here 9000",
+     "wait 600",
+     "loadout_store 1",
+     "save",
+     "wait 60",
+     "end"
+    ],
+    "log_must": [
+     "(?s)loadout_store 1: 2 badges.*\\[input\\] end"
+    ],
+    "log_must_not": [
+     "OSPanic",
+     "DRIFT",
+     "\\[luigichal\\] file",
+     "pouch: level 1, BP (?!3,)"
+    ],
+    "settings": {
+     "challenge_luigi": 0
+    }
+   }
+  ],
+  "check": {
+   "progress": false
+  }
+ },
+ "timeout": 700,
+ "user_gen": [
+  {
+   "script": "tools/port/mp_card.py",
+   "dest": "start.gci",
+   "args": [
+    "tests/port/full_run/checkpoints/{version}/02_frankly.sav",
+    "--region",
+    "{version}",
+    "--card"
+   ]
+  }
+ ]
+}

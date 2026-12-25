@@ -1,0 +1,38 @@
+{
+ "desc": "The same with Keep both: the Partner wheel and Paper notes both on the left stick press, in a profile saved and loaded too",
+ "groups": [
+  "menus",
+  "padbind",
+  "fieldfix"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "30",
+  "TTYD_PARTY": "1",
+  "TTYD_EXIT_FRAMES": 30000,
+  "TTYD_SETTINGS_OPEN": 1,
+  "TTYD_SETTINGS_TAB": "Controls",
+  "TTYD_PADBIND_TEST": "xbox:wheel_ls_keep"
+ },
+ "settings": {
+  "background_input": 1
+ },
+ "timeout": 200,
+ "log_must": [
+  "\\[padbind\\] wheel: the right shoulder as the wheel's: the question \\(Paper notes",
+  "\\[padbind\\] wheel: Partner wheel \\(hold\\)'s button LS, Z's RB, Paper notes' LS$",
+  "\\[padbind\\] wheel: the right shoulder held: the partner wheel open",
+  "\\[padbind\\] wheel: the pick's profile loaded: the wheel LS, Paper notes LS$",
+  "\\[padbind\\] wheel: the pick's profile, Wheel on L off: the wheel LS, Paper notes ",
+  "\\[padbind\\] wheel: the default's profile loaded: the wheel LB, Paper notes LS$",
+  "\\[padbind\\] wheel: the default's profile, Wheel on L off: the wheel LS, Paper notes LB$",
+  "\\[padbind\\] wheel: done"
+ ],
+ "log_must_not": [
+  "\\[padbind\\].*(STILL|still up|no virtual controller|NOT)"
+ ]
+}

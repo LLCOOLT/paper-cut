@@ -1,0 +1,61 @@
+{
+ "desc": "GitHub #104, the remake's pipe room: pipe 1, tik_16 to Petalburg and back by the pipe there, at the first story step that opens it (64), nothing linked (our own spots); before, the pipe led to another place or there was none back",
+ "groups": [
+  "world",
+  "maps_remake",
+  "pipe_room",
+  "gh104"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 26000,
+  "TTYD_MAP": "tik_16",
+  "TTYD_STORY": "64"
+ },
+ "settings": {
+  "skip_any_scene": 1,
+  "remake_pipe_room": 1
+ },
+ "input": [
+  "wait 120",
+  "press_until_control b 1500",
+  "wait 30",
+  "goto dokan_2",
+  "wait 60",
+  "where",
+  "shot room_1",
+  "hold down 60",
+  "until map=nok_01 900",
+  "until control 1800",
+  "until still 900",
+  "wait 30",
+  "where",
+  "shot town_1",
+  "press a",
+  "wait 60",
+  "hold down 60",
+  "until map=tik_16 900",
+  "until control 1800",
+  "until still 900",
+  "wait 30",
+  "where",
+  "shot back_1",
+  "end"
+ ],
+ "timeout": 400,
+ "log_must": [
+  "\\[input\\] where: map 'nok_01'",
+  "(?s)where: map 'tik_16'.*where: map 'nok_01'.*where: map 'tik_16'",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ]
+}

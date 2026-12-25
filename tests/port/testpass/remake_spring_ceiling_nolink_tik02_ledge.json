@@ -1,0 +1,90 @@
+{
+ "desc": "Remake rules > Spring Jump ceilings on, no remake linked: tik_02 (the pipe room to Petal Meadows): from the ledge by the way in the Spring Jump bonks a roof of ours at the top of the room's walls, the camera following, and floats back down to it; from the floor below there is none, as in the GameCube game.",
+ "groups": [
+  "remake_spring_ceiling"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "tik_02",
+  "TTYD_STORY": "405",
+  "TTYD_JUMP_LOG": "1",
+  "TTYD_EXIT_FRAMES": 4300
+ },
+ "settings": {
+  "playable_luigi": 0,
+  "hold_spring": 1,
+  "remake_spring_ceiling": 1
+ },
+ "input": [
+  "press_until_control b 900",
+  "give 0x7",
+  "give 0x8",
+  "goto -560 125 -80",
+  "until still 300",
+  "wait 30",
+  "where",
+  "shot 01_floor",
+  "stick 0 0 100 a",
+  "release",
+  "wait 12",
+  "shot 01_rise",
+  "wait 18",
+  "where",
+  "wait 12",
+  "shot 01_peak",
+  "wait 60",
+  "until still 600",
+  "where",
+  "shot 01_down",
+  "goto -500 8 40",
+  "until still 300",
+  "wait 30",
+  "where",
+  "shot 02_floor",
+  "stick 0 0 100 a",
+  "release",
+  "wait 12",
+  "shot 02_rise",
+  "wait 18",
+  "where",
+  "wait 12",
+  "shot 02_peak",
+  "wait 60",
+  "until still 600",
+  "where",
+  "shot 02_down",
+  "end"
+ ],
+ "expect_shots": [
+  "01_floor",
+  "01_rise",
+  "01_peak",
+  "01_down",
+  "02_floor",
+  "02_rise",
+  "02_peak",
+  "02_down"
+ ],
+ "log_must": [
+  "\\[jump\\] a Spring Jump from holding A",
+  "\\[spring ceiling\\] tik_02: bonk at y \\d+ \\(roof \\d+\\)",
+  "\\[spring ceiling\\] tik_02: the bump at y \\d+, the camera follows",
+  "\\[input\\] where: map 'tik_02', Mario at -5\\d\\d 12\\d -\\d+,.*motion 0,",
+  "\\[spring ceiling\\] tik_02: no roof over Mario at -500 40",
+  "\\[spring ceiling\\] tik_02: our own roof at y \\d+ over the floor at 12\\d: in reach"
+ ],
+ "log_must_not": [
+  "\\[spring ceiling\\] .*comes first"
+ ],
+ "timeout": 420,
+ "log_count": [
+  {
+   "rx": "^\\[spring ceiling\\] tik_02: bonk",
+   "min": 1,
+   "max": 1
+  }
+ ]
+}

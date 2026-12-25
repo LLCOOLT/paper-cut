@@ -1,0 +1,63 @@
+{
+ "desc": "A guest's game stands still 3 s as its own character runs (a load, a phone's app away): on the host's screen the character stands after a moment, never running in place, and runs on afterwards",
+ "groups": [
+  "online",
+  "together"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "gor_01,s_bero",
+  "TTYD_STORY": "21",
+  "TTYD_PARTY": "1",
+  "TTYD_EXIT_FRAMES": 3200,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_GOD": 1,
+  "TTYD_LOOK_CHECK": 1
+ },
+ "online": {
+  "pace": 60,
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 2500"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 1
+    },
+    "log_must": [
+     "co-op: player 2 plays seat 2",
+     "seat 2's game stands still: its character stands meanwhile"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait 1300",
+     "stick 127 0 20",
+     "online stall 3000",
+     "stick -127 0 40",
+     "wait 900"
+    ],
+    "env": {},
+    "log_must": [
+     "co-op: this guest walks its own character \\(seat 2\\)"
+    ]
+   }
+  ],
+  "check": {
+   "progress": false
+  },
+  "link": "relay",
+  "relay_args": [
+   "--net",
+   "lat:30",
+   "--seed",
+   "7"
+  ]
+ },
+ "timeout": 300
+}

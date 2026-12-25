@@ -1,0 +1,18 @@
+# Archipelago multiworld with Paper Cut's own world (tests/port/testpass/ap_multi_pc_both_ways.json): Cut (Paper
+# Cut) and Mario (TTYD, a scripted peer). Cut asks !hint and !release at connect (TTYD_AP_SAY): its world's items
+# all go out, Mario's to the peer, Cut's own to Cut. The peer finds three places of its world that hold Cut's
+# items. Then Cut's story jumps past chapter 4: its chapter achievements are done, but their places went out
+# with the release, so nothing is sent again and nothing given twice.
+wait 120
+press_until_control a 3000
+wait 120
+pause 9000
+wait 2400
+story 211                     # chapter 4 over (Doopliss beaten): five chapter achievements done
+wait 600
+wait 2400
+pause 2000
+wait 1200
+where have 1                  # (the count's cue: ap_multi_check.py)
+pause 5000
+end

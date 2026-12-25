@@ -1,0 +1,83 @@
+{
+ "desc": "GitHub #104, no way to get stuck: with the first hammer and boots, out of Petalburg's pipe onto tik_16's ledge, off it to the floor below, along the floor where the big block was, up the lift and back down the same pipe; before, the block shut Mario in",
+ "groups": [
+  "world",
+  "maps_remake",
+  "pipe_room",
+  "gh104"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 26000,
+  "TTYD_MAP": "nok_01",
+  "TTYD_STORY": "64"
+ },
+ "settings": {
+  "skip_any_scene": 1,
+  "remake_pipe_room": 1
+ },
+ "input": [
+  "wait 120",
+  "press_until_control b 1500",
+  "goto dokan_1",
+  "wait 60",
+  "hold down 60",
+  "until map=tik_16 900",
+  "until control 1800",
+  "until still 900",
+  "wait 30",
+  "where",
+  "jump_to 200 0",
+  "wait 60",
+  "where",
+  "jump_to 120 0",
+  "jump_to 40 0",
+  "jump_to 0 0",
+  "wait 30",
+  "where",
+  "jump_to 0 -100 60",
+  "wait 25",
+  "jump_to 0 -100 60",
+  "wait 25",
+  "jump_to 0 -100 60",
+  "wait 25",
+  "jump_to 0 -100 60",
+  "wait 25",
+  "jump_to 0 -100 60",
+  "wait 25",
+  "jump_to 0 -100 60",
+  "wait 25",
+  "jump_to 0 -100 60",
+  "wait 25",
+  "jump_to 0 -100 60",
+  "wait 25",
+  "wait_y 95 900",
+  "jump_to 120 -110",
+  "wait 60",
+  "where",
+  "goto dokan_2",
+  "wait 60",
+  "hold down 60",
+  "until map=nok_01 900",
+  "until control 1800",
+  "where",
+  "end"
+ ],
+ "timeout": 400,
+ "log_must": [
+  "map 'tik_16', Mario at \\d+ 0 ",
+  "map 'tik_16', Mario at -?\\d 0 ",
+  "(?s)map 'tik_16', Mario at -?\\d 0 .*map 'tik_16', Mario at \\d+ 100 .*where: map 'nok_01'",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ]
+}

@@ -1,0 +1,97 @@
+{
+ "desc": "An Enhanced file of 0.5.1, per save file: Enhanced went into Story in 0.6.0, for the settings; a second file saved on Enhanced still held Enhanced's own values, which came back when it was loaded (difficulty Normal, Custom). Files 1 and 2 as 0.5.1 saved them on Enhanced: both play on Story, easy battles too; file 3 (Hard by hand) keeps Hard",
+ "groups": [
+  "upgrade",
+  "olddata",
+  "saves"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "user_gen": [
+  {
+   "script": "tools/port/old_files.py",
+   "args": [
+    "settings",
+    "0.5.1 preset Enhanced",
+    "skip_intro=1",
+    "fullscreen=0",
+    "discord_status=0",
+    "settings_hint_shown=1",
+    "update_check=0",
+    "paper_notes=0",
+    "background_input=1"
+   ],
+   "dest": "settings.txt"
+  },
+  {
+   "script": "tools/port/old_files.py",
+   "args": [
+    "card",
+    "02_frankly",
+    "--file",
+    "id=00000000a7100001|char=mario|@0.5.1 preset Enhanced",
+    "--file",
+    "id=00000000a7100002|char=mario|@0.5.1 preset Enhanced",
+    "--file",
+    "id=00000000a7100003|char=mario|=difficulty=2|@0.5.1 preset Enhanced"
+   ],
+   "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+  }
+ ],
+ "env": {
+  "TTYD_LABS": null,
+  "TTYD_SETUP_BASELINE": null,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_EXIT_FRAMES": 30000,
+  "TTYD_SETTINGS_SAVE_AT_END": 1,
+  "TTYD_SETTINGS_DUMP": "{out}/settings_dump.txt"
+ },
+ "input": [
+  "press_until_seq a 1 4800",
+  "press_until_seq start 6 1200",
+  "wait 600",
+  "press_until_seq a 2 3000",
+  "wait 200",
+  "press_until_control b 3000",
+  "wait 60",
+  "save",
+  "wait 400",
+  "hold b+x+start 60",
+  "wait_seq 1 1800",
+  "wait 120",
+  "press_until_seq start 6 1800",
+  "wait 720",
+  "hold right 6",
+  "wait 30",
+  "press_until_seq a 2 3000",
+  "wait 200",
+  "press_until_control b 3000",
+  "wait 60",
+  "save",
+  "wait 400",
+  "hold b+x+start 60",
+  "wait_seq 1 1800",
+  "wait 120",
+  "press_until_seq start 6 1800",
+  "wait 720",
+  "hold down 6",
+  "wait 30",
+  "press_until_seq a 2 3000",
+  "wait 200",
+  "press_until_control b 3000",
+  "wait 60",
+  "save",
+  "wait 400",
+  "end"
+ ],
+ "file_must": {
+  "user/USA/Card A/01-G8ME-mariost_save_file.gci": [
+   "id=00000000a7100001\\n(?:(?!pcx1)[^\\x00])*?s\\.difficulty=1\\n",
+   "id=00000000a7100002\\n(?:(?!pcx1)[^\\x00])*?s\\.difficulty=1\\n",
+   "id=00000000a7100003\\n(?:(?!pcx1)[^\\x00])*?s\\.difficulty=2\\n"
+  ]
+ },
+ "timeout": 400
+}

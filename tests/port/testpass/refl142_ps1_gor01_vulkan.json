@@ -1,0 +1,48 @@
+{
+ "desc": "GitHub #142: Rogueport Square (gor_01) on Vulkan at 1920x1080, Paper shadows On, remake models in the remake room: no flattened copy of any character on the floor; in a remake room Paper shadows leave the shadows to the room's own (sun and paper shadows, the round ones). Before: a remake model's flattened shadow copy went into the G-buffer in full colour, a mirrored copy of each character lying on the floor (the reported 'bad reflections'). Full-size still: stand",
+ "groups": [
+  "refl142"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 2400,
+  "TTYD_SHOT_FINAL": "1",
+  "TTYD_WINDOW_SIZE": "1920x1080",
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_MODELS": "1",
+  "TTYD_REMAKE_MAPS": "1",
+  "TTYD_GPU": "vulkan"
+ },
+ "settings": {
+  "skip_any_scene": 1,
+  "background_input": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1,
+  "paper_shadows": 1
+ },
+ "input": [
+  "press_until_control b 900",
+  "wait 240",
+  "shot stand",
+  "end"
+ ],
+ "expect_shots": [
+  "stand"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[remake3d\\] reflection stage gor_01: cubes .*; its own passes not drawn \\(unused\\)$",
+  "^\\[paper\\] shadows 1$"
+ ],
+ "log_must_not": [
+  "OSPanic"
+ ],
+ "timeout": 600,
+ "new": true
+}

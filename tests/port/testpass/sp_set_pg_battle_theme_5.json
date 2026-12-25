@@ -15,7 +15,8 @@
   "TTYD_AUTO_BATTLE": "1",
   "TTYD_AUTO_BATTLE_TURNS": "200",
   "TTYD_GOD": "1",
-  "TTYD_PAUSE_ROW": "Audio/Soundtrack/Battle music: Keelhaul Key and Pirate's Grotto"
+  "TTYD_PAUSE_ROW": "Audio/Soundtrack/Battle music: Keelhaul Key and Pirate's Grotto",
+  "TTYD_GOD_POWER": "10"
  },
  "settings": {
   "background_input": 1

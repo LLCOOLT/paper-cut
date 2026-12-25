@@ -1,0 +1,57 @@
+{
+ "desc": "Paper Mario 64 enemies in the story (all, \"only where they fit\" off so the Creepy Steeple has them) x the Creepy Steeple's Swooper fights (the report's case, 'clubba should be on the ground'): in jin_01 Mario walks into a field Swooper; the Paper Mario 64 newcomer that joins its fight (a Clubba or a Duplighost, the area's) once took the place of the Swooper beside it, ceiling height and all (y 130), and stood up at the top of the stage; it now stands on the ground at its own height (y 0), the Swoopers hang as the game sets them. Shot: the battle",
+ "groups": [
+  "foe_place",
+  "lab_pm64_integration"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "settings": {
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1,
+  "background_input": 1,
+  "pm64_story_enemies": 2,
+  "pm64_foes_fit": 0
+ },
+ "env": {
+  "TTYD_LABS": "pm64_integration",
+  "TTYD_MAP": "jin_01",
+  "TTYD_STORY": 405,
+  "TTYD_PARTY": "1",
+  "TTYD_PM64_ROM": "{pm64rom}",
+  "TTYD_PM64_LOG": 1,
+  "TTYD_EXIT_FRAMES": 4000,
+  "TTYD_FOE_PLACE_LOG": "1"
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "until still 900",
+  "wait 20",
+  "shot field",
+  "walk_to npc 1 900",
+  "press_until_seq a 4 1500",
+  "wait_command mario 3000",
+  "wait 20",
+  "shot battle_jin",
+  "end"
+ ],
+ "expect_shots": [
+  "field",
+  "battle_jin"
+ ],
+ "log_must": [
+  "\\[pm64\\] TTYD_PM64_ROM: linked US",
+  "\\[pm64\\] story: jin_01 (Duplighost|Clubba) joins \\(\\d+ enemies\\), HP \\d+, attack \\d+",
+  "^\\[pm64\\] story: (Duplighost|Clubba) stands at its own height, y 0 \\(fly 0; the place beside it at y 130\\)$",
+  "^\\[foeplace\\] btl_un_basabasa on stg_04_3: ",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\[input\\] FAIL",
+  "^\\[pm64\\] story: .* stands at its own height, y 1[0-9][0-9]"
+ ],
+ "timeout": 600
+}

@@ -1,0 +1,65 @@
+{
+ "desc": "Remake look: partner 7 stops and turns: no joint about a wrong axis (a clip)",
+ "groups": [
+  "rmturn"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "library": [
+  "us"
+ ],
+ "env": {
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_STORY": "405",
+  "TTYD_WINDOW_SIZE": "1280x720",
+  "TTYD_MAP": "gor_01",
+  "TTYD_REMAKE_TURN_LOG": "1",
+  "TTYD_EXIT_FRAMES": 6000,
+  "TTYD_PARTY": "7",
+  "TTYD_REMAKE_ROCK_LOG": "1"
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "remake_look": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1,
+  "remake_text_lang": 1,
+  "widescreen": 1
+ },
+ "timeout": 600,
+ "input": [
+  "press_until_control b 1500",
+  "wait 60 # settle",
+  "shot a",
+  "stick 90 0 50",
+  "wait 40 # the swing dies away",
+  "stick -90 0 50",
+  "wait 40 # the swing dies away",
+  "shot b",
+  "wait 5",
+  "end"
+ ],
+ "clip": {
+  "from": "@a",
+  "to": "@b",
+  "step": 1,
+  "width": 720,
+  "max_mb": 20,
+  "feature": "Heads and hats rock",
+  "shows": "runs right, stops, turns, runs left, stops"
+ },
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[remakerock\\] c_\\S+ who \\d+: (turns|stops)"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ]
+}

@@ -1,12 +1,14 @@
 {
- "desc": "2 games in the plaza; the host's Multiplayer page picks versus at 1,700 frames: each game's start of it",
+ "desc": "2 games in the plaza; the host's Multiplayer page picks versus at 1,700 frames: each game's start of it, then its end and every game back in the field",
  "env": {
   "TTYD_AUTO_TEXT": 1,
   "TTYD_GOD": 1,
   "TTYD_MAP": "gor_01",
   "TTYD_STORY": "21",
   "TTYD_PARTY": "1,2",
-  "TTYD_EXIT_FRAMES": 9000
+  "TTYD_EXIT_FRAMES": 90000,
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_RESULTS_PICK": "leave"
  },
  "online": {
   "players": [
@@ -79,12 +81,24 @@
      "press a",
      "wait 90",
      "shot 71_party_23",
+     "press_until_pick a 1 60000",
+     "press_until_control a 9000",
+     "wait 120",
+     "where",
+     "wait 1800",
      "wait 600"
     ],
     "env": {
      "TTYD_SYNC_PICK": 1,
      "TTYD_TOGETHER_PICK": "1700:versus"
-    }
+    },
+    "log_must": [
+     "^\\[together\\] pick 10 ",
+     "^\\[versus\\] (Mario|Luigi)'s side acts",
+     "^\\[versus\\] (Mario|Luigi)'s side wins",
+     "^\\[together\\] the party game is over: back to the adventure",
+     "^\\[input\\] where: map '\\w+', .*control 1,"
+    ]
    },
    {
     "role": "guest",
@@ -155,9 +169,19 @@
      "press a",
      "wait 90",
      "shot 71_party_23",
+     "press_until_pick a 1 60000",
+     "wait_peer field 6000",
+     "wait 600",
+     "wait_seq 2 3000",
+     "where",
      "wait 400"
     ],
-    "env": {}
+    "env": {},
+    "log_must": [
+     "^\\[together\\] the host picked 10 ",
+     "^\\[versus\\] (Mario|Luigi)'s side acts",
+     "^\\[input\\] where: map '\\w+', .*sequence 2,"
+    ]
    }
   ],
   "check": {
@@ -165,7 +189,7 @@
    "drift": false
   }
  },
- "timeout": 900,
+ "timeout": 1800,
  "groups": [
   "walkthrough"
  ],

@@ -8,7 +8,8 @@ two placements, as the apworld's patch file holds them.
 - Rogueport Center: Old Letter       -> Power Bounce (this slot's)
 
 and each "LOCATION=ITEM:PLAYER:PRICE" given, over those (player 2: another world's item)
-and each "--opt=KEY=VALUE" an option of options.json (a number), over its own few
+and each "--opt=KEY=VALUE" an option of options.json (a number), over its own few.
+"--junk": a file that isn't a seed at all (text), for the refusal of a bad file
 """
 import json
 import sys
@@ -18,6 +19,10 @@ options = {"world_version": "test", "seed": 1, "seed_name": "test", "player": 1,
            "generation_time": 0, "goal": 1, "remote_items": 0, "shop_purchase_limit": 1}
 locations = {"Rogueport Center Shop: Fire Flower": [77772204, 1, 7],
              "Rogueport Center: Old Letter": [77772140, 1, 0]}
+if "--junk" in sys.argv[2:]:
+    with open(sys.argv[1], "w") as f:
+        f.write("not a seed: a text file named as one\n")
+    sys.exit(0)
 for arg in sys.argv[2:]:
     if arg.startswith("--opt="):
         key, value = arg[len("--opt="):].split("=", 1)

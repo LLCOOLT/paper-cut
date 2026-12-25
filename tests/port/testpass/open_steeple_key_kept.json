@@ -1,0 +1,49 @@
+{
+ "desc": "Open world, chapter 4 before the steeple hall's north door is open (story 195), one Steeple Key in hand: the parrot room's lock (jin_08) opens, says the hall's door needs a key first, and leaves Mario the key (it was the only one in reach in up to 37 of 100 seeds)",
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "timeout": 600,
+ "groups": [
+  "rando",
+  "bugs"
+ ],
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_EXIT_FRAMES": 30000,
+  "TTYD_MAP": "jin_08",
+  "TTYD_STORY": "21",
+  "TTYD_OPEN_SEED": "LB3HJ28S7E",
+  "TTYD_OPEN_TRACKS": "4:195",
+  "TTYD_OPEN_ITEMS": "2,3,4,7,0x16",
+  "TTYD_PARTY": "1,2"
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control a 3000",
+  "walk_to 150 25 900",
+  "walk_to 165 25 120",
+  "hold right 30",
+  "wait 10",
+  "press a",
+  "wait 60",
+  "press_until_control a 3000",
+  "where flag GSWF_JIN08_DOOR_UNLOCKED",
+  "end"
+ ],
+ "log_must": [
+  "the parrot room's lock leaves the Steeple Key \\(1 held\\)",
+  "the parrot room's door open, 1 Steeple Key\\(s\\) in hand",
+  "menu layer on",
+  "GSWF_JIN08_DOOR_UNLOCKED[^\\n]*1\\b",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "walk_to \\S+: not reached"
+ ]
+}

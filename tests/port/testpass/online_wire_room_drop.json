@@ -1,0 +1,74 @@
+{
+ "desc": "A player whose game takes none of the 0.7.1 online parts loses their link for a few seconds: their place is kept, and the host never says meanwhile that everyone in the room takes them (splitting up asks that word)",
+ "groups": [
+  "online"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_EXIT_FRAMES": 12000,
+  "TTYD_ONL_ALL": "1",
+  "TTYD_GOD": 1
+ },
+ "online": {
+  "link": "relay",
+  "relay_args": [
+   "--kill",
+   "peer0:0"
+  ],
+  "relay_go": {
+   "role": "host",
+   "log": "wire: every game in the room takes 0 now"
+  },
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 60",
+     "wait_peer here2 6000",
+     "wait 4000"
+    ],
+    "env": {},
+    "log_must": [
+     "wire: every game in the room takes 0x1ff now",
+     "(?s)every game in the room takes 0 now.*net: session resumed with player 3"
+    ],
+    "log_must_not": [
+     "(?s)every game in the room takes 0 now.*every game in the room takes 0x1ff now"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait 60",
+     "wait_peer here2 6000",
+     "wait 4000"
+    ],
+    "env": {},
+    "log_must": [],
+    "log_must_not": [
+     "(?s)every game in the room takes 0 now.*every game in the room takes 0x1ff now"
+    ]
+   },
+   {
+    "role": "guest2",
+    "input": [
+     "wait 60",
+     "wait_peer here2 6000",
+     "wait 4000"
+    ],
+    "env": {
+     "TTYD_ONL_ALL": "0"
+    },
+    "log_must": [
+     "connection to the relay was lost"
+    ],
+    "log_must_not": []
+   }
+  ]
+ },
+ "timeout": 420
+}

@@ -53,9 +53,10 @@
  ],
  "log_must": [
   "^\\[luigi_partners\\] Screamy in partner slot 6$",
-  "^\\[movesweep\\] sl_sc_swarm 'Swarm' \\(row 1 of 3, rank 2\\): used$",
-  "^\\[movesweep\\] sl_sc_shade 'Shade' \\(row 2 of 3, rank 2\\): used$",
-  "^\\[movesweep\\] sl_sc_scream 'Scream' \\(row 3 of 3, rank 2\\): used$"
+  "^\\[movesweep\\] sl_sc_swarm 'Swarm' \\(row 1 of 4, rank 2\\): used$",
+  "^\\[movesweep\\] sl_sc_shade 'Shade' \\(row 2 of 4, rank 2\\): used$",
+  "^\\[movesweep\\] sl_sc_scream 'Scream' \\(row 3 of 4, rank 2\\): used$",
+  "^\\[movesweep\\] sl_sc_sap 'Soul Sap' \\(row 4 of 4, rank 2\\): used$"
  ],
  "log_must_not": [
   "\\[tex\\] draw skipped",

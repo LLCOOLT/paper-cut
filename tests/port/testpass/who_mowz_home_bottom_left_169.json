@@ -1,0 +1,53 @@
+{
+ "desc": "Who's speaking, Name tag Bottom left at 16:9: after the story Ms. Mowz waits on Rogueport's west side (Partners at home, the 0.7.1 playtest report: her balloon had no name tag) and her talk's balloon carries her name, Ms. Mowz, from her model c_tyutyu; the tag sits on the balloon's bottom left corner, clear of its tail. Still: the balloon with its tag ($TTYD_SPEAKER_SHOT)",
+ "groups": [
+  "aid_who_speaks",
+  "who_speaks_names",
+  "who_speaks_tag"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 4000,
+  "TTYD_LABS": "partners_home",
+  "TTYD_MAP": "gor_03",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "2,1,3,4,5,6,7",
+  "TTYD_SPEAKER_SHOT": "1"
+ },
+ "settings": {
+  "background_input": 1,
+  "partners_home": 1,
+  "who_speaks": 1,
+  "who_speaks_tag": 2,
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1
+ },
+ "input": [
+  "wait 90",
+  "talk pc_home_7 900",
+  "wait 60",
+  "end"
+ ],
+ "log_must": [
+  "^\\[home\\] pc_home_7 talks",
+  "^\\[speaker\\] Ms\\. Mowz \\(c_tyutyu\\)$",
+  "^\\[speaker\\] tag at the bottom left$",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "^\\[speaker\\] no name for model c_tyutyu",
+  "OSPanic",
+  "STUCK",
+  "\\*\\*\\* crash"
+ ],
+ "timeout": 420,
+ "expect_shots": [
+  "balloon"
+ ]
+}

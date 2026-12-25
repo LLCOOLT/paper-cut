@@ -1,0 +1,87 @@
+{
+ "desc": "Prince Mush's five-kick fury ends at a Superguard: his bout from the Glitz Pit hall, his second half from the first turn on (TTYD_PRINCE_MUSH_FURY 2: always the fury, never the single blow), the battle played through the menus by controller 1's presses and each hit on Mario's side met with a scripted B on its frame, judged by the game's own window (TTYD_HANDS_GUARD 2, no automatic guard). He powers up three times in a row, then the fury's first kick is Superguarded: he is off balance at once and no second kick comes (before: all five went on, and any hit, guarded or not, broke his stance)",
+ "groups": [
+  "rows071"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_MAP": "tou_04,e_bero",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_GSWF": "5387,7032,7033",
+  "TTYD_EXIT_FRAMES": 16000,
+  "TTYD_QUIT_TO_LAUNCHER": "0",
+  "TTYD_HANDS": "1",
+  "TTYD_HANDS_GUARD": "2",
+  "TTYD_PRINCE_MUSH_FURY": "2",
+  "TTYD_AC_LOG": "1",
+  "TTYD_HAPTICS_LOG": "1"
+ },
+ "settings": {
+  "background_input": 1,
+  "prince_mush": 1
+ },
+ "timeout": 900,
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "maxhp 99",
+  "wait 60",
+  "where npcs",
+  "walk_to -545 182 900",
+  "wait 30",
+  "hold left 4",
+  "wait 40",
+  "dev pad 1 attach",
+  "dev wait 30",
+  "shot hall",
+  "dev pad 1 a 4",
+  "dev wait 30",
+  "dev until message typed 900",
+  "dev wait 24",
+  "shot card",
+  "press_until_choice a 1500",
+  "dev until message typed 900",
+  "dev wait 24",
+  "shot choice",
+  "dev pad 1 a 4",
+  "dev wait 30",
+  "dev until message typed 900",
+  "dev wait 24",
+  "dev pad 1 a 4",
+  "wait_map tou_pg 1500",
+  "wait 300",
+  "shot bout",
+  "wait_command mario 3600",
+  "wait 4200 # dwell",
+  "end"
+ ],
+ "expect_shots": [
+  "hall",
+  "card",
+  "choice",
+  "bout"
+ ],
+ "log_must": [
+  "^\\[prince mush\\] the bout set$",
+  "^\\[prince mush\\] his guard stance: Superguard to break it$",
+  "^\\[prince mush\\] powered up 3$",
+  "(?s)\\[prince mush\\] hit 1 of 5.*?result 5, windows.*?\\[prince mush\\] superguarded at hit 1: his stance broken",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\[input\\] FAIL",
+  "Assertion",
+  "OSPanic",
+  "font: no glyph for",
+  "missing 'pc_un_mush'",
+  "missing 'pc_hlp_mush'",
+  "\\[prince mush\\] not in the hall",
+  "\\[prince mush\\] hit [2-5] of 5",
+  "stance broken \\("
+ ]
+}

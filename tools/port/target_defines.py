@@ -22,8 +22,9 @@ import sys
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 CMAKE_FILES = ("CMakeLists.txt", "cmake/web.cmake", "port/ios/ios.cmake")
 SOURCE_EXT = (".c", ".cc", ".cpp", ".cxx", ".m", ".mm")
-# set for every target by the toolchain or build type, or only consulted by system headers
-IGNORED = {"NDEBUG", "_CRT_SECURE_NO_WARNINGS", "_USE_MATH_DEFINES", "UNICODE", "_UNICODE"}
+# set for every target by the toolchain or build type, or only consulted by system headers; __ANDROID__ is the NDK compiler's
+# own (linked_tree_test alone defines it, to build that code on a desktop)
+IGNORED = {"__ANDROID__", "NDEBUG", "_CRT_SECURE_NO_WARNINGS", "_USE_MATH_DEFINES", "UNICODE", "_UNICODE"}
 # targets whose sources are the game's or tests (built with the game's definitions on purpose, or apart)
 LIBRARY_KINDS = {"OBJECT", "STATIC", "SHARED", "MODULE"}
 CONDITIONAL = re.compile(r"^\s*#\s*(if|ifdef|ifndef|elif|elifdef|elifndef)\b(.*)$")
@@ -272,6 +273,7 @@ def problems():
             with open(path, encoding="utf-8", errors="replace") as fh:
                 model.run(commands(fh.read()))
     known = set().union(*model.defs.values(), *model.srcdefs.values()) - IGNORED
+    known = {n for n in known if not n.startswith("__")}  # (the compiler's own, __ANDROID__: a test that plays a phone sets it)
     builders = {}  # source: [targets building it]
     for t, srcs in model.sources.items():
         for s in srcs:

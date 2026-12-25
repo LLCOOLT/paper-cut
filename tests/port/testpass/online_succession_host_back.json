@@ -1,5 +1,5 @@
 {
- "desc": "Succession, the old host back: the host's connection is down 30 s without a word (TTYD_NET_FAULTS offline_ms on the host, a Wi-Fi blip) with the Lab succession on, so the guest takes the room 15 s after the relay says the host's place is empty. When the old host's link comes back it is put in its place again by its ticket; the guest that took the room sees the relay's Replaced once and steps down to its own place as a guest (before: the two took the place from each other in turns for good, a Replaced every few frames). The old host hosts on and both end with the same progress",
+ "desc": "Succession, the old host back: the host's connection is down 30 s without a word (TTYD_NET_FAULTS offline_ms on the host, a Wi-Fi blip) with The room goes on without its host on, so the guest takes the room 15 s after the relay says the host's place is empty. When the old host's link comes back it asks first whether anyone hosts the room, and joins it as a player: the guest stays the host, nothing played meanwhile is lost and both end with the same progress. Before, its ticket put the new host out and everyone went back into its world from before the blip",
  "groups": [
   "online"
  ],
@@ -20,19 +20,22 @@
      "wait 60",
      "give 148",
      "coins 150",
-     "wait 12000",
+     "wait 15000",
      "give 149",
      "coins 20",
      "wait 2800"
     ],
     "env": {
      "TTYD_SYNC_PICK": 1,
-     "TTYD_EXIT_FRAMES": 15000,
-     "TTYD_NET_FAULTS": "offline_ms:1500-30000",
+     "TTYD_EXIT_FRAMES": 19000,
+     "TTYD_NET_FAULTS": "offline_ms:4000-30000",
      "TTYD_SET_lab_succession": "1"
     },
     "log_must": [
-     "\\[netfaults\\] offline at frame"
+     "\\[netfaults\\] offline at frame",
+     "net: the room has another host now",
+     "succession: a guest hosts the room now: this game joins it as a player",
+     "handoff: in the new host's room as player \\d: done"
     ],
     "log_must_not": [
      "\\] f[0-9]+ end: ",
@@ -42,25 +45,23 @@
    {
     "role": "guest",
     "input": [
-     "wait 14900"
+     "wait 18900"
     ],
     "env": {
-     "TTYD_EXIT_FRAMES": 15000,
+     "TTYD_EXIT_FRAMES": 19100,
      "TTYD_SET_lab_succession": "1"
     },
     "log_must": [
      "co-op: the host's game is gone: waiting 120 seconds for it",
-     "succession: the host's place is empty: this game takes the room",
-     "net: the relay: Replaced: another game took this place in the room\\.",
-     "succession: the old host is back in its place: this game steps down to its own as a guest",
-     "handoff: the old host hosts the room again: this game back in its place as a guest: on"
+     "succession: the host's place is empty: this game takes the room"
     ],
     "log_must_not": [
      "\\] f[0-9]+ end: ",
-     "(?:Replaced: another game took this place[\\s\\S]*){3}"
+     "Replaced: another game took this place",
+     "this game steps down to its own as a guest"
     ]
    }
   ]
  },
- "timeout": 400
+ "timeout": 480
 }

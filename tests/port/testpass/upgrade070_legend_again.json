@@ -1,0 +1,45 @@
+{
+ "desc": "upgrade: and this release again on it: file 1 loads; 0.7.0 dropped its Legend mark, Difficulty stays Custom",
+ "groups": [
+  "upgrade",
+  "upgrade070"
+ ],
+ "versions": [
+  "us"
+ ],
+ "user_from": "upgrade070_legend_back",
+ "env": {
+  "TTYD_LABS": null,
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 14000,
+  "TTYD_SETTINGS_DUMP": "{out}/settings_dump.txt"
+ },
+ "input": [
+  "press_until_seq a 1 4800",
+  "press_until_seq start 6 1200",
+  "wait 600",
+  "shot l1_files",
+  "press a",
+  "wait 300",
+  "shot l1_list",
+  "press_until_map a aaa_00 3000",
+  "wait 600",
+  "shot l2_loaded",
+  "where",
+  "end"
+ ],
+ "expect_shots": [
+  "l1_files",
+  "l2_loaded"
+ ],
+ "log_must": [
+  "^\\[input\\] where: map 'aaa_00', Mario at",
+  "^\\[legend\\] file 1 at story \\d+: Legend off, the mark 0$"
+ ],
+ "file_must": {
+  "settings_dump.txt": [
+   "^\\w+\\tdifficulty\\t3\\t"
+  ]
+ },
+ "timeout": 500
+}

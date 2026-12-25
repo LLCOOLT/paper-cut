@@ -12,7 +12,7 @@
   "TTYD_STORY": "405",
   "TTYD_PARTY": "1",
   "TTYD_EXIT_FRAMES": 9000,
-  "TTYD_PAUSE_ROW": "Display/Frame rate/VSync|Accessibility/Seeing/Text size|Controls/Mouse and more/Item wheel",
+  "TTYD_PAUSE_ROW": "Display/Frame rate/VSync|Accessibility/Seeing/Text size|Controls/Wheels/Item wheel",
   "TTYD_SET_lab_large_text": "1",
   "TTYD_SET_lab_item_wheel": "1"
  },
@@ -92,7 +92,7 @@
  "log_must": [
   "\\[pause\\] row 'Display/Frame rate/VSync': the cursor on it",
   "\\[pause\\] row 'Accessibility/Seeing/Text size': the cursor on it",
-  "\\[pause\\] row 'Controls/Mouse and more/Item wheel': the cursor on it",
+  "\\[pause\\] row 'Controls/Wheels/Item wheel': the cursor on it",
   "^\\[input\\] end$"
  ],
  "log_must_not": [

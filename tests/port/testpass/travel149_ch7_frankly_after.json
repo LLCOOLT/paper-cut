@@ -1,0 +1,41 @@
+{
+ "desc": "Chapter 7's end (GitHub #149 sweep): once Professor Frankly has met Mario outside the teleporter house (story 378), a trip from Rogueport to the Thousand-Year Door's room (tik_05, where Frankly waits by the pedestal) has no stop",
+ "groups": [
+  "travel",
+  "travel_story",
+  "gh149"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "settings": {
+  "fast_travel": 1
+ },
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 12000,
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "378",
+  "TTYD_AREA_RECORD": "{repo}/tests/port/testpass/travel/record_ch7.txt",
+  "TTYD_TRAVEL_TO": "tik_05",
+  "TTYD_TRAVEL_TO_AFTER": "400"
+ },
+ "input": [
+  "wait 1000",
+  "wait 300",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "^\\[travel\\] trip: tik_05 ",
+  "^\\[input\\] where: map 'tik_05'.*story 378\\b"
+ ],
+ "log_must_not": [
+  "^\\[travel\\] (refused|dropped)",
+  "story stop:",
+  "OSPanic",
+  "Assertion"
+ ],
+ "timeout": 600
+}

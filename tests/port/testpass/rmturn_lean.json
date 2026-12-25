@@ -1,0 +1,60 @@
+{
+ "desc": "Remake look: Mario walks straight up and down the screen: his sheet stands a little out of flat while he walks and comes back when he stops",
+ "groups": [
+  "rmturn"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "library": [
+  "us"
+ ],
+ "env": {
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_STORY": "405",
+  "TTYD_WINDOW_SIZE": "1280x720",
+  "TTYD_MAP": "gor_01",
+  "TTYD_REMAKE_TURN_LOG": "1",
+  "TTYD_EXIT_FRAMES": 6000,
+  "TTYD_PARTY": "1"
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "remake_look": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1,
+  "remake_text_lang": 1,
+  "widescreen": 1
+ },
+ "timeout": 600,
+ "input": [
+  "press_until_control b 1500",
+  "wait 60 # settle",
+  "stick 90 0 30",
+  "wait 30 # stands",
+  "stick 0 -90 50",
+  "shot down",
+  "wait 40 # comes back",
+  "stick 0 90 50",
+  "shot up",
+  "wait 40 # comes back",
+  "end"
+ ],
+ "expect_shots": [
+  "down",
+  "up"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[remaketurn\\] a_mario\\S* \\d+ at \\S+ left -?14\\.85 side"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ]
+}

@@ -1,5 +1,5 @@
 {
- "desc": "Chapter 3's opening with the remake's soundtrack, rooms, models and sounds: the blimp from Rogueport (gor_04), the sky (tou_20), the chapter card (sys_01 from stg_3: the game plays no jingle there, the blimp's track plays on) and the sky again; the blimp's track is heard on the card and after it",
+ "desc": "Chapter 3's opening with the remake's soundtrack, room script and sounds: the blimp from Rogueport (gor_04), the sky (tou_20), the chapter card (sys_01 from stg_3: the game plays no jingle there, the blimp's track plays on) and the sky again; the blimp's track is heard on the card and after it",
  "groups": [
   "audio",
   "remake_music_chapters"
@@ -37,9 +37,7 @@
   "TTYD_REMAKE_SFX": "1"
  },
  "settings": {
-  "remake_music": 1,
-  "remake_models_on": 1,
-  "remake_maps_on": 1
+  "remake_music": 1
  },
  "input": [
   "wait_seq 2 3000",

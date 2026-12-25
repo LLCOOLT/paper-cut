@@ -1,0 +1,70 @@
+{
+ "desc": "The host's game ends without a word and player 2, who joined from a much older file of their own, hosts the room on with the host's file: its 2 hours played (the timers count on them), 50 shop points and 9 badge in stock, not the guest's 30 hours, 7 points and 1. A Save Block's save there goes to the co-op copy, never the guest's own file. Before, the room went on with the guest's play time and shop points",
+ "groups": [
+  "online"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "gor_01"
+ },
+ "online": {
+  "link": "relay",
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 60",
+     "coins 150",
+     "wait 9000"
+    ],
+    "env": {
+     "TTYD_SET_lab_succession": "1",
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_EXIT_FRAMES": 60000,
+     "TTYD_SYNC_TEST_FILE": "2:50:9",
+     "TTYD_SYNC_BACKGROUND_AT": "5000:0:crash"
+    },
+    "checked": false,
+    "exit": "any"
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait_peer here 60000",
+     "wait_peer !here 60000",
+     "wait 6000",
+     "save",
+     "wait 300"
+    ],
+    "env": {
+     "TTYD_SET_lab_succession": "1",
+     "TTYD_EXIT_FRAMES": 60000,
+     "TTYD_SYNC_SUCCESSION_WAIT": 3,
+     "TTYD_SYNC_TEST_FILE": "30:7:1"
+    },
+    "log_must": [
+     "this game's own file \\(a test's\\): 30 hours played, 7 shop points, badge stock 1",
+     "this game takes the room",
+     "succession: the file hosted from: 2 hours played, 50 shop points, badge stock 9",
+     "handoff: a save: kept as this player's co-op copy of the room's adventure"
+    ],
+    "log_must_not": [
+     "\\] f[0-9]+ end: "
+    ],
+    "user_files": [
+     "tests/port/upgrade/0.4.1/card1.gci>USA/Card A/01-G8ME-mariost_save_file.gci"
+    ]
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false,
+   "linked": false,
+   "names": false
+  }
+ },
+ "timeout": 400
+}

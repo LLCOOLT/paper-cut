@@ -1,0 +1,59 @@
+{
+ "desc": "Battle music's picks in a settings file from 0.7.0, whose list had The pirate ship (12, no music on any disc): Petal Meadows' 13 (Smorg) still plays Smorg's in a fight, Rogueport's 12 is the game's own now, the last (18) still the Shadow Queen's last stand, the one before it (11) as it was; once (battle_themes_071)",
+ "groups": [
+  "audio",
+  "music_shuffle"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "env": {
+  "TTYD_AUDIO_WAV": "{out}/audio.wav",
+  "TTYD_AUDIO_RATE": 48000,
+  "TTYD_MUSIC_LOG": 1,
+  "TTYD_MAP": "hei_01",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_AUTO_BATTLE_TURNS": "200",
+  "TTYD_EXIT_FRAMES": 20000
+ },
+ "settings": {
+  "sfx_volume": 0,
+  "ambience_volume": 0,
+  "custom_music": 0,
+  "pg_battle_theme_0": 12,
+  "pg_battle_theme_1": 13,
+  "pg_battle_theme_2": 18,
+  "pg_battle_theme_3": 11
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 1500",
+  "wait 120",
+  "battle 4",
+  "wait_seq 4 1500",
+  "wait 400",
+  "end"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[settings\\] pg_battle_theme_0: 12 is 0 now",
+  "^\\[settings\\] pg_battle_theme_1: 13 is 12 now",
+  "^\\[settings\\] pg_battle_theme_2: 18 is 17 now",
+  "^\\[music\\] battle theme in Petal Meadows and Hooktail Castle: Smorg \\(BGM_BOSS_STG6_GREAT_MOAMOA1\\)$",
+  "^\\[music\\] battle music: BGM_ZAKO_BATTLE1$"
+ ],
+ "log_must_not": [
+  "STUCK",
+  "OSPanic",
+  "\\[input\\] FAIL",
+  "\\[settings\\] pg_battle_theme_3:",
+  "\\[music\\] battle with no music"
+ ],
+ "timeout": 300
+}

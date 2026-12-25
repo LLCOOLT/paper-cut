@@ -1,0 +1,57 @@
+{
+ "desc": "Remake look, every moment of the room held on ($TTYD_REMAKE_NPC_BACKS=2): who of tou_10 faces away shows his back, right size and side (stills)",
+ "groups": [
+  "rmturn"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "library": [
+  "us"
+ ],
+ "env": {
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_STORY": "405",
+  "TTYD_WINDOW_SIZE": "1280x720",
+  "TTYD_MAP": "tou_10",
+  "TTYD_REMAKE_TURN_LOG": "1",
+  "TTYD_EXIT_FRAMES": 6000,
+  "TTYD_PARTY": "1",
+  "TTYD_REMAKE_NPC_BACKS": "2"
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "remake_look": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1,
+  "remake_text_lang": 1,
+  "widescreen": 1
+ },
+ "timeout": 900,
+ "input": [
+  "press_until_control b 1500",
+  "wait 2400 # the first reading, behind the game",
+  "shot room",
+  "stick 90 0 40",
+  "wait 40 # the turn ends",
+  "shot room_b",
+  "end"
+ ],
+ "expect_shots": [
+  "room",
+  "room_b"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[remakebacks\\] 8\\d moments read from the remake's scripts"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ]
+}

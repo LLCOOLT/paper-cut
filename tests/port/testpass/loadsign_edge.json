@@ -1,0 +1,35 @@
+{
+ "desc": "A hold that ends at 2.1 s: the sign has only begun to fade in (under 200 ms up), no flash",
+ "groups": [
+  "release",
+  "loadsign"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": 405,
+  "TTYD_PARTY": "1",
+  "TTYD_EXIT_FRAMES": 200000,
+  "TTYD_FADE_HOLD_TEST": 2100
+ },
+ "input": [
+  "until control 150000",
+  "wait 30",
+  "shot after",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "^\\[loadsign\\] shown after 20\\d\\d ms",
+  "^\\[loadsign\\] gone, up 1?\\d?\\d ms$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* stall",
+  "\\*\\*\\* crash"
+ ],
+ "timeout": 240
+}

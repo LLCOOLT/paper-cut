@@ -1,0 +1,100 @@
+{
+ "desc": "0.7.1 (player 3's Lit Fuse 'STUCK, menu state 7'): the Pit in Brothers mode with players 3 and 4, Jerry played by player 3: the move sweep through his moves (and player 4's Ms. Mowz's) in the floor's fight, then floors 23, 14 and 25 (Lakitus, Dark Puffs, Boos: foes in the air) warped to; every move used or greyed out like vanilla, the sweep's presses on the controller that plays the turn (they were controller 1's, which player 3's turn doesn't read), and the battle never stalls",
+ "groups": [
+  "luigi_partners",
+  "brothers"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "jon_00,dokan_2",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "3,2,1,4,5,6,7",
+  "TTYD_PARTY_RANK": 2,
+  "TTYD_LUIGI_JOINED": 6,
+  "TTYD_LUIGI_WORN": "1,2",
+  "TTYD_LUIGI_RANK": "2:2",
+  "TTYD_STYLISH_AUTO": "1",
+  "TTYD_PAD2": 1,
+  "TTYD_SET_brothers_mode": "1",
+  "TTYD_SET_four_fighters": "1",
+  "TTYD_P3_PRESS": "start@200",
+  "TTYD_P4_PRESS": "start@260",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_AUTO_BATTLE_TURNS": 200,
+  "TTYD_GOD": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 120000,
+  "TTYD_MOVE_SWEEP": 1
+ },
+ "settings": {
+  "pm64_partners": 0,
+  "luigi_partners": 1,
+  "playable_luigi": 1,
+  "brothers_mode": 1,
+  "second_player": 1,
+  "four_fighters": 1,
+  "background_input": 1,
+  "ac_attack_assist": 2,
+  "battle_speed": 2,
+  "widescreen": 1,
+  "window_w": 1280,
+  "window_h": 720
+ },
+ "input": [
+  "wait_map jon_00 3000",
+  "wait 120",
+  "press_until_control b 1500",
+  "wait 20",
+  "maxfp 99",
+  "wait 30",
+  "fp 99",
+  "join 2",
+  "join 3",
+  "join 4",
+  "wait 150",
+  "wait 200",
+  "until control 20000",
+  "wait 60",
+  "gsw 1321 22",
+  "practice warp jon_00 dokan_2",
+  "wait 300",
+  "until control 20000",
+  "wait 120",
+  "until control 20000",
+  "wait 60",
+  "gsw 1321 13",
+  "practice warp jon_00 dokan_2",
+  "wait 300",
+  "until control 20000",
+  "wait 120",
+  "until control 20000",
+  "wait 60",
+  "gsw 1321 24",
+  "practice warp jon_00 dokan_2",
+  "wait 300",
+  "until control 20000",
+  "wait 120",
+  "end"
+ ],
+ "log_must": [
+  "^\\[luigi_partners\\] Jerry in partner slot 3$",
+  "^\\[coop\\] a partner unit's turn \\(unit \\d+\\): player 3 plays it",
+  "^\\[movesweep\\] sl_je_lit 'Lit Fuse' .*: used",
+  "^\\[movesweep\\] sl_je_bang .*: used",
+  "(?:\\[practice\\] warp: jon_00(?:(?!\\[practice\\] warp: jon_00)[\\s\\S])*){2}",
+  "^\\[movesweep\\] rank 2: all 4 moves used"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "OSPanic",
+  "\\[story\\] STUCK",
+  "\\[movesweep\\] .*STUCK"
+ ],
+ "repeat_ok": [
+  "^\\[hud\\] blink:"
+ ],
+ "timeout": 2400
+}

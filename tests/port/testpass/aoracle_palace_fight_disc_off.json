@@ -1,0 +1,63 @@
+{
+ "desc": "The Palace of Shadow's fights with Remake rules' Maps and places off and no remake linked: the battle theme and the win fanfare, as on the GameCube",
+ "groups": [
+  "audio",
+  "audio_oracle",
+  "remake_rules",
+  "great_tree_music"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "env": {
+  "TTYD_AUDIO_WAV": "{out}/audio.wav",
+  "TTYD_AUDIO_RATE": 48000,
+  "TTYD_MUSIC_LOG": 1,
+  "TTYD_RULE_TRACE": "1",
+  "TTYD_GOD": "1",
+  "TTYD_MAP": "las_01",
+  "TTYD_STORY": "380",
+  "TTYD_PARTY": "1,2",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_AUTO_BATTLE_TURNS": "200",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 30000
+ },
+ "settings": {
+  "background_input": 1,
+  "sfx_volume": 0,
+  "ambience_volume": 0,
+  "remake_great_tree_music": 0
+ },
+ "input": [
+  "wait 200",
+  "until still 900",
+  "wait 600",
+  "battle 18",
+  "wait_command mario 3000",
+  "wait 300",
+  "foe_hp 1",
+  "wait_seq 2 9000",
+  "wait 300",
+  "end"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[rule\\] remake_great_tree_music off: las_01: an ordinary fight starts the battle theme",
+  "^\\[music log\\] BGM on: channel 1 asks BGM_ZAKO_BATTLE1 ",
+  "^\\[music log\\] BGM on: channel 1 asks BGM_BATTLE_WIN1 "
+ ],
+ "log_must_not": [
+  "STUCK",
+  "OSPanic",
+  "\\[input\\] FAIL",
+  "TWICE: ",
+  "the room's own music goes on"
+ ],
+ "timeout": 900,
+ "audio_oracle": {
+  "music": false
+ }
+}

@@ -13,11 +13,20 @@ the player's own files (port/remake_names.h, port/src/common/remake_names_pc.c).
   --keys            writes port/src/common/remake_name_keys.inc: every key the tree holds (the game's wanted list)
   --lint-hashes     writes tools/port/remake_names_lint.txt: sha256[:16] of every name --report found (so the lint
                     knows them without repeating them)
+  --lint-add FILE   adds the names in FILE (one per line, kept outside the tree) to tools/port/remake_names_lint.txt
+                    as "a" lines: names the lint fails on in any file, as a key-less hash (sha256[:16])
   --resolve TEXT    prints TEXT with its keys made names again (this PC's cache)
+  --crc TEXT        prints the "#c" key of a settings parameter (CRC-32 and length: the settings files number their
+                    parameters by CRC-32 and hold no names, so an "#h" key could not be answered from them;
+                    tools/port/remake_parity.py crc)
+  --answers         every key of remake_name_keys.inc looked for in the remake files on this PC by the game's own rules:
+                    fails on one that no file the game reads answers (unread(), and UNNAMED for the few that never need
+                    a name). A few minutes; needs $TTYD_REMAKE_ROMFS (ctest remake_names_answers, skipped
+                    without it)
   --prefix TEXT     prints the "#p" key of a name prefix (port/remake_names.h rtNamePrefixIs)
 
 The lint (ctest remake_names_lint: tools/port/remake_names_lint.py) fails on any name of that list in plain text,
-and on remake_name_keys.inc being out of date.
+on remake_name_keys.inc being out of date, and on a reader that unpacks a remake file without handing its names on.
 
   python -I tools/port/remake_names.py --dict
   python -I tools/port/remake_names.py --hash port/src/common/remake_sfx_pairs_pc.c
@@ -29,6 +38,7 @@ import pickle
 import re
 import subprocess
 import sys
+import zlib
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import local_paths  # noqa: E402,F401  (this machine's paths: git-ignored local-docs/paths.env)
@@ -49,6 +59,48 @@ PREP = ("data/", "script/", "sound/data/", "effect/", "msg/US_English_Final/", "
 PREP_SKIP = ("ui/gallery/", "ui/demo/")
 SEEN = ("character/", "mobj/", "gobj/", "map/", "item/")
 SAR = "sound/sound.bfsar"
+# --answers: the folders whose files answer keys when a reader opens them (each reader hands on the names it meets:
+# rtex::readFile, rtex::namesSeen or rtNameSeen; unread() holds the readers to it)
+READ = SEEN + ("ui/demo/", "graphics/")
+# sources that unpack a remake file and look no key up in it: why
+NO_NAMES = {"port/settings/features/art_gallery.cpp": "its pieces go by their place in the file"}
+# keys that are in no file's text and need no name: where -> why. Each is one the code compares by its hash (a script's
+# calls as the reader writes them, a flag's or a file's key form), or, for the stage's, a clip the 1.0.1 files don't have
+# (the piece stays at rest)
+UNNAMED = {
+    "port/src/common/remake_cam_follow_pc.c": "a script call, compared by its hash (rtNameEndsWith)",
+    "port/src/common/remake_3d_staterules.inc": "a script function as the reader writes it, compared by its hash",
+    "port/src/common/remake_subswitch_pc.cpp": "a script function as the reader writes it, compared by its hash",
+    "port/src/common/remake_flag_rules.inc": "a flag's name, compared by its hash with the player's names",
+    "port/src/common/remake_bridge_build_pc.c": "a prefix put together from the player's names and compared by its hash",
+    "port/src/common/remake_tracks_pc.c": "the hash of a file name's key form (portRemakeFileKey)",
+    "port/settings/hd/remake_3d.cpp": "compared by its hash (rtNameEq)",
+    "port/settings/hd/remake_3d_chardraw.inc": "compared by its hash (rtNameEq)",
+    "port/settings/hd/remake_3d_grass.inc": "compared by its hash (rtNameEq)",
+    "port/settings/hd/remake_3d_stage.inc": "a stage piece's clip or record not in the files: it stays at rest",
+}
+# single keys of the same sort in files that ask for names too: where -> (the keys, why)
+UNNAMED_KEYS = {
+    "port/src/common/battle_rules_data_pc.c": ((
+        "#h0b06cf6b7636bae5", "#h1b0250e2b713c9e1", "#h1bb8145457a6b15b", "#h24bfb7545cddd582",
+        "#h370df165ce8a1539", "#h3d6a29f6269568aa", "#h55f5eefdbaef7bd1", "#h94e78e491cde77a8",
+        "#h98f18ad4b41570ac", "#h9e808abb78430a7b", "#h9f1303c29fa889f3", "#hc5197f9f0d9ea96e",
+        "#hca564741f4be1cba", "#hcc7a95de09e9636f", "#hed05423454bbf30d",
+    ), "the crowd's kinds, in tables compared by their hash (rtNameEq)"),
+    "port/src/common/partner_hints_pc.c": ((
+        "#h191d45e63a446de6", "#h3c25c4d5204440ab", "#h456ce146de876dac", "#h67505b92da05923f",
+        "#h85ba5de5d34cfec9", "#h9dc658ee1c2b11c8", "#ha6a1354d13a12c01",
+    ), "the partners as the hints' table has them, compared by their hash (rtNameEq)"),
+    "port/src/common/remake_npc_backs_read.c": ((
+        "#h3722e60caa00cf42", "#h6140a16ed13a597e", "#h70fd5e319b44bd6e", "#hd0350bdd2bd508c9",
+    ), "script calls, compared by their hash (rtNameEq)"),
+    "port/src/common/remake_places_pc.c": ((
+        "#h2d09a86ffb6ff641", "#hd67ac15202ea35d7",
+    ), "a record's kind, compared by its hash (rtNameEq)"),
+    "port/src/common/remake_sublight_pc.c": ((
+        "#h2029344723aaac4d", "#h380c2b0afd54f176", "#h525b9e575571de7c",
+    ), "script calls, compared by their hash (rtNameEq)"),
+}
 TEXT_EXT = (".c", ".cc", ".cpp", ".h", ".hpp", ".inc", ".py", ".json", ".tsv", ".txt", ".md", ".csv", ".cmake", ".mm")
 
 
@@ -182,6 +234,94 @@ def build_dict(romfs):
     return {t.decode(): v for t, v in found.items()}
 
 
+def parts(t):
+    """a run and the pieces of it the game adds (remake_names_pc.c scanBytes and addParts)"""
+    out = {t}
+    e = d = len(t)
+    while d > 0 and 48 <= t[d - 1] <= 57:
+        d -= 1
+    cut = [0] + [a for a in range(1, e) if t[a] == 95 or a == d][:61] + [e]
+    for i, s in enumerate(cut):
+        for u in cut[i + 1:]:
+            if u - s >= 2:
+                out.add(t[s:u])
+                if t[s] == 95 and u - s > 2:
+                    out.add(t[s + 1:u])
+    if e > 3:
+        out.add(t[1:])
+    return out
+
+
+def unread(root):
+    """the sources that unpack a remake file by themselves and don't hand its names on: a key only that file answers is
+    never answered (0.7.1: the title's logo, Press Start, the file select's prompt window and copy arrows)"""
+    bad = []
+    for rel in git_files():
+        if rel.startswith("port/") and rel.endswith((".cpp", ".inc")) and rel not in NO_NAMES:
+            try:
+                text = open(os.path.join(root, rel), encoding="utf-8", errors="replace").read()
+            except OSError:
+                continue
+            if re.search(r"\brtex::unzstd\(", text) and not re.search(r"\b(?:rtex::namesSeen|rtNameSeen)\(", text):
+                bad.append(rel)
+    return bad
+
+
+def answers(romfs):
+    """every key against the files the game reads; the number of problems"""
+    keys = set(int(x, 16) for x in re.findall(r"0x([0-9a-f]{16})ull", open(os.path.join(REPO, KEYS_INC)).read()))
+    bad = unread(REPO)
+    for rel in bad:
+        print("FAIL %s unpacks a remake file and hands none of its names on (rtex::namesSeen)" % rel)
+    how, known = {}, {}
+
+    def scan(data, tag):
+        for t in set(TOKB.findall(data)):
+            if not 2 <= len(t) <= 255:
+                continue
+            if t not in known:
+                known[t] = [h for h in map(fnv, parts(t)) if h in keys]
+            for h in known[t]:
+                if how.get(h) != "scan":
+                    how[h] = tag
+    for r, ds, fs in os.walk(romfs):
+        for x in fs:
+            rel = os.path.relpath(os.path.join(r, x), romfs).replace(os.sep, "/")
+            scan(rel.encode("utf-8"), "scan")
+            prep = rel.startswith(PREP) and not rel.startswith(PREP_SKIP)
+            if not (prep or rel.startswith(READ) or rel == SAR):
+                continue
+            try:
+                scan(read(os.path.join(r, x)), "scan" if prep else "read")
+            except Exception as e:  # noqa: BLE001  (a file the game can't read either)
+                print("note: %s: %s" % (key(rel), type(e).__name__))
+    left = dict(("#h%016x" % k, set()) for k in keys if k not in how)
+    for rel in git_files():
+        if not left or not rel.startswith(("port/", "tests/")) or not rel.endswith(TEXT_EXT) or rel == KEYS_INC:
+            continue
+        text = open(os.path.join(REPO, rel), encoding="utf-8", errors="replace").read()
+        if "#h" not in text:
+            continue
+        for a, b, comment in spans(rel, text):
+            if not comment and rel.startswith("port/") and not rel.endswith("remake_bridge_keys.inc"):
+                for k in KEY.findall(text, a, b):
+                    if k in left:
+                        left[k].add(rel)
+    unnamed = 0
+    for k, where in sorted(left.items()):
+        no = [w for w in where if w not in UNNAMED and k not in UNNAMED_KEYS.get(w, ((), ""))[0]]
+        if no:
+            bad.append(k)
+            print("FAIL %s: no file the game reads answers it (%s)" % (k, ", ".join(sorted(no))))
+        elif where:
+            unnamed += 1
+    tags = list(how.values())
+    print("%d keys: %d answered by the scan before play, %d when a reader opens the file, %d that need no name, "
+          "%d in notes and rows alone, %d problems" % (len(keys), tags.count("scan"), tags.count("read"), unnamed,
+                                                      sum(1 for w in left.values() if not w), len(bad)))
+    return len(bad)
+
+
 def in_scope(rel):
     """the files that hold remake names: the remake look's code, tables, tools, rows and docs"""
     low = rel.lower()
@@ -292,11 +432,22 @@ def main():
     ap.add_argument("--hash", nargs="+")
     ap.add_argument("--keys", action="store_true")
     ap.add_argument("--lint-hashes", action="store_true")
+    ap.add_argument("--lint-add")
     ap.add_argument("--resolve")
     ap.add_argument("--prefix")
+    ap.add_argument("--crc")
+    ap.add_argument("--answers", action="store_true")
     a = ap.parse_args()
     if a.prefix:
         print("#p%016x" % fnv(a.prefix.encode()))
+    if a.crc:
+        print("#c%08x%02x" % (zlib.crc32(a.crc.encode()), len(a.crc.encode())))
+    if a.answers:
+        romfs = os.environ.get("TTYD_REMAKE_ROMFS") or os.environ.get("PAPERCUT_REMAKE_DIR")
+        if not romfs or not os.path.isdir(romfs):
+            print("set TTYD_REMAKE_ROMFS (local-docs/paths.env) to the remake's RomFS folder")
+            sys.exit(77)  # (skipped, in ctest)
+        sys.exit(1 if answers(romfs) else 0)
     if a.dict:
         romfs = os.environ.get("TTYD_REMAKE_ROMFS")
         if not romfs or not os.path.isdir(romfs):
@@ -306,6 +457,18 @@ def main():
         pickle.dump(d, open(CACHE, "wb"))
         print("%d names the tree uses (%d found only when a reader loads the file)" %
               (len(d), sum(1 for v in d.values() if v == "seen")))
+    if a.lint_add:
+        have = set()
+        lines = [x for x in open(os.path.join(REPO, LINT_TXT), encoding="utf-8").read().split("\n") if x]
+        for x in lines:
+            have.add(x)
+        for nm in open(a.lint_add, encoding="utf-8").read().split():
+            have.add("a %s" % hashlib.sha256(nm.encode()).hexdigest()[:16])
+        head = [x for x in lines if x.startswith("#")]
+        body = sorted(x for x in have if not x.startswith("#"))
+        with open(os.path.join(REPO, LINT_TXT), "w", encoding="utf-8", newline="\n") as f:
+            f.write("\n".join(head + body) + "\n")
+        print("%d lines -> %s" % (len(body), LINT_TXT))
     if a.resolve:
         d = pickle.load(open(CACHE, "rb"))
         back = {key(t): t for t in d}

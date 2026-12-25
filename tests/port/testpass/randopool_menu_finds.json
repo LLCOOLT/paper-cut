@@ -1,0 +1,83 @@
+{
+ "desc": "Settings, Adventure, Randomizer, More finds in the Start menu, by controller: Crystal Stars and PM64 badges say why they can't be turned on (no open world, no game linked) and stay off; Paper Cut badges, Your badges and Shop finds turn on and are kept in randomizer.json (2 + 4 + 16)",
+ "groups": [
+  "rando",
+  "release"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_PAUSE_ROW": "Adventure/Randomizer/More finds",
+  "TTYD_SHOT_FINAL": "1"
+ },
+ "settings": {
+  "background_input": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "until still 900",
+  "press_until_menu start 600",
+  "wait 50",
+  "press_until_tab right settings 600",
+  "wait 60",
+  "shot page",
+  "press a",
+  "wait 60",
+  "shot finds",
+  "press a",
+  "wait 40",
+  "shot stars_need_open_world",
+  "press down",
+  "wait 20",
+  "press a",
+  "wait 40",
+  "press down",
+  "wait 20",
+  "press a",
+  "wait 40",
+  "press down",
+  "wait 20",
+  "press a",
+  "wait 40",
+  "shot pm64_not_linked",
+  "press down",
+  "wait 20",
+  "press a",
+  "wait 40",
+  "shot finds_on",
+  "wait 30",
+  "end"
+ ],
+ "expect_shots": [
+  "page",
+  "finds",
+  "stars_need_open_world",
+  "pm64_not_linked",
+  "finds_on"
+ ],
+ "file_must": {
+  "user/randomizer.json": [
+   "\"finds\":\\s*22\\b"
+  ]
+ },
+ "log_must": [
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "font: no glyph for"
+ ],
+ "timeout": 300
+}

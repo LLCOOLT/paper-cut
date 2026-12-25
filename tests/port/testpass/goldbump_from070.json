@@ -1,0 +1,84 @@
+{
+ "desc": "The golden Whacka Bump, the file 0.7.0 saved (goldbump_old070) back in this release with the remake linked: in the Important Things as before",
+ "groups": [
+  "t_postgame",
+  "goldbump"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "user_from": "goldbump_old070",
+ "user_gen": [
+  {
+   "script": "tools/port/mp_card.py",
+   "dest": "gold.gci",
+   "args": [
+    "@USA/Card A/01-G8ME-mariost_save_file.gci",
+    "--slot",
+    "0",
+    "--region",
+    "{version}"
+   ]
+  }
+ ],
+ "env": {
+  "TTYD_LOAD_SAVE": "{out}/user/gold.gci",
+  "TTYD_LOAD_SAVE_SLOT": "0",
+  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_REMAKE_MUSIC_DIR": "{remakedir}"
+ },
+ "settings": {
+  "pg_pit_whacka": 1,
+  "fast_travel": 1,
+  "background_input": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "wait 300",
+  "wait 600",
+  "press_until_control b 3000",
+  "press_until_menu start 600",
+  "wait 60",
+  "press_until_tab right 2",
+  "press a",
+  "wait 60",
+  "press down",
+  "wait 30",
+  "press a",
+  "wait 60",
+  "press right",
+  "wait 40",
+  "shot b70_item",
+  "press b",
+  "wait 30",
+  "press b",
+  "wait 30",
+  "press b",
+  "wait 30",
+  "press b",
+  "wait 60",
+  "end"
+ ],
+ "log_must": [
+  "^\\[gold bump\\] remake linked: its words read \\(language \\d+\\), picture the remake's$",
+  "^\\[gold bump\\] in the Important Things: yes$",
+  "^\\[gold bump\\] icon: the remake's picture \\(\\d+ x \\d+\\)$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\[input\\] FAIL",
+  "font: no glyph for",
+  "trophy-shelf\\] placed \\d+: .*no item slot",
+  "first win: given"
+ ],
+ "expect_shots": [
+  "b70_item"
+ ],
+ "timeout": 300
+}

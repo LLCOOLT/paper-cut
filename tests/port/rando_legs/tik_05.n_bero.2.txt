@@ -1,0 +1,5 @@
+# from the story chain's 85b_thousand_year_door (tools/port/rando_legs.py)
+#at 1 41 -287
+walk_to 5 -575 900
+hold up 90
+press_until_map a las_00 3600

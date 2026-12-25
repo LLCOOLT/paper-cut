@@ -1,0 +1,54 @@
+{
+ "desc": "The full-seed playthrough's finale on its own (found by it: every open-world seed went from the throne room back to Rogueport's start): an open-world file (seed RFDEFAULT1) with the seven Crystal Stars and chapter 8's story at 400, from las_28 east to the throne room (las_29): Peach, Grodus, the Shadow Queen's darkness over the world and everyone's voices (gor_01, nok_01, mri_00, tou_01, usu_00, muj_01, pik_01, bom_01/02 entered by sekai_yami1, sekai_yami2, minnnanokoe: those rooms read chapter 8's story while it is at 400, as their scenes ask), her two forms, the ending and the credits (end_00), as the story chain's segments 91 and 92 play them. The darkness scenes hold story 400 over two minutes: the story watch's STUCK is allowed, as segment 91's",
+ "groups": [
+  "rando",
+  "randofull"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "env": {
+  "TTYD_MAP": "las_28",
+  "TTYD_STORY": "21",
+  "TTYD_PARTY": "1,2,3,4,5,6",
+  "TTYD_OPEN_SEED": "RFDEFAULT1",
+  "TTYD_OPEN_TRACKS": "8:400",
+  "TTYD_OPEN_STARS": "1,2,3,4,5,6,7",
+  "TTYD_SP": "700",
+  "TTYD_GOD": "1",
+  "TTYD_GOD_POWER": "4",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_STORY_WATCH": "120",
+  "TTYD_EXIT_FRAMES": 400000
+ },
+ "input": [
+  "wait 60",
+  "press_until_control a 3000",
+  "where",
+  "walk_to e_bero 3000",
+  "press_until_control a 3000",
+  "walk_to e_bero 6000",
+  "where",
+  "press_until_map a gor_11 80000",
+  "where",
+  "press_until_map a end_00 60000",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "\\[input\\] where: map 'gor_11'.*story 402",
+  "\\[input\\] where: map 'end_00'",
+  "\\[input\\] end"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "\\[story\\] frame \\d+: 400 -> (?!40[0-9])"
+ ],
+ "timeout": 1500,
+ "allow_failures": [
+  "stuck"
+ ]
+}

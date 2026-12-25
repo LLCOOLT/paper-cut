@@ -1,0 +1,43 @@
+{
+ "desc": "NPCs walking with Remake characters (Discord #playtest-reports and #support, 0.7.0: 'npc buffer when walking', NPCs gliding): Rogueport Square's people walking about for ten seconds, Mario standing still, a [walktrace] line for each field character drawn each frame (its GameCube animation and frame, the remake clip and the frame shown, where it stands). A looping clip plays by the pose's own clock ('walk clock' lines name each one whose GameCube loop is another length), so its frame runs on through the GameCube loop's wrap; npc_walk_remake_clock_old is the same with $TTYD_REMAKE_WALKCLOCK=0 (the clip cut at the GameCube's wrap). Read the two with tools/port/walktrace.py",
+ "groups": [
+  "remake_anim",
+  "perf071"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_MODELS": "1",
+  "TTYD_REMAKE_WALK_TRACE": "1",
+  "TTYD_EXIT_FRAMES": 3000
+ },
+ "settings": {
+  "skip_any_scene": 1
+ },
+ "input": [
+  "wait 300",
+  "where",
+  "shot square",
+  "wait 600",
+  "shot square_later",
+  "end"
+ ],
+ "expect_shots": [
+  "square",
+  "square_later"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[remake3d\\] walk clock: \\S+ \\S+ -> .*: the GameCube loop [0-9.]+ frames, the clip's [0-9.]+: played by the pose's clock$",
+  "^\\[walktrace\\] d \\d+ i \\d+ \\S+ \\S+ gc [0-9.]+ -> \\S+ [0-9.]+/[0-9.]+ clock at "
+ ],
+ "log_must_not": [
+  "OSPanic"
+ ],
+ "timeout": 400
+}

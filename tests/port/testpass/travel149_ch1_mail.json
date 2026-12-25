@@ -1,0 +1,50 @@
+{
+ "desc": "Chapter 1's end (GitHub #149 c): Koops has left (story 62) and Mario is in Petalburg (nok_00); a trip to the Thousand-Year Door's room (tik_05) stops in hei_01 by its west way first, where Peach's mail comes (story 63), then goes on; the pedestal there takes the Crystal Star (story 64)",
+ "groups": [
+  "travel",
+  "travel_story",
+  "gh149"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "settings": {
+  "fast_travel": 1
+ },
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 12000,
+  "TTYD_MAP": "nok_00",
+  "TTYD_STORY": "62",
+  "TTYD_AREA_RECORD": "{repo}/tests/port/testpass/travel/record_ch2.txt",
+  "TTYD_TRAVEL_TO": "tik_05",
+  "TTYD_TRAVEL_TO_AFTER": "400"
+ },
+ "input": [
+  "wait 1000",
+  "press_until_control a 4000",
+  "wait 900",
+  "where",
+  "walk_to a_dai stop 900",
+  "press_until_holds a map=gor_02 6000",
+  "wait 300",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "^\\[travel\\] story stop: hei_01 w_bero first \\(.*story 62\\)",
+  "^\\[travel\\] story stop: over \\(story 63, ",
+  "^\\[travel\\] trip: tik_05 ",
+  "^\\[input\\] where: map 'tik_05'.*story 63\\b",
+  "^\\[input\\] where: map '(tik_05|gor_02)'.*story (64|65)\\b"
+ ],
+ "log_must_not": [
+  "^\\[travel\\] (refused|dropped)",
+  "story stop: no scene",
+  "story stop: dropped",
+  "OSPanic",
+  "Assertion"
+ ],
+ "timeout": 600
+}

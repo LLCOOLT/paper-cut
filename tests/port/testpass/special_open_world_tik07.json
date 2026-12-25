@@ -1,0 +1,50 @@
+{
+ "desc": "An open-world randomizer file with no chapter done, in tik_07 (chapter 7's way in, its story 351): Bowser's stages (chapters 2 and 6) and Riverside Station (chapter 6) are no Special places yet. Before, the room's story had them seen.",
+ "groups": [
+  "special",
+  "after_chapter"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "headless",
+ "env": {
+  "TTYD_OPEN_SEED": "OWWAYS1",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_STORY": "21",
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_MAP": "tik_07"
+ },
+ "settings": {
+  "background_input": 1,
+  "fast_travel": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "wait 60",
+  "special 2",
+  "wait 5",
+  "special 4",
+  "wait 5",
+  "special 5",
+  "wait 30",
+  "end"
+ ],
+ "log_must": [
+  "^\\[special\\] refused: Bowser's stage 1: Not seen in the story yet\\.$",
+  "^\\[special\\] refused: Bowser's stage 3: Not seen in the story yet\\.$",
+  "^\\[special\\] refused: Riverside Station: Not seen in the story yet\\.$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "^\\[special\\] asked:",
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 420
+}

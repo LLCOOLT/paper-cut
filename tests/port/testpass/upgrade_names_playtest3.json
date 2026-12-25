@@ -1,0 +1,42 @@
+{
+ "desc": "upgrade: a folder 0.7.1's third playtest had started on (its mark), no remake linked: it had Remake place names off by default, a Remake rule, and wrote no line for it, so the sewers' name is back on, and the setup reads the same",
+ "groups": [
+  "upgrade",
+  "upgrade070"
+ ],
+ "versions": [
+  "us"
+ ],
+ "user_from": "upgrade070_classic",
+ "settings": {
+  "skip_intro": 1,
+  "spm_pixl_join": 1,
+  "field_text_071": 1,
+  "pm64_boss_music_071": 1,
+  "remake_rules_071": 1,
+  "new_settings_071": 1,
+  "fast_field_text": 0,
+  "glitz_champ_pass": 0
+ },
+ "env": {
+  "TTYD_LABS": null,
+  "TTYD_SETUP_BASELINE": null,
+  "TTYD_PRESETS_TEST": "show",
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 400,
+  "TTYD_SETTINGS_DUMP": "{out}/settings_dump.txt"
+ },
+ "timeout": 300,
+ "log_must": [
+  "^\\[setup\\] shown: Classic\\+, Original \\(0 differ"
+ ],
+ "file_must": {
+  "settings_dump.txt": [
+   "^\\w+\\tremake_place_names\\t1\\t"
+  ]
+ },
+ "log_must_not": [
+  "Remake place names off, as before"
+ ]
+}

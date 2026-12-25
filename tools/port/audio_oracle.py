@@ -17,6 +17,9 @@ to it (cross-correlation, then a fit per window) and fails on:
   loudness   the mix's level off from the expected (the GC level of the same track: an anchor from a GameCube
              run, or the row's own numbers) by more than the tolerance in LU
   duck       the remake's ducking missing (the music not brought down when its sounds fire) or wrong in depth
+  env        the remake's environment silences on its music (talk, house, the pause menu, the roll mode) off from
+             what the remake's own values and the file's own voice settings give, step by step
+  reverb     a room effect's probed decay off from its preset's, a named room with no effect, a fight with none
   gap        silence where the music should play (the log says a file is heard, its reference is not silent)
   unexplained the mix not the expected file (another track, the game's own stream not silenced)
   clip       clipped samples
@@ -74,6 +77,11 @@ DEFAULTS = dict(
     lufs_tol=4.0,         # LU from the anchor per track
     lufs_median_tol=2.0,  # LU, the median over a source's tracks
     duck_tol_db=3.0,      # dB from the rule's depth
+    env_tol_db=1.0,       # dB from the environment silence's step (talk 0.7 is -3.1 dB: tighter than the duck's)
+    env_settle=0.25,      # s past the moment's fade before it is judged (the stream's read-ahead)
+    step_tol_db=1.0,      # steps check: the most a remake file's gain may move from one quarter second to the next
+    reverb_tol=0.15,      # share of the asked decay the probed one (its low band) may be off by
+    reverb_hf_tol=0.25,   # ... and its high band, against the decay x the HF ratio
     gap_db=-60.0,         # dBFS: a window this quiet ...
     gap_ref_db=-40.0,     # ... while the reference at that place is louder than this: a gap
     clip_runs=0,          # runs of 3+ clipped samples allowed
@@ -171,6 +179,12 @@ class Log:
         self.frame_map = []  # (music frame, retrace)
         self.opens, self.loops, self.near, self.heard, self.twice = [], [], [], [], []
         self.tracks, self.tour, self.sfx, self.ducks, self.duck_rules = [], [], [], [], {}
+        self.env, self.env_flags, self.reverb_probes, self.reverb_rooms = [], {}, [], []
+        self.on_stream = {}  # stream channel: the track name on it now
+        self.name_vols = {}  # track name: [(frame, volume 0-127)]: the game's own volume steps on the stream it was
+        #                      on then (a stream's steps under another track aren't this one's)
+        self.name_on = {}  # track name: [[stream channel, first frame, last frame or None]]: when it was on a stream
+        self.file_vol_at = {}  # track name: [frame]: its stream's volume moved (a crossfade, the game's volume)
         self.clock, self.changes, self.menus, self.stems_claim = [], [], [], {}
         self.nostalgic = []
         self.clock_at = []  # (frame, name, seconds of the file played by then: its clock lines)
@@ -191,6 +205,28 @@ class Log:
             m = re.match(r"\[music log\] frame (\d+): ", line)
             if m:
                 last_frame = int(m.group(1))
+                v = re.match(r"\[music log\] frame \d+: stream (\d+) volume \d+ -> (\d+)", line)
+                if v:
+                    on = self.on_stream.get(int(v.group(1)))
+                    if on is not None:
+                        self.name_vols.setdefault(on, []).append((last_frame, int(v.group(2))))
+                v = re.match(r"\[music log\] frame \d+: stream (\d+) plays (.+)$", line)
+                if v:
+                    # (a stream starts at 127, its line "127 -> N" after it)
+                    self.on_stream[int(v.group(1))] = v.group(2).strip()
+                    self.name_vols.setdefault(v.group(2).strip(), []).append((last_frame, 127))
+                    self.name_on.setdefault(v.group(2).strip(), []).append([int(v.group(1)), last_frame, None])
+                v = re.match(r"\[music log\] frame \d+: stream (\d+) stopped", line)
+                if v:
+                    for on in self.name_on.get(self.on_stream.get(int(v.group(1))), []):
+                        if on[0] == int(v.group(1)) and on[2] is None:
+                            on[2] = last_frame
+                    self.on_stream[int(v.group(1))] = None
+                v = re.match(r"\[music log\] frame \d+: stream (\d+) \((.+?)\) ", line)
+                if v:
+                    self.on_stream[int(v.group(1))] = v.group(2)
+                    if line[v.end():].startswith("volume "):
+                        self.file_vol_at.setdefault(v.group(2), []).append(last_frame)
             m = re.match(r"\[music log\] frame (\d+): open (.+?): (\d+) Hz, (.*)$", line)
             if m:
                 pending = dict(frame=int(m.group(1)), name=m.group(2), rate=int(m.group(3)), what=m.group(4),
@@ -275,6 +311,27 @@ class Log:
                 self.duck_rules[m.group(1)] = dict(kind=int(m.group(2)), vol=float(m.group(3)),
                                                    fade=float(m.group(4)), back=float(m.group(5)))
                 continue
+            m = re.match(r"\[music log\] (\S+) env flags 0x([0-9a-f]+)", line)
+            if m:
+                self.env_flags[m.group(1)] = int(m.group(2), 16)
+                continue
+            m = re.match(r"\[music log\] frame (\d+): env (.+?): opt ([\d.]+) pause ([\d.]+) slot ([\d.]+) over (\d+) ms",
+                         line)
+            if m:
+                self.env.append((int(m.group(1)), m.group(2), float(m.group(3)), float(m.group(4)), float(m.group(5)),
+                                 float(m.group(6))))
+                continue
+            m = re.match(r"\[remake reverb\] probe (.+) effect (\d+): kind (\d+), decay (-?[\d.]+) ms measured, "
+                         r"(-?\d+) ms asked; high band (-?[\d.]+) ms measured, (-?[\d.]+) ms asked", line)
+            if m:
+                self.reverb_probes.append(dict(preset=m.group(1), effect=int(m.group(2)), kind=int(m.group(3)),
+                                               got=float(m.group(4)), want=float(m.group(5)),
+                                               hf_got=float(m.group(6)), hf_want=float(m.group(7))))
+                continue
+            m = re.match(r"\[remake reverb\] (.+?): (.+?) \((\d+) effects", line)
+            if m:
+                self.reverb_rooms.append((last_frame, m.group(1), m.group(2), int(m.group(3))))
+                continue
             m = re.match(r"\[music log\] frame (\d+): a battle menu is up", line)
             if m:
                 self.menus.append(int(m.group(1)))
@@ -302,6 +359,12 @@ class Log:
                 mm = re.search(r"with ([A-Z](?:, [A-Z])*)", line)
                 if mm:
                     self.stems_claim[m.group(2)] = mm.group(1).split(", ")
+
+    def played_at(self, name, x):
+        """the file on a stream, by the log, from x on (0.1 s past its start: a stream opens paused for some frames)
+        for the half second a level is read over; a track the log has no start of: yes"""
+        ons = self.name_on.get(re.sub(r" \[stem \d+\]$", "", name))
+        return not ons or any(self.t(f0) + 0.1 <= x and (f1 is None or x + 0.5 <= self.t(f1)) for _, f0, f1 in ons)
 
     def t(self, frame):
         """a music-log frame's time in audio.wav"""
@@ -1427,6 +1490,185 @@ class Oracle:
                               f"(kind {rule['kind']})", ref, p0 + (t - t0) * RATE)
                 self.duck_seen.append(dict(name=name, t=round(t, 2), got_db=round(got, 1), want_db=round(want, 1)))
 
+    def check_env(self):
+        """each environment silence (talk, house, menu, roll; port/remake_snd_env.h): the playing remake file's gain
+        brought to what its own flags give (env flags: bit 0 the silences, bit 1 the pause, bit 2 the music slot),
+        from the state before to the state the moment's ramps end at"""
+        c = self.c
+        prev, prev_end = (1.0, 1.0, 1.0), -1e9
+
+        def gain(flags, st):
+            opt, pause, slot = st
+            g = opt if flags & 1 else pause if flags & 2 else 1.0
+            return g * (slot if flags & 4 else 1.0)
+
+        moments = []
+        for f, what, opt, pause, slot, fade in self.log.env:
+            if moments and self.log.t(f) - self.log.t(moments[-1][0]) < 0.1:
+                # (one moment: a talk's letterbox bars come a frame after it)
+                m = moments[-1]
+                moments[-1] = (m[0], f"{m[1]} + {what}", opt, pause, slot, max(m[5], fade))
+            else:
+                moments.append((f, what, opt, pause, slot, fade))
+        for i, (f, what, opt, pause, slot, fade) in enumerate(moments):
+            t = self.log.t(f)
+            st = (opt, pause, slot)
+            nxt = self.log.t(moments[i + 1][0]) if i + 1 < len(moments) else None
+            settle = t + fade / 1000 + c["env_settle"]
+            for name, runs in getattr(self, "segs", {}).items():
+                ref = self.refs[name]
+                base = AR._remake_stream_name(ref.open["file"]) if ref and ref.open and ref.open.get("file") else ""
+                flags = self.log.env_flags.get(base)
+                if flags is None:
+                    continue
+                run = next((r for r in runs if r[0][0] <= t <= r[-1][0] + c["win"]), None)
+                if run is None or (nxt is not None and nxt < settle + 0.5) or settle + 0.5 > run[-1][0] + c["win"] \
+                        or prev_end > t - 0.6:
+                    continue  # (the last moment not settled before this one, the next one before it is, or the
+                    # file ending first)
+                t0, p0 = min(run, key=lambda x: abs(x[0] - t))
+                # (the game's own volume on the file's stream, the GameCube path this change leaves alone (its master
+                # volume: the camera's idle mix through a talk): both windows where it holds still, and its step
+                # taken out; a remake file's stream takes it as a straight scale, volume / 127)
+                fv = self.log.name_vols.get(name, [])
+
+                def fvol_at(x):
+                    v = None
+                    for f_, g_ in fv:
+                        if self.log.t(f_) > x:
+                            break
+                        v = g_
+                    return v
+
+                def steady(x):
+                    # (and the file itself playing: one a door starts as Mario is stopped has no level before it, the
+                    # window there is another track's sound)
+                    return self.log.played_at(name, x) and not any(x - 0.1 <= self.log.t(f_) <= x + 0.6 for f_, _ in fv)
+
+                end = min(nxt if nxt is not None else 1e9, run[-1][0] + c["win"])
+                a = next((x for x in np.arange(t - 0.6, t - 3.0, -0.1) if steady(x)), None)
+                b = None if a is None else next((x for x in np.arange(settle, end - 0.5, 0.1) if steady(x)), None)
+                if a is None or b is None:
+                    continue
+                before = self.block_gain(ref, t0, p0, a, a + 0.5)
+                during = self.block_gain(ref, t0, p0, b, b + 0.5)
+                va, vb = fvol_at(a), fvol_at(b)
+                if va == 0 or vb == 0:
+                    continue  # (the game has faded this track out: its room left, another's plays)
+                game_db = 20 * math.log10(vb / va) if va and vb else 0.0  # (none logged: it held still)
+                if before is None or during is None or before <= 0:
+                    continue
+                got = 20 * math.log10(max(during / before, 1e-4)) - game_db
+                want = 20 * math.log10(max(gain(flags, st), 1e-4) / max(gain(flags, prev), 1e-4))
+                if abs(got - want) > c["env_tol_db"]:
+                    self.fail("env", t, f"{name}: {what} moved it {got:+.1f} dB, the remake's values say {want:+.1f} dB "
+                              f"(flags {flags:#x})", ref, p0 + (t - t0) * RATE)
+                self.env_seen.append(dict(name=name, what=what, t=round(t, 2), got_db=round(got, 1),
+                                          want_db=round(want, 1)))
+            prev, prev_end = st, max(prev_end, settle)
+        need = self.spec.get("env_min")
+        if need is not None and len(self.env_seen) < need:
+            self.fail("env", 0.0, f"{len(self.env_seen)} environment moments judged, {need} wanted "
+                      f"({[e[1] for e in self.log.env]})")
+
+    def check_steps(self):
+        """(spec "steps": true) no step in a playing remake file's level: its gain against its own file a quarter
+        second at a time, the game's own stream volume taken out (a straight scale, volume / 127), never moving more
+        than step_tol_db from one quarter to the next. Left out: quarters around an environment moment (its ramps, as
+        the env check judges them), a duck change, the game's volume or the file's stream volume (a crossfade, logged)
+        moving inside the quarter, a file's first and last half second. (spec "env_max": at most this many environment moments in the run, "env_never": a list of
+        moment names that must not come at all: a map arrival's key-off is no talk)"""
+        c, spec = self.c, self.spec
+        moments = [(self.log.t(f), fade / 1000.0) for f, _, _, _, _, fade in self.log.env]
+        ducks = [self.log.t(f) for f, _ in self.log.ducks]
+        if spec.get("env_max") is not None and len(self.log.env) > spec["env_max"]:
+            self.fail("steps", self.log.t(self.log.env[0][0]), f"{len(self.log.env)} environment moments, at most "
+                      f"{spec['env_max']} wanted ({[e[1] for e in self.log.env]})")
+        for e in self.log.env:
+            if any(w in e[1] for w in spec.get("env_never", [])):
+                self.fail("steps", self.log.t(e[0]), f"env {e[1]} at frame {e[0]}: none wanted here")
+        self.steps_seen = []
+        if not spec.get("steps"):
+            return
+        for name, runs in getattr(self, "segs", {}).items():
+            ref = self.refs[name]
+            fv = self.log.name_vols.get(name, [])
+            fvt = [(self.log.t(f), v) for f, v in fv]
+            fmoves = [self.log.t(f) for f in self.log.file_vol_at.get(name, [])]
+            worst = (0.0, None)
+            for run in runs:
+                t, prev = run[0][0] + 0.5, None
+                while t + 0.25 < run[-1][0] + c["win"] - 0.5:
+                    skip = any(m - 0.1 <= t + 0.25 and t <= m + fd + c["env_settle"] + 0.3 for m, fd in moments) or \
+                        any(abs(d - t) < 1.0 for d in ducks) or any(t - 0.1 <= x <= t + 0.35 for x, _ in fvt) or \
+                        any(t - 0.3 <= x <= t + 0.45 for x in fmoves)
+                    g = None
+                    if not skip:
+                        t0, p0 = min(run, key=lambda x: abs(x[0] - t))
+                        g = self.block_gain(ref, t0, p0, t, t + 0.25)
+                        vol = next((v for x, v in reversed(fvt) if x <= t), None)
+                        if g is not None and g > 0 and vol:
+                            g = g / (vol / 127.0)
+                        elif g is not None and g <= 0:
+                            g = None
+                    if g is not None and prev is not None and abs(prev[0] - t) < 0.3:
+                        step = 20 * math.log10(g / prev[1])
+                        if abs(step) > abs(worst[0]):
+                            worst = (step, t)
+                        if abs(step) > c["step_tol_db"]:
+                            self.fail("steps", t, f"{name}: its level moved {step:+.1f} dB in a quarter second "
+                                      f"(at {t:.2f} s), nothing logged to move it", ref, p0 + (t - t0) * RATE)
+                    prev = (t, g) if g is not None else None
+                    t += 0.25
+            self.steps_seen.append(dict(name=name, worst_db=round(worst[0], 2),
+                                        at=None if worst[1] is None else round(worst[1], 2)))
+
+    def check_swings(self):
+        """(spec "quiet_max_db": N) a remake file never more than N dB under its own loudest while it plays, outside
+        the game's fades (its stream volume moving); (spec "rise_max_db": N) never N dB up from one quarter second to
+        the next within a stretch, whatever moved it (a silence let go, the game's volume): a jump in mid-music"""
+        quiet, rise = self.spec.get("quiet_max_db"), self.spec.get("rise_max_db")
+        self.swings_seen = []
+        if quiet is None and rise is None:
+            return
+        for name, runs in getattr(self, "segs", {}).items():
+            ref = self.refs[name]
+            if not name.startswith("Remake: ") or "[stem" in name or (ref.open or {}).get("stems"):
+                continue  # (a file in stems, the town's: its parts come and go, one part's gain is no level)
+            moves = [self.log.t(f) for f, _ in self.log.name_vols.get(name, [])]
+            ends = [self.log.t(f) for f, v in self.log.name_vols.get(name, []) if v == 0]
+            levels, worst = [], (0.0, 0.0)
+            for run in runs:
+                t, prev = run[0][0] + 0.5, None
+                while t + 0.25 < run[-1][0] + self.c["win"] - 0.5:
+                    t0, p0 = min(run, key=lambda x: abs(x[0] - t))
+                    g = self.block_gain(ref, t0, p0, t, t + 0.25)
+                    lv = 20 * math.log10(g) if g else None
+                    if lv is not None and not any(-0.1 <= e - t <= 1.2 for e in ends):
+                        if prev is not None and lv - prev > worst[0]:
+                            worst = (lv - prev, t)
+                        if not any(t - 0.1 <= m <= t + 0.35 for m in moves):
+                            levels.append((lv, t))
+                    prev = lv
+                    t += 0.25
+            if not levels:
+                continue
+            top, low = max(levels)[0], min(levels)
+            self.swings_seen.append(dict(name=name, quiet_db=round(top - low[0], 1), quiet_at=round(low[1], 2),
+                                         rise_db=round(worst[0], 1), rise_at=round(worst[1], 2)))
+            if quiet is not None and top - low[0] > quiet:
+                self.fail("swings", low[1], f"{name}: {top - low[0]:.1f} dB under its own loudest, at most {quiet}", ref)
+            if rise is not None and worst[0] > rise:
+                self.fail("swings", worst[1], f"{name}: up {worst[0]:.1f} dB in a quarter second, at most {rise}", ref)
+        if not self.swings_seen:
+            self.fail("swings", 0.0, "no remake file's level measured")
+
+    def check_reverb(self):
+        """the room effects (reverb_check): their fails as this run's"""
+        fails, self.reverb_seen = reverb_check(self.log, self.spec, self.c)
+        for f in fails:
+            self.fail("reverb", f["t"], f["msg"])
+
     def block_gain(self, ref, t0, p0, a, b):
         i0, i1 = int(a * RATE), int(b * RATE)
         if i0 < 0 or i1 > len(self.mix) or i1 <= i0:
@@ -1668,6 +1910,7 @@ class Oracle:
 
     def run(self):
         self.seams_heard, self.stems, self.levels, self.duck_seen = [], [], [], []
+        self.env_seen, self.reverb_seen = [], []
         self.tone = []
         self.run_windows()
         self.check_windows()
@@ -1675,6 +1918,10 @@ class Oracle:
         self.check_stems()
         self.check_loudness()
         self.check_ducks()
+        self.check_env()
+        self.check_steps()
+        self.check_swings()
+        self.check_reverb()
         self.check_clip()
         self.check_tracks()
         self.check_hold()
@@ -1917,7 +2164,17 @@ def check_sfx(mix, log, spec, report):
                 # action command's SFX_AC_PI1 beep at 0.83 15.2 ms on, Mario's yawn: every boss row failed on them)
                 tonal = float(np.max(ac[int(0.002 * RATE):lag0])) >= ac[k] * 0.95
                 copy_onset = len(ts) and np.min(np.abs(ts - (t + k / RATE))) < 0.008
-                if ac[k] > c["sfx_double_corr"] and not others and (not tonal or copy_onset):
+                # (a steady pattering loop (the audience Shy Guy's HEIHO_MOVE1, one play, steps every 80.9 ms) correlates
+                # with itself at every multiple of its step: its peak at 2k holds as high as the one at k once the
+                # shrinking overlap is divided out. A second copy of one play leaves a peak at k and nothing at 2k)
+                periodic = False
+                if 2 * k + int(0.03 * RATE) < n0:
+                    u1 = ac[k] * n0 / (n0 - k)
+                    a2 = max(0.0, float(np.max(ac[2 * k - 8:2 * k + 9])))
+                    u2 = a2 * n0 / (n0 - 2 * k)
+                    periodic = u2 >= 0.7 * u1
+                row["periodic"] = bool(periodic)
+                if ac[k] > c["sfx_double_corr"] and not others and not periodic and (not tonal or copy_onset):
                     row["doubled_ms"] = round(k / RATE * 1000, 1)
                     doubled.append(row)
         rows.append(row)
@@ -1955,6 +2212,19 @@ def check_sfx(mix, log, spec, report):
         if found * 2 < len(hit):
             fails.append(dict(kind="sfx", t=hit[0][1]["t"], msg=f"{w}: its remake wave found at {found} of its "
                               f"{len(hit)} plays"))
+    # (spec "sfx_phase": {name: max_db}: a sound played over and over (an action command's presses), its whole stretch
+    # judged at once: the mix's level from its first play to 1 s after its last, against the baseline's. Each play's
+    # first 350 ms can be right while a long wave rings on under the next ones: Showstopper's press was a 4.6 s
+    # jingle, +2 dB a play and +4.5 dB over the row. Recorded in the baseline's report by the same spec)
+    phases = {}
+    for w in spec.get("sfx_phase", {}):
+        hit = [e["t"] + off for e in evs if re.search(w, e["name"])]
+        if not hit:
+            fails.append(dict(kind="sfx", t=0.0, msg=f"{w}: never logged"))
+            continue
+        phases[w] = [len(hit), round(rms_dbfs(mix[int(min(hit) * RATE):int((max(hit) + 1.0) * RATE)]), 1)]
+    if phases:
+        report["sfx"]["phases"] = phases
     base = None
     if spec.get("sfx_baseline"):
         # the GameCube run of the same scenario says which effects an onset can show at all (a footstep across
@@ -1962,11 +2232,19 @@ def check_sfx(mix, log, spec, report):
         bp = os.path.join(report.get("run", "."), "..", "..", spec["sfx_baseline"], "us", "audio_oracle",
                           "report.json")
         try:
-            brows = json.load(open(bp))["sfx"]["rows"]
+            bsfx = json.load(open(bp))["sfx"]
+            brows = bsfx["rows"]
         except (OSError, KeyError, TypeError, ValueError):
             fails.append(dict(kind="sfx", t=0.0, msg=f"the baseline {spec['sfx_baseline']} has no sound effect rows"))
             brows = None
         if brows is not None:
+            for w, (n, lv) in phases.items():
+                bn, blv = bsfx.get("phases", {}).get(w, (0, None))
+                if bn != n:
+                    fails.append(dict(kind="sfx", t=0.0, msg=f"{w}: {n} plays here, {bn} in {spec['sfx_baseline']}"))
+                elif lv - blv > spec["sfx_phase"][w]:
+                    fails.append(dict(kind="sfx", t=0.0, msg=f"{w}: its {n} plays together {lv - blv:+.1f} dB against "
+                                      f"{spec['sfx_baseline']} (at most {spec['sfx_phase'][w]:+.1f}): it piles up"))
             base = {}
             for r in brows:
                 h = base.setdefault(r["name"], [0, 0])
@@ -2045,6 +2323,134 @@ def check_sfx(mix, log, spec, report):
     for r in doubled:
         fails.append(dict(kind="sfx", t=r["t"], msg=f"{r['name']}: heard twice ({r['doubled_ms']} ms apart, "
                           f"self-correlation {r['self_corr']})"))
+    return fails
+
+
+PM64_FX = ("LIFE_SHROOM_CHIME", "SLIDE_WHISTLE_OUT", "HIT_WHACKA", "PLANTS_BELL", "YOSHI")
+
+
+def check_attack_fx(mix, log, spec, report, run):
+    """(spec "attack_fx") which Attack FX sound each of Mario's hits made, heard in the mix alone: each hit's stretch
+    against the five Paper Mario sounds the run rendered ($TTYD_PM64_SFX_DUMP: <run>/<NAME>.wav). The log gives only
+    when a hit's Attack FX played, never which. A hit whose best sound isn't clearly in the mix is TTYD's own ("ttyd").
+      min_hits  hits that must be judged            heard   {sound: at least this many hits}
+      only      no other sound than heard's         ttyd    [least, most] share of hits that are TTYD's own
+      moves     "jump" and "hammer" both among the hits (from the log's own effects before each)
+      second_pm64  a jump's second hit is Paper Mario's at least this many times
+      pair      the row of the same fight with another Paper Mario badge alone: the game's own sound must be silent
+                under both (attack_fx_pair)"""
+    refs = {}
+    for n in PM64_FX:
+        p = os.path.join(run, n + ".wav")
+        if os.path.isfile(p):
+            w = wave.open(p)
+            x = np.frombuffer(w.readframes(w.getnframes()), dtype="<i2").reshape(-1, 2).astype(np.float64)
+            refs[n] = AR.resample(x, w.getframerate()).mean(1)
+    if len(refs) != len(PM64_FX):
+        return [dict(kind="attack_fx", t=0.0, msg=f"{len(refs)} of the five Paper Mario sounds rendered in the run")]
+    evs = sorted((dict(e, t=log.t_retrace(e["retrace"]) + e["delay"] / 1000.0) for e in log.sfx), key=lambda e: e["t"])
+    rows, last = [], -9.0
+    for e in evs:
+        if not re.fullmatch(r"SFX_MARIO_HAMMER_PIKKYO_[RYBGP]1", e["name"]) or not 0.1 < e["t"] < len(mix) / RATE - 1:
+            continue
+        a = int((e["t"] - 0.05) * RATE)
+        c = {}
+        for n, x in refs.items():
+            o = wave_body(x)
+            y = x[o:o + int(0.3 * RATE)]
+            c[n] = _best_place(mix[a + o:a + o + len(y) + int(0.12 * RATE)].mean(1), y)[1]
+        best, second = sorted(c, key=c.get, reverse=True)[:2]
+        near = [o["name"] for o in evs if -1.2 < o["t"] - e["t"] <= 0.02]
+        move = "hammer" if any(re.search(r"HAMMER_(?!PIKKYO)", n) for n in near) else "jump"
+        rows.append(dict(t=round(e["t"], 2), heard=best if c[best] >= 0.25 and c[best] >= 1.5 * c[second] else "ttyd",
+                         corr=round(c[best], 2), next=round(c[second], 2), move=move, second=e["t"] - last < 1.0))
+        last = e["t"]
+    count = {n: sum(r["heard"] == n for r in rows) for n in PM64_FX + ("ttyd",)}
+    moves = {m: sum(r["move"] == m for r in rows) for m in ("jump", "hammer")}
+    second = sum(r["second"] and r["heard"] != "ttyd" for r in rows)
+    report["attack_fx"] = dict(hits=len(rows), heard=count, moves=moves, second_pm64=second, rows=rows)
+    fails = []
+
+    def fail(msg):
+        fails.append(dict(kind="attack_fx", t=rows[0]["t"] if rows else 0.0, msg=f"{msg} (heard: {count}, {moves})"))
+    if len(rows) < max(1, spec.get("min_hits", 1)):
+        fail(f"{len(rows)} hits judged, {spec.get('min_hits', 1)} wanted")
+    for n, k in spec.get("heard", {}).items():
+        if count[n] < k:
+            fail(f"{n} heard on {count[n]} hits, {k} wanted")
+    if spec.get("only") and any(k and n not in spec.get("heard", {}) for n, k in count.items()):
+        fail("a sound that no badge worn makes")
+    if spec.get("ttyd") and rows and not spec["ttyd"][0] <= count["ttyd"] / len(rows) <= spec["ttyd"][1]:
+        fail(f"TTYD's own on {count['ttyd']} of {len(rows)} hits, a share of {spec['ttyd']} wanted")
+    if spec.get("moves") and not (moves["jump"] and moves["hammer"]):
+        fail("not both jump and hammer hits")
+    if second < spec.get("second_pm64", 0):
+        fail(f"a jump's second hit Paper Mario's {second} times, {spec['second_pm64']} wanted")
+    if spec.get("pair"):
+        other = os.path.join(run, "..", "..", spec["pair"], "us")
+        p, q = os.path.join(other, "audio.wav"), os.path.isdir(other)
+        if not q or not os.path.isfile(p):
+            fail(f"{spec['pair']}, the pair, has no recording")
+        else:
+            left = attack_fx_pair(mix, load_wav(p), [r["t"] for r in rows], refs)
+            report["attack_fx"]["pair_left"] = left
+            if len(left) < 5:
+                fail(f"{len(left)} hits the same as {spec['pair']}'s up to the hit, 5 wanted")
+            elif float(np.median(left)) > 0.1:
+                fail(f"the game's own Attack FX sound heard under Paper Mario's: {np.median(left):.0%} of the difference "
+                     f"to {spec['pair']} is neither badge's sound")
+    return fails
+
+
+def attack_fx_pair(mix, other, times, refs):
+    """Two runs of one fight, the same to the sample but for the badge worn: at each hit they differ by the two Paper
+    Mario sounds alone, unless the game's own sound (another one for each badge) is still heard under one of them.
+    [the share of the difference the five rendered sounds, each at its best place, don't explain], for the hits before
+    which the runs were still the same"""
+    n = min(len(mix), len(other))
+    d = mix[:n].mean(1) - other[:n].mean(1)
+    out = []
+    for t in times:
+        i, w = int((t - 0.02) * RATE), int(0.3 * RATE)
+        if i < w or i + w > n or np.abs(d[i - w:i]).max() > 1:
+            continue
+        x, cols = d[i:i + w], []
+        for r in refs.values():
+            y = np.zeros(w)
+            y[:min(w, len(r))] = r[:w]
+            c = np.fft.irfft(np.fft.rfft(x, 2 * w) * np.conj(np.fft.rfft(y, 2 * w)))[:int(0.15 * RATE)]
+            at = int(np.abs(c).argmax())
+            for k in range(max(0, at - 3), at + 4):  # (neighbours too: a place between two samples)
+                cols.append(np.concatenate([np.zeros(k), y[:w - k]]))
+        m = np.stack(cols, 1)
+        a = np.linalg.lstsq(m, x, rcond=None)[0]
+        out.append(round(float((x - m @ a).std() / max(x.std(), 1e-9)), 3))
+    return out
+
+
+def check_pm64_heard(mix, log, want, report, run):
+    """(spec "pm64_heard": {sound: times}) Paper Mario sounds that must be in the mix, by the wave the run rendered of
+    each ($TTYD_PM64_SFX_DUMP): looked for at each effect the log says became that sound ("[pm64sfx] X -> 0x.. NAME"),
+    so one armed but silent fails (absent: 0.15 at most; one of five throws laid over each other: 0.24)"""
+    fails, rep = [], {}
+    from_names = {}
+    for m in re.finditer(r"^\[pm64sfx\] (\S+) -> 0x[0-9A-F]+ (\S+) ", log.text, re.M):
+        from_names.setdefault(m.group(2), set()).add(m.group(1))
+    for n, k in want.items():
+        p = os.path.join(run, n + ".wav")
+        if not os.path.isfile(p):
+            fails.append(dict(kind="pm64_heard", t=0.0, msg=f"{n}: not rendered in the run"))
+            continue
+        w = wave.open(p)
+        x = np.frombuffer(w.readframes(w.getnframes()), dtype="<i2").reshape(-1, 2).astype(np.float64)
+        x = AR.resample(x, w.getframerate()).mean(1)
+        cs = [round(wave_in_mix(mix, x, log.t_retrace(e["retrace"]) + e["delay"] / 1000.0)[0], 2)
+              for e in log.sfx if e["name"] in from_names.get(n, ())]
+        rep[n] = cs
+        if sum(c >= 0.2 for c in cs) < k:
+            fails.append(dict(kind="pm64_heard", t=0.0, msg=f"{n}: heard {sum(c >= 0.2 for c in cs)} times of {len(cs)} "
+                              f"plays, {k} wanted"))
+    report["pm64_heard"] = rep
     return fails
 
 
@@ -2208,6 +2614,39 @@ def check_balance(mix, spec, report):
     return fails
 
 
+def reverb_check(log, spec, c):
+    """the room effects (remake_reverb_pc.c): every probed reverb's decay (an impulse through it alone, its low band)
+    within reverb_tol of the decay the remake's preset asks for, its high band within reverb_hf_tol of the decay x the
+    HF ratio; the rooms the row names (reverb_rooms) given a preset; a fight (reverb_battle) given its battle preset.
+    (fails, seen)"""
+    fails, seen = [], []
+    for p in log.reverb_probes:
+        ok = p["want"] > 0 and p["got"] > 0 and abs(p["got"] - p["want"]) <= c["reverb_tol"] * p["want"]
+        hf_ok = p["hf_want"] > 0 and p["hf_got"] > 0 and \
+            abs(p["hf_got"] - p["hf_want"]) <= c["reverb_hf_tol"] * p["hf_want"]
+        seen.append(dict(p, ok=ok, hf_ok=hf_ok))
+        if not ok:
+            fails.append(dict(kind="reverb", t=0.0, msg=f"{p['preset']} effect {p['effect']} (kind {p['kind']}): decay "
+                              f"{p['got']:.0f} ms, the preset asks {p['want']:.0f} ms"))
+        if not hf_ok:
+            fails.append(dict(kind="reverb", t=0.0, msg=f"{p['preset']} effect {p['effect']} (kind {p['kind']}): high "
+                              f"band decay {p['hf_got']:.0f} ms, the preset's ratio gives {p['hf_want']:.0f} ms"))
+    rooms = {}
+    for r in log.reverb_rooms:
+        if r[1] not in rooms or r[3] > 0:
+            rooms[r[1]] = r
+    for room in spec.get("reverb_rooms", []):
+        r = rooms.get(room)
+        if r is None or r[3] == 0:
+            fails.append(dict(kind="reverb", t=0.0, msg=f"{room}: no room effect from the remake's data "
+                              f"({'not logged' if r is None else r[2]})"))
+    if spec.get("reverb_battle") and not any(r[1].startswith("battle") and r[3] > 0 for r in log.reverb_rooms):
+        fails.append(dict(kind="reverb", t=0.0, msg="the fight got no battle preset"))
+    if (spec.get("reverb_rooms") or spec.get("reverb_battle")) and not log.reverb_probes:
+        fails.append(dict(kind="reverb", t=0.0, msg="no reverb probed ($TTYD_REMAKE_REVERB_PROBE)"))
+    return fails, seen
+
+
 def load_spec(s):
     if not s:
         return {}
@@ -2264,7 +2703,9 @@ def check(run_dir, spec, out=None, pm64_dump=None, anchor=None, media=True):
         fails += o.fails
         border += o.border
         rep["warnings"] = o.warn
-        rep.update(seams=o.seams_heard, stems=o.stems, levels=o.levels, ducks=o.duck_seen, notes=o.notes, tone=o.tone,
+        rep.update(seams=o.seams_heard, stems=o.stems, levels=o.levels, ducks=o.duck_seen, env=o.env_seen, steps=o.steps_seen,
+                   swings=o.swings_seen,
+                   reverb=o.reverb_seen, notes=o.notes, tone=o.tone,
                    windows=len(o.windows),
                    matched=sum(1 for w in o.windows if w["found"]),
                    runs=unbroken_runs(o),
@@ -2277,8 +2718,15 @@ def check(run_dir, spec, out=None, pm64_dump=None, anchor=None, media=True):
         fails += check_sfx(mix, log, spec, rep) or []
     if spec.get("sfx_not_like"):
         fails += check_sfx_not_like(mix, log, spec["sfx_not_like"], rep)
+    if spec.get("attack_fx"):
+        fails += check_attack_fx(mix, log, spec["attack_fx"], rep, run_dir)
+    if spec.get("pm64_heard"):
+        fails += check_pm64_heard(mix, log, spec["pm64_heard"], rep, run_dir)
     if spec.get("balance"):
         fails += check_balance(mix, spec, rep)
+    if not o and (log.reverb_probes or spec.get("reverb_rooms") or spec.get("reverb_battle")):
+        rf, rep["reverb"] = reverb_check(log, spec, dict(DEFAULTS, **{k: v for k, v in spec.items() if k in DEFAULTS}))
+        fails += rf
     if not o:  # clipping and silence still checked with no music references
         a, rate = clip_mask(mix)
         if a.sum() >= 3:

@@ -1,0 +1,60 @@
+{
+ "desc": "In the room a partner joined in, who stands in the place is the player's to pick (0.7.0: the friend picked was saved but never came out until Mario left the room). Goombella joins in gor_01, then Blooey is picked on the Start menu's Party page: he is out once the menu closes",
+ "groups": [
+  "joinhold",
+  "pm64"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": 405,
+  "TTYD_PARTY": "2",
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_LUIGI_JOINED": "0x2"
+ },
+ "settings": {
+  "pm64_partners": 0,
+  "luigi_partners": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "party 1",
+  "wait 200",
+  "press start",
+  "wait 90",
+  "press_until_tab right 1 600",
+  "wait 40",
+  "press a",
+  "wait 40",
+  "press r",
+  "wait 40",
+  "shot page",
+  "press a",
+  "wait 200",
+  "practice member 29 show",
+  "where",
+  "shot field",
+  "end"
+ ],
+ "expect_shots": [
+  "page",
+  "field"
+ ],
+ "log_must": [
+  "^\\[member\\] Party tab: Blooey out \\(engine 1\\)$",
+  "^\\[input\\] practice member 29 show: .* worn 1;",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "\\[story\\] STUCK",
+  "\\[flows\\] (FAIL|STUCK)",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 360
+}

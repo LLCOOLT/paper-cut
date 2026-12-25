@@ -1,0 +1,57 @@
+{
+ "desc": "A linked ROM whose sounds can't be read (its sound part taken out of the cache): the log says why, and Attack FX A, which plays TTYD's sound then, says to link the ROM again",
+ "groups": [
+  "pm64_attackfx",
+  "attackfx_text"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_BADGES": "0x1A0",
+  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_PM64_ROM": "{pm64rom}",
+  "TTYD_PM64_CACHE_STRIP": "SBN keep"
+ },
+ "settings": {
+  "background_input": 1,
+  "pm64_sfx_jump": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "wait 30",
+  "press a",
+  "wait 60",
+  "press_until_menu start 600",
+  "wait 50",
+  "press_until_tab right badges 600",
+  "wait 30",
+  "press a",
+  "wait 40",
+  "press a",
+  "wait 40",
+  "shot unread_A",
+  "press_until_control b 900",
+  "wait 30",
+  "end"
+ ],
+ "expect_shots": [
+  "unread_A"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[pm64\\] sounds \\(US\\): the cache's sound part couldn't be read$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\[input\\] FAIL",
+  "\\[flows\\] FAIL"
+ ],
+ "timeout": 900
+}

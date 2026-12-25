@@ -1,0 +1,121 @@
+{
+ "desc": "Autosave keeps the file the same file: File 1 (Hard) is autosaved in the next room; then, in the same sitting, File 2 (Normal) is loaded from the file select and File 1 again: its own difficulty is back, its id is the one it had, and it shares the storage once. Before 0.7.1 each autosave gave the file a new id (it joined the shared storage again, its items twice) and its next load kept File 2's settings",
+ "groups": [
+  "saves",
+  "save_safety"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "settings": {
+  "background_input": 1,
+  "autosave": 1,
+  "difficulty": 2,
+  "shared_storage": 1,
+  "settings_per_file": 1,
+  "save_library": 1
+ },
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 15000,
+  "TTYD_LOAD_SAVE": "{out}/user/start.gci",
+  "TTYD_LOAD_SAVE_SLOT": "0"
+ },
+ "user_gen": [
+  {
+   "script": "tools/port/save_card.py",
+   "args": [
+    "02_frankly,id=aa01,char=mario,s.difficulty=2,stored=148/149",
+    "02_frankly,id=bb02,char=mario,s.difficulty=0"
+   ],
+   "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+  },
+  {
+   "script": "tools/port/save_card.py",
+   "args": [
+    "02_frankly,id=aa01,char=mario,s.difficulty=2,stored=148/149"
+   ],
+   "dest": "start.gci"
+  }
+ ],
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control a 3000",
+  "walk_to 0 50 900",
+  "walk_to e_bero 1800",
+  "until still 2400",
+  "press_until_control a 1800",
+  "wait 200",
+  "press start",
+  "wait 60",
+  "press l",
+  "wait 30",
+  "press a",
+  "wait_tab 8",
+  "wait 20",
+  "press up",
+  "wait 12",
+  "press up",
+  "wait 12",
+  "press up",
+  "wait 20",
+  "press a",
+  "wait_seq 6 1800",
+  "wait 200",
+  "press right",
+  "wait 30",
+  "press a",
+  "wait 90",
+  "press a",
+  "wait_seq 2 4000",
+  "until map ready 1800",
+  "press_until_control a 3000",
+  "wait 120",
+  "press start",
+  "wait 60",
+  "press l",
+  "wait 30",
+  "press a",
+  "wait_tab 8",
+  "wait 20",
+  "press up",
+  "wait 12",
+  "press up",
+  "wait 12",
+  "press up",
+  "wait 20",
+  "press a",
+  "wait_seq 6 1800",
+  "wait 200",
+  "wait 30",
+  "press a",
+  "wait 90",
+  "press a",
+  "wait_seq 2 4000",
+  "until map ready 1800",
+  "press_until_control a 3000",
+  "wait 120",
+  "end"
+ ],
+ "log_must": [
+  "^\\[autosave\\] file 1 saved in gor_02",
+  "\\[s5\\] block for file aa01:"
+ ],
+ "log_must_not": [
+  "\\[flows\\] FAIL"
+ ],
+ "log_count": [
+  {
+   "rx": "^\\[sharedstorage\\] file 1 joined",
+   "min": 1,
+   "max": 1
+  }
+ ],
+ "file_must": {
+  "user/settings.txt": [
+   "(?m)^difficulty=2$"
+  ]
+ },
+ "timeout": 400
+}

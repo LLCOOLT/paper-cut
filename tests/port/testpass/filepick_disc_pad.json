@@ -1,0 +1,44 @@
+{
+ "desc": "A system whose file picker can't open (TTYD_PICKER=unsupported: Batocera, issue 152): with no disc in the list, by a controller alone, Y (Add a game) opens Paper Cut's own file browser on the disc's folder; Y goes up a folder, B comes back to the disc, X shows the places, B leaves them, A chooses the disc, which is added to the list",
+ "groups": [
+  "menus",
+  "launcher",
+  "filepick"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "settings": {
+  "window_w": 1600,
+  "window_h": 900
+ },
+ "env": {
+  "TTYD_NO_LAUNCHER": null,
+  "TTYD_LAUNCHER_STILL": 1,
+  "TTYD_LAUNCHER_SHOT_EXIT": 1,
+  "TTYD_EXIT_FRAMES": 120,
+  "TTYD_PICKER": "unsupported",
+  "TTYD_PICKER_START": "{iso}",
+  "TTYD_LAUNCHER_INPUT": "2:vpad_attach,3:vpad_y,4:shot:filepick_disc_folder,4.5:vpad_y,5.5:shot:filepick_disc_up,6:vpad_x,7:vpad_b,7.8:shot:filepick_disc_places,8.2:vpad_x,9:vpad_a",
+  "TTYD_LAUNCHER_SHOT": "10.5:filepick_disc_added"
+ },
+ "expect_shots": [
+  "filepick_disc_folder",
+  "filepick_disc_up",
+  "filepick_disc_places",
+  "filepick_disc_added"
+ ],
+ "log_must": [
+  "\\[browse\\] asked for a file[^\\n]*\\n(?:.*\\n)*?\\[browse\\] folder .*: read, [1-9]\\d* rows[^\\n]*\\n(?:.*\\n)*?\\[launcher\\] test input: vpad_y[^\\n]*\\n(?:.*\\n)*?\\[browse\\] folder .*: read[^\\n]*\\n(?:.*\\n)*?\\[launcher\\] test input: vpad_x[^\\n]*\\n(?:.*\\n)*?\\[browse\\] folder .*: read, [1-9]\\d* rows[^\\n]*\\n(?:.*\\n)*?\\[browse\\] places[^\\n]*\\n(?:.*\\n)*?\\[launcher\\] test input: vpad_a[^\\n]*\\n(?:.*\\n)*?\\[browse\\] chosen: .*\\.(iso|rvz|gcm|ciso)[^\\n]*\\n(?:.*\\n)*?\\[launcher\\] picked: .*\\.(iso|rvz|gcm|ciso)"
+ ],
+ "log_must_not": [
+  "^\\[launcher\\] clipped: ",
+  "no such item",
+  "no virtual controller"
+ ],
+ "exit": "any",
+ "timeout": 240,
+ "disc": false
+}

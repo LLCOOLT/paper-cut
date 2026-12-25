@@ -51,7 +51,7 @@
  "log_must": [
   "^\\[input\\] end$",
   "^\\[remake3d\\] size c_korutesu1: k [0-9.]+ \\((shared|fit)\\), remake height [0-9.]+, drawn [0-9.]+ GameCube units, GameCube height [0-9.]+, ratio [0-9.]+ ok$",
-  "^\\[remake3d\\] CRTZ\\.bfres\\.zst: vertex colours left out on [1-9]"
+  "^\\[remake3d\\] #h269f609bf01632d2\\.bfres\\.zst: vertex colours left out on [1-9]"
  ],
  "log_must_not": [
   "OSPanic",

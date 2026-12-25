@@ -1,0 +1,67 @@
+{
+ "desc": "Luigi's challenge off (the default): the costs never touched, a battle's Star Points given, the badge shop at the game's costs",
+ "groups": [
+  "luigichal",
+  "challenges"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_LUIGICHAL_COSTS": "1",
+  "TTYD_EXIT_FRAMES": 12000,
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_BADGES": "0xF0,0x116",
+  "TTYD_GOD": "1",
+  "TTYD_AUTO_BATTLE": "1"
+ },
+ "settings": {
+  "background_input": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1
+ },
+ "input": [
+  "wait 60",
+  "press_until_control b 1500",
+  "press_until_menu start 600",
+  "wait 40",
+  "press_until_tab right 3 600",
+  "wait 20",
+  "press a",
+  "wait 40",
+  "shot badges",
+  "press_until_control b 900",
+  "until control 600",
+  "battle 0",
+  "wait_seq 4 1500",
+  "wait_command mario 3600",
+  "foe_hp 1",
+  "wait_seq 2 6000",
+  "press_until_control b 1500",
+  "end"
+ ],
+ "timeout": 600,
+ "log_must": [
+  "^\\[luigichal\\] table: \\d+ BP in all, [1-9]\\d+ over 1, ",
+  "^\\[battle\\] star points won: [1-9]\\d* ",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "\\[flows\\] FAIL",
+  "font: no glyph for",
+  "\\[luigichal\\] (file|costs)",
+  "0 over 1"
+ ],
+ "expect_shots": [
+  "badges"
+ ]
+}

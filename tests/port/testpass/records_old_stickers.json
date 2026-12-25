@@ -1,0 +1,119 @@
+{
+ "desc": "A game in chapter 1 whose slot still has the stickers' record of the finished game before it (up to 0.7.0 a new game took it over): its Album shows none of that game's things",
+ "groups": [
+  "records"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 30000,
+  "TTYD_LABS": "album,progress_hub"
+ },
+ "settings": {
+  "background_input": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1
+ },
+ "user_gen": [
+  {
+   "script": "tools/port/records_seed.py",
+   "args": [
+    "--name",
+    "A",
+    "--old-stickers",
+    "--file",
+    "4"
+   ],
+   "dest": "seeded.txt"
+  }
+ ],
+ "input": [
+  "until still 1200",
+  "wait 20",
+  "coins 99",
+  "give 114",
+  "wait 30",
+  "press_until_menu start 600",
+  "dev expect menu open",
+  "wait 60",
+  "press right",
+  "wait 20",
+  "press right",
+  "wait 20",
+  "press right",
+  "wait 20",
+  "press right",
+  "wait 20",
+  "press a",
+  "wait 40",
+  "press down",
+  "wait 20",
+  "press down",
+  "wait 20",
+  "press down",
+  "wait 20",
+  "press down",
+  "wait 30",
+  "press a",
+  "wait 60",
+  "shot hub",
+  "press x",
+  "wait 40",
+  "press x",
+  "wait 40",
+  "press x",
+  "wait 40",
+  "press x",
+  "wait 40",
+  "shot album_tab",
+  "press right",
+  "wait 20",
+  "shot album_pick",
+  "press a",
+  "wait 40",
+  "shot album_hint",
+  "press r",
+  "wait 30",
+  "shot album_items",
+  "press b",
+  "wait 30",
+  "press b",
+  "wait 30",
+  "press start",
+  "wait 60",
+  "press_until_control b 1500",
+  "expect control 90",
+  "shot clip_end",
+  "end",
+  "wait 200",
+  "end"
+ ],
+ "log_must": [
+  "^\\[album\\] Key items: ",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\[input\\] FAIL",
+  "OSPanic",
+  "\\*\\*\\* crash"
+ ],
+ "timeout": 600,
+ "start": "gor_01.s66.p1-2",
+ "expect_shots": [
+  "album_tab"
+ ],
+ "file_must": {
+  "user/Album/G8ME01/file4.txt": [
+   "^had 114$"
+  ]
+ },
+ "file_must_not": {
+  "user/Album/G8ME01/file4.txt": [
+   "^had (11|120|130|131)$"
+  ]
+ }
+}

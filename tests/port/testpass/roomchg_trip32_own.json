@@ -61,6 +61,7 @@
   "fight 6000 any",
   "wait_seq 2 3000",
   "press_until_control b 900",
+  "goto -150 0 5",
   "walk_to e_bero 1800",
   "wait_map nok_00 1500",
   "press_until_control b 900",

@@ -20,7 +20,7 @@ pm64|Crystal King|1|-|IceN64:15
 pm64|Crystal King|2|-|-
 pm64|Crystal King|3|-|IceN64:15,PokopiThunderN64:20,SnowDustN64:20
 pm64|Crystal King|4|-|IceN64:15,PokopiThunderN64:20,SnowDustN64:20
-pm64|Crystal King|5|MK|-
+pm64|Crystal King|5|K|-
 pm64|Crystal King|6|TC|BreathFireN64:20,SnowDustN64:20
 pm64|Crystal King|7|T|BreathFireN64:20,SnowDustN64:20
 pm64|Crystal King|8|-|RecoverHeartN64:20
@@ -28,7 +28,7 @@ pm64|General Guy|1|T|BombN64:19,Kemuri8N64:8
 pm64|General Guy|2|-|PokopiThunderN64:18,ShockN64:15,ThunderflareN64:20
 pm64|Huff N. Puff|1|M|HokoriN64:15
 pm64|Huff N. Puff|2|T|BreathFireN64:20,WhirlwindN64:20
-pm64|Huff N. Puff|3|M|Charge:10
+pm64|Huff N. Puff|3|-|Charge:10
 pm64|Huff N. Puff|4|-|HokoriN64:15,PokopiThunderN64:20,ShockN64:15
 pm64|Huff N. Puff|5|-|PokopiThunderN64:20,ShockN64:15
 pm64|Huff N. Puff|6|-|Charge:20
@@ -39,7 +39,7 @@ pm64|Jr. Troopa f2|1|M|-
 pm64|Jr. Troopa f2|2|M|-
 pm64|Jr. Troopa f3|1|T|Charge:20,ExplosionN64:20,Magic1N64:15
 pm64|Jr. Troopa f3|2|-|Charge:20,PokopiThunderN64:18,ShockN64:15
-pm64|Jr. Troopa f3|3|M|RecoverHeartN64:20
+pm64|Jr. Troopa f3|3|-|RecoverHeartN64:20
 pm64|Kammy Koopa|1|-|Charge:20,HokoriN64:15,KemuTest:10,Pm64Block:100
 pm64|Koopa Bros.|1|M|-
 pm64|Lava Bud|1|T|FireSparkN64:19,FlameN64:20,PacknBfireN64:20
@@ -92,6 +92,16 @@ spm|Mimi|4|-|-
 spm|Mimi|5|-|-
 spm|Mimi|6|M|-
 spm|Mimi|7|-|CoinN64:7
+spm|Brobot L-type|1|T|-
+spm|Brobot L-type|2|T|-
+spm|Brobot L-type|3|T|Bomb:18
+spm|Brobot L-type|4|-|GarekiN64:12,HokoriN64:15
+spm|Brobot L-type|5|-|Bomb:18
+spm|Brobot L-type|6|-|-
+spm|Brobot L-type|7|-|-
+spm|Brobot L-type|8|M|-
+spm|Brobot L-type|9|-|-
+spm|Brobot L-type|10|M|BreathFireN64:20,HokoriN64:15
 spm|Mr. L|1|-|-
 spm|Mr. L|2|-|-
 spm|Mr. L|3|-|-
@@ -113,7 +123,7 @@ ss|Bowser|4|-|AkariSflushN64:10,Magic2N64:20
 ss|Bowser|5|-|-
 ss|Bowser|6|-|GarekiN64:12,HokoriN64:15
 ss|Bowser|7|T|Bomb:18
-ss|Bowser|8|-|Bomb:18,hibashira:20
+ss|Bowser|8|-|Bomb:18,BreathFireN64:20
 ss|Bowser Jr.|1|M|-
 ss|Bowser Jr.|2|M|-
 ss|Bowser Jr.|3|T|Bomb:18,BreathFireN64:20,Mahorn:20
@@ -123,7 +133,7 @@ ss|Bowser Jr.|6|-|GarekiN64:12,HokoriN64:15
 ss|Gooper Blooper|1|M|-
 ss|Gooper Blooper|2|T|BreathFireN64:20,Mahorn:20
 ss|Gooper Blooper|3|-|GarekiN64:12,HokoriN64:15
-ss|Gooper Blooper|4|T|BreathFireN64:20,Mahorn:20
+ss|Gooper Blooper|4|T|BreathFireN64:20,Mahorn:15
 ss|Gooper Blooper|5|T|BreathFireN64:20,Mahorn:20
 ss|Kamek|1|T|Magic1N64:12,Mahorn:8
 ss|Kamek|2|T|Magic1N64:12,Mahorn:8
@@ -140,7 +150,7 @@ ss|Megasparkle Goomba|6|-|Mahorn:8,StardustN64:15
 ss|Megasparkle Goomba|7|-|GarekiN64:12,HokoriN64:15
 ss|Mizzter Blizzard|1|T|-
 ss|Mizzter Blizzard|2|M|-
-ss|Mizzter Blizzard|3|-|HokoriN64:15,SnowDustN64:20
+ss|Mizzter Blizzard|3|-|BreathFireN64:20,SnowDustN64:20
 ss|Mizzter Blizzard|4|-|Recovery:20
 ss|Mizzter Blizzard|5|-|Mahorn:15
 ss|Mizzter Blizzard|6|-|HokoriN64:15,SnowDustN64:20
@@ -148,7 +158,7 @@ ss|Petey Piranha|1|M|-
 ss|Petey Piranha|2|T|BreathFireN64:20,Mahorn:20
 ss|Petey Piranha|3|-|GarekiN64:12,HokoriN64:15
 ss|Petey Piranha|4|-|Mahorn:15
-ss|Petey Piranha|5|-|FallLeafN64:20
+ss|Petey Piranha|5|T|FallLeafN64:20
 ss|Tower Power Pokey|1|M|-
 ss|Tower Power Pokey|2|T|-
 ss|Tower Power Pokey|3|-|GarekiN64:12,HokoriN64:15

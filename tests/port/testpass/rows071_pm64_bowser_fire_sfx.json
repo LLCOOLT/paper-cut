@@ -1,0 +1,42 @@
+{
+ "desc": "0.7.1 row 9: Paper Mario 64's final Bowser, the Fire Breath, with the sound effects logged ($TTYD_SFX_LOG): his breath hits with the one-shot SFX_BTL_DAMAGE_FIRE1 and the looping SFX_BOSS_KOOPA_FIRE_BREATH1 (which never stopped and stacked on repeated attacks) is never started",
+ "groups": [
+  "rows071"
+ ],
+ "versions": [
+  "us"
+ ],
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": 420,
+  "TTYD_MODE_TEST": "rush:2",
+  "TTYD_MODE_STEP": 26,
+  "TTYD_PM64_ROM": "{pm64rom}",
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_PM64_LOG": 1,
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_AUTO_BATTLE_TURNS": 200,
+  "TTYD_GOD": 1,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_PM64_FORCE": "Bowser:2",
+  "TTYD_SFX_LOG": "1"
+ },
+ "settings": {
+  "pm64_bosses": 1
+ },
+ "input": "tests/port/input/pm64_bossfx.txt",
+ "expect_shots": [
+  "fx_start"
+ ],
+ "log_must": [
+  "\\[pm64\\] boss: Bowser",
+  "\\[pm64\\] fx: Bowser move 2: fire_breath \\((wind-up|release|post)\\) starts",
+  "\\[sfx log\\] frame \\d+: SFX_BTL_DAMAGE_FIRE1,"
+ ],
+ "log_must_not": [
+  "companion \\d+ left away from home",
+  "\\[sfx log\\] frame \\d+: SFX_BOSS_KOOPA_FIRE_BREATH1"
+ ],
+ "new": true,
+ "timeout": 1800
+}

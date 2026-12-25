@@ -1,0 +1,79 @@
+{
+ "desc": "Gold (GitHub discussion #15), unlocked: $TTYD_GOLD_GRANT sets every Tattle, badge and recipe on the file in play, the condition turns from 0 to 1, the unlock is said once (notice still), the Gold Medal achievement is earned, the Wardrobe's Gold row reads Off then On, the stage and the field show Mario in metallic gold paper (TTYD_COSMETIC_DUMP: his textures before and after), and the setting is saved on",
+ "groups": [
+  "cosmetics",
+  "gold_look"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOLD_GRANT": "1",
+  "TTYD_WARDROBE_ROW": "Gold",
+  "TTYD_SPEECH_LOG": "{out}/speech.txt",
+  "TTYD_SETTINGS_DUMP": "{out}/settings_dump.txt",
+  "TTYD_COSMETIC_DUMP": "{out}",
+  "TTYD_EXIT_FRAMES": 2400
+ },
+ "settings": {
+  "tts": 2,
+  "playable_luigi": 0
+ },
+ "input": [
+  "press_until_control b 900",
+  "wait 30",
+  "shot notice",
+  "wait 240",
+  "press start",
+  "wait 60",
+  "press_until_tab right wardrobe 600",
+  "wait 20",
+  "press a",
+  "wait 50",
+  "shot wardrobe_off",
+  "press right",
+  "wait 60",
+  "shot wardrobe_gold",
+  "press b",
+  "wait 10",
+  "press b",
+  "wait 10",
+  "press b",
+  "wait 90",
+  "shot field_gold",
+  "end"
+ ],
+ "expect_shots": [
+  "notice",
+  "wardrobe_off",
+  "wardrobe_gold",
+  "field_gold"
+ ],
+ "log_must": [
+  "\\[gold\\] file in play: locked",
+  "\\[gold\\] condition before the grant: 0",
+  "\\[gold\\] test grant: every Tattle, badge and recipe set; condition now 1",
+  "\\[gold\\] unlocked: every Tattle",
+  "\\[gold\\] unlock said",
+  "\\[gold\\] look on",
+  "\\[cosmetics\\] dump a_a_mario_ #"
+ ],
+ "log_must_not": [
+  "\\[gold\\] look on \\(locked"
+ ],
+ "file_must": {
+  "speech.txt": [
+   "Gold, Off\\. Your reward for a complete Journal",
+   "Gold, On\\. Gold paper, everywhere"
+  ],
+  "settings_dump.txt": [
+   "(?m)^\\S+\\tgold_look\\t1\\t"
+  ]
+ },
+ "timeout": 300
+}

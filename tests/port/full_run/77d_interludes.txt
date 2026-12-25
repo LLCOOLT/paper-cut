@@ -1,5 +1,6 @@
 #start map=aji_16 story=340 party=5,1,2,3,4,6 level=20 hp=40 fp=35 coins=200 maxsp=600 stars=127 items=ITEM_HAMMER,ITEM_SUPER_HAMMER,ITEM_BOOTS,ITEM_SUPER_BOOTS,ITEM_ULTRA_BOOTS,ITEM_MAGICAL_MAP,ITEM_PAPER_CURSE,ITEM_TUBE_CURSE,ITEM_PLANE_CURSE,ITEM_BOAT_CURSE,ITEM_DIAMOND_STAR,ITEM_EMERALD_STAR,ITEM_GOLD_STAR,ITEM_RUBY_STAR,ITEM_SAPPHIRE_STAR,ITEM_GARNET_STAR flags=@rogueport_open,@ch2_sewers_cleared,@ch2_great_tree_done
 #end story=346 map=gor_04
+#mark story=345 map=gor_04
 #env TTYD_GOD_POWER=2
 # Full run, segment 77d: chapter 6's interludes (340 -> 346). Peach in her room (aji_16, 340): out of its east door
 # (e_bero, Peach's way) to the hall (aji_01) and east along it (e_bero_5) to TEC (aji_17): TEC deleted (341). Bowser in Rogueport (gor_01: Kammy, Luigi peeks, 342),

@@ -13,7 +13,7 @@
  "env": {
   "TTYD_AUTO_TEXT": "1",
   "TTYD_EXIT_FRAMES": 4000,
-  "TTYD_LABS": "scrapbook,-progress_hub,-adventure_numbers",
+  "TTYD_LABS": "scrapbook,-progress_hub,-adventure_numbers,-postcards",
   "TTYD_LANGUAGE": "fr",
   "TTYD_TEXT_FIT": "{out}/fit.txt",
   "TTYD_TR_MISS": "{out}/tr_miss.txt"

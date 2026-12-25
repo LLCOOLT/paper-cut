@@ -1,0 +1,4 @@
+# from the story chain's 09_fortress (tools/port/rando_legs.py)
+#at 104 31 2
+hold down 40
+press_until_map a hei_10 1200

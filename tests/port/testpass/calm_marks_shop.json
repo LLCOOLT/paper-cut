@@ -1,0 +1,91 @@
+{
+ "desc": "Less flashing on: a shop's list longer than its window (ten items to sell): its arrows stay lit: five stills in a row, less than a blink apart",
+ "groups": [
+  "accessibility"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_AUTO_TEXT": "0",
+  "TTYD_RULE_TRACE": "1",
+  "TTYD_EXIT_FRAMES": 60000,
+  "TTYD_GSWF": "0",
+  "TTYD_STORY_KICK": "talk:shopper_talk_evt",
+  "TTYD_STORY_KICK_AFTER": "1100",
+  "TTYD_AUTO_CHOICE": "*:p"
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "shop_plus": 1,
+  "less_flashing": 1
+ },
+ "input": [
+  "wait 240",
+  "press_until_control b 1500",
+  "wait 30",
+  "give 0x94",
+  "give 0x94",
+  "give 0x8A",
+  "give 0x80",
+  "give 0x81",
+  "give 0x82",
+  "give 0x83",
+  "give 0x84",
+  "give 0x85",
+  "give 0x86",
+  "press_until_choice a 2500",
+  "wait 20",
+  "press down",
+  "wait 10",
+  "press a",
+  "press_until_choice a 600",
+  "wait 20",
+  "wait 10",
+  "wait 10",
+  "press a",
+  "wait 240",
+  "press down",
+  "wait 12",
+  "press down",
+  "wait 12",
+  "press down",
+  "wait 12",
+  "press down",
+  "wait 12",
+  "press down",
+  "wait 12",
+  "press down",
+  "wait 12",
+  "press down",
+  "wait 12",
+  "press down",
+  "wait 12",
+  "shot mark_0",
+  "wait 7",
+  "shot mark_1",
+  "wait 7",
+  "shot mark_2",
+  "wait 7",
+  "shot mark_3",
+  "wait 7",
+  "shot mark_4",
+  "wait 7",
+  "end"
+ ],
+ "expect_shots": [
+  "mark_0",
+  "mark_1",
+  "mark_2",
+  "mark_3",
+  "mark_4"
+ ],
+ "log_must": [
+  "^\\[input\\] end$"
+ ],
+ "timeout": 600
+}

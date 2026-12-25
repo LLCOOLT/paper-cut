@@ -1,0 +1,52 @@
+{
+ "desc": "f1317aa48's changed roof (B): aji_13 at -750 0 102, the remake linked, Spring Jump ceilings on: Mario bonks the roof, lands with control, the camera comes back (the way out left to the room's other rows: a straight walk there meets a wall)",
+ "groups": [
+  "remake_spring_ceiling",
+  "spring_roofs_071"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_MAP": "aji_13",
+  "TTYD_STORY": "405",
+  "TTYD_JUMP_LOG": "1",
+  "TTYD_EXIT_FRAMES": 4000
+ },
+ "settings": {
+  "playable_luigi": 0,
+  "hold_spring": 1,
+  "remake_spring_ceiling": 1,
+  "remake_look": 0,
+  "remake_rooms": 0
+ },
+ "input": [
+  "press_until_control b 900",
+  "give 0x7",
+  "give 0x8",
+  "goto -750 8 102",
+  "wait 120",
+  "where",
+  "stick 0 0 100 a # held: the Spring Jump, charged to the full",
+  "release",
+  "wait 30",
+  "where",
+  "wait 300",
+  "until control 900",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "\\[jump\\] a Spring Jump from holding A",
+  "\\[spring ceiling\\] aji_13: bonk at y "
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 300
+}

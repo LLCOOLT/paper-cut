@@ -66,7 +66,7 @@
  ],
  "file_must": {
   "user/relay_standin.log": [
-   "GET /daily/\\d{8}\\?name=Test%20Runner&ms=1500000&game=G8ME01&v=\\S+ -> 200 daily \\d{8} 4 4"
+   "GET /daily/\\d{8}\\?logic=3&name=Test%20Runner&ms=1500000&game=G8ME01&v=\\S+ -> 200 daily \\d{8} 4 4"
   ]
  },
  "timeout": 300,

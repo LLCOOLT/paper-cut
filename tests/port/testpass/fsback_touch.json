@@ -1,0 +1,52 @@
+{
+ "desc": "Back to file select by touch: a finger on the X tab, on A's control, then on Back to file select twice (the first selects, the second chooses); the file select comes",
+ "groups": [
+  "menus",
+  "quit",
+  "file_select_back",
+  "flows"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "user_files": [
+  "tests/port/upgrade/0.4.1/card1.gci>USA/Card A/01-G8ME-mariost_save_file.gci"
+ ],
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 6000
+ },
+ "input": [
+  "wait 300",
+  "dev touch start 4",
+  "dev wait 60",
+  "dev finger tab:8",
+  "dev wait 30",
+  "dev expect tab=8",
+  "dev touch a 4",
+  "wait_tab 8",
+  "wait 20",
+  "dev finger qrow:Back_to_file_select",
+  "dev wait 20",
+  "dev finger qrow:Back_to_file_select",
+  "wait_seq 6 1800",
+  "wait 200",
+  "shot fst_files",
+  "end"
+ ],
+ "expect_shots": [
+  "fst_files"
+ ],
+ "log_must": [
+  "\\[quit\\] confirmed \\(the Start menu\\): back to file select",
+  "\\[file-select\\] at the file select",
+  "\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\[flows\\] FAIL"
+ ],
+ "build": "touch",
+ "timeout": 300
+}

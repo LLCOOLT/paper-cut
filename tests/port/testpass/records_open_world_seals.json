@@ -1,0 +1,63 @@
+{
+ "desc": "The challenge seals in an open-world file: One-hit KO held from chapter 3's start, Mario walking between Rogueport (gor_03) and the station (gor_04, chapter 3's own story) and back, then chapter 3's end played: it is sealed. Before, the other room's story read as a jump into another chapter and nothing was held",
+ "groups": [
+  "records",
+  "open_world_ways"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 30000,
+  "TTYD_LABS": "all",
+  "TTYD_SET_lab_scrapbook": "1",
+  "TTYD_SEALS_HELD": "1",
+  "TTYD_OPEN_SEED": "OWWAYS1",
+  "TTYD_OPEN_TRACKS": "1:40,3:165",
+  "TTYD_PARTY": "1",
+  "TTYD_GOD": "1",
+  "TTYD_MAP": "gor_03",
+  "TTYD_STORY": "21"
+ },
+ "settings": {
+  "skip_intro": 1,
+  "challenge_ohko": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "wait 30",
+  "where",
+  "walk_to n_bero 1200",
+  "press_until_control a 3000",
+  "where",
+  "wait 60",
+  "walk_to s_bero 1200",
+  "press_until_control a 3000",
+  "where",
+  "wait 60",
+  "walk_to n_bero 1200",
+  "press_until_control a 3000",
+  "wait 60",
+  "where",
+  "story_played 177",
+  "wait 900",
+  "wait 200",
+  "end"
+ ],
+ "log_must": [
+  "\\[open\\] file stamped: seed 'OWWAYS1'",
+  "\\[input\\] where: map 'gor_04'",
+  "^\\[seals\\] chapter 3 sealed: rules 1$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\[seals\\] (chapter [124-8]|boss \\d+ .*) sealed",
+  "\\[input\\] FAIL",
+  "OSPanic",
+  "\\*\\*\\* crash"
+ ],
+ "timeout": 600
+}

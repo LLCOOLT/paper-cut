@@ -1,0 +1,59 @@
+{
+ "desc": "Launcher on a phone held sideways (the touch build, 1170x540: TTYD_LAUNCHER_TOUCH), Mods > Browse > Texture packs with Paper Mario and Super Paper Mario linked: the list beside its column (the switch, the other lists' buttons, search, game filter, order), its rows one line tall with whose pack each is",
+ "env": {
+  "TTYD_NO_LAUNCHER": null,
+  "TTYD_LAUNCHER_TAB": "Mods",
+  "TTYD_LAUNCHER_STILL": 1,
+  "TTYD_LAUNCHER_SHOT_EXIT": 1,
+  "TTYD_MODS_DOWNLOADS": "{out}/user/fake_downloads",
+  "TTYD_MODS_VIEW": "browse",
+  "TTYD_MODBROWSE_API": "{out}/user/modbrowse/listing.json",
+  "TTYD_MODS_BROWSE_LIST": "textures",
+  "TTYD_TEXBROWSE_LINKED": "pm64,spm",
+  "TTYD_LAUNCHER_TOUCH": 1,
+  "TTYD_LAUNCHER_SHOT": "4:texbrowse_phone_land"
+ },
+ "user_gen": [
+  {
+   "script": "tools/port/make_modbrowse_fixture.py",
+   "args": [
+    "texlisting"
+   ],
+   "dest": "modbrowse"
+  }
+ ],
+ "log_must": [
+  "^\\[modbrowse\\] texture packs: showing 7 of 7 \\(game all, search \"\", sort Last updated\\): first Crisp Menus HD$",
+  "^\\[modbrowse\\] layout beside its filters: list \\d+x\\d+ of a page \\d+x\\d+, \\d+ rows wholly in view of 7$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "font: no glyph for",
+  "\\[modbrowse\\] .*https://images\\.gamebanana\\.com",
+  "Another Game's Mod",
+  "A question, not a mod",
+  "^\\[modbrowse\\] get "
+ ],
+ "exit": "any",
+ "timeout": 90,
+ "disc": false,
+ "groups": [
+  "menus",
+  "modbrowse",
+  "texbrowse"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "ui_shots": true,
+ "new": true,
+ "expect_shots": [
+  "texbrowse_phone_land"
+ ],
+ "settings": {
+  "window_w": 1170,
+  "window_h": 540
+ },
+ "build": "touch"
+}

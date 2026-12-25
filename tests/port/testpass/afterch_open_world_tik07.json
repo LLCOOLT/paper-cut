@@ -1,0 +1,47 @@
+{
+ "desc": "An open-world randomizer file with no chapter done, in tik_07 (chapter 7's way in, its story 351): nothing told to come after a chapter is open (field trials, the coach, posters, treasure spots, Things) and no chapter's achievement is earned. Before, the room's story opened chapters 1 to 6's and gave their achievements.",
+ "groups": [
+  "after_chapter",
+  "achievements"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_OPEN_SEED": "OWWAYS1",
+  "TTYD_PARTY": "1,2,3,4,5,6,7",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_MAP": "tik_07",
+  "TTYD_STORY": "21",
+  "TTYD_AFTERCH_PROBE": 1,
+  "TTYD_ACHIEVEMENT_FILE": "3",
+  "TTYD_EXIT_FRAMES": 5000
+ },
+ "settings": {
+  "background_input": 1,
+  "field_trials": 1,
+  "achievements": 1,
+  "skip_any_scene": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "until still 600",
+  "wait 120",
+  "end"
+ ],
+ "log_must": [
+  "^\\[afterch\\] story 351: coach 0, pit 0, posters 0, treasure spots 0, things 0$",
+  "^\\[afterch\\] story 351: trials koops_grotto=s",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "^\\[achievement\\] (Castle Crasher|Tree Hugger|Champ|Name Recalled|Shipwrecked|All Aboard)( \\(already done\\))?$",
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 420
+}

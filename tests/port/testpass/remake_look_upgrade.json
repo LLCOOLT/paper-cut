@@ -1,5 +1,5 @@
 {
- "desc": "A settings.txt from before the one Remake look switch (no remake_look_060 mark) with a remake linked and Remake icons chosen on: the switch comes on, once, and the parts' own lines go back to their defaults; through the later splits that on carries to all three rows (characters, menus, rooms)",
+ "desc": "A settings.txt from before the one Remake look switch (no remake_look_060 mark) with a remake linked and Remake icons chosen on: the switch comes on, once, and the parts' own lines go back to their defaults; through the later splits that on carries to characters and menus; the rooms, never shown by such a file, stay as chosen (off)",
  "groups": [
   "remake_look"
  ],
@@ -27,8 +27,8 @@
  ],
  "log_must": [
   "^\\[remake look\\] from the settings before it: on$",
-  "^\\[remake look\\] from the one switch before the split: characters and menus and rooms on$",
-  "^\\[remake look\\] from the two rows before the split: characters on, menus on, rooms on$",
+  "^\\[remake look\\] from the settings before the one switch: characters and menus on, rooms as chosen$",
+  "^\\[remake look\\] from the two rows before the split: characters on, menus on, rooms off$",
   "^\\[input\\] end$"
  ],
  "timeout": 240

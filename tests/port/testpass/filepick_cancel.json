@@ -1,0 +1,44 @@
+{
+ "desc": "Paper Cut's own file browser (TTYD_PICKER=unsupported) left without choosing, on a 640x480 screen, each way alone: a controller's B, Escape, a tap on Cancel; nothing is added each time and Add a game opens it again; a folder that is gone (TTYD_PICKER_START) starts it at the next one that opens",
+ "groups": [
+  "menus",
+  "launcher",
+  "filepick"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "settings": {
+  "window_w": 640,
+  "window_h": 480
+ },
+ "env": {
+  "TTYD_NO_LAUNCHER": null,
+  "TTYD_LAUNCHER_STILL": 1,
+  "TTYD_LAUNCHER_SHOT_EXIT": 1,
+  "TTYD_EXIT_FRAMES": 120,
+  "TTYD_PICKER": "unsupported",
+  "TTYD_PICKER_START": "{out}/user/pulled_out/drive",
+  "TTYD_LAUNCHER_INPUT": "2:vpad_attach,3:vpad_y,4:shot:filepick_cancel_480,4.4:vpad_x,5.4:vpad_y,6.4:escape,7.4:vpad_y,8.4:tap:fb_cancel",
+  "TTYD_LAUNCHER_SHOT": "9.9:filepick_cancel_end"
+ },
+ "expect_shots": [
+  "filepick_cancel_480",
+  "filepick_cancel_end"
+ ],
+ "log_must": [
+  "\\[browse\\] asked for a file[^\\n]*\\n(?:.*\\n)*?\\[browse\\] folder .*: read[^\\n]*\\n(?:.*\\n)*?\\[browse\\] cancelled[^\\n]*\\n(?:.*\\n)*?\\[browse\\] asked for a file[^\\n]*\\n(?:.*\\n)*?\\[browse\\] folder .*: read[^\\n]*\\n(?:.*\\n)*?\\[browse\\] cancelled[^\\n]*\\n(?:.*\\n)*?\\[browse\\] asked for a file[^\\n]*\\n(?:.*\\n)*?\\[browse\\] folder .*: read[^\\n]*\\n(?:.*\\n)*?\\[browse\\] cancelled"
+ ],
+ "log_must_not": [
+  "^\\[launcher\\] clipped: ",
+  "no such item",
+  "no virtual controller",
+  "\\[browse\\] chosen",
+  "\\[launcher\\] picked"
+ ],
+ "exit": "any",
+ "timeout": 240,
+ "disc": false
+}

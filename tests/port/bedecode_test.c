@@ -3,6 +3,7 @@
  * palette, one shared texture header and one shared palette header), decodes
  * it with portTplDecode and checks the native graph field by field; then
  * exercises bounds checks and the remaining descriptor features. */
+#include "damage.h"
 #include "port/bedecode.h"
 #include "port/tpl_pc.h"
 #include "sdk/texPalette.h"
@@ -25,7 +26,7 @@ static int sFailures, sChecks;
 /* ---------------------------------------------------- BE TPL serializer */
 enum {
     OFF_DESC = 0x0C, OFF_TEXA = 0x24, OFF_TEXB = 0x48, OFF_CLUT = 0x6C,
-    OFF_DATA_A = 0x80, OFF_DATA_B = 0xA0, OFF_DATA_C = 0xC0, TPL_SIZE = 0xE0
+    OFF_DATA_A = 0x80, OFF_DATA_C = 0xA0, OFF_DATA_B = 0xC0, TPL_SIZE = 0x1C0
 };
 
 static void putTexHeader(uint8_t* p, uint16_t h, uint16_t w, uint32_t fmt, uint32_t data, uint32_t wrapS,
@@ -224,6 +225,42 @@ static void testBounds(void) {
     portTplErrorHook = NULL;
 }
 
+/* a picture whose texels run past the file: a small one inside it instead; and files damaged at random */
+static void testTplDamaged(void) {
+    uint8_t* t = buildTpl();
+    TEXPalette* pal;
+    int i;
+    portPutBE16(t + OFF_TEXB + 2, 2048);
+    portPutBE16(t + OFF_CLUT, 0x4000);
+    pal = portTplDecode(t, TPL_SIZE, "big.tpl");
+    CHECK(pal != NULL && pal->descriptorArray[1].textureHeader->width == 8 &&
+          pal->descriptorArray[0].textureHeader->width == 8 && pal->descriptorArray[0].CLUTHeader->numEntries == (TPL_SIZE - OFF_DATA_C) / 2);
+    portTplRelease(t);
+    free(t);
+    portTplErrorHook = onError;
+    for (i = 0; i < 40000; i++) {
+        static uint8_t* sBlob; /* (static: kept over the longjmp) */
+        size_t n;
+        t = buildTpl();
+        n = damage(t, TPL_SIZE, OFF_DATA_A);
+        sBlob = (uint8_t*)malloc(n + 1);
+        memcpy(sBlob, t, n);
+        free(t);
+        if (setjmp(sJmp) == 0 && (pal = portTplDecode(sBlob, (uint32_t)n, "damaged.tpl")) != NULL) {
+            uint32_t k;
+            for (k = 0; k < pal->numDescriptors; k++) {
+                const TEXHeader* h = pal->descriptorArray[k].textureHeader;
+                /* (each format's smallest block is 32 bytes: a cheap check of the sizes) */
+                CHECK(h == NULL || h->data == NULL || (uint8_t*)h->data + 32 <= sBlob + n || h->width == 0 ||
+                      h->height == 0);
+            }
+            portTplRelease(sBlob);
+        }
+        free(sBlob);
+    }
+    portTplErrorHook = NULL;
+}
+
 /* -------------------------------- other descriptor features (hand tables) */
 /* Hand-written only to unit-test the runtime; the game's tables are generated. */
 typedef struct Inner { uint16_t a; int8_t b; float c; } Inner;
@@ -320,6 +357,7 @@ static void testFeatures(void) {
 int main(void) {
     testTpl();
     testBounds();
+    testTplDamaged();
     testFeatures();
     printf("bedecode_test: %d checks, %d failures\n", sChecks, sFailures);
     return sFailures ? 1 : 0;

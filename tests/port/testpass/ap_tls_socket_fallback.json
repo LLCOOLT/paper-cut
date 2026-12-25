@@ -16,7 +16,7 @@
   },
   {
    "script": "tools/port/ap_standin_server.py",
-   "args": ["--spawn", "--port", "{aport}", "--slot", "Mario", "--seconds", "300", "--items", "77772162"],
+   "args": ["--spawn", "--seed-name", "test", "--port", "{aport}", "--slot", "Mario", "--seconds", "300", "--items", "77772162"],
    "dest": "ap_server.jsonl"
   }
  ],

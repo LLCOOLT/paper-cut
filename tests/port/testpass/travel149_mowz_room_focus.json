@@ -1,0 +1,43 @@
+{
+ "desc": "Ms. Mowz's Trouble (GitHub #149 b): several Troubles held (troubles_more), #5 the one taken and #16 (Ms. Mowz, Attack FX B in Hooktail's room) held; coming into gon_11 makes #16 the one taken there, so its cloud's end and its chest's flag (written outside any event: the cloud's own C code, the chest's mobj) land in #16's working flags, the ones Ms. Mowz reads",
+ "groups": [
+  "travel",
+  "travel_story",
+  "gh149"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "settings": {
+  "fast_travel": 1,
+  "troubles_more": 1,
+  "background_input": 1
+ },
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 3000,
+  "TTYD_MAP": "gon_11",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_GSW": "1420:5,1688:5,1689:5,1690:16",
+  "TTYD_GSWF": "5374"
+ },
+ "input": [
+  "wait 600",
+  "where gsw 1420",
+  "end"
+ ],
+ "log_must": [
+  "^\\[troubles\\] gon_11: #16's place$",
+  "^\\[troubles\\] #16 is the one taken now \\(was #5\\)$",
+  "^\\[input\\] where gsw .*\\(1420\\) = 16$"
+ ],
+ "log_must_not": [
+  "#16 leaves the list",
+  "#5 leaves the list",
+  "OSPanic",
+  "Assertion"
+ ],
+ "timeout": 300
+}

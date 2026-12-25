@@ -1,0 +1,7 @@
+# from the story chain's 67a_grotto_return (tools/port/rando_legs.py)
+#at 577 30 99
+stick 0 127 4
+stick 0 127 24 a
+wait 10
+walk_to 550 20 300
+walk_to e_bero 1500

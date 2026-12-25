@@ -63,6 +63,7 @@ CARD_FILE = "mariost_save_file"
 
 PM64_DIR = os.path.join(SEG_DIR, "pm64")
 PM64 = False  # --pm64: the chain with Paper Mario 64's content on (set by main)
+RANDO = None  # --rando: the classic randomizer's settings (randomizer.json's keys)
 HANDS = False  # --hands: the same chain with the battles fought for real (set by main)
 
 
@@ -464,6 +465,9 @@ def game_env(a, out_dir, script):
             f.write("pm64_partners=1\npm64_join=1\npm64_met_all=0\npm64_bosses=1\npm64_story_bosses=1\n")
         for k, v in directives(script)["setting"].items():  # '#setting KEY=VALUE ...': a setting on (fast travel)
             f.write(f"{k}={v}\n")
+    if RANDO:  # --rando: every segment's game with the same seed, as a player's whole story has it
+        with open(os.path.join(user, "randomizer.json"), "w") as f:
+            json.dump(RANDO, f)
     # the script as the game reads it: Japanese names (walk_to npc 黒カロン) in
     # Shift-JIS, as the game's own strings are; the files here are UTF-8
     with open(script, encoding="utf-8") as f:
@@ -774,8 +778,21 @@ def main():
     ap.add_argument("--heal", type=int,
                     help="with --hands: Mario or the partner at or under this percent of their HP is healed first "
                          "(an item of the bag, or Sweet Treat / Sweet Feast; 0: off); default HANDS_ENV's, 35")
+    ap.add_argument("--rando", default="",
+                    help="the chain with the classic randomizer on: a seed, or a randomizer.json (the game's own order, "
+                         "from a new file to the credits; its fingerprints aren't compared)")
     a = ap.parse_args()
-    global PM64, HANDS
+    global PM64, HANDS, RANDO
+    if a.rando:
+        if a.rando.endswith(".json"):
+            with open(a.rando, encoding="utf-8") as f:
+                RANDO = json.load(f)
+        else:
+            RANDO = {"seed": a.rando, "badges": True, "items": True, "star_pieces": True, "shine_sprites": True,
+                     "shops": True, "troubles": True, "mystery": True, "moves": True}
+        RANDO.update(enabled=True, open_world=False, spoiler=True)
+        if a.record or a.gen:
+            sys.exit("full_run: --rando records nothing (the chain's checkpoints are the plain story's)")
     PM64 = a.pm64
     HANDS = a.hands and not a.pm64
     if HANDS and a.guard is not None:
@@ -854,14 +871,18 @@ def main():
         res["inputs"] = inputs_hash(script, raw if raw is not None else start)
         if gap and prev is not None:
             res["jump"] = gap  # (started from its checkpoint, not the chain's save: the summary counts these)
-        check(res, expected.get(name))
+        if RANDO is None:  # (a seed plays differently: its own story and map ends are checked, not the plain chain's frames)
+            check(res, expected.get(name))
         print(f"[full_run] {name}: {res['status']} story {res.get('story', '-')} map {res.get('map', '-')} "
               f"frame {res.get('frames', '-')} {res['seconds']:.0f} s {res.get('why', '')}", flush=True)
         results.append(res)
         write_summary(a, results, started)
         if res["status"] == "FAIL":
             ok = False
-            break
+            if not RANDO:
+                break
+            prev = None  # (a seed's own chain: the next segment from its checkpoint, so one failure doesn't hide others)
+            continue
         if res["status"] == "DRIFT" and a.strict:
             ok = False
         # a PM64 side trip the chain doesn't reach (pm64/9Np_*, a #gap from its own start) ends somewhere else

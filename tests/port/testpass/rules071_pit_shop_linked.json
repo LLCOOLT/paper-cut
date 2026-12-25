@@ -1,0 +1,43 @@
+{
+ "desc": "Remake: Pit shop on, a remake linked: the goods and prices are read from its files; some goods cost the same on every floor, the others more further down, and there are fewer than the game's",
+ "groups": [
+  "rules",
+  "rules071"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "headless",
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_RULE_TRACE": "1",
+  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_MUSIC_DIR": "{remakedir}"
+ },
+ "settings": {
+  "skip_any_scene": 1,
+  "rules_pit_shop": 1
+ },
+ "input": [
+  "wait 240",
+  "press_until_control b 1500",
+  "where",
+  "end"
+ ],
+ "timeout": 400,
+ "log_must": [
+  "^\\[rule\\] pit shop good \\d: item 0x\\w+, (\\d+) / \\1 / \\1 coins",
+  "the Pit's shop is the linked remake's$",
+  "^\\[rule\\] pit shop good \\d: item 0x\\w+, (\\d+) / (?!\\1 )\\d+ / "
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "^\\[rule\\] pit shop good 8: "
+ ]
+}

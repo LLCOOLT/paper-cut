@@ -1,0 +1,291 @@
+{
+ "desc": "Peach's dress Blue and crown Luigi green, the rest her own, on the remake's Peach (GitHub issue #150): the whole crown is green, front and back, and none of her hair; the whole dress is blue, bodice, sleeves and skirt; standing, walking, jumping and hammering, front and back, the Start menu, the Wardrobe's stage and a battle",
+ "groups": [
+  "remake_look",
+  "remake_tint",
+  "cosmetics",
+  "play_as",
+  "wardrobe_parts"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_MAP": "hei_03",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_GOD": "1",
+  "TTYD_COSTUMES_ALL": "1",
+  "TTYD_EXIT_FRAMES": 12000
+ },
+ "settings": {
+  "remake_models_on": 1,
+  "remake_maps_on": 1,
+  "texture_remake_icons": 1,
+  "texture_remake_ui": 1,
+  "texture_remake_hud": 1,
+  "texture_remake_battle": 1,
+  "texture_remake_tattle": 1,
+  "playable_luigi": 2,
+  "cosmetic_peach_dress": 6,
+  "cosmetic_peach_crown": 2
+ },
+ "input": [
+  "press_until_control b 1500",
+  "wait 240",
+  "stick 80 -80 24",
+  "wait 20",
+  "shot front_right",
+  "stick -80 -80 20",
+  "wait 20",
+  "shot front_left",
+  "stick 80 80 24",
+  "wait 20",
+  "shot back_right",
+  "stick -80 80 24",
+  "wait 20",
+  "shot back_left",
+  "stick 80 -20 12",
+  "shot walk",
+  "stick -20 90 12",
+  "shot walk_back",
+  "stick 80 -80 14",
+  "wait 20",
+  "press a",
+  "wait 12",
+  "shot jump",
+  "wait 50",
+  "press b",
+  "wait 9",
+  "shot hammer_a",
+  "wait 6",
+  "shot hammer_b",
+  "wait 60",
+  "press start",
+  "wait 90",
+  "shot menu",
+  "press_until_tab right wardrobe 600",
+  "wait 20",
+  "press a",
+  "wait 40",
+  "shot wardrobe",
+  "press b",
+  "wait 30",
+  "press start",
+  "wait 60",
+  "battle 8",
+  "wait_command mario 3600",
+  "wait 20",
+  "shot battle",
+  "press a",
+  "wait 40",
+  "press a",
+  "wait 40",
+  "press a",
+  "wait 45",
+  "shot battle_jump_a",
+  "wait 20",
+  "shot battle_jump_b",
+  "wait 20",
+  "shot battle_jump_c",
+  "wait_command partner 1200",
+  "wait 20",
+  "press a",
+  "wait 40",
+  "press a",
+  "wait 50",
+  "press a",
+  "wait 30",
+  "press a",
+  "wait 30",
+  "press a",
+  "wait 100",
+  "shot battle_foe_a",
+  "wait 25",
+  "shot battle_foe_b",
+  "wait 25",
+  "shot battle_foe_c",
+  "wait 25",
+  "shot battle_foe_d",
+  "wait_command mario 2400",
+  "wait 30",
+  "end"
+ ],
+ "expect_shots": [
+  "front_right",
+  "front_left",
+  "back_right",
+  "back_left",
+  "walk",
+  "walk_back",
+  "jump",
+  "hammer_a",
+  "hammer_b",
+  "menu",
+  "wardrobe",
+  "battle",
+  "battle_jump_a",
+  "battle_jump_b",
+  "battle_jump_c",
+  "battle_foe_a",
+  "battle_foe_b",
+  "battle_foe_c",
+  "battle_foe_d"
+ ],
+ "hue_check": {
+  "wardrobe": [
+   {
+    "what": "the crown, green",
+    "box": [
+     0.2031,
+     0.3417,
+     0.25,
+     0.3667
+    ],
+    "hue": [
+     90,
+     150
+    ],
+    "sat": 0.35,
+    "min": 0.45
+   },
+   {
+    "what": "the top of her hair, not the crown's green",
+    "box": [
+     0.1906,
+     0.3708,
+     0.2656,
+     0.375
+    ],
+    "hue": [
+     90,
+     150
+    ],
+    "sat": 0.35,
+    "max": 0.12
+   },
+   {
+    "what": "her fringe, not green",
+    "box": [
+     0.1719,
+     0.3771,
+     0.2656,
+     0.4271
+    ],
+    "hue": [
+     70,
+     150
+    ],
+    "sat": 0.2,
+    "max": 0.01
+   },
+   {
+    "what": "the skirt, blue",
+    "box": [
+     0.1641,
+     0.625,
+     0.2422,
+     0.6833
+    ],
+    "hue": [
+     215,
+     245
+    ],
+    "sat": 0.5,
+    "min": 0.9
+   },
+   {
+    "what": "a sleeve, blue",
+    "box": [
+     0.175,
+     0.5042,
+     0.1875,
+     0.5312
+    ],
+    "hue": [
+     215,
+     245
+    ],
+    "sat": 0.5,
+    "min": 0.9
+   }
+  ],
+  "back_right": [
+   {
+    "what": "the back of the crown, green",
+    "box": [
+     0.6203,
+     0.7125,
+     0.6406,
+     0.7271
+    ],
+    "hue": [
+     90,
+     160
+    ],
+    "sat": 0.2,
+    "min": 0.3
+   },
+   {
+    "what": "the back of her hair, not green",
+    "box": [
+     0.6094,
+     0.7375,
+     0.6469,
+     0.8021
+    ],
+    "hue": [
+     90,
+     160
+    ],
+    "sat": 0.2,
+    "max": 0.02
+   },
+   {
+    "what": "the skirt's back, blue",
+    "box": [
+     0.6016,
+     0.8292,
+     0.6484,
+     0.8542
+    ],
+    "hue": [
+     210,
+     245
+    ],
+    "sat": 0.2,
+    "min": 0.7
+   }
+  ],
+  "battle_jump_b": [
+   {
+    "what": "the skirt in battle, blue",
+    "box": [
+     0.5391,
+     0.4271,
+     0.6328,
+     0.475
+    ],
+    "hue": [
+     215,
+     245
+    ],
+    "sat": 0.5,
+    "min": 0.9
+   }
+  ]
+ },
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[remake3d\\] tint: character/pera/PCH wears 21:2846E6,22:28AA32,"
+ ],
+ "log_must_not": [
+  "OSPanic"
+ ],
+ "timeout": 900
+}

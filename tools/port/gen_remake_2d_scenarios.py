@@ -63,7 +63,7 @@ def prepare():
         # (the one Remake look switch On, as a player has it, not its parts' keys: a part's own line pins it, and every
         # row that starts from this user folder (user_from) had the icons and the menus pinned on whatever its Remake
         # look: grad_remake_icons' sets registered before its row was pressed, ti9wG2_a1)
-        "settings": {"settings_advanced": 1, "remake_look": 1},
+        "settings": {"remake_look": 1},
         "log_must": [
             "^\\[remake\\] picker \\(TTYD_REMAKE_PICK\\): ",
             # (no Prepare since the sets make themselves: remake_art_auto.cpp)
@@ -79,7 +79,7 @@ def prepare():
             "user/textures/_remake/README.txt": [],
         },
         "exit": "any",
-        "timeout": 300,
+        "timeout": 480,  # (both sets made from nothing: 300 cut a loaded machine's run short)
     }
 
 
@@ -313,6 +313,9 @@ WORLDMAP = {
 # the remake's own places (no place of the game's; on rows only): hovered, Paper Cut's own name and line. Some are
 # keys (port/remake_names.h): their shots are named by their index instead
 WORLDMAP_EXTRA = {"map1": ["#haf1c0d191db011af", "#haf1c0e191db01362"], "map4": ["tou2"], "map8": ["rsh", "#hcd36a69bc6b5e541"]}
+# the named stops' stills (a hashed stop's own name: the rows were renamed by hand, map_extra1 told nothing)
+WORLDMAP_EXTRA_SHOT = {"#haf1c0d191db011af": "map_stn1", "#haf1c0e191db01362": "map_stn2",
+                       "#hcd36a69bc6b5e541": "map_bom2"}
 # on: every picture of the map read from the set; off: the map not even looked for
 WORLDMAP_ON_LOG = ["^\\[remake ui\\] world map: (\\d+) of \\1 pictures read$"]
 WORLDMAP_OFF_LOG = ["\\[remake ui\\] world map: "]
@@ -545,7 +548,7 @@ def scenarios():
                 d["log_must"] = d["log_must"] + WORLDMAP_ON_LOG
                 at = d["input"].index("where windows")
                 for i, p in enumerate(WORLDMAP_EXTRA.get(name, [])):
-                    shot = f"map_extra{i + 1}" if p.startswith("#h") else f"map_{p}"
+                    shot = WORLDMAP_EXTRA_SHOT.get(p, f"map_extra{i + 1}") if p.startswith("#h") else f"map_{p}"
                     d["input"][at:at] = [f"wait_journal_map {p} 600", f"shot {shot}"]
                     at += 2
                     d["expect_shots"].append(shot)

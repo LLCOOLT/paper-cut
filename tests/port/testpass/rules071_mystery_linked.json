@@ -1,0 +1,51 @@
+{
+ "desc": "Remake: Mystery on with the remake linked: the roulette has its early items, drawn by its weights, read on the device",
+ "groups": [
+  "rules",
+  "rules071"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_RULE_TRACE": "1",
+  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_AUTO_BATTLE_TURNS": "200",
+  "TTYD_GOD": "1",
+  "TTYD_PARTY": "1",
+  "TTYD_MAP": "hei_01",
+  "TTYD_STORY": "70",
+  "TTYD_AUTO_PICK": "item:0xA3",
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_MUSIC_DIR": "{remakedir}"
+ },
+ "settings": {
+  "skip_any_scene": 1,
+  "rules_mystery_box": 1
+ },
+ "input": [
+  "wait 240",
+  "press_until_control b 1500",
+  "give 0xA3",
+  "battle 0",
+  "wait_seq 4 1500",
+  "wait_command mario 3000",
+  "foe_hp 60",
+  "wait 220",
+  "wait 900",
+  "end"
+ ],
+ "timeout": 900,
+ "log_must": [
+  "^\\[rule\\] rules_mystery_box on: the linked remake's roulette \\(early\\)$",
+  "^\\[rule\\] rules_mystery_box, stops on: on item 0x[0-9A-F]+$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ]
+}

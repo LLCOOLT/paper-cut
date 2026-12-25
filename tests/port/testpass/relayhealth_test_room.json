@@ -1,0 +1,62 @@
+{
+ "desc": "The relay's health: a tools' room (TTYD_SYNC_RELAY_TEST: &test= on its connections, as netmatrix's relay_bridge.py sends): host and guest play, the guest drops and comes back, both leave; /health counts none of it (no room, join, reconnect, end or close)",
+ "groups": [
+  "online",
+  "relayhealth"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "alone": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_EXIT_FRAMES": 3000
+ },
+ "online": {
+  "link": "local",
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 2900"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_EXIT_FRAMES": 3000,
+     "TTYD_SYNC_RELAY_TEST": "relayhealth"
+    }
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait 2400"
+    ],
+    "env": {
+     "TTYD_EXIT_FRAMES": 2500,
+     "TTYD_SYNC_RELAY_TEST": "relayhealth"
+    },
+    "log_must": [
+     "net: session resumed with player 1"
+    ],
+    "faults": "disconnect_at:900"
+   }
+  ],
+  "check": {
+   "linked": true,
+   "progress": false,
+   "names": false,
+   "drift": false,
+   "relay_health": {
+    "rooms.opened": 0,
+    "join.host": 0,
+    "join.guest": 0,
+    "resume.ok": 0,
+    "end.clean": 0,
+    "close.c1000": 0,
+    "close.c1001": 0
+   }
+  }
+ },
+ "timeout": 400
+}

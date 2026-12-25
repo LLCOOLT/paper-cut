@@ -1,0 +1,47 @@
+{
+ "desc": "Chapter 6 at Riverside Station (story 312), Mario back in Rogueport: the station attendant's ride goes to Riverside Station, where the story waits, not to the first ride's morning car",
+ "groups": [
+  "rows071",
+  "storystuck"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_MAP": "gor_04",
+  "TTYD_STORY": "312"
+ },
+ "settings": {
+  "background_input": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "wait 60",
+  "give 0x35",
+  "goto -300 80 100",
+  "wait 20",
+  "walk_to npc sjis:897788F5 600",
+  "press a",
+  "press_until_map a hom_00 3600",
+  "press_until_control a 3000",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "^\\[storyline\\] gor_04 to rsh_02_a at story 312: hom_00 n_bero_1 instead$",
+  "^\\[input\\] where: map 'hom_00'.*story 312\\b",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "Assertion",
+  "\\[flows\\] FAIL",
+  "\\[input\\] FAIL",
+  "\\[mapchange\\] no map"
+ ],
+ "timeout": 600
+}

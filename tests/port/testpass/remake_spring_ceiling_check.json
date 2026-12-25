@@ -1,0 +1,35 @@
+{
+ "desc": "Remake rules > Spring Jump ceilings, the remake linked: every room's roofs read on the device and counted (TTYD_SPRING_CEILING_CHECK; a path in it writes them out for a comparison on the tester's own machine).",
+ "groups": [
+  "remake_spring_ceiling"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_MAP": "tik_06",
+  "TTYD_STORY": "405",
+  "TTYD_JUMP_LOG": "1",
+  "TTYD_EXIT_FRAMES": 4000,
+  "TTYD_SPRING_CEILING_CHECK": "1"
+ },
+ "settings": {
+  "playable_luigi": 0,
+  "hold_spring": 1,
+  "remake_spring_ceiling": 1,
+  "remake_look": 0,
+  "remake_rooms": 0
+ },
+ "input": [
+  "press_until_control b 900",
+  "end"
+ ],
+ "log_must": [
+  "\\[spring ceiling\\] check: [1-9]\\d\\d roofs in 1\\d\\d rooms read from the linked remake"
+ ],
+ "log_must_not": [],
+ "timeout": 300
+}

@@ -1,0 +1,48 @@
+{
+ "desc": "Place banners (0.7.1), More place banners off (Display > HUD and pop-ups): the Pit of 100 Trials' first visit (tik_06 to jon_00, story 100) shows no banner, as before 0.7.1. Stills: none, still none",
+ "groups": [
+  "place_names",
+  "place_banners_071"
+ ],
+ "new": true,
+ "versions": [
+  "us"
+ ],
+ "env": {
+  "TTYD_MAP": "tik_06",
+  "TTYD_STORY": "100",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 6000
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "until control 1500",
+  "wait 60",
+  "practice warp jon_00",
+  "wait_map jon_00 1500",
+  "until control 1500",
+  "wait 70",
+  "shot banner",
+  "wait 260",
+  "shot gone",
+  "end"
+ ],
+ "settings": {
+  "area_banner_more": 0
+ },
+ "timeout": 300,
+ "expect_shots": [
+  "banner",
+  "gone"
+ ],
+ "log_must": [
+  "^\\[practice\\] warp: jon_00 ",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "^\\[place\\] banner for",
+  "^\\[place\\] jon:",
+  "OSPanic",
+  "font: no glyph for"
+ ]
+}

@@ -1,0 +1,66 @@
+{
+ "desc": "GitHub #104, the remake's pipe room: pipe 4, tik_17 to Twilight Town and back by the pipe there, at the first story step that opens it (221), a remake linked (the town pipe stands at our own spot all the same); before, the pipe led to another place or there was none back",
+ "groups": [
+  "world",
+  "maps_remake",
+  "pipe_room",
+  "gh104",
+  "linked"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 26000,
+  "TTYD_MAP": "tik_17",
+  "TTYD_STORY": "221",
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_MUSIC_DIR": "{remakedir}"
+ },
+ "settings": {
+  "skip_any_scene": 1,
+  "remake_pipe_room": 1
+ },
+ "input": [
+  "wait 120",
+  "press_until_control b 1500",
+  "wait 30",
+  "wait 12000  # (a fresh user folder: the room fits are made from the files first)",
+  "goto 200 45 -30",
+  "wait 60",
+  "where",
+  "shot room_4",
+  "hold down 60",
+  "until map=usu_01 900",
+  "until control 1800",
+  "until still 900",
+  "wait 30",
+  "where",
+  "shot town_4",
+  "press a",
+  "wait 60",
+  "hold down 60",
+  "until map=tik_17 900",
+  "until control 1800",
+  "until still 900",
+  "wait 30",
+  "where",
+  "shot back_4",
+  "end"
+ ],
+ "timeout": 400,
+ "log_must": [
+  "\\[input\\] where: map 'usu_01'",
+  "(?s)where: map 'tik_17'.*where: map 'usu_01'.*where: map 'tik_17'",
+  "^\\[input\\] end$",
+  "^\\[remake\\] usu_01: the pipe's place is our own$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ]
+}

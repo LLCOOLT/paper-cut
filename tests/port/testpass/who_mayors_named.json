@@ -1,0 +1,67 @@
+{
+ "desc": "Who's speaking, the two mayors on a finished file that never kept a name (a player's report: Twilight Town's mayor asked for a card game as \"?????\"): his card talk (Just talk picked) and his own talk after it are tagged Mayor Dour, named by the story past his \"Some call me Dour\"; then Petalburg's, whom Goombella's Tattle calls \"Kroop, the mayor of Petalburg\", is tagged Mayor Kroop once she has said it. Still: dour_cards",
+ "groups": [
+  "aid_who_speaks",
+  "who_speaks_names",
+  "who_speaks_people"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_AUTO_CHOICE": "*:p",
+  "TTYD_EXIT_FRAMES": 40000,
+  "TTYD_LABS": "all,-pm64_integration",
+  "TTYD_MAP": "usu_00",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_CARDS3_TALK": "twilight_mayor"
+ },
+ "settings": {
+  "who_speaks": 1,
+  "background_input": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "wait_choice 3000",
+  "wait 30",
+  "shot dour_cards",
+  "press down",
+  "wait 20",
+  "press a",
+  "wait 60",
+  "press_until_control b 3000",
+  "wait 60",
+  "practice warp nok_01",
+  "wait_map nok_01 3000",
+  "press_until_control b 3000",
+  "wait 60",
+  "tattle_all 900",
+  "wait 60",
+  "press_until_control b 1500",
+  "talk 村長 1500",
+  "wait 60",
+  "end"
+ ],
+ "log_must": [
+  "\\[cards3\\] Mayor of Twilight offered",
+  "^\\[speaker\\] Mayor Dour \\(person Mayor Dour\\)$",
+  "^\\[speaker\\] heard the name of Mayor Kroop$",
+  "^\\[speaker\\] Mayor Kroop \\(person Mayor Kroop\\)$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "STUCK",
+  "\\*\\*\\* crash",
+  "Mayor Dour, unheard",
+  "^\\[speaker\\] Koopa Troopa \\(c_nokoson\\)$"
+ ],
+ "timeout": 900,
+ "expect_shots": [
+  "dour_cards"
+ ]
+}

@@ -1,0 +1,6 @@
+# from the story chain's 06_petalburg (tools/port/rando_legs.py)
+#at 19 32 -450
+walk_to -326 -450 900
+hold down 40
+press_until_control a 3000
+walk_to e_bero 3000

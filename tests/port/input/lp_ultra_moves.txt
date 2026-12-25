@@ -1,0 +1,67 @@
+# Luigi's partners' Ultra moves (tests/port/testpass/lp_ultra_*.json): one fight with the Rogueport Sewers'
+# three Spinias (tik_01, battle 25); the move sweep uses the one move named ($TTYD_MOVE_SWEEP_ONLY) through the
+# battle menu, captures every 24 frames through it (stills of the move mid-action)
+wait 160
+maxfp 99
+fp 99
+battle 25
+wait_seq 4 2500
+shot m00
+wait 24
+shot m01
+wait 24
+shot m02
+wait 24
+shot m03
+wait 24
+shot m04
+wait 24
+shot m05
+wait 24
+shot m06
+wait 24
+shot m07
+wait 24
+shot m08
+wait 24
+shot m09
+wait 24
+shot m10
+wait 24
+shot m11
+wait 24
+shot m12
+wait 24
+shot m13
+wait 24
+shot m14
+wait 24
+shot m15
+wait 24
+shot m16
+wait 24
+shot m17
+wait 24
+shot m18
+wait 24
+shot m19
+wait 24
+shot m20
+wait 24
+shot m21
+wait 24
+shot m22
+wait 24
+shot m23
+wait 24
+shot m24
+wait 24
+shot m25
+wait 24
+shot m26
+wait 24
+shot m27
+wait 24
+wait_seq 2 30000
+wait 30
+end

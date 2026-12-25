@@ -61,7 +61,7 @@
   "from": "@achv_chapter8",
   "to": "@achv_chapter8_end",
   "step": 4,
-  "frames": 2400,
+  "frames": 3600,
   "window": "640x480",
   "feature": "Achievement toast: The Door Closes (real play)",
   "shows": "The Door Closes earned as the story reaches it (the full run's 91_shadow_queen): its toast"

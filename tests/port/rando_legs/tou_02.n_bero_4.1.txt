@@ -1,0 +1,4 @@
+# from the story chain's 40_glitzville (tools/port/rando_legs.py)
+#at -471 0 -190
+hold up 4
+press_until_map a tou_04 600

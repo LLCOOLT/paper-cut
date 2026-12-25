@@ -1,0 +1,44 @@
+{
+ "desc": "Chapter 1's end, the report's way (#support, pedestal1): Koops has left (story 62), Mario in Petalburg (nok_00); a trip to hei_13, the meadow between hei_01 and hei_00 (the sewers' pipe), now stops in hei_01 by its west way first, where the mail comes (story 63)",
+ "groups": [
+  "travel",
+  "travel_story",
+  "pedestal1"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "settings": {
+  "fast_travel": 1
+ },
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 12000,
+  "TTYD_MAP": "nok_00",
+  "TTYD_STORY": "62",
+  "TTYD_AREA_RECORD": "{repo}/tests/port/testpass/travel/record_ch2.txt",
+  "TTYD_TRAVEL_TO": "hei_13",
+  "TTYD_TRAVEL_TO_AFTER": "400"
+ },
+ "input": [
+  "wait 1000",
+  "press_until_control a 4000",
+  "wait 900",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "^\\[travel\\] story stop: hei_01 w_bero first \\(.*story 62\\)",
+  "^\\[travel\\] story stop: over \\(story 63, ",
+  "^\\[input\\] where: map 'hei_13'.*story 63\\b"
+ ],
+ "log_must_not": [
+  "^\\[travel\\] (refused|dropped)",
+  "story stop: no scene",
+  "story stop: dropped",
+  "OSPanic",
+  "Assertion"
+ ],
+ "timeout": 600
+}

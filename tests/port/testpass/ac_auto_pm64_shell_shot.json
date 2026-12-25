@@ -44,8 +44,6 @@
   "wait 40",
   "press down",
   "wait 10",
-  "press down",
-  "wait 10",
   "wait 10",
   "shot moves",
   "press a",

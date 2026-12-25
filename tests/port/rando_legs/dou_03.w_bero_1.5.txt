@@ -1,0 +1,13 @@
+# from the story chain's 68_floodgate (tools/port/rando_legs.py)
+#at 158 275 -540
+walk_to 150 -440 200
+wait 20
+press y
+wait 150
+walk_to -171 -300 900
+walk_to -171 -200 300
+wait 60
+walk_to -171 -60 600
+walk_to -171 100 600
+walk_to -450 100 900
+walk_to w_bero_1 600

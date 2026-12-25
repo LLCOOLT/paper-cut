@@ -1,0 +1,54 @@
+{
+ "desc": "Input parity, the mouse in the field: a click's walk to an NPC is the player's to take back: in Rogueport's plaza a left click on the bearded trader some way off (NPC 17) starts Mario's walk, and the keyboard's stick a moment later ends it at once (no talk, no A); a click on the bare ground is still a co-op ping",
+ "groups": [
+  "input_parity",
+  "mouse_partner",
+  "field_click"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_EXIT_FRAMES": 3000
+ },
+ "settings": {
+  "background_input": 1,
+  "coop_pings": 1
+ },
+ "input": [
+  "press_until_control b 900",
+  "goto -330 0 60",
+  "until still 300",
+  "wait 20",
+  "dev click npc:17",
+  "dev wait 12",
+  "dev key down 20",
+  "dev wait 120",
+  "shot stopped",
+  "dev expect control",
+  "dev click 0.2 0.85",
+  "dev wait 30",
+  "where after",
+  "end"
+ ],
+ "expect_shots": [
+  "stopped"
+ ],
+ "log_must": [
+  "^\\[menu\\] a click on .+ in the field: Mario walks up to talk \\(A there\\)$",
+  "^\\[menu\\] the click's walk to .+ stopped: the player's own input$",
+  "^\\[ping\\] player 1 sent a ping at -?\\d+, -?\\d+ \\(a click or tap\\)$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "the click's walk reached",
+  "\\[flows\\] FAIL",
+  "OSPanic",
+  "STUCK"
+ ],
+ "timeout": 300
+}

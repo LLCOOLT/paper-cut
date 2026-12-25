@@ -1,0 +1,59 @@
+{
+ "desc": "The Party tab's Luigi's partners page shows each one's next rank moment after his stars (story 300): Blooey (Super, one star) 'Ultra after ch. 6', Right to Jerry 'Ultra after ch. 7', Right to Torque, to Hayzee (Normal) 'Super after ch. 6'. Shots: Blooey's page, Hayzee's",
+ "groups": [
+  "luigi_partners",
+  "lprank"
+ ],
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": 300,
+  "TTYD_PARTY": "1,2,3,4,5,6,7",
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_EXIT_FRAMES": 5000,
+  "TTYD_LUIGI_JOINED": 126,
+  "TTYD_LUIGI_WORN": "1"
+ },
+ "settings": {
+  "pm64_partners": 0,
+  "luigi_partners": 1,
+  "background_input": 1
+ },
+ "input": [
+  "wait 120",
+  "press_until_control b 1500",
+  "wait 30",
+  "press_until_menu start 600",
+  "wait 40",
+  "press_until_tab right 1 600",
+  "wait 40",
+  "press a",
+  "wait 60",
+  "shot blooey",
+  "press right",
+  "wait 70",
+  "press right",
+  "wait 70",
+  "press right",
+  "wait 70",
+  "shot browse_3",
+  "end"
+ ],
+ "expect_shots": [
+  "blooey",
+  "browse_3"
+ ],
+ "log_must": [
+  "^\\[party\\] next rank: Blooey: Ultra after ch\\. 6$",
+  "^\\[party\\] next rank: Hayzee: Super after ch\\. 6$"
+ ],
+ "timeout": 400,
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[story\\] STUCK"
+ ]
+}

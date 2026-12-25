@@ -1,0 +1,66 @@
+{
+ "desc": "A house and its lamps (nok_01, a Koopa's house): on the street the house's lamps are out (multiplier 0); as Mario is inside, its lamps play their own inside clip at full and the room's light moves to the house's slot over the door's time, with nothing loaded; out again, the lamps fade after the door's wait and the light goes back to the room's own. Captures inside and after",
+ "groups": [
+  "remake_rooms",
+  "remake_light"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_MAP": "nok_01",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 4000,
+  "TTYD_WINDOW_SIZE": "1280x720",
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_ROOMS_DEV": "1",
+  "TTYD_REMAKE_SUBPARAMS_LOG": "1"
+ },
+ "settings": {
+  "skip_scenes": 1,
+  "skip_any_scene": 1,
+  "background_input": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1
+ },
+ "input": [
+  "press_until_control b 900",
+  "wait 240",
+  "goto A_taro_doa",
+  "wait 60",
+  "stick 0 60 4",
+  "wait 2",
+  "press a",
+  "wait 240",
+  "shot inside",
+  "goto A_taro_doa",
+  "wait 30",
+  "stick 0 -60 4",
+  "wait 2",
+  "press a",
+  "wait 300",
+  "shot outside",
+  "end"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[remake3d\\] house light nok_01 \\S+: C[0-9]+ over [0-9]+ frames",
+  "^\\[remake3d\\] house light nok_01 \\S+: back to the room's own over [0-9]+ frames",
+  "house \\S+: clip \\S+ asked, not in its file, plays \\S+, multiplier 0\\.00",
+  "house \\S+: clip \\S+ asked, there, plays \\S+, multiplier 1\\.00",
+  "^\\[remake3d\\] light nok_01: state \\S+, by the set's own slots: nothing loaded"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\[input\\] FAIL",
+  "^\\[subparams\\] blend [A-Za-z0-9]+ UNEVEN"
+ ],
+ "timeout": 600,
+ "expect_shots": [
+  "inside",
+  "outside"
+ ]
+}

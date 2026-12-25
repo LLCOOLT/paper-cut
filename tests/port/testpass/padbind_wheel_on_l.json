@@ -1,0 +1,34 @@
+{
+ "desc": "Wheel on L, on by default (a settings file with no wheel_on_l key): the partner wheel's controller button is the left shoulder and Paper notes' the left stick press; the left stick press held in Rogueport opens nothing, the left shoulder held opens the partner wheel, let go it closes (TTYD_PADBIND_TEST)",
+ "groups": [
+  "menus",
+  "padbind",
+  "fieldfix"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "30",
+  "TTYD_PARTY": "1",
+  "TTYD_EXIT_FRAMES": 30000,
+  "TTYD_PADBIND_TEST": "xbox:lwheel"
+ },
+ "log_must": [
+  "\\[padbind\\] lwheel: Partner wheel \\(hold\\) LB, Paper notes LS, setting on",
+  "\\[padbind\\] lwheel: the left stick pressed held: the partner wheel not open",
+  "\\[padbind\\] lwheel: L held: the partner wheel open",
+  "\\[padbind\\] lwheel: L let go: the partner wheel closed",
+  "\\[padbind\\] lwheel: done"
+ ],
+ "log_must_not": [
+  "\\[padbind\\].*(STILL|OPEN|NOT open|no virtual controller)"
+ ],
+ "timeout": 150,
+ "settings": {
+  "background_input": 1,
+  "partner_wheel": 1
+ }
+}

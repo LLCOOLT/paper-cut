@@ -1,0 +1,6 @@
+# from the story chain's 87_riddle_tower (tools/port/rando_legs.py)
+#at -49 20 102
+walk_to -38 178 400
+party 5
+wait 30
+walk_to se_bero_1 3000

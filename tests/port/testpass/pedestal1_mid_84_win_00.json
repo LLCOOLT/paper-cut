@@ -1,0 +1,44 @@
+{
+ "desc": "Fast travel mid-chapter (pedestal1): at story 84 (STORY_STG2_06_THE_SKETCH) the step in win_00 (chapter 2: the Shadow Sirens) waits; a trip to a room of its area, win_01 to win_02, stops in win_00 first so its scene plays (or ends there when it waits for a walk), never past it (here the scene is the Shadow Sirens' fight: the trip waits it out, then goes on)",
+ "groups": [
+  "travel",
+  "travel_story",
+  "pedestal1",
+  "pedestal1_mid"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "settings": {
+  "fast_travel": 1
+ },
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_GOD": 1,
+  "TTYD_EXIT_FRAMES": 30000,
+  "TTYD_MAP": "win_01",
+  "TTYD_STORY": "84",
+  "TTYD_AREA_RECORD": "{repo}/tests/port/testpass/travel/record_ch8.txt",
+  "TTYD_TRAVEL_TO": "win_02",
+  "TTYD_TRAVEL_TO_AFTER": "400",
+  "TTYD_GOD_POWER": 2
+ },
+ "input": [
+  "wait 6000",
+  "press_until_control a 15000",
+  "wait 600",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "^\\[travel\\] story stop: win_00 \\S+ first \\(.*story 84\\), then win_02",
+  "^\\[travel\\] story stop: over \\(story (?!84\\b)\\d+, "
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "Assertion"
+ ],
+ "timeout": 900
+}

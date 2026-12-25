@@ -1,0 +1,55 @@
+{
+ "groups": [
+  "choice139"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "library": [
+  "us"
+ ],
+ "user_from": "remake2d_prepare",
+ "desc": "Text from the remake keeps the values the script puts in a message (the sweep after #139: Merlon's 'to power up ?'). In Rogueport (gor_01) with Text from the remake on (the tester's own remake linked), dev msg reads four messages as the game would show them: the shop's price question (gor_shop1_00) and its sell offer (gor_shop1_08) in the remake's words with the disc's <NUM> coin<S> and <ITEM> in its value tags' places; the badge shop's price (badgeshop_00), whose remake line asks its values in another order (BP first), as the disc's line; a battle's 'You got' (btl_msg_get_item), the remake's item-with-article as the disc's <AN><ITEM>. Each logged. Then Mario's own talk to the shopkeeper's choice, as ever",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 6000,
+  "TTYD_REMAKE_ROOT": "{remakedir}"
+ },
+ "settings": {
+  "background_input": 1,
+  "remake_text_lang": 1
+ },
+ "timeout": 600,
+ "input": [
+  "wait 300",
+  "dev msg gor_shop1_00",
+  "dev msg gor_shop1_08",
+  "dev msg badgeshop_00",
+  "dev msg btl_msg_get_item",
+  "wait 10",
+  "shot room",
+  "end"
+ ],
+ "expect_shots": [
+  "room"
+ ],
+ "log_must": [
+  "^\\[remake text\\] on: ",
+  "^\\[remake text\\] gor_shop1_00: the remake's values \\(nps\\) in the disc's places$",
+  "^\\[flows\\] msg gor_shop1_00: .*<NUM> coin<S>.*<ITEM>",
+  "^\\[flows\\] msg gor_shop1_08: .*<NUM> coin<S>.*<ITEM>",
+  "^\\[remake text\\] badgeshop_00: the remake's values \\(\\w+\\) don't fit the disc's \\(npsn\\): the disc's text$",
+  "^\\[flows\\] msg badgeshop_00: .*<NUM> coin<S>.*%d BP",
+  "^\\[flows\\] msg btl_msg_get_item: You got .*<AN><ITEM>",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "SIGSEGV",
+  "\\*\\*\\* crash",
+  "^\\[flows\\] msg [a-z_0-9]+: .*(need  coin|pay you  coin|got !)"
+ ]
+}

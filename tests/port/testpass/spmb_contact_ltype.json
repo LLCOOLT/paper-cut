@@ -1,0 +1,66 @@
+{
+ "desc": "Brobot L-type (Mr. L's rematch) touched where it's drawn: held at 60% of its HP ($TTYD_SPMB_HOLD), Mario plays each jump and hammer in turn and brings in each partner for its first move ($TTYD_AUTO_PICK, $TTYD_AUTO_PARTY_PICK); each hit logged with where its attacker is against the robot's drawn outline ($TTYD_BOSS_CONTACT, contact_* shot as it lands). Must: jumps land on its head and hammers and partners stop in front of its feet, none THROUGH it, its shadow about its size. The report: attackers passed right through the robot (a playtest, 2026-12-21)",
+ "groups": [
+  "spm_bosses",
+  "boss_contact"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "60",
+  "TTYD_EXIT_FRAMES": 60000,
+  "TTYD_GOD": "1",
+  "TTYD_PARTY": "2,1,3,4,5,6,7",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_SPM_SOURCE": "{spmdisc}",
+  "TTYD_SPMB_TEST": "5",
+  "TTYD_SPMB_LTYPE": "1",
+  "TTYD_BOSS_CONTACT": "shots",
+  "TTYD_BADGES": "0xF0,0xF1,0xF7",
+  "TTYD_AUTO_PICK": "move:0:0,move:0:1,move:0:2,move:0:3,move:0:4,move:1:0,move:1:1,move:1:2,move:1:3,party:1,party:2,party:3,party:4,party:5,party:6,party:7",
+  "TTYD_AUTO_PARTY_PICK": "move:6:0,move:6:0,move:6:0,move:6:0,move:6:0,move:6:0,move:6:0,move:6:0,move:6:0,move:6:0,move:6:0,move:6:0,move:6:0,move:6:0,move:6:0,move:6:0,move:6:0,move:6:0,move:6:0,move:6:0,move:6:0,move:6:0,move:6:0,move:6:0",
+  "TTYD_SPMB_HOLD": "60"
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1,
+  "spm_bosses": 1
+ },
+ "input": [
+  "wait 240",
+  "press_until_control b 3000",
+  "wait 600",
+  "talk pc_spmb_5 30000",
+  "wait_seq 4 1500",
+  "wait_battle 600",
+  "shot battle",
+  "wait_battle 15000",
+  "end"
+ ],
+ "log_must": [
+  "^\\[spmb\\] Mr\\. L: his rematch, in Brobot L-type",
+  "^\\[spmb\\] Mr\\. L \\(second form\\): touched [0-9]+ ahead of its middle",
+  "^\\[contact\\] Mr\\. L: its shadow .*: OK$",
+  "^\\[contact\\] Mr\\. L: jump by kind .*: OK$",
+  "^\\[contact\\] Mr\\. L: hammer by kind .*: OK$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "STUCK",
+  "\\*\\*\\* crash",
+  "^\\[contact\\] .*: (THROUGH|SHORT|OVERSIZED|SMALL)$"
+ ],
+ "timeout": 2700,
+ "expect_shots": [
+  "battle"
+ ]
+}

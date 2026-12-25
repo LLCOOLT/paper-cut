@@ -1,0 +1,53 @@
+{
+ "desc": "Partner chats at inns repeat (Lab inn_chats, TTYD_INN_CHAT=repeat: every chat of the chapter counts as heard and the 1-in-10 repeat chance hits): a rest at the Rogueport inn in chapter 2 with Goombella and Flurrie plays chat 2 again, then the morning as ever. Control comes back in the morning: the harness's story kick talks to the innkeeper again only once Mario's keys are on (frame 3600 or later)",
+ "groups": [
+  "inn_chats"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "user_files": [
+  "tests/port/testpass/world/mods"
+ ],
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "120",
+  "TTYD_PARTY": "1,5",
+  "TTYD_INN_CHAT": "repeat",
+  "TTYD_EXIT_FRAMES": 4400,
+  "TTYD_STORY_KICK": "talk:kinopio_house_talk_evt",
+  "TTYD_STORY_KICK_AFTER": "60",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_AUTO_TEXT_DELAY": "90",
+  "TTYD_SHOT": "2300,2350,2400,2450,2500,2550,2600,2650,2700,2750,2800,2850,2900,2950,3000,3050,3100,3150,3200,3250,3300,3350,3400,3450,3500,3550,3600,3650,3700",
+  "TTYD_LABS": "inn_chats"
+ },
+ "input": [
+  "wait 1300",
+  "shot clip_start",
+  "wait 2600",
+  "where",
+  "shot clip_end",
+  "end"
+ ],
+ "timeout": 400,
+ "log_must": [
+  "test-items: gave true",
+  "^\\[inn-chat\\] played again 2: chapter 2, partners 1 and 5$",
+  "^\\[inn-chat\\] line \\d+: ",
+  "^\\[burst\\] \\S*clip_end: until frame",
+  "^\\[story\\] frame (3[6-9]|[4-9]\\d)\\d\\d: kick talk:"
+ ],
+ "clip": {
+  "from": "@clip_start",
+  "to": "@clip_end",
+  "step": 4,
+  "width": 480,
+  "feature": "Partner chats at inns",
+  "shows": "a heard chat playing again, then the morning"
+ },
+ "black_ok": [
+  "clip_start"
+ ]
+}

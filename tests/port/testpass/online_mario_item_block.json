@@ -1,0 +1,151 @@
+{
+ "desc": "the guest playing Mario jumps into a ? Block in Petal Meadows: what comes out is in both games' bags",
+ "groups": [
+  "online",
+  "online_aurora"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_MAP": "hei_00",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1,2",
+  "TTYD_GSWF": "0,235",
+  "TTYD_EXIT_FRAMES": 7600
+ },
+ "online": {
+  "pace": 60,
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 200",
+     "wait 900",
+     "goto 450 1 0",
+     "wait 1000",
+     "wait 80",
+     "shot s00",
+     "wait 80",
+     "shot s01",
+     "wait 80",
+     "shot s02",
+     "wait 80",
+     "shot s03",
+     "wait 80",
+     "shot s04",
+     "wait 80",
+     "shot s05",
+     "wait 80",
+     "shot s06",
+     "wait 80",
+     "shot s07",
+     "wait 80",
+     "shot s08",
+     "wait 80",
+     "shot s09",
+     "wait 80",
+     "shot s10",
+     "wait 80",
+     "shot s11",
+     "wait 80",
+     "shot s12",
+     "wait 80",
+     "shot s13",
+     "wait 80",
+     "shot s14",
+     "wait 80",
+     "shot s15",
+     "wait 80",
+     "shot s16",
+     "wait 80",
+     "shot s17",
+     "wait 80",
+     "shot s18",
+     "wait 80",
+     "shot s19",
+     "wait 80",
+     "shot s20",
+     "wait 80",
+     "shot s21",
+     "wait 80",
+     "shot s22",
+     "wait 80",
+     "shot s23",
+     "wait 1200"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_SYNC_SEAT_YES": "1",
+     "TTYD_AUTO_CHOICE": "*:0"
+    },
+    "settings": {
+     "skip_any_scene": 0
+    },
+    "log_must": [
+     "status: party.* 1 items"
+    ],
+    "log_must_not": []
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait 1200",
+     "wait 200",
+     "press a",
+     "wait 30",
+     "shot a00",
+     "wait 30",
+     "shot a01",
+     "wait 30",
+     "shot a02",
+     "wait 30",
+     "shot a03",
+     "wait 30",
+     "shot a04",
+     "wait 30",
+     "shot a05",
+     "wait 30",
+     "shot a06",
+     "wait 30",
+     "shot a07",
+     "wait 30",
+     "shot a08",
+     "wait 30",
+     "shot a09",
+     "press a",
+     "wait 60",
+     "press a",
+     "wait 120",
+     "wait 30",
+     "shot b00",
+     "wait 30",
+     "shot b01",
+     "wait 30",
+     "shot b02",
+     "wait 30",
+     "shot b03",
+     "wait 60"
+    ],
+    "env": {
+     "TTYD_SYNC_SEAT_ASK_AT": "700:1",
+     "TTYD_SYNC_LIST_PICK": "0,b,b,b",
+     "TTYD_AUTO_CHOICE": "*:0"
+    },
+    "log_must": [
+     "\\[sync\\].*seats now 1:2 2:1",
+     "status: party.* 1 items"
+    ],
+    "log_must_not": []
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false
+  }
+ },
+ "timeout": 900
+}

@@ -1,0 +1,55 @@
+{
+ "desc": "Input parity, the mouse in the field: in Rogueport's plaza a left click on the bearded trader some way off (NPC 17, not one Mario can talk to yet) walks Mario up to him and A is pressed there: his talk opens, as a controller's player walking up and pressing A would; the click never pings (pings on)",
+ "groups": [
+  "input_parity",
+  "mouse_partner",
+  "field_click"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_EXIT_FRAMES": 3000
+ },
+ "settings": {
+  "background_input": 1,
+  "coop_pings": 1
+ },
+ "input": [
+  "press_until_control b 900",
+  "goto -330 0 60",
+  "until still 300",
+  "wait 20",
+  "shot before",
+  "dev click npc:17",
+  "dev wait 30",
+  "shot walking",
+  "dev until message up 480",
+  "dev wait 30",
+  "shot talking",
+  "where after",
+  "end"
+ ],
+ "expect_shots": [
+  "before",
+  "walking",
+  "talking"
+ ],
+ "log_must": [
+  "^\\[menu\\] a click on .+ in the field: Mario walks up to talk \\(A there\\)$",
+  "^\\[menu\\] the click's walk reached .+ after \\d+ frames: talk \\(A\\)$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\[ping\\] player 1 sent a ping",
+  "the click's walk to .* stopped",
+  "\\[flows\\] FAIL",
+  "OSPanic",
+  "STUCK"
+ ],
+ "timeout": 300
+}

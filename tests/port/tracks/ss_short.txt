@@ -1,0 +1,10 @@
+# A tracks.txt as a link with one track left it (made up): the player's own lines among Paper Cut's.
+
+BGM_TITLE1 = STRM_BGM_TITLE
+# BGM_STG1_HEI1 = my_old_pick
+BGM_STG7_MON1 = 
+# BGM_STG7_BOM1 = 
+
+# Its tracks:
+#   STRM_BGM_TITLE                           Title
+#   my_old_pick                              My old pick

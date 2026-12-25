@@ -1,0 +1,97 @@
+{
+ "desc": "Remake look, Play as Luigi: the L on his cap reads right standing, walking, in the middle of a turn and walking away, facing right and left (remake_3d_sideclips.inc; remake_sideclips_test) (stills and a clip)",
+ "groups": [
+  "rmturn"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "library": [
+  "us"
+ ],
+ "env": {
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_STORY": "405",
+  "TTYD_WINDOW_SIZE": "1280x720",
+  "TTYD_MAP": "gor_01",
+  "TTYD_REMAKE_TURN_LOG": "1",
+  "TTYD_EXIT_FRAMES": 6000,
+  "TTYD_PARTY": "1"
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "remake_look": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1,
+  "remake_text_lang": 1,
+  "widescreen": 1,
+  "playable_luigi": 1
+ },
+ "timeout": 600,
+ "input": [
+  "press_until_control b 1500",
+  "wait 60 # settle",
+  "stick 90 0 20",
+  "wait 40 # the turn ends",
+  "shot right_stand",
+  "stick -90 0 3",
+  "shot left_turning",
+  "stick -90 0 17",
+  "shot left_walk",
+  "wait 40 # the turn ends",
+  "shot left_stand",
+  "stick 10 90 30",
+  "shot away_right_walk",
+  "wait 40 # the turn ends",
+  "shot away_right_stand",
+  "stick -10 90 30",
+  "shot away_left_walk",
+  "wait 40 # the turn ends",
+  "shot away_left_stand",
+  "stick 0 -90 40",
+  "shot toward_walk",
+  "stick 90 0 3",
+  "shot right_turning",
+  "stick 90 0 17",
+  "shot right_walk",
+  "wait 40 # the turn ends",
+  "shot right_again",
+  "wait 5",
+  "end"
+ ],
+ "clip": {
+  "from": "@right_stand",
+  "to": "@right_again",
+  "step": 2,
+  "feature": "Luigi's L",
+  "shows": "right -> left -> away both ways -> toward -> right"
+ },
+ "expect_shots": [
+  "right_stand",
+  "left_turning",
+  "left_walk",
+  "left_stand",
+  "away_right_walk",
+  "away_right_stand",
+  "away_left_walk",
+  "away_left_stand",
+  "toward_walk",
+  "right_turning",
+  "right_walk",
+  "right_again"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[remake3d\\] side clips \\S+: \\d+ pairs"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "^\\[remake3d\\] back c_luigi"
+ ]
+}

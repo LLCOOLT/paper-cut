@@ -1,0 +1,69 @@
+{
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "timeout": 900,
+ "desc": "Open world: Storage Key 1 from elsewhere at the storage room's door in rank 10 (story 138): it opens and Mario walks in, as the logic counts on, and the ranks' story stays (it went to 147 and skipped the Super Hammer's scene)",
+ "groups": [
+  "rando",
+  "randofull"
+ ],
+ "env": {
+  "TTYD_STORY": "21",
+  "TTYD_OPEN_SEED": "RFDEFAULT1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_GOD_POWER": "2",
+  "TTYD_EXIT_FRAMES": 40000,
+  "TTYD_MAP": "tou_04,s_bero_6",
+  "TTYD_PARTY": "1,2,3,4,5,6",
+  "TTYD_OPEN_TRACKS": "3:138",
+  "TTYD_OPEN_ITEMS": "0x12,2,7,10"
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control a 3000",
+  "where",
+  "walk_to 0 -525 1500",
+  "press_until_control a 3000",
+  "walk_to 0 -525 600",
+  "hold down 6",
+  "press a",
+  "wait 60",
+  "press a",
+  "press_until_control a 3000",
+  "where",
+  "where flag 2436",
+  "walk_to s_bero_4 stop 600",
+  "hold down 4",
+  "press_until_map a tou_06 900",
+  "press_until_control a 6000",
+  "where",
+  "walk_to n_bero stop 900",
+  "hold up 4",
+  "press_until_map a tou_04 900",
+  "press_until_control a 3000",
+  "where",
+  "walk_to s_bero_4 stop 600",
+  "hold down 4",
+  "press_until_map a tou_06 900",
+  "press_until_control a 3000",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "story 138 kept \\(the storage room's own step: 147",
+  "story 138 kept \\(the storage room's own step: 148",
+  "where flag [^\\n]*2436[^\\n]*= 1",
+  "where: map 'tou_06'",
+  "\\[input\\] end"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "story 138 -> 14"
+ ]
+}

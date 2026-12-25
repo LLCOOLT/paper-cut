@@ -1,0 +1,67 @@
+{
+ "desc": "The remake's partner ring by the mouse: the swap key held, the mouse moved onto Flurrie, let go",
+ "groups": [
+  "rmwheel",
+  "rmwheel_motion"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_MUSIC_DIR": "{remakedir}",
+  "TTYD_REMAKE_SFX": "1",
+  "TTYD_REMAKE_SFX_LOG": "1",
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1,2,3,4,5,6,7",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 30000
+ },
+ "settings": {
+  "background_input": 1,
+  "playable_luigi": 0,
+  "widescreen": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "remake_levels_060": 1,
+  "remake_look": 2,
+  "remake_menus": 1,
+  "remake_rooms": 0,
+  "remake_sfx_on": 1,
+  "wheel_on_l": 0
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "dev pad 1 attach",
+  "dev wait 30",
+  "until still 1320",
+  "wait 7200  # (a fresh user folder: the remake's sound tables are made from its files first, a minute or two)",
+  "shot clip_start",
+  "dev hover 0.5 0.9",
+  "dev wait 10",
+  "dev hold key kb_v 90",
+  "dev wait 30",
+  "dev hover 0.72 0.5",
+  "dev wait 100",
+  "shot clip_end",
+  "wait 60",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[wheel\\] remake ring: let go on 5, chosen, then it closes",
+  "^\\[remake sfx\\] own #hbccaad2604571a91 ",
+  "^\\[remake sfx\\] own #h2ce2e50d85957263 ",
+  "^\\[wheel\\] partner 5 chosen"
+ ],
+ "log_must_not": [
+  "\\[flows\\] (FAIL|STUCK)",
+  "\\*\\*\\* crash"
+ ],
+ "timeout": 900
+}

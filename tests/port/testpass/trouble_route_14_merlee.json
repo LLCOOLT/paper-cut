@@ -1,0 +1,65 @@
+{
+ "desc": "#14's hint walked: through the bars in Paper Mode, the right-hand pipe in the first room of the sewers leads to the back, and Merlee's house is there",
+ "groups": [
+  "remake_pages",
+  "troubles"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_MAP": "tik_01",
+  "TTYD_STORY": "120",
+  "TTYD_PARTY": "1,2,3,4,5,6,7",
+  "TTYD_GOD": "1",
+  "TTYD_EXIT_FRAMES": 12000
+ },
+ "settings": {
+  "skip_any_scene": 1,
+  "background_input": 1
+ },
+ "input": [
+  "press_until_control b 1200",
+  "wait 60",
+  "where start",
+  "wait 60",
+  "shot 01_first_room",
+  "walk_to 290 -10 900",
+  "hold r+up 60",
+  "wait 20",
+  "where behind_bars",
+  "shot 02a_bars",
+  "walk_to dokan_4 stop 600",
+  "where pipe",
+  "shot 02_right_pipe",
+  "hold down 60",
+  "wait 240",
+  "press_until_control b 900",
+  "where back",
+  "shot 03_back",
+  "walk_to w_dero_2 1800",
+  "wait_map tik_12 600",
+  "press_until_control b 900",
+  "shot 04_merlee",
+  "end"
+ ],
+ "expect_shots": [
+  "01_first_room",
+  "02a_bars",
+  "02_right_pipe",
+  "03_back",
+  "04_merlee"
+ ],
+ "log_must": [
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "not reached"
+ ],
+ "timeout": 600
+}

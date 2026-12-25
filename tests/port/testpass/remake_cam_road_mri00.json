@@ -1,0 +1,62 @@
+{
+ "desc": "Remake camera, mri_00: Punio's second scene at the sealed tree; as it ends the road to the secret entrance goes on in the room (the story moved on); the view moves there in a blend, never in one frame (the first build cut 170 units)",
+ "groups": [
+  "remake_cam"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_MAP": "mri_00",
+  "TTYD_STORY": "75",
+  "TTYD_EXIT_FRAMES": 6000,
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_CAM_FRAMELOG": "1",
+  "TTYD_PARTY": "1"
+ },
+ "settings": {
+  "skip_any_scene": 0,
+  "background_input": 1,
+  "remake_look": 1,
+  "remake_rooms": 1,
+  "aspect_ratio": 2,
+  "window_w": 1280,
+  "window_h": 720
+ },
+ "input": [
+  "press_until_control b 900",
+  "goto 40 155 -200",
+  "wait 120",
+  "shot clip_start",
+  "talk ガイド 900",
+  "press_until_control b 2400",
+  "wait 150",
+  "shot clip_end",
+  "wait 10",
+  "end"
+ ],
+ "clip": {
+  "from": "@clip_start",
+  "to": "@clip_end",
+  "step": 2,
+  "width": 480,
+  "feature": "The road to the secret entrance",
+  "shows": "Remake camera, mri_00: Punio's second scene at the sealed tree; as it ends the r"
+ },
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[remake-cam\\] mri_00: curve #h3552da98f6b815d4 on \\(the story moved on\\)"
+ ],
+ "repeat_ok": [
+  "\\[rcam(frame|pose)\\]"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\[input\\] FAIL",
+  "^\\[remake-cam\\] mri_00: on curve #h3552da98f6b815d4\\s*\\n(?:(?!\\[camframe\\]).*\\n)*\\[camframe\\] \\d+ .*\\n\\[camframe\\] jerk"
+ ],
+ "timeout": 600
+}

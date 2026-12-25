@@ -1,0 +1,96 @@
+{
+ "desc": "The same with the finale's light off",
+ "groups": [
+  "rmfin"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_MAP": "gor_01,sekai_yami1",
+  "TTYD_STORY": "400",
+  "TTYD_EXIT_FRAMES": 40000,
+  "TTYD_SHOT_FINAL": "1",
+  "TTYD_WINDOW_SIZE": "1280x720",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_MODELS": "1",
+  "TTYD_REMAKE_MAPS": "1",
+  "TTYD_REMAKE_FINALE": "0"
+ },
+ "settings": {
+  "skip_any_scene": 0,
+  "background_input": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1
+ },
+ "input": [
+  "wait 75 # dwell",
+  "shot gor_01_0",
+  "wait 75 # dwell",
+  "shot gor_01_1",
+  "wait 75 # dwell",
+  "shot gor_01_2",
+  "wait 75 # dwell",
+  "shot gor_01_3",
+  "wait_map nok_01 6000",
+  "wait 75 # dwell",
+  "shot nok_01_0",
+  "wait 75 # dwell",
+  "shot nok_01_1",
+  "wait 75 # dwell",
+  "shot nok_01_2",
+  "wait 75 # dwell",
+  "shot nok_01_3",
+  "wait_map mri_00 6000",
+  "wait 75 # dwell",
+  "shot mri_00_0",
+  "wait 75 # dwell",
+  "shot mri_00_1",
+  "wait 75 # dwell",
+  "shot mri_00_2",
+  "wait 75 # dwell",
+  "shot mri_00_3",
+  "wait_map tou_01 6000",
+  "wait 75 # dwell",
+  "shot tou_01_0",
+  "wait 75 # dwell",
+  "shot tou_01_1",
+  "wait 75 # dwell",
+  "shot tou_01_2",
+  "wait 75 # dwell",
+  "shot tou_01_3",
+  "wait_map las_29 6000",
+  "where",
+  "end"
+ ],
+ "expect_shots": [
+  "gor_01_0",
+  "gor_01_1",
+  "gor_01_2",
+  "gor_01_3",
+  "nok_01_0",
+  "nok_01_1",
+  "nok_01_2",
+  "nok_01_3",
+  "mri_00_0",
+  "mri_00_1",
+  "mri_00_2",
+  "mri_00_3",
+  "tou_01_0",
+  "tou_01_1",
+  "tou_01_2",
+  "tou_01_3"
+ ],
+ "log_must": [
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "the finale's"
+ ],
+ "timeout": 900,
+ "new": true
+}

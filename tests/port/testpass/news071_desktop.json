@@ -1,0 +1,58 @@
+{
+ "desc": "news071: the launcher's What's new card for 0.7.1 on a 0.7.0 player's settings.txt (launcher_news_seen 700), desktop 16:9 (1280x720): due at 0.7.1 (701), its eleven lines; Return on the focused first line (Day and night) goes to Settings with it found, and marks the card seen (701)",
+ "groups": [
+  "menus",
+  "launcher",
+  "news071"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "library": [
+  "us"
+ ],
+ "user_files": [
+  "tests/port/upgrade/0.7.0/news/settings.txt>settings.txt"
+ ],
+ "settings": {
+  "window_w": 1280,
+  "window_h": 720
+ },
+ "env": {
+  "TTYD_NO_LAUNCHER": null,
+  "TTYD_LAUNCHER_NEWS": "auto",
+  "TTYD_LAUNCHER_STILL": 1,
+  "TTYD_LAUNCHER_SHOT_EXIT": 1,
+  "TTYD_SETTINGS_TABS_LOG": 1,
+  "TTYD_WINDOW_POS": null,
+  "TTYD_WINDOW_SIZE": "1280x720",
+  "TTYD_TR_MISS": "{out}/tr_miss.txt",
+  "TTYD_TEXT_FIT": "{out}/fit.txt",
+  "TTYD_LAUNCHER_INPUT": "5:enter",
+  "TTYD_LAUNCHER_SHOT": "4:news071_desktop_card,8:news071_desktop_landed"
+ },
+ "expect_shots": [
+  "news071_desktop_card",
+  "news071_desktop_landed"
+ ],
+ "log_must": [
+  "^\\[launcher\\] news due: 1 \\(build 0\\.7\\.1 = 701, seen 700\\)$",
+  "^\\[launcher\\] news card: 11 lines",
+  "^\\[launcher\\] test input: enter$",
+  "^\\[launcher\\] news: news_daynight pressed: tab 1, page -, search Day and night$",
+  "^\\[launcher\\] news seen: 701$",
+  "^\\[settings\\] search \"Day and night\" on the launcher's page: [1-9]\\d* found \\(in: [^)]*Graphics"
+ ],
+ "log_must_not": [
+  "test input: [^\\n]*no such item"
+ ],
+ "file_must_not": {
+  "fit.txt": [
+   "launcher news line"
+  ]
+ },
+ "exit": "any",
+ "timeout": 300,
+ "disc": false
+}

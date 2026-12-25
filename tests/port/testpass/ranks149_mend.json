@@ -1,0 +1,51 @@
+{
+ "desc": "#149's mending: a file that paid Merlon for ranks the partners don't hold (9 Shine Sprites found, none held, Goombella and Koops at Normal: 3 ranks paid, none held) gets the 9 Shine Sprites back once, as Mario has the controls, with the notice at the top (shot); the file's flag set, so never again (A file whose own-game rooms were on 0.7.0 may hold another file's found and spent counts, merged in: nothing in it tells them apart, so the mend can count wrong there, in the player's favour)",
+ "groups": [
+  "ranks149"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_02",
+  "TTYD_STORY": 210,
+  "TTYD_PARTY": "1,2",
+  "TTYD_PARTY_RANK": 0,
+  "TTYD_GSWF": "5554,5555,5556,5557,5558,5561,5562,5565,5566",
+  "TTYD_EXIT_FRAMES": 3000,
+  "TTYD_AUTO_TEXT": 1
+ },
+ "settings": {
+  "background_input": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "wait 40",
+  "shot notice",
+  "wait 400",
+  "where words",
+  "end"
+ ],
+ "expect_shots": [
+  "notice"
+ ],
+ "log_must": [
+  "^\\[member\\] rank mend: 9 Shine Sprites found, 0 held, 0 Legend, the seven hold 0 ranks \\(3 paid\\)$",
+  "^\\[member\\] rank mend: 3 ranks owed, 9 Shine Sprites given back$",
+  "^\\[input\\] where words gswf:.* 7177\\b",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\bassert",
+  "\\*\\*\\* crash",
+  "\\[input\\] (FAIL|STUCK)",
+  "\\[flows\\] (FAIL|STUCK)",
+  "rank mend: nothing owed",
+  "rank mend: not knowable"
+ ],
+ "timeout": 200
+}

@@ -1,0 +1,52 @@
+{
+ "desc": "An open-world randomizer file with chapter 1 done (its own story 63): the Paper Mario 64 partner who waits in Petalburg after chapter 1 stands there. Before, the room's story rested at 63 and he never came.",
+ "groups": [
+  "labs_b_pm64_npcs",
+  "after_chapter"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_OPEN_SEED": "OWWAYS1",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_STORY": "21",
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_MAP": "nok_00",
+  "TTYD_OPEN_TRACKS": "1:63",
+  "TTYD_PM64_LOG": "1",
+  "TTYD_PM64_ROM": "{pm64rom}"
+ },
+ "settings": {
+  "background_input": 1,
+  "pm64_join": 0,
+  "pm64_partners": 1,
+  "pm64_met_all": 1,
+  "pm64_npcs": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "wait 60",
+  "wait 120",
+  "shot room",
+  "end"
+ ],
+ "log_must": [
+  "^\\[pm64\\] npcs: \\w+ waits in nok_00 ",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 420,
+ "expect_shots": [
+  "room"
+ ]
+}

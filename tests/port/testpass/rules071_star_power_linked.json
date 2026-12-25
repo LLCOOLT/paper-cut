@@ -1,0 +1,58 @@
+{
+ "desc": "Remake balance with the remake linked: a move's Star Power by the copy's own numbers for the move, its command and the crowd",
+ "groups": [
+  "rules",
+  "rules071"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_RULE_TRACE": "1",
+  "TTYD_EXIT_FRAMES": 40000,
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_AUTO_BATTLE_TURNS": "200",
+  "TTYD_GOD": "1",
+  "TTYD_GOD_POWER": "1",
+  "TTYD_PARTY": "1",
+  "TTYD_MAP": "hei_00",
+  "TTYD_STORY": "405",
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_MUSIC_DIR": "{remakedir}"
+ },
+ "settings": {
+  "skip_any_scene": 1,
+  "remake_balance": 1,
+  "ac_attack_assist": 2
+ },
+ "input": [
+  "wait 240",
+  "press_until_control b 1500",
+  "audience 100",
+  "maxsp 800",
+  "sp 0",
+  "battle 4",
+  "wait_seq 4 1500",
+  "until battle menu mario 3000",
+  "foe_hp 60",
+  "wait 3000",
+  "shot gauge",
+  "end"
+ ],
+ "timeout": 500,
+ "log_must": [
+  "^\\[rule\\] remake_balance, Star Power on: the moves' and the crowd's numbers read from the linked remake$",
+  "^\\[rule\\] remake_balance, Star Power, command on: [1-9][0-9]* hundredths from [1-9][0-9]* of the crowd \\(command [1-9][0-9]*%, Stylish [01], "
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "by Paper Cut's shares"
+ ],
+ "expect_shots": [
+  "gauge"
+ ]
+}

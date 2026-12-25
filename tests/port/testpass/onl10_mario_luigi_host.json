@@ -1,0 +1,129 @@
+{
+ "desc": "the host plays as Luigi, the guest in Mario's seat as Mario: the guest's own Mario jumps Luigi's higher jump, as the host's game does, and the two stay together",
+ "groups": [
+  "online",
+  "together",
+  "onl10"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "gor_01,s_bero",
+  "TTYD_STORY": "21",
+  "TTYD_PARTY": "1",
+  "TTYD_GSWF": "235",
+  "TTYD_EXIT_FRAMES": 4600,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_GOD": 1,
+  "TTYD_ONL_MARIO": 1,
+  "TTYD_JUMP_LOG": 1
+ },
+ "online": {
+  "pace": 60,
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 4200"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_SYNC_SEAT_YES": "1"
+    },
+    "log_must": [
+     "mario: led by player 2",
+     "\\[jump\\] Luigi's higher jump: the top"
+    ],
+    "log_must_not": [
+     "mario: the host's place won",
+     "mario: the guest was right \\(lost to \\d+, ([5-9]|\\d\\d+)\\.\\d apart\\)$"
+    ],
+    "settings": {
+     "playable_luigi": 1
+    }
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait 1500",
+     "stick 127 0 30",
+     "wait 60",
+     "press a",
+     "wait 70",
+     "stick -127 0 30",
+     "wait 60",
+     "stick 127 0 30",
+     "wait 60",
+     "press a",
+     "wait 70",
+     "stick -127 0 30",
+     "wait 60",
+     "stick 127 0 30",
+     "wait 60",
+     "press a",
+     "wait 70",
+     "stick -127 0 30",
+     "wait 60",
+     "stick 127 0 30",
+     "wait 60",
+     "press a",
+     "wait 70",
+     "stick -127 0 30",
+     "wait 60",
+     "stick 127 0 30",
+     "wait 60",
+     "press a",
+     "wait 70",
+     "stick -127 0 30",
+     "wait 60",
+     "stick 127 0 30",
+     "wait 60",
+     "press a",
+     "wait 70",
+     "stick -127 0 30",
+     "wait 60",
+     "stick 127 0 30",
+     "wait 60",
+     "press a",
+     "wait 70",
+     "stick -127 0 30",
+     "wait 60",
+     "stick 127 0 30",
+     "wait 60",
+     "press a",
+     "wait 70",
+     "stick -127 0 30",
+     "wait 60",
+     "stick 127 0 30",
+     "wait 60",
+     "press a",
+     "wait 70",
+     "stick -127 0 30",
+     "wait 60",
+     "stick 127 0 30",
+     "wait 60",
+     "press a",
+     "wait 70",
+     "stick -127 0 30",
+     "wait 60",
+     "wait 200"
+    ],
+    "env": {
+     "TTYD_SYNC_SEAT_ASK_AT": "700:1"
+    },
+    "log_must": [
+     "mario: this game's own leads",
+     "\\[jump\\] Luigi's higher jump: the top"
+    ]
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false
+  },
+  "faults": "delay:50-50"
+ },
+ "timeout": 420
+}

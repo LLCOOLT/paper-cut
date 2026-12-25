@@ -1,0 +1,75 @@
+{
+ "desc": "The Pit of 100 Trials' entrance (tik_06) with the remake's Save and Heart Blocks on (remake_blocks): Mario at 1 HP with 50 coins hits the Heart Block from below (its first hit the game's tutorial line), again, and pays its 10 coins (HP full, 40 coins left), then the Save Block (its tutorial, then the save window opens, closed with B), then jumps onto the Pit's pipe and goes down it between them to floor 1 (jon_00): the blocks neither block the pipe nor the jumps to it",
+ "groups": [
+  "pitfull",
+  "maps_remake"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "settings": {
+  "remake_blocks": 1
+ },
+ "env": {
+  "TTYD_MAP": "tik_06",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 9000
+ },
+ "input": [
+  "until control 1500",
+  "coins 50",
+  "hp 1",
+  "wait 10",
+  "where",
+  "walk_to -100 -105 600",
+  "wait 20",
+  "press a",
+  "wait 60",
+  "press_until_control a 900",
+  "wait 30",
+  "press a",
+  "wait 200",
+  "until control 600",
+  "where",
+  "walk_to 95 -105 600",
+  "wait 20",
+  "press a",
+  "wait 60",
+  "press_until_control a 900",
+  "wait 30",
+  "press a",
+  "wait 150",
+  "press_until_control b 900",
+  "wait 30",
+  "where",
+  "walk_to 0 65 900",
+  "wait 20",
+  "jump_to 0 0 150",
+  "wait 20",
+  "walk_to 0 0 60",
+  "hold down 60",
+  "wait_map jon_00 3000",
+  "until control 1500",
+  "where",
+  "where gsw 1321",
+  "end"
+ ],
+ "log_must": [
+  "\\[map edits\\] tik_06: save_block",
+  "\\[map edits\\] tik_06: heart_block",
+  "(?s)where: map 'tik_06'.*coins 50, HP 1,.*where: map 'tik_06'.*coins 40, HP ([2-9]|\\d\\d)",
+  "\\[input\\] where: map 'jon_00'.*control 1",
+  "\\[input\\] where gsw .*\\(1321\\) = 0$",
+  "(?s)menu layer on \\(a menu\\).*\\[input\\] frame \\d+: press_until_control b"
+ ],
+ "log_must_not": [
+  "\\[input\\] FAIL",
+  "\\[flows\\] (FAIL|STUCK)",
+  "walk_to \\S+.*: not reached",
+  "OSPanic",
+  "\\*\\*\\* crash"
+ ],
+ "timeout": 300
+}

@@ -1,0 +1,78 @@
+{
+ "desc": "The name entry's own sounds with the tester's remake: opened, along the letters, one typed, the end, closed",
+ "groups": [
+  "audio",
+  "remake_sfx",
+  "remake_menu_sfx"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_REMAKE_MUSIC_DIR": "{remakedir}",
+  "TTYD_REMAKE_SFX": "1",
+  "TTYD_REMAKE_SFX_LOG": "1",
+  "TTYD_EXIT_FRAMES": 60000
+ },
+ "settings": {
+  "background_input": 1,
+  "remake_sfx_on": 1
+ },
+ "input": [
+  "wait_seq 1 4800",
+  "wait 7200  # (a fresh user folder: the remake's sound tables are made from its files first, a minute or two)",
+  "press_until_seq a 1 4800",
+  "press_until_seq start 6 1200",
+  "wait 420",
+  "press a",
+  "wait 600",
+  "press a",
+  "wait 300",
+  "press a",
+  "dev until naming 900",
+  "dev wait 60",
+  "dev pad 1 attach",
+  "dev wait 30",
+  "dev pad 1 right 4",
+  "dev wait 20",
+  "shot grid",
+  "dev click name:M",
+  "dev wait 20",
+  "dev click name:M",
+  "dev wait 20",
+  "shot typed",
+  "dev click name:end",
+  "dev wait 20",
+  "dev click name:end",
+  "dev wait 60",
+  "dev until asking 120",
+  "shot question",
+  "dev click name:yes",
+  "dev wait 20",
+  "dev click name:yes",
+  "dev wait 60",
+  "wait 600",
+  "press a",
+  "wait_map aaa_00 3000",
+  "end"
+ ],
+ "timeout": 900,
+ "expect_shots": [
+  "grid",
+  "typed",
+  "question"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[remake sfx\\] own #h89e19d718fb04b37 ",
+  "^\\[remake sfx\\] own #hc1cd6274bdf094c8 ",
+  "^\\[remake sfx\\] own #h9aed580474a092d5 ",
+  "^\\[remake sfx\\] own #h9aed550474a08dbc ",
+  "^\\[remake sfx\\] own #h4ce5e424251d5d11 "
+ ],
+ "log_must_not": [
+  "STUCK"
+ ]
+}

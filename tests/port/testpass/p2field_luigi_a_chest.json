@@ -1,0 +1,50 @@
+{
+ "desc": "Playtest of 0.7.1: player 2's Luigi couldn't work most things (A only talked or hopped). Brothers mode at Hooktail Castle's black chest (gon_06, story 44, the Black Key in the bag, the chest's first talk over): Luigi stands facing the chest and player 2's A opens it as Mario's A would: the chest's own sequence runs, the Paper Curse is given and the Black Key spent",
+ "groups": [
+  "brothers",
+  "coop",
+  "release"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gon_06",
+  "TTYD_STORY": "44",
+  "TTYD_GSWF": "1492,1494",
+  "TTYD_ITEMS": "34",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_PARTY": "1",
+  "TTYD_SET_second_player": "1",
+  "TTYD_EXIT_FRAMES": 6000,
+  "TTYD_P2_PRESS": "right+full@330+3,a@400+2",
+  "TTYD_SET_brothers_mode": "1",
+  "TTYD_COOP_CLIP_AT": "5:345,0,0"
+ },
+ "input": [
+  "wait 60",
+  "where mobjs",
+  "goto 320 0 40",
+  "wait 300",
+  "where",
+  "where flag GSWF_GON06_BLACK_CHEST_OPENED",
+  "press_until_control a 4000",
+  "wait 30",
+  "wait 600",
+  "where",
+  "where flag GSWF_GON06_BLACK_CHEST_OPENED",
+  "where have 0x22 0x2",
+  "end"
+ ],
+ "timeout": 600,
+ "log_must": [
+  "^\\[coop\\] Luigi hits 'box' \\(as Mario's A in front of it\\)",
+  "where have 2 = 1",
+  "where have 34 = 0"
+ ],
+ "log_must_not": [
+  "the Black Key back"
+ ]
+}

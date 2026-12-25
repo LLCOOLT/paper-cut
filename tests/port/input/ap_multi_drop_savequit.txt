@@ -1,0 +1,39 @@
+# Archipelago: the link dropped across a save and quit (tests/port/testpass/ap_multi_drop_savequit.json)
+wait 120
+press_until_control a 3000
+wait 600       # the slot's starting items given
+pause 6000
+wait 1200                     # Checker's first three given
+where have 2                  # (the cut's cue: the relay drops the link during the pause)
+pause 2000
+flag 6099                     # offline: the Old Letter's place found
+hold right 90                 # the Save Block (as alone_save)
+hold up 45
+press a
+wait 60
+press_until_control a 3000    # saved, the offline find in the file
+hold b+x+start 60             # the soft reset
+wait_seq 1 900
+wait 120
+press_until_seq start 6 1200  # the file select
+wait 600
+press_until_map a gor_01 3000 # file 1 loaded
+press_until_control a 3000
+wait 300
+pause 4000
+wait 300
+pause 4000
+wait 300
+pause 4000
+wait 300
+pause 4000
+wait 300
+pause 4000
+wait 300
+pause 4000
+wait 2400
+pause 2000
+wait 1200
+where have 1                  # (the count's cue: ap_multi_check.py)
+pause 5000
+end

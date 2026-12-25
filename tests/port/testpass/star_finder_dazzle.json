@@ -1,0 +1,60 @@
+{
+ "desc": "Star Finder at Dazzle's (tik_00, a file at 405, one Star Piece in hand): Yes to a trade, his list's first row is Star Finder, free; A, Yes to his price: in the pouch (item 0x16D), the Star Piece kept; his list asked again, B: his farewell, control back",
+ "groups": [
+  "star_finder"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_MAP": "tik_00",
+  "TTYD_STORY": 405,
+  "TTYD_PARTY": "1",
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_STORY_KICK": "talk:rel_tik__starmaniac_talk",
+  "TTYD_STORY_KICK_AFTER": "300"
+ },
+ "settings": {
+  "star_finder": 1,
+  "badge_try": 0,
+  "skip_scenes": 1
+ },
+ "input": [
+  "wait 200",
+  "practice stat pieces 1",
+  "wait 100",
+  "where have 365",
+  "press_until_choice a 2400",
+  "press a",
+  "press_until_holds a list 900",
+  "wait 20",
+  "shot 01_list",
+  "press a",
+  "press_until_choice a 900",
+  "shot 02_ask",
+  "press a",
+  "wait 60",
+  "press_until_control b 1500",
+  "wait 60",
+  "where have 365",
+  "end"
+ ],
+ "expect_shots": [
+  "01_list",
+  "02_ask"
+ ],
+ "log_must": [
+  "^\\[input\\] where have 365 = 0(?: \\(\\S+\\))?$",
+  "^\\[star finder\\] in the pouch$",
+  "^\\[input\\] where have 365 = 1(?: \\(\\S+\\))?$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\[input\\] FAIL",
+  "OSPanic",
+  "font: no glyph for"
+ ],
+ "timeout": 600
+}

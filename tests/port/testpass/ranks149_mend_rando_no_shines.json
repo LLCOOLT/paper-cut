@@ -1,0 +1,47 @@
+{
+ "desc": "#149's mending on a classic randomizer file whose Shine Sprites aren't shuffled (badges, items and Star Pieces are): its payments are known as in the game's own story, so the 3 ranks paid and not held are given back",
+ "groups": [
+  "ranks149"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_02",
+  "TTYD_STORY": 210,
+  "TTYD_PARTY": "1,2",
+  "TTYD_PARTY_RANK": 0,
+  "TTYD_GSWF": "5554,5555,5556,5557,5558,5561,5562,5565,5566",
+  "TTYD_EXIT_FRAMES": 3000,
+  "TTYD_AUTO_TEXT": 1
+ },
+ "settings": {
+  "background_input": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "wait 60",
+  "where words",
+  "end"
+ ],
+ "log_must": [
+  "randomizer: seed RANKMEND: ",
+  "^\\[member\\] rank mend: 3 ranks owed, 9 Shine Sprites given back$",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\bassert",
+  "\\*\\*\\* crash",
+  "\\[input\\] (FAIL|STUCK)",
+  "\\[flows\\] (FAIL|STUCK)",
+  "not knowable"
+ ],
+ "timeout": 200,
+ "user_files": [
+  "tests/port/testpass/files/ranks149/randomizer_no_shines.json>randomizer.json"
+ ]
+}

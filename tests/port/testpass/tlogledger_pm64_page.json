@@ -1,0 +1,69 @@
+{
+ "groups": [
+  "tlogledger"
+ ],
+ "settings": {
+  "pm64_enemies": 1,
+  "pm64_partners": 1,
+  "pm64_badges": 1,
+  "widescreen": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "window_max": 0,
+  "large_text": 0,
+  "tattle_counts": 1
+ },
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 2400,
+  "TTYD_LABS": "all,-progress_hub",
+  "TTYD_PM64_ROM": "{pm64rom}",
+  "TTYD_ACHIEVEMENT_FILE": "1",
+  "TTYD_TLOG_SEED": "p:Goomba=100"
+ },
+ "input": [
+  "press_until_control b 600",
+  "press_until_menu start",
+  "press_until_tab right 4",
+  "press a",
+  "wait_tab journal",
+  "press_until_log down pm64",
+  "press a",
+  "wait 60",
+  "press x",
+  "wait_page",
+  "wait 30",
+  "shot pm64_gold",
+  "press r",
+  "wait 40",
+  "shot pm64_next",
+  "end"
+ ],
+ "expect_shots": [
+  "pm64_gold",
+  "pm64_next"
+ ],
+ "timeout": 300,
+ "user_files": [
+  "tests/port/testpass/pm64/pm64_tattles.txt"
+ ],
+ "log_must": [
+  "\\[pm64\\] TTYD_PM64_ROM: linked",
+  "^\\[tlog\\] test file 1: counted as loaded, seeded$",
+  "^\\[tlog\\] page p:Goomba: 100 gold$",
+  "^\\[input\\] end$"
+ ],
+ "desc": "Defeat counts (0.7.1) on the Paper Mario 64 Tattle Log, a PM64 ROM linked at 16:9: a file that has defeated 100 PM64 Goombas (TTYD_TLOG_SEED). The Goomba's page: the sprite's room in the card frame drawn gold, the Goomba standing inside it, and Defeated: 100 under its lines; R to page 2, not met yet: no frame, no count. Stills: both pages",
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "log_must_not": [
+  "OSPanic",
+  "font: no glyph for"
+ ]
+}

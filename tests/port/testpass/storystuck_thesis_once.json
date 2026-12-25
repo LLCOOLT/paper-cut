@@ -1,0 +1,57 @@
+{
+ "desc": "Professor Frankly's thesis badge with achievements off (every Tattle Log entry in): given at the first talk, and only then",
+ "groups": [
+  "rows071",
+  "storystuck"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_MAP": "gor_02",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_LABS": "field_study",
+  "TTYD_MODERUN": "1",
+  "TTYD_MODERUN_TATTLES": "all"
+ },
+ "settings": {
+  "background_input": 1,
+  "achievements": 0,
+  "field_study": 1,
+  "mode_on_cards": 0
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "wait 60",
+  "talk クリハカセ 3000",
+  "press_until_control b 3000",
+  "where have 309",
+  "talk クリハカセ 3000",
+  "press_until_control b 3000",
+  "talk クリハカセ 3000",
+  "press_until_control b 3000",
+  "where have 309",
+  "where flag 7188",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "^\\[fieldstudy\\] the thesis: given \\(badge given\\)$",
+  "^\\[input\\] where have 309 = 1 ",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "Assertion",
+  "\\[flows\\] FAIL",
+  "\\[input\\] FAIL",
+  "\\[mapchange\\] no map",
+  "where have 309 = [2-9]"
+ ],
+ "timeout": 600
+}

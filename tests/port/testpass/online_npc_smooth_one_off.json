@@ -1,0 +1,80 @@
+{
+ "desc": "One game with the part and one without (as a 0.7.0 friend): the guest follows the host's newest list, as before",
+ "groups": [
+  "online",
+  "together",
+  "onl_npc"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "gor_01,s_bero",
+  "TTYD_STORY": "21",
+  "TTYD_PARTY": "1",
+  "TTYD_EXIT_FRAMES": 2700,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_GOD": 1
+ },
+ "online": {
+  "pace": 60,
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 2600"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_ONL_NPC": 1
+    },
+    "log_must": [
+     "co-op: player 2 plays seat 2"
+    ],
+    "log_must_not": [
+     "WIRE:"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait 1300",
+     "stick 127 0 30",
+     "wait 90",
+     "stick -127 0 30",
+     "wait 90",
+     "stick 127 0 30",
+     "wait 90",
+     "stick -127 0 30",
+     "wait 90",
+     "stick 127 0 30",
+     "wait 90",
+     "stick -127 0 30",
+     "wait 90",
+     "stick 127 0 30",
+     "wait 90",
+     "stick -127 0 30",
+     "wait 90",
+     "wait 600"
+    ],
+    "env": {
+     "TTYD_ONL_NPC": 0
+    },
+    "log_must": [
+     "room: following the other game's NPCs",
+     "room: following gor_01: [1-9]\\d NPCs of theirs"
+    ],
+    "log_must_not": [
+     "WIRE:",
+     "NPCs drawn between player 1's lists"
+    ]
+   }
+  ],
+  "check": {
+   "progress": false
+  },
+  "link": "relay"
+ },
+ "timeout": 300
+}

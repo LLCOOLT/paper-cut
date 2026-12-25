@@ -1,0 +1,64 @@
+{
+ "groups": [
+  "cards_arena"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "desc": "Tattle card duels: eight in a row against the champion, each on the stage of the area its strongest card with one home is from, as the Tattle Log has it",
+ "env": {
+  "TTYD_MAP": "gor_02,w_bero",
+  "TTYD_STORY": "405",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_ACHIEVEMENT_FILE": "1",
+  "TTYD_MODERUN": "1",
+  "TTYD_MODERUN_TATTLES": "all",
+  "TTYD_LABS": "all,-pm64_integration",
+  "TTYD_EXIT_FRAMES": 90000,
+  "TTYD_RESULTS_PICK": "leave",
+  "TTYD_MODERUN_DUEL": "2",
+  "TTYD_MODERUN_DUELS": "8",
+  "TTYD_CARDS_AUTO": "1"
+ },
+ "settings": {
+  "background_input": 1,
+  "achievements": 1,
+  "skip_scenes": 1,
+  "skip_any_scene": 1,
+  "cards_talk": 0,
+  "widescreen": 1,
+  "window_w": 1280,
+  "window_h": 720
+ },
+ "input": [
+  "wait 240",
+  "until cards units=1 6000",
+  "until cards over 12000",
+  "until cards units=1 6000",
+  "until cards over 12000",
+  "until cards units=1 6000",
+  "until cards over 12000",
+  "until cards units=1 6000",
+  "until cards over 12000",
+  "until cards units=1 6000",
+  "until cards over 12000",
+  "until cards units=1 6000",
+  "until cards over 12000",
+  "until cards units=1 6000",
+  "until cards over 12000",
+  "wait 600",
+  "end"
+ ],
+ "log_must": [
+  "\\[cards2\\] arena: the strongest card with a home is \\d+ \\(5 stars\\): \\w+",
+  "\\[cards2\\] arena [1-9]\\d* \\w+ \\(stg_",
+  "\\[moderun\\] duel 8 of 8 asked: "
+ ],
+ "log_must_not": [
+  "didn't load",
+  "Assertion",
+  "\\[cards2\\] in gor_td with no duel"
+ ],
+ "timeout": 1200
+}

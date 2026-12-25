@@ -1,0 +1,59 @@
+{
+ "desc": "A new game of the same name in a slot whose finished file once started chapter 1 again (its kept story still on disk, as 0.7.0 left it): the new game is played as it is, never given the old file's story",
+ "groups": [
+  "saves",
+  "save_safety"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "settings": {
+  "background_input": 1,
+  "autosave": 0
+ },
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 15000
+ },
+ "user_gen": [
+  {
+   "script": "tools/port/save_card.py",
+   "args": [
+    "06_petalburg"
+   ],
+   "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+  },
+  {
+   "script": "tools/port/save_card.py",
+   "args": [
+    "92_ending,story=405,map=gor_01",
+    "--kept-story",
+    "1",
+    "1"
+   ],
+   "dest": "chapter_replay_0.bin"
+  }
+ ],
+ "input": [
+  "press_until_seq a 1 4800",
+  "press_until_seq start 6 1200",
+  "wait 420",
+  "press a",
+  "wait 90",
+  "press a",
+  "wait_seq 2 4000",
+  "until map ready 1800",
+  "press_until_control a 3000",
+  "wait 120",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "where: map '[a-z]+_\\d+', .*story 2\\d, .*control 1"
+ ],
+ "log_must_not": [
+  "chapter 1's replay: it goes on"
+ ],
+ "timeout": 400
+}

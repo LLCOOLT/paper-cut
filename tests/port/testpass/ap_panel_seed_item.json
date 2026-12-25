@@ -1,0 +1,84 @@
+{
+ "desc": "Archipelago built in (Discord report, 0.7.0): a floor panel's place gives the seed's item, not always a Star Piece. The panel (evt_mobj_kururing_floor) took the seed's item in its script word but the game's own code spawned ITEM_STAR_PIECE whatever the word said; the PC build now gives the word's item. gor_01's south panel (kururin2, Rogueport Center: Star Piece 2, 78780046) holds the slot's own Ice Smash (77772097, item 253) from the stand-in server: Mario spin-jumps beside it, the badge pops out, he takes it and the place is checked",
+ "groups": [
+  "moderun",
+  "ap_fix071"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_gen": [
+  {
+   "script": "tools/port/ap_standin_server.py",
+   "args": [
+    "--spawn",
+    "--port",
+    "{aport}",
+    "--slot",
+    "Mario",
+    "--seconds",
+    "420",
+    "--missing",
+    "78780046",
+    "--placements",
+    "78780046:77772097:1"
+   ],
+   "dest": "ap_server.jsonl"
+  }
+ ],
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_PARTY": "1",
+  "TTYD_NO_MODS": "1",
+  "TTYD_AP_SERVER": "ws://127.0.0.1:{aport}",
+  "TTYD_AP_SLOT": "Mario",
+  "TTYD_AP_SOCKET": "mbedtls",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_STORY": "45",
+  "TTYD_OPEN_SEED": "APWAYS",
+  "TTYD_OPEN_AP": "1",
+  "TTYD_OPEN_TRACKS": "1:45"
+ },
+ "input": [
+  "wait 120",
+  "press_until_control b 3000",
+  "wait 600",
+  "give 0x7",
+  "wait 10",
+  "goto 0 20 410",
+  "wait 30",
+  "until still 300",
+  "hold a 13",
+  "wait 1",
+  "press a",
+  "wait 200",
+  "walk_to item kururin2 300",
+  "wait 120",
+  "press_until_control a 3000",
+  "wait 300",
+  "where flag GSWF_GOR01_STAR_PIECE_PANEL_2",
+  "where have 253",
+  "end"
+ ],
+ "log_must": [
+  "archipelago: connected as Mario",
+  "archipelago: the game's side built in",
+  "^\\[panel\\] kururin2 flipped: item 253$",
+  "\\[input\\] where flag GSWF_GOR01_STAR_PIECE_PANEL_2 \\(\\d+\\) = 1",
+  "\\[input\\] end"
+ ],
+ "log_must_not": [
+  "archipelago: the server refused",
+  "archipelago: can't connect",
+  "^\\[panel\\] kururin2 flipped: item 125$"
+ ],
+ "file_must": {
+  "user/ap_server.jsonl": [
+   "\"cmd\": \"LocationChecks\", \"locations\": \\[[^\\]]*78780046"
+  ]
+ },
+ "timeout": 400
+}

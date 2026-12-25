@@ -1,0 +1,75 @@
+{
+ "desc": "Merluvlee's hint log (Discussion #15), a real reading: at her table (Mario walked up to her, so she is in the picture: her card ritual measures her on screen) in the Rogueport Sewers (story 200), Mario pays 5 coins for a Star Piece reading; the hint told is recorded ('[hints] told'). Then the Start menu's Journal > Notes: the last row, Merluvlee's hints, opened: the one hint listed, not found yet, her words on the right page. Stills: the row, the book",
+ "groups": [
+  "hint_log"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_EXIT_FRAMES": 14000,
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_AUTO_CHOICE": "uranaisi_03:0,uranaisi_02:p,*:1",
+  "TTYD_MAP": "tik_00",
+  "TTYD_STORY": "200",
+  "TTYD_STORY_KICK": "case:uranai",
+  "TTYD_STORY_KICK_AFTER": "1100"
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1
+ },
+ "input": [
+  "wait 240",
+  "press_until_control b 1500",
+  "wait 30",
+  "coins 100",
+  "walk_to 225 -155 500",
+  "wait 2400",
+  "press_until_control b 3000",
+  "wait 60",
+  "press_until_menu start 600",
+  "wait 50",
+  "press_until_tab right 4 600",
+  "wait 20",
+  "press a",
+  "wait 40",
+  "press_until_log down 13 300",
+  "wait 20",
+  "press a",
+  "wait_page 300",
+  "wait 40",
+  "press up",
+  "wait 20",
+  "shot notes_row",
+  "press a",
+  "wait 40",
+  "wait 30",
+  "shot book",
+  "press b",
+  "wait 30",
+  "end"
+ ],
+ "log_must": [
+  "^\\[uranai\\] her box: left \\d+, top \\d+, \\d+x\\d+$",
+  "^\\[hints\\] told: star piece hint \\d+ \\(1 on this file\\)$",
+  "^\\[s3\\] journal: notes: Hints opened$",
+  "^\\[hints\\] book: 1 star piece hints \\(0 found\\), 0 shine sprite hints \\(0 found\\)$",
+  "^\\[hints\\] book: star piece hint \\d+ \\(row 1\\): \\w+_\\d+, flag \\d+, not found yet$",
+  "^\\[hints\\] book: back to Notes$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "STUCK",
+  "^\\[input\\] FAIL",
+  "font: no glyph for"
+ ],
+ "expect_shots": [
+  "notes_row",
+  "book"
+ ],
+ "timeout": 600
+}

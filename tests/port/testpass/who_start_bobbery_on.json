@@ -1,0 +1,51 @@
+{
+ "desc": "Who's speaking, Own names From the start: Bobbery through his door in Rogueport's east side (gor_02, story 100, chapter 2: long before Pa-Patch names him): his tag is Bobbery. Still: balloon",
+ "groups": [
+  "aid_who_speaks",
+  "who_speaks_names",
+  "who_speaks_start"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_PARTY": "1",
+  "TTYD_SPEAKER_SHOT": "1",
+  "TTYD_EXIT_FRAMES": 6000,
+  "TTYD_MAP": "gor_02",
+  "TTYD_STORY": "100"
+ },
+ "settings": {
+  "who_speaks": 1,
+  "who_speaks_names": 1,
+  "background_input": 1,
+  "playable_luigi": 0,
+  "skip_any_scene": 0
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "wait 60",
+  "talk サンダース 1500",
+  "wait 60",
+  "end"
+ ],
+ "log_must": [
+  "^\\[speaker\\] own names from the start$",
+  "^\\[speaker\\] Bobbery \\(person btl_un_sanders\\)$",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "^\\[speaker\\] Bob-omb \\(c_bomt_n\\)$",
+  "OSPanic",
+  "STUCK",
+  "\\*\\*\\* crash"
+ ],
+ "timeout": 600,
+ "expect_shots": [
+  "balloon"
+ ]
+}

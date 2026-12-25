@@ -17,6 +17,7 @@ review clip from the menu opening to the rule at work (docs/REVIEW_GIFS.md).
     python3 tools/port/gen_gameplay_matrix.py [--list] [--check]   (--check: write nothing, exit 1 if a file differs)
     python3 tools/port/testpass.py run gm_on --run <name> --versions us
 """
+import glob
 import json
 import os
 import re
@@ -155,16 +156,19 @@ def warp(room, after=()):
 
 # ---------------------------------------------------------------- Remake > Field
 R = "Remake"
-feat(id="notice", tab=R, row="Shorter enemy notice range", key="remake_notice_range",
+feat(id="notice", tab=R, row="Enemies must see you", key="remake_notice_range",
      env={"TTYD_MAP": "hei_01", "TTYD_STORY": "25", "TTYD_PARTY": "1"},
      play=["hold right 90", "wait 60", "shot 03_field", "hold right 60", "wait 120", "shot clip_end"],
-     shows="Petal Meadows' Goombas noticing Mario later")
+     shows="Petal Meadows' Goombas noticing Mario only where they look")
 feat(id="projectile", tab=R, row="Field projectiles hurt", key="remake_projectile_hurt",
-     env=dict(FIGHT, TTYD_MAP="gon_04", TTYD_STORY="30", TTYD_PARTY="1"), pre=["hp 10"],
-     play=["walk_to -90 0 300", "wait 400", "shot 03_field", "wait 300", "shot clip_end", "wait_seq 2 20000"],
-     note="a Dull Bones' bone touching Mario: 1 HP and a blink (on), a battle (off). Mario waits between two of "
-          "them, in throwing range: walked into one, its body started the fight and no bone was thrown (fin35)",
-     shows="a Dull Bones' thrown bone: 1 HP and a blink instead of a battle")
+     env=dict(FIGHT, TTYD_MAP="las_02", TTYD_STORY="390", TTYD_PARTY="1"), pre=["hp 10"],
+     play=["goto 140 210 -19", "wait 20", "where", "wait 400", "shot 03_field", "wait 300", "shot clip_end",
+           "wait_seq 2 20000"],
+     note="a Dry Bones' bone touching Mario: 1 HP and a blink (on), a battle (off). Mario put on the Palace of "
+          "Shadow's middle ledge, 92 from the one there, in its sight with the rest of the Field changes on too "
+          "(the shorter notice range: x1.54). (Hooktail Castle's Dull Bones of gon_04 throw nothing, their "
+          "honenoko2 events only lie down and walk: the row never had a bone, int071_g)",
+     shows="a Dry Bones' thrown bone: 1 HP and a blink instead of a battle")
 feat(id="pipe_a", tab=R, row="Pipes with A", key="remake_pipe_a",
      env={"TTYD_MAP": "tik_14", "TTYD_STORY": "405"},
      play=["walk_to dokan_1 stop 600", "wait 30", "shot 03_on_pipe", "press a", "wait 60", "hold down 30",
@@ -293,7 +297,7 @@ feat(id="retattle", tab=R, row="Remake: retattle second fights", key="rules_reta
      shows="Doopliss's second fight: his HP hidden until tattled again")
 feat(id="doopliss", tab=R, row="Remake: Doopliss", key="rules_doopliss",
      env=dict(FIGHT_FAST, TTYD_MAP="jin_00", TTYD_PARTY="1"), play=battle(6),
-     shows="Doopliss's second fight holding a Life Shroom")
+     shows="Doopliss's second fight: beaten before Vivian has joined Mario, he gets up again")
 feat(id="doopliss_shed", tab=R, row="Remake: Doopliss's surprise attack", key="rules_doopliss_shed",
      env=dict(FIGHT_FAST, TTYD_MAP="gor_01", TTYD_STORY="202", TTYD_PARTY="1"),
      play=warp("gra_00", ["walk_to -50 0 1500", "wait 900 # timed", "press a", "wait 30 # timed", "press start",
@@ -311,10 +315,10 @@ feat(id="glitz_conditions", tab=R, row="Remake: Glitz Pit conditions", key="rule
      play=["walk_to -70 -132 600", "hold up 4", "press a", "press_until_control a 6000", "shot 03_booked",
            "wait 300", "press_until_control a 3000", "walk_to npc 1 900", "press a", "press_until_seq a 4 6000",
            "wait 400", "shot 04_ring", "shot clip_end", "press_until_seq a 2 9000", "wait 120", "shot 05_after"],
-     on_must=["^\\[rule\\] rules_glitz_conditions on: the Iron Adonises's match: a partner's FP move"],
+     on_must=["^\\[rule\\] rules_glitz_conditions on: the Iron Adonises's match: a partner's move"],
      off_must=["^\\[rule\\] rules_glitz_conditions off: the Iron Adonises's match: the game's own condition"],
      note="first run: the terminal's booking after the Start menu (the segment books it as its first act)",
-     timeout=900, shows="the Iron Adonises' rematch booked asking for a partner's FP move (off: the game's own)")
+     timeout=900, shows="the Iron Adonises' rematch booked asking for a partner's move (off: the game's own)")
 
 # ---------------------------------------------------------------- Remake > Maps and places
 feat(id="warp_pipes", tab=R, row="Warp pipes in the sewers", key="remake_warp_pipes",
@@ -337,9 +341,10 @@ feat(id="chapter_shortcuts", tab=R, row="Chapter shortcuts", key="remake_chapter
      on_must=["\\[map edits\\] las_10: pipe"], off_not=["\\[map edits\\] las_10: pipe"],
      shows="the Palace of Shadow's shortcut pipe")
 feat(id="keelhaul", tab=R, row="Keelhaul Key and the Grotto", key="remake_keelhaul",
-     play=warp("dou_03", ["wait 60", "where", "shot 03_room", "shot clip_end"]),
-     on_must=["\\[remake\\] dou_03 asks remake_keelhaul: on"], off_must=["\\[remake\\] dou_03 asks remake_keelhaul: off"],
-     shows="the Grotto's second barrel")
+     # (dou_11's own script asks, past chapter 5: the island-switch room's second pair of barrels)
+     play=warp("dou_11", ["wait 60", "where", "shot 03_room", "shot clip_end"]),
+     on_must=["\\[remake\\] dou_11 asks remake_keelhaul: on"], off_must=["\\[remake\\] dou_11 asks remake_keelhaul: off"],
+     shows="the Grotto's second pair of barrels after chapter 5")
 feat(id="steeple_stairs", tab=R, row="Jump down the Steeple's stairs", key="remake_steeple_stairs",
      play=warp("jin_03", ["wait 60", "where hits", "shot 03_room", "shot clip_end"]),
      # (the stairs standing now, the second: the first is down by the switches, its fence off with it whether the
@@ -461,6 +466,19 @@ feat(id="coin_hints", tab=R, row="Hints for coins", key="coin_hints",
      second="Journal/Notes/Journal",
      play=TO_SETTINGS + ["shot 03_lists", "press a", "wait 60", "shot 04_journal", "shot clip_end"] + close(PAGE_BACKS + 1),
      shows="the Journal's row selling a hint")
+feat(id="hints_once", tab=R, row="Remake: Merluvlee's hints", key="rules_hints_once",
+     env={"TTYD_MAP": "tik_00", "TTYD_STORY": "200", "TTYD_AUTO_TEXT": "1",
+          "TTYD_AUTO_CHOICE": "uranaisi_03:0,uranaisi_02:p,*:1", "TTYD_STORY_KICK": "case:uranai",
+          "TTYD_STORY_KICK_AFTER": "1100", "TTYD_HINT_LOG": "sp:" + ",".join(str(i) for i in range(100))},
+     pre=["coins 100"],
+     play=["wait 2400", "press_until_control b 3000", "wait 30", "shot 03_after", "shot clip_end"],
+     on_must=["^\\[rule\\] rules_hints_once on: Merluvlee's star piece hint \\d+ told before: not told again$"],
+     on_not=["^\\[hints\\] told"],
+     off_must=["^\\[rule\\] rules_hints_once off: Merluvlee's star piece hint \\d+ told before: she may tell it again$",
+               "^\\[hints\\] told again: star piece hint \\d+$"],
+     note="every Star Piece hint already told on the file ($TTYD_HINT_LOG); the reading asked for from where the "
+          "room starts Mario (her box's own wait, uranai_box_pc.c)",
+     shows="Merluvlee with every Star Piece hint told: none told again, the coins back (off: one told again)")
 
 # ---------------------------------------------------------------- Remake > Quality of life
 feat(id="levelup_heal", tab=R, row="Level-ups heal every partner", key="levelup_heal_party",
@@ -510,12 +528,16 @@ feat(id="partner_hint", tab=R, row="Partner hint", key="partner_hint", on_guard=
                                     "press_until_control a 2000"],
      shows="Goombella saying where the story goes next")
 feat(id="prompts", tab=R, row="Prompts over things to check", key="talk_prompts",
-     # (a Glitz Pit spectator in the stands: an A spot whose "!" the US release dropped (tou_03.c, the JP one has
-     # it). Rogueport's plaza has none: every A spot there is marked, and an NPC, walked to before, is no check
-     # spot, so the rule was never asked, fin35)
-     env={"TTYD_MAP": "tou_03", "TTYD_STORY": "405", "TTYD_PARTY": "1"},
-     play=["walk_to npc kyaku1 900", "wait 40 # timed", "shot 03_prompt", "hold down 30", "wait 30", "shot clip_end"],
-     shows="the \"!\" over a spot the game left unmarked")
+     # (Don Pianta's desk in his office over the parlor (gor_03.c: A_i02_f2_set00C, its case with no balloon, the
+     # only one with the Glitz Pit's stands): up the outdoor stairs and in at the upstairs door, the desk faced
+     # from in front. The stands' spectators (tou_03) were the row before: the US release shows its own "..." there
+     # (evt_kyaku_check) and Mario never came near enough, so the rule was never asked, int071_g)
+     env={"TTYD_MAP": "gor_03", "TTYD_STORY": "405", "TTYD_PARTY": "1"},
+     play=["goto -440 0 -255", "wait 30", "walk_to -360 -260 300", "walk_to -319 -393 600", "hold up 30",
+           "walk_to -340 -423 200", "walk_to A_ie_02_f2_doa01 stop 300", "hold up 8", "press a", "wait 30",
+           "press_until_control a 600", "walk_to -197 -180 300", "hold right 10", "wait 40", "where",
+           "shot 03_prompt", "shot clip_end"],
+     shows="the \"!\" over Don Pianta's desk, a spot the game left unmarked")
 feat(id="rogueport_start", tab=R, row="Start in Rogueport", key="rogueport_start", value=1,
      note="the row's half; its effect, the New Game window at the title, is quickstart_rogueport, "
           "quickstart_setting_on, quickstart_pick_window and quickstart_original (off)",
@@ -724,9 +746,12 @@ feat(id="free_camera", tab=G, row="Free camera", key="free_camera",
      play=["hold cright 90", "shot 03_turned", "wait 30", "shot clip_end"],
      on_must=["^\\[view\\] free camera turned: yaw "], off_must=[], off_not=["^\\[view\\] free camera turned"],
      shows="the C-stick turning the view (off: the game's own camera)")
-feat(id="mouse_camera", book=True, tab=G, row="Mouse camera", key="mouse_camera", default=1, on_from=0, on_to=1,
+# (in Free camera's panel since the regroup: the path puts the cursor on the row inside it, so no A into a book's
+# right page (it turned the row over before right did), and B until Mario walks, as Mouse camera speed's)
+feat(id="mouse_camera", tab=G, row="Mouse camera", key="mouse_camera", default=1, on_from=0, on_to=1,
      off_from=1, off_to=0, settings={"free_camera": 1},
-     play=["mouse_look 300 0", "wait 30", "mouse_look 0 -200", "wait 30", "shot 03_turned", "shot clip_end"],
+     play=["press_until_control b 600", "wait 20", "mouse_look 300 0", "wait 30", "mouse_look 0 -200", "wait 30",
+           "shot 03_turned", "shot clip_end"],
      shows="a move of the mouse turning the free camera (off: the mouse leaves it be)")
 feat(id="mouse_camera_speed", tab=G, row="Mouse camera speed", key="mouse_camera_speed", default=5, value=6,
      settings={"free_camera": 1, "mouse_camera": 1},
@@ -953,6 +978,10 @@ def page_path(f):
     key = old + (row,) if old + (row,) in rows else old + (f["row"],)
     if key in rows:
         place = rows[key]
+    elif category(f) and old + (category(f),) in rows:
+        # (a Remake rules change with no row of its own: where its category's switch went, as env_of names it;
+        # the old Remake tab's rows went to more than one place)
+        place = rows[old + (category(f),)]
     elif len(pages.get(old, ())) == 1:  # (a row the map does not list: all of its old page went to one place)
         place = next(iter(pages[old]))
     else:
@@ -976,8 +1005,23 @@ def closing(f, turn_on):
     return steps
 
 
+_INSIDE = set()
+
+
+def inside_panel(f):
+    """the row is drawn inside another row's panel (portSettingsSetInside, the features' own lists)"""
+    if not _INSIDE:
+        for path in glob.glob(os.path.join(ROOT, "port", "settings", "features", "*.cpp")):
+            with open(path, encoding="utf-8") as fh:
+                _INSIDE.update(re.findall(r'portSettingsSetInside(?:Only)?\("([^"]+)",', fh.read()))
+    return f.get("path_row", f["row"]) in _INSIDE
+
+
 def backs(f):
-    return (PAGE_BACKS if f.get("page") else TAB_BACKS) + (1 if book(f) or own_row(f) else 0)
+    n = (PAGE_BACKS if f.get("page") else TAB_BACKS) + (1 if book(f) or own_row(f) else 0)
+    # (a row inside another's panel is one level deeper than its page: PAGE_BACKS at least, or the menu stayed
+    # open over the play)
+    return max(n, PAGE_BACKS) if inside_panel(f) else n
 
 
 def env_of(f):
@@ -1068,7 +1112,7 @@ def must_lines(f, on):
 
 def not_lines(f, on):
     """the old value's trace must not come after the change (02_set's still): a rule that traces all the time
-    (Shorter enemy notice range) rightly logs the old value before the row is changed"""
+    (Enemies must see you) rightly logs the old value before the row is changed"""
     if on:
         return f.get("on_not", [AFTER_SET + trace(f["key"], "off")] if f.get("key") and "on_must" not in f else [])
     return f.get("off_not", [AFTER_SET + trace(f["key"], "on")] if f.get("key") and "off_must" not in f else [])
@@ -1157,7 +1201,9 @@ def scenario(f, on):
 # each page's first row (its path now: the 13 tabs' places), and its rows' count (a down a row, the page's end
 # reached and passed)
 PAGES = [
-    ("gameplay", "Adventure/Style and hero/Presets", 26, TAB_BACKS),
+    # (Presets is a tab of its own since 0.7.0: "Presets" named Built-in randomizer's Preset, a panel's row deeper than
+    # the backs close, and the next language's Start menu never came, int071_g)
+    ("gameplay", "Adventure/Style and hero/Console-accurate mode", 26, TAB_BACKS),
     ("remake", "Adventure/Remake rules/Remake rules", 74, TAB_BACKS),
     ("enh_field", "Helpers/Travel and maps/Fast travel", 16, PAGE_BACKS),
     ("enh_battle", "Helpers/Battle/Battle pop-ups", 20, PAGE_BACKS),
@@ -1240,7 +1286,13 @@ def story_values():
     path = os.path.join(ROOT, "include", "evt", "evt_story.h")
     with open(path, encoding="utf-8", errors="replace") as fh:
         text = fh.read()
-    return {m.group(1): int(m.group(2)) for m in re.finditer(r"\b((?:STORY|GSWF)_\w+)\s*=\s*(\d+)", text)}
+    vals = {m.group(1): int(m.group(2)) for m in re.finditer(r"\b((?:STORY|GSWF)_\w+)\s*=\s*(\d+)", text)}
+    # (the "after chapter N" points, each at its chapter's boss: port/include/port/haven_rivals.h)
+    with open(os.path.join(ROOT, "port", "include", "port", "haven_rivals.h"), encoding="utf-8") as fh:
+        for m in re.finditer(r"^#define\s+(PORT_HAVEN_AFTER_CH\d)\s+(\w+)", fh.read(), re.M):
+            if m.group(2) in vals:
+                vals[m.group(1)] = vals[m.group(2)]
+    return vals
 
 
 def achievement_list():
@@ -1250,7 +1302,8 @@ def achievement_list():
         src = fh.read()
     body = src[src.index("static const Achievement kList[] = {"):]
     body = body[:body.index("\n};")]
-    rx = (r'\{\s*"([a-z0-9_]+)",\s*"((?:[^"\\]|\\.)*)",\s*(?:"(?:[^"\\]|\\.)*"\s*)+,\s*(K_\w+),\s*([^,]+),'
+    # (an entry's id, number and tier first since the achievements' ids: {133, 10, T_NONE, "win_one_turn", ...})
+    rx = (r'\{\s*(?:\w+,\s*)*"([a-z0-9_]+)",\s*"((?:[^"\\]|\\.)*)",\s*(?:"(?:[^"\\]|\\.)*"\s*)+,\s*(K_\w+),\s*([^,]+),'
           r'\s*([^,]+),\s*([^,]+),\s*(C_\w+),\s*([^,]+),')
     return [dict(id=m.group(1), name=m.group(2).replace('\\"', '"'), kind=m.group(3), a=m.group(4).strip(),
                  key=m.group(5).strip(), flags=m.group(8).strip()) for m in re.finditer(rx, body, re.S)]
@@ -1293,16 +1346,39 @@ def achievement_path(a, vals):
     return None
 
 
+TIERED = {"K_LEVEL", "K_STAR_PIECES", "K_SHINES", "K_TROUBLES"}
+
+
+def lower_tier_first(a):
+    """the steps that earn an achievement's lower tiers first, their toasts played out (none for a first tier): the
+    state step that reaches the one above them would earn them too, and their toasts came first (level 98 earned
+    Seasoned and Veteran: Maxed Out's toast waited behind them past the row's stills, int071_g)"""
+    if a["kind"] not in TIERED:
+        return []
+    def goal(x):
+        return int(x["a"]) if x["a"].isdigit() and int(x["a"]) > 0 else 1 << 30
+    vals = story_values()
+    lower = [x for x in achievement_list() if x["kind"] == a["kind"] and goal(x) < goal(a)]
+    if not lower:
+        return []
+    top = max(lower, key=goal)
+    # (the record looks every 30 frames: the wait lets it earn them before the toasts are asked for, else none
+    # was queued yet and the until met at once)
+    return achievement_path(top, vals)[1] + ["wait 60", "until toasts over 3000", "wait 30"]
+
+
 def achievement(a, path, where):
     env_over, steps = path
     battle_toast = where == "battle"
-    env = dict(FIELD, TTYD_ACHIEVEMENT_FILE="1", TTYD_EXIT_FRAMES=20000)
+    env = dict(FIELD, TTYD_ACHIEVEMENT_FILE="1", TTYD_SHOT_LIVE="1",  # (its stills wait out a held fade-in)
+               TTYD_EXIT_FRAMES=20000)
     env.update(env_over)
     if battle_toast:
         env.update(FIGHT)
         env.update({"TTYD_MAP": "hei_01", "TTYD_PARTY": "1"})
     name_rx = a["name"].replace(".", "\\.").replace("(", "\\(").replace(")", "\\)").replace("+", "\\+").replace("?", "\\?")
     inp = ["wait 240"] + GET_CONTROL + ["wait 60"]
+    inp += lower_tier_first(a) if steps else []
     if battle_toast:
         inp += ["battle 0", "wait_seq 4 1500", "wait 120"]
     inp += ["shot clip_start"] + steps + ["wait 45", "shot 01_toast", "wait 90", "shot 02_toast_late",
@@ -1358,8 +1434,8 @@ def achievement_play(a, seg):
                       "^\\[burst\\] \\S*achv_" + a["id"] + "_end: until frame"] + s["log_must"])
     s["log_must_not"] = s.get("log_must_not", []) + [f"^\\[achievement\\] {name_rx} \\(already done\\)$"]
     # (a toast held by a menu, the chapter's card, shows again from its start once it closes: 900 frames were
-    # too few for chapters 2 and 7, fin060b)
-    s["clip"] = {"from": "@achv_" + a["id"], "to": "@achv_" + a["id"] + "_end", "step": 4, "frames": 2400,
+    # too few for chapters 2 and 7, fin060b; 2400 for chapter 5 under six games at once, int071_j)
+    s["clip"] = {"from": "@achv_" + a["id"], "to": "@achv_" + a["id"] + "_end", "step": 4, "frames": 3600,
                  "window": "640x480", "feature": f"Achievement toast: {a['name']} (real play)",
                  "shows": f"{a['name']} earned as the story reaches it (the full run's {name}): its toast"}
     s["timeout"] = 3600
@@ -1368,7 +1444,7 @@ def achievement_play(a, seg):
 
 def achievements_off(vals):
     """the setting off: the same steps earn nothing, no toast, no record"""
-    env = dict(FIELD, TTYD_ACHIEVEMENT_FILE="1", TTYD_STORY=str(vals["STORY_STG2_00_BOGGLY_WOODS"] - 1))
+    env = dict(FIELD, TTYD_ACHIEVEMENT_FILE="1", TTYD_SHOT_LIVE="1", TTYD_STORY=str(vals["STORY_STG2_00_BOGGLY_WOODS"] - 1))
     return {
         "desc": "Achievements off (its row on the full settings page's Achievements tab: off): the story stepped "
                 "past chapter 1 and coins to 999 earn nothing, no toast, no record written",
@@ -1582,7 +1658,10 @@ def main():
             play = ["goto dokan", "wait 30", "hold down 40", "wait 300", "where flag 1341"]
         else:
             play = ["press_until_control a 6000", "where"]
-        start = ["wait 240"] + GET_CONTROL if how != "join" else ["wait 30"]
+        # (the room drawn before the clip's first still: a room's fade in held for its pipelines while Mario already
+        # had his controls, and sewer_pipes' clip_start was black, int071_g), lower tiers earned before it
+        start = (["wait 240"] + GET_CONTROL + ["until map ready 900"] if how != "join" else ["wait 30"]) + \
+            lower_tier_first(a)
         d["env"] = env
         d["desc"] = (f"Achievements: {a['name']} ({aid}) earned by real play: {what} ({' '.join(pre[:3])}"
                      f"{' ...' if len(pre) > 3 else ''} before it{why_after}): its line, its toast, stills and clip")

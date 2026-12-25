@@ -1,0 +1,29 @@
+# Archipelago: the link dropped mid-battle (tests/port/testpass/ap_multi_drop_battle.json)
+wait 120
+press_until_control a 3000
+wait 600       # the slot's starting items given
+pause 6000
+wait 1200                     # Checker's first three given
+battle                        # the nearest Goomba
+wait_seq 4 900
+wait 60
+where have 2                  # (the cut's cue: the relay drops the link during the pause)
+pause 2000
+flag 6099                     # offline: the Old Letter's place found
+pause 7000
+wait 30
+pause 7000
+wait 30
+pause 5000
+wait_seq 2 6000               # the battle fought out (TTYD_AUTO_BATTLE)
+press_until_control a 3000
+wait 300
+pause 4000
+wait 300
+pause 4000
+wait 2400
+pause 2000
+wait 1200
+where have 1                  # (the count's cue: ap_multi_check.py)
+pause 5000
+end

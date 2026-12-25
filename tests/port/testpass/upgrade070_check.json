@@ -1,0 +1,38 @@
+{
+ "desc": "upgrade: tools/port/upgrade070_compare.py over the rows above (upgrade_compare.txt): every file 0.7.0 wrote is still there, every setting, look, achievement and online choice kept, files 1 and 2 the same field by field; going back loses only what 0.7.0 hasn't got",
+ "groups": [
+  "upgrade",
+  "upgrade070"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "user_from": "upgrade070_again",
+ "user_gen": [
+  {
+   "script": "tools/port/upgrade070_compare.py",
+   "dest": "upgrade_compare.txt",
+   "args": [
+    "{repo}/local-docs/testpass/{run}",
+    "{version}"
+   ]
+  }
+ ],
+ "env": {
+  "TTYD_LABS": null,
+  "TTYD_MAP": "gor_01",
+  "TTYD_EXIT_FRAMES": 30
+ },
+ "file_must": {
+  "user/upgrade_compare.txt": [
+   "^RESULT ok$"
+  ]
+ },
+ "file_must_not": {
+  "user/upgrade_compare.txt": [
+   "^FAIL "
+  ]
+ },
+ "timeout": 120
+}

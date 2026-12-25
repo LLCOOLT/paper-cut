@@ -1,0 +1,64 @@
+{
+ "desc": "0.7.1 doesn't play with 0.7.0: the 0.7.0 release (TTYD_REF070_TREE: its Windows zip unpacked as build-pc-us-aurora, offscreen) hosts and this build joins by room code (Aurora offscreen: a headless test build plays only with test builds). Both refuse: the 0.7.0 game says in its own words to update, this one that the friend has to, each names 0.7.1, and no session begins",
+ "groups": [
+  "online",
+  "online_old"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_EXIT_FRAMES": 12000,
+  "TTYD_LABS": "all",
+  "TTYD_SET_lab_online_own": "1"
+ },
+ "online": {
+  "link": "local",
+  "code": "7K3Q-RXYM",
+  "join_order": true,
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 11900"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": -1
+    },
+    "log_must": [
+     "net: another protocol: theirs 14 \\(Paper Cut .*\\), this game's 13 \\(Paper Cut 0\\.7\\.0",
+     "Your friend has a newer Paper Cut: update yours from Settings, then Updates \\(or the store\\)",
+     "net: another protocol: the newer game plays with Paper Cut 0\\.7\\.1 or newer \\(this game's to update\\)"
+    ],
+    "log_must_not": [
+     "net: session with player"
+    ],
+    "tree": "ref070",
+    "backend": "offscreen"
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait 11900"
+    ],
+    "env": {},
+    "log_must": [
+     "net: another protocol: theirs 13 \\(Paper Cut 0\\.7\\.0.*\\), this game's 14 ",
+     "Your friend has an older Paper Cut: they need to update from Settings, then Updates \\(or the store\\)",
+     "net: another protocol: the newer game plays with Paper Cut 0\\.7\\.1 or newer \\(the other game's to update\\)"
+    ],
+    "log_must_not": [
+     "net: session with player"
+    ]
+   }
+  ],
+  "check": {
+   "linked": false,
+   "progress": false,
+   "names": false
+  }
+ },
+ "timeout": 900
+}

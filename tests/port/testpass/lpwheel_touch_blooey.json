@@ -1,0 +1,48 @@
+{
+ "desc": "0.7.1, touch: the on-screen swap button held as Luigi (Jerry out, all six of Luigi's partners joined): the wheel opens on Luigi's partners' set; the finger drags up to the top tile (Blooey) and lifts: Blooey out in Goombella's place (before: the pick was refused). ($TTYD_TOUCH_EDIT_DO rest=/lift on the swap button, control 10; touch_1000 shot: the ring)",
+ "groups": [
+  "luigi_partners",
+  "lpwheel"
+ ],
+ "build": "touch",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": 405,
+  "TTYD_PARTY": "3,1,2,4,5,6,7",
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_EXIT_FRAMES": 3000,
+  "TTYD_LUIGI_JOINED": 126,
+  "TTYD_LUIGI_WORN": "2",
+  "TTYD_TOUCH_DEVICE": "2532x1170@460,141,0,141,63",
+  "TTYD_TOUCH_EDIT_DO": "700:rest=10,0,-14;1100:lift",
+  "TTYD_TOUCH_SHOT": "1000"
+ },
+ "settings": {
+  "pm64_partners": 0,
+  "luigi_partners": 1,
+  "playable_luigi": 1,
+  "background_input": 1,
+  "wheel_abilities": 0
+ },
+ "input": [
+  "wait 1500",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "\\[touch\\] test: rest=10,0,-14",
+  "^\\[wheel\\] partner 33 chosen$",
+  "^\\[luigi\\] wheel: Blooey in partner 1's place$",
+  "where: .*partner 1 "
+ ],
+ "timeout": 300,
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[story\\] STUCK"
+ ]
+}

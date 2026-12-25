@@ -1,0 +1,65 @@
+{
+ "desc": "The Start menu's own sounds by mouse: the Items tab chosen, into the items, one pointed at, one picked, back",
+ "groups": [
+  "audio",
+  "remake_sfx",
+  "remake_menu_sfx"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_REMAKE_MUSIC_DIR": "{remakedir}",
+  "TTYD_REMAKE_SFX": "1",
+  "TTYD_REMAKE_SFX_LOG": "1",
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1,2,3,4,5,6,7",
+  "TTYD_ITEMS": "128,129,130,131",
+  "TTYD_BADGES": "240,241,242,243,244,245,246,247,248,249",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 30000
+ },
+ "settings": {
+  "background_input": 1,
+  "remake_sfx_on": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "until still 1320",
+  "wait 7200  # (a fresh user folder: the remake's sound tables are made from its files first, a minute or two)",
+  "press_until_menu start 600",
+  "wait 60",
+  "dev click tab:2",
+  "dev wait 40",
+  "dev click tab:2",
+  "dev wait 40",
+  "dev click lrow:0",
+  "dev wait 40",
+  "dev click lrow:2",
+  "dev wait 40",
+  "dev click lrow:2",
+  "dev wait 40",
+  "dev back",
+  "dev wait 40",
+  "wait 60",
+  "end"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[remake sfx\\] own #h5f3941e6acb34088 ",
+  "^\\[remake sfx\\] own #h8f60779fff86718c ",
+  "^\\[remake sfx\\] own #h4b5d33da7c48e72e "
+ ],
+ "log_must_not": [
+  "STUCK",
+  "OSPanic",
+  "\\[input\\] FAIL",
+  "\\*\\*\\* crash",
+  "^\\[remake sfx\\] menu: "
+ ],
+ "timeout": 900
+}

@@ -1,0 +1,54 @@
+{
+ "desc": "144 Hz on $TTYD_FAST's virtual clock, the game frames between two of the display's undrawn as on the real clock ($TTYD_TEST_GRID_UNDRAWN): Rogueport's harbour (gor_00), Mario standing while its waves play (the map's own animations: joints and texture scrolls). A wave part's point and texture scroll as every frame shown drew them logged ($TTYD_SMOOTH_MAPOBJ, smooth_check): moving in every frame, none repeating the one before. Before 0.7.1 the map's animations stepped on the game's frames: the in-between frames drew the next game frame's",
+ "groups": [
+  "interp",
+  "hz144",
+  "smooth",
+  "release"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_00",
+  "TTYD_FRAMERATE": 144,
+  "TTYD_WINDOW_SIZE": "640x480",
+  "TTYD_SMOOTH_LOG": 600,
+  "TTYD_SMOOTH_FROM": 640,
+  "TTYD_SMOOTH_MAPOBJ": "S_mizu",
+  "TTYD_TEST_GRID_UNDRAWN": 1,
+  "TTYD_SMOOTH_MAPMAT": "gor_nami_muj_mizu_lambert78"
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_scenes": 1,
+  "skip_any_scene": 1
+ },
+ "input": [
+  "press_until_control b 3000",
+  "wait 400",
+  "end"
+ ],
+ "log_must": [
+  "^\\[interp\\] 2\\.40 frames per game frame \\(144 Hz\\)$",
+  "^\\[smooth\\] obj ",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "OSPanic",
+  "\\[input\\] FAIL"
+ ],
+ "smooth_check": {
+  "rate": 144,
+  "max_off_grid": 0.0,
+  "min_part_moving": 300,
+  "max_part_still": 0
+ },
+ "timeout": 300,
+ "repeat_ok": [
+  "^\\[smooth\\] obj "
+ ]
+}

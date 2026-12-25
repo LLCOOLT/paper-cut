@@ -1,0 +1,106 @@
+{
+ "desc": "A shared battle lost with 4 players (nobody's HP is held up: Mario at 3 HP against hei_03's four Goombas, playing together): every game loses the same battle at the same step, goes to its Game Over and back to its title, still linked, with no crash, no game left waiting",
+ "groups": [
+  "online",
+  "online_battle_lost"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_MAP": "hei_03",
+  "TTYD_STORY": 11,
+  "TTYD_PARTY": "1",
+  "TTYD_SYNC_BATTLE_LOG": 1,
+  "TTYD_MARIO_HP": "3,0",
+  "TTYD_PARTY_HP": 2,
+  "TTYD_AUTO_BATTLE_ASSIST": 0,
+  "TTYD_AUTO_BATTLE_TURNS": 200,
+  "TTYD_EXIT_FRAMES": 30000
+ },
+ "online": {
+  "players": [
+   {
+    "role": "host",
+    "env": {
+     "TTYD_SYNC_PICK": 1
+    },
+    "input": [
+     "wait_peer coop3 9000",
+     "wait_peer field3 6000",
+     "wait 200",
+     "give 148",
+     "battle 4",
+     "wait_seq 4 3000",
+     "wait_seq 1 20000",
+     "wait 600"
+    ],
+    "log_must": [
+     "game over here"
+    ],
+    "log_must_not": [
+     "\\*\\*\\* crash",
+     "OSPanic",
+     "DRIFT"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait_peer battle 12000",
+     "wait_seq 1 20000",
+     "wait 400"
+    ],
+    "log_must": [
+     "the shared battle ends"
+    ],
+    "log_must_not": [
+     "\\*\\*\\* crash",
+     "OSPanic",
+     "this battle alone"
+    ]
+   },
+   {
+    "role": "guest2",
+    "input": [
+     "wait_peer battle 12000",
+     "wait_seq 1 20000",
+     "wait 400"
+    ],
+    "log_must": [
+     "the shared battle ends"
+    ],
+    "log_must_not": [
+     "\\*\\*\\* crash",
+     "OSPanic",
+     "this battle alone"
+    ]
+   },
+   {
+    "role": "guest3",
+    "input": [
+     "wait_peer battle 12000",
+     "wait_seq 1 20000",
+     "wait 400"
+    ],
+    "log_must": [
+     "the shared battle ends"
+    ],
+    "log_must_not": [
+     "\\*\\*\\* crash",
+     "OSPanic",
+     "this battle alone"
+    ]
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false,
+   "screen": false
+  }
+ },
+ "timeout": 900
+}

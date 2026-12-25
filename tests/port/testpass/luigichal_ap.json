@@ -1,0 +1,100 @@
+{
+ "desc": "An Archipelago seed (no mod) that starts Mario on 9 BP at level 3 with shuffled badge BP and double Star Points, played under Luigi's challenge: every badge 1 BP, 16 BP, a battle gives no Star Points; turned off, the seed's 9 BP and its own costs",
+ "groups": [
+  "luigichal",
+  "challenges"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_LUIGICHAL_COSTS": "1",
+  "TTYD_EXIT_FRAMES": 24000,
+  "TTYD_NO_MODS": "1",
+  "TTYD_AP_SERVER": "ws://127.0.0.1:{aport}",
+  "TTYD_AP_SLOT": "Mario",
+  "TTYD_AP_SOCKET": "mbedtls",
+  "TTYD_GOD": "1",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_GOD_POWER": "10",
+  "TTYD_STORY": "21",
+  "TTYD_PARTY": "1",
+  "TTYD_MAP": "gor_01",
+  "TTYD_AP_SEED": "{out}/user/opts.apttyd"
+ },
+ "settings": {
+  "background_input": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1,
+  "challenge_luigi": 1
+ },
+ "input": [
+  "wait 120",
+  "press_until_control a 3000",
+  "wait 300",
+  "battle 0",
+  "wait_seq 4 1500",
+  "wait_seq 2 9000",
+  "press_until_control a 3000",
+  "wait 60",
+  "setting challenge_luigi 0",
+  "wait 120",
+  "end"
+ ],
+ "timeout": 600,
+ "log_must": [
+  "archipelago: connected as Mario",
+  "^\\[ap\\] option 7: 200$",
+  "^\\[ap\\] starting stats: .*BP 9 level 3",
+  "^\\[ap\\] the seed's costs: badge BP [1-9]",
+  "^\\[luigichal\\] table: \\d+ BP in all, 0 over 1, ",
+  "^\\[battle\\] star points won: 0 ",
+  "^\\[luigichal\\] file off: BP 16 -> 9 ",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "\\[flows\\] FAIL",
+  "font: no glyph for",
+  "archipelago: can't connect"
+ ],
+ "user_gen": [
+  {
+   "script": "tests/port/ap_test_seed.py",
+   "args": [
+    "--opt=experience_multiplier=200",
+    "--opt=starting_bp=9",
+    "--opt=starting_level=3",
+    "--opt=badge_bp=1"
+   ],
+   "dest": "opts.apttyd"
+  },
+  {
+   "script": "tools/port/ap_standin_server.py",
+   "args": [
+    "--spawn", "--seed-name", "test",
+    "--port",
+    "{aport}",
+    "--slot",
+    "Mario",
+    "--seconds",
+    "600",
+    "--items",
+    "",
+    "--slot-data",
+    "{\"goal\":1,\"remote_items\":0,\"death_link\":0}",
+    "--missing",
+    "",
+    "--placements",
+    ""
+   ],
+   "dest": "ap_server.jsonl"
+  }
+ ]
+}

@@ -1,0 +1,41 @@
+{
+ "desc": "The golden Whacka Bump, its file exported for the GameCube (.gci and a memory card .raw) and read back the same",
+ "groups": [
+  "t_postgame",
+  "goldbump"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "user_from": "goldbump_old_file",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_EXIT_FRAMES": 400,
+  "TTYD_SAVES_ROUNDTRIP": "{out}/roundtrip"
+ },
+ "settings": {
+  "pg_pit_whacka": 1,
+  "fast_travel": 1,
+  "background_input": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1
+ },
+ "input": [
+  "wait 200",
+  "end"
+ ],
+ "log_must": [
+  "^\\[saves\\] roundtrip ok",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\[input\\] FAIL",
+  "font: no glyph for",
+  "trophy-shelf\\] placed \\d+: .*no item slot"
+ ],
+ "expect_shots": [],
+ "timeout": 300
+}

@@ -1,0 +1,75 @@
+{
+ "desc": "Sweet Treat in a shared battle with nothing of it reaching the guest's game, neither presses nor the outcome (TTYD_SYNC_CORRUPT sac_old: as with a host on 0.7.0): the guest's game runs the minigame without presses, goes on when the host's battle does, and the battle ends in both",
+ "groups": [
+  "online",
+  "online_battle",
+  "online_specials"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_MAP": "hei_03",
+  "TTYD_STORY": 11,
+  "TTYD_PARTY": "1",
+  "TTYD_SYNC_BATTLE_LOG": 1,
+  "TTYD_GOD": 1,
+  "TTYD_SP": 800,
+  "TTYD_VERSUS_CPU_SAC": "0",
+  "TTYD_EXIT_FRAMES": 16000
+ },
+ "online": {
+  "players": [
+   {
+    "role": "host",
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_SYNC_CORRUPT": "sac_old@1"
+    },
+    "input": [
+     "wait_peer coop1 6000",
+     "wait_peer field 4000",
+     "wait 200",
+     "give 148",
+     "battle 4",
+     "wait_seq 4 3000",
+     "wait 9000"
+    ],
+    "log_must": [
+     "the minigame's outcome sent"
+    ],
+    "log_must_not": [
+     "\\*\\*\\* crash",
+     "OSPanic"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait_peer battle 8000",
+     "wait_seq 4 3000",
+     "wait 9500"
+    ],
+    "log_must": [
+     "no more of player 1's presses in the minigame after frame 0",
+     "the minigame's outcome never came: this game's own",
+     "player 1's minigame shown here"
+    ],
+    "log_must_not": [
+     "\\*\\*\\* crash",
+     "OSPanic",
+     "this battle alone",
+     "says nothing"
+    ]
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false
+  }
+ },
+ "timeout": 900
+}

@@ -1,0 +1,40 @@
+{
+ "desc": "Map editor: two pipes led to a Pit of 100 Trials room (jon_02), one then led to Petal Meadows instead: only the pipe still led to the Pit keeps its floor word (\"uses\") in the saved room. Before, the other kept it too, and the next visit to the Pit began on floor 81.",
+ "groups": [
+  "mapedit",
+  "labs"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_MAPEDIT_TEST": "relink",
+  "TTYD_EXIT_FRAMES": 1000
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_scenes": 1,
+  "skip_any_scene": 1,
+  "window_w": 1280,
+  "window_h": 720
+ },
+ "input": [
+  "wait 500",
+  "end"
+ ],
+ "log_must": [
+  "^\\[mapedit test\\] relink: pipe 1 leads to jon_02, uses GSW 1321$",
+  "^\\[mapedit test\\] relink: pipe 2 leads to hei_00, uses GSW -1$",
+  "^\\[mapedit test\\] relink saved: \\d+ bytes, 1 with a floor word$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 420,
+ "start": "gor_01.s405"
+}

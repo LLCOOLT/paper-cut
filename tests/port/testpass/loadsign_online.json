@@ -1,0 +1,74 @@
+{
+ "desc": "Online, the two held for different times (test holds, $TTYD_FADE_HOLD_TEST: host 3 s, guest 5 s): each game shows its own loading sign over its own held fade in and drops it with its own hold; the room is then shown to both",
+ "groups": [
+  "release",
+  "loadsign",
+  "online"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": 405,
+  "TTYD_PARTY": "1",
+  "TTYD_EXIT_FRAMES": 200000
+ },
+ "online": {
+  "players": [
+   {
+    "role": "host",
+    "backend": "offscreen",
+    "input": [
+     "wait_peer coop1 100000",
+     "wait_peer room1 100000",
+     "until control 150000",
+     "where",
+     "shot host_after",
+     "wait 1500"
+    ],
+    "env": {
+     "TTYD_FADE_HOLD_TEST": 3000
+    },
+    "log_must": [
+     "^\\[loadsign\\] shown after 2[0-3]\\d\\d ms",
+     "^\\[loadsign\\] gone, up \\d+ ms$"
+    ],
+    "expect_shots": [
+     "host_after"
+    ]
+   },
+   {
+    "role": "guest",
+    "backend": "offscreen",
+    "input": [
+     "wait_peer here 100000",
+     "wait_peer room1 100000",
+     "until control 150000",
+     "where",
+     "shot guest_after",
+     "wait 60"
+    ],
+    "env": {
+     "TTYD_FADE_HOLD_TEST": 5000
+    },
+    "log_must": [
+     "^\\[loadsign\\] shown after 2[0-3]\\d\\d ms",
+     "^\\[loadsign\\] gone, up \\d+ ms$"
+    ],
+    "expect_shots": [
+     "guest_after"
+    ]
+   }
+  ]
+ },
+ "log_must_not": [
+  "OSPanic",
+  "DRIFT",
+  "WORLD MISMATCH",
+  "\\*\\*\\* stall",
+  "\\*\\*\\* crash"
+ ],
+ "timeout": 480
+}

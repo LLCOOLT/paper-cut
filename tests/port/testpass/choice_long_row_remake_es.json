@@ -1,0 +1,63 @@
+{
+ "groups": [
+  "toadtalk"
+ ],
+ "versions": [
+  "eu"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "timeout": 600,
+ "desc": "The remake look on a European disc, its texts in English, the menus in Spanish: the badge folder's three choices, the longest (Plegar dos medallas en una) wider than the remake's widest window: the window and its buttons grow to it, nothing out of the box",
+ "settings": {
+  "window_w": 1280,
+  "window_h": 576,
+  "aspect_ratio": 3,
+  "menu_language": 4,
+  "language": 1,
+  "background_input": 1,
+  "pc_badges": 1,
+  "badge_builder": 1,
+  "world_entrances": 1,
+  "pg_newsletter": 1,
+  "quick_resume": 1,
+  "autosave": 0,
+  "remake_look": 1
+ },
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_LABS": "all,-pm64_integration",
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_EXIT_FRAMES": 20000
+ },
+ "user_from": "choice139_prepare_eu",
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "until still 900",
+  "wait 60",
+  "walk_to npc pc_merchant 1500",
+  "wait 20",
+  "press a",
+  "wait 90",
+  "press_until_choice a 900",
+  "wait 30",
+  "shot choice",
+  "press_until_control b 1500",
+  "wait 60",
+  "end"
+ ],
+ "expect_shots": [
+  "choice"
+ ],
+ "log_must": [
+  "\\[talk\\] starts with pc_merchant",
+  "^\\[choice\\] remake frame x .*: fits",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\[choice\\] remake frame x .*TOO WIDE",
+  "\\[input\\] FAIL"
+ ]
+}

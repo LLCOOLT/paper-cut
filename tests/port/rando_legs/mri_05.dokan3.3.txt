@@ -1,0 +1,9 @@
+# from the story chain's 34_blue_cell (tools/port/rando_legs.py)
+#at 37 -140 -6
+stick -127 0 34
+stick -127 0 30 a
+wait 20
+walk_to -170 0 300
+walk_to -215 -124 300
+stick 127 0 60
+press_until_control a 3000

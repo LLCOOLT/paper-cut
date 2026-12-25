@@ -50,6 +50,7 @@
   "TTYD_NO_MODS": "1",
   "TTYD_AP_SERVER": "ws://127.0.0.1:{aport}",
   "TTYD_AP_SLOT": "Mario",
+  "TTYD_AP_FILE_ANSWER": "yes",
   "TTYD_AP_SOCKET": "mbedtls",
   "TTYD_AUTO_TEXT": "1",
   "TTYD_GOD": "1",

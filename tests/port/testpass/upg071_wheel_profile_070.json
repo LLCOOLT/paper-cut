@@ -1,0 +1,57 @@
+{
+ "desc": "A bindings profile 0.7.0 saved with Sprint on L1, the player's active one: loaded here, the Partner wheel and Paper notes stay as that profile had them, not on Sprint's button",
+ "groups": [
+  "upgrade",
+  "olddata",
+  "controls"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "user_gen": [
+  {
+   "script": "tools/port/old_files.py",
+   "args": [
+    "settings",
+    "0.7.0 setup plus,original,",
+    "skip_intro=1",
+    "fullscreen=0",
+    "discord_status=0",
+    "settings_hint_shown=1",
+    "update_check=0",
+    "paper_notes=0",
+    "background_input=1"
+   ],
+   "dest": "settings.txt"
+  },
+  {
+   "script": "tools/port/old_files.py",
+   "args": [
+    "card",
+    "02_frankly",
+    "--file",
+    "none"
+   ],
+   "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+  }
+ ],
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "30",
+  "TTYD_PARTY": "1",
+  "TTYD_EXIT_FRAMES": 30000,
+  "TTYD_PADBIND_TEST": "xbox:lwheel_profile",
+  "TTYD_LABS": null,
+  "TTYD_SETUP_BASELINE": null
+ },
+ "user_files": [
+  "tests/port/testpass/files/s5/profile_070.txt>bindings/old.txt"
+ ],
+ "log_must": [
+  "^\\[padbind\\] lwheel: .*setting on$",
+  "^\\[padbind\\] lwheel: the left stick pressed held: the partner wheel OPEN$",
+  "^\\[padbind\\] lwheel: L held: the partner wheel NOT open$"
+ ],
+ "timeout": 400
+}

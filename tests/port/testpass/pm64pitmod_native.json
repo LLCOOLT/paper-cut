@@ -1,0 +1,88 @@
+{
+ "desc": "The native example (examples/mods/native-pm64-pit on the stable mod API 3, built with the game): in Star Haven its code places the Pit's pipe (game->mapPlace) and Mario goes down it to the Pit's first floor; there its setPm64Enemies('jon_', all, only) and the ROM make the floor's fight Paper Mario 64's",
+ "groups": [
+  "pm64pitmod",
+  "mods",
+  "modsdk",
+  "lab_pm64_integration"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "user_files": [
+  "examples/mods/native-pm64-pit>mods/native-pm64-pit"
+ ],
+ "user_gen": [
+  {
+   "script": "tools/port/stage_mod_lib.py",
+   "dest": "mods/native-pm64-pit/lib/staged",
+   "args": [
+    "{tree}",
+    "{version}",
+    "native-pm64-pit"
+   ]
+  }
+ ],
+ "settings": {
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1,
+  "background_input": 1,
+  "pm64_partners": 1,
+  "pm64_join": 0,
+  "pm64_enemies": 0
+ },
+ "env": {
+  "TTYD_LABS": "pm64_integration",
+  "TTYD_PM64_ROM": "{pm64rom}",
+  "TTYD_PM64_LOG": 1,
+  "TTYD_EXIT_FRAMES": 12000
+ },
+ "start": "gor_01.s405",
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "until still 900",
+  "wait 20",
+  "practice warp tik_hv e_bero",
+  "wait_map tik_hv 900",
+  "until still 900",
+  "wait 20",
+  "press_until_control a 1800",
+  "wait 30",
+  "goto 0 45 140",
+  "until still 300",
+  "shot haven_pipe",
+  "hold down 40",
+  "wait_map jon_00 3000",
+  "until still 900",
+  "wait 30",
+  "where",
+  "battle",
+  "until battle menu 1800",
+  "wait 20",
+  "shot battle",
+  "end"
+ ],
+ "expect_shots": [
+  "haven_pipe",
+  "battle"
+ ],
+ "log_must": [
+  "mods: dev\\.ttyd\\.native-pm64-pit: code running \\(mod API 3\\)",
+  "\\[pm64\\] mod dev\\.ttyd\\.native-pm64-pit: Paper Mario 64 enemies in rooms \"jon_\\*\", 100% of the fights, only theirs",
+  "\\[dev\\.ttyd\\.native-pm64-pit\\] Star Haven: the Pit's pipe placed",
+  "\\[input\\] where: map 'jon_00'",
+  "\\[pm64\\] modes: pit fight \\(depth 1\\) picked, [1-9] cousins armed",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\[flows\\] (FAIL|STUCK)",
+  "\\*\\*\\* crash"
+ ],
+ "timeout": 600,
+ "repeat_ok": [
+  "^\\[pm64\\] part: "
+ ]
+}

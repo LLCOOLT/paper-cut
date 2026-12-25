@@ -1,0 +1,72 @@
+{
+ "desc": "The same question over the title answered by touch alone, on a phone held sideways: a finger beside it does nothing in the game, one on its button answers it, and that tap doesn't press the title's Start or a control under the window",
+ "groups": [
+  "saves",
+  "save_safety",
+  "resume",
+  "touch"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "user_from": "continue_changed_make",
+ "user_gen": [
+  {
+   "script": "tools/port/save_card.py",
+   "args": [
+    "06_petalburg,id=aa01,pieces=33"
+   ],
+   "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+  }
+ ],
+ "env": {
+  "TTYD_LOAD_SAVE": "{out}/user/resume_G8ME01.gci",
+  "TTYD_LOAD_SAVE_SLOT": "0",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_TOUCH_DEVICE": "2532x1170@460,141,0,141,63"
+ },
+ "input": [
+  "press_until_seq a 1 4800",
+  "wait 240",
+  "shot touch_question",
+  "dev finger 0.02 0.5 4",
+  "dev wait 30",
+  "dev finger 0.98 0.5 4",
+  "dev wait 60",
+  "shot touch_beside",
+  "dev finger srow:Continue_question/Load 6",
+  "dev wait 120",
+  "shot touch_answered",
+  "wait_seq 1 10",
+  "dev touch start 6",
+  "wait_seq 6 1200",
+  "wait 120",
+  "shot touch_files",
+  "end"
+ ],
+ "log_must": [
+  "^\\[resume\\] G8ME01's file 1 on the card is another save",
+  "^\\[warp\\] asked: quick resume's save, or file 1 as usual",
+  "^\\[warp\\] answered: the save as usual",
+  "^\\[input\\] frame \\d+: reached after [01] frames"
+ ],
+ "log_must_not": [
+  "^\\[warp\\] save resume_G8ME01"
+ ],
+ "exit": "any",
+ "timeout": 400,
+ "ui_shots": true,
+ "build": "touch",
+ "backend": "offscreen",
+ "settings": {
+  "background_input": 1
+ },
+ "expect_shots": [
+  "touch_question",
+  "touch_beside",
+  "touch_answered",
+  "touch_files"
+ ]
+}

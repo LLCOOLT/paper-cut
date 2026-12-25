@@ -1,0 +1,53 @@
+{
+ "desc": "Linked game packs, Super Paper Mario (the tester's own disc linked; skipped without it): its Mario model (a/p_mario) beside Mario in Rogueport's plaza: a test pack in textures/spm/test made from linkedtex_spm_dump's pictures (tools/port/gen_linked_test_pack.py: every one, red/green/blue turned round, 4x) is read and drawn: the still shows the recoloured pictures where linkedtex_spm_dump's shows the game's own",
+ "groups": [
+  "linked_tex"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_from": "linkedtex_spm_dump",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": 405,
+  "TTYD_LABS": "spm_link",
+  "TTYD_SPM_SOURCE": "{spmdisc}",
+  "TTYD_SPM_MODEL": "p_mario",
+  "TTYD_EXIT_FRAMES": 900
+ },
+ "settings": {},
+ "user_gen": [
+  {
+   "script": "tools/port/gen_linked_test_pack.py",
+   "dest": "textures/spm/test",
+   "args": [
+    "{repo}/local-docs/testpass/{run}/linkedtex_spm_dump/{version}/dump",
+    "spm",
+    "all"
+   ]
+  }
+ ],
+ "input": [
+  "wait 240",
+  "press_until_control b 1500",
+  "wait 400",
+  "shot field",
+  "wait 60",
+  "end"
+ ],
+ "expect_shots": [
+  "field"
+ ],
+ "log_must": [
+  "^\\[linkedtex\\] spm: 1 packs \\(0 off\\), [1-9]\\d* pictures",
+  "^\\[linkedtex\\] spm texture replaced by test/tex1_"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "(?i)out of memory",
+  "not a picture read here"
+ ],
+ "timeout": 240
+}

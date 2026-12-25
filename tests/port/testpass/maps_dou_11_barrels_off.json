@@ -1,0 +1,52 @@
+{
+ "desc": "dou_11 after chapter 5 (story 272) with remake_keelhaul off: the second pair of barrels stays gone, as on the GameCube; Mario put where the first of them floats falls to the water",
+ "groups": [
+  "world",
+  "maps_remake",
+  "keelhaul"
+ ],
+ "versions": [
+  "us"
+ ],
+ "env": {
+  "TTYD_MAP": "dou_11,e_bero",
+  "TTYD_GSWF": "2983,2984",
+  "TTYD_EXIT_FRAMES": 4000,
+  "TTYD_STORY": "272"
+ },
+ "settings": {
+  "remake_warp_pipes": 0,
+  "remake_shortcut_pipes": 0,
+  "remake_express_skip": 0,
+  "remake_chapter_shortcuts": 0,
+  "remake_steeple_stairs": 0,
+  "remake_twilight": 0,
+  "remake_blocks": 0,
+  "remake_ambushes": 0,
+  "remake_merchants": 0,
+  "remake_keelhaul": 0
+ },
+ "input": [
+  "wait 120",
+  "where hits taru_n0",
+  "shot room_off",
+  "goto 494 80 0",
+  "wait 90",
+  "where",
+  "shot fall_n03",
+  "end"
+ ],
+ "expect_shots": [
+  "room_off",
+  "fall_n03"
+ ],
+ "timeout": 240,
+ "log_must": [
+  "\\[remake\\] dou_11 asks remake_keelhaul: off",
+  "where hit \\* 'A_taru_n03' at 494 .*, off",
+  "where hit \\* 'A_taru_n04' at 558 .*, off"
+ ],
+ "log_must_not": [
+  "\\[input\\] where: map 'dou_11', Mario at 49[0-9] (1[5-9]|2[0-9]|3[0-5]) -?[0-9],"
+ ]
+}

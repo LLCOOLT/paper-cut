@@ -30,7 +30,7 @@
     "env": {
      "TTYD_SYNC_PICK": 1,
      "TTYD_SET_lab_online_own": "1",
-     "TTYD_ONLINE_ROW": "Each in their own game"
+     "TTYD_ONLINE_ROW": "Party and more...>Each in their own game"
     },
     "input": [
      "wait_peer here 6000",
@@ -53,8 +53,12 @@
      "wait 40",
      "shot row",
      "press a",
+     "wait 40",
+     "press a",
      "wait 60",
      "shot own_on",
+     "press b",
+     "wait 20",
      "press b",
      "wait 20",
      "press b",
@@ -63,7 +67,7 @@
      "wait 30",
      "hold left 120",
      "wait 120",
-     "walk_to 100 300 600",
+     "walk_to 290 450 900",
      "walk_to 300 50 600",
      "walk_to e_bero 1500",
      "until still 1200",

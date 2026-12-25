@@ -1,0 +1,45 @@
+{
+ "desc": "Tattle Log, Paper Mario 64 page (Discord #support 12-18: Spike Top never recorded): Master Quest with Paper Mario 64 enemies on, every fight, jin_10 (the Creepy Steeple's cellar); the battle step fights the nearest トゲメット ($TTYD_BATTLE_NPC), Master Quest's line for it has a Spike Top, which fights as its Paper Mario cousin and the Tattle Log marks it met",
+ "groups": [
+  "pm64",
+  "pm64tattle"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "settings": {
+  "master_quest": 1,
+  "pm64_enemies": 1,
+  "pm64_enemies_mix": 3,
+  "pm64_story_enemies": 0
+ },
+ "env": {
+  "TTYD_PM64_ROM": "{pm64rom}",
+  "TTYD_PM64_LOG": 1,
+  "TTYD_MAP": "jin_10",
+  "TTYD_STORY": 195,
+  "TTYD_BATTLE_NPC": "トゲメット",
+  "TTYD_EXIT_FRAMES": 1500
+ },
+ "input": [
+  "wait 20 # the room in (before its enemies reach Mario)",
+  "battle",
+  "wait 400",
+  "shot battle",
+  "end"
+ ],
+ "expect_shots": [
+  "battle"
+ ],
+ "log_must": [
+  "\\[pm64\\] modes: master quest fight \\(depth 4\\) picked, [1-9]\\d* cousins armed",
+  "\\[pm64\\] tattle log: Spike Top met \\(No\\. \\d+\\)"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\bassert",
+  "battle: no enemy NPC"
+ ],
+ "timeout": 200
+}

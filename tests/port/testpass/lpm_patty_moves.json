@@ -1,5 +1,5 @@
 {
- "desc": "Luigi's partners: Patty's three moves at each rank (Normal, Super, Ultra), one battle each at Petal Meadows (hei_00, battle 4: no spiky foe, Spin Hop lands), every move on his menu used by the move sweep, the commands played by the assist: Spin Hop's TimingWide per hop, Top Spin's PowerGaugeLv, Layer Toss's ShotTarget per shot (from Super) each resolve and log; each hit's damage logged with his own rank (1/1, 1/2, 2/2 a hop; 1/2/3/4 by the gauge plus his rank; 1 a ring, 2 at Ultra)",
+ "desc": "Luigi's partners: Patty's three moves at each rank (Normal, Super, Ultra), one battle each at Petal Meadows (hei_00, battle 4: no spiky foe, Spin Hop lands), every move on his menu used by the move sweep, the commands played by the assist: Spin Hop's TimingWide per hop, Top Spin's PowerGaugeLv, Layer Toss's ShotTarget per shot (from Super) each resolve and log; each hit's damage logged with his own rank (1/1, 1/2, 2/2 a hop; 1/2/3/4 by the gauge plus his rank; 1 a ring, 2 at Ultra); story 70 (chapter 1 done), below his Super moment: at 405 the story's catch-up (luigi_rank_pc.c) makes him Ultra before the Normal and Super fights",
  "groups": [
   "luigi_partners",
   "luigi_partners_patty"
@@ -10,7 +10,7 @@
  "new": true,
  "env": {
   "TTYD_MAP": "hei_00",
-  "TTYD_STORY": 405,
+  "TTYD_STORY": 70,
   "TTYD_PARTY": "4,1,2,3,5,6,7",
   "TTYD_AUTO_BATTLE": 1,
   "TTYD_AUTO_BATTLE_ASSIST": 2,

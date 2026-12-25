@@ -1,0 +1,73 @@
+{
+ "desc": "Audio oracle, Showstopper played through (remake): all five rows' 25 buttons pressed right, 15 frames apart, 146 in the audience, then its stars, music and ambience at 0; the rows' whole stretch at most 2 dB over the GameCube run's",
+ "groups": [
+  "audio",
+  "audio_oracle",
+  "aoracle_sfx",
+  "aoracle_remake"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "env": {
+  "TTYD_AUDIO_WAV": "{out}/audio.wav",
+  "TTYD_AUDIO_RATE": 48000,
+  "TTYD_MUSIC_LOG": 1,
+  "TTYD_SFX_LOG": 1,
+  "TTYD_MAP": "hei_03",
+  "TTYD_STORY": "11",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_GOD": "1",
+  "TTYD_FOE_HP": 99,
+  "TTYD_VERSUS_CPU_SAC": "6",
+  "TTYD_VERSUS_CPU_SAC_PRESS": "15",
+  "TTYD_REMAKE_MUSIC_DIR": "{remakedir}",
+  "TTYD_REMAKE_ROOMS_DEV": 1,
+  "TTYD_REMAKE_SFX": "1",
+  "TTYD_REMAKE_SFX_DUMP": "{out}",
+  "TTYD_EXIT_FRAMES": 6000
+ },
+ "settings": {
+  "music_volume": 0,
+  "ambience_volume": 0,
+  "remake_music": 1
+ },
+ "input": [
+  "wait 120",
+  "stars 127",
+  "maxsp 800",
+  "sp 800",
+  "audience 146",
+  "battle 0",
+  "until showstopper 6 1 4500",
+  "wait 700",
+  "end"
+ ],
+ "log_must": [
+  "^\\[sfx levels\\] the game's sounds measured: [1-9]",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "STUCK",
+  "OSPanic",
+  "\\[input\\] FAIL",
+  "TWICE: "
+ ],
+ "timeout": 900,
+ "audio_oracle": {
+  "music": false,
+  "sfx": true,
+  "sfx_baseline": "aoracle_sfx_showstopper_gc",
+  "sfx_level_except": [
+   "SFX_MARIO_JUMP1",
+   "SFX_MARIO_BATTLE_JUMP1"
+  ],
+  "sfx_phase": {
+   "^SFX_BTL_SAC_SUKKIRI1$": 2.0
+  }
+ }
+}

@@ -34,6 +34,9 @@ import json
 import os
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from scenario_write import keep_release  # noqa: E402
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "..", "..", "tests", "port", "testpass")
 
@@ -187,9 +190,9 @@ def start_menu(device="pad"):
 def start_menu_off():
     return {
         "desc": "Your games with every Experimental feature off (TTYD_LABS=none): the Start menu's Settings tab "
-                "opened as a player does (a controller) and asked for Your games: no such page, the Paper Mario ROM "
-                "row on Paper Mario 64's own page as before Your games, the game plays as before (the menu shut, "
-                "Mario back under control)",
+                "opened as a player does (a controller) and asked for Your games' own Paper Mario ROM row: not there, "
+                "the row found is the Link Paper Mario 64 panel's (Games and mods since the regroup), the game plays "
+                "as before (the menu shut, Mario back under control)",
         "groups": ["your_games", "your_games_off", "grad_off"],
         "versions": ["us"],
         "new": True,
@@ -201,11 +204,13 @@ def start_menu_off():
                   "press b", "wait 30", "press b", "wait 30", "press_until_control b 600", "through stick 60 0",
                   "expect control 90", "release", "end"],
         "expect_shots": ["start_off"],
-        # (no Your games page: the path's row is looked for on every page and found on Paper Mario 64's, where it
-        # lives with the Lab off; on, the path holds and says only "the cursor on it". Before rows were looked for
-        # on any page this was "[pause_row] no match for Your games/", r_b1119_1110 yourgames_off)
+        # (no Your games page: the path's row is the Link Paper Mario 64 panel's, on the same Games and mods tab since
+        # the regroup, so the cursor lands on it and the path says where it went. Before rows were looked for on any
+        # page this was "[pause_row] no match for Your games/", r_b1119_1110 yourgames_off)
         "log_must": ["^\\[flows\\] ok: menu open",
-                     "^\\[pause\\] row 'Games and mods/Your games/Your Paper Mario ROM': found on the Paper Mario 64 page$"],
+                     "^\\[pause\\] row 'Games and mods/Your games/Your Paper Mario ROM': the cursor on it$",
+                     "^\\[pause\\] row path Games and mods/Your games/Your Paper Mario ROM -> Games and mods/Link "
+                     "Paper Mario 64/Your Paper Mario ROM$"],
         "log_must_not": ["\\[pm64\\] TTYD_PM64_ROM: linked", "^\\[your games\\]", "found on the Your games page",
                          "\\[pause_row\\] no match"],
         "timeout": 300,
@@ -260,7 +265,6 @@ def launcher_prepare():
             "TTYD_LAUNCHER_STILL": 1,
             "TTYD_WATCHDOG": 300,
         },
-        "settings": {"settings_advanced": 1},
         "log_must": [
             "^\\[remake\\] picker \\(TTYD_REMAKE_PICK\\): ",
             "^\\[remake art\\] icons: made by itself \\(in the launcher\\)",
@@ -299,7 +303,9 @@ def main():
             print(name, "|", d["desc"][:110])
         return
     for name, d in sc:
-        with open(os.path.join(OUT, name + ".json"), "w", encoding="utf-8", newline="\n") as f:
+        path = os.path.join(OUT, name + ".json")
+        d = keep_release(path, d)  # (a hand-set "release" tag kept)
+        with open(path, "w", encoding="utf-8", newline="\n") as f:
             json.dump(d, f, indent=1, ensure_ascii=False)
             f.write("\n")
     print(f"{len(sc)} scenarios")

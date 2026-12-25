@@ -1,0 +1,5 @@
+# from the story chain's 46_super_hammer (tools/port/rando_legs.py)
+#at -90 0 -95
+walk_to n_bero stop 600
+hold up 4
+press_until_map a tou_04 600

@@ -1,0 +1,45 @@
+{
+ "desc": "Paper Mario 64's bosses touched where they're drawn (tubba), as spmb_contact_ltype: its move sweep (pm64_bossfx_sweep_tubba) with Mario's jumps and hammers played on it in turn. Must: none THROUGH it or SHORT of it, its shadow about its size",
+ "groups": [
+  "pm64_bosses",
+  "boss_contact"
+ ],
+ "versions": [
+  "us"
+ ],
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": 420,
+  "TTYD_MODE_TEST": "rush:2",
+  "TTYD_MODE_STEP": 20,
+  "TTYD_PM64_ROM": "{pm64rom}",
+  "TTYD_EXIT_FRAMES": 45000,
+  "TTYD_PM64_LOG": 1,
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_AUTO_BATTLE_TURNS": 400,
+  "TTYD_GOD": 1,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_PM64_FORCE": "Tubba's Heart:*,Tubba Blubba:*",
+  "TTYD_BOSS_CONTACT": "shots",
+  "TTYD_AUTO_PICK": "move:0:0,move:1:0,move:0:1,move:1:1,move:0:0,move:1:0,move:0:0,move:1:0",
+  "TTYD_AUTO_PARTY_PICK": "move:6:0,move:6:0,move:6:0,move:6:0,move:6:0,move:6:0,move:6:0,move:6:0,move:6:0,move:6:0,move:6:0,move:6:0,move:6:0,move:6:0"
+ },
+ "settings": {
+  "pm64_bosses": 1
+ },
+ "input": "tests/port/input/pm64_bossfx_sweep.txt",
+ "expect_shots": [
+  "fx_start"
+ ],
+ "log_must": [
+  "^\\[contact\\] .*: jump by kind .*: OK$",
+  "^\\[contact\\] .*: its shadow .*: OK$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "^\\[contact\\] .*: (THROUGH|SHORT|OVERSIZED|SMALL)$"
+ ],
+ "new": true,
+ "timeout": 2700
+}

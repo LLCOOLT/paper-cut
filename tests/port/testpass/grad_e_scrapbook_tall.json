@@ -13,7 +13,7 @@
  "env": {
   "TTYD_AUTO_TEXT": "1",
   "TTYD_EXIT_FRAMES": 4000,
-  "TTYD_LABS": "scrapbook,-progress_hub,-adventure_numbers",
+  "TTYD_LABS": "scrapbook,-progress_hub,-adventure_numbers,-postcards",
   "TTYD_TOUCH_DEVICE": "1170x2532@460,0,141,0,102"
  },
  "settings": {

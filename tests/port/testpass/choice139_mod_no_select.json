@@ -1,0 +1,56 @@
+{
+ "groups": [
+  "choice139"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "desc": "#139's other road in: a text mod (tests/port/testpass/files/choice139_mod) whose lines for the badge shop's two choices (badgeshop_23, badgeshop_24) have no <select>. Before 0.7.1 the choice opened as a text box and evt_msg_select read the window it had closed (SIGSEGV). Now the game's own choice is shown in its place (logged), A takes it and the talk goes on, B ends it, Mario free. Remake text off",
+ "user_files": [
+  "tests/port/testpass/files/choice139_mod>mods/choice139_mod"
+ ],
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "30",
+  "TTYD_EXIT_FRAMES": 8000,
+  "TTYD_STORY_KICK": "talk:rel_gor__badgeshopper_talk_evt",
+  "TTYD_STORY_KICK_AFTER": "60"
+ },
+ "settings": {
+  "background_input": 1
+ },
+ "timeout": 600,
+ "input": [
+  "wait 300",
+  "press_until_choice a 1500",
+  "dev wait 30",
+  "shot choice",
+  "press a",
+  "wait 120",
+  "shot after",
+  "press_until_control b 1500",
+  "wait 30",
+  "where",
+  "end"
+ ],
+ "expect_shots": [
+  "choice",
+  "after"
+ ],
+ "log_must": [
+  "^\\[choice\\] badgeshop_2[34]: its text has no <select> \\(a mod's, a language pack's or the remake's\\): the game's own choice in its place$",
+  "^\\[choice\\] frame x ",
+  "^\\[input\\] where: map 'gor_01'",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\[flows\\] FAIL",
+  "SIGSEGV",
+  "\\*\\*\\* crash",
+  "\\bassert",
+  "its window closed before a pick"
+ ]
+}

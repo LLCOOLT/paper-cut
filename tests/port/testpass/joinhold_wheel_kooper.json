@@ -1,0 +1,55 @@
+{
+ "desc": "In the room a partner joined in, who stands in the place is the player's to pick (0.7.0: the friend picked was saved but never came out until Mario left the room). Koops joins in hei_01, then the Partner wheel picks Kooper: the switch plays, Kooper is out in the field and in the next battle",
+ "groups": [
+  "joinhold",
+  "pm64"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_MAP": "hei_01,w_bero",
+  "TTYD_STORY": 405,
+  "TTYD_PARTY": "1",
+  "TTYD_PM64_ROM": "{pm64rom}",
+  "TTYD_PM64_LOG": 1,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_WHEEL_TEST": "10,60"
+ },
+ "settings": {
+  "pm64_partners": 1,
+  "pm64_join": 0,
+  "pm64_met_all": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "party 2",
+  "wait 700",
+  "practice member 9 show",
+  "shot field",
+  "battle 0",
+  "wait_seq 4 2500",
+  "until battle menu 1800",
+  "wait 20",
+  "shot battle",
+  "end"
+ ],
+ "expect_shots": [
+  "field",
+  "battle"
+ ],
+ "log_must": [
+  "^\\[pm64\\] the field partner drawn as Kooper",
+  "^\\[input\\] practice member 9 show: .* worn 1;",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "\\[story\\] STUCK",
+  "\\[flows\\] (FAIL|STUCK)",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 360
+}

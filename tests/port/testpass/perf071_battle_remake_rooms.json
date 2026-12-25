@@ -1,0 +1,41 @@
+{
+ "desc": "Battle frame time with Remake characters (GitHub #138, 0.7.0: frame rate drops in battles): perf071_battle_classic's battle (Keelhaul Key's jungle, a full audience, auto battle, no Labs, real timing) with the remake's characters and rooms drawn (the battle stage the remake's) (the player's own remake folder); [fps] and [remakeperf] second lines (the process's CPU time a frame) and the game thread's profile over the battle",
+ "groups": [
+  "perf071"
+ ],
+ "versions": [
+  "us"
+ ],
+ "env": {
+  "TTYD_FAST": null,
+  "TTYD_FPS_LOG": 1,
+  "TTYD_WATCHDOG": 120,
+  "TTYD_MAP": "muj_01",
+  "TTYD_STORY": 405,
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_GOD": 1,
+  "TTYD_PROFILE": "{out}/profile.txt",
+  "TTYD_PROFILE_FRAMES": "500-1700",
+  "TTYD_LABS": null,
+  "TTYD_REMAKE_PERF": 1,
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_MODELS": "1",
+  "TTYD_REMAKE_MAPS": "1"
+ },
+ "input": [
+  "wait 240",
+  "where",
+  "audience 200",
+  "battle 0",
+  "wait 1500",
+  "where",
+  "shot end",
+  "end"
+ ],
+ "timeout": 240,
+ "new": true,
+ "log_must": [
+  "^\\[fps\\] present \\d+: ",
+  "^\\[input\\] (frame \\d+: )?end\\b"
+ ]
+}

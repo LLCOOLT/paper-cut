@@ -1,0 +1,64 @@
+{
+ "desc": "a guest who had saved, then found 77 coins more, joins a host and later goes back to their own adventure: their game is as it was when they joined, the coins with it, and the card's file isn't written over (before: the card's older save, everything since then lost without a word)",
+ "groups": [
+  "online",
+  "together"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "21",
+  "TTYD_GSWF": "235",
+  "TTYD_EXIT_FRAMES": 4400
+ },
+ "online": {
+  "pace": 60,
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 3600"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_SYNC_SEAT_YES": "1",
+     "TTYD_SYNC_LEAVE_AT": 2500
+    }
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait 200",
+     "coins 10",
+     "save",
+     "wait 60",
+     "coins 77",
+     "wait 1900",
+     "until control 900",
+     "where",
+     "wait 200"
+    ],
+    "env": {
+     "TTYD_SYNC_AT": 1300,
+     "TTYD_SYNC_END_PICK": "own"
+    },
+    "log_must": [
+     "end: chose",
+     "\\[input\\] where: map 'gor_01'.*coins 77,"
+    ],
+    "user_files": [
+     "tests/port/upgrade/0.4.1/card1.gci>USA/Card A/01-G8ME-mariost_save_file.gci"
+    ]
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false
+  }
+ },
+ "timeout": 360
+}

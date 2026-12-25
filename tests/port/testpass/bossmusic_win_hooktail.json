@@ -1,0 +1,49 @@
+{
+ "desc": "A boss's own win piece with the remake's music (the tester's own copy): Hooktail's fight as the story reaches it (gon_11, story 54), her HP low, won. The remake's theme plays in the fight and its win piece from the Star Points on, though the GameCube game starts no fanfare after a boss (before: her theme went on under the Star Points). (An area's ordinary win is logged by its key, a boss's by its file's own name: it isn't in the map)",
+ "groups": [
+  "bossmusic",
+  "remake_music"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "gon_11",
+  "TTYD_STORY": "54",
+  "TTYD_PARTY": "1",
+  "TTYD_GOD": "1",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_REMAKE_MUSIC_DIR": "{remakedir}",
+  "TTYD_MUSIC_LOG": "1",
+  "TTYD_EXIT_FRAMES": 14000
+ },
+ "settings": {
+  "remake_music": 1,
+  "skip_scenes": 1,
+  "skip_any_scene": 1
+ },
+ "input": [
+  "wait_seq 4 6000",
+  "wait_command mario 3000",
+  "foe_hp 1",
+  "wait_seq 2 8000",
+  "wait 60",
+  "where bgm",
+  "end"
+ ],
+ "log_must": [
+  "^\\[music\\] BGM_BOSS_STG1_GONBABA1: Remake: #hd36b50f935554cad",
+  "^\\[music\\] BGM_BATTLE_WIN1: Remake: (?!#h)\\S+_Win_opus",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "STUCK",
+  "OSPanic",
+  "\\[input\\] FAIL",
+  "can't be played"
+ ],
+ "timeout": 600
+}

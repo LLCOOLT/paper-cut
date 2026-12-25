@@ -1,0 +1,72 @@
+{
+ "desc": "Remake look, a battle: Mario under sleep and dodgy, his look of its own (port/include/port/remake_unit_look.h), three stills and a clip",
+ "groups": [
+  "rmblook"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_WINDOW_SIZE": "1280x720",
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_REMAKE_MODEL_LOG": "1",
+  "TTYD_REMAKE_UNITLOOK_LOG": "1",
+  "TTYD_MAP": "hei_00"
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "widescreen": 1,
+  "remake_look": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1
+ },
+ "input": [
+  "press_until_control b 1500",
+  "wait 30",
+  "battle 4",
+  "until battle menu mario 3000",
+  "foe_hp 99",
+  "wait 30",
+  "mario_status 0x7 1",
+  "mario_status 0x1 1",
+  "wait 20",
+  "shot look_a",
+  "wait 45",
+  "shot look_b",
+  "wait 90 # dwell",
+  "shot look_c",
+  "wait 10",
+  "end"
+ ],
+ "expect_shots": [
+  "look_a",
+  "look_b",
+  "look_c"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "\\[input\\] mario_status 0x1 1: set on Mario"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 600,
+ "clip": {
+  "from": "@look_a",
+  "to": "@look_c",
+  "step": 2,
+  "feature": "Status looks",
+  "shows": "sleep and dodgy"
+ }
+}

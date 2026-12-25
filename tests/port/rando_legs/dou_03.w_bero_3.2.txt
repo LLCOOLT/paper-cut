@@ -1,0 +1,28 @@
+# from the story chain's 66_grotto_key (tools/port/rando_legs.py)
+#at 307 275 -554
+walk_to 20 -560 600
+stick -127 0 4
+stick -127 0 24 a
+stick -127 0 4
+stick -127 0 24 a
+stick -127 0 4
+stick -127 0 24 a
+stick -127 0 4
+stick -127 0 24 a
+stick -127 0 4
+stick -127 0 24 a
+stick -127 0 4
+stick -127 0 24 a
+stick -127 0 4
+stick -127 0 24 a
+stick -127 0 4
+stick -127 0 24 a
+stick -127 0 4
+stick -127 0 24 a
+stick -127 0 4
+stick -127 0 24 a
+stick -127 0 4
+stick -127 0 24 a
+stick -127 0 4
+stick -127 0 24 a
+walk_to w_bero_3 600

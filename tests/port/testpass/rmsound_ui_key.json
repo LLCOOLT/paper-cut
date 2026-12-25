@@ -1,0 +1,48 @@
+{
+ "desc": "A sound of the remake's the game has none for, by its key (portRemakeSfxOwn), beside the game's own; one its tables don't have is silent",
+ "groups": [
+  "remake_sfx",
+  "audio",
+  "rmsound"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "headless",
+ "env": {
+  "TTYD_REMAKE_MUSIC_DIR": "{remakedir}",
+  "TTYD_REMAKE_SFX": "1",
+  "TTYD_REMAKE_SFX_LOG": "1",
+  "TTYD_AUDIO_WAV": "{out}/audio.wav",
+  "TTYD_GOD": "1",
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_REMAKE_SFX_PLAY": "+15000,#h010b897795dc257f,#h0b29fa9ba0e526c2,SFX_COIN_GET1",
+  "TTYD_EXIT_FRAMES": 24000
+ },
+ "settings": {
+  "remake_sfx_on": 1,
+  "music_volume": 0,
+  "ambience_volume": 0
+ },
+ "input": [
+  "wait 200",
+  "until still 900",
+  "wait 14400  # (a fresh user folder: the remake's sound tables, then its scripts' voices, are made from its files first)",
+  "wait 1500",
+  "end"
+ ],
+ "timeout": 1500,
+ "log_must": [
+  "own #h010b897795dc257f",
+  "^\\[remake sfx\\] test plays SFX_COIN_GET1$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "STUCK",
+  "\\[input\\] FAIL",
+  "^\\[remake sfx\\] no sound archive"
+ ]
+}

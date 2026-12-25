@@ -77,11 +77,18 @@
      "shot 81_drop_28",
      "wait 80",
      "shot 81_drop_29",
-     "wait 600"
+     "wait_peer coop3 6000",
+     "wait 120",
+     "where coop 2400",
+     "wait 1500"
     ],
     "env": {
      "TTYD_SYNC_PICK": 1
-    }
+    },
+    "log_must": [
+     "player 4 (left|is gone)",
+     "player 4 is back"
+    ]
    },
    {
     "role": "guest",
@@ -150,7 +157,10 @@
      "shot 81_drop_28",
      "wait 80",
      "shot 81_drop_29",
-     "wait 400"
+     "wait_peer here 6000",
+     "wait 120",
+     "where coop 2400",
+     "wait 1500"
     ],
     "env": {}
    },
@@ -221,7 +231,10 @@
      "shot 81_drop_28",
      "wait 80",
      "shot 81_drop_29",
-     "wait 400"
+     "wait_peer here 6000",
+     "wait 120",
+     "where coop 2400",
+     "wait 1500"
     ],
     "env": {}
    },
@@ -292,19 +305,26 @@
      "shot 81_drop_28",
      "wait 80",
      "shot 81_drop_29",
-     "wait 400"
+     "wait_peer here 6000",
+     "wait 120",
+     "where coop 2400",
+     "wait 1500"
     ],
     "env": {
      "TTYD_LOAD_SAVE": "{repo}/tests/port/upgrade/0.4.1/card1.gci",
      "TTYD_SYNC_LEAVE_AT": 1500,
      "TTYD_SYNC_END_PICK": "own",
      "TTYD_SYNC_MENU_JOIN_AT": "2300:[::1]:{port}"
-    }
+    },
+    "log_must": [
+     "co-op: welcome back: seat \\d \\((again|now)\\)"
+    ]
    }
   ],
   "check": {
    "progress": false,
-   "drift": false
+   "drift": false,
+   "same_where": true
   }
  },
  "timeout": 900,

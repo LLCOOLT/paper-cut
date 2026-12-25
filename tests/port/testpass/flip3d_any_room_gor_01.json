@@ -36,7 +36,7 @@
   "dev wait 50",
   "shot flipped",
   "dev pad 1 x 4",
-  "dev wait 40",
+  "dev wait 80",
   "shot back",
   "end"
  ],

@@ -1,0 +1,3 @@
+# from the story chain's 62_bobbery_joins (tools/port/rando_legs.py)
+#at -148 23 -4
+walk_to w_bero 900

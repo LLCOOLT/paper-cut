@@ -1,0 +1,54 @@
+{
+ "groups": [
+  "linked_tex",
+  "linked_tex_real"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_MAP": "tik_01",
+  "TTYD_STORY": 405,
+  "TTYD_PARTY": "6,1,2,3,4,5,7",
+  "TTYD_PM64_ROM": "{pm64rom}",
+  "TTYD_WHEEL_TEST": "11,60",
+  "TTYD_EXIT_FRAMES": 3000,
+  "TTYD_LINKEDTEX_DUMP": "{out}/dump"
+ },
+ "input": "tests/port/input/pm64_battle.txt",
+ "expect_shots": [
+  "start",
+  "moves",
+  "hit"
+ ],
+ "user_gen": [
+  {
+   "script": "tools/port/copy_test_pack.py",
+   "dest": "textures/pm64/mollymutt",
+   "args": [
+    "{testmods}/pm64_mollymutt/files"
+   ]
+  }
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "(?i)out of memory",
+  "not a picture read here",
+  "^\\[linkedtex\\] pm64: ",
+  "^\\[linkedtex\\] replaced: (pm64 [1-9]|.*spm [1-9])"
+ ],
+ "timeout": 300,
+ "settings": {
+  "pm64_join": 0,
+  "pm64_partners": 1,
+  "pm64_met_all": 1,
+  "pm64_paper_look": 0,
+  "linked_tex": 0
+ },
+ "desc": "linkedtex_pm64_real_battle with Linked game packs off (linked_tex 0): the game's own pictures, the before stills for linkedtex_pm64_real_battle's, and the pack read not at all; $TTYD_LINKEDTEX_DUMP names every linked texture made, to count how many the pack names",
+ "log_must": [
+  "^\\[input\\] end$"
+ ]
+}

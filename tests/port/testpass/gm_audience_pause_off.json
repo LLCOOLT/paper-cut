@@ -31,6 +31,11 @@
   "rules_hazard_pierce": 1,
   "rules_deep_sleep": 1,
   "rules_tremor_stagehand": 1,
+  "rules_hurt_mercy": 1,
+  "rules_audience_gifts": 1,
+  "rules_status_turns": 1,
+  "rules_run_streak": 1,
+  "rules_glitz_clear_head": 1,
   "coin_cap": 0
  },
  "input": [

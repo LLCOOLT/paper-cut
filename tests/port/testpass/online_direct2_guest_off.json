@@ -1,5 +1,5 @@
 {
- "desc": "Direct connection on in the host's game only: the player's game says no, the host says so once and the room plays through the relay",
+ "desc": "Direct connection on in the host's game only: the player's game says no, the host offers it nothing and the room plays through the relay",
  "groups": [
   "online"
  ],
@@ -11,7 +11,8 @@
   "TTYD_MAP": "gor_01",
   "TTYD_EXIT_FRAMES": 2700,
   "TTYD_SYNC_STUN": "none",
-  "TTYD_LABS": "all"
+  "TTYD_LABS": "all",
+  "TTYD_SET_lab_online_own": "1"
  },
  "online": {
   "players": [
@@ -41,7 +42,8 @@
     ],
     "log_must_not": [
      "WIRE:",
-     "direct connection to player 2 up"
+     "direct connection to player 2 up",
+     "trying a direct connection"
     ]
    },
    {
@@ -61,11 +63,12 @@
      "TTYD_SYNC_DIRECT": "off"
     },
     "log_must": [
-     "Direct connection is off here"
+     "the host says this is"
     ],
     "log_must_not": [
      "WIRE:",
-     "direct connection to player 1 up"
+     "direct connection to player 1 up",
+     "the host offers"
     ]
    }
   ],

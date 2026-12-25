@@ -1,0 +1,72 @@
+{
+ "desc": "Playing together, hei_03: a scene said to be a guest's (TTYD_NET_FUZZ_INJECT, a word no guest's game sends) comes to the host. The host's world's scenes are the host's to start: dropped, the host stays free and starts its battle (0.7.0 before: the host's game was held, its keys off, or taken to a room of the guest's choice)",
+ "groups": [
+  "online",
+  "online_battle_safe"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_MAP": "hei_03",
+  "TTYD_STORY": 11,
+  "TTYD_PARTY": "1",
+  "TTYD_SYNC_BATTLE_LOG": 1,
+  "TTYD_GOD": 1,
+  "TTYD_EXIT_FRAMES": 9000
+ },
+ "online": {
+  "players": [
+   {
+    "role": "host",
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_NET_FUZZ_FROM": 900,
+     "TTYD_NET_FUZZ_INJECT": "r:2:40:36@0=14000000050000006865695f303100000000000000000000000000000000000000000000"
+    },
+    "input": [
+     "wait_peer coop1 6000",
+     "wait_peer field 4000",
+     "wait 1200",
+     "give 148",
+     "battle 4",
+     "wait_seq 4 3000",
+     "wait_seq 2 12000",
+     "wait 300",
+     "where coop 2400",
+     "wait 300"
+    ],
+    "log_must": [
+     "player 2's scene dropped: playing together",
+     "the shared battle begins"
+    ],
+    "log_must_not": [
+     "\\*\\*\\* crash",
+     "OSPanic",
+     "pulled in"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait_peer battle 9000",
+     "wait_peer !battle 12000",
+     "wait 300",
+     "where coop 2400",
+     "wait 600"
+    ],
+    "log_must_not": [
+     "\\*\\*\\* crash",
+     "OSPanic"
+    ]
+   }
+  ],
+  "check": {
+   "battle_ended": true
+  }
+ },
+ "timeout": 600
+}

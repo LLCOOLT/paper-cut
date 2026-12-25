@@ -1,0 +1,82 @@
+{
+ "desc": "The host's game crashes and player 2 hosts on. The old host, a modified game, comes back as the host with its old ticket and a number made up. The relay refuses it, it joins as a player, and player 2 hosts on. Before, the old ticket put player 2 out (the real relay's code, docs/ONLINE_RELAY.md \"Who hosts a room\": an older relay fails it)",
+ "groups": [
+  "online"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "gor_01"
+ },
+ "online": {
+  "link": "local",
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 60",
+     "coins 150",
+     "wait_peer here 60000",
+     "wait 9000"
+    ],
+    "env": {
+     "TTYD_SET_lab_succession": "1",
+     "TTYD_SET_lab_handoff": "1",
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_EXIT_FRAMES": 60000,
+     "TTYD_SYNC_BACKGROUND_AT": "4000:0:crash"
+    },
+    "relaunch": {
+     "delay": 30,
+     "env": {
+      "TTYD_SYNC_HOST_ROOM": null,
+      "TTYD_SYNC_RESUME": 1,
+      "TTYD_SYNC_TEST_TAKE": "old",
+      "TTYD_EXIT_FRAMES": 60000
+     },
+     "input": [
+      "wait_peer here 60000",
+      "wait 1500"
+     ]
+    },
+    "log_must": [
+     "the relay doesn't give this game the host's place",
+     "handoff: in the new host's room as player \\d: done"
+    ],
+    "checked": false,
+    "exit": "any"
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait_peer here 60000",
+     "wait_peer !here 60000",
+     "wait_peer here 60000",
+     "wait 3000"
+    ],
+    "env": {
+     "TTYD_SET_lab_succession": "1",
+     "TTYD_SET_lab_handoff": "1",
+     "TTYD_EXIT_FRAMES": 60000
+    },
+    "log_must": [
+     "net: the relay: this game is the room's host number 2"
+    ],
+    "log_must_not": [
+     "the old host is back in its place",
+     "Replaced: another game took this place",
+     "\\] f[0-9]+ end: "
+    ]
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false,
+   "linked": false,
+   "names": false
+  }
+ },
+ "timeout": 480
+}

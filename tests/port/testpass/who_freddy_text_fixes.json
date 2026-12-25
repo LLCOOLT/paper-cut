@@ -1,0 +1,55 @@
+{
+ "desc": "Who's speaking, Freddy both ways (#playtest-reports 'gloomer if text fix is off and freddy if text fix is on'): Twilight Town's villager once back to normal, his name heard (PORT_GSWF_WHO_NAMES + 11): with Text fixes on his tag is Freddy (what Goombella's Tattle of him says), switched off the same moment it is Gloomer, as the game's text shipped. Still: balloon",
+ "groups": [
+  "aid_who_speaks",
+  "who_speaks_names",
+  "who_speaks_people",
+  "text_fixes"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 6000,
+  "TTYD_MAP": "usu_00",
+  "TTYD_STORY": "405",
+  "TTYD_GSWF": "8027",
+  "TTYD_SPEAKER_SHOT": "1"
+ },
+ "settings": {
+  "who_speaks": 1,
+  "background_input": 1,
+  "text_fixes": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "wait 60",
+  "walk_to npc 村人Ａ 900",
+  "talk 村人Ａ 1500",
+  "wait 60",
+  "setting text_fixes 0",
+  "talk 村人Ａ 1500",
+  "wait 60",
+  "end"
+ ],
+ "log_must": [
+  "^\\[speaker\\] Freddy \\(person Gloomer\\)$",
+  "^\\[speaker\\] Gloomer \\(person Gloomer\\)$",
+  "^\\[speaker\\] tag on the screen ",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "STUCK",
+  "\\*\\*\\* crash",
+  "\\[speaker\\] tag off the screen"
+ ],
+ "timeout": 420,
+ "expect_shots": [
+  "balloon"
+ ]
+}

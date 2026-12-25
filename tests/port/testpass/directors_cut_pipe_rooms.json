@@ -1,0 +1,77 @@
+{
+ "desc": "A player's report: the sewers' cut pipe rooms (tik_09, tik_10, tik_14) walked pipe by pipe and out again: Mario lands on tik_09's rising pipe and is lifted by it (he fell inside it to the floor, and it never took him down: the room had no way out), goes down into tik_10 and out by its side pipe, then again and on into tik_14 and out by its side pipe",
+ "groups": [
+  "directors_cut_405"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "tik_06",
+  "TTYD_STORY": "405",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 14000
+ },
+ "settings": {
+  "background_input": 1,
+  "directors_cut": 1
+ },
+ "input": [
+  "wait 60",
+  "goto dokan_3",
+  "wait 30",
+  "hold down 40",
+  "wait_map tik_09 900",
+  "wait 420",
+  "where",
+  "shot room_09",
+  "hold down 40",
+  "wait_map tik_10 900",
+  "wait 300",
+  "where",
+  "shot room_10",
+  "goto 90 0 -130",
+  "wait 20",
+  "hold right 60",
+  "wait_map tik_06 900",
+  "wait 300",
+  "where",
+  "press a",
+  "wait 90",
+  "goto dokan_3",
+  "wait 30",
+  "hold down 40",
+  "wait_map tik_09 900",
+  "wait 420",
+  "where",
+  "hold down 40",
+  "wait_map tik_10 900",
+  "wait 300",
+  "hold down 40",
+  "wait_map tik_14 900",
+  "wait 300",
+  "where",
+  "shot room_14",
+  "goto 90 0 -130",
+  "wait 20",
+  "hold right 60",
+  "wait_map tik_06 900",
+  "wait 300",
+  "where",
+  "end"
+ ],
+ "expect_shots": [
+  "room_09",
+  "room_10"
+ ],
+ "log_must": [
+  "\\[input\\] where: map 'tik_09', Mario at -?\\d+ (?:29|30|31) -?\\d+[\\s\\S]*?where hits: on 'dokan_1'",
+  "where: map 'tik_10', Mario at -?\\d+ (?:29|30|31) -?\\d+[\\s\\S]*where: map 'tik_06'[\\s\\S]*where: map 'tik_14'[\\s\\S]*where: map 'tik_06'"
+ ],
+ "log_must_not": [
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 600,
+ "backend": "offscreen"
+}

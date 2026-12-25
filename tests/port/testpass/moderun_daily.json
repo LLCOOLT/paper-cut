@@ -1,5 +1,5 @@
 {
- "desc": "The daily seed, part 1 of 2: a daily file (an open-world file stamped with the day's seed DAILY-20261108 by $TTYD_OPEN_SEED, its goal the daily's three Crystal Stars by $TTYD_OPEN_GOAL; the settings page's 'Play today's seed' arms the same seed for a new file) played after the prologue: down tik_02's chapter pipe, chapter 1's title card, into Petal Meadows (hei_00), walked east past Hooktail's shadow (hei_13) to the first enemies (hei_01; hei_00 has none), two field fights played out (the auto-battler, god mode); the stamp read back from the save words (PCOW, 'DAILY-'), the daily's clock counting into daily_20261108.txt, Shuffled earned; saved into file 1 of a card that has one (the 0.4.1 card's), as a Save Block saves. moderun_daily_reload loads it; the stamp's line logs the goal $TTYD_OPEN_GOAL made (3: it once logged 0, read before the goal was put in), and one where gsw line reads all ten stamp bytes (it once kept three); Shuffled, earned on the first check after the file is counted, is earned as new with its toast (it was logged 'already done' and never shown)",
+ "desc": "The daily seed, part 1 of 2: a daily file (an open-world file stamped with the day's seed DAILY-20261108 by $TTYD_OPEN_SEED, its goal the daily's three Crystal Stars by $TTYD_OPEN_GOAL, that day's pools, no Shine Sprites, by $TTYD_OPEN_POOLS: a file with other choices is no daily file; the settings page's 'Play today's seed' arms the same seed for a new file) played after the prologue: down tik_02's chapter pipe, chapter 1's title card, into Petal Meadows (hei_00), walked east past Hooktail's shadow (hei_13) to the first enemies (hei_01; hei_00 has none), two field fights played out (the auto-battler, god mode); the stamp read back from the save words (PCOW, 'DAILY-'), the daily's clock counting into daily_20261108_logic3.txt, Shuffled earned; saved into file 1 of a card that has one (the 0.4.1 card's), as a Save Block saves. moderun_daily_reload loads it; the stamp's line logs the goal $TTYD_OPEN_GOAL made (3: it once logged 0, read before the goal was put in), and one where gsw line reads all ten stamp bytes (it once kept three); Shuffled, earned on the first check after the file is counted, is earned as new with its toast (it was logged 'already done' and never shown)",
  "groups": [
   "moderun",
   "release"
@@ -20,6 +20,7 @@
   "TTYD_PARTY": "1",
   "TTYD_OPEN_SEED": "DAILY-20261108",
   "TTYD_OPEN_GOAL": "3",
+  "TTYD_OPEN_POOLS": "7",
   "TTYD_ACHIEVEMENT_FILE": "1",
   "TTYD_EXIT_FRAMES": 30000,
   "TTYD_AUTO_BATTLE": "1",
@@ -71,7 +72,7 @@
   "before_save"
  ],
  "log_must": [
-  "\\[open\\] file stamped: seed 'DAILY-20261108', pools \\d+, goal 3,",
+  "\\[open\\] file stamped: seed 'DAILY-20261108', pools 7, goal 3,",
   "open world: seed DAILY-20261108: \\d+ places",
   "\\[input\\] battle with ",
   "\\[achievement\\] Shuffled$",
@@ -88,7 +89,7 @@
   "\\[daily\\] \\d+ done"
  ],
  "file_must": {
-  "user/daily_20261108.txt": [
+  "user/daily_20261108_logic3.txt": [
    "frames [1-9]\\d*"
   ]
  },

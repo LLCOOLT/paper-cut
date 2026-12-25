@@ -1,0 +1,66 @@
+{
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "timeout": 900,
+ "desc": "Open world: the Pirate's Grotto's black chest after the floodgate is up (story 248): it speaks, its Ember's Black Key opens it, and the story stays; it went back to 246 and 247, which shuts the floodgate, its handle used",
+ "groups": [
+  "rando",
+  "randofull"
+ ],
+ "env": {
+  "TTYD_STORY": "21",
+  "TTYD_OPEN_SEED": "RFDEFAULT1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_GOD_POWER": "4",
+  "TTYD_EXIT_FRAMES": 40000,
+  "TTYD_MAP": "dou_07",
+  "TTYD_PARTY": "1,2,3,4,5,6",
+  "TTYD_OPEN_TRACKS": "5:248",
+  "TTYD_OPEN_FLAGS": "1784",
+  "TTYD_OPEN_ITEMS": "2,3,4,7,8,10,11,36"
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control a 3000",
+  "where",
+  "walk_to -33 92 600",
+  "stick 0 127 10",
+  "wait 10",
+  "press a",
+  "press_until_control a 6000",
+  "press_until_control a 3000",
+  "fight 3000",
+  "press_until_control a 6000",
+  "wait 180",
+  "where items",
+  "walk_to item item_key 900",
+  "press_until_control a 3000",
+  "walk_to -33 92 600",
+  "stick 0 127 10",
+  "wait 10",
+  "press a",
+  "wait 60",
+  "press_until_control a 6000",
+  "press_until_control a 3000",
+  "where flag 2980",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "story 248 kept \\(not 246",
+  "story 248 kept \\(not 247",
+  "where flag [^\\n]*2980[^\\n]*= 1",
+  "where: map 'dou_07'[^\\n]*story 248\\b",
+  "\\[input\\] end"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "story 248 -> 24"
+ ]
+}

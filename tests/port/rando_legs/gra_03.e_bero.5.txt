@@ -1,0 +1,12 @@
+# from the story chain's 59b_the_name (tools/port/rando_legs.py)
+#at -407 0 -24
+walk_to -350 -90 900
+walk_to 0 -110 900
+walk_to 149 -80 300
+walk_to 149 -75 200
+walk_to 149 -58 60
+hold r 40
+stick 0 -127 200 r
+stick 0 -127 20
+walk_to 250 40 600
+walk_to e_bero 900

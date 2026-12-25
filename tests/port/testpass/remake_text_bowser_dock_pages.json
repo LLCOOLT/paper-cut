@@ -1,0 +1,15 @@
+{
+ "desc": "Remake text on: Bowser's Rogueport Dock interlude (story row 256, STG4_15_08) plays on. Its scene waits for page 1 of kpa_stg4_018 (gor_stg4_018_cb: the fire on Kammy); the remake's line, laid out again, had fewer pages, so the story stood still on gor_00. The lines whose callbacks read a page number keep the disc's pages (remake_text_lang.cpp kPaged)",
+ "groups": ["remake"],
+ "versions": ["us"],
+ "env": {"TTYD_EVENT": 256, "TTYD_STORY_UNTIL": 218, "TTYD_STORY_WATCH": 180, "TTYD_STORY_SETTLE": 120,
+         "TTYD_AUTO_TEXT": 2, "TTYD_AUTO_BATTLE": 1, "TTYD_GOD": 1,
+         "TTYD_REMAKE_ROOT": "{remakedir}", "TTYD_REMAKE_MUSIC_DIR": "{remakedir}",
+         "TTYD_REMAKE_MODELS": "1", "TTYD_REMAKE_MAPS": "1", "TTYD_LABS": "remake_maps",
+         "TTYD_WINDOW_SIZE": "640x360"},
+ "settings": {"remake_look": 1, "remake_rooms": 1, "remake_models_on": 1, "remake_maps_on": 1, "remake_music": 1,
+              "remake_sfx_on": 1, "remake_text_lang": 1},
+ "log_must": ["^\\[remake text\\] on", "^\\[event\\] frame \\d+: on gor_00", "^\\[story\\] PASS: story 218"],
+ "expect_shots": ["story"],
+ "timeout": 900
+}

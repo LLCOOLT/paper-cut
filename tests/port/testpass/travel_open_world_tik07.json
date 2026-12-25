@@ -1,0 +1,52 @@
+{
+ "desc": "An open-world randomizer file with no chapter done, in tik_07 (chapter 7's way in, its story 351): fast travel doesn't know Petalburg or Glitzville yet. Before, the room's story marked every earlier chapter's town as visited.",
+ "groups": [
+  "travel",
+  "after_chapter"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "headless",
+ "env": {
+  "TTYD_OPEN_SEED": "OWWAYS1",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_STORY": "21",
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_MAP": "tik_07"
+ },
+ "settings": {
+  "background_input": 1,
+  "fast_travel": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "wait 60",
+  "travel 1",
+  "wait 5",
+  "travel 3",
+  "wait 30",
+  "end"
+ ],
+ "log_must": [
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "^\\[travel\\] asked:",
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 420,
+ "log_count": [
+  {
+   "rx": "^\\[travel\\] refused: Mario hasn't been here yet",
+   "min": 2,
+   "max": 2
+  }
+ ]
+}

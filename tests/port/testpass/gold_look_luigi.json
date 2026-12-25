@@ -1,0 +1,57 @@
+{
+ "desc": "Gold (GitHub discussion #15) with Play as Luigi: the look is whoever is played, so Luigi's own paper (c_luigi_pc, his textures from the disc's) is gold on the Wardrobe's stage and in the field, Mario's untouched (TTYD_COSMETIC_DUMP: only Luigi's textures dumped)",
+ "groups": [
+  "cosmetics",
+  "gold_look",
+  "play_as"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOLD_GRANT": "1",
+  "TTYD_WARDROBE_ROW": "Gold",
+  "TTYD_COSMETIC_DUMP": "{out}",
+  "TTYD_EXIT_FRAMES": 2000
+ },
+ "settings": {
+  "playable_luigi": 1,
+  "gold_look": 1
+ },
+ "input": [
+  "press_until_control b 900",
+  "wait 240",
+  "press start",
+  "wait 60",
+  "press_until_tab right wardrobe 600",
+  "wait 20",
+  "press a",
+  "wait 60",
+  "shot wardrobe_luigi_gold",
+  "press b",
+  "wait 10",
+  "press b",
+  "wait 10",
+  "press b",
+  "wait 90",
+  "shot field_luigi_gold",
+  "end"
+ ],
+ "expect_shots": [
+  "wardrobe_luigi_gold",
+  "field_luigi_gold"
+ ],
+ "log_must": [
+  "\\[gold\\] unlocked: every Tattle",
+  "\\[cosmetics\\] dump a_c_luigi"
+ ],
+ "log_must_not": [
+  "\\[cosmetics\\] dump a_a_mario_ #"
+ ],
+ "timeout": 300
+}

@@ -1,0 +1,120 @@
+{
+ "desc": "Playing together on a direct connection that loses one packet in fifty: the way stays up all along, the other player drawn no more than a few frames later than the way there takes",
+ "groups": [
+  "online",
+  "together"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "gor_01,s_bero",
+  "TTYD_STORY": "21",
+  "TTYD_PARTY": "1",
+  "TTYD_EXIT_FRAMES": 2700,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_GOD": 1,
+  "TTYD_LOOK_CHECK": 1,
+  "TTYD_SYNC_DIRECT": "force",
+  "TTYD_SYNC_UDP_FAULTS": "delay:30-40,drop:2"
+ },
+ "online": {
+  "pace": 60,
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 1300",
+     "stick -127 60 40",
+     "wait 60",
+     "stick 127 60 40",
+     "wait 60",
+     "stick -127 -60 40",
+     "wait 60",
+     "stick 127 -60 40",
+     "wait 60",
+     "stick -127 60 40",
+     "wait 60",
+     "stick 127 60 40",
+     "wait 60",
+     "stick -127 -60 40",
+     "wait 60",
+     "stick 127 -60 40",
+     "wait 60",
+     "stick -127 60 40",
+     "wait 60",
+     "stick 127 60 40",
+     "wait 60",
+     "stick -127 -60 40",
+     "wait 60",
+     "stick 127 -60 40",
+     "wait 60",
+     "wait 1700"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 1
+    },
+    "log_must": [
+     "co-op: player 2 plays seat 2",
+     "smooth: at the end player 2 drawn [0-9]?[0-9] ms past"
+    ],
+    "log_must_not": [
+     "WIRE:",
+     "went \\("
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait 1300",
+     "stick 127 0 30",
+     "wait 90",
+     "stick -127 0 30",
+     "wait 90",
+     "stick 127 0 30",
+     "wait 90",
+     "stick -127 0 30",
+     "wait 90",
+     "stick 127 0 30",
+     "wait 90",
+     "stick -127 0 30",
+     "wait 90",
+     "stick 127 0 30",
+     "wait 90",
+     "stick -127 0 30",
+     "wait 90",
+     "stick 127 0 30",
+     "wait 90",
+     "stick -127 0 30",
+     "wait 90",
+     "stick 127 0 30",
+     "wait 90",
+     "stick -127 0 30",
+     "wait 90",
+     "wait 1500"
+    ],
+    "env": {},
+    "log_must": [
+     "co-op: this guest walks its own character \\(seat 2\\)",
+     "smooth: at the end player 1 drawn [0-9]?[0-9] ms past"
+    ],
+    "log_must_not": [
+     "WIRE:",
+     "went \\("
+    ]
+   }
+  ],
+  "check": {
+   "progress": false
+  },
+  "link": "relay",
+  "relay_args": [
+   "--net",
+   "lat:30,jitter:10,loss:1",
+   "--seed",
+   "7"
+  ]
+ },
+ "timeout": 300
+}

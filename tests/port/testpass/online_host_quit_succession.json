@@ -18,11 +18,11 @@
    {
     "role": "host",
     "input": [
-     "wait 1800"
+     "wait 4300"
     ],
     "env": {
      "TTYD_SYNC_PICK": 1,
-     "TTYD_SYNC_BACKGROUND_AT": "1600:0:quit",
+     "TTYD_SYNC_BACKGROUND_AT": "4000:0:quit",
      "TTYD_SET_lab_succession": "1"
     },
     "log_must": [
@@ -35,10 +35,10 @@
    {
     "role": "guest",
     "input": [
-     "wait 5000"
+     "wait 9000"
     ],
     "env": {
-     "TTYD_EXIT_FRAMES": 5200,
+     "TTYD_EXIT_FRAMES": 9200,
      "TTYD_SET_lab_succession": "1"
     },
     "log_must": [
@@ -54,10 +54,10 @@
    {
     "role": "guest2",
     "input": [
-     "wait 5000"
+     "wait 9000"
     ],
     "env": {
-     "TTYD_EXIT_FRAMES": 5200,
+     "TTYD_EXIT_FRAMES": 9200,
      "TTYD_SET_lab_succession": "1"
     },
     "log_must": [
@@ -74,5 +74,5 @@
    "drift": true
   }
  },
- "timeout": 360
+ "timeout": 480
 }

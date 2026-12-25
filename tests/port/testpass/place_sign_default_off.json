@@ -1,0 +1,38 @@
+{
+ "desc": "Place sign (#118): never picked and no linked remake: no sign and no banner, as before",
+ "groups": [
+  "place_names",
+  "place_sign"
+ ],
+ "new": true,
+ "versions": [
+  "us"
+ ],
+ "settings": {
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1
+ },
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 3000
+ },
+ "timeout": 300,
+ "input": [
+  "wait 900",
+  "shot no_sign",
+  "end"
+ ],
+ "expect_shots": [
+  "no_sign"
+ ],
+ "log_must": [
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "^\\[place\\] sign",
+  "^\\[place\\] banner for tik"
+ ],
+ "start": "tik_01@dokan_2.s405"
+}

@@ -33,12 +33,14 @@
  "log_must": [
   "^\\[ssthings\\] test: to Star Haven for the collector",
   "^\\[ssthings\\] the collector waits in Star Haven at .*: 11 to sell, 0 later",
-  "^\\[input\\] end$"
+  "^\\[input\\] end$",
+  "^\\[ssthings\\] test: Mario beside the collector \\("
  ],
  "log_must_not": [
   "OSPanic",
   "STUCK",
-  "no clear spot"
+  "no clear spot",
+  "^\\[ssthings\\] test: Mario beside the collector \\(-?35, 0\\)"
  ],
  "timeout": 600,
  "expect_shots": [

@@ -1,0 +1,85 @@
+{
+ "desc": "Remake rooms: a start in Petalburg, its east exit walked through, then a warp into three more areas; every room comes up lit and takes control",
+ "groups": [
+  "remake_night"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_WINDOW_SIZE": "1280x720",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_EXIT_FRAMES": 40000,
+  "TTYD_MAP": "nok_00"
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "skip_scenes": 1,
+  "widescreen": 1,
+  "remake_look": 1,
+  "remake_rooms": 1,
+  "remake_menus": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1
+ },
+ "input": [
+  "press_until_control b 1500",
+  "wait_live 1800",
+  "wait 200",
+  "where",
+  "shot nok_00",
+  "walk_to e_bero 1500",
+  "wait_map nok_01 2400",
+  "press_until_control b 1500",
+  "wait_live 1800",
+  "wait 200",
+  "where",
+  "shot nok_01",
+  "practice warp tik_01",
+  "wait_map tik_01 2400",
+  "press_until_control b 1500",
+  "wait_live 1800",
+  "wait 240",
+  "where",
+  "shot tik_01",
+  "practice warp muj_01",
+  "wait_map muj_01 2400",
+  "press_until_control b 1500",
+  "wait_live 1800",
+  "wait 240",
+  "where",
+  "shot muj_01",
+  "practice warp tou_01",
+  "wait_map tou_01 2400",
+  "press_until_control b 1500",
+  "wait_live 1800",
+  "wait 240",
+  "where",
+  "shot tou_01",
+  "end"
+ ],
+ "expect_shots": [
+  "nok_00",
+  "nok_01",
+  "tik_01",
+  "muj_01",
+  "tou_01"
+ ],
+ "log_must": [
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 900
+}

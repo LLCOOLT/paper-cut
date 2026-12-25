@@ -1,0 +1,72 @@
+{
+ "desc": "Each their own game: two players who found 3 and 2 Shine Sprites, 1 and 2 Star Pieces and one HP Plus each in different places join: both have 5, 3 and both badges (the places are empty for both). 0.7.0 kept the higher count of each and the rest was gone for good",
+ "groups": [
+  "online",
+  "online_own_share"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_EXIT_FRAMES": 40000,
+  "TTYD_SET_lab_online_own": "1",
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": 70
+ },
+ "online": {
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait_peer here 9000",
+     "until gswf 3746 3000",
+     "until gswf 1501 3000",
+     "wait 60",
+     "practice has 0x116",
+     "until pouch shines=5 600",
+     "until pouch starpieces=3 600",
+     "wait 700"
+    ],
+    "env": {
+     "TTYD_GSWF": "1501,5525,5528,5527,5568",
+     "TTYD_ITEMS": "0x116,0x57,0x57,0x57,0x7D",
+     "TTYD_SYNC_PICK": -1
+    },
+    "log_must": [
+     "merge: joined the other game's progress",
+     "has 0x116: held 0, badges 2"
+    ],
+    "log_must_not": [
+     "DRIFT"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait_peer here 9000",
+     "until gswf 3746 3000",
+     "until gswf 1501 3000",
+     "wait 60",
+     "practice has 0x116",
+     "until pouch shines=5 600",
+     "until pouch starpieces=3 600",
+     "wait 700"
+    ],
+    "env": {
+     "TTYD_GSWF": "3746,5530,5531,5569,5573",
+     "TTYD_ITEMS": "0x116,0x57,0x57,0x7D,0x7D",
+     "TTYD_SYNC_AT": 400
+    },
+    "log_must": [
+     "merge: joined the other game's progress",
+     "has 0x116: held 0, badges 2"
+    ],
+    "log_must_not": [
+     "DRIFT"
+    ]
+   }
+  ]
+ },
+ "timeout": 300
+}

@@ -13,7 +13,7 @@
  "env": {
   "TTYD_AUTO_TEXT": "1",
   "TTYD_EXIT_FRAMES": 6000,
-  "TTYD_LABS": "scrapbook,-progress_hub"
+  "TTYD_LABS": "scrapbook,-progress_hub,-postcards"
  },
  "settings": {
   "background_input": 1,

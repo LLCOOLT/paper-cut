@@ -1,0 +1,49 @@
+{
+ "desc": "Remake rules > Spring Jump ceilings on, the remake linked (its roofs read on the device): mri_02 (the Great Tree): the GameCube has nothing over Mario; the Spring Jump bonks the linked room's roof, the camera following him up, and floats back down.",
+ "groups": [
+  "remake_spring_ceiling"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_MAP": "mri_02",
+  "TTYD_STORY": "405",
+  "TTYD_JUMP_LOG": "1",
+  "TTYD_EXIT_FRAMES": 3000
+ },
+ "settings": {
+  "playable_luigi": 0,
+  "hold_spring": 1,
+  "remake_spring_ceiling": 1,
+  "remake_look": 0,
+  "remake_rooms": 0
+ },
+ "input": [
+  "press_until_control b 900",
+  "give 0x7",
+  "give 0x8",
+  "goto 5 40 75",
+  "wait 120",
+  "where",
+  "stick 0 0 100 a # held: the Spring Jump (Hold to Spring Jump), charged to the full",
+  "release",
+  "wait 30",
+  "where",
+  "wait 400",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "\\[jump\\] a Spring Jump from holding A",
+  "\\[spring ceiling\\] mri_02: roof at y \\d+ over the floor at -?0: in reach",
+  "\\[spring ceiling\\] mri_02: bonk at y \\d+ \\(roof \\d+\\)",
+  "\\[spring ceiling\\] mri_02: the bump at y \\d+, the camera follows",
+  "\\[input\\] where: map 'mri_02', Mario at -?\\d+ -?0 -?\\d+,"
+ ],
+ "log_must_not": [],
+ "timeout": 240
+}

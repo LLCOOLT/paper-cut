@@ -1,0 +1,58 @@
+{
+ "desc": "Linked game packs, Paper Mario 64 (the tester's own ROM linked; skipped without it): Goombario picked from the party wheel (as achv_pm64_goombario) in Rogueport's plaza as his ROM sprite (TTYD look off): a test pack in textures/pm64/test made from linkedtex_pm64_dump's pictures (tools/port/gen_linked_test_pack.py: every one, red/green/blue turned round, 4x) is read and drawn: the still shows the recoloured pictures where linkedtex_pm64_dump's shows the game's own",
+ "groups": [
+  "linked_tex"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_from": "linkedtex_pm64_dump",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": 405,
+  "TTYD_PARTY": "1",
+  "TTYD_PM64_ROM": "{pm64rom}",
+  "TTYD_EXIT_FRAMES": 900,
+  "TTYD_WHEEL_TEST": "9,90"
+ },
+ "settings": {
+  "pm64_join": 0,
+  "pm64_partners": 1,
+  "pm64_met_all": 1,
+  "pm64_paper_look": 0
+ },
+ "user_gen": [
+  {
+   "script": "tools/port/gen_linked_test_pack.py",
+   "dest": "textures/pm64/test",
+   "args": [
+    "{repo}/local-docs/testpass/{run}/linkedtex_pm64_dump/{version}/dump",
+    "pm64",
+    "all"
+   ]
+  }
+ ],
+ "input": [
+  "wait 240",
+  "press_until_control b 1500",
+  "wait 400",
+  "shot field",
+  "wait 60",
+  "end"
+ ],
+ "expect_shots": [
+  "field"
+ ],
+ "log_must": [
+  "^\\[linkedtex\\] pm64: 1 packs \\(0 off\\), [1-9]\\d* pictures",
+  "^\\[linkedtex\\] pm64 texture \\d+x\\d+ replaced by test/PAPER MARIO#"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "(?i)out of memory",
+  "not a picture read here"
+ ],
+ "timeout": 240
+}

@@ -1,0 +1,92 @@
+{
+ "desc": "The story's own scene in which Koops joins (the full run's 10_koops), Kooper already put on the place: the scene keeps Koops, a pick of Kooper made as it ends waits for its end, then Kooper comes out",
+ "groups": [
+  "joinhold",
+  "pm64"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "user_gen": [
+  {
+   "script": "tools/port/full_run_card.py",
+   "args": [
+    "10_koops"
+   ],
+   "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+  },
+  {
+   "script": "tools/port/full_run_card.py",
+   "args": [
+    "10_koops"
+   ],
+   "dest": "start.gci"
+  }
+ ],
+ "env": {
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_GOD": 1,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_STORY_WATCH": 120,
+  "TTYD_GOD_POWER": 2,
+  "TTYD_AUTO_CHOICE": "pc_cj_rows:1",
+  "TTYD_WATCHDOG": 60,
+  "TTYD_LOAD_SAVE": "{out}/user/start.gci",
+  "TTYD_PM64_ROM": "{pm64rom}"
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "practice member 9 join",
+  "gsw 2013 2",
+  "press_until_control a 3000",
+  "walk_to dokan 1200",
+  "press_until_map a hei_07 600",
+  "press_until_control a 3000",
+  "walk_to 60 0 300",
+  "walk_to w_bero 3000",
+  "press_until_control a 3000",
+  "walk_to w_bero 6000",
+  "press_until_control a 3000",
+  "walk_to w_bero 3000",
+  "press_until_control a 3000",
+  "walk_to w_bero 6000",
+  "press_until_control a 3000",
+  "walk_to w_bero 3000",
+  "press_until_control a 3000",
+  "walk_to w_bero 6000",
+  "press_until_control a 3000",
+  "walk_to w_bero 3000",
+  "press_until_control a 3000",
+  "walk_to 300 150 900",
+  "walk_to -400 150 1200",
+  "walk_to -450 0 300",
+  "walk_to w_bero 3000",
+  "press_until_control a 3000",
+  "walk_to 400 0 600",
+  "press_until_story a 33 12000",
+  "practice member 2 show",
+  "practice member 9 wear",
+  "press_until_control a 6000",
+  "wait 60",
+  "wait 200",
+  "practice member 9 show",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "(?s)member 2 show: [^\\n]* worn 1;.*member 9 wear: [^\\n]* worn 0;.*member 9 show: [^\\n]* worn 1;",
+  "^\\[input\\] end"
+ ],
+ "allow_failures": [
+  "input",
+  "stuck"
+ ],
+ "timeout": 900,
+ "new": true,
+ "settings": {
+  "pm64_partners": 1,
+  "pm64_join": 0,
+  "pm64_met_all": 0
+ }
+}

@@ -4,6 +4,7 @@
  * this test knows (PCM16 counters, DSP-ADPCM frames with zero or unit coefficients), so what decodes can be checked
  * sample by sample, block by block, across the last (padded) block and through a loop. Nothing of the remake's
  * is in it. */
+#include "damage.h"
 #include "port/nx_audio.h"
 #include "port/remake_tracks.h"
 
@@ -455,6 +456,46 @@ static void testRefusals(void) {
     }
 }
 
+/* a file damaged at random, over and over: refused or played, never past its memory */
+static void damaged(const Buf* f, int times) {
+    for (; times > 0; times--) {
+        NxAudioInfo info;
+        char why[96];
+        short out[2 * 512];
+        unsigned char* bad = copyOf(f);
+        const size_t n = damage(bad, f->size, times & 1 ? 0x100 : 0);
+        NxAudio* a;
+        int i;
+        portNxAudioProbe(bad, n);
+        portNxAudioInspect(bad, n < 0x200 ? n : 0x200, n, &info, why, sizeof(why));
+        a = portNxAudioOpenMem(bad, n, &info, why, sizeof(why));
+        if (a == NULL) {
+            continue;
+        }
+        for (i = 0; i < 12 && portNxAudioRead(a, out, 512) > 0; i++) {
+        }
+        portNxAudioSeek(a, info.length / 2);
+        portNxAudioRead(a, out, 512);
+        portNxAudioSeek(a, info.length > 0 ? info.length - 1 : 0);
+        portNxAudioRead(a, out, 512);
+        portNxAudioClose(a);
+    }
+}
+
+static void testDamaged(void) {
+    int codec, chans;
+    for (codec = NX_CODEC_PCM16; codec <= NX_CODEC_DSP_ADPCM; codec++) {
+        for (chans = 1; chans <= 3; chans++) {
+            Buf f = makeBfstm(chans & 1, codec, chans, 14 * 97 + 5, 14 * 40, 1, 28);
+            damaged(&f, 3000);
+            free(f.p);
+            f = makeBwav(codec, chans, 14 * 90 + 9, 14 * 20, 14 * 80, 0);
+            damaged(&f, 3000);
+            free(f.p);
+        }
+    }
+}
+
 static void testBars(void) {
     static const char* const kNames[] = {"BGM_STG1_NOK1", "Field - Area 1", "SE_NO_WAVE", "Rogueport"};
     Buf waves[4];
@@ -703,6 +744,7 @@ int main(int argc, char** argv) {
     testBfstm();
     testBwav();
     testRefusals();
+    testDamaged();
     testBars();
     testTrackMap();
     printf("nx_audio_test: %d checks, %d failed\n", sChecks, sFailures);

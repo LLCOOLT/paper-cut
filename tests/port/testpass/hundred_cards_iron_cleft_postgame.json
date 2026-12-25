@@ -1,0 +1,52 @@
+{
+ "desc": "0.7.1 hundredfull: after the story (story 405, tou_10) the Iron Cleft card player still stands and offers cards (Beat every card player can be finished post-game)",
+ "groups": [
+  "rows071",
+  "cards3"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "0",
+  "TTYD_ACHIEVEMENT_FILE": "1",
+  "TTYD_MODERUN": "1",
+  "TTYD_MODERUN_TATTLES": "all",
+  "TTYD_LABS": "all,-pm64_integration",
+  "TTYD_CARDS_AUTO": "1",
+  "TTYD_CARDS3_FORCE_WIN": "1",
+  "TTYD_RESULTS_PICK": "leave",
+  "TTYD_EXIT_FRAMES": 4000,
+  "TTYD_MAP": "tou_10",
+  "TTYD_CARDS3_TALK": "iron_cleft"
+ },
+ "settings": {
+  "background_input": 1,
+  "achievements": 1,
+  "skip_scenes": 1,
+  "skip_any_scene": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "wait 300",
+  "shot here",
+  "end"
+ ],
+ "expect_shots": [
+  "here"
+ ],
+ "log_must": [
+  "\\[cards3\\] test: talking to Iron Cleft",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\[cards3\\] test: .* not offered here",
+  "Assertion",
+  "OSPanic"
+ ],
+ "timeout": 300
+}

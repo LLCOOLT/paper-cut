@@ -18,6 +18,9 @@
 #include "port/map_pc.h"
 #include "port/tpl_pc.h"
 
+/* port/src/common/font_pc.c says a letter the font lacks */
+void OSReport(const char* msg, ...) { (void)msg; }
+
 static char sError[512];
 static int sErrors;
 

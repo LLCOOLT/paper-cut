@@ -20,9 +20,13 @@ The texts (English from the sources, each translation from port/assets/lang):
     (bros_attacks_pc.c): as written;
   - the Pixls' Party tab help (spm_pixl_party_pc.c kHelp, after "Joins with <partner>."): gameLayout, 30 columns;
   - the folded badges and dishes (battlex_pc.c) and Director's Cut's badges (directors_cut_aurora.c): their
-    descriptions laid out at 30 columns (menu; a dish's battle too), Director's Cut's short menu lines as written.
-Paper Mario 64's partners' moves and badges are the player's ROM's text (not in the repository): the boxes rewrap
-them at run time the same way.
+    descriptions laid out at 30 columns, the Attack FX badges' too (menu; a dish's battle too), Director's Cut's short menu lines as written.
+  - the Paper Mario 64 partners' own words (pm64_text_pc.c): each move's explanation as written (menu + battle), the
+    Party tab's text at 30 columns (menu) and its first sentence (the battle's Change Partner list);
+  - the Paper Mario 64 badges' and food's own descriptions (pm64_badges_pc.c, pm64_food_pc.c, shown where the ROM has
+    none in the game's language): at 30 columns, the food's and Dizzy Stomp's help in battle too.
+The same words from the player's ROM aren't in the repository: the boxes rewrap them at run time the same way, and
+tools/port/pm64_fit_lint.py measures the longest such a text can be.
 
   python tools/port/help_box_lint.py [--before] [--lang en,de,...] [-v]
      --before: the boxes as they were before the rewrap (a line drawn as written), for comparison
@@ -97,6 +101,11 @@ def texts():
                          src):
         out.append((joined(r.group(1)), "cols", ("menu",), where(path, src, r.start())))  # (badges: not in battle)
         out.append((joined(r.group(2)), "raw", ("menu",), where(path, src, r.start())))
+    # the Attack FX badges (TTYD's own and Paper Mario's): each table's own texts, "Mario's attacks ..."
+    for path in (os.path.join(AURORA, "attack_fx_text_aurora.c"), os.path.join(COMMON, "pm64_badges_pc.c")):
+        src = source(path)
+        for r in re.finditer(r'"Mario\'s attacks [^"]*"', src):
+            out.append((joined(r.group(0)), "cols", ("menu",), where(path, src, r.start())))
     # the Pixls' Party tab help
     path = os.path.join(COMMON, "spm_pixl_party_pc.c")
     src = source(path)
@@ -104,7 +113,71 @@ def texts():
     end = src.find("\n};", m.end())
     for r in re.finditer(LITS, src[m.end():end]):
         out.append((joined(r.group(0)), "pixl", ("menu",), where(path, src, m.end() + r.start())))
+        out.append((joined(r.group(0)), "first", ("battle",), where(path, src, m.end() + r.start())))
+    # the Paper Mario 64 partners' own words
+    path = os.path.join(COMMON, "pm64_text_pc.c")
+    src = source(path)
+    for table, k in (("kOwnMoves", 2), ("kOwnPartner", 0)):
+        m = re.search(r"\b%s\[[^=;]*=\s*\{" % table, src)
+        end = src.find("\n};", m.end())
+        row = r'\{\s*(%s)\s*,\s*(%s)\s*\}' % (LITS, LITS) if k else LITS
+        for r in re.finditer(row, src[m.end():end]):
+            at = where(path, src, m.end() + r.start())
+            if k:
+                out.append((joined(r.group(k)), "raw", ("menu", "battle"), at))
+            else:
+                out.append((joined(r.group(0)), "cols", ("menu",), at))
+                out.append((joined(r.group(0)), "first", ("battle",), at))
+    # Paper Mario 64's badges and food, ours
+    path = os.path.join(COMMON, "pm64_badges_pc.c")
+    for text, at in pm64_badges(source(path), path)[1]:
+        out.append((text, "cols", ("menu",), at))
+    src = source(path)
+    m = re.search(r'portPm64ItemWords\("Dizzy Stomp",\s*0,\s*(%s)' % LIT, src)
+    out.append((joined(m.group(1)), "cols", ("battle",), where(path, src, m.start())))
+    path = os.path.join(COMMON, "pm64_food_pc.c")
+    for text, at in pm64_food(source(path), path)[1]:
+        out.append((text, "cols", ("menu", "battle"), at))
     return out
+
+
+def pm64_badges(src, path):
+    """(names, descriptions) of kBadges, each with where; Attack FX A-E's are kAttackFx's"""
+    m = re.search(r"\bkBadges\[\]\s*=\s*\{", src)
+    names, descs = [], []
+    for r in re.finditer(r"\{\s*(%s)\s*,\s*(NULL|%s)\s*,\s*\d+\s*," % (LIT, LITS), src[m.end():src.find("\n};", m.end())]):
+        at = where(path, src, m.end() + r.start())
+        names.append((joined(r.group(1)), at))
+        if r.group(2) != "NULL":
+            descs.append((joined(r.group(2)), at))
+    if len(names) != 17 or len(descs) != 12:
+        raise SystemExit("help_box_lint: pm64_badges_pc.c kBadges: %d badges, %d descriptions" % (len(names), len(descs)))
+    return names, descs
+
+
+def pm64_food(src, path):
+    """(names, descriptions) of kFood: portPm64FoodText's formats"""
+    m = re.search(r"\bkFood\[\]\s*=\s*\{", src)
+    names = [(joined(r.group(1)), where(path, src, m.end() + r.start()))
+             for r in re.finditer(r"\{\s*(%s)\s*,\s*0x" % LIT, src[m.end():src.find("\n};", m.end())])]
+    a = src.index("int portPm64FoodText(")
+    descs = [(joined(r.group(1)), where(path, src, a + r.start()))
+             for r in re.finditer(r"portTrMessage\((%s)\)" % LIT, src[a:src.index("\n}\n", a)])]
+    if len(names) != 29 or len(descs) != 7:
+        raise SystemExit("help_box_lint: pm64_food_pc.c: %d foods, %d descriptions" % (len(names), len(descs)))
+    return names, descs
+
+
+def first_sentence(text):
+    """large_text.h portHelpFirstSentence"""
+    size = 0
+    for i, c in enumerate(text):
+        size += len(c.encode("utf-8"))
+        nxt = text[i + 1:i + 2]
+        if size > 12 and (c in ".!?" and nxt in ("", " ", "\n") or c == "\u3002" or
+                          c == "\n" and "{X}" in text[i + 1:].split("\n")[0]):
+            return text[:i + (c != "\n")].replace("\n", " ").rstrip()
+    return text.replace("\n", " ").rstrip()
 
 
 # --- measured as the boxes draw it ------------------------------------------------------------------------------
@@ -152,6 +225,9 @@ def shown(text, layout, code):
     text = msg_pages.fill_formats(text)
     if layout == "cols" and "\n" not in text:
         return msg_pages.game_layout(text, 30, 0)
+    if layout == "first":
+        one = first_sentence(text)
+        return one if code == "ja_game" else msg_pages.game_layout(one, 30, 0)
     if layout == "pixl":
         # (its first line, in the menu language; the JP release keeps its own lines after it)
         line = "Joins with Goombella, as Tiptron does."

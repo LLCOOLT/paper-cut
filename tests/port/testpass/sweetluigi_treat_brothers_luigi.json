@@ -1,0 +1,78 @@
+{
+ "desc": "Brothers mode, Luigi casts Sweet Treat (Mario at 3 HP): the caster's heads are Luigi's face and heal Luigi; Mario's heads (Mario's face) heal Mario by their own score; the partner (Goombella, set to 2 HP) is healed too, and every hero ends above where he started (Mario 3, Luigi 2, partner 2); Mario steps back out of Luigi's way while Luigi plays, and comes home after",
+ "groups": [
+  "brothers"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_MAP": "hei_00",
+  "TTYD_STORY": "25",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_FOE_HP": "99",
+  "TTYD_EXIT_FRAMES": 7000,
+  "TTYD_AUTO_BATTLE_ITEMS": "-1",
+  "TTYD_SET_brothers_mode": "1",
+  "TTYD_VERSUS_CPU_SAC_LUIGI": "1",
+  "TTYD_VERSUS_CPU_SAC": "0"
+ },
+ "input": [
+  "wait 120",
+  "stars 1",
+  "maxsp 800",
+  "sp 800",
+  "hp 3",
+  "bros_hp 2",
+  "bros_fp 0",
+  "practice partner 1 hp 2",
+  "wait 30",
+  "battle 4",
+  "wait_seq 4 1200",
+  "wait 450",
+  "wait 70",
+  "shot heads_00",
+  "wait 70",
+  "shot heads_01",
+  "wait 70",
+  "shot heads_02",
+  "wait 70",
+  "shot heads_03",
+  "wait 70",
+  "shot heads_04",
+  "wait 70",
+  "shot heads_05",
+  "wait 70",
+  "shot heads_06",
+  "wait 70",
+  "shot heads_07",
+  "until battle menu 4800",
+  "wait 20",
+  "shot after",
+  "end"
+ ],
+ "expect_shots": [
+  "heads_00",
+  "heads_01",
+  "heads_02",
+  "heads_03",
+  "heads_04",
+  "heads_05",
+  "heads_06",
+  "heads_07",
+  "after"
+ ],
+ "log_must": [
+  "^\\[sweet treat\\] Sweet Treat, brothers: Luigi casts \\(his face on his heads\\), Mario's heads fall too, his face",
+  "^\\[sweet treat\\] Sweet Treat: caster's heads \\d+, the other brother's [1-9]\\d* \\(unit \\d+ healed [1-9]\\d* HP\\)",
+  "^\\[input\\] practice partner 1 hp: now 2",
+  "^\\[brothers\\] battle HUD: Luigi HP ([3-9]|\\d\\d)/\\d+ FP \\d+/\\d+, Mario HP ([4-9]|\\d\\d)/\\d+ FP \\d+/\\d+ \\([^)]*\\), partner HP ([3-9]|\\d\\d)/",
+  "^\\[sweet treat\\] brothers: Mario steps back from x -?\\d+ to x -120 while Luigi plays",
+  "^\\[input\\] end"
+ ],
+ "timeout": 300
+}

@@ -1,0 +1,70 @@
+{
+ "desc": "Remake: Glitz Pit conditions on, past chapter 3: the Iron Adonises' condition is drawn like any other, and never the last one again",
+ "groups": [
+  "rules",
+  "rules071"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_RULE_TRACE": "1",
+  "TTYD_EXIT_FRAMES": 60000,
+  "TTYD_LOAD_SAVE": "{out}/user/start.gci",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_AUTO_BATTLE_TURNS": "200",
+  "TTYD_GOD": "1",
+  "TTYD_GOD_POWER": "2"
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "coin_cap": 1,
+  "rules_glitz_conditions": 1,
+  "rules_glitz_pay": 0
+ },
+ "input": [
+  "wait 240",
+  "press_until_control b 1500",
+  "wait 30",
+  "setting rules_glitz_conditions 1",
+  "setting rules_glitz_pay 0",
+  "story 172",
+  "flag 6501",
+  "flag 6504",
+  "flag 6507",
+  "walk_to -70 -132 600",
+  "hold up 4",
+  "press a",
+  "press_until_control a 6000",
+  "wait 60",
+  "end"
+ ],
+ "log_must": [
+  "^\\[rule\\] rules_glitz_conditions on: condition 0x(?!1 )[0-9A-F]+ drawn, the last ones were 0x1, 0x6, 0x0$"
+ ],
+ "timeout": 900,
+ "user_gen": [
+  {
+   "script": "tools/port/full_run_card.py",
+   "args": [
+    "45_majors"
+   ],
+   "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+  },
+  {
+   "script": "tools/port/full_run_card.py",
+   "args": [
+    "45_majors"
+   ],
+   "dest": "start.gci"
+  }
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "^\\[rule\\] rules_glitz_conditions on: the Iron Adonises"
+ ]
+}

@@ -1,0 +1,13 @@
+#start map=tik_05 story=63 party=2
+#end story=65 map=gor_02
+# The full-seed playthrough's own segment: an open-world file's Rogueport stretch 1 starts at Peach's mail (63),
+# where the story chain's segment 21 is still in Petal Meadows. Its last part: the Thousand-Year Door's pedestal
+# (tik_05): the first Crystal Star, the map (64), then Frankly's reading (gor_02, 65), where segment 22 goes on.
+wait_seq 2 3000
+press_until_control a 3000
+where
+walk_to a_dai stop 1800          # the pedestal: the first Crystal Star, the map (64), then Frankly's (gor_02)
+press_until_story a 64 9000
+press_until_map a gor_02 6000
+press_until_control a 9000
+where

@@ -1,0 +1,47 @@
+{
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "timeout": 900,
+ "desc": "Open world: Petal Meadows' two switches hit with a Koops from elsewhere (story 34) before his own scene: what the seed left with him falls beside Mario on the bridge's far side, once",
+ "groups": [
+  "rando",
+  "randofull"
+ ],
+ "env": {
+  "TTYD_STORY": "21",
+  "TTYD_OPEN_SEED": "RFDEFAULT1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_GOD_POWER": "2",
+  "TTYD_EXIT_FRAMES": 40000,
+  "TTYD_MAP": "hei_01,w_bero",
+  "TTYD_PARTY": "1,2,3,4,5,6",
+  "TTYD_OPEN_TRACKS": "1:34",
+  "TTYD_OPEN_PLACE": "6077=77772165"
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control a 3000",
+  "where",
+  "wait 200",
+  "press_until_control a 1200",
+  "where flag 6077",
+  "where items",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "never given: item \\d+ \\(map 'hei_01",
+  "\\[input\\] where flag [^=]*= 1",
+  "where: map 'hei_01'[^\\n]*story 34\\b",
+  "\\[input\\] end"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ]
+}

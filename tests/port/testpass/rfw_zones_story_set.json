@@ -1,0 +1,65 @@
+{
+ "desc": "The room's other zones once the story asks for them: both stones set in Petal Meadows (hei_00) while Mario is there, its other set holds as on the way in; and back when the path opens",
+ "groups": [
+  "audio",
+  "remake_music",
+  "remake_music_zones"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "env": {
+  "TTYD_MUSIC_LOG": 1,
+  "TTYD_GOD": "1",
+  "TTYD_REMAKE_MUSIC_DIR": "{remakedir}",
+  "TTYD_REMAKE_SFX": "1",
+  "TTYD_EXIT_FRAMES": 30000,
+  "TTYD_MAP": "hei_00",
+  "TTYD_STORY": "25",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_AUDIO_WAV": "{out}/audio.wav"
+ },
+ "settings": {
+  "remake_music": 1,
+  "background_input": 1,
+  "remake_sfx_on": 1
+ },
+ "input": [
+  "wait 200",
+  "until still 900",
+  "online stall 15000  # (the files are read on the wall clock, one kind after another, each begun by a frame: a stall, some frames, and again)",
+  "wait 30",
+  "online stall 15000",
+  "wait 30",
+  "online stall 15000",
+  "wait 30",
+  "online stall 15000",
+  "wait 30",
+  "online stall 15000",
+  "wait 30",
+  "wait 600",
+  "wait 100",
+  "flag 1776",
+  "flag 1777",
+  "wait 60",
+  "story 34",
+  "wait 100",
+  "end"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[music zones\\] frame \\d+: hei_00_\\d: another set, as coming in",
+  "^\\[music zones\\] frame \\d+: hei_00: another set, as coming in"
+ ],
+ "log_must_not": [
+  "STUCK",
+  "OSPanic",
+  "\\[input\\] FAIL",
+  "TWICE: ",
+  "can't be played"
+ ],
+ "timeout": 900
+}

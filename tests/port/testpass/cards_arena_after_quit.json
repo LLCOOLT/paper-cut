@@ -1,0 +1,73 @@
+{
+ "groups": [
+  "cards_arena"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "desc": "A Westside duel on the Glitz Pit's stage left partway with Z, Koops out: the Westside's music, Koops and Mario's control back after it",
+ "env": {
+  "TTYD_MAP": "gor_02,w_bero",
+  "TTYD_STORY": "405",
+  "TTYD_ACHIEVEMENT_FILE": "1",
+  "TTYD_MODERUN": "1",
+  "TTYD_MODERUN_TATTLES": "all",
+  "TTYD_LABS": "all,-pm64_integration",
+  "TTYD_EXIT_FRAMES": 40000,
+  "TTYD_RESULTS_PICK": "leave",
+  "TTYD_AUTO_TEXT": "0",
+  "TTYD_MODERUN_DUEL": "1",
+  "TTYD_PARTY": "2,1",
+  "TTYD_CARDS_ARENA": "6"
+ },
+ "settings": {
+  "background_input": 1,
+  "achievements": 1,
+  "skip_scenes": 1,
+  "skip_any_scene": 1,
+  "cards_talk": 0,
+  "widescreen": 1,
+  "window_w": 1280,
+  "window_h": 720
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "until cards turn=0 6000",
+  "wait 150",
+  "shot duel",
+  "press z",
+  "until cards over 12000",
+  "press_until_map b gor_02 20000",
+  "wait 240",
+  "press_until_control b 3000",
+  "wait 90",
+  "where",
+  "shot back",
+  "stick -100 0 30",
+  "wait 10",
+  "where",
+  "shot walked",
+  "end"
+ ],
+ "expect_shots": [
+  "duel",
+  "back",
+  "walked"
+ ],
+ "log_must": [
+  "\\[cards2\\] arena [1-9]\\d* ",
+  "\\[cards2\\] leaving the room: track (?!none)\\S+, partner 2",
+  "\\[cards2\\] in the duel: track BGM_CHUBOSS_BATTLE1, ",
+  "\\[cards2\\] the duel is over: side 1 wins",
+  "\\[cards2\\] in the room again: track (?!none)\\S+ \\(the same\\), partner 2 \\(the same\\), control 1",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "didn't load",
+  "Assertion",
+  "\\[cards2\\] in gor_td with no duel",
+  "ANOTHER"
+ ],
+ "timeout": 900
+}

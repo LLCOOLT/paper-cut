@@ -1,0 +1,47 @@
+{
+ "desc": "A removed friend's game asks again: turned away in words an older game knows too",
+ "groups": [
+  "online"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_EXIT_FRAMES": 3600
+ },
+ "online": {
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 3000"
+    ],
+    "env": {
+     "TTYD_SYNC_ADMIT_TEST": "0"
+    },
+    "log_must": [
+     "turned away"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait 3000"
+    ],
+    "env": {},
+    "log_must": [
+     "Removed|removed"
+    ]
+   }
+  ],
+  "link": "relay",
+  "check": {
+   "progress": false,
+   "names": false,
+   "linked": false
+  }
+ },
+ "timeout": 420
+}

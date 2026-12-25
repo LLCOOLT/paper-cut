@@ -23,9 +23,9 @@
  },
  "input": [
   "until still 1200",
-  "wait 100",
-  "hold x 30",
-  "wait 120",
+  "wait 400",
+  "press x",
+  "wait 200",
   "shot tattle",
   "end"
  ],

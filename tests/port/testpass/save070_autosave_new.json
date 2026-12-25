@@ -1,0 +1,48 @@
+{
+ "desc": "0.7.0's autosaved file here: the file select loads it in the room it was autosaved in, its settings its own, its items in the shared storage once though its id changed",
+ "groups": [
+  "saves",
+  "save_safety",
+  "upgrade070"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "settings": {
+  "background_input": 1,
+  "autosave": 0,
+  "shared_storage": 1,
+  "settings_per_file": 1,
+  "save_library": 1
+ },
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 15000,
+  "TTYD_LABS": "shared_storage"
+ },
+ "user_from": "save070_autosave_old",
+ "input": [
+  "press_until_seq a 1 4800",
+  "press_until_seq start 6 1200",
+  "wait 420",
+  "press a",
+  "wait 90",
+  "press a",
+  "wait_seq 2 4000",
+  "until map ready 1800",
+  "press_until_control a 3000",
+  "wait 120",
+  "where",
+  "save",
+  "wait 200",
+  "end"
+ ],
+ "log_must": [
+  "\\[sharedstorage\\] file 1 takes the shared storage: 2 items"
+ ],
+ "timeout": 500,
+ "log_must_not": [
+  "joined: [1-9]"
+ ]
+}

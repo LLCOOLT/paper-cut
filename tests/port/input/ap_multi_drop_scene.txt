@@ -1,0 +1,29 @@
+# Archipelago: the link dropped mid-cutscene (tests/port/testpass/ap_multi_drop_scene.json): chapter 1's scene
+# of Hooktail's shadow over Petal Meadows (TTYD_EVENT 26) plays; the cut and the reconnect come while it does
+wait_map hei_00 3000
+give 1                        # the Strange Sack: the event's set-up fills the bag's 10 places (8 items)
+wait 120
+pause 6000             # Checker's first three come in (no control: kept)
+wait 60
+where have 2                  # (the cut's cue: the relay drops the link during the pause)
+pause 2000
+flag 6099                     # offline: the Old Letter's place found
+pause 7000
+wait 20
+pause 7000
+wait 20
+pause 5000
+wait 20
+pause 3000
+wait 20
+press_until_control a 9000     # the scene over
+wait 300
+pause 4000
+wait 300
+pause 4000
+wait 2400
+pause 2000
+wait 1200
+where have 1                  # (the count's cue: ap_multi_check.py)
+pause 5000
+end

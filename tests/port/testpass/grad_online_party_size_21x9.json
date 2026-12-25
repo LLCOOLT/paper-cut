@@ -28,7 +28,7 @@
     "backend": "offscreen",
     "env": {
      "TTYD_SYNC_PICK": 1,
-     "TTYD_ONLINE_ROW": "Party...",
+     "TTYD_ONLINE_ROW": "Party and more...>Party...",
      "TTYD_UI_OVERLAP": 1
     },
     "input": [
@@ -53,11 +53,15 @@
      "wait 40",
      "shot row",
      "press a",
+     "wait 40",
+     "press a",
      "wait 60",
      "shot pictures",
      "press a",
      "wait 90",
      "shot picked",
+     "press b",
+     "wait 20",
      "press b",
      "wait 20",
      "press b",

@@ -1,0 +1,73 @@
+{
+ "desc": "Archipelago built in (Discord report, 0.7.0): Grubba's office (tou_05, the Promoter's Office: its Star Piece and Jolene's trouble) is open with Glitzville in the TTYD apworld, which also says Grubba is found there after the first fight; the game's guard 4 kept its door shut from the sign-up to Grubba's plans, so a seed's item there (a Storage Key the chapter needs) could wait behind the chapter itself. In an Archipelago open-world file as played, Rogueport's own story 21 (the prologue over) and chapter 3's own story 140 (the minor league), the guard steps aside when spoken to (port/include/port/ap_story_gates.h) and Mario walks into the office",
+ "groups": [
+  "moderun",
+  "ap_fix071"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_gen": [
+  {
+   "script": "tools/port/ap_standin_server.py",
+   "args": [
+    "--spawn",
+    "--port",
+    "{aport}",
+    "--slot",
+    "Mario",
+    "--seconds",
+    "420",
+    "--missing",
+    "78780289",
+    "--placements",
+    "78780289:77772177:1"
+   ],
+   "dest": "ap_server.jsonl"
+  }
+ ],
+ "env": {
+  "TTYD_MAP": "tou_04,s_bero_6",
+  "TTYD_PARTY": "1",
+  "TTYD_NO_MODS": "1",
+  "TTYD_AP_SERVER": "ws://127.0.0.1:{aport}",
+  "TTYD_AP_SLOT": "Mario",
+  "TTYD_AP_SOCKET": "mbedtls",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_STORY": "21",
+  "TTYD_OPEN_SEED": "APWAYS",
+  "TTYD_OPEN_AP": "1",
+  "TTYD_OPEN_TRACKS": "3:140"
+ },
+ "input": [
+  "wait 120",
+  "press_until_control b 3000",
+  "wait 600",
+  "where npcs",
+  "walk_to npc sjis:834B815B8368837D83938253 900",
+  "press a",
+  "press_until_control a 3000",
+  "wait 60",
+  "walk_to s_bero_5 stop 600",
+  "hold down 4",
+  "press_until_map a tou_05 600",
+  "press_until_control a 3000",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "archipelago: connected as Mario",
+  "^\\[ap\\] Grubba's office: open for the Archipelago play \\(story 140\\)$",
+  "\\[input\\] where: map 'tou_05'",
+  "\\[input\\] end"
+ ],
+ "log_must_not": [
+  "archipelago: the server refused",
+  "archipelago: can't connect",
+  "walk_to \\S+: not reached"
+ ],
+ "timeout": 400
+}

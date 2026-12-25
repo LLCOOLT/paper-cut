@@ -1,5 +1,5 @@
 {
- "desc": "Online, four games in a relay room in Petal Meadows (hei_01, story 70, the area's battle 0): player 4's game (guest3, joining last: TTYD_SYNC_AT) loses its link for 10 s from the battle's step 6; player 1's game plays player 4's fighter meanwhile (the takeover, as for the partner), then player 4's game catches up and plays it again from a phase's start; the battle is won and all four end in the field (paced at 60 frames a second, so the battle outlasts the drop; player 4's script waits on its own battle's end: offline, '!battle' holds at once). Every game offscreen (Aurora): players 3 and 4's battle units are the Aurora build's (coop_extras_aurora.c), a headless game has none",
+ "desc": "Online, four games in a relay room in Petal Meadows (hei_01, story 70, the area's battle 0): player 4's game (guest3, joining last: TTYD_SYNC_AT) loses its link for 10 s from the battle's step 6; player 1's game plays player 4's fighter meanwhile (the takeover, as for the partner), then player 4's game catches up and plays it again from a phase's start; the battle is won and all four end in the field (paced at 60 frames a second, the enemies at 8 HP or more, so the battle outlasts the drop and player 4's next turn too; player 4's script waits on its own battle's end: offline, '!battle' holds at once). Every game offscreen (Aurora): players 3 and 4's battle units are the Aurora build's (coop_extras_aurora.c), a headless game has none",
  "groups": [
   "p34",
   "p34_units",
@@ -17,7 +17,8 @@
   "TTYD_MAP": "hei_01",
   "TTYD_PARTY": "1,2,5,4",
   "TTYD_EXIT_FRAMES": 24000,
-  "TTYD_AUTO_BATTLE": 1
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_FOE_HP": 8
  },
  "settings": {
   "second_player": 1,
@@ -41,13 +42,21 @@
      "wait_seq 2 3000",
      "press_until_control b 3000",
      "wait_peer coop3 20000",
+     "wait_peer field3 20000",
      "until still 900",
      "wait 20",
      "battle 0",
      "wait_seq 4 1500",
+     "wait 300",
+     "shot 10_battle",
+     "wait 900",
+     "shot 11_battle",
+     "wait 900",
+     "shot 12_battle",
      "wait_seq 2 20000",
      "wait_peer field3 12000",
      "where coop 2400",
+     "shot 20_field",
      "wait 1500",
      "end"
     ],
@@ -70,6 +79,7 @@
      "wait_peer !battle 60000",
      "wait 600",
      "where coop 2400",
+     "shot 20_field",
      "end"
     ],
     "backend": "offscreen"
@@ -84,6 +94,7 @@
      "wait_peer !battle 60000",
      "wait 600",
      "where coop 2400",
+     "shot 20_field",
      "end"
     ],
     "backend": "offscreen",
@@ -99,9 +110,16 @@
      "wait_peer here 20000",
      "wait_peer battle 60000",
      "wait_seq 4 3000",
+     "wait 300",
+     "shot 10_battle",
+     "wait 900",
+     "shot 11_battle",
+     "wait 900",
+     "shot 12_battle",
      "wait_seq 2 60000",
      "wait 300",
      "where coop 2400",
+     "shot 20_field",
      "end"
     ],
     "backend": "offscreen",

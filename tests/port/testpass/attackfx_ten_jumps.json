@@ -1,0 +1,66 @@
+{
+ "desc": "All ten Attack FX badges worn, PM64 badges On, Mario only jumping: a jump's second hit is Paper Mario's at times too (it was always TTYD's, the first always Paper Mario's)",
+ "groups": [
+  "audio",
+  "audio_oracle",
+  "pm64sfx",
+  "pm64_attackfx"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "env": {
+  "TTYD_AUDIO_WAV": "{out}/audio.wav",
+  "TTYD_AUDIO_RATE": 48000,
+  "TTYD_MUSIC_LOG": 1,
+  "TTYD_SFX_LOG": 1,
+  "TTYD_PM64_SFX_LOG": 1,
+  "TTYD_MAP": "hei_01",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_AUTO_BATTLE_TURNS": "400",
+  "TTYD_GOD": "1",
+  "TTYD_FOE_HP": "99",
+  "TTYD_BADGES": "0x13B,0x13C,0x13D,0x13E,0x13F,0x1A0,0x1A1,0x1A2,0x1A3,0x1A4",
+  "TTYD_EXIT_FRAMES": 16000,
+  "TTYD_PM64_ROM": "{pm64rom}",
+  "TTYD_PM64_SFX_DUMP": "{out}|LIFE_SHROOM_CHIME,SLIDE_WHISTLE_OUT,HIT_WHACKA,PLANTS_BELL,YOSHI"
+ },
+ "settings": {
+  "music_volume": 0,
+  "ambience_volume": 0,
+  "pm64_badges": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "wait 120",
+  "battle 15",
+  "wait_seq 4 1500",
+  "wait 11000",
+  "end"
+ ],
+ "log_must": [
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "STUCK",
+  "OSPanic",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 900,
+ "audio_oracle": {
+  "music": false,
+  "attack_fx": {
+   "min_hits": 12,
+   "ttyd": [
+    0.25,
+    0.75
+   ],
+   "second_pm64": 2
+  }
+ }
+}

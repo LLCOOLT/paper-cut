@@ -1,0 +1,79 @@
+{
+ "desc": "The game closed while Mario is thrown up by spikes (the Rogueport Sewers' spike floor trap, tik_21): the snapshot for Continue is the last one from before them, so Continue has him stand there",
+ "groups": [
+  "saves",
+  "save_safety"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_gen": [
+  {
+   "script": "tools/port/save_card.py",
+   "args": [
+    "89_sirens"
+   ],
+   "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+  },
+  {
+   "script": "tools/port/save_card.py",
+   "args": [
+    "89_sirens,map=tik_21,pos=-140:0:120",
+    "--resume",
+    "1"
+   ],
+   "dest": "start.gci"
+  }
+ ],
+ "settings": {
+  "quick_resume": 1,
+  "autosave": 0,
+  "background_input": 1
+ },
+ "env": {
+  "TTYD_LOAD_SAVE": "{out}/user/start.gci",
+  "TTYD_LOAD_SAVE_SLOT": "0",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 12000
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control a 6000",
+  "wait 120",
+  "where",
+  "hold up 45",
+  "dev until floor hazard 400",
+  "wait 35",
+  "where",
+  "shot on_spikes",
+  "resume_continue",
+  "wait 300",
+  "wait 120",
+  "press_until_control b 3000",
+  "wait 60",
+  "where",
+  "shot continued",
+  "press_until_menu start 600",
+  "wait 60",
+  "press b",
+  "wait 60",
+  "where",
+  "end"
+ ],
+ "expect_shots": [
+  "on_spikes",
+  "continued"
+ ],
+ "log_must": [
+  "\\[snapshot\\] none while: Mario hurt by water, spikes or a pit",
+  "(?s)motion 32, .*\\[resume\\] continue: file 1",
+  "(?s)\\[resume\\] continue: file 1.*where: map 'tik_21', Mario at \\S+ \\d\\d? .*control 1.* motion 0,",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "\\[resume\\] no floor where the save was made"
+ ],
+ "timeout": 400
+}

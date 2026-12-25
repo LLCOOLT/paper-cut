@@ -1,0 +1,81 @@
+{
+ "desc": "0.7.1 review F5: the Box Office's usher at his new spot in gor_03 (-275 0 63, left of the Pianta Parlor's doors, in front of the crates): fully in view, clear of the item shop's east wall and its hanging sign (at -305 0 60 he stood half behind the wall's corner with the sign over his head), seen from the plaza side, from in front of the doors and from the shop's door; the full run's walk from gor_03's east to the item shop's door (100 80, -200 80, -473 160: chapter 5's line, gm_achv_chapter5) reaches it with nothing in the way, and so does the way back from the shop's door to -200 80; the room's audit finds his talk reach clear of the doors and his stand clear (TTYD_WORLDNPC_REACH: no person of the game's behind or before him as the camera looks). Stills: plaza, door, shop side, at the shop door.",
+ "groups": [
+  "rows071",
+  "rv071_reviewvis",
+  "labs_purpose_usher"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_EXIT_FRAMES": 6000,
+  "TTYD_LABS": "playbill",
+  "TTYD_PLAYBILL_FILE": "playbill_test.txt",
+  "TTYD_PLAYBILL_TICKETS": "120",
+  "TTYD_WORLDNPC_REACH": "1"
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_scenes": 1,
+  "skip_any_scene": 1,
+  "pg_buy_tokens": 1
+ },
+ "input": [
+  "wait 120",
+  "where npcs",
+  "wait 1450",
+  "goto -150 0 90",
+  "wait 60",
+  "shot 01_from_plaza",
+  "goto -195 0 70",
+  "wait 60",
+  "shot 02_at_doors",
+  "goto -245 0 90",
+  "wait 60",
+  "shot 03_to_talk",
+  "goto -400 0 140",
+  "wait 60",
+  "shot 04_from_shop",
+  "goto 100 0 80",
+  "wait 60",
+  "walk_to -200 80 600",
+  "walk_to -473 160 600",
+  "wait 20",
+  "where",
+  "shot 05_shop_door",
+  "goto -473 0 150",
+  "wait 30",
+  "walk_to -200 80 600",
+  "wait 20",
+  "where",
+  "shot 06_back",
+  "end"
+ ],
+ "expect_shots": [
+  "01_from_plaza",
+  "02_at_doors",
+  "03_to_talk",
+  "04_from_shop",
+  "05_shop_door",
+  "06_back"
+ ],
+ "log_must": [
+  "^\\[playbill\\] usher set in gor_03 at -275 0 63",
+  "^\\[worldnpc\\] pb_usher in gor_03 at -275 0 63: clear",
+  "^\\[worldnpc\\] stand pb_usher in gor_03 at -275 0 63: clear",
+  "^\\[input\\] where: map 'gor_03', Mario at -4(6\\d|7\\d|8\\d) \\S+ 1(4\\d|5\\d|6\\d|7\\d)\\b",
+  "^\\[input\\] where: map 'gor_03', Mario at -(19\\d|20\\d|21\\d) \\S+ (6\\d|7\\d|8\\d|9\\d)\\b",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\[worldnpc\\] OVERLAP",
+  "\\[worldnpc\\] MISPLACED",
+  "OSPanic",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 400,
+ "start": "gor_03.s405"
+}

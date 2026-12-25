@@ -9,14 +9,17 @@
  "backend": "headless",
  "env": {
   "TTYD_MAP": "gor_01",
-  "TTYD_EXIT_FRAMES": 3600
+  "TTYD_EXIT_FRAMES": 70000
  },
  "online": {
   "players": [
    {
     "role": "host",
     "input": [
-     "wait 3500"
+     "wait_peer here 60000",
+     "wait_peer !here 60000",
+     "wait_peer here 60000",
+     "wait 900"
     ],
     "env": {
      "TTYD_SYNC_PICK": 1
@@ -29,7 +32,7 @@
    {
     "role": "guest",
     "input": [
-     "wait 3500"
+     "wait 7000"
     ],
     "env": {
      "TTYD_LOAD_SAVE": "{repo}/tests/port/upgrade/0.4.1/card1.gci",

@@ -27,7 +27,7 @@
   "\\[pm64\\] TTYD_PM64_ROM: linked US",
   "\\[pm64\\] Goombario joins with partner 1\\s*$",
   "\\[pm64\\] Kooper joins with partner 2\\s*$",
-  "\\[pm64\\] Watt joins into Ms. Mowz's slot \\(she isn't recruited\\)",
+  "\\[member\\] Mowz slot held by Watt",
   "\\[wheel\\] test: 14 entries",
   "\\[pm64\\] Watt in 7's place"
  ],

@@ -1,0 +1,43 @@
+{
+ "desc": "Riverside Station's lift room with the Ultra Boots found (story 345, the chest's flag set): no chest of ours, the room as the GameCube game has it",
+ "groups": [
+  "rows071",
+  "storystuck"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_MAP": "eki_05",
+  "TTYD_STORY": "345",
+  "TTYD_GSWF": "3728"
+ },
+ "settings": {
+  "background_input": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "wait 60",
+  "where mobjs",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "^\\[input\\] where: map 'eki_05'",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "Assertion",
+  "\\[flows\\] FAIL",
+  "\\[input\\] FAIL",
+  "\\[mapchange\\] no map",
+  "\\[storyline\\]",
+  "'tbox'"
+ ],
+ "timeout": 600
+}
