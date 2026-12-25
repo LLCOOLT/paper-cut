@@ -13,6 +13,8 @@
 // worker_pipelines.cpp, their own seed) build ahead on their own thread, started
 // just before this wait, and the wait counts them too (12-06: a fresh install's
 // first room built 37 of them in its first frame, 16 s).
+// A room's fade held closed for its graphics (fadedrv.c portFadeHeld: those pipelines, a remake room's cover) is
+// plain black: past 2 s a small sign in this look says why (holdSign, below).
 // TTYD_WARMUP=1 waits in scripted runs too (tests/port/testpass/
 // gfx_seed_no_on_demand.json; a run's own empty cache, TTYD_CACHE_DIR).
 #include "../launcher_look.h"
@@ -22,10 +24,16 @@
 #include "port/aurora_pc.h"
 #include "port/button_markup.h"
 #include "port/gpu_start.h"
+#include "port/layout.h"
 #include "port/link_wait.h"
 #include "port/menu_buttons.h"
+#include "port/menu_tap.h"
 #include "port/quit.h"
+#include "port/remake_3d.h"
+#include "port/remake_movie.h"
 #include "port/remake_music.h"
+#include "port/screen_live.h"
+#include "port/settings.h"
 #include "port/spm.h"
 #include "port/sticker_star.h"
 #include "port/tr.h"
@@ -34,6 +42,7 @@
 #include <SDL3/SDL.h>
 #include <aurora/aurora.h>
 #include <aurora/gfx.h>
+#include <dolphin/gx/GXAurora.h> // AuroraRequestNormalBuffer, AuroraSetPipelineWarmupBoost
 #include <imgui.h>
 #include <imgui_internal.h>
 
@@ -47,6 +56,7 @@
 
 extern "C" void portWatchdogFrame(void); // crash_pc.c (port/platform.h, C only)
 extern "C" void portInterpReplayForget(void); // interp_replay_aurora.c (port/interp_replay.h)
+extern "C" void portShotRequest(const char* name); // shot_aurora.c (port/platform.h, C only)
 
 namespace {
 
@@ -57,6 +67,18 @@ bool skipPressed() {
     skip = ImGui::IsKeyPressed(static_cast<ImGuiKey>(k), false);
   }
   return skip;
+}
+
+// a ring of paper dots, the gold one going round (the bar's colours)
+void paperRing(ImDrawList* dl, ImVec2 c, float ring, float dot, float shadow, float seconds) {
+  const int lit = static_cast<int>(seconds * 10.f) % 8;
+  for (int i = 0; i < 8; i++) {
+    const float a = 6.2831853f * static_cast<float>(i) / 8.f - 1.5707963f;
+    const ImVec2 p(c.x + std::cos(a) * ring, c.y + std::sin(a) * ring);
+    const int behind = (lit - i + 8) % 8; // (0: the gold one; the three before it fading)
+    dl->AddCircleFilled(ImVec2(p.x + 1.5f * shadow, p.y + 2.f * shadow), dot, IM_COL32(20, 10, 30, 110));
+    dl->AddCircleFilled(p, dot, behind == 0 ? kGold : behind < 3 ? IM_COL32(250, 222, 150, 255) : kPaper);
+  }
 }
 
 // the stage, into the open frame: head; line (a percent or a count, in gold; nullptr none); a paper bar fraction
@@ -106,17 +128,8 @@ void drawStageOf(float seconds, const char* head, const char* line, float fracti
     }
     y += barH + 12.f * scale;
   } else if (spin) {
-    // no count to show: a ring of paper dots, the gold one going round (the bar's colours)
-    const ImVec2 c(cx, y + spinR);
-    const int lit = static_cast<int>(seconds * 10.f) % 8;
-    for (int i = 0; i < 8; i++) {
-      const float a = 6.2831853f * static_cast<float>(i) / 8.f - 1.5707963f;
-      const ImVec2 p(c.x + std::cos(a) * spinR, c.y + std::sin(a) * spinR);
-      const int behind = (lit - i + 8) % 8; // (0: the gold one; the three before it fading)
-      const float r = 3.2f * scale;
-      dl->AddCircleFilled(ImVec2(p.x + 1.5f * scale, p.y + 2.f * scale), r, IM_COL32(20, 10, 30, 110));
-      dl->AddCircleFilled(p, r, behind == 0 ? kGold : behind < 3 ? IM_COL32(250, 222, 150, 255) : kPaper);
-    }
+    // no count to show
+    paperRing(dl, ImVec2(cx, y + spinR), spinR, 3.2f * scale, scale, seconds);
     y += spinR * 2.f + 12.f * scale;
   }
   launcherOutlinedText(dl, gLauncherFonts.heading, bodySize * 0.8f, ImVec2(cx - ns.x * 0.5f, y), note, kPaper,
@@ -254,7 +267,94 @@ int presentLink(void (*work)(void*), void* user) {
   return true;
 }();
 
+// --- A room's fade held closed for its graphics (fadedrv.c): the sign ---
+
+constexpr double kSignAfterMs = 2000.0; // (shorter holds: nothing)
+constexpr double kSignInMs = 400.0;     // (faded in: a hold ending just after never flashes it)
+
+// An overlay (Dear ImGui's pipeline is made at its start: this needs none that could be held too), on the black, in
+// the middle of the picture: the stage's ring and heading, small. Gone with the hold's last frame, before the room
+// shows. The log: "[loadsign] shown ..." / "gone ...". $TTYD_LOADSIGN_SHOT: one capture, "loadsign", fully in.
+void holdSign(int pageOpen) {
+  static Uint64 sSince = 0;     // (the hold's first presented frame; 0: none)
+  static double sUpFrom = -1.0; // (the hold's ms when it came up; -1: not up)
+  static double sHeld = 0.0;
+  if (!portFadeHeld()) {
+    sSince = 0;
+  } else if (sSince == 0) {
+    sSince = SDL_GetTicks();
+  }
+  const double held = sSince != 0 ? static_cast<double>(SDL_GetTicks() - sSince) : -1.0;
+  PortLayout layout;
+  const bool show = held >= kSignAfterMs && !pageOpen && !gPortLauncherShown && !portMenuOpen() &&
+                    portScreenHidden() && !portRemakeMovieCoversNow() && portLayoutGet(&layout) && layout.picH > 0.f;
+  if (!show) {
+    if (sUpFrom >= 0.0) {
+      std::printf("[loadsign] gone, up %.0f ms\n", sHeld - sUpFrom);
+      std::fflush(stdout);
+      sUpFrom = -1.0;
+    }
+    return;
+  }
+  portUiInit(); // (the launcher's fonts, when no page has made them this run)
+  ImFont* font = gLauncherFonts.title;
+  if (font == nullptr) {
+    return;
+  }
+  sHeld = held;
+  // window points per unit of the picture's height; a phone held upright has a small picture: not below the window's
+  // short side / 500 (13 pt lettering otherwise), and lower in the picture, under the touch controls' first-run tip
+  const ImVec2 display = ImGui::GetIO().DisplaySize;
+  const bool upright = display.y > display.x;
+  const float u = std::max(layout.picH / 480.f, std::min(display.x, display.y) / 500.f);
+  const char* text = portTr("Preparing graphics");
+  float size = 26.f * u;
+  ImVec2 extent = font->CalcTextSizeA(size, FLT_MAX, 0.f, text);
+  if (extent.x > layout.picW * 0.9f) {
+    size *= layout.picW * 0.9f / extent.x;
+    extent = font->CalcTextSizeA(size, FLT_MAX, 0.f, text);
+  }
+  const float cx = layout.picX + layout.picW * 0.5f, cy = layout.picY + layout.picH * (upright ? 0.68f : 0.5f);
+  const float ring = 13.f * u, gap = 14.f * u;
+  const float top = cy - (ring * 2.f + gap + extent.y) * 0.5f;
+  ImDrawList* dl = ImGui::GetForegroundDrawList();
+  const int first = dl->VtxBuffer.Size;
+  paperRing(dl, ImVec2(cx, top + ring), ring, 3.2f * u, u, static_cast<float>(held / 1000.0));
+  launcherOutlinedText(dl, font, size, ImVec2(cx - extent.x * 0.5f, top + ring * 2.f + gap), text, kPaper, kCurtain,
+                       2.5f * u);
+  // (the whole sign faded as one, its shadows too)
+  const float alpha = static_cast<float>(std::min((held - kSignAfterMs) / kSignInMs, 1.0));
+  for (int i = first; i < dl->VtxBuffer.Size; i++) {
+    ImU32& col = dl->VtxBuffer[i].col;
+    const ImU32 a = static_cast<ImU32>(static_cast<float>((col >> IM_COL32_A_SHIFT) & 0xFF) * alpha);
+    col = (col & ~IM_COL32_A_MASK) | (a << IM_COL32_A_SHIFT);
+  }
+  if (sUpFrom < 0.0) {
+    sUpFrom = held;
+    std::printf("[loadsign] shown after %.0f ms: %s (at %.0f, %.0f in the picture %.0f, %.0f %.0f x %.0f)\n", held,
+                text, cx, cy, layout.picX, layout.picY, layout.picW, layout.picH);
+    std::fflush(stdout);
+  }
+  static bool sShot = false;
+  if (!sShot && alpha >= 1.f && SDL_getenv("TTYD_LOADSIGN_SHOT") != nullptr) {
+    sShot = true;
+    portShotRequest("loadsign");
+  }
+}
+
+[[maybe_unused]] const bool sHoldSign = [] {
+  portSettingsAddOverlay(holdSign, nullptr);
+  return true;
+}();
+
 } // namespace
+
+extern "C" void portPreparingStageDraw(float seconds, const char* line, int percent) {
+  drawStageOf(seconds, portTr("Preparing graphics"), line, percent >= 0 ? static_cast<float>(percent) / 100.f : -1.f,
+              percent < 0, portTr("Only the first time. Press any button to start now."));
+}
+
+extern "C" int portPreparingSkipPressed(void) { return skipPressed() ? 1 : 0; }
 
 extern "C" int portPreparingGraphicsWait(int (*ready)(int ms), int limitMs, int showAfterMs,
                                          PortPreparingWaitStats* out) {
@@ -313,6 +413,33 @@ extern "C" int portPreparingGraphicsWait(int (*ready)(int ms), int limitMs, int 
   return st.result;
 }
 
+namespace {
+// Remake rooms on (GitHub #138, 0.7.0: battles dropping to a few frames a second, the game freezing for a second at
+// a time): the rooms' light reads the scene's normal buffer, and the first frame that has one draws every pipeline at
+// a new layout. Asked for only once the game drew (remake_3d.cpp portRemake3dFrame), the boot's warmup had been built
+// at the layout before it, and every known configuration (5200 of them) was queued again at the rooms' layout behind
+// the title, then built on the compile threads all through play: on a cache the build didn't fill yet (a first start
+// on a new release or driver) for minutes, and each draw that needed one waited behind them, up to Aurora's budget of
+// a second a frame, in the battle's first turns most of all (its stage, HUD and effects all new). Asked for here, the
+// layout changes before the count below: Preparing graphics builds the pipelines the rooms draw with, behind its
+// stage, and an earlier run's are found in Dawn's cache (seconds). $TTYD_REMAKE_NORMALAHEAD=0: as before.
+void normalBufferAhead(const AuroraStats* stats) {
+  const char* off = SDL_getenv("TTYD_REMAKE_NORMALAHEAD");
+  if ((off != nullptr && off[0] == '0') || portRemakeMapsChosen() == 0) {
+    return;
+  }
+  const uint32_t before = stats->queuedPipelines;
+  AuroraRequestNormalBuffer();
+  // (taken at the next frame's start, where the scene's new layout queues the known pipelines again; nothing drawn)
+  portAuroraBeginFrame();
+  aurora_end_frame();
+  std::printf("[warmup] remake rooms: the normal buffer asked for before Preparing graphics (pipelines queued %u, "
+              "were %u)\n",
+              stats->queuedPipelines, before);
+  std::fflush(stdout);
+}
+} // namespace
+
 extern "C" void portPipelineWarmupWait(void) {
   // scripted runs (tests, sweeps) have fresh caches each time: no waiting there, unless TTYD_WARMUP=1 asks
   const char* forced = SDL_getenv("TTYD_WARMUP");
@@ -325,6 +452,7 @@ extern "C" void portPipelineWarmupWait(void) {
   if (stats == nullptr) {
     return;
   }
+  normalBufferAhead(stats);
   // (Aurora's queue and the custom draws' built ahead, those new to this build, GPU or driver only: an earlier run's
   // are in Dawn's cache and build behind the title, 12-11)
   const auto left = [stats] { return stats->queuedPipelines + portWorkerPipelinesAheadFreshLeft(); };
@@ -348,6 +476,11 @@ extern "C" void portPipelineWarmupWait(void) {
   const char* limitEnv = SDL_getenv("TTYD_WARMUP_SECONDS");
   const int limitS = limitEnv != nullptr && SDL_atoi(limitEnv) > 0 ? SDL_atoi(limitEnv) : 90;
   portQuitFramesPause(1);
+  // (the cores the game would use, idle while it waits: more compile threads on the warmup's queue meanwhile, Aurora's
+  // AuroraSetPipelineWarmupBoost. A first start with the remake rooms queued 10000 at 3 threads and ran out of time,
+  // the rest built through play, GitHub #138. $TTYD_WARMUP_BOOST=<n>: at most n, 0 none)
+  const char* boostEnv = SDL_getenv("TTYD_WARMUP_BOOST");
+  const uint32_t boost = AuroraSetPipelineWarmupBoost(boostEnv != nullptr ? static_cast<u32>(SDL_atoi(boostEnv)) : 16u);
   while (left() > 0) {
     if (SDL_GetTicks() - start >= static_cast<Uint64>(limitS) * 1000) {
       how = "stopped at its time limit";
@@ -367,6 +500,7 @@ extern "C" void portPipelineWarmupWait(void) {
     portGpuStartFrame(); // the first frame drawn: the graphics API started (port/include/port/gpu_start.h)
   }
   portQuitFramesPause(0);
+  AuroraSetPipelineWarmupBoost(0);
   gPortLauncherShown = false;
   portUiReleaseInput(); // the game gets the keyboard and controller
   // (a line the tests and a player's log both read: how long the first start's wait was, and what it built)
@@ -375,10 +509,10 @@ extern "C" void portPipelineWarmupWait(void) {
   const uint32_t customBuilt = portWorkerPipelinesAheadDone() - customDoneBefore;
   std::printf("[warmup] Preparing graphics %s: %u pipelines built in %llu ms (%u Aurora's, %u the custom draws'; %u "
               "queued at the start, %u left, %u on demand so far; the custom draws': %u to build ahead at the start, "
-              "%u left)\n",
+              "%u left; %u more compile threads meanwhile)\n",
               how, auroraBuilt + customBuilt, static_cast<unsigned long long>(SDL_GetTicks() - start), auroraBuilt,
               customBuilt, total, stats->queuedPipelines + portWorkerPipelinesAheadFreshLeft(),
-              stats->onDemandPipelines, customAtStart, portWorkerPipelinesAheadFreshLeft());
+              stats->onDemandPipelines, customAtStart, portWorkerPipelinesAheadFreshLeft(), boost);
   std::fflush(stdout);
 }
 

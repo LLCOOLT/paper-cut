@@ -429,8 +429,10 @@ void section(int) {
                "keep it. Your file isn't changed.");
   static std::vector<std::string> sList;
   static bool sListed;
-  if (!sListed || ImGui::Button(portTrLabel("Look for files again##loops"))) {
+  static int sListedAt = -1; // (the folder's look it listed after: files added by Add music files... show at once)
+  if (!sListed || sListedAt != portMusicRescans() || ImGui::Button(portTrLabel("Look for files again##loops"))) {
     sListed = true;
+    sListedAt = portMusicRescans();
     sList = files();
   }
   if (sList.empty()) {

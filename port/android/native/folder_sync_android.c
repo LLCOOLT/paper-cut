@@ -28,6 +28,7 @@
 #include <time.h>
 #include "port/cloud.h"
 #include "port/file_write.h"
+#include "port/save_sync.h" /* PORT_SYNC_KEPT */
 #include "port/settings.h"
 #include "port/tr.h"
 
@@ -460,7 +461,7 @@ int portCloudSync(const char* userPath, const char* region, int pull) {
             if (choice == 1) {
                 char keep[1500];
                 if (mineHash != 0) {
-                    backupPath(keep, sizeof(keep), userPath, region, r->name, "");
+                    backupPath(keep, sizeof(keep), userPath, region, r->name, PORT_SYNC_KEPT);
                     /* (whole or not at all, and the same bytes as the save: without that backup the save here is
                        never replaced) */
                     if (!portFileCopyWholeSdl(mine, keep) || hashOf(keep) != mineHash) {
@@ -480,7 +481,7 @@ int portCloudSync(const char* userPath, const char* region, int pull) {
                 /* this device's copy for both: the folder's kept here first, then written over */
                 char keep[1500];
                 long long ms;
-                backupPath(keep, sizeof(keep), userPath, region, r->name, " (sync folder)");
+                backupPath(keep, sizeof(keep), userPath, region, r->name, PORT_SYNC_KEPT);
                 if (!SDL_RenamePath(temp, keep)) {
                     SDL_RemovePath(temp); /* (the folder's copy not kept here: it isn't written over) */
                     continue;

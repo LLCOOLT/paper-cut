@@ -653,6 +653,11 @@ float portWidescreenScaleX(void) {
     return sScaleX;
 }
 
+void portWidescreenSetScaleX(float scale) {
+    GXSetProjectionScaleX(scale);
+    sScaleX = scale;
+}
+
 /* ---- EFB copies of the frame (include/wide_x.h) ----
  * A copy of the frame (GXSetTexCopySrc in the game's 608x480) is of the frame
  * as it is: Aurora maps the game's 608 units onto the whole widened frame, at

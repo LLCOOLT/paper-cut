@@ -35,6 +35,7 @@
 #include "port/spm.h"          /* portSpmLinkPath: --link-spm */
 #include "port/sticker_star.h" /* portSsLinkPath: --link-ss */
 #include "port/remake_music.h"  /* portRemakeLinkFolderNow: --link-remake */
+#include "port/remake_icons.h"  /* portRemakePrepareFirst: the remake's one-time work before the game */
 #include "port/costume.h"
 #include "port/update_install.h"
 #include "port/restart.h"
@@ -45,6 +46,7 @@
 #include "port/gpu_driver.h"
 #include "port/linux_start.h"
 #include "port/boot_fail.h"
+#include "port/startup_stage.h" /* [startup] timing lines */
 
 void portOnlineInviteArgs(int* argc, char** argv); /* invite.cpp */
 void portControllersInit(const char* userPath); /* port/settings/features/controllers.cpp */
@@ -336,6 +338,8 @@ static int prepareMarkerSet(const char* userPath, int done) {
     return fclose(f) == 0;
 }
 
+void portHideOwnConsole(void); /* console_aurora.c */
+
 int aurora_main(int argc, char* argv[]) {
     AuroraInfo info;
     int prepare;
@@ -351,6 +355,7 @@ int aurora_main(int argc, char* argv[]) {
     };
     /* the waiter a restart leaves in an AppImage or a Flatpak (port/include/port/restart.h):
      * it only waits for the game it started, then ends */
+    portHideOwnConsole();
     portWaitForStartedIfAsked();
     portUtf8EnvInit(); /* (the user folder from $TTYD_USER_DIR as UTF-8 on Windows too: port/file_pc.h) */
     /* portable mode: the user folder and caches beside the program, as
@@ -651,7 +656,9 @@ int aurora_main(int argc, char* argv[]) {
             AuroraSetPipelineBudget(budget, 1800);
         }
     }
+    portStartupStage("settings and options read, before Aurora");
     info = aurora_initialize(argc, argv, &config);
+    portStartupStage("Aurora up (window, graphics device, pipeline cache)");
     portGpuStartDeviceUp(); /* (until the first frame, nothing here is the driver's: no disc never marks an API) */
     portGpuDriverAfterInit(); /* (a custom driver that made no Vulkan device: the system driver next start) */
     portLinuxStartVideo(); /* the video driver SDL picked and the window */
@@ -694,6 +701,7 @@ int aurora_main(int argc, char* argv[]) {
         extern void portWorkerPipelinesInit(const char* cacheDir); /* port/worker_pipelines.h: built ahead */
         portWorkerPipelinesInit(info.cachePath);
     }
+    portStartupStage("worker pipelines");
     portControllersInit(info.userPath); /* every kind of controller: the mappings (controllers.cpp) */
     portTrInit(info.userPath); /* the language packs, for the fonts (port/include/port/tr.h) */
     portUiInit();
@@ -701,8 +709,10 @@ int aurora_main(int argc, char* argv[]) {
     /* the controllers and keyboard up now, so the launcher's Settings tab
      * shows the keys and can change them (the game's own PADInit, in
      * DEMOPadInit, then finds it done) */
+    portStartupStage("controllers, language packs, UI");
     PADInit();
     portKeyboardActivate();
+    portStartupStage("PADInit (SDL gamepads)");
     /* The 4:3 picture keeps its shape in any window or screen (bars beside it
      * on a phone, a resized or full-screen desktop window). Aurora starts
      * with FIT as its GX state but sizes the framebuffer to the window until
@@ -724,7 +734,9 @@ int aurora_main(int argc, char* argv[]) {
     /* phones and tablets: the graphics capped by the device's memory, the memory watched, and the note when
      * the system closed the last run (port/include/port/mem_guard.h) */
     portMemGuardStart(info.userPath);
+    portStartupStage("settings loaded");
     portWindowRestore(pos != NULL); /* inside a screen, maximized as it was (window.cpp) */
+    portStartupStage("window restored");
     {
         /* an offscreen run's $TTYD_WINDOW_SIZE under Aurora's 640x480 floor (a phone held sideways in points,
          * 874x402): set again now the window is made, as Aurora made it at least 640x480 */
@@ -748,8 +760,11 @@ int aurora_main(int argc, char* argv[]) {
         return 1;
     }
     if (prepare) {
-        /* this version prepared by this release already (a rerun: RecompLauncher runs the step after each update) */
+        /* this version prepared by this release already (a rerun: RecompLauncher runs the step after each update):
+         * the remake's part still looked at (a remake linked by this rerun, or its art of an older table version;
+         * nothing to do and nothing said when it is made) */
         if (prepareBuilt(info.userPath)) {
+            portRemakePrepareFirst(1);
             printf("progress 1 Already built\n");
             fflush(stdout);
             aurora_shutdown();
@@ -771,22 +786,38 @@ int aurora_main(int argc, char* argv[]) {
             return 2;
         }
         printf("[prepare] done: the art recipes' images for %s are in the user folder's art_cache\n", PORT_GAME_ID);
+        fflush(stdout);
+        /* the remake's one-time work too, when one is linked (its names, 2D sets, and with Remake rooms on its
+         * tables): what the first Play would otherwise make before the game (remake_first.cpp). Never fails the
+         * step: what isn't made here is made at the first start */
+        portRemakePrepareFirst(1);
         printf("progress 1 Done\n");
         fflush(stdout);
         aurora_shutdown();
         return 0;
     }
 
+    portStartupStage("launcher and disc");
     portFlightMark("phase: disc opened");
     portLuigiModelInit(); /* Luigi's model with our animations, from the disc (docs/LUIGI_ANIMS.md) */
     portPm64CacheRepair(); /* an older PM64 cache's new parts, from the linked ROM (port/include/port/pm64.h) */
     portPm64ModelsInit(); /* the PM64 partners' own TTYD models, from the disc (pm64_models_pc.c) */
     portSkinsInit(info.userPath); /* partner skins from the user folder's skins/ (docs/COSTUMES.md) */
+    portStartupStage("Luigi, PM64 models, skins");
     portArtPrepare(info.userPath); /* "Preparing graphics": the art recipes run on the disc (art/RECIPES.md) */
+    portStartupStage("art recipes");
     portLuigiFacesInit(); /* Play as Luigi's faces the recipes made; before the mods apply */
     portPeachParasolInit(); /* Peach's parasol the recipe made, on her models (docs/PLAY_AS.md) */
     portReplayEarly(); /* a playback's randomizer settings, before the mods apply the randomizer (replay.cpp) */
+    /* the remake's one-time work, when one is linked (its names, 2D sets, and with Remake rooms on its tables and
+     * room scripts): made here behind the "Preparing graphics" stage, not while the game boots and plays its first
+     * rooms (a player's "hitch" on a first start), so the mods' start below registers the sets whole and nothing is
+     * swapped on screen; done once, kept in the user folder (port/settings/features/remake_first.cpp) */
+    portStartupStage("Luigi faces, parasol, replay");
+    portRemakePrepareFirst(0);
+    portStartupStage("remake first-time work");
     portModsInit(info.userPath, info.cachePath); /* the mods folder, loose textures (port/mods/mods.cpp) */
+    portStartupStage("mods");
     portFlightMark("phase: preparing graphics");
     {
         /* port/worker_pipelines.h: the custom draws' built ahead, counted by the wait below (after the art
@@ -794,9 +825,13 @@ int aurora_main(int argc, char* argv[]) {
         extern void portWorkerPipelinesAhead(void);
         portWorkerPipelinesAhead();
     }
+    portStartupStage("worker pipelines ahead");
     portPipelineWarmupWait(); /* "Preparing graphics": every known pipeline built first */
+    portStartupStage("pipeline warm-up");
     portReplayStartup();   /* a replay's recording or playback, asked for by the restart (replay.cpp) */
     portFlightMark("phase: the game starts");
+    printf("[start] the game starts: its first frame next\n"); /* (tests: what was made before it, in order) */
+    fflush(stdout);
     portAuroraBeginFrame();
     return ttyd_main();
 }

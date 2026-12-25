@@ -39,7 +39,9 @@
 #include <cstdlib>
 #include <cstring>
 #include <deque>
+#include <map>
 #include <mutex>
+#include <new>
 #include <string>
 #include <thread>
 #include <vector>
@@ -59,6 +61,8 @@ std::atomic<int> sFinished{0};        // installs done, not yet seen by poll()
 std::atomic<unsigned> sFinishedKinds{0};
 std::atomic<bool> sDragging{false};
 std::atomic<uint64_t> sDroppedAt{0};
+// queued paths that are a linked game's texture pack: where they go (installTexturesFor): folder, game's name (sLock)
+std::map<std::string, std::pair<std::string, std::string>> sTexturesFor;
 
 std::string userDir() { return portSettingsUserPath() != nullptr ? portSettingsUserPath() : "."; }
 std::string modsDir() { return userDir() + "/mods"; }
@@ -1234,8 +1238,79 @@ bool copyPickedTree(const std::string& tree, const std::string& to, uint64_t& do
 }
 #endif
 
+// A linked game's texture pack (modmgr::installTexturesFor): copied as it is (a .7z or .rar unpacked) into
+// mods_incoming, then put in <user>/textures/<folder> whole (the loader there never sees half a pack); one of the
+// same name moved to mods_old first
+void installTexturesFor(const std::string& path, const std::string& name, const std::string& folder,
+                        const std::string& game) {
+  const std::string textures = userDir() + "/textures", dir = textures + "/" + folder;
+  SDL_CreateDirectory(textures.c_str());
+  SDL_CreateDirectory(dir.c_str());
+  const bool folderPack = isDir(path);
+  const bool archive = !folderPack && modarc::archiveName(name);
+  const std::string placed = archive ? stem(name) : name; // (a .zip stays one: the loader reads zips)
+  const std::string staged = staging() + "/" + freeName(staging(), placed, !folderPack && !archive);
+  uint64_t done = 0;
+  std::string why;
+  bool ok;
+  if (folderPack) {
+    setProgress(0, treeSize(path));
+    ok = copyTree(path, staged, done, why);
+  } else if (archive) {
+    uint64_t size = 0;
+    setProgress(0, portfile::pickedInfo(path, &size) ? size : 0);
+    ok = modarc::extract(path, staged, [](uint64_t bytes) {
+      setProgress(bytes, 0);
+      return true;
+    }, why);
+  } else {
+    uint64_t size = 0;
+    setProgress(0, portfile::pickedInfo(path, &size) ? size : 0);
+    ok = copyFile(path, staged, done, why);
+  }
+  if (!ok) {
+    removeTree(staged);
+    report(false, format("%s: %s", name.c_str(), why.c_str()));
+    return;
+  }
+  const std::string target = dir + "/" + placed;
+  std::string retired;
+  if (exists(target) && !retire(target, why, &retired)) {
+    removeTree(staged);
+    report(false, format("%s: %s", name.c_str(), why.c_str()));
+    return;
+  }
+  if (!SDL_RenamePath(staged.c_str(), target.c_str())) {
+    const std::string error = SDL_GetError();
+    if (!retired.empty()) {
+      SDL_RenamePath(retired.c_str(), target.c_str()); // (the one there put back)
+    }
+    removeTree(staged);
+    report(false, format("%s: can't be put in the textures folder: %s", name.c_str(), error.c_str()));
+    return;
+  }
+  std::printf("[mods] texture pack for %s: textures/%s/%s\n", folder.c_str(), folder.c_str(), placed.c_str());
+  report(true,
+         retired.empty() ? format("Installed %s for %s.", placed.c_str(), portTr(game.c_str()))
+                         : format("Replaced %s for %s (the old one is in mods_old).", placed.c_str(), portTr(game.c_str())),
+         PORT_MOD_KIND_TEXTURES);
+}
+
 void installPath(const std::string& given, int depth) {
   const std::string path = slashes(given);
+  {
+    std::unique_lock lock(sLock);
+    auto it = sTexturesFor.find(given);
+    if (it != sTexturesFor.end()) {
+      const std::pair<std::string, std::string> to = it->second;
+      sTexturesFor.erase(it);
+      sProgress.item = baseName(path);
+      sProgress.done = sProgress.total = 0;
+      lock.unlock();
+      installTexturesFor(path, baseName(path), to.first, to.second);
+      return;
+    }
+  }
 #ifdef __ANDROID__
   if (isPickedTree(path)) {
     // a folder picked with Android's picker: copied aside, then installed as that folder (as a .7z's unpacked copy)
@@ -1346,7 +1421,20 @@ void worker() {
       sProgress.busy = true;
       sProgress.waiting = static_cast<int>(sQueue.size());
     }
-    installPath(next, 0);
+    // (a damaged or huge file may ask for more memory than there is: said, the next in the queue goes on)
+    std::string failed;
+    try {
+      installPath(next, 0);
+    } catch (const std::bad_alloc&) {
+      failed = "%s: there isn't enough memory to install it.";
+    } catch (const std::exception& e) {
+      std::printf("[mods] %s: %s\n", baseName(next).c_str(), e.what());
+      failed = "%s: it couldn't be read.";
+    }
+    if (!failed.empty()) {
+      removeTree(staging()); // (what was half unpacked: only this thread puts anything there)
+      report(false, format(failed.c_str(), baseName(next).c_str()));
+    }
     portReleasePickedFolder(next.c_str()); // (iOS: a picked folder's access, kept until its copy is done)
 #if defined(__APPLE__) && TARGET_OS_IPHONE
     portIosPickedDone(next.c_str()); // (a picked file's copy in tmp/: copied in, so gone)
@@ -1440,6 +1528,17 @@ void install(const std::string& path) {
   } else {
     sProgress.waiting = static_cast<int>(sQueue.size());
   }
+}
+
+void installTexturesFor(const std::string& path, const std::string& folder, const std::string& game) {
+  if (path.empty() || folder.empty() || folder.find_first_of("/\\.") != std::string::npos) {
+    return;
+  }
+  {
+    std::lock_guard lock(sLock);
+    sTexturesFor[path] = {folder, game};
+  }
+  install(path);
 }
 
 bool canPickFiles() {

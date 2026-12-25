@@ -31,10 +31,18 @@
 // times (so a script's Enter or A presses it). "[reportkit] ..." lines say what happened.
 #include "port/build_id.h"
 #include "port/eu_text.h"
+#include "port/flight.h"
+#include "port/online_status.h"
 #include "port/mods.h"
 #include "port/offscreen.h"
 #include "port/pm64.h"
+#include "port/pm64_sfx.h"
+#include "port/remake_elf.h"
+#include "port/remake_icons.h"
 #include "port/remake_music.h"
+#include "port/remake_names.h"
+#include "port/remake_tree.h"
+#include "port/your_games.h"
 #include "port/settings.h"
 #include "port/soft_crash.h"
 #include "port/spm.h"
@@ -57,6 +65,7 @@
 #include <cstring>
 #include <ctime>
 #include <exception>
+#include <functional>
 #include <map>
 #include <mutex>
 #include <string>
@@ -71,6 +80,11 @@
 #endif
 
 extern "C" const char* portLauncherLogPath(void); // portable_aurora.c: RecompLauncher's log file of this run, "" none
+
+extern "C" int portRemakeIconsPrepState(int* done, int* total); // remake_icons.cpp, remake_ui.cpp: PORT_REMAKE_PREP_*
+extern "C" int portRemakeIconsMade(void);
+extern "C" int portRemakeUiPrepState(int* done, int* total);
+extern "C" int portRemakeUiMade(void);
 
 namespace {
 
@@ -153,10 +167,38 @@ std::string lineOf(const std::string& text, const char* name) {
   return text.substr(from, text.find('\n', from) - from);
 }
 
+// the remake link's own state: its folder's files, the names found in them, the two sets made
+std::string remakeText() {
+  static const char* const kStates[] = {"no files for it in the folder", "not made yet", "being made", "ready", "failed"};
+  const auto state = [](int s) { return s >= 0 && s < 5 ? kStates[s] : "?"; };
+  const int release = rtRemakeVersion();
+  int files = 0, keys = 0, names = 0, missed = 0, reason = 0;
+  char text[600];
+  const bool part = portTreePart(PORT_TREE_REMAKE, &files) != 0;
+  const std::string code = portTreeCode(PORT_TREE_REMAKE, &missed, &reason);
+  rtNamesCount(&keys, &names);
+  PortRemakeCheck music;
+  portRemakeMusicCheck(&music);
+  std::string out = "linked; release ";
+  out += release == RT_REMAKE_SUPPORTED ? "known" : release == RT_REMAKE_UNSUPPORTED ? "another" : "not found";
+  if (!code.empty()) { // (a phone's picked folder)
+    std::snprintf(text, sizeof(text), "; %d files listed%s (%s)", files, part ? ", fewer than before" : "", code.c_str());
+    out += text;
+  }
+  std::snprintf(text, sizeof(text),
+                "\n    names: %d of %d%s, %d files unread\n    icons: %s, %d made\n    windows: %s, %d made\n    music: %d "
+                "files, %d tracks matched",
+                names, keys, rtNamesReady() ? "" : " (not looked up yet)", rtNamesUnread(),
+                state(portRemakeIconsPrepState(nullptr, nullptr)), portRemakeIconsMade(),
+                state(portRemakeUiPrepState(nullptr, nullptr)), portRemakeUiMade(), music.files, music.matched);
+  return out + text;
+}
+
 std::string linkedText() {
   std::string out;
   const int pm64 = portPm64Linked();
-  out += std::string("  Paper Mario 64: ") + (pm64 != PM64_NONE ? portPm64VersionName(pm64) : "not linked") + "\n";
+  out += std::string("  Paper Mario 64: ") + (pm64 != PM64_NONE ? portPm64VersionName(pm64) : "not linked") +
+         (pm64 != PM64_NONE ? std::string("; its sounds: ") + portPm64SfxState() : std::string()) + "\n";
   if (portSpmLinked()) {
     const char* region = portSpmRegion();
     out += std::string("  Super Paper Mario: ") + (region != nullptr && region[0] != '\0' ? region : "linked") + " (" +
@@ -171,7 +213,11 @@ std::string linkedText() {
     out += "  Sticker Star: not linked\n";
   }
   const char* remake = portRemakeMusicFolder();
-  out += std::string("  The Switch remake: ") + (remake != nullptr && remake[0] != '\0' ? "linked" : "not linked") +
+  out += std::string("  The Switch remake: ") + (remake != nullptr && remake[0] != '\0'               ? remakeText()
+                                                  : portRemakeFolderNotFound()[0] == '\0' ? "not linked"
+                                                  : portLinkedFolderLost(PORT_TREE_REMAKE) == 1
+                                                      ? "linked, but the system refuses its folder (access lost)"
+                                                      : "linked, but its folder isn't found") +
          "\n";
   if (std::strcmp(PORT_GAME_ID, "G8ME01") == 0) {
     out += std::string("  The European disc (text fixes): ") + (portEuTextLinked() ? "there" : "not there") + "\n";
@@ -214,6 +260,47 @@ std::string modsText(int* onCount) {
   return out;
 }
 
+// report.txt's line for last_crash.txt: its age (portCrashReportAge) and the version that wrote it (its first line,
+// "Paper Cut: 0.7.1 (...)"; before 0.6.0 there was none, only its "version: US (G8ME01), built ..." line)
+std::string lastCrashLine() {
+  const char* path = portCrashReportLast();
+  const std::string text = path != nullptr ? portfile::readFile(path) : std::string();
+  std::string who;
+  for (size_t at = 0; at < text.size() && at < 2048 && who.empty();) {
+    const size_t end = text.find('\n', at);
+    std::string line = text.substr(at, end == std::string::npos ? std::string::npos : end - at);
+    if (!line.empty() && line.back() == '\r') {
+      line.pop_back();  // (a report with CRLF lines, as Windows writes them: the ")" stays on the version's line)
+    }
+    if (line.rfind("Paper Cut: ", 0) == 0) {
+      who = "Paper Cut " + line.substr(11);
+    } else if (line.rfind("version: ", 0) == 0) {
+      who = "a build before 0.6.0 (" + line.substr(9) + ")";
+    }
+    at = end == std::string::npos ? text.size() : end + 1;
+  }
+  std::string age = portCrashReportAge();
+  if (age.size() > 2 && age.front() == '(' && age.back() == ')') {
+    age = age.substr(1, age.size() - 2);
+  }
+  if (age.rfind("this report: ", 0) == 0) {
+    age = age.substr(13);
+  }
+  return age + (who.empty() ? "" : "; by " + who);
+}
+
+// a file of the user folder that is there but couldn't be read: named in report.txt, the rest made without it
+std::string readPart(const std::string& path, const std::string& name, std::vector<std::string>& unread) {
+  std::string text = portfile::readFile(path);
+  uint64_t size = 0;
+  if (text.empty() && portfile::pickedInfo(path, &size) && size > 0) {
+    unread.push_back(name);
+  }
+  return text;
+}
+
+bool zipFile(const std::vector<uint8_t>& zip, const char* want, std::string& out); // (below)
+
 struct Kit {
   std::vector<std::pair<std::string, std::string>> files; // name in the zip, contents
   std::string summary;                                    // the clipboard's paragraph
@@ -227,17 +314,24 @@ Kit gather(const std::string& zipName) {
     }
   };
   const std::string user = userDir();
+  std::vector<std::string> unread;
+  // one part's failure leaves that part out, never the report
+  const auto part = [&unread](const char* name, const std::function<void()>& make) {
+    try {
+      make();
+    } catch (const std::exception& e) {
+      unread.push_back(std::string(name) + " (" + e.what() + ")");
+    }
+  };
   // the config files the game reads, as they are (scrubbed)
-  addText("settings.txt", portfile::readFile(user + "/settings.txt"));
-  addText("library.txt", portfile::readFile(user + "/library.txt"));
-  addText("last_disc.txt", portfile::readFile(user + "/last_disc.txt"));
-  addText("settings_changes.txt", portfile::readFile(user + "/settings_changes.txt"));
-  addText("texture_packs.txt", portfile::readFile(user + "/texture_packs.txt"));
-  {
+  for (const char* name : {"settings.txt", "library.txt", "last_disc.txt", "settings_changes.txt", "texture_packs.txt"}) {
+    part(name, [&] { addText(name, readPart(user + "/" + name, name, unread)); });
+  }
+  part("mods.txt", [&] {
     const char* mods = portModsDir();
     addText("mods.txt", portfile::readFile((mods != nullptr && mods[0] != '\0' ? std::string(mods) : user + "/mods") +
                                            "/mods.txt"));
-  }
+  });
   // the bindings: the profiles and their defaults, and Aurora's controller maps (binary: as they are)
   for (const std::string& name : entries(user + "/bindings")) {
     if (endsWith(name, ".txt") || endsWith(name, ".ini")) {
@@ -252,8 +346,18 @@ Kit gather(const std::string& zipName) {
       }
     }
   }
-  addText("last_crash.txt", portCrashReportText()); // (already scrubbed; again is harmless)
-  {
+  part("last_crash.txt", [&] { addText("last_crash.txt", portCrashReportText()); }); // (scrubbed already; its age first)
+  part("the last run's records", [&] {
+    // the last run's end, crash report or not: the flight record (what it was doing, to the last seconds), the
+    // memory record (phones), the online link's diagnostics (no names or codes), as Report a problem gives them
+    const char* flight = portFlightLastPath();
+    addText("flight_record_last.txt", flight != nullptr ? portfile::readFile(flight) : std::string());
+    addText("memory_record_last.txt", portfile::readFile(user + "/memory_record_last.txt"));
+    std::string diag(12288, '\0');
+    diag.resize(portOnlineDiagnostics(diag.data(), diag.size()));
+    addText("online_diagnostics.txt", diag);
+  });
+  part("log.txt", [&] {
     std::string log(kLogLines * 242, '\0');
     log.resize(portCrashLogKeep(log.data(), log.size()));
     const char* file = portLauncherLogPath();
@@ -265,19 +369,29 @@ Kit gather(const std::string& zipName) {
       }
     }
     addText("log.txt", lastLines(log, kLogLines + 4));
-  }
+  });
   // report.txt: what this is, then the system, the disc, the links and the mods
   const PortVersionInfo* self = portVersionSelf();
   const std::string system = portReportSystemText();
   int modsOn = 0;
-  const std::string linked = linkedText(), mods = modsText(&modsOn);
+  std::string linked, mods;
+  part("the linked games", [&] { linked = linkedText(); });
+  part("the mods", [&] { mods = modsText(&modsOn); });
   std::string report = "Paper Cut report file (" + zipName + ")\nMade: " + stamp("%Y-%m-%d %H:%M:%S") +
                        "\nVersion: " PORT_VERSION "\nBuild: " + portBuildVersion() + "\nThis build: " +
                        (self != nullptr ? std::string(self->name) + " (" + self->version + ")" : std::string("?")) +
-                       "\nDisc: " + discName() + " (" PORT_GAME_ID ")\n\n" + system + "\nLinked games:\n" + linked +
+                       "\nDisc: " + discName() + " (" PORT_GAME_ID ")\n" +
+                       (portCrashReportLast() != nullptr ? "Last crash report: " + lastCrashLine() + "\n" : "") +
+                       "\n" + system + "\nLinked games:\n" + linked +
                        "\nMods:\n" + mods + "\nIn this report:";
   for (const auto& f : kit.files) {
     report += " " + f.first;
+  }
+  if (!unread.empty()) {
+    report += "\nLeft out (couldn't be read):";
+    for (const std::string& name : unread) {
+      report += " " + name + ";";
+    }
   }
   report += "\nNo saves, save states or discs are in it; names and folder paths are taken out.\n";
   kit.files.insert(kit.files.begin(), std::make_pair(std::string("report.txt"), portReportScrub(report)));
@@ -288,6 +402,9 @@ Kit gather(const std::string& zipName) {
     const size_t end = linked.find('\n', at);
     const std::string line = linked.substr(at, end - at);
     at = end == std::string::npos ? linked.size() : end + 1;
+    if (line.rfind("    ", 0) == 0) {
+      continue; // (the remake's own lines: report.txt's)
+    }
     if (line.find("not linked") == std::string::npos && line.find("not there") == std::string::npos) {
       const size_t from = line.find_first_not_of(' ');
       links += (links.empty() ? "" : ", ") + (from == std::string::npos ? line : line.substr(from));
@@ -314,6 +431,8 @@ struct State {
   std::string zipName;
   int frames = 0;
   int focusAt = -1;
+  std::string asText;   // report.txt and the log's end: Copy as text
+  bool failed = false;  // (the picked place didn't take the zip: Try again and Copy as text)
   bool scrollTo = false; // (just made: the notice brought into view, under a long page's fold)
 };
 State sKit;
@@ -323,9 +442,60 @@ void setMessage(const std::string& text) {
   sKit.message = text;
 }
 
+// the picked place's answer (its own thread)
+void answered(void*, const char* const* files, int) {
+  if (files != nullptr && files[0] == nullptr) {
+    return; // (cancelled)
+  }
+  const bool ok = files != nullptr;
+  if (!ok) {
+    std::printf("[reportkit] not saved there: %s\n", SDL_GetError());
+    std::fflush(stdout);
+  }
+  std::lock_guard<std::mutex> lock(sKit.lock);
+  sKit.message = ok ? portTr("Saved a copy of the zip.")
+                    : portTr("The zip couldn't be saved there. Try again, or copy the report as text.");
+  sKit.failed = !ok;
+}
+
+// the zip made last, where the player picks (a phone: the system's sheet)
+void sendZip() {
+  if (const char* test = SDL_getenv("TTYD_REPORT_KIT_SAVE")) { // (tests: "fail", a place that doesn't take it)
+    const char* const there[] = {"test", nullptr};
+    SDL_SetError("the file came out empty or cut short");
+    answered(nullptr, SDL_strcmp(test, "fail") == 0 ? nullptr : there, 0);
+    return;
+  }
+#if defined(KIT_PHONE)
+  static const SDL_DialogFileFilter kZip[] = {{"Zip", "zip"}};
+  std::vector<uint8_t> bytes = portfile::readAll(sKit.zipPath);
+  if (bytes.empty()) {
+    answered(nullptr, nullptr, 0); // (gone from the reports folder)
+    return;
+  }
+  portfile::exportFile(answered, nullptr, kZip, 1, sKit.zipName.c_str(), std::move(bytes));
+  std::printf("[reportkit] the share sheet asked\n");
+  std::fflush(stdout);
+#endif
+}
+
+void copyAsText() {
+  const std::string text = sKit.asText;
+  const bool set = !portOffscreen() && SDL_SetClipboardText(text.c_str());
+  std::printf("[reportkit] copy as text: %zu bytes%s\n", text.size(),
+              set ? "" : portOffscreen() ? " (offscreen: not set)" : " not set");
+  std::fflush(stdout);
+  setMessage(set || portOffscreen() ? portTr("The report is on your clipboard: paste it where you were asked for it.")
+                                    : portTr("The zip couldn't be saved there. Try again, or copy the report as text."));
+}
+
 void make(const char* where) {
   State& s = sKit;
   s.where = where;
+  {
+    std::lock_guard<std::mutex> lock(s.lock);
+    s.failed = false;
+  }
   const std::string name =
       testNames() ? std::string("papercut-report-test.zip") : "papercut-report-" + stamp("%Y%m%d-%H%M%S") + ".zip";
   const std::string dir = reportsDir();
@@ -351,6 +521,30 @@ void make(const char* where) {
     std::printf("[reportkit] not made: %s\n", SDL_GetError());
     std::fflush(stdout);
     return;
+  }
+  {
+    // whole in Paper Cut's own folder, and it opens again, before it goes anywhere
+    const std::vector<uint8_t> back = portfile::readAll(path);
+    std::string first;
+    if (back.size() != data.size() || !std::equal(back.begin(), back.end(), reinterpret_cast<const uint8_t*>(data.data())) ||
+        !zipFile(back, "report.txt", first) || first.empty()) {
+      char text[512];
+      std::snprintf(text, sizeof(text), portTr("The report file couldn't be made: %s"), path.c_str());
+      setMessage(text);
+      std::printf("[reportkit] not made: it reads back as %zu of %zu bytes\n", back.size(), data.size());
+      std::fflush(stdout);
+      return;
+    }
+  }
+  s.asText.clear();
+  for (const auto& f : kit.files) {
+    if (f.first == "report.txt" || f.first == "last_crash.txt" || f.first == "log.txt") {
+      // (a clipboard holds about a megabyte on Android: the log's last lines)
+      s.asText += "=== " + f.first + " ===\n" + (f.first == "log.txt" ? lastLines(f.second, 600) : f.second) + "\n";
+    }
+  }
+  if (s.asText.size() > 200 * 1024) {
+    s.asText.erase(0, s.asText.size() - 200 * 1024);
   }
   s.zipPath = path;
   s.zipName = name;
@@ -382,18 +576,8 @@ void make(const char* where) {
   }
   std::fflush(stdout);
 #if defined(KIT_PHONE)
-  // the system's sheet: Files, Drive, a chat app...
-  static const SDL_DialogFileFilter kZip[] = {{"Zip", "zip"}};
-  portfile::exportFile(
-      [](void*, const char* const* files, int) {
-        if (files == nullptr) {
-          setMessage(portTr("The zip couldn't be saved there."));
-        } else if (files[0] != nullptr) {
-          setMessage(portTr("Saved a copy of the zip."));
-        }
-      },
-      nullptr, kZip, 1, name.c_str(), std::vector<uint8_t>(data.begin(), data.end()));
-  std::printf("[reportkit] the share sheet asked\n");
+  setMessage(said); // (before the sheet: its answer replaces it)
+  sendZip();
 #else
   // (not opened: the "It is here" line under the notice says where to go by hand)
   if (portOpenFolder(dir.c_str())) {
@@ -401,9 +585,12 @@ void make(const char* where) {
   } else {
     std::printf("[reportkit] folder not opened: %s\n", SDL_GetError());
   }
-#endif
   std::fflush(stdout);
   setMessage(said);
+  if (SDL_getenv("TTYD_REPORT_KIT_SAVE") != nullptr) {
+    sendZip();
+  }
+#endif
 }
 
 } // namespace
@@ -431,15 +618,29 @@ void portReportKitSection(const char* where) {
     make(where);
   }
   std::string message;
+  bool failed;
   {
     std::lock_guard<std::mutex> lock(s.lock);
     message = s.where == where ? s.message : std::string();
+    failed = s.failed;
   }
   if (message.empty()) {
     portui::hint("One zip of your settings, system and last log, for whoever is helping you. No saves; your name "
                  "is taken out of folder paths.");
   } else {
     ImGui::TextWrapped("%s", message.c_str());
+    if (failed && !s.zipPath.empty()) {
+      const bool again = portui::button(portTrLabel("Try again##report_kit_again"));
+      portLauncherTestItemHere("report_kit_again");
+      portui::sameLineOrButton(portTrLabel("Copy as text##report_kit_text"));
+      const bool copy = portui::button(portTrLabel("Copy as text##report_kit_text"));
+      portLauncherTestItemHere("report_kit_text");
+      if (again) {
+        sendZip();
+      } else if (copy) {
+        copyAsText();
+      }
+    }
     if (!s.zipPath.empty()) {
       char text[1400];
       std::snprintf(text, sizeof(text), portTr("It is here: %s"), s.zipPath.c_str());
@@ -587,6 +788,7 @@ struct Load {
   std::mutex lock;
   std::string picked;  // from the picker's thread
   bool pending = false;
+  std::string pickError; // from the picker's thread: it couldn't show, why
   std::string text;    // the report's settings.txt, waiting for the confirm
   std::string shown;   // its name
   std::string message;
@@ -667,6 +869,10 @@ void portReportKitLoadSection() {
         picked = l.picked;
         l.pending = false;
       }
+      if (!l.pickError.empty()) {
+        l.message.swap(l.pickError);
+        l.pickError.clear();
+      }
     }
     if (!picked.empty()) {
       loadPicked(picked);
@@ -680,7 +886,12 @@ void portReportKitLoadSection() {
       static const SDL_DialogFileFilter kFilters[] = {{"Report file", "zip;txt"}};
       portShowOpenFileDialog(
           [](void*, const char* const* files, int) {
-            if (files != nullptr && files[0] != nullptr) {
+            if (files == nullptr) {
+              char why[512];
+              portPickerError(why, sizeof(why), nullptr);
+              std::lock_guard<std::mutex> lock(sLoad.lock);
+              sLoad.pickError = why;
+            } else if (files[0] != nullptr) {
               std::lock_guard<std::mutex> lock(sLoad.lock);
               sLoad.picked = files[0];
               sLoad.pending = true;

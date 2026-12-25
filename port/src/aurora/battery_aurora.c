@@ -25,6 +25,7 @@
  * fast-forward's when the screen holds its frames to the display's rate
  * (portPacingFastBehind, GitHub #63). */
 #include <aurora/aurora.h>
+#include <dolphin/vi.h>
 #include <SDL3/SDL_power.h>
 #include <SDL3/SDL_timer.h>
 #include <stdio.h>
@@ -51,6 +52,7 @@ static int sSaving;
 static int sUndrawn;      /* this game frame isn't drawn */
 static int sGridUndrawn;  /* (for a frame rate not a multiple of the game's: portInterpOffGrid) */
 static int sSinceDrawn = 1, sDrawFrames = 1;
+static unsigned sDrawnCount; /* game frames drawn so far (portDrawnCount) */
 /* the poses' count (portDrawFramesPose): game frames since the last one whose draw ran in the game's own frame; an
  * in-between frame standing in for an undrawn one's draw (portBatteryCommit) puts its poses back, so they don't
  * count it */
@@ -107,6 +109,8 @@ int portBatterySaving(void) {
  * skipped and while the battery saver skips frames. Callbacks queued every frame (each NPC's under one) are
  * in the frame before's list too, so the frames stay undrawn as before. */
 #define PASS_SLOTS 2048 /* a power of two, twice dispdrv.c's 1024 entries */
+static DispCallback sNewPass; /* the first callback newDrawPass found new (for its log line) */
+static int sNewOwnPass;       /* one it found new is the game's own frame's alone (portInterpNeedsOwnFrame) */
 static int newDrawPass(void) {
     static DispCallback sSeen[2][PASS_SLOTS];
     static unsigned sGen[2][PASS_SLOTS];
@@ -116,6 +120,7 @@ static int newDrawPass(void) {
     int found = 0;
     s32 i;
     sStamp++;
+    sNewOwnPass = 0;
     for (i = 0; i < entry_n; i++) {
         const DispCallback cb = pDispWork[i].callback;
         const unsigned h = (unsigned)(((uintptr_t)cb >> 4) * 2654435761u) & (PASS_SLOTS - 1);
@@ -133,6 +138,10 @@ static int newDrawPass(void) {
         for (k = h; sGen[prev][k] == sStamp - 1 && sSeen[prev][k] != cb; k = (k + 1) & (PASS_SLOTS - 1)) {
         }
         if (sGen[prev][k] != sStamp - 1) {
+            if (!found || (!sNewOwnPass && portInterpNeedsOwnFrame((void*)cb))) {
+                sNewPass = cb;
+            }
+            sNewOwnPass |= portInterpNeedsOwnFrame((void*)cb);
             found = 1; /* not in the frame before's */
         }
     }
@@ -143,7 +152,7 @@ static int newDrawPass(void) {
 int portBatterySkipDraw(void) {
     static int sFast = -1, sGridTest = -1;
     int skip;
-    const int newPass = newDrawPass(); /* (every frame: the set kept for the next) */
+    int newPass = newDrawPass(); /* (every frame: the set kept for the next) */
     if (sFast < 0) {
         sFast = getenv("TTYD_FAST") != NULL;
     }
@@ -170,7 +179,25 @@ int portBatterySkipDraw(void) {
                      frames, and the in-between frames around it are shown in its place (interp_aurora.c, #117); never
                      where every frame is drawn alike ($TTYD_FAST runs, online, replays: their runs match 60 Hz's) */
     }
+    if (skip == 3 && newPass && !sNewOwnPass && !portInterpGridForceAll()) {
+        /* A frame rate not a multiple of the game's: a new draw (an effect's first puff, a menu, a room's floor) on a
+         * game frame left undrawn for the display's pace is shown by the in-between frames around it, which draw
+         * its list (the first of them standing in for its draw). Before, every such frame was drawn and shown at
+         * its own time, off the display's even grid, its in-between frames spread over it alone: at 144 Hz each
+         * dust puff, pipe and battle menu made a step a twelfth as long and then one twice as long (Mario's walk:
+         * 0.24 and 1.6 of his even step). Only a pass whose work is the game's own frame's alone draws it. */
+        newPass = 0;
+    }
     if (skip && newPass) {
+        if (skip == 3) {
+            static unsigned sToldGrid;
+            if (sToldGrid++ < 40) {
+                char name[128];
+                printf("[interp] an off-grid frame drawn for a new draw pass: %s (frame %u)\n",
+                       portSymbolName((const void*)sNewPass, name, sizeof(name)), (unsigned)VIGetRetraceCount());
+                fflush(stdout);
+            }
+        }
         skip = 0; /* a pass made once (newDrawPass) */
         if (portSceneSkipUndrawn()) {
             static unsigned sTold;
@@ -192,6 +219,7 @@ int portBatterySkipDraw(void) {
         sSinceDrawn++;
         sSinceDrawnPose++;
     } else {
+        sDrawnCount++;
         sDrawFrames = sSinceDrawn;
         sSinceDrawn = 1;
         sDrawFramesPose = sSinceDrawnPose;
@@ -207,6 +235,7 @@ int portBatterySkipDraw(void) {
  * no in-between frame stood in for; from then on the frames count from it. begin 0: the frame done. */
 void portBatteryCommit(int begin) {
     if (begin) {
+        sDrawnCount++; /* (it stands in for the undrawn frame's draw: drawn, for portDrawnCount) */
         sCommitKept = sDrawFrames;
         sDrawFrames = sSinceDrawn > 1 ? sSinceDrawn - 1 : 1;
         sSinceDrawn = 1;
@@ -230,6 +259,10 @@ int portDrawFrames(void) {
 
 int portDrawFramesPose(void) {
     return sDrawFramesPose;
+}
+
+unsigned portDrawnCount(void) {
+    return sDrawnCount;
 }
 
 const char* portBatteryFramerate(const char* framerate) {

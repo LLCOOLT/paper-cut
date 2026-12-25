@@ -14,6 +14,7 @@
 #include "../mods_shelf.h"
 #include "../mod_sets.h"
 #include "../mods_try.h"
+#include "../texpack_games.h"
 #include "../launcher_look.h"
 #include "../launcher_shot.h"
 #include "../launcher_style.h"
@@ -101,6 +102,7 @@ std::string sOpenSaidDump; // the textures section's (the textures and dump fold
 constexpr const char* kKinds[PORT_MOD_CHANGE_COUNT][2] = {
     {"file", "files"},           {"texture", "textures"},       {"message", "messages"},
     {"data change", "data changes"}, {"hook", "hooks"},         {"map", "maps"},
+    {"music track", "music tracks"},
 };
 
 std::string count(int n, int kind) { return std::to_string(n) + " " + tr(kKinds[kind][n == 1 ? 0 : 1]); }
@@ -122,6 +124,7 @@ constexpr std::pair<unsigned, const char*> kBadges[] = {
     {PORT_MOD_KIND_DATA, "Data"},       {PORT_MOD_KIND_SCRIPTS, "Scripts"},   {PORT_MOD_KIND_LUA, "Lua"},
     {PORT_MOD_KIND_CODE, "Code"},       {PORT_MOD_KIND_LANG, "Language pack"}, {PORT_MOD_KIND_MAPS, "Map edits"},
     {PORT_MOD_KIND_SOUNDS, "Sounds"},   {PORT_MOD_KIND_CREATIONS, "Creations"},
+    {PORT_MOD_KIND_MUSIC, "Music"},
 };
 
 std::string badges(const PortModInfo* mod) {
@@ -136,7 +139,11 @@ std::string badges(const PortModInfo* mod) {
 
 const char* onlineWords(const PortModInfo* mod) {
   switch (mod->online) {
-  case PORT_MOD_ONLINE_OWN: return "Online: yours alone (it only changes the look), so it needn't match.";
+  case PORT_MOD_ONLINE_OWN:
+    // (a sound or music pack: only what is heard)
+    return (mod->kinds & ~unsigned(PORT_MOD_KIND_SOUNDS | PORT_MOD_KIND_MUSIC)) == 0 && mod->kinds != 0
+               ? "Online: yours alone (it only changes what you hear), so it needn't match."
+               : "Online: yours alone (it only changes the look), so it needn't match.";
   case PORT_MOD_ONLINE_LUA: return "Online: a Lua mod: it runs when every player has the same Lua mods.";
   default: return "Online: every player needs it on, or the game won't start together.";
   }
@@ -165,7 +172,34 @@ void luaState(const PortModInfo* mod) {
 }
 
 // Everything it changes, by kind, each list folded.
+// tests: $TTYD_MODS_SHOW=<mod id>: that mod shown in full once, What it changes opened, and its music tracks logged
+// ("[mods] shown: <id>: music tracks: a, b")
+const char* showWanted() {
+  static const char* sWant = SDL_getenv("TTYD_MODS_SHOW");
+  return sWant;
+}
+
 void changes(int index) {
+  const PortModInfo* info = portModsGet(index);
+  const bool shown = showWanted() != nullptr && info != nullptr && std::strcmp(info->id, showWanted()) == 0;
+  if (shown) {
+    static bool sLogged;
+    if (!sLogged) {
+      sLogged = true;
+      std::string list;
+      for (int i = 0; i < portModsChangeCount(index, PORT_MOD_CHANGE_MUSIC); i++) {
+        list += (list.empty() ? "" : ", ") + std::string(portModsChange(index, PORT_MOD_CHANGE_MUSIC, i));
+      }
+      std::printf("[mods] shown: %s: %s; music tracks: %s\n", info->id, summary(index).c_str(), list.c_str());
+      for (int c = 0; c < portModsConflictCount(index); c++) {
+        const PortModConflict* conflict = portModsGetConflict(index, c);
+        std::printf("[mods] shown: %s: also changed by %s: %d %s (%s), %s\n", info->id, conflict->other, conflict->count,
+                    kKinds[conflict->kind][1], conflict->what, conflict->wins ? "this mod's used" : "the other's used");
+      }
+      std::fflush(stdout);
+    }
+    ImGui::SetNextItemOpen(true, ImGuiCond_Once);
+  }
   if (!ImGui::TreeNode(portTrLabel("What it changes"))) {
     return;
   }
@@ -179,6 +213,9 @@ void changes(int index) {
       label[0] = char(label[0] - 'a' + 'A');
     }
     label += " (" + std::to_string(n) + ")###kind" + std::to_string(k);
+    if (shown && k == PORT_MOD_CHANGE_MUSIC) {
+      ImGui::SetNextItemOpen(true, ImGuiCond_Once);
+    }
     if (ImGui::TreeNode(label.c_str())) {
       ImGuiListClipper clipper;
       clipper.Begin(n);
@@ -186,6 +223,11 @@ void changes(int index) {
         for (int i = clipper.DisplayStart; i < clipper.DisplayEnd; i++) {
           ImGui::BulletText("%s", portModsChange(index, k, i));
         }
+      }
+      static int sScrolled;
+      if (shown && k == PORT_MOD_CHANGE_MUSIC && sScrolled < 30) {
+        sScrolled++;
+        ImGui::SetScrollHereY(0.5f); // (tests: the list in view for the shot)
       }
       ImGui::TreePop();
     }
@@ -529,7 +571,13 @@ void row(int i, float scale) {
       std::snprintf(by, sizeof(by), portTr("by %s"), mod->author);
       line = by;
     }
-    const std::string kinds = badges(mod);
+    std::string kinds = badges(mod);
+    if (mod->kinds == PORT_MOD_KIND_TEXTURES && (texgames::linked(1) || texgames::linked(2) || texgames::linked(3))) {
+      // a texture pack, with another game linked: whose it is (texpack_games.h; the linked games' are listed above)
+      char of[96];
+      std::snprintf(of, sizeof(of), portTr("For %s"), portTr(texgames::kTexGames[0].name));
+      kinds += std::string("  ·  ") + of;
+    }
     line += (line.empty() || kinds.empty() ? "" : "  ·  ") + kinds;
     if (modtry::trying(mod)) {
       line = tr("Trying") + (line.empty() ? "" : "  ·  " + line); // (mods_try.h: this session only)
@@ -917,6 +965,15 @@ void manager(bool inGame, bool twoColumns, float scale) {
   if (selectedIndex() < 0 && portModsCount() > 0) {
     sSelected = portModsGet(0)->id;
   }
+  static bool sShowTaken;
+  if (!sShowTaken && showWanted() != nullptr) {
+    for (int i = 0; i < portModsCount(); i++) {
+      if (std::strcmp(portModsGet(i)->id, showWanted()) == 0) {
+        sSelected = showWanted();
+        sShowTaken = true;
+      }
+    }
+  }
   installBar(!inGame);
   safeBanner(!inGame);
   onlineLine();
@@ -925,6 +982,7 @@ void manager(bool inGame, bool twoColumns, float scale) {
     // (mod_sets.h: the settings page has it inside this panel, the launcher's Mods tab here)
     modsets::draw(true, scale, [](const char* label, bool primary) { return modButton(label, primary); });
   }
+  texgames::drawInstalled(sInLauncher, scale); // (the linked games' texture packs, when there are any)
   ImGui::Spacing();
   const int n = portModsCount();
   if (n == 0) {

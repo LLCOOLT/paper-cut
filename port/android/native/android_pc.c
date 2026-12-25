@@ -38,6 +38,7 @@
 #include <SDL3/SDL_system.h>
 #include "port/android_pc.h"
 #include "port/platform.h"
+#include "port/remake_tree.h"
 #include "port/statesync.h"
 
 #define TAG "ttyd"
@@ -638,6 +639,27 @@ int portAndroidPickedTree(char* out, size_t size) {
     return state;
 }
 
+void portAndroidPickFor(const char* what) {
+    int ok = 0;
+    callTree("pickFor", "(Ljava/lang/String;)I", what != NULL ? what : "", &ok);
+}
+
+int portAndroidOrphanAdd(char* out, size_t size) {
+    char* text = callTree("orphanAdd", "()Ljava/lang/String;", NULL, NULL);
+    int state = 0;
+    if (out != NULL && size > 0) {
+        out[0] = '\0';
+    }
+    if (text != NULL) {
+        if (text[0] != '\0' && out != NULL && size > 0) {
+            snprintf(out, size, "%s", text);
+            state = 1;
+        }
+        free(text);
+    }
+    return state;
+}
+
 char* portAndroidListTree(const char* tree) {
     return PORT_ANDROID_IS_CONTENT_URI(tree) ? callTree("listTree", "(Ljava/lang/String;)Ljava/lang/String;", tree, NULL)
                                              : NULL;
@@ -649,9 +671,33 @@ int portAndroidListTreeCount(void) {
     return n > 0 ? n : 0;
 }
 
+void portAndroidListTreeNote(PortTreeNote* out) {
+    char* text = callTree("listTreeNote", "()Ljava/lang/String;", NULL, NULL);
+    memset(out, 0, sizeof(*out));
+    if (text != NULL) {
+        sscanf(text, "files %d missed %d reason %d empty %d deep %d android %d", &out->files, &out->missed, &out->reason,
+               &out->empty, &out->deep, &out->android);
+        free(text);
+    }
+}
+
 void portAndroidListTreeCancel(int on) {
     int ok = 0;
     callTree("listTreeCancel", "(Ljava/lang/String;)I", on ? "1" : "0", &ok);
+}
+
+void portAndroidSaveName(const char* name) {
+    const char* last = name != NULL ? strrchr(name, '/') : NULL;
+    int ok = 0;
+    callTree("saveName", "(Ljava/lang/String;)I", last != NULL ? last + 1 : name != NULL ? name : "", &ok);
+}
+
+int portAndroidDeleteDocument(const char* uri) {
+    int ok = 0;
+    if (PORT_ANDROID_IS_CONTENT_URI(uri)) {
+        callTree("deleteDocument", "(Ljava/lang/String;)I", uri, &ok);
+    }
+    return ok == 1;
 }
 
 int portAndroidOpenFd(const char* uri) {

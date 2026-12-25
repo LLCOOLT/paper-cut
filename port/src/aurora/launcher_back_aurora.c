@@ -18,6 +18,7 @@
 #include "port/launcher_back.h"
 #include "port/aurora_pc.h"
 #include "port/companion_menu.h"
+#include "port/file_select_back.h"
 #include "port/mode_lending.h"
 #include "port/online_end.h"
 #include "port/platform.h"
@@ -128,6 +129,12 @@ int portLauncherBackRequest(const char** why) {
     }
     if (sStep != B_IDLE || sHere) {
         return 1; /* (on its way already) */
+    }
+    if (portFileSelectBackBusy()) {
+        if (why != NULL) {
+            *why = "On its way to the file select..."; /* (file_select_back_aurora.c: one way out at a time) */
+        }
+        return 0;
     }
     printf("[launcher-back] asked (%s%s%s, %s)\n", portLauncherBackUnsaved() ? "progress since the last save" : "saved",
            portStateSyncOn() ? ", online" : "", portModeLending() ? ", a mode lends" : "",

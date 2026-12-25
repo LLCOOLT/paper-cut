@@ -97,6 +97,35 @@ static void setEnv(const char* name, const char* value) {
  * which it moves, backs up and keeps through its updates: the user folder (User) and the caches (cache) in it,
  * as portable mode's beside the program. It wins over portable.txt (under it on Linux, the program's folder is
  * the unpacked AppImage's usr/bin, replaced by each update): portable mode isn't offered then. 1 when set. */
+void portUserFolderMergeOld(const char* oldDir, const char* userDir); /* user_merge_aurora.c */
+
+#ifndef PORTABLE_NONE
+/* the user folder a start without the launcher's folder uses (0.6.0's under any launcher): User beside the program
+ * with portable.txt, else the system's folder for app data (Aurora's default, its appName "ttyd"). $TTYD_OLD_USER_DIR
+ * stands for it (tests). "" none */
+static const char* oldUserFolder(void) {
+    static char sOld[1100];
+    const char* test = getenv("TTYD_OLD_USER_DIR");
+    char path[1100];
+    SDL_PathInfo info;
+    char* pref;
+    if (test != NULL && test[0] != '\0') {
+        snprintf(sOld, sizeof(sOld), "%s", test);
+        return sOld;
+    }
+    findDir();
+    snprintf(path, sizeof(path), "%sportable.txt", sDir);
+    if (sDir[0] != '\0' && SDL_GetPathInfo(path, &info) && info.type == SDL_PATHTYPE_FILE) {
+        snprintf(sOld, sizeof(sOld), "%sUser", sDir);
+        return sOld;
+    }
+    pref = SDL_GetPrefPath(NULL, "ttyd");
+    snprintf(sOld, sizeof(sOld), "%s", pref != NULL ? pref : "");
+    SDL_free(pref);
+    return sOld;
+}
+#endif
+
 static int launcherData(void) {
 #ifdef PORTABLE_NONE
     return 0;
@@ -115,6 +144,9 @@ static int launcherData(void) {
     if (env == NULL || env[0] == '\0') {
         snprintf(path, sizeof(path), "%s%sUser", data, sep);
         SDL_CreateDirectory(path);
+        /* the folder 0.6.0 used under the launcher (it never read $RECOMPLAUNCHER_DATA), brought in once: Quiver and
+         * RecompLauncher players found no saves or settings after the update (user_merge_aurora.c) */
+        portUserFolderMergeOld(oldUserFolder(), path);
         setEnv("TTYD_USER_DIR", path);
     }
     env = getenv("TTYD_CACHE_DIR");

@@ -1,0 +1,205 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: LLCOOLT <114613597+LLCOOLT@users.noreply.github.com>
+Date: Sat, 19 Dec 2026 20:00:00 -0500
+Subject: [PATCH] aurora: even frame delivery's hold to the time on Windows;
+ present intervals measured
+
+The hold (patch 0131) slept with std::this_thread::sleep_until, which on
+Windows wakes on the system's timer tick: up to 15.6 ms late at its
+default resolution and about 1 ms with a raised one, longer than most of
+the holds themselves (about 1 ms). Now it waits with a high-resolution
+waitable timer (CREATE_WAITABLE_TIMER_HIGH_RESOLUTION) until 0.2 ms before
+the slot and spins the rest (aurora::thread::sleep_until_precise; on
+Windows before 10 1803, without that timer, Sleep(1) until 2 ms before).
+Elsewhere the system's sleep is that precise already: as before.
+
+Measured on Windows 11 at 60 Hz (VSync on, Rogueport's plaza, a busy
+machine): the hold's wake-ups came 2.3 ms past their slots at p99 with
+sleep_until and present calls were 17.7 ms apart at p90, no better than
+without the hold; with the waitable timer they wake 0.8-1.1 ms late at
+p99 and present calls are 17.2 ms apart at p90.
+
+AURORA_PRESENT_LOG=1 (tests): every 600 presents, a line with the time
+between present calls and between their returns (p50, p90, p99, the
+longest), how many frames were held and for how long on average, and
+how late the hold's wake-ups came (p99).
+---
+ lib/aurora.cpp | 66 +++++++++++++++++++++++++++++++++++++++++++++++++++++-----
+ lib/thread.cpp | 29 ++++++++++++++++++++++++++
+ lib/thread.hpp |  6 ++++++
+ 3 files changed, 96 insertions(+), 5 deletions(-)
+
+diff --git a/lib/aurora.cpp b/lib/aurora.cpp
+index 93e2e8c..117d092 100644
+--- a/lib/aurora.cpp
++++ b/lib/aurora.cpp
+@@ -395,9 +395,10 @@ bool begin_frame() noexcept {
+ // with its constants.) AURORA_EVEN_PACING=0 turns it off.
+ namespace even_pacing {
+ std::atomic<int64_t> g_intervalNs{0};
++int64_t g_wokeLateNs = 0; // (the last hold's wake-up past its slot: the present log's)
+ 
+-// on the presenting thread, right before the present call
+-void hold() {
++// on the presenting thread, right before the present call: how long it held this frame (ns)
++int64_t hold() {
+   using Clock = std::chrono::steady_clock;
+   static const bool on = [] {
+     const char* v = std::getenv("AURORA_EVEN_PACING");
+@@ -408,7 +409,7 @@ void hold() {
+   const std::chrono::nanoseconds interval{g_intervalNs.load(std::memory_order_relaxed)};
+   if (!on || interval.count() <= 0) {
+     valid = false;
+-    return;
++    return 0;
+   }
+   const auto ready = Clock::now();
+   auto due = ready;
+@@ -416,12 +417,65 @@ void hold() {
+     const auto slot = last + interval - interval / 128;
+     if (slot > ready && slot - ready <= interval) {
+       due = slot;
+-      std::this_thread::sleep_until(due);
++      // (precise: std::this_thread::sleep_until wakes on Windows' timer tick, up to 15.6 ms late; thread.cpp)
++      thread::sleep_until_precise(due);
+     }
+   }
+   const auto now = Clock::now();
++  g_wokeLateNs = due > ready ? std::chrono::duration_cast<std::chrono::nanoseconds>(now - due).count() : 0;
+   last = now - due > interval / 8 ? now : due;
+   valid = true;
++  return std::chrono::duration_cast<std::chrono::nanoseconds>(due - ready).count();
++}
++
++// AURORA_PRESENT_LOG=1 (tests, measuring): every 600 presents, the time between present calls and between their
++// returns (p50, p90, p99, the longest), and how many frames the hold above held and for how long on average
++void log_present(int64_t calledNs, int64_t returnedNs, int64_t heldNs) {
++  static const bool on = [] {
++    const char* v = std::getenv("AURORA_PRESENT_LOG");
++    return v != nullptr && v[0] != '\0' && v[0] != '0';
++  }();
++  constexpr size_t kWindow = 600;
++  static std::vector<int64_t> calls, returns, woke;
++  static int64_t lastCall = 0, lastReturn = 0, heldSum = 0;
++  static uint32_t held = 0;
++  if (!on) {
++    return;
++  }
++  if (lastCall != 0) {
++    calls.push_back(calledNs - lastCall);
++    returns.push_back(returnedNs - lastReturn);
++  }
++  lastCall = calledNs;
++  lastReturn = returnedNs;
++  if (heldNs > 0) {
++    held++;
++    heldSum += heldNs;
++    woke.push_back(g_wokeLateNs);
++  }
++  if (calls.size() < kWindow) {
++    return;
++  }
++  const auto pct = [](std::vector<int64_t>& v, size_t p) {
++    std::sort(v.begin(), v.end());
++    return static_cast<double>(v[std::min(v.size() - 1, v.size() * p / 100)]) / 1e6;
++  };
++  const int64_t interval = g_intervalNs.load(std::memory_order_relaxed);
++  const double c50 = pct(calls, 50), c90 = pct(calls, 90), c99 = pct(calls, 99);
++  const double cMax = static_cast<double>(calls.back()) / 1e6; // (sorted)
++  const double r50 = pct(returns, 50), r90 = pct(returns, 90), r99 = pct(returns, 99);
++  const double rMax = static_cast<double>(returns.back()) / 1e6;
++  const double w99 = woke.empty() ? 0.0 : pct(woke, 99) * 1000.0;
++  std::printf("[present] %zu presents, hold %s (interval %.2f ms): calls p50 %.2f p90 %.2f p99 %.2f max %.2f ms; "
++              "returns p50 %.2f p90 %.2f p99 %.2f max %.2f ms; held %u, %.2f ms on average, woke %.0f us late (p99)\n",
++              calls.size(), interval > 0 ? "on" : "off", static_cast<double>(interval) / 1e6, c50, c90, c99, cMax,
++              r50, r90, r99, rMax, held, held != 0 ? static_cast<double>(heldSum) / held / 1e6 : 0.0, w99);
++  std::fflush(stdout);
++  calls.clear();
++  returns.clear();
++  woke.clear();
++  held = 0;
++  heldSum = 0;
+ }
+ } // namespace even_pacing
+ 
+@@ -672,11 +726,13 @@ void end_frame() noexcept {
+       const bool status = window::is_presentable();
+ #else
+       wgpu::ConvertibleStatus status = wgpu::Status::Error;
+-      even_pacing::hold(); // (before the surface's lock: nothing else waits for it meanwhile)
++      const int64_t heldNs = even_pacing::hold(); // (before the surface's lock: nothing else waits for it meanwhile)
+       {
+         window::SurfaceLock surfaceLock;
+         if (window::is_presentable() && !webgpu::surface_stale()) {
++          const auto calledNs = static_cast<int64_t>(SDL_GetTicksNS());
+           status = g_surface.Present();
++          even_pacing::log_present(calledNs, static_cast<int64_t>(SDL_GetTicksNS()), heldNs);
+         }
+       }
+ #endif
+diff --git a/lib/thread.cpp b/lib/thread.cpp
+index 348b0ec..5743870 100644
+--- a/lib/thread.cpp
++++ b/lib/thread.cpp
+@@ -281,6 +281,35 @@ void set_thread_name(const std::string& name) noexcept {
+ }
+ } // namespace
+ 
++void sleep_until_precise(std::chrono::steady_clock::time_point due) noexcept {
++#if defined(_WIN32)
++  using Clock = std::chrono::steady_clock;
++  // (one timer a thread, made on its first wait; none on a Windows before 10 1803: Sleep(0) passes there instead)
++  constexpr auto spin = std::chrono::microseconds{200};
++  thread_local HANDLE timer =
++      CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
++  auto now = Clock::now();
++  if (due - now > spin) {
++    if (timer != nullptr) {
++      LARGE_INTEGER rel;
++      rel.QuadPart = -std::chrono::duration_cast<std::chrono::nanoseconds>(due - now - spin).count() / 100;
++      if (rel.QuadPart < 0 && SetWaitableTimerEx(timer, &rel, 0, nullptr, nullptr, nullptr, 0)) {
++        WaitForSingleObject(timer, INFINITE);
++      }
++    } else {
++      while (Clock::now() + std::chrono::milliseconds{2} < due) {
++        Sleep(1);
++      }
++    }
++  }
++  while (Clock::now() < due) {
++    YieldProcessor();
++  }
++#else
++  std::this_thread::sleep_until(due);
++#endif
++}
++
+ void set_current(const Options& options) noexcept {
+   if (!options.name.empty()) {
+     set_thread_name(options.name);
+diff --git a/lib/thread.hpp b/lib/thread.hpp
+index 0c65cc1..36f8c4f 100644
+--- a/lib/thread.hpp
++++ b/lib/thread.hpp
+@@ -1,5 +1,6 @@
+ #pragma once
+ 
++#include <chrono>
+ #include <concepts>
+ #include <functional>
+ #include <stop_token>
+@@ -22,6 +23,11 @@ struct Options {
+ // Applies thread options to the current thread
+ void set_current(const Options& options) noexcept;
+ 
++// Sleeps until due on the steady clock, to within about 0.1 ms. On Windows std::this_thread::sleep_until wakes on the
++// system's timer tick, up to 15.6 ms late (1 ms with a raised resolution): a high-resolution waitable timer instead,
++// to a little before due, and the rest spun. Elsewhere the system's sleep is that precise already.
++void sleep_until_precise(std::chrono::steady_clock::time_point due) noexcept;
++
+ class Thread {
+ public:
+   Thread() noexcept = default;
+-- 
+2.47.0
+

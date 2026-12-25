@@ -505,6 +505,17 @@ extern "C" int portFlowsTouchCovered(float x, float y) {
 #endif
 }
 
+// a finger at window fraction x, y is a touch control's, not the menu's under it (0 in a build without them)
+extern "C" int portFlowsTouchTakes(float x, float y) {
+#ifdef PORT_TOUCH_OVERLAY
+  return portTouchTestTakes(x, y);
+#else
+  (void)x;
+  (void)y;
+  return 0;
+#endif
+}
+
 // a finger on touch control NAME (portTouchTestControl), or (NAME null) at window fraction x, y (down 2: the
 // finger down moved there): 0 none
 extern "C" int portFlowsTouch(const char* name, float x, float y, int down) {

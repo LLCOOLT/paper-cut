@@ -49,6 +49,7 @@ static unsigned long long textureCeilingMB(void) {
 #define MAX_TEXTURES 60000
 #define MAX_BIND_GROUPS 200000
 #define MAX_SAMPLERS 4096
+#define MAX_STORAGE_MB 48 /* of the frame storage buffer's 64 MB */
 /* textures that grow every sample (each GROWTH_FRAMES) for GROWTH_SAMPLES samples on end, by at least
  * GROWTH_MB in all: a leak, not a scene loading */
 #define GROWTH_FRAMES 300
@@ -98,14 +99,16 @@ static void statsLine(const char* tag, const AuroraResourceStats* s) {
     const AuroraStats* a = aurora_get_stats();
     printf("[gfxstats] %s %llu: draws %u passes %u copies %u readbacks %u uploads %u (%u KB, %u own buffers), "
            "textures %u (%llu MB), bind groups %u, samplers %u, texture objects %u, content %u (%llu MB), "
-           "copies %u (%llu MB, %llu MB current), offscreen %u, snapshots %u, pipelines %u (%u queued)\n",
+           "copies %u (%llu MB, %llu MB current), offscreen %u, snapshots %u, pipelines %u (%u queued), "
+           "frame storage %u KB, vertices %u KB, hashed %llu KB\n",
            tag, sFrames, a != NULL ? a->drawCallCount : 0, s->renderPasses, s->textureCopies, s->readbacks,
            s->textureUploads, a != NULL ? a->lastTextureUploadSize >> 10 : 0, s->overflowUploads, s->textures,
            (unsigned long long)(s->textureBytes >> 20), s->bindGroups, s->samplers, s->textureObjects,
            s->contentEntries, (unsigned long long)(s->contentBytes >> 20), s->copyEntries,
            (unsigned long long)(s->copyBytes >> 20), (unsigned long long)(s->copyPinnedBytes >> 20),
            s->offscreenEntries, s->passSnapshots, a != NULL ? a->createdPipelines : 0,
-           a != NULL ? a->queuedPipelines : 0);
+           a != NULL ? a->queuedPipelines : 0, a != NULL ? a->lastStorageSize >> 10 : 0,
+           a != NULL ? a->lastVertSize >> 10 : 0, (unsigned long long)(s->hashedBytes >> 10));
     fflush(stdout);
 }
 
@@ -174,6 +177,18 @@ static void watchResources(void) {
     }
     if (s.samplers > MAX_SAMPLERS) {
         guard(5, 0, "cached samplers", s.samplers, MAX_SAMPLERS, &s);
+    }
+    {
+        /* the frame's storage (its indexed vertex arrays, each draw's that changed): a Pit floor's battle is about
+           1 MB; near the buffer's 64 MB (32 on a small device) the frame's last draws are left out ("Frame storage
+           buffer full", a 0.7.1 report: millions of draws missed over a stream). Told once, with the draw count and
+           the frame's sizes, so a report says which it was: many draws, or a few huge ones */
+        const AuroraStats* a = aurora_get_stats();
+        const unsigned long long storeMB = a != NULL ? (unsigned long long)(a->lastStorageSize >> 20) : 0;
+        const unsigned long long storeMax = portLowMemoryGfx() ? MAX_STORAGE_MB / 2 : MAX_STORAGE_MB;
+        if (storeMB > storeMax) {
+            guard(9, 0, "MB of frame storage in a frame", storeMB, storeMax, &s);
+        }
     }
     /* alive: the caches let go, which the textures are mostly held by */
     mb = (unsigned long long)(s.textureBytes >> 20);

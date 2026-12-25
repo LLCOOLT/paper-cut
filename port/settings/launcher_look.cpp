@@ -3,6 +3,7 @@
 // widgets with four images the launcher makes from the player's disc (art/recipes/launcher_ui.recipe:
 // the glove, the woven paper window, the torn strip, the torn label), read from the art cache.
 #include "launcher_look.h"
+#include "port/calm.h"
 #include "launcher_brand.h"
 #include "launcher_shot.h"
 #include "launcher_style.h"
@@ -636,7 +637,7 @@ void launcherCursorFrame(float time, float scale) {
     if (sGloveAlpha <= 0.01f) {
       sGlove = want;
     }
-    const float k = 1.f - std::exp(-dt * 20.f);
+    const float k = portCalm() ? 1.f : 1.f - std::exp(-dt * 20.f);
     sGlove.x += (want.x - sGlove.x) * k;
     sGlove.y += (want.y - sGlove.y) * k;
     if (std::fabs(want.x - sLastTarget.x) > 2.f || std::fabs(want.y - sLastTarget.y) > 2.f) {
@@ -655,7 +656,7 @@ void launcherCursorFrame(float time, float scale) {
     return;
   }
   // the game's glove nudges back and forth as it points
-  const float bob = (1.f + std::sin(time * 7.f)) * 2.5f * scale;
+  const float bob = portCalm() ? 5.f * scale : (1.f + std::sin(time * 7.f)) * 2.5f * scale;
   const ImVec2 tip(sGlove.x - bob, sGlove.y);
   ImDrawList* dl = ImGui::GetForegroundDrawList();
   if (launcherLook() == LauncherLook::Game) {
@@ -782,7 +783,7 @@ void launcherPageTurn(int page, ImVec2 a, ImVec2 b, float scale, float time) {
     sPage = page;
   }
   const float t = (time - sTurnStart) / kTurn;
-  if (t < 0.f || t >= 1.f) {
+  if (t < 0.f || t >= 1.f || portCalm()) { // (Less flashing: the new page is just there)
     return;
   }
   // a sheet turning on the panel's spine (left going forward, right going back): its face over the

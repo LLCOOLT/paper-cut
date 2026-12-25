@@ -49,12 +49,26 @@ void portAndroidFrameRate(const char* rate);
 int portAndroidFinish(void);
 int portAndroidPickTree(void);
 int portAndroidPickedTree(char* out, size_t size);
+/* The launcher's Add a game picker (disc_aurora.c portAuroraPickDisc): which picker is open ("add", "" none), kept in
+ * the activity's saved state (TtydActivity.pickFor). A low-memory device may end the whole process while the picker
+ * is up; Android then starts a new one for the picker's answer, which SDL can't take (its dialog was the old
+ * process's). OrphanAdd: 1 with that answer's content:// URI in out (given once), 0 none. Any thread. */
+void portAndroidPickFor(const char* what);
+int portAndroidOrphanAdd(char* out, size_t size);
 char* portAndroidListTree(const char* tree);
 /* A listing under way (any thread's): its files so far; Cancel (on 1) stops it at its next file, and it gives
  * NULL; on 0 lets listings run again (the link's stage: port/include/port/link_wait.h). Any thread. */
 int portAndroidListTreeCount(void);
+/* What the last listing couldn't read (port/remake_tree.h) */
+struct PortTreeNote;
+void portAndroidListTreeNote(struct PortTreeNote* out);
 void portAndroidListTreeCancel(int on);
 int portAndroidOpenFd(const char* uri);
+/* The name the next save picker suggests (SDL's own dialog leaves its field empty, and Android then saved the file as
+ * "(invalid)"): a file name, or a path's last part. */
+void portAndroidSaveName(const char* name);
+/* A document the player's picker made that couldn't be filled (port/settings/file_export.h): deleted. 1 done. */
+int portAndroidDeleteDocument(const char* uri);
 
 /* The universal app (port/android/universal: every game version's library in one APK, TtydActivity's
  * GameLibrary). HasVersion: 1 if this app carries short's ("jp", "us", "eu") library, 0 if not (a single-version

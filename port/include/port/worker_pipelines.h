@@ -110,6 +110,9 @@ unsigned portWorkerPipelinesAheadLeft(void);
 unsigned portWorkerPipelinesAheadFreshLeft(void);
 /* how many the ahead pass has built so far (the warmup's log: what it built while it waited) */
 unsigned portWorkerPipelinesAheadDone(void);
+/* (game thread) a room's fade in held closed for its pipelines now: how long it has held, in ms (0 or more), or -1 when
+ * it doesn't hold (input_pc.c: a `shot` in the field waits it out, the still never black for it) */
+double portWorkerPipelinesFadeHeldMs(void);
 /* (main thread) a remake room's cover holds (1) or not (0): while it holds the queued pipelines are built on a thread
  * of their own, not in the game thread's frame */
 void portWorkerPipelinesAsync(int on);

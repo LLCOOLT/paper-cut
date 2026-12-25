@@ -235,7 +235,7 @@ static void bloomApply(void) {
         return;
     }
     if (*sChoice <= 0) {
-        /* off in the settings: a remake room's own bloom (its render_params threshold and intensity) still glows,
+        /* off in the settings: a remake room's own bloom (its #hca8492089021e80c threshold and intensity) still glows,
            as the remake's does; $TTYD_REMAKE_NOPOST=1 or a room without one leaves it off */
         static BloomPreset sRemake;
         static int sNoPost = -1;

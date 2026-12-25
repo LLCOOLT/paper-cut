@@ -19,12 +19,15 @@
 #include "port/pm64_rom_id.h"
 #include "port/remake_icons.h"
 #include "port/remake_music.h"
+#include "port/remake_names.h"
+#include "port/remake_tree.h"
 #include "port/remake_elf.h"
 #include "port/settings.h"
 #include "port/settings_search.h"
 #include "port/spm.h"
 #include "port/sticker_star.h"
 #include "port/tr.h"
+#include "port/ui_click.h"
 #include "port/versions.h"
 #include "port/wii_disc.h"
 #include "port/your_games.h"
@@ -36,6 +39,12 @@
 
 #include <SDL3/SDL.h>
 #include <imgui.h>
+#ifdef __APPLE__
+#include <TargetConditionals.h>
+#if TARGET_OS_IPHONE
+#include "port/ios_pc.h" // portIosDocumentsDir: where the remake's romfs is found by itself
+#endif
+#endif
 
 #include <algorithm>
 #include <cfloat>
@@ -207,6 +216,7 @@ struct RemakeLook {
   std::string folder = "\x01"; // the folder looked at
   bool content = false;        // a content:// tree (Android): only the file checks, no folders
   bool sound = false, ui = false, character = false, map = false;
+  bool data = false;                // the tables the characters and rooms are found by
   bool pera = false, field = false; // the 3D features' folders
   bool program = false;             // the game's program files (exefs, main.npdm) in the folder picked
   bool someGame = false;            // any of the game's other romfs folders (msg, script, data, ...)
@@ -216,9 +226,11 @@ RemakeLook sLook;
 
 void lookAtRemake(bool again) {
   const char* folder = portRemakeMusicFolder();
-  if (!again && sLook.folder == folder) {
+  static int sGeneration = -1; // (looked at again since: the same folder may hold more now)
+  if (!again && sLook.folder == folder && sGeneration == portRemakeFolderGeneration()) {
     return;
   }
+  sGeneration = portRemakeFolderGeneration();
   sLook = RemakeLook{};
   sLook.folder = folder;
   if (folder[0] == '\0') {
@@ -251,6 +263,7 @@ void lookAtRemake(bool again) {
   sLook.ui = isDir(base + "/ui");
   sLook.character = isDir(base + "/character");
   sLook.map = isDir(base + "/map");
+  sLook.data = isDir(base + "/data");
   sLook.pera = isDir(base + "/character/pera");
   sLook.field = isDir(base + "/map/field");
   for (const char* other : {"msg", "script", "data", "effect", "font", "item", "mobj", "graphics"}) {
@@ -294,6 +307,9 @@ const char* remakeDiagnosis(std::string& missing, bool& addRight) {
   }
   if (rtRemakeVersion() == RT_REMAKE_UNSUPPORTED) { // (another release: nothing of it is loaded, port/remake_elf.h)
     return rtRemakeVersionMessage();
+  }
+  if (const char* part = portRemakeFolderShort() ? portLinkedFolderPart(PORT_TREE_REMAKE) : nullptr) {
+    return part;
   }
   if (c.state == PORT_REMAKE_UNREADABLE || (c.state == PORT_REMAKE_PACKED && !sLook.ui && !sLook.character)) {
     return portRemakeLinkStatus();
@@ -457,14 +473,15 @@ bool unlockRow(const char* id, Mark m, const char* label, const std::string& sta
   }
   if (button != nullptr) {
     ImGui::BeginDisabled(!enabled);
-    pressed = ImGui::SmallButton(button) && enabled;
+    // (a test's queued click: ui_click yg_act_<id>, never while the button can't be pressed)
+    pressed = (ImGui::SmallButton(button) || portUiClickTake((std::string("##yg_act_") + id).c_str())) && enabled;
     ImGui::EndDisabled();
   }
   if (goLabel != nullptr) {
     if (button != nullptr) {
       ImGui::SameLine();
     }
-    if (ImGui::SmallButton(goLabel)) {
+    if (ImGui::SmallButton(goLabel) || portUiClickTake((std::string("##yg_go_") + id).c_str())) { // (ui_click yg_go_<id>)
       goThere(go);
     }
   }
@@ -548,8 +565,8 @@ constexpr Pm64Switch kPm64Switches[] = {
     {"Star Beam", "pm64_star_beam"},            // (pm64_media.cpp; port/pm64_spirits.h)
     // (no Spin Dash: no ROM needed since 0.6.0, its row is Adventure's)
 };
-constexpr char kPm64About[] = "Your own Paper Mario ROM (US, Japan, Europe or iQue), read on this device only into a "
-                              "cache in the user folder; the ROM itself isn't kept.";
+constexpr char kPm64About[] = "Your own Paper Mario ROM file (.z64, .n64 or .v64; US, Japan, Europe or iQue), read on this "
+                              "device only into a cache in the user folder; the ROM itself isn't kept.";
 
 // The pickers on this page: in the game (the launcher's Play page has them, with Add a game: the launcher's Settings tab
 // keeps what each game unlocks and its switches, and says where to link)
@@ -688,6 +705,18 @@ void plainHelp() {
   ImGui::Unindent();
 }
 
+// a linked folder Android no longer lets the game read, said under its state (its buttons pick it again)
+bool lostLines(int game) {
+  if (!portLinkedFolderLost(game)) {
+    return false;
+  }
+  if (const char* text = portLinkedFolderPart(game)) {
+    ImGui::TextWrapped("%s", text);
+    muted(portLinkedFolderFound(game));
+  }
+  return true;
+}
+
 [[maybe_unused]] const char* pixlName(int i) { // (the Pixls' picks, once shown here again)
   return i > 0 ? portSpmPixlName(i) : "";
 }
@@ -707,6 +736,7 @@ void spmCard() {
   } else {
     ImGui::TextWrapped("%s", portTr("Not linked."));
   }
+  const bool lost = lostLines(PORT_TREE_SPM);
   // the last try, and help with it
   const char* tried = nullptr;
   const int code = portSpmLinkLastCode(&tried);
@@ -725,13 +755,13 @@ void spmCard() {
     muted(portTr(kNotWiiHelp));
   }
   Buttons row;
-  if (pickersHere() && row.button(portTrLabel("Choose a folder...##yg_spm_folder"))) {
+  if ((pickersHere() || lost) && row.button(portTrLabel("Choose a folder...##yg_spm_folder"))) {
     portSpmLinkPickFolder();
   }
   if (pickersHere() && row.button(portTrLabel("Choose an RVZ or WIA file...##yg_spm_file"))) {
     portSpmLinkPickFile();
   }
-  if (linked && row.button(portTrLabel("Unlink##yg_spm_unlink"))) {
+  if ((linked || lost) && row.button(portTrLabel("Unlink##yg_spm_unlink"))) {
     portSpmLinkUnlinkNow();
   }
   for (int i = 0; const char* path = pickersHere() ? portSpmLinkFound(i) : nullptr; i++) {
@@ -830,6 +860,7 @@ void ssCard(bool pickers) {
   } else {
     ImGui::TextWrapped("%s", portTr("Not linked."));
   }
+  const bool lost = lostLines(PORT_TREE_SS);
   const char* tried = nullptr;
   const int code = portSsLinkLastCode(&tried);
   const char* outcome = portSsLinkOutcome();
@@ -845,10 +876,10 @@ void ssCard(bool pickers) {
   if (pickers && row.button(portTrLabel("Choose a .3ds or .cia file...##yg_ss_file"))) {
     portSsLinkPickFile();
   }
-  if (pickers && row.button(portTrLabel("Choose a RomFS folder...##yg_ss_folder"))) {
+  if ((pickers || lost) && row.button(portTrLabel("Choose a RomFS folder...##yg_ss_folder"))) {
     portSsLinkPickFolder();
   }
-  if (linked && row.button(portTrLabel("Unlink##yg_ss_unlink"))) {
+  if ((linked || lost) && row.button(portTrLabel("Unlink##yg_ss_unlink"))) {
     portSsLinkUnlinkNow();
   }
   for (int i = 0; const char* path = pickers ? portSsLinkFound(i) : nullptr; i++) {
@@ -879,8 +910,16 @@ void ssCard(bool pickers) {
 // --- the Switch remake ---
 
 constexpr char kRemakeAbout[] =
-    "The folder you extracted from your own copy of the remake. It must be your own copy, extracted by "
-    "you.";
+    "Needs a folder, not a game file: the whole romfs folder extracted from your own copy of the remake (sound, ui, "
+    "character and map are right inside it), or the folder it's in. The base game (1.0.0), or with the 1.0.1 update "
+    "merged in; not the update alone, not an .nsp or .xci, not exefs.";
+// iOS (issue 143): the romfs can be copied into Paper Cut's folder in the Files app instead of picked
+[[maybe_unused]] constexpr char kRemakeIosCopy[] =
+    "On iPhone and iPad you can also copy the romfs folder into Paper Cut's folder in the Files app (On My iPhone, "
+    "Paper Cut, beside your disc): it's found there by itself, with nothing to pick.";
+[[maybe_unused]] constexpr char kRemakeLookedInIos[] =
+    "With no folder picked, Paper Cut uses the remake's romfs when it's in one of these (the romfs folder itself, or "
+    "a folder holding it):";
 constexpr char kRemakePrivacy[] = "Paper Cut only reads the files there, on this device: nothing is decrypted, "
                                   "copied, shared or downloaded, and packed game files are never opened.";
 
@@ -1007,12 +1046,13 @@ void remakeCard(bool inGame) {
   bool addRight = false;
   const char* diagnosis = remakeDiagnosis(missing, addRight);
   const bool picked = folder[0] != '\0';
-  mark(!picked ? kMarkOff : diagnosis == kAllThere || diagnosis == nullptr ? kMarkOn : kMarkAct);
+  const bool lost = !picked && portRemakeFolderNotFound()[0] != '\0'; // (one kept from before that can't be read now)
+  mark(lost ? kMarkAct : !picked ? kMarkOff : diagnosis == kAllThere || diagnosis == nullptr ? kMarkOn : kMarkAct);
   ImGui::SameLine();
   if (picked) {
     ImGui::TextWrapped(portTr("Folder: %s"), folder);
   } else {
-    ImGui::TextWrapped("%s", portTr("Not linked."));
+    ImGui::TextWrapped("%s", portTr(lost ? "Not found" : "Not linked."));
   }
   if (diagnosis != nullptr) {
     if (diagnosis == kMissing) {
@@ -1028,14 +1068,15 @@ void remakeCard(bool inGame) {
     ImGui::TextWrapped("%s", error);
   }
   Buttons row;
-  if (pickersHere() &&
-      row.button(portTrLabel(picked ? "Pick another folder...##yg_remake_pick" : "Pick the remake's folder...##yg_remake_pick"))) {
+  if ((pickersHere() || lost) &&
+      row.button(portTrLabel(lost     ? "Pick again...##yg_remake_pick"
+                             : picked ? "Pick another folder...##yg_remake_pick" : "Pick the remake's folder...##yg_remake_pick"))) {
     portRemakeLinkPick();
   }
   if (picked && row.button(portTrLabel("Look again##yg_remake_look"))) {
     portRemakeMusicLookAgainLater([](void*, int) { lookAtRemake(true); }); // (its stage while a large folder is read)
   }
-  if (picked && row.button(portTrLabel("Forget the folder##yg_remake_forget"))) {
+  if ((picked || lost) && row.button(portTrLabel("Forget the folder##yg_remake_forget"))) {
     portRemakeMusicSetFolder(nullptr);
   }
   subheading("What it unlocks");
@@ -1098,10 +1139,18 @@ void remakeCard(bool inGame) {
   hdRow(inGame);
   if (pickersHere()) {
     subheading("Where Paper Cut looks");
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+    // (iOS: also the romfs copied into the app's Documents, beside the discs: remake_find.h; issue 143)
+    lookedInList(kRemakeLookedInIos, {std::string(portSettingsUserPath()) + "/remake_music", portIosDocumentsDir()});
+#else
     lookedInList("With no folder picked, Paper Cut uses this one when it's there:",
                  {std::string(portSettingsUserPath()) + "/remake_music"});
+#endif
   }
   muted(portTr(kRemakeAbout));
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+  muted(portTr(kRemakeIosCopy));
+#endif
   muted(portTr(kRemakePrivacy));
   cardEnd();
 }
@@ -1781,7 +1830,13 @@ extern "C" int portYourGamesIdentify(const char* path, PortGameFound* out) {
   }
   unsigned char head[0x220] = {};
   size_t got = 0;
-  if (!readHead(path, head, sizeof(head), &got) || got < 0x40) {
+  if (!readHead(path, head, sizeof(head), &got)) {
+    out->unreadable = 1; // (said as such: not "isn't one of the games")
+    std::printf("[add a game] %s: can't be opened: %s\n", path, SDL_GetError());
+    std::fflush(stdout);
+    return PORT_GAME_NONE;
+  }
+  if (got < 0x40) {
     return PORT_GAME_NONE;
   }
   // an N64 ROM in any byte order: its header's game code (NMQ: Paper Mario), put in the big-endian order first
@@ -1832,6 +1887,17 @@ extern "C" int portYourGamesIdentify(const char* path, PortGameFound* out) {
     out->kind = PORT_GAME_SPM;
     return out->kind;
   }
+  // a disc image's header that the disc reader can't open: damaged or half copied (said so, not "not one of the
+  // games": an RVZ is one of the formats the list names)
+  const bool imageHead = std::memcmp(head, "RVZ\x01", 4) == 0 || std::memcmp(head, "WIA\x01", 4) == 0 ||
+                         std::memcmp(head, "CISO", 4) == 0 || wbfs || be32At(head) == 0x01C00BB1u /* GCZ */ ||
+                         be32At(head + 0x1C) == 0xC2339F3Du;
+  if (imageHead && !portAuroraDiscOpens(path)) {
+    out->damaged = 1;
+    std::printf("[add a game] %s: a disc image's header (%.4s), but it can't be opened\n", path,
+                reinterpret_cast<const char*>(head));
+    std::fflush(stdout);
+  }
   return PORT_GAME_NONE;
 }
 
@@ -1861,6 +1927,8 @@ void announce(const AddJob& j) {
               : kind == PORT_GAME_REMAKE ? "the remake's folder"
               : f.partial                ? "part of the remake's files"
               : f.n64                    ? "an N64 ROM, not Paper Mario 64"
+              : f.unreadable             ? "can't be read"
+              : f.damaged                ? "a disc image that can't be opened"
                                          : "not one of the games",
               f.id[0] ? " " : "", f.id);
   std::fflush(stdout);
@@ -1909,6 +1977,14 @@ void announce(const AddJob& j) {
           0);
     } else if (f.n64) {
       say(portTr("That's an N64 ROM, but not Paper Mario 64. Only an unmodified Paper Mario ROM links."), 0);
+    } else if (f.unreadable) {
+      say(portTr("Paper Cut can't read that file. If it's on a memory card, a USB drive or in a cloud folder, copy it "
+                 "to the device's own storage, then add it again."),
+          0);
+    } else if (f.damaged) {
+      say(portTr("That disc image can't be opened. It may be damaged or not fully copied: copy it again, or check it "
+                 "in Dolphin, then add it again."),
+          0);
     } else {
       say(portTr("This isn't one of the games Paper Cut can use. Add a disc image of Paper Mario: The Thousand-Year "
                  "Door, Super Paper Mario (RVZ, WIA or a folder Dolphin extracted), a Paper Mario 64 ROM, or the "
@@ -1980,6 +2056,27 @@ extern "C" int portYourGamesAdd(const char* path) {
   return kind;
 }
 
+extern "C" int portYourGamesAddFound(const char* path, const PortGameFound* found) {
+  AddJob* j = new AddJob;
+  j->path = path != nullptr ? path : "";
+  if (found != nullptr) {
+    j->found = *found;
+  }
+  j->kind = j->found.kind;
+  j->looked = true;
+  if (!((j->kind == PORT_GAME_SPM && !j->found.plain) || j->kind == PORT_GAME_REMAKE)) {
+    announce(*j);
+    const int kind = j->kind;
+    delete j;
+    return kind;
+  }
+  sAddPm64 = false;
+  say(portTr("Linking Super Paper Mario..."), 2);
+  const int kind = j->kind;
+  portLinkLater("Linking Super Paper Mario", addWork, addDone, j, 0);
+  return kind;
+}
+
 extern "C" const char* portYourGamesAddMessage(int* state) {
   if (sAddPm64) {
     (void)portPm64LinkPoll();
@@ -2007,4 +2104,240 @@ extern "C" void portYourGamesAddClear(void) {
     sAddSaid.clear();
     sAddState = -1;
   }
+}
+
+// ---- a linked folder that isn't all there ----
+
+namespace {
+constexpr char kPartFiles[] = "Only part of your remake's folder could be read: %d files. Pick its main folder again.";
+constexpr char kPart[] = "Only part of your remake's folder could be read. Pick its main folder again.";
+constexpr char kGamePart[] = "Only part of the %s folder could be read: %d files. Pick it again.";
+constexpr char kLost[] = "Paper Cut isn't allowed to read your remake's folder any more. Nothing in it has changed. Pick it again.";
+constexpr char kGameLost[] = "Paper Cut isn't allowed to read the %s folder any more. Nothing in it has changed. Pick it again.";
+constexpr char kGone[] = "Your remake folder wasn't found: it was moved, deleted or can't be opened now. Pick it again or unlink it.";
+constexpr char kGameGone[] = "The %s folder wasn't found: it was moved, deleted or can't be opened now. Pick it again or unlink it.";
+
+// the remake's folder lacks what its look is made from: nothing of the game but sound, or one part without the others
+bool remakeLacks(bool* soundOnly) {
+  *soundOnly = false;
+  if (portRemakeMusicFolder()[0] == '\0' || rtRemakeVersion() == RT_REMAKE_UNSUPPORTED) {
+    return false;
+  }
+  lookAtRemake(false);
+  if (sLook.content || sLook.above) { // (not a folder to look into; a subfolder picked for its music)
+    return false;
+  }
+  const bool game = sLook.ui || sLook.character || sLook.map || sLook.someGame;
+  *soundOnly = !game && sLook.sound;
+  return (game || sLook.sound) && !(sLook.ui && sLook.character && sLook.map && sLook.data);
+}
+} // namespace
+
+extern "C" int portLinkedFolderLost(int game) {
+  switch (game) {
+  case PORT_TREE_REMAKE:
+    return portRemakeFolderNotFound()[0] != '\0' ? portTreeLost(game) : 0;
+  case PORT_TREE_SPM: // (not linked, its address kept: spm_pc.c's ensure)
+    return !portSpmLinked() && portSpmSource()[0] != '\0' ? portTreeLost(game) : 0;
+  default:
+    return !portSsLinked() && portSsSource()[0] != '\0' ? portTreeLost(game) : 0;
+  }
+}
+
+extern "C" const char* portRemakeFolderGoneText(void) {
+  return portLinkedFolderLost(PORT_TREE_REMAKE) == 1 ? kLost : kGone;
+}
+
+extern "C" const char* portLinkedFolderPart(int game) {
+  static char sText[PORT_TREE_GAMES][400];
+  char* out = sText[game];
+  int files = 0;
+  if (const int lost = portLinkedFolderLost(game)) { // (nothing of it could be read)
+    if (game == PORT_TREE_REMAKE) {
+      std::snprintf(out, sizeof(sText[game]), "%s", portTr(portRemakeFolderGoneText()));
+    } else {
+      std::snprintf(out, sizeof(sText[game]), portTr(lost == 1 ? kGameLost : kGameGone),
+                    portTr(game == PORT_TREE_SPM ? "Super Paper Mario" : "Sticker Star"));
+    }
+    return out;
+  }
+  const bool part = portTreePart(game, &files) != 0;
+  if (game == PORT_TREE_REMAKE) {
+    bool soundOnly = false;
+    if (!remakeLacks(&soundOnly) && !(part && portRemakeFolderShort())) {
+      return nullptr;
+    }
+    if (!portRemakeFolderShort()) { // (all of the copy was read: which of its folders aren't in it)
+      std::string missing;
+      const std::pair<bool, const char*> all[] = {
+          {sLook.ui, "ui"}, {sLook.character, "character"}, {sLook.map, "map"}, {sLook.data, "data"}};
+      for (const auto& [there, name] : all) {
+        if (!there) {
+          missing += (missing.empty() ? "" : ", ") + std::string(name);
+        }
+      }
+      char line[300];
+      std::snprintf(line, sizeof(line), portTr(kMissing), missing.c_str());
+      std::snprintf(out, sizeof(sText[game]), "%s: %s", portTr("The remake"), line);
+      return out;
+    }
+    files = portTreeFiles(game);
+    if (files > 0) {
+      std::snprintf(out, sizeof(sText[game]), portTr(kPartFiles), files);
+    } else {
+      std::snprintf(out, sizeof(sText[game]), "%s", portTr(kPart));
+    }
+    return out;
+  }
+  if (!part || !(game == PORT_TREE_SPM ? portSpmLinked() : portSsLinked())) {
+    return nullptr;
+  }
+  std::snprintf(out, sizeof(sText[game]), portTr(kGamePart),
+                portTr(game == PORT_TREE_SPM ? "Super Paper Mario" : "Sticker Star"), files);
+  return out;
+}
+
+extern "C" const char* portLinkedFolderFound(int game) {
+  // (why a folder gave no whole answer, by portTreeCode's reason: TreeLister.java)
+  static const char* const kWhy[] = {
+      "The phone reported no error.",         "The phone stopped answering partway.",
+      "The phone was still loading them.",    "The phone stopped answering partway.",
+      "The phone reported an error.",         "The phone didn't allow it.",
+      "The phone reported an error.",         "There are too many files in the folder.",
+  };
+  static std::string sText[PORT_TREE_GAMES];
+  int missed = 0, reason = 0;
+  std::string& out = sText[game];
+  out.clear();
+  const std::string code = portTreeCode(game, &missed, &reason);
+  if (code.empty()) {
+    return out.c_str();
+  }
+  if (portLinkedFolderLost(game)) { // (its words say it all: the code alone, for a screenshot)
+    out = "(" + code + ")";
+    return out.c_str();
+  }
+  out = portTr("%d files found");
+  if (const size_t at = out.find("%d"); at != std::string::npos) {
+    std::string n = std::to_string(portTreeFiles(game));
+    for (int i = static_cast<int>(n.size()) - 3; i > 0; i -= 3) {
+      n.insert(static_cast<size_t>(i), ",");
+    }
+    out.replace(at, 2, n);
+  }
+  // the code for a screenshot, only when something is missing
+  if (missed > 0 || portTreePart(game, nullptr)) {
+    char line[200];
+    std::snprintf(line, sizeof(line), portTr("Folders that couldn't be read: %d."), missed);
+    out += std::string("\n") + line + " " + portTr(kWhy[reason >= 0 && reason < 8 ? reason : 0]) + " (" + code + ")";
+  }
+  if (const int unread = game == PORT_TREE_REMAKE ? rtNamesUnread() : 0; unread > 0) {
+    char line[200];
+    std::snprintf(line, sizeof(line), portTr("Files that couldn't be read: %d."), unread);
+    out += std::string("\n") + line + " (" + code + ")";
+  }
+  return out.c_str();
+}
+
+extern "C" int portRemakePartSaid(int set) {
+  static bool sSaid = false;
+  sSaid = sSaid || set != 0;
+  return sSaid ? 1 : 0;
+}
+
+// the launcher's start: a linked folder that isn't all there said once, with the picker at hand
+void portLinkedPartDraw(float scale) {
+  static int sGame = -2; // -2 not looked at, -1 nothing to say (or answered)
+  static int sFrames = 0;
+  static int* sSoundSaid = portSettingsDeclare("remake_part_said", 0, 0, 1);
+  if (sGame == -1 || ++sFrames < 3) { // (the first frames: Android reads the linked folders behind them)
+    return;
+  }
+  if (sGame == -2) {
+    if (ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopup)) {
+      return; // (another question first)
+    }
+    sGame = -1;
+    for (int i = 0; i < PORT_TREE_GAMES && sGame < 0; i++) {
+      if (portLinkedFolderPart(i) != nullptr) {
+        sGame = i;
+      }
+    }
+    bool soundOnly = false;
+    if (sGame == PORT_TREE_REMAKE && remakeLacks(&soundOnly) && !portRemakeFolderShort()) {
+      // (all that is there was read: a copy with only some of its folders may be all that was wanted. Asked once)
+      if (sSoundSaid != nullptr && *sSoundSaid != 0) {
+        portRemakePartSaid(1); // (nor in the game)
+        sGame = -1;
+      } else {
+        portSettingsSetKey("remake_part_said", "1");
+      }
+    }
+    if (sGame < 0) {
+      return;
+    }
+    if (sGame == PORT_TREE_REMAKE) {
+      portRemakePartSaid(1);
+    }
+    std::printf("[your games] said at the start: %s\n", portLinkedFolderPart(sGame));
+    std::fflush(stdout);
+  }
+  const char* text = portLinkedFolderPart(sGame);
+  const std::string id = std::string(portTr("Your games")) + "##linked_part";
+  const ImVec2 display = ImGui::GetIO().DisplaySize;
+  ImGui::SetNextWindowPos(ImVec2(display.x * 0.5f, display.y * 0.5f), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+  ImGui::SetNextWindowSize(ImVec2(std::min(display.x - 32.f, 560.f * scale), 0.f), ImGuiCond_Always);
+  if (!ImGui::IsPopupOpen(id.c_str())) {
+    ImGui::OpenPopup(id.c_str());
+  }
+  if (!ImGui::BeginPopupModal(id.c_str(), nullptr,
+                              ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
+                                  ImGuiWindowFlags_NoSavedSettings)) {
+    return;
+  }
+  bool close = text == nullptr; // (whole again: picked, or put back)
+  if (text != nullptr) {
+    ImGui::TextWrapped("%s", text);
+    if (const char* found = portLinkedFolderFound(sGame); found[0] != '\0') {
+      ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+      ImGui::TextWrapped("%s", found);
+      ImGui::PopStyleColor();
+    }
+  }
+  if (ImGui::Button(portTrLabel("Pick again...##linked_part_pick"))) {
+    if (sGame == PORT_TREE_REMAKE) {
+      portRemakeLinkPick(); // (its answer: Your games' line takes it, as a pick made there)
+    } else if (sGame == PORT_TREE_SPM) {
+      portSpmLinkPickFolder();
+    } else {
+      portSsLinkPickFolder();
+    }
+    close = true;
+  }
+  ImGui::SetItemDefaultFocus();
+  if (portLinkedFolderLost(sGame)) { // (for one no longer wanted: else this asks at every start)
+    portui::sameLineOrButton(portTrLabel("Unlink##linked_part_unlink"));
+    if (ImGui::Button(portTrLabel("Unlink##linked_part_unlink"))) {
+      if (sGame == PORT_TREE_REMAKE) {
+        portRemakeMusicSetFolder(nullptr);
+      } else if (sGame == PORT_TREE_SPM) {
+        portSpmLinkUnlinkNow();
+      } else {
+        portSsLinkUnlinkNow();
+      }
+      close = true;
+    }
+  }
+  portui::sameLineOrButton(portTrLabel("Not now##linked_part"));
+  if (ImGui::Button(portTrLabel("Not now##linked_part"))) {
+    close = true;
+  }
+  if (!ImGui::IsAnyItemActive() && (ImGui::IsKeyPressed(ImGuiKey_Escape, false) || ImGui::IsMouseClicked(3))) {
+    close = true; // (B, Escape, Android's back)
+  }
+  if (close) {
+    sGame = -1;
+    ImGui::CloseCurrentPopup();
+  }
+  ImGui::EndPopup();
 }

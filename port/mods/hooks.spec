@@ -147,3 +147,6 @@ SoundEfxPlayEx
 -BtlUnit_GetPos             # 9
 -BtlUnit_GetPartsWorldPos   # 7
 -BtlUnit_GetPartsOffsetPos  # 6
+# Not the game's: made for this version (those named port... are left out by themselves)
+-msgUnLoadArea
+-swStoryPeek

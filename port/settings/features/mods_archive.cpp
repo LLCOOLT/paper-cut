@@ -5,6 +5,7 @@
 #include "../mods_archive.h"
 
 #include "port/patch_apply.h" // portLzmaDecodeRaw
+#include "port/safe_path.h"
 #include "port/tr.h"
 
 #include <SDL3/SDL.h>
@@ -41,6 +42,8 @@ bool endsWith(const std::string& s, const char* suffix) {
 // --- 7z ---
 
 constexpr uint64_t kMaxUnpacked = 1ull << 30; // (one folder unpacked in memory: more is unpacked with 7-Zip)
+constexpr uint64_t kMaxListRead = 1ull << 20; // (readFile's: a mod.json or character.txt, read before anything installs)
+constexpr uint64_t kMaxLzmaRatio = 16000;     // (LZMA's own is near 7000 to 1: more is a size made up)
 
 enum : uint8_t {
   kEnd = 0x00,
@@ -239,6 +242,7 @@ bool readFolder(Reader& r, Folder& f) {
 
 bool readStreams(Reader& r, Streams& s) {
   bool haveSub = false;
+  uint64_t last = 0;
   for (;;) {
     const uint64_t id = r.num();
     if (r.bad) {
@@ -247,6 +251,12 @@ bool readStreams(Reader& r, Streams& s) {
     if (id == kEnd) {
       break;
     }
+    // (each part once and in the format's order: the files' sizes are kept folder by folder, so a list of folders
+    // that grew after them would be read past)
+    if (id <= last) {
+      return false;
+    }
+    last = id;
     if (id == kPackInfo) {
       s.packPos = r.num();
       const uint64_t count = r.num();
@@ -255,7 +265,8 @@ bool readStreams(Reader& r, Streams& s) {
       }
       for (uint64_t t = r.num(); t != kEnd && !r.bad; t = r.num()) {
         if (t == kSize) {
-          for (uint64_t i = 0; i < count; i++) {
+          s.packSizes.clear();
+          for (uint64_t i = 0; i < count && !r.bad; i++) {
             s.packSizes.push_back(r.num());
           }
         } else if (t == kCRC) {
@@ -332,13 +343,13 @@ bool readStreams(Reader& r, Streams& s) {
               return false; // (more files than an archive this reads: a damaged one)
             }
             const uint64_t size = r.num();
+            if (size > s.folders[i].size() - sum) {
+              return false;
+            }
             s.subSizes.push_back(size);
             sum += size;
           }
         } else if (n > 1) {
-          return false;
-        }
-        if (sum > s.folders[i].size()) {
           return false;
         }
         s.subSizes.push_back(s.folders[i].size() - sum);
@@ -377,7 +388,7 @@ bool readStreams(Reader& r, Streams& s) {
 
 bool readFiles(Reader& r, std::vector<Entry>& entries) {
   const uint64_t count = r.num();
-  if (count > 1000000) {
+  if (count > 1000000 || count > r.n - r.at) { // (every file has a name in the list, two bytes at least)
     return false;
   }
   entries.assign(static_cast<size_t>(count), Entry{});
@@ -487,12 +498,25 @@ int unpackFolder(SDL_IOStream* io, const Streams& s, size_t index, std::vector<u
     why = portTr("a part too big to unpack here: unpack it with 7-Zip, then add the folder");
     return 0;
   }
-  uint64_t at = 32 + s.packPos;
-  for (uint64_t i = 0; i < f.firstPack && i < s.packSizes.size(); i++) {
-    at += s.packSizes[i];
+  const Sint64 whole = SDL_GetIOSize(io);
+  uint64_t left = whole > 32 ? static_cast<uint64_t>(whole) - 32 : 0; // (what the file has from there on)
+  bool inside = f.firstPack < s.packSizes.size() && s.packPos <= left;
+  left -= inside ? s.packPos : 0;
+  for (uint64_t i = 0; inside && i < f.firstPack; i++) {
+    inside = s.packSizes[i] <= left;
+    left -= inside ? s.packSizes[i] : 0;
   }
   if (f.firstPack >= s.packSizes.size() || s.packSizes[f.firstPack] > kMaxUnpacked) {
     why = portTr("This archive is damaged.");
+    return 0;
+  }
+  if (!inside || s.packSizes[f.firstPack] > left) {
+    why = portTr("This archive ends too soon: it's incomplete.");
+    return 0;
+  }
+  const uint64_t at = static_cast<uint64_t>(whole) - left;
+  if (size > (s.packSizes[f.firstPack] + 16) * kMaxLzmaRatio) {
+    why = portTr("This archive is damaged."); // (nothing packs to so little: no memory asked for it)
     return 0;
   }
   std::vector<uint8_t> packed(static_cast<size_t>(s.packSizes[f.firstPack]));
@@ -546,6 +570,12 @@ bool open7z(const std::string& path, Archive& a, std::string& why) {
     why = portTr("This archive is damaged.");
     return false;
   }
+  const Sint64 whole = SDL_GetIOSize(a.io);
+  if (whole < 32 || nextAt > static_cast<uint64_t>(whole) - 32 ||
+      nextSize > static_cast<uint64_t>(whole) - 32 - nextAt) {
+    why = portTr("This archive ends too soon: it's incomplete.");
+    return false;
+  }
   std::vector<uint8_t> header(static_cast<size_t>(nextSize));
   if (!readAt(a.io, 32 + nextAt, header.data(), header.size())) {
     why = portTr("This archive ends too soon: it's incomplete.");
@@ -576,6 +606,7 @@ bool open7z(const std::string& path, Archive& a, std::string& why) {
       why = portTr("This archive is damaged.");
       return false;
     }
+    bool haveStreams = false, haveFiles = false;
     for (uint64_t t = r.num(); t != kEnd; t = r.num()) {
       if (r.bad) {
         why = portTr("This archive is damaged.");
@@ -590,9 +621,11 @@ bool open7z(const std::string& path, Archive& a, std::string& why) {
         Streams unused;
         ok = readStreams(r, unused);
       } else if (t == kMainStreamsInfo) {
-        ok = readStreams(r, a.streams);
+        ok = !haveStreams && readStreams(r, a.streams);
+        haveStreams = true;
       } else if (t == kFilesInfo) {
-        ok = readFiles(r, a.entries);
+        ok = !haveFiles && readFiles(r, a.entries);
+        haveFiles = true;
       } else {
         ok = false;
       }
@@ -618,22 +651,8 @@ bool open7z(const std::string& path, Archive& a, std::string& why) {
   return false;
 }
 
-// a path from the archive's own list, safe to put under the folder: no "..", no drive or root
-bool safePath(const std::string& name) {
-  if (name.empty() || name[0] == '/' || name.find(':') != std::string::npos) {
-    return false;
-  }
-  size_t at = 0;
-  while (at <= name.size()) {
-    const size_t end = std::min(name.find('/', at), name.size());
-    const std::string part = name.substr(at, end - at);
-    if (part == ".." || part == ".") {
-      return false;
-    }
-    at = end + 1;
-  }
-  return true;
-}
+// a path from the archive's own list, safe to put under the folder on every system (port/include/port/safe_path.h)
+bool safePath(const std::string& name) { return portPathPlain(name.c_str()); }
 
 bool writeFile(const std::string& path, const uint8_t* data, size_t len) {
   const size_t cut = path.find_last_of('/');
@@ -867,7 +886,11 @@ bool rarReadFile(const std::string& path, const std::string& want, std::vector<u
     }
     found = true;
     out.clear();
-    return rarData(a, e, why, [&out](const uint8_t* p, size_t n) {
+    return rarData(a, e, why, [&out, &why](const uint8_t* p, size_t n) {
+      if (n > kMaxListRead - out.size()) {
+        why = portTr("This archive is damaged.");
+        return false;
+      }
       out.insert(out.end(), p, p + n);
       return true;
     }) < 0 ? -1 : 0;
@@ -990,6 +1013,10 @@ bool readFile(const std::string& path, const std::string& name, std::vector<uint
       }
       const Entry& e = a.entries[entry++];
       if (e.name == name) {
+        if (e.size > kMaxListRead) {
+          why = portTr("This archive is damaged.");
+          return false;
+        }
         std::vector<uint8_t> data;
         if (unpackFolder(a.io, a.streams, f, data, why) <= 0 || e.size > data.size() || at > data.size() - e.size) {
           if (why.empty()) {

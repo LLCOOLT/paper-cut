@@ -4,7 +4,8 @@
 /* Mods (docs/MODDING.md): the mods folder in Aurora's user folder, one mod
  * per folder or .ttydmod/.zip file, each with a mod.json. A mod can replace
  * or add disc files (overlay/), textures (textures/, Dolphin's names),
- * messages (messages/) and game data by name (patches/). The order and
+ * messages (messages/), game data by name (patches/), sounds (sounds/) and
+ * music (music/). The order and
  * on/off state are in mods/mods.txt; the first mod listed wins over the ones
  * after it. port/mods/mods.cpp. */
 
@@ -60,6 +61,7 @@ enum {
     PORT_MOD_KIND_MAPS = 1 << 8,     /* maps/<room>.json: map edits (port/include/port/map_edits.h) */
     PORT_MOD_KIND_SOUNDS = 1 << 9,   /* sounds/<SFX name>.wav: a sound pack (port/include/port/sound_pack.h) */
     PORT_MOD_KIND_CREATIONS = 1 << 10, /* creations/: levels, Troubles, battles, enemies (port/include/port/creations.h) */
+    PORT_MOD_KIND_MUSIC = 1 << 11,   /* music/<track>.ogg...: a music pack (port/include/port/music.h portMusicSetModFiles) */
 };
 
 /* Online play and a mod (PortModInfo.online): draw-only mods (textures, a
@@ -160,6 +162,7 @@ enum {
     PORT_MOD_CHANGE_PATCH,   /* data patches, by target */
     PORT_MOD_CHANGE_HOOK,    /* hook slots its code took: "name (pre|post|replace)" */
     PORT_MOD_CHANGE_MAP,     /* maps given an init script (mod.json "maps") */
+    PORT_MOD_CHANGE_MUSIC,   /* music tracks (music/), by the track replaced ("BGM_STG1_NOK1 (petalburg)") */
     PORT_MOD_CHANGE_COUNT
 };
 int portModsChangeCount(int index, int kind);
@@ -207,6 +210,9 @@ void portModsRemakeTexturesAgain(void);
 /* Moves on whenever the packs' textures change (applied, reloaded, a map's
  * own set on or off): sharp text looks again for a pack's font. */
 int portModsTexturesGeneration(void);
+/* A mod or the textures folder (a texture pack) has a picture for this texture of the disc (not the HD set prepared
+ * from the disc, nor the remake's). format: GX's, no palette. */
+int portModsPackHasTexture(const void* texels, int width, int height, int format);
 
 /* Reads the mods folder and applies the enabled mods (main_aurora.c, once
  * the disc is open), and the loose textures folder. $TTYD_NO_MODS: neither

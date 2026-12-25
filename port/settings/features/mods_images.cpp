@@ -6,6 +6,7 @@
 #include "port/mods.h"
 #include "port/code_import.h"
 #include "port/patch_apply.h"
+#include "port/safe_path.h"
 #include "port/tr.h"
 #include "../file_util.h"
 
@@ -106,8 +107,7 @@ int keepFile(void* user, const char* path, uint64_t at, uint32_t size) {
   auto* c = static_cast<KeepCtx*>(user);
   const std::string p = path;
   // (a path from the modded image's own file table: only plain names go in the folder)
-  if (p.empty() || p[0] != '/' || p.find("/../") != std::string::npos || p.find("/./") != std::string::npos ||
-      p.find('\\') != std::string::npos || p.find(':') != std::string::npos) {
+  if (p.empty() || p[0] != '/' || !portPathPlain(p.c_str() + 1)) {
     c->failed = true;
     return 1;
   }

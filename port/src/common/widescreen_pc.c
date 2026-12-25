@@ -1,9 +1,33 @@
+#include <dolphin/gx.h>
+#include "port/widescreen.h"
+
 /* Widescreen edge scale for full-screen quads (include/wide_x.h): 1 unless
  * the Aurora backend widens the frame (port/src/aurora/widescreen_aurora.c). */
 float gPortWidescreenEdgeScale = 1.0f;
 
 float portWidescreenEdgeScale(void) {
     return gPortWidescreenEdgeScale;
+}
+
+/* WIDE_SCISSOR (include/wide_x.h). A cut past the frame's sides or top ends there. */
+void portGameScissor(float x, float y, float w, float h) {
+    float a = x, b = x + w, c = y, d = y + h, t;
+    if (x > 0.0f || x + w < 608.0f) {
+        a = portGameEfbX(x);
+        b = portGameEfbX(x + w);
+        if (a > b) { /* (a flipped camera) */
+            t = a;
+            a = b;
+            b = t;
+        }
+    }
+    a = a < 0.0f ? 0.0f : a > 608.0f ? 608.0f : a;
+    b = b < a ? a : b > 608.0f ? 608.0f : b;
+    c = c < 0.0f ? 0.0f : c > 480.0f ? 480.0f : c;
+    d = d < c ? c : d > 480.0f ? 480.0f : d;
+    a = (float)(u32)(a + 0.5f);
+    c = (float)(u32)c;
+    GXSetScissor((u32)a, (u32)c, (u32)(b + 0.5f) - (u32)a, (u32)(d + 0.5f) - (u32)c);
 }
 
 /* Widescreen HUD at the edges (settings: wide_hud, on by default): the HUD's

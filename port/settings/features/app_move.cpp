@@ -259,7 +259,7 @@ void moveSection(int inGame) {
   // iOS: the old app (updated to its bridge) exports a move file; it's picked here, checked into staging at once,
   // and brought in at the next start (the settings in memory now would be saved over it otherwise)
   static std::mutex sLock;
-  static std::string sPicked, sMoveStatus;
+  static std::string sPicked, sMoveStatus, sPickError; // (sPickError: the picker couldn't show, why)
   static bool sAsking;
   static appdata::Staged sStaged;
   if (!sStartNotice.empty()) {
@@ -270,6 +270,10 @@ void moveSection(int inGame) {
   {
     std::lock_guard<std::mutex> g(sLock);
     picked.swap(sPicked);
+    if (!sPickError.empty()) {
+      sMoveStatus.swap(sPickError);
+      sPickError.clear();
+    }
   }
   if (!picked.empty()) {
     std::string why;
@@ -336,7 +340,12 @@ void moveSection(int inGame) {
     static const SDL_DialogFileFilter kZip[] = {{"Paper Cut move file", "zip"}};
     portShowOpenFileDialog(
         [](void*, const char* const* files, int) {
-          if (files != nullptr && files[0] != nullptr) {
+          if (files == nullptr) {
+            char why[512];
+            portPickerError(why, sizeof(why), nullptr);
+            std::lock_guard<std::mutex> g(sLock);
+            sPickError = why;
+          } else if (files[0] != nullptr) {
             std::lock_guard<std::mutex> g(sLock);
             sPicked = files[0];
           }

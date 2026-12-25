@@ -8,6 +8,8 @@ import android.content.Intent;
 import android.content.UriPermission;
 import android.net.Uri;
 import android.os.Bundle;
+import android.provider.DocumentsContract;
+import android.util.Log;
 import android.util.TypedValue;
 import android.view.View;
 import android.widget.Button;
@@ -143,6 +145,7 @@ public class BridgeActivity extends Activity {
             if (!p.isReadPermission()) {
                 continue;
             }
+            grantTree(p);
             if (clip == null) {
                 clip = ClipData.newRawUri("discs", p.getUri());
             } else {
@@ -158,6 +161,29 @@ public class BridgeActivity extends Activity {
         } catch (Exception e) {
             new AlertDialog.Builder(this).setMessage("Paper Cut's move screen didn't open (" + e.getMessage()
                     + "). Update Paper Cut and try again.").setPositiveButton("OK", null).show();
+        }
+    }
+
+    /**
+     * A folder picked in here (a linked game's files, the saves' sync folder): the access goes on for everything in it.
+     * The move's own flags give the address alone, and Android then refuses every file under it: up to 0.7.0 a
+     * linked folder arrived in the new app unreadable. Given on its own, not with the flags below: asked for a disc
+     * image, access to what is under it is refused, and the move's screen wouldn't open.
+     */
+    private void grantTree(UriPermission p) {
+        if (!DocumentsContract.isTreeUri(p.getUri())) {
+            return;
+        }
+        int mode = Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+                | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION;
+        if (p.isWritePermission()) {
+            mode |= Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
+        }
+        try {
+            grantUriPermission(UNIVERSAL, p.getUri(), mode);
+            Log.i("ttyd-bridge", "the folder's access goes on: " + p.getUri());
+        } catch (SecurityException e) { // (the move says then that it must be picked again)
+            Log.w("ttyd-bridge", "the folder's access can't go on: " + p.getUri() + ": " + e);
         }
     }
 

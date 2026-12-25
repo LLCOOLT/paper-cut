@@ -685,6 +685,10 @@ void systemSection(int) {
   if (const char* applied = SDL_getenv("TTYD_UPDATE_APPLIED")) {
     ImGui::TextDisabled(portTr("Updated to Paper Cut %s."), applied);
   }
+  if (const std::string kept = port_update::keptFolder(); !kept.empty()) {
+    ImGui::TextWrapped(portTr("The update replaced docs, examples and mod_sdk. Files you changed or added there are kept in %s"),
+                       kept.c_str());
+  }
   portUpdateDrawNotice();
   const port_update::Mode mode = port_update::mode();
   if (mode == port_update::Mode::Launcher) {

@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include "port/rules.h"
 #include "port/view.h"
+#include "port/remake_zoom.h"
 #include "port/platform.h"
 #include "port/replay.h"
 #include "port/settings.h"
@@ -299,6 +300,7 @@ int portViewGameProject(const float p[3], float* sx, float* sy) {
         return 0;
     }
     MTXLookAt(view, &cam->cameraPos, &up, &cam->cameraAt);
+    portRemakeZoomView(cam, view, view);
     t = tanf(DEG(cam->fovY) * 0.5f);
     aspect = portWidescreenWide() ? portWidescreenAspect() : cam->aspect;
     MTXMultVec(view, &w, &v);
@@ -408,11 +410,13 @@ static int spectateBegin(void) {
 static void photoFocus(void) {
     CameraEntry* cam = camGetPtr(CAMERA_3D);
     Vec pivot, v;
+    Mtx drawn;
     float t, x, y;
     if (cam == NULL || cam->projType != GX_PERSPECTIVE || !photoSubject(&pivot)) {
         return;
     }
-    MTXMultVec(cam->view, &pivot, &v);
+    portRemakeZoomView(cam, cam->view, drawn);
+    MTXMultVec(drawn, &pivot, &v);
     if (v.z > -1.0f) {
         return; /* (behind the eye) */
     }

@@ -1,5 +1,6 @@
 /* The randomizer's music and sound shuffle, and the sound editor (port/include/port/sound_shuffle.h). */
 #include "port/sound_shuffle.h"
+#include "port/gameplus.h" /* portBgmOnDisc */
 
 #include <stdlib.h>
 #include <string.h>
@@ -160,13 +161,20 @@ void portSoundEditorSet(int sfx, const char* from, const char* to) {
 }
 
 int portSoundRemapBgm(int index) {
+    int to, n;
     if (index <= 0 || index >= MAX_BGM) {
         return index;
     }
     if (sEditBgm[index] > 0) {
         return sEditBgm[index];
     }
-    return sBgm[index] > 0 ? sBgm[index] : index;
+    to = sBgm[index] > 0 ? sBgm[index] : index;
+    /* a track with no stream on the disc is silence: the one it was shuffled to instead (the rest of a seed's shuffle
+       stays as it was) */
+    for (n = 0; n < MAX_BGM && to != index && !portBgmOnDisc(to) && sBgm[to] > 0; n++) {
+        to = sBgm[to];
+    }
+    return to;
 }
 
 int portSoundRemapSfx(int id) {

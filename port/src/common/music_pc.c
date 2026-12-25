@@ -28,9 +28,12 @@
 #include "port/audio_mix.h"
 #include "port/discover.h"
 #include "port/gameplus.h"
+#include "port/fight_bgm.h"
 #include "port/music.h"
 #include "port/sdl_thread_shim.h" /* (headless: no SDL, the folder made and scanned here) */
 #include "port/nx_opus.h"
+#include "port/ogg_opus.h"
+#include "port/music_names.h"
 #include "port/pm64_music.h"
 #include "port/postgame_extra.h"
 #include "port/platform.h"
@@ -50,6 +53,7 @@
 #include "port/file_write.h"
 #include "port/remake_tracks.h"
 #include "port/settings.h"
+#include "port/sound_shuffle.h"
 #include "port/nostalgic.h"
 #include "port/place_music.h"
 #ifdef _WIN32
@@ -99,7 +103,7 @@ static pthread_mutex_t sLock = PTHREAD_MUTEX_INITIALIZER;
 #define OUT_RATE 32000
 #define CHANNELS 3     /* the game's stream channels (sound.c) */
 #define BLOCK 1024     /* frames decoded at a time */
-#define MAX_FILES 512
+#define MAX_FILES 1024 /* the music folder's and the mods' (port/mods/mods.cpp caps a mod's at 512) */
 
 /* ---- Settings ---- */
 
@@ -121,6 +125,7 @@ static void declare(void) {
 }
 
 static void mix48(short* out, unsigned frames, int channels);
+static const char* baseName(const char* path);
 
 /* ---- Files ---- */
 
@@ -140,13 +145,13 @@ static FILE* openFile(const char* path) {
 }
 
 static int extOf(const char* name) {
-    static const char* const kExt[] = {".wav", ".ogg", ".mp3", ".flac"};
+    static const char* const kExt[] = {".wav", ".ogg", ".mp3", ".flac", ".opus"};
     const char* dot = strrchr(name, '.');
     int i;
     if (dot == NULL) {
         return -1;
     }
-    for (i = 0; i < 4; i++) {
+    for (i = 0; i < 5; i++) {
 #ifdef _WIN32
         if (_stricmp(dot, kExt[i]) == 0) {
 #else
@@ -293,7 +298,12 @@ static int wavOpen(const char* path, Decoder* dec) {
     Wav* w;
     FILE* f = openFile(path);
     int haveFmt = 0, format = 0;
+    long end;
     if (f == NULL) {
+        return 0;
+    }
+    if (fseek(f, 0, SEEK_END) != 0 || (end = ftell(f)) < 0 || fseek(f, 0, SEEK_SET) != 0) {
+        fclose(f);
         return 0;
     }
     w = calloc(1, sizeof(Wav));
@@ -304,8 +314,11 @@ static int wavOpen(const char* path, Decoder* dec) {
     }
     w->f = f;
     while (fread(ch, 1, 8, f) == 8) {
-        const unsigned size = le32(ch + 4);
-        const long next = ftell(f) + (long)size + (size & 1);
+        const long at = ftell(f);
+        /* (a chunk never runs past the file: a data chunk cut short is what is there, and the sum below can't wrap) */
+        const unsigned rest = at >= 0 && at < end ? (unsigned)(end - at) : 0;
+        const unsigned size = le32(ch + 4) < rest ? le32(ch + 4) : rest;
+        const long next = size < rest ? at + (long)size + (long)(size & 1) : end;
         if (memcmp(ch, "fmt ", 4) == 0 && size >= 16) {
             memset(fmt, 0, sizeof(fmt));
             if (fread(fmt, 1, size < sizeof(fmt) ? size : sizeof(fmt), f) < 16) {
@@ -335,7 +348,8 @@ static int wavOpen(const char* path, Decoder* dec) {
     w->isFloat = format == 3;
     if (!haveFmt || w->data == 0 || w->channels < 1 || dec->rate < 4000 || dec->rate > 192000 ||
         !(format == 1 || (format == 3 && w->bits == 32)) ||
-        !(w->bits == 8 || w->bits == 16 || w->bits == 24 || w->bits == 32)) {
+        !(w->bits == 8 || w->bits == 16 || w->bits == 24 || w->bits == 32) ||
+        (size_t)w->channels * (size_t)w->bits / 8 > sizeof(w->buf)) {
         wavClose(w);
         return 0;
     }
@@ -608,6 +622,129 @@ static int flacOpen(const char* path, Decoder* dec) {
 }
 #endif
 
+/* Ogg Opus (port/include/port/ogg_opus.h): a .opus file in Ogg, its LOOPSTART/LOOPLENGTH/LOOPEND comments in 48 kHz
+ * samples (as Opus decodes) */
+static void oggOpusTag(void* user, const char* text, int len) {
+    loopTag((Decoder*)user, text, len);
+}
+
+static int oggOpusRead(void* d, short* out, int frames) {
+    return portNxOpusRead((NxOpus*)d, out, frames);
+}
+
+static int oggOpusSeek(void* d, unsigned frame) {
+    return portNxOpusSeek((NxOpus*)d, frame);
+}
+
+static void oggOpusClose(void* d) {
+    portNxOpusClose((NxOpus*)d);
+}
+
+static int oggOpusOpen(const char* path, Decoder* dec) {
+    NxOpusInfo info;
+    char why[96];
+    NxOpus* o = portOggOpusOpen(openFile(path), &info, oggOpusTag, dec, why, sizeof(why));
+    if (o == NULL) {
+        printf("[music] %s can't be played: %s\n", path, why);
+        fflush(stdout);
+        return 0;
+    }
+    dec->rate = info.rate;
+    dec->length = info.length;
+    dec->d = o;
+    dec->read = oggOpusRead;
+    dec->seek = oggOpusSeek;
+    dec->close = oggOpusClose;
+    return 1;
+}
+
+/* 1 if the file at path starts as an Ogg file does (an .opus that is Ogg Opus, not the remake's Switch Opus) */
+static int isOggFile(const char* path) {
+    unsigned char head[4];
+    FILE* f = openFile(path);
+    int ok;
+    if (f == NULL) {
+        return 0;
+    }
+    ok = fread(head, 1, 4, f) == 4 && portOggOpusProbe(head, 4);
+    fclose(f);
+    return ok;
+}
+
+/* A loop beside the file: <its name>.loop (the same name, ".loop" in place of its extension), a few lines of
+ * LOOPSTART=n and LOOPLENGTH=n or LOOPEND=n in the file's own samples, as its tags would say (# starts a comment).
+ * Over the file's own tags. Strict: at most 1 KB, numbers only; anything else leaves the file's own loop. */
+static void loopSidecar(const char* path, Decoder* dec) {
+    char side[1100], text[1025];
+    const char* dot = strrchr(path, '.');
+    const char* slash = strrchr(path, '/');
+    Decoder tags;
+    FILE* f;
+    size_t n, len;
+    char* line;
+    if (dot == NULL || (slash != NULL && dot < slash) || (size_t)(dot - path) + 6 > sizeof(side)) {
+        return;
+    }
+    len = (size_t)(dot - path);
+    memcpy(side, path, len);
+    memcpy(side + len, ".loop", 6);
+    f = openFile(side);
+    if (f == NULL) {
+        return;
+    }
+    n = fread(text, 1, sizeof(text), f);
+    fclose(f);
+    if (n == 0 || n >= sizeof(text)) {
+        printf("[music] %s: its loop file is %s: the file's own loop\n", baseName(path), n == 0 ? "empty" : "over 1 KB");
+        fflush(stdout);
+        return;
+    }
+    text[n] = '\0';
+    memset(&tags, 0, sizeof(tags));
+    for (line = text; line != NULL && *line != '\0';) {
+        char* next = strpbrk(line, "\r\n");
+        char clean[48];
+        size_t k = 0;
+        if (next != NULL) {
+            *next++ = '\0';
+        }
+        for (; *line != '\0' && *line != '#' && k + 1 < sizeof(clean); line++) {
+            if (*line != ' ' && *line != '\t') {
+                clean[k++] = *line;
+            }
+        }
+        clean[k] = '\0';
+        if (*line != '\0' && *line != '#') {
+            printf("[music] %s: its loop file has a line too long: the file's own loop\n", baseName(path));
+            fflush(stdout);
+            return;
+        }
+        if (k > 0) {
+            const char* eq = strchr(clean, '=');
+            const char* d = eq != NULL ? eq + 1 : NULL;
+            if (d == NULL || *d == '\0' || strspn(d, "0123456789") != strlen(d) || strlen(d) > 10) {
+                printf("[music] %s: its loop file's line \"%s\" isn't KEY=number: the file's own loop\n", baseName(path),
+                       clean);
+                fflush(stdout);
+                return;
+            }
+            loopTag(&tags, clean, (int)k);
+        }
+        line = next;
+    }
+    if (tags.loopStart == 0 && tags.loopEnd == 0 && tags.loopLength == 0) {
+        return;
+    }
+    dec->loopStart = tags.loopStart;
+    dec->loopEnd = tags.loopEnd;
+    dec->loopLength = tags.loopLength;
+    if (dec->loopEnd == 0 && dec->loopLength == 0) {
+        dec->loopEnd = dec->length; /* (a start alone: to the file's end) */
+    }
+    printf("[music] %s: its loop from %s\n", baseName(path), baseName(side));
+    fflush(stdout);
+}
+
 /* The Switch remake's music (port/include/port/remake_music.h): Switch Opus, BFSTM, BWAV or a BARS sound; its own
  * loop, else remake_tracks.txt's or a .txtp's */
 static int nxOpen(const char* path, Decoder* dec) {
@@ -736,6 +873,7 @@ int portMusicFormats(void) {
 #ifdef MUSIC_FLAC
     f |= 4;
 #endif
+    f |= 8; /* (Ogg Opus: libs/opus_rfc6716, always built) */
     return f;
 }
 
@@ -770,6 +908,14 @@ static int decoderOpen(const char* path, Decoder* dec) {
 static int decoderOpenAs(const char* path, Decoder* dec, int plainOnly) {
     int ok = 0;
     memset(dec, 0, sizeof(*dec));
+    if (extOf(path) == 4 && isOggFile(path)) {
+        ok = oggOpusOpen(path, dec); /* (an Ogg Opus file; another .opus is the remake's Switch Opus, below) */
+        if (ok) {
+            loopSidecar(path, dec);
+            loopDone(dec);
+        }
+        return ok;
+    }
     switch (plainOnly                   ? extOf(path)
             : portSsIsMusicPath(path)   ? 6
             : portSpmIsMusicPath(path)  ? 5
@@ -787,11 +933,15 @@ static int decoderOpenAs(const char* path, Decoder* dec, int plainOnly) {
     case 0:
         ok = wavOpen(path, dec);
         break;
-#ifdef MUSIC_OGG
     case 1:
+#ifdef MUSIC_OGG
         ok = oggOpen(path, dec);
-        break;
 #endif
+        if (!ok && isOggFile(path)) {
+            memset(dec, 0, sizeof(*dec));
+            ok = oggOpusOpen(path, dec); /* (Opus in a file named .ogg) */
+        }
+        break;
 #ifdef MUSIC_MP3
     case 2:
         ok = mp3Open(path, dec);
@@ -810,6 +960,9 @@ static int decoderOpenAs(const char* path, Decoder* dec, int plainOnly) {
         ok = 0;
     }
     if (ok) {
+        if (plainOnly || extOf(path) >= 0) {
+            loopSidecar(path, dec); /* (the player's and mods' own files, a remake rip's: not the linked games') */
+        }
         loopDone(dec);
     }
     return ok;
@@ -823,7 +976,7 @@ int (*gPortMusicLoopOverride)(const char* path, unsigned* loopStart, unsigned* l
 static void loopOverride(const char* path, Decoder* dec) {
     unsigned start = 0, end = 0;
     if (gPortMusicLoopOverride == NULL || extOf(path) < 0 || portSpmIsMusicPath(path) || portSsIsMusicPath(path) ||
-        portRemakeMusicIsFile(path) ||
+        (portRemakeMusicIsFile(path) && !(extOf(path) == 4 && isOggFile(path))) ||
         !gPortMusicLoopOverride(path, &start, &end) || end <= start || (dec->length != 0 && end > dec->length)) {
         return;
     }
@@ -928,6 +1081,10 @@ static int sLogOn = -1;
 static unsigned sLogFrame; /* game frames (portMusicSync) */
 static unsigned sOpens;    /* files and songs opened so far (the seam tour: whether a track had one) */
 static const char* sLogWho;
+
+unsigned portMusicLogFrame(void) {
+    return sLogFrame;
+}
 
 int portMusicLogOn(void) {
     if (sLogOn < 0) {
@@ -1412,7 +1569,10 @@ static struct {
        own over half a second: the same music goes on, never a second copy of it from its start */
     float hold;
     unsigned holdFrames; /* (the mixer's frames held so far) */
+    unsigned startAt;    /* the game frame (sLogFrame) it may begin at, 0 at once (portMusicStartAfter) */
 } sChan[CHANNELS];
+static volatile int sFieldPaused = -1; /* the channel portMusicFieldPause keeps where it is, -1 none */
+static unsigned sStartAfter;           /* portMusicStartAfter's, in game frames */
 #define HOLD_SECONDS 2
 
 static int sNext = -1;       /* portMusicNext's track */
@@ -1507,7 +1667,7 @@ static void mixFiles(short* out, unsigned frames, int ch, int rate) {
         {
             /* a handed-over file (takeOver): at its level until the stream's own volume reaches it (or for
                HOLD_SECONDS, then down to the stream's own over half a second) */
-            float v = sChan[c].volume;
+            float v = c == sFieldPaused ? -1.f : sChan[c].volume;
             if (sChan[c].hold > 0.f) {
                 const unsigned limit = (unsigned)rate * HOLD_SECONDS;
                 if (v >= sChan[c].hold) {
@@ -1653,6 +1813,7 @@ static void bindAs(int chan, Source* s, int serial) {
     sChan[chan].started = 0;
     sChan[chan].hold = 0.f;
     sChan[chan].holdFrames = 0;
+    sChan[chan].startAt = 0;
     sChan[chan].playing = 0;
     sChan[chan].serial = s != NULL ? serial : 0;
     UNLOCK();
@@ -1802,10 +1963,41 @@ static void startHeld(int chan) {
 
 static unsigned sMenuAt; /* sLogFrame a battle menu was last up at (portMusicBattleMenuUp), 0 never */
 static int sMenuPartner;
+static int sMenuChose; /* (the player has begun to choose, and nothing that uses the turn is settled yet) */
+static int sMenuGoesOn; /* (settled with a choice still to be made: portMusicBattleCommandMade) */
 
-void portMusicBattleMenuUp(int partner) {
+/* a command being chosen: a menu gone for 20 frames is gone (not a ring's steps between lists), or for 10 s when the
+   turn's choice comes back after what was settled (a swap of places on its way) */
+static int battleMenuUp(void) {
+    return sMenuAt != 0 && sLogFrame - sMenuAt <= (sMenuGoesOn ? 600u : 20u);
+}
+
+void portMusicBattleMenuUp(int partner, int chose) {
+    static int sNeed = -1;
+    if (sNeed < 0) {
+        const char* e = getenv("TTYD_MUSIC_THINK_PRESS");
+        sNeed = e == NULL || e[0] != '0';
+    }
+    if (!battleMenuUp()) {
+        sMenuChose = 0; /* (a new turn's) */
+    }
+    sMenuGoesOn = 0;
     sMenuAt = sLogFrame != 0 ? sLogFrame : 1;
     sMenuPartner = partner != 0;
+    sMenuChose |= chose || !sNeed;
+}
+
+void portMusicBattleCommandMade(int goesOn) {
+    if (portMusicLogOn() && sMenuAt != 0) {
+        printf("[music log] frame %u: a battle command settled%s\n", sLogFrame,
+               goesOn ? ", the turn's choice still to be made" : "");
+        fflush(stdout);
+    }
+    sMenuGoesOn = goesOn != 0;
+    if (!goesOn) {
+        sMenuAt = 0; /* (the music comes back at once) */
+        sMenuChose = 0;
+    }
 }
 
 /* Tests ($TTYD_MUSIC_LOG): the files heard this frame, logged when the set changes ("[music log] frame N: heard:
@@ -1984,7 +2176,7 @@ void portMusicSync(void) {
        them; the music is made per 5 ms of the game's sound, so the two never part (a pause stops both) */
     for (c = 0; c < CHANNELS; c++) {
         Source* s = sChan[c].src;
-        if (s == NULL || s->ended || !sChan[c].started || sChan[c].volume < 0.f) {
+        if (s == NULL || s->ended || !sChan[c].started || sChan[c].volume < 0.f || c == sFieldPaused) {
             continue;
         }
         sChan[c].playing++;
@@ -2005,23 +2197,30 @@ void portMusicSync(void) {
         }
     }
     {
-        /* the remake's Think layers: once a battle menu (Mario's or the partner's ring, a list of it) has been up
-           for the remake's while (portMusicBattleMenuUp); a menu gone for 20 frames is gone (not a ring's steps
-           between lists) */
+        /* the remake's Think layers: once a battle command has been chosen at (Mario's or the partner's) for the
+           remake's while (portMusicBattleMenuUp), counted from the player's first choosing to what settles it */
         static unsigned sMenuFrames;
+        static int sTimed; /* (this turn's while and crossfade looked up: at its start, or as its music opens) */
         int menu = 0, alt = 0;
-        const int up = sMenuAt != 0 && sLogFrame - sMenuAt <= 20;
+        const int up = battleMenuUp();
         for (c = 0; c < CHANNELS; c++) {
             alt |= sChan[c].src != NULL && sChan[c].src->hasAlt;
         }
-        sMenuFrames = up ? sMenuFrames + 1 : 0;
-        if (alt && sMenuFrames == 1) {
+        sMenuFrames = up && sMenuChose ? sMenuFrames + 1 : 0;
+        sTimed &= sMenuFrames > 1;
+        if (alt && sMenuFrames != 0 && !sTimed) {
             float d = sThinkDelayMs[sMenuPartner], f = sThinkFadeMs;
+            sTimed = 1;
             const char* e = getenv("TTYD_MUSIC_THINK_MS");
             if (e != NULL && sscanf(e, "%f,%f", &d, &f) == 2) {
                 sThinkDelayMs[0] = sThinkDelayMs[1] = d;
-            } else if (portRemakeMusicThinkTimes(sMenuPartner, &d, &f)) {
-                sThinkDelayMs[sMenuPartner] = d;
+            } else {
+                /* (the other's too: a swap of places carries the while on) */
+                float o = sThinkDelayMs[!sMenuPartner];
+                if (portRemakeMusicThinkTimes(!sMenuPartner, &o, &f) && portRemakeMusicThinkTimes(sMenuPartner, &d, &f)) {
+                    sThinkDelayMs[!sMenuPartner] = o;
+                    sThinkDelayMs[sMenuPartner] = d;
+                }
             }
             sThinkFadeMs = f;
             if (portMusicLogOn()) {
@@ -2102,6 +2301,9 @@ void portMusicStreamVolume(int chan, float volume) {
                    sChan[chan].src->pos);
             fflush(stdout);
             sLogged[chan] = volume;
+        }
+        if (!sChan[chan].started && sLogFrame < sChan[chan].startAt) {
+            return; /* (the room's music before it still going out: from its start once that has gone) */
         }
         LOCK();
         if (!sChan[chan].started && volume >= 0.f) {
@@ -2204,8 +2406,9 @@ static int kindOf(const char* name) {
 typedef struct File {
     char path[512];
     char name[64]; /* without its extension */
-    int track;     /* the track it is named after, or -1 */
+    int track;     /* the track it is named after (its game name or a readable one, music_names.h), or -1 */
     int kind;      /* KIND_FIELD or KIND_BATTLE for the shuffle, else KIND_NONE */
+    char mod[64];  /* the mod it is from (its name), "" the music folder's */
 } File;
 
 static File* sFiles;
@@ -2223,6 +2426,14 @@ static int trackNamed(const char* name) {
         if (n[0] != '\0' && strcasecmp(n, name) == 0) {
 #endif
             return i;
+        }
+    }
+    {
+        const char* readable = portMusicNameTrack(name); /* (petalburg: BGM_STG1_NOK1) */
+        for (i = 1; readable != NULL && i < portBgmCount(); i++) {
+            if (strcmp(portBgmName(i), readable) == 0) {
+                return i;
+            }
         }
     }
     return -1;
@@ -2254,6 +2465,7 @@ static void addFileTo(File* to, int* count, const char* dir, const char* file, i
         return; /* no decoder for it in this build */
     }
     f = &to[*count];
+    f->mod[0] = '\0';
     snprintf(f->path, sizeof(f->path), "%s/%s", dir, file);
     memcpy(f->name, file, len);
     f->name[len] = '\0';
@@ -2311,6 +2523,94 @@ static void scanDirTo(File* to, int* count, const char* dir, int battleDir) {
     closedir(d);
 #endif
 }
+
+/* ---- Mods' music (port/include/port/music.h portMusicSetModFiles) ---- */
+
+typedef struct ModFile {
+    char path[512];
+    char mod[64];
+    int battle;
+} ModFile;
+
+static ModFile* sModFiles; /* (under LOCK: the mods hand them over on the game thread, the scan thread reads them) */
+static int sModCount;
+static volatile int sModDirty; /* a hand-over not scanned yet */
+static unsigned sModGen;       /* each list taken for a hand-over (the soundtrack's signature: playing music follows
+                                  the new list, never a restart from the old one while the new one is made) */
+
+void portMusicSetModFiles(const char* const* paths, const char* const* mods, const int* battle, int count) {
+    ModFile* list = NULL;
+    ModFile* old;
+    int i, n = 0;
+    if (count > MAX_FILES / 2) {
+        count = MAX_FILES / 2; /* (the folder's keep room of their own) */
+    }
+    if (count > 0) {
+        list = calloc((size_t)count, sizeof(ModFile));
+    }
+    for (i = 0; list != NULL && i < count; i++) {
+        if (paths[i] == NULL || strlen(paths[i]) >= sizeof(list[n].path)) {
+            continue;
+        }
+        snprintf(list[n].path, sizeof(list[n].path), "%s", paths[i]);
+        snprintf(list[n].mod, sizeof(list[n].mod), "%s", mods != NULL && mods[i] != NULL ? mods[i] : "a mod");
+        list[n].battle = battle != NULL && battle[i];
+        n++;
+    }
+    LOCK();
+    old = sModFiles;
+    if (n == sModCount && (n == 0 || (old != NULL && list != NULL && memcmp(old, list, (size_t)n * sizeof(ModFile)) == 0))) {
+        UNLOCK();
+        free(list); /* (the same files as before: another kind of mod changed; what plays goes on) */
+        return;
+    }
+    sModFiles = list;
+    sModCount = n;
+    sModDirty = 1;
+    UNLOCK();
+    free(old);
+    printf("[music] mods' music: %d files from the mods on\n", n);
+    fflush(stdout);
+}
+
+int portMusicModFileCount(void) {
+    return sModCount;
+}
+
+/* the mods' files first (the higher mod's first), so a lookup finds a mod's before the music folder's */
+static void addModFilesTo(File* to, int* count) {
+    int i;
+    LOCK();
+    for (i = 0; i < sModCount; i++) {
+        const ModFile* m = &sModFiles[i];
+        const char* slash = strrchr(m->path, '/');
+        char dir[512];
+        const int before = *count;
+        if (slash == NULL || (size_t)(slash - m->path) >= sizeof(dir)) {
+            continue;
+        }
+        memcpy(dir, m->path, (size_t)(slash - m->path));
+        dir[slash - m->path] = '\0';
+        addFileTo(to, count, dir, slash + 1, m->battle);
+        if (*count > before) {
+            snprintf(to[before].mod, sizeof(to[before].mod), "%s", m->mod);
+        }
+    }
+    UNLOCK();
+}
+
+/* a file plays: the mods' while their mod is on, the music folder's with Your music on */
+static int fileOn(const File* f) {
+    return f->mod[0] != '\0' || (sCustom != NULL && *sCustom);
+}
+
+/* any file may play now (Your music on, or a mod's music) */
+static int filesOn(void) {
+    return (sCustom != NULL && *sCustom) || sModCount > 0;
+}
+
+/* the mod a file at path is from ("" the music folder's, or none) */
+static const char* modOfPath(const char* path);
 
 static void makeDir(const char* path) {
 #ifdef _WIN32
@@ -2382,10 +2682,13 @@ static void writeTrackList(void) {
         return;
     }
     fprintf(f, "Paper Cut: your music in place of the game's (Settings > Audio > Soundtrack: Your music).\n"
-               "Name a file after the track it replaces, as below: BGM_STG1_NOK1.ogg plays in Petalburg.\n"
-               "WAV always; OGG, MP3 and FLAC where this build has their decoders.\n"
+               "Name a file after the track it replaces, as below: BGM_STG1_NOK1.ogg plays in Petalburg\n"
+               "(or by its readable name, in brackets: petalburg.ogg).\n"
+               "WAV and OPUS always; OGG, MP3 and FLAC where this build has their decoders.\n"
                "A file loops at its LOOPSTART and LOOPLENGTH (or LOOPEND) tags, in samples,\n"
                "or a WAV's sampler loop; otherwise the whole file loops. Jingles play once.\n"
+               "A text file of the same name ending .loop (BGM_STG1_NOK1.loop) with LOOPSTART=n\n"
+               "and LOOPLENGTH=n (or LOOPEND=n) lines gives the loop instead.\n"
                "Soundtrack \"Yours and the game's, shuffled\" also picks files with other names\n"
                "(as field music; in a folder named battle, as battle music).\n"
                "Names starting BGM_M_ are a place's music as heard walking between its rooms.\n");
@@ -2395,7 +2698,12 @@ static void writeTrackList(void) {
         for (i = 1; i < portBgmCount(); i++) {
             const char* n = portBgmName(i);
             if (n[0] != '\0' && kindOf(n) == kind) {
-                fprintf(f, "%s\n", n);
+                const char* readable = portMusicNameOf(n);
+                if (readable != NULL) {
+                    fprintf(f, "%s (%s)\n", n, readable);
+                } else {
+                    fprintf(f, "%s\n", n);
+                }
             }
         }
     }
@@ -2414,13 +2722,56 @@ static int SDLCALL folderMake(void* unused) {
 }
 
 static int musicRescan(int ahead);
+static void scanDrop(void);
+static int sModTaking; /* the scan under way was asked for by the mods' change: taken as soon as it is done */
+static int sRescans; /* each look at the folder made here (portMusicRescans) */
 
 int portMusicRescan(void) {
     return musicRescan(0);
 }
 
+/* Tests ($TTYD_MUSIC_MODS, port/music.h): mods' folders' music/ files handed over as port/mods/mods.cpp would */
+static void testModsFromEnv(void) {
+    static int sDone;
+    const char* env = getenv("TTYD_MUSIC_MODS");
+    char roots[2048];
+    char* root;
+    File* found;
+    const char* paths[MAX_FILES / 2];
+    const char* mods[MAX_FILES / 2];
+    int battle[MAX_FILES / 2];
+    char names[8][64];
+    int count = 0, n = 0, r = 0, i;
+    if (sDone || env == NULL || env[0] == '\0' || strlen(env) >= sizeof(roots)) {
+        return;
+    }
+    sDone = 1;
+    found = calloc(MAX_FILES, sizeof(File)); /* (scanDirTo fills up to MAX_FILES) */
+    if (found == NULL) {
+        return;
+    }
+    snprintf(roots, sizeof(roots), "%s", env);
+    for (root = strtok(roots, ";"); root != NULL && r < 8; root = strtok(NULL, ";"), r++) {
+        char dir[600];
+        const int from = count;
+        snprintf(names[r], sizeof(names[r]), "%s", baseName(root));
+        snprintf(dir, sizeof(dir), "%s/music", root);
+        scanDirTo(found, &count, dir, 0);
+        snprintf(dir, sizeof(dir), "%s/music/battle", root);
+        scanDirTo(found, &count, dir, 1);
+        for (i = from; i < count && n < MAX_FILES / 2; i++, n++) {
+            paths[n] = found[i].path;
+            mods[n] = names[r];
+            battle[n] = strstr(found[i].path, "/music/battle/") != NULL;
+        }
+    }
+    portMusicSetModFiles(paths, mods, battle, n);
+    free(found);
+}
+
 static int musicRescan(int ahead) {
     char battle[600];
+    testModsFromEnv();
     if (sFolder[0] == '\0') {
         snprintf(sFolder, sizeof(sFolder), "%s/music", portPracticeUserDir());
     }
@@ -2441,11 +2792,25 @@ static int musicRescan(int ahead) {
             writeTrackList();
         }
     }
-    scanDirTo(sFiles, &sFileCount, sFolder, 0);
-    snprintf(battle, sizeof(battle), "%s/battle", sFolder);
-    scanDirTo(sFiles, &sFileCount, battle, 1);
-    sScanned = 1;
-    return sFileCount;
+    if (sModDirty || sModTaking) {
+        sModDirty = 0;
+        sModGen++;
+    }
+    scanDrop(); /* (a look made before this one: never taken over it at the next room change) */
+    addModFilesTo(sFiles, &sFileCount);
+    {
+        const int mods = sFileCount;
+        scanDirTo(sFiles, &sFileCount, sFolder, 0);
+        snprintf(battle, sizeof(battle), "%s/battle", sFolder);
+        scanDirTo(sFiles, &sFileCount, battle, 1);
+        sScanned = 1;
+        sRescans++;
+        return sFileCount - mods; /* (the folder's: the mods' are the Mods page's) */
+    }
+}
+
+int portMusicRescans(void) {
+    return sRescans;
 }
 
 /* The look for files added while playing, at each room change (Your music on), made by a thread of its own: read on
@@ -2454,12 +2819,14 @@ static int musicRescan(int ahead) {
    file added is found a room or two later. The first look, and one asked for in Settings, read here as before */
 static File* sScanFiles;
 static int sScanCount;
+static int sScanStale; /* the scan under way began before a newer look or a mods' change: dropped when done */
 static SDL_AtomicInt sScanState; /* 0 none, 1 scanning, 2 done (its list not taken yet) */
 
 static int SDLCALL scanThread(void* unused) {
     char battle[600];
     (void)unused;
     sScanCount = 0;
+    addModFilesTo(sScanFiles, &sScanCount);
     scanDirTo(sScanFiles, &sScanCount, sFolder, 0);
     snprintf(battle, sizeof(battle), "%s/battle", sFolder);
     scanDirTo(sScanFiles, &sScanCount, battle, 1);
@@ -2467,9 +2834,25 @@ static int SDLCALL scanThread(void* unused) {
     return 0;
 }
 
+/* The look made or being made is out of date (the folder read again in Settings, a mod turned on or off): a list
+   waiting is let go now, one still being made as soon as its thread is done */
+static void scanDrop(void) {
+    const int state = SDL_GetAtomicInt(&sScanState);
+    sModTaking = 0;
+    sScanStale = state == 1;
+    if (state == 2) {
+        SDL_SetAtomicInt(&sScanState, 0);
+    }
+}
+
+/* a finished list taken (one out of date let go) */
 static void scanTake(void) {
     File* t;
     if (SDL_GetAtomicInt(&sScanState) != 2) {
+        return;
+    }
+    if (sScanStale) {
+        scanDrop();
         return;
     }
     t = sFiles;
@@ -2478,6 +2861,10 @@ static void scanTake(void) {
     sFileCount = sScanCount;
     sRoomCount = 0;
     SDL_SetAtomicInt(&sScanState, 0);
+    if (sModTaking) {
+        sModTaking = 0;
+        sModGen++;
+    }
 }
 
 static void scanAhead(void) {
@@ -2511,7 +2898,7 @@ const char* portMusicFolder(void) {
 static const File* fileFor(int track) {
     int i;
     for (i = 0; i < sFileCount; i++) {
-        if (sFiles[i].track == track) {
+        if (sFiles[i].track == track && fileOn(&sFiles[i])) {
             return &sFiles[i];
         }
     }
@@ -2525,7 +2912,7 @@ static const File* fileForEntry(const PortRemakeTrack* e) {
         return NULL;
     }
     for (i = 0; i < sFileCount; i++) {
-        if (portRemakeNameIs(e, sFiles[i].name)) {
+        if (fileOn(&sFiles[i]) && portRemakeNameIs(e, sFiles[i].name)) {
             return &sFiles[i];
         }
     }
@@ -2549,6 +2936,9 @@ static const File* fileForIn(int track, const char* map) {
 static const File* fileNamed(const char* name) {
     int i;
     for (i = 0; name != NULL && name[0] != '\0' && i < sFileCount; i++) {
+        if (!fileOn(&sFiles[i])) {
+            continue;
+        }
 #ifdef _WIN32
         if (_stricmp(sFiles[i].name, name) == 0) {
 #else
@@ -2566,7 +2956,7 @@ static const File* fileNamed(const char* name) {
    none: the linked game's own plays */
 static const File* pm64File(int song) {
     char name[64];
-    if (sCustom == NULL || !*sCustom || song < 0 || !portPm64SongFileName(song, name, sizeof(name))) {
+    if (!filesOn() || song < 0 || !portPm64SongFileName(song, name, sizeof(name))) {
         return NULL;
     }
     return fileNamed(name);
@@ -2575,7 +2965,7 @@ static const File* pm64File(int song) {
 static const File* spmFile(const char* stream) {
     char named[64], plain[96];
     const File* f;
-    if (sCustom == NULL || !*sCustom || !portSpmMusicFileNames(stream, named, sizeof(named), plain, sizeof(plain))) {
+    if (!filesOn() || !portSpmMusicFileNames(stream, named, sizeof(named), plain, sizeof(plain))) {
         return NULL;
     }
     f = fileNamed(named);
@@ -2588,6 +2978,16 @@ static const char* baseName(const char* path) {
     return slash != NULL ? slash + 1 : path;
 }
 
+static const char* modOfPath(const char* path) {
+    int i;
+    for (i = 0; path != NULL && i < sFileCount; i++) {
+        if (strcmp(sFiles[i].path, path) == 0) {
+            return sFiles[i].mod;
+        }
+    }
+    return "";
+}
+
 /* f opened in place of what (Paper Mario 64's "Jr. Troopa Battle", ...) for track, its path into path; logged with
    its loop ("[music] BGM_CHUBOSS_BATTLE1: your PM64_JR_TROOPA_BATTLE.flac in place of ...") */
 static Source* openOwnFor(const File* f, const char* track, const char* what, int loop, char* path, size_t pathSize) {
@@ -2596,11 +2996,13 @@ static Source* openOwnFor(const File* f, const char* track, const char* what, in
         snprintf(path, pathSize, "%s", f->path);
         portDiscoverUsed("linked_music_files");
         if (s->dec.loopEnd != 0) {
-            printf("[music] %s: your %s in place of %s (%u Hz, its loop %u to %u)\n", track, baseName(f->path), what,
-                   (unsigned)s->dec.rate, s->dec.loopStart, s->dec.loopEnd);
+            printf("[music] %s: your %s in place of %s (%u Hz, its loop %u to %u)%s%s\n", track, baseName(f->path),
+                   what, (unsigned)s->dec.rate, s->dec.loopStart, s->dec.loopEnd, f->mod[0] ? " from the mod " : "",
+                   f->mod);
         } else {
-            printf("[music] %s: your %s in place of %s (%u Hz, %s)\n", track, baseName(f->path), what,
-                   (unsigned)s->dec.rate, loop ? "no loop tags: loops as a whole" : "plays once");
+            printf("[music] %s: your %s in place of %s (%u Hz, %s)%s%s\n", track, baseName(f->path), what,
+                   (unsigned)s->dec.rate, loop ? "no loop tags: loops as a whole" : "plays once",
+                   f->mod[0] ? " from the mod " : "", f->mod);
         }
     } else {
         printf("[music] %s: your %s can't be read: %s plays\n", track, baseName(f->path), what);
@@ -2628,21 +3030,58 @@ static unsigned randBelow(unsigned n) {
     return (unsigned)(((sRand * 0x2545F4914F6CDD1Dull) >> 32) % n);
 }
 
-/* the disc's own tracks of a kind, without the BGM_M_ ones (the same songs) */
+/* 1 if track i can be picked for a track of the kind: not a BGM_M_ one (the same songs), nor one whose stream isn't on
+   the disc (BGM_BOSS_STG5_SHIP1: a fight that got it was silent to its end, the usual theme asked for in its place
+   being shuffled to it again) */
+static int discPickable(int i, int kind, int notThis) {
+    const char* name = portBgmName(i);
+    return i != notThis && !prefix(name, "BGM_M_") && kindOf(name) == kind && portBgmOnDisc(i);
+}
+
+/* tests: $TTYD_SHUFFLE_PICKS="BGM_A,BGM_B,...": the battle tracks' picks in turn, a room's each, then by chance again;
+   one the shuffle doesn't offer is by chance too. -1 none */
+static int testPick(int kind, int notThis) {
+    static const char* sAt;
+    static int sRead;
+    char name[64];
+    size_t n;
+    int i;
+    if (!sRead) {
+        sRead = 1;
+        sAt = getenv("TTYD_SHUFFLE_PICKS");
+    }
+    if (kind != KIND_BATTLE || sAt == NULL || sAt[0] == '\0') {
+        return -1;
+    }
+    n = strcspn(sAt, ",");
+    snprintf(name, sizeof(name), "%.*s", (int)n, sAt);
+    sAt += n + (sAt[n] == ',');
+    for (i = 1; i < portBgmCount(); i++) {
+        if (strcmp(portBgmName(i), name) == 0 && discPickable(i, kind, notThis)) {
+            return i;
+        }
+    }
+    printf("[music] shuffle: %s is not offered\n", name);
+    fflush(stdout);
+    return -1;
+}
+
+/* one of the disc's own tracks of a kind */
 static int discPick(int kind, int notThis, int* count) {
     int i, n = 0, pick, at = 0;
     for (i = 1; i < portBgmCount(); i++) {
-        const char* name = portBgmName(i);
-        n += !prefix(name, "BGM_M_") && kindOf(name) == kind && i != notThis;
+        n += discPickable(i, kind, notThis);
     }
     *count = n;
     if (n == 0) {
         return -1;
     }
+    if ((pick = testPick(kind, notThis)) > 0) {
+        return pick;
+    }
     pick = (int)randBelow((unsigned)n);
     for (i = 1; i < portBgmCount(); i++) {
-        const char* name = portBgmName(i);
-        if (!prefix(name, "BGM_M_") && kindOf(name) == kind && i != notThis && at++ == pick) {
+        if (discPickable(i, kind, notThis) && at++ == pick) {
             return i;
         }
     }
@@ -2670,7 +3109,7 @@ int portMusicPick(int id, int ch) {
         memcpy(sRoomMap, gp->currentMapName, sizeof(sRoomMap));
         sRoomMap[sizeof(sRoomMap) - 1] = '\0';
         sRoomCount = 0;
-        if (*sCustom) {
+        if (filesOn()) {
             /* files added while playing: the last room change's look taken, the next one begun (scanAhead) */
             scanTake();
             scanAhead();
@@ -2701,9 +3140,9 @@ int portMusicPick(int id, int ch) {
         }
     }
     disc = discPick(kind, id, &discCount);
-    if (*sShuffleCustom && *sCustom) {
+    if (*sShuffleCustom) {
         for (i = 0; i < sFileCount; i++) {
-            fileCount += sFiles[i].kind == kind;
+            fileCount += sFiles[i].kind == kind && fileOn(&sFiles[i]);
         }
     }
     r = discCount + fileCount > 0 ? (int)randBelow((unsigned)(discCount + fileCount)) : 0;
@@ -2716,7 +3155,7 @@ int portMusicPick(int id, int ch) {
     if (r >= discCount && fileCount > 0) {
         int at = r - discCount;
         for (i = 0; i < sFileCount; i++) {
-            if (sFiles[i].kind == kind && at-- == 0) {
+            if (sFiles[i].kind == kind && fileOn(&sFiles[i]) && at-- == 0) {
                 sRoom[sRoomCount].disc = id; /* the game's own stream runs under the file */
                 sRoom[sRoomCount].file = i;
                 snprintf(sNextFile, sizeof(sNextFile), "%s", sFiles[i].path);
@@ -2751,6 +3190,42 @@ void portMusicPortMapChange(void) {
     }
 }
 
+float portMusicSilenceNow(int ch) {
+    const int c = psbgm[ch].listId != 0xFFFFFFFFu ? (int)psbgm[ch].streamId : -1;
+    char path[512] = "";
+    if (c < 0 || c >= CHANNELS) {
+        return 1.f;
+    }
+    LOCK();
+    if (sChan[c].src != NULL && sChan[c].src->song < 0) {
+        snprintf(path, sizeof(path), "%s", sChan[c].src->path);
+    }
+    UNLOCK();
+    return path[0] != '\0' ? portRemakeMusicSilenceNow(path) : 1.f;
+}
+
+int portMusicFightOwn(int id, int ch) {
+    char path[512] = "";
+    int c;
+    declare();
+    if (ch != 1 || portNostalgicWorn()) {
+        return 0;
+    }
+    if (!portFightBgmIsWin(id)) {
+        return *sShuffle == 0 && portRemakeMusicHasFight(id, gp->currentMapName);
+    }
+    c = psbgm[1].listId != 0xFFFFFFFFu ? (int)psbgm[1].streamId : -1;
+    if (c < 0 || c >= CHANNELS) {
+        return 0;
+    }
+    LOCK();
+    if (sChan[c].src != NULL && sChan[c].src->song < 0) {
+        snprintf(path, sizeof(path), "%s", sChan[c].src->path);
+    }
+    UNLOCK();
+    return path[0] != '\0' && portRemakeMusicFightWon(path);
+}
+
 int portMusicBgmHeard(char* out, int size) {
     int ch, n = 0;
     out[0] = '\0';
@@ -2762,6 +3237,91 @@ int portMusicBgmHeard(char* out, int size) {
         }
     }
     return n;
+}
+
+int portMusicChannelIsRemake(int ch) {
+    const int c = ch >= 0 && ch < 2 && psbgm[ch].listId != 0xFFFFFFFFu ? (int)psbgm[ch].streamId : -1;
+    int is = 0;
+    if (c >= 0 && c < CHANNELS) {
+        LOCK();
+        is = sChan[c].src != NULL && sChan[c].src->dec.read == portRemakeMusicStreamRead;
+        UNLOCK();
+    }
+    return is;
+}
+
+int portMusicPlayersOwn(int id) {
+    char path[512], name[160];
+    int pinned = 0;
+    declare();
+    if (id <= 0 || id >= portBgmCount()) {
+        return 0;
+    }
+    (void)portPgBattleThemePinned(id, &pinned);
+    return pinned || *sShuffle || portJukeboxPlaying() > 0 || portNostalgicWorn() || portSoundRemapBgm(id) != id ||
+           (filesOn() && fileForIn(id, gp->currentMapName) != NULL) ||
+           portSpmBossMusicFor(id, path, sizeof(path), name, sizeof(name)) || portPm64MusicBossFor(portBgmName(id)) >= 0 ||
+           portSsMusicFor(id, gp->currentMapName, path, sizeof(path), name, sizeof(name)) ||
+           portMoreMusicFor(id, gp->currentMapName, path, sizeof(path), name, sizeof(name)) ||
+           portPlaceMusicPicked(PORT_PLACE_MUSIC_REMAKE, portBgmName(id)) != NULL ||
+           portRemakeMusicPlayerPicked(id, gp->currentMapName);
+}
+
+int portMusicFromDisc(int id) {
+    char path[512], name[160];
+    return id > 0 && id < portBgmCount() && !portMusicPlayersOwn(id) &&
+           !portSpmMusicFor(id, gp->currentMapName, path, sizeof(path), name, sizeof(name)) &&
+           portPm64MusicPick(portBgmName(id), gp->currentMapName) < 0;
+}
+
+int portMusicChannelIsDisc(int ch) {
+    const int c = ch >= 0 && ch < 2 && bgmAudible(ch) ? (int)psbgm[ch].streamId : -1;
+    int is = 0;
+    if (c >= 0 && c < CHANNELS) {
+        LOCK();
+        is = sChan[c].src == NULL;
+        UNLOCK();
+    }
+    return is;
+}
+
+void portMusicStartAfter(unsigned ms) {
+    sStartAfter = ms * 60u / 1000u;
+}
+
+void portMusicFieldPause(int on) {
+    const int c = on && portMusicChannelIsRemake(0) ? (int)psbgm[0].streamId : -1;
+    if (c != sFieldPaused && portMusicLogOn()) {
+        const int k = c >= 0 ? c : sFieldPaused;
+        printf("[music log] frame %u: the room's music %s at its frame %u\n", sLogFrame, c >= 0 ? "waits" : "goes on",
+               k >= 0 && sChan[k].src != NULL ? sChan[k].src->pos : 0u);
+        fflush(stdout);
+    }
+    sFieldPaused = c;
+}
+
+void portMusicFieldFight(int on) {
+    const int c = psbgm[0].listId != 0xFFFFFFFFu ? (int)psbgm[0].streamId : -1;
+    if (c < 0 || c >= CHANNELS) {
+        return;
+    }
+    LOCK();
+    if (sChan[c].src != NULL && sChan[c].src->dec.read == portRemakeMusicStreamRead) {
+        portRemakeMusicStreamField(sChan[c].src->dec.d, on);
+    }
+    UNLOCK();
+}
+
+void portMusicZoneLevels(const float* level) {
+    const int c = psbgm[0].listId != 0xFFFFFFFFu ? (int)psbgm[0].streamId : -1;
+    if (c < 0 || c >= CHANNELS) {
+        return;
+    }
+    LOCK();
+    if (sChan[c].src != NULL && sChan[c].src->dec.read == portRemakeMusicStreamRead) {
+        portRemakeMusicStreamZones(sChan[c].src->dec.d, level);
+    }
+    UNLOCK();
 }
 
 /* a fight's own music (BGM_ZAKO_BATTLE1, a boss's): the remake's battle music has parts */
@@ -2864,7 +3424,7 @@ int portMusicStreamStart(int chan, int cat) {
     sStartChan = chan;
     sTookOver = 0;
     sChanSig[chan] = settingsSig();
-    if (next > 0 && next < portBgmCount() && *sCustom && path[0] == '\0') {
+    if (next > 0 && next < portBgmCount() && filesOn() && path[0] == '\0') {
         /* a linked game's boss theme as the player's own file (spmFile, pm64File): first, over a file for the
            track itself (BGM_CHUBOSS_BATTLE1.ogg), as the boss's own theme is over the track's */
         char spm[300], name[64], what[120];
@@ -2882,7 +3442,7 @@ int portMusicStreamStart(int chan, int cat) {
             ownTried = own;
         }
     }
-    if (s == NULL && next > 0 && next < portBgmCount() && *sCustom) {
+    if (s == NULL && next > 0 && next < portBgmCount() && filesOn()) {
         track = portBgmName(next);
         if (path[0] == '\0' && !disc && (f = fileForIn(next, gp->currentMapName)) != NULL) {
             snprintf(path, sizeof(path), "%s", f->path);
@@ -2892,8 +3452,9 @@ int portMusicStreamStart(int chan, int cat) {
             loop = kindOf(track) != KIND_JINGLE;
             s = startOpen(path, base != NULL ? base + 1 : path, loop, NULL, NULL, 0);
             if (s != NULL) {
-                printf("[music] %s: %s (%d Hz%s)\n", track, s->name, s->dec.rate,
-                       s->dec.loopEnd != 0 ? ", its own loop" : "");
+                const char* mod = modOfPath(path);
+                printf("[music] %s: %s (%d Hz%s)%s%s\n", track, s->name, s->dec.rate,
+                       s->dec.loopEnd != 0 ? ", its own loop" : "", mod[0] ? " from the mod " : "", mod);
             } else {
                 printf("[music] %s: %s can't be read\n", track, path);
             }
@@ -3052,7 +3613,16 @@ int portMusicStreamStart(int chan, int cat) {
     bind(chan, s, path, s != NULL && song >= 0 ? song : -1, loop);
     if (s != NULL) {
         startHeld(chan);
+        if (sStartAfter > 0 && s->dec.read == portRemakeMusicStreamRead) {
+            sChan[chan].startAt = sLogFrame + sStartAfter; /* (nothing once started: a file handed over goes on) */
+            if (portMusicLogOn()) {
+                printf("[music log] frame %u: %s begins %u frames on, after the room's before\n", sLogFrame, s->name,
+                       sStartAfter);
+                fflush(stdout);
+            }
+        }
     }
+    sStartAfter = 0;
     sTookOver = 0;
     gameOwnLog(chan, 0); /* (the stream before, if it was the game's: stopped by this start) */
     gameOwnLog(chan, s == NULL);
@@ -3092,7 +3662,8 @@ static unsigned settingsSig(void) {
         if (sKeys[i] != NULL) {
             v = *sKeys[i];
         } else if (!portSettingsExtraRaw(kKeys[i], &v)) {
-            v = strcmp(kKeys[i], "custom_music") == 0 || strcmp(kKeys[i], "pm64_boss_music") == 0; /* (on: theirs) */
+            v = strcmp(kKeys[i], "custom_music") == 0 || strcmp(kKeys[i], "pm64_boss_music") == 0 ||
+                strcmp(kKeys[i], "place_music") == 0; /* (on: theirs) */
         }
         h = sigMix(h, v);
     }
@@ -3112,6 +3683,7 @@ static unsigned settingsSig(void) {
     h = sigMix(h, portNostalgicWorn());      /* (Nostalgic Tunes put on or taken off: the disc's music, or back) */
     h = sigMix(h, (int)portPlaceMusicSerial()); /* (a place's pick changed: Audio > Soundtrack, Places' music) */
     h = sigMix(h, sCustom != NULL && *sCustom ? sFileCount : -1);
+    h = sigMix(h, (int)sModGen); /* (a mod's music turned on or off, or the order changed: Mods) */
     return h != 0 ? h : 1;
 }
 
@@ -3125,6 +3697,22 @@ void portMusicFollowSettings(void) {
     }
     sTick = 0;
     declare();
+    for (idx = 0; idx < 2; idx++) {
+        if (portPsndBgmOwed(idx) && gp != NULL && seqGetSeq() != SEQ_MAP_CHANGE && seqGetSeq() != SEQ_LOAD) {
+            portPsndBgmRestart(idx); /* (a switch left the channel with no stream: until the music is back) */
+        }
+    }
+    if (sModDirty && sScanned) {
+        /* (the room change's look, made or under way, is from before the change: never waited for the next room) */
+        scanDrop();
+        if (SDL_GetAtomicInt(&sScanState) == 0) {
+            sModDirty = 0;
+            sModTaking = 1;
+            scanAhead(); /* (listed by its own thread, as a room change's look is) */
+        }
+    } else if (sModTaking) {
+        scanTake(); /* (the mods' music changed: the new list taken now, so what plays follows at once) */
+    }
     sig = settingsSig();
     if (sig != sSeen) {
         sSeen = sig;
@@ -3163,6 +3751,8 @@ void portMusicFollowSettings(void) {
         printf("[music] soundtrack changed: %s on BGM channel %d %s\n", name, idx,
                ok ? "plays again from the new source" : "kept (it couldn't start again)");
         fflush(stdout);
-        sChanSig[chan] = sig; /* (the old stream's: not tried again) */
+        if (ok || !portPsndBgmOwed(idx)) {
+            sChanSig[chan] = sig; /* (the old stream's: not tried again) */
+        }
     }
 }

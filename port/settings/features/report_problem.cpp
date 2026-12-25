@@ -12,7 +12,9 @@
 // Tests: $TTYD_REPORT_PROBLEM_TEST=<frames> opens the list and makes the zip after that many frames of the
 // button drawn, as papercut-report-test.zip; "[report] ..." lines say what is in it.
 #include "port/build_id.h"
+#include "port/gpu_start.h"
 #include "port/flight.h"
+#include "port/net_feel.h"
 #include "port/offscreen.h"
 #include "port/online.h"
 #include "port/online_status.h"
@@ -222,7 +224,9 @@ const char* backendName() {
 std::string systemPart() {
   std::string text = portCrashSystemText();
   text += std::string("Build: ") + portBuildVersion() + "\nPlatform: " + SDL_GetPlatform() + "\nGraphics API: " +
-          backendName() + "\nSafe graphics at start: " + (portSafeGraphicsAtStart() ? "on" : "off") +
+          backendName() + (portGpuStartWhy()[0] != '\0' ? std::string(" (") + portGpuStartWhy() + ")" : std::string()) +
+          "\nSurface configured: " + std::to_string(aurora_get_surface_configure_count()) + " times" +
+          "\nSafe graphics at start: " + (portSafeGraphicsAtStart() ? "on" : "off") +
           "\nLast run: " +
           (portCrashReportFound() ? "crashed" : portLastRunStopped() ? "stopped on screen" : "no crash this start") +
           "\n";
@@ -237,6 +241,33 @@ std::string systemPart() {
   }
 #endif
   return text;
+}
+
+// The online recording as the game writes it: its first line, then a letter and whole numbers a line. Whatever else the
+// file came to hold (edited, damaged) stays out of the zip.
+std::string recordingText(const std::string& raw) {
+  static const char kFirst[] = "PCFEEL 1";
+  std::string out;
+  size_t at = 0;
+  while (at < raw.size()) {
+    size_t end = raw.find('\n', at);
+    end = end == std::string::npos ? raw.size() : end;
+    std::string line = raw.substr(at, end - at);
+    if (!line.empty() && line.back() == '\r') {
+      line.pop_back();
+    }
+    if (at == 0) {
+      if (line != kFirst) {
+        return "";
+      }
+      out = line + "\n";
+    } else if (line.size() > 2 && line[0] >= 'A' && line[0] <= 'Z' && line[1] == ' ' &&
+               line.find_first_not_of("0123456789:-| ", 1) == std::string::npos) {
+      out += line + "\n";
+    }
+    at = end + 1;
+  }
+  return out;
 }
 
 std::vector<Part> gather() {
@@ -260,6 +291,8 @@ std::vector<Part> gather() {
     diag.resize(portOnlineDiagnostics(diag.data(), diag.size()));
     add("online_diagnostics.txt", "the online diagnostics: the connection, no names or codes", diag);
   }
+  add("online_recording.txt", "how the last online game felt: delay, stalls and jumps (numbers only)",
+      recordingText(fileText(portNetFeelNewest())));
   add("settings.txt", "your settings' values (numbers only)", portCrashSettingsText());
   add("settings_changes.txt", "the settings you changed lately, and when", fileText(userFile("settings_changes.txt")));
   {

@@ -127,6 +127,7 @@ const bool sAdded = [] {
   portSettingsDeclare("supersample", 0, 0, 3);
   portSettingsDeclare("post_filter", 0, 0, 5);
   portSettingsDeclare("vrr", 0, 0, 1);
+  portSettingsDeclare("even_pacing", PORT_EVEN_PACING_DEFAULT, 0, 1);
   portSettingsDeclare("perf_overlay", 0, 0, 2);
   portSettingsDeclare("hdr", 0, 0, 1);
   portSettingsDeclare("hdr_paper_white", 200, 80, 400);
@@ -183,6 +184,11 @@ const bool sAdded = [] {
                         "For G-Sync and FreeSync screens: each frame shows as soon as it's ready, for less delay. "
                         "Other screens may tear. Best with Frame rate on the display's rate.",
                         0, "vrr", "vrr gsync freesync adaptive sync tearing pacing");
+  // port/src/aurora/vi_aurora.c (evenPacingInterval) and Aurora's 0131-0132: a frame ready early held for its turn
+  portSettingsAddToggle("Display", "Even frame pacing",
+                        "A frame that is ready early waits a moment for its turn, so frames reach the screen "
+                        "evenly spaced: smoother motion, for a millisecond or two more delay.",
+                        0, "even_pacing", "even frame pacing judder stutter smooth present timing frametime");
   portSettingsAddSection("Display", "HDR output",
                          "On an HDR display, the picture at the brightness you choose for white (paper white), "
                          "with the brightest highlights optionally a little brighter. The game itself is SDR; this "

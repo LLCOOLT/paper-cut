@@ -37,6 +37,8 @@ enum {
 #else
 #define PORT_ANISO_DEFAULT 4
 #endif
+/* even_pacing's default (Even frame pacing, display.cpp; vi_aurora.c gives Aurora the frames' interval) */
+#define PORT_EVEN_PACING_DEFAULT 1
 
 void portDisplayInit(void);
 /* Texture upscaling from its setting (upscale_aurora.c), at start: it applies

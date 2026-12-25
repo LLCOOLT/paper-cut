@@ -1,0 +1,181 @@
+From 1d3ffe9995013e0d17ae642d8cdb9f6ea965043c Mon Sep 17 00:00:00 2001
+From: LLCOOLT <114613597+LLCOOLT@users.noreply.github.com>
+Date: Mon, 21 Dec 2026 16:47:43 -0500
+Subject: [PATCH] pads: each controller gets a port of its own; identical pads
+ without serials keep theirs through a replug
+
+---
+ lib/gamepad.cpp | 128 ++++++++++++++++++++++++++++++++----------------
+ 1 file changed, 85 insertions(+), 43 deletions(-)
+
+diff --git a/lib/gamepad.cpp b/lib/gamepad.cpp
+index de1fe49..6b7a4be 100644
+--- a/lib/gamepad.cpp
++++ b/lib/gamepad.cpp
+@@ -13,6 +13,7 @@
+ #include <filesystem>
+ #include <string>
+ #include <utility>
++#include <vector>
+ 
+ using namespace std::string_view_literals;
+ 
+@@ -50,6 +51,9 @@ struct DevicePreference {
+ };
+ 
+ std::array<PortPreference, PAD_MAX_CONTROLLERS> g_portPreferences;
++// the controllers whose port was settled before: their port stays theirs while they are connected (SDL's own pick for
++// a new one is arbitrary, and the game moves them itself when a player chooses)
++std::vector<Uint32> g_settledControllers;
+ DevicePreference g_devicePreference;
+ bool g_portPreferencesLoaded = false;
+ 
+@@ -228,64 +232,102 @@ IdentityMatch identity_match(const ControllerIdentity& saved, const ControllerId
+              : IdentityMatch::None;
+ }
+ 
+-bool is_instance_claimed(const std::array<Uint32, PAD_MAX_CONTROLLERS>& claimedControllers, size_t claimedCount,
+-                         Uint32 instance) {
+-  return std::find(claimedControllers.begin(), claimedControllers.begin() + claimedCount, instance) !=
+-         claimedControllers.begin() + claimedCount;
+-}
+-
++// Every connected controller gets a port of its own, and a saved preference only decides who gets which where it can
++// tell the controllers apart. Two identical controllers without serial numbers (two DualSense or Xbox pads) match the
++// same saved identity, so among those the one already in the port stays in it (a replug leaves the other players
++// where they were), then the earliest plugged in takes a free one. A controller no preference claims keeps the port
++// it had when it was settled before (SDL's own pick for a new one can collide with a claimed port, or hand two
++// controllers the same), a new one takes the lowest port left: first a port nobody has saved for a controller, then one saved for a
++// controller that isn't connected (a controller with no port plays nothing). One the game let go (no port, settled
++// so) stays without one.
+ void apply_port_preferences() noexcept {
+   ensure_port_preferences_loaded();
+-  if (!std::any_of(g_portPreferences.begin(), g_portPreferences.end(),
+-                   [](const auto& preference) { return preference.state != PortPreferenceState::Unset; })) {
+-    return;
+-  }
+ 
++  struct Entry {
++    Uint32 instance;
++    GameController* controller;
++    int32_t current; // SDL's player index now, -1 none
++    int32_t oldPort; // the port it is settled in, -1 a new controller
++    int32_t port = -1;
++    bool parked = false; // settled with no port on purpose (let go): stays without one
++    ControllerIdentity identity;
++  };
++  std::vector<Entry> entries;
++  entries.reserve(g_GameControllers.size());
+   for (auto& [instance, controller] : g_GameControllers) {
+     const int32_t player = SDL_GetGamepadPlayerIndex(controller.m_controller);
+-    if (player >= 0 && player < PAD_MAX_CONTROLLERS && g_portPreferences[player].state != PortPreferenceState::Unset) {
+-      // Keep SDL's default player assignment from taking explicitly configured ports
+-      SDL_SetGamepadPlayerIndex(controller.m_controller, -1);
++    const int32_t current = player >= 0 && player < PAD_MAX_CONTROLLERS ? player : -1;
++    const bool settled = std::find(g_settledControllers.begin(), g_settledControllers.end(), instance) !=
++                         g_settledControllers.end();
++    entries.push_back({instance, &controller, current, settled ? current : -1, -1, settled && current < 0,
++                       controller_identity(controller)});
++  }
++  std::sort(entries.begin(), entries.end(), [](const Entry& a, const Entry& b) { return a.instance < b.instance; });
++
++  std::array<bool, PAD_MAX_CONTROLLERS> portTaken{};
++  auto claim = [&](Entry& entry, uint32_t port) {
++    entry.port = static_cast<int32_t>(port);
++    portTaken[port] = true;
++  };
++  auto unclaimed = [](const Entry& entry) { return entry.port < 0 && !entry.parked; };
++
++  // Saved preferences: the one already in the port, then an exact match, then a same-model match (VID/PID)
++  for (const auto match : {IdentityMatch::Exact, IdentityMatch::Fallback}) {
++    for (int sticky = match == IdentityMatch::Exact ? 1 : 0; sticky >= 0; --sticky) {
++      for (uint32_t port = 0; port < g_portPreferences.size(); ++port) {
++        const auto& preference = g_portPreferences[port];
++        if (preference.state != PortPreferenceState::Controller || portTaken[port]) {
++          continue;
++        }
++        for (auto& entry : entries) {
++          if (unclaimed(entry) && (!sticky || entry.oldPort == static_cast<int32_t>(port)) &&
++              identity_match(preference.identity, entry.identity) == match) {
++            claim(entry, port);
++            break;
++          }
++        }
++      }
+     }
+   }
+ 
+-  std::array<Uint32, PAD_MAX_CONTROLLERS> claimedControllers{};
+-  size_t claimedCount = 0;
+-  for (uint32_t port = 0; port < g_portPreferences.size(); ++port) {
+-    const auto& preference = g_portPreferences[port];
+-    if (preference.state != PortPreferenceState::Controller) {
+-      continue;
++  // The rest keep their port when it is free and not saved for someone else, else take the lowest one left
++  for (auto& entry : entries) {
++    if (unclaimed(entry) && entry.oldPort >= 0 && !portTaken[entry.oldPort] &&
++        g_portPreferences[entry.oldPort].state == PortPreferenceState::Unset) {
++      claim(entry, entry.oldPort);
+     }
+-
+-    Uint32 fallbackInstance = 0;
+-    GameController* fallbackController = nullptr;
+-    for (auto& [instance, controller] : g_GameControllers) {
+-      if (is_instance_claimed(claimedControllers, claimedCount, instance)) {
++  }
++  for (const bool reserved : {false, true}) {
++    for (auto& entry : entries) {
++      if (!unclaimed(entry)) {
+         continue;
+       }
+-
+-      switch (identity_match(preference.identity, controller_identity(controller))) {
+-      case IdentityMatch::Exact:
+-        SDL_SetGamepadPlayerIndex(controller.m_controller, static_cast<int32_t>(port));
+-        claimedControllers[claimedCount++] = instance;
+-        fallbackController = nullptr;
+-        break;
+-      case IdentityMatch::Fallback:
+-        // Prefer any later exact match before claiming a fallback candidate
+-        if (fallbackController == nullptr) {
+-          fallbackInstance = instance;
+-          fallbackController = &controller;
++      for (uint32_t port = 0; port < PAD_MAX_CONTROLLERS; ++port) {
++        if (!portTaken[port] && (g_portPreferences[port].state == PortPreferenceState::Controller) == reserved) {
++          claim(entry, port);
++          break;
+         }
+-        continue;
+-      case IdentityMatch::None:
+-        continue;
+       }
+-      break;
+     }
++  }
+ 
+-    if (fallbackController != nullptr) {
+-      SDL_SetGamepadPlayerIndex(fallbackController->m_controller, static_cast<int32_t>(port));
+-      claimedControllers[claimedCount++] = fallbackInstance;
++  // Clear the ones that move first, so SDL never holds a port twice while it is rearranged
++  for (const auto& entry : entries) {
++    if (entry.port != entry.current) {
++      SDL_SetGamepadPlayerIndex(entry.controller->m_controller, -1);
++    }
++  }
++  for (const auto& entry : entries) {
++    if (entry.port >= 0 && entry.port != entry.current) {
++      SDL_SetGamepadPlayerIndex(entry.controller->m_controller, entry.port);
++      Log.info("Controller (instance {}) in port {}", entry.instance, entry.port + 1);
++    }
++  }
++  const bool allTaken = std::all_of(portTaken.begin(), portTaken.end(), [](bool taken) { return taken; });
++  g_settledControllers.clear();
++  for (const auto& entry : entries) {
++    if (entry.port >= 0 || !allTaken) {
++      g_settledControllers.push_back(entry.instance);
+     }
+   }
+ }
+-- 
+2.53.0.windows.1
+

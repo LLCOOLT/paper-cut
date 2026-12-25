@@ -25,6 +25,7 @@
 #include <aurora/aurora.h>
 #include <stdio.h>
 #include "port/ios_pc.h"
+#include "port/picker_guard.h"
 
 static char sDocuments[1024];
 static char sSaves[1024];
@@ -181,21 +182,21 @@ void portIosExcludeFromBackup(const char* path) {
     }
 }
 
-/* Every picker here (disc, file, folder, export) shares these. A picker that answered a moment ago, or
- * any presented controller still on its way in or out, means a new request now is the tap that closed the
- * picker reaching the game too, or a second tap: presenting over a controller going away fails (UIKit
- * refuses quietly), and its error would overwrite the pick's own outcome. Such a request is answered as a
- * cancel (an empty list), never an error. */
-static CFAbsoluteTime sPickerAnsweredAt; /* when the last picker answered (pickerBusy) */
-static const CFAbsoluteTime kPickerRest = 0.75;
-/* how long a picker may take to show before it's given up on (presentPicker): the document picker's
- * browser is another process, and UIKit holds its presentation until that's up: no presentingViewController,
- * isBeingPresented or window for 2.5 s on the Simulator (iOS 26), while presentViewController returned at once */
-static const CFAbsoluteTime kPickerShowWait = 10.0;
+/* Every picker here (disc, file, folder, export) shares one guard (port/include/port/picker_guard.h: the rules, and
+ * why the wait to show ends at the answer). A picker that answered a moment ago, or one still on screen, means a new
+ * request now is the tap that closed the picker reaching the game too, or a tap behind it: answered as a cancel (an
+ * empty list), nothing said. A picker still on its way, or any presented controller still coming or going (presenting
+ * over a controller going away fails: UIKit refuses quietly), is answered with an error saying to try again, so the
+ * button never seems dead. kPickerShowWait: how long a picker may take to show before it's given up on
+ * (presentPicker): the document picker's browser is another process, and UIKit holds its presentation until that's
+ * up: no presentingViewController, isBeingPresented or window for 2.5 s on the Simulator (iOS 26), while
+ * presentViewController returned at once. */
+static PortPickerGuard sPickerGuard;
+static const CFAbsoluteTime kPickerShowWait = PORT_PICKER_SHOW_WAIT;
 static char kPickerDelegateKey; /* the delegate, kept alive by its picker (the picker's own is weak) */
 
 static void pickerAnswered(void) {
-    sPickerAnsweredAt = CFAbsoluteTimeGetCurrent();
+    portPickerGuardAnswered(&sPickerGuard, CFAbsoluteTimeGetCurrent());
 }
 
 /* the game window's root controller */
@@ -226,15 +227,6 @@ static BOOL presentationMoving(void) {
     return NO;
 }
 
-static CFAbsoluteTime sPickerOpenedAt; /* when the last picker was asked to show (presentPicker) */
-
-static BOOL pickerBusy(void) {
-    const CFAbsoluteTime now = CFAbsoluteTimeGetCurrent();
-    const CFAbsoluteTime answered = now - sPickerAnsweredAt, opened = now - sPickerOpenedAt;
-    return (answered >= 0 && answered < kPickerRest) || (opened >= 0 && opened < kPickerShowWait) ||
-           presentationMoving();
-}
-
 /* A picker still on screen (or on its way there). One that isn't, with its latch still set, went
  * without an answer (UIKit refused to show it, or it was taken away): the latch is stale. */
 static BOOL pickerShown(UIViewController* picker) {
@@ -250,12 +242,16 @@ static BOOL pickerShown(UIViewController* picker) {
  * ever by a picker that never showed. */
 static void presentPicker(UIViewController* root, UIViewController* picker, id delegate, void (^failed)(void)) {
     objc_setAssociatedObject(picker, &kPickerDelegateKey, delegate, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    sPickerOpenedAt = CFAbsoluteTimeGetCurrent();
+    const CFAbsoluteTime opened = CFAbsoluteTimeGetCurrent();
+    portPickerGuardOpened(&sPickerGuard, opened);
     [root presentViewController:picker animated:YES completion:nil];
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(kPickerShowWait * NSEC_PER_SEC)),
                    dispatch_get_main_queue(), ^{
-                       if (!pickerShown(picker)) {
+                       /* (one that answered cleared the wait: nothing to give up on, and a newer picker's wait is
+                          its own) */
+                       if (sPickerGuard.openedAt == opened && !pickerShown(picker)) {
                            NSLog(@"ttyd: the picker couldn't be shown over %@", root);
+                           sPickerGuard.openedAt = 0; /* (given up on: no longer waited for) */
                            failed();
                        }
                    });
@@ -486,17 +482,34 @@ void portIosPickedDone(const char* path) {
     }
 }
 
-/* the answer to a request made while a picker is open, going away or just answered: a cancel (pickerBusy) */
-static void answerAsCancel(SDL_DialogFileCallback callback, void* userdata) {
-    const char* none[1] = {NULL};
-    puts("[picker] a request as the last picker closes: answered as a cancel");
-    callback(userdata, none, -1);
+/* A new request while a picker is open, coming, going or just answered (sPickerGuard): answered here, and YES. Its
+ * own kind's latched picker (mine) or any document picker on top still showing answers for itself: a cancel, nothing
+ * said. One still on its way, or a presentation moving: an error the caller shows (portPickerError), never a silent
+ * cancel (issue 143: the button did nothing). */
+static BOOL pickerRefused(UIViewController* mine, SDL_DialogFileCallback callback, void* userdata) {
+    UIViewController* top = topController();
+    const BOOL shown = pickerShown(mine) ||
+                       ([top isKindOfClass:UIDocumentPickerViewController.class] && !top.isBeingDismissed);
+    const int verdict =
+        portPickerGuardCheck(&sPickerGuard, CFAbsoluteTimeGetCurrent(), shown ? 1 : 0, presentationMoving() ? 1 : 0);
+    if (verdict == PORT_PICKER_GO) {
+        return NO;
+    }
+    if (verdict == PORT_PICKER_QUIET) {
+        const char* none[1] = {NULL};
+        puts("[picker] a request as the last picker closes, or behind one: answered as a cancel");
+        callback(userdata, none, -1);
+        return YES;
+    }
+    puts("[picker] a request while the last picker is still opening or closing: answered with an error");
+    SDL_SetError("%s", PORT_PICKER_WAIT_TEXT);
+    callback(userdata, NULL, -1);
+    return YES;
 }
 
 void portIosShowOpenFileDialog(SDL_DialogFileCallback callback, void* userdata, bool allow_many) {
-    if ((sFilePicker != nil && pickerShown(sFilePicker.controller)) || pickerBusy()) {
-        answerAsCancel(callback, userdata); /* (an open one answers its own) */
-        return;
+    if (pickerRefused(sFilePicker.controller, callback, userdata)) {
+        return; /* (an open one answers its own) */
     }
     if (sFilePicker != nil) {
         PortFilePicker* stale = sFilePicker; /* gone without an answer: answered now, and a new one */
@@ -595,9 +608,8 @@ static PortFolderPicker* sFolderPicker; /* one at a time (the picker keeps its d
 @end
 
 void portIosShowOpenFolderDialog(SDL_DialogFileCallback callback, void* userdata, bool allow_many) {
-    if ((sFolderPicker != nil && pickerShown(sFolderPicker.controller)) || pickerBusy()) {
-        answerAsCancel(callback, userdata); /* (an open one answers its own) */
-        return;
+    if (pickerRefused(sFolderPicker.controller, callback, userdata)) {
+        return; /* (an open one answers its own) */
     }
     if (sFolderPicker != nil) {
         PortFolderPicker* stale = sFolderPicker; /* gone without an answer: answered now, and a new one */
@@ -761,9 +773,8 @@ static PortFileExporter* sExporter; /* one at a time (the picker keeps its deleg
 
 void portIosExportFile(SDL_DialogFileCallback callback, void* userdata, const char* name, const void* data,
                        size_t size) {
-    if ((sExporter != nil && pickerShown(sExporter.controller)) || pickerBusy()) {
-        answerAsCancel(callback, userdata); /* (an open one answers its own) */
-        return;
+    if (pickerRefused(sExporter.controller, callback, userdata)) {
+        return; /* (an open one answers its own) */
     }
     if (sExporter != nil) {
         PortFileExporter* stale = sExporter; /* gone without an answer: answered now, and a new one */
@@ -1043,7 +1054,8 @@ int portIosHasVersion(const char* shortName) {
     NSString* name = [@"ttyd_" stringByAppendingString:@(shortName)];
     NSString* path = [[[NSBundle mainBundle].privateFrameworksPath
         stringByAppendingPathComponent:[name stringByAppendingString:@".framework"]] stringByAppendingPathComponent:name];
-    return [[NSFileManager defaultManager] isExecutableFileAtPath:path] ? 1 : 0;
+    /* (a file test only: the sandbox's access(X_OK) answers no for the app's own frameworks, ios_stub.m) */
+    return [[NSFileManager defaultManager] fileExistsAtPath:path] ? 1 : 0;
 }
 
 int portIosStartVersion(const char* shortName, const char* const* args, int count) {

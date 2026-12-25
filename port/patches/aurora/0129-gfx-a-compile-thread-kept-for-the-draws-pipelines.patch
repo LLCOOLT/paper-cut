@@ -1,0 +1,218 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: LLCOOLT <114613597+LLCOOLT@users.noreply.github.com>
+Date: Wed, 16 Dec 2026 21:30:00 -0500
+Subject: [PATCH] gfx: a compile thread kept for the draws' pipelines, the
+ scene's layout warmed first, more threads for a warmup in front of the game
+
+A draw whose pipeline isn't built (AuroraSetDrawsBlocking: it waits, up to
+its budget of a second a frame on a computer) waited for one of the compile
+threads to finish what it was building. With a whole layout's warmup queued
+(rebuild_pipeline_cache: every known configuration again, a few thousand,
+when the scene's layout changes; Paper Cut's remake rooms turn the normal
+buffer on), on a cache that hasn't those yet every thread was mid-build on
+one of them for minutes, and each new draw stood the frame still: battles in
+the remake rooms froze a second at a time (Paper Cut 0.7.0, GitHub #138,
+"Blocking pipeline waits over 1000 ms this frame").
+
+Where pipelines build on any thread at once (Vulkan, Metal, D3D12) one more
+compile thread now takes only the draws' queue, so a draw's pipeline starts
+at once; the others take a draw's first and the warmup's when none waits,
+as before. The queue wakes every thread (one woken alone may be the draws'
+one). $AURORA_DRAW_PIPELINE_THREAD=0 (tests): no kept thread, as before.
+
+And a layout change's warmup queued the scene's new layout behind all of
+the old one's still waiting (the offscreen layout is the old one, so they
+still come): the scene's own now go first, in their first-used order.
+
+AuroraSetPipelineWarmupBoost(n): while a wait in front of the game lasts
+(Paper Cut's Preparing graphics, nothing else drawn), up to n more compile
+threads, as many as the cores allow beside the kept ones, build the warmup's
+queue; 0 puts them back to sleep. A first start with the remake rooms queued
+10000 at 3 threads and ran out of its minute and a half.
+---
+diff --git a/include/dolphin/gx/GXAurora.h b/include/dolphin/gx/GXAurora.h
+index af15f9a..0d7ab56 100644
+--- a/include/dolphin/gx/GXAurora.h
++++ b/include/dolphin/gx/GXAurora.h
+@@ -330,6 +330,12 @@ u32 AuroraPipelineSetWait(u32 ms);
+  * caller that turned blocking draws off for a while (a room change behind a cover) waits for these to reach 0.
+  */
+ u32 AuroraPipelinesWaiting(void);
++/**
++ * A wait in front of the game (a first start's warmup, nothing else drawn): up to THREADS more compile threads build
++ * the warmup's queue meanwhile, as many as the cores allow beside the kept ones; 0 puts them back to sleep. Returns
++ * the threads at work.
++ */
++u32 AuroraSetPipelineWarmupBoost(u32 threads);
+ /**
+  * The scene's normal buffer from the next frame on, as a pass resolve asking for normals turns it on (one frame
+  * late, and every pipeline is built again at the scene's new layout): asked for ahead, before the draws that use it,
+diff --git a/lib/dolphin/gx/GXAurora.cpp b/lib/dolphin/gx/GXAurora.cpp
+index fcfa0fa..d74e33c 100644
+--- a/lib/dolphin/gx/GXAurora.cpp
++++ b/lib/dolphin/gx/GXAurora.cpp
+@@ -81,6 +81,7 @@ u32 AuroraPipelineSetBegin(const char* name) { return aurora::gfx::pipeline_set_
+ u32 AuroraPipelineSetWait(u32 ms) { return aurora::gfx::pipeline_set_wait(ms); }
+ 
+ u32 AuroraPipelinesWaiting(void) { return aurora::gfx::pipelines_waiting(); }
++u32 AuroraSetPipelineWarmupBoost(u32 threads) { return aurora::gfx::set_warmup_boost(threads); }
+ 
+ void AuroraRequestNormalBuffer(void) { aurora::gfx::request_normal_buffer(); }
+ 
+diff --git a/lib/gfx/pipeline_cache.cpp b/lib/gfx/pipeline_cache.cpp
+index 7944a2e..4029d13 100644
+--- a/lib/gfx/pipeline_cache.cpp
++++ b/lib/gfx/pipeline_cache.cpp
+@@ -649,7 +649,8 @@ static PipelineRef find_pipeline_impl(PipelineRef runtimeKey, uint64_t layoutKey
+   }
+ 
+   if (notifyWorker) {
+-    g_pipelineQueueCv.notify_one();
++    // (every thread: one woken alone may be the one kept for the draws, which leaves the warmup's queue to the others)
++    g_pipelineQueueCv.notify_all();
+   }
+ 
+   if (blocking && !pipelineReady) {
+@@ -1357,9 +1358,19 @@ static void pipeline_cache_writer() {
+   }
+ }
+ 
+-static void pipeline_worker() {
++// drawsOnly: the compile thread kept for the draws' pipelines (initialize_pipeline_cache's extra one), which never
++// takes the warmup's. The others take a draw's first and the warmup's when none waits, as before.
++// A draw that needs a pipeline nobody built yet (AuroraSetDrawsBlocking: it waits, up to its budget, 1 s a frame on
++// a computer) had waited for one of the compile threads to finish what it was building: with a whole layout's warmup
++// queued behind the game (a few thousand pipelines, minutes on a cache that hasn't them yet: Paper Cut's remake rooms
++// turning the scene's normal buffer on), every thread was mid-build on one of those, and the frame stood still a
++// second at a time (battles in the remake rooms, 0.7.0, GitHub #138).
++// boost > 0: one of the warmup's extra threads (set_warmup_boost), working only while the boost asks for this many
++static std::atomic<uint32_t> g_warmupBoost{0};
++static uint32_t g_boostThreads = 0;
++static void pipeline_worker(bool drawsOnly, uint32_t boost) {
+ #ifdef TRACY_ENABLE
+-  tracy::SetThreadName("Pipeline compilation thread");
++  tracy::SetThreadName(drawsOnly ? "Pipeline compilation thread (draws)" : "Pipeline compilation thread");
+ #endif
+ 
+   while (g_hasPipelineThread || g_pipelinesPerFrame < BuildPipelinesPerFrame) {
+@@ -1369,8 +1380,14 @@ static void pipeline_worker() {
+       std::unique_lock lock{g_pipelineMutex};
+       if (g_hasPipelineThread) {
+         // (always through the predicate: with several threads, another may have taken what was left)
+-        g_pipelineQueueCv.wait(lock, [] {
+-          return !g_pipelineQueue.empty() || !g_backgroundPipelineQueue.empty() || g_pipelineThreadEnd;
++        g_pipelineQueueCv.wait(lock, [drawsOnly, boost] {
++          if (g_pipelineThreadEnd) {
++            return true;
++          }
++          if (boost > 0 && g_warmupBoost.load(std::memory_order_relaxed) < boost) {
++            return false; // (a boost thread, not asked for now: asleep)
++          }
++          return !g_pipelineQueue.empty() || (!drawsOnly && !g_backgroundPipelineQueue.empty());
+         });
+       } else if (g_pipelineQueue.empty() && g_backgroundPipelineQueue.empty()) {
+         return;
+@@ -1401,6 +1418,31 @@ static void pipeline_worker() {
+   }
+ }
+ 
++// Preparing graphics (Paper Cut's first-start wait, nothing else drawn): up to THREADS more compile threads build the
++// warmup's queue while it lasts, the cores the game would use idle meanwhile; 0 puts them back to sleep. The kept
++// count (pipeline_thread_count, a third of the cores, at most 3) is for play, beside the game's own threads. A first
++// start with the remake rooms queues every known configuration at two layouts (10000), which at 3 threads outlasted
++// the wait's minute and a half, and play began with them still building
++uint32_t set_warmup_boost(uint32_t threads) {
++  if (!g_hasPipelineThread) {
++    return 0;
++  }
++  const uint32_t cores = static_cast<uint32_t>(std::max(SDL_GetNumLogicalCPUCores(), 1));
++  const uint32_t used = static_cast<uint32_t>(g_pipelineThreads.size()) + 2; // (and the game's, the GPU driver's)
++  const uint32_t room = cores > used ? cores - used : 0;
++  threads = std::min({threads, room, 16u});
++  {
++    std::lock_guard lock{g_pipelineMutex};
++    while (g_boostThreads < threads) {
++      g_boostThreads++;
++      g_pipelineThreads.emplace_back(pipeline_worker, false, g_boostThreads);
++    }
++    g_warmupBoost.store(threads, std::memory_order_relaxed);
++  }
++  g_pipelineQueueCv.notify_all();
++  return threads;
++}
++
+ template <typename PipelineConfig>
+ static size_t load_pipeline_cache_entries(ShaderType type, uint32_t configVersion) {
+   if (!prepare_pipeline_cache_db()) {
+@@ -1831,6 +1873,15 @@ void rebuild_pipeline_cache() {
+         },
+         pipeline.config);
+   }
++  // the scene's own layout first, in the order the cache first used them: a layout change (the normal buffer turned
++  // on) queued its pipelines behind all of the layout before's still waiting, which the scene no longer draws with
++  // (the offscreen one is that layout: those still come, after). On a cache that hasn't them, the warmup built the old
++  // layout's thousands first, and the scene's were built only once play had begun, each draw waiting for its own
++  {
++    std::lock_guard lock{g_pipelineMutex};
++    std::ranges::stable_partition(g_backgroundPipelineQueue,
++                                  [&](const PendingPipeline& p) { return p.layout == scene.key; });
++  }
+ }
+ 
+ // Vulkan, Metal and D3D12 compile on any thread at once: a third of the CPU's threads, 1 to 3 (4 threads: 1, as
+@@ -1862,9 +1913,20 @@ void initialize_pipeline_cache() {
+   } else {
+     g_hasPipelineThread = true;
+     const size_t threads = pipeline_thread_count();
+-    Log.info("Pipeline compile threads: {}", threads);
++    // and one more kept for the draws' pipelines where they build on any thread at once (pipeline_worker): never
++    // behind the warmup's. $AURORA_DRAW_PIPELINE_THREAD=0 (tests): none, as before
++    const char* drawThread = SDL_getenv("AURORA_DRAW_PIPELINE_THREAD");
++    const bool parallel = webgpu::g_backendType == wgpu::BackendType::Vulkan ||
++                          webgpu::g_backendType == wgpu::BackendType::Metal ||
++                          webgpu::g_backendType == wgpu::BackendType::D3D12;
++    const bool forDraws = parallel && (drawThread == nullptr || drawThread[0] != '0');
++    Log.info("Pipeline compile threads: {}{}", threads,
++             forDraws ? ", and one kept for the draws'" : "");
+     for (size_t i = 0; i < threads; ++i) {
+-      g_pipelineThreads.emplace_back(pipeline_worker);
++      g_pipelineThreads.emplace_back(pipeline_worker, false, 0u);
++    }
++    if (forDraws) {
++      g_pipelineThreads.emplace_back(pipeline_worker, true, 0u);
+     }
+   }
+ 
+@@ -1899,6 +1961,8 @@ void shutdown_pipeline_cache() {
+     }
+     g_pipelineThreads.clear();
+   }
++  g_boostThreads = 0;
++  g_warmupBoost = 0;
+   g_hasPipelineThread = false;
+ 
+   stop_pipeline_cache_writer();
+@@ -2018,7 +2082,7 @@ size_t live_pipelines() {
+ 
+ void end_pipeline_frame() {
+   if (!g_hasPipelineThread) {
+-    pipeline_worker();
++    pipeline_worker(false, 0u);
+   }
+ #ifdef AURORA_PIPELINE_CACHE_INLINE
+   if (!g_pipelineCacheBroken && g_pipelineCacheDb != nullptr) {
+diff --git a/lib/gfx/pipeline_cache.hpp b/lib/gfx/pipeline_cache.hpp
+index a076128..055038b 100644
+--- a/lib/gfx/pipeline_cache.hpp
++++ b/lib/gfx/pipeline_cache.hpp
+@@ -45,6 +45,7 @@ uint32_t pipeline_set_begin(const char* name);
+ uint32_t pipeline_set_wait(uint32_t ms);
+ // AuroraPipelinesWaiting
+ uint32_t pipelines_waiting();
++uint32_t set_warmup_boost(uint32_t threads);
+ 
+ PipelineRef find_pipeline(const gx::PipelineConfig& config, const RenderTargetLayout& layout, bool blocking = false);
+ PipelineRef find_pipeline(const clear::PipelineConfig& config, const RenderTargetLayout& layout, bool blocking = false);
+-- 
+2.47.1
+

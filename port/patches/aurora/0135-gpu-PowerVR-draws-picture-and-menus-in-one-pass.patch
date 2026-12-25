@@ -1,0 +1,91 @@
+From 68f1eb42887d32e3a7b1ab37bc5b54cb9997147c Mon Sep 17 00:00:00 2001
+From: LLCOOLT <114613597+LLCOOLT@users.noreply.github.com>
+Date: Thu, 24 Dec 2026 12:35:15 -0500
+Subject: [PATCH 1/2] gpu: PowerVR draws picture and menus in one pass
+
+---
+ lib/aurora.cpp     |  8 +++++++-
+ lib/webgpu/gpu.cpp | 25 +++++++++++++++++++++++++
+ lib/webgpu/gpu.hpp |  2 ++
+ 3 files changed, 34 insertions(+), 1 deletion(-)
+
+diff --git a/lib/aurora.cpp b/lib/aurora.cpp
+index 117d092..f38ff88 100644
+--- a/lib/aurora.cpp
++++ b/lib/aurora.cpp
+@@ -645,9 +645,15 @@ void end_frame() noexcept {
+           pass.SetBindGroup(0, rmlBindGroup, 0, nullptr);
+           pass.Draw(3);
+         }
++        if (webgpu::one_present_pass()) {
++          // (PowerVR: the window's image isn't stored and loaded again between the picture and the menus)
++          pass.SetViewport(0.f, 0.f, static_cast<float>(surfaceWidth), static_cast<float>(surfaceHeight), 0.f, 1.f);
++          pass.SetScissorRect(0, 0, surfaceWidth, surfaceHeight);
++          imgui::render(pass, imguiDrawData);
++        }
+         pass.End();
+       }
+-      {
++      if (!webgpu::one_present_pass()) {
+         const std::array attachments{
+             wgpu::RenderPassColorAttachment{
+                 .view = currentView,
+diff --git a/lib/webgpu/gpu.cpp b/lib/webgpu/gpu.cpp
+index 81fc94b..8b05bda 100644
+--- a/lib/webgpu/gpu.cpp
++++ b/lib/webgpu/gpu.cpp
+@@ -1652,6 +1652,19 @@ static int adreno_model(const wgpu::AdapterInfo& info) noexcept {
+   return model;
+ }
+ 
++// The GPU's PCI vendor id; $AURORA_FAKE_GPU_VENDOR=0x1010 (tests) says another one, for the choice made by
++// vendor below, never for what the driver is asked
++static uint32_t adapter_vendor() noexcept {
++  if (const char* fake = SDL_getenv_unsafe("AURORA_FAKE_GPU_VENDOR"); fake != nullptr && fake[0] != '\0') {
++    return static_cast<uint32_t>(SDL_strtoul(fake, nullptr, 0));
++  }
++  return g_adapterInfo.vendorID;
++}
++
++static bool g_onePresentPass = false;
++
++bool one_present_pass() noexcept { return g_onePresentPass; }
++
+ // A test switch: set and not "0"
+ static bool env_flag(const char* name) noexcept {
+   const char* value = SDL_getenv(name);
+@@ -1938,6 +1951,18 @@ static bool initialize_backend(AuroraBackend auroraBackend, bool allowCpu, bool
+   const auto backendName = magic_enum::enum_name(g_backendType);
+   Log.info("Graphics adapter information\n  API: {}\n  Device: {} ({})\n  Driver: {}", backendName, adapterName,
+            magic_enum::enum_name(g_adapterInfo.adapterType), description);
++  {
++    constexpr uint32_t VendorImagination = 0x1010;
++    const std::string name{std::string_view{adapterName}};
++    const uint32_t vendor = adapter_vendor();
++    // A tile-based GPU writes the window's image out at the end of one pass and reads it back at the start of the
++    // next. A report of a whole screen that flashes on one (a PowerVR Rogue GE8320 tablet) can be a driver that loses
++    // the image between the two: there, the picture and ImGui are drawn in one pass
++    g_onePresentPass = vendor == VendorImagination || name.find("PowerVR") != std::string::npos;
++    if (g_onePresentPass) {
++      Log.info("A PowerVR GPU: the picture and the menus over it are drawn in one pass");
++    }
++  }
+   if (fail_backend_asked(backend)) {
+     const std::string simulated =
+         fmt::format("{}CreateDevice failed (simulated: $AURORA_FAIL_BACKEND)", magic_enum::enum_name(backend));
+diff --git a/lib/webgpu/gpu.hpp b/lib/webgpu/gpu.hpp
+index a235926..6b16c38 100644
+--- a/lib/webgpu/gpu.hpp
++++ b/lib/webgpu/gpu.hpp
+@@ -120,6 +120,8 @@ wgpu::RenderPipeline create_render_pipeline_safe(const wgpu::RenderPipelineDescr
+ // passes it over unless acceptDeviceErrors (the last resort, once every other API failed too)
+ bool initialize(AuroraBackend backend, bool allowCpu, bool acceptDeviceErrors = false);
+ bool init_device_creation_failed() noexcept;
++// Imagination's PowerVR (its vendor id or its name): the present blit and ImGui share one pass (aurora.cpp)
++bool one_present_pass() noexcept;
+ void set_post_filter(int mode) noexcept; // aurora_set_post_filter
+ void set_post_strength(int percent) noexcept; // aurora_set_post_strength
+ void set_vrr(bool enabled) noexcept;     // aurora_set_vrr
+-- 
+2.53.0.windows.1
+

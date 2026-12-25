@@ -412,9 +412,9 @@ static void areaName(const char* map, char* out, size_t size) {
     const char* remake;
     const char* name;
     snprintf(area, sizeof(area), "%s", map);
-    remake = portPlaceNameRemakeArea(area);
+    remake = portPlaceNameRemakeGame(area);
     snprintf(tag, sizeof(tag), "menu_monosiri_%s", area);
-    name = remake != NULL ? portTrGame(remake) : msgSearch(tag);
+    name = remake != NULL ? remake : msgSearch(tag);
     if (name != NULL && name[0] != '\0' && strcmp(name, tag) != 0) {
         snprintf(out, size, "%s", name);
     } else if ((name = portAreaName(area)) != NULL) {

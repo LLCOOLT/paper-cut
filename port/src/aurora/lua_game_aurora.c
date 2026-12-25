@@ -222,6 +222,7 @@ int portLuaCommandLevel(int level) {
 #if defined(LUA_MASTER_QUEST)
 static void setInt(lua_State* L, const char* key, lua_Integer v);
 static int clampInt(lua_Integer v, int lo, int hi);
+int portLuaPm64KindOf(const char* name); /* (lua_pm64_aurora.c) */
 
 typedef struct LuaFormation {
     short* units;
@@ -249,7 +250,13 @@ static void formationRead(lua_State* L, int idx, void* user) {
         int isnum;
         lua_Integer k;
         lua_rawgeti(L, idx, i);
-        k = lua_tointegerx(L, -1, &isnum);
+        if (lua_type(L, -1) == LUA_TSTRING) {
+            /* a Paper Mario 64 enemy by its English name ("Dry Bones"): its cousin's kind here (lua_pm64_aurora.c) */
+            k = portLuaPm64KindOf(lua_tostring(L, -1));
+            isnum = k != 0;
+        } else {
+            k = lua_tointegerx(L, -1, &isnum);
+        }
         lua_pop(L, 1);
         if (isnum && k > UNIT_NULL && k < UNIT_MAX) {
             units[n++] = (short)k;
@@ -939,6 +946,8 @@ static void lib(lua_State* L, const char* name, const luaL_Reg* funcs) {
     lua_setglobal(L, name);
 }
 
+void portLuaPm64Open(lua_State* L); /* (lua_pm64_aurora.c: the pm64 library) */
+
 void portLuaGameOpen(lua_State* L) {
     static const luaL_Reg player[] = {
         {"stats", lPlayerStats},
@@ -975,6 +984,7 @@ void portLuaGameOpen(lua_State* L) {
     lib(L, "flags", flags);
     lib(L, "map", map);
     lib(L, "battle", battle);
+    portLuaPm64Open(L);
     lua_getglobal(L, "battle");
     setInt(L, "GUARD_NONE", 0);
     setInt(L, "GUARD", 1);

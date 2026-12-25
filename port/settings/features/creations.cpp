@@ -462,8 +462,12 @@ bool bundle(const std::string& name, const std::string& author, bool picture, st
   SDL_CreateDirectory(out.c_str());
   SDL_CreateDirectory(portfile::join(out, "levels").c_str());
   // (a bundle made again: brought up to date, the levels deleted since left out)
-  for (const std::string& f : levelFiles(portfile::join(out, "levels"))) {
-    SDL_RemovePath(portfile::join(portfile::join(out, "levels"), f).c_str());
+  // (none through a link: it may lead to the player's own levels, the ones being bundled; none in a folder without
+  // this bundle's mod.json, which wasn't made here)
+  if (!existing.empty() && !portfile::isLink(out) && !portfile::isLink(portfile::join(out, "levels"))) {
+    for (const std::string& f : levelFiles(portfile::join(out, "levels"))) {
+      SDL_RemovePath(portfile::join(portfile::join(out, "levels"), f).c_str());
+    }
   }
   bool ok = true;
   for (const std::string& f : levelFiles(userPath("levels"))) {

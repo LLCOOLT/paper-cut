@@ -1,0 +1,11 @@
+{
+  "id": "dev.ttyd.native-pm64-pit",
+  "name": "Paper Mario 64 Pit (code)",
+  "version": "1.0",
+  "author": "Paper Cut",
+  "description": "The Paper Mario 64 Pit example as a native mod on the stable mod API: the Star Haven pipe placed by code, the Pit's fights Paper Mario 64 enemies only, floor 45 a lineup of its own, and the Pit's way out back to Star Haven (maps/). Needs your own Paper Mario ROM linked; without it the Pit's usual enemies fight.",
+  "games": ["G8ME01", "G8MJ01", "G8MP01"],
+  "options": [
+    {"key": "share", "label": "Pit fights with Paper Mario 64 enemies", "type": "choice", "choices": ["A quarter", "Half", "Three quarters", "All"], "default": 3}
+  ]
+}

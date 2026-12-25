@@ -1,5 +1,6 @@
 // The player's data kept safe around the universal app: port/include/port/app_data_core.h.
 #include "port/app_data_core.h"
+#include "port/safe_path.h"
 
 #include <zlib.h>
 
@@ -8,6 +9,7 @@
 #include <mutex>
 #include <cctype>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <ctime>
 #include <filesystem>
@@ -176,7 +178,8 @@ bool skipped(const std::string& rel) {
   // (what the game makes again from the player's own copies: the art recipes' images, texture pack caches, the
   // remake's music taken from the player's remake; and the disc images, never changed)
   // (and the GPU's caches, made again: the shader and pipeline databases, each app its own)
-  return first == "art_cache" || first == "pack_cache" || first == "remake_music" || (first == "remake" && rel.size() > 7) || first == "spm_disc" || first == "cache" ||
+  // (friends' keys stay on this device: port/include/port/friends_core.h)
+  return first == "friends_private" || first == "art_cache" || first == "pack_cache" || first == "remake_music" || (first == "remake" && rel.size() > 7) || first == "spm_disc" || first == "cache" ||
          first.rfind(".papercut-", 0) == 0 || first.rfind("dawn_cache.db", 0) == 0 ||
          first.rfind("pipeline_cache.db", 0) == 0 || isDiscImage(rel) || endsWith(rel, ".part");
 }
@@ -185,6 +188,35 @@ bool skipped(const std::string& rel) {
 // (crash and memory notes) and the window layout
 bool notMoved(const std::string& rel) {
   return skipped(rel) || rel.rfind("flight_record", 0) == 0 || rel.rfind("memory_record", 0) == 0 || rel == "imgui.ini";
+}
+
+// Whether a file of a move file or a backup can be put under the user folder: the app's own archives hold whatever the
+// folder did, so any name this system can have ("a: b.mp3", "aux.mp3", "a\\b"), but nothing that leaves the folder, and
+// no line end or tab, which the lists here are written with.
+bool canPut(const std::string& rel) {
+#ifdef _WIN32
+  return portPathInside(rel.c_str()) != 0;
+#else
+  if (rel.empty() || rel[0] == '/' || rel.find_first_of(std::string("\n\r\t\0", 4)) != std::string::npos) {
+    return false;
+  }
+  return ("/" + rel + "/").find("/../") == std::string::npos;
+#endif
+}
+
+// what was left out, for the line the player reads ("" for nothing)
+std::string leftOut(const std::vector<std::string>& names) {
+  std::string out;
+  for (size_t i = 0; i < names.size() && i < 8; i++) {
+    out += (i > 0 ? ", " : "") + names[i];
+  }
+  for (char& c : out) {
+    c = static_cast<unsigned char>(c) < 0x20 ? ' ' : c;
+  }
+  if (names.size() > 8) {
+    out += " and " + std::to_string(names.size() - 8) + " more";
+  }
+  return out.empty() ? out : " Left out, because of their names: " + out + ".";
 }
 
 // a backup's name not taken yet: two backups in the same second (a restore undone at once) mustn't meet
@@ -837,23 +869,38 @@ bool stageImport(const Places& p, const std::string& zip, Staged& out, std::stri
   std::map<std::string, std::pair<std::string, uint64_t>> want; // rel -> sha, size
   while (std::getline(in, line)) {
     const size_t a = line.find(' '), b = a == std::string::npos ? a : line.find(' ', a + 1);
-    if (b == std::string::npos) {
+    if (b == std::string::npos || a != 64) { // (a: a checksum's length; else the rest of a name with a line end in it)
       continue;
     }
     const std::string rel = line.substr(b + 1);
-    if (rel.empty() || rel.find("..") != std::string::npos || rel[0] == '/') {
-      why = "the move file names a file outside Paper Cut's folder";
+    const std::string size = line.substr(a + 1, b - a - 1);
+    if (size.empty() || size.size() > 18 || size.find_first_not_of("0123456789") != std::string::npos) {
+      why = "the move file's list is damaged";
       return false;
     }
-    want[rel] = {line.substr(0, a), std::stoull(line.substr(a + 1, b - a - 1))};
+    want[rel] = {line.substr(0, a), std::stoull(size)};
   }
   std::vector<ZipItem> items;
   if (!listZip(zip, items, why)) {
     return false;
   }
-  std::set<std::string> seen;
+  std::set<std::string> have;
   for (const ZipItem& it : items) {
-    if (it.name == "papercut-move.txt") {
+    have.insert(it.name);
+  }
+  // one file that can't be put here is left out and named; it never keeps the saves from moving
+  for (const ZipItem& it : items) {
+    if (it.name.rfind("Saves/", 0) == 0 && !canPut(it.name.substr(6))) {
+      const std::string rel = it.name.substr(6), first = rel.substr(0, rel.find('\n'));
+      out.left.push_back(rel);
+      want.erase(rel);
+      if (have.count("Saves/" + first) == 0) {
+        want.erase(first); // (its line in the list ended with its name's first line)
+      }
+    }
+  }
+  for (const ZipItem& it : items) {
+    if (it.name == "papercut-move.txt" || (it.name.rfind("Saves/", 0) == 0 && !canPut(it.name.substr(6)))) {
       continue;
     }
     if (it.name.rfind("Saves/", 0) != 0 || want.find(it.name.substr(6)) == want.end()) {
@@ -862,6 +909,11 @@ bool stageImport(const Places& p, const std::string& zip, Staged& out, std::stri
     }
   }
   for (const auto& w : want) {
+    if (!canPut(w.first)) {
+      why = "the move file names a file outside Paper Cut's folder"; // (and doesn't hold it)
+      dropStaging(p);
+      return false;
+    }
     if (notMoved(w.first)) {
       continue; // (run records, the window layout: this app has its own)
     }
@@ -881,9 +933,8 @@ bool stageImport(const Places& p, const std::string& zip, Staged& out, std::stri
       why = "a file to move doesn't look right: " + bad;
       return false;
     }
-    seen.insert(w.first);
-    const std::string have = p.user + "/" + w.first;
-    if (isFile(have) && w.first != "library.txt" && sha256File(have) != w.second.first) {
+    const std::string here = p.user + "/" + w.first;
+    if (isFile(here) && w.first != "library.txt" && sha256File(here) != w.second.first) {
       out.conflicts.push_back(w.first);
     }
     out.files++;
@@ -898,6 +949,7 @@ bool requestImport(const Places& p, const Staged& s, bool useMoved, std::string&
   for (const std::string& c : s.conflicts) {
     text += "C " + c + "\n";
   }
+  text += "L" + leftOut(s.left) + "\n";
   if (!writeText(p.work + "/import.txt", text)) {
     why = "the move couldn't be written down";
     return false;
@@ -978,7 +1030,7 @@ std::string doImport(const Places& p) {
   std::error_code ec;
   fs::remove(fs::path(p.work + "/import.txt"), ec);
   std::istringstream in(req);
-  std::string line, from, use;
+  std::string line, from, use, left;
   std::set<std::string> conflicts;
   while (std::getline(in, line)) {
     if (line.rfind("from ", 0) == 0) {
@@ -987,6 +1039,8 @@ std::string doImport(const Places& p) {
       use = line.substr(4);
     } else if (line.rfind("C ", 0) == 0) {
       conflicts.insert(line.substr(2));
+    } else if (line.rfind("L ", 0) == 0) {
+      left = line.substr(1);
     }
   }
   std::vector<std::string> staged = listUserFiles(p.staging);
@@ -1045,7 +1099,7 @@ std::string doImport(const Places& p) {
     c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
   }
   return "Moved your Paper Cut (" + up + ") saves and settings here (" + std::to_string(staged.size()) +
-         " files, each checked). What was here before is in the backup " + before + ".";
+         " files, each checked). What was here before is in the backup " + before + "." + left;
 }
 
 std::string doRestore(const Places& p) {
@@ -1066,8 +1120,13 @@ std::string doRestore(const Places& p) {
   std::vector<ZipItem> items;
   listZip(zip, items, why);
   std::vector<std::pair<std::string, std::string>> moves;
+  std::vector<std::string> left;
   for (const ZipItem& it : items) {
-    if (it.name.rfind("Saves/", 0) != 0 || it.name.find("..") != std::string::npos) {
+    if (it.name.rfind("Saves/", 0) != 0) {
+      continue;
+    }
+    if (!canPut(it.name.substr(6))) {
+      left.push_back(it.name.substr(6));
       continue;
     }
     const std::string rel = it.name.substr(6), s = p.staging + "/" + rel;
@@ -1081,7 +1140,7 @@ std::string doRestore(const Places& p) {
   if (!commit(p, moves, "", "", "", done)) {
     return "The restore didn't finish: it finishes at the next start.";
   }
-  return "Restored the backup from " + backupLabel(name) + ". What was there before is in " + before + ".";
+  return "Restored the backup from " + backupLabel(name) + ". What was there before is in " + before + "." + leftOut(left);
 }
 
 } // namespace

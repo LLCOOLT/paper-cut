@@ -55,6 +55,10 @@ std::string stageDir();
  * dropped, then marked ready for the next start (version). false and why. */
 bool stage(const std::string& zip, const std::string& version, std::string& why);
 
+/* Where this start kept the files of the player's that stood in the docs, examples and mod_sdk folders an update
+ * replaced (<user>/Backups/Program folder before <version>), or empty. */
+std::string keptFolder();
+
 /* The version staged for the next start, or empty. */
 std::string staged();
 

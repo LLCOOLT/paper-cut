@@ -11,6 +11,7 @@
 #include "../settings_ui.h"
 
 #include "../mod_manager.h" // appliesWords
+#include "../texpack_games.h"
 #include "../file_util.h"   // writeAll
 #include "port/mem_guard.h"
 #include "port/detach.h"
@@ -50,9 +51,10 @@ extern "C" const unsigned int portGameplayModsList_size;
 
 namespace {
 
-// GameBanana's game "Paper Mario: The Thousand Year Door" (the GameCube game; the remake is another)
-constexpr int kGameId = 7030;
-constexpr const char* kIndex = "https://gamebanana.com/apiv11/Mod/Index?_nPerpage=50&_aFilters%5BGeneric_Game%5D=7030&_nPage=";
+// GameBanana's games (texpack_games.h kTexGames): 0 "Paper Mario: The Thousand Year Door" (the GameCube game; the
+// remake is another, 7030), then the linked games' (listed for their texture packs only)
+constexpr int kGames = texgames::kCount;
+constexpr const char* kIndex = "https://gamebanana.com/apiv11/Mod/Index?_nPerpage=50&_aFilters%5BGeneric_Game%5D=";
 constexpr const char* kModPage = "https://gamebanana.com/mods/";      // + the mod's id: its page, never a file
 constexpr const char* kImages = "https://images.gamebanana.com/img/"; // preview pictures only
 constexpr int64_t kFreshSeconds = 30 * 60;                            // the listing kept this long
@@ -63,6 +65,7 @@ struct Entry {
   std::string name, author, category, version, region, thumb; // thumb: its address (or the test file's)
   int likes = 0, views = 0;
   int64_t updated = 0, added = 0;
+  int game = 0; // whose listing it came from (texpack_games.h)
 };
 
 std::string tr(const char* english) { return portTr(english); }
@@ -78,13 +81,17 @@ int64_t now() { return int64_t(std::time(nullptr)); }
 
 // --- the listing: fetched, parsed, kept ---
 
+// one game's listing (0 TTYD's, else a linked game's: texpack_games.h)
+struct Listing {
+  std::vector<Entry> list; // (sLock)
+  std::string error;       // why the last load failed (English), "" when it didn't (sLock)
+  int64_t listedAt = 0;    // when the list shown was made (unix seconds) (sLock)
+  bool stale = false;      // the list shown is the kept one, the network failing (sLock)
+  std::atomic<int> state{0}; // 0 never asked, 1 loading, 2 done (a list, or error)
+  int generation = 0;        // moves on with every new list (sLock)
+};
 std::mutex sLock;
-std::vector<Entry> sList; // (sLock)
-std::string sError;       // why the last load failed (English), "" when it didn't (sLock)
-int64_t sListedAt = 0;    // when the list shown was made (unix seconds) (sLock)
-bool sStale = false;      // the list shown is the kept one, the network failing (sLock)
-std::atomic<int> sState{0}; // 0 never asked, 1 loading, 2 done (a list, or sError)
-int sGeneration = 0;        // moves on with every new list (sLock)
+Listing sListings[kGames];
 
 const char* testFile() {
   const char* f = SDL_getenv("TTYD_MODBROWSE_API");
@@ -133,8 +140,9 @@ std::string region(const std::string& text) {
   return out;
 }
 
-// One of GameBanana's records (Mod/Index's), or false for one that isn't a mod of this game
-bool fromRecord(const port_json::Json& r, Entry& e) {
+// One of GameBanana's records (Mod/Index's), or false for one that isn't a mod of game (a record that doesn't say
+// its game: TTYD's, as the tests' older listings have it)
+bool fromRecord(const port_json::Json& r, Entry& e, int game) {
   if (r.type != port_json::Json::Object || (r.get("_sModelName") != nullptr && r.str("_sModelName") != "Mod")) {
     return false;
   }
@@ -143,10 +151,12 @@ bool fromRecord(const port_json::Json& r, Entry& e) {
   if (e.id <= 0 || e.name.empty()) {
     return false;
   }
-  if (const port_json::Json* game = r.get("_aGame"); game != nullptr && num(*game, "_idRow") != 0 &&
-                                                       num(*game, "_idRow") != kGameId) {
+  const port_json::Json* of = r.get("_aGame");
+  const int64_t ofId = of != nullptr ? num(*of, "_idRow") : 0;
+  if (ofId != 0 ? ofId != texgames::kTexGames[game].gamebanana : game != 0) {
     return false;
   }
+  e.game = game;
   e.author = sub(r, "_aSubmitter", "_sName");
   e.category = sub(r, "_aRootCategory", "_sName");
   e.version = r.str("_sVersion");
@@ -175,7 +185,7 @@ bool fromRecord(const port_json::Json& r, Entry& e) {
 }
 
 // a page of GameBanana's answer: its records added; complete: the last page
-bool parsePage(const std::vector<uint8_t>& body, std::vector<Entry>& out, bool& complete, std::string& why) {
+bool parsePage(const std::vector<uint8_t>& body, std::vector<Entry>& out, bool& complete, std::string& why, int game) {
   port_json::Json page;
   if (!port_json::parseJson(body, page, why)) {
     why = "the listing can't be read (" + why + ")";
@@ -188,7 +198,7 @@ bool parsePage(const std::vector<uint8_t>& body, std::vector<Entry>& out, bool& 
   }
   for (const port_json::Json& r : records->items) {
     Entry e;
-    if (fromRecord(r, e)) {
+    if (fromRecord(r, e, game)) {
       out.push_back(std::move(e));
     }
   }
@@ -198,9 +208,13 @@ bool parsePage(const std::vector<uint8_t>& body, std::vector<Entry>& out, bool& 
   return true;
 }
 
-std::string cachePath() { return userDir() + "/mods_browse_cache.json"; }
+// (TTYD's as it always was; a linked game's its own)
+std::string cachePath(int game) {
+  return userDir() + (game == 0 ? std::string("/mods_browse_cache.json")
+                                : std::string("/mods_browse_cache_") + texgames::kTexGames[game].key + ".json");
+}
 
-void saveCache(const std::vector<Entry>& list, int64_t at) {
+void saveCache(const std::vector<Entry>& list, int64_t at, int game) {
   using namespace port_json;
   std::vector<Json> mods;
   for (const Entry& e : list) {
@@ -212,12 +226,12 @@ void saveCache(const std::vector<Entry>& list, int64_t at) {
   }
   const std::string text = dump(object({{"version", number(1)}, {"at", number(double(at))}, {"mods", array(mods)}}));
   // (through .tmp, the close checked: SDL_SaveFile doesn't check it, and on a full disk only the close fails)
-  portfile::writeAll(cachePath(), text.data(), text.size(), portfile::kNoSync);
+  portfile::writeAll(cachePath(game), text.data(), text.size(), portfile::kNoSync);
 }
 
-bool loadCache(std::vector<Entry>& out, int64_t& at) {
+bool loadCache(std::vector<Entry>& out, int64_t& at, int game) {
   size_t size = 0;
-  void* data = SDL_LoadFile(cachePath().c_str(), &size);
+  void* data = SDL_LoadFile(cachePath(game).c_str(), &size);
   if (data == nullptr) {
     return false;
   }
@@ -250,6 +264,7 @@ bool loadCache(std::vector<Entry>& out, int64_t& at) {
     e.updated = num(m, "updated");
     e.added = num(m, "added");
     e.region = region(e.name + " " + e.version);
+    e.game = game;
     if (e.id > 0 && !e.name.empty()) {
       out.push_back(std::move(e));
     }
@@ -258,7 +273,7 @@ bool loadCache(std::vector<Entry>& out, int64_t& at) {
 }
 
 // The listing from the network (or the test file), every page
-bool fetchAll(std::vector<Entry>& out, std::string& why) {
+bool fetchAll(std::vector<Entry>& out, std::string& why, int game) {
   out.clear();
   if (const char* file = testFile()) {
     size_t size = 0;
@@ -270,7 +285,7 @@ bool fetchAll(std::vector<Entry>& out, std::string& why) {
     const std::vector<uint8_t> body(static_cast<uint8_t*>(data), static_cast<uint8_t*>(data) + size);
     SDL_free(data);
     bool complete = true;
-    return parsePage(body, out, complete, why);
+    return parsePage(body, out, complete, why, game);
   }
   if (SDL_getenv("TTYD_FAST") != nullptr) {
     why = "no connection (a test run: GameBanana is never asked)";
@@ -278,11 +293,12 @@ bool fetchAll(std::vector<Entry>& out, std::string& why) {
   }
   for (int page = 1; page <= 20; page++) {
     std::vector<uint8_t> body;
-    if (!port_http::fetch(kIndex + std::to_string(page), body, 4u << 20, why, "application/json")) {
+    const std::string url = kIndex + std::to_string(texgames::kTexGames[game].gamebanana) + "&_nPage=" + std::to_string(page);
+    if (!port_http::fetch(url, body, 4u << 20, why, "application/json")) {
       return false;
     }
     bool complete = true;
-    if (!parsePage(body, out, complete, why)) {
+    if (!parsePage(body, out, complete, why, game)) {
       return false;
     }
     if (complete) {
@@ -292,52 +308,59 @@ bool fetchAll(std::vector<Entry>& out, std::string& why) {
   return true;
 }
 
-void load(bool force) {
+// (the log's words for a game's listing: "" TTYD's, as the rows have always read it)
+std::string forWords(int game) { return game == 0 ? std::string() : std::string(" for ") + texgames::kTexGames[game].key; }
+
+void load(int game, bool force) {
+  Listing& l = sListings[game];
   std::vector<Entry> list;
   int64_t at = 0;
+  const std::string of = forWords(game);
   // a list kept from a little while ago is used as it is (not under a test's listing: that one is read every time)
-  if (!force && testFile() == nullptr && loadCache(list, at) && now() - at >= 0 && now() - at < kFreshSeconds) {
-    std::printf("[modbrowse] listed %d mods (kept from %lld s ago)\n", int(list.size()), (long long)(now() - at));
+  if (!force && testFile() == nullptr && loadCache(list, at, game) && now() - at >= 0 && now() - at < kFreshSeconds) {
+    std::printf("[modbrowse] listed %d mods%s (kept from %lld s ago)\n", int(list.size()), of.c_str(), (long long)(now() - at));
     std::lock_guard lock(sLock);
-    sList = std::move(list);
-    sListedAt = at;
-    sStale = false;
-    sError.clear();
+    l.list = std::move(list);
+    l.listedAt = at;
+    l.stale = false;
+    l.error.clear();
   } else {
     std::string why;
-    if (fetchAll(list, why)) {
+    if (fetchAll(list, why, game)) {
       at = now();
-      std::printf("[modbrowse] listed %d mods (%s)\n", int(list.size()), testFile() != nullptr ? "the test's file" : "GameBanana");
+      std::printf("[modbrowse] listed %d mods%s (%s)\n", int(list.size()), of.c_str(),
+                  testFile() != nullptr ? "the test's file" : "GameBanana");
       if (testFile() == nullptr) {
-        saveCache(list, at);
+        saveCache(list, at, game);
       }
       std::lock_guard lock(sLock);
-      sList = std::move(list);
-      sListedAt = at;
-      sStale = false;
-      sError.clear();
+      l.list = std::move(list);
+      l.listedAt = at;
+      l.stale = false;
+      l.error.clear();
     } else {
-      const bool kept = loadCache(list, at);
-      std::printf("[modbrowse] offline: %s%s\n", why.c_str(), kept ? " (showing the list kept before)" : "");
+      const bool kept = loadCache(list, at, game);
+      std::printf("[modbrowse] offline%s: %s%s\n", of.c_str(), why.c_str(), kept ? " (showing the list kept before)" : "");
       std::lock_guard lock(sLock);
-      sError = why;
-      sStale = kept;
-      sList = kept ? std::move(list) : std::vector<Entry>();
-      sListedAt = kept ? at : 0;
+      l.error = why;
+      l.stale = kept;
+      l.list = kept ? std::move(list) : std::vector<Entry>();
+      l.listedAt = kept ? at : 0;
     }
   }
   std::fflush(stdout);
   std::lock_guard lock(sLock); // (the list, its state and its number change together: the page reads them so)
-  sGeneration++;
-  sState = 2;
+  l.generation++;
+  l.state = 2;
 }
 
-void startLoad(bool force) {
-  int expected = sState.load();
-  if (expected == 1 || !sState.compare_exchange_strong(expected, 1)) {
+void startLoad(int game, bool force) {
+  Listing& l = sListings[game];
+  int expected = l.state.load();
+  if (expected == 1 || !l.state.compare_exchange_strong(expected, 1)) {
     return;
   }
-  portDetach(load, force);
+  portDetach(load, game, force);
 }
 
 // --- preview pictures: fetched one at a time (GameBanana's picture server, or the test's files), decoded off the
@@ -422,6 +445,7 @@ const Thumb* thumb(const std::string& url) {
 struct Opened {
   int64_t at;
   std::string title;
+  int game = 0; // the listing it came from (a linked game's texture pack: its key after a second tab)
 };
 std::mutex sOpenedLock;
 std::vector<Opened> sOpened; // (sOpenedLock)
@@ -450,24 +474,31 @@ void readOpened() { // (sOpenedLock held)
     if (tab != std::string::npos) {
       const int64_t when = std::strtoll(line.c_str(), nullptr, 10);
       if (now() - when < kOpenedSeconds) {
-        sOpened.push_back({when, line.substr(tab + 1)});
+        std::string title = line.substr(tab + 1);
+        int game = 0;
+        if (const size_t second = title.find('\t'); second != std::string::npos) {
+          game = std::max(0, texgames::byKey(title.substr(second + 1)));
+          title = title.substr(0, second);
+        }
+        sOpened.push_back({when, title, game});
       }
     }
   }
 }
 
-void remember(const std::string& title) {
+void remember(const std::string& title, int game) {
   std::lock_guard lock(sOpenedLock);
   readOpened();
   sOpened.erase(std::remove_if(sOpened.begin(), sOpened.end(), [&](const Opened& o) { return o.title == title; }),
                 sOpened.end());
-  sOpened.push_back({now(), title});
+  sOpened.push_back({now(), title, game});
   std::string text;
   for (const Opened& o : sOpened) {
     std::string clean = o.title;
     std::replace(clean.begin(), clean.end(), '\n', ' ');
     std::replace(clean.begin(), clean.end(), '\t', ' ');
-    text += std::to_string(o.at) + "\t" + clean + "\n";
+    text += std::to_string(o.at) + "\t" + clean +
+            (o.game > 0 ? std::string("\t") + texgames::kTexGames[o.game].key : std::string()) + "\n";
   }
   portfile::writeAll(openedPath(), text); // (the player's own folder; never sent anywhere; whole or not at all)
 }
@@ -487,8 +518,8 @@ std::string sGetSaid; // the link the system didn't open: where to go by hand
 
 void get(const Entry& e) {
   const std::string url = kModPage + std::to_string(e.id); // (its page: the player downloads there, never here)
-  remember(e.name);
-  std::printf("[modbrowse] get %s: %s\n", e.name.c_str(), url.c_str());
+  remember(e.name, e.game);
+  std::printf("[modbrowse] get %s%s: %s\n", e.name.c_str(), forWords(e.game).c_str(), url.c_str());
   std::fflush(stdout);
   char why[1200];
   sGetSaid = portOpenUrl(url.c_str()) ? std::string() : std::string(portOpenError(why, sizeof(why), url.c_str(), false));
@@ -505,6 +536,8 @@ std::string sCategory;    // "" all
 int sSort = 0;            // kSorts
 const char* const kSorts[] = {"Last updated", "Most liked", "Most viewed", "Newest", "Name"};
 std::string sShownKey;    // what the shown count was logged for
+bool sTextures = false;   // Browse shows the Texture packs list (TTYD's and the linked games' packs)
+int sTexGame = -1;        // its game filter: -1 every game shown, else one (texpack_games.h)
 
 bool sInLauncher = false;
 float sScale = 1.f;
@@ -557,6 +590,9 @@ void testStart() {
   if (const char* c = SDL_getenv("TTYD_MODBROWSE_CATEGORY")) {
     sCategory = c;
   }
+  if (const char* g = SDL_getenv("TTYD_TEXBROWSE_GAME")) {
+    sTexGame = texgames::byKey(g); // (the Texture packs list's game filter: -1, every game, for none known)
+  }
   if (const char* o = SDL_getenv("TTYD_MODBROWSE_SORT")) {
     sSort = std::clamp(std::atoi(o), 0, int(std::size(kSorts)) - 1);
   }
@@ -567,7 +603,8 @@ std::vector<Entry> shown(const std::vector<Entry>& all) {
   const std::string needle = lower(sSearch);
   std::vector<Entry> out;
   for (const Entry& e : all) {
-    if (!sCategory.empty() && e.category != sCategory) {
+    if (sTextures ? (sTexGame >= 0 && e.game != sTexGame) || !texgames::isTexturePack(e.category, e.name)
+                  : !sCategory.empty() && e.category != sCategory) {
       continue;
     }
     if (!needle.empty() && lower(e.name).find(needle) == std::string::npos &&
@@ -671,10 +708,13 @@ std::string fitText(const std::string& text, float width) {
 // the row's second and third lines: who, what, how liked; when, for which release
 std::string metaLine(const Entry& e) {
   std::string line;
+  if (sTextures) {
+    line = portTr(texgames::kTexGames[e.game].name); // (the Texture packs list: whose pack it is, first)
+  }
   if (!e.author.empty()) {
     char by[200];
     std::snprintf(by, sizeof(by), portTr("by %s"), e.author.c_str());
-    line = by;
+    line += (line.empty() ? "" : "  ·  ") + std::string(by);
   }
   if (!e.category.empty()) {
     line += (line.empty() ? "" : "  ·  ") + e.category;
@@ -1603,7 +1643,10 @@ namespace modbrowse {
 
 bool available() { return portLabOn("mod_browser") != 0; }
 
-std::string openedTitle(const std::vector<std::string>& names) {
+std::string openedTitle(const std::vector<std::string>& names, int* game) {
+  if (game != nullptr) {
+    *game = 0;
+  }
   std::lock_guard lock(sOpenedLock);
   readOpened();
   for (auto it = sOpened.rbegin(); it != sOpened.rend(); ++it) { // (the latest opened first)
@@ -1617,6 +1660,9 @@ std::string openedTitle(const std::vector<std::string>& names) {
     for (const std::string& name : names) {
       const std::string n = folded(name);
       if (n.size() >= 4 && (n.find(title) != std::string::npos || title.find(n) != std::string::npos)) {
+        if (game != nullptr) {
+          *game = it->game;
+        }
         return it->title;
       }
     }
@@ -1694,8 +1740,25 @@ void draw(bool inGame, bool inLauncher, float scale) {
     portDiscoverUsed("mod_browse");
   }
   testStart();
-  if (sState == 0) {
-    startLoad(false);
+  // GameBanana's list, the Gameplay mods picked by hand, or the Texture packs ($TTYD_MODS_BROWSE_LIST=gameplay or
+  // textures: tests open on one)
+  static bool sListAsked = false;
+  if (!sListAsked) {
+    sListAsked = true;
+    const char* e = SDL_getenv("TTYD_MODS_BROWSE_LIST");
+    sCurated = e != nullptr && std::strcmp(e, "gameplay") == 0;
+    sTextures = e != nullptr && std::strcmp(e, "textures") == 0;
+  }
+  // the listings shown: TTYD's; in the Texture packs list each linked game's too, asked for only once it shows
+  if (sTexGame >= 0 && !texgames::linked(sTexGame)) {
+    sTexGame = -1; // (a game unlinked meanwhile)
+  }
+  bool want[kGames] = {};
+  for (int g = 0; g < kGames; g++) {
+    want[g] = g == 0 ? !sTextures || sTexGame <= 0 : sTextures && texgames::linked(g) && (sTexGame < 0 || sTexGame == g);
+    if (want[g] && sListings[g].state == 0) {
+      startLoad(g, false);
+    }
   }
   const bool side = sSide;
   const ImVec2 pageSize = ImGui::GetContentRegionAvail();
@@ -1712,8 +1775,13 @@ void draw(bool inGame, bool inLauncher, float scale) {
   }
   // what Browse is, and the Downloads switch (a short page: behind "?")
   if (!compact || sHelp) {
-    note(tr("Mods for this game on GameBanana. Paper Cut only lists them: Get opens the mod's page in your web "
-            "browser, and you download it there yourself."));
+    if (sTextures) {
+      note(tr("Texture packs on GameBanana for this game and the games you've linked. Get opens the pack's page in "
+              "your web browser; you download it there yourself."));
+    } else {
+      note(tr("Mods for this game on GameBanana. Paper Cut only lists them: Get opens the mod's page in your web "
+              "browser, and you download it there yourself."));
+    }
     static const bool sDesktop = !modbrowse_os::downloadsDir().empty();
     const bool desktop = sDesktop;
     if (desktop) {
@@ -1728,17 +1796,39 @@ void draw(bool inGame, bool inLauncher, float scale) {
     }
   }
 
-  // GameBanana's list, or the Gameplay mods picked by hand ($TTYD_MODS_BROWSE_LIST=gameplay: tests open on it)
-  static bool sListAsked = false;
-  if (!sListAsked) {
-    sListAsked = true;
-    const char* e = SDL_getenv("TTYD_MODS_BROWSE_LIST");
-    sCurated = e != nullptr && std::strcmp(e, "gameplay") == 0;
-  }
-  if (button(sCurated ? portTrLabel("All mods##modbrowselist") : portTrLabel("Gameplay mods##modbrowselist"),
-             !sCurated)) {
-    sCurated = !sCurated;
-    sCuratedSaid = false;
+  // the other two lists, a button each (side by side where both fit)
+  {
+    const int mode = sCurated ? 1 : sTextures ? 2 : 0;
+    static const char* const kLists[] = {"All mods##modbrowselist", "Gameplay mods##modbrowselist",
+                                         "Texture packs##modbrowsetex"};
+    int to = -1;
+    bool first = true;
+    for (int m = 0; m < 3; m++) {
+      if (m == mode) {
+        continue;
+      }
+      const std::string label = portTrLabel(kLists[m]);
+      if (!first) {
+        const float pad = sInLauncher ? 22.f * scale : ImGui::GetStyle().FramePadding.x;
+        const float bw = ImGui::CalcTextSize(label.c_str(), nullptr, true).x + pad * 2.f;
+        const float right = ImGui::GetWindowPos().x + ImGui::GetWindowContentRegionMax().x;
+        if (ImGui::GetItemRectMax().x + ImGui::GetStyle().ItemSpacing.x + bw <= right) {
+          ImGui::SameLine();
+        }
+      }
+      first = false;
+      if (button(label.c_str(), mode == 0 && m == 1)) {
+        to = m;
+      }
+    }
+    if (to >= 0) {
+      sCurated = to == 1;
+      sTextures = to == 2;
+      sCuratedSaid = false;
+      sShownKey.clear();
+      std::printf("[modbrowse] list: %s\n", to == 0 ? "all mods" : to == 1 ? "gameplay mods" : "texture packs");
+      std::fflush(stdout);
+    }
   }
   if (sCurated) {
     if (!compact || sHelp) {
@@ -1759,21 +1849,43 @@ void draw(bool inGame, bool inLauncher, float scale) {
   }
 
   std::vector<Entry> all;
-  std::string error;
-  int64_t listedAt;
-  bool stale;
-  int generation;
-  bool done;
+  std::string error;     // a listing's that failed ("": none did)
+  int64_t listedAt = 0;  // the oldest kept list shown for one that failed
+  bool stale = true;     // every one that failed shows the list kept before
+  std::string generation; // each listing's number: the log names what is shown
+  bool done = true, loading = false;
   {
-    std::lock_guard lock(sLock); // (with its state and number: the log names what is shown)
-    generation = sGeneration;
-    done = sState == 2;
-    all = sList;
-    error = sError;
-    listedAt = sListedAt;
-    stale = sStale;
+    std::lock_guard lock(sLock);
+    for (int g = 0; g < kGames; g++) {
+      if (!want[g]) {
+        continue;
+      }
+      const Listing& l = sListings[g];
+      generation += std::to_string(g) + ":" + std::to_string(l.generation) + ",";
+      done = done && l.state == 2;
+      loading = loading || l.state == 1;
+      all.insert(all.end(), l.list.begin(), l.list.end());
+      if (!l.error.empty()) {
+        error = l.error;
+        stale = stale && l.stale;
+        listedAt = listedAt == 0 || (l.listedAt != 0 && l.listedAt < listedAt) ? l.listedAt : listedAt;
+      }
+    }
   }
-  const bool loading = sState == 1;
+  // (the Texture packs list: its total counts the packs, not every mod)
+  int total = int(all.size());
+  if (sTextures) {
+    total = int(std::count_if(all.begin(), all.end(), [](const Entry& e) {
+      return (sTexGame < 0 || e.game == sTexGame) && texgames::isTexturePack(e.category, e.name);
+    }));
+  }
+  const auto reload = [&]() {
+    for (int g = 0; g < kGames; g++) {
+      if (want[g]) {
+        startLoad(g, true);
+      }
+    }
+  };
 
   // the search, the category and the order
   std::set<std::string> categories;
@@ -1795,7 +1907,21 @@ void draw(bool inGame, bool inLauncher, float scale) {
     }
     ImGui::SetNextItemWidth(side ? w : narrow ? half : w * 0.7f);
     const std::string allWord = tr("All categories");
-    if (ImGui::BeginCombo("##modcategory", sCategory.empty() ? allWord.c_str() : sCategory.c_str())) {
+    if (sTextures) {
+      // the game filter: every game, TTYD, each linked one
+      const std::string every = tr("All games");
+      if (ImGui::BeginCombo("##texgame", sTexGame < 0 ? every.c_str() : portTr(texgames::kTexGames[sTexGame].name))) {
+        if (ImGui::Selectable(every.c_str(), sTexGame < 0)) {
+          sTexGame = -1;
+        }
+        for (int g = 0; g < kGames; g++) {
+          if (texgames::linked(g) && ImGui::Selectable(portTr(texgames::kTexGames[g].name), sTexGame == g)) {
+            sTexGame = g;
+          }
+        }
+        ImGui::EndCombo();
+      }
+    } else if (ImGui::BeginCombo("##modcategory", sCategory.empty() ? allWord.c_str() : sCategory.c_str())) {
       if (ImGui::Selectable(allWord.c_str(), sCategory.empty())) {
         sCategory.clear();
       }
@@ -1824,7 +1950,7 @@ void draw(bool inGame, bool inLauncher, float scale) {
   }
   ImGui::BeginDisabled(loading);
   if (button(portTrLabel("Refresh##modbrowse"))) {
-    startLoad(true);
+    reload();
   }
   ImGui::EndDisabled();
   if (compact) {
@@ -1845,24 +1971,36 @@ void draw(bool inGame, bool inLauncher, float scale) {
   } else if (!error.empty()) {
     note(tr("No connection: the list can't be loaded now. Try again once you're online."), &kRed);
     if (button(portTrLabel("Try again##modbrowse"), true)) {
-      startLoad(true);
+      reload();
     }
   }
   if (!sGetSaid.empty()) {
     note(sGetSaid, &kRed); // (the system didn't open the page: its address, to go by hand)
   }
   const std::vector<Entry> list = shown(all);
-  const std::string key = std::to_string(generation) + "|" + sSearch + "|" + sCategory + "|" + kSorts[sSort];
+  const std::string key = generation + "|" + sSearch + "|" + sCategory + "|" + kSorts[sSort] + "|" +
+                          (sTextures ? std::to_string(sTexGame) : std::string("mods"));
   if (done && key != sShownKey) {
     sShownKey = key;
-    std::printf("[modbrowse] showing %d of %d (search \"%s\", category \"%s\", sort %s)%s%s\n", int(list.size()),
-                int(all.size()), sSearch, sCategory.c_str(), kSorts[sSort], list.empty() ? "" : ": first ",
-                list.empty() ? "" : list[0].name.c_str());
+    if (sTextures) {
+      std::printf("[modbrowse] texture packs: showing %d of %d (game %s, search \"%s\", sort %s)%s%s\n", int(list.size()),
+                  total, sTexGame < 0 ? "all" : texgames::kTexGames[sTexGame].key, sSearch, kSorts[sSort],
+                  list.empty() ? "" : ": first ", list.empty() ? "" : list[0].name.c_str());
+      for (const Entry& e : list) {
+        std::printf("[modbrowse] texture pack %s: %s by %s (%s)\n", texgames::kTexGames[e.game].key, e.name.c_str(),
+                    e.author.c_str(), e.category.c_str());
+      }
+    } else {
+      std::printf("[modbrowse] showing %d of %d (search \"%s\", category \"%s\", sort %s)%s%s\n", int(list.size()),
+                  int(all.size()), sSearch, sCategory.c_str(), kSorts[sSort], list.empty() ? "" : ": first ",
+                  list.empty() ? "" : list[0].name.c_str());
+    }
     std::fflush(stdout);
   }
-  if (!all.empty()) {
+  if (total > 0) {
     char counts[120];
-    std::snprintf(counts, sizeof(counts), portTr("%d of %d mods"), int(list.size()), int(all.size()));
+    std::snprintf(counts, sizeof(counts), portTr(sTextures ? "%d of %d texture packs" : "%d of %d mods"), int(list.size()),
+                  total);
     note(counts);
   }
   if (!list.empty() && sScroll.last >= sScroll.first && int(sScroll.tops.size()) == int(list.size()) && sScroll.max > 0.5f) {
@@ -1870,8 +2008,10 @@ void draw(bool inGame, bool inLauncher, float scale) {
     std::snprintf(where, sizeof(where), portTr("%d-%d of %d"), sScroll.first + 1, sScroll.last + 1, int(list.size()));
     note(where);
   }
-  if (!all.empty() && list.empty()) {
-    note(tr("No mod matches the search."));
+  if (total > 0 && list.empty()) {
+    note(tr(sTextures ? "No texture pack matches the search." : "No mod matches the search."));
+  } else if (sTextures && done && total == 0 && error.empty()) {
+    note(tr("No texture packs listed yet."));
   }
   if (side) {
     ImGui::PopStyleVar();

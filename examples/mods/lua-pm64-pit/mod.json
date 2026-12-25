@@ -1,0 +1,11 @@
+{
+  "id": "dev.ttyd.lua-pm64-pit",
+  "name": "Paper Mario 64 Pit (Lua)",
+  "version": "1.0",
+  "author": "Paper Cut",
+  "description": "An example map edit and Lua mod: a pipe in Star Haven down to the Pit of 100 Trials, whose fights are Paper Mario 64's enemies only, and the Pit's way out back to Star Haven. Needs your own Paper Mario ROM linked (Settings, Games and mods, Your games); without it the Pit's usual enemies fight.",
+  "options": [
+    {"key": "share", "label": "Pit fights with Paper Mario 64 enemies", "type": "choice", "choices": ["A quarter", "Half", "Three quarters", "All"], "default": 3},
+    {"key": "only", "label": "Only Paper Mario 64 enemies (swap the others)", "type": "bool", "default": true}
+  ]
+}

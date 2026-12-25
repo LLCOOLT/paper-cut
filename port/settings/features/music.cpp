@@ -16,6 +16,7 @@
 #include "port/tr.h"
 #include "port/ui_kit.h"
 #include "port/your_games.h"
+#include "port/remake_tree.h"
 #ifdef __ANDROID__
 #include "port/android_pc.h"
 #endif
@@ -30,7 +31,9 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <mutex>
 #include <string>
+#include <vector>
 
 // A stream playing from the remake is named "Remake: <file>"; the remake writes its title (as the Jukebox lists it).
 static const char* playingTitle(const char* now) {
@@ -66,25 +69,178 @@ constexpr const char* kLinkedNote = "With Paper Mario 64 or Super Paper Mario li
 
 int sFound = -1; // files in the music folder at the last look, -1 not looked yet
 std::string sOpenError; // the folder couldn't be opened (its path, to go there by hand)
+std::mutex sMusicPickLock;
+std::vector<std::string> sMusicPicked;
+std::string sMusicPickError;
+std::string sMusicImportStatus;
+
+void SDLCALL musicFilesPicked(void*, const char* const* files, int) {
+  if (files == nullptr) {
+    char why[512];
+    portPickerError(why, sizeof(why), nullptr);
+    std::lock_guard lock(sMusicPickLock);
+    sMusicPickError = why;
+    return;
+  }
+  std::lock_guard lock(sMusicPickLock);
+  for (int i = 0; files[i] != nullptr; i++) {
+    sMusicPicked.emplace_back(files[i]);
+  }
+}
+
+void pickMusicFiles() {
+  // tests: $TTYD_MUSIC_PICK=<file> answers as the picker would (one path; ';' between several)
+  if (const char* want = std::getenv("TTYD_MUSIC_PICK"); want != nullptr && want[0] != '\0') {
+    std::printf("[music] picker (TTYD_MUSIC_PICK): %s\n", want);
+    std::lock_guard lock(sMusicPickLock);
+    std::string rest = want;
+    size_t at;
+    while ((at = rest.find(';')) != std::string::npos) {
+      sMusicPicked.push_back(rest.substr(0, at));
+      rest.erase(0, at + 1);
+    }
+    if (!rest.empty()) {
+      sMusicPicked.push_back(rest);
+    }
+    return;
+  }
+  static const SDL_DialogFileFilter kFilters[] = {
+      {"Music files (.wav, .ogg, .opus, .mp3, .flac)", "wav;ogg;opus;mp3;flac;loop"},
+      {"All files", "*"},
+  };
+  portShowOpenFileDialog(musicFilesPicked, nullptr, SDL_GetKeyboardFocus(), kFilters, 2, nullptr, true);
+}
+
+std::string musicBasename(const std::string& path) {
+#ifdef __ANDROID__
+  if (PORT_ANDROID_IS_CONTENT_URI(path.c_str())) {
+    char disp[512] = {};
+    if (portAndroidContentInfo(path.c_str(), disp, sizeof(disp), nullptr) && disp[0] != '\0') {
+      return disp;
+    }
+    return {};
+  }
+#endif
+  const size_t slash = path.find_last_of("/\\");
+  return slash == std::string::npos ? path : path.substr(slash + 1);
+}
+
+bool copyMusicFile(const std::string& src, const std::string& dst) {
+  SDL_IOStream* in = SDL_IOFromFile(src.c_str(), "rb");
+  if (in == nullptr) {
+    return false;
+  }
+  const std::string tmp = dst + ".tmp";
+  SDL_IOStream* out = SDL_IOFromFile(tmp.c_str(), "wb");
+  if (out == nullptr) {
+    SDL_CloseIO(in);
+    return false;
+  }
+  char buf[65536];
+  bool ok = true;
+  for (;;) {
+    const size_t n = SDL_ReadIO(in, buf, sizeof(buf));
+    if (n == 0) {
+      if (SDL_GetIOStatus(in) != SDL_IO_STATUS_EOF) {
+        ok = false;
+      }
+      break;
+    }
+    if (SDL_WriteIO(out, buf, n) != n) {
+      ok = false;
+      break;
+    }
+  }
+  if (!SDL_CloseIO(out)) {
+    ok = false;
+  }
+  SDL_CloseIO(in);
+  if (ok && !SDL_RenamePath(tmp.c_str(), dst.c_str())) {
+    ok = false;
+  }
+  if (!ok) {
+    SDL_RemovePath(tmp.c_str());
+  }
+  return ok;
+}
+
+void takeMusicFilesPicked() {
+  std::vector<std::string> picked;
+  std::string err;
+  {
+    std::lock_guard lock(sMusicPickLock);
+    picked.swap(sMusicPicked);
+    err.swap(sMusicPickError);
+  }
+  if (!err.empty()) {
+    sMusicImportStatus = err;
+  }
+  if (picked.empty()) {
+    return;
+  }
+  const char* folder = portMusicFolder();
+  int added = 0;
+  int failed = 0;
+  for (const std::string& src : picked) {
+    const std::string name = musicBasename(src);
+    if (name.empty() || name.find('/') != std::string::npos || name.find('\\') != std::string::npos ||
+        name.find("..") != std::string::npos) {
+      failed++;
+      continue;
+    }
+    const std::string dst = std::string(folder) + "/" + name;
+    if (copyMusicFile(src, dst)) {
+      added++;
+    } else {
+      failed++;
+    }
+  }
+  sFound = portMusicRescan();
+  std::printf("[music] added %d music files, %d failed; %d found in %s\n", added, failed, sFound, folder);
+  std::fflush(stdout);
+  char line[160];
+  if (failed == 0) {
+    std::snprintf(line, sizeof(line), portTr(added == 1 ? "Added %d music file." : "Added %d music files."), added);
+  } else {
+    std::snprintf(line, sizeof(line), portTr("Added %d music files (%d couldn't be copied)."), added, failed);
+  }
+  sMusicImportStatus = line;
+}
 
 void folderSection(int inGame) {
+  takeMusicFilesPicked();
   const char* folder = portMusicFolder();
   if (sFound < 0) {
     sFound = portMusicRescan();
   }
   ImGui::TextWrapped("%s", folder);
+  if (ImGui::Button(portTrLabel("Add music files..."))) {
+    pickMusicFiles();
+  }
+#if !defined(__ANDROID__) && !(defined(__APPLE__) && TARGET_OS_IPHONE)
+  portui::sameLineOrButton(portTrLabel("Open the music folder"));
   if (ImGui::Button(portTrLabel("Open the music folder"))) {
     char why[1200];
     sOpenError = portOpenFolder(folder) ? "" : portOpenError(why, sizeof(why), folder, true);
   }
+#endif
   portui::sameLineOrButton(portTrLabel("Look for files again"));
   if (ImGui::Button(portTrLabel("Look for files again"))) {
     sFound = portMusicRescan();
+  }
+  if (!sMusicImportStatus.empty()) {
+    ImGui::TextWrapped("%s", sMusicImportStatus.c_str());
   }
   if (!sOpenError.empty()) {
     ImGui::TextWrapped("%s", sOpenError.c_str());
   }
   ImGui::Text(portTr(sFound == 1 ? "%d file found" : "%d files found"), sFound);
+  if (const int mods = portMusicModFileCount(); mods > 0) {
+    // (the mods' music/ folders, over this folder's: port/mods/mods.cpp, docs/MODDING.md)
+    ImGui::Text(portTr(mods == 1 ? "%d music file from mods plays first (the Mods page lists it)."
+                                 : "%d music files from mods play first (the Mods page lists them)."),
+                mods);
+  }
   if (inGame) {
     const char* now = portMusicPlaying();
     if (now != nullptr) {
@@ -93,24 +249,27 @@ void folderSection(int inGame) {
   }
   ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
   const int formats = portMusicFormats();
-  ImGui::TextWrapped("%s", portTr(formats == 7 ? "Reads WAV, OGG, MP3 and FLAC files."
-                                               : formats == 0 ? "Reads WAV files." : "Reads WAV files and some others."));
+  ImGui::TextWrapped("%s", portTr((formats & 7) == 7 ? "Reads WAV, OGG, OPUS, MP3 and FLAC files."
+                                                     : "Reads WAV and OPUS files and some others."));
   ImGui::TextWrapped("%s", portTr("Name a file after the game's track, as tracks.txt in the folder lists them: "
                                   "BGM_STG1_NOK1.wav, for example. A file loops at its LOOPSTART and "
                                   "LOOPLENGTH tags, or as a whole."));
+  ImGui::TextWrapped("%s", portTr("A track's readable name works too (petalburg.opus, as tracks.txt shows it), and a "
+                                  ".loop file of the same name can give its loop."));
   ImGui::TextWrapped("%s", portTr(kLinkedNote));
   ImGui::PopStyleColor();
 }
 
 // The Start menu's form (port/include/port/pause_forms.h): where the folder is, what's in it, what plays
-enum { kWhere, kLook, kOpen, kPlaying, kLinked };
+enum { kWhere, kAdd, kLook, kOpen, kPlaying, kLinked };
 
 const char* formatsNote() {
   const int formats = portMusicFormats();
-  return formats == 7 ? "Reads WAV, OGG, MP3 and FLAC files." : formats == 0 ? "Reads WAV files." : "Reads WAV files and some others.";
+  return (formats & 7) == 7 ? "Reads WAV, OGG, OPUS, MP3 and FLAC files." : "Reads WAV and OPUS files and some others.";
 }
 
 int formRows(PortPauseRow* out, int max) {
+  takeMusicFilesPicked();
   int n = 0;
   if (sFound < 0) {
     sFound = portMusicRescan();
@@ -130,6 +289,8 @@ int formRows(PortPauseRow* out, int max) {
   portTextForGame(tail, shown, sizeof(shown) - 3);
   std::snprintf(where.text, sizeof(where.text), "%s%s", len > 60 ? "..." : "", shown);
   out[n++] = where;
+  out[n++] = portPauseRow("Add music files...", "Pick WAV, OGG, OPUS, MP3 or FLAC files to copy into the music folder.",
+                          nullptr, kAdd);
   PortPauseRow look = portPauseRow("Look for files again", formatsNote(), nullptr, kLook);
   std::snprintf(look.value, sizeof(look.value), portTrGame(sFound == 1 ? "%d file found" : "%d files found"), sFound);
   out[n++] = look;
@@ -154,7 +315,9 @@ const char* formAct(int id, int dir) {
   if (dir != 0) {
     return nullptr;
   }
-  if (id == kLook) {
+  if (id == kAdd) {
+    pickMusicFiles();
+  } else if (id == kLook) {
     sFound = portMusicRescan();
   } else if (id == kOpen && !portOpenFolder(portMusicFolder())) {
     return "Couldn't open the folder: its path is shown above.";
@@ -188,8 +351,10 @@ void SDLCALL remakePicked(void*, const char* const* files, int) {
 
 void remakePick() {
   sPickError.clear();
-  // tests: $TTYD_REMAKE_PICK answers as the picker would (a path in the user folder when relative)
-  if (const char* want = std::getenv("TTYD_REMAKE_PICK"); want != nullptr && want[0] != '\0') {
+  // tests: $TTYD_REMAKE_PICK answers as the picker would (a path in the user folder when relative; "picker": the
+  // device's own picker, opened by itself: tools/port/emu_boot.py tree)
+  if (const char* want = std::getenv("TTYD_REMAKE_PICK");
+      want != nullptr && want[0] != '\0' && std::strcmp(want, "picker") != 0) {
     const bool absolute = want[0] == '/' || want[0] == '\\' || (want[0] != '\0' && want[1] == ':');
     if (absolute) {
       std::snprintf(sPicked, sizeof(sPicked), "%s", want);
@@ -238,15 +403,23 @@ void takePicked() {
   }
 }
 
+// in the folder's place while none is read: none picked, or the one picked isn't found (its why is remakeStatus's)
+const char* noFolderText() { return portRemakeFolderNotFound()[0] != '\0' ? "Not found" : "No folder picked."; }
+
 // the folder check's words (English, for portTr / portTrGame)
 const char* remakeStatus(const PortRemakeCheck& c) {
+  if (portLinkedFolderLost(PORT_TREE_REMAKE)) {
+    return portRemakeFolderGoneText();
+  }
+  if (const char* part = portLinkedFolderPart(PORT_TREE_REMAKE)) {
+    return part;
+  }
   switch (c.state) {
   case PORT_REMAKE_NO_FOLDER:
     return "No folder picked.";
   case PORT_REMAKE_UNREADABLE:
     if (portRemakeFolderNotFound()[0] != '\0') {
-      return "Your remake folder wasn't found: it was moved, deleted or can't be opened now. Pick it again or "
-             "unlink it.";
+      return portRemakeFolderGoneText();
     }
     return "That folder can't be read. Pick it again.";
   case PORT_REMAKE_NO_MUSIC:
@@ -297,8 +470,10 @@ void linkNotice() {
   portUiPostNotice("remake_link", PORT_UI_AT_TOP, PORT_UI_SOUND, portUiGameTextMade(text.c_str())); // (translated already)
 }
 
-constexpr const char* kRemakeAbout = "Pick the folder with the music you extracted from your own copy of the "
-                                     "remake. Paper Cut only reads the files there: nothing is copied or shared.";
+constexpr const char* kRemakeAbout =
+    "Needs a folder, not a game file: the whole romfs folder extracted from your own copy of the remake (sound, ui, "
+    "character and map are right inside it), or the folder it's in. The base game (1.0.0), or with the 1.0.1 update "
+    "merged in; not the update alone, not an .nsp or .xci, not exefs.";
 
 // The Soundtrack row: one choice made of the three settings, which stay as they are (settings.txt,
 // presets, online's kLocal). Read: the shuffle and your music, each on or off; "Shuffle includes
@@ -443,7 +618,7 @@ void remakeSection(int) {
   PortRemakeCheck c;
   portRemakeMusicCheck(&c);
   const char* folder = portRemakeMusicFolder();
-  ImGui::TextWrapped("%s", folder[0] != '\0' ? shownPath(folder).c_str() : portTr("No folder picked."));
+  ImGui::TextWrapped("%s", folder[0] != '\0' ? shownPath(folder).c_str() : portTr(noFolderText()));
   if (ImGui::Button(portTrLabel("Pick the folder##remake_pick"))) {
     remakePick();
   }
@@ -484,7 +659,7 @@ extern "C" void portRemakeFolderPicker(const char* id) {
   takePicked();
   sLinkNotice = false;
   const char* folder = portRemakeMusicFolder();
-  ImGui::TextWrapped("%s", folder[0] != '\0' ? shownPath(folder).c_str() : portTr("No folder picked."));
+  ImGui::TextWrapped("%s", folder[0] != '\0' ? shownPath(folder).c_str() : portTr(noFolderText()));
   std::string pick = std::string(portTr(folder[0] != '\0' ? "Pick another folder..." : "Pick the remake's folder...")) +
                      "##remake_pick_" + id;
   if (ImGui::Button(pick.c_str())) {
@@ -513,7 +688,8 @@ void linkSection(int inGame) {
   PortRemakeCheck c;
   portRemakeMusicCheck(&c);
   const char* folder = portRemakeMusicFolder();
-  ImGui::TextWrapped("%s", portTr("1. Pick the folder with the music you extracted from your own copy of the remake."));
+  ImGui::TextWrapped("%s", portTr("1. Pick the folder extracted from your own copy of the remake: sound, ui, character and map are "
+                                  "right inside it."));
   if (portui::button(portTrLabel(folder[0] != '\0' ? "Pick another folder...##remake_link_pick"
                                                   : "Pick the remake's folder...##remake_link_pick"))) {
     remakePick();
@@ -533,7 +709,7 @@ void linkSection(int inGame) {
   }
   ImGui::TextWrapped("%s", portTr("2. What Paper Cut found there:"));
   ImGui::Indent();
-  ImGui::TextWrapped("%s", folder[0] != '\0' ? shownPath(folder).c_str() : portTr("No folder picked."));
+  ImGui::TextWrapped("%s", folder[0] != '\0' ? shownPath(folder).c_str() : portTr(noFolderText()));
   if (c.state != PORT_REMAKE_NO_FOLDER) {
     ImGui::TextWrapped("%s", portTr(remakeStatus(c)));
   }
@@ -733,7 +909,7 @@ extern "C" void portRemakeLinkTake(int gameFrame) {
 }
 
 extern "C" int portRemakeLinkFolderNow(const char* path, char* why, size_t whySize) {
-  const std::string before = portRemakeMusicFolder();
+  const std::string before = portRemakeFolderStored(); // (a folder that isn't found just now is still the link)
   portRemakeMusicSetFolder(path);
   PortRemakeCheck c;
   portRemakeMusicCheck(&c);
@@ -743,7 +919,7 @@ extern "C" int portRemakeLinkFolderNow(const char* path, char* why, size_t whySi
   if (why != nullptr && whySize > 0) {
     std::snprintf(why, whySize, "%s", remakeStatus(c));
   }
-  portRemakeMusicSetFolder(before.empty() ? nullptr : before.c_str()); // (a bad pick changes nothing)
+  portRemakeFolderPutBack(before.c_str()); // (a bad pick changes nothing)
   return 0;
 }
 

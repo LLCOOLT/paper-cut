@@ -1,7 +1,9 @@
 /* Entry point for the headless backend. */
 #include "port/remake_bridge.h"
+#include "port/ap_bribe.h"
 #include "port/dark_boo.h"
 #include "port/sorry.h"
+#include "port/bg_write.h"
 #include "port/file_pc.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -16,6 +18,7 @@ const char* portSettingsUserPath(void); /* port/settings.h (platform/headless.c)
 #include "port/battlex.h"
 #include "port/superluigi.h"
 #include "port/members.h"  /* portMemberFrame */
+#include "driver/seqdrv.h" /* (the members' frame off play) */
 #include "port/hook_list.h"
 #include "port/mod_host.h" /* portModHostAddHook */
 
@@ -105,9 +108,18 @@ static int cpuHasFma(void) {
 }
 #endif
 
-/* (members.h portMemberFrame, each frame of Mario's main: the hook's signature takes no arguments) */
+/* (members.h portMemberFrame, each frame of Mario's main: the hook's signature takes no arguments). With it the Paper
+   Mario 64 partners' joining (pm64_partner_pc.c portPm64JoinFrame: "from the start", with their TTYD partner), which
+   Aurora runs from its PM64 field frame (pm64_aurora.c) and headless never did: no PM64 partner joined here, so one
+   picked was worn on its host but never out (portMemberWorn: not available), and the follow rows (pfollow_*) had no
+   partner to check. The joining runs the members' frame itself in play; off play (the title, a load) that alone */
 static void memberFrame(void) {
-    portMemberFrame();
+    const int seq = seqGetSeq();
+    if (seq == SEQ_TITLE || seq == SEQ_LOAD || seq == SEQ_GAME_OVER || seq == SEQ_LOGO) {
+        portMemberFrame();
+        return;
+    }
+    portPm64JoinFrame();
 }
 #define PORT_HOOK(index, name) static const int kSlot_##name = index;
 PORT_HOOK_LIST
@@ -122,6 +134,8 @@ int main(int argc, char* argv[]) {
     }
     iso = argc > 1 && argv[1][0] != '-' ? argv[1] : getenv("TTYD_ISO");
     portCrashInit();
+    portLogPipeStart(); /* (as Aurora's main: the log written by a thread of its own. A test's log goes to the disk line by
+                           line, and one write there held an online game's frame for seconds on a busy PC) */
 #if defined(TTYD_HEADLESS_FMA) && (defined(__x86_64__) || defined(_M_X64))
     if (!cpuHasFma()) {
         fprintf(stderr, "this headless build needs a CPU with FMA (configure with -DTTYD_HEADLESS_FMA=OFF)\n");
@@ -142,9 +156,11 @@ int main(int argc, char* argv[]) {
     portItemsInit(); /* Paper Cut's items' table entries, as Aurora's portBattlexInit: a new dish's name was NULL */
     portLuigiPartnerRegister(); /* Luigi's partners, as Aurora's playmodes start (luigi_partners_pc.c; their hooks:
                                    hooks_headless.c) */
+    portApBribeRegister(); /* Archipelago: Grubba's bribe, as Aurora's playmodes start (ap_bribe_pc.c) */
     portDarkBooRegister(); /* the Atomic Dark Boo, as Aurora's playmodes start (dark_boo_pc.c) */
     portSorryRegister(); /* the chapter 4 apologies after the story, as Aurora's playmodes start (sorry_pc.c) */
-    /* the members' frame (their save layout's migration, the stand-ins): Aurora runs it from the PM64 field frame */
+    /* the members' frame (their save layout's migration, the stand-ins) and the PM64 partners' joining: Aurora runs
+       them from the PM64 field frame */
     portModHostAddHook(1, kSlotMarioStMain, (void*)memberFrame);
     portApInit(portSettingsUserPath()); /* Archipelago: a seed or a server's, as the mods' start calls it on Aurora */
     return ttyd_main();

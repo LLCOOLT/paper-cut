@@ -1,0 +1,8 @@
+{
+  "room": "tik_hv",
+  "things": [
+    {"type": "pipe", "id": "pm64pit_pipe", "pos": [0, 0, 140], "to": "jon_00", "entrance": "dokan_2",
+     "uses": {"gsw": "GSW_JON_FLOOR", "value": 0}},
+    {"type": "sign", "id": "pm64pit_sign", "pos": [-70, 0, 160], "say": "The Pit of 100 Trials, Paper Mario 64's way. Down the pipe!"}
+  ]
+}

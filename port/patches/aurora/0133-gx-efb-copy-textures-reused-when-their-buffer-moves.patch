@@ -1,0 +1,123 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: LLCOOLT <114613597+LLCOOLT@users.noreply.github.com>
+Date: Sun, 20 Dec 2026 06:00:00 -0500
+Subject: [PATCH] gx: EFB copy textures reused when the game frees and
+ allocates their buffer again
+
+A room that frees its EFB copy's buffer and allocates it again every frame
+(Boggly Woods' win_06: one 1216x960 copy a frame, at the same address)
+lost its copy cache entry each frame (forget_memory) and made a new
+texture for the next copy. The bind groups that sampled the old ones are
+kept 32 to 48 frames (gfx/resource_cache.cpp), and they held about fifty
+of those textures alive: 200 MiB of video memory at 1216x960, more in a
+larger window. On a small card that ran the memory out at that room, and
+as the room asked for a new texture every frame, it ran out again every
+frame after the caches were let go.
+
+The copy cache's evicted textures are now kept a few frames (at most 8,
+8 frames unused) and the next copy of the same size and format draws into
+one that nothing else holds (an alias's reference, a replay's): the copy's
+texture and its bind group stay the same. Clearing the copy cache (out of
+video memory, AuroraFlushTextureCaches, shutdown) keeps none.
+---
+diff --git a/lib/gx/texture.cpp b/lib/gx/texture.cpp
+index 81d6cef..b135103 100644
+--- a/lib/gx/texture.cpp
++++ b/lib/gx/texture.cpp
+@@ -247,6 +247,22 @@ gfx::LruCache<GXState::CopyTextureKey, GXState::CopyTextureRef> s_copyCache{
+     gfx::RenderTextureCacheLimits,
+     retire_copy_texture,
+ };
++// EFB copy textures the copy cache let go (a destination the game freed, an idle entry), kept a few frames for the
++// next copy of the same size and format to draw into. A room that frees and allocates its copy's buffer every frame
++// (Boggly Woods' win_06: one 1216x960 copy a frame at the same address) made a new texture each frame, and the bind
++// groups that sampled the old ones (kept 32-48 frames, gfx/resource_cache.cpp) held ~50 of them alive: 200 MiB of
++// video memory at 1216x960, more at a larger window. Reused, the copy's texture and its bind group stay the same.
++struct RecycledCopy {
++  u32 width = 0;
++  u32 height = 0;
++  GXTexFmt format = GX_TF_I4;
++  gfx::TextureHandle handle;
++  uint64_t frame = 0;
++};
++std::vector<RecycledCopy> s_recycledCopies;
++constexpr size_t MaxRecycledCopies = 8;
++constexpr uint64_t RecycledCopyFrames = 8; // (unused this long: let go)
++bool s_clearingCopies = false;               // (clear_copy_texture_cache: nothing kept)
+ uint64_t s_frameCount = 0;
+ uint64_t s_bindGeneration = 1;
+ std::atomic<uint64_t> s_pendingInvalidations = 0;
+@@ -429,6 +445,35 @@ void retire_copy_texture(const GXState::CopyTextureRef& copy) {
+                    [&](const auto& entry) { return entry.first.sourceIdentity == copy.handle.get(); });
+   }
+   ++s_stats.copyCacheEvictions;
++  if (!s_clearingCopies && copy.handle && !copy.handle->contentMissing) {
++    if (s_recycledCopies.size() >= MaxRecycledCopies) {
++      s_recycledCopies.erase(s_recycledCopies.begin()); // (the oldest)
++    }
++    s_recycledCopies.push_back({.width = copy.key.width,
++                                .height = copy.key.height,
++                                .format = copy.key.format,
++                                .handle = copy.handle,
++                                .frame = s_frameCount});
++  }
++}
++
++// A copy texture let go lately with this size and format that nothing else holds (an alias's reference, a replay's,
++// a frame still recorded), for the next copy to draw into; else none
++gfx::TextureHandle take_recycled_copy(const GXState::CopyTextureKey& key) noexcept {
++  const auto surface = webgpu::g_graphicsConfig.surfaceConfiguration.format;
++  for (auto it = s_recycledCopies.rbegin(); it != s_recycledCopies.rend(); ++it) {
++    if (it->width != key.width || it->height != key.height || it->format != key.format ||
++        it->handle.use_count() != 1) {
++      continue;
++    }
++    if (!gfx::tex_copy_conv::needs_conversion(key.format) && it->handle->format != surface) {
++      continue; // (made before the surface's format changed)
++    }
++    auto handle = std::move(it->handle);
++    s_recycledCopies.erase(std::next(it).base());
++    return handle;
++  }
++  return {};
+ }
+ 
+ void cache_content_texture(TextureContentKey key, const gfx::TextureHandle& handle) {
+@@ -1459,9 +1504,12 @@ GXState::CopyTextureRef resolve_copy_texture(const GXState::CopyTextureKey& key)
+   if (copy) {
+     ++s_stats.copyCacheHits;
+   } else {
+-    auto handle = gfx::tex_copy_conv::needs_conversion(key.format)
+-                      ? gfx::new_conv_texture(key.width, key.height, key.format, "Copy Conv Texture")
+-                      : gfx::new_render_texture(key.width, key.height, GX_TF_RGBA8, "Resolved Texture");
++    auto handle = take_recycled_copy(key);
++    if (!handle) {
++      handle = gfx::tex_copy_conv::needs_conversion(key.format)
++                   ? gfx::new_conv_texture(key.width, key.height, key.format, "Copy Conv Texture")
++                   : gfx::new_render_texture(key.width, key.height, GX_TF_RGBA8, "Resolved Texture");
++    }
+     const uint64_t bytes = texture_handle_size(handle);
+     copy = &s_copyCache.insert_pinned(key, {.handle = std::move(handle), .key = key}, bytes);
+     ++s_stats.copyCacheMisses;
+@@ -1788,6 +1836,7 @@ void end_frame() noexcept {
+   apply_pending_invalidations();
+   sweep_object_caches();
+   s_copyCache.end_frame();
++  std::erase_if(s_recycledCopies, [](const RecycledCopy& c) { return s_frameCount - c.frame > RecycledCopyFrames; });
+   s_contentCache.end_frame();
+   update_cache_stats();
+   publish_cache_stats();
+@@ -1873,7 +1922,10 @@ void evict_tlut_object(u32 tlutObjId) noexcept {
+ void clear_copy_texture_cache() noexcept {
+   g_gxState.copyTextures.clear();
+   s_copyAliases.clear();
++  s_clearingCopies = true;
+   s_copyCache.clear();
++  s_clearingCopies = false;
++  s_recycledCopies.clear();
+   update_cache_stats();
+   texture::invalidate_bindings();
+ }
+-- 
+2.47.0
+

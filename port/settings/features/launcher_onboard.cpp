@@ -157,30 +157,30 @@ struct NewsLine {
 };
 
 const NewsLine kNews[] = {
-    // (0.7.0's: the release notes' Highlights, shortened; each button goes to the page or setting it is about.
-    // What needs a linked game goes where the link is made or where its switch is)
-    // (Star Haven opens with any one of Paper Mario 64, Super Paper Mario or Sticker Star linked)
-    {"Star Haven: a room above the clouds, through Rogueport's gold pipe", "Settings##news_haven", 1, nullptr,
-     "Link your games", false},
-    {"Paper Mario 64 partners and Pixls get party slots, ranks and Stylish moves", "Settings##news_partners", 1,
-     nullptr, "Paper Mario 64 partners", false},
-    {"Luigi's own partners join in Rogueport", "Settings##news_luigi", 1, nullptr, "Luigi's partners", false},
-    // (its first: Super Paper Mario's row; Sticker Star's is on the same tab's next page)
-    {"Super Paper Mario and Sticker Star bosses to beat in Star Haven", "Settings##news_bosses", 1, nullptr,
-     "Super Paper Mario bosses", false},
-    // (Kersti and the Things: Sticker Star's own page, its link at the top)
-    {"Kersti at Mario's side, and Things as battle items", "Settings##news_ss", 1, "Games and mods/Sticker Star",
+    // (0.7.1's: the release notes' Highlights word for word, so one translation serves both (whats-new-071.txt); each
+    // button goes to the page or setting it is about. A highlight that is a fix only has no line.
+    // tools/port/news_lint.py holds the two together)
+    {"Day and night: outdoor places get sunsets and starry skies, by your clock or on a cycle.",
+     "Settings##news_daynight", 1, nullptr, "Day and night", false},
+    {"Legend, a new difficulty above Expert, for anyone who wants the hardest TTYD yet.", "Settings##news_legend", 1,
+     nullptr, "Difficulty", false},
+    {"Online: play again with friends without a code, less delay, and each other's battle menus.", "Settings##news_online", 1,
+     "Multiplayer/Online", nullptr, false},
+    {"New in the Wardrobe: Gold for a complete Journal, Ice Mario, Ice Luigi and Peach's ponytail.",
+     "Settings##news_wardrobe", 1, "Wardrobe/Mario and Luigi", nullptr, false},
+    // (its own row shows only once Super Paper Mario is linked, inside Play as)
+    {"Luigi, Peach and Bowser play in Super Paper Mario's own poses, from your own copy.", "Settings##news_spm", 1,
+     nullptr, "Play as", false},
+    {"Star Finder, Dazzle's new badge, chimes near the Star Pieces and Shine Sprites you've missed.",
+     "Settings##news_finder", 1, nullptr, "Star Finder", false},
+    {"The randomizer can hide more badges, partners and Crystal Stars, and open-world dead ends are fixed.",
+     "Settings##news_rando", 1, "Adventure/Randomizer", nullptr, false},
+    {"The remake's rooms, from your own copy, get its cameras, paper shadows and footprints.", "Settings##news_remake", 1,
+     nullptr, "Remake rooms", false},
+    {"The Partner wheel opens on L, as in the remake.", "Settings##news_wheel", 1, nullptr, "Wheel on L", false},
+    {"Music packs, and HD texture packs for your linked games.", "Settings##news_packs", 1, "Games and mods/Mods",
      nullptr, false},
-    {"The remake's rooms, lighting and shadows (Experimental)", "Settings##news_rooms", 1, nullptr, "Remake rooms",
-     false},
-    // (an existing install keeps its settings: Set up again runs the first start's setup once more)
-    {"Set up your adventure on the first start", "Settings##news_setup", 1, nullptr, "Set up again", false},
-    {"Players 3 and 4 fight beside you in co-op", "Settings##news_coop", 1, nullptr, "Four fighters", false},
-    {"Archipelago without the mod, and safer online battles", "Settings##news_ap", 1, nullptr, "Archipelago",
-     false},
-    // (About: the launcher's fourth tab, kTabAbout, with Make a report file under Report a problem)
-    {"One app for every region on phones; Make a report file in About", "About##news_about", 3, nullptr, nullptr,
-     false},
+    {"Battles and high refresh rates run smoother.", "Settings##news_smooth", 1, "Display/Frame rate", nullptr, false},
 };
 
 // one line: a gold sparkle, the text wrapped, its button at the right (under the text where it's narrow);
@@ -205,7 +205,7 @@ bool newsLine(const NewsLine& n, float scale, bool first) {
                                   : ImVec2(start.x + avail - bw, start.y));
   const bool pressed = launcherButton(label, ImVec2(0, 0), scale);
   if (const char* id = std::strstr(n.button, "##"); id != nullptr) {
-    portLauncherTestItemHere(id + 2); // (tests: click:news_haven, tap:news_bosses...)
+    portLauncherTestItemHere(id + 2); // (tests: click:news_daynight, tap:news_packs...)
   }
   if (portTextFitOn()) {
     // (tests, $TTYD_TEXT_FIT: the line's longest word against its column, as wrapped; a word wider than the

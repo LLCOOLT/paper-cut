@@ -11,7 +11,7 @@ namespace portdevice {
 
 constexpr const char* kKeys[] = {
     "framerate", "vsync", "fullscreen", "resolution", "fps", "overlay_", "msaa", "tex_filter", "texture_upscale",
-    "supersample", "post_filter", "paper_grain", "vrr", "hdr", "aniso", "lod_bias", "no_pop_in", "aspect_", "side_bars", "volume",
+    "supersample", "post_filter", "paper_grain", "vrr", "even_pacing", "hdr", "aniso", "lod_bias", "no_pop_in", "aspect_", "side_bars", "volume",
     "mute", "music_", "sfx_", "ambience_", "background_input", "pause_unfocused", "cloud_sync", "sync_",
     "phone_rumble", "rumble", "touch_", "auto_run", "stick_fixed", "tap_a", "orientation", "safe_area", "ff_",
     "launcher_", "dump_textures", "key", "pad", "controller", "deadzone", "trigger", "second_player_port",

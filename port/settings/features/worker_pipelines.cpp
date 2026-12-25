@@ -573,6 +573,17 @@ unsigned sPumpFrame = 0;        // (the pump's frames: the game thread's)
 bool sFadeInAsked = false;      // a fade in asked to be held (portWorkerPipelinesCoverHold) ...
 unsigned sFadeInFrame0 = 0;     // ... first at this pump frame
 uint64_t sFadeHoldSeq = 0;      // the set waited for: queued up to here (0: still open, every queued one counts)
+std::chrono::steady_clock::time_point sFadeInT0; // ... first at this time (the test's hold, below)
+
+// tests only, $TTYD_FADE_HOLD_TEST=<ms>: every covered fade starts a hold, and a fade in is held that long from its
+// first ask, pipelines queued or not (the loading sign's rows: holds of a known length)
+double fadeHoldTestMs() {
+  static const double sMs = [] {
+    const char* e = std::getenv("TTYD_FADE_HOLD_TEST");
+    return e != nullptr ? std::atof(e) : 0.0;
+  }();
+  return sMs;
+}
 
 void fadeHoldEnd(const char* why, double ms, unsigned left) {
   sFadeHold = false;
@@ -603,6 +614,12 @@ bool fadeHoldCheck() {
     }
   } else {
     left = portWorkerPipelinesWaiting();
+  }
+  if (fadeHoldTestMs() > 0.0) {
+    left = !sFadeInAsked || std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - sFadeInT0)
+                                    .count() < fadeHoldTestMs()
+               ? 1
+               : 0;
   }
   const double ms =
       std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - sFadeHoldT0).count();
@@ -676,7 +693,7 @@ extern "C" void portWorkerPipelinesPump(void) {
   if (!covered && !sFadeHold) {
     sFadeHoldSpent = false;
   }
-  const bool fade = covered && queued > 0;
+  const bool fade = covered && (queued > 0 || fadeHoldTestMs() > 0.0);
   if ((sAsync.load(std::memory_order_relaxed) || fade) && !envOff0("TTYD_WPIPE_ASYNC")) {
     if (fade && !sFadeHold && !sFadeHoldSpent) {
       sFadeHold = true;
@@ -724,6 +741,7 @@ extern "C" int portWorkerPipelinesCoverHold(void) {
   if (!sFadeInAsked) {
     sFadeInAsked = true; // (a fade in waits: its first frames' asks join the set, kFadeSetFrames)
     sFadeInFrame0 = sPumpFrame;
+    sFadeInT0 = std::chrono::steady_clock::now();
   }
   return fadeHoldCheck() ? 1 : 0;
 }
@@ -754,6 +772,13 @@ extern "C" unsigned portWorkerPipelinesAheadLeft(void) {
   }
   const unsigned q = wpipe::sAheadQueued.load(), d = wpipe::sAheadDone.load();
   return q > d ? q - d : 0;
+}
+
+extern "C" double portWorkerPipelinesFadeHeldMs(void) {
+  if (!sFadeHold) {
+    return -1.0;
+  }
+  return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - sFadeHoldT0).count();
 }
 
 extern "C" unsigned portWorkerPipelinesAheadFreshLeft(void) {

@@ -7,6 +7,10 @@
 // no download address is ever fetched, and nothing about the player is sent (the requests carry no more
 // than a web page's: the listing's address, and its preview pictures'). The listing is kept a little while
 // (mods_browse_cache.json in the user folder) and shown from there, said so, when there is no connection.
+// Its Texture packs list (port/settings/texpack_games.h) is the same listing's texture packs (their category's)
+// and, for each game the player has linked (Paper Mario, Super Paper Mario, Sticker Star), that game's own
+// GameBanana listing's, asked for only once the list is opened, under the same limits, each kept in its own
+// mods_browse_cache_<game>.json; a game filter picks one. Get is the same: the pack's page, never its file.
 //
 // Pickup (port/settings/features/mods_pickup.cpp), on computers only: the player's Downloads folder is
 // looked at every few seconds while Paper Cut runs (the "Watch the Downloads folder" switch, on by default).
@@ -15,6 +19,8 @@
 // as a notice over the game, a banner on the Mods page and rows in the Start menu's Mods. One press installs
 // it (modmgr::install: a copy; the file in Downloads stays where it is, never moved or deleted). Never a disc
 // image, a disc patch or a cheat file. One that came from a mod the player opened with Get is shown by that mod's title.
+// A linked game's texture pack (opened with Get from the Texture packs list, or a folder or archive that names the
+// game: texgames::guess) goes to that game's folder (modmgr::installTexturesFor), not the mods folder.
 //
 // Tests: $TTYD_MODBROWSE_API=<file> reads the listing from a file (GameBanana's shape) instead of the
 // network; a missing file is "no connection". Under $TTYD_FAST without it nothing goes out at all (the
@@ -53,8 +59,9 @@ bool shortPage();
 void showSearch(const std::string& text);
 
 // The title of a mod the player opened with Get in the last week that these names (a file's, its
-// mod.json's) match, else "".
-std::string openedTitle(const std::vector<std::string>& names);
+// mod.json's) match, else "". *game: the game it was listed for (texpack_games.h: 0 TTYD, else a linked game's
+// texture pack, from Browse's Texture packs list).
+std::string openedTitle(const std::vector<std::string>& names, int* game = nullptr);
 
 // --- pickup ---
 
@@ -64,6 +71,7 @@ struct Offer {
   std::string kind;  // English: "a mod", "a texture pack", "a language pack", "a Lua mod"...
   bool fromBrowser = false; // name is a mod's opened with Get
   bool canInstall = true;   // false: shown so the player knows what to do (none today: every offer installs)
+  int game = 0;             // texpack_games.h: a linked game's texture pack (installed in that game's folder), 0 not
 };
 // The offers now, oldest first.
 std::vector<Offer> offers();

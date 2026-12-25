@@ -6,6 +6,7 @@
 #include "port/patch_apply.h"
 #include "port/tr.h"
 #include "../file_util.h"
+#include "port/safe_path.h"
 
 #include <SDL3/SDL.h>
 #include <dolphin/dvd.h>
@@ -327,6 +328,10 @@ namespace {
 void addFile(DiscTree& tree, const std::string& f, std::string target, const DiscIndex& disc) {
   if (const auto it = disc.cased.find("/" + lower(target)); it != disc.cased.end()) {
     target = it->second.substr(1); // (as the disc writes it: msg/US, not msg/us)
+  }
+  if (!portPathPlain(target.c_str())) {
+    tree.skipped.push_back(f); // (a name that would leave the overlay's folder on some system, or be a device there)
+    return;
   }
   tree.map.emplace_back(f, target);
   tree.files++;

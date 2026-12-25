@@ -35,6 +35,9 @@ void portWidescreenCameraDone(void);
  * for a draw of the game's 4:3 picture elsewhere to put back (the second
  * screen's menu, companion_menu_aurora.c). */
 float portWidescreenScaleX(void);
+/* That scale set for such a draw, and put back after: what the draw measures by it (a list's cut: portGameEfbX) goes
+ * by the 4:3 picture too. */
+void portWidescreenSetScaleX(float scale);
 /* the game's x (0..608) where the camera drew it in the EFB (widescreen's squeeze, mirror mode's
  * flip): a pixel peek's x (eff_splash.c) */
 float portGameEfbX(float x);

@@ -1,0 +1,29 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: LLCOOLT <114613597+LLCOOLT@users.noreply.github.com>
+Date: Thu, 24 Dec 2026 23:58:00 -0500
+Subject: [PATCH] gfx: a GPU held up for a while doesn't end the game: one
+ minute without progress, not 20 seconds
+
+---
+ lib/gfx/frame.cpp | 5 +++--
+ 1 file changed, 3 insertions(+), 2 deletions(-)
+
+diff --git a/lib/gfx/frame.cpp b/lib/gfx/frame.cpp
+--- a/lib/gfx/frame.cpp
++++ b/lib/gfx/frame.cpp
+@@ -691,9 +691,10 @@
+ // GpuWaitTimeout: the frame is skipped (begin_frame false) and the next one waits again, so a GPU that has
+ // stopped (a hung or reset device, whose callbacks never come) leaves the game's loop and its window running and
+ // says so in the log, rather than hanging inside the wait. One that stays stopped for GpuStallFatal ends the
+-// game with that message.
++// game with that message. That long: on a busy machine a wait of 25 s has been seen to end well (several programs' GPU
++// work held up together), and a GPU the system has reset is reported as a lost device long before.
+ constexpr auto GpuWaitTimeout = std::chrono::seconds{2};
+-constexpr auto GpuStallFatal = std::chrono::seconds{20};
++constexpr auto GpuStallFatal = std::chrono::seconds{60};
+ static PresentClock::time_point g_gpuStallSince{};
+ 
+ // a wait that timed out: logged, and fatal once the GPU has made no progress for GpuStallFatal
+-- 
+2.50.0
+

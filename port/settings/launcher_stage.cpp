@@ -9,6 +9,7 @@
 // (pleats as separate strips, gathered and tied back with gold ropes and tassels, their inner edges
 // catching the stage light, swaying gently) and the valance (layered swags with a gold cord and
 // fringe, rosettes and tassels between them, on a pleated pelmet with a gold moulding).
+#include "port/calm.h"
 #include "launcher_stage.h"
 #include "launcher_popup.h"
 #include "launcher_style.h"
@@ -1062,12 +1063,13 @@ bool launcherStageShort() { return sShortStage; }
 
 float launcherStageCastHeight(float scale) { return castHeight(measure(0.f, scale)); }
 
-bool launcherStageStill() {
+namespace {
+
+// the system's own switch for less motion
+bool systemStill() {
   if (!sStillKnown) {
     sStillKnown = true;
-    if (const char* e = SDL_getenv("TTYD_LAUNCHER_STILL")) {
-      sStill = e[0] != '\0' && e[0] != '0';
-    } else {
+    {
 #ifdef _WIN32
       // Settings > Accessibility > Visual effects > Animation effects
       BOOL animate = TRUE;
@@ -1124,6 +1126,14 @@ bool launcherStageStill() {
     }
   }
   return sStill;
+}
+
+} // namespace
+
+bool launcherStageStill() {
+  // $TTYD_LAUNCHER_STILL=1/0 (tests) says for the launcher alone
+  static const char* sSays = SDL_getenv("TTYD_LAUNCHER_STILL");
+  return sSays != nullptr ? sSays[0] != '\0' && sSays[0] != '0' : portCalm() != 0 || systemStill();
 }
 
 void launcherBackdrop(float time, float scale, ImVec2* min, ImVec2* max, bool popup) {

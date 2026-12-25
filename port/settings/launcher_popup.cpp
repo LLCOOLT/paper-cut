@@ -15,6 +15,7 @@
 #include "launcher_style.h"
 #include "launcher_shot.h"
 
+#include "port/calm.h"
 #include "port/pm64.h"
 #include "port/settings.h"
 
@@ -71,7 +72,7 @@ bool on() {
   if (sOn == nullptr) {
     sOn = portSettingsDeclare("launcher_popup", 1, 0, 1);
   }
-  return *sOn != 0 && !sSkipped;
+  return *sOn != 0 && !sSkipped && !portCalm(); // (Less flashing: open from the first frame)
 }
 
 float clamp01(float v) { return v < 0.f ? 0.f : v > 1.f ? 1.f : v; }

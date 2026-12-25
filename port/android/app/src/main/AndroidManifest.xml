@@ -83,7 +83,9 @@
              size below and can be resized: the game redraws at any size (configChanges). -->
         <!-- The game (GameActivity, all of it TtydActivity's). Started by PrepareActivity, which readies the
              player's data first with a screen of its own; the launcher icon and the intents below reach
-             PrepareActivity through the alias ".TtydActivity" (the component older versions' icons point at). -->
+             PrepareActivity through the alias ".TtydActivity" (the component older versions' icons point at).
+             PrepareActivity is left out of the recent apps, so its task has an affinity of its own: sharing the
+             game's, Android folded the game's task into it and the game left the recent apps once it lost focus. -->
         <activity
             android:name=".GameActivity"
             android:exported="false"
@@ -93,7 +95,7 @@
             android:launchMode="singleInstance"
             android:alwaysRetainTaskState="true"
             android:preferMinimalPostProcessing="true"
-            android:configChanges="layoutDirection|locale|grammaticalGender|fontScale|fontWeightAdjustment|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation">
+            android:configChanges="layoutDirection|locale|grammaticalGender|fontScale|fontWeightAdjustment|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation|density|touchscreen|colorMode|mcc|mnc">
             <layout
                 android:defaultWidth="1280dp"
                 android:defaultHeight="720dp"
@@ -108,6 +110,7 @@
             android:theme="@android:style/Theme.Translucent.NoTitleBar"
             android:screenOrientation="sensorLandscape"
             android:excludeFromRecents="true"
+            android:taskAffinity="${applicationId}.prepare"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode" />
         <activity-alias
             android:name=".TtydActivity"

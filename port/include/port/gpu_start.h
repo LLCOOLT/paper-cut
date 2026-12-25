@@ -48,6 +48,8 @@ void portGpuStartConfig(void* config);
 void portGpuStartDeviceUp(void);
 /* portAuroraBeginFrame (vi_aurora.c): the first frame begins, its API "starting" again until it is drawn */
 void portGpuStartFrameBegin(void);
+/* the graphics API used and why ("Vulkan: Graphics API on Auto"), for a report; "" before the device is made */
+const char* portGpuStartWhy(void);
 /* the APIs passed over this start: how many, their names ("Direct3D 12, Vulkan") into names */
 int portGpuStartPassedOver(char* names, size_t size);
 /* Settings' Try it again: the list emptied, every API tried from the next start */

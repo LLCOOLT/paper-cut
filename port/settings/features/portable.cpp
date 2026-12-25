@@ -1,7 +1,8 @@
 // Saves > Portable mode (port/src/aurora/portable_aurora.c, docs/PORTABLE.md):
 // where the settings and saves are, and a copy made portable from here: the
 // user folder copied to User beside the program, portable.txt written there,
-// then the game started again to use it. Leaving it takes portable.txt away;
+// then the game started again to use it. A User folder there from before is
+// kept under another name (portable_copy.h). Leaving it takes portable.txt away;
 // the folder beside the program is kept.
 #include "port/restart.h"
 #include "port/settings.h"
@@ -22,6 +23,7 @@
 #include <thread>
 
 #include "../file_util.h"
+#include "portable_copy.h"
 
 extern "C" const char* portPortableDir(void); // portable_aurora.c
 extern "C" int portPortableActive(void);
@@ -29,37 +31,6 @@ extern "C" int portPortableActive(void);
 namespace {
 
 #if !defined(__ANDROID__) && !(defined(__APPLE__) && TARGET_OS_IPHONE) && !defined(__EMSCRIPTEN__)
-
-// (links and junctions are left out, never followed; no deeper than portfile::kMaxTreeDepth)
-bool copyTree(const std::string& from, const std::string& to, int depth = 0) {
-  SDL_PathInfo info;
-  if (portfile::isLink(from) || !SDL_GetPathInfo(from.c_str(), &info)) {
-    return true;
-  }
-  if (info.type == SDL_PATHTYPE_FILE) {
-    return SDL_CopyFile(from.c_str(), to.c_str());
-  }
-  if (depth > portfile::kMaxTreeDepth) {
-    return false;
-  }
-  SDL_CreateDirectory(to.c_str());
-  int count = 0;
-  char** names = SDL_GlobDirectory(from.c_str(), "*", 0, &count);
-  bool ok = true;
-  for (int i = 0; names != nullptr && i < count; i++) {
-    const size_t len = std::strlen(names[i]);
-    // (a .tmp is a file being written whole as the game goes on meanwhile, renamed over its own once
-    // done: never one to copy, the finished file is)
-    if (len >= 4 && SDL_strcasecmp(names[i] + len - 4, ".tmp") == 0) {
-      continue;
-    }
-    if (std::strchr(names[i], '/') == nullptr && std::strchr(names[i], '\\') == nullptr) {
-      ok = copyTree(from + "/" + names[i], to + "/" + names[i], depth + 1) && ok;
-    }
-  }
-  SDL_free(names);
-  return ok;
-}
 
 // The copy runs on a thread of its own (a big user folder takes minutes), which may still be at it as
 // the program quits: what it shares is left allocated at exit, never destroyed under it
@@ -83,22 +54,29 @@ void setStatus(const std::string& text) {
 // skipped while being written, so each is copied as one whole version, from before a save made meanwhile
 // or after it)
 void makePortable(std::string user, std::string dir, std::string marker) {
-  SDL_CreateDirectory(dir.c_str()); // (a test's stand-in for the program's folder may not be there yet)
-  const bool ok = copyTree(user, dir + "User");
-  std::printf("[portable] %s copied to %sUser: %s\n", user.c_str(), dir.c_str(), ok ? "ok" : SDL_GetError());
-  SDL_IOStream* f = ok ? SDL_IOFromFile(marker.c_str(), "wb") : nullptr;
-  if (f != nullptr) {
-    static const char kText[] = "Paper Cut keeps its settings and saves in User beside this file.\n";
-    const bool written = SDL_WriteIO(f, kText, sizeof(kText) - 1) == sizeof(kText) - 1;
-    if (SDL_CloseIO(f) && written) {
-      std::printf("[portable] %s written: portable from the next start\n", marker.c_str());
-      setStatus(portTr("Done: it applies from the next start."));
-    } else {
-      SDL_RemovePath(marker.c_str());
-      setStatus(std::string(portTr("Could not write it: ")) + SDL_GetError());
-    }
+  const portable::Copied copied = portable::copyUserFolder(user, dir);
+  const bool ok = copied.ok;
+  std::string why = SDL_GetError();
+  std::printf("[portable] %s copied to %sUser: %s\n", user.c_str(), dir.c_str(), ok ? "ok" : why.c_str());
+  std::string keptLine; // (also when portable.txt can't be written: the folder has its new name by then)
+  if (!copied.kept.empty()) {
+    char line[1024];
+    std::snprintf(line, sizeof(line), portTr("The User folder that was there is kept whole beside it: %s. To go back "
+                                             "to it: close the game, rename User, then name that folder User."),
+                  copied.kept.c_str());
+    keptLine = std::string("\n") + line;
+    std::printf("[portable] the User folder that was there is kept: %s%s\n", dir.c_str(), copied.kept.c_str());
+  }
+  static const char kText[] = "Paper Cut keeps its settings and saves in User beside this file.\n";
+  const bool marked = ok && portfile::writeAll(marker, kText, sizeof(kText) - 1);
+  if (ok && !marked) {
+    why = SDL_GetError();
+  }
+  if (marked) {
+    std::printf("[portable] %s written: portable from the next start\n", marker.c_str());
+    setStatus(portTr("Done: it applies from the next start.") + keptLine);
   } else {
-    setStatus(std::string(portTr("Could not write it: ")) + SDL_GetError());
+    setStatus(std::string(portTr("Could not write it: ")) + why + keptLine);
   }
   sCopying = false;
 }
@@ -109,12 +87,15 @@ void section(int) {
   if (dir.empty()) {
     return;
   }
-  static bool sConfirm;
+  // (the button's id is "###portable" whatever it says: with an id of its own for each text, a controller's focus was
+  // gone after the first press and the second did nothing)
+  static bool sConfirm, sOldUser; // (sOldUser: a User folder stands there from before)
+  static int sShow;               // frames left to bring what a press added into view (it may lie below the page's end)
   if (portPortableActive()) {
     ImGui::TextWrapped("%s", portTr("This copy is portable: portable.txt beside the program keeps its settings, "
                                     "saves and mods in its own User folder."));
-    if (portui::button(portTrLabel(sConfirm ? "Leave portable mode (User stays beside the program)##portable"
-                                           : "Leave portable mode##portable"))) {
+    if (portui::button(portTrLabel(sConfirm ? "Leave portable mode (User stays beside the program)###portable"
+                                           : "Leave portable mode###portable"))) {
       if (!sConfirm) {
         sConfirm = true;
       } else {
@@ -129,11 +110,19 @@ void section(int) {
   } else {
     ImGui::TextWrapped("%s", portTr("Portable mode keeps everything beside the program (a USB stick, a folder of "
                                     "its own): the settings, saves and mods are copied to User there."));
+    if (sConfirm && sOldUser) {
+      ImGui::TextWrapped("%s", portTr("There is a User folder beside the program already, with saves and settings of "
+                                      "its own. It is kept whole, under a name with today's date. To use that one "
+                                      "again instead: close the game and put an empty file named portable.txt beside "
+                                      "the program."));
+    }
     ImGui::BeginDisabled(sCopying);
-    if (portui::button(portTrLabel(sConfirm ? "Copy everything and make this copy portable##portable"
-                                           : "Make this copy portable##portable"))) {
+    if (portui::button(portTrLabel(sConfirm ? "Copy everything and make this copy portable###portable"
+                                           : "Make this copy portable###portable"))) {
       if (!sConfirm) {
         sConfirm = true;
+        sOldUser = portable::standsThere(dir + "User");
+        sShow = 2;
       } else {
         sConfirm = false;
         portSettingsSave(); // the settings as they are now, then copied
@@ -145,11 +134,25 @@ void section(int) {
     ImGui::EndDisabled();
   }
   const std::string now = status();
+  static std::string sLast;
+  if (now != sLast) {
+    sLast = now;
+    sShow = 2;
+  }
   if (!now.empty()) {
-    ImGui::TextWrapped("%s", now.c_str());
+    // (the button stands beside the first line: beside a longer text it lay outside the page)
+    const size_t line = std::min(now.find('\n'), now.size());
+    ImGui::TextWrapped("%s", now.substr(0, line).c_str());
     if (!sCopying) {
       portRestartButton();
     }
+    if (line < now.size()) {
+      ImGui::TextWrapped("%s", now.c_str() + line + 1);
+    }
+  }
+  if (sShow > 0) {
+    sShow--;
+    ImGui::SetScrollHereY(1.0f);
   }
 }
 

@@ -170,6 +170,8 @@ public class PrepareActivity extends Activity {
         }
         Intent start = new Intent(getIntent());
         start.setClass(this, GameActivity.class);
+        // (this screen's own "leave out of the recent apps" stays with it: the game's task is listed, and resumes)
+        start.setFlags(start.getFlags() & ~(Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS | Intent.FLAG_ACTIVITY_NO_HISTORY));
         startActivity(start);
         overridePendingTransition(0, 0);
         finish();

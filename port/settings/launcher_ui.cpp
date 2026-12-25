@@ -14,6 +14,7 @@
 #include "port/achievements.h"
 #include "port/art_recipe.h"
 #include "port/aurora_pc.h"
+#include "port/calm.h"
 #include "port/display.h"
 #include "port/gpu_driver.h" // (PORT_GPU_DRIVERS: the About tab's notice)
 #include "port/hd_textures.h"
@@ -22,6 +23,7 @@
 #include "port/remake_music.h"
 #include "port/spm.h"
 #include "port/your_games.h"
+#include "port/remake_tree.h"
 #include "port/pad_keyboard.h"
 #include "port/online.h"
 #include "port/online_ice.h"
@@ -50,9 +52,13 @@
 #include "port/resume.h"
 #include "port/restart.h"
 #include "port/launcher_back.h"
+#include "port/launcher_chosen_disc.h"
+#include "port/link_wait.h" // (a picked file read behind the link's stage: queuePicked)
 #include "port/mem_guard.h"
 #include "port/remake_icons.h" // (portRemakeArtFrame)
 #include "port/flight.h"
+#include "port/startup_stage.h" // [startup] timing lines (every step before the first frame)
+#include "file_browser.h" // the pickers of a system without any
 #include "launcher_stage.h"
 #include "launcher_style.h"
 #include "launcher_brand.h"
@@ -166,6 +172,8 @@ struct Launcher {
   int section = 0;         // the section the focus was last in
   int modAsk = -1;         // the modded disc whose notice card is up (Make it a mod, Play anyway, Back), or -1
   int modAskThen = 0;      // what Play anyway does then (kModThen*)
+  int continueAsk = -1;    // the disc whose Continue asks (the card's file is another save now: drawContinueAsk), or -1
+  int continueFile = 0;    // the card's file it is of (0-3)
 };
 
 enum { kModThenBar, kModThenPlay, kModThenContinue }; // Play anyway: the bar's play button's, Play, Continue
@@ -174,7 +182,7 @@ enum { kModThenBar, kModThenPlay, kModThenContinue }; // Play anyway: the bar's 
 enum { kSectionBar, kSectionDiscs, kSectionOffer, kSectionGames, kSectionLanguage, kSectionCount }; // (kSectionOffer: the co-op offer, only while it is up)
 
 enum { kTabPlay, kTabSettings, kTabMods, kTabAbout, kTabCount }; // (no Multiplayer tab: the game's own page)
-enum PadButton { kConfirm, kBack, kTop, kStart, kShoulders, kTriggers, kLeftFace }; // (a controller's buttons, padGlyph)
+enum PadButton { kConfirm, kBack, kTop, kStart, kShoulders, kTriggers, kLeftFace, kThird }; // (a controller's buttons, padGlyph)
 
 // The controller in use, for its buttons' names and the confirm button:
 // Nintendo controllers confirm with A on the right (east), the others with the
@@ -262,6 +270,90 @@ void writeFile(const std::string& path, const std::string& text) {
   }
 }
 
+// ---- What a disc image is, kept (disc_probe.txt in the user folder) ----
+// Opening an image to read its ID, its marker files and its banner is the first thing every start did, for every disc in
+// the library, on the frame's thread before any frame: a big or slow image (a network drive, an NKit image on a slow
+// disk) held the window black for as long as that took, at every start. What it found is kept now, a line a disc keyed by
+// its size and modified time: "size<TAB>modified<TAB>ID<TAB>e3<TAB>monthry<TAB>banner<TAB>banner hex<TAB>path".
+struct ProbeLine {
+  uint64_t size = 0;
+  int64_t modified = 0;
+  std::string id; // the disc's 6-character ID
+  int e3 = 0, monthry = 0;
+  std::vector<unsigned char> banner; // 96x32 RGBA8, or none
+  std::string path;
+};
+
+std::mutex sProbeMutex;
+
+std::vector<ProbeLine> readProbeCache() {
+  std::vector<ProbeLine> out;
+  if (sUserDir.empty()) {
+    return out;
+  }
+  const std::string text = readFile(sUserDir + "/disc_probe.txt");
+  size_t at = 0;
+  while (at < text.size()) {
+    const size_t end = std::min(text.find('\n', at), text.size());
+    std::string line = text.substr(at, end - at);
+    at = end + 1;
+    while (!line.empty() && line.back() == '\r') {
+      line.pop_back();
+    }
+    std::vector<std::string> f;
+    size_t b = 0;
+    for (int k = 0; k < 7; k++) {
+      const size_t tab = line.find('\t', b);
+      if (tab == std::string::npos) {
+        break;
+      }
+      f.push_back(line.substr(b, tab - b));
+      b = tab + 1;
+    }
+    if (f.size() != 7 || b >= line.size() || f[2].size() != 6) {
+      continue;
+    }
+    ProbeLine c;
+    c.size = std::strtoull(f[0].c_str(), nullptr, 10);
+    c.modified = std::strtoll(f[1].c_str(), nullptr, 10);
+    c.id = f[2];
+    c.e3 = std::atoi(f[3].c_str());
+    c.monthry = std::atoi(f[4].c_str());
+    if (f[5] == "1" && f[6].size() == 96 * 32 * 4 * 2) {
+      c.banner.resize(96 * 32 * 4);
+      for (size_t k = 0; k < c.banner.size(); k++) {
+        c.banner[k] = static_cast<unsigned char>(std::strtoul(f[6].substr(k * 2, 2).c_str(), nullptr, 16));
+      }
+    }
+    c.path = line.substr(b);
+    out.push_back(std::move(c));
+  }
+  return out;
+}
+
+void writeProbeCache(const std::vector<ProbeLine>& lines) {
+  static const char* kHex = "0123456789abcdef";
+  std::string text;
+  for (const ProbeLine& c : lines) {
+    text += std::to_string(c.size) + "\t" + std::to_string(c.modified) + "\t" + c.id + "\t" + std::to_string(c.e3) +
+            "\t" + std::to_string(c.monthry) + "\t" + (c.banner.empty() ? "0" : "1") + "\t";
+    for (unsigned char v : c.banner) {
+      text += kHex[v >> 4];
+      text += kHex[v & 15];
+    }
+    text += "\t" + c.path + "\n";
+  }
+  writeFile(sUserDir + "/disc_probe.txt", text);
+}
+
+// portVersionIdentify's file lookup, from what was kept
+int cachedHas(const char* name, void* ctx) {
+  const ProbeLine* c = static_cast<const ProbeLine*>(ctx);
+  return std::strcmp(name, "e3.tpl") == 0 ? c->e3 : std::strcmp(name, "monthry.tpl") == 0 ? c->monthry : 0;
+}
+
+void discStat(const Disc& d, uint64_t& size, int64_t& modified); // (below, with the code check)
+
 void probe(Disc& d) {
   SDL_PathInfo info;
 #ifdef __ANDROID__
@@ -282,12 +374,51 @@ void probe(Disc& d) {
   d.picture.clear(); // (made again at its next draw: launcherTexture gives back the same textures)
   d.pictureTried = false;
   if (d.exists) {
+    const Uint64 t0 = SDL_GetTicksNS();
+    uint64_t size = 0;
+    int64_t modified = 0;
+    discStat(d, size, modified);
+    const bool keep = !sUserDir.empty() && size != 0 && modified != 0;
+    const std::string key = storedPath(d.path);
+    if (keep) {
+      std::lock_guard<std::mutex> lock(sProbeMutex);
+      for (const ProbeLine& c : readProbeCache()) {
+        if (c.path == key && c.size == size && c.modified == modified) {
+          d.version = portVersionIdentify(c.id.c_str(), cachedHas, const_cast<ProbeLine*>(&c));
+          if (d.version != nullptr) {
+            d.hasBanner = !c.banner.empty();
+            d.bannerPixels = c.banner;
+            std::printf("[startup] disc %s: kept from before (%s)\n", d.name.c_str(), d.version->id);
+            std::fflush(stdout);
+            return;
+          }
+        }
+      }
+    }
     int has = 0;
     d.bannerPixels.assign(96 * 32 * 4, 0);
     d.version = portAuroraProbeDiscBanner(d.path.c_str(), d.bannerPixels.data(), &has);
     d.hasBanner = has != 0;
     if (!d.hasBanner) {
       d.bannerPixels.clear();
+    }
+    portStartupNote(("opening the image " + d.name).c_str(), (SDL_GetTicksNS() - t0) / 1000000ull);
+    if (keep && d.version != nullptr) {
+      // the disc's ID and marker files, as the open disc gave them (version->id is the ID on its disc)
+      ProbeLine c;
+      c.size = size;
+      c.modified = modified;
+      c.id = d.version->id;
+      c.e3 = d.version->e3;
+      c.monthry = d.version->monthry;
+      c.banner = d.bannerPixels;
+      c.path = key;
+      std::lock_guard<std::mutex> lock(sProbeMutex);
+      std::vector<ProbeLine> lines = readProbeCache();
+      lines.erase(std::remove_if(lines.begin(), lines.end(), [&](const ProbeLine& o) { return o.path == key; }),
+                  lines.end());
+      lines.push_back(std::move(c));
+      writeProbeCache(lines);
     }
   }
 }
@@ -411,16 +542,21 @@ void save(const Launcher& l) {
   writeFile(l.libraryFile, text);
 }
 
-// index of path in the library, adding it (probed) if it's new
-int add(Launcher& l, const std::string& path) {
+// index of path in the library, adding it (probed, or as probed already: a picked file read off the frame's thread)
+// if it's new
+int add(Launcher& l, const std::string& path, const Disc* probed = nullptr) {
   for (size_t i = 0; i < l.discs.size(); i++) {
     if (l.discs[i].path == path) {
       return static_cast<int>(i);
     }
   }
   Disc d;
-  d.path = path;
-  probe(d);
+  if (probed != nullptr && probed->path == path) {
+    d = *probed;
+  } else {
+    d.path = path;
+    probe(d);
+  }
   l.discs.push_back(d);
   save(l);
   return static_cast<int>(l.discs.size()) - 1;
@@ -498,12 +634,9 @@ void discStat(const Disc& d, uint64_t& size, int64_t& modified) {
   }
 }
 
-// Disc i's code files checked against its release's (once: then from disc_code.txt while the file is unchanged)
-void codeCheck(Launcher& l, int i) {
-  if (i < 0 || i >= static_cast<int>(l.discs.size())) {
-    return;
-  }
-  Disc& d = l.discs[i];
+// A disc's code files checked against its release's (once: then from disc_code.txt while the file is unchanged).
+// Only l's user folder is read: a picked file's check runs off the frame's thread (pickedWork)
+void codeCheckOf(const Launcher& l, Disc& d) {
   if (d.codeDiffer != -1) {
     return;
   }
@@ -524,10 +657,26 @@ void codeCheck(Launcher& l, int i) {
     }
   }
   PortDiscCode code;
-  if (!portAuroraDiscCode(d.path.c_str(), &code)) {
+  const Uint64 codeFrom = SDL_GetTicksNS();
+  const bool codeRead = portAuroraDiscCode(d.path.c_str(), &code) != 0;
+  portStartupNote(("checking the code files of " + d.name).c_str(), (SDL_GetTicksNS() - codeFrom) / 1000000ull);
+  if (!codeRead) {
     d.codeDiffer = -2;
     std::printf("[launcher] disc code %s: can't tell (not read, or not a known release)\n", d.name.c_str());
     std::fflush(stdout);
+    if (code.id[0] == '\0' || size == 0 || modified == 0) {
+      return; // (the image didn't open: tried again at the next start)
+    }
+    // (opened, but of no known release: kept, so the files aren't read again at every start)
+    lines.erase(std::remove_if(lines.begin(), lines.end(), [&](const DiscCodeLine& c) { return c.path == key; }),
+                lines.end());
+    DiscCodeLine c;
+    c.size = size;
+    c.modified = modified;
+    c.differ = -2;
+    c.path = key;
+    lines.push_back(c);
+    writeDiscCode(l, lines);
     return;
   }
   d.codeDiffer = code.differ;
@@ -553,6 +702,13 @@ void codeCheck(Launcher& l, int i) {
   c.path = key;
   lines.push_back(c);
   writeDiscCode(l, lines);
+}
+
+// Disc i's (codeCheckOf)
+void codeCheck(Launcher& l, int i) {
+  if (i >= 0 && i < static_cast<int>(l.discs.size())) {
+    codeCheckOf(l, l.discs[i]);
+  }
 }
 
 // disc i's notice answered (Make it a mod, Play anyway): never asked again while the file is unchanged
@@ -604,8 +760,8 @@ bool modNoticeDue(Launcher& l, int i, int then) {
 }
 
 // A disc image picked (or opened): in the list, chosen, its art made for the game look; a modded one's notice
-void addDisc(Launcher& l, const char* path) {
-  l.selected = add(l, path);
+void addDisc(Launcher& l, const char* path, const Disc* probed = nullptr) {
+  l.selected = add(l, path, probed);
   l.status.clear();
   l.focusList = true;
   l.discWingTop = true;
@@ -635,6 +791,80 @@ void takePicked(Launcher& l, const char* path) {
     l.pm64Focus = l.pad;
   }
   launcherSound(kind != PORT_GAME_NONE ? LauncherSound::Select : LauncherSound::Back);
+}
+
+// A file picked with Add a game (the system's file dialog; on Android a new process's answer, orphanAdd): read behind
+// the link's stage (link_wait.h) at the next frame, the window drawing all along, then added there as takePicked adds
+// one. Its reading opens the image more than once (what it is, its banner, its code files' hashes, the launcher's
+// art from it), and an RVZ or WIA is decompressed as it is read: seconds on a slow phone or tablet, over a card's or a
+// provider's file descriptor longer, and on the frame's thread that was a black, frozen window (the Onn tablet, 0.7.0)
+struct PickedAdd {
+  Launcher* l = nullptr;
+  std::string path;
+  PortGameFound found{};
+  Disc disc; // (the game's disc: probed, its code checked, its art made)
+};
+Launcher* sLiveLauncher = nullptr; // the launcher showing (a pick's answer taken only by it)
+
+// the link's thread: the file read (nothing of the launcher's but its user folder)
+void pickedWork(void* user) {
+  PickedAdd& a = *static_cast<PickedAdd*>(user);
+  portLinkSetLook(nullptr, "Reading your disc image, on this device only. A slower device takes a while.", 0);
+  // $TTYD_LAUNCHER_PICK_SLOW_MS (tests): a slow device's reading, so the stage shows
+  if (const char* slow = SDL_getenv("TTYD_LAUNCHER_PICK_SLOW_MS"); slow != nullptr && std::atoi(slow) > 0) {
+    SDL_Delay(static_cast<Uint32>(std::atoi(slow)));
+  }
+  portYourGamesIdentify(a.path.c_str(), &a.found);
+  if (a.found.kind != PORT_GAME_TTYD) {
+    return;
+  }
+  a.disc.path = a.path;
+  probe(a.disc);
+  codeCheckOf(*a.l, a.disc); // (kept in disc_code.txt: the modded disc's notice reads it back)
+  if (a.disc.version != nullptr && a.disc.version->ported && !sUserDir.empty()) {
+    // the art the next frames draw from it, into the art cache now (makePicture, lookArt read it back from there)
+    portArtMakeFolder(sUserDir.c_str(), a.path.c_str(), "art/launcher_disc/");
+    if (launcherLookGameWanted()) {
+      portArtMakeFolder(sUserDir.c_str(), a.path.c_str(), "art/launcher/");
+    }
+  }
+}
+
+// back on the frame's thread: added (or what it was, said)
+void pickedDone(void* user, int) {
+  PickedAdd* a = static_cast<PickedAdd*>(user);
+  if (a->l != nullptr && a->l == sLiveLauncher) {
+    Launcher& l = *a->l;
+    const int kind = portYourGamesAddFound(a->path.c_str(), &a->found);
+    l.status.clear();
+    if (kind == PORT_GAME_TTYD) {
+      addDisc(l, a->path.c_str(), a->disc.path.empty() ? nullptr : &a->disc);
+      std::printf("[launcher] picked and added: %s (%s)\n", l.discs[l.selected].name.c_str(),
+                  l.discs[l.selected].version != nullptr ? l.discs[l.selected].version->id : "release unknown");
+      std::fflush(stdout);
+    } else {
+      if (kind == PORT_GAME_PM64) {
+        l.pm64Focus = l.pad;
+      }
+      launcherSound(kind != PORT_GAME_NONE ? LauncherSound::Select : LauncherSound::Back);
+    }
+  }
+  delete a;
+}
+
+void queuePicked(Launcher& l, const char* path) {
+  if (portTranslationsTakePicked(path)) { // a translation patch (by its name): added under the language, as before
+    l.status.clear();
+    portYourGamesAddClear();
+    launcherSound(LauncherSound::Select);
+    return;
+  }
+  std::printf("[launcher] picked: %s (read behind the stage)\n", path);
+  std::fflush(stdout);
+  PickedAdd* a = new PickedAdd;
+  a->l = &l;
+  a->path = path;
+  portLinkLater("Adding the game", pickedWork, pickedDone, a, 0);
 }
 
 // Files and folders dropped on the launcher's window that are one of the four games (or look like a game's
@@ -669,13 +899,27 @@ int dropEvent(const void* sdlEvent) {
 // on its thread: taken at the next frame)
 std::mutex& sFolderLock = *new std::mutex;
 std::string& sFolderPicked = *new std::string;
+std::string& sFilePicked = *new std::string; // (Paper Cut's own file browser's answer, as the folder's)
+std::string& sFolderPickError = *new std::string; // (the picker couldn't show: why, said on the Play tab)
 void SDLCALL folderPicked(void*, const char* const* files, int) {
-  if (files != nullptr && files[0] != nullptr) {
+  if (files == nullptr) {
+    char why[512];
+    portPickerError(why, sizeof(why), nullptr); // (never a silent nothing: issue 143's dead button)
+    std::lock_guard<std::mutex> lock(sFolderLock);
+    sFolderPickError = why;
+  } else if (files[0] != nullptr) {
     std::lock_guard<std::mutex> lock(sFolderLock);
     sFolderPicked = files[0];
   }
 }
+void SDLCALL filePicked(void*, const char* const* files, int) {
+  if (files != nullptr && files[0] != nullptr) {
+    std::lock_guard<std::mutex> lock(sFolderLock);
+    sFilePicked = files[0];
+  }
+}
 #ifdef __ANDROID__
+bool sAddFilePicking = false; // (Android: Add's file picker up, its answer taken at a later frame: takeDropped)
 bool sAddTreePicking = false; // (Android: the folder picker's answer, a content:// tree, taken at the next frames)
 #endif
 void pickAddFolder() {
@@ -717,6 +961,18 @@ namespace {
 void takeDropped(Launcher& l) {
   std::string folder;
 #ifdef __ANDROID__
+  if (sAddFilePicking) {
+    char picked[4096];
+    const int state = portAuroraPickDiscPoll(picked, sizeof(picked));
+    if (state >= 0) {
+      sAddFilePicking = false;
+      if (state == 1) {
+        queuePicked(l, picked); // (read behind the stage at the next frame)
+      } else if (const std::string why = portAuroraPickError(); !why.empty()) {
+        l.status = portTrf("The file picker didn't open (%s).", why.c_str());
+      }
+    }
+  }
   if (sAddTreePicking) {
     char tree[1024];
     const int state = portAndroidPickedTree(tree, sizeof(tree));
@@ -728,9 +984,18 @@ void takeDropped(Launcher& l) {
     }
   }
 #endif
+  std::string pickError, file;
   {
     std::lock_guard<std::mutex> lock(sFolderLock);
+    file.swap(sFilePicked);
     folder.swap(sFolderPicked);
+    pickError.swap(sFolderPickError);
+  }
+  if (!pickError.empty()) {
+    l.status = pickError;
+  }
+  if (!file.empty()) {
+    queuePicked(l, file.c_str());
   }
   if (!folder.empty()) {
     takePicked(l, folder.c_str());
@@ -744,7 +1009,7 @@ void takeDropped(Launcher& l) {
 
 #if !defined(__ANDROID__) && !(defined(__APPLE__) && TARGET_OS_IPHONE)
 // Desktops: the discs folder in the user folder. Its disc images are listed (at start, and at Add where no
-// file dialog can be used: Steam Deck's game mode, a Linux without one).
+// file dialog opened on Windows or macOS).
 #define LAUNCHER_DISCS_FOLDER 1
 
 // a disc image's name (by its extension: .iso, .rvz...)
@@ -774,54 +1039,47 @@ int addFromFolder(Launcher& l) {
   SDL_free(names);
   return last;
 }
-
-// Steam Deck's game mode (Steam's own screen, gamescope): a file dialog opened from there is out of a
-// controller's reach. $TTYD_LAUNCHER_NO_DIALOG=1 (tests): as there.
-bool deckGameMode() {
-  static const bool sOn = [] {
-    if (SDL_getenv("TTYD_LAUNCHER_NO_DIALOG") != nullptr) {
-      return true;
-    }
-#if defined(__linux__)
-    const char* ui = SDL_getenv("SteamGamepadUI");
-    const char* desktop = SDL_getenv("XDG_CURRENT_DESKTOP");
-    return (ui != nullptr && std::atoi(ui) != 0) || (desktop != nullptr && SDL_strcasecmp(desktop, "gamescope") == 0);
-#else
-    return false;
-#endif
-  }();
-  return sOn;
-}
 #endif
 
-// Add: the system's file dialog. A controller's press in Steam Deck's game mode, or a system with no dialog
-// (SDL says why): the discs folder instead, looked in again; nothing new there, l.status says where it is.
-void pickAdd(Launcher& l, bool fromPad) {
-#ifdef LAUNCHER_DISCS_FOLDER
-  const std::string dir = discsFolder(l);
-  if (fromPad && deckGameMode()) {
-    const int at = addFromFolder(l);
-    if (at >= 0) {
-      addDisc(l, l.discs[at].path.c_str());
-    } else {
-      SDL_CreateDirectory(dir.c_str());
-      l.status = portTrf("Put the disc image in this folder, then press Add again: %s", dir.c_str());
-    }
+// Add: the system's file dialog. Where it can't open (a Linux without one, Steam Deck's game mode), or a controller
+// asked on Windows or macOS: Paper Cut's own file browser, its answer taken at a later frame (takeDropped).
+void pickAdd(Launcher& l) {
+#if PORT_OWN_PICKER
+  const auto browse = [] {
+    static const SDL_DialogFileFilter kGames[] = {
+        {"A game: disc image or ROM", "iso;gcm;ciso;gcz;rvz;wia;wbfs;nfs;tgc;z64;v64;n64"}, {"All files", "*"}};
+    portShowOpenFileDialog(filePicked, nullptr, SDL_GetKeyboardFocus(), kGames, 2, nullptr, false);
+  };
+  if (portPickerOursFirst()) {
+    browse();
     return;
   }
-#else
-  (void)fromPad;
+#endif
+#ifdef __ANDROID__
+  // the picker opened and the frames go on (no frame held open while the activity's surface goes and comes back
+  // behind it); its answer is taken at a later frame (takeDropped)
+  if (!sAddFilePicking) {
+    sAddFilePicking = portAuroraPickDiscBegin() != 0;
+  }
+  return;
 #endif
   char path[4096];
   if (portAuroraPickDisc(path, sizeof(path))) {
-    takePicked(l, path); // (a Paper Mario 64 ROM: linked)
+    queuePicked(l, path); // (read at the next frame, behind the stage; a Paper Mario 64 ROM: linked)
     return;
   }
   const std::string why = portAuroraPickError();
   if (why.empty()) {
     return; // (cancelled)
   }
+#if PORT_OWN_PICKER
+  if (portPickerOursFirst()) { // (Linux: that error said so)
+    browse();
+    return;
+  }
+#endif
 #ifdef LAUNCHER_DISCS_FOLDER
+  const std::string dir = discsFolder(l);
   const int at = addFromFolder(l);
   if (at >= 0) {
     addDisc(l, l.discs[at].path.c_str());
@@ -1187,7 +1445,8 @@ std::string resumeFile(const Disc& d, SDL_Time* when = nullptr) {
 // save warp at start ($TTYD_LOAD_SAVE, warp_pc.c), here or in the version's
 // executable started (which takes this one's environment)
 // (from, fromSlot: another save to start from instead, a crash-safe snapshot: port/include/port/soft_crash.h)
-void continueGame(Launcher& l, int i, const std::string& from = {}, int fromSlot = 3) {
+// (sure: the question about the card's changed file answered, drawContinueAsk)
+void continueGame(Launcher& l, int i, const std::string& from = {}, int fromSlot = 3, bool sure = false) {
   const std::string path = from.empty() ? resumeFile(l.discs[i]) : from;
   char sidecar[1024];
   portResumePath(sidecar, sizeof(sidecar), l.discs[i].version->id, 1);
@@ -1202,6 +1461,14 @@ void continueGame(Launcher& l, int i, const std::string& from = {}, int fromSlot
   if (modNoticeDue(l, i, kModThenContinue)) {
     return; // (a modded disc: its notice first, once; no warp waits meanwhile)
   }
+  if (!sure && l.discs[i].version != portVersionSelf()) {
+    portSettingsCloudPull(l.discs[i].version->id); // (its program would only after the question: this one's came at start)
+  }
+  if (from.empty() && !sure && portResumeCardChanged(l.discs[i].version->id, &l.continueFile)) {
+    l.selected = i;
+    l.continueAsk = i;
+    return;
+  }
   const bool self = l.discs[i].version == portVersionSelf();
   if (self) {
     portWarpRequestResume(path.c_str(), slot[0] - '0'); // here: straight to the warp
@@ -1209,11 +1476,15 @@ void continueGame(Launcher& l, int i, const std::string& from = {}, int fromSlot
     // another version's executable: through its environment (SDL_CreateProcess passes SDL's)
     SDL_SetEnvironmentVariable(SDL_GetEnvironment(), "TTYD_LOAD_SAVE", path.c_str(), true);
     SDL_SetEnvironmentVariable(SDL_GetEnvironment(), "TTYD_LOAD_SAVE_SLOT", slot.c_str(), true);
+    if (sure) { // (its question about the card's changed file is answered: not asked again there, warp_pc.c)
+      SDL_SetEnvironmentVariable(SDL_GetEnvironment(), "TTYD_LOAD_SAVE_ASKED", "1", true);
+    }
   }
   if (!play(l, i) && !self) {
     // not started: a later plain Play of another version from here would start on this save
     SDL_UnsetEnvironmentVariable(SDL_GetEnvironment(), "TTYD_LOAD_SAVE");
     SDL_UnsetEnvironmentVariable(SDL_GetEnvironment(), "TTYD_LOAD_SAVE_SLOT");
+    SDL_UnsetEnvironmentVariable(SDL_GetEnvironment(), "TTYD_LOAD_SAVE_ASKED");
     std::printf("[launcher] Continue: %s not started, its save warp taken back\n",
                 l.discs[i].version->id);
     std::fflush(stdout);
@@ -2223,9 +2494,9 @@ void drawPm64(Launcher& l, float scale, bool wing = false) {
   ImDrawList* dl = ImGui::GetWindowDrawList();
   const float left = ImGui::GetCursorScreenPos().x;
   const float width = ImGui::GetContentRegionAvail().x;
-  const bool spmShown = portLabOn("spm_link") || portSpmLinked();
+  const bool spmShown = portLabOn("spm_link") || portSpmLinked() || portLinkedFolderLost(PORT_TREE_SPM) != 0;
 #if PORT_STICKER_STAR
-  const bool ssShown = portLabOn("ss_link") || portSsLinked();
+  const bool ssShown = portLabOn("ss_link") || portSsLinked() || portLinkedFolderLost(PORT_TREE_SS) != 0;
 #else
   const bool ssShown = false; // (stashed, port/include/port/labs.h: no line)
 #endif
@@ -2298,7 +2569,8 @@ void drawPm64(Launcher& l, float scale, bool wing = false) {
       names.push_back(portTr("The remake"));
     }
     cardGridStart(scale, width, names,
-                  remakeShown && portRemakeMusicFolder()[0] == 0 && portRemakeFolderNotFound()[0] != 0);
+                  (remakeShown && portRemakeMusicFolder()[0] == 0 && portRemakeFolderNotFound()[0] != 0) ||
+                      portLinkedFolderLost(PORT_TREE_SPM) != 0 || (ssShown && portLinkedFolderLost(PORT_TREE_SS) != 0));
   }
   // (in What it adds' pop-up: it closes as the Settings tab opens)
   auto settingsButton = [&](const char* id, const char* tab) {
@@ -2416,16 +2688,21 @@ void drawPm64(Launcher& l, float scale, bool wing = false) {
       ImGui::Dummy(ImVec2(0, (sLineCompact ? 0.f : 4.f) * scale));
     }
     const bool linked = portSpmLinked() != 0;
+    const bool lost = portLinkedFolderLost(PORT_TREE_SPM) != 0; // (its folder can't be read any more)
     char state[128];
     if (linked) {
       std::snprintf(state, sizeof(state), portTr("Linked (%s)"),
                     portTr(portSpmRegion()[0] != '\0' ? portSpmRegion() : "release unknown"));
     } else {
-      std::snprintf(state, sizeof(state), "%s", portTr("Not linked"));
+      std::snprintf(state, sizeof(state), "%s", portTr(lost ? "Not found" : "Not linked"));
     }
     const LinePress p =
         gameLine(dl, scale, left, width, portTr("Super Paper Mario"), state, linked,
-                 portTrLabel(linked ? "Change...##spm_pick" : "Link...##spm_pick"), moreId(1, "spm_more"), false);
+                 portTrLabel(linked ? "Change...##spm_pick" : lost ? "Pick again...##spm_pick" : "Link...##spm_pick"), moreId(1, "spm_more"), false);
+    if (const char* part = portLinkedFolderPart(PORT_TREE_SPM)) {
+      note(part);
+      note(portLinkedFolderFound(PORT_TREE_SPM));
+    }
     // Link...: its two forms at the button, linkChoice (an RVZ or WIA file, or the folder Dolphin extracted), on
     // every platform. It once opened the file picker alone, and Android's can't pick a folder; before that,
     // Android's opened What it adds, which an already open sheet (under the cards, out of sight on a handheld) left
@@ -2467,7 +2744,7 @@ void drawPm64(Launcher& l, float scale, bool wing = false) {
             portSpmLinkPickFile();
           }
         }
-        if (linked) {
+        if (linked || lost) {
           // (as Sticker Star's line: Unlink here too)
           const char* un = portTrLabel("Unlink##spm_unlink");
           beside(un);
@@ -2495,16 +2772,21 @@ void drawPm64(Launcher& l, float scale, bool wing = false) {
       ImGui::Dummy(ImVec2(0, (sLineCompact ? 0.f : 4.f) * scale));
     }
     const bool linked = portSsLinked() != 0;
+    const bool lost = portLinkedFolderLost(PORT_TREE_SS) != 0; // (its folder can't be read any more)
     char state[128];
     if (linked) {
       std::snprintf(state, sizeof(state), portTr("Linked (%s)"),
                     portTr(portSsRegion()[0] != '\0' ? portSsRegion() : "release unknown"));
     } else {
-      std::snprintf(state, sizeof(state), "%s", portTr("Not linked"));
+      std::snprintf(state, sizeof(state), "%s", portTr(lost ? "Not found" : "Not linked"));
     }
     const LinePress p =
         gameLine(dl, scale, left, width, portTr("Sticker Star"), state, linked,
-                 portTrLabel(linked ? "Change...##ss_pick" : "Link...##ss_pick"), moreId(3, "ss_more"), false);
+                 portTrLabel(linked ? "Change...##ss_pick" : lost ? "Pick again...##ss_pick" : "Link...##ss_pick"), moreId(3, "ss_more"), false);
+    if (const char* part = portLinkedFolderPart(PORT_TREE_SS)) {
+      note(part);
+      note(portLinkedFolderFound(PORT_TREE_SS));
+    }
     // (as Super Paper Mario's: its two forms at the button, a decrypted .3ds, .cci or .cia file or its RomFS folder)
     switch (linkChoice("ss_link", "Sticker Star", linked, p, ".3ds, .cci, .cia", "A RomFS folder...", l.pad, scale)) {
     case LinkChoice::File:
@@ -2542,7 +2824,7 @@ void drawPm64(Launcher& l, float scale, bool wing = false) {
             portSsLinkPickFile();
           }
         }
-        if (linked) {
+        if (linked || lost) {
           const char* un = portTrLabel("Unlink##ss_unlink");
           beside(un);
           if (launcherButton(un, ImVec2(0, 0), scale)) {
@@ -2580,8 +2862,11 @@ void drawPm64(Launcher& l, float scale, bool wing = false) {
     // (a folder kept from before that can't be used now: never read, shown as not found, Pick again or Unlink)
     const bool notFound = !linked && portRemakeFolderNotFound()[0] != '\0';
     const char* state = portTr(linked ? "Linked" : notFound ? "Not found" : "Not linked");
+    // (only some of its files there, or none that may be read)
+    const char* part = linked || notFound ? portLinkedFolderPart(PORT_TREE_REMAKE) : nullptr;
     const LinePress p = gameLine(dl, scale, left, width, portTr("The remake"), state, linked,
-                                 portTrLabel(linked     ? "Change...##remake_pick"
+                                 portTrLabel(part       ? "Pick again...##remake_pick"
+                                             : linked   ? "Change...##remake_pick"
                                              : notFound ? "Pick again...##remake_pick"
                                                         : "Link...##remake_pick"),
                                  moreId(2, "remake_more"), false);
@@ -2594,12 +2879,32 @@ void drawPm64(Launcher& l, float scale, bool wing = false) {
     if (const char* error = portRemakeLinkPickError(); error[0] != '\0') {
       note(error);
     }
+    const char* found = linked || notFound ? portLinkedFolderFound(PORT_TREE_REMAKE) : "";
+    if (linked && found[0] != '\0') {
+      note(found); // (a player's screenshot says what the phone gave)
+    }
     {
       // what's wrong with the folder, under its row: a folder linked but unreadable (on a phone: its access lost),
       // with no music, or of another release said "Linked" and nothing more, and its music silently didn't play
       PortRemakeCheck c;
       portRemakeMusicCheck(&c);
-      if (c.state == PORT_REMAKE_UNREADABLE || c.state == PORT_REMAKE_UNSUPPORTED ||
+      const auto unlink = [&] {
+        ImGui::SetCursorPosX(ImGui::GetCursorPosX() + 4.f * scale); // (its torn edge clear of the part's)
+        if (launcherButton(portTrLabel("Unlink##remake_unlink"), ImVec2(0, 0), scale)) {
+          std::printf("[launcher] the remake folder: Unlink\n");
+          portRemakeMusicSetFolder(nullptr);
+          launcherSound(LauncherSound::Back);
+        }
+      };
+      if (part != nullptr) {
+        note(part);
+        if (notFound) {
+          unlink();
+          if (found[0] != '\0') {
+            note(found);
+          }
+        }
+      } else if (c.state == PORT_REMAKE_UNREADABLE || c.state == PORT_REMAKE_UNSUPPORTED ||
           (linked && c.state != PORT_REMAKE_OK && c.state != PORT_REMAKE_NO_FOLDER)) {
         const char* status = portRemakeLinkStatus();
         note(portTr(status));
@@ -2616,11 +2921,7 @@ void drawPm64(Launcher& l, float scale, bool wing = false) {
         const bool useless = notFound || c.state == PORT_REMAKE_UNREADABLE ||
                              (c.state == PORT_REMAKE_NO_MUSIC && rtRemakeVersion() == RT_REMAKE_NONE);
         if (useless) {
-          if (launcherButton(portTrLabel("Unlink##remake_unlink"), ImVec2(0, 0), scale)) {
-            std::printf("[launcher] the remake folder: Unlink\n");
-            portRemakeMusicSetFolder(nullptr);
-            launcherSound(LauncherSound::Back);
-          }
+          unlink();
         }
       }
     }
@@ -2630,6 +2931,10 @@ void drawPm64(Launcher& l, float scale, bool wing = false) {
                                         "remake folder."));
         note(portTr("The folder you extracted from your own copy of the remake. It must be your own copy, extracted "
                     "by you."));
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+        note(portTr("On iPhone and iPad you can also copy the romfs folder into Paper Cut's folder in the Files app (On "
+                    "My iPhone, Paper Cut, beside your disc): it's found there by itself, with nothing to pick."));
+#endif
         note(portTr("Paper Cut only reads the files there, on this device: nothing is decrypted, copied, shared or "
                     "downloaded, and packed game files are never opened."));
       }, [&] { // (the bottom row's buttons, Close at their right)
@@ -2746,7 +3051,7 @@ void drawLibrary(Launcher& l, float scale, bool stacked) {
     l.focusList = false;
   }
   if (addPressed || (l.pad && pageKey(ImGuiKey_GamepadFaceUp))) {
-    pickAdd(l, !addPressed || l.pad); // (a controller's: not the dialog in Steam Deck's game mode)
+    pickAdd(l);
   }
   if (l.selected >= 0) {
     // beside Add, or under it where the window is narrow
@@ -2867,7 +3172,7 @@ void drawCoopCopy(float buttonWidth, float indent, float scale) {
       sConfirm = -1;
       if (portSaveFilesPutImage(sImage.data(), i, why, sizeof(why))) {
         portAchievementsCoopCopyKept(i); // (its achievements go with it)
-        portCoopCopyDone();
+        portCoopCopyKept();
         sPending = false;
         std::snprintf(text, sizeof(text), portTr("Kept in File %d."), i + 1);
         sDone = text;
@@ -3066,6 +3371,85 @@ void drawModAsk(Launcher& l, float scale) {
     std::fflush(stdout);
     l.modAsk = -1;
     launcherSound(LauncherSound::Back);
+  }
+}
+
+// Continue's question when the card's file isn't the save quick resume was made after (portResumeCardChanged: the
+// save played on with another device, or put there by hand): the save as usual (the focus starts there), Continue
+// all the same, or Back. A card over the stage as the modded disc's.
+void drawContinueAsk(Launcher& l, float scale) {
+  if (l.continueAsk < 0 || l.continueAsk != l.selected || l.continueAsk >= static_cast<int>(l.discs.size())) {
+    l.continueAsk = -1;
+    if (ImGui::IsPopupOpen("###continue_ask") && ImGui::BeginPopupModal("###continue_ask")) {
+      ImGui::CloseCurrentPopup();
+      ImGui::EndPopup();
+    }
+    return;
+  }
+  const int i = l.continueAsk;
+  static bool sOpened = false;
+  const ImVec2 screen = ImGui::GetIO().DisplaySize;
+  if (!ImGui::IsPopupOpen("###continue_ask")) {
+    ImGui::OpenPopup("###continue_ask");
+    sOpened = true;
+  }
+  ImGui::SetNextWindowPos(ImVec2(screen.x * 0.5f, screen.y * 0.5f), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+  ImGui::SetNextWindowSize(ImVec2(std::min(screen.x - 32.f * scale, 640.f * scale), 0));
+  ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(24.f * scale, 20.f * scale));
+  if (!ImGui::BeginPopupModal("###continue_ask", nullptr,
+                              ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoTitleBar)) {
+    ImGui::PopStyleVar();
+    return;
+  }
+  ImGui::TextWrapped(portTr("File %d on the memory card has changed since you left off here. Continue goes back to "
+                            "where you left off, and your next save then replaces the changed file."),
+                     l.continueFile + 1);
+  ImGui::Spacing();
+  ImGui::Spacing();
+  const char* loadLabel = portTrLabel("Load your save as usual");
+  const char* goLabel = portTrLabel("Continue");
+  const char* backLabel = portTrLabel("Back##continue_ask");
+  const auto widthOf = [&](const char* label) {
+    return ImGui::CalcTextSize(label, ImGui::FindRenderedTextEnd(label)).x + 52.f * scale;
+  };
+  const float gap = 12.f * scale;
+  const float right = ImGui::GetCursorScreenPos().x + ImGui::GetContentRegionAvail().x;
+  const bool load = launcherButton(loadLabel, ImVec2(0, 0), scale, LauncherButton::Primary);
+  testItem("continue_load");
+  if (sOpened) {
+    ImGui::FocusItem(); // (a controller's and the keyboard's focus starts here)
+    ImGui::SetNavCursorVisible(l.pad);
+    sOpened = false;
+  }
+  if (ImGui::GetItemRectMax().x + gap + widthOf(goLabel) <= right) {
+    ImGui::SameLine(0, gap);
+  }
+  const bool go = launcherButton(goLabel, ImVec2(0, 0), scale);
+  testItem("continue_go");
+  if (ImGui::GetItemRectMax().x + gap + widthOf(backLabel) <= right) {
+    ImGui::SameLine(0, gap);
+  }
+  const bool back = launcherButton(backLabel, ImVec2(0, 0), scale) || ImGui::IsKeyPressed(ImGuiKey_Escape, false) ||
+                    ImGui::IsMouseClicked(3);
+  testItem("continue_back");
+  if (load || go || back) {
+    ImGui::CloseCurrentPopup();
+  }
+  ImGui::EndPopup();
+  ImGui::PopStyleVar();
+  if (!load && !go && !back) {
+    return;
+  }
+  l.continueAsk = -1;
+  std::printf("[launcher] the card's file changed since quick resume: %s\n", load ? "the save as usual"
+                                                                           : go ? "Continue"
+                                                                                : "Back");
+  std::fflush(stdout);
+  launcherSound(load || go ? LauncherSound::Select : LauncherSound::Back);
+  if (load) {
+    play(l, i);
+  } else if (go) {
+    continueGame(l, i, {}, 3, true);
   }
 }
 
@@ -3568,7 +3952,7 @@ void drawDiscWing(Launcher& l, float scale, ImVec2 size, bool shortStage) {
   const bool addKey = pageKey(ImGuiKey_GamepadFaceUp) || (ImGui::GetIO().KeyCtrl && pageKey(ImGuiKey_O));
   if (addPressed || addKey) {
     portYourGamesAddClear();
-    pickAdd(l, !addPressed || l.pad); // (a controller's: not the dialog in Steam Deck's game mode)
+    pickAdd(l);
   }
   const float right = ImGui::GetCursorScreenPos().x + ImGui::GetContentRegionAvail().x;
   {
@@ -3677,7 +4061,7 @@ void stageNote(const char* text, float w, float scale, bool good, bool working =
   if (working) {
     // a ring of dots, the gold one going round (the link's stage's spinner, small)
     const ImVec2 c(a.x + pad + 7.f * scale, (a.y + b.y) * 0.5f);
-    const int lit = static_cast<int>(ImGui::GetTime() * 10.0) % 8;
+    const int lit = static_cast<int>(ImGui::GetTime() * (portCalm() ? 2.0 : 10.0)) % 8;
     for (int i = 0; i < 8; i++) {
       const float t = 6.2831853f * static_cast<float>(i) / 8.f - 1.5707963f;
       const int behind = (lit - i + 8) % 8;
@@ -4281,7 +4665,8 @@ void drawAbout(Launcher& l, float scale) {
                                   "(MIT)."));
   if (portIceAvailable()) {
     ImGui::TextWrapped("%s", portTr("Online play's direct connection uses libjuice (Mozilla Public License 2.0, "
-                                    "unchanged; its source: github.com/paullouisageneau/libjuice)."));
+                                    "one file changed; its source: github.com/paullouisageneau/libjuice, the changed "
+                                    "file: github.com/LLCOOLT/paper-cut)."));
   }
 #if !defined(__EMSCRIPTEN__) && !(defined(__APPLE__) && TARGET_OS_IPHONE)
   ImGui::TextWrapped("%s", portTr("Achievements reach RecompLauncher through the Recomp Achievements library, by "
@@ -4359,7 +4744,10 @@ float padGlyph(ImDrawList* dl, PadButton b, SDL_GamepadType type, ImVec2 at, flo
   }
   // confirm and back: the controller's own (its labels; a GameCube's A and B; the swap setting)
   // ($TTYD_LAUNCHER_PAD with none plugged in: the kind's, Nintendo's A on the right)
-  SDL_GamepadButton button = b == kLeftFace ? SDL_GAMEPAD_BUTTON_WEST : SDL_GAMEPAD_BUTTON_NORTH;
+  SDL_GamepadButton button = b == kLeftFace || b == kThird ? SDL_GAMEPAD_BUTTON_WEST : SDL_GAMEPAD_BUTTON_NORTH;
+  if (b == kThird && portMenuPadId() != 0) { // (the face button left over: a GameCube's X)
+    button = static_cast<SDL_GamepadButton>(portMenuRoleButton(PORT_MENU_THIRD, 0));
+  }
   if (b == kConfirm || b == kBack) {
     const bool confirm = (b == kConfirm) != (portMenuPadId() == 0 && portMenuSwapped() != 0);
     if (portMenuPadId() != 0) {
@@ -4402,7 +4790,7 @@ float padGlyph(ImDrawList* dl, PadButton b, SDL_GamepadType type, ImVec2 at, flo
                     IM_COL32(96, 200, 160, 255), h * 0.1f);
     return h;
   default:
-    return letter(b == kConfirm ? "A" : b == kBack ? "B" : b == kLeftFace ? "X" : "Y", dark);
+    return letter(b == kConfirm ? "A" : b == kBack ? "B" : b == kLeftFace || b == kThird ? "X" : "Y", dark);
   }
 }
 
@@ -4593,7 +4981,63 @@ void drawPrompts(const Launcher& l, ImVec2 stageMin, ImVec2 stageMax, float scal
   }
 }
 
-// $TTYD_LAUNCHER_TAB (tests, screenshots): the tab of that name at start, or "NAME@SECONDS" then
+} // namespace
+
+// (file_browser.h) a row of buttons and what they do on paper, made smaller and then shorter where it doesn't fit
+void portLauncherPromptRow(const PortPromptText* prompts, int count, ImVec2 min, ImVec2 max, float scale, ImU32 ink) {
+  const auto button = [](PortPrompt p) {
+    switch (p) {
+    case PortPrompt::Confirm: return kConfirm;
+    case PortPrompt::Back: return kBack;
+    case PortPrompt::Third: return kThird;
+    case PortPrompt::Top: return kTop;
+    case PortPrompt::Start: return kStart;
+    default: return kShoulders;
+    }
+  };
+  const SDL_GamepadType type = padType();
+  ImDrawList* dl = ImGui::GetWindowDrawList();
+  ImFont* font = gLauncherFonts.body;
+  float h = std::min(24.f * scale, max.y - min.y), text = font->FontSize * ImGui::GetIO().FontGlobalScale;
+  float gap = 6.f * scale, between = 20.f * scale;
+  const auto rowWidth = [&]() {
+    float w = 0.f;
+    for (int i = 0; i < count; i++) {
+      w += padGlyph(nullptr, button(prompts[i].button), type, ImVec2(0.f, 0.f), h) + gap +
+           font->CalcTextSizeA(text, FLT_MAX, 0.f, prompts[i].text).x + between;
+    }
+    return w - between;
+  };
+  const float avail = max.x - min.x;
+  float width = rowWidth();
+  if (width > avail && width > 0.f) {
+    const float fit = std::max(0.75f, avail / width);
+    h *= fit;
+    text *= fit;
+    gap *= fit;
+    between *= fit;
+    while ((width = rowWidth()) > avail && count > 1) {
+      count--;
+    }
+  }
+  ImVec2 at(min.x + (avail - width) * 0.5f, (min.y + max.y - h) * 0.5f);
+  for (int i = 0; i < count; i++) {
+    const PadButton b = button(prompts[i].button);
+    const float w = padGlyph(dl, b, type, at, h);
+    if (b == kStart || b == kShoulders) { // (cream on cream: their edge)
+      dl->AddRect(at, ImVec2(at.x + w, at.y + h), ink, h * 0.5f, 0, std::max(1.f, 1.2f * scale));
+    }
+    at.x += w + gap;
+    const ImVec2 sz = font->CalcTextSizeA(text, FLT_MAX, 0.f, prompts[i].text);
+    dl->AddText(font, text, ImVec2(at.x, at.y + (h - sz.y) * 0.5f), ink, prompts[i].text);
+    at.x += sz.x + between;
+  }
+}
+
+namespace {
+
+// $TTYD_LAUNCHER_TAB (tests, screenshots): the tab of that name at start, or "NAME@SECONDS" then (several, each in
+// turn: "Settings@3,Mods@4")
 int startTab(float time) {
   static const char* want = SDL_getenv("TTYD_LAUNCHER_TAB");
   static const char* const kNames[kTabCount] = {"Play", "Settings", "Mods", "About"};
@@ -4604,7 +5048,8 @@ int startTab(float time) {
   if (at != nullptr && time < static_cast<float>(std::atof(at + 1))) {
     return -1;
   }
-  const size_t n = at != nullptr ? static_cast<size_t>(at - want) : std::strlen(want);
+  const char* next = std::strchr(want, ',');
+  const size_t n = at != nullptr ? static_cast<size_t>(at - want) : next != nullptr ? next - want : std::strlen(want);
   // ("Online", the Multiplayer tab before online play moved into the game: Play)
   int found = n == 6 && std::strncmp(want, "Online", 6) == 0 ? kTabPlay : -1;
   for (int i = 0; i < kTabCount; i++) {
@@ -4612,7 +5057,7 @@ int startTab(float time) {
       found = i;
     }
   }
-  want = nullptr;
+  want = next != nullptr ? next + 1 : nullptr;
   return found;
 }
 
@@ -4647,6 +5092,32 @@ void testAdd(Launcher& l, float time) {
     add = bar != nullptr ? bar + 1 : nullptr;
     takePicked(l, path.c_str());
   }
+}
+
+// Each frame: a pick to read behind the stage that came another way than Add's button
+void picksOtherWays(Launcher& l, float time) {
+  // $TTYD_LAUNCHER_PICK="SECONDS:PATH" (tests): that file as Add a game's file dialog answers it (queuePicked: read
+  // behind the stage at the next frame)
+  static const char* sPick = SDL_getenv("TTYD_LAUNCHER_PICK");
+  if (sPick != nullptr && std::strchr(sPick, ':') != nullptr && time >= static_cast<float>(std::atof(sPick))) {
+    queuePicked(l, std::strchr(sPick, ':') + 1);
+    sPick = nullptr;
+  }
+#ifdef __ANDROID__
+  // a pick that reached a new process (the system ended the old one behind the picker: TtydActivity.orphanAdd),
+  // looked for over the first seconds (the activity takes it before the game's thread starts)
+  static int sOrphanLooks = 0;
+  if (sOrphanLooks < 20 && time >= static_cast<float>(sOrphanLooks) * 0.25f) {
+    sOrphanLooks++;
+    char orphan[2048];
+    if (portAndroidOrphanAdd(orphan, sizeof(orphan))) {
+      std::printf("[launcher] Add a game's pick from before the system restarted the app: added now\n");
+      std::fflush(stdout);
+      sOrphanLooks = 20;
+      queuePicked(l, orphan);
+    }
+  }
+#endif
 }
 
 // $TTYD_LAUNCHER_INPUT="SECONDS:WHAT,..." (tests): each press at its time, as a player's: pad_a pad_b pad_x pad_y
@@ -4817,6 +5288,12 @@ void testInput(float time) {
         io.AddMousePosEvent(c.x, c.y);
         io.AddMouseButtonEvent(0, true);
         sMouseUp = true;
+        if (SDL_getenv("TTYD_PICKER") != nullptr) { // (the last press is no controller's: which file picker opens)
+          SDL_Event press;
+          SDL_zero(press);
+          press.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+          portMenuUiEvent(&press);
+        }
         std::printf("[launcher] test input: %s %s at %.0f,%.0f\n", tap ? "tap" : "click", name.c_str(), c.x, c.y);
         std::fflush(stdout);
         return;
@@ -5541,6 +6018,7 @@ float setupLineWidth(float scale) {
 void draw(Launcher& l, float time) {
   ImGuiIO& io = ImGui::GetIO();
   io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad;
+  io.ConfigInputTextCursorBlink = !portCalm();
   portMenuUiFrame(); // every controller, each with its own confirm and back (menu_buttons.cpp)
   portBindingsLauncherFrame(); // (tests: $TTYD_PADBIND_TEST)
   portHdLauncherFrame();       // HD textures being prepared (features/hd_textures.cpp)
@@ -5562,8 +6040,24 @@ void draw(Launcher& l, float time) {
   ImVec2 stageMin, stageMax;
   launcherPopupStage(time, scale);                     // the pop-up launcher: skipped by any press
   launcherBackdrop(time, scale, &stageMin, &stageMax, true); // its layers popping up in turn
+  const bool browsing = portFileBrowserFrame(); // (before the test's presses: what they ask for shows next frame)
   testAdd(l, time);
+  picksOtherWays(l, time);
   testInput(time);
+  if (browsing) {
+    // the file browser (a system whose own picker can't open): the stage is its alone; the page comes back as it was
+    updateInputMode(l);
+    ImVec2 a = stageMin, z = stageMax;
+    if (z.y - a.y < 560.f * scale || z.x - a.x < 700.f * scale) { // (a small screen: all of it)
+      const float edge = 8.f * scale;
+      a = ImVec2(edge, edge);
+      z = ImVec2(io.DisplaySize.x - edge, io.DisplaySize.y - edge);
+    }
+    portFileBrowserDraw(a, z, scale, l.pad, nullptr);
+    launcherCursorFrame(time, scale);
+    launcherPopupFront(time, scale);
+    return;
+  }
   takeDropped(l); // games dropped on the window, a folder picked with Add a game (portYourGamesAdd)
   inviteFrame(l); // an invite link: the chosen disc starts on the Multiplayer page
   (void)portPm64LinkPoll(); // a Paper Mario 64 ROM dropped on the window: linked (on any tab)
@@ -5597,7 +6091,7 @@ void draw(Launcher& l, float time) {
   // (the footlights on a short stage: the wordmark a little smaller, the stage's parts keep the height)
   const float titleRoom = (stageMax.y - stageMin.y) * (shortStage ? 0.62f : 1.f);
   const float titleBottom = launcherBrandTitle(bg, (stageMin.x + stageMax.x) * 0.5f, stageMin.x, stageMin.y, stageW,
-                                               titleRoom, scale, time, compact, &tabIndent);
+                                               titleRoom, scale, portCalm() ? 0.f : time, compact, &tabIndent);
   launcherPopupFold(bg, titleMark, titleBottom, time);
   // compact: the tabs beside the wordmark, along its foot
   const float tabRow = gLauncherFonts.heading->FontSize * io.FontGlobalScale + 24.f * scale;
@@ -5814,6 +6308,7 @@ void draw(Launcher& l, float time) {
       ImGui::SameLine(0, 18.f * scale);
       drawDetails(l, scale, ImVec2(0, 0), time);
     }
+    drawContinueAsk(l, scale);
     drawModAsk(l, scale); // (a modded disc's notice, while it is asked: a card over the stage)
     break;
   case kTabSettings:
@@ -5963,6 +6458,36 @@ std::string sPreselect; // a disc given at start, shown chosen (portLauncherPres
 
 } // namespace
 
+// The disc HD textures and the remake's sets read while the launcher shows (port/include/port/launcher_chosen_disc.h):
+// the Library's chosen one. A disc given at start (RecompLauncher) or the Library's first is chosen before it is
+// ever played, so last_disc.txt (written by Play) can be missing or name another: #145's "Choose your disc in the
+// launcher's Library first" with a disc chosen on screen
+extern "C" int portLauncherChosenDisc(char* out, size_t size) {
+  const Launcher* l = sLiveLauncher;
+  if (out == nullptr || size == 0 || l == nullptr || l->selected < 0 ||
+      l->selected >= static_cast<int>(l->discs.size())) {
+    return 0;
+  }
+  const Disc& d = l->discs[static_cast<size_t>(l->selected)];
+  if (!d.exists || d.version != portVersionSelf() || d.path.empty() || d.path.size() >= size) {
+    return 0;
+  }
+  std::snprintf(out, size, "%s", d.path.c_str());
+  return 1;
+}
+
+std::string portChosenDiscPath(const std::string& userDir) {
+  char chosen[4096];
+  if (portLauncherChosenDisc(chosen, sizeof(chosen)) != 0) {
+    return chosen;
+  }
+  std::string p = portfile::resolvePath(portfile::readFile(userDir + "/last_disc.txt"));
+  while (!p.empty() && (p.back() == '\n' || p.back() == '\r' || p.back() == ' ')) {
+    p.pop_back();
+  }
+  return p;
+}
+
 extern "C" void portLauncherPreselect(const char* path) {
   sPreselect = path != nullptr ? path : "";
   // (a relative path, as a catalog app may pass: whole, as the library keeps it for later starts)
@@ -6045,16 +6570,31 @@ extern "C" int portLauncherPrepareOtherVersion(const char* path) {
   std::_Exit(code);
 }
 
-extern "C" int portLauncherRun(const char* userPath, const char* finder, char* path, size_t size) {
-  Launcher l;
-  l.userPath = userPath != nullptr ? userPath : ".";
-  sUserDir = l.userPath;
-  while (sUserDir.size() > 1 && (sUserDir.back() == '/' || sUserDir.back() == '\\')) {
-    sUserDir.pop_back();
-  }
-  load(l, userPath);
-  const bool preselected = !sPreselect.empty();
-  if (preselected) {
+// What the launcher reads from the disc images before its first frame: the library's discs (what each is), a disc
+// given at start, the game look's art and the chosen disc's code check and picture. It ran on the frame's thread with
+// the window black (a slow or big image, an NKit image: minutes, at every start); it runs now behind the "Preparing"
+// stage (link_wait.h: the window draws, a spinner and a note), and what it finds is kept (disc_probe.txt, disc_code.txt,
+// the art cache), so the next start reads none of it again. Each step's time is in the log ("[startup] ...").
+struct StartWork {
+  Launcher* l = nullptr;
+  const char* userPath = nullptr;
+  bool preselected = false;
+};
+
+void startWork(void* user) {
+  StartWork& w = *static_cast<StartWork*>(user);
+  Launcher& l = *w.l;
+  portLinkSetLook(nullptr, "Reading your game's disc image. Only the first time with a new or changed image.", 0);
+  Uint64 t = SDL_GetTicksNS();
+  const auto done = [&](const char* what) {
+    const Uint64 now = SDL_GetTicksNS();
+    portStartupNote(what, (now - t) / 1000000ull);
+    t = now;
+  };
+  load(l, w.userPath);
+  done("the library's discs read");
+  w.preselected = !sPreselect.empty();
+  if (w.preselected) {
     // a disc given at start with "Skip the launcher" turned off (disc_aurora.c): in the list, chosen, Play's
     l.selected = add(l, sPreselect);
     l.focusList = true;
@@ -6063,8 +6603,40 @@ extern "C" int portLauncherRun(const char* userPath, const char* finder, char* p
     std::fflush(stdout);
     sPreselect.clear();
     modNoticeDue(l, l.selected, kModThenBar); // (a modded disc: its notice, once, even with Skip the launcher on)
+    done("the disc given at start");
   }
   lookArt(l, l.selected); // the game look's art, when it's asked for (launcher_look.h)
+  done("the game look's art");
+  if (l.selected >= 0 && l.selected < static_cast<int>(l.discs.size())) {
+    Disc& d = l.discs[static_cast<size_t>(l.selected)];
+    codeCheck(l, l.selected); // (once a disc: then from disc_code.txt)
+    done("the chosen disc's code check");
+    if (d.version != nullptr && d.version->ported && !sUserDir.empty()) {
+      portArtMakeFolder(sUserDir.c_str(), d.path.c_str(), "art/launcher_disc/"); // (into the art cache: makePicture)
+      done("the chosen disc's picture art");
+    }
+  }
+}
+
+extern "C" int portLauncherRun(const char* userPath, const char* finder, char* path, size_t size) {
+  Launcher l;
+  sLiveLauncher = &l; // (a pick read behind the stage is added to this one only: pickedDone)
+  l.userPath = userPath != nullptr ? userPath : ".";
+  sUserDir = l.userPath;
+  while (sUserDir.size() > 1 && (sUserDir.back() == '/' || sUserDir.back() == '\\')) {
+    sUserDir.pop_back();
+  }
+  // a frame open, so the reading below can show its stage over a window that answers (portLinkRun draws between
+  // frames and leaves one open: the loop below takes it as its first)
+  portAuroraBeginFrame();
+  bool frameOpen = true;
+  portStartupStage("launcher: window ready");
+  StartWork startWorkData;
+  startWorkData.l = &l;
+  startWorkData.userPath = userPath;
+  portLinkRun("Reading your game", startWork, &startWorkData, 0);
+  portStartupStage("launcher: discs read");
+  const bool preselected = startWorkData.preselected;
   {
     // the pop-up launcher's cast: from the art cache of the last disc chosen (else the first known)
     const char* id = nullptr;
@@ -6078,11 +6650,24 @@ extern "C" int portLauncherRun(const char* userPath, const char* finder, char* p
     }
     launcherPopupStart(userPath != nullptr ? userPath : ".", id);
   }
+#ifdef __ANDROID__
+  // Add a game's pick that reached a new process (the system ended the old one behind the picker on a low-memory
+  // device: TtydActivity.orphanAdd): the launcher shown, not skipped, and the file added behind the stage
+  char orphan[2048];
+  const bool orphaned = portAndroidOrphanAdd(orphan, sizeof(orphan)) != 0;
+  if (orphaned) {
+    std::printf("[launcher] Add a game's pick from before the system restarted the app: added now\n");
+    std::fflush(stdout);
+    queuePicked(l, orphan);
+  }
+#else
+  const bool orphaned = false;
+#endif
   if (finder != nullptr && finder[0] != '\0') {
     // macOS: a disc image opened with the app in Finder plays straight away
     l.selected = add(l, finder);
     play(l, l.selected);
-  } else if (!preselected && portSettings()->launcherSkip && SDL_getenv("TTYD_LAUNCHER_TAB") == nullptr && l.selected >= 0 &&
+  } else if (!preselected && !orphaned && portSettings()->launcherSkip && SDL_getenv("TTYD_LAUNCHER_TAB") == nullptr && l.selected >= 0 &&
              l.discs[l.selected].path == resolvedPath(readFile(l.lastFile)) && !portCrashReportPending() &&
              !portFlightOfferShows() && !portLauncherBackForced()) {
     // (after a crash, the launcher all the same: its recovery screen first; after a run a phone's system ended on
@@ -6127,16 +6712,27 @@ extern "C" int portLauncherRun(const char* userPath, const char* finder, char* p
   }
   double earlyWorst = 0; // the slowest of the first frames' work (a stall on the main thread shows here)
   int earlyWorstAt = 0;
+  portStartupStage("launcher: first frame next");
   for (Uint64 frame = 0; l.result.empty(); frame++) {
     const float time = shots ? static_cast<float>(frame) / 60.f : static_cast<float>(SDL_GetTicks() - start) / 1000.f;
-    portAuroraBeginFrame(); // exits the program if the window is closed
+    if (!frameOpen) {
+      portAuroraBeginFrame(); // exits the program if the window is closed
+    }
+    frameOpen = false;
     const Uint64 workFrom = SDL_GetTicksNS();
     draw(l, time);
-    drawRecovery(l); // after a crash: once, over it
-    if (!portCrashReportPending()) {
+    const bool browsing = portFileBrowserShown(); // (the file browser: nothing over it)
+    if (!browsing) {
+      drawRecovery(l); // after a crash: once, over it
+    }
+    if (!browsing && !portCrashReportPending()) {
       // after a run that stopped on screen (a phone's GPU reset): Safe graphics, the other API, the record
       ImGui::PushFont(gLauncherFonts.body);
       portFlightOfferDraw(launcherUiScale(touchScreen() ? 1.6f : 1.f));
+      portRemakeLinkTake(0); // (the question's picker answered on any tab)
+      portSpmLinkWork();
+      portSsLinkWork();
+      portLinkedPartDraw(launcherUiScale(touchScreen() ? 1.6f : 1.f));
       ImGui::PopFont();
       drawSoftCrash(l, launcherUiScale(touchScreen() ? 1.6f : 1.f)); // (the undo question, the snapshots)
     }
@@ -6200,7 +6796,11 @@ extern "C" int portLauncherRun(const char* userPath, const char* finder, char* p
       }
     }
   }
+  if (frameOpen) {
+    aurora_end_frame(); // (played straight in, no frame drawn: the one opened for the reading closed)
+  }
   gPortLauncherShown = false;
+  sLiveLauncher = nullptr;
   launcherSoundEnd();
   portUiReleaseInput(); // the game gets the keyboard and controller from here
   std::snprintf(path, size, "%s", l.result.c_str());

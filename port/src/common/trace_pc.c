@@ -5,6 +5,8 @@
 #include <string.h>
 #include <time.h>
 #include <dolphin/vi.h>
+#include "port/file_in_play.h"
+#include "port/ledge_drops.h"
 #include "port/luigi.h"
 #include "driver/seqdrv.h"
 #include "mario/mariost.h"
@@ -21,6 +23,7 @@
 #include "event.h"
 #include "port/platform.h"
 #include "port/bg_write.h"
+#include "port/game_wait.h"
 #include "port/prompt_check.h"
 #include "port/gameplus.h"
 #include "port/toggles.h"
@@ -194,6 +197,7 @@ static void warpFrame(u32 frame) {
          * story, flags and partners: port/include/port/story_test.h), else a
          * new game with $TTYD_STORY and $TTYD_PARTY */
         const int rowSet = row != NULL && *row && portStoryTestRowSetUp(atoi(row));
+        portFileInPlayLoaded(); /* (a booted map stands for a file in play) */
         if (!rowSet) {
             stg0_00_init();
             marioPartyKill();
@@ -534,13 +538,16 @@ void portTraceFrame(u32 frame) {
         }
     }
     portLogFlushFrame(); /* (the frame's log lines out in one write: port/bg_write.h) */
+    portGameWaitFrame(); /* (what held the game's thread: port/game_wait.h) */
     portWatchdogFrame();
+    portStallStage("the game's frame (its scripts, the field, the draw; the online steps say their own)");
     warpFrame(frame);
     portStoryTestEventFrame(); /* $TTYD_EVENT: from the title, as $TTYD_MAP */
     portGameplusFrame();
     portChaosFrame();    /* chaos mode's timer and effects (port/toggles.h) */
     portPracticeFrame(); /* the speedrun timer, achievements */
     portMapEditsLiveFrame(); /* a room setting changed in the room: applied at once (port/map_edits.h) */
+    portLedgeDropsFrame();   /* Remake rules' ledge drops: railing walls lowered or put back (port/ledge_drops.h) */
     portPromptAuditFrame();  /* $TTYD_PROMPT_AUDIT (port/prompt_check.h) */
     portRemakeLookFrame();   /* the live remake toggle's flip at a safe frame, its notice (port/remake_toggle.h) */
     portRemakeMusicFrame();  /* the remake's soundtrack chosen with none of it to play: why (port/remake_music.h) */

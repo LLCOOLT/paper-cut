@@ -26,6 +26,8 @@
 #include "port/hook_list.h"
 #include "port/layout.h"
 #include "port/lua_mods.h"
+#include "port/map_edits.h"
+#include "port/pm64_mod_foes.h"
 #include "port/mod_host.h"
 #include "port/mods.h"
 #include "port/tr.h"
@@ -429,6 +431,47 @@ const char* pcMap(const PcModHost*) { return portModGameMap(); }
 const char* pcArea(const PcModHost*) { return portModGameArea(); }
 int pcInBattle(const PcModHost*) { return portModGameInBattle(); }
 
+// API 3: Paper Mario 64 enemies (port/include/port/pm64_mod_foes.h) and map edits (port/include/port/map_edits.h)
+int pcPm64Ready(const PcModHost*) { return portPm64ModReady(); }
+int pcSetPm64Enemies(const PcModHost* host, const char* mapPrefix, int share, int only) {
+  const Running* r = self(host);
+  if (r == nullptr || (mapPrefix != nullptr && std::strlen(mapPrefix) >= 16)) {
+    return -1;
+  }
+  return portPm64ModSet(r->id.c_str(), mapPrefix, std::clamp(share, 0, 100), only);
+}
+int pcPm64Kind(const PcModHost*, const char* name) {
+  const int i = portPm64EnemyByName(name);
+  return i >= 0 ? portPm64EnemyHost(i) : -1;
+}
+int pcMapPlace(const PcModHost* host, const char* thing) {
+  const Running* r = self(host);
+  const char* map = portModGameMap();
+  if (r == nullptr || thing == nullptr || map == nullptr || map[0] == '\0' || std::strlen(thing) > 4096) {
+    return 0;
+  }
+  std::string room;
+  std::vector<PortMapThing> things;
+  std::vector<std::string> errors;
+  const std::string text = std::string("{\"room\": \"") + map + "\", \"things\": [" + thing + "]}";
+  portMapEditsParse(text, r->id + " mapPlace", room, things, errors);
+  for (const std::string& e : errors) {
+    SDL_Log("[%s] mapPlace: %s", r->id.c_str(), e.c_str());
+  }
+  char why[128];
+  if (things.size() != 1 || !errors.empty()) {
+    return 0;
+  }
+  if (!portMapThingCheck(&things[0], why, int(sizeof(why)))) {
+    SDL_Log("[%s] mapPlace: %s", r->id.c_str(), why);
+    return 0;
+  }
+  return portMapEditsPlaceNow(&things[0]);
+}
+int pcMapRemove(const PcModHost* host, const char* id) {
+  return self(host) != nullptr && id != nullptr ? portMapEditsRemoveNow(id) : 0;
+}
+
 int pcAddBool(const PcModHost* host, const char* key, const char* label, int fallback) {
   const Running* r = self(host);
   return r != nullptr ? portModsAddCodeOption(r->id.c_str(), key, label, PORT_MOD_OPTION_BOOL, 0, 1, fallback != 0,
@@ -476,7 +519,8 @@ const PcModDrawApi kDraw = {sizeof(PcModDrawApi), pcDrawText, pcDrawRect};
 const PcModGameApi kGame = {sizeof(PcModGameApi), pcReady,   pcStat,     pcSetStat, pcItemId,   pcItemCount,
                             pcItemGive,           pcItemTake, pcStory,   pcSetStory, pcFlagId,  pcFlag,
                             pcSetFlag,            pcWordId,  pcWord,     pcSetWord, pcPosition, pcSetPosition,
-                            pcMap,                pcArea,    pcInBattle};
+                            pcMap,                pcArea,    pcInBattle,
+                            pcPm64Ready,          pcSetPm64Enemies, pcPm64Kind, pcMapPlace, pcMapRemove};
 const PcModSettingsApi kSettings = {sizeof(PcModSettingsApi), pcAddBool, pcAddInt, pcAddChoice, pcGet};
 const PcModAdvancedApi kAdvanced = {sizeof(PcModAdvancedApi), pcFind, pcHookPre, pcHookPost, pcHookReplace,
                                     pcOriginal};
@@ -919,5 +963,35 @@ int portModsDamageEvent(int damage, int attackerSide, int targetSide) {
 }
 
 void portModsItemEvent(int item) { fireEvents(&PcModEvents::itemGet, item); }
+
+int portModsFormationWanted(void) {
+  for (const Events& e : sEvents) {
+    if (e.ev.formation != nullptr) {
+      return 1;
+    }
+  }
+  return 0;
+}
+
+int portModsFormationEvent(const char* area, const char* map, short* units, int count) {
+  for (const Events& e : sEvents) {
+    if (e.ev.formation == nullptr) {
+      continue;
+    }
+    int list[5] = {0, 0, 0, 0, 0};
+    const int n = std::clamp(count, 0, 5);
+    for (int i = 0; i < n; i++) {
+      list[i] = units[i];
+    }
+    const int back = std::clamp(e.ev.formation(e.ev.user, area, map, list, n), 0, 5);
+    if (back > 0) {
+      for (int i = 0; i < back; i++) {
+        units[i] = short(list[i]);
+      }
+      count = back;
+    }
+  }
+  return count;
+}
 
 } // extern "C"

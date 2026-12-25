@@ -53,11 +53,15 @@
 #include "party.h"
 #include <stdio.h>
 #include "statuswindow.h"
+#include "win/win_main.h"
 #include "port/eff_layout.h"
+#include "port/aurora_pc.h" /* portInterpSmoothFix */
 
 #undef bool
 
-enum { REGION_FLOATS, REGION_INTS, REGION_EFFECT, REGION_SHORT };
+/* REGION_MENU: declared f32s of a menu's places, which slide up to 160 or so a frame as a window comes in (where
+ * REGION_JUMP would draw them as they are), and jump 360 or more when one is put back off screen */
+enum { REGION_FLOATS, REGION_INTS, REGION_EFFECT, REGION_SHORT, REGION_MENU };
 
 typedef struct {
     u8* p;
@@ -75,6 +79,7 @@ typedef struct {
 #define REGION_BYTES (2u << 20)
 #define REGION_EFFECT_MAX 0x8000u /* an effect's data blended up to this size */
 #define REGION_JUMP 150.0f        /* a value changing more in one frame: drawn as it is */
+#define REGION_MENU_JUMP 300.0f   /* (REGION_MENU's) */
 
 static Region sRegions[REGION_MAX];
 static int sCount;
@@ -91,6 +96,7 @@ WinMgrWork* portWinMgrWork(void);           /* winmgr.c */
 FadeWork* portFadeWork(void);               /* fadedrv.c */
 extern WindowEntry* WinObjects;             /* windowdrv.c */
 int portInterp144Fix(void);                 /* interp_aurora.c */
+WinMgrSelect** portWinMgrSelectSlot(int i); /* winmgr.c: the lists open */
 
 static Region* add(void* p, u32 size, int kind, const void* identAddr, u32 identLen) {
     Region* r;
@@ -261,6 +267,49 @@ void portInterpRegionsSnapshot(void) {
             }
         }
     }
+    if (portInterpSmoothFix()) {
+        /* 0.7.1: the menus' eased positions (each a declared f32): the pause menu's tabs, windows, help box, sort
+         * menu, the Party wheel's turn, the lists' scrolls, the journal's pages, map and Crystal Star carousel, and
+         * the hand and scroll of every list open (winMgrSelect). They stepped on the game's frames: at 144 Hz by its
+         * frames' uneven 2 and 3 frames shown */
+        WindowWork* w = winCheck() ? winGetPtr() : NULL;
+        if (w != NULL) {
+            WinLogState* lg = &w->log;
+            for (i = 0; i < (s32)(sizeof(w->tab) / sizeof(w->tab[0])); i++) {
+                add(&w->tab[i].x, 2 * sizeof(f32), REGION_MENU, &w->tab[i].id, sizeof(s32));
+            }
+            for (i = 0; i < (s32)(sizeof(w->menu) / sizeof(w->menu[0])); i++) {
+                add(&w->menu[i].x, 2 * sizeof(f32), REGION_MENU, &w->menu[i].id, sizeof(s32));
+            }
+            add(&w->msgOfsX, 2 * sizeof(f32), REGION_MENU, NULL, 0);
+            add(&w->helpX, 4 * sizeof(f32), REGION_MENU, NULL, 0);
+            add(&w->sortPosX, 4 * sizeof(f32), REGION_MENU, NULL, 0);
+            add(&w->party.angle, 2 * sizeof(f32), REGION_MENU, NULL, 0);
+            add(&w->item.scroll[0], (u32)((u8*)(&w->item.mailTgtY + 1) - (u8*)&w->item.scroll[0]), REGION_MENU,
+                NULL, 0);
+            add(&w->item.mailScroll, 2 * sizeof(f32), REGION_MENU, NULL, 0);
+            add(&w->badge.scroll[0], 4 * sizeof(f32), REGION_MENU, NULL, 0);
+            for (i = 0; i < (s32)(sizeof(lg->menu) / sizeof(lg->menu[0])); i++) {
+                add(&lg->menu[i].x, 4 * sizeof(f32), REGION_MENU, &lg->menu[i].id, sizeof(s32));
+            }
+            add(&lg->mapX, (u32)((u8*)(&lg->scrollY + 1) - (u8*)&lg->mapX), REGION_MENU, NULL, 0);
+            add(&lg->stoneTx, (u32)((u8*)(&lg->stoneRot + 1) - (u8*)&lg->stoneTx), REGION_MENU, NULL, 0);
+            add(&lg->badge.x, 4 * sizeof(f32), REGION_MENU, NULL, 0);
+            add(&lg->badge.scroll, (u32)((u8*)(&lg->badge.iconTy + 1) - (u8*)&lg->badge.scroll), REGION_MENU,
+                NULL, 0);
+            add(&lg->recipe.x, 4 * sizeof(f32), REGION_MENU, NULL, 0);
+            add(&lg->recipe.scroll, (u32)((u8*)(&lg->recipe.iconTy + 1) - (u8*)&lg->recipe.scroll), REGION_MENU,
+                NULL, 0);
+            add(&lg->enemyX, 4 * sizeof(f32), REGION_MENU, NULL, 0);
+        }
+        for (i = 0; i < 8; i++) {
+            WinMgrSelect** slot = portWinMgrSelectSlot(i);
+            if (slot != NULL && *slot != NULL) {
+                /* (identity: its slot still holds it; a list deleted since is never written) */
+                add(&(*slot)->cursorX, 3 * sizeof(f32), REGION_MENU, slot, sizeof(*slot));
+            }
+        }
+    }
     {
         FadeWork* fades = portFadeWork();
         if (fades != NULL) {
@@ -289,7 +338,7 @@ static int plainFloat(u32 bits) {
     return (bits & 0x7FFFFFFF) == 0 || (exp >= 0x60 && exp <= 0x9E);
 }
 
-static void blendFloat(u8* live, const u8* prev, f32 t) {
+static void blendFloatJump(u8* live, const u8* prev, f32 t, f32 jump) {
     u32 a, b;
     f32 fa, fb, v;
     memcpy(&a, prev, 4);
@@ -299,10 +348,14 @@ static void blendFloat(u8* live, const u8* prev, f32 t) {
     }
     memcpy(&fa, &a, 4);
     memcpy(&fb, &b, 4);
-    if (fa - fb <= REGION_JUMP && fb - fa <= REGION_JUMP) {
+    if (fa - fb <= jump && fb - fa <= jump) {
         v = fa + (fb - fa) * t;
         memcpy(live, &v, 4);
     }
+}
+
+static void blendFloat(u8* live, const u8* prev, f32 t) {
+    blendFloatJump(live, prev, t, REGION_JUMP);
 }
 
 /* calls fn(offset) for each f32 word of an effect region */
@@ -438,7 +491,8 @@ void portInterpRegionsBlend(f32 t) {
                     memcpy(r->p + i, &v, 4);
                 }
             } else {
-                blendFloat(r->p + i, prev + i, t); /* REGION_FLOATS: declared f32s */
+                blendFloatJump(r->p + i, prev + i, t, r->kind == REGION_MENU ? REGION_MENU_JUMP : REGION_JUMP);
+                /* (REGION_FLOATS, REGION_MENU: declared f32s) */
             }
         }
     }

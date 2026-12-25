@@ -62,6 +62,21 @@ const char* portRemakeLinkStatus(void);
 int portRemakeLinkMusicUse(void);
 void portRemakeLinkSetMusicUse(int use);
 
+/* A linked folder that isn't all there, by game (PORT_TREE_*, port/remake_tree.h): the words for it, translated, with
+ * how many files it has when that is known; NULL when nothing is wrong. The remake's: also with nothing to compare with,
+ * when what its look is made from isn't in it (a folder with music alone is a link of its own and no fault) */
+const char* portLinkedFolderPart(int game);
+/* 1: a folder linked before that the system no longer lets the game read, 2: one that is gone or empty (a phone's picked
+ * folders; portLinkedFolderPart then says it); 0: neither */
+int portLinkedFolderLost(int game);
+/* why the remake's folder isn't found (portRemakeFolderNotFound), in English, for portTr */
+const char* portRemakeFolderGoneText(void);
+/* What the linked folder's listing found, for the player: "9,962 files found"; when something is missing also the folders
+ * that couldn't be read, why in words, and portTreeCode for a screenshot. "": the game isn't a picked folder on Android */
+const char* portLinkedFolderFound(int game);
+/* the remake's said once this start already (the launcher's question, the game's notice) */
+int portRemakePartSaid(int set);
+
 /* Add a game (the launcher's one door for all four; your_games.cpp): a file or folder the player picked or dropped,
  * known by what is in it, never by its name:
  *  - Paper Mario: The Thousand-Year Door: a GameCube disc image (G8ME01, G8MJ01, G8MP01 and the demos), read as the
@@ -90,6 +105,9 @@ typedef struct PortGameFound {
     int pm64;    /* Paper Mario 64's release (PM64_*) */
     char id[8];  /* the disc's game ID, when known ("" not) */
     const struct PortVersionInfo* ttyd; /* the game's release (NULL: not the game) */
+    int unreadable; /* the file couldn't be opened at all (kind PORT_GAME_NONE: a lost grant, a card or cloud folder) */
+    int damaged;    /* a disc image's header (RVZ, WIA, GCZ, CISO, WBFS, a GameCube disc's) that the disc reader can't
+                       open (kind PORT_GAME_NONE: damaged or not fully copied) */
 } PortGameFound;
 /* What path is (opened and read a little: not every frame); the kind */
 int portYourGamesIdentify(const char* path, PortGameFound* out);
@@ -98,6 +116,9 @@ int portYourGamesIdentify(const char* path, PortGameFound* out);
  * whole tree to list) and a link that reads a while (Super Paper Mario, the remake's files) are done behind the
  * link's stage at the next frame (PORT_GAME_PENDING for a folder; its sentence, state 2, until then). */
 int portYourGamesAdd(const char* path);
+/* The same for a file identified already (found: portYourGamesIdentify's, read off the frame's thread: the
+ * launcher's Add reads a picked file behind the link's stage); the kind */
+int portYourGamesAddFound(const char* path, const PortGameFound* found);
 /* Each frame the launcher shows (a Paper Mario 64 ROM is read on a thread): the last Add's sentence, translated (""
  * none yet), and its state: 1 linked or added, 0 not (the sentence says why), 2 still working */
 const char* portYourGamesAddMessage(int* state);

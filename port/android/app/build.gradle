@@ -105,6 +105,8 @@ def sdlPatches = ["apply-sdl3-android-nintendo-auto-mapping.cmake", "apply-sdl3-
 } + [
     // the port's own (Android only): controller rumble on Android 9 to 11
     file("sdl_patches/apply-sdl3-android-legacy-pad-rumble.cmake"),
+    // the game kept running when Android takes the activity back behind a picker ("Don't keep activities")
+    file("sdl_patches/apply-sdl3-android-keep-game.cmake"),
 ]
 
 def sha256Of = { File f ->

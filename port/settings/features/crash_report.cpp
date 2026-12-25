@@ -18,6 +18,7 @@
 #include "port/tr.h"
 #include "port/ui_click.h"
 
+#include "../file_util.h"
 #include "../settings_ui.h"
 
 #include <SDL3/SDL.h>
@@ -288,6 +289,9 @@ std::string reportText() {
       SDL_free(data);
     }
   }
+  if (!text.empty()) {
+    text = portCrashReportAge() + "\n" + text;
+  }
   return portCrashScrub(text);
 }
 
@@ -446,13 +450,33 @@ void saveWork() {
   const std::string data = zip({{"crash_report.txt", reportText()},
                                 {"system.txt", portCrashScrub(systemText())},
                                 {"settings.txt", settingsText()}});
-  const bool saved = SDL_SaveFile(path.c_str(), data.data(), data.size());
+  const bool saved = portfile::writeAll(path, data); // (whole or not at all: no cut-short zip on a full disk)
   std::printf("[crash] zip %s: %s (%zu bytes)\n", saved ? "saved" : "NOT saved", path.c_str(), data.size());
   sMessage = saved ? std::string(portTr("Saved: ")) + name : portTr("The zip couldn't be saved there.");
   portReleasePickedFolder(folder.c_str()); // (iOS: the folder's access, kept from the pick until now)
 }
 
 } // namespace
+
+// The last crash report's first line in every copy of it (the report file, Report a problem, the zip): when it
+// was written and whether it is the last run's. last_crash.txt stays until another crash, so a report made after
+// a run that ended with none (a fast fail before 0.7.1 wrote nothing; a run killed) still held an older run's,
+// even an older version's, as if it were the last crash (a 0.7.0 player's report held 0.5.0's from weeks before).
+std::string portCrashReportAge() {
+  const char* path = portCrashReportLast();
+  SDL_PathInfo info;
+  if (path == nullptr || !SDL_GetPathInfo(path, &info)) {
+    return "";
+  }
+  char when[64] = "?";
+  const std::time_t t = static_cast<std::time_t>(info.modify_time / SDL_NS_PER_SECOND);
+  if (const std::tm* tm = std::localtime(&t)) {
+    std::strftime(when, sizeof(when), "%Y-%m-%d %H:%M", tm);
+  }
+  return std::string("(this report: written ") + when +
+         (portCrashReportFound() ? "; the last run's crash)"
+                                 : "; an older run's crash, not the last run's: that one wrote no report)");
+}
 
 // (Report a problem's: port/settings/features/report_problem.cpp)
 std::string portCrashSystemText() { return systemText(); }

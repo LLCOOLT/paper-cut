@@ -1,0 +1,6 @@
+{
+  "room": "jon_04",
+  "things": [
+    {"type": "exit", "target": "dokan_1", "to": "tik_hv", "entrance": "e_bero"}
+  ]
+}

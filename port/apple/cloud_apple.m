@@ -4,12 +4,12 @@
  * <user>/<region>/Card A). The same layout is kept in a folder in iCloud
  * Drive: on the Mac, iCloud Drive's own TTYD folder; on iOS, a folder the
  * player picks once (the document picker grants lasting access to it through
- * a security-scoped bookmark, so no iCloud entitlement is needed). Each file
- * goes the way of its newer copy: from the cloud when the game starts (before
- * the card is mounted), to the cloud after the game writes one and when the
- * app goes to the background. A copy takes its source's modification time, so
- * a synced pair is equal and nothing goes back and forth. A local file about to
- * be replaced is kept in <user>/Backups first; nothing is ever deleted.
+ * a security-scoped bookmark, so no iCloud entitlement is needed). What is
+ * done with each file, and when the player is asked, is
+ * port/include/port/save_sync.h's: a copy comes from the cloud when the game
+ * starts (before the card is mounted) and goes to it after the game writes one
+ * and when the app goes to the background; it takes its source's modification
+ * time (what releases before 0.7.1 go by); nothing is ever deleted.
  *
  * Built on its own (port/apple/apple.cmake), without the game's prefix header:
  * Objective-C's BOOL is not the Dolphin SDK's. */
@@ -23,13 +23,19 @@
 #include <stdlib.h>
 #include <string.h>
 #include "port/cloud.h"
+#include "port/save_sync.h"
 #include "port/tr.h"
 #include <stdarg.h>
+
+/* (declared here: this library has neither SDL's headers nor the game's) */
+extern void* SDL_malloc(size_t size);
+extern const char* SDL_GetError(void);
+extern const char* portSettingsUserPath(void);
 
 static NSString* const kBookmarkKey = @"cloud_folder_bookmark";
 static NSURL* sFolder;      /* the cloud folder (TTYD), when there is one */
 static BOOL sAccessing;     /* iOS: security-scoped access started */
-static char sStatus[160];
+static char sStatus[600];
 
 /* english: a format, shown in the menu language (port/tr.h: the format looked up, then filled in) */
 static void setStatus(const char* english, ...) {
@@ -112,14 +118,17 @@ static NSDate* modified(NSURL* url) {
     return date;
 }
 
-/* The .gci files of a card folder; in the cloud, files not downloaded yet
+/* The .gci files of the cloud's card folder (nil: it can't be read); files not downloaded yet
  * (".name.icloud") are asked for and listed by their real name. */
-static NSArray<NSString*>* gciNames(NSURL* dir, BOOL cloud) {
+static NSArray<NSString*>* gciNames(NSURL* dir) {
     NSMutableArray<NSString*>* names = [NSMutableArray array];
     NSArray<NSString*>* entries = [NSFileManager.defaultManager contentsOfDirectoryAtPath:dir.path error:nil];
+    if (entries == nil) {
+        return nil; /* (not to be read now: not an empty folder) */
+    }
     for (NSString* entry in entries) {
         NSString* name = entry;
-        if (cloud && [name hasPrefix:@"."] && [name hasSuffix:@".icloud"]) {
+        if ([name hasPrefix:@"."] && [name hasSuffix:@".icloud"]) {
             name = [[name substringFromIndex:1] stringByDeletingPathExtension];
             [NSFileManager.defaultManager startDownloadingUbiquitousItemAtURL:[dir URLByAppendingPathComponent:name]
                                                                         error:nil];
@@ -131,45 +140,74 @@ static NSArray<NSString*>* gciNames(NSURL* dir, BOOL cloud) {
     return names;
 }
 
-/* src over dst (coordinated with iCloud), dst taking src's modification time */
-static BOOL copyFile(NSURL* src, NSURL* dst, BOOL toCloud) {
-    __block BOOL ok = NO;
-    NSError* error = nil;
-    NSFileCoordinator* fc = [[NSFileCoordinator alloc] initWithFilePresenter:nil];
-    NSURL* coordinated = toCloud ? dst : src;
-    void (^copy)(NSURL*) = ^(NSURL* url) {
-        NSURL* from = toCloud ? src : url;
-        NSURL* to = toCloud ? url : dst;
-        NSData* data = [NSData dataWithContentsOfURL:from];
-        if (data == nil) {
-            return;
-        }
-        if ([data writeToURL:to atomically:YES]) {
-            NSDate* date = modified(from);
-            if (date != nil) {
-                [to setResourceValue:date forKey:NSURLContentModificationDateKey error:nil];
-            }
-            ok = YES;
-        }
-    };
-    if (toCloud) {
-        [fc coordinateWritingItemAtURL:coordinated options:NSFileCoordinatorWritingForReplacing error:&error
-                            byAccessor:copy];
-    } else {
-        [fc coordinateReadingItemAtURL:coordinated options:0 error:&error byAccessor:copy];
-    }
-    return ok;
+/* the cloud folder's <region>/Card A, for save_sync_aurora.c */
+@interface TTYDCloudSide : NSObject
+@property(nonatomic, strong) NSURL* dir;
+@property(nonatomic, strong) NSArray<NSString*>* names; /* the files there, those iCloud still brings too */
+@end
+@implementation TTYDCloudSide
+@end
+
+static TTYDCloudSide* sideOf(void* me) {
+    return (__bridge TTYDCloudSide*)me;
 }
 
-static void backup(NSURL* local, const char* userPath) {
-    NSString* dirPath = [[NSString stringWithUTF8String:userPath] stringByAppendingPathComponent:@"Backups"];
-    [NSFileManager.defaultManager createDirectoryAtPath:dirPath withIntermediateDirectories:YES attributes:nil
-                                                  error:nil];
-    NSDateFormatter* f = [[NSDateFormatter alloc] init];
-    f.dateFormat = @"yyyy-MM-dd HH.mm.ss";
-    NSString* name = [NSString stringWithFormat:@"%@ (%@)", local.lastPathComponent, [f stringFromDate:[NSDate date]]];
-    [NSFileManager.defaultManager copyItemAtURL:local toURL:[NSURL fileURLWithPath:[dirPath stringByAppendingPathComponent:name]]
-                                          error:nil];
+static NSURL* cloudFile(void* me, const char* name) {
+    return [sideOf(me).dir URLByAppendingPathComponent:[NSString stringWithUTF8String:name]];
+}
+
+static int cloudName(void* me, int i, char* name, size_t size) {
+    NSArray<NSString*>* names = sideOf(me).names;
+    if ((NSUInteger)i >= names.count) {
+        return 0;
+    }
+    snprintf(name, size, "%s", names[(NSUInteger)i].UTF8String);
+    return 1;
+}
+
+static long long cloudTime(void* me, const char* name) {
+    NSURL* url = cloudFile(me, name);
+    NSDate* date = nil;
+    [url removeCachedResourceValueForKey:NSURLContentModificationDateKey];
+    date = modified(url);
+    if (date != nil && [NSFileManager.defaultManager fileExistsAtPath:url.path]) {
+        return (long long)(date.timeIntervalSince1970 * 1000.0);
+    }
+    /* (listed and not here: iCloud still brings it. A folder that can't be listed says nothing about its files) */
+    return sideOf(me).names == nil || [sideOf(me).names containsObject:[NSString stringWithUTF8String:name]] ? -2 : -1;
+}
+
+static void* cloudRead(void* me, const char* name, size_t* size) {
+    __block NSData* data = nil;
+    NSError* error = nil;
+    void* out;
+    NSFileCoordinator* fc = [[NSFileCoordinator alloc] initWithFilePresenter:nil];
+    [fc coordinateReadingItemAtURL:cloudFile(me, name) options:0 error:&error byAccessor:^(NSURL* url) {
+        data = [NSData dataWithContentsOfURL:url];
+    }];
+    *size = data.length;
+    if (data == nil || (out = SDL_malloc(data.length + 1)) == NULL) {
+        return NULL;
+    }
+    memcpy(out, data.bytes, data.length);
+    return out;
+}
+
+static int cloudWrite(void* me, const char* name, const void* bytes, size_t size, long long when) {
+    __block BOOL ok = NO;
+    NSError* error = nil;
+    NSData* data = [NSData dataWithBytes:bytes length:size];
+    NSFileCoordinator* fc = [[NSFileCoordinator alloc] initWithFilePresenter:nil];
+    [fc coordinateWritingItemAtURL:cloudFile(me, name) options:NSFileCoordinatorWritingForReplacing error:&error
+                        byAccessor:^(NSURL* url) {
+        ok = [data writeToURL:url atomically:YES];
+        if (ok && when > 0) {
+            [url setResourceValue:[NSDate dateWithTimeIntervalSince1970:(double)(when / 1000)]
+                           forKey:NSURLContentModificationDateKey
+                            error:nil];
+        }
+    }];
+    return ok ? 1 : 0;
 }
 
 static int syncNow(const char* userPath, const char* region, int pull) {
@@ -184,13 +222,14 @@ static int syncNow(const char* userPath, const char* region, int pull) {
             URLByAppendingPathComponent:sub isDirectory:YES];
         [NSFileManager.defaultManager createDirectoryAtURL:cloud withIntermediateDirectories:YES attributes:nil error:nil];
         [NSFileManager.defaultManager createDirectoryAtURL:local withIntermediateDirectories:YES attributes:nil error:nil];
-        int copied = 0;
+        TTYDCloudSide* side = [[TTYDCloudSide alloc] init];
+        side.dir = cloud;
+        side.names = gciNames(cloud);
         if (pull) {
-            NSArray<NSString*>* names = gciNames(cloud, YES);
             /* a moment for files iCloud is still downloading */
             for (int wait = 0; wait < 50; wait++) {
                 BOOL pending = NO;
-                for (NSString* name in names) {
+                for (NSString* name in side.names) {
                     if (![NSFileManager.defaultManager fileExistsAtPath:[cloud URLByAppendingPathComponent:name].path]) {
                         pending = YES;
                     }
@@ -200,44 +239,22 @@ static int syncNow(const char* userPath, const char* region, int pull) {
                 }
                 [NSThread sleepForTimeInterval:0.1];
             }
-            for (NSString* name in names) {
-                NSURL* c = [cloud URLByAppendingPathComponent:name];
-                NSURL* l = [local URLByAppendingPathComponent:name];
-                NSDate* cd = modified(c);
-                NSDate* ld = modified(l);
-                if (cd == nil || (ld != nil && [cd timeIntervalSinceDate:ld] < 1.0)) {
-                    continue;
-                }
-                if (ld != nil) {
-                    backup(l, userPath);
-                }
-                if (copyFile(c, l, NO)) {
-                    copied++;
-                }
-            }
-            if (copied) {
-                setStatus("%d save file(s) brought from iCloud Drive", copied);
-            } else {
-                setStatus("Saves are the same as in iCloud Drive");
-            }
-        } else {
-            for (NSString* name in gciNames(local, NO)) {
-                NSURL* c = [cloud URLByAppendingPathComponent:name];
-                NSURL* l = [local URLByAppendingPathComponent:name];
-                NSDate* cd = modified(c);
-                NSDate* ld = modified(l);
-                if (ld == nil || (cd != nil && [ld timeIntervalSinceDate:cd] < 1.0)) {
-                    continue;
-                }
-                if (copyFile(l, c, YES)) {
-                    copied++;
-                }
-            }
-            if (copied) {
-                setStatus("%d save file(s) copied to iCloud Drive", copied);
-            }
         }
-        return copied;
+        const PortSyncSide calls = {(__bridge void*)side, cloudName, cloudTime, cloudRead, cloudWrite};
+        const PortSyncDone done = portSyncRun(&calls, userPath, region, pull);
+        if (done.waiting) {
+            setStatus("The sync folder has a newer save from another device: this one waits. Start the game "
+                      "again to choose which to keep.");
+        } else if (done.failed) {
+            setStatus("Could not copy %s: %s", region, SDL_GetError());
+        } else if (pull && done.copied) {
+            setStatus("%d save file(s) brought from iCloud Drive", done.copied);
+        } else if (pull) {
+            setStatus("Saves are the same as in iCloud Drive");
+        } else if (done.copied) {
+            setStatus("%d save file(s) copied to iCloud Drive", done.copied);
+        }
+        return done.copied;
     }
 }
 
@@ -245,6 +262,7 @@ static dispatch_queue_t sQueue; /* pushes, one at a time */
 
 int portCloudSync(const char* userPath, const char* region, int pull) {
     if (pull) {
+        portCloudFlush(); /* (one at a time: the list of what matched is theirs both) */
         return syncNow(userPath, region, 1); /* now: the card is mounted next */
     }
     /* a push in the background: iCloud's coordination may wait */
@@ -283,6 +301,10 @@ void portCloudFlush(void) {
         [url stopAccessingSecurityScopedResource];
     }
     if (bookmark != nil) {
+        portCloudFlush();
+        if (portSettingsUserPath() != NULL) {
+            portSyncForget(portSettingsUserPath()); /* (whatever this folder holds is asked about, never replaced) */
+        }
         [NSUserDefaults.standardUserDefaults setObject:bookmark forKey:kBookmarkKey];
         if (sAccessing && sFolder != nil) {
             [sFolder stopAccessingSecurityScopedResource];

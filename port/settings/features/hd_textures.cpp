@@ -32,6 +32,7 @@
 #include "port/display.h"
 #include "port/hd_textures.h"
 #include "port/labs.h"
+#include "port/launcher_chosen_disc.h"
 #include "port/mod_host.h"
 #include "port/pm64.h"
 #include "port/quit.h"
@@ -689,13 +690,8 @@ void addPm64Sprite(int index) {
   }
 }
 
-std::string discPath() {
-  std::string p = portfile::resolvePath(portfile::readFile(userPath() + "/last_disc.txt"));
-  while (!p.empty() && (p.back() == '\n' || p.back() == '\r' || p.back() == ' ')) {
-    p.pop_back();
-  }
-  return p;
-}
+// the launcher's chosen disc while it shows, else the last one played (#145: launcher_chosen_disc.h)
+std::string discPath() { return portChosenDiscPath(userPath()); }
 
 void startRun();
 
@@ -1269,7 +1265,16 @@ void section(int inGame) {
     }
     return;
   } else if (folderHasFiles(dir)) {
-    ImGui::Text(portTr("Ready: %d textures."), countDone(dir));
+    // (the manifest read again at most every 2 s, not each frame the page draws: a set's is thousands of lines)
+    static int sReady = 0;
+    static std::string sReadyDir;
+    static uint64_t sReadyAt = 0;
+    if (sReadyDir != dir || nowMs() - sReadyAt > 2000) {
+      sReady = countDone(dir);
+      sReadyDir = dir;
+      sReadyAt = nowMs();
+    }
+    ImGui::Text(portTr("Ready: %d textures."), sReady);
   } else {
     ImGui::TextUnformatted(portTr("Not prepared yet."));
   }

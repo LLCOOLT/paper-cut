@@ -72,6 +72,7 @@ struct Staged {
   std::string from;                    // "jp" or "eu"
   int files = 0;                       // files staged
   std::vector<std::string> conflicts;  // relative paths both have, different
+  std::vector<std::string> left;       // files not brought in: a name that leaves the folder or can't be written here
 };
 bool stageImport(const Places& p, const std::string& zip, Staged& out, std::string& why);
 // the player's answer (useMoved) written as the request for the next start; false and why

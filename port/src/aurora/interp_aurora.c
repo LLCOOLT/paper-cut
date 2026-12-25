@@ -88,6 +88,7 @@ typedef struct {
         f32 fovY;
     } cam[CAMERA_MAX];
     Vec mario;
+    u32 retrace; /* gp->retraceCount (portInterpRetraceF) */
     PartyEntry* party[2];
     Vec partyPos[2];
     NpcEntry* npcs;
@@ -228,6 +229,8 @@ int portInterpOffGrid(void) {
 }
 
 void portInterpSceneDrawn(void) {
+    void portSmoothSampleOwnDraw(void); /* (tests: smooth_log_aurora.c) */
+    portSmoothSampleOwnDraw();
     sSceneDrawn = TRUE;
 }
 
@@ -270,6 +273,28 @@ int portInterp144Fix(void) {
     return sOn;
 }
 
+/* The real clock's fixes at a frame rate not a multiple of the game's (docs/FRAME_INTERPOLATION.md, "On the real
+ * clock"): new draws shown by the in-between frames instead of a game frame drawn off the display's grid
+ * (battery_aurora.c), an undrawn game frame's in-between frames drawn without first waiting for its start, and a frame
+ * that would come a whole refresh late left out (vi_aurora.c). $TTYD_INTERP_SMOOTH_FIX=0 (tests): all three off, as
+ * 0.7.0 */
+int portInterpSmoothFix(void) {
+    static int sOn = -1;
+    if (sOn < 0) {
+        const char* v = getenv("TTYD_INTERP_SMOOTH_FIX");
+        sOn = !(v != NULL && strcmp(v, "0") == 0);
+        if (!sOn) {
+            puts("[interp] the real clock's smoothness fixes off ($TTYD_INTERP_SMOOTH_FIX=0)");
+            fflush(stdout);
+        }
+    }
+    return sOn;
+}
+
+int portInterpGridForceAll(void) {
+    return !portInterpSmoothFix();
+}
+
 static int commitOn(void) {
     return portInterp144Fix();
 }
@@ -310,6 +335,12 @@ static void keepRecord(void* p, unsigned int n) {
 
 void portInterpKeep(void* p, unsigned int n) {
     keepRecord(p, n & ~KEEP_ALWAYS);
+}
+
+/* kept and put back even in a frame standing in for an undrawn game frame's draw (interp_map_aurora.c: what an
+ * in-between frame blends is never the game's) */
+void portInterpKeepAlways(void* p, unsigned int n) {
+    keepRecord(p, n | KEEP_ALWAYS);
 }
 
 /* Timed play drawn as the game frame shown (portInterpHold, port/include/port/platform.h). An in-between frame
@@ -559,6 +590,8 @@ static void snapshot(void) {
         sPrev.cam[i].fovY = c->fovY;
     }
     sPrev.mario = marioGetPtr()->position;
+    sPrev.retrace = (u32)gp->retraceCount;
+    portInterpMapSnapshot(); /* (the map's animations and moving parts: interp_map_aurora.c) */
     for (i = 0; i < 2; i++) {
         sPrev.party[i] = partyMember(i);
         if (sPrev.party[i] != NULL) {
@@ -633,6 +666,45 @@ static void checkBlend(f32 t) {
 /* The live scene, drawn as camDraw does, minus the letterbox step and the
  * draw list's reset, between DEMOBeforeRender's and DEMODoneRender's state;
  * t of the way from the frame shown to the next. */
+static f32 sDrawT; /* this in-between frame's place (portInterpRetraceF) */
+
+/* The game's frame count as an in-between frame t of the way to the next sees it: a draw that moves by it (a
+ * map's pulse, water's scroll, a texture's turn) moves between game frames too. The game's own frame: its count.
+ * $TTYD_INTERP_SMOOTH_FIX=0: the count. */
+f32 portInterpFrameT(void) {
+    return sInBetween && sPrev.valid && portInterpSmoothFix() ? sDrawT : 0.0f;
+}
+
+f32 portInterpRetraceF(void) {
+    if (gp == NULL) {
+        return 0.0f;
+    }
+    if (sInBetween && sPrev.valid && portInterpSmoothFix()) {
+        const u32 now = (u32)gp->retraceCount;
+        if (now - sPrev.retrace >= 1u && now - sPrev.retrace <= 2u) {
+            return (f32)sPrev.retrace + (f32)(now - sPrev.retrace) * sDrawT;
+        }
+    }
+    return (f32)gp->retraceCount;
+}
+
+static f32 sDrawClock;
+static int sDrawClockUsed;
+
+f32 portInterpRetraceFDraw(void) {
+    sDrawClock = portInterpRetraceF();
+    sDrawClockUsed = 1;
+    return sDrawClock;
+}
+
+/* tests (smooth_log_aurora.c): the frame count the last draw using it saw since the last call; 0 when none did */
+int portInterpDrawClockTake(f32* v) {
+    const int used = sDrawClockUsed;
+    *v = sDrawClock;
+    sDrawClockUsed = 0;
+    return used;
+}
+
 static void drawScene(f32 t) {
     GXRenderModeObj* rmode = DEMOGetRenderModeObj();
     s32 count = entry_n;
@@ -647,6 +719,8 @@ static void drawScene(f32 t) {
     /* the cutscene bars: camDraw queues them itself (its letterbox step), so
      * the list the logic left doesn't have them */
     portCamLetterBoxInBetween(t);
+    sDrawT = t;
+    portInterpMapBlend(t); /* the map's animations and moving parts at t (kept: put back after the frame) */
     dispSort();
     portViewBegin(); /* as camDraw */
     portP2WindowCapture(); /* as camDraw: Player 2 in their own window */
@@ -658,6 +732,7 @@ static void drawScene(f32 t) {
         CameraEntry* camera = camGetPtr((CameraId)id);
         if (id == CAMERA_2D) {
             portSplitScreenSecondView(); /* as camDraw: split screen's second view */
+            portDispSceneEffects(); /* as camDraw */
             portScenePasses(); /* as camDraw (dispdrv.h) */
             portDispDrawAfterPost(); /* as camDraw */
             portSplitScreenDivider(); /* as camDraw */
@@ -687,6 +762,7 @@ static void drawScene(f32 t) {
     portViewEnd();
     portWidescreenCameraDone();
     portCamLetterBoxInBetweenDone();
+    portSmoothSampleMap(); /* (tests: smooth_log_aurora.c; the frame as drawn) */
     GXSetZMode(GX_TRUE, GX_LEQUAL, GX_TRUE);
     GXSetColorUpdate(GX_TRUE);
     GXSetAlphaCompare(GX_ALWAYS, 0, GX_AOP_OR, GX_ALWAYS, 0);
@@ -861,6 +937,32 @@ static BOOL oneShot(DispCallback cb) {
     return FALSE;
 }
 
+/* Draws whose work is the game's own frame's alone (portInterpOwnFramePass): with extdrv's and the one-shot
+ * textures, a game frame whose list has one new is drawn (battery_aurora.c: portInterpNeedsOwnFrame) */
+static void* sOwnPass[8];
+
+void portInterpOwnFramePass(void* callback) {
+    int i;
+    for (i = 0; i < 8 && sOwnPass[i] != NULL && sOwnPass[i] != callback; i++) {
+    }
+    if (i < 8) {
+        sOwnPass[i] = callback;
+    }
+}
+
+int portInterpNeedsOwnFrame(void* callback) {
+    int i;
+    if (callback == (void*)portExtMakeTexture || oneShot((DispCallback)callback)) {
+        return TRUE;
+    }
+    for (i = 0; i < 8 && sOwnPass[i] != NULL; i++) {
+        if (sOwnPass[i] == callback) {
+            return TRUE;
+        }
+    }
+    return FALSE;
+}
+
 /* The draw list can be drawn more than once (extdrv's and the Punies' textures are made by the first draw that has
  * them: a second made them again, allocating twice). */
 int portInterpListRedrawable(void) {
@@ -957,6 +1059,7 @@ int portInterpDraw(float t) {
     if (portNanCheckOn) {
         checkBlend(t);
     }
+    portSmoothSample(); /* (tests: the blended state this frame draws, smooth_log_aurora.c) */
 
     sCommit = sCommitNext;
     sCommitNext = FALSE;
@@ -1015,6 +1118,15 @@ void portInterpInvalidate(void) {
     sSceneDrawn = FALSE;
     sHoldGen++;
     portInterpRegionsForget();
+    portInterpMapForget();
+}
+
+/* (tests, smooth_log_aurora.c) the game's own frame shown: drawn from the state the snapshot holds */
+void portInterpSmoothSampleShown(void) {
+    void portSmoothSampleAt(const Vec* cam, const Vec* at, const Vec* mario);
+    if (sPrev.valid) {
+        portSmoothSampleAt(&sPrev.cam[CAMERA_3D].pos, &sPrev.cam[CAMERA_3D].at, &sPrev.mario);
+    }
 }
 
 void portInterpFrameDone(void) {

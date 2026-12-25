@@ -23,6 +23,7 @@
 #include "port/bindings.h"
 #include "port/pad_keyboard.h"
 #include "port/button_markup.h"
+#include "port/calm.h"
 #include "port/companion_menu.h"
 #include "port/menu_buttons.h"
 #include "port/menu_typing.h"
@@ -387,11 +388,25 @@ int* sPad2[kGameRowCount][4]; // per player: the game rows' second controller bu
 // button for that row (GitHub #110: Z on ZL took the second slot only). L and R keep theirs in Aurora's trigger axes.
 int* sPadAx[kGameRowCount][4];
 int* sDigital[4]; // per player: the triggers digital
+// "Wheel on L" (wheel_on_l, on by default; GitHub request via #support: the remake's partner switch is on L): the left shoulder is the
+// Partner wheel's default controller button and the left stick press (the wheel's old one) goes to Paper notes, for
+// the two actions' defaults only; a button the player chose for either stays theirs
+int* sWheelOnL;
+// ...whose stored button (the plain default's: the wheel the left stick press, the notes the left shoulder, as 0.7.0
+// had them) is the player's own pick, not the default: bind_<id>_pad_own. 0 in every older file and profile, which
+// can't say; read as it is, whatever Wheel on L says
+int* sWheelOwn[2];
+int* wheelOwn(int action) {
+  return action == PORT_BIND_QUICK_SWAP ? sWheelOwn[0] : action == PORT_BIND_NOTE_READ ? sWheelOwn[1] : nullptr;
+}
 
 // a game row's short name in settings and profiles ("a", "dpad_up": its key2 setting's)
 const char* rowId(int row) { return kGameRows[row].key2 + 5; }
 
 const bool sDeclared = [] {
+  sWheelOnL = portSettingsDeclare("wheel_on_l", 1, 0, 1);
+  sWheelOwn[0] = portSettingsDeclare("bind_quick_swap_pad_own", 0, 0, 1);
+  sWheelOwn[1] = portSettingsDeclare("bind_notes_read_pad_own", 0, 0, 1);
   for (int i = 0; i < PORT_BIND_COUNT; i++) {
     const ActionRow& a = kActions[i];
     char name[64];
@@ -440,12 +455,24 @@ int actionKey(int a, int col) {
   }
   return v > 0 && (v & kScMask) > 0 ? v : 0;
 }
+// an action's default controller button with Wheel on L: the wheel's and the notes' swap places
+int wheelOnLDefault(int a, int v) {
+  if (sWheelOnL != nullptr && *sWheelOnL != 0) {
+    if (a == PORT_BIND_QUICK_SWAP && v == SDL_GAMEPAD_BUTTON_LEFT_STICK) {
+      return SDL_GAMEPAD_BUTTON_LEFT_SHOULDER;
+    }
+    if (a == PORT_BIND_NOTE_READ && v == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER) {
+      return SDL_GAMEPAD_BUTTON_LEFT_STICK;
+    }
+  }
+  return v;
+}
 // an action's controller binding: n 0 the first, 1 the second
 Bind actionPad(int a, int n = 0) {
   if (n != 0) {
     return padBind(*sSet[a].pad2);
   }
-  int v = *sSet[a].pad;
+  int v = wheelOwn(a) != nullptr && *wheelOwn(a) != 0 ? *sSet[a].pad : wheelOnLDefault(a, *sSet[a].pad);
   if (v == kPadLegacy) {
     v = a == PORT_BIND_REWIND ? kRewindPads[legacy("rewind_pad", 4)] : kWalkPads[legacy("walk_boost_pad", 4)];
   }
@@ -454,7 +481,7 @@ Bind actionPad(int a, int n = 0) {
 Bind actionDefault(int a, int col) {
   const ActionRow& r = kActions[a];
   if (col == 2) {
-    return padBind(r.pad == kPadLegacy ? (a == PORT_BIND_REWIND ? kRewindPads[0] : kWalkPads[0]) : r.pad);
+    return padBind(r.pad == kPadLegacy ? (a == PORT_BIND_REWIND ? kRewindPads[0] : kWalkPads[0]) : wheelOnLDefault(a, r.pad));
   }
   return col == 0 ? keyBind(r.key < 0 ? kWalkKeys[0] : r.key) : Bind{};
 }
@@ -935,6 +962,15 @@ struct Cell {
 constexpr int kCols = 4;
 
 int sPlayer; // the page's player (0-3): the game rows' controller columns
+// sPlayer for a while, then back: the Start menu's page (player 1's) reads and sets through the same cells, and
+// once set sPlayer to 0 for good, so the launcher's Controls page snapped back to Player 1 after any other was picked
+struct AsPlayer {
+  int was;
+  explicit AsPlayer(int p) : was(sPlayer) { sPlayer = p; }
+  ~AsPlayer() { sPlayer = was; }
+  AsPlayer(const AsPlayer&) = delete;
+  AsPlayer& operator=(const AsPlayer&) = delete;
+};
 
 void profileTouched(); // a binding changed: into the page's player's profile (Profiles, below)
 
@@ -993,7 +1029,16 @@ void cellSet(const Cell& c, const Bind& b) {
     return;
   }
   if (c.col == 2) {
-    *sSet[c.row].pad = padValue(b);
+    int v = padValue(b);
+    // (the default with Wheel on L is stored as the plain default, so turning it off puts both back; the plain
+    // default's button chosen while it means the other one is the player's own)
+    if (int* own = wheelOwn(c.row)) {
+      const int plain = kActions[c.row].pad;
+      const bool isDefault = v == wheelOnLDefault(c.row, plain);
+      *own = !isDefault && v == plain ? 1 : 0;
+      v = isDefault ? plain : v;
+    }
+    *sSet[c.row].pad = v;
   } else if (c.col == 3) {
     *sSet[c.row].pad2 = padValue(b);
   } else {
@@ -1083,6 +1128,7 @@ bool sPopupShown; // its question on screen (B and Back answer it, not the page)
 
 void finish(const Cell c, const Bind b) { // (copies: called with sCap.cell, which it clears)
   const bool menu = sCap.menu;
+  const AsPlayer who(menu ? 0 : sPlayer); // (the Start menu's question: player 1's binding)
   sCap = {};
   sSettle = true;
   sSettleKey = b.type == Bind::Key ? b.a : 0;
@@ -1154,6 +1200,7 @@ bool keyQuestionPadToo() { return portMenuPadInUse() != 0 && styleFor(0) != Glyp
 // alone (a shorter press of Start is the answer Start); a key's question is
 // also left with the controller's back button.
 void pollCapture() {
+  const AsPlayer who(sCap.menu ? 0 : sPlayer); // (the Start menu's question: player 1's controller)
   if (sSettle && !anythingHeld()) {
     sSettle = false;
   }
@@ -1710,7 +1757,7 @@ void drawCell(const Cell& c, float width) {
   }
   if (asking) {
     // waiting for the answer: the cell pulses in the warmer ink, and says how to leave it
-    const float k = 0.5f + 0.5f * std::sin(static_cast<float>(ImGui::GetTime()) * 6.f);
+    const float k = portCalm() ? 0.5f : 0.5f + 0.5f * std::sin(static_cast<float>(ImGui::GetTime()) * 6.f);
     ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.95f, 0.62f + 0.18f * k, 0.30f + 0.2f * k, 1.f));
     ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.95f, 0.62f + 0.18f * k, 0.30f + 0.2f * k, 1.f));
   }
@@ -2159,7 +2206,12 @@ std::string profileText(const std::string& name, int port) {
     const std::string id = std::string("bind_") + kActions[a].id;
     put(id + "_key", actionKey(a, 0));
     put(id + "_key2", actionKey(a, 1));
-    put(id + "_pad", padValue(actionPad(a, 0)));
+    if (const int* own = wheelOwn(a)) {
+      put(id + "_pad", *sSet[a].pad); // (as it is stored: the default stays one, Wheel on L still moves it)
+      put(id + "_pad_own", *own);
+    } else {
+      put(id + "_pad", padValue(actionPad(a, 0)));
+    }
     put(id + "_pad2", *sSet[a].pad2);
   }
   if (haveController(static_cast<u32>(port))) {
@@ -2189,6 +2241,7 @@ void saveProfile(const std::string& file, int port) {
 
 // a profile put in: the controller's part onto port's controller, and unless
 // controllerOnly the keyboard's and the actions' too; it becomes port's
+bool wheelButtonTaken(bool* pads); // (Wheel on L's button is another's: below)
 bool loadProfile(const std::string& file, int port, bool controllerOnly) {
   const auto pairs = readPairs(profilePath(file));
   if (pairs.empty()) {
@@ -2225,6 +2278,9 @@ bool loadProfile(const std::string& file, int port, bool controllerOnly) {
       }
       if (find(id + "_pad", &v)) {
         *sSet[a].pad = std::clamp(v, kPadNone, kPadMax);
+        if (int* own = wheelOwn(a)) {
+          *own = find(id + "_pad_own", &v) ? v != 0 : 0;
+        }
       }
       if (find(id + "_pad2", &v)) {
         *sSet[a].pad2 = std::clamp(v, kPadNone, kPadMax);
@@ -2272,6 +2328,13 @@ bool loadProfile(const std::string& file, int port, bool controllerOnly) {
   }
   if (find("digital_triggers", &v)) {
     *sDigital[port] = v != 0;
+  }
+  bool pads = false;
+  if (!controllerOnly && !find("bind_quick_swap_pad_own", &v) && *sWheelOnL != 0 && wheelButtonTaken(&pads)) {
+    // (a profile from before Wheel on L with that button in use: the wheel and the notes as it had them)
+    for (const int a : {PORT_BIND_QUICK_SWAP, PORT_BIND_NOTE_READ}) {
+      *wheelOwn(a) = *sSet[a].pad == kActions[a].pad ? 1 : 0;
+    }
   }
   PADSerializeMappings();
   portSettingsSave();
@@ -3031,6 +3094,54 @@ bool padTaken(int action, const Bind& p) {
   return false;
 }
 
+// --- 0.7.1's Wheel on L on a settings.txt from before ---
+// On by default, it puts the Partner wheel on the left shoulder and Paper notes on the left stick press. A player who
+// had given that shoulder to an action or to one of the game's buttons would get both at once, or no wheel: then it is
+// turned off, once, and a notice says so. The mark (wheel_on_l_071): 0 not looked at, 2 waiting for a controller (the
+// game's own buttons are known by controller), 1 done.
+int* sWheelStep;
+
+bool wheelButtonTaken(bool* pads) {
+  const Bind shoulder = padBind(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER), stick = padBind(SDL_GAMEPAD_BUTTON_LEFT_STICK);
+  const bool wheel = *sSet[PORT_BIND_QUICK_SWAP].pad == SDL_GAMEPAD_BUTTON_LEFT_STICK && *sWheelOwn[0] == 0;
+  if (wheel ? padTaken(PORT_BIND_QUICK_SWAP, shoulder)
+            : *sSet[PORT_BIND_NOTE_READ].pad == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER && *sWheelOwn[1] == 0 && padTaken(PORT_BIND_NOTE_READ, stick)) {
+    return true;
+  }
+  for (u32 port = 0; port < 4; port++) {
+    const s32 index = PADGetIndexForPort(port);
+    if (index >= 0) {
+      *pads = true;
+      if (wheel && gameButtonIs(PADGetSDLGamepadForIndex(static_cast<u32>(index)), SDL_GAMEPAD_BUTTON_LEFT_SHOULDER)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+void upgradeWheel() {
+  if (*sWheelOnL == 0) {
+    *sWheelStep = 1; // (turned off by the player meanwhile)
+    return;
+  }
+  bool pads = false;
+  if (!wheelButtonTaken(&pads)) {
+    if (pads) {
+      *sWheelStep = 1; // (written with the next save)
+    }
+    return;
+  }
+  *sWheelStep = 1;
+  *sWheelOnL = 0;
+  std::printf("[bindings] Wheel on L off: its button is already the player's\n");
+  std::fflush(stdout);
+  portSettingsSave();
+  constexpr const char kText[] = "Your controller's L stays yours: Wheel on L is off. Controls > Wheels.";
+  sUpgradeEnglish += (sUpgradeEnglish.empty() ? "" : " ") + std::string(kText);
+  sUpgradeShown += (sUpgradeShown.empty() ? "" : " ") + std::string(portTr(kText));
+}
+
 void upgradeKeys() {
   sUpgradeDue = false;
   std::string english, shown;
@@ -3072,6 +3183,10 @@ void upgradeKeys() {
 
 extern "C" void portBindingsCarryOver(void) {
   sUpgradeDue = portSettingsUpgradeOnce("bindings_070", portSettingsFileFound()) != 0;
+  sWheelStep = portSettingsDeclare("wheel_on_l_071", 0, 0, 2);
+  if (*sWheelStep == 0) {
+    *sWheelStep = portSettingsFileFound() && !portSettingsFileHad("wheel_on_l") ? 2 : 1;
+  }
 }
 
 extern "C" int portBindingsCapturing(void) {
@@ -3082,6 +3197,9 @@ extern "C" int portBindingsEvent(const void* sdlEvent) {
   const SDL_Event* e = static_cast<const SDL_Event*>(sdlEvent);
   if (sUpgradeDue) {
     upgradeKeys(); // (before any key is read: never two actions on one press)
+  }
+  if (sWheelStep != nullptr && *sWheelStep == 2) {
+    upgradeWheel();
   }
   if (!sUpgradeEnglish.empty() && !gPortLauncherShown) {
     portSaveStateNoticeMade(sUpgradeShown.c_str(), sUpgradeEnglish.c_str());
@@ -3401,7 +3519,7 @@ extern "C" void portBindingsClear(int row, int col) {
   if (!menuRowOk(row)) {
     return;
   }
-  sPlayer = 0;
+  const AsPlayer one(0); // (the Start menu's page: player 1's; the launcher page's pick kept)
   const Cell c = menuCell(row, col);
   if (!cellOff(c)) {
     cellSet(c, Bind{});
@@ -3428,7 +3546,7 @@ extern "C" const char* portBindingsCellText(int row, int col) {
   if (c.group == kGroupGame && c.col >= 2 && !haveController(0)) {
     return portTrGame("No controller");
   }
-  sPlayer = 0;
+  const AsPlayer one(0); // (the Start menu's page: player 1's; the launcher page's pick kept)
   const Bind b = cellGet(c);
   // in the game's encoding: the names translated for its font (portTrGame), a key's as SDL has it
   const GlyphStyle st = styleFor(0);
@@ -3494,7 +3612,7 @@ extern "C" void portBindingsAsk(int row, int col) {
     return;
   }
   const Cell c = menuCell(row, col);
-  sPlayer = 0;
+  const AsPlayer one(0); // (the Start menu's page: player 1's; the launcher page's pick kept)
   ask(c);
   sCap.menu = true;
   sAskSecond = gPortCompanionMenu != 0;
@@ -3521,7 +3639,7 @@ extern "C" const char* portBindingsConflict(int row, int col) {
   if (!menuRowOk(row)) {
     return nullptr;
   }
-  sPlayer = 0;
+  const AsPlayer one(0); // (the Start menu's page: player 1's; the launcher page's pick kept)
   const Cell c = menuCell(row, col);
   const Cell other = conflictOf(c, cellGet(c));
   return other.group < 0 ? nullptr
@@ -3533,7 +3651,7 @@ extern "C" void portBindingsResetRow(int row) {
   if (!menuRowOk(row)) {
     return;
   }
-  sPlayer = 0;
+  const AsPlayer one(0); // (the Start menu's page: player 1's; the launcher page's pick kept)
   for (int col = 0; col < kCols; col++) {
     const Cell c = menuCell(row, col);
     if (!cellOff(c)) {
@@ -3543,7 +3661,7 @@ extern "C" void portBindingsResetRow(int row) {
 }
 
 extern "C" void portBindingsResetAll(void) {
-  sPlayer = 0;
+  const AsPlayer one(0); // (the Start menu's page: player 1's; the launcher page's pick kept)
   resetAll();
 }
 
@@ -3918,6 +4036,22 @@ void testFrame() {
   static int frame;
   static SDL_Joystick* joy;
   parityList();
+  {
+    // $TTYD_BINDINGS_PLAYER_TEST=1 (tests): the Controls page's player picked (Player 2) stays picked through the
+    // Start menu's and Controls at a glance's reads, which are player 1's (they once set it back to Player 1 for good)
+    static const bool sPick = SDL_getenv("TTYD_BINDINGS_PLAYER_TEST") != nullptr;
+    static bool sDone;
+    if (sPick && !sDone) {
+      sDone = true;
+      const int was = sPlayer;
+      sPlayer = 1;
+      (void)portBindingsCellText(0, 0);
+      (void)portBindingsConflict(0, 0);
+      std::printf("[bindings] the page's player after the menu's reads: Player %d (Player 2 picked)\n", sPlayer + 1);
+      std::fflush(stdout);
+      sPlayer = was;
+    }
+  }
   if (spec == nullptr) {
     return;
   }
@@ -4370,10 +4504,17 @@ void padTestFrame() {
         sOp = kCount;
         break;
       }
+      // (a press is a few frames, not 120 ms: with $TTYD_FAST the frames come much faster than that, and a Down held
+      // for dozens of them repeats, the cursor running on past the row the script means)
+      static int sHeldFrames;
+      if (sDown && s.op == PRESS && ++sHeldFrames < 4) {
+        break;
+      }
+      sHeldFrames = 0;
       btn(b, !sDown);
       sDown = !sDown;
       if (sDown) {
-        next = now + (s.op == HOLD ? 1400 : 120);
+        next = now + (s.op == HOLD ? 1400 : 0);
       } else {
         next = now + 450;
         sOp++;
@@ -4393,9 +4534,14 @@ void padTestFrame() {
         }
       }
       if (sMoves < sBackRow) { // (from A's row, where the reset left the cursor)
+        static int sNavFrames;
+        if (sDown && ++sNavFrames < 4) { // (a few frames, as PRESS: a longer Down repeats under $TTYD_FAST)
+          break;
+        }
+        sNavFrames = 0;
         btn(SDL_GAMEPAD_BUTTON_DPAD_DOWN, !sDown);
         sDown = !sDown;
-        next = now + (sDown ? 120 : 450);
+        next = now + (sDown ? 0 : 450);
         sMoves += sDown ? 0 : 1;
         break;
       }
@@ -4443,14 +4589,61 @@ void padTestFrame() {
     }
     return;
   }
+  if (step >= 700) {
+    // <kind>:lwheel (Wheel on L, on by default; wheel_on_l 0 in the settings is the old way): in play with no page
+    // open, the left stick pressed in held, then the left shoulder held; with it on the shoulder opens the partner
+    // wheel and the stick press nothing (Paper notes' button), off the other way round; each let go closes it.
+    // "[padbind] lwheel: ..." lines.
+    const bool on = sWheelOnL != nullptr && *sWheelOnL != 0;
+    switch (step) {
+    case 700:
+      if (std::strstr(kind, "_profile") != nullptr) {
+        ensureProfiles(); // (<kind>:lwheel_profile: with bindings/old.txt loaded first)
+        loadProfile("old", 0, false);
+      }
+      say(std::string("lwheel: Partner wheel (hold) ") + portBindingsPadName(PORT_BIND_QUICK_SWAP) + ", Paper notes " +
+          portBindingsPadName(PORT_BIND_NOTE_READ) + ", setting " + (on ? "on" : "off"));
+      btn(SDL_GAMEPAD_BUTTON_LEFT_STICK, true);
+      after(1200);
+      break;
+    case 701:
+      say(std::string("lwheel: the left stick pressed held: the partner wheel ") +
+          (gPortPartnerWheelOpen ? (on ? "OPEN" : "open") : (on ? "not open" : "NOT open")));
+      btn(SDL_GAMEPAD_BUTTON_LEFT_STICK, false);
+      after(600);
+      break;
+    case 702:
+      btn(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, true);
+      after(1200);
+      break;
+    case 703:
+      say(std::string("lwheel: L held: the partner wheel ") +
+          (gPortPartnerWheelOpen ? (on ? "open" : "OPEN") : (on ? "NOT open" : "not open")));
+      btn(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, false);
+      after(600);
+      break;
+    default:
+      say(std::string("lwheel: L let go: the partner wheel ") + (gPortPartnerWheelOpen ? "STILL open" : "closed"));
+      say("lwheel: done");
+      std::fflush(stdout);
+      portMemGuardQuit();
+      std::_Exit(0);
+    }
+    return;
+  }
   if (step >= 600) {
     // <kind>:wheel (playtest thread 1579896591102382213: the wheel's binding hard to find): the right shoulder
     // asked for as Partner wheel (hold)'s first controller binding (the question: the game's Z's, the right shoulder
     // being Z on a controller's defaults; swapped, Z takes the wheel's left stick), the page closed, the right
     // shoulder held in play: the partner wheel open; let go: closed. "[padbind] wheel: ..."
+    // <kind>:wheel_ls: the left stick press instead, Paper notes' with Wheel on L on (swapped: the notes take L);
+    // <kind>:wheel_ls_keep: Keep both. Then its profile saved, everything reset, the profile loaded, Wheel on L off
+    // and on; and the same with a profile of the defaults.
     const Cell wheelPad{kGroupAction, PORT_BIND_QUICK_SWAP, 2}, zPad{kGroupGame, 4, 2};
-    const int rb = SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER;
-    static bool sOk, sAsked;
+    const Cell notesPad{kGroupAction, PORT_BIND_NOTE_READ, 2};
+    const bool ls = std::strstr(kind, ":wheel_ls") != nullptr, keep = std::strstr(kind, "_keep") != nullptr;
+    const int rb = ls ? SDL_GAMEPAD_BUTTON_LEFT_STICK : SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER;
+    static bool sOk, sAsked, sKept, sKeepDown, sKeepOk;
     static int sTries;
     switch (step) {
     case 600:
@@ -4483,12 +4676,29 @@ void padTestFrame() {
       say(std::string("wheel: the right shoulder as the wheel's: ") +
           (sPopupShown ? "the question (" + std::string(cellRowName(sPending.other)) + "'s)" : "no question"));
       sOk = sPopupShown;
-      if (sOk) {
+      if (sOk && !keep) {
         btn(ok, true); // Swap
       }
       after(150);
       break;
     case 604:
+      if (keep && sOk && !sKept) {
+        // (Swap has the cursor: to the right of it, Keep both)
+        sKept = true;
+        btn(SDL_GAMEPAD_BUTTON_DPAD_RIGHT, sKeepDown = true);
+        next = now + 150;
+        break;
+      }
+      if (sKeepDown) {
+        btn(SDL_GAMEPAD_BUTTON_DPAD_RIGHT, sKeepDown = false);
+        next = now + 200;
+        break;
+      }
+      if (keep && sOk && !sKeepOk) {
+        btn(ok, sKeepOk = true);
+        next = now + 150;
+        break;
+      }
       if (sOk) {
         btn(ok, false);
       }
@@ -4500,7 +4710,8 @@ void padTestFrame() {
         break;
       }
       sTries = 0;
-      say("wheel: Partner wheel (hold)'s button " + name(cellGet(wheelPad)) + ", Z's " + name(cellGet(zPad)));
+      say("wheel: Partner wheel (hold)'s button " + name(cellGet(wheelPad)) + ", Z's " + name(cellGet(zPad)) + ", Paper notes' " +
+          name(cellGet(notesPad)));
       btn(back, true); // the page closed: in play
       after(150);
       break;
@@ -4521,14 +4732,35 @@ void padTestFrame() {
           (gPortPartnerWheelOpen ? "STILL open" : "closed"));
       after(100);
       break;
-    default:
+    default: {
+      const int onL = *sWheelOnL;
+      auto profile = [&](const char* what, const char* title) {
+        const int at = saveProfileAs(title, 0);
+        const std::string file = at >= 0 ? sProfiles[static_cast<size_t>(at)].file : std::string();
+        sActive[0].clear(); // (the reset not saved into it)
+        resetAll();
+        loadProfile(file, 0, false);
+        auto now2 = [&] { return name(cellGet(wheelPad)) + ", Paper notes " + name(cellGet(notesPad)); };
+        say(std::string("wheel: ") + what + "'s profile loaded: the wheel " + now2());
+        *sWheelOnL = 0;
+        say(std::string("wheel: ") + what + "'s profile, Wheel on L off: the wheel " + now2());
+        *sWheelOnL = onL;
+        sActive[0].clear();
+      };
+      if (ls) {
+        profile("the pick", "Wheel pick");
+      }
       resetAll();
       portSettingsSave();
       say("wheel: after Reset all: " + name(cellGet(wheelPad)));
+      if (ls) {
+        profile("the default", "Wheel default");
+      }
       say("wheel: done");
       std::fflush(stdout);
       portMemGuardQuit();
       std::_Exit(0);
+    }
     }
     return;
   }
@@ -4798,6 +5030,11 @@ void padTestFrame() {
     if (std::strstr(kind, ":pause") != nullptr) {
       step = 300; // (<kind>:pause: the Start menu's Bindings page with the controller alone, above)
       next = now + 600;
+      break;
+    }
+    if (std::strstr(kind, ":lwheel") != nullptr) {
+      step = 700; // (<kind>:lwheel: the partner wheel on L, Wheel on L on: above)
+      next = now + 300;
       break;
     }
     if (std::strstr(kind, ":wheel") != nullptr) {
@@ -5403,7 +5640,7 @@ void rebindTestFrame() {
     Uint64 hold;
     const char* what;
   } kAnswers[] = {{SDL_SCANCODE_ESCAPE, 100, "Escape pressed and let go"},
-                  {SDL_SCANCODE_K, 100, "K pressed"},
+                  {SDL_SCANCODE_SEMICOLON, 100, "Semicolon pressed"},
                   {SDL_SCANCODE_ESCAPE, 1300, "Escape held 1.3 s"},
                   {SDL_SCANCODE_E, 100, "E (the game's B) pressed"}};
   constexpr int kAnswerCount = sizeof(kAnswers) / sizeof(kAnswers[0]);

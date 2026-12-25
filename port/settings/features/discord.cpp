@@ -99,6 +99,9 @@ const Area kAreas[] = {
 
 // the area's name for a map ("nok_00": "Petalburg"), or NULL (title screen, menus, test maps)
 const char* areaName(const char* map) {
+  if (const char* own = portPlaceNameOwnRoom(map)) {
+    return own;
+  }
   for (const Area& a : kAreas) {
     if (std::strncmp(map, a.prefix, 3) == 0) {
       return portPlaceNameEnglish(a.name); // (the remake's, "remake_place_names": place_names.h)

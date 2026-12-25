@@ -4,10 +4,20 @@
  * stack overflow on another thread (the game's OS threads, os_thread_pc.c;
  * work in portDetach's threads) ran the handler on the overflowed stack and
  * died with no report. Freed when the thread ends. Windows has no such
- * stack (its handler runs on the faulting thread's guard page): a no-op. */
+ * stack: a stack kept back for the handler instead (SetThreadStackGuarantee). */
 #include "port/platform.h"
 
-#if defined(_WIN32) || defined(__EMSCRIPTEN__)
+#if defined(_WIN32)
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+/* Windows: the handler runs on the faulting thread's own stack; a stack overflow leaves it only the guard page
+   unless the thread keeps some back, as the main thread does (crash_pc.c's portCrashInit): with none, the
+   filter faulted again and the process ended with no report */
+void portCrashThreadInit(void) {
+    ULONG guarantee = 64 * 1024;
+    SetThreadStackGuarantee(&guarantee);
+}
+#elif defined(__EMSCRIPTEN__)
 void portCrashThreadInit(void) {
 }
 #else

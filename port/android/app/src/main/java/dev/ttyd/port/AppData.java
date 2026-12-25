@@ -148,6 +148,7 @@ final class AppData {
         // the remake's music taken from the player's remake)
         return first.equals("art_cache") || first.equals("pack_cache") || first.equals("remake_music") || (first.equals("remake") && rel.length() > 7) || first.equals("spm_disc")
                 || first.equals("cache") || first.equals(STAGING_NAME)
+                || first.equals("friends_private") // (friends' keys: port/include/port/friends_core.h)
                 || first.startsWith("dawn_cache.db") || first.startsWith("pipeline_cache.db") // (the GPU's caches)
                 || isDiscImage(rel) || (f.isFile() && f.length() > BIG_FILE);
     }
@@ -158,6 +159,23 @@ final class AppData {
         return rel.startsWith("dawn_cache.db") || rel.startsWith("pipeline_cache.db") || rel.startsWith("flight_record")
                 || rel.startsWith("memory_record") || rel.equals("imgui.ini") || rel.startsWith("art_cache/")
                 || rel.startsWith("pack_cache/") || rel.startsWith(STAGING_NAME);
+    }
+
+    /** Whether a file of the old app's or of a backup can be put under a data folder: any name Android can have
+     * ("a..b.mp3" too), but none that leaves the folder, nor a line end or a tab, which the journal is written with. */
+    static boolean canPut(String rel) {
+        return !rel.isEmpty() && !rel.startsWith("/") && !("/" + rel + "/").contains("/../")
+                && rel.indexOf('\n') < 0 && rel.indexOf('\r') < 0 && rel.indexOf('\t') < 0 && rel.indexOf('\0') < 0;
+    }
+
+    /** What was left out, for the player ("" for nothing). */
+    static String leftOut(List<String> names) {
+        if (names.isEmpty()) {
+            return "";
+        }
+        String some = String.join(", ", names.subList(0, Math.min(8, names.size()))).replaceAll("\\p{Cntrl}", " ");
+        return "Left out, because of their names: " + some
+                + (names.size() > 8 ? " and " + (names.size() - 8) + " more" : "") + ".";
     }
 
     static void listFiles(File dir, String prefix, List<String> out) {
@@ -598,6 +616,7 @@ final class AppData {
             return "Nothing was restored: " + before.error + ". Free some space and try again.";
         }
         List<String[]> moves = new ArrayList<>();
+        List<String> left = new ArrayList<>();
         try (ZipFile z = new ZipFile(zip)) {
             long need = 0;
             for (ZipEntry e : java.util.Collections.list(z.entries())) {
@@ -610,10 +629,14 @@ final class AppData {
             for (ZipEntry e : java.util.Collections.list(z.entries())) {
                 String n = e.getName();
                 int slash = n.indexOf('/');
-                if (e.isDirectory() || slash < 0 || n.contains("..")) {
+                if (e.isDirectory() || slash < 0) {
                     continue;
                 }
                 String root = n.substring(0, slash), rel = n.substring(slash + 1);
+                if (!canPut(rel)) {
+                    left.add(rel);
+                    continue;
+                }
                 File base = rootDir(c, root), stage = stagingFor(c, root);
                 if (base == null || stage == null || !(root.equals("files") || root.equals("external"))) {
                     continue;
@@ -640,6 +663,6 @@ final class AppData {
         }
         Log.i(TAG, "data: restored " + name + " (" + moves.size() + " files)");
         return "Restored the backup from " + label(name) + ". What was there before is in a new backup, "
-                + before.zip.getName() + ".";
+                + before.zip.getName() + "." + (left.isEmpty() ? "" : " " + leftOut(left));
     }
 }

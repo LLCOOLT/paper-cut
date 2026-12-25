@@ -1,0 +1,114 @@
+From 606f5d56cae0c8d022982ad7fc13b9e89386475d Mon Sep 17 00:00:00 2001
+From: LLCOOLT <114613597+LLCOOLT@users.noreply.github.com>
+Date: Thu, 24 Dec 2026 12:35:24 -0500
+Subject: [PATCH 2/2] gpu: on Android a surface isn't configured again and
+ again with nothing changed
+
+---
+ include/aurora/aurora.h |  2 ++
+ lib/webgpu/gpu.cpp      | 62 ++++++++++++++++++++++++++++++++++++++++-
+ 2 files changed, 63 insertions(+), 1 deletion(-)
+
+diff --git a/include/aurora/aurora.h b/include/aurora/aurora.h
+index e0405f7..de01544 100644
+--- a/include/aurora/aurora.h
++++ b/include/aurora/aurora.h
+@@ -167,6 +167,8 @@ AuroraWindowSize aurora_get_window_size();
+ 
+ AuroraBackend aurora_get_backend();
+ const AuroraBackend* aurora_get_available_backends(size_t* count);
++/** How many times the window's surface was configured since start (its swapchain made): a report of flashes. */
++uint32_t aurora_get_surface_configure_count();
+ float aurora_get_timescale();
+ 
+ /**
+diff --git a/lib/webgpu/gpu.cpp b/lib/webgpu/gpu.cpp
+index 8b05bda..2492554 100644
+--- a/lib/webgpu/gpu.cpp
++++ b/lib/webgpu/gpu.cpp
+@@ -2484,6 +2484,53 @@ void release_surface() noexcept {
+   }
+ }
+ 
++// A surface configured again and again with nothing changed (Android: system bars that come and go, a turn the
++// swapchain doesn't follow) lets go of the images on screen each time, which can show as flashes. What the surface was
++// last configured with, on that very surface; how many times in a row it was asked for the same again.
++struct SurfaceAsked {
++  WGPUSurface surface = nullptr;
++  uint32_t width = 0;
++  uint32_t height = 0;
++  wgpu::PresentMode presentMode = wgpu::PresentMode::Undefined;
++  bool hdr = false;
++  bool operator==(const SurfaceAsked&) const = default;
++};
++static SurfaceAsked g_lastAsked;
++static uint32_t g_sameAsked = 0;
++
++// True to leave the surface as it is: the same configuration a third time, for a reason the surface can go on
++// without. One that can't be presented to (outdated, lost, in error, a failed present) is always configured, and its
++// count said. On Android; $AURORA_SURFACE_GUARD=1/0 says anywhere (tests)
++static bool same_surface_again(const SurfaceAsked& asked, const char* why) noexcept {
++  static const bool on = [] {
++    const char* env = SDL_getenv_unsafe("AURORA_SURFACE_GUARD");
++#if defined(__ANDROID__)
++    return env == nullptr || env[0] != '0';
++#else
++    return env != nullptr && env[0] != '\0' && env[0] != '0';
++#endif
++  }();
++  if (!on) {
++    return false;
++  }
++  if (!g_surfaceConfigured || !(asked == g_lastAsked)) {
++    g_lastAsked = asked;
++    g_sameAsked = 0;
++    return false;
++  }
++  const uint32_t n = ++g_sameAsked;
++  const std::string_view reason{why != nullptr ? why : ""};
++  const bool needed = reason == "surface outdated" || reason == "surface lost" || reason == "surface error" ||
++                      reason == "present failed" || reason == "start or forced";
++  const bool skip = !needed && n > 1;
++  if (n > 1 && (n & (n - 1)) == 0) { // (2, 4, 8...: a loop never fills the log)
++    Log.warn("The surface was asked for again {} times in a row with nothing changed ({}, {}x{}): {}", n,
++             reason.empty() ? std::string_view{"unknown"} : reason, asked.width, asked.height,
++             skip ? "left as it is" : "it can't be drawn to until then");
++  }
++  return skip;
++}
++
+ static void resize_swapchain_internal(uint32_t width, uint32_t height, uint32_t nativeWidth, uint32_t nativeHeight,
+                                       bool force, const char* why) {
+   if (!has_surface() || !g_device || width == 0 || height == 0 || nativeHeight == 0 || nativeWidth == 0) {
+@@ -2499,7 +2546,18 @@ static void resize_swapchain_internal(uint32_t width, uint32_t height, uint32_t
+   if (!force && !surfaceSizeChanged && !targetSizeChanged) {
+     return;
+   }
+-  if (force || surfaceSizeChanged) {
++  const bool sameAgain =
++      (force || surfaceSizeChanged) && !copy_present_active() && !surface_stale() &&
++      same_surface_again({.surface = g_surface.Get(),
++                          .width = nativeWidth,
++                          .height = nativeHeight,
++                          .presentMode = g_graphicsConfig.surfaceConfiguration.presentMode,
++                          .hdr = g_hdrRequested.load(std::memory_order_acquire) && hdr_supported()},
++                         why);
++  if (sameAgain && !targetSizeChanged) {
++    return;
++  }
++  if ((force || surfaceSizeChanged) && !sameAgain) {
+     const uint32_t n = g_surfaceConfigures.fetch_add(1, std::memory_order_acq_rel) + 1;
+     Log.info("Surface configured #{} at {} ms: {} ({}x{}, {}, present mode {}, {} failures so far)", n,
+              SDL_GetTicks(), why != nullptr ? why : "unknown", nativeWidth, nativeHeight,
+@@ -2727,6 +2785,8 @@ void apply_requested_msaa() noexcept {
+ }
+ } // namespace aurora::webgpu
+ 
++uint32_t aurora_get_surface_configure_count() { return aurora::webgpu::surface_configure_count(); }
++
+ // Only a change of present mode configures the swapchain again: the port applies its settings often (each
+ // settings change, Console-accurate mode's check once a second, the battery saver), each with the vsync it has,
+ // and a configure for the same mode showed a black frame on Direct3D 12 (issue #86)
+-- 
+2.53.0.windows.1
+

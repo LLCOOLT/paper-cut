@@ -90,6 +90,7 @@ void portQuitNow(const char* why) {
     portCrashQuitStarted(); /* ending on purpose: a fault from here on is no crash (#27) */
     portQuitMark(why);
     portResumeFlush();           /* quick resume: where the player was */
+    portBgFlush();               /* the small files still with the writer thread (port/bg_write.h) */
     portSettingsSaveIfChanged(); /* settings.txt as the settings are (a value set without a save) */
     portStateSyncAppQuit();      /* online: the room left as by Leave (the others told at once, not after a drop) */
     portCompanionShutdown();

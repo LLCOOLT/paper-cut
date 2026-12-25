@@ -23,6 +23,9 @@ const struct PortVersionInfo* portAuroraProbeDisc(const char* path);
 /* The same, and the disc's banner (its opening.bnr, the picture a GameCube's menu shows for it) as
  * 96x32 RGBA8 into banner (96 * 32 * 4 bytes), *hasBanner 1 if it has one. */
 const struct PortVersionInfo* portAuroraProbeDiscBanner(const char* path, unsigned char* banner, int* hasBanner);
+/* 1 if Aurora's disc reader opens the image at path at all (any GameCube disc, opened and closed): Add a game tells
+ * a damaged or half-copied image from another game's this way */
+int portAuroraDiscOpens(const char* path);
 /* A disc image's code files (main.dol, rel/*.rel) against its release's originals (disc_code_aurora.c: the
  * decomp's checksums, hashes only). A modded disc's changed code doesn't run in Paper Cut, which runs its own
  * build of the game: only its other files (text, art, music, maps) do. Returns 0 if it can't be read or isn't a
@@ -39,6 +42,13 @@ int portAuroraPickDisc(char* out, size_t size);
 /* Why the last portAuroraPickDisc's dialog didn't open (SDL_GetError's words: no dialog on this
  * system), "" when it opened (and was cancelled) */
 const char* portAuroraPickError(void);
+#ifdef __ANDROID__
+/* Android's Add a game picker without a frame held open (disc_aurora.c): Begin opens it (0 when it can't: offscreen);
+ * Poll at later frames: -1 no answer yet, 1 a file picked (into out), 0 cancelled or the dialog failed
+ * (portAuroraPickError says why) */
+int portAuroraPickDiscBegin(void);
+int portAuroraPickDiscPoll(char* out, size_t size);
+#endif
 /* The disc image opened for the game ("" before one is): Restart now's. */
 const char* portAuroraDiscPath(void);
 /* The launcher (port/settings/launcher_ui.cpp): shown before the game when no
@@ -70,6 +80,11 @@ void portKeyboardActivate(void);
 /* Before the game starts: waits, on a "Preparing graphics" screen, until Aurora
  * has built every pipeline it knows of (port/settings/features/warmup.cpp). */
 void portPipelineWarmupWait(void);
+/* The "Preparing graphics" stage drawn into the open frame (warmup.cpp; remake_first.cpp's wait): line under the
+ * heading (NULL none), a bar percent full (< 0: a spinner), the note that any button starts the game; and whether
+ * any key, click, tap or button was pressed this frame */
+void portPreparingStageDraw(float seconds, const char* line, int percent);
+int portPreparingSkipPressed(void);
 /* A wait inside a game frame (its Aurora frame open), on the same "Preparing graphics" stage: ready(ms) waits up
  * to ms and returns nonzero once done (its value is returned: 1 ready, < 0 failed). Nothing is shown when it is
  * done within showAfterMs; after that the stage is presented frame by frame (the window keeps drawing and
@@ -99,6 +114,21 @@ void portInterpFieldBegin(int drawn);
 int portInterpBetween(void);
 float portInterpBetweenT(int k);
 int portInterpOffGrid(void);
+/* a draw callback the game's own frame must draw the first time it comes (interp_aurora.c) */
+int portInterpNeedsOwnFrame(void* callback);
+/* $TTYD_INTERP_SMOOTH_FIX (interp_aurora.c): the real clock's fixes; off, every new draw forces its frame drawn */
+int portInterpSmoothFix(void);
+int portInterpGridForceAll(void);
+/* interp_map_aurora.c: the map's animations and moving parts in in-between frames */
+void portInterpMapSnapshot(void);
+void portInterpMapBlend(float t);
+void portInterpMapForget(void);
+/* $TTYD_SMOOTH_LOG (tests, smooth_log_aurora.c): each frame shown's time and what it drew */
+int portSmoothLogOn(void);
+void portSmoothSample(void);
+void portInterpSmoothSampleShown(void);
+void portSmoothSampleMap(void); /* interp_aurora.c: the game's own frame's (the snapshot) */
+void portSmoothShown(unsigned retrace, int kind, float t, long long dueNs, long long presentNs, long long slackUs);
 /* The frame rate setting (settings_aurora.c); "display" read again on a display change (vi_aurora.c). */
 void portInterpSetRate(const char* rate);
 void portInterpDisplayChanged(void);

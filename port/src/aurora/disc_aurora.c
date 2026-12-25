@@ -32,6 +32,9 @@
 #ifdef SDL_PLATFORM_IOS
 #include "port/ios_pc.h"
 #endif
+#ifdef __ANDROID__
+#include "port/android_pc.h"
+#endif
 #ifdef __EMSCRIPTEN__
 #include "port/web.h"
 #endif
@@ -179,6 +182,14 @@ const PortVersionInfo* portAuroraProbeDiscBanner(const char* path, unsigned char
     return v;
 }
 
+int portAuroraDiscOpens(const char* path) {
+    if (path == NULL || !dvdOpen(path)) {
+        return 0;
+    }
+    aurora_dvd_close();
+    return 1;
+}
+
 /* the release's original code files (tools/port/gen_disc_code_hashes.py, from the decomp's build.sha1) */
 typedef struct PortDiscCodeHash {
     const char* path; /* "main.dol" or "rel/<area>.rel" */
@@ -299,6 +310,9 @@ static void SDLCALL onPicked(void* user, const char* const* files, int filter) {
     } else if (files == NULL) {
         fprintf(stderr, "file dialog: %s\n", SDL_GetError());
         snprintf(sPickError, sizeof(sPickError), "%s", SDL_GetError()[0] != '\0' ? SDL_GetError() : "no file dialog");
+#if PORT_OWN_PICKER
+        portPickerSystemFailed();
+#endif
     }
     sPickDone = 1;
 }
@@ -325,7 +339,8 @@ static BOOL pickDisc(BOOL withRom) {
     }
     sPickDone = 0;
     sPickError[0] = '\0';
-    portShowOpenFileDialog(onPicked, NULL, aurora_get_window(), withRom ? kWithRom : kFilters, 2, NULL, false);
+    /* (the system's alone: this waits without drawing, so ours could never show; the launcher asks it on an error) */
+    portShowSystemOpenFileDialog(onPicked, NULL, aurora_get_window(), withRom ? kWithRom : kFilters, 2, NULL, false);
     while (!sPickDone) {
         const AuroraEvent* event = aurora_update();
         for (; event != NULL && event->type != AURORA_NONE; event++) {
@@ -338,6 +353,68 @@ static BOOL pickDisc(BOOL withRom) {
     }
     return sPicked[0] != '\0';
 }
+
+#ifdef __ANDROID__
+/* Android: Add a game's picker without holding a frame open. The blocking pickDisc above loops on aurora_update
+ * inside the launcher's frame while the activity's surface goes away behind the picker and comes back, then ends
+ * that frame on the new surface: on some phones and tablets (the Onn 11" Tablet Pro, 0.7.0: ISO and RVZ alike)
+ * the window stayed dark after the pick and nothing was added. Here the dialog is only opened; the launcher keeps
+ * drawing its frames (paused by the normal background path while the picker is up) and takes the answer at a later
+ * frame (portAuroraPickDiscPoll). The answer comes on Android's UI thread. */
+static SDL_AtomicInt sAsyncState; /* 0 none, 1 the picker is up, 2 answered */
+static char sAsyncPicked[4096];
+static char sAsyncError[512];
+
+static void SDLCALL onPickedAsync(void* user, const char* const* files, int filter) {
+    (void)user;
+    (void)filter;
+    sAsyncPicked[0] = '\0';
+    sAsyncError[0] = '\0';
+    if (files != NULL && files[0] != NULL) {
+        snprintf(sAsyncPicked, sizeof(sAsyncPicked), "%s", files[0]);
+    } else if (files == NULL) {
+        snprintf(sAsyncError, sizeof(sAsyncError), "%s", SDL_GetError()[0] != '\0' ? SDL_GetError() : "no file dialog");
+    }
+    SDL_SetAtomicInt(&sAsyncState, 2);
+}
+
+int portAuroraPickDiscBegin(void) {
+    static const SDL_DialogFileFilter kWithRom[] = {
+        {"A game: disc image or ROM", DISC_EXTENSIONS ";z64;v64;n64"},
+        {"All files", "*"},
+    };
+    if (portOffscreen()) {
+        printf("[offscreen] disc picker: not shown (give the disc on the command line)\n");
+        return 0;
+    }
+    if (SDL_GetAtomicInt(&sAsyncState) != 0) {
+        return 1; /* (up already, or its answer not taken yet) */
+    }
+    sPickError[0] = '\0';
+    SDL_SetAtomicInt(&sAsyncState, 1);
+    portAndroidPickFor("add"); /* (kept in the activity's saved state: TtydActivity.pickFor) */
+    printf("[launcher] Add a game: the file picker opened (the frames go on)\n");
+    fflush(stdout);
+    portShowOpenFileDialog(onPickedAsync, NULL, aurora_get_window(), kWithRom, 2, NULL, false);
+    return 1;
+}
+
+int portAuroraPickDiscPoll(char* out, size_t size) {
+    if (SDL_GetAtomicInt(&sAsyncState) != 2) {
+        return -1;
+    }
+    portAndroidPickFor("");
+    snprintf(sPickError, sizeof(sPickError), "%s", sAsyncError);
+    if (out != NULL && size > 0) {
+        snprintf(out, size, "%s", sAsyncPicked);
+    }
+    SDL_SetAtomicInt(&sAsyncState, 0);
+    printf("[launcher] Add a game: the file picker answered (%s)\n",
+           sAsyncPicked[0] != '\0' ? "a file" : sPickError[0] != '\0' ? sPickError : "cancelled");
+    fflush(stdout);
+    return sAsyncPicked[0] != '\0' ? 1 : 0;
+}
+#endif
 
 /* TRUE if name ends in one of DISC_EXTENSIONS (any case). */
 static BOOL hasDiscExtension(const char* name) {
@@ -454,7 +531,17 @@ int portAuroraPickDisc(char* out, size_t size) {
         return FALSE;
     }
 #else
-    if (!pickDisc(TRUE)) {
+    BOOL picked;
+#ifdef __ANDROID__
+    /* (the activity keeps this in its saved state: a low-memory device may end the whole process behind the picker,
+       and the answer then reaches a new one, whose launcher adds it: TtydActivity.pickFor) */
+    portAndroidPickFor("add");
+#endif
+    picked = pickDisc(TRUE);
+#ifdef __ANDROID__
+    portAndroidPickFor("");
+#endif
+    if (!picked) {
         return FALSE;
     }
 #endif

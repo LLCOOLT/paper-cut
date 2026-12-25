@@ -29,6 +29,7 @@
 
 #define PORT_GPU_START_EXIT_ONLY
 #include "../include/port/gpu_start.h"
+#include "../include/port/crash_share.h"
 
 /* Direct3D 12, Vulkan, Direct3D 11: a start each, then the message */
 #define GPU_START_TRIES 3
@@ -94,13 +95,126 @@ static BOOL quitOnPurpose(void) {
     return sQuitEvent != NULL && WaitForSingleObject(sQuitEvent, 0) == WAIT_OBJECT_0;
 }
 
+/* The game's crash details (port/include/port/crash_share.h): a game that ended with an exception's status and no
+ * report of its own (a fast fail, heap corruption: nothing in it ran) gets one written here, where its own would
+ * have gone, so the next start offers it as the last crash instead of an older run's. */
+static PortCrashShare* sShare;
+
+static void shareMake(void) {
+    wchar_t name[64];
+    HANDLE map;
+    swprintf(name, sizeof(name) / sizeof(name[0]), PORT_CRASH_SHARE_NAME, (unsigned long)GetCurrentProcessId());
+    map = CreateFileMappingW(INVALID_HANDLE_VALUE, NULL, PAGE_READWRITE, 0, (DWORD)sizeof(PortCrashShare), name);
+    if (map == NULL) {
+        return;
+    }
+    /* (the handle stays open for this process's life: the block lives while it does) */
+    sShare = (PortCrashShare*)MapViewOfFile(map, FILE_MAP_READ | FILE_MAP_WRITE, 0, 0, sizeof(PortCrashShare));
+    if (sShare != NULL) {
+        ZeroMemory(sShare, sizeof(*sShare));
+        sShare->size = (long)sizeof(PortCrashShare);
+        sShare->magic = PORT_CRASH_SHARE_MAGIC;
+    }
+}
+
+static void putText(HANDLE f, const char* text) {
+    DWORD n = 0, written;
+    while (text[n] != '\0') {
+        n++;
+    }
+    if (n > 0) {
+        WriteFile(f, text, n, &written, NULL);
+    }
+}
+
+/* the kind of end a status is, in the report's words */
+static const char* statusWhat(DWORD code) {
+    switch (code) {
+    case 0xC0000409u:
+        return "a fast fail (a security check, or a library or driver ending the game at once)";
+    case 0xC0000374u:
+        return "heap corruption";
+    case 0xC00000FDu:
+        return "a stack overflow";
+    case 0xC0000005u:
+        return "an access violation";
+    case 0xC0000602u:
+        return "a fail-fast exception";
+    case 0xC000001Du:
+        return "an illegal instruction";
+    default:
+        return "an exception";
+    }
+}
+
+static void shareReport(DWORD pid, DWORD code) {
+    PortCrashShareSlot* slot = NULL;
+    int i;
+    if (sShare == NULL) {
+        return;
+    }
+    for (i = 0; i < PORT_CRASH_SHARE_SLOTS; i++) {
+        if ((DWORD)sShare->slot[i].pid == pid) {
+            slot = &sShare->slot[i];
+            break;
+        }
+    }
+    if (slot == NULL) {
+        return;
+    }
+    /* an exception's status (0xC...), not a status the game ended with itself, nor a crash it reported, nor one in
+       a quit on purpose's teardown */
+    if ((code & 0xF0000000u) == 0xC0000000u && code != PORT_EXIT_GPU_START && !slot->reported && !slot->quitting &&
+        !quitOnPurpose() && slot->path[0] != 0) {
+        HANDLE f = CreateFileW((const wchar_t*)slot->path, GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_NEW,
+                               FILE_ATTRIBUTE_NORMAL, NULL);
+        if (f != INVALID_HANDLE_VALUE) {
+            char line[400];
+            const long next = slot->next;
+            long k, first = next > PORT_CRASH_SHARE_LINES ? next - PORT_CRASH_SHARE_LINES : 0;
+            slot->version[sizeof(slot->version) - 1] = '\0';
+            slot->build[sizeof(slot->build) - 1] = '\0';
+            slot->context[sizeof(slot->context) - 1] = '\0';
+            slot->gpu[sizeof(slot->gpu) - 1] = '\0';
+            putText(f, slot->version);
+            putText(f, "Paper Cut crash report\n");
+            putText(f, slot->build);
+            putText(f, "\ngame: ");
+            putText(f, slot->context[0] != '\0' ? slot->context : "?");
+            putText(f, "\n");
+            if (slot->gpu[0] != '\0') {
+                putText(f, "gpu: ");
+                putText(f, slot->gpu);
+                putText(f, "\n");
+            }
+            putText(f, "written by: Paper Cut.exe (the game ended before its own crash report could be written)\n");
+            wsprintfA(line, "\n*** crash: the game ended with status 0x%08lx, %s; where in the game isn't known\n",
+                      (unsigned long)code, statusWhat(code));
+            putText(f, line);
+            if (next > 0) {
+                putText(f, "\nlast log lines:\n");
+                for (k = first; k < next; k++) {
+                    char* l = slot->log[(unsigned long)k % PORT_CRASH_SHARE_LINES];
+                    l[PORT_CRASH_SHARE_LINE - 1] = '\0';
+                    putText(f, l);
+                    putText(f, "\n");
+                }
+            }
+            FlushFileBuffers(f);
+            CloseHandle(f);
+        }
+    }
+    ZeroMemory(slot, sizeof(*slot)); /* (the pid's slot free for the next program) */
+}
+
 /* a tracked program ended: its status kept when it isn't 0 */
-static void ended(HANDLE* handle, DWORD* failed) {
+static void ended(HANDLE* handle, DWORD pid, DWORD* failed) {
     DWORD code = 0;
     WaitForSingleObject(*handle, INFINITE);
     if (GetExitCodeProcess(*handle, &code) && code != 0) {
         *failed = code;
     }
+    shareReport(pid, code);
     CloseHandle(*handle);
     *handle = NULL;
 }
@@ -135,7 +249,7 @@ static DWORD runTracked(const wchar_t* exe, wchar_t* line, BOOL* started) {
             job = NULL;
         }
     }
-    if (!CreateProcessW(exe, line, NULL, NULL, inherit, CREATE_SUSPENDED, NULL, NULL, &si, &pi)) {
+    if (!CreateProcessW(exe, line, NULL, NULL, inherit, CREATE_SUSPENDED | CREATE_NO_WINDOW, NULL, NULL, &si, &pi)) {
         if (job != NULL) {
             CloseHandle(job);
         }
@@ -156,7 +270,7 @@ static DWORD runTracked(const wchar_t* exe, wchar_t* line, BOOL* started) {
         CloseHandle(pi.hThread);
         CloseHandle(pi.hProcess);
         SetEnvironmentVariableW(L"TTYD_STARTER_PID", NULL);
-        if (!CreateProcessW(exe, line, NULL, NULL, inherit, CREATE_SUSPENDED, NULL, NULL, &si, &pi)) {
+        if (!CreateProcessW(exe, line, NULL, NULL, inherit, CREATE_SUSPENDED | CREATE_NO_WINDOW, NULL, NULL, &si, &pi)) {
             *started = FALSE;
             if (port != NULL) {
                 CloseHandle(port);
@@ -203,7 +317,7 @@ static DWORD runTracked(const wchar_t* exe, wchar_t* line, BOOL* started) {
         } else if (msg == JOB_OBJECT_MSG_EXIT_PROCESS || msg == JOB_OBJECT_MSG_ABNORMAL_EXIT_PROCESS) {
             for (i = 0; i < count; i++) {
                 if (pids[i] == pid && handles[i] != NULL) {
-                    ended(&handles[i], &failed);
+                    ended(&handles[i], pids[i], &failed);
                     alive--;
                     break;
                 }
@@ -214,7 +328,7 @@ static DWORD runTracked(const wchar_t* exe, wchar_t* line, BOOL* started) {
     }
     for (i = 0; i < count; i++) {
         if (handles[i] != NULL) {
-            ended(&handles[i], &failed); /* (no job, or its news stopped: waited for as before) */
+            ended(&handles[i], pids[i], &failed); /* (no job, or its news stopped: waited for as before) */
         }
     }
     if (job != NULL) {
@@ -248,6 +362,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, PWSTR args, int show
     }
     wcscpy(sFolder, exe);
     wcscat(exe, L"ttyd-us.exe");
+    shareMake(); /* (before the first start: each game program takes its slot as it starts) */
     /* the clean quit's event, by name for every program started under this one (port/include/port/quit.h) */
     swprintf(name, sizeof(name) / sizeof(name[0]), L"Local\\PaperCutQuit-%lu", (unsigned long)GetCurrentProcessId());
     sQuitEvent = CreateEventW(NULL, TRUE, FALSE, name);

@@ -50,10 +50,12 @@ static unsigned sNewSkip; /* ... found this start (the notice) */
 static int sSetting;      /* the Graphics API setting (gfx_backend) when the list was written */
 static AuroraBackend sForced = BACKEND_AUTO; /* $TTYD_GPU's: never passed over */
 static int sAttempts;
+static AuroraBackend sDesired;  /* what the setting asks for (BACKEND_AUTO: nothing) */
 static int sDone = 1; /* (until portGpuStartConfig) */
 static long long sSince[API_COUNT]; /* when each API on the list was put there (Unix seconds) */
 static int sFrameBegun;             /* the first frame under way (its API marked "starting" again) */
 static int sDeviceUp;               /* an API made its device this start */
+static char sWhy[256] = "";         /* the graphics API used and why (portGpuStartWhy) */
 
 /* a mark lasts this long, then that API is tried again (a driver update may have mended it) */
 #define SKIP_DAYS 30
@@ -175,6 +177,26 @@ static bool attemptCallback(AuroraBackend backend) {
     return true;
 }
 
+const char* portGpuStartWhy(void) {
+    return sWhy;
+}
+
+/* what was used and why, for the log and a report */
+static void sayWhy(AuroraBackend used) {
+    if (sForced != BACKEND_AUTO) {
+        snprintf(sWhy, sizeof(sWhy), "%s: %s", apiName(used), used == sForced ? "$TTYD_GPU" : "$TTYD_GPU's didn't start");
+    } else {
+        snprintf(sWhy, sizeof(sWhy), "%s: Graphics API %s", apiName(used),
+                 sSetting == 0 ? "on Auto" : used == sDesired ? "chosen in the settings"
+                                                              : "chosen in the settings is another, which didn't start");
+    }
+    if (sSkip != 0) {
+        const size_t n = strlen(sWhy);
+        snprintf(sWhy + n, sizeof(sWhy) - n, " (another passed over: it ended the game while it started)");
+    }
+    printf("[gpu] used: %s\n", sWhy);
+}
+
 void portGpuStartConfig(void* configPtr) {
     AuroraConfig* config = (AuroraConfig*)configPtr;
     char* pref = NULL;
@@ -203,6 +225,7 @@ void portGpuStartConfig(void* configPtr) {
         sForced = config->desiredBackend; /* (main_aurora.c: $TTYD_GPU read just before) */
     }
     sSetting = portSettingsPeek(config->userPath, "gfx_backend", 0);
+    sDesired = config->desiredBackend; /* (portSafeGraphicsConfig, just before) */
     f = portFopen(sPath, "r");
     if (f != NULL) {
         while (fgets(line, sizeof(line), f) != NULL) {
@@ -282,6 +305,7 @@ void portGpuStartDeviceUp(void) {
     portCrashSetGpuStarting(NULL);
     writeRecord(BACKEND_AUTO);
     printf("[gpu] %s made its device\n", apiName(used));
+    sayWhy(used);
     fflush(stdout);
 }
 

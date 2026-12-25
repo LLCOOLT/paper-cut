@@ -4,6 +4,7 @@
  * 50/60 Hz prompt. The language is $TTYD_LANGUAGE (en de fr es it), else the
  * settings page's (Aurora, from the next start), else the computer's. */
 #include <dolphin/os.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #ifdef _WIN32
@@ -15,6 +16,12 @@
 #include "port/translations.h"
 #ifdef TTYD_BACKEND_AURORA
 #include "port/settings.h"
+#include "port/tr.h"
+/* a phone's or a Mac app's language is in no variable: asked of the system. Windows and Linux keep their own ways
+ * (Linux's variables in their order: LC_MESSAGES goes before LANG, and SDL doesn't read it) */
+#if !defined(PORT_LANGUAGE_FROM_DEVICE) && (defined(__ANDROID__) || defined(__APPLE__))
+#define PORT_LANGUAGE_FROM_DEVICE
+#endif
 #endif
 
 /* OS_LANG_* for a language code ("de", "de_DE.UTF-8"); -1 if not one */
@@ -37,6 +44,15 @@ static int langFromCode(const char* code) {
 }
 
 static int hostLanguage(void) {
+#ifdef PORT_LANGUAGE_FROM_DEVICE
+    /* the device's languages, as Menu language's Auto reads them (the game's text was English there under menus in
+       the player's language) */
+    static const char* const kCodes[] = {"en", "de", "fr", "es", "it", "nl"};
+    const int found = portTrDeviceLanguage(kCodes, (int)(sizeof(kCodes) / sizeof(kCodes[0])));
+    if (found >= 0) {
+        return langFromCode(kCodes[found]);
+    }
+#endif
 #ifdef _WIN32
     switch (PRIMARYLANGID(GetUserDefaultUILanguage())) {
         case LANG_GERMAN:
@@ -65,24 +81,30 @@ static int hostLanguage(void) {
 #endif
 }
 
-u8 OSGetLanguage(void) {
+static int consoleLanguage(void) {
     int lang = langFromCode(getenv("TTYD_LANGUAGE"));
     if (lang >= 0) {
-        return (u8)lang;
+        return lang;
     }
     /* the player's translation in a language's place (the European pt-BR in Spanish's): that language
        (port/include/port/translations.h) */
     lang = portTranslationSlot();
     if (lang >= 0) {
-        return (u8)lang;
+        return lang;
     }
 #ifdef TTYD_BACKEND_AURORA
     /* the settings page: 0 the computer's, 1-5 English German French Spanish Italian */
     if (portSettings()->language > 0) {
-        return (u8)(portSettings()->language - 1);
+        return portSettings()->language - 1;
     }
 #endif
-    return (u8)hostLanguage();
+    lang = hostLanguage();
+    printf("[language] the game's text: the device's language, %d\n", lang); /* (OS_LANG_*: 0 English .. 5 Dutch) */
+    return lang;
+}
+
+u8 OSGetLanguage(void) {
+    return (u8)consoleLanguage();
 }
 
 int portPal50Hz(void) {
@@ -102,6 +124,14 @@ int portPal50Hz(void) {
  * the audio rendered per frame and the fast-run clock follow it. */
 int portFieldRate(void) {
     return gp != NULL && gp->framerate == 50 ? 50 : 60;
+}
+
+int portGame50Hz(void) {
+    if (PORT_GAME_ID[3] != 'P') {
+        return 0;
+    }
+    /* (the setting counts from the next start: once the game has answered its question, its own rate) */
+    return gp != NULL && (gp->flags & GLOBAL_FLAG_VIDEO_MODE_SET) ? gp->framerate == 50 : portPal50Hz() != 0;
 }
 
 /* On: 60 Hz (EURGB60), which the prompt then preselects. The game sets it

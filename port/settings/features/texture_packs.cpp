@@ -20,6 +20,8 @@
 #include "port/remake_toggle.h"
 #include "port/json.h"
 #include "port/labs.h"
+#include "port/linked_tex.h"
+#include "port/safe_path.h"
 #include "port/mods.h"
 #include "port/offscreen.h"
 #include "port/pause_forms.h"
@@ -123,8 +125,10 @@ bool isTexture(const std::string& rel) {
   return aurora::texture::parse_replacement_filename(base).has_value();
 }
 // the folders the list leaves alone: the HD textures' and the remake's sets (registered by their own features)
+// and the linked games' packs (textures/pm64, spm, ss: linked_tex.cpp's)
 bool reserved(const std::string& name) {
-  return name == PORT_HD_FOLDER || name == PORT_REMAKE_FOLDER || name.empty() || name[0] == '.';
+  return name == PORT_HD_FOLDER || name == PORT_REMAKE_FOLDER || name.empty() || name[0] == '.' ||
+         portLinkedTexReserved(name.c_str());
 }
 
 // ---------------------------------------------------------------- the packs
@@ -219,7 +223,7 @@ void readManifest(Pack& p, const std::string& manifestRel) {
   p.description = j.str("description").substr(0, 240);
   p.version = j.str("version").substr(0, 20);
   const std::string thumb = j.str("thumbnail");
-  if (!thumb.empty() && thumb.find("..") == std::string::npos && lower(thumb).ends_with(".png")) {
+  if (portPathInside(thumb.c_str()) && lower(thumb).ends_with(".png")) {
     p.thumb = (p.zip ? p.prefix : std::string()) + thumb;
   }
 }
@@ -434,7 +438,8 @@ uint64_t signature(const std::string& root) {
        !ec && it != end; it.increment(ec)) {
     const fs::path rel = it->path().lexically_relative(base);
     const std::string relS = fromPath(rel);
-    if (it.depth() == 0 && reserved(relS)) {
+    // (the linked games' folders watched too: a change there reloads their packs)
+    if (it.depth() == 0 && reserved(relS) && !portLinkedTexReserved(relS.c_str())) {
       if (it->is_directory(ec)) {
         it.disable_recursion_pending();
       }
@@ -672,15 +677,74 @@ std::string packNote(const Pack& p) {
 
 bool sRegistered = false; // the game registered the list: shown from it (no walk of the folder on the menu's frame)
 
+// the folder looked over behind the frame (#145: on the launcher's frame every 3 s, a big pack's thousands of files
+// and its zips held the window for seconds on a slow drive; Your games' "Go there: HD textures" finds this list)
+std::mutex sScanLock;
+std::thread sScanThread;
+std::atomic<bool> sScanBusy{false};
+bool sScanReady = false;                          // (under sScanLock) a finished scan waits in sScanNext
+std::vector<std::shared_ptr<Pack>> sScanNext;     // (under sScanLock)
+bool sScanned = false;                            // a scan has come in: "No texture packs yet" is true now
+unsigned sScanGen = 0;   // (main thread) bumped by a pack turned on or off, Look again: a scan begun before is stale
+unsigned sScanFor = 0;   // (under sScanLock) the sScanGen the waiting scan began at
+
+struct ScanJoin {
+  ~ScanJoin() {
+    if (sScanThread.joinable()) {
+      sScanThread.join();
+    }
+  }
+} sScanJoin;
+
 const std::vector<std::shared_ptr<Pack>>& shown(bool again = false) {
   if (!again && sRegistered) {
     std::lock_guard lk(sPacksLock);
     sShown = sPacks;
+    sScanned = true;
     return sShown;
   }
-  if (again || sShownAt == 0 || SDL_GetTicks() - sShownAt > 3000) {
-    sShown = scan(texturesDir());
+  {
+    std::lock_guard lk(sScanLock);
+    if (sScanReady && sScanFor != sScanGen) {
+      sScanNext.clear(); // (begun before a change: looked over again at once)
+      sScanReady = false;
+      sShownAt = 0;
+    } else if (sScanReady) {
+      sShown = std::move(sScanNext);
+      sScanNext.clear();
+      sScanReady = false;
+      sScanned = true;
+      sShownAt = SDL_GetTicks(); // (the next look 3 s after this one came in)
+    }
+  }
+  if (again) {
+    sScanGen++;
+    sShownAt = 0;
+  }
+  if (!sScanBusy.load() && (sShownAt == 0 || SDL_GetTicks() - sShownAt > 3000)) {
+    if (sScanThread.joinable()) {
+      sScanThread.join(); // (finished: sScanBusy is false)
+    }
+    sScanBusy.store(true);
     sShownAt = SDL_GetTicks();
+    sScanThread = std::thread([root = texturesDir(), gen = sScanGen] {
+      const uint64_t t0 = SDL_GetTicks();
+      auto packs = scan(root);
+      static size_t sSaid = size_t(-1); // (said the first time and when the count changes: tests, #145)
+      if (packs.size() != sSaid) {
+        sSaid = packs.size();
+        std::printf("[texpacks] list: %zu packs, looked over behind the frame in %llu ms\n", packs.size(),
+                    static_cast<unsigned long long>(SDL_GetTicks() - t0));
+        std::fflush(stdout);
+      }
+      {
+        std::lock_guard lk(sScanLock);
+        sScanNext = std::move(packs);
+        sScanFor = gen;
+        sScanReady = true;
+      }
+      sScanBusy.store(false);
+    });
   }
   return sShown;
 }
@@ -711,6 +775,12 @@ void setPackOn(const std::string& id, bool on) {
   }
   writeState();
   portModsReloadTextures(); // (in the launcher: nothing until the game starts)
+  for (const auto& p : sShown) { // (shown at once; the folder's next look agrees)
+    if (p->id == id) {
+      p->on = on;
+    }
+  }
+  sScanGen++; // (a look begun before this keeps the old answer: not shown)
   sShownAt = 0;
 }
 
@@ -871,6 +941,12 @@ ImTextureID thumbOf(const Pack& p) {
   if (auto it = sThumbs.find(key); it != sThumbs.end()) {
     return it->second;
   }
+  // one new picture a frame (each read, decoded and uploaded): a list of many packs fills in over a few frames
+  static int sMadeFrame = -1;
+  if (sMadeFrame == ImGui::GetFrameCount()) {
+    return ImTextureID{};
+  }
+  sMadeFrame = ImGui::GetFrameCount();
   ImTextureID tex{};
   std::vector<uint8_t> bytes;
   hd::Image img;
@@ -886,7 +962,9 @@ ImTextureID thumbOf(const Pack& p) {
 void section(int inGame) {
   const float row = ImGui::GetFontSize() * 3.2f;
   const auto& packs = shown();
-  if (packs.empty()) {
+  if (packs.empty() && !sScanned) {
+    ImGui::TextDisabled("%s", portTr("Looking in the textures folder..."));
+  } else if (packs.empty()) {
     ImGui::TextWrapped("%s", portTr("No texture packs yet. A pack is a folder or a .zip in the textures folder; a "
                                     "pack.json in it may give its name, author, description and a thumbnail."));
   }

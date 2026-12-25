@@ -197,7 +197,7 @@ bool restartNow() {
   SDL_Environment* env = SDL_GetEnvironment();
   // a test's map warp and input script were for the run that had them
   for (const char* name : {"TTYD_MAP", "TTYD_STORY", "TTYD_INPUT", "TTYD_LOAD_SAVE", "TTYD_LOAD_SAVE_SLOT",
-                           "TTYD_SETTINGS_OPEN", "TTYD_UI_CLICK"}) {
+                           "TTYD_LOAD_SAVE_ASKED", "TTYD_SETTINGS_OPEN", "TTYD_UI_CLICK"}) {
     SDL_UnsetEnvironmentVariable(env, name);
   }
   // tests: $TTYD_RESTART_SET="NAME=value;NAME=value", set for the started program only (the first restart's):

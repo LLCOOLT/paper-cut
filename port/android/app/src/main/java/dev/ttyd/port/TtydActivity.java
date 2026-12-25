@@ -390,6 +390,8 @@ public class TtydActivity extends SDLActivity {
         }
     }
 
+    private Boolean decorFits; // (what setDecorFitsSystemWindows was last told: told again, the window is laid out anew)
+
     private final Runnable applySystemBars = new Runnable() {
         @Override
         public void run() {
@@ -400,7 +402,10 @@ public class TtydActivity extends SDLActivity {
             useCutout();
             boolean full = SDLActivity.mFullscreenModeActive;
             if (Build.VERSION.SDK_INT >= 30) {
-                window.setDecorFitsSystemWindows(!full);
+                if (decorFits == null || decorFits != !full) {
+                    decorFits = !full;
+                    window.setDecorFitsSystemWindows(!full);
+                }
                 WindowInsetsController c = window.getInsetsController();
                 if (c != null && full) {
                     c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
@@ -492,6 +497,7 @@ public class TtydActivity extends SDLActivity {
             takeNextStart();
         }
         launcherStart(getIntent()); // before SDL starts the game
+        restorePickFor(savedInstanceState); // (before the picker's answer: onActivityResult)
         super.onCreate(savedInstanceState);
         passInvite(getIntent());
         watchNetwork();
@@ -566,10 +572,49 @@ public class TtydActivity extends SDLActivity {
      */
     @Override
     public void onSystemUiVisibilityChange(int visibility) {
+        if (barsLoop()) {
+            return; // (SDL's own hiding 2 s after each change left out too: it is what makes a slow loop)
+        }
         super.onSystemUiVisibilityChange(visibility);
         if (!keyboardShown) {
             reapplySystemBars();
         }
+    }
+
+    /*
+     * Bars the system shows again each time they are hidden here (a tablet's taskbar, another app's overlay): each
+     * round lays the window out anew, which can flash the picture. After BARS_ROUNDS changes in BARS_SPAN_MS they
+     * are left as they are until the span is over, then hidden once more; the window's focus, a turn or a resume
+     * hides them before that.
+     */
+    private static final int BARS_ROUNDS = 8;
+    private static final long BARS_SPAN_MS = 30000;
+    private long barsFrom;
+    private int barsChanges;
+
+    private boolean barsLoop() {
+        long now = android.os.SystemClock.uptimeMillis();
+        if (barsChanges == 0 || now - barsFrom > BARS_SPAN_MS) {
+            if (barsChanges > BARS_ROUNDS) {
+                Log.w(TAG, "system bars: " + barsChanges + " changes in the last " + (BARS_SPAN_MS / 1000) + " s");
+            }
+            barsFrom = now;
+            barsChanges = 0;
+        }
+        barsChanges++;
+        if (barsChanges == BARS_ROUNDS + 1) {
+            Log.w(TAG, "system bars: they changed " + barsChanges + " times in " + (now - barsFrom)
+                    + " ms: not hidden again for a while");
+            View decor = getWindow() != null ? getWindow().getDecorView() : null;
+            if (decor != null) { // (they may be on screen now with no further change to come: hidden once it is over)
+                decor.postDelayed(() -> {
+                    if (!keyboardShown) {
+                        reapplySystemBars();
+                    }
+                }, BARS_SPAN_MS - (now - barsFrom) + 1);
+            }
+        }
+        return barsChanges > BARS_ROUNDS;
     }
 
     private boolean keyboardShown; // (Android 11+: the window's insets say)
@@ -671,6 +716,16 @@ public class TtydActivity extends SDLActivity {
                 for (int i = 0; i < clip.getItemCount(); i++) {
                     keepAccess(clip.getItemAt(i).getUri());
                 }
+            }
+        }
+        if (sPickFor == null && "add".equals(sRestoredPickFor)) {
+            // the process was ended behind Add a game's picker: this answer is the old process's, which SDL can't
+            // take; kept for the new launcher (orphanAdd), which adds it as a pick
+            sRestoredPickFor = null;
+            Uri picked = resultCode == RESULT_OK && data != null ? data.getData() : null;
+            if (picked != null) {
+                sOrphanAdd = picked.toString();
+                Log.i(TAG, "Add a game's pick reached a new process: kept for the launcher");
             }
         }
         super.onActivityResult(requestCode, resultCode, data);
@@ -822,6 +877,13 @@ public class TtydActivity extends SDLActivity {
         activity.runOnUiThread(() -> {
             Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
             intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+            // (tests: the folder of the shared storage the picker opens at, tools/port/emu_boot.py tree)
+            String at = android.system.Os.getenv("TTYD_PICK_TREE_AT");
+            if (at != null && !at.isEmpty()) {
+                intent.putExtra(android.provider.DocumentsContract.EXTRA_INITIAL_URI,
+                                android.provider.DocumentsContract.buildDocumentUri(
+                                    "com.android.externalstorage.documents", "primary:" + at));
+            }
             try {
                 activity.startActivityForResult(intent, PICK_TREE);
             } catch (Exception e) {
@@ -838,83 +900,191 @@ public class TtydActivity extends SDLActivity {
         return picked;
     }
 
+    /**
+     * The launcher's Add a game picker (port/src/aurora/disc_aurora.c, portAuroraPickDisc): "add" while it is open,
+     * "" once answered. Kept in the saved state (onSaveInstanceState): a low-memory device (the Onn tablet, 0.7.0)
+     * can end the whole process while the picker is up, and Android then starts a new one only to hand the picker's
+     * answer to a new activity. SDL drops that answer (its dialog was the old process's), so it is kept here in
+     * sOrphanAdd and the new launcher adds it (orphanAdd). Called on the game's thread.
+     */
+    private static volatile String sPickFor;      // (null: nothing asked in this process yet)
+    private static volatile String sRestoredPickFor; // a process started again: what the old one's picker was for
+    private static volatile String sOrphanAdd;
+    private static final String PICK_FOR_KEY = "papercut.pickFor";
+
+    public static int pickFor(String what) {
+        sPickFor = what != null ? what : "";
+        return 1;
+    }
+
+    public static String orphanAdd() {
+        String picked = sOrphanAdd;
+        sOrphanAdd = null;
+        return picked != null ? picked : "";
+    }
+
+    @Override
+    protected void onSaveInstanceState(android.os.Bundle outState) {
+        super.onSaveInstanceState(outState);
+        String what = sPickFor;
+        if (what != null && !what.isEmpty()) {
+            outState.putString(PICK_FOR_KEY, what);
+        }
+    }
+
+    /** onCreate's: a process started again behind the picker (nothing asked in this one yet) */
+    private static void restorePickFor(android.os.Bundle savedInstanceState) {
+        if (savedInstanceState != null && sPickFor == null) {
+            String what = savedInstanceState.getString(PICK_FOR_KEY);
+            if (what != null && !what.isEmpty()) {
+                sRestoredPickFor = what;
+                Log.i(TAG, "started again behind the " + what + " picker: its answer is kept for the launcher");
+            }
+        }
+    }
+
+    // A picked folder's listing (TreeLister: a folder that gives no whole answer is asked again, then counted with the
+    // reason). Each file a line: its name, a tab, its document URI, a tab, its path under the folder picked
+    // ("msg/US_English_Final/hint.msbt": every language has a hint.msbt, so its name alone finds the wrong one).
+    // sLister: the one under way or the last one, for the count, Cancel and what it couldn't read. Any thread.
+    private static volatile TreeLister sLister;
+    private static volatile boolean sListCancel;
+
     public static String listTree(String address) {
         final Context context = SDLActivity.getContext();
         if (context == null || address == null) {
             return null;
         }
-        Uri tree = Uri.parse(address);
-        StringBuilder out = new StringBuilder();
-        sListed = 0;
+        final Uri tree = Uri.parse(address);
+        final TreeLister lister = new TreeLister(new DocumentSource(context.getContentResolver(), tree));
+        lister.cancel = sListCancel;
+        sLister = lister;
+        if (sListCancel) { // (Cancel pressed between the two lines above)
+            lister.cancel = true;
+        }
         try {
-            listDocuments(context.getContentResolver(), tree,
-                          android.provider.DocumentsContract.getTreeDocumentId(tree), "", 0, out);
-            if (sListCancel) {
-                Log.i(TAG, "listing cancelled after " + sListed + " files: " + address);
-                return null;
-            }
-            if (out.length() >= (32 << 20)) {
-                // (loud: the files past the cap can't be found, and the remake's rooms, sounds or music among
-                // them fall back to the game's with nothing else said)
-                Log.w(TAG, "listing of " + address + " cut at 32 MB of names after " + sListed +
-                               " files: files past it can't be found");
-            }
-            return out.toString();
+            final String out = lister.list(android.provider.DocumentsContract.getTreeDocumentId(tree));
+            Log.i(TAG, (out == null ? "listing cancelled: " : "listed from " + tree.getAuthority() + ": ") + listTreeNote());
+            return out;
         } catch (Throwable e) {
             // (a tree moved, deleted or its grant lost; or out of memory on a huge one: an Error is no Exception,
             // and one let through here reached the native side as a pending exception: never the game's end)
-            Log.w(TAG, "can't list " + address + ": " + e);
+            Log.w(TAG, "can't list " + address + ": " + e + "; " + listTreeNote());
             return null;
         }
     }
 
+    // Android's answer for a folder of the picked tree
+    private static final class DocumentSource implements TreeLister.Source {
+        private static final String[] COLUMNS = {android.provider.DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                                                 android.provider.DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                                                 android.provider.DocumentsContract.Document.COLUMN_MIME_TYPE};
+        private final android.content.ContentResolver resolver;
+        private final Uri tree;
+
+        DocumentSource(android.content.ContentResolver resolver, Uri tree) {
+            this.resolver = resolver;
+            this.tree = tree;
+        }
+
+        @Override
+        public TreeLister.Answer query(String folder) {
+            final Uri children = android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(tree, folder);
+            try (android.database.Cursor row = resolver.query(children, COLUMNS, null, null, null)) {
+                if (row == null) {
+                    return null;
+                }
+                final TreeLister.Answer a = new TreeLister.Answer();
+                final android.os.Bundle extras = row.getExtras();
+                if (extras != null) {
+                    a.loading = extras.getBoolean(android.provider.DocumentsContract.EXTRA_LOADING, false);
+                    a.error = extras.getString(android.provider.DocumentsContract.EXTRA_ERROR);
+                }
+                a.count = row.getCount();
+                while (row.moveToNext()) {
+                    a.rows.add(new String[] {
+                        row.getString(0), row.getString(1),
+                        android.provider.DocumentsContract.Document.MIME_TYPE_DIR.equals(row.getString(2)) ? "d" : ""});
+                }
+                return a;
+            }
+        }
+
+        @Override
+        public String address(String file) {
+            return android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, file).toString();
+        }
+
+        @Override
+        public void sleep(long ms) {
+            android.os.SystemClock.sleep(ms);
+        }
+
+        @Override
+        public void log(String line) {
+            Log.w(TAG, line);
+        }
+    }
+
+    // the last listing: files, folders without a whole answer, the reason, empty ones, ones too far down, Android's level
+    public static String listTreeNote() {
+        final TreeLister l = sLister;
+        return l == null ? null
+                         : "files " + l.listed + " missed " + l.missed + " reason " + l.reason + " empty " + l.empty +
+                               " deep " + l.deep + " android " + android.os.Build.VERSION.SDK_INT;
+    }
+
     // A listing's files so far (the link's stage counts them: port/src/common/link_wait_pc.c), and Cancel asked
     // (a listing under way stops at its next file and gives none; "0": listings run again, the count from none).
-    // Any thread.
-    private static volatile int sListed;
-    private static volatile boolean sListCancel;
-
     public static int listTreeCount() {
-        return sListed;
+        final TreeLister l = sLister;
+        return l == null ? 0 : l.listed;
     }
 
     public static int listTreeCancel(String on) {
         sListCancel = "1".equals(on);
-        if (!sListCancel) {
-            sListed = 0; // (a new link: its count from none)
+        final TreeLister l = sLister;
+        if (l != null) {
+            if (sListCancel) {
+                l.cancel = true;
+            } else {
+                l.listed = 0; // (a new link: its count from none)
+            }
         }
         return 1;
     }
 
-    // Each file a line: its name, a tab, its document URI, a tab, its path under the folder picked
-    // ("msg/US_English_Final/hint.msbt": every language has a hint.msbt, so its name alone finds the wrong
-    // one). Folders down to six below the one picked, as the desktop's walk (remake_music_pc.c DEPTH): a
-    // folder above romfs picked still reaches sound/stream and character/pera.
-    private static void listDocuments(android.content.ContentResolver resolver, Uri tree, String parent, String prefix,
-                                      int depth, StringBuilder out) {
-        final String[] columns = {android.provider.DocumentsContract.Document.COLUMN_DOCUMENT_ID,
-                                  android.provider.DocumentsContract.Document.COLUMN_DISPLAY_NAME,
-                                  android.provider.DocumentsContract.Document.COLUMN_MIME_TYPE};
-        Uri children = android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(tree, parent);
-        try (android.database.Cursor row = resolver.query(children, columns, null, null, null)) {
-            while (row != null && !sListCancel && row.moveToNext() && out.length() < (32 << 20)) {
-                String id = row.getString(0);
-                String name = row.getString(1);
-                String mime = row.getString(2);
-                if (id == null || name == null) {
-                    continue;
-                }
-                final String clean = name.replace('\t', ' ').replace('\n', ' ');
-                if (android.provider.DocumentsContract.Document.MIME_TYPE_DIR.equals(mime)) {
-                    if (depth < 6) {
-                        listDocuments(resolver, tree, id, prefix + clean + "/", depth + 1, out);
-                    }
-                    continue;
-                }
-                Uri document = android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, id);
-                out.append(clean).append('\t').append(document).append('\t').append(prefix).append(clean).append('\n');
-                sListed++;
+    /** The name the next save picker suggests (port/settings/file_export.h): SDL's dialog asks without one. */
+    private static volatile String sSaveName;
+
+    public static int saveName(String name) {
+        sSaveName = name;
+        return 1;
+    }
+
+    @Override
+    public void startActivityForResult(Intent intent, int requestCode, android.os.Bundle options) {
+        final String name = sSaveName;
+        if (intent != null && Intent.ACTION_CREATE_DOCUMENT.equals(intent.getAction())) {
+            sSaveName = null;
+            if (name != null && !name.isEmpty() && !intent.hasExtra(Intent.EXTRA_TITLE)) {
+                intent.putExtra(Intent.EXTRA_TITLE, name);
             }
+        }
+        super.startActivityForResult(intent, requestCode, options);
+    }
+
+    /** A document the save picker made that couldn't be filled (port/settings/file_export.h): deleted. */
+    public static int deleteDocument(String address) {
+        final Context context = SDLActivity.getContext();
+        if (context == null || address == null) {
+            return 0;
+        }
+        try {
+            return android.provider.DocumentsContract.deleteDocument(context.getContentResolver(), Uri.parse(address)) ? 1 : 0;
+        } catch (Throwable e) {
+            Log.w(TAG, "can't delete " + address + ": " + e);
+            return 0;
         }
     }
 

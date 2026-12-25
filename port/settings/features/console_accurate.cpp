@@ -53,6 +53,7 @@ constexpr Forced kForced[] = {
     {"field_trials", 0},
     {"rewind", 0},
     {"text_fixes", 0}, // (on by default: the original English text as it shipped; text_fixes.cpp)
+    {"remake_place_names", 0}, // (on by default: the game's own names)
     {"grodus_reply_fix", 0}, // (on by default: the original's swapped replies take each other's time; grodus_reply.cpp)
     // the fun toggles that only change the picture or the sound (moon gravity is marked)
     {"fun_big_heads", 0},
@@ -191,6 +192,31 @@ void keepValues() {
   portfile::writeAll(savedFile(), text.data(), text.size());
 }
 
+// the mode on since an older release, which didn't lock a setting this one does: the player's own value of it (away from
+// its default) kept with the others before it is put back
+void keepNewlyLocked() {
+  size_t size = 0;
+  char* data = static_cast<char*>(SDL_LoadFile(savedFile().c_str(), &size));
+  if (data == nullptr) {
+    return;
+  }
+  std::string text = "\n" + std::string(data, size);
+  SDL_free(data);
+  int added = 0;
+  for (const std::string& key : lockedKeys()) {
+    int v = 0, def = 0;
+    if (text.find("\n" + key + "=") == std::string::npos && portSettingsFileHad(key.c_str()) && valueOf(key, &v) &&
+        portSettingsDefault(key.c_str(), &def) && v != def) {
+      text += (text.back() == '\n' ? "" : "\n") + key + "=" + std::to_string(v) + "\n";
+      added++;
+    }
+  }
+  if (added > 0) {
+    std::printf("[console] %d setting(s) locked since an update kept too\n", added);
+    portfile::writeAll(savedFile(), text.data() + 1, text.size() - 1);
+  }
+}
+
 void turnOn() {
   keepValues();
   const int changed = putBack();
@@ -205,6 +231,8 @@ void turnOn() {
 void turnOff() {
   size_t size = 0;
   char* data = static_cast<char*>(SDL_LoadFile(savedFile().c_str(), &size));
+  static std::map<std::string, int> sKept; // (what the file has, for portSetupKeptBack)
+  sKept.clear();
   *sOn = 0;
   std::printf("[console] console-accurate mode off: %s\n", data != nullptr ? "the kept settings back" : "nothing kept");
   std::fflush(stdout);
@@ -227,8 +255,10 @@ void turnOff() {
         continue;
       }
       portSettingsSetKey(line.substr(0, eq).c_str(), line.substr(eq + 1).c_str());
+      sKept[line.substr(0, eq)] = 1;
     }
     SDL_RemovePath(savedFile().c_str());
+    portSetupKeptBack([](const char* key) { return sKept.count(key) != 0 ? 1 : 0; });
   }
   portSettingsApply();
   portSettingsSave();
@@ -269,6 +299,8 @@ void tick(int) {
     sKept = true;
     if (!SDL_GetPathInfo(savedFile().c_str(), nullptr)) {
       keepValues();
+    } else {
+      keepNewlyLocked();
     }
   }
   if (putBack() > 0) {

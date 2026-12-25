@@ -1736,6 +1736,12 @@ void partyTestStart() {
   if (at == nullptr || sFrame < unsigned(std::strtoul(at + 1, nullptr, 10))) {
     return;
   }
+  if (portStateSyncLinked() && !portStateSyncPeerShows("field")) {
+    // (and once the other game is in its field: in each player's own game a guest still on its way in from the
+    // title said "in" and sent its reports from no map, and the mode's finish came after the host's run had ended,
+    // online_a_lua_party. Unlinked it goes at once: the refusal rows want "host a room first")
+    return;
+  }
   sDone = true;
   const char* why = nullptr;
   if (!portLuaPartyStartId(std::string(spec, size_t(at - spec)).c_str(), &why)) {

@@ -692,6 +692,7 @@ void draw(int pageOpen) {
   ImGui::SetNextWindowSizeConstraints(ImVec2(std::min(display.x - 32.f, size * 22.f), 0.f),
                                       ImVec2(std::max(64.f, display.x - 32.f), std::max(64.f, display.y - 32.f)));
   if (ImGui::Begin("##video_export", nullptr, flags)) {
+    portUiNoteWindow(); // (its Cancel by touch)
     ImGui::TextUnformatted(portTr("Exporting video"));
     ImGui::TextWrapped("%s", sName.c_str());
     const unsigned done = sWritten.load();

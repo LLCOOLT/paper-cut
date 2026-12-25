@@ -4,6 +4,8 @@
 //                              folder dropped), for the next start
 //   <install>/update/ready     the version, once new/ is complete
 //   <install>/update/old/...   what they replaced, removed the start after
+//   <install>/update/files.txt the installed version's own files in docs, examples and mod_sdk (SHA-256 and path):
+//                              what an update finds changed or added there is the player's, and kept (keepPlayersFiles)
 //
 // <install> is the executable's folder (Windows, the Linux zip); on macOS the
 // app bundle is what's replaced and update/ is ".papercut-update" beside it.
@@ -17,9 +19,11 @@
 #include <windows.h>
 #endif
 #include "port/update_install.h"
+#include "port/build_id.h"
 #include "port/json.h"
 #include "port/mods.h"
 #include "port/restart.h"
+#include "port/safe_path.h"
 #include <SDL3/SDL.h>
 #include "../file_util.h"
 #include <zlib.h>
@@ -29,6 +33,7 @@
 #include <cstring>
 #include <map>
 #include <new>
+#include <set>
 #include <string>
 #include <vector>
 #ifdef __APPLE__
@@ -97,20 +102,30 @@ bool writeText(const std::string& path, const std::string& text) {
   return portfile::writeAll(path, text.data(), text.size());
 }
 
-std::vector<std::string> entries(const std::string& dir) {
+std::vector<std::string> entries(const std::string& dir, bool* read = nullptr) {
   std::vector<std::string> names;
-  SDL_EnumerateDirectory(
+  const bool ok = SDL_EnumerateDirectory(
       dir.c_str(),
       [](void* user, const char*, const char* name) {
         static_cast<std::vector<std::string>*>(user)->push_back(name);
         return SDL_ENUM_CONTINUE;
       },
       &names);
+  if (read != nullptr) {
+    *read = ok;
+  }
   std::sort(names.begin(), names.end());
   return names;
 }
 
+// a folder and everything in it. A link or junction, in it or path itself, is taken away alone, never gone through:
+// what it points to is the player's, on another disk maybe (asked before exists(), which doesn't see a link whose
+// target is gone: a macOS framework's Versions/Current, once its Versions/A is removed)
 void removeTree(const std::string& path) {
+  if (portfile::isLink(path)) {
+    SDL_RemovePath(path.c_str());
+    return;
+  }
   SDL_PathType type = SDL_PATHTYPE_NONE;
   if (!exists(path, &type)) {
     return;
@@ -284,19 +299,7 @@ bool readDirectory(SDL_IOStream* io, std::vector<Entry>& out, std::string& why) 
 }
 
 bool safeName(const std::string& name) {
-  if (name.empty() || name[0] == '/' || name.find(':') != std::string::npos) {
-    return false;
-  }
-  size_t at = 0;
-  while (at <= name.size()) {
-    const size_t slash = std::min(name.find('/', at), name.size());
-    const std::string part = name.substr(at, slash - at);
-    if (part == "..") {
-      return false;
-    }
-    at = slash + 1;
-  }
-  return true;
+  return name.find('\0') == std::string::npos && portPathInside(name.c_str());
 }
 
 bool extract(SDL_IOStream* io, const Entry& entry, const std::string& to, std::string& why) {
@@ -426,7 +429,205 @@ bool holdsUserFolder(const std::string& path) {
   return false;
 }
 
+#ifndef UPDATE_NONE
+// --- the player's own files in the folders an update replaces ---
+
+// the package's folders a player may work in (an example mod changed, a mod made from the template); the rest of it is
+// the program's files alone
+const char* const kOpenFolders[] = {"docs", "examples", "mod_sdk"};
+
+std::string sKept; // where this start kept the player's files (keptFolder)
+
+std::string userFolder() {
+  if (const char* dir = SDL_getenv("TTYD_USER_DIR"); dir != nullptr && dir[0] != '\0') {
+    return trimSlash(dir);
+  }
+  std::string out;
+  if (char* pref = SDL_GetPrefPath(nullptr, "ttyd")) {
+    out = trimSlash(pref);
+    SDL_free(pref);
+  }
+  return out;
+}
+
+// every plain file under root + "/" + at, by its path from root. Links are left out, never gone through. false when
+// something there can't be looked at: a folder too deep or that can't be read, a path that is too long for Windows now
+// that it stands in update/old/
+bool listFiles(const std::string& root, const std::string& at, std::vector<std::string>& out, int depth = 0) {
+  const std::string path = root + "/" + at;
+  SDL_PathType type = SDL_PATHTYPE_NONE;
+  if (portfile::isLink(path)) {
+    return true;
+  }
+  if (!exists(path, &type)) {
+    return depth == 0; // (one of the folders themselves isn't there; anything below was just listed)
+  }
+  if (type != SDL_PATHTYPE_DIRECTORY) {
+    out.push_back(at);
+    return true;
+  }
+  if (depth > portfile::kMaxTreeDepth) {
+    return false;
+  }
+  bool ok = true;
+  for (const std::string& name : entries(path, &ok)) {
+    ok = listFiles(root, at + "/" + name, out, depth + 1) && ok;
+  }
+  return ok;
+}
+
+// from moved to a name nothing has yet: renamed, or on another disk copied, on the disk before from may go
+bool moveFile(const std::string& from, const std::string& wanted) {
+  const std::string sha = sha256File(from); // ("" can't be read: the same as nothing)
+  std::string to = wanted;
+  for (int n = 2; exists(to) || portfile::isLink(to); n++) {
+    if (!sha.empty() && sha256File(to) == sha) {
+      return true; // (kept by an earlier start that couldn't clear it here)
+    }
+    to = wanted + " (" + std::to_string(n) + ")";
+  }
+  SDL_CreateDirectory(parentOf(to).c_str());
+  if (SDL_RenamePath(from.c_str(), to.c_str())) {
+    return true;
+  }
+  if (!portfile::copyWhole(from, to)) {
+    return false;
+  }
+  SDL_IOStream* io = SDL_IOFromFile(to.c_str(), "r+b");
+  const bool synced = io != nullptr && SDL_FlushIO(io) && portfile::syncToDisk(io);
+  return io != nullptr && SDL_CloseIO(io) && synced;
+}
+
+// Before update/old/ is cleared: what stood in docs, examples and mod_sdk and isn't the program's own file, unchanged,
+// goes to the user folder's Backups. The program's own is what the new version has the same, or what files.txt lists.
+// (0.7.0 and before wrote no files.txt: a file of theirs the new version changed is kept too, that once.)
+// Each file is taken from old/ here, one by one, once it is known whose it is, and clearOld goes by that: another copy
+// of the game started at the same moment may still be moving a folder in there.
+// true: nothing of the player's was left in old/
+bool keepPlayersFiles(const std::string& root, const std::string& dir) {
+  const std::string old = dir + "/old";
+  if (portfile::isLink(old)) {
+    return true; // (taken away as a link: nothing behind it goes)
+  }
+  std::vector<std::string> files;
+  bool ok = true;
+  for (const char* folder : kOpenFolders) {
+    ok = listFiles(old, folder, files) && ok;
+  }
+  if (files.empty() && ok) {
+    return true;
+  }
+  std::set<std::string> ours; // files.txt's lines
+  const std::string text = readText(dir + "/files.txt");
+  for (size_t at = 0; at < text.size();) {
+    const size_t end = std::min(text.find('\n', at), text.size());
+    ours.insert(text.substr(at, end - at));
+    at = end + 1;
+  }
+  const std::string user = userFolder(), name = std::string("Program folder before ") + portBuildVersion();
+  const std::string to = user + "/Backups/" + name;
+  int kept = 0;
+  for (const std::string& file : files) {
+    const std::string sha = sha256File(old + "/" + file);
+    if (!sha.empty() && (ours.count(sha + " " + file) != 0 || sha == sha256File(root + "/" + file))) {
+      SDL_RemovePath((old + "/" + file).c_str());
+      continue;
+    }
+    if (!user.empty() && moveFile(old + "/" + file, to + "/" + file)) {
+      SDL_RemovePath((old + "/" + file).c_str()); // (copied to another disk, or kept there by an earlier start)
+      kept++;
+    } else {
+      std::printf("[update] can't keep %s in %s: %s\n", file.c_str(), to.c_str(), SDL_GetError());
+      ok = false;
+    }
+  }
+  if (kept > 0) {
+    sKept = to;
+    std::printf("[update] %d files from the program's folder kept in %s\n", kept, to.c_str());
+  }
+  if (ok) {
+    return true;
+  }
+  // the rest stays beside the program, out of the next update's way
+  std::string aside = dir + "/" + name;
+  for (int n = 2; exists(aside); n++) {
+    aside = dir + "/" + name + " (" + std::to_string(n) + ")";
+  }
+  SDL_CreateDirectory(aside.c_str());
+  ok = true;
+  for (const char* folder : kOpenFolders) {
+    const std::string from = old + "/" + folder;
+    if (exists(from) && !SDL_RenamePath(from.c_str(), (aside + "/" + folder).c_str())) {
+      ok = false;
+    }
+  }
+  sKept = aside;
+  std::printf("[update] the replaced docs, examples and mod_sdk %s %s\n", ok ? "kept in" : "not all moved to",
+              aside.c_str());
+  return ok;
+}
+
+// path's links and empty folders taken away; a file there stays, and the folders it is in
+void removeEmpty(const std::string& path) {
+  SDL_PathType type = SDL_PATHTYPE_NONE;
+  if (!portfile::isLink(path)) {
+    if (!exists(path, &type) || type != SDL_PATHTYPE_DIRECTORY) {
+      return;
+    }
+    for (const std::string& name : entries(path)) {
+      removeEmpty(path + "/" + name);
+    }
+  }
+  SDL_RemovePath(path.c_str()); // (a folder with something in it isn't removed)
+}
+
+// update/old/ cleared, after keepPlayersFiles: of the player's folders only what that left empty
+void clearOld(const std::string& old) {
+  if (!portfile::isLink(old)) {
+    for (const std::string& name : entries(old)) {
+      const bool open = std::any_of(std::begin(kOpenFolders), std::end(kOpenFolders),
+                                    [&](const char* folder) { return name == folder; });
+      if (open) {
+        removeEmpty(old + "/" + name);
+      } else {
+        removeTree(old + "/" + name);
+      }
+    }
+  }
+  SDL_RemovePath(old.c_str());
+}
+
+// The new version's own files in those folders, listed for the update after: only at the very start the switch-over
+// made (the version it put in place says so), before a player can have changed one
+void listOwnFiles(const std::string& root, const std::string& dir) {
+  const char* applied = SDL_getenv("TTYD_UPDATE_APPLIED");
+  const std::string path = dir + "/files.txt", first = std::string("version ") + (applied != nullptr ? applied : "");
+  if (applied == nullptr || readText(path).substr(0, first.size() + 1) == first + "\n") {
+    return; // (a later start, or a restart that still names the update)
+  }
+  std::vector<std::string> files;
+  for (const char* folder : kOpenFolders) {
+    if (!holdsUserFolder(root + "/" + folder)) { // (one that holds the user folder was left as it was: the player's)
+      listFiles(root, folder, files);
+    }
+  }
+  std::string text = first + "\n";
+  for (const std::string& file : files) {
+    text += sha256File(root + "/" + file) + " " + file + "\n";
+  }
+  writeText(path, text);
+}
+#endif
+
 } // namespace
+
+std::string keptFolder() {
+#ifdef UPDATE_NONE
+  return std::string();
+#else
+  return sKept;
+#endif
+}
 
 std::string assetName(const std::string& version) {
 #if defined(__ANDROID__) || (defined(__APPLE__) && TARGET_OS_IPHONE)
@@ -467,10 +668,13 @@ std::string stageDir() {
     return std::string();
   }
 #ifdef __APPLE__
-  return parentOf(root) + "/.papercut-update";
+  const std::string dir = parentOf(root) + "/.papercut-update";
 #else
-  return root + "/update";
+  const std::string dir = root + "/update";
 #endif
+  // (a link in its place isn't the updater's: the old/ and new/ it would clear there are the player's. No updates from
+  // here then, as when the folder can't be written)
+  return portfile::isLink(dir) ? std::string() : dir;
 }
 
 Mode mode(std::string* why) {
@@ -747,7 +951,7 @@ bool stageDeltaAt(const std::string& root, const std::string& dir, const std::st
 #endif
       } else {
         SDL_CreateDirectory(parentOf(to).c_str());
-        ok = SDL_CopyFile(local.c_str(), to.c_str());
+        ok = portfile::copyWhole(local, to);
         if (!ok) {
           why = "a file the update keeps isn't here: " + path;
         }
@@ -841,13 +1045,25 @@ extern "C" void portUpdateApplyStaged(int argc, char** argv) {
   if (dir.empty()) {
     return;
   }
-  removeTree(dir + "/old"); // the last update's (on Windows, once that program has ended)
+  const std::string root = installRoot();
+  if (exists(dir + "/old") || portfile::isLink(dir + "/old")) {
+    if (keepPlayersFiles(root, dir)) {
+      clearOld(dir + "/old"); // the last update's (on Windows, once that program has ended)
+    }
+    listOwnFiles(root, dir);
+  }
   const std::string version = readText(dir + "/ready");
   if (version.empty()) {
     return;
   }
-  SDL_RemovePath((dir + "/ready").c_str()); // tried once: a failure isn't tried at every start
-  const std::string root = installRoot();
+  // tried once: a failure isn't tried at every start. Renamed first, which only one of two copies started together can
+  if (!SDL_RenamePath((dir + "/ready").c_str(), (dir + "/ready.taken").c_str())) {
+    return;
+  }
+  SDL_RemovePath((dir + "/ready.taken").c_str());
+  // the program to start again, asked for before anything moves: Linux names the running file by where it is now, and
+  // after the move that is update/old/, the version just replaced
+  const std::string exe = selfExe();
   // (new name, the install's path it replaces)
   std::vector<std::pair<std::string, std::string>> moves;
   for (const std::string& name : entries(dir + "/new")) {
@@ -906,7 +1122,6 @@ extern "C" void portUpdateApplyStaged(int argc, char** argv) {
   std::printf("[update] Paper Cut %s is in place (%zu entries); starting it\n", version.c_str(), done.size());
   std::fflush(stdout);
   // the new program, from the same path, with the same arguments
-  const std::string exe = selfExe();
   std::vector<const char*> args{exe.c_str()};
   for (int i = 1; i < argc; i++) {
     args.push_back(argv[i]);

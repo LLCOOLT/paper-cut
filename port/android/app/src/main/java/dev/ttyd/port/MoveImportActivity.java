@@ -13,6 +13,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.ParcelFileDescriptor;
 import android.os.Process;
+import android.provider.DocumentsContract;
 import android.util.Log;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -181,7 +182,9 @@ public class MoveImportActivity extends Activity {
 
     private volatile boolean busy;
 
-    // --- the disc's link: the bridge passes its own lasting read access to the disc images it had picked ---
+    // --- the links: the bridge passes its own lasting access to the disc images and folders it had picked ---
+
+    private final List<String> refused = new ArrayList<>(); // folders whose files can't be read with what came over
 
     private void keepDiscAccess(Intent intent) {
         ClipData clip = intent.getClipData();
@@ -193,12 +196,34 @@ public class MoveImportActivity extends Activity {
             if (uri == null) {
                 continue;
             }
-            try {
-                getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                Log.i(TAG, "move: lasting access to " + uri);
-            } catch (SecurityException e) {
+            final int read = Intent.FLAG_GRANT_READ_URI_PERMISSION, write = Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
+            if (!take(uri, read | write)) { // (the saves' sync folder is written too; the rest came to be read)
+                take(uri, read);
+            }
+            if (!DocumentsContract.isTreeUri(uri)) {
+                continue;
+            }
+            // (the move app of 0.7.0 gives a folder's address without what is in it: said at the end)
+            Uri inside = DocumentsContract.buildChildDocumentsUriUsingTree(uri, DocumentsContract.getTreeDocumentId(uri));
+            if (checkUriPermission(inside, Process.myPid(), Process.myUid(), read) != PackageManager.PERMISSION_GRANTED) {
+                String id = DocumentsContract.getTreeDocumentId(uri);
+                refused.add(id.substring(Math.max(id.lastIndexOf('/'), id.lastIndexOf(':')) + 1));
+                Log.w(TAG, "move: the files in " + uri + " can't be read: to be picked again");
+            }
+        }
+    }
+
+    private boolean take(Uri uri, int mode) {
+        try {
+            getContentResolver().takePersistableUriPermission(uri, mode);
+            Log.i(TAG, "move: lasting access to " + uri
+                    + ((mode & Intent.FLAG_GRANT_WRITE_URI_PERMISSION) != 0 ? " (to write too)" : ""));
+            return true;
+        } catch (SecurityException e) {
+            if ((mode & Intent.FLAG_GRANT_WRITE_URI_PERMISSION) == 0) {
                 Log.w(TAG, "move: no lasting access to " + uri + ": " + e);
             }
+            return false;
         }
     }
 
@@ -241,8 +266,11 @@ public class MoveImportActivity extends Activity {
 
     private Uri providerUri(String path) { return Uri.parse("content://" + fromPackage + ".move/" + path); }
 
+    private final List<String> left = new ArrayList<>(); // files not brought in, for their names (AppData.canPut)
+
     private List<Entry> readManifest() {
         List<Entry> out = new ArrayList<>();
+        left.clear();
         try (Cursor c = getContentResolver().query(providerUri("manifest"), null, null, null, null)) {
             if (c == null) {
                 return null;
@@ -255,9 +283,12 @@ public class MoveImportActivity extends Activity {
                 e.mtime = c.getLong(c.getColumnIndexOrThrow("mtime"));
                 e.sha256 = c.getString(c.getColumnIndexOrThrow("sha256"));
                 e.disc = AppData.isDiscImage(e.path);
-                if (e.path.contains("..") || e.path.startsWith("/")
-                        || !(e.root.equals("files") || e.root.equals("external"))) {
+                if (!(e.root.equals("files") || e.root.equals("external"))) {
                     return null;
+                }
+                if (!AppData.canPut(e.path)) {
+                    left.add(e.path); // (one odd file never keeps the saves from moving)
+                    continue;
                 }
                 if (AppData.notMoved(e.path)) {
                     continue; // (the GPU's caches, run records: this app has its own)
@@ -468,7 +499,10 @@ public class MoveImportActivity extends Activity {
         result.putExtra(EXTRA_FILES, staged.size());
         setResult(RESULT_OK, result);
         say("Moved", "Your " + fromName + " saves and settings are in Paper Cut now (" + staged.size()
-                + " files, each checked). Open Paper Cut and play once to see them.\n\nKeep " + fromName
+                + " files, each checked). Open Paper Cut and play once to see them."
+                + (refused.isEmpty() ? "" : "\n\nAndroid didn't let this app read a folder linked in " + fromName + " ("
+                + String.join(", ", refused) + "). Pick it again in Paper Cut, under Your games.")
+                + (left.isEmpty() ? "" : "\n\n" + AppData.leftOut(left)) + "\n\nKeep " + fromName
                 + " installed until you have: uninstalling it deletes its copy.", null);
         addButton("Open Paper Cut", v -> {
             Intent start = new Intent(this, PrepareActivity.class);

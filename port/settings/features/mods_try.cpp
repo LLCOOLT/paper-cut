@@ -142,8 +142,17 @@ std::vector<std::string> sPicked; // the dialog's choices (its own thread), trie
 std::vector<Pending> sPending;
 std::string sSaid; // English
 
+std::string sPickError; // the picker couldn't show: why (sLock; said on the UI's thread)
+
 void picked(void*, const char* const* files, int) {
-  if (files == nullptr || files[0] == nullptr) {
+  if (files == nullptr) {
+    char why[512];
+    portPickerError(why, sizeof(why), nullptr);
+    std::lock_guard lock(sLock);
+    sPickError = why;
+    return;
+  }
+  if (files[0] == nullptr) {
     return;
   }
   std::lock_guard lock(sLock);
@@ -231,6 +240,10 @@ void tick() {
   {
     std::lock_guard lock(sLock);
     picks.swap(sPicked);
+    if (!sPickError.empty()) {
+      sSaid.swap(sPickError); // (translated already: said as it is)
+      sPickError.clear();
+    }
   }
   for (const std::string& p : picks) {
     tryPath(p);

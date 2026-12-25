@@ -27,6 +27,7 @@
 // Apply keeps what it replaced alive: the game may hold a message pointer or
 // an open file of the previous set.
 #include "port/mods.h"
+#include "port/linked_tex.h"
 #include "port/code_import.h"
 #include "port/rel_pc.h"
 #include "port/translations.h"
@@ -46,17 +47,21 @@
 #include "port/json.h"
 #include "port/map_edits.h"
 #include "port/path_link.h"
+#include "port/safe_path.h"
 #include "port/text_language.h"
 #include "port/hd_textures.h"
 #include "port/remake_icons.h"
 #include "port/texture_packs.h"
 #include "port/sound_pack.h"
+#include "port/music.h"
+#include "port/music_names.h"
 #include "evt_asm.h"
 #include "../archipelago/ttyd_ap.h"
 #include "../archipelago/game_names.h"
 
 #include <SDL3/SDL.h>
 #include "../settings/file_util.h"
+#include "../settings/hd/hd_core.h"
 #include <aurora/aurora.h>
 #include <aurora/dvd.h>
 #include <dolphin/gx.h> // GXTexObj, for aurora/texture.hpp
@@ -65,6 +70,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cctype>
 #include <cerrno>
 #include <cmath>
@@ -82,6 +88,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <unordered_map>
 #include <vector>
 
@@ -196,13 +203,18 @@ public:
   // Thread safe (overlay and texture reads come from Aurora's workers).
   bool read(const std::string& rel, std::vector<uint8_t>& out) const {
     if (!mZip) {
-      return readHostFile(mPath + "/" + mPrefix + rel, out);
+      const std::string host = hostPath(rel);
+      return !host.empty() && readHostFile(host, out);
     }
     const auto it = mEntries.find(mPrefix + rel);
     return it != mEntries.end() && readZipEntry(it->second, out);
   }
   // A folder's file on disk, for streaming it instead of reading it whole.
-  std::string hostPath(const std::string& rel) const { return mZip ? std::string() : mPath + "/" + mPrefix + rel; }
+  // "" for a zip's, and for a path (a mod.json's or a list's own words) that leaves the mod's folder.
+  std::string hostPath(const std::string& rel) const {
+    return mZip || (!rel.empty() && !portPathInside(rel.c_str()) && !has(rel)) ? std::string()
+                                                                             : mPath + "/" + mPrefix + rel;
+  }
   const std::string& path() const { return mPath; }
   const std::string& prefix() const { return mPrefix; }
   bool zip() const { return mZip; }
@@ -473,6 +485,10 @@ std::vector<std::unique_ptr<Mod>> sMods; // in order, the first winning
 bool sDisabledAll;
 bool sStarted; // the mods' code has been started (once, at the game's start)
 bool sLive;    // portModsInit ran: changes are applied (else a preview: the launcher's)
+// portModsInit's second apply (after the mods' code started): the textures kept as the first registered them when
+// no mod became usable or unusable meanwhile. Registering them all again loaded every set twice before the first
+// frame (the remake's 2D sets, ~900 registrations, made before the game: remake_first.cpp)
+bool sKeepTextures;
 // the files read only at the start (portModsReadAtStart), lower case: the mod whose copy wins, by id ("" none);
 // as this start had them, and now
 std::map<std::string, std::string> sStartWinners, sNowWinners;
@@ -1298,10 +1314,7 @@ void describe(Mod& m, const Json& root) {
   }
   if (mod->id.empty()) {
     mod->error = "mod.json has no \"id\"";
-  } else if (mod->id == "." || mod->id == ".." ||
-             std::any_of(mod->id.begin(), mod->id.end(), [](char c) {
-               return static_cast<unsigned char>(c) < 0x20 || c == '/' || c == '\\' || c == ':';
-             })) {
+  } else if (mod->id == "." || !portPathInside(mod->id.c_str()) || mod->id.find_first_of("/\\") != std::string::npos) {
     // (the id names its folders: mods_data/<id>, the cache's mod_libs/<id>)
     mod->error = "mod.json's \"id\" can't be a folder's name (no / \\ or :)";
   }
@@ -1772,7 +1785,11 @@ bool readLooseTexture(void* user, const char* path, std::vector<uint8_t>& out) {
 
 aurora::texture::ReplacementGroup looseTextures(const std::string& root) {
   SDL_PathInfo info;
-  if (!SDL_GetPathInfo((root + "/" PORT_HD_FOLDER).c_str(), &info) &&
+  bool linked = false; // (the linked games' packs: textures/pm64, spm, ss, linked_tex.cpp's)
+  for (const char* g : {"pm64", "spm", "ss"}) {
+    linked = linked || SDL_GetPathInfo((root + "/" + g).c_str(), &info);
+  }
+  if (!linked && !SDL_GetPathInfo((root + "/" PORT_HD_FOLDER).c_str(), &info) &&
       !SDL_GetPathInfo((root + "/" PORT_REMAKE_FOLDER).c_str(), &info)) {
     return aurora::texture::load_replacement_directory(u8Path(root), {.priority = 0}); // (as before)
   }
@@ -1789,7 +1806,7 @@ aurora::texture::ReplacementGroup looseTextures(const std::string& root) {
       &names);
   std::sort(names.begin(), names.end());
   for (const std::string& name : names) {
-    if (name == PORT_HD_FOLDER || name == PORT_REMAKE_FOLDER) {
+    if (name == PORT_HD_FOLDER || name == PORT_REMAKE_FOLDER || portLinkedTexReserved(name.c_str())) {
       continue;
     }
     if (SDL_GetPathInfo((root + "/" + name).c_str(), &info) && info.type == SDL_PATHTYPE_DIRECTORY) {
@@ -1865,6 +1882,302 @@ void applySounds() {
   }
 }
 
+// Music packs (docs/MODDING.md "music/: music packs"; port/include/port/music.h portMusicSetModFiles): each mod's
+// music/<track>.<ext> and music/battle/<name>.<ext>, the higher mod first, handed to the music as files on disk. A
+// zip's are copied out to the cache folder (<cache>/mod_music/<the zip's key>/) by a thread of their own, kept while the
+// zip is the same (its key has its size and time), and handed over as they are ready. Strict: only those two folders,
+// plain names, music formats and .loop files, at most 96 MB a file (1 KB a .loop), 512 files a mod.
+struct MusicEntry {
+  std::string rel;   // in the source: "music/x.ogg"
+  std::string inner; // under music/: "x.ogg" or "battle/x.ogg"
+  std::string key, label;
+  bool battle = false, sidecar = false;
+  uint32_t size = 0;
+};
+
+constexpr uint32_t kMusicMax = 96u << 20;
+constexpr uint32_t kLoopMax = 1024;
+constexpr size_t kMusicPerMod = 512;
+
+bool musicExt(const std::string& lowerName, bool* sidecar) {
+  static const char* const kExt[] = {".wav", ".ogg", ".opus", ".flac", ".mp3"};
+  *sidecar = endsWith(lowerName, ".loop");
+  if (*sidecar) {
+    return true;
+  }
+  for (const char* e : kExt) {
+    if (endsWith(lowerName, e)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// a plain file name: no control characters, nothing a path or a device would read as its own, not hidden
+bool plainMusicName(const std::string& file) {
+  if (file.empty() || file.size() > 96 || file[0] == '.' || file.back() == '.' || file.back() == ' ') {
+    return false;
+  }
+  for (const char c : file) {
+    if (static_cast<unsigned char>(c) < 0x20 || c == ':' || c == '\\' || c == '/' || c == '*' || c == '?' ||
+        c == '"' || c == '<' || c == '>' || c == '|') {
+      return false;
+    }
+  }
+  return true;
+}
+
+// A mod's music files, in name order (a mod naming one track twice: the first). skipped: how many were refused.
+std::vector<MusicEntry> musicEntries(const Mod& mod, int* skipped = nullptr) {
+  std::vector<MusicEntry> out;
+  std::set<std::string> keys;
+  int refused = 0;
+  if (mod.source == nullptr) {
+    return out;
+  }
+  size_t tracks = 0;
+  for (const auto& [rel, size] : mod.source->list("music/")) {
+    MusicEntry e;
+    e.rel = rel;
+    e.inner = rel.substr(strlen("music/"));
+    e.size = size;
+    std::string file = e.inner;
+    if (lower(file).compare(0, 7, "battle/") == 0) {
+      e.battle = true;
+      file = file.substr(7);
+    }
+    const std::string low = lower(file);
+    if (low == "readme.txt" || low == "tracks.txt" || low == "readme.md") {
+      continue; // (a pack's notes)
+    }
+    if (!plainMusicName(file) || !musicExt(low, &e.sidecar) || size > (e.sidecar ? kLoopMax : kMusicMax) ||
+        (!e.sidecar && tracks >= kMusicPerMod)) {
+      refused++;
+      continue;
+    }
+    if (e.sidecar) {
+      out.push_back(std::move(e));
+      continue;
+    }
+    const std::string stem = file.substr(0, file.find_last_of('.'));
+    const char* track = e.battle ? nullptr : portMusicTrackOfFile(stem.c_str());
+    if (track != nullptr) {
+      e.key = track;
+      const char* readable = portMusicNameOf(track);
+      e.label = readable != nullptr ? std::string(track) + " (" + readable + ")" : std::string(track);
+    } else {
+      e.key = (e.battle ? "battle/" : "") + soundKey(stem);
+      e.label = e.battle ? "battle/" + stem + " (battle shuffle)" : stem;
+    }
+    if (!keys.insert(e.key).second) {
+      refused++;
+      continue;
+    }
+    tracks++;
+    out.push_back(std::move(e));
+  }
+  if (skipped != nullptr) {
+    *skipped = refused;
+  }
+  return out;
+}
+
+// a zip's own folder in the cache: its name in plain letters, and its size and time (another zip, another folder)
+std::string musicCacheKey(const Mod& mod) {
+  std::string base;
+  for (const char c : mod.folder.empty() ? mod.id : mod.folder) {
+    base += std::isalnum(static_cast<unsigned char>(c)) || c == '-' || c == '_' ? c : '_';
+    if (base.size() >= 40) {
+      break;
+    }
+  }
+  SDL_PathInfo info{};
+  SDL_GetPathInfo(mod.source->path().c_str(), &info);
+  char tail[40];
+  std::snprintf(tail, sizeof(tail), "-%llx-%llx", static_cast<unsigned long long>(info.size),
+                static_cast<unsigned long long>(info.modify_time));
+  return base + tail;
+}
+
+struct MusicHand {
+  std::string path, mod;
+  bool battle = false;
+  bool ready = true;
+};
+
+struct MusicCopy {
+  std::string zip, rel, dst;
+  uint32_t size = 0;
+};
+
+std::atomic<unsigned> sMusicGen{0};
+std::mutex sMusicCopyLock; // (one copier at a time: a later apply's waits, then finds the files already there)
+
+void handMusic(const std::vector<MusicHand>& files) {
+  std::vector<const char*> paths, mods;
+  std::vector<int> battle;
+  for (const MusicHand& h : files) {
+    if (h.ready) {
+      paths.push_back(h.path.c_str());
+      mods.push_back(h.mod.c_str());
+      battle.push_back(h.battle ? 1 : 0);
+    }
+  }
+  portMusicSetModFiles(paths.data(), mods.data(), battle.data(), int(paths.size()));
+}
+
+bool fileOfSize(const std::string& path, uint64_t size) {
+  SDL_PathInfo info{};
+  return SDL_GetPathInfo(path.c_str(), &info) && info.type == SDL_PATHTYPE_FILE && info.size == size;
+}
+
+// (the copier's thread) the zips' files copied out, then the old zips' folders gone, then the whole list handed over
+void copyMusic(unsigned gen, std::vector<MusicCopy> copies, std::vector<MusicHand> files, std::set<std::string> keep,
+               std::string root) {
+  std::lock_guard copying(sMusicCopyLock);
+  std::map<std::string, std::unique_ptr<Source>> zips;
+  int copied = 0, failed = 0;
+  for (const MusicCopy& c : copies) {
+    if (sMusicGen.load() != gen) {
+      return; // (the mods changed again: that apply's copier takes over)
+    }
+    if (fileOfSize(c.dst, c.size)) {
+      for (MusicHand& h : files) {
+        h.ready = h.ready || h.path == c.dst; // (an earlier copier's)
+      }
+      copied++;
+      continue;
+    }
+    auto& src = zips[c.zip];
+    if (src == nullptr) {
+      std::string error;
+      src = Source::open(c.zip, true, error);
+    }
+    std::vector<uint8_t> bytes;
+    // (<root>/<key>/, and its battle/ for a battle file)
+    const size_t key = c.dst.find('/', root.size() + 1);
+    SDL_CreateDirectory(c.dst.substr(0, key).c_str());
+    SDL_CreateDirectory(c.dst.substr(0, c.dst.find_last_of('/')).c_str());
+    if (src == nullptr || !src->read(c.rel, bytes) || bytes.size() > kMusicMax ||
+        !portfile::writeAll(c.dst, bytes.data(), bytes.size(), portfile::kNoSync)) {
+      failed++;
+      std::printf("[mods] music packs: %s can't be copied out of %s\n", c.rel.c_str(), c.zip.c_str());
+      continue;
+    }
+    copied++;
+    for (MusicHand& h : files) {
+      if (h.path == c.dst) {
+        h.ready = true;
+      }
+    }
+  }
+  // the folders of zips no longer in the mods folder (or changed since): only this cache's own, two levels deep
+  std::vector<std::string> stale;
+  if (!portPathIsLink(root.c_str())) { // (mod_music a link: to a music folder of the player's, maybe)
+    SDL_EnumerateDirectory(
+        root.c_str(),
+        [](void* user, const char*, const char* fname) -> SDL_EnumerationResult {
+          static_cast<std::vector<std::string>*>(user)->push_back(fname);
+          return SDL_ENUM_CONTINUE;
+        },
+        &stale);
+  }
+  for (const std::string& name : stale) {
+    if (keep.count(name) != 0 || name.empty() || name[0] == '.') {
+      continue;
+    }
+    const std::string dir = root + "/" + name;
+    if (portPathIsLink(dir.c_str())) {
+      continue; // (not this cache's own: what it points to stays)
+    }
+    for (const std::string& sub : {dir + "/battle", dir}) {
+      if (portPathIsLink(sub.c_str())) {
+        continue;
+      }
+      std::vector<std::string> inside;
+      SDL_EnumerateDirectory(
+          sub.c_str(),
+          [](void* user, const char*, const char* fname) -> SDL_EnumerationResult {
+            static_cast<std::vector<std::string>*>(user)->push_back(fname);
+            return SDL_ENUM_CONTINUE;
+          },
+          &inside);
+      for (const std::string& f : inside) {
+        const std::string p = sub + "/" + f;
+        SDL_PathInfo info{};
+        if (!portPathIsLink(p.c_str()) && SDL_GetPathInfo(p.c_str(), &info) && info.type == SDL_PATHTYPE_FILE) {
+          SDL_RemovePath(p.c_str());
+        }
+      }
+      SDL_RemovePath(sub.c_str()); // (empty by now: a folder with anything else in it stays)
+    }
+  }
+  if (sMusicGen.load() == gen) {
+    std::printf("[mods] music packs: %d files from zips ready%s\n", copied, failed ? " (some couldn't be copied)" : "");
+    std::fflush(stdout);
+    handMusic(files);
+  }
+}
+
+void applyMusic() {
+  const unsigned gen = ++sMusicGen;
+  std::vector<MusicHand> files;
+  std::vector<MusicCopy> copies;
+  std::set<std::string> keep;
+  const std::string root = sCachePath + "/mod_music";
+  int tracks = 0, packs = 0;
+  // the keys of every zip in the mods folder with music, on or off: their copies stay
+  for (const auto& m : sMods) {
+    if (m->source != nullptr && m->source->zip() && !m->source->list("music/").empty()) {
+      keep.insert(musicCacheKey(*m));
+    }
+  }
+  for (size_t i = 0; i < sMods.size() && !sDisabledAll; i++) {
+    Mod& mod = *sMods[i];
+    if (!usable(mod) || mod.source == nullptr) {
+      continue;
+    }
+    int skipped = 0;
+    const std::vector<MusicEntry> entries = musicEntries(mod, &skipped);
+    if (entries.empty()) {
+      continue;
+    }
+    if (skipped > 0) {
+      std::printf("[mods] music packs: %s: %d files in music/ left out (not music, a folder of their own, a name "
+                  "used twice, or too large)\n", mod.name.c_str(), skipped);
+    }
+    const std::string key = mod.source->zip() ? musicCacheKey(mod) : std::string();
+    int mine = 0;
+    for (const MusicEntry& e : entries) {
+      std::string path = mod.source->hostPath(e.rel);
+      bool ready = true;
+      if (path.empty()) {
+        path = root + "/" + key + "/" + e.inner;
+        if (!fileOfSize(path, e.size)) {
+          copies.push_back({mod.source->path(), e.rel, path, e.size});
+          ready = false;
+        }
+      }
+      if (!e.sidecar) {
+        files.push_back({path, mod.name, e.battle, ready});
+        mine++;
+      }
+    }
+    tracks += mine;
+    packs += mine > 0 ? 1 : 0;
+  }
+  if (tracks > 0 || portMusicModFileCount() > 0) {
+    std::printf("[mods] music packs: %d tracks from %d mods%s\n", tracks, packs,
+                copies.empty() ? "" : ", some copied out of their zips first");
+    std::fflush(stdout);
+  }
+  handMusic(files); // (what is ready now; the copier hands the rest over)
+  if (!copies.empty()) {
+    SDL_CreateDirectory(root.c_str());
+    std::thread(copyMusic, gen, std::move(copies), std::move(files), std::move(keep), root).detach();
+  }
+}
+
 // Textures: priority by order; the loose folder below every mod.
 void applyTextures() {
   for (auto& group : sTextureGroups) {
@@ -1885,6 +2198,7 @@ void applyTextures() {
   portHdTexturesRegister(); // the HD textures prepared from the disc, below all of these (Labs)
   portRemakeIconsRegister(); // the remake's icons, above the HD textures (same priority, later wins)
   portRemakeUiRegister(); // the remake's menus and windows, beside its icons
+  portLinkedTexApply(); // the linked games' own packs (textures/pm64, spm, ss)
   for (size_t i = 0; i < sMods.size(); i++) {
     Mod& mod = *sMods[i];
     if (!usable(mod) || mod.source == nullptr) {
@@ -2063,12 +2377,18 @@ void apply() {
     return;
   }
   for (auto& mod : sMods) {
-    mod->textures = mod->messages = 0;
+    if (!sKeepTextures) {
+      mod->textures = 0;
+    }
+    mod->messages = 0;
   }
   applyOverlay();
 
-  applyTextures();
+  if (!sKeepTextures) {
+    applyTextures();
+  }
   applySounds();
+  applyMusic();
 
   // Messages: the first mod with a tag wins.
   auto messages = std::make_unique<Messages>();
@@ -2242,14 +2562,15 @@ void classify(Mod& mod) {
     mod.kinds |= any("evt/") || !mod.maps.empty() ? PORT_MOD_KIND_SCRIPTS : 0;
     mod.kinds |= any("maps/") ? PORT_MOD_KIND_MAPS : 0;
     mod.kinds |= any("sounds/") ? PORT_MOD_KIND_SOUNDS : 0;
+    mod.kinds |= any("music/") ? PORT_MOD_KIND_MUSIC : 0;
     mod.kinds |= any("creations/") ? PORT_MOD_KIND_CREATIONS : 0;
     mod.kinds |= mod.source->has("lua/main.lua") ? PORT_MOD_KIND_LUA : 0;
     mod.kinds |= mod.source->has("lang/pack.txt") ? PORT_MOD_KIND_LANG : 0;
   }
   mod.kinds |= hasCode(mod) ? PORT_MOD_KIND_CODE : 0;
-  // (a sound pack is heard only, and creations are only offered in their lists: each player's own online)
+  // (sound and music packs are heard only, and creations are only offered in their lists: each player's own online)
   const unsigned drawOnly =
-      PORT_MOD_KIND_TEXTURES | PORT_MOD_KIND_LANG | PORT_MOD_KIND_SOUNDS | PORT_MOD_KIND_CREATIONS;
+      PORT_MOD_KIND_TEXTURES | PORT_MOD_KIND_LANG | PORT_MOD_KIND_SOUNDS | PORT_MOD_KIND_MUSIC | PORT_MOD_KIND_CREATIONS;
   mod.online = (mod.kinds & ~drawOnly) == 0                     ? PORT_MOD_ONLINE_OWN
                : (mod.kinds & ~(drawOnly | PORT_MOD_KIND_LUA)) == 0 ? PORT_MOD_ONLINE_LUA
                                                                     : PORT_MOD_ONLINE_SHARED;
@@ -2385,6 +2706,11 @@ void analyze() {
     }
     for (const Mod::MapSpec& map : mod.maps) {
       mod.changes[PORT_MOD_CHANGE_MAP].push_back({map.name, map.name});
+    }
+    for (const MusicEntry& e : musicEntries(mod)) {
+      if (!e.sidecar) {
+        mod.changes[PORT_MOD_CHANGE_MUSIC].push_back({e.key, e.label}); // by track: two mods' for one meet
+      }
     }
   }
   static const char* const kHookKinds[] = {"pre", "post", "replace"};
@@ -2575,9 +2901,19 @@ void portModsInit(const char* userPath, const char* cachePath) {
   apply();
   sStartWinners = sNowWinners; // (the game's start: what Mario's model and the main text are read from)
   sStartWinnersKept = true;
+  const auto usableNow = [] {
+    std::string u;
+    for (const auto& mod : sMods) {
+      u += usable(*mod) ? '1' : '0';
+    }
+    return u;
+  };
+  const std::string usableBefore = usableNow();
   startCode();
   sStarted = true;
+  sKeepTextures = usableNow() == usableBefore; // (a mod whose code failed: its textures go, all registered again)
   apply(); // the code's state, for the Mods tab
+  sKeepTextures = false;
 }
 
 int portModsAddCodeOption(const char* modId, const char* key, const char* label, int type, int min, int max,
@@ -3205,6 +3541,23 @@ void portModsMapTextures(const char* map) {
   mapTexUpdate(map);
 }
 
+int portModsPackHasTexture(const void* texels, int width, int height, int format) {
+  if (texels == nullptr || width <= 0 || height <= 0) {
+    return 0;
+  }
+  const uint64_t hash = hd::hashTexels(static_cast<const uint8_t*>(texels), hd::gxBaseSize(width, height, format));
+  const auto has = [&](const aurora::texture::ReplacementGroup& group) {
+    return std::any_of(group.registrations.begin(), group.registrations.end(), [&](const auto& reg) {
+      const auto* key = std::get_if<aurora::texture::TextureSourceKey>(&reg.key);
+      return key != nullptr && reg.id != 0 && !key->hasTlut && !key->mipmapped && key->width == uint32_t(width) &&
+             key->height == uint32_t(height) && key->format == uint32_t(format) &&
+             (key->textureHash == hash || key->textureHash == aurora::texture::kWildcardTextureHash);
+    });
+  };
+  return std::any_of(sTextureGroups.begin(), sTextureGroups.end(), has) ||
+         std::any_of(sMapTexSets.begin(), sMapTexSets.end(), [&](const auto& set) { return set->on && has(set->group); });
+}
+
 int portModsTexturesGeneration(void) {
   return sTexturesGeneration;
 }
@@ -3315,42 +3668,6 @@ bool portModsZipRead(const void* zip, const std::string& member, std::vector<uin
   return src->read(member.substr(prefix.size()), out);
 }
 
-// A zip member's path, to be written under a folder: relative, '/'-separated, and every part
-// a plain name. Not "..", nor one Windows reads as it ("..." or ".. ", its trailing dots and
-// spaces dropped), no drive or stream (':'), no control characters, no device name (CON, NUL...).
-static bool safeRelative(const std::string& path) {
-  if (path.empty() || path[0] == '/') {
-    return false;
-  }
-  size_t at = 0;
-  while (at <= path.size()) {
-    size_t end = path.find('/', at);
-    if (end == std::string::npos) {
-      end = path.size();
-    }
-    const std::string part = path.substr(at, end - at);
-    if (part.empty() || part.back() == '.' || part.back() == ' ') {
-      return false; // ("a//b", ".", "..", "x." and "x ": Windows would read some as another)
-    }
-    for (const char c : part) {
-      if (static_cast<unsigned char>(c) < 0x20 || c == ':' || c == '\\' || c == '*' || c == '?' || c == '"' ||
-          c == '<' || c == '>' || c == '|') {
-        return false;
-      }
-    }
-    std::string stem = part.substr(0, part.find('.'));
-    for (char& c : stem) {
-      c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
-    }
-    if (stem == "CON" || stem == "PRN" || stem == "AUX" || stem == "NUL" ||
-        (stem.size() == 4 && (stem.compare(0, 3, "COM") == 0 || stem.compare(0, 3, "LPT") == 0) &&
-         stem[3] >= '0' && stem[3] <= '9')) {
-      return false;
-    }
-    at = end + 1;
-  }
-  return true;
-}
 
 bool portModsZipExtract(const std::string& zip, const std::string& from, const std::string& to,
                         const std::function<bool(uint64_t)>& progress, std::string& why) {
@@ -3365,7 +3682,7 @@ bool portModsZipExtract(const std::string& zip, const std::string& from, const s
       continue;
     }
     const std::string out = full.substr(from.size());
-    if (!safeRelative(out)) {
+    if (out.find('\0') != std::string::npos || !portPathPlain(out.c_str())) {
       why = "\"" + full + "\" would be written outside the mod's folder";
       return false;
     }

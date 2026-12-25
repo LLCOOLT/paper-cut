@@ -1,0 +1,454 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: LLCOOLT <114613597+LLCOOLT@users.noreply.github.com>
+Date: Fri, 18 Dec 2026 09:30:00 -0500
+Subject: [PATCH] gx: textures hashed once between GXInvalidateTexAll (game
+ memory) or never again (kept objects); the frame's hashed bytes in the stats
+
+GXInvalidateTexAll let every texture object's cached texture go, and the
+next draw of each hashed all of its bytes again (XXH3) to find its decoded
+texture in the content cache. The game calls it every frame (DEMOBeforeRender)
+and around each projected shadow (shadowdrv.c), so every texture drawn was
+hashed again each frame, once per texture object, some several times a frame.
+In a battle that was 0.7 MB a frame with the game's own look, 4.4 MB in a
+Petal Meadows battle (22 objects of one 512x512 stage picture), 6.5 MB with
+Paper Cut's remake characters and 60-90 MB with its remake rooms (1024x1024
+RGBA8 pictures at 4 MB each): the FIFO processor thread spent 85 % of its
+time hashing, the game thread waited for it at each drain, and a battle ran
+at 21 frames a second on a fast desktop and below real time on a handheld
+(Paper Cut 0.7.1, a Radeon 780M: "not enough FPS in battles").
+
+- A picture in game memory (MEM1) is hashed once between two
+  GXInvalidateTexAll: the other texture objects that show the same bytes
+  (address, size, format, levels) take the first one's keys, as the
+  GameCube's texture cache keeps a picture by its address until the game
+  invalidates it. A block freed or moved (AuroraForgetMemory,
+  AuroraMoveMemory) drops what was hashed in it. $AURORA_TEX_HASH_MEMO=0
+  (tests): each object hashed, as before.
+- AuroraTexObjKept(obj) (dolphin/gx/GXExtra.h): the object's bytes never
+  change while it lives (a picture a program decoded into memory of its own;
+  GXInitTexObj or GXInitTexObjData make a new one). Its cache entry stays
+  through GXInvalidateTexAll; the wholesale flushes (AuroraFlushTextureCaches,
+  AuroraFlushStaticTextureCaches, video memory running out, the object IDs
+  wrapping) still let it go. The flag rides the texture object's load (bit 1
+  of its mips byte) to the command processor.
+- AuroraResourceStats.hashedBytes: the texture bytes hashed in the last frame.
+- $AURORA_TEX_HASH_VERIFY=1 (tests): each memo answer and each kept
+  object (once a frame) checked against its bytes as they are now; a
+  difference is logged ("texture memo stale", "kept texture changed") and
+  the texture made from the bytes.
+
+---
+diff --git a/include/dolphin/gx/GXAurora.h b/include/dolphin/gx/GXAurora.h
+index 0d7ab56..4d2dcdc 100644
+--- a/include/dolphin/gx/GXAurora.h
++++ b/include/dolphin/gx/GXAurora.h
+@@ -255,6 +255,8 @@ typedef struct AuroraResourceStats {
+   u64 copyPinnedBytes; // of those, the current copies (held)
+   u32 offscreenEntries; // offscreen pass targets cached
+   u32 passSnapshots;    // resolve_pass snapshot targets pooled
++  u64 hashedBytes;      // in the last frame: texture bytes hashed to find their decoded texture (each object's first
++                        // draw after GXInvalidateTexAll; never a kept object's: AuroraTexObjKept)
+ } AuroraResourceStats;
+ void AuroraGetResourceStats(AuroraResourceStats* out);
+ 
+diff --git a/include/dolphin/gx/GXExtra.h b/include/dolphin/gx/GXExtra.h
+index 6f5e654..bee87bb 100644
+--- a/include/dolphin/gx/GXExtra.h
++++ b/include/dolphin/gx/GXExtra.h
+@@ -18,6 +18,16 @@ typedef struct {
+ 
+ void GXDestroyTexObj(GXTexObj* obj);
+ void GXDestroyTlutObj(GXTlutObj* obj);
++/**
++ * The texture object's bytes never change while it lives (a picture the program decoded into memory of its own and
++ * never writes again; GXInitTexObj or GXInitTexObjData make a new one): its decoded texture stays cached for it through
++ * GXInvalidateTexAll, which the game calls every frame (DEMOBeforeRender) and around its projected shadows. Without it
++ * each such call let every object's texture go, and the next draw hashed all of its bytes again to find it (a remake
++ * model's 4 MB textures: about 90 MB hashed a frame in a battle). Call after GXInitTexObj and GXInitTexObjLOD; the
++ * caches dropped wholesale (AuroraFlushTextureCaches, AuroraFlushStaticTextureCaches, video memory running out) still
++ * let it go.
++ */
++void AuroraTexObjKept(GXTexObj* obj);
+ void GXDestroyCopyTex(void* dest);
+ /* The copy texture at src also stands for dest (the game copied src's memory there). */
+ void GXAliasCopyTex(const void* src, const void* dest);
+diff --git a/lib/dolphin/gx/GXTexture.cpp b/lib/dolphin/gx/GXTexture.cpp
+index 0bad64e..6557d92 100644
+--- a/lib/dolphin/gx/GXTexture.cpp
++++ b/lib/dolphin/gx/GXTexture.cpp
+@@ -91,7 +91,7 @@ void emit_loaded_texobj_metadata(const GXTexObj_& obj, GXTexMapID id) {
+   GX_WRITE_U32(obj.height());
+   GX_WRITE_U32(obj.format());
+   GX_WRITE_U32(static_cast<u32>(obj.tlut));
+-  GX_WRITE_U8(static_cast<u8>(obj.has_mips()));
++  GX_WRITE_U8(static_cast<u8>(obj.has_mips() | (obj.kept() ? 2u : 0u))); // (bit 1: AuroraTexObjKept)
+   GX_WRITE_U32(obj.texObjId);
+   GX_WRITE_U32(obj.texDataVersion);
+ }
+@@ -352,8 +352,14 @@ void GXLoadTlut(const GXTlutObj* obj_, u32 idx) {
+ 
+ void GXInvalidateTexAll() {
+   // The game says texture memory changed under its texture objects: what was cached per object is made again
+-  // from the bytes (through the content cache) instead of kept for the object.
+-  aurora::gx::clear_static_texture_cache();
++  // from the bytes (through the content cache) instead of kept for the object. Not a kept object's
++  // (AuroraTexObjKept): its bytes never change.
++  aurora::gx::invalidate_texture_memory();
++}
++
++void AuroraTexObjKept(GXTexObj* obj_) {
++  auto* obj = reinterpret_cast<GXTexObj_*>(obj_);
++  obj->flags |= 0x40;
+ }
+ 
+ // TODO GXPreLoadEntireTexture
+diff --git a/lib/gfx/texture.hpp b/lib/gfx/texture.hpp
+index 40358e4..ef2ee9f 100644
+--- a/lib/gfx/texture.hpp
++++ b/lib/gfx/texture.hpp
+@@ -145,6 +145,8 @@ struct GXTexObj_ {
+   // Custom flag for texture caching
+   bool no_cache() const noexcept { return (flags & 0x80) != 0; }
+   void set_no_cache(bool value) noexcept { flags = value ? flags | 0x80 : flags & ~0x80; }
++  // AuroraTexObjKept: its bytes never change, its cached texture stays through GXInvalidateTexAll
++  bool kept() const noexcept { return (flags & 0x40) != 0; }
+ 
+   // Hacky workaround for an instances where incremental IDs are used for GXCopyTex, but the copy tex was invalidated
+   // and the texture reference is still present.
+diff --git a/lib/gx/command_processor.cpp b/lib/gx/command_processor.cpp
+index e6b8c78..022eba7 100644
+--- a/lib/gx/command_processor.cpp
++++ b/lib/gx/command_processor.cpp
+@@ -991,11 +991,17 @@ void handle_aurora(ByteReader& reader) noexcept {
+     const auto newFormat = static_cast<GXTexFmt>(reader.read<u32>());
+     const auto newTlut = static_cast<GXTlut>(reader.read<u32>());
+     u8 newFlags = slot.flags & ~0x80u; // Reset no-cache flag
+-    if (reader.read<u8>() != 0) {
++    const u8 mipsKept = reader.read<u8>(); // (bit 0 mips, bit 1 AuroraTexObjKept)
++    if ((mipsKept & 1u) != 0) {
+       newFlags |= 1u;
+     } else {
+       newFlags &= ~1u;
+     }
++    if ((mipsKept & 2u) != 0) {
++      newFlags |= 0x40u;
++    } else {
++      newFlags &= ~0x40u;
++    }
+     const u32 newTexObjId = reader.read<u32>();
+     const u32 newTexDataVersion = reader.read<u32>();
+     if (slot.data != newData || slot.mWidth != newWidth || slot.mHeight != newHeight ||
+diff --git a/lib/gx/gx.hpp b/lib/gx/gx.hpp
+index f495f76..c64418d 100644
+--- a/lib/gx/gx.hpp
++++ b/lib/gx/gx.hpp
+@@ -504,6 +504,8 @@ void shutdown() noexcept;
+ void update() noexcept;
+ void set_viewport_policy(AuroraViewportPolicy policy) noexcept;
+ void clear_static_texture_cache() noexcept;
++// GXInvalidateTexAll: the object caches let go but for kept objects' (AuroraTexObjKept)
++void invalidate_texture_memory() noexcept;
+ void clear_copy_texture_cache() noexcept;
+ // GXClearBoundingBox (BP 0x55/0x56) and GXReadBoundingBox (command_processor.cpp)
+ void bbox_reset() noexcept;
+diff --git a/lib/gx/texture.cpp b/lib/gx/texture.cpp
+index 3338365..81d6cef 100644
+--- a/lib/gx/texture.cpp
++++ b/lib/gx/texture.cpp
+@@ -36,6 +36,9 @@
+ #include <aurora/upscale.h>
+ #include <dolphin/gx/GXAurora.h>
+ 
++extern void* MEM1Start; // (lib/dolphin/os: game memory)
++extern void* MEM1End;
++
+ namespace aurora::gx {
+ namespace {
+ constexpr Module Log{"aurora::gx::texture"};
+@@ -144,6 +147,9 @@ struct CachedTextureEntry {
+   u32 width = 0;
+   u32 height = 0;
+   u32 format = 0;
++  bool kept = false; // AuroraTexObjKept: stays through GXInvalidateTexAll
++  XXH128_hash_t keptHash{}; // ($AURORA_TEX_HASH_VERIFY: a kept object's bytes when stored, checked once a frame)
++  uint64_t keptChecked = 0;
+ 
+   bool same_source(const GXTexObj_& obj) const noexcept {
+     return data == obj.data && width == obj.width() && height == obj.height() && format == obj.format();
+@@ -245,6 +251,7 @@ uint64_t s_frameCount = 0;
+ uint64_t s_bindGeneration = 1;
+ std::atomic<uint64_t> s_pendingInvalidations = 0;
+ std::atomic<uint64_t> s_pendingCacheClears = 0;
++std::atomic<uint64_t> s_pendingMemoryInvalidations = 0; // GXInvalidateTexAll's (kept objects stay)
+ 
+ #if DEBUG
+ constexpr bool BuildSourceKeyForDebug = true;
+@@ -254,7 +261,10 @@ constexpr bool BuildSourceKeyForDebug = false;
+ 
+ constexpr uint32_t div_ceil(uint32_t value, uint32_t divisor) noexcept { return (value + divisor - 1) / divisor; }
+ 
++void clear_hash_memo() noexcept; // (below: the memo of pictures hashed since the last GXInvalidateTexAll)
++
+ void do_clear_static_texture_cache() noexcept {
++  clear_hash_memo();
+   s_textureObjectCaches.clear();
+   s_replacementUsers.clear();
+   for (auto& [_, cache] : s_tlutObjectCaches) {
+@@ -262,13 +272,35 @@ void do_clear_static_texture_cache() noexcept {
+   }
+ }
+ 
++void clear_texture_dependency(u32 texObjId, u32 tlutObjId, uint64_t replacementId);
++
++// GXInvalidateTexAll: every object's cached texture let go but a kept one's (its bytes never change), so the next draw
++// of the others finds its texture again from the bytes (the content cache), as do_clear_static_texture_cache does
++void do_invalidate_texture_memory() noexcept {
++  clear_hash_memo();
++  for (auto it = s_textureObjectCaches.begin(); it != s_textureObjectCaches.end();) {
++    if (it->second.kept) {
++      ++it;
++      continue;
++    }
++    const u32 texObjId = it->first;
++    const u32 tlutObjId = it->second.tlutObjId;
++    const uint64_t replacementId = it->second.replacementId;
++    s_textureObjectCaches.erase(it++);
++    clear_texture_dependency(texObjId, tlutObjId, replacementId);
++  }
++}
++
+ void apply_pending_invalidations() noexcept {
+   const uint64_t pendingCacheClears = s_pendingCacheClears.exchange(0, std::memory_order_acq_rel);
++  const uint64_t pendingMemory = s_pendingMemoryInvalidations.exchange(0, std::memory_order_acq_rel);
+   const uint64_t pendingInvalidations = s_pendingInvalidations.exchange(0, std::memory_order_acq_rel);
+   if (pendingCacheClears != 0) {
+     do_clear_static_texture_cache();
++  } else if (pendingMemory != 0) {
++    do_invalidate_texture_memory();
+   }
+-  s_bindGeneration += pendingCacheClears + pendingInvalidations;
++  s_bindGeneration += pendingCacheClears + pendingMemory + pendingInvalidations;
+   if (s_bindGeneration == 0) {
+     s_bindGeneration = 1;
+   }
+@@ -310,6 +342,8 @@ void clear_texture_dependency(u32 texObjId, const CachedTextureEntry& entry) {
+   clear_texture_dependency(texObjId, entry.tlutObjId, entry.replacementId);
+ }
+ 
++bool hash_verify() noexcept; // (below)
++
+ void store_cached_texture(const GXTexObj_& obj, gfx::TextureHandle handle, u32 tlutObjId = 0, u32 tlutDataVersion = 0,
+                           uint64_t replacementId = 0) {
+   if (obj.texObjId == 0) {
+@@ -331,6 +365,12 @@ void store_cached_texture(const GXTexObj_& obj, gfx::TextureHandle handle, u32 t
+   entry.width = obj.width();
+   entry.height = obj.height();
+   entry.format = obj.format();
++  entry.kept = obj.kept();
++  if (entry.kept && hash_verify() && obj.has_data()) {
++    entry.keptHash = XXH3_128bits(obj.data, texture::texture_source_size(obj.format(), obj.width(), obj.height(),
++                                                                          obj.mip_count()));
++    entry.keptChecked = s_frameCount;
++  }
+ 
+   if (tlutObjId != 0) {
+     auto& cache = s_tlutObjectCaches[tlutObjId];
+@@ -372,6 +412,7 @@ std::atomic<uint64_t> s_lastContentBytes{0};
+ std::atomic<uint32_t> s_lastCopyEntries{0};
+ std::atomic<uint64_t> s_lastCopyBytes{0};
+ std::atomic<uint64_t> s_lastCopyPinnedBytes{0};
++std::atomic<uint64_t> s_lastHashedBytes{0}; // (the last frame's)
+ 
+ void publish_cache_stats() {
+   s_lastObjectEntries.store(static_cast<uint32_t>(s_textureObjectCaches.size()), std::memory_order_relaxed);
+@@ -404,6 +445,60 @@ struct TextureKeys {
+   std::optional<aurora::texture::TextureSourceKey> sourceKey;
+ };
+ 
++// A picture in game memory (MEM1) hashed once between two GXInvalidateTexAll: the game's texture objects that show the
++// same bytes (a map's materials share pictures: 22 objects of one 512x512 picture in a battle stage) take the first
++// one's keys. As the GameCube's texture cache, which keeps a picture by its address until the game invalidates it,
++// what the game writes there shows after its next GXInvalidateTexAll. Before, each object hashed all of its bytes
++// again, every frame (4 MB a frame in a Petal Meadows battle).
++struct HashMemoKey {
++  const void* data = nullptr;
++  size_t bytes = 0;
++  u32 width = 0;
++  u32 height = 0;
++  u32 format = 0;
++  u32 mipCount = 0;
++
++  bool operator==(const HashMemoKey& rhs) const noexcept {
++    return data == rhs.data && bytes == rhs.bytes && width == rhs.width && height == rhs.height &&
++           format == rhs.format && mipCount == rhs.mipCount;
++  }
++
++  template <typename H>
++  friend H AbslHashValue(H h, const HashMemoKey& key) {
++    return H::combine(std::move(h), reinterpret_cast<uintptr_t>(key.data), key.bytes, key.width, key.height,
++                      key.format, key.mipCount);
++  }
++};
++absl::flat_hash_map<HashMemoKey, TextureKeys> s_hashMemo;
++
++void clear_hash_memo() noexcept { s_hashMemo.clear(); }
++
++// $AURORA_TEX_HASH_VERIFY=1 (tests): what the memo and kept objects stand for checked against the bytes as they are
++// now; any difference is logged ("texture memo stale", "kept texture changed") and drawn from the bytes. Costs what
++// the memo saves.
++bool hash_verify() noexcept {
++  static const bool on = [] {
++    const char* v = std::getenv("AURORA_TEX_HASH_VERIFY");
++    return v != nullptr && v[0] == '1';
++  }();
++  return on;
++}
++
++void stale_note(const char* what, const GXTexObj_& obj) {
++  static int s_told = 0;
++  if (s_told < 40) {
++    ++s_told;
++    Log.warn("{}: {}x{} format {} at {} (frame {})", what, obj.width(), obj.height(), obj.format(), obj.data,
++             s_frameCount);
++  }
++}
++
++bool in_game_memory(const void* data, size_t bytes) noexcept {
++  const auto p = reinterpret_cast<uintptr_t>(data);
++  const auto lo = reinterpret_cast<uintptr_t>(MEM1Start), hi = reinterpret_cast<uintptr_t>(MEM1End);
++  return lo != 0 && p >= lo && p < hi && bytes <= hi - p;
++}
++
+ TextureKeys hash_texture_source(const GXTexObj_& obj, const GXTlutObj_* tlut, bool buildSourceKey) {
+   ZoneScoped;
+   const size_t textureBytes = texture::texture_source_size(obj.format(), obj.width(), obj.height(), obj.mip_count());
+@@ -497,6 +592,38 @@ TextureKeys hash_texture_source(const GXTexObj_& obj, const GXTlutObj_* tlut, bo
+   return keys;
+ }
+ 
++// hash_texture_source for a picture without a palette: through the memo while it lies in game memory
++TextureKeys hash_static_source(const GXTexObj_& obj, bool buildSourceKey) {
++  // $AURORA_TEX_HASH_MEMO=0 (tests): no memo, each object hashed, as before
++  static const bool memoOff = [] {
++    const char* v = std::getenv("AURORA_TEX_HASH_MEMO");
++    return v != nullptr && v[0] == '0';
++  }();
++  const size_t bytes = texture::texture_source_size(obj.format(), obj.width(), obj.height(), obj.mip_count());
++  if (memoOff || !in_game_memory(obj.data, bytes)) {
++    return hash_texture_source(obj, nullptr, buildSourceKey);
++  }
++  const HashMemoKey key{obj.data, bytes, obj.width(), obj.height(), obj.format(), obj.mip_count()};
++  if (const auto it = s_hashMemo.find(key);
++      it != s_hashMemo.end() && (!buildSourceKey || it->second.sourceKey.has_value())) {
++    if (hash_verify()) {
++      auto now = hash_texture_source(obj, nullptr, buildSourceKey);
++      if (!(now.contentKey == it->second.contentKey)) {
++        stale_note("texture memo stale", obj);
++        it->second = now;
++        return now;
++      }
++    }
++    return it->second;
++  }
++  if (s_hashMemo.size() >= 8192) {
++    s_hashMemo.clear(); // (a game that never invalidates: kept small)
++  }
++  auto keys = hash_texture_source(obj, nullptr, buildSourceKey);
++  s_hashMemo[key] = keys;
++  return keys;
++}
++
+ gfx::TextureHandle get_tlut_texture(const GXTlutObj_& tlut) {
+   if (tlut.tlutObjId != 0) {
+     auto& cache = s_tlutObjectCaches[tlut.tlutObjId];
+@@ -1442,7 +1569,18 @@ gfx::TextureHandle resolve_static_texture(const GXTexObj_& obj) {
+   if (obj.texObjId != 0) {
+     if (const auto it = s_textureObjectCaches.find(obj.texObjId); it != s_textureObjectCaches.end()) {
+       auto& entry = it->second;
+-      if (entry.handle && entry.texDataVersion == obj.texDataVersion && entry.tlutObjId == 0 && entry.same_source(obj)) {
++      bool fresh = true;
++      if (entry.kept && hash_verify() && entry.keptChecked != s_frameCount && obj.has_data()) {
++        entry.keptChecked = s_frameCount;
++        const auto now = XXH3_128bits(obj.data, texture::texture_source_size(obj.format(), obj.width(),
++                                                                             obj.height(), obj.mip_count()));
++        if (now.low64 != entry.keptHash.low64 || now.high64 != entry.keptHash.high64) {
++          stale_note("kept texture changed", obj);
++          fresh = false; // (made again from the bytes, below)
++        }
++      }
++      if (fresh && entry.handle && entry.texDataVersion == obj.texDataVersion && entry.tlutObjId == 0 &&
++          entry.same_source(obj)) {
+         entry.lastUsedFrame = s_frameCount;
+         ++s_stats.objectHits;
+         return entry.handle;
+@@ -1455,14 +1593,14 @@ gfx::TextureHandle resolve_static_texture(const GXTexObj_& obj) {
+   std::optional<TextureKeys> keys;
+   if (!use_replacement(gfx::texture_replacement::find_pointer_replacement(obj), handle, replacementId)) {
+     const bool buildSourceKey = gfx::texture_replacement::should_build_source_key() || BuildSourceKeyForDebug;
+-    keys = hash_texture_source(obj, nullptr, buildSourceKey);
++    keys = hash_static_source(obj, buildSourceKey);
+     if (keys->sourceKey.has_value()) {
+       use_replacement(gfx::texture_replacement::find_source_replacement(obj, *keys->sourceKey), handle, replacementId);
+     }
+   }
+   if (!handle) {
+     if (!keys.has_value()) {
+-      keys = hash_texture_source(obj, nullptr, BuildSourceKeyForDebug);
++      keys = hash_static_source(obj, BuildSourceKeyForDebug);
+     }
+     handle = find_content_texture(keys->contentKey);
+     GXTexObj_ snap;
+@@ -1613,6 +1751,7 @@ void end_frame() noexcept {
+     s_upscaleLastStats = s_upscaleStats;
+   }
+   s_upscaleStats = {};
++  s_lastHashedBytes.store(s_stats.hashedBytes, std::memory_order_relaxed);
+   s_stats = {};
+   s_stats.pendingLoads = streamingStats.pendingLoads;
+   s_stats.publishes = streamingStats.publishes;
+@@ -1655,6 +1794,7 @@ void end_frame() noexcept {
+ }
+ 
+ void fill_resource_stats(AuroraResourceStats& out) noexcept {
++  out.hashedBytes = s_lastHashedBytes.load(std::memory_order_relaxed);
+   out.textureObjects = s_lastObjectEntries.load(std::memory_order_relaxed);
+   out.contentEntries = s_lastContentEntries.load(std::memory_order_relaxed);
+   out.contentBytes = s_lastContentBytes.load(std::memory_order_relaxed);
+@@ -1680,6 +1820,7 @@ void shutdown() noexcept {
+   s_bindGeneration = 1;
+   s_pendingInvalidations.store(0, std::memory_order_release);
+   s_pendingCacheClears.store(0, std::memory_order_release);
++  s_pendingMemoryInvalidations.store(0, std::memory_order_release);
+   s_stats = {};
+ }
+ 
+@@ -1739,6 +1880,8 @@ void clear_copy_texture_cache() noexcept {
+ 
+ void clear_static_texture_cache() noexcept { s_pendingCacheClears.fetch_add(1, std::memory_order_release); }
+ 
++void invalidate_texture_memory() noexcept { s_pendingMemoryInvalidations.fetch_add(1, std::memory_order_release); }
++
+ void alias_copy_texture(const void* src, const void* dest) noexcept {
+   const auto it = g_gxState.copyTextures.find(src);
+   if (it == g_gxState.copyTextures.end() || !it->second) {
+@@ -1786,6 +1929,10 @@ void forget_memory(const void* lo_, const void* hi_) noexcept {
+   const auto in = [lo, hi](const void* p) {
+     return reinterpret_cast<uintptr_t>(p) >= lo && reinterpret_cast<uintptr_t>(p) < hi;
+   };
++  if (!s_hashMemo.empty()) {
++    // (a picture hashed in there this frame is not the next one made there)
++    absl::erase_if(s_hashMemo, [&](const auto& kv) { return in(kv.first.data); });
++  }
+   // (called on every free: nothing to do unless an EFB copy was made in there)
+   const size_t copies = absl::erase_if(g_gxState.copyTextures, [&](const auto& kv) { return in(kv.first); });
+   const size_t aliases =
+@@ -1827,6 +1974,7 @@ void move_memory(const void* from_, const void* to_, size_t size) noexcept {
+     }
+   }
+   const auto either = [&](const void* p) { return in(p, from, size) || in(p, to, size); };
++  absl::erase_if(s_hashMemo, [&](const auto& kv) { return either(kv.first.data); }); // (its bytes moved)
+   const size_t erased = absl::erase_if(g_gxState.copyTextures, [&](const auto& kv) { return either(kv.first); }) +
+                         absl::erase_if(s_copyAliases, [&](const auto& kv) { return either(kv.first) || either(kv.second); });
+   // the references keep the textures; a new copy to either address makes its own
+-- 
+2.47.0

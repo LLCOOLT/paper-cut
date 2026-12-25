@@ -28,12 +28,60 @@ static char sMessage[400];
  * signals' handler, read by the fault handlers below. */
 static volatile int sQuitting;
 
+/* Windows: the block shared with Paper Cut.exe (port/include/port/crash_share.h), for a crash no handler here sees */
+#ifdef _WIN32
+static void shareQuitting(void);
+static void shareLine(const char* line);
+static void shareContext(void);
+#else
+#define shareQuitting() ((void)0)
+#define shareLine(line) ((void)(line))
+#define shareContext() ((void)0)
+#endif
+
 void portCrashQuitStarted(void) {
     sQuitting = 1;
+    shareQuitting();
 }
 
 int portCrashQuitting(void) {
     return sQuitting;
+}
+
+/* where the main thread was (portStallStage, portStallWait: port/platform.h), for a stall's report. Literal strings
+   only, read from the watchdog's thread; the times in the watchdog's seconds (sStallTicks) */
+static const char* volatile sStallStageWhat;
+static const char* volatile sStallWaitWhat;
+static volatile int sStallTicks, sStallStageAt, sStallWaitAt;
+
+/* the main thread's alone: the longest step since portStallLongest was last asked */
+unsigned long long ssNetMs(void);
+static unsigned long long sStepAt;
+static unsigned sLongestMs;
+static const char* sLongestWhat;
+
+void portStallStage(const char* what) {
+    const unsigned long long now = ssNetMs();
+    if (sStallStageWhat != NULL && now - sStepAt > sLongestMs) {
+        sLongestMs = now - sStepAt < 1000000u ? (unsigned)(now - sStepAt) : 1000000u;
+        sLongestWhat = sStallStageWhat;
+    }
+    sStepAt = now;
+    sStallStageAt = sStallTicks;
+    sStallStageWhat = what;
+}
+
+unsigned portStallLongest(const char** what) {
+    const unsigned ms = sLongestMs;
+    *what = sLongestWhat != NULL ? sLongestWhat : "?";
+    sLongestMs = 0;
+    sLongestWhat = NULL;
+    return ms;
+}
+
+void portStallWait(const char* what) {
+    sStallWaitAt = sStallTicks;
+    sStallWaitWhat = what;
 }
 
 void portCrashSetMessage(const char* text) {
@@ -92,6 +140,7 @@ void portCrashSetReportPath(const char* path) {
 
 void portCrashSetContext(const char* text) {
     snprintf(sContext, sizeof(sContext), "%s", text);
+    shareContext();
 }
 
 /* the last log lines (a ring), written at the report's end: what led up to it */
@@ -115,6 +164,7 @@ void portCrashLogLine(const char* text) {
             line[i] = ' '; /* one line each */
         }
     }
+    shareLine(line);
     /* the longer ring a report file takes (portCrashLogKeep): the same line, a copy */
     {
         char* keep = sKeep[__atomic_fetch_add(&sKeepNext, 1, __ATOMIC_RELAXED) % KEEP_LINES];
@@ -144,6 +194,7 @@ size_t portCrashLogKeep(char* out, size_t size) {
 
 void portCrashSetGpu(const char* text) {
     snprintf(sGpu, sizeof(sGpu), "%s", text != NULL ? text : "");
+    shareContext();
 }
 
 const char* portCrashGpu(void) {
@@ -291,6 +342,9 @@ static void checkAddressSpace(void) {
 #include <signal.h>
 #include <stdarg.h>
 #include <string.h>
+#include <wchar.h>
+#include <intrin.h>
+#include "port/crash_share.h"
 
 /* A thread context's program counter, frame and stack pointers and StackWalk64's machine: x64, or
  * ARM64 (Windows on ARM, cmake/toolchains/windows-arm64-clang.cmake). */
@@ -317,10 +371,98 @@ static wchar_t sReportPathW[1024];
  * rather than writing its own over it */
 static volatile LONG sReported;
 
+/* --- the block shared with Paper Cut.exe (port/include/port/crash_share.h) --- */
+static PortCrashShareSlot* sShare;
+
+static void shareCopy(char* to, size_t size, const char* from) {
+    size_t i;
+    for (i = 0; i + 1 < size && from[i] != '\0'; i++) {
+        to[i] = from[i];
+    }
+    to[i] = '\0';
+}
+
+/* this program's slot, taken once ($TTYD_STARTER_PID: started by Paper Cut.exe, which made the block) */
+static void shareOpen(void) {
+    static int sTried;
+    const char* starter;
+    wchar_t name[64];
+    HANDLE map;
+    PortCrashShare* block;
+    LONG me;
+    int i;
+    if (sTried) {
+        return;
+    }
+    sTried = 1;
+    starter = getenv("TTYD_STARTER_PID");
+    if (starter == NULL || atol(starter) <= 0) {
+        return;
+    }
+    swprintf(name, sizeof(name) / sizeof(name[0]), PORT_CRASH_SHARE_NAME, (unsigned long)atol(starter));
+    map = OpenFileMappingW(FILE_MAP_READ | FILE_MAP_WRITE, FALSE, name);
+    if (map == NULL) {
+        return; /* (an older Paper Cut.exe, or started some other way) */
+    }
+    block = (PortCrashShare*)MapViewOfFile(map, FILE_MAP_READ | FILE_MAP_WRITE, 0, 0, sizeof(PortCrashShare));
+    CloseHandle(map); /* (the view keeps it) */
+    if (block == NULL || block->magic != PORT_CRASH_SHARE_MAGIC || block->size != (long)sizeof(PortCrashShare)) {
+        return;
+    }
+    me = (LONG)GetCurrentProcessId();
+    for (i = 0; i < PORT_CRASH_SHARE_SLOTS && sShare == NULL; i++) {
+        if (InterlockedCompareExchange((volatile LONG*)&block->slot[i].pid, me, 0) == 0) {
+            sShare = &block->slot[i];
+        }
+    }
+    if (sShare == NULL) {
+        return;
+    }
+    sShare->reported = sReported;
+    sShare->quitting = sQuitting;
+    printf("[crash] Paper Cut.exe keeps this run's crash details too (slot %d)\n", i - 1);
+    fflush(stdout);
+}
+
+static void shareQuitting(void) {
+    if (sShare != NULL) {
+        sShare->quitting = 1;
+    }
+}
+
+static void shareLine(const char* line) {
+    if (sShare != NULL) {
+        const long n = InterlockedIncrement((volatile LONG*)&sShare->next) - 1;
+        shareCopy(sShare->log[(unsigned long)n % PORT_CRASH_SHARE_LINES], PORT_CRASH_SHARE_LINE, line);
+    }
+}
+
+static void shareContext(void) {
+    if (sShare != NULL) {
+        shareCopy(sShare->context, sizeof(sShare->context), sContext);
+        shareCopy(sShare->gpu, sizeof(sShare->gpu), sGpu);
+    }
+}
+
 static void reportPathSet(void) {
     if (sReportPath[0] == '\0' ||
         MultiByteToWideChar(CP_UTF8, 0, sReportPath, -1, sReportPathW, (int)(sizeof(sReportPathW) / sizeof(wchar_t))) == 0) {
         sReportPathW[0] = 0;
+    }
+    shareOpen();
+    if (sShare != NULL) {
+        char build[160];
+        size_t i;
+        snprintf(build, sizeof(build), "version: %s, built %s %s", PORT_REGION_SHORT " (" PORT_GAME_ID ")", __DATE__,
+                 __TIME__);
+        sShare->path[0] = 0;
+        for (i = 0; i + 1 < sizeof(sShare->path) / sizeof(sShare->path[0]) && sReportPathW[i] != 0; i++) {
+            sShare->path[i] = (unsigned short)sReportPathW[i];
+        }
+        sShare->path[i] = 0;
+        shareCopy(sShare->version, sizeof(sShare->version), sVersion);
+        shareCopy(sShare->build, sizeof(sShare->build), build);
+        shareContext();
     }
 }
 
@@ -369,6 +511,9 @@ static void reportBegin(const char* what) {
         return;
     }
     sReported = 1;
+    if (sShare != NULL) {
+        sShare->reported = 1; /* (Paper Cut.exe leaves this report as it is) */
+    }
     n = snprintf(buf, sizeof(buf),
                  "%sPaper Cut %s report\nversion: %s, built %s %s\ngame: %s\n%s%s%s%s%s%s%s%s%simage: %p\n", sVersion,
                  what, PORT_REGION_SHORT " (" PORT_GAME_ID ")", __DATE__, __TIME__, sContext[0] != '\0' ? sContext : "?",
@@ -566,9 +711,49 @@ static void onInvalidParameter(const wchar_t* expr, const wchar_t* func, const w
  * main thread's stack (where the game is stuck) and exit with status 4. */
 static volatile LONG sFrames;
 static HANDLE sMainThread;
+static int sFilterOn; /* the crash handler installed (portCrashInit) */
+
+/* The unhandled-exception filter is one per process, and the last to set it has it: an overlay or a library
+ * loaded later (a recording or chat overlay's DLL, a driver's) can take it, and a crash then writes no report.
+ * Every 128 frames ours is put back; the first time another had it, the log says whose. */
+static void filterKeep(void) {
+    static int sSaid;
+    LPTOP_LEVEL_EXCEPTION_FILTER prev;
+    if (!sFilterOn || sQuitting) {
+        return;
+    }
+    prev = SetUnhandledExceptionFilter(onException);
+    if (prev != onException && !sSaid) {
+        HMODULE mod = NULL;
+        char name[MAX_PATH] = "?";
+        sSaid = 1;
+        if (prev != NULL &&
+            GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                               (LPCSTR)(uintptr_t)prev, &mod)) {
+            GetModuleFileNameA(mod, name, sizeof(name));
+        }
+        printf("[crash] another crash handler had taken over (%s): Paper Cut's is back\n",
+               prev == NULL ? "none set" : strrchr(name, '\\') != NULL ? strrchr(name, '\\') + 1 : name);
+        fflush(stdout);
+    }
+}
 
 void portWatchdogFrame(void) {
-    InterlockedIncrement(&sFrames);
+    if ((InterlockedIncrement(&sFrames) & 127) == 0) {
+        filterKeep();
+    }
+}
+
+/* the main thread's marks (portStallStage, portStallWait), before its stack: a stack that can't be read (a thread in a
+   system wait) still says what it was doing (online_story_69f's guest, of1: "no frame for 60 s", nothing more) */
+static void stallMarksOut(void) {
+    const char* const stage = sStallStageWhat;
+    const char* const wait = sStallWaitWhat;
+    out("\n*** stall: the main thread's last step: %s (%d s before)\n", stage != NULL ? stage : "none said",
+        sStallTicks - sStallStageAt);
+    if (wait != NULL) {
+        out("*** stall: the main thread waits in: %s (for %d s)\n", wait, sStallTicks - sStallWaitAt);
+    }
 }
 
 static DWORD WINAPI watchdog(void* arg) {
@@ -576,6 +761,7 @@ static DWORD WINAPI watchdog(void* arg) {
     LONG last = -1;
     for (;;) {
         Sleep(1000);
+        sStallTicks++;
         if (sFrames != last || portIsPaused() || sBootWaiting) {
             last = sFrames;
             idle = 0;
@@ -589,6 +775,7 @@ static DWORD WINAPI watchdog(void* arg) {
             ctx.ContextFlags = CONTEXT_FULL;
             GetThreadContext(sMainThread, &ctx);
             reportBegin("stall");
+            stallMarksOut();
             out("\n*** stall: no frame for %d s; main thread:\n", secs);
             symbolsReady(proc);
             printFrame(proc, CTX_PC(ctx)); /* even if the walk below cannot start (a thread in a system wait) */
@@ -710,6 +897,20 @@ static DWORD WINAPI bootStall(void* arg) {
     return 0;
 }
 
+/* Ends no exception filter ever sees: a fast fail raised as an exception (older Windows, some runtimes), heap
+ * corruption (0xC0000374) and a fail-fast exception reach the vectored handlers first, if anything here does.
+ * Their report is written then; nothing is handled (the search goes on, and Windows ends the process). The
+ * ones that skip even these (__fastfail on Windows 8 and later) get Paper Cut.exe's report (crash_share.h). */
+static LONG WINAPI onFatalFirstChance(EXCEPTION_POINTERS* info) {
+    const DWORD code = info->ExceptionRecord->ExceptionCode;
+    if ((code == 0xC0000374u /* STATUS_HEAP_CORRUPTION */ || code == 0xC0000409u /* STATUS_STACK_BUFFER_OVERRUN */ ||
+         code == 0xC0000602u /* STATUS_FAIL_FAST_EXCEPTION */) &&
+        !sQuitting && !sReported) {
+        reportException(info->ExceptionRecord, info->ContextRecord, GetCurrentThread());
+    }
+    return EXCEPTION_CONTINUE_SEARCH;
+}
+
 static void bootStallWatch(void) {
     HANDLE h = CreateThread(NULL, 64 * 1024, bootStall, NULL, 0, NULL);
     if (h != NULL) {
@@ -727,8 +928,10 @@ void portCrashInit(void) {
         ULONG guarantee = 64 * 1024;
         SetThreadStackGuarantee(&guarantee);
         SetUnhandledExceptionFilter(onException);
+        AddVectoredExceptionHandler(0, onFatalFirstChance); /* (last in line: only what nobody else takes) */
         _set_invalid_parameter_handler(onInvalidParameter);
         signal(SIGABRT, onAbort);
+        sFilterOn = 1;
     }
     if (wd != NULL && atoi(wd) > 0) {
         DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &sMainThread, 0, FALSE,
@@ -743,6 +946,24 @@ void portCrashInit(void) {
 static void crashTestInvalid(void) {
     FILE* volatile none = NULL;
     fclose(none); /* (the C runtime's invalid parameter handler, then its abort()) */
+}
+
+/* tests' "fastfail": the process ends at once, no handler in it runs (Paper Cut.exe's report: crash_share.h) */
+static void crashTestFastFail(void) {
+    portLogPipeDrain(500); /* (the test's own line in the log first: nothing runs after this) */
+    __fastfail(7); /* FAST_FAIL_FATAL_APP_EXIT */
+}
+
+/* tests' "takeover": another program's filter takes the process's (an overlay's DLL), which would end it with
+ * no report; filterKeep puts ours back before the crash that follows */
+static LONG WINAPI foreignFilter(EXCEPTION_POINTERS* info) {
+    (void)info;
+    TerminateProcess(GetCurrentProcess(), 3);
+    return EXCEPTION_EXECUTE_HANDLER;
+}
+
+static void crashTestTakeover(void) {
+    SetUnhandledExceptionFilter(foreignFilter);
 }
 
 /* (Windows asks a program to end with window messages, which SDL turns into SDL_EVENT_QUIT, or
@@ -821,6 +1042,14 @@ static void reportPathSet(void) {}
 /* (tests' invalid-parameter crash: Windows only; an abort() here) */
 static void crashTestInvalid(void) {
     abort();
+}
+
+/* (tests' fast fail and filter takeover: Windows only; an abort() and nothing) */
+static void crashTestFastFail(void) {
+    abort();
+}
+
+static void crashTestTakeover(void) {
 }
 #if defined(__linux__)
 /* (loadSymbols below) the executable's load address and name, for the report's image line */
@@ -1488,11 +1717,23 @@ void portWatchdogFrame(void) {
     __atomic_fetch_add(&sFrames, 1, __ATOMIC_RELAXED);
 }
 
+/* the main thread's marks (portStallStage, portStallWait), before its stack */
+static void stallMarksOut(void) {
+    const char* const stage = sStallStageWhat;
+    const char* const wait = sStallWaitWhat;
+    out("\n*** stall: the main thread's last step: %s (%d s before)\n", stage != NULL ? stage : "none said",
+        sStallTicks - sStallStageAt);
+    if (wait != NULL) {
+        out("*** stall: the main thread waits in: %s (for %d s)\n", wait, sStallTicks - sStallWaitAt);
+    }
+}
+
 static void onStall(int sig, siginfo_t* si, void* uc) {
     (void)sig;
     (void)si;
     fflush(stdout);
     reportBegin("stall");
+    stallMarksOut();
     out("\n*** stall: no frame for %d s; main thread:\n", (int)sStallSecs);
     printStack(contextPC(uc), 0);
     reportEnd();
@@ -1514,6 +1755,7 @@ static void* watchdog(void* arg) {
     for (;;) {
         int frames;
         sleepSeconds(1);
+        sStallTicks++;
         frames = __atomic_load_n(&sFrames, __ATOMIC_RELAXED);
         if (frames != last || portIsPaused() || sBootWaiting) {
             last = frames;
@@ -1524,6 +1766,7 @@ static void* watchdog(void* arg) {
             /* the main thread exits from its handler; if it cannot run it
              * (the signal blocked, or stuck in the kernel), exit anyway */
             sleepSeconds(10);
+            stallMarksOut();
             out("\n*** stall: no frame for %d s; the main thread did not report its stack\n", secs);
             _Exit(4);
         }
@@ -1800,7 +2043,15 @@ void portCrashTestFrame(void) {
     printf("[crash test] %s after %d frames\n", sKind, sAt);
     fflush(stdout);
     sAt = 0;
-    if (strcmp(sKind, "abort") == 0) {
+    if (strcmp(sKind, "takeover") == 0) {
+        crashTestTakeover(); /* (and a plain crash 600 frames on, once the handler is back) */
+        snprintf(sKind, sizeof(sKind), "segv");
+        sAt = sFrame + 600;
+        return;
+    }
+    if (strcmp(sKind, "fastfail") == 0) {
+        crashTestFastFail();
+    } else if (strcmp(sKind, "abort") == 0) {
         abort();
     } else if (strcmp(sKind, "invalid") == 0) {
         crashTestInvalid();

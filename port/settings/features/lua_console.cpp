@@ -14,6 +14,7 @@
 #include "port/settings.h"
 #include "port/statesync.h"
 #include "port/tr.h"
+#include "../settings_ui.h"
 #include "port/ui_kit.h"
 
 #include <SDL3/SDL.h>
@@ -61,9 +62,11 @@ void consoleWindow() {
   ImGui::SetNextWindowSize(ImVec2(display.x * 0.6f, display.y * 0.4f), ImGuiCond_FirstUseEver);
   if (!ImGui::Begin(portTrLabel("Lua console###lua_console"), &sOpen, ImGuiWindowFlags_NoFocusOnAppearing)) {
     sFocused = false;
+    portUiNoteWindow(); // (folded up: its title bar)
     ImGui::End();
     return;
   }
+  portUiNoteWindow(); // (its buttons and its scrolling by touch, the page closed)
   // the way back while it has the focus (Escape, B with the page open, Android's back, the mouse's back): closed
   const bool focused = ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows);
   if (focused && sFocused && (ImGui::IsKeyPressed(ImGuiKey_Escape, false) || ImGui::IsMouseClicked(3))) {

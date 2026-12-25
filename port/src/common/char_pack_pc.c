@@ -19,6 +19,7 @@
 #include "port/luigi.h"
 #include "port/mods.h"
 #include "port/play_as_picks.h"
+#include "port/safe_path.h"
 #include "port/settings.h"
 #include "pmario_sound.h"
 
@@ -162,7 +163,7 @@ static void* readFile(const Pack* p, const char* rel, size_t max, size_t* size) 
     long long n;
     uint8_t* data;
     *size = 0;
-    if (strstr(rel, "..") != NULL || rel[0] == '/' || rel[0] == '\\' || strchr(rel, ':') != NULL) {
+    if (!portPathInside(rel)) {
         return NULL;
     }
     if (p->zip) {

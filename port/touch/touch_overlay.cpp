@@ -17,7 +17,8 @@
 // - Left side: a floating analog stick (it centres where the finger lands),
 //   and above it a D-pad (touch_dpad: always, or off).
 // - Fixed: nothing on the screen (a menu, a panel, a help box, a dialog) moves, hides, fades or resizes the
-//   controls, and content never moves for them. A tap on a control is the
+//   controls, and content never moves for them; only an on-screen keyboard hides those it has no use for
+//   (textEntryUses). A tap on a control is the
 //   control's; one elsewhere is the menu's.
 //   Right side: A (large), B, X, Y in the GameCube arrangement, and the
 //   yellow C-stick below and left of B (above the buttons when held upright);
@@ -119,6 +120,7 @@ extern "C" int portSettingsOwnsPoint(float x, float y); // port/settings/setting
 extern "C" void portSettingsToggle(void);                 // port/settings/settings_ui.cpp
 extern "C" int portSettingsPageBack(void);                // port/settings/settings_ui.cpp
 extern "C" int portSettingsPageIsOpen(void);              // port/settings/settings_ui.cpp
+extern "C" int portSettingsBoxUp(void);                   // port/settings/settings_ui.cpp
 extern "C" void portShotRequest(const char* name);        // port/src/aurora/shot_aurora.c (tests)
 extern "C" void portFrameAdvanceHold(int hold);           // port/src/common/practice_pc.c: the game held
 extern "C" int portFrameAdvanceHeld(void);
@@ -946,6 +948,41 @@ bool held(int c) {
   return false;
 }
 
+// An on-screen keyboard is up (portMenuTextEntry: the text page's, the Online tab's, the game's name entry): the
+// controls it reads stay, where they are, with the stick (its hand) and Menu (the settings, and the layout editor by
+// holding it); the rest have no use there and sat on its keys. True with no keyboard up.
+bool textEntryUses(int c) {
+  const unsigned pads = portMenuTextEntryPads();
+  if (pads == 0) {
+    return true;
+  }
+  switch (c) {
+  case kStick:
+  case kMenu:
+    return true;
+  case kCStick:
+    return (pads & PORT_MENU_ENTRY_C) != 0; // (the keys under it take their own taps: hitTest)
+  case kDpad:
+    return offsetOf(kStick).hidden; // (the stick hidden in the layout editor: the D-pad is the hand's)
+  case kA:
+    return (pads & PAD_BUTTON_A) != 0;
+  case kB:
+    return (pads & PAD_BUTTON_B) != 0;
+  case kX:
+    return (pads & PAD_BUTTON_X) != 0;
+  case kY:
+    return (pads & PAD_BUTTON_Y) != 0;
+  case kL:
+    return (pads & PAD_TRIGGER_L) != 0;
+  case kR:
+    return (pads & PAD_TRIGGER_R) != 0;
+  case kStart:
+    return (pads & PAD_BUTTON_START) != 0;
+  default:
+    return false;
+  }
+}
+
 // The controls that come and go: shown now (and always while held, or while
 // the layout is edited).
 bool shown(int c) {
@@ -954,6 +991,9 @@ bool shown(int c) {
   }
   if (settingsPageUp()) {
     return c == kB; // (the full settings page over the game: B alone, its way back out, as a controller's B)
+  }
+  if (!sEditing && !textEntryUses(c)) {
+    return false; // (an on-screen keyboard up: AUTO sat on its "8" on a phone held sideways)
   }
   if (sEditing || held(c)) {
     return true;
@@ -1139,7 +1179,7 @@ Control hitTest(const Layout& l, float px, float py) {
   // with a selection list up, a control takes a finger on itself only, not the thumb's width around it: on a
   // landscape phone the controls sit over the picture, and the Start menu's keys beside them (the Settings
   // home's Modes key by the stick, a page's Back key by the C-stick) took no tap
-  const bool menuUnder = portMenuOpen() && onPicture(l, px, py);
+  const bool menuUnder = (portMenuOpen() || portMenuTextEntryPads() != 0) && onPicture(l, px, py);
   for (int c = kA; c < kControlCount; c++) {
     if (!shown(c)) {
       continue;
@@ -3538,6 +3578,20 @@ extern "C" void portTouchEvent(const SDL_Event* event) {
       }
       return;
     }
+    if (portSettingsBoxUp() && !sEditing) {
+      // a question or notice over the game waits for its answer: a finger on it is Dear ImGui's (settings_ui.cpp),
+      // one beside it does nothing in the game (a camera drag, a ping, a control's own action); the three-bar
+      // button opens Settings, as before
+      Layout l;
+      int ww = 0;
+      int wh = 0;
+      SDL_GetWindowSize(window(), &ww, &wh);
+      const float x = event->tfinger.x * static_cast<float>(ww), y = event->tfinger.y * static_cast<float>(wh);
+      if (portSettingsOwnsPoint(x, y) || !computeLayout(l) || !shown(kMenu) ||
+          controlDistance(l, kMenu, x, y) > 1.35f) {
+        return;
+      }
+    }
     if (!touchPlays()) {
       // the screen was touched: the controls come back and this touch counts
       sGamepadInUse = false;
@@ -3725,6 +3779,11 @@ extern "C" void portTouchEvent(const SDL_Event* event) {
           const float nx = (f->x0 - l.area.picX) / l.area.picW;
           const float ny = (f->y0 - l.area.picY) / l.area.picH;
           if (nx >= 0.f && nx < 1.f && ny >= 0.f && ny < 1.f) {
+            // (input parity, as the mouse's left click: the partner out is its ability, an NPC or a spot A checks
+            // walks Mario up and presses A there (menu_tap_pc.c, field_click_pc.c); anywhere else, the ping)
+            if (!portMenuBackOpen()) {
+              portMenuFieldClick(nx, ny);
+            }
             portPingClick(nx, ny);
           }
         }
@@ -3790,9 +3849,17 @@ extern "C" void portTouchDraw(void) {
   decideTakeOver();
   stillStep(sFrame); // (tests: the frame before's drawn state against the watch's first: portTouchTestStill)
   sDrawnSig = 1;     // (nothing drawn this frame unless the end of this function says what was)
+  // (an on-screen keyboard up: the controls it has no use for hidden, textEntryUses)
+  static bool sTextEntry;
+  if ((portMenuTextEntryPads() != 0) != sTextEntry) {
+    sTextEntry = !sTextEntry;
+    std::fprintf(stderr, sTextEntry ? "[touch] an on-screen keyboard: only the controls it uses\n"
+                                    : "[touch] all the controls back: the on-screen keyboard closed\n");
+  }
   // The controls are fixed: nothing on the screen moves, hides, fades or resizes them (no
   // avoidance code of any kind; a menu or panel under them sits where it sits). They go only for a
-  // controller of player 1's (or the keyboard), for the full settings page over the game, and in the layout
+  // controller of player 1's (or the keyboard), for the full settings page over the game, those an on-screen
+  // keyboard has no use for while it is up, and in the layout
   // editor, which is the player's own.
   // (the full settings page open over the game: hidden while it is, every control let go; back as it closes)
   // (under the page only B is shown, shown(): its way back out; the rest let go as the page opens)
@@ -3920,7 +3987,8 @@ extern "C" void portTouchDraw(void) {
       sDiscN++;
     }
   }
-  ImDrawList* dl = ImGui::GetForegroundDrawList();
+  // (a question or notice over the game lies over the controls: its buttons were under them on a phone)
+  ImDrawList* dl = portSettingsBoxUp() && !sEditing ? ImGui::GetBackgroundDrawList() : ImGui::GetForegroundDrawList();
   if (sEditing) {
     // nothing pressed; the ones held lifted (a little larger) over their shadows
     for (bool& b : lit) {
@@ -4100,6 +4168,31 @@ extern "C" void portTouchTestFinger(float x, float y, int down) {
   pushFinger(down == 2 ? SDL_EVENT_FINGER_MOTION : down ? SDL_EVENT_FINGER_DOWN : SDL_EVENT_FINGER_UP, 3001, x, y);
 }
 
+// a finger at window fraction x, y goes to a control as shown now (hitTest's reach), not to the key or row under it
+extern "C" int portTouchTestTakes(float x, float y) {
+  Layout l;
+  int ww = 0;
+  int wh = 0;
+  SDL_GetWindowSize(window(), &ww, &wh);
+  if (!sVisible || sEditing || !computeLayout(l)) {
+    return 0;
+  }
+  const float px = x * static_cast<float>(ww), py = y * static_cast<float>(wh);
+  if (portSettingsOwnsPoint(px, py)) {
+    return 0; // (a window's over the game)
+  }
+  const bool menuUnder = (portMenuOpen() || portMenuTextEntryPads() != 0) && onPicture(l, px, py);
+  for (int c = kA; c < kControlCount; c++) {
+    if (shown(c) && controlDistance(l, c, px, py) <= (menuUnder ? 1.f : 1.35f) &&
+        !(c == kCStick && onPicture(l, px, py) &&
+          portMenuKeyInZone((px - l.area.picX) / l.area.picW, (py - l.area.picY) / l.area.picH))) {
+      return 1;
+    }
+  }
+  return !offsetOf(kStick).hidden &&
+         std::hypot(px - l.c[kStick].x, py - l.c[kStick].y) <= l.c[kStick].r * (menuUnder ? 1.f : 1.5f);
+}
+
 // a control drawn now covers window fraction x, y (a finger there is the control's, not the menu's under it)
 extern "C" int portTouchTestCovered(float x, float y) {
   float d[kMaxDiscs][3];
@@ -4108,7 +4201,7 @@ extern "C" int portTouchTestCovered(float x, float y) {
   SDL_GetWindowSize(window(), &ww, &wh);
   const int n = portTouchDiscs(&d[0][0], kMaxDiscs);
   const float px = x * static_cast<float>(ww), py = y * static_cast<float>(wh);
-  for (int i = 0; i < n; i++) {
+  for (int i = 0; i < n && !portSettingsOwnsPoint(px, py); i++) {
     if ((px - d[i][0]) * (px - d[i][0]) + (py - d[i][1]) * (py - d[i][1]) <= d[i][2] * d[i][2]) {
       return 1;
     }

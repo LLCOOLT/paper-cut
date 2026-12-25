@@ -93,6 +93,10 @@ void portModGameShopSet(void* items, int i, int item, int price);
 void portModsBattleEndEvent(void);
 int portModsDamageEvent(int damage, int attackerSide, int targetSide);
 void portModsItemEvent(int item);
+/* the formation event (API 3): a native mod listens; a field fight's kinds (count 1-5) given to each, the new count
+ * back (master_quest_aurora.c's formation step, after the Lua mods') */
+int portModsFormationWanted(void);
+int portModsFormationEvent(const char* area, const char* map, short* units, int count);
 /* The API a running mod's code was built for (0: none running; 1 the old
  * ttyd_mod.h, which still loads in this release; 2 and up papercut_mod_api.h). */
 int portModHostApiOf(const char* modId);

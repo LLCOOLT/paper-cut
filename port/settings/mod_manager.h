@@ -20,6 +20,10 @@ namespace modmgr {
 // Lua mod), or a texture file (to the textures folder). A mod with the id
 // of one installed replaces it; the one replaced goes to <user>/mods_old.
 void install(const std::string& path);
+// A linked game's texture pack (texpack_games.h): the folder, .zip, .7z or .rar copied as it is (an archive other
+// than a zip unpacked) to <user>/textures/<folder>/<its name>, through the same queue, progress and results; one of
+// the same name moved to mods_old first. game: its name as the result says it ("Paper Mario").
+void installTexturesFor(const std::string& path, const std::string& folder, const std::string& game);
 
 // The system's file or folder dialog, its choices installed. The desktop has
 // both; Android both (content URIs; a folder from its own folder picker, its

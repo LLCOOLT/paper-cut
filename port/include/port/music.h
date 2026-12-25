@@ -14,12 +14,15 @@
  * field track, its battle music as another battle track, chosen once per room;
  * event music, jingles and fanfares are left alone.
  * Your music ("custom_music", on by default): a file in the music folder in
- * the user folder named after a track (BGM_STG1_NOK1.ogg; music/tracks.txt
- * lists the names, written there the first time) plays in place of it, looped
- * (at its LOOPSTART/LOOPLENGTH or LOOPEND tags, or a WAV's sampler loop, else
- * the whole file), at the music volume. WAV always; OGG, MP3 and FLAC when
- * their decoders are in libs/audio_decoders (stb_vorbis.c, dr_mp3.h,
- * dr_flac.h; music_pc.c uses each one that is there).
+ * the user folder named after a track (BGM_STG1_NOK1.ogg, or its readable name,
+ * petalburg.ogg: port/include/port/music_names.h; music/tracks.txt and
+ * docs/MUSIC_TRACKS.md list the names) plays in place of it, looped (at a
+ * <name>.loop file's LOOPSTART/LOOPLENGTH or LOOPEND lines, else its own
+ * LOOPSTART/LOOPLENGTH or LOOPEND tags, or a WAV's sampler loop, else the whole
+ * file), at the music volume. WAV and Ogg Opus (.opus) always; OGG, MP3 and FLAC
+ * when their decoders are in libs/audio_decoders (stb_vorbis.c, dr_mp3.h,
+ * dr_flac.h; music_pc.c uses each one that is there). Mods' music/ folders are
+ * read the same way (portMusicSetModFiles below).
  * "Shuffle includes your music" ("music_shuffle_custom"): the shuffle also
  * picks the music folder's files: ones named after a field or battle track
  * join that track's kind, any others the field tracks (in music/battle/, the
@@ -84,14 +87,42 @@ void portMusicMix(short* out, unsigned frames);
  * Fights the game keeps the field's music for (the Great Tree's time bomb, the
  * end after the last battle, Glitzville's) pass: that music plays. */
 void portMusicBattleCheck(const char* bgmName, int battleFlags);
+/* BGM channel ch (0, 1) plays one of the remake's own files now */
+int portMusicChannelIsRemake(int ch);
+/* 1 when the player's own choice says what game track id plays as in this room: the music shuffle, the Jukebox, a file
+ * of theirs or a mod's, a picked battle theme or place, the sound editor, Nostalgic Tunes, another game's soundtrack.
+ * What the remake would do with the track then doesn't apply */
+int portMusicPlayersOwn(int id);
+/* 1 when game track id would play from the disc in this room: nothing of the player's, no other game's soundtrack (the
+ * remake's isn't looked at) */
+int portMusicFromDisc(int id);
+/* BGM channel ch (0, 1) plays the disc's own stream now, heard (not going out, not held) */
+int portMusicChannelIsDisc(int ch);
+/* the room's file (BGM channel 0) as one that goes on through a fight (port/remake_fight_music.h), or as any */
+void portMusicFieldFight(int on);
+/* the room's file (BGM channel 0) at a level for each part of its piece (port/remake_music_zones.h: RMZ_TRACKS) */
+void portMusicZoneLevels(const float* level);
+/* the room's file (BGM channel 0) kept where it is while a fight holds its channel silent, the remake's only */
+void portMusicFieldPause(int on);
+/* the next stream to start with a remake file begins ms later (the room's music before it still going out); 0 at once */
+void portMusicStartAfter(unsigned ms);
+/* pmario_sound.c: the BGM table's index of a track's name (or of the id it encodes), 0 none */
+int portPsndBgmIndex(const char* name);
 
-/* battle_seq_command.c BattleCommandDisplay, each frame the command ring or one of its lists is up (Mario's, or
- * the partner's: partner 1). A battle's music with a Think layer (the remake's) turns to it as the remake does: once
- * the menu has been up for BTL_CMD_CHANGE_TIME_MARIO/_PARTY ms, crossfading over BTL_BGM_CROSSFADE_TIME ms, and
- * back over the same crossfade when the menu goes (remake_music.h portRemakeMusicThinkTimes, read from the player's
- * files). Without those values: 2000 ms and 1000 ms, plainly chosen. Tests: $TTYD_MUSIC_THINK_MS "delay,fade" (ms)
- * over both. */
-void portMusicBattleMenuUp(int partner);
+/* battle_seq_command.c BattleCommandDisplay, each frame a battle command is being chosen (Mario's, or the partner's:
+ * partner 1), from the ring's opening through its lists, the target choice and back. A battle's music with a Think
+ * layer (the remake's) turns to it as the remake does: BTL_CMD_CHANGE_TIME_MARIO/_PARTY ms after the player first has
+ * a button or a direction that chooses held (chose 1: A, left or right; the mouse's the same), crossfading over
+ * BTL_BGM_CROSSFADE_TIME ms, and back over the same crossfade when the command is settled (remake_music.h
+ * portRemakeMusicThinkTimes, read from the player's files). Without those values: 2000 ms and 1000 ms, plainly chosen.
+ * Someone who isn't there hears no change. Tests: $TTYD_MUSIC_THINK_MS "delay,fade" (ms) over both,
+ * $TTYD_MUSIC_THINK_PRESS=0 from the menu's first frame. */
+void portMusicBattleMenuUp(int partner, int chose);
+/* battle_seq.c btlseqAct, the command settled (here or, online, in its player's game): the music comes back and the
+ * next one waits for the player anew. goesOn 1: what was settled leaves the turn's choice to be made (a swap of
+ * places, an answer to the audience, a Quick Change): the thinking, or the wait for it, goes on until the menu is
+ * back */
+void portMusicBattleCommandMade(int goesOn);
 
 /* pmario_sound.c psndMain, each frame: a soundtrack setting changed (Audio > Soundtrack, the area battle themes,
  * Link the remake / Paper Mario 64 / Super Paper Mario, the remake look's hold, the music folder's files), from the
@@ -103,16 +134,32 @@ void portMusicFollowSettings(void);
 /* pmario_sound.c: BGM channel idx (0, 1) started again on the track it plays, through psndBGMOn's own path (the
  * source picked anew), keeping its psbgm state but the stream; 1 if it did. */
 int portPsndBgmRestart(int idx);
+extern int gPortTestStreamsBusy; /* tests (the script's streams_busy): 1, a BGM start finds every stream channel busy */
+int portPsndBgmOwed(int idx); /* 1: channel idx is silent, a restart owes it its track (retried by portMusicFollowSettings) */
+
+/* Mods' music (docs/MODDING.md "music/: music packs"): port/mods/mods.cpp hands over the music/ files of the mods
+ * on, the higher mod's first (a mod's zip's copied out to the cache folder first), each a file on disk named as the
+ * music folder's are (a track's game name or readable name, port/include/port/music_names.h; PM64_..., SPM_..., a
+ * remake title), with its mod's name, and battle 1 for music/battle/'s. They come before the music folder's (the
+ * higher mod wins, then the folder), and play while their mod is on, whatever Your music is set to; a track no file
+ * names plays as it would without them. What plays now follows a change at once. Called again with the same files
+ * changes nothing. Tests: $TTYD_MUSIC_MODS="<folder>;<folder>" (a mod's folder each, the first highest) hands over
+ * their music/ files as the mods would, for the headless build, which has no mods. */
+void portMusicSetModFiles(const char* const* paths, const char* const* mods, const int* battle, int count);
+/* how many the mods handed over */
+int portMusicModFileCount(void);
 
 /* The settings page: the music folder, and the files in it again (count). */
 const char* portMusicFolder(void);
 int portMusicRescan(void);
+/* How many looks portMusicRescan has made: a page listing the folder itself lists it again when this changes. */
+int portMusicRescans(void);
 /* The track a file plays for now on a stream channel (its file name), or NULL. */
 const char* portMusicPlaying(void);
 /* Where the file playing on a stream channel whose name has named in it is: 1 with ms (milliseconds into the part
  * playing) and intro (1 while its intro plays before it), 0 none playing. Any thread. */
 int portMusicPlaceMs(const char* named, float* ms, int* intro);
-/* Which of OGG, MP3, FLAC this build reads (bits 1, 2, 4; WAV always). */
+/* Which of OGG, MP3, FLAC, Ogg Opus this build reads (bits 1, 2, 4, 8; WAV always). */
 int portMusicFormats(void);
 /* The loop finder (port/settings/features/loop_finder.cpp; Experimental: lab "loop_finder"): a whole file decoded
  * (stereo, interleaved, malloc'd: the caller frees *pcm), at most maxFrames, with its own loop tags (0, 0: none):
@@ -129,6 +176,8 @@ extern int (*gPortMusicLoopOverride)(const char* path, unsigned* loopStart, unsi
  * after, at the file's own rate) as <folder>/<track>_seam<N>_<from>_<to>.wav, for tools/port/remake_music_check.py
  * to compare with its own decode of the same file. */
 int portMusicLogOn(void);
+/* the frame the music log's lines are stamped with ("[music log] frame N: ..."), for other files' log lines */
+unsigned portMusicLogFrame(void);
 /* sound.c's SoundSSSetVolCh: stream channel chan's volume set from -> to (0-127) by who (the caller's note, or
  * NULL: the last one portMusicLogWho gave) */
 void portMusicLogVol(int chan, int from, int to);
@@ -145,6 +194,12 @@ void portMusicPortMapChange(void);
 /* Tests ("where bgm"): the BGM channels heard now (a track on them, not fading out or held), their names joined
    into out; returns how many */
 int portMusicBgmHeard(char* out, int size);
+/* the gain the remake's silences (the menu's, port/remake_snd_env.h) hold BGM channel ch's file at now; 1 none, or
+   no remake file */
+float portMusicSilenceNow(int ch);
+/* 1 when the remake has its own piece for fight track id on BGM channel ch, where the GameCube starts none
+   (port/fight_bgm.h): a win, by the fight's music playing now; Bowser's theme at the Glitz Pit */
+int portMusicFightOwn(int id, int ch);
 
 #ifdef __cplusplus
 }

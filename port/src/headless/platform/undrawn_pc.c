@@ -19,6 +19,7 @@ void VIWaitForRetrace(void);
 
 static int sUndrawn, sSinceDrawn = 1, sDrawFrames = 1;
 static unsigned sFrame, sCount;
+static unsigned sDrawnCount; /* game frames drawn so far (portDrawnCount) */
 
 #define PASS_SLOTS 2048
 static int newDrawPass(void) {
@@ -62,6 +63,7 @@ int portBatterySkipDraw(void) {
         sMode = v != NULL ? atoi(v) : 0;
     }
     if (sMode <= 0) {
+        sDrawnCount++;
         return 0;
     }
     newPass = newDrawPass();
@@ -83,6 +85,7 @@ int portBatterySkipDraw(void) {
             fflush(stdout);
         }
     } else {
+        sDrawnCount++;
         sDrawFrames = sSinceDrawn;
         sSinceDrawn = 1;
     }
@@ -100,6 +103,10 @@ int portBatteryUndrawn(void) {
 
 int portDrawFrames(void) {
     return sDrawFrames;
+}
+
+unsigned portDrawnCount(void) {
+    return sDrawnCount;
 }
 
 int portDrawFramesPose(void) {

@@ -10,6 +10,7 @@
 #include "port/settings.h"
 #include "port/luigi_setting.h"
 #include "port/spm.h" /* portSpmPixlSpreadCarryOver */
+#include "mario/mariost.h" /* (portInterpRetraceF: gp) */
 #include "battle/battle_unit.h"
 #include "port/directors_cut.h"
 #include "port/dungeon_master.h"
@@ -126,6 +127,18 @@ BOOL portInterpPlaysHere(void) {
 
 void portInterpOneShotDraw(void* callback) {
     (void)callback;
+}
+void portInterpOwnFramePass(void* callback) {
+    (void)callback;
+}
+f32 portInterpRetraceFDraw(void) {
+    return portInterpRetraceF();
+}
+f32 portInterpFrameT(void) {
+    return 0.0f;
+}
+f32 portInterpRetraceF(void) {
+    return gp != NULL ? (f32)gp->retraceCount : 0.0f;
 }
 BOOL portInterpScratchOwns(const void* entry) {
     (void)entry;
@@ -276,7 +289,25 @@ const char* portTextLanguageDir(void) {
     return NULL;
 }
 
-const char* portRemakeTextLangMsg(const char* tag, const char* langDir, int lang) {
+int portRemakeTextLangActive(void) {
+    return 0;
+}
+
+/* no remake text headless: the places keep the game's names (port/include/port/place_names.h) */
+int portRemakeVivianLinked(void) {
+    return 0;
+}
+
+int portRemakePlaceText(const char* label, int lang, char* out, size_t outSize) {
+    (void)label;
+    (void)lang;
+    (void)out;
+    (void)outSize;
+    return 0;
+}
+
+const char* portRemakeTextLangMsg(const char* tag, const char* langDir, int lang, const char* original) {
+    (void)original;
     (void)tag;
     (void)langDir;
     (void)lang;
@@ -362,6 +393,10 @@ void portDirectorsCutRel(const char* rel, const PortDirectorsCutSelect* selects,
 void portRemakeAmbushRel(const char* rel, const PortDirectorsCutEnemy* ambushes) {
     (void)rel;
     (void)ambushes;
+}
+void portFieldTrialFoesRel(const char* rel, const PortDirectorsCutEnemy* foes) {
+    (void)rel;
+    (void)foes;
 }
 void* portDirectorsCutSelect(void* select) {
     return select;
@@ -835,8 +870,8 @@ float portPauseTabScale(int n) {
  * the menu on it) and Dizzy Stomp's name and description (pm64_badges_aurora.c), in Aurora's words.
  * Nothing is drawn; a message that is there keeps the "missing message" lines out of the log. */
 const char* portHeadlessMsg(const char* tag) {
-    static char sDesc[256];
-    char name[64];
+    static char sDesc[640];
+    char name[96];
     if (strcmp(tag, "pc_menu_kiroku") == 0) {
         return msgSearch("msg_menu_kiroku");
     }
@@ -854,12 +889,12 @@ const char* portHeadlessMsg(const char* tag) {
         return portTrGame("Quit Paper Cut. It asks first, and says if there is progress since your last save.");
     }
     if (strcmp(tag, "pc_pm64_dizzy_stomp") == 0) {
-        return portPm64BadgeEnglish(PORT_PM64_BADGE_DIZZY_STOMP);
+        static char sName[96];
+        portPm64DizzyStompText(sName, sizeof(sName), sDesc, sizeof(sDesc));
+        return sName;
     }
     if (strcmp(tag, "pc_pm64_dizzy_stomp_desc") == 0) {
-        if (!portPm64BadgeText(PORT_PM64_BADGE_DIZZY_STOMP, name, sizeof(name), sDesc, sizeof(sDesc))) {
-            snprintf(sDesc, sizeof(sDesc), "%s", portPm64BadgeEnglish(PORT_PM64_BADGE_DIZZY_STOMP));
-        }
+        portPm64DizzyStompText(name, sizeof(name), sDesc, sizeof(sDesc));
         return sDesc;
     }
     return NULL;

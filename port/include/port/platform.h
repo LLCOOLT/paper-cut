@@ -45,6 +45,12 @@ void portCrashQuitSignalsInit(void);
 void portCheckHostAddress(const void* p, const char* what);
 /* a frame completed ($TTYD_WATCHDOG, crash_pc.c) */
 void portWatchdogFrame(void);
+/* A stall's report names where the main thread was: the last step of its frame said (portStallStage) and a wait under
+ * way that can block (portStallWait, NULL once it's over). String literals only (the watchdog's thread reads them) */
+void portStallStage(const char* what);
+/* the longest of those steps (ms) since this was last asked, and which; the main thread's to ask */
+unsigned portStallLongest(const char** what);
+void portStallWait(const char* what);
 /* This build's region, for messages: "Japan", "US" or "Europe" (PORT_GAME_ID
  * G8MJ01, G8ME01, G8MP01); PORT_REGION_SHORT as in the version names. */
 #if defined(VERSION_G8MP01)
@@ -124,6 +130,17 @@ void* portInterpScratchAlloc(u32 size);
 /* A draw callback (a DispCallback) that makes textures once, the first time it is drawn (the Punies'): a draw list
  * with it is not drawn again in such a frame (as extdrv's extMakeTexture; interp_aurora.c) */
 void portInterpOneShotDraw(void* callback);
+/* A draw callback whose work is the game's own frame's alone (a capture of the picture shown, made once: Art
+ * Attack's, Supernova's, Kiss Thief's, the images' shadows): in-between frames skip it, so a game frame whose list
+ * has it new is drawn, never left undrawn for the display's pace (battery_aurora.c; other new draws are shown by the
+ * in-between frames around an undrawn game frame, which draw its list) */
+void portInterpOwnFramePass(void* callback);
+/* gp->retraceCount as an in-between frame t of the way to the next game frame sees it (the count itself in the game's
+ * own frame): a draw that moves by the count moves between game frames too (interp_aurora.c) */
+f32 portInterpRetraceF(void);
+/* how far an in-between frame is from the game frame drawn to the next (0 in the game's own frame, and with
+ * $TTYD_INTERP_SMOOTH_FIX=0): a clock the draw steps (the remake's) moves between game frames too */
+f32 portInterpFrameT(void);
 /* whether a smartEntry* came from that arena */
 BOOL portInterpScratchOwns(const void* entry);
 /* memory.c: the game heaps' frees held during such a frame, done after the game's next own draw (marioStDisp) */

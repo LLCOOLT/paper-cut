@@ -163,6 +163,10 @@ int portCosmeticsTexColours(const void* data, int* rgb, int n);
 /* AutoInk: an outline's Auto line beside a part (slot part) in colour rgb (0xRRGGBB): the part's shade, as the game's
  * line is of the part's own colour; -1 for a slot that isn't one. */
 int portCosmeticsAutoInk(int outlineSlot, int part, int rgb);
+/* AutoInkAt: the same, texel by texel: the game's own ink there (ink, 0xRRGGBB) beside a part whose game colour is
+ * ref, now rgb: the ink moved as the part's colour moved (its hue turned, its saturation and lightness scaled), so the
+ * line keeps the darkness the game gives it against that part; ink itself while rgb is ref. -1 for a negative input. */
+int portCosmeticsAutoInkAt(int ink, int ref, int rgb);
 /* SlotPart: the GameCube part slot recolours, as its region (the remake's generic tint, for a model or slot with no
  * rule of its own): v[0..10] hue, half, soft, satMin, lMin, lMax, ref h, s, l, satMax, grey (1 or 0); 0 if no
  * model's part has that slot (an outline, the status bar's, the menus'). */

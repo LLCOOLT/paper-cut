@@ -10,6 +10,7 @@
 #include "../launcher_style.h"
 #include "../mod_manager.h"
 #include "../mods_try.h"
+#include "../texpack_games.h"
 #include "../settings_ui.h" // gPortLauncherShown
 #include "../file_util.h"
 
@@ -72,6 +73,7 @@ std::set<std::string> sHandled; // installed or put aside (sLock)
 bool sHandledRead = false;      // (sLock)
 std::atomic<bool> sWanted{false}, sRunning{false};
 std::atomic<int> sOffered{0}; // moves on with each new offer (the notice)
+std::atomic<unsigned> sLinked{1}; // the games linked, a bit each (texpack_games.h), as the UI thread last saw them
 
 std::string userDir() { return portSettingsUserPath() != nullptr ? portSettingsUserPath() : "."; }
 std::string seenPath() { return userDir() + "/mods_pickup_seen.txt"; }
@@ -220,7 +222,26 @@ void scan(const std::string& dir, std::map<std::string, Watch>& seen, int64_t st
     Item item;
     item.key = key;
     item.offer.path = path;
-    {
+    // a linked game's texture pack: one opened with Get from Browse's Texture packs list, or one that names its game
+    // (a Dolphin pack's R8P... folder, an N64 pack's PAPER MARIO): to that game's folder, not the mods folder
+    int game = 0;
+    const std::string opened = modbrowse::openedTitle({stem(name)}, &game);
+    if (game == 0) {
+      try {
+        game = texgames::guess(path);
+      } catch (const std::exception&) {
+        game = 0; // (a damaged download: read as the installer reads it, below)
+      }
+    }
+    if (game > 0 && (sLinked.load() & (1u << game)) != 0) {
+      static const char* const kKinds[texgames::kCount] = {"a texture pack", "a Paper Mario texture pack",
+                                                           "a Super Paper Mario texture pack",
+                                                           "a Sticker Star texture pack"};
+      item.offer.name = !opened.empty() ? opened : isDir ? name : stem(name);
+      item.offer.kind = kKinds[game];
+      item.offer.fromBrowser = !opened.empty();
+      item.offer.game = game;
+    } else {
       modmgr::Recognised r;
       try {
         r = modmgr::recognise(path); // (a .7z or .rar too: read in place, nothing unpacked)
@@ -375,7 +396,12 @@ void installOffer(const std::string& path) {
       if (it->offer.canInstall) {
         std::printf("[pickup] install %s\n", it->offer.name.c_str());
         std::fflush(stdout);
-        modmgr::install(path); // (a copy: the one in Downloads stays)
+        if (it->offer.game > 0) { // (a linked game's texture pack: to <user>/textures/<its folder>, texpack_games.h)
+          const texgames::Game& g = texgames::kTexGames[it->offer.game];
+          modmgr::installTexturesFor(path, g.folder, g.name);
+        } else {
+          modmgr::install(path); // (a copy: the one in Downloads stays)
+        }
       }
       handled(it->key);
       sItems.erase(it);
@@ -398,6 +424,11 @@ void dismissOffer(const std::string& path) {
 }
 
 void pickupTick() {
+  unsigned linked = 0;
+  for (int g = 0; g < texgames::kCount; g++) {
+    linked |= texgames::linked(g) ? 1u << g : 0u; // (read here, on the UI thread: the watcher reads the bits)
+  }
+  sLinked = linked;
   const bool want = available() && *watchSetting() != 0 && !downloads().empty();
   sWanted = want;
   if (want && !sRunning.exchange(true)) {
@@ -437,7 +468,7 @@ void pickupBanner(bool inLauncher, float scale) {
         continue; // (gone: its Not now isn't drawn, so no other press lands on it this frame)
       }
       ImGui::SameLine();
-      if (modtry::available()) {
+      if (modtry::available() && o.game == 0) { // (a linked game's pack isn't a mod to try)
         // (mods_try.h: installed for this session only; then put aside, as Install puts it)
         std::snprintf(text, sizeof(text), "%s##pickuptry%d", portTr("Try it"), n);
         if (button(text)) {

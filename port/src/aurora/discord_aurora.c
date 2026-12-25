@@ -1,5 +1,6 @@
 /* Discord status's view of the game (port/settings/features/discord.cpp): the
  * map Mario is on, whether a battle runs, and how far the story is. */
+#include "port/file_in_play.h"
 #include "driver/seqdrv.h"
 #include "driver/swdrv.h"
 #include "evt/evt_story.h"
@@ -30,7 +31,7 @@ int portDiscordStory(int* chapter, int* level) {
                                   STORY_STG8_00_START, STORY_STG9_00_EPILOGUE};
     PouchData* pouch;
     int story, i;
-    if (gp == NULL || chapter == NULL || level == NULL || (seqGetSeq() != SEQ_GAME && seqGetSeq() != SEQ_BATTLE)) {
+    if (gp == NULL || portGameOpening() || chapter == NULL || level == NULL || (seqGetSeq() != SEQ_GAME && seqGetSeq() != SEQ_BATTLE)) {
         return 0;
     }
     story = swStoryPeek();
