@@ -58,6 +58,9 @@ North America (US)
 Europe (EU)
 欧洲（EU）
 
+damaged
+已损坏
+
 a save
 有存档
 

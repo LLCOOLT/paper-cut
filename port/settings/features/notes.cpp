@@ -637,7 +637,7 @@ struct Register {
     portSettingsAddChoiceOf("Multiplayer", "Paper notes",
                             "Notes other players left on the ground, from set phrases, and yours for them: stand by one "
                             "and press {NOTE} to read and rate it, hold {NOTE} elsewhere for a quick wheel of notes to leave, or "
-                            "use the Start menu's Online tab. Off, none are fetched or shown.",
+                            "use the Start menu's Multiplayer tab. Off, none are fetched or shown.",
                             0, "paper_notes_choice",
                             [] {
                               const int* on = portSettingsFind("paper_notes");

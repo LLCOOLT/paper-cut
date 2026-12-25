@@ -57,8 +57,14 @@ La semilla y los ajustes son los del enlace permanente.
 One text for the seed and every choice that makes the game: share it, and the same game comes out on any computer or phone of the same version.
 Un solo texto para la semilla y cada elección que hace la partida: compártelo y sale la misma partida en cualquier ordenador o móvil de la misma versión.
 
-Not a permalink (they start with PC1-).
-No es un enlace permanente (empiezan por PC1-).
+Not a permalink (they start with PC and a number, like PC1-).
+No es un enlace permanente (empiezan por PC y un número, como PC1-).
+
+This permalink is from a newer Paper Cut: update to play it.
+Este enlace permanente es de un Paper Cut más nuevo: actualiza para jugarlo.
+
+An older seed: its places are as in 0.7.0 and before. A new seed uses the newest logic.
+Una semilla antigua: sus lugares son los de la 0.7.0 y anteriores. Una semilla nueva usa la lógica más reciente.
 
 Not a permalink: its settings can't be read.
 No es un enlace permanente: sus ajustes no se pueden leer.

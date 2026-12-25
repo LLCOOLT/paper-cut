@@ -1,0 +1,7 @@
+# ledge-drops: see tools/port/gen_lang.py
+
+Ledge drops
+Sauts de balcon
+
+Where the remake lets Mario jump over a railing on a balcony or stairs and drop to the floor below, the walls over the railing are gone. Walking still stops at the railing.
+Là où le remake laisse Mario sauter la rambarde d'un balcon ou d'un escalier et tomber à l'étage du dessous, les murs au-dessus de la rambarde disparaissent. En marchant, la rambarde l'arrête toujours.

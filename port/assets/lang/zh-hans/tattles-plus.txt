@@ -53,7 +53,7 @@ In a raid, {BOSS} has {HP} max HP for two players, and a quarter more for each p
 在突袭中，{BOSS}在两名玩家时最大HP是{HP}，每多一名玩家增加四分之一。<p>每周突袭都会借用另外两个头目的攻击。第2阶段会出现护壳，第3阶段的狂怒只有所有人都 Superguard 才能挡住。<k>
 
 Floor {FLOOR} of the Pit of 1000! That's, like, ten Pits of 100 Trials stacked on top of each other.<p>There's a rest every 10 floors, a boss every 50, and a new rule every 100. Pace yourself, Mario!<k>
-Pit of 1000 的第{FLOOR}层！这就像把十个 Pit of 100 Trials 叠在一起一样。<p>每10层有一次休息，每50层有一个头目，每100层有一条新规则。注意节奏哦，马力欧！<k>
+Pit of 1000 的第{FLOOR}层！这就像把十个100层地下城叠在一起一样。<p>每10层有一次休息，每50层有一个头目，每100层有一条新规则。注意节奏哦，马力欧！<k>
 
 This floor's part of a roguelike run. Every fight we win, we get to pick one of three rewards.<p>And if we go down, the whole run's over. Your own pouch is safe, though. This run lent you everything!<k>
 这一层是肉鸽挑战的一部分。每赢一场战斗，我们就能从三个奖励中选一个。<p>要是我们倒下了，整个挑战就结束了。不过你自己的钱包是安全的，这次挑战的东西全是借给你的！<k>
@@ -65,13 +65,19 @@ The Paper Tower! It's made of rooms from all over, stacked into one big climb.<p
 纸之塔！它由各地的房间堆叠而成，是一座巨大的高塔。<p>到塔顶共三十层：纸一样薄的缝隙、要滚过去的矮墙、阵阵狂风……而且每五层就有一场战斗。<k>
 
 Whoa, a trophy room right under Rogueport! Everything you've done is on show down here.<p>The Crystal Stars you've found sit on their pedestals, and the bosses you've beaten stand around as cut-outs.<p>Stand on the middle and your achievements show up!<k>
-哇，Rogueport 的正下方居然有一间奖杯室！你做过的一切都在这里展示。<p>你找到的 Crystal Star 摆在台座上，你打败过的头目化作纸板人像站在周围。<p>站到中间，你的成就就会显示出来！<k>
+哇，恶棍镇的正下方居然有一间奖杯室！你做过的一切都在这里展示。<p>你找到的 Crystal Star 摆在台座上，你打败过的头目化作纸板人像站在周围。<p>站到中间，你的成就就会显示出来！<k>
+
+Star Haven! This is where friends and rivals from all kinds of adventures gather.<p>The bosses you've beaten wait here for a rematch, so pick any fight you like.<p>And talk to the partners standing around, too!<k>
+Star Haven！来自各种冒险的伙伴和对手都聚集在这里。<p>你打败过的头目正在这里等着再战，想打哪一场都可以。<p>也别忘了和周围的搭档聊聊！<k>
 
 So this is your house, Mario? The Mario Bros.' very own home... Aww, it's adorable!<p>And there's a pipe right in the yard that goes straight to Rogueport. Talk about an easy trip home!<k>
-这就是你的家吗，马力欧？马力欧兄弟自己的家……哇，好可爱！<p>院子里还有一根水管直通 Rogueport。回家可真方便！<k>
+这就是你的家吗，马力欧？马力欧兄弟自己的家……哇，好可爱！<p>院子里还有一根水管直通恶棍镇。回家可真方便！<k>
 
 Ooh, so this is the inside of your house! It's way cozier than I pictured.<p>So this is where you rest up between adventures? I'm totally putting this in my notes!<k>
 哦，原来这就是你家里面！比我想象的舒服多了。<p>你就是在这里休息，准备下一次冒险的吗？我一定要记到笔记里！<k>
 
 Ooh, so this is the inside of your house! It's way cozier than I pictured.<p>So this is where you rest up between adventures? I'm totally putting this in my notes!<p>And look at that shelf! Our trophies, all lined up in a row. Stand in front of it to read what each one's for.<k>
 哦，原来这就是你家里面！比我想象的舒服多了。<p>你就是在这里休息，准备下一次冒险的吗？我一定要记到笔记里！<p>快看那个架子！我们的奖杯排成一排。站到它前面就能看到每个奖杯是为什么得的。<k>
+
+A screening room! You can watch the scenes from our adventure all over again down here.<p>I wonder if I look good on the big screen...<k>
+放映室！在这下面可以重温我们冒险中的场景。<p>不知道我上大银幕好不好看……<k>

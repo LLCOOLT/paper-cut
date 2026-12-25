@@ -42,8 +42,8 @@ Where would you like to go?
 Stay here
 ここに　いる
 
-Stop at Riverside Station on the way?
-とちゅうで　リバーサイド駅に　とまりますか？
+Stop at Riverside Station\non the way?
+とちゅうで　リバーサイド駅に\nとまりますか？
 
 Stop at Riverside
 リバーサイド駅で　とまる
@@ -96,8 +96,8 @@ Charlieton sells in Boggly Woods by the Great Tree's pipe, and a Toad salesman w
 In chapter 7, Petalburg's hint is enough for Twilight Town's: Glitzville and Boggly Woods are skipped on the way back to Fahr Outpost.
 7しょうで　ハナハナ村の　手がかりだけで　ウスグラ村の　手がかりに　なります：サイハテ村へ　もどる　とちゅうの　ウーロン街と　ふしぎの森は　とばせます
 
-Jump stands between the castaways' camp and Skull Rock once Bobbery has joined, the Pirate's Grotto's floating barrels back after chapter 5 (two, as in the remake), and the jungle's Fuzzies stay. The barrels and the Fuzzies from the next room.
-バレルが　なかまに　なったら　キャンプと　ドクロ岩の　あいだに　ジャンプだい　5しょうの　あと　海賊の　どうくつの　うかぶ　タルが　ふたつ　もどり　ジャングルの　チョロボンは　のこります　タルと　チョロボンは　つぎの　へやから
+Jump stands between the castaways' camp and Skull Rock once Bobbery has joined, the Pirate's Grotto's floating barrels back after chapter 5 (two, as in the remake), and the jungle's Fuzzies stay. After chapter 5, Sushie can also swim from the Grotto's hidden dock, where Cortez's ship lay, out to the beach. The barrels, the Fuzzies and that way out from the next room.
+バレルが　なかまに　なったら　キャンプと　ドクロ岩の　あいだに　ジャンプだい　5しょうの　あと　海賊の　どうくつの　うかぶ　タルが　ふたつ　もどり　ジャングルの　チョロボンは　のこります　5しょうの　あとは　コルテスの　ふねが　あった　かくし　ふなつきばから　スシーで　はまべまで　およいで　でられます　タルと　チョロボンと　その　みちは　つぎの　へやから
 
 Pipes for the long walks back and forth: Twilight Town and the Creepy Steeple both ways once the Steeple has been reached, and the Palace of Shadow's riddle tower back to its gate.
 長い　ゆききの　ための　ドカン：オドロン寺院に　ついた　あとは　ウスグラ村と　寺院の　おうふく　やみのきゅうでんの　なぞの　とうから　入口へ
@@ -105,8 +105,8 @@ Pipes for the long walks back and forth: Twilight Town and the Creepy Steeple bo
 The Director's Cut sewer pipe rooms open from the room before the Pit of 100 Trials, and their last pipe asks where to: Rogueport's plaza, and each chapter's town once its Crystal Star is in. Travel to stays as it is.
 １００階ダンジョンの　前の　部屋から　ディレクターズカットの　どかん部屋に　入れるように　なり　さいごの　どかんで　行き先を　えらべます：ゴロツキタウンの　ひろばと　スターストーンを　手に入れた　しょうの　町　『行き先』は　そのままです
 
-The Save Blocks and Heart Blocks the remake added: Boggly Woods, Twilight Trail, the Steeple, the Pirate's Grotto, the Excess Express, Riverside Station, the X-Naut Fortress and the Palace of Shadow.
-リメイクで　ついかされた　セーブブロックと　ハートブロック：ふしぎの森・ウスグラの道・オドロン寺院・海賊のどうくつ・リッチリッチエクスプレス・リバーサイド駅・メガバッテンのアジト・やみのきゅうでん
+The Save Blocks and Heart Blocks the remake added: the Pit of 100 Trials' entrance, Boggly Woods, Twilight Trail, the Steeple, the Pirate's Grotto, the Excess Express, Riverside Station, the X-Naut Fortress and the Palace of Shadow.
+リメイクで　ついかされた　セーブブロックと　ハートブロック：１００かい　ダンジョンの　いりぐち・ふしぎの森・ウスグラの道・オドロン寺院・海賊のどうくつ・リッチリッチエクスプレス・リバーサイド駅・メガバッテンのアジト・やみのきゅうでん
 
 The remake's new ambushes: on the path to Shhwonk Fortress, in the Pirate's Grotto and an Elite X-Naut in the X-Naut Fortress. From the next room.
 リメイクの　あたらしい　まちぶせ：スットンとりでへの　道　海賊の　どうくつ　そして　メガバッテンのアジトの　エリートぐんだんいん　つぎの　へやから

@@ -1,0 +1,64 @@
+# Come to me, Go to them, Call everyone (port/src/common/statesync_call_pc.inc), in Português (Brasil): an English line, then its translation, then a blank line.
+
+Come to me
+Venha até mim
+
+They're asked, and land beside you when they say yes.
+A pergunta é feita e, com um sim, chega ao seu lado.
+
+Go to them
+Ir até lá
+
+You land beside them: good when you're stuck.
+Você chega ao lado: bom quando fica preso.
+
+Call everyone
+Chamar todos
+
+Everyone is asked to come to you.
+Todos recebem a pergunta se vêm até você.
+
+Called.
+Chamado feito.
+
+You land there once the menu is closed.
+Você chega lá quando o menu fechar.
+
+They play Mario, who leads the way: go to them instead.
+Joga com o Mario, que vai na frente: vá até lá você.
+
+Their Paper Cut doesn't take calls yet.
+O Paper Cut do outro lado ainda não recebe chamados.
+
+Not in a room that anyone can find.
+Não em uma sala que qualquer um pode achar.
+
+One call every 10 seconds.
+Um chamado a cada 10 segundos.
+
+They're not here now.
+Não está aqui agora.
+
+Come over?
+Vamos lá?
+
+%s calls you. You land beside them.
+%s chama você. Você chega bem ao lado.
+
+Go
+Ir
+
+%s is coming.
+%s está vindo.
+
+%s: not now.
+%s: agora não.
+
+%s is busy now.
+%s está ocupado agora.
+
+%s can't come.
+%s não pode vir.
+
+Go to Mario
+Ir até o Mario

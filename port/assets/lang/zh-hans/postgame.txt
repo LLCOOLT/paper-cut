@@ -5,7 +5,7 @@ Trophy room
 奖杯室
 
 A room under Rogueport that fills as you play: the Crystal Stars on their pedestals, the bosses you've beaten as paper cut-outs, and a plaque for each achievement (stand on the pedestal to read them). Its ways out lead into Rogueport's underground.
-Rogueport Underground 的一个房间，会随着游戏进度逐渐充实：台座上的 Crystal Stars、以纸片剪影展示的已击败头目，以及每项成就的铭牌（站上台座即可阅读）。出口通往 Rogueport Underground。
+恶棍镇地下的一个房间，会随着游戏进度逐渐充实：台座上的 Crystal Stars、以纸片剪影展示的已击败头目，以及每项成就的铭牌（站上台座即可阅读）。出口通往恶棍镇地下。
 
 Load a save file to visit it.
 读取存档后即可前往。

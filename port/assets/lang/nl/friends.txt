@@ -1,0 +1,235 @@
+# Friends: their pages, the question, the room of two (port/src/aurora/pause_friends_aurora.inc, port/src/common/friends_pc.c), in Nederlands: an English line, then its translation, then a blank line.
+
+Play with %s
+Spelen met %s
+
+Open the room
+Kamer openen
+
+You host, on your adventure: they come in the same way, with no code.
+Jij bent gastheer, in jouw avontuur: ze komen net zo binnen, zonder code.
+
+Wait for them
+Wachten
+
+It asks again every 20 seconds until they're there.
+Vraagt het elke 20 seconden opnieuw, tot ze er zijn.
+
+Asks once more for your friend.
+Vraagt nog een keer naar je vriend.
+
+Back to your own game.
+Terug naar je eigen spel.
+
+%s wants to be friends
+%s wil vrienden zijn
+
+{A} opens their page: Add as friend is the yes.
+{A} opent de pagina: Als vriend toevoegen is het ja.
+
+Play together, mute them, or remove them.
+Samen spelen, dempen of verwijderen.
+
+Not finished: the line dropped as you became friends. It's done by itself when you next play together.
+Niet af: de lijn viel weg toen jullie vrienden werden. Het komt vanzelf goed als jullie weer samen spelen.
+
+Choose someone in the room, then Add as friend.
+Kies iemand in de kamer en dan Als vriend toevoegen.
+
+Played before...
+Eerder gespeeld met...
+
+Played before
+Eerder gespeeld met
+
+People you've played with online: their room again, or a letter.
+Mensen met wie je online speelde: weer hun kamer, of een brief.
+
+Their emotes, arrows, calls and letters don't reach you. They aren't told.
+Emotes, pijlen, oproepen en brieven bereiken je niet. Ze horen er niets van.
+
+Remove friend
+Vriend verwijderen
+
+They can't call you, write to you or open your room together any more. They aren't told.
+Geen oproepen, brieven of samen een kamer meer. Ze horen er niets van.
+
+Add as friend
+Als vriend toevoegen
+
+They asked you: {A} says yes.
+Je bent gevraagd: {A} zegt ja.
+
+Asked. It's done once they say yes too.
+Gevraagd. Klaar zodra de ander ook ja zegt.
+
+You're friends: play together from Friends, with no code.
+Jullie zijn vrienden: speel samen via Vrienden, zonder code.
+
+They need Paper Cut 0.7.1 to be friends.
+De ander heeft Paper Cut 0.7.1 nodig om vrienden te zijn.
+
+Friends are made between a host and a guest: do it when one of you hosts.
+Vrienden worden kan tussen gastheer en gast: doe het als een van jullie gastheer is.
+
+Not on this connection: play in a room with a code.
+Niet met deze verbinding: speel in een kamer met een code.
+
+Then you play together with no code. They're asked too, and only your two devices know.
+Daarna spelen jullie samen zonder code. De ander wordt ook gevraagd, en alleen jullie twee apparaten weten het.
+
+They go back to their own adventure, and can't come back in this time.
+Terug naar het eigen avontuur, en deze keer niet meer binnen.
+
+Remove and close
+Verwijderen en sluiten
+
+Removed, and the room is closed to new players: only those who were in it can come back.
+Verwijderd, en de kamer is dicht voor nieuwe spelers: alleen wie er al was kan terugkomen.
+
+The same person?
+Dezelfde persoon?
+
+%s is on your friends list already.
+%s staat al op je vriendenlijst.
+
+Yes, the same person
+Ja, dezelfde persoon
+
+The one on your list is replaced by this one.
+Die op je lijst wordt vervangen door deze.
+
+No, someone else
+Nee, iemand anders
+
+Both are on your list.
+Allebei op je lijst.
+
+New players
+Nieuwe spelers
+
+Kept out: only those who have been in this room can come in. Those who are here stay.
+Blijven buiten: alleen wie al in deze kamer was kan binnenkomen. Wie er is, blijft.
+
+Kept out
+Blijven buiten
+
+Let in
+Mogen erin
+
+Left and right (or {A}) turn the page.
+Links en rechts (of {A}) slaan de bladzijde om.
+
+{B} goes back.
+{B} gaat terug.
+
+Here now
+Nu hier
+
+Not finished
+Niet af
+
+Played today
+Vandaag gespeeld
+
+Played yesterday
+Gisteren gespeeld
+
+Played %d days ago
+%d dagen geleden gespeeld
+
+Asked
+Gevraagd
+
+Asked you
+Vraagt jou
+
+You said yes.
+Je zei ja.
+
+Asked: it's done once they say yes too.
+Gevraagd: klaar zodra de ander ook ja zegt.
+
+Removed.
+Verwijderd.
+
+Opening your room with %s...
+Je kamer met %s gaat open...
+
+Looking for %s...
+Zoeken naar %s...
+
+This isn't %s's room.
+Dit is niet de kamer van %s.
+
+%s isn't there yet.
+%s is er nog niet.
+
+Asking again in %d seconds.
+Over %d seconden opnieuw.
+
+Someone else opened it. You weren't let into their game.
+Iemand anders heeft hem geopend. Je bent niet in dat spel gelaten.
+
+Open the room and they can come in, or wait for them.
+Open de kamer zodat ze binnen kunnen, of wacht.
+
+Room open: waiting for %s.
+Kamer open: wachten op %s.
+
+They choose to play with you on their Multiplayer page: no code needed.
+Op de Multiplayer-pagina kiezen ze om met jou te spelen: geen code nodig.
+
+Kept on this device only.
+Alleen op dit apparaat bewaard.
+
+No friends yet. In a room: Players, choose them, then Add as friend.
+Nog geen vrienden. In een kamer: Spelers, kies iemand, dan Als vriend toevoegen.
+
+Show QR code
+QR-code tonen
+
+Your friend scans it with their phone, and Paper Cut opens on this room.
+Je vriend scant hem met de telefoon en Paper Cut opent in deze kamer.
+
+Scan to join
+Scan om mee te doen
+
+Your friend scans this with their phone's camera, and Paper Cut opens on this room.
+Je vriend scant dit met de camera van de telefoon en Paper Cut opent in deze kamer.
+
+Not shown while Streamer mode is on.
+Niet te zien als Streamermodus aan is.
+
+This is you: your seat, your computer and your connection.
+Dit ben jij: je plek, je computer en je verbinding.
+
+{A} opens their page: friends, mute and more.
+{A} opent de pagina: vrienden, dempen en meer.
+
+You're friends already.
+Jullie zijn al vrienden.
+
+Your friends list is full: remove someone first.
+Je vriendenlijst is vol: verwijder eerst iemand.
+
+It can't be saved on this device now.
+Het kan nu niet op dit apparaat worden opgeslagen.
+
+That player isn't here any more.
+Die speler is er niet meer.
+
+Not finished yet: play together once by code.
+Nog niet af: speel één keer samen met een code.
+
+Be friends with %s? You can then play together without a code.
+Vrienden worden met %s? Dan kunnen jullie samen spelen zonder code.
+
+Is this the same %s as in your friends list?
+Is dit dezelfde persoon, %s, als op je vriendenlijst?
+
+Someone else
+Iemand anders
+
+You and %s are friends now.
+Jij en %s zijn nu vrienden.

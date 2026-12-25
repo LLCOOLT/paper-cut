@@ -1,0 +1,7 @@
+# The launcher's first reading of the disc images, behind a stage (port/settings/launcher_ui.cpp startWork), in ko: an English line, then its translation, then a blank line.
+
+Reading your game
+게임을 읽는 중
+
+Reading your game's disc image. Only the first time with a new or changed image.
+게임의 디스크 이미지를 읽고 있습니다. 새 이미지나 변경된 이미지일 때 처음 한 번만 걸립니다.

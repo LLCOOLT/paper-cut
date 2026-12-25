@@ -1,52 +1,52 @@
-# The setup page's partly-on packs and Custom's list (0.7.0: enhancement_presets.cpp, pause_presets_aurora.c). English until the translation pass fills them.
+# The setup page's partly-on packs and Custom's list (0.7.0: enhancement_presets.cpp, pause_presets_aurora.c): an English line, then its translation, then a blank line.
 
 Custom: %s
-Custom: %s
+Personalizzata: %s
 
 Your settings differ from %s in 1 place.
-Your settings differ from %s in 1 place.
+Le tue impostazioni differiscono da %s in 1 punto.
 
 Your settings differ from %s in %d places.
-Your settings differ from %s in %d places.
+Le tue impostazioni differiscono da %s in %d punti.
 
 Which ones
-Which ones
+Quali
 
 %s: %s (this setup: %s)
-%s: %s (this setup: %s)
+%s: %s (questa configurazione: %s)
 
 Some of this pack is on: %d of %d.
-Some of this pack is on: %d of %d.
+Parte di questo pacchetto è attiva: %d su %d.
 
 %s is partly on: %d of %d.
-%s is partly on: %d of %d.
+%s è attivo in parte: %d su %d.
 
 Left unticked, Use this setup turns it off.
-Left unticked, Use this setup turns it off.
+Se non spuntato, Usa questa configurazione lo disattiva.
 
 Unless picked, Use this setup turns it off.
-Unless picked, Use this setup turns it off.
+Se non scelto, Usa questa configurazione lo disattiva.
 
 The choices below are a plan: nothing changes until you press Use this setup.
-The choices below are a plan: nothing changes until you press Use this setup.
+Le scelte qui sotto sono un piano: non cambia nulla finché non premi Usa questa configurazione.
 
 Use this setup turns on what is ticked and picked, and turns off what isn't.
-Use this setup turns on what is ticked and picked, and turns off what isn't.
+Usa questa configurazione attiva ciò che è spuntato e scelto, e disattiva il resto.
 
 (partly)
-(partly)
+(in parte)
 
 %d packs (partly)
-%d packs (partly)
+%d pacchetti (in parte)
 
 Your settings match this setup.
-Your settings match this setup.
+Le tue impostazioni corrispondono a questa configurazione.
 
 And more: the full list is in Settings > Presets.
-And more: the full list is in Settings > Presets.
+E altro: l'elenco completo è in Impostazioni > Preimpostazioni.
 
 1 setting differs:
-1 setting differs:
+1 impostazione differisce:
 
 %d settings differ:
-%d settings differ:
+%d impostazioni differiscono:

@@ -1,0 +1,16 @@
+# Place banners (port/settings/features/place_names.cpp, port/src/aurora/place_names_aurora.c; 0.7.1): an English line, then its translation, then a blank line.
+
+More place banners
+Mehr Ortsbanner
+
+Places with no name banner of their own get one the first time you walk in: the sewers, the Pit of 100 Trials, the Excess Express, Flurrie's House and more, and Paper Cut's own rooms.
+Orte ohne eigenes Namensbanner bekommen beim ersten Betreten eines: die Katakomben, der Duellkerker, der Glimmer-Liner, Aeronas Haus und mehr, dazu Paper Cuts eigene Räume.
+
+Shhwonk Fortress
+Geröllburg
+
+Flurrie's House
+Aeronas Haus
+
+Poshley Sanctum
+Glimmer-Tempel

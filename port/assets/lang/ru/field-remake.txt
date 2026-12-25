@@ -1,11 +1,11 @@
 # DRAFT, review: pending. Machine-assisted Russian for Paper Cut's own menus: every line below needs a native speaker's review (docs/TRANSLATING.md, ru/GLOSSARY.md).
 # Remake field changes (port/settings/features/field_remake.cpp, port/src/common/field_remake_pc.c) (Deutsch)
 
-Shorter enemy notice range
-Меньший радиус обнаружения врагов
+Enemies must see you
+Враги должны вас видеть
 
-Enemies in the field notice Mario from about two thirds as far, as in the remake.
-Враги вне боя замечают Марио примерно с двух третей прежнего расстояния, как в ремейке.
+You can walk up behind them or hide behind a wall. Once you're out of sight for a while, they give up.
+К ним можно подойти сзади или спрятаться за стеной. Если вас какое-то время не видно, они сдаются.
 
 Field projectiles hurt
 Снаряды вне боя ранят
@@ -40,8 +40,8 @@ Paper Plane держит высоту, пока не отлетит от пан�
 Remake Yoshi rides
 Езда на Йоши как в ремейке
 
-Riding Yoshi: he keeps his speed off an edge, his flutter lasts longer, {A} talks to people and opens doors without getting off, and Mario is back on him after a jump stand, as in the remake.
-Верхом на Йоши: он сохраняет скорость при сходе с края, дольше порхает, {A} позволяет говорить с людьми и открывать двери не слезая, а после трамплина Марио снова на нём, как в ремейке.
+Riding Yoshi: he keeps his speed off an edge, {A} talks to people and opens doors without getting off, and Mario is back on him after a jump stand, as in the remake. His flutter lasts longer too, which is Paper Cut's own.
+Верхом на Йоши: он сохраняет скорость при сходе с края, {A} позволяет говорить с людьми и открывать двери не слезая, а после трамплина Марио снова на нём, как в ремейке. Порхает он тоже дольше, но это уже своё, от Paper Cut.
 
 Guard stances
 Стойки защиты

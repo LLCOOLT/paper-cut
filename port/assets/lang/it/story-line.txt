@@ -1,0 +1,11 @@
+# The way back to a one-way stretch of the story (port/src/common/story_line_pc.c). An English line, then its translation, then a blank line.
+
+The story is waiting on Keelhaul Key, and no ship sails there yet. Go back now?
+La storia aspetta sull'Isola Tropico e nessuna nave ci va ancora. Tornare ora?
+
+The story is waiting on the Excess Express. Go back now?
+La storia aspetta sul Fasto-Express. Tornare ora?
+
+The story is waiting on the Moon, and the cannon won't fire again. Go back now?
+La storia aspetta sulla Luna e il cannone non sparerà più. Tornare ora?
+

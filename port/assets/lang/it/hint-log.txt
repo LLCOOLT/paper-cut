@@ -1,0 +1,22 @@
+# Merluvlee's hint log (port/include/port/hint_log.h): the Journal's Notes book's row and book, and the Remake rule. An English line, then its translation, then a blank line.
+
+Merluvlee's hints
+Indizi di Merluvlee
+
+The Star Piece and Shine Sprite hints Merluvlee has told you, checked off once found.
+Gli indizi su Scheggiastelle e Soli Custodi che Merluvlee ti ha dato, spuntati una volta trovati.
+
+Merluvlee hasn't told you any yet. She reads the cards in the Rogueport Sewers.
+Merluvlee non te ne ha ancora dati. Legge le carte nei Sotterranei di Fannullopoli.
+
+Up and down: a hint. Left and right: Star Pieces or Shine Sprites. {A}: her next words. {B}: back.
+Su e giù: un indizio. Sinistra e destra: Scheggiastelle o Soli Custodi. {A}: le sue parole seguenti. {B}: indietro.
+
+Up and down: a hint. Left and right: Star Pieces or Shine Sprites. {B}: back.
+Su e giù: un indizio. Sinistra e destra: Scheggiastelle o Soli Custodi. {B}: indietro.
+
+Remake: Merluvlee's hints
+Remake: indizi di Merluvlee
+
+Merluvlee never sells the same Star Piece or Shine Sprite hint twice on a file, even after you leave her room.
+Merluvlee non vende mai due volte lo stesso indizio su una Scheggiastella o un Sole Custode nello stesso salvataggio, anche dopo che hai lasciato la sua stanza.

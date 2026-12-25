@@ -1,0 +1,53 @@
+# DRAFT, review: pending. Machine-assisted Russian for Paper Cut's own menus: every line below needs a native speaker's review (docs/TRANSLATING.md, ru/GLOSSARY.md).
+# Archipelago's seed file chosen in the game (port/settings/features/ap_seed_file.cpp, archipelago_page.cpp, port/settings/settings_ui.cpp) (Russian)
+
+That isn't an Archipelago seed (.apttyd).
+Это не сид Archipelago (.apttyd).
+
+That file is too big for a seed.
+Этот файл слишком большой для сида.
+
+The seed couldn't be copied to the user folder.
+Не удалось скопировать сид в папку пользователя.
+
+Seed loaded.
+Сид загружен.
+
+No seed file is chosen.
+Файл сида не выбран.
+
+%s, slot %d
+%s, слот %d
+
+%d places
+Мест: %d
+
+Seed's options
+Параметры сида
+
+Your slot's .apttyd file, from the room's host: copied into the user folder, its places and options played from the next start.
+Файл .apttyd вашего слота от хоста комнаты: копируется в папку пользователя, его места и параметры действуют со следующего запуска.
+
+This start's seed: its places and options are in the game.
+Сид этого запуска: его места и параметры уже в игре.
+
+The chosen seed can't be read.
+Не удаётся прочитать выбранный сид.
+
+Every option the seed file sets, and its places. {A}: show them.
+Все параметры, заданные файлом сида, и его места. {A}: показать.
+
+Clear the seed
+Убрать сид
+
+No seed file from the next start: the server's seed is played (or the built-in randomizer's). Press {A} twice.
+Без файла сида со следующего запуска: играется сид сервера (или встроенного рандомайзера). Нажмите {A} дважды.
+
+The file picker is open already.
+Выбор файла уже открыт.
+
+No seed file from the next start.
+Без файла сида со следующего запуска.
+
+Some of this seed's options (Full Run Bar, Permanent Peekaboo and more) are only in its .apttyd file: choose it with Adventure > Randomizer > Archipelago > Choose a seed... in the Start menu's Settings tab, or in the settings' Archipelago tab, then start again.
+Некоторые опции этого сида (Full Run Bar, Permanent Peekaboo и другие) есть только в его файле .apttyd: выбери его в Приключение > Рандомайзер > Archipelago > Выбрать сид... на вкладке настроек меню Start или на вкладке Archipelago в настройках и начни заново.

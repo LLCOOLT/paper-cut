@@ -42,17 +42,17 @@ Its rows on a page of their own: {A} opens it, {B} comes back.
 The remake's gameplay changes: On plays it as the remake does, Custom picks them by category. How it looks is Graphics' Remake look.
 リメイクのゲームの変更：オンでリメイクと同じに、カスタムで種類ごとに選べます。見た目はグラフィックのリメイクの見た目です。
 
-The remake's moves and rules on the field: enemies notice you later, pipes with A, steadier rides.
-フィールドでのリメイクの動きとルール：敵に気づかれにくく、Aで土管、安定した乗り物。
+The remake's moves and rules on the field: enemies must see you, pipes with A, steadier rides, ceilings that stop Spring Jumps.
+フィールドでのリメイクの動きとルール：敵は見ないと気づかない、Aで土管、安定した乗り物、クルリンジャンプが当たる天井。
 
-The remake's battle rules: guard stances, the FP cost shown first, hazards and sleep as it has them.
-リメイクのバトルのルール：ガードの構え、FPの消費を先に表示、仕掛けと眠りもリメイクどおり。
+The remake's battle rules: guard stances, the FP cost shown first, hazards and sleep as it has them. Running away gets harder each time.
+リメイクのバトルのルール：ガードの構え、FPの消費を先に表示、仕掛けと眠りもリメイクどおり。にげるたびに、次はにげにくくなります。
 
 Enemies and bosses as the remake changed them, Doopliss and the Glitz Pit's among them.
 リメイクで変わった敵とボス。カゲの女王やガチンコ大会のものも。
 
-The remake's new pipes, shortcuts, blocks, ambushes and merchants.
-リメイクの新しい土管、近道、ブロック、待ち伏せ、商人。
+The remake's new pipes, shortcuts, blocks, ambushes and merchants, its Great Tree and Palace of Shadow music, and jumps over railings and off stairs.
+リメイクの新しい土管、近道、ブロック、待ち伏せ、商人と、えらい木とやみのきゅうでんの音楽、手すりや階段からの飛び降り。
 
 Items, badges, shops and coin rewards as the remake has them.
 アイテム、バッジ、お店、コインのごほうびをリメイクどおりに。
@@ -60,8 +60,8 @@ Items, badges, shops and coin rewards as the remake has them.
 The remake's small comforts: level-ups heal everyone, Left and Right page lists, and more.
 リメイクの小さな便利さ：レベルアップで全員回復、左右でリストをめくるなど。
 
-Mail that doesn't stop you, and marks over things to talk to or check.
-止まらずに読めるメールと、話せる・調べられるものの上のしるし。
+Mail that doesn't stop you, marks over things to talk to or check, and the remake's place names.
+止まらずに読めるメールと、話せる・調べられるものの上のしるし、リメイク版の地名。
 
 Saving and collectibles
 セーブと収集

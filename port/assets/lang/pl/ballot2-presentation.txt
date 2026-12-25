@@ -4,7 +4,7 @@ The Moon
 Księżyc
 
 Palace of Shadow
-Pałac Cienia
+Palace of Shadow
 
 Paper Mario 64's soundtrack
 Ścieżka dźwiękowa Paper Mario 64
@@ -93,9 +93,6 @@ Przy ścieżce Paper Mario 64, Super Paper Mario lub remake'u: każde miejsce i 
 Art gallery
 Galeria sztuki
 
-With the remake linked: the trophy room's wall has the remake's Art Gallery, its concept art and sketches read from your own copy. A piece opens with each few Star Pieces you find.
-Z połączonym remakiem: ściana sali trofeów ma galerię sztuki remake'u, szkice i grafiki koncepcyjne z twojej kopii. Co kilka znalezionych Star Pieces otwiera się kolejna praca.
-
 Prologue - %d
 Prolog - %d
 
@@ -107,12 +104,6 @@ Rozdział %d - %d
 
 Star Pieces found: %d of %d
 Znalezione Star Pieces: %d z %d
-
-Find 1 more Star Piece to open it.
-Znajdź jeszcze 1 Star Piece, by to otworzyć.
-
-Find %d more Star Pieces to open it.
-Znajdź jeszcze %d Star Pieces, by to otworzyć.
 
 Art: %d of %d
 Sztuka: %d z %d

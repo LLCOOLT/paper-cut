@@ -9,8 +9,8 @@ Sprechblasen und Menürahmen, aus denen des Remakes neu gebaut, einmal auf diese
 The remake's windows are there.
 Die Fenster des Remakes sind da.
 
-The remake's windows aren't in that folder. Pick the extracted folder that has ui/cmn in it.
-Die Fenster des Remakes sind nicht in diesem Ordner. Wähle den entpackten Ordner, der ui/cmn enthält.
+The remake's windows aren't in that folder. Pick the remake's whole romfs folder: ui/cmn is one of the folders in it.
+Die Fenster des Remakes sind nicht in diesem Ordner. Wähle den ganzen romfs-Ordner des Remakes: ui/cmn ist einer der Ordner darin.
 
 Ready: %d window pieces.
 Bereit: %d Fensterteile.

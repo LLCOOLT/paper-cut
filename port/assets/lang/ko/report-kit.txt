@@ -38,3 +38,12 @@ Put the settings from %s in place of yours? Yours are backed up first.
 
 Put them in
 적용
+
+The zip couldn't be saved there. Try again, or copy the report as text.
+그곳에 zip을 저장할 수 없습니다. 다시 시도하거나 보고서를 텍스트로 복사하세요.
+
+Copy as text
+텍스트로 복사
+
+The report is on your clipboard: paste it where you were asked for it.
+보고서가 클립보드에 있습니다. 요청받은 곳에 붙여 넣으세요.

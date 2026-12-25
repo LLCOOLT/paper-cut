@@ -1,7 +1,13 @@
-# PM64 jump and hammer (port/settings/features/pm64_media.cpp: Mario's PM64 jump and hammer sounds on their own, in PM64 sounds' panel), in Deutsch: an English line, then its translation, then a blank line.
+# PM64 jump and PM64 hammer (port/settings/features/pm64_media.cpp: Mario's PM64 jump and hammer sounds, each on its own, in PM64 sounds' panel), in Deutsch: an English line, then its translation, then a blank line.
 
-PM64 jump and hammer
-PM64-Sprung und -Hammer
+PM64 jump
+PM64-Sprung
 
-With your Paper Mario ROM linked: Mario's jumps and hammer swings sound as in Paper Mario, whatever PM64 sounds is set to. On when Everywhere is picked. Only you hear it.
-Mit verknüpftem Paper-Mario-ROM: Marios Sprünge und Hammerschläge klingen wie in Paper Mario, egal, wie PM64-Sounds eingestellt ist. An, wenn Überall gewählt wird. Nur du hörst es.
+With your Paper Mario ROM linked: Mario's jumps sound as in Paper Mario, whatever PM64 sounds is set to. On when Everywhere is picked. Only you hear it.
+Mit verknüpftem Paper-Mario-ROM: Marios Sprünge klingen wie in Paper Mario, egal, wie PM64-Sounds eingestellt ist. An, wenn Überall gewählt wird. Nur du hörst es.
+
+PM64 hammer
+PM64-Hammer
+
+With your Paper Mario ROM linked: Mario's hammer swings sound as in Paper Mario, whatever PM64 sounds is set to. On when Everywhere is picked. Only you hear it.
+Mit verknüpftem Paper-Mario-ROM: Marios Hammerschläge klingen wie in Paper Mario, egal, wie PM64-Sounds eingestellt ist. An, wenn Überall gewählt wird. Nur du hörst es.

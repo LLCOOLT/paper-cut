@@ -18,6 +18,7 @@
 #include "port/widescreen.h"
 #include "port/ac_cue.h"
 #include "port/cloud.h"
+#include "port/save_sync.h"
 #include "manager/cardmgr.h"
 #include "port/gameplay.h"
 #include "port/speed.h"
@@ -39,6 +40,8 @@ void portRemakeRulesCarryOver(void); /* port/settings/features/remake_rules_merg
 #include "port/pm64.h"
 #include "port/remake_look.h"
 #include "port/save_files.h"
+#include "port/file_pc.h" /* portFileSize */
+#include "port/file_write.h" /* portFileWriteAllSdl */
 #include "port/worker_pipelines.h" /* portWorkerPipelinesWaiting */
 #if defined(__APPLE__)
 #include <TargetConditionals.h>
@@ -460,6 +463,53 @@ int portSettingsFileFound(void) {
 static bool SDLCALL lifecycleWatch(void* userdata, SDL_Event* event); /* (below: the app leaving) */
 static char sHandheldProfile[256]; /* (a handheld PC's first-start settings: readLines writes into its text) */
 
+/* settings.txt read: the upgrade steps, once each for a file from before them (portSettingsUpgradeOnce's marks). A step
+ * asks what the player's file had with portSettingsFileHad: the ones before it have written lines of their own */
+void portSettingsCarryOvers(void) {
+    portSettingsCarryBegin(); /* (the presets' migrations judge the file as it was before the steps below) */
+    portLabsCarryOver(); /* (a graduated feature's one switch: port/include/port/labs.h) */
+    portRemakeLookCarryOver(); /* (the remake look's one switch and its parts: port/include/port/remake_look.h) */
+    portPm64PartnersCarryOver(); /* (Paper Mario 64 partners' one choice: port/include/port/pm64.h) */
+    portCardsCarryOver(); /* (Tattle cards' Classic duels: port/include/port/party.h) */
+    portBadgeStallCarryOver(); /* (the badge folder's stall: port/include/port/badge_builder.h) */
+    portStoryRecapCarryOver(); /* (Story recap's one choice: port/include/port/story_recap.h) */
+    portRemakeRulesCarryOver(); /* (Remake rules' categories: port/settings/features/remake_rules_merge.cpp) */
+    portSpmPixlSpreadCarryOver(); /* (the Pixls spread from Koops' place: port/src/common/spm_pixl_party_pc.c) */
+    portLuigiPartnersCarryOver(); /* (Luigi's partners' one switch: port/include/port/luigi_setting.h) */
+    portBindingsCarryOver(); /* (0.7.0's new default keys: port/include/port/bindings.h) */
+    portSettingsCarryEnd();
+}
+
+/* settings.txt's text, NULL when there is none. One a power cut left empty, with zeros in it or cut off (the copy's
+ * own first part, ending in the middle of a line): the copy beside it (safeKeep), put back in its place. Any other is
+ * the player's, whatever the copy says: edited by hand, or written by an older release since, which keeps no copy.
+ * One that isn't there at all stays so: a player deletes it to start afresh */
+static char* loadWhole(const char* path) {
+    char safe[1200];
+    size_t n = 0, m = 0;
+    char* text = (char*)SDL_LoadFile(path, &n);
+    char* kept;
+    int whole;
+    if (text == NULL) {
+        return NULL;
+    }
+    whole = n > 0 && memchr(text, 0, n) == NULL;
+    if (whole && text[n - 1] == '\n') {
+        return text;
+    }
+    snprintf(safe, sizeof(safe), "%s.safe", path);
+    kept = (char*)SDL_LoadFile(safe, &m);
+    if (kept == NULL || m == 0 || memchr(kept, 0, m) != NULL || (whole && (n >= m || memcmp(kept, text, n) != 0))) {
+        SDL_free(kept);
+        return text;
+    }
+    SDL_free(text);
+    printf("[settings] settings.txt was damaged (a power cut?): its copy is used, %u bytes\n", (unsigned)m);
+    fflush(stdout);
+    portFileWriteAllSdl(path, kept, m);
+    return kept;
+}
+
 void portSettingsLoad(const char* userPath) {
     char* text;
     if (!sDefaultsTaken) {
@@ -482,7 +532,7 @@ void portSettingsLoad(const char* userPath) {
     }
     snprintf(sPath, sizeof(sPath), "%s/settings.txt", sUserPath);
     crashReportInit(sUserPath);
-    text = SDL_LoadFile(sPath, NULL);
+    text = loadWhole(sPath);
     sFileFound = text != NULL;
     if (text != NULL) {
         /* a settings.txt RecompLauncher's settings page made before the game's first start: its keys only, none
@@ -534,18 +584,7 @@ void portSettingsLoad(const char* userPath) {
             fflush(stdout);
         }
     }
-    portSettingsCarryBegin(); /* (the presets' migrations judge the file as it was before the steps below) */
-    portLabsCarryOver(); /* (a graduated feature's one switch: port/include/port/labs.h) */
-    portRemakeLookCarryOver(); /* (the remake look's one switch and its parts: port/include/port/remake_look.h) */
-    portPm64PartnersCarryOver(); /* (Paper Mario 64 partners' one choice: port/include/port/pm64.h) */
-    portCardsCarryOver(); /* (Tattle cards' Classic duels: port/include/port/party.h) */
-    portBadgeStallCarryOver(); /* (the badge folder's stall: port/include/port/badge_builder.h) */
-    portStoryRecapCarryOver(); /* (Story recap's one choice: port/include/port/story_recap.h) */
-    portRemakeRulesCarryOver(); /* (Remake rules' categories: port/settings/features/remake_rules_merge.cpp) */
-    portSpmPixlSpreadCarryOver(); /* (the Pixls spread from Koops' place: port/src/common/spm_pixl_party_pc.c) */
-    portLuigiPartnersCarryOver(); /* (Luigi's partners' one switch: port/include/port/luigi_setting.h) */
-    portBindingsCarryOver(); /* (0.7.0's new default keys: port/include/port/bindings.h) */
-    portSettingsCarryEnd();
+    portSettingsCarryOvers();
     /* files nothing reads any more, left by earlier builds in the user folder: the remake sounds' first levels (now
      * remake_sfx_levels3.txt, learned again) and the removed link guard's two */
     {
@@ -604,6 +643,9 @@ void portSettingsLoad(const char* userPath) {
     /* the per-file settings as loaded: what a change in the launcher, before any write, is told against
        (save_files.cpp) */
     portSaveFilesSettingsWritten();
+#if defined(PORT_CLOUD_SYNC) && !defined(__ANDROID__) /* (Android's sync never kept any there) */
+    portSyncOlderKept(sUserPath);
+#endif
 #ifdef PORT_CLOUD_SYNC
     if (sSettings.cloudSync) {
         portCloudSync(sUserPath, cardRegion(), 1); /* before the game mounts the card */
@@ -655,6 +697,16 @@ void portSettingsCloudPush(int wait) {
 #endif
 }
 
+void portSettingsCloudPull(const char* gameId) {
+#ifdef PORT_CLOUD_SYNC
+    if (sSettings.cloudSync && sUserPath[0] != '\0') {
+        portCloudSync(sUserPath, gameId[3] == 'J' ? "JAP" : gameId[3] == 'P' ? "EUR" : "USA", 1);
+    }
+#else
+    (void)gameId;
+#endif
+}
+
 void portSettingsCloudTick(void) {
 #ifdef PORT_CLOUD_SYNC
     static Uint64 sNext;
@@ -684,7 +736,7 @@ int portSettingsPeek(const char* userPath, const char* key, int def) {
     if (userPath != NULL) {
         snprintf(path, sizeof(path), "%s%ssettings.txt", userPath,
                  userPath[0] != '\0' && userPath[strlen(userPath) - 1] == '/' ? "" : "/");
-        text = (char*)SDL_LoadFile(path, NULL);
+        text = loadWhole(path);
         if (text != NULL) {
             const char* line = text;
             while (*line != '\0') {
@@ -802,8 +854,91 @@ static SDL_Mutex* writeLock(void) {
     return sLock;
 }
 
+/* --- settings.txt.safe: the same text, synced to the disk, for after a power cut --- */
+
+/* A power cut within seconds of a rename can leave the file renamed in empty, or all zeros: a player's every setting
+ * gone. Each text written to settings.txt is written here too, by a thread of its own, on the disk before it takes the
+ * last one's place; a start that finds settings.txt so takes this one. The newest text only: a slider's in between are
+ * skipped. */
+static SDL_Mutex* sSafeLock;
+static SDL_Condition* sSafeDone;
+static char* sSafeNext;   /* the text to write next, or NULL */
+static char* sSafeText;   /* the last one written, or being written */
+static int sSafeRunning;  /* the thread is there */
+
+static void safePath(char* out, size_t size, const char* path) {
+    snprintf(out, size, "%s.safe", path);
+}
+
+static int SDLCALL safeThread(void* arg) {
+    char path[sizeof(sPath) + 8];
+    (void)arg;
+    safePath(path, sizeof(path), sPath);
+    SDL_LockMutex(sSafeLock);
+    while (sSafeNext != NULL) {
+        char* text = sSafeNext;
+        int ok;
+        sSafeNext = NULL;
+        SDL_free(sSafeText);
+        sSafeText = text;
+        SDL_UnlockMutex(sSafeLock);
+        ok = portFileWriteAllSdl(path, text, strlen(text));
+        SDL_LockMutex(sSafeLock);
+        if (!ok) {
+            SDL_Log("settings: could not write %s: %s", path, SDL_GetError());
+            SDL_free(sSafeText);
+            sSafeText = NULL; /* (the next save writes it, changed or not) */
+        }
+    }
+    sSafeRunning = 0;
+    SDL_BroadcastCondition(sSafeDone);
+    SDL_UnlockMutex(sSafeLock);
+    return 0;
+}
+
+static void safeKeep(const char* text) {
+    if (sSafeLock == NULL) {
+        sSafeLock = SDL_CreateMutex();
+        sSafeDone = SDL_CreateCondition();
+    }
+    if (sSafeLock == NULL || sSafeDone == NULL || text == NULL) {
+        return;
+    }
+    SDL_LockMutex(sSafeLock);
+    if (sSafeNext != NULL || sSafeText == NULL || strcmp(sSafeText, text) != 0) {
+        SDL_free(sSafeNext);
+        sSafeNext = SDL_strdup(text);
+        if (!sSafeRunning && sSafeNext != NULL) {
+            SDL_Thread* t;
+            sSafeRunning = 1;
+            t = SDL_CreateThread(safeThread, "settings copy", NULL);
+            if (t != NULL) {
+                SDL_DetachThread(t);
+            } else {
+                sSafeRunning = 0; /* (no threads, the browser: no power cut to fear there either) */
+            }
+        }
+    }
+    SDL_UnlockMutex(sSafeLock);
+}
+
+/* the copy on the disk (the app closing or leaving): a slow disk is waited for 2 s at most */
+static void safeWait(void) {
+    const Uint64 until = SDL_GetTicks() + 2000;
+    if (sSafeLock == NULL || sSafeDone == NULL) {
+        return;
+    }
+    SDL_LockMutex(sSafeLock);
+    while (sSafeRunning && SDL_GetTicks() < until) {
+        SDL_WaitConditionTimeout(sSafeDone, sSafeLock, 100);
+    }
+    SDL_UnlockMutex(sSafeLock);
+}
+
 /* text to settings.txt whole or not at all: to settings.txt.tmp, then renamed over it (a process killed half way,
-   on a phone in the background or a flat battery, leaves the old file, not a cut-short one). 1 written */
+   on a phone in the background or a flat battery, leaves the old file, not a cut-short one). Not synced to the disk,
+   which holds the game's frame for as long as the disk takes: safeKeep's copy is. NULL: line by line (writeAll).
+   1 written */
 static int writeText(const char* text) {
     SDL_IOStream* io;
     char tmp[sizeof(sPath) + 8];
@@ -814,6 +949,8 @@ static int writeText(const char* text) {
         ok = writeAll(io, text);
         ok = SDL_CloseIO(io) && ok;
         if (ok && !SDL_RenamePath(tmp, sPath)) {
+            /* a rename refused (a file system without it over an existing file, the old file held open by
+               another program): written in place instead, rather than not at all */
             SDL_Log("settings: could not rename %s over %s (%s): written in place", tmp, sPath, SDL_GetError());
             SDL_RemovePath(tmp);
             ok = (io = SDL_IOFromFile(sPath, "w")) != NULL && writeAll(io, text);
@@ -823,7 +960,11 @@ static int writeText(const char* text) {
         ok = 0;
     }
     if (!ok) {
+        const char* why = SDL_GetError(); /* (its text is this thread's own: the clean-up may write over it) */
+        char kept[256];
+        snprintf(kept, sizeof(kept), "%s", why);
         SDL_RemovePath(tmp);
+        SDL_SetError("%s", kept);
     }
     return ok;
 }
@@ -845,18 +986,20 @@ static void saveFromOtherThread(const char* why) {
         const int ok = writeText(now);
         printf("[settings] settings.txt %s (%s, off the game's thread)\n", ok ? "written" : "NOT written", why);
         fflush(stdout);
+        if (ok) {
+            safeKeep(now);
+        }
     }
     SDL_free(now);
     if (lock != NULL) {
         SDL_UnlockMutex(lock);
     }
+    safeWait();
 }
 
 void portSettingsSave(void) {
-    SDL_IOStream* io;
-    char tmp[sizeof(sPath) + 8];
     char* text;
-    int ok = 1;
+    int ok;
     SDL_Mutex* lock;
     portSettingsApply();
     portTrSettingsSync(); /* the menu language's pack, by its code */
@@ -867,34 +1010,25 @@ void portSettingsSave(void) {
     if (lock != NULL) {
         SDL_LockMutex(lock);
     }
-    /* written whole or not at all: to settings.txt.tmp, then renamed over it (a process killed half way,
-       on a phone in the background or a flat battery, leaves the old file, not a cut-short one) */
-    snprintf(tmp, sizeof(tmp), "%s.tmp", sPath);
     text = composeText(); /* (what writeLines writes, made in memory) */
     if (text != NULL && sWritten != NULL && strcmp(text, sWritten) != 0) {
         /* (said, so a log shows every write that changed the file: a row's own save was silent before) */
         printf("[settings] settings.txt written\n");
         fflush(stdout);
     }
-    io = SDL_IOFromFile(tmp, "w");
-    if (io != NULL) {
-        ok = writeAll(io, text);
-        ok = SDL_CloseIO(io) && ok;
-        if (ok && !SDL_RenamePath(tmp, sPath)) {
-            /* a rename refused (a file system without it over an existing file, the old file held open by
-               another program): written in place instead, rather than not at all */
-            SDL_Log("settings: could not rename %s over %s (%s): written in place", tmp, sPath, SDL_GetError());
-            SDL_RemovePath(tmp);
-            ok = (io = SDL_IOFromFile(sPath, "w")) != NULL && writeAll(io, text);
-            ok = io != NULL && SDL_CloseIO(io) && ok;
+    if (sWritten != NULL && sSafeText == NULL && !sSafeRunning) {
+        /* (this run's first write: the settings as they were have a synced copy before settings.txt changes, or a
+           power cut between the two loses them all. An update from before the copy, or settings.txt put in by hand) */
+        char safe[sizeof(sPath) + 8];
+        safePath(safe, sizeof(safe), sPath);
+        if (portFileSize(sPath) > 0 && portFileSize(safe) < 0) {
+            portFileWriteAllSdl(safe, sWritten, strlen(sWritten));
         }
-    } else {
-        ok = 0;
     }
+    ok = writeText(text);
     if (!ok) {
         /* said, never silent: the settings stay in memory and the next change (or the check once a second)
            tries again */
-        SDL_RemovePath(tmp);
         printf("[settings] FAILED to write %s: %s\n", sPath, SDL_GetError());
         fflush(stdout);
         SDL_Log("settings: FAILED to write %s: %s", sPath, SDL_GetError());
@@ -906,6 +1040,7 @@ void portSettingsSave(void) {
            written (nothing changes the settings between) */
         char* now = text != NULL ? text : composeText();
         if (now != NULL) {
+            safeKeep(now);
             portSettingsChangesNote(sWritten, now);
             SDL_free(sWritten);
             sWritten = now;
@@ -925,7 +1060,7 @@ void portSettingsSave(void) {
  * written only by the next change's save: lost when the app was closed, killed or suspended first. A phone's
  * app is never quit, only sent to the background and killed there, so that was most of the changes on iOS and
  * Android ("settings don't persist between reloads"). */
-int portSettingsSaveIfChanged(void) {
+static int saveIfChanged(void) {
     char* now;
     int differs;
     if (sHoldSaves || sWritten == NULL || sPath[0] == 0) {
@@ -945,6 +1080,13 @@ int portSettingsSaveIfChanged(void) {
     return sSaveFailedAt == 0;
 }
 
+/* (the app closing or leaving: its synced copy there too) */
+int portSettingsSaveIfChanged(void) {
+    const int written = saveIfChanged();
+    safeWait();
+    return written;
+}
+
 /* once a frame (portAuroraBeginFrame: the launcher's and the game's): the check above once a second, a failed
  * write tried again every ten */
 static Uint64 sNextSaveLook;
@@ -960,7 +1102,7 @@ void portSettingsAutoSaveTick(void) {
         return;
     }
     sNextSaveLook = now + (sSaveFailedAt != 0 ? 10000 : 1000);
-    portSettingsSaveIfChanged();
+    saveIfChanged();
 }
 
 /* the app leaving: written before it can be suspended or killed (iOS: the home gesture, the app switcher, a

@@ -58,13 +58,13 @@ Every change the remake made that Paper Cut has, on or off together: the remake'
 Elke wijziging van de remake die Paper Cut heeft, samen aan of uit: de veldbewegingen, gevechtsregels, kaarten, voorwerpen en gemakken van de remake. Aangepast bij Remake-regels kiest ze per categorie.
 
 A Toad coach in the first room under Rogueport times each partner's field skill in the game's own rooms. Medals pay coins and badges. The trials themselves: Modes > Runs > Field trials.
-Een Toad-coach in de eerste kamer onder Rogueport klokt het veldtalent van elke partner in de eigen kamers van het spel. Medailles leveren munten en badges op. De proeven zelf: Modi > Runs > Veldproeven.
+Een Toad-coach in de eerste kamer onder Boevechem klokt het veldtalent van elke partner in de eigen kamers van het spel. Medailles leveren munten en badges op. De proeven zelf: Modi > Runs > Veldproeven.
 
 How high level-ups can raise Mario's HP, FP and BP; with Enemies match your level on, enemies grow to match. Changes saves; a copy for Dolphin or a GameCube keeps the original caps.
 Hoe hoog niveaustijgingen Mario's HP, FP en BP kunnen verhogen; met Vijanden op jouw niveau aan groeien vijanden mee. Verandert saves; een kopie voor Dolphin of een GameCube houdt de originele limieten.
 
 Long repeated scenes go fast or straight to their end: Crystal Star fanfares, cooking, Glitz Pit matches, tickets, inn rests, upgrades, ship and train trips and more. Seen only: once you've seen them on this file. Always: the first time too. You still get everything they give.
-Lange herhaalde scènes gaan snel of direct naar hun einde: fanfares van Crystal Stars, koken, wedstrijden in de Glitz Pit, tickets, rust in herbergen, upgrades, boot- en treinritten en meer. Alleen geziene: zodra je ze in dit bestand hebt gezien. Altijd: ook de eerste keer. Je krijgt nog steeds alles wat ze geven.
+Lange herhaalde scènes gaan snel of direct naar hun einde: fanfares van Crystal Stars, koken, wedstrijden in de Knokwijck-Arena, tickets, rust in herbergen, upgrades, boot- en treinritten en meer. Alleen geziene: zodra je ze in dit bestand hebt gezien. Altijd: ook de eerste keer. Je krijgt nog steeds alles wat ze geven.
 
 Place pipes, blocks, switches, signs, items, NPCs and loading zones in the room Mario is in, from the game's own models; move them, test them, and save them as a mod in your mods folder (maps/<room>.json), which the mod manager then lists. Mouse: click to place or pick, drag to move, right-drag to look; WASD and Q / E fly; Tab test play; Esc closes and saves. Controller: the sticks fly and look, {PADA} places, {VIEW} tests, {PADB} closes. Touch: tap to place or pick, drag to move.
 Plaats buizen, blokken, schakelaars, borden, voorwerpen, NPC's en laadzones in de kamer waar Mario is, met de eigen modellen van het spel; verplaats ze, test ze en sla ze op als mod in je modsmap (maps/<room>.json), die de modbeheerder dan toont. Muis: klik om te plaatsen of te kiezen, sleep om te verplaatsen, rechts slepen om te kijken; WASD en Q / E vliegen; Tab testspelen; Esc sluit en slaat op. Controller: de sticks vliegen en kijken, {PADA} plaatst, {VIEW} test, {PADB} sluit. Aanraken: tik om te plaatsen of te kiezen, sleep om te verplaatsen.
@@ -78,8 +78,8 @@ Uitgezet verlaten de menu's die taal; Algemeen > Taal > Menutaal kiest hem.
 Your music: the music folder's files play in place of the tracks they are named after. Shuffled: each room's music is another of the game's, field music for field music, battle music for battle music; scenes, jingles and fanfares stay as they are. With yours, the folder's files join in. Paper Mario 64's: with your Paper Mario ROM linked (Games and mods), each place and battle plays a fitting Paper Mario song, everywhere or in about half the areas. The remake's: the music you extracted from your own copy of the remake, from the folder you pick (Link the remake), everywhere or in about half the areas. Super Paper Mario's: with your own disc linked (Games and mods > Super Paper Mario). Only you hear it. Color Splash's, The Origami King's or Sticker Star's: Other soundtracks, below.
 Jouw muziek: de bestanden in de muziekmap spelen in plaats van de nummers waarnaar ze vernoemd zijn. Geschud: de muziek van elke kamer is een ander nummer van het spel, veldmuziek voor veldmuziek, gevechtsmuziek voor gevechtsmuziek; scènes, jingles en fanfares blijven zoals ze zijn. Met die van jou doen de bestanden uit de map mee. Die van Paper Mario 64: met je Paper Mario-ROM gekoppeld (Spellen en mods) speelt elke plek en elk gevecht een passend nummer uit Paper Mario, overal of in ongeveer de helft van de gebieden. Die van de remake: de muziek die je uit je eigen exemplaar van de remake hebt gehaald, uit de map die je kiest (De remake koppelen), overal of in ongeveer de helft van de gebieden. Die van Super Paper Mario: met je eigen disc gekoppeld (Spellen en mods > Super Paper Mario). Alleen jij hoort het. Die van Color Splash, The Origami King of Sticker Star: Andere soundtracks, hieronder.
 
-Notes other players left on the ground, from set phrases, and yours for them: stand by one and press {NOTE} to read and rate it, hold {NOTE} elsewhere for a quick wheel of notes to leave, or use the Start menu's Online tab. Off, none are fetched or shown.
-Briefjes die andere spelers op de grond achterlieten, uit vaste zinnen, en de jouwe voor hen: ga bij een briefje staan en druk op {NOTE} om het te lezen en te beoordelen, houd {NOTE} elders ingedrukt voor een snel wiel met briefjes om achter te laten, of gebruik het tabblad Online van het Startmenu. Uit: er worden er geen opgehaald of getoond.
+Notes other players left on the ground, from set phrases, and yours for them: stand by one and press {NOTE} to read and rate it, hold {NOTE} elsewhere for a quick wheel of notes to leave, or use the Start menu's Multiplayer tab. Off, none are fetched or shown.
+Briefjes die andere spelers op de grond achterlieten, uit vaste zinnen, en de jouwe voor hen: ga bij een briefje staan en druk op {NOTE} om het te lezen en te beoordelen, houd {NOTE} elders ingedrukt voor een snel wiel met briefjes om achter te laten, of gebruik het tabblad Samenspel van het Startmenu. Uit: er worden er geen opgehaald of getoond.
 
 Mark a spot or an enemy with a paper arrow every player sees (online too): hold {PING} and aim with the {CSTICK}, click the picture, or tap it.
 Markeer een plek of een vijand met een papieren pijl die alle spelers zien (ook online): houd {PING} vast en richt met de {CSTICK}, klik op het beeld, of tik erop.
@@ -109,7 +109,7 @@ Action command cue
 Hint voor actieopdrachten
 
 Versus as best-of sets or a night of bouts for 2 to 4 players, with Grubba's cards, the crowd meter and a record; once on: Glitz Pit Showdown, in Versus battle.
-Versus als best-of-reeksen of een avond vol partijen voor 2 tot 4 spelers, met Grubba' kaarten, de publieksmeter en een stand; zodra dit aan is: Versus-gevecht > Glitz Pit-showdown.
+Versus als best-of-reeksen of een avond vol partijen voor 2 tot 4 spelers, met Grubba' kaarten, de publieksmeter en een stand; zodra dit aan is: Versus-gevecht > Knokwijck-Arena-showdown.
 
 Saved to Pictures/Paper Cut (a portable copy: Photos beside the saves). {SCREENSHOT} takes one from anywhere.
 Opgeslagen in Afbeeldingen/Paper Cut (bij een draagbare kopie: Photos naast de opslagbestanden). {SCREENSHOT} maakt er overal een.
@@ -184,7 +184,7 @@ Start a battle over from its first turn, from Tactics: Settings, Helpers, Battle
 Begin een gevecht opnieuw vanaf de eerste beurt, via Tactiek: Instellingen, Hulpjes, Gevecht.
 
 Super Paper Mario's bosses wait in Star Haven, reached from Rogueport's plaza, and free its Pixls: Settings, Games and mods, Super Paper Mario.
-De bazen uit Super Paper Mario wachten in Star Haven, bereikbaar vanaf het plein van Rogueport, en bevrijden de Pixls: Instellingen, Spellen en mods, Super Paper Mario.
+De bazen uit Super Paper Mario wachten in Sterrenhaven, bereikbaar vanaf het plein van Boevechem, en bevrijden de Pixls: Instellingen, Spellen en mods, Super Paper Mario.
 
 Super Paper Mario's enemies join the modes' fights, Tippi's Tattles with them: Settings, Games and mods, Super Paper Mario.
 De vijanden uit Super Paper Mario doen mee in de gevechten van de modi, met Tippi's uitleg: Instellingen, Spellen en mods, Super Paper Mario.
@@ -193,7 +193,7 @@ Tactics has Badges: see what you're wearing, or change badges for a turn. Settin
 Tactiek heeft Badges: zie wat je draagt of wissel badges voor een beurt. Instellingen, Toegankelijkheid, Gevechtsinfo.
 
 The Master's dojo from Paper Mario 64 is open in Star Haven, reached from Rogueport's plaza: Settings, Games and mods, PM64: foes and more.
-De dojo van de Meester uit Paper Mario 64 is open in Star Haven, bereikbaar vanaf het plein van Rogueport: Instellingen, Spellen en mods, PM64: vijanden en meer.
+De dojo van de Meester uit Paper Mario 64 is open in Sterrenhaven, bereikbaar vanaf het plein van Boevechem: Instellingen, Spellen en mods, PM64: vijanden en meer.
 
 The Pianta Parlor's games, Peach's dance and Bowser's stages can play slower: Settings, Accessibility, Ways to play.
 De spellen van het Pianta Parlor, Peaches dans en Bowsers levels kunnen langzamer: Instellingen, Toegankelijkheid, Manieren om te spelen.

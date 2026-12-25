@@ -1,0 +1,19 @@
+# Attack FX R, Y, B, G and P, the game's own badges (port/src/aurora/attack_fx_text_aurora.c: the sound each plays; R's a cricket's, or a frog's as in Japan), in Français: an English line, then its translation, then a blank line.
+
+Mario's attacks chirp like a cricket.
+Quand Mario attaque, ça fait le chant d'un grillon.
+
+Mario's attacks croak like a frog.
+Quand Mario attaque, ça coasse comme une grenouille.
+
+Mario's attacks ring like a bell that rises in pitch.
+Quand Mario attaque, ça sonne comme une cloche qui monte.
+
+Mario's attacks squeak like a mouse.
+Quand Mario attaque, ça couine comme une souris.
+
+Mario's attacks giggle like a princess.
+Quand Mario attaque, ça glousse comme une princesse.
+
+Mario's attacks growl like the Koopa King.
+Quand Mario attaque, ça grogne comme le roi des Koopas.

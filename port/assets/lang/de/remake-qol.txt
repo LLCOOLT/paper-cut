@@ -63,9 +63,6 @@ Jukebox-Titel
 Heard on this file
 In diesem Spielstand gehört
 
-Remake: a share per Shine Sprite found
-Remake: ein Teil pro gefundenem Glanzgeist
-
 Every track
 Alle Titel
 
@@ -104,4 +101,3 @@ In %s ist noch eine Insignie versteckt.
 
 A Star Piece is still hidden in %s.
 In %s ist noch ein Sternsplitter versteckt.
-

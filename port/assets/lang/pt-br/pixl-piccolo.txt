@@ -31,4 +31,4 @@ Lifts every curse from Mario and Piccolo and powers up Mario's attack.
 Tira todas as maldições de Mario e dela mesma e aumenta o ataque de Mario.
 
 A song can't move that.\n%s or %s could,\nfrom the Start menu's Pixl rows.<k>
-Uma canção não move isso.\n%s ou %s conseguem:\nlinhas Pixl do menu Start.<k>
+Uma canção não move isso.\n%s ou %s, sim:\nlinhas Pixl do menu Start.<k>

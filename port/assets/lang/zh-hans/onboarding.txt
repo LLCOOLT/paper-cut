@@ -14,7 +14,7 @@ Link Paper Mario 64: its partners, bosses, enemies, badges, recipes and sounds
 连接《Paper Mario 64》：它的同伴、头目、敌人、徽章、料理和声音
 
 Start in Rogueport: a new file begins in the plaza
-从 Rogueport 开始：新存档从广场开始
+从恶棍镇开始：新存档从广场开始
 
 Skip any scene: hold {START}
 跳过任何过场：按住 {START}
@@ -101,13 +101,13 @@ Your own ROM, read on this device only; the ROM itself isn't kept.
 使用你自己的 ROM，仅在此设备上读取；不保留 ROM 本身。
 
 Rogueport: Goombella with you in the plaza, the prologue done and Lord Crump's Star Points. Items and coins as any new file's.
-Rogueport：Goombella 和你在广场，序章已完成，并获得 Lord Crump 的 Star Points。道具和金币与任何新存档相同。
+恶棍镇：Goombella 和你在广场，序章已完成，并获得 Lord Crump 的 Star Points。道具和金币与任何新存档相同。
 
 Tips
 提示
 
 The first-time tips (a borrowed partner, the audience, Skip any scene, Start in Rogueport, where the settings are) show once each. Show tips again brings them back.
-首次提示（借用同伴、观众、跳过任何过场、从 Rogueport 开始、设置在哪里）每个只显示一次。「再次显示提示」可让它们重新出现。
+首次提示（借用同伴、观众、跳过任何过场、从恶棍镇开始、设置在哪里）每个只显示一次。「再次显示提示」可让它们重新出现。
 
 Show tips again
 再次显示提示
@@ -116,7 +116,7 @@ The tips show again, each once.
 提示会再次显示，每个一次。
 
 The first-time tips (a borrowed partner, the audience, Skip any scene, Start in Rogueport, where the settings are) show again, each once.
-首次提示（借用同伴、观众、跳过任何过场、从 Rogueport 开始、设置在哪里）会再次显示，每个一次。
+首次提示（借用同伴、观众、跳过任何过场、从恶棍镇开始、设置在哪里）会再次显示，每个一次。
 
 Borrowed partner: just for fun: no field ability, no battle turns.
 借用同伴：仅供娱乐：没有场景能力，没有战斗回合。
@@ -125,7 +125,7 @@ In the audience: {A} cheer, {B} boo, {X} clap, {Y} jump. Hold {L} to throw a gif
 在观众席：{A} 欢呼，{B} 喝倒彩，{X} 鼓掌，{Y} 跳跃。按住 {L} 扔礼物，{R} 扔石头。
 
 Start in Rogueport: Goombella with you in the plaza, the prologue done and Lord Crump's Star Points. Items and coins as any new file's.
-从 Rogueport 开始：Goombella 和你在广场，序章已完成，并获得 Lord Crump 的 Star Points。道具和金币与任何新存档相同。
+从恶棍镇开始：Goombella 和你在广场，序章已完成，并获得 Lord Crump 的 Star Points。道具和金币与任何新存档相同。
 
 Notes from other players: face one and press {A} to read it. Turn them off in Settings: Multiplayer.
 其他玩家的留言：面向一条留言按 {A} 阅读。可在「设置：多人游戏」中关闭。

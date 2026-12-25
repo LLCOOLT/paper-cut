@@ -1,0 +1,4 @@
+# Partner ranks mended (port/src/common/rank_mend_pc.c, GitHub #149): the notice when Shine Sprites paid for lost ranks are given back. An English line, then its translation, then a blank line.
+
+Merlon gives back %d Shine Sprites for partner ranks lost.
+メルリンが　なくなった　なかまの　ランクの　ぶん　シャインを　%dこ　かえしてくれた

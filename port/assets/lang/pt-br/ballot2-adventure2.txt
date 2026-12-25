@@ -115,7 +115,7 @@ A new wanted poster! WANTED: the %s. Last seen in %s.<p>It's much tougher than t
 Um novo cartaz de procurado! PROCURADO: o %s. Visto pela última vez em %s.<p>Ele é bem mais durão que os comuns. Derrote-o, e a recompensa é sua: %d moedas e 1× %s.
 
 You beat the wanted %s! Collect the bounty by the posters in Rogueport.
-Você derrotou o %s procurado! Receba a recompensa junto aos cartazes de Rogueport.
+Você derrotou o %s procurado! Receba o prêmio junto aos cartazes de Rogueport.
 
 WANTED<k>
 PROCURADO<k>

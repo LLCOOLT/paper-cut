@@ -19,7 +19,7 @@ Show Tattle cards
 Tattle 카드 표시
 
 Show Pit of 100 Trials in co-op
-협동 Pit of 100 Trials 표시
+협동 100층 던전 표시
 
 Show Dungeon master
 던전 마스터 표시
@@ -34,10 +34,10 @@ Show Boss refights
 보스 재대결 표시
 
 Show Endless Glitz Pit
-끝없는 Glitz Pit 표시
+끝없는 투기장 표시
 
 Show Glitz Pit career
-Glitz Pit 커리어 표시
+투기장 커리어 표시
 
 Show Battle puzzles
 전투 퍼즐 표시

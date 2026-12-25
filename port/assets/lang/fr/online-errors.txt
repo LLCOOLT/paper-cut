@@ -131,3 +131,21 @@ Votre jeu charge encore la salle de l'hôte.
 
 The relay closed the connection: a message it couldn't split.
 Le relais a fermé la connexion : un message qu'il n'a pas pu découper.
+
+Getting your room back...
+Récupération de ton salon...
+
+Its code can stay locked for up to 12 minutes after everyone has left. Start a new room to play at once.
+Son code peut rester bloqué jusqu'à 12 minutes après le départ de tous. Ouvre un nouveau salon pour jouer tout de suite.
+
+That room isn't this game's to host.
+Ce jeu ne peut pas héberger ce salon.
+
+Start a new room to get a new code.
+Ouvre un nouveau salon pour avoir un nouveau code.
+
+Start a new room
+Ouvrir un nouveau salon
+
+Opens a room with a new code to give your friends.
+Ouvre un salon avec un nouveau code à donner à tes amis.

@@ -4,7 +4,7 @@ Device check
 Apparaatcheck
 
 About a minute while you play: it measures this device in the room you are in (a busy one is best, like Rogueport's plaza), then suggests graphics settings and says why.
-Ongeveer een minuut terwijl je speelt: hij meet dit apparaat in de kamer waar je bent (een drukke is het best, zoals het plein van Rogueport), stelt dan graphics-instellingen voor en zegt waarom.
+Ongeveer een minuut terwijl je speelt: hij meet dit apparaat in de kamer waar je bent (een drukke is het best, zoals het plein van Boevechem), stelt dan graphics-instellingen voor en zegt waarom.
 
 Check this device
 Dit apparaat checken

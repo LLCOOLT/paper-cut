@@ -26,6 +26,10 @@ int portSavesBackupNames(char (*out)[96], int max);
 void portSavesBackupDate(const char* name, char* out, int size);
 int portSavesBackupSlot(const char* name, int slot, unsigned char* image);
 int portSavesBackUpNow(void);
+/* The running game's card, and quick resume's save beside it, copied to <user>/Kept saves/<region>/<date> <why>.gci,
+ * which nothing takes away again (the backups above keep the newest few): before something the player didn't ask for
+ * changes a file. 0 when it couldn't be. */
+int portSavesKeepCopy(const char* why);
 
 #ifdef __cplusplus
 }

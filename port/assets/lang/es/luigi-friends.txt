@@ -54,7 +54,7 @@ Tentacle Hold
 Abrazo de tentáculos
 
 Wraps one foe up tight: it can't\nmove for a turn (two at Ultra).
-Envuelve a un enemigo: no puede\nmoverse durante un turno\n(dos con rango Ultra).
+Envuelve a un enemigo: no se mueve\nen un turno (dos con rango Ultra).
 
 Press <icon PAD_A 0.6 1 2 6> just as his\ntentacles close around\nthe foe!
 ¡Pulsa <icon PAD_A 0.6 1 2 6> justo cuando sus\ntentáculos se cierren\nalrededor del enemigo!
@@ -93,7 +93,7 @@ Shell Slide
 Deslizamiento de caparazón
 
 Slides through every foe on the\nground. Flips shelled foes over.
-Atraviesa deslizándose a todos los\nenemigos del suelo. Voltea a los\nque tienen caparazón.
+Atraviesa a los enemigos del suelo.\nVoltea a los que tienen caparazón.
 
 Wrench Work
 Trabajo con llave
@@ -175,3 +175,28 @@ Press the buttons as they\nappear!
 
 Screamy senses something hidden.\nHold <icon PAD_X 0.6 1 2 6> to Look!
 Screamy intuye algo oculto.\n¡Mantén <icon PAD_X 0.6 1 2 6> para mirar!
+
+# Ultra moves (12-17): Jerry's Demolition, Torque's Shell Drop
+
+Demolition
+Demolición
+
+Goes off through a foe's armor:\nits Defense drops for 2 turns.
+Estalla atravesando la coraza:\nsu Defensa baja 2 turnos.
+
+Press the buttons as they\nappear to pack the charge!
+¡Pulsa los botones según\naparezcan para cargar la mecha!
+
+Shell Drop
+Caída de caparazón
+
+Drops out of the rafters onto\none foe. Flyers and spikes too.
+Cae desde lo alto sobre un enemigo,\naunque vuele o tenga pinchos.
+
+Press <icon PAD_A 0.6 1 2 6> just as\nTorque hits!
+¡Pulsa <icon PAD_A 0.6 1 2 6> justo cuando\nBríccolo impacte!
+
+# Spike Guard's action command line (12-17)
+
+Press <icon PAD_A 0.6 1 2 6> when Torque's\nshell glints!
+¡Pulsa <icon PAD_A 0.6 1 2 6> cuando el\ncaparazón de Bríccolo destelle!

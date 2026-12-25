@@ -104,3 +104,15 @@ Ele hospeda daqui em diante, com o seu save como está. Acontece num momento cal
 
 Replaced: another game took this place in the room.
 Substituído: outro jogo tomou este lugar na sala.
+
+Your own adventure, as you left it to play online.
+Sua própria aventura, como você a deixou para jogar online.
+
+The game you left to play online is in Save files.
+O jogo que você deixou para jogar online está em Saves.
+
+%s, before online play
+%s, antes de jogar online
+
+With %s, hosted on by you
+Com %s, continuada com você como host

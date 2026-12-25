@@ -4,13 +4,13 @@ Atomic Dark Boo
 暗色 Atomic Boo
 
 After the story, a stronger Atomic Boo made of Dark Boos waits in Creepy Steeple's hall once the first is beaten. The first win gives a badge.
-剧情结束后，打败第一只后，由暗色 Boo 组成的更强 Atomic Boo 会在 Creepy Steeple 的大厅等待。第一次获胜可得到徽章。
+剧情结束后，打败第一只后，由暗色 Boo 组成的更强 Atomic Boo 会在惊魂寺院的大厅等待。第一次获胜可得到徽章。
 
 Dark Boo trip
 暗色 Boo 之旅
 
 After the story, once the Atomic Boo is beaten, the Atomic Dark Boo waits in Creepy Steeple's hall. This takes Mario straight there.
-剧情结束后，打败 Atomic Boo 后，暗色 Atomic Boo 会在 Creepy Steeple 的大厅等待。这会直接带 Mario 过去。
+剧情结束后，打败 Atomic Boo 后，暗色 Atomic Boo 会在惊魂寺院的大厅等待。这会直接带 Mario 过去。
 
 The Atomic Dark Boo has been beaten on this file.
 此存档已打败暗色 Atomic Boo。
@@ -19,13 +19,13 @@ The Atomic Dark Boo hasn't been beaten on this file yet.
 此存档还没有打败暗色 Atomic Boo。
 
 Go to Creepy Steeple's hall
-前往 Creepy Steeple 的大厅
+前往惊魂寺院的大厅
 
 To Creepy Steeple's hall once the menu is closed.
-关闭菜单后前往 Creepy Steeple 的大厅。
+关闭菜单后前往惊魂寺院的大厅。
 
 Dark Boo trip: to Creepy Steeple
-暗色 Boo 之旅：前往 Creepy Steeple
+暗色 Boo 之旅：前往惊魂寺院
 
 After the story, straight to the hall where the Atomic Dark Boo waits.
 剧情结束后，直接前往暗色 Atomic Boo 等待的大厅。
@@ -43,10 +43,10 @@ It's right here in the hall.
 它就在这个大厅里。
 
 A stronger Atomic Boo waits in Creepy Steeple's hall: Settings, Extras, Story extras.
-更强的 Atomic Boo 在 Creepy Steeple 的大厅等待：设置、额外内容、剧情额外内容。
+更强的 Atomic Boo 在惊魂寺院的大厅等待：设置、额外内容、剧情额外内容。
 
 Needs the story finished and the Atomic Boo beaten in Creepy Steeple.
-需要完成剧情并在 Creepy Steeple 打败 Atomic Boo。
+需要完成剧情并在惊魂寺院打败 Atomic Boo。
 
 Heh heh heh... So YOU'RE the one who scattered the Atomic Boo.<p>Down in the Pit, we Dark Boos gather too. And we don't scatter so easily.<p>Want to see what WE can make?<o>
 嘿嘿嘿……原来就是你把 Atomic Boo 打散了。<p>在 Pit 的深处，我们暗色 Boo 也会聚在一起。而且我们可没那么容易散开。<p>想看看我们能变成什么吗？<o>

@@ -18,9 +18,21 @@ extern "C" {
 char portSaveRelease(const uint8_t* gci, size_t size);
 
 /* Writes gci as a save of release to ('J', 'E' or 'P') into out (size bytes,
- * not gci itself). Slots that don't verify stay unreadable. Returns the
- * number of slots converted, -1 when gci isn't a save of this game. */
+ * not gci itself). Slots that don't verify stay unreadable. Paper Cut's block
+ * (cardsave_pc.h) goes with each, but for its id (the copy is a file of its
+ * own), its run and its relay. A file with a randomizer is left out, its slot
+ * empty: the seed's places are its own release's, and without the seed the
+ * things it moved are nowhere. Returns the number of files converted (0 to 4, a
+ * file and its backup being one; empty ones don't count), -1 when gci isn't a
+ * save of this game. */
 int portSaveConvert(const uint8_t* gci, size_t size, char to, uint8_t* out);
+/* The files (bit 0-3) of gci played with a randomizer: the built-in one, Paper Cut's open world, Archipelago's. */
+int portSaveRandomized(const uint8_t* gci, size_t size);
+
+/* File k (0-3) of gci, its slot or its backup: a save, none (an empty or erased file, which the game writes with a mark, a
+ * version and checksums of its own, or one never written; no save file at all), or one neither copy of which verifies. */
+enum { PORT_SAVE_FILE_EMPTY, PORT_SAVE_FILE_THERE, PORT_SAVE_FILE_DAMAGED };
+int portSaveFileKind(const uint8_t* gci, size_t size, int k);
 
 /* The .gci's name for a release: "01-G8MJ-mariost_save_file.gci". */
 void portSaveFileName(char release, char* out, size_t cap);

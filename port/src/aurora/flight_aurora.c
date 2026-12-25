@@ -1,5 +1,6 @@
 /* The flight recorder (port/include/port/flight.h), GitHub #39: what the run was doing, kept on storage as it
  * goes, so a device that resets under the game still leaves it. */
+#include "port/file_write.h"
 #include "port/flight.h"
 #include "port/soft_crash.h"
 #include "port/build_id.h"
@@ -338,11 +339,15 @@ static void lookAtLastRun(void) {
                                portBuildVersion());
             noteLen = noteLen > 0 && noteLen < (int)sizeof(note) ? noteLen : 0;
         }
-        SDL_IOStream* io = SDL_IOFromFile(sLast, "wb");
-        sHaveLast = io != NULL && SDL_WriteIO(io, note, (size_t)noteLen) == (size_t)noteLen &&
-                    SDL_WriteIO(io, best, bestSize) == bestSize;
-        if (io != NULL && !SDL_CloseIO(io)) {
-            sHaveLast = 0;
+        {
+            /* (whole or not at all: a full disk keeps the earlier record) */
+            char* both = (char*)malloc((size_t)noteLen + bestSize);
+            if (both != NULL) {
+                memcpy(both, note, (size_t)noteLen);
+                memcpy(both + noteLen, best, bestSize);
+            }
+            sHaveLast = both != NULL && portFileWriteAllSdl(sLast, both, (size_t)noteLen + bestSize);
+            free(both);
         }
     }
     if (strstr(best, "\nend: ") != NULL) {

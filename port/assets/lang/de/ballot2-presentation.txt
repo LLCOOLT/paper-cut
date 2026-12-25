@@ -4,7 +4,7 @@ The Moon
 Der Mond
 
 Palace of Shadow
-Palast der Schatten
+Äonenpalast
 
 Paper Mario 64's soundtrack
 Soundtrack von Paper Mario 64
@@ -93,9 +93,6 @@ Mit dem Soundtrack von Paper Mario 64, Super Paper Mario oder des Remakes: jeder
 Art gallery
 Kunstgalerie
 
-With the remake linked: the trophy room's wall has the remake's Art Gallery, its concept art and sketches read from your own copy. A piece opens with each few Star Pieces you find.
-Mit verknüpftem Remake: Die Wand im Trophäenraum zeigt die Kunstgalerie des Remakes, Konzeptgrafiken und Skizzen aus deiner eigenen Kopie. Alle paar gefundenen Sternsplitter öffnet sich ein Bild.
-
 Prologue - %d
 Prolog - %d
 
@@ -107,12 +104,6 @@ Kapitel %d - %d
 
 Star Pieces found: %d of %d
 Gefundene Sternsplitter: %d von %d
-
-Find 1 more Star Piece to open it.
-Finde noch 1 Sternsplitter, um es zu öffnen.
-
-Find %d more Star Pieces to open it.
-Finde noch %d Sternsplitter, um es zu öffnen.
 
 Art: %d of %d
 Kunst: %d von %d

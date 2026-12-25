@@ -4,7 +4,7 @@ Partner field trials
 Partnerproeven
 
 A Toad coach in the first room under Rogueport times each partner's field skill in the game's own rooms. Medals pay coins and badges.
-Een Toad-coach in de eerste kamer onder Rogueport klokt het veldtalent van elke partner in de eigen kamers van het spel. Medailles leveren munten en badges op.
+Een Toad-coach in de eerste kamer onder Boevechem klokt het veldtalent van elke partner in de eigen kamers van het spel. Medailles leveren munten en badges op.
 
 Field trials
 Veldproeven
@@ -37,37 +37,37 @@ Try again or leave: Start menu, Modes, Field trials.
 Opnieuw of stoppen: Startmenu, Modi, Veldproeven.
 
 Timed trials of each partner's field skill in the game's own rooms. Start one with the Toad coach in the first room under Rogueport, or from the Start menu: Modes, Field trials.
-Proeven op tijd van het veldtalent van elke partner in de eigen kamers van het spel. Begin er een bij de Toad-coach in de eerste kamer onder Rogueport, of in het Startmenu: Modi, Veldproeven.
+Proeven op tijd van het veldtalent van elke partner in de eigen kamers van het spel. Begin er een bij de Toad-coach in de eerste kamer onder Boevechem, of in het Startmenu: Modi, Veldproeven.
 
 Koops: Grotto switches
 Koops: grotschakelaars
 
 In Pirate's Grotto, hit both blue switches across the water with Koops's shell.
-Raak in de Pirate's Grotto met het schild van Koops beide blauwe schakelaars aan de overkant van het water.
+Raak in de Piratenspelonk met het schild van Koops beide blauwe schakelaars aan de overkant van het water.
 
 Flurrie: Station posters
 Flurrie: stationsposters
 
 In Riverside Station, blow all fifteen posters off the walls with Flurrie's gust.
-Blaas in Riverside Station met de windvlaag van Flurrie alle vijftien posters van de muren.
+Blaas in Station Tulpenbeek met de windvlaag van Flurrie alle vijftien posters van de muren.
 
 Bobbery: Sewer blasts
 Bobbery: rioolexplosies
 
 Under Rogueport, blast the two cracked walls in the coach's room and the pillar in the underground town.
-Blaas onder Rogueport de twee gebarsten muren in de kamer van de coach en de pilaar in de ondergrondse stad op.
+Blaas onder Boevechem de twee gebarsten muren in de kamer van de coach en de pilaar in de ondergrondse stad op.
 
 Vivian: Shadow switch
 Vivian: schaduwschakelaar
 
 In the Palace of Shadow's riddle room, hide in Vivian's shadow to find the hidden switch, then press it.
-Verstop je in de raadselkamer van het Palace of Shadow in de schaduw van Vivian om de verborgen schakelaar te vinden, en druk er dan op.
+Verstop je in de raadselkamer van het Schaduwpaleis in de schaduw van Vivian om de verborgen schakelaar te vinden, en druk er dan op.
 
 Ms. Mowz: Meadow finds
 Ms. Mowz: weidevondsten
 
 In Petal Meadows, find the five things hidden in the bushes and trees with Ms. Mowz, and pick each one up.
-Vind in Petal Meadows met Ms. Mowz de vijf dingen die in struiken en bomen verstopt zitten, en raap ze allemaal op.
+Vind in Bloesemwoude met Ms. Mowz de vijf dingen die in struiken en bomen verstopt zitten, en raap ze allemaal op.
 
 Opens after chapter 5.
 Gaat open na hoofdstuk 5.
@@ -169,19 +169,19 @@ Goombella: Meadow Tattles
 Goombella: weide-Tattles
 
 In Petal Meadows, Tattle a Goomba, a Spiky Goomba, a Paragoomba, a Koopa Troopa and a Bald Cleft in battle.
-Tattle in Petal Meadows in een gevecht een Goomba, een Spiky Goomba, een Paragoomba, een Koopa Troopa en een Bald Cleft.
+Tattle in Bloesemwoude in een gevecht een Goomba, een Spiky Goomba, een Paragoomba, een Koopa Troopa en een Bald Cleft.
 
 Goombella: Sewer Tattles
 Goombella: riool-Tattles
 
 Under Rogueport, Tattle a Spinia by the Thousand-Year Door's stairs and a Spania deeper in the sewers.
-Tattle onder Rogueport in een gevecht een Spinia bij de trap van de Thousand-Year Door en een Spania dieper in het riool.
+Tattle onder Boevechem in een gevecht een Spinia bij de trap van de Thousand-Year Door en een Spania dieper in het riool.
 
 Yoshi: Meadow road
 Yoshi: weideweg
 
 Ride Yoshi down Petal Meadows' road: across each of the next four fields to the fortress.
-Rijd op Yoshi over de weg van Petal Meadows: dwars door elk van de volgende vier velden tot het fort.
+Rijd op Yoshi over de weg van Bloesemwoude: dwars door elk van de volgende vier velden tot het fort.
 
 Yoshi: Moon lap
 Yoshi: maanronde
@@ -199,13 +199,13 @@ Flurrie: Sewer clouds
 Flurrie: rioolwolken
 
 Under Rogueport, blow the cloud off the wall by the Thousand-Year Door's stairs and the one off the window past the door.
-Blaas onder Rogueport de wolk van de muur bij de trap van de Thousand-Year Door en die van het raam achter de deur.
+Blaas onder Boevechem de wolk van de muur bij de trap van de Thousand-Year Door en die van het raam achter de deur.
 
 Ms. Mowz: Jungle finds
 Ms. Mowz: junglevondsten
 
 On Keelhaul Key, find the five things hidden in the jungle's bushes and trees with Ms. Mowz, and pick each one up.
-Vind op Keelhaul Key met Ms. Mowz de vijf dingen die in de struiken en bomen van de jungle verstopt zitten, en raap ze allemaal op.
+Vind op Kaap Kielhaal met Ms. Mowz de vijf dingen die in de struiken en bomen van de jungle verstopt zitten, en raap ze allemaal op.
 
 Opens after chapter 2.
 Gaat open na hoofdstuk 2.
@@ -227,3 +227,6 @@ Ik ben de coach van de veldproeven! Ik klok de veldtalenten van partners op bane
 
 Needs chapter 1 finished.
 Hoofdstuk 1 moet uit zijn.
+
+That one doesn't count: do it inside the trial's area.
+Dat telt niet: doe het binnen het gebied van de proef.

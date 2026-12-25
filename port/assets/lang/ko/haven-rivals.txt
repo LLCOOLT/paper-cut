@@ -1,0 +1,7 @@
+# Star Haven's board (port/src/aurora/haven_rivals_aurora.c): the next Super Paper Mario and Sticker Star rivals to come, and after which chapter: an English line, then its translation, then a blank line.
+
+Coming next, after chapter %d: %s.<k>
+다음은 %d장이 끝난 뒤: %s.<k>
+
+Every rival has come. Talk to one to fight!<k>
+라이벌이 모두 모였습니다. 말을 걸면 싸울 수 있습니다!<k>

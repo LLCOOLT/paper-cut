@@ -1,0 +1,4 @@
+# Remake HUD's why-off line (port/src/aurora/remake_labels_aurora.c HUD_WHY, the notice and Remake menus' panel), in Korean: an English line, then its translation, then a blank line.
+
+Remake HUD off: its files couldn't be read from your remake folder. Settings, Graphics, Remake menus: Rebuild remake art.
+리메이크 HUD 꺼짐: 리메이크 폴더에서 파일을 읽지 못했습니다. 설정, 그래픽, 리메이크 메뉴: 리메이크 그래픽 다시 만들기.

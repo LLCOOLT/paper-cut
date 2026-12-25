@@ -15,11 +15,11 @@ In einem Raum spielt jeder sein eigenes Abenteuer statt gemeinsam das des Hosts;
 Watching online games
 Online-Spielen zuschauen
 
-Join a room to watch its players instead of playing; once on: Watch... on the Online page.
-Einem Raum beitreten, um seinen Spielern zuzuschauen, statt mitzuspielen; eingeschaltet: Zuschauen... auf der Online-Seite.
+Join a room to watch its players instead of playing; once on: Watch... on the Multiplayer page.
+Einem Raum beitreten, um seinen Spielern zuzuschauen, statt mitzuspielen; eingeschaltet: Zuschauen... auf der Mehrspieler-Seite.
 
 Party games online
 Partyspiele online
 
-Versus, the raid boss, a boss rush, the quiz, card duels, bingo and a dungeon master in a room; once on: Party... on the Online page.
-Versus, der Raid-Boss, ein Boss-Marathon, das Quiz, Kartenduelle, Bingo und ein Dungeon-Master in einem Raum; eingeschaltet: Party... auf der Online-Seite.
+Versus, the raid boss, a boss rush, the quiz, card duels, bingo and a dungeon master in a room; once on: Party... on the Multiplayer page.
+Versus, der Raid-Boss, ein Boss-Marathon, das Quiz, Kartenduelle, Bingo und ein Dungeon-Master in einem Raum; eingeschaltet: Party... auf der Mehrspieler-Seite.

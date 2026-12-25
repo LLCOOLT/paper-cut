@@ -100,26 +100,14 @@ Combineren
 Split back
 Terugsplitsen
 
-Left and right: the game's badges in the bag. {A}: the next.
-Links en rechts: de badges van het spel in de tas. {A}: de volgende.
-
-The badge whose effects join the first's.
-De badge waarvan de effecten bij die van de eerste komen.
-
 Coins (10 a BP of the result) or Star Pieces (one for every two BP).
 Munten (10 per BP van het resultaat) of Star Pieces (één per twee BP).
 
 One badge that does both: their BP together, a quarter off. {A} twice.
 Eén badge die beide doet: hun BP samen, een kwart eraf. Twee keer {A}.
 
-Left and right: the combined badges in the bag. {A}: the next.
-Links en rechts: de gecombineerde badges in de tas. {A}: de volgende.
-
 Gives back its two badges, free. {A} twice.
 Geeft zijn twee badges gratis terug. Twee keer {A}.
-
-%s, %d BP
-%s, %d BP
 
 Star Pieces (%d held)
 Star Pieces (%d in bezit)
@@ -141,3 +129,9 @@ Munten (%d in bezit)
 
 {X} Fuse badges
 {X} Badges samenvoegen
+
+Pick one from the list.
+Kies er een uit de lijst.
+
+No badges in the bag.
+Geen badges in de tas.

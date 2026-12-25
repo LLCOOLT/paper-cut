@@ -1,0 +1,52 @@
+# The setup page's partly-on packs and Custom's list (0.7.0: enhancement_presets.cpp, pause_presets_aurora.c): an English line, then its translation, then a blank line.
+
+Custom: %s
+Personalizado: %s
+
+Your settings differ from %s in 1 place.
+Suas configurações diferem de %s em 1 ponto.
+
+Your settings differ from %s in %d places.
+Suas configurações diferem de %s em %d pontos.
+
+Which ones
+Quais
+
+%s: %s (this setup: %s)
+%s: %s (esta configuração: %s)
+
+Some of this pack is on: %d of %d.
+Parte deste pacote está ligada: %d de %d.
+
+%s is partly on: %d of %d.
+%s está ligado em parte: %d de %d.
+
+Left unticked, Use this setup turns it off.
+Sem marcar, Usar esta configuração o desliga.
+
+Unless picked, Use this setup turns it off.
+Se não escolhido, Usar esta configuração o desliga.
+
+The choices below are a plan: nothing changes until you press Use this setup.
+As escolhas abaixo são um plano: nada muda até você apertar Usar esta configuração.
+
+Use this setup turns on what is ticked and picked, and turns off what isn't.
+Usar esta configuração liga o que está marcado e escolhido, e desliga o resto.
+
+(partly)
+(em parte)
+
+%d packs (partly)
+%d pacotes (em parte)
+
+Your settings match this setup.
+Suas configurações batem com esta configuração.
+
+And more: the full list is in Settings > Presets.
+E mais: a lista completa está em Configurações > Predefinições.
+
+1 setting differs:
+1 configuração difere:
+
+%d settings differ:
+%d configurações diferem:

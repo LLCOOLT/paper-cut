@@ -1,0 +1,7 @@
+# great-tree-music: see tools/port/gen_lang.py
+
+Great Tree music
+Musica del Grande Albero
+
+After chapter 2, the Great Tree plays its own music again instead of the Punis' theme, as in the remake. The Palace of Shadow's music plays on through ordinary fights.
+Dopo il capitolo 2, nel Grande Albero torna la sua musica al posto del tema dei Puni, come nel remake. Nella Reggia delle Tenebre la musica continua durante le battaglie normali.

@@ -18,8 +18,8 @@ Tras terminar el juego, el alcalde de Puesto Fahr vuelve a ofrecer el cañón: M
 After the ending, Fahr Outpost's cannon flies Mario to the Moon again; on or off: Extras > After the story.
 Tras el final, el cañón de Puesto Fahr vuelve a llevar a Mario a la Luna; activar/desactivar: Extras > Tras la historia.
 
-Shall we fire you to the Moon again?
-¿Te disparamos otra vez a la Luna?
+Shall we fire you\nto the Moon again?
+¿Te disparamos otra vez\na la Luna?
 
 Fire away!
 ¡Fuego!
@@ -34,4 +34,4 @@ On a Special places visit, Mario can rest on his house's top bunk as at an inn; 
 En una visita desde Lugares especiales, Mario puede descansar en la litera de arriba de su casa como en una posada; activar/desactivar: Ayudas > Viajes y mapas.
 
 Take a rest on the top bunk?
-¿Descansar en la litera de arriba?
+¿Descansar en la litera\nde arriba?

@@ -17,7 +17,7 @@ Paper Mario 64 enemies in the modes
 모드의 Paper Mario 64 적
 
 With your Paper Mario ROM linked: Paper Mario's own enemies come into every battle mode: the Pit of 100 Trials, Master Quest, the boss rush, the endless Glitz Pit, the Paper Tower, the raid, the dojo, versus, the card duel and the dungeon master's battles. Goombas, Koopas, Fuzzies, Clefts, Dry Bones and the rest take their TTYD cousins' places; Shy Guys, Clubbas, Duplighosts and others with no cousin join with their own moves. Their HP and attack grow with the mode's floor, step or chapter. Not online.
-Paper Mario ROM을 연결하면 Paper Mario의 적이 모든 전투 모드에 나옵니다: Pit of 100 Trials, 마스터 퀘스트, 보스 러시, 끝없는 Glitz Pit, 페이퍼 타워, 레이드, 도장, 대전, 카드 대결, 던전 마스터의 전투. Goomba, Koopa Troopa, Fuzzy, Cleft, Dry Bones 등은 TTYD의 친척 대신 나오고, Shy Guy, Clubba, Duplighost 등 친척이 없는 적은 고유 기술로 합류합니다. HP와 공격력은 모드의 층, 단계, 챕터에 따라 올라갑니다. 온라인 제외.
+Paper Mario ROM을 연결하면 Paper Mario의 적이 모든 전투 모드에 나옵니다: 100층 던전, 마스터 퀘스트, 보스 러시, 끝없는 투기장, 페이퍼 타워, 레이드, 도장, 대전, 카드 대결, 던전 마스터의 전투. Goomba, Koopa Troopa, Fuzzy, Cleft, Dry Bones 등은 TTYD의 친척 대신 나오고, Shy Guy, Clubba, Duplighost 등 친척이 없는 적은 고유 기술로 합류합니다. HP와 공격력은 모드의 층, 단계, 챕터에 따라 올라갑니다. 온라인 제외.
 
 Enemies in the modes: how many
 모드의 적: 비율
@@ -68,7 +68,7 @@ Fights as: %s
 (이 ROM의 텍스트에 Tattle 없음.)
 
 Not met yet. Paper Mario's enemies turn up in the Pit of 100 Trials and in Master Quest.
-아직 만나지 않았습니다. Paper Mario의 적은 Pit of 100 Trials과(와) 마스터 퀘스트에 나옵니다.
+아직 만나지 않았습니다. Paper Mario의 적은 100층 던전과(와) 마스터 퀘스트에 나옵니다.
 
 Paper Mario's enemies you've met, with Goombario's Tattles.
 만난 Paper Mario의 적과 Goombario의 Tattle.
@@ -76,8 +76,8 @@ Paper Mario's enemies you've met, with Goombario's Tattles.
 Paper Mario 64 badges
 Paper Mario 64 배지
 
-With your Paper Mario ROM linked: Rowf comes from Toad Town to the Star Haven corner of Rogueport's plaza with Paper Mario badges TTYD hasn't got: Dizzy Stomp, Mega Jump, Mega Smash, Power Quake, Mega Quake, Triple Dip, Damage Dodge, Peekaboo, Pay-Off and Attack FX A to E, with their names, descriptions and icons from your ROM; with Spin Dash on, Speedy Spin, Spin Attack and Dizzy Attack too. Online only when every player has a ROM linked.
-Paper Mario ROM을 연결하면 Rowf가 Toad Town에서 Rogueport 광장의 스타 헤이븐 코너로 와서, TTYD에 없는 Paper Mario 배지를 팝니다: Dizzy Stomp, Mega Jump, Mega Smash, Power Quake, Mega Quake, Triple Dip, Damage Dodge, Peekaboo, Pay-Off, Attack FX A~E. 이름, 설명, 아이콘은 ROM에서 가져옵니다. 스핀 대시가 켜져 있으면 Speedy Spin, Spin Attack, Dizzy Attack도. 온라인에서는 모든 플레이어가 ROM을 연결했을 때만.
+With your Paper Mario ROM linked: Rowf comes from Toad Town to the Star Haven corner of Rogueport's plaza with the Paper Mario badges TTYD hasn't got: stronger jumps, hammer blows and quakes, three items in one turn, less damage taken, every enemy's HP shown, coins for the damage you take and other attack sounds; with Spin Dash on, three for it too. The icons come from your ROM, and so do the names and descriptions if it has the game's language; if not, they are Paper Cut's own. Online only when every player has a ROM linked.
+Paper Mario ROM을 연결하면 Rowf가 Toad Town에서 부랑배 타운 광장의 스타 헤이븐 코너로 와서, TTYD에 없는 Paper Mario 배지를 팝니다: 더 강한 점프, 해머, 지진, 한 턴에 아이템 세 개, 받는 데미지 감소, 모든 적의 HP 표시, 받은 데미지만큼의 코인, 다른 공격 소리. 스핀 대시가 켜져 있으면 스핀 대시용 배지 세 개도. 아이콘은 ROM에서 가져옵니다. 이름과 설명도 ROM에 게임의 언어가 있으면 ROM에서 가져오고, 없으면 Paper Cut의 것입니다. 온라인에서는 모든 플레이어가 ROM을 연결했을 때만.
 
 Hello there! I'm Rowf. I've come\nall the way from Toad Town\nwith my badges.<p>Badges like these you won't\nfind anywhere around here!\nHave a look!<k>
 안녕하세요! 저는 Rowf.\nToad Town에서부터\n배지를 가지고 왔어요.<p>이런 배지는 이 근처\n어디에서도 못 구할걸요!\n구경해 보세요!<k>

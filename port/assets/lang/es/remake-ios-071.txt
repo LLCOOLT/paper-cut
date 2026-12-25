@@ -1,0 +1,11 @@
+# remake-ios-071: the remake's romfs found in Paper Cut's folder on iPhone and iPad, and a picker still opening (port/settings/features/your_games.cpp, launcher_ui.cpp, port/include/port/picker_guard.h) (Español)
+
+On iPhone and iPad you can also copy the romfs folder into Paper Cut's folder in the Files app (On My iPhone, Paper Cut, beside your disc): it's found there by itself, with nothing to pick.
+En iPhone y iPad también puedes copiar la carpeta romfs en la carpeta de Paper Cut de la app Archivos (En mi iPhone, Paper Cut, junto a tu disco): ahí se encuentra sola, sin tener que elegir nada.
+
+With no folder picked, Paper Cut uses the remake's romfs when it's in one of these (the romfs folder itself, or a folder holding it):
+Sin carpeta elegida, Paper Cut usa el romfs del remake si está en una de estas (la propia carpeta romfs, o una carpeta que la contenga):
+
+the last picker is still opening or closing. Try again in a moment.
+el último selector aún se está abriendo o cerrando. Vuelve a intentarlo en un momento.
+

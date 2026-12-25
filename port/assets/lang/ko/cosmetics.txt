@@ -74,7 +74,7 @@ Fire Mario
 파이어 마리오
 
 Ice Mario
-Ice Mario
+아이스 마리오
 
 Random
 무작위

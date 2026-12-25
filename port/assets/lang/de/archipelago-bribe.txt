@@ -1,0 +1,74 @@
+# Archipelago: Grubba's bribe (port/include/port/ap_bribe.h, port/src/common/ap_bribe_pc.c) (Deutsch)
+
+Gonzales! Looking for a little shortcut, huh? I like it!<p>You're No. %d right now. Grease my palm, and I'll put you wherever you want on the board.
+Gonzales! Du suchst eine kleine Abkürzung, was? Gefällt mir!<p>Du bist gerade Nr. %d. Schmier mir ein bisschen die Hand, und ich setze dich auf der Tafel, wohin du willst.
+
+So, where do you wanna be?<o>
+Also, wo willst du hin?<o>
+
+Pleasure doing business! You're No. %d now. And hey... this never happened, got it?<k>
+Gute Geschäfte! Du bist jetzt Nr. %d. Und hey ... das ist nie passiert, klar?<k>
+
+Heh, your pockets are a little light, Gonzales. Come back with more coins!<k>
+Heh, deine Taschen sind etwas leicht, Gonzales. Komm mit mehr Münzen wieder!<k>
+
+Suit yourself! My door's always open... for the right price.<k>
+Wie du willst! Meine Tür steht immer offen ... für den richtigen Preis.<k>
+
+Mr. Grubba's old arrangement? The office still honors it, I'm afraid.<p>You're No. %d at the moment.
+Herrn Grubbas alte Abmachung? Das Büro hält sich leider noch daran.<p>Du bist im Moment Nr. %d.
+
+Which place would you like?<o>
+Welchen Platz möchtest du?<o>
+
+Done. You're No. %d now. Please don't make a habit of this.<k>
+Erledigt. Du bist jetzt Nr. %d. Bitte mach keine Gewohnheit daraus.<k>
+
+You don't have enough coins, I'm afraid.<k>
+Du hast leider nicht genug Münzen.<k>
+
+Very well.<k>
+Na gut.<k>
+
+Busy, busy! Go out there and win me some matches, Gonzales!<k>
+Viel zu tun! Geh raus und gewinn mir ein paar Kämpfe, Gonzales!<k>
+
+Moving up or down is free.
+Hoch oder runter ist kostenlos.
+
+Moving up costs %d coins a place. Moving down is free.
+Hoch kostet %d Münzen pro Platz. Runter ist kostenlos.
+
+Moving down costs %d coins a place. Moving up is free.
+Runter kostet %d Münzen pro Platz. Hoch ist kostenlos.
+
+Moving up or down costs %d coins a place.
+Hoch oder runter kostet %d Münzen pro Platz.
+
+
+No. %d to %d
+Nr. %d bis %d
+
+Never mind
+Lieber nicht
+
+No. %d: %d coins
+Nr. %d: %d Münzen
+
+No. %d: free
+Nr. %d: kostenlos
+
+No. %d, then. That's %d coins.<o>
+Also Nr. %d. Das macht %d Münzen.<o>
+
+No. %d, then. That one's free.<o>
+Also Nr. %d. Der ist kostenlos.<o>
+
+Pay
+Bezahlen
+
+Don't pay
+Nicht bezahlen
+
+Go ahead
+Mach ruhig

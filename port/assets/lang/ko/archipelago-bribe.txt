@@ -1,0 +1,74 @@
+# Archipelago: Grubba's bribe (port/include/port/ap_bribe.h, port/src/common/ap_bribe_pc.c) (한국어)
+
+Gonzales! Looking for a little shortcut, huh? I like it!<p>You're No. %d right now. Grease my palm, and I'll put you wherever you want on the board.
+Gonzales! 지름길을 찾는 거지? 마음에 들어!<p>지금 넌 %d위야. 손에 기름칠 좀 해 주면 순위표 어디든 원하는 데에 올려 주지.
+
+So, where do you wanna be?<o>
+그래서, 몇 위가 되고 싶어?<o>
+
+Pleasure doing business! You're No. %d now. And hey... this never happened, got it?<k>
+거래 즐거웠어! 이제 넌 %d위야. 그리고... 이 일은 없던 거다, 알겠지?<k>
+
+Heh, your pockets are a little light, Gonzales. Come back with more coins!<k>
+헤, 주머니가 좀 가볍구먼, Gonzales. 코인을 더 가지고 다시 와!<k>
+
+Suit yourself! My door's always open... for the right price.<k>
+마음대로 해! 내 문은 언제나 열려 있지... 값만 맞으면.<k>
+
+Mr. Grubba's old arrangement? The office still honors it, I'm afraid.<p>You're No. %d at the moment.
+Grubba 씨의 옛 약속 말인가요? 유감이지만 사무실은 아직 그걸 지키고 있어요.<p>지금은 %d위예요.
+
+Which place would you like?<o>
+몇 위로 할까요?<o>
+
+Done. You're No. %d now. Please don't make a habit of this.<k>
+됐어요. 이제 %d위예요. 제발 버릇이 되지 않게 해 주세요.<k>
+
+You don't have enough coins, I'm afraid.<k>
+유감이지만 코인이 모자라요.<k>
+
+Very well.<k>
+알겠어요.<k>
+
+Busy, busy! Go out there and win me some matches, Gonzales!<k>
+바쁘다 바빠! 어서 나가서 시합이나 이기고 와, Gonzales!<k>
+
+Moving up or down is free.
+올라가든 내려가든 공짜야.
+
+Moving up costs %d coins a place. Moving down is free.
+올라가는 건 한 계단에 %d코인. 내려가는 건 공짜야.
+
+Moving down costs %d coins a place. Moving up is free.
+내려가는 건 한 계단에 %d코인. 올라가는 건 공짜야.
+
+Moving up or down costs %d coins a place.
+올라가든 내려가든 한 계단에 %d코인이야.
+
+
+No. %d to %d
+%d위~%d위
+
+Never mind
+그만두기
+
+No. %d: %d coins
+%d위: %d코인
+
+No. %d: free
+%d위: 공짜
+
+No. %d, then. That's %d coins.<o>
+%d위 말이지. %d코인이야.<o>
+
+No. %d, then. That one's free.<o>
+%d위 말이지. 그건 공짜야.<o>
+
+Pay
+낸다
+
+Don't pay
+안 낸다
+
+Go ahead
+부탁해

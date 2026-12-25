@@ -1,0 +1,55 @@
+# 0.7.1's Remake rules and the badge prices' row (port/settings/features/rules.cpp). An English line, then its translation, then a blank line.
+
+Remake: Glitz Pit pay
+Remake: premios del Coliseo
+
+A Glitz Pit match pays by the team Mario beat, with a bonus for keeping to its condition.
+Un combate del Coliseo paga según el equipo vencido, con un extra por cumplir su condición.
+
+Remake: mercy for a hurt Mario
+Remake: piedad con Mario
+
+When he is low on HP, the audience throws Mario more hearts and less that hurts, and the stage's jets and falling scenery spare him more often.
+Cuando le quedan pocos PC, el público lanza a Mario más corazones y menos cosas dañinas, y los chorros y decorados que caen lo perdonan más a menudo.
+
+Remake: audience gifts
+Remake: regalos del público
+
+The audience throws something less often, but better things.
+El público lanza cosas con menos frecuencia, pero mejores.
+
+Remake: status turns
+Remake: turnos de estado
+
+Poison from an enemy, sleep from a Dayzee or Bonetail and the stop from X-Yux's rings last fewer turns.
+El veneno de un enemigo, el sueño de un Dayzee o de Zombaba y la parada de los anillos de X-Yux duran menos turnos.
+
+Remake: running again
+Remake: huir otra vez
+
+Each battle run away from makes the next one harder to leave, up to a limit. A failed try makes it easier again, and a battle won clears it.
+Cada huida hace más difícil escapar del siguiente combate, hasta un límite. Un intento fallido lo vuelve a facilitar y una victoria lo borra.
+
+Remake: no Glitz Pit confusion
+Remake: Coliseo sin confusión
+
+In a Glitz Pit match with a condition, Mario and his partner can't be confused.
+En un combate del Coliseo con condición, Mario y su compañero no pueden quedar confusos.
+
+Remake: Merlee at level 99
+Remake: Merlí en el nivel 99
+
+At level 99, Merlee's charm no longer picks the extra Star Points.
+En el nivel 99, el hechizo de Merlí ya no elige los Puntos Estrella extra.
+
+Remake: enemy levels
+Remake: niveles de enemigos
+
+Works only with the remake linked: some strong enemies, such as Koopatrols and Chain Chomps, have a higher level, so they give more Star Points.
+Solo con el remake vinculado: algunos enemigos fuertes, como los Koopatrol y los Chomp Cadenas, tienen más nivel, así que dan más Puntos Estrella.
+
+Remake: badge prices
+Remake: precios de medallas
+
+Badges cost and sell for what they do in the remake. Needs the linked remake.
+Las medallas cuestan y se venden por lo mismo que en el remake. Necesita el remake vinculado.

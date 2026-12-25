@@ -1,0 +1,28 @@
+# Tattle Log, Paper Mario 64 page: the newcomers' own Tattles, their place and line (port/src/common/pm64_newcomers_pc.c, port/src/aurora/pm64_journal_aurora.c) (한국어). An English line, then its translation, then a blank line.
+
+That's a Groove Guy. It's a Shy Guy who just can't stop dancing! It tackles, or it twirls so fast that the spin hits all of us at once. Take it down before it finds its rhythm. ...Its footwork is actually pretty good, though.
+Groove Guy야. 춤을 멈출 수가 없는 Shy Guy지! 몸통 박치기를 하거나, 엄청 빠르게 빙글빙글 돌아서 우리 모두를 한꺼번에 때려. 리듬을 타기 전에 쓰러뜨리자. ...스텝은 꽤 괜찮긴 하지만.
+
+That's a Spy Guy, a Shy Guy dressed up to sneak around in the bushes. Some keep their distance and shoot a slingshot, others run up and bonk you with a mallet. Look at what it's holding and you'll know which!
+Spy Guy야. 덤불 속에 숨어 다니려고 변장한 Shy Guy지. 멀리서 새총을 쏘는 녀석도 있고, 달려와서 망치로 내리치는 녀석도 있어. 손에 든 걸 보면 어느 쪽인지 알 수 있어!
+
+That's a Pyro Guy. It's a Shy Guy that's on fire... all the time! Its tackle burns, and it hits a lot harder than the plain ones. Get rid of it first, before it singes somebody.
+Pyro Guy야. 항상... 불타고 있는 Shy Guy지! 몸통 박치기에 화상을 입고, 보통 Shy Guy보다 훨씬 세게 때려. 누가 그을리기 전에 제일 먼저 처치하자.
+
+That's a Medi Guy, a Shy Guy with a propeller who plays doctor. Once it's hurt, it patches itself right back up, so don't spread your hits around: finish it off in one go. Its own swoop barely stings.
+Medi Guy야. 프로펠러를 달고 의사 놀이를 하는 Shy Guy지. 다치면 스스로 회복하니까, 공격을 나눠 하지 말고 한 번에 끝내 버려. 자기 급강하 공격은 거의 안 아파.
+
+That's a Clubba. They're big, tough guards who swing a huge spiked club, and that swing really hurts. They aren't that hard to knock over, though. Hit it hard and fast, before it gets a second swing in.
+Clubba야. 거대한 가시 몽둥이를 휘두르는 크고 튼튼한 경비병이야. 그 한 방은 정말 아파. 그래도 쓰러뜨리기는 그렇게 어렵지 않아. 두 번째로 휘두르기 전에 세게, 빠르게 공격해!
+
+That's a Duplighost. Where it comes from, it disguises itself as your friends to trick you! This one just leaps at you in a big flying tackle. It has a lot of HP for a ghost, so get ready for a long fight.
+Duplighost야. 원래 있던 곳에서는 네 동료로 변장해서 속인대! 이 녀석은 크게 뛰어올라 몸통 박치기를 할 뿐이야. 유령치고는 HP가 많으니까 긴 싸움을 각오해.
+
+That's a Spear Guy, a Shy Guy from the jungle with a mask and a long spear. It runs straight up to you and jabs. It has to come close to hit, so give it a good whack while it's in reach!
+Spear Guy야. 가면을 쓰고 긴 창을 든 정글의 Shy Guy지. 곧장 달려와서 창으로 찔러. 가까이 와야 공격할 수 있으니까, 닿는 거리에 있을 때 제대로 한 방 먹여 줘!
+
+Not met yet. It joins fights in the Pit of 100 Trials from floor %d on, and in Master Quest from chapter %d on.
+아직 만나지 않았습니다. 100층 던전에서는 %d층부터, 마스터 퀘스트에서는 챕터 %d부터 전투에 합류합니다.
+
+Fights with its own moves
+고유 기술로 싸움

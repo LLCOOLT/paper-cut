@@ -1,0 +1,37 @@
+# Tools > Edit the file > PM64 Tattle Log (port/settings/features/pm64_tattle_edit.cpp) (Español). An English line, then its translation, then a blank line.
+
+PM64 Tattle Log
+Registro PM64
+
+The Tattle Log's Paper Mario 64 page: mark its enemies and bosses met, or clear them.
+La página de Paper Mario 64 del registro de comentarios: marca sus enemigos y jefes como vistos, o bórralos.
+
+%d of %d pages filled in
+%d de %d páginas rellenas
+
+Mark all
+Marcar todo
+
+Clear all
+Borrar todo
+
+Met
+Visto
+
+Not met
+No visto
+
+Tattled
+Comentado
+
+Not tattled
+Sin comentar
+
+Mark met
+Marcar visto
+
+Mark tattled
+Marcar
+
+Kept on this PC, not in a save file. An enemy marked by hand counts for achievements only once it is met in a fight.
+Se guarda en este PC, no en la partida. Un enemigo marcado a mano cuenta para los logros solo cuando se le ve en un combate.

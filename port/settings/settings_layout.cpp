@@ -40,6 +40,7 @@
 #include "port/gpu_driver.h" // (PORT_GPU_DRIVERS)
 #include "port/labs.h"
 #include "port/luigi.h" // (PORT_PLAY_AS_COUNT)
+#include "port/postgame_extra.h" // (PORT_PG_THEME_AREAS)
 #include "port/settings.h"
 #include <atomic>
 #include <cstdint>
@@ -101,6 +102,7 @@ const Row kLayout[] = {
     FROM("Console-accurate mode", "Gameplay"),
     FROM("Play as", "Enhancements").lab("play_as_060"),
     FROM("Luigi's higher jump", "Enhancements"),
+    NEW_FROM("Super Paper Mario sprites", "Enhancements"), // (spm_playas.cpp: inside Play as's panel, while linked)
     NEW("Luigi's partners").lab("luigi_partners"), // (luigi_partners.cpp)
     NEW("Luigi's partners from the start"), // (luigi_partners.cpp: inside Luigi's partners' panel)
     // (a page holds 8 lines and a long name takes two, subtabs_b_dump_max: Helpers had 51 lines for its 6 pages)
@@ -139,6 +141,7 @@ const Row kLayout[] = {
     FROM("Director's Cut journal", "Modes").lab("directors_cut_after"),
     GROUP("Challenges"),
     FROM("Rule sets", "Challenges"),
+    NEW_FROM("Luigi's challenge", "Challenges").lab("luigi_challenge"), // (luigi_challenge.cpp: inside Rule sets' panel)
     NEW("Challenge seals").lab("challenge_seals"), // (challenge_seals.cpp; port/include/port/seals.h)
     FROM("One-hit KO", "Challenges"),
     FROM("Guarding", "Challenges"),
@@ -150,6 +153,8 @@ const Row kLayout[] = {
     NEW_FROM("More rules", "Challenges").lab("more_rules"),
     GROUP("Randomizer"),
     FROM("Built-in randomizer", "Randomizer"),
+    NEW_FROM("More finds", "Randomizer"),    // (rando_more_finds.cpp; port/include/port/rando_pool.h)
+    NEW_FROM("More partners", "Randomizer"), // (the same)
     NEW_FROM("Plan your own", "Randomizer").lab("rando_plan"), // (rando_plan.cpp)
     FROM("Archipelago", "Archipelago").lab("archipelago_tab"),
     NEW("Merluvlee's readings").lab("rando_readings"), // (side_jobs.cpp; port/include/port/side_jobs.h)
@@ -165,14 +170,17 @@ const Row kLayout[] = {
     FROM("Remake balance", "Enhancements"),
     NEW_FROM("Enemies and bosses", "Remake"),
     NEW_FROM("Maps and places", "Remake"),
+    FROM("New Save and Heart Blocks", "Enhancements"),
+    FROM("New ambush battles", "Enhancements"),
     NEW_FROM("Items and coins", "Remake"),
     FROM("Bag size", "Enhancements"),
+    NEW_FROM("Remake: badge prices", "Enhancements"), // (rules.cpp: not shown until its rule is built)
     NEW_FROM("Quality of life", "Remake"),
     FROM("Jukebox tracks", "Enhancements"),
     NEW_FROM("Scenes and text", "Remake"),
     // folded (remake_rules_merge.cpp's categories)
     FROM("Play it like the remake", "Remake").fold(), // (enhancement_presets.cpp: Remake rules' On)
-    FROM("Shorter enemy notice range", "Enhancements").fold(),
+    FROM("Enemies must see you", "Enhancements").fold(),
     FROM("Field projectiles hurt", "Enhancements").fold(),
     FROM("Pipes with A", "Enhancements").fold(),
     FROM("Remake field hammer", "Enhancements").fold(),
@@ -180,6 +188,7 @@ const Row kLayout[] = {
     FROM("Steadier Paper Plane", "Enhancements").fold(),
     FROM("Remake Yoshi rides", "Enhancements").fold(),
     FROM("Remake: First Strike on spiders", "Enhancements").fold(),
+    FROM("Spring Jump ceilings", "Enhancements").fold(), // (spring_ceiling.cpp)
     FROM("Guard stances", "Enhancements").fold(),
     FROM("FP cost preview", "Enhancements").fold(),
     FROM("Grey out Special", "Enhancements").fold(),
@@ -190,6 +199,11 @@ const Row kLayout[] = {
     FROM("Remake: hazards pierce", "Enhancements").fold(),
     FROM("Remake: deep sleep", "Enhancements").fold(),
     FROM("Remake: stagehands", "Enhancements").fold(),
+    NEW_FROM("Remake: mercy for a hurt Mario", "Enhancements").fold(),
+    NEW_FROM("Remake: audience gifts", "Enhancements").fold(),
+    NEW_FROM("Remake: status turns", "Enhancements").fold(),
+    NEW_FROM("Remake: running again", "Enhancements").fold(),
+    NEW_FROM("Remake: no Glitz Pit confusion", "Enhancements").fold(),
     FROM("Remake: Bob-omb blasts", "Enhancements").fold(),
     FROM("Remake: Buzzies resist blasts", "Enhancements").fold(),
     FROM("Remake: Flower Fuzzies", "Enhancements").fold(),
@@ -200,6 +214,7 @@ const Row kLayout[] = {
     FROM("Remake: Doopliss", "Enhancements").fold(),
     FROM("Remake: Doopliss's surprise attack", "Enhancements").fold(),
     FROM("Remake: Glitz Pit conditions", "Enhancements").fold(),
+    NEW_FROM("Remake: enemy levels", "Enhancements").fold(),
     FROM("Warp pipes in the sewers", "Enhancements").fold(),
     FROM("The remake's shortcut pipes", "Enhancements").fold(),
     FROM("The remake's pipe room", "Enhancements").fold(),
@@ -208,9 +223,9 @@ const Row kLayout[] = {
     FROM("Keelhaul Key and the Grotto", "Enhancements").fold(),
     FROM("Jump down the Steeple's stairs", "Enhancements").fold(),
     FROM("A shorter hunt for General White", "Enhancements").fold(),
-    FROM("New Save and Heart Blocks", "Enhancements").fold(),
-    FROM("New ambush battles", "Enhancements").fold(),
     FROM("Charlieton and a Grotto salesman", "Enhancements").fold(),
+    FROM("Great Tree music", "Enhancements").fold(), // (great_tree_music.cpp)
+    FROM("Ledge drops", "Enhancements").fold(),      // (ledge_drops.cpp)
     FROM("Use healing items when the bag is full", "Enhancements").fold(),
     FROM("Coins up to 9,999", "Enhancements").fold(),
     FROM("Remake: Sleepy Sheep", "Enhancements").fold(),
@@ -224,6 +239,9 @@ const Row kLayout[] = {
     FROM("Remake: keep coins when fleeing", "Enhancements").fold(),
     FROM("Shop improvements", "Enhancements").fold(),
     FROM("Hints for coins", "Enhancements").fold(),
+    FROM("Remake: Merluvlee's hints", "Enhancements").fold(), // (hint_log.cpp)
+    NEW_FROM("Remake: Glitz Pit pay", "Enhancements").fold(),
+    NEW_FROM("Remake: Merlee at level 99", "Enhancements").fold(),
     FROM("Level-ups heal every partner", "Enhancements").fold(),
     FROM("Left and Right page through lists", "Enhancements").fold(),
     FROM("Save-file details", "Enhancements").fold(),
@@ -231,14 +249,16 @@ const Row kLayout[] = {
     FROM("Mail without stopping", "Enhancements").fold(),
     FROM("Prompts over things to check", "Enhancements").fold(),
     NEW_FROM("Place name on every area entry", "Enhancements").lab("place_names"), // (place_names.cpp, GitHub #84; its own Lab)
+    NEW_FROM("Remake place names", "Enhancements"), // (place_names.cpp: a switch of its own, no rule: drawn in Scenes and text)
 
     // Paper Cut's helpers: less waiting, less walking, less losing
     TAB("Helpers"),
     GROUP("Speed"),
     FROM("Text speed", "Gameplay"),
-    FROM("Fly through text", "Gameplay"), // (scene_skip.cpp)
+    FROM("Fly through text", "Gameplay"), // (scene_skip.cpp; inside Faster text outside battle's panel: Speed was at 9 rows)
     FROM("Faster text outside battle", "Enhancements"),
     FROM("Faster battles", "Enhancements"),
+    NEW_FROM("Real-time guards", "Enhancements"), // (battle_speed.cpp: inside Faster battles' panel)
     FROM("Faster battle menus", "Enhancements"),
     FROM("Run speed", "Gameplay"),
     FROM("Sprint", "Enhancements"),
@@ -337,6 +357,7 @@ const Row kLayout[] = {
     FROM("Boo quiz in Creepy Steeple", "Modes"),
     // (places_merge.cpp: the Moon cannon, Rawk Hawk in the locker room (#90), Dusk rides (#95), merge 9)
     NEW_FROM("After-the-story touches", "Modes").lab("rawk_hawk_locker"),
+    NEW_FROM("Champion's pass", "Modes"), // (glitz_champ_pass.cpp: the Glitz Pit's rooms after chapter 3, a tester's idea)
     FROM("Crane game prizes", "Modes"),
     NEW_FROM("Hide Toadsworth after the ending", "Modes").lab("hide_toadsworth"), // (postgame_extra.cpp, GitHub #85)
     NEW("Field studies").lab("field_study"),     // (field_study.cpp; port/include/port/field_study.h)
@@ -353,6 +374,7 @@ const Row kLayout[] = {
     NEW("Cook from the book").lab("recipe_cook"), // (recipe_cook.cpp; port/include/port/recipe_cook.h: at Zess T.'s, as her orders)
     FROM("Badge maker", "Enhancements"),
     NEW_FROM("Try badges first", "Enhancements").lab("badge_try"), // (badge_try.cpp: the badge shops' Try it first)
+    NEW("Star Finder"), // (star_finder.cpp, star_finder_pc.c: Dazzle's badge that chimes near a Star Piece or Shine Sprite)
     GROUP("Just for fun"),
     FROM("Big heads", "Modes"),
     FROM("Cool Mode", "Modes"),
@@ -405,6 +427,7 @@ const Row kLayout[] = {
     NEW("Show other players' colours").lab("colour_sync"), // (cosmetics.cpp: their Wardrobe colours on the characters they play)
     ITEM("Connection icon"),   // (online_status.cpp)
     ITEM("Online diagnostics"),
+    NEW("Online recording"),   // (net_feel.cpp: how an online game felt, in numbers, kept on this device)
     NEW("About online"),       // (online_privacy.cpp: what the relay keeps, docs/ONLINE_RELAY.md's Privacy)
     GROUP("Online rooms"),
     FROM("Online room", "General").lab("online_core"),          // Leave the room from anywhere (online_leave.cpp)
@@ -444,7 +467,7 @@ const Row kLayout[] = {
     FROM("Paper Mario 64 bosses", "Enhancements").lab("pm64_extras"),
     FROM("Paper Mario 64 bosses: list", "Enhancements"), // (pm64_media.cpp: each boss on its own; inside the row above)
     NEW("PM64 dojo").lab("pm64_dojo"), // (pm64_dojo.cpp: Chan, Lee and The Master in Star Haven)
-    NEW_FROM("Paper Mario 64 enemies", "Enhancements").lab("pm64_extras"), // (pm64_media.cpp: the modes' and the story's, merge 3)
+    FROM("Paper Mario 64 enemies", "Enhancements").lab("pm64_extras"), // (pm64_media.cpp: the modes' and the story's, merge 3)
     NEW_FROM("Enemies in the modes: how many", "Enhancements").lab("pm64_extras"), // (inside its row's panel)
     FROM("Tattle Log: Paper Mario 64", "Enhancements"),
     NEW_FROM("Tattle Log: Paper Cut", "Enhancements").lab("tattles_plus"), // (tattles_plus.cpp: Paper Cut's own foes; inside the one above)
@@ -454,7 +477,8 @@ const Row kLayout[] = {
     NEW_FROM("TTYD look", "Cosmetics").lab("pm64_paper_look"),
     NEW_FROM("Sprites", "Cosmetics"), // (pm64_media.cpp: sharp pixels or smooth, ballot #76; inside TTYD look)
     NEW_FROM("PM64 sounds", "Audio"), // (pm64_media.cpp: its characters' and everyday actions', settings merge 3)
-    NEW_FROM("PM64 jump and hammer", "Audio"), // (pm64_media.cpp: Mario's jump and hammer on their own; inside PM64 sounds)
+    NEW_FROM("PM64 jump", "Audio"), // (pm64_media.cpp: Mario's jump on its own; inside PM64 sounds)
+    NEW_FROM("PM64 hammer", "Audio"), // (pm64_media.cpp: Mario's hammer on its own, 0.7.1; inside PM64 sounds)
     // Super Paper Mario: its link (spm_link.cpp: the disc, its music, the Pixls' picks), the Pixls (pixls.cpp: one
     // switch for the three Labs, in the field, as partners, in battle), Tippi's flip (flip3d.cpp), its bosses and foes
     GROUP("Super Paper Mario"),
@@ -485,6 +509,7 @@ const Row kLayout[] = {
     NEW_FROM("Watch the textures folder", "Mods").lab("texture_packs"),
     // (texture_streaming.cpp: the memory and Compress for the GPU one choice, inside Texture packs: merge 10)
     NEW_FROM("Texture pack memory", "Mods"),
+    NEW_FROM("Linked game packs", "Mods"), // (linked_tex.cpp: the linked games' own packs; inside Texture packs)
     FROM("Lua mods", "Mods"),
     NEW_FROM("Lua dev mode", "Mods").lab("lua_dev"),
     NEW_FROM("Watch the Downloads folder", "Mods").lab("mod_browser"), // (mods_pickup.cpp; Mods > Browse is the manager's own tab)
@@ -527,6 +552,7 @@ const Row kLayout[] = {
     FROM("Party", "Practice"),
     FROM("Story and flags", "Practice"),
     NEW_FROM("Lottery editor", "Practice").lab("lottery_practice"), // (lottery_practice.cpp, GitHub #93)
+    NEW_FROM("PM64 Tattle Log", "Practice"), // (pm64_tattle_edit.cpp: the Tattle Log's Paper Mario 64 page to edit)
     GROUP("Editors"),
     FROM("Map editor", "Modes").lab("map_editor"), // (map_editor.cpp)
     NEW_FROM("Your levels", "Modes").lab("levels"), // (levels.cpp: the level editor)
@@ -554,18 +580,20 @@ const Row kLayout[] = {
     ITEM("Display mode"),
     ITEM("Window"),
     NEW("Start on screen"), // (window.cpp: which screen the game opens on; RecompLauncher's page has it too)
-    NEW("Handheld setup").lab("handheld_pc"), // (handheld_pc.cpp: only on an Ally, a Legion Go, a Claw...)
-    ITEM("Orientation"),
-    ITEM("Keep clear of the notch"),
-    ITEM("Show the system bars"),
     ITEM("Second screen"), // (companion.cpp: Off, Menu, Menu with buttons, settings merge 8)
     NEW("Second screen background"), // (companion.cpp: Purple, Black; GitHub #67)
     // (the window out of sight)
     FROM("Pause in the background", "General"),
+    GROUP("Handheld"), // (handhelds and phones: the screen's own matters)
+    NEW("Handheld setup").lab("handheld_pc"), // (handheld_pc.cpp: only on an Ally, a Legion Go, a Claw...)
+    ITEM("Orientation"),
+    ITEM("Keep clear of the notch"),
+    ITEM("Show the system bars"),
     GROUP("Frame rate"),
     ITEM("Frame rate"),
     ITEM("VSync"),
     ITEM("Variable refresh rate"),
+    NEW("Even frame pacing"), // (display.cpp; vi_aurora.c and Aurora 0131-0132: a frame ready early waits for its turn)
     FROM("Battery saver", "Graphics"),
     FROM("Keep game speed when graphics lag", "Graphics"),
     ITEM("Run at 50 Hz (PAL)"),
@@ -585,6 +613,7 @@ const Row kLayout[] = {
     FROM("Overlay corner", "Interface"),
     FROM("Performance overlay", "Interface"),
     FROM("Input display", "Interface"),
+    NEW_FROM("More place banners", "Interface"), // (place_names.cpp: the banner where the game has none; 0.7.1)
 
     TAB("Graphics"),
     GROUP("Quality"),
@@ -608,7 +637,7 @@ const Row kLayout[] = {
     NEW("Remake characters").lab("remake_models"),
     NEW("Characters").lab("remake_models"),
     NEW("Enemies").lab("remake_models"),
-    NEW("Items").lab("remake_models"),
+    ITEM("Items").lab("remake_models"),
     NEW("Effects").lab("remake_models"),
     NEW("Detail").lab("remake_models"),
     NEW("Remake menus").lab("remake_icons"),
@@ -618,7 +647,6 @@ const Row kLayout[] = {
     NEW("Battle icons").lab("remake_icons"),
     NEW("Tattle pictures").lab("remake_icons"),
     NEW("Title screen").lab("remake_icons"),
-    NEW("Place names").lab("remake_icons"),
     NEW("Chapter cards").lab("remake_chapter_cards"), // (remake_chapter_cards.cpp; port/include/port/remake_chapter_card.h)
     NEW("Remake rooms").lab("remake_maps"),
     NEW("Maps").lab("remake_maps"),
@@ -626,6 +654,7 @@ const Row kLayout[] = {
     NEW("Lighting").lab("remake_maps"),
     NEW("Shadows").lab("remake_maps"),
     NEW("Cameras").lab("remake_maps"),
+    NEW("Battle shadows").lab("remake_maps"),
     GROUP("Remaster and light"),
     ITEM("Bloom"),
     NEW("Remaster").lab("remaster"),
@@ -637,6 +666,15 @@ const Row kLayout[] = {
     // (rt_lighting.cpp: screen-space, was "Ray-traced lighting"; Remaster's "with soft light", its row under Custom:
     // settings merge 6)
     NEW("Soft shadows and bounce light"),
+    // (daynight.cpp; port/include/port/daynight.h: the outdoor rooms' time of day; its own page, Remaster and light
+    // being full)
+    GROUP("Time of day"),
+    NEW("Day and night"),
+    NEW("Day length"), // (Day and night's Cycle, shown with it)
+    NEW("Set the time"),  // (Cycle only)
+    NEW("Freeze time"),   // (Cycle only)
+    NEW("Show the time"), // (the on-screen time: daynight_clock_aurora.c)
+    NEW("Clock"),         // (its 12-hour or 24-hour form, shown with it)
     GROUP("Paper and 3D"),
     ITEM("Paper shadows"),
     ITEM("Paper physics"),
@@ -676,12 +714,6 @@ const Row kLayout[] = {
     ITEM("Music folder"),
     NEW("Loop finder").lab("loop_finder"), // (loop_finder.cpp: inside Music folder's panel)
     NEW("Places' music"), // (place_music.cpp: a track per place from another soundtrack, ballot #80)
-    NEW("Nostalgic Tunes"), // (place_music.cpp, nostalgic_pc.c: Dazzle's badge for the game's own music, ballot #75)
-    NEW("Music carries on").lab("music_carry_on"), // (niceties.cpp)
-    NEW("Music on the map").lab("music_map"),
-    FROM("Jukebox", "Enhancements"),
-    FROM("Tracks", "Enhancements"),
-    NEW("Remake music").lab("remake_music"), // (music.cpp: the remake's soundtrack)
     ITEM("Battle music: Rogueport and its underground"),
     ITEM("Battle music: Petal Meadows and Hooktail Castle"),
     ITEM("Battle music: Boggly Woods and the Great Tree"),
@@ -692,6 +724,13 @@ const Row kLayout[] = {
     ITEM("Battle music: Fahr Outpost, the moon and the X-Naut Fortress"),
     ITEM("Battle music: The Palace of Shadow"),
     ITEM("Battle music: The Pit of 100 Trials"),
+    GROUP("Music"), // (Soundtrack was at 9 rows)
+    NEW("Nostalgic Tunes"), // (place_music.cpp, nostalgic_pc.c: Dazzle's badge for the game's own music, ballot #75)
+    NEW("Music carries on").lab("music_carry_on"), // (niceties.cpp)
+    NEW("Music on the map").lab("music_map"),
+    FROM("Jukebox", "Enhancements"),
+    FROM("Tracks", "Enhancements"),
+    NEW("Remake music").lab("remake_music"), // (music.cpp: the remake's soundtrack)
 
     TAB("Controls"),
     GROUP("Controllers"),
@@ -731,9 +770,11 @@ const Row kLayout[] = {
     FROM("Invert mouse camera", "Gameplay"),
     ITEM("Mouse in menus"),
     ITEM("Touchpad scrolls menus"),
-    // (the partner shortcuts beside the item wheel)
+    FROM("Hold to Spring Jump", "Controls"), // (hold_spring.cpp)
+    GROUP("Wheels"), // (the partner shortcuts beside the item wheel)
     FROM("Partner quick-swap", "Enhancements"),
     ITEM("Partner wheel"),
+    NEW("Wheel on L"), // (partner_wheel.cpp: the remake's partner switch button)
     NEW("Wheel abilities").lab("wheel_abilities"), // (explore_aids.cpp: inside Partner wheel's panel)
     NEW("Item wheel").lab("item_wheel"), // (item_wheel.cpp)
 
@@ -754,6 +795,8 @@ const Row kLayout[] = {
     ITEM("Captions for sounds"),
     ITEM("Message log"),
     NEW("Who's speaking").lab("who_speaks"), // (battle_aids.cpp)
+    NEW("Name tag").lab("who_speaks"), // (who_speaks_tag.cpp: inside Who's speaking's panel)
+    NEW("Own names").lab("who_speaks"), // (who_speaks_names.cpp: inside Who's speaking's panel)
     NEW("Scene descriptions").lab("scene_describe"), // (scene_describe.cpp)
     NEW("Auto-turn pages").lab("auto_pages"), // (access_more.cpp, auto_pages_pc.c)
     NEW_FROM("Exact numbers", "Enhancements").lab("exact_numbers"), // (exact_numbers.cpp; port/include/port/badge_numbers.h)
@@ -956,6 +999,8 @@ const Row kLayout[] = {
     FROM("Glitz Pit roster", "Enhancements"),
     NEW("Clue notebook").lab("clue_notebook"), // (clue_notebook.cpp; port/include/port/clue_notebook.h)
     NEW_FROM("Guard notes", "Accessibility").lab("guard_notes"), // (guard_notes.cpp: on the Tattle Log's cards)
+    NEW("Defeat counts").lab("tattle_counts"), // (tlog_ledger.cpp; port/include/port/tlog_ledger.h: on the Tattle Log's pages)
+    NEW("Where sold").lab("shop_ledger"), // (tlog_ledger.cpp: shops and prices in item and badge descriptions)
     GROUP("Progress"),
     FROM("Journal", "Enhancements"),
     NEW_FROM("Story recap", "Interface").lab("recap"), // (story_recap.cpp: the "Previously on..." switch and the days, merge 8)
@@ -1298,6 +1343,12 @@ const Lab kLabs[] = {
     // Super Paper Mario's enemies in the modes (spm_foes.cpp): its own on-by-default setting, so no switch
     FEATURE("spm_foes", "Super Paper Mario foes",
         "Enemies from your linked Super Paper Mario in half of the modes' fights.", 0),
+    // Defeat counts and Where it's sold (tlog_ledger.cpp, 0.7.1): their own rows, on by default; Experimental until
+    // played through
+    TAG("tattle_counts", "Defeat counts",
+        "Each Tattle Log page counts the foes of its kind this file has defeated, and turns gold at 100.", 0),
+    TAG("shop_ledger", "Where sold",
+        "Item and badge descriptions list the shops that sell them and their prices.", 0),
     // Paper Mario: Sticker Star's looks for the foes (ss_looks.cpp): off by default, Experimental
     TAG("ss_looks", "Sticker Star looks",
         "With your Paper Mario: Sticker Star linked, foes it has a cousin for are drawn with its models and moves. "
@@ -1414,6 +1465,8 @@ const Lab kLabs[] = {
     FEATURE("partner_permadeath", "Partner permadeath",
         "A partner knocked out in battle is gone for the file: a goodbye card, and no more battles.", 0),
     FEATURE("more_rules", "More rules", "No level-ups, one partner only, no badges: the classic runs, kept honest.", 0),
+    // (0.7.1: its own row, off by default, is its switch)
+    TAG("luigi_challenge", "Luigi's challenge", "No level-ups, but every badge costs 1 BP and you start with more BP.", 0),
     FEATURE("pit_return", "Back to your Pit floor",
         "Leave the Pit of 100 Trials by a rest floor's pipe and the next visit can start on that floor.", 0),
     FEATURE("rando_importance", "Importance colours",
@@ -1568,21 +1621,21 @@ const Lab kLabs[] = {
     FEATURE("echoes", "Paper echoes",
         "Faint paper silhouettes of other players passing through the room you're in; once on: Multiplayer > Notes and echoes.", 0),
     FEATURE("online_own", "Each in their own game online",
-        "In a room, each player plays their own adventure instead of the host's together; once on: the host's pick on the Start menu's Online tab.",
+        "In a room, each player plays their own adventure instead of the host's together; once on: the host's pick on the Start menu's Multiplayer tab.",
         kPlay),
     FEATURE("online_watch", "Watching online games",
-        "Join a room to watch its players instead of playing; once on: Watch... on the Online page.", 0),
+        "Join a room to watch its players instead of playing; once on: Watch... on the Multiplayer page.", 0),
     FEATURE("online_party", "Party games online",
         "Versus, the raid boss, a boss rush, the quiz, card duels, bingo and a dungeon master in a room; once on: "
-        "Party... on the Online page.",
+        "Party... on the Multiplayer page.",
         kPlay),
-    FEATURE("hub", "Hub lobbies", "Meet other players in a shared Rogueport before playing; once on: the Online page.", 0),
+    FEATURE("hub", "Hub lobbies", "Meet other players in a shared Rogueport before playing; once on: the Multiplayer page.", 0),
     FEATURE("friends", "Friends and letters",
-        "Players you played with are remembered, to invite again or write letters to; once on: the Online page.", 0),
+        "Players you played with are remembered, to invite again or write letters to; once on: the Multiplayer page.", 0),
     FEATURE("chat_platforms", "Chat from other sites",
         "The chat for Chat drives the audience can come from Kick, Rumble, Pomf.tv, Social Stream Ninja or YouTube too, or several at once; once on: Tools > Streaming.",
         0),
-    FEATURE("streamer", "Streamer mode", "Hides room codes and names on screen while you stream; once on: the Online page.",
+    FEATURE("streamer", "Streamer mode", "Hides room codes and names on screen while you stream; once on: the Multiplayer page.",
         0),
     FEATURE("spectate", "Choose whom to watch",
         "Watching an online game, switch between the players with L and R, a tap or a click.", 0),
@@ -2017,6 +2070,8 @@ struct Mode {
   bool labSwitch;    // the switch is the Lab's (lab_<lab>)
   const char* rows[12];
   const char* inUse[6];
+  const char* door = nullptr; // a row of rows that stays while its switch is off (Remix's preset: a pick there turns
+                              // the switch on, remix2.cpp), so the mode is found where it lives, not only in Shown
 };
 const Mode kModes[] = {
     {"versus", "Versus battle", nullptr, false, {"Versus battle", "Glitz Pit Showdown", "Versus sets", "Versus"}, {}},
@@ -2053,7 +2108,8 @@ const Mode kModes[] = {
     {"remix", "Remix", "remix_v2", true,
      {"Remix", "Remix: fights", "Remix: area traits", "Remix: bosses", "Remix: tell me what changed",
       "Remix seed", "Master Quest set"},
-     {"remix2_fights", "remix2_traits", "remix2_bosses", "master_quest"}}, // (Badge draft: a twist of its own)
+     {"remix2_fights", "remix2_traits", "remix2_bosses", "master_quest"}, // (Badge draft: a twist of its own)
+     "Remix"}, // (0.7.1, playtest 1: with the switch off, Twists had no Remix or Master Quest at all)
     {"map_editor", "Map editor", "map_editor", false, {"Map editor"}, {}},
     {"levels", "Your levels", "levels", false, {"Your levels"}, {}},
 };
@@ -2152,6 +2208,10 @@ void placeAt(int at, PortSettingsPlaceInfo* out) {
                              std::strcmp(out->group, "Shown") == 0;
   if (const int m = modeSwitchRow ? -1 : modeOfRow(kLayout[at].text); m >= 0) {
     out->mode = kModes[m].id;
+    if (kModes[m].door != nullptr && std::strcmp(kModes[m].door, kLayout[at].text) == 0) {
+      out->mode = nullptr; // (the mode's door: shown with its switch off, its Lab's too; Off reads Off there)
+      out->lab = nullptr;
+    }
   }
 }
 
@@ -2471,7 +2531,7 @@ extern "C" int portLabOnAtStart(const char* id, const char* userPath) {
 // keeps it, and a new player (no file) gets the new default. Autosave: Off -> "At a room change, every 5 minutes"
 // (port/include/port/resume.h). (Captions for sounds stays off, the first run asks; Settings per save file stays on.)
 static void defaultsCarryOver(void) {
-  if (portSettingsUpgradeOnce("defaults_060", portSettingsFileFound()) && !portSettingsExtraWasSet("autosave")) {
+  if (portSettingsUpgradeOnce("defaults_060", portSettingsFileFound()) && !portSettingsFileHad("autosave")) {
     portSettingsExtraSet("autosave", "0"); // ($TTYD_SET_autosave still wins for the run: settings_extra.c)
     std::printf("[settings] autosave: Off kept, once, for a settings file from before its default changed\n");
     std::fflush(stdout);
@@ -2494,7 +2554,7 @@ static void defaultsCarryOver(void) {
     };
     int n = 0;
     for (const Old& o : kOld) {
-      if (!portSettingsExtraWasSet(o.key)) {
+      if (!portSettingsFileHad(o.key)) {
         portSettingsExtraSet(o.key, o.value);
         n++;
       }
@@ -2502,7 +2562,7 @@ static void defaultsCarryOver(void) {
     // Idle players in the crowd: 0.6.0's 0 was Off, 0.7.0's 0 is Online (Off is 2). Off, chosen or by default, stays
     // Off; 0.6.0's 1 (On) reads Always, as it was
     int crowd = 0;
-    if (!portSettingsExtraWasSet("audience_players") ||
+    if (!portSettingsFileHad("audience_players") ||
         (portSettingsExtraRaw("audience_players", &crowd) && crowd == 0)) {
       portSettingsExtraSet("audience_players", "2");
       n++;
@@ -2510,9 +2570,9 @@ static void defaultsCarryOver(void) {
     // Remake characters' Custom: its Items and Effects were on by default in 0.6.0 (off now unless picked): kept on
     // for a player whose Remake characters is Custom (4, remake_look.cpp's kCustom)
     int chars = 0;
-    if (portSettingsExtraWasSet("remake_look") && portSettingsExtraRaw("remake_look", &chars) && chars == 4) {
+    if (portSettingsFileHad("remake_look") && portSettingsExtraRaw("remake_look", &chars) && chars == 4) {
       for (const char* k : {"remake_c_items", "remake_c_effects"}) {
-        if (!portSettingsExtraWasSet(k)) {
+        if (!portSettingsFileHad(k)) {
           portSettingsExtraSet(k, "1");
           n++;
         }
@@ -2523,16 +2583,35 @@ static void defaultsCarryOver(void) {
   }
 }
 
+// Battle music's "The pirate ship" (12 of its list up to 0.7.0) is gone, its stream being on no disc: a settings.txt
+// from before gets the game's own there (it was silence), and the picks after it keep their track, once
+static void battleThemesCarryOver(void) {
+  if (!portSettingsUpgradeOnce("battle_themes_071", portSettingsFileFound())) {
+    return;
+  }
+  constexpr int kGone = 12;
+  for (int a = 0; a < PORT_PG_THEME_AREAS; a++) {
+    const std::string key = "pg_battle_theme_" + std::to_string(a);
+    int v = 0;
+    if (portSettingsFileHad(key.c_str()) && portSettingsExtraRaw(key.c_str(), &v) && v >= kGone) {
+      const int to = v == kGone ? 0 : v - 1;
+      portSettingsExtraSet(key.c_str(), std::to_string(to).c_str());
+      std::printf("[settings] %s: %d is %d now, once, the list's track with no music gone\n", key.c_str(), v, to);
+      std::fflush(stdout);
+    }
+  }
+}
+
 // The Pixls' one switch: a settings.txt from before (mark pixls_060) with any of the three old switches on turns it
 // on, once; $TTYD_SET_spm_pixls, _spm_pixl_partners and _spm_pixl_party (or their lab_ keys) stand for it this run
 static void pixlsCarryOver(void) {
   int* on = pixlsSwitch();
-  if (portSettingsUpgradeOnce("pixls_060", portSettingsFileFound()) && !portSettingsExtraWasSet("pixls")) {
+  if (portSettingsUpgradeOnce("pixls_060", portSettingsFileFound()) && !portSettingsFileHad("pixls")) {
     int v = 0;
     for (const char* id : kPixlLabs) {
       const std::string key = std::string("lab_") + id;
       int was = 0;
-      v = v || (portSettingsExtraWasSet(key.c_str()) && portSettingsExtraRaw(key.c_str(), &was) && was != 0);
+      v = v || (portSettingsFileHad(key.c_str()) && portSettingsExtraRaw(key.c_str(), &was) && was != 0);
     }
     if (v) {
       portSettingsExtraSet("pixls", "1");
@@ -2557,8 +2636,20 @@ static void pixlsCarryOver(void) {
   }
 }
 
+extern "C" int portSettingsFileHadLabs(void) {
+  for (int k = 0, v = 0; const char* key = portSettingsExtraAt(k, &v); k++) {
+    const size_t n = std::strlen(key);
+    if (std::strncmp(key, "lab_", 4) == 0 && !(n > 4 && std::strcmp(key + n - 4, "_one") == 0) &&
+        portSettingsFileHad(key)) {
+      return 1;
+    }
+  }
+  return 0;
+}
+
 extern "C" void portLabsCarryOver(void) {
   defaultsCarryOver();
+  battleThemesCarryOver();
   pixlsCarryOver();
   // a saved Play as pick past Bowser (an older build's: 4 .. 6) is Mario, in the file too
   portGameplusDeclare(); // (playable_luigi declared, settings.txt's value taken: headless reads the file before)
@@ -2573,15 +2664,8 @@ extern "C" void portLabsCarryOver(void) {
   // (a file with no lab_ line at all is a release without Labs (0.5.1 and older): no switch of its was off, so its
   // features take their 0.6.0 defaults, as for a new player. Only a playtest build's file, which had Labs, carries
   // its switches' answers. A "_one" mark is this carry-over's own, not the playtest's)
-  bool hadLabs = false;
-  for (int k = 0, v = 0; const char* key = portSettingsExtraAt(k, &v); k++) {
-    const size_t n = std::strlen(key);
-    if (std::strncmp(key, "lab_", 4) == 0 && !(n > 4 && std::strcmp(key + n - 4, "_one") == 0) &&
-        portSettingsExtraWasSet(key)) {
-      hadLabs = true;
-      break;
-    }
-  }
+  // (nor is one defaultsCarryOver has just written: portSettingsFileHad)
+  const bool hadLabs = portSettingsFileHadLabs() != 0;
   for (const OwnRow& o : kOwnRow) {
     const int i = labIndex(o.id);
     if (i < 0 || optIn(i) || o.keys[0] == nullptr) {

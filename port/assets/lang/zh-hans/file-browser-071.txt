@@ -1,0 +1,70 @@
+# Paper Cut's own file browser, where the system's file picker can't open (port/settings/features/file_browser.cpp), in 简体中文: an English line, then its translation, then a blank line.
+
+Choose where to save
+选择保存位置
+
+Choose files
+选择文件
+
+Places
+位置
+
+Use this folder
+使用此文件夹
+
+Replace it
+替换
+
+Choose (%d)
+选择 (%d)
+
+Up a folder
+上一级文件夹
+
+Show all files
+显示所有文件
+
+Show fewer files
+显示较少文件
+
+This folder can't be opened.
+无法打开此文件夹。
+
+This folder has too many files to show them all.
+此文件夹中的文件太多，无法全部显示。
+
+That name can't be used for a file.
+文件不能使用这个名称。
+
+A file with this name is already here. Press again to replace it.
+这里已有同名文件。再按一次即可替换。
+
+Home folder
+主文件夹
+
+Paper Cut's folder
+Paper Cut 的文件夹
+
+Drive
+驱动器
+
+No files of the right kind here.
+这里没有合适类型的文件。
+
+No folders in here.
+这里没有文件夹。
+
+Nothing in here.
+这里什么都没有。
+
+System picker
+系统选择器
+
+No permission to open this folder.
+没有打开此文件夹的权限。
+
+Try System picker instead.
+请试试“系统选择器”。
+
+Network
+网络

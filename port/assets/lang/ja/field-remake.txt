@@ -1,10 +1,10 @@
 # Remake field changes (port/settings/features/field_remake.cpp, port/src/common/field_remake_pc.c) (日本語)
 
-Shorter enemy notice range
-敵に気づかれにくい
+Enemies must see you
+敵は見ないと気づかない
 
-Enemies in the field notice Mario from about two thirds as far, as in the remake.
-フィールドの敵がマリオに気づく距離が約3分の2になります(リメイク版と同じ)。
+You can walk up behind them or hide behind a wall. Once you're out of sight for a while, they give up.
+うしろから近づいたり、かべのかげにかくれたりできます。しばらく見失うとあきらめます。
 
 Field projectiles hurt
 飛び道具でダメージ
@@ -39,8 +39,8 @@ The Paper Plane keeps its height until it is clear of the panel it took off from
 Remake Yoshi rides
 リメイク版のヨッシー
 
-Riding Yoshi: he keeps his speed off an edge, his flutter lasts longer, {A} talks to people and opens doors without getting off, and Mario is back on him after a jump stand, as in the remake.
-ヨッシーに乗っているとき:段差から落ちてもスピードをたもち、ふんばりジャンプが長くなり、{A}で降りずに話しかけたりドアを開けたりでき、ジャンプ台のあともヨッシーに乗ったままです(リメイク版と同じ)。
+Riding Yoshi: he keeps his speed off an edge, {A} talks to people and opens doors without getting off, and Mario is back on him after a jump stand, as in the remake. His flutter lasts longer too, which is Paper Cut's own.
+ヨッシーに乗っているとき:段差から落ちてもスピードをたもち、{A}で降りずに話しかけたりドアを開けたりでき、ジャンプ台のあともヨッシーに乗ったままです(リメイク版と同じ)。ふんばりジャンプも長くなりますが、これはPaper Cut独自のものです。
 
 Guard stances
 ガードのかまえ

@@ -188,7 +188,7 @@ Offer
 询问
 
 Skip the opening: a new file starts in Rogueport's plaza with Goombella and everything the opening gives. Offer: the file menu asks ({A} for the beginning, {Y} for Rogueport). Always: every new file. Not in Console-accurate mode.
-跳过开场：新存档从 Rogueport 广场开始，Goombella 已在队中，并拥有开场给予的一切。询问：存档菜单会询问（{A} 从头开始，{Y} 从 Rogueport 开始）。总是：所有新存档。主机还原模式下不可用。
+跳过开场：新存档从恶棍镇广场开始，Goombella 已在队中，并拥有开场给予的一切。询问：存档菜单会询问（{A} 从头开始，{Y} 从恶棍镇开始）。总是：所有新存档。主机还原模式下不可用。
 
 You're in the host's adventure.
 你在房主的冒险中。

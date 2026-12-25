@@ -2,6 +2,7 @@
 // both backends): one writer thread, the jobs in the order asked; appends to the same file in a row are joined into
 // one open.
 #include "port/bg_write.h"
+#include "port/file_write.h"
 
 #include <atomic>
 #include <chrono>
@@ -21,6 +22,7 @@ namespace fs = std::filesystem;
 
 struct Job {
   bool replace = false;
+  bool sync = false; // (a replace: on the disk before its rename)
   std::string path, data;
 };
 
@@ -50,7 +52,11 @@ void run(const Job& j) {
   }
   if (j.replace) {
     const std::string fresh = j.path + ".new";
-    {
+    if (j.sync) {
+      if (!portFileWriteAll(fresh.c_str(), j.data.data(), j.data.size())) {
+        return; // (a full disk: the old file stays)
+      }
+    } else {
       std::ofstream f(pathOf(fresh), std::ios::binary | std::ios::trunc);
       if (!f) {
         return;
@@ -105,6 +111,7 @@ void push(Job&& j) {
     for (auto it = sJobs.begin(); it != sJobs.end(); ++it) {
       if (it->replace && it->path == j.path) {
         it->data = std::move(j.data);
+        it->sync = it->sync || j.sync;
         sWake.notify_one();
         return;
       }
@@ -119,19 +126,43 @@ extern "C" void portBgAppend(const char* path, const char* data, size_t n) {
   if (path == nullptr || path[0] == '\0' || data == nullptr || n == 0) {
     return;
   }
-  push(Job{false, path, std::string(data, n)});
+  push(Job{false, false, path, std::string(data, n)});
 }
 
 extern "C" void portBgReplace(const char* path, const char* data, size_t n) {
   if (path == nullptr || path[0] == '\0') {
     return;
   }
-  push(Job{true, path, std::string(data != nullptr ? data : "", data != nullptr ? n : 0)});
+  push(Job{true, false, path, std::string(data != nullptr ? data : "", data != nullptr ? n : 0)});
 }
+
+extern "C" void portBgReplaceSynced(const char* path, const char* data, size_t n) {
+  if (path == nullptr || path[0] == '\0') {
+    return;
+  }
+  push(Job{true, true, path, std::string(data != nullptr ? data : "", data != nullptr ? n : 0)});
+}
+
+extern "C" void portStallWait(const char* what); // (port/platform.h: a stall's report names this wait)
 
 extern "C" void portBgFlush(void) {
   std::unique_lock<std::mutex> lock(sMutex);
+  if (sJobs.empty() && !sBusy) {
+    return;
+  }
+  // (the writer's file still open or renaming, a disk or a scanner holding it: the game's thread waits here, and a
+  // stall's report says so; a long wait is logged)
+  const auto start = std::chrono::steady_clock::now();
+  const std::string path = !sJobs.empty() ? sJobs.front().path : std::string("(the file being written)");
+  portStallWait("bg_write: portBgFlush, the writer thread's files (port/bg_write.h)");
   sIdle.wait(lock, [] { return sJobs.empty() && !sBusy; });
+  portStallWait(nullptr);
+  lock.unlock();
+  const long long ms =
+      (long long)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count();
+  if (ms >= 1000) {
+    std::printf("[bg_write] the game's thread waited %lld ms for the writer thread (%s)\n", ms, path.c_str());
+  }
 }
 
 namespace {
@@ -175,6 +206,12 @@ std::atomic<long long> sLogWritten{0};
 // the writer's read in hand (read from the pipe, not yet all in the file): an exit's drain writes what is left of it
 char sLogBuf[1 << 16];
 std::atomic<long> sHandAt{0}, sHandEnd{0};
+// the writer between finding bytes in the pipe and having written all it read of them (set before its ReadFile: at
+// any moment the bytes are in the pipe, or this is set, or they are in the file). The settle's "idle" was the pipe
+// empty and no read in hand, twice 2 ms apart; a writer stopped longer than that between its ReadFile and marking the
+// read in hand (a loaded machine) read as idle, and the exit that followed lost that read: a test's last lines
+// ("[burst] done", "[input] end": cov_wardrobe_looks_manage_keys at release-regression load)
+std::atomic<int> sLogBusy{0};
 
 void writeAll(const char* p, DWORD n) {
   DWORD at = 0;
@@ -200,8 +237,10 @@ DWORD WINAPI logPipeMain(void*) {
       Sleep(2);
       continue;
     }
+    sLogBusy.store(1, std::memory_order_seq_cst);
     if (!ReadFile(sLogRead, sLogBuf, avail < sizeof sLogBuf ? avail : (DWORD)sizeof sLogBuf, &n, nullptr) ||
         n == 0) {
+      sLogBusy.store(0, std::memory_order_release);
       return 0;
     }
     sHandAt.store(0, std::memory_order_relaxed);
@@ -217,6 +256,7 @@ DWORD WINAPI logPipeMain(void*) {
     }
     sHandEnd.store(0, std::memory_order_release);
     sLogWritten.fetch_add(n, std::memory_order_relaxed);
+    sLogBusy.store(0, std::memory_order_release);
   }
 }
 
@@ -307,7 +347,9 @@ extern "C" void portLogPipeSettle(unsigned ms) {
     if (!PeekNamedPipe(sLogRead, nullptr, 0, nullptr, &avail, nullptr) || GetTickCount64() >= until) {
       return;
     }
-    idle = avail == 0 && sHandEnd.load(std::memory_order_acquire) == 0 ? idle + 1 : 0;
+    idle = avail == 0 && sLogBusy.load(std::memory_order_seq_cst) == 0 && sHandEnd.load(std::memory_order_acquire) == 0
+               ? idle + 1
+               : 0;
     if (idle >= 2) {
       return;
     }

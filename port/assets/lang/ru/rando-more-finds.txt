@@ -1,0 +1,88 @@
+# rando-more-finds: the randomizer's More finds and More partners (rando_more_finds.cpp, port/src/common/rando_pool_pc.c); see tools/port/gen_lang.py
+
+More finds
+Больше находок
+
+More partners
+Больше напарников
+
+Shop finds
+Находки в магазинах
+
+Pit and Dazzle
+Pit и Dazzle
+
+PM64 badges
+Значки PM64
+
+A Crystal Star can be anywhere, and a chapter's end gives something else. Only in Paper Cut's open world.
+Crystal Star может быть где угодно, а конец главы даёт что-то другое. Только в открытом мире Paper Cut.
+
+The badges Paper Cut adds can be found anywhere.
+Значки, добавленные Paper Cut, могут быть где угодно.
+
+The badges you made in the badge maker can be found anywhere.
+Созданные тобой значки могут быть где угодно.
+
+Paper Mario 64's badges can be found anywhere.
+Значки из Paper Mario 64 могут быть где угодно.
+
+A shop's shelf can hold any find, sold once. What you need to finish costs nothing there.
+На полке магазина может быть любая находка, один раз. Нужное для прохождения там бесплатно.
+
+The Pit of 100 Trials' and Dazzle's rewards take part, never with anything you need to finish.
+Участвуют награды Pit of 100 Trials и Dazzle, но никогда не нужное для прохождения.
+
+Each Paper Mario 64 partner waits somewhere, and joins once found.
+Каждый напарник из Paper Mario 64 где-то ждёт и присоединяется, когда его найдут.
+
+Each Pixl waits somewhere, and joins once found.
+Каждый Pixl где-то ждёт и присоединяется, когда его найдут.
+
+Each of Luigi's partners waits somewhere, and joins Luigi once found.
+Каждый напарник Луиджи где-то ждёт и присоединяется к нему, когда его найдут.
+
+Kersti waits somewhere, and joins once found.
+Кёрсти где-то ждёт и присоединяется, когда её найдут.
+
+More things the randomizer hides, and more places for them.
+Больше того, что прячет рандомайзер, и больше мест.
+
+Partners to find around the world.
+Напарники, которых можно найти в мире.
+
+Link your Paper Mario 64 first: Settings, Games and mods.
+Сначала привяжи свою Paper Mario 64: Настройки, Игры и моды.
+
+Link your Super Paper Mario first: Settings, Games and mods.
+Сначала привяжи свою Super Paper Mario: Настройки, Игры и моды.
+
+Link your Paper Mario: Sticker Star first: Settings, Games and mods.
+Сначала привяжи свою Paper Mario: Sticker Star: Настройки, Игры и моды.
+
+Turn on Paper Cut's open world first.
+Сначала включи открытый мир Paper Cut.
+
+Not on this device
+Нет на этом устройстве
+
+This seed holds things from %s, not on this device. They show as Mysteries and are kept; the seed can be finished without them.
+В этом сиде есть вещи из %s, чего нет на устройстве. Они видны как загадки и сохраняются; пройти можно и без них.
+
+%s was found! They join once %s is linked.
+Находка: %s! Присоединится, когда привяжешь %s.
+
+%s was found! They join once they're turned on in the settings.
+Находка: %s! Присоединится, когда включишь в настройках.
+
+%s was found! They wait until %s is back.
+Находка: %s! Ждёт, пока вернётся %s.
+
+A partner from %s, who joins once it is linked.
+Напарник из %s, присоединится после привязки.
+
+Paper Mario 64 partner
+Напарник из Paper Mario 64
+
+You got %s!
+Получено: %s!

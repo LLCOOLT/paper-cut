@@ -550,8 +550,8 @@ Keeps a save state of each room and battle as you enter it; on the Game Over scr
 Remake balance
 リメイクばんの　バランス
 
-The remake's battle numbers: Star Power fills as it does there (more from the crowd; less from commands, Danger and BINGO), Power Bounce's timing narrows twice as fast, First Attack costs 0 BP, and Hammer Throw always does 2 damage, through defense.
-スターパワーが　リメイクと　おなじ　レンゾクジャンプが　むずかしく　ヤッツケアタックが　ＢＰ0　ハンマーナゲールが　ぼうぎょを　むしして　いつも　2ダメージ
+The remake's battle numbers: Star Power fills as it does there (more from the crowd; less from commands, Danger and BINGO), First Attack costs 0 BP, and Hammer Throw goes through defense, equally strong with every hammer.
+スターパワーが　リメイクと　おなじ　ヤッツケアタックが　ＢＰ0　ハンマーナゲールが　ぼうぎょを　むしして　どの　ハンマーでも　おなじ　つよさ
 
 Pit of 100 Trials extras
 １００階ダンジョンの　おまけ

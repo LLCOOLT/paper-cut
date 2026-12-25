@@ -1,0 +1,88 @@
+# rando-more-finds: the randomizer's More finds and More partners (rando_more_finds.cpp, port/src/common/rando_pool_pc.c); see tools/port/gen_lang.py
+
+More finds
+Più ritrovamenti
+
+More partners
+Più compagni
+
+Shop finds
+Ritrovamenti nei negozi
+
+Pit and Dazzle
+Labirinto e Collezionastro
+
+PM64 badges
+Tessere PM64
+
+A Crystal Star can be anywhere, and a chapter's end gives something else. Only in Paper Cut's open world.
+Una Gemma Stella può essere ovunque, e la fine di un capitolo dà altro. Solo nel mondo aperto di Paper Cut.
+
+The badges Paper Cut adds can be found anywhere.
+Le tessere aggiunte da Paper Cut possono essere ovunque.
+
+The badges you made in the badge maker can be found anywhere.
+Le tessere che hai creato possono essere ovunque.
+
+Paper Mario 64's badges can be found anywhere.
+Le tessere di Paper Mario 64 possono essere ovunque.
+
+A shop's shelf can hold any find, sold once. What you need to finish costs nothing there.
+Uno scaffale può avere qualsiasi ritrovamento, una volta sola. Ciò che serve per finire lì è gratis.
+
+The Pit of 100 Trials' and Dazzle's rewards take part, never with anything you need to finish.
+Partecipano i premi del Labirinto dei 100 livelli e di Collezionastro, mai con ciò che serve per finire.
+
+Each Paper Mario 64 partner waits somewhere, and joins once found.
+Ogni compagno di Paper Mario 64 aspetta da qualche parte e si unisce una volta trovato.
+
+Each Pixl waits somewhere, and joins once found.
+Ogni Pixl aspetta da qualche parte e si unisce una volta trovato.
+
+Each of Luigi's partners waits somewhere, and joins Luigi once found.
+Ogni compagno di Luigi aspetta da qualche parte e si unisce a lui una volta trovato.
+
+Kersti waits somewhere, and joins once found.
+Kersti aspetta da qualche parte e si unisce una volta trovata.
+
+More things the randomizer hides, and more places for them.
+Più cose nascoste dal randomizer, e più posti.
+
+Partners to find around the world.
+Compagni da trovare in giro per il mondo.
+
+Link your Paper Mario 64 first: Settings, Games and mods.
+Collega prima il tuo Paper Mario 64: Impostazioni, Giochi e mod.
+
+Link your Super Paper Mario first: Settings, Games and mods.
+Collega prima il tuo Super Paper Mario: Impostazioni, Giochi e mod.
+
+Link your Paper Mario: Sticker Star first: Settings, Games and mods.
+Collega prima il tuo Paper Mario: Sticker Star: Impostazioni, Giochi e mod.
+
+Turn on Paper Cut's open world first.
+Attiva prima il mondo aperto di Paper Cut.
+
+Not on this device
+Non su questo dispositivo
+
+This seed holds things from %s, not on this device. They show as Mysteries and are kept; the seed can be finished without them.
+Questo seed ha cose da %s, che non è su questo dispositivo. Appaiono come misteri e restano; si può finire senza.
+
+%s was found! They join once %s is linked.
+%s trovato! Si unisce quando %s è collegato.
+
+%s was found! They join once they're turned on in the settings.
+%s trovato! Si unisce quando lo attivi nelle impostazioni.
+
+%s was found! They wait until %s is back.
+%s trovato! Aspetta il ritorno di %s.
+
+A partner from %s, who joins once it is linked.
+Un compagno di %s, che si unisce quando lo colleghi.
+
+Paper Mario 64 partner
+Compagno di Paper Mario 64
+
+You got %s!
+Hai ottenuto %s!

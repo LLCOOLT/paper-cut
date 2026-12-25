@@ -1,0 +1,169 @@
+# Paper Cut texts that had no translation here (0.7.1: tools/port/tr_coverage.py now checks every text drawn through the translation path has one in every language): an English line, its translation, a blank line.
+
+\n- and %d more
+\n- y %d más
+
+%d files read
+%d archivos leídos
+
+%s is installed with its own saves. To move them here, install the release's papercut-<version>-move-from-%s-android.apk over it (it keeps its data), then come back here.
+%s está instalado con sus propias partidas. Para traerlas aquí, instala encima el papercut-<version>-move-from-%s-android.apk de la versión (conserva sus datos) y vuelve aquí.
+
+%s's saves and settings were moved here. You can uninstall it once you've seen them here (that deletes its own copy).
+Las partidas y ajustes de %s se han traído aquí. Puedes desinstalarlo cuando los hayas visto aquí (eso borra su propia copia).
+
+Add music files...
+Añadir archivos de música...
+
+Added %d music files (%d couldn't be copied).
+Se añadieron %d archivos de música (%d no se pudieron copiar).
+
+Backups of everything
+Copias de todo
+
+Bring them in
+Traerlas
+
+Brings the saves and settings of the old Paper Cut (JP) or (EU) app into this one, checked before anything changes. The old app keeps its copy.
+Trae a esta app las partidas y ajustes de la antigua app Paper Cut (JP) o (EU), comprobados antes de cambiar nada. La app antigua conserva su copia.
+
+Bros. Attacks, team attacks and the PM64 partners' moves at a quicker pace: less time to see each press coming and tighter windows. Off, they keep a pace made for people.
+Ataques Bros., ataques en equipo y técnicas de los compañeros de PM64 a un ritmo más rápido: menos tiempo para ver venir cada pulsación y ventanas más justas. No: un ritmo pensado para personas.
+
+Cancelled. Nothing was linked.
+Cancelado. No se vinculó nada.
+
+Coming from Paper Cut (JP) or (EU)? Update it to its move version, open it, tap Export and save the file to Files. Then pick that file here.
+¿Vienes de Paper Cut (JP) o (EU)? Actualízalo a su versión de traslado, ábrelo, toca Exportar y guarda el archivo en Archivos. Luego elige ese archivo aquí.
+
+Copies of all your saves and settings (not the disc), made before the update to one app for every release and before each move from another Paper Cut app.
+Copias de todas tus partidas y ajustes (no del disco), hechas antes de la actualización a una sola app para todas las versiones y antes de cada traslado desde otra app de Paper Cut.
+
+Dojo
+Dojo
+
+European text fixes
+Correcciones del texto europeo
+
+Faster action commands
+Comandos de acción más rápidos
+
+Foes
+Enemigos
+
+Have the European release? Add your own European disc here to use its English corrections (European text fixes, under Language).
+¿Tienes la versión europea? Añade aquí tu propio disco europeo para usar sus correcciones en inglés (Correcciones del texto europeo, en Idioma).
+
+Import from an older Paper Cut...
+Importar de un Paper Cut anterior...
+
+Import from the launcher, before starting.
+Importa desde el lanzador, antes de empezar.
+
+Keep this app's
+Conservar los de esta app
+
+Move from an older Paper Cut
+Trasladar desde un Paper Cut anterior
+
+Move from the launcher, before starting.
+Traslada desde el lanzador, antes de empezar.
+
+No backups yet.
+Aún no hay copias.
+
+No older Paper Cut app is installed: nothing to move.
+No hay ninguna app antigua de Paper Cut instalada: nada que trasladar.
+
+Nothing was moved: %s. Nothing here was changed.
+No se trasladó nada: %s. Aquí no cambió nada.
+
+Paper Cut closes now and brings the saves in as it starts (a backup of what's here comes first). Open it again.
+Paper Cut se cierra ahora y trae las partidas al iniciar (primero se copia lo que hay aquí). Vuelve a abrirlo.
+
+Paper Cut closes now and puts the backup back as it starts. Open it again.
+Paper Cut se cierra ahora y restaura la copia al iniciar. Vuelve a abrirlo.
+
+Paper Cut closes now to switch to %s. Open it again to play.
+Paper Cut se cierra ahora para cambiar a %s. Vuelve a abrirlo para jugar.
+
+Paper Cut couldn't start again for this disc. Close it and open it again.
+Paper Cut no pudo reiniciarse para este disco. Ciérralo y vuelve a abrirlo.
+
+Paper Cut couldn't switch to this disc's release. Close it and open it again.
+Paper Cut no pudo cambiar a la versión de este disco. Ciérralo y vuelve a abrirlo.
+
+Reading your own files, on this device only. A large folder takes a while.
+Leyendo tus propios archivos, solo en este dispositivo. Una carpeta grande tarda un rato.
+
+Replay clock
+Reloj de repetición
+
+Restore a backup from the launcher, before starting.
+Restaura una copia desde el lanzador, antes de empezar.
+
+Reunions
+Reencuentros
+
+Screen 1
+Pantalla 1
+
+Screen 2
+Pantalla 2
+
+Screen 3
+Pantalla 3
+
+Screen 4
+Pantalla 4
+
+Show the clock and split times over a chapter replay. Off: it keeps counting for records.
+Muestra el reloj y los tiempos parciales durante la repetición de un capítulo. No: sigue contando para las marcas.
+
+Star Spirits
+Espíritus Estelares
+
+Start on screen
+Empezar en la pantalla
+
+The move couldn't be started: %s
+No se pudo iniciar el traslado: %s
+
+The move file from Paper Cut (%s) is checked: %d files.
+El archivo de traslado de Paper Cut (%s) está comprobado: %d archivos.
+
+The restore couldn't be started.
+No se pudo iniciar la restauración.
+
+The restore couldn't be started: %s
+No se pudo iniciar la restauración: %s
+
+The screen the game opens on, full screen or windowed, numbered as the system numbers them. From the next start.
+La pantalla en la que se abre el juego, a pantalla completa o en ventana, numerada como las numera el sistema. Desde el próximo inicio.
+
+These are in both apps and differ:
+Estos están en ambas apps y son distintos:
+
+Things
+Objetos
+
+Use Paper Cut (%s)'s##move_use
+Usar los de Paper Cut (%s)##move_use
+
+Uses the European release's English corrections, read from your own European disc: Koopie Koo's post-game line, Tattle numbers, Ice Candy and a few text slips.
+Usa las correcciones en inglés de la versión europea, leídas de tu propio disco europeo: la frase de Koopatricia tras el final, números de las descripciones, el Polo y algunas erratas.
+
+What's there now is backed up first, so a restore can be undone.
+Lo que hay ahora se copia primero, así que una restauración se puede deshacer.
+
+Where it was
+Donde estaba
+
+Whichever you don't pick is kept in a backup, so nothing is lost.
+Lo que no elijas se guarda en una copia, así que no se pierde nada.
+
+You cancelled the move. Nothing was changed.
+Cancelaste el traslado. No cambió nada.
+
+Your European disc is in your games: its English corrections are under Language > European text fixes.
+Tu disco europeo está en tus juegos: sus correcciones en inglés están en Idioma > Correcciones del texto europeo.

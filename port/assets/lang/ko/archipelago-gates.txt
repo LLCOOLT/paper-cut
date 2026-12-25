@@ -1,0 +1,4 @@
+# Archipelago's story gates (port/include/port/ap_story_gates.h, port/archipelago/open_world.cpp) (한국어)
+
+Mr. Grubba's in his office. Go right on in.<k>
+Grubba 씨는 사무실에 계셔. 들어가 봐.<k>

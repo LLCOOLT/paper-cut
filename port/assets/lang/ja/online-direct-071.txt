@@ -1,0 +1,10 @@
+# 0.7.1: Direct connection's choices (port/include/port/online_direct.h): an English line, then its translation, then a blank line.
+
+Friends' rooms
+フレンドのルーム
+
+All rooms
+すべてのルーム
+
+Connect straight to the host's game when both networks allow it and both players want it: quicker. The other players' games can see your internet address. Friends' rooms: only rooms joined by their code, never listed ones. If it can't connect or drops, the room carries on by itself.
+両方のネットワークが許し、二人とも望むときは、ホストのゲームに直接つなぎます：反応が速くなります。ほかのプレイヤーのゲームにはあなたのインターネットアドレスが見えます。フレンドのルーム：コードで入るルームだけで、一覧に出ているルームは含みません。つながらないときや切れたときも、ルームは自動で続きます。

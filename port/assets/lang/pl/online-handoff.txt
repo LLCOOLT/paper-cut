@@ -105,3 +105,15 @@ Od teraz on hostuje, z twoim zapisem w obecnym stanie. Nastąpi w spokojnej chwi
 
 Replaced: another game took this place in the room.
 Zastąpiono: inna gra zajęła to miejsce w pokoju.
+
+Your own adventure, as you left it to play online.
+Twoja własna przygoda, dokładnie taka jak przed grą online.
+
+The game you left to play online is in Save files.
+Gra, którą zostawiono na czas gry online, jest w Plikach zapisu.
+
+%s, before online play
+%s, przed grą online
+
+With %s, hosted on by you
+Z %s, dalej z tobą jako hostem

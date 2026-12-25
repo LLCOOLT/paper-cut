@@ -32,6 +32,7 @@ extern "C" const char* portCrashGpu(void); // (port/platform.h, C)
 #include <cstdlib>
 #include <cstring>
 #include <mutex>
+#include <new>
 #include <string>
 #include <vector>
 
@@ -479,6 +480,21 @@ bool adreno() {
   return portGpuDriverAdreno() || g.find("Adreno") != std::string::npos || g.find("Turnip") != std::string::npos;
 }
 
+// job (an import or a download, on its own thread), ended with a line if its package needs more memory than there is
+template <class T> void guarded(void (*job)(T), T what) {
+  try {
+    job(what);
+  } catch (const std::bad_alloc&) {
+    SDL_RemovePath(portfile::join(dir(), ".incoming.zip").c_str());
+    say(portTr("There isn't enough memory to add it."));
+    {
+      std::lock_guard<std::mutex> lock(sLock);
+      sDownloading.clear();
+    }
+    sBusy = false;
+  }
+}
+
 // --- Get drivers...'s list, drawn in the section instead of the packages ---
 
 constexpr int kPerPage = 4; // (two lines each: the page stays within layout B's rows)
@@ -503,7 +519,7 @@ void startDownload(const port_gpu_feed::Offer& o) {
     sDownloading = o.asset;
   }
   say(textOf("Downloading %s...", o.asset));
-  portDetach(downloadOffer, o);
+  portDetach(guarded<port_gpu_feed::Offer>, downloadOffer, o);
 }
 
 // tests: $TTYD_GPU_DRIVER_GET=list (the list opened at start) or =<n> (and its n-th file downloaded once it is
@@ -641,7 +657,7 @@ void section(int inGame) {
     if (!next.empty()) {
       sBusy = true;
       say(portTr("Adding the driver..."));
-      portDetach(importPackage, next);
+      portDetach(guarded<std::string>, importPackage, next);
     }
   }
   if (!sListed && !sBusy) {

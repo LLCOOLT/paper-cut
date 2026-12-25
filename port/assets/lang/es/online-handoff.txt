@@ -104,3 +104,15 @@ Será el anfitrión desde ahora, con tu partida tal como está. Ocurre en un mom
 
 Replaced: another game took this place in the room.
 Sustituido: otro juego tomó este puesto en la sala.
+
+Your own adventure, as you left it to play online.
+Tu propia aventura, tal como la dejaste para jugar en línea.
+
+The game you left to play online is in Save files.
+La partida que dejaste para jugar en línea está en Archivos de guardado.
+
+%s, before online play
+%s, antes de jugar en línea
+
+With %s, hosted on by you
+Con %s, seguida contigo de anfitrión

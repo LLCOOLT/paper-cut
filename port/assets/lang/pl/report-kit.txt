@@ -38,3 +38,12 @@ Wczytać ustawienia z %s zamiast twoich? Najpierw twoje zostaną skopiowane.
 
 Put them in
 Wczytaj je
+
+The zip couldn't be saved there. Try again, or copy the report as text.
+Nie udało się zapisać tam zipa. Spróbuj ponownie albo skopiuj raport jako tekst.
+
+Copy as text
+Kopiuj jako tekst
+
+The report is on your clipboard: paste it where you were asked for it.
+Raport jest w schowku: wklej go tam, gdzie cię o niego poproszono.

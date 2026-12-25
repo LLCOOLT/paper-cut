@@ -1,0 +1,13 @@
+# The trophy room's Art page, a chapter at a time (trophy_room_aurora.c, art_gallery.cpp). An English line, then its translation, then a blank line.
+
+With the remake linked: the trophy room's wall has the remake's Art Gallery, its concept art and sketches read from your own copy. A chapter's pieces open once it's done and all its Star Pieces are found.
+Avec le remake lié : le mur de la salle des trophées présente la galerie d'art du remake, ses concepts et croquis lus depuis votre propre copie. Les œuvres d'un chapitre s'ouvrent une fois celui-ci terminé et tous ses Morceaux d'étoile trouvés.
+
+Finish this chapter and find all of its Star Pieces (%d of %d).
+Terminez ce chapitre et trouvez tous ses Morceaux d'étoile (%d sur %d).
+
+Find every Star Piece in Rogueport and below it (%d of %d).
+Trouvez tous les Morceaux d'étoile de Port-Lacanaïe et de ses sous-sols (%d sur %d).
+
+Finish the game.
+Terminez le jeu.

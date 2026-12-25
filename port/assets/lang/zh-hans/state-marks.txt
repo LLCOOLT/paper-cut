@@ -1,0 +1,10 @@
+# What a save state was made in, and a trial over at a Game Over (port/src/aurora/savestate_aurora.c, courses_aurora.c, field_trials_aurora.c), in 简体中文: an English line, then its translation, then a blank line.
+
+That state is from another file.
+这个存档状态来自另一个文件。
+
+That state doesn't fit the game any more.
+这个存档状态已不再适合当前游戏。
+
+The trial is over: the game is as it was before it.
+挑战结束：游戏已回到挑战之前。

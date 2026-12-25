@@ -1,0 +1,193 @@
+# Hints for the Troubles held (troubles_more_pc.c, qol.cpp). An English line, then its translation, then a blank line.
+
+The Journal sells a hint for 10 coins: where a Star Piece or Shine Sprite is still hidden, in this area first. Another 10 coins buy the next step of a Trouble you hold.
+여행 기록에서 10코인에 힌트를 팝니다: Star Piece나 Shine Sprite가 아직 숨어 있는 곳, 이 지역부터. 10코인을 더 내면 맡은 고민의 다음 단계도 알려 줍니다.
+
+What to do next for this Trouble. Once you're further, there may be another.
+이 고민에서 다음에 할 일입니다. 더 진행하면 다른 힌트가 나올 수 있습니다.
+
+The hint you bought for this Trouble. It's in your Notes too.
+이 고민으로 산 힌트입니다. 메모에서도 볼 수 있습니다.
+
+Hint: %s
+힌트: %s
+
+There's nothing new to tell about this Trouble.
+이 고민에 새로 알려 줄 것이 없습니다.
+
+First talk to %s (%s).
+먼저 %s와(과) 이야기하세요(%s).
+
+That's done. Go back to %s (%s).
+다 됐습니다. %s에게 돌아가세요(%s).
+
+The House Key lies up high, near the badge shop. The way up is through the inn.
+House Key는 배지 가게 근처의 높은 곳에 있습니다. 여관을 지나 올라갑니다.
+
+Goomfrey stands near Professor Frankly's house. Give him the package.
+Goomfrey는 Frankly 교수의 집 근처에 있습니다. 상자를 건네세요.
+
+See what the shop on Rogueport's plaza asks for a Fire Flower, a Sleepy Sheep and a Tasty Tonic, then tell Arfur.
+Rogueport 광장의 가게에서 Fire Flower, Sleepy Sheep, Tasty Tonic의 가격을 보고 Arfur에게 알려 주세요.
+
+He's hiding in the alleys on Rogueport's east side.
+Rogueport 동쪽 골목에 숨어 있습니다.
+
+He ran off to the harbor.
+항구로 달아났습니다.
+
+He's behind the houses on the plaza now.
+지금은 광장의 집들 뒤에 있습니다.
+
+He stands on Rogueport's plaza. Keep hitting him with your hammer without a rest, or he forgets again.
+Rogueport 광장에 있습니다. 쉬지 말고 해머로 계속 때리세요. 쉬면 다시 잊어버립니다.
+
+Bring him anything that can be eaten.
+먹을 수 있는 것이면 무엇이든 가져다주세요.
+
+Koopook hides in Hooktail Castle, high up by a green block that moves.
+Koopook는 Hooktail Castle의 움직이는 초록 블록 옆 높은 곳에 숨어 있습니다.
+
+Visit Mayor Kroop in Petalburg and hear him out. That's all he wants.
+Petalburg의 Kroop 촌장을 찾아가 이야기를 끝까지 들어 주세요. 그것이 전부입니다.
+
+The shop in Petalburg sells Courage Shells. He wants five in all.
+Petalburg의 가게에서 Courage Shell을 팝니다. 모두 다섯 개가 필요합니다.
+
+She lives in the Great Tree. The shop on Rogueport's west side sells Life Shrooms.
+Great Tree에 살고 있습니다. Rogueport 서쪽 가게에서 Life Shroom을 팝니다.
+
+Lahla works at the Pianta Parlor on Rogueport's west side. Go and talk to her.
+Lahla는 Rogueport 서쪽의 Pianta Parlor에서 일합니다. 가서 말을 거세요.
+
+He's in the Pit of 100 Trials. Its pipe is near the Thousand-Year Door, under Rogueport.
+Pit of 100 Trials에 있습니다. 그 토관은 Rogueport 지하, Thousand-Year Door 근처에 있습니다.
+
+Take him along to a way out of the Pit.
+Pit의 출구까지 데려가세요.
+
+Pick up all the trunks in the Glitz Pit's storeroom, then tell Jolene.
+Glitz Pit 창고에서 Battle Trunks를 모두 줍고 Jolene에게 알리세요.
+
+Goomfrey stands near Professor Frankly's house. The trunks are for him.
+Goomfrey는 Frankly 교수의 집 근처에 있습니다. Battle Trunks는 그에게 줍니다.
+
+Toce T. lives in Petalburg's east half, in the house farthest to the right.
+Toce T.는 Petalburg 동쪽 절반의 맨 오른쪽 집에 삽니다.
+
+In the first room of the sewers, slip sideways through the bars on the right. The pipe behind them leads to the back, to Merlee's house.
+하수도의 첫 번째 방에서 Paper Mode로 오른쪽 창살 사이를 옆으로 빠져나가세요. 그 뒤의 토관이 안쪽, Merlee의 집으로 이어집니다.
+
+The Pianta Parlor has Cake Mix among its prizes. Merlee needs one.
+Pianta Parlor의 경품에 Cake Mix가 있습니다. Merlee에게 하나 필요합니다.
+
+Hot Dogs are sold at Hoggle's stand in Glitzville. Bring two.
+Hot Dog은 Glitzville의 Hoggle 노점에서 팝니다. 두 개 가져가세요.
+
+He wants one more Hot Dog, from Hoggle's stand in Glitzville.
+Hot Dog을 하나 더 원합니다. Glitzville의 Hoggle 노점에서 팝니다.
+
+Zess T. bakes a Mousse Cake from Cake Mix, a prize at the Pianta Parlor.
+Zess T.가 Cake Mix로 Mousse Cake를 구워 줍니다. Cake Mix는 Pianta Parlor의 경품입니다.
+
+She waits on the roof of Zess T.'s house, beside the badge shop.
+배지 가게 옆, Zess T.의 집 지붕에서 기다립니다.
+
+It's in Hooktail's own room, behind something you can't see. Make some wind.
+Hooktail의 방, 보이지 않는 무언가 뒤에 있습니다. 바람을 일으키세요.
+
+Show her the badge, on the roof of Zess T.'s house.
+Zess T.의 집 지붕에서 배지를 보여 주세요.
+
+It goes to the Puni Elder in the Great Tree.
+Great Tree의 Puni Elder에게 전합니다.
+
+It goes to Petalburg's mayor, in the pink house.
+Petalburg 촌장에게 전합니다. 분홍색 집입니다.
+
+It goes back to Twilight Town's mayor.
+Twilight Town 촌장에게 돌려줍니다.
+
+There's a low gap in a wall on the ground floor of Creepy Steeple. Follow the wall.
+Creepy Steeple 1층 벽에 낮은 틈이 있습니다. 벽을 따라가세요.
+
+The ring lies on the ground at the far right of Rogueport's east side.
+반지는 Rogueport 동쪽의 맨 오른쪽 땅바닥에 있습니다.
+
+The ring is up on the big crates in the middle of Rogueport's east side.
+반지는 Rogueport 동쪽 한가운데의 큰 상자 위에 있습니다.
+
+Podley runs the bar on Rogueport's plaza. Ask him about Eve.
+Podley는 Rogueport 광장의 바 주인입니다. Eve에 대해 물어보세요.
+
+A Goomba waits in the storeroom of Pirate's Grotto: the upper door on the left, in the room with the sluice gate.
+Goomba가 Pirate's Grotto의 창고에서 기다립니다. 수문이 있는 방의 왼쪽 위 문입니다.
+
+You know a chatty Goomba girl already. Walk up with Goombella.
+수다스러운 Goomba 소녀를 이미 알고 있지요. Goombella와 함께 가세요.
+
+Ask Jolene for the magazine, in her office at the Glitz Pit.
+Glitz Pit의 사무실에 있는 Jolene에게 잡지를 달라고 하세요.
+
+Bring the magazine to Toodles in Poshley Heights.
+잡지를 Poshley Heights의 Toodles에게 가져다주세요.
+
+Four digits: count the chairs in Koops's house, Flurrie's house, Don Pianta's office and Toodles's house, in that order. The ones in Toodles's garden count too.
+네 자리 숫자입니다. Koops의 집, Flurrie의 집, Don Pianta의 사무실, Toodles의 집 순서로 의자를 세세요. Toodles의 정원에 있는 의자도 셉니다.
+
+Ask the Bob-ombs in Fahr Outpost where General White went.
+Fahr Outpost의 Bob-omb들에게 General White가 어디로 갔는지 물어보세요.
+
+Ask at Podley's place on the plaza in Rogueport.
+Rogueport 광장의 Podley 가게에서 물어보세요.
+
+Ask at the juice bar in Glitzville.
+Glitzville의 주스 바에서 물어보세요.
+
+Ask Goldbob in Poshley Heights.
+Poshley Heights의 Goldbob에게 물어보세요.
+
+General White sleeps in Fahr Outpost. Keep trying to wake him.
+General White는 Fahr Outpost에서 자고 있습니다. 깰 때까지 계속 깨우세요.
+
+General White is awake now, in Fahr Outpost. Give him the package.
+General White가 Fahr Outpost에서 깨어 있습니다. 소포를 건네세요.
+
+He needs a Honey Candy. Zess T. makes it from Cake Mix, a prize at the Pianta Parlor, and Honey Syrup from the plaza's shop.
+Honey Candy가 필요합니다. Zess T.가 Pianta Parlor 경품인 Cake Mix와 광장 가게의 Honey Syrup으로 만듭니다.
+
+The L Emblem is far back and high up in Poshley Sanctum. Wear it when you see her.
+L Emblem은 Poshley Sanctum 안쪽 높은 곳에 있습니다. 달고 그녀를 만나세요.
+
+Beat the three enemies in the part of the woods where he waits.
+그가 기다리는 숲 구역의 적 셋을 물리치세요.
+
+Zess T. bakes a Shroom Cake from Cake Mix and a mushroom.
+Zess T.가 Cake Mix와 버섯으로 Shroom Cake를 구워 줍니다.
+
+Keel Mangos grow on a tree by the pond on Keelhaul Key.
+Keel Mango는 Keelhaul Key 연못 옆 나무에 열립니다.
+
+The shop on Keelhaul Key sells Fright Masks.
+Keelhaul Key의 가게에서 Fright Mask를 팝니다.
+
+Give the present to Bub's mother in Poshley Heights.
+Poshley Heights에 있는 Bub의 어머니에게 선물을 전하세요.
+
+The whole wall has to come down. It's in the Pit of 100 Trials, by the Thousand-Year Door.
+벽 전체를 무너뜨려야 합니다. Thousand-Year Door 근처의 Pit of 100 Trials 안에 있습니다.
+
+Golden Leaf: the golden tree at Creepy Steeple, through the hole in the fence.
+Golden Leaf: Creepy Steeple의 황금 나무, 울타리 구멍을 지나서.
+
+Mystic Egg: ask Petuni in the Great Tree.
+Mystic Egg: Great Tree의 Petuni에게 부탁하세요.
+
+Keel Mango: the tree by the pond on Keelhaul Key.
+Keel Mango: Keelhaul Key 연못 옆의 나무.
+
+She needs her cookbook for two ingredients: that's her own Trouble.
+재료 두 개를 쓰려면 Cookbook이 필요합니다. 그것은 Zess T. 자신의 고민입니다.
+
+Or give this Trouble up, take it again and choose another gift with Bub.
+또는 이 고민을 포기하고 다시 맡아 Bub과 다른 선물을 고르세요.

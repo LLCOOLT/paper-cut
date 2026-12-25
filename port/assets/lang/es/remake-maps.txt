@@ -12,8 +12,8 @@ Las salas de tuberías del Director's Cut se abren desde la sala ante las Cien M
 The remake's pipe room
 La sala de tuberías del remake
 
-The sewers' two warp pipe rooms, with the pipes to the towns of chapters 1, 2, 5 and 6, get the rest of the remake's pipe room: a pipe to Rogueport once chapter 1 is over, and one to the town of chapters 3, 4 and 7 each once that chapter is over.
-Las dos salas de tuberías de viaje del subsuelo, con las tuberías a los lugares de los capítulos 1, 2, 5 y 6, reciben el resto de la sala de tuberías del remake: una tubería a Villa Viciosa al terminar el capítulo 1, y una al lugar de los capítulos 3, 4 y 7 al terminar cada uno.
+The sewers' two warp pipe rooms as in the remake: a numbered pipe to each chapter's town and one back there, open once that chapter is over, and a pipe to Rogueport by a blue switch.
+Las dos salas de tuberías de viaje del subsuelo como en el remake: una tubería numerada al lugar de cada capítulo y otra de vuelta, abiertas al terminar ese capítulo, y una a Villa Viciosa con un interruptor azul.
 
 The remake's shortcut pipes
 Las tuberías atajo del remake
@@ -36,8 +36,8 @@ Tuberías para los largos caminos de ida y vuelta: Villa Sombría y el Templo L�
 Keelhaul Key and the Grotto
 Isla Trópico y la cueva
 
-Jump stands between the castaways' camp and Skull Rock once Bobbery has joined, the Pirate's Grotto's floating barrels back after chapter 5 (two, as in the remake), and the jungle's Fuzzies stay. The barrels and the Fuzzies from the next room.
-Trampolines entre el campamento de los náufragos y la roca con forma de calavera cuando Bombard se une, los barriles flotantes de la Cueva de los Piratas vuelven tras el capítulo 5 (dos, como en el remake), y los Fuzzy de la selva se quedan. Los barriles y los Fuzzy desde la siguiente sala.
+Jump stands between the castaways' camp and Skull Rock once Bobbery has joined, the Pirate's Grotto's floating barrels back after chapter 5 (two, as in the remake), and the jungle's Fuzzies stay. After chapter 5, Sushie can also swim from the Grotto's hidden dock, where Cortez's ship lay, out to the beach. The barrels, the Fuzzies and that way out from the next room.
+Trampolines entre el campamento de los náufragos y la roca con forma de calavera cuando Bombard se une, los barriles flotantes de la Cueva de los Piratas vuelven tras el capítulo 5 (dos, como en el remake), y los Fuzzy de la selva se quedan. Tras el capítulo 5, Sushie también puede nadar desde el muelle oculto de la cueva, donde estaba el barco de Cortez, hasta la playa. Los barriles, los Fuzzy y esa salida desde la siguiente sala.
 
 Jump down the Steeple's stairs
 Saltar de las escaleras del templo
@@ -54,8 +54,8 @@ En el capítulo 7, la pista de Villa Verde basta para la de Villa Sombría: te s
 New Save and Heart Blocks
 Nuevos Bloques de Guardado y Bloques Corazón
 
-The Save Blocks and Heart Blocks the remake added: Boggly Woods, Twilight Trail, the Steeple, the Pirate's Grotto, the Excess Express, Riverside Station, the X-Naut Fortress and the Palace of Shadow.
-Los Bloques de Guardado y Bloques Corazón que añadió el remake: Bosque Maravilloso, Camino Sombrío, Templo Lúgubre, Cueva de los Piratas, Ricachón Exprés, Estación de Riverside, Base de los Mega X y Palacio de la Oscuridad.
+The Save Blocks and Heart Blocks the remake added: the Pit of 100 Trials' entrance, Boggly Woods, Twilight Trail, the Steeple, the Pirate's Grotto, the Excess Express, Riverside Station, the X-Naut Fortress and the Palace of Shadow.
+Los Bloques de Guardado y Bloques Corazón que añadió el remake: entrada de las Cien Mazmorras, Bosque Maravilloso, Camino Sombrío, Templo Lúgubre, Cueva de los Piratas, Ricachón Exprés, Estación de Riverside, Base de los Mega X y Palacio de la Oscuridad.
 
 New ambush battles
 Nuevas emboscadas
@@ -75,8 +75,8 @@ Where would you like to go?
 Stay here
 Quedarse aquí
 
-Stop at Riverside Station on the way?
-¿Parar en la Estación de Riverside?
+Stop at Riverside Station\non the way?
+¿Parar en la Estación\nde Riverside?
 
 Stop at Riverside
 Parar en Riverside

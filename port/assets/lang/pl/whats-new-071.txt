@@ -1,0 +1,37 @@
+# whats-new-071: 0.7.1's highlights, in the release notes (docs/release_notes/0.7.1.md) and on the launcher's What's new card (port/settings/features/launcher_onboard.cpp kNews): see tools/port/gen_lang.py
+
+Day and night: outdoor places get sunsets and starry skies, by your clock or on a cycle.
+Dzień i noc: na zewnątrz są zachody słońca i gwiaździste niebo, według twojego zegara lub w cyklu.
+
+Legend, a new difficulty above Expert, for anyone who wants the hardest TTYD yet.
+Legenda, nowy poziom trudności ponad Ekspertem, dla tych, którzy chcą najtrudniejszego TTYD.
+
+Online: play again with friends without a code, less delay, and each other's battle menus.
+Online: graj znów ze znajomymi bez kodu, z mniejszym opóźnieniem i podglądem menu walki innych.
+
+New in the Wardrobe: Gold for a complete Journal, Ice Mario, Ice Luigi and Peach's ponytail.
+Nowości w Garderobie: Złoty za ukończony Dziennik, Lodowy Mario, Lodowy Luigi i kucyk Peach.
+
+Luigi, Peach and Bowser play in Super Paper Mario's own poses, from your own copy.
+Luigi, Peach i Bowser grają w pozach z Super Paper Mario, z twojej własnej kopii.
+
+Star Finder, Dazzle's new badge, chimes near the Star Pieces and Shine Sprites you've missed.
+Wykrywacz gwiazd, nowa odznaka Dazzle'a, dzwoni przy Star Piece i Shine Sprite, których ci brakuje.
+
+The randomizer can hide more badges, partners and Crystal Stars, and open-world dead ends are fixed.
+Randomizer może ukryć więcej odznak, partnerów i Crystal Stars, a ślepe zaułki otwartego świata są naprawione.
+
+The remake's rooms, from your own copy, get its cameras, paper shadows and footprints.
+Pomieszczenia z remake'u, z twojej własnej kopii, mają jego kamery, papierowe cienie i ślady stóp.
+
+The Partner wheel opens on L, as in the remake.
+Koło partnerów otwiera się pod L, jak w remake'u.
+
+Music packs, and HD texture packs for your linked games.
+Pakiety muzyki oraz pakiety tekstur HD do twoich połączonych gier.
+
+Battles and high refresh rates run smoother.
+Walki i wysokie odświeżanie działają płynniej.
+
+No more crashes at choices, and iPhone plays EU and JP discs.
+Koniec awarii przy wyborach, a iPhone odtwarza płyty EU i JP.

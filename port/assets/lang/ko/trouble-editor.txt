@@ -5,13 +5,13 @@ Player Troubles
 플레이어 고민
 
 Posts your own Troubles, and the ones shared with you, on Rogueport's Trouble Center board. Not online.
-내 고민과 공유받은 고민을 Rogueport의 Trouble Center 게시판에 올립니다. 온라인 불가.
+내 고민과 공유받은 고민을 부랑배 타운의 Trouble Center 게시판에 올립니다. 온라인 불가.
 
 Your Troubles
 내 고민
 
 Your own Trouble Center requests, made from set lists: who asks, what for, the reward and their words. They're posted on the board in Rogueport as Player Troubles, and shared as codes.
-정해진 목록으로 만드는 나만의 Trouble Center 의뢰: 의뢰인, 내용, 보상, 대사. Rogueport 게시판에 플레이어 고민으로 올라가고, 코드로 공유됩니다.
+정해진 목록으로 만드는 나만의 Trouble Center 의뢰: 의뢰인, 내용, 보상, 대사. 부랑배 타운 게시판에 플레이어 고민으로 올라가고, 코드로 공유됩니다.
 
 Turn on Player Troubles above to see them on the board.
 게시판에서 보려면 위의 플레이어 고민을 켜세요.
@@ -170,61 +170,61 @@ Quake Hammer
 Quake Hammer
 
 A Toad in Rogueport
-Rogueport의 Toad
+부랑배 타운의 Toad
 
 A Toadette in Rogueport
-Rogueport의 Toadette
+부랑배 타운의 Toadette
 
 A Toad in Petalburg
-Petalburg의 Toad
+꽃잎 마을의 Toad
 
 A Toadette in Petalburg
-Petalburg의 Toadette
+꽃잎 마을의 Toadette
 
 A Toad in Glitzville
-Glitzville의 Toad
+우롱 거리의 Toad
 
 A Toad in Twilight Town
-Twilight Town의 Toad
+어둑어둑 마을의 Toad
 
 A Boo in Creepy Steeple
-Creepy Steeple의 Boo
+오싹오싹 사원의 Boo
 
 A Pianta in the Pianta Parlor
 Pianta Parlor의 Pianta
 
 Petal Meadows
-Petal Meadows
+용용 평원
 
 Petalburg
-Petalburg
+꽃잎 마을
 
 Hooktail Castle
-Hooktail Castle
+곤자잔 성
 
 Boggly Woods
-Boggly Woods
+신비한 숲
 
 The Great Tree
-Great Tree
+거목
 
 Twilight Town
-Twilight Town
+어둑어둑 마을
 
 Creepy Steeple
-Creepy Steeple
+오싹오싹 사원
 
 Keelhaul Key
-Keelhaul Key
+남국 아일랜드
 
 Poshley Heights
-Poshley Heights
+트윙클 힐즈
 
 Fahr Outpost
-Fahr Outpost
+땅끝 마을
 
 Rogueport Sewers
-Rogueport Underground
+부랑배 타운 지하
 
 Hello there!
 안녕하세요!

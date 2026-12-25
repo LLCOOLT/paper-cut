@@ -2,6 +2,7 @@
  * (src/manager/winmgr.c PORT_SELECT_RECIPE_BOOK) and Zess T.'s lines. Her side, the recipes and the cooking:
  * rels/gor/src/gor_01.c (pc_book_*). */
 #include "port/recipe_cook.h"
+#include "port/port_text.h"
 #include "port/settings.h"
 #include "port/tr.h"
 #ifdef TTYD_BACKEND_AURORA
@@ -117,7 +118,7 @@ const char* portRecipeCookChoice(const char* gameSelect) {
     /* Yes, the book, No (the cancel: B); the default as the game's (Yes); the width the game's own measure */
     snprintf(sChoice, sizeof(sChoice), "%.*s<select %d 2 %d %d>\n%.*s\n%.*s\n%.*s", (int)(tag - gameSelect),
              gameSelect, def == 1 ? 2 : 0, width, top, lens[0], rows[0], lens[2], rows[2], lens[1], rows[1]);
-    return sChoice;
+    return portTextOwn(sChoice); /* (its list as wide as its widest row on every release: msgdrv.c) */
 }
 
 /* --- her lines --- */
@@ -136,5 +137,5 @@ const char* portRecipeCookSay(int which, const char* fmt, const char* a, const c
     }
 #endif
     snprintf(sOut[which], sizeof(sOut[which]), "%s%s", laid, end != NULL ? end : "");
-    return sOut[which];
+    return portTextOwn(sOut[which]); /* (a line too wide for the bubble broken as its window opens: msgdrv.c) */
 }

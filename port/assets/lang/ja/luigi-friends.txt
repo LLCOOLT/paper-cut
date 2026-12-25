@@ -175,3 +175,28 @@ Press the buttons as they\nappear!
 
 Screamy senses something hidden.\nHold <icon PAD_X 0.6 1 2 6> to Look!
 ス・クリーミが隠れた何かを感じている。\n<icon PAD_X 0.6 1 2 6>を押し続けて探そう！
+
+# Ultra moves (12-17): Jerry's Demolition, Torque's Shell Drop
+
+Demolition
+ばくはかいたい
+
+Goes off through a foe's armor:\nits Defense drops for 2 turns.
+テキの　よろいごと　ばくはする\n２ターン　防御力が　さがる
+
+Press the buttons as they\nappear to pack the charge!
+表示されたボタンを順に押して\n火薬をつめこもう！
+
+Shell Drop
+コウラおとし
+
+Drops out of the rafters onto\none foe. Flyers and spikes too.
+天井から　テキ１体の　上に　落ちる\n飛んでいる　テキや　トゲにも　とどく
+
+Press <icon PAD_A 0.6 1 2 6> just as\nTorque hits!
+トルクが　当たる　しゅんかんに\n<icon PAD_A 0.6 1 2 6>を押そう！
+
+# Spike Guard's action command line (12-17)
+
+Press <icon PAD_A 0.6 1 2 6> when Torque's\nshell glints!
+トルクの　コウラが　光ったら\n<icon PAD_A 0.6 1 2 6>を押そう！

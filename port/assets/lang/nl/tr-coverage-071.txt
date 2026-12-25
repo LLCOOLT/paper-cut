@@ -1,0 +1,181 @@
+# Paper Cut texts that had no translation here (0.7.1: tools/port/tr_coverage.py now checks every text drawn through the translation path has one in every language): an English line, its translation, a blank line.
+
+\n- and %d more
+\n- en nog %d
+
+%d files read
+%d bestanden gelezen
+
+%s is installed with its own saves. To move them here, install the release's papercut-<version>-move-from-%s-android.apk over it (it keeps its data), then come back here.
+%s is geïnstalleerd met eigen opslagbestanden. Om ze hierheen te halen, installeer je de papercut-<version>-move-from-%s-android.apk van de release eroverheen (die houdt zijn gegevens) en kom je hier terug.
+
+%s's saves and settings were moved here. You can uninstall it once you've seen them here (that deletes its own copy).
+De opslagbestanden en instellingen van %s zijn hierheen gehaald. Zodra je ze hier ziet, kun je het verwijderen (dat wist zijn eigen kopie).
+
+Add music files...
+Muziekbestanden toevoegen...
+
+Added %d music files (%d couldn't be copied).
+%d muziekbestanden toegevoegd (%d konden niet worden gekopieerd).
+
+Backups of everything
+Back-ups van alles
+
+Bring them in
+Ophalen
+
+Brings the saves and settings of the old Paper Cut (JP) or (EU) app into this one, checked before anything changes. The old app keeps its copy.
+Haalt de opslagbestanden en instellingen van de oude app Paper Cut (JP) of (EU) naar deze, gecontroleerd voordat er iets verandert. De oude app houdt zijn kopie.
+
+Bros. Attacks, team attacks and the PM64 partners' moves at a quicker pace: less time to see each press coming and tighter windows. Off, they keep a pace made for people.
+Broersaanvallen, teamaanvallen en de acties van de PM64-partners in een sneller tempo: minder tijd om elke druk aan te zien komen en krappere vensters. Uit: een tempo gemaakt voor mensen.
+
+Cancelled. Nothing was linked.
+Geannuleerd. Er is niets gekoppeld.
+
+Coming from Paper Cut (JP) or (EU)? Update it to its move version, open it, tap Export and save the file to Files. Then pick that file here.
+Kom je van Paper Cut (JP) of (EU)? Werk het bij naar de verhuisversie, open het, tik op Exporteren en bewaar het bestand in Bestanden. Kies dat bestand dan hier.
+
+Copies of all your saves and settings (not the disc), made before the update to one app for every release and before each move from another Paper Cut app.
+Kopieën van al je opslagbestanden en instellingen (niet de schijf), gemaakt vóór de update naar één app voor elke release en vóór elke verhuizing uit een andere Paper Cut-app.
+
+Dojo
+Dojo
+
+European text fixes
+Europese tekstverbeteringen
+
+Faster action commands
+Snellere actiecommando's
+
+Foes
+Vijanden
+
+Have the European release? Add your own European disc here to use its English corrections (European text fixes, under Language).
+Heb je de Europese versie? Voeg hier je eigen Europese schijf toe om de Engelse verbeteringen ervan te gebruiken (Europese tekstverbeteringen, onder Taal).
+
+Import from an older Paper Cut...
+Importeren uit een oudere Paper Cut...
+
+Import from the launcher, before starting.
+Importeer vanuit de launcher, vóór het starten.
+
+Keep this app's
+Die van deze app houden
+
+Move from an older Paper Cut
+Verhuizen uit een oudere Paper Cut
+
+Move from the launcher, before starting.
+Verhuis vanuit de launcher, vóór het starten.
+
+No backups yet.
+Nog geen back-ups.
+
+No older Paper Cut app is installed: nothing to move.
+Er is geen oudere Paper Cut-app geïnstalleerd: niets te verhuizen.
+
+Nothing was moved: %s. Nothing here was changed.
+Er is niets verhuisd: %s. Hier is niets veranderd.
+
+Paper Cut closes now and brings the saves in as it starts (a backup of what's here comes first). Open it again.
+Paper Cut sluit nu en haalt de opslagbestanden binnen bij het starten (eerst komt een back-up van wat hier staat). Open het opnieuw.
+
+Paper Cut closes now and puts the backup back as it starts. Open it again.
+Paper Cut sluit nu en zet de back-up terug bij het starten. Open het opnieuw.
+
+Paper Cut closes now to switch to %s. Open it again to play.
+Paper Cut sluit nu om over te schakelen naar %s. Open het opnieuw om te spelen.
+
+Paper Cut couldn't start again for this disc. Close it and open it again.
+Paper Cut kon niet opnieuw starten voor deze schijf. Sluit het en open het opnieuw.
+
+Paper Cut couldn't switch to this disc's release. Close it and open it again.
+Paper Cut kon niet overschakelen naar de release van deze schijf. Sluit het en open het opnieuw.
+
+Reading your own files, on this device only. A large folder takes a while.
+Je eigen bestanden worden gelezen, alleen op dit apparaat. Een grote map duurt even.
+
+Replay clock
+Replayklok
+
+Restore a backup from the launcher, before starting.
+Zet een back-up terug vanuit de launcher, vóór het starten.
+
+Reunions
+Weerzien
+
+Screen 1
+Scherm 1
+
+Screen 2
+Scherm 2
+
+Screen 3
+Scherm 3
+
+Screen 4
+Scherm 4
+
+Show the clock and split times over a chapter replay. Off: it keeps counting for records.
+Toont de klok en tussentijden tijdens een hoofdstukreplay. Uit: hij blijft tellen voor de records.
+
+Star Spirits
+Star Spirits
+
+Start on screen
+Starten op scherm
+
+The move couldn't be started: %s
+De verhuizing kon niet starten: %s
+
+The move file from Paper Cut (%s) is checked: %d files.
+Het verhuisbestand van Paper Cut (%s) is gecontroleerd: %d bestanden.
+
+The restore couldn't be started.
+Het terugzetten kon niet starten.
+
+The restore couldn't be started: %s
+Het terugzetten kon niet starten: %s
+
+The screen the game opens on, full screen or windowed, numbered as the system numbers them. From the next start.
+Het scherm waarop het spel opent, schermvullend of in een venster, genummerd zoals het systeem ze nummert. Vanaf de volgende start.
+
+These are in both apps and differ:
+Deze staan in beide apps en verschillen:
+
+Things
+Dingen
+
+Use Paper Cut (%s)'s##move_use
+Die van Paper Cut (%s) gebruiken##move_use
+
+Uses the European release's English corrections, read from your own European disc: Koopie Koo's post-game line, Tattle numbers, Ice Candy and a few text slips.
+Gebruikt de Engelse verbeteringen van de Europese versie, gelezen van je eigen Europese schijf: Koopiëttes zin na het einde, getallen van de Tipgever, het waterijsje en een paar tikfouten.
+
+What's there now is backed up first, so a restore can be undone.
+Wat er nu staat, krijgt eerst een back-up, zodat terugzetten ongedaan kan worden.
+
+Where it was
+Waar het was
+
+Whichever you don't pick is kept in a backup, so nothing is lost.
+Wat je niet kiest, blijft in een back-up, dus er gaat niets verloren.
+
+You cancelled the move. Nothing was changed.
+Je hebt de verhuizing geannuleerd. Er is niets veranderd.
+
+Your European disc is in your games: its English corrections are under Language > European text fixes.
+Je Europese schijf staat bij je spellen: de Engelse verbeteringen ervan vind je onder Taal > Europese tekstverbeteringen.
+
+Luigi's partners
+Partners van Luigi
+
+Luigi's partners from the start
+Partners van Luigi vanaf het begin
+
+Luigi's partners from his stories (Blooey, Jerry, Torque, Hayzee, Screamy and Patty) join you in the main game. Find each in Rogueport and talk to him. They have their own Party tab and Partner wheel set, and each one does the field job of the partner whose place he takes.
+De partners van Luigi uit zijn verhalen (Blooey, Jerry, Torque, Hayzee, Screamy en Patty) gaan mee in het hoofdspel. Zoek ze elk in Boevechem op en praat met ze. Ze hebben hun eigen Team-tabblad en partnerwiel, en elk doet het veldwerk van de partner wiens plek hij inneemt.
+
+All of Luigi's partners join with their Thousand-Year Door partners, without talking to them first. One who has joined stays.
+Alle partners van Luigi doen mee naast hun Thousand-Year Door-partners, zonder dat je eerst met ze praat. Wie meedoet, blijft.

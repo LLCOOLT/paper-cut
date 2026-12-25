@@ -105,3 +105,15 @@ Die host vanaf nu, met je opslagbestand zoals het is. Het gebeurt op een rustig 
 
 Replaced: another game took this place in the room.
 Vervangen: een ander spel nam deze plek in de kamer in.
+
+Your own adventure, as you left it to play online.
+Je eigen avontuur, zoals je het achterliet om online te spelen.
+
+The game you left to play online is in Save files.
+Het spel dat je achterliet om online te spelen staat bij Opslagbestanden.
+
+%s, before online play
+%s, voor het online spelen
+
+With %s, hosted on by you
+Met %s, door jou verder gehost

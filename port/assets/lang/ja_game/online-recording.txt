@@ -1,0 +1,13 @@
+# The online recording (port/settings/features/net_feel.cpp, port/src/common/net_feel_pc.c), in Japanese for the JP release's own font: an English line, then its translation, then a blank line.
+
+Online recording
+オンラインの　きろく
+
+Writes down how each online game feels: delay, stalls and jumps. Numbers only: no names, codes or addresses. It stays on this device: you send it yourself, with Report a problem or from its folder.
+オンラインで　あそんだ　ときの　おくれ　とまり　とびを　かきとめます　すうじだけで　なまえ　コード　アドレスは　なし　このきかいに　のこるだけです　おくるときは　じぶんでもんだいを　ほうこく　か　フォルダーから
+
+Open the recordings folder
+きろくの　フォルダーを　ひらく
+
+how the last online game felt: delay, stalls and jumps (numbers only)
+まえの　オンラインの　ようす：おくれ　とまり　とび(すうじだけ)

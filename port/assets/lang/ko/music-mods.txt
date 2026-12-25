@@ -1,0 +1,29 @@
+# Mods' music (port/settings/features/mods_manager.cpp, port/settings/features/music.cpp) (한국어): an English line, then its translation, then a blank line.
+
+music track
+음악 트랙
+
+music tracks
+음악 트랙
+
+Music
+음악
+
+%d music file from mods plays first (the Mods page lists it).
+모드의 음악 파일 %d개가 먼저 재생됩니다 (모드 페이지에 나와 있습니다).
+
+%d music files from mods play first (the Mods page lists them).
+모드의 음악 파일 %d개가 먼저 재생됩니다 (모드 페이지에 나와 있습니다).
+
+Reads WAV, OGG, OPUS, MP3 and FLAC files.
+WAV, OGG, OPUS, MP3, FLAC 파일을 읽습니다.
+
+Reads WAV and OPUS files and some others.
+WAV와 OPUS 파일 및 일부 다른 파일을 읽습니다.
+
+A track's readable name works too (petalburg.opus, as tracks.txt shows it), and a .loop file of the same name can give its loop.
+트랙의 읽기 쉬운 이름도 됩니다 (tracks.txt에 나온 대로 petalburg.opus 등). 같은 이름의 .loop 파일로 반복 구간을 정할 수 있습니다.
+
+Online: yours alone (it only changes what you hear), so it needn't match.
+온라인: 나만의 것 (들리는 소리만 바뀝니다)이라 맞출 필요가 없습니다.
+

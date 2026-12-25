@@ -37,7 +37,7 @@ Frankly reads the map
 Professor Frankly 解读地图
 
 Peach in the X-Naut Fortress
-碧姬公主在 X-Naut Fortress
+碧姬公主在X军团的根据地
 
 At Frankly's, after Chapter 1
 第1章之后，在 Professor Frankly 家
@@ -61,10 +61,10 @@ Peach overhears Lord Crump
 碧姬公主偷听 Lord Crump
 
 Bowser in Petal Meadows
-酷霸王在 Petal Meadows
+酷霸王在朵拉朵拉平原
 
 Bowser in Petalburg
-酷霸王在 Petalburg
+酷霸王在花花村
 
 Peach and the secret weapon
 碧姬公主与秘密武器
@@ -79,7 +79,7 @@ Bowser at the blimp station
 酷霸王在飞艇站
 
 Bowser at Rogueport's harbour
-酷霸王在 Rogueport 港口
+酷霸王在恶棍镇港口
 
 Peach and TEC's request
 碧姬公主与 TEC 的请求
@@ -127,7 +127,7 @@ Watch any scene you've seen again, then back to your own story.
 重看任何看过的场景，然后回到你自己的故事。
 
 A room off the trophy room under Rogueport: any scene you've already seen, played again on a paper stage, with a card for each chapter. Your own story is put back afterwards. Talk to the projectionist there; a Toad in the trophy room shows you in, and so does the Journal's map (Special places). Hold {Z} to leave a scene early.
-Rogueport 地下奖杯室旁的一个房间：你看过的任何场景，都能在纸舞台上重看，每一章一张卡片。看完后你的故事会恢复原样。和那里的放映员说话；奖杯室里的奇诺比奥会带你进去，旅行记录的地图（特殊地点）也可以。按住{Z}可以提前离开场景。
+恶棍镇地下奖杯室旁的一个房间：你看过的任何场景，都能在纸舞台上重看，每一章一张卡片。看完后你的故事会恢复原样。和那里的放映员说话；奖杯室里的奇诺比奥会带你进去，旅行记录的地图（特殊地点）也可以。按住{Z}可以提前离开场景。
 
 Scenes watched here: %d of %d.
 在这里重看的场景：%d/%d。
@@ -211,10 +211,10 @@ Peach's mail, Chapter 6
 碧姬公主的邮件，第6章
 
 A Puni in the sewers
-地下水道里的噗尼
+地下水道里的普尼
 
 A Puni asks for help
-噗尼请求帮助
+普尼请求帮助
 
 The secret passage
 秘密通道
@@ -223,7 +223,7 @@ Punio joins
 Punio 加入
 
 X-Nauts at the Great Tree
-Great Tree 的 X-Naut
+大树的 X-Naut
 
 Lord Crump spots Mario
 Lord Crump 发现马力欧
@@ -235,7 +235,7 @@ Peach dances with TEC
 碧姬公主与 TEC 共舞
 
 The Punies say thanks
-噗尼们道谢
+普尼们道谢
 
 TEC's secret request
 TEC 的秘密请求
@@ -247,10 +247,10 @@ Peach back with TEC
 碧姬公主回到 TEC 身边
 
 Bowser at the Great Tree
-酷霸王在 Great Tree
+酷霸王在大树
 
 Bowser and the Puni Elder
-酷霸王与噗尼长老
+酷霸王与普尼长老
 
 Doopliss on the steeple
 尖塔上的 Doopliss
@@ -265,7 +265,7 @@ Bowser flies over
 酷霸王飞过
 
 Leaving Twilight Town
-离开 Twilight Town
+离开阴暗村
 
 Cortez's warning
 Cortez 的警告
@@ -277,7 +277,7 @@ Peach reports to TEC
 碧姬公主向 TEC 报告
 
 Bowser reaches Twilight Town
-酷霸王抵达 Twilight Town
+酷霸王抵达阴暗村
 
 Bowser vs. the X-Nauts
 酷霸王对战 X-Naut
@@ -295,10 +295,10 @@ TEC is deleted
 TEC 被删除
 
 Bowser in Rogueport
-酷霸王在 Rogueport
+酷霸王在恶棍镇
 
 Bowser in Poshley Heights
-酷霸王在 Poshley Heights
+酷霸王在比亮丽山庄
 
 Bowser's fake Crystal Star
 酷霸王的假 Crystal Star

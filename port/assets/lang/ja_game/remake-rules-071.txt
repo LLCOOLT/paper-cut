@@ -1,0 +1,55 @@
+# 0.7.1's Remake rules and the badge prices' row (port/settings/features/rules.cpp). An English line, then its translation, then a blank line.
+
+Remake: Glitz Pit pay
+リメイク：コロシアムの　しょうきん
+
+A Glitz Pit match pays by the team Mario beat, with a bonus for keeping to its condition.
+コロシアムの　しょうきんが　たおした　チームで　きまります　じょうけんを　まもると　ボーナスも　出ます
+
+Remake: mercy for a hurt Mario
+リメイク：ピンチの　マリオに　てかげん
+
+When he is low on HP, the audience throws Mario more hearts and less that hurts, and the stage's jets and falling scenery spare him more often.
+マリオの　HPが　すくない　時　観客が　ハートを　たくさん　なげ　ぶたいの　しかけも　あたりにくく　なります
+
+Remake: audience gifts
+リメイク：観客の　おくりもの
+
+The audience throws something less often, but better things.
+観客が　ものを　なげる　回数は　へりますが　なかみが　よく　なります
+
+Remake: status turns
+リメイク：じょうたいの　ターン
+
+Poison from an enemy, sleep from a Dayzee or Bonetail and the stop from X-Yux's rings last fewer turns.
+てきの　どく　フラワーや　ゾンババの　ねむり　バリアーンの　リングが　みじかい　ターンで　おわります
+
+Remake: running again
+リメイク：つづけて　にげる
+
+Each battle run away from makes the next one harder to leave, up to a limit. A failed try makes it easier again, and a battle won clears it.
+バトルから　にげるたびに　つぎは　にげにくく　なります（かぎりあり）　しっぱいすると　またにげやすく　なり　バトルに　かつと　もとに　もどります
+
+Remake: no Glitz Pit confusion
+リメイク：コロシアムの　こんらん　なし
+
+In a Glitz Pit match with a condition, Mario and his partner can't be confused.
+じょうけんの　ある　コロシアムの　しあいでは　マリオと　なかまが　こんらんしません
+
+Remake: Merlee at level 99
+リメイク：レベル99の　サンデール
+
+At level 99, Merlee's charm no longer picks the extra Star Points.
+レベル99では　サンデールの　まじないが　スターポイントを　えらばなく　なります
+
+Remake: enemy levels
+リメイク：てきの　レベル
+
+Works only with the remake linked: some strong enemies, such as Koopatrols and Chain Chomps, have a higher level, so they give more Star Points.
+リメイクを　つないだ　時だけ　ワンワンなど　つよい　てきの　レベルが　上がり　スターポイントが　ふえます
+
+Remake: badge prices
+リメイク：バッジの　ねだん
+
+Badges cost and sell for what they do in the remake. Needs the linked remake.
+バッジの　ねだんが　リメイクと　おなじに　なります　リメイクの　リンクが　いります

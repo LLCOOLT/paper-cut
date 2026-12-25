@@ -1,0 +1,16 @@
+# Place banners (port/settings/features/place_names.cpp, port/src/aurora/place_names_aurora.c; 0.7.1): an English line, then its translation, then a blank line.
+
+More place banners
+更多地名横幅
+
+Places with no name banner of their own get one the first time you walk in: the sewers, the Pit of 100 Trials, the Excess Express, Flurrie's House and more, and Paper Cut's own rooms.
+没有地名横幅的地方，在你第一次进入时也会显示：下水道、100层地下城、豪华高速列车、Flurrie 的家等，以及 Paper Cut 自己的房间。
+
+Shhwonk Fortress
+石咚城寨
+
+Flurrie's House
+Flurrie 的家
+
+Poshley Sanctum
+比亮丽神殿

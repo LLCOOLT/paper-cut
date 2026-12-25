@@ -99,26 +99,14 @@ Unisci
 Split back
 Separa
 
-Left and right: the game's badges in the bag. {A}: the next.
-Sinistra e destra: le tessere del gioco che hai. {A}: la prossima.
-
-The badge whose effects join the first's.
-La tessera i cui effetti si uniscono alla prima.
-
 Coins (10 a BP of the result) or Star Pieces (one for every two BP).
 Monete (10 per PT del risultato) o Scheggiastelle (una ogni due PT).
 
 One badge that does both: their BP together, a quarter off. {A} twice.
 Una tessera che fa entrambe le cose: i loro PT insieme, un quarto in meno. {A} due volte.
 
-Left and right: the combined badges in the bag. {A}: the next.
-Sinistra e destra: le tessere unite che hai. {A}: la prossima.
-
 Gives back its two badges, free. {A} twice.
 Restituisce le sue due tessere, gratis. {A} due volte.
-
-%s, %d BP
-%s, %d PT
 
 Star Pieces (%d held)
 Scheggiastelle (ne hai %d)
@@ -141,3 +129,8 @@ Monete (ne hai %d)
 {X} Fuse badges
 {X} Fondi tessere
 
+Pick one from the list.
+Scegline una dalla lista.
+
+No badges in the bag.
+Non hai tessere.

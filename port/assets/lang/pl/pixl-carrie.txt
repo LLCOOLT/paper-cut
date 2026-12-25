@@ -30,5 +30,5 @@ Carrie: Pixl, na którym jeździsz. Szybuje nad kolcami i wodą.
 Hop on Carrie to hover over spikes and water.
 Wskocz na Carrie, by unosić się nad kolcami i wodą.
 
-That's Carrie, a Pixl you can ride.<wait 150> She\nhovers over spikes and water\nlike they're nothing!<k><p>In battle she glides right over\nspiky enemies without a scratch.<k>
-To Carrie, Pixl, na którym można jeździć.\n<wait 150>Unosi się nad kolcami i wodą,\njakby nic!<k><p>W walce przelatuje nad\nkolczastymi wrogami\nbez draśnięcia.<k>
+That's Carrie, a Pixl you can ride.\n<wait 150>She hovers over spikes and\nwater like they're nothing!<k><p>In battle she glides right over\nspiky enemies without a scratch.<k>
+To Carrie, Pixl do jeżdżenia.\n<wait 150>Unosi się nad kolcami i wodą,\njakby nic!<k><p>W walce przelatuje nad\nkolczastymi wrogami\nbez draśnięcia.<k>

@@ -1,7 +1,13 @@
-# PM64 jump and hammer (port/settings/features/pm64_media.cpp: Mario's PM64 jump and hammer sounds on their own, in PM64 sounds' panel), in Italiano: an English line, then its translation, then a blank line.
+# PM64 jump and PM64 hammer (port/settings/features/pm64_media.cpp: Mario's PM64 jump and hammer sounds, each on its own, in PM64 sounds' panel), in Italiano: an English line, then its translation, then a blank line.
 
-PM64 jump and hammer
-Salto e martello di PM64
+PM64 jump
+Salto di PM64
 
-With your Paper Mario ROM linked: Mario's jumps and hammer swings sound as in Paper Mario, whatever PM64 sounds is set to. On when Everywhere is picked. Only you hear it.
-Con la tua ROM di Paper Mario collegata: i salti e i colpi di martello di Mario suonano come in Paper Mario, qualunque sia l'impostazione di Suoni di PM64. Attivo quando si sceglie Ovunque. Lo senti solo tu.
+With your Paper Mario ROM linked: Mario's jumps sound as in Paper Mario, whatever PM64 sounds is set to. On when Everywhere is picked. Only you hear it.
+Con la tua ROM di Paper Mario collegata: i salti di Mario suonano come in Paper Mario, qualunque sia l'impostazione di Suoni di PM64. Attivo quando si sceglie Ovunque. Lo senti solo tu.
+
+PM64 hammer
+Martello di PM64
+
+With your Paper Mario ROM linked: Mario's hammer swings sound as in Paper Mario, whatever PM64 sounds is set to. On when Everywhere is picked. Only you hear it.
+Con la tua ROM di Paper Mario collegata: i colpi di martello di Mario suonano come in Paper Mario, qualunque sia l'impostazione di Suoni di PM64. Attivo quando si sceglie Ovunque. Lo senti solo tu.

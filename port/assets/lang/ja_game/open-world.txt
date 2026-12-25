@@ -42,9 +42,38 @@ Once you're up there, there's no way back down until the job's done.<p>Get every
 The lid won't budge.<p>Maybe it will open once things around here have settled down.<k>
 ふたが　びくとも　しない<p>このあたりの　さわぎが　おさまったら　あくかもしれない<k>
 
+The door is open, and Mario still has the key.<p>The locked door in the main hall needs one first!<k>
+とびらが　あいた！　カギは　まだ　マリオが　もっている<p>さきに　ひろまの　しまった　とびらで　つかおう！<k>
+
+A key had gone into the wrong lock. Here it is again.
+カギが　ちがう　とびらに　つかわれて　いました　ここで　おかえしします
+
 The goal: this many Crystal Stars, from any chapters. The logic makes sure that many can be reached; a notice says when they are. The others may need items that lie past the goal.
 もくひょう：どの　しょうの　ものでも　この数の　スターストーン　その数には　かならず　たどりつけて　そろうと　おしらせが　出る　ほかの　スターストーンには　その先の　アイテムが　いることも
 
 Crystal Stars for the goal
 もくひょうの　スターストーン
 
+You have a bad feeling about this...<p>Something you'll need after this fight isn't with you yet!<k>
+なんだか　いやな　よかんがする・・・<p>この　たたかいの　あとで　ひつような　ものが　まだ　てもとに　ない！<k>
+
+Go on anyway?
+それでも　すすむ？
+
+Turn back
+ひきかえす
+
+The key fits, but this door isn't meant to open yet.<p>Win more matches first!<k>
+カギは　あうが　この　とびらは　まだ　あく　ときでは　ないようだ<p>まずは　もっと　しあいに　かとう！<k>
+
+Keep going
+すすむ
+
+Lost? The Journal's map always takes Mario back to Rogueport.
+みちに　まよったら　きろくの　地図で　いつでも　ゴロツキタウンへ　もどれます
+
+This seed had put an item out of reach. Here it is.
+この　シードでは　とれない　ばしょに　アイテムが　ありました　ここで　おわたしします
+
+Your name's thief waits past this town's east gate.
+なまえを　うばった　あいてが　この　村の　東の　門の　さきで　まっています

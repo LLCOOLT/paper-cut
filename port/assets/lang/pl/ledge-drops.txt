@@ -1,0 +1,7 @@
+# ledge-drops: see tools/port/gen_lang.py
+
+Ledge drops
+Skoki przez barierki
+
+Where the remake lets Mario jump over a railing on a balcony or stairs and drop to the floor below, the walls over the railing are gone. Walking still stops at the railing.
+Tam, gdzie w remake'u Mario może przeskoczyć barierkę balkonu lub schodów i zeskoczyć piętro niżej, ściany nad barierką znikają. Idąc, nadal zatrzymuje się na barierce.

@@ -49,7 +49,7 @@ Flurrie: Station posters
 Spirù: manifesti della stazione
 
 In Riverside Station, blow all fifteen posters off the walls with Flurrie's gust.
-Alla Stazione Fiumara, soffia via dai muri tutti e quindici i manifesti con la folata di Spirù.
+Alla Stazione di Rocca Fluviale, soffia via dai muri tutti e quindici i manifesti con la folata di Spirù.
 
 Bobbery: Sewer blasts
 Cannonio: esplosioni nelle fogne
@@ -205,7 +205,7 @@ Ms. Mowz: Jungle finds
 Squitty: scoperte nella giungla
 
 On Keelhaul Key, find the five things hidden in the jungle's bushes and trees with Ms. Mowz, and pick each one up.
-Sull'Isola Chiglia, trova con Squitty le cinque cose nascoste nei cespugli e negli alberi della giungla, e raccoglile tutte.
+Sull'Isola Tropico, trova con Squitty le cinque cose nascoste nei cespugli e negli alberi della giungla, e raccoglile tutte.
 
 Opens after chapter 2.
 Si apre dopo il capitolo 2.
@@ -227,3 +227,6 @@ Sono l'allenatore delle prove! Cronometro le abilità dei compagni in tutto il m
 
 Needs chapter 1 finished.
 Serve il capitolo 1 finito.
+
+That one doesn't count: do it inside the trial's area.
+Questo non conta: fallo nella zona della prova.

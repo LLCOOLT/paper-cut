@@ -30,5 +30,5 @@ Non sei in una stanza.
 Online room
 Stanza online
 
-Leave the room you play in online, from anywhere (the Start menu's Online page has it too).
-Esci dalla stanza in cui giochi online, da qualsiasi punto (anche la pagina Online del menu Start lo fa).
+Leave the room you play in online, from anywhere (the Start menu's Multiplayer page has it too).
+Esci dalla stanza in cui giochi online, da qualsiasi punto (anche la pagina Multigiocatore del menu Start lo fa).

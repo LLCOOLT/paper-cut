@@ -22,8 +22,8 @@ Sweet Treat роняет 2 Poison Mushroom (было 3).
 Remake: Mystery
 Ремейк: Mystery
 
-Mystery picks from a better pool: no Dried Shroom, more attack items, and stronger ones after the fourth Crystal Star.
-Mystery выбирает из лучшего набора: без Dried Shroom, больше атакующих предметов и сильнее после четвёртой Crystal Star.
+Mystery picks from a better pool: no Dried Shroom, more attack items, and stronger ones after the fourth Crystal Star. With the remake linked, the items are its own.
+Mystery выбирает из лучшего набора: без Dried Shroom, больше атакующих предметов и сильнее после четвёртой Crystal Star. С подключённым ремейком предметы берутся из него.
 
 Remake: lottery prizes
 Ремейк: призы лотереи
@@ -34,8 +34,8 @@ The lottery's top prize is Lucky Day and the second Power Plus (swapped).
 Remake: Pit shop
 Ремейк: магазин Pit
 
-Charlieton in the Pit of 100 Trials also sells Ultra Shrooms and Jammin' Jelly.
-Charlieton в Pit of 100 Trials также продаёт Ultra Shroom и Jammin' Jelly.
+Charlieton in the Pit of 100 Trials also sells Ultra Shrooms and Jammin' Jelly. With a linked remake, his goods and prices are the remake's.
+Charlieton в Pit of 100 Trials также продаёт Ultra Shroom и Jammin' Jelly. Если привязан ремейк, товары и цены будут как в нём.
 
 Remake: Trouble rewards
 Ремейк: награды за Trouble
@@ -46,8 +46,8 @@ Trouble, что платит 20 монет, платит 30.
 Remake: boss coins
 Ремейк: монеты за боссов
 
-Bosses pay coins: 50 in chapters 1 and 2, 100 in 3 to 5, 200 after (Bonetail 999).
-Боссы дают монеты: 50 в главах 1 и 2, 100 в главах 3–5, 200 дальше (Bonetail — 999).
+Bosses and every fight in the Pit of 100 Trials pay a bounty of coins. With the remake linked, the amounts are its own.
+Боссы и каждый бой в Pit of 100 Trials приносят награду монетами. С подключённым ремейком суммы берутся из него.
 
 Remake: keep coins when fleeing
 Ремейк: монеты при бегстве
@@ -64,8 +64,8 @@ Stage hazards (fire jets, falling scenery, fog and the like) ignore defense.
 Remake: deep sleep
 Ремейк: глубокий сон
 
-A hit wakes a sleeping enemy or ally 20 % of the time (was 50 %).
-Удар будит спящего врага или союзника в 20 % случаев (было 50 %).
+Mario's and a partner's attacks never wake a sleeping enemy, and a charged attacker's always do. Other hits mostly wake it less often, by the kind of hit.
+Атаки Марио и напарника никогда не будят спящего врага, атаки заряженного бойца будят всегда. Прочие удары обычно будят реже, смотря по виду удара.
 
 Remake: Bob-omb blasts
 Ремейк: взрывы Bob-omb
@@ -82,8 +82,8 @@ Buzzy Beetle, Spike Top и их родня невосприимчивы к вз�
 Remake: Flower Fuzzies
 Ремейк: Flower Fuzzy
 
-Flower Fuzzies go for Mario's FP only, never the partner.
-Flower Fuzzy крадут FP только у Марио, никогда у напарника.
+Flower Fuzzies drain Mario's FP only, never the partner. Their magic still hits both.
+Flower Fuzzy крадут FP только у Марио, никогда у напарника. Их магия по-прежнему бьёт по обоим.
 
 Remake: Bandit loot
 Ремейк: добыча Bandit
@@ -229,8 +229,8 @@ The enemies' turn starts only once the Star Power sparkles reach the gauge.
 Remake: Doopliss
 Ремейк: Doopliss
 
-Running away from Doopliss is easier, and in his chapter 4 fight he holds a Life Shroom.
-Убежать от Doopliss проще, а в бою в главе 4 у него Life Shroom.
+Run Away starts with a full gauge in the fight where Doopliss can't be hurt. In his second fight he gets up again until Vivian has joined Mario.
+В бою, где Doopliss неуязвим, шкала побега начинается полной. Во втором бою он встаёт снова, пока Vivian не присоединится к Mario.
 
 Immunity crossed out
 Иммунитет зачёркнут
@@ -241,8 +241,8 @@ While picking a target, the statuses it can't take from the move show crossed ou
 Less flashing
 Меньше вспышек
 
-Screen flashes, lightning and bright bursts at a quarter of their strength.
-Вспышки экрана, молнии и яркие всплески вчетверо слабее.
+Flashes, lightning and bright bursts at a quarter of their strength. No curtains, page turns or blinking in the launcher and menus.
+Вспышки, молнии и яркие всплески вчетверо слабее. Без занавеса, перелистывания и мигания в лаунчере и меню.
 
 Remake: Doopliss's surprise attack
 Ремейк: внезапная атака Doopliss
@@ -253,8 +253,8 @@ In the Twilight Trail shed, Doopliss's surprise attack takes 1 HP from Mario bef
 Remake: Glitz Pit conditions
 Ремейк: условия Glitz Pit
 
-The Iron Adonises' match always asks for a partner's FP move, Rawk Hawk's has no condition, and the first cake in the locker room gives no Star Power.
-Матч с Iron Adonises всегда требует приём напарника за FP, у матча с Rawk Hawk нет условия, а первый торт в раздевалке не даёт Star Power.
+The Iron Adonises ask for a partner's move in the minor league only, Rawk Hawk's match has no condition, the last conditions don't come back soon, and the first cake in the locker room gives no Star Power.
+Iron Adonises требуют приём напарника только в младшей лиге, у матча с Rawk Hawk нет условия, последние условия не скоро повторяются, а первый торт в раздевалке не даёт Star Power.
 
 Remake: stagehands
 Ремейк: рабочие сцены
@@ -280,14 +280,14 @@ With the Ultra Boots, the Spring Jump starts only while Mario stands still: hold
 <p>\nThis is the title match, so\nthere are no special\nconditions. Just win!\n<k>\n<p>\nNow go out there and bring\nthe house down, all right?\n<k>
 <p>\nЭто титульный бой, так что\nособых условий\nнет. Просто победи!\n<k>\n<p>\nА теперь иди туда и\nустрой фурор, ладно?\n<k>
 
-<p>\nHere's the deal, son: this time\nI want your partner to use\none of their FP moves, OK?\n<k>\n<p>\nThose iron boys don't feel a\nthing from your boots, so\nlet your buddy shine!\n<k>
-<p>\nУговор такой, сынок: сейчас\nхочу, чтобы твой напарник\nприменил приём за FP, ОК?\n<k>\n<p>\nЭтим железным парням твои\nботинки нипочём, так что\nдай напарнику блеснуть!\n<k>
+<p>\nHere's the deal, son: this time\nI want your partner to attack\nor use a support move, OK?\n<k>\n<p>\nThose iron boys don't feel a\nthing from your boots, so\nlet your buddy shine!\n<k>
+<p>\nУговор такой, сынок: сейчас\nхочу, чтобы твой напарник\nатаковал или помог, ОК?\n<k>\n<p>\nЭтим железным парням твои\nботинки нипочём, так что\nдай напарнику блеснуть!\n<k>
 
-<p>\nOne thing: for this battle,\nI'd like your partner to use\none of their FP moves, OK?\n<k>\n<p>\nNow go out there and bring\nthe house down, all right?\n<k>
-<p>\nОдно условие: в этом бою\nтвой напарник должен\nприменить приём за FP, ладно?\n<k>\n<p>\nА теперь иди туда и\nустрой фурор, ладно?\n<k>
+<p>\nOne thing: for this battle,\nI'd like your partner to attack\nor use a support move, OK?\n<k>\n<p>\nNow go out there and bring\nthe house down, all right?\n<k>
+<p>\nОдно условие: в этом бою\nтвой напарник должен\nатаковать или помочь, ладно?\n<k>\n<p>\nА теперь иди туда и\nустрой фурор, ладно?\n<k>
 
-Have your partner use an\nFP move at least once!
-Напарник должен хоть раз\nприменить приём за FP!
+Have your partner attack or\nuse a support move!
+Напарник должен атаковать или\nприменить приём поддержки!
 
 Just win the match!
 Просто выиграй матч!

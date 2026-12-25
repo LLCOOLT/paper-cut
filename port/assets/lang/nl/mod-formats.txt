@@ -199,7 +199,7 @@ Settings > Display > Frame rate (60 and more)
 Instellingen > Beeld > Framerate (60 en meer)
 
 Skip any scene (Settings > Helpers) and Start in Rogueport (Settings > Adventure)
-Elke scène overslaan (Instellingen > Hulpjes) en Beginnen in Rogueport (Instellingen > Avontuur)
+Elke scène overslaan (Instellingen > Hulpjes) en Beginnen in Boevechem (Instellingen > Avontuur)
 
 Action commands: attacks and guards (Settings > Accessibility)
 Actieopdrachten: aanvallen en verdedigen (Instellingen > Toegankelijkheid)

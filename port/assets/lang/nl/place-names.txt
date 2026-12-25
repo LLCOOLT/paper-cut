@@ -3,17 +3,14 @@
 Place name on every area entry
 Plaatsnaam bij elke nieuwe streek
 
-The area's name comes up in its banner each time you walk into an area, as in the remake, not only the first time.
-De naam van de streek verschijnt op het bord telkens als je een streek binnenloopt, zoals in de remake, niet alleen de eerste keer.
-
 Remake place names
 Plaatsnamen uit de remake
 
-Places the remake renamed go by its names: the Rogueport Sewers are Rogueport Underground in the banner, the maps and the Journal.
-Plaatsen die de remake hernoemde, heten zoals daar: de riolen van Rogueport heten Rogueport Underground op het bord, de kaarten en in het dagboek.
+The Rogueport Sewers are called Rogueport Underground, as in the remake. With your own remake linked, every place it renamed goes by its name.
+De Rogueport Sewers heten Ondergronds Boevechem (Rogueport Underground), zoals in de remake. Met je eigen gekoppelde remake krijgt elke plaats die hij hernoemde zijn naam.
 
 Rogueport Underground
-Rogueport Underground
+Ondergronds Boevechem
 
 Place names
 Plaatsnamen

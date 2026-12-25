@@ -4,10 +4,10 @@ More places in Special places
 Plus de lieux dans Lieux spéciaux
 
 With fast travel on, the Journal's map's Special places also lists Riverside Station and the rooms only the story's scenes show (the voyages, the blimp, the train from outside, the flights, the ending), each once the story has shown it. A visit changes nothing: the file comes back as it was, and nothing is saved there.
-Avec le voyage rapide, Lieux spéciaux sur la carte du journal propose aussi la gare de Fleuvia et les salles que seules les scènes de l'histoire montrent (les traversées, le dirigeable, le train vu de dehors, les vols, la fin), chacune une fois que l'histoire l'a montrée. Une visite ne change rien : la partie revient telle qu'elle était, et rien n'y est sauvegardé.
+Avec le voyage rapide, Lieux spéciaux sur la carte du journal propose aussi la gare de Riverside et les salles que seules les scènes de l'histoire montrent (les traversées, le dirigeable, le train vu de dehors, les vols, la fin), chacune une fois que l'histoire l'a montrée. Une visite ne change rien : la partie revient telle qu'elle était, et rien n'y est sauvegardé.
 
 Riverside Station and the rooms only the story's scenes show on the Journal's map's Special places list; on or off: Helpers > Travel and maps.
-La gare de Fleuvia et les salles que seules les scènes de l'histoire montrent dans Lieux spéciaux sur la carte du journal ; activer ou non : Aides > Voyages et cartes.
+La gare de Riverside et les salles que seules les scènes de l'histoire montrent dans Lieux spéciaux sur la carte du journal ; activer ou non : Aides > Voyages et cartes.
 
 Bowser's Castle: the first interlude
 Château de Bowser : le premier interlude
@@ -19,7 +19,7 @@ The voyage to Rogueport
 La traversée vers Port-Lacanaïe
 
 The voyage to Keelhaul Key
-La traversée vers l'Île de la Quille
+La traversée vers l'Île Tropatroce
 
 The blimp to Glitzville
 Le dirigeable vers Yunnanville

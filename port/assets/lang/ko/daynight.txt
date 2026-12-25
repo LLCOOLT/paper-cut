@@ -1,0 +1,34 @@
+# daynight: see tools/port/gen_lang.py
+
+Day and night
+낮과 밤
+
+Outdoor places get morning, sunset and starry night. Real time follows your clock; Cycle runs a day in the Day length. Only the look: indoors, battles and the story's own lighting stay as they are.
+야외 장소에 아침, 노을, 별이 뜬 밤이 찾아옵니다. 실시간은 시계를 따르고, 순환은 하루 길이 동안 하루가 지나갑니다. 겉모습만 바뀝니다: 실내, 전투, 스토리 자체의 조명은 그대로입니다.
+
+Real time
+실시간
+
+Cycle
+순환
+
+Day length
+하루 길이
+
+How long one day lasts with Day and night's Cycle, from sunrise to sunrise. A night's sleep moves it on 8 hours.
+낮과 밤 순환에서 하루(해돋이부터 해돋이까지)가 이어지는 시간. 하룻밤 자면 8시간이 지난다.
+
+12 minutes
+12분
+
+24 minutes
+24분
+
+48 minutes
+48분
+
+2 hours
+2시간
+
+Time of day
+시간대

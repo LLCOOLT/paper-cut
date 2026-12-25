@@ -53,7 +53,7 @@ Paper Mario 64 bosses in their chapters
 Paper Mario 64 보스를 각 챕터에
 
 Paper Mario 64's bosses can also wait in the chapters they belong to, not only in Rogueport.
-Paper Mario 64 보스가 Rogueport만이 아니라 원래 챕터에서도 기다립니다.
+Paper Mario 64 보스가 부랑배 타운만이 아니라 원래 챕터에서도 기다립니다.
 
 TTYD look for Paper Mario 64 partners
 페이퍼 마리오 64 동료의 TTYD 스타일
@@ -71,7 +71,7 @@ Paper Mario 64 at home in the story
 스토리 속 Paper Mario 64
 
 Its partners in their own Thousand-Year Door models, waiting in Star Haven; its bosses fought there as memories, and its foes only where they fit.
-그 동료들이 Thousand-Year Door 스타일 모델로 Star Haven에서 기다립니다. 보스는 그곳에서 추억으로 싸우고, 적은 어울리는 곳에만 나옵니다.
+그 동료들이 Thousand-Year Door 스타일 모델로 스타 헤이븐에서 기다립니다. 보스는 그곳에서 추억으로 싸우고, 적은 어울리는 곳에만 나옵니다.
 
 Higher stat caps
 능력치 상한 확장
@@ -238,17 +238,17 @@ Rooms on your network
 Find and join rooms on your own network without a code.
 코드 없이 내 네트워크의 방을 찾아 참가합니다.
 
-Meet other players in a shared Rogueport before playing; once on: the Online page.
-플레이 전에 공유 Rogueport에서 다른 플레이어를 만납니다. 켜려면: 온라인 페이지.
+Meet other players in a shared Rogueport before playing; once on: the Multiplayer page.
+플레이 전에 공유 부랑배 타운에서 다른 플레이어를 만납니다. 켜려면: 멀티플레이 페이지.
 
 Friends and letters
 친구와 편지
 
-Players you played with are remembered, to invite again or write letters to; once on: the Online page.
-같이 플레이한 플레이어를 기억해 다시 초대하거나 편지를 보냅니다. 켜려면: 온라인 페이지.
+Players you played with are remembered, to invite again or write letters to; once on: the Multiplayer page.
+같이 플레이한 플레이어를 기억해 다시 초대하거나 편지를 보냅니다. 켜려면: 멀티플레이 페이지.
 
-Hides room codes and names on screen while you stream; once on: the Online page.
-방송 중 화면에서 방 코드와 이름을 숨깁니다. 켜려면: 온라인 페이지.
+Hides room codes and names on screen while you stream; once on: the Multiplayer page.
+방송 중 화면에서 방 코드와 이름을 숨깁니다. 켜려면: 멀티플레이 페이지.
 
 Choose whom to watch
 관전 대상 선택
@@ -347,7 +347,7 @@ Tattle cards on the stage
 무대 위의 Tattle 카드
 
 Card duels become a card battle on the battle stage: a hand, Star Power, enemies that walk on and fight; once on: the Westside's card players and Modes > Party.
-카드 대결이 배틀 무대의 카드 배틀이 됩니다: 손패, Star Power, 걸어 나와 싸우는 적. 켜려면: Rogueport 서쪽의 카드 플레이어, 그리고 모드 > 동료.
+카드 대결이 배틀 무대의 카드 배틀이 됩니다: 손패, Star Power, 걸어 나와 싸우는 적. 켜려면: 부랑배 타운 서쪽의 카드 플레이어, 그리고 모드 > 동료.
 
 Show advanced settings
 고급 설정 표시

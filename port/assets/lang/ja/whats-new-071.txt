@@ -1,0 +1,37 @@
+# whats-new-071: 0.7.1's highlights, in the release notes (docs/release_notes/0.7.1.md) and on the launcher's What's new card (port/settings/features/launcher_onboard.cpp kNews): see tools/port/gen_lang.py
+
+Day and night: outdoor places get sunsets and starry skies, by your clock or on a cycle.
+昼と夜：屋外に夕焼けや星空が。今の時刻に合わせるか、サイクルで。
+
+Legend, a new difficulty above Expert, for anyone who wants the hardest TTYD yet.
+エキスパートの上の新しいむずかしさ「レジェンド」。いちばん手ごわいペーパーマリオRPGを。
+
+Online: play again with friends without a code, less delay, and each other's battle menus.
+オンライン：フレンドとコードなしでまた遊べて、遅れも減り、おたがいのバトルメニューも見える。
+
+New in the Wardrobe: Gold for a complete Journal, Ice Mario, Ice Luigi and Peach's ponytail.
+きせかえの新顔：きろくを完成させた人の金、アイスマリオ、アイスルイージ、ピーチのポニーテール。
+
+Luigi, Peach and Bowser play in Super Paper Mario's own poses, from your own copy.
+ルイージ、ピーチ、クッパがスーパーペーパーマリオのポーズで動く（自分のディスクから）。
+
+Star Finder, Dazzle's new badge, chimes near the Star Pieces and Shine Sprites you've missed.
+キラロの新しいバッジ「スターさがし」は、まだ見つけていないほしのかけらやシャインの近くで鳴る。
+
+The randomizer can hide more badges, partners and Crystal Stars, and open-world dead ends are fixed.
+ランダマイザーがもっと多くのバッジや仲間、スターストーンを隠せるようになり、オープンワールドの行き止まりを修正。
+
+The remake's rooms, from your own copy, get its cameras, paper shadows and footprints.
+リメイクの部屋（自分のソフトから）に、リメイクのカメラ、紙の影、足あとが加わる。
+
+The Partner wheel opens on L, as in the remake.
+仲間ホイールはリメイクと同じくLで開く。
+
+Music packs, and HD texture packs for your linked games.
+音楽パックと、リンクしたゲームのHDテクスチャパック。
+
+Battles and high refresh rates run smoother.
+バトルと高いリフレッシュレートがよりなめらかに。
+
+No more crashes at choices, and iPhone plays EU and JP discs.
+選択肢でのクラッシュを修正。iPhoneでEU版とJP版のディスクも遊べる。

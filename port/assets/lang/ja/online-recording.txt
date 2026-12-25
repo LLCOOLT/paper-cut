@@ -1,0 +1,13 @@
+# The online recording (port/settings/features/net_feel.cpp, port/src/common/net_feel_pc.c), in Japanese: an English line, then its translation, then a blank line.
+
+Online recording
+オンラインの記録
+
+Writes down how each online game feels: delay, stalls and jumps. Numbers only: no names, codes or addresses. It stays on this device: you send it yourself, with Report a problem or from its folder.
+オンラインで遊んだときの遅れ、止まり、とびを書きとめます。数字だけで、名前、コード、アドレスは入りません。この端末に残るだけです。送るときは自分で、「問題を報告」か、そのフォルダーから。
+
+Open the recordings folder
+記録のフォルダーを開く
+
+how the last online game felt: delay, stalls and jumps (numbers only)
+前回のオンラインの様子: 遅れ、止まり、とび(数字だけ)

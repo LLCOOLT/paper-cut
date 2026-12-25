@@ -67,10 +67,10 @@ Tattle card players across your journey: who you've beaten, who's still out ther
 旅で出会うカードプレイヤー: 勝った相手、まだ待っている相手、まだ取れるカード。
 
 Excess Express
-エクセレント号
+リッチリッチエクスプレス
 
 X-Naut Fortress
-ペケダー基地
+メガバッテンのアジト
 
 Harbour deckhand
 港の水夫
@@ -426,8 +426,8 @@ Ho ho! The sea is mine, and the cards too!
 Cortez's Saber
 コルテスのサーベル
 
-On the Excess Express.
-エクセレント号の車内。
+On the Excess Express, later in Poshley Heights.
+リッチリッチエクスプレスの車内、のちにピカリーヒルズ。
 
 Long ride. I play cards to unwind.
 長旅でね。カードで気晴らしさ。

@@ -1,0 +1,7 @@
+# portable: see tools/port/gen_lang.py
+
+There is a User folder beside the program already, with saves and settings of its own. It is kept whole, under a name with today's date. To use that one again instead: close the game and put an empty file named portable.txt beside the program.
+プログラムのよこに　べつのセーブとせっていの　はいった　Userフォルダーが　もうあります　なかみは　そのまま　きょうのひづけの　ついた名前で　のこします　そちらを　もういちど　つかうには　ゲームを　とじて　portable.txtという　名前の　からのファイルを　プログラムのよこに　おいてください
+
+The User folder that was there is kept whole beside it: %s. To go back to it: close the game, rename User, then name that folder User.
+まえのUserフォルダーは　なかみを　そのままに　よこに　のこしてあります：%s　もどすには　ゲームを　とじて　Userの名前を　かえてから　そのフォルダーの名前を　Userに　してください

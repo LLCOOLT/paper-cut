@@ -1,0 +1,52 @@
+# The notice when there is no room to make the remake's menus again after an update and the words for a linked game's folder of which only a part could be read (port/settings/features/remake_art_auto.cpp, your_games.cpp), in español: an English line, then its translation, then a blank line.
+
+Remake menus: about %s GB of free space is needed to update them. Until then the ones from before stay; those are deleted afterwards.
+Menús del remake: hacen falta unos %s GB libres para actualizarlos. Hasta entonces se quedan los de antes; después se borran.
+
+Only part of your remake's folder could be read: %d files. Pick its main folder again.
+Solo se pudo leer una parte de la carpeta de tu remake: %d archivos. Elige otra vez su carpeta principal.
+
+Only part of your remake's folder could be read. Pick its main folder again.
+Solo se pudo leer una parte de la carpeta de tu remake. Elige otra vez su carpeta principal.
+
+Only part of the %s folder could be read: %d files. Pick it again.
+Solo se pudo leer una parte de la carpeta de %s: %d archivos. Elígela otra vez.
+
+Folders that couldn't be read: %d.
+Carpetas que no se pudieron leer: %d.
+
+The phone reported no error.
+El teléfono no indicó ningún error.
+
+The phone stopped answering partway.
+El teléfono dejó de responder a la mitad.
+
+The phone was still loading them.
+El teléfono aún las estaba cargando.
+
+The phone reported an error.
+El teléfono indicó un error.
+
+The phone didn't allow it.
+El teléfono no lo permitió.
+
+There are too many files in the folder.
+Hay demasiados archivos en la carpeta.
+
+Reading the remake's files
+Leyendo los archivos del remake
+
+Files that couldn't be read: %d.
+Archivos que no se pudieron leer: %d.
+
+Paper Cut isn't allowed to read your remake's folder any more. Nothing in it has changed. Pick it again.
+Paper Cut ya no tiene permiso para leer la carpeta de tu remake. Nada ha cambiado en ella. Elígela otra vez.
+
+Paper Cut isn't allowed to read the %s folder any more. Nothing in it has changed. Pick it again.
+Paper Cut ya no tiene permiso para leer la carpeta de %s. Nada ha cambiado en ella. Elígela otra vez.
+
+Your remake folder wasn't found: it was moved, deleted or can't be opened now. Pick it again or unlink it.
+No se encontró la carpeta de tu remake: se movió, se borró o no se puede abrir ahora. Elígela otra vez o desvincúlala.
+
+The %s folder wasn't found: it was moved, deleted or can't be opened now. Pick it again or unlink it.
+No se encontró la carpeta de %s: se movió, se borró o no se puede abrir ahora. Elígela otra vez o desvincúlala.

@@ -37,7 +37,7 @@ Frankly reads the map
 Professor Frankly가 지도를 읽다
 
 Peach in the X-Naut Fortress
-X-Naut Fortress의 피치공주
+메가엑스의 아지트의 피치공주
 
 At Frankly's, after Chapter 1
 챕터 1 이후, Professor Frankly의 집
@@ -61,10 +61,10 @@ Peach overhears Lord Crump
 피치공주가 Lord Crump의 말을 엿듣다
 
 Bowser in Petal Meadows
-Petal Meadows의 쿠파
+용용 평원의 쿠파
 
 Bowser in Petalburg
-Petalburg의 쿠파
+꽃잎 마을의 쿠파
 
 Peach and the secret weapon
 피치공주와 비밀 병기
@@ -79,7 +79,7 @@ Bowser at the blimp station
 비행선 정거장의 쿠파
 
 Bowser at Rogueport's harbour
-Rogueport 항구의 쿠파
+부랑배 타운 항구의 쿠파
 
 Peach and TEC's request
 피치공주와 TEC의 부탁
@@ -127,7 +127,7 @@ Watch any scene you've seen again, then back to your own story.
 본 장면을 다시 보고, 자신의 이야기로 돌아가요.
 
 A room off the trophy room under Rogueport: any scene you've already seen, played again on a paper stage, with a card for each chapter. Your own story is put back afterwards. Talk to the projectionist there; a Toad in the trophy room shows you in, and so does the Journal's map (Special places). Hold {Z} to leave a scene early.
-Rogueport 지하 트로피 룸 옆의 방: 이미 본 장면을 종이 무대에서 다시 볼 수 있고, 챕터마다 카드가 있어요. 끝나면 당신의 이야기는 원래대로 돌아가요. 그곳의 영사기사에게 말을 거세요. 트로피 룸의 키노피오가 안내해 주고, 여행 기록의 지도(특별한 장소)로도 갈 수 있어요. {Z}를 길게 누르면 장면을 일찍 나갈 수 있어요.
+부랑배 타운 지하 트로피 룸 옆의 방: 이미 본 장면을 종이 무대에서 다시 볼 수 있고, 챕터마다 카드가 있어요. 끝나면 당신의 이야기는 원래대로 돌아가요. 그곳의 영사기사에게 말을 거세요. 트로피 룸의 키노피오가 안내해 주고, 여행 기록의 지도(특별한 장소)로도 갈 수 있어요. {Z}를 길게 누르면 장면을 일찍 나갈 수 있어요.
 
 Scenes watched here: %d of %d.
 여기서 다시 본 장면: %d/%d.
@@ -223,7 +223,7 @@ Punio joins
 Punio가 합류하다
 
 X-Nauts at the Great Tree
-Great Tree의 X-Naut
+거목의 X-Naut
 
 Lord Crump spots Mario
 Lord Crump가 마리오를 발견하다
@@ -247,7 +247,7 @@ Peach back with TEC
 TEC에게 돌아온 피치공주
 
 Bowser at the Great Tree
-Great Tree의 쿠파
+거목의 쿠파
 
 Bowser and the Puni Elder
 쿠파와 푸니 장로
@@ -265,7 +265,7 @@ Bowser flies over
 하늘을 나는 쿠파
 
 Leaving Twilight Town
-Twilight Town을 떠나다
+어둑어둑 마을을 떠나다
 
 Cortez's warning
 Cortez의 경고
@@ -277,7 +277,7 @@ Peach reports to TEC
 피치공주가 TEC에게 보고하다
 
 Bowser reaches Twilight Town
-Twilight Town에 도착한 쿠파
+어둑어둑 마을에 도착한 쿠파
 
 Bowser vs. the X-Nauts
 쿠파 대 X-Naut
@@ -295,10 +295,10 @@ TEC is deleted
 삭제되는 TEC
 
 Bowser in Rogueport
-Rogueport의 쿠파
+부랑배 타운의 쿠파
 
 Bowser in Poshley Heights
-Poshley Heights의 쿠파
+트윙클 힐즈의 쿠파
 
 Bowser's fake Crystal Star
 쿠파의 가짜 Crystal Star

@@ -1,52 +1,52 @@
-# The setup page's partly-on packs and Custom's list (0.7.0: enhancement_presets.cpp, pause_presets_aurora.c). English until the translation pass fills them.
+# The setup page's partly-on packs and Custom's list (0.7.0: enhancement_presets.cpp, pause_presets_aurora.c): an English line, then its translation, then a blank line.
 
 Custom: %s
-Custom: %s
+カスタム：%s
 
 Your settings differ from %s in 1 place.
-Your settings differ from %s in 1 place.
+いまの設定は %s と 1 か所ちがいます。
 
 Your settings differ from %s in %d places.
-Your settings differ from %s in %d places.
+いまの設定は %s と %d か所ちがいます。
 
 Which ones
-Which ones
+どれがちがうか
 
 %s: %s (this setup: %s)
-%s: %s (this setup: %s)
+%s：%s（このセットアップ：%s）
 
 Some of this pack is on: %d of %d.
-Some of this pack is on: %d of %d.
+このパックの一部がオン：%d / %d
 
 %s is partly on: %d of %d.
-%s is partly on: %d of %d.
+%s は一部オン：%d / %d
 
 Left unticked, Use this setup turns it off.
-Left unticked, Use this setup turns it off.
+チェックしないと「このセットアップにする」でオフになります。
 
 Unless picked, Use this setup turns it off.
-Unless picked, Use this setup turns it off.
+選ばないと「このセットアップにする」でオフになります。
 
 The choices below are a plan: nothing changes until you press Use this setup.
-The choices below are a plan: nothing changes until you press Use this setup.
+下の選択はプランです。「このセットアップにする」を押すまで何も変わりません。
 
 Use this setup turns on what is ticked and picked, and turns off what isn't.
-Use this setup turns on what is ticked and picked, and turns off what isn't.
+「このセットアップにする」は、チェックして選んだものをオンに、それ以外をオフにします。
 
 (partly)
-(partly)
+（一部）
 
 %d packs (partly)
-%d packs (partly)
+パック%d個（一部）
 
 Your settings match this setup.
-Your settings match this setup.
+いまの設定はこのセットアップどおりです。
 
 And more: the full list is in Settings > Presets.
-And more: the full list is in Settings > Presets.
+ほかにも：全部の一覧は 設定 > プリセット にあります。
 
 1 setting differs:
-1 setting differs:
+1 つの設定がちがいます：
 
 %d settings differ:
-%d settings differ:
+%d の設定がちがいます：

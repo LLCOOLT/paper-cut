@@ -57,8 +57,14 @@ The seed and settings are the permalink's.
 One text for the seed and every choice that makes the game: share it, and the same game comes out on any computer or phone of the same version.
 シードとゲームを決めるすべての選択をひとつの文字列に。共有すれば、同じバージョンならどのパソコンやスマホでも同じゲームになります。
 
-Not a permalink (they start with PC1-).
-パーマリンクではありません（PC1-で始まります）。
+Not a permalink (they start with PC and a number, like PC1-).
+パーマリンクではありません（PC1-のように、PCと数字で始まります）。
+
+This permalink is from a newer Paper Cut: update to play it.
+このパーマリンクは新しいバージョンのPaper Cutのものです。遊ぶには更新してください。
+
+An older seed: its places are as in 0.7.0 and before. A new seed uses the newest logic.
+以前のシードです。配置は0.7.0以前のままです。新しいシードは最新のロジックを使います。
 
 Not a permalink: its settings can't be read.
 パーマリンクではありません：設定が読めません。

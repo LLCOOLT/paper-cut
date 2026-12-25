@@ -1,0 +1,4 @@
+# The Settings > Presets page's texts that were missing (0.7.1 review): an English line, then its translation, then a blank line.
+
+Blooey, Jerry, Torque, Hayzee, Screamy and Patty, found in Rogueport.
+부랑배 타운에서 만나는 Blooey, Jerry, Torque, Hayzee, Screamy, Patty.

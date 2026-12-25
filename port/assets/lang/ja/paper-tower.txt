@@ -177,20 +177,20 @@ The curtain
 カーテン
 
 
-Hold R to turn side-on and slip between the slats.
-Rで横向きになって、すき間をすり抜けよう。
+Hold {R} to turn side-on and slip between the slats.
+{R}で横向きになって、すき間をすり抜けよう。
 
-Hold R and spin the stick to roll up, then roll under.
-Rを押しながらスティックを回して丸まり、下をくぐろう。
+Hold {R} and spin the stick to roll up, then roll under.
+{R}を押しながらスティックを回して丸まり、下をくぐろう。
 
-Turn side-on with R and the wind can't push you.
-Rで横向きになれば、風に押されない。
+Turn side-on with {R} and the wind can't push you.
+{R}で横向きになれば、風に押されない。
 
-Tear the banner down with the hammer (B).
-ハンマー（B）で幕を破ろう。
+Tear the banner down with the hammer ({B}).
+ハンマー（{B}）で幕を破ろう。
 
-Jump on the springboard, or hold A and spin the stick for a Spring Jump.
-ジャンプ台に乗るか、Aを押しながらスティックを回してクルリンジャンプ。
+Jump on the springboard, or hold {A} and spin the stick for a Spring Jump.
+ジャンプ台に乗るか、{A}を押しながらスティックを回してクルリンジャンプ。
 
 Jump over the trapdoor, or it drops you back to the last mark.
 落とし穴を飛びこえよう。落ちると最後の印に戻される。
@@ -256,11 +256,11 @@ The paper boat
 Wave flats
 波の書き割り
 
-Stand on the glowing panel and press Y to fly. Wait for the spotlight to sweep past first.
-光るパネルに乗ってYで飛ぼう。まずスポットライトが通りすぎるのを待とう。
+Stand on the glowing panel and press {Y} to fly. Wait for the spotlight to sweep past first.
+光るパネルに乗って{Y}で飛ぼう。まずスポットライトが通りすぎるのを待とう。
 
-Stand on the dock panel and press Y to sail. At the far dock, press Y again.
-桟橋のパネルに乗ってYで船になろう。向こうの桟橋でもう一度Y。
+Stand on the dock panel and press {Y} to sail. At the far dock, press {Y} again.
+桟橋のパネルに乗って{Y}で船になろう。向こうの桟橋でもう一度{Y}。
 
 Steer the boat through the gap between the gold posts.
 金の柱のあいだのすきまに船を進めよう。

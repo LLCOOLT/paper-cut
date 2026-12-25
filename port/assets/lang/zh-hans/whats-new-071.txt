@@ -1,0 +1,37 @@
+# whats-new-071: 0.7.1's highlights, in the release notes (docs/release_notes/0.7.1.md) and on the launcher's What's new card (port/settings/features/launcher_onboard.cpp kNews): see tools/port/gen_lang.py
+
+Day and night: outdoor places get sunsets and starry skies, by your clock or on a cycle.
+昼夜：户外有日落和星空，跟随你的时钟或按周期循环。
+
+Legend, a new difficulty above Expert, for anyone who wants the hardest TTYD yet.
+传奇，高于专家的新难度，献给想挑战最难 TTYD 的玩家。
+
+Online: play again with friends without a code, less delay, and each other's battle menus.
+在线：无需代码即可再次与好友同玩，延迟更低，还能看到彼此的战斗菜单。
+
+New in the Wardrobe: Gold for a complete Journal, Ice Mario, Ice Luigi and Peach's ponytail.
+衣橱新增：完成旅行记录获得的金色、冰雪马力欧、冰雪路易吉和碧姬的马尾。
+
+Luigi, Peach and Bowser play in Super Paper Mario's own poses, from your own copy.
+路易吉、碧姬和酷霸王使用 Super Paper Mario 中的姿势，来自你自己的光盘。
+
+Star Finder, Dazzle's new badge, chimes near the Star Pieces and Shine Sprites you've missed.
+达泽的新徽章寻星者，会在你错过的 Star Piece 和 Shine Sprite 附近响起。
+
+The randomizer can hide more badges, partners and Crystal Stars, and open-world dead ends are fixed.
+随机器可以藏起更多徽章、伙伴和 Crystal Star，开放世界中的死路也已修复。
+
+The remake's rooms, from your own copy, get its cameras, paper shadows and footprints.
+来自你自己副本的重制版房间，有了重制版的镜头、纸片影子和脚印。
+
+The Partner wheel opens on L, as in the remake.
+同伴轮盘用 L 打开，和重制版一样。
+
+Music packs, and HD texture packs for your linked games.
+音乐包，以及已关联游戏的高清纹理包。
+
+Battles and high refresh rates run smoother.
+战斗和高刷新率更流畅。
+
+No more crashes at choices, and iPhone plays EU and JP discs.
+选择时不再崩溃，iPhone 可以运行 EU 和 JP 光盘。

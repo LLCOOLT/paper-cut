@@ -128,3 +128,12 @@ La sala está llena: reintentando...
 
 Copied for your report. Nothing was sent.
 Copiado para tu informe. No se envió nada.
+
+Online play stops in about %d minutes, for today. Save now.
+El juego en línea termina por hoy en unos %d minutos. Guarda ahora.
+
+Online play stops in a moment, for today. Save now.
+El juego en línea termina por hoy en un momento. Guarda ahora.
+
+Online play stops soon: the free relay's day is used up. It starts again at %s your time.
+El juego en línea termina pronto: el día del relé gratuito está agotado. Empieza de nuevo a las %s, tu hora.

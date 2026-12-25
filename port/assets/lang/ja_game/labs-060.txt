@@ -243,17 +243,17 @@ Rooms on your network
 Find and join rooms on your own network without a code.
 じぶんの　ネットワークの　ルームを　コードなしで　みつけて　さんか
 
-Meet other players in a shared Rogueport before playing; once on: the Online page.
-プレイの　まえに　みんなの　ゴロツキタウンで　ほかの　プレイヤーと　あえます　オンで　オンラインの　ページ
+Meet other players in a shared Rogueport before playing; once on: the Multiplayer page.
+プレイの　まえに　みんなの　ゴロツキタウンで　ほかの　プレイヤーと　あえます　オンで　マルチプレイの　ページ
 
 Friends and letters
 フレンドと　てがみ
 
-Players you played with are remembered, to invite again or write letters to; once on: the Online page.
-いっしょに　あそんだ　プレイヤーを　おぼえて　また　さそったり　てがみを　かいたり　オンで　オンラインの　ページ
+Players you played with are remembered, to invite again or write letters to; once on: the Multiplayer page.
+いっしょに　あそんだ　プレイヤーを　おぼえて　また　さそったり　てがみを　かいたり　オンで　マルチプレイの　ページ
 
-Hides room codes and names on screen while you stream; once on: the Online page.
-はいしん中は　ルームコードと　名前を　かくします　オンで　オンラインの　ページ
+Hides room codes and names on screen while you stream; once on: the Multiplayer page.
+はいしん中は　ルームコードと　名前を　かくします　オンで　マルチプレイの　ページ
 
 Choose whom to watch
 みる　あいてを　えらぶ

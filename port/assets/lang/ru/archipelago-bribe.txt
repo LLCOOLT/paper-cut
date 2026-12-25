@@ -1,0 +1,74 @@
+# Archipelago: Grubba's bribe (port/include/port/ap_bribe.h, port/src/common/ap_bribe_pc.c) (Русский)
+
+Gonzales! Looking for a little shortcut, huh? I like it!<p>You're No. %d right now. Grease my palm, and I'll put you wherever you want on the board.
+Gonzales! Ищешь короткий путь, а? Мне нравится!<p>Сейчас ты № %d. Позолоти мне ручку, и я поставлю тебя в рейтинге куда захочешь.
+
+So, where do you wanna be?<o>
+Ну, каким номером хочешь быть?<o>
+
+Pleasure doing business! You're No. %d now. And hey... this never happened, got it?<k>
+Приятно иметь дело! Теперь ты № %d. И слушай... этого не было, понял?<k>
+
+Heh, your pockets are a little light, Gonzales. Come back with more coins!<k>
+Хе, карманы у тебя лёгкие, Gonzales. Приходи с монетами!<k>
+
+Suit yourself! My door's always open... for the right price.<k>
+Как знаешь! Моя дверь всегда открыта... за правильную цену.<k>
+
+Mr. Grubba's old arrangement? The office still honors it, I'm afraid.<p>You're No. %d at the moment.
+Старый уговор господина Grubba? Боюсь, офис его всё ещё соблюдает.<p>Сейчас ты № %d.
+
+Which place would you like?<o>
+Какое место ты хочешь?<o>
+
+Done. You're No. %d now. Please don't make a habit of this.<k>
+Готово. Теперь ты № %d. Только, пожалуйста, не делай это привычкой.<k>
+
+You don't have enough coins, I'm afraid.<k>
+Боюсь, у тебя не хватает монет.<k>
+
+Very well.<k>
+Хорошо.<k>
+
+Busy, busy! Go out there and win me some matches, Gonzales!<k>
+Дела, дела! Иди и выиграй мне пару боёв, Gonzales!<k>
+
+Moving up or down is free.
+Вверх или вниз: бесплатно.
+
+Moving up costs %d coins a place. Moving down is free.
+Вверх: %d монет за место. Вниз: бесплатно.
+
+Moving down costs %d coins a place. Moving up is free.
+Вниз: %d монет за место. Вверх: бесплатно.
+
+Moving up or down costs %d coins a place.
+Вверх или вниз: %d монет за место.
+
+
+No. %d to %d
+№ %d–%d
+
+Never mind
+Неважно
+
+No. %d: %d coins
+№ %d: %d монет
+
+No. %d: free
+№ %d: бесплатно
+
+No. %d, then. That's %d coins.<o>
+Значит, № %d. Это %d монет.<o>
+
+No. %d, then. That one's free.<o>
+Значит, № %d. Это место бесплатно.<o>
+
+Pay
+Заплатить
+
+Don't pay
+Не платить
+
+Go ahead
+Давай

@@ -1,0 +1,37 @@
+# whats-new-071: 0.7.1's highlights, in the release notes (docs/release_notes/0.7.1.md) and on the launcher's What's new card (port/settings/features/launcher_onboard.cpp kNews): see tools/port/gen_lang.py
+
+Day and night: outdoor places get sunsets and starry skies, by your clock or on a cycle.
+День и ночь: под открытым небом закаты и звёзды, по твоим часам или по циклу.
+
+Legend, a new difficulty above Expert, for anyone who wants the hardest TTYD yet.
+Легенда, новая сложность выше Эксперта, для тех, кто хочет самую трудную TTYD.
+
+Online: play again with friends without a code, less delay, and each other's battle menus.
+По сети: играйте с друзьями снова без кода, с меньшей задержкой и видя боевые меню друг друга.
+
+New in the Wardrobe: Gold for a complete Journal, Ice Mario, Ice Luigi and Peach's ponytail.
+Новое в Гардеробе: Золотой за заполненный Журнал, Ледяной Марио, Ледяной Луиджи и хвост Пич.
+
+Luigi, Peach and Bowser play in Super Paper Mario's own poses, from your own copy.
+Луиджи, Пич и Боузер играют в позах из Super Paper Mario, из твоей собственной копии.
+
+Star Finder, Dazzle's new badge, chimes near the Star Pieces and Shine Sprites you've missed.
+Звёздный искатель, новый значок Даззла, звенит рядом с ненайденными Star Piece и Shine Sprite.
+
+The randomizer can hide more badges, partners and Crystal Stars, and open-world dead ends are fixed.
+Рандомайзер может прятать больше значков, напарников и Crystal Stars, а тупики открытого мира исправлены.
+
+The remake's rooms, from your own copy, get its cameras, paper shadows and footprints.
+Комнаты ремейка из вашей копии получили его камеры, бумажные тени и следы на снегу.
+
+The Partner wheel opens on L, as in the remake.
+Колесо напарников открывается на L, как в ремейке.
+
+Music packs, and HD texture packs for your linked games.
+Наборы музыки и пакеты HD-текстур для связанных игр.
+
+Battles and high refresh rates run smoother.
+Бои и высокая частота кадров стали плавнее.
+
+No more crashes at choices, and iPhone plays EU and JP discs.
+Больше никаких сбоев при выборе, а iPhone запускает диски EU и JP.

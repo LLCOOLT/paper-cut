@@ -1,0 +1,11 @@
+# DRAFT, review: pending. Machine-assisted Korean for Paper Cut's own menus: every line below needs a native speaker's review (docs/TRANSLATING.md, ko/GLOSSARY.md).
+# Peach's hairstyle, the Wardrobe's Hairstyle row (port/src/aurora/wardrobe_aurora.c, port/src/common/peach_hair_pc.c): an English line, then its translation, then a blank line.
+
+Hairstyle
+헤어스타일
+
+Ponytail
+포니테일
+
+Ponytail: her hair tied up as after her shower in the X-Naut Fortress, wherever she appears. Not on the remake look's models.
+포니테일: 메가엑스의 아지트에서 샤워한 뒤처럼 머리를 묶은 모습으로 어디서나 나옵니다. 리메이크 그래픽의 모델에는 적용되지 않습니다.

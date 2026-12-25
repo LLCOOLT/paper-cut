@@ -177,11 +177,11 @@ Whacka
 That's Whacka! He came all the way down here?<p>Max HP is 108, Attack is 10, and Defense is 1.<p>He butts, he shakes the whole floor, and once a fight he snacks on one of his own bumps!<p>Hit him hard and finish it fast, Mario!<k>
 C'est Whacka! Il est descendu jusqu'ici?<p>PC max: 108, Attaque: 10, Défense: 1.<p>Il charge, il fait trembler tout l'étage, et une fois par combat, il grignote une de ses propres bosses!<p>Frappe fort et finis vite, Mario!<k>
 
-Whacka! You made it all the way down? Whacka followed the bumps in the rock.<p>Whacka is strong down here. Want to see? Want to fight Whacka?<o>
-Whacka! Tu es descendu jusqu'en bas? Whacka a suivi les bosses dans la roche.<p>Whacka est fort, ici en bas. Tu veux voir? Tu veux combattre Whacka?<o>
+Whacka! You made it all the way down? Whacka followed the bumps in the rock.<p>Whacka is strong down here. Give Whacka a whack with your hammer, and Whacka will play with you!<k>
+Whacka! Tu es descendu jusqu'en bas? Whacka a suivi les bosses dans la roche.<p>Whacka est fort, ici en bas. Frappe Whacka avec ton marteau, et Whacka jouera avec toi!<k>
 
-Whacka will wait. Whacka is good at waiting.<k>
-Whacka va attendre. Whacka sait bien attendre.<k>
+Whacka! Ow! Whacka felt that!<p>Whacka likes it! Let's play, let's play! Whacka will show you how strong Whacka is!<k>
+Whacka! Aïe! Whacka a senti ça!<p>Whacka aime ça! On joue, on joue! Whacka va te montrer comme Whacka est fort!<k>
 
 Whacka! Ow ow ow... That was a good fight. Take a bump, it fell off just now.<p>Whacka goes home to the island now. Whacka's bumps grow back fast there, you'll see!<k>
 Whacka! Aïe aïe aïe... C'était un beau combat. Prends une bosse, elle vient de tomber.<p>Whacka rentre sur son île maintenant. Là-bas, les bosses de Whacka repoussent vite, tu verras!<k>
@@ -735,3 +735,14 @@ ouvert
 closed
 fermé
 
+Well, look who's here! You've been to the bottom of this Pit and back!<p>For somebody like that, my work is free. Shall I send you straight down to floor 50?<o>
+Tiens, tiens, qui voilà ! Le fond de ce Donjon, tu connais déjà !<p>Pour quelqu'un comme ça, je travaille gratis. Je t'envoie directement au 50e étage ?<o>
+
+Floor 50, coming right up! Hold on tight!<k>
+Et un 50e étage, un ! Accroche-toi bien !<k>
+
+No rush at all. I'll be right here if you change your mind.<k>
+Rien ne presse. Je reste ici si jamais tu changes d'avis.<k>
+
+That's a Mover. For coins, he sends people around the Pit of 100 Trials.<p>You cleared it, so he'll take us to floor 50 for free. Nice perk, Mario!<k>
+C'est un passeur. Contre des pièces, il promène les gens dans le Donjon.<p>Tu l'as terminé, alors le 50e étage, c'est gratuit. Sympa, hein, Mario ?<k>

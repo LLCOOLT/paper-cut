@@ -42,17 +42,17 @@ Its rows on a page of their own: {A} opens it, {B} comes back.
 The remake's gameplay changes: On plays it as the remake does, Custom picks them by category. How it looks is Graphics' Remake look.
 리메이크의 게임 변경: 켬은 리메이크처럼, 사용자 지정은 분류별로 고릅니다. 모습은 그래픽의 리메이크 모습입니다.
 
-The remake's moves and rules on the field: enemies notice you later, pipes with A, steadier rides.
-필드에서 리메이크의 동작과 규칙: 적이 늦게 알아채고, A로 토관, 더 안정된 탈것.
+The remake's moves and rules on the field: enemies must see you, pipes with A, steadier rides, ceilings that stop Spring Jumps.
+필드에서 리메이크의 동작과 규칙: 적은 봐야 알아채고, A로 토관, 더 안정된 탈것, Spring Jump를 막는 천장.
 
-The remake's battle rules: guard stances, the FP cost shown first, hazards and sleep as it has them.
-리메이크의 배틀 규칙: 방어 자세, FP 소모 미리 표시, 위험과 수면도 리메이크대로.
+The remake's battle rules: guard stances, the FP cost shown first, hazards and sleep as it has them. Running away gets harder each time.
+리메이크의 배틀 규칙: 방어 자세, FP 소모 미리 표시, 위험과 수면도 리메이크대로. 도망칠 때마다 다음에는 더 어려워집니다.
 
 Enemies and bosses as the remake changed them, Doopliss and the Glitz Pit's among them.
 리메이크가 바꾼 적과 보스. 도플리스와 투기장의 것도 포함.
 
-The remake's new pipes, shortcuts, blocks, ambushes and merchants.
-리메이크의 새 토관, 지름길, 블록, 기습, 상인.
+The remake's new pipes, shortcuts, blocks, ambushes and merchants, its Great Tree and Palace of Shadow music, and jumps over railings and off stairs.
+리메이크의 새 토관, 지름길, 블록, 기습, 상인, Great Tree와 어둠 궁전의 음악, 그리고 난간과 계단에서 뛰어내리기.
 
 Items, badges, shops and coin rewards as the remake has them.
 아이템, 배지, 상점, 코인 보상을 리메이크대로.
@@ -60,8 +60,8 @@ Items, badges, shops and coin rewards as the remake has them.
 The remake's small comforts: level-ups heal everyone, Left and Right page lists, and more.
 리메이크의 작은 편의: 레벨 업 시 모두 회복, 좌우로 목록 넘기기 등.
 
-Mail that doesn't stop you, and marks over things to talk to or check.
-멈추지 않는 메일과, 말 걸거나 살펴볼 것 위의 표시.
+Mail that doesn't stop you, marks over things to talk to or check, and the remake's place names.
+멈추지 않는 메일, 말 걸거나 살펴볼 것 위의 표시, 그리고 리메이크 지명.
 
 Saving and collectibles
 저장과 수집

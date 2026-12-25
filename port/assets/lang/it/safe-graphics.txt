@@ -9,8 +9,14 @@ Il minimo richiesto alla scheda grafica, per un dispositivo la cui immagine rall
 Graphics API
 API grafica
 
-How the game talks to the graphics chip. Try OpenGL ES if the game slows right down or the device restarts with Vulkan.
-Come il gioco parla con il chip grafico. Prova OpenGL ES se con Vulkan il gioco rallenta moltissimo o il dispositivo si riavvia.
+How the game talks to the graphics chip. If the picture flashes, the game slows right down or the device restarts, try OpenGL ES. If that can't start, Vulkan is used.
+Come il gioco parla con il chip grafico. Se l'immagine lampeggia, il gioco rallenta moltissimo o il dispositivo si riavvia, prova OpenGL ES. Se non riesce ad avviarsi, viene usato Vulkan.
+
+No picture with OpenGL ES? From a computer, put a text file named env.txt with the line TTYD_GPU=vulkan in this device's folder %s. Paper Cut then starts with Vulkan.
+Nessuna immagine con OpenGL ES? Da un computer, metti un file di testo chiamato env.txt con la riga TTYD_GPU=vulkan nella cartella %s di questo dispositivo. Paper Cut si avvierà con Vulkan.
+
+If OpenGL ES starts with no picture, the only way back is to clear Paper Cut's data in Android's settings. That deletes your saves too, so copy them out first.
+Se OpenGL ES si avvia senza immagine, l'unico modo per tornare indietro è cancellare i dati di Paper Cut nelle impostazioni di Android. Questo cancella anche i salvataggi, quindi copiali prima altrove.
 
 Auto (Vulkan)
 Automatica (Vulkan)

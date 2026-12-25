@@ -1,0 +1,19 @@
+# remake-maps-071: see tools/port/gen_lang.py
+
+Look, a pipe! That wasn't\nthere before. I bet it goes\nback to the palace's gate.<k>
+見て　どかんですよ！\nさっきは　ありませんでした\n入り口に　もどれそうです<k>
+
+The remake's and more
+リメイクばん＋ついか
+
+The remake's: a Koopa Troopa leaps out of a bush in Petal Meadows, and a Bulky Bob-omb falls in the Pirate's Grotto on the way back from its black chest, once each. The remake's and more: Paper Cut's own as well, on the path to Shhwonk Fortress, in the Grotto's water room and an Elite X-Naut in the X-Naut Fortress. From the next room.
+リメイクばん：ハナハナそうげんの　しげみから　ノコノコが　とびだし　かいぞくの　どうくつの　くろい　たからばこからの　かえりみちに　ヘビーボムが　おちてきます（それぞれ１かい）　リメイクばん＋ついか：Paper Cutだけの　まちぶせも　スットンとりでへの　みち　どうくつの　みずの　へや　そして　メガバッテンのアジトの　エリートぐんだんいん　つぎの　へやから
+
+The remake's: a pipe in the Creepy Steeple's basement to Twilight Town, and one back once Mario has used it and is himself again; and a pipe between the Palace of Shadow's gate and the hall before the last battles, once Mario has reached it. Paper Cut's own: from where Last Stand P was in Hooktail Castle down to the gate, and from the Palace's last hall back to its gate. In the remake's rooms, after chapter 1, Hooktail Castle has the remake's two side pipes instead.
+リメイクばん：オドロンじいんの　ちかから　ウスグラむらへの　どかんと　マリオが　それを　つかって　もとの　すがたに　もどった　あとの　かえりの　どかん　やみのきゅうでんの　いりぐちと　さいごの　たたかいの　まえの　ひろまを　つなぐ　どかん（その　ひろまに　ついた　あと）　Paper Cutだけ：ゴンババじょうの　ピンチデマモールＰが　あった　ばしょから　しろの　もんへ　やみのきゅうでんの　さいごの　ひろまから　いりぐちへ　リメイクばんの　へやでは　１しょうの　あと　ゴンババじょうは　かわりに　リメイクばんの　２ほんの　よこむきの　どかんに　なります
+
+The remake's: a switch on the jungle's west ledge that drops a jump stand below it, the Pirate's Grotto's floating barrels back after chapter 5, and the jungle's Fuzzies stay. Paper Cut's own: jump stands between the castaways' camp and Skull Rock once Bobbery has joined; after chapter 5, Sushie can swim from the Grotto's hidden dock out to the beach. The barrels, the Fuzzies and that way out from the next room.
+リメイクばん：ジャングルの　にしの　がけの　うえの　スイッチで　その　したに　ジャンプだいが　おち　５しょうの　あと　かいぞくの　どうくつの　ういた　タルが　もどり　ジャングルの　チョロボンは　のこります　Paper Cutだけ：バレルが　なかまに　なった　あと　キャンプと　ドクロの　いわの　あいだに　ジャンプだい　５しょうの　あとは　どうくつの　かくれた　ふなつきばから　スシーで　はまべまで　およいで　でられます　タルと　チョロボンと　その　みちは　つぎの　へやから
+
+The remake's: the Save Blocks and Heart Blocks it added and what they ask, read from your linked remake. The remake's and more: Paper Cut's own as well, in the Creepy Steeple, on the Excess Express and in other places. With no remake linked, Paper Cut's own only.
+リメイクばん：リメイクばんで　ふえた　セーブブロックと　ハートブロックと　その　ねだんを　リンクした　リメイクばんから　よみこみます　リメイクばん＋ついか：オドロンじいんや　リッチリッチエクスプレスなどの　Paper Cutだけの　ものも　リメイクばんを　リンクしていない　ときは　Paper Cutだけの　ものだけです

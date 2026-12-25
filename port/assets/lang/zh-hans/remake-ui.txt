@@ -12,8 +12,8 @@ Speech balloons and menu frames rebuilt from the remake's, made once on this dev
 The remake's windows are there.
 重制版的窗口已就绪。
 
-The remake's windows aren't in that folder. Pick the extracted folder that has ui/cmn in it.
-该文件夹中没有重制版的窗口。请选择含有ui/cmn的提取文件夹。
+The remake's windows aren't in that folder. Pick the remake's whole romfs folder: ui/cmn is one of the folders in it.
+该文件夹中没有重制版的窗口。请选择重制版的整个 romfs 文件夹：ui/cmn 是其中的一个文件夹。
 
 Ready: %d window pieces.
 就绪：%d个窗口部件。
@@ -85,13 +85,13 @@ Off (rumble)
 关（震动）
 
 Eastern Hills
-Eastern Hills
+东边的山丘
 
 The Arena
-The Arena
+斗技场
 
 Snowfield
-Snowfield
+雪原
 
 Rolling hills on the road east, toward an old stone fortress.
 东行路上起伏的丘陵，通往一座古老的石头要塞。

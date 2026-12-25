@@ -1,11 +1,11 @@
 # DRAFT, review: pending. Machine-assisted Polish for Paper Cut's own menus: every line below needs a native speaker's review (docs/TRANSLATING.md, pl/GLOSSARY.md).
 # Remake field changes (port/settings/features/field_remake.cpp, port/src/common/field_remake_pc.c) (Deutsch)
 
-Shorter enemy notice range
-Krótszy zasięg wykrywania wrogów
+Enemies must see you
+Wrogowie muszą cię widzieć
 
-Enemies in the field notice Mario from about two thirds as far, as in the remake.
-Wrogowie poza walką zauważają Mario z ok. dwóch trzecich odległości, jak w remake'u.
+You can walk up behind them or hide behind a wall. Once you're out of sight for a while, they give up.
+Możesz podejść do nich od tyłu albo schować się za ścianą. Gdy na chwilę stracą cię z oczu, rezygnują.
 
 Field projectiles hurt
 Pociski poza walką ranią
@@ -40,8 +40,8 @@ Paper Plane trzyma wysokość, dopóki nie oddali się od panelu startowego, jak
 Remake Yoshi rides
 Jazda na Yoshim z remake'u
 
-Riding Yoshi: he keeps his speed off an edge, his flutter lasts longer, {A} talks to people and opens doors without getting off, and Mario is back on him after a jump stand, as in the remake.
-Jazda na Yoshim: zachowuje prędkość za krawędzią, jego trzepot trwa dłużej, {A} rozmawia z postaciami i otwiera drzwi bez zsiadania, a po skoku z trampoliny Mario wraca na niego, jak w remake'u.
+Riding Yoshi: he keeps his speed off an edge, {A} talks to people and opens doors without getting off, and Mario is back on him after a jump stand, as in the remake. His flutter lasts longer too, which is Paper Cut's own.
+Jazda na Yoshim: zachowuje prędkość za krawędzią, {A} rozmawia z postaciami i otwiera drzwi bez zsiadania, a po skoku z trampoliny Mario wraca na niego, jak w remake'u. Jego trzepot też trwa dłużej, a to już pomysł Paper Cut.
 
 Guard stances
 Postawy obronne

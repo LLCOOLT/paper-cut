@@ -1,0 +1,172 @@
+# Paper Mario 64's badges and food in Paper Cut's own words, for when the linked game has no text in the game's language or none is linked (port/src/common/pm64_badges_pc.c, pm64_food_pc.c). A food's <M>, <F>, <N> or <PL...> is its gender for the game's articles, as on the disc
+
+Dizzy Stomp
+Dizzy Stomp
+
+Power Quake
+Power Quake
+
+Damage Dodge
+Damage Dodge
+
+Peekaboo
+Peekaboo
+
+Pay-Off
+Pay-Off
+
+Speedy Spin
+Speedy Spin
+
+Spin Attack
+Spin Attack
+
+Dizzy Attack
+Dizzy Attack
+
+Attack FX A
+Attack FX A
+
+Attack FX B
+Attack FX B
+
+Attack FX C
+Attack FX C
+
+Attack FX D
+Attack FX D
+
+Attack FX E
+Attack FX E
+
+Fried Shroom
+Gebakken champignon
+
+Nutty Cake
+Notentaart
+
+Big Cookie
+Grote koek
+
+Boiled Egg
+Gekookt ei
+
+Super Soda
+Superfris
+
+Yoshi Cookie
+Yoshi-koek
+
+Deluxe Feast
+Luxe feestmaal
+
+Frozen Fries
+IJsfrietjes
+
+Potato Salad
+Aardappelsalade
+
+Hot Shroom
+Hete champignon
+
+Bland Meal
+Flauwe hap
+
+Yummy Meal
+Lekkere hap
+
+Sweet Shroom
+Zoete champignon
+
+Egg Missile
+Eierraket
+
+Special Shake
+Speciale shake
+
+Healthy Juice
+Gezond sap
+
+Lime Candy
+Limoensnoepje
+
+Lemon Candy
+Citroensnoepje
+
+Apple Pie
+Appeltaart
+
+Kooky Cookie
+Malle koek
+
+Strange Cake
+Vreemde taart
+
+Iced Potato
+IJsaardappel
+
+Goomnut
+Goombanoot
+
+Melon
+Meloen
+
+Lime
+Limoen
+
+Lemon
+Citroen
+
+Apple
+Appel
+
+Strange Leaf
+Vreemd blad
+
+Stinky Herb
+Stinkkruid
+
+Wear this to use Dizzy Stomp, a jump that can leave an enemy dizzy. It costs 2 FP.
+Draag deze om Dizzy Stomp te gebruiken, een sprong die een vijand duizelig kan maken. Kost 2 FP.
+
+A jump that can leave an enemy dizzy.
+Een sprong die een vijand duizelig kan maken.
+
+Wear this to use Mega Jump, a mighty stomp. It costs 6 FP.
+Draag deze om Mega Jump te gebruiken, een machtige stamp. Kost 6 FP.
+
+Wear this to use Mega Smash, a mighty hammer blow. It costs 6 FP.
+Draag deze om Mega Smash te gebruiken, een machtige hamerslag. Kost 6 FP.
+
+Wear this to use Power Quake and shake every enemy on the ground or ceiling. It costs 4 FP.
+Draag deze om met Power Quake alle vijanden op de grond of aan het plafond te raken. Kost 4 FP.
+
+Wear this to use Mega Quake and rock every enemy on the ground or ceiling. It costs 7 FP.
+Draag deze om met Mega Quake alle vijanden op de grond of aan het plafond hard te raken. Kost 7 FP.
+
+Lets you use three items in one turn. It costs 6 FP.
+Hiermee gebruik je drie voorwerpen in één beurt. Kost 6 FP.
+
+A well-timed guard takes 1 more off the damage.
+Een goed getimede verdediging haalt 1 extra van de schade af.
+
+Shows every enemy's HP in battle.
+Toont in gevechten de HP van alle vijanden.
+
+Pays you coins after a battle for the damage you took.
+Betaalt je na een gevecht munten voor de opgelopen schade.
+
+Mario's Spin Dash goes farther.
+Mario's Spin Dash komt verder.
+
+Mario's Spin Dash defeats weaker enemies on the spot.
+Mario's Spin Dash verslaat zwakkere vijanden meteen.
+
+Mario's Spin Dash makes an enemy dizzy before the battle.
+Mario's Spin Dash maakt een vijand vóór het gevecht al duizelig.
+
+Cures your ailments and restores %d FP.
+Geneest je kwalen en herstelt %d FP.
+
+Restores %d FP. Electrifies you, hides you or puts you to sleep.
+Herstelt %d FP. Laadt je op met stroom, verbergt je of laat je in slaap vallen.

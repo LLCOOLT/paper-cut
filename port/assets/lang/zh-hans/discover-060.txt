@@ -105,7 +105,7 @@ Your remake's files are linked: its characters and menus are on, and its rooms c
 你的重制版文件已连接：其角色和菜单已开启，其房间也可加入。设置，图形。
 
 Small changes after the story: the Moon cannon, Rawk Hawk in the locker room, dusk rides on the Excess Express. Settings, Extras, After the story.
-剧情之后的小改动：月球大炮、更衣室里的 Rawk Hawk、Excess Express 上的黄昏之旅。设置，额外内容，通关后。
+剧情之后的小改动：月球大炮、更衣室里的 Rawk Hawk、豪华高速列车上的黄昏之旅。设置，额外内容，通关后。
 
 Needs chapter 3 cleared.
 需要通关第3章。

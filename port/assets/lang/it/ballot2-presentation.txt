@@ -4,7 +4,7 @@ The Moon
 La Luna
 
 Palace of Shadow
-Palazzo dell'Ombra
+Reggia delle Tenebre
 
 Paper Mario 64's soundtrack
 Colonna sonora di Paper Mario 64
@@ -93,9 +93,6 @@ Con la colonna sonora di Paper Mario 64, Super Paper Mario o del remake: ogni lu
 Art gallery
 Galleria d'arte
 
-With the remake linked: the trophy room's wall has the remake's Art Gallery, its concept art and sketches read from your own copy. A piece opens with each few Star Pieces you find.
-Con il remake collegato: la parete della sala dei trofei ha la galleria d'arte del remake, bozzetti e concept letti dalla tua copia. Si apre un'opera ogni poche Scheggiastelle trovate.
-
 Prologue - %d
 Prologo - %d
 
@@ -107,12 +104,6 @@ Capitolo %d - %d
 
 Star Pieces found: %d of %d
 Scheggiastelle trovate: %d su %d
-
-Find 1 more Star Piece to open it.
-Trova ancora 1 Scheggiastella per aprirla.
-
-Find %d more Star Pieces to open it.
-Trova ancora %d Scheggiastelle per aprirla.
 
 Art: %d of %d
 Arte: %d su %d

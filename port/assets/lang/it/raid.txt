@@ -30,8 +30,8 @@ Inizia il raid della settimana
 The raid begins once this page is closed (with two players or more).
 Il raid inizia una volta chiusa questa pagina (con due giocatori o più).
 
-Online, start it from the Start menu (Settings, Modes; or the Online tab), so it starts in every game at once.
-Online, avvialo dal menu Start (Impostazioni, Modalità; o la scheda Online), così inizia in ogni gioco insieme.
+Online, start it from the Start menu (Settings, Modes; or the Multiplayer tab), so it starts in every game at once.
+Online, avvialo dal menu Start (Impostazioni, Modalità; o la scheda Multigiocatore), così inizia in ogni gioco insieme.
 
 Last raid: %s beaten in %d turns (%s), %d players
 Ultimo raid: %s battuto in %d turni (%s), %d giocatori

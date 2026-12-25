@@ -1,0 +1,52 @@
+# Archipelago's seed file chosen in the game (port/settings/features/ap_seed_file.cpp, archipelago_page.cpp, port/settings/settings_ui.cpp) (Português (Brasil))
+
+That isn't an Archipelago seed (.apttyd).
+Isso não é uma seed do Archipelago (.apttyd).
+
+That file is too big for a seed.
+Esse arquivo é grande demais para uma seed.
+
+The seed couldn't be copied to the user folder.
+Não foi possível copiar a seed para a pasta do usuário.
+
+Seed loaded.
+Seed carregada.
+
+No seed file is chosen.
+Nenhum arquivo de seed escolhido.
+
+%s, slot %d
+%s, slot %d
+
+%d places
+%d locais
+
+Seed's options
+Opções da seed
+
+Your slot's .apttyd file, from the room's host: copied into the user folder, its places and options played from the next start.
+O arquivo .apttyd do seu slot, do anfitrião da sala: copiado para a pasta do usuário, com seus locais e opções jogados a partir do próximo início.
+
+This start's seed: its places and options are in the game.
+A seed deste início: seus locais e opções estão no jogo.
+
+The chosen seed can't be read.
+Não é possível ler a seed escolhida.
+
+Every option the seed file sets, and its places. {A}: show them.
+Cada opção que o arquivo de seed define, e seus locais. {A}: mostrar.
+
+Clear the seed
+Remover a seed
+
+No seed file from the next start: the server's seed is played (or the built-in randomizer's). Press {A} twice.
+Sem arquivo de seed a partir do próximo início: joga-se a seed do servidor (ou a do Randomizer embutido). Aperte {A} duas vezes.
+
+The file picker is open already.
+O seletor de arquivos já está aberto.
+
+No seed file from the next start.
+Sem arquivo de seed a partir do próximo início.
+
+Some of this seed's options (Full Run Bar, Permanent Peekaboo and more) are only in its .apttyd file: choose it with Adventure > Randomizer > Archipelago > Choose a seed... in the Start menu's Settings tab, or in the settings' Archipelago tab, then start again.
+Algumas opções desta seed (Full Run Bar, Permanent Peekaboo e mais) só estão no arquivo .apttyd dela: escolha-o em Aventura > Randomizer > Archipelago > Escolher uma seed... na aba Configurações do menu Start, ou na aba Archipelago das configurações, e comece de novo.

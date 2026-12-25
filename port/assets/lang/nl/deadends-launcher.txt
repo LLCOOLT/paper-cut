@@ -1,9 +1,6 @@
 # DRAFT, review: pending. Machine-assisted Dutch for Paper Cut's own menus: every line below needs a native speaker's review (docs/TRANSLATING.md, nl/GLOSSARY.md).
 # deadends-launcher: see tools/port/gen_lang.py
 
-Put the disc image in this folder, then press Add again: %s
-Zet de disc-image in deze map en druk dan opnieuw op Toevoegen: %s
-
 The file picker didn't open (%s). Put the disc image in this folder, then press Add again: %s
 De bestandskiezer ging niet open (%s). Zet de disc-image in deze map en druk dan opnieuw op Toevoegen: %s
 

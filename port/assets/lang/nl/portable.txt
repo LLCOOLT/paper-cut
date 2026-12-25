@@ -36,3 +36,9 @@ Kon portable.txt niet verwijderen:
 
 Could not write it: 
 Kon het niet schrijven:
+
+There is a User folder beside the program already, with saves and settings of its own. It is kept whole, under a name with today's date. To use that one again instead: close the game and put an empty file named portable.txt beside the program.
+Naast het programma staat al een map User, met eigen opslagbestanden en instellingen. Die blijft helemaal bewaard, onder een naam met de datum van vandaag. Wil je liever die weer gebruiken: sluit het spel en zet een leeg bestand met de naam portable.txt naast het programma.
+
+The User folder that was there is kept whole beside it: %s. To go back to it: close the game, rename User, then name that folder User.
+De map User die er stond, is in zijn geheel ernaast bewaard: %s. Om ernaar terug te gaan: sluit het spel, geef User een andere naam en noem die map daarna User.

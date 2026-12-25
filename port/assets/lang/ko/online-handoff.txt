@@ -105,3 +105,15 @@ They host from here, with your save as it stands. It happens at a calm moment: t
 
 Replaced: another game took this place in the room.
 대체됨: 다른 게임이 방에서 이 자리를 차지했습니다.
+
+Your own adventure, as you left it to play online.
+온라인으로 놀기 전 그대로의 내 모험입니다.
+
+The game you left to play online is in Save files.
+온라인으로 놀기 전의 게임은 세이브 파일에 있습니다.
+
+%s, before online play
+%s, 온라인 플레이 전
+
+With %s, hosted on by you
+%s 님과, 내가 이어서 호스트함

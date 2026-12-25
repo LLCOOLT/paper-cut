@@ -10,8 +10,14 @@ The least the graphics card is asked for, for a device whose screen slows right 
 Graphics API
 Графический API
 
-How the game talks to the graphics chip. Try OpenGL ES if the game slows right down or the device restarts with Vulkan.
-Как игра общается с графическим чипом. Попробуй OpenGL ES, если игра сильно тормозит или устройство перезагружается с Vulkan.
+How the game talks to the graphics chip. If the picture flashes, the game slows right down or the device restarts, try OpenGL ES. If that can't start, Vulkan is used.
+Как игра общается с графическим чипом. Если изображение мигает, игра сильно тормозит или устройство перезагружается, попробуй OpenGL ES. Если он не запустится, используется Vulkan.
+
+No picture with OpenGL ES? From a computer, put a text file named env.txt with the line TTYD_GPU=vulkan in this device's folder %s. Paper Cut then starts with Vulkan.
+Нет изображения с OpenGL ES? С компьютера положи текстовый файл env.txt со строкой TTYD_GPU=vulkan в папку %s на этом устройстве. Тогда Paper Cut запустится с Vulkan.
+
+If OpenGL ES starts with no picture, the only way back is to clear Paper Cut's data in Android's settings. That deletes your saves too, so copy them out first.
+Если OpenGL ES запустится без изображения, вернуться можно только одним способом: стереть данные Paper Cut в настройках Android. Это удалит и твои сохранения, поэтому сначала скопируй их в другое место.
 
 Auto (Vulkan)
 Авто (Vulkan)

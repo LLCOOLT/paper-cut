@@ -1,0 +1,52 @@
+# The notice when there is no room to make the remake's menus again after an update and the words for a linked game's folder of which only a part could be read (port/settings/features/remake_art_auto.cpp, your_games.cpp), in Nederlands: an English line, then its translation, then a blank line.
+
+Remake menus: about %s GB of free space is needed to update them. Until then the ones from before stay; those are deleted afterwards.
+Remake-menu's: er is ongeveer %s GB vrije ruimte nodig om ze bij te werken. Tot dan blijven de vorige; daarna worden die verwijderd.
+
+Only part of your remake's folder could be read: %d files. Pick its main folder again.
+Maar een deel van je remake-map kon worden gelezen: %d bestanden. Kies de hoofdmap opnieuw.
+
+Only part of your remake's folder could be read. Pick its main folder again.
+Maar een deel van je remake-map kon worden gelezen. Kies de hoofdmap opnieuw.
+
+Only part of the %s folder could be read: %d files. Pick it again.
+Maar een deel van de map van %s kon worden gelezen: %d bestanden. Kies hem opnieuw.
+
+Folders that couldn't be read: %d.
+Mappen die niet gelezen konden worden: %d.
+
+The phone reported no error.
+De telefoon meldde geen fout.
+
+The phone stopped answering partway.
+De telefoon reageerde halverwege niet meer.
+
+The phone was still loading them.
+De telefoon was ze nog aan het laden.
+
+The phone reported an error.
+De telefoon meldde een fout.
+
+The phone didn't allow it.
+De telefoon stond het niet toe.
+
+There are too many files in the folder.
+Er staan te veel bestanden in de map.
+
+Reading the remake's files
+De bestanden van de remake worden gelezen
+
+Files that couldn't be read: %d.
+Bestanden die niet gelezen konden worden: %d.
+
+Paper Cut isn't allowed to read your remake's folder any more. Nothing in it has changed. Pick it again.
+Paper Cut mag de map van je remake niet meer lezen. Er is niets in veranderd. Kies hem opnieuw.
+
+Paper Cut isn't allowed to read the %s folder any more. Nothing in it has changed. Pick it again.
+Paper Cut mag de map van %s niet meer lezen. Er is niets in veranderd. Kies hem opnieuw.
+
+Your remake folder wasn't found: it was moved, deleted or can't be opened now. Pick it again or unlink it.
+De map van je remake is niet gevonden: hij is verplaatst, verwijderd of kan nu niet worden geopend. Kies hem opnieuw of ontkoppel hem.
+
+The %s folder wasn't found: it was moved, deleted or can't be opened now. Pick it again or unlink it.
+De map van %s is niet gevonden: hij is verplaatst, verwijderd of kan nu niet worden geopend. Kies hem opnieuw of ontkoppel hem.

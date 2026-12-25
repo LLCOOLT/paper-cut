@@ -1,0 +1,8 @@
+# hold_spring: see tools/port/gen_lang.py
+
+Hold to Spring Jump
+按住使用 Spring Jump
+
+With the Ultra Boots, holding jump while standing is the Spring Jump: keep holding to charge it, let go to launch. A tap is still a plain jump, begun as you let go.
+有超级靴时,站定按住跳跃键就是 Spring Jump:继续按住蓄力,松开发射。轻点仍是普通跳跃,在松开时开始。
+

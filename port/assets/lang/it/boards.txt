@@ -126,6 +126,6 @@ Verifica e carica
 None for this board yet (finished runs of this version are kept in the replays folder).
 Nessuna per questa classifica (le partite finite di questa versione sono nella cartella dei replay).
 
-Check and upload plays the run back (the game starts again): only a run that plays out the same goes on the board, with your name from the Online tab.
-Verifica e carica riproduce la partita (il gioco si riavvia): solo una partita che si svolge allo stesso modo va in classifica, con il tuo nome della scheda Online.
+Check and upload plays the run back (the game starts again): only a run that plays out the same goes on the board, with your name from the Multiplayer tab.
+Verifica e carica riproduce la partita (il gioco si riavvia): solo una partita che si svolge allo stesso modo va in classifica, con il tuo nome della scheda Multigiocatore.
 

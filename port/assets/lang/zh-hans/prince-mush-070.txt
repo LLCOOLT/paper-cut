@@ -1,10 +1,10 @@
 # Prince Mush, the Returning Royal, and Whacka in the Pit (port/src/aurora/prince_mush_aurora.c, pit_whacka_aurora.c, port/settings/features/postgame_extra.cpp): an English line, then its translation, then a blank line.
 
 A letter from Jolene: my brother is training again, and he won't stop talking about you. The Glitz Pit holds Exhibition Matches now...
-Jolene 的来信：我弟弟又开始训练了，整天念叨着你。Glitz Pit 现在有表演赛了……
+Jolene 的来信：我弟弟又开始训练了，整天说起你。斗技场现在有表演赛了……
 
 A letter from Prince Mush: I challenge you to an Exhibition Match! Find me in the Glitz Pit, by the minor-league locker room.
-蘑菇王子的来信：我要向你发起表演赛挑战！到 Glitz Pit 找我，就在小联盟休息室旁边。
+蘑菇王子的来信：我要向你发起表演赛挑战！到斗技场找我，就在小联盟休息室旁边。
 
 Mario! I am Prince Mush, Jolene's brother. I was this Pit's champion, before... well, you know what Grubba did. Thanks to you I'm free, and I've been training ever since.
 马力欧！我是蘑菇王子，Jolene 的弟弟。我曾是这座 Pit 的冠军，直到……嗯，你知道 Grubba 干了什么。多亏了你，我重获自由，从那以后一直在训练。
@@ -22,7 +22,7 @@ Whenever you're ready. I'll be right here, training.
 你准备好了随时来。我就在这里训练。
 
 The Glitz Pit's first champion. Superguard his hits to break his stance.
-Glitz Pit 的第一代冠军。对他的攻击使出 Superguard 来打破他的架势。
+斗技场的第一代冠军。对他的攻击使出 Superguard 来打破他的架势。
 
 Not now: start it in the field, with no other fight on.
 现在不行：请在场景中、没有其他战斗时开始。

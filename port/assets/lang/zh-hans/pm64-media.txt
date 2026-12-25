@@ -17,7 +17,7 @@ Paper Mario 64 enemies in the modes
 模式中的 Paper Mario64敌人
 
 With your Paper Mario ROM linked: Paper Mario's own enemies come into every battle mode: the Pit of 100 Trials, Master Quest, the boss rush, the endless Glitz Pit, the Paper Tower, the raid, the dojo, versus, the card duel and the dungeon master's battles. Goombas, Koopas, Fuzzies, Clefts, Dry Bones and the rest take their TTYD cousins' places; Shy Guys, Clubbas, Duplighosts and others with no cousin join with their own moves. Their HP and attack grow with the mode's floor, step or chapter. Not online.
-关联 Paper Mario ROM 后：Paper Mario 的敌人会进入每个战斗模式：Pit of 100 Trials、大师任务、头目连战、无尽 Glitz Pit、纸片之塔、突袭、道场、对战、卡牌对决和地下城主的战斗。Goomba、Koopa Troopa、Fuzzy、Cleft、Dry Bones 等会代替 TTYD 中的同类；Shy Guy、Clubba、Duplighost 等没有同类的敌人会带着自己的招式加入。它们的 HP 和攻击力随模式的层数、阶段或章节增长。联机时不可用。
+关联 Paper Mario ROM 后：Paper Mario 的敌人会进入每个战斗模式：100层地下城、大师任务、头目连战、无尽斗技场、纸片之塔、突袭、道场、对战、卡牌对决和地下城主的战斗。Goomba、Koopa Troopa、Fuzzy、Cleft、Dry Bones 等会代替 TTYD 中的同类；Shy Guy、Clubba、Duplighost 等没有同类的敌人会带着自己的招式加入。它们的 HP 和攻击力随模式的层数、阶段或章节增长。联机时不可用。
 
 Enemies in the modes: how many
 模式中的敌人：数量
@@ -68,7 +68,7 @@ Fights as: %s
 （这个 ROM 的文本中没有 Tattle。）
 
 Not met yet. Paper Mario's enemies turn up in the Pit of 100 Trials and in Master Quest.
-尚未遇到。Paper Mario 的敌人会出现在 Pit of 100 Trials 和大师任务中。
+尚未遇到。Paper Mario 的敌人会出现在100层地下城和大师任务中。
 
 Paper Mario's enemies you've met, with Goombario's Tattles.
 你遇到过的 Paper Mario 敌人，附 Goombario 的 Tattle。
@@ -76,8 +76,8 @@ Paper Mario's enemies you've met, with Goombario's Tattles.
 Paper Mario 64 badges
 Paper Mario64徽章
 
-With your Paper Mario ROM linked: Rowf comes from Toad Town to the Star Haven corner of Rogueport's plaza with Paper Mario badges TTYD hasn't got: Dizzy Stomp, Mega Jump, Mega Smash, Power Quake, Mega Quake, Triple Dip, Damage Dodge, Peekaboo, Pay-Off and Attack FX A to E, with their names, descriptions and icons from your ROM; with Spin Dash on, Speedy Spin, Spin Attack and Dizzy Attack too. Online only when every player has a ROM linked.
-关联 Paper Mario ROM 后：Rowf 会从 Toad Town 来到 Rogueport 广场的 Star Haven 角落，带来 TTYD 没有的 Paper Mario 徽章：Dizzy Stomp、Mega Jump、Mega Smash、Power Quake、Mega Quake、Triple Dip、Damage Dodge、Peekaboo、Pay-Off 和 Attack FX A 到 E，名称、说明和图标取自你的 ROM；开启 旋转冲刺后，还有 Speedy Spin、Spin Attack 和 Dizzy Attack。联机时仅当所有玩家都关联了 ROM 才可用。
+With your Paper Mario ROM linked: Rowf comes from Toad Town to the Star Haven corner of Rogueport's plaza with the Paper Mario badges TTYD hasn't got: stronger jumps, hammer blows and quakes, three items in one turn, less damage taken, every enemy's HP shown, coins for the damage you take and other attack sounds; with Spin Dash on, three for it too. The icons come from your ROM, and so do the names and descriptions if it has the game's language; if not, they are Paper Cut's own. Online only when every player has a ROM linked.
+关联 Paper Mario ROM 后：Rowf 会从 Toad Town 来到恶棍镇广场的星之港湾角落，带来 TTYD 没有的 Paper Mario 徽章：更强的跳跃、锤击和地震，一回合使用三个道具，减少受到的伤害，显示所有敌人的 HP，按受到的伤害获得金币，以及其他攻击音效；开启旋转冲刺后，还有三枚用于它的徽章。图标取自你的 ROM；如果 ROM 含有游戏的语言，名称和说明也取自它，否则由 Paper Cut 提供。联机时仅当所有玩家都关联了 ROM 才可用。
 
 Hello there! I'm Rowf. I've come\nall the way from Toad Town\nwith my badges.<p>Badges like these you won't\nfind anywhere around here!\nHave a look!<k>
 你好！我是 Rowf。我从 Toad Town\n远道而来，\n带来了我的徽章。<p>这样的徽章\n在这附近可找不到哦！\n看看吧！<k>
@@ -110,7 +110,7 @@ Paper Mario sound effects
 Paper Mario 音效
 
 With your Paper Mario ROM linked: the Paper Mario partners, the Paper Mario enemies, the Star Spirits and the Star Haven corner make Paper Mario's own sounds, read from your ROM: Goombario's Headbonk, Kooper's shell, Bombette's fuse and blast, Parakarry's wings, Watt's sparks, Sushie's splash, Lakilester's cloud and Spiny. Off: the game's own sounds. Only you hear it.
-关联 Paper Mario ROM 后：Paper Mario 的同伴、Paper Mario 的敌人、星星精灵和 Star Haven 角落会发出 Paper Mario 原本的声音，从你的 ROM 读取：Goombario 的 Headbonk、Kooper 的龟壳、Bombette 的引线和爆炸、Parakarry 的翅膀、Watt 的电火花、Sushie 的水花、Lakilester 的云和 Spiny。关：使用游戏本身的声音。只有你能听到。
+关联 Paper Mario ROM 后：Paper Mario 的同伴、Paper Mario 的敌人、星星精灵和星之港湾角落会发出 Paper Mario 原本的声音，从你的 ROM 读取：Goombario 的 Headbonk、Kooper 的龟壳、Bombette 的引线和爆炸、Parakarry 的翅膀、Watt 的电火花、Sushie 的水花、Lakilester 的云和 Spiny。关：使用游戏本身的声音。只有你能听到。
 
 Paper Mario sounds for everyday actions
 日常动作使用 Paper Mario 音效

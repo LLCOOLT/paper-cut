@@ -4,7 +4,7 @@ Partner field trials
 同伴野外试炼
 
 A Toad coach in the first room under Rogueport times each partner's field skill in the game's own rooms. Medals pay coins and badges.
-Rogueport 地下第一个房间里的奇诺比奥教练，会在游戏自己的房间里为每位同伴的野外技能计时。奖牌可换金币和徽章。
+恶棍镇地下第一个房间里的奇诺比奥教练，会在游戏自己的房间里为每位同伴的野外技能计时。奖牌可换金币和徽章。
 
 Field trials
 野外试炼
@@ -37,37 +37,37 @@ Try again or leave: Start menu, Modes, Field trials.
 重来或离开：开始菜单，模式，野外试炼。
 
 Timed trials of each partner's field skill in the game's own rooms. Start one with the Toad coach in the first room under Rogueport, or from the Start menu: Modes, Field trials.
-在游戏自己的房间里为每位同伴的野外技能计时的试炼。找 Rogueport 地下第一个房间里的奇诺比奥教练开始，或在开始菜单：模式，野外试炼。
+在游戏自己的房间里为每位同伴的野外技能计时的试炼。找恶棍镇地下第一个房间里的奇诺比奥教练开始，或在开始菜单：模式，野外试炼。
 
 Koops: Grotto switches
 Koops：洞窟开关
 
 In Pirate's Grotto, hit both blue switches across the water with Koops's shell.
-在 Pirate's Grotto，用 Koops 的龟壳打中水对面的两个蓝色开关。
+在海盗洞窟，用 Koops 的龟壳打中水对面的两个蓝色开关。
 
 Flurrie: Station posters
 Flurrie：车站海报
 
 In Riverside Station, blow all fifteen posters off the walls with Flurrie's gust.
-在 Riverside Station，用 Flurrie 的狂风把墙上的十五张海报全部吹掉。
+在河畔车站，用 Flurrie 的狂风把墙上的十五张海报全部吹掉。
 
 Bobbery: Sewer blasts
 Bobbery：下水道爆破
 
 Under Rogueport, blast the two cracked walls in the coach's room and the pillar in the underground town.
-在 Rogueport 地下，炸开教练房间里的两面裂墙和地下城镇的柱子。
+在恶棍镇地下，炸开教练房间里的两面裂墙和地下城镇的柱子。
 
 Vivian: Shadow switch
 Vivian：影子开关
 
 In the Palace of Shadow's riddle room, hide in Vivian's shadow to find the hidden switch, then press it.
-在 Palace of Shadow 的谜题房间，躲进 Vivian 的影子找到隐藏的开关，然后按下它。
+在暗影宫殿的谜题房间，躲进 Vivian 的影子找到隐藏的开关，然后按下它。
 
 Ms. Mowz: Meadow finds
 Ms. Mowz：草原寻宝
 
 In Petal Meadows, find the five things hidden in the bushes and trees with Ms. Mowz, and pick each one up.
-在 Petal Meadows，和 Ms. Mowz 一起找出藏在灌木和树里的五样东西，并全部捡起来。
+在朵拉朵拉平原，和 Ms. Mowz 一起找出藏在灌木和树里的五样东西，并全部捡起来。
 
 Opens after chapter 5.
 第5章后开放。
@@ -169,19 +169,19 @@ Goombella: Meadow Tattles
 Goombella：草原识敌
 
 In Petal Meadows, Tattle a Goomba, a Spiky Goomba, a Paragoomba, a Koopa Troopa and a Bald Cleft in battle.
-在 Petal Meadows 的战斗中，识别 Goomba、Spiky Goomba、Paragoomba、Koopa Troopa 和 Bald Cleft。
+在朵拉朵拉平原的战斗中，识别 Goomba、Spiky Goomba、Paragoomba、Koopa Troopa 和 Bald Cleft。
 
 Goombella: Sewer Tattles
 Goombella：下水道识敌
 
 Under Rogueport, Tattle a Spinia by the Thousand-Year Door's stairs and a Spania deeper in the sewers.
-在 Rogueport 地下的战斗中，识别 Thousand-Year Door 楼梯旁的 Spinia 和下水道深处的 Spania。
+在恶棍镇地下的战斗中，识别 Thousand-Year Door 楼梯旁的 Spinia 和下水道深处的 Spania。
 
 Yoshi: Meadow road
 Yoshi：草原之路
 
 Ride Yoshi down Petal Meadows' road: across each of the next four fields to the fortress.
-骑着 Yoshi 沿 Petal Meadows 的道路前进：穿过接下来的四片原野直到要塞。
+骑着 Yoshi 沿朵拉朵拉平原的道路前进：穿过接下来的四片原野直到要塞。
 
 Yoshi: Moon lap
 Yoshi：月球一圈
@@ -199,13 +199,13 @@ Flurrie: Sewer clouds
 Flurrie：下水道之云
 
 Under Rogueport, blow the cloud off the wall by the Thousand-Year Door's stairs and the one off the window past the door.
-在 Rogueport 地下，吹掉 Thousand-Year Door 楼梯旁墙上的云，以及门后窗上的云。
+在恶棍镇地下，吹掉 Thousand-Year Door 楼梯旁墙上的云，以及门后窗上的云。
 
 Ms. Mowz: Jungle finds
 Ms. Mowz：丛林寻宝
 
 On Keelhaul Key, find the five things hidden in the jungle's bushes and trees with Ms. Mowz, and pick each one up.
-在 Keelhaul Key，和 Ms. Mowz 一起找出藏在丛林灌木和树里的五样东西，并全部捡起来。
+在热带小岛，和 Ms. Mowz 一起找出藏在丛林灌木和树里的五样东西，并全部捡起来。
 
 Opens after chapter 2.
 第2章后开放。
@@ -227,3 +227,6 @@ I'm the field trials coach! I time partners' field skills on courses all over th
 
 Needs chapter 1 finished.
 需要完成第1章。
+
+That one doesn't count: do it inside the trial's area.
+这个不算：请在试炼的区域内完成。

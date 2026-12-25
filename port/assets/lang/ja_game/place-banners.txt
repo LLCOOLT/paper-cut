@@ -1,0 +1,22 @@
+# Place banners (port/settings/features/place_names.cpp, port/src/aurora/place_names_aurora.c; 0.7.1): an English line, then its translation, then a blank line.
+
+More place banners
+ちめいの　かんばんを　ふやす
+
+Places with no name banner of their own get one the first time you walk in: the sewers, the Pit of 100 Trials, the Excess Express, Flurrie's House and more, and Paper Cut's own rooms.
+かんばんの　ない　ばしょでも　はじめて　入ると　ちめいが　でます
+
+Pit of 100 Trials
+１００かい　ダンジョン
+
+Palace of Shadow
+やみのきゅうでん
+
+Shhwonk Fortress
+スットンとりで
+
+Flurrie's House
+クラウダの家
+
+Poshley Sanctum
+ピカリーしんでん

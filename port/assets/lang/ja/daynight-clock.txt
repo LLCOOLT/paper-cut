@@ -1,0 +1,109 @@
+# daynight-clock: Time of day's clock rows and the on-screen time (see tools/port/gen_lang.py)
+
+Set the time
+時刻を合わせる
+
+Moves Cycle's day to this hour now; it runs on from there. Real time always keeps your clock's.
+サイクルの1日を今この時刻にします。そこから進みます。リアルタイムは常に時計の時刻です。
+
+Freeze time
+時間を止める
+
+Cycle's hour stays where it is until this is off, then runs on from there. A night's sleep doesn't move it either. Not in Real time.
+オフにするまでサイクルの時刻はそのまま止まり、そこから進みます。ひと晩眠っても進みません。リアルタイムでは使えません。
+
+Show the time
+時刻を表示
+
+The hour, small at the top right in the field, with a sun or a moon. Hidden in battles, menus, scenes and places with their own time.
+フィールドの右上に小さく時刻を、太陽か月と一緒に表示します。バトル、メニュー、イベント中、独自の時間を持つ場所では消えます。
+
+Clock
+時計
+
+How the time reads: 7:30 PM or 19:30.
+時刻の表し方：午後7:30か19:30。
+
+12-hour
+12時間
+
+24-hour
+24時間
+
+%d:%02d AM
+午前%d:%02d
+
+%d:%02d PM
+午後%d:%02d
+
+12 AM
+午前12時
+
+1 AM
+午前1時
+
+2 AM
+午前2時
+
+3 AM
+午前3時
+
+4 AM
+午前4時
+
+5 AM
+午前5時
+
+6 AM
+午前6時
+
+7 AM
+午前7時
+
+8 AM
+午前8時
+
+9 AM
+午前9時
+
+10 AM
+午前10時
+
+11 AM
+午前11時
+
+12 PM
+午後12時
+
+1 PM
+午後1時
+
+2 PM
+午後2時
+
+3 PM
+午後3時
+
+4 PM
+午後4時
+
+5 PM
+午後5時
+
+6 PM
+午後6時
+
+7 PM
+午後7時
+
+8 PM
+午後8時
+
+9 PM
+午後9時
+
+10 PM
+午後10時
+
+11 PM
+午後11時

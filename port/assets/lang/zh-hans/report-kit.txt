@@ -38,3 +38,12 @@ Put the settings from %s in place of yours? Yours are backed up first.
 
 Put them in
 应用
+
+The zip couldn't be saved there. Try again, or copy the report as text.
+无法在那里保存zip。请重试，或将报告复制为文本。
+
+Copy as text
+复制为文本
+
+The report is on your clipboard: paste it where you were asked for it.
+报告已复制到剪贴板：请粘贴到向你索取它的地方。

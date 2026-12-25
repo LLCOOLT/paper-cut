@@ -10,4 +10,4 @@ Each partner's Super and Ultra rank moves are found around the world. Merlon's r
 %s学会了%s！
 
 Partner moves: the randomizer can hide each partner's rank-up moves around the world. Settings, Adventure, Randomizer.
-伙伴招式：随机化可以把每位伙伴的升级招式藏在世界各处。设置 → 冒险 → 随机器。
+伙伴招式：随机化可以把每位伙伴的升级招式藏在世界各处。设置 > 冒险 > 随机器。

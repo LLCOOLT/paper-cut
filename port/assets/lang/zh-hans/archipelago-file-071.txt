@@ -1,0 +1,41 @@
+# Paper Cut: Archipelago: whose file is in play (0.7.1), and the quiz's host gone: an English line, then its translation, then a blank line.
+# (tools/port/gen_lang.py makes port/settings/lang_tables.inc.)
+
+This file has a randomizer of its own: start a new file for Archipelago.
+此存档有自己的随机器：请为 Archipelago 新建存档。
+
+The seed file chosen is for another room or slot: choose this slot's, or clear it, then start again.
+所选的种子文件属于其他房间或槽位：请选择此槽位的文件，或清除后重新启动。
+
+Is this file your Archipelago slot's? Say so on the Archipelago page. Until then nothing is sent or given.
+此存档属于你的 Archipelago 槽位吗？请在 Archipelago 页面确认。在此之前不会发送或给予任何东西。
+
+Yes, it is
+是的
+
+Is this the file for your Archipelago slot %s? If it is, what it found is sent to the room and the slot's items come here.
+这是你的 Archipelago 槽位 %s 的存档吗？如果是，它找到的东西会发送到房间，槽位的物品会来到这里。
+
+This file has played Archipelago before. Is it the one for your slot %s? If it is, what it found is sent to the room and the slot's items come here.
+此存档玩过 Archipelago。它是你的槽位 %s 的存档吗？如果是，它找到的东西会发送到房间，槽位的物品会来到这里。
+
+Use this file for the slot
+将此存档用于该槽位
+
+What this file found is sent to the room, for good, and the slot's items come here. Press {A} twice.
+此存档找到的东西会发送到房间且无法撤回，槽位的物品会来到这里。按两次 {A}。
+
+This slot's: what you find goes to the room, its items come here.
+属于此槽位：你找到的东西会发送到房间，物品会来到这里。
+
+Not this slot's: nothing is sent or given. Load the slot's file or start a new one.
+不属于此槽位：不会发送或给予任何东西。请载入该槽位的存档或新建一个。
+
+This slot's
+此槽位的
+
+Not the slot's
+不是该槽位的
+
+The host is gone: the quiz is over.
+主机已离开：问答结束。

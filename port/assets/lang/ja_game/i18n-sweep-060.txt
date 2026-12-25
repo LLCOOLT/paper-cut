@@ -1838,11 +1838,11 @@ His weapons first; his bones last.
 Hit the whole row at once.
 列を　まとめて　こうげきしよう
 
-Hold R and spin the stick to roll up, then roll under.
-Rを　おしながら　スティックを　回して　まるまり　下を　くぐろう
+Hold {R} and spin the stick to roll up, then roll under.
+{R}を　おしながら　スティックを　回して　まるまり　下を　くぐろう
 
-Hold R to turn side-on and slip between the slats.
-Rで　よこむきに　なって　すきまを　すりぬけよう
+Hold {R} to turn side-on and slip between the slats.
+{R}で　よこむきに　なって　すきまを　すりぬけよう
 
 Hold all seven Crystal Stars on an open-world file.
 オープンワールドの　ファイルで　スターストーンを　7つ　すべて　もつ
@@ -2048,8 +2048,8 @@ Jump 10,000 times in the field.
 Jump on it: a timed press lands the second hit.
 ふみつけよう：タイミングよく　ボタンを　おすと　2回目が　当たる
 
-Jump on the springboard, or hold A and spin the stick for a Spring Jump.
-ジャンプだいに　のるか　Aを　おしながら　スティックを　回して　クルリンジャンプ
+Jump on the springboard, or hold {A} and spin the stick for a Spring Jump.
+ジャンプだいに　のるか　{A}を　おしながら　スティックを　回して　クルリンジャンプ
 
 Jump over the trapdoor, or it drops you back to the last mark.
 おとしあなを　飛びこえよう　おちると　さいごの　しるしに　もどされる
@@ -2156,8 +2156,8 @@ Leave %s and start %s
 Leave portable mode (User stays beside the program)
 ポータブルモードを　やめる（Userは　プログラムの　よこに　のこります）
 
-Leave the room you play in online, from anywhere (the Start menu's Online page has it too).
-オンラインで　あそんでいる　ルームを　どこからでも　ぬけます（スタートメニューの　オンラインの　ページにも　あります）
+Leave the room you play in online, from anywhere (the Start menu's Multiplayer page has it too).
+オンラインで　あそんでいる　ルームを　どこからでも　ぬけます（スタートメニューの　マルチプレイの　ページにも　あります）
 
 Left stick press
 左スティック　おしこみ
@@ -2619,8 +2619,14 @@ None yet: they're kept in the replays folder of the user folder.
 Not a full deck of this file's cards: the duels use the strongest that fit.
 このファイルのカードで　そろったデッキではありません：たいせんでは　入るうち　いちばんつよいカードを使います
 
-Not a permalink (they start with PC1-).
-パーマリンクではありません（PC1-ではじまります）
+Not a permalink (they start with PC and a number, like PC1-).
+パーマリンクではありません（PC1-のように　PCとすうじで　はじまります）
+
+This permalink is from a newer Paper Cut: update to play it.
+このパーマリンクは　あたらしいPaper Cutのものです　こうしんすると　あそべます
+
+An older seed: its places are as in 0.7.0 and before. A new seed uses the newest logic.
+まえのシードです　ばしょは　0.7.0までと　おなじです　あたらしいシードは　さいしんのロジックを　つかいます
 
 Not a permalink: its seed is too long.
 パーマリンクではありません：シードが長すぎます
@@ -2820,8 +2826,8 @@ Online, made badges are called Custom Badge 1-8 and do what the host's do.
 Online, start duels from the Start menu (Settings, Modes), so every game starts them together. The host duels the card players, with the host's deck.
 オンラインでは　スタートメニュー（せってい　モード）から　たいせんを　はじめてください　すべてのゲームがどうじに　はじめます　カードプレイヤーとは　ホストが自分のデッキで　たいせんします
 
-Online, start it from the Start menu (Settings, Modes; or the Online tab), so it starts in every game at once.
-オンラインでは　スタートメニュー（せってい　モード　またはオンラインタブ）から　はじめてください　どのゲームでも　どうじにはじまります
+Online, start it from the Start menu (Settings, Modes; or the Multiplayer tab), so it starts in every game at once.
+オンラインでは　スタートメニュー（せってい　モード　またはマルチプレイタブ）から　はじめてください　どのゲームでも　どうじにはじまります
 
 Online, start it from the Start menu's Versus battle page: the guest plays Luigi's side.
 オンラインでは　スタートメニューの『たいせんバトル』ページから　はじめます　ゲストが　ルイージのチームを　そうさします
@@ -3285,9 +3291,6 @@ Put in place: it applies from the next battle.
 
 Put the ROM (.z64, .n64 or .v64) in one of these, and it's listed above to link:
 ROM（.z64・.n64・.v64）を　このどこかに　おくと　上にならんで　リンクできます：
-
-Put the disc image in this folder, then press Add again: %s
-ディスクイメージを　このフォルダーに入れてから　もういちど『ついか』を　おしてください: %s
 
 Puts one of a file's dated backups back in its place (the file as it is now becomes a backup too, so this can be undone).
 ファイルの　日づけつき　バックアップの1つを　元の場所に　もどします（今のファイルも　バックアップになるので　元に　もどせます）
@@ -4169,8 +4172,8 @@ Tattle Log Complete
 Tattle every enemy in the Tattle Log.
 ものしりリストの　てきを　すべて　きろく　する
 
-Tear the banner down with the hammer (B).
-ハンマー（B）で　まくを　やぶろう
+Tear the banner down with the hammer ({B}).
+ハンマー（{B}）で　まくを　やぶろう
 
 Ten Floors Up
 10階　とうたつ
@@ -4667,8 +4670,8 @@ The sewers' four chapter pipes (to Petal Meadows, Boggly Woods, Twilight Town an
 The sewers' four chapter pipes lead to one another's chapters, both ways, by the seed.
 地下の　4つの　しょうの　どかんが　シードによって　ほかの　しょうへ　行きかえりとも　通じます
 
-The sewers' two warp pipe rooms, with the pipes to the towns of chapters 1, 2, 5 and 6, get the rest of the remake's pipe room: a pipe to Rogueport once chapter 1 is over, and one to the town of chapters 3, 4 and 7 each once that chapter is over.
-地下の　２つの　ワープどかん部屋（１・２・５・６しょうの　町への　どかんが　ある　部屋）に　リメイクばんの　どかん部屋の　のこりの　どかんが　そろいます：１しょうが　おわると　ゴロツキタウンへ　３・４・７しょうの　町へは　その　しょうが　おわると　それぞれ
+The sewers' two warp pipe rooms as in the remake: a numbered pipe to each chapter's town and one back there, open once that chapter is over, and a pipe to Rogueport by a blue switch.
+ちかの　２つの　ワープどかんべやが　リメイクと　おなじに　なります　かくしょうの　まちへの　ばんごうつきの　どかんと　かえりの　どかんは　その　しょうが　おわると　ひらき　ゴロツキタウンへの　どかんは　あおい　スイッチで　ひらきます
 
 The shell's attacks borrow %s
 カラの　フェーズの　こうげきは　%s　を　かります
@@ -4920,8 +4923,8 @@ Turn on all Paper Mario 64 content?
 Turn right
 右を　むく
 
-Turn side-on with R and the wind can't push you.
-Rで　よこむきに　なれば　風に　おされない
+Turn side-on with {R} and the wind can't push you.
+{R}で　よこむきに　なれば　風に　おされない
 
 Turn the Koopa over first; then it's soft.
 まず　ノコノコを　ひっくりかえす　そうすれば　やわらかい
@@ -5289,14 +5292,14 @@ Your own translation
 Your own versions of the game's enemies: stronger, tougher, bigger, another colour, with a move taken from another enemy and your own Tattle. With the switch below on, every enemy of a kind you changed is your version, in the story, challenges and battle puzzles (online, the host's).
 ゲームの　てきの　自分だけの　バージョン：もっと　つよく　もっと　タフに　もっと　大きく　べつの色で　ほかの　てきの　ワザと　自分の　ものしりつき　下の　スイッチが　オンなら　かえた　しゅるいの　てきは　ストーリーでも　チャレンジでも　バトルパズルでも　自分の　バージョンに　なります（オンラインでは　ホストの　もの）
 
-Your saves are kept the same as in a folder a sync service keeps the same across computers: OneDrive, Dropbox, Google Drive, Syncthing, or iCloud for Windows' iCloud Drive (its TTYD folder, to share them with a Mac or an iPhone). The newer copy of each save wins; replaced saves are kept in Backups.
-セーブを　どうきサービスが　コンピューター間で　おなじに　たもつ　フォルダーと　おなじに　たもちます：OneDrive　Dropbox　Google Drive　Syncthing　または　Windows用iCloudの　iCloud Drive（Macや　iPhoneと　きょうゆうするには　その　TTYDフォルダー）　かくセーブは　あたらしい方が　のこり　おきかえた　セーブは　Backupsに　のこります
+Your saves are kept the same as in a folder a sync service keeps the same across computers: OneDrive, Dropbox, Google Drive, Syncthing, or iCloud for Windows' iCloud Drive (its TTYD folder, to share them with a Mac or an iPhone). When both copies changed, you're asked which to keep; the other is kept in Backups.
+セーブを　どうきサービスが　コンピューター間で　おなじに　たもつ　フォルダーと　おなじに　たもちます：OneDrive　Dropbox　Google Drive　Syncthing　または　Windows用iCloudの　iCloud Drive（Macや　iPhoneと　きょうゆうするには　その　TTYDフォルダー）　りょうほうが　かわっていたら　どちらを　のこすか　たずねます　もう一方は　Backupsに　のこります
 
-Your saves are kept the same as in a folder in iCloud Drive (pick the TTYD folder the Mac version uses to share them). The newer copy of each save wins; replaced saves are kept in Backups.
-セーブを　iCloud Driveの　フォルダーと　おなじに　たもちます（きょうゆうするには　Macばんが　使う　TTYDフォルダーを　選んでください）　かくセーブは　あたらしい方が　のこり　おきかえた　セーブは　Backupsに　のこります
+Your saves are kept the same as in a folder in iCloud Drive (pick the TTYD folder the Mac version uses to share them). When both copies changed, you're asked which to keep; the other is kept in Backups.
+セーブを　iCloud Driveの　フォルダーと　おなじに　たもちます（きょうゆうするには　Macばんが　使う　TTYDフォルダーを　選んでください）　りょうほうが　かわっていたら　どちらを　のこすか　たずねます　もう一方は　Backupsに　のこります
 
-Your saves are kept the same as in iCloud Drive's TTYD folder (choose that folder on an iPhone or iPad to share them). The newer copy of each save wins; replaced saves are kept in Backups.
-セーブを　iCloud Driveの　TTYDフォルダーと　おなじに　たもちます（きょうゆうするには　iPhoneか　iPadで　その　フォルダーを　選んでください）　かくセーブは　あたらしい方が　のこり　おきかえた　セーブは　Backupsに　のこります
+Your saves are kept the same as in iCloud Drive's TTYD folder (choose that folder on an iPhone or iPad to share them). When both copies changed, you're asked which to keep; the other is kept in Backups.
+セーブを　iCloud Driveの　TTYDフォルダーと　おなじに　たもちます（きょうゆうするには　iPhoneか　iPadで　その　フォルダーを　選んでください）　りょうほうが　かわっていたら　どちらを　のこすか　たずねます　もう一方は　Backupsに　のこります
 
 Your session's ID from Social Stream Ninja, with Send chat messages to API server on there. It gathers the chats of the sites you add to it (Feednom sends its own). Kept on this device only, hidden here and never written to the log.
 Social Stream Ninjaの　セッションID（むこうで　『Send chat messages to API server』を　オンに）　ついかした　サイトの　チャットを　まとめます（Feednomは　自分で　おくります）　この　たんまつだけに　ほぞんし　ここでは　ふせじにし　ログにも　かきません

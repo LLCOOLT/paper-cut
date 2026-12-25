@@ -58,6 +58,9 @@ North America (US)
 Europe (EU)
 Европа (EU)
 
+damaged
+повреждено
+
 a save
 сохранение
 

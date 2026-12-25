@@ -3,3 +3,38 @@
 
 A Spania stacked like a burger.\nHe was on Luigi's adventure\ntoo. The book just forgot him.
 Spania, сложенный как бургер.\nОн тоже был в приключении Луиджи.\nКнига просто о нём забыла.
+
+# Patty's moves, help and Tattle (luigi_patty_pc.c kText). Patty is our own name and stays "Patty"; Spania stays in English.
+
+Patty
+Patty
+
+Spin Hop
+Прыжок волчком
+
+Spins up and hops onto a foe.\nTime it right to hop again.
+Раскручивается и прыгает на врага.\nВовремя нажмёшь, прыгнет снова.
+
+Press <icon PAD_A 0.6 1 2 6> just as Patty\nlands!
+Нажми <icon PAD_A 0.6 1 2 6> в тот миг, когда\nPatty приземлится!
+
+Top Spin
+Юла
+
+Revs up and whirls through\nevery foe on the ground.
+Раскручивается и проносится\nсквозь всех врагов на земле.
+
+Press <icon BUTTON_L 0.6 1 2 6> and <icon BUTTON_R 0.6 1 2 6> together\nwhen the gauge is high!
+Нажми <icon BUTTON_L 0.6 1 2 6> и <icon BUTTON_R 0.6 1 2 6> вместе,\nкогда шкала высоко!
+
+Layer Toss
+Бросок слоёв
+
+Flings his rings at foes. The\nlast, the bun, lowers Defense.
+Швыряет свои кольца во врагов.\nПоследнее, булочка, снижает защиту.
+
+Steer the sight onto the foe\nwith <icon STICK 0.6 0 12 -6>!
+Наведи прицел на врага\n<icon STICK 0.6 0 12 -6>!
+
+That's Patty. He's a Spania...\nstacked up like a burger?\n<k>\n<p>\nHe says he went on Luigi's\nadventure too, but Luigi's book\nnever mentions him.\n<k>\n<p>\nHe rides like Yoshi does. Walk\nand press <icon PAD_X_ON 0.5 -20 35 -10>, and he'll spin\nyou right over a gap!\n<k>
+Это Patty. Он Spania...\nсложенный, как бургер?\n<k>\n<p>\nГоворит, что тоже был в\nприключении Луиджи, но в книге\nЛуиджи о нём ни слова.\n<k>\n<p>\nНа нём можно ездить, как на Йоши.\nИди и нажми <icon PAD_X_ON 0.5 -20 35 -10>, и он\nперекрутит тебя через яму!\n<k>

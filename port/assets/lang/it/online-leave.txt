@@ -72,8 +72,8 @@ Le regole dell'host diverse dalle tue: la stanza gioca con le sue.
 Play on this computer: the room is let go.
 Gioca su questo computer: la stanza viene lasciata.
 
-What the others see in the room: at first this computer's user name (or Player). Up to 24 letters.
-Ciò che gli altri vedono nella stanza: all'inizio il nome utente di questo computer (o Player). Fino a 24 lettere.
+What the others see in the room: at first a made-up name. Up to 24 letters.
+Ciò che gli altri vedono nella stanza: all'inizio un nome inventato. Fino a 24 lettere.
 
 The host
 L'host

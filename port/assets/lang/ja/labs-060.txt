@@ -237,17 +237,17 @@ Rooms on your network
 Find and join rooms on your own network without a code.
 自分のネットワークにあるルームを、コードなしで見つけて参加できます。
 
-Meet other players in a shared Rogueport before playing; once on: the Online page.
-プレイ前に、みんなのゴロツキタウンでほかのプレイヤーと会えます。オンにすると「オンライン」のページに出ます。
+Meet other players in a shared Rogueport before playing; once on: the Multiplayer page.
+プレイ前に、みんなのゴロツキタウンでほかのプレイヤーと会えます。オンにすると「マルチプレイ」のページに出ます。
 
 Friends and letters
 フレンドと手紙
 
-Players you played with are remembered, to invite again or write letters to; once on: the Online page.
-いっしょに遊んだプレイヤーを覚えて、また招待したり手紙を書いたりできます。オンにすると「オンライン」のページに出ます。
+Players you played with are remembered, to invite again or write letters to; once on: the Multiplayer page.
+いっしょに遊んだプレイヤーを覚えて、また招待したり手紙を書いたりできます。オンにすると「マルチプレイ」のページに出ます。
 
-Hides room codes and names on screen while you stream; once on: the Online page.
-配信中は画面のルームコードと名前を隠します。オンにすると「オンライン」のページに出ます。
+Hides room codes and names on screen while you stream; once on: the Multiplayer page.
+配信中は画面のルームコードと名前を隠します。オンにすると「マルチプレイ」のページに出ます。
 
 Choose whom to watch
 観戦する相手を選ぶ

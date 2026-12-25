@@ -1,0 +1,7 @@
+# The linked games' texture packs (port/settings/features/linked_tex.cpp), in Nederlands: an English line, then its translation, then a blank line.
+
+Linked game packs
+Packs gekoppelde games
+
+HD packs for the linked games' pictures, each in its own folder in textures: pm64 (Rice or GLideN64 names), spm (Dolphin's) and ss (Citra's, new hash). A pack is a folder or a zip.
+HD-packs voor de afbeeldingen van de gekoppelde games, elk in een eigen map in textures: pm64 (Rice- of GLideN64-namen), spm (die van Dolphin) en ss (die van Citra, nieuwe hash). Een pack is een map of een zip.

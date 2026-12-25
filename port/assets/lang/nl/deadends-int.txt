@@ -31,5 +31,5 @@ Niet in een kamer.
 Online room
 Online kamer
 
-Leave the room you play in online, from anywhere (the Start menu's Online page has it too).
-Verlaat de kamer waarin je online speelt, vanaf overal (de pagina Online van het Startmenu heeft het ook).
+Leave the room you play in online, from anywhere (the Start menu's Multiplayer page has it too).
+Verlaat de kamer waarin je online speelt, vanaf overal (de pagina Samenspel van het Startmenu heeft het ook).

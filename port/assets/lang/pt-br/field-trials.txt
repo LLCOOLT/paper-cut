@@ -227,3 +227,6 @@ Sou o treinador das provas! Cronometro as habilidades dos parceiros pelo mundo t
 
 Needs chapter 1 finished.
 Precisa do capítulo 1 concluído.
+
+That one doesn't count: do it inside the trial's area.
+Isso não conta: faça dentro da área da prova.

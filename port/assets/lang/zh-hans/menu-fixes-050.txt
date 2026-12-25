@@ -142,13 +142,13 @@ Italiano
 日本語
 
 Endless Glitz Pit: %d rounds won, a new best!
-无尽 Glitz Pit：赢了 %d 轮，新纪录！
+无尽斗技场：赢了 %d 轮，新纪录！
 
 Endless Glitz Pit: %d rounds won.
-无尽 Glitz Pit：赢了 %d 轮。
+无尽斗技场：赢了 %d 轮。
 
 Glitz Pit team %d of %d
-Glitz Pit 队伍 %d / %d
+斗技场队伍 %d / %d
 
 %s: beaten again in %s.
 %s：再次击败，用时 %s。

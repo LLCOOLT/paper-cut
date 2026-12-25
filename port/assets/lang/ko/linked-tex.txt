@@ -1,0 +1,7 @@
+# The linked games' texture packs (port/settings/features/linked_tex.cpp), in 한국어: an English line, then its translation, then a blank line.
+
+Linked game packs
+연결 게임 팩
+
+HD packs for the linked games' pictures, each in its own folder in textures: pm64 (Rice or GLideN64 names), spm (Dolphin's) and ss (Citra's, new hash). A pack is a folder or a zip.
+연결된 게임 그림용 HD 팩, textures 안에 게임마다 폴더: pm64(Rice 또는 GLideN64 이름), spm(Dolphin 이름), ss(Citra 새 해시). 팩은 폴더나 zip입니다.

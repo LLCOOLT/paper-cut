@@ -36,3 +36,9 @@ portable.txt를 삭제할 수 없습니다:
 
 Could not write it: 
 쓸 수 없습니다:
+
+There is a User folder beside the program already, with saves and settings of its own. It is kept whole, under a name with today's date. To use that one again instead: close the game and put an empty file named portable.txt beside the program.
+프로그램 옆에 이미 별도의 저장 파일과 설정이 든 User 폴더가 있습니다. 이 폴더는 오늘 날짜가 붙은 이름으로 그대로 보관됩니다. 대신 그 폴더를 다시 사용하려면 게임을 닫고 프로그램 옆에 portable.txt라는 빈 파일을 넣으세요.
+
+The User folder that was there is kept whole beside it: %s. To go back to it: close the game, rename User, then name that folder User.
+원래 있던 User 폴더는 옆에 그대로 보관되어 있습니다: %s. 그 폴더로 돌아가려면 게임을 닫고 User의 이름을 바꾼 다음 그 폴더의 이름을 User로 바꾸세요.

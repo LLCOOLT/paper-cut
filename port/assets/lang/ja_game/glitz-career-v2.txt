@@ -28,34 +28,34 @@ Glitz Pit career: %d coins sent home
 とうぎ場キャリア：%dコインを　いえに　おくりました
 
 Glitz Pit Gazette: "%s KO'd! Who IS this new guy?"
-とうぎ場しんぶん：\n『%s　KO！　この　しんじんは　なにもの！？』
+とうぎ場しんぶん：\n『%s　KO！\nこの　しんじんは　なにもの！？』
 
 Glitz Pit Gazette: "Crowd goes wild as %s hit the mat!"
-とうぎ場しんぶん：\n『%s　ダウン！　かんきゃく　大ねっきょう！』
+とうぎ場しんぶん：\n『%s　ダウン！\nかんきゃく　大ねっきょう！』
 
 Glitz Pit Gazette: "Rookie sensation topples %s!"
-とうぎ場しんぶん：\n『ちゅうもくの　しんじん　%sを　たおす！』
+とうぎ場しんぶん：\n『ちゅうもくの　しんじん\n%sを　たおす！』
 
 Glitz Pit Gazette: "Rising star stumbles against %s!"
-とうぎ場しんぶん：\n『きゅうじょうしょうの　ホープ　%sに　まさかの　はいぼく！』
+とうぎ場しんぶん：\n『きゅうじょうしょうの　ホープ\n%sに　まさかの　はいぼく！』
 
 Glitz Pit Gazette: "%s hand out a lesson!"
 とうぎ場しんぶん：\n『%s　かくの　ちがいを　みせつける！』
 
 Glitz Pit Gazette: "A LEGEND! The champ floors Grubba himself!"
-とうぎ場しんぶん：\n『でんせつ　たんじょう！　チャンピオン　ガンスをも　たおす！』
+とうぎ場しんぶん：\n『でんせつ　たんじょう！\nチャンピオン　ガンスをも　たおす！』
 
 Glitz Pit Gazette: "NEW CHAMPION CROWNED!"
 とうぎ場しんぶん：\n『あたらしい　チャンピオン　たんじょう！』
 
 Glitz Pit Gazette: "Champ keeps the belt against %s!"
-とうぎ場しんぶん：\n『チャンピオン　%sから　ベルトを　まもる！』
+とうぎ場しんぶん：\n『チャンピオン　%sから\nベルトを　まもる！』
 
 Glitz Pit Gazette: "Ranking shake-up! %s leapfrogged!"
-とうぎ場しんぶん：\n『ランキング　大へんどう！　%sを　ごぼうぬき！』
+とうぎ場しんぶん：\n『ランキング　大へんどう！\n%sを　ごぼうぬき！』
 
 Glitz Pit Gazette: "Grudge match settled! %s humbled!"
-とうぎ場しんぶん：\n『いんねんの　たいけつ　けっちゃく！　%s　かんぱい！』
+とうぎ場しんぶん：\n『いんねんの　たいけつ　けっちゃく！\n%s　かんぱい！』
 
 Oh, and a letter came for you. It says...
 あ　それと　マリオさんに　てがみが　とどいてますよ　えっと・・・

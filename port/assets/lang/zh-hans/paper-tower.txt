@@ -20,7 +20,7 @@ The climb ended on floor %d after %s.
 攀登在第 %d 层结束，用时 %s。
 
 A climb of 30 floors made of the game's own rooms, remixed: Paper-mode gaps you slip through sideways, low walls you roll under in Tube mode, and wind walls that blow you back unless you turn side-on. Every fifth floor is a battle from the Pit of 100 Trials. Walk back out of a floor's way in to start it again. Once the game is finished.
-由游戏原有房间重新组合而成的３０层塔：要用 Paper Mode 侧身穿过的缝隙、要用 Tube Mode 滚过的矮墙，以及不侧身就会把你吹回去的风墙。每第五层是一场来自 Pit of 100 Trials 的战斗。从某层的入口走回去即可重新开始该层。通关游戏后开放。
+由游戏原有房间重新组合而成的３０层塔：要用 Paper Mode 侧身穿过的缝隙、要用 Tube Mode 滚过的矮墙，以及不侧身就会把你吹回去的风墙。每第五层是一场来自100层地下城的战斗。从某层的入口走回去即可重新开始该层。通关游戏后开放。
 
 Load a save file to climb it.
 读取存档后才能攀登。
@@ -178,20 +178,20 @@ Spotlights
 The curtain
 幕布
 
-Hold R to turn side-on and slip between the slats.
-按住 R 侧身，从板条之间穿过。
+Hold {R} to turn side-on and slip between the slats.
+按住 {R} 侧身，从板条之间穿过。
 
-Hold R and spin the stick to roll up, then roll under.
-按住 R 并转动摇杆卷起来，然后从下面滚过去。
+Hold {R} and spin the stick to roll up, then roll under.
+按住 {R} 并转动摇杆卷起来，然后从下面滚过去。
 
-Turn side-on with R and the wind can't push you.
-用 R 侧身，风就推不动你。
+Turn side-on with {R} and the wind can't push you.
+用 {R} 侧身，风就推不动你。
 
-Tear the banner down with the hammer (B).
-用锤子（B）把横幅扯下来。
+Tear the banner down with the hammer ({B}).
+用锤子（{B}）把横幅扯下来。
 
-Jump on the springboard, or hold A and spin the stick for a Spring Jump.
-跳上弹簧板，或按住 A 并转动摇杆使出 Spring Jump。
+Jump on the springboard, or hold {A} and spin the stick for a Spring Jump.
+跳上弹簧板，或按住 {A} 并转动摇杆使出 Spring Jump。
 
 Jump over the trapdoor, or it drops you back to the last mark.
 跳过活板门，否则会掉回上一个标记点。
@@ -250,11 +250,11 @@ The paper boat
 Wave flats
 波浪布景
 
-Stand on the glowing panel and press Y to fly. Wait for the spotlight to sweep past first.
-站在发光的面板上按 Y 起飞。先等聚光灯扫过去。
+Stand on the glowing panel and press {Y} to fly. Wait for the spotlight to sweep past first.
+站在发光的面板上按 {Y} 起飞。先等聚光灯扫过去。
 
-Stand on the dock panel and press Y to sail. At the far dock, press Y again.
-站在码头面板上按 Y 出航。到了对面的码头，再按一次 Y。
+Stand on the dock panel and press {Y} to sail. At the far dock, press {Y} again.
+站在码头面板上按 {Y} 出航。到了对面的码头，再按一次 {Y}。
 
 Steer the boat through the gap between the gold posts.
 驾船从金色柱子之间的空隙穿过。

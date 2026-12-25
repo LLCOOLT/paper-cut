@@ -1,0 +1,169 @@
+# Paper Cut texts that had no translation here (0.7.1: tools/port/tr_coverage.py now checks every text drawn through the translation path has one in every language): an English line, its translation, a blank line.
+
+\n- and %d more
+\n- ほか%d件
+
+%d files read
+%d個のファイルを読み込みました
+
+%s is installed with its own saves. To move them here, install the release's papercut-<version>-move-from-%s-android.apk over it (it keeps its data), then come back here.
+%sが自分のセーブとともにインストールされています。ここへ移すには、リリースのpapercut-<version>-move-from-%s-android.apkを上からインストールし（データはそのまま）、ここに戻ってください。
+
+%s's saves and settings were moved here. You can uninstall it once you've seen them here (that deletes its own copy).
+%sのセーブと設定をここに移しました。ここで確認したら、そちらはアンインストールできます（そちらのコピーは消えます）。
+
+Add music files...
+音楽ファイルを追加...
+
+Added %d music files (%d couldn't be copied).
+音楽ファイルを%d個追加しました（%d個はコピーできませんでした）。
+
+Backups of everything
+すべてのバックアップ
+
+Bring them in
+取り込む
+
+Brings the saves and settings of the old Paper Cut (JP) or (EU) app into this one, checked before anything changes. The old app keeps its copy.
+古いPaper Cut (JP)または(EU)アプリのセーブと設定を、何かを変える前に確認してからこのアプリに取り込みます。古いアプリのコピーはそのまま残ります。
+
+Bros. Attacks, team attacks and the PM64 partners' moves at a quicker pace: less time to see each press coming and tighter windows. Off, they keep a pace made for people.
+ブラザーズアタック、チームアタック、64の仲間のワザを速いテンポにします。ボタンを押すまでの時間が短く、受付も厳しくなります。オフでは人に合わせたテンポのままです。
+
+Cancelled. Nothing was linked.
+キャンセルしました。何もリンクしていません。
+
+Coming from Paper Cut (JP) or (EU)? Update it to its move version, open it, tap Export and save the file to Files. Then pick that file here.
+Paper Cut (JP)や(EU)から移りますか？ 移行版に更新して開き、「書き出す」をタップしてファイルを「ファイル」に保存し、ここでそのファイルを選んでください。
+
+Copies of all your saves and settings (not the disc), made before the update to one app for every release and before each move from another Paper Cut app.
+すべてのセーブと設定（ディスクはふくまない）のコピーです。全リリース共通の1つのアプリへの更新の前と、ほかのPaper Cutアプリからの移行のたびに作られます。
+
+Dojo
+道場
+
+European text fixes
+欧州版のテキスト修正
+
+Faster action commands
+速いアクションコマンド
+
+Foes
+敵
+
+Have the European release? Add your own European disc here to use its English corrections (European text fixes, under Language).
+欧州版をお持ちですか？ ここに自分の欧州版ディスクを追加すると、その英語の修正が使えます（「言語」の「欧州版のテキスト修正」）。
+
+Import from an older Paper Cut...
+古いPaper Cutから取り込む...
+
+Import from the launcher, before starting.
+ゲームを始める前にランチャーで取り込んでください。
+
+Keep this app's
+このアプリのを残す
+
+Move from an older Paper Cut
+古いPaper Cutから移す
+
+Move from the launcher, before starting.
+ゲームを始める前にランチャーで移してください。
+
+No backups yet.
+バックアップはまだありません。
+
+No older Paper Cut app is installed: nothing to move.
+古いPaper Cutアプリはインストールされていません。移すものはありません。
+
+Nothing was moved: %s. Nothing here was changed.
+何も移していません：%s。ここは何も変わっていません。
+
+Paper Cut closes now and brings the saves in as it starts (a backup of what's here comes first). Open it again.
+Paper Cutを今閉じ、次の起動時にセーブを取り込みます（先にここのデータをバックアップします）。もう一度開いてください。
+
+Paper Cut closes now and puts the backup back as it starts. Open it again.
+Paper Cutを今閉じ、次の起動時にバックアップを戻します。もう一度開いてください。
+
+Paper Cut closes now to switch to %s. Open it again to play.
+%sに切り替えるため、Paper Cutを今閉じます。もう一度開いて遊んでください。
+
+Paper Cut couldn't start again for this disc. Close it and open it again.
+このディスクでPaper Cutを再起動できませんでした。閉じてからもう一度開いてください。
+
+Paper Cut couldn't switch to this disc's release. Close it and open it again.
+このディスクのリリースにPaper Cutを切り替えられませんでした。閉じてからもう一度開いてください。
+
+Reading your own files, on this device only. A large folder takes a while.
+自分のファイルを読み込んでいます（この端末の中だけ）。大きなフォルダーは時間がかかります。
+
+Replay clock
+やりなおしタイマー
+
+Restore a backup from the launcher, before starting.
+ゲームを始める前にランチャーでバックアップを戻してください。
+
+Reunions
+仲間と再会
+
+Screen 1
+画面1
+
+Screen 2
+画面2
+
+Screen 3
+画面3
+
+Screen 4
+画面4
+
+Show the clock and split times over a chapter replay. Off: it keeps counting for records.
+チャプターのやりなおし中に、タイマーと区間タイムを表示します。オフでも記録のために計測は続きます。
+
+Star Spirits
+星の精
+
+Start on screen
+起動する画面
+
+The move couldn't be started: %s
+移行を始められませんでした：%s
+
+The move file from Paper Cut (%s) is checked: %d files.
+Paper Cut (%s)の移行ファイルを確認しました：%d個のファイル。
+
+The restore couldn't be started.
+復元を始められませんでした。
+
+The restore couldn't be started: %s
+復元を始められませんでした：%s
+
+The screen the game opens on, full screen or windowed, numbered as the system numbers them. From the next start.
+ゲームを開く画面です（フルスクリーンでもウィンドウでも）。番号はシステムの番号と同じです。次回の起動から。
+
+These are in both apps and differ:
+これらは両方のアプリにあり、内容がちがいます：
+
+Things
+モノ
+
+Use Paper Cut (%s)'s##move_use
+Paper Cut (%s)のを使う##move_use
+
+Uses the European release's English corrections, read from your own European disc: Koopie Koo's post-game line, Tattle numbers, Ice Candy and a few text slips.
+自分の欧州版ディスクから読み込んだ、欧州版の英語の修正を使います：クリア後のノコリンのセリフ、ものしりの数字、アイスキャンディ、いくつかの誤字。
+
+What's there now is backed up first, so a restore can be undone.
+今あるデータを先にバックアップするので、復元は取り消せます。
+
+Where it was
+前と同じ
+
+Whichever you don't pick is kept in a backup, so nothing is lost.
+選ばなかったほうはバックアップに残るので、何も失われません。
+
+You cancelled the move. Nothing was changed.
+移行をキャンセルしました。何も変わっていません。
+
+Your European disc is in your games: its English corrections are under Language > European text fixes.
+欧州版ディスクがあなたのゲームに入っています：英語の修正は 言語 > 欧州版のテキスト修正 にあります。

@@ -1,0 +1,4 @@
+# Online, each their own game: an Archipelago file refused (port/src/common/statesync_own_pc.inc), in Japanese for the JP release's own font: an English line, then its translation, then a blank line.
+
+An Archipelago file can only be played online together: play in co-op.
+アーキペラゴの　ファイルは　オンラインでは　きょうりょくプレイで　いっしょに　あそぶときだけ　つかえます

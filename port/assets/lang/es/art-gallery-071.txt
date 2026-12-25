@@ -1,0 +1,13 @@
+# The trophy room's Art page, a chapter at a time (trophy_room_aurora.c, art_gallery.cpp). An English line, then its translation, then a blank line.
+
+With the remake linked: the trophy room's wall has the remake's Art Gallery, its concept art and sketches read from your own copy. A chapter's pieces open once it's done and all its Star Pieces are found.
+Con el remake vinculado: la pared de la sala de trofeos tiene la galería de arte del remake, con arte conceptual y bocetos leídos de tu propia copia. Las obras de un capítulo se abren al terminarlo y encontrar todas sus Piezas Estrella.
+
+Finish this chapter and find all of its Star Pieces (%d of %d).
+Termina este capítulo y encuentra todas sus Piezas Estrella (%d de %d).
+
+Find every Star Piece in Rogueport and below it (%d of %d).
+Encuentra todas las Piezas Estrella de Villa Viciosa y su subsuelo (%d de %d).
+
+Finish the game.
+Termina el juego.

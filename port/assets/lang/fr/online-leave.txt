@@ -72,8 +72,8 @@ Les règles de l'hôte qui diffèrent des vôtres : le salon joue avec celles de
 Play on this computer: the room is let go.
 Jouer sur cet ordinateur : le salon est abandonné.
 
-What the others see in the room: at first this computer's user name (or Player). Up to 24 letters.
-Ce que les autres voient dans le salon : d'abord le nom d'utilisateur de cet ordinateur (ou Player). 24 lettres au plus.
+What the others see in the room: at first a made-up name. Up to 24 letters.
+Ce que les autres voient dans le salon : d'abord un nom inventé. 24 lettres au plus.
 
 The host
 L'hôte

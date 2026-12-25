@@ -1,0 +1,28 @@
+# The Tattle Log's Super Paper Mario and Sticker Star logs (port/src/aurora/tattle_sisters_aurora.c)
+
+Not met yet. Super Paper Mario's enemies turn up in about half the fights of the Pits, Master Quest, the boss rush, the Paper Tower, the raid and the roguelike.
+Pas encore rencontré. Les ennemis de Super Paper Mario apparaissent dans environ la moitié des combats des Puits, de Master Quest, de l'enchaînement de boss, de la Tour de papier, du raid et du roguelike.
+
+The same enemy as this game's %s, as Super Paper Mario draws it. Max HP is %d, Attack is %d, and Defense is %d.
+Le même ennemi que le %s de ce jeu, tel que Super Paper Mario le dessine. PV max : %d, Attaque : %d, Défense : %d.
+
+One of Super Paper Mario's own enemies. Here it fights with the moves of a %s. Max HP is %d, Attack is %d, and Defense is %d.
+Un ennemi propre à Super Paper Mario. Ici, il se bat avec les attaques d'un %s. PV max : %d, Attaque : %d, Défense : %d.
+
+Not tattled yet. Have Goombella tattle it in its fight in Star Haven.
+Pas encore commenté. Fais utiliser Indic à Goomélie pendant son combat au Havre étoilé.
+
+Not met yet. Ask Mr. L in Star Haven for his rematch.
+Pas encore rencontré. Demande sa revanche à Mr. L au Havre étoilé.
+
+Not met yet. It waits in Star Haven, above the clouds, reached from Rogueport's plaza.
+Pas encore rencontré. Il attend au Havre étoilé, au-dessus des nuages, accessible depuis la place de Bourg-Pirate.
+
+Not met yet. It comes to Star Haven after chapter %d.
+Pas encore rencontré. Il arrive au Havre étoilé après le chapitre %d.
+
+A Super Paper Mario boss
+Un boss de Super Paper Mario
+
+A Sticker Star boss
+Un boss de Sticker Star

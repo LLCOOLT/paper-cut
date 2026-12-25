@@ -1,0 +1,28 @@
+# Practice: the Crystal Star count, and badges and key items removed (port/settings/features/practice.cpp, port/src/common/practice_edit_pc.c) (Русский). An English line, then its translation, then a blank line.
+
+Crystal Stars: each one brings its Special move and 100 more max Star Power.
+Crystal Stars: каждая даёт свой особый приём и ещё 100 к макс. Star Power.
+
+Badges (Remove: a worn one comes off first, its BP back):
+Значки (Удалить: надетый сначала снимается, его BP возвращаются):
+
+Key items:
+Ключевые предметы:
+
+Removing a key item the story needs can leave the file stuck. Remove asks once more.
+Если удалить ключевой предмет, нужный сюжету, сохранение может застрять. Удалить спросит ещё раз.
+
+worn
+надет
+
+No badges.
+Нет значков.
+
+No key items.
+Нет ключевых предметов.
+
+Drop held items down to 10 first.
+Сначала выбросьте предметы, чтобы осталось 10.
+
+Nothing there.
+Здесь ничего нет.

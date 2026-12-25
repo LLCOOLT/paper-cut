@@ -85,6 +85,7 @@ struct SceneSkipSettings {
                           "Hold {B} in a conversation to race through its pages, up to the next choice; a tap of {B} "
                           "works as usual.",
                           0, "text_hold_skip", "text dialogue message skip hold b fast conversation");
+    portSettingsSetInside("Fly through text", "Faster text outside battle"); // (in its panel: Speed holds 8)
     portSettingsAddOverlay(drawRing, nullptr);
   }
 } sSceneSkip;

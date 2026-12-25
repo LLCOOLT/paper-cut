@@ -34,6 +34,8 @@ typedef struct PortAskCard {
 int portAskCardOpen(const PortAskCard* card, const char* text);
 /* a card is up (1) or waiting for its quiet moment (2), else 0 */
 int portAskCardState(void);
+/* the card with that id, up or waiting, is taken back (done(-1)): what it asks has been answered elsewhere */
+void portAskCardClose(const char* id);
 
 /* system.c makeKey (the Aurora build), once a game frame: the card's wait, its pointer, its drawing; and its
  * users' own frames (Try changes, the check-in) */

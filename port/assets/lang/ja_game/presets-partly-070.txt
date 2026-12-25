@@ -1,0 +1,52 @@
+# The setup page's partly-on packs and Custom's list (0.7.0: enhancement_presets.cpp, pause_presets_aurora.c): an English line, then its translation, then a blank line. The JP release's own font (kana and its few kanji).
+
+Custom: %s
+カスタム：%s
+
+Your settings differ from %s in 1 place.
+いまの　せっていは　%s と　1かしょ　ちがいます
+
+Your settings differ from %s in %d places.
+いまの　せっていは　%s と　%dかしょ　ちがいます
+
+Which ones
+どれが　ちがうか
+
+%s: %s (this setup: %s)
+%s：%s（この　セットアップ：%s）
+
+Some of this pack is on: %d of %d.
+この　パックの　一部が　オン：%d／%d
+
+%s is partly on: %d of %d.
+%s は　一部　オン：%d／%d
+
+Left unticked, Use this setup turns it off.
+チェックしないと『この　セットアップに　する』で　オフに　なります
+
+Unless picked, Use this setup turns it off.
+えらばないと『この　セットアップに　する』で　オフに　なります
+
+The choices below are a plan: nothing changes until you press Use this setup.
+下の　せんたくは　プランです『この　セットアップに　する』を　おすまで　なにも　かわりません
+
+Use this setup turns on what is ticked and picked, and turns off what isn't.
+『この　セットアップに　する』は　チェックして　えらんだ　ものを　オンに　それいがいを　オフに　します
+
+(partly)
+（一部）
+
+%d packs (partly)
+パック%dこ（一部）
+
+Your settings match this setup.
+いまの　せっていは　この　セットアップ　どおりです
+
+And more: the full list is in Settings > Presets.
+ほかにも：ぜんぶの　いちらんは　せってい→プリセットに　あります
+
+1 setting differs:
+1つの　せっていが　ちがいます：
+
+%d settings differ:
+%dこの　せっていが　ちがいます：

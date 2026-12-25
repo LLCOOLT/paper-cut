@@ -80,3 +80,6 @@ How mods work
 
 Link or change your games on the Play page.
 在“开始游戏”页面中连接或更换你的游戏。
+
+File %d on the memory card has changed since you left off here. Continue goes back to where you left off, and your next save then replaces the changed file.
+自你在这里停下后，记忆卡中的存档%d已有变化。“继续”会回到你停下的地方，之后的下一次保存会覆盖已变化的存档。

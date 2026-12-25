@@ -28,7 +28,7 @@ int portFullBagStore(int itemId) {
         return 0;
     }
     portSaveStateNotice(portTr("Your bag is full: the item was sent to storage."));
-    psndSFXOn("SFX_SYS_MENU_DECIDE1");
+    psndSFXOn("SFX_CURSOR_OK1");
     portDiscoverUsed("full_bag_store");
     printf("[qol] full bag: item %d sent to storage\n", itemId);
     fflush(stdout);

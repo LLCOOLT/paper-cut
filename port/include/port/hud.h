@@ -31,6 +31,11 @@ void portHudBattleMenuUnpoint(int list, float* gx, float* gy); /* (its inverse: 
  * begin 1 scales it about its own middle, kept on screen; 0 puts the menu's
  * transform back (battle_menu_disp.c's DrawMenuHelpWin). */
 void portHudBattleHelpWin(int begin, float x, float y, float w, float h);
+/* The transform a message window is drawn under (HUD size, Message size): 1 with its scale m and offsets tx, ty (2D
+ * units; a screen point v is the window's own (v - t) / m), 0 when it is drawn as the game's. Who's speaking's tag
+ * keeps inside the screen by it. */
+struct WindowEntry;
+int portHudMessageXf(const struct WindowEntry* w, float* m, float* tx, float* ty);
 /* The status bar's scale now (1 off; widescreen_pc.c's portWideHudDx). */
 extern float gPortHudStatusScale;
 /* Split screen (port/split_screen.h): the status bar in player 1's view (widescreen_pc.c). tx, ty: how far it

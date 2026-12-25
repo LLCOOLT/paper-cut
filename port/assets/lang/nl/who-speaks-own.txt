@@ -1,0 +1,13 @@
+# Who's speaking's Own names (port/settings/features/who_speaks_names.cpp, port/src/common/who_speaks_pc.c). An English line, then its translation, then a blank line.
+
+Own names
+Eigen namen
+
+When the story's people get their own names on their tags. Once met: after the game says the name (no spoilers), their kind until then. From the start: right away.
+Wanneer de mensen uit het verhaal hun eigen naam op het naamplaatje krijgen. Eenmaal bekend: zodra het spel hem heeft gezegd (niets verklapt), tot dan hun soort. Vanaf het begin: meteen.
+
+Once met
+Eenmaal bekend
+
+From the start
+Vanaf het begin

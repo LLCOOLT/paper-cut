@@ -4,13 +4,13 @@ Atomic Dark Boo
 Atomic Dark Boo
 
 After the story, a stronger Atomic Boo made of Dark Boos waits in Creepy Steeple's hall once the first is beaten. The first win gives a badge.
-Na het verhaal wacht een sterkere Atomic Boo van Dark Boos in de hal van Creepy Steeple, zodra de eerste verslagen is. De eerste overwinning levert een badge op.
+Na het verhaal wacht een sterkere Atomic Boo van Dark Boos in de hal van Huize Sidder, zodra de eerste verslagen is. De eerste overwinning levert een badge op.
 
 Dark Boo trip
 Dark Boo-reis
 
 After the story, once the Atomic Boo is beaten, the Atomic Dark Boo waits in Creepy Steeple's hall. This takes Mario straight there.
-Na het verhaal, zodra de Atomic Boo verslagen is, wacht de Atomic Dark Boo in de hal van Creepy Steeple. Dit brengt Mario er meteen heen.
+Na het verhaal, zodra de Atomic Boo verslagen is, wacht de Atomic Dark Boo in de hal van Huize Sidder. Dit brengt Mario er meteen heen.
 
 The Atomic Dark Boo has been beaten on this file.
 De Atomic Dark Boo is in dit bestand verslagen.
@@ -19,13 +19,13 @@ The Atomic Dark Boo hasn't been beaten on this file yet.
 De Atomic Dark Boo is in dit bestand nog niet verslagen.
 
 Go to Creepy Steeple's hall
-Naar de hal van Creepy Steeple
+Naar de hal van Huize Sidder
 
 To Creepy Steeple's hall once the menu is closed.
-Naar de hal van Creepy Steeple zodra het menu dicht is.
+Naar de hal van Huize Sidder zodra het menu dicht is.
 
 Dark Boo trip: to Creepy Steeple
-Dark Boo-reis: naar Creepy Steeple
+Dark Boo-reis: naar Huize Sidder
 
 After the story, straight to the hall where the Atomic Dark Boo waits.
 Na het verhaal meteen naar de hal waar de Atomic Dark Boo wacht.
@@ -43,10 +43,10 @@ It's right here in the hall.
 Hij is hier in de hal.
 
 A stronger Atomic Boo waits in Creepy Steeple's hall: Settings, Extras, Story extras.
-Een sterkere Atomic Boo wacht in de hal van Creepy Steeple: Instellingen, Extra's, Verhaalextra's.
+Een sterkere Atomic Boo wacht in de hal van Huize Sidder: Instellingen, Extra's, Verhaalextra's.
 
 Needs the story finished and the Atomic Boo beaten in Creepy Steeple.
-Vereist het einde van het verhaal en de verslagen Atomic Boo in Creepy Steeple.
+Vereist het einde van het verhaal en de verslagen Atomic Boo in Huize Sidder.
 
 Heh heh heh... So YOU'RE the one who scattered the Atomic Boo.<p>Down in the Pit, we Dark Boos gather too. And we don't scatter so easily.<p>Want to see what WE can make?<o>
 Hehehe... Dus JIJ bent degene die de Atomic Boo uit elkaar joeg.<p>Diep in de Pit komen wij Dark Boos ook samen. En wij vallen niet zo makkelijk uit elkaar.<p>Wil je zien wat WIJ kunnen vormen?<o>

@@ -5,13 +5,13 @@ Player Troubles
 Spelersklusjes
 
 Posts your own Troubles, and the ones shared with you, on Rogueport's Trouble Center board. Not online.
-Zet je eigen klusjes, en de klusjes die met je gedeeld zijn, op het bord van de Trouble Center in Rogueport. Niet online.
+Zet je eigen klusjes, en de klusjes die met je gedeeld zijn, op het bord van de Trouble Center in Boevechem. Niet online.
 
 Your Troubles
 Jouw klusjes
 
 Your own Trouble Center requests, made from set lists: who asks, what for, the reward and their words. They're posted on the board in Rogueport as Player Troubles, and shared as codes.
-Je eigen verzoeken voor de Trouble Center, gemaakt uit vaste lijsten: wie het vraagt, waarvoor, de beloning en hun woorden. Ze hangen als Spelersklusjes op het bord in Rogueport en worden gedeeld als codes.
+Je eigen verzoeken voor de Trouble Center, gemaakt uit vaste lijsten: wie het vraagt, waarvoor, de beloning en hun woorden. Ze hangen als Spelersklusjes op het bord in Boevechem en worden gedeeld als codes.
 
 Turn on Player Troubles above to see them on the board.
 Zet Spelersklusjes hierboven aan om ze op het bord te zien.
@@ -170,61 +170,61 @@ Quake Hammer
 Quake Hammer
 
 A Toad in Rogueport
-Een Toad in Rogueport
+Een Toad in Boevechem
 
 A Toadette in Rogueport
-Een Toadette in Rogueport
+Een Toadette in Boevechem
 
 A Toad in Petalburg
-Een Toad in Petalburg
+Een Toad in Bloesemburg
 
 A Toadette in Petalburg
-Een Toadette in Petalburg
+Een Toadette in Bloesemburg
 
 A Toad in Glitzville
-Een Toad in Glitzville
+Een Toad in Knokwijck
 
 A Toad in Twilight Town
-Een Toad in Twilight Town
+Een Toad in Duisterdorp
 
 A Boo in Creepy Steeple
-Een Boo in Creepy Steeple
+Een Boo in Huize Sidder
 
 A Pianta in the Pianta Parlor
 Een Pianta in het Pianta Parlor
 
 Petal Meadows
-Petal Meadows
+Bloesemwoude
 
 Petalburg
-Petalburg
+Bloesemburg
 
 Hooktail Castle
-Hooktail Castle
+Vermila's kasteel
 
 Boggly Woods
-Boggly Woods
+Warwoud
 
 The Great Tree
-De Great Tree
+De grote boom
 
 Twilight Town
-Twilight Town
+Duisterdorp
 
 Creepy Steeple
-Creepy Steeple
+Huize Sidder
 
 Keelhaul Key
-Keelhaul Key
+Kaap Kielhaal
 
 Poshley Heights
-Poshley Heights
+Praalstede
 
 Fahr Outpost
-Fahr Outpost
+Guurlanden
 
 Rogueport Sewers
-Rogueport Underground
+Ondergronds Boevechem
 
 Hello there!
 Hallo daar!

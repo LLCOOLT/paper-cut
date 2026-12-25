@@ -21,6 +21,9 @@ Oglądasz tę walkę z pola: towarzysz tutaj nie jest taki sam jak u gracza 1.
 You watch this battle from the field: Paper Mario 64 isn't linked on this device.
 Oglądasz tę walkę z pola: Paper Mario 64 nie jest połączone na tym urządzeniu.
 
+You watch this battle from the field: Super Paper Mario isn't linked on this device.
+Oglądasz tę walkę z pola: Super Paper Mario nie jest połączone na tym urządzeniu.
+
 You watch this battle from the field: this device is low on memory.
 Oglądasz tę walkę z pola: temu urządzeniu brakuje pamięci.
 

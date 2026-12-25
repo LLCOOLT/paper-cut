@@ -1,0 +1,172 @@
+# Paper Mario 64's badges and food in Paper Cut's own words, for when the linked game has no text in the game's language or none is linked (port/src/common/pm64_badges_pc.c, pm64_food_pc.c). A food's <M>, <F>, <N> or <PL...> is its gender for the game's articles, as on the disc
+
+Dizzy Stomp
+Taumelsprung
+
+Power Quake
+Power-Beben
+
+Damage Dodge
+Ausweicher
+
+Peekaboo
+Durchblick
+
+Pay-Off
+Schmerzgeld
+
+Speedy Spin
+Flotter Dreh
+
+Spin Attack
+Drehangriff
+
+Dizzy Attack
+Schwindelstoß
+
+Attack FX A
+Klang-FX A
+
+Attack FX B
+Klang-FX B
+
+Attack FX C
+Klang-FX C
+
+Attack FX D
+Klang-FX D
+
+Attack FX E
+Klang-FX E
+
+Fried Shroom
+<M>Röstpilz
+
+Nutty Cake
+<M>Nusskuchen
+
+Big Cookie
+<M>Riesenkeks
+
+Boiled Egg
+<N>Frühstücksei
+
+Super Soda
+<F>Superbrause
+
+Yoshi Cookie
+<M>Yoshi-Keks
+
+Deluxe Feast
+<N>Festmahl
+
+Frozen Fries
+<PL>Eispommes
+
+Potato Salad
+<M>Kartoffelsalat
+
+Hot Shroom
+<M>Scharfpilz
+
+Bland Meal
+<F>Fade Kost
+
+Yummy Meal
+<F>Leckere Kost
+
+Sweet Shroom
+<M>Süßpilz
+
+Egg Missile
+<F>Eierrakete
+
+Special Shake
+<M>Spezialshake
+
+Healthy Juice
+<M>Fitness-Saft
+
+Lime Candy
+<M>Limettendrops
+
+Lemon Candy
+<M>Zitronendrops
+
+Apple Pie
+<M>Apfelkuchen
+
+Kooky Cookie
+<M>Spinnerkeks
+
+Strange Cake
+<M>Rätselkuchen
+
+Iced Potato
+<F>Eiskartoffel
+
+Goomnut
+<F>Gumba-Nuss
+
+Melon
+<F>Melone
+
+Lime
+<F>Limette
+
+Lemon
+<F>Zitrone
+
+Apple
+<M>Apfel
+
+Strange Leaf
+<N>Rätselblatt
+
+Stinky Herb
+<N>Stinkkraut
+
+Wear this to use Dizzy Stomp, a jump that can leave an enemy dizzy. It costs 2 FP.
+Trage ihn, um Taumelsprung zu nutzen, der Gegner schwindlig machen kann. Kostet 2 BP.
+
+A jump that can leave an enemy dizzy.
+Ein Sprung, der Gegner schwindlig machen kann.
+
+Wear this to use Mega Jump, a mighty stomp. It costs 6 FP.
+Trage ihn, um Mega-Sprung zu nutzen, einen gewaltigen Stampfer. Kostet 6 BP.
+
+Wear this to use Mega Smash, a mighty hammer blow. It costs 6 FP.
+Trage ihn, um Mega-Hieb zu nutzen, einen gewaltigen Hammerschlag. Kostet 6 BP.
+
+Wear this to use Power Quake and shake every enemy on the ground or ceiling. It costs 4 FP.
+Trage ihn für Power-Beben: Es trifft alle Gegner am Boden und an der Decke. Kostet 4 BP.
+
+Wear this to use Mega Quake and rock every enemy on the ground or ceiling. It costs 7 FP.
+Trage ihn für Mega-Beben: Es erschüttert alle Gegner am Boden und an der Decke. Kostet 7 BP.
+
+Lets you use three items in one turn. It costs 6 FP.
+Damit setzt du drei Items in einer Runde ein. Kostet 6 BP.
+
+A well-timed guard takes 1 more off the damage.
+Eine gut getimte Abwehr mindert den Schaden um 1 mehr.
+
+Shows every enemy's HP in battle.
+Zeigt im Kampf die KP aller Gegner.
+
+Pays you coins after a battle for the damage you took.
+Zahlt dir nach dem Kampf Münzen für den erlittenen Schaden.
+
+Mario's Spin Dash goes farther.
+Marios Spin Dash reicht weiter.
+
+Mario's Spin Dash defeats weaker enemies on the spot.
+Marios Spin Dash besiegt schwächere Gegner auf der Stelle.
+
+Mario's Spin Dash makes an enemy dizzy before the battle.
+Marios Spin Dash macht einen Gegner schon vor dem Kampf schwindlig.
+
+Cures your ailments and restores %d FP.
+Heilt Leiden und stellt %d BP wieder her.
+
+Restores %d FP. Electrifies you, hides you or puts you to sleep.
+Gibt %d BP. Lädt dich elektrisch auf, macht dich unsichtbar oder schläfert dich ein.

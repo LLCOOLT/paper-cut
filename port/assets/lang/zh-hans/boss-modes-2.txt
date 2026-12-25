@@ -5,7 +5,7 @@ Boss modes
 头目模式
 
 Medals for every boss fight, badge kits, rests and twists in the boss rush, refights as practice, and an endless Glitz Pit with strikes, title matches and fans; once on: Modes > Battles.
-每场头目战的奖牌、徽章套装、头目连战中的休息与变化、作为练习的重新挑战，以及带有罢赛、头衔赛和粉丝的无尽 Glitz Pit ；开启后：模式 > 战斗。
+每场头目战的奖牌、徽章套装、头目连战中的休息与变化、作为练习的重新挑战，以及带有罢赛、头衔赛和粉丝的无尽斗技场；开启后：模式 > 战斗。
 
 Flower
 花朵
@@ -71,10 +71,10 @@ Encore
 安可
 
 Endless Glitz Pit: %d rounds, %d fans, %d strikes: a new best!
-无尽 Glitz Pit：%d 轮，%d 名粉丝，%d 次罢赛：新纪录！
+无尽斗技场：%d 轮，%d 名粉丝，%d 次罢赛：新纪录！
 
 Endless Glitz Pit: %d rounds, %d fans, %d strikes.
-无尽 Glitz Pit：%d 轮，%d 名粉丝，%d 次罢赛。
+无尽斗技场：%d 轮，%d 名粉丝，%d 次罢赛。
 
 %s: left. Try again from the Boss refights page.
 %s：已离开。可在「头目重战」页面再次挑战。

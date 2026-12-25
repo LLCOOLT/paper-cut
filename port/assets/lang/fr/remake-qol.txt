@@ -63,9 +63,6 @@ Morceaux du juke-box
 Heard on this file
 Entendus dans cette partie
 
-Remake: a share per Shine Sprite found
-Remake : une part par Soleil trouvé
-
 Every track
 Tous les morceaux
 
@@ -104,4 +101,3 @@ Un Soleil est encore caché : %s.
 
 A Star Piece is still hidden in %s.
 Un Morceau d'étoile est encore caché : %s.
-

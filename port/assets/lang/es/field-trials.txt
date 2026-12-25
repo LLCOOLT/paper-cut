@@ -43,7 +43,7 @@ Koops: Grotto switches
 Koops: interruptores de la gruta
 
 In Pirate's Grotto, hit both blue switches across the water with Koops's shell.
-En la Gruta Pirata, golpea los dos interruptores azules al otro lado del agua con el caparazón de Koops.
+En la Cueva de los Piratas, golpea los dos interruptores azules al otro lado del agua con el caparazón de Koops.
 
 Flurrie: Station posters
 Claudia: carteles de la estación
@@ -67,7 +67,7 @@ Ms. Mowz: Meadow finds
 Lupina: hallazgos del prado
 
 In Petal Meadows, find the five things hidden in the bushes and trees with Ms. Mowz, and pick each one up.
-En los Prados Pétalo, encuentra con Lupina las cinco cosas ocultas en arbustos y árboles, y recoge cada una.
+En la Llanura Estelar, encuentra con Lupina las cinco cosas ocultas en arbustos y árboles, y recoge cada una.
 
 Opens after chapter 5.
 Se abre tras el capítulo 5.
@@ -169,7 +169,7 @@ Goombella: Meadow Tattles
 Goomarina: señalar en el prado
 
 In Petal Meadows, Tattle a Goomba, a Spiky Goomba, a Paragoomba, a Koopa Troopa and a Bald Cleft in battle.
-En los Prados Pétalo, señala en combate cinco tipos de enemigo: Goomba, Goomba con pincho, Paragoomba, Koopa Troopa y la roca calva.
+En la Llanura Estelar, señala en combate cinco tipos de enemigo: Goomba, Goomba con pincho, Paragoomba, Koopa Troopa y la roca calva.
 
 Goombella: Sewer Tattles
 Goomarina: señalar en las cloacas
@@ -181,7 +181,7 @@ Yoshi: Meadow road
 Yoshi: camino del prado
 
 Ride Yoshi down Petal Meadows' road: across each of the next four fields to the fortress.
-Monta a Yoshi por el camino de los Prados Pétalo: a través de cada uno de los cuatro campos siguientes hasta la fortaleza.
+Monta a Yoshi por el camino de la Llanura Estelar: a través de cada uno de los cuatro campos siguientes hasta la fortaleza.
 
 Yoshi: Moon lap
 Yoshi: vuelta a la Luna
@@ -205,7 +205,7 @@ Ms. Mowz: Jungle finds
 Lupina: hallazgos de la jungla
 
 On Keelhaul Key, find the five things hidden in the jungle's bushes and trees with Ms. Mowz, and pick each one up.
-En la Isla Quilla, encuentra con Lupina las cinco cosas ocultas en los arbustos y árboles de la jungla, y recoge cada una.
+En la Isla Trópico, encuentra con Lupina las cinco cosas ocultas en los arbustos y árboles de la jungla, y recoge cada una.
 
 Opens after chapter 2.
 Se abre tras el capítulo 2.
@@ -227,3 +227,6 @@ I'm the field trials coach! I time partners' field skills on courses all over th
 
 Needs chapter 1 finished.
 Necesita el capítulo 1 terminado.
+
+That one doesn't count: do it inside the trial's area.
+Eso no cuenta: hazlo dentro de la zona de la prueba.

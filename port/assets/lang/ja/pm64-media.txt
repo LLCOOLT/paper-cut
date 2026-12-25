@@ -76,8 +76,8 @@ Paper Mario's enemies you've met, with Goombario's Tattles.
 Paper Mario 64 badges
 マリオストーリーのバッジ
 
-With your Paper Mario ROM linked: Rowf comes from Toad Town to the Star Haven corner of Rogueport's plaza with Paper Mario badges TTYD hasn't got: Dizzy Stomp, Mega Jump, Mega Smash, Power Quake, Mega Quake, Triple Dip, Damage Dodge, Peekaboo, Pay-Off and Attack FX A to E, with their names, descriptions and icons from your ROM; with Spin Dash on, Speedy Spin, Spin Attack and Dizzy Attack too. Online only when every player has a ROM linked.
-マリオストーリーのROMをリンクすると、ワンローがキノコタウンからゴロツキタウン広場のスターヘブンの角にやって来て、TTYDにないマリオストーリーのバッジを売ります：ピヨピヨジャンプ、メガジャンプ、メガナグーリ、パワーシェイク、メガシェイク、トリプルアイテム、ダメージダウン、HPミエール、ダメージコイン、こうかおんA～E。名前・説明・アイコンはROMから。スピンダッシュがオンなら、スピードスピン、スピンアタック、ピヨピヨアタックも。オンラインでは全員がROMをリンクしているときだけ。
+With your Paper Mario ROM linked: Rowf comes from Toad Town to the Star Haven corner of Rogueport's plaza with the Paper Mario badges TTYD hasn't got: stronger jumps, hammer blows and quakes, three items in one turn, less damage taken, every enemy's HP shown, coins for the damage you take and other attack sounds; with Spin Dash on, three for it too. The icons come from your ROM, and so do the names and descriptions if it has the game's language; if not, they are Paper Cut's own. Online only when every player has a ROM linked.
+マリオストーリーのROMをリンクすると、ワンローがキノコタウンからゴロツキタウン広場のスターヘブンの角にやって来て、TTYDにないマリオストーリーのバッジを売ります：より強いジャンプ・ハンマー・じしん、1ターンにアイテム3つ、受けるダメージの軽減、敵全員のHP表示、受けたダメージの分のコイン、別の攻撃音。スピンダッシュがオンなら、そのためのバッジも3つ。アイコンはROMから。名前と説明も、ROMにゲームの言語があればROMから、なければPaper Cutのものです。オンラインでは全員がROMをリンクしているときだけ。
 
 Hello there! I'm Rowf. I've come\nall the way from Toad Town\nwith my badges.<p>Badges like these you won't\nfind anywhere around here!\nHave a look!<k>
 やあ！ ワンローだよ。\nキノコタウンから\nバッジを持ってきたんだ。<p>このあたりじゃ\n見かけないバッジばかりさ！\n見ていってよ！<k>

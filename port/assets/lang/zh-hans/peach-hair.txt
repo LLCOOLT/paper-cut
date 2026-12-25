@@ -1,0 +1,10 @@
+# Peach's hairstyle, the Wardrobe's Hairstyle row (port/src/aurora/wardrobe_aurora.c, port/src/common/peach_hair_pc.c): an English line, then its translation, then a blank line.
+
+Hairstyle
+发型
+
+Ponytail
+马尾
+
+Ponytail: her hair tied up as after her shower in the X-Naut Fortress, wherever she appears. Not on the remake look's models.
+马尾：像在X军团的根据地洗完澡后那样把头发扎起来，无论她出现在哪里。重制版外观的模型不变。

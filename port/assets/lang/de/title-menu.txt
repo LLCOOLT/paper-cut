@@ -17,3 +17,15 @@ Die Einstellungen von Paper Cut, im Buch des Spiels.
 
 This one works on the file in play: load a file, then find it in the Start menu.
 Das wirkt auf den laufenden Spielstand: lade einen und finde es dann im Startmenü.
+
+Modes use a ready-made Mario. Your saves aren't touched.
+Modi nutzen einen fertigen Mario. Dein Spielstand bleibt.
+
+Press {A} again: a ready-made Mario, your saves untouched.
+Noch einmal {A}: ein fertiger Mario, dein Spielstand bleibt.
+
+Tap again: a ready-made Mario, your saves untouched.
+Noch mal tippen: ein fertiger Mario, dein Spielstand bleibt.
+
+Click again: a ready-made Mario, your saves untouched.
+Noch mal klicken: ein fertiger Mario, dein Spielstand bleibt.

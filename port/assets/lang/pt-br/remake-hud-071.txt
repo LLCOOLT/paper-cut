@@ -1,0 +1,4 @@
+# Remake HUD's why-off line (port/src/aurora/remake_labels_aurora.c HUD_WHY, the notice and Remake menus' panel), in português do Brasil: an English line, then its translation, then a blank line.
+
+Remake HUD off: its files couldn't be read from your remake folder. Settings, Graphics, Remake menus: Rebuild remake art.
+HUD do remake desligado: os arquivos dele não puderam ser lidos da sua pasta do remake. Configurações, Gráficos, Menus do remake: Recriar os gráficos do remake.

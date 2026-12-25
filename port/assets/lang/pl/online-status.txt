@@ -129,3 +129,12 @@ Pokój jest pełny: ponowna próba...
 
 Copied for your report. Nothing was sent.
 Skopiowano do zgłoszenia. Nic nie zostało wysłane.
+
+Online play stops in about %d minutes, for today. Save now.
+Gra online kończy się na dziś za około %d min. Zapisz teraz.
+
+Online play stops in a moment, for today. Save now.
+Gra online za chwilę kończy się na dziś. Zapisz teraz.
+
+Online play stops soon: the free relay's day is used up. It starts again at %s your time.
+Gra online wkrótce się skończy: dzień darmowego przekaźnika jest wyczerpany. Zaczyna się od nowa o %s twojego czasu.

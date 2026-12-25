@@ -1,0 +1,22 @@
+# Merluvlee's hint log (port/include/port/hint_log.h): the Journal's Notes book's row and book, and the Remake rule. An English line, then its translation, then a blank line.
+
+Merluvlee's hints
+Merluvlee의 힌트
+
+The Star Piece and Shine Sprite hints Merluvlee has told you, checked off once found.
+Merluvlee가 알려 준 Star Piece와 Shine Sprite 힌트. 찾으면 체크됩니다.
+
+Merluvlee hasn't told you any yet. She reads the cards in the Rogueport Sewers.
+아직 Merluvlee에게 들은 힌트가 없습니다. Rogueport Sewers에서 카드 점을 봅니다.
+
+Up and down: a hint. Left and right: Star Pieces or Shine Sprites. {A}: her next words. {B}: back.
+위아래: 힌트. 좌우: Star Pieces 또는 Shine Sprites. {A}: 다음 말. {B}: 뒤로.
+
+Up and down: a hint. Left and right: Star Pieces or Shine Sprites. {B}: back.
+위아래: 힌트. 좌우: Star Pieces 또는 Shine Sprites. {B}: 뒤로.
+
+Remake: Merluvlee's hints
+리메이크: Merluvlee의 힌트
+
+Merluvlee never sells the same Star Piece or Shine Sprite hint twice on a file, even after you leave her room.
+Merluvlee는 한 파일에서 같은 Star Piece나 Shine Sprite 힌트를 두 번 팔지 않습니다. 방을 나간 뒤에도 마찬가지입니다.

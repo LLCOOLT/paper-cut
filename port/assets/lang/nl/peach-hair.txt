@@ -1,0 +1,10 @@
+# Peach's hairstyle, the Wardrobe's Hairstyle row (port/src/aurora/wardrobe_aurora.c, port/src/common/peach_hair_pc.c): an English line, then its translation, then a blank line.
+
+Hairstyle
+Kapsel
+
+Ponytail
+Paardenstaart
+
+Ponytail: her hair tied up as after her shower in the X-Naut Fortress, wherever she appears. Not on the remake look's models.
+Paardenstaart: haar haar opgebonden zoals na haar douche in de Kruistronaut-basis, overal waar ze verschijnt. Niet op de modellen van het remake-uiterlijk.

@@ -523,8 +523,8 @@ Hält einen Speicherzustand von jedem Raum und Kampf beim Betreten; auf dem Game
 Remake balance
 Remake-Balance
 
-The remake's battle numbers: Star Power fills as it does there (more from the crowd; less from commands, Danger and BINGO), Power Bounce's timing narrows twice as fast, First Attack costs 0 BP, and Hammer Throw always does 2 damage, through defense.
-Sternen-Energie wie im Remake (mehr vom Publikum, weniger aus Kommandos, Gefahr und BINGO), das Timing des Power-Dauz wird doppelt so schnell enger, Erstangriff für 0 OP, Hammerwurf macht immer 2 Schaden durch die Verteidigung.
+The remake's battle numbers: Star Power fills as it does there (more from the crowd; less from commands, Danger and BINGO), First Attack costs 0 BP, and Hammer Throw goes through defense, equally strong with every hammer.
+Sternen-Energie wie im Remake (mehr vom Publikum, weniger aus Kommandos, Gefahr und BINGO), Erstangriff für 0 OP, Hammerwurf geht durch die Verteidigung und ist mit jedem Hammer gleich stark.
 
 Pit of 100 Trials extras
 Extras im Duellkerker
@@ -1020,8 +1020,8 @@ Das Spiel ist letztes Mal abgestürzt
 Copy report
 Bericht kopieren
 
-Your saves are kept the same as in a folder in iCloud Drive (pick the TTYD folder the Mac version uses to share them). The newer copy of each save wins; replaced saves are kept in Backups.
-Deine Spielstände werden gleich gehalten wie in einem Ordner in iCloud Drive (wähle den TTYD-Ordner, den die Mac-Version nutzt, um sie zu teilen). Die neuere Kopie jedes Spielstands gewinnt; ersetzte Spielstände werden in Backups aufbewahrt.
+Your saves are kept the same as in a folder in iCloud Drive (pick the TTYD folder the Mac version uses to share them). When both copies changed, you're asked which to keep; the other is kept in Backups.
+Deine Spielstände werden gleich gehalten wie in einem Ordner in iCloud Drive (wähle den TTYD-Ordner, den die Mac-Version nutzt, um sie zu teilen). Haben sich beide Kopien geändert, wirst du gefragt, welche bleibt; die andere kommt zu den Sicherungen.
 
 Choose another iCloud Drive folder
 Anderen iCloud-Drive-Ordner wählen
@@ -1029,11 +1029,11 @@ Anderen iCloud-Drive-Ordner wählen
 Choose an iCloud Drive folder
 iCloud-Drive-Ordner wählen
 
-Your saves are kept the same as in iCloud Drive's TTYD folder (choose that folder on an iPhone or iPad to share them). The newer copy of each save wins; replaced saves are kept in Backups.
-Deine Spielstände werden gleich gehalten wie im TTYD-Ordner von iCloud Drive (wähle diesen Ordner auf einem iPhone oder iPad, um sie zu teilen). Die neuere Kopie jedes Spielstands gewinnt; ersetzte Spielstände werden in Backups aufbewahrt.
+Your saves are kept the same as in iCloud Drive's TTYD folder (choose that folder on an iPhone or iPad to share them). When both copies changed, you're asked which to keep; the other is kept in Backups.
+Deine Spielstände werden gleich gehalten wie im TTYD-Ordner von iCloud Drive (wähle diesen Ordner auf einem iPhone oder iPad, um sie zu teilen). Haben sich beide Kopien geändert, wirst du gefragt, welche bleibt; die andere kommt zu den Sicherungen.
 
-Your saves are kept the same as in a folder a sync service keeps the same across computers: OneDrive, Dropbox, Google Drive, Syncthing, or iCloud for Windows' iCloud Drive (its TTYD folder, to share them with a Mac or an iPhone). The newer copy of each save wins; replaced saves are kept in Backups.
-Deine Spielstände werden gleich gehalten wie in einem Ordner, den ein Sync-Dienst auf allen Computern gleich hält: OneDrive, Dropbox, Google Drive, Syncthing oder das iCloud Drive von iCloud für Windows (sein TTYD-Ordner, um sie mit einem Mac oder iPhone zu teilen). Die neuere Kopie jedes Spielstands gewinnt; ersetzte Spielstände werden in Backups aufbewahrt.
+Your saves are kept the same as in a folder a sync service keeps the same across computers: OneDrive, Dropbox, Google Drive, Syncthing, or iCloud for Windows' iCloud Drive (its TTYD folder, to share them with a Mac or an iPhone). When both copies changed, you're asked which to keep; the other is kept in Backups.
+Deine Spielstände werden gleich gehalten wie in einem Ordner, den ein Sync-Dienst auf allen Computern gleich hält: OneDrive, Dropbox, Google Drive, Syncthing oder das iCloud Drive von iCloud für Windows (sein TTYD-Ordner, um sie mit einem Mac oder iPhone zu teilen). Haben sich beide Kopien geändert, wirst du gefragt, welche bleibt; die andere kommt zu den Sicherungen.
 
 Save states are not available in this build yet.
 Speicherzustände gibt es in diesem Build noch nicht.
@@ -1855,17 +1855,17 @@ Luigi's partners
 Luigis Partner
 
 Luigi's partners from the start
-Luigi's partners from the start
+Luigis Partner von Anfang an
 
 Luigi's partners from his stories (Blooey, Jerry, Torque, Hayzee, Screamy and Patty) join you in the main game. Find each in Rogueport and talk to him. They have their own Party tab and Partner wheel set, and each one does the field job of the partner whose place he takes.
-Luigi's partners from his stories (Blooey, Jerry, Torque, Hayzee, Screamy and Patty) join you in the main game. Find each in Rogueport and talk to him. They have their own Party tab and Partner wheel set, and each one does the field job of the partner whose place he takes.
+Luigis Partner aus seinen Geschichten (Blooey, Jerry, Torque, Hayzee, Screamy und Patty) begleiten dich im Hauptspiel. Finde jeden in Rohlingen und sprich mit ihm. Sie haben ihren eigenen Team-Tab und ihr eigenes Partnerrad, und jeder übernimmt die Feldaufgabe des Partners, dessen Platz er einnimmt.
 
 All of Luigi's partners join with their Thousand-Year Door partners, without talking to them first. One who has joined stays.
-All of Luigi's partners join with their Thousand-Year Door partners, without talking to them first. One who has joined stays.
+Alle Partner von Luigi kommen mit ihren Äonentor-Partnern dazu, ohne dass du erst mit ihnen sprechen musst. Wer einmal dabei ist, bleibt.
 
 Turn on Luigi's partners and his friends in Rogueport can join you: Settings, Adventure, or the Luigi's partners pack in Presets.
 Turn on Luigi's partners and his friends in Rogueport can join you: Settings, Adventure, or the Luigi's partners pack in Presets.
 
 Blooey, Jerry, Torque, Hayzee, Screamy and Patty, found in Rogueport.
-Blooey, Jerry, Torque, Hayzee, Screamy and Patty, found in Rogueport.
+Blooey, Jerry, Torque, Hayzee, Screamy und Patty, zu finden in Rohlingen.
 

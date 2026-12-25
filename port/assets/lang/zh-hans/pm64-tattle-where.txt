@@ -1,0 +1,17 @@
+# Paper Mario 64 Tattle Log: where an enemy not met yet turns up (port/src/common/pm64_tattle_where_pc.c)
+
+Not met yet. It turns up in the Pit of 100 Trials, floors %d to %d.
+尚未遇到。它出现在100层地下城的第%d到%d层。
+
+Not met yet. It turns up in Master Quest, in chapter %d's fights.
+尚未遇到。它出现在大师任务第%d章的战斗中。
+
+Not met yet. It turns up in Master Quest, in the far rooms of the sewers under Rogueport.
+尚未遇到。它出现在大师任务中恶棍镇地下深处的房间里。
+
+Not met yet. It fights in the Glitz Pit's teams: in the endless Glitz Pit, and in Master Quest's chapter 3.
+尚未遇到。它在斗技场的队伍中战斗：无尽斗技场，以及大师任务的第3章。
+
+Not met yet. It fights in the endless Glitz Pit, and hatches from Lakitu's eggs in the Pit of 100 Trials, floors %d to %d.
+尚未遇到。它在无尽斗技场中战斗，并在100层地下城的第%d到%d层从Lakitu的蛋里孵出。
+

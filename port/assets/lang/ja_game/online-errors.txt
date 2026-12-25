@@ -131,3 +131,21 @@ Your game is still loading the host's room.
 
 The relay closed the connection: a message it couldn't split.
 リレーが　せつぞくを　とじました: わけられない　メッセージが　ありました
+
+Getting your room back...
+ルームを　とりもどして　います
+
+Its code can stay locked for up to 12 minutes after everyone has left. Start a new room to play at once.
+みんなが　でたあと　コードは　１２ふんほど　つかえないことが　あります　すぐ　あそぶなら　あたらしい　ルームを　ひらいてください
+
+That room isn't this game's to host.
+このゲームでは　そのルームを　ひらけません
+
+Start a new room to get a new code.
+あたらしい　ルームを　ひらくと　あたらしい　コードに　なります
+
+Start a new room
+あたらしい　ルームを　ひらく
+
+Opens a room with a new code to give your friends.
+ともだちに　わたす　あたらしい　コードの　ルームを　ひらきます

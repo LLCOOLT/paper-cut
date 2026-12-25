@@ -1,0 +1,28 @@
+# Practice: the Crystal Star count, and badges and key items removed (port/settings/features/practice.cpp, port/src/common/practice_edit_pc.c) (Italiano). An English line, then its translation, then a blank line.
+
+Crystal Stars: each one brings its Special move and 100 more max Star Power.
+Gemme Stella: ognuna porta la sua mossa speciale e 100 di Potere stella max in più.
+
+Badges (Remove: a worn one comes off first, its BP back):
+Tessere (Rimuovi: una indossata viene prima tolta, i suoi PT restituiti):
+
+Key items:
+Strumenti:
+
+Removing a key item the story needs can leave the file stuck. Remove asks once more.
+Rimuovere uno strumento che serve alla storia può bloccare la partita. Rimuovi chiede ancora una volta.
+
+worn
+indossata
+
+No badges.
+Nessuna tessera.
+
+No key items.
+Nessuno strumento.
+
+Drop held items down to 10 first.
+Butta oggetti finché non ne porti solo 10.
+
+Nothing there.
+Non c'è niente.

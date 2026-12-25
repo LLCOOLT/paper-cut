@@ -227,3 +227,6 @@ Jestem trenerem prób terenowych! Mierzę czas umiejętności partnerów na cał
 
 Needs chapter 1 finished.
 Potrzeba ukończonego rozdziału 1.
+
+That one doesn't count: do it inside the trial's area.
+To się nie liczy: zrób to w obszarze próby.

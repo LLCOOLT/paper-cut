@@ -47,6 +47,9 @@ uint32_t portPatchCrc32(uint32_t crc, const void* data, size_t len) {
 }
 
 #define CHUNK (1u << 20)
+/* No disc image is near this (a dual-layer Wii disc is 8.5 GB): a damaged patch can't ask for a file that fills
+ * the storage. */
+#define TARGET_MAX ((uint64_t)16 << 30)
 
 uint32_t portPatchCrc32File(const PortPatchReader* file, PortPatchProgress progress, void* user, int* ok) {
     uint8_t* buf = (uint8_t*)malloc(CHUNK);
@@ -194,6 +197,10 @@ static int outFlush(Out* o) {
 /* appends at the target's end (sequential formats: VCDIFF, BPS) */
 static int outPut(Out* o, const void* data, size_t len) {
     const uint8_t* p = (const uint8_t*)data;
+    if (len > TARGET_MAX - (o->bufAt + o->bufLen)) {
+        o->err = 1;
+        return 0;
+    }
     while (len > 0) {
         size_t room = CHUNK - o->bufLen;
         if (room == 0) {
@@ -244,7 +251,7 @@ static int outGet(Out* o, uint64_t at, uint8_t* dst, size_t len) {
 static int copySource(Out* o, const PortPatchReader* src, uint64_t at, uint64_t len, uint8_t* tmp) {
     while (len > 0) {
         const size_t n = len < CHUNK ? (size_t)len : CHUNK;
-        if (at + n > src->size || src->read(src->user, at, tmp, n) != (int64_t)n) {
+        if (at > src->size || n > src->size - at || src->read(src->user, at, tmp, n) != (int64_t)n) {
             return 0;
         }
         if (!outPut(o, tmp, n)) {
@@ -299,6 +306,9 @@ static int grow(uint8_t** p, size_t* cap, size_t want) {
     if (want > *cap) {
         size_t n = *cap ? *cap : 4096;
         uint8_t* q;
+        if (want > (1u << 30)) {
+            return 0; /* (nothing real needs it, and doubling could wrap on a 32-bit device) */
+        }
         while (n < want) {
             n *= 2;
         }
@@ -439,6 +449,9 @@ static int lzmaChunk(Lzma* z, const uint8_t* in, size_t inLen, uint8_t* out, uin
     z->rcErr = 0;
     while (done < outLen) {
         const uint32_t posState = z->total & pbMask;
+        if (z->rcErr) {
+            return 0; /* past the packed bytes */
+        }
         if (!rcBit(z, &z->probs[P_IsMatch + (z->state << 4) + posState])) {
             /* a literal */
             const uint32_t pos = z->total;
@@ -647,6 +660,7 @@ static int lzmaRun(Lzma* z) {
                 if (control == 1) {
                     z->dictPos = z->dictFull = z->total = 0;
                     z->needDictReset = 0;
+                    z->needProps = 1; /* (the old distances point past the new dictionary: a full reset comes first) */
                 } else if (z->needDictReset) {
                     return 0;
                 }
@@ -663,11 +677,12 @@ static int lzmaRun(Lzma* z) {
             }
             if (control >= 0x80) {
                 const int reset = (control >> 5) & 3;
-                const uint32_t unpacked = (((uint32_t)(control & 0x1F) << 16) | ((uint32_t)p[1] << 8) | p[2]) + 1;
+                uint32_t unpacked;
                 size_t packed, head = reset >= 2 ? 6 : 5;
                 if (left < 5) {
                     break;
                 }
+                unpacked = (((uint32_t)(control & 0x1F) << 16) | ((uint32_t)p[1] << 8) | p[2]) + 1;
                 packed = (((size_t)p[3] << 8) | p[4]) + 1;
                 if (left < head + packed) {
                     break;
@@ -861,6 +876,9 @@ static int vcVarint(Cursor* c, uint64_t* out) {
     return 0;
 }
 
+/* a window's three sections together, and each one unpacked */
+#define SECTION_MAX (512u << 20)
+
 /* a varint inside a decoded section */
 typedef struct Sect {
     const uint8_t* p;
@@ -1031,11 +1049,11 @@ static int vcApply(const PortPatchReader* patch, const PortPatchReader* source, 
                 goto done;
             }
             if (ind & 1) {
-                if (segPos + segLen > source->size) {
+                if (segPos > source->size || segLen > source->size - segPos) {
                     WHY("This patch is for a bigger disc image than yours: it doesn't match your disc.");
                     goto done;
                 }
-            } else if (segPos + segLen > o->size) {
+            } else if (segPos > o->size || segLen > o->size - segPos) {
                 WHY("This patch is damaged (window %llu).", (unsigned long long)windows);
                 goto done;
             }
@@ -1057,7 +1075,8 @@ static int vcApply(const PortPatchReader* patch, const PortPatchReader* source, 
             }
             want = ((uint32_t)b[0] << 24) | ((uint32_t)b[1] << 16) | ((uint32_t)b[2] << 8) | b[3];
         }
-        if (lens[0] + lens[1] + lens[2] > (512u << 20)) {
+        if (lens[0] > SECTION_MAX || lens[1] > SECTION_MAX || lens[2] > SECTION_MAX ||
+            lens[0] + lens[1] + lens[2] > SECTION_MAX) {
             WHY("This patch is damaged (window %llu).", (unsigned long long)windows);
             goto done;
         }
@@ -1077,7 +1096,7 @@ static int vcApply(const PortPatchReader* patch, const PortPatchReader* source, 
                 if (delta & (1 << k)) {
                     /* compressed: its decoded size, then the compressed bytes */
                     uint64_t size;
-                    if (sec[k] == NULL || !sectVarint(s[k], &size) || size > (512u << 20) ||
+                    if (sec[k] == NULL || !sectVarint(s[k], &size) || size > SECTION_MAX ||
                         !grow(&decoded[k], &decodedCap[k], (size_t)size + 1) ||
                         !lzmaDecode(sec[k], s[k]->p + s[k]->at, s[k]->len - s[k]->at, decoded[k], (size_t)size)) {
                         WHY("This patch is damaged (its compressed data, window %llu).", (unsigned long long)windows);
@@ -1110,12 +1129,12 @@ static int vcApply(const PortPatchReader* patch, const PortPatchReader* source, 
                     WHY("This patch is damaged (window %llu).", (unsigned long long)windows);
                     goto done;
                 }
-                if (made + size > tgtLen) {
+                if (size > tgtLen - made) {
                     WHY("This patch is damaged (window %llu).", (unsigned long long)windows);
                     goto done;
                 }
                 if (type == VC_ADD) {
-                    if (data.at + size > data.len) {
+                    if (size > data.len - data.at) {
                         WHY("This patch is damaged (window %llu).", (unsigned long long)windows);
                         goto done;
                     }
@@ -1272,7 +1291,8 @@ static int bpsApply(const PortPatchReader* patch, const PortPatchReader* source,
         return PORT_PATCH_FAILED;
     }
     c.end = patch->size - 12;
-    if (!bpsNumber(&c, &s) || !bpsNumber(&c, &t) || !bpsNumber(&c, &meta) || meta > c.end - c.pos) {
+    if (!bpsNumber(&c, &s) || !bpsNumber(&c, &t) || !bpsNumber(&c, &meta) || c.pos > c.end || meta > c.end - c.pos ||
+        t > TARGET_MAX) {
         WHY("This patch is damaged (its header).");
         goto done;
     }
@@ -1284,7 +1304,7 @@ static int bpsApply(const PortPatchReader* patch, const PortPatchReader* source,
             goto done;
         }
         len = (action >> 2) + 1;
-        if (o->size + len > t) {
+        if (o->size > t || len > t - o->size) {
             WHY("This patch is damaged (it makes more than it says).");
             goto done;
         }
@@ -1407,6 +1427,9 @@ static int copyWhole(const PortPatchReader* source, Out* o, PortPatchProgress pr
 
 /* writes bytes over the copy (after outFlush: straight to the writer) */
 static int putAt(Out* o, uint64_t at, const void* data, size_t len) {
+    if (at > TARGET_MAX || len > TARGET_MAX - at) {
+        return 0; /* a place no image has */
+    }
     if (!o->w->write(o->w->user, at, data, len)) {
         return 0;
     }
@@ -1443,7 +1466,9 @@ static int ipsApply(const PortPatchReader* patch, const PortPatchReader* source,
             uint8_t t[3];
             if (c.end - c.pos == 3 && curRead(&c, t, 3)) {
                 const uint64_t newSize = ((uint64_t)t[0] << 16) | ((uint32_t)t[1] << 8) | t[2];
-                o->size = newSize; /* (a truncation: the caller cuts the file there) */
+                if (newSize < o->size) {
+                    o->size = newSize; /* (a truncation: the caller cuts the file there) */
+                }
             }
             r = PORT_PATCH_OK;
             break;
@@ -1507,7 +1532,7 @@ static int ppfProbe(const PortPatchReader* patch, PortPatchInfo* info, uint64_t*
         if (patch->size >= 8) {
             uint8_t t[8];
             if (patch->read(patch->user, patch->size - 8, t, 8) == 8 && memcmp(t, ".DIZ", 4) == 0) {
-                *recordsEnd = patch->size - (le32(t + 4) + 38);
+                *recordsEnd = patch->size - ((uint64_t)le32(t + 4) + 38);
             }
         }
     } else if (*version == 3) {
@@ -1587,6 +1612,10 @@ static int ppfApply(const PortPatchReader* patch, const PortPatchReader* source,
         }
         if (undo) {
             c.pos += (uint64_t)len;
+        }
+        if (off > TARGET_MAX) {
+            r = PORT_PATCH_FAILED;
+            break;
         }
         if (!putAt(o, off, buf, (size_t)len)) {
             WHY("The new image couldn't be written (is the storage full?).");
@@ -1743,6 +1772,10 @@ typedef struct Fst {
     uint32_t dolAt, fstAt;
 } Fst;
 
+/* Far above any real disc's files and paths: a damaged table can't cost the memory or the evening. */
+#define FST_MAX 0x40000u
+#define FST_PATH_MAX 1024
+
 static int readFst(const PortPatchReader* img, Fst* f, char* why, size_t whySize) {
     uint8_t h[0x440];
     memset(f, 0, sizeof(*f));
@@ -1767,7 +1800,7 @@ static int readFst(const PortPatchReader* img, Fst* f, char* why, size_t whySize
     }
     f->raw[f->size] = 0;
     f->count = be32(f->raw + 8);
-    if (f->count == 0 || (uint64_t)f->count * 12 > f->size) {
+    if (f->count == 0 || f->count > FST_MAX || (uint64_t)f->count * 12 > f->size) {
         free(f->raw);
         f->raw = NULL;
         WHY("This GameCube disc image's file table is damaged.");
@@ -1776,12 +1809,20 @@ static int readFst(const PortPatchReader* img, Fst* f, char* why, size_t whySize
     return 1;
 }
 
-/* every file's full path, by entry ("" for directories); NULL if out of memory or damaged */
+static void freePaths(char** p, uint32_t n) {
+    uint32_t i;
+    for (i = 0; p != NULL && i < n; i++) {
+        free(p[i]);
+    }
+    free(p);
+}
+
+/* every file's full path, by entry (NULL for directories); NULL if out of memory or damaged */
 static char** fstPaths(const Fst* f) {
     char** paths = (char**)calloc(f->count, sizeof(char*));
     uint32_t* dirEnd = (uint32_t*)calloc(f->count + 1, sizeof(uint32_t));
     char** dirName = (char**)calloc(f->count + 1, sizeof(char*));
-    int depth = 0;
+    int depth = 0, bad = 0;
     uint32_t i;
     const char* names = (const char*)f->raw + f->count * 12;
     const uint32_t namesLen = f->size - f->count * 12;
@@ -1804,8 +1845,9 @@ static char** fstPaths(const Fst* f) {
             depth--;
         }
         len = strlen(dirName[depth]) + 1 + strlen(name) + 1;
-        full = (char*)malloc(len);
+        full = len <= FST_PATH_MAX ? (char*)malloc(len) : NULL;
         if (full == NULL) {
+            bad = 1;
             break;
         }
         snprintf(full, len, "%s/%s", dirName[depth], name);
@@ -1813,6 +1855,7 @@ static char** fstPaths(const Fst* f) {
             const uint32_t next = be32(e + 8);
             if (next <= i || next > f->count || depth + 1 > (int)f->count) {
                 free(full);
+                bad = 1;
                 break;
             }
             depth++;
@@ -1828,15 +1871,11 @@ static char** fstPaths(const Fst* f) {
     }
     free(dirEnd);
     free(dirName);
-    return paths;
-}
-
-static void freePaths(char** p, uint32_t n) {
-    uint32_t i;
-    for (i = 0; p != NULL && i < n; i++) {
-        free(p[i]);
+    if (bad) {
+        freePaths(paths, f->count);
+        return NULL;
     }
-    free(p);
+    return paths;
 }
 
 static int lowerEq(const char* a, const char* b) {
@@ -1879,7 +1918,7 @@ int portDiscListFiles(const PortPatchReader* image, PortDiscFileFn onFile, void*
     paths = fstPaths(&f);
     if (paths == NULL) {
         free(f.raw);
-        WHY("Out of memory.");
+        WHY("This GameCube disc image's file table is damaged.");
         return PORT_PATCH_FAILED;
     }
     for (i = 1; i < f.count; i++) {
@@ -1923,8 +1962,12 @@ int portDiscDiff(const PortPatchReader* source, const PortPatchReader* target, P
     b = (uint8_t*)malloc(CHUNK);
     sp = fstPaths(&s);
     tp = fstPaths(&t);
-    if (a == NULL || b == NULL || sp == NULL || tp == NULL) {
+    if (a == NULL || b == NULL) {
         WHY("Out of memory.");
+        goto done;
+    }
+    if (sp == NULL || tp == NULL) {
+        WHY(sp == NULL ? "This GameCube disc image's file table is damaged." : "The patched image's file table is damaged.");
         goto done;
     }
     /* the parts outside the file system: the header (its ID apart), bi2, the apploader, main.dol */

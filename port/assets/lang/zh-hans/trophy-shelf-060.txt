@@ -20,7 +20,7 @@ Best time to the top: %s.
 登顶最佳时间：%s。
 
 Pit of 100 Trials in co-op: the deepest floor reached is %d.
-合作模式的 Pit of 100 Trials：到达的最深层为 %d。
+合作模式的100层地下城：到达的最深层为 %d。
 
 Best time to the bottom: %s.
 到底最佳时间：%s。

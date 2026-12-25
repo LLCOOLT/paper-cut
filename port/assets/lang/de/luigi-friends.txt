@@ -45,7 +45,7 @@ Ink Squirt
 Ink Squirt
 
 Inks every foe on the ground:\nthey get dizzy and can miss.
-Spritzt alle Gegner am Boden an:\nSie werden schwindlig und\nverfehlen manchmal.
+Bespritzt alle am Boden: Sie werden\nschwindlig und verfehlen manchmal.
 
 Press <icon PAD_A 0.6 1 2 6> over and over to\nfill the gauge before time\nruns out!
 Drücke <icon PAD_A 0.6 1 2 6> immer wieder,\num die Anzeige zu füllen, bevor\ndie Zeit abläuft!
@@ -54,7 +54,7 @@ Tentacle Hold
 Tentacle Hold
 
 Wraps one foe up tight: it can't\nmove for a turn (two at Ultra).
-Fesselt einen Gegner fest: Er kann\nsich einen Zug lang nicht\nbewegen (zwei bei Ultra).
+Fesselt einen Gegner: Er kann sich\neinen Zug nicht bewegen (Ultra: zwei).
 
 Press <icon PAD_A 0.6 1 2 6> just as his\ntentacles close around\nthe foe!
 Drücke <icon PAD_A 0.6 1 2 6> genau dann, wenn sich\nseine Tentakel um den\nGegner schließen!
@@ -175,3 +175,28 @@ Drücke die Tasten, sobald\nsie erscheinen!
 
 Screamy senses something hidden.\nHold <icon PAD_X 0.6 1 2 6> to Look!
 Screamy spürt etwas Verborgenes.\nHalte <icon PAD_X 0.6 1 2 6> zum Suchen!
+
+# Ultra moves (12-17): Jerry's Demolition, Torque's Shell Drop
+
+Demolition
+Demolition
+
+Goes off through a foe's armor:\nits Defense drops for 2 turns.
+Geht durch die Panzerung eines\nGegners: Abwehr sinkt 2 Züge.
+
+Press the buttons as they\nappear to pack the charge!
+Drücke die Tasten, sobald sie\nerscheinen, um die Ladung\nzu stopfen!
+
+Shell Drop
+Shell Drop
+
+Drops out of the rafters onto\none foe. Flyers and spikes too.
+Fällt von der Decke auf einen\nGegner. Auch Flieger und Stacheln.
+
+Press <icon PAD_A 0.6 1 2 6> just as\nTorque hits!
+Drücke <icon PAD_A 0.6 1 2 6>, genau wenn\nSchraub aufschlägt!
+
+# Spike Guard's action command line (12-17)
+
+Press <icon PAD_A 0.6 1 2 6> when Torque's\nshell glints!
+Drücke <icon PAD_A 0.6 1 2 6>, wenn Schraubs\nPanzer aufblitzt!

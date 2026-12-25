@@ -1,0 +1,25 @@
+# Mods' music (ja_game: the JP release's game font, hiragana and katakana): an English line, then its translation, then a blank line.
+
+music track
+きょく
+
+music tracks
+きょく
+
+%d music file from mods plays first (the Mods page lists it).
+MODの　おんがくファイル　%d　こが　さきに　ながれます　（MODページに　いちらんが　あります）
+
+%d music files from mods play first (the Mods page lists them).
+MODの　おんがくファイル　%d　こが　さきに　ながれます　（MODページに　いちらんが　あります）
+
+Reads WAV, OGG, OPUS, MP3 and FLAC files.
+WAV　OGG　OPUS　MP3　FLACファイルを　よみこみます
+
+Reads WAV and OPUS files and some others.
+WAVと　OPUSファイル　ほか　いちぶを　よみこみます
+
+A track's readable name works too (petalburg.opus, as tracks.txt shows it), and a .loop file of the same name can give its loop.
+きょくの　よみやすい　なまえでも　かまいません　（tracks.txtの　とおり　petalburg.opus　など）　おなじ　なまえの　.loop　ファイルで　ループを　していできます
+
+Online: yours alone (it only changes what you hear), so it needn't match.
+オンライン：じぶんだけの　ものなので　（きこえる　おとだけが　かわります）　そろえる　ひつようは　ありません

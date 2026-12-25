@@ -1,0 +1,28 @@
+# Tattle Log, Paper Mario 64 page: the newcomers' own Tattles, their place and line (port/src/common/pm64_newcomers_pc.c, port/src/aurora/pm64_journal_aurora.c) (Polski). An English line, then its translation, then a blank line.
+
+That's a Groove Guy. It's a Shy Guy who just can't stop dancing! It tackles, or it twirls so fast that the spin hits all of us at once. Take it down before it finds its rhythm. ...Its footwork is actually pretty good, though.
+To Groove Guy. Shy Guy, który po prostu nie może przestać tańczyć! Szarżuje albo kręci się tak szybko, że ten obrót trafia nas wszystkich naraz. Pokonaj go, zanim złapie rytm. ...Choć kroki ma całkiem niezłe.
+
+That's a Spy Guy, a Shy Guy dressed up to sneak around in the bushes. Some keep their distance and shoot a slingshot, others run up and bonk you with a mallet. Look at what it's holding and you'll know which!
+To Spy Guy, Shy Guy przebrany, żeby skradać się w krzakach. Niektórzy trzymają się z daleka i strzelają z procy, inni podbiegają i walą młotkiem. Zobacz, co trzyma, a będziesz wiedzieć, który to!
+
+That's a Pyro Guy. It's a Shy Guy that's on fire... all the time! Its tackle burns, and it hits a lot harder than the plain ones. Get rid of it first, before it singes somebody.
+To Pyro Guy. Shy Guy, który płonie... cały czas! Jego szarża parzy i trafia dużo mocniej niż u zwykłych. Pozbądź się go najpierw, zanim kogoś przypali.
+
+That's a Medi Guy, a Shy Guy with a propeller who plays doctor. Once it's hurt, it patches itself right back up, so don't spread your hits around: finish it off in one go. Its own swoop barely stings.
+To Medi Guy, Shy Guy ze śmigłem, który bawi się w lekarza. Kiedy oberwie, sam się łata, więc nie rozkładaj ciosów: wykończ go za jednym zamachem. Jego własny lot nurkowy ledwo boli.
+
+That's a Clubba. They're big, tough guards who swing a huge spiked club, and that swing really hurts. They aren't that hard to knock over, though. Hit it hard and fast, before it gets a second swing in.
+To Clubba. Wielcy, twardzi strażnicy, którzy wymachują ogromną kolczastą maczugą, a taki cios naprawdę boli. Nie tak trudno ich jednak przewrócić. Uderz mocno i szybko, zanim zamachnie się drugi raz.
+
+That's a Duplighost. Where it comes from, it disguises itself as your friends to trick you! This one just leaps at you in a big flying tackle. It has a lot of HP for a ghost, so get ready for a long fight.
+To Duplighost. Tam, skąd pochodzi, przebiera się za twoich przyjaciół, żeby cię oszukać! Ten tylko skacze na ciebie wielkim latającym atakiem. Jak na ducha ma dużo HP, więc szykuj się na długą walkę.
+
+That's a Spear Guy, a Shy Guy from the jungle with a mask and a long spear. It runs straight up to you and jabs. It has to come close to hit, so give it a good whack while it's in reach!
+To Spear Guy, Shy Guy z dżungli w masce i z długą włócznią. Biegnie prosto na ciebie i dźga. Musi podejść blisko, żeby trafić, więc przyłóż mu porządnie, póki jest w zasięgu!
+
+Not met yet. It joins fights in the Pit of 100 Trials from floor %d on, and in Master Quest from chapter %d on.
+Jeszcze nie spotkany. Dołącza do walk w Pit of 100 Trials od piętra %d, a w Master Quest od rozdziału %d.
+
+Fights with its own moves
+Walczy własnymi ruchami

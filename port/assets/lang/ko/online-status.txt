@@ -129,3 +129,12 @@ The room is full: trying again...
 
 Copied for your report. Nothing was sent.
 보고용으로 복사했습니다. 아무것도 보내지 않았습니다.
+
+Online play stops in about %d minutes, for today. Save now.
+오늘의 온라인 플레이는 약 %d분 후에 끝납니다. 지금 저장하세요.
+
+Online play stops in a moment, for today. Save now.
+오늘의 온라인 플레이는 곧 끝납니다. 지금 저장하세요.
+
+Online play stops soon: the free relay's day is used up. It starts again at %s your time.
+온라인 플레이가 곧 끝납니다: 무료 릴레이 서버의 오늘 사용량이 다 찼습니다. 내 시간으로 %s에 다시 시작됩니다.

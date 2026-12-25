@@ -10,6 +10,10 @@ void portSettingsTabs(bool inGame);
 // windows, as they do the settings page's (settings_ui.cpp, touchToMouse).
 extern bool gPortLauncherShown;
 
+// The current ImGui window, drawn over the running game, is a finger's too where it lies: called in it each frame it is
+// drawn. Without it a tap there goes to the game's on-screen controls and never presses its buttons.
+void portUiNoteWindow();
+
 // A finger that lands in this rectangle (screen points; given each frame it is drawn, kept a frame) stays a
 // press however it moves, as a scroll bar's drag needs: touchToMouse makes no wheel of it.
 void portUiTouchHoldArea(float x0, float y0, float x1, float y1);
@@ -70,6 +74,8 @@ std::string portCrashScrub(std::string text);
 // no clean exit (Safe graphics, the other graphics API on Android, the record), over the launcher once.
 void portFlightRecordButtons();
 void portFlightOfferDraw(float scale);
+// A linked game's folder of which only a part could be read: said once at the start, with its picker (your_games.cpp)
+void portLinkedPartDraw(float scale);
 // After a start that died before its first frame (port/include/port/boot_fail.h): its line and Turn on Safe
 // graphics (when it is off), in the recovery screen (crash_report.cpp) and the offer (safe_graphics.cpp).
 // $TTYD_BOOT_FAIL_OFFER_PRESS=safe presses it after 30 frames (tests).
@@ -112,7 +118,8 @@ int portRecoveryDraw(const PortRecoveryResume& resume, float scale, bool modal, 
 // crash_report.cpp's parts, for Report a problem
 std::string portCrashSystemText();   // the version, package, game, system and graphics adapter (not scrubbed)
 std::string portCrashSettingsText(); // settings.txt's number values only
-std::string portCrashReportText();   // last_crash.txt, scrubbed ("" none)
+std::string portCrashReportText();   // last_crash.txt, scrubbed ("" none), after portCrashReportAge's line
+std::string portCrashReportAge();    // "(this report: written <when>; the last run's crash | an older run's...)" 
 std::string portUrlEncode(const std::string& text);
 std::string portZipStored(const std::vector<std::pair<std::string, std::string>>& files);
 

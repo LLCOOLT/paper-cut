@@ -6,6 +6,7 @@
  * game plays. */
 #include "port/item_wheel.h"
 #include "port/labs.h"
+#include "port/lent_moves.h"
 #include "port/companion.h"
 #include "port/gameplus.h"
 #include "port/menu_buttons.h"
@@ -26,7 +27,6 @@
 #include "mario/mario_party.h"
 #include "mario/mario_pouch.h"
 #include "mario/mariost.h"
-#include "mot/mot_slit.h"
 #include <dolphin/pad.h>
 #include <math.h>
 #include <stdio.h>
@@ -139,7 +139,9 @@ static int targetFor(int id) {
 /* R is Mario's own in the field: Paper Mode (with the Paper Curse R turns him sideways at once: mot_slit.c
  * marioSlitButton, from stand or walk) and its Tube Mode, and while he is paper, a tube, a plane or a boat. A hold
  * of R there was the transform's, not the wheel's: it popped "no item in the bag can be used here", and with usable
- * items the ring could open mid-Paper Mode (test infra #3c). Another key bound to the wheel still opens it. */
+ * items the ring could open mid-Paper Mode (test infra #3c). Another key bound to the wheel still opens it. Asked by
+ * the move alone, his own or lent by a mode, not by whether R turns him this very frame: a hold begun in the air, in
+ * a scene or as a partner's move starts is still meant for Paper Mode. */
 static int marioTakesR(void) {
     const MarioWork* m = marioGetPtr();
     if (m == NULL) {
@@ -150,7 +152,25 @@ static int marioTakesR(void) {
         (m->dispFlags & MARIO_DISP_FLAG_SLIT)) {
         return 1;
     }
-    return marioSlitAbilityChk() && marioSlitButton() != 0; /* (turning paper this frame) */
+    return portMoveHas(ITEM_PAPER_CURSE);
+}
+
+/* A refusal is said once: again only after the ring has opened, or a minute later. R is held for many things (a
+ * player looking for Paper Mode held it again and again and had the same words over the picture each time). */
+#define SAY_AGAIN 3600
+static const char* sSaid;
+static u32 sSaidAt;
+
+static void sayWhy(const char* why) {
+    const u32 now = gp != NULL ? (u32)gp->retraceCount : 0;
+    if (why == NULL || (why == sSaid && now - sSaidAt < SAY_AGAIN)) {
+        return;
+    }
+    sSaid = why;
+    sSaidAt = now;
+    printf("[itemwheel] not opened: %s\n", why);
+    fflush(stdout);
+    portSaveStateNotice(portTr(why));
 }
 
 /* R is someone else's now: a battle's, a menu's or a choice's (the Start menu's pages, the Quests book, a
@@ -311,6 +331,7 @@ void portItemWheelPad(PADStatus* pads) {
         if (n > 0 && fieldFree()) {
             int i;
             sW.open = 1;
+            sSaid = NULL;
             sW.choice = -1;
             printf("[itemwheel] open: %d items:", n);
             for (i = 0; i < n; i++) {
@@ -319,11 +340,8 @@ void portItemWheelPad(PADStatus* pads) {
             printf("\n");
             fflush(stdout);
         } else if (!sW.told) {
-            const char* why = portItemWheelWhyNot();
             sW.told = 1;
-            if (why != NULL) {
-                portSaveStateNotice(portTr(why));
-            }
+            sayWhy(portItemWheelWhyNot());
         }
     }
     if (!sW.open) {

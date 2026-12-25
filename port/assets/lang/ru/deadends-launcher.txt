@@ -1,9 +1,6 @@
 # DRAFT, review: pending. Machine-assisted Russian for Paper Cut's own menus: every line below needs a native speaker's review (docs/TRANSLATING.md, ru/GLOSSARY.md).
 # deadends-launcher: see tools/port/gen_lang.py
 
-Put the disc image in this folder, then press Add again: %s
-Положи образ диска в эту папку, затем снова нажми «Добавить»: %s
-
 The file picker didn't open (%s). Put the disc image in this folder, then press Add again: %s
 Выбор файла не открылся (%s). Положи образ диска в эту папку, затем снова нажми «Добавить»: %s
 

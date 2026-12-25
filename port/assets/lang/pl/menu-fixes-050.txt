@@ -139,7 +139,7 @@ Italiano
 Italiano
 
 日本語
-日本語
+Japoński
 
 Endless Glitz Pit: %d rounds won, a new best!
 Endless Glitz Pit: wygrane rundy: %d, nowy rekord!

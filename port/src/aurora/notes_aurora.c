@@ -1526,7 +1526,9 @@ void portNotesFrame(void) {
     if (sFaced >= 0 && !sBusy) { /* (the game's own "!" as an effect draws it: its render kind 8) */
         Vec at = sAt[sFaced];
         at.y += NOTE_MARK_UP;
+        portDispEffects(1); /* (after a remake room's light, as the game's: dispdrv.h) */
         dispEntry(CAMERA_3D, dispCalcZ(&at), 8, markDisp, (void*)(intptr_t)sFaced);
+        portDispEffects(0);
     }
     if (sCount > 0 || sView.open || sWheel.open || sWheel.saidFor > 0 || sWheelUi.live || sWheelUi.closing ||
         sSaidUi.live || sSaidUi.closing) { /* (and while the wheel or its notice closes) */

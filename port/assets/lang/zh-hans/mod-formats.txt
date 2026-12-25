@@ -199,7 +199,7 @@ Settings > Display > Frame rate (60 and more)
 设置 > 画面 > 帧率（60 及以上）
 
 Skip any scene (Settings > Helpers) and Start in Rogueport (Settings > Adventure)
-跳过任意剧情（设置 > 辅助）和从 Rogueport 开始（设置 > 冒险）
+跳过任意剧情（设置 > 辅助）和从恶棍镇开始（设置 > 冒险）
 
 Action commands: attacks and guards (Settings > Accessibility)
 动作指令：攻击和防御（设置 > 辅助功能）

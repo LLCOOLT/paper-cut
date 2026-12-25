@@ -26,7 +26,7 @@ Beat The Master's third round in his dojo.
 しはんの　どうじょうで　３かいめの　しはんに　かつ
 
 Welcome to my dojo, Mario! My students and I have come all the way from Toad Town.<p>Beat Chan, then Lee, then me in three rounds. Each win earns you a rank, all the way to my Diploma!<k>
-わしの　どうじょうへ　ようこそ\nマリオ！　でしたちと　はるばる\nキノコタウンから　きたのじゃ<p>チャン　リー　そして　わしと\n３かい　しょうぶじゃ　かつたびに\nだんを　さずけ　さいごは　めんきょかいでんじゃ！<k>
+わしの　どうじょうへ　ようこそ\nマリオ！　でしたちと　はるばる\nキノコタウンから　きたのじゃ<p>チャン　リー　そして　わしと\n３かい　しょうぶじゃ　かつたびに\nだんを　さずけ　さいごは　めんきょかいでん！<k>
 
 First, Chan. Ready to fight?<o>
 まずは　チャンじゃ\nしょうぶ　するか？<o>

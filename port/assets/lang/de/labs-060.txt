@@ -237,17 +237,17 @@ Räume in deinem Netzwerk
 Find and join rooms on your own network without a code.
 Finde Räume in deinem eigenen Netzwerk und tritt ohne Code bei.
 
-Meet other players in a shared Rogueport before playing; once on: the Online page.
-Triff vor dem Spielen andere Spieler in einem gemeinsamen Rohlingen; eingeschaltet auf der Online-Seite.
+Meet other players in a shared Rogueport before playing; once on: the Multiplayer page.
+Triff vor dem Spielen andere Spieler in einem gemeinsamen Rohlingen; eingeschaltet auf der Mehrspieler-Seite.
 
 Friends and letters
 Freunde und Briefe
 
-Players you played with are remembered, to invite again or write letters to; once on: the Online page.
-Spieler, mit denen du gespielt hast, werden gemerkt, um sie wieder einzuladen oder ihnen Briefe zu schreiben; eingeschaltet auf der Online-Seite.
+Players you played with are remembered, to invite again or write letters to; once on: the Multiplayer page.
+Spieler, mit denen du gespielt hast, werden gemerkt, um sie wieder einzuladen oder ihnen Briefe zu schreiben; eingeschaltet auf der Mehrspieler-Seite.
 
-Hides room codes and names on screen while you stream; once on: the Online page.
-Verbirgt Raumcodes und Namen auf dem Bildschirm, während du streamst; eingeschaltet auf der Online-Seite.
+Hides room codes and names on screen while you stream; once on: the Multiplayer page.
+Verbirgt Raumcodes und Namen auf dem Bildschirm, während du streamst; eingeschaltet auf der Mehrspieler-Seite.
 
 Choose whom to watch
 Wählen, wem du zusiehst

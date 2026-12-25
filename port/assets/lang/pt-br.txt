@@ -523,8 +523,8 @@ Guarda um save state de cada sala e batalha ao entrar; na tela de Game Over, {Y}
 Remake balance
 Equilíbrio do Remake
 
-The remake's battle numbers: Star Power fills as it does there (more from the crowd; less from commands, Danger and BINGO), Power Bounce's timing narrows twice as fast, First Attack costs 0 BP, and Hammer Throw always does 2 damage, through defense.
-Os números de batalha do Remake: o Star Power enche como lá (mais da plateia; menos dos comandos, do Danger e do BINGO), o ritmo do Power Bounce aperta duas vezes mais rápido, o First Attack custa 0 BP e o Hammer Throw sempre causa 2 de dano, atravessando a defesa.
+The remake's battle numbers: Star Power fills as it does there (more from the crowd; less from commands, Danger and BINGO), First Attack costs 0 BP, and Hammer Throw goes through defense, equally strong with every hammer.
+Os números de batalha do Remake: o Star Power enche como lá (mais da plateia; menos dos comandos, do Danger e do BINGO), o First Attack custa 0 BP e o Hammer Throw atravessa a defesa, igualmente forte com qualquer martelo.
 
 Pit of 100 Trials extras
 Extras do Pit of 100 Trials
@@ -1018,8 +1018,8 @@ O jogo travou da última vez
 Copy report
 Copiar relatório
 
-Your saves are kept the same as in a folder in iCloud Drive (pick the TTYD folder the Mac version uses to share them). The newer copy of each save wins; replaced saves are kept in Backups.
-Seus saves ficam iguais aos de uma pasta no iCloud Drive (escolha a pasta TTYD que a versão de Mac usa para compartilhá-los). A cópia mais nova de cada save vence; saves substituídos ficam em Backups.
+Your saves are kept the same as in a folder in iCloud Drive (pick the TTYD folder the Mac version uses to share them). When both copies changed, you're asked which to keep; the other is kept in Backups.
+Seus saves ficam iguais aos de uma pasta no iCloud Drive (escolha a pasta TTYD que a versão de Mac usa para compartilhá-los). Se as duas cópias mudaram, pergunta qual manter; a outra fica nos backups.
 
 Choose another iCloud Drive folder
 Escolher outra pasta do iCloud Drive
@@ -1027,11 +1027,11 @@ Escolher outra pasta do iCloud Drive
 Choose an iCloud Drive folder
 Escolher uma pasta do iCloud Drive
 
-Your saves are kept the same as in iCloud Drive's TTYD folder (choose that folder on an iPhone or iPad to share them). The newer copy of each save wins; replaced saves are kept in Backups.
-Seus saves ficam iguais aos da pasta TTYD do iCloud Drive (escolha essa pasta num iPhone ou iPad para compartilhá-los). A cópia mais nova de cada save vence; saves substituídos ficam em Backups.
+Your saves are kept the same as in iCloud Drive's TTYD folder (choose that folder on an iPhone or iPad to share them). When both copies changed, you're asked which to keep; the other is kept in Backups.
+Seus saves ficam iguais aos da pasta TTYD do iCloud Drive (escolha essa pasta num iPhone ou iPad para compartilhá-los). Se as duas cópias mudaram, pergunta qual manter; a outra fica nos backups.
 
-Your saves are kept the same as in a folder a sync service keeps the same across computers: OneDrive, Dropbox, Google Drive, Syncthing, or iCloud for Windows' iCloud Drive (its TTYD folder, to share them with a Mac or an iPhone). The newer copy of each save wins; replaced saves are kept in Backups.
-Seus saves ficam iguais aos de uma pasta que um serviço de sincronização mantém igual entre computadores: OneDrive, Dropbox, Google Drive, Syncthing ou o iCloud Drive do iCloud para Windows (a pasta TTYD dele, para compartilhá-los com um Mac ou iPhone). A cópia mais nova de cada save vence; saves substituídos ficam em Backups.
+Your saves are kept the same as in a folder a sync service keeps the same across computers: OneDrive, Dropbox, Google Drive, Syncthing, or iCloud for Windows' iCloud Drive (its TTYD folder, to share them with a Mac or an iPhone). When both copies changed, you're asked which to keep; the other is kept in Backups.
+Seus saves ficam iguais aos de uma pasta que um serviço de sincronização mantém igual entre computadores: OneDrive, Dropbox, Google Drive, Syncthing ou o iCloud Drive do iCloud para Windows (a pasta TTYD dele, para compartilhá-los com um Mac ou iPhone). Se as duas cópias mudaram, pergunta qual manter; a outra fica nos backups.
 
 Save states are not available in this build yet.
 Save states ainda não estão disponíveis nesta build.

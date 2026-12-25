@@ -1,0 +1,88 @@
+# rando-more-finds: the randomizer's More finds and More partners (rando_more_finds.cpp, port/src/common/rando_pool_pc.c); see tools/port/gen_lang.py
+
+More finds
+みつかる　ものを　ふやす
+
+More partners
+なかまを　ふやす
+
+Shop finds
+おみせでも　みつかる
+
+Pit and Dazzle
+ダンジョンと　キラロ
+
+PM64 badges
+ＰＭ６４の　バッジ
+
+A Crystal Star can be anywhere, and a chapter's end gives something else. Only in Paper Cut's open world.
+スターストーンが　どこにでも　あり　ステージの　さいごでは　べつの　ものが　てに　はいります　Paper Cutの　オープンワールドだけです
+
+The badges Paper Cut adds can be found anywhere.
+Paper Cutが　たした　バッジが　どこでも　みつかります
+
+The badges you made in the badge maker can be found anywhere.
+じぶんで　つくった　バッジが　どこでも　みつかります
+
+Paper Mario 64's badges can be found anywhere.
+Paper Mario 64の　バッジが　どこでも　みつかります
+
+A shop's shelf can hold any find, sold once. What you need to finish costs nothing there.
+おみせの　たなに　なんでも　１回だけ　ならびます　クリアに　ひつような　ものは　タダです
+
+The Pit of 100 Trials' and Dazzle's rewards take part, never with anything you need to finish.
+１００かい　ダンジョンと　キラロの　ごほうびも　くわわります　クリアに　ひつような　ものは　はいりません
+
+Each Paper Mario 64 partner waits somewhere, and joins once found.
+Paper Mario 64の　なかまが　どこかで　まっていて　みつけると　くわわります
+
+Each Pixl waits somewhere, and joins once found.
+フェアリンが　どこかで　まっていて　みつけると　くわわります
+
+Each of Luigi's partners waits somewhere, and joins Luigi once found.
+ルイージの　なかまが　どこかで　まっていて　みつけると　ルイージに　くわわります
+
+Kersti waits somewhere, and joins once found.
+ルーシーが　どこかで　まっていて　みつけると　くわわります
+
+More things the randomizer hides, and more places for them.
+ランダマイザーが　かくす　ものと　ばしょを　ふやします
+
+Partners to find around the world.
+せかいの　どこかで　みつかる　なかまです
+
+Link your Paper Mario 64 first: Settings, Games and mods.
+さきに　Paper Mario 64を　リンクしてください　せっていの　ゲームと　MOD
+
+Link your Super Paper Mario first: Settings, Games and mods.
+さきに　Super Paper Marioを　リンクしてください　せっていの　ゲームと　MOD
+
+Link your Paper Mario: Sticker Star first: Settings, Games and mods.
+さきに　Paper Mario Sticker Starを　リンクしてください　せっていの　ゲームと　MOD
+
+Turn on Paper Cut's open world first.
+さきに　Paper Cutの　オープンワールドを　オンに　してください
+
+Not on this device
+この　たんまつに　ない　もの
+
+This seed holds things from %s, not on this device. They show as Mysteries and are kept; the seed can be finished without them.
+この　シードには　%sの　ものが　ありますが　この　たんまつには　ありません　ナゾとして　でて　なくなりません　なくても　クリアできます
+
+%s was found! They join once %s is linked.
+%sを　みつけた！　%sを　リンクすると　くわわります
+
+%s was found! They join once they're turned on in the settings.
+%sを　みつけた！　せっていで　オンに　すると　くわわります
+
+%s was found! They wait until %s is back.
+%sを　みつけた！　%sが　もどるまで　まっています
+
+A partner from %s, who joins once it is linked.
+%sの　なかま　リンクすると　くわわります
+
+Paper Mario 64 partner
+Paper Mario 64の　なかま
+
+You got %s!
+%sを　てに　いれた！

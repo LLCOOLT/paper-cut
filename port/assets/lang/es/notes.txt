@@ -4,8 +4,8 @@
 Paper notes
 Notas de papel
 
-Notes other players left on the ground, from set phrases, and yours for them: stand by one and press L to read and rate it, hold L elsewhere for a quick wheel of notes to leave, or use the Start menu's Online tab. Off, none are fetched or shown.
-Notas que otros jugadores dejaron en el suelo, con frases fijas, y las tuyas para ellos: ponte junto a una y pulsa L para leerla y valorarla, mantén L en otro sitio para una rueda rápida de notas que dejar, o usa la pestaña En línea del menú Start. Desactivado, no se cargan ni se muestran.
+Notes other players left on the ground, from set phrases, and yours for them: stand by one and press L to read and rate it, hold L elsewhere for a quick wheel of notes to leave, or use the Start menu's Multiplayer tab. Off, none are fetched or shown.
+Notas que otros jugadores dejaron en el suelo, con frases fijas, y las tuyas para ellos: ponte junto a una y pulsa L para leerla y valorarla, mantén L en otro sitio para una rueda rápida de notas que dejar, o usa la pestaña Multijugador del menú Start. Desactivado, no se cargan ni se muestran.
 
 Read paper notes with A
 Leer notas de papel con A

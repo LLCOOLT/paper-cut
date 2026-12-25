@@ -1,0 +1,28 @@
+# Tattle Log, Paper Mario 64 page: the newcomers' own Tattles, their place and line (port/src/common/pm64_newcomers_pc.c, port/src/aurora/pm64_journal_aurora.c) (Français). An English line, then its translation, then a blank line.
+
+That's a Groove Guy. It's a Shy Guy who just can't stop dancing! It tackles, or it twirls so fast that the spin hits all of us at once. Take it down before it finds its rhythm. ...Its footwork is actually pretty good, though.
+C'est un Groove Guy. Un Maskass qui ne peut pas s'arrêter de danser ! Il fonce sur toi, ou il tourbillonne si vite que sa toupie nous touche tous à la fois. Mets-le K.O. avant qu'il trouve son rythme. ...Il danse plutôt bien, cela dit.
+
+That's a Spy Guy, a Shy Guy dressed up to sneak around in the bushes. Some keep their distance and shoot a slingshot, others run up and bonk you with a mallet. Look at what it's holding and you'll know which!
+C'est un Spy Guy, un Maskass déguisé pour se faufiler dans les buissons. Certains restent à distance et tirent au lance-pierre, d'autres accourent et te frappent avec un maillet. Regarde ce qu'il tient et tu sauras lequel c'est !
+
+That's a Pyro Guy. It's a Shy Guy that's on fire... all the time! Its tackle burns, and it hits a lot harder than the plain ones. Get rid of it first, before it singes somebody.
+C'est un Pyro Guy. Un Maskass en feu... tout le temps ! Sa charge brûle, et il frappe bien plus fort que les Maskass ordinaires. Débarrasse-toi de lui en premier, avant qu'il roussisse quelqu'un.
+
+That's a Medi Guy, a Shy Guy with a propeller who plays doctor. Once it's hurt, it patches itself right back up, so don't spread your hits around: finish it off in one go. Its own swoop barely stings.
+C'est un Medi Guy, un Maskass à hélice qui joue au docteur. Dès qu'il est blessé, il se soigne tout seul, alors ne disperse pas tes coups : achève-le d'un seul coup. Son piqué à lui fait à peine mal.
+
+That's a Clubba. They're big, tough guards who swing a huge spiked club, and that swing really hurts. They aren't that hard to knock over, though. Hit it hard and fast, before it gets a second swing in.
+C'est un Clubba. De grands gardes costauds qui balancent une énorme massue à pointes, et ce coup-là fait vraiment mal. Ils ne sont pas si durs à renverser, cela dit. Frappe fort et vite, avant qu'il puisse frapper une deuxième fois.
+
+That's a Duplighost. Where it comes from, it disguises itself as your friends to trick you! This one just leaps at you in a big flying tackle. It has a lot of HP for a ghost, so get ready for a long fight.
+C'est un Duplighost. D'où il vient, il se déguise en tes amis pour te piéger ! Celui-ci se contente de te sauter dessus en plaquage volant. Il a beaucoup de PV pour un fantôme, alors prépare-toi à un long combat.
+
+That's a Spear Guy, a Shy Guy from the jungle with a mask and a long spear. It runs straight up to you and jabs. It has to come close to hit, so give it a good whack while it's in reach!
+C'est un Spear Guy, un Maskass de la jungle avec un masque et une longue lance. Il court droit sur toi et te pique. Il doit s'approcher pour frapper, alors tape-le bien pendant qu'il est à ta portée !
+
+Not met yet. It joins fights in the Pit of 100 Trials from floor %d on, and in Master Quest from chapter %d on.
+Pas encore croisé. Il rejoint les combats du Puits des 100 épreuves à partir de l'étage %d, et de Master Quest à partir du chapitre %d.
+
+Fights with its own moves
+Se bat avec ses propres attaques

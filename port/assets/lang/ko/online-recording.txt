@@ -1,0 +1,14 @@
+# The online recording (port/settings/features/net_feel.cpp, port/src/common/net_feel_pc.c), in Korean: an English line, then its translation, then a blank line.
+# DRAFT, review: pending. Machine-assisted: needs a native speaker's review (docs/TRANSLATING.md).
+
+Online recording
+온라인 기록
+
+Writes down how each online game feels: delay, stalls and jumps. Numbers only: no names, codes or addresses. It stays on this device: you send it yourself, with Report a problem or from its folder.
+온라인 플레이가 어땠는지 적어 둡니다: 지연, 멈춤, 튐. 숫자만 있으며 이름, 코드, 주소는 없습니다. 이 기기에만 남습니다. 문제 보고나 해당 폴더에서 직접 보내세요.
+
+Open the recordings folder
+기록 폴더 열기
+
+how the last online game felt: delay, stalls and jumps (numbers only)
+마지막 온라인 플레이의 상태: 지연, 멈춤, 튐(숫자만)

@@ -38,3 +38,12 @@ Mettere le impostazioni di %s al posto delle tue? Prima le tue vengono salvate.
 
 Put them in
 Applicale
+
+The zip couldn't be saved there. Try again, or copy the report as text.
+Non è stato possibile salvare lo zip lì. Riprova o copia il rapporto come testo.
+
+Copy as text
+Copia come testo
+
+The report is on your clipboard: paste it where you were asked for it.
+Il rapporto è negli appunti: incollalo dove ti è stato chiesto.

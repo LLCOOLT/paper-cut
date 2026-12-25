@@ -1,0 +1,22 @@
+# Merluvlee's hint log (port/include/port/hint_log.h): the Journal's Notes book's row and book, and the Remake rule. An English line, then its translation, then a blank line.
+
+Merluvlee's hints
+メルルンの　ヒント
+
+The Star Piece and Shine Sprite hints Merluvlee has told you, checked off once found.
+メルルンが　おしえてくれた　ほしのかけらと　シャインの　ヒント　みつけたら　チェックが　つきます
+
+Merluvlee hasn't told you any yet. She reads the cards in the Rogueport Sewers.
+メルルンからは　まだ　なにも　きいていません　ゴロツキタウン地下で　うらないを　しています
+
+Up and down: a hint. Left and right: Star Pieces or Shine Sprites. {A}: her next words. {B}: back.
+うえ　したで　ヒント　ひだり　みぎで　ほしのかけらか　シャイン　{A}で　つづき　{B}で　もどる
+
+Up and down: a hint. Left and right: Star Pieces or Shine Sprites. {B}: back.
+うえ　したで　ヒント　ひだり　みぎで　ほしのかけらか　シャイン　{B}で　もどる
+
+Remake: Merluvlee's hints
+リメイク：メルルンの　ヒント
+
+Merluvlee never sells the same Star Piece or Shine Sprite hint twice on a file, even after you leave her room.
+メルルンは　おなじ　データで　おなじ　ヒントを　にどと　うりません　へやを　でても　おなじです

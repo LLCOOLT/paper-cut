@@ -36,3 +36,8 @@ No se pudo quitar portable.txt:
 Could not write it: 
 No se pudo escribir: 
 
+There is a User folder beside the program already, with saves and settings of its own. It is kept whole, under a name with today's date. To use that one again instead: close the game and put an empty file named portable.txt beside the program.
+Ya hay una carpeta User junto al programa, con sus propias partidas y ajustes. Se conserva entera, con un nombre que lleva la fecha de hoy. Para volver a usar esa en su lugar: cierra el juego y pon un archivo vacío llamado portable.txt junto al programa.
+
+The User folder that was there is kept whole beside it: %s. To go back to it: close the game, rename User, then name that folder User.
+La carpeta User que había se conserva entera al lado: %s. Para volver a ella: cierra el juego, cambia el nombre de User y luego llama User a esa carpeta.

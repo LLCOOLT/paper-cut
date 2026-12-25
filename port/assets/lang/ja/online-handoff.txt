@@ -104,3 +104,15 @@ They host from here, with your save as it stands. It happens at a calm moment: t
 
 Replaced: another game took this place in the room.
 置きかえられました: ほかのゲームがルームのこの場所を引き継ぎました。
+
+Your own adventure, as you left it to play online.
+自分の冒険です。オンラインで遊ぶ前のつづきからです。
+
+The game you left to play online is in Save files.
+オンラインで遊ぶ前のゲームは、セーブファイルにあります。
+
+%s, before online play
+%s (オンラインで遊ぶ前)
+
+With %s, hosted on by you
+%sと、自分がホストを引き継いだぶん

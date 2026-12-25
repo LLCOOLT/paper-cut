@@ -42,17 +42,17 @@ Its rows on a page of their own: {A} opens it, {B} comes back.
 The remake's gameplay changes: On plays it as the remake does, Custom picks them by category. How it looks is Graphics' Remake look.
 重制版的玩法改动：开启即按重制版来玩，自定义则按类别挑选。外观请见图形中的重制版外观。
 
-The remake's moves and rules on the field: enemies notice you later, pipes with A, steadier rides.
-重制版在地图上的动作与规则：敌人更晚发现你，按 A 进水管，乘坐更平稳。
+The remake's moves and rules on the field: enemies must see you, pipes with A, steadier rides, ceilings that stop Spring Jumps.
+重制版在地图上的动作与规则：敌人看见才会察觉，按 A 进水管，乘坐更平稳，天花板会挡住 Spring Jump。
 
-The remake's battle rules: guard stances, the FP cost shown first, hazards and sleep as it has them.
-重制版的战斗规则：防御架势、先显示 FP 消耗，机关与睡眠也照重制版。
+The remake's battle rules: guard stances, the FP cost shown first, hazards and sleep as it has them. Running away gets harder each time.
+重制版的战斗规则：防御架势、先显示 FP 消耗，机关与睡眠也照重制版。每次逃跑后，下一次会更难。
 
 Enemies and bosses as the remake changed them, Doopliss and the Glitz Pit's among them.
 重制版改动过的敌人与首领，包括多普利斯与格斗场的对手。
 
-The remake's new pipes, shortcuts, blocks, ambushes and merchants.
-重制版新增的水管、捷径、砖块、伏击与商人。
+The remake's new pipes, shortcuts, blocks, ambushes and merchants, its Great Tree and Palace of Shadow music, and jumps over railings and off stairs.
+重制版新增的水管、捷径、砖块、伏击与商人，它的 Great Tree 与黑暗宫殿音乐，以及跳过栏杆、跳下楼梯。
 
 Items, badges, shops and coin rewards as the remake has them.
 道具、徽章、商店与金币奖励照重制版。
@@ -60,8 +60,8 @@ Items, badges, shops and coin rewards as the remake has them.
 The remake's small comforts: level-ups heal everyone, Left and Right page lists, and more.
 重制版的小便利：升级时全员恢复、左右翻列表等。
 
-Mail that doesn't stop you, and marks over things to talk to or check.
-不会让你停下的邮件，以及可交谈或调查之物上方的标记。
+Mail that doesn't stop you, marks over things to talk to or check, and the remake's place names.
+不会让你停下的邮件，可交谈或调查之物上方的标记，以及重制版地名。
 
 Saving and collectibles
 存档与收集

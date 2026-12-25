@@ -107,7 +107,7 @@ Niveau %d
 %d max. BP
 
 Pit of 100 Trials: floor %d
-Pit of 100 Trials: laag %d
+Honderdlagenkerker: laag %d
 
 A partner at Ultra Rank
 Een partner op ultraniveau

@@ -1,0 +1,13 @@
+# The trophy room's Art page, a chapter at a time (trophy_room_aurora.c, art_gallery.cpp). An English line, then its translation, then a blank line.
+
+With the remake linked: the trophy room's wall has the remake's Art Gallery, its concept art and sketches read from your own copy. A chapter's pieces open once it's done and all its Star Pieces are found.
+Mit verknüpftem Remake: Die Wand im Trophäenraum zeigt die Kunstgalerie des Remakes, Konzeptgrafiken und Skizzen aus deiner eigenen Kopie. Die Bilder eines Kapitels öffnen sich, sobald es geschafft ist und alle seine Sternsplitter gefunden sind.
+
+Finish this chapter and find all of its Star Pieces (%d of %d).
+Schließe dieses Kapitel ab und finde alle seine Sternsplitter (%d von %d).
+
+Find every Star Piece in Rogueport and below it (%d of %d).
+Finde alle Sternsplitter in Rohlingen und darunter (%d von %d).
+
+Finish the game.
+Schließe das Spiel ab.

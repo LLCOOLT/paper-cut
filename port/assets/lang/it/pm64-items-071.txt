@@ -1,0 +1,172 @@
+# Paper Mario 64's badges and food in Paper Cut's own words, for when the linked game has no text in the game's language or none is linked (port/src/common/pm64_badges_pc.c, pm64_food_pc.c). A food's <M>, <F>, <N> or <PL...> is its gender for the game's articles, as on the disc
+
+Dizzy Stomp
+Salto vertigine
+
+Power Quake
+Super sisma
+
+Damage Dodge
+In guardia
+
+Peekaboo
+Bubusettete
+
+Pay-Off
+Risarcimento
+
+Speedy Spin
+Giro veloce
+
+Spin Attack
+Colpo rotante
+
+Dizzy Attack
+Giro stordente
+
+Attack FX A
+Suono colpo A
+
+Attack FX B
+Suono colpo B
+
+Attack FX C
+Suono colpo C
+
+Attack FX D
+Suono colpo D
+
+Attack FX E
+Suono colpo E
+
+Fried Shroom
+Fungo saltato
+
+Nutty Cake
+Torta di noci
+
+Big Cookie
+Biscottone
+
+Boiled Egg
+Uovo sodo
+
+Super Soda
+Super gassosa
+
+Yoshi Cookie
+Biscotto Yoshi
+
+Deluxe Feast
+Gran banchetto
+
+Frozen Fries
+Patatine gelate
+
+Potato Salad
+Insalata di patate
+
+Hot Shroom
+Fungo piccante
+
+Bland Meal
+Piatto insipido
+
+Yummy Meal
+Piatto gustoso
+
+Sweet Shroom
+Fungo dolce
+
+Egg Missile
+Uovo missile
+
+Special Shake
+Super frullato
+
+Healthy Juice
+Succo sano
+
+Lime Candy
+Bonbon al lime
+
+Lemon Candy
+Bonbon al limone
+
+Apple Pie
+Torta di mele
+
+Kooky Cookie
+Biscotto matto
+
+Strange Cake
+Torta strana
+
+Iced Potato
+Patata gelata
+
+Goomnut
+Noce Goomba
+
+Melon
+Melone
+
+Lime
+Lime
+
+Lemon
+Limone
+
+Apple
+Mela
+
+Strange Leaf
+Foglia strana
+
+Stinky Herb
+Erba puzzona
+
+Wear this to use Dizzy Stomp, a jump that can leave an enemy dizzy. It costs 2 FP.
+Equipala per usare Salto vertigine, un salto che può stordire un nemico. Costa 2 PF.
+
+A jump that can leave an enemy dizzy.
+Un salto che può stordire un nemico.
+
+Wear this to use Mega Jump, a mighty stomp. It costs 6 FP.
+Equipala per usare Megasalto, un pestone possente. Costa 6 PF.
+
+Wear this to use Mega Smash, a mighty hammer blow. It costs 6 FP.
+Equipala per usare Megamartellata, una martellata possente. Costa 6 PF.
+
+Wear this to use Power Quake and shake every enemy on the ground or ceiling. It costs 4 FP.
+Equipala per usare Super sisma e scuotere tutti i nemici a terra o sul soffitto. Costa 4 PF.
+
+Wear this to use Mega Quake and rock every enemy on the ground or ceiling. It costs 7 FP.
+Equipala per usare Megasisma e travolgere tutti i nemici a terra o sul soffitto. Costa 7 PF.
+
+Lets you use three items in one turn. It costs 6 FP.
+Permette di usare tre oggetti in un turno. Costa 6 PF.
+
+A well-timed guard takes 1 more off the damage.
+Una difesa a tempo toglie 1 danno in più.
+
+Shows every enemy's HP in battle.
+Mostra i PV di tutti i nemici in battaglia.
+
+Pays you coins after a battle for the damage you took.
+Dopo la battaglia ti dà monete per i danni subiti.
+
+Mario's Spin Dash goes farther.
+Lo Spin Dash di Mario arriva più lontano.
+
+Mario's Spin Dash defeats weaker enemies on the spot.
+Lo Spin Dash di Mario sconfigge subito i nemici più deboli.
+
+Mario's Spin Dash makes an enemy dizzy before the battle.
+Lo Spin Dash di Mario stordisce un nemico prima della battaglia.
+
+Cures your ailments and restores %d FP.
+Cura i tuoi malanni e ripristina %d PF.
+
+Restores %d FP. Electrifies you, hides you or puts you to sleep.
+Ripristina %d PF. Ti elettrizza, ti rende invisibile o ti addormenta.

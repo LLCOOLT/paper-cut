@@ -22,8 +22,8 @@ Sweet Treat에서 독버섯이 2개 떨어집니다(원래 3개).
 Remake: Mystery
 리메이크: Mystery
 
-Mystery picks from a better pool: no Dried Shroom, more attack items, and stronger ones after the fourth Crystal Star.
-Mystery의 결과가 좋아집니다: Dried Shroom 없음, 공격 아이템 증가, 네 번째 Crystal Star 이후 더 강한 것.
+Mystery picks from a better pool: no Dried Shroom, more attack items, and stronger ones after the fourth Crystal Star. With the remake linked, the items are its own.
+Mystery의 결과가 좋아집니다: Dried Shroom 없음, 공격 아이템 증가, 네 번째 Crystal Star 이후 더 강한 것. 리메이크를 연결하면 리메이크의 아이템이 나옵니다.
 
 Remake: lottery prizes
 리메이크: 복권 상품
@@ -34,8 +34,8 @@ The lottery's top prize is Lucky Day and the second Power Plus (swapped).
 Remake: Pit shop
 리메이크: Pit 상점
 
-Charlieton in the Pit of 100 Trials also sells Ultra Shrooms and Jammin' Jelly.
-Pit of 100 Trials의 Charlieton이 Ultra Shroom과(와) Jammin' Jelly도 팝니다.
+Charlieton in the Pit of 100 Trials also sells Ultra Shrooms and Jammin' Jelly. With a linked remake, his goods and prices are the remake's.
+100층 던전의 Charlieton이 Ultra Shroom과(와) Jammin' Jelly도 팝니다. 리메이크를 연결하면 상품과 가격이 리메이크와 같아집니다.
 
 Remake: Trouble rewards
 리메이크: 고민 보상
@@ -46,8 +46,8 @@ A Trouble that pays 20 coins pays 30.
 Remake: boss coins
 리메이크: 보스 코인
 
-Bosses pay coins: 50 in chapters 1 and 2, 100 in 3 to 5, 200 after (Bonetail 999).
-보스가 코인을 줍니다: 챕터 1·2는 50, 3~5는 100, 그 이후는 200(Bonetail은(는) 999).
+Bosses and every fight in the Pit of 100 Trials pay a bounty of coins. With the remake linked, the amounts are its own.
+보스와 100층 던전의 모든 전투가 현상금 코인을 줍니다. 리메이크를 연결하면 금액이 리메이크와 같아집니다.
 
 Remake: keep coins when fleeing
 리메이크: 도망쳐도 코인 유지
@@ -64,8 +64,8 @@ Stage hazards (fire jets, falling scenery, fog and the like) ignore defense.
 Remake: deep sleep
 리메이크: 깊은 잠
 
-A hit wakes a sleeping enemy or ally 20 % of the time (was 50 %).
-잠든 적이나 동료가 공격을 받고 깰 확률이 20 %입니다(원래 50 %).
+Mario's and a partner's attacks never wake a sleeping enemy, and a charged attacker's always do. Other hits mostly wake it less often, by the kind of hit.
+마리오와 동료의 공격은 잠든 적을 깨우지 않고, 힘을 모은 공격자의 공격은 항상 깨웁니다. 다른 공격은 종류에 따라 대체로 덜 깨웁니다.
 
 Remake: Bob-omb blasts
 리메이크: Bob-omb 폭발
@@ -82,8 +82,8 @@ Buzzy Beetle, Spike Top과(와) 그 계열은 폭발에 면역입니다.
 Remake: Flower Fuzzies
 리메이크: 플라워Fuzzy
 
-Flower Fuzzies go for Mario's FP only, never the partner.
-플라워Fuzzy은(는) 마리오의 FP만 노리고 동료는 노리지 않습니다.
+Flower Fuzzies drain Mario's FP only, never the partner. Their magic still hits both.
+플라워Fuzzy은(는) 마리오의 FP만 노리고 동료는 노리지 않습니다. 마법은 여전히 둘 다 맞힙니다.
 
 Remake: Bandit loot
 리메이크: Bandit의 전리품
@@ -229,8 +229,8 @@ Star Power 반짝임이 게이지에 닿은 후에야 적의 턴이 시작됩니
 Remake: Doopliss
 리메이크: Doopliss
 
-Running away from Doopliss is easier, and in his chapter 4 fight he holds a Life Shroom.
-Doopliss에게서 도망가기가 쉬워지고, 챕터 4 전투에서는 Life Shroom을(를) 가지고 있습니다.
+Run Away starts with a full gauge in the fight where Doopliss can't be hurt. In his second fight he gets up again until Vivian has joined Mario.
+Doopliss에게 피해를 줄 수 없는 전투에서는 도망 게이지가 가득 찬 채로 시작합니다. 두 번째 전투에서는 Vivian이 Mario와 합류할 때까지 다시 일어납니다.
 
 Immunity crossed out
 면역 취소선 표시
@@ -241,20 +241,20 @@ While picking a target, the statuses it can't take from the move show crossed ou
 Less flashing
 섬광 줄이기
 
-Screen flashes, lightning and bright bursts at a quarter of their strength.
-화면 섬광, 번개, 밝은 폭발을 4분의 1 강도로.
+Flashes, lightning and bright bursts at a quarter of their strength. No curtains, page turns or blinking in the launcher and menus.
+섬광, 번개, 밝은 폭발을 4분의 1 강도로. 런처와 메뉴의 막, 책장 넘김, 깜박임도 없앱니다.
 
 Remake: Doopliss's surprise attack
 리메이크: Doopliss의 기습
 
 In the Twilight Trail shed, Doopliss's surprise attack takes 1 HP from Mario before the fight.
-Twilight Trail의 오두막에서 Doopliss의 기습이 전투 전에 마리오의 HP를 1 깎습니다.
+어둑어둑 도로의 오두막에서 Doopliss의 기습이 전투 전에 마리오의 HP를 1 깎습니다.
 
 Remake: Glitz Pit conditions
-리메이크: Glitz Pit 조건
+리메이크: 투기장 조건
 
-The Iron Adonises' match always asks for a partner's FP move, Rawk Hawk's has no condition, and the first cake in the locker room gives no Star Power.
-Iron Adonis 경기는 항상 동료의 FP 기술을 요구하고, Rawk Hawk 경기는 조건이 없으며, 대기실의 첫 케이크는 Star Power을(를) 주지 않습니다.
+The Iron Adonises ask for a partner's move in the minor league only, Rawk Hawk's match has no condition, the last conditions don't come back soon, and the first cake in the locker room gives no Star Power.
+Iron Adonis는 마이너 리그에서만 동료의 기술을 요구하고, Rawk Hawk 경기는 조건이 없으며, 최근 조건은 한동안 다시 나오지 않고, 대기실의 첫 케이크는 Star Power을(를) 주지 않습니다.
 
 Remake: stagehands
 리메이크: 무대 스태프
@@ -280,14 +280,14 @@ Ultra Boots이(가) 있을 때 Spring Jump은(는) 마리오가 가만히 서 �
 <p>\nThis is the title match, so\nthere are no special\nconditions. Just win!\n<k>\n<p>\nNow go out there and bring\nthe house down, all right?\n<k>
 <p>\n타이틀 매치니까\n특별한 조건은\n없습니다. 이기기만 하세요!\n<k>\n<p>\n자, 나가서 관중을\n열광시켜 주세요, 아시겠죠?\n<k>
 
-<p>\nHere's the deal, son: this time\nI want your partner to use\none of their FP moves, OK?\n<k>\n<p>\nThose iron boys don't feel a\nthing from your boots, so\nlet your buddy shine!\n<k>
-<p>\n이번엔 말이야, 자네.\n동료가 FP 기술을\n한 번 써 줬으면 해, 알았지?\n<k>\n<p>\n저 철인들은 부츠로는\n꿈쩍도 안 하거든.\n동료가 활약할 차례야!\n<k>
+<p>\nHere's the deal, son: this time\nI want your partner to attack\nor use a support move, OK?\n<k>\n<p>\nThose iron boys don't feel a\nthing from your boots, so\nlet your buddy shine!\n<k>
+<p>\n이번엔 말이야, 자네.\n동료가 공격하거나 지원 기술을\n써 줬으면 해, 알았지?\n<k>\n<p>\n저 철인들은 부츠로는\n꿈쩍도 안 하거든.\n동료가 활약할 차례야!\n<k>
 
-<p>\nOne thing: for this battle,\nI'd like your partner to use\none of their FP moves, OK?\n<k>\n<p>\nNow go out there and bring\nthe house down, all right?\n<k>
-<p>\n하나만요: 이번 배틀에서는\n동료가 FP 기술을\n한 번 써 줬으면 합니다, 괜찮죠?\n<k>\n<p>\n자, 나가서 관중을\n열광시켜 주세요, 아시겠죠?\n<k>
+<p>\nOne thing: for this battle,\nI'd like your partner to attack\nor use a support move, OK?\n<k>\n<p>\nNow go out there and bring\nthe house down, all right?\n<k>
+<p>\n하나만요: 이번 배틀에서는\n동료가 공격하거나 지원 기술을\n써 줬으면 합니다, 괜찮죠?\n<k>\n<p>\n자, 나가서 관중을\n열광시켜 주세요, 아시겠죠?\n<k>
 
-Have your partner use an\nFP move at least once!
-동료가 FP 기술을\n한 번 이상 사용하세요!
+Have your partner attack or\nuse a support move!
+동료가 공격하거나\n지원 기술을 사용하세요!
 
 Just win the match!
 경기에서 이기기만 하세요!

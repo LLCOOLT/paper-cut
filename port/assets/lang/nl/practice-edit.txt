@@ -1,0 +1,28 @@
+# Practice: the Crystal Star count, and badges and key items removed (port/settings/features/practice.cpp, port/src/common/practice_edit_pc.c) (Nederlands). An English line, then its translation, then a blank line.
+
+Crystal Stars: each one brings its Special move and 100 more max Star Power.
+Crystal Stars: elke brengt zijn Special Move en 100 meer max. Star Power.
+
+Badges (Remove: a worn one comes off first, its BP back):
+Badges (Verwijderen: een gedragen badge gaat eerst af, de BP komen terug):
+
+Key items:
+Belangrijke voorwerpen:
+
+Removing a key item the story needs can leave the file stuck. Remove asks once more.
+Een belangrijk voorwerp verwijderen dat het verhaal nodig heeft, kan het bestand vast laten lopen. Verwijderen vraagt het nog een keer.
+
+worn
+gedragen
+
+No badges.
+Geen badges.
+
+No key items.
+Geen belangrijke voorwerpen.
+
+Drop held items down to 10 first.
+Laat eerst voorwerpen vallen tot je er nog 10 hebt.
+
+Nothing there.
+Daar is niets.

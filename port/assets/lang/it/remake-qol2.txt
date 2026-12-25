@@ -63,12 +63,6 @@ Negli oggetti e nelle medaglie del menu Start, Sinistra e Destra girano pagina (
 In Bowser's side-scrolling stages, {Y} on the pause screen plays the stage again from its start (a save state taken as it begins). From the next stage.
 Nei livelli a scorrimento di Bowser, {Y} nella pausa rigioca il livello dall'inizio (uno stato salvato quando comincia). Dal livello successivo.
 
-Which tracks the Jukebox lists: those heard on this file; also a share of the list for each Shine Sprite found (all with the last); or every track.
-Quali brani elenca il Jukebox: quelli ascoltati in questo file; in più una parte della lista per ogni Sole trovato (tutti con l'ultimo); oppure tutti i brani.
-
-The Journal sells a hint for 10 coins: where a Star Piece or Shine Sprite is still hidden, in this area first.
-Il Diario vende un indizio per 10 monete: dove è ancora nascosto un Frammento Stella o un Sole, prima in quest'area.
-
 Shorter Glitz Pit and train trips
 Tragitti più brevi: Arena Sbrilla e treno
 
@@ -123,5 +117,5 @@ Dalla borsa
 From storage
 Dal deposito
 
-Sell from your bag or from storage?
-Vendere dalla borsa o dal deposito?
+Sell from your bag\nor from storage?
+Vendere dalla borsa\no dal deposito?

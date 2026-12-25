@@ -124,5 +124,5 @@ Check and upload
 None for this board yet (finished runs of this version are kept in the replays folder).
 Для этой таблицы пока нет (завершённые забеги этой версии хранятся в папке повторов).
 
-Check and upload plays the run back (the game starts again): only a run that plays out the same goes on the board, with your name from the Online tab.
-«Проверить и загрузить» проигрывает забег (игра перезапускается): в таблицу попадает только забег, прошедший так же, с твоим именем со вкладки «Онлайн».
+Check and upload plays the run back (the game starts again): only a run that plays out the same goes on the board, with your name from the Multiplayer tab.
+«Проверить и загрузить» проигрывает забег (игра перезапускается): в таблицу попадает только забег, прошедший так же, с твоим именем со вкладки «Мультиплеер».

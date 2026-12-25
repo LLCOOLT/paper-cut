@@ -22,7 +22,7 @@ Palace Skip
 Palast-Skip
 
 Yoshi Skip: the west sewers' gap to Twilight Town's and Fahr Outpost's pipes without Yoshi. Early Ultra Hammer: Rogueport's roof chest with the Super Boots' spin jump. Palace Skip: from the palace's first rooms to the Shadow Queen. Paper Cut's open world only; the TTYD AP mod's logic has its own.
-Yoshi-Skip: die Lücke in der westlichen Kanalisation zu den Rohren nach Zwielichtingen und Fahr-Außenposten ohne Yoshi. Früher Ultra-Hammer: die Truhe auf Rohlingens Dach mit dem Wirbelsprung der Super-Stiefel. Palast-Skip: von den ersten Räumen des Palasts zur Schattenkönigin. Nur in Paper Cuts offener Welt; die Logik der TTYD-AP-Mod hat eigene.
+Yoshi-Skip: die Lücke in der westlichen Kanalisation zu den Rohren nach Düsterdorf und Großfrostheim ohne Yoshi. Früher Ultra-Hammer: die Truhe auf Rohlingens Dach mit dem Wirbelsprung der Super-Stiefel. Palast-Skip: von den ersten Räumen des Palasts zur Schattenkönigin. Nur in Paper Cuts offener Welt; die Logik der TTYD-AP-Mod hat eigene.
 
 Preset
 Vorlage
@@ -57,8 +57,14 @@ Seed und Einstellungen stammen jetzt aus dem Permalink.
 One text for the seed and every choice that makes the game: share it, and the same game comes out on any computer or phone of the same version.
 Ein Text für den Seed und jede Wahl, die das Spiel ausmacht: Teile ihn, und auf jedem Computer oder Handy derselben Version entsteht dasselbe Spiel.
 
-Not a permalink (they start with PC1-).
-Kein Permalink (sie beginnen mit PC1-).
+Not a permalink (they start with PC and a number, like PC1-).
+Kein Permalink (sie beginnen mit PC und einer Zahl, etwa PC1-).
+
+This permalink is from a newer Paper Cut: update to play it.
+Dieser Permalink stammt aus einem neueren Paper Cut: Aktualisiere, um ihn zu spielen.
+
+An older seed: its places are as in 0.7.0 and before. A new seed uses the newest logic.
+Ein älterer Seed: Seine Orte sind wie in 0.7.0 und früher. Ein neuer Seed nutzt die neueste Logik.
 
 Not a permalink: its settings can't be read.
 Kein Permalink: Die Einstellungen sind nicht lesbar.
@@ -160,7 +166,7 @@ Shuffle the chapter gates
 Kapiteltore mischen
 
 The sewers' four chapter pipes (to Petal Meadows, Boggly Woods, Twilight Town and Fahr Outpost) lead to one another's chapters, both ways, by the seed; each pipe still needs what its own room needs, and the logic places the items by where the pipes lead. The spoiler log says which goes where.
-Die vier Kapitelrohre der Kanalisation (zu den Blütenwiesen, dem Gruselwald, Zwielichtingen und Fahr-Außenposten) führen nach dem Seed in die Kapitel der anderen, in beide Richtungen; jedes Rohr braucht weiter, was sein Raum braucht, und die Logik verteilt die Gegenstände danach, wohin die Rohre führen. Das Spoiler-Log sagt, welches wohin führt.
+Die vier Kapitelrohre der Kanalisation (zum Feuertal, zum Wunderwald, nach Düsterdorf und nach Großfrostheim) führen nach dem Seed in die Kapitel der anderen, in beide Richtungen; jedes Rohr braucht weiter, was sein Raum braucht, und die Logik verteilt die Gegenstände danach, wohin die Rohre führen. Das Spoiler-Log sagt, welches wohin führt.
 
 Glitchless: every item where the game can be played to it. Tricks: the chosen tricks count too. No logic: items anywhere; a seed may not be finishable.
 Ohne Glitches: jeder Gegenstand, wo das Spiel hinführt. Tricks: Die gewählten Tricks zählen mit. Keine Logik: überall; ein Seed ist vielleicht nicht schaffbar.

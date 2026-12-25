@@ -1,0 +1,10 @@
+# What each link's pick wants: the remake's folder (not a game file) and the Paper Mario ROM file (port/settings/features/your_games.cpp, music.cpp) (Italiano)
+
+Needs a folder, not a game file: the whole romfs folder extracted from your own copy of the remake (sound, ui, character and map are right inside it), or the folder it's in. The base game (1.0.0), or with the 1.0.1 update merged in; not the update alone, not an .nsp or .xci, not exefs.
+Serve una cartella, non un file di gioco: l'intera cartella romfs estratta dalla tua copia del remake (sound, ui, character e map sono direttamente dentro), o la cartella che la contiene. Il gioco base (1.0.0), o con l'aggiornamento 1.0.1 integrato; non l'aggiornamento da solo, non un .nsp o .xci, non exefs.
+
+1. Pick the folder extracted from your own copy of the remake: sound, ui, character and map are right inside it.
+1. Scegli la cartella estratta dalla tua copia del remake: sound, ui, character e map sono direttamente dentro.
+
+Your own Paper Mario ROM file (.z64, .n64 or .v64; US, Japan, Europe or iQue), read on this device only into a cache in the user folder; the ROM itself isn't kept.
+Il tuo file ROM di Paper Mario (.z64, .n64 o .v64; USA, Giappone, Europa o iQue), letto solo su questo dispositivo in una cache nella cartella utente; la ROM non viene tenuta.

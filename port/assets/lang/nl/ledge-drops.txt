@@ -1,0 +1,7 @@
+# ledge-drops: see tools/port/gen_lang.py
+
+Ledge drops
+Over de reling
+
+Where the remake lets Mario jump over a railing on a balcony or stairs and drop to the floor below, the walls over the railing are gone. Walking still stops at the railing.
+Waar Mario in de remake over de reling van een balkon of trap kan springen en naar beneden kan vallen, zijn de muren boven de reling weg. Lopend houdt de reling hem nog steeds tegen.

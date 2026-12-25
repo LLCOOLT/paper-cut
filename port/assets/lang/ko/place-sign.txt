@@ -1,0 +1,10 @@
+# The small place sign (port/settings/features/place_names.cpp; 0.7.1): an English line, then its translation, then a blank line.
+
+Banner
+큰 배너
+
+Small sign
+작은 표지판
+
+The area's name each time you walk into one, not only the first: the big banner, or a small sign at the edge, as in the remake.
+처음뿐 아니라 지역에 들어갈 때마다 지역 이름을 표시합니다. 큰 배너나, 리메이크처럼 가장자리의 작은 표지판으로 나옵니다.

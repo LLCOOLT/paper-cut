@@ -1,0 +1,55 @@
+# The Multiplayer page's short pages (port/src/aurora/pause_online_pages.inc), in Nederlands: an English line, then its translation, then a blank line.
+
+Seats...
+Plaatsen...
+
+Who plays whom, Brothers mode and the team bonus.
+Wie is wie, Broersmodus en teambonus.
+
+Party and more...
+Party en meer...
+
+Party games and other ways to play.
+Partyspellen en andere manieren om te spelen.
+
+Options...
+Opties...
+
+Settings, help and a report for a problem.
+Instellingen, hulp en een rapport bij problemen.
+
+Other ways...
+Andere manieren...
+
+On this network, by address, or only to watch.
+Op dit netwerk, via adres of alleen kijken.
+
+Online options...
+Online-opties...
+
+Your name, streamer mode and who can find your room.
+Je naam, streamermodus en wie je kamer vindt.
+
+Streamer mode, see-through players and more.
+Streamermodus, doorzichtige spelers en meer.
+
+No rooms on this network
+Geen kamers op dit netwerk
+
+Play with a friend again, no code needed.
+Speel weer met een vriend, zonder code.
+
+Your own room together, with no code.
+Jullie eigen kamer, zonder code.
+
+A room with a code for your friends: up to four play.
+Een kamer met een code voor je vrienden: tot vier.
+
+Give your friends this address: Online, Other ways, then Join by address.
+Geef je vrienden dit adres: Online, Andere manieren, dan Meedoen via adres.
+
+Playing on %s's rules: Multiplayer, Options, Rules lists them.
+Je speelt met de regels van %s: Samenspel, Opties, Regels toont ze.
+
+The room's code, the invite link and your friends.
+De kamercode, de uitnodigingslink en je vrienden.

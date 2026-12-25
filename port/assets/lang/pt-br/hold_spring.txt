@@ -1,0 +1,8 @@
+# hold_spring: see tools/port/gen_lang.py
+
+Hold to Spring Jump
+Segurar para Spring Jump
+
+With the Ultra Boots, holding jump while standing is the Spring Jump: keep holding to charge it, let go to launch. A tap is still a plain jump, begun as you let go.
+Com as Botas Ultra, segurar o pulo parado é o Spring Jump: continue segurando para carregar, solte para lançar. Um toque continua sendo um pulo normal, que começa ao soltar.
+

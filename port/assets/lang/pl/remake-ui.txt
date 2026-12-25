@@ -12,8 +12,8 @@ Dymki i ramki menu odtworzone z remake'u, tworzone raz na tym urządzeniu z fold
 The remake's windows are there.
 Okna z remake'u są gotowe.
 
-The remake's windows aren't in that folder. Pick the extracted folder that has ui/cmn in it.
-W tym folderze nie ma okien z remake'u. Wybierz wypakowany folder, który zawiera ui/cmn.
+The remake's windows aren't in that folder. Pick the remake's whole romfs folder: ui/cmn is one of the folders in it.
+W tym folderze nie ma okien z remake'u. Wybierz cały folder romfs remake'u: ui/cmn to jeden z folderów w środku.
 
 Ready: %d window pieces.
 Gotowe: elementy okien: %d.

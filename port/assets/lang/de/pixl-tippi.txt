@@ -206,3 +206,39 @@ Hm ... Diesen Ort kann ich noch nicht lesen, Mario. Sehen wir uns um.
 
 {STICK}: move Tippi   {A}: Tattle   {B}: Back
 {STICK}: Tippi bewegen   {A}: Zeigen   {B}: Zurück
+
+I can feel fierce hearts all around us. Be careful, Mario.
+Ringsum spüre ich kämpferische Herzen. Sei vorsichtig, Mario.
+
+So many warm hearts up here among the stars. I feel safe, Mario.
+So viele warme Herzen hier bei den Sternen. Ich fühle mich geborgen.
+
+Every prize here remembers a brave day. Your heart does too, Mario.
+Jeder Preis hier erinnert an einen mutigen Tag. Dein Herz auch, Mario.
+
+So hushed in here... as if old stories are waiting to wake up.
+So still hier ... als warteten alte Geschichten darauf, zu erwachen.
+
+Your home, Mario... It feels so warm. No wonder you come back.
+Dein Zuhause, Mario ... So warm. Kein Wunder, dass du zurückkommst.
+
+A thousand floors, one after another... Don't wear out your heart, Mario.
+Tausend Ebenen, eine nach der anderen ... Schone dein Herz, Mario.
+
+Each floor feels different. Go gently, Mario. We only get one try.
+Jede Ebene fühlt sich anders an. Sei achtsam, wir haben nur einen Versuch.
+
+We've walked here before... but now I feel no kind hearts. Only foes.
+Hier waren wir schon ... doch jetzt spüre ich keine guten Herzen mehr.
+
+So many places stacked into one... My head is spinning, Mario.
+So viele Orte in einem ... Mir dreht sich der Kopf, Mario.
+
+Such restless hearts! Everyone here dreams of reaching the top.
+So unruhige Herzen! Alle hier träumen von ganz oben.
+
+This room is keeping a secret. Let's think it through together.
+Dieser Raum hütet ein Geheimnis. Überlegen wir gemeinsam.
+
+A quiet spot to watch and learn. Look closely, Mario.
+Ein stiller Ort zum Schauen und Lernen. Sieh genau hin, Mario.

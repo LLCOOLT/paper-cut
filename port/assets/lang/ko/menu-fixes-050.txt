@@ -139,16 +139,16 @@ Italiano
 Italiano
 
 日本語
-日本語
+일본어
 
 Endless Glitz Pit: %d rounds won, a new best!
-끝없는 Glitz Pit: %d라운드 승리, 최고 기록!
+끝없는 투기장: %d라운드 승리, 최고 기록!
 
 Endless Glitz Pit: %d rounds won.
-끝없는 Glitz Pit: %d라운드 승리.
+끝없는 투기장: %d라운드 승리.
 
 Glitz Pit team %d of %d
-Glitz Pit 팀 %d / %d
+투기장 팀 %d / %d
 
 %s: beaten again in %s.
 %s: %s에 다시 쓰러뜨림.

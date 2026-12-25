@@ -1,0 +1,109 @@
+# daynight-clock: Time of day's clock rows and the on-screen time (see tools/port/gen_lang.py)
+
+Set the time
+设定时间
+
+Moves Cycle's day to this hour now; it runs on from there. Real time always keeps your clock's.
+把循环的一天立刻调到这个钟点，从那里继续走。实时始终用你的时钟时间。
+
+Freeze time
+冻结时间
+
+Cycle's hour stays where it is until this is off, then runs on from there. A night's sleep doesn't move it either. Not in Real time.
+循环的钟点保持不动，直到关闭后再从那里继续。睡一晚也不会推进。实时模式下不适用。
+
+Show the time
+显示时间
+
+The hour, small at the top right in the field, with a sun or a moon. Hidden in battles, menus, scenes and places with their own time.
+在场景右上角小字显示时间，带太阳或月亮。战斗、菜单、过场和有自己时间的地方隐藏。
+
+Clock
+时钟
+
+How the time reads: 7:30 PM or 19:30.
+时间的显示方式：下午7:30 或 19:30。
+
+12-hour
+12小时制
+
+24-hour
+24小时制
+
+%d:%02d AM
+上午%d:%02d
+
+%d:%02d PM
+下午%d:%02d
+
+12 AM
+上午12点
+
+1 AM
+上午1点
+
+2 AM
+上午2点
+
+3 AM
+上午3点
+
+4 AM
+上午4点
+
+5 AM
+上午5点
+
+6 AM
+上午6点
+
+7 AM
+上午7点
+
+8 AM
+上午8点
+
+9 AM
+上午9点
+
+10 AM
+上午10点
+
+11 AM
+上午11点
+
+12 PM
+下午12点
+
+1 PM
+下午1点
+
+2 PM
+下午2点
+
+3 PM
+下午3点
+
+4 PM
+下午4点
+
+5 PM
+下午5点
+
+6 PM
+下午6点
+
+7 PM
+下午7点
+
+8 PM
+下午8点
+
+9 PM
+下午9点
+
+10 PM
+下午10点
+
+11 PM
+下午11点

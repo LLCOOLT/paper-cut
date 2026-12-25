@@ -3,8 +3,8 @@
 Tayce T.'s recipes
 リンダのレシピ
 
-With your Paper Mario ROM linked: Zess T. cooks Paper Mario's dishes from its recipes too: Fried Shroom, Hot Shroom, Yummy Meal, Deluxe Feast, Kooky Cookie, Super Soda and more, with their names, descriptions, icons and effects from your ROM. Rowf (Star Haven corner, Rogueport's plaza) sells the Paper Mario ingredients they need. In the Start menu's recipe book. Online only when every player has a ROM linked.
-マリオストーリーのROMをリンクすると、ナンシーがマリオストーリーのレシピで料理も作ります。名前・説明・アイコン・効果はROMのものです。材料はワンロー（ゴロツキタウン広場のスターヘイブンの角）が売ります。スタートメニューのレシピ帳にも載ります。オンラインでは全員がROMをリンクしているときだけです。
+With your Paper Mario ROM linked: Zess T. cooks Paper Mario's dishes from its recipes too. Their icons and effects come from your ROM, and so do their names and descriptions if it has the game's language; if not, they are Paper Cut's own. Rowf (Star Haven corner, Rogueport's plaza) sells the Paper Mario ingredients they need. In the Start menu's recipe book. Online only when every player has a ROM linked.
+マリオストーリーのROMをリンクすると、ナンシーがマリオストーリーのレシピで料理も作ります。アイコンと効果はROMのものです。名前と説明も、ROMにゲームの言語があればROMから、なければPaper Cutのものです。材料はワンロー（ゴロツキタウン広場のスターヘブンの角）が売ります。スタートメニューのレシピ帳にも載ります。オンラインでは全員がROMをリンクしているときだけです。
 
 You can't carry\nany more items!<k>
 これ以上\nアイテムを持てないよ！<k>

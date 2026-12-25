@@ -25,13 +25,13 @@ Warp home
 Naar huis
 
 On the Journal's map, {Z} or its key takes Mario straight to Rogueport's plaza, when fast travel could.
-Op de kaart van het Logboek brengt {Z} of zijn knop Mario meteen naar het plein van Rogueport, als snelreizen dat zou kunnen.
+Op de kaart van het Logboek brengt {Z} of zijn knop Mario meteen naar het plein van Boevechem, als snelreizen dat zou kunnen.
 
 On the Journal's map, {Z} takes Mario straight to Rogueport's plaza.
-Op de kaart van het Logboek brengt {Z} Mario meteen naar het plein van Rogueport.
+Op de kaart van het Logboek brengt {Z} Mario meteen naar het plein van Boevechem.
 
 Warp home: {Z} on the Journal's map takes Mario straight to Rogueport. Settings, Helpers, Travel and maps.
-Naar huis: {Z} op de kaart van het Logboek brengt Mario meteen naar Rogueport. Instellingen, Hulpjes, Reizen en kaarten.
+Naar huis: {Z} op de kaart van het Logboek brengt Mario meteen naar Boevechem. Instellingen, Hulpjes, Reizen en kaarten.
 
 Needs Fast travel on.
 Snelreizen moet aan staan.

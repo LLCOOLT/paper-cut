@@ -26,37 +26,37 @@ Draw a crowd of 80 or more.
 吸引80名或以上的观众。
 
 Glitz Pit career: %d coins sent home
-Glitz Pit 生涯：已寄回家%d金币
+斗技场生涯：已寄回家%d金币
 
 Glitz Pit Gazette: "%s KO'd! Who IS this new guy?"
-Glitz Pit 快报：「%s被击倒！这个新人到底是谁？」
+斗技场快报：「%s被击倒！这个新人到底是谁？」
 
 Glitz Pit Gazette: "Crowd goes wild as %s hit the mat!"
-Glitz Pit 快报：「%s倒地，观众沸腾！」
+斗技场快报：「%s倒地，观众沸腾！」
 
 Glitz Pit Gazette: "Rookie sensation topples %s!"
-Glitz Pit 快报：「新人旋风击败%s！」
+斗技场快报：「新人旋风击败%s！」
 
 Glitz Pit Gazette: "Rising star stumbles against %s!"
-Glitz Pit 快报：「新星在%s面前栽了跟头！」
+斗技场快报：「新星在%s面前栽了跟头！」
 
 Glitz Pit Gazette: "%s hand out a lesson!"
-Glitz Pit 快报：「%s给新人上了一课！」
+斗技场快报：「%s给新人上了一课！」
 
 Glitz Pit Gazette: "A LEGEND! The champ floors Grubba himself!"
-Glitz Pit 快报：「传奇诞生！冠军亲手击倒 Grubba！」
+斗技场快报：「传奇诞生！冠军亲手击倒 Grubba！」
 
 Glitz Pit Gazette: "NEW CHAMPION CROWNED!"
-Glitz Pit 快报：「新冠军诞生！」
+斗技场快报：「新冠军诞生！」
 
 Glitz Pit Gazette: "Champ keeps the belt against %s!"
-Glitz Pit 快报：「冠军击退%s，卫冕成功！」
+斗技场快报：「冠军击退%s，卫冕成功！」
 
 Glitz Pit Gazette: "Ranking shake-up! %s leapfrogged!"
-Glitz Pit 快报：「排名大洗牌！%s被越级超过！」
+斗技场快报：「排名大洗牌！%s被越级超过！」
 
 Glitz Pit Gazette: "Grudge match settled! %s humbled!"
-Glitz Pit 快报：「恩怨对决落幕！%s甘拜下风！」
+斗技场快报：「恩怨对决落幕！%s甘拜下风！」
 
 Oh, and a letter came for you. It says...
 哦对了，有你的一封信。上面写着……
@@ -284,7 +284,7 @@ Fans: %d. Sponsors: %d of 8, the next at %d fans.
 粉丝：%d。赞助商：%d／8，下一家需%d名粉丝。
 
 Fans: %d. Every sponsor in Glitzville wants you!
-粉丝：%d。Glitzville 的每家赞助商都想要你！
+粉丝：%d。乌龙街的每家赞助商都想要你！
 
 %s style. Level %d, HP %d, FP %d, BP %d.
 %s风格。等级%d，ＨＰ %d，ＦＰ %d，ＢＰ %d。
@@ -302,7 +302,7 @@ Rivals: %s. They've got it in for you.
 对手：%s。他们盯上你了。
 
 It was a pleasure, Mario. The Glitz Pit won't forget you.<k>
-很荣幸认识你，马力欧。Glitz Pit 不会忘记你的。<k>
+很荣幸认识你，马力欧。斗技场不会忘记你的。<k>
 
 That career is over: start a new one.
 这段生涯已结束：开始新的生涯吧。
@@ -323,7 +323,7 @@ Retired
 已退役
 
 A fighter's career in the Glitz Pit, about an hour: pick your matches from Grubba's offers, climb from 20th place to the belt, then defend it against remixed challengers. Between matches, one free turn: train, sign a sponsor deal or rest. The career has its own Mario; savings and prizes are sent home to your file when you leave.
-Glitz Pit 的斗士生涯，约一小时：从 Grubba 提供的比赛中挑选，从第20名一路爬到冠军腰带，然后对阵改编过的挑战者卫冕。比赛之间有一次自由回合：训练、签赞助约定或休息。生涯有自己的马力欧；离开时积蓄和奖品会寄回你的存档。
+斗技场的斗士生涯，约一小时：从 Grubba 提供的比赛中挑选，从第20名一路爬到冠军腰带，然后对阵改编过的挑战者卫冕。比赛之间有一次自由回合：训练、签赞助约定或休息。生涯有自己的马力欧；离开时积蓄和奖品会寄回你的存档。
 
 Best streak: %d   Savings to send home: %d coins   Sent home: %d coins
 最佳连胜：%d   待寄回积蓄：%d金币   已寄回：%d金币
@@ -341,37 +341,37 @@ Free turn: talk to Jolene
 自由回合：与 Jolene 交谈
 
 Glitz Pit career: the best place held is %d, with %d title defences and %d fans.
-Glitz Pit 生涯：最佳名次为%d，卫冕%d次，粉丝%d。
+斗技场生涯：最佳名次为%d，卫冕%d次，粉丝%d。
 
 Big League
 大联盟
 
 Reach the major league in a Glitz Pit career.
-在 Glitz Pit 生涯中进入大联盟。
+在斗技场生涯中进入大联盟。
 
 Champ of the Glitz Pit
-Glitz Pit 冠军
+斗技场冠军
 
 Win the champion's belt in a Glitz Pit career.
-在 Glitz Pit 生涯中赢得冠军腰带。
+在斗技场生涯中赢得冠军腰带。
 
 Hall of Famer
 名人堂成员
 
 Beat Macho Grubba's title challenge in a Glitz Pit career.
-在 Glitz Pit 生涯中击败 Macho Grubba 的挑战。
+在斗技场生涯中击败 Macho Grubba 的挑战。
 
 Sponsored
 赞助满满
 
 Sign all 8 sponsors in one Glitz Pit career.
-在一次 Glitz Pit 生涯中签下全部8家赞助商。
+在一次斗技场生涯中签下全部8家赞助商。
 
 Fast Track
 快速通道
 
 Win the belt in under an hour of a Glitz Pit career.
-在 Glitz Pit 生涯中一小时内赢得腰带。
+在斗技场生涯中一小时内赢得腰带。
 
 Talk to Grubba
 与 Grubba 交谈
@@ -407,7 +407,7 @@ Sponsor deals kept
 +%d金币已寄回家
 
 Wardrobe: the Glitz Pit theme
-衣橱：Glitz Pit 主题
+衣橱：斗技场主题
 
 3 Stylish
 3次华丽动作

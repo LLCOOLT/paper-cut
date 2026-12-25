@@ -1,0 +1,37 @@
+# whats-new-071 in the JP release's font (../ja/whats-new-071.txt's lines): see tools/port/gen_lang.py
+
+Day and night: outdoor places get sunsets and starry skies, by your clock or on a cycle.
+ひるとよる：そとに　ゆうやけや　ほしぞらが　いまの　じかんか　サイクルで
+
+Legend, a new difficulty above Expert, for anyone who wants the hardest TTYD yet.
+エキスパートの　上の　むずかしさ　レジェンド　いちばん　てごわい　ペーパーマリオRPGを
+
+Online: play again with friends without a code, less delay, and each other's battle menus.
+オンラインで　フレンドと　コードなしで　また　あそべる　おくれも　へり　おたがいの　バトルメニューも　見える
+
+New in the Wardrobe: Gold for a complete Journal, Ice Mario, Ice Luigi and Peach's ponytail.
+きせかえに　きん（きろくを　ぜんぶ　うめた人に）　アイスマリオ　アイスルイージ　ピーチの　ポニーテール
+
+Luigi, Peach and Bowser play in Super Paper Mario's own poses, from your own copy.
+ルイージ　ピーチ　クッパが　スーパーペーパーマリオの　ポーズで　うごく（じぶんの　ディスクから）
+
+Star Finder, Dazzle's new badge, chimes near the Star Pieces and Shine Sprites you've missed.
+キラロの　あたらしい　バッジ　スターさがしは　まだ　見つけていない　ほしのかけらや　シャインの　ちかくで　なる
+
+The randomizer can hide more badges, partners and Crystal Stars, and open-world dead ends are fixed.
+ランダマイザーで　もっと　たくさんの　バッジや　なかまや　スターストーンが　かくせる　オープンワールドの　いきどまりを　なおしました
+
+The remake's rooms, from your own copy, get its cameras, paper shadows and footprints.
+リメイクの　へや（じぶんの　ソフトから）に　カメラと　かみの　かげと　あしあとが　くわわる
+
+The Partner wheel opens on L, as in the remake.
+なかまホイールは　リメイクと　おなじく　Lで　ひらく
+
+Music packs, and HD texture packs for your linked games.
+おんがくパックと　リンクした　ゲームの　HDテクスチャパック
+
+Battles and high refresh rates run smoother.
+バトルと　たかい　リフレッシュレートが　よりなめらかに
+
+No more crashes at choices, and iPhone plays EU and JP discs.
+こたえを　えらぶときの　クラッシュを　なおしました　iPhoneで　EUと　JPの　ディスクも　あそべる

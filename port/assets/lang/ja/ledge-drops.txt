@@ -1,0 +1,7 @@
+# ledge-drops: see tools/port/gen_lang.py
+
+Ledge drops
+手すり越え
+
+Where the remake lets Mario jump over a railing on a balcony or stairs and drop to the floor below, the walls over the railing are gone. Walking still stops at the railing.
+リメイク版で　マリオが　バルコニーや階段の手すりを跳び越えて下の階へ降りられる場所では、手すりの上の壁がなくなります。歩くだけなら　手すりで止まります。

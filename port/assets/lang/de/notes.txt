@@ -4,8 +4,8 @@
 Paper notes
 Papiernotizen
 
-Notes other players left on the ground, from set phrases, and yours for them: stand by one and press L to read and rate it, hold L elsewhere for a quick wheel of notes to leave, or use the Start menu's Online tab. Off, none are fetched or shown.
-Notizen, die andere Spieler aus festen Sätzen auf dem Boden hinterlassen haben, und deine für sie: Stell dich zu einer und drück L, um sie zu lesen und zu bewerten, halte L anderswo für ein Schnellrad mit Notizen zum Hinterlassen, oder nutze den Online-Reiter im Startmenü. Aus: keine werden geladen oder gezeigt.
+Notes other players left on the ground, from set phrases, and yours for them: stand by one and press L to read and rate it, hold L elsewhere for a quick wheel of notes to leave, or use the Start menu's Multiplayer tab. Off, none are fetched or shown.
+Notizen, die andere Spieler aus festen Sätzen auf dem Boden hinterlassen haben, und deine für sie: Stell dich zu einer und drück L, um sie zu lesen und zu bewerten, halte L anderswo für ein Schnellrad mit Notizen zum Hinterlassen, oder nutze den Mehrspieler-Reiter im Startmenü. Aus: keine werden geladen oder gezeigt.
 
 Read paper notes with A
 Papiernotizen mit A lesen

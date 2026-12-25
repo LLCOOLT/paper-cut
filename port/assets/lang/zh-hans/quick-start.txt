@@ -5,13 +5,13 @@ Start from the beginning
 从头开始
 
 Start in Rogueport
-从 Rogueport 开始
+从恶棍镇开始
 
 Start new files in Rogueport
-新存档从 Rogueport 开始
+新存档从恶棍镇开始
 
 A new file on the file menu starts with {A} from the beginning, or with {Y} in Rogueport's plaza: the opening skipped (the letter, the ship, the harbour and Lord Crump), Goombella just joined and what the opening gives given. On: {A} starts in Rogueport and {Y} from the beginning. Not offered online or in Console-accurate mode.
-在存档菜单中新建存档时，按{A}从头开始，按{Y}则从 Rogueport 广场开始：跳过开场（信件、船、港口和 Lord Crump），Goombella 刚刚加入，开场给予的东西也已给予。开启时：{A}从 Rogueport 开始，{Y}从头开始。联机或主机原样模式中不提供。
+在存档菜单中新建存档时，按{A}从头开始，按{Y}则从恶棍镇广场开始：跳过开场（信件、船、港口和 Lord Crump），Goombella 刚刚加入，开场给予的东西也已给予。开启时：{A}从恶棍镇开始，{Y}从头开始。联机或主机原样模式中不提供。
 
 From the beginning
 从头开始

@@ -14,12 +14,12 @@ The cannon to the Moon after the ending
 엔딩 후 달로 가는 대포
 
 Once the game is beaten, Fahr Outpost's mayor offers the cannon again: Mario flies to the Moon and lands by its first crater. The story stays as it was.
-게임을 클리어하면 Fahr Outpost 촌장이 다시 대포를 권합니다. 마리오는 달로 날아가 첫 번째 크레이터 옆에 착지합니다. 이야기는 그대로 유지됩니다.
+게임을 클리어하면 땅끝 마을 촌장이 다시 대포를 권합니다. 마리오는 달로 날아가 첫 번째 크레이터 옆에 착지합니다. 이야기는 그대로 유지됩니다.
 
 After the ending, Fahr Outpost's cannon flies Mario to the Moon again; on or off: Extras > After the story.
-엔딩 후 Fahr Outpost의 대포로 다시 달에 갑니다. 켜고 끄기: 추가 요소 > 스토리 이후.
+엔딩 후 땅끝 마을의 대포로 다시 달에 갑니다. 켜고 끄기: 추가 요소 > 스토리 이후.
 
-Shall we fire you to the Moon again?
+Shall we fire you\nto the Moon again?
 다시 한번 달로 쏘아 줄까?
 
 Fire away!

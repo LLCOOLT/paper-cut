@@ -67,10 +67,10 @@ Tattle card players across your journey: who you've beaten, who's still out ther
 Les joueurs de cartes de ton voyage : qui tu as battu, qui t'attend encore et les cartes à gagner.
 
 Excess Express
-Excess Express
+Crésus'Express
 
 X-Naut Fortress
-Forteresse X-Naut
+Repaire Mégacruxis
 
 Harbour deckhand
 Matelot du port
@@ -426,8 +426,8 @@ Ho ho ! La mer est à moi, et les cartes aussi !
 Cortez's Saber
 Sabre de Cortez
 
-On the Excess Express.
-Dans l'Excess Express.
+On the Excess Express, later in Poshley Heights.
+Dans le Crésus'Express, puis à Picaly Hills.
 
 Long ride. I play cards to unwind.
 Long trajet. Je joue aux cartes pour me détendre.

@@ -12,6 +12,7 @@
 #include <SDL3/SDL.h>
 #include <aurora/aurora.h>
 #include <dolphin/pad.h>
+#include <dolphin/vi.h>
 
 #include <string>
 
@@ -31,6 +32,7 @@ constexpr bool kDesktop = true;
 
 bool sOn;       // typing goes to a page
 Uint64 sAsked;  // when the page last asked (SDL_GetTicks)
+u32 sAskedVi;   // and at which of the game's frames (VIGetRetraceCount)
 u32 sPort;      // the keyboard's controller port while typing (player 1's, or where a seat swap took it)
 
 u32 keyboardPort() {
@@ -63,8 +65,11 @@ void setOn(bool on) {
 // each frame drawn (the settings page's overlays): a page that stopped asking
 // (closed, or the game paused) lets go; by time, as frames drawn in between
 // the game's own don't ask
+// the game's frames too: three of them gone by with no ask is a page closed. (By time alone, a fast run's script
+// pressed the stick's key 40 frames after Enter closed the Rename page, the keys still letters: "key up: no such key
+// bound", cov_wardrobe_looks_manage_keys; and a player's first press after Enter was lost for a quarter second.)
 void tick(int) {
-  if (sOn && SDL_GetTicks() - sAsked > 250) {
+  if (sOn && (SDL_GetTicks() - sAsked > 250 || VIGetRetraceCount() - sAskedVi > 3)) {
     setOn(false);
   }
 }
@@ -76,6 +81,7 @@ extern "C" void portMenuTypingFrame(void) {
     return; // (a phone or tablet: the page's own keys on screen; a keyboard attached (Bluetooth) types too)
   }
   sAsked = SDL_GetTicks();
+  sAskedVi = VIGetRetraceCount();
   setOn(true);
 }
 

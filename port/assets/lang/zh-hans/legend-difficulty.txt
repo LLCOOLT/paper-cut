@@ -1,0 +1,28 @@
+# legend-difficulty: the Legend difficulty (port/include/port/legend_mode.h); see tools/port/gen_lang.py
+
+Legend
+传奇
+
+Enemies have triple HP, hit three times as hard and use their Master Quest moves; only a Superguard fully blocks, 3 items a battle, no running from bosses, no retry. A file played on it from the start earns its mark.
+敌人HP三倍、攻击力三倍，并使用大师任务中的招式；只有 Superguard 能完全挡住，每场战斗最多 3 个道具，无法从头目战逃跑，无法重试。从一开始就这样游玩的存档会获得标记。
+
+Legend (enemy HP 300 %, attacks 300 %)
+传奇（敌人 HP 300%，攻击 300%）
+
+How much HP enemies have and how hard they hit. Custom uses the two sliders below. Legend adds Master Quest moves, weaker Guards, 3 items a battle, no running from bosses and no retry. HP changes from the next battle.
+敌人的 HP 和攻击力。自定义使用下方两个滑条。传奇另加大师任务招式、较弱的防御、每场战斗 3 个道具、无法从头目战逃跑、无法重试。HP 变化从下一场战斗起生效。
+
+Living Legend
+活着的传奇
+
+Finish the story on the Legend difficulty, from a new file to the end.
+以传奇难度从新存档一直玩到结局，通关故事。
+
+Legend: 3 items a battle,\nand they're used up.
+传奇：每场战斗 3 个道具，\n已经用完了。
+
+Legend is off: this file's Legend mark is gone.
+传奇已关闭：此存档的传奇标记已消失。
+
+Legend cleared
+传奇通关

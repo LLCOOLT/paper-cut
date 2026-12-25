@@ -1,0 +1,7 @@
+# Place banners (port/settings/features/place_names.cpp, port/src/aurora/place_names_aurora.c; 0.7.1): an English line, then its translation, then a blank line.
+
+More place banners
+Mais faixas de lugar
+
+Places with no name banner of their own get one the first time you walk in: the sewers, the Pit of 100 Trials, the Excess Express, Flurrie's House and more, and Paper Cut's own rooms.
+Lugares sem faixa com o nome ganham uma na primeira vez que você entra: os esgotos, o Pit of 100 Trials, o Excess Express, a casa da Flurrie e mais, e as salas do Paper Cut.

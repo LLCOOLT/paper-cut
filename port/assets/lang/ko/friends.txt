@@ -1,0 +1,235 @@
+# Friends: their pages, the question, the room of two (port/src/aurora/pause_friends_aurora.inc, port/src/common/friends_pc.c), in 한국어: an English line, then its translation, then a blank line.
+
+Play with %s
+%s 님과 플레이
+
+Open the room
+방 열기
+
+You host, on your adventure: they come in the same way, with no code.
+내가 호스트가 되어 내 모험으로 시작합니다. 상대는 똑같이 코드 없이 들어옵니다.
+
+Wait for them
+기다리기
+
+It asks again every 20 seconds until they're there.
+상대가 올 때까지 20초마다 다시 확인합니다.
+
+Asks once more for your friend.
+친구가 있는지 한 번 더 확인합니다.
+
+Back to your own game.
+내 게임으로 돌아갑니다.
+
+%s wants to be friends
+%s 님이 친구가 되고 싶어 합니다
+
+{A} opens their page: Add as friend is the yes.
+{A}로 상대의 페이지를 엽니다. 친구 추가를 고르면 수락입니다.
+
+Play together, mute them, or remove them.
+함께 플레이, 음소거, 삭제를 할 수 있습니다.
+
+Not finished: the line dropped as you became friends. It's done by itself when you next play together.
+미완료: 친구가 되는 중에 연결이 끊겼습니다. 다음에 함께 플레이하면 저절로 끝납니다.
+
+Choose someone in the room, then Add as friend.
+방에 있는 사람을 고른 뒤 친구 추가를 누르세요.
+
+Played before...
+전에 함께한 사람...
+
+Played before
+전에 함께한 사람
+
+People you've played with online: their room again, or a letter.
+온라인에서 함께한 사람들: 다시 그 방으로 가거나 편지를 보냅니다.
+
+Their emotes, arrows, calls and letters don't reach you. They aren't told.
+상대의 감정 표현, 화살표, 호출, 편지가 오지 않습니다. 상대에게 알리지 않습니다.
+
+Remove friend
+친구 삭제
+
+They can't call you, write to you or open your room together any more. They aren't told.
+더는 호출하거나 편지를 쓰거나 둘만의 방을 열 수 없습니다. 상대에게 알리지 않습니다.
+
+Add as friend
+친구 추가
+
+They asked you: {A} says yes.
+상대가 요청했습니다. {A}로 수락합니다.
+
+Asked. It's done once they say yes too.
+요청했습니다. 상대도 수락하면 완료됩니다.
+
+You're friends: play together from Friends, with no code.
+친구입니다. 친구 메뉴에서 코드 없이 함께 플레이하세요.
+
+They need Paper Cut 0.7.1 to be friends.
+상대에게 Paper Cut 0.7.1이 필요합니다.
+
+Friends are made between a host and a guest: do it when one of you hosts.
+친구는 호스트와 손님 사이에서 맺습니다. 둘 중 한 명이 호스트일 때 하세요.
+
+Not on this connection: play in a room with a code.
+이 연결로는 안 됩니다. 코드가 있는 방에서 플레이하세요.
+
+Then you play together with no code. They're asked too, and only your two devices know.
+그다음부터 코드 없이 함께 플레이합니다. 상대에게도 물어보며, 두 기기만 알고 있습니다.
+
+They go back to their own adventure, and can't come back in this time.
+자기 모험으로 돌아가며, 이번에는 다시 들어올 수 없습니다.
+
+Remove and close
+내보내고 닫기
+
+Removed, and the room is closed to new players: only those who were in it can come back.
+내보낸 뒤 새 플레이어를 막습니다. 이 방에 있었던 사람만 다시 들어올 수 있습니다.
+
+The same person?
+같은 사람인가요?
+
+%s is on your friends list already.
+%s 님은 이미 친구 목록에 있습니다.
+
+Yes, the same person
+네, 같은 사람입니다
+
+The one on your list is replaced by this one.
+목록의 항목을 이 사람으로 바꿉니다.
+
+No, someone else
+아니요, 다른 사람입니다
+
+Both are on your list.
+둘 다 목록에 남습니다.
+
+New players
+새 플레이어
+
+Kept out: only those who have been in this room can come in. Those who are here stay.
+막기: 이 방에 있었던 사람만 들어올 수 있습니다. 지금 있는 사람은 그대로입니다.
+
+Kept out
+막기
+
+Let in
+허용
+
+Left and right (or {A}) turn the page.
+왼쪽과 오른쪽(또는 {A})으로 페이지를 넘깁니다.
+
+{B} goes back.
+{B}로 돌아갑니다.
+
+Here now
+지금 여기 있음
+
+Not finished
+미완료
+
+Played today
+오늘 플레이
+
+Played yesterday
+어제 플레이
+
+Played %d days ago
+%d일 전 플레이
+
+Asked
+요청함
+
+Asked you
+요청받음
+
+You said yes.
+수락했습니다.
+
+Asked: it's done once they say yes too.
+요청했습니다: 상대도 수락하면 완료됩니다.
+
+Removed.
+삭제했습니다.
+
+Opening your room with %s...
+%s 님과의 방을 여는 중...
+
+Looking for %s...
+%s 님을 찾는 중...
+
+This isn't %s's room.
+%s 님의 방이 아닙니다.
+
+%s isn't there yet.
+%s 님이 아직 없습니다.
+
+Asking again in %d seconds.
+%d초 뒤에 다시 확인합니다.
+
+Someone else opened it. You weren't let into their game.
+다른 사람이 방을 열었습니다. 그 게임에는 들어가지 않았습니다.
+
+Open the room and they can come in, or wait for them.
+방을 열어 상대를 맞이하거나 기다리세요.
+
+Room open: waiting for %s.
+방 열림: %s 님을 기다리는 중.
+
+They choose to play with you on their Multiplayer page: no code needed.
+상대가 멀티플레이 페이지에서 나와 플레이를 고르면 됩니다. 코드는 필요 없습니다.
+
+Kept on this device only.
+이 기기에만 저장됩니다.
+
+No friends yet. In a room: Players, choose them, then Add as friend.
+아직 친구가 없습니다. 방에서 플레이어, 사람을 고른 뒤 친구 추가를 누르세요.
+
+Show QR code
+QR 코드 보기
+
+Your friend scans it with their phone, and Paper Cut opens on this room.
+친구가 휴대폰으로 스캔하면 Paper Cut이 이 방으로 열립니다.
+
+Scan to join
+스캔해서 참가
+
+Your friend scans this with their phone's camera, and Paper Cut opens on this room.
+친구가 휴대폰 카메라로 스캔하면 Paper Cut이 이 방으로 열립니다.
+
+Not shown while Streamer mode is on.
+스트리머 모드에서는 표시되지 않습니다.
+
+This is you: your seat, your computer and your connection.
+나: 내 자리, 내 컴퓨터, 내 연결 상태.
+
+{A} opens their page: friends, mute and more.
+{A}로 상대의 페이지를 엽니다: 친구, 음소거 등.
+
+You're friends already.
+이미 친구입니다.
+
+Your friends list is full: remove someone first.
+친구 목록이 가득 찼습니다. 먼저 한 명을 삭제하세요.
+
+It can't be saved on this device now.
+지금은 이 기기에 저장할 수 없습니다.
+
+That player isn't here any more.
+그 플레이어는 이제 없습니다.
+
+Not finished yet: play together once by code.
+아직 미완료: 코드로 한 번 함께 플레이하세요.
+
+Be friends with %s? You can then play together without a code.
+%s 님과 친구가 될까요? 그러면 코드 없이 함께 플레이할 수 있습니다.
+
+Is this the same %s as in your friends list?
+친구 목록의 %s 님과 같은 사람인가요?
+
+Someone else
+다른 사람
+
+You and %s are friends now.
+%s 님과 친구가 되었습니다.

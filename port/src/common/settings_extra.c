@@ -31,6 +31,7 @@ typedef struct Extra {
                              player changing it from that makes theirs again, saved (as the fixed fields' are) */
     int runOnly; /* only an online host's so far: the player has no value of their own, nothing saved */
     int set; /* given a value by key (settings.txt's line, a preset, a host's): portSettingsExtraWasSet */
+    int inFile; /* set before the load's upgrade steps ran: a line of the file's (portSettingsFileHad) */
     /* a session's hold (portSettingsExtraSaveAs on: an online host's rule, a mode's run) over what was there:
        the run's hold underneath (the memory guard's lighter settings, a device cap) kept, its file value the
        player's, and put back as it was when the session's hold ends */
@@ -89,24 +90,50 @@ int portSettingsExtraCheck(char* bad, int size) {
     return n;
 }
 
+/* The table's entries by their key's hash (open addressing, each sExtra index + 1; 0 empty): a lookup is a few
+ * comparisons, found or not. The memo below answers a key at the address it last found it, but a key that isn't
+ * there, or whose memo slot another key took, walked the whole table (well over a thousand by 0.7.0), and Kersti's,
+ * the Pixls', the challenges' and Game+'s settings are looked up every frame: the walk was a battle frame's largest
+ * new cost on the game's thread in 0.7.0 (GitHub #138). Entries never move or go, so it only grows (add). */
+#define EXTRA_INDEX (EXTRA_MAX * 2)
+static unsigned short sIndex[EXTRA_INDEX];
+
+static unsigned keyHash(const char* key) {
+    unsigned h = 2166136261u; /* (FNV-1a) */
+    while (*key != '\0') {
+        h = (h ^ (unsigned char)*key++) * 16777619u;
+    }
+    return h;
+}
+
+static void indexAdd(int at) {
+    unsigned i = keyHash(sExtra[at].key) & (EXTRA_INDEX - 1);
+    while (sIndex[i] != 0) {
+        i = (i + 1) & (EXTRA_INDEX - 1);
+    }
+    sIndex[i] = (unsigned short)(at + 1);
+}
+
 static Extra* find(const char* key) {
     /* the entry last found for a key at this address (callers name settings with literals, and several look
-     * theirs up every frame: one comparison instead of a walk past hundreds); checked by name, so a key in a
-     * reused buffer still finds its own (entries never move or go) */
+     * theirs up every frame: one comparison); checked by name, so a key in a reused buffer still finds its own
+     * (entries never move or go) */
     static struct {
         const char* key;
         Extra* e;
     } sMemo[64];
     const unsigned slot = ((unsigned)((size_t)key >> 3) * 0x9E3779B1u) >> 26;
+    unsigned at;
     int i;
     if (sMemo[slot].key == key && sMemo[slot].e != NULL && strcmp(sMemo[slot].e->key, key) == 0) {
         return sMemo[slot].e;
     }
-    for (i = 0; i < sCount; i++) {
-        if (strcmp(sExtra[i].key, key) == 0) {
+    for (at = keyHash(key) & (EXTRA_INDEX - 1); sIndex[at] != 0; at = (at + 1) & (EXTRA_INDEX - 1)) {
+        Extra* e = &sExtra[sIndex[at] - 1];
+        if (strcmp(e->key, key) == 0) {
             sMemo[slot].key = key;
-            sMemo[slot].e = &sExtra[i];
-            return &sExtra[i];
+            sMemo[slot].e = e;
+            return e;
         }
     }
     for (i = 0; i < sSpareCount; i++) {
@@ -137,6 +164,9 @@ static Extra* add(const char* key) {
     }
     memset(e, 0, sizeof(*e));
     snprintf(e->key, sizeof(e->key), "%s", key); /* (a key too long is cut: found again by its cut name) */
+    if (e >= sExtra && e < sExtra + EXTRA_MAX) {
+        indexAdd((int)(e - sExtra));
+    }
     return e;
 }
 
@@ -306,6 +336,14 @@ int portSettingsExtraWasSet(const char* key) {
     return e != NULL && e->set;
 }
 
+/* 1 when settings.txt had a line for the key: as set when the load's upgrade steps began (portSettingsCarryBegin), so
+   a line an earlier step wrote doesn't count (0.7.0's step gives lab_scrapbook its old default: "the file had Labs"
+   took it for the player's, and turned five features off for everyone coming from 0.5.1) */
+int portSettingsFileHad(const char* key) {
+    const Extra* e = find(key);
+    return e != NULL && e->inFile;
+}
+
 /* The load's upgrade steps (the carry-overs, between portSettingsCarryBegin and portSettingsCarryEnd): each key they
    changed, with the value it had before them (settings.txt's), so the presets' migrations judge a file as it was on
    disk (an older file's untouched Idle players in the crowd is 0.7.0's Off, 2, after them: not a choice of its own) */
@@ -321,7 +359,9 @@ static int sCarriedCount;
 
 void portSettingsCarryBegin(void) {
     int i;
+    sCarriedCount = 0;
     for (i = 0; i < sCount; i++) {
+        sExtra[i].inFile = sExtra[i].set;
         sCarrySnap[i].value = sExtra[i].value;
         sCarrySnap[i].toDefault = sExtra[i].toDefault;
     }

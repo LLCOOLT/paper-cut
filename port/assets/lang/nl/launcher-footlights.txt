@@ -80,3 +80,6 @@ Zo werken mods
 
 Link or change your games on the Play page.
 Koppel of wijzig je spellen op de pagina Spelen.
+
+File %d on the memory card has changed since you left off here. Continue goes back to where you left off, and your next save then replaces the changed file.
+Bestand %d op de geheugenkaart is veranderd sinds je hier stopte. Doorgaan brengt je terug naar waar je stopte, en je volgende keer opslaan vervangt dan het veranderde bestand.

@@ -105,7 +105,7 @@ Your remake's files are linked: its characters and menus are on, and its rooms c
 리메이크 파일이 연결되었습니다. 캐릭터와 메뉴가 켜지고 리메이크의 방도 함께할 수 있습니다. 설정, 그래픽.
 
 Small changes after the story: the Moon cannon, Rawk Hawk in the locker room, dusk rides on the Excess Express. Settings, Extras, After the story.
-스토리 이후의 작은 변화: 달 대포, 탈의실의 Rawk Hawk, Excess Express의 해 질 녘 운행. 설정, 추가 요소, 스토리 이후.
+스토리 이후의 작은 변화: 달 대포, 탈의실의 Rawk Hawk, 리치리치 익스프레스의 해 질 녘 운행. 설정, 추가 요소, 스토리 이후.
 
 Needs chapter 3 cleared.
 챕터 3 클리어가 필요합니다.

@@ -43,6 +43,7 @@ int portTouchTestEditing(void); /* the layout editor is open */
 int portTouchTestControl(const char* name, int down);
 void portTouchTestFinger(float x, float y, int down); /* down 2: moved there (a drag) */
 int portTouchTestCovered(float x, float y);           /* a control drawn now covers that window fraction */
+int portTouchTestTakes(float x, float y);             /* a finger there is a control's now, not the menu's under it */
 /* a watch of the next frames (1-600) with no input: "[touch] still: N frames, the overlay unchanged" at its end,
  * or "[touch] NOT still: ..." when a frame drew a control otherwise (place, size, opacity, fade, lit look) */
 void portTouchTestStill(int frames);

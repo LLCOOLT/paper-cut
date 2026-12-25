@@ -19,7 +19,7 @@ A soft song that may put every enemy to sleep.
 温柔的歌，可能让所有敌人入睡。
 
 Hush
-噤声
+安静
 
 Silence the enemies' songs: their power-ups fade.
 让敌人的歌声沉寂：其强化效果消失。

@@ -80,7 +80,7 @@ Suggested assist
 (더 시도하세요)
 
 Practise any of Mario's or the partners' action commands against a dummy on the Glitz Pit's ring, with each press told in frames: early, Perfect, or late. The guard and Superguard windows show as a bar, and so do the Stylish moves' windows.
-Glitz Pit 링에서 더미를 상대로 마리오와 동료의 액션 커맨드를 연습합니다. 입력할 때마다 빠름, Perfect, 늦음을 프레임 단위로 알려 줍니다. 가드와 Superguard, 스타일리시의 입력 구간은 막대로 표시됩니다.
+투기장 링에서 더미를 상대로 마리오와 동료의 액션 커맨드를 연습합니다. 입력할 때마다 빠름, Perfect, 늦음을 프레임 단위로 알려 줍니다. 가드와 Superguard, 스타일리시의 입력 구간은 막대로 표시됩니다.
 
 Mario's HP, FP and Star Power fill up every turn, and the dummy never falls. Run Away to leave: Mario is then as he was before, items and all.
 마리오의 HP, FP, Star Power은(는) 매 턴 회복되고 더미는 쓰러지지 않습니다. 도망가기로 나가면 마리오는 아이템까지 들어오기 전 상태로 돌아갑니다.

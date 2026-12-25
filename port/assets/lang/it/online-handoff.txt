@@ -104,3 +104,15 @@ La ospita da ora, con il tuo salvataggio così com'è. Avviene in un momento tra
 
 Replaced: another game took this place in the room.
 Sostituito: un altro gioco ha preso questo posto nella stanza.
+
+Your own adventure, as you left it to play online.
+La tua avventura, come l'hai lasciata per giocare online.
+
+The game you left to play online is in Save files.
+La partita che hai lasciato per giocare online è in File di salvataggio.
+
+%s, before online play
+%s, prima del gioco online
+
+With %s, hosted on by you
+Con %s, continuata con te come host

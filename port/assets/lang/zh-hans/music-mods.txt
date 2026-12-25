@@ -1,0 +1,29 @@
+# Mods' music (port/settings/features/mods_manager.cpp, port/settings/features/music.cpp) (简体中文): an English line, then its translation, then a blank line.
+
+music track
+音乐曲目
+
+music tracks
+音乐曲目
+
+Music
+音乐
+
+%d music file from mods plays first (the Mods page lists it).
+来自模组的 %d 个音乐文件优先播放（模组页面列出了它）。
+
+%d music files from mods play first (the Mods page lists them).
+来自模组的 %d 个音乐文件优先播放（模组页面列出了它们）。
+
+Reads WAV, OGG, OPUS, MP3 and FLAC files.
+读取 WAV、OGG、OPUS、MP3 和 FLAC 文件。
+
+Reads WAV and OPUS files and some others.
+读取 WAV 和 OPUS 文件以及其他一些文件。
+
+A track's readable name works too (petalburg.opus, as tracks.txt shows it), and a .loop file of the same name can give its loop.
+也可以用曲目的易读名称（如 tracks.txt 所示的 petalburg.opus），同名的 .loop 文件可以指定它的循环。
+
+Online: yours alone (it only changes what you hear), so it needn't match.
+在线：仅你自己的（只改变你听到的），所以不必一致。
+

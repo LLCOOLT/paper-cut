@@ -30,5 +30,5 @@ Pas dans un salon.
 Online room
 Salon en ligne
 
-Leave the room you play in online, from anywhere (the Start menu's Online page has it too).
-Quitte le salon où tu joues en ligne, de n'importe où (la page En ligne du menu Start le permet aussi).
+Leave the room you play in online, from anywhere (the Start menu's Multiplayer page has it too).
+Quitte le salon où tu joues en ligne, de n'importe où (la page Multijoueur du menu Start le permet aussi).

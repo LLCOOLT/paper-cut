@@ -1,0 +1,172 @@
+# Paper Mario 64's badges and food in Paper Cut's own words, for when the linked game has no text in the game's language or none is linked (port/src/common/pm64_badges_pc.c, pm64_food_pc.c). A food's <M>, <F>, <N> or <PL...> is its gender for the game's articles, as on the disc
+
+Dizzy Stomp
+Saut Vertige
+
+Power Quake
+Super Séisme
+
+Damage Dodge
+Esquiv'dégâts
+
+Peekaboo
+Coucou !
+
+Pay-Off
+Dédommagement
+
+Speedy Spin
+Toupie Rapide
+
+Spin Attack
+Attaque Toupie
+
+Dizzy Attack
+Toupie Vertige
+
+Attack FX A
+FX Assaut A
+
+Attack FX B
+FX Assaut B
+
+Attack FX C
+FX Assaut C
+
+Attack FX D
+FX Assaut D
+
+Attack FX E
+FX Assaut E
+
+Fried Shroom
+<M>Champi sauté
+
+Nutty Cake
+<M>Gâteau aux noix
+
+Big Cookie
+<M>Grand biscuit
+
+Boiled Egg
+<M>Oeuf dur
+
+Super Soda
+<M>Super soda
+
+Yoshi Cookie
+<M>Biscuit Yoshi
+
+Deluxe Feast
+<M>Festin royal
+
+Frozen Fries
+<PLdes>Frites glacées
+
+Potato Salad
+<F>Salade de patates
+
+Hot Shroom
+<M>Champi épicé
+
+Bland Meal
+<M>Plat fade
+
+Yummy Meal
+<M>Plat délicieux
+
+Sweet Shroom
+<M>Champi sucré
+
+Egg Missile
+<M>Oeuf missile
+
+Special Shake
+<M>Shake spécial
+
+Healthy Juice
+<M>Jus santé
+
+Lime Candy
+<M>Bonbon limette
+
+Lemon Candy
+<M>Bonbon citron
+
+Apple Pie
+<F>Tarte aux pommes
+
+Kooky Cookie
+<M>Biscuit farfelu
+
+Strange Cake
+<M>Gâteau bizarre
+
+Iced Potato
+<F>Patate glacée
+
+Goomnut
+<F>Noix Goomba
+
+Melon
+<M>Melon
+
+Lime
+<F>Limette
+
+Lemon
+<M>Citron
+
+Apple
+<F>Pomme
+
+Strange Leaf
+<F>Feuille bizarre
+
+Stinky Herb
+<F>Herbe puante
+
+Wear this to use Dizzy Stomp, a jump that can leave an enemy dizzy. It costs 2 FP.
+Équipez ce badge pour utiliser Saut Vertige, un saut qui peut étourdir un ennemi. Coûte 2 PF.
+
+A jump that can leave an enemy dizzy.
+Un saut qui peut étourdir un ennemi.
+
+Wear this to use Mega Jump, a mighty stomp. It costs 6 FP.
+Équipez ce badge pour utiliser Méga Saut, un écrasement puissant. Coûte 6 PF.
+
+Wear this to use Mega Smash, a mighty hammer blow. It costs 6 FP.
+Équipez ce badge pour utiliser Méga Marteau, un puissant coup de marteau. Coûte 6 PF.
+
+Wear this to use Power Quake and shake every enemy on the ground or ceiling. It costs 4 FP.
+Équipez ce badge pour utiliser Super Séisme et secouer tous les ennemis au sol ou au plafond. Coûte 4 PF.
+
+Wear this to use Mega Quake and rock every enemy on the ground or ceiling. It costs 7 FP.
+Équipez ce badge pour utiliser Méga Séisme et ébranler tous les ennemis au sol ou au plafond. Coûte 7 PF.
+
+Lets you use three items in one turn. It costs 6 FP.
+Permet d'utiliser trois objets en un tour. Coûte 6 PF.
+
+A well-timed guard takes 1 more off the damage.
+Une garde bien minutée retire 1 de plus aux dégâts.
+
+Shows every enemy's HP in battle.
+Montre les PV de tous les ennemis en combat.
+
+Pays you coins after a battle for the damage you took.
+Rapporte des pièces après un combat pour les dégâts subis.
+
+Mario's Spin Dash goes farther.
+Le Spin Dash de Mario va plus loin.
+
+Mario's Spin Dash defeats weaker enemies on the spot.
+Le Spin Dash de Mario élimine aussitôt les ennemis plus faibles.
+
+Mario's Spin Dash makes an enemy dizzy before the battle.
+Le Spin Dash de Mario étourdit un ennemi avant le combat.
+
+Cures your ailments and restores %d FP.
+Guérit les maux et rend %d PF.
+
+Restores %d FP. Electrifies you, hides you or puts you to sleep.
+Rend %d PF. Vous électrise, vous rend invisible ou vous endort.

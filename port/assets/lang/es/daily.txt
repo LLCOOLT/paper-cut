@@ -72,8 +72,17 @@ Ver el tablón
 The board's answer wasn't understood.
 No se entendió la respuesta del tablón.
 
+This version's results board isn't available yet. No time was sent.
+El tablón de resultados de esta versión aún no está disponible. No se envió ningún tiempo.
+
 Today's seed, rules and board: on the full page's Modes tab.
 La semilla de hoy, sus reglas y el tablón están en la pestaña Modos de la página de ajustes.
 
 (you)
 (tú)
+
+This file doesn't count
+Esta partida no cuenta
+
+This file has a daily seed, but not the day's other choices: its time doesn't count for the day.
+Esta partida tiene una semilla diaria, pero no las demás opciones del día: su tiempo no cuenta para el día.

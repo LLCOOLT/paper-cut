@@ -10,7 +10,7 @@ Try it first
 Najpierw wypróbuj
 
 Go ahead, try the %s on! One practice fight against a dummy, and BP doesn't count. Run away when you're done, and it comes back off.
-Śmiało, przymierz %s! Jedna walka treningowa z manekinem, BP się nie liczy. Uciekaj, gdy skończysz, a zdejmiemy ją.
+Śmiało, przymierz %s! Jedna walka próbna z manekinem, BP się nie liczy. Uciekaj, gdy skończysz, a zdejmiemy ją.
 
 Trying the %s. Run Away to end the try.
 Próba: %s. Ucieknij, aby zakończyć.

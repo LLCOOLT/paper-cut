@@ -4,7 +4,7 @@ The Moon
 月球
 
 Palace of Shadow
-暗影宫殿
+黑暗宫殿
 
 Paper Mario 64's soundtrack
 Paper Mario 64 原声
@@ -85,16 +85,13 @@ Nostalgic Tunes
 怀旧旋律
 
 With another game's soundtrack chosen, Dazzle in Rogueport's underground gives you the Nostalgic Tunes badge. Worn, the game's own music plays again; taken off, your soundtrack is back.
-选择了其他游戏的原声后，Rogueport 地下的 Dazzle 会给你“怀旧旋律”徽章。装备时播放本作原本的音乐；卸下后恢复你选择的原声。
+选择了其他游戏的原声后，恶棍镇地下的 Dazzle 会给你“怀旧旋律”徽章。装备时播放本作原本的音乐；卸下后恢复你选择的原声。
 
 With Paper Mario 64's, Super Paper Mario's or the remake's soundtrack chosen: each place and the track it plays, any one changed to another of its tracks or the game's own, and shared as a code.
 选择了 Paper Mario 64、Super Paper Mario 或重制版的原声时：每个地点播放的曲目都可换成其他曲目或本作原曲，并可作为代码分享。
 
 Art gallery
 美术馆
-
-With the remake linked: the trophy room's wall has the remake's Art Gallery, its concept art and sketches read from your own copy. A piece opens with each few Star Pieces you find.
-关联重制版后：奖杯室的墙上会出现重制版的美术馆，概念图和草图从你自己的副本读取。每找到几个 Star Pieces 就会开放一幅。
 
 Prologue - %d
 序章 - %d
@@ -107,12 +104,6 @@ Chapter %d - %d
 
 Star Pieces found: %d of %d
 已找到的 Star Pieces：%d / %d
-
-Find 1 more Star Piece to open it.
-再找到 1 个 Star Piece 即可开放。
-
-Find %d more Star Pieces to open it.
-再找到 %d 个 Star Pieces 即可开放。
 
 Art: %d of %d
 美术：%d / %d

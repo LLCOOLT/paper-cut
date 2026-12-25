@@ -146,18 +146,10 @@ char saveOf(const std::string& name, const std::vector<uint8_t>& bytes) {
   return release != 0 && name == expected ? release : 0;
 }
 
-// Game file k (0-3) of a card file: its slot and its backup slot (cardmgr.c)
-bool hasGame(const std::vector<uint8_t>& gci, int k) {
-  for (const int slot : {k, k + 4}) {
-    const size_t at = kGciHeader + kMeta + size_t(slot) * kSlot;
-    if (gci.size() < at + kSlot) {
-      return false;
-    }
-    if (std::any_of(gci.begin() + long(at), gci.begin() + long(at + kSlot), [](uint8_t b) { return b != 0; })) {
-      return true;
-    }
-  }
-  return false;
+// Game file k (0-3) of a card file, as the page says it
+const char* gameIn(const std::vector<uint8_t>& gci, int k) {
+  const int kind = portSaveFileKind(gci.data(), gci.size(), k);
+  return kind == PORT_SAVE_FILE_THERE ? "a save" : kind == PORT_SAVE_FILE_DAMAGED ? "damaged" : "empty";
 }
 
 bool sendAll(Socket s, const char* data, size_t size) {
@@ -502,6 +494,9 @@ void sendSection(int) {
 // --- receiving ---
 
 struct Incoming {
+  bool looked = false;              // replace[] has its first answer: what the other device has a save of (readHere)
+  const char* theirs[4] = {"empty", "empty", "empty", "empty"}; // gameIn of each, for the page
+  const char* ours[4] = {"empty", "empty", "empty", "empty"};
   File file;
   char release = 0;
   std::vector<uint8_t> here; // this device's file of that name, if any
@@ -678,9 +673,6 @@ void fetchAll(std::string base) {
         continue; // not a save of this game
       }
       in.here = readAll(portSavesCardDir(in.release) + "/" + name);
-      for (int k = 0; k < 4; k++) {
-        in.replace[k] = hasGame(in.file.bytes, k);
-      }
       files.push_back(std::move(in));
     }
     if (files.empty() && why.empty()) {
@@ -719,6 +711,34 @@ void startReceiving(const std::string& url) {
   portDetach(fetchAll, baseUrl(url));
 }
 
+// This device's card files as they are now, for what is said of them and for what is kept of them: the game may have
+// saved since they were last read. False when one that is there can't be read (then nothing is replaced)
+bool readHere() {
+  bool ok = true;
+  for (Incoming& in : sReceive.files) {
+    const std::string path = portSavesCardDir(in.release) + "/" + in.file.name;
+    SDL_PathInfo info;
+    in.here = readAll(path);
+    ok = ok && (!in.here.empty() || !SDL_GetPathInfo(path.c_str(), &info));
+    for (int k = 0; k < 4; k++) {
+      in.theirs[k] = gameIn(in.file.bytes, k);
+      in.ours[k] = gameIn(in.here, k);
+      in.replace[k] = in.looked ? in.replace[k] : std::strcmp(in.theirs[k], "a save") == 0;
+    }
+    in.looked = true;
+  }
+  return ok;
+}
+// (once a second is enough for the page)
+void readHereForPage() {
+  static Uint64 sNext = 0;
+  const bool fresh = std::any_of(sReceive.files.begin(), sReceive.files.end(), [](const Incoming& in) { return !in.looked; });
+  if (fresh || SDL_GetTicks() >= sNext) {
+    sNext = SDL_GetTicks() + 1000;
+    readHere();
+  }
+}
+
 // The card file to write: the whole received one, or this device's with the chosen game files replaced
 std::vector<uint8_t> merged(const Incoming& in) {
   const bool all = std::all_of(in.replace, in.replace + 4, [](bool b) { return b; });
@@ -740,6 +760,11 @@ std::vector<uint8_t> merged(const Incoming& in) {
 bool writeChosen() {
   int written = 0;
   std::string why;
+  if (!readHere()) {
+    sReceive.error = std::string("Could not write it: ") + SDL_GetError();
+    sReceive.state = 2;
+    return false;
+  }
   for (const Incoming& in : sReceive.files) {
     if (!std::any_of(in.replace, in.replace + 4, [](bool b) { return b; })) {
       continue;
@@ -749,6 +774,12 @@ bool writeChosen() {
       sReceive.state = 2;
       std::printf("[save_transfer] receiver: write failed: %s\n", why.c_str());
       return false;
+    }
+    // (Continue of a file replaced would bring the one before back; before a received "where you stopped" goes there)
+    for (int k = 0; k < 4; k++) {
+      if (in.replace[k]) {
+        portResumeForget((std::string("G8M") + in.release + "01").c_str(), k);
+      }
     }
     written++;
   }
@@ -804,13 +835,14 @@ void receiveSection(int inGame) {
   } else if (state == 2) {
     ImGui::TextWrapped("%s", portTr("Which game files to replace? The save here is kept as a backup first."));
     bool any = false, running = false;
+    readHereForPage();
     for (size_t i = 0; i < sReceive.files.size(); i++) {
       Incoming& in = sReceive.files[i];
       ImGui::PushID(int(i));
       ImGui::TextUnformatted(portTr(releaseName(in.release)));
       for (int k = 0; k < 4; k++) {
-        const char* there = portTr(hasGame(in.file.bytes, k) ? "a save" : "empty");
-        const char* here = in.here.empty() ? portTr("empty") : portTr(hasGame(in.here, k) ? "a save" : "empty");
+        const char* there = portTr(in.theirs[k]);
+        const char* here = portTr(in.ours[k]);
         char label[160];
         std::snprintf(label, sizeof(label), portTr("File %d: the other device's (%s) over this one's (%s)"), k + 1,
                       there, here);
@@ -1002,6 +1034,7 @@ int receiveRows(PortPauseRow* out, int max) {
     out[n++] = portPauseRow("Receiving...", nullptr, nullptr, kStatus, PORT_PAUSE_ROW_DIM);
   } else if (state == 2) {
     bool any = false, running = false;
+    readHereForPage();
     for (size_t i = 0; i < sReceive.files.size() && n < max - 5; i++) {
       Incoming& in = sReceive.files[i];
       out[n++] = portPauseRow(releaseName(in.release), nullptr, nullptr, -1, PORT_PAUSE_ROW_HEADING);
@@ -1010,8 +1043,8 @@ int receiveRows(PortPauseRow* out, int max) {
                                       "Replace: the other device's file here (backed up first).",
                                       in.replace[k] ? "Replace" : "Keep", int(i) * 4 + k);
         std::snprintf(r.text, sizeof(r.text), portTrGame("File %d: %s over %s"), k + 1,
-                      portTrGame(hasGame(in.file.bytes, k) ? "a save" : "empty"),
-                      portTrGame(!in.here.empty() && hasGame(in.here, k) ? "a save" : "empty"));
+                      portTrGame(in.theirs[k]),
+                      portTrGame(in.ours[k]));
         out[n++] = r;
         any |= in.replace[k];
         running |= in.replace[k] && in.release == PORT_GAME_ID[3];
@@ -1146,6 +1179,7 @@ void testOverlay(int) {
     sApplied = true;
     const char* which = SDL_getenv("TTYD_SAVE_RECEIVE_FILES");
     for (Incoming& in : sReceive.files) {
+      in.looked = true;
       for (int k = 0; k < 4; k++) {
         in.replace[k] = std::strchr(which != nullptr ? which : "1234", '1' + k) != nullptr;
       }

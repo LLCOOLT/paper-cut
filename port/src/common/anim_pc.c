@@ -6,6 +6,7 @@
 #include "port/bedecode.h"
 #include "driver/animdrv.h"
 
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -47,6 +48,7 @@ void (*portAnimErrorHook)(struct PortDecodeCtx* ctx, const char* msg);
 
 static AnimLive* sLive;
 static uint32_t sLiveCount, sLiveCap;
+static uint32_t sMended; /* draw calls and changes kept inside damaged models' tables (keepInside) */
 
 static AnimLive* findLive(void* blob) {
     uint32_t i;
@@ -105,14 +107,15 @@ static int deltaOk(PortDecodeCtx* sub, const void* base, s32 first, s32 count, u
 /* 32-bit word arrays the CPU reads (Vec and AnimPoseNode floats, loopInfo):
  * native copy, swapped word by word (bit patterns kept, so integer words
  * stored in float slots survive). */
-static uint32_t* decodeWords(PortDecodeCtx* ctx, uint32_t off, uint32_t count, const char* what) {
+static uint32_t* decodeWords(PortDecodeCtx* ctx, uint32_t off, uint64_t count, const char* what) {
     uint32_t* out;
-    uint32_t i;
+    uint64_t i;
     if (off == 0 || count == 0) {
         return NULL;
     }
-    if (!portDecodeCheck(ctx, off, 4, what) || (uint64_t)count * 4 > ctx->size - off) {
-        portDecodeFail(ctx, "%s: %u words at 0x%X run past the model", what, (unsigned)count, (unsigned)off);
+    /* (count in 64 bits: a count of points times 3 never wraps to a small one) */
+    if (!portDecodeCheck(ctx, off, 4, what) || count > (ctx->size - off) / 4) {
+        portDecodeFail(ctx, "%s: %llu words at 0x%X run past the model", what, (unsigned long long)count, (unsigned)off);
         return NULL;
     }
     /* AnimData contexts allocate from the model's arena through ctx->alloc. */
@@ -127,6 +130,46 @@ static uint32_t* decodeWords(PortDecodeCtx* ctx, uint32_t off, uint32_t count, c
         out[i] = portBE32(ctx->blob + off + i * 4);
     }
     return out;
+}
+
+/* A count without its table (a damaged file's) is none: the counts are what the game's loops trust. */
+static void countsOf(AnimData* a) {
+#define NONE_WITHOUT(count, table)  \
+    if ((table) == NULL) {          \
+        (count) = 0;                \
+    }
+    NONE_WITHOUT(a->keyframeCount, a->keyframes)
+    NONE_WITHOUT(a->vtxPosDeltaCount, a->vtxPosDeltas)
+    NONE_WITHOUT(a->vtxNrmDeltaCount, a->vtxNrmDeltas)
+    NONE_WITHOUT(a->texDeltaCount, a->texDeltas)
+    NONE_WITHOUT(a->visDeltaCount, a->visDeltas)
+    NONE_WITHOUT(a->nodeDeltaCount, a->nodeDeltas)
+    NONE_WITHOUT(a->valueKeyCount, a->valueKeys)
+}
+
+static void countsOfModel(AnimationPoseData* r) {
+    int i;
+    NONE_WITHOUT(r->shapeCount, r->shapes)
+    NONE_WITHOUT(r->drawCallCount, r->drawCalls)
+    NONE_WITHOUT(r->bufferPosNum, r->bufferVtxPos)
+    NONE_WITHOUT(r->bufferPosIdxNum, r->posIndex)
+    NONE_WITHOUT(r->bufferNrmNum, r->nrmVtxBuffer)
+    NONE_WITHOUT(r->bufferNrmIdxNum, r->nrmIndex)
+    NONE_WITHOUT(r->clr0Num, r->clr0VtxBuffer)
+    NONE_WITHOUT(r->clr0IdxNum, r->clr0Index)
+    NONE_WITHOUT(r->texVtxNum, r->texVtxBuffer)
+    NONE_WITHOUT(r->bufferTexAnimNum, r->texAnimEntries)
+    NONE_WITHOUT(r->texDataCount, r->texData)
+    NONE_WITHOUT(r->texBindCount, r->texBinds)
+    NONE_WITHOUT(r->drawCount, r->draws)
+    NONE_WITHOUT(r->bufferVisibilityNum, r->groupVisibility)
+    NONE_WITHOUT(r->bufferNodeNum, r->nodeData)
+    NONE_WITHOUT(r->groupCount, r->groups)
+    NONE_WITHOUT(r->animCount, r->anims)
+    for (i = 0; i < 8; i++) {
+        NONE_WITHOUT(r->texIdxNum[i], r->texIndex[i])
+    }
+#undef NONE_WITHOUT
 }
 
 static AnimData* decodeAnim(PortDecodeCtx* ctx, uint32_t off) {
@@ -144,6 +187,9 @@ static AnimData* decodeAnim(PortDecodeCtx* ctx, uint32_t off) {
     sub.allocUser = &ctx->arena;
     sub.onError = ctx->onError;
     a = (AnimData*)portDecode(&sub, &portBE_anim_AnimData, 0);
+    if (a) {
+        countsOf(a);
+    }
     for (i = 0; a && i < a->keyframeCount; i++) {
         const AnimKeyframe* k = &a->keyframes[i];
         if (!deltaOk(&sub, a->vtxPosDeltas, k->vtxPosStart, k->vtxPosCount, 4, "vtxPosDeltas") ||
@@ -153,7 +199,7 @@ static AnimData* decodeAnim(PortDecodeCtx* ctx, uint32_t off) {
             a = NULL;
             break;
         }
-        if (k->texCount > 0 && (k->texStart < 0 || k->texStart + k->texCount > a->texDeltaCount)) {
+        if (k->texCount > 0 && (k->texStart < 0 || (s64)k->texStart + k->texCount > a->texDeltaCount)) {
             portDecodeFail(&sub, "texDeltas: keyframe range %d+%d past %d entries", (int)k->texStart,
                            (int)k->texCount, (int)a->texDeltaCount);
             a = NULL;
@@ -162,7 +208,7 @@ static AnimData* decodeAnim(PortDecodeCtx* ctx, uint32_t off) {
     }
     /* loopInfo: [0] loop flag (read as s32), [1] start, [2] end frame. */
     if (a && !sub.failed) {
-        a->loopInfo = (f32*)decodeWords(&sub, (uint32_t)(uintptr_t)a->loopInfo, (a->loopInfoCount ? a->loopInfoCount : 1) * 3,
+        a->loopInfo = (f32*)decodeWords(&sub, (uint32_t)(uintptr_t)a->loopInfo, (uint64_t)(a->loopInfoCount ? a->loopInfoCount : 1) * 3,
                                         "loopInfo");
         if (!a->loopInfo && !sub.failed) {
             portDecodeFail(&sub, "anim data without loopInfo");
@@ -247,6 +293,112 @@ static int indicesOk(PortDecodeCtx* ctx, const AnimationPoseData* r) {
     return 1;
 }
 
+/* A table's entries as far as the file goes (bytes each): its count is what the walks below trust. */
+static uint32_t roomFor(const PortDecodeCtx* ctx, const void* p, uint32_t count, uint32_t bytes) {
+    const uint64_t off = p ? (uint64_t)((const uint8_t*)p - ctx->blob) : ctx->size;
+    const uint64_t room = off < ctx->size ? (ctx->size - off) / bytes : 0;
+    return count < room ? count : (uint32_t)room;
+}
+
+/* A draw call's run of one index array (each entry's low half names a point, past the shape's first): 1 if the run
+ * is in the array. An index past the points is made the shape's first one. */
+static int indexRunOk(uint8_t* idx, uint32_t idxNum, s64 from, s32 count, s32 first, uint32_t points, uint32_t* mended) {
+    s32 k;
+    if (from < 0 || from + count > (s64)idxNum || first < 0 || (uint32_t)first >= points) {
+        return 0;
+    }
+    idx += from * 4;
+    for (k = 0; k < count; k++, idx += 4) {
+        if ((uint32_t)first + portBE16(idx + 2) >= points) {
+            idx[2] = idx[3] = 0;
+            (*mended)++;
+        }
+    }
+    return 1;
+}
+
+/* A damaged model's draw calls and animation changes kept inside its own tables (renderProc and evalProc follow them
+ * unchecked, evalProc writing): a call that isn't is left out, an animation's run of changes stops at the last one
+ * the model has. Of the game's own models only a/menu_party has any: one leftover animation, made for a bigger model.
+ * The number mended. */
+static uint32_t keepInside(PortDecodeCtx* ctx, AnimationPoseData* r) {
+    uint8_t* const blob = (uint8_t*)ctx->blob;
+    const uint32_t posIdx = roomFor(ctx, r->posIndex, r->bufferPosIdxNum, 4);
+    const uint32_t nrmIdx = roomFor(ctx, r->nrmIndex, r->bufferNrmIdxNum, 4);
+    const uint32_t clrIdx = roomFor(ctx, r->clr0Index, r->clr0IdxNum, 4);
+    const uint32_t clrs = roomFor(ctx, r->clr0VtxBuffer, r->clr0Num, 4);
+    const uint32_t texs = roomFor(ctx, r->texVtxBuffer, r->texVtxNum, 8);
+    uint32_t mended = 0, texIdx[8];
+    s32 i, j, c, t, k;
+#define AT(p) (blob + ((const uint8_t*)(p) - ctx->blob))
+    for (i = 0; i < 8; i++) {
+        texIdx[i] = roomFor(ctx, r->texIndex[i], r->texIdxNum[i], 4);
+    }
+    for (i = 0; i < r->shapeCount; i++) {
+        const AnimPoseShape* sh = &r->shapes[i];
+        for (j = 0; j < sh->shapeDrawCount; j++) {
+            const AnimPoseShapeDraw* d = &r->draws[sh->shapeDrawStart + j];
+            for (c = 0; c < d->drawCallCount; c++) {
+                AnimDrawCallEntry* dc = &r->drawCalls[d->firstDrawCall + c];
+                int ok;
+                if (dc->count <= 0) {
+                    continue;
+                }
+                ok = dc->count <= 0xFFFF &&
+                     indexRunOk(posIdx ? AT(r->posIndex) : blob, posIdx, (s64)dc->first + d->firstIdPos, dc->count,
+                                sh->vtxPos.first, r->bufferPosNum, &mended) &&
+                     indexRunOk(nrmIdx ? AT(r->nrmIndex) : blob, nrmIdx, (s64)dc->first + d->firstIdNrm, dc->count,
+                                sh->vtxNrm.first, r->bufferNrmNum, &mended) &&
+                     indexRunOk(clrIdx ? AT(r->clr0Index) : blob, clrIdx, (s64)dc->first + d->firstIdClr0, dc->count,
+                                sh->vtxClr0.first, clrs, &mended);
+                for (t = 0; ok && t < d->texCount; t++) {
+                    const int arr = d->texArrayIds[t];
+                    ok = indexRunOk(texIdx[arr] ? AT(r->texIndex[arr]) : blob, texIdx[arr],
+                                    (s64)dc->first + d->firstIdTex[arr], dc->count, sh->vtxTex[arr].first, texs, &mended);
+                }
+                if (!ok) {
+                    dc->count = 0;
+                    mended++;
+                }
+            }
+        }
+    }
+#undef AT
+    for (i = 0; i < r->animCount; i++) {
+        AnimData* a = r->anims[i].data;
+        for (k = 0; a && k < a->keyframeCount; k++) {
+            AnimKeyframe* kf = &a->keyframes[k];
+            const struct {
+                const uint8_t* steps; /* each entry's first byte: how many entries further the change is */
+                s32 start;
+                s32* count;
+                uint32_t stride, limit;
+            } runs[5] = {
+                {a->vtxPosDeltas, kf->vtxPosStart, &kf->vtxPosCount, 4, r->bufferPosNum},
+                {a->vtxNrmDeltas, kf->vtxNrmStart, &kf->vtxNrmCount, 4, r->bufferNrmNum},
+                {(const uint8_t*)a->texDeltas, kf->texStart, &kf->texCount, sizeof(AnimTexDelta), r->bufferTexAnimNum},
+                {a->visDeltas, kf->visStart, &kf->visCount, 2, r->bufferVisibilityNum},
+                {a->nodeDeltas, kf->nodeStart, &kf->nodeCount, 4, r->bufferNodeNum},
+            };
+            for (t = 0; t < 5; t++) {
+                uint32_t at = 0;
+                for (j = 0; j < *runs[t].count; j++) {
+                    at += runs[t].steps[(size_t)(runs[t].start + j) * runs[t].stride];
+                    if (at >= runs[t].limit) {
+                        *runs[t].count = j;
+                        mended++;
+                    }
+                }
+            }
+        }
+    }
+    return mended;
+}
+
+uint32_t portAnimMended(void) {
+    return sMended;
+}
+
 AnimationPoseData* portAnimDecode(void* blob, uint32_t size, const char* name) {
     PortDecodeCtx ctx;
     AnimationPoseData* root;
@@ -272,14 +424,16 @@ AnimationPoseData* portAnimDecode(void* blob, uint32_t size, const char* name) {
 
     root = (AnimationPoseData*)portDecode(&ctx, &portBE_anim_AnimationPoseData, 0);
     if (root) {
-        root->bufferVtxPos = (Vec*)decodeWords(&ctx, (uint32_t)(uintptr_t)root->bufferVtxPos, root->bufferPosNum * 3,
+        countsOfModel(root);
+        root->bufferVtxPos = (Vec*)decodeWords(&ctx, (uint32_t)(uintptr_t)root->bufferVtxPos, (uint64_t)root->bufferPosNum * 3,
                                                "bufferVtxPos");
-        root->nrmVtxBuffer = (Vec*)decodeWords(&ctx, (uint32_t)(uintptr_t)root->nrmVtxBuffer, root->bufferNrmNum * 3,
+        root->nrmVtxBuffer = (Vec*)decodeWords(&ctx, (uint32_t)(uintptr_t)root->nrmVtxBuffer, (uint64_t)root->bufferNrmNum * 3,
                                                "nrmVtxBuffer");
         /* nodeData: bufferNodeNum floats (groups index it by float). */
         root->nodeData = (AnimPoseNode*)decodeWords(&ctx, (uint32_t)(uintptr_t)root->nodeData, root->bufferNodeNum,
                                                     "nodeData");
     }
+
     for (i = 0; root && !ctx.failed && i < root->animCount; i++) {
         uint32_t off = (uint32_t)(uintptr_t)root->anims[i].data;
         AnimData* a = NULL;
@@ -310,6 +464,15 @@ AnimationPoseData* portAnimDecode(void* blob, uint32_t size, const char* name) {
                 if (!rangeOk(&ctx, root->texIndex[i], 4, "texIndex")) {
                     break;
                 }
+            }
+        }
+        if (!ctx.failed) {
+            const uint32_t n = keepInside(&ctx, root);
+            if (n != 0) {
+                sMended += n;
+                printf("[files] %s: %u of its drawings and animation changes reach past its own tables (left out)\n",
+                       name ? name : "a model", (unsigned)n);
+                fflush(stdout);
             }
         }
     }

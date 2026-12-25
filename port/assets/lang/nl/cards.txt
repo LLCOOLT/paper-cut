@@ -6,7 +6,7 @@ Tattle cards
 Tattle-kaarten
 
 Every enemy in the Tattle Log is a card with its own HP, Attack and Defense, and a cost of 1 to 5 stars. A deck is up to 8 cards and 20 stars. A duel is best of five: both play a card at once, unseen, and the two trade hits (Attack less Defense, 1 at least; the cheaper card strikes first) until one falls. The card players sit at Rogueport's Westside; a second controller or, online, the other player can duel too: then both draft five cards in turn from the same twelve.
-Elke vijand in de Tattle Log is een kaart met eigen HP, aanval en verdediging, en een prijs van 1 tot 5 sterren. Een deck heeft hoogstens 8 kaarten en 20 sterren. Een duel is best of five: beiden spelen tegelijk een kaart, onzichtbaar, en die twee wisselen klappen uit (aanval min verdediging, minstens 1; de goedkoopste kaart slaat eerst) tot er een valt. De kaartspelers zitten aan de westkant van Rogueport; een tweede controller of, online, de andere speler kan ook duelleren: dan kiezen beiden om de beurt vijf kaarten uit dezelfde twaalf.
+Elke vijand in de Tattle Log is een kaart met eigen HP, aanval en verdediging, en een prijs van 1 tot 5 sterren. Een deck heeft hoogstens 8 kaarten en 20 sterren. Een duel is best of five: beiden spelen tegelijk een kaart, onzichtbaar, en die twee wisselen klappen uit (aanval min verdediging, minstens 1; de goedkoopste kaart slaat eerst) tot er een valt. De kaartspelers zitten aan de westkant van Boevechem; een tweede controller of, online, de andere speler kan ook duelleren: dan kiezen beiden om de beurt vijf kaarten uit dezelfde twaalf.
 
 Build a deck and duel while a file is in play.
 Bouw een deck en duelleer terwijl een bestand in het spel is.
@@ -42,7 +42,7 @@ Duels
 %d overwinningen
 
 The card players sit at Rogueport's Westside.
-De kaartspelers zitten aan de westkant van Rogueport.
+De kaartspelers zitten aan de westkant van Boevechem.
 
 The duel begins once this page is closed.
 Het duel begint zodra deze pagina dicht is.
@@ -66,7 +66,7 @@ The cards the duels against the card players use (built on the full settings pag
 De kaarten die de duels tegen de kaartspelers gebruiken (gebouwd op het tabblad Modi van de volledige instellingenpagina).
 
 A Tattle card duel: it begins once the menu is closed. The card players sit at Rogueport's Westside.
-Een Tattle-kaartduel: het begint zodra het menu dicht is. De kaartspelers zitten aan de westkant van Rogueport.
+Een Tattle-kaartduel: het begint zodra het menu dicht is. De kaartspelers zitten aan de westkant van Boevechem.
 
 Both draft five cards in turn from the same twelve, then duel: it begins once the menu is closed.
 Beiden kiezen om de beurt vijf kaarten uit dezelfde twaalf en duelleren dan: het begint zodra het menu dicht is.

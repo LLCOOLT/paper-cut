@@ -16,11 +16,11 @@ W pokoju każdy gracz gra własną przygodę zamiast wspólnej przygody hosta; p
 Watching online games
 Oglądanie gier online
 
-Join a room to watch its players instead of playing; once on: Watch... on the Online page.
-Dołącz do pokoju, by oglądać graczy zamiast grać; po włączeniu: Oglądaj... na stronie Online.
+Join a room to watch its players instead of playing; once on: Watch... on the Multiplayer page.
+Dołącz do pokoju, by oglądać graczy zamiast grać; po włączeniu: Oglądaj... na stronie Gra wieloosobowa.
 
 Party games online
 Gry imprezowe online
 
-Versus, the raid boss, a boss rush, the quiz, card duels, bingo and a dungeon master in a room; once on: Party... on the Online page.
-Versus, raid boss, boss rush, quiz, pojedynki karciane, bingo i mistrz lochu w pokoju; po włączeniu: Impreza... na stronie Online.
+Versus, the raid boss, a boss rush, the quiz, card duels, bingo and a dungeon master in a room; once on: Party... on the Multiplayer page.
+Versus, raid boss, boss rush, quiz, pojedynki karciane, bingo i mistrz lochu w pokoju; po włączeniu: Impreza... na stronie Gra wieloosobowa.

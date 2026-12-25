@@ -66,9 +66,38 @@ Once you're up there, there's no way back down until the job's done.<p>Get every
 The lid won't budge.<p>Maybe it will open once things around here have settled down.<k>
 ふたが　びくとも　しない<p>このあたりの　さわぎが　おさまったら　あくかもしれない<k>
 
+The door is open, and Mario still has the key.<p>The locked door in the main hall needs one first!<k>
+とびらが　あいた！カギは　まだ　マリオの　手もとに　ある<p>さきに　大広間の　カギの　かかった　とびらで　つかおう！<k>
+
+A key had gone into the wrong lock. Here it is again.
+カギが　ちがう　とびらに　つかわれて　いました。ここで　おかえしします。
+
 The goal: this many Crystal Stars, from any chapters. The logic makes sure that many can be reached; a notice says when they are. The others may need items that lie past the goal.
 目標：どの章のものでも、この数のスターストーン。その数に必ずたどり着けるように置かれ、そろうとお知らせが出ます。ほかのスターには、目標の先にあるアイテムが必要なこともあります。
 
 The open world's seed can't be made: this file is the game's own story.
 オープンワールドのシードを作れません：このファイルはゲーム本来のストーリーです。
 
+You have a bad feeling about this...<p>Something you'll need after this fight isn't with you yet!<k>
+なんだか　いやな　よかんがする……<p>この　たたかいの　あとで　ひつような　ものが　まだ　てもとに　ない！<k>
+
+Go on anyway?
+それでも　すすむ？
+
+Turn back
+ひきかえす
+
+Keep going
+すすむ
+
+The key fits, but this door isn't meant to open yet.<p>Win more matches first!<k>
+カギは　あうが　この　とびらは　まだ　あく　ときでは　ないようだ<p>まずは　もっと　しあいに　かとう！<k>
+
+Lost? The Journal's map always takes Mario back to Rogueport.
+道に迷ったら、きろくのマップからいつでもゴロツキタウンへ戻れます。
+
+This seed had put an item out of reach. Here it is.
+このシードでは手の届かない場所にアイテムがありました。ここでお渡しします。
+
+Your name's thief waits past this town's east gate.
+名前を奪った相手が、この村の東の門の先で待っています。

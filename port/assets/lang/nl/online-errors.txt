@@ -131,3 +131,21 @@ Je spel laadt de kamer van de host nog.
 
 The relay closed the connection: a message it couldn't split.
 De relay sloot de verbinding: een bericht dat hij niet kon splitsen.
+
+Getting your room back...
+Je kamer wordt teruggehaald...
+
+Its code can stay locked for up to 12 minutes after everyone has left. Start a new room to play at once.
+De code kan tot 12 minuten nadat iedereen weg is vergrendeld blijven. Open een nieuwe kamer om meteen te spelen.
+
+That room isn't this game's to host.
+Dit spel kan die kamer niet hosten.
+
+Start a new room to get a new code.
+Open een nieuwe kamer voor een nieuwe code.
+
+Start a new room
+Een nieuwe kamer openen
+
+Opens a room with a new code to give your friends.
+Opent een kamer met een nieuwe code voor je vrienden.

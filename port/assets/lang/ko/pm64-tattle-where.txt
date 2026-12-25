@@ -1,0 +1,17 @@
+# Paper Mario 64 Tattle Log: where an enemy not met yet turns up (port/src/common/pm64_tattle_where_pc.c)
+
+Not met yet. It turns up in the Pit of 100 Trials, floors %d to %d.
+아직 만나지 않았습니다. 100층 던전의 %d~%d층에 나옵니다.
+
+Not met yet. It turns up in Master Quest, in chapter %d's fights.
+아직 만나지 않았습니다. 마스터 퀘스트의 챕터 %d 전투에 나옵니다.
+
+Not met yet. It turns up in Master Quest, in the far rooms of the sewers under Rogueport.
+아직 만나지 않았습니다. 마스터 퀘스트에서 부랑배 타운 지하의 안쪽 방에 나옵니다.
+
+Not met yet. It fights in the Glitz Pit's teams: in the endless Glitz Pit, and in Master Quest's chapter 3.
+아직 만나지 않았습니다. 투기장의 팀에서 싸웁니다: 끝없는 투기장과 마스터 퀘스트의 챕터 3입니다.
+
+Not met yet. It fights in the endless Glitz Pit, and hatches from Lakitu's eggs in the Pit of 100 Trials, floors %d to %d.
+아직 만나지 않았습니다. 끝없는 투기장에서 싸우고, 100층 던전의 %d~%d층에서는 김수한무의 알에서 태어납니다.
+

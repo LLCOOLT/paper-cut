@@ -6,3 +6,6 @@ Install updates automatically
 
 A new version found at start downloads in the background, is checked, and is put in place the next time the game starts. Never while playing online.
 启动时发现的新版本会在后台下载并校验，在下次启动游戏时替换。联机时不会进行。
+
+The update replaced docs, examples and mod_sdk. Files you changed or added there are kept in %s
+更新替换了 docs、examples 和 mod_sdk。你在其中修改或添加的文件保存在 %s

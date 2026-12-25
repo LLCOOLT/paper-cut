@@ -5,13 +5,12 @@
  * <user>/<region>/Card A). The same layout is kept in a folder the player
  * picks, one a sync service keeps the same across computers: OneDrive,
  * Dropbox, Google Drive, a Syncthing folder, or iCloud for Windows' iCloud
- * Drive (its TTYD folder: the Mac's and iPhone's saves). As with iCloud, each
- * file goes the way of its newer copy: from the folder when the game starts
- * (before the card is mounted), to it after the game writes one and when the
- * app closes; a copy takes its source's modification time, so a synced pair is
- * equal and nothing goes back and forth; a local file about to be replaced is
- * kept in <user>/Backups/<region> first (where the Saves tab restores from);
- * nothing is ever deleted. The folder's path is kept in <user>/sync_folder.txt. */
+ * Drive (its TTYD folder: the Mac's and iPhone's saves). What is done with each
+ * file, and when the player is asked, is port/include/port/save_sync.h's: a copy
+ * goes from the folder when the game starts (before the card is mounted), to it
+ * after the game writes one and when the app closes; a copy takes its source's
+ * modification time (what releases before 0.7.1 go by); nothing is ever deleted.
+ * The folder's path is kept in <user>/sync_folder.txt. */
 #if !defined(__APPLE__) && !defined(__ANDROID__)
 #include <SDL3/SDL.h>
 #include <stdio.h>
@@ -26,6 +25,7 @@
 #include "port/cloud.h"
 #include "port/file_write.h"
 #include "port/offscreen.h"
+#include "port/save_sync.h"
 #include "port/settings.h"
 #include "port/tr.h"
 
@@ -53,6 +53,9 @@ static void takePicked(void) {
         snprintf(sStatus, sizeof(sStatus), "%s", sPicked);
         __atomic_store_n(&sPickedReady, 0, __ATOMIC_RELEASE);
         return;
+    }
+    if (strcmp(sFolder, sPicked) != 0 && portSettingsUserPath() != NULL) {
+        portSyncForget(portSettingsUserPath()); /* (another folder: whatever it holds is asked about, never replaced) */
     }
     snprintf(sFolder, sizeof(sFolder), "%s", sPicked);
     __atomic_store_n(&sPickedReady, 0, __ATOMIC_RELEASE);
@@ -107,86 +110,83 @@ const char* portCloudStatus(void) {
     return sStatus;
 }
 
-/* a file's modification time in whole seconds, 0 when it isn't there */
-static Sint64 modified(const char* file) {
-    SDL_PathInfo info;
-    if (!SDL_GetPathInfo(file, &info) || info.type != SDL_PATHTYPE_FILE) {
-        return 0;
-    }
-    return info.modify_time / 1000000000;
-}
+/* the folder's <region>/Card A, for save_sync_aurora.c */
+typedef struct Folder {
+    char dir[1200];
+    char** names;
+    int count;
+} Folder;
 
-/* src over dst, dst taking src's modification time: whole or not at all (to dst.tmp, renamed over it), so a full
-   disk leaves dst as it was, never cut short */
-static int copyFile(const char* src, const char* dst) {
-    struct utimbuf t;
-    const Sint64 when = modified(src);
-    if (!portFileCopyWholeSdl(src, dst)) {
-        snprintf(sStatus, sizeof(sStatus), portTr("Could not copy %s: %s"), dst, SDL_GetError());
+static int folderName(void* me, int i, char* name, size_t size) {
+    const Folder* f = (const Folder*)me;
+    if (i >= f->count) {
         return 0;
     }
-    t.actime = (time_t)when;
-    t.modtime = (time_t)when;
-    utime(dst, &t);
+    snprintf(name, size, "%s", f->names[i]);
     return 1;
 }
 
-/* a local save about to be replaced, kept as <user>/Backups/<region>/<name minus .gci> <date>.gci: 1 kept whole
-   (a failed or short copy: 0, and the save isn't replaced) */
-static int backup(const char* local, const char* name, const char* userPath, const char* region) {
-    char dir[1200], file[1500], stem[256], date[32];
-    const time_t now = time(NULL);
-    const size_t n = strlen(name);
-    snprintf(stem, sizeof(stem), "%.*s", (int)(n > 4 ? n - 4 : n), name);
-    strftime(date, sizeof(date), "%Y-%m-%d %H.%M.%S", localtime(&now));
-    snprintf(dir, sizeof(dir), "%s/Backups/%s", userPath, region);
-    SDL_CreateDirectory(dir);
-    snprintf(file, sizeof(file), "%s/%s %s.gci", dir, stem, date);
-    if (!portFileCopyWholeSdl(local, file)) {
-        snprintf(sStatus, sizeof(sStatus), portTr("Could not copy %s: %s"), file, SDL_GetError());
+static long long folderTime(void* me, const char* name) {
+    char file[1500];
+    SDL_PathInfo info;
+    path(file, sizeof(file), ((const Folder*)me)->dir, name);
+    if (SDL_GetPathInfo(file, &info) && info.type == SDL_PATHTYPE_FILE) {
+        return info.modify_time / 1000000;
+    }
+    /* (the folder itself gone, a drive or a network taken away: not a file that is missing) */
+    return SDL_GetPathInfo(((const Folder*)me)->dir, &info) && info.type == SDL_PATHTYPE_DIRECTORY ? -1 : -2;
+}
+
+static void* folderRead(void* me, const char* name, size_t* size) {
+    char file[1500];
+    path(file, sizeof(file), ((const Folder*)me)->dir, name);
+    return SDL_LoadFile(file, size);
+}
+
+static int folderWrite(void* me, const char* name, const void* data, size_t size, long long when) {
+    char file[1500];
+    struct utimbuf t;
+    path(file, sizeof(file), ((const Folder*)me)->dir, name);
+    if (!portFileWriteAllSdl(file, data, size)) {
         return 0;
+    }
+    if (when > 0) {
+        t.actime = t.modtime = (time_t)(when / 1000);
+        utime(file, &t);
     }
     return 1;
 }
 
 int portCloudSync(const char* userPath, const char* region, int pull) {
-    char local[1200], remote[1200];
-    char** names;
-    int count = 0, copied = 0, i;
+    char local[1200];
+    Folder f;
+    const PortSyncSide side = {&f, folderName, folderTime, folderRead, folderWrite};
+    PortSyncDone done;
+    memset(&f, 0, sizeof(f));
     if (!portCloudAvailable()) {
         return 0;
     }
     snprintf(local, sizeof(local), "%s/%s/Card A", userPath, region);
-    snprintf(remote, sizeof(remote), "%s/%s/Card A", sFolder, region);
+    snprintf(f.dir, sizeof(f.dir), "%s/%s/Card A", sFolder, region);
     SDL_CreateDirectory(local);
-    SDL_CreateDirectory(remote);
-    names = SDL_GlobDirectory(pull ? remote : local, "*.gci", 0, &count);
-    for (i = 0; names != NULL && i < count; i++) {
-        char from[1500], to[1500];
-        Sint64 tf, tt;
-        path(from, sizeof(from), pull ? remote : local, names[i]);
-        path(to, sizeof(to), pull ? local : remote, names[i]);
-        tf = modified(from);
-        tt = modified(to);
-        if (tf == 0 || (tt != 0 && tf - tt < 1)) {
-            continue; /* the other copy is as new or newer */
-        }
-        if (pull && tt != 0 && !backup(to, names[i], userPath, region)) {
-            continue; /* (no whole backup: the save here is never replaced without one) */
-        }
-        copied += copyFile(from, to);
+    SDL_CreateDirectory(f.dir);
+    f.names = SDL_GlobDirectory(f.dir, "*.gci", 0, &f.count);
+    done = portSyncRun(&side, userPath, region, pull);
+    SDL_free(f.names);
+    if (done.waiting) {
+        snprintf(sStatus, sizeof(sStatus), "%s",
+                 portTr("The sync folder has a newer save from another device: this one waits. Start the game "
+                        "again to choose which to keep."));
+    } else if (done.failed) {
+        snprintf(sStatus, sizeof(sStatus), portTr("Could not copy %s: %s"), pull ? local : f.dir, SDL_GetError());
+    } else if (pull && done.copied) {
+        snprintf(sStatus, sizeof(sStatus), portTr("%d save file(s) brought from the sync folder"), done.copied);
+    } else if (pull) {
+        snprintf(sStatus, sizeof(sStatus), "%s", portTr("Saves are the same as in the sync folder"));
+    } else if (done.copied) {
+        snprintf(sStatus, sizeof(sStatus), portTr("%d save file(s) copied to the sync folder"), done.copied);
     }
-    SDL_free(names);
-    if (pull) {
-        if (copied) {
-            snprintf(sStatus, sizeof(sStatus), portTr("%d save file(s) brought from the sync folder"), copied);
-        } else {
-            snprintf(sStatus, sizeof(sStatus), "%s", portTr("Saves are the same as in the sync folder"));
-        }
-    } else if (copied) {
-        snprintf(sStatus, sizeof(sStatus), portTr("%d save file(s) copied to the sync folder"), copied);
-    }
-    return copied;
+    return done.copied;
 }
 
 void portCloudFlush(void) {

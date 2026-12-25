@@ -1,0 +1,16 @@
+# Place banners (port/settings/features/place_names.cpp, port/src/aurora/place_names_aurora.c; 0.7.1): an English line, then its translation, then a blank line.
+
+More place banners
+장소 배너 추가
+
+Places with no name banner of their own get one the first time you walk in: the sewers, the Pit of 100 Trials, the Excess Express, Flurrie's House and more, and Paper Cut's own rooms.
+게임이 이름 배너를 보여 주지 않는 장소도 처음 들어갈 때 배너가 나옵니다: 하수도, 100층 던전, 리치리치 익스프레스, 마담클라우드의 집 등, 그리고 Paper Cut의 방들.
+
+Shhwonk Fortress
+스톤 요새
+
+Flurrie's House
+마담클라우드의 집
+
+Poshley Sanctum
+트윙클 신전

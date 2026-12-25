@@ -27,8 +27,8 @@ No one is hosting that room yet: check the code, or ask the host to open it and 
 The relay can't do that yet (it needs an update): use the host's address instead.
 リレーは　まだ　それが　できません（アップデートが　ひつようです）：かわりに　ホストの　アドレスを　つかってね
 
-What the others see in the room: at first this computer's user name (or Player). Up to 24 letters.
-ルームで　ほかの　ひとに　みえる　なまえ：はじめは　この　コンピューターの　ユーザーめい　24もじまで
+What the others see in the room: at first a made-up name. Up to 24 letters.
+ルームで　ほかの　ひとに　みえる　なまえ：はじめは　おまかせの　なまえ　24もじまで
 
 {A} type   {B} rub out, back when empty   {START} OK   {L}{R} move. Or type it.
 {A} にゅうりょく　{B} 1もじ　けす　{START} OK　{L}{R} いどう

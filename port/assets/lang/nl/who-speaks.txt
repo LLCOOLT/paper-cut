@@ -1,0 +1,28 @@
+# Who's speaking's Name tag and the names its tags give (port/settings/features/who_speaks_tag.cpp, port/src/common/who_speaks_pc.c). An English line, then its translation, then a blank line.
+
+Name tag
+Naamlabel
+
+Which corner of the speech balloon Who's speaking puts the name on. It steps aside from the balloon's tail.
+In welke hoek van de tekstballon Wie er praat de naam zet. Het gaat opzij voor de punt van de ballon.
+
+Reporter
+Verslaggever
+
+Merlon
+Merlon
+
+Jolene
+Jolene
+
+Toadette
+Toadette
+
+Mover
+Transporteur
+
+Cameraman
+Cameraman
+
+Novelist
+Schrijver

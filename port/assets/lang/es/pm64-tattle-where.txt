@@ -1,0 +1,17 @@
+# Paper Mario 64 Tattle Log: where an enemy not met yet turns up (port/src/common/pm64_tattle_where_pc.c)
+
+Not met yet. It turns up in the Pit of 100 Trials, floors %d to %d.
+Aún no visto. Aparece en el Foso de las 100 Pruebas, pisos %d a %d.
+
+Not met yet. It turns up in Master Quest, in chapter %d's fights.
+Aún no visto. Aparece en Master Quest, en los combates del capítulo %d.
+
+Not met yet. It turns up in Master Quest, in the far rooms of the sewers under Rogueport.
+Aún no visto. Aparece en Master Quest, en las salas del fondo de las cloacas bajo Villa Viciosa.
+
+Not met yet. It fights in the Glitz Pit's teams: in the endless Glitz Pit, and in Master Quest's chapter 3.
+Aún no visto. Lucha en los equipos del Coliseo: en el Coliseo sin fin y en el capítulo 3 de Master Quest.
+
+Not met yet. It fights in the endless Glitz Pit, and hatches from Lakitu's eggs in the Pit of 100 Trials, floors %d to %d.
+Aún no visto. Lucha en el Coliseo sin fin y sale de los huevos de Lakitu en el Foso de las 100 Pruebas, pisos %d a %d.
+

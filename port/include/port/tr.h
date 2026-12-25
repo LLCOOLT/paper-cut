@@ -30,6 +30,9 @@ extern "C" {
  * packs' own languages (Russian, Polish, Chinese and Korean drawn in the bundled Noto fonts, in the game's
  * windows too: port/include/port/font_ext.h) */
 int portTrLanguage(void);
+/* The first of the device's languages, in the player's order, that is one of the count codes ("es"): its index, -1
+ * none. Any thread the game's text is chosen on; asked of the system each time. */
+int portTrDeviceLanguage(const char* const* codes, int count);
 /* english in the menu language (UTF-8); english itself without a translation */
 const char* portTr(const char* english);
 /* a Dear ImGui label ("Text" or "Text##id") in the menu language, its English

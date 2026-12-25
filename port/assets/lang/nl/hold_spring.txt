@@ -1,0 +1,8 @@
+# hold_spring: see tools/port/gen_lang.py
+
+Hold to Spring Jump
+Vasthouden voor Spring Jump
+
+With the Ultra Boots, holding jump while standing is the Spring Jump: keep holding to charge it, let go to launch. A tap is still a plain jump, begun as you let go.
+Met de Ultralaarzen is de springknop vasthouden terwijl je stilstaat de Spring Jump: blijf vasthouden om op te laden, laat los om te lanceren. Een tik blijft een gewone sprong, die begint als je loslaat.
+

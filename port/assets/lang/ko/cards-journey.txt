@@ -68,10 +68,10 @@ Tattle card players across your journey: who you've beaten, who's still out ther
 여행 중의 카드 플레이어 Tattle: 이긴 상대, 아직 남은 상대, 얻을 수 있는 카드.
 
 Excess Express
-Excess Express
+리치리치 익스프레스
 
 X-Naut Fortress
-X-Naut Fortress
+메가엑스의 아지트
 
 Harbour deckhand
 항구의 선원
@@ -89,7 +89,7 @@ Don Pianta
 Don Pianta
 
 Petalburg Koopa
-Petalburg의 Koopa Troopa
+꽃잎 마을의 Koopa Troopa
 
 Koops's father
 Koops의 아버지
@@ -110,10 +110,10 @@ Iron Cleft
 Iron Cleft
 
 Twilight novelist
-Twilight Town의 소설가
+어둑어둑 마을의 소설가
 
 Mayor of Twilight
-Twilight Town 촌장
+어둑어둑 마을 촌장
 
 Castaway sailor
 조난당한 선원
@@ -128,10 +128,10 @@ Goldbob
 Goldbob
 
 Mayor Bob
-Fahr Outpost 촌장
+땅끝 마을 촌장
 
 Fahr Bob-omb
-Fahr Outpost의 Bob-omb
+땅끝 마을의 Bob-omb
 
 Off-duty X-Naut
 비번인 X-Naut
@@ -143,7 +143,7 @@ Merluvlee, grand master
 그랜드 마스터 Merluvlee
 
 On Rogueport's harbour, by the ships.
-Rogueport 항구, 배 옆에서.
+부랑배 타운 항구, 배 옆에서.
 
 Cards? Sure, the tide won't turn for an hour.
 카드? 좋지, 한 시간은 물때가 안 바뀌거든.
@@ -158,7 +158,7 @@ Bilge Goomba
 선창 Goomba
 
 In Rogueport's plaza, an old Toad.
-Rogueport 광장, 노인 Toad.
+부랑배 타운 광장, 노인 Toad.
 
 In my day we played cards by candlelight. Sit down!
 옛날엔 촛불 아래서 카드를 쳤지. 앉게!
@@ -173,7 +173,7 @@ Old-timer Koopa
 노장 Koopa Troopa
 
 Down in Rogueport's underground town.
-Rogueport Underground 마을에서.
+부랑배 타운 지하 마을에서.
 
 Down here we bet on cards. Want to lose some?
 여기선 카드에 돈을 걸지. 좀 잃어 볼래?
@@ -188,7 +188,7 @@ Sewer Spania
 하수도 Spania
 
 The pricey peddler in Rogueport's plaza.
-Rogueport 광장의 바가지 상인.
+부랑배 타운 광장의 바가지 상인.
 
 A duel? My prices are high, my cards higher!
 대결? 내 가격은 비싸고, 내 카드는 더 비싸지!
@@ -233,22 +233,22 @@ Parlor Chomp
 Pianta Parlor Chain Chomp
 
 In Petalburg's square.
-Petalburg 광장에서.
+꽃잎 마을 광장에서.
 
 Nothing to do in Petalburg but cards. Play?
-Petalburg엔 카드 말곤 할 게 없어. 할래?
+꽃잎 마을엔 카드 말곤 할 게 없어. 할래?
 
 Shell-shocked! Here, take my card.
 껍질까지 얼얼해! 여기, 내 카드야.
 
 Petalburg's champ, that's me!
-Petalburg 챔피언, 바로 나야!
+꽃잎 마을 챔피언, 바로 나야!
 
 Petal Shell
 꽃잎 등껍질
 
 Petalburg: Koops's old man, at home.
-Petalburg: Koops의 아버지, 집에서.
+꽃잎 마을: Koops의 아버지, 집에서.
 
 Koops taught me this game. Let's see what you've got!
 Koops이(가) 이 게임을 가르쳐 줬지. 실력 좀 보자!
@@ -263,7 +263,7 @@ Hooktail Hunter
 Hooktail 사냥꾼
 
 In the Great Tree, among the Punies.
-Great Tree 안, Punies들 사이에서.
+거목 안, Punies들 사이에서.
 
 Punies love Tattle cards! Play with me!
 Punies은(는) Tattle 카드를 좋아해! 같이 하자!
@@ -278,7 +278,7 @@ Tree Pider
 나무 Pider
 
 In the Great Tree, with the Jabbis.
-Great Tree 안, Jabbies과(와) 함께.
+거목 안, Jabbies과(와) 함께.
 
 Bzz... the hive plays cards. You play?
 윙... 벌집은 카드를 쳐. 너도 해?
@@ -293,7 +293,7 @@ Hive Puff
 벌집 Puff
 
 In the Great Tree: the oldest Puni.
-Great Tree 안: 가장 나이 많은 Punies.
+거목 안: 가장 나이 많은 Punies.
 
 I have watched a thousand duels. Show me yours.
 나는 천 번의 대결을 지켜봤단다. 네 대결을 보여 주렴.
@@ -308,7 +308,7 @@ Elder's Yux
 할멈의 Yux
 
 Glitzville, at the hot dog stand.
-Glitzville, 핫도그 가게에서.
+우롱 거리, 핫도그 가게에서.
 
 Slow day. Cards while the dogs grill?
 한가한 날이네. 핫도그 굽는 동안 카드 한 판?
@@ -323,7 +323,7 @@ Hot Dog Lakitu
 핫도그 Lakitu
 
 The Glitz Pit's minor-league locker room.
-Glitz Pit 마이너 리그 대기실.
+투기장 마이너 리그 대기실.
 
 We hit hard. Our cards hit harder.
 우린 세게 때려. 우리 카드는 더 세게 때리지.
@@ -338,7 +338,7 @@ Iron Brother
 강철 형제
 
 The Glitz Pit lobby: the champion.
-Glitz Pit 로비: 챔피언.
+투기장 로비: 챔피언.
 
 The Rawk Hawk at cards? You're gonna get RAWKED!
 Rawk Hawk과(와) 카드를? 완전 박살 날 거다!
@@ -353,7 +353,7 @@ Rawk Hawk's Talon
 Rawk Hawk의 발톱
 
 Twilight Town, the writer.
-Twilight Town, 작가.
+어둑어둑 마을, 작가.
 
 Every good story has a duel. Shall we?
 좋은 이야기엔 늘 대결이 있지. 해 볼까요?
@@ -368,13 +368,13 @@ Ghost Story Boo
 괴담 Boo
 
 Twilight Town's mayor.
-Twilight Town 촌장.
+어둑어둑 마을 촌장.
 
 Even in the dark, we play. Join me?
 어둠 속에서도 우린 카드를 치지. 함께하겠나?
 
 A bright day for Twilight! Take it.
-Twilight Town에 밝은 날이 왔군! 받게.
+어둑어둑 마을에 밝은 날이 왔군! 받게.
 
 Gloomy, isn't it?
 우울하지 않나?
@@ -383,7 +383,7 @@ Mayor's Dayzee
 촌장의 Crazee Dayzee
 
 Keelhaul Key, the friendly Whacka.
-Keelhaul Key, 친절한 Whacka.
+남국 아일랜드, 친절한 Whacka.
 
 Whacka whacka! Cards? Whacka like cards!
 혹혹! 카드? Whacka 카드 좋아!
@@ -398,7 +398,7 @@ Bump Ember
 혹 Ember
 
 Keelhaul Key, at the crew's camp.
-Keelhaul Key, 선원들의 캠프에서.
+남국 아일랜드, 선원들의 캠프에서.
 
 Stranded with a deck. Let's pass the time.
 덱 하나 들고 조난당했지. 시간이나 때우자고.
@@ -413,7 +413,7 @@ Castaway Bulky
 조난당한 헤비Bob-omb
 
 Keelhaul Key: the pirate captain.
-Keelhaul Key: 해적 선장.
+남국 아일랜드: 해적 선장.
 
 Treasure, my friend, is a winning hand. Duel!
 친구여, 보물이란 이기는 패라네. 대결이다!
@@ -427,8 +427,8 @@ Ho ho! The sea is mine, and the cards too!
 Cortez's Saber
 Cortez의 군도
 
-On the Excess Express.
-Excess Express에서.
+On the Excess Express, later in Poshley Heights.
+리치리치 익스프레스, 나중에는 트윙클 힐즈에서.
 
 Long ride. I play cards to unwind.
 긴 여행이라서요. 긴장 풀려고 카드를 칩니다.
@@ -443,7 +443,7 @@ Commuter Pokey
 통근 Pokey
 
 Excess Express, up front.
-Excess Express, 맨 앞칸.
+리치리치 익스프레스, 맨 앞칸.
 
 The Express runs itself for a bit. A game?
 익스프레스는 잠깐 알아서 달려. 한 판 할까?
@@ -458,7 +458,7 @@ Express Parabuzzy
 익스프레스 Parabuzzy
 
 Poshley Heights: Goldbob.
-Poshley Heights: Goldbob.
+트윙클 힐즈: Goldbob.
 
 I play for gold, son! Are you rich enough?
 난 금을 걸고 한다네! 자네는 그만큼 부자인가?
@@ -473,7 +473,7 @@ Golden Fuzzy
 황금 Fuzzy
 
 Fahr Outpost's mayor.
-Fahr Outpost 촌장.
+땅끝 마을 촌장.
 
 Cold out. Warm up with a duel?
 밖은 춥지. 대결로 몸 좀 녹일까?
@@ -482,13 +482,13 @@ Brr... the card's yours.
 으으... 카드는 네 거야.
 
 That's Fahr Outpost for you!
-이게 바로 Fahr Outpost이지!
+이게 바로 땅끝 마을이지!
 
 Outpost Puff
-Fahr Outpost Puff
+땅끝 마을 Puff
 
 Fahr Outpost, by the cannon.
-Fahr Outpost, 대포 옆에서.
+땅끝 마을, 대포 옆에서.
 
 Cards keep the fuse lit. Play?
 카드가 있으면 도화선이 꺼지지 않지. 할래?
@@ -503,7 +503,7 @@ Frostbite Piranha
 Frostbite Piranha
 
 In the X-Naut Fortress: someone on a break.
-X-Naut Fortress 안: 쉬는 중인 누군가.
+메가엑스의 아지트 안: 쉬는 중인 누군가.
 
 Shh! I'm on my break. One quick game?
 쉿! 쉬는 시간이야. 딱 한 판?

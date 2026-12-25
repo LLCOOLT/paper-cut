@@ -1,0 +1,4 @@
+# Online, each their own game: an Archipelago file refused (port/src/common/statesync_own_pc.inc), in Français: an English line, then its translation, then a blank line.
+
+An Archipelago file can only be played online together: play in co-op.
+Un fichier Archipelago ne peut être joué en ligne qu'ensemble : jouez en coop.

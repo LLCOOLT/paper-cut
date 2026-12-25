@@ -1,0 +1,53 @@
+# DRAFT, review: pending. Machine-assisted Korean for Paper Cut's own menus: every line below needs a native speaker's review (docs/TRANSLATING.md, ko/GLOSSARY.md).
+# Archipelago's seed file chosen in the game (port/settings/features/ap_seed_file.cpp, archipelago_page.cpp, port/settings/settings_ui.cpp) (Korean)
+
+That isn't an Archipelago seed (.apttyd).
+Archipelago 시드(.apttyd)가 아닙니다.
+
+That file is too big for a seed.
+시드라기에는 파일이 너무 큽니다.
+
+The seed couldn't be copied to the user folder.
+시드를 사용자 폴더에 복사할 수 없습니다.
+
+Seed loaded.
+시드를 불러왔습니다.
+
+No seed file is chosen.
+선택한 시드 파일이 없습니다.
+
+%s, slot %d
+%s, 슬롯 %d
+
+%d places
+장소 %d곳
+
+Seed's options
+시드 옵션
+
+Your slot's .apttyd file, from the room's host: copied into the user folder, its places and options played from the next start.
+방 호스트에게 받은 내 슬롯의 .apttyd 파일: 사용자 폴더에 복사되고, 그 장소와 옵션은 다음 시작부터 적용됩니다.
+
+This start's seed: its places and options are in the game.
+이번 시작의 시드: 장소와 옵션이 게임에 들어가 있습니다.
+
+The chosen seed can't be read.
+선택한 시드를 읽을 수 없습니다.
+
+Every option the seed file sets, and its places. {A}: show them.
+시드 파일이 정한 모든 옵션과 장소. {A}: 보기
+
+Clear the seed
+시드 지우기
+
+No seed file from the next start: the server's seed is played (or the built-in randomizer's). Press {A} twice.
+다음 시작부터 시드 파일 없음: 서버의 시드(또는 내장 랜덤마이저의 시드)로 플레이합니다. {A}를 두 번 누르세요.
+
+The file picker is open already.
+파일 선택기가 이미 열려 있습니다.
+
+No seed file from the next start.
+다음 시작부터 시드 파일 없음.
+
+Some of this seed's options (Full Run Bar, Permanent Peekaboo and more) are only in its .apttyd file: choose it with Adventure > Randomizer > Archipelago > Choose a seed... in the Start menu's Settings tab, or in the settings' Archipelago tab, then start again.
+이 시드의 일부 옵션(Full Run Bar, Permanent Peekaboo 등)은 .apttyd 파일에만 있습니다: 시작 메뉴 설정 탭의 모험 > 랜덤마이저 > Archipelago > 시드 선택...이나 설정의 Archipelago 탭에서 고른 뒤 다시 시작하세요.

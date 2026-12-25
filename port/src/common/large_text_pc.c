@@ -264,3 +264,68 @@ int portLargeTextWrap(const char* text, char* out, int size, float room, float s
     }
     return pageLines > 0 ? onPage : lines + 1;
 }
+
+const char* portMsgAddLead(int midLine, int lines, int portWindow, int ours, int answered, const char* text) {
+    if (!portWindow || text == NULL || text[0] == '\0') {
+        return "";
+    }
+    if (ours && (midLine || lines > 0) && strncmp(text, "<p>", 3) != 0) {
+        return answered ? (midLine ? "\n<p>\n" : "<p>\n") : (midLine ? "\n<k>\n<p>\n" : "<k>\n<p>\n");
+    }
+    return midLine && text[0] != '\n' ? "\n" : "";
+}
+
+char* portMsgPageEnds(const char* text) {
+    Out o = {NULL, 0, 0, 0};
+    const char* p;
+    int inked = 0, waits = 0, changed = 0; /* letters on the line; a <k> or <wait> after the last one */
+    if (text == NULL || strstr(text, "<p>") == NULL || strstr(text, "<pos") != NULL || strstr(text, "<select") != NULL) {
+        return NULL;
+    }
+    o.size = (int)strlen(text) * 3 + 16;
+    o.buf = malloc((size_t)o.size);
+    if (o.buf == NULL) {
+        return NULL;
+    }
+    o.buf[0] = '\0';
+    for (p = text; *p != '\0';) {
+        const char* end = *p == '<' ? strchr(p, '>') : NULL;
+        if (end != NULL) {
+            const int key = strncmp(p, "<k>", 3) == 0, turn = strncmp(p, "<p>", 3) == 0;
+            const char* next = end + 1;
+            while (*next == '\n') {
+                next++;
+            }
+            if (inked && (turn || (key && strncmp(next, "<p>", 3) == 0))) {
+                put(&o, breakText(&o, o.n, 0), (int)strlen(breakText(&o, o.n, 0)));
+                if (turn && !waits) {
+                    put(&o, "<k>\n", 4);
+                }
+                inked = 0;
+                changed = 1;
+            }
+            put(&o, p, (int)(end + 1 - p));
+            inked = turn ? 0 : inked || strncmp(p, "<icon ", 6) == 0;
+            waits = turn ? 0 : waits || key || strncmp(p, "<wait ", 6) == 0;
+            p = end + 1;
+            if (*p == '\n') { /* (the tag's own: no line) */
+                put(&o, "\n", 1);
+                p++;
+            }
+            continue;
+        }
+        if (*p == '\n') {
+            inked = 0;
+        } else {
+            inked = 1;
+            waits = 0;
+        }
+        put(&o, p, 1);
+        p++;
+    }
+    if (!changed || o.bad) {
+        free(o.buf);
+        return NULL;
+    }
+    return o.buf;
+}

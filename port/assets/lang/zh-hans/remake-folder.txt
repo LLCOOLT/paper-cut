@@ -1,0 +1,10 @@
+# What each link's pick wants: the remake's folder (not a game file) and the Paper Mario ROM file (port/settings/features/your_games.cpp, music.cpp) (简体中文)
+
+Needs a folder, not a game file: the whole romfs folder extracted from your own copy of the remake (sound, ui, character and map are right inside it), or the folder it's in. The base game (1.0.0), or with the 1.0.1 update merged in; not the update alone, not an .nsp or .xci, not exefs.
+需要的是文件夹，而不是游戏文件：从你自己的重制版中提取的整个 romfs 文件夹（sound、ui、character 和 map 直接在里面），或包含它的文件夹。基础游戏（1.0.0），或已合并 1.0.1 更新的版本；不是单独的更新，不是 .nsp 或 .xci，也不是 exefs。
+
+1. Pick the folder extracted from your own copy of the remake: sound, ui, character and map are right inside it.
+1. 选择从你自己的重制版中提取的文件夹：sound、ui、character 和 map 直接在里面。
+
+Your own Paper Mario ROM file (.z64, .n64 or .v64; US, Japan, Europe or iQue), read on this device only into a cache in the user folder; the ROM itself isn't kept.
+你自己的 Paper Mario ROM 文件（.z64、.n64 或 .v64；美版、日版、欧版或 iQue 版），仅在本设备上读取，存入用户文件夹中的缓存；ROM 本身不会保留。

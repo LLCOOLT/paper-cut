@@ -1,0 +1,55 @@
+# 0.7.1's Remake rules and the badge prices' row (port/settings/features/rules.cpp). An English line, then its translation, then a blank line.
+
+Remake: Glitz Pit pay
+Remake: prijzengeld van de arena
+
+A Glitz Pit match pays by the team Mario beat, with a bonus for keeping to its condition.
+Een wedstrijd in de arena betaalt naar het verslagen team, met een bonus als je je aan de voorwaarde houdt.
+
+Remake: mercy for a hurt Mario
+Remake: genade voor Mario
+
+When he is low on HP, the audience throws Mario more hearts and less that hurts, and the stage's jets and falling scenery spare him more often.
+Met weinig HP gooit het publiek Mario meer hartjes en minder schadelijks toe, en sparen straalpijpen en vallende decors hem vaker.
+
+Remake: audience gifts
+Remake: giften van het publiek
+
+The audience throws something less often, but better things.
+Het publiek gooit minder vaak iets, maar wel betere dingen.
+
+Remake: status turns
+Remake: beurten van statussen
+
+Poison from an enemy, sleep from a Dayzee or Bonetail and the stop from X-Yux's rings last fewer turns.
+Gif van een vijand, slaap door een Dayzee of Bonetail en de stop door de ringen van X-Yux duren minder beurten.
+
+Remake: running again
+Remake: opnieuw vluchten
+
+Each battle run away from makes the next one harder to leave, up to a limit. A failed try makes it easier again, and a battle won clears it.
+Elke vlucht maakt de volgende moeilijker, tot een grens. Een mislukte poging maakt het weer makkelijker en een gewonnen gevecht wist het.
+
+Remake: no Glitz Pit confusion
+Remake: geen verwarring in de arena
+
+In a Glitz Pit match with a condition, Mario and his partner can't be confused.
+In een arenawedstrijd met een voorwaarde kunnen Mario en zijn partner niet in de war raken.
+
+Remake: Merlee at level 99
+Remake: Merlee op level 99
+
+At level 99, Merlee's charm no longer picks the extra Star Points.
+Op level 99 kiest de spreuk van Merlee de extra Star Points niet meer.
+
+Remake: enemy levels
+Remake: levels van vijanden
+
+Works only with the remake linked: some strong enemies, such as Koopatrols and Chain Chomps, have a higher level, so they give more Star Points.
+Alleen met de remake gekoppeld: sommige sterke vijanden, zoals Koopatrols en Chain Chomps, hebben een hoger level en geven dus meer Star Points.
+
+Remake: badge prices
+Remake: badgeprijzen
+
+Badges cost and sell for what they do in the remake. Needs the linked remake.
+Badges kosten en leveren op wat ze in de remake doen. Vereist de gekoppelde remake.

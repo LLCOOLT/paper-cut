@@ -25,13 +25,13 @@ Warp home
 집으로 이동
 
 On the Journal's map, {Z} or its key takes Mario straight to Rogueport's plaza, when fast travel could.
-여행 기록의 지도에서 {Z}나 그 키를 누르면 빠른 이동이 가능할 때 마리오가 Rogueport 광장으로 바로 갑니다.
+여행 기록의 지도에서 {Z}나 그 키를 누르면 빠른 이동이 가능할 때 마리오가 부랑배 타운 광장으로 바로 갑니다.
 
 On the Journal's map, {Z} takes Mario straight to Rogueport's plaza.
-여행 기록의 지도에서 {Z}를 누르면 마리오가 Rogueport 광장으로 바로 갑니다.
+여행 기록의 지도에서 {Z}를 누르면 마리오가 부랑배 타운 광장으로 바로 갑니다.
 
 Warp home: {Z} on the Journal's map takes Mario straight to Rogueport. Settings, Helpers, Travel and maps.
-집으로 이동: 여행 기록의 지도에서 {Z}를 누르면 마리오가 Rogueport로 바로 갑니다. 설정, 도우미, 이동과 지도.
+집으로 이동: 여행 기록의 지도에서 {Z}를 누르면 마리오가 부랑배 타운으로 바로 갑니다. 설정, 도우미, 이동과 지도.
 
 Needs Fast travel on.
 빠른 이동을 켜야 합니다.

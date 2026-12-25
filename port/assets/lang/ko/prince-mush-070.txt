@@ -1,10 +1,10 @@
 # Prince Mush, the Returning Royal, and Whacka in the Pit (port/src/aurora/prince_mush_aurora.c, pit_whacka_aurora.c, port/settings/features/postgame_extra.cpp): an English line, then its translation, then a blank line.
 
 A letter from Jolene: my brother is training again, and he won't stop talking about you. The Glitz Pit holds Exhibition Matches now...
-Jolene의 편지: 동생이 다시 훈련을 시작했는데, 당신 이야기만 해요. Glitz Pit에서 이제 시범 경기를 열어요...
+Jolene의 편지: 동생이 다시 훈련을 시작했는데, 당신 이야기만 해요. 투기장에서 이제 시범 경기를 열어요...
 
 A letter from Prince Mush: I challenge you to an Exhibition Match! Find me in the Glitz Pit, by the minor-league locker room.
-프린스 머시의 편지: 자네에게 시범 경기를 신청하네! Glitz Pit의 마이너 리그 대기실 옆에서 기다리겠네.
+프린스 머시의 편지: 자네에게 시범 경기를 신청하네! 투기장의 마이너 리그 대기실 옆에서 기다리겠네.
 
 Mario! I am Prince Mush, Jolene's brother. I was this Pit's champion, before... well, you know what Grubba did. Thanks to you I'm free, and I've been training ever since.
 마리오! 나는 프린스 머시, Jolene의 동생일세. 예전엔 이 Pit의 챔피언이었지, 그 전에... 뭐, Grubba이(가) 무슨 짓을 했는지 알겠지. 자네 덕분에 자유를 되찾았고, 그 뒤로 계속 훈련해 왔네.
@@ -22,7 +22,7 @@ Whenever you're ready. I'll be right here, training.
 준비되면 언제든지. 난 여기서 훈련하고 있겠네.
 
 The Glitz Pit's first champion. Superguard his hits to break his stance.
-Glitz Pit의 첫 챔피언. 공격을 Superguard해서 자세를 무너뜨리세요.
+투기장의 첫 챔피언. 공격을 Superguard해서 자세를 무너뜨리세요.
 
 Not now: start it in the field, with no other fight on.
 지금은 안 됩니다: 필드에서, 다른 전투가 없을 때 시작하세요.

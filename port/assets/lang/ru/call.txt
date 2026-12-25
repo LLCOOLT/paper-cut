@@ -1,0 +1,64 @@
+# Come to me, Go to them, Call everyone (port/src/common/statesync_call_pc.inc), in Русский: an English line, then its translation, then a blank line.
+
+Come to me
+Иди ко мне
+
+They're asked, and land beside you when they say yes.
+Игрока спросят, и после «да» он окажется рядом с тобой.
+
+Go to them
+Пойти туда
+
+You land beside them: good when you're stuck.
+Ты окажешься рядом: удобно, если застрял.
+
+Call everyone
+Позвать всех
+
+Everyone is asked to come to you.
+Всех спросят, придут ли они к тебе.
+
+Called.
+Вызов отправлен.
+
+You land there once the menu is closed.
+Ты окажешься там, когда закроется меню.
+
+They play Mario, who leads the way: go to them instead.
+Играет за Марио, который ведёт: лучше иди к нему.
+
+Their Paper Cut doesn't take calls yet.
+Его Paper Cut ещё не принимает вызовы.
+
+Not in a room that anyone can find.
+Не в комнате, которую может найти любой.
+
+One call every 10 seconds.
+Один вызов в 10 секунд.
+
+They're not here now.
+Сейчас его здесь нет.
+
+Come over?
+Идёшь?
+
+%s calls you. You land beside them.
+%s зовёт тебя. Ты окажешься рядом.
+
+Go
+Иду
+
+%s is coming.
+%s идёт.
+
+%s: not now.
+%s: не сейчас.
+
+%s is busy now.
+%s: сейчас занят.
+
+%s can't come.
+%s: не может прийти.
+
+Go to Mario
+К Марио

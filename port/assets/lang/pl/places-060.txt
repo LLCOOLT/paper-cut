@@ -19,8 +19,8 @@ Po ukończeniu gry burmistrz Fahr Outpost znów oferuje armatę: Mario leci na K
 After the ending, Fahr Outpost's cannon flies Mario to the Moon again; on or off: Extras > After the story.
 Po zakończeniu armata w Fahr Outpost znów wystrzeliwuje Mario na Księżyc; włączanie: Dodatki > Po fabule.
 
-Shall we fire you to the Moon again?
-Mamy cię znowu wystrzelić na Księżyc?
+Shall we fire you\nto the Moon again?
+Mamy cię znowu\nwystrzelić na Księżyc?
 
 Fire away!
 Ognia!

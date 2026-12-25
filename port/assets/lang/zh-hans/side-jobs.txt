@@ -19,7 +19,7 @@ Photo assignments
 摄影委托
 
 A reporter in Rogueport's plaza hands out photo jobs. Take the picture and he pays for it.
-Rogueport 广场上的记者会发布拍照任务。拍好照片交给他，他就会付报酬。
+恶棍镇广场上的记者会发布拍照任务。拍好照片交给他，他就会付报酬。
 
 Merluvlee's readings
 Merluvlee 的占卜
@@ -40,7 +40,7 @@ Zess T. posts a dish of the day; brought to her that day, it pays coins, a rare 
 Zess T. 每天贴出一道今日菜品；当天送到她手上，可获得金币、稀有食材和厨师等级。
 
 A reporter in Rogueport's plaza hands out photo jobs; take the picture and he pays for it.
-Rogueport 广场上的记者会发布拍照任务；拍好照片交给他，他就会付报酬。
+恶棍镇广场上的记者会发布拍照任务；拍好照片交给他，他就会付报酬。
 
 In randomizer and Archipelago files, Merluvlee tells where a partner, hammer, boots or curse landed.
 在随机化和 Archipelago 存档中，Merluvlee 会告诉你同伴、锤子、靴子或诅咒落在了哪里。
@@ -52,19 +52,19 @@ The Pianta Parlor's games have medals and a weekly target: read the Parlor's ran
 Pianta Parlor 的游戏有奖牌和每周目标：去 Parlor 的排行榜告示牌看看。
 
 Zess T. posts a dish of the day in Rogueport's plaza: bring it to her that day.
-Zess T. 每天会在 Rogueport 广场贴出一道今日菜品：当天送到她手上。
+Zess T. 每天会在恶棍镇广场贴出一道今日菜品：当天送到她手上。
 
 Needs Zess T.'s kitchen open.
 需要 Zess T. 的厨房已开放。
 
 A reporter in Rogueport's plaza pays for pictures: talk to him for a photo job.
-Rogueport 广场上的记者愿意花钱买照片：找他谈谈，接下拍照任务。
+恶棍镇广场上的记者愿意花钱买照片：找他谈谈，接下拍照任务。
 
 Needs chapter 1 begun.
 需要已开始第 1 章。
 
 In a randomizer file, Merluvlee under Rogueport tells where a partner or a key item landed.
-在随机化存档中，Rogueport 地下的 Merluvlee 会告诉你同伴或关键道具落在了哪里。
+在随机化存档中，恶棍镇地下的 Merluvlee 会告诉你同伴或关键道具落在了哪里。
 
 Needs a randomizer or Archipelago file.
 需要随机化或 Archipelago 存档。
@@ -91,7 +91,7 @@ Front Page
 头版头条
 
 Finish every photo assignment of Rogueport's reporter.
-完成 Rogueport 记者的所有拍照委托。
+完成恶棍镇记者的所有拍照委托。
 
 Plane
 飞机
@@ -157,7 +157,7 @@ My cards are quiet... Nothing of that kind waits for you anywhere, dear.
 我的牌很安静……哪里都没有这类东西在等你，亲爱的。
 
 I see... %s waits close by, in Rogueport or beneath it.
-我看到了……%s就在附近，在 Rogueport 或它的地下等着你。
+我看到了……%s就在附近，在恶棍镇或它的地下等着你。
 
 I see... %s waits in the lands of chapter %d.
 我看到了……%s在第 %d 章的土地上等着你。
@@ -270,8 +270,8 @@ Cook something
 Come back anytime, and bring an appetite!<k>
 随时再来，记得带上好胃口！<k>
 
-Toads in the plaza: three of them, in Rogueport's plaza.
-广场上的 Toad：三个，在 Rogueport 广场。
+Two Toads in one shot, on Rogueport's west side.
+恶棍镇西区的两个 Toad，一张照片拍下。
 
 Professor Frankly, at home among his books.
 Professor Frankly，在书堆里的家中。
@@ -280,40 +280,40 @@ Merluvlee, the fortune teller under the town.
 Merluvlee，镇子地下的占卜师。
 
 Goombas in the wild: two of them, in Petal Meadows.
-野外的 Goomba：两只，在 Petal Meadows。
+野外的 Goomba：两只，在朵拉朵拉平原。
 
 The Koopas of Petalburg: two in one shot.
-Petalburg 的 Koopa：一张照片里拍两只。
+花花村的 Koopa：一张照片里拍两只。
 
-Punies of the Great Tree: four in one shot.
-Great Tree 的 Punies：一张照片里拍四只。
+Punies of the Great Tree: two in one shot.
+大树的 Punies：一张照片里拍两只。
 
 Don Pianta himself. Careful!
 Don Pianta 本人。小心！
 
 The people of Twilight Town: two in one shot.
-Twilight Town 的居民：一张照片里拍两个。
+阴暗村的居民：一张照片里拍两个。
 
-Three Boos in one shot, in Creepy Steeple.
-Creepy Steeple 里的三只 Boo，一张照片拍下。
+Three crows in one shot, in Twilight Town.
+阴暗村的三只乌鸦，一张照片拍下。
 
 The Bob-ombs of Fahr Outpost: two in one shot.
-Fahr Outpost 的 Bob-omb：一张照片里拍两只。
+边境之村的 Bob-omb：一张照片里拍两只。
 
 Photo assignment: got it! Show the reporter in Rogueport's plaza.
-拍照委托：拍到了！拿给 Rogueport 广场上的记者看看。
+拍照委托：拍到了！拿给恶棍镇广场上的记者看看。
 
 What a shot! It's going on the front page, with your byline. Here's %d coins.
 好照片！它要上头版了，还署上你的名字。给你 %d 金币。
 
 That's every job I had! Take 100 coins more: you're the best photographer in Rogueport.
-我手里的活儿全都干完了！再拿 100 金币：你是 Rogueport 最棒的摄影师。
+我手里的活儿全都干完了！再拿 100 金币：你是恶棍镇最棒的摄影师。
 
 Bylines so far: %d of %d. Come back for the next job!
 目前署名的照片：%d / %d。下一份活儿，回头再来！
 
 The best photographer in Rogueport! Every front page this season was yours.
-Rogueport 最棒的摄影师！本季每一个头版都是你的。
+恶棍镇最棒的摄影师！本季每一个头版都是你的。
 
 No jobs for now. Come back once you've seen more of the world!
 暂时没有任务。多去外面的世界看看，再回来吧！

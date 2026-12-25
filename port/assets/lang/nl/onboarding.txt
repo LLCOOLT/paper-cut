@@ -14,7 +14,7 @@ Link Paper Mario 64: its partners, bosses, enemies, badges, recipes and sounds
 Paper Mario 64 koppelen: de partners, bazen, vijanden, badges, recepten en geluiden
 
 Start in Rogueport: a new file begins in the plaza
-Starten in Rogueport: een nieuw bestand begint op het plein
+Starten in Boevechem: een nieuw bestand begint op het plein
 
 Skip any scene: hold {START}
 Elke scène overslaan: houd {START} ingedrukt
@@ -101,13 +101,13 @@ Your own ROM, read on this device only; the ROM itself isn't kept.
 Je eigen ROM, alleen op dit apparaat gelezen; de ROM zelf wordt niet bewaard.
 
 Rogueport: Goombella with you in the plaza, the prologue done and Lord Crump's Star Points. Items and coins as any new file's.
-Rogueport: Goombella bij je op het plein, de proloog gedaan en de Star Points van Lord Crump. Voorwerpen en munten als bij elk nieuw bestand.
+Boevechem: Goombella bij je op het plein, de proloog gedaan en de Star Points van Lord Crump. Voorwerpen en munten als bij elk nieuw bestand.
 
 Tips
 Tips
 
 The first-time tips (a borrowed partner, the audience, Skip any scene, Start in Rogueport, where the settings are) show once each. Show tips again brings them back.
-De tips voor de eerste keer (een geleende partner, het publiek, Elke scène overslaan, Starten in Rogueport, waar de instellingen zijn) verschijnen elk één keer. Tips weer tonen brengt ze terug.
+De tips voor de eerste keer (een geleende partner, het publiek, Elke scène overslaan, Starten in Boevechem, waar de instellingen zijn) verschijnen elk één keer. Tips weer tonen brengt ze terug.
 
 Show tips again
 Tips weer tonen
@@ -116,7 +116,7 @@ The tips show again, each once.
 De tips verschijnen weer, elk één keer.
 
 The first-time tips (a borrowed partner, the audience, Skip any scene, Start in Rogueport, where the settings are) show again, each once.
-De tips voor de eerste keer (een geleende partner, het publiek, Elke scène overslaan, Starten in Rogueport, waar de instellingen zijn) verschijnen weer, elk één keer.
+De tips voor de eerste keer (een geleende partner, het publiek, Elke scène overslaan, Starten in Boevechem, waar de instellingen zijn) verschijnen weer, elk één keer.
 
 Borrowed partner: just for fun: no field ability, no battle turns.
 Geleende partner: gewoon voor de lol: geen veldvaardigheid, geen beurten in gevechten.
@@ -125,7 +125,7 @@ In the audience: {A} cheer, {B} boo, {X} clap, {Y} jump. Hold {L} to throw a gif
 In het publiek: {A} juichen, {B} boe, {X} klappen, {Y} springen. Houd {L} vast om een cadeau te gooien, {R} een steen.
 
 Start in Rogueport: Goombella with you in the plaza, the prologue done and Lord Crump's Star Points. Items and coins as any new file's.
-Starten in Rogueport: Goombella bij je op het plein, de proloog gedaan en de Star Points van Lord Crump. Voorwerpen en munten als bij elk nieuw bestand.
+Starten in Boevechem: Goombella bij je op het plein, de proloog gedaan en de Star Points van Lord Crump. Voorwerpen en munten als bij elk nieuw bestand.
 
 Notes from other players: face one and press {A} to read it. Turn them off in Settings: Multiplayer.
 Briefjes van andere spelers: ga voor een briefje staan en druk op {A} om het te lezen. Zet ze uit in Instellingen: Samenspel.

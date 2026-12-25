@@ -57,6 +57,9 @@ América do Norte (US)
 Europe (EU)
 Europa (EU)
 
+damaged
+danificado
+
 a save
 um save
 

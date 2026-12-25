@@ -1,0 +1,4 @@
+# Continue or a crash-safe snapshot of a play that isn't the card's File 4 (port/src/common/warp_pc.c)
+
+File 4 holds another save, so autosave is off here. A Save Block saves this game over it.
+파일 4에 다른 저장이 있어 여기서는 자동 저장이 꺼집니다. 세이브 블록을 쓰면 그 위에 이 게임이 저장됩니다.

@@ -1,0 +1,41 @@
+# Paper Cut: Archipelago: whose file is in play (0.7.1), and the quiz's host gone: an English line, then its translation, then a blank line.
+# (tools/port/gen_lang.py makes port/settings/lang_tables.inc.)
+
+This file has a randomizer of its own: start a new file for Archipelago.
+Questo salvataggio ha un randomizer tutto suo: iniziane uno nuovo per Archipelago.
+
+The seed file chosen is for another room or slot: choose this slot's, or clear it, then start again.
+Il file seed scelto è di un'altra stanza o di un altro slot: scegli quello di questo slot o toglilo, poi riavvia.
+
+Is this file your Archipelago slot's? Say so on the Archipelago page. Until then nothing is sent or given.
+Questo salvataggio è quello del tuo slot Archipelago? Dillo nella pagina Archipelago. Fino ad allora non si invia né si dà nulla.
+
+Yes, it is
+Sì, è questo
+
+Is this the file for your Archipelago slot %s? If it is, what it found is sent to the room and the slot's items come here.
+È questo il salvataggio del tuo slot Archipelago %s? Se sì, ciò che ha trovato va alla stanza e gli oggetti dello slot arrivano qui.
+
+This file has played Archipelago before. Is it the one for your slot %s? If it is, what it found is sent to the room and the slot's items come here.
+Questo salvataggio ha già giocato ad Archipelago. È quello del tuo slot %s? Se sì, ciò che ha trovato va alla stanza e gli oggetti dello slot arrivano qui.
+
+Use this file for the slot
+Usa questo salvataggio
+
+What this file found is sent to the room, for good, and the slot's items come here. Press {A} twice.
+Ciò che questo salvataggio ha trovato va alla stanza, per sempre, e gli oggetti dello slot arrivano qui. Premi {A} due volte.
+
+This slot's: what you find goes to the room, its items come here.
+È di questo slot: ciò che trovi va alla stanza, i suoi oggetti arrivano qui.
+
+Not this slot's: nothing is sent or given. Load the slot's file or start a new one.
+Non è di questo slot: non si invia né si dà nulla. Carica il salvataggio dello slot o iniziane uno nuovo.
+
+This slot's
+Di questo slot
+
+Not the slot's
+Non dello slot
+
+The host is gone: the quiz is over.
+L'host se n'è andato: il quiz è finito.

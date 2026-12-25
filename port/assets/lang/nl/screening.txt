@@ -37,7 +37,7 @@ Frankly reads the map
 Frankly leest de kaart
 
 Peach in the X-Naut Fortress
-Peach in het X-Naut Fortress
+Peach in het Kruistronaut-basis
 
 At Frankly's, after Chapter 1
 Bij Frankly, na hoofdstuk 1
@@ -61,10 +61,10 @@ Peach overhears Lord Crump
 Peach hoort Lord Crump af
 
 Bowser in Petal Meadows
-Bowser in Petal Meadows
+Bowser in Bloesemwoude
 
 Bowser in Petalburg
-Bowser in Petalburg
+Bowser in Bloesemburg
 
 Peach and the secret weapon
 Peach en het geheime wapen
@@ -79,7 +79,7 @@ Bowser at the blimp station
 Bowser bij het luchtschipstation
 
 Bowser at Rogueport's harbour
-Bowser in de haven van Rogueport
+Bowser in de haven van Boevechem
 
 Peach and TEC's request
 Peach en het verzoek van TEC
@@ -127,7 +127,7 @@ Watch any scene you've seen again, then back to your own story.
 Kijk elke scène die je al gezien hebt opnieuw, en dan terug naar je eigen verhaal.
 
 A room off the trophy room under Rogueport: any scene you've already seen, played again on a paper stage, with a card for each chapter. Your own story is put back afterwards. Talk to the projectionist there; a Toad in the trophy room shows you in, and so does the Journal's map (Special places). Hold {Z} to leave a scene early.
-Een zaal naast de trofeeënkamer onder Rogueport: elke scène die je al gezien hebt, opnieuw op een papieren toneel, met een kaart voor elk hoofdstuk. Daarna is je eigen verhaal weer zoals het was. Praat daar met de filmoperateur; een Toad in de trofeeënkamer brengt je naar binnen, en de kaart in het Logboek ook (Bijzondere plekken). Houd {Z} ingedrukt om een scène eerder te verlaten.
+Een zaal naast de trofeeënkamer onder Boevechem: elke scène die je al gezien hebt, opnieuw op een papieren toneel, met een kaart voor elk hoofdstuk. Daarna is je eigen verhaal weer zoals het was. Praat daar met de filmoperateur; een Toad in de trofeeënkamer brengt je naar binnen, en de kaart in het Logboek ook (Bijzondere plekken). Houd {Z} ingedrukt om een scène eerder te verlaten.
 
 Scenes watched here: %d of %d.
 Hier teruggekeken scènes: %d van %d.
@@ -223,7 +223,7 @@ Punio joins
 Punio doet mee
 
 X-Nauts at the Great Tree
-X-Nauts bij de Great Tree
+X-Nauts bij de Grote boom
 
 Lord Crump spots Mario
 Lord Crump ziet Mario
@@ -247,7 +247,7 @@ Peach back with TEC
 Peach terug bij TEC
 
 Bowser at the Great Tree
-Bowser bij de Great Tree
+Bowser bij de Grote boom
 
 Bowser and the Puni Elder
 Bowser en de Puni-oudste
@@ -265,7 +265,7 @@ Bowser flies over
 Bowser vliegt over
 
 Leaving Twilight Town
-Twilight Town verlaten
+Duisterdorp verlaten
 
 Cortez's warning
 De waarschuwing van Cortez
@@ -277,7 +277,7 @@ Peach reports to TEC
 Peach brengt verslag uit aan TEC
 
 Bowser reaches Twilight Town
-Bowser bereikt Twilight Town
+Bowser bereikt Duisterdorp
 
 Bowser vs. the X-Nauts
 Bowser tegen de X-Nauts
@@ -295,10 +295,10 @@ TEC is deleted
 TEC wordt gewist
 
 Bowser in Rogueport
-Bowser in Rogueport
+Bowser in Boevechem
 
 Bowser in Poshley Heights
-Bowser in Poshley Heights
+Bowser in Praalstede
 
 Bowser's fake Crystal Star
 De nep-Crystal Star van Bowser

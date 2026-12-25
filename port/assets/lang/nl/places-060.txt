@@ -14,13 +14,13 @@ The cannon to the Moon after the ending
 Het kanon naar de maan na het einde
 
 Once the game is beaten, Fahr Outpost's mayor offers the cannon again: Mario flies to the Moon and lands by its first crater. The story stays as it was.
-Zodra het spel is uitgespeeld, biedt de burgemeester van Fahr Outpost het kanon weer aan: Mario vliegt naar de maan en landt bij de eerste krater. Het verhaal blijft zoals het was.
+Zodra het spel is uitgespeeld, biedt de burgemeester van Guurlanden het kanon weer aan: Mario vliegt naar de maan en landt bij de eerste krater. Het verhaal blijft zoals het was.
 
 After the ending, Fahr Outpost's cannon flies Mario to the Moon again; on or off: Extras > After the story.
-Na het einde vliegt het kanon van Fahr Outpost Mario weer naar de maan; aan of uit: Extra's > Na het verhaal.
+Na het einde vliegt het kanon van Guurlanden Mario weer naar de maan; aan of uit: Extra's > Na het verhaal.
 
-Shall we fire you to the Moon again?
-Zullen we je weer naar de maan schieten?
+Shall we fire you\nto the Moon again?
+Zullen we je weer\nnaar de maan schieten?
 
 Fire away!
 Vuur maar!
@@ -35,4 +35,4 @@ On a Special places visit, Mario can rest on his house's top bunk as at an inn; 
 Bij een bezoek via Speciale plekken kan Mario rusten in het bovenste bed in zijn huis, net als in een herberg; aan of uit: Hulpjes > Reizen en kaarten.
 
 Take a rest on the top bunk?
-Even rusten in het bovenste bed?
+Even rusten\nin het bovenste bed?

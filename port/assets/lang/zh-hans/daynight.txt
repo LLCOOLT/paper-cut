@@ -1,0 +1,34 @@
+# daynight: see tools/port/gen_lang.py
+
+Day and night
+昼夜
+
+Outdoor places get morning, sunset and starry night. Real time follows your clock; Cycle runs a day in the Day length. Only the look: indoors, battles and the story's own lighting stay as they are.
+户外场所会有清晨、日落和星空之夜。实时跟随你的时钟；循环按“一天时长”走完一天。仅影响外观：室内、战斗和剧情自带的光照保持不变。
+
+Real time
+实时
+
+Cycle
+循环
+
+Day length
+一天时长
+
+How long one day lasts with Day and night's Cycle, from sunrise to sunrise. A night's sleep moves it on 8 hours.
+昼夜循环中一天（从日出到日出）持续多久。睡一晚会前进8小时。
+
+12 minutes
+12 分钟
+
+24 minutes
+24 分钟
+
+48 minutes
+48 分钟
+
+2 hours
+2 小时
+
+Time of day
+一天中的时间

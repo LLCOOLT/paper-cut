@@ -72,8 +72,8 @@ As regras do anfitrião que diferem das suas: a sala joga com as dele.
 Play on this computer: the room is let go.
 Jogar neste computador: a sala é deixada.
 
-What the others see in the room: at first this computer's user name (or Player). Up to 24 letters.
-O que os outros veem na sala: de início, o nome de usuário deste computador (ou Player). Até 24 letras.
+What the others see in the room: at first a made-up name. Up to 24 letters.
+O que os outros veem na sala: de início, um nome inventado. Até 24 letras.
 
 The host
 O anfitrião

@@ -6,6 +6,7 @@
 #include "port/bedecode.h"
 #include "sdk/texPalette.h"
 
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -69,6 +70,63 @@ static int payloadOk(PortDecodeCtx* ctx, const void* p, const char* what) {
     return 1;
 }
 
+/* a picture's bytes, its smaller sizes included; 0 for a format the console has none of */
+static uint64_t texelBytes(uint32_t w, uint32_t h, uint32_t format, uint32_t levels) {
+    uint32_t bw, bh, bytes = 32;
+    uint64_t total = 0;
+    switch (format) {
+    case 0:  /* I4 */
+    case 8:  /* C4 */
+    case 14: bw = 8, bh = 8; break; /* CMPR */
+    case 1:  /* I8 */
+    case 2:  /* IA4 */
+    case 9: bw = 8, bh = 4; break; /* C8 */
+    case 3:  /* IA8 */
+    case 4:  /* RGB565 */
+    case 5:  /* RGB5A3 */
+    case 10: bw = 4, bh = 4; break; /* C14X2 */
+    case 6: bw = 4, bh = 4, bytes = 64; break; /* RGBA8 */
+    default: return 0;
+    }
+    for (; levels > 0; levels--) {
+        total += (uint64_t)((w + bw - 1) / bw) * ((h + bh - 1) / bh) * bytes;
+        w = w > 1 ? w / 2 : 1;
+        h = h > 1 ? h / 2 : 1;
+    }
+    return total;
+}
+
+/* A damaged file's pictures kept inside it: one whose texels or palette run past its end becomes a small one that
+ * doesn't (the palette: its colours that are there). The number mended. */
+static uint32_t keepInside(const uint8_t* blob, uint32_t size, TEXPalette* root) {
+    uint32_t i, mended = 0;
+    for (i = 0; i < root->numDescriptors; i++) {
+        TEXHeader* t = root->descriptorArray[i].textureHeader;
+        CLUTHeader* c = root->descriptorArray[i].CLUTHeader;
+        if (t && t->data) {
+            const uint64_t at = (uint64_t)((const uint8_t*)t->data - blob);
+            const uint64_t want = texelBytes(t->width, t->height, t->format, t->maxLOD > 10 ? 11 : t->maxLOD + 1u);
+            if (want == 0 || t->maxLOD > 10 || at > size || want > size - at) {
+                t->format = 1; /* (I8, 8 by 4: 32 bytes) */
+                t->width = 8;
+                t->height = 4;
+                t->minLOD = t->maxLOD = 0;
+                t->data = (Ptr)blob;
+                mended++;
+            }
+        }
+        if (c && c->data) {
+            const uint64_t at = (uint64_t)((const uint8_t*)c->data - blob);
+            const uint64_t room = at < size ? (size - at) / 2 : 0;
+            if (c->numEntries > room) {
+                c->numEntries = (u16)room;
+                mended++;
+            }
+        }
+    }
+    return mended;
+}
+
 TEXPalette* portTplDecode(void* blob, uint32_t size, const char* name) {
     PortDecodeCtx ctx;
     TEXPalette* root;
@@ -91,6 +149,9 @@ TEXPalette* portTplDecode(void* blob, uint32_t size, const char* name) {
     }
     root = (TEXPalette*)portDecode(&ctx, &portBE_tpl_TEXPalette, 0);
     portDecodeEnd(&ctx);
+    if (root && root->descriptorArray == NULL) {
+        root->numDescriptors = 0; /* (a damaged file's count of pictures without any) */
+    }
     for (i = 0; root && i < root->numDescriptors; i++) {
         TEXDescriptor* d = &root->descriptorArray[i];
         if ((d->textureHeader && !payloadOk(&ctx, d->textureHeader->data, "texel")) ||
@@ -101,6 +162,11 @@ TEXPalette* portTplDecode(void* blob, uint32_t size, const char* name) {
     if (!root) {
         portDecodeArenaFree(&ctx.arena);
         return NULL;
+    }
+    i = keepInside(ctx.blob, size, root);
+    if (i != 0) {
+        printf("[files] %s: %u of its pictures run past its end (left out)\n", name ? name : "a texture file", (unsigned)i);
+        fflush(stdout);
     }
 
     lvl = LOCK();

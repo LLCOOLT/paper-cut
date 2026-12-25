@@ -6,7 +6,7 @@ Tattle cards
 Tattle 卡
 
 Every enemy in the Tattle Log is a card with its own HP, Attack and Defense, and a cost of 1 to 5 stars. A deck is up to 8 cards and 20 stars. A duel is best of five: both play a card at once, unseen, and the two trade hits (Attack less Defense, 1 at least; the cheaper card strikes first) until one falls. The card players sit at Rogueport's Westside; a second controller or, online, the other player can duel too: then both draft five cards in turn from the same twelve.
-Tattle Log 中的每个敌人都是一张卡牌，拥有自己的HP、攻击力和防御力，费用为1到5颗星。卡组最多8张卡、20颗星。对决为五局三胜：双方同时暗中出一张牌，互相攻击（攻击力减防御力，至少1点；费用较低的卡先攻击），直到一方倒下。牌手们在 Rogueport 西区；第二个手柄或联机时的另一位玩家也可以对决：此时双方从同样的十二张卡中轮流挑选五张。
+Tattle Log 中的每个敌人都是一张卡牌，拥有自己的HP、攻击力和防御力，费用为1到5颗星。卡组最多8张卡、20颗星。对决为五局三胜：双方同时暗中出一张牌，互相攻击（攻击力减防御力，至少1点；费用较低的卡先攻击），直到一方倒下。牌手们在恶棍镇西区；第二个手柄或联机时的另一位玩家也可以对决：此时双方从同样的十二张卡中轮流挑选五张。
 
 Build a deck and duel while a file is in play.
 在游玩存档时组建卡组并对决。
@@ -42,7 +42,7 @@ Duels
 %d 胜
 
 The card players sit at Rogueport's Westside.
-牌手们在 Rogueport 西区。
+牌手们在恶棍镇西区。
 
 The duel begins once this page is closed.
 关闭此页面后对决开始。
@@ -66,7 +66,7 @@ The cards the duels against the card players use (built on the full settings pag
 与牌手对决时使用的卡牌（在完整设置页面的「模式」标签页中组建）。
 
 A Tattle card duel: it begins once the menu is closed. The card players sit at Rogueport's Westside.
-Tattle 卡对决：关闭菜单后开始。牌手们在 Rogueport 西区。
+Tattle 卡对决：关闭菜单后开始。牌手们在恶棍镇西区。
 
 Both draft five cards in turn from the same twelve, then duel: it begins once the menu is closed.
 双方从同样的十二张卡中轮流挑选五张，然后对决：关闭菜单后开始。

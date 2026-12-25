@@ -8,7 +8,7 @@ The story, partners, level, gear, badges, Star Powers and key items a file has a
 Het verhaal, de partners, het niveau, de uitrusting, badges, Star Powers en belangrijke voorwerpen die een bestand op dat punt heeft, en Mario in de eerste kamer. Het spel vraagt het eerst; niets wordt opgeslagen tot je opslaat. Wijzigingen tellen als oefenen: geen prestaties tot er een bestand is geladen.
 
 End of the Prologue (Rogueport)
-Einde van de Proloog (Rogueport)
+Einde van de Proloog (Boevechem)
 
 Start of Chapter %d
 Begin van Hoofdstuk %d

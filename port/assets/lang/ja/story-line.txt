@@ -1,0 +1,11 @@
+# The way back to a one-way stretch of the story (port/src/common/story_line_pc.c). An English line, then its translation, then a blank line.
+
+The story is waiting on Keelhaul Key, and no ship sails there yet. Go back now?
+物語の続きはトロピコアイランドです。船はまだ出ません。今すぐ戻りますか？
+
+The story is waiting on the Excess Express. Go back now?
+物語の続きはリッチリッチエクスプレスです。今すぐ戻りますか？
+
+The story is waiting on the Moon, and the cannon won't fire again. Go back now?
+物語の続きは月です。大砲はもう撃てません。今すぐ戻りますか？
+

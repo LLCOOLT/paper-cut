@@ -19,7 +19,7 @@ Show Tattle cards
 显示Tattle 卡
 
 Show Pit of 100 Trials in co-op
-显示合作挑战 Pit of 100 Trials
+显示合作挑战100层地下城
 
 Show Dungeon master
 显示地下城主
@@ -34,10 +34,10 @@ Show Boss refights
 显示头目再战
 
 Show Endless Glitz Pit
-显示无尽 Glitz Pit
+显示无尽斗技场
 
 Show Glitz Pit career
-显示Glitz Pit 生涯
+显示斗技场生涯
 
 Show Battle puzzles
 显示战斗谜题

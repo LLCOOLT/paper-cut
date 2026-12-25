@@ -20,6 +20,9 @@ void portIntroFrame(void);
 /* European release: TRUE to answer its 50/60 Hz question 50 Hz (the settings
  * page's choice, or $TTYD_50HZ=1; default 60 Hz). ospal_pc.c. */
 int portPal50Hz(void);
+/* the European release at 50 Hz: as the game runs, before it runs as it will (its frames are longer: the boards keep
+ * them apart, a clock counts 50 a second) */
+int portGame50Hz(void);
 /* msgdrv.c: milliseconds of message time for ms of game time. */
 int portTextMs(int ms);
 

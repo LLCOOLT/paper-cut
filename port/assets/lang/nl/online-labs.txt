@@ -16,11 +16,11 @@ In een kamer speelt elke speler zijn eigen avontuur in plaats van samen dat van 
 Watching online games
 Online spellen bekijken
 
-Join a room to watch its players instead of playing; once on: Watch... on the Online page.
-Doe mee met een kamer om de spelers te bekijken in plaats van te spelen; eenmaal aan: Bekijken... op de pagina Online.
+Join a room to watch its players instead of playing; once on: Watch... on the Multiplayer page.
+Doe mee met een kamer om de spelers te bekijken in plaats van te spelen; eenmaal aan: Bekijken... op de pagina Samenspel.
 
 Party games online
 Online partyspellen
 
-Versus, the raid boss, a boss rush, the quiz, card duels, bingo and a dungeon master in a room; once on: Party... on the Online page.
-Versus, de raidbaas, een baasrace, de quiz, kaartduels, bingo en een dungeon master in een kamer; eenmaal aan: Party... op de pagina Online.
+Versus, the raid boss, a boss rush, the quiz, card duels, bingo and a dungeon master in a room; once on: Party... on the Multiplayer page.
+Versus, de raidbaas, een baasrace, de quiz, kaartduels, bingo en een dungeon master in een kamer; eenmaal aan: Party... op de pagina Samenspel.

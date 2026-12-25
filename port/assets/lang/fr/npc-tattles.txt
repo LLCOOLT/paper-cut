@@ -180,8 +180,8 @@ C'est Bowser Jr., qui vole partout dans sa Junior Clown Car!<p>C'est un vrai sal
 That's Bowser, glowing with Royal Sticker power!<p>He looks way tougher than usual, so come prepared, Mario!<k>
 C'est Bowser, qui brille de la puissance du Sticker Royal!<p>Il a l'air bien plus coriace que d'habitude, alors viens préparé, Mario!<k>
 
-That's a Toad who collects Things--odd objects from another world!<p>They're pricey, but each one unleashes a huge attack in battle.<k>
-C'est un Toad qui collectionne les Objets, des choses étranges venues d'un autre monde!<p>Ils sont chers, mais chacun déclenche une attaque énorme en combat.<k>
+That's a Toad who collects Things--odd objects from another world!<p>They're pricey, but each one unleashes a huge attack in battle.<p>He only has one of each, though, and once you use a Thing, it's gone for good. Choose carefully, Mario!<k>
+C'est un Toad qui collectionne les Objets, des choses étranges venues d'un autre monde!<p>Ils sont chers, mais chacun déclenche une attaque énorme en combat.<p>Mais il n'en a qu'un de chaque, et un Objet utilisé disparaît pour de bon. Choisis bien, Mario!<k>
 
 That's Chan, one of The Master's students from the dojo in Toad Town.<p>He's a Buzzy Beetle, so his shell is super tough. Jump on him to flip him over!<k>
 C'est Chan, un des élèves du Maître, venu du dojo de Toad Ville.<p>Sa carapace est super solide. Saute-lui dessus pour le retourner !<k>

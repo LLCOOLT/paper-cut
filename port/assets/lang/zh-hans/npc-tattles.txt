@@ -14,16 +14,16 @@ That's a Boo who's been haunting this steeple's library for ages.<p>He says he's
 那是一只在这座 Steeple 的图书室里出没了很久的 Boo。<p>他说这里的每一本书他都读过。他的问答一定很难！<k>
 
 That's the editor of Rogueport's newsletter. He knows every bit of gossip in town.<p>And now he's after a new story... I wonder whose?<k>
-那是 Rogueport 报纸的编辑。镇上的每条八卦他都知道。<p>现在他又在找新的新闻……不知道是谁的呢？<k>
+那是恶棍镇报纸的编辑。镇上的每条八卦他都知道。<p>现在他又在找新的新闻……不知道是谁的呢？<k>
 
 That's a Toad who reads the Rogueport newsletter.<p>Out here, it's the only way to hear what's going on in the big city.<k>
-那是一位读 Rogueport 报纸的 Toad。<p>在这种地方，这是了解大城市动态的唯一方法。<k>
+那是一位读恶棍镇报纸的 Toad。<p>在这种地方，这是了解大城市动态的唯一方法。<k>
 
 That's one of Don Pianta's guys. He sells Pianta tokens for coins.<p>Three coins a token... I wouldn't call that a bargain, Mario.<k>
 那是 Don Pianta 的手下。他用金币卖 Pianta 代币。<p>三枚金币一个代币……我可不觉得划算，马力欧。<k>
 
 It's Whacka! He must have dug all the way down here.<p>He looks way tougher than he did on Keelhaul Key. Be careful, Mario!<k>
-是 Whacka！他一定是一路挖到这里来的。<p>他看起来比在 Keelhaul Key 时强壮多了。小心点，马力欧！<k>
+是 Whacka！他一定是一路挖到这里来的。<p>他看起来比在热带小岛时强壮多了。小心点，马力欧！<k>
 
 That's Charlieton, the salesman. He sets up shop anywhere he can find customers.<p>His prices are, like, way too high, but he has stuff you won't find anywhere else.<k>
 那是商人 Charlieton。哪里有顾客，他就在哪里开店。<p>他的价格简直太高了，但他有别处找不到的东西。<k>
@@ -59,19 +59,19 @@ Hey, that's me! Well, the me who stayed home at the University of Goom, anyway.<
 嘿，那是我！嗯，至少是留在 University of Goom 的那个我啦。<p>Professor Frankly 让我忙着整理笔记，所以别担心我，马力欧！<k>
 
 That's Koops! He used to be super shy, but after everything we went through together, he's a real hero.<p>He's back home in Petalburg, though I bet he's itching for another adventure!<k>
-那是 Koops！他以前超级害羞，可是和我们一起经历了那么多之后，他成了真正的英雄。<p>他现在回 Petalburg 老家了，不过我打赌他一定很想再去冒险！<k>
+那是 Koops！他以前超级害羞，可是和我们一起经历了那么多之后，他成了真正的英雄。<p>他现在回花花村老家了，不过我打赌他一定很想再去冒险！<k>
 
 That's Admiral Bobbery, the toughest old sailor in Rogueport.<p>He loves watching the ships down at the harbor, just waiting for the next voyage.<k>
-那是 Admiral Bobbery，Rogueport 最硬朗的老水手。<p>他最喜欢在港口看船，一直在等下一次出航。<k>
+那是 Admiral Bobbery，恶棍镇最硬朗的老水手。<p>他最喜欢在港口看船，一直在等下一次出航。<k>
 
 That's our little Yoshi! He hatched right in Glitzville and already thinks he's the champion of the world.<p>Careful, Mario! If you let him talk, he'll claim he did all the fighting!<k>
-那是我们的小耀西！他就在 Glitzville 孵出来，已经觉得自己是世界冠军了。<p>小心点，马力欧！让他开口的话，他会说仗全是他打的！<k>
+那是我们的小耀西！他就在乌龙街孵出来，已经觉得自己是世界冠军了。<p>小心点，马力欧！让他开口的话，他会说仗全是他打的！<k>
 
 That's Madame Flurrie, the great star of the stage!<p>She's taking a breather out here in the woods to rehearse her next big role.<k>
 那是 Madame Flurrie，舞台上的大明星！<p>她正在这片树林里歇口气，排练她的下一个大角色。<k>
 
 That's Vivian! She's sweet, brave, and a total powerhouse with fire magic.<p>It's so nice seeing her happy and at peace here in Twilight Town.<k>
-那是 Vivian！她温柔、勇敢，还是个火焰魔法高手。<p>看到她在 Twilight Town 过得开心又平静，真好。<k>
+那是 Vivian！她温柔、勇敢，还是个火焰魔法高手。<p>看到她在阴暗村过得开心又平静，真好。<k>
 
 That's Ms. Mowz, the elusive badge-hunting thief!<p>She says she's just browsing this side of town, so maybe keep an eye on your pockets, Mario.<k>
 那是 Ms. Mowz，神出鬼没的徽章大盗！<p>她说她只是在城里这一带随便逛逛，所以还是看好你的口袋吧，马力欧。<k>
@@ -122,7 +122,7 @@ That's Huff N. Puff, the giant cloud ruler from Flower Fields.<p>Careful of all 
 那是 Huff N. Puff，Flower Fields 的巨大云之统治者。<p>要挑战他的话，小心那些 Tuff Puffs！<k>
 
 That's Crystal King, the icy ruler of the Crystal Palace.<p>He looks chilly enough to freeze Rogueport solid!<k>
-那是 Crystal King，Crystal Palace 的冰之统治者。<p>他看起来冷得能把整个 Rogueport 冻住！<k>
+那是 Crystal King，Crystal Palace 的冰之统治者。<p>他看起来冷得能把整个恶棍镇冻住！<k>
 
 That's Kammy Koopa, Bowser's right-hand Magikoopa.<p>She's sneaky, stubborn, and always cooking up trouble.<k>
 那是 Kammy Koopa，酷霸王的得力助手 Magikoopa。<p>她狡猾、固执，总在策划麻烦事。<k>
@@ -155,7 +155,7 @@ Brrr! That's Bonechill, the icy ruler of the Underwhere.<p>Don't let his freezin
 呜呜好冷！那是 Bonechill，Underwhere 的冰之统治者。<p>别让他冰冷的吐息打你个措手不及！<k>
 
 That's Count Bleck himself, master of the Chaos Heart.<p>Even here in Star Haven, you can feel how serious he is.<k>
-那是 Count Bleck 本人，Chaos Heart 的主人。<p>就算在 Star Haven 这里，也能感觉到他有多认真。<k>
+那是 Count Bleck 本人，Chaos Heart 的主人。<p>就算在星之港湾这里，也能感觉到他有多认真。<k>
 
 That's Megasparkle Goomba! A whole stack of Goombas folded into one shiny, giant foe.<p>Looks like paper craft taken to the extreme!<k>
 那是超闪耀栗宝宝！一整叠栗宝宝折成了一个闪亮的巨大敌人。<p>这简直是把纸艺做到了极致！<k>
@@ -164,7 +164,7 @@ That's Tower Power Pokey, stacked way up high with a crown on top!<p>Watch out f
 那是高塔仙人掌，叠得高高的，顶上还戴着王冠！<p>要挑战它的话，小心那些刺。<k>
 
 Whoa, it's Gooper Blooper! Watch out for his ink and those big tentacles.<p>He's got rhythm, though, I'll give him that!<k>
-哇，是巨大鱿鱼！小心它的墨汁和那些大触手。<p>不过我得承认，它还挺有节奏感的！<k>
+哇，是巨大乌贼！小心它的墨汁和那些大触手。<p>不过我得承认，它还挺有节奏感的！<k>
 
 That's Petey Piranha! He's huge, hungry, and definitely not in a good mood.<p>Keep your distance unless you're ready to fight!<k>
 那是巨型食人花！它又大又饿，心情绝对不好。<p>没准备好战斗的话就离远点！<k>
@@ -181,8 +181,8 @@ That's Bowser Jr., flying around in his Junior Clown Car!<p>He's a total brat, b
 That's Bowser, glowing with Royal Sticker power!<p>He looks way tougher than usual, so come prepared, Mario!<k>
 那是浑身散发着 Royal Sticker 力量的酷霸王！<p>他看起来比平时强多了，做好准备再上，马力欧！<k>
 
-That's a Toad who collects Things--odd objects from another world!<p>They're pricey, but each one unleashes a huge attack in battle.<k>
-那是一位收集物品的奇诺比奥——来自另一个世界的奇怪东西！<p>它们很贵，但每一件都能在战斗中发动一次巨大的攻击。<k>
+That's a Toad who collects Things--odd objects from another world!<p>They're pricey, but each one unleashes a huge attack in battle.<p>He only has one of each, though, and once you use a Thing, it's gone for good. Choose carefully, Mario!<k>
+那是一位收集物品的奇诺比奥——来自另一个世界的奇怪东西！<p>它们很贵，但每一件都能在战斗中发动一次巨大的攻击。<p>不过每样他只有一件，用掉就永远没了。好好挑吧，马力欧！<k>
 
 That's Chan, one of The Master's students from the dojo in Toad Town.<p>He's a Buzzy Beetle, so his shell is super tough. Jump on him to flip him over!<k>
 那是 Chan，师父的徒弟之一，来自蘑菇镇的道场。<p>他的壳超级硬。跳到他身上，把他翻过来！<k>
@@ -195,15 +195,15 @@ That's The Master! He runs the dojo in Toad Town, and he's, like, a total legend
 
 # pc_gc_grubba
 That's Grubba, the Glitz Pit's promoter. He books every match in the place and takes a nice cut of each.<p>I don't trust him one bit, Mario, but he sure knows how to put on a show!<k>
-那是 Grubba，Glitz Pit 的主办人。这里每场比赛都由他安排，每场他都要抽一大笔。<p>我一点都不信任他，马力欧，不过他是真会搞表演！<k>
+那是 Grubba，斗技场的主办人。这里每场比赛都由他安排，每场他都要抽一大笔。<p>我一点都不信任他，马力欧，不过他是真会搞表演！<k>
 
 # pc_gc_jolene
 That's Jolene, the Glitz Pit's receptionist. She books your matches and hands out the fight money.<p>She's, like, super organized. I bet she knows exactly where you rank!<k>
-那是 Jolene，Glitz Pit 的接待员。她负责安排比赛、发放奖金。<p>她做事超有条理。我敢说她清楚你排第几！<k>
+那是 Jolene，斗技场的接待员。她负责安排比赛、发放奖金。<p>她做事超有条理。我敢说她清楚你排第几！<k>
 
 # pc_mu_prince
 That's Prince Mush, Jolene's brother and the Glitz Pit's champion before Rawk Hawk.<p>He's back in training and itching for a rematch. Be ready, Mario!<k>
-那是蘑菇王子，Jolene 的弟弟，也是 Rawk Hawk 之前的 Glitz Pit 冠军。<p>他又开始训练了，正憋着要复仇呢。做好准备吧，马力欧！<k>
+那是蘑菇王子，Jolene 的弟弟，也是 Rawk Hawk 之前的斗技场冠军。<p>他又开始训练了，正憋着要复仇呢。做好准备吧，马力欧！<k>
 
 # pb_usher
 That's a Pianta who runs the Box Office from the Pianta Parlor's door.<p>He sells the tickets and keeps track of this week's bill. Pretty handy!<k>
@@ -231,7 +231,7 @@ That's someone who needs a hand with a Trouble.<p>Help them out and the reward i
 
 # pg_rawk_hawk
 That's Rawk Hawk, the Glitz Pit's champ until you took his belt.<p>He says he's training to win it back. With that ego, I bet he trains in front of a mirror!<k>
-那是 Rawk Hawk，在你夺走他的腰带之前，他一直是 Glitz Pit 的冠军。<p>他说他在训练，要把腰带夺回来。就他那自恋劲儿，我敢说他是对着镜子练的！<k>
+那是 Rawk Hawk，在你夺走他的腰带之前，他一直是斗技场的冠军。<p>他说他在训练，要把腰带夺回来。就他那自恋劲儿，我敢说他是对着镜子练的！<k>
 
 # pc_we_stage
 That's a stagehand. He's building new sets for the plaza's stage.<p>He'll let you build a room of your own, or play one somebody else made. Talk about a hands-on job!<k>
@@ -239,7 +239,7 @@ That's a stagehand. He's building new sets for the plaza's stage.<p>He'll let yo
 
 # pc_we_pit
 That's the Pit's attendant. He keeps watch over the pipe down to the Pit of 100 Trials.<p>Ask him about going even deeper. Like, way deeper. Gulp...<k>
-那是 Pit 的看守。他守着通往 Pit of 100 Trials 的水管。<p>问问他怎么去更深的地方吧。是真的、超级深哦。咕嘟……<k>
+那是 Pit 的看守。他守着通往100层地下城的水管。<p>问问他怎么去更深的地方吧。是真的、超级深哦。咕咚……<k>
 
 # pc_we_door
 That's the stage manager. He runs the show here by the Thousand-Year Door.<p>He can send us back into any chapter we've played. Encore, Mario! Encore!<k>
@@ -247,7 +247,7 @@ That's the stage manager. He runs the show here by the Thousand-Year Door.<p>He 
 
 # pc_we_clerk
 That's the Glitz Pit's clerk. He books fights for anyone who walks in.<p>A career, the endless ring, boss rushes... He's got a match for every mood!<k>
-那是 Glitz Pit 的办事员。谁走进来他都给安排比赛。<p>生涯、无尽擂台、头目连战……什么心情都有合适的比赛！<k>
+那是斗技场的办事员。谁走进来他都给安排比赛。<p>生涯、无尽擂台、头目连战……什么心情都有合适的比赛！<k>
 
 # pc_trial_coach
 That's the field trials coach. He times partners' field skills all over the world.<p>Bronze, silver and gold medals... Just watch, Mario. I'm going for gold!<k>
@@ -259,7 +259,7 @@ That's a reporter. Reporters pay good coins for the right photo.<p>Get a great s
 
 # pc_rsh_det
 That's a detective who rides the Excess Express. A blue Toad with a nose for clues!<p>There's a new mystery every ride. Help him crack it, Mario. Elementary!<k>
-那是一位乘坐 Excess Express 的侦探。一个对线索特别敏锐的蓝色 Toad！<p>每趟旅程都有新的谜案。帮他破案吧，马力欧。这很简单！<k>
+那是一位乘坐豪华高速列车的侦探。一个对线索特别敏锐的蓝色 Toad！<p>每趟旅程都有新的谜案。帮他破案吧，马力欧。这很简单！<k>
 
 # pc_rsh_wit1
 That's a Toad who saw something on this train. He's one of the detective's witnesses.<p>Ask him what he knows, then report back. Every clue counts!<k>
@@ -271,7 +271,7 @@ That's a Toadette who saw something on this train. She's one of the detective's 
 
 # pc_sc_aud1
 That's a little Toad who came to see the picture.<p>We'd better whisper, Mario. Nobody likes a chatterbox at the movies!<k>
-那是一个来看电影的小 Toad。<p>我们得小声点，马力欧。电影院里谁都讨厌话痨！<k>
+那是一个来看电影的小 Toad。<p>我们得小声点，马力欧。电影院里谁都讨厌多嘴的人！<k>
 
 # pc_sc_aud2
 That's a sailor on shore leave, here to catch a picture.<p>After all that sea, I guess a movie's a nice change!<k>

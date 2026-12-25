@@ -31,5 +31,5 @@ Not in a room.
 Online room
 Онлайн-комната
 
-Leave the room you play in online, from anywhere (the Start menu's Online page has it too).
-Покинуть комнату, в которой играешь онлайн, откуда угодно (это есть и на странице «Онлайн» меню Start).
+Leave the room you play in online, from anywhere (the Start menu's Multiplayer page has it too).
+Покинуть комнату, в которой играешь онлайн, откуда угодно (это есть и на странице «Мультиплеер» меню Start).

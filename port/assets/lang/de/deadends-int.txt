@@ -30,5 +30,5 @@ In keinem Raum.
 Online room
 Online-Raum
 
-Leave the room you play in online, from anywhere (the Start menu's Online page has it too).
-Verlasse den Raum, in dem du online spielst, von überall (die Online-Seite des Startmenüs hat das auch).
+Leave the room you play in online, from anywhere (the Start menu's Multiplayer page has it too).
+Verlasse den Raum, in dem du online spielst, von überall (die Mehrspieler-Seite des Startmenüs hat das auch).

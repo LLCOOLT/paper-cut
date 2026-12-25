@@ -73,8 +73,17 @@ Pokaż tablicę
 The board's answer wasn't understood.
 Nie zrozumiano odpowiedzi tablicy.
 
+This version's results board isn't available yet. No time was sent.
+Tablica wyników tej wersji nie jest jeszcze dostępna. Nie wysłano żadnego czasu.
+
 Today's seed, rules and board: on the full page's Modes tab.
 Dzisiejsze ziarno, reguły i tablica: na karcie Tryby pełnej strony.
 
 (you)
 (ty)
+
+This file doesn't count
+Ten plik się nie liczy
+
+This file has a daily seed, but not the day's other choices: its time doesn't count for the day.
+Ten plik ma ziarno dnia, ale nie pozostałe ustawienia dnia: jego czas nie liczy się dla tego dnia.

@@ -1,0 +1,37 @@
+# Tools > Edit the file > PM64 Tattle Log (port/settings/features/pm64_tattle_edit.cpp) (日本語). An English line, then its translation, then a blank line.
+
+PM64 Tattle Log
+PM64せつめいログ
+
+The Tattle Log's Paper Mario 64 page: mark its enemies and bosses met, or clear them.
+せつめいログのマリオストーリーのページ：敵とボスを会ったことにする、または消します。
+
+%d of %d pages filled in
+%d / %d ページ記入済み
+
+Mark all
+すべてつける
+
+Clear all
+すべて消す
+
+Met
+会った
+
+Not met
+まだ
+
+Tattled
+せつめい済み
+
+Not tattled
+まだ
+
+Mark met
+会ったにする
+
+Mark tattled
+済みにする
+
+Kept on this PC, not in a save file. An enemy marked by hand counts for achievements only once it is met in a fight.
+ゲームデータではなく、このPCに保存されます。手でつけた敵は、バトルで会うまで実績には数えられません。

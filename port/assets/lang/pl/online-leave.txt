@@ -73,8 +73,8 @@ Ustawienia zasad hosta różniące się od twoich: pokój gra na zasadach hosta.
 Play on this computer: the room is let go.
 Graj na tym komputerze: pokój zostaje zamknięty.
 
-What the others see in the room: at first this computer's user name (or Player). Up to 24 letters.
-Co widzą inni w pokoju: na początku nazwa użytkownika tego komputera (lub Gracz). Do 24 znaków.
+What the others see in the room: at first a made-up name. Up to 24 letters.
+Co widzą inni w pokoju: na początku zmyślone imię. Do 24 znaków.
 
 The host
 Host

@@ -67,10 +67,10 @@ Tattle card players across your journey: who you've beaten, who's still out ther
 I giocatori di carte del tuo viaggio: chi hai battuto, chi ti aspetta ancora e le carte da vincere.
 
 Excess Express
-Excess Express
+Fasto-Express
 
 X-Naut Fortress
-Fortezza X-Naut
+Covo di Giustignardo
 
 Harbour deckhand
 Mozzo del porto
@@ -382,7 +382,7 @@ Mayor's Dayzee
 Margherita del sindaco
 
 Keelhaul Key, the friendly Whacka.
-Isola Chiglia, il simpatico Whacka.
+Isola Tropico, il simpatico Whacka.
 
 Whacka whacka! Cards? Whacka like cards!
 Whacka whacka! Carte? A Whacka piacciono!
@@ -397,7 +397,7 @@ Bump Ember
 Fiammella bernoccolo
 
 Keelhaul Key, at the crew's camp.
-Isola Chiglia, all'accampamento.
+Isola Tropico, all'accampamento.
 
 Stranded with a deck. Let's pass the time.
 Naufragato con un mazzo. Passiamo il tempo.
@@ -412,7 +412,7 @@ Castaway Bulky
 Bulky naufrago
 
 Keelhaul Key: the pirate captain.
-Isola Chiglia: il capitano pirata.
+Isola Tropico: il capitano pirata.
 
 Treasure, my friend, is a winning hand. Duel!
 Il tesoro, amico mio, è una mano vincente. Duello!
@@ -426,8 +426,8 @@ Oh oh! Il mare è mio, e anche le carte!
 Cortez's Saber
 Sciabola di Cortez
 
-On the Excess Express.
-Sull'Excess Express.
+On the Excess Express, later in Poshley Heights.
+Sul Fasto-Express, poi a Sfoggy Hills.
 
 Long ride. I play cards to unwind.
 Viaggio lungo. Gioco a carte per rilassarmi.

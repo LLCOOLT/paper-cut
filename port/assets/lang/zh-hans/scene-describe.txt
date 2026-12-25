@@ -34,7 +34,7 @@ A ship carries Mario across the sea toward {Rogueport}.
 一艘船载着马力欧渡海，驶向 {Rogueport}。
 
 The ship ties up at {Rogueport}, a rough harbour town of crooked houses. Mario steps onto the dock.
-船在 {Rogueport} 靠岸。这是一座房屋歪歪斜斜的粗犷港口小镇。马力欧踏上码头。
+船在 {Rogueport} 靠岸。这是一座房屋歪歪斜斜的粗野港口小镇。马力欧踏上码头。
 
 In the square by the docks, a young Goomba in an explorer's helmet is being pushed around by {Lord Crump}.
 在码头旁的广场上，一只戴着探险帽的年轻 Goomba 正被 {Lord Crump} 欺负。
@@ -100,7 +100,7 @@ Another black chest rattles and pleads to be opened. A curse pours out of it aro
 又一个黑色箱子在抖动，恳求别人打开它。一道诅咒从中涌出，缠在马力欧周围。
 
 A masked mouse appears on a ledge, {Ms. Mowz}, a thief after the same treasure. She teases Mario and vanishes.
-一只戴面具的老鼠出现在岩架上，是 {Ms. Mowz}，一个觊觎同一份宝藏的盗贼。她逗弄了马力欧一番，然后消失了。
+一只戴面具的老鼠出现在岩架上，是 {Ms. Mowz}，一个垂涎同一份宝藏的盗贼。她逗弄了马力欧一番，然后消失了。
 
 On the castle's roof, the red dragon {Hooktail} swoops down and lands in front of Mario.
 在城堡的屋顶上，红色的龙 {Hooktail} 俯冲而下，落在马力欧面前。
@@ -118,7 +118,7 @@ In a room full of machines, a voice speaks from a giant screen: TEC, the fortres
 在一间满是机器的房间里，一个巨大的屏幕中传出声音：那是要塞的电脑 TEC。
 
 Meanwhile, at {Bowser}'s castle, {Bowser} storms about his throne room.
-与此同时，在 {Bowser} 的城堡里，{Bowser} 在王座厅里怒气冲冲地来回踱步。
+与此同时，在 {Bowser} 的城堡里，{Bowser} 在王座厅里怒气冲冲地来回走动。
 
 {Kammy Koopa} flies in with news of the Crystal Stars, and {Bowser} decides they will be his.
 {Kammy Koopa} 飞来，带来了 Crystal Star 的消息，{Bowser} 决定要把它们据为己有。
@@ -316,7 +316,7 @@ The village's back gate swings open onto the {Twilight Trail}.
 村子的后门被推开，外面就是 {Twilight Trail}。
 
 In the back room, a black chest rattles and begs to be opened. Another curse swirls out around Mario.
-在后屋里，一只黑色的箱子哐哐作响，求人把它打开。又一道诅咒在马力欧周围盘旋而出。
+在后屋里，一只黑色的箱子砰砰作响，求人把它打开。又一道诅咒在马力欧周围盘旋而出。
 
 A small hut of straw stands beside the trail.
 小径旁立着一间小小的稻草屋。
@@ -343,7 +343,7 @@ A heavy statue stands in the hall. It looks as if it could be pushed.
 一尊沉重的雕像立在大厅里，看起来可以推动。
 
 A big box sits here, and something rattles inside it.
-这里放着一个大箱子，里面有东西在咔哒作响。
+这里放着一个大箱子，里面有东西在咔嗒作响。
 
 A swarm of Boos fills the hall and closes in around Mario.
 一群 Boo 充满大厅，向马力欧围拢过来。

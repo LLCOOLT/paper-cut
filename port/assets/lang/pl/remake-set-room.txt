@@ -1,0 +1,52 @@
+# The notice when there is no room to make the remake's menus again after an update and the words for a linked game's folder of which only a part could be read (port/settings/features/remake_art_auto.cpp, your_games.cpp), in polski: an English line, then its translation, then a blank line.
+
+Remake menus: about %s GB of free space is needed to update them. Until then the ones from before stay; those are deleted afterwards.
+Menu z remake'u: do aktualizacji potrzeba około %s GB wolnego miejsca. Do tego czasu zostają poprzednie; potem są usuwane.
+
+Only part of your remake's folder could be read: %d files. Pick its main folder again.
+Udało się odczytać tylko część folderu remake'u: %d plików. Wybierz ponownie jego główny folder.
+
+Only part of your remake's folder could be read. Pick its main folder again.
+Udało się odczytać tylko część folderu remake'u. Wybierz ponownie jego główny folder.
+
+Only part of the %s folder could be read: %d files. Pick it again.
+Udało się odczytać tylko część folderu %s: %d plików. Wybierz go ponownie.
+
+Folders that couldn't be read: %d.
+Foldery, których nie udało się odczytać: %d.
+
+The phone reported no error.
+Telefon nie zgłosił błędu.
+
+The phone stopped answering partway.
+Telefon przestał odpowiadać w trakcie.
+
+The phone was still loading them.
+Telefon wciąż je wczytywał.
+
+The phone reported an error.
+Telefon zgłosił błąd.
+
+The phone didn't allow it.
+Telefon na to nie pozwolił.
+
+There are too many files in the folder.
+W folderze jest za dużo plików.
+
+Reading the remake's files
+Wczytywanie plików remake'u
+
+Files that couldn't be read: %d.
+Pliki, których nie udało się odczytać: %d.
+
+Paper Cut isn't allowed to read your remake's folder any more. Nothing in it has changed. Pick it again.
+Paper Cut nie ma już zgody na odczyt folderu twojego remake'u. Nic się w nim nie zmieniło. Wybierz go ponownie.
+
+Paper Cut isn't allowed to read the %s folder any more. Nothing in it has changed. Pick it again.
+Paper Cut nie ma już zgody na odczyt folderu gry %s. Nic się w nim nie zmieniło. Wybierz go ponownie.
+
+Your remake folder wasn't found: it was moved, deleted or can't be opened now. Pick it again or unlink it.
+Nie znaleziono folderu twojego remake'u: został przeniesiony, usunięty albo nie można go teraz otworzyć. Wybierz go ponownie lub odłącz.
+
+The %s folder wasn't found: it was moved, deleted or can't be opened now. Pick it again or unlink it.
+Nie znaleziono folderu gry %s: został przeniesiony, usunięty albo nie można go teraz otworzyć. Wybierz go ponownie lub odłącz.

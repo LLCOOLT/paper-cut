@@ -4,43 +4,43 @@ Wanted posters
 Opsporingsposters
 
 After each chapter, a Toad by Rogueport's wanted posters puts up a tough enemy to hunt in a finished chapter's room. Beat it for a bounty.
-Na elk hoofdstuk hangt een Toad bij de opsporingsposters in Rogueport een taaie vijand op om te jagen in een kamer van een uitgespeeld hoofdstuk. Versla hem voor een premie.
+Na elk hoofdstuk hangt een Toad bij de opsporingsposters in Boevechem een taaie vijand op om te jagen in een kamer van een uitgespeeld hoofdstuk. Versla hem voor een premie.
 
 Treasure maps
 Schatkaarten
 
 Each week the Rogueport shop's keeper shows a map with an X. Dig there with the hammer or a Spin Jump for a prize.
-Elke week laat de winkelier van Rogueport een kaart met een X zien. Graaf daar met de hamer of een Spin Jump voor een prijs.
+Elke week laat de winkelier van Boevechem een kaart met een X zien. Graaf daar met de hamer of een Spin Jump voor een prijs.
 
 Prince Mush
 Prins Mush
 
 After the credits, Prince Mush waits in the Glitz Pit's lobby with a bout of his own, its own condition and a prize.
-Na de aftiteling wacht Prins Mush in de hal van de Glitz Pit met een eigen gevecht, een eigen voorwaarde en een prijs.
+Na de aftiteling wacht Prins Mush in de hal van de Knokwijck-Arena met een eigen gevecht, een eigen voorwaarde en een prijs.
 
 A Toad by Rogueport's wanted posters puts up a new one after each chapter: a tough enemy roaming a room of a finished chapter, with a bounty of coins and a rare item.
-Een Toad bij de opsporingsposters in Rogueport hangt na elk hoofdstuk een nieuwe op: een taaie vijand in een kamer van een uitgespeeld hoofdstuk, met een premie van munten en een zeldzaam voorwerp.
+Een Toad bij de opsporingsposters in Boevechem hangt na elk hoofdstuk een nieuwe op: een taaie vijand in een kamer van een uitgespeeld hoofdstuk, met een premie van munten en een zeldzaam voorwerp.
 
 Each week the Rogueport shop's keeper shows a torn map with an X on a spot in a finished chapter's room. Dig there with the hammer or a Spin Jump for a prize.
-Elke week laat de winkelier van Rogueport een gescheurde kaart zien met een X op een plek in een kamer van een uitgespeeld hoofdstuk. Graaf daar met de hamer of een Spin Jump voor een prijs.
+Elke week laat de winkelier van Boevechem een gescheurde kaart zien met een X op een plek in een kamer van een uitgespeeld hoofdstuk. Graaf daar met de hamer of een Spin Jump voor een prijs.
 
 After Jolene's trouble, her brother Prince Mush challenges Mario to an Exhibition Match in the Glitz Pit. Superguard to break his stance.
-Na de Trouble van Jolene daagt haar broer Prins Mush Mario uit voor een exhibitiewedstrijd in de Glitz Pit. Superguard om zijn houding te breken.
+Na de Trouble van Jolene daagt haar broer Prins Mush Mario uit voor een exhibitiewedstrijd in de Knokwijck-Arena. Superguard om zijn houding te breken.
 
 A Toad by Rogueport's wanted posters has a bounty for you: talk to him to read the newest one.
-Een Toad bij de opsporingsposters in Rogueport heeft een premie voor je: praat met hem om de nieuwste te lezen.
+Een Toad bij de opsporingsposters in Boevechem heeft een premie voor je: praat met hem om de nieuwste te lezen.
 
 This week's treasure map is at the Rogueport shop: talk to the keeper, then dig at the X.
-De schatkaart van deze week ligt in de winkel van Rogueport: praat met de winkelier en graaf dan bij de X.
+De schatkaart van deze week ligt in de winkel van Boevechem: praat met de winkelier en graaf dan bij de X.
 
 Prince Mush waits in the Glitz Pit's backstage hall for an Exhibition Match: talk to him.
-Prins Mush wacht in de gang achter de schermen van de Glitz Pit op een exhibitiewedstrijd: praat met hem.
+Prins Mush wacht in de gang achter de schermen van de Knokwijck-Arena op een exhibitiewedstrijd: praat met hem.
 
 Most Wanted
 Meest gezocht
 
 Collect every bounty on Rogueport's wanted posters.
-Int elke premie van de opsporingsposters in Rogueport.
+Int elke premie van de opsporingsposters in Boevechem.
 
 X Marks the Spot
 X markeert de plek
@@ -79,7 +79,7 @@ Night Swoopula
 Nacht-Swoopula
 
 That's the %s from Rogueport's wanted posters! A much tougher %s than any we've met.<p>Max HP is %d, and its hits are %d stronger.<p>Beat it, and the bounty's ours!
-Dat is de %s van de opsporingsposters in Rogueport! Een veel taaiere %s dan alle die we kennen.<p>Max. HP is %d, en zijn klappen zijn %d sterker.<p>Versla hem, en de premie is van ons!
+Dat is de %s van de opsporingsposters in Boevechem! Een veel taaiere %s dan alle die we kennen.<p>Max. HP is %d, en zijn klappen zijn %d sterker.<p>Versla hem, en de premie is van ons!
 
 WANTED: the %s is in this area!
 GEZOCHT: de %s is in deze buurt!
@@ -91,7 +91,7 @@ You can't carry one %s, so here's %d coins more instead.
 Je kunt 1× %s niet meer dragen, dus hier zijn %d munten extra.
 
 That's every poster on the wall! Rogueport's a little safer, thanks to you.
-Dat was de laatste poster aan de muur! Rogueport is dankzij jou een stukje veiliger.
+Dat was de laatste poster aan de muur! Boevechem is dankzij jou een stukje veiliger.
 
 Bounties collected: %d of %d.
 Premies geïnd: %d van %d.
@@ -103,10 +103,10 @@ The %s is still out there, somewhere in %s. The bounty: %d coins and one %s.
 De %s zwerft nog ergens rond in %s. De premie: %d munten en 1× %s.
 
 Every poster's down, thanks to you! Rogueport's never been so quiet.
-Alle posters zijn weg, dankzij jou! Zo rustig was het nog nooit in Rogueport.
+Alle posters zijn weg, dankzij jou! Zo rustig was het nog nooit in Boevechem.
 
 These are Rogueport's wanted posters. No bounty worth the paper yet. Come back once you've seen more of the world!
-Dit zijn de opsporingsposters van Rogueport. Nog geen premie die het papier waard is. Kom terug als je meer van de wereld hebt gezien!
+Dit zijn de opsporingsposters van Boevechem. Nog geen premie die het papier waard is. Kom terug als je meer van de wereld hebt gezien!
 
 No new posters for now. Check back after your next chapter!
 Voorlopig geen nieuwe posters. Kom na je volgende hoofdstuk weer kijken!
@@ -115,7 +115,7 @@ A new wanted poster! WANTED: the %s. Last seen in %s.<p>It's much tougher than t
 Een nieuwe opsporingsposter! GEZOCHT: de %s. Laatst gezien in %s.<p>Hij is veel taaier dan de gewone soort. Versla hem, en de premie is van jou: %d munten en 1× %s.
 
 You beat the wanted %s! Collect the bounty by the posters in Rogueport.
-Je hebt de gezochte %s verslagen! Haal de premie op bij de posters in Rogueport.
+Je hebt de gezochte %s verslagen! Haal de premie op bij de posters in Boevechem.
 
 WANTED<k>
 GEZOCHT<k>
@@ -181,7 +181,7 @@ no jumping!
 niet springen!
 
 Greetings! I am Prince Mush. I came to the Glitz Pit to fight its champion, and they tell me that's you.
-Gegroet! Ik ben Prins Mush. Ik kwam naar de Glitz Pit om tegen de kampioen te vechten, en ze zeggen dat jij dat bent.
+Gegroet! Ik ben Prins Mush. Ik kwam naar de Knokwijck-Arena om tegen de kampioen te vechten, en ze zeggen dat jij dat bent.
 
 Win and keep to it, and a prize from my own collection is yours. Will you take my challenge?
 Win en houd je eraan, dan is een prijs uit mijn eigen verzameling van jou. Neem je mijn uitdaging aan?
@@ -199,7 +199,7 @@ A prince can wait. Not for long, mind you.
 Een prins kan wachten. Maar niet te lang, let wel.
 
 That's Prince Mush, the Glitz Pit's very first champion. He fights clean, and he fights well.<p>Max HP is 96, Attack is 6, and Defense is 6.<p>He changes his stance every turn: while he's hopping, only jumps reach him, and while he's side-stepping, only the hammer does.<p>Superguard his hits to knock him off balance! Once he's worn down, that's the only way through his guard.<p>Oh, and never offer him cake. Long story.<k>
-Dat is Prins Mush, de allereerste kampioen van de Glitz Pit. Hij vecht eerlijk, en hij vecht goed.<p>Max. HP is 96, Aanval is 6 en Verdediging is 6.<p>Hij wisselt elke beurt van houding: als hij huppelt, kunnen alleen sprongen hem raken, en als hij opzij stapt, alleen de hamer.<p>Superguard zijn klappen om hem uit balans te brengen! Als hij eenmaal uitgeput is, is dat de enige manier door zijn verdediging.<p>O, en bied hem nooit taart aan. Lang verhaal.<k>
+Dat is Prins Mush, de allereerste kampioen van de Knokwijck-Arena. Hij vecht eerlijk, en hij vecht goed.<p>Max. HP is 96, Aanval is 6 en Verdediging is 6.<p>Hij wisselt elke beurt van houding: als hij huppelt, kunnen alleen sprongen hem raken, en als hij opzij stapt, alleen de hamer.<p>Superguard zijn klappen om hem uit balans te brengen! Als hij eenmaal uitgeput is, is dat de enige manier door zijn verdediging.<p>O, en bied hem nooit taart aan. Lang verhaal.<k>
 
 Prince Mush<k>
 Prins Mush<k>

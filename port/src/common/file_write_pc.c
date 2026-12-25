@@ -4,8 +4,11 @@
  * "José" never had a file written). The file is synced before the rename: a power cut just after can't
  * leave an empty one in its place. */
 #include "port/file_write.h"
+#include "port/bg_write.h"
 #include "port/file_pc.h"
+#include "port/game_wait.h"
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #ifdef _WIN32
 #include <io.h>
@@ -50,7 +53,13 @@ static int closeAndPlace(FILE* f, const char* path, int sync) {
     if (f == NULL) {
         return 0;
     }
-    ok = fflush(f) == 0 && ferror(f) == 0 && (!sync || syncFile(f));
+    ok = fflush(f) == 0 && ferror(f) == 0;
+    if (ok && sync) {
+        const int fresh = path != NULL && portFileSize(path) < 0;
+        const unsigned long long begun = portGameWaitBegin();
+        ok = syncFile(f);
+        portGameWaitEnd(begun, fresh ? PORT_WAIT_FLUSH_NEW : PORT_WAIT_FLUSH, path);
+    }
     ok = fclose(f) == 0 && ok;
     if (path == NULL || !tmpPath(path, tmp, sizeof(tmp))) {
         return 0;
@@ -68,6 +77,37 @@ int portFileWriteClose(FILE* f, const char* path) {
 
 int portFileWriteCloseQuick(FILE* f, const char* path) {
     return closeAndPlace(f, path, 0);
+}
+
+int portFileWriteCloseLater(FILE* f, const char* path) {
+    char tmp[PATH_CAP];
+    char* data = NULL;
+    long n = -1;
+    int ok;
+    if (f == NULL) {
+        return 0;
+    }
+    ok = fflush(f) == 0 && ferror(f) == 0;
+    ok = fclose(f) == 0 && ok;
+    if (path == NULL || !tmpPath(path, tmp, sizeof(tmp))) {
+        return 0;
+    }
+    if (ok && (f = portFopen(tmp, "rb")) != NULL) {
+        fseek(f, 0, SEEK_END);
+        n = ftell(f);
+        fseek(f, 0, SEEK_SET);
+        data = n >= 0 ? (char*)malloc((size_t)n + 1) : NULL;
+        ok = data != NULL && fread(data, 1, (size_t)n, f) == (size_t)n;
+        fclose(f);
+    } else {
+        ok = 0;
+    }
+    portRemove(tmp);
+    if (ok) {
+        portBgReplaceSynced(path, data, (size_t)n);
+    }
+    free(data);
+    return ok;
 }
 
 int portFileWriteAll(const char* path, const void* data, size_t size) {

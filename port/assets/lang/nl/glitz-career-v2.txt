@@ -29,34 +29,34 @@ Glitz Pit career: %d coins sent home
 Arenacarrière: %d munten naar huis gestuurd
 
 Glitz Pit Gazette: "%s KO'd! Who IS this new guy?"
-Glitzville Krant: "%s KO! Wie IS die nieuwe?"
+Knokwijck Krant: "%s KO! Wie IS die nieuwe?"
 
 Glitz Pit Gazette: "Crowd goes wild as %s hit the mat!"
-Glitzville Krant: "Publiek uitzinnig als %s naar de mat gaan!"
+Knokwijck Krant: "Publiek uitzinnig als %s naar de mat gaan!"
 
 Glitz Pit Gazette: "Rookie sensation topples %s!"
-Glitzville Krant: "Sensationele nieuwkomer velt %s!"
+Knokwijck Krant: "Sensationele nieuwkomer velt %s!"
 
 Glitz Pit Gazette: "Rising star stumbles against %s!"
-Glitzville Krant: "Rijzende ster struikelt over %s!"
+Knokwijck Krant: "Rijzende ster struikelt over %s!"
 
 Glitz Pit Gazette: "%s hand out a lesson!"
-Glitzville Krant: "%s delen een lesje uit!"
+Knokwijck Krant: "%s delen een lesje uit!"
 
 Glitz Pit Gazette: "A LEGEND! The champ floors Grubba himself!"
-Glitzville Krant: "EEN LEGENDE! Kampioen velt Grubba zelf!"
+Knokwijck Krant: "EEN LEGENDE! Kampioen velt Grubba zelf!"
 
 Glitz Pit Gazette: "NEW CHAMPION CROWNED!"
-Glitzville Krant: "NIEUWE KAMPIOEN GEKROOND!"
+Knokwijck Krant: "NIEUWE KAMPIOEN GEKROOND!"
 
 Glitz Pit Gazette: "Champ keeps the belt against %s!"
-Glitzville Krant: "Kampioen houdt de riem tegen %s!"
+Knokwijck Krant: "Kampioen houdt de riem tegen %s!"
 
 Glitz Pit Gazette: "Ranking shake-up! %s leapfrogged!"
-Glitzville Krant: "Ranglijst op zijn kop! %s ingehaald!"
+Knokwijck Krant: "Ranglijst op zijn kop! %s ingehaald!"
 
 Glitz Pit Gazette: "Grudge match settled! %s humbled!"
-Glitzville Krant: "Vete beslecht! %s vernederd!"
+Knokwijck Krant: "Vete beslecht! %s vernederd!"
 
 Oh, and a letter came for you. It says...
 O, en er is een brief voor je gekomen. Er staat...
@@ -284,7 +284,7 @@ Fans: %d. Sponsors: %d of 8, the next at %d fans.
 Fans: %d. Sponsors: %d van 8, de volgende bij %d fans.
 
 Fans: %d. Every sponsor in Glitzville wants you!
-Fans: %d. Elke sponsor in Glitzville wil jou!
+Fans: %d. Elke sponsor in Knokwijck wil jou!
 
 %s style. Level %d, HP %d, FP %d, BP %d.
 Stijl %s. Niveau %d, HP %d, FP %d, BP %d.
@@ -302,7 +302,7 @@ Rivals: %s. They've got it in for you.
 Rivalen: %s. Ze hebben het op je gemunt.
 
 It was a pleasure, Mario. The Glitz Pit won't forget you.<k>
-Het was me een genoegen, Mario. De Glitz Pit zal je niet vergeten.<k>
+Het was me een genoegen, Mario. De Knokwijck-Arena zal je niet vergeten.<k>
 
 That career is over: start a new one.
 Die carrière is voorbij: begin een nieuwe.
@@ -323,7 +323,7 @@ Retired
 Gestopt
 
 A fighter's career in the Glitz Pit, about an hour: pick your matches from Grubba's offers, climb from 20th place to the belt, then defend it against remixed challengers. Between matches, one free turn: train, sign a sponsor deal or rest. The career has its own Mario; savings and prizes are sent home to your file when you leave.
-Een vechterscarrière in de Glitz Pit, ongeveer een uur: kies je wedstrijden uit de aanbiedingen van Grubba, klim van plek 20 naar de riem en verdedig die tegen geremixte uitdagers. Tussen wedstrijden één vrije beurt: trainen, een sponsordeal tekenen of rusten. De carrière heeft een eigen Mario; spaargeld en prijzen gaan naar je bestand als je vertrekt.
+Een vechterscarrière in de Knokwijck-Arena, ongeveer een uur: kies je wedstrijden uit de aanbiedingen van Grubba, klim van plek 20 naar de riem en verdedig die tegen geremixte uitdagers. Tussen wedstrijden één vrije beurt: trainen, een sponsordeal tekenen of rusten. De carrière heeft een eigen Mario; spaargeld en prijzen gaan naar je bestand als je vertrekt.
 
 Best streak: %d   Savings to send home: %d coins   Sent home: %d coins
 Beste reeks: %d   Spaargeld voor thuis: %d munten   Naar huis: %d munten

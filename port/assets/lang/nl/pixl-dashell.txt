@@ -30,5 +30,5 @@ Dashell: een Pixl waarmee je superhard rent.
 Dash at full speed; a dash jump clears some wide gaps.
 Sprint op volle snelheid; een sprintsprong haalt sommige brede gaten.
 
-That's Dashell.<wait 150> With him around, you\nrun super fast!<k><p>Take a running jump from the right\nedge and you'll clear gaps you\nnever could.<k><p>In battle he's all speed: lots\nof quick hits.<k>
-Dat is Dashell.<wait 150> Met hem ren je\nsuperhard!<k><p>Neem een aanloop vanaf de juiste\nrand en je haalt gaten die je\nanders nooit haalt.<k><p>In gevechten is hij één en al\nsnelheid: veel snelle klappen.<k>
+That's Dashell.<wait 150> With him\naround, you run super fast!<k><p>Take a running jump from the\nright edge and you'll clear gaps\nyou never could.<k><p>In battle he's all speed: lots\nof quick hits.<k>
+Dat is Dashell.<wait 150> Met hem ren je\nsuperhard!<k><p>Neem een aanloop vanaf de\njuiste rand en je haalt gaten\ndie je anders nooit haalt.<k><p>In gevechten is hij één en al\nsnelheid: veel snelle klappen.<k>

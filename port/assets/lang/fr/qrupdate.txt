@@ -60,6 +60,9 @@ Amérique du Nord (US)
 Europe (EU)
 Europe (EU)
 
+damaged
+endommagée
+
 a save
 une sauvegarde
 

@@ -74,7 +74,7 @@ Fire Mario
 Огненный Марио
 
 Ice Mario
-Ice Mario
+Ледяной Марио
 
 Random
 Случайно

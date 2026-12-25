@@ -126,6 +126,6 @@ Check and upload
 None for this board yet (finished runs of this version are kept in the replays folder).
 このランキング用のランはまだありません（このバージョンで終えたランはリプレイフォルダにあります）。
 
-Check and upload plays the run back (the game starts again): only a run that plays out the same goes on the board, with your name from the Online tab.
-「確認してアップロード」はランを再生します（ゲームは再起動）。同じになったランだけが、オンラインタブの名前でランキングに載ります。
+Check and upload plays the run back (the game starts again): only a run that plays out the same goes on the board, with your name from the Multiplayer tab.
+「確認してアップロード」はランを再生します（ゲームは再起動）。同じになったランだけが、マルチプレイタブの名前でランキングに載ります。
 

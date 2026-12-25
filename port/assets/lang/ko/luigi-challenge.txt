@@ -1,0 +1,28 @@
+# luigi-challenge: Luigi's challenge (port/include/port/luigi_challenge.h); see tools/port/gen_lang.py
+
+Luigi's challenge
+루이지의 도전
+
+Mario never levels up. In return, every badge costs 1 BP and he starts with more BP. It doesn't change who you play as.
+마리오는 레벨 업하지 않습니다. 대신 모든 배지의 비용이 1 BP이고 더 많은 BP로 시작합니다. 플레이하는 캐릭터는 바뀌지 않습니다.
+
+Starting BP
+시작 BP
+
+Set once, when the challenge starts on a file: more BP than that is kept. Turned off, BP and costs go back, and badges that no longer fit come off.
+파일에서 도전이 시작될 때 한 번 정해집니다. BP가 더 많으면 그대로 유지됩니다. 끄면 BP와 비용이 돌아오고, 맞지 않는 배지는 해제됩니다.
+
+Mario has %d BP, and every badge costs 1. No more level-ups.
+마리오의 BP는 %d이고 모든 배지의 비용은 1입니다. 더 이상 레벨 업하지 않습니다.
+
+It's off: Mario's BP and the badges' costs are back.
+꺼짐: 마리오의 BP와 배지 비용이 돌아왔습니다.
+
+It's off: Mario's BP and the badges' costs are back. Badges that no longer fit were taken off.
+꺼짐: 마리오의 BP와 배지 비용이 돌아왔습니다. 맞지 않는 배지는 해제되었습니다.
+
+No level-ups, but every badge costs 1 BP and you start with more BP.
+레벨 업은 없지만 모든 배지의 비용이 1 BP이고 더 많은 BP로 시작합니다.
+
+No level-ups, but every badge costs 1 BP: Settings, Adventure, Challenges, Rule sets.
+레벨 업은 없지만 모든 배지의 비용이 1 BP: 설정, 모험, 도전, 규칙 세트.

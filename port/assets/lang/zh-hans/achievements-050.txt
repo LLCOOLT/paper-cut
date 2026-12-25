@@ -464,7 +464,7 @@ Plumbing Inspector
 水管检查员
 
 Open every warp pipe in Rogueport's underground.
-打开 Rogueport Underground 的所有传送水管。
+打开恶棍镇地下的所有传送水管。
 
 Pen Pal
 笔友
@@ -476,73 +476,73 @@ Stop and Smell the Petals
 驻足闻花香
 
 Visit every room of Petal Meadows.
-走遍 Petal Meadows 的每个房间。
+走遍朵拉朵拉平原的每个房间。
 
 Castle Crawler
 城堡探索者
 
 Visit every room of Hooktail Castle.
-走遍 Hooktail Castle 的每个房间。
+走遍轰巴巴城堡的每个房间。
 
 Into the Woods
 走进森林
 
 Visit every room of Boggly Woods.
-走遍 Boggly Woods 的每个房间。
+走遍神秘森林的每个房间。
 
 Branching Out
 开枝散叶
 
 Visit every room of the Great Tree.
-走遍 Great Tree 的每个房间。
+走遍大树的每个房间。
 
 Ringside Seat
 擂台边座位
 
 Visit every room of Glitzville.
-走遍 Glitzville 的每个房间。
+走遍乌龙街的每个房间。
 
 Steeple Chase
 Steeple 追逐
 
 Visit every room of Creepy Steeple.
-走遍 Creepy Steeple 的每个房间。
+走遍惊魂寺院的每个房间。
 
 Castaway
 漂流者
 
 Visit every room of Keelhaul Key.
-走遍 Keelhaul Key 的每个房间。
+走遍热带小岛的每个房间。
 
 Grotto Spelunker
 洞窟探险家
 
 Visit every room of the Pirate's Grotto.
-走遍 Pirate's Grotto 的每个房间。
+走遍海盗洞窟的每个房间。
 
 Every Car, Every Cabin
 每节车厢，每间客房
 
 Visit every room of the Excess Express.
-走遍 Excess Express 的每个房间。
+走遍豪华高速列车的每个房间。
 
 Cold Feet
 冷脚
 
 Visit every room of Fahr Outpost.
-走遍 Fahr Outpost 的每个房间。
+走遍边境之村的每个房间。
 
 Infiltrator
 潜入者
 
 Visit every room of the X-Naut Fortress.
-走遍 X-Naut Fortress 的每个房间。
+走遍X军团的根据地的每个房间。
 
 Shadow Walker
 暗影行者
 
 Visit every room of the Palace of Shadow.
-走遍 Palace of Shadow 的每个房间。
+走遍暗影宫殿的每个房间。
 
 Packed to the Brim
 塞得满满
@@ -596,7 +596,7 @@ Fast Forward
 快进
 
 Start in Rogueport and finish Chapter 1.
-从 Rogueport 开始并完成第1章。
+从恶棍镇开始并完成第1章。
 
 Seen It Before
 看过了

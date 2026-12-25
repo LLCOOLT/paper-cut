@@ -5,7 +5,7 @@ Boss modes
 보스 모드
 
 Medals for every boss fight, badge kits, rests and twists in the boss rush, refights as practice, and an endless Glitz Pit with strikes, title matches and fans; once on: Modes > Battles.
-모든 보스전의 메달, 배지 세트, 보스 러시의 휴식과 변형 규칙, 연습용 재대결, 그리고 스트라이크, 타이틀 매치, 팬이 있는 끝없는 Glitz Pit. 켜면: 모드 > 배틀.
+모든 보스전의 메달, 배지 세트, 보스 러시의 휴식과 변형 규칙, 연습용 재대결, 그리고 스트라이크, 타이틀 매치, 팬이 있는 끝없는 투기장. 켜면: 모드 > 배틀.
 
 Flower
 플라워
@@ -71,10 +71,10 @@ Encore
 앙코르
 
 Endless Glitz Pit: %d rounds, %d fans, %d strikes: a new best!
-끝없는 Glitz Pit: %d라운드, 팬 %d명, 스트라이크 %d: 새 최고 기록!
+끝없는 투기장: %d라운드, 팬 %d명, 스트라이크 %d: 새 최고 기록!
 
 Endless Glitz Pit: %d rounds, %d fans, %d strikes.
-끝없는 Glitz Pit: %d라운드, 팬 %d명, 스트라이크 %d.
+끝없는 투기장: %d라운드, 팬 %d명, 스트라이크 %d.
 
 %s: left. Try again from the Boss refights page.
 %s: 포기. 보스 재대결 페이지에서 다시 도전하세요.

@@ -1,0 +1,12 @@
+# Fast travel and the story's walk home (port/src/common/fast_travel_story_pc.c, GitHub #149): the Journal's map
+# names a story scene on the way, and the door no trip stands in for. An English line, then its translation, then a
+# blank line.
+
+Story scene on the way
+Verhaalscène onderweg
+
+Not yet: walk out through the door first.
+Nog niet: loop eerst door de deur naar buiten.
+
+Not yet: a story scene waits in this room. Walk on first.
+Nog niet: in deze kamer wacht een scène uit het verhaal. Loop eerst verder.

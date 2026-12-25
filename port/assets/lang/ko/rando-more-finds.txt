@@ -1,0 +1,88 @@
+# rando-more-finds: the randomizer's More finds and More partners (rando_more_finds.cpp, port/src/common/rando_pool_pc.c); see tools/port/gen_lang.py
+
+More finds
+더 많은 발견물
+
+More partners
+더 많은 동료
+
+Shop finds
+상점 발견물
+
+Pit and Dazzle
+던전과 Dazzle
+
+PM64 badges
+PM64 배지
+
+A Crystal Star can be anywhere, and a chapter's end gives something else. Only in Paper Cut's open world.
+크리스탈 스타가 어디에나 있을 수 있고, 챕터 끝에서는 다른 것을 얻습니다. Paper Cut의 오픈 월드에서만 됩니다.
+
+The badges Paper Cut adds can be found anywhere.
+Paper Cut이 추가한 배지를 어디서나 찾을 수 있습니다.
+
+The badges you made in the badge maker can be found anywhere.
+직접 만든 배지를 어디서나 찾을 수 있습니다.
+
+Paper Mario 64's badges can be found anywhere.
+Paper Mario 64의 배지를 어디서나 찾을 수 있습니다.
+
+A shop's shelf can hold any find, sold once. What you need to finish costs nothing there.
+상점 선반에 어떤 발견물이든 한 번만 나옵니다. 클리어에 필요한 것은 무료입니다.
+
+The Pit of 100 Trials' and Dazzle's rewards take part, never with anything you need to finish.
+100층 던전과 Dazzle의 보상도 섞입니다. 클리어에 필요한 것은 들어가지 않습니다.
+
+Each Paper Mario 64 partner waits somewhere, and joins once found.
+Paper Mario 64의 동료가 어딘가에서 기다리며, 찾으면 합류합니다.
+
+Each Pixl waits somewhere, and joins once found.
+Pixl이 어딘가에서 기다리며, 찾으면 합류합니다.
+
+Each of Luigi's partners waits somewhere, and joins Luigi once found.
+루이지의 동료가 어딘가에서 기다리며, 찾으면 루이지와 합류합니다.
+
+Kersti waits somewhere, and joins once found.
+Kersti가 어딘가에서 기다리며, 찾으면 합류합니다.
+
+More things the randomizer hides, and more places for them.
+랜더마이저가 숨기는 것과 장소를 늘립니다.
+
+Partners to find around the world.
+세계 곳곳에서 찾는 동료입니다.
+
+Link your Paper Mario 64 first: Settings, Games and mods.
+먼저 Paper Mario 64를 연결하세요: 설정, 게임과 모드.
+
+Link your Super Paper Mario first: Settings, Games and mods.
+먼저 Super Paper Mario를 연결하세요: 설정, 게임과 모드.
+
+Link your Paper Mario: Sticker Star first: Settings, Games and mods.
+먼저 Paper Mario: Sticker Star를 연결하세요: 설정, 게임과 모드.
+
+Turn on Paper Cut's open world first.
+먼저 Paper Cut의 오픈 월드를 켜세요.
+
+Not on this device
+이 기기에 없음
+
+This seed holds things from %s, not on this device. They show as Mysteries and are kept; the seed can be finished without them.
+이 시드에는 이 기기에 없는 %s의 것이 있습니다. 미스터리로 표시되고 보관되며, 없어도 클리어할 수 있습니다.
+
+%s was found! They join once %s is linked.
+%s 발견! %s를 연결하면 합류합니다.
+
+%s was found! They join once they're turned on in the settings.
+%s 발견! 설정에서 켜면 합류합니다.
+
+%s was found! They wait until %s is back.
+%s 발견! %s가 돌아올 때까지 기다립니다.
+
+A partner from %s, who joins once it is linked.
+%s의 동료. 연결하면 합류합니다.
+
+Paper Mario 64 partner
+Paper Mario 64 동료
+
+You got %s!
+%s 획득!

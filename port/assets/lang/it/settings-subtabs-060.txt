@@ -42,17 +42,17 @@ Le sue righe su una pagina a parte: {A} la apre, {B} torna indietro.
 The remake's gameplay changes: On plays it as the remake does, Custom picks them by category. How it looks is Graphics' Remake look.
 Le modifiche di gioco del remake: Sì gioca come il remake, Personalizzato le sceglie per categoria. L'aspetto è Aspetto del remake in Grafica.
 
-The remake's moves and rules on the field: enemies notice you later, pipes with A, steadier rides.
-Mosse e regole del remake sul campo: i nemici ti notano dopo, tubi con A, viaggi più stabili.
+The remake's moves and rules on the field: enemies must see you, pipes with A, steadier rides, ceilings that stop Spring Jumps.
+Mosse e regole del remake sul campo: i nemici devono vederti, tubi con A, viaggi più stabili, soffitti che fermano gli Spring Jump.
 
-The remake's battle rules: guard stances, the FP cost shown first, hazards and sleep as it has them.
-Le regole di lotta del remake: posture di guardia, costo in PF mostrato prima, pericoli e sonno come lì.
+The remake's battle rules: guard stances, the FP cost shown first, hazards and sleep as it has them. Running away gets harder each time.
+Le regole di lotta del remake: posture di guardia, costo in PF mostrato prima, pericoli e sonno come lì. Fuggire diventa ogni volta più difficile.
 
 Enemies and bosses as the remake changed them, Doopliss and the Glitz Pit's among them.
 Nemici e boss come li ha cambiati il remake, tra cui Doopliss e quelli dell'Arena.
 
-The remake's new pipes, shortcuts, blocks, ambushes and merchants.
-I nuovi tubi, scorciatoie, blocchi, imboscate e mercanti del remake.
+The remake's new pipes, shortcuts, blocks, ambushes and merchants, its Great Tree and Palace of Shadow music, and jumps over railings and off stairs.
+I nuovi tubi, scorciatoie, blocchi, imboscate e mercanti del remake, la sua musica del Grande Albero e della Reggia delle Tenebre, e salti oltre le ringhiere e giù dalle scale.
 
 Items, badges, shops and coin rewards as the remake has them.
 Oggetti, medaglie, negozi e premi in monete come nel remake.
@@ -60,8 +60,8 @@ Oggetti, medaglie, negozi e premi in monete come nel remake.
 The remake's small comforts: level-ups heal everyone, Left and Right page lists, and more.
 Le piccole comodità del remake: i livelli curano tutti, sinistra e destra sfogliano le liste e altro.
 
-Mail that doesn't stop you, and marks over things to talk to or check.
-Posta che non ti ferma e segni su ciò con cui parlare o da guardare.
+Mail that doesn't stop you, marks over things to talk to or check, and the remake's place names.
+Posta che non ti ferma, segni su ciò con cui parlare o da guardare e i nomi dei luoghi del remake.
 
 Saving and collectibles
 Salvataggio e collezioni

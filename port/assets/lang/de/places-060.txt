@@ -13,13 +13,13 @@ The cannon to the Moon after the ending
 Die Kanone zum Mond nach dem Abspann
 
 Once the game is beaten, Fahr Outpost's mayor offers the cannon again: Mario flies to the Moon and lands by its first crater. The story stays as it was.
-Ist das Spiel durchgespielt, bietet der Bürgermeister des Fahr-Außenpostens die Kanone erneut an: Mario fliegt zum Mond und landet bei seinem ersten Krater. Die Geschichte bleibt, wie sie war.
+Ist das Spiel durchgespielt, bietet der Bürgermeister von Großfrostheim die Kanone erneut an: Mario fliegt zum Mond und landet bei seinem ersten Krater. Die Geschichte bleibt, wie sie war.
 
 After the ending, Fahr Outpost's cannon flies Mario to the Moon again; on or off: Extras > After the story.
-Nach dem Abspann schießt die Kanone des Fahr-Außenpostens Mario erneut zum Mond; ein/aus: Extras > Nach der Geschichte.
+Nach dem Abspann schießt die Kanone von Großfrostheim Mario erneut zum Mond; ein/aus: Extras > Nach der Geschichte.
 
-Shall we fire you to the Moon again?
-Sollen wir dich noch einmal zum Mond schießen?
+Shall we fire you\nto the Moon again?
+Sollen wir dich noch einmal\nzum Mond schießen?
 
 Fire away!
 Feuer frei!

@@ -1,0 +1,21 @@
+# DRAFT, review: pending. Machine-assisted Korean for Paper Cut's own menus: every line below needs a native speaker's review (docs/TRANSLATING.md, ko/GLOSSARY.md).
+# Luigi's partners' Ultra rank moves: Screamy's Soul Sap and Patty's Tall Order (port/src/common/luigi_screamy_pc.c,
+# luigi_patty_pc.c kText), and the two action command lines they share with the other moves.
+
+Soul Sap
+영혼 흡수
+
+Drains one foe through its\nDefense. Mario regains the HP.
+적 하나를 방어력을 뚫고 흡수합니다.\n마리오가 그만큼 HP를 회복합니다.
+
+Press <icon PAD_A 0.6 1 2 6> over and over to\nfill the gauge before time\nruns out!
+<icon PAD_A 0.6 1 2 6>를 연타해서\n시간이 끝나기 전에\n게이지를 채우세요!
+
+Tall Order
+빅 오더
+
+Stacks up tall and topples onto\nevery foe, even ones in the air.
+높이 쌓아 올린 뒤 무너지며\n공중의 적까지 모든 적을 칩니다.
+
+Press the buttons as they\nappear!
+나타나는 버튼을\n차례대로 누르세요!

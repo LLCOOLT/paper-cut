@@ -68,10 +68,10 @@ Tattle card players across your journey: who you've beaten, who's still out ther
 Tattle-kaartspelers op je hele reis: wie je hebt verslagen, wie er nog rondloopt, en de kaarten die nog te winnen zijn.
 
 Excess Express
-Excess Express
+Biljoenentrein
 
 X-Naut Fortress
-X-Naut Fortress
+Kruistronaut-basis
 
 Harbour deckhand
 Dekknecht in de haven
@@ -89,7 +89,7 @@ Don Pianta
 Don Pianta
 
 Petalburg Koopa
-Koopa uit Petalburg
+Koopa uit Bloesemburg
 
 Koops's father
 Vader van Koops
@@ -110,10 +110,10 @@ Iron Cleft
 Iron Cleft
 
 Twilight novelist
-Schrijver uit Twilight Town
+Schrijver uit Duisterdorp
 
 Mayor of Twilight
-Burgemeester van Twilight Town
+Burgemeester van Duisterdorp
 
 Castaway sailor
 Schipbreukeling
@@ -131,7 +131,7 @@ Mayor Bob
 Burgemeester Bob
 
 Fahr Bob-omb
-Bob-omb uit Fahr Outpost
+Bob-omb uit Guurlanden
 
 Off-duty X-Naut
 X-Naut met vrij
@@ -143,7 +143,7 @@ Merluvlee, grand master
 Merluvlee, grootmeester
 
 On Rogueport's harbour, by the ships.
-In de haven van Rogueport, bij de schepen.
+In de haven van Boevechem, bij de schepen.
 
 Cards? Sure, the tide won't turn for an hour.
 Kaarten? Prima, het tij keert pas over een uur.
@@ -158,7 +158,7 @@ Bilge Goomba
 Ruim-Goomba
 
 In Rogueport's plaza, an old Toad.
-Op het plein van Rogueport, een oude Toad.
+Op het plein van Boevechem, een oude Toad.
 
 In my day we played cards by candlelight. Sit down!
 Vroeger speelden we kaart bij kaarslicht. Ga zitten!
@@ -173,7 +173,7 @@ Old-timer Koopa
 Ouwe-rot-Koopa
 
 Down in Rogueport's underground town.
-Beneden in de ondergrondse stad van Rogueport.
+Beneden in de ondergrondse stad van Boevechem.
 
 Down here we bet on cards. Want to lose some?
 Hier beneden wedden we op kaarten. Wat verliezen?
@@ -188,7 +188,7 @@ Sewer Spania
 Riool-Spania
 
 The pricey peddler in Rogueport's plaza.
-De dure marskramer op het plein van Rogueport.
+De dure marskramer op het plein van Boevechem.
 
 A duel? My prices are high, my cards higher!
 Een duel? Mijn prijzen zijn hoog, mijn kaarten hoger!
@@ -233,22 +233,22 @@ Parlor Chomp
 Casino-Chomp
 
 In Petalburg's square.
-Op het plein van Petalburg.
+Op het plein van Bloesemburg.
 
 Nothing to do in Petalburg but cards. Play?
-In Petalburg is niks te doen behalve kaarten. Spelen?
+In Bloesemburg is niks te doen behalve kaarten. Spelen?
 
 Shell-shocked! Here, take my card.
 Uit mijn schild geslagen! Hier, neem mijn kaart.
 
 Petalburg's champ, that's me!
-De kampioen van Petalburg, dat ben ik!
+De kampioen van Bloesemburg, dat ben ik!
 
 Petal Shell
 Bloesemschild
 
 Petalburg: Koops's old man, at home.
-Petalburg: de ouwe van Koops, thuis.
+Bloesemburg: de ouwe van Koops, thuis.
 
 Koops taught me this game. Let's see what you've got!
 Koops heeft me dit spel geleerd. Laat eens zien wat je kunt!
@@ -263,7 +263,7 @@ Hooktail Hunter
 Hooktail-jager
 
 In the Great Tree, among the Punies.
-In de Great Tree, tussen de Punies.
+In de Grote boom, tussen de Punies.
 
 Punies love Tattle cards! Play with me!
 Punies zijn dol op Tattle-kaarten! Speel met me!
@@ -278,7 +278,7 @@ Tree Pider
 Boom-Pider
 
 In the Great Tree, with the Jabbis.
-In de Great Tree, bij de Jabbies.
+In de Grote boom, bij de Jabbies.
 
 Bzz... the hive plays cards. You play?
 Bzz... de korf speelt kaart. Speel jij?
@@ -293,7 +293,7 @@ Hive Puff
 Korf-Puff
 
 In the Great Tree: the oldest Puni.
-In de Great Tree: de oudste Puni.
+In de Grote boom: de oudste Puni.
 
 I have watched a thousand duels. Show me yours.
 Ik heb duizend duels gezien. Laat me het jouwe zien.
@@ -308,7 +308,7 @@ Elder's Yux
 Yux van de oudste
 
 Glitzville, at the hot dog stand.
-Glitzville, bij de worstenkraam.
+Knokwijck, bij de worstenkraam.
 
 Slow day. Cards while the dogs grill?
 Rustige dag. Kaarten terwijl de worstjes grillen?
@@ -323,7 +323,7 @@ Hot Dog Lakitu
 Worsten-Lakitu
 
 The Glitz Pit's minor-league locker room.
-De kleedkamer van de laagste klasse in de Glitz Pit.
+De kleedkamer van de laagste klasse in de Knokwijck-Arena.
 
 We hit hard. Our cards hit harder.
 Wij slaan hard. Onze kaarten nog harder.
@@ -338,7 +338,7 @@ Iron Brother
 IJzeren broeder
 
 The Glitz Pit lobby: the champion.
-De lobby van de Glitz Pit: de kampioen.
+De lobby van de Knokwijck-Arena: de kampioen.
 
 The Rawk Hawk at cards? You're gonna get RAWKED!
 Rawk Hawk aan het kaarten? Jij wordt zo GEHAVIKT!
@@ -353,7 +353,7 @@ Rawk Hawk's Talon
 Klauw van Rawk Hawk
 
 Twilight Town, the writer.
-Twilight Town, de schrijver.
+Duisterdorp, de schrijver.
 
 Every good story has a duel. Shall we?
 Elk goed verhaal heeft een duel. Zullen we?
@@ -368,13 +368,13 @@ Ghost Story Boo
 Spookverhaal-Boo
 
 Twilight Town's mayor.
-De burgemeester van Twilight Town.
+De burgemeester van Duisterdorp.
 
 Even in the dark, we play. Join me?
 Zelfs in het donker spelen we. Doe je mee?
 
 A bright day for Twilight! Take it.
-Een zonnige dag voor Twilight Town! Neem maar.
+Een zonnige dag voor Duisterdorp! Neem maar.
 
 Gloomy, isn't it?
 Somber, hè?
@@ -383,7 +383,7 @@ Mayor's Dayzee
 Dayzee van de burgemeester
 
 Keelhaul Key, the friendly Whacka.
-Keelhaul Key, de vriendelijke Whacka.
+Kaap Kielhaal, de vriendelijke Whacka.
 
 Whacka whacka! Cards? Whacka like cards!
 Whacka whacka! Kaarten? Whacka houdt van kaarten!
@@ -398,7 +398,7 @@ Bump Ember
 Bult-Ember
 
 Keelhaul Key, at the crew's camp.
-Keelhaul Key, in het kamp van de bemanning.
+Kaap Kielhaal, in het kamp van de bemanning.
 
 Stranded with a deck. Let's pass the time.
 Gestrand met een kaartspel. Laten we de tijd doden.
@@ -413,7 +413,7 @@ Castaway Bulky
 Schipbreuk-Bulky
 
 Keelhaul Key: the pirate captain.
-Keelhaul Key: de piratenkapitein.
+Kaap Kielhaal: de piratenkapitein.
 
 Treasure, my friend, is a winning hand. Duel!
 Een schat, mijn vriend, is een winnende hand. Duel!
@@ -427,8 +427,8 @@ Ho ho! De zee is van mij, en de kaarten ook!
 Cortez's Saber
 Sabel van Cortez
 
-On the Excess Express.
-In de Excess Express.
+On the Excess Express, later in Poshley Heights.
+In de Biljoenentrein, later in Praalstede.
 
 Long ride. I play cards to unwind.
 Lange rit. Ik kaart om te ontspannen.
@@ -443,7 +443,7 @@ Commuter Pokey
 Forensen-Pokey
 
 Excess Express, up front.
-Excess Express, helemaal vooraan.
+Biljoenentrein, helemaal vooraan.
 
 The Express runs itself for a bit. A game?
 De trein rijdt even vanzelf. Een spelletje?
@@ -458,7 +458,7 @@ Express Parabuzzy
 Trein-Parabuzzy
 
 Poshley Heights: Goldbob.
-Poshley Heights: Goldbob.
+Praalstede: Goldbob.
 
 I play for gold, son! Are you rich enough?
 Ik speel om goud, jongen! Ben je rijk genoeg?
@@ -473,7 +473,7 @@ Golden Fuzzy
 Gold Fuzzy
 
 Fahr Outpost's mayor.
-De burgemeester van Fahr Outpost.
+De burgemeester van Guurlanden.
 
 Cold out. Warm up with a duel?
 Koud buiten. Opwarmen met een duel?
@@ -482,13 +482,13 @@ Brr... the card's yours.
 Brr... de kaart is van jou.
 
 That's Fahr Outpost for you!
-Zo gaat dat in Fahr Outpost!
+Zo gaat dat in Guurlanden!
 
 Outpost Puff
-Fahr Outpost-Puff
+Guurlanden-Puff
 
 Fahr Outpost, by the cannon.
-Fahr Outpost, bij het kanon.
+Guurlanden, bij het kanon.
 
 Cards keep the fuse lit. Play?
 Kaarten houden de lont brandend. Spelen?
@@ -503,7 +503,7 @@ Frostbite Piranha
 Vrieskou-Piranha
 
 In the X-Naut Fortress: someone on a break.
-In de X-Naut Fortress: iemand met pauze.
+In de Kruistronaut-basis: iemand met pauze.
 
 Shh! I'm on my break. One quick game?
 Sst! Ik heb pauze. Eén snel potje?

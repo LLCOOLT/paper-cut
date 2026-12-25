@@ -73,8 +73,8 @@ De regelinstellingen van de host die anders zijn dan de jouwe: de kamer speelt m
 Play on this computer: the room is let go.
 Op deze computer spelen: de kamer wordt losgelaten.
 
-What the others see in the room: at first this computer's user name (or Player). Up to 24 letters.
-Wat de anderen in de kamer zien: eerst de gebruikersnaam van deze computer (of Speler). Tot 24 tekens.
+What the others see in the room: at first a made-up name. Up to 24 letters.
+Wat de anderen in de kamer zien: eerst een verzonnen naam. Tot 24 tekens.
 
 The host
 De host

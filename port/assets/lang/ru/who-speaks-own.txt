@@ -1,0 +1,13 @@
+# Who's speaking's Own names (port/settings/features/who_speaks_names.cpp, port/src/common/who_speaks_pc.c). An English line, then its translation, then a blank line.
+
+Own names
+Свои имена
+
+When the story's people get their own names on their tags. Once met: after the game says the name (no spoilers), their kind until then. From the start: right away.
+Когда на табличках героев истории появляются их собственные имена. После знакомства: когда игра назовёт имя (без спойлеров), до тех пор их вид. С самого начала: сразу.
+
+Once met
+После знакомства
+
+From the start
+С самого начала

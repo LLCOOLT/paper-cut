@@ -1,0 +1,55 @@
+# 0.7.1's Remake rules and the badge prices' row (port/settings/features/rules.cpp). An English line, then its translation, then a blank line.
+
+Remake: Glitz Pit pay
+Ремейк: награды Glitz Pit
+
+A Glitz Pit match pays by the team Mario beat, with a bonus for keeping to its condition.
+Бой в Glitz Pit оплачивается по побеждённой команде, с надбавкой за выполненное условие.
+
+Remake: mercy for a hurt Mario
+Ремейк: пощада для Марио
+
+When he is low on HP, the audience throws Mario more hearts and less that hurts, and the stage's jets and falling scenery spare him more often.
+Когда у Марио мало HP, зрители чаще бросают ему сердца и реже вредное, а струи и падающие декорации чаще его щадят.
+
+Remake: audience gifts
+Ремейк: подарки зрителей
+
+The audience throws something less often, but better things.
+Зрители бросают что-нибудь реже, но вещи получше.
+
+Remake: status turns
+Ремейк: ходы состояний
+
+Poison from an enemy, sleep from a Dayzee or Bonetail and the stop from X-Yux's rings last fewer turns.
+Яд от врага, сон от Dayzee или Bonetail и остановка от колец X-Yux длятся меньше ходов.
+
+Remake: running again
+Ремейк: снова бежать
+
+Each battle run away from makes the next one harder to leave, up to a limit. A failed try makes it easier again, and a battle won clears it.
+Каждое бегство затрудняет следующее, до определённого предела. Неудачная попытка снова облегчает его, а победа всё сбрасывает.
+
+Remake: no Glitz Pit confusion
+Ремейк: Glitz Pit без замешательства
+
+In a Glitz Pit match with a condition, Mario and his partner can't be confused.
+В бою Glitz Pit с условием Марио и его партнёра нельзя сбить с толку.
+
+Remake: Merlee at level 99
+Ремейк: Merlee на уровне 99
+
+At level 99, Merlee's charm no longer picks the extra Star Points.
+На уровне 99 чары Merlee больше не выбирают дополнительные Star Points.
+
+Remake: enemy levels
+Ремейк: уровни врагов
+
+Works only with the remake linked: some strong enemies, such as Koopatrols and Chain Chomps, have a higher level, so they give more Star Points.
+Только с подключённым ремейком: некоторые сильные враги, например Koopatrol и Chain Chomp, выше уровнем и потому дают больше Star Points.
+
+Remake: badge prices
+Ремейк: цены значков
+
+Badges cost and sell for what they do in the remake. Needs the linked remake.
+Значки стоят и продаются по ценам ремейка. Нужен подключённый ремейк.

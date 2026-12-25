@@ -249,7 +249,7 @@ changes saves
 verandert opslag
 
 Saves to the file you're playing at each room change and each floor of the Pit of 100 Trials, as a Save Block would, so a crash loses little. The Paper Tower, the Pit in co-op and the endless Glitz Pit keep their deepest floor or most rounds instead. Not in a mode's own fights, as an online guest, in a replay or after practice tools changed the game.
-Slaat bij elke kamerwissel en elke laag van de Pit of 100 Trials op in het bestand dat je speelt, zoals een opslagblok, zodat een crash weinig kost. De Paper Tower, de Pit in co-op en de eindeloze Glitz Pit bewaren in plaats daarvan hun diepste laag of meeste rondes. Niet in de eigen gevechten van een modus, als online gast, in een replay of nadat oefenhulpmiddelen het spel hebben veranderd.
+Slaat bij elke kamerwissel en elke laag van de Honderdlagenkerker op in het bestand dat je speelt, zoals een opslagblok, zodat een crash weinig kost. De Paper Tower, de Pit in co-op en de eindeloze Knokwijck-Arena bewaren in plaats daarvan hun diepste laag of meeste rondes. Niet in de eigen gevechten van een modus, als online gast, in een replay of nadat oefenhulpmiddelen het spel hebben veranderd.
 
 Text language
 Teksttaal
@@ -495,7 +495,7 @@ Fast travel
 Snelreizen
 
 Travel to a hub from the settings page (All settings, Travel to): Rogueport, then one more per Crystal Star.
-Reis naar een knooppunt vanaf de instellingenpagina (Alle instellingen, Reis naar): Rogueport, en dan één meer per Crystal Star.
+Reis naar een knooppunt vanaf de instellingenpagina (Alle instellingen, Reis naar): Boevechem, en dan één meer per Crystal Star.
 
 Faster battle menus
 Snellere gevechtsmenu's
@@ -524,17 +524,17 @@ Houdt een savestate bij van elke kamer en elk gevecht als je binnenkomt; in het 
 Remake balance
 Balans van de remake
 
-The remake's battle numbers: Star Power fills as it does there (more from the crowd; less from commands, Danger and BINGO), Power Bounce's timing narrows twice as fast, First Attack costs 0 BP, and Hammer Throw always does 2 damage, through defense.
-De gevechtscijfers van de remake: Star Power vult zoals daar (meer van het publiek; minder van opdrachten, gevaar en BINGO), de timing van Power Bounce wordt twee keer zo snel krapper, First Attack kost 0 BP en Hammer Throw doet altijd 2 schade, door verdediging heen.
+The remake's battle numbers: Star Power fills as it does there (more from the crowd; less from commands, Danger and BINGO), First Attack costs 0 BP, and Hammer Throw goes through defense, equally strong with every hammer.
+De gevechtscijfers van de remake: Star Power vult zoals daar (meer van het publiek; minder van opdrachten, gevaar en BINGO), First Attack kost 0 BP en Hammer Throw gaat door verdediging heen, even sterk met elke hamer.
 
 Pit of 100 Trials extras
-Extra's voor de Pit of 100 Trials
+Extra's voor de Honderdlagenkerker
 
 Coins for each floor cleared (1 more per 10 floors down), and the Mover on every floor once floor 50 has been cleared. The Mover from the next floor.
 Munten voor elke voltooide laag (1 meer per 10 lagen dieper), en de Mover op elke laag zodra laag 50 voltooid is. De Mover vanaf de volgende laag.
 
 Glitz Pit kindness
-Vriendelijke Glitz Pit
+Vriendelijke Knokwijck-Arena
 
 A lost match costs no rank, and a match's bonus condition stays at the top of the screen.
 Een verloren wedstrijd kost geen rang, en de bonusvoorwaarde van een wedstrijd blijft boven in beeld.
@@ -567,7 +567,7 @@ Storage at every Save Block
 Opslag bij elk opslagblok
 
 A Save Block also offers to store items and take them out, as the Rogueport shop's counter does, before saving.
-Een opslagblok biedt ook aan om voorwerpen op te bergen en terug te nemen, zoals de toonbank van de winkel in Rogueport, vóór het opslaan.
+Een opslagblok biedt ook aan om voorwerpen op te bergen en terug te nemen, zoals de toonbank van de winkel in Boevechem, vóór het opslaan.
 
 Walk-speed boost
 Loopsnelheidboost
@@ -639,7 +639,7 @@ Boss refights
 Baasgevechten opnieuw
 
 Endless Glitz Pit
-Eindeloze Glitz Pit
+Eindeloze Knokwijck-Arena
 
 Built-in randomizer
 Ingebouwde randomizer
@@ -1019,8 +1019,8 @@ Het spel is de vorige keer gecrasht
 Copy report
 Rapport kopiëren
 
-Your saves are kept the same as in a folder in iCloud Drive (pick the TTYD folder the Mac version uses to share them). The newer copy of each save wins; replaced saves are kept in Backups.
-Je opslagbestanden worden gelijk gehouden met een map in iCloud Drive (kies de TTYD-map die de Mac-versie gebruikt om ze te delen). De nieuwste kopie van elk bestand wint; vervangen bestanden blijven in Backups.
+Your saves are kept the same as in a folder in iCloud Drive (pick the TTYD folder the Mac version uses to share them). When both copies changed, you're asked which to keep; the other is kept in Backups.
+Je opslagbestanden worden gelijk gehouden met een map in iCloud Drive (kies de TTYD-map die de Mac-versie gebruikt om ze te delen). Zijn beide kopieën veranderd, dan wordt gevraagd welke je houdt; de andere gaat naar de back-ups.
 
 Choose another iCloud Drive folder
 Kies een andere iCloud Drive-map
@@ -1028,11 +1028,11 @@ Kies een andere iCloud Drive-map
 Choose an iCloud Drive folder
 Kies een iCloud Drive-map
 
-Your saves are kept the same as in iCloud Drive's TTYD folder (choose that folder on an iPhone or iPad to share them). The newer copy of each save wins; replaced saves are kept in Backups.
-Je opslagbestanden worden gelijk gehouden met de TTYD-map in iCloud Drive (kies die map op een iPhone of iPad om ze te delen). De nieuwste kopie van elk bestand wint; vervangen bestanden blijven in Backups.
+Your saves are kept the same as in iCloud Drive's TTYD folder (choose that folder on an iPhone or iPad to share them). When both copies changed, you're asked which to keep; the other is kept in Backups.
+Je opslagbestanden worden gelijk gehouden met de TTYD-map in iCloud Drive (kies die map op een iPhone of iPad om ze te delen). Zijn beide kopieën veranderd, dan wordt gevraagd welke je houdt; de andere gaat naar de back-ups.
 
-Your saves are kept the same as in a folder a sync service keeps the same across computers: OneDrive, Dropbox, Google Drive, Syncthing, or iCloud for Windows' iCloud Drive (its TTYD folder, to share them with a Mac or an iPhone). The newer copy of each save wins; replaced saves are kept in Backups.
-Je opslagbestanden worden gelijk gehouden met een map die een synchronisatiedienst op meerdere computers gelijk houdt: OneDrive, Dropbox, Google Drive, Syncthing of iCloud Drive van iCloud voor Windows (de TTYD-map, om ze te delen met een Mac of iPhone). De nieuwste kopie van elk bestand wint; vervangen bestanden blijven in Backups.
+Your saves are kept the same as in a folder a sync service keeps the same across computers: OneDrive, Dropbox, Google Drive, Syncthing, or iCloud for Windows' iCloud Drive (its TTYD folder, to share them with a Mac or an iPhone). When both copies changed, you're asked which to keep; the other is kept in Backups.
+Je opslagbestanden worden gelijk gehouden met een map die een synchronisatiedienst op meerdere computers gelijk houdt: OneDrive, Dropbox, Google Drive, Syncthing of iCloud Drive van iCloud voor Windows (de TTYD-map, om ze te delen met een Mac of iPhone). Zijn beide kopieën veranderd, dan wordt gevraagd welke je houdt; de andere gaat naar de back-ups.
 
 Save states are not available in this build yet.
 Savestates zijn in deze build nog niet beschikbaar.
@@ -1311,16 +1311,16 @@ Best (%s): %s
 Beste (%s): %s
 
 The Glitz Pit's teams one after another, each match with a random condition (the Pit's own); keep it or the run ends. The enemies get stronger each round.
-De teams van de Glitz Pit na elkaar, elke wedstrijd met een willekeurige voorwaarde (die van de Arena zelf); houd je eraan of de run eindigt. De vijanden worden elke ronde sterker.
+De teams van de Knokwijck-Arena na elkaar, elke wedstrijd met een willekeurige voorwaarde (die van de Arena zelf); houd je eraan of de run eindigt. De vijanden worden elke ronde sterker.
 
 Start the endless Glitz Pit
-Eindeloze Glitz Pit starten
+Eindeloze Knokwijck-Arena starten
 
 Stop
 Stoppen
 
 It opens once the story's Glitz Pit is done (chapter 3).
-Gaat open zodra de Glitz Pit van het verhaal klaar is (hoofdstuk 3).
+Gaat open zodra de Knokwijck-Arena van het verhaal klaar is (hoofdstuk 3).
 
 Best: %d rounds
 Beste: %d rondes

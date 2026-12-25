@@ -3,5 +3,5 @@
 Text fixes
 Tekstcorrecties
 
-Fixes slips in the original English text, as the remake does: Tattle numbers, the Dark Lakitu's eggs, Freddy's name, two e-mails and Koopie Koo's post-game line.
-Verbetert fouten in de originele Engelse tekst, zoals de remake doet: Tattle-getallen, de eieren van Dark Lakitu, Freddy's naam, twee e-mails en Koopie Koo's zin na het einde.
+Fixes slips in the original English text, as the remake does: Tattle numbers, the Dark Lakitu's eggs, Freddy's name, two e-mails and Koopie Koo's post-game line. Also Bow's home in a linked Paper Mario 64.
+Verbetert fouten in de originele Engelse tekst, zoals de remake doet: Tattle-getallen, de eieren van Dark Lakitu, Freddy's naam, twee e-mails en Koopie Koo's zin na het einde. Ook Bows huis in een gekoppelde Paper Mario 64.

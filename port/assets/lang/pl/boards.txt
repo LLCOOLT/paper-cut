@@ -124,5 +124,5 @@ Sprawdź i wyślij
 None for this board yet (finished runs of this version are kept in the replays folder).
 Jeszcze brak dla tego rankingu (ukończone biegi tej wersji są w folderze powtórek).
 
-Check and upload plays the run back (the game starts again): only a run that plays out the same goes on the board, with your name from the Online tab.
-Sprawdź i wyślij odtwarza bieg (gra startuje od nowa): do rankingu trafia tylko bieg, który przebiega tak samo, z twoją nazwą z karty Online.
+Check and upload plays the run back (the game starts again): only a run that plays out the same goes on the board, with your name from the Multiplayer tab.
+Sprawdź i wyślij odtwarza bieg (gra startuje od nowa): do rankingu trafia tylko bieg, który przebiega tak samo, z twoją nazwą z karty Gra wieloosobowa.

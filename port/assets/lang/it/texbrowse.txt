@@ -1,0 +1,38 @@
+# Texture packs in Mods > Browse and Installed (port/settings/features/mods_browse.cpp, texpack_games.cpp, mods_pickup.cpp, mods_install.cpp): an English line, then its translation, then a blank line.
+
+Texture packs on GameBanana for this game and the games you've linked. Get opens the pack's page in your web browser; you download it there yourself.
+I pacchetti di texture su GameBanana per questo gioco e per i giochi che hai collegato. Ottieni apre la pagina del pacchetto nel tuo browser, e lo scarichi lì da solo.
+
+All games
+Tutti i giochi
+
+%d of %d texture packs
+%d di %d pacchetti di texture
+
+No texture pack matches the search.
+Nessun pacchetto di texture corrisponde alla ricerca.
+
+No texture packs listed yet.
+Ancora nessun pacchetto di texture in elenco.
+
+For your linked games: each one's own textures.
+Per i tuoi giochi collegati: le texture di ciascuno.
+
+a Paper Mario texture pack
+un pacchetto di texture per Paper Mario
+
+a Super Paper Mario texture pack
+un pacchetto di texture per Super Paper Mario
+
+a Sticker Star texture pack
+un pacchetto di texture per Sticker Star
+
+Installed %s for %s.
+%s installato per %s.
+
+Replaced %s for %s (the old one is in mods_old).
+%s sostituito per %s (il vecchio è in mods_old).
+
+%s: can't be put in the textures folder: %s
+%s: non si può mettere nella cartella delle texture: %s
+

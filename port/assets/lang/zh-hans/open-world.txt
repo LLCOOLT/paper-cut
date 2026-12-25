@@ -5,7 +5,7 @@ Paper Cut's open world: chapters 1 to 8 in any order
 Paper Cut 的开放世界：按任意顺序游玩第1章到８
 
 Key items and partners move too (Koops, Flurrie, Yoshi, Vivian, Bobbery, the curses, the keys, the tickets, the boots and hammers...), placed so the goal's Crystal Stars can always be reached, and each chapter's story runs on its own: after the prologue, every chapter opens by its items (the pipes, the blimp and train tickets, the Old Letter for Flavio's ship, the Ultra Hammer for chapter 7's pipe), in whatever order they allow. Rogueport's own scenes follow how many chapters are done. No mod needed. It is the file's, not the run's: each new file started while this is on takes the seed (the file keeps it), and other files stay as they are. Badges, items or Star Pieces must be shuffled too.
-重要道具和同伴也会被打乱（Koops、Flurrie、耀西、Vivian、Bobbery、诅咒、钥匙、票、靴子和锤子……），但总能拿到目标所需的 Crystal Star，而且每个章节的剧情独立进行：序章之后，每个章节由其道具开启（水管、飞船票和列车票、开往 Flavio 的船所需的老旧的信、第7章水管所需的 Ultra Hammer），顺序随道具而定。Rogueport 自己的场景会根据已完成的章节数推进。无需模组。设置属于存档而不是单次游玩：开启时新建的每个存档都会使用该种子（存档会保留它），其他存档保持不变。徽章、道具或 Star Pieces 也必须随机打乱。
+重要道具和同伴也会被打乱（Koops、Flurrie、耀西、Vivian、Bobbery、诅咒、钥匙、票、靴子和锤子……），但总能拿到目标所需的 Crystal Star，而且每个章节的剧情独立进行：序章之后，每个章节由其道具开启（水管、飞船票和列车票、开往 Flavio 的船所需的老旧的信、第7章水管所需的 Ultra Hammer），顺序随道具而定。恶棍镇自己的场景会根据已完成的章节数推进。无需模组。设置属于存档而不是单次游玩：开启时新建的每个存档都会使用该种子（存档会保留它），其他存档保持不变。徽章、道具或 Star Pieces 也必须随机打乱。
 
 Crystal Stars for the goal
 目标所需的 Crystal Star
@@ -67,8 +67,38 @@ Once you're up there, there's no way back down until the job's done.<p>Get every
 The lid won't budge.<p>Maybe it will open once things around here have settled down.<k>
 盖子纹丝不动。<p>也许等这附近的事情平息之后就能打开了。<k>
 
+The door is open, and Mario still has the key.<p>The locked door in the main hall needs one first!<k>
+门开了，钥匙还在马力欧手里。<p>先用它打开大厅里锁着的门吧！<k>
+
+A key had gone into the wrong lock. Here it is again.
+有一把钥匙用错了锁，现在还给你。
+
 The goal: this many Crystal Stars, from any chapters. The logic makes sure that many can be reached; a notice says when they are. The others may need items that lie past the goal.
 目标：从任意章节获得这么多颗 Crystal Star。逻辑会确保能拿到这么多颗；拿到时会有提示。其余的可能需要目标之后才能拿到的道具。
 
 The open world's seed can't be made: this file is the game's own story.
 无法生成开放世界的种子：此存档是游戏原本的剧情。
+
+You have a bad feeling about this...<p>Something you'll need after this fight isn't with you yet!<k>
+你有种不祥的预感……<p>这场战斗之后要用的东西，你还没有拿到！<k>
+
+Go on anyway?
+还是要继续吗？
+
+Turn back
+回去
+
+Keep going
+继续
+
+The key fits, but this door isn't meant to open yet.<p>Win more matches first!<k>
+钥匙是对的，但这扇门现在还不该打开。<p>先多赢几场比赛吧！<k>
+
+Lost? The Journal's map always takes Mario back to Rogueport.
+迷路了吗？旅行记录的地图随时能带马力欧回到恶棍镇。
+
+This seed had put an item out of reach. Here it is.
+这个种子把一件道具放在了到不了的地方。现在给你。
+
+Your name's thief waits past this town's east gate.
+偷走你名字的家伙正在这座小镇的东门外等着。

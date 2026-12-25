@@ -1,0 +1,28 @@
+# luigi-challenge: Luigi's challenge (port/include/port/luigi_challenge.h); see tools/port/gen_lang.py
+
+Luigi's challenge
+Sfida di Luigi
+
+Mario never levels up. In return, every badge costs 1 BP and he starts with more BP. It doesn't change who you play as.
+Mario non sale mai di livello. In cambio ogni tessera costa 1 PT e lui inizia con più PT. Non cambia con chi giochi.
+
+Starting BP
+PT iniziali
+
+Set once, when the challenge starts on a file: more BP than that is kept. Turned off, BP and costs go back, and badges that no longer fit come off.
+Assegnati una volta, quando la sfida inizia su un salvataggio: se hai più PT, li tieni. Disattivata, PT e costi tornano come prima e le tessere di troppo vengono tolte.
+
+Mario has %d BP, and every badge costs 1. No more level-ups.
+Mario ha %d PT e ogni tessera ne costa 1. Niente più livelli.
+
+It's off: Mario's BP and the badges' costs are back.
+Disattivata: i PT di Mario e i costi delle tessere sono tornati.
+
+It's off: Mario's BP and the badges' costs are back. Badges that no longer fit were taken off.
+Disattivata: i PT di Mario e i costi delle tessere sono tornati. Le tessere di troppo sono state tolte.
+
+No level-ups, but every badge costs 1 BP and you start with more BP.
+Niente livelli, ma ogni tessera costa 1 PT e inizi con più PT.
+
+No level-ups, but every badge costs 1 BP: Settings, Adventure, Challenges, Rule sets.
+Niente livelli, ma ogni tessera costa 1 PT: Impostazioni, Avventura, Sfide, Set di regole.

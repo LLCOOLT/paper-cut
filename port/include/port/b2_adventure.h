@@ -53,6 +53,10 @@ _Static_assert(PORT_B2AF_END - 1 <= PORT_GSWF_B2_ADVENTURE_LAST, "ballot 2 adven
 /* the frames (side_jobs_aurora.c's frame hook, Mario in the field), the battle hook, the texts */
 void portWantedFrame(void);
 void portTreasureMapsFrame(void);
+/* how many posters (wanted_posters_aurora.c) and treasure spots (treasure_maps_aurora.c) this file's story has reached:
+ * each from its chapter's boss beaten (haven_rivals.h) */
+int portWantedPostedCount(void);
+int portTreasureSpotsOpen(void);
 void portPrinceMushFrame(void);
 void portWantedInit(void); /* the battle hook (side_jobs_aurora.c's portSideJobsInit) */
 

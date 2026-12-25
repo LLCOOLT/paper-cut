@@ -58,6 +58,9 @@ Ameryka Północna (US)
 Europe (EU)
 Europa (EU)
 
+damaged
+uszkodzony
+
 a save
 zapis
 

@@ -33,8 +33,8 @@ Start this week's raid
 The raid begins once this page is closed (with two players or more).
 Рейд начнётся, когда эта страница закроется (от двух игроков).
 
-Online, start it from the Start menu (Settings, Modes; or the Online tab), so it starts in every game at once.
-В онлайне запускай из меню Start (Настройки, Режимы; или вкладка «Онлайн»), чтобы он стартовал во всех играх разом.
+Online, start it from the Start menu (Settings, Modes; or the Multiplayer tab), so it starts in every game at once.
+В онлайне запускай из меню Start (Настройки, Режимы; или вкладка «Мультиплеер»), чтобы он стартовал во всех играх разом.
 
 Last raid: %s beaten in %d turns (%s), %d players
 Последний рейд: %s побеждён за ходов: %d (%s), игроков: %d

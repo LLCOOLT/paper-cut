@@ -4,7 +4,7 @@ Super Paper Mario bosses
 Super Paper Mario 보스
 
 Super Paper Mario's bosses wait in Star Haven, above the clouds, reached from Rogueport's plaza: Settings, Games and mods, Your games.
-Super Paper Mario의 보스들이 Rogueport 광장에서 갈 수 있는, 구름 위 스타 헤이븐에서 기다립니다: 설정, 게임과 모드, 내 게임.
+Super Paper Mario의 보스들이 부랑배 타운 광장에서 갈 수 있는, 구름 위 스타 헤이븐에서 기다립니다: 설정, 게임과 모드, 내 게임.
 
 STAR HAVEN\nA quiet plaza above the clouds, where old rivals wait. Go there now?<o>
 스타 헤이븐\n구름 위의 조용한 광장, 옛 라이벌들이 기다리는 곳. 지금 갈까요?<o>
@@ -70,7 +70,7 @@ That's Dimentio, a jester who plays with whole dimensions.<p>Max HP is 110, Atta
 Dimentio이야. 차원 자체를 가지고 노는 광대지.<p>최대 HP 110, 공격력 5, 방어력 1.<p>마법 상자가 터지고, 손가락을 튕기면 움직일 수 없게 될 수도 있어.<p>HP가 절반 아래면 우리 모두 위에 상자를 걸어 두고, 다음 턴에 터뜨려. 먼저 방어하거나 회복해!<k>
 
 With your Super Paper Mario linked, its bosses wait in Star Haven, above the clouds, reached from Rogueport's plaza, one more after each chapter: Fracktail, O'Chunks, Francis, Mimi, Mr. L, Dimentio, Bonechill, then Count Bleck after the last. Talk to one to fight; the first win over each gives a badge.
-Super Paper Mario가 연결되어 있으면 그 보스들이 Rogueport 광장에서 갈 수 있는, 구름 위 스타 헤이븐에서 기다립니다. 장이 끝날 때마다 한 명씩 늘어납니다: Fracktail, O'Chunks, Francis, Mimi, Mr. L, Dimentio, Bonechill, 그리고 마지막 장 뒤에 Count Bleck. 말을 걸면 싸울 수 있고, 각각 처음 이기면 배지를 줍니다.
+Super Paper Mario가 연결되어 있으면 그 보스들이 부랑배 타운 광장에서 갈 수 있는, 구름 위 스타 헤이븐에서 기다립니다. 장이 끝날 때마다 한 명씩 늘어납니다: Fracktail, O'Chunks, Francis, Mimi, Mr. L, Dimentio, Bonechill, 그리고 마지막 장 뒤에 Count Bleck. 말을 걸면 싸울 수 있고, 각각 처음 이기면 배지를 줍니다.
 
 Eight bosses from your linked Super Paper Mario, as turn-based fights in Star Haven.
 연결된 Super Paper Mario의 보스 여덟 명과 스타 헤이븐에서 턴제로 싸웁니다.

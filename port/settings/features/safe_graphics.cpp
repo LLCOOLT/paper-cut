@@ -181,8 +181,38 @@ void watch(int) {
 // mouse and a touch reach it alike
 bool sReset;
 
+#if defined(__ANDROID__)
+// OpenGL ES chosen: a start it can't make goes on with Vulkan by itself, but one that starts and draws nothing leaves
+// no page to change it back on. Said while the page can still be read: env.txt's TTYD_GPU wins over the setting
+// (main_aurora.c), in the external files folder, which is read from Android 11 on (native/android_pc.c)
+void noPictureHint() {
+  if (sApi == nullptr || *sApi != 2) {
+    return;
+  }
+  const char* dir = SDL_GetAndroidSDKVersion() >= 30 ? SDL_GetAndroidExternalStoragePath() : nullptr;
+  if (dir == nullptr) {
+    portui::hint(
+        "If OpenGL ES starts with no picture, the only way back is to clear Paper Cut's data in "
+        "Android's settings. That deletes your saves too, so copy them out first.");
+    return;
+  }
+  if (const char* shown = std::strstr(dir, "Android/data/")) {
+    dir = shown; // (as a computer shows it, under the device's storage)
+  }
+  char line[640];
+  std::snprintf(line, sizeof(line),
+                portTr("No picture with OpenGL ES? From a computer, put a text file named env.txt with the line "
+                       "TTYD_GPU=vulkan in this device's folder %s. Paper Cut then starts with Vulkan."),
+                dir);
+  portui::hintText(line);
+}
+#endif
+
 void passedOver(int inGame) {
   (void)inGame;
+#if defined(__ANDROID__)
+  noPictureHint();
+#endif
   char names[96];
   if (portGpuStartPassedOver(names, sizeof(names)) == 0) {
     if (sReset) {
@@ -217,8 +247,8 @@ const bool sAdded = [] {
       PORT_SETTING_NEXT_START, "safe_graphics", "safe graphics crash restart reset slow gpu driver compatibility");
 #if defined(__ANDROID__)
   portSettingsAddChoice("Graphics", "Graphics API",
-                        "How the game talks to the graphics chip. Try OpenGL ES if the game slows right down or the "
-                        "device restarts with Vulkan.",
+                        "How the game talks to the graphics chip. If the picture flashes, the game slows right "
+                        "down or the device restarts, try OpenGL ES. If that can't start, Vulkan is used.",
                         PORT_SETTING_NEXT_START, "gfx_backend", kApis, 3, "vulkan opengl gles api driver backend");
 #elif defined(_WIN32)
   portSettingsAddChoice("Graphics", "Graphics API",

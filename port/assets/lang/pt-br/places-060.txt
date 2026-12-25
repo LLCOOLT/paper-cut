@@ -19,8 +19,8 @@ Depois de zerar o jogo, o prefeito do Posto Fahr oferece o canhão de novo: Mari
 After the ending, Fahr Outpost's cannon flies Mario to the Moon again; on or off: Extras > After the story.
 Depois do final, o canhão do Posto Fahr leva Mario à Lua de novo; ligar ou desligar: Extras > Depois da história.
 
-Shall we fire you to the Moon again?
-Vamos te disparar para a Lua de novo?
+Shall we fire you\nto the Moon again?
+Vamos te disparar\npara a Lua de novo?
 
 Fire away!
 Fogo!

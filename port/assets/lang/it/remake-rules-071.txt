@@ -1,0 +1,55 @@
+# 0.7.1's Remake rules and the badge prices' row (port/settings/features/rules.cpp). An English line, then its translation, then a blank line.
+
+Remake: Glitz Pit pay
+Remake: premi dell'Arena
+
+A Glitz Pit match pays by the team Mario beat, with a bonus for keeping to its condition.
+Un incontro dell'Arena paga in base alla squadra battuta, con un bonus se si rispetta la condizione.
+
+Remake: mercy for a hurt Mario
+Remake: clemenza per Mario
+
+When he is low on HP, the audience throws Mario more hearts and less that hurts, and the stage's jets and falling scenery spare him more often.
+Quando ha pochi PV, il pubblico lancia a Mario più cuori e meno cose dannose, e i getti e le scenografie che cadono lo risparmiano più spesso.
+
+Remake: audience gifts
+Remake: doni del pubblico
+
+The audience throws something less often, but better things.
+Il pubblico lancia qualcosa meno spesso, ma cose migliori.
+
+Remake: status turns
+Remake: turni degli stati
+
+Poison from an enemy, sleep from a Dayzee or Bonetail and the stop from X-Yux's rings last fewer turns.
+Il veleno di un nemico, il sonno di un Dayzee o di Ossandra e il blocco degli anelli di X-Yux durano meno turni.
+
+Remake: running again
+Remake: fuggire ancora
+
+Each battle run away from makes the next one harder to leave, up to a limit. A failed try makes it easier again, and a battle won clears it.
+Ogni fuga rende più difficile la successiva, fino a un limite. Un tentativo fallito la rende di nuovo più facile e una vittoria azzera tutto.
+
+Remake: no Glitz Pit confusion
+Remake: Arena senza confusione
+
+In a Glitz Pit match with a condition, Mario and his partner can't be confused.
+In un incontro dell'Arena con una condizione, Mario e il suo compagno non possono essere confusi.
+
+Remake: Merlee at level 99
+Remake: Merluna al livello 99
+
+At level 99, Merlee's charm no longer picks the extra Star Points.
+Al livello 99, l'incantesimo di Merluna non sceglie più i Punti Stella extra.
+
+Remake: enemy levels
+Remake: livelli dei nemici
+
+Works only with the remake linked: some strong enemies, such as Koopatrols and Chain Chomps, have a higher level, so they give more Star Points.
+Solo con il remake collegato: alcuni nemici forti, come i Koopatrol e i Categnacci, hanno un livello più alto e danno quindi più Punti Stella.
+
+Remake: badge prices
+Remake: prezzi delle tessere
+
+Badges cost and sell for what they do in the remake. Needs the linked remake.
+Le tessere si comprano e si vendono ai prezzi del remake. Serve il remake collegato.

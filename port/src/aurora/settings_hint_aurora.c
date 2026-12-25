@@ -7,6 +7,7 @@
  *
  * Not in tests that warp to a map ($TTYD_MAP), whose captures it would cover;
  * $TTYD_SETTINGS_HINT=1 shows it there too. */
+#include "port/file_in_play.h"
 #include "driver/camdrv.h"
 #include "driver/dispdrv.h"
 #include "driver/seqdrv.h"
@@ -49,7 +50,7 @@ void portSettingsHintFrame(void) {
     }
     if (sAge < 0) {
         /* the first room: the player has the controls in the field */
-        if (*sShown || sSkip || gp == NULL || seqGetSeq() != SEQ_GAME || gp->inBattle ||
+        if (*sShown || sSkip || gp == NULL || portGameOpening() || seqGetSeq() != SEQ_GAME || gp->inBattle ||
             marioStGetSystemLevel() != 0 || !marioChkKey() || !marioChkCtrl()) {
             return;
         }

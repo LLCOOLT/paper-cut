@@ -89,11 +89,11 @@ The paper boat
 Wave flats
 なみの　かきわり
 
-Stand on the glowing panel and press Y to fly. Wait for the spotlight to sweep past first.
-ひかる　パネルに　のって　Yで　とぼう　まず　スポットライトが　とおりすぎるのを　まとう
+Stand on the glowing panel and press {Y} to fly. Wait for the spotlight to sweep past first.
+ひかる　パネルに　のって　{Y}で　とぼう　まず　スポットライトが　とおりすぎるのを　まとう
 
-Stand on the dock panel and press Y to sail. At the far dock, press Y again.
-さんばしの　パネルに　のって　Yで　ふねに　なろう　むこうの　さんばしで　もういちど　Y
+Stand on the dock panel and press {Y} to sail. At the far dock, press {Y} again.
+さんばしの　パネルに　のって　{Y}で　ふねに　なろう　むこうの　さんばしで　もういちど　{Y}
 
 Steer the boat through the gap between the gold posts.
 きんの　はしらの　あいだを　ふねで　とおろう

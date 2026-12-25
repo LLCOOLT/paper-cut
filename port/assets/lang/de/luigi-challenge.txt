@@ -1,0 +1,28 @@
+# luigi-challenge: Luigi's challenge (port/include/port/luigi_challenge.h); see tools/port/gen_lang.py
+
+Luigi's challenge
+Luigis Herausforderung
+
+Mario never levels up. In return, every badge costs 1 BP and he starts with more BP. It doesn't change who you play as.
+Mario steigt nie im Level auf. Dafür kostet jeder Orden 1 OP und er startet mit mehr OP. Wen du spielst, ändert sich nicht.
+
+Starting BP
+OP zu Beginn
+
+Set once, when the challenge starts on a file: more BP than that is kept. Turned off, BP and costs go back, and badges that no longer fit come off.
+Einmal gesetzt, wenn die Herausforderung in einer Datei beginnt: Mehr OP bleiben erhalten. Ausgeschaltet gelten wieder die alten OP und Kosten, und Orden, die nicht mehr passen, werden abgelegt.
+
+Mario has %d BP, and every badge costs 1. No more level-ups.
+Mario hat %d OP, und jeder Orden kostet 1. Keine Level-ups mehr.
+
+It's off: Mario's BP and the badges' costs are back.
+Aus: Marios OP und die Kosten der Orden sind wie zuvor.
+
+It's off: Mario's BP and the badges' costs are back. Badges that no longer fit were taken off.
+Aus: Marios OP und die Kosten der Orden sind wie zuvor. Orden, die nicht mehr passten, wurden abgelegt.
+
+No level-ups, but every badge costs 1 BP and you start with more BP.
+Keine Level-ups, aber jeder Orden kostet 1 OP und du startest mit mehr OP.
+
+No level-ups, but every badge costs 1 BP: Settings, Adventure, Challenges, Rule sets.
+Keine Level-ups, aber jeder Orden kostet 1 OP: Einstellungen, Abenteuer, Herausforderungen, Regelsätze.

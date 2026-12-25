@@ -23,7 +23,7 @@ Palace Skip
 跳过宫殿
 
 Yoshi Skip: the west sewers' gap to Twilight Town's and Fahr Outpost's pipes without Yoshi. Early Ultra Hammer: Rogueport's roof chest with the Super Boots' spin jump. Palace Skip: from the palace's first rooms to the Shadow Queen. Paper Cut's open world only; the TTYD AP mod's logic has its own.
-跳过耀西：不用耀西，越过西侧下水道的缺口，到达通往 Twilight Town 和 Fahr Outpost 的水管。提前 Ultra Hammer：用 Super Boots 的 Spin Jump 拿到 Rogueport 屋顶的宝箱。跳过宫殿：从宫殿最初的房间直达 Shadow Queen。仅限 Paper Cut 的开放世界；TTYD AP 模组的逻辑另有规定。
+跳过耀西：不用耀西，越过西侧下水道的缺口，到达通往阴暗村和边境之村的水管。提前 Ultra Hammer：用 Super Boots 的 Spin Jump 拿到恶棍镇屋顶的宝箱。跳过宫殿：从宫殿最初的房间直达 Shadow Queen。仅限 Paper Cut 的开放世界；TTYD AP 模组的逻辑另有规定。
 
 Preset
 预设
@@ -58,8 +58,14 @@ The seed and settings are the permalink's.
 One text for the seed and every choice that makes the game: share it, and the same game comes out on any computer or phone of the same version.
 一段文字包含种子和决定游戏的每项选择：分享它，在同一版本的任何电脑或手机上都会生成相同的游戏。
 
-Not a permalink (they start with PC1-).
-不是永久链接（应以 PC1- 开头）。
+Not a permalink (they start with PC and a number, like PC1-).
+不是永久链接（应以 PC 加数字开头，如 PC1-）。
+
+This permalink is from a newer Paper Cut: update to play it.
+此永久链接来自更新版本的 Paper Cut：请更新后再玩。
+
+An older seed: its places are as in 0.7.0 and before. A new seed uses the newest logic.
+较旧的种子：其放置与 0.7.0 及更早版本相同。新种子使用最新的逻辑。
 
 Not a permalink: its settings can't be read.
 不是永久链接：无法读取其设置。
@@ -161,7 +167,7 @@ Shuffle the chapter gates
 打乱章节入口
 
 The sewers' four chapter pipes (to Petal Meadows, Boggly Woods, Twilight Town and Fahr Outpost) lead to one another's chapters, both ways, by the seed; each pipe still needs what its own room needs, and the logic places the items by where the pipes lead. The spoiler log says which goes where.
-下水道的四根章节水管（通往 Petal Meadows、Boggly Woods、Twilight Town 和 Fahr Outpost）按种子通往彼此的章节，双向相连；每根水管仍需要其原房间所需的条件，逻辑会按水管的去向放置道具。剧透日志会说明哪根通往哪里。
+下水道的四根章节水管（通往朵拉朵拉平原、神秘森林、阴暗村和边境之村）按种子通往彼此的章节，双向相连；每根水管仍需要其原房间所需的条件，逻辑会按水管的去向放置道具。剧透日志会说明哪根通往哪里。
 
 Glitchless: every item where the game can be played to it. Tricks: the chosen tricks count too. No logic: items anywhere; a seed may not be finishable.
 无漏洞：每件道具都在能正常游玩拿到的地方。技巧：所选技巧也计入。无逻辑：道具可在任何地方；种子可能无法通关。

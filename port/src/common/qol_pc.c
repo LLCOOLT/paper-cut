@@ -3,12 +3,22 @@
  * otherwise; any build takes $TTYD_SET_<key> for a run. */
 #include <stdio.h>
 #include <string.h>
+#include "port/port_text.h"
+#include "port/open_world.h"
+#ifdef _WIN32
+#define strcasecmp _stricmp
+#else
+#include <strings.h>
+#endif
 #include "port/statesync.h"
 #include <stdlib.h>
 #include "manager/dvdmgr.h"
 #include "system.h"
 #include "port/qol.h"
+#include "port/chapter_goods.h"
 #include "port/puzzle_help.h"
+#include "port/remake_elf.h"
+#include "port/remake_music.h"
 #include "port/look_hp.h"
 #include "port/prompt_check.h"
 #include "port/rules.h"
@@ -23,7 +33,9 @@
 #include "data/item_data.h"
 #include "eff/eff_recovery.h"
 #include "pmario_sound.h"
+#include "port/remake_menu_sfx.h" /* the menus' own sounds, the remake's */
 #include "port/online.h"
+#include "port/partner_hints.h" /* the partner's hints that know the place */
 #include "port/replay.h"
 #include "port/savestate.h"
 #include "port/tr.h"
@@ -62,7 +74,7 @@ static const struct {
     {"list_lr_scroll", 0, 0, 1},     /* Left/Right page through item and badge lists */
     {"bowser_retry", 0, 0, 1},       /* retry in the Bowser intermission's pause */
     {"save_file_details", 0, 0, 1},  /* partner, date, colour, medal on the file screen */
-    {"jukebox_unlock", 0, 0, 2},     /* the Jukebox: 0 heard on this file, 1 by Shine Sprites, 2 all */
+    {"jukebox_unlock", 0, 0, 2},     /* the Jukebox: 0 heard on this file, 1 by chapter, 2 all */
     {"skip_interludes", 0, 0, 2},    /* the Peach and Bowser interludes skipped: 1 once seen, 2 always */
     {"pace_trims", 0, 0, 1},         /* Glitz Pit and chapter 6 pace trims */
     {"coin_hints", 0, 0, 1},         /* the Journal sells hints for coins */
@@ -229,7 +241,7 @@ __attribute__((weak)) int portJournalNextStep(const char** area, const char** na
 
 static int sHintAsked;
 static EventEntry* sHintEvt;
-static char sHintText[512];
+static char sHintText[2048];
 
 /* text (game encoding) broken into lines of about cols columns at spaces; a two-byte letter (Shift-JIS, or
  * one of Paper Cut's own: font_ext.h) is copied whole or not at all, and counted by its columns */
@@ -279,14 +291,19 @@ static int partnerHintText(EventEntry* event, int isFirstCall) {
     const char* name = NULL;
     char raw[384], head[96], place[96], step[96], tag[40], said[512];
     (void)isFirstCall;
+    if (portPartnerHintHere(sHintText, sizeof(sHintText))) { /* (the linked remake's own for this place, in our lines) */
+        evtSetValue(event, event->args[0], (EvtWord)portTextOwn(sHintText));
+        evtSetValue(event, event->args[1], (EvtWord)"party");
+        return EVT_RETURN_DONE;
+    }
     if (!portJournalNextStep(&area, &name)) {
         snprintf(raw, sizeof(raw), "%s", portTrGame("The story is over: go wherever you like."));
     } else {
         /* the place as the Journal and the banner name it: the remake's name where "remake_place_names"
            renames it, else the game's own (menu_monosiri_<area>, in every release and language) */
-        const char* remake = portPlaceNameRemakeArea(area);
+        const char* remake = portPlaceNameRemakeGame(area);
         snprintf(tag, sizeof(tag), "menu_monosiri_%s", area);
-        snprintf(place, sizeof(place), "%s", remake != NULL ? portTrGame(remake) : msgSearch(tag));
+        snprintf(place, sizeof(place), "%s", remake != NULL ? remake : msgSearch(tag));
         snprintf(head, sizeof(head), "%s", portTrGame("Where next:"));
         /* the step's name in the menu's language where it has one (else none), with Play as's names, and not
            when it is the place again (as the Journal's hint: journal_hint_aurora.c) */
@@ -302,7 +319,7 @@ static int partnerHintText(EventEntry* event, int isFirstCall) {
     fflush(stdout);
     wrapInto(raw, sHintText, sizeof(sHintText) - 4, 30);
     strcat(sHintText, "<k>");
-    evtSetValue(event, event->args[0], (EvtWord)sHintText);
+    evtSetValue(event, event->args[0], (EvtWord)portTextOwn(sHintText));
     evtSetValue(event, event->args[1], (EvtWord)(marioGetParty() > 0 ? "party" : "mario"));
     return EVT_RETURN_DONE;
 }
@@ -351,7 +368,7 @@ static void restockFrame(void) {
         !marioChkKey()) {
         return;
     }
-    story = swStoryPeek();
+    story = portStoryRogueport(); /* (the shop's, whichever room Mario is in) */
     stage = story < STORY_STG4_15_05_PEACH_X_NAUT_PHD_REPORT ? 0
             : story < STORY_STG5_43_X_NAUTS_RETREAT         ? 1
             : story < STORY_STG6_54_WELCOME_BACK            ? 2
@@ -367,6 +384,8 @@ static void restockFrame(void) {
     if (last == 0 || sig < last || ((sig - 1) / 2 == (last - 1) / 2 && sig % 2 == 1)) {
         return; /* first look at this file, or nothing new (the lens taken) */
     }
+    printf("[shop] new stock at the Rogueport shop: stage %d, story %d\n", stage, story);
+    fflush(stdout);
     portSaveStateNotice(portTr("Mail: new stock at the Rogueport shop."));
     psndSFXOn("SFX_MAIL_RECEPTION1");
 }
@@ -680,31 +699,153 @@ int portCoinHintBuy(char* out, int size) {
 
 /* --- The Jukebox's rules --- */
 
+/* The remake's own list of tracks (the UI data file's gallery table, read from the player's copy once for each linked
+ * folder): which chapter each of the disc's streams belongs to. 56 bytes a record: +0 the chapter, +0x20 the music's
+ * name, +0x30 1 for a recording of this game's. Those names are one fixed beginning and the stream's own name; the
+ * beginning is what they all share, so no name of the remake's stands here. The chapters come in the story's order:
+ * the prologue, 1 to 8, the specials (port/chapter_goods.h). */
+#define TRACKS_MAX 0x106
+#define GALLERY_STRIDE 56
+static signed char sTrackChapter[TRACKS_MAX]; /* -1: not in the list */
+
+static void tracksRead(void) {
+    static const char kRel[] = "data/data_ui.elf.zst";
+    const char* chapters[PORT_CHAPTER_GOODS];
+    const char* first = NULL;
+    int chapterCount = 0, same = 0, matched = 0, id;
+    uint64_t i, n;
+    const RtSym* s;
+    RtElf* e;
+    memset(sTrackChapter, -1, sizeof(sTrackChapter));
+    if (rtRemakeVersion() != RT_REMAKE_SUPPORTED || (e = rtElfLoad(kRel)) == NULL) {
+        return;
+    }
+    s = rtElfSymSuffix(e, "20s_UIGallerySoundDataE");
+    if (s == NULL || !rtElfCheckTable(kRel, s, GALLERY_STRIDE, -1)) {
+        rtElfFree(e);
+        return;
+    }
+    n = s->size / GALLERY_STRIDE;
+    for (i = 0; i < n; i++) {
+        const char* chapter = rtElfStr(e, s, i * GALLERY_STRIDE);
+        const char* name = rtElfStr(e, s, i * GALLERY_STRIDE + 0x20);
+        const uint8_t* own = rtElfData(e, s, i * GALLERY_STRIDE + 0x30, 1);
+        int k;
+        for (k = 0; chapter != NULL && k < chapterCount && strcmp(chapters[k], chapter) != 0; k++) {
+        }
+        if (chapter != NULL && k == chapterCount) {
+            if (chapterCount == PORT_CHAPTER_GOODS) {
+                chapterCount = 0; /* (more of them than the story has: not the table this reads) */
+                break;
+            }
+            chapters[chapterCount++] = chapter;
+        }
+        if (name != NULL && own != NULL && *own == 1) {
+            if (first == NULL) {
+                first = name;
+                same = (int)strlen(name);
+            }
+            for (k = 0; k < same && name[k] == first[k]; k++) {
+            }
+            same = k;
+        }
+    }
+    while (same > 0 && first[same - 1] != '_') {
+        same--;
+    }
+    for (id = 1; chapterCount == PORT_CHAPTER_GOODS && same > 0 && id < portBgmCount() && id < TRACKS_MAX; id++) {
+        const char* stream = portBgmStream(id);
+        const char* slash = strrchr(stream, '/');
+        char stem[64];
+        size_t len;
+        snprintf(stem, sizeof(stem), "%s", slash != NULL ? slash + 1 : stream);
+        len = strlen(stem);
+        if (len > 4 && strcmp(stem + len - 4, "_32k") == 0) {
+            stem[len - 4] = '\0';
+        }
+        for (i = 0; stem[0] != '\0' && i < n; i++) {
+            const char* name = rtElfStr(e, s, i * GALLERY_STRIDE + 0x20);
+            const char* chapter = rtElfStr(e, s, i * GALLERY_STRIDE);
+            const uint8_t* own = rtElfData(e, s, i * GALLERY_STRIDE + 0x30, 1);
+            int k;
+            if (name == NULL || chapter == NULL || own == NULL || *own != 1 || strcasecmp(name + same, stem) != 0) {
+                continue;
+            }
+            for (k = 0; k < chapterCount && strcmp(chapters[k], chapter) != 0; k++) {
+            }
+            sTrackChapter[id] = (signed char)(k < chapterCount ? k : -1);
+            matched++;
+            break;
+        }
+    }
+    rtElfFree(e);
+    printf("[jukebox] the linked remake's list: %d of the game's tracks in %d chapters\n", matched, chapterCount);
+    fflush(stdout);
+}
+
+/* the chapters open by their Shine Sprites now, and the list read for the folder linked now: once a frame, as the
+ * page asks for every track */
+static unsigned tracksChapters(void) {
+    static char sFolder[1024] = "\x01";
+    static u32 sAt;
+    static unsigned sOpen;
+    const u32 now = gp != NULL ? (u32)gp->retraceCount : 0u;
+    if (now == 0 || now != sAt) {
+        const char* folder = portRemakeMusicFolder();
+        int g;
+        sAt = now;
+        if (folder == NULL) {
+            folder = "";
+        }
+        if (strncmp(sFolder, folder, sizeof(sFolder) - 1) != 0) {
+            snprintf(sFolder, sizeof(sFolder), "%s", folder);
+            tracksRead();
+        }
+        sOpen = 0;
+        for (g = 0; g < PORT_CHAPTER_GOODS; g++) {
+            sOpen |= portChapterGoodsOpen(g, 1, NULL, NULL) ? 1u << g : 0u;
+        }
+    }
+    return sOpen;
+}
+
+/* open under the rule from before 0.7.1: the list in order, a share for each Shine Sprite the file had then
+ * (port/chapter_goods.h) */
+static int trackHad(int id) {
+    static int sShare;
+    if (sShare == 0) {
+        const char* m;
+        int i, sprite, found, sprites = 0;
+        for (i = 0; portCollectibleAt(i, &m, &sprite, &found); i++) {
+            sprites += sprite;
+        }
+        if (sprites == 0) {
+            return 0; /* (no game) */
+        }
+        sShare = (portBgmCount() + sprites - 1) / sprites;
+    }
+    return id < portFileHadSprites() * sShare + 1;
+}
+
 int portJukeboxUnlocked(int id) {
     const int rule = portQol("jukebox_unlock");
-    const char* m;
-    int i, sprite, found, sprites = 0, spritesFound = 0, perSprite;
-    if (id <= 0 || id >= portBgmCount() || portBgmName(id)[0] == '\0') {
-        return 0; /* (the BGM table's nameless slots, 1-2: no track, nothing to play) */
+    unsigned open;
+    if (id <= 0 || id >= portBgmCount() || !portBgmOnDisc(id)) {
+        return 0; /* (the BGM table's nameless slots, 1-2, and the names with no stream: nothing to play) */
     }
     portRuleTrace("jukebox_unlock", rule != 0, "the Jukebox's tracks: %s",
-                  rule == 2 ? "every track" : rule == 1 ? "a share per Shine Sprite" : "those heard on this file");
+                  rule == 2 ? "every track" : rule == 1 ? "by chapter, its Shine Sprites found" : "those heard on this file");
     if (rule == 2) {
         return 1;
     }
     if (rule != 1 || pouchGetPtr() == NULL) {
         return 0;
     }
-    for (i = 0; portCollectibleAt(i, &m, &sprite, &found); i++) {
-        sprites += sprite;
-        spritesFound += sprite && found;
+    open = tracksChapters();
+    if (id < TRACKS_MAX && sTrackChapter[id] >= 0 && ((open >> sTrackChapter[id]) & 1)) {
+        return 1; /* (a track of an open chapter; the rest, the jingles and short scenes, once heard) */
     }
-    if (sprites == 0) {
-        return 0;
-    }
-    /* the list in order, a share per Shine Sprite: every track with the last one */
-    perSprite = (portBgmCount() + sprites - 1) / sprites;
-    return id < spritesFound * perSprite + 1;
+    return trackHad(id);
 }
 
 /* --- Retry in the Bowser intermission's pause --- */
@@ -720,7 +861,7 @@ int portBowserRetry(int buttons) {
         portRuleTrace("bowser_retry", portQol("bowser_retry"), "Bowser's stage paused: %s",
                       portQol("bowser_retry") ? "Y plays it again" : "no retry");
     }
-    if (!portBowserRetryRoom() || !portSaveStateHas(PORT_SAVE_STATE_RETRY)) {
+    if (!portBowserRetryRoom() || !portSaveStateFits(PORT_SAVE_STATE_RETRY, NULL)) {
         return 0;
     }
     portSaveStateNotice("{Y}: this stage again from its start");
@@ -764,7 +905,7 @@ unsigned portNameEntTyped(char* name, int* nameLen) {
                     (*nameLen)--;
                 }
                 name[*nameLen] = ' ';
-                psndSFXOn((const char*)0xB);
+                WIN_SFX((const char*)0xB, RMS_NAME_BACK);
             }
         } else if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == ' ' ||
                    c == '.' || c == '-' || c == '!' || c == '?' || c == '\'' || c == '&') {
@@ -773,7 +914,7 @@ unsigned portNameEntTyped(char* name, int* nameLen) {
                 if (*nameLen < 7) {
                     (*nameLen)++;
                 }
-                psndSFXOn((const char*)0xA);
+                WIN_SFX((const char*)0xA, RMS_NAME_TYPE);
             }
         }
     }

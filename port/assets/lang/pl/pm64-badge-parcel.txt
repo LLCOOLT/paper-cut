@@ -4,5 +4,5 @@
 You got a badge from the parcel!
 Dostałeś odznakę z paczki!
 
-You got %d badges from the parcel!
+You got %d badges\nfrom the parcel!
 Dostałeś %d odznak z paczki!

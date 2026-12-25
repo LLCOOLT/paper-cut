@@ -151,7 +151,7 @@ Party: what do you know about the Thousand-Year Door?
 聚会：你对 Thousand-Year Door 了解多少？
 
 Party: Mario against Mario, or the Glitz Pit's fighters.
-聚会：马力欧对马力欧，或 Glitz Pit 的斗士们。
+聚会：马力欧对马力欧，或斗技场的斗士们。
 
 Story-adjacent: any chapter again, with a par to beat.
 剧情相关：再玩任意章节，挑战标准用时。
@@ -232,7 +232,7 @@ No room in the bag.
 道具栏已满。
 
 Rogueport regular
-Rogueport 常客
+恶棍镇常客
 
 Theatre critic
 剧评家
@@ -250,7 +250,7 @@ A purse of 50 coins
 一袋50金币
 
 Glitz Pit theme
-Glitz Pit 主题
+斗技场主题
 
 A title to wear: shown on the Box Office and the results.
 可佩戴的称号：显示在售票处和结果画面上。

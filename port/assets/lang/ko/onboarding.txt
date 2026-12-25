@@ -14,7 +14,7 @@ Link Paper Mario 64: its partners, bosses, enemies, badges, recipes and sounds
 Paper Mario 64 연결: 동료, 보스, 적, 배지, 요리, 사운드
 
 Start in Rogueport: a new file begins in the plaza
-Rogueport에서 시작: 새 파일이 광장에서 시작됩니다
+부랑배 타운에서 시작: 새 파일이 광장에서 시작됩니다
 
 Skip any scene: hold {START}
 모든 연출 건너뛰기: {START} 길게
@@ -101,13 +101,13 @@ Your own ROM, read on this device only; the ROM itself isn't kept.
 내 ROM을 이 기기에서만 읽으며, ROM 자체는 보관하지 않습니다.
 
 Rogueport: Goombella with you in the plaza, the prologue done and Lord Crump's Star Points. Items and coins as any new file's.
-Rogueport: 광장에서 Goombella과(와) 함께, 프롤로그 완료, Lord Crump의 Star Points 획득. 아이템과 코인은 새 파일과 같습니다.
+부랑배 타운: 광장에서 Goombella과(와) 함께, 프롤로그 완료, Lord Crump의 Star Points 획득. 아이템과 코인은 새 파일과 같습니다.
 
 Tips
 팁
 
 The first-time tips (a borrowed partner, the audience, Skip any scene, Start in Rogueport, where the settings are) show once each. Show tips again brings them back.
-처음 한 번 보이는 팁(빌린 동료, 관객, 모든 연출 건너뛰기, Rogueport에서 시작, 설정 위치)은 각각 한 번만 표시됩니다. '팁 다시 보기'로 되돌립니다.
+처음 한 번 보이는 팁(빌린 동료, 관객, 모든 연출 건너뛰기, 부랑배 타운에서 시작, 설정 위치)은 각각 한 번만 표시됩니다. '팁 다시 보기'로 되돌립니다.
 
 Show tips again
 팁 다시 보기
@@ -116,7 +116,7 @@ The tips show again, each once.
 팁이 다시 각각 한 번씩 표시됩니다.
 
 The first-time tips (a borrowed partner, the audience, Skip any scene, Start in Rogueport, where the settings are) show again, each once.
-처음 한 번 보이는 팁(빌린 동료, 관객, 모든 연출 건너뛰기, Rogueport에서 시작, 설정 위치)이 다시 각각 한 번씩 표시됩니다.
+처음 한 번 보이는 팁(빌린 동료, 관객, 모든 연출 건너뛰기, 부랑배 타운에서 시작, 설정 위치)이 다시 각각 한 번씩 표시됩니다.
 
 Borrowed partner: just for fun: no field ability, no battle turns.
 빌린 동료: 재미로만. 필드 능력도, 전투 턴도 없습니다.
@@ -125,7 +125,7 @@ In the audience: {A} cheer, {B} boo, {X} clap, {Y} jump. Hold {L} to throw a gif
 관객석에서: {A} 응원, {B} 야유, {X} 박수, {Y} 점프. {L} 길게 선물 던지기, {R} 돌 던지기.
 
 Start in Rogueport: Goombella with you in the plaza, the prologue done and Lord Crump's Star Points. Items and coins as any new file's.
-Rogueport에서 시작: 광장에서 Goombella과(와) 함께, 프롤로그 완료, Lord Crump의 Star Points 획득. 아이템과 코인은 새 파일과 같습니다.
+부랑배 타운에서 시작: 광장에서 Goombella과(와) 함께, 프롤로그 완료, Lord Crump의 Star Points 획득. 아이템과 코인은 새 파일과 같습니다.
 
 Notes from other players: face one and press {A} to read it. Turn them off in Settings: Multiplayer.
 다른 플레이어의 메모: 메모를 보고 {A}를 눌러 읽습니다. 설정 > 멀티플레이에서 끌 수 있습니다.

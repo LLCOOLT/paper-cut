@@ -10,7 +10,7 @@ Your Troubles
 Le tue richieste
 
 Your own Trouble Center requests, made from set lists: who asks, what for, the reward and their words. They're posted on the board in Rogueport as Player Troubles, and shared as codes.
-Le tue richieste per il Centro richieste, da liste fisse: chi chiede, cosa, la ricompensa e le sue parole. Vengono affisse alla bacheca di Fortebrigante come richieste dei giocatori e condivise come codici.
+Le tue richieste per il Centro richieste, da liste fisse: chi chiede, cosa, la ricompensa e le sue parole. Vengono affisse alla bacheca di Fannullopoli come richieste dei giocatori e condivise come codici.
 
 Turn on Player Troubles above to see them on the board.
 Attiva Richieste dei giocatori qui sopra per vederle sulla bacheca.
@@ -169,10 +169,10 @@ Quake Hammer
 Martello sismico
 
 A Toad in Rogueport
-Un Toad di Fortebrigante
+Un Toad di Fannullopoli
 
 A Toadette in Rogueport
-Una Toadette di Fortebrigante
+Una Toadette di Fannullopoli
 
 A Toad in Petalburg
 Un Toad di Petalopoli
@@ -187,43 +187,43 @@ A Toad in Twilight Town
 Un Toad di Villa Crepuscolo
 
 A Boo in Creepy Steeple
-Un Boo del Campanile Spettrale
+Un Boo del Tempio dell'Orrore
 
 A Pianta in the Pianta Parlor
 Un Pianta della sala giochi Pianta
 
 Petal Meadows
-Prati Petalo
+Piana dell'Iride
 
 Petalburg
-Petalopoli
+Borgofiore
 
 Hooktail Castle
-Castello di Codalunga
+Castello di Crimilde
 
 Boggly Woods
-Bosco Mistico
+Bosco Misterioso
 
 The Great Tree
-Il Grande Albero
+Grande Quercia
 
 Twilight Town
-Villa Crepuscolo
+Casalcrepuscolo
 
 Creepy Steeple
-Campanile Spettrale
+Tempio dell'Orrore
 
 Keelhaul Key
-Isola Chiglia
+Isola Tropico
 
 Poshley Heights
-Colli Signorili
+Sfoggy Hills
 
 Fahr Outpost
-Avamposto Fahr
+Bomburgo
 
 Rogueport Sewers
-Fogne di Fortebrigante
+Sotterranei di Fannullopoli
 
 Hello there!
 Ciao!

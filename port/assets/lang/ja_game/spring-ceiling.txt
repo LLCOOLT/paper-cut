@@ -1,0 +1,7 @@
+# spring-ceiling, the game's text and the Start menu in the JP release's font: see tools/port/gen_lang.py
+
+Spring Jump ceilings
+クルリンジャンプの　てんじょう
+
+Indoors, a Spring Jump bonks the ceiling and Mario floats back down where a roof is in reach, instead of flying off the top of the screen.
+おくないで　てんじょうに　とどく　ところでは　クルリンジャンプで　てんじょうに　あたまを　ぶつけ　ふわりと　おりてきます　がめんの　うえへ　とんでいきません

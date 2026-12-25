@@ -108,6 +108,9 @@ int portDrawsWaitWhole(void);
  * the app goes to the background or quits (wait: until done). */
 void portSettingsCloudTick(void);
 void portSettingsCloudPush(int wait);
+/* the saves of another release's disc (its game ID) brought now, before its program starts: only while that card isn't
+ * in use, which this program's own is once the game runs */
+void portSettingsCloudPull(const char* gameId);
 /* The desktop window (port/settings/features/window.cpp): before
  * aurora_initialize, its saved size and place and full screen into Aurora's
  * config (left as they are when there are none); after the settings are
@@ -183,11 +186,16 @@ int portSettingsExtraDefault(const char* key, int* value);
 int portSettingsExtraRaw(const char* key, int* value);
 /* the key was given a value by key since start (settings.txt's line, a preset): 1 */
 int portSettingsExtraWasSet(const char* key);
+/* the key had a line in settings.txt as it was read, whatever the load's upgrade steps set since: 1. What a step asks
+ * of the player's file: portSettingsExtraWasSet also says 1 for a key an earlier step gave its old default */
+int portSettingsFileHad(const char* key);
 /* the load's upgrade steps (the carry-overs) run between these two; a key they changed, still as they left it: 1 with its value before them
    in *before, 2 when it had none then (its default), 0 when they left it alone (the presets' migrations judge a
    settings file as it was on disk: port/settings/features/enhancement_presets.cpp) */
 void portSettingsCarryBegin(void);
 void portSettingsCarryEnd(void);
+/* every upgrade step of the load, between those two (settings_aurora.c; the presets' replay test runs them again) */
+void portSettingsCarryOvers(void);
 int portSettingsCarriedFrom(const char* key, int* before);
 int portSettingsDefault(const char* key, int* value);
 int portSettingsSetKey(const char* key, const char* value);

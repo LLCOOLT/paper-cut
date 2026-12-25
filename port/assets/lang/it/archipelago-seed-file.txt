@@ -1,0 +1,52 @@
+# Archipelago's seed file chosen in the game (port/settings/features/ap_seed_file.cpp, archipelago_page.cpp, port/settings/settings_ui.cpp) (Italiano)
+
+That isn't an Archipelago seed (.apttyd).
+Questo non è un seme di Archipelago (.apttyd).
+
+That file is too big for a seed.
+Questo file è troppo grande per un seme.
+
+The seed couldn't be copied to the user folder.
+Impossibile copiare il seme nella cartella utente.
+
+Seed loaded.
+Seme caricato.
+
+No seed file is chosen.
+Nessun file seme scelto.
+
+%s, slot %d
+%s, slot %d
+
+%d places
+%d luoghi
+
+Seed's options
+Opzioni del seme
+
+Your slot's .apttyd file, from the room's host: copied into the user folder, its places and options played from the next start.
+Il file .apttyd del tuo slot, dall'host della stanza: copiato nella cartella utente, i suoi luoghi e opzioni giocati dal prossimo avvio.
+
+This start's seed: its places and options are in the game.
+Il seme di questo avvio: i suoi luoghi e opzioni sono nel gioco.
+
+The chosen seed can't be read.
+Impossibile leggere il seme scelto.
+
+Every option the seed file sets, and its places. {A}: show them.
+Ogni opzione impostata dal file seme, e i suoi luoghi. {A}: mostrali.
+
+Clear the seed
+Rimuovi il seme
+
+No seed file from the next start: the server's seed is played (or the built-in randomizer's). Press {A} twice.
+Nessun file seme dal prossimo avvio: si gioca il seme del server (o quello della modalità Casuale integrata). Premi {A} due volte.
+
+The file picker is open already.
+Il selettore di file è già aperto.
+
+No seed file from the next start.
+Nessun file seme dal prossimo avvio.
+
+Some of this seed's options (Full Run Bar, Permanent Peekaboo and more) are only in its .apttyd file: choose it with Adventure > Randomizer > Archipelago > Choose a seed... in the Start menu's Settings tab, or in the settings' Archipelago tab, then start again.
+Alcune opzioni di questo seme (Full Run Bar, Permanent Peekaboo e altre) sono solo nel suo file .apttyd: sceglilo con Avventura > Casuale > Archipelago > Scegli un seme... nella scheda Impostazioni del menu Start, o nella scheda Archipelago delle impostazioni, poi riavvia.

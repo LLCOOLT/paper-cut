@@ -3,17 +3,14 @@
 Place name on every area entry
 Nombre del lugar al entrar en cada zona
 
-The area's name comes up in its banner each time you walk into an area, as in the remake, not only the first time.
-El nombre de la zona aparece en su cartel cada vez que entras en una zona, como en el remake, no solo la primera vez.
-
 Remake place names
 Nombres de lugares del remake
 
-Places the remake renamed go by its names: the Rogueport Sewers are Rogueport Underground in the banner, the maps and the Journal.
-Los lugares que el remake renombró usan sus nombres: las Alcantarillas de Rogueport son el Subterráneo de Rogueport en el cartel, los mapas y el Diario.
+The Rogueport Sewers are called Rogueport Underground, as in the remake. With your own remake linked, every place it renamed goes by its name.
+Las Rogueport Sewers se llaman Rogueport Underground, como en el remake (en español ya son el Subsuelo de Villa Viciosa). Con tu propio remake vinculado, cada lugar que renombró usa su nombre.
 
 Rogueport Underground
-Subterráneo de Rogueport
+Subsuelo de Villa Viciosa
 
 Place names
 Nombres de lugares

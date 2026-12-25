@@ -1,0 +1,118 @@
+# The Settings > Presets page's texts in the JP release's own font (kana and its few kanji; 0.7.1 review: they showed in English): an English line, then its translation, then a blank line.
+
+%d packs
+パック%dこ
+
+1. Base
+1. ベース
+
+2. Rules
+2. ルール
+
+3. Packs
+3. パック
+
+Quick picks
+おすすめ
+
+pick one
+ひとつ　えらぶ
+
+tick any
+いくつでも
+
+Tick all (Paper Cut)
+すべて　チェック（Paper Cut）
+
+Classic+
+クラシック+
+
+Everything
+ぜんぶ
+
+Helpful
+おたすけ
+
+Special
+スペシャル
+
+Party and online
+パーティと　オンライン
+
+Everything Paper Mario 64
+マリオストーリーを　すべて
+
+A base, rules and packs: one choice sets every setting that changes play and every extra. {A}: change the setup.
+ベース　ルール　パック：あそびを　かえる　せっていと　ついか　ようそを　一どに　きめます　{A}：セットアップを　かえる
+
+A timer with load removal, and the races. Best on Classic.
+ロード時間を　のぞく　タイマーと　レース　クラシック　むき
+
+Archipelago and Remix, with helpers for a shuffled world.
+Archipelagoと　リミックス　シャッフルされた　世界の　ための　おたすけつき
+
+Bigger text, captions, wider timing, less flashing, and every helper.
+大きな　もじ　じまく　ゆるい　タイミング　てんめつの　けいげん　すべての　おたすけ
+
+Blooey, Jerry, Torque, Hayzee, Screamy and Patty, found in Rogueport.
+ゴロツキタウンで　見つかる　Blooey　Jerry　Torque　Hayzee　Screamy　Patty
+
+Easier fights and every helper, over the remake's rules.
+リメイクの　ルールに　くわえ　やさしい　バトルと　すべての　おたすけ
+
+Every pack of things to play that you can tick now. Accessible and the Speedrun timer are yours to tick.
+いま　チェックできる　あそびの　パック　すべて　アクセシブルと　スピードラン　けいそくは　自分で　チェックしてください
+
+Every rule the remake changed, and its additions when it is linked.
+リメイクで　かわった　ルール　すべてと　リンク時は　その　ついか　ようそ
+
+Fills in all three steps. Change any after.
+3つの　ステップを　まとめて　えらびます　あとで　かえられます
+
+Harder fights, no helpers, and the battle runs.
+手ごわい　バトル　おたすけ　なし　そして　バトルラン
+
+Its partners, foes, bosses, badges, Star Spirits and music.
+その　なかま　てき　ボス　バッジ　スタースピリット　おんがく
+
+Kersti, its bosses and its Things.
+ルーシー　その　ボス　その　モノ
+
+Link it on the launcher first.
+先に　ランチャーで　リンクしてください
+
+Luigi beside Mario, with the Bros. Attacks.
+マリオの　となりに　ルイージ　ブラザーアタックも
+
+Nothing is added: the Start menu has the original five tabs, and Rogueport is as it was.
+なにも　くわわりません：スタートメニューは　元の　5つの　タブで　ゴロツキタウンも　元の　まま
+
+Players 2 to 4, here or online, and the party games.
+プレイヤー2～4人　その場でも　オンラインでも　パーティゲームも
+
+Side jobs, mysteries, new badges, dress-up, trackers, helpers and the modes after the story.
+サイドジョブ　ミステリー　あたらしい　バッジ　きせかえ　トラッカー　おたすけ　クリア後の　モード
+
+The Pixls, its bosses, foes and music.
+ピクシス　その　ボス　てき　おんがく
+
+The Start menu adds the Modes and Multiplayer tabs. Only what you ticked is added to the world.
+スタートメニューに『モード』と『マルチプレイ』タブが　くわわります　世界に　くわわるのは　チェックした　ものだけ
+
+The Start menu adds the Modes tab. Only what you ticked is added to the world.
+スタートメニューに『モード』タブが　くわわります　世界に　くわわるのは　チェックした　ものだけ
+
+The Start menu adds the Multiplayer tab. Only what you ticked is added.
+スタートメニューに『マルチプレイ』タブが　くわわります　くわわるのは　チェックした　ものだけ
+
+The Start menu keeps the original five tabs. Only what you ticked is added.
+スタートメニューは　元の　5つの　タブの　まま　くわわるのは　チェックした　ものだけ
+
+The game's own balance.
+ゲーム　ほんらいの　バランス
+
+The original game, as on the GameCube. Every extra off.
+ゲームキューブばん　そのままの　ゲーム　ついか　ようそは　すべて　オフ
+
+The original, faster: quick-swap, quicker text, menus and moves, skippable scenes.
+元の　ゲームを　より　はやく：すばやい　こうたい　はやい　テキスト　メニュー　うごき　スキップできる　シーン

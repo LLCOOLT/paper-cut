@@ -72,8 +72,8 @@ The host's rule settings that differ from yours: the room plays on the host's.
 Play on this computer: the room is let go.
 このコンピュータで遊ぶ:ルームははなれます。
 
-What the others see in the room: at first this computer's user name (or Player). Up to 24 letters.
-ルームでほかの人に見える名前:最初はこのコンピュータのユーザー名(またはPlayer)。24文字まで。
+What the others see in the room: at first a made-up name. Up to 24 letters.
+ルームでほかの人に見える名前:最初はおまかせの名前。24文字まで。
 
 The host
 ホスト

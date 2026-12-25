@@ -1,0 +1,53 @@
+# DRAFT, review: pending. Machine-assisted Dutch for Paper Cut's own menus: every line below needs a native speaker's review (docs/TRANSLATING.md, nl/GLOSSARY.md).
+# Archipelago's seed file chosen in the game (port/settings/features/ap_seed_file.cpp, archipelago_page.cpp, port/settings/settings_ui.cpp) (Dutch)
+
+That isn't an Archipelago seed (.apttyd).
+Dat is geen Archipelago-seed (.apttyd).
+
+That file is too big for a seed.
+Dat bestand is te groot voor een seed.
+
+The seed couldn't be copied to the user folder.
+De seed kon niet naar de gebruikersmap worden gekopieerd.
+
+Seed loaded.
+Seed geladen.
+
+No seed file is chosen.
+Geen seedbestand gekozen.
+
+%s, slot %d
+%s, slot %d
+
+%d places
+%d plekken
+
+Seed's options
+Opties van de seed
+
+Your slot's .apttyd file, from the room's host: copied into the user folder, its places and options played from the next start.
+Het .apttyd-bestand van je slot, van de host van de kamer: gekopieerd naar de gebruikersmap, de plekken en opties ervan gespeeld vanaf de volgende start.
+
+This start's seed: its places and options are in the game.
+De seed van deze start: de plekken en opties zitten in het spel.
+
+The chosen seed can't be read.
+De gekozen seed kan niet worden gelezen.
+
+Every option the seed file sets, and its places. {A}: show them.
+Elke optie die het seedbestand instelt, en de plekken. {A}: tonen.
+
+Clear the seed
+Seed wissen
+
+No seed file from the next start: the server's seed is played (or the built-in randomizer's). Press {A} twice.
+Geen seedbestand vanaf de volgende start: de seed van de server wordt gespeeld (of die van de ingebouwde randomizer). Druk twee keer op {A}.
+
+The file picker is open already.
+De bestandskiezer is al open.
+
+No seed file from the next start.
+Geen seedbestand vanaf de volgende start.
+
+Some of this seed's options (Full Run Bar, Permanent Peekaboo and more) are only in its .apttyd file: choose it with Adventure > Randomizer > Archipelago > Choose a seed... in the Start menu's Settings tab, or in the settings' Archipelago tab, then start again.
+Sommige opties van deze seed (Full Run Bar, Permanent Peekaboo en meer) staan alleen in het .apttyd-bestand: kies het via Avontuur > Randomizer > Archipelago > Kies een seed... op het tabblad Instellingen van het Start-menu, of op het tabblad Archipelago van de instellingen, en start opnieuw.

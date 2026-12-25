@@ -1,0 +1,7 @@
+# Playing together online: Mario's player away, a list only the host's screen has (statesync_party_pc.inc)
+
+You play Mario until they're back.
+Du spielst Mario, bis die Person zurück ist.
+
+The host makes this choice.
+Diese Auswahl trifft der Host.

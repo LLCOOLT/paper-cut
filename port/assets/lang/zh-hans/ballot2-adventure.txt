@@ -61,16 +61,16 @@ Where the one who asked is.
 委托人所在的地方。
 
 Rogueport's east side
-Rogueport 东区
+恶棍镇东区
 
 Rogueport's plaza
-Rogueport 广场
+恶棍镇广场
 
 Rogueport's harbor
-Rogueport 港口
+恶棍镇港口
 
 Rogueport's west side
-Rogueport 西区
+恶棍镇西区
 
 Clues
 线索
@@ -106,4 +106,4 @@ the stage manager by the Thousand-Year Door
 千年之门旁的舞台监督
 
 a Toad fan outside the Glitz Pit
-Glitz Pit 外的 Toad 粉丝
+斗技场外的 Toad 粉丝

@@ -1,0 +1,16 @@
+# The champion's pass (port/include/port/glitz_champ_pass.h, port/settings/features/glitz_champ_pass.cpp) (Español)
+
+Champion's pass
+Pase de campeón
+
+After chapter 3, the Glitz Pit's guards let the champion into every room but the ring: every locker room, the champion's room and the office. Off, as in the GameCube game.
+Tras el capítulo 3, los guardias del Coliseo dejan pasar al campeón a todas las salas menos el ring: cada vestuario, la sala del campeón y la oficina. Desactivado, como en el juego de GameCube.
+
+After chapter 3, the Glitz Pit's guards let the champion into every room but the ring: Settings, Extras, After the story.
+Tras el capítulo 3, los guardias del Coliseo dejan pasar al campeón a todas las salas menos el ring: Ajustes, Extras, Tras la historia.
+
+<housou>\nThis terminal is not for your\nleague.<wait 250> Please use the one\nin your own locker room.\n<k>
+<housou>\nEste terminal no es para\ntu liga.<wait 250> Usa el de tu\npropio vestuario, por favor.\n<k>
+
+<housou>\nYou are not signed up as a\nfighter.<wait 250> Please see Ms. Jolene\nin her office first.\n<k>
+<housou>\nNo estás inscrito como\nluchador.<wait 250> Habla antes con\nJolene en su oficina.\n<k>

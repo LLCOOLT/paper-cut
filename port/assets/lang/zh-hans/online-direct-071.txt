@@ -1,0 +1,11 @@
+# DRAFT, review: pending. Machine-assisted Simplified Chinese for Paper Cut's own menus: every line below needs a native speaker's review (docs/TRANSLATING.md, zh-hans/GLOSSARY.md).
+# 0.7.1: Direct connection's choices (port/include/port/online_direct.h): an English line, then its translation, then a blank line.
+
+Friends' rooms
+好友房间
+
+All rooms
+所有房间
+
+Connect straight to the host's game when both networks allow it and both players want it: quicker. The other players' games can see your internet address. Friends' rooms: only rooms joined by their code, never listed ones. If it can't connect or drops, the room carries on by itself.
+当双方网络允许且两位玩家都愿意时，直接连接到房主的游戏：更快。其他玩家的游戏可以看到你的互联网地址。好友房间：仅限用房间码加入的房间，不包括列表中的房间。如果无法连接或断开，房间会自动继续。

@@ -181,8 +181,8 @@ To Bowser Jr., latający w swoim Junior Clown Car!<p>Totalny bachor, ale uderza 
 That's Bowser, glowing with Royal Sticker power!<p>He looks way tougher than usual, so come prepared, Mario!<k>
 To Bowser, lśniący mocą Royal Stickera!<p>Wygląda na dużo silniejszego niż zwykle, więc przyjdź przygotowany, Mario!<k>
 
-That's a Toad who collects Things--odd objects from another world!<p>They're pricey, but each one unleashes a huge attack in battle.<k>
-To Toad, który zbiera Rzeczy, dziwne przedmioty z innego świata!<p>Są drogie, ale każda rozpętuje w walce potężny atak.<k>
+That's a Toad who collects Things--odd objects from another world!<p>They're pricey, but each one unleashes a huge attack in battle.<p>He only has one of each, though, and once you use a Thing, it's gone for good. Choose carefully, Mario!<k>
+To Toad, który zbiera Rzeczy, dziwne przedmioty z innego świata!<p>Są drogie, ale każda rozpętuje w walce potężny atak.<p>Ale ma tylko po jednej, a użyta Rzecz znika na dobre. Wybieraj mądrze, Mario!<k>
 
 That's Chan, one of The Master's students from the dojo in Toad Town.<p>He's a Buzzy Beetle, so his shell is super tough. Jump on him to flip him over!<k>
 To Chan, jeden z uczniów Mistrza z dojo w Toad Town.<p>Jego skorupa jest supertwarda. Wskocz na niego, żeby go przewrócić!<k>

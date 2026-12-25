@@ -38,3 +38,12 @@ Put the settings from %s in place of yours? Yours are backed up first.
 
 Put them in
 反映する
+
+The zip couldn't be saved there. Try again, or copy the report as text.
+そこにzipを保存できませんでした。もう一度ためすか、レポートを文字としてコピーしてください。
+
+Copy as text
+文字としてコピー
+
+The report is on your clipboard: paste it where you were asked for it.
+レポートをクリップボードに入れました。たのまれた場所に貼り付けてください。

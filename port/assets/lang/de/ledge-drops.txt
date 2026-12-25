@@ -1,0 +1,7 @@
+# ledge-drops: see tools/port/gen_lang.py
+
+Ledge drops
+Sprung über Geländer
+
+Where the remake lets Mario jump over a railing on a balcony or stairs and drop to the floor below, the walls over the railing are gone. Walking still stops at the railing.
+Wo Mario im Remake über das Geländer eines Balkons oder einer Treppe springen und nach unten fallen kann, sind die Wände über dem Geländer weg. Beim Gehen hält das Geländer ihn weiter auf.

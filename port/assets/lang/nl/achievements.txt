@@ -122,10 +122,10 @@ Halfway Down
 Halverwege
 
 Reach the 50th floor of the Pit of 100 Trials.
-Bereik laag 50 van de Pit of 100 Trials.
+Bereik laag 50 van de Honderdlagenkerker.
 
 Pit of 100 Trials
-Pit of 100 Trials
+Honderdlagenkerker
 
 Defeat Bonetail at the bottom of the Pit.
 Versla Bonetail op de bodem van de Pit.
@@ -158,13 +158,13 @@ Know Your Way Around
 Weet de weg
 
 Visit every room of Rogueport on its area map.
-Bezoek elke kamer van Rogueport op de gebiedskaart.
+Bezoek elke kamer van Boevechem op de gebiedskaart.
 
 Down Under
 Daar beneden
 
 Visit every room of Rogueport's underground.
-Bezoek elke kamer van Rogueport Underground.
+Bezoek elke kamer van Ondergronds Boevechem.
 
 Explorer
 Ontdekkingsreiziger
@@ -290,7 +290,7 @@ Crowd Favorite
 Favoriet van het publiek
 
 Win 10 rounds in one endless Glitz Pit run.
-Win 10 rondes in één run van de eindeloze Glitz Pit.
+Win 10 rondes in één run van de eindeloze Knokwijck-Arena.
 
 Rematch
 Revanche

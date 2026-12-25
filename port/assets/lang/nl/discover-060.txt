@@ -105,7 +105,7 @@ Your remake's files are linked: its characters and menus are on, and its rooms c
 De bestanden van je remake zijn gekoppeld: de personages en menu's staan aan en de ruimtes kunnen erbij. Instellingen, Graphics.
 
 Small changes after the story: the Moon cannon, Rawk Hawk in the locker room, dusk rides on the Excess Express. Settings, Extras, After the story.
-Kleine veranderingen na het verhaal: het Maankanon, Rawk Hawk in de kleedkamer, avondritten met de Excess Express. Instellingen, Extra's, Na het verhaal.
+Kleine veranderingen na het verhaal: het Maankanon, Rawk Hawk in de kleedkamer, avondritten met de Biljoenentrein. Instellingen, Extra's, Na het verhaal.
 
 Needs chapter 3 cleared.
 Hoofdstuk 3 moet uitgespeeld zijn.

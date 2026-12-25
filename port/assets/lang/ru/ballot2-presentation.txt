@@ -4,7 +4,7 @@ The Moon
 Луна
 
 Palace of Shadow
-Дворец Тени
+Palace of Shadow
 
 Paper Mario 64's soundtrack
 Саундтрек Paper Mario 64
@@ -93,9 +93,6 @@ With Paper Mario 64's, Super Paper Mario's or the remake's soundtrack chosen: ea
 Art gallery
 Галерея
 
-With the remake linked: the trophy room's wall has the remake's Art Gallery, its concept art and sketches read from your own copy. A piece opens with each few Star Pieces you find.
-С подключённым ремейком на стене комнаты трофеев появляется его галерея: концепт-арт и эскизы из вашей копии. Каждые несколько найденных Star Piece открывают новую работу.
-
 Prologue - %d
 Пролог - %d
 
@@ -107,12 +104,6 @@ Chapter %d - %d
 
 Star Pieces found: %d of %d
 Найдено Star Piece: %d из %d
-
-Find 1 more Star Piece to open it.
-Найдите ещё 1 Star Piece, чтобы открыть.
-
-Find %d more Star Pieces to open it.
-Найдите ещё Star Piece (%d), чтобы открыть.
 
 Art: %d of %d
 Арт: %d из %d

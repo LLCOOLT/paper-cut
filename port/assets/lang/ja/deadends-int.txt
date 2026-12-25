@@ -30,5 +30,5 @@ Not in a room.
 Online room
 オンラインのルーム
 
-Leave the room you play in online, from anywhere (the Start menu's Online page has it too).
-オンラインで遊んでいるルームをどこからでも抜けます（スタートメニューのオンラインのページにもあります）。
+Leave the room you play in online, from anywhere (the Start menu's Multiplayer page has it too).
+オンラインで遊んでいるルームをどこからでも抜けます（スタートメニューのマルチプレイのページにもあります）。

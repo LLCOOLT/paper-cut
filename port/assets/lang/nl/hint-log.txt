@@ -1,0 +1,22 @@
+# Merluvlee's hint log (port/include/port/hint_log.h): the Journal's Notes book's row and book, and the Remake rule. An English line, then its translation, then a blank line.
+
+Merluvlee's hints
+Hints van Merluvlee
+
+The Star Piece and Shine Sprite hints Merluvlee has told you, checked off once found.
+De hints over Star Pieces en Shine Sprites die Merluvlee je gaf, afgevinkt zodra gevonden.
+
+Merluvlee hasn't told you any yet. She reads the cards in the Rogueport Sewers.
+Merluvlee heeft je er nog geen gegeven. Ze legt de kaarten in de Rogueport Sewers.
+
+Up and down: a hint. Left and right: Star Pieces or Shine Sprites. {A}: her next words. {B}: back.
+Omhoog en omlaag: een hint. Links en rechts: Star Pieces of Shine Sprites. {A}: haar volgende woorden. {B}: terug.
+
+Up and down: a hint. Left and right: Star Pieces or Shine Sprites. {B}: back.
+Omhoog en omlaag: een hint. Links en rechts: Star Pieces of Shine Sprites. {B}: terug.
+
+Remake: Merluvlee's hints
+Remake: hints van Merluvlee
+
+Merluvlee never sells the same Star Piece or Shine Sprite hint twice on a file, even after you leave her room.
+Merluvlee verkoopt nooit twee keer dezelfde hint over een Star Piece of Shine Sprite in een bestand, ook niet nadat je haar kamer verlaat.

@@ -64,9 +64,6 @@ Jukebox tracks
 Heard on this file
 本存档中听过的
 
-Remake: a share per Shine Sprite found
-重制版：每找到一个 Shine Sprites 解锁一部分
-
 Every track
 全部曲目
 

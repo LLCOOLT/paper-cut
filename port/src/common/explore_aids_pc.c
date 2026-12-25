@@ -590,7 +590,7 @@ typedef struct AreaFallback {
     const char* name;
 } AreaFallback;
 
-/* the areas' English names where the game's own text has none (as the Area map tab's) */
+/* the areas' English names, as the US release's text has them (Paper Cut's where the game's text has none) */
 static const AreaFallback kAreaNames[] = {
     {"gor", "Rogueport"},        {"tik", "Rogueport Sewers"}, {"hei", "Petal Meadows"},    {"nok", "Petalburg"},
     {"gon", "Hooktail Castle"},  {"win", "Boggly Woods"},     {"mri", "The Great Tree"},   {"tou", "Glitzville"},
@@ -600,43 +600,61 @@ static const AreaFallback kAreaNames[] = {
     {"las", "Palace of Shadow"}, {"aaa", "Mario's house"},    {"jon", "Pit of 100 Trials"},
 };
 
-/* an area's name in the game's encoding (the game's own, else the Journal's, else Paper Cut's) */
-static void areaGameName(const char* map, char* out, size_t size) {
-    char area[4], tag[24];
+/* a place's name in the game's encoding, as Paper Cut's banners name it (portPlaceGameName: the game's own where its
+   text is not English, else the menu language's official one): the room's own place where it is one (Flurrie's
+   House, Shhwonk Fortress), else its area's; the Journal's where neither is known; 0 for a map with no name (a
+   minigame's: its raw name, "yuu_00", is never shown) */
+static int placeGameName(const char* map, char* out, size_t size) {
+    char area[4];
     const char* remake;
+    const char* english = NULL;
+    const char* code = portPlaceRoomPlace(map, &english);
     const char* name;
     size_t i;
     snprintf(area, sizeof(area), "%s", map);
-    remake = portPlaceNameRemakeArea(area);
-    snprintf(tag, sizeof(tag), "menu_monosiri_%s", area);
-    name = remake != NULL ? portTrGame(remake) : msgSearch(tag);
-    if (name != NULL && name[0] != '\0' && strcmp(name, tag) != 0) {
+    remake = code == NULL ? portPlaceNameRemakeShown(area) : NULL;
+    if (remake != NULL) {
+        snprintf(out, size, "%s", remake);
+        return 1;
+    }
+    for (i = 0; code == NULL && i < sizeof(kAreaNames) / sizeof(kAreaNames[0]); i++) {
+        if (strcmp(kAreaNames[i].area, area) == 0) {
+            english = kAreaNames[i].name;
+        }
+    }
+    name = portPlaceGameName(code != NULL ? code : area, english);
+    if (name != NULL && name[0] != '\0') {
         snprintf(out, size, "%s", name);
-        return;
+        return 1;
     }
     if ((name = portAreaName(area)) != NULL) {
         portTextForGame(name, out, size); /* (the Journal's, UTF-8) */
-        return;
-    }
-    for (i = 0; i < sizeof(kAreaNames) / sizeof(kAreaNames[0]); i++) {
-        if (strcmp(kAreaNames[i].area, area) == 0) {
-            snprintf(out, size, "%s", portTrGame(portPlaceNameEnglish(kAreaNames[i].name)));
-            return;
-        }
+        return 1;
     }
     snprintf(out, size, "%s", map);
+    return 0;
 }
 
-/* where a way out leads, as its label says it (the game's encoding): another area by its name, a room of this one by
-   the area map's number for it ("Rogueport Sewers 05") */
-static void signText(const char* next, char* out, size_t size) {
+/* where a way out leads, as its label says it (the game's encoding): another place by its name; a room of the same
+   place by its name and the Area map's number for the room ("Rogueport Sewers 05", as that map labels it). Flurrie's
+   House's door out said "Boggly Woods 03" (0.7.1 review): the woods are another place than the house. 0: no sign
+   (a way to a map with no place name) */
+static int signText(const char* next, char* out, size_t size) {
     char name[96];
-    areaGameName(next, name, sizeof(name));
-    if (strncmp(next, gp->currentMapName, 3) != 0 || strlen(next) < 6) {
+    const char* herePlace = portPlaceRoomPlace(gp->currentMapName, NULL);
+    const char* nextPlace = portPlaceRoomPlace(next, NULL);
+    const int samePlace = strncmp(next, gp->currentMapName, 3) == 0 &&
+                          (herePlace == nextPlace || (herePlace != NULL && nextPlace != NULL &&
+                                                      strcmp(herePlace, nextPlace) == 0));
+    if (!placeGameName(next, name, sizeof(name))) {
+        return 0;
+    }
+    if (!samePlace || strlen(next) < 6 || next[4] < '0' || next[4] > '9' || next[5] < '0' || next[5] > '9') {
         snprintf(out, size, "%s", name);
     } else {
         snprintf(out, size, "%s %.2s", name, next + 4);
     }
+    return 1;
 }
 
 static void signsFrame(void) {
@@ -708,7 +726,9 @@ static void signsFrame(void) {
         if (portViewMirrored()) {
             s.x = -s.x;
         }
-        signText(b->nextMapName, text, sizeof(text));
+        if (!signText(b->nextMapName, text, sizeof(text))) {
+            continue;
+        }
         scale = 0.55f * portUiReadScale();
         scale = scale < PORT_UI_TEXT_MIN ? PORT_UI_TEXT_MIN : scale;
         w = portUiMeasure(text, scale) + 22.0f;

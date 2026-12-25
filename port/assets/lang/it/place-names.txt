@@ -3,17 +3,14 @@
 Place name on every area entry
 Nome del luogo a ogni ingresso in una zona
 
-The area's name comes up in its banner each time you walk into an area, as in the remake, not only the first time.
-Il nome della zona compare nel suo cartiglio ogni volta che entri in una zona, come nel remake, non solo la prima volta.
-
 Remake place names
 Nomi dei luoghi del remake
 
-Places the remake renamed go by its names: the Rogueport Sewers are Rogueport Underground in the banner, the maps and the Journal.
-I luoghi rinominati dal remake usano i suoi nomi: le Fogne di Fortebrigante diventano i Sotterranei di Fortebrigante nel cartiglio, nelle mappe e nel Diario.
+The Rogueport Sewers are called Rogueport Underground, as in the remake. With your own remake linked, every place it renamed goes by its name.
+Le Rogueport Sewers si chiamano Rogueport Underground, come nel remake (in italiano sono già i Sotterranei di Fannullopoli). Con il tuo remake collegato, ogni luogo che ha rinominato usa il suo nome.
 
 Rogueport Underground
-Sotterranei di Fortebrigante
+Sotterranei di Fannullopoli
 
 Place names
 Nomi dei luoghi

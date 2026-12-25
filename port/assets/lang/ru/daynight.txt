@@ -1,0 +1,34 @@
+# daynight: see tools/port/gen_lang.py
+
+Day and night
+День и ночь
+
+Outdoor places get morning, sunset and starry night. Real time follows your clock; Cycle runs a day in the Day length. Only the look: indoors, battles and the story's own lighting stay as they are.
+На улице наступают утро, закат и звёздная ночь. «Реальное время» идёт по вашим часам; «Цикл» проходит день за «Длину дня». Меняется только вид: помещения, битвы и свет сюжетных сцен остаются как есть.
+
+Real time
+Реальное время
+
+Cycle
+Цикл
+
+Day length
+Длина дня
+
+How long one day lasts with Day and night's Cycle, from sunrise to sunrise. A night's sleep moves it on 8 hours.
+Сколько длится один день в цикле «Дня и ночи», от рассвета до рассвета. Ночной сон сдвигает его на 8 часов.
+
+12 minutes
+12 минут
+
+24 minutes
+24 минуты
+
+48 minutes
+48 минут
+
+2 hours
+2 часа
+
+Time of day
+Время суток

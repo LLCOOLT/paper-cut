@@ -21,6 +21,9 @@ You watch this battle from the field: the follower here isn't the same as player
 You watch this battle from the field: Paper Mario 64 isn't linked on this device.
 이 전투는 필드에서 지켜봅니다: 이 기기에 Paper Mario 64가 연결되어 있지 않습니다.
 
+You watch this battle from the field: Super Paper Mario isn't linked on this device.
+이 전투는 필드에서 지켜봅니다: 이 기기에 Super Paper Mario가 연결되어 있지 않습니다.
+
 You watch this battle from the field: this device is low on memory.
 이 전투는 필드에서 지켜봅니다: 이 기기의 메모리가 부족합니다.
 

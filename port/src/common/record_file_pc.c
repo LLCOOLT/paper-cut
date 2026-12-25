@@ -4,6 +4,7 @@
 #include "port/file_write.h"
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #define RECORD_CAP (1L << 20) /* (the records are a few KB) */
 
@@ -117,16 +118,64 @@ FILE* portRecordOpen(const char* path, const char* name, const char* what, char*
     return portFopen(use, "r");
 }
 
+/* The record before this write made its backup, for a write that isn't synced: a copy of what is written now would be
+ * no more on the disk than the record itself, and a power cut in the next seconds left both empty. The one before is
+ * there by then, but for one written in the last seconds (kept in mind here): the backup then stays the older one. */
+#define QUICK_BACKUP_AGE 8
+#define QUICK_KEPT 32 /* (more than the kinds of records a file has: port/file_in_play.h) */
+static struct {
+    char path[512];
+    time_t at;
+    int failed; /* (its last write: the next one is synced, as what it has to catch up on may be minutes old) */
+} sWritten[QUICK_KEPT];
+
+static int quickOf(const char* path) {
+    static int sNext;
+    int i;
+    for (i = 0; i < QUICK_KEPT && strcmp(sWritten[i].path, path) != 0; i++) {
+    }
+    if (i == QUICK_KEPT) {
+        i = sNext;
+        sNext = (sNext + 1) % QUICK_KEPT;
+        snprintf(sWritten[i].path, sizeof(sWritten[i].path), "%s", path);
+        sWritten[i].at = 0;
+        sWritten[i].failed = 0;
+    }
+    return i;
+}
+
+static void quickBackup(int i, const char* path, const char* prev) {
+    const time_t now = time(NULL);
+    if (now < sWritten[i].at || now - sWritten[i].at >= QUICK_BACKUP_AGE) {
+        if (check(path, NULL, 0) == R_WHOLE) {
+            portRenameQuick(path, prev);
+        }
+    }
+    sWritten[i].at = now;
+}
+
 int portRecordWriteClose(FILE* f, const char* path, int quick) {
     char prev[1100];
     FILE *in, *out;
     char buf[4096];
     size_t n;
     int ok;
-    if (!(quick ? portFileWriteCloseQuick(f, path) : portFileWriteClose(f, path))) {
+    portRecordBackupPath(path, prev, sizeof(prev));
+    if (quick && portFileSize(prev) >= 0 && !sWritten[quickOf(path)].failed) {
+        /* (no backup yet: both are made now, on the disk) */
+        const int i = quickOf(path);
+        if (fflush(f) == 0) {
+            quickBackup(i, path, prev); /* (a full disk: the record stays as it was) */
+        }
+        sWritten[i].failed = !portFileWriteCloseQuick(f, path);
+        return !sWritten[i].failed;
+    }
+    if (!portFileWriteClose(f, path)) {
         return 0; /* (the backup left as it was: the last whole record) */
     }
-    portRecordBackupPath(path, prev, sizeof(prev));
+    if (quick) {
+        sWritten[quickOf(path)].failed = 0;
+    }
     if ((in = portFopen(path, "rb")) == NULL) {
         return 1;
     }
@@ -136,11 +185,7 @@ int portRecordWriteClose(FILE* f, const char* path, int quick) {
             ok &= fwrite(buf, 1, n, out) == n;
         }
         if (ok) {
-            if (quick) {
-                portFileWriteCloseQuick(out, prev);
-            } else {
-                portFileWriteClose(out, prev);
-            }
+            portFileWriteClose(out, prev);
         } else {
             fclose(out);
         }

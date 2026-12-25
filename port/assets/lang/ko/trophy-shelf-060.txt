@@ -20,7 +20,7 @@ Best time to the top: %s.
 정상까지 최고 기록: %s.
 
 Pit of 100 Trials in co-op: the deepest floor reached is %d.
-협동 Pit of 100 Trials: 도달한 가장 깊은 층은 %d층.
+협동 100층 던전: 도달한 가장 깊은 층은 %d층.
 
 Best time to the bottom: %s.
 바닥까지 최고 기록: %s.

@@ -1,0 +1,74 @@
+# Archipelago: Grubba's bribe (port/include/port/ap_bribe.h, port/src/common/ap_bribe_pc.c) (Japanese for the JP release's own font)
+
+Gonzales! Looking for a little shortcut, huh? I like it!<p>You're No. %d right now. Grease my palm, and I'll put you wherever you want on the board.
+ゴンザレス！　ちかみちを　さがしてるのかい？　きにいったぜ！<p>いまの　おまえは　%dい　だな　ちょいと　おこころづけを　くれりゃ　ランキングの　どこへでも　おいてやるぜ
+
+So, where do you wanna be?<o>
+で　なんいに　なりたいんだ？<o>
+
+Pleasure doing business! You're No. %d now. And hey... this never happened, got it?<k>
+まいどあり！　これで　おまえは　%dい　だ　それと・・・　このことは　ないしょだぜ　いいな？<k>
+
+Heh, your pockets are a little light, Gonzales. Come back with more coins!<k>
+へっ　さいふが　かるいようだな　ゴンザレス　コインを　もって　でなおしてきな！<k>
+
+Suit yourself! My door's always open... for the right price.<k>
+すきにしな！　ワシの　とびらは　いつでも　あいてるぜ・・・　おだいしだいでな<k>
+
+Mr. Grubba's old arrangement? The office still honors it, I'm afraid.<p>You're No. %d at the moment.
+ガンスさんの　れいの　とりきめ？　ざんねんながら　じむしょは　まだ　それを　まもっています<p>あなたは　いま　%dい　です
+
+Which place would you like?<o>
+なんいに　なさいますか？<o>
+
+Done. You're No. %d now. Please don't make a habit of this.<k>
+すみました　あなたは　いま　%dい　です　くれぐれも　くせに　しないでくださいね<k>
+
+You don't have enough coins, I'm afraid.<k>
+ざんねんながら　コインが　たりません<k>
+
+Very well.<k>
+かしこまりました<k>
+
+Busy, busy! Go out there and win me some matches, Gonzales!<k>
+いそがしい　いそがしい！　さっさと　しあいに　かってこい　ゴンザレス！<k>
+
+Moving up or down is free.
+あがるのも　さがるのも　タダだ
+
+Moving up costs %d coins a place. Moving down is free.
+あがるのは　1いにつき　%dコイン　さがるのは　タダだ
+
+Moving down costs %d coins a place. Moving up is free.
+さがるのは　1いにつき　%dコイン　あがるのは　タダだ
+
+Moving up or down costs %d coins a place.
+あがるのも　さがるのも　1いにつき　%dコインだ
+
+
+No. %d to %d
+%dい～%dい
+
+Never mind
+やめる
+
+No. %d: %d coins
+%dい　%dコイン
+
+No. %d: free
+%dい　タダ
+
+No. %d, then. That's %d coins.<o>
+%dい　だな　%dコインに　なる<o>
+
+No. %d, then. That one's free.<o>
+%dい　だな　そいつは　タダだ<o>
+
+Pay
+はらう
+
+Don't pay
+はらわない
+
+Go ahead
+たのむ

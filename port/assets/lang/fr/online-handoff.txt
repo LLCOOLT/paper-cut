@@ -104,3 +104,15 @@ Il l'héberge désormais, avec ta sauvegarde telle quelle. Cela se fait à un mo
 
 Replaced: another game took this place in the room.
 Remplacé : un autre jeu a pris cette place dans le salon.
+
+Your own adventure, as you left it to play online.
+Ta propre aventure, telle que tu l'as laissée pour jouer en ligne.
+
+The game you left to play online is in Save files.
+La partie que tu as laissée pour jouer en ligne est dans Fichiers de sauvegarde.
+
+%s, before online play
+%s, avant le jeu en ligne
+
+With %s, hosted on by you
+Avec %s, continuée avec toi comme hôte

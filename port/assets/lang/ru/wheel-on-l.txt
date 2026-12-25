@@ -1,0 +1,13 @@
+# Wheel on L (port/settings/features/partner_wheel.cpp): an English line, then its translation, then a blank line.
+
+Wheel on L
+Колесо на L
+
+The Partner wheel ({SWAP}) opens on the controller's L, as in the remake, and Paper notes take the left stick press. A button you chose on the Bindings page stays yours. Off puts the wheel back on the left stick press.
+Колесо напарников ({SWAP}) открывается на L контроллера, как в ремейке, а бумажные записки переходят на нажатие левого стика. Кнопка, выбранная на странице назначений, остаётся вашей. Выкл.: колесо снова на нажатии левого стика.
+
+Wheels
+Колёса
+
+Your controller's L stays yours: Wheel on L is off. Controls > Wheels.
+L контроллера остаётся вашей: «Колесо на L» выключено. Управление > Колёса.

@@ -2,7 +2,7 @@
 # (tools/port/gen_lang.py makes port/settings/lang_tables.inc.)
 
 You got a badge from the parcel!
-Du hast einen Orden aus dem Paket erhalten!
+Du hast einen Orden\naus dem Paket erhalten!
 
-You got %d badges from the parcel!
-Du hast %d Orden aus dem Paket erhalten!
+You got %d badges\nfrom the parcel!
+Du hast %d Orden\naus dem Paket erhalten!

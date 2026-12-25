@@ -1,0 +1,148 @@
+# The JP release's game-font form (kana and the font's own kanji) of ja lines added in 0.7.1 for texts that had no translation (tr-coverage-071.txt), so no JP player sees them in English: an English line, its translation, a blank line.
+
+%d files read
+%dこのファイルをよみこみました
+
+%s is installed with its own saves. To move them here, install the release's papercut-<version>-move-from-%s-android.apk over it (it keeps its data), then come back here.
+%sが自分のセーブとともにインストールされています　ここへうつすには　リリースのpapercut-<version>-move-from-%s-android.apkを上からインストールし（データはそのまま）　ここにもどってください
+
+%s's saves and settings were moved here. You can uninstall it once you've seen them here (that deletes its own copy).
+%sのセーブとせっていをここにうつしました　ここでかくにんしたら　そちらはアンインストールできます（そちらのコピーはきえます）
+
+Add music files...
+おんがくファイルをついか...
+
+Added %d music files (%d couldn't be copied).
+おんがくファイルを%dこついかしました（%dこはコピーできませんでした）
+
+All of Luigi's partners join with their Thousand-Year Door partners, without talking to them first. One who has joined stays.
+ルイージのなかまぜんいんが　話しかけなくても1000年のトビラのなかまといっしょにくわわります　いちどくわわったなかまはそのままです
+
+Bring them in
+とりこむ
+
+Brings the saves and settings of the old Paper Cut (JP) or (EU) app into this one, checked before anything changes. The old app keeps its copy.
+ふるいPaper Cut (JP)または(EU)アプリのセーブとせっていを　何かをかえる前にかくにんしてからこのアプリにとりこみます　ふるいアプリのコピーはそのままのこります
+
+Bros. Attacks, team attacks and the PM64 partners' moves at a quicker pace: less time to see each press coming and tighter windows. Off, they keep a pace made for people.
+ブラザーズアタック　チームアタック　64のなかまのワザをはやいテンポにします　ボタンをおすまでの時間がみじかく　うけつけもきびしくなります　オフでは人に合わせたテンポのままです
+
+Cancelled. Nothing was linked.
+キャンセルしました　何もリンクしていません
+
+Coming from Paper Cut (JP) or (EU)? Update it to its move version, open it, tap Export and save the file to Files. Then pick that file here.
+Paper Cut (JP)や(EU)からうつりますか？ いこうばんにこうしんしてひらき　『かきだす』をタップしてファイルを『ファイル』にほぞんし　ここでそのファイルを選んでください
+
+Copies of all your saves and settings (not the disc), made before the update to one app for every release and before each move from another Paper Cut app.
+すべてのセーブとせってい（ディスクはふくまない）のコピーです　全リリースきょうつうの1つのアプリへのこうしんの前と　ほかのPaper Cutアプリからのいこうのたびにつくられます
+
+European text fixes
+おうしゅうばんのテキストしゅうせい
+
+Faster action commands
+はやいアクションコマンド
+
+Foes
+てき
+
+Have the European release? Add your own European disc here to use its English corrections (European text fixes, under Language).
+おうしゅうばんをおもちですか？ ここに自分のおうしゅうばんディスクをついかすると　そのえいごのしゅうせいが使えます（『ことば』の『おうしゅうばんのテキストしゅうせい』）
+
+Import from an older Paper Cut...
+ふるいPaper Cutからとりこむ...
+
+Import from the launcher, before starting.
+ゲームをはじめる前にランチャーでとりこんでください
+
+Keep this app's
+このアプリのをのこす
+
+Luigi's partners from his stories (Blooey, Jerry, Torque, Hayzee, Screamy and Patty) join you in the main game. Find each in Rogueport and talk to him. They have their own Party tab and Partner wheel set, and each one does the field job of the partner whose place he takes.
+ルイージのものがたりのなかま（Blooey　Jerry　Torque　Hayzee　Screamy　Patty）がほんぺんでなかまになります　ゴロツキタウンでそれぞれを見つけて話しかけてください　せんようのなかまタブとなかまホイールがあり　それぞれ入れかわるなかまのフィールドでのやくめをこなします
+
+Luigi's partners from the start
+さいしょからルイージのなかま
+
+Move from an older Paper Cut
+ふるいPaper Cutからうつす
+
+Move from the launcher, before starting.
+ゲームをはじめる前にランチャーでうつしてください
+
+No backups yet.
+バックアップはまだありません
+
+No older Paper Cut app is installed: nothing to move.
+ふるいPaper Cutアプリはインストールされていません　うつすものはありません
+
+Nothing was moved: %s. Nothing here was changed.
+何もうつしていません：%s　ここは何もかわっていません
+
+Paper Cut closes now and brings the saves in as it starts (a backup of what's here comes first). Open it again.
+Paper Cutを今とじ　つぎのきどうじにセーブをとりこみます（先にここのデータをバックアップします）　もういちどひらいてください
+
+Paper Cut closes now and puts the backup back as it starts. Open it again.
+Paper Cutを今とじ　つぎのきどうじにバックアップをもどします　もういちどひらいてください
+
+Paper Cut closes now to switch to %s. Open it again to play.
+%sにきりかえるため　Paper Cutを今とじます　もういちどひらいてあそんでください
+
+Paper Cut couldn't start again for this disc. Close it and open it again.
+このディスクでPaper Cutをさいきどうできませんでした　とじてからもういちどひらいてください
+
+Paper Cut couldn't switch to this disc's release. Close it and open it again.
+このディスクのリリースにPaper Cutをきりかえられませんでした　とじてからもういちどひらいてください
+
+Reading your own files, on this device only. A large folder takes a while.
+自分のファイルをよみこんでいます（このたんまつの中だけ）　大きなフォルダーは時間がかかります
+
+Restore a backup from the launcher, before starting.
+ゲームをはじめる前にランチャーでバックアップをもどしてください
+
+Reunions
+なかまとさいかい
+
+Show the clock and split times over a chapter replay. Off: it keeps counting for records.
+チャプターのやりなおし中に　タイマーとくかんタイムをひょうじします　オフでもきろくのためにけいそくはつづきます
+
+Star Spirits
+ほしのせい
+
+Start on screen
+きどうする画面
+
+The move couldn't be started: %s
+いこうをはじめられませんでした：%s
+
+The move file from Paper Cut (%s) is checked: %d files.
+Paper Cut (%s)のいこうファイルをかくにんしました：%dこのファイル
+
+The restore couldn't be started.
+ふくげんをはじめられませんでした
+
+The restore couldn't be started: %s
+ふくげんをはじめられませんでした：%s
+
+The screen the game opens on, full screen or windowed, numbered as the system numbers them. From the next start.
+ゲームをひらく画面です（フルスクリーンでもウィンドウでも）　番号はシステムの番号とおなじです　じかいのきどうから
+
+These are in both apps and differ:
+これらはりょうほうのアプリにあり　ないようがちがいます：
+
+Uses the European release's English corrections, read from your own European disc: Koopie Koo's post-game line, Tattle numbers, Ice Candy and a few text slips.
+自分のおうしゅうばんディスクからよみこんだ　おうしゅうばんのえいごのしゅうせいを使います：クリア後のノコリンのセリフ　ものしりのすうじ　アイスキャンディ　いくつかのごじ
+
+What's there now is backed up first, so a restore can be undone.
+今あるデータを先にバックアップするので　ふくげんはとりけせます
+
+Where it was
+前とおなじ
+
+Whichever you don't pick is kept in a backup, so nothing is lost.
+選ばなかったほうはバックアップにのこるので　何もうしなわれません
+
+You cancelled the move. Nothing was changed.
+いこうをキャンセルしました　何もかわっていません
+
+Your European disc is in your games: its English corrections are under Language > European text fixes.
+おうしゅうばんディスクがあなたのゲームに入っています：えいごのしゅうせいは ことば→おうしゅうばんのテキストしゅうせい にあります

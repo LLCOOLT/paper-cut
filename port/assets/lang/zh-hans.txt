@@ -249,7 +249,7 @@ changes saves
 影响存档
 
 Saves to the file you're playing at each room change and each floor of the Pit of 100 Trials, as a Save Block would, so a crash loses little. The Paper Tower, the Pit in co-op and the endless Glitz Pit keep their deepest floor or most rounds instead. Not in a mode's own fights, as an online guest, in a replay or after practice tools changed the game.
-每次切换房间和每到达 Pit of 100 Trials 的一层时，像存档方块一样保存到当前存档，崩溃时损失很少。纸之塔、合作模式中的地下城和无尽 Glitz Pit 改为保留最深层数或最多回合。模式自己的战斗中、作为联机客人、回放中或练习工具改变游戏后不会自动存档。
+每次切换房间和每到达100层地下城的一层时，像存档方块一样保存到当前存档，崩溃时损失很少。纸之塔、合作模式中的地下城和无尽斗技场改为保留最深层数或最多回合。模式自己的战斗中、作为联机客人、回放中或练习工具改变游戏后不会自动存档。
 
 Text language
 文本语言
@@ -495,7 +495,7 @@ Fast travel
 快速旅行
 
 Travel to a hub from the settings page (All settings, Travel to): Rogueport, then one more per Crystal Star.
-从设置页面（全部设置，前往）前往据点：Rogueport，每获得一颗 Crystal Stars 再多一处。
+从设置页面（全部设置，前往）前往据点：恶棍镇，每获得一颗 Crystal Stars 再多一处。
 
 Faster battle menus
 更快的战斗菜单
@@ -524,17 +524,17 @@ Keeps a save state of each room and battle as you enter it; on the Game Over scr
 Remake balance
 重制版平衡
 
-The remake's battle numbers: Star Power fills as it does there (more from the crowd; less from commands, Danger and BINGO), Power Bounce's timing narrows twice as fast, First Attack costs 0 BP, and Hammer Throw always does 2 damage, through defense.
-重制版的战斗数值：Star Power 按重制版方式增长（观众给得更多；指令、危险状态和 BINGO 给得更少），Power Bounce 的时机收窄速度加倍，First Attack 消耗 0 BP，Hammer Throw 始终造成 2 伤害并无视防御。
+The remake's battle numbers: Star Power fills as it does there (more from the crowd; less from commands, Danger and BINGO), First Attack costs 0 BP, and Hammer Throw goes through defense, equally strong with every hammer.
+重制版的战斗数值：Star Power 按重制版方式增长（观众给得更多；指令、危险状态和 BINGO 给得更少），First Attack 消耗 0 BP，Hammer Throw 无视防御，用哪把锤子都一样强。
 
 Pit of 100 Trials extras
-Pit of 100 Trials 附加内容
+100层地下城附加内容
 
 Coins for each floor cleared (1 more per 10 floors down), and the Mover on every floor once floor 50 has been cleared. The Mover from the next floor.
 每通过一层获得金币（每深入 10 层多 1 枚），通过第 50 层后每层都有 Mover。Mover 从下一层起出现。
 
 Glitz Pit kindness
-Glitz Pit 宽容
+斗技场宽容
 
 A lost match costs no rank, and a match's bonus condition stays at the top of the screen.
 输掉比赛不降排名，比赛的奖励条件一直显示在屏幕顶部。
@@ -567,7 +567,7 @@ Storage at every Save Block
 每个存档方块都能寄存
 
 A Save Block also offers to store items and take them out, as the Rogueport shop's counter does, before saving.
-存档方块在保存前也提供寄存和取出道具，就像 Rogueport 商店的柜台一样。
+存档方块在保存前也提供寄存和取出道具，就像恶棍镇商店的柜台一样。
 
 Walk-speed boost
 步行加速
@@ -639,7 +639,7 @@ Boss refights
 头目再战
 
 Endless Glitz Pit
-无尽 Glitz Pit
+无尽斗技场
 
 Built-in randomizer
 内置随机器
@@ -1019,8 +1019,8 @@ The game crashed last time
 Copy report
 复制报告
 
-Your saves are kept the same as in a folder in iCloud Drive (pick the TTYD folder the Mac version uses to share them). The newer copy of each save wins; replaced saves are kept in Backups.
-你的存档与 iCloud Drive 中某个文件夹保持一致（选择 Mac 版用来共享的 TTYD 文件夹）。每个存档以较新的副本为准；被替换的存档保留在 Backups 中。
+Your saves are kept the same as in a folder in iCloud Drive (pick the TTYD folder the Mac version uses to share them). When both copies changed, you're asked which to keep; the other is kept in Backups.
+你的存档与 iCloud Drive 中某个文件夹保持一致（选择 Mac 版用来共享的 TTYD 文件夹）。两边都改过时会询问保留哪一份，另一份保存在备份中。
 
 Choose another iCloud Drive folder
 选择其他 iCloud Drive 文件夹
@@ -1028,11 +1028,11 @@ Choose another iCloud Drive folder
 Choose an iCloud Drive folder
 选择 iCloud Drive 文件夹
 
-Your saves are kept the same as in iCloud Drive's TTYD folder (choose that folder on an iPhone or iPad to share them). The newer copy of each save wins; replaced saves are kept in Backups.
-你的存档与 iCloud Drive 的 TTYD 文件夹保持一致（在 iPhone 或 iPad 上选择该文件夹以共享）。每个存档以较新的副本为准；被替换的存档保留在 Backups 中。
+Your saves are kept the same as in iCloud Drive's TTYD folder (choose that folder on an iPhone or iPad to share them). When both copies changed, you're asked which to keep; the other is kept in Backups.
+你的存档与 iCloud Drive 的 TTYD 文件夹保持一致（在 iPhone 或 iPad 上选择该文件夹以共享）。两边都改过时会询问保留哪一份，另一份保存在备份中。
 
-Your saves are kept the same as in a folder a sync service keeps the same across computers: OneDrive, Dropbox, Google Drive, Syncthing, or iCloud for Windows' iCloud Drive (its TTYD folder, to share them with a Mac or an iPhone). The newer copy of each save wins; replaced saves are kept in Backups.
-你的存档与同步服务在多台电脑间保持一致的文件夹同步：OneDrive、Dropbox、Google Drive、Syncthing，或 Windows 版 iCloud 的 iCloud Drive（其 TTYD 文件夹，可与 Mac 或 iPhone 共享）。每个存档以较新的副本为准；被替换的存档保留在 Backups 中。
+Your saves are kept the same as in a folder a sync service keeps the same across computers: OneDrive, Dropbox, Google Drive, Syncthing, or iCloud for Windows' iCloud Drive (its TTYD folder, to share them with a Mac or an iPhone). When both copies changed, you're asked which to keep; the other is kept in Backups.
+你的存档与同步服务在多台电脑间保持一致的文件夹同步：OneDrive、Dropbox、Google Drive、Syncthing，或 Windows 版 iCloud 的 iCloud Drive（其 TTYD 文件夹，可与 Mac 或 iPhone 共享）。两边都改过时会询问保留哪一份，另一份保存在备份中。
 
 Save states are not available in this build yet.
 此构建暂不支持即时存档。
@@ -1311,16 +1311,16 @@ Best (%s): %s
 最佳（%s）：%s
 
 The Glitz Pit's teams one after another, each match with a random condition (the Pit's own); keep it or the run ends. The enemies get stronger each round.
-Glitz Pit 的队伍一个接一个出场，每场比赛有随机条件（Glitz Pit 自己的条件）；遵守条件，否则挑战结束。敌人每回合变强。
+斗技场的队伍一个接一个出场，每场比赛有随机条件（斗技场自己的条件）；遵守条件，否则挑战结束。敌人每回合变强。
 
 Start the endless Glitz Pit
-开始无尽 Glitz Pit
+开始无尽斗技场
 
 Stop
 停止
 
 It opens once the story's Glitz Pit is done (chapter 3).
-完成故事中的 Glitz Pit（第3章）后开放。
+完成故事中的斗技场（第3章）后开放。
 
 Best: %d rounds
 最佳：%d 回合

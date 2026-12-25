@@ -1,0 +1,13 @@
+# The online recording (port/settings/features/net_feel.cpp, port/src/common/net_feel_pc.c), in Deutsch: an English line, then its translation, then a blank line.
+
+Online recording
+Online-Aufzeichnung
+
+Writes down how each online game feels: delay, stalls and jumps. Numbers only: no names, codes or addresses. It stays on this device: you send it yourself, with Report a problem or from its folder.
+Schreibt auf, wie sich jedes Online-Spiel anfühlt: Verzögerung, Stockungen und Sprünge. Nur Zahlen: keine Namen, Codes oder Adressen. Sie bleibt auf diesem Gerät: Du schickst sie selbst, mit Problem melden oder aus ihrem Ordner.
+
+Open the recordings folder
+Ordner der Aufzeichnungen öffnen
+
+how the last online game felt: delay, stalls and jumps (numbers only)
+wie sich das letzte Online-Spiel anfühlte: Verzögerung, Stockungen und Sprünge (nur Zahlen)

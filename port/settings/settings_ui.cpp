@@ -25,6 +25,7 @@ extern "C" void portBindingsPageEvent(const void* sdlEvent); // features/binding
 extern "C" void portSettingsToggle(void); // (below: the page opened or closed; a row's Try it closes it)
 #include "mod_browse.h"
 #include "launcher_look.h"
+#include "file_browser.h"
 #include "launcher_style.h"
 #include "button_glyphs.h"
 #include "port/speed.h"
@@ -47,6 +48,7 @@ extern "C" void portSettingsToggle(void); // (below: the page opened or closed; 
 #include "port/text_scale.h"
 #include "../archipelago/ttyd_ap.h"
 #include "../archipelago/ap_yaml.h"
+#include "features/ap_seed_file.h"
 
 #include <SDL3/SDL.h>
 #include <aurora/aurora.h>
@@ -371,17 +373,37 @@ bool sOpen;
 bool sWasOpen;
 // the windows drawn this frame (the settings page, the crash notice): touches
 // there are theirs, not the on-screen controls' (portSettingsOwnsPoint)
-ImVec2 sWinMin[2], sWinMax[2];
+ImVec2 sWinMin[4], sWinMax[4];
 int sWinCount;
 
 void noteWindow() {
-  if (sWinCount < 2) {
+  if (sWinCount < 4) {
     sWinMin[sWinCount] = ImGui::GetWindowPos();
     sWinMax[sWinCount] = ImVec2(sWinMin[sWinCount].x + ImGui::GetWindowSize().x,
                                 sWinMin[sWinCount].y + ImGui::GetWindowSize().y);
     sWinCount++;
   }
 }
+// a question or notice over the game, the page closed (the crash notice, the stopped-on-screen window, quick resume's
+// question): it has the game's input while it is up, a finger's too (portSettingsBoxUp)
+bool sBoxUp;
+
+void boxTakesInput() {
+  sBoxUp = true;
+  PADBlockInput(true); // (every frame: the settings page, opened and closed over it, gives the pad back)
+}
+
+// It is answered: the game has the controls again, with nothing still held from before (a finger left on the
+// on-screen A would press it in the game now)
+void boxAnswered() {
+  sBoxUp = false;
+#ifdef PORT_TOUCH_OVERLAY
+  portTouchReleaseAll();
+#endif
+  PADBlockInput(false);
+  portUiReleaseInput();
+}
+
 // a touch seen: bigger text and controls. A build with the on-screen controls (phones, tablets) is one from the
 // start: the page opened before the first touch (the Start menu's row, a controller) was drawn at a desktop's size,
 // small in a phone's corner
@@ -629,12 +651,12 @@ void drawCrashNotice(float scale) {
     sHeld = true;
     ImGui::SetNextWindowFocus();
   }
-  PADBlockInput(true); // (every frame: the settings page, opened and closed over it, gives the pad back)
+  boxTakesInput();
   ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad;
   portMenuUiFrame(); // (each controller's own confirm and back)
   const int pick = portRecoveryDraw(sResume, scale, false, noteWindow); // (its place: touches go to it)
   if (pick == 1) {
-    portWarpRequestResume(sResume.path.c_str(), sResume.slot);
+    portWarpRequestContinue(sResume.path.c_str(), sResume.slot); // (the card brought from another device: asked first)
   } else if (pick >= 3 && pick - 3 < int(sResume.snaps.size())) {
     // a crash-safe snapshot, a few minutes earlier (port/include/port/soft_crash.h), as the file it came from
     const PortRecoverySnap& snap = sResume.snaps[size_t(pick - 3)];
@@ -643,8 +665,7 @@ void drawCrashNotice(float scale) {
   if (pick != 0) {
     portCrashReportDismiss();
     sHeld = false;
-    PADBlockInput(false);
-    portUiReleaseInput(); // (the game has the controls again)
+    boxAnswered();
   }
 }
 
@@ -659,14 +680,13 @@ void drawSoftCrashWindow(float scale) {
   const int shown = portSoftCrashWindowDraw(scale, PORT_GAME_ID, false, noteWindow);
   if (shown == 0) {
     sHeld = true;
-    PADBlockInput(true);
+    boxTakesInput();
     ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad;
     portMenuUiFrame(); // (each controller's own confirm and back)
   } else {
     if (sHeld) {
       sHeld = false;
-      PADBlockInput(false);
-      portUiReleaseInput();
+      boxAnswered();
     } else if (!sGone) {
       // (no window to show: the navigation set above, before it said so, goes. Left on every frame, a
       // controller's press woke ImGui's navigation in play, which then took the keyboard: the map
@@ -680,6 +700,57 @@ void drawSoftCrashWindow(float scale) {
   int slot = 3;
   if (portSoftCrashTakeContinue(&gameId, &path, &slot) && gameId == PORT_GAME_ID) {
     portWarpRequestResume(path.c_str(), slot);
+  }
+}
+
+// Quick resume's save was about to load over a card with a newer save of its file (portWarpAsking: another device's,
+// brought by save sync as the game started): the launcher's Continue question (drawContinueAsk), over the game's title.
+// "Load your save as usual" has the focus, and is what the way back means
+void drawContinueQuestion(float scale) {
+  static bool sHeld;
+  int slot = 0;
+  if (!portWarpAsking(&slot)) {
+    return;
+  }
+  const bool first = !sHeld;
+  sHeld = true;
+  if (first) {
+    ImGui::SetNextWindowFocus();
+    std::printf("[warp] asked: quick resume's save, or file %d as usual\n", slot + 1);
+    std::fflush(stdout);
+  }
+  boxTakesInput();
+  ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad;
+  portMenuUiFrame();
+  const ImVec2 display = ImGui::GetIO().DisplaySize;
+  ImGui::SetNextWindowPos(ImVec2(display.x * 0.5f, display.y * 0.5f), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+  ImGui::SetNextWindowSize(ImVec2(std::min(display.x - 32.f, 600.f * scale), 0.f), ImGuiCond_Always);
+  bool go = false, load = false;
+  const std::string id = std::string(portTr("Continue")) + "##continue_question";
+  if (ImGui::Begin(id.c_str(), nullptr, ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoResize |
+                                            ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings)) {
+    ImGui::SetWindowFontScale(scale);
+    noteWindow(); // (touches go to it)
+    ImGui::TextWrapped(portTr("File %d on the memory card has changed since you left off here. Continue goes back to "
+                              "where you left off, and your next save then replaces the changed file."),
+                       slot + 1);
+    ImGui::Spacing();
+    load = portui::button(portTrLabel("Load your save as usual##continue_question_load"));
+    portui::notePlaceHere("Continue question/Load"); // (a test's tap on it)
+    if (first) {
+      ImGui::SetItemDefaultFocus();
+    }
+    go = portui::button(portTrLabel("Continue##continue_question_go"));
+    portui::notePlaceHere("Continue question/Continue");
+    load = load || (!first && !go && (ImGui::IsKeyPressed(ImGuiKey_Escape, false) || ImGui::IsMouseClicked(3)));
+  }
+  ImGui::End();
+  if (go || load) {
+    std::printf("[warp] answered: %s\n", go ? "Continue" : "the save as usual");
+    std::fflush(stdout);
+    portWarpAnswer(go ? 1 : 0);
+    sHeld = false;
+    boxAnswered();
   }
 }
 
@@ -704,7 +775,7 @@ void cloudSection(PortSettings* s) {
   }
 #if TARGET_OS_IPHONE
   note("Your saves are kept the same as in a folder in iCloud Drive (pick the TTYD folder the Mac version "
-       "uses to share them). The newer copy of each save wins; replaced saves are kept in Backups.");
+       "uses to share them). When both copies changed, you're asked which to keep; the other is kept in Backups.");
   if (ImGui::Button(trl(portCloudAvailable() ? "Choose another iCloud Drive folder" : "Choose an iCloud Drive folder"))) {
     portCloudPickFolder();
   }
@@ -714,7 +785,7 @@ void cloudSection(PortSettings* s) {
   }
 #elif defined(__APPLE__)
   note("Your saves are kept the same as in iCloud Drive's TTYD folder (choose that folder on an iPhone or iPad "
-       "to share them). The newer copy of each save wins; replaced saves are kept in Backups.");
+       "to share them). When both copies changed, you're asked which to keep; the other is kept in Backups.");
 #elif defined(__ANDROID__)
   // Android: a folder picked with Android's own picker (port/android/native/folder_sync_android.c)
   note("Your saves are kept the same as in a folder a sync app keeps across your devices: Google Drive, Dropbox, "
@@ -737,7 +808,7 @@ void cloudSection(PortSettings* s) {
   // Windows and Linux: any folder a sync service keeps (port/src/aurora/folder_sync_aurora.c)
   note("Your saves are kept the same as in a folder a sync service keeps the same across computers: OneDrive, "
        "Dropbox, Google Drive, Syncthing, or iCloud for Windows' iCloud Drive (its TTYD folder, to share them "
-       "with a Mac or an iPhone). The newer copy of each save wins; replaced saves are kept in Backups.");
+       "with a Mac or an iPhone). When both copies changed, you're asked which to keep; the other is kept in Backups.");
   if (ImGui::Button(trl(portCloudAvailable() ? "Choose another folder" : "Choose a folder"))) {
     portCloudPickFolder();
   }
@@ -1230,22 +1301,9 @@ const bool sFpsPoster = (portUiAddPoster(drawFps), true); // (posted in the game
 
 
 // Archipelago (port/archipelago/ttyd_ap.h): the seed, applied at start,
-// and the multiworld server's address, slot and password.
-char sSeedPickError[1024];   // the seed dialog couldn't show (portPickerError's text), from its thread
-SDL_AtomicInt sSeedPickFailed; // 1: sSeedPickError written, not shown yet
-std::string sSeedPickShown;    // on the tab, under the button
-
-void seedChosen(void*, const char* const* files, int) {
-  if (files == nullptr) { // (an error, not a cancel)
-    if (SDL_GetAtomicInt(&sSeedPickFailed) == 0) {
-      portPickerError(sSeedPickError, sizeof(sSeedPickError), nullptr);
-      SDL_SetAtomicInt(&sSeedPickFailed, 1);
-    }
-  } else if (files[0] != nullptr) {
-    portApSetSeed(files[0]);
-  }
-}
-
+// and the multiworld server's address, slot and password. The seed file is
+// chosen as in the Start menu's page (features/ap_seed_file.h): the system's
+// picker on every platform, the file copied into the user folder and checked.
 void archipelagoTab() {
   static char server[128], slot[64], password[64];
   static bool filled;
@@ -1257,22 +1315,37 @@ void archipelagoTab() {
        "game's start; its randomizer mod, the TTYD AP mod, comes as a code mod.");
   ImGui::TextWrapped(portTr("Status: %s"), portApStatus());
   ImGui::Separator();
-  ImGui::TextWrapped(portTr("Seed: %s"), portApSeedPath()[0] != '\0' ? portApSeedPath() : "(none)");
-#if !defined(__ANDROID__) && !(defined(__APPLE__) && TARGET_OS_IPHONE)
+  port_ap_seed::work();
+  const port_ap_seed::Summary& seed = port_ap_seed::chosen();
+  if (portApSeedPath()[0] == '\0') {
+    ImGui::TextWrapped(portTr("Seed: %s"), portTr("None"));
+  } else if (seed.ok) {
+    ImGui::TextWrapped(portTr("Seed: %s"), seed.seedName.c_str());
+    ImGui::TextWrapped("%s", portTrf("%s, slot %d", seed.playerName.c_str(), seed.slot));
+  } else {
+    ImGui::TextWrapped("%s", portTr("The chosen seed can't be read."));
+  }
+  ImGui::BeginDisabled(port_ap_seed::busy());
   if (portui::button(portTrLabel("Choose a seed..."))) {
-    static const SDL_DialogFileFilter kFilter[] = {{"Archipelago seed", "apttyd"}};
-    sSeedPickShown.clear();
-    portShowOpenFileDialog(seedChosen, nullptr, SDL_GetKeyboardFocus(), kFilter, 1, nullptr, false);
+    port_ap_seed::pick();
   }
-  ImGui::SameLine();
-#endif
+  ImGui::EndDisabled();
+  if (portApSeedPath()[0] != '\0') {
+    portui::sameLineOrButton(portTrLabel("Clear the seed"));
+    if (portui::button(portTrLabel("Clear the seed"))) {
+      port_ap_seed::clear();
+    }
+  }
   note("A new seed applies at the next start.");
-  if (SDL_GetAtomicInt(&sSeedPickFailed) != 0) {
-    sSeedPickShown = sSeedPickError;
-    SDL_SetAtomicInt(&sSeedPickFailed, 0);
+  if (!port_ap_seed::outcome().empty()) {
+    ImGui::TextWrapped("%s", portTr(port_ap_seed::outcome().c_str()));
+    if (!port_ap_seed::outcomeDetail().empty()) ImGui::TextWrapped("%s", port_ap_seed::outcomeDetail().c_str());
   }
-  if (!sSeedPickShown.empty()) {
-    ImGui::TextWrapped("%s", sSeedPickShown.c_str());
+  if (seed.ok && !seed.options.empty() && ImGui::TreeNode(portTrLabel("Seed's options"))) {
+    for (const auto& [name, value] : seed.options) {
+      ImGui::BulletText("%s: %s", name.c_str(), value == "On" || value == "Off" ? portTr(value.c_str()) : value.c_str());
+    }
+    ImGui::TreePop();
   }
   ImGui::InputText(portTrLabel("Server"), server, sizeof(server));
   ImGui::InputText(portTrLabel("Slot"), slot, sizeof(slot));
@@ -3246,7 +3319,7 @@ extern "C" int portSettingsLayoutCheck(void) {
 // last two frames (the page open, the row in sight); 0 when it isn't
 extern "C" int portSettingsRowAt(const char* name, float* fx, float* fy) {
   const ImVec2 size = ImGui::GetIO().DisplaySize;
-  if (!sOpen || size.x <= 0.f || size.y <= 0.f) {
+  if (!(sOpen || sBoxUp) || size.x <= 0.f || size.y <= 0.f) {
     return 0;
   }
   for (const RowPlace& p : rowPlaces()) {
@@ -3260,6 +3333,9 @@ extern "C" int portSettingsRowAt(const char* name, float* fx, float* fy) {
       *fy = p.mid.y / size.y;
       return 1;
     }
+  }
+  if (!sOpen) {
+    return 0; // (a question over the game: its own buttons alone)
   }
   // not drawn: a row of another page (or tab) since the regroup. The page turns to it (the row's label, or a
   // choice's "Label/Choice"), and the flow finds it there on a later frame.
@@ -3683,11 +3759,22 @@ extern "C" int portSettingsOwnsPoint(float x, float y) {
   return 0;
 }
 
+// A question or notice over the game has its input: the on-screen controls do nothing but open Settings, and are
+// drawn under it (touch_overlay.cpp)
+extern "C" int portSettingsBoxUp(void) {
+  return sBoxUp && !sOpen ? 1 : 0;
+}
+
+void portUiNoteWindow() {
+  noteWindow();
+}
+
 bool gPortLauncherShown;
 
 namespace {
 
-// Touches as ImGui's mouse while the launcher or the settings page is shown:
+// Touches as ImGui's mouse while the launcher or the settings page is shown, and on any window noted over the
+// game (noteWindow: a question at the title, the crash notice):
 // Aurora turns SDL's touch-to-mouse events off (the game takes touches as
 // its own), so ImGui saw none. One finger: down presses where it lands, up
 // releases there (a tap); a drag mostly up or down scrolls the window under
@@ -3714,16 +3801,36 @@ bool inHoldArea(ImVec2 p) {
   return false;
 }
 
+// a finger landing at p is Dear ImGui's (a list open out of a window over the game reaches past it: its touches too)
+bool touchIsUi(ImVec2 p) {
+  return sOpen || gPortLauncherShown || portFileBrowserShown() || portSettingsOwnsPoint(p.x, p.y) ||
+         (sWinCount > 0 && ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopup));
+}
+
+// the finger that drove Dear ImGui is gone without its up (lost while the app was away): its press let go, on nothing
+void touchForget() {
+  if (sTouchDown && ImGui::GetCurrentContext() != nullptr) {
+    ImGuiIO& io = ImGui::GetIO();
+    io.AddMousePosEvent(-FLT_MAX, -FLT_MAX);
+    io.AddMouseButtonEvent(ImGuiMouseButton_Left, false);
+  }
+  sTouchDown = false;
+}
+
 void touchToMouse(const SDL_Event* e) {
-  if (ImGui::GetCurrentContext() == nullptr || !(sOpen || gPortLauncherShown)) {
+  if (ImGui::GetCurrentContext() == nullptr) {
     sTouchDown = false;
     return;
   }
   ImGuiIO& io = ImGui::GetIO();
   const ImVec2 p(e->tfinger.x * io.DisplaySize.x, e->tfinger.y * io.DisplaySize.y);
   if (e->type == SDL_EVENT_FINGER_DOWN) {
-    if (sTouchDown) {
+    if (sTouchDown && e->tfinger.fingerID != sTouchFinger) {
       return; // a second finger: the first one drives
+    }
+    touchForget();
+    if (!touchIsUi(p)) {
+      return; // the game's (one that landed on a window is followed to its end, the window closed or not)
     }
     sTouchDown = true;
     sTouchScroll = false;
@@ -3783,6 +3890,9 @@ extern "C" void portSettingsEvent(const void* sdlEvent) {
   if (e->type == SDL_EVENT_FINGER_DOWN || e->type == SDL_EVENT_FINGER_MOTION || e->type == SDL_EVENT_FINGER_UP ||
       e->type == SDL_EVENT_FINGER_CANCELED) {
     touchToMouse(e);
+  } else if (e->type == SDL_EVENT_WINDOW_FOCUS_LOST || e->type == SDL_EVENT_WILL_ENTER_BACKGROUND ||
+             e->type == SDL_EVENT_DID_ENTER_FOREGROUND) {
+    touchForget();
   }
   portMenuUiEvent(sdlEvent); // a controller's confirm and back, as its own (menu_buttons.cpp)
   if (portPadKeyboardEvent(sdlEvent)) {
@@ -3791,6 +3901,9 @@ extern "C" void portSettingsEvent(const void* sdlEvent) {
       std::fflush(stdout);
     }
     return; // the on-screen keyboard's, while a text field is typed in with a controller (pad_keyboard.cpp)
+  }
+  if (portFileBrowserKeeps(sdlEvent)) {
+    return; // the file browser's, while it is up (file_browser.cpp)
   }
   portBindingsPageEvent(sdlEvent); // (the Bindings page: the top button switches its view)
   if (portMenuTypingEvent(sdlEvent)) {
@@ -3972,6 +4085,7 @@ extern "C" void portSettingsDraw(void) {
   PortSettings* s = portSettings();
   static bool sChecked;
   sWinCount = 0;
+  sBoxUp = false; // (set again by the one that is up)
   if (!sChecked) {
     sChecked = true;
     if (SDL_getenv("TTYD_SETTINGS_OPEN") != nullptr) { // tests: the page open from the start
@@ -3992,11 +4106,42 @@ extern "C" void portSettingsDraw(void) {
     }
   }
   portSettingsCloudTick();
+  // the file browser (a picker asked from the page or the Start menu, where the system's can't open): the frame is
+  // its, over the game, which gets no input meanwhile; then the page under it, as it was
+  static bool sBrowsing;
+  if (!gPortLauncherShown && portFileBrowserFrame()) {
+    sBrowsing = true;
+    boxTakesInput();
+    ImGuiIO& io = ImGui::GetIO();
+    io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad;
+    portMenuUiFrame();
+    const float scale = launcherUiScale(sTouchDevice ? 1.6f : 1.f);
+    launcherStyleInit(scale);
+    const float edge = std::min(io.DisplaySize.x, io.DisplaySize.y) * 0.03f;
+    portFileBrowserDraw(ImVec2(edge, edge), ImVec2(io.DisplaySize.x - edge, io.DisplaySize.y - edge), scale,
+                        portMenuPadInUse() != 0, noteWindow);
+    launcherStyleEnd();
+    return;
+  }
+  if (sBrowsing) {
+    sBrowsing = false;
+    if (sOpen) {
+      PADBlockInput(true);
+    } else {
+      boxAnswered();
+    }
+  }
   if (portCrashReportPending() && !sOpen) {
 #if defined(__ANDROID__) || (defined(__APPLE__) && TARGET_OS_IPHONE)
     drawCrashNotice(1.6f);
 #else
     drawCrashNotice(sTouchDevice ? 1.6f : 1.0f);
+#endif
+  } else if (int slot = 0; !sOpen && !gPortLauncherShown && portWarpAsking(&slot)) {
+#if defined(__ANDROID__) || (defined(__APPLE__) && TARGET_OS_IPHONE)
+    drawContinueQuestion(1.6f);
+#else
+    drawContinueQuestion(sTouchDevice ? 1.6f : 1.0f);
 #endif
   } else if (!sOpen && !gPortLauncherShown) {
     // after a run that stopped on screen, the launcher left out: the undo question and the snapshots

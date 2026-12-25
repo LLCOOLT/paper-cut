@@ -1,0 +1,62 @@
+# Defeat counts and Where it's sold (port/include/port/tlog_ledger.h)
+
+Defeated:
+쓰러뜨린 수:
+
+Defeated: %d
+쓰러뜨린 수: %d
+
+Sold:
+판매:
+
+%s %d coins
+%s %d코인
+
+%s %d Star Pieces
+%s 스타 조각 %d개
+
+%s %d Piantas
+%s 칩 %d개
+
+Westside
+웨스트사이드
+
+Howz of Badges
+배지 상점
+
+Charlieton in the Pit
+100층 던전의 찰리톤
+
+Merchant
+상인
+
+Dazzle
+대즐
+
+Pianta Parlor
+놀이장
+
+Defeat counts
+쓰러뜨린 수
+
+Each Tattle Log page says how many of that foe this file has defeated. At 100 its picture gets a gold frame. The Paper Mario 64, Super Paper Mario and Sticker Star pages too.
+몬스터 도감의 각 페이지에 이 파일에서 그 적을 쓰러뜨린 수가 나옵니다. 100이 되면 그림 테두리가 금색이 됩니다. 페이퍼 마리오 64, 슈퍼 페이퍼 마리오, 스티커 스타 페이지도 마찬가지입니다.
+
+Where sold
+파는 곳
+
+An item's or badge's description ends with the shops that sell it and their prices, as each shop last had it on this file. Every shop adds the shops not visited yet, except on a randomizer or Archipelago file.
+아이템이나 배지 설명 끝에 그것을 파는 상점과 가격이 나옵니다. 이 파일에서 각 상점에 마지막으로 갔을 때의 물건입니다. 모든 상점은 아직 가지 않은 상점도 보여 줍니다(랜더마이저나 Archipelago 파일 제외).
+
+Shops visited
+가 본 상점
+
+Every shop
+모든 상점
+
+Each Tattle Log page counts the foes of its kind this file has defeated, and turns gold at 100.
+몬스터 도감의 각 페이지가 이 파일에서 쓰러뜨린 그 종류의 적을 세고, 100이 되면 금색이 됩니다.
+
+Item and badge descriptions list the shops that sell them and their prices.
+아이템과 배지 설명에 파는 상점과 가격이 나옵니다.
+

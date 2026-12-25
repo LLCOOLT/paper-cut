@@ -175,10 +175,10 @@ A Toadette in Rogueport
 Une Toadette de Port-Lacanaïe
 
 A Toad in Petalburg
-Un Toad de Pétalville
+Un Toad de Carafleur
 
 A Toadette in Petalburg
-Une Toadette de Pétalville
+Une Toadette de Carafleur
 
 A Toad in Glitzville
 Un Toad de Strassville
@@ -187,43 +187,43 @@ A Toad in Twilight Town
 Un Toad de Crépuscule
 
 A Boo in Creepy Steeple
-Un Boo du Clocher hanté
+Un Boo de l'Église Occulte
 
 A Pianta in the Pianta Parlor
 Un Pianta de la salle de jeux Pianta
 
 Petal Meadows
-Prairie Pétale
+Plaine Dragobé
 
 Petalburg
-Pétalville
+Carafleur
 
 Hooktail Castle
-Château de Dracosire
+Château de Carbocroc
 
 Boggly Woods
-Bois Brumeux
+Bois Insolites
 
 The Great Tree
-Le Grand Arbre
+Grand Arbre
 
 Twilight Town
-Crépuscule
+Penocta
 
 Creepy Steeple
-Clocher hanté
+Église Occulte
 
 Keelhaul Key
-Île de la Quille
+Île Tropatroce
 
 Poshley Heights
-Hauts-de-Chic
+Picaly Hills
 
 Fahr Outpost
-Avant-poste de Fahr
+Perduvostok
 
 Rogueport Sewers
-Égouts de Port-Lacanaïe
+Sous-sols de Port-Lacanaïe
 
 Hello there!
 Bonjour !

@@ -1,0 +1,7 @@
+# The Jukebox by chapter (qol.cpp, qol_pc.c portJukeboxUnlocked). An English line, then its translation, then a blank line.
+
+By chapter: its Shine Sprites found
+Par chapitre : ses Soleils trouvés
+
+Which tracks the Jukebox lists: those heard on this file; also, with the remake linked, a chapter's once it's done and all its Shine Sprites are found; or every track.
+Les morceaux du Jukebox : ceux entendus dans ce fichier ; avec le remake lié, aussi ceux d'un chapitre une fois terminé et tous ses Soleils trouvés ; ou tous les morceaux.

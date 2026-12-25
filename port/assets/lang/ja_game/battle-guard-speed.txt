@@ -1,0 +1,8 @@
+# Real-time guards in the Start menu, in the JP release's font (kana and its few kanji:
+# tools/port/gen_lang.py checks), words apart as the game's own text is.
+
+Real-time guards
+ガードは　ふつうの　はやさ
+
+With Faster battles on, an enemy's attack on Mario or his partner plays at normal speed, from its start until just after each guard, so you see it coming as in the original game.
+バトルを　はやく　する　とき　マリオや　なかまへの　てきの　こうげきは　はじめから　ガードの　すぐ　あとまで　ふつうの　はやさです　もとの　ゲームと　おなじように　こうげきが　見えます

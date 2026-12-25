@@ -1,0 +1,16 @@
+# Place banners (port/settings/features/place_names.cpp, port/src/aurora/place_names_aurora.c; 0.7.1): an English line, then its translation, then a blank line.
+
+More place banners
+Más carteles de lugar
+
+Places with no name banner of their own get one the first time you walk in: the sewers, the Pit of 100 Trials, the Excess Express, Flurrie's House and more, and Paper Cut's own rooms.
+Los lugares sin cartel de nombre propio reciben uno la primera vez que entras: el subsuelo, las Cien Mazmorras, el Ricachón Exprés, la Casa de Claudia y más, y las salas propias de Paper Cut.
+
+Shhwonk Fortress
+Fortaleza de Piedra
+
+Flurrie's House
+Casa de Claudia
+
+Poshley Sanctum
+Palacio de la Luz

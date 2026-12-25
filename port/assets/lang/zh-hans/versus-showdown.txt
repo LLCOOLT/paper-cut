@@ -2,7 +2,7 @@
 # versus-showdown (Glitz Pit Showdown, Champions' medals): see tools/port/gen_lang.py
 
 Glitz Pit Showdown
-Glitz Pit 决战
+斗技场决战
 
 Format
 赛制
@@ -179,10 +179,10 @@ Every pair of players fights once; the most wins take the belt.
 每对玩家各战一次；胜场最多者获得冠军腰带。
 
 A night at the Glitz Pit: a best-of set between the brothers, or 2 to 4 players passing the controllers, winner stays on or a round robin. Grubba draws a card for each bout, the crowd cheers style, and the record is kept.
-Glitz Pit 之夜：兄弟间的多局制系列赛，或 2 到 4 名玩家交接手柄，胜者留场或循环赛。Grubba 每场抽一张卡，观众为花样欢呼，并保留战绩。
+斗技场之夜：兄弟间的多局制系列赛，或 2 到 4 名玩家交接手柄，胜者留场或循环赛。Grubba 每场抽一张卡，观众为花样欢呼，并保留战绩。
 
 Set it up in the Start menu: Modes, Glitz Pit Showdown, and the Versus battle page's last row.
-在开始菜单中设定：模式，Glitz Pit 决战，以及对战页面的最后一行。
+在开始菜单中设定：模式，斗技场决战，以及对战页面的最后一行。
 
 Sets won, Mario's side and Luigi's:
 赢得的系列赛，马力欧一方和路易吉一方：

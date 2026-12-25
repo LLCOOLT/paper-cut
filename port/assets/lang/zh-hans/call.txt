@@ -1,0 +1,64 @@
+# Come to me, Go to them, Call everyone (port/src/common/statesync_call_pc.inc), in 简体中文: an English line, then its translation, then a blank line.
+
+Come to me
+到我这里来
+
+They're asked, and land beside you when they say yes.
+会先询问对方，同意后就会出现在你身边。
+
+Go to them
+去对方那里
+
+You land beside them: good when you're stuck.
+你会出现在对方身边：卡住时很有用。
+
+Call everyone
+呼叫所有人
+
+Everyone is asked to come to you.
+询问每个人是否到你这里来。
+
+Called.
+已呼叫。
+
+You land there once the menu is closed.
+关闭菜单后你就会到那里。
+
+They play Mario, who leads the way: go to them instead.
+对方扮演带路的马力欧：还是你过去吧。
+
+Their Paper Cut doesn't take calls yet.
+对方的 Paper Cut 还不能接收呼叫。
+
+Not in a room that anyone can find.
+任何人都能找到的房间里不行。
+
+One call every 10 seconds.
+每 10 秒只能呼叫一次。
+
+They're not here now.
+对方现在不在这里。
+
+Come over?
+过去吗？
+
+%s calls you. You land beside them.
+%s 在叫你。你会出现在其身边。
+
+Go
+过去
+
+%s is coming.
+%s 来了。
+
+%s: not now.
+%s：现在不行。
+
+%s is busy now.
+%s 现在正忙。
+
+%s can't come.
+%s 来不了。
+
+Go to Mario
+去马力欧身边

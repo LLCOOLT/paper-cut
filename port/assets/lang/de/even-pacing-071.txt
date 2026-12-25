@@ -1,0 +1,7 @@
+# Even frame pacing (Display > Frame rate; port/settings/features/display.cpp): an English line, then its translation, then a blank line (Deutsch)
+
+Even frame pacing
+Gleichmäßige Bildausgabe
+
+A frame that is ready early waits a moment for its turn, so frames reach the screen evenly spaced: smoother motion, for a millisecond or two more delay.
+Ein Bild, das früh fertig ist, wartet kurz, bis es dran ist, damit die Bilder gleichmäßig auf den Bildschirm kommen: flüssigere Bewegung, dafür ein bis zwei Millisekunden mehr Verzögerung.

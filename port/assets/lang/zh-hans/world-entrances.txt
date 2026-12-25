@@ -5,7 +5,7 @@ Modes in the world
 世界中的模式
 
 The modes have places in the game's rooms too: the Glitz Pit's clerk books its fights, the Pit's attendant its floors, Merlon's school its puzzles; talk to one to start its mode.
-模式在游戏的房间里也有自己的地方：Glitz Pit 的接待员安排比赛，地下城的管理员安排楼层，Merlon 的学校提供谜题；与其交谈即可开始对应的模式。
+模式在游戏的房间里也有自己的地方：斗技场的接待员安排比赛，地下城的管理员安排楼层，Merlon 的学校提供谜题；与其交谈即可开始对应的模式。
 
 THIS WEEK'S BILL\nThree modes are on the bill this week: a run in each pays a bonus. Tickets at the usher by the Pianta Parlor, on the west side.
 本周节目单\n本周节目单上有三个模式：每个模式挑战一次都有奖励。门票在西侧 Pianta Parlor 旁的引座员处。
@@ -26,22 +26,22 @@ FORTUNES TOLD\nSee your story told another way: new foes, a badge draft, a harde
 占卜\n换一种方式体验你的故事：新的敌人、徽章选秀、更艰难的道路。
 
 Down this pipe, the Pit of 100 Trials. Looking for something deeper? Or a tour of the old floors?
-这根水管下面是 Pit of 100 Trials。想找更深的地方？还是想参观旧楼层？
+这根水管下面是100层地下城。想找更深的地方？还是想参观旧楼层？
 
 STAGE DOOR\nThe Door opened onto every chapter. Play one again, take a bow, or visit your trophies.
 后台门\n那扇门通往每一个章节。再玩一次、谢幕，或去看看你的奖杯。
 
 Welcome to the Glitz Pit! Booking a fight? The career, the endless ring, the bosses, or a friend?
-欢迎来到 Glitz Pit！要报名比赛吗？生涯、无尽擂台、头目，还是朋友？
+欢迎来到斗技场！要报名比赛吗？生涯、无尽擂台、头目，还是朋友？
 
 Welcome to the Glitz Pit! Booking a fight? The career, the endless ring, or the bosses?
-欢迎来到 Glitz Pit！要报名比赛吗？生涯、无尽擂台，还是头目？
+欢迎来到斗技场！要报名比赛吗？生涯、无尽擂台，还是头目？
 
 Welcome to the Glitz Pit! Booking a fight? The career, the bosses, or a friend?
-欢迎来到 Glitz Pit！要报名比赛吗？生涯、头目，还是朋友？
+欢迎来到斗技场！要报名比赛吗？生涯、头目，还是朋友？
 
 Welcome to the Glitz Pit! Booking a fight? The career or the bosses?
-欢迎来到 Glitz Pit！要报名比赛吗？生涯，还是头目？
+欢迎来到斗技场！要报名比赛吗？生涯，还是头目？
 
 RAID BOSS\nThis week's showdown: everyone against one boss. Bring friends, or go it alone.
 突袭头目\n本周的决战：所有人对抗一个头目。带上朋友，或者独自挑战。

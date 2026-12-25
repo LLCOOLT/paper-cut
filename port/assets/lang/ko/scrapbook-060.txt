@@ -23,7 +23,7 @@ End of chapter %d
 챕터 %d 끝
 
 Back in Rogueport
-Rogueport(으)로 귀환
+부랑배 타운(으)로 귀환
 
 Mario's adventure in numbers
 숫자로 보는 마리오의 모험

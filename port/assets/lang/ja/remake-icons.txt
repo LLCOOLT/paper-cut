@@ -18,8 +18,8 @@ The remake's icons are there.
 That folder has packed game files, which Paper Cut never opens. Pick the folder already extracted from your copy.
 そのフォルダには圧縮されたゲームファイルがあり、Paper Cutは開きません。取り出し済みのフォルダを選んでください。
 
-The remake's icons aren't in that folder. Pick the extracted folder that has ui/icon in it.
-そのフォルダにリメイクのアイコンがありません。ui/iconを含む取り出し済みのフォルダを選んでください。
+The remake's icons aren't in that folder. Pick the remake's whole romfs folder: ui/icon is one of the folders in it.
+このフォルダにはリメイクのアイコンがありません。リメイクの romfs フォルダ全体を選んでください。ui/icon はその中のフォルダのひとつです。
 
 Ready: %d icons.
 準備完了：アイコン%d個。

@@ -83,7 +83,7 @@ Return to %s; the map points to %s next.
 Ga terug naar %s; de kaart wijst nu naar %s.
 
 The second star rests inside a great tree in %s.
-De tweede ster ligt in een Great Tree in %s.
+De tweede ster ligt in een Grote boom in %s.
 
 Find a way into %s, with help from the woods' residents.
 Vind een weg naar %s, met hulp van de bewoners van het bos.

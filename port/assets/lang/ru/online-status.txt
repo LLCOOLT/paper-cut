@@ -129,3 +129,12 @@ The room is full: trying again...
 
 Copied for your report. Nothing was sent.
 Скопировано для отчёта. Ничего не отправлено.
+
+Online play stops in about %d minutes, for today. Save now.
+Онлайн-игра на сегодня закончится примерно через %d мин. Сохранись сейчас.
+
+Online play stops in a moment, for today. Save now.
+Онлайн-игра на сегодня сейчас закончится. Сохранись сейчас.
+
+Online play stops soon: the free relay's day is used up. It starts again at %s your time.
+Онлайн-игра скоро закончится: день бесплатного ретранслятора исчерпан. Он начнётся заново в %s по твоему времени.

@@ -1,0 +1,11 @@
+# DRAFT, review: pending. Machine-assisted Dutch for Paper Cut's own menus: every line below needs a native speaker's review (docs/TRANSLATING.md, nl/GLOSSARY.md).
+# 0.7.1: Direct connection's choices (port/include/port/online_direct.h): an English line, then its translation, then a blank line.
+
+Friends' rooms
+Kamers van vrienden
+
+All rooms
+Alle kamers
+
+Connect straight to the host's game when both networks allow it and both players want it: quicker. The other players' games can see your internet address. Friends' rooms: only rooms joined by their code, never listed ones. If it can't connect or drops, the room carries on by itself.
+Rechtstreeks met het spel van de host verbinden als beide netwerken het toestaan en beide spelers het willen: sneller. De spellen van de andere spelers kunnen je internetadres zien. Kamers van vrienden: alleen kamers waar je met een code binnenkomt, nooit kamers uit de lijst. Lukt het niet of valt het weg, dan gaat de kamer vanzelf door.

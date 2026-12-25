@@ -123,5 +123,5 @@ Conferir e enviar
 None for this board yet (finished runs of this version are kept in the replays folder).
 Nenhuma para este placar ainda (as partidas terminadas desta versão ficam na pasta de replays).
 
-Check and upload plays the run back (the game starts again): only a run that plays out the same goes on the board, with your name from the Online tab.
-Conferir e enviar reproduz a partida (o jogo reinicia): só uma partida que se repete igual entra no placar, com o seu nome da aba Online.
+Check and upload plays the run back (the game starts again): only a run that plays out the same goes on the board, with your name from the Multiplayer tab.
+Conferir e enviar reproduz a partida (o jogo reinicia): só uma partida que se repete igual entra no placar, com o seu nome da aba Multijogador.

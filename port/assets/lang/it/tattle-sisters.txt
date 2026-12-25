@@ -1,0 +1,28 @@
+# The Tattle Log's Super Paper Mario and Sticker Star logs (port/src/aurora/tattle_sisters_aurora.c)
+
+Not met yet. Super Paper Mario's enemies turn up in about half the fights of the Pits, Master Quest, the boss rush, the Paper Tower, the raid and the roguelike.
+Non ancora incontrato. I nemici di Super Paper Mario compaiono in circa metà delle lotte delle Fosse, di Master Quest, della sfida dei boss, della Torre di carta, del raid e del roguelike.
+
+The same enemy as this game's %s, as Super Paper Mario draws it. Max HP is %d, Attack is %d, and Defense is %d.
+Lo stesso nemico del %s di questo gioco, come lo disegna Super Paper Mario. PV max: %d, Attacco: %d, Difesa: %d.
+
+One of Super Paper Mario's own enemies. Here it fights with the moves of a %s. Max HP is %d, Attack is %d, and Defense is %d.
+Un nemico tutto di Super Paper Mario. Qui lotta con le mosse di un %s. PV max: %d, Attacco: %d, Difesa: %d.
+
+Not tattled yet. Have Goombella tattle it in its fight in Star Haven.
+Non ancora descritto. Fai usare Enciclopedia a Goombella nella sua battaglia al Rifugio Stellare.
+
+Not met yet. Ask Mr. L in Star Haven for his rematch.
+Non ancora incontrato. Chiedi a Mr. L la sua rivincita al Rifugio Stellare.
+
+Not met yet. It waits in Star Haven, above the clouds, reached from Rogueport's plaza.
+Non ancora incontrato. Aspetta nel Rifugio Stellare, sopra le nuvole, raggiungibile dalla piazza di Malalella.
+
+Not met yet. It comes to Star Haven after chapter %d.
+Non ancora incontrato. Arriva al Rifugio Stellare dopo il capitolo %d.
+
+A Super Paper Mario boss
+Un boss di Super Paper Mario
+
+A Sticker Star boss
+Un boss di Sticker Star

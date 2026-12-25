@@ -99,26 +99,14 @@ Verbinden
 Split back
 Trennen
 
-Left and right: the game's badges in the bag. {A}: the next.
-Links und rechts: die Orden des Spiels im Beutel. {A}: der nächste.
-
-The badge whose effects join the first's.
-Der Orden, dessen Wirkung zum ersten kommt.
-
 Coins (10 a BP of the result) or Star Pieces (one for every two BP).
 Münzen (10 je OP des Ergebnisses) oder Sternsplitter (einer je zwei OP).
 
 One badge that does both: their BP together, a quarter off. {A} twice.
 Ein Orden, der beides kann: beide OP zusammen, ein Viertel weniger. Zweimal {A}.
 
-Left and right: the combined badges in the bag. {A}: the next.
-Links und rechts: die verbundenen Orden im Beutel. {A}: der nächste.
-
 Gives back its two badges, free. {A} twice.
 Gibt seine zwei Orden zurück, kostenlos. Zweimal {A}.
-
-%s, %d BP
-%s, %d OP
 
 Star Pieces (%d held)
 Sternsplitter (%d da)
@@ -141,3 +129,8 @@ Münzen (%d da)
 {X} Fuse badges
 {X} Orden verschmelzen
 
+Pick one from the list.
+Wähle einen aus der Liste.
+
+No badges in the bag.
+Keine Orden im Beutel.

@@ -1,0 +1,41 @@
+# Paper Cut: Archipelago: whose file is in play (0.7.1), and the quiz's host gone: an English line, then its translation, then a blank line.
+# (tools/port/gen_lang.py makes port/settings/lang_tables.inc.)
+
+This file has a randomizer of its own: start a new file for Archipelago.
+Dieser Spielstand hat einen eigenen Randomizer: Starte für Archipelago einen neuen.
+
+The seed file chosen is for another room or slot: choose this slot's, or clear it, then start again.
+Die gewählte Seed-Datei gehört zu einem anderen Raum oder Slot: Wähle die dieses Slots oder entferne sie, dann starte neu.
+
+Is this file your Archipelago slot's? Say so on the Archipelago page. Until then nothing is sent or given.
+Gehört dieser Spielstand zu deinem Archipelago-Slot? Sag es auf der Archipelago-Seite. Bis dahin wird nichts gesendet oder gegeben.
+
+Yes, it is
+Ja, das ist er
+
+Is this the file for your Archipelago slot %s? If it is, what it found is sent to the room and the slot's items come here.
+Ist das der Spielstand für deinen Archipelago-Slot %s? Wenn ja, gehen seine Funde an den Raum und die Items des Slots kommen hierher.
+
+This file has played Archipelago before. Is it the one for your slot %s? If it is, what it found is sent to the room and the slot's items come here.
+Dieser Spielstand hat schon Archipelago gespielt. Ist es der für deinen Slot %s? Wenn ja, gehen seine Funde an den Raum und die Items des Slots kommen hierher.
+
+Use this file for the slot
+Diesen Spielstand nutzen
+
+What this file found is sent to the room, for good, and the slot's items come here. Press {A} twice.
+Die Funde dieses Spielstands gehen endgültig an den Raum, und die Items des Slots kommen hierher. Drücke zweimal {A}.
+
+This slot's: what you find goes to the room, its items come here.
+Der dieses Slots: Deine Funde gehen an den Raum, seine Items kommen hierher.
+
+Not this slot's: nothing is sent or given. Load the slot's file or start a new one.
+Nicht der dieses Slots: Nichts wird gesendet oder gegeben. Lade den Spielstand des Slots oder starte einen neuen.
+
+This slot's
+Von diesem Slot
+
+Not the slot's
+Nicht vom Slot
+
+The host is gone: the quiz is over.
+Der Host ist weg: Das Quiz ist vorbei.

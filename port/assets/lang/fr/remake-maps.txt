@@ -12,8 +12,8 @@ Les salles de tuyaux du Director's Cut s'ouvrent depuis la salle devant le Donjo
 The remake's pipe room
 La salle des tuyaux du remake
 
-The sewers' two warp pipe rooms, with the pipes to the towns of chapters 1, 2, 5 and 6, get the rest of the remake's pipe room: a pipe to Rogueport once chapter 1 is over, and one to the town of chapters 3, 4 and 7 each once that chapter is over.
-Les deux salles de tuyaux de téléportation des sous-sols, avec les tuyaux vers les villes des chapitres 1, 2, 5 et 6, reçoivent le reste de la salle des tuyaux du remake : un tuyau vers Port-Lacanaïe une fois le chapitre 1 terminé, et un vers la ville des chapitres 3, 4 et 7 une fois chacun terminé.
+The sewers' two warp pipe rooms as in the remake: a numbered pipe to each chapter's town and one back there, open once that chapter is over, and a pipe to Rogueport by a blue switch.
+Les deux salles de tuyaux de téléportation des sous-sols comme dans le remake : un tuyau numéroté vers la ville de chaque chapitre et un pour en revenir, ouverts une fois ce chapitre terminé, et un tuyau vers Port-Lacanaïe par un interrupteur bleu.
 
 The remake's shortcut pipes
 Les tuyaux raccourcis du remake
@@ -36,8 +36,8 @@ Des tuyaux pour les longs allers-retours : Penocta et l'Eglise Occulte dans les 
 Keelhaul Key and the Grotto
 Ile Tropatroce et la grotte
 
-Jump stands between the castaways' camp and Skull Rock once Bobbery has joined, the Pirate's Grotto's floating barrels back after chapter 5 (two, as in the remake), and the jungle's Fuzzies stay. The barrels and the Fuzzies from the next room.
-Des tremplins entre le camp des naufragés et le rocher à tête de mort une fois Bombart dans l'équipe, les tonneaux flottants de la Grotte Pirate de retour après le chapitre 5 (deux, comme dans le remake), et les Fuzzy de la jungle restent. Les tonneaux et les Fuzzy à partir de la salle suivante.
+Jump stands between the castaways' camp and Skull Rock once Bobbery has joined, the Pirate's Grotto's floating barrels back after chapter 5 (two, as in the remake), and the jungle's Fuzzies stay. After chapter 5, Sushie can also swim from the Grotto's hidden dock, where Cortez's ship lay, out to the beach. The barrels, the Fuzzies and that way out from the next room.
+Des tremplins entre le camp des naufragés et le rocher à tête de mort une fois Bombart dans l'équipe, les tonneaux flottants de la Grotte Pirate de retour après le chapitre 5 (deux, comme dans le remake), et les Fuzzy de la jungle restent. Après le chapitre 5, Sushie peut aussi nager du quai caché de la grotte, où était le navire de Cortez, jusqu'à la plage. Les tonneaux, les Fuzzy et ce passage à partir de la salle suivante.
 
 Jump down the Steeple's stairs
 Sauter des escaliers de l'église
@@ -54,8 +54,8 @@ Au chapitre 7, l'indice de Carafleur suffit pour celui de Penocta : Yunnanville 
 New Save and Heart Blocks
 Nouveaux Blocs de sauvegarde et Blocs Coeur
 
-The Save Blocks and Heart Blocks the remake added: Boggly Woods, Twilight Trail, the Steeple, the Pirate's Grotto, the Excess Express, Riverside Station, the X-Naut Fortress and the Palace of Shadow.
-Les Blocs de sauvegarde et Blocs Coeur ajoutés par le remake : Bois Insolites, Chemin Penocta, Eglise Occulte, Grotte Pirate, Cresus'Express, Gare de Riverside, Repaire Mégacruxis et Palais des Ténèbres.
+The Save Blocks and Heart Blocks the remake added: the Pit of 100 Trials' entrance, Boggly Woods, Twilight Trail, the Steeple, the Pirate's Grotto, the Excess Express, Riverside Station, the X-Naut Fortress and the Palace of Shadow.
+Les Blocs de sauvegarde et Blocs Coeur ajoutés par le remake : entrée du Donjon aux 100 étages, Bois Insolites, Chemin Penocta, Eglise Occulte, Grotte Pirate, Cresus'Express, Gare de Riverside, Repaire Mégacruxis et Palais des Ténèbres.
 
 New ambush battles
 Nouvelles embuscades
@@ -75,7 +75,7 @@ Où veux-tu aller ?
 Stay here
 Rester ici
 
-Stop at Riverside Station on the way?
+Stop at Riverside Station\non the way?
 S'arrêter à la Gare de Riverside ?
 
 Stop at Riverside

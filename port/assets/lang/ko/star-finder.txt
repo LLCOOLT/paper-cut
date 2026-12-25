@@ -1,0 +1,14 @@
+# star-finder: the Star Finder badge (star_finder_pc.c, star_finder.cpp); see tools/port/gen_lang.py
+
+Star Finder
+별 탐지기
+
+Chimes near Star Pieces and Shine Sprites not yet found.
+못 찾은 Star Piece와 Shine Sprite 근처에서 울림.
+
+Dazzle in Rogueport's underground gives you the Star Finder badge (1 BP). Worn, it chimes near a Star Piece or Shine Sprite of the room not found yet, faster the closer you get.
+부랑배 타운 지하의 Dazzle이 별 탐지기 배지(BP 1)를 줍니다. 달면 방 안에서 아직 찾지 않은 Star Piece나 Shine Sprite 근처에서 울리며, 가까이 갈수록 빨라집니다.
+
+Dazzle has a badge that chimes near Star Pieces and Shine Sprites not found yet: Settings, Extras, New badges and dishes.
+Dazzle에게 아직 찾지 않은 Star Piece와 Shine Sprite 근처에서 울리는 배지가 있습니다: 설정, 추가 요소, 새 배지와 요리.
+

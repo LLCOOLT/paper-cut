@@ -14,6 +14,7 @@
 // disc's (port/mods/mods.cpp), and the game's language, Paper Cut's menus and the language row follow it.
 #include "port/labs.h" // portLabOn
 #include "port/offscreen.h"
+#include "port/safe_path.h"
 #include "port/patch_apply.h"
 #include "port/savestate.h" // portSaveStateNotice
 #include "port/settings.h"
@@ -39,6 +40,7 @@
 #include <cstring>
 #include <filesystem>
 #include <mutex>
+#include <new>
 #include <set>
 #include <string>
 #include <vector>
@@ -225,6 +227,7 @@ std::string& sPicked = *new std::string; // the picker's answer (sPickLock)
 std::mutex& sPickLock = *new std::mutex;
 std::atomic<bool> sPickPending{false};
 std::atomic<bool> sPicking{false};
+std::string& sPickError = *new std::string; // the picker couldn't show: why (sPickLock)
 
 // a file through SDL (Android's content:// URIs too), read at offsets
 struct IoFile {
@@ -358,7 +361,7 @@ int checkThread(void*) {
     fail(portTr("The patch file couldn't be opened."));
     return 0;
   }
-  PortPatchReader patch{&f, ioRead, static_cast<uint64_t>(SDL_GetIOSize(f.io))};
+  PortPatchReader patch{&f, ioRead, static_cast<uint64_t>(std::max<Sint64>(SDL_GetIOSize(f.io), 0))};
   char why[300];
   PortPatchInfo info;
   const bool ok = portPatchProbe(&patch, &info, why, sizeof(why)) != 0;
@@ -520,7 +523,7 @@ int keepFile(void* user, const char* path, uint64_t at, uint32_t size) {
   auto* c = static_cast<DiffCtx*>(user);
   const std::string p = path;
   // (a path from the patched image's file table: only plain names go in the folder)
-  if (p.find("/../") != std::string::npos || p.find('\\') != std::string::npos || p.find(':') != std::string::npos) {
+  if (p.empty() || p[0] != '/' || !portPathPlain(p.c_str() + 1)) {
     c->failed = true;
     return 1;
   }
@@ -616,7 +619,7 @@ int applyThread(void*) {
       return 0;
     }
     PortPatchReader s{&src, ioRead, disc.size};
-    PortPatchReader p{&pat, ioRead, static_cast<uint64_t>(SDL_GetIOSize(pat.io))};
+    PortPatchReader p{&pat, ioRead, static_cast<uint64_t>(std::max<Sint64>(SDL_GetIOSize(pat.io), 0))};
     PortPatchWriter w{&out, ioWrite, ioRead};
     uint64_t targetSize = 0;
     char whyBuf[300] = "";
@@ -763,6 +766,17 @@ int applyThread(void*) {
   return 0;
 }
 
+// fn, a job that ran out of memory (a damaged patch's sizes) ended with a line instead of the game
+template <int (*fn)(void*)> int guarded(void*) {
+  try {
+    return fn(nullptr);
+  } catch (const std::bad_alloc&) {
+    SDL_RemovePath((rootDir() + "/.applying.iso").c_str());
+    fail(portTr("There isn't enough memory to add it."));
+  }
+  return 0;
+}
+
 void startThread(int (*fn)(void*)) {
   SDL_Thread* t = SDL_CreateThread(fn, "translation", nullptr);
   if (t != nullptr) {
@@ -803,7 +817,7 @@ void begin(const std::string& path) {
   setStep("Reading the patch...");
   sJob.phase = kChecking;
   std::printf("[translation] adding %s\n", path.c_str());
-  startThread(checkThread);
+  startThread(guarded<checkThread>);
 }
 
 void confirm() {
@@ -813,11 +827,16 @@ void confirm() {
   sJob.cancel = false;
   sJob.done = 0;
   sJob.phase = kApplying;
-  startThread(applyThread);
+  startThread(guarded<applyThread>);
 }
 
 void picked(void*, const char* const* files, int) {
-  if (files != nullptr && files[0] != nullptr) {
+  if (files == nullptr) {
+    char why[512];
+    portPickerError(why, sizeof(why), nullptr);
+    std::lock_guard<std::mutex> lock(sPickLock);
+    sPickError = why;
+  } else if (files[0] != nullptr) {
     std::lock_guard<std::mutex> lock(sPickLock);
     sPicked = files[0];
     sPickPending = true;
@@ -845,6 +864,18 @@ void work() {
       p.swap(sPicked);
     }
     begin(p);
+  }
+  {
+    std::string why;
+    {
+      std::lock_guard<std::mutex> lock(sPickLock);
+      why.swap(sPickError);
+    }
+    if (!why.empty() && !busy()) {
+      std::lock_guard<std::mutex> lock(sJob.lock);
+      sJob.message = why;
+      sJob.phase = kFailed;
+    }
   }
   static int sSeen = kIdle;
   const int phase = sJob.phase;

@@ -4,19 +4,19 @@ Paper Cut guide
 Paper Cut-gids
 
 A Toad in Rogueport's plaza tells you what's new, what's ready to try and which modes you haven't played. He only talks when spoken to.
-Een Toad op het plein van Rogueport vertelt wat er nieuw is, wat je kunt proberen en welke modi je nog niet hebt gespeeld. Hij praat alleen als je hem aanspreekt.
+Een Toad op het plein van Boevechem vertelt wat er nieuw is, wat je kunt proberen en welke modi je nog niet hebt gespeeld. Hij praat alleen als je hem aanspreekt.
 
 A Toad in Rogueport's plaza tells you what's new, what's ready to try and which modes you haven't played.
-Een Toad op het plein van Rogueport vertelt wat er nieuw is, wat je kunt proberen en welke modi je nog niet hebt gespeeld.
+Een Toad op het plein van Boevechem vertelt wat er nieuw is, wat je kunt proberen en welke modi je nog niet hebt gespeeld.
 
 A guide in Rogueport's plaza tells you what's new in Paper Cut: talk to the Toad there.
-Een gids op het plein van Rogueport vertelt wat er nieuw is in Paper Cut: praat met de Toad daar.
+Een gids op het plein van Boevechem vertelt wat er nieuw is in Paper Cut: praat met de Toad daar.
 
 Hi again! What can I tell you about?
 Hallo weer! Waarover zal ik vertellen?
 
 Hi there! I'm Rogueport's guide to everything Paper Cut adds to the adventure. Ask me anything!
-Hallo! Ik ben de gids van Rogueport voor alles wat Paper Cut aan het avontuur toevoegt. Vraag maar raak!
+Hallo! Ik ben de gids van Boevechem voor alles wat Paper Cut aan het avontuur toevoegt. Vraag maar raak!
 
 What's new?
 Wat is er nieuw?
@@ -61,4 +61,4 @@ Come back anytime!
 Kom gerust terug!
 
 That's Rogueport's guide. He knows everything this version of the adventure adds.<p>Ask him what's new, or which modes we haven't tried yet!<k>
-Dat is de gids van Rogueport. Hij weet alles wat deze versie van het avontuur toevoegt.<p>Vraag hem wat er nieuw is, of welke modi we nog niet hebben geprobeerd!<k>
+Dat is de gids van Boevechem. Hij weet alles wat deze versie van het avontuur toevoegt.<p>Vraag hem wat er nieuw is, of welke modi we nog niet hebben geprobeerd!<k>

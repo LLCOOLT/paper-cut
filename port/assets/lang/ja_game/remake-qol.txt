@@ -45,9 +45,6 @@ Prompts over things to check
 Remake: 15, 20 with the Strange Sack
 リメイク：15　ふしぎな　ふくろで　20
 
-Remake: a share per Shine Sprite found
-リメイク：シャインで　すこしずつ
-
 Save-file details
 セーブデータの　くわしい　じょうほう
 
@@ -56,4 +53,3 @@ Shop improvements
 
 Use healing items when the bag is full
 バッグが　いっぱいなら　かいふくアイテムを　つかう
-

@@ -129,3 +129,12 @@ The room is full: trying again...
 
 Copied for your report. Nothing was sent.
 已复制，可用于报告。没有发送任何内容。
+
+Online play stops in about %d minutes, for today. Save now.
+今天的联机游戏大约 %d 分钟后结束。请现在保存。
+
+Online play stops in a moment, for today. Save now.
+今天的联机游戏马上就要结束。请现在保存。
+
+Online play stops soon: the free relay's day is used up. It starts again at %s your time.
+联机游戏即将结束：免费中继服务器今天的用量已用完。将在你当地时间 %s 重新开始。

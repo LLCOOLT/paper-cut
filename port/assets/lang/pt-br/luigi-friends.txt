@@ -16,3 +16,179 @@ Uma produtora de teatro Dayzee.\nAcredita em você. Acredita em\ntodo mundo. Nã
 
 A little Smorg from the white\nruin. Sees what's hidden.\nStartles easily. Very easily.
 Um pequeno Smorg da ruína branca.\nVê o que está escondido.\nAssusta-se fácil. Muito fácil.
+
+# Ultra moves (12-17): Jerry's Demolition, Torque's Shell Drop
+
+Demolition
+Demolição
+
+Goes off through a foe's armor:\nits Defense drops for 2 turns.
+Explode através da armadura:\na Defesa cai por 2 turnos.
+
+Press the buttons as they\nappear to pack the charge!
+Aperte os botões conforme\naparecem para socar a carga!
+
+Shell Drop
+Queda de Casco
+
+Drops out of the rafters onto\none foe. Flyers and spikes too.
+Cai lá de cima sobre um inimigo.\nVoadores e espinhos também.
+
+Press <icon PAD_A 0.6 1 2 6> just as\nTorque hits!
+Aperte <icon PAD_A 0.6 1 2 6> bem quando\nTorque acertar!
+
+# Luigi's partners (12-17): their names, moves, help and action command lines (port/src/common/luigi_*_pc.c kText).
+# Partner names stay in English (GLOSSARY.md); keep tags like <icon PAD_A ...>, <k> and <p> as they are.
+
+Blooey
+Blooey
+
+Torpedo
+Torpedo
+
+Winds up and shoots head first\nat one foe, then bounces off.
+Pega impulso e dispara de cabeça\ncontra um inimigo, depois quica.
+
+Hold the Control Stick left to\nwind him up. Let go when the\nstar lights up!
+Segure o direcional para a\nesquerda para carregar. Solte\nquando a estrela acender!
+
+Ink Squirt
+Jato de Tinta
+
+Inks every foe on the ground:\nthey get dizzy and can miss.
+Tinge todos os inimigos no chão:\neles ficam tontos e podem errar.
+
+Tentacle Hold
+Abraço de Tentáculo
+
+Wraps one foe up tight: it can't\nmove for a turn (two at Ultra).
+Enrola um inimigo: ele não age por\num turno (dois no Ultra Rank).
+
+Press <icon PAD_A 0.6 1 2 6> just as his\ntentacles close around\nthe foe!
+Aperte <icon PAD_A 0.6 1 2 6> bem quando os\ntentáculos se fecharem\nno inimigo!
+
+Ink Read
+Leitura de Tinta
+
+Reads one foe out loud. Its HP\nshows from then on.
+Lê um inimigo em voz alta. O HP\ndele aparece dali em diante.
+
+Jerry
+Jerry
+
+Lit Fuse
+Pavio Aceso
+
+Walks his lit fuse up to a foe\nand goes off. Spikes or not.
+Leva o pavio aceso até um inimigo\ne explode. Com espinhos ou não.
+
+Hold <icon PAD_A 0.6 1 2 6> and let go when the\nfuse meter lights up!
+Segure <icon PAD_A 0.6 1 2 6> e solte quando o\nmedidor do pavio acender!
+
+Big Bang
+Big Bang
+
+Jerry swells up and bursts,\ncatching every foe in the blast.
+Jerry incha e estoura, pegando\ntodos os inimigos na explosão.
+
+Press <icon PAD_A 0.6 1 2 6> as fast as you can to\nfill the blast gauge!
+Aperte <icon PAD_A 0.6 1 2 6> o mais rápido que puder\npara encher a barra da explosão!
+
+Jerry winds himself up and\ncharges Mario's next attack.
+Jerry dá corda em si mesmo e\ncarrega o próximo ataque de Mario.
+
+Rotate <icon STICK 0.6 0 12 -6> until the fuse\ncatches!
+Gire <icon STICK 0.6 0 12 -6> até o pavio\npegar fogo!
+
+Torque
+Torque
+
+Shell Slide
+Deslize de Casco
+
+Slides through every foe on the\nground. Flips shelled foes over.
+Desliza por todos os inimigos no\nchão. Vira de costas os de casco.
+
+Wrench Work
+Chave Inglesa
+
+Tunes Mario up with his wrench.\nPress the buttons shown for HP.
+Ajusta Mario com a chave inglesa.\nAperte os botões mostrados por HP.
+
+Spike Guard
+Guarda de Espinhos
+
+Bristles over Mario: a foe that\nlands on him meets the spikes.
+Eriça-se sobre Mario: quem cair\nem cima dele encontra os espinhos.
+
+Press <icon PAD_A 0.6 1 2 6> when Torque's\nshell glints!
+Aperte <icon PAD_A 0.6 1 2 6> quando o casco\nde Torque brilhar!
+
+<system>\n<col 0000ffff>Tune-up</col>: stand by a broken\nmachine and press <icon PAD_X_ON 0.5 -20 35 -10>. Torque gets\nunder it with his wrench.\n<k>\n<p>\nTap <icon PAD_A 0.6 -20 34 -10> to keep him working\nuntil the gauge fills. A machine\nyou've fixed stays fixed.\n<k>
+<system>\n<col 0000ffff>Revisão</col>: fique ao lado de uma\nmáquina quebrada e aperte <icon PAD_X_ON 0.5 -20 35 -10>.\nTorque entra embaixo com a chave.\n<k>\n<p>\nToque <icon PAD_A 0.6 -20 34 -10> para ele continuar até\nencher a barra. O que você\nconsertou fica consertado.\n<k>
+
+Hayzee
+Hayzee
+
+Soft Shoe
+Sapateado Leve
+
+A little footwork: hop over and\ntap one foe with a heel.
+Um pouco de gingado: pula até um\ninimigo e o toca com o calcanhar.
+
+Press <icon PAD_A 0.6 1 2 6> just as he lands!
+Aperte <icon PAD_A 0.6 1 2 6> bem quando ele pousar!
+
+Sings every foe a slow, soft\nsong. Sleepy ones nod off.
+Canta para os inimigos uma canção\nlenta e suave. Os sonolentos cochilam.
+
+Press <icon PAD_A 0.6 1 2 6> on each beat,\nas the signals light up!
+Aperte <icon PAD_A 0.6 1 2 6> em cada batida,\nquando os sinais acenderem!
+
+The spotlight swings back to\nMario: he gets another move.
+O holofote volta para Mario:\nele ganha mais uma ação.
+
+Press <icon PAD_A 0.6 1 2 6> when the gauge\nswells into the band!
+Aperte <icon PAD_A 0.6 1 2 6> quando a barra\nencher até a faixa!
+
+The crowd sings along, hitting\nevery foe. More crowd, more hit.
+A plateia canta junto e acerta\ntodos. Mais plateia, mais dano.
+
+Mash <icon PAD_A 0.6 1 2 6> to get the crowd\nsinging!
+Aperte <icon PAD_A 0.6 1 2 6> sem parar para\na plateia cantar!
+
+Lie Low
+Discrição
+
+Lights off the Grass: the next\nhit on him misses. Once an act.
+Luzes apagadas na grama: o próximo\ngolpe nele erra. Uma vez por ato.
+
+Sing it back:
+Cante de volta:
+
+Screamy
+Screamy
+
+Swarm
+Enxame
+
+Screamy darts at one foe, again\nand again: a hit for every light.
+Screamy avança num inimigo de novo\ne de novo: um golpe por luz.
+
+Press <icon PAD_A 0.6 1 2 6> each time a light\ncomes on!
+Aperte <icon PAD_A 0.6 1 2 6> toda vez que uma\nluz acender!
+
+Scream
+Grito
+
+A scream so loud that foes may\nrun away, or freeze for a turn.
+Um grito tão alto que os inimigos\npodem fugir ou congelar por um turno.
+
+Hold <icon PAD_A 0.6 1 2 6> to fill the gauge, but\nlet go while the button is down!
+Segure <icon PAD_A 0.6 1 2 6> para encher a barra, mas\nsolte enquanto o botão estiver baixo!
+
+Shade
+Sombra
+
+Hides Mario in Screamy's shadow:\nfoes may miss him for a turn.
+Esconde Mario na sombra de Screamy:\nos inimigos podem errar por um turno.

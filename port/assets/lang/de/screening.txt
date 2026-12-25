@@ -61,10 +61,10 @@ Peach overhears Lord Crump
 Peach belauscht Crucillus
 
 Bowser in Petal Meadows
-Bowser auf den Blütenwiesen
+Bowser im Feuertal
 
 Bowser in Petalburg
-Bowser in Blütenburg
+Bowser in Blütenweiler
 
 Peach and the secret weapon
 Peach und die Geheimwaffe
@@ -265,7 +265,7 @@ Bowser flies over
 Bowser fliegt vorbei
 
 Leaving Twilight Town
-Abschied von Dämmerstadt
+Abschied von Düsterdorf
 
 Cortez's warning
 Cortez' Warnung
@@ -277,7 +277,7 @@ Peach reports to TEC
 Peach berichtet TEC
 
 Bowser reaches Twilight Town
-Bowser erreicht Dämmerstadt
+Bowser erreicht Düsterdorf
 
 Bowser vs. the X-Nauts
 Bowser gegen die X-Nauts
@@ -298,7 +298,7 @@ Bowser in Rogueport
 Bowser in Rohlingen
 
 Bowser in Poshley Heights
-Bowser in Edelheim
+Bowser in Bad Glimmerich
 
 Bowser's fake Crystal Star
 Bowsers falsches Sternjuwel

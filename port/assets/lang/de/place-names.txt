@@ -3,17 +3,14 @@
 Place name on every area entry
 Ortsname bei jedem Gebietswechsel
 
-The area's name comes up in its banner each time you walk into an area, as in the remake, not only the first time.
-Der Name des Gebiets erscheint in seinem Banner jedes Mal, wenn du ein Gebiet betrittst, wie im Remake, nicht nur beim ersten Mal.
-
 Remake place names
 Ortsnamen aus dem Remake
 
-Places the remake renamed go by its names: the Rogueport Sewers are Rogueport Underground in the banner, the maps and the Journal.
-Orte, die das Remake umbenannt hat, tragen seine Namen: Die Kanalisation von Rogueport heißt im Banner, auf den Karten und im Tagebuch Rogueport-Untergrund.
+The Rogueport Sewers are called Rogueport Underground, as in the remake. With your own remake linked, every place it renamed goes by its name.
+Die Rogueport Sewers heißen wie im Remake Rogueport Underground (auf Deutsch schon immer Rohlinger Katakomben). Mit deinem eigenen verknüpften Remake trägt jeder Ort, den es umbenannt hat, seinen Namen.
 
 Rogueport Underground
-Rogueport-Untergrund
+Rohlinger Katakomben
 
 Place names
 Ortsnamen

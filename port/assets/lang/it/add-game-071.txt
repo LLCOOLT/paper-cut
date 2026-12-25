@@ -1,0 +1,19 @@
+# Add a game's picked file read behind a stage, and why it couldn't be added (port/settings/launcher_ui.cpp queuePicked, port/settings/features/your_games.cpp), in Italiano: an English line, then its translation, then a blank line.
+
+Adding the game
+Aggiunta del gioco
+
+Reading your disc image, on this device only. A slower device takes a while.
+Lettura della tua immagine disco, solo su questo dispositivo. Su un dispositivo più lento richiede un po'.
+
+Paper Cut can't read that file. If it's on a memory card, a USB drive or in a cloud folder, copy it to the device's own storage, then add it again.
+Paper Cut non riesce a leggere quel file. Se si trova su una scheda di memoria, una chiavetta USB o in una cartella cloud, copialo nella memoria interna del dispositivo, poi aggiungilo di nuovo.
+
+That disc image can't be opened. It may be damaged or not fully copied: copy it again, or check it in Dolphin, then add it again.
+Quell'immagine disco non si apre. Potrebbe essere danneggiata o copiata solo in parte: copiala di nuovo o controllala in Dolphin, poi aggiungila di nuovo.
+
+Linking Super Paper Mario...
+Collegamento di Super Paper Mario...
+
+Looking at the folder...
+Esame della cartella...

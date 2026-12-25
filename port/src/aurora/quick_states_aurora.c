@@ -309,6 +309,9 @@ static int pageMain(WindowWork* wp) {
         } else if (sPageLoad && !full) {
             psndSFXOn((const char*)0x20014);
             sSaid = "This slot is empty: save a state in it first.";
+        } else if (sPageLoad && !portSaveStateFits(sAt, &why)) {
+            psndSFXOn((const char*)0x20014);
+            sSaid = why; /* (another file's, or from a mode that is over) */
         } else if ((full || sPageLoad) && sArmed != sAt) {
             psndSFXOn((const char*)0x20012); /* (asks first: over a full slot, and every load) */
             sArmed = sAt;

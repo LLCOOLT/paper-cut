@@ -20,7 +20,7 @@ Best time to the top: %s.
 Beste tijd naar de top: %s.
 
 Pit of 100 Trials in co-op: the deepest floor reached is %d.
-Pit of 100 Trials in co-op: de diepste bereikte laag is %d.
+Honderdlagenkerker in co-op: de diepste bereikte laag is %d.
 
 Best time to the bottom: %s.
 Beste tijd naar de bodem: %s.

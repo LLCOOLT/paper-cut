@@ -1,0 +1,7 @@
+# The launcher's first reading of the disc images, behind a stage (port/settings/launcher_ui.cpp startWork), in it: an English line, then its translation, then a blank line.
+
+Reading your game
+Lettura del tuo gioco
+
+Reading your game's disc image. Only the first time with a new or changed image.
+Lettura dell'immagine disco del tuo gioco. Solo la prima volta con un'immagine nuova o modificata.

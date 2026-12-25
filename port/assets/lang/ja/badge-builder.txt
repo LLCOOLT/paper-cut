@@ -99,26 +99,14 @@ Combine
 Split back
 わける
 
-Left and right: the game's badges in the bag. {A}: the next.
-ひだりと　みぎ：もっている　ゲームの　バッジ。{A}：つぎ
-
-The badge whose effects join the first's.
-1つめに　こうかを　くわえる　バッジ。
-
 Coins (10 a BP of the result) or Star Pieces (one for every two BP).
 コイン（できる　バッジの　BP　1つで　10まい）か　ほしのかけら（BP　2つで　1こ）。
 
 One badge that does both: their BP together, a quarter off. {A} twice.
 りょうほうの　こうかの　バッジ　1つ。BPは　ごうけいの　4ぶんの1　びき。{A}を　2かい
 
-Left and right: the combined badges in the bag. {A}: the next.
-ひだりと　みぎ：もっている　まとめた　バッジ。{A}：つぎ
-
 Gives back its two badges, free. {A} twice.
 2つの　バッジに　もどします（むりょう）。{A}を　2かい
-
-%s, %d BP
-%s　%d BP
 
 Star Pieces (%d held)
 ほしのかけら（%dこ）
@@ -141,3 +129,8 @@ Coins (%d held)
 {X} Fuse badges
 {X} バッジを合成
 
+Pick one from the list.
+リストから　えらんでください。
+
+No badges in the bag.
+バッジを　もっていません。

@@ -5,14 +5,20 @@
  * The game names GSWs up to 1474 and GSWFs up to 5666 (include/evt/evt_story.h); the words below are past
  * those, or (Archipelago) where the TTYD AP mod has always kept them. A feature takes its words from here
  * (PORT_<KIND>_<NAME>_FIRST/_LAST), and asserts its own layout fits (_Static_assert / static_assert).
+ * Chapter select's end puts the file's words back as they were: a range for something Mario keeps (a prize, a rank, a
+ * record) goes into chapters_aurora.c's kPortWordsStay or kPortFlagsStay as well.
  * tools/port/save_words.py --check (local CI's audits) fails when two ranges overlap, a range leaves its kind's
  * bounds or the game's, or a word's number turns up in port code outside this table.
+ *
+ * GSW 1796 to 1800 look free and aren't: online play up to 0.7.0 takes any of 1792 to 1805 in use for an Archipelago
+ * slot's file (statesync_pc.c, fileKind) and turns its player away.
  *
  * X(kind, name, first, last, what): inclusive; kind GSW, GSWF, LSW or LSWF. Keep it sorted by kind and first. */
 #define PORT_SAVE_WORDS(X)                                                                                   \
     X(GSW, PLAYER_TROUBLE, 1476, 1549, "Player Troubles: the one taken, its progress, the 26 paid for (0.6.0)")  \
     X(GSW, WRAPPED, 1550, 1687, "Your TTYD Wrapped: Game Overs, partners, boss tries, badges worn (wrapped.h)") \
     X(GSW, TROUBLES_MORE, 1688, 1691, "Several Troubles at once: who holds the working flags now, the three held (troubles_more.h)") \
+    X(GSW, LUIGI_CHALLENGE, 1692, 1694, "Luigi's challenge: the BP it added, BP added and since traded away, on for this file (luigi_challenge.h, 0.7.1)") \
     X(GSW, AP_DIRTY, 1696, 1696, "Archipelago: AP mod's dirty bits (0x10 replay items; 0x40 built-in start stats)") \
     X(GSW, AP_LOCATIONS, 1700, 1789, "Archipelago: the AP mod's location checks (troubles, presents)")        \
     X(GSW, AP_RECEIVED, 1792, 1795, "Archipelago: the received items' index (u32)")                           \
@@ -36,7 +42,7 @@
     X(GSW, KEELHAUL, 2030, 2030, "remake maps: Keelhaul Key's jump stands switch")                            \
     X(GSW, TWILIGHT_PIPE, 2031, 2031, "remake maps: Twilight Town's shortcut pipe found from the Trail's end") \
     X(GSW, PALACE_PIPE, 2032, 2032, "remake maps: the Palace of Shadow gate's pipe back up, found from the last hall's (GitHub #76)")     \
-    X(GSW, LOAD_MODES, 2033, 2033, "quick resume/autosave: Mario's state a snapshot keeps (back strip, Tube, Boat, Paper; 0 live; cardmgr.c)") \
+    X(GSW, LOAD_MODES, 2033, 2033, "quick resume/autosave: Mario's state a snapshot keeps (back strip, Tube, Boat, Paper, Peach; 0 live; cardmgr.c)") \
     X(GSW, B2_ADVENTURE, 2034, 2039, "ballot 2: treasure map week seen and week dug (u16 each), the wanted poster taken + 1, Prince Mush's bouts won (b2_adventure.h)") \
     X(GSW, HARDCORE, 2040, 2042, "remix modes: the hardcore mark (0xC5) and its id (since 0.4.0)")            \
     X(GSW, PM64_DOJO, 2043, 2043, "PM64 dojo in Star Haven: each fight's first win (b0 Chan, b1 Lee, b2..b4 The Master's rounds), b5 the welcome heard, b6 the Diploma's badge given (pm64_dojo_aurora.c)") \
@@ -44,9 +50,13 @@
     X(GSW, SPM_BOSSES, 2045, 2045, "SPM bosses in Star Haven: each one's first win (b0 O'Chunks, b1 Mimi, b2 Dimentio, b3 Fracktail, b4 Francis, b5 Mr. L, b6 Bonechill, b7 Count Bleck; spm_bosses.h)") \
     X(GSW, SS_BOSSES, 2046, 2046, "Sticker Star bosses in Star Haven: each one's first win (b0 Megasparkle Goomba, b1 Tower Power Pokey, b2 Gooper Blooper, b3 Petey Piranha, b4 Mizzter Blizzard, b5 Kamek, b6 Bowser Jr., b7 Bowser; ss_bosses.h)") \
     X(GSW, EXPRESS_MYSTERY, 2047, 2047, "Excess Express mysteries: current ride's mystery and step (express_mysteries.h)") \
+    X(GSWF, CHAPTER_REPLAY, 5667, 5699, "Chapter select: the chapter this save is in the middle of again (4 bits, 0 none), its kit, its Playbill, the file's own number (27 bits; chapters_aurora.c, 0.7.1)") \
     X(GSWF, TROUBLES_MORE, 5700, 5894, "Several Troubles at once: each held one's working flags and bytes put aside (3 x 65)") \
     X(GSWF, CLUE_NOTEBOOK, 5900, 5963, "the clue notebook: each clue read on this file (5900 + its index; clue_notebook.h)") \
+    X(GSWF, AP_SLOT, 5964, 5996, "Archipelago: the slot this file plays (its room's seed and slot, hashed: 32 flags), then b32 the player said it isn't that slot's (ap_native.h, 0.7.1)") \
     X(GSWF, AP_LOCATIONS, 6002, 6456, "Archipelago: the AP mod's location checks (recipes 6400..6456)")      \
+    X(GSWF, GLITZ_RULES, 6500, 6539, "remake rules: the Glitz Pit's last ten conditions, 4 flags each, the newest first (0 none, else its index in the rules + 1); two files' may meet online, so any value is checked (0.7.1)") \
+    X(GSWF, SHARED_BOX, 6540, 6577, "shared storage: the box this save's stored items are the list of (16 bits) and its revision (22 bits; shared_storage_pc.c, 0.7.1)") \
     X(GSWF, AP_EVER, 6600, 6855, "Archipelago: item ever received (6600 + its id 1..255)")                        \
     X(GSWF, PCAP, 6856, 6999, "Paper Cut's own Archipelago world (and a seed's PM64 partners): the file's mark, the gated kinds, each kind's rows found (ap_native.h; 6002.. before, among the AP mod's flags)") \
     X(GSWF, B2_ADVENTURE, 7000, 7063, "ballot 2: wanted posters read, beaten and paid (7000..7023), Prince Mush beaten, his prize, his two letters (7030..7033; b2_adventure.h)") \
@@ -55,13 +65,31 @@
     X(GSWF, MEMBER_RANK, 7100, 7155, "standalone members rank thermometer (member m: Super 7100+2(m-1), Ultra 7101+2(m-1); members.h)") \
     X(GSWF, SUPER_BLOCKS, 7160, 7175, "Super Blocks 0..15 used on this file (rank_blocks.h)") \
     X(GSWF, ULTRA_STONE, 7176, 7176, "Ultra Stone found on this file (rank_blocks.h)") \
+    X(GSWF, RANK_MEND, 7177, 7177, "partner ranks lost to the shared-rank bug checked and given back once (rank_mend_pc.c, #149)") \
+    X(GSWF, PIPE_ROOM, 7178, 7179, "remake maps: the pipe room's pipe to Rogueport opened (7178); a file from before its switch looked at (7179; 0.7.1)") \
+    X(GSWF, PALACE_HALL, 7180, 7181, "remake maps: the Palace of Shadow's last hall reached at story 400 or later (7180), its new pipe's scene seen (7181; 0.7.1)") \
+    X(GSWF, STEEPLE_PIPE, 7182, 7182, "remake maps: the Creepy Steeple's pipe back from Twilight Town open (0.7.1)") \
+    X(GSWF, AMBUSHES, 7183, 7184, "remake maps: the remake's ambushes over, the bush's in Petal Meadows (7183) and the Bulky Bob-omb's in the Pirate's Grotto (7184; 0.7.1)") \
+    X(GSWF, KEELHAUL_STAND, 7185, 7185, "remake maps: Keelhaul Key's blue jump stand open (0.7.1)") \
+    X(GSWF, RUN_STREAK, 7186, 7187, "remake rules: how often Mario ran away in a row, 0 to 3 (7186 the low bit; 0.7.1)") \
+    X(GSWF, THESIS_GIVEN, 7188, 7188, "Frankly's thesis badge given (field_study.h)") \
+    X(GSWF, OPEN_LATE_PLACES, 7189, 7191, "open world: a place the story passed in files up to 0.7.0, given back once: Flavio's cola, the driver's Autograph, the Moon Stone (and 7207; open_world_pc.c)") \
     X(GSWF, MOVE_ITEMS, 7192, 7206, "randomizer: partner moves as items: 7192 the file gates them, 7193 + the move (0..13) learned (move_items.h)") \
+    X(GSWF, OPEN_RIDE_PLACES, 6578, 6585, "open world: the train's first ride was passed by at Poshley Heights (6578), and the places it never gave, given since (open_world_pc.c)") \
+    X(GSWF, OPEN_FLOODGATE, 7292, 7292, "open world: the Pirate's Grotto's floodgate is up (open_world_pc.c)") \
+    X(GSWF, OPEN_HOME_TOLD, 7293, 7293, "open world: the way back to Rogueport was told (open_world_pc.c)") \
+    X(GSWF, OPEN_LATE_MORE, 7207, 7209, "open world: the same for the Sun Stone, the train's shelf and the Atomic Boo's drop (open_world_pc.c)") \
     X(GSWF, FLIP_SECRETS, 7210, 7240, "flip-only secrets: each room's found on this file (7210 + the room's index 0..30; flip_secrets.h)") \
     X(GSWF, LUIGI_PARTNERS, 7241, 7270, "Luigi's partners (superluigi.h): joined 7241+f-1, rank thermometer 7247+2(f-1) (Super) / 7248+2(f-1) (Ultra), offered (his not-yet line heard) 7259+f-1, ready notice told 7265, f = 1..6") \
+    X(GSWF, RANDO_FINDS, 7271, 7291, "randomizer: the open-world file's more finds (7271 + rando_gen.h's Find bit 0..9) and badge maker slots (7281 + slot 0..7); 7289 Kersti waits to be found, 7290 found; 7291 the file's finds are set up (rando_pool.h)") \
+    X(GSWF, RANDO_RUN, 7416, 7438, "randomizer: a classic run's file with finds: begun in a run (7416) and its 16-bit mark (7417..7432), Luigi's partners found (7433 + f-1; rando_pool.h)") \
     X(GSWF, SIDE_JOBS, 7300, 7363, "side jobs: Parlor medals (7300..7311), photo jobs shot and paid (7320..7351; side_jobs.h)") \
+    X(GSWF, WHO_NAMES_MORE, 7364, 7399, "Who's speaking: the people heard named on this file, ids 84..119 (7364 + id - 84; who_speaks_people_pc.c)") \
+    X(GSWF, PLACE_BANNERS, 7400, 7415, "place banners: each first visit's banner of Paper Cut's shown on this file (7400 + its index 0..7; place_names_aurora.c)") \
     X(GSWF, FIELD_TRIALS, 7440, 7499, "partner field trials: each trial's medals paid on this file (3 a trial, 20 trials; field_trials.h)") \
     X(GSWF, LOOK_HP_LUIGI, 7500, 7595, "Luigi's partners' own HP: HP+1 and max HP while put away, 8 flags a byte (6 x 2 bytes; look_hp.h)") \
-    X(GSWF, PIXL_GATES, 7600, 8015, "Pixls v2: each Pixl's own gates (32 a Pixl: 16 solved, 16 rewards taken; pixl.h, 0.6.0)") \
+    X(GSWF, PIXL_GATES, 7600, 8015, "Pixls v2: each Pixl's own gates (32 a Pixl: 8 solved, 8 rewards thrown out, 16 taken; pixl.h, 0.6.0)") \
+    X(GSWF, WHO_NAMES, 8016, 8099, "Who's speaking: the people heard named on this file, ids 0..83 (8016 + id; who_speaks_people_pc.c)") \
     X(GSWF, POSTGAME, 8100, 8131, "postgame extras: Whacka, newsletter, quiz, crane, champion, Nighttail, the Atomic Dark Boo, the chapter 4 apologies") \
     X(GSWF, PLAYER_TROUBLE, 8150, 8150, "Player Troubles: the hidden item picked up (0.6.0)") \
     X(GSWF, LEGEND, 8160, 8167, "Legend rank: each partner's (8160 + its party id 1..7; legend_rank.h, 0.6.0)") \
@@ -79,6 +107,16 @@
     PORT_##kind##_##name##_FIRST = (first), PORT_##kind##_##name##_LAST = (last),
 enum { PORT_SAVE_WORDS(PORT_SAVE_WORD_ENUM_) PORT_SAVE_WORDS_END_ };
 #undef PORT_SAVE_WORD_ENUM_
+/* PIPE_ROOM's two */
+#define PORT_GSWF_PIPE_ROOM_ROGUEPORT PORT_GSWF_PIPE_ROOM_FIRST
+#define PORT_GSWF_PIPE_ROOM_SEEN PORT_GSWF_PIPE_ROOM_LAST
+/* PALACE_HALL's two, AMBUSHES' two and one of GLITZ_RULES' ten */
+#define PORT_GSWF_PALACE_HALL_REACHED PORT_GSWF_PALACE_HALL_FIRST
+#define PORT_GSWF_PALACE_HALL_SCENE PORT_GSWF_PALACE_HALL_LAST
+#define PORT_GSWF_AMBUSH_BUSH PORT_GSWF_AMBUSHES_FIRST
+#define PORT_GSWF_AMBUSH_GROTTO PORT_GSWF_AMBUSHES_LAST
+#define PORT_GLITZ_RULES_KEPT 10
+#define PORT_GLITZ_RULES_BITS 4
 /* Compatibility alias for Pixls' slice of MEMBER_JOINED (7079..7091) */
 #define PORT_GSWF_PIXL_JOINED_FIRST (PORT_GSWF_MEMBER_JOINED_FIRST + 15)
 #define PORT_GSWF_PIXL_JOINED_LAST PORT_GSWF_MEMBER_JOINED_LAST

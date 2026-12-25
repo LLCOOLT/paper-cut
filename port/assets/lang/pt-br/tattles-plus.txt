@@ -66,6 +66,9 @@ A Paper Tower! Ela é feita de salas de todo canto, empilhadas numa grande escal
 Whoa, a trophy room right under Rogueport! Everything you've done is on show down here.<p>The Crystal Stars you've found sit on their pedestals, and the bosses you've beaten stand around as cut-outs.<p>Stand on the middle and your achievements show up!<k>
 Uau, uma sala de troféus bem embaixo de Rogueport! Tudo o que você fez está em exposição aqui embaixo.<p>As Crystal Stars que você encontrou ficam nos pedestais, e os chefes que você venceu estão em volta como recortes.<p>Fique no meio e suas conquistas aparecem!<k>
 
+Star Haven! This is where friends and rivals from all kinds of adventures gather.<p>The bosses you've beaten wait here for a rematch, so pick any fight you like.<p>And talk to the partners standing around, too!<k>
+Star Haven! É aqui que se reúnem amigos e rivais de todo tipo de aventura.<p>Os chefes que você derrotou esperam aqui por uma revanche, então escolha a luta que quiser.<p>E converse também com os parceiros que estão por aí!<k>
+
 So this is your house, Mario? The Mario Bros.' very own home... Aww, it's adorable!<p>And there's a pipe right in the yard that goes straight to Rogueport. Talk about an easy trip home!<k>
 Então esta é a sua casa, Mario? O lar dos Mario Bros. em pessoa... Own, que fofa!<p>E tem um cano bem no quintal que vai direto para Rogueport. Isso que é volta fácil para casa!<k>
 
@@ -74,3 +77,6 @@ Uau, então é assim a sua casa por dentro! É bem mais aconchegante do que eu i
 
 Ooh, so this is the inside of your house! It's way cozier than I pictured.<p>So this is where you rest up between adventures? I'm totally putting this in my notes!<p>And look at that shelf! Our trophies, all lined up in a row. Stand in front of it to read what each one's for.<k>
 Uau, então é assim a sua casa por dentro! É bem mais aconchegante do que eu imaginava.<p>Então é aqui que você descansa entre as aventuras? Vou anotar isso com certeza!<p>E olha aquela prateleira! Nossos troféus, todos enfileirados. Fique na frente dela para ler de que é cada um.<k>
+
+A screening room! You can watch the scenes from our adventure all over again down here.<p>I wonder if I look good on the big screen...<k>
+Uma sala de projeção! Aqui embaixo dá para rever as cenas da nossa aventura.<p>Será que eu fico bem no telão?<k>

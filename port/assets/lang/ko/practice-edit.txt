@@ -1,0 +1,28 @@
+# Practice: the Crystal Star count, and badges and key items removed (port/settings/features/practice.cpp, port/src/common/practice_edit_pc.c) (한국어). An English line, then its translation, then a blank line.
+
+Crystal Stars: each one brings its Special move and 100 more max Star Power.
+Crystal Stars: 하나마다 Special Move 하나와 최대 Star Power 100이 늘어납니다.
+
+Badges (Remove: a worn one comes off first, its BP back):
+배지 (삭제: 장착한 배지는 먼저 해제되고 BP가 돌아옵니다):
+
+Key items:
+중요한 아이템:
+
+Removing a key item the story needs can leave the file stuck. Remove asks once more.
+스토리에 필요한 중요한 아이템을 삭제하면 진행이 막힐 수 있습니다. 삭제는 한 번 더 묻습니다.
+
+worn
+장착 중
+
+No badges.
+배지가 없습니다.
+
+No key items.
+중요한 아이템이 없습니다.
+
+Drop held items down to 10 first.
+가진 아이템을 10개까지 먼저 버리세요.
+
+Nothing there.
+아무것도 없습니다.

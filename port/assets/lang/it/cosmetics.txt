@@ -76,7 +76,7 @@ Fire Mario
 Mario di fuoco
 
 Ice Mario
-Ice Mario
+Mario di ghiaccio
 
 Random
 A caso

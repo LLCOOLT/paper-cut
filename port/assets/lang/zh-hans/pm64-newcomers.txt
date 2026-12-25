@@ -1,0 +1,28 @@
+# Tattle Log, Paper Mario 64 page: the newcomers' own Tattles, their place and line (port/src/common/pm64_newcomers_pc.c, port/src/aurora/pm64_journal_aurora.c) (简体中文). An English line, then its translation, then a blank line.
+
+That's a Groove Guy. It's a Shy Guy who just can't stop dancing! It tackles, or it twirls so fast that the spin hits all of us at once. Take it down before it finds its rhythm. ...Its footwork is actually pretty good, though.
+这是 Groove Guy。一个停不下来跳舞的 Shy Guy！它会冲撞，或者转得飞快，一圈就打中我们所有人。在它找到节奏之前打倒它。……不过它的舞步还挺不错的。
+
+That's a Spy Guy, a Shy Guy dressed up to sneak around in the bushes. Some keep their distance and shoot a slingshot, others run up and bonk you with a mallet. Look at what it's holding and you'll know which!
+这是 Spy Guy，一个为了在草丛里偷偷摸摸而乔装打扮的 Shy Guy。有的躲在远处用弹弓射击，有的跑过来用锤子敲你。看看它手里拿的是什么，就知道是哪一种了！
+
+That's a Pyro Guy. It's a Shy Guy that's on fire... all the time! Its tackle burns, and it hits a lot harder than the plain ones. Get rid of it first, before it singes somebody.
+这是 Pyro Guy。一个一直……在燃烧的 Shy Guy！它的冲撞会烫伤人，而且比普通的 Shy Guy 打得重得多。先把它解决掉，免得它烧焦谁。
+
+That's a Medi Guy, a Shy Guy with a propeller who plays doctor. Once it's hurt, it patches itself right back up, so don't spread your hits around: finish it off in one go. Its own swoop barely stings.
+这是 Medi Guy，一个装着螺旋桨、爱扮医生的 Shy Guy。它一受伤就会给自己治疗，所以别把攻击分散开：一口气把它打倒。它自己的俯冲几乎不疼。
+
+That's a Clubba. They're big, tough guards who swing a huge spiked club, and that swing really hurts. They aren't that hard to knock over, though. Hit it hard and fast, before it gets a second swing in.
+这是 Clubba。高大结实的守卫，挥舞着巨大的带刺棍棒，那一下真的很疼。不过要打倒它们并没有那么难。在它挥第二下之前，又快又狠地打它！
+
+That's a Duplighost. Where it comes from, it disguises itself as your friends to trick you! This one just leaps at you in a big flying tackle. It has a lot of HP for a ghost, so get ready for a long fight.
+这是 Duplighost。在它原来的世界，它会变成你的伙伴来骗你！这一只只会高高跳起向你飞扑。作为幽灵它的 HP 很多，准备好打一场持久战吧。
+
+That's a Spear Guy, a Shy Guy from the jungle with a mask and a long spear. It runs straight up to you and jabs. It has to come close to hit, so give it a good whack while it's in reach!
+这是 Spear Guy，一个戴着面具、拿着长矛的丛林 Shy Guy。它会直冲过来用矛刺你。它得靠近才能打到，所以趁它在够得着的地方狠狠揍它一下！
+
+Not met yet. It joins fights in the Pit of 100 Trials from floor %d on, and in Master Quest from chapter %d on.
+尚未遇到。它会从第%d层起加入100层地下城的战斗，在大师任务中从第%d章起加入。
+
+Fights with its own moves
+用自己的招式战斗

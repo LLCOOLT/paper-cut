@@ -375,6 +375,9 @@ Keep
 File %d: %s over %s
 ファイル%d：%s→%s
 
+damaged
+こわれている
+
 a save
 セーブ
 

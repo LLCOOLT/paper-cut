@@ -1,0 +1,19 @@
+# Attack FX R, Y, B, G and P, the game's own badges (port/src/aurora/attack_fx_text_aurora.c: the sound each plays; R's a cricket's, or a frog's as in Japan), in 简体中文: an English line, then its translation, then a blank line.
+
+Mario's attacks chirp like a cricket.
+马力欧攻击时会发出\n蟋蟀的叫声。
+
+Mario's attacks croak like a frog.
+马力欧攻击时会发出\n青蛙的叫声。
+
+Mario's attacks ring like a bell that rises in pitch.
+马力欧攻击时会发出\n越来越高的铃声。
+
+Mario's attacks squeak like a mouse.
+马力欧攻击时会发出\n老鼠的吱吱声。
+
+Mario's attacks giggle like a princess.
+马力欧攻击时会发出\n公主的笑声。
+
+Mario's attacks growl like the Koopa King.
+马力欧攻击时会发出\n大魔王的低吼声。

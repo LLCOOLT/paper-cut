@@ -177,11 +177,11 @@ Whacka
 That's Whacka! He came all the way down here?<p>Max HP is 108, Attack is 10, and Defense is 1.<p>He butts, he shakes the whole floor, and once a fight he snacks on one of his own bumps!<p>Hit him hard and finish it fast, Mario!<k>
 コブロンよ！　こんな　ところまで　きたの？<p>さいだいＨＰは　108　こうげき力は　10　ぼうぎょ力は　1よ<p>ずつきを　したり　フロアを　ゆらしたり　たたかいの　なかで　1回だけ　じぶんの　タンコブを　たべちゃうの！<p>どんどん　こうげきして　はやく　きめちゃって　マリオ！<k>
 
-Whacka! You made it all the way down? Whacka followed the bumps in the rock.<p>Whacka is strong down here. Want to see? Want to fight Whacka?<o>
-コブロン！　こんな　下まで　きた？　コブロンは　いわの　タンコブを　たどってきた<p>ここの　コブロンは　つよい　見たい？　コブロンと　たたかう？<o>
+Whacka! You made it all the way down? Whacka followed the bumps in the rock.<p>Whacka is strong down here. Give Whacka a whack with your hammer, and Whacka will play with you!<k>
+コブロン！　こんな　下まで　きた？　コブロンは　いわの　タンコブを　たどってきた<p>ここの　コブロンは　つよい　ハンマーで　コブロンを　たたいてみて　コブロンが　あそんであげる<k>
 
-Whacka will wait. Whacka is good at waiting.<k>
-コブロン　まつ　コブロン　まつのは　とくい<k>
+Whacka! Ow! Whacka felt that!<p>Whacka likes it! Let's play, let's play! Whacka will show you how strong Whacka is!<k>
+コブロン！　いたっ！　コブロン　かんじた！<p>コブロン　うれしい！　あそぼう　あそぼう！　コブロンが　どれだけ　つよいか　みせてあげる<k>
 
 Whacka! Ow ow ow... That was a good fight. Take a bump, it fell off just now.<p>Whacka goes home to the island now. Whacka's bumps grow back fast there, you'll see!<k>
 コブロン！　いたた　いたた・・・　いい　たたかい　だった　タンコブ　あげる　いま　とれた<p>コブロン　島に　かえる　島では　コブロンの　タンコブ　すぐ　はえてくる　見てて！<k>
@@ -735,3 +735,14 @@ open
 closed
 クローズ
 
+Well, look who's here! You've been to the bottom of this Pit and back!<p>For somebody like that, my work is free. Shall I send you straight down to floor 50?<o>
+おや　これは　これは！　ダンジョンの　いちばん　下まで　いった　おかたですね<p>おだいは　いただきません　５０階まで　まっすぐ　おおくり　しましょうか？<o>
+
+Floor 50, coming right up! Hold on tight!<k>
+５０階　おひとつ　ですね！　しっかり　つかまってて　ください！<k>
+
+No rush at all. I'll be right here if you change your mind.<k>
+いそがなくて　いいですよ　気が　かわったら　いつでも　ここに　いますから<k>
+
+That's a Mover. For coins, he sends people around the Pit of 100 Trials.<p>You cleared it, so he'll take us to floor 50 for free. Nice perk, Mario!<k>
+あれは　いどう屋　コインを　はらうと　ダンジョンの　ほかの　階へ　おくってくれるの<p>クリアしたから　５０階まで　タダで　いいって　ラッキーね　マリオ！<k>

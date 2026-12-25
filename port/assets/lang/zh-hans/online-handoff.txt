@@ -105,3 +105,15 @@ They host from here, with your save as it stands. It happens at a calm moment: t
 
 Replaced: another game took this place in the room.
 已被替换：另一个游戏占据了你在房间中的位置。
+
+Your own adventure, as you left it to play online.
+你自己的冒险，保持着你去联机前的样子。
+
+The game you left to play online is in Save files.
+你去联机前的游戏在“存档”里。
+
+%s, before online play
+%s，联机之前
+
+With %s, hosted on by you
+与 %s，由你继续主持

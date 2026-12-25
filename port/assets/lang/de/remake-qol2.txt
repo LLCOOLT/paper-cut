@@ -63,12 +63,6 @@ Bei Items und Orden im Startmenü blättern Links und Rechts die Seite um (über
 In Bowser's side-scrolling stages, {Y} on the pause screen plays the stage again from its start (a save state taken as it begins). From the next stage.
 In Bowsers Seitenscroll-Abschnitten spielt {Y} im Pausenbildschirm den Abschnitt von vorn (ein Speicherzustand von seinem Beginn). Ab dem nächsten Abschnitt.
 
-Which tracks the Jukebox lists: those heard on this file; also a share of the list for each Shine Sprite found (all with the last); or every track.
-Welche Stücke die Jukebox zeigt: die in diesem Spielstand gehörten; zusätzlich ein Teil der Liste pro gefundenem Glanzstern (alle mit dem letzten); oder alle Stücke.
-
-The Journal sells a hint for 10 coins: where a Star Piece or Shine Sprite is still hidden, in this area first.
-Das Tagebuch verkauft einen Tipp für 10 Münzen: wo noch ein Sternenstück oder Glanzstern versteckt ist, zuerst in diesem Gebiet.
-
 Shorter Glitz Pit and train trips
 Kürzere Wege: Glitz-Arena und Zug
 
@@ -123,5 +117,5 @@ Aus der Tasche
 From storage
 Aus dem Lager
 
-Sell from your bag or from storage?
-Aus der Tasche oder aus dem Lager verkaufen?
+Sell from your bag\nor from storage?
+Aus der Tasche oder\naus dem Lager verkaufen?

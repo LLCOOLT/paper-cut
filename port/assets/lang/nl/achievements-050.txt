@@ -464,7 +464,7 @@ Plumbing Inspector
 Loodgietersinspectie
 
 Open every warp pipe in Rogueport's underground.
-Open elke warpbuis in Rogueport Underground.
+Open elke warpbuis in Ondergronds Boevechem.
 
 Pen Pal
 Penvriend
@@ -476,73 +476,73 @@ Stop and Smell the Petals
 Ruik eens aan de bloemen
 
 Visit every room of Petal Meadows.
-Bezoek elke kamer van Petal Meadows.
+Bezoek elke kamer van Bloesemwoude.
 
 Castle Crawler
 Kasteelkruiper
 
 Visit every room of Hooktail Castle.
-Bezoek elke kamer van Hooktail Castle.
+Bezoek elke kamer van Vermila's kasteel.
 
 Into the Woods
 Het bos in
 
 Visit every room of Boggly Woods.
-Bezoek elke kamer van het Boggly Woods.
+Bezoek elke kamer van het Warwoud.
 
 Branching Out
 Vertakken
 
 Visit every room of the Great Tree.
-Bezoek elke kamer van de Great Tree.
+Bezoek elke kamer van de Grote boom.
 
 Ringside Seat
 Plaats aan de ring
 
 Visit every room of Glitzville.
-Bezoek elke kamer van Glitzville.
+Bezoek elke kamer van Knokwijck.
 
 Steeple Chase
 Torenjacht
 
 Visit every room of Creepy Steeple.
-Bezoek elke kamer van Creepy Steeple.
+Bezoek elke kamer van Huize Sidder.
 
 Castaway
 Schipbreukeling
 
 Visit every room of Keelhaul Key.
-Bezoek elke kamer van Keelhaul Key.
+Bezoek elke kamer van Kaap Kielhaal.
 
 Grotto Spelunker
 Grottenkruiper
 
 Visit every room of the Pirate's Grotto.
-Bezoek elke kamer van de Pirate's Grotto.
+Bezoek elke kamer van de Piratenspelonk.
 
 Every Car, Every Cabin
 Elke wagon, elke coupé
 
 Visit every room of the Excess Express.
-Bezoek elke kamer van de Excess Express.
+Bezoek elke kamer van de Biljoenentrein.
 
 Cold Feet
 Koude voeten
 
 Visit every room of Fahr Outpost.
-Bezoek elke kamer van Fahr Outpost.
+Bezoek elke kamer van Guurlanden.
 
 Infiltrator
 Infiltrant
 
 Visit every room of the X-Naut Fortress.
-Bezoek elke kamer van de X-Naut Fortress.
+Bezoek elke kamer van de Kruistronaut-basis.
 
 Shadow Walker
 Schaduwloper
 
 Visit every room of the Palace of Shadow.
-Bezoek elke kamer van het Palace of Shadow.
+Bezoek elke kamer van het Schaduwpaleis.
 
 Packed to the Brim
 Tot de rand gevuld
@@ -596,7 +596,7 @@ Fast Forward
 Vooruitspoelen
 
 Start in Rogueport and finish Chapter 1.
-Begin in Rogueport en voltooi Hoofdstuk 1.
+Begin in Boevechem en voltooi Hoofdstuk 1.
 
 Seen It Before
 Al eens gezien

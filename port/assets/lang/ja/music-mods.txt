@@ -1,0 +1,29 @@
+# Mods' music (port/settings/features/mods_manager.cpp, port/settings/features/music.cpp) (日本語): an English line, then its translation, then a blank line.
+
+music track
+曲
+
+music tracks
+曲
+
+Music
+音楽
+
+%d music file from mods plays first (the Mods page lists it).
+MODの音楽ファイル %d 個が先に流れます（MODページに一覧があります）。
+
+%d music files from mods play first (the Mods page lists them).
+MODの音楽ファイル %d 個が先に流れます（MODページに一覧があります）。
+
+Reads WAV, OGG, OPUS, MP3 and FLAC files.
+WAV、OGG、OPUS、MP3、FLACファイルを読み込みます。
+
+Reads WAV and OPUS files and some others.
+WAVとOPUSファイル、ほか一部を読み込みます。
+
+A track's readable name works too (petalburg.opus, as tracks.txt shows it), and a .loop file of the same name can give its loop.
+曲の読みやすい名前でもかまいません（tracks.txtにあるとおり petalburg.opus など）。同じ名前の .loop ファイルでループを指定できます。
+
+Online: yours alone (it only changes what you hear), so it needn't match.
+オンライン：自分だけのもの（聞こえる音だけが変わる）なので、そろえる必要はありません。
+

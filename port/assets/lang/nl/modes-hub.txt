@@ -38,13 +38,13 @@ The fight starts once the menu is closed.
 Het gevecht begint zodra het menu gesloten is.
 
 Stop the endless Glitz Pit
-De eindeloze Glitz Pit stoppen
+De eindeloze Knokwijck-Arena stoppen
 
 Mario stays where he is.
 Mario blijft waar hij is.
 
 The endless Glitz Pit is over.
-De eindeloze Glitz Pit is voorbij.
+De eindeloze Knokwijck-Arena is voorbij.
 
 The first match starts once the menu is closed.
 De eerste wedstrijd begint zodra het menu gesloten is.
@@ -89,7 +89,7 @@ Links en rechts kiezen een run; hij speelt af terwijl het spel opnieuw start, en
 {A} haalt het klassement opnieuw op.
 
 The Glitz Pit fighter to practise on: it never falls.
-De Glitzville-vechter om op te oefenen: hij valt nooit om.
+De Knokwijck-vechter om op te oefenen: hij valt nooit om.
 
 The partner beside Mario as the fight starts.
 De partner naast Mario bij de start van het gevecht.

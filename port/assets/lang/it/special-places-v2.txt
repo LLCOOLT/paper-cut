@@ -4,10 +4,10 @@ More places in Special places
 Altri luoghi in Luoghi speciali
 
 With fast travel on, the Journal's map's Special places also lists Riverside Station and the rooms only the story's scenes show (the voyages, the blimp, the train from outside, the flights, the ending), each once the story has shown it. A visit changes nothing: the file comes back as it was, and nothing is saved there.
-Con il viaggio rapido, Luoghi speciali sulla mappa del diario elenca anche la Stazione Fiumara e le stanze che solo le scene della storia mostrano (le traversate, il dirigibile, il treno visto da fuori, i voli, il finale), ciascuna una volta che la storia l'ha mostrata. Una visita non cambia nulla: la partita torna com'era, e lì non si salva niente.
+Con il viaggio rapido, Luoghi speciali sulla mappa del diario elenca anche la Stazione di Rocca Fluviale e le stanze che solo le scene della storia mostrano (le traversate, il dirigibile, il treno visto da fuori, i voli, il finale), ciascuna una volta che la storia l'ha mostrata. Una visita non cambia nulla: la partita torna com'era, e lì non si salva niente.
 
 Riverside Station and the rooms only the story's scenes show on the Journal's map's Special places list; on or off: Helpers > Travel and maps.
-La Stazione Fiumara e le stanze che solo le scene della storia mostrano in Luoghi speciali sulla mappa del diario; attiva o disattiva: Aiuti > Viaggi e mappe.
+La Stazione di Rocca Fluviale e le stanze che solo le scene della storia mostrano in Luoghi speciali sulla mappa del diario; attiva o disattiva: Aiuti > Viaggi e mappe.
 
 Bowser's Castle: the first interlude
 Castello di Bowser: il primo intermezzo
@@ -19,7 +19,7 @@ The voyage to Rogueport
 La traversata verso Fannullopoli
 
 The voyage to Keelhaul Key
-La traversata verso l'Isola Chiglia
+La traversata verso l'Isola Tropico
 
 The blimp to Glitzville
 Il dirigibile per Oolong

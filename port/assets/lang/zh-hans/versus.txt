@@ -6,10 +6,10 @@ Versus battle
 对战
 
 Mario's team against Luigi's. Two players, one screen. Set up both sides, then fight in the Glitz Pit.
-马力欧的队伍对阵路易吉的队伍。两名玩家同屏。设定双方后，在 Glitz Pit 中战斗。
+马力欧的队伍对阵路易吉的队伍。两名玩家同屏。设定双方后，在斗技场中战斗。
 
 Mario and his partners against Luigi and his, two players on one screen, in the Glitz Pit's ring. Each side has a level to share between HP, FP and BP, up to three partners to swap between, badges up to its BP and a few items.
-马力欧和他的同伴对阵路易吉和他的同伴，两名玩家同屏，在 Glitz Pit 的擂台上。每方有一个等级可分配给 HP、FP 和 BP，最多三名可切换的同伴，不超过 BP 的徽章以及少量道具。
+马力欧和他的同伴对阵路易吉和他的同伴，两名玩家同屏，在斗技场的擂台上。每方有一个等级可分配给 HP、FP 和 BP，最多三名可切换的同伴，不超过 BP 的徽章以及少量道具。
 
 Set both sides up in the Start menu: the Settings tab's Versus battle button. Mario's player is the first controller, Luigi's the second.
 在开始菜单中设定双方：设置标签页的“对战”按钮。马力欧的玩家使用第一个手柄，路易吉的使用第二个。
@@ -51,7 +51,7 @@ Ultra
 究极
 
 Glitz Pit
-Glitz Pit
+斗技场
 
 Not allowed
 不允许
@@ -105,7 +105,7 @@ The partners' rank: their HP and their moves.
 {A} 打开道具：最多六个。一个都不带也可以。
 
 Where the fight is: the Glitz Pit's ring, or a battle stage from one of the chapters, with its audience and music.
-战斗地点：Glitz Pit 的擂台，或某个章节的战斗舞台，附带其观众和音乐。
+战斗地点：斗技场的擂台，或某个章节的战斗舞台，附带其观众和音乐。
 
 How long each command can take; when it runs out the turn is passed.
 每个指令可以用多长时间；时间用完则跳过该回合。

@@ -1,0 +1,13 @@
+# Wheel on L (port/settings/features/partner_wheel.cpp): an English line, then its translation, then a blank line.
+
+Wheel on L
+Rad auf L
+
+The Partner wheel ({SWAP}) opens on the controller's L, as in the remake, and Paper notes take the left stick press. A button you chose on the Bindings page stays yours. Off puts the wheel back on the left stick press.
+Das Partnerrad ({SWAP}) öffnet sich auf dem L des Controllers, wie im Remake, und Papiernotizen bekommen den Druck auf den linken Stick. Eine Taste, die du auf der Seite Tastenbelegung gewählt hast, bleibt deine. Aus: das Rad liegt wieder auf dem Druck auf den linken Stick.
+
+Wheels
+Räder
+
+Your controller's L stays yours: Wheel on L is off. Controls > Wheels.
+Das L deines Controllers bleibt deins: Rad auf L ist aus. Steuerung > Räder.

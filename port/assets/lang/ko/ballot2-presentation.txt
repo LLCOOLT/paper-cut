@@ -4,7 +4,7 @@ The Moon
 달
 
 Palace of Shadow
-그림자 궁전
+어둠 궁전
 
 Paper Mario 64's soundtrack
 Paper Mario 64 사운드트랙
@@ -85,16 +85,13 @@ Nostalgic Tunes
 추억의 멜로디
 
 With another game's soundtrack chosen, Dazzle in Rogueport's underground gives you the Nostalgic Tunes badge. Worn, the game's own music plays again; taken off, your soundtrack is back.
-다른 게임의 사운드트랙을 고르면 Rogueport 지하의 Dazzle이 추억의 멜로디 배지를 줍니다. 달면 게임 원래 음악이, 빼면 고른 사운드트랙이 나옵니다.
+다른 게임의 사운드트랙을 고르면 부랑배 타운 지하의 Dazzle이 추억의 멜로디 배지를 줍니다. 달면 게임 원래 음악이, 빼면 고른 사운드트랙이 나옵니다.
 
 With Paper Mario 64's, Super Paper Mario's or the remake's soundtrack chosen: each place and the track it plays, any one changed to another of its tracks or the game's own, and shared as a code.
 Paper Mario 64, Super Paper Mario 또는 리메이크 사운드트랙을 고른 경우: 장소마다 나오는 곡을 다른 곡이나 게임 원래 곡으로 바꾸고 코드로 공유할 수 있습니다.
 
 Art gallery
 아트 갤러리
-
-With the remake linked: the trophy room's wall has the remake's Art Gallery, its concept art and sketches read from your own copy. A piece opens with each few Star Pieces you find.
-리메이크를 연결하면 트로피 룸의 벽에 리메이크 아트 갤러리가 생깁니다. 콘셉트 아트와 스케치는 내 사본에서 읽습니다. Star Pieces를 몇 개 찾을 때마다 한 점씩 열립니다.
 
 Prologue - %d
 프롤로그 - %d
@@ -107,12 +104,6 @@ Chapter %d - %d
 
 Star Pieces found: %d of %d
 찾은 Star Pieces: %d / %d
-
-Find 1 more Star Piece to open it.
-Star Piece를 1개 더 찾으면 열립니다.
-
-Find %d more Star Pieces to open it.
-Star Pieces를 %d개 더 찾으면 열립니다.
 
 Art: %d of %d
 아트: %d / %d

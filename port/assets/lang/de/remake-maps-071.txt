@@ -1,0 +1,19 @@
+# remake-maps-071: see tools/port/gen_lang.py
+
+The remake's and more
+Die des Remakes und mehr
+
+The remake's: a pipe in the Creepy Steeple's basement to Twilight Town, and one back once Mario has used it and is himself again; and a pipe between the Palace of Shadow's gate and the hall before the last battles, once Mario has reached it. Paper Cut's own: from where Last Stand P was in Hooktail Castle down to the gate, and from the Palace's last hall back to its gate. In the remake's rooms, after chapter 1, Hooktail Castle has the remake's two side pipes instead.
+Aus dem Remake: eine Röhre im Keller der Spukabtei nach Düsterdorf und eine zurück, sobald Mario sie benutzt hat und wieder er selbst ist; dazu eine Röhre zwischen dem Tor des Äonenpalasts und der Halle vor den letzten Kämpfen, sobald Mario dort war. Von Paper Cut: in Lohgards Burg von Fortuna Ps Platz hinab zum Tor und aus der letzten Halle des Palasts zurück zu seinem Tor. In den Räumen des Remakes hat Lohgards Burg nach Kapitel 1 stattdessen dessen zwei seitliche Röhren.
+
+The remake's: a switch on the jungle's west ledge that drops a jump stand below it, the Pirate's Grotto's floating barrels back after chapter 5, and the jungle's Fuzzies stay. Paper Cut's own: jump stands between the castaways' camp and Skull Rock once Bobbery has joined; after chapter 5, Sushie can swim from the Grotto's hidden dock out to the beach. The barrels, the Fuzzies and that way out from the next room.
+Aus dem Remake: ein Schalter auf dem westlichen Vorsprung im Dschungel, der darunter eine Sprungfeder fallen lässt, die treibenden Fässer der Piratenhöhle nach Kapitel 5 wieder da, und die Fuzzys im Dschungel bleiben. Von Paper Cut: Sprungfedern zwischen dem Lager der Schiffbrüchigen und dem Schädelfelsen, sobald Bart-omb dabei ist; nach Kapitel 5 kann Sushie vom versteckten Anleger der Höhle hinaus zum Strand schwimmen. Die Fässer, die Fuzzys und dieser Weg ab dem nächsten Raum.
+
+The remake's: the Save Blocks and Heart Blocks it added and what they ask, read from your linked remake. The remake's and more: Paper Cut's own as well, in the Creepy Steeple, on the Excess Express and in other places. With no remake linked, Paper Cut's own only.
+Die des Remakes: die Speicher- und Herzblöcke, die es hinzufügte, und ihre Preise, aus deinem verknüpften Remake gelesen. Die des Remakes und mehr: auch die von Paper Cut, in der Spukabtei, im Glimmer-Liner und an anderen Orten. Ohne verknüpftes Remake nur die von Paper Cut.
+
+The remake's: a Koopa Troopa leaps out of a bush in Petal Meadows, and a Bulky Bob-omb falls in the Pirate's Grotto on the way back from its black chest, once each. The remake's and more: Paper Cut's own as well, on the path to Shhwonk Fortress, in the Grotto's water room and an Elite X-Naut in the X-Naut Fortress. From the next room.
+Die des Remakes: Ein Koopa springt in den Blütenauen aus einem Busch, und ein Bulky Bob-omb fällt in der Piratenhöhle auf dem Rückweg von der schwarzen Truhe herab, je einmal. Die des Remakes und mehr: auch die von Paper Cut, auf dem Weg zur Geröllburg, im Wasserraum der Höhle und ein Elite-Soldat im Crucionen-HQ. Ab dem nächsten Raum.
+
+Look, a pipe! That wasn't\nthere before. I bet it goes\nback to the palace's gate.<k>
+Schau, eine Röhre! Die war\nvorher nicht da. Sie führt\nbestimmt zurück zum Tor.<k>

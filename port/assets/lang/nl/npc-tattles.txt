@@ -14,16 +14,16 @@ That's a Boo who's been haunting this steeple's library for ages.<p>He says he's
 Dat is een Boo die al eeuwen in de bibliotheek van deze toren spookt.<p>Hij zegt dat hij elk boek hier gelezen heeft. Zijn quiz is vast moeilijk!<k>
 
 That's the editor of Rogueport's newsletter. He knows every bit of gossip in town.<p>And now he's after a new story... I wonder whose?<k>
-Dat is de redacteur van de krant van Rogueport. Hij kent elke roddel in de stad.<p>En nu zoekt hij een nieuw verhaal... Over wie zou het gaan?<k>
+Dat is de redacteur van de krant van Boevechem. Hij kent elke roddel in de stad.<p>En nu zoekt hij een nieuw verhaal... Over wie zou het gaan?<k>
 
 That's a Toad who reads the Rogueport newsletter.<p>Out here, it's the only way to hear what's going on in the big city.<k>
-Dat is een Toad die de krant van Rogueport leest.<p>Hier buiten is dat de enige manier om te horen wat er in de grote stad gebeurt.<k>
+Dat is een Toad die de krant van Boevechem leest.<p>Hier buiten is dat de enige manier om te horen wat er in de grote stad gebeurt.<k>
 
 That's one of Don Pianta's guys. He sells Pianta tokens for coins.<p>Three coins a token... I wouldn't call that a bargain, Mario.<k>
 Dat is een van de mannen van Don Pianta. Hij verkoopt Pianta-fiches voor munten.<p>Drie munten per fiche... Een koopje zou ik het niet noemen, Mario.<k>
 
 It's Whacka! He must have dug all the way down here.<p>He looks way tougher than he did on Keelhaul Key. Be careful, Mario!<k>
-Het is Whacka! Hij heeft zich vast helemaal tot hier gegraven.<p>Hij ziet er veel sterker uit dan op Keelhaul Key. Wees voorzichtig, Mario!<k>
+Het is Whacka! Hij heeft zich vast helemaal tot hier gegraven.<p>Hij ziet er veel sterker uit dan op Kaap Kielhaal. Wees voorzichtig, Mario!<k>
 
 That's Charlieton, the salesman. He sets up shop anywhere he can find customers.<p>His prices are, like, way too high, but he has stuff you won't find anywhere else.<k>
 Dat is Charlieton, de verkoper. Hij zet zijn winkel op waar hij maar klanten vindt.<p>Zijn prijzen zijn, echt, veel te hoog, maar hij heeft spullen die je nergens anders vindt.<k>
@@ -59,19 +59,19 @@ Hey, that's me! Well, the me who stayed home at the University of Goom, anyway.<
 Hé, dat ben ik! Nou ja, de Goombella die thuis op de Universiteit van Goom is gebleven dan.<p>Professor Frankly laat me aantekeningen sorteren, dus maak je geen zorgen om mij, Mario!<k>
 
 That's Koops! He used to be super shy, but after everything we went through together, he's a real hero.<p>He's back home in Petalburg, though I bet he's itching for another adventure!<k>
-Dat is Koops! Vroeger was hij superverlegen, maar na alles wat we samen hebben meegemaakt is hij een echte held.<p>Hij is weer thuis in Petalburg, maar ik wed dat hij staat te popelen voor een nieuw avontuur!<k>
+Dat is Koops! Vroeger was hij superverlegen, maar na alles wat we samen hebben meegemaakt is hij een echte held.<p>Hij is weer thuis in Bloesemburg, maar ik wed dat hij staat te popelen voor een nieuw avontuur!<k>
 
 That's Admiral Bobbery, the toughest old sailor in Rogueport.<p>He loves watching the ships down at the harbor, just waiting for the next voyage.<k>
-Dat is Admiral Bobbery, de taaiste oude zeebonk van Rogueport.<p>Hij kijkt graag naar de schepen in de haven en wacht gewoon op de volgende reis.<k>
+Dat is Admiral Bobbery, de taaiste oude zeebonk van Boevechem.<p>Hij kijkt graag naar de schepen in de haven en wacht gewoon op de volgende reis.<k>
 
 That's our little Yoshi! He hatched right in Glitzville and already thinks he's the champion of the world.<p>Careful, Mario! If you let him talk, he'll claim he did all the fighting!<k>
-Dat is onze kleine Yoshi! Hij kwam in Glitzville uit het ei en denkt nu al dat hij wereldkampioen is.<p>Pas op, Mario! Als je hem laat praten, beweert hij dat hij al het vechtwerk heeft gedaan!<k>
+Dat is onze kleine Yoshi! Hij kwam in Knokwijck uit het ei en denkt nu al dat hij wereldkampioen is.<p>Pas op, Mario! Als je hem laat praten, beweert hij dat hij al het vechtwerk heeft gedaan!<k>
 
 That's Madame Flurrie, the great star of the stage!<p>She's taking a breather out here in the woods to rehearse her next big role.<k>
 Dat is Madame Flurrie, de grote ster van het toneel!<p>Ze neemt hier in het bos even pauze om haar volgende grote rol te repeteren.<k>
 
 That's Vivian! She's sweet, brave, and a total powerhouse with fire magic.<p>It's so nice seeing her happy and at peace here in Twilight Town.<k>
-Dat is Vivian! Ze is lief, dapper en een echte krachtpatser met vuurmagie.<p>Wat fijn om haar hier in Twilight Town zo gelukkig en rustig te zien.<k>
+Dat is Vivian! Ze is lief, dapper en een echte krachtpatser met vuurmagie.<p>Wat fijn om haar hier in Duisterdorp zo gelukkig en rustig te zien.<k>
 
 That's Ms. Mowz, the elusive badge-hunting thief!<p>She says she's just browsing this side of town, so maybe keep an eye on your pockets, Mario.<k>
 Dat is Ms. Mowz, de ongrijpbare badgedievegge!<p>Ze zegt dat ze alleen wat rondkijkt aan deze kant van de stad, dus let maar goed op je zakken, Mario.<k>
@@ -122,7 +122,7 @@ That's Huff N. Puff, the giant cloud ruler from Flower Fields.<p>Careful of all 
 Dat is Huff N. Puff, de reusachtige wolkenheerser van Flower Fields.<p>Pas op voor al die Tuff Puffs als je het tegen hem opneemt!<k>
 
 That's Crystal King, the icy ruler of the Crystal Palace.<p>He looks chilly enough to freeze Rogueport solid!<k>
-Dat is de Crystal King, de ijzige heerser van het Crystal Palace.<p>Hij ziet er koud genoeg uit om heel Rogueport te bevriezen!<k>
+Dat is de Crystal King, de ijzige heerser van het Crystal Palace.<p>Hij ziet er koud genoeg uit om heel Boevechem te bevriezen!<k>
 
 That's Kammy Koopa, Bowser's right-hand Magikoopa.<p>She's sneaky, stubborn, and always cooking up trouble.<k>
 Dat is Kammy Koopa, Bowsers rechterhand onder de Magikoopa's.<p>Ze is stiekem, koppig en altijd iets aan het bekokstoven.<k>
@@ -155,7 +155,7 @@ Brrr! That's Bonechill, the icy ruler of the Underwhere.<p>Don't let his freezin
 Brrr! Dat is Bonechill, de ijzige heerser van de Underwhere.<p>Laat je niet verrassen door zijn ijskoude adem!<k>
 
 That's Count Bleck himself, master of the Chaos Heart.<p>Even here in Star Haven, you can feel how serious he is.<k>
-Dat is Graaf Bleck zelf, de meester van het Chaos Heart.<p>Zelfs hier in Star Haven voel je hoe serieus hij is.<k>
+Dat is Graaf Bleck zelf, de meester van het Chaos Heart.<p>Zelfs hier in Sterrenhaven voel je hoe serieus hij is.<k>
 
 That's Megasparkle Goomba! A whole stack of Goombas folded into one shiny, giant foe.<p>Looks like paper craft taken to the extreme!<k>
 Dat is Megasparkle Goomba! Een hele stapel Goomba's samengevouwen tot één glinsterende reuzenvijand.<p>Papierknutselen tot het uiterste!<k>
@@ -181,8 +181,8 @@ Dat is Bowser Jr., rondvliegend in zijn Junior Clown Car!<p>Hij is een echte ett
 That's Bowser, glowing with Royal Sticker power!<p>He looks way tougher than usual, so come prepared, Mario!<k>
 Dat is Bowser, gloeiend van de kracht van de Royal Sticker!<p>Hij ziet er veel sterker uit dan normaal, dus kom goed voorbereid, Mario!<k>
 
-That's a Toad who collects Things--odd objects from another world!<p>They're pricey, but each one unleashes a huge attack in battle.<k>
-Dat is een Toad die Dingen verzamelt: vreemde voorwerpen uit een andere wereld!<p>Ze zijn duur, maar elk ervan ontketent in een gevecht een enorme aanval.<k>
+That's a Toad who collects Things--odd objects from another world!<p>They're pricey, but each one unleashes a huge attack in battle.<p>He only has one of each, though, and once you use a Thing, it's gone for good. Choose carefully, Mario!<k>
+Dat is een Toad die Dingen verzamelt: vreemde voorwerpen uit een andere wereld!<p>Ze zijn duur, maar elk ervan ontketent in een gevecht een enorme aanval.<p>Hij heeft er wel maar één van elk, en een gebruikt Ding is voorgoed weg. Kies goed, Mario!<k>
 
 That's Chan, one of The Master's students from the dojo in Toad Town.<p>He's a Buzzy Beetle, so his shell is super tough. Jump on him to flip him over!<k>
 Dat is Chan, een van de leerlingen van de Meester, uit de dojo in Toad Town.<p>Zijn schild is superhard. Spring op hem om hem om te draaien!<k>
@@ -194,13 +194,13 @@ That's The Master! He runs the dojo in Toad Town, and he's, like, a total legend
 Dat is de Meester! Hij leidt de dojo in Toad Town en is, echt, een levende legende.<p>Versla hem in alle drie de rondes en zijn Diploma is van jou. Praat met hem voor een revanche wanneer je maar wilt!<k>
 
 That's Grubba, the Glitz Pit's promoter. He books every match in the place and takes a nice cut of each.<p>I don't trust him one bit, Mario, but he sure knows how to put on a show!<k>
-Dat is Grubba, de promotor van de Glitz Pit. Hij boekt elke wedstrijd hier en strijkt van elk een flinke commissie op.<p>Ik vertrouw hem voor geen cent, Mario, maar een show opzetten kan hij wel!<k>
+Dat is Grubba, de promotor van de Knokwijck-Arena. Hij boekt elke wedstrijd hier en strijkt van elk een flinke commissie op.<p>Ik vertrouw hem voor geen cent, Mario, maar een show opzetten kan hij wel!<k>
 
 That's Jolene, the Glitz Pit's receptionist. She books your matches and hands out the fight money.<p>She's, like, super organized. I bet she knows exactly where you rank!<k>
-Dat is Jolene, de receptioniste van de Glitz Pit. Ze boekt je wedstrijden en deelt het vechtgeld uit.<p>Ze is, echt, super georganiseerd. Ik wed dat ze precies weet waar jij staat in de ranglijst!<k>
+Dat is Jolene, de receptioniste van de Knokwijck-Arena. Ze boekt je wedstrijden en deelt het vechtgeld uit.<p>Ze is, echt, super georganiseerd. Ik wed dat ze precies weet waar jij staat in de ranglijst!<k>
 
 That's Prince Mush, Jolene's brother and the Glitz Pit's champion before Rawk Hawk.<p>He's back in training and itching for a rematch. Be ready, Mario!<k>
-Dat is Prins Mush, de broer van Jolene en kampioen van de Glitz Pit vóór Rawk Hawk.<p>Hij traint weer en popelt voor een revanche. Maak je klaar, Mario!<k>
+Dat is Prins Mush, de broer van Jolene en kampioen van de Knokwijck-Arena vóór Rawk Hawk.<p>Hij traint weer en popelt voor een revanche. Maak je klaar, Mario!<k>
 
 That's a Pianta who runs the Box Office from the Pianta Parlor's door.<p>He sells the tickets and keeps track of this week's bill. Pretty handy!<k>
 Dat is een Pianta die de Kassa runt vanaf de deur van het Pianta Parlor.<p>Hij verkoopt de kaartjes en houdt het programma van deze week bij. Best handig!<k>
@@ -221,19 +221,19 @@ That's someone who needs a hand with a Trouble.<p>Help them out and the reward i
 Dat is iemand die hulp nodig heeft bij een Trouble.<p>Help hem en de beloning is voor jou. Daar is het Trouble Center voor!<k>
 
 That's Rawk Hawk, the Glitz Pit's champ until you took his belt.<p>He says he's training to win it back. With that ego, I bet he trains in front of a mirror!<k>
-Dat is Rawk Hawk, de kampioen van de Glitz Pit tot jij zijn riem afpakte.<p>Hij zegt dat hij traint om hem terug te winnen. Met dat ego traint hij vast voor de spiegel!<k>
+Dat is Rawk Hawk, de kampioen van de Knokwijck-Arena tot jij zijn riem afpakte.<p>Hij zegt dat hij traint om hem terug te winnen. Met dat ego traint hij vast voor de spiegel!<k>
 
 That's a stagehand. He's building new sets for the plaza's stage.<p>He'll let you build a room of your own, or play one somebody else made. Talk about a hands-on job!<k>
 Dat is een toneelknecht. Hij bouwt nieuwe decors voor het podium op het plein.<p>Hij laat je een eigen kamer bouwen of er een spelen die iemand anders maakte. Dat noem ik nog eens handwerk!<k>
 
 That's the Pit's attendant. He keeps watch over the pipe down to the Pit of 100 Trials.<p>Ask him about going even deeper. Like, way deeper. Gulp...<k>
-Dat is de bewaker van de Pit. Hij houdt de buis in de gaten die naar de Pit of 100 Trials leidt.<p>Vraag hem hoe je nog dieper kunt. Echt, veel dieper. Slik...<k>
+Dat is de bewaker van de Pit. Hij houdt de buis in de gaten die naar de Honderdlagenkerker leidt.<p>Vraag hem hoe je nog dieper kunt. Echt, veel dieper. Slik...<k>
 
 That's the stage manager. He runs the show here by the Thousand-Year Door.<p>He can send us back into any chapter we've played. Encore, Mario! Encore!<k>
 Dat is de toneelmeester. Hij leidt hier bij de Duizendjarige Deur de show.<p>Hij kan ons terugsturen naar elk hoofdstuk dat we gespeeld hebben. Bis, Mario! Bis!<k>
 
 That's the Glitz Pit's clerk. He books fights for anyone who walks in.<p>A career, the endless ring, boss rushes... He's got a match for every mood!<k>
-Dat is de medewerker van de Glitz Pit. Hij boekt gevechten voor iedereen die binnenkomt.<p>Een carrière, de eindeloze ring, baasraces... Hij heeft een gevecht voor elke bui!<k>
+Dat is de medewerker van de Knokwijck-Arena. Hij boekt gevechten voor iedereen die binnenkomt.<p>Een carrière, de eindeloze ring, baasraces... Hij heeft een gevecht voor elke bui!<k>
 
 That's the field trials coach. He times partners' field skills all over the world.<p>Bronze, silver and gold medals... Just watch, Mario. I'm going for gold!<k>
 Dat is de coach van de veldproeven. Hij neemt de tijd op van de veldvaardigheden van partners op parcours over de hele wereld.<p>Brons, zilver en goud... Let maar op, Mario. Ik ga voor goud!<k>
@@ -242,7 +242,7 @@ That's a reporter. Reporters pay good coins for the right photo.<p>Get a great s
 Dat is een verslaggever. Verslaggevers betalen goed voor de juiste foto.<p>Maak een prachtige foto en hij komt op de voorpagina, met jouw naam erbij. Zeg cheese, Mario!<k>
 
 That's a detective who rides the Excess Express. A blue Toad with a nose for clues!<p>There's a new mystery every ride. Help him crack it, Mario. Elementary!<k>
-Dat is een detective die meereist met de Excess Express. Een blauwe Toad met een neus voor aanwijzingen!<p>Elke rit is er een nieuw mysterie. Help hem het op te lossen, Mario. Elementair!<k>
+Dat is een detective die meereist met de Biljoenentrein. Een blauwe Toad met een neus voor aanwijzingen!<p>Elke rit is er een nieuw mysterie. Help hem het op te lossen, Mario. Elementair!<k>
 
 That's a Toad who saw something on this train. He's one of the detective's witnesses.<p>Ask him what he knows, then report back. Every clue counts!<k>
 Dat is een Toad die iets gezien heeft in deze trein. Hij is een van de getuigen van de detective.<p>Vraag hem wat hij weet en doe dan verslag. Elke aanwijzing telt!<k>

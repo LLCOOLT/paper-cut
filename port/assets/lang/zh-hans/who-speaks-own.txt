@@ -1,0 +1,13 @@
+# Who's speaking's Own names (port/settings/features/who_speaks_names.cpp, port/src/common/who_speaks_pc.c). An English line, then its translation, then a blank line.
+
+Own names
+本名
+
+When the story's people get their own names on their tags. Once met: after the game says the name (no spoilers), their kind until then. From the start: right away.
+故事中的人物何时在名牌上显示本名。得知后：游戏说出名字之后（不剧透），在此之前显示种类。从一开始：立刻显示。
+
+Once met
+得知后
+
+From the start
+从一开始

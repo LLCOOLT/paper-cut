@@ -1,0 +1,28 @@
+# legend-difficulty: the Legend difficulty (port/include/port/legend_mode.h); see tools/port/gen_lang.py
+
+Legend
+Легенда
+
+Enemies have triple HP, hit three times as hard and use their Master Quest moves; only a Superguard fully blocks, 3 items a battle, no running from bosses, no retry. A file played on it from the start earns its mark.
+У врагов втрое больше HP, бьют они втрое сильнее и используют свои приёмы из Master Quest; полностью блокирует только суперзащита, 3 предмета за бой, от боссов не убежать, повтора нет. Файл, пройденный так с самого начала, получает свой знак.
+
+Legend (enemy HP 300 %, attacks 300 %)
+Легенда (HP врагов 300 %, атаки 300 %)
+
+How much HP enemies have and how hard they hit. Custom uses the two sliders below. Legend adds Master Quest moves, weaker Guards, 3 items a battle, no running from bosses and no retry. HP changes from the next battle.
+Сколько HP у врагов и как сильно они бьют. «Своё» использует два ползунка ниже. «Легенда» добавляет приёмы из Master Quest, слабую защиту, 3 предмета за бой, без бегства от боссов и без повтора. HP меняется со следующего боя.
+
+Living Legend
+Живая легенда
+
+Finish the story on the Legend difficulty, from a new file to the end.
+Пройдите сюжет на сложности «Легенда», от нового файла до конца.
+
+Legend: 3 items a battle,\nand they're used up.
+Легенда: 3 предмета за бой,\nи они уже использованы.
+
+Legend is off: this file's Legend mark is gone.
+Легенда выключена: этот файл потерял знак Легенды.
+
+Legend cleared
+Легенда пройдена

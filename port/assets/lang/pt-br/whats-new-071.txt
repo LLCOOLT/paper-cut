@@ -1,0 +1,37 @@
+# whats-new-071: 0.7.1's highlights, in the release notes (docs/release_notes/0.7.1.md) and on the launcher's What's new card (port/settings/features/launcher_onboard.cpp kNews): see tools/port/gen_lang.py
+
+Day and night: outdoor places get sunsets and starry skies, by your clock or on a cycle.
+Dia e noite: ao ar livre há pores do sol e céus estrelados, pelo seu relógio ou em um ciclo.
+
+Legend, a new difficulty above Expert, for anyone who wants the hardest TTYD yet.
+Lenda, uma nova dificuldade acima de Especialista, para quem quer o TTYD mais difícil até hoje.
+
+Online: play again with friends without a code, less delay, and each other's battle menus.
+Online: jogue de novo com amigos sem código, com menos atraso e vendo os menus de batalha dos outros.
+
+New in the Wardrobe: Gold for a complete Journal, Ice Mario, Ice Luigi and Peach's ponytail.
+Novo no Guarda-roupa: Dourado por um Diário completo, Mario de gelo, Luigi de gelo e o rabo de cavalo da Peach.
+
+Luigi, Peach and Bowser play in Super Paper Mario's own poses, from your own copy.
+Luigi, Peach e Bowser jogam com suas poses de Super Paper Mario, da sua própria cópia.
+
+Star Finder, Dazzle's new badge, chimes near the Star Pieces and Shine Sprites you've missed.
+O Detector de Estrelas, a nova insígnia do Dazzle, toca perto de Star Pieces e Shine Sprites que faltam.
+
+The randomizer can hide more badges, partners and Crystal Stars, and open-world dead ends are fixed.
+O randomizer pode esconder mais insígnias, parceiros e Crystal Stars, e os becos sem saída do mundo aberto foram corrigidos.
+
+The remake's rooms, from your own copy, get its cameras, paper shadows and footprints.
+As salas do remake, da sua própria cópia, ganham as câmeras, sombras de papel e pegadas dele.
+
+The Partner wheel opens on L, as in the remake.
+A roda de parceiros abre no L, como no remake.
+
+Music packs, and HD texture packs for your linked games.
+Pacotes de música, e pacotes de texturas HD para os seus jogos vinculados.
+
+Battles and high refresh rates run smoother.
+As batalhas e as altas taxas de atualização estão mais suaves.
+
+No more crashes at choices, and iPhone plays EU and JP discs.
+Chega de travamentos nas escolhas, e o iPhone roda discos EU e JP.

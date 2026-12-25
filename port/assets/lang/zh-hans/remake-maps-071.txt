@@ -1,0 +1,19 @@
+# remake-maps-071: see tools/port/gen_lang.py
+
+The remake's and more
+重制版及更多
+
+The remake's: a pipe in the Creepy Steeple's basement to Twilight Town, and one back once Mario has used it and is himself again; and a pipe between the Palace of Shadow's gate and the hall before the last battles, once Mario has reached it. Paper Cut's own: from where Last Stand P was in Hooktail Castle down to the gate, and from the Palace's last hall back to its gate. In the remake's rooms, after chapter 1, Hooktail Castle has the remake's two side pipes instead.
+重制版：惊魂寺院地下室通往阴暗村的水管，马里奥用过它并恢复原样后还有一根返回的水管；以及暗影宫殿大门与最终战斗前大厅之间的水管（到达该大厅之后）。Paper Cut 自有：轰巴巴城堡中从原本放 Last Stand P 处通往大门，以及从暗影宫殿最后的大厅返回大门。在重制版的房间中，第1章之后轰巴巴城堡改为重制版的两根侧面水管。
+
+The remake's: a switch on the jungle's west ledge that drops a jump stand below it, the Pirate's Grotto's floating barrels back after chapter 5, and the jungle's Fuzzies stay. Paper Cut's own: jump stands between the castaways' camp and Skull Rock once Bobbery has joined; after chapter 5, Sushie can swim from the Grotto's hidden dock out to the beach. The barrels, the Fuzzies and that way out from the next room.
+重制版：丛林西侧高台上的开关会让下方落下一座跳台；第5章之后海盗洞窟的浮桶回归；丛林的 Fuzzy 也会留下。Paper Cut 自有：Bobbery 加入后，漂流者营地和骷髅岩之间设有跳台；第5章之后，可以骑着 Sushie 从洞窟隐秘码头游到海滩。浮桶、Fuzzy 和这条路从下一个房间开始生效。
+
+The remake's: the Save Blocks and Heart Blocks it added and what they ask, read from your linked remake. The remake's and more: Paper Cut's own as well, in the Creepy Steeple, on the Excess Express and in other places. With no remake linked, Paper Cut's own only.
+重制版：重制版新增的存档方块和爱心方块及其价格，从你关联的重制版中读取。重制版及更多：还有 Paper Cut 自有的方块，位于惊魂寺院、豪华高速列车等处。未关联重制版时，只有 Paper Cut 自有的方块。
+
+The remake's: a Koopa Troopa leaps out of a bush in Petal Meadows, and a Bulky Bob-omb falls in the Pirate's Grotto on the way back from its black chest, once each. The remake's and more: Paper Cut's own as well, on the path to Shhwonk Fortress, in the Grotto's water room and an Elite X-Naut in the X-Naut Fortress. From the next room.
+重制版：朵拉朵拉平原的灌木丛中会跳出一只 Koopa Troopa；从海盗洞窟的黑色宝箱返回途中会落下一只 Bulky Bob-omb，各一次。重制版及更多：还有 Paper Cut 自有的伏击，位于通往石咚城寨的路上、洞窟的水室，以及X军团的根据地中的一名 Elite X-Naut。从下一个房间开始生效。
+
+Look, a pipe! That wasn't\nthere before. I bet it goes\nback to the palace's gate.<k>
+看，有水管！刚才\n还没有呢。应该能\n回到宫殿大门。<k>

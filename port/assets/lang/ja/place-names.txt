@@ -3,17 +3,14 @@
 Place name on every area entry
 エリアに入るたびに地名を表示
 
-The area's name comes up in its banner each time you walk into an area, as in the remake, not only the first time.
-リメイク版のように、エリアに入るたびに地名が看板で表示されます（最初の一回だけではありません）。
-
 Remake place names
 リメイク版の地名
 
-Places the remake renamed go by its names: the Rogueport Sewers are Rogueport Underground in the banner, the maps and the Journal.
-リメイク版で名前が変わった場所はその名前になります：看板、マップ、ジャーナルで「ゴロツキタウン地下」と表示されます。
+The Rogueport Sewers are called Rogueport Underground, as in the remake. With your own remake linked, every place it renamed goes by its name.
+英語名の「Rogueport Sewers」を、リメイク版と同じ「Rogueport Underground」にします（日本語ではもともと「ゴロツキタウンの地下」です）。自分のリメイク版をリンクすると、リメイク版で名前が変わった場所はすべてその名前になります。
 
 Rogueport Underground
-ゴロツキタウン地下
+ゴロツキタウンの地下
 
 Place names
 地名

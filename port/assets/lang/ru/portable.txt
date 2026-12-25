@@ -36,3 +36,9 @@ Could not remove portable.txt:
 
 Could not write it: 
 Не удалось записать:
+
+There is a User folder beside the program already, with saves and settings of its own. It is kept whole, under a name with today's date. To use that one again instead: close the game and put an empty file named portable.txt beside the program.
+Рядом с программой уже есть папка User со своими сохранениями и настройками. Она останется целиком, под именем с сегодняшней датой. Чтобы снова использовать её: закройте игру и положите рядом с программой пустой файл с именем portable.txt.
+
+The User folder that was there is kept whole beside it: %s. To go back to it: close the game, rename User, then name that folder User.
+Прежняя папка User целиком сохранена рядом: %s. Чтобы вернуться к ней: закройте игру, переименуйте User, а затем назовите ту папку User.

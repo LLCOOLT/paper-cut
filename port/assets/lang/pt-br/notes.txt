@@ -3,8 +3,8 @@
 Paper notes
 Bilhetes de papel
 
-Notes other players left on the ground, from set phrases, and yours for them: stand by one and press L to read and rate it, hold L elsewhere for a quick wheel of notes to leave, or use the Start menu's Online tab. Off, none are fetched or shown.
-Bilhetes que outros jogadores deixaram no chão, com frases prontas, e os seus para eles: fique perto de um e aperte L para ler e avaliar, segure L em outro lugar para uma roda rápida de bilhetes para deixar, ou use a aba Online do menu de pausa. Desligado, nenhum é buscado nem mostrado.
+Notes other players left on the ground, from set phrases, and yours for them: stand by one and press L to read and rate it, hold L elsewhere for a quick wheel of notes to leave, or use the Start menu's Multiplayer tab. Off, none are fetched or shown.
+Bilhetes que outros jogadores deixaram no chão, com frases prontas, e os seus para eles: fique perto de um e aperte L para ler e avaliar, segure L em outro lugar para uma roda rápida de bilhetes para deixar, ou use a aba Multijogador do menu de pausa. Desligado, nenhum é buscado nem mostrado.
 
 Read paper notes with A
 Ler bilhetes de papel com A

@@ -128,3 +128,12 @@ Le salon est plein : nouvel essai...
 
 Copied for your report. Nothing was sent.
 Copié pour ton rapport. Rien n'a été envoyé.
+
+Online play stops in about %d minutes, for today. Save now.
+Le jeu en ligne s'arrête pour aujourd'hui dans environ %d minutes. Sauvegarde maintenant.
+
+Online play stops in a moment, for today. Save now.
+Le jeu en ligne s'arrête pour aujourd'hui dans un instant. Sauvegarde maintenant.
+
+Online play stops soon: the free relay's day is used up. It starts again at %s your time.
+Le jeu en ligne s'arrête bientôt : la journée du relais gratuit est épuisée. Elle recommence à %s, ton heure.

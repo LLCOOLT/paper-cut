@@ -131,3 +131,21 @@ Twoja gra wciąż wczytuje pokój hosta.
 
 The relay closed the connection: a message it couldn't split.
 Przekaźnik zamknął połączenie: wiadomość, której nie mógł podzielić.
+
+Getting your room back...
+Odzyskiwanie twojego pokoju...
+
+Its code can stay locked for up to 12 minutes after everyone has left. Start a new room to play at once.
+Kod może być zablokowany do 12 minut po wyjściu wszystkich. Otwórz nowy pokój, by zagrać od razu.
+
+That room isn't this game's to host.
+Ta gra nie może hostować tego pokoju.
+
+Start a new room to get a new code.
+Otwórz nowy pokój, by dostać nowy kod.
+
+Start a new room
+Otwórz nowy pokój
+
+Opens a room with a new code to give your friends.
+Otwiera pokój z nowym kodem dla znajomych.

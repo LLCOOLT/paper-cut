@@ -4,5 +4,5 @@
 You got a badge from the parcel!
 소포에서 배지를 받았다!
 
-You got %d badges from the parcel!
+You got %d badges\nfrom the parcel!
 소포에서 배지를 %d개 받았다!

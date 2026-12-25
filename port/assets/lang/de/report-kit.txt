@@ -38,3 +38,12 @@ Die Einstellungen aus %s statt deiner übernehmen? Deine werden vorher gesichert
 
 Put them in
 Übernehmen
+
+The zip couldn't be saved there. Try again, or copy the report as text.
+Die ZIP konnte dort nicht gespeichert werden. Versuch es noch einmal oder kopiere den Bericht als Text.
+
+Copy as text
+Als Text kopieren
+
+The report is on your clipboard: paste it where you were asked for it.
+Der Bericht liegt in deiner Zwischenablage: Füge ihn dort ein, wo man dich darum gebeten hat.

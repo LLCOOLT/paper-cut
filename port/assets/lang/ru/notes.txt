@@ -7,8 +7,8 @@
 Paper notes
 Бумажные записки
 
-Notes other players left on the ground, from set phrases, and yours for them: stand by one and press L to read and rate it, hold L elsewhere for a quick wheel of notes to leave, or use the Start menu's Online tab. Off, none are fetched or shown.
-Записки, которые другие игроки оставили на земле из готовых фраз, и твои для них: встань рядом с запиской и нажми L, чтобы прочитать и оценить, удерживай L в другом месте для быстрого колеса записок или используй вкладку «Онлайн» меню Start. Выкл.: записки не загружаются и не показываются.
+Notes other players left on the ground, from set phrases, and yours for them: stand by one and press L to read and rate it, hold L elsewhere for a quick wheel of notes to leave, or use the Start menu's Multiplayer tab. Off, none are fetched or shown.
+Записки, которые другие игроки оставили на земле из готовых фраз, и твои для них: встань рядом с запиской и нажми L, чтобы прочитать и оценить, удерживай L в другом месте для быстрого колеса записок или используй вкладку «Мультиплеер» меню Start. Выкл.: записки не загружаются и не показываются.
 
 Read paper notes with A
 Читать бумажные записки кнопкой A

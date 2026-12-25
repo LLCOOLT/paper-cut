@@ -1,0 +1,13 @@
+# The trophy room's Art page, a chapter at a time (trophy_room_aurora.c, art_gallery.cpp). An English line, then its translation, then a blank line.
+
+With the remake linked: the trophy room's wall has the remake's Art Gallery, its concept art and sketches read from your own copy. A chapter's pieces open once it's done and all its Star Pieces are found.
+Con il remake collegato: la parete della sala dei trofei ha la galleria d'arte del remake, bozzetti e concept letti dalla tua copia. Le opere di un capitolo si aprono quando è finito e tutte le sue Scheggiastelle sono trovate.
+
+Finish this chapter and find all of its Star Pieces (%d of %d).
+Finisci questo capitolo e trova tutte le sue Scheggiastelle (%d su %d).
+
+Find every Star Piece in Rogueport and below it (%d of %d).
+Trova tutte le Scheggiastelle di Fannullopoli e dei suoi sotterranei (%d su %d).
+
+Finish the game.
+Finisci il gioco.

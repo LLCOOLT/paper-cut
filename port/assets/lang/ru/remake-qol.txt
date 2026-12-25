@@ -64,9 +64,6 @@ Jukebox tracks
 Heard on this file
 Услышанные в этом файле
 
-Remake: a share per Shine Sprite found
-Ремейк: часть за каждый Shine Sprite
-
 Every track
 Все треки
 

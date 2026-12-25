@@ -4,7 +4,7 @@ Super Paper Mario bosses
 Bazen uit Super Paper Mario
 
 Super Paper Mario's bosses wait in Star Haven, above the clouds, reached from Rogueport's plaza: Settings, Games and mods, Your games.
-De bazen uit Super Paper Mario wachten in Star Haven, boven de wolken, bereikbaar vanaf het plein van Rogueport: Instellingen, Spellen en mods, Jouw spellen.
+De bazen uit Super Paper Mario wachten in Sterrenhaven, boven de wolken, bereikbaar vanaf het plein van Boevechem: Instellingen, Spellen en mods, Jouw spellen.
 
 STAR HAVEN\nA quiet plaza above the clouds, where old rivals wait. Go there now?<o>
 STAR HAVEN\nEen stil plein boven de wolken, waar oude rivalen wachten. Nu daarheen gaan?<o>
@@ -22,7 +22,7 @@ Let's fight!
 Vechten maar!
 
 Star Haven
-Star Haven
+Sterrenhaven
 
 Oi! The name's O'Chunks, and I've come a long way to find a proper scrap!<p>Have ye got the chunks for it, Mario?<o>
 Hé! Ik ben O'Chunks, en ik ben van ver gekomen voor een echt robbertje vechten!<p>Heb jij de spierballen ervoor, Mario?<o>
@@ -70,10 +70,10 @@ That's Dimentio, a jester who plays with whole dimensions.<p>Max HP is 110, Atta
 Dat is Dimentio, een nar die met hele dimensies speelt.<p>Max HP: 110, Aanval: 5, Verdediging: 1.<p>Zijn toverdozen ontploffen, en zijn vingerknip kan je stilzetten.<p>Onder de helft van zijn HP hangt hij een doos boven ons allemaal die in zijn volgende beurt ontploft. Eerst verdedigen of genezen!<k>
 
 With your Super Paper Mario linked, its bosses wait in Star Haven, above the clouds, reached from Rogueport's plaza, one more after each chapter: Fracktail, O'Chunks, Francis, Mimi, Mr. L, Dimentio, Bonechill, then Count Bleck after the last. Talk to one to fight; the first win over each gives a badge.
-Met je gekoppelde Super Paper Mario wachten de bazen ervan in Star Haven, boven de wolken, bereikbaar vanaf het plein van Rogueport, na elk hoofdstuk één meer: Fracktail, O'Chunks, Francis, Mimi, Mr. L, Dimentio, Bonechill en na het laatste Graaf Bleck. Praat met een van hen om te vechten; de eerste overwinning op elk geeft een badge.
+Met je gekoppelde Super Paper Mario wachten de bazen ervan in Sterrenhaven, boven de wolken, bereikbaar vanaf het plein van Boevechem, na elk hoofdstuk één meer: Fracktail, O'Chunks, Francis, Mimi, Mr. L, Dimentio, Bonechill en na het laatste Graaf Bleck. Praat met een van hen om te vechten; de eerste overwinning op elk geeft een badge.
 
 Eight bosses from your linked Super Paper Mario, as turn-based fights in Star Haven.
-Acht bazen uit je gekoppelde Super Paper Mario, als beurtgevechten in Star Haven.
+Acht bazen uit je gekoppelde Super Paper Mario, als beurtgevechten in Sterrenhaven.
 
 Fracktail
 Fracktail

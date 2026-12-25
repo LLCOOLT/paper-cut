@@ -3,17 +3,14 @@
 Place name on every area entry
 Nom du lieu à chaque arrivée dans une zone
 
-The area's name comes up in its banner each time you walk into an area, as in the remake, not only the first time.
-Le nom de la zone apparaît dans sa bannière chaque fois que vous entrez dans une zone, comme dans le remake, et pas seulement la première fois.
-
 Remake place names
 Noms de lieux du remake
 
-Places the remake renamed go by its names: the Rogueport Sewers are Rogueport Underground in the banner, the maps and the Journal.
-Les lieux renommés par le remake prennent ses noms : les Égouts de Port-Lacanaïe deviennent les Souterrains de Port-Lacanaïe dans la bannière, les cartes et le Journal.
+The Rogueport Sewers are called Rogueport Underground, as in the remake. With your own remake linked, every place it renamed goes by its name.
+Les Rogueport Sewers s'appellent Rogueport Underground, comme dans le remake (en français, ce sont déjà les Sous-sols de Port-Lacanaïe). Avec ton propre remake lié, chaque lieu qu'il a renommé prend son nom.
 
 Rogueport Underground
-Souterrains de Port-Lacanaïe
+Sous-sols de Port-Lacanaïe
 
 Place names
 Noms de lieux

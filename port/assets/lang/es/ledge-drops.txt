@@ -1,0 +1,7 @@
+# ledge-drops: see tools/port/gen_lang.py
+
+Ledge drops
+Saltar barandillas
+
+Where the remake lets Mario jump over a railing on a balcony or stairs and drop to the floor below, the walls over the railing are gone. Walking still stops at the railing.
+Donde el remake deja a Mario saltar la barandilla de un balcón o de una escalera y caer al piso de abajo, desaparecen las paredes sobre la barandilla. Al caminar, la barandilla lo sigue deteniendo.

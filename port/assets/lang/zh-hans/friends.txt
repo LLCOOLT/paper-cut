@@ -1,0 +1,235 @@
+# Friends: their pages, the question, the room of two (port/src/aurora/pause_friends_aurora.inc, port/src/common/friends_pc.c), in 简体中文: an English line, then its translation, then a blank line.
+
+Play with %s
+和 %s 一起玩
+
+Open the room
+打开房间
+
+You host, on your adventure: they come in the same way, with no code.
+由你主持，在你的冒险中：对方同样无需代码就能进来。
+
+Wait for them
+等待对方
+
+It asks again every 20 seconds until they're there.
+每 20 秒再问一次，直到对方到来。
+
+Asks once more for your friend.
+再找一次你的好友。
+
+Back to your own game.
+回到你自己的游戏。
+
+%s wants to be friends
+%s 想和你成为好友
+
+{A} opens their page: Add as friend is the yes.
+{A} 打开对方的页面：选择“加为好友”即为同意。
+
+Play together, mute them, or remove them.
+一起玩、静音或移除。
+
+Not finished: the line dropped as you became friends. It's done by itself when you next play together.
+未完成：成为好友时连接中断了。下次一起玩时会自动完成。
+
+Choose someone in the room, then Add as friend.
+在房间里选择一个人，然后选“加为好友”。
+
+Played before...
+以前一起玩过...
+
+Played before
+以前一起玩过
+
+People you've played with online: their room again, or a letter.
+你在线上一起玩过的人：再去他们的房间，或写封信。
+
+Their emotes, arrows, calls and letters don't reach you. They aren't told.
+收不到对方的表情、箭头、呼叫和信件。对方不会知道。
+
+Remove friend
+移除好友
+
+They can't call you, write to you or open your room together any more. They aren't told.
+对方不能再呼叫你、给你写信或打开你们的房间。对方不会知道。
+
+Add as friend
+加为好友
+
+They asked you: {A} says yes.
+对方发出了请求：{A} 表示同意。
+
+Asked. It's done once they say yes too.
+已发出请求。对方也同意后即完成。
+
+You're friends: play together from Friends, with no code.
+你们是好友：从“好友”中一起玩，无需代码。
+
+They need Paper Cut 0.7.1 to be friends.
+对方需要 Paper Cut 0.7.1 才能成为好友。
+
+Friends are made between a host and a guest: do it when one of you hosts.
+好友在房主和客人之间建立：请在你们其中一人主持时进行。
+
+Not on this connection: play in a room with a code.
+此连接不行：请在有代码的房间里玩。
+
+Then you play together with no code. They're asked too, and only your two devices know.
+之后你们一起玩无需代码。对方也会被询问，只有你们两台设备知道。
+
+They go back to their own adventure, and can't come back in this time.
+对方回到自己的冒险，这次不能再进来。
+
+Remove and close
+移除并关闭
+
+Removed, and the room is closed to new players: only those who were in it can come back.
+移除对方，房间不再接受新玩家：只有进来过的人才能回来。
+
+The same person?
+是同一个人吗？
+
+%s is on your friends list already.
+%s 已在你的好友列表中。
+
+Yes, the same person
+是，同一个人
+
+The one on your list is replaced by this one.
+列表中的那位会换成这位。
+
+No, someone else
+不是，是别人
+
+Both are on your list.
+两位都在列表中。
+
+New players
+新玩家
+
+Kept out: only those who have been in this room can come in. Those who are here stay.
+拒绝：只有进过这个房间的人才能进来。已在这里的人不受影响。
+
+Kept out
+拒绝
+
+Let in
+允许
+
+Left and right (or {A}) turn the page.
+左右键（或 {A}）翻页。
+
+{B} goes back.
+{B} 返回。
+
+Here now
+现在在这里
+
+Not finished
+未完成
+
+Played today
+今天玩过
+
+Played yesterday
+昨天玩过
+
+Played %d days ago
+%d 天前玩过
+
+Asked
+已请求
+
+Asked you
+请求了你
+
+You said yes.
+你已同意。
+
+Asked: it's done once they say yes too.
+已请求：对方也同意后即完成。
+
+Removed.
+已移除。
+
+Opening your room with %s...
+正在打开你和 %s 的房间...
+
+Looking for %s...
+正在寻找 %s...
+
+This isn't %s's room.
+这不是 %s 的房间。
+
+%s isn't there yet.
+%s 还没来。
+
+Asking again in %d seconds.
+%d 秒后再试。
+
+Someone else opened it. You weren't let into their game.
+房间是别人打开的。你没有进入他们的游戏。
+
+Open the room and they can come in, or wait for them.
+打开房间让对方进来，或等待对方。
+
+Room open: waiting for %s.
+房间已打开：正在等待 %s。
+
+They choose to play with you on their Multiplayer page: no code needed.
+对方在多人游戏页面选择和你一起玩即可：无需代码。
+
+Kept on this device only.
+只保存在这台设备上。
+
+No friends yet. In a room: Players, choose them, then Add as friend.
+还没有好友。在房间里：玩家，选择一个人，然后加为好友。
+
+Show QR code
+显示二维码
+
+Your friend scans it with their phone, and Paper Cut opens on this room.
+好友用手机扫描后，Paper Cut 会打开这个房间。
+
+Scan to join
+扫码加入
+
+Your friend scans this with their phone's camera, and Paper Cut opens on this room.
+好友用手机相机扫描后，Paper Cut 会打开这个房间。
+
+Not shown while Streamer mode is on.
+直播模式开启时不显示。
+
+This is you: your seat, your computer and your connection.
+这是你：你的位置、电脑和连接。
+
+{A} opens their page: friends, mute and more.
+{A} 打开对方的页面：好友、静音等。
+
+You're friends already.
+你们已经是好友了。
+
+Your friends list is full: remove someone first.
+好友列表已满：请先移除一位。
+
+It can't be saved on this device now.
+现在无法保存到这台设备。
+
+That player isn't here any more.
+那位玩家已不在这里。
+
+Not finished yet: play together once by code.
+还未完成：请先用代码一起玩一次。
+
+Be friends with %s? You can then play together without a code.
+和 %s 成为好友？之后可以无需代码一起玩。
+
+Is this the same %s as in your friends list?
+这是你好友列表中的 %s 吗？
+
+Someone else
+是别人
+
+You and %s are friends now.
+你和 %s 现在是好友了。

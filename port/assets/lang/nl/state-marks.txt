@@ -1,0 +1,10 @@
+# What a save state was made in, and a trial over at a Game Over (port/src/aurora/savestate_aurora.c, courses_aurora.c, field_trials_aurora.c), in Nederlands: an English line, then its translation, then a blank line.
+
+That state is from another file.
+Die stand is van een ander bestand.
+
+That state doesn't fit the game any more.
+Die stand past niet meer bij het spel.
+
+The trial is over: the game is as it was before it.
+De proef is voorbij: het spel is weer zoals ervoor.

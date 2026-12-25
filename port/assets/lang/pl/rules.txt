@@ -22,8 +22,8 @@ Sweet Treat zrzuca 2 Poison Mushrooms (było 3).
 Remake: Mystery
 Remake: Mystery
 
-Mystery picks from a better pool: no Dried Shroom, more attack items, and stronger ones after the fourth Crystal Star.
-Mystery losuje z lepszej puli: bez Dried Shroom, więcej przedmiotów ataku i silniejsze po czwartej Crystal Star.
+Mystery picks from a better pool: no Dried Shroom, more attack items, and stronger ones after the fourth Crystal Star. With the remake linked, the items are its own.
+Mystery losuje z lepszej puli: bez Dried Shroom, więcej przedmiotów ataku i silniejsze po czwartej Crystal Star. Z podłączonym remakiem przedmioty są z remake'u.
 
 Remake: lottery prizes
 Remake: nagrody na loterii
@@ -34,8 +34,8 @@ Główna nagroda loterii to Lucky Day, a druga to Power Plus (zamienione).
 Remake: Pit shop
 Remake: sklep w Pit
 
-Charlieton in the Pit of 100 Trials also sells Ultra Shrooms and Jammin' Jelly.
-Charlieton w Pit of 100 Trials sprzedaje też Ultra Shrooms i Jammin' Jelly.
+Charlieton in the Pit of 100 Trials also sells Ultra Shrooms and Jammin' Jelly. With a linked remake, his goods and prices are the remake's.
+Charlieton w Pit of 100 Trials sprzedaje też Ultra Shrooms i Jammin' Jelly. Z połączonym remakiem jego towary i ceny są takie jak w remake'u.
 
 Remake: Trouble rewards
 Remake: nagrody za zlecenia
@@ -46,8 +46,8 @@ Zlecenie płacące 20 monet płaci 30.
 Remake: boss coins
 Remake: monety od bossów
 
-Bosses pay coins: 50 in chapters 1 and 2, 100 in 3 to 5, 200 after (Bonetail 999).
-Bossowie dają monety: 50 w rozdziałach 1 i 2, 100 w 3–5, 200 potem (Bonetail 999).
+Bosses and every fight in the Pit of 100 Trials pay a bounty of coins. With the remake linked, the amounts are its own.
+Bossowie i każda walka w Pit of 100 Trials dają nagrodę w monetach. Z podłączonym remakiem kwoty są z remake'u.
 
 Remake: keep coins when fleeing
 Remake: monety przy ucieczce
@@ -64,8 +64,8 @@ Zagrożenia sceny (strumienie ognia, spadające dekoracje, mgła itp.) ignorują
 Remake: deep sleep
 Remake: głęboki sen
 
-A hit wakes a sleeping enemy or ally 20 % of the time (was 50 %).
-Trafienie budzi śpiącego przeciwnika lub sojusznika w 20 % przypadków (było 50 %).
+Mario's and a partner's attacks never wake a sleeping enemy, and a charged attacker's always do. Other hits mostly wake it less often, by the kind of hit.
+Ataki Mario i partnera nigdy nie budzą śpiącego przeciwnika, a ataki naładowanego atakującego zawsze. Inne trafienia budzą go przeważnie rzadziej, zależnie od rodzaju.
 
 Remake: Bob-omb blasts
 Remake: wybuchy Bob-ombów
@@ -82,8 +82,8 @@ Buzzy Beetles, Spike Tops i ich krewni są odporni na eksplozje.
 Remake: Flower Fuzzies
 Remake: Flower Fuzzies
 
-Flower Fuzzies go for Mario's FP only, never the partner.
-Flower Fuzzies celują tylko w FP Mario, nigdy w partnera.
+Flower Fuzzies drain Mario's FP only, never the partner. Their magic still hits both.
+Flower Fuzzies celują tylko w FP Mario, nigdy w partnera. Ich magia nadal trafia oboje.
 
 Remake: Bandit loot
 Remake: łup Bandita
@@ -229,8 +229,8 @@ Tura przeciwników zaczyna się dopiero, gdy iskry Star Power dotrą do wskaźni
 Remake: Doopliss
 Remake: Doopliss
 
-Running away from Doopliss is easier, and in his chapter 4 fight he holds a Life Shroom.
-Ucieczka przed Doopliss jest łatwiejsza, a w walce w rozdziale 4 trzyma on Life Shroom.
+Run Away starts with a full gauge in the fight where Doopliss can't be hurt. In his second fight he gets up again until Vivian has joined Mario.
+W walce, w której Doopliss jest nietykalny, wskaźnik ucieczki zaczyna pełny. W drugiej walce podnosi się znowu, dopóki Vivian nie dołączy do Mario.
 
 Immunity crossed out
 Przekreślona odporność
@@ -241,8 +241,8 @@ Przy wyborze celu statusy, których ruch nie może mu nadać, są nad nim przekr
 Less flashing
 Mniej błysków
 
-Screen flashes, lightning and bright bursts at a quarter of their strength.
-Błyski ekranu, pioruny i jasne wybuchy w ćwierci siły.
+Flashes, lightning and bright bursts at a quarter of their strength. No curtains, page turns or blinking in the launcher and menus.
+Błyski, pioruny i jasne wybuchy w ćwierci siły. Bez kurtyny, przewracania stron i migania w launcherze i menu.
 
 Remake: Doopliss's surprise attack
 Remake: atak z zaskoczenia Doopliss
@@ -253,8 +253,8 @@ W szopie na Twilight Trail atak z zaskoczenia Doopliss zabiera Mario 1 HP przed 
 Remake: Glitz Pit conditions
 Remake: warunki w Glitz Pit
 
-The Iron Adonises' match always asks for a partner's FP move, Rawk Hawk's has no condition, and the first cake in the locker room gives no Star Power.
-Walka z Iron Adonises zawsze wymaga ruchu partnera za FP, walka z Rawk Hawk nie ma warunku, a pierwsze ciasto w szatni nie daje Star Power.
+The Iron Adonises ask for a partner's move in the minor league only, Rawk Hawk's match has no condition, the last conditions don't come back soon, and the first cake in the locker room gives no Star Power.
+Iron Adonises wymagają ruchu partnera tylko w niższej lidze, walka z Rawk Hawk nie ma warunku, ostatnie warunki nie wracają szybko, a pierwsze ciasto w szatni nie daje Star Power.
 
 Remake: stagehands
 Remake: pomocnicy sceny
@@ -280,14 +280,14 @@ Z Ultra Boots Spring Jump zaczyna się tylko, gdy Mario stoi w miejscu: przytrzy
 <p>\nThis is the title match, so\nthere are no special\nconditions. Just win!\n<k>\n<p>\nNow go out there and bring\nthe house down, all right?\n<k>
 <p>\nTo walka o tytuł, więc\nnie ma warunków\nspecjalnych. Po prostu wygraj!\n<k>\n<p>\nA teraz wyjdź tam\ni rozkręć publikę, dobra?\n<k>
 
-<p>\nHere's the deal, son: this time\nI want your partner to use\none of their FP moves, OK?\n<k>\n<p>\nThose iron boys don't feel a\nthing from your boots, so\nlet your buddy shine!\n<k>
-<p>\nSłuchaj, synu: tym razem\nchcę, żeby twój partner użył\njednego ze swoich ruchów za FP, OK?\n<k>\n<p>\nTe żelazne chłopaki nic nie\nczują od twoich butów, więc\nniech twój kumpel zabłyśnie!\n<k>
+<p>\nHere's the deal, son: this time\nI want your partner to attack\nor use a support move, OK?\n<k>\n<p>\nThose iron boys don't feel a\nthing from your boots, so\nlet your buddy shine!\n<k>
+<p>\nSłuchaj, synu: tym razem\nchcę, żeby twój partner atakował\nlub użył ruchu wsparcia, OK?\n<k>\n<p>\nTe żelazne chłopaki nic nie\nczują od twoich butów, więc\nniech twój kumpel zabłyśnie!\n<k>
 
-<p>\nOne thing: for this battle,\nI'd like your partner to use\none of their FP moves, OK?\n<k>\n<p>\nNow go out there and bring\nthe house down, all right?\n<k>
-<p>\nJedna rzecz: w tej walce\nchcę, żeby twój partner użył\njednego ze swoich ruchów za FP, OK?\n<k>\n<p>\nA teraz wyjdź tam\ni rozkręć publikę, dobra?\n<k>
+<p>\nOne thing: for this battle,\nI'd like your partner to attack\nor use a support move, OK?\n<k>\n<p>\nNow go out there and bring\nthe house down, all right?\n<k>
+<p>\nJedna rzecz: w tej walce\nchcę, żeby twój partner atakował\nlub użył ruchu wsparcia, OK?\n<k>\n<p>\nA teraz wyjdź tam\ni rozkręć publikę, dobra?\n<k>
 
-Have your partner use an\nFP move at least once!
-Niech partner użyje ruchu\nza FP co najmniej raz!
+Have your partner attack or\nuse a support move!
+Niech partner zaatakuje lub\nużyje ruchu wspierającego!
 
 Just win the match!
 Po prostu wygraj walkę!

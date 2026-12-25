@@ -72,8 +72,17 @@ Mostra la classifica
 The board's answer wasn't understood.
 La risposta della classifica non è stata capita.
 
+This version's results board isn't available yet. No time was sent.
+La classifica di questa versione non è ancora disponibile. Nessun tempo è stato inviato.
+
 Today's seed, rules and board: on the full page's Modes tab.
 Il seme di oggi, le regole e la classifica sono nella scheda Modalità della pagina delle impostazioni.
 
 (you)
 (tu)
+
+This file doesn't count
+Questa partita non conta
+
+This file has a daily seed, but not the day's other choices: its time doesn't count for the day.
+Questa partita ha un seme del giorno, ma non le altre scelte del giorno: il suo tempo non conta per quel giorno.

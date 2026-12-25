@@ -18,3 +18,15 @@ De instellingen van Paper Cut, in het eigen boek van het spel.
 
 This one works on the file in play: load a file, then find it in the Start menu.
 Deze werkt op het bestand dat gespeeld wordt: laad een bestand en vind hem dan in het Startmenu.
+
+Modes use a ready-made Mario. Your saves aren't touched.
+Modi: een vaste Mario. Je saves blijven zoals ze zijn.
+
+Press {A} again: a ready-made Mario, your saves untouched.
+Nogmaals {A}: een vaste Mario, je saves blijven.
+
+Tap again: a ready-made Mario, your saves untouched.
+Tik nogmaals: een vaste Mario, je saves blijven.
+
+Click again: a ready-made Mario, your saves untouched.
+Klik nogmaals: een vaste Mario, je saves blijven.

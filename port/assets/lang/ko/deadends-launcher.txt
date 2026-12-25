@@ -1,9 +1,6 @@
 # DRAFT, review: pending. Machine-assisted Korean for Paper Cut's own menus: every line below needs a native speaker's review (docs/TRANSLATING.md, ko/GLOSSARY.md).
 # deadends-launcher: see tools/port/gen_lang.py
 
-Put the disc image in this folder, then press Add again: %s
-이 폴더에 디스크 이미지를 넣은 뒤 다시 추가를 누르세요: %s
-
 The file picker didn't open (%s). Put the disc image in this folder, then press Add again: %s
 파일 선택기가 열리지 않았습니다 (%s). 이 폴더에 디스크 이미지를 넣은 뒤 다시 추가를 누르세요: %s
 

@@ -30,5 +30,5 @@ Carrie: ein Pixl zum Reiten. Gleitet über Stacheln und Wasser.
 Hop on Carrie to hover over spikes and water.
 Steig auf Carrie, um über Stacheln und Wasser zu schweben.
 
-That's Carrie, a Pixl you can ride.<wait 150> She\nhovers over spikes and water\nlike they're nothing!<k><p>In battle she glides right over\nspiky enemies without a scratch.<k>
+That's Carrie, a Pixl you can ride.\n<wait 150>She hovers over spikes and\nwater like they're nothing!<k><p>In battle she glides right over\nspiky enemies without a scratch.<k>
 Das ist Carrie, ein Pixl zum Reiten.\n<wait 150>Sie schwebt über Stacheln\nund Wasser, als wär's nichts!<k><p>Im Kampf gleitet sie über\nstachelige Gegner ohne Kratzer.<k>

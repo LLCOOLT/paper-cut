@@ -1,0 +1,29 @@
+# Luigi's partners' ranks by the story (port/src/common/luigi_rank_pc.c): an English line, then its translation, then a
+# blank line. Keep %s, %d and <k> as they are.
+
+%s is now Super rank!<k>
+%s升到了超级阶级！<k>
+
+%s is now Ultra rank!<k>
+%s升到了究极阶级！<k>
+
+Luigi's partners caught up with the story: their ranks went up.
+路易吉的伙伴赶上了剧情：阶级提升了。
+
+Super rank after chapter %d
+第%d章后升为超级阶级
+
+Super rank in chapter %d
+第%d章中升为超级阶级
+
+Ultra rank after chapter %d
+第%d章后升为究极阶级
+
+Super after ch. %d
+第%d章后：超级
+
+Super in ch. %d
+第%d章中：超级
+
+Ultra after ch. %d
+第%d章后：究极

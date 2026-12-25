@@ -4,7 +4,7 @@ Device check
 设备检测
 
 About a minute while you play: it measures this device in the room you are in (a busy one is best, like Rogueport's plaza), then suggests graphics settings and says why.
-边玩边测约一分钟：在你所在的房间测量这台设备（热闹的地方最好，比如 Rogueport 广场），然后推荐图形设置并说明原因。
+边玩边测约一分钟：在你所在的房间测量这台设备（热闹的地方最好，比如恶棍镇广场），然后推荐图形设置并说明原因。
 
 Check this device
 检测这台设备

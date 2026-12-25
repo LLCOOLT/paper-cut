@@ -80,3 +80,6 @@ How mods work
 
 Link or change your games on the Play page.
 Привязать или сменить свои игры можно на странице «Играть».
+
+File %d on the memory card has changed since you left off here. Continue goes back to where you left off, and your next save then replaces the changed file.
+Файл %d на карте памяти изменился с тех пор, как ты остановился здесь. «Продолжить» вернёт туда, где ты остановился, и следующее сохранение заменит изменённый файл.

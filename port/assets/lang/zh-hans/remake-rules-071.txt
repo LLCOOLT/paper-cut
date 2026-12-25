@@ -1,0 +1,55 @@
+# 0.7.1's Remake rules and the badge prices' row (port/settings/features/rules.cpp). An English line, then its translation, then a blank line.
+
+Remake: Glitz Pit pay
+重制版：斗技场奖金
+
+A Glitz Pit match pays by the team Mario beat, with a bonus for keeping to its condition.
+斗技场比赛的奖金取决于击败的队伍，遵守比赛条件还有额外奖金。
+
+Remake: mercy for a hurt Mario
+重制版：危急时的照顾
+
+When he is low on HP, the audience throws Mario more hearts and less that hurts, and the stage's jets and falling scenery spare him more often.
+马力欧的 HP 较少时，观众会多扔爱心、少扔有害的东西，舞台的喷射和掉落的布景也更常放过他。
+
+Remake: audience gifts
+重制版：观众的礼物
+
+The audience throws something less often, but better things.
+观众投掷的次数变少，但东西更好。
+
+Remake: status turns
+重制版：异常状态回合
+
+Poison from an enemy, sleep from a Dayzee or Bonetail and the stop from X-Yux's rings last fewer turns.
+敌人造成的中毒、Dayzee 或 Bonetail 造成的睡眠、X-Yux 光环造成的停止，持续回合更少。
+
+Remake: running again
+重制版：连续逃跑
+
+Each battle run away from makes the next one harder to leave, up to a limit. A failed try makes it easier again, and a battle won clears it.
+每次从战斗中逃跑，下一次就更难逃，但有上限。逃跑失败会变得容易一些，赢得战斗则清零。
+
+Remake: no Glitz Pit confusion
+重制版：斗技场不会混乱
+
+In a Glitz Pit match with a condition, Mario and his partner can't be confused.
+在有条件的斗技场比赛中，马力欧和伙伴不会陷入混乱。
+
+Remake: Merlee at level 99
+重制版：99级的 Merlee
+
+At level 99, Merlee's charm no longer picks the extra Star Points.
+99级时，Merlee 的咒语不再选中额外的 Star Points。
+
+Remake: enemy levels
+重制版：敌人等级
+
+Works only with the remake linked: some strong enemies, such as Koopatrols and Chain Chomps, have a higher level, so they give more Star Points.
+仅在关联重制版时有效：Koopatrol、Chain Chomp 等部分强敌的等级更高，因此给的 Star Points 更多。
+
+Remake: badge prices
+重制版：徽章价格
+
+Badges cost and sell for what they do in the remake. Needs the linked remake.
+徽章的买价和卖价与重制版相同。需要已链接的重制版。

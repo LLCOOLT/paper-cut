@@ -4,8 +4,8 @@
 Tayce T.'s recipes
 De recepten van Tayce T.
 
-With your Paper Mario ROM linked: Zess T. cooks Paper Mario's dishes from its recipes too: Fried Shroom, Hot Shroom, Yummy Meal, Deluxe Feast, Kooky Cookie, Super Soda and more, with their names, descriptions, icons and effects from your ROM. Rowf (Star Haven corner, Rogueport's plaza) sells the Paper Mario ingredients they need. In the Start menu's recipe book. Online only when every player has a ROM linked.
-Met je Paper Mario-ROM gekoppeld: Zess T. kookt ook de gerechten van Paper Mario uit de recepten ervan: Fried Shroom, Hot Shroom, Yummy Meal, Deluxe Feast, Kooky Cookie, Super Soda en meer, met hun namen, beschrijvingen, iconen en effecten uit je ROM. Rowf (hoek van Star Haven, plein van Rogueport) verkoopt de ingrediënten uit Paper Mario die ze nodig hebben. In het receptenboek van het Startmenu. Online alleen als elke speler een ROM heeft gekoppeld.
+With your Paper Mario ROM linked: Zess T. cooks Paper Mario's dishes from its recipes too. Their icons and effects come from your ROM, and so do their names and descriptions if it has the game's language; if not, they are Paper Cut's own. Rowf (Star Haven corner, Rogueport's plaza) sells the Paper Mario ingredients they need. In the Start menu's recipe book. Online only when every player has a ROM linked.
+Met je Paper Mario-ROM gekoppeld: Zess T. kookt ook de gerechten uit Paper Mario volgens de recepten daarvan. Hun iconen en effecten komen uit je ROM, en hun namen en beschrijvingen ook als de taal van het spel erin staat; anders zijn ze van Paper Cut. Rowf (hoek van Sterrenhaven, plein van Boevechem) verkoopt de benodigde ingrediënten uit Paper Mario. In het receptenboek van het Startmenu. Online alleen als elke speler een ROM heeft gekoppeld.
 
 You can't carry\nany more items!<k>
 Je kunt niet nog\nmeer voorwerpen dragen!<k>

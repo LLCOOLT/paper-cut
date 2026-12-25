@@ -133,6 +133,17 @@ int portDrawFrames(void);
  * one drawn in the game's own frame. portDrawFrames counts an in-between frame that stood in for an undrawn game
  * frame's draw (portBatteryCommit, a frame rate not a multiple of the game's) as its draw. */
 int portDrawFramesPose(void);
+/* Game frames drawn so far (an in-between frame standing in for an undrawn one's draw counts): it stays put while
+ * frames run undrawn. What is drawn only in drawn frames and asks "was I drawn in the frame before?" (a window's or a
+ * piece's way-in age, a "no longer drawn: it closes" tick) asks it in these, not in retraces: a phone whose GPU falls
+ * behind runs up to 3 game frames undrawn between two shown (keep game speed), and a gap of 3 retraces read as "not
+ * drawn" restarted the remake's item get plate every frame shown (it never grew in, its name never written). */
+unsigned portDrawnCount(void);
+/* a thing drawn at retrace `last`, when the frame shown was portDrawnCount() `lastDrawn`: 1 when it went undrawn for
+ * more than `gap` frames (retraces and frames shown both: undrawn game frames between two shown aren't a break) */
+static inline int portDrawnLapsed(unsigned now, unsigned last, unsigned lastDrawn, unsigned gap) {
+    return now - last > gap && portDrawnCount() - lastDrawn > gap;
+}
 /* (Aurora) interp_aurora.c: such an in-between frame begins (1) and ends (0) */
 void portBatteryCommit(int begin);
 /* settings_aurora.c portSettingsApply: the frame rate and internal resolution to apply. */

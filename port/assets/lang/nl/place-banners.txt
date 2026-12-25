@@ -1,0 +1,16 @@
+# Place banners (port/settings/features/place_names.cpp, port/src/aurora/place_names_aurora.c; 0.7.1): an English line, then its translation, then a blank line.
+
+More place banners
+Meer plaatsbanners
+
+Places with no name banner of their own get one the first time you walk in: the sewers, the Pit of 100 Trials, the Excess Express, Flurrie's House and more, and Paper Cut's own rooms.
+Plaatsen waarvoor de game geen naambanner toont, krijgen er een als je er voor het eerst komt: het riool, de Honderdlagenkerker, de Biljoenentrein, Flurries huis en meer, en Paper Cuts eigen kamers.
+
+Shhwonk Fortress
+Fort Beukestein
+
+Flurrie's House
+Flurries huis
+
+Poshley Sanctum
+Paleis Praalstede

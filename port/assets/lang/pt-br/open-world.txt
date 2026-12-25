@@ -66,8 +66,38 @@ Depois que você subir, não tem como descer até o trabalho acabar.<p>Pegue tud
 The lid won't budge.<p>Maybe it will open once things around here have settled down.<k>
 A tampa não se mexe.<p>Talvez ela abra quando as coisas por aqui se acalmarem.<k>
 
+The door is open, and Mario still has the key.<p>The locked door in the main hall needs one first!<k>
+A porta está aberta, e Mario ainda tem a chave.<p>A porta trancada do salão principal precisa dela primeiro!<k>
+
+A key had gone into the wrong lock. Here it is again.
+Uma chave tinha ido parar na fechadura errada. Aqui está ela de volta.
+
 The goal: this many Crystal Stars, from any chapters. The logic makes sure that many can be reached; a notice says when they are. The others may need items that lie past the goal.
 O objetivo: esta quantidade de Crystal Stars, de quaisquer capítulos. A lógica garante que essa quantidade possa ser alcançada; um aviso diz quando for. As outras podem precisar de itens que ficam além do objetivo.
 
 The open world's seed can't be made: this file is the game's own story.
 A semente do mundo aberto não pode ser criada: este save é a história original do jogo.
+
+You have a bad feeling about this...<p>Something you'll need after this fight isn't with you yet!<k>
+Você está com um mau pressentimento...<p>Ainda falta algo de que vai precisar depois desta luta!<k>
+
+Go on anyway?
+Continuar mesmo assim?
+
+Turn back
+Voltar
+
+Keep going
+Continuar
+
+The key fits, but this door isn't meant to open yet.<p>Win more matches first!<k>
+A chave serve, mas esta porta ainda não deve se abrir.<p>Vença mais lutas primeiro!<k>
+
+Lost? The Journal's map always takes Mario back to Rogueport.
+Perdido? O mapa do Diário sempre leva Mario de volta a Rogueport.
+
+This seed had put an item out of reach. Here it is.
+Esta seed tinha deixado um item fora de alcance. Aqui está.
+
+Your name's thief waits past this town's east gate.
+O ladrão do seu nome espera além do portão leste desta vila.

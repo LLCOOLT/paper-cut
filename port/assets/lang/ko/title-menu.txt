@@ -18,3 +18,15 @@ Paper Cut's settings, in the game's own book.
 
 This one works on the file in play: load a file, then find it in the Start menu.
 플레이 중인 파일에서 작동합니다: 파일을 불러온 뒤 스타트 메뉴에서 찾으세요.
+
+Modes use a ready-made Mario. Your saves aren't touched.
+모드는 준비된 마리오로 합니다. 저장 파일은 그대로입니다.
+
+Press {A} again: a ready-made Mario, your saves untouched.
+{A}를 한 번 더: 준비된 마리오로, 저장 파일은 그대로.
+
+Tap again: a ready-made Mario, your saves untouched.
+한 번 더 탭: 준비된 마리오로, 저장 파일은 그대로.
+
+Click again: a ready-made Mario, your saves untouched.
+한 번 더 클릭: 준비된 마리오로, 저장 파일은 그대로.

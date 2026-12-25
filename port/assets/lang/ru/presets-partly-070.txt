@@ -1,0 +1,52 @@
+# The setup page's partly-on packs and Custom's list (0.7.0: enhancement_presets.cpp, pause_presets_aurora.c): an English line, then its translation, then a blank line.
+
+Custom: %s
+Своё: %s
+
+Your settings differ from %s in 1 place.
+Ваши настройки отличаются от «%s» в 1 месте.
+
+Your settings differ from %s in %d places.
+Ваши настройки отличаются от «%s» в местах: %d.
+
+Which ones
+Какие
+
+%s: %s (this setup: %s)
+%s: %s (в этой настройке: %s)
+
+Some of this pack is on: %d of %d.
+Часть пакета включена: %d из %d.
+
+%s is partly on: %d of %d.
+%s включено частично: %d из %d.
+
+Left unticked, Use this setup turns it off.
+Без галочки «Применить эту настройку» выключит это.
+
+Unless picked, Use this setup turns it off.
+Если не выбрано, «Применить эту настройку» выключит это.
+
+The choices below are a plan: nothing changes until you press Use this setup.
+Выбор ниже — только план: ничего не изменится, пока вы не нажмёте «Применить эту настройку».
+
+Use this setup turns on what is ticked and picked, and turns off what isn't.
+«Применить эту настройку» включает отмеченное и выбранное и выключает остальное.
+
+(partly)
+(частично)
+
+%d packs (partly)
+пакетов: %d (частично)
+
+Your settings match this setup.
+Ваши настройки совпадают с этой настройкой.
+
+And more: the full list is in Settings > Presets.
+И ещё: полный список — в Настройки > Пресеты.
+
+1 setting differs:
+Отличается 1 настройка:
+
+%d settings differ:
+Отличается настроек: %d:

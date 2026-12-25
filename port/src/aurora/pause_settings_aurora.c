@@ -33,6 +33,7 @@
 #define PORT_SECTION_MENU
 #include "port/companion_section.h"
 #include "port/ap_native.h"
+#include "port/toggles.h" /* portDrawnLapsed: undrawn frames aren't a break */
 #include "port/text_fit.h"
 #include "port/font_ext.h" /* portTextLead: walking the game's text a letter at a time */
 #include "port/menu_crawl.h"
@@ -77,6 +78,7 @@
 #include "port/discover.h"
 #include "port/labs.h"
 #include "port/remake_icons.h"
+#include "port/remake_menu_sfx.h"
 #include "port/title_menu.h"
 #include "port/speech.h"
 #include "port/tr.h"
@@ -276,6 +278,9 @@ static void sectionPreviewDisp(const Row* r, f32 x, f32 y);
  * that work on the file in play are greyed (PORT_SETTING_IN_GAME) and the Modes page is the title
  * menu's own; on its temporary file, the Modes hub shows the modes that need no file of the player's */
 static const char kNoFileNote[] = "This one works on the file in play: load a file, then find it in the Start menu.";
+
+/* said as the title's Modes list opens */
+static const char kTitleModesNote[] = "Modes use a ready-made Mario. Your saves aren't touched.";
 
 static int titleNoFile(void) {
     return portTitleScope() == PORT_TITLE_NO_FILE;
@@ -1264,6 +1269,21 @@ static int formOwnHeld(int f) {
 
 static int sActing = -1; /* the form whose act runs (formAct): the second screen's tap names it */
 
+/* a form's row pressed (dir 0) or turned: the Jukebox's have sounds of their own (its row 1 is back to the map's
+   music, the others play a track: gameplus2.cpp trackAct), the others the game's */
+static void formSfx(int f, int id, int dir) {
+    const char* section = sForms[f]->section;
+    const char* key = section == NULL || strcmp(section, "Tracks") != 0 ? NULL
+                      : dir != 0                                        ? RMS_JUKE_MOVE
+                      : id != 1                                         ? RMS_JUKE_PLAY
+                                                                        : RMS_JUKE_STOP;
+    if (key != NULL) {
+        portRemakeUiSfx(key, dir != 0 ? 0x20005 : 0x20012);
+    } else {
+        psndSFXOn(dir != 0 ? (const char*)0x20005 : (const char*)0x20012);
+    }
+}
+
 static const char* formAct(int f, int id, int dir) {
     if (id == OWN_ROW_ID) {
         return dir == 0 ? kOwnNote : NULL;
@@ -1957,7 +1977,7 @@ static void buildRows(void) {
                     r->c.experimental = p->c.experimental;
                     r->held = titleNoFile() && (p->c.flags & PORT_SETTING_IN_GAME);
                     r->c.note = "Its rows are on the right page: {A} goes to them, {B} comes back.";
-                    if (!gp && (p->c.kind == 0 || p->c.kind == 1) && p->c.value != NULL) {
+                    if (!gp && (p->c.kind == 0 || p->c.kind == 1 || p->c.kind == 2) && p->c.value != NULL) {
                         /* a setting with options of its own (Difficulty and its two custom numbers, Rumble and its
                            strength): its value on its row and changed there, as any setting's (left and right, a
                            click or tap on the value); A opens the options. Before, the panel had to be opened to
@@ -2165,7 +2185,8 @@ static void buildRows(void) {
                            badges" with Badge presets off. The switch's value on this row and changed there, as any
                            setting with options of its own: else its row could only be reached inside the panel) */
                         if (page[k].c.label != NULL && strcmp(page[k].c.label, sec) == 0 &&
-                            (page[k].c.kind == 0 || page[k].c.kind == 1) && page[k].c.value != NULL &&
+                            (page[k].c.kind == 0 || page[k].c.kind == 1 || page[k].c.kind == 2) &&
+                            page[k].c.value != NULL &&
                             !pageRowHidden(&page[k])) {
                             const int tag = r->c.experimental;
                             r->c = page[k].c;
@@ -3025,7 +3046,9 @@ static void buttonNote(const Row* r, char* out, size_t size) {
 /* layout B: a panel's row that is a setting too (buildRows: its control kept on it): its value shown and changed
  * on the row */
 static int panelValued(const Row* r) {
-    return r->kind == KIND_PANEL && r->c.value != NULL && (r->c.kind == 0 || r->c.kind == 1);
+    /* (a number's too, Fast-forward speed with Fast-forward stays on in its panel: its row read as a bare arrow,
+       no value, and left or right on it did nothing) */
+    return r->kind == KIND_PANEL && r->c.value != NULL && (r->c.kind == 0 || r->c.kind == 1 || r->c.kind == 2);
 }
 
 /* a panel's row that shows a one-row form's value (Row.vform), changed by left and right as that form's row */
@@ -3050,6 +3073,8 @@ static void valueText(const Row* r, char* out, size_t size) {
         snprintf(out, size, "%s", portTrGame(linkState(r)));
     } else if (r->kind == KIND_RATE) {
         snprintf(out, size, "%s", portTrGame(kRateNames[rateIndex()]));
+    } else if (panelValued(r) && c->kind == 2) {
+        snprintf(out, size, c->format != NULL ? portTrGame(c->format) : "%d", *c->value);
     } else if (r->kind == 0 || r->kind == 1 || panelValued(r)) {
         const int v = *c->value;
         snprintf(out, size, "%s", v >= 0 && v < c->count && c->choices != NULL && c->choices[v] != NULL ? portTrGame(c->choices[v]) : "?");
@@ -3751,6 +3776,14 @@ void portPauseHelpTurn(WindowWork* wp) {
 /* the help box shows the row's note (winMsgEntry keeps the text while the tag
  * is the same, so each row has its own tag) and the hand points at the row */
 #define TAG_ROWS 64
+/* a form's row that starts a mode from the title's Modes list: played on its temporary file (title_menu.h), which a
+ * player with a finished save took for their own (their stats and moves gone). Not the rows there that buy or wear
+ * something: the roguelike's unlocks, the tower's gilded flats. */
+static int titleStartRow(const Row* r) {
+    const char* section = sForms[r->form]->section;
+    return portTitleScope() == PORT_TITLE_TEMP_FILE && !(section != NULL && strstr(section, "unlock") != NULL) &&
+           !(r->f.label != NULL && strcmp(r->f.label, "Gilded flats") == 0);
+}
 static int headOf(const Row* rows, int i);
 static int headTagged(const Row* rows, int count, int h);
 static void pointAt(WindowWork* wp) {
@@ -3810,6 +3843,17 @@ static void pointAt(WindowWork* wp) {
         snprintf(tagm, sizeof(tagm), "pc_menu_settings_msg%d", sMessageN);
         portPauseWrap(messageText(), sHelp, sizeof(sHelp));
         winMsgEntry(wp, 0, tagm, 0);
+        return;
+    }
+    if (r->kind == KIND_FORM && sConfirm == 1 && titleStartRow(r)) {
+        /* a mode's start on the title's Modes list: whose Mario it is, with the ask */
+        portPauseWrap(portTrGame(sConfirmTap == 2   ? "Click again: a ready-made Mario, your saves untouched."
+                                 : sConfirmTap ? "Tap again: a ready-made Mario, your saves untouched."
+                                               : "Press {A} again: a ready-made Mario, your saves untouched."),
+                      sHelp, sizeof(sHelp));
+        winMsgEntry(wp, 0, sConfirmTap == 2   ? "pc_menu_settings_title_click"
+                           : sConfirmTap ? "pc_menu_settings_title_tap"
+                                         : "pc_menu_settings_title_confirm", 0);
         return;
     }
     if (r->kind == KIND_FORM && sConfirm) {
@@ -4128,7 +4172,13 @@ static int pointer(void) {
                 gx >= (ROW_X + VALUE_X) / 2.0f + 24.0f) {
                 /* a panel's row that is a setting: a click or tap on its value (the right page) changes it, as A
                    does a plain row's; on its name: A, its options */
-                if (panelStep(&sRows[i], 1)) {
+                const Row* pr = &sRows[i];
+                /* (a number's value goes round on a click or a tap, as a choice's does: at its top, back to its
+                   least; left and right still stop at the ends) */
+                const int dir = panelValued(pr) && pr->c.kind == 2 && pr->c.step > 0 && *pr->c.value >= pr->c.max
+                                    ? -((pr->c.max - pr->c.min) / pr->c.step + 1)
+                                    : 1;
+                if (panelStep(pr, dir)) {
                     psndSFXOn((const char*)0x20005);
                 }
                 return 0;
@@ -4544,6 +4594,9 @@ void portPauseSettingsOpenModes(void) {
         stripFocusFirst();
         printf("[s3] modes page: opened on its strip\n");
         fflush(stdout);
+    }
+    if (sTitleSay == NULL && sTitleGroup < 0 && portTitleScope() == PORT_TITLE_TEMP_FILE) {
+        sTitleSay = kTitleModesNote; /* (the list just opened: said until the cursor moves) */
     }
     sTitleGroup = -1;
     sMessage = sTitleSay;
@@ -4976,13 +5029,14 @@ static int pauseRowFindHere(const char* want) {
  * (backTop) while the tab has the cursor with no form's page or Bindings over it (a test's B by touch, the
  * touch controls hidden over it on a phone held sideways), the Multiplayer page's Multiplayer settings... too */
 static u32 sDrawnAt; /* the retrace the page last drew (portPauseSettingsDisp; rows only while it is up) */
+static unsigned sDrawnAtN; /* portDrawnCount() then (port/toggles.h) */
 static u32 sMainAt;  /* the retrace portPauseSettingsMain last took input with the Back (this screen's menu) */
 
 int portPauseRowAt(const char* want, float* gx, float* gy) {
     int i;
     if (strcmp(want, "Back") == 0) {
         if (portPausePage() != NULL || sBindings || VIGetRetraceCount() - sMainAt > 2u ||
-            VIGetRetraceCount() - sDrawnAt > 2u) {
+            portDrawnLapsed((unsigned)VIGetRetraceCount(), sDrawnAt, sDrawnAtN, 2u)) {
             return 0;
         }
         portFlowsRowCursor(2); /* (a button: one tap presses it) */
@@ -4991,7 +5045,7 @@ int portPauseRowAt(const char* want, float* gx, float* gy) {
         return 1;
     }
     if ((sSlide > 0.05f && sSlide < 0.95f) || (sSide > 0.05f && sSide < 0.95f) ||
-        VIGetRetraceCount() - sDrawnAt > 2u) {
+        portDrawnLapsed((unsigned)VIGetRetraceCount(), sDrawnAt, sDrawnAtN, 2u)) {
         return 0; /* (mid-slide, or not drawn just now: an old page's rows, another tab's place) */
     }
     if (strcmp(want, "book:left") == 0 || strcmp(want, "book:right") == 0) {
@@ -6320,7 +6374,7 @@ s32 portPauseSettingsMain(WindowWork* wp) {
             portSettingsOpenAt(sAt);
         } else if (sRows[sRow].kind == KIND_FORM) {
             const Row* r = &sRows[sRow];
-            psndSFXOn((const char*)0x20012);
+            formSfx(r->form, r->f.id, 0);
             if (sConfirm == 2) {
                 /* yes to "leave <the mode running> and start this": the leave now, the start once it's over */
                 const char* why = portModeLeaveRefusal();
@@ -6419,7 +6473,7 @@ s32 portPauseSettingsMain(WindowWork* wp) {
         if (sCat >= 0 && sRows[sRow].kind == KIND_FORM) {
             sMessage = formAct(sRows[sRow].form, sRows[sRow].f.id, dir);
             sMessageN++;
-            psndSFXOn((const char*)0x20005);
+            formSfx(sRows[sRow].form, sRows[sRow].f.id, dir);
         } else if (sCat >= 0 && panelFormValued(&sRows[sRow]) && !buttonsShown()) {
             if (panelStep(&sRows[sRow], dir)) {
                 psndSFXOn((const char*)0x20005);
@@ -8928,6 +8982,7 @@ void portPauseSettingsDisp(s32 camId, WindowWork* wp, s32 idx) {
                        (sAsModes && wp->active == PORT_PAUSE_MODES_TAB + 11);
     (void)camId;
     sDrawnAt = VIGetRetraceCount();
+    sDrawnAtN = portDrawnCount();
     if (inside && sStrip && stripShown()) {
         portPauseHandScale(STRIP_HAND); /* (the strip's hand: small, pointing up at its sub-tab: pointAt) */
         portPauseHandTurn(90.0f);

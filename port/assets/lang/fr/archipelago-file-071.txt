@@ -1,0 +1,41 @@
+# Paper Cut: Archipelago: whose file is in play (0.7.1), and the quiz's host gone: an English line, then its translation, then a blank line.
+# (tools/port/gen_lang.py makes port/settings/lang_tables.inc.)
+
+This file has a randomizer of its own: start a new file for Archipelago.
+Cette sauvegarde a son propre randomizer : commencez-en une nouvelle pour Archipelago.
+
+The seed file chosen is for another room or slot: choose this slot's, or clear it, then start again.
+Le fichier de seed choisi est celui d'une autre salle ou d'un autre slot : choisissez celui de ce slot ou retirez-le, puis redémarrez.
+
+Is this file your Archipelago slot's? Say so on the Archipelago page. Until then nothing is sent or given.
+Cette sauvegarde est-elle celle de votre slot Archipelago ? Dites-le sur la page Archipelago. D'ici là, rien n'est envoyé ni donné.
+
+Yes, it is
+Oui, c'est elle
+
+Is this the file for your Archipelago slot %s? If it is, what it found is sent to the room and the slot's items come here.
+Est-ce la sauvegarde de votre slot Archipelago %s ? Si oui, ce qu'elle a trouvé est envoyé à la salle et les objets du slot arrivent ici.
+
+This file has played Archipelago before. Is it the one for your slot %s? If it is, what it found is sent to the room and the slot's items come here.
+Cette sauvegarde a déjà joué à Archipelago. Est-ce celle de votre slot %s ? Si oui, ce qu'elle a trouvé est envoyé à la salle et les objets du slot arrivent ici.
+
+Use this file for the slot
+Utiliser cette sauvegarde
+
+What this file found is sent to the room, for good, and the slot's items come here. Press {A} twice.
+Ce que cette sauvegarde a trouvé est envoyé à la salle, pour de bon, et les objets du slot arrivent ici. Appuyez deux fois sur {A}.
+
+This slot's: what you find goes to the room, its items come here.
+Celle de ce slot : vos trouvailles vont à la salle, ses objets arrivent ici.
+
+Not this slot's: nothing is sent or given. Load the slot's file or start a new one.
+Pas celle de ce slot : rien n'est envoyé ni donné. Chargez la sauvegarde du slot ou commencez-en une nouvelle.
+
+This slot's
+De ce slot
+
+Not the slot's
+Pas du slot
+
+The host is gone: the quiz is over.
+L'hôte est parti : le quiz est terminé.

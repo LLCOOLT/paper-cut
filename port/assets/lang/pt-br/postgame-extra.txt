@@ -165,11 +165,11 @@ Whacka
 That's Whacka! He came all the way down here?<p>Max HP is 108, Attack is 10, and Defense is 1.<p>He butts, he shakes the whole floor, and once a fight he snacks on one of his own bumps!<p>Hit him hard and finish it fast, Mario!<k>
 É o Whacka! Ele veio lá de cima até aqui?<p>Max HP: 108, Ataque: 10 e Defesa: 1.<p>Ele dá cabeçadas, faz o andar inteiro tremer e, uma vez por luta, belisca um dos próprios bumps!<p>Bata forte e acabe logo com isso, Mario!<k>
 
-Whacka! You made it all the way down? Whacka followed the bumps in the rock.<p>Whacka is strong down here. Want to see? Want to fight Whacka?<o>
-Whacka! Você veio até lá embaixo? Whacka seguiu os bumps na rocha.<p>Whacka é forte aqui embaixo. Quer ver? Quer lutar com Whacka?<o>
+Whacka! You made it all the way down? Whacka followed the bumps in the rock.<p>Whacka is strong down here. Give Whacka a whack with your hammer, and Whacka will play with you!<k>
+Whacka! Você veio até lá embaixo? Whacka seguiu os bumps na rocha.<p>Whacka é forte aqui embaixo. Acerte Whacka com o martelo e Whacka vai brincar com você!<k>
 
-Whacka will wait. Whacka is good at waiting.<k>
-Whacka vai esperar. Whacka é bom em esperar.<k>
+Whacka! Ow! Whacka felt that!<p>Whacka likes it! Let's play, let's play! Whacka will show you how strong Whacka is!<k>
+Whacka! Ai! Whacka sentiu isso!<p>Whacka gostou! Vamos brincar, vamos brincar! Whacka vai mostrar como Whacka é forte!<k>
 
 Whacka! Ow ow ow... That was a good fight. Take a bump, it fell off just now.<p>Whacka goes home to the island now. Whacka's bumps grow back fast there, you'll see!<k>
 Whacka! Ai ai ai... Foi uma boa luta. Pegue um bump, acabou de cair.<p>Whacka vai voltar para a ilha agora. Lá os bumps de Whacka crescem rápido, você vai ver!<k>
@@ -695,3 +695,15 @@ aberto
 
 closed
 fechado
+
+Well, look who's here! You've been to the bottom of this Pit and back!<p>For somebody like that, my work is free. Shall I send you straight down to floor 50?<o>
+Veja só quem está aqui! Você já foi até o fundo deste Pit!<p>Para alguém assim, é de graça. Quer descer direto para o andar 50?<o>
+
+Floor 50, coming right up! Hold on tight!<k>
+Andar 50, saindo agora! Segure firme!<k>
+
+No rush at all. I'll be right here if you change your mind.<k>
+Sem pressa nenhuma. Estarei bem aqui se você mudar de ideia.<k>
+
+That's a Mover. For coins, he sends people around the Pit of 100 Trials.<p>You cleared it, so he'll take us to floor 50 for free. Nice perk, Mario!<k>
+Esse é um transportador. Por moedas, ele leva as pessoas pelo Pit of 100 Trials.<p>Você o completou, então o andar 50 sai de graça. Que bom, Mario!<k>

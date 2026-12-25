@@ -1,8 +1,5 @@
 # deadends-launcher: Paper Cut's own menus in Português do Brasil (see ../pt-br.txt)
 
-Put the disc image in this folder, then press Add again: %s
-Coloque a imagem do disco nesta pasta e aperte Adicionar de novo: %s
-
 The file picker didn't open (%s). Put the disc image in this folder, then press Add again: %s
 O seletor de arquivos não abriu (%s). Coloque a imagem do disco nesta pasta e aperte Adicionar de novo: %s
 

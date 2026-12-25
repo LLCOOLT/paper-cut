@@ -1,0 +1,53 @@
+# DRAFT, review: pending. Machine-assisted Polish for Paper Cut's own menus: every line below needs a native speaker's review (docs/TRANSLATING.md, pl/GLOSSARY.md).
+# Archipelago's seed file chosen in the game (port/settings/features/ap_seed_file.cpp, archipelago_page.cpp, port/settings/settings_ui.cpp) (Polish)
+
+That isn't an Archipelago seed (.apttyd).
+To nie jest ziarno Archipelago (.apttyd).
+
+That file is too big for a seed.
+Ten plik jest za duży na ziarno.
+
+The seed couldn't be copied to the user folder.
+Nie udało się skopiować ziarna do folderu użytkownika.
+
+Seed loaded.
+Ziarno wczytane.
+
+No seed file is chosen.
+Nie wybrano pliku ziarna.
+
+%s, slot %d
+%s, slot %d
+
+%d places
+Miejsca: %d
+
+Seed's options
+Opcje ziarna
+
+Your slot's .apttyd file, from the room's host: copied into the user folder, its places and options played from the next start.
+Plik .apttyd twojego slotu od hosta pokoju: kopiowany do folderu użytkownika, jego miejsca i opcje działają od następnego uruchomienia.
+
+This start's seed: its places and options are in the game.
+Ziarno tego uruchomienia: jego miejsca i opcje są w grze.
+
+The chosen seed can't be read.
+Nie można odczytać wybranego ziarna.
+
+Every option the seed file sets, and its places. {A}: show them.
+Każda opcja ustawiona w pliku ziarna i jego miejsca. {A}: pokaż.
+
+Clear the seed
+Usuń ziarno
+
+No seed file from the next start: the server's seed is played (or the built-in randomizer's). Press {A} twice.
+Bez pliku ziarna od następnego uruchomienia: gra używa ziarna serwera (lub wbudowanego randomizera). Naciśnij {A} dwa razy.
+
+The file picker is open already.
+Wybór pliku jest już otwarty.
+
+No seed file from the next start.
+Bez pliku ziarna od następnego uruchomienia.
+
+Some of this seed's options (Full Run Bar, Permanent Peekaboo and more) are only in its .apttyd file: choose it with Adventure > Randomizer > Archipelago > Choose a seed... in the Start menu's Settings tab, or in the settings' Archipelago tab, then start again.
+Niektóre opcje tego ziarna (Full Run Bar, Permanent Peekaboo i inne) są tylko w jego pliku .apttyd: wybierz go w Przygoda > Randomizer > Archipelago > Wybierz ziarno... w zakładce Ustawienia menu Start albo w zakładce Archipelago w ustawieniach i zacznij od nowa.

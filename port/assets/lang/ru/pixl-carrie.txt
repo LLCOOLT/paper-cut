@@ -30,5 +30,5 @@ Carrie: a Pixl you ride. Glides over spikes and water.
 Hop on Carrie to hover over spikes and water.
 Запрыгни на Кэрри, чтобы парить над шипами и водой.
 
-That's Carrie, a Pixl you can ride.<wait 150> She\nhovers over spikes and water\nlike they're nothing!<k><p>In battle she glides right over\nspiky enemies without a scratch.<k>
+That's Carrie, a Pixl you can ride.\n<wait 150>She hovers over spikes and\nwater like they're nothing!<k><p>In battle she glides right over\nspiky enemies without a scratch.<k>
 Это Кэрри, на ней можно ехать.\n<wait 150>Она парит над шипами и водой,\nбудто их и нет!<k><p>В бою она скользит над\nколючими врагами\nбез единой царапины.<k>

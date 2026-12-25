@@ -1,0 +1,62 @@
+# Defeat counts and Where it's sold (port/include/port/tlog_ledger.h)
+
+Defeated:
+Verslagen:
+
+Defeated: %d
+Verslagen: %d
+
+Sold:
+Te koop:
+
+%s %d coins
+%s %d munten
+
+%s %d Star Pieces
+%s %d sterrenscherven
+
+%s %d Piantas
+%s %d fiches
+
+Westside
+Westkant
+
+Howz of Badges
+Badgewinkel
+
+Charlieton in the Pit
+Charlieton in de Put
+
+Merchant
+Koopman
+
+Dazzle
+Dazzle
+
+Pianta Parlor
+Speelhal
+
+Defeat counts
+Aantal verslagen
+
+Each Tattle Log page says how many of that foe this file has defeated. At 100 its picture gets a gold frame. The Paper Mario 64, Super Paper Mario and Sticker Star pages too.
+Elke pagina van het Tattle-logboek zegt hoeveel van die vijand dit bestand heeft verslagen. Bij 100 krijgt het plaatje een gouden lijst. Ook de pagina's van Paper Mario 64, Super Paper Mario en Sticker Star.
+
+Where sold
+Waar te koop
+
+An item's or badge's description ends with the shops that sell it and their prices, as each shop last had it on this file. Every shop adds the shops not visited yet, except on a randomizer or Archipelago file.
+De beschrijving van een voorwerp of badge eindigt met de winkels die het verkopen en hun prijzen, zoals elke winkel ze de laatste keer in dit bestand had. Elke winkel voegt ook de nog niet bezochte winkels toe, behalve in een randomizer- of Archipelago-bestand.
+
+Shops visited
+Bezochte winkels
+
+Every shop
+Elke winkel
+
+Each Tattle Log page counts the foes of its kind this file has defeated, and turns gold at 100.
+Elke pagina van het Tattle-logboek telt de verslagen vijanden van die soort in dit bestand, en wordt goud bij 100.
+
+Item and badge descriptions list the shops that sell them and their prices.
+Beschrijvingen van voorwerpen en badges noemen de winkels die ze verkopen en hun prijzen.
+

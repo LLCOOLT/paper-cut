@@ -1,0 +1,109 @@
+# daynight-clock: Time of day's clock rows and the on-screen time (see tools/port/gen_lang.py)
+
+Set the time
+시간 설정
+
+Moves Cycle's day to this hour now; it runs on from there. Real time always keeps your clock's.
+사이클의 하루를 지금 이 시각으로 옮깁니다. 거기서부터 흘러갑니다. 실시간은 항상 시계의 시각을 따릅니다.
+
+Freeze time
+시간 정지
+
+Cycle's hour stays where it is until this is off, then runs on from there. A night's sleep doesn't move it either. Not in Real time.
+끌 때까지 사이클의 시각이 멈춰 있다가 거기서부터 다시 흘러갑니다. 하룻밤 자도 움직이지 않습니다. 실시간에서는 쓸 수 없습니다.
+
+Show the time
+시간 표시
+
+The hour, small at the top right in the field, with a sun or a moon. Hidden in battles, menus, scenes and places with their own time.
+필드 오른쪽 위에 작게 시각을 해나 달과 함께 표시합니다. 전투, 메뉴, 장면 중, 자체 시간이 있는 장소에서는 숨겨집니다.
+
+Clock
+시계
+
+How the time reads: 7:30 PM or 19:30.
+시각 표시 방식: 오후 7:30 또는 19:30.
+
+12-hour
+12시간
+
+24-hour
+24시간
+
+%d:%02d AM
+오전 %d:%02d
+
+%d:%02d PM
+오후 %d:%02d
+
+12 AM
+오전 12시
+
+1 AM
+오전 1시
+
+2 AM
+오전 2시
+
+3 AM
+오전 3시
+
+4 AM
+오전 4시
+
+5 AM
+오전 5시
+
+6 AM
+오전 6시
+
+7 AM
+오전 7시
+
+8 AM
+오전 8시
+
+9 AM
+오전 9시
+
+10 AM
+오전 10시
+
+11 AM
+오전 11시
+
+12 PM
+오후 12시
+
+1 PM
+오후 1시
+
+2 PM
+오후 2시
+
+3 PM
+오후 3시
+
+4 PM
+오후 4시
+
+5 PM
+오후 5시
+
+6 PM
+오후 6시
+
+7 PM
+오후 7시
+
+8 PM
+오후 8시
+
+9 PM
+오후 9시
+
+10 PM
+오후 10시
+
+11 PM
+오후 11시

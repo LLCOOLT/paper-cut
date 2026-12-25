@@ -2,7 +2,7 @@
 # versus-showdown (Glitz Pit Showdown, Champions' medals): see tools/port/gen_lang.py
 
 Glitz Pit Showdown
-Glitz Pit 쇼다운
+투기장 쇼다운
 
 Format
 형식
@@ -179,10 +179,10 @@ Every pair of players fights once; the most wins take the belt.
 모든 플레이어 쌍이 한 번씩 싸웁니다. 가장 많이 이긴 사람이 벨트 획득.
 
 A night at the Glitz Pit: a best-of set between the brothers, or 2 to 4 players passing the controllers, winner stays on or a round robin. Grubba draws a card for each bout, the crowd cheers style, and the record is kept.
-Glitz Pit의 하룻밤: 형제끼리 다판제 세트, 또는 2~4명이 컨트롤러를 넘기며 승자 연전이나 리그전. 시합마다 Grubba이(가) 카드를 뽑고, 관객은 스타일리시에 환호하며, 기록이 남습니다.
+투기장의 하룻밤: 형제끼리 다판제 세트, 또는 2~4명이 컨트롤러를 넘기며 승자 연전이나 리그전. 시합마다 Grubba이(가) 카드를 뽑고, 관객은 스타일리시에 환호하며, 기록이 남습니다.
 
 Set it up in the Start menu: Modes, Glitz Pit Showdown, and the Versus battle page's last row.
-스타트 메뉴에서 설정하세요: 모드, Glitz Pit 쇼다운, 그리고 대전 페이지의 마지막 줄.
+스타트 메뉴에서 설정하세요: 모드, 투기장 쇼다운, 그리고 대전 페이지의 마지막 줄.
 
 Sets won, Mario's side and Luigi's:
 이긴 세트, 마리오 편과 루이지 편:

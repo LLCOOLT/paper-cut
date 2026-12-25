@@ -1,0 +1,7 @@
+# Even frame pacing (Display > Frame rate; port/settings/features/display.cpp): an English line, then its translation, then a blank line (日本語)
+
+Even frame pacing
+フレーム間隔を均等に
+
+A frame that is ready early waits a moment for its turn, so frames reach the screen evenly spaced: smoother motion, for a millisecond or two more delay.
+早く準備できたフレームは少しだけ順番を待ち、フレームが均等な間隔で画面に届きます。動きがなめらかになる代わりに、遅延が1〜2ミリ秒増えます。

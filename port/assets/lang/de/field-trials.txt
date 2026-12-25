@@ -43,13 +43,13 @@ Koops: Grotto switches
 Koopio: Grotten-Schalter
 
 In Pirate's Grotto, hit both blue switches across the water with Koops's shell.
-Triff in der Piratengrotte mit Koopios Panzer beide blauen Schalter jenseits des Wassers.
+Triff in der Piratenhöhle mit Koopios Panzer beide blauen Schalter jenseits des Wassers.
 
 Flurrie: Station posters
 Aerona: Bahnhofsplakate
 
 In Riverside Station, blow all fifteen posters off the walls with Flurrie's gust.
-Puste im Flussbahnhof mit Aeronas Windstoß alle fünfzehn Plakate von den Wänden.
+Puste in Tulpenbach mit Aeronas Windstoß alle fünfzehn Plakate von den Wänden.
 
 Bobbery: Sewer blasts
 Bart-omb: Kanal-Sprengungen
@@ -67,7 +67,7 @@ Ms. Mowz: Meadow finds
 Nagerine: Wiesenfunde
 
 In Petal Meadows, find the five things hidden in the bushes and trees with Ms. Mowz, and pick each one up.
-Finde auf den Blütenwiesen mit Nagerine die fünf Dinge, die in Büschen und Bäumen versteckt sind, und heb jedes auf.
+Finde im Feuertal mit Nagerine die fünf Dinge, die in Büschen und Bäumen versteckt sind, und heb jedes auf.
 
 Opens after chapter 5.
 Öffnet nach Kapitel 5.
@@ -169,7 +169,7 @@ Goombella: Meadow Tattles
 Gumbrina: Wiesen-Zeigen
 
 In Petal Meadows, Tattle a Goomba, a Spiky Goomba, a Paragoomba, a Koopa Troopa and a Bald Cleft in battle.
-Zeig auf den Blütenwiesen im Kampf auf fünf Arten von Gegnern: Gumba, Stachel-Gumba, Para-Gumba, Koopa und den kahlen Felsling.
+Zeig im Feuertal im Kampf auf fünf Arten von Gegnern: Gumba, Stachel-Gumba, Para-Gumba, Koopa und den kahlen Felsling.
 
 Goombella: Sewer Tattles
 Gumbrina: Kanal-Zeigen
@@ -181,7 +181,7 @@ Yoshi: Meadow road
 Yoshi: Wiesenweg
 
 Ride Yoshi down Petal Meadows' road: across each of the next four fields to the fortress.
-Reite auf Yoshi den Weg der Blütenwiesen entlang: quer über jedes der nächsten vier Felder bis zur Festung.
+Reite auf Yoshi den Weg durchs Feuertal entlang: quer über jedes der nächsten vier Felder bis zur Festung.
 
 Yoshi: Moon lap
 Yoshi: Mondrunde
@@ -205,7 +205,7 @@ Ms. Mowz: Jungle finds
 Nagerine: Dschungelfunde
 
 On Keelhaul Key, find the five things hidden in the jungle's bushes and trees with Ms. Mowz, and pick each one up.
-Finde auf der Kielholinsel mit Nagerine die fünf Dinge, die in den Büschen und Bäumen des Dschungels versteckt sind, und heb jedes auf.
+Finde auf der Isla Corsaria mit Nagerine die fünf Dinge, die in den Büschen und Bäumen des Dschungels versteckt sind, und heb jedes auf.
 
 Opens after chapter 2.
 Öffnet nach Kapitel 2.
@@ -227,3 +227,6 @@ Ich bin der Trainer der Feldprüfungen! Ich stoppe die Feldfähigkeiten der Part
 
 Needs chapter 1 finished.
 Braucht Kapitel 1 abgeschlossen.
+
+That one doesn't count: do it inside the trial's area.
+Das zählt nicht: Erledige es im Gebiet der Prüfung.

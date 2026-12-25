@@ -9,8 +9,8 @@ Speech balloons and menu frames rebuilt from the remake's, made once on this dev
 The remake's windows are there.
 リメイクの　ウィンドウが　あります
 
-The remake's windows aren't in that folder. Pick the extracted folder that has ui/cmn in it.
-この　フォルダには　リメイクの　ウィンドウが　ありません　ui/cmnが　ある　フォルダを　えらんでください
+The remake's windows aren't in that folder. Pick the remake's whole romfs folder: ui/cmn is one of the folders in it.
+この　フォルダには　リメイクの　ウィンドウが　ありません　リメイクの　romfsフォルダ　ぜんぶを　えらんでください　ui/cmnは　その　なかの　フォルダの　ひとつです
 
 Ready: %d window pieces.
 じゅんび　できました　ウィンドウの　ぶひん　%dこ

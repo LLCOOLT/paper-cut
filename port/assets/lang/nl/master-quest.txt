@@ -17,7 +17,7 @@ The curated set
 De samengestelde set
 
 The curated set remixes the whole story, the prologue to chapter 8, and the Pit of 100 Trials. Make more on the Challenges tab. Online, the host's set is played.
-De samengestelde set remixt het hele verhaal, van de proloog tot hoofdstuk 8, en de Pit of 100 Trials. Maak er meer op het tabblad Uitdagingen. Online wordt de set van de host gespeeld.
+De samengestelde set remixt het hele verhaal, van de proloog tot hoofdstuk 8, en de Honderdlagenkerker. Maak er meer op het tabblad Uitdagingen. Online wordt de set van de host gespeeld.
 
 %s: %d fight lines, %d enemy lines.
 %s: %d gevechtsregels, %d vijandregels.

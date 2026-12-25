@@ -124,5 +124,5 @@ Check and upload
 None for this board yet (finished runs of this version are kept in the replays folder).
 此排行榜还没有（此版本完成的记录保存在回放文件夹中）。
 
-Check and upload plays the run back (the game starts again): only a run that plays out the same goes on the board, with your name from the Online tab.
-「验证并上传」会重新播放该记录（游戏将重新开始）：只有结果相同的记录才会上榜，并使用「联机」页中的名字。
+Check and upload plays the run back (the game starts again): only a run that plays out the same goes on the board, with your name from the Multiplayer tab.
+「验证并上传」会重新播放该记录（游戏将重新开始）：只有结果相同的记录才会上榜，并使用「多人游戏」页中的名字。

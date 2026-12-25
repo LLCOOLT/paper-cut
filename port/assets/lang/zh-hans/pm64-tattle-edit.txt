@@ -1,0 +1,37 @@
+# Tools > Edit the file > PM64 Tattle Log (port/settings/features/pm64_tattle_edit.cpp) (简体中文). An English line, then its translation, then a blank line.
+
+PM64 Tattle Log
+PM64 Tattle Log
+
+The Tattle Log's Paper Mario 64 page: mark its enemies and bosses met, or clear them.
+Tattle Log 的 Paper Mario 64 页：把敌人和头目标记为已遇到，或清除。
+
+%d of %d pages filled in
+已填写 %d / %d 页
+
+Mark all
+全部标记
+
+Clear all
+全部清除
+
+Met
+已遇到
+
+Not met
+未遇到
+
+Tattled
+已解说
+
+Not tattled
+未解说
+
+Mark met
+标记遇到
+
+Mark tattled
+标记解说
+
+Kept on this PC, not in a save file. An enemy marked by hand counts for achievements only once it is met in a fight.
+保存在这台电脑上，不在存档里。手动标记的敌人要在战斗中遇到后才计入成就。

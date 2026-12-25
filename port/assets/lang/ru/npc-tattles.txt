@@ -181,8 +181,8 @@ That's Bowser Jr., flying around in his Junior Clown Car!<p>He's a total brat, b
 That's Bowser, glowing with Royal Sticker power!<p>He looks way tougher than usual, so come prepared, Mario!<k>
 Это Боузер, сияющий силой Royal Sticker!<p>Он выглядит куда крепче обычного, так что приходи подготовленным, Марио!<k>
 
-That's a Toad who collects Things--odd objects from another world!<p>They're pricey, but each one unleashes a huge attack in battle.<k>
-Это Toad, который собирает Вещи — странные предметы из другого мира!<p>Они дорогие, но каждая устраивает в бою огромную атаку.<k>
+That's a Toad who collects Things--odd objects from another world!<p>They're pricey, but each one unleashes a huge attack in battle.<p>He only has one of each, though, and once you use a Thing, it's gone for good. Choose carefully, Mario!<k>
+Это Toad, который собирает Вещи — странные предметы из другого мира!<p>Они дорогие, но каждая устраивает в бою огромную атаку.<p>Но у него только по одной, и использованная Вещь исчезает навсегда. Выбирай с умом, Марио!<k>
 
 That's Chan, one of The Master's students from the dojo in Toad Town.<p>He's a Buzzy Beetle, so his shell is super tough. Jump on him to flip him over!<k>
 Это Чан, один из учеников Мастера из додзё в Toad Town.<p>Его панцирь суперпрочный. Прыгни на него, чтобы перевернуть!<k>

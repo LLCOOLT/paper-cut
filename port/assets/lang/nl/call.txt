@@ -1,0 +1,64 @@
+# Come to me, Go to them, Call everyone (port/src/common/statesync_call_pc.inc), in Nederlands: an English line, then its translation, then a blank line.
+
+Come to me
+Kom naar mij
+
+They're asked, and land beside you when they say yes.
+De ander wordt gevraagd en landt bij een ja naast je.
+
+Go to them
+Ernaartoe
+
+You land beside them: good when you're stuck.
+Je landt ernaast: handig als je vastzit.
+
+Call everyone
+Iedereen roepen
+
+Everyone is asked to come to you.
+Iedereen wordt gevraagd naar je toe te komen.
+
+Called.
+Geroepen.
+
+You land there once the menu is closed.
+Je landt daar zodra het menu dicht is.
+
+They play Mario, who leads the way: go to them instead.
+Speelt Mario, die vooropgaat: ga er zelf heen.
+
+Their Paper Cut doesn't take calls yet.
+Hun Paper Cut kan nog geen oproepen aan.
+
+Not in a room that anyone can find.
+Niet in een kamer die iedereen kan vinden.
+
+One call every 10 seconds.
+Eén oproep per 10 seconden.
+
+They're not here now.
+Nu niet hier.
+
+Come over?
+Kom je?
+
+%s calls you. You land beside them.
+%s roept je. Je landt er vlak naast.
+
+Go
+Ga
+
+%s is coming.
+%s komt eraan.
+
+%s: not now.
+%s: nu niet.
+
+%s is busy now.
+%s is nu bezig.
+
+%s can't come.
+%s kan niet komen.
+
+Go to Mario
+Naar Mario

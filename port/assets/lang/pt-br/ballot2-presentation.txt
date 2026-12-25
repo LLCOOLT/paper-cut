@@ -4,7 +4,7 @@ The Moon
 A Lua
 
 Palace of Shadow
-Palácio das Sombras
+Palace of Shadow
 
 Paper Mario 64's soundtrack
 Trilha sonora de Paper Mario 64
@@ -93,9 +93,6 @@ Com a trilha de Paper Mario 64, Super Paper Mario ou do remake: cada lugar e sua
 Art gallery
 Galeria de arte
 
-With the remake linked: the trophy room's wall has the remake's Art Gallery, its concept art and sketches read from your own copy. A piece opens with each few Star Pieces you find.
-Com o remake vinculado: a parede da sala de troféus tem a galeria de arte do remake, artes conceituais e esboços lidos da sua cópia. Uma obra abre a cada poucas Star Pieces encontradas.
-
 Prologue - %d
 Prólogo - %d
 
@@ -107,12 +104,6 @@ Capítulo %d - %d
 
 Star Pieces found: %d of %d
 Star Pieces encontradas: %d de %d
-
-Find 1 more Star Piece to open it.
-Encontre mais 1 Star Piece para abrir.
-
-Find %d more Star Pieces to open it.
-Encontre mais %d Star Pieces para abrir.
 
 Art: %d of %d
 Arte: %d de %d

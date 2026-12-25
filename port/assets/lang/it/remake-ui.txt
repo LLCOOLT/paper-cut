@@ -9,8 +9,8 @@ Fumetti e cornici dei menu rifatti da quelli del remake, creati una volta su que
 The remake's windows are there.
 Le finestre del remake ci sono.
 
-The remake's windows aren't in that folder. Pick the extracted folder that has ui/cmn in it.
-Le finestre del remake non sono in quella cartella. Scegli la cartella estratta che contiene ui/cmn.
+The remake's windows aren't in that folder. Pick the remake's whole romfs folder: ui/cmn is one of the folders in it.
+Le finestre del remake non sono in quella cartella. Scegli l'intera cartella romfs del remake: ui/cmn è una delle cartelle al suo interno.
 
 Ready: %d window pieces.
 Pronto: %d pezzi di finestra.

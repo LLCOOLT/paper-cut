@@ -87,8 +87,8 @@ Balões de fala e molduras de menu refeitos a partir dos do remake, feitos uma v
 The remake's windows are there.
 As janelas do remake estão lá.
 
-The remake's windows aren't in that folder. Pick the extracted folder that has ui/cmn in it.
-As janelas do remake não estão nessa pasta. Escolha a pasta extraída que tem ui/cmn.
+The remake's windows aren't in that folder. Pick the remake's whole romfs folder: ui/cmn is one of the folders in it.
+As janelas do remake não estão nessa pasta. Escolha a pasta romfs inteira do remake: ui/cmn é uma das pastas dentro dela.
 
 Done: %s window pieces made; the rest stay the game's own.
 Pronto: %s peças de janela feitas; o resto continua sendo do jogo.

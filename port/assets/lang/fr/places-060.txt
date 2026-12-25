@@ -18,8 +18,8 @@ Une fois le jeu terminé, le maire de l'Avant-poste de Fahr propose de nouveau l
 After the ending, Fahr Outpost's cannon flies Mario to the Moon again; on or off: Extras > After the story.
 Après la fin, le canon de l'Avant-poste de Fahr envoie de nouveau Mario sur la Lune ; activer ou non : Bonus > Après l'histoire.
 
-Shall we fire you to the Moon again?
-On te tire encore une fois sur la Lune ?
+Shall we fire you\nto the Moon again?
+On te tire encore une fois\nsur la Lune ?
 
 Fire away!
 Feu !
@@ -34,4 +34,4 @@ On a Special places visit, Mario can rest on his house's top bunk as at an inn; 
 Lors d'une visite depuis Lieux spéciaux, Mario peut se reposer sur la couchette du haut de sa maison comme à l'auberge ; activer ou non : Aides > Voyages et cartes.
 
 Take a rest on the top bunk?
-Se reposer sur la couchette du haut ?
+Se reposer sur la\ncouchette du haut ?

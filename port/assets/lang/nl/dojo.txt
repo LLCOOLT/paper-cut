@@ -80,7 +80,7 @@ Voorgestelde hulp
 (meer pogingen)
 
 Practise any of Mario's or the partners' action commands against a dummy on the Glitz Pit's ring, with each press told in frames: early, Perfect, or late. The guard and Superguard windows show as a bar, and so do the Stylish moves' windows.
-Oefen alle actieopdrachten van Mario of de partners tegen een oefenpop in de ring van de Glitz Pit, met elke druk in frames: te vroeg, Perfect of te laat. De vensters voor afweer en Superguard staan als balk in beeld, net als die van de stijlvolle acties.
+Oefen alle actieopdrachten van Mario of de partners tegen een oefenpop in de ring van de Knokwijck-Arena, met elke druk in frames: te vroeg, Perfect of te laat. De vensters voor afweer en Superguard staan als balk in beeld, net als die van de stijlvolle acties.
 
 Mario's HP, FP and Star Power fill up every turn, and the dummy never falls. Run Away to leave: Mario is then as he was before, items and all.
 Mario's HP, FP en Star Power vullen zich elke beurt aan, en de oefenpop valt nooit om. Vlucht om te vertrekken: Mario is dan weer zoals hij was, voorwerpen en al.

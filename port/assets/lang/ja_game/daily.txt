@@ -9,3 +9,11 @@ Today's seed, rules and board: on the full page's Modes tab.
 The board's answer wasn't understood.
 ボードの　へんじを　よめませんでした
 
+This version's results board isn't available yet. No time was sent.
+このバージョンの　けっかボードは　まだ　つかえません　タイムは　おくられて　いません
+
+This file doesn't count
+この　ファイルは　きろく　されません
+
+This file has a daily seed, but not the day's other choices: its time doesn't count for the day.
+この　ファイルは　ひがわりの　シードですが　ほかの　せっていが　ちがうので　タイムは　きろく　されません

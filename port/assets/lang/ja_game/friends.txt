@@ -1,0 +1,235 @@
+# Friends: their pages, the question, the room of two (port/src/aurora/pause_friends_aurora.inc, port/src/common/friends_pc.c), in Japanese for the JP release's own font: an English line, then its translation, then a blank line.
+
+Play with %s
+%sと　あそぶ
+
+Open the room
+ルームを　ひらく
+
+You host, on your adventure: they come in the same way, with no code.
+じぶんが　ホストです　あいても　コードなしで　はいれます
+
+Wait for them
+あいてを　まつ
+
+It asks again every 20 seconds until they're there.
+あいてが　くるまで　20びょうごとに　たしかめます
+
+Asks once more for your friend.
+フレンドが　いるか　もういちど　たしかめます
+
+Back to your own game.
+じぶんの　ゲームに　もどります
+
+%s wants to be friends
+%sが　フレンドに　なりたがっています
+
+{A} opens their page: Add as friend is the yes.
+{A}で　あいての　ページを　ひらきます　フレンドに　ついかで　OKです
+
+Play together, mute them, or remove them.
+いっしょに　あそぶ　ミュート　さくじょが　できます
+
+Not finished: the line dropped as you became friends. It's done by itself when you next play together.
+とちゅうです：せつぞくが　きれました　つぎに　いっしょに　あそぶと　おわります
+
+Choose someone in the room, then Add as friend.
+ルームに　いる　ひとを　えらんで　フレンドに　ついか
+
+Played before...
+まえに　あそんだ　ひと...
+
+Played before
+まえに　あそんだ　ひと
+
+People you've played with online: their room again, or a letter.
+オンラインで　あそんだ　ひとたち：また　ルームへ　いくか　てがみを　おくれます
+
+Their emotes, arrows, calls and letters don't reach you. They aren't told.
+エモート　やじるし　よびだし　てがみが　とどきません　あいてには　しらせません
+
+Remove friend
+フレンドを　さくじょ
+
+They can't call you, write to you or open your room together any more. They aren't told.
+よびだしも　てがみも　ふたりの　ルームも　なくなります　あいてには　しらせません
+
+Add as friend
+フレンドに　ついか
+
+They asked you: {A} says yes.
+さそわれています：{A}で　OKします
+
+Asked. It's done once they say yes too.
+さそいました　あいても　OKすると　おわりです
+
+You're friends: play together from Friends, with no code.
+フレンドです：フレンドから　コードなしで　あそべます
+
+They need Paper Cut 0.7.1 to be friends.
+あいてに　Paper Cut 0.7.1が　ひつようです
+
+Friends are made between a host and a guest: do it when one of you hosts.
+フレンドに　なれるのは　ホストと　ゲストです：どちらかが　ホストの　ときに　してね
+
+Not on this connection: play in a room with a code.
+この　せつぞくでは　できません：コードの　ある　ルームで　あそんでね
+
+Then you play together with no code. They're asked too, and only your two devices know.
+つぎから　コードなしで　あそべます　あいてにも　たずねます
+
+They go back to their own adventure, and can't come back in this time.
+じぶんの　ぼうけんに　もどり　こんかいは　もう　はいれません
+
+Remove and close
+はずして　しめる
+
+Removed, and the room is closed to new players: only those who were in it can come back.
+はずしたあと　あたらしい　ひとは　はいれません：ここに　いた　ひとだけ　もどれます
+
+The same person?
+おなじ　ひとですか？
+
+%s is on your friends list already.
+%sは　もう　フレンドリストに　います
+
+Yes, the same person
+はい　おなじ　ひとです
+
+The one on your list is replaced by this one.
+リストの　ひとと　いれかえます
+
+No, someone else
+いいえ　べつの　ひとです
+
+Both are on your list.
+どちらも　リストに　のこります
+
+New players
+あたらしい　ひと
+
+Kept out: only those who have been in this room can come in. Those who are here stay.
+いれない：ここに　いた　ひとだけ　はいれます　いま　いる　ひとは　そのままです
+
+Kept out
+いれない
+
+Let in
+いれる
+
+Left and right (or {A}) turn the page.
+ひだりと　みぎ（または　{A}）で　ページを　めくります
+
+{B} goes back.
+{B}で　もどります
+
+Here now
+いま　ここに　います
+
+Not finished
+とちゅうです
+
+Played today
+きょう　あそんだ
+
+Played yesterday
+きのう　あそんだ
+
+Played %d days ago
+%dにちまえに　あそんだ
+
+Asked
+さそいちゅう
+
+Asked you
+さそわれています
+
+You said yes.
+OKしました
+
+Asked: it's done once they say yes too.
+さそいました：あいても　OKすると　おわりです
+
+Removed.
+さくじょしました
+
+Opening your room with %s...
+%sとの　ルームを　ひらいています...
+
+Looking for %s...
+%sを　さがしています...
+
+This isn't %s's room.
+ここは　%sの　ルームでは　ありません
+
+%s isn't there yet.
+%sは　まだ　いません
+
+Asking again in %d seconds.
+%dびょうごに　もういちど　たしかめます
+
+Someone else opened it. You weren't let into their game.
+べつの　ひとが　ひらいた　ルームです　その　ゲームには　はいっていません
+
+Open the room and they can come in, or wait for them.
+ルームを　ひらいて　むかえるか　まってね
+
+Room open: waiting for %s.
+ルームを　ひらきました：%sを　まっています
+
+They choose to play with you on their Multiplayer page: no code needed.
+あいてが　マルチプレイの　ページで　あなたを　えらぶと　はいれます
+
+Kept on this device only.
+この　きかいだけに　ほぞんされます
+
+No friends yet. In a room: Players, choose them, then Add as friend.
+まだ　フレンドが　いません　ルームで　プレイヤーから　ひとを　えらんで　フレンドに　ついか
+
+Show QR code
+QRコードを　みせる
+
+Your friend scans it with their phone, and Paper Cut opens on this room.
+フレンドが　スマホで　よみとると　この　ルームが　ひらきます
+
+Scan to join
+よみとって　さんか
+
+Your friend scans this with their phone's camera, and Paper Cut opens on this room.
+フレンドが　スマホの　カメラで　よみとると　Paper Cutが　この　ルームで　ひらきます
+
+Not shown while Streamer mode is on.
+はいしんモードの　あいだは　でません
+
+This is you: your seat, your computer and your connection.
+あなたです：せき　コンピューター　せつぞく
+
+{A} opens their page: friends, mute and more.
+{A}で　あいての　ページを　ひらきます：フレンド　ミュートなど
+
+You're friends already.
+もう　フレンドです
+
+Your friends list is full: remove someone first.
+フレンドリストが　いっぱいです：さきに　だれかを　さくじょしてね
+
+It can't be saved on this device now.
+いまは　この　きかいに　ほぞんできません
+
+That player isn't here any more.
+その　プレイヤーは　もう　いません
+
+Not finished yet: play together once by code.
+まだ　とちゅうです：いちど　コードで　いっしょに　あそんでね
+
+Be friends with %s? You can then play together without a code.
+%sと　フレンドに　なりますか？　コードなしで　あそべるように　なります
+
+Is this the same %s as in your friends list?
+フレンドリストの　%sと　おなじ　ひとですか？
+
+Someone else
+べつの　ひと
+
+You and %s are friends now.
+%sと　フレンドに　なりました

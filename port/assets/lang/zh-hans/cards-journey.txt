@@ -68,10 +68,10 @@ Tattle card players across your journey: who you've beaten, who's still out ther
 旅途中的 Tattle 牌手：你击败了谁、谁还在等你，以及还能赢得的卡牌。
 
 Excess Express
-Excess Express
+豪华高速列车
 
 X-Naut Fortress
-X-Naut Fortress
+X军团的根据地
 
 Harbour deckhand
 港口水手
@@ -89,7 +89,7 @@ Don Pianta
 Pianta 老大
 
 Petalburg Koopa
-Petalburg 的 Koopa Troopa
+花花村的 Koopa Troopa
 
 Koops's father
 Koops 的父亲
@@ -110,10 +110,10 @@ Iron Cleft
 Iron Cleft
 
 Twilight novelist
-Twilight Town 的小说家
+阴暗村的小说家
 
 Mayor of Twilight
-Twilight Town 村长
+阴暗村村长
 
 Castaway sailor
 漂流水手
@@ -131,7 +131,7 @@ Mayor Bob
 Bob-omb 村长
 
 Fahr Bob-omb
-Fahr Outpost 的 Bob-omb
+边境之村的 Bob-omb
 
 Off-duty X-Naut
 休班的 X-Naut
@@ -143,7 +143,7 @@ Merluvlee, grand master
 大师Merluvlee
 
 On Rogueport's harbour, by the ships.
-在 Rogueport 港口，船只旁边。
+在恶棍镇港口，船只旁边。
 
 Cards? Sure, the tide won't turn for an hour.
 打牌？行啊，潮水一小时内不会变。
@@ -158,7 +158,7 @@ Bilge Goomba
 船底 Goomba
 
 In Rogueport's plaza, an old Toad.
-在 Rogueport 广场，一位老 Toad。
+在恶棍镇广场，一位老 Toad。
 
 In my day we played cards by candlelight. Sit down!
 我年轻时都是点着蜡烛打牌的。坐下！
@@ -173,7 +173,7 @@ Old-timer Koopa
 老当益壮 Koopa Troopa
 
 Down in Rogueport's underground town.
-在 Rogueport 的地下城镇。
+在恶棍镇的地下城镇。
 
 Down here we bet on cards. Want to lose some?
 在这儿我们赌牌。想输点吗？
@@ -188,7 +188,7 @@ Sewer Spania
 下水道 Spania
 
 The pricey peddler in Rogueport's plaza.
-Rogueport 广场上那个漫天要价的小贩。
+恶棍镇广场上那个漫天要价的小贩。
 
 A duel? My prices are high, my cards higher!
 对决？我的价格高，我的牌更高！
@@ -233,22 +233,22 @@ Parlor Chomp
 Pianta Parlor 的 Chain Chomp
 
 In Petalburg's square.
-在 Petalburg 的广场。
+在花花村的广场。
 
 Nothing to do in Petalburg but cards. Play?
-Petalburg 除了打牌没别的事可做。来一局？
+花花村除了打牌没别的事可做。来一局？
 
 Shell-shocked! Here, take my card.
 被打缩壳了！给，拿走我的卡牌。
 
 Petalburg's champ, that's me!
-Petalburg 的冠军，就是我！
+花花村的冠军，就是我！
 
 Petal Shell
-Petalburg 龟壳
+花花村龟壳
 
 Petalburg: Koops's old man, at home.
-Petalburg：Koops 的老爸，在家里。
+花花村：Koops 的老爸，在家里。
 
 Koops taught me this game. Let's see what you've got!
 Koops 教我玩这个的。让我看看你的本事！
@@ -263,7 +263,7 @@ Hooktail Hunter
 Hooktail 猎人
 
 In the Great Tree, among the Punies.
-在 Great Tree 里，Punies 之间。
+在大树里，Punies 之间。
 
 Punies love Tattle cards! Play with me!
 Punies 最爱 Tattle 卡！和我玩吧！
@@ -278,7 +278,7 @@ Tree Pider
 大树 Pider
 
 In the Great Tree, with the Jabbis.
-在 Great Tree 里，和 Jabbies 在一起。
+在大树里，和 Jabbies 在一起。
 
 Bzz... the hive plays cards. You play?
 嗡嗡……蜂巢也打牌。你玩吗？
@@ -293,7 +293,7 @@ Hive Puff
 蜂巢 Dark Puff
 
 In the Great Tree: the oldest Puni.
-在 Great Tree 里：最年长的 Punies。
+在大树里：最年长的 Punies。
 
 I have watched a thousand duels. Show me yours.
 我看过上千场对决。让我看看你的。
@@ -308,7 +308,7 @@ Elder's Yux
 长老的 Yux
 
 Glitzville, at the hot dog stand.
-Glitzville，热狗摊旁。
+乌龙街，热狗摊旁。
 
 Slow day. Cards while the dogs grill?
 生意冷清。烤热狗时打牌吗？
@@ -323,7 +323,7 @@ Hot Dog Lakitu
 热狗 Lakitu
 
 The Glitz Pit's minor-league locker room.
-Glitz Pit 小联盟的休息室。
+斗技场小联盟的休息室。
 
 We hit hard. Our cards hit harder.
 我们出手很重。我们的牌更重。
@@ -338,7 +338,7 @@ Iron Brother
 钢铁兄弟
 
 The Glitz Pit lobby: the champion.
-Glitz Pit 大厅：冠军本人。
+斗技场大厅：冠军本人。
 
 The Rawk Hawk at cards? You're gonna get RAWKED!
 Rawk Hawk 跟你打牌？你会被霍克到底！
@@ -353,7 +353,7 @@ Rawk Hawk's Talon
 Rawk Hawk 之爪
 
 Twilight Town, the writer.
-Twilight Town，那位作家。
+阴暗村，那位作家。
 
 Every good story has a duel. Shall we?
 好故事都有一场对决。来吗？
@@ -368,13 +368,13 @@ Ghost Story Boo
 怪谈 Boo
 
 Twilight Town's mayor.
-Twilight Town 的村长。
+阴暗村的村长。
 
 Even in the dark, we play. Join me?
 即使在黑暗中，我们也打牌。一起吗？
 
 A bright day for Twilight! Take it.
-Twilight Town 迎来了晴天！拿着吧。
+阴暗村迎来了晴天！拿着吧。
 
 Gloomy, isn't it?
 阴沉沉的，对吧？
@@ -383,7 +383,7 @@ Mayor's Dayzee
 村长的 Crazee Dayzee
 
 Keelhaul Key, the friendly Whacka.
-Keelhaul Key，友善的 Whacka。
+热带小岛，友善的 Whacka。
 
 Whacka whacka! Cards? Whacka like cards!
 Whacka Whacka！打牌？Whacka 喜欢打牌！
@@ -398,7 +398,7 @@ Bump Ember
 Whacka Bump Ember
 
 Keelhaul Key, at the crew's camp.
-Keelhaul Key，船员的营地。
+热带小岛，船员的营地。
 
 Stranded with a deck. Let's pass the time.
 困在岛上还带着一副牌。来打发时间吧。
@@ -413,7 +413,7 @@ Castaway Bulky
 漂流的重型 Bob-omb
 
 Keelhaul Key: the pirate captain.
-Keelhaul Key：海盗船长。
+热带小岛：海盗船长。
 
 Treasure, my friend, is a winning hand. Duel!
 朋友，财宝就是一手好牌。对决吧！
@@ -427,8 +427,8 @@ Ho ho! The sea is mine, and the cards too!
 Cortez's Saber
 Cortez 的军刀
 
-On the Excess Express.
-在 Excess Express 上。
+On the Excess Express, later in Poshley Heights.
+在豪华高速列车上，之后在比亮丽山庄。
 
 Long ride. I play cards to unwind.
 旅途漫长。我打牌放松一下。
@@ -443,7 +443,7 @@ Commuter Pokey
 通勤的 Pokey
 
 Excess Express, up front.
-Excess Express，车头。
+豪华高速列车，车头。
 
 The Express runs itself for a bit. A game?
 列车可以自己跑一会儿。来一局？
@@ -458,7 +458,7 @@ Express Parabuzzy
 列车 Parabuzzy
 
 Poshley Heights: Goldbob.
-Poshley Heights：Goldbob。
+比亮丽山庄：Goldbob。
 
 I play for gold, son! Are you rich enough?
 我只为金子打牌，小子！你够有钱吗？
@@ -473,7 +473,7 @@ Golden Fuzzy
 黄金 Fuzzy
 
 Fahr Outpost's mayor.
-Fahr Outpost 的村长。
+边境之村的村长。
 
 Cold out. Warm up with a duel?
 外面很冷。来场对决暖暖身子？
@@ -482,13 +482,13 @@ Brr... the card's yours.
 呜……卡牌归你了。
 
 That's Fahr Outpost for you!
-这就是 Fahr Outpost！
+这就是边境之村！
 
 Outpost Puff
 边境 Dark Puff
 
 Fahr Outpost, by the cannon.
-Fahr Outpost，大炮旁边。
+边境之村，大炮旁边。
 
 Cards keep the fuse lit. Play?
 打牌能让导火线一直烧着。来吗？
@@ -503,7 +503,7 @@ Frostbite Piranha
 Frostbite Piranha
 
 In the X-Naut Fortress: someone on a break.
-在 X-Naut Fortress：有人在休息。
+在X军团的根据地：有人在休息。
 
 Shh! I'm on my break. One quick game?
 嘘！我在休息。快速来一局？

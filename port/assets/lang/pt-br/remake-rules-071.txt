@@ -1,0 +1,55 @@
+# 0.7.1's Remake rules and the badge prices' row (port/settings/features/rules.cpp). An English line, then its translation, then a blank line.
+
+Remake: Glitz Pit pay
+Remake: prêmios do Glitz Pit
+
+A Glitz Pit match pays by the team Mario beat, with a bonus for keeping to its condition.
+Uma luta no Glitz Pit paga conforme a equipe vencida, com um bônus por cumprir a condição.
+
+Remake: mercy for a hurt Mario
+Remake: piedade com Mario
+
+When he is low on HP, the audience throws Mario more hearts and less that hurts, and the stage's jets and falling scenery spare him more often.
+Com pouco HP, a plateia joga mais corações e menos coisas ruins para Mario, e os jatos e cenários que caem o poupam mais vezes.
+
+Remake: audience gifts
+Remake: presentes da plateia
+
+The audience throws something less often, but better things.
+A plateia joga coisas com menos frequência, mas melhores.
+
+Remake: status turns
+Remake: turnos de status
+
+Poison from an enemy, sleep from a Dayzee or Bonetail and the stop from X-Yux's rings last fewer turns.
+O veneno de um inimigo, o sono de um Dayzee ou de Bonetail e a parada dos anéis de X-Yux duram menos turnos.
+
+Remake: running again
+Remake: fugir de novo
+
+Each battle run away from makes the next one harder to leave, up to a limit. A failed try makes it easier again, and a battle won clears it.
+Cada fuga deixa a próxima mais difícil, até um limite. Uma tentativa que falha facilita de novo, e uma batalha vencida zera tudo.
+
+Remake: no Glitz Pit confusion
+Remake: Glitz Pit sem confusão
+
+In a Glitz Pit match with a condition, Mario and his partner can't be confused.
+Numa luta do Glitz Pit com condição, Mario e seu parceiro não podem ficar confusos.
+
+Remake: Merlee at level 99
+Remake: Merlee no nível 99
+
+At level 99, Merlee's charm no longer picks the extra Star Points.
+No nível 99, o feitiço de Merlee não escolhe mais os Star Points extras.
+
+Remake: enemy levels
+Remake: níveis dos inimigos
+
+Works only with the remake linked: some strong enemies, such as Koopatrols and Chain Chomps, have a higher level, so they give more Star Points.
+Só com o remake vinculado: alguns inimigos fortes, como Koopatrols e Chain Chomps, têm nível mais alto e por isso dão mais Star Points.
+
+Remake: badge prices
+Remake: preços das insígnias
+
+Badges cost and sell for what they do in the remake. Needs the linked remake.
+As insígnias custam e são vendidas pelos preços do remake. Precisa do remake vinculado.

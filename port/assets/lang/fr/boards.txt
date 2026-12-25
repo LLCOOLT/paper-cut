@@ -126,6 +126,6 @@ Vérifier et envoyer
 None for this board yet (finished runs of this version are kept in the replays folder).
 Aucune pour ce classement (les parties finies de cette version sont dans le dossier des replays).
 
-Check and upload plays the run back (the game starts again): only a run that plays out the same goes on the board, with your name from the Online tab.
-Vérifier et envoyer rejoue la partie (le jeu redémarre) : seule une partie qui se déroule pareil va au classement, avec votre nom de l'onglet En ligne.
+Check and upload plays the run back (the game starts again): only a run that plays out the same goes on the board, with your name from the Multiplayer tab.
+Vérifier et envoyer rejoue la partie (le jeu redémarre) : seule une partie qui se déroule pareil va au classement, avec votre nom de l'onglet Multijoueur.
 

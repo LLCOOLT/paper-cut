@@ -1,0 +1,52 @@
+# Archipelago's seed file chosen in the game (port/settings/features/ap_seed_file.cpp, archipelago_page.cpp, port/settings/settings_ui.cpp) (Deutsch)
+
+That isn't an Archipelago seed (.apttyd).
+Das ist kein Archipelago-Seed (.apttyd).
+
+That file is too big for a seed.
+Diese Datei ist zu groß für einen Seed.
+
+The seed couldn't be copied to the user folder.
+Der Seed ließ sich nicht in den Benutzerordner kopieren.
+
+Seed loaded.
+Seed geladen.
+
+No seed file is chosen.
+Keine Seed-Datei gewählt.
+
+%s, slot %d
+%s, Slot %d
+
+%d places
+%d Orte
+
+Seed's options
+Optionen des Seeds
+
+Your slot's .apttyd file, from the room's host: copied into the user folder, its places and options played from the next start.
+Die .apttyd-Datei deines Slots vom Host des Raums: in den Benutzerordner kopiert, ihre Orte und Optionen ab dem nächsten Start gespielt.
+
+This start's seed: its places and options are in the game.
+Seed dieses Starts: seine Orte und Optionen sind im Spiel.
+
+The chosen seed can't be read.
+Der gewählte Seed lässt sich nicht lesen.
+
+Every option the seed file sets, and its places. {A}: show them.
+Jede Option, die die Seed-Datei setzt, und ihre Orte. {A}: anzeigen.
+
+Clear the seed
+Seed entfernen
+
+No seed file from the next start: the server's seed is played (or the built-in randomizer's). Press {A} twice.
+Ab dem nächsten Start keine Seed-Datei: Der Seed des Servers wird gespielt (oder der des eingebauten Zufallsmodus). Drücke zweimal {A}.
+
+The file picker is open already.
+Die Dateiauswahl ist schon offen.
+
+No seed file from the next start.
+Ab dem nächsten Start keine Seed-Datei.
+
+Some of this seed's options (Full Run Bar, Permanent Peekaboo and more) are only in its .apttyd file: choose it with Adventure > Randomizer > Archipelago > Choose a seed... in the Start menu's Settings tab, or in the settings' Archipelago tab, then start again.
+Einige Optionen dieses Seeds (Full Run Bar, Permanent Peekaboo und mehr) stehen nur in seiner .apttyd-Datei: Wähle sie unter Abenteuer > Zufallsmodus > Archipelago > Einen Seed wählen... im Einstellungen-Tab des Startmenüs oder im Archipelago-Tab der Einstellungen und starte dann neu.

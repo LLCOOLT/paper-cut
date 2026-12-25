@@ -1,0 +1,14 @@
+# star-finder: the Star Finder badge (star_finder_pc.c, star_finder.cpp); see tools/port/gen_lang.py
+
+Star Finder
+Cercastelle
+
+Chimes near Star Pieces and Shine Sprites not yet found.
+Suona vicino a Scheggiastelle e Soli non trovati.
+
+Dazzle in Rogueport's underground gives you the Star Finder badge (1 BP). Worn, it chimes near a Star Piece or Shine Sprite of the room not found yet, faster the closer you get.
+Collezionastro, nei sotterranei di Fannullopoli, ti dà la medaglia Cercastelle (1 PM). Equipaggiata, suona vicino a una Scheggiastella o a un Sole Custode della stanza non ancora trovati, più in fretta man mano che ti avvicini.
+
+Dazzle has a badge that chimes near Star Pieces and Shine Sprites not found yet: Settings, Extras, New badges and dishes.
+Collezionastro ha una medaglia che suona vicino a Scheggiastelle e Soli Custodi non ancora trovati: Impostazioni, Extra, Nuove tessere e piatti.
+

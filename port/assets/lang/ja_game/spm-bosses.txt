@@ -61,7 +61,7 @@ Enough of the warm-up! Let's make the next act... explosive!<k>
 ウォーミングアップは　ここまで！\nつぎの　まくは...\nばくはつ　させましょう！<k>
 
 That's Dimentio, a jester who plays with whole dimensions.<p>Max HP is 110, Attack is 5, and Defense is 1.<p>His magic boxes burst, and his snap can stop you cold.<p>Below half his HP he hangs a box over all of us that bursts on his next turn. Defend or heal first!<k>
-ディメーンよ　じげんを　まるごと\nもてあそぶ　ピエロなの<p>さいだい　ＨＰは　１１０\nこうげきりょくは　５\nぼうぎょりょくは　１よ<p>まほうの　ハコが　ばくはつして\nゆびパッチンで　うごけなく\nされる　ことも　あるわ<p>ＨＰが　はんぶんを　きると　みんなの　うえに\nハコを　だして　つぎの　ターンに　ばくはつ　さきに\nぼうぎょか　かいふくを！<k>
+ディメーンよ　じげんを　まるごと\nもてあそぶ　ピエロなの<p>さいだい　ＨＰは　１１０\nこうげきりょくは　５\nぼうぎょりょくは　１よ<p>まほうの　ハコが　ばくはつして\nゆびパッチンで　うごけなく\nされる　ことも　あるわ<p>ＨＰが　はんぶんを　きると　みんなの　うえに\nハコを　だして　つぎの　ターンに　ばくはつ\nさきに　ぼうぎょか　かいふくを！<k>
 
 Fracktail
 Fracktail

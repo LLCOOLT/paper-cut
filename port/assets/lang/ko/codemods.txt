@@ -56,7 +56,7 @@ A new tower of floors to climb, with its own maps, rules and rewards.
 자체 맵, 규칙, 보상이 있는, 오르는 새 탑.
 
 The Pit of 100 Trials made endless, with randomised rewards on the way down.
-Pit of 100 Trials를 끝없이 만들고, 내려가는 길에 무작위 보상을 넣었습니다.
+100층 던전을 끝없이 만들고, 내려가는 길에 무작위 보상을 넣었습니다.
 
 Shuffles items and rebalances enemies and stacked badges.
 아이템을 섞고 적과 겹쳐 단 배지의 균형을 다시 맞춥니다.

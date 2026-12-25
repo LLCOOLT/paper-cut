@@ -1,0 +1,7 @@
+# Real-time guards (한국어)
+
+Real-time guards
+실시간 방어
+
+With Faster battles on, an enemy's attack on Mario or his partner plays at normal speed, from its start until just after each guard, so you see it coming as in the original game.
+배틀 고속화가 켜져 있으면 마리오나 동료를 노리는 적의 공격은 시작부터 각 방어 직후까지 보통 속도로 진행되어, 원작처럼 공격이 오는 것을 볼 수 있습니다.

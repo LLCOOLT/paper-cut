@@ -56,7 +56,7 @@ A new tower of floors to climb, with its own maps, rules and rewards.
 Een nieuwe toren met verdiepingen om te beklimmen, met eigen kaarten, regels en beloningen.
 
 The Pit of 100 Trials made endless, with randomised rewards on the way down.
-De Pit of 100 Trials eindeloos gemaakt, met willekeurige beloningen onderweg naar beneden.
+De Honderdlagenkerker eindeloos gemaakt, met willekeurige beloningen onderweg naar beneden.
 
 Shuffles items and rebalances enemies and stacked badges.
 Schudt items door elkaar en balanceert vijanden en gestapelde badges opnieuw.

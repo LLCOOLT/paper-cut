@@ -5,7 +5,7 @@ Paper Mario 64 boss places
 Paper Mario 64 보스의 장소
 
 Where Paper Mario 64's bosses wait for you: in Rogueport as the story reaches them, in the chapter they belong to once it's over (a Shine Sprite when beaten there), or both.
-Paper Mario 64의 보스가 기다리는 곳: 이야기 진행에 따라 Rogueport, 해당 챕터가 끝난 뒤 그 챕터(거기서 이기면 Shine Sprites), 또는 둘 다.
+Paper Mario 64의 보스가 기다리는 곳: 이야기 진행에 따라 부랑배 타운, 해당 챕터가 끝난 뒤 그 챕터(거기서 이기면 Shine Sprites), 또는 둘 다.
 
 Their chapters
 각 챕터

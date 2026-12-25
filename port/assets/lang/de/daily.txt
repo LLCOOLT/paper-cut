@@ -72,8 +72,17 @@ Tafel zeigen
 The board's answer wasn't understood.
 Die Antwort der Tafel wurde nicht verstanden.
 
+This version's results board isn't available yet. No time was sent.
+Die Ergebnistafel dieser Version ist noch nicht verfügbar. Es wurde keine Zeit geschickt.
+
 Today's seed, rules and board: on the full page's Modes tab.
 Heutiger Seed, Regeln, Tafel: im Tab Modi der vollen Seite.
 
 (you)
 (du)
+
+This file doesn't count
+Dieser Spielstand zählt nicht
+
+This file has a daily seed, but not the day's other choices: its time doesn't count for the day.
+Dieser Spielstand hat einen Tages-Seed, aber nicht die übrigen Einstellungen des Tages: Seine Zeit zählt nicht für den Tag.

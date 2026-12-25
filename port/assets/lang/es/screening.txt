@@ -61,7 +61,7 @@ Peach overhears Lord Crump
 Peach escucha a Peke X
 
 Bowser in Petal Meadows
-Bowser en Prados Pétalo
+Bowser en la Llanura Estelar
 
 Bowser in Petalburg
 Bowser en Villa Pétalo
@@ -265,7 +265,7 @@ Bowser flies over
 Bowser sobrevuela
 
 Leaving Twilight Town
-Adiós a Villa Ocaso
+Adiós a Villa Sombría
 
 Cortez's warning
 La advertencia de Cortés
@@ -277,7 +277,7 @@ Peach reports to TEC
 Peach informa a TEC
 
 Bowser reaches Twilight Town
-Bowser llega a Villa Ocaso
+Bowser llega a Villa Sombría
 
 Bowser vs. the X-Nauts
 Bowser contra los X-Naut
@@ -298,7 +298,7 @@ Bowser in Rogueport
 Bowser en Villa Viciosa
 
 Bowser in Poshley Heights
-Bowser en Altos de Lujo
+Bowser en Villa Preciosa
 
 Bowser's fake Crystal Star
 El Cristal Estelar falso de Bowser

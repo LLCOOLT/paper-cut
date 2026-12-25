@@ -1,0 +1,109 @@
+# daynight-clock: Time of day's clock rows and the on-screen time (see tools/port/gen_lang.py)
+
+Set the time
+じかんを　あわせる
+
+Moves Cycle's day to this hour now; it runs on from there. Real time always keeps your clock's.
+サイクルの　1日を　いま　この　じかんに　します　そこから　すすみます
+
+Freeze time
+じかんを　とめる
+
+Cycle's hour stays where it is until this is off, then runs on from there. A night's sleep doesn't move it either. Not in Real time.
+オフに　するまで　サイクルの　じかんは　とまります　ねむっても　すすみません
+
+Show the time
+じかんを　ひょうじ
+
+The hour, small at the top right in the field, with a sun or a moon. Hidden in battles, menus, scenes and places with their own time.
+フィールドの　右上に　じかんを　小さく　だします
+
+Clock
+とけい
+
+How the time reads: 7:30 PM or 19:30.
+じかんの　かたち：ごご7:30か　19:30
+
+12-hour
+12じかん
+
+24-hour
+24じかん
+
+%d:%02d AM
+ごぜん%d:%02d
+
+%d:%02d PM
+ごご%d:%02d
+
+12 AM
+ごぜん12時
+
+1 AM
+ごぜん1時
+
+2 AM
+ごぜん2時
+
+3 AM
+ごぜん3時
+
+4 AM
+ごぜん4時
+
+5 AM
+ごぜん5時
+
+6 AM
+ごぜん6時
+
+7 AM
+ごぜん7時
+
+8 AM
+ごぜん8時
+
+9 AM
+ごぜん9時
+
+10 AM
+ごぜん10時
+
+11 AM
+ごぜん11時
+
+12 PM
+ごご12時
+
+1 PM
+ごご1時
+
+2 PM
+ごご2時
+
+3 PM
+ごご3時
+
+4 PM
+ごご4時
+
+5 PM
+ごご5時
+
+6 PM
+ごご6時
+
+7 PM
+ごご7時
+
+8 PM
+ごご8時
+
+9 PM
+ごご9時
+
+10 PM
+ごご10時
+
+11 PM
+ごご11時

@@ -1,0 +1,74 @@
+# Archipelago: Grubba's bribe (port/include/port/ap_bribe.h, port/src/common/ap_bribe_pc.c) (日本語)
+
+Gonzales! Looking for a little shortcut, huh? I like it!<p>You're No. %d right now. Grease my palm, and I'll put you wherever you want on the board.
+ゴンザレス！ちょっとした近道をお探しかい？気に入ったぜ！<p>今はおまえ%d位だな。ちょいと袖の下をくれりゃ、ランキングのどこへでも置いてやるぜ。
+
+So, where do you wanna be?<o>
+で、何位になりたいんだ？<o>
+
+Pleasure doing business! You're No. %d now. And hey... this never happened, got it?<k>
+まいどあり！これでおまえは%d位だ。それと…このことは内緒だぜ、いいな？<k>
+
+Heh, your pockets are a little light, Gonzales. Come back with more coins!<k>
+へっ、財布が軽いようだな、ゴンザレス。コインを持って出直してきな！<k>
+
+Suit yourself! My door's always open... for the right price.<k>
+好きにしな！ワシの扉はいつでも開いてるぜ…お代しだいでな。<k>
+
+Mr. Grubba's old arrangement? The office still honors it, I'm afraid.<p>You're No. %d at the moment.
+ガンスさんの例の取り決め？残念ながら、事務所はまだそれを守っています。<p>あなたは今%d位です。
+
+Which place would you like?<o>
+何位になさいますか？<o>
+
+Done. You're No. %d now. Please don't make a habit of this.<k>
+済みました。あなたは今%d位です。くれぐれも癖にしないでくださいね。<k>
+
+You don't have enough coins, I'm afraid.<k>
+残念ながら、コインが足りません。<k>
+
+Very well.<k>
+かしこまりました。<k>
+
+Busy, busy! Go out there and win me some matches, Gonzales!<k>
+忙しい忙しい！さっさと試合に勝ってこい、ゴンザレス！<k>
+
+Moving up or down is free.
+上がるのも下がるのもタダだ。
+
+Moving up costs %d coins a place. Moving down is free.
+上がるのは1位につき%dコイン。下がるのはタダだ。
+
+Moving down costs %d coins a place. Moving up is free.
+下がるのは1位につき%dコイン。上がるのはタダだ。
+
+Moving up or down costs %d coins a place.
+上がるのも下がるのも1位につき%dコインだ。
+
+
+No. %d to %d
+%d位～%d位
+
+Never mind
+やめる
+
+No. %d: %d coins
+%d位：%dコイン
+
+No. %d: free
+%d位：タダ
+
+No. %d, then. That's %d coins.<o>
+%d位だな。%dコインになる。<o>
+
+No. %d, then. That one's free.<o>
+%d位だな。そいつはタダだ。<o>
+
+Pay
+はらう
+
+Don't pay
+はらわない
+
+Go ahead
+たのむ

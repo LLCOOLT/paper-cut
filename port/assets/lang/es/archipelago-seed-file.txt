@@ -1,0 +1,52 @@
+# Archipelago's seed file chosen in the game (port/settings/features/ap_seed_file.cpp, archipelago_page.cpp, port/settings/settings_ui.cpp) (Español)
+
+That isn't an Archipelago seed (.apttyd).
+Eso no es una semilla de Archipelago (.apttyd).
+
+That file is too big for a seed.
+Ese archivo es demasiado grande para una semilla.
+
+The seed couldn't be copied to the user folder.
+No se pudo copiar la semilla a la carpeta de usuario.
+
+Seed loaded.
+Semilla cargada.
+
+No seed file is chosen.
+No hay ningún archivo de semilla elegido.
+
+%s, slot %d
+%s, slot %d
+
+%d places
+%d lugares
+
+Seed's options
+Opciones de la semilla
+
+Your slot's .apttyd file, from the room's host: copied into the user folder, its places and options played from the next start.
+El archivo .apttyd de tu slot, del anfitrión de la sala: se copia a la carpeta de usuario y sus lugares y opciones se juegan desde el próximo inicio.
+
+This start's seed: its places and options are in the game.
+La semilla de este inicio: sus lugares y opciones están en el juego.
+
+The chosen seed can't be read.
+No se puede leer la semilla elegida.
+
+Every option the seed file sets, and its places. {A}: show them.
+Cada opción que fija el archivo de semilla, y sus lugares. {A}: verlas.
+
+Clear the seed
+Quitar la semilla
+
+No seed file from the next start: the server's seed is played (or the built-in randomizer's). Press {A} twice.
+Sin archivo de semilla desde el próximo inicio: se juega la semilla del servidor (o la del modo Aleatorio integrado). Pulsa {A} dos veces.
+
+The file picker is open already.
+El selector de archivos ya está abierto.
+
+No seed file from the next start.
+Sin archivo de semilla desde el próximo inicio.
+
+Some of this seed's options (Full Run Bar, Permanent Peekaboo and more) are only in its .apttyd file: choose it with Adventure > Randomizer > Archipelago > Choose a seed... in the Start menu's Settings tab, or in the settings' Archipelago tab, then start again.
+Algunas opciones de esta semilla (Full Run Bar, Permanent Peekaboo y más) solo están en su archivo .apttyd: elígelo en Aventura > Aleatorio > Archipelago > Elegir una semilla... en la pestaña Ajustes del menú de pausa, o en la pestaña Archipelago de los ajustes, y vuelve a empezar.

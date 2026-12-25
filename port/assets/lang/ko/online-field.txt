@@ -1,0 +1,8 @@
+# DRAFT, review: pending. Machine-assisted Korean for Paper Cut's own menus: every line below needs a native speaker's review (docs/TRANSLATING.md, ko/GLOSSARY.md).
+# Playing together online: Mario's player away, a list only the host's screen has (statesync_party_pc.inc)
+
+You play Mario until they're back.
+돌아올 때까지 당신이 마리오입니다.
+
+The host makes this choice.
+이 선택은 호스트가 합니다.

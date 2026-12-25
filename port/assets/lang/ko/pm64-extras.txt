@@ -23,7 +23,7 @@ Paper Mario 64 boss list
 Paper Mario 64 보스 목록
 
 Each of Paper Mario's bosses on its own (scaled to your level, or as strong as the post-game: the setting below), then back where you were. Losing just brings you back. A star: beaten on this file. Also on the board at the Star Haven corner of Rogueport's plaza.
-Paper Mario의 보스와 하나씩 싸운 뒤(레벨에 맞추거나 클리어 후만큼 강하게: 아래 설정) 원래 자리로 돌아옵니다. 져도 돌아올 뿐입니다. 별: 이 파일에서 격파. Rogueport 광장의 스타 헤이븐 코너 게시판에도 있습니다.
+Paper Mario의 보스와 하나씩 싸운 뒤(레벨에 맞추거나 클리어 후만큼 강하게: 아래 설정) 원래 자리로 돌아옵니다. 져도 돌아올 뿐입니다. 별: 이 파일에서 격파. 부랑배 타운 광장의 스타 헤이븐 코너 게시판에도 있습니다.
 
 %s and %s
 %s, %s
@@ -86,7 +86,7 @@ Win partners from their bosses
 보스를 이겨 동료 얻기
 
 Each Paper Mario partner waits with its chapter's boss, which comes to Rogueport as the story reaches it (mostly once its TTYD partner has joined): beat the boss there or from the Paper Mario 64 boss list, and the partner joins you. A partner who already joined stays.
-Paper Mario의 각 동료는 자기 챕터의 보스와 함께 기다립니다. 보스는 이야기가 진행되면(대개 해당 TTYD 동료가 합류한 뒤) Rogueport에 옵니다. 그곳이나 Paper Mario 64 보스 목록에서 보스를 이기면 동료가 합류합니다. 이미 합류한 동료는 그대로입니다.
+Paper Mario의 각 동료는 자기 챕터의 보스와 함께 기다립니다. 보스는 이야기가 진행되면(대개 해당 TTYD 동료가 합류한 뒤) 부랑배 타운에 옵니다. 그곳이나 Paper Mario 64 보스 목록에서 보스를 이기면 동료가 합류합니다. 이미 합류한 동료는 그대로입니다.
 
 Koopa Bros. (rematch)
 Koopa Bros. (재대결)

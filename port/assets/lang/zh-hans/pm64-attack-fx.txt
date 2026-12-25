@@ -1,0 +1,19 @@
+# Attack FX A to E, the Paper Mario 64 badges (port/src/common/pm64_badges_pc.c: the sound each plays, its description in the game; with no ROM linked, one line for all five), in 简体中文: an English line, then its translation, then a blank line.
+
+Mario's attacks ring out with a Life Shroom's chime.
+马力欧攻击时会发出紧急蘑菇的铃声。
+
+Mario's attacks sound like a slide whistle.
+马力欧攻击时会发出滑哨的声音。
+
+Mario's attacks make the sound of a bonked Whacka.
+马力欧攻击时会发出被敲打的哇咔的声音。
+
+Mario's attacks ring like a Bellbell Plant.
+马力欧攻击时会发出铃铛草的声音。
+
+Mario's attacks sound like a Yoshi's call.
+马力欧攻击时会发出耀西的叫声。
+
+Changes the sound of Mario's attacks. Link your Paper Mario ROM again to hear its own.
+改变马力欧攻击的声音。重新关联你的 Paper Mario ROM 即可听到它原本的声音。

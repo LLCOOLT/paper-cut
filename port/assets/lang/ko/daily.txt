@@ -73,8 +73,17 @@ Show the board
 The board's answer wasn't understood.
 순위표의 응답을 이해할 수 없습니다.
 
+This version's results board isn't available yet. No time was sent.
+이 버전의 결과 순위표는 아직 사용할 수 없습니다. 기록은 전송되지 않았습니다.
+
 Today's seed, rules and board: on the full page's Modes tab.
 오늘의 시드, 규칙, 순위표: 전체 페이지의 모드 탭에 있습니다.
 
 (you)
 (나)
+
+This file doesn't count
+이 파일은 기록되지 않습니다
+
+This file has a daily seed, but not the day's other choices: its time doesn't count for the day.
+이 파일은 오늘의 시드를 쓰지만 다른 설정이 그날과 달라서 시간이 그날의 기록으로 인정되지 않습니다.

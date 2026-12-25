@@ -116,7 +116,7 @@ Take the %s and board the blimp from %s.
 %s을(를) 들고 %s에서 비행선에 타세요.
 
 In %s, Mario signed up to fight in the arena.
-%s에서 마리오는 Glitz Pit 시합에 참가했습니다.
+%s에서 마리오는 투기장 시합에 참가했습니다.
 
 Win your matches and climb the ranks, and keep an eye out for odd letters.
 시합에서 이기며 순위를 올리고, 수상한 편지에도 신경 쓰세요.
@@ -131,10 +131,10 @@ Mario is now the champion of %s.
 마리오는 이제 %s의 챔피언입니다.
 
 Find out what the arena's owner is hiding.
-Glitz Pit 주인이 무엇을 숨기는지 알아내세요.
+투기장 주인이 무엇을 숨기는지 알아내세요.
 
 The arena's owner has shown his true face.
-Glitz Pit 주인이 정체를 드러냈습니다.
+투기장 주인이 정체를 드러냈습니다.
 
 Defeat %s and claim the %s.
 %s을(를) 쓰러뜨리고 %s을(를) 손에 넣으세요.

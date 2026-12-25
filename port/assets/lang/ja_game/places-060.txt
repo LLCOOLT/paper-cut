@@ -6,7 +6,7 @@ Bowser's places in Special places
 The cannon to the Moon after the ending
 クリアごの　月への　たいほう
 
-Shall we fire you to the Moon again?
+Shall we fire you\nto the Moon again?
 もういちど　月へ　うちあげるかね？
 
 Fire away!

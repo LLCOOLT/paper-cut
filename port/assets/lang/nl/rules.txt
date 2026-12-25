@@ -22,8 +22,8 @@ Sweet Treat laat 2 giftige paddenstoelen vallen (was 3).
 Remake: Mystery
 Remake: Mystery
 
-Mystery picks from a better pool: no Dried Shroom, more attack items, and stronger ones after the fourth Crystal Star.
-Mystery kiest uit een betere pot: geen Dried Shroom, meer aanvalsvoorwerpen, en sterkere na de vierde Crystal Star.
+Mystery picks from a better pool: no Dried Shroom, more attack items, and stronger ones after the fourth Crystal Star. With the remake linked, the items are its own.
+Mystery kiest uit een betere pot: geen Dried Shroom, meer aanvalsvoorwerpen, en sterkere na de vierde Crystal Star. Met de remake gekoppeld zijn het de voorwerpen van de remake.
 
 Remake: lottery prizes
 Remake: loterijprijzen
@@ -34,8 +34,8 @@ De hoofdprijs van de loterij is Lucky Day en de tweede Power Plus (omgewisseld).
 Remake: Pit shop
 Remake: winkel in de Pit
 
-Charlieton in the Pit of 100 Trials also sells Ultra Shrooms and Jammin' Jelly.
-Charlieton in de Pit of 100 Trials verkoopt ook Ultra Shrooms en Jammin' Jelly.
+Charlieton in the Pit of 100 Trials also sells Ultra Shrooms and Jammin' Jelly. With a linked remake, his goods and prices are the remake's.
+Charlieton in de Honderdlagenkerker verkoopt ook Ultra Shrooms en Jammin' Jelly. Met een gekoppelde remake zijn zijn waren en prijzen die van de remake.
 
 Remake: Trouble rewards
 Remake: klusjesbeloningen
@@ -46,8 +46,8 @@ Een klusje dat 20 munten oplevert, levert er 30 op.
 Remake: boss coins
 Remake: munten van bazen
 
-Bosses pay coins: 50 in chapters 1 and 2, 100 in 3 to 5, 200 after (Bonetail 999).
-Bazen leveren munten op: 50 in hoofdstuk 1 en 2, 100 in 3 tot 5, daarna 200 (Bonetail 999).
+Bosses and every fight in the Pit of 100 Trials pay a bounty of coins. With the remake linked, the amounts are its own.
+Bazen en elk gevecht in de Honderdlagenkerker leveren een premie in munten op. Met de remake gekoppeld zijn het de bedragen van de remake.
 
 Remake: keep coins when fleeing
 Remake: munten houden bij vluchten
@@ -64,8 +64,8 @@ Podiumgevaren (vuurstralen, vallend decor, mist en dergelijke) negeren verdedigi
 Remake: deep sleep
 Remake: diepe slaap
 
-A hit wakes a sleeping enemy or ally 20 % of the time (was 50 %).
-Een treffer wekt een slapende vijand of bondgenoot in 20 % van de gevallen (was 50 %).
+Mario's and a partner's attacks never wake a sleeping enemy, and a charged attacker's always do. Other hits mostly wake it less often, by the kind of hit.
+Aanvallen van Mario en een partner wekken een slapende vijand nooit, die van een opgeladen aanvaller altijd. Andere treffers wekken hem meestal minder vaak, naar de soort treffer.
 
 Remake: Bob-omb blasts
 Remake: Bob-omb-explosies
@@ -82,8 +82,8 @@ Buzzy Beetles, Spike Tops en verwanten zijn immuun voor explosies.
 Remake: Flower Fuzzies
 Remake: Flower Fuzzies
 
-Flower Fuzzies go for Mario's FP only, never the partner.
-Flower Fuzzies gaan alleen voor Mario's FP, nooit de partner.
+Flower Fuzzies drain Mario's FP only, never the partner. Their magic still hits both.
+Flower Fuzzies gaan alleen voor Mario's FP, nooit de partner. Hun magie raakt nog steeds allebei.
 
 Remake: Bandit loot
 Remake: buit van Bandit
@@ -229,8 +229,8 @@ De beurt van de vijanden begint pas als de Star Power-vonken de meter bereiken.
 Remake: Doopliss
 Remake: Doopliss
 
-Running away from Doopliss is easier, and in his chapter 4 fight he holds a Life Shroom.
-Vluchten voor Doopliss is makkelijker, en in zijn gevecht in hoofdstuk 4 heeft hij een Life Shroom.
+Run Away starts with a full gauge in the fight where Doopliss can't be hurt. In his second fight he gets up again until Vivian has joined Mario.
+In het gevecht waarin Doopliss onkwetsbaar is, begint de vluchtmeter vol. In zijn tweede gevecht staat hij weer op tot Vivian zich bij Mario heeft gevoegd.
 
 Immunity crossed out
 Immuniteit doorgestreept
@@ -241,20 +241,20 @@ Bij het kiezen van een doelwit staan de statussen die het niet van de actie kan 
 Less flashing
 Minder flitsen
 
-Screen flashes, lightning and bright bursts at a quarter of their strength.
-Schermflitsen, bliksem en felle uitbarstingen op een kwart van de sterkte.
+Flashes, lightning and bright bursts at a quarter of their strength. No curtains, page turns or blinking in the launcher and menus.
+Flitsen, bliksem en felle uitbarstingen op een kwart van de sterkte. Geen gordijn, omslaande pagina's of geknipper in de launcher en menu's.
 
 Remake: Doopliss's surprise attack
 Remake: verrassingsaanval van Doopliss
 
 In the Twilight Trail shed, Doopliss's surprise attack takes 1 HP from Mario before the fight.
-In de schuur op het Twilight Trail kost de verrassingsaanval van Doopliss Mario 1 HP vóór het gevecht.
+In de schuur op het Duisterpad kost de verrassingsaanval van Doopliss Mario 1 HP vóór het gevecht.
 
 Remake: Glitz Pit conditions
-Remake: voorwaarden Glitz Pit
+Remake: voorwaarden Knokwijck-Arena
 
-The Iron Adonises' match always asks for a partner's FP move, Rawk Hawk's has no condition, and the first cake in the locker room gives no Star Power.
-De wedstrijd tegen de Iron Adonises vraagt altijd om een FP-actie van een partner, die van Rawk Hawk heeft geen voorwaarde, en de eerste taart in de kleedkamer geeft geen Star Power.
+The Iron Adonises ask for a partner's move in the minor league only, Rawk Hawk's match has no condition, the last conditions don't come back soon, and the first cake in the locker room gives no Star Power.
+De Iron Adonises vragen alleen in de lagere klasse om een actie van een partner, de wedstrijd van Rawk Hawk heeft geen voorwaarde, de laatste voorwaarden komen niet snel terug, en de eerste taart in de kleedkamer geeft geen Star Power.
 
 Remake: stagehands
 Remake: toneelknechten
@@ -280,14 +280,14 @@ Met de Ultra Boots start de Spring Jump alleen als Mario stilstaat: A ingedrukt 
 <p>\nThis is the title match, so\nthere are no special\nconditions. Just win!\n<k>\n<p>\nNow go out there and bring\nthe house down, all right?\n<k>
 <p>\nDit is de titelwedstrijd, dus\ner zijn geen speciale\nvoorwaarden. Win gewoon!\n<k>\n<p>\nGa nu naar buiten en laat\nde zaal plat gaan, goed?\n<k>
 
-<p>\nHere's the deal, son: this time\nI want your partner to use\none of their FP moves, OK?\n<k>\n<p>\nThose iron boys don't feel a\nthing from your boots, so\nlet your buddy shine!\n<k>
-<p>\nLuister, jong: deze keer wil ik\ndat je partner een van\nzijn FP-acties gebruikt, oké?\n<k>\n<p>\nDie ijzeren knapen voelen\nniks van je schoenen, dus\nlaat je maatje schitteren!\n<k>
+<p>\nHere's the deal, son: this time\nI want your partner to attack\nor use a support move, OK?\n<k>\n<p>\nThose iron boys don't feel a\nthing from your boots, so\nlet your buddy shine!\n<k>
+<p>\nLuister, jong: deze keer wil ik\ndat je partner aanvalt of\neen hulpactie doet, oké?\n<k>\n<p>\nDie ijzeren knapen voelen\nniks van je schoenen, dus\nlaat je maatje schitteren!\n<k>
 
-<p>\nOne thing: for this battle,\nI'd like your partner to use\none of their FP moves, OK?\n<k>\n<p>\nNow go out there and bring\nthe house down, all right?\n<k>
-<p>\nEén ding: in dit gevecht wil\nik dat je partner een van\nzijn FP-acties gebruikt, oké?\n<k>\n<p>\nGa nu naar buiten en laat\nde zaal plat gaan, goed?\n<k>
+<p>\nOne thing: for this battle,\nI'd like your partner to attack\nor use a support move, OK?\n<k>\n<p>\nNow go out there and bring\nthe house down, all right?\n<k>
+<p>\nEén ding: in dit gevecht wil\nik dat je partner aanvalt of\neen hulpactie doet, oké?\n<k>\n<p>\nGa nu naar buiten en laat\nde zaal plat gaan, goed?\n<k>
 
-Have your partner use an\nFP move at least once!
-Laat je partner minstens\néén keer een FP-actie doen!
+Have your partner attack or\nuse a support move!
+Laat je partner aanvallen of\neen hulpactie doen!
 
 Just win the match!
 Win gewoon de wedstrijd!

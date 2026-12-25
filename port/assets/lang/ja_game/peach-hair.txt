@@ -1,0 +1,10 @@
+# Peach's hairstyle, the Wardrobe's Hairstyle row (port/src/aurora/wardrobe_aurora.c, port/src/common/peach_hair_pc.c) in Japanese for the JP release's own font: kana and its few kanji, words apart; an English line, then its translation, then a blank line.
+
+Hairstyle
+かみがた
+
+Ponytail
+ポニーテール
+
+Ponytail: her hair tied up as after her shower in the X-Naut Fortress, wherever she appears. Not on the remake look's models.
+ポニーテール：メガバッテンのアジトで　シャワーを　あびた　あとの　かみがたで　どこでも　とうじょうします　リメイクの　モデルでは　かわりません

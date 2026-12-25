@@ -38,3 +38,12 @@ Mettre les réglages de %s à la place des vôtres ? Les vôtres sont d'abord sa
 
 Put them in
 Les mettre en place
+
+The zip couldn't be saved there. Try again, or copy the report as text.
+Le zip n'a pas pu être enregistré ici. Réessaie, ou copie le rapport sous forme de texte.
+
+Copy as text
+Copier en texte
+
+The report is on your clipboard: paste it where you were asked for it.
+Le rapport est dans ton presse-papiers : colle-le là où on te l'a demandé.

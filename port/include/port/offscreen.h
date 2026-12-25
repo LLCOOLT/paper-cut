@@ -148,10 +148,40 @@ void portIosExportFile(SDL_DialogFileCallback callback, void* userdata, const ch
 #endif
 #endif
 
+/* Paper Cut's own file browser (port/settings/features/file_browser.cpp), for a system whose picker can't open: a
+ * Linux with neither xdg-desktop-portal nor zenity (Batocera, ROCKNIX, issue 152), Steam Deck's game mode, where a
+ * controller can't reach the system's; and on Windows and macOS when a controller's press asked (portMenuPadInUse: the
+ * system's answers to no controller), with a button there that hands over to the system's. Drawn over the launcher or
+ * the game, by controller, keyboard, mouse and touch; it answers the same callback, on the drawing thread. The phones
+ * keep their own pickers.
+ * $TTYD_PICKER (tests): unsupported (any computer): the system's counts as one that can't open, offscreen too; auto:
+ * the choice as a player gets it, offscreen too (the system's is then only logged). */
+enum { PORT_PICK_FILE = 0, PORT_PICK_FOLDER = 1, PORT_PICK_SAVE = 2 };
+#if defined(__ANDROID__) || (defined(__APPLE__) && TARGET_OS_IPHONE)
+#define PORT_OWN_PICKER 0
+#else
+#define PORT_OWN_PICKER 1
+#ifdef __cplusplus
+extern "C" {
+#endif
+/* 1: our browser takes the request, nothing more to do. 0: the system's is asked; on Linux *callback and *userdata
+ * are then ones that open ours if the system answers with an error (a cancel stays a cancel) */
+int portPickerOurs(int kind, SDL_DialogFileCallback* callback, void** userdata, const SDL_DialogFileFilter* filters,
+                   int nfilters, const char* start, bool allow_many);
+/* ours is to open, the system's isn't asked: it couldn't open before, or a controller that can't reach it is in use */
+int portPickerOursFirst(void);
+void portPickerSystemFailed(void); /* (a caller of portShowSystemOpenFileDialog: it answered with an error) */
+#ifdef __cplusplus
+}
+#endif
+#endif
+
 /* The pickers: not shown, and their callback not called (as a picker still open) */
-static inline void portShowOpenFileDialog(SDL_DialogFileCallback callback, void* userdata, SDL_Window* window,
-                                          const SDL_DialogFileFilter* filters, int nfilters,
-                                          const char* default_location, bool allow_many) {
+/* the system's alone, an error left to the caller: only for one that waits for the answer without drawing
+ * (disc_aurora.c's pickDisc, whose caller then asks ours) */
+static inline void portShowSystemOpenFileDialog(SDL_DialogFileCallback callback, void* userdata, SDL_Window* window,
+                                                const SDL_DialogFileFilter* filters, int nfilters,
+                                                const char* default_location, bool allow_many) {
     if (portOffscreen()) {
         printf("[offscreen] file picker: not shown\n");
         return;
@@ -167,12 +197,21 @@ static inline void portShowOpenFileDialog(SDL_DialogFileCallback callback, void*
     SDL_ShowOpenFileDialog(callback, userdata, window, filters, nfilters, default_location, allow_many);
 }
 
-/* Only portfile::exportFile calls this (port/settings/file_export.h: the bytes are made first, then the
- * path asked for and written): iOS's export picker needs the file before it asks, so a path asked for
- * first couldn't be written there, and this answers with an error on iOS. */
-static inline void portShowSaveFileDialog(SDL_DialogFileCallback callback, void* userdata, SDL_Window* window,
+static inline void portShowOpenFileDialog(SDL_DialogFileCallback callback, void* userdata, SDL_Window* window,
                                           const SDL_DialogFileFilter* filters, int nfilters,
-                                          const char* default_location) {
+                                          const char* default_location, bool allow_many) {
+#if PORT_OWN_PICKER
+    if (portPickerOurs(PORT_PICK_FILE, &callback, &userdata, filters, nfilters, default_location, allow_many)) {
+        return;
+    }
+#endif
+    portShowSystemOpenFileDialog(callback, userdata, window, filters, nfilters, default_location, allow_many);
+}
+
+/* (the system's alone: the two below, and our browser's System picker button) */
+static inline void portShowSystemSaveFileDialog(SDL_DialogFileCallback callback, void* userdata, SDL_Window* window,
+                                                const SDL_DialogFileFilter* filters, int nfilters,
+                                                const char* default_location) {
     if (portOffscreen()) {
         printf("[offscreen] save picker: not shown\n");
         return;
@@ -189,10 +228,8 @@ static inline void portShowSaveFileDialog(SDL_DialogFileCallback callback, void*
     SDL_ShowSaveFileDialog(callback, userdata, window, filters, nfilters, default_location);
 }
 
-/* A folder: on iOS the system's document picker, the folder opened in place under security-scoped
- * access, kept until the caller is done with it: portReleasePickedFolder(path) */
-static inline void portShowOpenFolderDialog(SDL_DialogFileCallback callback, void* userdata, SDL_Window* window,
-                                            const char* default_location, bool allow_many) {
+static inline void portShowSystemOpenFolderDialog(SDL_DialogFileCallback callback, void* userdata, SDL_Window* window,
+                                                  const char* default_location, bool allow_many) {
     if (portOffscreen()) {
         printf("[offscreen] folder picker: not shown\n");
         return;
@@ -204,6 +241,32 @@ static inline void portShowOpenFolderDialog(SDL_DialogFileCallback callback, voi
     return;
 #endif
     SDL_ShowOpenFolderDialog(callback, userdata, window, default_location, allow_many);
+}
+
+/* Only portfile::exportFile calls this (port/settings/file_export.h: the bytes are made first, then the
+ * path asked for and written): iOS's export picker needs the file before it asks, so a path asked for
+ * first couldn't be written there, and this answers with an error on iOS. */
+static inline void portShowSaveFileDialog(SDL_DialogFileCallback callback, void* userdata, SDL_Window* window,
+                                          const SDL_DialogFileFilter* filters, int nfilters,
+                                          const char* default_location) {
+#if PORT_OWN_PICKER
+    if (portPickerOurs(PORT_PICK_SAVE, &callback, &userdata, filters, nfilters, default_location, false)) {
+        return;
+    }
+#endif
+    portShowSystemSaveFileDialog(callback, userdata, window, filters, nfilters, default_location);
+}
+
+/* A folder: on iOS the system's document picker, the folder opened in place under security-scoped
+ * access, kept until the caller is done with it: portReleasePickedFolder(path) */
+static inline void portShowOpenFolderDialog(SDL_DialogFileCallback callback, void* userdata, SDL_Window* window,
+                                            const char* default_location, bool allow_many) {
+#if PORT_OWN_PICKER
+    if (portPickerOurs(PORT_PICK_FOLDER, &callback, &userdata, NULL, 0, default_location, allow_many)) {
+        return;
+    }
+#endif
+    portShowSystemOpenFolderDialog(callback, userdata, window, default_location, allow_many);
 }
 
 /* A picker's answer with no list (files == NULL: an error, SDL_GetError says why; an empty list, files[0] ==
@@ -220,6 +283,8 @@ static inline const char* portPickerError(char* out, size_t size, const char* wh
     }
     if (why == NULL || why[0] == '\0') {
         why = portTr("no reason given");
+    } else {
+        why = portTr(why); /* (a reason of the port's own, such as picker_guard.h's, in the menu language) */
     }
     n = snprintf(out, size, portTr("Couldn't open the file picker: %s"), why);
 #if defined(__linux__) && !defined(__ANDROID__)

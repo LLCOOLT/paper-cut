@@ -199,7 +199,7 @@ Settings > Display > Frame rate (60 and more)
 설정 > 화면 > 프레임 레이트 (60 이상)
 
 Skip any scene (Settings > Helpers) and Start in Rogueport (Settings > Adventure)
-모든 장면 건너뛰기 (설정 > 도우미)와 Rogueport에서 시작 (설정 > 모험)
+모든 장면 건너뛰기 (설정 > 도우미)와 부랑배 타운에서 시작 (설정 > 모험)
 
 Action commands: attacks and guards (Settings > Accessibility)
 액션 커맨드: 공격과 방어 (설정 > 접근성)

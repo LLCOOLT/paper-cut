@@ -24,12 +24,14 @@
 #include "port/labs.h"
 #include "port/pause_forms.h"
 #include "port/replay.h"
+#include "port/save_files.h"
 #include "port/restart.h"
 #include "port/settings.h"
 #include "port/statesync.h"
 #include "port/sticker_star.h"
 #include "port/tr.h"
 #include "../enhancement_presets.h"
+#include "settings_new071.h"
 
 #include <SDL3/SDL.h>
 #include <imgui.h>
@@ -43,6 +45,7 @@
 #include <cstring>
 #include <map>
 #include <set>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -89,6 +92,8 @@ const char* const kGameplay[] = {
     "quick_swap", "partner_revive", "heal_all_partners", "shared_partner_hp",
     // Items and badges
     "sell_helper", "pc_recipes", "badge_loadouts", "pc_badges",
+    // (the remake's badge prices: a row of its own, in no setup, Remake's neither: each puts it back off)
+    "rules_badge_prices",
     // Story
     "skip_interludes", "pace_trims", "new_game_plus", "stat_caps",
     // Restorations: the one that changes play (the others are looks and text)
@@ -514,10 +519,13 @@ void muted(const char* text) {
 
 // Classic+: only comforts that make the game faster or smoother and leave how it plays alone (0.7.0).
 // Vanilla+'s UI comforts without its Start in Rogueport (that skips the opening's story: Story rules, Randomizer)
+// and without Faster text outside battle (0.7.1, GitHub #136): the default setup printed every line of the story, the
+// opening's first, three times as fast as the GameCube, which read as broken. Its quicker text is Hold to skip text's
+// (held: as fast as A); Faster text stays a switch of its own (Helpers), off in every setup (the gameplay set's)
 const Value kPlusUi[] = {
     {"quick_swap", 1},        {"save_no_prompt", 1},    {"levelup_dpad", 1},      {"skip_scenes", 1},
     {"skip_any_scene", 1},    {"text_hold_skip", 1},    {"fast_battle_menus", 1}, {"battle_popups", 1},
-    {"fast_field_text", 1},   {"partner_hint", 1},      {"talk_prompts", 1},      {"mail_no_stop", 1},
+    {"partner_hint", 1},      {"talk_prompts", 1},      {"mail_no_stop", 1},
     {"list_lr_scroll", 1},    {"shop_plus", 1},         {"save_file_details", 1}, {"battle_fp_preview", 1},
     {"battle_sp_grey", 1},
     // the wheels (Controls' Partner wheel and Item wheel, their abilities): quick ways to what the menus do, as
@@ -533,6 +541,9 @@ const Value kComforts[] = {
 // straight to the files, black bars, no notices), back on in Classic+
 const Value kPlusScreens[] = {
     {"title_menu", 1}, {"side_bar_info", 1}, {"discover_notices", 1}, {"settings_moment", 1},
+    // (0.7.1's extras on by default: shops and prices in descriptions, the Tattle Log's counts, the banners of places
+    // the game never named, Dazzle's Star Finder)
+    {"shop_ledger", 1}, {"tattle_counts", 1}, {"area_banner_more", 1}, {"star_finder", 1},
 };
 // the helpers on by default before 0.7.0 that change play or add to the game's screens: out of Classic+ (Classic turns
 // them off), each in the layer it fits (kStoryHelp, Accessible's kAccessHelpers and kAccessMore), and all of them in
@@ -582,6 +593,7 @@ const Value kClassicOriginal[] = {
     {"prince_mush", 0}, {"title_follows", 0}, {"dress_up", 0}, {"journal_books", 0}, {"title_menu", 0},
     {"troubles_more", 0}, {"trouble_notes", 0}, {"clue_notebook", 0}, {"world_entrances", 0}, {"pg_dark_boo", 0},
     {"lab_adventure_numbers", 0}, {"spin_hold", 0}, {"item_wheel", 0}, {"partner_wheel", 0}, {"wheel_abilities", 0},
+    {"glitz_champ_pass", 0}, {"shop_ledger", 0}, {"tattle_counts", 0}, {"area_banner_more", 0}, {"star_finder", 0},
 };
 
 // the remake's own additions (Prince Mush, its sounds, its art gallery: each acts only with the remake linked)
@@ -630,6 +642,7 @@ const Value kExplorerPack[] = {
     // after the ending, and the Journal map's more Special places (with fast travel)
     {"dress_up", 1},          {"journal_books", 1},     {"title_follows", 1},       {"moon_cannon", 1},
     {"special_bowser", 1},    {"special_more", 1},      {"special_peach", 1},       {"mario_bunk", 1},
+    {"glitz_champ_pass", 1},
 };
 // Party and online: players 2 to 4 here or online, the crowd and the moves for all, the party games
 const Value kPartyPack[] = {
@@ -637,11 +650,13 @@ const Value kPartyPack[] = {
     {"coop_pings", 1},    {"team_bonus", 1},
 };
 const Value kBrothersOff[] = {{"brothers_mode", 0}};
-// Paper Mario 64 (linked): kPm64, its music, sounds, Star Spirits and the rest of its content on by default
+// Paper Mario 64 (linked): kPm64, its sounds, Star Spirits and the rest of its content on by default. Not its bosses'
+// own battle themes (pm64_boss_music): no row shows that key, and a setup without this pack once set it off (every
+// key a layer names is), so a boss turned on by hand, or fought from the board or a mode, played TTYD's mid-boss theme
+// with no way back (0.7.1 playtest); a boss fought plays its own theme whatever the setup (migrateBossMusic)
 const Value kPm64Pack[] = {
-    {"pm64_boss_music", 1}, {"pm64_sfx", 1},     {"pm64_sfx_general", 1}, {"pm64_star_spirits", 1},
-    {"pm64_stylish", 1},    {"pm64_spirit_moves", 1}, {"pm64_reunions", 1}, {"pm64_dojo", 1},
-    {"pm64_star_beam", 1},
+    {"pm64_sfx", 1},          {"pm64_sfx_general", 1}, {"pm64_star_spirits", 1}, {"pm64_stylish", 1},
+    {"pm64_spirit_moves", 1}, {"pm64_reunions", 1},    {"pm64_dojo", 1},         {"pm64_star_beam", 1},
 };
 const Value kSpmPack[] = {
     {"pixls", 1}, {"flip_3d", 1}, {"flip_secrets", 1}, {"spm_bosses", 1}, {"spm_foes", 1}, {"spm_music", 1},
@@ -859,11 +874,20 @@ std::vector<int> target(const PortSetup& s, unsigned here) {
   return v;
 }
 
-// every value of the list is in place now
-bool allHold(const std::vector<std::pair<int, int>>& values) {
+// the Champion's pass as playtest 2 left it on a 0.7.0 setup: on, its default (so no line in the file). It stays, being
+// the same as turned on by hand, but the rest of that setup is still settled (settleNew)
+bool passLeft(const char* key, int now) {
+  return now == 1 && std::strcmp(key, "glitz_champ_pass") == 0 && !portSettingsFileHad(key);
+}
+
+// every value of the list is in place now (from: but the settings that build hadn't, settings_new071.h)
+bool allHold(const std::vector<std::pair<int, int>>& values, From from = From::kNow) {
   SetupTable& t = setupTable();
   for (const auto& kv : values) {
     int v = 0;
+    if (newSince(t.keys[kv.first].key, from)) {
+      continue;
+    }
     if (valueNow(t.keys[kv.first], &v) && v != kv.second) {
       return false;
     }
@@ -880,21 +904,23 @@ int extrasDiffer(const Part& x) {
   return n;
 }
 
-// the setup nearest the settings now, and how many differ from it (0: it is that setup)
-int setupNow(PortSetup* out) {
+// the setup nearest the settings now, and how many differ from it (0: it is that setup). from: as that build
+// told it, without the settings it hadn't
+int setupNow(PortSetup* out, From from = From::kNow) {
   SetupTable& t = setupTable();
   const unsigned here = packsHere();
   PortSetup s{PORT_SETUP_CLASSIC, PORT_SETUP_ORIGINAL, 0};
-  s.base = allHold(t.bases[PORT_SETUP_CLASSIC_PLUS]) ? PORT_SETUP_CLASSIC_PLUS : PORT_SETUP_CLASSIC;
+  s.base = allHold(t.bases[PORT_SETUP_CLASSIC_PLUS], from) ? PORT_SETUP_CLASSIC_PLUS : PORT_SETUP_CLASSIC;
   for (const int r : {PORT_SETUP_STORY, PORT_SETUP_REMAKE, PORT_SETUP_CHALLENGE}) {
-    if (allHold(t.rules[r])) {
+    if (allHold(t.rules[r], from)) {
       s.rules = r;
       break;
     }
   }
   for (int p = 0; p < PORT_SETUP_PACKS; p++) {
     // (a pack with extras is ticked only when they hold too: Accessible's helpers are also Classic+'s)
-    if ((here & (1u << p)) != 0 && allHold(t.packs[p]) && (kPacks[p].extras.count == 0 || extrasDiffer(kPacks[p].extras) == 0)) {
+    if ((here & (1u << p)) != 0 && allHold(t.packs[p], from) &&
+        (kPacks[p].extras.count == 0 || extrasDiffer(kPacks[p].extras) == 0)) {
       s.packs |= 1u << p;
     }
   }
@@ -902,7 +928,9 @@ int setupNow(PortSetup* out) {
   int n = 0;
   for (size_t k = 0; k < t.keys.size(); k++) {
     int v = 0;
-    if (want[k] >= 0 && inPlay(t.keys[k], here) && valueNow(t.keys[k], &v) && v != want[k]) {
+    if (want[k] >= 0 && inPlay(t.keys[k], here) && valueNow(t.keys[k], &v) && v != want[k] &&
+        !newSince(t.keys[k].key, from) &&
+        !(from == From::kPlaytest2 && passLeft(t.keys[k].key, v))) {
       n++;
     }
   }
@@ -1743,6 +1771,7 @@ const char* const kNewSince041[] = {
     "rules_swoopula_swoop", "rules_tremor_stagehand", "rules_trouble_coins", "save_file_details", "shop_plus",
     "skip_any_scene", "skip_interludes", "spring_jump_cue", "start_in_rogueport", "talk_prompts", "team_bonus",
     "text_hold_skip",
+    // (and 0.7.1's, settings_new071.h: newSince041)
 };
 
 // a setting as the settings file had it, before the load's upgrade steps changed it (portSettingsCarriedFrom: 0.7.0's
@@ -1797,6 +1826,9 @@ void applyMigrating(int p) {
 }
 
 bool newSince041(const char* key) {
+  if (newSince(key, From::k070)) {
+    return true;
+  }
   for (const char* k : kNewSince041) {
     if (std::strcmp(k, key) == 0) {
       return true;
@@ -1879,6 +1911,10 @@ void mergeEnhanced() {
     if (e.at == nullptr) {
       continue;
     }
+    if (newSince(e.key, From::k070)) {
+      continue; // (a file saved as Enhanced never had it: 0.7.1's new Remake rules, one of them off here, kept every
+                // Enhanced file Custom)
+    }
     int want = e.def;
     for (const Part& part : parts) {
       for (int i = 0; i < part.count; i++) {
@@ -1899,6 +1935,19 @@ void mergeEnhanced() {
       return;
     }
   }
+}
+
+// Enhanced's value of a gameplay setting, and Story's
+int presetValue(const Entry& e, const Part* parts, int count) {
+  int want = e.def;
+  for (int p = 0; p < count; p++) {
+    for (int i = 0; i < parts[p].count; i++) {
+      if (std::strcmp(parts[p].values[i].key, e.key) == 0) {
+        want = parts[p].values[i].value;
+      }
+    }
+  }
+  return want;
 }
 
 // A setup by its test name: a quick pick's ("Story", "Everything"), or "base,rules,packs" with base classic or plus,
@@ -1993,14 +2042,129 @@ void newInstall() {
   setupApply(portSetupDefault());
 }
 
+// An update from 0.7.0 (or a 0.7.1 playtest: from) on one of its setups, nothing changed: each setting it hadn't gets
+// the setup's value, so the page still reads that setup and what it leaves off stays off (the Champion's pass, on by
+// default: every 0.7.0 player on Classic+ read as Custom). One the file gives a value is the player's (not after
+// console-accurate mode, which gave them all one: fromFile false); on Custom, nothing. True when any changed.
+bool settleNew(bool fromFile, From from, int (*kept)(const char* key) = nullptr) {
+  PortSetup s{};
+  if (setupNow(&s, from) != 0) {
+    return false;
+  }
+  SetupTable& t = setupTable();
+  const unsigned here = packsHere();
+  const std::vector<int> want = target(s, here);
+  std::string which;
+  for (size_t k = 0; k < t.keys.size(); k++) {
+    SKey& key = t.keys[k];
+    if (want[k] < 0 || key.at == nullptr || *key.at == want[k] || !inPlay(key, here) || !newSince(key.key, from) ||
+        (fromFile && portSettingsFileHad(key.key)) || (kept != nullptr && kept(key.key) != 0)) {
+      continue;
+    }
+    *key.at = want[k];
+    which += std::string(" ") + key.key + "=" + std::to_string(want[k]);
+  }
+  if (which.empty()) {
+    return false;
+  }
+  char summary[160];
+  portSetupSummary(&s, summary, sizeof(summary), 0);
+  std::printf("[setup] %s's %s: new settings as it has them:%s\n", from == From::k070 ? "0.7.0" : "the playtest",
+              summary, which.c_str());
+  std::fflush(stdout);
+  return true;
+}
+
+// the build settings.txt was last written by, 0.7.0 on (each start writes its marks; asked of the file as it was read,
+// so a mark set since doesn't count). kNow: 0.7.1 itself, or one from before 0.7.0, which had no setups
+From fileFrom() {
+  if (!portSettingsFileFound() || !portSettingsFileHad("defaults_070") || portSettingsFileHad(kMark071)) {
+    return From::kNow;
+  }
+  return portSettingsFileHad("field_text_071") || portSettingsFileHad("pm64_boss_music_071") ||
+                 portSettingsFileHad("remake_rules_071")
+             ? From::kPlaytest2
+             : From::k070;
+}
+
+// Faster text outside battle off on Classic+ (migrateFieldText): true when it changed
+bool fieldTextBack() {
+  int* fast = find("fast_field_text");
+  if (fast == nullptr || *fast == 0) {
+    return false;
+  }
+  PortSetup now{};
+  (void)setupNow(&now, From::k070);
+  if (now.base != PORT_SETUP_CLASSIC_PLUS) {
+    std::printf("[setup] Faster text outside battle on, not on Classic+: left on\n");
+    std::fflush(stdout);
+    return false;
+  }
+  *fast = 0;
+  std::printf("[setup] 0.7.0's Classic+: Faster text outside battle off, the game's text speed (#136)\n");
+  std::fflush(stdout);
+  return true;
+}
+
+// 0.7.0's Classic+ had Faster text outside battle on (#136; kPlusUi): a settings file 0.7.0 wrote (its defaults_070
+// line) on Classic+ with it on gets the game's text speed back, once (field_text_071, set at the first start of 0.7.1
+// on: a new install's too, so turning it on again later stays on). An older release's file (Vanilla+'s, a player's
+// own pick) and one not on Classic+ are left as they are.
+void migrateFieldText() {
+  int* mark = portSettingsFind("field_text_071");
+  if (mark == nullptr || *mark != 0) {
+    return;
+  }
+  *mark = 1; // (written with the next save)
+  if (!portSettingsFileFound() || !portSettingsFileHad("defaults_070") || portConsoleAccurate() != 0) {
+    return;
+  }
+  if (fieldTextBack()) {
+    portSettingsSave();
+  }
+}
+
+// Paper Mario 64's bosses' own battle themes (pm64_boss_music): a 0.7.0 setup without the Paper Mario 64 pack, put in
+// place with a ROM linked, set them off (kPm64Pack named the key), and no row shows it, so every Paper Mario 64 boss
+// played TTYD's mid-boss theme for good. Once (pm64_boss_music_071, set at the first start of 0.7.1 on), the themes are
+// back on.
+void migrateBossMusic() {
+  int* mark = portSettingsFind("pm64_boss_music_071");
+  if (mark == nullptr || *mark != 0) {
+    return;
+  }
+  *mark = 1; // (written with the next save)
+  int* music = find("pm64_boss_music");
+  if (music == nullptr || *music != 0) {
+    return;
+  }
+  *music = 1;
+  std::printf("[setup] Paper Mario 64 bosses' own battle themes back on (a setup had turned them off)\n");
+  std::fflush(stdout);
+  portSettingsSave();
+}
+
+// each step for a settings file from before (the replay test runs them again: replayTest)
+void migrateSteps() {
+  migrate041();
+  portSaveFilesUpgrading(1);
+  mergeEnhanced();
+  migrateFieldText();
+  migrateBossMusic();
+  const From from = fileFrom();
+  if (from != From::kNow && portConsoleAccurate() == 0 && settleNew(true, from)) {
+    portSettingsSave();
+  }
+  portSaveFilesUpgrading(0);
+}
+
 void migrate() {
   static bool done = false;
   if (done) {
     return;
   }
   done = true;
-  migrate041();
-  mergeEnhanced();
+  migrateSteps();
   newInstall();
   // tests: a setup put in place at the start ($TTYD_SETUP_USE: setupNamed's)
   if (const char* use = SDL_getenv("TTYD_SETUP_USE")) {
@@ -2188,6 +2352,336 @@ bool tryOne(const char* name, const PortSetup& s) {
   return same;
 }
 
+// $TTYD_PRESETS_TEST=update: an update from 0.7.0 on each setup. $TTYD_SETUP_KEYS_070 (tests/port/upgrade/0.7.0/
+// keys.txt, every setting 0.7.0 had): each one a setup names that isn't there must be in kNew071 (settings_new071.h). Then each setup
+// put in place, the new settings at their defaults as the update finds them: it settles to that setup; and one with a
+// setting of its own (Custom) is left alone
+void updateTest() {
+  const std::vector<Saved> before = snapshot();
+  SetupTable& t = setupTable();
+  int bad = 0;
+  std::set<std::string> old;
+  if (const char* path = SDL_getenv("TTYD_SETUP_KEYS_070")) {
+    size_t size = 0;
+    if (char* data = static_cast<char*>(SDL_LoadFile(path, &size))) {
+      std::string line;
+      for (size_t i = 0; i <= size; i++) {
+        if (i < size && data[i] != '\n' && data[i] != '\r') {
+          line += data[i];
+        } else if (!line.empty()) {
+          old.insert(line);
+          line.clear();
+        }
+      }
+      SDL_free(data);
+    }
+  }
+  if (old.size() < 1000) {
+    std::printf("[setup] update: no list of 0.7.0's settings ($TTYD_SETUP_KEYS_070)\n");
+    bad++;
+  }
+  for (const SKey& k : t.keys) {
+    int def = 0;
+    (void)portSettingsDefault(k.key, &def);
+    if (!old.empty() && (old.count(k.key) == 0) != newSince(k.key, From::k070)) {
+      std::printf("[setup] update: %s (default %d) is %s\n", k.key, def,
+                  newSince(k.key, From::k070) ? "in kNew071, but 0.7.0 had it"
+                                              : "new since 0.7.0, but not in kNew071");
+      bad++;
+    }
+  }
+  auto asFound = [&] {
+    for (const NewSetting& k : kNew071) {
+      int def = 0;
+      int* at = find(k.key);
+      if (at != nullptr && portSettingsDefault(k.key, &def)) {
+        *at = def;
+      }
+    }
+  };
+  int tried = 0, settled = 0, custom = 0;
+  auto one = [&](const PortSetup& s) {
+    setupApply(s);
+    PortSetup was{}, now{};
+    const int differ = setupNow(&was);
+    asFound();
+    const bool set = settleNew(false, From::k070);
+    settled += set ? 1 : 0;
+    const int after = setupNow(&now);
+    tried++;
+    if (differ != 0) {
+      // (one that reads as Custom from the start, 0.7.0 too: the Remake rules with the Randomizer pack, whose bag
+      // size isn't the rules'. Left alone, as any Custom)
+      custom++;
+      if (set) {
+        std::printf("[setup] update: a setup that reads as Custom was changed\n");
+        bad++;
+      }
+      return;
+    }
+    if (after != differ || now.base != was.base || now.rules != was.rules || now.packs != was.packs) {
+      char a[160], b[160];
+      portSetupSummary(&was, a, sizeof(a), 0);
+      portSetupSummary(&now, b, sizeof(b), 0);
+      std::printf("[setup] update: %s (%d differ) reads as %s (%d differ)\n", a, differ, b, after);
+      bad++;
+    }
+  };
+  for (int b = 0; b < PORT_SETUP_BASES; b++) {
+    for (int r = 0; r < PORT_SETUP_RULES; r++) {
+      one(PortSetup{b, r, 0});
+      for (int p = 0; p < PORT_SETUP_PACKS; p++) {
+        if (packHere(p)) {
+          one(PortSetup{b, r, 1u << p});
+        }
+      }
+    }
+  }
+  for (int q = 0; q < PORT_SETUP_QUICK; q++) {
+    one(portSetupQuick(q));
+  }
+  // Custom: Classic+ without quick-swap
+  setupApply(PortSetup{PORT_SETUP_CLASSIC_PLUS, PORT_SETUP_ORIGINAL, 0});
+  asFound();
+  if (int* own = find("quick_swap")) {
+    *own = 0;
+  }
+  if (settleNew(false, From::k070)) {
+    std::printf("[setup] update: a Custom setup was changed\n");
+    bad++;
+  }
+  restore(before);
+  std::printf("[setup] update test done: %d setups, %d settled, %d read as Custom before it, %d problems\n", tried, settled,
+              custom, bad);
+  std::fflush(stdout);
+}
+
+// $TTYD_PRESETS_TEST=replay: settings files as older releases left them ($TTYD_UPGRADE_FILES, tests/port/upgrade/
+// presets_replay.txt, made by tools/port/gen_presets_replay.py from the releases' own sources), each read again
+// through the load's upgrade steps and the ones here. Each section: "[name]", then "want ..." lines and key=value ones:
+//   want here <mask>          only with just these of the linked games' packs here
+//   want setup <name>         reads as that setup (setupNamed's), nothing away but the "want away" keys
+//   want preset <name>        the older presets' values all in place, but the "want away" keys
+//   want away <key>           may differ from it
+//   want value <key> <v>      becomes this (what the release notes say changes); every other line keeps its value
+// A file from 0.7.0 on: every setting it has no line for stays at 0.7.0's default ($TTYD_UPGRADE_DEFAULTS, 0.7.0/
+// defaults.txt), so a default changed here without a step for older files fails too.
+// Then again, once for each of a few of its keys changed by hand: every line keeps its value but the "want" ones, the
+// changed one too.
+struct Replay {
+  std::string name, setup, preset;
+  int here = -1;
+  std::set<std::string> away;
+  std::map<std::string, int> value;
+  std::vector<std::pair<std::string, int>> lines;
+};
+
+void replayLoad(const std::vector<std::pair<std::string, int>>& lines) {
+  std::vector<std::string> keys;
+  for (int i = 0; i < portSettingsExtraCount(); i++) {
+    int v = 0;
+    if (const char* key = portSettingsExtraAt(i, &v)) {
+      keys.push_back(key);
+    }
+  }
+  for (const std::string& key : keys) {
+    portSettingsExtraToDefault(key.c_str());
+  }
+  portSettings()->runSpeed = 100;
+  for (const auto& line : lines) {
+    portSettingsSetKey(line.first.c_str(), std::to_string(line.second).c_str());
+  }
+  portSettingsCarryOvers();
+  migrateSteps();
+}
+
+int replayKept(const Replay& r, const std::string& own, int ownValue, const char* what) {
+  int bad = 0;
+  for (const auto& line : r.lines) {
+    const bool mine = line.first == own;
+    const auto to = r.value.find(line.first);
+    const int want = mine ? ownValue : to != r.value.end() ? to->second : line.second;
+    int v = 0;
+    if (const int* at = find(line.first.c_str())) {
+      v = *at;
+    } else if (!portSettingsExtraRaw(line.first.c_str(), &v)) {
+      std::printf("[replay] %s%s: %s is no setting any more\n", r.name.c_str(), what, line.first.c_str());
+      bad++;
+      continue;
+    }
+    // (with one changed by hand, what the notes change may stay as it was: Faster text off Classic+)
+    if (v != want && !(!own.empty() && !mine && v == line.second)) {
+      std::printf("[replay] %s%s: %s was %d, now %d (wanted %d)\n", r.name.c_str(), what, line.first.c_str(),
+                  mine ? ownValue : line.second, v, want);
+      bad++;
+    }
+  }
+  return bad;
+}
+
+void replayTest() {
+  std::vector<Replay> all;
+  size_t size = 0;
+  const char* path = SDL_getenv("TTYD_UPGRADE_FILES");
+  if (char* data = path != nullptr ? static_cast<char*>(SDL_LoadFile(path, &size)) : nullptr) {
+    std::istringstream in(std::string(data, size));
+    SDL_free(data);
+    std::string line;
+    while (std::getline(in, line)) {
+      if (!line.empty() && line.back() == '\r') {
+        line.pop_back();
+      }
+      const size_t eq = line.find('=');
+      if (line.empty() || line[0] == '#') {
+        continue;
+      }
+      if (line[0] == '[') {
+        all.emplace_back();
+        all.back().name = line.substr(1, line.size() - 2);
+      } else if (all.empty()) {
+        continue;
+      } else if (line.rfind("want ", 0) == 0) {
+        std::istringstream words(line.substr(5));
+        std::string kind, a;
+        int v = 0;
+        words >> kind;
+        std::getline(words >> std::ws, a);
+        if (kind == "here") {
+          all.back().here = std::atoi(a.c_str());
+        } else if (kind == "setup") {
+          all.back().setup = a;
+        } else if (kind == "preset") {
+          all.back().preset = a;
+        } else if (kind == "away") {
+          all.back().away.insert(a);
+        } else if (const size_t sp = a.find(' '); kind == "value" && sp != std::string::npos) {
+          v = std::atoi(a.c_str() + sp);
+          all.back().value[a.substr(0, sp)] = v;
+        }
+      } else if (eq != std::string::npos) {
+        all.back().lines.push_back({line.substr(0, eq), std::atoi(line.c_str() + eq + 1)});
+      }
+    }
+  }
+  std::vector<std::pair<std::string, int>> defaults;
+  const char* defaultsPath = SDL_getenv("TTYD_UPGRADE_DEFAULTS");
+  if (char* data = defaultsPath != nullptr ? static_cast<char*>(SDL_LoadFile(defaultsPath, &size)) : nullptr) {
+    std::istringstream in(std::string(data, size));
+    SDL_free(data);
+    std::string line;
+    while (std::getline(in, line)) {
+      const size_t eq = line.find('=');
+      if (line.empty() || line[0] == '#' || eq == std::string::npos) {
+        continue;
+      }
+      // (not the steps' own marks, <name>_0NN and lab_<id>_one, nor a hint's, <name>_shown)
+      const std::string key = line.substr(0, eq);
+      const size_t n = key.size();
+      if (!(n > 4 && (key.compare(n - 4, 4, "_one") == 0 || key.compare(n - 4, 4, "hown") == 0 || (key[n - 4] == '_' && key[n - 3] == '0')))) {
+        defaults.push_back({key, std::atoi(line.c_str() + eq + 1)});
+      }
+    }
+  }
+  const std::vector<Saved> before = snapshot();
+  portSettingsHoldSaves(1);
+  const int here = int(packsHere() & ((1u << PORT_PACK_PM64) | (1u << PORT_PACK_SPM) | (1u << PORT_PACK_SS)));
+  int files = 0, hands = 0, bad = 0;
+  for (const Replay& r : all) {
+    if (r.here >= 0 && r.here != here) {
+      continue;
+    }
+    files++;
+    std::printf("[replay] --- %s\n", r.name.c_str());
+    replayLoad(r.lines);
+    int wrong = replayKept(r, "", 0, "");
+    std::set<std::string> listed;
+    for (const auto& line : r.lines) {
+      listed.insert(line.first);
+    }
+    std::map<std::string, int> saved; // (as settings.txt would have them: not a part held for the run)
+    for (const Saved& e : snapshot()) {
+      saved[e.key] = e.value;
+    }
+    for (const auto& d : listed.count("defaults_070") != 0 ? defaults : decltype(defaults)()) {
+      const auto at = saved.find(d.first);
+      if (at == saved.end()) {
+        continue;
+      }
+      const int v = at->second;
+      if (listed.count(d.first) == 0 && r.away.count(d.first) == 0 && r.value.count(d.first) == 0 &&
+          !newSince(d.first.c_str(), From::k070) && v != d.second) {
+        std::printf("[replay] %s: %s, at 0.7.0's default %d, now %d\n", r.name.c_str(), d.first.c_str(), d.second, v);
+        wrong++;
+      }
+    }
+    PortSetup want{}, now{};
+    if (!r.setup.empty()) {
+      const bool known = setupNamed(r.setup.c_str(), &want);
+      (void)setupNow(&now);
+      int others = 0;
+      // (the setup it was, not the nearest: what a new setting left out of the lists leaves away)
+      const std::vector<int> target_ = target(want, packsHere());
+      SetupTable& t = setupTable();
+      for (size_t k = 0; k < t.keys.size(); k++) {
+        int v = 0;
+        if (target_[k] >= 0 && inPlay(t.keys[k], packsHere()) && valueNow(t.keys[k], &v) && v != target_[k] &&
+            r.away.count(t.keys[k].key) == 0) {
+          std::printf("[replay] %s: away from %s: %s=%d, not %d\n", r.name.c_str(), r.setup.c_str(), t.keys[k].key, v,
+                      target_[k]);
+          others++;
+        }
+      }
+      if (!known || others != 0 || (r.away.empty() && !sameSetup(now, want))) {
+        char a[160];
+        portSetupSummary(&now, a, sizeof(a), 0);
+        std::printf("[replay] %s: reads as %s\n", r.name.c_str(), a);
+        wrong++;
+      }
+    }
+    if (!r.preset.empty()) {
+      int at = -1;
+      for (int p = 0; p < kCount; p++) {
+        at = r.preset == kPresets[p].name ? p : at;
+      }
+      Table& t = table();
+      for (size_t k = 0; at >= 0 && k < t.keys.size(); k++) {
+        if (t.keys[k].at != nullptr && *t.keys[k].at != t.wanted[at][k] && r.away.count(t.keys[k].key) == 0) {
+          std::printf("[replay] %s: away from the preset %s: %s=%d, not %d\n", r.name.c_str(), r.preset.c_str(),
+                      t.keys[k].key, *t.keys[k].at, t.wanted[at][k]);
+          wrong++;
+        }
+      }
+      wrong += at < 0;
+    }
+    // one of its keys changed by hand (on to off, off to on), a few in turn. Not the marks, nor what an older number
+    // now reads as (away: Idle players in the crowd's), nor a new Remake rule alone: no row shows it, its category's
+    // switch turns them all off together (portRemakeRulesCarryOver)
+    std::vector<size_t> own;
+    for (size_t i = 0; i < r.lines.size(); i++) {
+      const std::string& key = r.lines[i].first;
+      if (setupTable().index.count(key) != 0 && key.rfind("lab_", 0) != 0 && r.away.count(key) == 0 &&
+          !newSince(key.c_str(), From::k070)) {
+        own.push_back(i);
+      }
+    }
+    const size_t step = own.size() > 12 ? own.size() / 12 : 1;
+    for (size_t i = 0; i < own.size(); i += step) {
+      std::vector<std::pair<std::string, int>> lines = r.lines;
+      auto& mine = lines[own[i]];
+      mine.second = mine.second == 0 ? 1 : 0;
+      hands++;
+      replayLoad(lines);
+      wrong += replayKept(r, mine.first, mine.second, (" with " + mine.first + " changed").c_str());
+    }
+    bad += wrong;
+  }
+  restore(before);
+  portSettingsHoldSaves(0);
+  std::printf("[replay] done: %d files, %d with one changed, %d defaults, %d problems\n", files, hands,
+              int(defaults.size()), bad);
+  std::fflush(stdout);
+}
+
 void selfTest(int) {
   static bool done = false;
   migrate(); // (a start straight into the game, past the launcher)
@@ -2202,6 +2696,14 @@ void selfTest(int) {
   }
   if (std::strcmp(mode, "audit") == 0) {
     classicAudit(true);
+    return;
+  }
+  if (std::strcmp(mode, "update") == 0) {
+    updateTest();
+    return;
+  }
+  if (std::strcmp(mode, "replay") == 0) {
+    replayTest();
     return;
   }
   if (mode[0] != '1') {
@@ -2307,6 +2809,8 @@ struct Register {
   Register() {
     portSettingsDeclare("preset_picker_seen", 0, 0, 1);
     portSettingsDeclare("preset_migrated", 0, 0, 1);
+    portSettingsDeclare("field_text_071", 0, 0, 1); // (migrateFieldText's: done once)
+    portSettingsDeclare("pm64_boss_music_071", 0, 0, 1); // (migrateBossMusic's: done once)
     portSettingsAddSection(kTab, "Presets", nullptr, 0, section,
                            "preset setup classic original base rules packs remake story relaxed easy challenge "
                            "hard explorer party online brothers luigi bros accessible paper mario 64 super paper "
@@ -2328,6 +2832,41 @@ struct Register {
 } sRegister;
 
 } // namespace
+bool portSetupFieldTextBack() { return fieldTextBack(); }
+
+bool portSetupFileEnhanced(const std::map<std::string, int>& own) {
+  const Part old[] = {PART(kVanillaPlus), PART(kRemake), PART(kEnhancedOld)};
+  const Part story[] = {PART(kVanillaPlus), PART(kRemake), PART(kStory)};
+  Table& t = table();
+  if (own.count("bigger_bag") == 0) {
+    return false;
+  }
+  for (const Entry& e : t.keys) {
+    const int is = presetValue(e, story, 3);
+    const auto mine = own.find(e.key);
+    if (mine != own.end()) {
+      if (mine->second != presetValue(e, old, 3)) {
+        return false;
+      }
+    } else if (e.at != nullptr && is != e.def && *e.at != is && !newSince(e.key, From::k070)) {
+      return false; // (the settings every file shares aren't Story's: the player has changed them since)
+    }
+  }
+  bool changed = false;
+  for (const Entry& e : t.keys) {
+    const int is = presetValue(e, story, 3);
+    if (own.count(e.key) != 0 && e.at != nullptr && *e.at != is) {
+      *e.at = is;
+      changed = true;
+    }
+  }
+  if (changed) {
+    std::printf("[presets] a file saved on Enhanced: Story's (Enhanced is in Story now)\n");
+    std::fflush(stdout);
+  }
+  return changed;
+}
+
 
 // --- The launcher's first-run picker and the Paper Mario 64 question (port/settings/enhancement_presets.h)
 
@@ -2397,6 +2936,43 @@ int portSetupQuickOf(const PortSetup* s) {
 }
 
 int portSetupNow(PortSetup* out) { return setupNow(out); }
+
+// console-accurate mode turned off (console_accurate.cpp): the settings it kept are back. Kept by 0.7.0 or a playtest, they are as a
+// file of its own is at its first start here, which passed them by while the mode was on: the new ones at their
+// defaults (the mode put them at Classic's), and the same steps as migrate's
+void portSetupKeptBack(int (*kept)(const char* key)) {
+  if (!kept(kPlaceNames)) {
+    int def = 0;
+    int* names = find(kPlaceNames);
+    if (names != nullptr && portSettingsDefault(kPlaceNames, &def)) {
+      *names = def; // (the mode put them at the game's)
+    }
+    portRemakeNamesAsShown();
+  }
+  From from = From::k070;
+  for (const NewSetting& n : kNew071) {
+    if (kept(n.key) && std::strcmp(n.key, "rules_glitz_pay") == 0) {
+      return; // (kept by 0.7.1, which had every one of them)
+    }
+    from = kept(n.key) && n.in == NewIn::kPlaytest2 ? From::kPlaytest2 : from;
+  }
+  for (const NewSetting& n : kNew071) {
+    int def = 0;
+    int* at = find(n.key);
+    // (one kept since the update was set by the player: console_accurate.cpp keepNewlyLocked)
+    if (at != nullptr && newSince(n.key, from) && !kept(n.key) && portSettingsDefault(n.key, &def)) {
+      *at = def;
+    }
+  }
+  if (from == From::k070) {
+    if (int* music = find("pm64_boss_music")) {
+      *music = 1;
+    }
+    fieldTextBack();
+  }
+  (void)portRemakeRulesAddNew();
+  (void)settleNew(false, from, kept);
+}
 
 int portSetupClassicValues(const char** keys, int* values, int max) {
   SetupTable& t = setupTable();

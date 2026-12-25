@@ -38,3 +38,12 @@ Put the settings from %s in place of yours? Yours are backed up first.
 
 Put them in
 Применить
+
+The zip couldn't be saved there. Try again, or copy the report as text.
+Не удалось сохранить zip туда. Попробуй снова или скопируй отчёт как текст.
+
+Copy as text
+Скопировать как текст
+
+The report is on your clipboard: paste it where you were asked for it.
+Отчёт в буфере обмена: вставь его там, где тебя попросили.

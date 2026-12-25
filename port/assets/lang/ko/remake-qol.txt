@@ -64,9 +64,6 @@ Jukebox tracks
 Heard on this file
 이 파일에서 들은 곡
 
-Remake: a share per Shine Sprite found
-리메이크: 찾은 Shine Sprites마다 일부씩
-
 Every track
 모든 곡
 

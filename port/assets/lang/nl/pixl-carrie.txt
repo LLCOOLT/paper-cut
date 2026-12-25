@@ -30,5 +30,5 @@ Carrie: een Pixl om op te rijden. Glijdt over stekels en water.
 Hop on Carrie to hover over spikes and water.
 Spring op Carrie om over stekels en water te zweven.
 
-That's Carrie, a Pixl you can ride.<wait 150> She\nhovers over spikes and water\nlike they're nothing!<k><p>In battle she glides right over\nspiky enemies without a scratch.<k>
-Dat is Carrie, een Pixl om te berijden.\n<wait 150>Ze zweeft over stekels en water\nalsof het niks is!<k><p>In gevechten glijdt ze over\nstekelige vijanden\nzonder een kras.<k>
+That's Carrie, a Pixl you can ride.\n<wait 150>She hovers over spikes and\nwater like they're nothing!<k><p>In battle she glides right over\nspiky enemies without a scratch.<k>
+Dat is Carrie, een rij-Pixl.\n<wait 150>Ze zweeft over stekels en water\nalsof het niks is!<k><p>In gevechten glijdt ze over\nstekelige vijanden\nzonder een kras.<k>

@@ -23,7 +23,7 @@ Runs: %d, best floor: %d (%s)
 挑战次数：%d，最佳层数：%d（%s）
 
 An endless Pit down to floor 1000. The first 99 floors are the Pit of 100 Trials' own; past them every floor is a fight from anywhere in the game, stronger the deeper you go. A rest every 10 floors, a boss every 50, a new rule every 100. The run is kept every 10 floors: leave and continue it later. Mario goes as your file has him, and your file is never touched.
-直到第１０００层的无尽 Pit。前９９层是 Pit of 100 Trials 原有的楼层；之后每层都是来自游戏各处的战斗，越深越强。每１０层一次休息，每５０层一个头目，每１００层一条新规则。每１０层保存一次进度：可以离开，稍后继续。马力欧沿用存档中的状态，存档本身不会被改动。
+直到第１０００层的无尽 Pit。前９９层是100层地下城原有的楼层；之后每层都是来自游戏各处的战斗，越深越强。每１０层一次休息，每５０层一个头目，每１００层一条新规则。每１０层保存一次进度：可以离开，稍后继续。马力欧沿用存档中的状态，存档本身不会被改动。
 
 Leave the Pit of 1000
 离开 Pit of 1000

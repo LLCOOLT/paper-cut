@@ -16,3 +16,179 @@ Dayzee 극장 프로듀서.\n당신을 믿습니다. 모두를 믿습니다.\n�
 
 A little Smorg from the white\nruin. Sees what's hidden.\nStartles easily. Very easily.
 하얀 폐허에서 온 작은 Smorg.\n숨겨진 것을 봅니다.\n잘 놀랍니다. 아주 잘.
+
+# Ultra moves (12-17): Jerry's Demolition, Torque's Shell Drop
+
+Demolition
+폭파 해체
+
+Goes off through a foe's armor:\nits Defense drops for 2 turns.
+적의 갑옷째로 폭발합니다.\n2턴 동안 방어력이 내려갑니다.
+
+Press the buttons as they\nappear to pack the charge!
+나타나는 버튼을 차례로 눌러\n화약을 채워 넣으세요!
+
+Shell Drop
+등껍질 낙하
+
+Drops out of the rafters onto\none foe. Flyers and spikes too.
+높은 곳에서 적 하나 위로 떨어집니다.\n나는 적, 가시 돋친 적에게도.
+
+Press <icon PAD_A 0.6 1 2 6> just as\nTorque hits!
+Torque가 부딪치는 순간\n<icon PAD_A 0.6 1 2 6>을 누르세요!
+
+# Luigi's partners (12-17): their names, moves, help and action command lines (port/src/common/luigi_*_pc.c kText).
+# Partner names stay in English (GLOSSARY.md); keep tags like <icon PAD_A ...>, <k> and <p> as they are.
+
+Blooey
+Blooey
+
+Torpedo
+어뢰
+
+Winds up and shoots head first\nat one foe, then bounces off.
+힘을 모았다가 머리부터 적 하나에\n돌진한 뒤 튕겨 나옵니다.
+
+Hold the Control Stick left to\nwind him up. Let go when the\nstar lights up!
+스틱을 왼쪽으로 기울여\n힘을 모으세요. 별이 빛나면\n놓으세요!
+
+Ink Squirt
+먹물 발사
+
+Inks every foe on the ground:\nthey get dizzy and can miss.
+땅 위의 적 모두에게 먹물을 뿌립니다.\n어지러워져 공격이 빗나갑니다.
+
+Tentacle Hold
+촉수 조르기
+
+Wraps one foe up tight: it can't\nmove for a turn (two at Ultra).
+적 하나를 꽉 감아 1턴 동안 묶습니다.\n(울트라랭크는 2턴)
+
+Press <icon PAD_A 0.6 1 2 6> just as his\ntentacles close around\nthe foe!
+촉수가 적을 감싸는 순간\n<icon PAD_A 0.6 1 2 6>을(를)\n누르세요!
+
+Ink Read
+먹물 읽기
+
+Reads one foe out loud. Its HP\nshows from then on.
+적 하나를 소리 내어 읽습니다.\n그 뒤로 HP가 표시됩니다.
+
+Jerry
+Jerry
+
+Lit Fuse
+불붙은 도화선
+
+Walks his lit fuse up to a foe\nand goes off. Spikes or not.
+불붙은 도화선을 달고 적에게 걸어가\n폭발합니다. 가시가 있어도 됩니다.
+
+Hold <icon PAD_A 0.6 1 2 6> and let go when the\nfuse meter lights up!
+<icon PAD_A 0.6 1 2 6>을(를) 누르고 있다가\n도화선 게이지가 빛나면 놓으세요!
+
+Big Bang
+빅뱅
+
+Jerry swells up and bursts,\ncatching every foe in the blast.
+Jerry가 부풀어 터지며\n폭발로 모든 적을 휩쓸니다.
+
+Press <icon PAD_A 0.6 1 2 6> as fast as you can to\nfill the blast gauge!
+<icon PAD_A 0.6 1 2 6>을(를) 최대한 빨리 연타해서\n폭발 게이지를 채우세요!
+
+Jerry winds himself up and\ncharges Mario's next attack.
+Jerry가 스스로 태엽을 감아\n마리오의 다음 공격을 강화합니다.
+
+Rotate <icon STICK 0.6 0 12 -6> until the fuse\ncatches!
+도화선에 불이 붙을 때까지\n<icon STICK 0.6 0 12 -6>을(를) 돌리세요!
+
+Torque
+Torque
+
+Shell Slide
+등껍질 슬라이드
+
+Slides through every foe on the\nground. Flips shelled foes over.
+땅 위의 적 모두를 미끄러지며\n뚫고 갑니다. 등껍질 적은 뒤집힙니다.
+
+Wrench Work
+렌치 정비
+
+Tunes Mario up with his wrench.\nPress the buttons shown for HP.
+렌치로 마리오를 정비합니다.\n표시된 버튼을 누르면 HP 회복.
+
+Spike Guard
+가시 가드
+
+Bristles over Mario: a foe that\nlands on him meets the spikes.
+마리오 위에서 가시를 세웁니다.\n마리오를 밟은 적은 가시에 찔립니다.
+
+Press <icon PAD_A 0.6 1 2 6> when Torque's\nshell glints!
+Torque의 등껍질이 번쩍이면\n<icon PAD_A 0.6 1 2 6>을(를) 누르세요!
+
+<system>\n<col 0000ffff>Tune-up</col>: stand by a broken\nmachine and press <icon PAD_X_ON 0.5 -20 35 -10>. Torque gets\nunder it with his wrench.\n<k>\n<p>\nTap <icon PAD_A 0.6 -20 34 -10> to keep him working\nuntil the gauge fills. A machine\nyou've fixed stays fixed.\n<k>
+<system>\n<col 0000ffff>정비</col>: 고장 난 기계 옆에서\n<icon PAD_X_ON 0.5 -20 35 -10>을(를) 누르세요. Torque가\n렌치를 들고 밑으로 들어갑니다.\n<k>\n<p>\n<icon PAD_A 0.6 -20 34 -10>을(를) 계속 눌러서 게이지가\n찰 때까지 일하게 하세요.\n한 번 고친 기계는 그대로입니다.\n<k>
+
+Hayzee
+Hayzee
+
+Soft Shoe
+소프트 슈
+
+A little footwork: hop over and\ntap one foe with a heel.
+가벼운 발놀림: 폴짝 뛰어가\n적 하나를 뒤꿈치로 톡 찹니다.
+
+Press <icon PAD_A 0.6 1 2 6> just as he lands!
+착지하는 순간 <icon PAD_A 0.6 1 2 6>을(를) 누르세요!
+
+Sings every foe a slow, soft\nsong. Sleepy ones nod off.
+모든 적에게 부드러운 노래를 불러\n줍니다. 졸린 적은 잠듭니다.
+
+Press <icon PAD_A 0.6 1 2 6> on each beat,\nas the signals light up!
+신호가 켜질 때마다 박자에 맞춰\n<icon PAD_A 0.6 1 2 6>을(를) 누르세요!
+
+The spotlight swings back to\nMario: he gets another move.
+스포트라이트가 다시 마리오에게:\n마리오가 한 번 더 행동합니다.
+
+Press <icon PAD_A 0.6 1 2 6> when the gauge\nswells into the band!
+게이지가 띠 안까지 차오르면\n<icon PAD_A 0.6 1 2 6>을(를) 누르세요!
+
+The crowd sings along, hitting\nevery foe. More crowd, more hit.
+관객이 함께 노래해 모든 적을\n칩니다. 관객이 많을수록 강합니다.
+
+Mash <icon PAD_A 0.6 1 2 6> to get the crowd\nsinging!
+<icon PAD_A 0.6 1 2 6>을(를) 연타해서\n관객이 노래하게 하세요!
+
+Lie Low
+몸 숨기기
+
+Lights off the Grass: the next\nhit on him misses. Once an act.
+풀숲의 조명 끄기: 다음 공격은\n빗나갑니다. 한 막에 한 번.
+
+Sing it back:
+따라 부르세요:
+
+Screamy
+Screamy
+
+Swarm
+떼 공격
+
+Screamy darts at one foe, again\nand again: a hit for every light.
+Screamy가 적 하나에게 계속\n달려듭니다. 불 하나에 한 번 공격.
+
+Press <icon PAD_A 0.6 1 2 6> each time a light\ncomes on!
+불이 켜질 때마다\n<icon PAD_A 0.6 1 2 6>을(를) 누르세요!
+
+Scream
+비명
+
+A scream so loud that foes may\nrun away, or freeze for a turn.
+엄청난 비명에 적이 도망치거나\n1턴 동안 얼어붙을 수 있습니다.
+
+Hold <icon PAD_A 0.6 1 2 6> to fill the gauge, but\nlet go while the button is down!
+<icon PAD_A 0.6 1 2 6>을(를) 눌러 게이지를 채우고,\n버튼이 내려가 있을 때 놓으세요!
+
+Shade
+그림자
+
+Hides Mario in Screamy's shadow:\nfoes may miss him for a turn.
+마리오를 Screamy의 그림자에 숨깁니다.\n1턴 동안 적이 빗나갈 수 있습니다.

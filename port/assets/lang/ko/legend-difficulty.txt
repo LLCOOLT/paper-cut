@@ -1,0 +1,28 @@
+# legend-difficulty: the Legend difficulty (port/include/port/legend_mode.h); see tools/port/gen_lang.py
+
+Legend
+레전드
+
+Enemies have triple HP, hit three times as hard and use their Master Quest moves; only a Superguard fully blocks, 3 items a battle, no running from bosses, no retry. A file played on it from the start earns its mark.
+적의 HP가 3배, 공격력도 3배이고 마스터 퀘스트의 기술을 씁니다. Superguard만 완전히 막고, 전투마다 아이템은 3개까지, 보스에게서 도망칠 수 없으며, 다시 하기가 없습니다. 처음부터 이 난이도로 플레이한 파일은 표시를 얻습니다.
+
+Legend (enemy HP 300 %, attacks 300 %)
+레전드 (적 HP 300 %, 공격 300 %)
+
+How much HP enemies have and how hard they hit. Custom uses the two sliders below. Legend adds Master Quest moves, weaker Guards, 3 items a battle, no running from bosses and no retry. HP changes from the next battle.
+적의 HP와 공격력. 사용자 지정은 아래의 두 슬라이더를 씁니다. 레전드는 마스터 퀘스트 기술, 약해진 가드, 전투마다 아이템 3개, 보스에게서 도망 불가, 재도전 없음을 더합니다. HP 변경은 다음 전투부터 적용됩니다.
+
+Living Legend
+살아 있는 전설
+
+Finish the story on the Legend difficulty, from a new file to the end.
+레전드 난이도로 새 파일부터 끝까지 이야기를 끝내세요.
+
+Legend: 3 items a battle,\nand they're used up.
+레전드: 전투마다 아이템은 3개까지,\n모두 썼습니다.
+
+Legend is off: this file's Legend mark is gone.
+레전드가 꺼졌습니다: 이 파일의 레전드 표시가 사라졌습니다.
+
+Legend cleared
+레전드 클리어

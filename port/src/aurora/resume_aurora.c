@@ -14,7 +14,16 @@
  * save file it came from, so that Continue loads it as that file and a later
  * Save Block save goes to the player's own file; then "v2", and where and when
  * the save was made ("time=<Unix seconds>", "map=gor_01", "area=<the area's
- * name, UTF-8>"), for the recovery screen after a crash (crash_report.cpp). */
+ * name, UTF-8>"), for the recovery screen after a crash (crash_report.cpp).
+ * "file=" is that file's name, known by it while it has no id (port/play_mark.h).
+ * "card=<save> <save>" (0.7.1) is the save the card's file holds and the one before it (portSaveStamp): when the
+ * card has neither, the file was played on elsewhere or put there by hand, and Continue, whose next save would go
+ * over it, asks first (portResumeCardChanged; a sidecar without the line never asks). Two, as quick resume's files
+ * and the card's are written at the same time: a program ended between them has the card at the earlier one.
+ * "copy=1" (0.7.1): a save warp's play, not saved as file 4 yet: warp_pc.c loads it as that again, never as the
+ * player's own file 4, over which the next autosave would go. Nothing to ask then. */
+#include "port/file_in_play.h"
+#include "port/play_mark.h"
 #include "port/file_pc.h"
 #include <stdio.h>
 #include <string.h>
@@ -56,14 +65,16 @@ BOOL portCardSnapshot(void* image); /* cardmgr.c */
 
 static uint8_t sImage[PORT_CARD_SLOT_SIZE];
 static int sHave, sDirty, sSlot;
-/* the last write was a periodic one, not synced to the disk: the next flush (background, quit) writes it
-   again, synced, even with nothing new */
-static int sUnsynced;
+static int sSnapCopy; /* the snapshot is a save warp's play, not saved as file 4 yet (portFileCopy): Continue's too */
+static int sWriteSoon; /* a write asked for while the last was under way: at the next look, not a minute later */
 static long long sSnapTime; /* when the snapshot was made (the computer's clock, Unix seconds) */
 static char sSnapMap[16];   /* and on which map */
+static char sSnapFile[PORT_PLAY_FILE_NAME]; /* and of which file (its name: port/play_mark.h) */
 static int sSnapLuigiHp = -1, sSnapLuigiFp = -1; /* Brothers mode: Luigi's then (-1: none), Continue keeps them */
 static unsigned sFrame, sLastWrite;
 static int* sOn;
+static char sCard[2][PORT_SAVE_STAMP_MAX]; /* the save the card's file sCardSlot holds, and the one before it */
+static int sCardSlot = -1;                 /* (-1: not looked at yet) */
 static void crashSafeForget(const char* gameId, int slot);
 
 static int on(void) {
@@ -71,6 +82,20 @@ static int on(void) {
         sOn = portSettingsDeclare("quick_resume", 1, 0, 1);
     }
     return *sOn != 0;
+}
+
+/* the card's file slot holds the save with this stamp now; 1 when that is news */
+static int cardHolds(int slot, const char* stamp) {
+    if (sCardSlot != slot) {
+        sCardSlot = slot;
+        snprintf(sCard[1], sizeof(sCard[1]), "%s", stamp);
+    } else if (strcmp(sCard[0], stamp) == 0) {
+        return 0;
+    } else {
+        memcpy(sCard[1], sCard[0], sizeof(sCard[1]));
+    }
+    snprintf(sCard[0], sizeof(sCard[0]), "%s", stamp);
+    return 1;
 }
 
 void portResumePath(char* out, size_t size, const char* gameId, int sidecar) {
@@ -87,7 +112,7 @@ void portResumePath(char* out, size_t size, const char* gameId, int sidecar) {
  * room of the file's) to Mario back in his spot: a snapshot then was the lent pouch in a normal room, or a
  * mode's map with no way out and no mode running, which Continue loaded. Nor with a map change asked. */
 static int safe(void) {
-    return gp != NULL && seqGetSeq() == SEQ_GAME && !seqCheckSeq() && !gp->inBattle && marioChkKey() &&
+    return portFileInPlay() && seqGetSeq() == SEQ_GAME && !seqCheckSeq() && !gp->inBattle && marioChkKey() &&
            marioChkCtrl() &&
            !(psndGetFlag() & PSND_FLAG_MUTE_DOOR_SFX) && /* (inside: snd_door_in; a map change clears it) */
            gp->saveSlot >= 0 && gp->saveSlot < 4 &&
@@ -99,20 +124,26 @@ static int safe(void) {
            !portSpecialRoom(gp->currentMapName); /* (a special place: a visit, put back as it ends, special_places.h) */
 }
 
-/* quick: the periodic write on the game thread (every 10 s on a handheld), not synced to the disk, so a
- * slow microSD card doesn't hitch the frame each time (portFileWriteCloseQuick: the rename still keeps
- * each file whole against a crash). Every other write (portResumeFlush: the app going to the background,
- * quitting, a restart, sleep) is synced, and writes an unsynced one again, since a handheld whose battery
- * runs out is a real power cut. */
-static void resumeWrite(int quick) {
-    char path[1024];
+/* One write of quick resume's two files, asked for by the game's thread: the periodic one is made on a thread of its
+ * own (as the crash-safe snapshots' below), so that every one is on the disk before it takes the last one's place and
+ * a slow microSD card still doesn't hitch the frame. It was written on the game's thread and not synced: a battery run
+ * out just after could leave an empty file where the last good one was. */
+typedef struct ResumeJob {
+    uint8_t image[PORT_CARD_SLOT_SIZE];
+    char gci[1024], txt[1024];
+    char side[320]; /* the sidecar's text */
+    char map[16];
+    int slot, copy;
+} ResumeJob;
+static ResumeJob sJob;          /* (one at a time: sBusy) */
+static SDL_AtomicInt sBusy;     /* a write under way */
+static SDL_AtomicInt sFailed;   /* the last one off the game's thread failed: the next writes again */
+
+static int resumeFiles(const ResumeJob* job, int quick) {
     FILE* f;
-    static uint8_t header[GCI_HEADER];
-    static uint8_t meta[PORT_CARD_META_SIZE];
-    int (*const closeFile)(FILE*, const char*) = quick ? portFileWriteCloseQuick : portFileWriteClose;
-    if (!sHave || !(sDirty || (sUnsynced && !quick)) || (portReplayPlaying() || portGhostRacing())) {
-        return; /* (a replay's playback: someone else's game, not the player's to come back to) */
-    }
+    static const uint8_t meta[PORT_CARD_META_SIZE];
+    uint8_t header[GCI_HEADER];
+    int of = -1, version = 0, copy = 0, ok;
     /* a GCI as the save warps read one (warp_pc.c): the game ID first, then
      * the card's file header (unused there), then the slot */
     memset(header, 0, sizeof(header));
@@ -120,58 +151,122 @@ static void resumeWrite(int quick) {
     /* Two files, each written whole: for another save file than the last, the old save goes first and the
      * sidecar is written before the new save, so a crash between them leaves no quick resume, never one of
      * this file's loaded as another's */
-    {
-        char side[1024];
-        int of = -1, version = 0;
-        portResumePath(side, sizeof(side), PORT_GAME_ID, 1);
-        if ((f = portFopen(side, "r")) != NULL) {
-            if (fscanf(f, "%d v%d", &of, &version) != 2 || version != 2) {
-                of = -1; /* (none, or an older one's: written again) */
-            }
+    if ((f = portFopen(job->txt, "r")) != NULL) {
+        if (fscanf(f, "%d v%d", &of, &version) != 2 || version != 2) {
+            of = -1; /* (none, or an older one's: written again) */
+        }
+        for (char line[256]; fgets(line, sizeof(line), f) != NULL;) {
+            copy |= strncmp(line, "copy=1", 6) == 0; /* (a save warp's play is another file than file 4's) */
+        }
+        fclose(f);
+    }
+    if (of != job->slot || copy != job->copy) {
+        if (portRemove(job->gci) != 0 && (f = portFopen(job->gci, "rb")) != NULL) {
             fclose(f);
+            return 0; /* (another program holds it: never the other file's save under this one's sidecar) */
         }
-        portResumePath(path, sizeof(path), PORT_GAME_ID, 0);
-        if (of != sSlot) {
-            portRemove(path);
-            if ((f = portFileWriteOpen(side, "w")) == NULL) {
-                return;
-            }
-            fprintf(f, "%d\nv2\n", sSlot); /* v2: never made inside a house (0.4.1, safe(); warp_pc.c checks) */
-            if (!closeFile(f, side)) {
-                return;
-            }
+        if ((f = portFileWriteOpen(job->txt, "w")) == NULL) {
+            return 0;
+        }
+        fprintf(f, "%d\nv2\n%s", job->slot, job->copy ? "copy=1\n" : ""); /* v2: never made inside a house (0.4.1, safe(); warp_pc.c checks) */
+        if (!portFileWriteClose(f, job->txt)) {
+            return 0;
         }
     }
-    f = portFileWriteOpen(path, "wb");
+    f = portFileWriteOpen(job->gci, "wb");
     if (f == NULL) {
-        return;
+        return 0;
     }
-    fwrite(header, 1, sizeof(header), f);
-    fwrite(meta, 1, sizeof(meta), f);
-    fwrite(sImage, 1, sizeof(sImage), f);
-    if (!closeFile(f, path)) {
-        printf("[resume] the quick resume save couldn't be written in the user folder\n");
-        fflush(stdout);
-        return; /* (the last one stays; tried again at the next write) */
+    ok = fwrite(header, 1, sizeof(header), f) == sizeof(header);
+    ok = fwrite(meta, 1, sizeof(meta), f) == sizeof(meta) && ok;
+    ok = fwrite(job->image, 1, sizeof(job->image), f) == sizeof(job->image) && ok;
+    if (!portFileWriteClose(f, job->gci) || !ok) {
+        return 0; /* (the last one stays; tried again at the next write) */
     }
     /* the sidecar again, now with where and when (the same file's: a crash before this leaves the last
        place and time, never another file's) */
-    portResumePath(path, sizeof(path), PORT_GAME_ID, 1);
-    f = portFileWriteOpen(path, "w");
+    f = portFileWriteOpen(job->txt, "w");
     if (f != NULL) {
-        const char* area = portAreaName(sSnapMap);
-        fprintf(f, "%d\nv2\n", sSlot); /* v2: never made inside a house (0.4.1, safe(); warp_pc.c checks) */
-        fprintf(f, "time=%lld\nmap=%s\narea=%s\n", sSnapTime, sSnapMap, area != NULL ? area : "");
-        if (sSnapLuigiHp >= 0) {
-            fprintf(f, "luigi=%d %d\n", sSnapLuigiHp, sSnapLuigiFp); /* (warp_pc.c: Continue keeps them) */
-        }
-        closeFile(f, path);
+        fputs(job->side, f);
+        portFileWriteClose(f, job->txt);
     }
-    printf("[resume] written: %s, file %d%s\n", sSnapMap, sSlot + 1, quick ? "" : " (synced)");
+    printf("[resume] written: %s, file %d%s\n", job->map, job->slot + 1, quick ? "" : " (synced)");
     fflush(stdout);
+    return 1;
+}
+
+static int resumeThread(void* arg) {
+    const int ok = resumeFiles((const ResumeJob*)arg, 1);
+    if (!ok) {
+        printf("[resume] the quick resume save couldn't be written in the user folder\n");
+        fflush(stdout);
+        SDL_SetAtomicInt(&sFailed, 1);
+    }
+    SDL_SetAtomicInt(&sBusy, 0);
+    return ok;
+}
+
+/* the write under way done (tens of ms at most, on a slow card): before the files are written, read or dropped here */
+static void resumeWait(void) {
+    while (SDL_GetAtomicInt(&sBusy)) {
+        SDL_Delay(1);
+    }
+    if (SDL_SetAtomicInt(&sFailed, 0) && sHave) {
+        sDirty = 1;
+    }
+}
+
+/* quick: off the game's thread; one asked for while the last is under way waits for the next look (sWriteSoon).
+ * Every other write (portResumeFlush: the app going to the background, quitting, a restart, sleep) is there when this
+ * returns. */
+static void resumeWrite(int quick) {
+    const char* area;
+    int n;
+    if (quick && SDL_GetAtomicInt(&sBusy)) {
+        sWriteSoon = 1;
+        return;
+    }
+    resumeWait();
+    if (!sHave || !sDirty || (portReplayPlaying() || portGhostRacing())) {
+        return; /* (a replay's playback: someone else's game, not the player's to come back to) */
+    }
+    memcpy(sJob.image, sImage, sizeof(sJob.image));
+    sJob.slot = sSlot;
+    sJob.copy = sSnapCopy;
+    portResumePath(sJob.gci, sizeof(sJob.gci), PORT_GAME_ID, 0);
+    portResumePath(sJob.txt, sizeof(sJob.txt), PORT_GAME_ID, 1);
+    area = portAreaName(sSnapMap);
+    if (sCardSlot != sSlot) {
+        char stamp[PORT_SAVE_STAMP_MAX];
+        portSaveCardStamp(PORT_GAME_ID, sSlot, stamp); /* (this file not saved yet in this run) */
+        cardHolds(sSlot, stamp);
+    }
+    n = snprintf(sJob.side, sizeof(sJob.side), "%d\nv2\ncard=%s %s\nfile=%s\ntime=%lld\nmap=%s\narea=%.80s\n", sSlot,
+                 sCard[0], sCard[1], sSnapFile, sSnapTime, sSnapMap, area != NULL ? area : "");
+    if (sSnapLuigiHp >= 0 && n > 0 && n < (int)sizeof(sJob.side)) {
+        /* (warp_pc.c: Continue keeps them) */
+        snprintf(sJob.side + n, sizeof(sJob.side) - (size_t)n, "luigi=%d %d\n", sSnapLuigiHp, sSnapLuigiFp);
+    }
+    n = (int)strlen(sJob.side);
+    snprintf(sJob.side + n, sizeof(sJob.side) - (size_t)n, "%s", sSnapCopy ? "copy=1\n" : "");
+    memcpy(sJob.map, sSnapMap, sizeof(sJob.map));
     sDirty = 0;
-    sUnsynced = quick;
+    sWriteSoon = 0;
     sLastWrite = sFrame;
+    if (quick) {
+        SDL_Thread* t;
+        SDL_SetAtomicInt(&sBusy, 1);
+        t = SDL_CreateThread(resumeThread, "quick resume", &sJob);
+        if (t != NULL) {
+            SDL_DetachThread(t);
+        } else {
+            resumeThread(&sJob); /* (no threads there: the browser) */
+        }
+    } else if (!resumeFiles(&sJob, 0)) {
+        printf("[resume] the quick resume save couldn't be written in the user folder\n");
+        fflush(stdout);
+        sDirty = 1;
+    }
 }
 
 void portResumeFlush(void) {
@@ -182,7 +277,12 @@ void portResumeForget(const char* gameId, int slot) {
     char path[1024];
     FILE* f;
     int of = 3; /* (Continue's slot when the sidecar is gone) */
+    resumeWait(); /* (one under way would put them back) */
     crashSafeForget(gameId, slot); /* (the crash-safe snapshots of that file alike: never the old game over the new) */
+    if (strcmp(gameId, PORT_GAME_ID) == 0 && (slot < 0 || sCardSlot == slot)) {
+        sCardSlot = -1; /* (the card's file is another save now: looked at again. With the old one's stamps in the next
+                           quick resume save, Continue asked about a change that had come before it) */
+    }
     portResumePath(path, sizeof(path), gameId, 1);
     if ((f = portFopen(path, "r")) != NULL) {
         if (fscanf(f, "%d", &of) != 1) {
@@ -191,16 +291,62 @@ void portResumeForget(const char* gameId, int slot) {
         fclose(f);
     }
     if (strcmp(gameId, PORT_GAME_ID) == 0 && sHave && (slot < 0 || sSlot == slot)) {
-        sHave = sDirty = sUnsynced = 0; /* this run's, not written out again */
+        sHave = sDirty = sWriteSoon = 0; /* this run's, not written out again */
     }
     if (slot >= 0 && of != slot) {
         return;
     }
-    portRemove(path);
+    /* (the save first: one left with no sidecar is taken for file 4's) */
     portResumePath(path, sizeof(path), gameId, 0);
     if (portRemove(path) == 0) {
         printf("[resume] %s's quick resume save of file %d dropped: the file was replaced\n", gameId, of + 1);
+    } else if ((f = portFopen(path, "rb")) != NULL) {
+        /* another program holds it (Windows): the sidecar stays, so it is never taken for file 4's, and says that
+           the card's file is another now, so Continue asks */
+        fclose(f);
+        portResumePath(path, sizeof(path), gameId, 1);
+        if ((f = portFileWriteOpen(path, "w")) != NULL) {
+            fprintf(f, "%d\nv2\ncard=- -\n", of);
+            portFileWriteClose(f, path);
+        }
+        printf("[resume] %s's quick resume save of file %d can't be removed: Continue asks\n", gameId, of + 1);
+        fflush(stdout);
+        return;
     }
+    portResumePath(path, sizeof(path), gameId, 1);
+    portRemove(path);
+}
+
+int portResumeCardChanged(const char* gameId, int* slot) {
+    char path[1024], line[256], now[PORT_SAVE_STAMP_MAX], was[2][PORT_SAVE_STAMP_MAX];
+    FILE* f;
+    int of = -1, known = 0, copy = 0;
+    resumeWait();
+    portResumePath(path, sizeof(path), gameId, 1);
+    if ((f = portFopen(path, "r")) == NULL) {
+        return 0;
+    }
+    if (fscanf(f, "%d", &of) != 1) {
+        of = -1;
+    }
+    while (fgets(line, sizeof(line), f) != NULL) {
+        known |= sscanf(line, "card=%39s %39s", was[0], was[1]) == 2;
+        copy |= strncmp(line, "copy=1", 6) == 0;
+    }
+    fclose(f);
+    if (!known || copy || of < 0 || of > 3) {
+        return 0;
+    }
+    portSaveCardStamp(gameId, of, now);
+    *slot = of;
+    portResumePath(path, sizeof(path), gameId, 0);
+    if ((strcmp(now, was[0]) == 0 || strcmp(now, was[1]) == 0) && portSaveCardSameFile(gameId, of, path)) {
+        return 0; /* (a copy has the time and count of the save it was made from, and an id of its own) */
+    }
+    printf("[resume] %s's file %d on the card is another save (%s) than quick resume's was made after (%s)\n", gameId,
+           of + 1, now, was[0]);
+    fflush(stdout);
+    return 1;
 }
 
 int portResumeHave(void) {
@@ -305,7 +451,7 @@ static const char* crashSafeWhy(void) {
 
 typedef struct CsJob {
     char gci[1024], txt[1024], status[1024];
-    char side[256];   /* the .txt's text ("" none: a status write only) */
+    char side[320];   /* the .txt's text ("" none: a status write only) */
     char note[160];   /* the status file's text ("" none) */
     uint8_t* data;    /* CS_FILE_SIZE bytes, or NULL */
     int forgotten;    /* sCsForgotten when it was asked for */
@@ -439,8 +585,9 @@ static void crashSafeFrame(void) {
         snprintf(job->map, sizeof(job->map), "%s", sSnapMap);
         portCrashSafePath(job->gci, sizeof(job->gci), PORT_GAME_ID, sCsNext, 0);
         portCrashSafePath(job->txt, sizeof(job->txt), PORT_GAME_ID, sCsNext, 1);
-        snprintf(job->side, sizeof(job->side), "%d\nv2\ntime=%lld\nmap=%s\narea=%s\n", sSlot, sSnapTime, sSnapMap,
-                 area != NULL ? area : "");
+        /* (copy=0 too: made by 0.7.1 or later) */
+        snprintf(job->side, sizeof(job->side), "%d\nv2\nfile=%s\ntime=%lld\nmap=%s\narea=%s\ncopy=%d\n", sSlot, sSnapFile,
+                 sSnapTime, sSnapMap, area != NULL ? area : "", sSnapCopy);
         printf("[crashsafe] snapshot %d asked for (%s): %s\n", sCsNext + 1, room ? "room change" : "minutes of play",
                sSnapMap);
         fflush(stdout);
@@ -481,9 +628,28 @@ static void crashSafeForget(const char* gameId, int slot) {
  * was saved since: a save where none is made (Practice's changes, inside a house, Mario held: safe(),
  * portCardSnapshotHeld) left Continue on the place before it, and with quick resume off, a resume save from
  * when it was on stayed Continue's for good, older than every save since (dropped here). Not a copy or a file
- * put in place (only the played file's slot, in the field), nor a mode's lent or online game (as safe()). */
+ * put in place (only the played file's slot, in the field), nor a mode's lent or online game (as safe()). A
+ * slot written from the file select is another file from then on: its Continue goes (below). */
 static void slotSaved(int slot, const uint8_t* image) {
     PortSaveInfo info;
+    if (slot >= 0 && slot <= 3 && !portReplayActive()) {
+        char stamp[PORT_SAVE_STAMP_MAX];
+        if (sCardSlot != slot && gp != NULL && slot == gp->saveSlot) {
+            portSaveCardStamp(PORT_GAME_ID, slot, stamp); /* (the one before this: the card isn't written yet) */
+            cardHolds(slot, stamp);
+        }
+        portSaveStamp(image, stamp);
+        if ((sCardSlot == slot || slot == sSlot || (gp != NULL && slot == gp->saveSlot)) && cardHolds(slot, stamp) &&
+            sHave && sSlot == slot && on() && !portGhostRacing()) {
+            sDirty = sWriteSoon = 1; /* (a mode's own save, say: the snapshot stays Continue's, and says so) */
+        }
+    }
+    if (gp != NULL && seqGetSeq() == SEQ_LOAD && slot >= 0 && slot <= 3 && !portReplayActive()) {
+        /* written from the file select: an erase, a copy over it, a new game's first save, a backup put back. What
+           Continue had of the file there before would come back over the one there now */
+        portResumeForget(PORT_GAME_ID, slot);
+        return;
+    }
     if (gp == NULL || seqGetSeq() != SEQ_GAME || slot != gp->saveSlot || slot < 0 || slot > 3 ||
         portReplayActive() || portGhostRacing() || portStateSyncCopyHeld() || portModeLending() ||
         portTitleTempFile() || !portSaveImageInfo(image, &info)) {
@@ -491,6 +657,7 @@ static void slotSaved(int slot, const uint8_t* image) {
     }
     if (!on()) {
         char path[1024];
+        resumeWait();
         portResumePath(path, sizeof(path), PORT_GAME_ID, 0);
         if (portRemove(path) == 0) {
             portResumePath(path, sizeof(path), PORT_GAME_ID, 1);
@@ -503,8 +670,10 @@ static void slotSaved(int slot, const uint8_t* image) {
     memcpy(sImage, image, sizeof(sImage));
     sHave = sDirty = 1;
     sSlot = slot;
+    sSnapCopy = portFileCopy() != 0;
     sSnapTime = (long long)time(NULL);
     snprintf(sSnapMap, sizeof(sSnapMap), "%.15s", gp->currentMapName);
+    snprintf(sSnapFile, sizeof(sSnapFile), "%s", portFilePlayName());
     sSnapLuigiHp = sSnapLuigiFp = -1;
     if (portBrothersOn()) {
         portBrothersGetStats(&sSnapLuigiHp, &sSnapLuigiFp);
@@ -573,8 +742,10 @@ void portResumeFrame(void) {
         sHave = 1;
         sDirty = on() && !(portReplayPlaying() || portGhostRacing());
         sSlot = gp->saveSlot;
+        sSnapCopy = portFileCopy() != 0;
         sSnapTime = (long long)time(NULL);
         snprintf(sSnapMap, sizeof(sSnapMap), "%.15s", gp->currentMapName);
+        snprintf(sSnapFile, sizeof(sSnapFile), "%s", portFilePlayName());
         sSnapLuigiHp = sSnapLuigiFp = -1;
         if (portBrothersOn()) {
             portBrothersGetStats(&sSnapLuigiHp, &sSnapLuigiFp);
@@ -582,7 +753,7 @@ void portResumeFrame(void) {
     }
 write:
     /* (a handheld: every 10 seconds, as its firmware may end the game without a word) */
-    if (sDirty && sFrame - sLastWrite >= (portHandheld() ? WRITE_EVERY / 6 : WRITE_EVERY)) {
-        resumeWrite(1); /* (not synced: the background/quit flush syncs it) */
+    if (sDirty && (sWriteSoon || sFrame - sLastWrite >= (portHandheld() ? WRITE_EVERY / 6 : WRITE_EVERY))) {
+        resumeWrite(1);
     }
 }

@@ -80,3 +80,6 @@ Modのしくみ
 
 Link or change your games on the Play page.
 ゲームのリンクや変更は「遊ぶ」ページで行えます。
+
+File %d on the memory card has changed since you left off here. Continue goes back to where you left off, and your next save then replaces the changed file.
+ここでやめたあと、メモリーカードのファイル%dが変わっています。「つづきから」はやめたところに戻り、次のセーブで変わったファイルに上書きします。

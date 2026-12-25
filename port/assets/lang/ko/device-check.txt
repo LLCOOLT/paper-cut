@@ -4,7 +4,7 @@ Device check
 기기 점검
 
 About a minute while you play: it measures this device in the room you are in (a busy one is best, like Rogueport's plaza), then suggests graphics settings and says why.
-플레이하는 동안 약 1분: 지금 있는 방에서 이 기기를 측정하고(Rogueport 광장처럼 붐비는 곳이 가장 좋음), 그래픽 설정을 추천하며 이유를 알려 줍니다.
+플레이하는 동안 약 1분: 지금 있는 방에서 이 기기를 측정하고(부랑배 타운 광장처럼 붐비는 곳이 가장 좋음), 그래픽 설정을 추천하며 이유를 알려 줍니다.
 
 Check this device
 이 기기 점검

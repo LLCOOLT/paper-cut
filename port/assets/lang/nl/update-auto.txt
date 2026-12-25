@@ -6,3 +6,6 @@ Updates automatisch installeren
 
 A new version found at start downloads in the background, is checked, and is put in place the next time the game starts. Never while playing online.
 Een nieuwe versie die bij het starten gevonden wordt, downloadt op de achtergrond, wordt gecontroleerd en wordt de volgende keer dat het spel start geplaatst. Nooit tijdens online spelen.
+
+The update replaced docs, examples and mod_sdk. Files you changed or added there are kept in %s
+De update heeft docs, examples en mod_sdk vervangen. Bestanden die je daar hebt gewijzigd of toegevoegd, staan in %s

@@ -1,0 +1,28 @@
+# Who's speaking's Name tag and the names its tags give (port/settings/features/who_speaks_tag.cpp, port/src/common/who_speaks_pc.c), in the JP release's own words. An English line, then its translation, then a blank line.
+
+Name tag
+なふだ
+
+Which corner of the speech balloon Who's speaking puts the name on. It steps aside from the balloon's tail.
+はなしている　人の　なまえを　ふきだしの　どの　かどに　だすか　ふきだしの　しっぽは　よけます
+
+Reporter
+レポーター
+
+Merlon
+デアール
+
+Jolene
+キノシコワ
+
+Toadette
+キノピコ
+
+Mover
+いどう屋
+
+Cameraman
+カメラマン
+
+Novelist
+小説家

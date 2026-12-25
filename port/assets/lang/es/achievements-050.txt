@@ -511,13 +511,13 @@ Castaway
 Náufrago
 
 Visit every room of Keelhaul Key.
-Visita todas las salas de la Isla Quilla.
+Visita todas las salas de la Isla Trópico.
 
 Grotto Spelunker
 Espeleólogo
 
 Visit every room of the Pirate's Grotto.
-Visita todas las salas de la Gruta Pirata.
+Visita todas las salas de la Cueva de los Piratas.
 
 Every Car, Every Cabin
 Cada vagón, cada cabina

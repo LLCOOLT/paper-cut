@@ -131,3 +131,21 @@ Your game is still loading the host's room.
 
 The relay closed the connection: a message it couldn't split.
 Ретранслятор закрыл соединение: сообщение, которое он не смог разделить.
+
+Getting your room back...
+Возвращаем вашу комнату...
+
+Its code can stay locked for up to 12 minutes after everyone has left. Start a new room to play at once.
+Код может быть занят до 12 минут после того, как все выйдут. Создайте новую комнату, чтобы играть сразу.
+
+That room isn't this game's to host.
+Эта игра не может быть хостом той комнаты.
+
+Start a new room to get a new code.
+Создайте новую комнату, чтобы получить новый код.
+
+Start a new room
+Создать новую комнату
+
+Opens a room with a new code to give your friends.
+Создаёт комнату с новым кодом для друзей.

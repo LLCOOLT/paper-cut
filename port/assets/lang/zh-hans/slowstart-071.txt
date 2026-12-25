@@ -1,0 +1,7 @@
+# The launcher's first reading of the disc images, behind a stage (port/settings/launcher_ui.cpp startWork), in zh-hans: an English line, then its translation, then a blank line.
+
+Reading your game
+正在读取你的游戏
+
+Reading your game's disc image. Only the first time with a new or changed image.
+正在读取你游戏的光盘镜像。仅在使用新的或已更改的镜像时的第一次需要。

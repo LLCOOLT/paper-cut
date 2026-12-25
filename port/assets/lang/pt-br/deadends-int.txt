@@ -30,5 +30,5 @@ Você não está numa sala.
 Online room
 Sala online
 
-Leave the room you play in online, from anywhere (the Start menu's Online page has it too).
-Sair da sala em que você joga online, de qualquer lugar (a página Online do menu de pausa também faz isso).
+Leave the room you play in online, from anywhere (the Start menu's Multiplayer page has it too).
+Sair da sala em que você joga online, de qualquer lugar (a página Multijogador do menu de pausa também faz isso).

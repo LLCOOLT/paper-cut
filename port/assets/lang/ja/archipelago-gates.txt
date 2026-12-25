@@ -1,0 +1,4 @@
+# Archipelago's story gates (port/include/port/ap_story_gates.h, port/archipelago/open_world.cpp) (日本語)
+
+Mr. Grubba's in his office. Go right on in.<k>
+ガンスさんは事務所にいるよ。どうぞ入って。<k>

@@ -1,0 +1,13 @@
+# The trophy room's Art page, a chapter at a time (trophy_room_aurora.c, art_gallery.cpp). An English line, then its translation, then a blank line.
+
+With the remake linked: the trophy room's wall has the remake's Art Gallery, its concept art and sketches read from your own copy. A chapter's pieces open once it's done and all its Star Pieces are found.
+关联重制版后：奖杯室的墙上会出现重制版的美术馆，概念图和草图从你自己的副本读取。完成一章并找到该章全部 Star Pieces 后，该章的画作会一起开放。
+
+Finish this chapter and find all of its Star Pieces (%d of %d).
+完成本章并找到其中全部 Star Pieces（%d / %d）。
+
+Find every Star Piece in Rogueport and below it (%d of %d).
+找到 Rogueport 及其地下的全部 Star Pieces（%d / %d）。
+
+Finish the game.
+通关游戏。

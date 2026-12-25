@@ -17,13 +17,13 @@ The trophy room
 트로피 룸
 
 Walk Rogueport's streets with other players: you see them on the map you're on. No battles together; each of you plays their own game.
-다른 플레이어와 Rogueport 거리를 걷습니다: 같은 맵에 있는 사람이 보입니다. 함께 전투는 하지 않으며 각자 자기 게임을 플레이합니다.
+다른 플레이어와 부랑배 타운 거리를 걷습니다: 같은 맵에 있는 사람이 보입니다. 함께 전투는 하지 않으며 각자 자기 게임을 플레이합니다.
 
 Walk Glitzville with other players: you see them on the map you're on. No battles together; each of you plays their own game.
-다른 플레이어와 Glitzville을(를) 걷습니다: 같은 맵에 있는 사람이 보입니다. 함께 전투는 하지 않으며 각자 자기 게임을 플레이합니다.
+다른 플레이어와 우롱 거리를(를) 걷습니다: 같은 맵에 있는 사람이 보입니다. 함께 전투는 하지 않으며 각자 자기 게임을 플레이합니다.
 
 Meet other players in the trophy room under Rogueport, each with their own trophies.
-Rogueport Underground의 트로피 룸에서 각자의 트로피를 가진 다른 플레이어를 만납니다.
+부랑배 타운 지하의 트로피 룸에서 각자의 트로피를 가진 다른 플레이어를 만납니다.
 
 Go to the trophy room
 트로피 룸으로 가기
@@ -113,7 +113,7 @@ Hub lobbies...
 허브 로비...
 
 Walk Rogueport, Glitzville or the trophy room with up to 15 other players: emotes and set phrases, no battles.
-최대 15명의 다른 플레이어와 Rogueport, Glitzville, 트로피 룸을 걷습니다: 이모트와 정해진 문구, 전투 없음.
+최대 15명의 다른 플레이어와 부랑배 타운, 우롱 거리, 트로피 룸을 걷습니다: 이모트와 정해진 문구, 전투 없음.
 
 Friends...
 친구...
@@ -185,7 +185,7 @@ A moment: one at a time.
 잠시만요: 한 번에 하나씩.
 
 Every Rogueport, Glitzville and trophy room hub is full: try again later.
-Rogueport, Glitzville, 트로피 룸 허브가 모두 가득 찼습니다: 나중에 다시 시도하세요.
+부랑배 타운, 우롱 거리, 트로피 룸 허브가 모두 가득 찼습니다: 나중에 다시 시도하세요.
 
 Leave the room first: you can't be in a room and a hub at once.
 먼저 방을 나가세요: 방과 허브에 동시에 있을 수 없습니다.

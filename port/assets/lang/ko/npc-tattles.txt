@@ -14,16 +14,16 @@ That's a Boo who's been haunting this steeple's library for ages.<p>He says he's
 아주 오랫동안 이 Steeple의 서재에 머물러 온 Boo예요.<p>여기 있는 책은 전부 읽었대요. 퀴즈가 분명 어려울 거예요!<k>
 
 That's the editor of Rogueport's newsletter. He knows every bit of gossip in town.<p>And now he's after a new story... I wonder whose?<k>
-Rogueport 소식지의 편집장이에요. 마을의 소문이란 소문은 다 알고 있어요.<p>지금은 새 기삿거리를 찾는 중이래요... 누구 이야기일까요?<k>
+부랑배 타운 소식지의 편집장이에요. 마을의 소문이란 소문은 다 알고 있어요.<p>지금은 새 기삿거리를 찾는 중이래요... 누구 이야기일까요?<k>
 
 That's a Toad who reads the Rogueport newsletter.<p>Out here, it's the only way to hear what's going on in the big city.<k>
-Rogueport 소식지를 읽는 Toad예요.<p>여기선 큰 도시 소식을 들을 방법이 이것뿐이래요.<k>
+부랑배 타운 소식지를 읽는 Toad예요.<p>여기선 큰 도시 소식을 들을 방법이 이것뿐이래요.<k>
 
 That's one of Don Pianta's guys. He sells Pianta tokens for coins.<p>Three coins a token... I wouldn't call that a bargain, Mario.<k>
 Don Pianta의 부하예요. 코인을 받고 Pianta 토큰을 팔아요.<p>토큰 하나에 코인 3개라니... 싸다고는 못 하겠네요, 마리오.<k>
 
 It's Whacka! He must have dug all the way down here.<p>He looks way tougher than he did on Keelhaul Key. Be careful, Mario!<k>
-Whacka예요! 여기까지 땅을 파고 내려왔나 봐요.<p>Keelhaul Key에서 봤을 때보다 훨씬 강해 보여요. 조심해요, 마리오!<k>
+Whacka예요! 여기까지 땅을 파고 내려왔나 봐요.<p>남국 아일랜드에서 봤을 때보다 훨씬 강해 보여요. 조심해요, 마리오!<k>
 
 That's Charlieton, the salesman. He sets up shop anywhere he can find customers.<p>His prices are, like, way too high, but he has stuff you won't find anywhere else.<k>
 장사꾼 Charlieton이에요. 손님만 있으면 어디서든 가게를 차려요.<p>값은 완전 너무 비싸지만, 다른 데서 못 구하는 물건이 있어요.<k>
@@ -59,19 +59,19 @@ Hey, that's me! Well, the me who stayed home at the University of Goom, anyway.<
 어, 저잖아요! 뭐, Goom 대학에 남아 있는 저지만요.<p>Frankly 교수님이 노트 정리를 잔뜩 시켜서 바쁘니까, 제 걱정은 하지 마요, 마리오!<k>
 
 That's Koops! He used to be super shy, but after everything we went through together, he's a real hero.<p>He's back home in Petalburg, though I bet he's itching for another adventure!<k>
-Koops예요! 예전엔 엄청 수줍음이 많았는데, 우리랑 같이 그 모든 일을 겪고 나서 진짜 영웅이 됐어요.<p>지금은 Petalburg 집에 돌아가 있지만, 분명 또 모험을 떠나고 싶어서 근질근질할 거예요!<k>
+Koops예요! 예전엔 엄청 수줍음이 많았는데, 우리랑 같이 그 모든 일을 겪고 나서 진짜 영웅이 됐어요.<p>지금은 꽃잎 마을 집에 돌아가 있지만, 분명 또 모험을 떠나고 싶어서 근질근질할 거예요!<k>
 
 That's Admiral Bobbery, the toughest old sailor in Rogueport.<p>He loves watching the ships down at the harbor, just waiting for the next voyage.<k>
-Bobbery 제독이에요. Rogueport에서 제일 강인한 늙은 뱃사람이죠.<p>항구에서 배를 바라보며 다음 항해를 기다리는 걸 좋아해요.<k>
+Bobbery 제독이에요. 부랑배 타운에서 제일 강인한 늙은 뱃사람이죠.<p>항구에서 배를 바라보며 다음 항해를 기다리는 걸 좋아해요.<k>
 
 That's our little Yoshi! He hatched right in Glitzville and already thinks he's the champion of the world.<p>Careful, Mario! If you let him talk, he'll claim he did all the fighting!<k>
-우리 꼬마 요시예요! Glitzville에서 막 태어났는데 벌써 자기가 세계 챔피언인 줄 알아요.<p>조심해요, 마리오! 말하게 두면 싸움은 전부 자기가 했다고 할걸요!<k>
+우리 꼬마 요시예요! 우롱 거리에서 막 태어났는데 벌써 자기가 세계 챔피언인 줄 알아요.<p>조심해요, 마리오! 말하게 두면 싸움은 전부 자기가 했다고 할걸요!<k>
 
 That's Madame Flurrie, the great star of the stage!<p>She's taking a breather out here in the woods to rehearse her next big role.<k>
 Flurrie 부인이에요, 무대의 대스타죠!<p>여기 숲에서 잠깐 쉬면서 다음 큰 배역을 연습하고 있어요.<k>
 
 That's Vivian! She's sweet, brave, and a total powerhouse with fire magic.<p>It's so nice seeing her happy and at peace here in Twilight Town.<k>
-Vivian이에요! 착하고 용감하고, 불꽃 마법은 완전 최강이에요.<p>여기 Twilight Town에서 행복하고 편안하게 지내는 걸 보니 정말 좋아요.<k>
+Vivian이에요! 착하고 용감하고, 불꽃 마법은 완전 최강이에요.<p>여기 어둑어둑 마을에서 행복하고 편안하게 지내는 걸 보니 정말 좋아요.<k>
 
 That's Ms. Mowz, the elusive badge-hunting thief!<p>She says she's just browsing this side of town, so maybe keep an eye on your pockets, Mario.<k>
 Ms. Mowz예요. 배지를 노리는 신출귀몰한 도둑이죠!<p>그냥 이쪽 동네를 구경하는 중이래요. 그러니 주머니 조심해요, 마리오.<k>
@@ -122,7 +122,7 @@ That's Huff N. Puff, the giant cloud ruler from Flower Fields.<p>Careful of all 
 Huff N. Puff예요. Flower Fields를 다스리는 거대한 구름이죠.<p>상대할 거라면 Tuff Puff들을 조심해요!<k>
 
 That's Crystal King, the icy ruler of the Crystal Palace.<p>He looks chilly enough to freeze Rogueport solid!<k>
-Crystal King이에요. Crystal Palace의 얼음 같은 지배자죠.<p>Rogueport를 꽁꽁 얼려 버릴 만큼 차가워 보여요!<k>
+Crystal King이에요. Crystal Palace의 얼음 같은 지배자죠.<p>부랑배 타운을 꽁꽁 얼려 버릴 만큼 차가워 보여요!<k>
 
 That's Kammy Koopa, Bowser's right-hand Magikoopa.<p>She's sneaky, stubborn, and always cooking up trouble.<k>
 Kammy Koopa예요. 쿠파의 오른팔인 Magikoopa죠.<p>교활하고 고집 세고, 늘 말썽을 꾸미고 있어요.<k>
@@ -181,8 +181,8 @@ That's Bowser Jr., flying around in his Junior Clown Car!<p>He's a total brat, b
 That's Bowser, glowing with Royal Sticker power!<p>He looks way tougher than usual, so come prepared, Mario!<k>
 로열 스티커의 힘으로 빛나는 쿠파예요!<p>평소보다 훨씬 강해 보이니까 단단히 준비하고 와요, 마리오!<k>
 
-That's a Toad who collects Things--odd objects from another world!<p>They're pricey, but each one unleashes a huge attack in battle.<k>
-물건을 모으는 Toad예요. 다른 세상에서 온 신기한 것들이죠!<p>비싸지만, 하나하나가 배틀에서 엄청난 공격을 해요.<k>
+That's a Toad who collects Things--odd objects from another world!<p>They're pricey, but each one unleashes a huge attack in battle.<p>He only has one of each, though, and once you use a Thing, it's gone for good. Choose carefully, Mario!<k>
+물건을 모으는 Toad예요. 다른 세상에서 온 신기한 것들이죠!<p>비싸지만, 하나하나가 배틀에서 엄청난 공격을 해요.<p>하지만 다 하나씩밖에 없고, 한 번 쓰면 영영 사라져요. 잘 골라요, 마리오!<k>
 
 That's Chan, one of The Master's students from the dojo in Toad Town.<p>He's a Buzzy Beetle, so his shell is super tough. Jump on him to flip him over!<k>
 저건 찬이야. 키노피오 타운 도장에서 온 사범님의 제자 중 하나지.<p>등껍질이 엄청 단단해. 밟아서 뒤집어 버려!<k>
@@ -195,15 +195,15 @@ That's The Master! He runs the dojo in Toad Town, and he's, like, a total legend
 
 # pc_gc_grubba
 That's Grubba, the Glitz Pit's promoter. He books every match in the place and takes a nice cut of each.<p>I don't trust him one bit, Mario, but he sure knows how to put on a show!<k>
-Grubba예요. Glitz Pit의 프로모터죠. 여기 모든 시합을 짜고, 매번 짭짤하게 떼어 가요.<p>난 조금도 못 믿겠지만, 마리오, 쇼 하나는 정말 잘 만든다니까요!<k>
+Grubba예요. 투기장의 프로모터죠. 여기 모든 시합을 짜고, 매번 짭짤하게 떼어 가요.<p>난 조금도 못 믿겠지만, 마리오, 쇼 하나는 정말 잘 만든다니까요!<k>
 
 # pc_gc_jolene
 That's Jolene, the Glitz Pit's receptionist. She books your matches and hands out the fight money.<p>She's, like, super organized. I bet she knows exactly where you rank!<k>
-Jolene이에요. Glitz Pit의 접수원이죠. 시합을 잡아 주고 대전료를 나눠 줘요.<p>완전 꼼꼼해요. 마리오 순위도 정확히 알고 있을걸요!<k>
+Jolene이에요. 투기장의 접수원이죠. 시합을 잡아 주고 대전료를 나눠 줘요.<p>완전 꼼꼼해요. 마리오 순위도 정확히 알고 있을걸요!<k>
 
 # pc_mu_prince
 That's Prince Mush, Jolene's brother and the Glitz Pit's champion before Rawk Hawk.<p>He's back in training and itching for a rematch. Be ready, Mario!<k>
-프린스 머시예요. Jolene의 동생이고, Rawk Hawk 이전의 Glitz Pit 챔피언이었죠.<p>다시 훈련하면서 재대결만 벼르고 있어요. 각오해요, 마리오!<k>
+프린스 머시예요. Jolene의 동생이고, Rawk Hawk 이전의 투기장 챔피언이었죠.<p>다시 훈련하면서 재대결만 벼르고 있어요. 각오해요, 마리오!<k>
 
 # pb_usher
 That's a Pianta who runs the Box Office from the Pianta Parlor's door.<p>He sells the tickets and keeps track of this week's bill. Pretty handy!<k>
@@ -231,7 +231,7 @@ Trouble 때문에 도움이 필요한 사람이에요.<p>도와주면 보상은 
 
 # pg_rawk_hawk
 That's Rawk Hawk, the Glitz Pit's champ until you took his belt.<p>He says he's training to win it back. With that ego, I bet he trains in front of a mirror!<k>
-Rawk Hawk예요. 마리오가 벨트를 뺏기 전까지 Glitz Pit 챔피언이었죠.<p>벨트를 되찾으려고 훈련 중이래요. 저 자존심이면 분명 거울 앞에서 훈련할걸요!<k>
+Rawk Hawk예요. 마리오가 벨트를 뺏기 전까지 투기장 챔피언이었죠.<p>벨트를 되찾으려고 훈련 중이래요. 저 자존심이면 분명 거울 앞에서 훈련할걸요!<k>
 
 # pc_we_stage
 That's a stagehand. He's building new sets for the plaza's stage.<p>He'll let you build a room of your own, or play one somebody else made. Talk about a hands-on job!<k>
@@ -239,7 +239,7 @@ That's a stagehand. He's building new sets for the plaza's stage.<p>He'll let yo
 
 # pc_we_pit
 That's the Pit's attendant. He keeps watch over the pipe down to the Pit of 100 Trials.<p>Ask him about going even deeper. Like, way deeper. Gulp...<k>
-Pit 관리인이에요. Pit of 100 Trials로 내려가는 토관을 지키고 있어요.<p>더 깊이 내려가는 것도 물어봐요. 진짜, 엄청 깊이요. 꿀꺽...<k>
+Pit 관리인이에요. 100층 던전으로 내려가는 토관을 지키고 있어요.<p>더 깊이 내려가는 것도 물어봐요. 진짜, 엄청 깊이요. 꿀꺽...<k>
 
 # pc_we_door
 That's the stage manager. He runs the show here by the Thousand-Year Door.<p>He can send us back into any chapter we've played. Encore, Mario! Encore!<k>
@@ -247,7 +247,7 @@ That's the stage manager. He runs the show here by the Thousand-Year Door.<p>He 
 
 # pc_we_clerk
 That's the Glitz Pit's clerk. He books fights for anyone who walks in.<p>A career, the endless ring, boss rushes... He's got a match for every mood!<k>
-Glitz Pit 접수 담당이에요. 찾아오는 누구에게나 시합을 잡아 줘요.<p>커리어, 끝없는 링, 보스 러시... 어떤 기분이든 딱 맞는 시합이 있어요!<k>
+투기장 접수 담당이에요. 찾아오는 누구에게나 시합을 잡아 줘요.<p>커리어, 끝없는 링, 보스 러시... 어떤 기분이든 딱 맞는 시합이 있어요!<k>
 
 # pc_trial_coach
 That's the field trials coach. He times partners' field skills all over the world.<p>Bronze, silver and gold medals... Just watch, Mario. I'm going for gold!<k>
@@ -259,7 +259,7 @@ That's a reporter. Reporters pay good coins for the right photo.<p>Get a great s
 
 # pc_rsh_det
 That's a detective who rides the Excess Express. A blue Toad with a nose for clues!<p>There's a new mystery every ride. Help him crack it, Mario. Elementary!<k>
-Excess Express를 타고 다니는 탐정이에요. 단서 냄새를 잘 맡는 파란 Toad죠!<p>탈 때마다 새로운 미스터리가 있어요. 같이 풀어 줘요, 마리오. 이 정도는 기본이죠!<k>
+리치리치 익스프레스를 타고 다니는 탐정이에요. 단서 냄새를 잘 맡는 파란 Toad죠!<p>탈 때마다 새로운 미스터리가 있어요. 같이 풀어 줘요, 마리오. 이 정도는 기본이죠!<k>
 
 # pc_rsh_wit1
 That's a Toad who saw something on this train. He's one of the detective's witnesses.<p>Ask him what he knows, then report back. Every clue counts!<k>

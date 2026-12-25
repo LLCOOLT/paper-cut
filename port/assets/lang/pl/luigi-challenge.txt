@@ -1,0 +1,28 @@
+# luigi-challenge: Luigi's challenge (port/include/port/luigi_challenge.h); see tools/port/gen_lang.py
+
+Luigi's challenge
+Wyzwanie Luigiego
+
+Mario never levels up. In return, every badge costs 1 BP and he starts with more BP. It doesn't change who you play as.
+Mario nigdy nie awansuje. W zamian każda odznaka kosztuje 1 BP, a na start ma więcej BP. Nie zmienia to postaci, którą grasz.
+
+Starting BP
+Początkowe BP
+
+Set once, when the challenge starts on a file: more BP than that is kept. Turned off, BP and costs go back, and badges that no longer fit come off.
+Ustalane raz, gdy wyzwanie zaczyna się w pliku: jeśli masz więcej BP, zostają. Po wyłączeniu BP i koszty wracają, a odznaki, które się nie mieszczą, zostają zdjęte.
+
+Mario has %d BP, and every badge costs 1. No more level-ups.
+Mario ma %d BP, a każda odznaka kosztuje 1. Koniec z awansami.
+
+It's off: Mario's BP and the badges' costs are back.
+Wyłączone: BP Mario i koszty odznak wróciły.
+
+It's off: Mario's BP and the badges' costs are back. Badges that no longer fit were taken off.
+Wyłączone: BP Mario i koszty odznak wróciły. Odznaki, które się nie mieściły, zostały zdjęte.
+
+No level-ups, but every badge costs 1 BP and you start with more BP.
+Bez awansów, ale każda odznaka kosztuje 1 BP i zaczynasz z większą liczbą BP.
+
+No level-ups, but every badge costs 1 BP: Settings, Adventure, Challenges, Rule sets.
+Bez awansów, ale każda odznaka kosztuje 1 BP: Ustawienia, Przygoda, Wyzwania, Zestawy zasad.

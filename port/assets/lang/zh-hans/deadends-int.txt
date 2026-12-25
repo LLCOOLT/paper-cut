@@ -31,5 +31,5 @@ Not in a room.
 Online room
 联机房间
 
-Leave the room you play in online, from anywhere (the Start menu's Online page has it too).
-随时离开你正在联机游玩的房间（开始菜单的「联机」页面也有）。
+Leave the room you play in online, from anywhere (the Start menu's Multiplayer page has it too).
+随时离开你正在联机游玩的房间（开始菜单的「多人游戏」页面也有）。

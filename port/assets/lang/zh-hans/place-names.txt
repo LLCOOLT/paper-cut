@@ -3,17 +3,14 @@
 Place name on every area entry
 每次进入区域都显示地名
 
-The area's name comes up in its banner each time you walk into an area, as in the remake, not only the first time.
-像重制版一样，每次进入一个区域时都会在横幅上显示区域名称，而不只是第一次。
-
 Remake place names
 重制版地名
 
-Places the remake renamed go by its names: the Rogueport Sewers are Rogueport Underground in the banner, the maps and the Journal.
-重制版改过名字的地方使用它的名称：Rogueport Sewers 在横幅、地图和日志中称为 Rogueport 地下。
+The Rogueport Sewers are called Rogueport Underground, as in the remake. With your own remake linked, every place it renamed goes by its name.
+下水道（Rogueport Sewers）和重制版一样称为恶棍镇地下。链接你自己的重制版后，它改过名字的地方都使用它的名称。
 
 Rogueport Underground
-Rogueport 地下
+恶棍镇地下
 
 Place names
 地名

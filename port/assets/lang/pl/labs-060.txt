@@ -238,17 +238,17 @@ Pokoje w Twojej sieci
 Find and join rooms on your own network without a code.
 Znajduj pokoje w swojej sieci i dołączaj bez kodu.
 
-Meet other players in a shared Rogueport before playing; once on: the Online page.
-Spotykaj innych graczy we wspólnym Rogueport przed grą; po włączeniu: strona Online.
+Meet other players in a shared Rogueport before playing; once on: the Multiplayer page.
+Spotykaj innych graczy we wspólnym Rogueport przed grą; po włączeniu: strona Gra wieloosobowa.
 
 Friends and letters
 Znajomi i listy
 
-Players you played with are remembered, to invite again or write letters to; once on: the Online page.
-Gracze, z którymi grałeś, są zapamiętywani, by zaprosić ich znów lub pisać do nich listy; po włączeniu: strona Online.
+Players you played with are remembered, to invite again or write letters to; once on: the Multiplayer page.
+Gracze, z którymi grałeś, są zapamiętywani, by zaprosić ich znów lub pisać do nich listy; po włączeniu: strona Gra wieloosobowa.
 
-Hides room codes and names on screen while you stream; once on: the Online page.
-Ukrywa kody i nazwy pokojów na ekranie podczas streamu; po włączeniu: strona Online.
+Hides room codes and names on screen while you stream; once on: the Multiplayer page.
+Ukrywa kody i nazwy pokojów na ekranie podczas streamu; po włączeniu: strona Gra wieloosobowa.
 
 Choose whom to watch
 Wybierz, kogo oglądać

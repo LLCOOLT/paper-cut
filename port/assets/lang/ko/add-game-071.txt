@@ -1,0 +1,19 @@
+# Add a game's picked file read behind a stage, and why it couldn't be added (port/settings/launcher_ui.cpp queuePicked, port/settings/features/your_games.cpp), in 한국어: an English line, then its translation, then a blank line.
+
+Adding the game
+게임을 추가하는 중
+
+Reading your disc image, on this device only. A slower device takes a while.
+디스크 이미지를 읽는 중입니다(이 기기 안에서만). 느린 기기에서는 시간이 걸립니다.
+
+Paper Cut can't read that file. If it's on a memory card, a USB drive or in a cloud folder, copy it to the device's own storage, then add it again.
+Paper Cut이 그 파일을 읽을 수 없습니다. 메모리 카드, USB 드라이브 또는 클라우드 폴더에 있다면 기기 자체 저장소로 복사한 뒤 다시 추가하세요.
+
+That disc image can't be opened. It may be damaged or not fully copied: copy it again, or check it in Dolphin, then add it again.
+그 디스크 이미지를 열 수 없습니다. 손상되었거나 끝까지 복사되지 않았을 수 있습니다. 다시 복사하거나 Dolphin에서 확인한 뒤 다시 추가하세요.
+
+Linking Super Paper Mario...
+슈퍼 페이퍼 마리오를 연결하는 중...
+
+Looking at the folder...
+폴더를 살펴보는 중...

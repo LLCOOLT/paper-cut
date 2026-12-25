@@ -1,0 +1,14 @@
+# Play as from Super Paper Mario's sprites (port/src/common/spm_playas_pc.c, port/settings/features/spm_playas.cpp). An English line, then its translation, then a blank line.
+
+Super Paper Mario sprites
+슈퍼 페이퍼 마리오 스프라이트
+
+With your Super Paper Mario linked, Luigi, Peach and Bowser are drawn from its sprites: their hurt, thinking, sitting, stylish and more poses are that game's. Wardrobe colours, costumes and character packs keep the usual sprites.
+슈퍼 페이퍼 마리오를 연결하면 루이지, 피치, 쿠파가 그 게임의 스프라이트로 그려집니다. 다쳤을 때, 생각할 때, 앉을 때, 스타일리시 등의 포즈가 그 게임의 것이 됩니다. 옷장 색, 코스튬, 캐릭터 팩은 평소 스프라이트를 유지합니다.
+
+Mario now moves as in your Super Paper Mario.
+이제 마리오가 슈퍼 페이퍼 마리오처럼 움직입니다.
+
+Its sprites: Settings, Adventure, Style and hero, Play as.
+스프라이트: 설정, 모험, 스타일과 주인공, 플레이 캐릭터.
+

@@ -17,13 +17,13 @@ The trophy room
 奖杯室
 
 Walk Rogueport's streets with other players: you see them on the map you're on. No battles together; each of you plays their own game.
-与其他玩家一起逛 Rogueport 的街道：你能看到同一地图上的他们。不能一起战斗；每人玩自己的游戏。
+与其他玩家一起逛恶棍镇的街道：你能看到同一地图上的他们。不能一起战斗；每人玩自己的游戏。
 
 Walk Glitzville with other players: you see them on the map you're on. No battles together; each of you plays their own game.
-与其他玩家一起逛 Glitzville：你能看到同一地图上的他们。不能一起战斗；每人玩自己的游戏。
+与其他玩家一起逛乌龙街：你能看到同一地图上的他们。不能一起战斗；每人玩自己的游戏。
 
 Meet other players in the trophy room under Rogueport, each with their own trophies.
-在 Rogueport Underground 的奖杯室与其他玩家见面，每人展示自己的奖杯。
+在恶棍镇地下的奖杯室与其他玩家见面，每人展示自己的奖杯。
 
 Go to the trophy room
 前往奖杯室
@@ -113,7 +113,7 @@ Hub lobbies...
 聚集地大厅...
 
 Walk Rogueport, Glitzville or the trophy room with up to 15 other players: emotes and set phrases, no battles.
-与最多 15 名其他玩家一起逛 Rogueport、Glitzville 或奖杯室：表情和固定短语，没有战斗。
+与最多 15 名其他玩家一起逛恶棍镇、乌龙街或奖杯室：表情和固定短语，没有战斗。
 
 Friends...
 好友...
@@ -185,7 +185,7 @@ A moment: one at a time.
 稍等：一次一个。
 
 Every Rogueport, Glitzville and trophy room hub is full: try again later.
-Rogueport、Glitzville 和奖杯室的聚集地都已满：请稍后再试。
+恶棍镇、乌龙街和奖杯室的聚集地都已满：请稍后再试。
 
 Leave the room first: you can't be in a room and a hub at once.
 请先离开房间：不能同时在房间和聚集地里。

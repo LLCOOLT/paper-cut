@@ -2,7 +2,7 @@
 # (tools/port/gen_lang.py makes port/settings/lang_tables.inc.)
 
 You got a badge from the parcel!
-¡Recibiste una medalla del paquete!
+¡Recibiste una medalla\ndel paquete!
 
-You got %d badges from the parcel!
-¡Recibiste %d medallas del paquete!
+You got %d badges\nfrom the parcel!
+¡Recibiste %d medallas\ndel paquete!

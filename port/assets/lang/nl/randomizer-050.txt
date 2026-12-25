@@ -23,7 +23,7 @@ Palace Skip
 Paleis-skip
 
 Yoshi Skip: the west sewers' gap to Twilight Town's and Fahr Outpost's pipes without Yoshi. Early Ultra Hammer: Rogueport's roof chest with the Super Boots' spin jump. Palace Skip: from the palace's first rooms to the Shadow Queen. Paper Cut's open world only; the TTYD AP mod's logic has its own.
-Yoshi-skip: de kloof in het westelijke riool naar de buizen van Twilight Town en Fahr Outpost zonder Yoshi. Vroege Ultra Hammer: de kist op het dak in Rogueport met de Spin Jump van de Super Boots. Paleis-skip: van de eerste kamers van het paleis naar de Shadow Queen. Alleen de open wereld van Paper Cut; de logica van de TTYD AP-mod heeft zijn eigen.
+Yoshi-skip: de kloof in het westelijke riool naar de buizen van Duisterdorp en Guurlanden zonder Yoshi. Vroege Ultra Hammer: de kist op het dak in Boevechem met de Spin Jump van de Super Boots. Paleis-skip: van de eerste kamers van het paleis naar de Shadow Queen. Alleen de open wereld van Paper Cut; de logica van de TTYD AP-mod heeft zijn eigen.
 
 Preset
 Voorinstelling
@@ -58,8 +58,14 @@ De seed en instellingen zijn die van de permalink.
 One text for the seed and every choice that makes the game: share it, and the same game comes out on any computer or phone of the same version.
 Eén tekst voor de seed en elke keuze die het spel maakt: deel hem, en hetzelfde spel komt eruit op elke computer of telefoon met dezelfde versie.
 
-Not a permalink (they start with PC1-).
-Geen permalink (die beginnen met PC1-).
+Not a permalink (they start with PC and a number, like PC1-).
+Geen permalink (die beginnen met PC en een getal, zoals PC1-).
+
+This permalink is from a newer Paper Cut: update to play it.
+Deze permalink komt uit een nieuwere Paper Cut: werk bij om hem te spelen.
+
+An older seed: its places are as in 0.7.0 and before. A new seed uses the newest logic.
+Een oudere seed: de plaatsen zijn zoals in 0.7.0 en eerder. Een nieuwe seed gebruikt de nieuwste logica.
 
 Not a permalink: its settings can't be read.
 Geen permalink: de instellingen zijn niet te lezen.
@@ -161,7 +167,7 @@ Shuffle the chapter gates
 Hoofdstukpoorten schudden
 
 The sewers' four chapter pipes (to Petal Meadows, Boggly Woods, Twilight Town and Fahr Outpost) lead to one another's chapters, both ways, by the seed; each pipe still needs what its own room needs, and the logic places the items by where the pipes lead. The spoiler log says which goes where.
-De vier hoofdstukbuizen in het riool (naar Petal Meadows, Boggly Woods, Twilight Town en Fahr Outpost) leiden naar elkaars hoofdstukken, in beide richtingen, volgens de seed; elke buis vraagt nog steeds wat zijn eigen kamer vraagt, en de logica plaatst de voorwerpen naar waar de buizen heen leiden. Het spoilerlog zegt welke waar heen gaat.
+De vier hoofdstukbuizen in het riool (naar Bloesemwoude, Warwoud, Duisterdorp en Guurlanden) leiden naar elkaars hoofdstukken, in beide richtingen, volgens de seed; elke buis vraagt nog steeds wat zijn eigen kamer vraagt, en de logica plaatst de voorwerpen naar waar de buizen heen leiden. Het spoilerlog zegt welke waar heen gaat.
 
 Glitchless: every item where the game can be played to it. Tricks: the chosen tricks count too. No logic: items anywhere; a seed may not be finishable.
 Zonder glitches: elk voorwerp waar het spel er heen te spelen is. Trucs: de gekozen trucs tellen ook. Geen logica: voorwerpen overal; een seed is misschien niet uit te spelen.

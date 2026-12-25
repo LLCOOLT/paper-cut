@@ -1,0 +1,7 @@
+# great-tree-music, the game's text and the Start menu in the JP release's font: see tools/port/gen_lang.py
+
+Great Tree music
+えらい木の　おんがく
+
+After chapter 2, the Great Tree plays its own music again instead of the Punis' theme, as in the remake. The Palace of Shadow's music plays on through ordinary fights.
+２しょうの　あと　えらい木では　プニたちの　テーマでは　なく　えらい木の　おんがくが　ながれます　リメイクと　おなじです　やみのきゅうでんの　おんがくは　ふつうの　バトルでも　つづきます

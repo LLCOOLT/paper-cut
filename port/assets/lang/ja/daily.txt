@@ -72,8 +72,17 @@ Show the board
 The board's answer wasn't understood.
 ボードの返事を読めませんでした。
 
+This version's results board isn't available yet. No time was sent.
+このバージョンの結果ボードはまだ使えません。タイムは送信されていません。
+
 Today's seed, rules and board: on the full page's Modes tab.
 今日のシードとルール、ボードは設定ページのモードタブにあります。
 
 (you)
 (あなた)
+
+This file doesn't count
+このファイルは対象外です
+
+This file has a daily seed, but not the day's other choices: its time doesn't count for the day.
+このファイルは日がわりのシードですが、ほかの設定がその日のものとちがうため、タイムは記録されません。

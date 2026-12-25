@@ -15,11 +15,11 @@ En una sala, cada jugador juega su propia aventura en lugar de la del anfitrión
 Watching online games
 Ver partidas en línea
 
-Join a room to watch its players instead of playing; once on: Watch... on the Online page.
-Únete a una sala para ver a sus jugadores en lugar de jugar; una vez activado: Ver... en la página En línea.
+Join a room to watch its players instead of playing; once on: Watch... on the Multiplayer page.
+Únete a una sala para ver a sus jugadores en lugar de jugar; una vez activado: Ver... en la página Multijugador.
 
 Party games online
 Juegos de fiesta en línea
 
-Versus, the raid boss, a boss rush, the quiz, card duels, bingo and a dungeon master in a room; once on: Party... on the Online page.
-Versus, el jefe de incursión, una carrera de jefes, el concurso, duelos de cartas, bingo y un amo del calabozo en una sala; una vez activado: Fiesta... en la página En línea.
+Versus, the raid boss, a boss rush, the quiz, card duels, bingo and a dungeon master in a room; once on: Party... on the Multiplayer page.
+Versus, el jefe de incursión, una carrera de jefes, el concurso, duelos de cartas, bingo y un amo del calabozo en una sala; una vez activado: Fiesta... en la página Multijugador.

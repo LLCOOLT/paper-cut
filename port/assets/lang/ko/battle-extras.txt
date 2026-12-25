@@ -11,7 +11,7 @@ Paper Cut badge set
 Paper Cut 배지 세트
 
 Twelve new badges, each mixing two or three of the game's, sold by a Toad in Rogueport's plaza after the prologue. A save holding them no longer works on a GameCube.
-게임 배지 두세 개를 섞은 새 배지 12개로, 프롤로그 이후 Rogueport 광장의 Toad이(가) 팝니다. 이 배지를 가진 세이브는 GameCube에서 더 이상 작동하지 않습니다.
+게임 배지 두세 개를 섞은 새 배지 12개로, 프롤로그 이후 부랑배 타운 광장의 Toad이(가) 팝니다. 이 배지를 가진 세이브는 GameCube에서 더 이상 작동하지 않습니다.
 
 Paper Cut badges
 Paper Cut 배지
@@ -44,7 +44,7 @@ Badge
  (%d BP, 코인 %d개)
 
 Make a badge out of up to four of the game's badges: it does all they do, for the BP they cost together (one less for each past the first). The Paper Cut merchant in Rogueport's plaza sells it.
-게임 배지 최대 4개로 배지를 만듭니다: 모든 효과를 가지며, BP는 합계(첫 번째 이후 하나마다 1 적게)입니다. Rogueport 광장의 Paper Cut 상인이 팝니다.
+게임 배지 최대 4개로 배지를 만듭니다: 모든 효과를 가지며, BP는 합계(첫 번째 이후 하나마다 1 적게)입니다. 부랑배 타운 광장의 Paper Cut 상인이 팝니다.
 
 Effect
 효과

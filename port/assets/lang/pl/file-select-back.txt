@@ -1,0 +1,18 @@
+# Back to file select (port/src/aurora/pause_quit_aurora.c, the Start menu's Quit tab): an English line, then its translation, then a blank line.
+# (tools/port/gen_lang.py makes port/settings/lang_tables.inc.)
+
+Back to file select
+Do wyboru pliku
+
+The file select, without the launcher.
+Wybór pliku, bez launchera.
+
+On its way to the file select...
+W drodze do wyboru pliku...
+
+Back to file select or the launcher, or quit Paper Cut. It asks first, and says if there is progress since your last save.
+Wróć do wyboru pliku lub launchera albo zakończ Paper Cut. Najpierw zapyta i powie, czy jest postęp od ostatniego zapisu.
+
+Back to file select or the launcher. It asks first, and says if there is progress since your last save.
+Wróć do wyboru pliku lub launchera. Najpierw zapyta i powie, czy jest postęp od ostatniego zapisu.
+

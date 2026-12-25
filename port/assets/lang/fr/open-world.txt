@@ -66,9 +66,38 @@ Une fois là-haut, impossible de redescendre avant d'avoir fini le travail.<p>Ra
 The lid won't budge.<p>Maybe it will open once things around here have settled down.<k>
 Le couvercle ne bouge pas.<p>Le coffre s'ouvrira peut-être quand tout se sera calmé par ici.<k>
 
+The door is open, and Mario still has the key.<p>The locked door in the main hall needs one first!<k>
+La porte est ouverte, et Mario a toujours la clé.<p>La porte verrouillée du grand hall en a besoin d'abord !<k>
+
+A key had gone into the wrong lock. Here it is again.
+Une clé avait fini dans la mauvaise serrure. La revoici.
+
 The goal: this many Crystal Stars, from any chapters. The logic makes sure that many can be reached; a notice says when they are. The others may need items that lie past the goal.
 L'objectif : ce nombre de Gemmes Étoile, de n'importe quels chapitres. La logique garantit qu'on peut les atteindre ; un message le signale quand c'est fait. Les autres peuvent demander des objets qui se trouvent au-delà de l'objectif.
 
 The open world's seed can't be made: this file is the game's own story.
 La graine du monde ouvert ne peut pas être créée : cette partie suit l'histoire du jeu.
 
+You have a bad feeling about this...<p>Something you'll need after this fight isn't with you yet!<k>
+Tu as un mauvais pressentiment...<p>Il te manque encore quelque chose dont tu auras besoin après ce combat !<k>
+
+Go on anyway?
+Continuer quand même ?
+
+Turn back
+Faire demi-tour
+
+Keep going
+Continuer
+
+The key fits, but this door isn't meant to open yet.<p>Win more matches first!<k>
+La clé convient, mais cette porte ne doit pas encore s'ouvrir.<p>Gagne d'abord d'autres combats !<k>
+
+Lost? The Journal's map always takes Mario back to Rogueport.
+Perdu ? La carte du journal ramène toujours Mario à Port-Lacanaïe.
+
+This seed had put an item out of reach. Here it is.
+Cette seed avait mis un objet hors d'atteinte. Le voici.
+
+Your name's thief waits past this town's east gate.
+Le voleur de ton nom attend derrière la porte est de ce village.

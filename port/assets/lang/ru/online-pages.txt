@@ -1,0 +1,55 @@
+# The Multiplayer page's short pages (port/src/aurora/pause_online_pages.inc), in Русский: an English line, then its translation, then a blank line.
+
+Seats...
+Места...
+
+Who plays whom, Brothers mode and the team bonus.
+Кто есть кто, режим «Братья» и командный бонус.
+
+Party and more...
+Пати и другое...
+
+Party games and other ways to play.
+Игры для компании и другие способы играть.
+
+Options...
+Параметры...
+
+Settings, help and a report for a problem.
+Настройки, справка и отчёт о проблеме.
+
+Other ways...
+Другие способы...
+
+On this network, by address, or only to watch.
+В этой сети, по адресу или только смотреть.
+
+Online options...
+Параметры онлайна...
+
+Your name, streamer mode and who can find your room.
+Имя, режим стримера и кто найдёт твою комнату.
+
+Streamer mode, see-through players and more.
+Режим стримера, прозрачные игроки и другое.
+
+No rooms on this network
+В этой сети нет комнат
+
+Play with a friend again, no code needed.
+Снова играй с другом, код не нужен.
+
+Your own room together, with no code.
+Своя комната на двоих, без кода.
+
+A room with a code for your friends: up to four play.
+Комната с кодом для друзей: играют до четырёх.
+
+Give your friends this address: Online, Other ways, then Join by address.
+Дай друзьям этот адрес: «Онлайн», «Другие способы», затем «Присоединиться по адресу».
+
+Playing on %s's rules: Multiplayer, Options, Rules lists them.
+Игра по правилам %s: их список — «Мультиплеер», «Параметры», «Правила».
+
+The room's code, the invite link and your friends.
+Код комнаты, ссылка-приглашение и друзья.

@@ -524,8 +524,8 @@ Keeps a save state of each room and battle as you enter it; on the Game Over scr
 Remake balance
 Баланс ремейка
 
-The remake's battle numbers: Star Power fills as it does there (more from the crowd; less from commands, Danger and BINGO), Power Bounce's timing narrows twice as fast, First Attack costs 0 BP, and Hammer Throw always does 2 damage, through defense.
-Боевые числа ремейка: Star Power копится как там (больше от публики, меньше от команд, Danger и BINGO), тайминг Power Bounce сужается вдвое быстрее, First Attack стоит 0 BP, а Hammer Throw всегда наносит 2 урона сквозь защиту.
+The remake's battle numbers: Star Power fills as it does there (more from the crowd; less from commands, Danger and BINGO), First Attack costs 0 BP, and Hammer Throw goes through defense, equally strong with every hammer.
+Боевые числа ремейка: Star Power копится как там (больше от публики, меньше от команд, Danger и BINGO), First Attack стоит 0 BP, а Hammer Throw бьёт сквозь защиту, одинаково сильно с любым молотом.
 
 Pit of 100 Trials extras
 Дополнения Pit of 100 Trials
@@ -1019,8 +1019,8 @@ The game crashed last time
 Copy report
 Скопировать отчёт
 
-Your saves are kept the same as in a folder in iCloud Drive (pick the TTYD folder the Mac version uses to share them). The newer copy of each save wins; replaced saves are kept in Backups.
-Твои сохранения совпадают с папкой в iCloud Drive (выбери папку TTYD, которую использует версия для Mac, чтобы делиться ими). Побеждает более новая копия каждого сохранения; заменённые хранятся в Backups.
+Your saves are kept the same as in a folder in iCloud Drive (pick the TTYD folder the Mac version uses to share them). When both copies changed, you're asked which to keep; the other is kept in Backups.
+Твои сохранения совпадают с папкой в iCloud Drive (выбери папку TTYD, которую использует версия для Mac, чтобы делиться ими). Если изменились обе копии, тебя спросят, какую оставить; другая сохранится в Backups.
 
 Choose another iCloud Drive folder
 Выбрать другую папку iCloud Drive
@@ -1028,11 +1028,11 @@ Choose another iCloud Drive folder
 Choose an iCloud Drive folder
 Выбрать папку iCloud Drive
 
-Your saves are kept the same as in iCloud Drive's TTYD folder (choose that folder on an iPhone or iPad to share them). The newer copy of each save wins; replaced saves are kept in Backups.
-Твои сохранения совпадают с папкой TTYD в iCloud Drive (выбери эту папку на iPhone или iPad, чтобы делиться ими). Побеждает более новая копия каждого сохранения; заменённые хранятся в Backups.
+Your saves are kept the same as in iCloud Drive's TTYD folder (choose that folder on an iPhone or iPad to share them). When both copies changed, you're asked which to keep; the other is kept in Backups.
+Твои сохранения совпадают с папкой TTYD в iCloud Drive (выбери эту папку на iPhone или iPad, чтобы делиться ими). Если изменились обе копии, тебя спросят, какую оставить; другая сохранится в Backups.
 
-Your saves are kept the same as in a folder a sync service keeps the same across computers: OneDrive, Dropbox, Google Drive, Syncthing, or iCloud for Windows' iCloud Drive (its TTYD folder, to share them with a Mac or an iPhone). The newer copy of each save wins; replaced saves are kept in Backups.
-Твои сохранения совпадают с папкой, которую сервис синхронизации держит одинаковой на разных компьютерах: OneDrive, Dropbox, Google Drive, Syncthing или iCloud Drive из iCloud для Windows (его папка TTYD — чтобы делиться с Mac или iPhone). Побеждает более новая копия каждого сохранения; заменённые хранятся в Backups.
+Your saves are kept the same as in a folder a sync service keeps the same across computers: OneDrive, Dropbox, Google Drive, Syncthing, or iCloud for Windows' iCloud Drive (its TTYD folder, to share them with a Mac or an iPhone). When both copies changed, you're asked which to keep; the other is kept in Backups.
+Твои сохранения совпадают с папкой, которую сервис синхронизации держит одинаковой на разных компьютерах: OneDrive, Dropbox, Google Drive, Syncthing или iCloud Drive из iCloud для Windows (его папка TTYD — чтобы делиться с Mac или iPhone). Если изменились обе копии, тебя спросят, какую оставить; другая сохранится в Backups.
 
 Save states are not available in this build yet.
 Сохранения состояния пока недоступны в этой сборке.

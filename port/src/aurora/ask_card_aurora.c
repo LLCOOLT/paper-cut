@@ -1,5 +1,6 @@
 /* One question over the field, in the game's own window: port/include/port/ask_card.h */
 #include "port/ask_card.h"
+#include "port/field_ask.h"
 #include "port/button_markup.h"
 #include "port/menu_buttons.h"
 #include "port/menu_tap.h"
@@ -177,6 +178,12 @@ static void show(void) {
     fflush(stdout);
 }
 
+void portAskCardClose(const char* id) {
+    if (sState != 0 && strcmp(sCard.id, id) == 0) {
+        finish(-1, "answered elsewhere");
+    }
+}
+
 void portAskCardFrame(void) {
     portTryChangesFrame();
     portCheckinFrame();
@@ -226,6 +233,7 @@ void portAskCardPad(PADStatus* pads) {
     static u16 sHeld = 0xFFFF, sSwallow;
     u16 now = 0, pressed;
     int i;
+    portFieldAskPad(pads); /* (a friend's ask, a call: port/field_ask.h) */
     if (sState != 1) {
         if (sSwallow != 0) {
             u16 still = 0;

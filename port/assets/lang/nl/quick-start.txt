@@ -5,13 +5,13 @@ Start from the beginning
 Vanaf het begin beginnen
 
 Start in Rogueport
-Beginnen in Rogueport
+Beginnen in Boevechem
 
 Start new files in Rogueport
-Nieuwe bestanden in Rogueport beginnen
+Nieuwe bestanden in Boevechem beginnen
 
 A new file on the file menu starts with {A} from the beginning, or with {Y} in Rogueport's plaza: the opening skipped (the letter, the ship, the harbour and Lord Crump), Goombella just joined and what the opening gives given. On: {A} starts in Rogueport and {Y} from the beginning. Not offered online or in Console-accurate mode.
-Een nieuw bestand in het bestandsmenu begint met {A} vanaf het begin, of met {Y} op het plein van Rogueport: de opening overgeslagen (de brief, het schip, de haven en Lord Crump), Goombella net bij je en wat de opening geeft al gegeven. Aan: {A} begint in Rogueport en {Y} vanaf het begin. Niet online of in consolegetrouwe modus.
+Een nieuw bestand in het bestandsmenu begint met {A} vanaf het begin, of met {Y} op het plein van Boevechem: de opening overgeslagen (de brief, het schip, de haven en Lord Crump), Goombella net bij je en wat de opening geeft al gegeven. Aan: {A} begint in Boevechem en {Y} vanaf het begin. Niet online of in consolegetrouwe modus.
 
 From the beginning
 Vanaf het begin

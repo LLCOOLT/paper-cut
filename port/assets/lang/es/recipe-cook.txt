@@ -22,7 +22,7 @@ For %s, I need %s, and you don't have one.
 Para %s necesito %s, y no tienes.
 
 For %s, I need %s to go with your %s.
-Para %s necesito %s para acompañar tu %s.
+Para %s necesito %s junto con tu %s.
 
 For %s, I need %s and %s, and you don't have either.
 Para %s necesito %s y %s, y no tienes ninguno.

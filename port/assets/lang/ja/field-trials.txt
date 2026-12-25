@@ -227,3 +227,6 @@ I'm the field trials coach! I time partners' field skills on courses all over th
 
 Needs chapter 1 finished.
 1章をクリアするとできます。
+
+That one doesn't count: do it inside the trial's area.
+それはカウントされません：しれんのエリアの中でやろう。

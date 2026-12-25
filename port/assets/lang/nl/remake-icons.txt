@@ -19,8 +19,8 @@ De iconen van de remake staan er.
 That folder has packed game files, which Paper Cut never opens. Pick the folder already extracted from your copy.
 Die map bevat ingepakte spelbestanden, en die opent Paper Cut nooit. Kies de map die al uit je kopie is gehaald.
 
-The remake's icons aren't in that folder. Pick the extracted folder that has ui/icon in it.
-De iconen van de remake staan niet in die map. Kies de uitgepakte map met ui/icon erin.
+The remake's icons aren't in that folder. Pick the remake's whole romfs folder: ui/icon is one of the folders in it.
+De pictogrammen van de remake staan niet in die map. Kies de hele romfs-map van de remake: ui/icon is een van de mappen daarin.
 
 Ready: %d icons.
 Klaar: %d iconen.

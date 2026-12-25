@@ -67,8 +67,38 @@ Jak już tam będziesz, nie ma drogi w dół, dopóki robota nie będzie skończ
 The lid won't budge.<p>Maybe it will open once things around here have settled down.<k>
 Wieko ani drgnie.<p>Może się otworzy, gdy wszystko tu się uspokoi.<k>
 
+The door is open, and Mario still has the key.<p>The locked door in the main hall needs one first!<k>
+Drzwi są otwarte, a Mario nadal ma klucz.<p>Najpierw potrzebują go zamknięte drzwi w głównej sali!<k>
+
+A key had gone into the wrong lock. Here it is again.
+Klucz trafił do niewłaściwego zamka. Oto on z powrotem.
+
 The goal: this many Crystal Stars, from any chapters. The logic makes sure that many can be reached; a notice says when they are. The others may need items that lie past the goal.
 Cel: tyle Crystal Stars, z dowolnych rozdziałów. Logika zapewnia, że tyle da się zdobyć; komunikat mówi, kiedy je masz. Pozostałe mogą wymagać przedmiotów leżących za celem.
 
 The open world's seed can't be made: this file is the game's own story.
 Nie można utworzyć ziarna otwartego świata: ten plik to oryginalna fabuła gry.
+
+You have a bad feeling about this...<p>Something you'll need after this fight isn't with you yet!<k>
+Masz złe przeczucia...<p>Nie masz jeszcze czegoś, co będzie potrzebne po tej walce!<k>
+
+Go on anyway?
+Mimo to iść dalej?
+
+Turn back
+Zawróć
+
+Keep going
+Idź dalej
+
+The key fits, but this door isn't meant to open yet.<p>Win more matches first!<k>
+Klucz pasuje, ale te drzwi nie powinny się jeszcze otworzyć.<p>Najpierw wygraj więcej walk!<k>
+
+Lost? The Journal's map always takes Mario back to Rogueport.
+Droga się zgubiła? Mapa w Dzienniku zawsze zabierze Maria z powrotem do Rogueport.
+
+This seed had put an item out of reach. Here it is.
+Ten seed umieścił przedmiot poza zasięgiem. Oto on.
+
+Your name's thief waits past this town's east gate.
+Złodziej twojego imienia czeka za wschodnią bramą tego miasteczka.

@@ -1,0 +1,14 @@
+# star-finder: the Star Finder badge (star_finder_pc.c, star_finder.cpp); see tools/port/gen_lang.py
+
+Star Finder
+Detector de Estrelas
+
+Chimes near Star Pieces and Shine Sprites not yet found.
+Toca perto de Star Pieces e Shine Sprites não achadas.
+
+Dazzle in Rogueport's underground gives you the Star Finder badge (1 BP). Worn, it chimes near a Star Piece or Shine Sprite of the room not found yet, faster the closer you get.
+Dazzle, no subsolo de Rogueport, dá a insígnia Detector de Estrelas (1 BP). Equipada, toca perto de uma Star Piece ou Shine Sprite da sala ainda não encontrada, mais rápido quanto mais perto você chega.
+
+Dazzle has a badge that chimes near Star Pieces and Shine Sprites not found yet: Settings, Extras, New badges and dishes.
+Dazzle tem uma insígnia que toca perto de Star Pieces e Shine Sprites ainda não encontradas: Configurações, Extras, Novas insígnias e pratos.
+

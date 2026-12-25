@@ -6,6 +6,7 @@
  * battlex_pc.c hands them over. Not in the save-state section (a state
  * loaded doesn't take counts back), and the files are this player's: not
  * counted in replays or puzzles. */
+#include "port/file_in_play.h"
 #include "port/file_pc.h"
 #include "port/statesync.h"
 #include <math.h>
@@ -175,7 +176,7 @@ void portStatsFileLoaded(void) {
     portWrappedFileLoaded(); /* the Wrapped counters in the save (port/include/port/wrapped.h) */
     /* a new game (the story not begun) starts its own record, the old one set aside; a file continued, its own
        again, whatever the name in it */
-    if (swByteGet(GSW_STORY_PROGRESS) == 0) {
+    if (portFileNewGame()) {
         portRecordSetAside(sPath, "stats");
         sFileDirty = 1;
         return;
@@ -197,12 +198,12 @@ int portStatsCountsFile(void) {
 /* what's counted now: this file's (1), the device's (2) */
 static int counting(void) {
     int which = 0;
-    if (gp == NULL || portReplayActive() || (gPortStatsSkip != NULL && gPortStatsSkip())) {
-        return 0;
+    if (gp == NULL || portReplayActive() || portGameOpening() || (gPortStatsSkip != NULL && gPortStatsSkip())) {
+        return 0; /* (the opening: nobody plays) */
     }
     readTotals();
     which |= 2;
-    if (sPath[0] != '\0' && !portStateSyncCopyHeld()) {
+    if (sPath[0] != '\0' && portFileInPlay() && !portStateSyncCopyHeld()) {
         which |= 1; /* (a co-op guest in the host's world: the device's totals only, never this file's) */
     }
     return which;

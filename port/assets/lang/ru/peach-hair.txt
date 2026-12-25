@@ -1,0 +1,10 @@
+# Peach's hairstyle, the Wardrobe's Hairstyle row (port/src/aurora/wardrobe_aurora.c, port/src/common/peach_hair_pc.c): an English line, then its translation, then a blank line.
+
+Hairstyle
+Причёска
+
+Ponytail
+Хвост
+
+Ponytail: her hair tied up as after her shower in the X-Naut Fortress, wherever she appears. Not on the remake look's models.
+Хвост: волосы собраны, как после душа в X-Naut Fortress, где бы она ни появилась. Не на моделях вида ремейка.

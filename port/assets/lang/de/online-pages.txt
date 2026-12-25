@@ -1,0 +1,55 @@
+# The Multiplayer page's short pages (port/src/aurora/pause_online_pages.inc), in Deutsch: an English line, then its translation, then a blank line.
+
+Seats...
+Plätze...
+
+Who plays whom, Brothers mode and the team bonus.
+Wer spielt wen, Brüder-Modus und Teambonus.
+
+Party and more...
+Party und mehr...
+
+Party games and other ways to play.
+Partyspiele und andere Arten zu spielen.
+
+Options...
+Optionen...
+
+Settings, help and a report for a problem.
+Einstellungen, Hilfe und ein Bericht bei Problemen.
+
+Other ways...
+Andere Wege...
+
+On this network, by address, or only to watch.
+In diesem Netzwerk, per Adresse oder nur zusehen.
+
+Online options...
+Online-Optionen...
+
+Your name, streamer mode and who can find your room.
+Dein Name, Streamer-Modus und wer deinen Raum findet.
+
+Streamer mode, see-through players and more.
+Streamer-Modus, durchsichtige Mitspieler und mehr.
+
+No rooms on this network
+Keine Räume in diesem Netzwerk
+
+Play with a friend again, no code needed.
+Wieder mit Freunden spielen, ganz ohne Code.
+
+Your own room together, with no code.
+Euer eigener Raum, ganz ohne Code.
+
+A room with a code for your friends: up to four play.
+Ein Raum mit Code für deine Freunde: bis zu vier spielen.
+
+Give your friends this address: Online, Other ways, then Join by address.
+Gib deinen Freunden diese Adresse: Online, Andere Wege, dann Über Adresse beitreten.
+
+Playing on %s's rules: Multiplayer, Options, Rules lists them.
+Ihr spielt nach den Regeln von %s: Mehrspieler, Optionen, Regeln zeigt sie.
+
+The room's code, the invite link and your friends.
+Der Raumcode, der Einladungslink und deine Freunde.

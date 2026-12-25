@@ -1,0 +1,181 @@
+# Paper Cut texts that had no translation here (0.7.1: tools/port/tr_coverage.py now checks every text drawn through the translation path has one in every language): an English line, its translation, a blank line.
+
+\n- and %d more
+\n- 외 %d개
+
+%d files read
+파일 %d개 읽음
+
+%s is installed with its own saves. To move them here, install the release's papercut-<version>-move-from-%s-android.apk over it (it keeps its data), then come back here.
+%s이(가) 자체 세이브와 함께 설치되어 있습니다. 여기로 옮기려면 릴리스의 papercut-<version>-move-from-%s-android.apk를 그 위에 설치하고(데이터는 유지됩니다) 여기로 돌아오세요.
+
+%s's saves and settings were moved here. You can uninstall it once you've seen them here (that deletes its own copy).
+%s의 세이브와 설정을 여기로 옮겼습니다. 여기서 확인한 뒤 삭제해도 됩니다(그쪽 사본은 지워집니다).
+
+Add music files...
+음악 파일 추가...
+
+Added %d music files (%d couldn't be copied).
+음악 파일 %d개를 추가했습니다(%d개는 복사하지 못했습니다).
+
+Backups of everything
+전체 백업
+
+Bring them in
+가져오기
+
+Brings the saves and settings of the old Paper Cut (JP) or (EU) app into this one, checked before anything changes. The old app keeps its copy.
+예전 Paper Cut (JP) 또는 (EU) 앱의 세이브와 설정을 이 앱으로 가져옵니다. 무엇이든 바꾸기 전에 확인합니다. 예전 앱의 사본은 그대로 남습니다.
+
+Bros. Attacks, team attacks and the PM64 partners' moves at a quicker pace: less time to see each press coming and tighter windows. Off, they keep a pace made for people.
+브라더스 어택, 팀 어택, PM64 동료의 기술이 더 빠른 템포로 진행됩니다. 각 입력을 볼 시간이 짧고 판정이 엄격해집니다. 끄기: 사람에게 맞춘 템포를 유지합니다.
+
+Cancelled. Nothing was linked.
+취소했습니다. 아무것도 연결하지 않았습니다.
+
+Coming from Paper Cut (JP) or (EU)? Update it to its move version, open it, tap Export and save the file to Files. Then pick that file here.
+Paper Cut (JP)나 (EU)에서 오시나요? 이전용 버전으로 업데이트하고 열어서 '내보내기'를 누른 뒤 파일을 '파일'에 저장하세요. 그런 다음 여기서 그 파일을 고르세요.
+
+Copies of all your saves and settings (not the disc), made before the update to one app for every release and before each move from another Paper Cut app.
+모든 세이브와 설정(디스크 제외)의 사본입니다. 모든 릴리스용 단일 앱으로 업데이트하기 전과, 다른 Paper Cut 앱에서 옮겨 올 때마다 만들어집니다.
+
+Dojo
+도장
+
+European text fixes
+유럽판 텍스트 수정
+
+Faster action commands
+빠른 액션 커맨드
+
+Foes
+적
+
+Have the European release? Add your own European disc here to use its English corrections (European text fixes, under Language).
+유럽판이 있나요? 여기에 내 유럽판 디스크를 추가하면 그 영어 수정을 쓸 수 있습니다(언어의 '유럽판 텍스트 수정').
+
+Import from an older Paper Cut...
+예전 Paper Cut에서 가져오기...
+
+Import from the launcher, before starting.
+시작하기 전에 런처에서 가져오세요.
+
+Keep this app's
+이 앱의 것 유지
+
+Move from an older Paper Cut
+예전 Paper Cut에서 옮기기
+
+Move from the launcher, before starting.
+시작하기 전에 런처에서 옮기세요.
+
+No backups yet.
+아직 백업이 없습니다.
+
+No older Paper Cut app is installed: nothing to move.
+예전 Paper Cut 앱이 설치되어 있지 않습니다: 옮길 것이 없습니다.
+
+Nothing was moved: %s. Nothing here was changed.
+아무것도 옮기지 않았습니다: %s. 여기는 바뀐 것이 없습니다.
+
+Paper Cut closes now and brings the saves in as it starts (a backup of what's here comes first). Open it again.
+Paper Cut를 지금 닫고 시작할 때 세이브를 가져옵니다(먼저 여기 있는 것을 백업합니다). 다시 여세요.
+
+Paper Cut closes now and puts the backup back as it starts. Open it again.
+Paper Cut를 지금 닫고 시작할 때 백업을 복원합니다. 다시 여세요.
+
+Paper Cut closes now to switch to %s. Open it again to play.
+%s(으)로 바꾸기 위해 Paper Cut를 지금 닫습니다. 다시 열어 플레이하세요.
+
+Paper Cut couldn't start again for this disc. Close it and open it again.
+이 디스크로 Paper Cut를 다시 시작하지 못했습니다. 닫았다가 다시 여세요.
+
+Paper Cut couldn't switch to this disc's release. Close it and open it again.
+이 디스크의 릴리스로 Paper Cut를 바꾸지 못했습니다. 닫았다가 다시 여세요.
+
+Reading your own files, on this device only. A large folder takes a while.
+내 파일을 읽는 중입니다(이 기기 안에서만). 큰 폴더는 시간이 걸립니다.
+
+Replay clock
+다시 하기 시계
+
+Restore a backup from the launcher, before starting.
+시작하기 전에 런처에서 백업을 복원하세요.
+
+Reunions
+재회
+
+Screen 1
+화면 1
+
+Screen 2
+화면 2
+
+Screen 3
+화면 3
+
+Screen 4
+화면 4
+
+Show the clock and split times over a chapter replay. Off: it keeps counting for records.
+챕터 다시 하기 중에 시계와 구간 기록을 표시합니다. 끄기: 기록을 위해 계속 잽니다.
+
+Star Spirits
+Star Spirits
+
+Start on screen
+시작 화면
+
+The move couldn't be started: %s
+옮기기를 시작하지 못했습니다: %s
+
+The move file from Paper Cut (%s) is checked: %d files.
+Paper Cut (%s)의 이전 파일을 확인했습니다: 파일 %d개.
+
+The restore couldn't be started.
+복원을 시작하지 못했습니다.
+
+The restore couldn't be started: %s
+복원을 시작하지 못했습니다: %s
+
+The screen the game opens on, full screen or windowed, numbered as the system numbers them. From the next start.
+게임이 열리는 화면입니다(전체 화면이든 창이든). 번호는 시스템의 번호와 같습니다. 다음 시작부터.
+
+These are in both apps and differ:
+다음은 두 앱 모두에 있고 내용이 다릅니다:
+
+Things
+물건
+
+Use Paper Cut (%s)'s##move_use
+Paper Cut (%s)의 것 사용##move_use
+
+Uses the European release's English corrections, read from your own European disc: Koopie Koo's post-game line, Tattle numbers, Ice Candy and a few text slips.
+내 유럽판 디스크에서 읽은 유럽판의 영어 수정을 씁니다: 엔딩 후 엉금순이의 대사, 박학다식의 숫자, 아이스캔디, 몇몇 오타.
+
+What's there now is backed up first, so a restore can be undone.
+지금 있는 것을 먼저 백업하므로 복원을 되돌릴 수 있습니다.
+
+Where it was
+이전 위치
+
+Whichever you don't pick is kept in a backup, so nothing is lost.
+고르지 않은 쪽은 백업에 남으므로 잃는 것이 없습니다.
+
+You cancelled the move. Nothing was changed.
+옮기기를 취소했습니다. 바뀐 것이 없습니다.
+
+Your European disc is in your games: its English corrections are under Language > European text fixes.
+내 유럽판 디스크가 내 게임에 있습니다: 영어 수정은 언어 > 유럽판 텍스트 수정에 있습니다.
+
+Luigi's partners
+루이지의 동료
+
+Luigi's partners from the start
+처음부터 루이지의 동료
+
+Luigi's partners from his stories (Blooey, Jerry, Torque, Hayzee, Screamy and Patty) join you in the main game. Find each in Rogueport and talk to him. They have their own Party tab and Partner wheel set, and each one does the field job of the partner whose place he takes.
+루이지 이야기 속 동료(Blooey, Jerry, Torque, Hayzee, Screamy, Patty)가 본편에 합류합니다. 부랑배 타운에서 각자를 찾아 말을 거세요. 전용 동료 탭과 동료 휠이 있고, 각자 대신하는 동료의 필드 역할을 맡습니다.
+
+All of Luigi's partners join with their Thousand-Year Door partners, without talking to them first. One who has joined stays.
+루이지의 동료 모두가 말을 걸지 않아도 천년의 문 동료와 함께 합류합니다. 한 번 합류한 동료는 남습니다.

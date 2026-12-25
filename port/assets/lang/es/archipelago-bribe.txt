@@ -1,0 +1,74 @@
+# Archipelago: Grubba's bribe (port/include/port/ap_bribe.h, port/src/common/ap_bribe_pc.c) (Español)
+
+Gonzales! Looking for a little shortcut, huh? I like it!<p>You're No. %d right now. Grease my palm, and I'll put you wherever you want on the board.
+¡Gonzales! Buscas un atajito, ¿eh? ¡Me gusta!<p>Ahora mismo eres el N.º %d. Úntame un poco la mano y te pongo donde quieras en la clasificación.
+
+So, where do you wanna be?<o>
+A ver, ¿dónde quieres estar?<o>
+
+Pleasure doing business! You're No. %d now. And hey... this never happened, got it?<k>
+¡Un placer hacer negocios! Ahora eres el N.º %d. Y oye... esto nunca pasó, ¿entendido?<k>
+
+Heh, your pockets are a little light, Gonzales. Come back with more coins!<k>
+Je, tus bolsillos van algo ligeros, Gonzales. ¡Vuelve con más monedas!<k>
+
+Suit yourself! My door's always open... for the right price.<k>
+¡Como quieras! Mi puerta siempre está abierta... por el precio justo.<k>
+
+Mr. Grubba's old arrangement? The office still honors it, I'm afraid.<p>You're No. %d at the moment.
+¿El viejo trato del señor Grubba? Me temo que la oficina aún lo respeta.<p>Ahora mismo eres el N.º %d.
+
+Which place would you like?<o>
+¿Qué puesto quieres?<o>
+
+Done. You're No. %d now. Please don't make a habit of this.<k>
+Hecho. Ahora eres el N.º %d. Por favor, no lo conviertas en costumbre.<k>
+
+You don't have enough coins, I'm afraid.<k>
+Me temo que no tienes suficientes monedas.<k>
+
+Very well.<k>
+Muy bien.<k>
+
+Busy, busy! Go out there and win me some matches, Gonzales!<k>
+¡Mucho trabajo! ¡Sal ahí y gáname unos combates, Gonzales!<k>
+
+Moving up or down is free.
+Subir o bajar es gratis.
+
+Moving up costs %d coins a place. Moving down is free.
+Subir cuesta %d monedas por puesto. Bajar es gratis.
+
+Moving down costs %d coins a place. Moving up is free.
+Bajar cuesta %d monedas por puesto. Subir es gratis.
+
+Moving up or down costs %d coins a place.
+Subir o bajar cuesta %d monedas por puesto.
+
+
+No. %d to %d
+N.º %d a %d
+
+Never mind
+Mejor no
+
+No. %d: %d coins
+N.º %d: %d monedas
+
+No. %d: free
+N.º %d: gratis
+
+No. %d, then. That's %d coins.<o>
+El N.º %d, entonces. Son %d monedas.<o>
+
+No. %d, then. That one's free.<o>
+El N.º %d, entonces. Ese es gratis.<o>
+
+Pay
+Pagar
+
+Don't pay
+No pagar
+
+Go ahead
+Adelante

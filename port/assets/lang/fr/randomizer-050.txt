@@ -57,8 +57,14 @@ La graine et les réglages sont ceux du permalien.
 One text for the seed and every choice that makes the game: share it, and the same game comes out on any computer or phone of the same version.
 Un seul texte pour la graine et chaque choix qui fait la partie : partagez-le, et la même partie sort sur tout ordinateur ou téléphone de la même version.
 
-Not a permalink (they start with PC1-).
-Pas un permalien (ils commencent par PC1-).
+Not a permalink (they start with PC and a number, like PC1-).
+Pas un permalien (ils commencent par PC et un nombre, comme PC1-).
+
+This permalink is from a newer Paper Cut: update to play it.
+Ce permalien vient d'un Paper Cut plus récent : mets à jour pour y jouer.
+
+An older seed: its places are as in 0.7.0 and before. A new seed uses the newest logic.
+Une graine plus ancienne : ses emplacements sont ceux de la 0.7.0 et avant. Une nouvelle graine utilise la logique la plus récente.
 
 Not a permalink: its settings can't be read.
 Pas un permalien : ses réglages sont illisibles.

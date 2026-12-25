@@ -30,6 +30,8 @@ typedef struct PortSaveInfo {
 /* After each settings.txt write (settings_aurora.c): a setting kept per save file, changed while a loaded file is
  * played, is kept for that file until its next save (a load sets it over the file's own). */
 void portSaveFilesSettingsWritten(void);
+/* 1 while an upgrade step changes settings.txt's settings (enhancement_presets.cpp), then 0: not a player's change */
+void portSaveFilesUpgrading(int on);
 
 /* The settings kept with each save file, one by one (NULL past the last, or while Settings per save file is off):
  * their rows' notes say so (settings_ui.cpp). */
@@ -56,6 +58,19 @@ int portSaveFilesFurthest(int* story, unsigned* partners, int* luigiTalk);
 /* The card's file saved last (the newest save time), from the card file itself: its slot 0-3 and its info, or -1
  * (out zeroed) when no file is saved. (save_files.cpp; the title's cast, port/src/aurora/title_cast_aurora.c) */
 int portSaveFilesLatest(PortSaveInfo* out);
+
+/* Which save a slot's image holds, in a word ("<save time>:<save count>", "0:0" none), and the same of file slot of
+ * gameId's memory card, from the card file itself: what quick resume compares (resume_aurora.c). (save_files.cpp) */
+#define PORT_SAVE_STAMP_MAX 40
+void portSaveStamp(const uint8_t* image, char* out);
+void portSaveCardStamp(const char* gameId, int slot, char* out);
+/* 0: that slot's file and the quick resume save at resume are known to be two files (their ids differ). */
+int portSaveCardSameFile(const char* gameId, int slot, const char* resume);
+/* this game's card file's slot (0-3), its whole copy, into image (PORT_CARD_SLOT_SIZE bytes): 1 a save, 0 none, -1 the
+ * card file can't be read */
+int portSaveCardImage(int slot, uint8_t* image);
+/* the record of that name each save in Save files has kept there (its slot/ folder), until look says 1; 1 when it did */
+int portSaveKeptRecords(const char* name, int (*look)(void* me, const char* path), void* me);
 
 /* Reads a slot's GameCube image (PORT_CARD_SLOT_SIZE bytes); returns info->valid. */
 int portSaveImageInfo(const uint8_t* image, PortSaveInfo* info);

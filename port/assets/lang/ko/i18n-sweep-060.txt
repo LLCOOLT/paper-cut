@@ -61,13 +61,13 @@ Peach's rooms in Special places
 특별한 장소에 피치의 방 추가
 
 Peach's rooms in the X-Naut Fortress on the Journal's map's Special places list, played as Peach; on or off: Helpers > Travel and maps.
-X-Naut Fortress의 피치의 방을 여행 기록 지도의 특별한 장소 목록에 (피치로 플레이). 켜고 끄기: 도우미 > 이동과 지도.
+메가엑스의 아지트의 피치의 방을 여행 기록 지도의 특별한 장소 목록에 (피치로 플레이). 켜고 끄기: 도우미 > 이동과 지도.
 
 Peach's rooms: the door to the corridor leads back.
 피치의 방: 복도로 나가는 문으로 돌아갑니다.
 
 Riverside Station and the rooms only the story's scenes show on the Journal's map's Special places list; on or off: Helpers > Travel and maps.
-Riverside Station과(와) 스토리 장면에서만 나오는 방들을 여행 기록 지도의 특별한 장소 목록에. 켜고 끄기: 도우미 > 이동과 지도.
+리버사이드 역과(와) 스토리 장면에서만 나오는 방들을 여행 기록 지도의 특별한 장소 목록에. 켜고 끄기: 도우미 > 이동과 지도.
 
 Saving the scene's textures...
 장면의 텍스처 저장 중...
@@ -82,25 +82,25 @@ Texture packs reloaded.
 텍스처 팩을 다시 불러왔습니다.
 
 The Excess Express at dusk
-해 질 녘의 Excess Express
+해 질 녘의 리치리치 익스프레스
 
 The Excess Express at night
-밤의 Excess Express
+밤의 리치리치 익스프레스
 
 The Excess Express from outside
-밖에서 본 Excess Express
+밖에서 본 리치리치 익스프레스
 
 The Excess Express: afternoon
-Excess Express: 오후
+리치리치 익스프레스: 오후
 
 The Excess Express: morning
-Excess Express: 아침
+리치리치 익스프레스: 아침
 
 The Excess Express: night
-Excess Express: 밤
+리치리치 익스프레스: 밤
 
 The Pirate's Grotto's wave run
-Pirate's Grotto의 파도 탈출
+해적 동굴의 파도 탈출
 
 The X-Nauts' flight
 X-Nauts의 비행
@@ -112,7 +112,7 @@ The X-Nauts' locker room
 X-Nauts의 탈의실
 
 The blimp to Glitzville
-Glitzville행 비행선
+우롱 거리행 비행선
 
 The cannon to the Moon
 달로 가는 대포
@@ -133,19 +133,19 @@ The staff roll
 스태프 롤
 
 The voyage to Keelhaul Key
-Keelhaul Key로 가는 항해
+남국 아일랜드로 가는 항해
 
 The voyage to Rogueport
-Rogueport로 가는 항해
+부랑배 타운으로 가는 항해
 
 Wardrobe tab
 의상
 
 With fast travel on, the Journal's map's Special places also lists Peach's rooms in the X-Naut Fortress, each once the story has shown it: played as Peach, between her interludes. The file comes back as it was.
-빠른 이동이 켜져 있으면 여행 기록 지도의 특별한 장소에 X-Naut Fortress의 피치의 방도 이야기에 나온 뒤 하나씩 표시됩니다. 피치로, 막간과 막간 사이를 플레이합니다. 파일은 원래대로 돌아옵니다.
+빠른 이동이 켜져 있으면 여행 기록 지도의 특별한 장소에 메가엑스의 아지트의 피치의 방도 이야기에 나온 뒤 하나씩 표시됩니다. 피치로, 막간과 막간 사이를 플레이합니다. 파일은 원래대로 돌아옵니다.
 
 With fast travel on, the Journal's map's Special places also lists Riverside Station and the rooms only the story's scenes show (the voyages, the blimp, the train from outside, the flights, the ending), each once the story has shown it. A visit changes nothing: the file comes back as it was, and nothing is saved there.
-빠른 이동이 켜져 있으면 여행 기록 지도의 특별한 장소에 Riverside Station과(와) 스토리 장면에서만 나오는 방들(항해, 비행선, 밖에서 본 열차, 비행, 엔딩)도 이야기에 나온 뒤 하나씩 표시됩니다. 방문해도 아무것도 바뀌지 않습니다. 파일은 원래대로 돌아오고, 그곳에서는 저장되지 않습니다.
+빠른 이동이 켜져 있으면 여행 기록 지도의 특별한 장소에 리버사이드 역과(와) 스토리 장면에서만 나오는 방들(항해, 비행선, 밖에서 본 열차, 비행, 엔딩)도 이야기에 나온 뒤 하나씩 표시됩니다. 방문해도 아무것도 바뀌지 않습니다. 파일은 원래대로 돌아오고, 그곳에서는 저장되지 않습니다.
 
 by
 제작:
@@ -238,7 +238,7 @@ The scene's textures are being saved.
 장면의 텍스처를 저장하는 중입니다.
 
 The endless Glitz Pit opens once the story's Glitz Pit is done.
-스토리의 Glitz Pit을 끝내면 끝없는 Glitz Pit이 열립니다.
+스토리의 투기장을 끝내면 끝없는 투기장이 열립니다.
 
 No run yet.
 아직 도전 기록이 없습니다.

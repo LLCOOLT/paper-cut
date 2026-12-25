@@ -107,7 +107,7 @@ Level %d
 最大BP %d
 
 Pit of 100 Trials: floor %d
-Pit of 100 Trials：第 %d 层
+100层地下城：第 %d 层
 
 A partner at Ultra Rank
 一名同伴达到究极阶级

@@ -3,3 +3,38 @@
 
 A Spania stacked like a burger.\nHe was on Luigi's adventure\ntoo. The book just forgot him.
 像汉堡一样叠起来的Spania。\n他也参加了路易吉的冒险。\n只是书把他忘了。
+
+# Patty's moves, help and Tattle (luigi_patty_pc.c kText). Patty is our own name and stays "Patty"; Spania stays in English.
+
+Patty
+Patty
+
+Spin Hop
+旋转跳
+
+Spins up and hops onto a foe.\nTime it right to hop again.
+旋转着跳到敌人身上。\n时机对了还能再跳一次。
+
+Press <icon PAD_A 0.6 1 2 6> just as Patty\nlands!
+在Patty落地的瞬间\n按下<icon PAD_A 0.6 1 2 6>！
+
+Top Spin
+陀螺转
+
+Revs up and whirls through\nevery foe on the ground.
+加速旋转，\n冲过地面上的所有敌人。
+
+Press <icon BUTTON_L 0.6 1 2 6> and <icon BUTTON_R 0.6 1 2 6> together\nwhen the gauge is high!
+量表高时同时按下\n<icon BUTTON_L 0.6 1 2 6>和<icon BUTTON_R 0.6 1 2 6>！
+
+Layer Toss
+层层投掷
+
+Flings his rings at foes. The\nlast, the bun, lowers Defense.
+把身上的圆环扔向敌人。\n最后的面包会降低防御力。
+
+Steer the sight onto the foe\nwith <icon STICK 0.6 0 12 -6>!
+用<icon STICK 0.6 0 12 -6>把准星\n对准敌人！
+
+That's Patty. He's a Spania...\nstacked up like a burger?\n<k>\n<p>\nHe says he went on Luigi's\nadventure too, but Luigi's book\nnever mentions him.\n<k>\n<p>\nHe rides like Yoshi does. Walk\nand press <icon PAD_X_ON 0.5 -20 35 -10>, and he'll spin\nyou right over a gap!\n<k>
+这是Patty。他是Spania……\n叠得像个汉堡？\n<k>\n<p>\n他说自己也参加了路易吉的冒险，\n可路易吉的书里\n从来没提过他。\n<k>\n<p>\n可以像骑耀西那样骑他。边走边按\n<icon PAD_X_ON 0.5 -20 35 -10>，他就会带着你\n转着飞过空隙！\n<k>

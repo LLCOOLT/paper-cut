@@ -58,8 +58,14 @@ Ziarno i ustawienia pochodzą z permalinku.
 One text for the seed and every choice that makes the game: share it, and the same game comes out on any computer or phone of the same version.
 Jeden tekst z ziarnem i każdym wyborem tworzącym grę: udostępnij go, a ta sama gra powstanie na każdym komputerze lub telefonie z tą samą wersją.
 
-Not a permalink (they start with PC1-).
-To nie permalink (zaczynają się od PC1-).
+Not a permalink (they start with PC and a number, like PC1-).
+To nie permalink (zaczynają się od PC i liczby, np. PC1-).
+
+This permalink is from a newer Paper Cut: update to play it.
+Ten permalink pochodzi z nowszego Paper Cut: zaktualizuj, aby w niego zagrać.
+
+An older seed: its places are as in 0.7.0 and before. A new seed uses the newest logic.
+Starszy seed: miejsca są takie jak w 0.7.0 i wcześniej. Nowy seed używa najnowszej logiki.
 
 Not a permalink: its settings can't be read.
 To nie permalink: nie da się odczytać ustawień.

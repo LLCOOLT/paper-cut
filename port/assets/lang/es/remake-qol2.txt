@@ -63,12 +63,6 @@ En los objetos y medallas del menú Start, Izquierda y Derecha pasan de página 
 In Bowser's side-scrolling stages, {Y} on the pause screen plays the stage again from its start (a save state taken as it begins). From the next stage.
 En las fases de desplazamiento lateral de Bowser, {Y} en la pausa repite la fase desde su inicio (un estado guardado al empezar). Desde la siguiente fase.
 
-Which tracks the Jukebox lists: those heard on this file; also a share of the list for each Shine Sprite found (all with the last); or every track.
-Qué temas lista la Gramola: los oídos en este archivo; además una parte de la lista por cada Solecito encontrado (todos con el último); o todos los temas.
-
-The Journal sells a hint for 10 coins: where a Star Piece or Shine Sprite is still hidden, in this area first.
-El Diario vende una pista por 10 monedas: dónde queda un Fragmento Estelar o un Solecito escondido, primero en esta zona.
-
 Shorter Glitz Pit and train trips
 Viajes más cortos: Coliseo Brillante y tren
 
@@ -123,5 +117,5 @@ De la bolsa
 From storage
 Del almacén
 
-Sell from your bag or from storage?
-¿Vender de la bolsa o del almacén?
+Sell from your bag\nor from storage?
+¿Vender de la bolsa\no del almacén?

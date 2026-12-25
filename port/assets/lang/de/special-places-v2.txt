@@ -4,10 +4,10 @@ More places in Special places
 Mehr Orte unter Besondere Orte
 
 With fast travel on, the Journal's map's Special places also lists Riverside Station and the rooms only the story's scenes show (the voyages, the blimp, the train from outside, the flights, the ending), each once the story has shown it. A visit changes nothing: the file comes back as it was, and nothing is saved there.
-Mit der Schnellreise zeigt Besondere Orte auf der Karte des Tagebuchs auch den Flussbahnhof und die Räume, die nur die Szenen der Geschichte zeigen (die Seereisen, das Luftschiff, der Zug von außen, die Flüge, das Ende), jeden, sobald die Geschichte ihn gezeigt hat. Ein Besuch ändert nichts: Der Spielstand kommt so zurück, wie er war, und dort wird nichts gespeichert.
+Mit der Schnellreise zeigt Besondere Orte auf der Karte des Tagebuchs auch Tulpenbach und die Räume, die nur die Szenen der Geschichte zeigen (die Seereisen, das Luftschiff, der Zug von außen, die Flüge, das Ende), jeden, sobald die Geschichte ihn gezeigt hat. Ein Besuch ändert nichts: Der Spielstand kommt so zurück, wie er war, und dort wird nichts gespeichert.
 
 Riverside Station and the rooms only the story's scenes show on the Journal's map's Special places list; on or off: Helpers > Travel and maps.
-Der Flussbahnhof und die Räume, die nur die Szenen der Geschichte zeigen, in der Liste Besondere Orte auf der Karte des Tagebuchs; ein/aus: Hilfen > Reisen und Karten.
+Tulpenbach und die Räume, die nur die Szenen der Geschichte zeigen, in der Liste Besondere Orte auf der Karte des Tagebuchs; ein/aus: Hilfen > Reisen und Karten.
 
 Bowser's Castle: the first interlude
 Bowsers Schloss: das erste Zwischenspiel
@@ -19,7 +19,7 @@ The voyage to Rogueport
 Die Seereise nach Rohlingen
 
 The voyage to Keelhaul Key
-Die Seereise zur Kielholinsel
+Die Seereise zur Isla Corsaria
 
 The blimp to Glitzville
 Das Luftschiff nach Falkenheim
@@ -70,7 +70,7 @@ Peach's rooms in the X-Naut Fortress on the Journal's map's Special places list,
 Peachs Räume in der X-Naut-Festung in der Liste Besondere Orte auf der Karte des Tagebuchs, gespielt als Peach; ein/aus: Hilfen > Reisen und Karten.
 
 The Pirate's Grotto's wave run
-Die Wellenfahrt der Piratengrotte
+Die Wellenfahrt der Piratenhöhle
 
 The Excess Express: morning
 Der Excess-Express: Morgen

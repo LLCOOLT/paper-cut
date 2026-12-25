@@ -12,9 +12,10 @@
  *
  * The save is quick resume's (resume_aurora.c, portCardSnapshot): made in
  * memory without touching the running game, then put in the card's slot
- * (portCardLoadSlotImage) and written out by the game's own card manager as
- * the file select's Copy writes a slot (cardCopy onto itself: both copies on
- * the card, the other one first). It loads where Mario stood as he came in.
+ * and written out by the game's own card manager as a Save Block's save of
+ * the same file (portCardAutosave: its id, its settings as they are now; both
+ * copies on the card, the other one first). It loads where Mario stood as he
+ * came in.
  *
  * Not while the card is busy (a Save Block's own save), in a scene, a battle,
  * a menu or a partner's action (quick resume's "safe"), inside a house or
@@ -40,6 +41,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
+#include "port/file_in_play.h"
 #include "driver/seqdrv.h"
 #include "driver/swdrv.h"
 #include "evt/evt_story.h"
@@ -47,7 +49,7 @@
 #include "mario/mario.h"
 #include "mario/mariost.h"
 #include "port/cardsave_pc.h"
-#include "port/area_maps.h"
+#include "port/shared_storage.h"
 #include "port/statesync.h"
 #include "port/special_places.h"
 #include "port/practice.h"
@@ -66,7 +68,7 @@
 
 BOOL portCardSnapshot(void* image);                     /* cardmgr.c */
 const char* portCardSnapshotHeld(void);                 /* cardmgr.c: Mario in a state a save can't carry */
-BOOL portCardLoadSlotImage(s32 slot, const void* image); /* cardmgr.c */
+BOOL portCardAutosave(s32 slot, const void* image);      /* cardmgr.c */
 
 static uint8_t sImage[PORT_CARD_SLOT_SIZE];
 static char sRoom[sizeof(((GlobalWork*)0)->currentMapName)];
@@ -188,7 +190,7 @@ void portAutosaveFrame(void) {
     if (on && gp != NULL) {
         modesFrame();
     }
-    if (!on || gp == NULL || seqGetSeq() != SEQ_GAME) {
+    if (!on || gp == NULL || seqGetSeq() != SEQ_GAME || !portFileInPlay() || !portFileOwn()) {
         /* the title, a file loading, a Game Over: the first room after isn't a change (a room
          * change itself goes through SEQ_MAP_CHANGE, and a battle returns to its room) */
         if (!on || gp == NULL || (seqGetSeq() != SEQ_MAP_CHANGE && seqGetSeq() != SEQ_BATTLE)) {
@@ -229,12 +231,8 @@ void portAutosaveFrame(void) {
         return;
     }
     sPending = 0;
-    if (portCardSnapshot(sImage) && portCardLoadSlotImage(gp->saveSlot, sImage)) {
-        cardCopy(gp->saveSlot, gp->saveSlot);
-        /* the file's area maps as of this save (the file select's load reads them: a Save Block's save writes
-           them, a copy onto itself didn't, so a load after autosaves forgot the rooms seen since the last Save
-           Block, Fast travel's places with them; a player's report, 0.6.0 Android) */
-        portAreaMapsCardWrite(gp->saveSlot);
+    portSharedStorageCardSaving(gp->saveSlot); /* (the shared box's revision, in the save's words) */
+    if (portCardSnapshot(sImage) && portCardAutosave(gp->saveSlot, sImage)) {
         sWriting = 1;
         sLastSave = now != 0 ? now : 1;
         if (strncmp(sRoom, "jon_", 4) == 0) {

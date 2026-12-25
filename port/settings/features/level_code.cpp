@@ -10,6 +10,7 @@
 #include "port/levels.h"
 #include "port/area_maps.h"
 #include "port/code64.h"
+#include "port/name_clean.h"
 #include "port/settings.h"
 
 #include "../file_util.h"
@@ -502,6 +503,8 @@ bool portLevelDecode(const std::string& text, PortLevel& out, std::string& why) 
     return false;
   }
   level.name = r.str(PORT_LEVEL_NAME - 1);
+  portNameClean(level.name.data()); // (somebody else's: shown among the game's messages after the level)
+  level.name.resize(std::strlen(level.name.c_str()));
   level.story = r.u16();
   level.goal = r.u8();
   level.goalCount = r.u16();

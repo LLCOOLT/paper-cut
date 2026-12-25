@@ -1,0 +1,46 @@
+# Paper Mario 64's badges and food in Paper Cut's own words, for when the linked game has no text in the game's language or none is linked (port/src/common/pm64_badges_pc.c, pm64_food_pc.c). A food's <M>, <F>, <N> or <PL...> is its gender for the game's articles, as on the disc
+
+Wear this to use Dizzy Stomp, a jump that can leave an enemy dizzy. It costs 2 FP.
+つけると　クラクラフミィが　つかえます　てきを　フラフラに　することが　ある　ジャンプです　FPを　2　つかいます
+
+A jump that can leave an enemy dizzy.
+てきを　フラフラに　することが　ある　ジャンプです
+
+Wear this to use Mega Jump, a mighty stomp. It costs 6 FP.
+つけると　ドカーンジャンプが　つかえます　きょうれつな　ふみつけです　FPを　6　つかいます
+
+Wear this to use Mega Smash, a mighty hammer blow. It costs 6 FP.
+つけると　ドカーンナグーリが　つかえます　きょうれつな　ハンマーです　FPを　6　つかいます
+
+Wear this to use Power Quake and shake every enemy on the ground or ceiling. It costs 4 FP.
+つけると　ガツーンジシーンが　つかえます　じめんと　てんじょうの　てき　ぜんいんを　ゆらします　FPを　4　つかいます
+
+Wear this to use Mega Quake and rock every enemy on the ground or ceiling. It costs 7 FP.
+つけると　ウルトラジシーンが　つかえます　じめんと　てんじょうの　てき　ぜんいんを　はげしく　ゆらします　FPを　7　つかいます
+
+Lets you use three items in one turn. It costs 6 FP.
+1ターンに　アイテムを　3つ　つかえます　FPを　6　つかいます
+
+A well-timed guard takes 1 more off the damage.
+タイミングよく　ガードすると　ダメージが　さらに　1　へります
+
+Shows every enemy's HP in battle.
+バトルで　てき　ぜんいんの　HPが　みえます
+
+Pays you coins after a battle for the damage you took.
+バトルの　あとに　うけた　ダメージの　ぶんだけ　コインが　もらえます
+
+Mario's Spin Dash goes farther.
+マリオの　スピンダッシュが　とおくまで　とどきます
+
+Mario's Spin Dash defeats weaker enemies on the spot.
+マリオの　スピンダッシュで　よわい　てきを　その場で　たおします
+
+Mario's Spin Dash makes an enemy dizzy before the battle.
+マリオの　スピンダッシュで　バトルの　まえに　てきを　フラフラに　します
+
+Cures your ailments and restores %d FP.
+わるい　じょうたいを　なおして　FPが　%d　かいふくします
+
+Restores %d FP. Electrifies you, hides you or puts you to sleep.
+FPが　%d　かいふくします　ビリビリか　スケスケか　ねむりに　なります

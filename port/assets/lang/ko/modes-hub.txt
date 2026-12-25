@@ -38,13 +38,13 @@ The fight starts once the menu is closed.
 메뉴를 닫으면 전투가 시작됩니다.
 
 Stop the endless Glitz Pit
-끝없는 Glitz Pit 중지
+끝없는 투기장 중지
 
 Mario stays where he is.
 마리오는 그 자리에 있습니다.
 
 The endless Glitz Pit is over.
-끝없는 Glitz Pit이(가) 끝났습니다.
+끝없는 투기장이(가) 끝났습니다.
 
 The first match starts once the menu is closed.
 메뉴를 닫으면 첫 시합이 시작됩니다.
@@ -89,7 +89,7 @@ Left and right choose a run; it plays as the game starts again, and this game te
 {A}로 순위표를 다시 가져옵니다.
 
 The Glitz Pit fighter to practise on: it never falls.
-연습 상대가 될 Glitz Pit 선수: 절대 쓰러지지 않습니다.
+연습 상대가 될 투기장 선수: 절대 쓰러지지 않습니다.
 
 The partner beside Mario as the fight starts.
 전투 시작 때 마리오 옆의 동료.

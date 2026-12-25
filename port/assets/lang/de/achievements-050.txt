@@ -511,13 +511,13 @@ Castaway
 Gestrandet
 
 Visit every room of Keelhaul Key.
-Besuche jeden Raum der Kielholinsel.
+Besuche jeden Raum der Isla Corsaria.
 
 Grotto Spelunker
 Grottenforscher
 
 Visit every room of the Pirate's Grotto.
-Besuche jeden Raum der Piratengrotte.
+Besuche jeden Raum der Piratenhöhle.
 
 Every Car, Every Cabin
 Jeder Wagen, jede Kabine

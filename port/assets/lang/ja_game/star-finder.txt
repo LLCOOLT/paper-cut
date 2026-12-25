@@ -1,0 +1,11 @@
+# star-finder: the Star Finder badge's Japanese lines in the JP release's own font's letters (ja/star-finder.txt); see tools/port/gen_lang.py
+
+Chimes near Star Pieces and Shine Sprites not yet found.
+見つけていない　ほしのかけらや　シャインの　ちかくで　なる
+
+Dazzle in Rogueport's underground gives you the Star Finder badge (1 BP). Worn, it chimes near a Star Piece or Shine Sprite of the room not found yet, faster the closer you get.
+ゴロツキタウンの　ちかで　キラロが　BP1の　スターさがしバッジを　くれます　つけると　まだ　見つけていない　この　へやの　ほしのかけらや　シャインの　ちかくで　なり　ちかづくほど　はやく　なります
+
+Dazzle has a badge that chimes near Star Pieces and Shine Sprites not found yet: Settings, Extras, New badges and dishes.
+キラロが　まだ　見つけていない　ほしのかけらや　シャインの　ちかくで　なる　バッジを　もっています：せってい　おまけ　あたらしい　バッジと　りょうり
+

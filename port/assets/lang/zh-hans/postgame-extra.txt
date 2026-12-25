@@ -2,7 +2,7 @@
 # More after the story (port/settings/features/postgame_extra.cpp, port/src/aurora/*_aurora.c)
 
 Once Bonetail has fallen and Keelhaul Key's Whacka has given his last bump, Whacka waits at the bottom of the Pit of 100 Trials for a fight of his own. Each win gives a Whacka Bump.
-Bonetail 倒下、Keelhaul Key 上的 Whacka 给出最后一个包之后，Whacka 会在 Pit of 100 Trials 的底层等着和你单独一战。每次获胜都会得到一个 Whacka Bump。
+Bonetail 倒下、热带小岛上的 Whacka 给出最后一个包之后，Whacka 会在100层地下城的底层等着和你单独一战。每次获胜都会得到一个 Whacka Bump。
 
 Whacka has been beaten in the Pit on this file.
 此存档已在 Pit 中击败 Whacka。
@@ -26,7 +26,7 @@ Pit Mover
 Pit 电梯
 
 A match against any Glitz Pit team ranked below Mario, with no conditions: the only way to meet Wings of Night and the Destructors again. Back where you started after it, won or lost.
-与 Glitz Pit 中排名低于马力欧的任意队伍进行一场无条件比赛：这是再次遇到 Wings of Night 和 The Destructors 的唯一方法。比赛结束后，无论输赢都回到出发的地方。
+与斗技场中排名低于马力欧的任意队伍进行一场无条件比赛：这是再次遇到 Wings of Night 和 The Destructors 的唯一方法。比赛结束后，无论输赢都回到出发的地方。
 
 Team
 队伍
@@ -38,7 +38,7 @@ The match starts once the menu is closed.
 关闭菜单后比赛开始。
 
 After the credits: the Golden Talon, the champion who left before Rawk Hawk, back for his belt; and Nighttail, who wakes in the Palace of Shadow.
-通关后：在 Rawk Hawk 之前离开的冠军「黄金利爪」回来夺回腰带；还有在 Palace of Shadow 中苏醒的 Nighttail。
+通关后：在 Rawk Hawk 之前离开的冠军「黄金利爪」回来夺回腰带；还有在暗影宫殿中苏醒的 Nighttail。
 
 Fight the returning champion
 挑战归来的冠军
@@ -56,7 +56,7 @@ Nighttail
 Nighttail
 
 After the credits: a super-boss in the Palace of Shadow.
-通关后：Palace of Shadow 中的超级头目。
+通关后：暗影宫殿中的超级头目。
 
 Exhibition matches
 表演赛
@@ -98,7 +98,7 @@ Whacka in the Pit
 Pit 中的 Whacka
 
 Once Bonetail has fallen and Keelhaul Key's Whacka is gone, Whacka waits on the Pit of 100 Trials' 100th floor; a Whacka Bump for each win. Not online.
-Bonetail 倒下、Keelhaul Key 上的 Whacka 离开之后，Whacka 会在 Pit of 100 Trials 的第100层等着你；每次获胜得到一个 Whacka Bump。联机时不可用。
+Bonetail 倒下、热带小岛上的 Whacka 离开之后，Whacka 会在100层地下城的第100层等着你；每次获胜得到一个 Whacka Bump。联机时不可用。
 
 Gold Medal
 Gold Medal
@@ -110,7 +110,7 @@ Doopliss's second fight and the Shadow Queen's true form can be Tattled, in Pape
 Doopliss 的第二战和 Shadow Queen 的真正形态都可以使用 Tattle，内容由 Paper Cut 撰写。
 
 Boo quiz in Creepy Steeple
-Creepy Steeple 的 Boo 问答
+惊魂寺院的 Boo 问答
 
 After the story, a Boo in the steeple's hall asks 15 questions; all right, and a prize.
 剧情结束后，Steeple 大厅里的一只 Boo 会问15个问题；全部答对有奖品。
@@ -119,7 +119,7 @@ Newsletter Trouble
 报纸委托
 
 After chapter 7, the Rogueport paper's editor in the plaza needs three newsletters delivered.
-第7章之后，广场上 Rogueport 报社的编辑需要你送三份报纸。
+第7章之后，广场上恶棍镇报社的编辑需要你送三份报纸。
 
 Crane game prizes
 抓娃娃机奖品
@@ -166,11 +166,11 @@ Whacka
 That's Whacka! He came all the way down here?<p>Max HP is 108, Attack is 10, and Defense is 1.<p>He butts, he shakes the whole floor, and once a fight he snacks on one of his own bumps!<p>Hit him hard and finish it fast, Mario!<k>
 那是 Whacka！它居然一路下到这里来了？<p>最大ＨＰ是108，攻击力10，防御力1。<p>它会冲撞，会震动整个地面，每场战斗还会吃一次自己的包！<p>狠狠地打，速战速决，马力欧！<k>
 
-Whacka! You made it all the way down? Whacka followed the bumps in the rock.<p>Whacka is strong down here. Want to see? Want to fight Whacka?<o>
-Whacka！你一路下到这里了？Whacka 是顺着岩石里的包找来的。<p>Whacka 在这下面很强哦。想看看吗？想和 Whacka 打一场吗？<o>
+Whacka! You made it all the way down? Whacka followed the bumps in the rock.<p>Whacka is strong down here. Give Whacka a whack with your hammer, and Whacka will play with you!<k>
+Whacka！你一路下到这里了？Whacka 是顺着岩石里的包找来的。<p>Whacka 在这下面很强哦。用锤子敲 Whacka 一下，Whacka 就陪你玩！<k>
 
-Whacka will wait. Whacka is good at waiting.<k>
-Whacka 会等的。Whacka 很擅长等待。<k>
+Whacka! Ow! Whacka felt that!<p>Whacka likes it! Let's play, let's play! Whacka will show you how strong Whacka is!<k>
+Whacka！哎哟！Whacka 感觉到了！<p>Whacka 喜欢！来玩吧，来玩吧！Whacka 让你看看 Whacka 有多强！<k>
 
 Whacka! Ow ow ow... That was a good fight. Take a bump, it fell off just now.<p>Whacka goes home to the island now. Whacka's bumps grow back fast there, you'll see!<k>
 Whacka！好痛好痛好痛……打得真好。拿个包吧，刚刚掉下来的。<p>Whacka 现在要回岛上了。在那里 Whacka 的包长得很快，你会看到的！<k>
@@ -188,7 +188,7 @@ The Pit Mover runs once the Pit has been cleared.
 通关 Pit 后，Pit 电梯才会运行。
 
 Stand by the Pit's entrance, under Rogueport.
-请站在 Rogueport Underground 的 Pit 入口旁。
+请站在恶棍镇地下的 Pit 入口旁。
 
 Not online or in a replay.
 联机或回放中无法使用。
@@ -263,7 +263,7 @@ A fight is already on.
 已经在战斗中了。
 
 Only a team ranked below Mario: beat it in the Glitz Pit first.
-只能选择排名低于马力欧的队伍：请先在 Glitz Pit 击败它。
+只能选择排名低于马力欧的队伍：请先在斗技场击败它。
 
 The champion comes back once the story is over.
 剧情结束后冠军才会回来。
@@ -287,7 +287,7 @@ Nighttail... the eldest of the three, so they say. Hooktail and Gloomtail never 
 Nighttail……据说是三兄妹中最年长的。Hooktail 和 Gloomtail 从来没提过她。<p>她吐出的是黑暗本身，会像 Bonetail 那样让你睡着。<p>她的ＨＰ远远超过 Gloomtail。保持ＨＰ充足，别在她面前打瞌睡！<k>
 
 Rogueport
-Rogueport
+恶棍镇
 
 Chapter 1: Castle and Dragon
 第1章：Castle and Dragon
@@ -311,7 +311,7 @@ Chapter 7: Mario Shoots the Moon
 第7章：Mario Shoots the Moon
 
 The Palace of Shadow and the Pit
-Palace of Shadow 与 Pit
+暗影宫殿与 Pit
 
 Left and right: the next model. Up and down: nearer and farther. {B}: back.
 左右键：下一个模型。上下键：拉近和拉远。{B}：返回。
@@ -353,7 +353,7 @@ Cooking
 烹饪
 
 Question two! Who lived in Hooktail Castle?<o>
-第二题！谁住在 Hooktail Castle 里？<o>
+第二题！谁住在轰巴巴城堡里？<o>
 
 Bonetail
 Bonetail
@@ -371,7 +371,7 @@ Punies
 Punies
 
 Question four! Who was the Glitz Pit's champion before you?<o>
-第四题！在你之前，Glitz Pit 的冠军是谁？<o>
+第四题！在你之前，斗技场的冠军是谁？<o>
 
 Macho Grubba
 Macho Grubba
@@ -380,7 +380,7 @@ King K
 King K
 
 Question five! Who took your name in Twilight Town?<o>
-第五题！在 Twilight Town 夺走你名字的是谁？<o>
+第五题！在阴暗村夺走你名字的是谁？<o>
 
 A Boo
 一只 Boo
@@ -389,7 +389,7 @@ Beldam
 Beldam
 
 Question six! Whose treasure was hidden in the Pirate's Grotto?<o>
-第六题！Pirate's Grotto 里藏的是谁的宝藏？<o>
+第六题！海盗洞窟里藏的是谁的宝藏？<o>
 
 Flavio's
 Flavio 的
@@ -404,7 +404,7 @@ Question seven! What was the name of the train in chapter six?<o>
 第七题！第六关的火车叫什么名字？<o>
 
 The Excess Express
-Excess Express
+豪华高速列车
 
 The Poshley Express
 Poshley Express
@@ -458,7 +458,7 @@ Ms. Mowz
 Ms. Mowz
 
 Question twelve! Who cooks dishes for you in Rogueport?<o>
-第十二题！在 Rogueport 为你做料理的是谁？<o>
+第十二题！在恶棍镇为你做料理的是谁？<o>
 
 Charlieton
 Charlieton
@@ -500,7 +500,7 @@ Princess Peach
 碧姬公主
 
 Mario! The Rogueport paper's in a pickle. Our delivery Koopa went to the moon to see what all the fuss was about!<p>Could you take this week's newsletter to Petalburg, Glitzville and Twilight Town?<o>
-马力欧！Rogueport 的报社遇到麻烦了。我们的送报 Koopa Troopa 跑去月亮上看热闹了！<p>你能把这周的报纸送到 Petalburg、Glitzville 和 Twilight Town 吗？<o>
+马力欧！恶棍镇的报社遇到麻烦了。我们的送报 Koopa Troopa 跑去月亮上看热闹了！<p>你能把这周的报纸送到花花村、乌龙街和阴暗村吗？<o>
 
 Thank you! Give one to the Toad who reads it in each town. Come back when they've all got theirs!<k>
 谢谢！给每个镇上读报的 Toad 一份。等他们都拿到了再回来！<k>
@@ -509,7 +509,7 @@ Oh... The news waits for no one, you know. Ask me again if you change your mind.
 哦……新闻可是不等人的。改变主意的话再来找我。<k>
 
 Still some towns without the news! Petalburg, Glitzville and Twilight Town, please.<k>
-还有镇子没收到报纸！Petalburg、Glitzville 和 Twilight Town，拜托了。<k>
+还有镇子没收到报纸！花花村、乌龙街和阴暗村，拜托了。<k>
 
 Every town has the news! You're faster than any Koopa I've hired.<p>Here, your pay, and a jar of something sweet for the road.<k>
 每个镇子都收到报纸了！你比我雇过的任何 Koopa Troopa 都快。<p>给，这是你的报酬，还有一罐甜食路上吃。<k>
@@ -518,13 +518,13 @@ Next week's paper? Ha! You're in it. Front page!<k>
 下周的报纸？哈！你就在上面。头版！<k>
 
 Oh, the newsletter from Rogueport! Thanks, I've been waiting all week.<k>
-哦，Rogueport 来的报纸！谢谢，我等了一整周。<k>
+哦，恶棍镇来的报纸！谢谢，我等了一整周。<k>
 
 I'm reading it now. Did you know a hero saved the whole world?<k>
 我正在读呢。你知道吗，有位英雄拯救了整个世界？<k>
 
 Hm? I'm waiting for the paper from Rogueport. It's late again.<k>
-嗯？我在等 Rogueport 的报纸。又迟到了。<k>
+嗯？我在等恶棍镇的报纸。又迟到了。<k>
 
 Hey, pal. Short on tokens? I'll sell you some. Three coins a token, and no questions asked.<o>
 嘿，朋友。代币不够？我卖你一些。３金币一枚，什么都不问。<o>
@@ -557,7 +557,7 @@ There you go. Good luck in there!<k>
 <boss>呕！<wait 250>为什么每一声蛙叫都让我这么头晕？<k>
 
 <!STG1_07><plate>Hooktail is terrorizing Petal Meadows! If she spots you, croak like a frog!<p>It might even work!<k>
-<!STG1_07><plate>Hooktail 正在 Petal Meadows 肆虐！如果被她发现，就学青蛙叫！<p>说不定真的有用！<k>
+<!STG1_07><plate>Hooktail 正在朵拉朵拉平原肆虐！如果被她发现，就学青蛙叫！<p>说不定真的有用！<k>
 
 The game's own
 游戏原有
@@ -584,64 +584,64 @@ The Shadow Queen's last stand
 Shadow Queen 的最后抵抗
 
 Rogueport and its underground
-Rogueport 及其地下
+恶棍镇及其地下
 
 Petal Meadows and Hooktail Castle
-Petal Meadows 与 Hooktail Castle
+朵拉朵拉平原与轰巴巴城堡
 
 Boggly Woods and the Great Tree
-Boggly Woods 与 Great Tree
+神秘森林与大树
 
 Glitzville
-Glitzville
+乌龙街
 
 Twilight Town and Creepy Steeple
-Twilight Town 与 Creepy Steeple
+阴暗村与惊魂寺院
 
 Keelhaul Key and Pirate's Grotto
-Keelhaul Key 与 Pirate's Grotto
+热带小岛与海盗洞窟
 
 The Excess Express, Riverside and Poshley Heights
-Excess Express、河畔与 Poshley Heights
+豪华高速列车、河畔与比亮丽山庄
 
 Fahr Outpost, the moon and the X-Naut Fortress
-Fahr Outpost、月亮与 X-Naut Fortress
+边境之村、月亮与X军团的根据地
 
 The Palace of Shadow
-Palace of Shadow
+暗影宫殿
 
 The Pit of 100 Trials
-Pit of 100 Trials
+100层地下城
 
 Battle music: Rogueport and its underground
-战斗音乐：Rogueport 及其地下
+战斗音乐：恶棍镇及其地下
 
 Battle music: Petal Meadows and Hooktail Castle
-战斗音乐：Petal Meadows 与 Hooktail Castle
+战斗音乐：朵拉朵拉平原与轰巴巴城堡
 
 Battle music: Boggly Woods and the Great Tree
-战斗音乐：Boggly Woods 与 Great Tree
+战斗音乐：神秘森林与大树
 
 Battle music: Glitzville
-战斗音乐：Glitzville
+战斗音乐：乌龙街
 
 Battle music: Twilight Town and Creepy Steeple
-战斗音乐：Twilight Town 与 Creepy Steeple
+战斗音乐：阴暗村与惊魂寺院
 
 Battle music: Keelhaul Key and Pirate's Grotto
-战斗音乐：Keelhaul Key 与 Pirate's Grotto
+战斗音乐：热带小岛与海盗洞窟
 
 Battle music: The Excess Express, Riverside and Poshley Heights
-战斗音乐：Excess Express、河畔与 Poshley Heights
+战斗音乐：豪华高速列车、河畔与比亮丽山庄
 
 Battle music: Fahr Outpost, the moon and the X-Naut Fortress
-战斗音乐：Fahr Outpost、月亮与 X-Naut Fortress
+战斗音乐：边境之村、月亮与X军团的根据地
 
 Battle music: The Palace of Shadow
-战斗音乐：Palace of Shadow
+战斗音乐：暗影宫殿
 
 Battle music: The Pit of 100 Trials
-战斗音乐：Pit of 100 Trials
+战斗音乐：100层地下城
 
 Tattle every enemy, find every badge and have every recipe cooked.
 对所有敌人使用 Tattle，找到所有徽章，并做出所有料理。
@@ -650,31 +650,31 @@ Bump in the Road
 路上的包
 
 Beat Whacka at the bottom of the Pit of 100 Trials.
-在 Pit of 100 Trials 的底层击败 Whacka。
+在100层地下城的底层击败 Whacka。
 
 Talon Tamer
 驯服利爪
 
 Beat the returning champion in the Glitz Pit.
-在 Glitz Pit 击败归来的冠军。
+在斗技场击败归来的冠军。
 
 Lights Out
 熄灯
 
 Beat Nighttail in the Palace of Shadow.
-在 Palace of Shadow 击败 Nighttail。
+在暗影宫殿击败 Nighttail。
 
 Ghost Scholar
 幽灵学者
 
 Answer every question of the Boo quiz in Creepy Steeple.
-答对 Creepy Steeple Boo 问答的所有问题。
+答对惊魂寺院 Boo 问答的所有问题。
 
 Extra! Extra!
 号外！号外！
 
 Deliver every newsletter for the Rogueport paper.
-为 Rogueport 报社送完所有报纸。
+为恶棍镇报社送完所有报纸。
 
 Hottest Dog
 Hottest Dog
@@ -693,3 +693,15 @@ open
 
 closed
 关闭
+
+Well, look who's here! You've been to the bottom of this Pit and back!<p>For somebody like that, my work is free. Shall I send you straight down to floor 50?<o>
+哎呀，看看是谁来了！Pit 的最底层你都去过了！<p>我分文不收。要我直接送你去第50层吗？<o>
+
+Floor 50, coming right up! Hold on tight!<k>
+第50层，马上就到！抓稳了！<k>
+
+No rush at all. I'll be right here if you change your mind.<k>
+不着急。改变主意的话，我就在这里。<k>
+
+That's a Mover. For coins, he sends people around the Pit of 100 Trials.<p>You cleared it, so he'll take us to floor 50 for free. Nice perk, Mario!<k>
+那是传送者。付金币，他就送人去100层地下城的各层。<p>你已经通关，去第50层免费。真划算，马力欧！<k>

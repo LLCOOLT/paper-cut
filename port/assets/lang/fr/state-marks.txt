@@ -1,0 +1,10 @@
+# What a save state was made in, and a trial over at a Game Over (port/src/aurora/savestate_aurora.c, courses_aurora.c, field_trials_aurora.c), in Français: an English line, then its translation, then a blank line.
+
+That state is from another file.
+Cet état vient d'un autre fichier.
+
+That state doesn't fit the game any more.
+Cet état ne correspond plus à la partie.
+
+The trial is over: the game is as it was before it.
+L'épreuve est finie : le jeu est comme avant elle.

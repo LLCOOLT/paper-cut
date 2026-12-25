@@ -73,8 +73,8 @@ The host's rule settings that differ from yours: the room plays on the host's.
 Play on this computer: the room is let go.
 在这台电脑上游玩：放弃房间。
 
-What the others see in the room: at first this computer's user name (or Player). Up to 24 letters.
-其他人在房间中看到的名字：默认为这台电脑的用户名（或 Player）。最多 24 个字。
+What the others see in the room: at first a made-up name. Up to 24 letters.
+其他人在房间中看到的名字：默认为一个随机的名字。最多 24 个字。
 
 The host
 房主

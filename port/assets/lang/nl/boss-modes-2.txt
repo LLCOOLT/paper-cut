@@ -5,7 +5,7 @@ Boss modes
 Baasmodi
 
 Medals for every boss fight, badge kits, rests and twists in the boss rush, refights as practice, and an endless Glitz Pit with strikes, title matches and fans; once on: Modes > Battles.
-Medailles voor elk baasgevecht, badgesets, rustmomenten en twists in de baasrace, hergevechten als oefening, en een eindeloze Glitz Pit met strafpunten, titelwedstrijden en fans; eenmaal aan: Modi > Gevechten.
+Medailles voor elk baasgevecht, badgesets, rustmomenten en twists in de baasrace, hergevechten als oefening, en een eindeloze Knokwijck-Arena met strafpunten, titelwedstrijden en fans; eenmaal aan: Modi > Gevechten.
 
 Flower
 Bloem
@@ -71,10 +71,10 @@ Encore
 Toegift
 
 Endless Glitz Pit: %d rounds, %d fans, %d strikes: a new best!
-Eindeloze Glitz Pit: %d rondes, %d fans, %d strafpunten: een nieuw record!
+Eindeloze Knokwijck-Arena: %d rondes, %d fans, %d strafpunten: een nieuw record!
 
 Endless Glitz Pit: %d rounds, %d fans, %d strikes.
-Eindeloze Glitz Pit: %d rondes, %d fans, %d strafpunten.
+Eindeloze Knokwijck-Arena: %d rondes, %d fans, %d strafpunten.
 
 %s: left. Try again from the Boss refights page.
 %s: verlaten. Probeer het opnieuw vanaf de pagina Baashergevechten.

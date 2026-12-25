@@ -30,5 +30,5 @@ Dashell: ein Pixl, mit dem du richtig schnell rennst.
 Dash at full speed; a dash jump clears some wide gaps.
 Sprinte mit voller Kraft; ein Sprintsprung schafft manche breite Lücke.
 
-That's Dashell.<wait 150> With him around, you\nrun super fast!<k><p>Take a running jump from the right\nedge and you'll clear gaps you\nnever could.<k><p>In battle he's all speed: lots\nof quick hits.<k>
-Das ist Dashell.<wait 150> Mit ihm rennst du\nsuperschnell!<k><p>Spring mit Anlauf von der richtigen\nKante, und du schaffst Lücken,\ndie du sonst nie schaffst.<k><p>Im Kampf ist er pures Tempo:\nviele schnelle Treffer.<k>
+That's Dashell.<wait 150> With him\naround, you run super fast!<k><p>Take a running jump from the\nright edge and you'll clear gaps\nyou never could.<k><p>In battle he's all speed: lots\nof quick hits.<k>
+Das ist Dashell.<wait 150> Mit ihm rennst du\nsuperschnell!<k><p>Spring mit Anlauf von der\nrichtigen Kante, und du schaffst\nLücken, die du sonst nie schaffst.<k><p>Im Kampf ist er pures Tempo:\nviele schnelle Treffer.<k>

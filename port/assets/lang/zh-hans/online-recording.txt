@@ -1,0 +1,14 @@
+# The online recording (port/settings/features/net_feel.cpp, port/src/common/net_feel_pc.c), in Simplified Chinese: an English line, then its translation, then a blank line.
+# DRAFT, review: pending. Machine-assisted: needs a native speaker's review (docs/TRANSLATING.md).
+
+Online recording
+联机记录
+
+Writes down how each online game feels: delay, stalls and jumps. Numbers only: no names, codes or addresses. It stays on this device: you send it yourself, with Report a problem or from its folder.
+记下每次联机的手感：延迟、停顿和跳动。只有数字，不含名字、代码或地址。只保存在本设备上：由你自己发送，用“报告问题”或从它的文件夹。
+
+Open the recordings folder
+打开记录文件夹
+
+how the last online game felt: delay, stalls and jumps (numbers only)
+上次联机的情况：延迟、停顿和跳动（只有数字）

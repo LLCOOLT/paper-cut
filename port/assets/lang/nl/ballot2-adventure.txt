@@ -61,16 +61,16 @@ Where the one who asked is.
 Waar de vrager is.
 
 Rogueport's east side
-Rogueport, oostkant
+Boevechem, oostkant
 
 Rogueport's plaza
-Rogueport, het plein
+Boevechem, het plein
 
 Rogueport's harbor
-Rogueport, de haven
+Boevechem, de haven
 
 Rogueport's west side
-Rogueport, westkant
+Boevechem, westkant
 
 Clues
 Aanwijzingen
@@ -106,4 +106,4 @@ the stage manager by the Thousand-Year Door
 de toneelmeester bij de Duizendjarige Deur
 
 a Toad fan outside the Glitz Pit
-een Toad-fan bij de Glitz Pit
+een Toad-fan bij de Knokwijck-Arena

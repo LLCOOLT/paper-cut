@@ -1,0 +1,11 @@
+# Saves kept safe (chapters_aurora.c's kept story, saves.cpp's copy to another release). An English line, then its
+# translation, then a blank line. Keep %s as it is.
+
+The chapter can't start: your story couldn't be kept on this device.
+无法开始该章节：您的故事未能保存在此设备上。
+
+This save is in a replayed chapter, but its finished story isn't on this device.
+此存档正处于重玩的章节中，但其已完成的故事不在此设备上。
+
+Not copied: File %s. Its randomizer only works in the release it was made in.
+未复制：文件%s。其随机化只能在创建它的版本中使用。

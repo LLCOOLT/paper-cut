@@ -131,3 +131,21 @@ Dein Spiel lädt noch den Raum des Hosts.
 
 The relay closed the connection: a message it couldn't split.
 Das Relais hat die Verbindung beendet: eine Nachricht, die es nicht aufteilen konnte.
+
+Getting your room back...
+Dein Raum wird zurückgeholt...
+
+Its code can stay locked for up to 12 minutes after everyone has left. Start a new room to play at once.
+Der Code kann bis zu 12 Minuten gesperrt bleiben, nachdem alle gegangen sind. Eröffne einen neuen Raum, um sofort zu spielen.
+
+That room isn't this game's to host.
+Dieses Spiel kann diesen Raum nicht hosten.
+
+Start a new room to get a new code.
+Eröffne einen neuen Raum, um einen neuen Code zu bekommen.
+
+Start a new room
+Neuen Raum eröffnen
+
+Opens a room with a new code to give your friends.
+Eröffnet einen Raum mit einem neuen Code für deine Freunde.

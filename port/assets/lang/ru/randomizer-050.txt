@@ -58,8 +58,14 @@ The seed and settings are the permalink's.
 One text for the seed and every choice that makes the game: share it, and the same game comes out on any computer or phone of the same version.
 Один текст с сидом и всеми выборами, задающими игру: поделись им, и та же игра получится на любом компьютере или телефоне той же версии.
 
-Not a permalink (they start with PC1-).
-Не пермассылка (они начинаются с PC1-).
+Not a permalink (they start with PC and a number, like PC1-).
+Не пермассылка (они начинаются с PC и числа, например PC1-).
+
+This permalink is from a newer Paper Cut: update to play it.
+Эта пермассылка из более новой версии Paper Cut: обновите игру, чтобы сыграть.
+
+An older seed: its places are as in 0.7.0 and before. A new seed uses the newest logic.
+Старый сид: места как в 0.7.0 и раньше. Новый сид использует новейшую логику.
 
 Not a permalink: its settings can't be read.
 Не пермассылка: не удаётся прочитать её настройки.

@@ -1,0 +1,52 @@
+# Archipelago's seed file chosen in the game (port/settings/features/ap_seed_file.cpp, archipelago_page.cpp, port/settings/settings_ui.cpp) (Français)
+
+That isn't an Archipelago seed (.apttyd).
+Ce n'est pas une graine Archipelago (.apttyd).
+
+That file is too big for a seed.
+Ce fichier est trop gros pour une graine.
+
+The seed couldn't be copied to the user folder.
+Impossible de copier la graine dans le dossier utilisateur.
+
+Seed loaded.
+Graine chargée.
+
+No seed file is chosen.
+Aucun fichier de graine choisi.
+
+%s, slot %d
+%s, slot %d
+
+%d places
+%d lieux
+
+Seed's options
+Options de la graine
+
+Your slot's .apttyd file, from the room's host: copied into the user folder, its places and options played from the next start.
+Le fichier .apttyd de ton slot, de l'hôte de la salle : copié dans le dossier utilisateur, ses lieux et options joués dès le prochain démarrage.
+
+This start's seed: its places and options are in the game.
+La graine de ce démarrage : ses lieux et options sont dans le jeu.
+
+The chosen seed can't be read.
+Impossible de lire la graine choisie.
+
+Every option the seed file sets, and its places. {A}: show them.
+Chaque option que fixe le fichier de graine, et ses lieux. {A} : les voir.
+
+Clear the seed
+Retirer la graine
+
+No seed file from the next start: the server's seed is played (or the built-in randomizer's). Press {A} twice.
+Plus de fichier de graine dès le prochain démarrage : la graine du serveur est jouée (ou celle du mode Aléatoire intégré). Appuie deux fois sur {A}.
+
+The file picker is open already.
+Le sélecteur de fichiers est déjà ouvert.
+
+No seed file from the next start.
+Plus de fichier de graine dès le prochain démarrage.
+
+Some of this seed's options (Full Run Bar, Permanent Peekaboo and more) are only in its .apttyd file: choose it with Adventure > Randomizer > Archipelago > Choose a seed... in the Start menu's Settings tab, or in the settings' Archipelago tab, then start again.
+Certaines options de cette graine (Full Run Bar, Permanent Peekaboo et d'autres) ne sont que dans son fichier .apttyd : choisissez-le via Aventure > Aléatoire > Archipelago > Choisir une graine... dans l'onglet Paramètres du menu Start, ou dans l'onglet Archipelago des paramètres, puis relancez.

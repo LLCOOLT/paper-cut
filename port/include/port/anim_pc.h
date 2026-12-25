@@ -46,6 +46,8 @@ typedef struct PortAnimHeader {
 /* size: blob size in bytes, or PORT_DECODE_SIZE_UNKNOWN. name: for errors.
  * Returns the native root, or NULL on error (after the error hook). */
 struct AnimationPoseData* portAnimDecode(void* blob, uint32_t size, const char* name);
+/* the draw calls and animation changes of damaged models kept inside their own tables so far (4 with the game's own a/menu_party) */
+uint32_t portAnimMended(void);
 /* Frees the decoded graph of a blob that is about to be freed. No-op if none. */
 void portAnimRelease(void* blob);
 /* Releases every decoded model whose blob starts in [lo, hi) (portMemForget). */

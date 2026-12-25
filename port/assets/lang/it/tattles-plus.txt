@@ -66,6 +66,9 @@ La Torre di carta! È fatta di stanze da ogni parte, impilate in una grande scal
 Whoa, a trophy room right under Rogueport! Everything you've done is on show down here.<p>The Crystal Stars you've found sit on their pedestals, and the bosses you've beaten stand around as cut-outs.<p>Stand on the middle and your achievements show up!<k>
 Wow, una sala dei trofei proprio sotto Fannullopoli! Tutto quello che hai fatto è in mostra quaggiù.<p>Le Gemme Stella che hai trovato stanno sui loro piedistalli, e i boss sconfitti sono tutt'intorno come sagome di carta.<p>Mettiti al centro e appariranno i tuoi traguardi!<k>
 
+Star Haven! This is where friends and rivals from all kinds of adventures gather.<p>The bosses you've beaten wait here for a rematch, so pick any fight you like.<p>And talk to the partners standing around, too!<k>
+Star Haven! Qui si ritrovano amici e rivali di ogni genere di avventura.<p>I boss che hai sconfitto aspettano qui la rivincita, quindi scegli il combattimento che vuoi.<p>E parla anche con i compagni che girano qui intorno!<k>
+
 So this is your house, Mario? The Mario Bros.' very own home... Aww, it's adorable!<p>And there's a pipe right in the yard that goes straight to Rogueport. Talk about an easy trip home!<k>
 Quindi questa è casa tua, Mario? La casa dei Mario Bros. in persona... che carina!<p>E in giardino c'è un tubo che porta dritto a Fannullopoli. Tornare a casa non è mai stato così facile!<k>
 
@@ -74,3 +77,6 @@ Oh, ecco com'è casa tua dentro! È molto più accogliente di quanto pensassi.<p
 
 Ooh, so this is the inside of your house! It's way cozier than I pictured.<p>So this is where you rest up between adventures? I'm totally putting this in my notes!<p>And look at that shelf! Our trophies, all lined up in a row. Stand in front of it to read what each one's for.<k>
 Oh, ecco com'è casa tua dentro! È molto più accogliente di quanto pensassi.<p>Quindi è qui che ti riposi tra un'avventura e l'altra? Lo segno subito nei miei appunti!<p>E guarda quella mensola! I nostri trofei, tutti in fila. Mettiti davanti per leggere a cosa si riferisce ognuno.<k>
+
+A screening room! You can watch the scenes from our adventure all over again down here.<p>I wonder if I look good on the big screen...<k>
+Una sala proiezioni! Quaggiù puoi rivedere le scene della nostra avventura.<p>Chissà se vengo bene sul grande schermo...<k>

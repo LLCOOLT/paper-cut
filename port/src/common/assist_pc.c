@@ -9,6 +9,7 @@
 #include "port/assist.h"
 #include "port/ac_cue.h"
 #include "port/labs.h"
+#include "port/lent_moves.h"
 #include "port/settings.h"
 #include "port/statesync.h"
 #include "battle/battle.h"
@@ -316,7 +317,7 @@ static unsigned int spinMoveButton(const PADStatus* pad, int moving) {
         return PAD_BUTTON_B;
     }
     if ((pad->button & PAD_TRIGGER_R) && mario->currMotionId == MARIO_MOTION_SLIT &&
-        pouchCheckItem(ITEM_TUBE_CURSE)) {
+        portMoveHas(ITEM_TUBE_CURSE)) {
         return PAD_TRIGGER_R;
     }
     return 0;

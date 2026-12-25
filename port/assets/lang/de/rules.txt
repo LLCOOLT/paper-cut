@@ -21,8 +21,8 @@ Bei Sternenfit fallen 2 Giftpilze (vorher 3).
 Remake: Mystery
 Remake: Mysterium?
 
-Mystery picks from a better pool: no Dried Shroom, more attack items, and stronger ones after the fourth Crystal Star.
-Mysterium? wählt aus einer besseren Auswahl: kein Trockenpilz, mehr Angriffs-Items und nach dem vierten Kristallstern stärkere.
+Mystery picks from a better pool: no Dried Shroom, more attack items, and stronger ones after the fourth Crystal Star. With the remake linked, the items are its own.
+Mysterium? wählt aus einer besseren Auswahl: kein Trockenpilz, mehr Angriffs-Items und nach dem vierten Kristallstern stärkere. Mit verknüpftem Remake sind es dessen Items.
 
 Remake: lottery prizes
 Remake: Lott-ombola-Preise
@@ -33,8 +33,8 @@ Der Hauptpreis der Lott-ombola ist Glückstag, der zweite Kraft-Plus (getauscht)
 Remake: Pit shop
 Remake: Laden im Duellkerker
 
-Charlieton in the Pit of 100 Trials also sells Ultra Shrooms and Jammin' Jelly.
-Der Händler im Duellkerker verkauft auch Ultra-Pilze und Gelee Royal.
+Charlieton in the Pit of 100 Trials also sells Ultra Shrooms and Jammin' Jelly. With a linked remake, his goods and prices are the remake's.
+Der Händler im Duellkerker verkauft auch Ultra-Pilze und Gelee Royal. Mit verknüpftem Remake sind Waren und Preise die des Remakes.
 
 Remake: Trouble rewards
 Remake: Job-Belohnungen
@@ -45,8 +45,8 @@ Ein Auftrag der Job-Agentur, der 20 Münzen bringt, bringt 30.
 Remake: boss coins
 Remake: Boss-Münzen
 
-Bosses pay coins: 50 in chapters 1 and 2, 100 in 3 to 5, 200 after (Bonetail 999).
-Bosse geben Münzen: 50 in Kapitel 1 und 2, 100 in 3 bis 5, danach 200 (Lohviata 999).
+Bosses and every fight in the Pit of 100 Trials pay a bounty of coins. With the remake linked, the amounts are its own.
+Bosse und jeder Kampf im Duellkerker bringen ein Kopfgeld in Münzen. Mit verknüpftem Remake sind es dessen Beträge.
 
 Remake: keep coins when fleeing
 Remake: Münzen bei Flucht behalten
@@ -63,8 +63,8 @@ Bühnengefahren (Feuerdüsen, fallende Kulissen, Nebel und Ähnliches) ignoriere
 Remake: deep sleep
 Remake: tiefer Schlaf
 
-A hit wakes a sleeping enemy or ally 20 % of the time (was 50 %).
-Ein Treffer weckt einen schlafenden Gegner oder Verbündeten in 20 % der Fälle (vorher 50 %).
+Mario's and a partner's attacks never wake a sleeping enemy, and a charged attacker's always do. Other hits mostly wake it less often, by the kind of hit.
+Attacken von Mario und Partnern wecken einen schlafenden Gegner nie, die eines aufgeladenen Angreifers immer. Andere Treffer wecken ihn je nach Art meist seltener.
 
 Remake: Bob-omb blasts
 Remake: Bob-omb-Explosionen
@@ -81,8 +81,8 @@ Käfer, Pickelkäfer und ihre Verwandten sind immun gegen Explosionen.
 Remake: Flower Fuzzies
 Remake: Wiesen-Fuzzys
 
-Flower Fuzzies go for Mario's FP only, never the partner.
-Wiesen-Fuzzys haben es nur auf Marios BP abgesehen, nie auf den Partner.
+Flower Fuzzies drain Mario's FP only, never the partner. Their magic still hits both.
+Wiesen-Fuzzys haben es nur auf Marios BP abgesehen, nie auf den Partner. Ihre Magie trifft weiterhin beide.
 
 Remake: Bandit loot
 Remake: Bandit-Beute
@@ -229,8 +229,8 @@ Der Zug der Gegner beginnt erst, wenn die Sternenkraft-Funken die Anzeige erreic
 Remake: Doopliss
 Remake: Doopliss
 
-Running away from Doopliss is easier, and in his chapter 4 fight he holds a Life Shroom.
-Vor Doopliss zu fliehen ist leichter, und im Kampf in Kapitel 4 hält er einen Lebenspilz.
+Run Away starts with a full gauge in the fight where Doopliss can't be hurt. In his second fight he gets up again until Vivian has joined Mario.
+Im Kampf, in dem Doopliss unverwundbar ist, beginnt die Fluchtanzeige voll. In seinem zweiten Kampf steht er wieder auf, bis Barbara zu Mario gestoßen ist.
 
 Immunity crossed out
 Immunität durchgestrichen
@@ -241,20 +241,20 @@ Bei der Zielwahl erscheinen Zustände, gegen die das Ziel immun ist, durchgestri
 Less flashing
 Weniger Blitze
 
-Screen flashes, lightning and bright bursts at a quarter of their strength.
-Bildschirmblitze, Blitzschläge und helle Lichtausbrüche nur mit einem Viertel ihrer Stärke.
+Flashes, lightning and bright bursts at a quarter of their strength. No curtains, page turns or blinking in the launcher and menus.
+Blitze, Gewitter und helle Lichtausbrüche nur mit einem Viertel ihrer Stärke. Kein Vorhang, kein Umblättern und kein Blinken im Launcher und in den Menüs.
 
 Remake: Doopliss's surprise attack
 Remake: Doopliss' Überraschungsangriff
 
 In the Twilight Trail shed, Doopliss's surprise attack takes 1 HP from Mario before the fight.
-In der Hütte am Zwielichtpfad kostet Doopliss' Überraschungsangriff Mario vor dem Kampf 1 KP.
+In der Hütte am Düsterweg kostet Doopliss' Überraschungsangriff Mario vor dem Kampf 1 KP.
 
 Remake: Glitz Pit conditions
 Remake: Arena-Bedingungen
 
-The Iron Adonises' match always asks for a partner's FP move, Rawk Hawk's has no condition, and the first cake in the locker room gives no Star Power.
-Der Kampf gegen die Iron Adonis verlangt immer eine BP-Attacke des Partners, der gegen Rawk Hawk keine Bedingung, und der erste Kuchen in der Umkleide gibt keine Sternenkraft.
+The Iron Adonises ask for a partner's move in the minor league only, Rawk Hawk's match has no condition, the last conditions don't come back soon, and the first cake in the locker room gives no Star Power.
+Die Iron Adonis verlangen nur in der unteren Liga eine Aktion des Partners, der Kampf gegen Rawk Hawk hat keine Bedingung, die letzten Bedingungen kommen nicht so bald wieder, und der erste Kuchen in der Umkleide gibt keine Sternenkraft.
 
 Remake: stagehands
 Remake: Bühnenhelfer
@@ -280,14 +280,14 @@ Mit den Ultra-Stiefeln startet der Ultra-Sprung nur, während Mario still steht:
 <p>\nThis is the title match, so\nthere are no special\nconditions. Just win!\n<k>\n<p>\nNow go out there and bring\nthe house down, all right?\n<k>
 <p>\nDas ist der Titelkampf, also\ngibt es keine besonderen\nBedingungen. Gewinnen Sie!\n<k>\n<p>\nUnd jetzt hinein und reißen\nSie die Halle ab, ja?\n<k>
 
-<p>\nHere's the deal, son: this time\nI want your partner to use\none of their FP moves, OK?\n<k>\n<p>\nThose iron boys don't feel a\nthing from your boots, so\nlet your buddy shine!\n<k>
-<p>\nHör zu, Junge: In diesem Kampf\nsoll dein Partner eine seiner\nBP-Attacken einsetzen, klar?\n<k>\n<p>\nDie Eisenjungs spüren deine\nStiefel gar nicht, also lass\ndeinen Kumpel glänzen!\n<k>
+<p>\nHere's the deal, son: this time\nI want your partner to attack\nor use a support move, OK?\n<k>\n<p>\nThose iron boys don't feel a\nthing from your boots, so\nlet your buddy shine!\n<k>
+<p>\nHör zu, Junge: In diesem Kampf\nsoll dein Partner angreifen\noder eine Hilfsaktion nutzen!\n<k>\n<p>\nDie Eisenjungs spüren deine\nStiefel gar nicht, also lass\ndeinen Kumpel glänzen!\n<k>
 
-<p>\nOne thing: for this battle,\nI'd like your partner to use\none of their FP moves, OK?\n<k>\n<p>\nNow go out there and bring\nthe house down, all right?\n<k>
-<p>\nAufgepasst: In diesem Kampf\nsoll Ihr Partner eine seiner\nBP-Attacken einsetzen, ja?\n<k>\n<p>\nUnd jetzt hinein und reißen\nSie die Halle ab, ja?\n<k>
+<p>\nOne thing: for this battle,\nI'd like your partner to attack\nor use a support move, OK?\n<k>\n<p>\nNow go out there and bring\nthe house down, all right?\n<k>
+<p>\nAufgepasst: In diesem Kampf\nsoll Ihr Partner angreifen\noder eine Hilfsaktion nutzen!\n<k>\n<p>\nUnd jetzt hinein und reißen\nSie die Halle ab, ja?\n<k>
 
-Have your partner use an\nFP move at least once!
-Lass deinen Partner mindestens\neinmal eine BP-Attacke nutzen!
+Have your partner attack or\nuse a support move!
+Lass deinen Partner angreifen\noder eine Hilfsaktion nutzen!
 
 Just win the match!
 Gewinne einfach den Kampf!

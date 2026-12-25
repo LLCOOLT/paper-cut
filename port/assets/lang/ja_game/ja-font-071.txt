@@ -1,0 +1,1819 @@
+# Every Japanese line (ja/*.txt) whose kanji the JP release's own font lacks, in that font's letters (kana and its few kanji), so the game's windows on the JP release never fall back to English (0.7.1; tools/port/noto_lacks.py checks it): an English line, its translation, a blank line.
+
+%d changes don't run in Paper Cut: not_imported.txt in the mod's folder lists each one.
+%dこのへんこうはPaper Cutでは動きません：MODのフォルダーのnot_imported.txtにいちらんがあります
+
+%s couldn't be added: there isn't room on this device, or the package is damaged.
+%sをついかできませんでした：たんまつの空きようりょうがたりないか　パッケージがこわれています
+
+%s couldn't be downloaded: GitHub can't be reached. Is this device online?
+%sをダウンロードできませんでした：GitHubにつながりません　このたんまつはオンラインですか？
+
+%s couldn't be downloaded: GitHub is limiting downloads from this network just now. Try again in an hour.
+%sをダウンロードできませんでした：このネットワークからのダウンロードがGitHubでせいげんされています　1時間後にもういちどお試しください
+
+%s couldn't be downloaded: it is bigger than a driver package can be (50 MB).
+%sをダウンロードできませんでした：ドライバーのパッケージとしては大きすぎます（50 MB）
+
+%s couldn't be downloaded: it isn't a driver file Paper Cut lists.
+%sをダウンロードできませんでした：Paper Cutがいちらんにのせているドライバーのファイルではありません
+
+%s couldn't be downloaded: the download broke off. Try again.
+%sをダウンロードできませんでした：ダウンロードがとちゅうできれました　もういちどお試しください
+
+%s is added and picked: it is used from the next start.
+%sをついかして選びました：つぎのきどうから使われます
+
+%s is picked: it is used from the next start.
+%sを選びました：つぎのきどうから使われます
+
+%s is removed: your device's own driver is used from the next start.
+%sをさくじょしました：つぎのきどうからたんまつのドライバーが使われます
+
+%s isn't a driver package: it has no meta.json and driver .so in it.
+%sはドライバーのパッケージではありません：meta.jsonとドライバーの.soが入っていません
+
+%s: %s. %s in %d turns.
+%s：%s　%s（%dターンいない）
+
+%s: the driver library its meta.json names isn't in the package.
+%s：meta.jsonがしめすドライバーのライブラリがパッケージにありません
+
+(the game's own: %s)
+（ゲームほんらい：%s）
+
+(your version)
+（あなたのばん）
+
+A GPU driver of your own is loaded with libadrenotools and liblinkernsbypass, Copyright (c) 2021, Billy Laws (BSD 2-Clause).
+カスタムGPUドライバーはlibadrenotoolsとliblinkernsbypassでよみこまれます　Copyright (c) 2021, Billy Laws（BSD 2-Clause）
+
+A GPU driver package (a .zip with meta.json, such as Turnip) instead of your device's own, for Adreno GPUs, as emulators load one: Import... one you downloaded, or Get drivers... from community projects on GitHub. At your own risk: if it stops the game, the next start goes back to your device's driver and tells you. From the next start.
+GPUドライバーのパッケージ（meta.json入りの.zip　Turnipなど）をたんまつのドライバーの代わりに使います　Adreno GPUむけで　エミュレーターとおなじよみこみ方です：ダウンロードしたものをよみこむか　GitHubのコミュニティプロジェクトから入手します　じこ　せきにんでごりようください：ゲームがとまった場合　つぎのきどうではたんまつのドライバーにもどり　そのことをおしらせします　つぎのきどうから
+
+A Tattle card in the Journal lists that foe's moves you've seen: their damage, whether they can be Superguarded, what they leave you with, and how your guards went.
+きろくのものしりカードに　見たことのあるてきのわざをいちらんでひょうじします　ダメージ　スーパーガードできるか　うけたあとのじょうたい　ガードのけっかがわかります
+
+A Tattle card in the Journal lists the foe's moves you've seen, with their damage and Superguards.
+きろくのものしりカードに　見たことのあるてきのわざをダメージとスーパーガードつきでひょうじします
+
+A badge isn't one of the game's.
+ゲームにないバッジがあります
+
+A badge loadout shared as a code or a picture, and a friend's code loaded into one; the badges you don't own are listed.
+バッジの組み合わせをコードかがぞうできょうゆうし　ともだちのコードをよみこめます　もっていないバッジもいちらんに出ます
+
+A base, rules and packs: one choice for every setting that changes play and every extra.
+ベース　ルール　パック　あそびをかえるせっていとついか　ようそをいちどに選びます
+
+A battle needs one to five enemies.
+バトルにはてきが1～5たい　ひつようです
+
+A boss's attack
+ボスのこうげき
+
+A character pack is a look made by players: a folder in the mods folder with a character.txt. It plays exactly as the one it is made over; only the look, name and voice change. A partner's pack is worn from that partner's Skin row in the Wardrobe.
+キャラクターパックは　プレイヤーがつくったすがたです：character.txtの入ったmodsフォルダないのフォルダ　元にしたキャラクターとまったくおなじようにあそべて　かわるのはすがた　名前　こえだけです　なかまのパックは　きせかえのそのなかまのスキンの行からきせます
+
+A character pack is read as the game starts: install it instead.
+キャラクターパックはゲームのきどうじによまれます　かわりにインストールしてください
+
+A cheat code list becomes settings: install it instead.
+チートコードのいちらんはせっていになります　かわりにインストールしてください
+
+A code from the clipboard: its picks in place of these.
+クリップボードのコード：そのせんたくにおきかえます
+
+A folder of several mods: try them one at a time.
+ふくすうのMODが入ったフォルダです　ひとつずつ試してください
+
+A friend's Trouble done
+ともだちのおなやみをかいけつ
+
+A harder game with new events, dialogue, items, badges, music and reworked battles.
+あたらしいイベント　せりふ　アイテム　バッジ　おんがく　つくり直したバトルが入った　むずかしいゲーム
+
+A mod of that name is there already: choose another name.
+その名前のMODはもうあります：べつの名前にしてください
+
+A mod with code starts or stops at the next start.
+コードをふくむMODは　つぎにきどうしたときにかいしまたはていしします
+
+A new file, straight into the story
+あたらしいファイルで　すぐにものがたりへ
+
+A new launcher, with mods by drag and drop
+あたらしいランチャー　ドラッグ＆ドロップでMOD
+
+A new tower of floors to climb, with its own maps, rules and rewards.
+自分のマップ　ルール　ごほうびがある　のぼっていくあたらしいとう
+
+A partner's character pack is in: wear it from the Wardrobe, that partner's Skin row.
+なかまのキャラクターパックが入りました：きせかえの　そのなかまのスキンの行からきせられます
+
+A puzzle is being played.
+パズルのさいちゅうです
+
+A randomizer made on its website, with Archipelago multiworld play.
+ウェブサイトでつくるランダマイザー　Archipelagoのマルチワールドであそべます
+
+A reminder before a sideloaded iPhone or iPad install runs out.
+サイドロードしたiPhone・iPadのアプリのきげんがきれる前のおしらせ
+
+A rule isn't one a made battle has.
+つくったバトルにそのルールはありません
+
+A setting of the mod above: left and right change it, {A} steps through it.
+上のMODのせってい：左右でへんこう　{A}でじゅんにきりかえ
+
+A setting of the mod above: {A} turns it on or off.
+上のMODのせってい：{A}でオン・オフ
+
+A setup code, permalink or level code shown as a card with a QR code, to scan or save as a picture.
+せっていコード・パーマリンク・レベルコードをQRコードつきのカードでひょうじ　よみとるかがぞうでほぞんできます
+
+A short summary is on your clipboard too.
+みじかいまとめもクリップボードにコピーしました
+
+A star can show when a press would make a move Stylish: Settings, Accessibility, Action commands.
+アクロバットになるタイミングを星でひょうじできます：せってい　アクセシビリティ　アクションコマンド
+
+A star over Mario or the partner blinks while a Stylish press would count.
+アクロバットのボタンが間に合う間　マリオやなかまの上で星がてんめつします
+
+A starter mod is in the mods folder and on: its README.txt says what each file does.
+スターターMODがmodsフォルダーにあり　オンです：README.txtにかくファイルのせつめいがあります
+
+A stronger Atomic Boo waits in Creepy Steeple's hall: Settings, Extras, Story extras.
+よりつよいアトミックテレサがオドロン寺院のホールでまっています：せってい　おまけ　ストーリーの　おまけ
+
+A tester's report file's settings in place of yours, to see what they see. Yours are backed up in the reports folder first.
+テスターのレポートファイルのせっていを自分のせっていの代わりに使い　おなじじょうたいをたしかめます　先に自分のせっていをreportsフォルダーにバックアップします
+
+Achievements reach RecompLauncher through the Recomp Achievements library, by Ripalda (Recomp Achievements License 1.0), with cJSON and rcheevos (MIT).
+じっせきは　Ripalda による Recomp Achievements ライブラリ（Recomp Achievements License 1.0）と cJSON・rcheevos（MIT）を通じて RecompLauncher にとどきます
+
+Add a game
+ゲームをついか
+
+Add a game first.
+先にゲームをついかしてください
+
+Add a game...
+ゲームをついか...
+
+Add an enemy
+てきをついか
+
+Add the disc image of your copy of the game to play.
+あそぶには　あなたのゲームのディスクイメージをついかしてください
+
+Added the set "%s".
+セット『%s』をついかしました
+
+Adding the driver...
+ドライバーをついかしています...
+
+After chapter 6, repeat rides on the Excess Express bring new mysteries to solve across the train's cars.
+だい6しょうのあと　エクセレント号にまたのると　しゃりょうをまわってとくあたらしいなぞが出てきます
+
+After chapter 6, repeat rides on the Excess Express bring new mysteries to solve across the train's cars. Not online.
+だい6しょうのあと　エクセレント号にまたのると　しゃりょうをまわってとくあたらしいなぞが出てきます　オンラインでは使えません
+
+After the story, a stronger Atomic Boo made of Dark Boos waits in Creepy Steeple's hall once the first is beaten. The first win gives a badge.
+ストーリーの後　アトミックテレサをたおしていると　ダークテレサがあつまった　よりつよいアトミックテレサがオドロン寺院のホールでまっています　はじめて勝つとバッジがもらえます
+
+After the story, once the Atomic Boo is beaten, the Atomic Dark Boo waits in Creepy Steeple's hall. This takes Mario straight there.
+ストーリーの後　アトミックテレサをたおしていると　アトミックダークテレサがオドロン寺院のホールでまっています　マリオをそこへちょくせつ　つれて行きます
+
+After the story, straight to the hall where the Atomic Dark Boo waits.
+ストーリーの後　アトミックダークテレサがまつホールへちょくせつ　いきます
+
+An AUTO button by Sprint: automatic action commands on and off, gold while they are on.
+ダッシュのよこのAUTOボタン：アクションコマンド自動のオン・オフ　オンの間はきんいろに光ります
+
+An enemy isn't one met in that place.
+その場所に出ないてきがいます
+
+An enemy's version in it can't be read.
+中のてきのばんがよめません
+
+An enemy's version is of another enemy.
+てきのばんがべつのてきのものです
+
+An in-game menu to edit the story, stats and partners and to move the camera freely.
+ストーリー　ステータス　パートナーをへんしゅうし　カメラをじゆうに動かせるゲームないメニュー
+
+An item isn't one of the game's.
+ゲームにないどうぐがあります
+
+An items-only battle needs items, and items allowed.
+どうぐだけのバトルにはどうぐと　どうぐのしよう　きょかがひつようです
+
+Another Paper Mario's music in place of this one's, from files you extract from your own copy into the music folder's color_splash or origami_king folder. Its tracks.txt pairs a track with a file; the rest pick by kind.
+このゲームのかわりにべつのペーパーマリオのおんがくをながします　自分のコピーからとり出したファイルを　おんがくフォルダーの color_splash か origami_king に入れてください　tracks.txt できょくとファイルをたいおうづけ　のこりはしゅるいで選びます
+
+Another version now: %s
+いまはべつのバージョン：%s
+
+Applies fully
+すべてはんえいされる
+
+Badge favourites and filters
+お気に入りバッジとしぼりこみ
+
+Badges (Remove: a worn one comes off first, its BP back):
+バッジ（さくじょ：つけているバッジは先にはずし　BPがもどります）：
+
+Battle log: not in a replay.
+バトルのきろく：リプレイ中は使えません
+
+Battle status
+バトルのじょうきょう
+
+Battles of your own from a place's stage and enemies, Mario's set-up and a goal, shared as codes.
+場所のステージとてき　マリオのそうび　もくひょうでつくる自分のバトル　コードできょうゆうします
+
+Before the Grodus fight, Attack! and Don't attack. each get their own reply. The original English game gives each one the other's.
+バツガルフとのたたかいの前　『こうげきする』と『こうげきしない』にそれぞれ合ったへんじがかえります　元のえいごばんでは二つのへんじが入れかわっています
+
+Boos play tricks: one may fly down and make anyone on the stage see-through for a while, friend or foe. They throw Boo's Sheets, Repel Capes, Spite Pouches or junk.
+テレサはいたずらします　ぶたいにおりてきて　味方でもてきでも　しばらくとうめいにしてしまいます　テレサのシーツ　とうめいマント　うらみぶくろ　ガラクタをなげます
+
+Both this device and the sync folder changed your saves (%s) since they last matched. Which copy should both keep? The other is kept in Backups first.
+このたんまつとどうきフォルダーのりょうほうで　前にそろってからセーブ（%s）がかわりました　どちらのコピーをのこしますか？もう一方は先にバックアップにのこします
+
+Bulky Bob-ombs light their fuses when the crowd gets restless. A few turns later they blow up, and the fans around them run off.
+ヘビーボムは観客がざわつくとどうかせんに火をつけ　何ターンかあとにばくはつします　まわりのファンはにげ出します
+
+Bundle your creations
+つくったものをまとめる
+
+Bundled into mods/%s: zip that folder to share it.
+mods/%sにまとめました：フォルダーをzipにしてシェアできます
+
+Bundled into the mods folder as my-creations: zip that folder to share it.
+modsフォルダーにmy-creationsとしてまとめました：フォルダーをzipにしてシェアできます
+
+Buy several at once: choose how many in shops, with the total. Settings, Helpers, Saving and collecting.
+まとめて買う：お店で数を合計つきで選べます　せってい　おたすけ　セーブと　あつめる
+
+By
+さくしゃ
+
+Change...
+へんこう...
+
+Chapter %d - %d
+%dしょう - %d
+
+Chapter 1 (level 5)
+だい1しょう（レベル5）
+
+Chapter 8 (level 30)
+だい8しょう（レベル30）
+
+Chapters 2 and 3 (level 10)
+だい2・3しょう（レベル10）
+
+Chapters 4 and 5 (level 15)
+だい4・5しょう（レベル15）
+
+Chapters 6 and 7 (level 22)
+だい6・7しょう（レベル22）
+
+Check the plan
+計画をかくにん
+
+Choose Paper Mario 64's, Super Paper Mario's or the remake's soundtrack above first: its places are listed here.
+先に上で Paper Mario 64　Super Paper Mario　リメイクのどれかのサウンドトラックを選んでください：ここに場所がならびます
+
+Choose Paper Mario 64's, Super Paper Mario's or the remake's soundtrack first.
+先に Paper Mario 64　Super Paper Mario　リメイクのどれかのサウンドトラックを選んでください
+
+Choose another game's soundtrack first
+先にほかのゲームのサウンドトラックをせんたく
+
+Choose how many to buy or sell in shops, with the total.
+お店で買う数・売る数を合計つきで選べます
+
+Clear the plan
+計画をけす
+
+Code as a picture
+コードのがぞう
+
+Code mods not started, built for another Paper Cut: %s. The Mods tab says more.
+コードMODはきどうしませんでした　べつのPaper Cut用につくられています：%s　くわしくはMODタブをごらんください
+
+Codes as pictures
+コードをがぞうに
+
+Codes that change charges, the audience, stage hazards, coins and more.
+チャージ　観客　ぶたいのしかけ　コインなどをかえるコード
+
+Color Splash's or The Origami King's music, from files you extract from your own copy.
+自分のコピーからとり出したファイルで　Color Splash か The Origami King のおんがくをながします
+
+Community Turnip drivers from public projects on GitHub, made for emulators. They may not suit every phone or tablet: if one stops the game, the next start goes back to your device's own driver. Pick one to download it and add it.
+GitHubのこうかいプロジェクトによる　エミュレーターむけのコミュニティせいTurnipドライバーです　すべてのスマートフォンやタブレットに合うとはかぎりません：ゲームがとまった場合　つぎのきどうではたんまつのドライバーにもどります　選ぶとダウンロードしてついかします
+
+Connected to Social Stream Ninja; waiting for chat (Send chat messages to API server must be on)
+Social Stream Ninjaにせつぞくしました　チャットをまっています（Send chat messages to API serverをオンにしてください）
+
+Continue where you stopped there
+むこうでやめた場所からつづける
+
+Continue where you stopped there (%s)
+むこうでやめた場所からつづける（%s）
+
+Controller mappings are from SDL_GameControllerDB, by its contributors (zlib).
+コントローラーのわり当ては　SDL_GameControllerDB（コントリビューターによる）にゆらいします（zlib）
+
+Copied. Whoever pastes it plays this same game.
+コピーしました　はりつけた人はおなじゲームをあそべます
+
+Copied: paste it on another device's Places' music.
+コピーしました：ほかのたんまつの『場所のおんがく』にはりつけてください
+
+Couldn't make the remake's icons from that folder.
+そのフォルダからリメイクのアイコンをつくれませんでした
+
+Couldn't make the remake's windows from that folder.
+そのフォルダからリメイクのウィンドウをつくれませんでした
+
+Couldn't write the mod's folder.
+MODのフォルダーをかけませんでした
+
+Couldn't write the new mod's folder.
+あたらしいMODのフォルダーをかけませんでした
+
+Crazee Dayzees sing the crowd to sleep, and sleeping fans bring no Star Power until they wake.
+Crazee Dayzeeはうたで観客をねむらせます　ねむったファンはおきるまでスターパワーをくれません
+
+Creations
+つくったもの
+
+Crystal Stars: each one brings its Special move and 100 more max Star Power.
+スターストーン：ひとつごとにスペシャル技がひとつと　さいだいスターパワーが100ふえます
+
+Custom drivers work on Adreno GPUs only, and this device's GPU (%s) isn't one.
+カスタムドライバーはAdreno GPUでのみどうさします　このたんまつのGPU（%s）はAdrenoではありません
+
+Custom drivers work on Adreno GPUs only, and this device's GPU isn't one.
+カスタムドライバーはAdreno GPUでのみどうさします　このたんまつのGPUはAdrenoではありません
+
+Dazzle has a badge that brings the game's own music back while worn: Settings, Audio, Soundtrack.
+ダズルのバッジをつけると　ゲームのおんがくがもどります：せってい　サウンド　サウンドトラック
+
+Delete set
+セットをさくじょ
+
+Direct + Relay
+ちょくせつ + リレー
+
+Done: this setup is in place.
+かんりょう：このセットアップにしました
+
+Dress-up
+きせかえ
+
+Dresses %s: %d of %d animations of its own. Wear it from the Wardrobe.
+%sにきせるパック：%d / %d のアニメーションが自前　きせかえからきせられます
+
+Drop held items down to 10 first.
+もっているアイテムを10こまでへらしてください
+
+Dull Bones bring no Star Power at all, and throw bones when the crowd is unhappy.
+ホネノコはスターパワーをまったくくれません　観客のきげんがわるいとほねをなげてきます
+
+Each partner's Super and Ultra rank moves wait at places around the world instead, so Rally Wink can come early or late. Merlon's ranks still raise HP and power.
+なかまのスーパー・ウルトラのワザが　世界のあちこちにおかれます　いちばんつよいワザがはやくくることも　おそくくることもあります　ランクアップでHPといりょくはこれまで通り上がります
+
+Each save file keeps its own hero, rules and seed
+セーブファイルごとに　しゅじんこう・ルール・シードをほぞん
+
+Each save keeps which mods were on, and its card warns when one is missing.
+セーブするたびにオンだったMODをきろくし　ないものがあればカードでおしらせします
+
+Eight bosses from your linked Sticker Star, as turn-based fights in Star Haven.
+リンクしたスーパーシールのボス8人と　スター　ヘイブンでターンせいバトル
+
+Eight bosses from your linked Super Paper Mario, as turn-based fights in Star Haven.
+リンクしたスーパーペーパーマリオのボス8人と　スターヘイブンでターンせいバトル
+
+End
+おわり
+
+Enemies from your linked Super Paper Mario in half of the modes' fights.
+リンクしたスーパーペーパーマリオのてきが　モードのたたかいのはんぶんに出ます
+
+Every graphics API is tried again from the next start.
+じかいのきどうから　すべてのグラフィックAPIをもういちどためします
+
+Every pack of things to play. Accessible and the Speedrun timer are yours to tick.
+あそびのパックすべて　アクセシブルとスピードランけいそくは自分でチェックしてください
+
+Every place plays the soundtrack's own track again.
+どの場所もサウンドトラックのきょくにもどります
+
+Every preset, %d in all.
+すべてのプリセット　%dこ
+
+Everyone so far: %s, from %s helpers
+みんなの合計：%s（きょうりょくしゃ%s人）
+
+Fight preview
+バトルのよこく
+
+Find a clean loop point for your own music files: Settings, Audio, Loop finder.
+自分のおんがくファイルのきれいなループいちをさがします：せってい　サウンド　ループさがし
+
+Find a clean loop point for your own music files: Settings, Audio, Soundtrack, Music folder.
+自分のおんがくファイルのきれいなループいちをさがします：せってい　サウンド　サウンドトラック　おんがくの　フォルダ
+
+Find a loop
+ループをさがす
+
+Find a place
+場所をさがす
+
+Find mods to download, and gameplay mods picked by hand: Settings, Games and mods, Mods, Browse.
+ダウンロードするMODと　手で選んだゲームプレイMODをさがせます：せってい　ゲームと　MOD　MOD　さがす
+
+Find out what each kind in the crowd does: point at one, or pick The crowd in Tactics.
+観客のしゅるいごとに何をするかがわかります　観客をさすか　さくせんの『観客』を選んでください
+
+First played %s. Press {A} twice to put this seed's settings in place and play it again; the Permalink row then shows its code to share.
+はじめてプレイした日：%s　{A}を2かいおすと　このシードのせっていがはんえいされ　もういちど　あそべます　そのあと　パーマリンクの行にきょうゆうようのコードがひょうじされます
+
+Fixes slips in the original English text, as the remake does: Tattle numbers, the Dark Lakitu's eggs, Freddy's name, two e-mails and Koopie Koo's post-game line. Also Bow's home in a linked Paper Mario 64.
+元のえいごばんテキストのあやまりを　リメイクばんとおなじように直します　ガイドのすうち　クモリジュゲムのタマゴ　フレディの名前　2通のメール　エンディング後のノコリンのセリフ　リンクしたマリオストーリーのレサレサのすまいも
+
+Foes are drawn as their Sticker Star selves: Settings, Games and mods, Sticker Star.
+てきがスーパーシールのすがたになりました：せってい　ゲームと　MOD　スーパーシール
+
+Found %s.
+%sを見つけました
+
+Found Paper Mario 64 (%s), but it didn't link: %s
+マリオストーリー（%s）が見つかりましたが　リンクできませんでした：%s
+
+Found Paper Mario 64 (%s). Linked.
+マリオストーリー（%s）が見つかりました　リンクしました
+
+Found Paper Mario: The Thousand-Year Door (%s), a release Paper Cut doesn't know.
+ペーパーマリオRPG（%s）が見つかりましたが　Paper Cut のしらないばんです
+
+Found Paper Mario: The Thousand-Year Door (%s). It's in your discs.
+ペーパーマリオRPG（%s）が見つかりました　ディスクについかしました
+
+Found Super Paper Mario (%s) as a plain disc image (.iso or .wbfs): its game data is encrypted, and Paper Cut never decrypts. In Dolphin, right-click it, choose Convert File..., set Format to RVZ, then add the .rvz file.
+スーパーペーパーマリオ（%s）が見つかりましたが　ふつうのディスクイメージ（.iso か .wbfs）です　ゲームのデータはあんごうかされていて　Paper Cut はふくごうしません　Dolphin で右クリックして『ファイルをへんかん』（Convert File...）を選び　けいしきを RVZ にしてから　.rvz ファイルをついかしてください
+
+Found Super Paper Mario (%s). Linked.
+スーパーペーパーマリオ（%s）が見つかりました　リンクしました
+
+Found Super Paper Mario, but it didn't link: %s
+スーパーペーパーマリオが見つかりましたが　リンクできませんでした：%s
+
+Found some of the remake's files, but not the folder they're all in. Add the folder with sound, ui, character and map in it.
+リメイクのファイルの一部が見つかりましたが　全部が入ったフォルダではありません　sound　ui　character　map が入ったフォルダをついかしてください
+
+Found the remake's files. Linked.
+リメイクのファイルが見つかりました　リンクしました
+
+From %s: %d levels, %d Troubles, %d battles and %d enemies joined your own, in their makers.
+%sから：コース%d　いらい%d　バトル%d　てき%dが　それぞれのメーカーにくわわりました
+
+From its code files: %d data changes and %d code tweaks apply.
+コードファイルから：データのへんこう%dことコードのちょうせい%dこがはんえいされます
+
+From its code files: %d data changes and %d code tweaks apply; %d changes don't run (not_imported.txt).
+コードファイルから：データのへんこう%dことコードのちょうせい%dこがはんえいされ　%dこのへんこうは動きません（not_imported.txt）
+
+From three days before a sideloaded install runs out, a daily reminder to refresh it in AltStore or SideStore. Your saves stay.
+サイドロードしたアプリのきげんがきれる3日前から　まいにち1回AltStoreかSideStoreでこうしんするようしらせます　セーブはのこります
+
+Gecko codes that change enemies' HP and attack power.
+てきのHPとこうげきりょくをかえるGeckoコード
+
+Getting the list of drivers from GitHub...
+GitHubからドライバーのいちらんをしゅとくちゅう...
+
+Getting the remake's art ready: %d%%
+リメイクのがぞうをじゅんびちゅう: %d%%
+
+GitHub can't be reached: is this device online? Try again when it is.
+GitHubにつながりません：このたんまつはオンラインですか？つながったらもういちどお試しください
+
+GitHub didn't send the list just now. Try again later.
+GitHubからリストがとどきませんでした　あとでもういちどお試しください
+
+GitHub is limiting how often this network can ask for the list just now. Try again in an hour.
+このネットワークからのリストしゅとく　かいすうがGitHubでせいげんされています　1時間後にもういちどお試しください
+
+Goombario, Kooper and Bombette's animations and some of their faces in the TTYD look are community-made art, used with the artist's permission.
+TTYD の見た目でのクリオ　カメキ　ピンキーのアニメーションと一部のひょうじょうは　コミュニティせいさくのアートです（さくしゃのきょかをえて使用）
+
+Goombas now and then throw a rock or a can at you.
+クリボーはときどき石や空きカンをなげてきます
+
+Grain
+つぶのつよさ
+
+Green: reachable now with what Mario holds. Red: not yet. Grey: found. Pick a place to see what the logic counted on to reach it. Place names are the TTYD apworld's.
+みどり：今のもち物で行ける　赤：まだ行けない　はいいろ：見つけた　場所を選ぶと　ロジックが何をたよりにしたかがわかります　場所の名前はTTYDのapworldのものです
+
+HD textures made from your own disc
+自分のディスクからつくるHDテクスチャ
+
+HD textures stopped
+HDテクスチャがとまりました
+
+Hammer Bros. throw hammers at you, most of all after a Hammer attack goes wrong.
+ハンマーブロスはハンマーをなげてきます　とくにハンマーこうげきをしっぱいしたあとです
+
+Hazard outlines
+きけんをきょうちょう
+
+Help one shared goal with everyone each weekend, for a Wardrobe theme: Settings, Multiplayer, Weekend goal.
+まいしゅうまつ　みんなで1つのもくひょうにきょうりょくして　きせかえのテーマを手に入れます：せってい　みんなであそぶ　しゅうまつの　もくひょう
+
+Hold out for the turns
+ターンをたえる
+
+Hold {BOOST} to sprint: Mario runs faster. Settings, Helpers, Speed.
+{BOOST}をおしつづけるとダッシュ：マリオがはやくはしります　せってい　おたすけ　スピード
+
+How much faster Mario moves while Sprint is held.
+ダッシュ中にマリオがどれだけはやくなるか
+
+How strong Paper grain is: low, a whisper of fibres; high, a thick page with coarser fibres and a warmer tint. 100% is as it always was.
+紙のつぶのつよさ：ひくいと うっすらとした せんい　たかいと あついかみと あらいせんい　あたたかい色　100%はいままでどおり
+
+How the Paper Mario 64 partners (with the TTYD look off), enemies and bosses are drawn: Sharp pixels, as the N64 game's art; or Smooth, each pixel step rounded off.
+Paper Mario 64 のなかま（TTYDふうオフのとき）　てき　ボスの見た目：くっきりドットはN64ばんの絵のまま　なめらかはドットのだんさをまるくします
+
+Import...
+よみこむ...
+
+In Find on the Badges list, {X} or a tap on the star stars a badge; Show lists your favourites or one kind: Jump, Hammer, Partner, Defence or FP.
+バッジいちらんのさがすで　{X}か星のタップでお気に入りにします　ひょうじでお気に入りやしゅるい（ジャンプ　ハンマー　なかま　ぼうぎょ　FP）だけを出せます
+
+In a battle, B (or a tap on Mario's HP) reads everyone's HP and status aloud: Settings, Controls, Bindings.
+バトル中　B（またはマリオのHPをタップ）でみんなのHPとじょうたいをよみ上げます：せってい　そうさ　キーわりあて
+
+In a battle, B (or a tap on Mario's HP) reads everyone's HP and status aloud: Settings, Controls, Controllers, Bindings.
+バトル中　B（またはマリオのHPをタップ）でみんなのHPとじょうたいをよみ上げます：せってい　そうさ　コントローラー　キーわりあて
+
+In any battle, a star grows over Mario or the partner and blinks while a press of {A} would make the move Stylish, for more Star Power from the crowd.
+どのバトルでも　マリオやなかまの上に星が大きくなり　{A}をおすとアクロバットになる間だけてんめつします　観客からのスターパワーがふえます
+
+In shops, after Yes to an item, choose how many, each with its total; selling an item you hold more than one of asks too. Each still earns its shop point; the bag limit stays.
+お店でアイテムに『はい』とこたえたあと　いくつ買うか合計つきで選べます　2ついじょう　もっているアイテムを売るときもきかれます　ショップポイントは1こずつ入り　もち物のじょうげんはそのままです
+
+In use now: %s
+げんざい　しようちゅう：%s
+
+Install expiry
+インストールのきげん
+
+Installed:
+インストールずみ：
+
+It stopped again: Try again makes the rest with the classic scaler, which doesn't need the graphics card.
+またとまりました：『もういちどためす』は　グラフィックカードを使わないじゅうらいのスケーラーでのこりをつくります
+
+It waits once the story is over and the Atomic Boo is beaten.
+ストーリーがおわり　アトミックテレサをたおすとまっています
+
+It's installed already.
+すでにインストールされています
+
+It's right here in the hall.
+ちょうどこのホールにいます
+
+Item and loading-zone randomizers.
+アイテムとロードちてんのランダマイザー
+
+Its own fight on its own stage: it never falls and makes only that attack. An attack of a later form waits until that form is out.
+ボスせんようのバトルをせんようステージで：たおれることはなく　そのこうげきだけをしてきます　あとのけいたいのこうげきは　そのけいたいが出るまでまちます
+
+Its own: %s
+もとのきょく：%s
+
+Joins everyone's weekend goal on Paper Cut's relay: once a session, the count for it (Superguards, coins...) is sent, nothing else. Off: nothing is sent.
+Paper Cutのリレーで　みんなのしゅうまつのもくひょうにさんかします　1セッションに1回　そのもくひょうのカウント（スーパーガード　コインなど）だけをおくります　オフのときは何もおくりません
+
+Journal's own books
+きろくちょうのついかブック
+
+Keep as a set
+セットとしてほぞん
+
+Keep the mods on now under a name, then switch to it in one press: Use turns its mods on and the others off. A save remembers the set it was made with.
+今オンのMODに名前をつけてほぞんすると　1かいおすだけできりかえられます　『使う』でそのセットのMODがオンに　ほかはオフになります　セーブには　つくったときのセットがきろくされます
+
+Keep the mods you have on as a named set, and share it as a list: Settings, Games and mods, Mods, Mod sets.
+オンにしているMODをなまえつきのセットとしてほぞんし　リストとしてきょうゆうできます：せってい　ゲームと　MOD　MOD　MODセット
+
+Keep this device's
+このたんまつのほう
+
+Keep this loop
+このループをほぞん
+
+Keeping the partner up needs a partner.
+なかまをまもるにはなかまがひつようです
+
+Keeps the last 30 seconds of play: K, Back + the left stick, or the Start menu's Clip that key saves them as a video in the Videos folder.
+直前の30びょうのプレイをきろくしています　Kキー　もどるボタン＋左スティック　またはスタートメニューのクリップほぞんキーで　ビデオフォルダーに動画としてほぞんします
+
+Keeps the last 30 seconds of play: {CLIP} or the Start menu's Clip that key saves them as a video in the Videos folder.
+直前の30びょうのプレイをきろくしています　{CLIP}またはスタートメニューのクリップほぞんキーで　ビデオフォルダーに動画としてほぞんします
+
+Kept the mods on now as "%s".
+今オンのMODを『%s』としてほぞんしました
+
+Kept: it's installed for good.
+のこしました：せいしきにインストールされました
+
+Kept: the file loops there from the next time it plays.
+ほぞんしました：つぎにさいせいするときから　ファイルはそこでループします
+
+Kersti beside Mario, its bosses and Things in Star Haven, its foes' looks and its music
+マリオのそばにルーシー　スターヘイブンにボスとモノ　てきの見た目　そしておんがく
+
+Kick's chat server didn't answer (%s)
+Kickのチャットサーバーがおうとうしません（%s）
+
+Kick's chat server turned the connection away (Kick may have changed its chat)
+Kickのチャットサーバーがせつぞくをきょひしました（Kickがチャットをへんこうしたかのうせいがあります）
+
+Koopas hide in their shells when you flop, and bring no Star Power until they come out. They may throw a Courage Shell, a POW Block or junk.
+ノコノコはしっぱいするとこうらにかくれ　出てくるまでスターパワーをくれません　ガッツこうら　ＰＯＷブロック　ガラクタをなげることもあります
+
+Koopie Koo takes Koops's place as a partner.
+Koopie Kooがノコタロウのかわりにパートナーになります
+
+Last time Paper Cut closed before its window opened. Safe graphics may help: the least the graphics card is asked for.
+前回　Paper Cut はウィンドウがひらく前にしゅうりょうしました　セーフグラフィックがやくだつかもしれません：グラフィックカードへのふたんをさいしょうにします
+
+Last time, Paper Cut stopped while the GPU driver "%s" was starting. This time it uses your device's own driver, and will from now on.\n\nTo try that driver again, pick it in Settings > Graphics > GPU driver.
+前回　GPUドライバー『%s』のきどうちゅうにPaper Cutがとまりました　今回はたんまつのドライバーを使い　今後もそうします　\n\nそのドライバーをもういちど　ためすには　せってい→グラフィック→GPUドライバー で選んでください
+
+Left and right: the track it plays here.
+左右：ここでながれるきょく
+
+Link or change your games on the Play page.
+ゲームのリンクやへんこうは『あそぶ』ページで行えます
+
+Listen to the seam
+つなぎ目をきく
+
+Listening for the loop...
+ループをさがしています...
+
+Lists the music heard on this file on the settings page (Tracks, below); pick a track to play it.
+このファイルできいたおんがくをせっていページ（下の『きょく』）にならべます　きょくを選ぶとながれます
+
+Load a GPU driver package you downloaded yourself (such as Turnip) instead of your device's own, on Adreno GPUs, as emulators do. At your own risk; once on: Graphics > Loading and drivers.
+自分でダウンロードしたGPUドライバーのパッケージ（Turnipなど）を　たんまつのドライバーの代わりによみこみます　Adreno GPUせんようで　エミュレーターとおなじ方法です　じこ　せきにんでごりようください　オンにすると：グラフィック→よみこみと　ドライバー
+
+Load a report's settings...
+レポートのせっていをよみこむ...
+
+Loop finder
+ループさがし
+
+Loop: %s to %s (of %s), %d%% alike
+ループ：%sから%s（全体%s）　%d%%いっち
+
+Luigi cheers his brother on, and may throw a Mushroom, a Jammin' Jelly or a Shooting Star.
+ルイージは兄さんをおうえんし　キノコやジャムジャムゼリー　ながれ星をなげてくれることがあります
+
+Made %s in the reports folder. Pick where to send or keep it.
+reportsフォルダーに%sをつくりました　おくり先かほぞんさきを選んでください
+
+Made %s in the reports folder. Send it to whoever is helping you.
+reportsフォルダーに%sをつくりました　手伝ってくれる人におくってください
+
+Made by %s
+さくしゃ：%s
+
+Made by itself on this device from your folder and your own disc; play on meanwhile.
+このデバイスで　あなたのフォルダとディスクから自動でつくられます　そのままあそんでいてください
+
+Made mods/%s: its README.txt says what each file does.
+mods/%sをつくりました：README.txtにかくファイルのせつめいがあります
+
+Make a battle of your own and share it as a code: Settings, Modes, Battles, Battle maker.
+自分のバトルをつくってコードできょうゆうしよう：せってい　モード　バトル　バトルメーカー
+
+Make a battle of your own from a place's stage and enemies, Mario's set-up and a goal; share it as a code once you have won it.
+場所のステージとてき　マリオのそうび　もくひょうで自分のバトルをつくれます　勝ったらコードできょうゆうできます
+
+Make a battle of your own: a place's stage, up to five of its enemies (the game's or your versions from the Enemy maker), Mario's level, partner, badges and items, and a goal. It plays as battle puzzles do: nothing won is kept. Win it once and its code can be shared.
+自分のバトルをつくります：場所のステージ　そこのてきを5体まで（ゲームのてきか　エネミーメーカーでつくったあなたのばん）　マリオのレベル　なかま　バッジとどうぐ　そしてもくひょう　バトルパズルとおなじようにあそび　勝ってえたものはのこりません　いちど　かつとコードをきょうゆうできます
+
+Make a mod of your own in a press: Settings, Games and mods, Mods, New mod.
+ワンタッチで自分のMODをつくれます：せってい　ゲームと　MOD　MOD　あたらしいMOD
+
+Make a report file
+レポートファイルをつくる
+
+Make it a mod: keeps its files and brings in its data changes (enemy stats, items, shops, scripts) and the code tweaks Paper Cut knows; what can't apply is listed on the mod's card. Play anyway: plays this disc's files, not its code changes.
+MODにする：ファイルをのこし　データのへんこう（てきのステータス　アイテム　ショップ　スクリプト）と Paper Cut がしっているコードのちょうせいもとりこみます　てきようできないものはMODのカードにいちらんされます　このままあそぶ：このディスクのファイルだけであそび　コードのへんこうは入りません
+
+Makers' shelf
+さくしゃのほんだな
+
+Makes a starter mod in the mods folder, on at once: a text line, a Lua script, a texture and a setting of its own, with a README saying what each file does.
+modsフォルダーにスターターMODをつくり　すぐオンにします：テキスト1行　Luaスクリプト　テクスチャ　自分のせってい　そしてかくファイルのせつめいのREADME
+
+Makes the HD textures from your own disc on this device, in the launcher or while you play (each one shows as soon as it is made).
+ランチャーかプレイ中に　自分のディスクからこのデバイスでHDテクスチャをつくります（できたものからすぐにひょうじされます）
+
+Mario runs faster while the Sprint key or button is held (Left Shift, the right stick pressed in; on a touch screen, the Sprint button: a tap runs, a tap again walks).
+ダッシュのキーかボタンをおしている間　マリオがはやくはしります（左Shift　右スティックのおしこみ　タッチ画面ではダッシュボタン：タップではしり　もういちどタップであるきます）
+
+Mario would have no way to attack.
+マリオにこうげきのしゅだんがありません
+
+Mario's level isn't one of the six.
+マリオのレベルが6つのどれでもありません
+
+Mario's side ran away.
+マリオたちはにげだした
+
+Mario, Luigi, Peach, Bowser and Mr. L: choose one in Play as
+マリオ　ルイージ　ピーチ　クッパ　ミスターL：『プレイするキャラクター』で選べます
+
+Menus in 11 languages, or your own language pack
+11のげんごのメニュー　またはじさくのげんごパック
+
+Message pages can turn themselves after time to read them: Settings, Accessibility, Hearing and reading.
+メッセージのページを自動でめくれます：せってい　アクセシビリティ　きく　よむ
+
+Message pages turn themselves after time to read them, longer for longer pages. A choice still waits for you. Not online.
+メッセージのページが　よむ時間がたつと自動でめくれます（長いページほど長く）　せんたくしはまちます　オンラインでは使えません
+
+Message pages turn themselves after time to read them.
+メッセージのページが　よむ時間がたつと自動でめくれます
+
+Mods > Try a mod: a mod installed for this session only; it goes at the next start unless you keep it.
+MOD→MODをお試し：このきどうのあいだだけインストールされるMOD　のこさないとつぎのきどうで外れます
+
+Mods that change how the game plays, picked by hand. Open page opens its maker's page in your web browser; you download it there yourself.
+あそび方をかえるMODを手で選びました　『ページをひらく』でさくしゃのページがウェブブラウザーでひらきます　ダウンロードはそこで自分で行います
+
+Mods: the mods you use kept as named sets, switched in one press.
+MOD：使っているMODをなまえつきのセットにほぞんして　1かいおすだけできりかえられます
+
+Mods: who made your mods and packs, with their pictures and the ways to find more by them.
+MOD：あなたのMODやパックをつくった人たちを　がぞうと　ほかのさくひんのさがし方といっしょに
+
+More by them
+このさくしゃのさくひんをもっと
+
+Music dips
+こえでBGMを下げる
+
+Music folder: a clean loop point found for your own music, heard and nudged.
+おんがくフォルダ：自分のおんがくのきれいなループいちを見つけ　きいてびちょうせいできます
+
+My creations
+つくったもの
+
+Near a Tattled foe, a small card names the group its fight brings.
+ものしりでしらべたてきの近くで　バトルのかおぶれを小さなカードでひょうじします
+
+Near a foe whose kind is in the Tattle Log, a small card over it names the group its fight brings.
+ものしりリストにいるしゅるいのてきに近づくと　その上の小さなカードにバトルで出てくるてきのかおぶれが出ます
+
+Near a foe you've Tattled, a card shows the group its fight brings: Settings, Accessibility, Battle info.
+ものしりでしらべたてきの近くで　バトルのかおぶれをカードでひょうじします：せってい　アクセシビリティ　バトルの　じょうほう
+
+Near a foe you've Tattled, a card shows the group its fight brings: Settings, Accessibility, Ways to play.
+ものしりでしらべたてきの近くで　バトルのかおぶれをカードでひょうじします：せってい　アクセシビリティ　あそびかた
+
+Needs a Paper Cut version
+Paper Cutのバージョンがひつよう
+
+Needs a battle wider than 16:9: Display, Bars where a scene ends off.
+16:9よりよこながのバトルがひつようです: 画面　シーンのはしにおびをオフ
+
+Needs a foe's kind in the Tattle Log.
+ものしりリストにてきがひつようです
+
+Needs another soundtrack chosen: Settings, Audio, Soundtrack.
+ほかのサウンドトラックを選んでください：せってい　サウンド　サウンドトラック
+
+Needs another soundtrack linked: Settings, Audio, Soundtrack.
+ほかのサウンドトラックのリンクがひつようです：せってい　サウンド　サウンドトラック
+
+Needs nothing - %d of %d on
+ひつようなものなし - %d / %d オン
+
+Needs only your disc
+ひつようなのはディスクだけ
+
+Needs only your disc: Prepare, in the launcher
+ひつようなのはディスクだけ: ランチャーでじゅんび
+
+Needs something made in a maker.
+メーカーでつくったものがひつようです
+
+Needs the story finished and the Atomic Boo beaten in Creepy Steeple.
+ストーリーをクリアし　オドロン寺院のアトミックテレサをたおすひつようがあります
+
+New actions left unbound, their keys being yours already: %s. Controls > Bindings.
+あたらしいそうさはわり当てを空けたままにしました　そのキーはすでに使われています：%s　そうさ→キーわりあて
+
+New battle
+あたらしいバトル
+
+New mod
+あたらしいMOD
+
+New modes: a Roguelike, the Pit of 1000 and more
+しんモード：ローグライク　1000階ダンジョンなど
+
+Newer
+あたらしいじゅん
+
+Next level:
+つぎのレベルまで:
+
+No badges.
+バッジがありません
+
+No battle yet.
+まだバトルがありません
+
+No boss's attack seen yet: the attacks of a boss you've faced, in its Guard notes, can be practised here.
+まだボスのこうげきを見ていません：たたかったボスのこうげきは　ガードのメモにのり　ここでれんしゅうできます
+
+No drivers were found on GitHub just now. Try again later.
+今はGitHubにドライバーが見つかりませんでした　あとでもういちどお試しください
+
+No file on the card has notes yet: they are made as you save.
+カードのファイルにまだメモはありません　セーブするとできます
+
+No items.
+アイテムがありません
+
+No key items.
+だいじなものがありません
+
+No loop could be placed inside the file.
+ファイルの中にループをおけませんでした
+
+No music files in the music folder yet.
+おんがくフォルダにまだおんがくファイルがありません
+
+No part of the file plays twice: it loops as a whole.
+2かいながれる部分がありません：全体でループします
+
+No places planned: the seed is shuffled as usual.
+計画した場所はありません：シードはいつもどおりシャッフルされます
+
+No sets yet: turn on the mods you want together, name them below and press Keep as a set.
+まだセットがありません：いっしょに使いたいMODをオンにして　下で名前をつけ　『セットとしてほぞん』をおしてください
+
+None of its tracks can be read now: link it first (Games and mods).
+いまはきょくをよめません：先にリンクしてください（ゲームとMOD）
+
+None yet. Add the disc image of your copy of the game.
+まだありません　あなたのゲームのディスクイメージをついかしてください
+
+None: the game as it was.
+なし：元のままのゲーム
+
+Not a plan code (a permalink, a |, then the plan).
+計画コードではありません（パーマリンク　|　計画のじゅんです）
+
+Not a plan code: its seed and its plan don't belong together.
+計画コードではありません：シードと計画が合っていません
+
+Not during a time trial.
+タイムアタック中は使えません
+
+Not in a run for the leaderboards.
+ランキング用のプレイ中は使えません
+
+Not installed: %s
+みインストール：%s
+
+Not online or in a replay: walk there together.
+オンラインやリプレイでは使えません：みんなであるいて行きましょう
+
+Not online: a made battle is yours alone.
+オンラインでは使えません：つくったバトルはあなただけのものです
+
+Not while a mode runs: leave it first.
+モードのさいちゅうは使えません：先にやめてください
+
+Not while playing online: every player needs the same mods.
+オンライン中は使えません：ぜんいんがおなじMODを使うひつようがあります
+
+Nothing in its code files can apply in Paper Cut.
+コードファイルのないようは　Paper Cutでは何もはんえいできません
+
+Nothing there.
+何もありません
+
+Nothing to bundle yet: make a level, a Trouble, a battle or an enemy first.
+まとめるものがありません：まずコース　いらい　バトル　てきのどれかをつくってください
+
+Nothing to copy: no place has a pick of its own yet.
+コピーするものがありません：まだどの場所もかえていません
+
+Nothing to plan with these settings.
+このせっていでは計画できるものがありません
+
+Nothing yet: a battle's turns show here.
+まだありません　バトルのターンがここに出ます
+
+Now: Custom
+げんざい：カスタム
+
+Off - needs only your disc
+オフ - ひつようなのはディスクだけ
+
+Off: this mode leaves the Modes list and its place in the world. What you've done in it is kept.
+オフ：このモードはモードいちらんとゲームの世界からきえます　これまでのきろくはのこります
+
+Older
+ふるいじゅん
+
+On Linux without a GPU, install Mesa's software Vulkan (lavapipe) and libEGL.
+GPU のない Linux では　Mesa のソフトウェア Vulkan（lavapipe）と libEGL をインストールしてください
+
+On a battle picture wider than 16:9 (Bars where a scene ends off), the audience's rows go on beside the theatre, with more of the same fans. Only how it looks: Star Power and the crowd's count are unchanged.
+バトルの画面が16:9よりよこながのとき(シーンのはしにおび: オフ)　かんきゃくせきがげきじょうのよこまでつづき　おなじファンがふえます　見た目だけで　スターパワーと観客の数はかわりません
+
+On a battle picture wider than 16:9, the audience goes on beside the theatre: Settings, Display, Picture.
+バトルのがめんが16:9よりよこながのとき　観客がげきじょうのよこまでつづきます: せってい　画面　がめん
+
+On a battle picture wider than 16:9, the audience goes on beside the theatre: Settings, Graphics, Paper and 3D.
+バトルの画面が16:9よりよこながのとき　観客がげきじょうのよこまでつづきます: せってい　グラフィック　かみと　3D
+
+On a battle picture wider than 16:9, the audience's rows go on beside the theatre with more of the same fans.
+バトルの画面が16:9よりよこながのとき　かんきゃくせきがげきじょうのよこまでおなじファンでつづきます
+
+On a device with a second screen of its own (a dual-screen handheld). Dashboard: the map, your party, items and badges and, in a battle, the enemies, all at a touch; its Menu button shows the Start menu. Menu: the Start menu there, live while you play; with buttons, the on-screen buttons under it.
+せんようの2画面目があるきき(2画面のけいたいき)で　ダッシュボード:マップ　なかま　アイテムとバッジ　バトル中はてきを　タッチひとつで　メニューボタンでポーズメニューをひょうじ　メニュー:そこにポーズメニューを　プレイ中ずっとひょうじ　ボタンありなら　その下に画面ボタン
+
+One key reads the battle aloud: HP, FP, Star Power and each enemy.
+1つのキーでバトルをよみ上げ：HP　FP　スターパワー　てきそれぞれ
+
+One shared target each weekend for everyone who joins, counted on the relay.
+さんかするみんなでまいしゅうまつ1つのもくひょうをめざします　カウントはリレーでしゅうけいされます
+
+One texture isn't a mod: add it to a texture pack.
+テクスチャ1まいはMODではありません　テクスチャパックに入れてください
+
+One zip of your settings, system and last log, for whoever is helping you. No saves; your name is taken out of folder paths.
+せってい　システム　さいごのログをひとつのzipにまとめ　手伝ってくれる人にわたせます　セーブデータは入りません　フォルダーのパスから名前はとりのぞかれます
+
+Online, the game goes on under it. Esc: back to the game.
+オンラインでは下でゲームがすすみます　Esc：ゲームにもどる
+
+Open page
+ページをひらく
+
+Open the battle log
+バトルのきろくをひらく
+
+Open the log folder
+ログのフォルダーをひらく
+
+Or drop a game's file or folder on this window.
+ゲームのファイルやフォルダをこのウィンドウにドロップしてもかまいません
+
+PNG picture
+PNGがぞう
+
+Paper Cut closed while it started, before its window opened.
+Paper Cut はウィンドウがひらく前　きどうちゅうにしゅうりょうしました
+
+Paper Cut closes. Your settings are kept.
+Paper Cutをしゅうりょうします　せっていはそのままのこります
+
+Paper Cut could not start
+Paper Cut をきどうできませんでした
+
+Paper Cut found no graphics device it can draw with.
+Paper Cut がびょうがに使えるグラフィックデバイスが見つかりませんでした
+
+Paper Cut's graphics stopped while it started.
+きどうちゅうに Paper Cut のグラフィックがとまりました
+
+Paper Cut's window hasn't opened: its graphics have been starting for over %d seconds.
+Paper Cut のウィンドウがひらきません：グラフィックのきどうが %d びょう　いじょう　つづいています
+
+Paper Mario 64 enemies can't be in a made battle yet.
+ペーパーマリオ64のてきはまだつくったバトルに入れられません
+
+Paper Mario 64's bosses in their chapters, and its partners in TTYD's style
+マリオストーリーのボスはかくチャプターに　なかまはペーパーマリオRPG風に
+
+Partly applies: %d changes don't run
+いちぶ　はんえいされる：%dこのへんこうは動きません
+
+Partly works
+いちぶ　どうさする
+
+Passed over: %s. It closed the game while it started, so another one is used (for 30 days, or until a new version).
+みおくり：%s　きどうちゅうにゲームがとじたため　べつのものを使います（30日間　またはあたらしいバージョンまで）
+
+Paste a list
+リストをはりつけ
+
+Paste a plan code
+計画コードをはりつけ
+
+Pasted: the places play its picks.
+はりつけました：場所のきょくがかわります
+
+Pick a base, rules and any packs. You can change all of this later in Settings.
+ベース　ルール　すきなパックを選んでください　あとでせっていからすべてへんこうできます
+
+Pick the music each place plays from another soundtrack you linked: Settings, Audio, Soundtrack.
+場所ごとのきょくを　リンクしたほかのサウンドトラックから選べます：せってい　サウンド　サウンドトラック
+
+Pick where some items go yourself; the randomizer shuffles the rest around them and checks the game can still be finished.
+アイテムの一部をおく場所を自分で選びます　のこりはランダマイザーがそのまわりでシャッフルし　ゲームをクリアできるかかくにんします
+
+Pick where some randomizer items go and share the plan: Settings, Adventure, Randomizer, Plan your own.
+ランダマイザーのアイテムの一部をおく場所を選んで　計画をきょうゆうできます：せってい　ぼうけん　ランダマイザー　自分で計画
+
+Pick where some randomizer items go; the rest are shuffled around them.
+ランダマイザーのアイテムの一部をおく場所を選びます　のこりはそのまわりでシャッフルされます
+
+Picks a clean loop point for one of your music files by itself: listen to the seam, nudge it, keep it. Your file isn't changed.
+おんがくファイルのきれいなループいちを自動で選びます　つなぎ目をきいて　びちょうせいして　ほぞんできます　ファイル自体はへんこうされません
+
+Piranha Plants may bite the fan next to them, who leaves the show.
+パックンフラワーはとなりのファンにかみつくことがあり　かまれたファンはかえってしまいます
+
+Place it
+おく
+
+Places' music
+場所のおんがく
+
+Places' music lists the places of Paper Mario 64's, Super Paper Mario's or the remake's soundtrack, whichever is chosen above.
+『場所のおんがく』は　上で選んだサウンドトラック（Paper Mario 64　Super Paper Mario　リメイク）の場所をならべます
+
+Plan code put in place.
+計画コードをせっていしました
+
+Play anyway
+このままあそぶ
+
+Play as Rosalina, with her own model, textures, text and a wand for the hammer.
+ロゼッタとしてあそべます　せんようのモデル　テクスチャ　テキストがあり　ハンマーのかわりにつえを使います
+
+Play as Toadette, with her own model, textures and text.
+キノピコとしてあそべます　せんようのモデル　テクスチャ　テキストがあります
+
+Played with other versions of mods: %s
+べつのバージョンのMODでプレイしたファイルです：%s
+
+Player 2 in their own window
+プレイヤー2をべつウィンドウで
+
+Point at someone in the crowd, or pick The crowd in Tactics, to read what that kind does: who throws items, who heckles, who sings the fans to sleep.
+観客をさすか　さくせんの『観客』を選ぶと　そのしゅるいが何をするかをよめます　アイテムをなげる　ヤジを飛ばす　うたでファンをねむらせる　など
+
+Point at someone in the crowd, or pick The crowd in Tactics, to read what they do.
+観客をさすか　さくせんの『観客』で　何をするかをよめます
+
+Practice tools for speedrunners: warps, saved states and timers.
+スピードランナーむけのれんしゅうツール：ワープ　セーブしたじょうたい　タイマー
+
+Practise
+れんしゅう
+
+Prepare (about %d min)
+じゅんびする (やく%d分)
+
+Progress, Notes and Photos in the Journal, after the game's five books. Off: the game's own.
+きろくちょうのゲームほんらいの5さつのあとに『しんこう』『メモ』『しゃしん』　オフ：ゲームほんらいのものだけ
+
+Punies flock in after a Stylish move, and all run off when something falls into the stands or a Bulky Bob-omb blows up. They throw small treats.
+プニはアクロバットのあとにどっとあつまり　かんきゃくせきに何かおちたりヘビーボムがばくはつしたりすると　みんなにげ出します　ちょっとしたものをなげてくれます
+
+Put in place %d settings from %s. Yours are backed up as reports/%s. Some take effect at the next start.
+%dこのせっていを%sからはんえいしました　元のせっていはreports/%sにバックアップしました　じかいのきどうからゆうこうになるものもあります
+
+Put the settings from %s in place of yours? Yours are backed up first.
+%sのせっていを自分のせっていの代わりにはんえいしますか? 先に自分のせっていをバックアップします
+
+Put them in
+はんえいする
+
+Puts the game back as a quick slot kept it: what you played since is lost. Counts as practice: no achievements until a file is loaded.
+クイックスロットのじてんにゲームをもどします　それからのプレイはきえます　れんしゅうあつかい：ファイルをロードするまでじっせきはなし
+
+Read the battle log
+バトルのきろくをよむ
+
+Read what happened in a battle, turn by turn: Tactics, Battle log (or U on the keyboard).
+バトルで何がおきたかをターンごとによめます：さくせん　バトルのきろく（キーボードのUでも）
+
+Read what happened in a battle, turn by turn: Tactics, Battle log (or {BATTLELOG}).
+バトルで何がおきたかをターンごとによめます：さくせん　バトルのきろく（{BATTLELOG}でも）
+
+Reading the Paper Mario 64 ROM...
+マリオストーリーの ROM をよんでいます...
+
+Reads the room aloud, as the Where am I? key does.
+『いまどこ？』キーとおなじように　部屋のようすをよみ上げます
+
+Reads the room aloud.
+部屋のようすをよみ上げます
+
+Rebuild remake art
+リメイクのがぞうをつくり直す
+
+Received: the saves as they were are kept as backups. Continue picks up where you stopped.
+うけとりました　前のセーブはバックアップにのこしてあります　つづきからで　やめた場所からはじまります
+
+Region
+ちいき
+
+Remake characters is on: it draws the remake's models over this mod's characters. Switch it off in Settings > Graphics > Remake look and HD to see them.
+リメイクのキャラクターがオンです：このMODのキャラクターの上にリメイクのモデルをかきます　見るには せってい→グラフィック→リメイクの　みためと　HD でオフにしてください
+
+Remake characters, menus and soundtrack
+リメイクのキャラクター　メニュー　サウンドトラック
+
+Removing a key item the story needs can leave the file stuck. Remove asks once more.
+ストーリーにひつようなだいじなものをさくじょすると　先にすすめなくなることがあります　さくじょはもういちどたずねます
+
+Rowf can give you the badges your own Paper Mario 64 save owned: Settings, Games and mods, Paper Mario 64.
+自分のペーパーマリオ64のセーブにあったバッジをロウフがくれます：せってい　ゲームと　MOD　マリオストーリー
+
+Rowf can give you the badges your own Paper Mario 64 save owned: Settings, Games and mods, Your games.
+自分のペーパーマリオ64のセーブにあったバッジをロウフがくれます：せってい　ゲームと　MOD　あなたの　ゲーム
+
+Rowf gives each file the Paper Mario 64 badges your own Paper Mario 64 save owned.
+自分のペーパーマリオ64のセーブにあったバッジを　ロウフがかくファイルにくれます
+
+Safe graphics is already on. Update the graphics driver (from the maker of your graphics card or PC), then start Paper Cut again.
+セーフグラフィックはすでにオンです　グラフィックドライバーを（グラフィックカードまたは PC のメーカーから）こうしんして　Paper Cut をもういちど　きどうしてください
+
+Safe graphics is on, so your device's own driver is used.
+セーフグラフィックがオンのため　たんまつのドライバーが使われます
+
+Safe graphics is on. Start Paper Cut again.
+セーフグラフィックをオンにしました　Paper Cut をもういちど　きどうしてください
+
+Save and load the game in quick slots from the Start menu: Settings, Tools, Practice states, Quick states.
+スタートメニューからクイックスロットにセーブ・ロード：せってい　ツール　れんしゅう　ステート　クイックステート
+
+Save and play
+ほぞんしてあそぶ
+
+Save state and Load state on the Start menu's Settings page, in three quick slots; once on: the Start menu.
+スタートメニューのせっていページにステートセーブとステートロード　クイックスロット3つ　オンにすると：スタートメニュー
+
+Save state and Load state on the Start menu's Settings page, with three quick slots for this run. A load counts as practice: no achievements or autosave until you load a file.
+スタートメニューのせっていページにステートセーブとステートロード　このプレイ中だけのクイックスロットが3つ　ロードはれんしゅうあつかい：ファイルをロードするまでじっせきもオートセーブもなし
+
+Save states aren't available here.
+ここではステートセーブは使えません
+
+Save the last half minute of play as a video on one key: Settings, Tools, Clip that.
+直前の30びょうのプレイをキー1つで動画にほぞんします：せってい　ツール　クリップほぞん
+
+Save the picture...
+がぞうをほぞん...
+
+Saved to %s. Next: give it to the room's host, or put it in Archipelago's Players folder and generate; then connect here.
+%sにほぞんしました　つぎに：ルームのホストにわたすか　ArchipelagoのPlayersフォルダに入れてせいせいし　ここでせつぞくします
+
+Saves are brought from the folder when the game starts: close and open it again to get another device's progress.
+セーブはゲームのきどうじにフォルダーからとりこみます　べつのたんまつのすすみをとりこむには　いちど　とじてひらきなおしてください
+
+Saves the whole game in one of three quick slots, for this run. Your save file stays as it is.
+ゲーム全体を3つのクイックスロットのどれかにセーブします（このプレイ中だけ）　セーブファイルはそのままです
+
+Scan it with a phone's camera to get the code, or save the picture to share it.
+スマホのカメラでよみとるとコードが手に入ります　がぞうをほぞんしてきょうゆうすることもできます
+
+Set up your adventure
+ぼうけんのセットアップ
+
+Settings regrouped into 13 tabs, with search
+せっていを13のタブにせいり　けんさくつき
+
+Seven new Bros. Attacks, Luigi as a partner, and better duo moves
+あたらしいブラザーズアタック7つ　なかまのルイージ　よりよいデュオわざ
+
+Share your levels, Troubles, battles and enemies as one mod: Settings, Games and mods, Mods.
+自分のコース　いらい　バトル　てきを1つのMODでシェア：せってい　ゲームと　MOD　MOD
+
+Show as a picture
+がぞうでひょうじ
+
+Shows players 2 to 4's camera in a second window while player 1 keeps the main window full screen. Off online.
+プレイヤー1がメインウィンドウを全画面のままにして　プレイヤー2から4のカメラを2つ目のウィンドウにひょうじします　オンラインではオフ
+
+Shows the game's dialogue and text from your own linked Switch remake, in the game's text language. Needs your remake linked under Your games.
+リンクした自分のSwitchリメイクから　ゲームのかいわやテキストをゲームのげんごでひょうじします　あなたのゲームでリメイクをリンクしておくひつようがあります
+
+Shuffles items and rebalances enemies and stacked badges.
+アイテムをシャッフルし　てきとかさねたバッジのバランスを組み直します
+
+Shy Guys make trouble: one may run onto the stage and drop a prop or set off its sprays. They throw items too, good or bad.
+ヘイホーはさわぎをおこします　ぶたいにかけ上がっておおどうぐをおとしたり　ふんしゃこうをさどうさせたりします　よいものもわるいものもアイテムをなげます
+
+Sixty-four is the most: remove one first.
+64こまでです：先にひとつけしてください
+
+Skip next time
+つぎからとばす
+
+Skip to this disc next time. To see this screen again: Settings > General in the game.
+つぎからこのディスクをすぐにはじめます　この画面をまた見るには：ゲームないの せってい→ぜんぱん
+
+Skip: play Classic+
+スキップ：クラシック+であそぶ
+
+Some of its files (a model of Mario's or a partner's, or the game's main text) are read when the game starts: they change after a restart.
+一部のファイル（マリオやなかまのモデル　ゲームのメインテキスト）はゲームのきどうじによみこまれます　さいきどうするとかわります
+
+Spikes, water that hurts, fire bars and Bullet Bills can be marked in a bright colour: Settings, Accessibility, Finding your way.
+トゲ　ダメージをうける水　ファイアバー　キラーをあかるい色でしめせます：せってい　アクセシビリティ　道を　さがす
+
+Spikes, water that hurts, fire bars and Bullet Bills can be marked in a bright colour: Settings, Accessibility, Seeing.
+トゲ　ダメージをうける水　ファイアバー　キラーをあかるい色でしめせます：せってい　アクセシビリティ　みる
+
+Star badges and show one kind in Find on the Badges list.
+バッジいちらんのさがすで　お気に入りやしゅるいごとにひょうじします
+
+Star your favourite badges and show one kind in Find on the Badges list: Settings, Helpers, Partners and badges.
+すきなバッジをお気に入りにして　さがすでしゅるいごとにひょうじ：せってい　おたすけ　なかまと　バッジ
+
+Start menu > Settings: the Clip that key (touch: a tap on it), with Clip that on
+スタートメニュー→せってい：クリップほぞんキー（タッチ：タップ）　クリップほぞんがオンのとき
+
+Sticker Star's bosses wait in Star Haven, above the clouds, reached from Rogueport's plaza: Settings, Games and mods, Sticker Star.
+スーパーシールのボスたちが　ゴロツキタウンのひろばから行ける　雲の上のスター　ヘイブンでまっています：せってい　ゲームと　MOD　スーパーシール
+
+Super Paper Mario as Dolphin extracted it, or the remake's files
+Dolphin でとり出したスーパーペーパーマリオ　またはリメイクのファイル
+
+Super Paper Mario foes
+スーパーペーパーマリオのてき
+
+Super Paper Mario's Pixls join your party
+スーパーペーパーマリオのフェアリンがなかまに
+
+Super Paper Mario's bosses wait in Star Haven, above the clouds, reached from Rogueport's plaza: Settings, Games and mods, Your games.
+スーパーペーパーマリオのボスたちが　ゴロツキタウンのひろばから行ける　雲の上のスターヘイブンでまっています：せってい　ゲームと　MOD　あなたの　ゲーム
+
+Super Paper Mario's enemies join the modes' fights, Tippi's Tattles with them: Settings, Games and mods, Super Paper Mario.
+スーパーペーパーマリオのてきが　ティッピのせつめいといっしょにモードのたたかいにくわわります：せってい　ゲームと　MOD　スーパーペーパーマリオ
+
+Super Paper Mario's enemies join the modes' fights, Tippi's Tattles with them: Settings, Games and mods, Your games.
+スーパーペーパーマリオのてきが　ティッピのせつめいといっしょにモードのたたかいにくわわります：せってい　ゲームと　MOD　あなたの　ゲーム
+
+Switch to them on the Partner wheel.
+なかまホイールでえらんでください
+
+Sync folder
+どうきフォルダー
+
+System driver (default)
+システムのドライバー（ひょうじゅん）
+
+TTYD: Mario spins in the pose of the game's unused spin move. PM64: a steady spin like Paper Mario's, with a trail of dust behind and motion lines round him. Only the look; the dash is the same.
+TTYD：ゲームに使われていないかいてんモーションのポーズで回ります　PM64：マリオストーリーのようにいっていのはやさで回り　うしろにほこりのあと　まわりに動きのせんが出ます　見た目だけで　ダッシュはおなじです
+
+Tactics gets Battle log, and U on the keyboard opens it too: the battle's turns as a list, who did what, the damage, guards and statuses. Read text aloud reads it.
+さくせんに『バトルのきろく』がくわわり　キーボードのUでもひらけます　バトルのターンをいちらんにし　だれが何をしたか　ダメージ　ガード　じょうたいをひょうじします　テキストのよみ上げでよみます
+
+Tactics gets Battle log, and {BATTLELOG} opens it too: the battle's turns as a list, who did what, the damage, guards and statuses. Read text aloud reads it.
+さくせんに『バトルのきろく』がくわわり　{BATTLELOG}でもひらけます　バトルのターンをいちらんにし　だれが何をしたか　ダメージ　ガード　じょうたいをひょうじします　テキストのよみ上げでよみます
+
+Tactics gets Battle log: the battle's turns as a list, the damage and statuses.
+さくせんに『バトルのきろく』がくわわります　ターンのいちらん　ダメージ　じょうたい
+
+Text and script fixes, the original translation brought back, and some enemy and item updates.
+テキストとスクリプトのしゅうせい　元のほんやくのふっかつ　てきとアイテムのいくつかのこうしん
+
+That Places' music code had nothing usable: your picks are unchanged.
+その『場所のおんがく』のコードには使えるものがありませんでした：えらんだきょくはそのままです
+
+That battle can't be played.
+そのバトルはあそべません
+
+That file can't be read.
+そのファイルはよみこめません
+
+That goal isn't one a made battle has.
+つくったバトルにそのもくひょうはありません
+
+That isn't a battle code.
+バトルのコードではありません
+
+That isn't a driver package: it has no meta.json. Pick a driver package made for emulators (a .zip with meta.json and the driver's .so).
+ドライバーのパッケージではありません：meta.jsonがありません　エミュレーターむけのドライバーパッケージ（meta.jsonとドライバーの.so入りの.zip）を選んでください
+
+That isn't a driver package: pick the .zip as you downloaded it (with meta.json and the driver's .so in it).
+ドライバーのパッケージではありません：ダウンロードしたままの.zip（meta.jsonとドライバーの.so入り）を選んでください
+
+That isn't a mod Paper Cut knows.
+Paper CutがしっているMODではありません
+
+That isn't a report file: it has no settings.txt.
+レポートファイルではありません: settings.txtが入っていません
+
+That partner isn't one of the seven.
+そのなかまは7人のだれでもありません
+
+That place has no battles to make one of.
+その場所には元にできるバトルがありません
+
+That stage isn't one of the place's.
+そのステージはその場所のものではありません
+
+That's an N64 ROM, but not Paper Mario 64. Only an unmodified Paper Mario ROM links.
+N64 の ROM ですが　マリオストーリーではありません　リンクできるのは　手をくわえていないマリオストーリーの ROM だけです
+
+The Archipelago randomizer's data comes from the TTYD apworld, ArchipelagoTTYD, by jamesbrq (MIT).
+Archipelago ランダマイザーのデータは　jamesbrq の TTYD apworld『ArchipelagoTTYD』にゆらいします（MIT）
+
+The Atomic Dark Boo has been beaten on this file.
+このファイルでアトミックダークテレサをたおしました
+
+The Atomic Dark Boo hasn't been beaten on this file yet.
+このファイルではまだアトミックダークテレサをたおしていません
+
+The Atomic Dark Boo is off.
+アトミックダークテレサはオフです
+
+The GPU driver "%s" couldn't be loaded, so Paper Cut uses your device's own driver. Pick another one, or the system driver, in Settings > Graphics > GPU driver.
+GPUドライバー『%s』をよみこめなかったため　Paper Cutはたんまつのドライバーを使います　せってい→グラフィック→GPUドライバー でべつのドライバーかシステムのドライバーを選んでください
+
+The GPU driver "%s" couldn't start the graphics, so Paper Cut is using OpenGL ES for now and your device's own driver from the next start. To try it again, pick it in Settings > Graphics > GPU driver.
+GPUドライバー『%s』でグラフィックをきどうできなかったため　Paper Cutは今回はOpenGL ESを　つぎのきどうからはたんまつのドライバーを使います　もういちど　ためすには　せってい→グラフィック→GPUドライバー で選んでください
+
+The Paper Mario 64 partners' animations and some of their faces in the TTYD look are community-made art, used with the artists' permission.
+マリオストーリーのなかまのアニメーションと　TTYDふうのかおの一部は　コミュニティがつくったアートで　さくしゃのきょかをえて使っています
+
+The Partner wheel ({SWAP}) opens on the controller's L, as in the remake, and Paper notes take the left stick press. A button you chose on the Bindings page stays yours. Off puts the wheel back on the left stick press.
+パートナーホイール（{SWAP}）をコントローラーのLでひらきます（リメイクとおなじ）　ペーパーメモは左スティックおしこみになります　わり当てページで選んだボタンはそのままです　 オフにすると　ホイールは左スティックおしこみにもどります
+
+The Pit of 100 Trials made endless, with randomised rewards on the way down.
+１００階ダンジョンをおわりなしにして　おりていくとちゅうにランダムなごほうびを入れたもの
+
+The Shine Sprite hunt is done: 1 Shine Sprite! The Thousand-Year Door opens.
+シャインあつめたっせい：シャイン1こ！1000年のとびらがひらきます
+
+The Start menu's Play as and Wardrobe keys on the Mario tab, and Looks on the Party tab. Off: the game's own pages; both stay in Settings.
+スタートメニューのマリオのタブの『プレイキャラ』と『いしょう』　パーティのタブの『見た目』のキー　オフ：ゲームほんらいのページ　どちらもせっていにのこります
+
+The Start menu's Settings starts with a key of the few settings that fit where you are: the Pianta Parlor, the Glitz Pit, the Pit, before a boss.
+スタートメニューのせっていは　いまの場所に合うしょうすうのせっていのキーからはじまります　ピアンタパーラー　とうぎ場　地下　ボスの前など
+
+The bars beside the picture can show the party's HP, the map and the Trouble taken: Settings, Display, Picture.
+がめんのよこのおびに　パーティのHP　マップ　うけたいらいを出せます：せってい　画面　がめん
+
+The bars beside the picture can show the party's HP, the map and the Trouble taken: Settings, Display, Screen.
+がめんのよこのおびに　パーティのHP　マップ　うけたいらいを出せます：せってい　画面　がめん
+
+The battle begins once the menu is closed.
+メニューをとじるとバトルがはじまります
+
+The battle is lost.
+バトルに負けた
+
+The battle is won.
+バトルに勝った
+
+The clipboard has no mod set's list (it starts "Paper Cut mod set:").
+クリップボードにMODセットのリストがありません（『Paper Cut mod set:』ではじまります）
+
+The clipboard holds no Places' music code.
+クリップボードに『場所のおんがく』のコードがありません
+
+The cross above the stick, for menus and the shortcuts on the D-pad.
+スティックの上のじゅうじボタンです　メニューと　じゅうじボタンのショートカットに使います
+
+The fields ticked in Memory watch, on screen.
+メモリかんしでチェックしたこうもくを画面に出します
+
+The file couldn't be read.
+ファイルをよみこめませんでした
+
+The file couldn't be written.
+ファイルをほぞんできませんでした
+
+The file is too short to find a loop in (it needs a part that plays twice).
+ファイルがみじかすぎてループをさがせません（2かいながれる部分がひつようです）
+
+The file the room's host needs to make the multiworld: choose here, save, and give it to the host (or put it in your Archipelago's Players folder and generate). Every other option is the apworld's default.
+ルームのホストがマルチワールドをつくるのにひつようなファイルです　ここで選んでほぞんし　ホストにわたします（または自分のArchipelagoのPlayersフォルダに入れてせいせい）　ほかのせっていはapworldのしょきちです
+
+The game waits while this is open. {BACK}: back to the game.
+ひらいている間ゲームはとまります　{BACK}：ゲームにもどる
+
+The game was busy: the state wasn't taken. Try again.
+ゲームがいそがしかったので　ステートはセーブされませんでした　もういちどどうぞ
+
+The game's random numbers start from a fixed seed (RNG, below) at each room and battle, so a room plays out the same way each try.
+かくへやとかくバトルで　ゲームのらんすうがきまったシード（下の『らんすう』）からはじまります　部屋がまいかい　おなじようにすすみます
+
+The game's textures sharper. Sharper as they load: a filter as each one loads (more video memory). Smooth and HD: made once on this device from your own disc, by a classic scaler or an upscaling network; prepare them below, in the launcher or while you play.
+ゲームのテクスチャをくっきりと　よみこみ時にくっきり：よみこむたびにフィルターをかけます（ビデオメモリをおおく使います）　なめらかとHD：このたんまつで自分のディスクからいちどだけ　じゅうらいのスケーラーかアップスケールのネットワークでつくります　下で　ランチャーかプレイ中にじゅんびしてください
+
+The goal opens on Friday (UTC) and runs to Sunday.
+もくひょうはUTCのきんようびにはじまり　にちようびまでつづきます
+
+The graphics card stopped while HD textures were being prepared, so Paper Cut started again. What was made is kept.
+HDテクスチャのじゅんびちゅうにグラフィックカードがとまったため　Paper Cutをさいきどうしました　つくったぶんはのこります
+
+The graphics card stopped while HD textures were being prepared. What was made is kept. Open Paper Cut again to go on.
+HDテクスチャのじゅんびちゅうにグラフィックカードがとまりました　つくったぶんはのこります　つづけるにはPaper Cutをもういちど　ひらいてください
+
+The graphics card stopped while preparing: what is made is kept. Prepare again to go on.
+じゅんびちゅうにグラフィックカードがていししました　さくせいずみの分はのこっています　もういちど　じゅんびするとつづきからすすみます
+
+The graphics driver closed Paper Cut each time it started its graphics (Direct3D 12, Vulkan and Direct3D 11).
+グラフィックのきどうのたびに　グラフィックドライバーが Paper Cut をしゅうりょうさせました（Direct3D 12　Vulkan　Direct3D 11）
+
+The graphics driver closed Paper Cut while it started %s.
+%s のきどうちゅうに　グラフィックドライバーが Paper Cut をしゅうりょうさせました
+
+The kept loop is gone: the file loops at its own tags, or as a whole.
+ほぞんしたループをけしました：ファイルのタグのいちか　全体でループします
+
+The last 30 seconds of play saved as a video on one press.
+直前の30びょうのプレイを　1かいおすだけで動画にほぞんします
+
+The last battle's turns, to read at your own pace: newest at the bottom. The game waits while it is open (online it goes on).
+さいごのバトルのターンを自分のペースでよめます　あたらしいものが下です　ひらいている間ゲームはとまります（オンラインではすすみます）
+
+The last battle's turns.
+さいごのバトルのターン
+
+The lines about Vivian as the remake has them, from your own remake's text in the game's language: the Shadow Sirens' first meeting, Goombella's Tattle, the Tattle Log, the party menu, Twilight Town and the epilogue. The remake rewrote them to present Vivian as the Japanese release does, as a trans woman. Needs your remake linked under Your games.
+ビビアンについてのセリフを　あなたのリメイクばんのゲームのげんごのテキストから　リメイクばんのとおりにひょうじします：カゲ三人組とのさいしょのであい　クリスチーヌのものしり　ものしりリスト　なかまメニュー　ウスグラ村　エピローグ　リメイクばんはにほんばんとおなじくビビアンをトランスジェンダーじょせいとしてかくようかき直しています　『あなたのゲーム』でリメイクばんのリンクがひつようです
+
+The lines about Vivian as your own remake has them, in the game's language.
+ビビアンについてのセリフを　あなたのリメイクばんのとおりに　ゲームのげんごで
+
+The mod reads this one at the next start.
+MODはつぎのきどうじにこれをよみます
+
+The music dips under Read text aloud and the partner voices.
+テキストのよみ上げやなかまのこえの間　BGMが小さくなります
+
+The package has no meta.json.
+パッケージにmeta.jsonがありません
+
+The package's driver library must be a plain .so file name.
+パッケージのドライバーのライブラリは　たんじゅんな.soのファイル名であるひつようがあります
+
+The package's meta.json can't be read.
+パッケージのmeta.jsonをよみこめません
+
+The package's meta.json has no name: it isn't a driver package.
+パッケージのmeta.jsonに名前がありません：ドライバーのパッケージではありません
+
+The package's meta.json names no driver library (libraryName).
+パッケージのmeta.jsonにドライバーのライブラリ（libraryName）がありません
+
+The places' picks as a code, on the clipboard: paste it on another device.
+場所ごとのせんたくをコードにしてクリップボードへ：ほかのたんまつではりつけます
+
+The randomizer's goal is reached: 1 Crystal Star!
+ランダマイザーのもくひょうをたっせい：スターストーン 1 こ！
+
+The relay is resting until midnight UTC.
+リレーはUTCのごぜん0時まできゅうしちゅうです
+
+The remake's characters and enemies, from your own linked remake; items and effects stay the GameCube's unless Custom picks them. Auto picks On or On, lighter for this device; Custom picks them one by one.
+リメイクのキャラクターとてきを　リンクした自分のリメイクから　アイテムとエフェクトはカスタムで選ばないかぎりゲームキューブのままです　自動はこのききに合わせてオンかオン（かるめ）を選び　カスタムはひとつずつ選びます
+
+The remake's rules need nothing linked. Its look, icons and music need your remake folder.
+リメイクのルールは何もリンクしなくても使えます　見た目　アイコン　おんがくにはリメイクのフォルダがひつようです
+
+The report file couldn't be made: %s
+レポートファイルをつくれませんでした: %s
+
+The set's list is on the clipboard: mod names only, never the mods.
+セットのリストをクリップボードにコピーしました：MODの名前だけで　MOD本体はふくまれません
+
+The sound device couldn't be opened to play it.
+さいせいようのサウンドデバイスをひらけませんでした
+
+The soundtrack's own
+サウンドトラックのきょく
+
+The sync folder can't be reached: choose it again (Settings, Saves).
+どうきフォルダーにとどきません　もういちど　えらんでください（せってい　セーブ）
+
+The sync folder has a newer copy of your saves (%s), from another device. Use it here? This device's copy is kept in Backups first.
+どうきフォルダーに　べつのたんまつからのあたらしいセーブ（%s）があります　ここで使いますか？このたんまつのコピーは先にバックアップにのこします
+
+The sync folder has a newer save from another device: this one waits. Start the game again to choose which to keep.
+どうきフォルダーにべつのたんまつのあたらしいセーブがあるので　こちらはまっています　どちらをのこすか選ぶには　ゲームをきどうしなおしてください
+
+The trophy room's wall has a page of the remake's art, opened by the Star Pieces you find: Settings, Games and mods, Remake.
+トロフィールームのかべに　ほしのかけらで見られるリメイクのアートのページがあります：せってい　ゲームと　MOD　リメイク
+
+The trophy room's wall has a page of the remake's art, opened by the Star Pieces you find: Settings, Games and mods, Your games.
+トロフィールームのかべに　ほしのかけらで見られるリメイクのアートのページがあります：せってい　ゲームと　MOD　あなたの　ゲーム
+
+The turns have to be 1 to 30.
+ターンは1～30にしてください
+
+The weekend goal isn't on the relay yet.
+しゅうまつのもくひょうはまだリレーにありません
+
+Their page
+さくしゃのページ
+
+Their page opens in your web browser. More by them searches Browse for their name. Paper Cut never downloads anything from here.
+さくしゃのページはWebブラウザでひらきます　『このさくしゃのさくひんをもっと』は『さがす』で名前をけんさくします　Paper Cutがここから何かをダウンロードすることはありません
+
+There isn't room on this device to add it.
+このたんまつにはついかする空きようりょうがありません
+
+These settings don't make a game: %s
+このせっていではゲームをつくれません：%s
+
+This disc is modded. Its text, art, music and maps play, but its code changes don't run.
+このディスクはかいぞうされています　テキスト　がぞう　おんがく　マップは使えますが　コードのへんこうは動きません
+
+This file plays a Paper Cut Archipelago slot: load this slot's file or start a new one.
+このファイルはPaper CutのArchipelagoスロットであそんでいます：このスロットのファイルをよみこむか　あたらしくはじめてください
+
+This file plays another Archipelago slot: load this slot's file or start a new one.
+このファイルはべつのArchipelagoスロットであそんでいます：このスロットのファイルをよみこむか　あたらしくはじめてください
+
+This goal's weekend is over.
+このもくひょうのしゅうまつはおわりました
+
+This install has run out: refresh it in AltStore or SideStore. Your saves stay; don't delete the app.
+このインストールはきげんぎれです：AltStoreかSideStoreでこうしんしてください　セーブはのこります　アプリはけさないでください
+
+This install runs out in %d day: refresh it in AltStore or SideStore. Your saves stay; don't delete the app.
+このインストールはあと%d日できげんぎれです：AltStoreかSideStoreでこうしんしてください　セーブはのこります　アプリはけさないでください
+
+This install runs out in %d days: refresh it in AltStore or SideStore. Your saves stay; don't delete the app.
+このインストールはあと%d日できげんぎれです：AltStoreかSideStoreでこうしんしてください　セーブはのこります　アプリはけさないでください
+
+This install runs out today: refresh it in AltStore or SideStore. Your saves stay; don't delete the app.
+このインストールは今日できげんぎれです：AltStoreかSideStoreでこうしんしてください　セーブはのこります　アプリはけさないでください
+
+This isn't one of the games Paper Cut can use. Add a disc image of Paper Mario: The Thousand-Year Door, Super Paper Mario (RVZ, WIA or a folder Dolphin extracted), a Paper Mario 64 ROM, or the folder extracted from the remake.
+これは Paper Cut が使えるゲームではありません　ペーパーマリオRPG のディスクイメージ　スーパーペーパーマリオ（RVZ　WIA　または Dolphin でとり出したフォルダ）　マリオストーリーの ROM　またはリメイクからとり出したフォルダをついかしてください
+
+This place has no map.
+この場所にはマップがありません
+
+This setup is in place already.
+このセットアップはすでに使われています
+
+This slot is empty: save a state in it first.
+このスロットは空です：先にステートをセーブしてください
+
+This slot's achievement goal can't be reached: beat the Shadow Queen instead.
+このスロットのじっせきゴールにはとどきません：かわりにカゲの女王をたおします
+
+This slot's goal asks for more achievements than this version has: %d instead.
+このスロットのゴールは　このバージョンにあるじっせきよりおおくもとめています：かわりに%dこにします
+
+This slot's goal isn't one this version knows: beat the Shadow Queen instead.
+このスロットのゴールは　このバージョンでは使えません：かわりにカゲの女王をたおします
+
+This weekend's goal: %s %s
+こんしゅうまつのもくひょう：%s %s
+
+To Creepy Steeple's hall once the menu is closed.
+メニューをとじるとオドロン寺院のホールへ行きます
+
+Toads cheer the loudest: each brings three times a fan's Star Power. Please the crowd and one may throw you a Mushroom, a Fire Flower or even a Shooting Star.
+キノピオはいちばん大きなこえでおうえんします　スターパワーはふつうのファンの3ばいです　観客をよろこばせると　キノコやファイアフラワー　ときにはながれ星をなげてくれます
+
+Troubleshooting: the remake's art is made again from your folder, by itself.
+トラブルシューティング: リメイクのがぞうをフォルダから自動でつくり直します
+
+Try Safe graphics: the least the graphics card is asked for. Updating the graphics driver (from the maker of your graphics card or PC) can help too.
+セーフグラフィックを試してください：グラフィックカードへのふたんをさいしょうにします　グラフィックドライバーのこうしん（グラフィックカードまたは PC のメーカーから）もこうかがあります
+
+Try again goes on where it stopped, in smaller steps.
+『もういちどためす』は　とまったところから小さなたんいでつづけます
+
+Try it again
+もういちどためす
+
+Trying it: it goes when Paper Cut closes (to mods_old, nothing deleted). Keep it to install it for good.
+お試し中：Paper Cutをとじると外れます（mods_oldへいどう　さくじょはしません）　のこすとせいしきにインストールされます
+
+Trying it: it goes when Paper Cut closes. Keep it to install it for good.
+お試し中：Paper Cutをとじると外れます　のこすとせいしきにインストールされます
+
+Turn on the built-in randomizer first.
+先にないぞうのランダマイザーをオンにしてください
+
+Turn the Sound guide on first.
+先にサウンドガイドをオンにしてください
+
+Two of the same enemy have to be the same version.
+おなじてきはおなじばんにしてください
+
+Used with Vulkan only: set Graphics API to Auto or Vulkan for it.
+Vulkanでのみ使われます：グラフィックAPIを自動かVulkanにしてください
+
+Using "%s": %d mods turned on or off.
+『%s』を使用中：%dこのMODをオンまたはオフにしました
+
+Vivian's lines: from your remake, in the game's language.
+ビビアンのセリフ：あなたのリメイクばんから　ゲームのげんごで
+
+Vivian's lines: your remake lacks one of them in this language, so the disc's stay.
+ビビアンのセリフ：このげんごのリメイクばんに一つたりないため　ディスクのセリフのままです
+
+Weekends helped: %d
+きょうりょくしたしゅうまつ：%d回
+
+What hurts in the field is shaded or ringed in a bright pink: spikes and electric floors, water that hurts, fire bars and Bullet Bills.
+フィールドでダメージをうけるものをあかるいピンクでぬるかかこみます：トゲとでんきのゆか　ダメージをうける水　ファイアバー　キラー
+
+What hurts in the field, outlined in a bright colour.
+フィールドであぶないものをあかるい色でかこみます
+
+When RecompLauncher starts Paper Cut, it gets the achievements you earn (just their ids) for its list, Beaten, Mastered and leaderboards.
+RecompLauncherからPaper Cutをきどうすると　かくとくしたじっせき（IDのみ）がリスト　クリア　マスター　ランキングのためにおくられます
+
+Where the picture has bars beside it, they show the party's HP and FP, the area's map and the Trouble taken instead of black. Never under the touch controls.
+画面のよこにおびがあるとき　黒のかわりにパーティのHPとFP　エリアのマップ　うけたいらいを出します　タッチそうさの下には出ません
+
+Where you stopped comes with file %d: replace file %d too.
+やめた場所はファイル%dといっしょです　ファイル%dもおきかえてください
+
+While Read text aloud speaks or a partner voice plays, the music dips and comes back after.
+テキストのよみ上げやなかまのこえがなるあいだ　BGMが小さくなり　おわるともどります
+
+While you play: each texture shows as soon as it is made, the area you are in first.
+プレイ中：テクスチャはつくられしだいひょうじされます　今いるエリアが先です
+
+Win by statuses only
+じょうたい　いじょうだけで勝つ
+
+Win it once to share it.
+いちど　かつときょうゆうできます
+
+Win with items only
+どうぐだけで勝つ
+
+Win, the partner never down
+なかまをたおされずに勝つ
+
+With Mario now.
+いまマリオといっしょ
+
+With Paper Mario 64's, Super Paper Mario's or the remake's soundtrack chosen: each place and the track it plays, any one changed to another of its tracks or the game's own, and shared as a code.
+Paper Mario 64　Super Paper Mario　リメイクのサウンドトラックを選んでいるとき：場所ごとのきょくを　ほかのきょくやゲームのきょくにかえられ　コードできょうゆうできます
+
+With another game's soundtrack chosen, Dazzle in Rogueport's underground gives you the Nostalgic Tunes badge. Worn, the game's own music plays again; taken off, your soundtrack is back.
+ほかのゲームのサウンドトラックを選ぶと　ゴロツキタウンの地下でダズルが『なつかしのメロディ』バッジをくれます　つけるとゲームのおんがくにもどり　はずすと選んだサウンドトラックにもどります
+
+With the Pixls in the partners' places, each Pixl uses that partner's field abilities and moves.
+フェアリンがなかまのかわりになると　かくフェアリンはそのなかまのフィールドのわざとこうげきを使います
+
+With the bag full, the item left behind goes to storage.
+もち物がいっぱいのとき　おいていくアイテムをあずけます
+
+With the bag full, the item you choose to leave behind goes to the item storage instead, while it has room. Badges and key items as before.
+もち物がいっぱいのとき　おいていくアイテムを　あずかり所に空きがあればそこへおくります　バッジと大事なものは今までどおり
+
+With the bag full, the item you leave behind can go to storage: Settings, Helpers, Saving and collecting.
+もち物がいっぱいのとき　おいていくアイテムをあずけられます：せってい　おたすけ　セーブと　あつめる
+
+With your Paper Mario 64 ROM linked and its save picked (A Paper Mario save), Rowf gives each file one of each of his badges that save owned. Picked before? Pick it again.
+ペーパーマリオ64のROMをリンクし　そのセーブを選ぶと（ペーパーマリオのセーブ）　ロウフがそのセーブでもっていたかれのバッジをかくファイルにひとつずつくれます　前に選んだ場合は　もういちど　えらんでください
+
+With your Paper Mario ROM linked: Jr. Troopa, the Koopa Bros., Tutankoopa, Tubba Blubba, General Guy, Lava Piranha, Huff N. Puff, the Crystal King, Kammy Koopa and Bowser, drawn from your ROM, end the boss rush and can be fought any time in Boss refights, each to its own battle theme and matched to Mario's level. Where they wait as the story reaches them: Rogueport, or the chapter they belong to (a Shine Sprite when beaten there). Beaten ones wait in Star Haven to refight. Not online.
+ペーパーマリオ64のROMをリンクすると　ジュニア　クッパ兄弟　ツタンクッパ　ドッシンブロス　ゼネラルガイ　ラヴァピラニア　ハフパフ　クリスタルキング　カメック　クッパがROMからかかれ　ボスラッシュのさいごにとうじょうし　いつでもボスとさいせんでたたかえます　せんとうきょくはそれぞれせんようで　マリオのレベルにあわせてつよさがきまります　ものがたりのしんこうでまつ場所は　ゴロツキタウンかそれぞれのしょうです（そこでたおすとシャイン）　たおした相手はスター　ヘイブンでさいせんをまちます　オンラインでは使えません
+
+With your Paper Mario: Sticker Star linked, foes it has a cousin for are drawn with its models and moves. Only how they look; a foe or a move it has no match for stays as the Thousand-Year Door draws it.
+ペーパーマリオ スーパーシールをつなぐと　そちらにもなかまがいるてきが　そのモデルとモーションでかかれます　かわるのは見た目だけで　たいおうするものがないてきやモーションは　ペーパーマリオRPGのままです
+
+With your Sticker Star linked, its bosses wait in Star Haven, above the clouds, reached from Rogueport's plaza, one more after each chapter, from Megasparkle Goomba to Bowser. Talk to one to fight; the first win over each gives a badge.
+スーパーシールをリンクすると　そのボスたちがゴロツキタウンのひろばから行ける　雲の上のスター　ヘイブンでまっています　しょうがおわるごとに一人ずつふえ　ギガキラクリボーからクッパまでそろいます　話しかけるとたたかえます　それぞれはじめて勝つとバッジがもらえます
+
+With your Super Paper Mario linked, its bosses wait in Star Haven, above the clouds, reached from Rogueport's plaza, one more after each chapter: Fracktail, O'Chunks, Francis, Mimi, Mr. L, Dimentio, Bonechill, then Count Bleck after the last. Talk to one to fight; the first win over each gives a badge.
+スーパーペーパーマリオをリンクすると　そのボスたちがゴロツキタウンのひろばから行ける　雲の上のスターヘイブンでまっています　しょうがおわるごとに一人ずつふえます：Fracktail　ドドンタス　Francis　マネーラ　ミスターL　ディメーン　Bonechill　そしてさいごのしょうのあとにノワールはくしゃく　話しかけるとたたかえます　それぞれはじめて勝つとバッジがもらえます
+
+With your Super Paper Mario linked, its enemies join half of the modes' fights: the Pits, Master Quest, the boss rush, the Paper Tower, the raid and the roguelike. Its Goombas and Koopas fight as ours do; its own, a Squiglet or a Cherbil, with the moves of one of ours.
+スーパーペーパーマリオをリンクすると　そのてきがモードのたたかいのはんぶんにくわわります：あな　マスタークエスト　ボスラッシュ　ペーパータワー　レイド　ローグライク　クリボーやノコノコはこちらとおなじようにたたかい　チビメダマやチェリリンのようなどくじのてきは　こちらのてきの技でたたかいます
+
+Won: its code can be shared now.
+勝ちました：コードをきょうゆうできます
+
+Works
+どうさする
+
+X-Nauts heckle: a flop, or a hit that does no damage, can bring a rock or a can down on you, and more of them as a battle drags on.
+Ｘナッツはヤジを飛ばします　しっぱいしたり　ダメージをあたえられなかったりすると　石や空きカンが飛んできます　バトルが長引くほどふえます
+
+You have the Wardrobe's Weekend colours.
+きせかえのしゅうまつカラーをもっています
+
+Your %d levels, %d Troubles, %d battles and %d enemies, in one mod to share.
+コース%d　いらい%d　バトル%d　てき%dを　シェア用の1つのMODに
+
+Your adventure, as you left it
+やめたところからぼうけんをつづけます
+
+Your device's own driver is used from the next start.
+つぎのきどうからたんまつのドライバーが使われます
+
+Your disc stays with the old app: add it again here.
+ディスクはふるいアプリにのこります　ここでもういちど　ついかしてください
+
+Your levels, Troubles, battles and enemies in one mod folder to share, named My creations, your newest photo as its picture. The full page (Mod manager) can name it.
+コース　いらい　バトル　てきを　シェア用の1つのMODフォルダー『My creations』にまとめ　いちばんあたらしいしゃしんをがぞうにします　名前はフルページ（MODマネージャー）でつけられます
+
+Your newest photo as its picture
+いちばんあたらしいしゃしんをがぞうに
+
+Your saves are kept the same as in a folder a sync app keeps across your devices: Google Drive, Dropbox, OneDrive or Syncthing (pick the folder your computer syncs to share them with it). When both copies changed, you're asked which to keep; the other is kept in Backups.
+セーブを　どうきアプリがたんまつどうしでおなじにするフォルダーとおなじにたもちます：Google Drive　Dropbox　OneDrive　Syncthing（パソコンときょうゆうするには　パソコンがどうきするフォルダーを選んでください）　りょうほうがかわっていたら　どちらをのこすかたずねます　もう一方はバックアップにのこります
+
+Your settings couldn't be backed up, so nothing was changed.
+せっていをバックアップできなかったので　何もへんこうしていません
+
+Your settings now are Custom (%d differ from this).
+今のせっていはカスタムです（これと%dこちがいます）
+
+Yours: %s, %s sent
+あなた：%s（%sそうしんずみ）
+
+a gift from the stands
+きゃくせきからのプレゼント
+
+a knockout
+いちげき　ひっさつ
+
+a rock from the stands
+きゃくせきからの石
+
+from %s on GitHub, %s
+GitHubの%sから　%s
+
+loop kept
+ループほぞんずみ
+
+more of the crowd come
+観客がさらにあつまった
+
+some of the crowd leave
+観客の一部がかえってしまった
+
+stopped the game, not used until you pick it again
+ゲームをとめたため　もういちど　えらぶまで使われません
+
+the crowd cheers
+観客がかんせいを上げた
+
+{A} again: load it. What you played since is lost.
+もういちど{A}：ロードします　それからのプレイはきえます
+
+{A} again: save over this state.
+もういちど{A}：このステートにうわがきします
+
+{A}: choose. {B}: back, nothing changed.
+{A}：選ぶ　{B}：何もかえずにもどる
+
+{A}: load this state. {B}: back.
+{A}：このステートをロード　{B}：もどる
+
+{A}: put it in place. {B}: back, nothing changed.
+{A}：けってい　{B}：何もかえずにもどる
+
+{A}: save here instead of this state. {B}: back.
+{A}：このステートのかわりにここにセーブ　{B}：もどる
+
+{A}: save the game here. {B}: back.
+{A}：ここにセーブ　{B}：もどる
+
+{DPAD} Settings
+{DPAD} せってい
+
+Your controller's L stays yours: Wheel on L is off. Controls > Wheels.
+コントローラーのLはそのままです：ホイールをLはオフです　そうさ→ホイール
+
+File %d on the memory card has changed since you left off here. Continue goes back to where you left off, and your next save then replaces the changed file.
+ここで　やめたあと　メモリーカードの　ファイル%dが　かわっています　つづきからは　やめたところに　もどり　つぎの　セーブで　かわった　ファイルに　うわがきします

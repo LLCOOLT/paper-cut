@@ -5,11 +5,8 @@
 Direct connection
 Directe verbinding
 
-In an online room, connect straight to the host's game when both networks allow it (both players need this on): quicker, and lighter on the online service. The other player's game sees your internet address. If it can't connect or drops, the room carries on as before by itself.
-Maak in een online kamer rechtstreeks verbinding met het spel van de host als beide netwerken het toelaten (beide spelers moeten dit aan hebben): sneller, en lichter voor de online dienst. Het spel van de andere speler ziet je internetadres. Lukt verbinden niet of valt het weg, dan gaat de kamer vanzelf verder zoals voorheen.
-
-Online play's direct connection uses libjuice (Mozilla Public License 2.0, unchanged; its source: github.com/paullouisageneau/libjuice).
-De directe verbinding van online spelen gebruikt libjuice (Mozilla Public License 2.0, ongewijzigd; de broncode: github.com/paullouisageneau/libjuice).
+Online play's direct connection uses libjuice (Mozilla Public License 2.0, one file changed; its source: github.com/paullouisageneau/libjuice, the changed file: github.com/LLCOOLT/paper-cut).
+De directe verbinding van online spelen gebruikt libjuice (Mozilla Public License 2.0, één bestand gewijzigd; de broncode: github.com/paullouisageneau/libjuice, het gewijzigde bestand: github.com/LLCOOLT/paper-cut).
 
 relay
 relay
@@ -20,3 +17,10 @@ Relay
 
 Direct + Relay
 Direct + relay
+
+# The way a player's messages go: UDP by a relay, or the slow way (UDP blocked)
+Relayed
+Via relay
+
+Relayed (slow network)
+Via relay (traag netwerk)

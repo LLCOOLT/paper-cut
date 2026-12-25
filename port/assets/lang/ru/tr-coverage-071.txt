@@ -1,0 +1,181 @@
+# Paper Cut texts that had no translation here (0.7.1: tools/port/tr_coverage.py now checks every text drawn through the translation path has one in every language): an English line, its translation, a blank line.
+
+\n- and %d more
+\n- и ещё %d
+
+%d files read
+Прочитано файлов: %d
+
+%s is installed with its own saves. To move them here, install the release's papercut-<version>-move-from-%s-android.apk over it (it keeps its data), then come back here.
+%s установлен со своими сохранениями. Чтобы перенести их сюда, установи поверх него papercut-<version>-move-from-%s-android.apk из выпуска (данные останутся) и вернись сюда.
+
+%s's saves and settings were moved here. You can uninstall it once you've seen them here (that deletes its own copy).
+Сохранения и настройки %s перенесены сюда. Когда увидишь их здесь, его можно удалить (это сотрёт его собственную копию).
+
+Add music files...
+Добавить музыкальные файлы...
+
+Added %d music files (%d couldn't be copied).
+Добавлено музыкальных файлов: %d (не удалось скопировать: %d).
+
+Backups of everything
+Копии всего
+
+Bring them in
+Перенести
+
+Brings the saves and settings of the old Paper Cut (JP) or (EU) app into this one, checked before anything changes. The old app keeps its copy.
+Переносит в это приложение сохранения и настройки старого Paper Cut (JP) или (EU), с проверкой до любых изменений. У старого приложения остаётся своя копия.
+
+Bros. Attacks, team attacks and the PM64 partners' moves at a quicker pace: less time to see each press coming and tighter windows. Off, they keep a pace made for people.
+Атаки Bros., командные атаки и приёмы напарников PM64 в более быстром темпе: меньше времени заметить каждое нажатие и уже окна. Выкл.: темп, рассчитанный на людей.
+
+Cancelled. Nothing was linked.
+Отменено. Ничего не привязано.
+
+Coming from Paper Cut (JP) or (EU)? Update it to its move version, open it, tap Export and save the file to Files. Then pick that file here.
+Переходишь с Paper Cut (JP) или (EU)? Обнови его до версии для переноса, открой, нажми «Экспорт» и сохрани файл в «Файлы». Затем выбери этот файл здесь.
+
+Copies of all your saves and settings (not the disc), made before the update to one app for every release and before each move from another Paper Cut app.
+Копии всех сохранений и настроек (без диска), сделанные перед обновлением до одного приложения для всех выпусков и перед каждым переносом из другого приложения Paper Cut.
+
+Dojo
+Додзё
+
+European text fixes
+Исправления европейского текста
+
+Faster action commands
+Быстрые команды действия
+
+Foes
+Враги
+
+Have the European release? Add your own European disc here to use its English corrections (European text fixes, under Language).
+Есть европейская версия? Добавь сюда свой европейский диск, чтобы использовать его английские исправления (Исправления европейского текста, в разделе Язык).
+
+Import from an older Paper Cut...
+Импорт из старого Paper Cut...
+
+Import from the launcher, before starting.
+Импортируй из лаунчера, до запуска.
+
+Keep this app's
+Оставить из этого приложения
+
+Move from an older Paper Cut
+Перенос из старого Paper Cut
+
+Move from the launcher, before starting.
+Переноси из лаунчера, до запуска.
+
+No backups yet.
+Копий пока нет.
+
+No older Paper Cut app is installed: nothing to move.
+Старое приложение Paper Cut не установлено: переносить нечего.
+
+Nothing was moved: %s. Nothing here was changed.
+Ничего не перенесено: %s. Здесь ничего не изменилось.
+
+Paper Cut closes now and brings the saves in as it starts (a backup of what's here comes first). Open it again.
+Paper Cut закроется и перенесёт сохранения при запуске (сначала копируется то, что здесь). Открой его снова.
+
+Paper Cut closes now and puts the backup back as it starts. Open it again.
+Paper Cut закроется и восстановит копию при запуске. Открой его снова.
+
+Paper Cut closes now to switch to %s. Open it again to play.
+Paper Cut закроется, чтобы переключиться на %s. Открой его снова, чтобы играть.
+
+Paper Cut couldn't start again for this disc. Close it and open it again.
+Paper Cut не смог перезапуститься для этого диска. Закрой и открой его снова.
+
+Paper Cut couldn't switch to this disc's release. Close it and open it again.
+Paper Cut не смог переключиться на выпуск этого диска. Закрой и открой его снова.
+
+Reading your own files, on this device only. A large folder takes a while.
+Читаются твои собственные файлы, только на этом устройстве. Большая папка займёт время.
+
+Replay clock
+Таймер повтора
+
+Restore a backup from the launcher, before starting.
+Восстанавливай копию из лаунчера, до запуска.
+
+Reunions
+Встречи
+
+Screen 1
+Экран 1
+
+Screen 2
+Экран 2
+
+Screen 3
+Экран 3
+
+Screen 4
+Экран 4
+
+Show the clock and split times over a chapter replay. Off: it keeps counting for records.
+Показывает таймер и промежуточные времена во время повтора главы. Выкл.: отсчёт для рекордов продолжается.
+
+Star Spirits
+Star Spirits
+
+Start on screen
+Запуск на экране
+
+The move couldn't be started: %s
+Не удалось начать перенос: %s
+
+The move file from Paper Cut (%s) is checked: %d files.
+Файл переноса из Paper Cut (%s) проверен, файлов: %d.
+
+The restore couldn't be started.
+Не удалось начать восстановление.
+
+The restore couldn't be started: %s
+Не удалось начать восстановление: %s
+
+The screen the game opens on, full screen or windowed, numbered as the system numbers them. From the next start.
+Экран, на котором открывается игра, в полноэкранном режиме или в окне, с номерами как в системе. Со следующего запуска.
+
+These are in both apps and differ:
+Это есть в обоих приложениях, и они различаются:
+
+Things
+Вещи
+
+Use Paper Cut (%s)'s##move_use
+Взять из Paper Cut (%s)##move_use
+
+Uses the European release's English corrections, read from your own European disc: Koopie Koo's post-game line, Tattle numbers, Ice Candy and a few text slips.
+Использует английские исправления европейской версии, прочитанные с твоего европейского диска: реплику Koopie Koo после финала, числа в Tattle, Ice Candy и несколько опечаток.
+
+What's there now is backed up first, so a restore can be undone.
+Сначала копируется то, что есть сейчас, так что восстановление можно отменить.
+
+Where it was
+Где был
+
+Whichever you don't pick is kept in a backup, so nothing is lost.
+То, что не выберешь, сохранится в копии, так что ничего не пропадёт.
+
+You cancelled the move. Nothing was changed.
+Ты отменил перенос. Ничего не изменилось.
+
+Your European disc is in your games: its English corrections are under Language > European text fixes.
+Твой европейский диск есть в твоих играх: его английские исправления в разделе Язык > Исправления европейского текста.
+
+Luigi's partners
+Напарники Луиджи
+
+Luigi's partners from the start
+Напарники Луиджи с самого начала
+
+Luigi's partners from his stories (Blooey, Jerry, Torque, Hayzee, Screamy and Patty) join you in the main game. Find each in Rogueport and talk to him. They have their own Party tab and Partner wheel set, and each one does the field job of the partner whose place he takes.
+Напарники Луиджи из его историй (Blooey, Jerry, Torque, Hayzee, Screamy и Patty) присоединяются к тебе в основной игре. Найди каждого в Rogueport и поговори с ним. У них своя вкладка «Отряд» и своё колесо напарников, и каждый выполняет на поле работу напарника, чьё место занимает.
+
+All of Luigi's partners join with their Thousand-Year Door partners, without talking to them first. One who has joined stays.
+Все напарники Луиджи присоединяются вместе с напарниками Thousand-Year Door, без разговора с ними. Присоединившийся остаётся.

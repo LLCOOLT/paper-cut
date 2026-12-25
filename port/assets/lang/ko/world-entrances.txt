@@ -5,7 +5,7 @@ Modes in the world
 월드 속 모드
 
 The modes have places in the game's rooms too: the Glitz Pit's clerk books its fights, the Pit's attendant its floors, Merlon's school its puzzles; talk to one to start its mode.
-모드는 게임 속 방에도 자리가 있습니다: Glitz Pit 접수원은 시합을, 던전 관리인은 층을, Merlon의 학교는 퍼즐을 맡습니다. 말을 걸면 그 모드가 시작됩니다.
+모드는 게임 속 방에도 자리가 있습니다: 투기장 접수원은 시합을, 던전 관리인은 층을, Merlon의 학교는 퍼즐을 맡습니다. 말을 걸면 그 모드가 시작됩니다.
 
 THIS WEEK'S BILL\nThree modes are on the bill this week: a run in each pays a bonus. Tickets at the usher by the Pianta Parlor, on the west side.
 이번 주 공연\n이번 주 공연은 모드 세 개: 각각 한 번 플레이하면 보너스. 티켓은 서쪽 Pianta Parlor 옆 안내원에게.
@@ -26,22 +26,22 @@ FORTUNES TOLD\nSee your story told another way: new foes, a badge draft, a harde
 운세 봐 드립니다\n다른 방식으로 펼쳐지는 이야기: 새로운 적, 배지 드래프트, 더 험한 길.
 
 Down this pipe, the Pit of 100 Trials. Looking for something deeper? Or a tour of the old floors?
-이 토관 아래는 Pit of 100 Trials. 더 깊은 곳을 찾나요? 아니면 옛 층 투어?
+이 토관 아래는 100층 던전. 더 깊은 곳을 찾나요? 아니면 옛 층 투어?
 
 STAGE DOOR\nThe Door opened onto every chapter. Play one again, take a bow, or visit your trophies.
 챕터 도어\n문이 모든 챕터로 열렸습니다. 다시 플레이하거나, 인사하거나, 트로피를 보러 가세요.
 
 Welcome to the Glitz Pit! Booking a fight? The career, the endless ring, the bosses, or a friend?
-Glitz Pit에 어서 오세요! 시합 예약인가요? 커리어, 끝없는 링, 보스, 아니면 친구?
+투기장에 어서 오세요! 시합 예약인가요? 커리어, 끝없는 링, 보스, 아니면 친구?
 
 Welcome to the Glitz Pit! Booking a fight? The career, the endless ring, or the bosses?
-Glitz Pit에 어서 오세요! 시합 예약인가요? 커리어, 끝없는 링, 아니면 보스?
+투기장에 어서 오세요! 시합 예약인가요? 커리어, 끝없는 링, 아니면 보스?
 
 Welcome to the Glitz Pit! Booking a fight? The career, the bosses, or a friend?
-Glitz Pit에 어서 오세요! 시합 예약인가요? 커리어, 보스, 아니면 친구?
+투기장에 어서 오세요! 시합 예약인가요? 커리어, 보스, 아니면 친구?
 
 Welcome to the Glitz Pit! Booking a fight? The career or the bosses?
-Glitz Pit에 어서 오세요! 시합 예약인가요? 커리어, 아니면 보스?
+투기장에 어서 오세요! 시합 예약인가요? 커리어, 아니면 보스?
 
 RAID BOSS\nThis week's showdown: everyone against one boss. Bring friends, or go it alone.
 레이드 보스\n이번 주 결전: 모두 함께 보스 하나에 맞섭니다. 친구와 함께, 또는 혼자서.

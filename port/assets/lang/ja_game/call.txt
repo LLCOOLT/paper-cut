@@ -1,0 +1,64 @@
+# Come to me, Go to them, Call everyone (port/src/common/statesync_call_pc.inc), in Japanese for the JP release's own font: an English line, then its translation, then a blank line.
+
+Come to me
+こっちに　きて
+
+They're asked, and land beside you when they say yes.
+あいてに　たずねます　OKなら　となりに　きます
+
+Go to them
+あいての　ところへ　いく
+
+You land beside them: good when you're stuck.
+あいての　となりに　いきます：うごけない　ときに　べんりです
+
+Call everyone
+みんなを　よぶ
+
+Everyone is asked to come to you.
+みんなに　こちらへ　くるか　たずねます
+
+Called.
+よびました
+
+You land there once the menu is closed.
+メニューを　とじると　そこへ　いきます
+
+They play Mario, who leads the way: go to them instead.
+せんとうの　マリオです：じぶんから　いってね
+
+Their Paper Cut doesn't take calls yet.
+あいての　Paper Cutは　まだ　よびだしが　できません
+
+Not in a room that anyone can find.
+だれでも　みつけられる　ルームでは　できません
+
+One call every 10 seconds.
+よびだしは　10びょうに　1かいです
+
+They're not here now.
+いまは　ここに　いません
+
+Come over?
+いきますか？
+
+%s calls you. You land beside them.
+%sが　よんでいます　すぐ　となりに　いきます
+
+Go
+いく
+
+%s is coming.
+%sが　きます
+
+%s: not now.
+%s：いまは　だめ
+
+%s is busy now.
+%sは　いま　いそがしいです
+
+%s can't come.
+%sは　こられません
+
+Go to Mario
+マリオの　ところへ

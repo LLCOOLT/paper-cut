@@ -61,13 +61,13 @@ Peach's rooms in Special places
 「特别地点」中的碧姬房间
 
 Peach's rooms in the X-Naut Fortress on the Journal's map's Special places list, played as Peach; on or off: Helpers > Travel and maps.
-在旅行记录地图的「特别地点」中加入 X-Naut Fortress 里碧姬的房间，以碧姬身份游玩；开关：辅助 > 旅行与地图。
+在旅行记录地图的「特别地点」中加入X军团的根据地里碧姬的房间，以碧姬身份游玩；开关：辅助 > 旅行与地图。
 
 Peach's rooms: the door to the corridor leads back.
 碧姬的房间：通往走廊的门可以返回。
 
 Riverside Station and the rooms only the story's scenes show on the Journal's map's Special places list; on or off: Helpers > Travel and maps.
-在旅行记录地图的「特别地点」中加入 Riverside Station 和只在剧情场景中出现的房间；开关：辅助 > 旅行与地图。
+在旅行记录地图的「特别地点」中加入河畔车站和只在剧情场景中出现的房间；开关：辅助 > 旅行与地图。
 
 Saving the scene's textures...
 正在保存场景的纹理...
@@ -82,25 +82,25 @@ Texture packs reloaded.
 已重新加载纹理包。
 
 The Excess Express at dusk
-黄昏的 Excess Express
+黄昏的豪华高速列车
 
 The Excess Express at night
-夜晚的 Excess Express
+夜晚的豪华高速列车
 
 The Excess Express from outside
-从外面看 Excess Express
+从外面看豪华高速列车
 
 The Excess Express: afternoon
-Excess Express：下午
+豪华高速列车：下午
 
 The Excess Express: morning
-Excess Express：早晨
+豪华高速列车：早晨
 
 The Excess Express: night
-Excess Express：夜晚
+豪华高速列车：夜晚
 
 The Pirate's Grotto's wave run
-Pirate's Grotto 的巨浪逃脱
+海盗洞窟的巨浪逃脱
 
 The X-Nauts' flight
 X-Nauts 的飞行
@@ -112,7 +112,7 @@ The X-Nauts' locker room
 X-Nauts 的更衣室
 
 The blimp to Glitzville
-前往 Glitzville 的飞艇
+前往乌龙街的飞艇
 
 The cannon to the Moon
 通往月亮的大炮
@@ -133,19 +133,19 @@ The staff roll
 制作人员名单
 
 The voyage to Keelhaul Key
-前往 Keelhaul Key 的航行
+前往热带小岛的航行
 
 The voyage to Rogueport
-前往 Rogueport 的航行
+前往恶棍镇的航行
 
 Wardrobe tab
 服装
 
 With fast travel on, the Journal's map's Special places also lists Peach's rooms in the X-Naut Fortress, each once the story has shown it: played as Peach, between her interludes. The file comes back as it was.
-开启快速旅行后，旅行记录地图的「特别地点」还会列出 X-Naut Fortress 里碧姬的房间，各自在剧情展示过之后出现：以碧姬身份游玩，处于她的幕间剧情之间。存档会恢复原样。
+开启快速旅行后，旅行记录地图的「特别地点」还会列出X军团的根据地里碧姬的房间，各自在剧情展示过之后出现：以碧姬身份游玩，处于她的幕间剧情之间。存档会恢复原样。
 
 With fast travel on, the Journal's map's Special places also lists Riverside Station and the rooms only the story's scenes show (the voyages, the blimp, the train from outside, the flights, the ending), each once the story has shown it. A visit changes nothing: the file comes back as it was, and nothing is saved there.
-开启快速旅行后，旅行记录地图的「特别地点」还会列出 Riverside Station 和只在剧情场景中出现的房间（航行、飞艇、从外面看的列车、飞行、结局），各自在剧情展示过之后出现。拜访不会改变任何东西：存档会恢复原样，在那里也不会保存。
+开启快速旅行后，旅行记录地图的「特别地点」还会列出河畔车站和只在剧情场景中出现的房间（航行、飞艇、从外面看的列车、飞行、结局），各自在剧情展示过之后出现。拜访不会改变任何东西：存档会恢复原样，在那里也不会保存。
 
 by
 作者
@@ -238,7 +238,7 @@ The scene's textures are being saved.
 正在保存场景的纹理。
 
 The endless Glitz Pit opens once the story's Glitz Pit is done.
-完成故事中的 Glitz Pit 后，无尽 Glitz Pit 才会开放。
+完成故事中的斗技场后，无尽斗技场才会开放。
 
 No run yet.
 还没有任何一局。

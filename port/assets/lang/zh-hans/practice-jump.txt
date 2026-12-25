@@ -8,7 +8,7 @@ The story, partners, level, gear, badges, Star Powers and key items a file has a
 存档在该时间点的剧情、同伴、等级、持有物、徽章、Star Power 和重要道具，马力欧位于该处的第一个房间。游戏会先确认；在你存档前不会保存任何内容。更改视为练习：读取存档前不计成就。
 
 End of the Prologue (Rogueport)
-序章结束（Rogueport）
+序章结束（恶棍镇）
 
 Start of Chapter %d
 第%d章开始

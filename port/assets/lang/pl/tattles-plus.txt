@@ -67,6 +67,9 @@ Paper Tower! Zbudowana z pomieszczeń z całego świata, ułożonych w jedną wi
 Whoa, a trophy room right under Rogueport! Everything you've done is on show down here.<p>The Crystal Stars you've found sit on their pedestals, and the bosses you've beaten stand around as cut-outs.<p>Stand on the middle and your achievements show up!<k>
 Ojej, sala trofeów tuż pod Rogueport! Wszystko, czego dokonałeś, jest tu wystawione.<p>Znalezione Crystal Stars stoją na postumentach, a pokonani bossowie stoją dookoła jako wycinanki.<p>Stań na środku, a pojawią się twoje osiągnięcia!<k>
 
+Star Haven! This is where friends and rivals from all kinds of adventures gather.<p>The bosses you've beaten wait here for a rematch, so pick any fight you like.<p>And talk to the partners standing around, too!<k>
+Star Haven! Spotykają się tu przyjaciele i rywale z najróżniejszych przygód.<p>Pokonani przez ciebie bossowie czekają tu na rewanż, więc wybierz walkę, jaką chcesz.<p>I porozmawiaj też z partnerami, którzy tu stoją!<k>
+
 So this is your house, Mario? The Mario Bros.' very own home... Aww, it's adorable!<p>And there's a pipe right in the yard that goes straight to Rogueport. Talk about an easy trip home!<k>
 To twój dom, Mario? Własny dom Mario Bros.... Ooo, jaki uroczy!<p>A na podwórku jest rura prowadząca prosto do Rogueport. To się nazywa łatwa droga do domu!<k>
 
@@ -75,3 +78,6 @@ Ooo, więc tak wygląda twój dom w środku! Jest o wiele przytulniej, niż myś
 
 Ooh, so this is the inside of your house! It's way cozier than I pictured.<p>So this is where you rest up between adventures? I'm totally putting this in my notes!<p>And look at that shelf! Our trophies, all lined up in a row. Stand in front of it to read what each one's for.<k>
 Ooo, więc tak wygląda twój dom w środku! Jest o wiele przytulniej, niż myślałam.<p>To tu odpoczywasz między przygodami? Na pewno zapiszę to w notatkach!<p>I spójrz na tę półkę! Nasze trofea, wszystkie w rzędzie. Stań przed nią, żeby przeczytać, za co jest każde.<k>
+
+A screening room! You can watch the scenes from our adventure all over again down here.<p>I wonder if I look good on the big screen...<k>
+Sala projekcyjna! Tu na dole można jeszcze raz obejrzeć sceny z naszej przygody.<p>Ciekawe, czy dobrze wyglądam na dużym ekranie...<k>

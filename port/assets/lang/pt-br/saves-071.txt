@@ -1,0 +1,4 @@
+# Continue or a crash-safe snapshot of a play that isn't the card's File 4 (port/src/common/warp_pc.c)
+
+File 4 holds another save, so autosave is off here. A Save Block saves this game over it.
+O Arquivo 4 tem outro jogo salvo, então o salvamento automático está desligado aqui. Um Save Block salva este jogo por cima.

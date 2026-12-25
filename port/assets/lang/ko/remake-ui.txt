@@ -12,8 +12,8 @@ Speech balloons and menu frames rebuilt from the remake's, made once on this dev
 The remake's windows are there.
 리메이크의 창이 있습니다.
 
-The remake's windows aren't in that folder. Pick the extracted folder that has ui/cmn in it.
-이 폴더에 리메이크의 창이 없습니다. ui/cmn이 들어 있는 추출 폴더를 고르세요.
+The remake's windows aren't in that folder. Pick the remake's whole romfs folder: ui/cmn is one of the folders in it.
+이 폴더에 리메이크의 창이 없습니다. 리메이크의 romfs 폴더 전체를 고르세요. ui/cmn은 그 안에 있는 폴더 중 하나입니다.
 
 Ready: %d window pieces.
 준비됨: 창 부품 %d개.
@@ -85,13 +85,13 @@ Off (rumble)
 끄기 (진동)
 
 Eastern Hills
-Eastern Hills
+동쪽 언덕
 
 The Arena
-The Arena
+투기장
 
 Snowfield
-Snowfield
+설원
 
 Rolling hills on the road east, toward an old stone fortress.
 동쪽으로 가는 길의 완만한 언덕. 오래된 돌 요새로 이어집니다.

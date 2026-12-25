@@ -6,7 +6,7 @@ Tattle cards
 Tattle 카드
 
 Every enemy in the Tattle Log is a card with its own HP, Attack and Defense, and a cost of 1 to 5 stars. A deck is up to 8 cards and 20 stars. A duel is best of five: both play a card at once, unseen, and the two trade hits (Attack less Defense, 1 at least; the cheaper card strikes first) until one falls. The card players sit at Rogueport's Westside; a second controller or, online, the other player can duel too: then both draft five cards in turn from the same twelve.
-Tattle Log의 모든 적이 카드가 됩니다. 카드마다 HP, 공격력, 방어력과 별 1~5개의 비용이 있습니다. 덱은 최대 8장, 별 20개입니다. 대결은 5판 3선승제: 둘이 동시에 카드를 보지 않고 내고, 한쪽이 쓰러질 때까지 공격을 주고받습니다 (공격력에서 방어력을 뺀 만큼, 최소 1. 더 싼 카드가 먼저 공격). 카드 플레이어는 Rogueport 웨스트사이드에 있습니다. 두 번째 컨트롤러나 온라인의 상대 플레이어와도 대결할 수 있습니다: 그때는 둘이 같은 12장에서 번갈아 5장씩 고릅니다.
+Tattle Log의 모든 적이 카드가 됩니다. 카드마다 HP, 공격력, 방어력과 별 1~5개의 비용이 있습니다. 덱은 최대 8장, 별 20개입니다. 대결은 5판 3선승제: 둘이 동시에 카드를 보지 않고 내고, 한쪽이 쓰러질 때까지 공격을 주고받습니다 (공격력에서 방어력을 뺀 만큼, 최소 1. 더 싼 카드가 먼저 공격). 카드 플레이어는 부랑배 타운 웨스트사이드에 있습니다. 두 번째 컨트롤러나 온라인의 상대 플레이어와도 대결할 수 있습니다: 그때는 둘이 같은 12장에서 번갈아 5장씩 고릅니다.
 
 Build a deck and duel while a file is in play.
 파일 진행 중에 덱을 만들고 대결하세요.
@@ -42,7 +42,7 @@ Duels
 %d승
 
 The card players sit at Rogueport's Westside.
-카드 플레이어는 Rogueport 웨스트사이드에 있습니다.
+카드 플레이어는 부랑배 타운 웨스트사이드에 있습니다.
 
 The duel begins once this page is closed.
 이 페이지를 닫으면 대결이 시작됩니다.
@@ -66,7 +66,7 @@ The cards the duels against the card players use (built on the full settings pag
 카드 플레이어와의 대결에 쓰는 카드 (전체 설정 페이지의 모드 탭에서 만듭니다).
 
 A Tattle card duel: it begins once the menu is closed. The card players sit at Rogueport's Westside.
-Tattle 카드 대결: 메뉴를 닫으면 시작됩니다. 카드 플레이어는 Rogueport 웨스트사이드에 있습니다.
+Tattle 카드 대결: 메뉴를 닫으면 시작됩니다. 카드 플레이어는 부랑배 타운 웨스트사이드에 있습니다.
 
 Both draft five cards in turn from the same twelve, then duel: it begins once the menu is closed.
 둘이 같은 12장에서 번갈아 5장씩 고른 뒤 대결: 메뉴를 닫으면 시작됩니다.

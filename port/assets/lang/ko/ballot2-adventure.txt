@@ -61,16 +61,16 @@ Where the one who asked is.
 의뢰인이 있는 곳.
 
 Rogueport's east side
-Rogueport 동쪽
+부랑배 타운 동쪽
 
 Rogueport's plaza
-Rogueport 광장
+부랑배 타운 광장
 
 Rogueport's harbor
-Rogueport 항구
+부랑배 타운 항구
 
 Rogueport's west side
-Rogueport 서쪽
+부랑배 타운 서쪽
 
 Clues
 단서
@@ -106,4 +106,4 @@ the stage manager by the Thousand-Year Door
 천년의 문 옆 무대 감독
 
 a Toad fan outside the Glitz Pit
-Glitz Pit 앞의 Toad 팬
+투기장 앞의 Toad 팬

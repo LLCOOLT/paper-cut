@@ -58,6 +58,9 @@ North America (US)
 Europe (EU)
 유럽판 (EU)
 
+damaged
+손상됨
+
 a save
 세이브 있음
 

@@ -124,5 +124,5 @@ Check and upload
 None for this board yet (finished runs of this version are kept in the replays folder).
 이 순위표에는 아직 없습니다 (이 버전에서 완료한 런은 replays 폴더에 보관됩니다).
 
-Check and upload plays the run back (the game starts again): only a run that plays out the same goes on the board, with your name from the Online tab.
-검증 후 업로드는 런을 다시 재생합니다 (게임이 다시 시작됩니다). 똑같이 진행된 런만 온라인 탭의 이름으로 순위표에 올라갑니다.
+Check and upload plays the run back (the game starts again): only a run that plays out the same goes on the board, with your name from the Multiplayer tab.
+검증 후 업로드는 런을 다시 재생합니다 (게임이 다시 시작됩니다). 똑같이 진행된 런만 멀티플레이 탭의 이름으로 순위표에 올라갑니다.

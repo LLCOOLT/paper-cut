@@ -12,8 +12,8 @@ Le rayon des Esprits : les bonus et\nbarrières de tous les ennemis cessent.
 Peach's wish powers it up: it\nbreaks Bowser's Star Rod power.
 Le vœu de Peach le renforce : il brise\nle pouvoir du Sceptre de Bowser.
 
-The Star Beam became the Peach Beam!
-Le Rayon Étoile est devenu le Rayon Peach !
+The Star Beam became\nthe Peach Beam!
+Le Rayon Étoile est devenu\nle Rayon Peach !
 
 Star Beam
 Rayon Étoile

@@ -1,0 +1,11 @@
+# DRAFT, review: pending. Machine-assisted Russian for Paper Cut's own menus: every line below needs a native speaker's review (docs/TRANSLATING.md, ru/GLOSSARY.md).
+# 0.7.1: Direct connection's choices (port/include/port/online_direct.h): an English line, then its translation, then a blank line.
+
+Friends' rooms
+Комнаты друзей
+
+All rooms
+Все комнаты
+
+Connect straight to the host's game when both networks allow it and both players want it: quicker. The other players' games can see your internet address. Friends' rooms: only rooms joined by their code, never listed ones. If it can't connect or drops, the room carries on by itself.
+Подключаться напрямую к игре хоста, когда обе сети это позволяют и оба игрока согласны: быстрее. Игры других игроков могут видеть ваш интернет-адрес. Комнаты друзей: только те, куда входят по коду, никогда не из списка. Если не получится или связь оборвётся, комната продолжит работать сама.

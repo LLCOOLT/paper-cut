@@ -2,7 +2,7 @@
 # The remake's comfort changes, second part: descriptions, Notes, shops, roster (port/settings/features/qol.cpp, port/src/common/qol_pc.c, gameplus2_pc.c)
 
 None: the Trouble Center in Rogueport has jobs.
-Geen: de Trouble Center in Rogueport heeft klusjes.
+Geen: de Trouble Center in Boevechem heeft klusjes.
 
 The job you took at the Trouble Center.
 Het klusje dat je bij de Trouble Center hebt aangenomen.
@@ -32,7 +32,7 @@ Champion
 Kampioen
 
 Shown in Glitzville, once the Glitz Pit has a ranking.
-Te zien in Glitzville, zodra de Glitz Pit een ranglijst heeft.
+Te zien in Knokwijck, zodra de Knokwijck-Arena een ranglijst heeft.
 
 Mario carries up to 9,999 coins (a fourth digit on the screen), and a battle with Money Money pays up to 99. A copy for Dolphin or a GameCube keeps 999.
 Mario draagt tot 9.999 munten (een vierde cijfer op het scherm), en een gevecht met Money Money levert tot 99 op. Een kopie voor Dolphin of een GameCube houdt 999.
@@ -50,7 +50,7 @@ New mail is a notice in the corner and a chime: Mario walks on. The first mails 
 Nieuwe post is een melding in de hoek en een belletje: Mario loopt door. De eerste brieven spelen nog de scène, want die leren je de Mailbox SP.
 
 In shops, how many of the item you hold and your shop points under its name; selling, storing and taking out go straight back to the list; selling from storage too; a storage box at the Howz of Badges; a notice when the Rogueport shop has new stock.
-In winkels: hoeveel je van het voorwerp hebt en je winkelpunten onder de naam; verkopen, opbergen en uithalen gaan direct terug naar de lijst; ook verkopen uit de opslag; een opslagkist in het Howz of Badges; een melding als de winkel in Rogueport nieuwe voorraad heeft.
+In winkels: hoeveel je van het voorwerp hebt en je winkelpunten onder de naam; verkopen, opbergen en uithalen gaan direct terug naar de lijst; ook verkopen uit de opslag; een opslagkist in het Howz of Badges; een melding als de winkel in Boevechem nieuwe voorraad heeft.
 
 The "!" over Mario shows at every spot the A button acts on, not only the ones the game marks.
 De "!" boven Mario verschijnt bij elke plek waar de A-knop iets doet, niet alleen bij die het spel aangeeft.
@@ -64,17 +64,11 @@ Bij voorwerpen en badges in het Start-menu bladeren links en rechts om (voorbij 
 In Bowser's side-scrolling stages, {Y} on the pause screen plays the stage again from its start (a save state taken as it begins). From the next stage.
 In Bowsers zijwaarts scrollende levels speelt {Y} in het pauzescherm het level opnieuw vanaf het begin (een savestate bij de start). Vanaf het volgende level.
 
-Which tracks the Jukebox lists: those heard on this file; also a share of the list for each Shine Sprite found (all with the last); or every track.
-Welke nummers de jukebox toont: die in dit bestand gehoord; ook een deel van de lijst per gevonden Shine Sprite (alles bij het laatste); of elk nummer.
-
-The Journal sells a hint for 10 coins: where a Star Piece or Shine Sprite is still hidden, in this area first.
-Het logboek verkoopt een tip voor 10 munten: waar nog een Star Piece of Shine Sprite verstopt ligt, eerst in dit gebied.
-
 Shorter Glitz Pit and train trips
 Kortere ritten naar arena en trein
 
 After your first Glitz Pit match, no guard walks you to the ring: straight there. Every Excess Express trip after chapter 6 goes straight to the other station. Not online.
-Na je eerste wedstrijd in de Glitz Pit brengt geen bewaker je meer naar de ring: direct erheen. Elke rit met de Excess Express na hoofdstuk 6 gaat direct naar het andere station. Niet online.
+Na je eerste wedstrijd in de Knokwijck-Arena brengt geen bewaker je meer naar de ring: direct erheen. Elke rit met de Biljoenentrein na hoofdstuk 6 gaat direct naar het andere station. Niet online.
 
 The Trouble you took, Merluvlee's predictions and the open Troubles.
 Het klusje dat je aannam, de voorspellingen van Merluvlee en de open klusjes.
@@ -86,7 +80,7 @@ Every dish, and a hint for the ones not cooked yet.
 Elk gerecht, en een tip voor de nog niet gekookte.
 
 Glitz Pit roster
-Deelnemers Glitz Pit
+Deelnemers Knokwijck-Arena
 
 Every fighter and rank, as the lobby's board shows them.
 Elke vechter en rang, zoals het bord in de lobby ze toont.
@@ -110,7 +104,7 @@ Shop points:
 Winkelpunten:
 
 Mail: new stock at the Rogueport shop.
-Post: nieuwe voorraad in de winkel in Rogueport.
+Post: nieuwe voorraad in de winkel in Boevechem.
 
 Mail arrived: read it from the Start menu's items.
 Post ontvangen: lees hem bij de voorwerpen in het Start-menu.
@@ -124,5 +118,5 @@ Uit de tas
 From storage
 Uit de opslag
 
-Sell from your bag or from storage?
-Verkopen uit je tas of uit de opslag?
+Sell from your bag\nor from storage?
+Verkopen uit je tas\nof uit de opslag?

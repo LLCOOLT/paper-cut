@@ -1,0 +1,13 @@
+# The trophy room's Art page, a chapter at a time (trophy_room_aurora.c, art_gallery.cpp). An English line, then its translation, then a blank line.
+
+With the remake linked: the trophy room's wall has the remake's Art Gallery, its concept art and sketches read from your own copy. A chapter's pieces open once it's done and all its Star Pieces are found.
+리메이크를 연결하면 트로피 룸의 벽에 리메이크 아트 갤러리가 생깁니다. 콘셉트 아트와 스케치는 내 사본에서 읽습니다. 챕터를 끝내고 그 챕터의 Star Pieces를 모두 찾으면 그림이 한꺼번에 열립니다.
+
+Finish this chapter and find all of its Star Pieces (%d of %d).
+이 챕터를 끝내고 Star Pieces를 모두 찾으세요 (%d / %d).
+
+Find every Star Piece in Rogueport and below it (%d of %d).
+Rogueport와 그 지하의 Star Pieces를 모두 찾으세요 (%d / %d).
+
+Finish the game.
+게임을 끝내세요.

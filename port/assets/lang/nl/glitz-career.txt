@@ -11,10 +11,10 @@ For a new career: Easy keeps your rank after a loss and rests are cheap; Hard ma
 Voor een nieuwe carrière: Makkelijk houdt je plek na een verlies en rusten is goedkoop; Moeilijk maakt de vechters taaier en een verlies kost een plek.
 
 Climb the Glitz Pit from 20th place to champion and defend the belt, with fans and sponsors; once on: Modes > Battles.
-Klim in de Glitz Pit van plek 20 naar kampioen en verdedig de riem, met fans en sponsors; zodra aan: Modi > Gevechten.
+Klim in de Knokwijck-Arena van plek 20 naar kampioen en verdedig de riem, met fans en sponsors; zodra aan: Modi > Gevechten.
 
 A fighter's career in the Glitz Pit: climb from 20th place to the champion's belt under Grubba's match conditions, then defend it against remixed challengers. Between matches, the locker room: rest, shop, spar and sign sponsors as your fans grow. The career has its own Mario and is kept apart from your save files.
-Een vechterscarrière in de Glitz Pit: klim van plek 20 naar de kampioensriem onder de voorwaarden van Grubba, en verdedig die tegen geremixte uitdagers. Tussen wedstrijden de kleedkamer: rusten, winkelen, sparren en sponsors tekenen naarmate je fans groeien. De carrière heeft een eigen Mario en staat los van je opslagbestanden.
+Een vechterscarrière in de Knokwijck-Arena: klim van plek 20 naar de kampioensriem onder de voorwaarden van Grubba, en verdedig die tegen geremixte uitdagers. Tussen wedstrijden de kleedkamer: rusten, winkelen, sparren en sponsors tekenen naarmate je fans groeien. De carrière heeft een eigen Mario en staat los van je opslagbestanden.
 
 Fans: %d (best %d)   Wins: %d   Losses: %d   Level %d   %s
 Fans: %d (beste %d)   Gewonnen: %d   Verloren: %d   Niveau %d   %s
@@ -101,7 +101,7 @@ Nothing for now
 Niets voor nu
 
 Welcome to the Glitz Pit, rookie! I'm Jolene, and I keep this locker room running.
-Welkom in de Glitz Pit, groentje! Ik ben Jolene, en ik run deze kleedkamer.
+Welkom in de Knokwijck-Arena, groentje! Ik ben Jolene, en ik run deze kleedkamer.
 
 Grubba books your matches. Talk to me for a rest, the shop, a sparring match or your sponsors.
 Grubba plant je wedstrijden. Praat met mij voor rust, de winkel, een sparringwedstrijd of je sponsors.
@@ -113,7 +113,7 @@ What a match! %s won't forget that one.
 Wat een wedstrijd! %s vergeten die nooit meer.
 
 You're the champion of the Glitz Pit now! Your partners trained with the best: they're all at Super rank.
-Je bent nu de kampioen van de Glitz Pit! Je partners trainden met de besten: ze zijn allemaal Super-rang.
+Je bent nu de kampioen van de Knokwijck-Arena! Je partners trainden met de besten: ze zijn allemaal Super-rang.
 
 A champion has to defend the belt, though. Grubba has challengers lined up.
 Een kampioen moet de riem wel verdedigen. Grubba heeft uitdagers klaarstaan.
@@ -158,7 +158,7 @@ A new sponsor signed on! They sent you a badge: %s.
 Een nieuwe sponsor heeft getekend! Ze stuurden je een badge: %s.
 
 Mario, my man! There's nobody left in the Glitz Pit who'll step into the ring with you.
-Mario, kerel! Er is niemand meer in de Glitz Pit die met jou de ring in durft.
+Mario, kerel! Er is niemand meer in de Knokwijck-Arena die met jou de ring in durft.
 
 Start a new career from the Modes menu any time you like!<k>
 Begin wanneer je wilt een nieuwe carrière vanuit het menu Modi!<k>
@@ -197,7 +197,7 @@ The next one signs at %d fans, with a badge: %s.
 De volgende tekent bij %d fans, met een badge: %s.
 
 Every sponsor in Glitzville wants you now!
-Elke sponsor in Glitzville wil jou nu!
+Elke sponsor in Knokwijck wil jou nu!
 
 Win with style: Stylish moves, Superguards and a big crowd bring fans.<k>
 Win met stijl: stijlvolle acties, Superguard en een groot publiek brengen fans.<k>

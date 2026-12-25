@@ -99,26 +99,14 @@ Combinar
 Split back
 Separar
 
-Left and right: the game's badges in the bag. {A}: the next.
-Esquerda e direita: as insígnias do jogo que você tem. {A}: a próxima.
-
-The badge whose effects join the first's.
-A insígnia cujos efeitos se somam aos da primeira.
-
 Coins (10 a BP of the result) or Star Pieces (one for every two BP).
 Moedas (10 por BP do resultado) ou Star Pieces (uma a cada dois BP).
 
 One badge that does both: their BP together, a quarter off. {A} twice.
 Uma insígnia que faz as duas coisas: os BP somados, com um quarto a menos. {A} duas vezes.
 
-Left and right: the combined badges in the bag. {A}: the next.
-Esquerda e direita: as insígnias combinadas que você tem. {A}: a próxima.
-
 Gives back its two badges, free. {A} twice.
 Devolve as duas insígnias, de graça. {A} duas vezes.
-
-%s, %d BP
-%s, %d BP
 
 Star Pieces (%d held)
 Star Pieces (você tem %d)
@@ -140,3 +128,9 @@ Moedas (você tem %d)
 
 {X} Fuse badges
 {X} Fundir insígnias
+
+Pick one from the list.
+Escolha uma da lista.
+
+No badges in the bag.
+Você não tem insígnias.

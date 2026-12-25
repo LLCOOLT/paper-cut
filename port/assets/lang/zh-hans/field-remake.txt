@@ -1,11 +1,11 @@
 # DRAFT, review: pending. Machine-assisted Simplified Chinese for Paper Cut's own menus: every line below needs a native speaker's review (docs/TRANSLATING.md, zh-hans/GLOSSARY.md).
 # Remake field changes (port/settings/features/field_remake.cpp, port/src/common/field_remake_pc.c) (Deutsch)
 
-Shorter enemy notice range
-缩短敌人察觉范围
+Enemies must see you
+敌人看见才会察觉
 
-Enemies in the field notice Mario from about two thirds as far, as in the remake.
-场景中的敌人察觉马力欧的距离缩短为约三分之二，与重制版相同。
+You can walk up behind them or hide behind a wall. Once you're out of sight for a while, they give up.
+可以从背后接近，也可以躲在墙后。离开视线一会儿后，敌人就会放弃。
 
 Field projectiles hurt
 场景投射物造成伤害
@@ -23,7 +23,7 @@ Remake field hammer
 重制版场景锤子
 
 Mario's hammer in the field also hits behind him as it swings over, shakes bushes, makes people and the partner flinch, shows a hidden Star Piece panel it lands near, and knocks a coin out of Rogueport's cockroaches, as in the remake.
-马力欧在场景中挥锤时也会打到身后，能摇动草丛，让路人和同伴吓一跳，显示落点附近隐藏的 Star Pieces 面板，并能从 Rogueport 的蟑螂身上打出金币，与重制版相同。
+马力欧在场景中挥锤时也会打到身后，能摇动草丛，让路人和同伴吓一跳，显示落点附近隐藏的 Star Pieces 面板，并能从恶棍镇的蟑螂身上打出金币，与重制版相同。
 
 Koops' aim
 Koops 的瞄准
@@ -40,8 +40,8 @@ The Paper Plane keeps its height until it is clear of the panel it took off from
 Remake Yoshi rides
 重制版耀西骑乘
 
-Riding Yoshi: he keeps his speed off an edge, his flutter lasts longer, {A} talks to people and opens doors without getting off, and Mario is back on him after a jump stand, as in the remake.
-骑乘耀西时：离开边缘时保持速度，扑腾持续更久，按{A}可不下来直接与人交谈和开门，跳跃台之后马力欧会回到他背上，与重制版相同。
+Riding Yoshi: he keeps his speed off an edge, {A} talks to people and opens doors without getting off, and Mario is back on him after a jump stand, as in the remake. His flutter lasts longer too, which is Paper Cut's own.
+骑乘耀西时：离开边缘时保持速度，按{A}可不下来直接与人交谈和开门，跳跃台之后马力欧会回到他背上，与重制版相同。扑腾也持续更久，这是 Paper Cut 自己的改动。
 
 Guard stances
 格挡姿势

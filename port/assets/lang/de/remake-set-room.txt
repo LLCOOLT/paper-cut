@@ -1,0 +1,52 @@
+# The notice when there is no room to make the remake's menus again after an update and the words for a linked game's folder of which only a part could be read (port/settings/features/remake_art_auto.cpp, your_games.cpp), in Deutsch: an English line, then its translation, then a blank line.
+
+Remake menus: about %s GB of free space is needed to update them. Until then the ones from before stay; those are deleted afterwards.
+Remake-Menüs: Zum Aktualisieren werden etwa %s GB freier Speicher gebraucht. Bis dahin bleiben die bisherigen; danach werden diese gelöscht.
+
+Only part of your remake's folder could be read: %d files. Pick its main folder again.
+Nur ein Teil deines Remake-Ordners konnte gelesen werden: %d Dateien. Wähle den Hauptordner erneut.
+
+Only part of your remake's folder could be read. Pick its main folder again.
+Nur ein Teil deines Remake-Ordners konnte gelesen werden. Wähle den Hauptordner erneut.
+
+Only part of the %s folder could be read: %d files. Pick it again.
+Nur ein Teil des Ordners von %s konnte gelesen werden: %d Dateien. Wähle ihn erneut.
+
+Folders that couldn't be read: %d.
+Ordner, die nicht gelesen werden konnten: %d.
+
+The phone reported no error.
+Das Handy hat keinen Fehler gemeldet.
+
+The phone stopped answering partway.
+Das Handy hat mittendrin nicht mehr geantwortet.
+
+The phone was still loading them.
+Das Handy war noch dabei, sie zu laden.
+
+The phone reported an error.
+Das Handy hat einen Fehler gemeldet.
+
+The phone didn't allow it.
+Das Handy hat es nicht erlaubt.
+
+There are too many files in the folder.
+Im Ordner sind zu viele Dateien.
+
+Reading the remake's files
+Die Dateien des Remakes werden gelesen
+
+Files that couldn't be read: %d.
+Dateien, die nicht gelesen werden konnten: %d.
+
+Paper Cut isn't allowed to read your remake's folder any more. Nothing in it has changed. Pick it again.
+Paper Cut darf deinen Remake-Ordner nicht mehr lesen. Darin hat sich nichts geändert. Wähle ihn erneut.
+
+Paper Cut isn't allowed to read the %s folder any more. Nothing in it has changed. Pick it again.
+Paper Cut darf den Ordner von %s nicht mehr lesen. Darin hat sich nichts geändert. Wähle ihn erneut.
+
+Your remake folder wasn't found: it was moved, deleted or can't be opened now. Pick it again or unlink it.
+Dein Remake-Ordner wurde nicht gefunden: Er wurde verschoben, gelöscht oder lässt sich gerade nicht öffnen. Wähle ihn erneut oder hebe die Verknüpfung auf.
+
+The %s folder wasn't found: it was moved, deleted or can't be opened now. Pick it again or unlink it.
+Der Ordner von %s wurde nicht gefunden: Er wurde verschoben, gelöscht oder lässt sich gerade nicht öffnen. Wähle ihn erneut oder hebe die Verknüpfung auf.

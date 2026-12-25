@@ -30,8 +30,8 @@ Start this week's raid
 The raid begins once this page is closed (with two players or more).
 このページを閉じるとレイドが始まります(2人以上で)。
 
-Online, start it from the Start menu (Settings, Modes; or the Online tab), so it starts in every game at once.
-オンラインでは、スタートメニュー(設定、モード、またはオンラインタブ)から始めてください。どのゲームでも同時に始まります。
+Online, start it from the Start menu (Settings, Modes; or the Multiplayer tab), so it starts in every game at once.
+オンラインでは、スタートメニュー(設定、モード、またはマルチプレイタブ)から始めてください。どのゲームでも同時に始まります。
 
 Last raid: %s beaten in %d turns (%s), %d players
 前回のレイド: %s を %d ターンで撃破(%s)、%d 人

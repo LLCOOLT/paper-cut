@@ -23,7 +23,7 @@ Paper Mario 64 boss list
 Paper Mario64头目列表
 
 Each of Paper Mario's bosses on its own (scaled to your level, or as strong as the post-game: the setting below), then back where you were. Losing just brings you back. A star: beaten on this file. Also on the board at the Star Haven corner of Rogueport's plaza.
-单独挑战 Paper Mario 的每个头目（按你的等级调整，或与通关后同样强：见下方设置），之后回到原处。输了只会把你送回来。星标：已在此存档中击败。也可以在 Rogueport 广场 Star Haven 角落的公告板上挑战。
+单独挑战 Paper Mario 的每个头目（按你的等级调整，或与通关后同样强：见下方设置），之后回到原处。输了只会把你送回来。星标：已在此存档中击败。也可以在恶棍镇广场星之港湾角落的公告板上挑战。
 
 %s and %s
 %s 和 %s
@@ -86,7 +86,7 @@ Win partners from their bosses
 从头目手中赢得同伴
 
 Each Paper Mario partner waits with its chapter's boss, which comes to Rogueport as the story reaches it (mostly once its TTYD partner has joined): beat the boss there or from the Paper Mario 64 boss list, and the partner joins you. A partner who already joined stays.
-每位 Paper Mario 的同伴都和其章节的头目在一起，剧情进行到那里时头目会来到 Rogueport（多数在对应的 TTYD 同伴加入之后）：在那里或从 Paper Mario64头目列表中击败头目，同伴就会加入你。已经加入的同伴会留下。
+每位 Paper Mario 的同伴都和其章节的头目在一起，剧情进行到那里时头目会来到恶棍镇（多数在对应的 TTYD 同伴加入之后）：在那里或从 Paper Mario64头目列表中击败头目，同伴就会加入你。已经加入的同伴会留下。
 
 Koopa Bros. (rematch)
 Koopa Bros.（再战）

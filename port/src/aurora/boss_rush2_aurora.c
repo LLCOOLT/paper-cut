@@ -338,7 +338,7 @@ static int pitRemixHere(void) {
 }
 
 /* Remix v2's bosses (port/include/port/remix2.h, remix2_bosses): the remix of the story's boss fight setting
- * up now in its own room (kPitBoss's files: the story's room for it), or -1. The fight must have one of the
+ * up now in its own room (kPitBoss's text room, else its files: the story's room for it), or -1. The fight must have one of the
  * remix's core units, so the room's other fights (the Gold Fuzzy's meadow) and a room two bosses share stay
  * apart. Never in a mode's own fights. */
 static int storyRemixHere(const BattleWork* wp) {
@@ -350,7 +350,10 @@ static int storyRemixHere(const BattleWork* wp) {
         return -1;
     }
     for (i = 0; i < REMIXES; i++) {
-        if (kPitBoss[i].files == NULL || strcmp(gp->currentMapName, kPitBoss[i].files) != 0) {
+        /* the story's room: the one whose text has its speeches when that isn't the files' (Magnus on mri_01,
+           Crump's chapter-5 fight on muj_00, Magnus 2.0 on aji_14), else the files' own */
+        const char* room = kPitBoss[i].text != NULL ? kPitBoss[i].text : kPitBoss[i].files;
+        if (room == NULL || strcmp(gp->currentMapName, room) != 0) {
             continue;
         }
         for (e = 0; e < g->numEnemies; e++) {

@@ -80,25 +80,25 @@ No time trial runs.
 Er loopt geen tijdrit.
 
 Petal Meadows Dash
-Petal Meadows-sprint
+Bloesemwoude-sprint
 
 Shhwonk Road
 Beukesteinweg
 
 Rogueport Rush
-Rogueport-rush
+Boevechem-rush
 
 Boggly Woods Run
-Boggly Woods-run
+Warwoud-run
 
 Twilight Trail
-Twilight Trail
+Duisterpad
 
 Keelhaul Jungle
-Jungle van Keelhaul Key
+Jungle van Kaap Kielhaal
 
 Fahr Outpost Loop
-Fahr Outpost-ronde
+Guurlanden-ronde
 
 Sewer Sprint
 Riolensprint

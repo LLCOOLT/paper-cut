@@ -18,8 +18,8 @@ Le icone del remake ci sono.
 That folder has packed game files, which Paper Cut never opens. Pick the folder already extracted from your copy.
 Quella cartella contiene file di gioco compressi, che Paper Cut non apre mai. Scegli la cartella già estratta dalla tua copia.
 
-The remake's icons aren't in that folder. Pick the extracted folder that has ui/icon in it.
-Le icone del remake non sono in quella cartella. Scegli la cartella estratta che contiene ui/icon.
+The remake's icons aren't in that folder. Pick the remake's whole romfs folder: ui/icon is one of the folders in it.
+Le icone del remake non sono in quella cartella. Scegli l'intera cartella romfs del remake: ui/icon è una delle cartelle al suo interno.
 
 Ready: %d icons.
 Pronte: %d icone.

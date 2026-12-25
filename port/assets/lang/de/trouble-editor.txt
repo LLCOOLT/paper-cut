@@ -175,55 +175,55 @@ A Toadette in Rogueport
 Eine Toadette in Rohlingen
 
 A Toad in Petalburg
-Ein Toad in Blütenburg
+Ein Toad in Blütenweiler
 
 A Toadette in Petalburg
-Eine Toadette in Blütenburg
+Eine Toadette in Blütenweiler
 
 A Toad in Glitzville
 Ein Toad in Falkenheim
 
 A Toad in Twilight Town
-Ein Toad in Dämmerstadt
+Ein Toad in Düsterdorf
 
 A Boo in Creepy Steeple
-Ein Buu Huu im Schauderturm
+Ein Buu Huu in der Spukabtei
 
 A Pianta in the Pianta Parlor
 Ein Pianta in der Pianta-Spielhalle
 
 Petal Meadows
-Blütenwiesen
+Feuertal
 
 Petalburg
-Blütenburg
+Blütenweiler
 
 Hooktail Castle
-Schloss Drakonia
+Lohgards Burg
 
 Boggly Woods
-Glumpwald
+Wunderwald
 
 The Great Tree
-Der Große Baum
+Großer Baum
 
 Twilight Town
-Dämmerstadt
+Düsterdorf
 
 Creepy Steeple
-Schauderturm
+Spukabtei
 
 Keelhaul Key
-Kielholinsel
+Isla Corsaria
 
 Poshley Heights
-Edelheim
+Bad Glimmerich
 
 Fahr Outpost
-Fahr-Außenposten
+Großfrostheim
 
 Rogueport Sewers
-Kanalisation von Rohlingen
+Rohlinger Katakomben
 
 Hello there!
 Hallo!

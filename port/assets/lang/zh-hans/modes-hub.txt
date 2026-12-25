@@ -38,13 +38,13 @@ The fight starts once the menu is closed.
 关闭菜单后开始战斗。
 
 Stop the endless Glitz Pit
-停止无尽 Glitz Pit
+停止无尽斗技场
 
 Mario stays where he is.
 马力欧留在原地。
 
 The endless Glitz Pit is over.
-无尽 Glitz Pit 已结束。
+无尽斗技场已结束。
 
 The first match starts once the menu is closed.
 关闭菜单后开始第一场比赛。
@@ -89,7 +89,7 @@ Left and right choose a run; it plays as the game starts again, and this game te
 {A} 重新获取排行榜。
 
 The Glitz Pit fighter to practise on: it never falls.
-用于练习的 Glitz Pit 对手：它永远不会倒下。
+用于练习的斗技场对手：它永远不会倒下。
 
 The partner beside Mario as the fight starts.
 战斗开始时在马力欧身边的同伴。

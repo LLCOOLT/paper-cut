@@ -464,7 +464,7 @@ Plumbing Inspector
 배관 점검원
 
 Open every warp pipe in Rogueport's underground.
-Rogueport Underground의 모든 토관 열기.
+부랑배 타운 지하의 모든 토관 열기.
 
 Pen Pal
 펜팔
@@ -476,73 +476,73 @@ Stop and Smell the Petals
 꽃잎 향기를 맡으며
 
 Visit every room of Petal Meadows.
-Petal Meadows의 모든 방 방문하기.
+용용 평원의 모든 방 방문하기.
 
 Castle Crawler
 성 탐험가
 
 Visit every room of Hooktail Castle.
-Hooktail Castle의 모든 방 방문하기.
+곤자잔 성의 모든 방 방문하기.
 
 Into the Woods
 숲속으로
 
 Visit every room of Boggly Woods.
-Boggly Woods의 모든 방 방문하기.
+신비한 숲의 모든 방 방문하기.
 
 Branching Out
 가지를 뻗어
 
 Visit every room of the Great Tree.
-Great Tree의 모든 방 방문하기.
+거목의 모든 방 방문하기.
 
 Ringside Seat
 링사이드 좌석
 
 Visit every room of Glitzville.
-Glitzville의 모든 방 방문하기.
+우롱 거리의 모든 방 방문하기.
 
 Steeple Chase
 첨탑 추격전
 
 Visit every room of Creepy Steeple.
-Creepy Steeple의 모든 방 방문하기.
+오싹오싹 사원의 모든 방 방문하기.
 
 Castaway
 표류자
 
 Visit every room of Keelhaul Key.
-Keelhaul Key의 모든 방 방문하기.
+남국 아일랜드의 모든 방 방문하기.
 
 Grotto Spelunker
 동굴 탐험가
 
 Visit every room of the Pirate's Grotto.
-Pirate's Grotto의 모든 방 방문하기.
+해적 동굴의 모든 방 방문하기.
 
 Every Car, Every Cabin
 모든 객차, 모든 객실
 
 Visit every room of the Excess Express.
-Excess Express의 모든 방 방문하기.
+리치리치 익스프레스의 모든 방 방문하기.
 
 Cold Feet
 얼어붙은 발
 
 Visit every room of Fahr Outpost.
-Fahr Outpost의 모든 방 방문하기.
+땅끝 마을의 모든 방 방문하기.
 
 Infiltrator
 잠입자
 
 Visit every room of the X-Naut Fortress.
-X-Naut Fortress의 모든 방 방문하기.
+메가엑스의 아지트의 모든 방 방문하기.
 
 Shadow Walker
 그림자 속을 걷는 자
 
 Visit every room of the Palace of Shadow.
-Palace of Shadow의 모든 방 방문하기.
+어둠 궁전의 모든 방 방문하기.
 
 Packed to the Brim
 가방이 꽉 차도록
@@ -596,7 +596,7 @@ Fast Forward
 빨리 감기
 
 Start in Rogueport and finish Chapter 1.
-Rogueport에서 시작해 챕터 1 클리어하기.
+부랑배 타운에서 시작해 챕터 1 클리어하기.
 
 Seen It Before
 본 적 있어

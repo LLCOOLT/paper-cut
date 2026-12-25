@@ -1,0 +1,62 @@
+# Defeat counts and Where it's sold (port/include/port/tlog_ledger.h)
+
+Defeated:
+Derrotados:
+
+Defeated: %d
+Derrotados: %d
+
+Sold:
+Venta:
+
+%s %d coins
+%s %d monedas
+
+%s %d Star Pieces
+%s %d fragmentos de estrella
+
+%s %d Piantas
+%s %d fichas
+
+Westside
+Zona oeste
+
+Howz of Badges
+Tienda de medallas
+
+Charlieton in the Pit
+Charlieton en el Foso
+
+Merchant
+Mercader
+
+Dazzle
+Dazzle
+
+Pianta Parlor
+Salón de juegos
+
+Defeat counts
+Enemigos derrotados
+
+Each Tattle Log page says how many of that foe this file has defeated. At 100 its picture gets a gold frame. The Paper Mario 64, Super Paper Mario and Sticker Star pages too.
+Cada página del registro de Tattle dice cuántos de ese enemigo ha derrotado esta partida. Al llegar a 100, su imagen recibe un marco dorado. También las páginas de Paper Mario 64, Super Paper Mario y Sticker Star.
+
+Where sold
+Dónde se vende
+
+An item's or badge's description ends with the shops that sell it and their prices, as each shop last had it on this file. Every shop adds the shops not visited yet, except on a randomizer or Archipelago file.
+La descripción de un objeto o medalla termina con las tiendas que lo venden y sus precios, tal como cada tienda lo tenía la última vez en esta partida. Todas las tiendas añade las tiendas aún no visitadas, salvo en una partida de randomizer o de Archipelago.
+
+Shops visited
+Tiendas visitadas
+
+Every shop
+Todas las tiendas
+
+Each Tattle Log page counts the foes of its kind this file has defeated, and turns gold at 100.
+Cada página del registro de Tattle cuenta los enemigos de su tipo derrotados en esta partida, y se vuelve dorada a los 100.
+
+Item and badge descriptions list the shops that sell them and their prices.
+Las descripciones de objetos y medallas indican las tiendas que los venden y sus precios.
+

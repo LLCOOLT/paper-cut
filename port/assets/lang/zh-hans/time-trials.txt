@@ -80,25 +80,25 @@ No time trial runs.
 没有正在进行的计时赛。
 
 Petal Meadows Dash
-Petal Meadows 冲刺
+朵拉朵拉平原冲刺
 
 Shhwonk Road
 石咚之路
 
 Rogueport Rush
-Rogueport 疾走
+恶棍镇疾走
 
 Boggly Woods Run
-Boggly Woods 奔跑
+神秘森林奔跑
 
 Twilight Trail
-Twilight Trail
+阴暗小径
 
 Keelhaul Jungle
-Keelhaul Key 丛林
+热带小岛丛林
 
 Fahr Outpost Loop
-Fahr Outpost 环线
+边境之村环线
 
 Sewer Sprint
 下水道冲刺

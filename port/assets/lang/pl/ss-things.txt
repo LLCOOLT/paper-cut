@@ -84,6 +84,9 @@ To wszystkie Rzeczy, jakie mam! Użyj ich dobrze.<k>
 More Things are on their way to me. Come back after your next adventure!<k>
 Jadą do mnie kolejne Rzeczy. Wróć po swojej następnej przygodzie!<k>
 
+Just so you know: every Thing is a one-time buy! I have only one of each, and once you use it in battle, it's gone for good.<p>Still want it?<o>
+Uprzedzam: każdą Rzecz można kupić tylko raz! Mam tylko po jednej, a gdy użyjesz jej w walce, zniknie na dobre.<p>Nadal ją chcesz?<o>
+
 Sticker Star Things
 Rzeczy ze Sticker Star
 

@@ -39,10 +39,10 @@ int portTextIsOwn(const char* text);
 void portTextCopied(const char* copy, const char* a, const char* b);
 /* the format, or a %s argument of it, is Paper Cut's (args itself left as it was) */
 int portTextFormatOwn(const char* fmt, va_list args);
-/* vsprintf, its result Paper Cut's when the format or a %s of it is */
+/* vsprintf into buf (an array: cut to its size), its result Paper Cut's when the format or a %s of it is */
 #define PORT_TEXT_VSPRINTF(buf, fmt, args)                                                                            \
-    (portTextFormatOwn((fmt), (args)) ? (void)(vsprintf((buf), (fmt), (args)), portTextOwn(buf))                       \
-                                      : (void)vsprintf((buf), (fmt), (args)))
+    (portTextFormatOwn((fmt), (args)) ? (void)(vsnprintf((buf), sizeof(buf), (fmt), (args)), portTextOwn(buf))         \
+                                      : (void)vsnprintf((buf), sizeof(buf), (fmt), (args)))
 
 /* Paper Cut draws: the game's random numbers saved at the outermost begin,
  * put back at its end (nests) */

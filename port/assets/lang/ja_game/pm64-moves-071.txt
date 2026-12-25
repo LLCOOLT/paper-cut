@@ -1,0 +1,202 @@
+# Paper Mario 64's partners in battle and on the Party tab, in Paper Cut's own words, for when the linked game has no text in the game's language (port/src/common/pm64_text_pc.c)
+
+Headbonk
+ずつき
+
+Jump on one enemy's head, twice with good timing.
+テキ　ひとりの　あたまに　とびのる\nタイミングが　よければ　２かい
+
+Save up strength for the next attack.
+つぎの　こうげきの　ために\nちからを　ためる
+
+Multibonk
+れんぞくずつき
+
+Keep bouncing on one enemy as long as the timing holds.
+タイミングが　あうかぎり\nテキの　うえで　はねつづける
+
+Slide a shell into the first enemy on the ground.
+じめんの　せんとうの　テキに\nコウラを　ぶつける
+
+Power Shell
+パワーコウラ
+
+Sweep a shell through every enemy on the ground.
+じめんの　テキ　ぜんいんを\nコウラで　つらぬく
+
+Dizzy Shell
+クラクラコウラ
+
+Spin past every enemy on the ground to make them dizzy.
+じめんの　テキの　あいだを　まわって\nめを　まわさせる
+
+Fire Shell
+ファイアコウラ
+
+Roll a burning shell through every enemy on the ground.
+もえる　コウラを　じめんの\nテキ　ぜんいんに　ぶつける
+
+Body Slam
+ボディアタック
+
+Ram one enemy at full tilt.
+テキ　ひとりに\nぜんりょくで　たいあたりする
+
+Bomb
+ボム
+
+Run up to one enemy and explode.
+テキ　ひとりに　かけよって\nばくはつする
+
+Power Bomb
+パワーボム
+
+Blast every enemy on the ground.
+じめんの　テキ　ぜんいんを\nばくはつに　まきこむ
+
+Mega Bomb
+メガボム
+
+Blast every enemy with a giant explosion.
+だいばくはつで\nテキ　ぜんいんを　こうげきする
+
+Sky Dive
+スカイダイブ
+
+Swoop down on one enemy and kick it.
+テキ　ひとりに　きゅうこうかして\nキックする
+
+Shell Shot
+コウラショット
+
+Shoot a winged shell at any one enemy.
+はねつきの　コウラを\nすきな　テキ　ひとりに　うつ
+
+Air Lift
+エアリフト
+
+Grab one enemy and carry it out of the battle.
+テキ　ひとりを　つかんで\nバトルの　そとへ　はこびだす
+
+Race through the air and ram every enemy.
+そらを　かけぬけて\nテキ　ぜんいんに　たいあたりする
+
+Electro Dash
+エレキアタック
+
+Zap one enemy with a shock that ignores Defense.
+テキ　ひとりに　ぼうぎょを\nむしする　でんきを　ながす
+
+Power Shock
+パワーショック
+
+Try to paralyze one enemy with a strong shock.
+つよい　でんきで　テキ　ひとりを\nしびれさせようと　する
+
+Turbo Charge
+ターボチャージ
+
+Raise Mario's Attack for a few turns.
+すうターンの　あいだ\nマリオの　こうげきを　あげる
+
+Mega Shock
+メガショック
+
+Try to paralyze every enemy at once.
+テキ　ぜんいんを　まとめて\nしびれさせようと　する
+
+Belly Flop
+ボディプレス
+
+Leap up and land flat on one enemy.
+とびあがって\nテキ　ひとりの　うえに　おちる
+
+Squirt
+みずでっぽう
+
+Spray one enemy with a strong jet of water.
+テキ　ひとりに\nつよい　みずを　ふきかける
+
+Water Block
+ウォーターガード
+
+Raise Mario's Defense for a few turns.
+すうターンの　あいだ\nマリオの　ぼうぎょを　あげる
+
+Tidal Wave
+おおなみ
+
+Wash over every enemy with a big wave.
+おおきな　なみで\nテキ　ぜんいんを　のみこむ
+
+Spiny Flip
+トゲゾーなげ
+
+Throw a Spiny at one enemy.
+テキ　ひとりに\nトゲゾーを　なげる
+
+Spiny Surge
+トゲゾーラッシュ
+
+Throw a whole heap of Spinies at every enemy.
+たくさんの　トゲゾーを\nテキ　ぜんいんに　なげる
+
+Cloud Nine
+くもがくれ
+
+Wrap Mario in a cloud so that attacks may miss him.
+マリオを　くもで　つつみ\nこうげきを　はずれやすく　する
+
+Hurricane
+ハリケーン
+
+Try to blow the enemies out of the battle.
+テキを　バトルの　そとへ\nふきとばそうと　する
+
+Smack
+おうふくビンタ
+
+Slap one enemy again and again.
+テキ　ひとりを\nなんども　ビンタする
+
+Outta Sight
+すがたけし
+
+Hide Mario from every attack. Bow skips her next turn.
+マリオを　こうげきから　かくす\nレサレサは　つぎの　ターン　やすみ
+
+Spook
+おどかし
+
+Scare the enemies so much that they run away.
+テキを　おどかして\nにげださせる
+
+Fan Smack
+ハリセン
+
+Strike one enemy again and again with a paper fan.
+かみの　ハリセンで\nテキ　ひとりを　なんども　たたく
+
+A Goomba who jumps hard and knows every enemy. Press {X} and he tells you about this place or who's nearby.
+とびのるのが　とくいで\nテキに　くわしい　クリボー\n{X}で　ばしょや　ちかくの　ひとの\nことを　おしえてくれる
+
+A Koopa who fights with his shell. Press {X} to send it out to hit switches and fetch things out of reach.
+コウラで　たたかう　ノコノコ\n{X}で　とばすと　スイッチを　たたき\nとどかない　ものを　とってくる
+
+A Bob-omb who blows up in the enemies' faces. Press {X} to set her off and blast cracked walls open.
+テキの　めのまえで\nばくはつする　ボムへい\n{X}で　ひびの　はいった　かべを\nこわす
+
+A Paratroopa mail carrier who attacks from the air. Press {X} and he carries Mario over gaps.
+そらから　こうげきする\nゆうびんやの　パタパタ\n{X}で　マリオを　かかえて\nすきまを　こえる
+
+A little ball of light whose shocks ignore Defense. Press {X} and Mario holds her up to light the dark.
+ぼうぎょを　むしする　でんきの\nちいさな　ひかりの　たま\n{X}で　マリオが　かかげて\nくらい　ばしょを　てらす
+
+A Cheep Cheep who attacks and protects with water. Press {X} at the water and she carries Mario across.
+みずで　こうげきも　まもりも　する\nプクプク\nみずべで　{X}を　おすと\nマリオを　のせて　およぐ
+
+A cloud rider who throws Spinies. Press {X} and Mario rides along, even over spikes and lava.
+トゲゾーを　なげる　くものり\n{X}で　マリオも　のって\nトゲや　マグマの　うえも　すすむ
+
+A Boo with a fast and furious slap. Press {X} and she makes Mario vanish from sight.
+すばやい　ビンタが\nとくいな　テレサ\n{X}で　マリオの　すがたを　かくす

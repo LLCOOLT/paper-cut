@@ -21,6 +21,9 @@ Ves este combate desde el campo: el acompañante aquí no es el mismo que el del
 You watch this battle from the field: Paper Mario 64 isn't linked on this device.
 Ves este combate desde el campo: Paper Mario 64 no está vinculado en este dispositivo.
 
+You watch this battle from the field: Super Paper Mario isn't linked on this device.
+Ves este combate desde el campo: Super Paper Mario no está vinculado en este dispositivo.
+
 You watch this battle from the field: this device is low on memory.
 Ves este combate desde el campo: a este dispositivo le queda poca memoria.
 

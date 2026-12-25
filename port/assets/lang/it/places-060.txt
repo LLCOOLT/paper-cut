@@ -18,7 +18,7 @@ Finito il gioco, il sindaco di Avamposto Fahr offre di nuovo il cannone: Mario v
 After the ending, Fahr Outpost's cannon flies Mario to the Moon again; on or off: Extras > After the story.
 Dopo il finale, il cannone di Avamposto Fahr spara di nuovo Mario sulla Luna; attiva o disattiva: Extra > Dopo la storia.
 
-Shall we fire you to the Moon again?
+Shall we fire you\nto the Moon again?
 Ti spariamo di nuovo sulla Luna?
 
 Fire away!

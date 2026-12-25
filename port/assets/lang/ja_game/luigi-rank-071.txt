@@ -1,0 +1,29 @@
+# Luigi's partners' ranks by the story (port/src/common/luigi_rank_pc.c), for the JP release's own font (kana,
+# spaces for commas). Same rows as ja/luigi-rank-071.txt.
+
+%s is now Super rank!<k>
+%sは　スーパーランクに　なった！<k>
+
+%s is now Ultra rank!<k>
+%sは　ウルトラランクに　なった！<k>
+
+Luigi's partners caught up with the story: their ranks went up.
+ルイージの　なかまが　ストーリーに　おいついた　ランクが　あがった
+
+Super rank after chapter %d
+%dしょうの　あとで　スーパーランク
+
+Super rank in chapter %d
+%dしょうで　スーパーランク
+
+Ultra rank after chapter %d
+%dしょうの　あとで　ウルトラランク
+
+Super after ch. %d
+%dしょうのあと　スーパー
+
+Super in ch. %d
+%dしょうで　スーパー
+
+Ultra after ch. %d
+%dしょうのあと　ウルトラ

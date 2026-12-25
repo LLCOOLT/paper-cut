@@ -98,6 +98,9 @@ const char* portSetupTabsLine(const PortSetup* s);
 /* Classic's values (Console-accurate mode's originals, console_accurate.cpp): every key a setup puts in place, with
  * Classic's value for it, into keys and values (up to max); returns how many */
 int portSetupClassicValues(const char** keys, int* values, int max);
+/* Console-accurate mode turned off, the settings it kept back in place: kept by 0.7.0, they get what an update from it
+   does (the new settings at the setup's values, Classic+'s text speed). kept(key): the kept ones have it. */
+void portSetupKeptBack(int (*kept)(const char* key));
 
 /* The Start menu's Modes and Multiplayer tabs: shown while something in them is on (src/window/win_root.c) */
 int portSetupModesTabShown(void);

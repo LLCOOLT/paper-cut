@@ -237,17 +237,17 @@ Salas en tu red
 Find and join rooms on your own network without a code.
 Encuentra salas en tu propia red y únete sin código.
 
-Meet other players in a shared Rogueport before playing; once on: the Online page.
-Reúnete con otros jugadores en una Villa Viciosa compartida antes de jugar; una vez activado: la página En línea.
+Meet other players in a shared Rogueport before playing; once on: the Multiplayer page.
+Reúnete con otros jugadores en una Villa Viciosa compartida antes de jugar; una vez activado: la página Multijugador.
 
 Friends and letters
 Amigos y cartas
 
-Players you played with are remembered, to invite again or write letters to; once on: the Online page.
-Se recuerda a los jugadores con los que jugaste, para invitarlos de nuevo o escribirles cartas; una vez activado: la página En línea.
+Players you played with are remembered, to invite again or write letters to; once on: the Multiplayer page.
+Se recuerda a los jugadores con los que jugaste, para invitarlos de nuevo o escribirles cartas; una vez activado: la página Multijugador.
 
-Hides room codes and names on screen while you stream; once on: the Online page.
-Oculta en pantalla los códigos de sala y los nombres mientras haces streaming; una vez activado: la página En línea.
+Hides room codes and names on screen while you stream; once on: the Multiplayer page.
+Oculta en pantalla los códigos de sala y los nombres mientras haces streaming; una vez activado: la página Multijugador.
 
 Choose whom to watch
 Elige a quién ver

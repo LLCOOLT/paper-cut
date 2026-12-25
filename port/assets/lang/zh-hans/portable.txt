@@ -36,3 +36,9 @@ Could not remove portable.txt:
 
 Could not write it: 
 无法写入：
+
+There is a User folder beside the program already, with saves and settings of its own. It is kept whole, under a name with today's date. To use that one again instead: close the game and put an empty file named portable.txt beside the program.
+程序旁边已有一个 User 文件夹，里面有它自己的存档和设置。它会完整保留，并改为带有今天日期的名称。如果想重新使用那个文件夹：请关闭游戏，在程序旁边放一个名为 portable.txt 的空文件。
+
+The User folder that was there is kept whole beside it: %s. To go back to it: close the game, rename User, then name that folder User.
+原来的 User 文件夹已完整保留在旁边：%s。要换回它：请关闭游戏，给 User 改名，再把那个文件夹命名为 User。

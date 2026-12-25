@@ -237,17 +237,17 @@ Salons sur votre réseau
 Find and join rooms on your own network without a code.
 Trouvez et rejoignez des salons sur votre propre réseau, sans code.
 
-Meet other players in a shared Rogueport before playing; once on: the Online page.
-Retrouvez d'autres joueurs dans un Port-Lacanaïe partagé avant de jouer ; une fois activé : la page En ligne.
+Meet other players in a shared Rogueport before playing; once on: the Multiplayer page.
+Retrouvez d'autres joueurs dans un Port-Lacanaïe partagé avant de jouer ; une fois activé : la page Multijoueur.
 
 Friends and letters
 Amis et lettres
 
-Players you played with are remembered, to invite again or write letters to; once on: the Online page.
-Les joueurs avec qui vous avez joué sont retenus, pour les réinviter ou leur écrire ; une fois activé : la page En ligne.
+Players you played with are remembered, to invite again or write letters to; once on: the Multiplayer page.
+Les joueurs avec qui vous avez joué sont retenus, pour les réinviter ou leur écrire ; une fois activé : la page Multijoueur.
 
-Hides room codes and names on screen while you stream; once on: the Online page.
-Masque à l'écran les codes de salon et les noms pendant que vous streamez ; une fois activé : la page En ligne.
+Hides room codes and names on screen while you stream; once on: the Multiplayer page.
+Masque à l'écran les codes de salon et les noms pendant que vous streamez ; une fois activé : la page Multijoueur.
 
 Choose whom to watch
 Choisir qui regarder

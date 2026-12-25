@@ -1,0 +1,88 @@
+# rando-more-finds: the randomizer's More finds and More partners (rando_more_finds.cpp, port/src/common/rando_pool_pc.c); see tools/port/gen_lang.py
+
+More finds
+更多可寻之物
+
+More partners
+更多伙伴
+
+Shop finds
+商店里的发现
+
+Pit and Dazzle
+地下城与 Dazzle
+
+PM64 badges
+PM64徽章
+
+A Crystal Star can be anywhere, and a chapter's end gives something else. Only in Paper Cut's open world.
+Crystal Star 可能在任何地方，章节结尾会给别的东西。仅限 Paper Cut 的开放世界。
+
+The badges Paper Cut adds can be found anywhere.
+Paper Cut 新增的徽章可在任何地方找到。
+
+The badges you made in the badge maker can be found anywhere.
+你自己制作的徽章可在任何地方找到。
+
+Paper Mario 64's badges can be found anywhere.
+Paper Mario 64 的徽章可在任何地方找到。
+
+A shop's shelf can hold any find, sold once. What you need to finish costs nothing there.
+商店货架上可能有任何东西，只卖一次。通关所需的东西在那里免费。
+
+The Pit of 100 Trials' and Dazzle's rewards take part, never with anything you need to finish.
+100层地下城和 Dazzle 的奖励也会参与，绝不会是通关所需的东西。
+
+Each Paper Mario 64 partner waits somewhere, and joins once found.
+每个 Paper Mario 64 伙伴都在某处等待，找到后即加入。
+
+Each Pixl waits somewhere, and joins once found.
+每个 Pixl 都在某处等待，找到后即加入。
+
+Each of Luigi's partners waits somewhere, and joins Luigi once found.
+路易吉的每个同伴都在某处等待，找到后即加入路易吉。
+
+Kersti waits somewhere, and joins once found.
+Kersti 在某处等待，找到后即加入。
+
+More things the randomizer hides, and more places for them.
+随机模式隐藏更多东西，也有更多地点。
+
+Partners to find around the world.
+可在世界各处找到的伙伴。
+
+Link your Paper Mario 64 first: Settings, Games and mods.
+请先链接你的 Paper Mario 64：设置、游戏与模组。
+
+Link your Super Paper Mario first: Settings, Games and mods.
+请先链接你的 Super Paper Mario：设置、游戏与模组。
+
+Link your Paper Mario: Sticker Star first: Settings, Games and mods.
+请先链接你的 Paper Mario: Sticker Star：设置、游戏与模组。
+
+Turn on Paper Cut's open world first.
+请先开启 Paper Cut 的开放世界。
+
+Not on this device
+本设备上没有
+
+This seed holds things from %s, not on this device. They show as Mysteries and are kept; the seed can be finished without them.
+此种子含有来自 %s 的东西，本设备上没有。它们显示为神秘道具并会保留；没有它们也能通关。
+
+%s was found! They join once %s is linked.
+找到了 %s！链接 %s 后即加入。
+
+%s was found! They join once they're turned on in the settings.
+找到了 %s！在设置中开启后即加入。
+
+%s was found! They wait until %s is back.
+找到了 %s！等 %s 回来后加入。
+
+A partner from %s, who joins once it is linked.
+来自 %s 的伙伴，链接后即加入。
+
+Paper Mario 64 partner
+Paper Mario 64 伙伴
+
+You got %s!
+获得了 %s！

@@ -1,0 +1,7 @@
+# Play as from Super Paper Mario's sprites: the Japanese lines in the JP release font's letters (ja/spm-playas.txt). An English line, then its translation, then a blank line.
+
+With your Super Paper Mario linked, Luigi, Peach and Bowser are drawn from its sprites: their hurt, thinking, sitting, stylish and more poses are that game's. Wardrobe colours, costumes and character packs keep the usual sprites.
+スーパーペーパーマリオを　リンクすると　ルイージ・ピーチ・クッパが　そのスプライトで　かかれます：ダメージ　かんがえごと　すわる　スタイリッシュなどの　ポーズが　そのゲームのものに　なります　きせかえのいろ　コスチューム　キャラクターパックでは　いつもの　スプライトの　ままです
+
+Its sprites: Settings, Adventure, Style and hero, Play as.
+スプライトは　せっていの　ぼうけんの　スタイルと　しゅじんこうの　あそぶ　キャラクターで

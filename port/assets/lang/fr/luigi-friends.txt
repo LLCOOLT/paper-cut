@@ -45,7 +45,7 @@ Ink Squirt
 Jet d'encre
 
 Inks every foe on the ground:\nthey get dizzy and can miss.
-Asperge tous les ennemis au sol :\nils ont la tête qui tourne\net peuvent rater.
+Asperge les ennemis au sol : ils ont\nle tournis et peuvent rater.
 
 Press <icon PAD_A 0.6 1 2 6> over and over to\nfill the gauge before time\nruns out!
 Appuie sans cesse sur <icon PAD_A 0.6 1 2 6> pour\nremplir la jauge avant la\nfin du temps imparti !
@@ -54,7 +54,7 @@ Tentacle Hold
 Étreinte de tentacules
 
 Wraps one foe up tight: it can't\nmove for a turn (two at Ultra).
-Enroule un ennemi : il ne peut plus\nbouger pendant un tour\n(deux au rang Ultra).
+Enroule un ennemi : il ne bouge plus\nd'un tour (deux au rang Ultra).
 
 Press <icon PAD_A 0.6 1 2 6> just as his\ntentacles close around\nthe foe!
 Appuie sur <icon PAD_A 0.6 1 2 6> au moment où ses\ntentacules se referment\nsur l'ennemi !
@@ -175,3 +175,28 @@ Appuie sur les boutons dès qu'ils\napparaissent !
 
 Screamy senses something hidden.\nHold <icon PAD_X 0.6 1 2 6> to Look!
 Screamy sent quelque chose de caché.\nMaintiens <icon PAD_X 0.6 1 2 6> pour regarder !
+
+# Ultra moves (12-17): Jerry's Demolition, Torque's Shell Drop
+
+Demolition
+Démolition
+
+Goes off through a foe's armor:\nits Defense drops for 2 turns.
+Explose à travers son armure :\nsa Défense baisse 2 tours.
+
+Press the buttons as they\nappear to pack the charge!
+Appuie sur les boutons\nqui apparaissent pour\nbourrer la charge !
+
+Shell Drop
+Chute de carapace
+
+Drops out of the rafters onto\none foe. Flyers and spikes too.
+Tombe des hauteurs sur un\nennemi. Volants et piquants aussi.
+
+Press <icon PAD_A 0.6 1 2 6> just as\nTorque hits!
+Appuie sur <icon PAD_A 0.6 1 2 6> juste quand\nClédouze frappe !
+
+# Spike Guard's action command line (12-17)
+
+Press <icon PAD_A 0.6 1 2 6> when Torque's\nshell glints!
+Appuie sur <icon PAD_A 0.6 1 2 6> quand la\ncarapace de Clédouze scintille !

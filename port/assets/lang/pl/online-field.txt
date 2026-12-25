@@ -1,0 +1,8 @@
+# DRAFT, review: pending. Machine-assisted Polish for Paper Cut's own menus: every line below needs a native speaker's review (docs/TRANSLATING.md, pl/GLOSSARY.md).
+# Playing together online: Mario's player away, a list only the host's screen has (statesync_party_pc.inc)
+
+You play Mario until they're back.
+Grasz Mario, dopóki ta osoba nie wróci.
+
+The host makes this choice.
+Tego wyboru dokonuje host.

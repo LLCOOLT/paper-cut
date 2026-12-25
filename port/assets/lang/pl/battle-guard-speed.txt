@@ -1,0 +1,7 @@
+# Real-time guards (Polski)
+
+Real-time guards
+Obrona w czasie rzeczywistym
+
+With Faster battles on, an enemy's attack on Mario or his partner plays at normal speed, from its start until just after each guard, so you see it coming as in the original game.
+Przy Szybszych walkach atak wroga na Mario lub jego partnera toczy się w normalnym tempie, od początku aż do chwili po każdej obronie, więc widzisz go jak w oryginalnej grze.

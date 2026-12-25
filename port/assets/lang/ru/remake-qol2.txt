@@ -64,12 +64,6 @@ In the Start menu's items and badges, Left and Right turn the page (past the edg
 In Bowser's side-scrolling stages, {Y} on the pause screen plays the stage again from its start (a save state taken as it begins). From the next stage.
 В боковых уровнях Боузера {Y} на экране паузы начинает уровень заново (точка сохранения при его начале). Со следующего уровня.
 
-Which tracks the Jukebox lists: those heard on this file; also a share of the list for each Shine Sprite found (all with the last); or every track.
-Какие треки показывает Jukebox: услышанные в этом файле; или часть списка за каждый найденный Shine Sprite (все — с последним); или все треки.
-
-The Journal sells a hint for 10 coins: where a Star Piece or Shine Sprite is still hidden, in this area first.
-Journal продаёт подсказку за 10 монет: где ещё спрятан Star Piece или Shine Sprite, сначала в этой области.
-
 Shorter Glitz Pit and train trips
 Короче Glitz Pit и поездки на поезде
 
@@ -124,5 +118,5 @@ From the bag
 From storage
 Из хранилища
 
-Sell from your bag or from storage?
+Sell from your bag\nor from storage?
 Продать из сумки или из хранилища?

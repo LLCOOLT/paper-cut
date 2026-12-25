@@ -6,7 +6,8 @@
 // the wheel moves up and down the list. Without a menu or a message up, a right
 // click is Start (the Start menu opens, as the game's Start opens it: a mouse
 // alone reaches every menu); nothing else happens then, so play is never
-// touched (a left click is the co-op ping's, a middle click the camera's). The
+// touched (a left click on the partner is its ability, on an NPC or a spot A checks a walk up to it and A there:
+// field_click_pc.c; anywhere else the co-op ping's; a middle click the camera's). The
 // click that brings the window back to the front is ignored.
 #include "port/bindings.h"
 #include "port/layout.h"

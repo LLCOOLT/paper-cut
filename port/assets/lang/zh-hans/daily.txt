@@ -73,8 +73,17 @@ Show the board
 The board's answer wasn't understood.
 无法理解排行榜的回应。
 
+This version's results board isn't available yet. No time was sent.
+此版本的成绩榜尚不可用。没有发送任何成绩。
+
 Today's seed, rules and board: on the full page's Modes tab.
 今日的种子、规则和排行榜：在完整页面的「模式」标签页中。
 
 (you)
 （你）
+
+This file doesn't count
+此存档不计入
+
+This file has a daily seed, but not the day's other choices: its time doesn't count for the day.
+此存档使用每日种子，但其他设置与当天不同：它的时间不计入当天。

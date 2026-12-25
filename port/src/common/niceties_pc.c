@@ -217,7 +217,14 @@ void portMapMusicPlace(const char* area) {
     }
     psndBGMOn(PSND_FADE_RESTART, (char*)bgm);
     sHushFrom = psbgm[0].volume;
-    psbgm[0].volume = (u8)(psbgm[0].volume * MAP_HUSH / 100);
+    {
+        /* (a remake file is held down by the remake's own menu volume already: only what is missing to MAP_HUSH, never
+           both, or it is hardly heard) */
+        const float held = portMusicSilenceNow(0);
+        if (held * 100.f > (float)MAP_HUSH) {
+            psbgm[0].volume = (u8)((float)psbgm[0].volume * (float)MAP_HUSH / 100.f / held);
+        }
+    }
     sHeard = bgm;
     sReplaced = 1;
 }

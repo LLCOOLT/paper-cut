@@ -84,6 +84,9 @@ That's every Thing I have! Use them well.<k>
 More Things are on their way to me. Come back after your next adventure!<k>
 もっと　モノが　とどく　よていなんだ\nつぎの　ぼうけんの　あとで\nまた　きてね！<k>
 
+Just so you know: every Thing is a one-time buy! I have only one of each, and once you use it in battle, it's gone for good.<p>Still want it?<o>
+モノは　1かいしか　かえないよ！\nどれも　1つずつで　バトルで\nつかうと　もう　もどらないよ<p>それでも　かう？<o>
+
 Sticker Star Things
 スーパーシールの　モノ
 

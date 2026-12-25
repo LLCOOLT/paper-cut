@@ -1,0 +1,10 @@
+# What each link's pick wants: the remake's folder (not a game file) and the Paper Mario ROM file (port/settings/features/your_games.cpp, music.cpp) (한국어)
+
+Needs a folder, not a game file: the whole romfs folder extracted from your own copy of the remake (sound, ui, character and map are right inside it), or the folder it's in. The base game (1.0.0), or with the 1.0.1 update merged in; not the update alone, not an .nsp or .xci, not exefs.
+게임 파일이 아니라 폴더가 필요합니다. 내 리메이크 사본에서 추출한 romfs 폴더 전체(sound, ui, character, map이 바로 안에 있음) 또는 그것이 들어 있는 폴더입니다. 기본 게임(1.0.0) 또는 1.0.1 업데이트를 합친 것. 업데이트만 있는 것, .nsp나 .xci, exefs는 안 됩니다.
+
+1. Pick the folder extracted from your own copy of the remake: sound, ui, character and map are right inside it.
+1. 내 리메이크 사본에서 추출한 폴더를 고르세요. sound, ui, character, map이 바로 안에 있어야 합니다.
+
+Your own Paper Mario ROM file (.z64, .n64 or .v64; US, Japan, Europe or iQue), read on this device only into a cache in the user folder; the ROM itself isn't kept.
+내 Paper Mario ROM 파일(.z64, .n64, .v64; 북미, 일본, 유럽, iQue). 이 기기에서만 읽어 사용자 폴더의 캐시로 만들며, ROM 자체는 보관하지 않습니다.

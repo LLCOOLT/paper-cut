@@ -1,0 +1,7 @@
+# Ballot 2, presentation and audio (ja's ballot2-presentation.txt), in the JP release's font: an English line, then its translation, then a blank line.
+
+Side bar info
+サイドの　じょうほう
+
+Wear it to hear the game's own music again, in place of the soundtrack you chose.
+つけると　えらんだ　きょくの　かわりに　ゲームの　おんがくが　ながれる

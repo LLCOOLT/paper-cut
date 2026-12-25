@@ -100,26 +100,14 @@ Combine
 Split back
 拆分
 
-Left and right: the game's badges in the bag. {A}: the next.
-左右：背包中的游戏徽章。{A}：下一个。
-
-The badge whose effects join the first's.
-效果并入第一个徽章的徽章。
-
 Coins (10 a BP of the result) or Star Pieces (one for every two BP).
 金币（成品每 BP 10 枚）或 Star Pieces（每两 BP 一个）。
 
 One badge that does both: their BP together, a quarter off. {A} twice.
 兼具两者效果的一个徽章：BP 为两者之和减四分之一。按两次 {A}。
 
-Left and right: the combined badges in the bag. {A}: the next.
-左右：背包中的合成徽章。{A}：下一个。
-
 Gives back its two badges, free. {A} twice.
 免费返还其两个徽章。按两次 {A}。
-
-%s, %d BP
-%s，%d BP
 
 Star Pieces (%d held)
 Star Pieces（持有 %d）
@@ -141,3 +129,9 @@ Coins (%d held)
 
 {X} Fuse badges
 {X} 合成徽章
+
+Pick one from the list.
+从列表中选择一个。
+
+No badges in the bag.
+背包中没有徽章。

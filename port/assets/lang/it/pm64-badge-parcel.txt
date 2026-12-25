@@ -2,7 +2,7 @@
 # (tools/port/gen_lang.py makes port/settings/lang_tables.inc.)
 
 You got a badge from the parcel!
-Hai ricevuto una tessera dal pacco!
+Hai ricevuto una tessera\ndal pacco!
 
-You got %d badges from the parcel!
-Hai ricevuto %d tessere dal pacco!
+You got %d badges\nfrom the parcel!
+Hai ricevuto %d tessere\ndal pacco!

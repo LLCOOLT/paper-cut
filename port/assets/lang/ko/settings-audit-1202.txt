@@ -58,13 +58,13 @@ Every change the remake made that Paper Cut has, on or off together: the remake'
 Paper Cut에 있는 리메이크의 모든 변경을 한꺼번에 켜거나 끕니다: 리메이크의 필드 동작, 배틀 규칙, 맵, 아이템, 편의 기능. 리메이크 규칙의 사용자 지정에서 분류별로 고릅니다.
 
 A Toad coach in the first room under Rogueport times each partner's field skill in the game's own rooms. Medals pay coins and badges. The trials themselves: Modes > Runs > Field trials.
-Rogueport 지하 첫 방의 키노피오 코치가 게임 속 방에서 동료마다 필드 능력의 시간을 잽니다. 메달은 코인과 배지를 줍니다. 시련 자체: 모드 > 런 > 필드 시련.
+부랑배 타운 지하 첫 방의 키노피오 코치가 게임 속 방에서 동료마다 필드 능력의 시간을 잽니다. 메달은 코인과 배지를 줍니다. 시련 자체: 모드 > 런 > 필드 시련.
 
 How high level-ups can raise Mario's HP, FP and BP; with Enemies match your level on, enemies grow to match. Changes saves; a copy for Dolphin or a GameCube keeps the original caps.
 레벨 업으로 마리오의 HP, FP, BP가 얼마나 오를 수 있는지. 적이 레벨에 맞춰짐이 켜져 있으면 적도 맞춰 강해집니다. 세이브가 바뀝니다. Dolphin이나 GameCube용 사본은 원래 상한을 유지합니다.
 
 Long repeated scenes go fast or straight to their end: Crystal Star fanfares, cooking, Glitz Pit matches, tickets, inn rests, upgrades, ship and train trips and more. Seen only: once you've seen them on this file. Always: the first time too. You still get everything they give.
-반복되는 긴 장면을 빠르게 또는 바로 끝으로: Crystal Star 팡파르, 요리, Glitz Pit 경기, 티켓, 여관 휴식, 업그레이드, 배와 열차 이동 등. 본 것만: 이 파일에서 본 후부터. 항상: 처음부터. 장면에서 얻는 것은 모두 얻습니다.
+반복되는 긴 장면을 빠르게 또는 바로 끝으로: Crystal Star 팡파르, 요리, 투기장 경기, 티켓, 여관 휴식, 업그레이드, 배와 열차 이동 등. 본 것만: 이 파일에서 본 후부터. 항상: 처음부터. 장면에서 얻는 것은 모두 얻습니다.
 
 Place pipes, blocks, switches, signs, items, NPCs and loading zones in the room Mario is in, from the game's own models; move them, test them, and save them as a mod in your mods folder (maps/<room>.json), which the mod manager then lists. Mouse: click to place or pick, drag to move, right-drag to look; WASD and Q / E fly; Tab test play; Esc closes and saves. Controller: the sticks fly and look, {PADA} places, {VIEW} tests, {PADB} closes. Touch: tap to place or pick, drag to move.
 마리오가 있는 방에 토관, 블록, 스위치, 표지판, 아이템, NPC, 이동 지점을 게임의 모델로 놓고, 옮기고, 테스트한 뒤 mods 폴더에 모드(MOD)로 저장합니다(maps/<room>.json). 모드(MOD) 관리자에 표시됩니다. 마우스: 클릭으로 놓기/고르기, 드래그로 옮기기, 오른쪽 드래그로 둘러보기. WASD와 Q / E로 비행, Tab으로 테스트 플레이, Esc로 저장하고 닫기. 컨트롤러: 스틱으로 비행과 둘러보기, {PADA}로 놓기, {VIEW}로 테스트, {PADB}로 닫기. 터치: 탭으로 놓기/고르기, 드래그로 옮기기.
@@ -78,8 +78,8 @@ Turned off, the menus leave its language; General > Language > Menu language cho
 Your music: the music folder's files play in place of the tracks they are named after. Shuffled: each room's music is another of the game's, field music for field music, battle music for battle music; scenes, jingles and fanfares stay as they are. With yours, the folder's files join in. Paper Mario 64's: with your Paper Mario ROM linked (Games and mods), each place and battle plays a fitting Paper Mario song, everywhere or in about half the areas. The remake's: the music you extracted from your own copy of the remake, from the folder you pick (Link the remake), everywhere or in about half the areas. Super Paper Mario's: with your own disc linked (Games and mods > Super Paper Mario). Only you hear it. Color Splash's, The Origami King's or Sticker Star's: Other soundtracks, below.
 내 음악: music 폴더의 파일이 이름과 같은 곡 대신 재생됩니다. 셔플: 각 방의 음악이 게임의 다른 곡으로 바뀝니다(필드는 필드 음악, 전투는 전투 음악). 장면, 징글, 팡파르는 그대로. 내 음악과 함께라면 폴더의 파일도 섞입니다. Paper Mario 64: Paper Mario ROM을 연결하면(게임과 모드) 장소와 전투마다 어울리는 Paper Mario 곡이 모든 곳 또는 약 절반의 지역에서 재생됩니다. 리메이크: 내 리메이크에서 추출한 음악을 고른 폴더에서(리메이크 연결) 모든 곳 또는 약 절반의 지역에서 재생합니다. Super Paper Mario: 내 디스크를 연결하면(게임과 모드 > Super Paper Mario). 나에게만 들립니다. Color Splash, The Origami King, Sticker Star: 아래의 다른 사운드트랙.
 
-Notes other players left on the ground, from set phrases, and yours for them: stand by one and press {NOTE} to read and rate it, hold {NOTE} elsewhere for a quick wheel of notes to leave, or use the Start menu's Online tab. Off, none are fetched or shown.
-다른 플레이어가 정해진 문구로 땅에 남긴 메모와, 내가 남긴 메모: 메모 옆에서 {NOTE}을 눌러 읽고 평가하고, 다른 곳에서 {NOTE}을 길게 눌러 남길 메모 휠을 열거나, Start 메뉴의 온라인 탭을 쓰세요. 끄면 가져오지도 표시하지도 않습니다.
+Notes other players left on the ground, from set phrases, and yours for them: stand by one and press {NOTE} to read and rate it, hold {NOTE} elsewhere for a quick wheel of notes to leave, or use the Start menu's Multiplayer tab. Off, none are fetched or shown.
+다른 플레이어가 정해진 문구로 땅에 남긴 메모와, 내가 남긴 메모: 메모 옆에서 {NOTE}을 눌러 읽고 평가하고, 다른 곳에서 {NOTE}을 길게 눌러 남길 메모 휠을 열거나, Start 메뉴의 멀티플레이 탭을 쓰세요. 끄면 가져오지도 표시하지도 않습니다.
 
 Mark a spot or an enemy with a paper arrow every player sees (online too): hold {PING} and aim with the {CSTICK}, click the picture, or tap it.
 모든 플레이어에게 보이는 종이 화살표로 장소나 적을 표시합니다(온라인 포함). {PING}을(를) 누른 채 {CSTICK}(으)로 조준하거나, 화면을 클릭 또는 탭하세요.
@@ -109,7 +109,7 @@ Action command cue
 액션 커맨드 신호
 
 Versus as best-of sets or a night of bouts for 2 to 4 players, with Grubba's cards, the crowd meter and a record; once on: Glitz Pit Showdown, in Versus battle.
-다판제 세트나 2~4명의 시합의 밤으로 하는 대전. Grubba의 카드, 관객 게이지, 기록 포함. 켜면: 대전 > Glitz Pit 쇼다운.
+다판제 세트나 2~4명의 시합의 밤으로 하는 대전. Grubba의 카드, 관객 게이지, 기록 포함. 켜면: 대전 > 투기장 쇼다운.
 
 Saved to Pictures/Paper Cut (a portable copy: Photos beside the saves). {SCREENSHOT} takes one from anywhere.
 Pictures/Paper Cut에 저장했습니다(포터블 사본: 세이브 옆의 Photos). {SCREENSHOT}로 어디서나 찍습니다.
@@ -184,7 +184,7 @@ Start a battle over from its first turn, from Tactics: Settings, Helpers, Battle
 작전에서 전투를 첫 턴부터 다시 하기: 설정, 도우미, 배틀.
 
 Super Paper Mario's bosses wait in Star Haven, reached from Rogueport's plaza, and free its Pixls: Settings, Games and mods, Super Paper Mario.
-Super Paper Mario의 보스들이 Rogueport 광장에서 갈 수 있는 스타 헤이븐에서 기다리며, 이기면 Pixl이 풀려납니다: 설정, 게임과 모드, Super Paper Mario.
+Super Paper Mario의 보스들이 부랑배 타운 광장에서 갈 수 있는 스타 헤이븐에서 기다리며, 이기면 Pixl이 풀려납니다: 설정, 게임과 모드, Super Paper Mario.
 
 Super Paper Mario's enemies join the modes' fights, Tippi's Tattles with them: Settings, Games and mods, Super Paper Mario.
 Super Paper Mario의 적들이 Tippi의 설명과 함께 모드 전투에 합류합니다: 설정, 게임과 모드, Super Paper Mario.
@@ -193,7 +193,7 @@ Tactics has Badges: see what you're wearing, or change badges for a turn. Settin
 작전에 배지: 장착한 배지를 보거나 한 턴을 써서 바꿉니다. 설정, 접근성, 전투 정보.
 
 The Master's dojo from Paper Mario 64 is open in Star Haven, reached from Rogueport's plaza: Settings, Games and mods, PM64: foes and more.
-Paper Mario 64의 사범 도장이 Rogueport 광장에서 갈 수 있는 스타 헤이븐에 열렸어요: 설정, 게임과 모드, PM64: 적과 기타.
+Paper Mario 64의 사범 도장이 부랑배 타운 광장에서 갈 수 있는 스타 헤이븐에 열렸어요: 설정, 게임과 모드, PM64: 적과 기타.
 
 The Pianta Parlor's games, Peach's dance and Bowser's stages can play slower: Settings, Accessibility, Ways to play.
 Pianta Parlor의 게임, 피치의 춤, 쿠파 스테이지를 느리게 할 수 있습니다: 설정, 접근성, 플레이 방식.

@@ -105,3 +105,15 @@ They host from here, with your save as it stands. It happens at a calm moment: t
 
 Replaced: another game took this place in the room.
 Заменён: другая игра заняла это место в комнате.
+
+Your own adventure, as you left it to play online.
+Твоё собственное приключение: всё как до игры по сети.
+
+The game you left to play online is in Save files.
+Игра, отложенная ради игры по сети, лежит в «Файлах сохранений».
+
+%s, before online play
+%s, до игры по сети
+
+With %s, hosted on by you
+С %s, дальше хост — ты

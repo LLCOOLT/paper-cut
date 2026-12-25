@@ -1,0 +1,28 @@
+# Practice: the Crystal Star count, and badges and key items removed (port/settings/features/practice.cpp, port/src/common/practice_edit_pc.c) (简体中文). An English line, then its translation, then a blank line.
+
+Crystal Stars: each one brings its Special move and 100 more max Star Power.
+Crystal Stars：每一颗带来它的 Special Move，并让最大 Star Power 增加 100。
+
+Badges (Remove: a worn one comes off first, its BP back):
+徽章（删除：已装备的会先卸下，退还 BP）：
+
+Key items:
+重要道具：
+
+Removing a key item the story needs can leave the file stuck. Remove asks once more.
+删除故事需要的重要道具可能会让存档卡住。删除会再确认一次。
+
+worn
+已装备
+
+No badges.
+没有徽章。
+
+No key items.
+没有重要道具。
+
+Drop held items down to 10 first.
+请先丢弃道具，直到只剩 10 个。
+
+Nothing there.
+那里什么都没有。

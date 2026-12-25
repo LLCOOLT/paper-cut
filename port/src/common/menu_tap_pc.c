@@ -24,6 +24,8 @@
 #include "port/replay.h"
 #include "port/companion_menu.h"
 #include "port/ss_kersti.h"
+#include "port/field_click.h"
+#include "port/toggles.h" /* portDrawnLapsed */
 #include "wide_x.h"
 #include <dolphin/pad.h>
 #include <dolphin/vi.h>
@@ -512,6 +514,23 @@ void portMenuTapTake(void) {
     }
 }
 
+/* an on-screen keyboard up (portMenuTextEntry): when it last said so, in retraces and in frames shown (undrawn game
+   frames between two shown aren't a break: the controls would blink) */
+static unsigned sEntryPads, sEntryDrawn;
+static u32 sEntryAt;
+
+void portMenuTextEntry(unsigned pads) {
+    sEntryPads = pads;
+    sEntryAt = VIGetRetraceCount();
+    sEntryDrawn = portDrawnCount();
+}
+
+unsigned portMenuTextEntryPads(void) {
+    return sEntryPads != 0 && !portDrawnLapsed((unsigned)VIGetRetraceCount(), (unsigned)sEntryAt, sEntryDrawn, 3u)
+               ? sEntryPads
+               : 0u;
+}
+
 /* the places a tap is wanted on with no list up (portMenuTapZone): the frame each was last asked for */
 #define TAP_ZONES 24
 static struct {
@@ -679,6 +698,15 @@ int portFieldPartnerScreen(float* gx, float* gy) {
     *gx = x;
     *gy = (feet + top) * 0.5f;
     return 1;
+}
+
+int portFieldProjectPoint(const Vec* w, float* gx, float* gy) {
+    return fieldProject(w, gx, gy);
+}
+
+void portFieldPictureToGame(float nx, float ny, float* gx, float* gy) {
+    *gx = (nx - 0.5f) * 608.0f * portWidescreenEdgeScale();
+    *gy = (0.5f - ny) * 480.0f;
 }
 
 static int inFieldBox(float nx, float ny, float x, float feet, float top) {
@@ -856,7 +884,13 @@ void portMenuApplyPad(PADStatus* pad) {
             }
         } else if (portSsKerstiAt(sFieldClickX, sFieldClickY)) {
             portSsKerstiAsk(PORT_KERSTI_BY_MOUSE); /* (a click on Kersti: her question, ss_kersti_pc.c) */
+        } else {
+            /* an NPC further off, or a spot A checks: Mario walks up to it and A is pressed there (field_click_pc.c) */
+            (void)portFieldClickWalkStart(sFieldClickX, sFieldClickY);
         }
+    }
+    if (portFieldClickWalkPad(pad) && !sTalkPending) {
+        sTalkPending = 1; /* (the walk arrived: A, as a talk's click) */
     }
     if (sHold == 0) {
         sStickX = 0;

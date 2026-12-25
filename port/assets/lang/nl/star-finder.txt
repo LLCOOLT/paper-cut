@@ -1,0 +1,14 @@
+# star-finder: the Star Finder badge (star_finder_pc.c, star_finder.cpp); see tools/port/gen_lang.py
+
+Star Finder
+Sterrenzoeker
+
+Chimes near Star Pieces and Shine Sprites not yet found.
+Klinkt bij Star Pieces en Shine Sprites nog te vinden.
+
+Dazzle in Rogueport's underground gives you the Star Finder badge (1 BP). Worn, it chimes near a Star Piece or Shine Sprite of the room not found yet, faster the closer you get.
+Dazzle in de onderwereld van Boevechem geeft je de badge Sterrenzoeker (1 BP). Gedragen klinkt hij bij een Star Piece of Shine Sprite van de kamer die nog niet gevonden is, sneller naarmate je dichterbij komt.
+
+Dazzle has a badge that chimes near Star Pieces and Shine Sprites not found yet: Settings, Extras, New badges and dishes.
+Dazzle heeft een badge die klinkt bij Star Pieces en Shine Sprites die nog niet gevonden zijn: Instellingen, Extra's, Nieuwe badges en gerechten.
+

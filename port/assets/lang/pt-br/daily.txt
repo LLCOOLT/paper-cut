@@ -72,8 +72,17 @@ Mostrar o placar
 The board's answer wasn't understood.
 A resposta do placar não foi entendida.
 
+This version's results board isn't available yet. No time was sent.
+O placar de resultados desta versão ainda não está disponível. Nenhum tempo foi enviado.
+
 Today's seed, rules and board: on the full page's Modes tab.
 A seed de hoje, as regras e o placar: na aba Modos da página completa.
 
 (you)
 (você)
+
+This file doesn't count
+Este save não conta
+
+This file has a daily seed, but not the day's other choices: its time doesn't count for the day.
+Este save tem uma seed diária, mas não as outras escolhas do dia: o tempo dele não conta para o dia.

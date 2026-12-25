@@ -1,0 +1,193 @@
+# Hints for the Troubles held (troubles_more_pc.c, qol.cpp). An English line, then its translation, then a blank line.
+
+The Journal sells a hint for 10 coins: where a Star Piece or Shine Sprite is still hidden, in this area first. Another 10 coins buy the next step of a Trouble you hold.
+O Diário vende uma dica por 10 moedas: onde ainda há uma Star Piece ou um Shine Sprite escondido, primeiro nesta área. Outras 10 moedas compram o próximo passo de um Trouble aceito.
+
+What to do next for this Trouble. Once you're further, there may be another.
+O que fazer agora neste Trouble. Quando você avançar, pode haver outra dica.
+
+The hint you bought for this Trouble. It's in your Notes too.
+A dica que você comprou para este Trouble. Ela também está nas Anotações.
+
+Hint: %s
+Dica: %s
+
+There's nothing new to tell about this Trouble.
+Não há nada novo sobre este Trouble.
+
+First talk to %s (%s).
+Primeiro fale com %s (%s).
+
+That's done. Go back to %s (%s).
+Está feito. Volte até %s (%s).
+
+The House Key lies up high, near the badge shop. The way up is through the inn.
+A House Key está no alto, perto da loja de insígnias. Sobe-se pela pousada.
+
+Goomfrey stands near Professor Frankly's house. Give him the package.
+Goomfrey está perto da casa do professor Frankly. Dê o pacote a ele.
+
+See what the shop on Rogueport's plaza asks for a Fire Flower, a Sleepy Sheep and a Tasty Tonic, then tell Arfur.
+Veja quanto a loja da praça de Rogueport cobra por Fire Flower, Sleepy Sheep e Tasty Tonic e conte ao Arfur.
+
+He's hiding in the alleys on Rogueport's east side.
+Ele se esconde nos becos do lado leste de Rogueport.
+
+He ran off to the harbor.
+Ele fugiu para o porto.
+
+He's behind the houses on the plaza now.
+Agora ele está atrás das casas da praça.
+
+He stands on Rogueport's plaza. Keep hitting him with your hammer without a rest, or he forgets again.
+Ele está na praça de Rogueport. Bata nele com o martelo sem parar, ou ele esquece de novo.
+
+Bring him anything that can be eaten.
+Leve qualquer coisa que se possa comer.
+
+Koopook hides in Hooktail Castle, high up by a green block that moves.
+Koopook se esconde em Hooktail Castle, no alto, perto de um bloco verde que se move.
+
+Visit Mayor Kroop in Petalburg and hear him out. That's all he wants.
+Visite o prefeito Kroop em Petalburg e ouça tudo até o fim. É só o que ele quer.
+
+The shop in Petalburg sells Courage Shells. He wants five in all.
+A loja de Petalburg vende Courage Shells. Ele quer cinco no total.
+
+She lives in the Great Tree. The shop on Rogueport's west side sells Life Shrooms.
+Ela mora na Great Tree. A loja do lado oeste de Rogueport vende Life Shrooms.
+
+Lahla works at the Pianta Parlor on Rogueport's west side. Go and talk to her.
+Lahla trabalha no Pianta Parlor, no lado oeste de Rogueport. Vá falar com ela.
+
+He's in the Pit of 100 Trials. Its pipe is near the Thousand-Year Door, under Rogueport.
+Ele está no Pit of 100 Trials. O cano fica perto da Thousand-Year Door, sob Rogueport.
+
+Take him along to a way out of the Pit.
+Leve-o até uma saída do Pit.
+
+Pick up all the trunks in the Glitz Pit's storeroom, then tell Jolene.
+Pegue todos os Battle Trunks no depósito do Glitz Pit e avise a Jolene.
+
+Goomfrey stands near Professor Frankly's house. The trunks are for him.
+Goomfrey está perto da casa do professor Frankly. Os Battle Trunks são para ele.
+
+Toce T. lives in Petalburg's east half, in the house farthest to the right.
+Toce T. mora na metade leste de Petalburg, na casa mais à direita.
+
+In the first room of the sewers, slip sideways through the bars on the right. The pipe behind them leads to the back, to Merlee's house.
+Na primeira sala do esgoto, passe de lado pelas grades à direita. O cano atrás delas leva ao fundo, à casa da Merlee.
+
+The Pianta Parlor has Cake Mix among its prizes. Merlee needs one.
+O Pianta Parlor tem Cake Mix entre os prêmios. Merlee precisa de um.
+
+Hot Dogs are sold at Hoggle's stand in Glitzville. Bring two.
+Hot Dogs são vendidos na barraca do Hoggle em Glitzville. Leve dois.
+
+He wants one more Hot Dog, from Hoggle's stand in Glitzville.
+Ele quer mais um Hot Dog, da barraca do Hoggle em Glitzville.
+
+Zess T. bakes a Mousse Cake from Cake Mix, a prize at the Pianta Parlor.
+Zess T. faz um Mousse Cake com Cake Mix, um prêmio do Pianta Parlor.
+
+She waits on the roof of Zess T.'s house, beside the badge shop.
+Ela espera no telhado da casa da Zess T., ao lado da loja de insígnias.
+
+It's in Hooktail's own room, behind something you can't see. Make some wind.
+Está na sala de Hooktail, atrás de algo que não se vê. Faça um pouco de vento.
+
+Show her the badge, on the roof of Zess T.'s house.
+Mostre a insígnia a ela no telhado da casa da Zess T.
+
+It goes to the Puni Elder in the Great Tree.
+É para a Puni Elder, na Great Tree.
+
+It goes to Petalburg's mayor, in the pink house.
+É para o prefeito de Petalburg, na casa rosa.
+
+It goes back to Twilight Town's mayor.
+Volta para o prefeito de Twilight Town.
+
+There's a low gap in a wall on the ground floor of Creepy Steeple. Follow the wall.
+No térreo de Creepy Steeple há uma fresta baixa numa parede. Siga a parede.
+
+The ring lies on the ground at the far right of Rogueport's east side.
+O anel está no chão, na ponta direita do lado leste de Rogueport.
+
+The ring is up on the big crates in the middle of Rogueport's east side.
+O anel está em cima das caixas grandes, no meio do lado leste de Rogueport.
+
+Podley runs the bar on Rogueport's plaza. Ask him about Eve.
+Podley cuida do bar na praça de Rogueport. Pergunte a ele sobre a Eve.
+
+A Goomba waits in the storeroom of Pirate's Grotto: the upper door on the left, in the room with the sluice gate.
+Um Goomba espera no depósito de Pirate's Grotto: a porta de cima à esquerda, na sala da comporta.
+
+You know a chatty Goomba girl already. Walk up with Goombella.
+Você já conhece uma garota Goomba tagarela. Chegue lá com a Goombella.
+
+Ask Jolene for the magazine, in her office at the Glitz Pit.
+Peça a revista à Jolene, no escritório dela no Glitz Pit.
+
+Bring the magazine to Toodles in Poshley Heights.
+Leve a revista para a Toodles em Poshley Heights.
+
+Four digits: count the chairs in Koops's house, Flurrie's house, Don Pianta's office and Toodles's house, in that order. The ones in Toodles's garden count too.
+Quatro dígitos: conte as cadeiras na casa do Koops, na casa da Flurrie, no escritório do Don Pianta e na casa da Toodles, nessa ordem. As do jardim da Toodles também contam.
+
+Ask the Bob-ombs in Fahr Outpost where General White went.
+Pergunte aos Bob-ombs de Fahr Outpost para onde foi o General White.
+
+Ask at Podley's place on the plaza in Rogueport.
+Pergunte no bar do Podley, na praça de Rogueport.
+
+Ask at the juice bar in Glitzville.
+Pergunte no bar de sucos de Glitzville.
+
+Ask Goldbob in Poshley Heights.
+Pergunte ao Goldbob em Poshley Heights.
+
+General White sleeps in Fahr Outpost. Keep trying to wake him.
+General White dorme em Fahr Outpost. Continue tentando acordá-lo.
+
+General White is awake now, in Fahr Outpost. Give him the package.
+General White está acordado agora, em Fahr Outpost. Dê o pacote a ele.
+
+He needs a Honey Candy. Zess T. makes it from Cake Mix, a prize at the Pianta Parlor, and Honey Syrup from the plaza's shop.
+Ele precisa de um Honey Candy. Zess T. o faz com Cake Mix, prêmio do Pianta Parlor, e Honey Syrup da loja da praça.
+
+The L Emblem is far back and high up in Poshley Sanctum. Wear it when you see her.
+O L Emblem está no fundo e no alto de Poshley Sanctum. Use-o quando for vê-la.
+
+Beat the three enemies in the part of the woods where he waits.
+Derrote os três inimigos na parte da floresta onde ele espera.
+
+Zess T. bakes a Shroom Cake from Cake Mix and a mushroom.
+Zess T. faz um Shroom Cake com Cake Mix e um cogumelo.
+
+Keel Mangos grow on a tree by the pond on Keelhaul Key.
+Keel Mangos crescem numa árvore perto do lago em Keelhaul Key.
+
+The shop on Keelhaul Key sells Fright Masks.
+A loja de Keelhaul Key vende Fright Masks.
+
+Give the present to Bub's mother in Poshley Heights.
+Dê o presente à mãe do Bub em Poshley Heights.
+
+The whole wall has to come down. It's in the Pit of 100 Trials, by the Thousand-Year Door.
+A parede inteira precisa cair. Fica no Pit of 100 Trials, perto da Thousand-Year Door.
+
+Golden Leaf: the golden tree at Creepy Steeple, through the hole in the fence.
+Golden Leaf: a árvore dourada em Creepy Steeple, pelo buraco na cerca.
+
+Mystic Egg: ask Petuni in the Great Tree.
+Mystic Egg: peça à Petuni na Great Tree.
+
+Keel Mango: the tree by the pond on Keelhaul Key.
+Keel Mango: a árvore perto do lago em Keelhaul Key.
+
+She needs her cookbook for two ingredients: that's her own Trouble.
+Para dois ingredientes ela precisa do Cookbook: é o Trouble dela.
+
+Or give this Trouble up, take it again and choose another gift with Bub.
+Ou desista deste Trouble, aceite-o de novo e escolha outro presente com o Bub.

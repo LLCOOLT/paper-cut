@@ -17,3 +17,15 @@ Le impostazioni di Paper Cut, nel libro del gioco.
 
 This one works on the file in play: load a file, then find it in the Start menu.
 Questo agisce sul file in gioco: carica un file, poi cercalo nel menu Start.
+
+Modes use a ready-made Mario. Your saves aren't touched.
+Le modalità usano un Mario già pronto. I salvataggi restano.
+
+Press {A} again: a ready-made Mario, your saves untouched.
+Ancora {A}: un Mario già pronto, i salvataggi restano.
+
+Tap again: a ready-made Mario, your saves untouched.
+Tocca ancora: un Mario già pronto, i salvataggi restano.
+
+Click again: a ready-made Mario, your saves untouched.
+Fai ancora clic: un Mario già pronto, i salvataggi restano.

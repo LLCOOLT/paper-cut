@@ -32,6 +32,9 @@ extern "C" {
 #define PORT_UI_SFX_OK 0x20012
 #define PORT_UI_SFX_BACK 0x20013
 #define PORT_UI_SFX_CANT 0x20014
+/* 0x20014 by its name in the game's list, for psndSFXOn, evt_snd_sfxon and pixlSfx: the "can't" of the field's moves
+ * too (each name is checked against the list by tools/port/sfx_name_lint.py) */
+#define PORT_SFX_REFUSED "SFX_CURSOR_NOT_CHOICE1"
 void portUiSfx(int id);
 
 /* --- colours (0xRRGGBBAA) -------------------------------------------------------------------------- */
@@ -161,6 +164,7 @@ void portUiWindowOpen(float x, float y, float w, float h, unsigned rgba, int age
 typedef struct PortUiOpen {
     int live;
     unsigned start, last; /* frames (retraceCount) it opened and was last drawn */
+    unsigned lastDrawn;   /* portDrawnCount() when it was last drawn (port/toggles.h: undrawn frames aren't a break) */
     float x, y, w, h;     /* the window as last drawn */
     int sound;            /* set by its owner: the open and close sounds when it opens and closes by itself */
     int closing;          /* portUiDialogFade: closing with its contents, from closeStart */

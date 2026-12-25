@@ -1,0 +1,10 @@
+# 0.7.1: Direct connection's choices (port/include/port/online_direct.h): an English line, then its translation, then a blank line.
+
+Friends' rooms
+Salas de amigos
+
+All rooms
+Todas las salas
+
+Connect straight to the host's game when both networks allow it and both players want it: quicker. The other players' games can see your internet address. Friends' rooms: only rooms joined by their code, never listed ones. If it can't connect or drops, the room carries on by itself.
+Conecta directamente con el juego del anfitrión cuando las dos redes lo permiten y los dos jugadores quieren: más rápido. Los juegos de los demás pueden ver tu dirección de internet. Salas de amigos: solo salas a las que se entra con código, nunca las de la lista. Si no se puede conectar o se corta, la sala sigue sola.

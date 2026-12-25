@@ -1,0 +1,20 @@
+# Gold, the Journal's reward look (port/src/aurora/wardrobe_aurora.c, wardrobe_looks_aurora.c, port/src/common/gold_look_pc.c): an English line, then its translation, then a blank line.
+
+Locked
+Закрыто
+
+Earned with every Tattle, badge and recipe.
+Даётся за каждый Tattle, значок и рецепт.
+
+Gold paper, everywhere: the reward for a complete Journal.
+Золотая бумага, везде: награда за заполненный Журнал.
+
+Your reward for a complete Journal: gold paper.
+Награда за заполненный Журнал: золотая бумага.
+
+Gold unlocked: wear it from the Wardrobe.
+Золото открыто: наденьте его в Гардеробе.
+
+Worn, but Gold isn't unlocked on this file yet.
+Надет, но Золото ещё не открыто на этом файле.
+

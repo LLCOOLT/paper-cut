@@ -1,0 +1,28 @@
+# luigi-challenge: Luigi's challenge (port/include/port/luigi_challenge.h); see tools/port/gen_lang.py
+
+Luigi's challenge
+Испытание Луиджи
+
+Mario never levels up. In return, every badge costs 1 BP and he starts with more BP. It doesn't change who you play as.
+Марио никогда не повышает уровень. Зато любой значок стоит 1 BP, и в начале BP больше. Персонаж, за которого ты играешь, не меняется.
+
+Starting BP
+Начальные BP
+
+Set once, when the challenge starts on a file: more BP than that is kept. Turned off, BP and costs go back, and badges that no longer fit come off.
+Задаются один раз, когда испытание начинается в файле: если BP больше, они остаются. При отключении BP и цены вернутся, а лишние значки снимутся.
+
+Mario has %d BP, and every badge costs 1. No more level-ups.
+У Марио %d BP, и любой значок стоит 1. Уровень больше не растёт.
+
+It's off: Mario's BP and the badges' costs are back.
+Выключено: BP Марио и цены значков прежние.
+
+It's off: Mario's BP and the badges' costs are back. Badges that no longer fit were taken off.
+Выключено: BP Марио и цены значков прежние. Лишние значки сняты.
+
+No level-ups, but every badge costs 1 BP and you start with more BP.
+Без повышения уровня, но любой значок стоит 1 BP, и в начале BP больше.
+
+No level-ups, but every badge costs 1 BP: Settings, Adventure, Challenges, Rule sets.
+Без повышения уровня, но любой значок стоит 1 BP: Настройки, Приключение, Испытания, Наборы правил.

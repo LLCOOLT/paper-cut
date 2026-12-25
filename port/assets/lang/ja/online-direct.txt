@@ -3,11 +3,8 @@
 Direct connection
 ダイレクト接続
 
-In an online room, connect straight to the host's game when both networks allow it (both players need this on): quicker, and lighter on the online service. The other player's game sees your internet address. If it can't connect or drops, the room carries on as before by itself.
-オンラインのルームで、両方のネットワークが許すときはホストのゲームに直接つなぎます（二人ともオンにする必要があります）：反応が速くなり、オンラインサービスの負担も減ります。相手のゲームにはあなたのインターネットアドレスが見えます。つながらないときや切れたときは、ルームは自動でこれまでどおり続きます。
-
-Online play's direct connection uses libjuice (Mozilla Public License 2.0, unchanged; its source: github.com/paullouisageneau/libjuice).
-オンラインプレイのダイレクト接続には libjuice（Mozilla Public License 2.0、無改変。ソース：github.com/paullouisageneau/libjuice）を使っています。
+Online play's direct connection uses libjuice (Mozilla Public License 2.0, one file changed; its source: github.com/paullouisageneau/libjuice, the changed file: github.com/LLCOOLT/paper-cut).
+オンラインプレイのダイレクト接続には libjuice（Mozilla Public License 2.0、1ファイルを改変。ソース：github.com/paullouisageneau/libjuice、改変したファイル：github.com/LLCOOLT/paper-cut）を使っています。
 
 # The Players page: a player's messages go by the relay ("direct" when the direct connection is up)
 relay
@@ -19,3 +16,10 @@ Relay
 
 Direct + Relay
 直接 + リレー
+
+# The way a player's messages go: UDP by a relay, or the slow way (UDP blocked)
+Relayed
+リレー経由
+
+Relayed (slow network)
+リレー経由（遅い回線）

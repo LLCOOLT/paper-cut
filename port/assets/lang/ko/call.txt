@@ -1,0 +1,64 @@
+# Come to me, Go to them, Call everyone (port/src/common/statesync_call_pc.inc), in 한국어: an English line, then its translation, then a blank line.
+
+Come to me
+이리 와
+
+They're asked, and land beside you when they say yes.
+상대에게 물어보고, 수락하면 내 옆에 나타납니다.
+
+Go to them
+상대에게 가기
+
+You land beside them: good when you're stuck.
+상대 옆으로 갑니다. 끼었을 때 좋습니다.
+
+Call everyone
+모두 부르기
+
+Everyone is asked to come to you.
+모두에게 내게 올지 물어봅니다.
+
+Called.
+불렀습니다.
+
+You land there once the menu is closed.
+메뉴를 닫으면 그곳으로 갑니다.
+
+They play Mario, who leads the way: go to them instead.
+앞장서는 마리오를 맡고 있습니다. 직접 가 보세요.
+
+Their Paper Cut doesn't take calls yet.
+상대의 Paper Cut은 아직 호출을 받지 못합니다.
+
+Not in a room that anyone can find.
+누구나 찾을 수 있는 방에서는 안 됩니다.
+
+One call every 10 seconds.
+호출은 10초에 한 번입니다.
+
+They're not here now.
+지금은 여기 없습니다.
+
+Come over?
+갈까요?
+
+%s calls you. You land beside them.
+%s 님이 부릅니다. 바로 옆으로 갑니다.
+
+Go
+가기
+
+%s is coming.
+%s 님이 옵니다.
+
+%s: not now.
+%s 님: 지금은 안 됨.
+
+%s is busy now.
+%s 님은 지금 바쁩니다.
+
+%s can't come.
+%s 님은 올 수 없습니다.
+
+Go to Mario
+마리오에게 가기

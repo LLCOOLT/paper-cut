@@ -1,0 +1,13 @@
+# Who's speaking's Own names (port/settings/features/who_speaks_names.cpp, port/src/common/who_speaks_pc.c). An English line, then its translation, then a blank line.
+
+Own names
+ほんにんの　なまえ
+
+When the story's people get their own names on their tags. Once met: after the game says the name (no spoilers), their kind until then. From the start: right away.
+ものがたりの　人の　なふだに　ほんにんの　なまえを　だす　とき　しってから：ゲームで　なまえが　でてから（ネタバレなし）　それまでは　しゅぞくの　なまえ　さいしょから：すぐに
+
+Once met
+しってから
+
+From the start
+さいしょから

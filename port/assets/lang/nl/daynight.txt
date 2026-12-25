@@ -1,0 +1,34 @@
+# daynight: see tools/port/gen_lang.py
+
+Day and night
+Dag en nacht
+
+Outdoor places get morning, sunset and starry night. Real time follows your clock; Cycle runs a day in the Day length. Only the look: indoors, battles and the story's own lighting stay as they are.
+Buitenplekken krijgen ochtend, zonsondergang en een sterrennacht. Echte tijd volgt je klok; Cyclus laat een dag zo lang duren als de Daglengte. Alleen het uiterlijk: binnen, gevechten en het eigen licht van het verhaal blijven zoals ze zijn.
+
+Real time
+Echte tijd
+
+Cycle
+Cyclus
+
+Day length
+Daglengte
+
+How long one day lasts with Day and night's Cycle, from sunrise to sunrise. A night's sleep moves it on 8 hours.
+Hoe lang één dag duurt met de Cyclus van Dag en nacht, van zonsopgang tot zonsopgang. Een nacht slapen zet hem 8 uur vooruit.
+
+12 minutes
+12 minuten
+
+24 minutes
+24 minuten
+
+48 minutes
+48 minuten
+
+2 hours
+2 uur
+
+Time of day
+Tijd van de dag

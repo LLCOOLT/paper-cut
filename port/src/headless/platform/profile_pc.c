@@ -5,7 +5,10 @@
  * llvm-symbolizer --obj=ttyd-<region>.exe), rewritten every two seconds, as
  * the game leaves with _Exit (no exit handlers). Off: nothing runs.
  * $TTYD_PROFILE_FRAMES=FROM-TO: samples only while the retrace count is in [FROM, TO) (one screen of a run, the
- * Start menu's page held still: its own cost, not the start's). */
+ * Start menu's page held still: its own cost, not the start's).
+ * $TTYD_PROFILE_ALL=1: every thread of the process sampled, not the game's alone (Aurora's command processor and
+ * render workers, the remake's loaders: a frame's cost that the game thread only waits for); each line of the
+ * .chains file then starts with "t<thread id>", and <file>.threads names them (their descriptions, where set). */
 #include "port/file_pc.h"
 #include "port/platform.h"
 #include <dolphin/vi.h>
@@ -76,7 +79,10 @@ static void dump(void) {
  * preferred base, another module's as 0 */
 #define CHAIN_DEPTH 16
 #define CHAIN_MAX (1u << 17)
+#define CHAIN_MAX_ALL (1u << 20) /* ($TTYD_PROFILE_ALL: every thread's samples) */
+static unsigned sChainMax = CHAIN_MAX;
 static unsigned long long (*sChains)[CHAIN_DEPTH];
+static DWORD* sChainTid; /* ($TTYD_PROFILE_ALL) each sample's thread */
 static unsigned sChainCount;
 
 /* The modules' unwind tables (.pdata), read from their loaded images once at
@@ -172,15 +178,18 @@ static PRUNTIME_FUNCTION lookupUnwind(const UnwindModule* m, DWORD64 pc, DWORD64
     return NULL;
 }
 
-static void chain(const CONTEXT* from) {
+static void chain(const CONTEXT* from, DWORD tid) {
     CONTEXT c = *from;
     const unsigned long long lo = sExeLo;
     int d;
     /* (no allocation and no lock here: the game thread may be stopped holding
      * the heap's lock, so sChains comes from portHeadlessProfileStart, or the
      * loader's, so the unwind tables are this file's own: lookupUnwind) */
-    if (sChains == NULL || sChainCount >= CHAIN_MAX) {
+    if (sChains == NULL || sChainCount >= sChainMax) {
         return;
+    }
+    if (sChainTid != NULL) {
+        sChainTid[sChainCount] = tid;
     }
     for (d = 0; d < CHAIN_DEPTH && c.Rip != 0; d++) {
         DWORD64 imageBase;
@@ -213,12 +222,85 @@ static void dumpChains(void) {
         return;
     }
     for (i = 0; i < sChainCount; i++) {
+        if (sChainTid != NULL) {
+            fprintf(f, "t%lu ", (unsigned long)sChainTid[i]);
+        }
         for (d = 0; d < CHAIN_DEPTH && sChains[i][d] != 0; d++) {
             fprintf(f, d ? " %llx" : "%llx", sChains[i][d]);
         }
         fputc('\n', f);
     }
     fclose(f);
+}
+
+/* $TTYD_PROFILE_ALL: the process's threads (the sampler's own left out), looked up again every 2 s; and their names
+ * into <file>.threads */
+#define ALL_MAX 256
+static HANDLE sAll[ALL_MAX];
+static DWORD sAllTid[ALL_MAX];
+static int sAllCount;
+
+static void allThreads(void) {
+    typedef HRESULT(WINAPI * DescFn)(HANDLE, PWSTR*);
+    static DescFn sDesc;
+    static int sDescLooked;
+    const DWORD self = GetCurrentThreadId(), pid = GetCurrentProcessId();
+    HANDLE snap;
+    THREADENTRY32 e;
+    char path[1100];
+    FILE* f;
+    int i;
+    for (i = 0; i < sAllCount; i++) {
+        CloseHandle(sAll[i]);
+    }
+    sAllCount = 0;
+    if (!sDescLooked) {
+        sDescLooked = 1;
+        sDesc = (DescFn)(void*)GetProcAddress(GetModuleHandleA("kernel32.dll"), "GetThreadDescription");
+    }
+    snap = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
+    if (snap == INVALID_HANDLE_VALUE) {
+        return;
+    }
+    snprintf(path, sizeof(path), "%s.threads", sPath);
+    f = portFopen(path, "w");
+    e.dwSize = sizeof(e);
+    if (Thread32First(snap, &e)) {
+        do {
+            HANDLE h;
+            if (e.th32OwnerProcessID != pid || e.th32ThreadID == self || sAllCount >= ALL_MAX) {
+                continue;
+            }
+            h = OpenThread(THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT | THREAD_QUERY_INFORMATION |
+                               THREAD_QUERY_LIMITED_INFORMATION, FALSE, e.th32ThreadID);
+            if (h == NULL) {
+                continue;
+            }
+            sAll[sAllCount] = h;
+            sAllTid[sAllCount] = e.th32ThreadID;
+            sAllCount++;
+            if (f != NULL) {
+                PWSTR name = NULL;
+                FILETIME c0, c1, k, u;
+                unsigned long long ms = 0;
+                if (GetThreadTimes(h, &c0, &c1, &k, &u)) {
+                    ms = (((unsigned long long)k.dwHighDateTime << 32 | k.dwLowDateTime) +
+                          ((unsigned long long)u.dwHighDateTime << 32 | u.dwLowDateTime)) / 10000;
+                }
+                fprintf(f, "t%lu cpu_ms %llu %s", (unsigned long)e.th32ThreadID, ms,
+                        GetThreadId(sGame) == e.th32ThreadID ? "game " : "");
+                if (sDesc != NULL && SUCCEEDED(sDesc(h, &name)) && name != NULL) {
+                    fprintf(f, "%ls", name);
+                    LocalFree(name);
+                }
+                fputc('\n', f);
+            }
+        } while (Thread32Next(snap, &e));
+    }
+    if (f != NULL) {
+        fclose(f);
+    }
+    CloseHandle(snap);
 }
 
 static DWORD WINAPI sampler(LPVOID unused) {
@@ -230,15 +312,33 @@ static DWORD WINAPI sampler(LPVOID unused) {
         from = 0;
     }
     timeBeginPeriod(1);
+    if (sChainTid != NULL) {
+        allThreads();
+    }
     for (;;) {
         _Alignas(16) CONTEXT c; /* (x64: GetThreadContext wants it aligned) */
         const unsigned now = (unsigned)VIGetRetraceCount();
         Sleep(1);
-        if (now >= from && now < to && SuspendThread(sGame) != (DWORD)-1) {
+        if (sChainTid != NULL) {
+            int i;
+            for (i = 0; i < sAllCount && now >= from && now < to; i++) {
+                if (SuspendThread(sAll[i]) == (DWORD)-1) {
+                    continue;
+                }
+                c.ContextFlags = CONTEXT_FULL;
+                if (GetThreadContext(sAll[i], &c)) {
+                    if (sAllTid[i] == GetThreadId(sGame)) {
+                        add(c.Rip);
+                    }
+                    chain(&c, sAllTid[i]);
+                }
+                ResumeThread(sAll[i]);
+            }
+        } else if (now >= from && now < to && SuspendThread(sGame) != (DWORD)-1) {
             c.ContextFlags = CONTEXT_FULL;
             if (GetThreadContext(sGame, &c)) {
                 add(c.Rip);
-                chain(&c);
+                chain(&c, 0);
             }
             ResumeThread(sGame);
         }
@@ -246,6 +346,9 @@ static DWORD WINAPI sampler(LPVOID unused) {
             last = GetTickCount();
             dump();
             dumpChains();
+            if (sChainTid != NULL) {
+                allThreads();
+            }
         }
     }
     return 0;
@@ -277,7 +380,11 @@ void portHeadlessProfileStart(void) {
         sBias = preferred - (unsigned long long)(uintptr_t)base;
     }
     snprintf(sPath, sizeof(sPath), "%s", path);
-    sChains = calloc(CHAIN_MAX, sizeof(*sChains)); /* before any sample (see chain) */
+    if (getenv("TTYD_PROFILE_ALL") != NULL && getenv("TTYD_PROFILE_ALL")[0] == '1') {
+        sChainMax = CHAIN_MAX_ALL;
+        sChainTid = calloc(sChainMax, sizeof(*sChainTid));
+    }
+    sChains = calloc(sChainMax, sizeof(*sChains)); /* before any sample (see chain) */
     sExeLo = (unsigned long long)(uintptr_t)base;
     loadModules(); /* (the unwind tables, before any sample too) */
     sStart = GetTickCount();

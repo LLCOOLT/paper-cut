@@ -1,0 +1,28 @@
+# Practice: the Crystal Star count, and badges and key items removed (port/settings/features/practice.cpp, port/src/common/practice_edit_pc.c) (Deutsch). An English line, then its translation, then a blank line.
+
+Crystal Stars: each one brings its Special move and 100 more max Star Power.
+Sternjuwelen: Jedes bringt seine Spezialattacke und 100 mehr max. Sternenkraft.
+
+Badges (Remove: a worn one comes off first, its BP back):
+Orden (Entfernen: ein angelegter wird erst abgelegt, seine OP kommen zurück):
+
+Key items:
+Wichtige Items:
+
+Removing a key item the story needs can leave the file stuck. Remove asks once more.
+Ein wichtiges Item zu entfernen, das die Geschichte braucht, kann den Spielstand festfahren. Entfernen fragt noch einmal.
+
+worn
+angelegt
+
+No badges.
+Keine Orden.
+
+No key items.
+Keine wichtigen Items.
+
+Drop held items down to 10 first.
+Lege erst Items ab, bis du nur noch 10 trägst.
+
+Nothing there.
+Da ist nichts.

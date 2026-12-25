@@ -100,26 +100,14 @@ Combine
 Split back
 Разделить
 
-Left and right: the game's badges in the bag. {A}: the next.
-Влево и вправо: значки игры в сумке. {A}: следующий.
-
-The badge whose effects join the first's.
-Значок, чьи эффекты добавятся к первому.
-
 Coins (10 a BP of the result) or Star Pieces (one for every two BP).
 Монеты (10 за BP результата) или Star Pieces (один за каждые два BP).
 
 One badge that does both: their BP together, a quarter off. {A} twice.
 Один значок, делающий и то и другое: их BP вместе, на четверть меньше. {A} дважды.
 
-Left and right: the combined badges in the bag. {A}: the next.
-Влево и вправо: соединённые значки в сумке. {A}: следующий.
-
 Gives back its two badges, free. {A} twice.
 Возвращает два его значка бесплатно. {A} дважды.
-
-%s, %d BP
-%s, %d BP
 
 Star Pieces (%d held)
 Star Pieces (есть %d)
@@ -141,3 +129,9 @@ Coins (%d held)
 
 {X} Fuse badges
 {X} Объединить значки
+
+Pick one from the list.
+Выбери один из списка.
+
+No badges in the bag.
+В сумке нет значков.

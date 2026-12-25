@@ -23,7 +23,7 @@ Paper Mario 64 boss list
 Bazenlijst Paper Mario 64
 
 Each of Paper Mario's bosses on its own (scaled to your level, or as strong as the post-game: the setting below), then back where you were. Losing just brings you back. A star: beaten on this file. Also on the board at the Star Haven corner of Rogueport's plaza.
-Elke baas uit Paper Mario los (op jouw niveau, of zo sterk als na het verhaal: de instelling hieronder), en dan terug waar je was. Verliezen brengt je gewoon terug. Een ster: verslagen in dit bestand. Ook op het bord in de hoek van Star Haven op het plein van Rogueport.
+Elke baas uit Paper Mario los (op jouw niveau, of zo sterk als na het verhaal: de instelling hieronder), en dan terug waar je was. Verliezen brengt je gewoon terug. Een ster: verslagen in dit bestand. Ook op het bord in de hoek van Sterrenhaven op het plein van Boevechem.
 
 %s and %s
 %s en %s
@@ -86,7 +86,7 @@ Win partners from their bosses
 Win partners van hun bazen
 
 Each Paper Mario partner waits with its chapter's boss, which comes to Rogueport as the story reaches it (mostly once its TTYD partner has joined): beat the boss there or from the Paper Mario 64 boss list, and the partner joins you. A partner who already joined stays.
-Elke partner uit Paper Mario wacht bij de baas van zijn hoofdstuk, die naar Rogueport komt als het verhaal daar is (meestal zodra zijn TTYD-partner zich heeft aangesloten): versla de baas daar of via de bazenlijst van Paper Mario 64, en de partner sluit zich bij je aan. Een partner die zich al heeft aangesloten, blijft.
+Elke partner uit Paper Mario wacht bij de baas van zijn hoofdstuk, die naar Boevechem komt als het verhaal daar is (meestal zodra zijn TTYD-partner zich heeft aangesloten): versla de baas daar of via de bazenlijst van Paper Mario 64, en de partner sluit zich bij je aan. Een partner die zich al heeft aangesloten, blijft.
 
 Koopa Bros. (rematch)
 Koopa Bros. (revanche)

@@ -16,11 +16,11 @@ In a room, each player plays their own adventure instead of the host's together;
 Watching online games
 Просмотр онлайн-игр
 
-Join a room to watch its players instead of playing; once on: Watch... on the Online page.
-Присоединиться к комнате, чтобы смотреть за игроками, а не играть; когда включено — «Смотреть...» на странице «Онлайн».
+Join a room to watch its players instead of playing; once on: Watch... on the Multiplayer page.
+Присоединиться к комнате, чтобы смотреть за игроками, а не играть; когда включено — «Смотреть...» на странице «Мультиплеер».
 
 Party games online
 Пати-игры онлайн
 
-Versus, the raid boss, a boss rush, the quiz, card duels, bingo and a dungeon master in a room; once on: Party... on the Online page.
-Бои «против», рейд-босс, босс-раш, викторина, карточные дуэли, бинго и данжен-мастер в комнате; когда включено — «Пати...» на странице «Онлайн».
+Versus, the raid boss, a boss rush, the quiz, card duels, bingo and a dungeon master in a room; once on: Party... on the Multiplayer page.
+Бои «против», рейд-босс, босс-раш, викторина, карточные дуэли, бинго и данжен-мастер в комнате; когда включено — «Пати...» на странице «Мультиплеер».

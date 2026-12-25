@@ -1,0 +1,14 @@
+# Play as from Super Paper Mario's sprites (port/src/common/spm_playas_pc.c, port/settings/features/spm_playas.cpp). An English line, then its translation, then a blank line.
+
+Super Paper Mario sprites
+Sprites de Super Paper Mario
+
+With your Super Paper Mario linked, Luigi, Peach and Bowser are drawn from its sprites: their hurt, thinking, sitting, stylish and more poses are that game's. Wardrobe colours, costumes and character packs keep the usual sprites.
+Con tu Super Paper Mario vinculado, Luigi, Peach y Bowser se dibujan con sus sprites: sus poses al recibir daño, pensar, sentarse, las de estilo y más son las de ese juego. Los colores del Vestuario, los disfraces y los paquetes de personaje mantienen los sprites de siempre.
+
+Mario now moves as in your Super Paper Mario.
+Mario ahora se mueve como en tu Super Paper Mario.
+
+Its sprites: Settings, Adventure, Style and hero, Play as.
+Sus sprites: Ajustes, Aventura, Estilo y héroe, Jugar como.
+

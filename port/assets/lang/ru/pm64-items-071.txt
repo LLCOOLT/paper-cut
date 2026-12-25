@@ -1,0 +1,172 @@
+# Paper Mario 64's badges and food in Paper Cut's own words, for when the linked game has no text in the game's language or none is linked (port/src/common/pm64_badges_pc.c, pm64_food_pc.c). A food's <M>, <F>, <N> or <PL...> is its gender for the game's articles, as on the disc
+
+Dizzy Stomp
+Dizzy Stomp
+
+Power Quake
+Power Quake
+
+Damage Dodge
+Damage Dodge
+
+Peekaboo
+Peekaboo
+
+Pay-Off
+Pay-Off
+
+Speedy Spin
+Speedy Spin
+
+Spin Attack
+Spin Attack
+
+Dizzy Attack
+Dizzy Attack
+
+Attack FX A
+Attack FX A
+
+Attack FX B
+Attack FX B
+
+Attack FX C
+Attack FX C
+
+Attack FX D
+Attack FX D
+
+Attack FX E
+Attack FX E
+
+Fried Shroom
+Жареный гриб
+
+Nutty Cake
+Ореховый торт
+
+Big Cookie
+Большое печенье
+
+Boiled Egg
+Варёное яйцо
+
+Super Soda
+Суперсода
+
+Yoshi Cookie
+Печенье Йоши
+
+Deluxe Feast
+Роскошный пир
+
+Frozen Fries
+Ледяная картошка фри
+
+Potato Salad
+Картофельный салат
+
+Hot Shroom
+Острый гриб
+
+Bland Meal
+Пресное блюдо
+
+Yummy Meal
+Вкусное блюдо
+
+Sweet Shroom
+Сладкий гриб
+
+Egg Missile
+Яйцо-ракета
+
+Special Shake
+Особый коктейль
+
+Healthy Juice
+Полезный сок
+
+Lime Candy
+Лаймовый леденец
+
+Lemon Candy
+Лимонный леденец
+
+Apple Pie
+Яблочный пирог
+
+Kooky Cookie
+Чудное печенье
+
+Strange Cake
+Странный торт
+
+Iced Potato
+Ледяной картофель
+
+Goomnut
+Орех гумбы
+
+Melon
+Дыня
+
+Lime
+Лайм
+
+Lemon
+Лимон
+
+Apple
+Яблоко
+
+Strange Leaf
+Странный лист
+
+Stinky Herb
+Вонючая трава
+
+Wear this to use Dizzy Stomp, a jump that can leave an enemy dizzy. It costs 2 FP.
+Надень, чтобы использовать Dizzy Stomp — прыжок, от которого у врага может закружиться голова. Стоит 2 FP.
+
+A jump that can leave an enemy dizzy.
+Прыжок, от которого у врага может закружиться голова.
+
+Wear this to use Mega Jump, a mighty stomp. It costs 6 FP.
+Надень, чтобы использовать Mega Jump — мощный прыжок на врага. Стоит 6 FP.
+
+Wear this to use Mega Smash, a mighty hammer blow. It costs 6 FP.
+Надень, чтобы использовать Mega Smash — мощный удар молотом. Стоит 6 FP.
+
+Wear this to use Power Quake and shake every enemy on the ground or ceiling. It costs 4 FP.
+Надень, чтобы использовать Power Quake и встряхнуть всех врагов на земле и потолке. Стоит 4 FP.
+
+Wear this to use Mega Quake and rock every enemy on the ground or ceiling. It costs 7 FP.
+Надень, чтобы использовать Mega Quake и сотрясти всех врагов на земле и потолке. Стоит 7 FP.
+
+Lets you use three items in one turn. It costs 6 FP.
+Позволяет использовать три предмета за ход. Стоит 6 FP.
+
+A well-timed guard takes 1 more off the damage.
+Защита вовремя снижает урон ещё на 1.
+
+Shows every enemy's HP in battle.
+Показывает в бою HP всех врагов.
+
+Pays you coins after a battle for the damage you took.
+После боя даёт монеты за полученный урон.
+
+Mario's Spin Dash goes farther.
+Spin Dash Марио идёт дальше.
+
+Mario's Spin Dash defeats weaker enemies on the spot.
+Spin Dash Марио сразу побеждает слабых врагов.
+
+Mario's Spin Dash makes an enemy dizzy before the battle.
+После Spin Dash Марио у врага ещё до боя кружится голова.
+
+Cures your ailments and restores %d FP.
+Лечит недуги и восстанавливает %d FP.
+
+Restores %d FP. Electrifies you, hides you or puts you to sleep.
+Восстанавливает %d FP. Бьёт током, прячет или усыпляет.

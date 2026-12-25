@@ -18,3 +18,15 @@ Paper Cut 的设置，在游戏自己的书本里。
 
 This one works on the file in play: load a file, then find it in the Start menu.
 此项作用于正在游玩的存档：请读取存档，然后在开始菜单中找到它。
+
+Modes use a ready-made Mario. Your saves aren't touched.
+模式使用现成的马力欧，不会改动你的存档。
+
+Press {A} again: a ready-made Mario, your saves untouched.
+再按一次{A}确认：使用现成的马力欧，不会改动存档。
+
+Tap again: a ready-made Mario, your saves untouched.
+再次轻触确认：使用现成的马力欧，不会改动存档。
+
+Click again: a ready-made Mario, your saves untouched.
+再次点击确认：使用现成的马力欧，不会改动存档。

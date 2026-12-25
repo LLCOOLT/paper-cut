@@ -110,7 +110,7 @@ Bobbery joins
 Bobbery 加入
 
 Pirate's Grotto
-Pirate's Grotto
+海盗洞窟
 
 Crump beaten
 击败 Lord Crump
@@ -119,7 +119,7 @@ The first day
 第一天
 
 Riverside Station
-Riverside Station
+河畔车站
 
 The second day
 第二天
@@ -131,7 +131,7 @@ To the moon
 前往月亮
 
 The X-Naut Fortress
-X-Naut Fortress
+X军团的根据地
 
 The pedestal
 基座

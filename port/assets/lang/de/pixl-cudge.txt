@@ -31,4 +31,4 @@ Charge up and bring down the biggest smash of all.
 Lade auf und lass den größten Schlag von allen niedersausen.
 
 %s can't hide.\nSwitch to %s.<k>
-%s kann sich nicht\nverstecken. Wechsle zu %s.<k>
+%s kann sich nicht\nverstecken.\nWechsle zu %s.<k>

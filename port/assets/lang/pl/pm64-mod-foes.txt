@@ -1,0 +1,7 @@
+# pm64-mod-foes: a mod asking for Paper Mario 64 enemies with no ROM linked (port/include/port/pm64_mod_foes.h): see tools/port/gen_lang.py
+
+A mod asks for Paper Mario 64 enemies here. Link your Paper Mario ROM (Settings, Games and mods, Your games); until then the usual enemies fight.
+Mod prosi tu o przeciwników z Paper Mario 64. Połącz swój ROM Paper Mario (Ustawienia, Gry i mody, Twoje gry); do tego czasu walczą zwykli przeciwnicy.
+
+A mod asks for Paper Mario 64 enemies here, but not every player has a Paper Mario ROM linked: the usual enemies fight.
+Mod prosi tu o przeciwników z Paper Mario 64, ale nie każdy gracz ma połączony ROM Paper Mario: walczą zwykli przeciwnicy.

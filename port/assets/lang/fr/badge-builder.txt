@@ -99,26 +99,14 @@ Combiner
 Split back
 Séparer
 
-Left and right: the game's badges in the bag. {A}: the next.
-Gauche et droite : les badges du jeu que tu as. {A} : le suivant.
-
-The badge whose effects join the first's.
-Le badge dont les effets s'ajoutent au premier.
-
 Coins (10 a BP of the result) or Star Pieces (one for every two BP).
 Pièces (10 par PB du résultat) ou Morceaux d'étoile (un pour deux PB).
 
 One badge that does both: their BP together, a quarter off. {A} twice.
 Un badge qui fait les deux : leurs PB ensemble, un quart en moins. {A} deux fois.
 
-Left and right: the combined badges in the bag. {A}: the next.
-Gauche et droite : les badges combinés que tu as. {A} : le suivant.
-
 Gives back its two badges, free. {A} twice.
 Rend ses deux badges, gratuitement. {A} deux fois.
-
-%s, %d BP
-%s, %d PB
 
 Star Pieces (%d held)
 Morceaux d'étoile (%d)
@@ -141,3 +129,8 @@ Pièces (%d)
 {X} Fuse badges
 {X} Fusionner les badges
 
+Pick one from the list.
+Choisis-en un dans la liste.
+
+No badges in the bag.
+Aucun badge sur toi.

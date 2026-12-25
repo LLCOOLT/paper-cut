@@ -11,9 +11,10 @@
  * The emblems: every texture of the disc's models whose name is a letter or a mark (a sweep of all 386: only
  * c_luigi's l.tga; Mario's M is in his cap's own drawing and reads the same either way). Play as Luigi's model
  * (c_luigi_pc) keeps c_luigi's textures and names, and Mr. L and the Wardrobe's colours recolour the same texture,
- * so all of them come out right. The remake look's Luigi (LUG) has his L drawn into his cap's picture instead:
- * remake_3d.cpp's emblemMirrored draws a copy with the cap's white circle mirrored in place while he shows
- * mirrored. */
+ * so all of them come out right. The remake look's Luigi (LUG) has his L drawn into his cap's picture instead, and
+ * most of his clips a second time for the mirrored sheet, with a cap whose L is turned already
+ * (remake_3d_sideclips.inc). For the clips that have none, remake_3d.cpp's emblemMirrored draws a copy with the cap's
+ * white circle mirrored in place while he shows mirrored. */
 
 #ifdef __cplusplus
 extern "C" {

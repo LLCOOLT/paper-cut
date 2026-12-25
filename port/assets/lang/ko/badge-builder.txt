@@ -100,26 +100,14 @@ Combine
 Split back
 나누기
 
-Left and right: the game's badges in the bag. {A}: the next.
-좌우: 가방에 있는 게임의 배지. {A}: 다음.
-
-The badge whose effects join the first's.
-첫 번째 배지에 효과를 더할 배지.
-
 Coins (10 a BP of the result) or Star Pieces (one for every two BP).
 코인(결과 BP 1당 10개) 또는 Star Pieces(BP 2당 1개).
 
 One badge that does both: their BP together, a quarter off. {A} twice.
 두 효과를 모두 가진 배지 하나: 두 BP의 합에서 4분의 1 할인. {A} 두 번.
 
-Left and right: the combined badges in the bag. {A}: the next.
-좌우: 가방에 있는 합성 배지. {A}: 다음.
-
 Gives back its two badges, free. {A} twice.
 원래 배지 두 개를 무료로 돌려줍니다. {A} 두 번.
-
-%s, %d BP
-%s, %d BP
 
 Star Pieces (%d held)
 Star Pieces (%d개 보유)
@@ -141,3 +129,9 @@ Coins (%d held)
 
 {X} Fuse badges
 {X} 배지 합치기
+
+Pick one from the list.
+목록에서 하나 고르세요.
+
+No badges in the bag.
+가방에 배지가 없습니다.

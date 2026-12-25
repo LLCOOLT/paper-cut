@@ -479,6 +479,9 @@ static int textTyped(void) {
 
 static int textMain(WindowWork* wp) {
     const int click = textPointer();
+    portMenuTextEntry(PAD_BUTTON_A | PAD_BUTTON_B | PAD_BUTTON_X | PAD_BUTTON_START | PORT_MENU_ENTRY_C);
+    /* (a key under the touch C-stick is the key's tap) */
+    portMenuKeyZone(GRID_X, GRID_TOP - (sKeys[sKeyCount - 1].row + 1) * CELL_H, GRID_X + GRID_COLS * CELL_W, GRID_TOP);
     if (textTyped()) {
         return textLeave();
     }
@@ -554,6 +557,23 @@ int portPauseTextKeyAt(const char* name, float* gx, float* gy) {
         }
     }
     return 0;
+}
+
+/* tests ("dev keys"): the text page's key i: its middle and half sizes (2D units) and its name; 0 past the last */
+int portPauseTextKeyBox(int i, float* gx, float* gy, float* hw, float* hh, char* name, int size) {
+    if (portPausePage() != &kTextPage || i < 0 || i >= sKeyCount) {
+        return 0;
+    }
+    *hw = sKeys[i].span * CELL_W / 2.0f - 2.0f;
+    *hh = CELL_H / 2.0f - 2.0f;
+    *gx = keyX(&sKeys[i]) + *hw;
+    *gy = keyY(&sKeys[i]) - *hh;
+    if (sKeys[i].ch > ' ' && sKeys[i].ch < 0x7F) {
+        snprintf(name, (size_t)size, "%c", sKeys[i].ch);
+    } else {
+        snprintf(name, (size_t)size, "%s", sKeys[i].ch < 0 && sKeys[i].ch >= KEY_DONE ? keyName(sKeys[i].ch) : "?");
+    }
+    return 1;
 }
 
 /* a kana page's own keys' faces (Shift-JIS, the JP release): the voicing keys as a voiced letter (が, ぱ: the

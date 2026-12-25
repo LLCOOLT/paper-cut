@@ -4,7 +4,7 @@ The Moon
 つき
 
 Palace of Shadow
-かげの宮殿
+やみのきゅうでん
 
 Paper Mario 64's soundtrack
 Paper Mario 64のサウンドトラック
@@ -93,9 +93,6 @@ Paper Mario 64、Super Paper Mario、リメイクのサウンドトラックを�
 Art gallery
 アートギャラリー
 
-With the remake linked: the trophy room's wall has the remake's Art Gallery, its concept art and sketches read from your own copy. A piece opens with each few Star Pieces you find.
-リメイクをリンクすると：トロフィールームのかべにリメイクのアートギャラリーが出ます。設定画とスケッチは自分のコピーから読みます。ほしのかけらを見つけるたびに少しずつ見られます。
-
 Prologue - %d
 プロローグ - %d
 
@@ -107,12 +104,6 @@ Chapter %d - %d
 
 Star Pieces found: %d of %d
 見つけたほしのかけら：%d / %d
-
-Find 1 more Star Piece to open it.
-あと1こ ほしのかけらを見つけると見られます。
-
-Find %d more Star Pieces to open it.
-あと%dこ ほしのかけらを見つけると見られます。
 
 Art: %d of %d
 アート：%d / %d

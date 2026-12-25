@@ -33,8 +33,8 @@ Raid van deze week starten
 The raid begins once this page is closed (with two players or more).
 De raid begint zodra deze pagina dicht is (met twee spelers of meer).
 
-Online, start it from the Start menu (Settings, Modes; or the Online tab), so it starts in every game at once.
-Online start je hem vanuit het Startmenu (Instellingen, Modi; of het tabblad Online), zodat hij in elk spel tegelijk begint.
+Online, start it from the Start menu (Settings, Modes; or the Multiplayer tab), so it starts in every game at once.
+Online start je hem vanuit het Startmenu (Instellingen, Modi; of het tabblad Samenspel), zodat hij in elk spel tegelijk begint.
 
 Last raid: %s beaten in %d turns (%s), %d players
 Laatste raid: %s verslagen in %d beurten (%s), %d spelers

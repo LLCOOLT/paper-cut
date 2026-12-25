@@ -1,0 +1,193 @@
+# Hints for the Troubles held (troubles_more_pc.c, qol.cpp). An English line, then its translation, then a blank line.
+
+The Journal sells a hint for 10 coins: where a Star Piece or Shine Sprite is still hidden, in this area first. Another 10 coins buy the next step of a Trouble you hold.
+きろくで　10コインの　ヒントを　買えます　まだ　かくれている　ほしのかけらか　シャインの　場所　まずは　この　エリアから　さらに　10コインで　うけた　トラブルの　つぎに　することも　買えます
+
+What to do next for this Trouble. Once you're further, there may be another.
+この　トラブルで　つぎに　すること　先へ　すすむと　べつの　ヒントが　出ることも　あります
+
+The hint you bought for this Trouble. It's in your Notes too.
+この　トラブルで　買った　ヒント　メモでも　よめます
+
+Hint: %s
+ヒント　%s
+
+There's nothing new to tell about this Trouble.
+この　トラブルに　あたらしい　ヒントは　ありません
+
+First talk to %s (%s).
+まずは　%sと　話そう　（%s）
+
+That's done. Go back to %s (%s).
+これで　よし　%sの　ところへ　もどろう　（%s）
+
+The House Key lies up high, near the badge shop. The way up is through the inn.
+家のカギは　バッジ屋の　近くの　たかい所に　あります　やどやから　上がれます
+
+Goomfrey stands near Professor Frankly's house. Give him the package.
+クリードは　フランクリの　家の　近くに　います　にもつを　わたそう
+
+See what the shop on Rogueport's plaza asks for a Fire Flower, a Sleepy Sheep and a Tasty Tonic, then tell Arfur.
+ゴロツキタウンの　ひろばの　店で　ファイアフラワー　ねむれよいこよ　スッキリドリンクの　ねだんを　見て　ロッテンに　おしえよう
+
+He's hiding in the alleys on Rogueport's east side.
+ゴロツキタウンの　東がわの　うらみちに　かくれています
+
+He ran off to the harbor.
+みなとへ　にげました
+
+He's behind the houses on the plaza now.
+いまは　ひろばの　家の　うらに　います
+
+He stands on Rogueport's plaza. Keep hitting him with your hammer without a rest, or he forgets again.
+ゴロツキタウンの　ひろばに　います　休まず　ハンマーで　たたこう　休むと　また　わすれます
+
+Bring him anything that can be eaten.
+たべられる　ものなら　なんでも　もっていこう
+
+Koopook hides in Hooktail Castle, high up by a green block that moves.
+ノッコスは　ゴンババ城の　うごく　みどりの　ブロックの　近くの　たかい所に　かくれています
+
+Visit Mayor Kroop in Petalburg and hear him out. That's all he wants.
+ハナハナ村の　村長を　たずねて　話を　さいごまで　きこう　それだけです
+
+The shop in Petalburg sells Courage Shells. He wants five in all.
+ハナハナ村の　店で　カチカチコウラを　うっています　全部で　5つ　いります
+
+She lives in the Great Tree. The shop on Rogueport's west side sells Life Shrooms.
+大樹に　すんでいます　ゴロツキタウンの　西がわの　店で　きんきゅうキノコを　うっています
+
+Lahla works at the Pianta Parlor on Rogueport's west side. Go and talk to her.
+テレナは　ゴロツキタウンの　西がわの　ゆうぎ場に　います　話しかけよう
+
+He's in the Pit of 100 Trials. Its pipe is near the Thousand-Year Door, under Rogueport.
+100階ダンジョンに　います　入口の　どかんは　ゴロツキタウンの　地下の　せんねんのトビラの　近くです
+
+Take him along to a way out of the Pit.
+ダンジョンの　出口まで　つれていこう
+
+Pick up all the trunks in the Glitz Pit's storeroom, then tell Jolene.
+ウーロン街の　そうこで　選手のパンツを　全部　ひろって　キノシコワに　つたえよう
+
+Goomfrey stands near Professor Frankly's house. The trunks are for him.
+クリードは　フランクリの　家の　近くに　います　選手のパンツを　わたそう
+
+Toce T. lives in Petalburg's east half, in the house farthest to the right.
+キノベスは　ハナハナ村の　東がわ　いちばん　右の　家に　すんでいます
+
+In the first room of the sewers, slip sideways through the bars on the right. The pipe behind them leads to the back, to Merlee's house.
+地下の　さいしょの　部屋で　ペラペラに　なって　右の　さくを　すりぬけよう　先の　どかんから　おくへ　出ると　サンデールの　家です
+
+The Pianta Parlor has Cake Mix among its prizes. Merlee needs one.
+ゆうぎ場の　けいひんに　おかしのもとが　あります　サンデールに　1つ　あげよう
+
+Hot Dogs are sold at Hoggle's stand in Glitzville. Bring two.
+ホットドッグは　ウーロン街の　ミスター・チンの　店で　買えます　2つ　もっていこう
+
+He wants one more Hot Dog, from Hoggle's stand in Glitzville.
+ホットドッグが　もう1つ　いります　ウーロン街の　ミスター・チンの　店で　買えます
+
+Zess T. bakes a Mousse Cake from Cake Mix, a prize at the Pianta Parlor.
+ナンシーが　おかしのもとで　ムースケーキを　つくります　おかしのもとは　ゆうぎ場の　けいひんです
+
+She waits on the roof of Zess T.'s house, beside the badge shop.
+バッジ屋の　となり　ナンシーの　家の　やねの　上で　まっています
+
+It's in Hooktail's own room, behind something you can't see. Make some wind.
+ゴンババの　部屋の　見えない　なにかの　うしろに　あります　風を　おこそう
+
+Show her the badge, on the roof of Zess T.'s house.
+ナンシーの　家の　やねの　上で　バッジを　見せよう
+
+It goes to the Puni Elder in the Great Tree.
+大樹の　プニ族の　オババに　わたそう
+
+It goes to Petalburg's mayor, in the pink house.
+ハナハナ村の　村長に　わたそう　ピンクの　家です
+
+It goes back to Twilight Town's mayor.
+ウスグラ村の　村長に　かえそう
+
+There's a low gap in a wall on the ground floor of Creepy Steeple. Follow the wall.
+オドロン寺院の　1階の　かべに　ひくい　すきまが　あります　かべに　そって　すすもう
+
+The ring lies on the ground at the far right of Rogueport's east side.
+ゆびわは　ゴロツキタウンの　東がわの　いちばん　右の　じめんに　あります
+
+The ring is up on the big crates in the middle of Rogueport's east side.
+ゆびわは　ゴロツキタウンの　東がわの　まん中　大きな　はこの　上に　あります
+
+Podley runs the bar on Rogueport's plaza. Ask him about Eve.
+ビーンは　ゴロツキタウンの　ひろばの　店の　マスターです　ダイアナの　ことを　きこう
+
+A Goomba waits in the storeroom of Pirate's Grotto: the upper door on the left, in the room with the sluice gate.
+海賊のどうくつの　おくで　クリボーが　まっています　水門の　ある　部屋の　左上の　出口の　先です
+
+You know a chatty Goomba girl already. Walk up with Goombella.
+おしゃべりな　クリボーの　女の子を　もう　しっていますね　クリスチーヌを　つれていこう
+
+Ask Jolene for the magazine, in her office at the Glitz Pit.
+ウーロン街の　オフィスに　いる　キノシコワから　本を　かえして　もらおう
+
+Bring the magazine to Toodles in Poshley Heights.
+本を　ピカリーヒルズの　マダム・ローズに　とどけよう
+
+Four digits: count the chairs in Koops's house, Flurrie's house, Don Pianta's office and Toodles's house, in that order. The ones in Toodles's garden count too.
+４ケタの　番号です　ノコタロウの　家　クラウダの　家　モンテオーネの　オフィス　マダム・ローズの　家の　イスを　この　じゅんに　かぞえよう　マダム・ローズの　にわの　イスも　かぞえます
+
+Ask the Bob-ombs in Fahr Outpost where General White went.
+サイハテ村の　ボムへいに　ホワイトしょうぐんの　行き先を　きこう
+
+Ask at Podley's place on the plaza in Rogueport.
+ゴロツキタウンの　ひろばの　ビーンの　店で　きこう
+
+Ask at the juice bar in Glitzville.
+ウーロン街の　ジュースの　店で　きこう
+
+Ask Goldbob in Poshley Heights.
+ピカリーヒルズの　ゴールドマンに　きこう
+
+General White sleeps in Fahr Outpost. Keep trying to wake him.
+ホワイトしょうぐんは　サイハテ村で　ねています　おきるまで　なんども　おこそう
+
+General White is awake now, in Fahr Outpost. Give him the package.
+ホワイトしょうぐんは　サイハテ村で　おきています　にもつを　わたそう
+
+He needs a Honey Candy. Zess T. makes it from Cake Mix, a prize at the Pianta Parlor, and Honey Syrup from the plaza's shop.
+ハニーあめが　いります　ナンシーが　ゆうぎ場の　おかしのもとと　ひろばの　店の　ハニーシロップで　つくります
+
+The L Emblem is far back and high up in Poshley Sanctum. Wear it when you see her.
+Lの　バッジは　ピカリーしんでんの　おくの　たかい所に　あります　つけて　あいに　いこう
+
+Beat the three enemies in the part of the woods where he waits.
+カレが　まっている　森の　てきを　3びき　たおそう
+
+Zess T. bakes a Shroom Cake from Cake Mix and a mushroom.
+ナンシーが　おかしのもとと　キノコで　キノコケーキを　つくります
+
+Keel Mangos grow on a tree by the pond on Keelhaul Key.
+トロピコマンゴーは　トロピコアイランドの　いけの　そばの　木に　なっています
+
+The shop on Keelhaul Key sells Fright Masks.
+トロピコアイランドの　店で　あっちいけシッシを　うっています
+
+Give the present to Bub's mother in Poshley Heights.
+ピカリーヒルズに　いる　コナリキンの　ママに　プレゼントを　わたそう
+
+The whole wall has to come down. It's in the Pit of 100 Trials, by the Thousand-Year Door.
+かべごと　こわそう　せんねんのトビラの　近くの　100階ダンジョンの　中です
+
+Golden Leaf: the golden tree at Creepy Steeple, through the hole in the fence.
+おうごんはっぱは　オドロン寺院の　きんいろの　木　さくの　あなを　とおります
+
+Mystic Egg: ask Petuni in the Great Tree.
+ふしぎなタマゴは　大樹の　プニコに　もらおう
+
+Keel Mango: the tree by the pond on Keelhaul Key.
+トロピコマンゴーは　トロピコアイランドの　いけの　そばの　木
+
+She needs her cookbook for two ingredients: that's her own Trouble.
+ざいりょうを　2つ　つかうには　おりょうりの本が　いります　それは　ナンシーの　トラブルです
+
+Or give this Trouble up, take it again and choose another gift with Bub.
+または　この　トラブルを　やめて　もういちど　うけて　べつの　プレゼントを　えらぼう

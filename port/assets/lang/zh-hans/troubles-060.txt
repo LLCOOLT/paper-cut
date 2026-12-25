@@ -107,7 +107,7 @@ Fair enough!
 好吧！
 
 Write one at the Trouble Center's board in Rogueport (Write a request), or add a friend's from its code.
-在 Rogueport Trouble Center 的布告板上撰写（撰写委托），或通过代码添加朋友的委托。
+在恶棍镇 Trouble Center 的布告板上撰写（撰写委托），或通过代码添加朋友的委托。
 
 Trouble
 委托

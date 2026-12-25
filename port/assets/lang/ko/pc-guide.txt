@@ -4,19 +4,19 @@ Paper Cut guide
 Paper Cut 안내인
 
 A Toad in Rogueport's plaza tells you what's new, what's ready to try and which modes you haven't played. He only talks when spoken to.
-Rogueport 광장의 키노피오가 새로운 것, 해 볼 수 있는 것, 아직 안 해 본 모드를 알려 줍니다. 말을 걸 때만 이야기해요.
+부랑배 타운 광장의 키노피오가 새로운 것, 해 볼 수 있는 것, 아직 안 해 본 모드를 알려 줍니다. 말을 걸 때만 이야기해요.
 
 A Toad in Rogueport's plaza tells you what's new, what's ready to try and which modes you haven't played.
-Rogueport 광장의 키노피오가 새로운 것, 해 볼 수 있는 것, 아직 안 해 본 모드를 알려 줍니다.
+부랑배 타운 광장의 키노피오가 새로운 것, 해 볼 수 있는 것, 아직 안 해 본 모드를 알려 줍니다.
 
 A guide in Rogueport's plaza tells you what's new in Paper Cut: talk to the Toad there.
-Rogueport 광장의 안내인이 Paper Cut의 새로운 점을 알려 줍니다. 그곳의 키노피오에게 말을 걸어 보세요.
+부랑배 타운 광장의 안내인이 Paper Cut의 새로운 점을 알려 줍니다. 그곳의 키노피오에게 말을 걸어 보세요.
 
 Hi again! What can I tell you about?
 또 왔구나! 무엇에 대해 알려 줄까?
 
 Hi there! I'm Rogueport's guide to everything Paper Cut adds to the adventure. Ask me anything!
-안녕! 나는 Paper Cut이 모험에 더한 모든 것을 안내하는 Rogueport의 안내인이야. 뭐든 물어봐!
+안녕! 나는 Paper Cut이 모험에 더한 모든 것을 안내하는 부랑배 타운의 안내인이야. 뭐든 물어봐!
 
 What's new?
 새로운 건?
@@ -61,4 +61,4 @@ Come back anytime!
 언제든 또 와!
 
 That's Rogueport's guide. He knows everything this version of the adventure adds.<p>Ask him what's new, or which modes we haven't tried yet!<k>
-Rogueport의 안내인이야. 이번 모험에 새로 더해진 건 다 알고 있어.<p>새로운 게 뭔지, 아직 안 해 본 모드가 뭔지 물어봐!<k>
+부랑배 타운의 안내인이야. 이번 모험에 새로 더해진 건 다 알고 있어.<p>새로운 게 뭔지, 아직 안 해 본 모드가 뭔지 물어봐!<k>

@@ -73,8 +73,8 @@ The host's rule settings that differ from yours: the room plays on the host's.
 Play on this computer: the room is let go.
 이 컴퓨터에서 플레이: 방을 놓습니다.
 
-What the others see in the room: at first this computer's user name (or Player). Up to 24 letters.
-방에서 다른 사람에게 보이는 이름: 처음에는 이 컴퓨터의 사용자 이름(또는 Player). 최대 24자.
+What the others see in the room: at first a made-up name. Up to 24 letters.
+방에서 다른 사람에게 보이는 이름: 처음에는 임의로 지은 이름. 최대 24자.
 
 The host
 호스트

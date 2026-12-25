@@ -157,6 +157,26 @@ static float statusScale(float s) {
     return fit > 1.0f ? fit : 1.0f;
 }
 
+/* The transform a message window is drawn under (port/hud.h portHudMessageXf): the scale and the offsets, in the 2D
+ * units, such that a screen point v is the window's own point (v - offset) / scale. 0: none (drawn as the game's). */
+int portHudMessageXf(const WindowEntry* w, float* m, float* tx, float* ty) {
+    float ntx, nty, mm;
+    const float x0 = w->x / 304.0f, x1 = (w->x + w->height) / 304.0f;
+    const float y0 = (w->y - w->width) / 240.0f, y1 = w->y / 240.0f;
+    if (w->type == WINDOW_TYPE_CLEAR) {
+        return 0;
+    }
+    mm = messageScale(scaleNow(), x0, x1, y0, y1);
+    if (mm == 1.0f) {
+        return 0;
+    }
+    boxOffsets(mm, x0, x1, y0, y1, &ntx, &nty);
+    *m = mm;
+    *tx = ntx * 304.0f;
+    *ty = nty * 240.0f;
+    return 1;
+}
+
 /* Split screen: a draw kept to its view's half (the 2D camera's scissor halved as split_aurora.c halves the scene
  * cameras'), until the next draw (portHudDraw puts the camera's back) */
 static int sScissored;

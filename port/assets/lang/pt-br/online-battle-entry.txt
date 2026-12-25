@@ -21,6 +21,9 @@ Você assiste a esta batalha do campo: o acompanhante aqui não é o mesmo do jo
 You watch this battle from the field: Paper Mario 64 isn't linked on this device.
 Você assiste a esta batalha do campo: Paper Mario 64 não está vinculado neste aparelho.
 
+You watch this battle from the field: Super Paper Mario isn't linked on this device.
+Você assiste a esta batalha do campo: Super Paper Mario não está vinculado neste aparelho.
+
 You watch this battle from the field: this device is low on memory.
 Você assiste a esta batalha do campo: este aparelho está com pouca memória.
 

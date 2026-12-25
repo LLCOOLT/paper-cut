@@ -30,5 +30,5 @@ Carrie: un Pixl que montas. Planea sobre pinchos y agua.
 Hop on Carrie to hover over spikes and water.
 Súbete a Carrie para flotar sobre pinchos y agua.
 
-That's Carrie, a Pixl you can ride.<wait 150> She\nhovers over spikes and water\nlike they're nothing!<k><p>In battle she glides right over\nspiky enemies without a scratch.<k>
-Esa es Carrie, un Pixl para montar.\n<wait 150>¡Flota sobre pinchos y agua\ncomo si nada!<k><p>En combate se desliza sobre\nenemigos con pinchos\nsin un rasguño.<k>
+That's Carrie, a Pixl you can ride.\n<wait 150>She hovers over spikes and\nwater like they're nothing!<k><p>In battle she glides right over\nspiky enemies without a scratch.<k>
+Es Carrie, un Pixl para montar.\n<wait 150>¡Flota sobre pinchos y agua\ncomo si nada!<k><p>En combate se desliza sobre\nenemigos con pinchos\nsin un rasguño.<k>

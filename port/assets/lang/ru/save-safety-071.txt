@@ -1,0 +1,11 @@
+# Saves kept safe (chapters_aurora.c's kept story, saves.cpp's copy to another release). An English line, then its
+# translation, then a blank line. Keep %s as it is.
+
+The chapter can't start: your story couldn't be kept on this device.
+Глава не может начаться: не удалось сохранить вашу историю на этом устройстве.
+
+This save is in a replayed chapter, but its finished story isn't on this device.
+Это сохранение находится в повторяемой главе, но его пройденной истории нет на этом устройстве.
+
+Not copied: File %s. Its randomizer only works in the release it was made in.
+Не скопировано: файл %s. Его рандомайзер работает только в той версии, где создан.

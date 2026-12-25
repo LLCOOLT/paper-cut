@@ -31,4 +31,4 @@ Charge up and bring down the biggest smash of all.
 Laad op en breng de grootste klap van allemaal neer.
 
 %s can't hide.\nSwitch to %s.<k>
-%s kan zich niet verstoppen.\nWissel naar %s.<k>
+%s kan zich niet\nverstoppen.\nWissel naar %s.<k>

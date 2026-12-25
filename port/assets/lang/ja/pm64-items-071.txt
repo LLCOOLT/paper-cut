@@ -1,0 +1,172 @@
+# Paper Mario 64's badges and food in Paper Cut's own words, for when the linked game has no text in the game's language or none is linked (port/src/common/pm64_badges_pc.c, pm64_food_pc.c). A food's <M>, <F>, <N> or <PL...> is its gender for the game's articles, as on the disc
+
+Dizzy Stomp
+クラクラフミィ
+
+Power Quake
+ガツーンジシーン
+
+Damage Dodge
+ナイスデボウギョ
+
+Peekaboo
+HPマルミエ
+
+Pay-Off
+ダメージコイン
+
+Speedy Spin
+ハヤマワリーノ
+
+Spin Attack
+マワッテアタック
+
+Dizzy Attack
+クラクラアタック
+
+Attack FX A
+アタックFX　A
+
+Attack FX B
+アタックFX　B
+
+Attack FX C
+アタックFX　C
+
+Attack FX D
+アタックFX　D
+
+Attack FX E
+アタックFX　E
+
+Fried Shroom
+やきキノコ
+
+Nutty Cake
+ナッツケーキ
+
+Big Cookie
+ビッグクッキー
+
+Boiled Egg
+ゆでタマゴ
+
+Super Soda
+スーパーソーダ
+
+Yoshi Cookie
+ヨッシークッキー
+
+Deluxe Feast
+デラックスごはん
+
+Frozen Fries
+アイスフライ
+
+Potato Salad
+ポテトサラダ
+
+Hot Shroom
+ホットキノコ
+
+Bland Meal
+いまいちごはん
+
+Yummy Meal
+おいしいごはん
+
+Sweet Shroom
+あまキノコ
+
+Egg Missile
+タマゴミサイル
+
+Special Shake
+スペシャルシェイク
+
+Healthy Juice
+ヘルシージュース
+
+Lime Candy
+ライムキャンディ
+
+Lemon Candy
+レモンキャンディ
+
+Apple Pie
+アップルパイ
+
+Kooky Cookie
+へんてこクッキー
+
+Strange Cake
+ふしぎケーキ
+
+Iced Potato
+アイスポテト
+
+Goomnut
+クリボーナッツ
+
+Melon
+メロン
+
+Lime
+ライム
+
+Lemon
+レモン
+
+Apple
+りんご
+
+Strange Leaf
+ふしぎはっぱ
+
+Stinky Herb
+くさいハーブ
+
+Wear this to use Dizzy Stomp, a jump that can leave an enemy dizzy. It costs 2 FP.
+クラクラフミィが使えるようになります。敵をふらふらにすることがあるジャンプです。FPを2使います。
+
+A jump that can leave an enemy dizzy.
+敵をふらふらにすることがあるジャンプです。
+
+Wear this to use Mega Jump, a mighty stomp. It costs 6 FP.
+ドカーンジャンプが使えるようになります。強烈なふみつけです。FPを6使います。
+
+Wear this to use Mega Smash, a mighty hammer blow. It costs 6 FP.
+ドカーンナグーリが使えるようになります。強烈なハンマー攻撃です。FPを6使います。
+
+Wear this to use Power Quake and shake every enemy on the ground or ceiling. It costs 4 FP.
+ガツーンジシーンが使えるようになります。地上と天井の敵全員をゆらします。FPを4使います。
+
+Wear this to use Mega Quake and rock every enemy on the ground or ceiling. It costs 7 FP.
+ウルトラジシーンが使えるようになります。地上と天井の敵全員を激しくゆらします。FPを7使います。
+
+Lets you use three items in one turn. It costs 6 FP.
+1ターンにアイテムを3つ使えます。FPを6使います。
+
+A well-timed guard takes 1 more off the damage.
+タイミングよくガードすると受けるダメージがさらに1減ります。
+
+Shows every enemy's HP in battle.
+バトルで敵全員のHPが見えます。
+
+Pays you coins after a battle for the damage you took.
+バトルのあと、受けたダメージの分だけコインがもらえます。
+
+Mario's Spin Dash goes farther.
+マリオのスピンダッシュが遠くまで届きます。
+
+Mario's Spin Dash defeats weaker enemies on the spot.
+マリオのスピンダッシュで弱い敵をその場で倒します。
+
+Mario's Spin Dash makes an enemy dizzy before the battle.
+マリオのスピンダッシュでバトルの前に敵をふらふらにします。
+
+Cures your ailments and restores %d FP.
+状態異常を治し、FPが%d回復します。
+
+Restores %d FP. Electrifies you, hides you or puts you to sleep.
+FPが%d回復します。ビリビリ、スケスケ、またはねむり状態になります。

@@ -73,8 +73,17 @@ Lijst tonen
 The board's answer wasn't understood.
 Het antwoord van de lijst werd niet begrepen.
 
+This version's results board isn't available yet. No time was sent.
+De uitslagenlijst van deze versie is nog niet beschikbaar. Er is geen tijd verstuurd.
+
 Today's seed, rules and board: on the full page's Modes tab.
 De seed, regels en lijst van vandaag: op het tabblad Modi van de volledige pagina.
 
 (you)
 (jij)
+
+This file doesn't count
+Dit bestand telt niet mee
+
+This file has a daily seed, but not the day's other choices: its time doesn't count for the day.
+Dit bestand heeft een dagelijkse seed, maar niet de andere keuzes van die dag: de tijd telt niet mee voor de dag.

@@ -1,0 +1,7 @@
+# ledge-drops: see tools/port/gen_lang.py
+
+Ledge drops
+Pular parapeitos
+
+Where the remake lets Mario jump over a railing on a balcony or stairs and drop to the floor below, the walls over the railing are gone. Walking still stops at the railing.
+Onde o remake deixa Mario pular o parapeito de uma sacada ou de uma escada e cair no andar de baixo, as paredes acima do parapeito somem. Andando, o parapeito ainda o detém.

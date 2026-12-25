@@ -1,0 +1,7 @@
+# ledge-drops: see tools/port/gen_lang.py
+
+Ledge drops
+난간 뛰어내리기
+
+Where the remake lets Mario jump over a railing on a balcony or stairs and drop to the floor below, the walls over the railing are gone. Walking still stops at the railing.
+리메이크에서 마리오가 발코니나 계단의 난간을 뛰어넘어 아래층으로 내려갈 수 있는 곳에서는 난간 위의 벽이 사라집니다. 걸어가면 여전히 난간에서 멈춥니다.

@@ -1,0 +1,172 @@
+# Paper Mario 64's badges and food in Paper Cut's own words, for when the linked game has no text in the game's language or none is linked (port/src/common/pm64_badges_pc.c, pm64_food_pc.c). A food's <M>, <F>, <N> or <PL...> is its gender for the game's articles, as on the disc
+
+Dizzy Stomp
+Dizzy Stomp
+
+Power Quake
+Power Quake
+
+Damage Dodge
+Damage Dodge
+
+Peekaboo
+Peekaboo
+
+Pay-Off
+Pay-Off
+
+Speedy Spin
+Speedy Spin
+
+Spin Attack
+Spin Attack
+
+Dizzy Attack
+Dizzy Attack
+
+Attack FX A
+Attack FX A
+
+Attack FX B
+Attack FX B
+
+Attack FX C
+Attack FX C
+
+Attack FX D
+Attack FX D
+
+Attack FX E
+Attack FX E
+
+Fried Shroom
+볶은 버섯
+
+Nutty Cake
+견과 케이크
+
+Big Cookie
+큰 쿠키
+
+Boiled Egg
+삶은 달걀
+
+Super Soda
+슈퍼 소다
+
+Yoshi Cookie
+요시 쿠키
+
+Deluxe Feast
+호화 만찬
+
+Frozen Fries
+얼음 감자튀김
+
+Potato Salad
+감자 샐러드
+
+Hot Shroom
+매운 버섯
+
+Bland Meal
+밍밍한 식사
+
+Yummy Meal
+맛있는 식사
+
+Sweet Shroom
+달콤한 버섯
+
+Egg Missile
+달걀 미사일
+
+Special Shake
+특제 셰이크
+
+Healthy Juice
+건강 주스
+
+Lime Candy
+라임 사탕
+
+Lemon Candy
+레몬 사탕
+
+Apple Pie
+애플파이
+
+Kooky Cookie
+괴짜 쿠키
+
+Strange Cake
+이상한 케이크
+
+Iced Potato
+얼린 감자
+
+Goomnut
+굼바 열매
+
+Melon
+멜론
+
+Lime
+라임
+
+Lemon
+레몬
+
+Apple
+사과
+
+Strange Leaf
+이상한 잎
+
+Stinky Herb
+냄새나는 풀
+
+Wear this to use Dizzy Stomp, a jump that can leave an enemy dizzy. It costs 2 FP.
+착용하면 적을 어지럽게 할 수 있는 점프 Dizzy Stomp를 쓸 수 있습니다. FP 2 소비.
+
+A jump that can leave an enemy dizzy.
+적을 어지럽게 할 수 있는 점프입니다.
+
+Wear this to use Mega Jump, a mighty stomp. It costs 6 FP.
+착용하면 강력한 밟기 Mega Jump를 쓸 수 있습니다. FP 6 소비.
+
+Wear this to use Mega Smash, a mighty hammer blow. It costs 6 FP.
+착용하면 강력한 해머 공격 Mega Smash를 쓸 수 있습니다. FP 6 소비.
+
+Wear this to use Power Quake and shake every enemy on the ground or ceiling. It costs 4 FP.
+착용하면 땅과 천장의 모든 적을 흔드는 Power Quake를 쓸 수 있습니다. FP 4 소비.
+
+Wear this to use Mega Quake and rock every enemy on the ground or ceiling. It costs 7 FP.
+착용하면 땅과 천장의 모든 적을 뒤흔드는 Mega Quake를 쓸 수 있습니다. FP 7 소비.
+
+Lets you use three items in one turn. It costs 6 FP.
+한 턴에 아이템을 세 개 쓸 수 있습니다. FP 6 소비.
+
+A well-timed guard takes 1 more off the damage.
+타이밍에 맞춰 막으면 대미지가 1 더 줄어듭니다.
+
+Shows every enemy's HP in battle.
+전투에서 모든 적의 HP를 보여 줍니다.
+
+Pays you coins after a battle for the damage you took.
+전투가 끝나면 받은 대미지만큼 코인을 줍니다.
+
+Mario's Spin Dash goes farther.
+마리오의 스핀 대시가 더 멀리 갑니다.
+
+Mario's Spin Dash defeats weaker enemies on the spot.
+마리오의 스핀 대시로 약한 적을 바로 쓰러뜨립니다.
+
+Mario's Spin Dash makes an enemy dizzy before the battle.
+마리오의 스핀 대시가 전투 전에 적을 어지럽게 합니다.
+
+Cures your ailments and restores %d FP.
+상태 이상을 고치고 FP %d 회복.
+
+Restores %d FP. Electrifies you, hides you or puts you to sleep.
+FP %d 회복. 몸에 전기를 두르거나, 숨거나, 잠들게 합니다.

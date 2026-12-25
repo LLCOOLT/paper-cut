@@ -1,0 +1,25 @@
+# Texture packs in Mods > Browse: the Japanese lines in the JP release font's letters (ja/texbrowse.txt). An English line, then its translation, then a blank line.
+
+%d of %d texture packs
+%d / %d こ　テクスチャパック
+
+No texture pack matches the search.
+さがした　テクスチャパックは　ありません
+
+No texture packs listed yet.
+まだ　テクスチャパックは　ありません
+
+For your linked games: each one's own textures.
+リンクした　ゲームよう：それぞれの　ゲームの　テクスチャです
+
+Installed %s for %s.
+%sを　%sように　インストールしました
+
+Replaced %s for %s (the old one is in mods_old).
+%sを　%sように　とりかえました（ふるいものは　mods_old に　あります）
+
+%s: can't be put in the textures folder: %s
+%s：テクスチャフォルダに　おけません：%s
+
+Texture packs on GameBanana for this game and the games you've linked. Get opens the pack's page in your web browser; you download it there yourself.
+この　ゲームと　リンクした　ゲームの　GameBanana の　テクスチャパックです　『にゅうしゅ』で　パックの　ページを　Webブラウザで　ひらきます　ダウンロードは　そこで　ごじぶんで　どうぞ

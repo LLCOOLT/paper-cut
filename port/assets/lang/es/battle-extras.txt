@@ -616,7 +616,7 @@ two Spike Tops
 dos Punzones
 
 Air Raid
-Ataque aéreo
+Ataque Aéreo
 
 Clip both their wings, then they're grounded.
 Córtales las alas a los dos y se quedarán en el suelo.

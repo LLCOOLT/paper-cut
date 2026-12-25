@@ -1,0 +1,28 @@
+# Who's speaking's Name tag and the names its tags give (port/settings/features/who_speaks_tag.cpp, port/src/common/who_speaks_pc.c). An English line, then its translation, then a blank line.
+
+Name tag
+이름표
+
+Which corner of the speech balloon Who's speaking puts the name on. It steps aside from the balloon's tail.
+말하는 사람이 이름을 말풍선의 어느 모서리에 표시할지 정합니다. 말풍선 꼬리는 피해 갑니다.
+
+Reporter
+기자
+
+Merlon
+Merlon
+
+Jolene
+Jolene
+
+Toadette
+Toadette
+
+Mover
+이동꾼
+
+Cameraman
+카메라맨
+
+Novelist
+소설가

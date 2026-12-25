@@ -550,8 +550,8 @@ Keeps a save state of each room and battle as you enter it; on the Game Over scr
 Remake balance
 リメイク版のバランス
 
-The remake's battle numbers: Star Power fills as it does there (more from the crowd; less from commands, Danger and BINGO), Power Bounce's timing narrows twice as fast, First Attack costs 0 BP, and Hammer Throw always does 2 damage, through defense.
-スターパワーの増え方がリメイク版と同じ（観客からは多く、アクションコマンド・ピンチ・ビンゴからは少なく）、レンゾクジャンプのタイミングがせまくなる速さが2倍、ヤッツケアタックがＢＰ0、ハンマーナゲールが防御力を無視して固定2ダメージ。
+The remake's battle numbers: Star Power fills as it does there (more from the crowd; less from commands, Danger and BINGO), First Attack costs 0 BP, and Hammer Throw goes through defense, equally strong with every hammer.
+スターパワーの増え方がリメイク版と同じ（観客からは多く、アクションコマンド・ピンチ・ビンゴからは少なく）、ヤッツケアタックがＢＰ0、ハンマーナゲールが防御力を無視し、どのハンマーでも同じ強さ。
 
 Pit of 100 Trials extras
 １００階ダンジョンのおまけ
@@ -1053,8 +1053,8 @@ The game crashed last time
 Copy report
 レポートをコピー
 
-Your saves are kept the same as in a folder in iCloud Drive (pick the TTYD folder the Mac version uses to share them). The newer copy of each save wins; replaced saves are kept in Backups.
-セーブをiCloud Driveのフォルダーと同じに保ちます（共有するには、Mac版が使うTTYDフォルダーを選んでください）。各セーブは新しい方が残り、置きかえたセーブはBackupsに残ります。
+Your saves are kept the same as in a folder in iCloud Drive (pick the TTYD folder the Mac version uses to share them). When both copies changed, you're asked which to keep; the other is kept in Backups.
+セーブをiCloud Driveのフォルダーと同じに保ちます（共有するには、Mac版が使うTTYDフォルダーを選んでください）。両方が変わっていたら、どちらを残すかたずねます。もう一方はバックアップに残ります。
 
 Choose another iCloud Drive folder
 別のiCloud Driveフォルダーを選ぶ
@@ -1062,11 +1062,11 @@ Choose another iCloud Drive folder
 Choose an iCloud Drive folder
 iCloud Driveフォルダーを選ぶ
 
-Your saves are kept the same as in iCloud Drive's TTYD folder (choose that folder on an iPhone or iPad to share them). The newer copy of each save wins; replaced saves are kept in Backups.
-セーブをiCloud DriveのTTYDフォルダーと同じに保ちます（共有するには、iPhoneかiPadでそのフォルダーを選んでください）。各セーブは新しい方が残り、置きかえたセーブはBackupsに残ります。
+Your saves are kept the same as in iCloud Drive's TTYD folder (choose that folder on an iPhone or iPad to share them). When both copies changed, you're asked which to keep; the other is kept in Backups.
+セーブをiCloud DriveのTTYDフォルダーと同じに保ちます（共有するには、iPhoneかiPadでそのフォルダーを選んでください）。両方が変わっていたら、どちらを残すかたずねます。もう一方はバックアップに残ります。
 
-Your saves are kept the same as in a folder a sync service keeps the same across computers: OneDrive, Dropbox, Google Drive, Syncthing, or iCloud for Windows' iCloud Drive (its TTYD folder, to share them with a Mac or an iPhone). The newer copy of each save wins; replaced saves are kept in Backups.
-セーブを、同期サービスがコンピューター間で同じに保つフォルダーと同じに保ちます：OneDrive、Dropbox、Google Drive、Syncthing、またはWindows用iCloudのiCloud Drive（MacやiPhoneと共有するにはそのTTYDフォルダー）。各セーブは新しい方が残り、置きかえたセーブはBackupsに残ります。
+Your saves are kept the same as in a folder a sync service keeps the same across computers: OneDrive, Dropbox, Google Drive, Syncthing, or iCloud for Windows' iCloud Drive (its TTYD folder, to share them with a Mac or an iPhone). When both copies changed, you're asked which to keep; the other is kept in Backups.
+セーブを、同期サービスがコンピューター間で同じに保つフォルダーと同じに保ちます：OneDrive、Dropbox、Google Drive、Syncthing、またはWindows用iCloudのiCloud Drive（MacやiPhoneと共有するにはそのTTYDフォルダー）。両方が変わっていたら、どちらを残すかたずねます。もう一方はバックアップに残ります。
 
 Save states are not available in this build yet.
 ステートセーブは、このビルドではまだ使えません。
@@ -1885,17 +1885,17 @@ Luigi's partners
 ルイージの仲間
 
 Luigi's partners from the start
-Luigi's partners from the start
+最初からルイージの仲間
 
 Luigi's partners from his stories (Blooey, Jerry, Torque, Hayzee, Screamy and Patty) join you in the main game. Find each in Rogueport and talk to him. They have their own Party tab and Partner wheel set, and each one does the field job of the partner whose place he takes.
-Luigi's partners from his stories (Blooey, Jerry, Torque, Hayzee, Screamy and Patty) join you in the main game. Find each in Rogueport and talk to him. They have their own Party tab and Partner wheel set, and each one does the field job of the partner whose place he takes.
+ルイージの物語の仲間（Blooey、Jerry、Torque、Hayzee、Screamy、Patty）が本編で仲間になります。ゴロツキタウンでそれぞれを見つけて話しかけてください。専用のなかまタブと仲間ホイールがあり、それぞれ入れかわる仲間のフィールドでの役目をこなします。
 
 All of Luigi's partners join with their Thousand-Year Door partners, without talking to them first. One who has joined stays.
-All of Luigi's partners join with their Thousand-Year Door partners, without talking to them first. One who has joined stays.
+ルイージの仲間全員が、話しかけなくても1000年のトビラの仲間といっしょに加わります。一度加わった仲間はそのままです。
 
 Turn on Luigi's partners and his friends in Rogueport can join you: Settings, Adventure, or the Luigi's partners pack in Presets.
 Turn on Luigi's partners and his friends in Rogueport can join you: Settings, Adventure, or the Luigi's partners pack in Presets.
 
 Blooey, Jerry, Torque, Hayzee, Screamy and Patty, found in Rogueport.
-Blooey, Jerry, Torque, Hayzee, Screamy and Patty, found in Rogueport.
+ゴロツキタウンで見つかる Blooey、Jerry、Torque、Hayzee、Screamy、Patty。
 

@@ -36,3 +36,8 @@ portable.txtを削除できませんでした：
 Could not write it: 
 書き込めませんでした：
 
+There is a User folder beside the program already, with saves and settings of its own. It is kept whole, under a name with today's date. To use that one again instead: close the game and put an empty file named portable.txt beside the program.
+プログラムの横には、別のセーブと設定が入ったUserフォルダーがすでにあります。中身はそのまま、今日の日付が付いた名前で残されます。そちらをもう一度使うには、ゲームを閉じて、portable.txtという名前の空のファイルをプログラムの横に置いてください。
+
+The User folder that was there is kept whole beside it: %s. To go back to it: close the game, rename User, then name that folder User.
+元のUserフォルダーは、中身をそのままに横に残してあります：%s。戻すには、ゲームを閉じてUserの名前を変え、そのフォルダーの名前をUserにしてください。

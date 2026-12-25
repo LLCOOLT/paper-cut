@@ -1,0 +1,7 @@
+# Even frame pacing (Display > Frame rate; port/settings/features/display.cpp): an English line, then its translation, then a blank line (Español)
+
+Even frame pacing
+Ritmo de fotogramas uniforme
+
+A frame that is ready early waits a moment for its turn, so frames reach the screen evenly spaced: smoother motion, for a millisecond or two more delay.
+Un fotograma que está listo antes de tiempo espera un momento su turno, para que los fotogramas lleguen a la pantalla a intervalos iguales: movimiento más fluido, a cambio de uno o dos milisegundos más de retraso.

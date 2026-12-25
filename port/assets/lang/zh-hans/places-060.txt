@@ -14,12 +14,12 @@ The cannon to the Moon after the ending
 通关后的月球大炮
 
 Once the game is beaten, Fahr Outpost's mayor offers the cannon again: Mario flies to the Moon and lands by its first crater. The story stays as it was.
-通关游戏后，Fahr Outpost 的村长会再次提供大炮：马力欧飞往月亮，降落在第一个陨石坑旁。剧情保持不变。
+通关游戏后，边境之村的村长会再次提供大炮：马力欧飞往月亮，降落在第一个陨石坑旁。剧情保持不变。
 
 After the ending, Fahr Outpost's cannon flies Mario to the Moon again; on or off: Extras > After the story.
-通关后，Fahr Outpost 的大炮可以再次把马力欧送上月亮；开关：额外内容 > 通关后。
+通关后，边境之村的大炮可以再次把马力欧送上月亮；开关：额外内容 > 通关后。
 
-Shall we fire you to the Moon again?
+Shall we fire you\nto the Moon again?
 要再把你发射到月亮上去吗？
 
 Fire away!

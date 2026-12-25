@@ -38,3 +38,12 @@ Colocar as configurações de %s no lugar das suas? Antes, as suas são salvas.
 
 Put them in
 Aplicar
+
+The zip couldn't be saved there. Try again, or copy the report as text.
+Não foi possível salvar o zip aí. Tente de novo ou copie o relatório como texto.
+
+Copy as text
+Copiar como texto
+
+The report is on your clipboard: paste it where you were asked for it.
+O relatório está na área de transferência: cole onde pediram.

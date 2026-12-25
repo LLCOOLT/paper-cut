@@ -64,12 +64,6 @@ W przedmiotach i odznakach menu Start Lewo i Prawo zmieniają stronę (za krawę
 In Bowser's side-scrolling stages, {Y} on the pause screen plays the stage again from its start (a save state taken as it begins). From the next stage.
 W bocznych etapach Bowsera {Y} na ekranie pauzy zaczyna etap od nowa (stan zapisany na jego początku). Od następnego etapu.
 
-Which tracks the Jukebox lists: those heard on this file; also a share of the list for each Shine Sprite found (all with the last); or every track.
-Które utwory zawiera Jukebox: usłyszane w tym pliku; część listy za każdy znaleziony Shine Sprite (wszystkie z ostatnim); lub wszystkie.
-
-The Journal sells a hint for 10 coins: where a Star Piece or Shine Sprite is still hidden, in this area first.
-Dziennik sprzedaje podpowiedź za 10 monet: gdzie wciąż ukryty jest Star Piece lub Shine Sprite, najpierw w tym obszarze.
-
 Shorter Glitz Pit and train trips
 Krótsze Glitz Pit i podróże pociągiem
 
@@ -124,5 +118,5 @@ Z torby
 From storage
 Z magazynu
 
-Sell from your bag or from storage?
-Sprzedać z torby czy z magazynu?
+Sell from your bag\nor from storage?
+Sprzedać z torby\nczy z magazynu?

@@ -10,7 +10,7 @@ All
 Tous
 
 With your Paper Mario ROM linked: the story's fights can have Paper Mario's own enemies that fit the area (Goombas and Koopas in Petal Meadows, Dry Bones in the Palace...), wandering in the field as their sprites and fighting with Paper Mario's HP and attack scaled to the chapter. Mixed: some fights, the same ones every time; All: every fight they fit. Bosses and story-scripted fights stay as they are. From the next room.
-Avec ta ROM de Paper Mario liée : les combats de l'histoire peuvent avoir les propres ennemis de Paper Mario qui vont avec la zone (Goombas et Koopas dans la Prairie Pétales, Skelerex au Palais...), qui se promènent sur le terrain sous leurs sprites et combattent avec les PV et l'attaque de Paper Mario, ajustés au chapitre. Mélangés : certains combats, toujours les mêmes ; Tous : chaque combat qui leur va. Les boss et les combats imposés par l'histoire restent tels quels. À partir de la salle suivante.
+Avec ta ROM de Paper Mario liée : les combats de l'histoire peuvent avoir les propres ennemis de Paper Mario qui vont avec la zone (Goombas et Koopas dans la Plaine Dragobé, Skelerex au Palais...), qui se promènent sur le terrain sous leurs sprites et combattent avec les PV et l'attaque de Paper Mario, ajustés au chapitre. Mélangés : certains combats, toujours les mêmes ; Tous : chaque combat qui leur va. Les boss et les combats imposés par l'histoire restent tels quels. À partir de la salle suivante.
 
 Paper Mario 64 bosses
 Boss de Paper Mario 64

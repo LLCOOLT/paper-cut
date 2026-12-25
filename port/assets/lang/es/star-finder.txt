@@ -1,0 +1,14 @@
+# star-finder: the Star Finder badge (star_finder_pc.c, star_finder.cpp); see tools/port/gen_lang.py
+
+Star Finder
+Buscaestrellas
+
+Chimes near Star Pieces and Shine Sprites not yet found.
+Suena cerca de Piezas Estrella y Soles sin encontrar.
+
+Dazzle in Rogueport's underground gives you the Star Finder badge (1 BP). Worn, it chimes near a Star Piece or Shine Sprite of the room not found yet, faster the closer you get.
+Lucio, en los bajos fondos de Villa Viciosa, te da la medalla Buscaestrellas (1 PM). Puesta, suena cerca de una Pieza Estrella o un Sol de la sala aún sin encontrar, más rápido cuanto más te acercas.
+
+Dazzle has a badge that chimes near Star Pieces and Shine Sprites not found yet: Settings, Extras, New badges and dishes.
+Lucio tiene una medalla que suena cerca de Piezas Estrella y Soles aún sin encontrar: Ajustes, Extras, Medallas y platos nuevos.
+

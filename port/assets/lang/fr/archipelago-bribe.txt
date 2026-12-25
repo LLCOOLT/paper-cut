@@ -1,0 +1,74 @@
+# Archipelago: Grubba's bribe (port/include/port/ap_bribe.h, port/src/common/ap_bribe_pc.c) (Français)
+
+Gonzales! Looking for a little shortcut, huh? I like it!<p>You're No. %d right now. Grease my palm, and I'll put you wherever you want on the board.
+Gonzales ! On cherche un petit raccourci, hein ? Ça me plaît !<p>Tu es N° %d en ce moment. Graisse-moi la patte, et je te mets où tu veux au classement.
+
+So, where do you wanna be?<o>
+Alors, tu veux être où ?<o>
+
+Pleasure doing business! You're No. %d now. And hey... this never happened, got it?<k>
+Un plaisir de faire affaire ! Tu es N° %d maintenant. Et hé... il ne s'est rien passé, compris ?<k>
+
+Heh, your pockets are a little light, Gonzales. Come back with more coins!<k>
+Hé, tes poches sont un peu légères, Gonzales. Reviens avec plus de pièces !<k>
+
+Suit yourself! My door's always open... for the right price.<k>
+Comme tu veux ! Ma porte est toujours ouverte... pour le bon prix.<k>
+
+Mr. Grubba's old arrangement? The office still honors it, I'm afraid.<p>You're No. %d at the moment.
+Le vieil arrangement de M. Grubba ? Le bureau l'honore toujours, hélas.<p>Tu es N° %d en ce moment.
+
+Which place would you like?<o>
+Quelle place veux-tu ?<o>
+
+Done. You're No. %d now. Please don't make a habit of this.<k>
+C'est fait. Tu es N° %d maintenant. N'en prends pas l'habitude, s'il te plaît.<k>
+
+You don't have enough coins, I'm afraid.<k>
+Tu n'as pas assez de pièces, hélas.<k>
+
+Very well.<k>
+Très bien.<k>
+
+Busy, busy! Go out there and win me some matches, Gonzales!<k>
+Débordé, débordé ! Va donc me gagner quelques combats, Gonzales !<k>
+
+Moving up or down is free.
+Monter ou descendre est gratuit.
+
+Moving up costs %d coins a place. Moving down is free.
+Monter coûte %d pièces par place. Descendre est gratuit.
+
+Moving down costs %d coins a place. Moving up is free.
+Descendre coûte %d pièces par place. Monter est gratuit.
+
+Moving up or down costs %d coins a place.
+Monter ou descendre coûte %d pièces par place.
+
+
+No. %d to %d
+N° %d à %d
+
+Never mind
+Laisse tomber
+
+No. %d: %d coins
+N° %d : %d pièces
+
+No. %d: free
+N° %d : gratuit
+
+No. %d, then. That's %d coins.<o>
+N° %d, donc. Ça fera %d pièces.<o>
+
+No. %d, then. That one's free.<o>
+N° %d, donc. Celle-là est gratuite.<o>
+
+Pay
+Payer
+
+Don't pay
+Ne pas payer
+
+Go ahead
+Vas-y

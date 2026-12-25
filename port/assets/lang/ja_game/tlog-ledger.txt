@@ -1,0 +1,62 @@
+# Defeat counts and Where it's sold (port/include/port/tlog_ledger.h)
+
+Defeated:
+たおした　かず
+
+Defeated: %d
+たおした　かず　%d
+
+Sold:
+うりば：
+
+%s %d coins
+%s　%dコイン
+
+%s %d Star Pieces
+%s　ほしのかけら%dこ
+
+%s %d Piantas
+%s　チップ%dまい
+
+Westside
+ウエストサイド
+
+Howz of Badges
+バッジショップ
+
+Charlieton in the Pit
+100かいダンジョンの　チャーリトン
+
+Merchant
+しょうにん
+
+Dazzle
+ダズル
+
+Pianta Parlor
+ゆうぎ場
+
+Defeat counts
+たおした　かず
+
+Each Tattle Log page says how many of that foe this file has defeated. At 100 its picture gets a gold frame. The Paper Mario 64, Super Paper Mario and Sticker Star pages too.
+モンスターずかんの　ページに　このファイルで　その　てきを　たおした　かずが　でます　100に　なると　えの　わくが　きんいろに　なります　ペーパーマリオ64や　スーパーペーパーマリオ　ステッカースターの　ページも　おなじです
+
+Where sold
+うりば
+
+An item's or badge's description ends with the shops that sell it and their prices, as each shop last had it on this file. Every shop adds the shops not visited yet, except on a randomizer or Archipelago file.
+アイテムや　バッジの　せつめいの　さいごに　それを　うっている　おみせと　ねだんが　でます　このファイルで　さいごに　いったときの　しなぞろえです　『すべての　おみせ』は　まだ　いっていない　おみせも　だします（ランダマイザーや　Archipelagoの　ファイルを　のぞく）
+
+Shops visited
+いった　おみせ
+
+Every shop
+すべての　おみせ
+
+Each Tattle Log page counts the foes of its kind this file has defeated, and turns gold at 100.
+モンスターずかんの　ページが　このファイルで　たおした　てきを　かぞえて　100で　きんいろに　なります
+
+Item and badge descriptions list the shops that sell them and their prices.
+アイテムと　バッジの　せつめいに　うっている　おみせと　ねだんが　でます
+

@@ -1,0 +1,28 @@
+# Tattle Log, Paper Mario 64 page: the newcomers' own Tattles, their place and line (port/src/common/pm64_newcomers_pc.c, port/src/aurora/pm64_journal_aurora.c) (日本語, the JP release's font). An English line, then its translation, then a blank line.
+
+That's a Groove Guy. It's a Shy Guy who just can't stop dancing! It tackles, or it twirls so fast that the spin hits all of us at once. Take it down before it finds its rhythm. ...Its footwork is actually pretty good, though.
+これは　おどるのが　やめられない　ヘイホーの　なかまだよ！　タックルしてくるか　すごい　はやさで　くるくる　まわって　みんなに　いっぺんに　あててくるの　リズムに　のられるまえに　たおしちゃおう　・・・ステップは　けっこう　うまいんだけどね
+
+That's a Spy Guy, a Shy Guy dressed up to sneak around in the bushes. Some keep their distance and shoot a slingshot, others run up and bonk you with a mallet. Look at what it's holding and you'll know which!
+これは　しげみに　かくれるための　かっこうを　した　ヘイホーの　なかま　はなれた　ところから　パチンコを　うってくるのと　はしってきて　ハンマーで　なぐってくるのが　いるの　もっている　ものを　みれば　どっちか　わかるよ！
+
+That's a Pyro Guy. It's a Shy Guy that's on fire... all the time! Its tackle burns, and it hits a lot harder than the plain ones. Get rid of it first, before it singes somebody.
+これは　いつも　もえている　ヘイホーの　なかま！　タックルが　やけどするし　ふつうの　ヘイホーより　ずっと　つよく　あたるの　だれかが　こがされるまえに　まっさきに　たおしちゃおう
+
+That's a Medi Guy, a Shy Guy with a propeller who plays doctor. Once it's hurt, it patches itself right back up, so don't spread your hits around: finish it off in one go. Its own swoop barely stings.
+これは　プロペラで　とぶ　おいしゃさんごっこが　すきな　ヘイホーの　なかま　ケガを　すると　じぶんで　かいふくしちゃうから　こうげきを　ばらけさせないで　いっきに　たおしてね　じぶんの　たいあたりは　ぜんぜん　いたくないよ
+
+That's a Clubba. They're big, tough guards who swing a huge spiked club, and that swing really hurts. They aren't that hard to knock over, though. Hit it hard and fast, before it gets a second swing in.
+これは　おおきくて　タフな　みはりの　へいし　トゲつきの　おおきな　こんぼうを　ふりまわすの　あれは　ほんとうに　いたいよ　でも　たおすのは　そんなに　むずかしくないの　2かいめを　ふられるまえに　つよく　すばやく　こうげきして！
+
+That's a Duplighost. Where it comes from, it disguises itself as your friends to trick you! This one just leaps at you in a big flying tackle. It has a lot of HP for a ghost, so get ready for a long fight.
+これは　おばけの　なかま　もといた　せかいでは　あなたの　なかまに　ばけて　だましてくるんだって！　このこは　おおきく　ジャンプして　たいあたりしてくるだけ　おばけにしては　HPが　おおいから　ながい　たたかいに　なるよ
+
+That's a Spear Guy, a Shy Guy from the jungle with a mask and a long spear. It runs straight up to you and jabs. It has to come close to hit, so give it a good whack while it's in reach!
+これは　ジャングルに　すむ　ヘイホーの　なかま　おめんを　かぶって　ながい　ヤリを　もっているの　まっすぐ　はしってきて　ヤリで　つついてくるよ　ちかくに　こないと　こうげきできないから　とどくうちに　おもいきり　たたいちゃおう！
+
+Not met yet. It joins fights in the Pit of 100 Trials from floor %d on, and in Master Quest from chapter %d on.
+まだ　あっていません！　100かいダンジョンでは　%dかいから　マスタークエストでは　だい%dしょうから　バトルに　くわわります
+
+Fights with its own moves
+じぶんの　わざで　たたかう

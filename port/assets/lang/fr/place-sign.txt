@@ -1,0 +1,10 @@
+# The small place sign (port/settings/features/place_names.cpp; 0.7.1): an English line, then its translation, then a blank line.
+
+Banner
+Bannière
+
+Small sign
+Petit panneau
+
+The area's name each time you walk into one, not only the first: the big banner, or a small sign at the edge, as in the remake.
+Le nom de la zone à chaque entrée, pas seulement la première : la grande bannière ou un petit panneau au bord, comme dans le remake.

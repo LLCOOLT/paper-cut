@@ -99,26 +99,14 @@ Combinar
 Split back
 Separar
 
-Left and right: the game's badges in the bag. {A}: the next.
-Izquierda y derecha: las medallas del juego que tienes. {A}: la siguiente.
-
-The badge whose effects join the first's.
-La medalla cuyos efectos se suman a los de la primera.
-
 Coins (10 a BP of the result) or Star Pieces (one for every two BP).
 Monedas (10 por PM del resultado) o Piezas Estrella (una por cada dos PM).
 
 One badge that does both: their BP together, a quarter off. {A} twice.
 Una medalla que hace ambas cosas: sus PM juntos, un cuarto menos. {A} dos veces.
 
-Left and right: the combined badges in the bag. {A}: the next.
-Izquierda y derecha: las medallas combinadas que tienes. {A}: la siguiente.
-
 Gives back its two badges, free. {A} twice.
 Devuelve sus dos medallas, gratis. {A} dos veces.
-
-%s, %d BP
-%s, %d PM
 
 Star Pieces (%d held)
 Piezas Estrella (tienes %d)
@@ -141,3 +129,8 @@ Monedas (tienes %d)
 {X} Fuse badges
 {X} Fusionar medallas
 
+Pick one from the list.
+Elige una de la lista.
+
+No badges in the bag.
+No tienes medallas.

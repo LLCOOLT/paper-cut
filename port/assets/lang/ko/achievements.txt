@@ -122,10 +122,10 @@ Halfway Down
 절반 지점
 
 Reach the 50th floor of the Pit of 100 Trials.
-Pit of 100 Trials 50층 도달하기.
+100층 던전 50층 도달하기.
 
 Pit of 100 Trials
-Pit of 100 Trials
+100층 던전
 
 Defeat Bonetail at the bottom of the Pit.
 Pit 맨 아래에서 Bonetail 쓰러뜨리기.
@@ -158,13 +158,13 @@ Know Your Way Around
 길 좀 아는 사람
 
 Visit every room of Rogueport on its area map.
-지역 지도에서 Rogueport의 모든 방 방문하기.
+지역 지도에서 부랑배 타운의 모든 방 방문하기.
 
 Down Under
 지하 세계
 
 Visit every room of Rogueport's underground.
-Rogueport Underground의 모든 방 방문하기.
+부랑배 타운 지하의 모든 방 방문하기.
 
 Explorer
 탐험가
@@ -290,7 +290,7 @@ Crowd Favorite
 관객의 인기인
 
 Win 10 rounds in one endless Glitz Pit run.
-끝없는 Glitz Pit 한 번에 10라운드 승리하기.
+끝없는 투기장 한 번에 10라운드 승리하기.
 
 Rematch
 재대결

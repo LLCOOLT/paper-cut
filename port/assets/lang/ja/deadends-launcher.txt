@@ -1,8 +1,5 @@
 # deadends-launcher: see tools/port/gen_lang.py
 
-Put the disc image in this folder, then press Add again: %s
-ディスクイメージをこのフォルダーに入れてから、もう一度「追加」を押してください: %s
-
 The file picker didn't open (%s). Put the disc image in this folder, then press Add again: %s
 ファイル選択が開きませんでした（%s）。ディスクイメージをこのフォルダーに入れてから、もう一度「追加」を押してください: %s
 

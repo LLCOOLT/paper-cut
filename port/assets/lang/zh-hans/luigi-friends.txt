@@ -16,3 +16,179 @@ Dayzee剧场制作人。\n相信你，也相信每一个人。\n就是忍不住�
 
 A little Smorg from the white\nruin. Sees what's hidden.\nStartles easily. Very easily.
 来自白色废墟的小Smorg。\n能看见隐藏之物。\n很容易受惊。非常容易。
+
+# Ultra moves (12-17): Jerry's Demolition, Torque's Shell Drop
+
+Demolition
+爆破拆除
+
+Goes off through a foe's armor:\nits Defense drops for 2 turns.
+连同敌人的铠甲一起爆炸：\n2回合内防御力下降。
+
+Press the buttons as they\nappear to pack the charge!
+按出现的顺序按下按钮，\n把炸药填进去！
+
+Shell Drop
+甲壳坠落
+
+Drops out of the rafters onto\none foe. Flyers and spikes too.
+从高处砸向一个敌人。\n飞行的和带刺的敌人也行。
+
+Press <icon PAD_A 0.6 1 2 6> just as\nTorque hits!
+在Torque撞上的瞬间\n按下<icon PAD_A 0.6 1 2 6>！
+
+# Luigi's partners (12-17): their names, moves, help and action command lines (port/src/common/luigi_*_pc.c kText).
+# Partner names stay in English (GLOSSARY.md); keep tags like <icon PAD_A ...>, <k> and <p> as they are.
+
+Blooey
+Blooey
+
+Torpedo
+鱼雷
+
+Winds up and shoots head first\nat one foe, then bounces off.
+蓄力后头朝前冲向一个敌人，\n然后弹回来。
+
+Hold the Control Stick left to\nwind him up. Let go when the\nstar lights up!
+把摇杆推向左边给它蓄力，\n星星亮起时松开！
+
+Ink Squirt
+喷墨
+
+Inks every foe on the ground:\nthey get dizzy and can miss.
+向地面上的所有敌人喷墨：\n它们会眩晕，攻击可能落空。
+
+Tentacle Hold
+触手缠绕
+
+Wraps one foe up tight: it can't\nmove for a turn (two at Ultra).
+紧紧缠住一个敌人：它1回合\n无法行动（究极阶级为2回合）。
+
+Press <icon PAD_A 0.6 1 2 6> just as his\ntentacles close around\nthe foe!
+在触手缠住敌人的瞬间\n按下<icon PAD_A 0.6 1 2 6>！
+
+Ink Read
+墨水朗读
+
+Reads one foe out loud. Its HP\nshows from then on.
+大声念出一个敌人。\n之后会一直显示它的HP。
+
+Jerry
+Jerry
+
+Lit Fuse
+点燃引信
+
+Walks his lit fuse up to a foe\nand goes off. Spikes or not.
+带着点燃的引信走向敌人并爆炸。\n有刺也不怕。
+
+Hold <icon PAD_A 0.6 1 2 6> and let go when the\nfuse meter lights up!
+按住<icon PAD_A 0.6 1 2 6>，\n引信量表亮起时松开！
+
+Big Bang
+大爆炸
+
+Jerry swells up and bursts,\ncatching every foe in the blast.
+Jerry膨胀后爆开，\n爆炸波及所有敌人。
+
+Press <icon PAD_A 0.6 1 2 6> as fast as you can to\nfill the blast gauge!
+尽快连按<icon PAD_A 0.6 1 2 6>，\n填满爆炸量表！
+
+Jerry winds himself up and\ncharges Mario's next attack.
+Jerry给自己上紧发条，\n为马力欧的下次攻击蓄力。
+
+Rotate <icon STICK 0.6 0 12 -6> until the fuse\ncatches!
+转动<icon STICK 0.6 0 12 -6>，\n直到引信点燃！
+
+Torque
+Torque
+
+Shell Slide
+甲壳滑行
+
+Slides through every foe on the\nground. Flips shelled foes over.
+滑过地面上的所有敌人。\n能把带壳的敌人翻过来。
+
+Wrench Work
+扳手维修
+
+Tunes Mario up with his wrench.\nPress the buttons shown for HP.
+用扳手给马力欧调整一下。\n按下显示的按钮回复HP。
+
+Spike Guard
+尖刺防御
+
+Bristles over Mario: a foe that\nlands on him meets the spikes.
+在马力欧身上竖起尖刺：\n踩上来的敌人会被刺到。
+
+Press <icon PAD_A 0.6 1 2 6> when Torque's\nshell glints!
+在Torque的甲壳闪光时\n按下<icon PAD_A 0.6 1 2 6>！
+
+<system>\n<col 0000ffff>Tune-up</col>: stand by a broken\nmachine and press <icon PAD_X_ON 0.5 -20 35 -10>. Torque gets\nunder it with his wrench.\n<k>\n<p>\nTap <icon PAD_A 0.6 -20 34 -10> to keep him working\nuntil the gauge fills. A machine\nyou've fixed stays fixed.\n<k>
+<system>\n<col 0000ffff>维修</col>：站在坏掉的机器旁\n按下<icon PAD_X_ON 0.5 -20 35 -10>。Torque会\n拿着扳手钻到下面去。\n<k>\n<p>\n连按<icon PAD_A 0.6 -20 34 -10>让他一直工作，\n直到量表填满。\n修好的机器会一直保持修好。\n<k>
+
+Hayzee
+Hayzee
+
+Soft Shoe
+轻舞步
+
+A little footwork: hop over and\ntap one foe with a heel.
+一点小舞步：跳过去\n用脚跟轻点一个敌人。
+
+Press <icon PAD_A 0.6 1 2 6> just as he lands!
+在他落地的瞬间按下<icon PAD_A 0.6 1 2 6>！
+
+Sings every foe a slow, soft\nsong. Sleepy ones nod off.
+给所有敌人唱一首轻柔的慢歌。\n困倦的敌人会睡着。
+
+Press <icon PAD_A 0.6 1 2 6> on each beat,\nas the signals light up!
+信号亮起时，\n跟着节拍按下<icon PAD_A 0.6 1 2 6>！
+
+The spotlight swings back to\nMario: he gets another move.
+聚光灯转回马力欧：\n他可以再行动一次。
+
+Press <icon PAD_A 0.6 1 2 6> when the gauge\nswells into the band!
+量表涨到色带里时\n按下<icon PAD_A 0.6 1 2 6>！
+
+The crowd sings along, hitting\nevery foe. More crowd, more hit.
+观众一起合唱，打中所有敌人。\n观众越多，伤害越高。
+
+Mash <icon PAD_A 0.6 1 2 6> to get the crowd\nsinging!
+连按<icon PAD_A 0.6 1 2 6>，\n让观众唱起来！
+
+Lie Low
+隐身
+
+Lights off the Grass: the next\nhit on him misses. Once an act.
+草丛熄灯：下一次对他的攻击\n会落空。每幕一次。
+
+Sing it back:
+跟着唱：
+
+Screamy
+Screamy
+
+Swarm
+群袭
+
+Screamy darts at one foe, again\nand again: a hit for every light.
+Screamy一次又一次扑向一个敌人：\n每亮一盏灯就攻击一次。
+
+Press <icon PAD_A 0.6 1 2 6> each time a light\ncomes on!
+每次灯亮时\n按下<icon PAD_A 0.6 1 2 6>！
+
+Scream
+尖叫
+
+A scream so loud that foes may\nrun away, or freeze for a turn.
+尖叫声大到敌人可能逃跑，\n或者僵住1回合。
+
+Hold <icon PAD_A 0.6 1 2 6> to fill the gauge, but\nlet go while the button is down!
+按住<icon PAD_A 0.6 1 2 6>填满量表，\n但要在按钮按下时松开！
+
+Shade
+暗影
+
+Hides Mario in Screamy's shadow:\nfoes may miss him for a turn.
+把马力欧藏进Screamy的影子里：\n1回合内敌人可能打不中他。

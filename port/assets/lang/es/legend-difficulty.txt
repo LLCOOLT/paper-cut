@@ -1,0 +1,28 @@
+# legend-difficulty: the Legend difficulty (port/include/port/legend_mode.h); see tools/port/gen_lang.py
+
+Legend
+Leyenda
+
+Enemies have triple HP, hit three times as hard and use their Master Quest moves; only a Superguard fully blocks, 3 items a battle, no running from bosses, no retry. A file played on it from the start earns its mark.
+Los enemigos tienen el triple de PC, golpean tres veces más fuerte y usan sus movimientos de Master Quest; solo una Súper Defensa bloquea del todo, 3 objetos por combate, no se puede huir de los jefes y no hay reintento. Un archivo jugado así desde el principio gana su marca.
+
+Legend (enemy HP 300 %, attacks 300 %)
+Leyenda (PC enemigos 300 %, ataques 300 %)
+
+How much HP enemies have and how hard they hit. Custom uses the two sliders below. Legend adds Master Quest moves, weaker Guards, 3 items a battle, no running from bosses and no retry. HP changes from the next battle.
+Cuántos PC tienen los enemigos y lo fuerte que golpean. Personalizada usa los dos controles de abajo. Leyenda añade movimientos de Master Quest, Defensas más débiles, 3 objetos por combate, sin huir de los jefes y sin reintento. Los PC cambian desde el siguiente combate.
+
+Living Legend
+Leyenda viviente
+
+Finish the story on the Legend difficulty, from a new file to the end.
+Termina la historia en la dificultad Leyenda, desde un archivo nuevo hasta el final.
+
+Legend: 3 items a battle,\nand they're used up.
+Leyenda: 3 objetos por combate,\ny ya se han usado.
+
+Legend is off: this file's Legend mark is gone.
+Leyenda está desactivada: este archivo pierde su marca de Leyenda.
+
+Legend cleared
+Leyenda superada

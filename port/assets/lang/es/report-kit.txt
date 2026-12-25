@@ -38,3 +38,12 @@ Put the settings from %s in place of yours? Yours are backed up first.
 
 Put them in
 Aplicarlos
+
+The zip couldn't be saved there. Try again, or copy the report as text.
+No se pudo guardar el zip ahí. Inténtalo de nuevo o copia el informe como texto.
+
+Copy as text
+Copiar como texto
+
+The report is on your clipboard: paste it where you were asked for it.
+El informe está en tu portapapeles: pégalo donde te lo hayan pedido.

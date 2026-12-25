@@ -4,5 +4,5 @@
 You got a badge from the parcel!
 荷物からバッジをもらった！
 
-You got %d badges from the parcel!
+You got %d badges\nfrom the parcel!
 荷物からバッジを%d個もらった！

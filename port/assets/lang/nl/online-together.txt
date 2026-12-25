@@ -8,10 +8,10 @@ The other players are drawn see-through, so they never hide you or the way ahead
 De andere spelers worden doorzichtig getekend, zodat ze jou of de weg vooruit nooit verbergen.
 
 Pit of 100 Trials together
-Samen de Pit of 100 Trials in
+Samen de Honderdlagenkerker in
 
 Everyone goes down the Pit of 100 Trials from its first floor: when one of you takes a floor's pipe, the others follow. It begins once the menu is closed.
-Iedereen daalt af in de Pit of 100 Trials vanaf de eerste verdieping: neemt een van jullie de buis van een verdieping, dan volgen de anderen. Het begint zodra het menu dicht is.
+Iedereen daalt af in de Honderdlagenkerker vanaf de eerste verdieping: neemt een van jullie de buis van een verdieping, dan volgen de anderen. Het begint zodra het menu dicht is.
 
 Paper Tower together
 Samen de Paper Tower op
@@ -26,7 +26,7 @@ The host starts it: everyone's game goes there together.
 De host start het: het spel van iedereen gaat er samen heen.
 
 The host started the Pit of 100 Trials for everyone.
-De host heeft de Pit of 100 Trials voor iedereen gestart.
+De host heeft de Honderdlagenkerker voor iedereen gestart.
 
 The host started the Paper Tower for everyone.
 De host heeft de Paper Tower voor iedereen gestart.

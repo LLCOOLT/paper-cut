@@ -22,8 +22,8 @@ Sweet Treat 掉落2个毒蘑菇（原为3）。
 Remake: Mystery
 重制版：Mystery
 
-Mystery picks from a better pool: no Dried Shroom, more attack items, and stronger ones after the fourth Crystal Star.
-Mystery 从更好的道具池中选取：没有 Dried Shroom，攻击道具更多，第四颗 Crystal Star 后更强。
+Mystery picks from a better pool: no Dried Shroom, more attack items, and stronger ones after the fourth Crystal Star. With the remake linked, the items are its own.
+Mystery 从更好的道具池中选取：没有 Dried Shroom，攻击道具更多，第四颗 Crystal Star 后更强。关联重制版后，使用重制版的道具。
 
 Remake: lottery prizes
 重制版：抽奖奖品
@@ -34,8 +34,8 @@ The lottery's top prize is Lucky Day and the second Power Plus (swapped).
 Remake: Pit shop
 重制版：Pit 商店
 
-Charlieton in the Pit of 100 Trials also sells Ultra Shrooms and Jammin' Jelly.
-Pit of 100 Trials 中的Charlieton也出售 Ultra Shroom 和 Jammin' Jelly。
+Charlieton in the Pit of 100 Trials also sells Ultra Shrooms and Jammin' Jelly. With a linked remake, his goods and prices are the remake's.
+100层地下城中的Charlieton也出售 Ultra Shroom 和 Jammin' Jelly。关联重制版后，商品和价格与重制版相同。
 
 Remake: Trouble rewards
 重制版：委托报酬
@@ -46,8 +46,8 @@ A Trouble that pays 20 coins pays 30.
 Remake: boss coins
 重制版：头目金币
 
-Bosses pay coins: 50 in chapters 1 and 2, 100 in 3 to 5, 200 after (Bonetail 999).
-头目会给金币：第1章和2为50，3到5为100，之后为200（Bonetail999）。
+Bosses and every fight in the Pit of 100 Trials pay a bounty of coins. With the remake linked, the amounts are its own.
+头目和 Pit of 100 Trials 中的每场战斗都会给金币赏金。关联重制版后，金额与重制版相同。
 
 Remake: keep coins when fleeing
 重制版：逃跑不掉金币
@@ -64,8 +64,8 @@ Stage hazards (fire jets, falling scenery, fog and the like) ignore defense.
 Remake: deep sleep
 重制版：深度睡眠
 
-A hit wakes a sleeping enemy or ally 20 % of the time (was 50 %).
-攻击唤醒沉睡的敌人或队友的概率为20%（原为50%）。
+Mario's and a partner's attacks never wake a sleeping enemy, and a charged attacker's always do. Other hits mostly wake it less often, by the kind of hit.
+马力欧和同伴的攻击不会唤醒沉睡的敌人，蓄力者的攻击必定唤醒。其他攻击视种类而定，大多更难唤醒。
 
 Remake: Bob-omb blasts
 重制版：Bob-omb 爆炸
@@ -82,8 +82,8 @@ Buzzy Beetle、Spike Top 及其同类免疫爆炸。
 Remake: Flower Fuzzies
 重制版：花 Fuzzy
 
-Flower Fuzzies go for Mario's FP only, never the partner.
-花 Fuzzy 只吸马力欧的FP，从不针对同伴。
+Flower Fuzzies drain Mario's FP only, never the partner. Their magic still hits both.
+花 Fuzzy 只吸马力欧的FP，从不针对同伴。它们的魔法仍会同时命中两者。
 
 Remake: Bandit loot
 重制版：Bandit 赃物
@@ -229,8 +229,8 @@ Star Power 的光点到达槽中后，敌人的回合才开始。
 Remake: Doopliss
 重制版：Doopliss
 
-Running away from Doopliss is easier, and in his chapter 4 fight he holds a Life Shroom.
-从 Doopliss 战中逃跑更容易，他在第4章的战斗中持有 Life Shroom。
+Run Away starts with a full gauge in the fight where Doopliss can't be hurt. In his second fight he gets up again until Vivian has joined Mario.
+在无法伤害 Doopliss 的战斗中，逃跑槽一开始就是满的。在第二场战斗中，直到 Vivian 加入 Mario 之前，他都会再次站起来。
 
 Immunity crossed out
 免疫状态划掉
@@ -241,20 +241,20 @@ While picking a target, the statuses it can't take from the move show crossed ou
 Less flashing
 减少闪光
 
-Screen flashes, lightning and bright bursts at a quarter of their strength.
-画面闪光、闪电和强光以四分之一强度显示。
+Flashes, lightning and bright bursts at a quarter of their strength. No curtains, page turns or blinking in the launcher and menus.
+闪光、闪电和强光以四分之一强度显示。启动器和菜单中没有幕布、翻页和闪烁。
 
 Remake: Doopliss's surprise attack
 重制版：Doopliss 的偷袭
 
 In the Twilight Trail shed, Doopliss's surprise attack takes 1 HP from Mario before the fight.
-在 Twilight Trail 的小屋中，Doopliss 的偷袭会在战斗前让马力欧损失1 HP。
+在阴暗小径的小屋中，Doopliss 的偷袭会在战斗前让马力欧损失1 HP。
 
 Remake: Glitz Pit conditions
-重制版：Glitz Pit 比赛条件
+重制版：斗技场比赛条件
 
-The Iron Adonises' match always asks for a partner's FP move, Rawk Hawk's has no condition, and the first cake in the locker room gives no Star Power.
-Iron Adonises的比赛总是要求同伴使用FP招式，Rawk Hawk 的比赛没有条件，休息室里的第一个蛋糕不给 Star Power。
+The Iron Adonises ask for a partner's move in the minor league only, Rawk Hawk's match has no condition, the last conditions don't come back soon, and the first cake in the locker room gives no Star Power.
+Iron Adonises 只在低级联赛要求同伴出招，Rawk Hawk 的比赛没有条件，最近的条件短期内不会再出现，休息室里的第一个蛋糕不给 Star Power。
 
 Remake: stagehands
 重制版：舞台工作人员
@@ -280,14 +280,14 @@ With the Ultra Boots, the Spring Jump starts only while Mario stands still: hold
 <p>\nThis is the title match, so\nthere are no special\nconditions. Just win!\n<k>\n<p>\nNow go out there and bring\nthe house down, all right?\n<k>
 <p>\n这是冠军赛，\n所以没有特别\n条件。赢就行了！\n<k>\n<p>\n现在上场去，\n把全场气氛炸翻吧，好吗？\n<k>
 
-<p>\nHere's the deal, son: this time\nI want your partner to use\none of their FP moves, OK?\n<k>\n<p>\nThose iron boys don't feel a\nthing from your boots, so\nlet your buddy shine!\n<k>
-<p>\n听好了，小子：这次\n我要你的同伴使用\n一次FP招式，好吗？\n<k>\n<p>\n那些铁家伙对你的靴子\n毫无感觉，所以\n让你的伙伴大显身手吧！\n<k>
+<p>\nHere's the deal, son: this time\nI want your partner to attack\nor use a support move, OK?\n<k>\n<p>\nThose iron boys don't feel a\nthing from your boots, so\nlet your buddy shine!\n<k>
+<p>\n听好了，小子：这次\n我要你的同伴攻击\n或使用辅助招式，好吗？\n<k>\n<p>\n那些铁家伙对你的靴子\n毫无感觉，所以\n让你的伙伴大显身手吧！\n<k>
 
-<p>\nOne thing: for this battle,\nI'd like your partner to use\none of their FP moves, OK?\n<k>\n<p>\nNow go out there and bring\nthe house down, all right?\n<k>
-<p>\n有一件事：这场战斗，\n我希望你的同伴使用\n一次FP招式，好吗？\n<k>\n<p>\n现在上场去，\n把全场气氛炸翻吧，好吗？\n<k>
+<p>\nOne thing: for this battle,\nI'd like your partner to attack\nor use a support move, OK?\n<k>\n<p>\nNow go out there and bring\nthe house down, all right?\n<k>
+<p>\n有一件事：这场战斗，\n我希望你的同伴攻击\n或使用辅助招式，好吗？\n<k>\n<p>\n现在上场去，\n把全场气氛炸翻吧，好吗？\n<k>
 
-Have your partner use an\nFP move at least once!
-让同伴至少使用一次\nFP招式！
+Have your partner attack or\nuse a support move!
+让同伴攻击或\n使用辅助招式！
 
 Just win the match!
 赢下比赛就行！

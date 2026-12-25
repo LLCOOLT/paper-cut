@@ -151,7 +151,7 @@ Party: what do you know about the Thousand-Year Door?
 파티: Thousand-Year Door에 대해 얼마나 알고 있나요?
 
 Party: Mario against Mario, or the Glitz Pit's fighters.
-파티: 마리오 대 마리오, 또는 Glitz Pit의 파이터들.
+파티: 마리오 대 마리오, 또는 투기장의 파이터들.
 
 Story-adjacent: any chapter again, with a par to beat.
 이야기 곁: 어느 챕터든 다시, 깰 기준 기록과 함께.
@@ -232,7 +232,7 @@ No room in the bag.
 가방에 자리가 없습니다.
 
 Rogueport regular
-Rogueport 단골
+부랑배 타운 단골
 
 Theatre critic
 연극 평론가
@@ -250,7 +250,7 @@ A purse of 50 coins
 50코인 지갑
 
 Glitz Pit theme
-Glitz Pit 테마
+투기장 테마
 
 A title to wear: shown on the Box Office and the results.
 달 수 있는 칭호: 매표소와 결과 화면에 표시됩니다.

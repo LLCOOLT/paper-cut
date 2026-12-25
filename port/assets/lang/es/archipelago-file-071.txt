@@ -1,0 +1,41 @@
+# Paper Cut: Archipelago: whose file is in play (0.7.1), and the quiz's host gone: an English line, then its translation, then a blank line.
+# (tools/port/gen_lang.py makes port/settings/lang_tables.inc.)
+
+This file has a randomizer of its own: start a new file for Archipelago.
+Esta partida tiene su propio randomizer: empieza una nueva para Archipelago.
+
+The seed file chosen is for another room or slot: choose this slot's, or clear it, then start again.
+El archivo de seed elegido es de otra sala o slot: elige el de este slot o quítalo y vuelve a empezar.
+
+Is this file your Archipelago slot's? Say so on the Archipelago page. Until then nothing is sent or given.
+¿Esta partida es la de tu slot de Archipelago? Dilo en la página de Archipelago. Hasta entonces no se envía ni se da nada.
+
+Yes, it is
+Sí, lo es
+
+Is this the file for your Archipelago slot %s? If it is, what it found is sent to the room and the slot's items come here.
+¿Es esta la partida de tu slot de Archipelago %s? Si lo es, lo que encontró se envía a la sala y los objetos del slot llegan aquí.
+
+This file has played Archipelago before. Is it the one for your slot %s? If it is, what it found is sent to the room and the slot's items come here.
+Esta partida ya ha jugado a Archipelago. ¿Es la de tu slot %s? Si lo es, lo que encontró se envía a la sala y los objetos del slot llegan aquí.
+
+Use this file for the slot
+Usar esta partida
+
+What this file found is sent to the room, for good, and the slot's items come here. Press {A} twice.
+Lo que encontró esta partida se envía a la sala para siempre y los objetos del slot llegan aquí. Pulsa {A} dos veces.
+
+This slot's: what you find goes to the room, its items come here.
+Es la de este slot: lo que encuentras va a la sala y sus objetos llegan aquí.
+
+Not this slot's: nothing is sent or given. Load the slot's file or start a new one.
+No es la de este slot: no se envía ni se da nada. Carga la partida del slot o empieza una nueva.
+
+This slot's
+De este slot
+
+Not the slot's
+No es del slot
+
+The host is gone: the quiz is over.
+El anfitrión se ha ido: el concurso ha terminado.

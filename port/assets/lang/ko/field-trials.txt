@@ -4,7 +4,7 @@ Partner field trials
 동료 필드 시련
 
 A Toad coach in the first room under Rogueport times each partner's field skill in the game's own rooms. Medals pay coins and badges.
-Rogueport 지하 첫 방의 키노피오 코치가 게임 속 방에서 동료마다 필드 능력의 시간을 잽니다. 메달은 코인과 배지를 줍니다.
+부랑배 타운 지하 첫 방의 키노피오 코치가 게임 속 방에서 동료마다 필드 능력의 시간을 잽니다. 메달은 코인과 배지를 줍니다.
 
 Field trials
 필드 시련
@@ -37,37 +37,37 @@ Try again or leave: Start menu, Modes, Field trials.
 다시 하기 또는 나가기: 시작 메뉴, 모드, 필드 시련.
 
 Timed trials of each partner's field skill in the game's own rooms. Start one with the Toad coach in the first room under Rogueport, or from the Start menu: Modes, Field trials.
-게임 속 방에서 동료마다 필드 능력의 시간을 재는 시련입니다. Rogueport 지하 첫 방의 키노피오 코치에게서, 또는 시작 메뉴의 모드, 필드 시련에서 시작하세요.
+게임 속 방에서 동료마다 필드 능력의 시간을 재는 시련입니다. 부랑배 타운 지하 첫 방의 키노피오 코치에게서, 또는 시작 메뉴의 모드, 필드 시련에서 시작하세요.
 
 Koops: Grotto switches
 Koops: 동굴 스위치
 
 In Pirate's Grotto, hit both blue switches across the water with Koops's shell.
-Pirate's Grotto에서 Koops의 등껍질로 물 건너편의 파란 스위치 두 개를 맞히세요.
+해적 동굴에서 Koops의 등껍질로 물 건너편의 파란 스위치 두 개를 맞히세요.
 
 Flurrie: Station posters
 Flurrie: 역의 포스터
 
 In Riverside Station, blow all fifteen posters off the walls with Flurrie's gust.
-Riverside Station에서 Flurrie의 돌풍으로 벽의 포스터 열다섯 장을 모두 날리세요.
+리버사이드 역에서 Flurrie의 돌풍으로 벽의 포스터 열다섯 장을 모두 날리세요.
 
 Bobbery: Sewer blasts
 Bobbery: 하수도 폭파
 
 Under Rogueport, blast the two cracked walls in the coach's room and the pillar in the underground town.
-Rogueport 지하에서 코치가 있는 방의 금 간 벽 두 개와 지하 마을의 기둥을 폭파하세요.
+부랑배 타운 지하에서 코치가 있는 방의 금 간 벽 두 개와 지하 마을의 기둥을 폭파하세요.
 
 Vivian: Shadow switch
 Vivian: 그림자 스위치
 
 In the Palace of Shadow's riddle room, hide in Vivian's shadow to find the hidden switch, then press it.
-Palace of Shadow의 수수께끼 방에서 Vivian의 그림자에 숨어 숨겨진 스위치를 찾은 뒤 누르세요.
+어둠 궁전의 수수께끼 방에서 Vivian의 그림자에 숨어 숨겨진 스위치를 찾은 뒤 누르세요.
 
 Ms. Mowz: Meadow finds
 Ms. Mowz: 초원의 발견
 
 In Petal Meadows, find the five things hidden in the bushes and trees with Ms. Mowz, and pick each one up.
-Petal Meadows에서 Ms. Mowz와 함께 덤불과 나무에 숨겨진 다섯 가지를 찾아 모두 주우세요.
+용용 평원에서 Ms. Mowz와 함께 덤불과 나무에 숨겨진 다섯 가지를 찾아 모두 주우세요.
 
 Opens after chapter 5.
 챕터 5 이후에 열립니다.
@@ -169,19 +169,19 @@ Goombella: Meadow Tattles
 Goombella: 초원의 정체 파악
 
 In Petal Meadows, Tattle a Goomba, a Spiky Goomba, a Paragoomba, a Koopa Troopa and a Bald Cleft in battle.
-Petal Meadows의 전투에서 Goomba, Spiky Goomba, Paragoomba, Koopa Troopa, Bald Cleft의 정체를 파악하세요.
+용용 평원의 전투에서 Goomba, Spiky Goomba, Paragoomba, Koopa Troopa, Bald Cleft의 정체를 파악하세요.
 
 Goombella: Sewer Tattles
 Goombella: 하수도의 정체 파악
 
 Under Rogueport, Tattle a Spinia by the Thousand-Year Door's stairs and a Spania deeper in the sewers.
-Rogueport 지하의 전투에서 Thousand-Year Door 계단 옆의 Spinia와 하수도 깊은 곳의 Spania의 정체를 파악하세요.
+부랑배 타운 지하의 전투에서 Thousand-Year Door 계단 옆의 Spinia와 하수도 깊은 곳의 Spania의 정체를 파악하세요.
 
 Yoshi: Meadow road
 Yoshi: 초원의 길
 
 Ride Yoshi down Petal Meadows' road: across each of the next four fields to the fortress.
-Yoshi를 타고 Petal Meadows의 길을 달리세요: 다음 네 들판을 하나씩 가로질러 요새까지.
+Yoshi를 타고 용용 평원의 길을 달리세요: 다음 네 들판을 하나씩 가로질러 요새까지.
 
 Yoshi: Moon lap
 Yoshi: 달 한 바퀴
@@ -199,13 +199,13 @@ Flurrie: Sewer clouds
 Flurrie: 하수도의 구름
 
 Under Rogueport, blow the cloud off the wall by the Thousand-Year Door's stairs and the one off the window past the door.
-Rogueport 지하에서 Thousand-Year Door 계단 옆 벽의 구름과 문 너머 창문의 구름을 날리세요.
+부랑배 타운 지하에서 Thousand-Year Door 계단 옆 벽의 구름과 문 너머 창문의 구름을 날리세요.
 
 Ms. Mowz: Jungle finds
 Ms. Mowz: 정글의 발견
 
 On Keelhaul Key, find the five things hidden in the jungle's bushes and trees with Ms. Mowz, and pick each one up.
-Keelhaul Key에서 Ms. Mowz와 함께 정글의 덤불과 나무에 숨겨진 다섯 가지를 찾아 모두 주우세요.
+남국 아일랜드에서 Ms. Mowz와 함께 정글의 덤불과 나무에 숨겨진 다섯 가지를 찾아 모두 주우세요.
 
 Opens after chapter 2.
 챕터 2 이후에 열립니다.
@@ -227,3 +227,6 @@ I'm the field trials coach! I time partners' field skills on courses all over th
 
 Needs chapter 1 finished.
 챕터 1 완료가 필요합니다.
+
+That one doesn't count: do it inside the trial's area.
+그건 인정되지 않습니다: 시련 구역 안에서 하세요.

@@ -1,0 +1,7 @@
+# The launcher's first reading of the disc images, behind a stage (port/settings/launcher_ui.cpp startWork), in ja_game: an English line, then its translation, then a blank line.
+
+Reading your game
+ゲームを よみこんでいます
+
+Reading your game's disc image. Only the first time with a new or changed image.
+ゲームの ディスクイメージを よんでいます あたらしい イメージや かえた イメージの さいしょの 1かいだけです 

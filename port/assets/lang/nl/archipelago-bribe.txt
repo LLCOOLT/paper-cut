@@ -1,0 +1,74 @@
+# Archipelago: Grubba's bribe (port/include/port/ap_bribe.h, port/src/common/ap_bribe_pc.c) (Nederlands)
+
+Gonzales! Looking for a little shortcut, huh? I like it!<p>You're No. %d right now. Grease my palm, and I'll put you wherever you want on the board.
+Gonzales! Op zoek naar een kortere weg, hè? Dat bevalt me!<p>Je staat nu op Nr. %d. Smeer mijn handje een beetje en ik zet je waar je maar wilt op het bord.
+
+So, where do you wanna be?<o>
+Dus, waar wil je staan?<o>
+
+Pleasure doing business! You're No. %d now. And hey... this never happened, got it?<k>
+Prettig zakendoen! Je staat nu op Nr. %d. En hé... dit is nooit gebeurd, begrepen?<k>
+
+Heh, your pockets are a little light, Gonzales. Come back with more coins!<k>
+Heh, je zakken zijn wat licht, Gonzales. Kom terug met meer munten!<k>
+
+Suit yourself! My door's always open... for the right price.<k>
+Moet je zelf weten! Mijn deur staat altijd open... voor de juiste prijs.<k>
+
+Mr. Grubba's old arrangement? The office still honors it, I'm afraid.<p>You're No. %d at the moment.
+De oude afspraak van meneer Grubba? Het kantoor houdt zich er helaas nog aan.<p>Je staat nu op Nr. %d.
+
+Which place would you like?<o>
+Welke plek wil je?<o>
+
+Done. You're No. %d now. Please don't make a habit of this.<k>
+Klaar. Je staat nu op Nr. %d. Maak er alsjeblieft geen gewoonte van.<k>
+
+You don't have enough coins, I'm afraid.<k>
+Je hebt helaas niet genoeg munten.<k>
+
+Very well.<k>
+Goed dan.<k>
+
+Busy, busy! Go out there and win me some matches, Gonzales!<k>
+Druk, druk! Ga eropuit en win wat partijen voor me, Gonzales!<k>
+
+Moving up or down is free.
+Omhoog of omlaag is gratis.
+
+Moving up costs %d coins a place. Moving down is free.
+Omhoog kost %d munten per plek. Omlaag is gratis.
+
+Moving down costs %d coins a place. Moving up is free.
+Omlaag kost %d munten per plek. Omhoog is gratis.
+
+Moving up or down costs %d coins a place.
+Omhoog of omlaag kost %d munten per plek.
+
+
+No. %d to %d
+Nr. %d tot %d
+
+Never mind
+Laat maar
+
+No. %d: %d coins
+Nr. %d: %d munten
+
+No. %d: free
+Nr. %d: gratis
+
+No. %d, then. That's %d coins.<o>
+Nr. %d dus. Dat is %d munten.<o>
+
+No. %d, then. That one's free.<o>
+Nr. %d dus. Die is gratis.<o>
+
+Pay
+Betalen
+
+Don't pay
+Niet betalen
+
+Go ahead
+Doe maar

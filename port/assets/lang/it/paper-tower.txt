@@ -177,20 +177,20 @@ The curtain
 Il sipario
 
 
-Hold R to turn side-on and slip between the slats.
-Tieni premuto R per metterti di profilo e passare tra le stecche.
+Hold {R} to turn side-on and slip between the slats.
+Tieni premuto {R} per metterti di profilo e passare tra le stecche.
 
-Hold R and spin the stick to roll up, then roll under.
-Tieni premuto R e ruota la levetta per arrotolarti, poi passa sotto.
+Hold {R} and spin the stick to roll up, then roll under.
+Tieni premuto {R} e ruota la levetta per arrotolarti, poi passa sotto.
 
-Turn side-on with R and the wind can't push you.
-Mettiti di profilo con R e il vento non ti spinge.
+Turn side-on with {R} and the wind can't push you.
+Mettiti di profilo con {R} e il vento non ti spinge.
 
-Tear the banner down with the hammer (B).
-Abbatti lo stendardo con il martello (B).
+Tear the banner down with the hammer ({B}).
+Abbatti lo stendardo con il martello ({B}).
 
-Jump on the springboard, or hold A and spin the stick for a Spring Jump.
-Salta sul trampolino, o tieni premuto A e ruota la levetta per un supersalto.
+Jump on the springboard, or hold {A} and spin the stick for a Spring Jump.
+Salta sul trampolino, o tieni premuto {A} e ruota la levetta per un supersalto.
 
 Jump over the trapdoor, or it drops you back to the last mark.
 Salta la botola, o tornerai all'ultimo segno.
@@ -256,11 +256,11 @@ La barca di carta
 Wave flats
 Onde di scena
 
-Stand on the glowing panel and press Y to fly. Wait for the spotlight to sweep past first.
-Sali sul pannello luminoso e premi Y per volare. Prima aspetta che il riflettore sia passato.
+Stand on the glowing panel and press {Y} to fly. Wait for the spotlight to sweep past first.
+Sali sul pannello luminoso e premi {Y} per volare. Prima aspetta che il riflettore sia passato.
 
-Stand on the dock panel and press Y to sail. At the far dock, press Y again.
-Sali sul pannello del molo e premi Y per navigare. Al molo opposto, premi di nuovo Y.
+Stand on the dock panel and press {Y} to sail. At the far dock, press {Y} again.
+Sali sul pannello del molo e premi {Y} per navigare. Al molo opposto, premi di nuovo {Y}.
 
 Steer the boat through the gap between the gold posts.
 Guida la barca nel varco tra i pali dorati.

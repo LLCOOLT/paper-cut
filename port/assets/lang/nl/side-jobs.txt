@@ -19,7 +19,7 @@ Photo assignments
 Fotoopdrachten
 
 A reporter in Rogueport's plaza hands out photo jobs. Take the picture and he pays for it.
-Een verslaggever op het plein van Rogueport deelt fotoklussen uit. Maak de foto en hij betaalt ervoor.
+Een verslaggever op het plein van Boevechem deelt fotoklussen uit. Maak de foto en hij betaalt ervoor.
 
 Merluvlee's readings
 Lezingen van Merluvlee
@@ -40,7 +40,7 @@ Zess T. posts a dish of the day; brought to her that day, it pays coins, a rare 
 Zess T. hangt een gerecht van de dag op; diezelfde dag bij haar gebracht levert het munten, een zeldzaam ingrediënt en een chefrang op.
 
 A reporter in Rogueport's plaza hands out photo jobs; take the picture and he pays for it.
-Een verslaggever op het plein van Rogueport deelt fotoklussen uit; maak de foto en hij betaalt ervoor.
+Een verslaggever op het plein van Boevechem deelt fotoklussen uit; maak de foto en hij betaalt ervoor.
 
 In randomizer and Archipelago files, Merluvlee tells where a partner, hammer, boots or curse landed.
 In randomizer- en Archipelago-bestanden vertelt Merluvlee waar een partner, hamer, laarzen of vloek is beland.
@@ -52,19 +52,19 @@ The Pianta Parlor's games have medals and a weekly target: read the Parlor's ran
 De spellen van het Pianta Parlor hebben medailles en een weekdoel: lees het ranglijstbord van het Parlor.
 
 Zess T. posts a dish of the day in Rogueport's plaza: bring it to her that day.
-Zess T. hangt een gerecht van de dag op het plein van Rogueport: breng het diezelfde dag naar haar.
+Zess T. hangt een gerecht van de dag op het plein van Boevechem: breng het diezelfde dag naar haar.
 
 Needs Zess T.'s kitchen open.
 Vereist dat de keuken van Zess T. open is.
 
 A reporter in Rogueport's plaza pays for pictures: talk to him for a photo job.
-Een verslaggever op het plein van Rogueport betaalt voor foto's: praat met hem voor een fotoklus.
+Een verslaggever op het plein van Boevechem betaalt voor foto's: praat met hem voor een fotoklus.
 
 Needs chapter 1 begun.
 Vereist een begonnen hoofdstuk 1.
 
 In a randomizer file, Merluvlee under Rogueport tells where a partner or a key item landed.
-In een randomizerbestand vertelt Merluvlee onder Rogueport waar een partner of een sleutelvoorwerp is beland.
+In een randomizerbestand vertelt Merluvlee onder Boevechem waar een partner of een sleutelvoorwerp is beland.
 
 Needs a randomizer or Archipelago file.
 Vereist een randomizer- of Archipelago-bestand.
@@ -91,7 +91,7 @@ Front Page
 Voorpagina
 
 Finish every photo assignment of Rogueport's reporter.
-Voltooi elke fotoopdracht van de verslaggever van Rogueport.
+Voltooi elke fotoopdracht van de verslaggever van Boevechem.
 
 Plane
 Vliegtuig
@@ -157,7 +157,7 @@ My cards are quiet... Nothing of that kind waits for you anywhere, dear.
 Mijn kaarten zwijgen... Zoiets wacht nergens op je, schat.
 
 I see... %s waits close by, in Rogueport or beneath it.
-Ik zie... %s wacht dichtbij, in Rogueport of eronder.
+Ik zie... %s wacht dichtbij, in Boevechem of eronder.
 
 I see... %s waits in the lands of chapter %d.
 Ik zie... %s wacht in de landen van hoofdstuk %d.
@@ -270,8 +270,8 @@ Iets koken
 Come back anytime, and bring an appetite!<k>
 Kom wanneer je wilt terug, en neem trek mee!<k>
 
-Toads in the plaza: three of them, in Rogueport's plaza.
-Toads op het plein: drie stuks, op het plein van Rogueport.
+Two Toads in one shot, on Rogueport's west side.
+Twee Toads in één foto, aan de westkant van Boevechem.
 
 Professor Frankly, at home among his books.
 Professor Frankly, thuis tussen zijn boeken.
@@ -280,40 +280,40 @@ Merluvlee, the fortune teller under the town.
 Merluvlee, de waarzegster onder de stad.
 
 Goombas in the wild: two of them, in Petal Meadows.
-Goombas in het wild: twee stuks, in Petal Meadows.
+Goombas in het wild: twee stuks, in Bloesemwoude.
 
 The Koopas of Petalburg: two in one shot.
-De Koopa's van Petalburg: twee in één foto.
+De Koopa's van Bloesemburg: twee in één foto.
 
-Punies of the Great Tree: four in one shot.
-De Punies van de Great Tree: vier in één foto.
+Punies of the Great Tree: two in one shot.
+De Punies van de Grote boom: twee in één foto.
 
 Don Pianta himself. Careful!
 Don Pianta zelf. Pas op!
 
 The people of Twilight Town: two in one shot.
-De mensen van Twilight Town: twee in één foto.
+De mensen van Duisterdorp: twee in één foto.
 
-Three Boos in one shot, in Creepy Steeple.
-Drie Boos in één foto, in Creepy Steeple.
+Three crows in one shot, in Twilight Town.
+Drie kraaien in één foto, in Duisterdorp.
 
 The Bob-ombs of Fahr Outpost: two in one shot.
-De Bob-ombs van Fahr Outpost: twee in één foto.
+De Bob-ombs van Guurlanden: twee in één foto.
 
 Photo assignment: got it! Show the reporter in Rogueport's plaza.
-Fotoopdracht: gelukt! Laat het de verslaggever op het plein van Rogueport zien.
+Fotoopdracht: gelukt! Laat het de verslaggever op het plein van Boevechem zien.
 
 What a shot! It's going on the front page, with your byline. Here's %d coins.
 Wat een foto! Hij gaat op de voorpagina, met jouw naam erbij. Hier zijn %d munten.
 
 That's every job I had! Take 100 coins more: you're the best photographer in Rogueport.
-Dat waren al mijn klussen! Neem nog 100 munten: je bent de beste fotograaf van Rogueport.
+Dat waren al mijn klussen! Neem nog 100 munten: je bent de beste fotograaf van Boevechem.
 
 Bylines so far: %d of %d. Come back for the next job!
 Namen tot nu toe: %d van %d. Kom terug voor de volgende klus!
 
 The best photographer in Rogueport! Every front page this season was yours.
-De beste fotograaf van Rogueport! Elke voorpagina van dit seizoen was van jou.
+De beste fotograaf van Boevechem! Elke voorpagina van dit seizoen was van jou.
 
 No jobs for now. Come back once you've seen more of the world!
 Even geen klussen. Kom terug als je meer van de wereld hebt gezien!

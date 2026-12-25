@@ -99,7 +99,7 @@ int portCoinHintPrice(void);
 int portCoinHintBuy(char* out, int size);
 
 /* --- The Jukebox's rules ("jukebox_unlock": 0 the tracks heard on this
- * file, 1 also a share of the list per Shine Sprite found, 2 every track) --- */
+ * file, 1 also a chapter's, its story done and all of its Shine Sprites found: port/chapter_goods.h, 2 every track) --- */
 /* gameplus2_pc.c portJukeboxKnown: track id is open by the rule. */
 int portJukeboxUnlocked(int id);
 

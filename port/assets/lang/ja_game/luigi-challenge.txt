@@ -1,0 +1,28 @@
+# luigi-challenge: Luigi's challenge (port/include/port/luigi_challenge.h); see tools/port/gen_lang.py
+
+Luigi's challenge
+ルイージ　チャレンジ
+
+Mario never levels up. In return, every badge costs 1 BP and he starts with more BP. It doesn't change who you play as.
+マリオは　レベルアップしません　そのかわり　どの　バッジも　BP1で　BPも　おおめで　はじまります　つかう　キャラクターは　かわりません
+
+Starting BP
+はじめの　BP
+
+Set once, when the challenge starts on a file: more BP than that is kept. Turned off, BP and costs go back, and badges that no longer fit come off.
+チャレンジが　はじまるとき　いちどだけ　きまります　それより　おおい　BPは　そのままです　オフにすると　BPと　コストが　もどり　たりない　バッジは　はずれます
+
+Mario has %d BP, and every badge costs 1. No more level-ups.
+マリオの　BPは　%d　バッジは　どれも　BP1です　レベルアップは　もう　しません
+
+It's off: Mario's BP and the badges' costs are back.
+オフ：マリオの　BPと　バッジの　コストが　もどりました
+
+It's off: Mario's BP and the badges' costs are back. Badges that no longer fit were taken off.
+オフ：マリオの　BPと　バッジの　コストが　もどりました　たりない　バッジは　はずしました
+
+No level-ups, but every badge costs 1 BP and you start with more BP.
+レベルアップなし　そのかわり　どの　バッジも　BP1で　BPも　おおめで　はじまります
+
+No level-ups, but every badge costs 1 BP: Settings, Adventure, Challenges, Rule sets.
+レベルアップなし　どの　バッジも　BP1：せってい・ぼうけん・チャレンジ・ルール　セット

@@ -11,7 +11,7 @@ Paper Cut badge set
 Paper Cut 徽章系列
 
 Twelve new badges, each mixing two or three of the game's, sold by a Toad in Rogueport's plaza after the prologue. A save holding them no longer works on a GameCube.
-十二个新徽章，每个融合两三个游戏原有徽章，序章后由 Rogueport 广场的 Toad 出售。持有它们的存档无法再在 GameCube 上使用。
+十二个新徽章，每个融合两三个游戏原有徽章，序章后由恶棍镇广场的 Toad 出售。持有它们的存档无法再在 GameCube 上使用。
 
 Paper Cut badges
 Paper Cut 徽章
@@ -44,7 +44,7 @@ Badge
  （%d BP，%d 金币）
 
 Make a badge out of up to four of the game's badges: it does all they do, for the BP they cost together (one less for each past the first). The Paper Cut merchant in Rogueport's plaza sells it.
-用最多四个游戏原有徽章制作一个徽章：具备它们的全部效果，BP 为它们的总和（第一个之外每个减一）。Rogueport 广场的 Paper Cut 商人会出售它。
+用最多四个游戏原有徽章制作一个徽章：具备它们的全部效果，BP 为它们的总和（第一个之外每个减一）。恶棍镇广场的 Paper Cut 商人会出售它。
 
 Effect
 效果

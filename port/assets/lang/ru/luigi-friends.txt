@@ -16,3 +16,179 @@ A Dayzee theater producer.\nBelieves in you. Believes in\neveryone. Can't help i
 
 A little Smorg from the white\nruin. Sees what's hidden.\nStartles easily. Very easily.
 Маленький Smorg из белых руин.\nВидит скрытое.\nЛегко пугается. Очень легко.
+
+# Ultra moves (12-17): Jerry's Demolition, Torque's Shell Drop
+
+Demolition
+Подрыв
+
+Goes off through a foe's armor:\nits Defense drops for 2 turns.
+Взрывается сквозь броню врага:\nего защита падает на 2 хода.
+
+Press the buttons as they\nappear to pack the charge!
+Нажимай кнопки по мере\nпоявления, чтобы забить заряд!
+
+Shell Drop
+Удар панцирем
+
+Drops out of the rafters onto\none foe. Flyers and spikes too.
+Падает сверху на одного врага.\nДаже на летающих и колючих.
+
+Press <icon PAD_A 0.6 1 2 6> just as\nTorque hits!
+Нажми <icon PAD_A 0.6 1 2 6> в тот миг,\nкогда Torque ударит!
+
+# Luigi's partners (12-17): their names, moves, help and action command lines (port/src/common/luigi_*_pc.c kText).
+# Partner names stay in English (GLOSSARY.md); keep tags like <icon PAD_A ...>, <k> and <p> as they are.
+
+Blooey
+Blooey
+
+Torpedo
+Торпеда
+
+Winds up and shoots head first\nat one foe, then bounces off.
+Разгоняется и бьёт головой\nодного врага, потом отскакивает.
+
+Hold the Control Stick left to\nwind him up. Let go when the\nstar lights up!
+Держи стик влево, чтобы\nзавести его. Отпусти, когда\nзагорится звезда!
+
+Ink Squirt
+Чернильный залп
+
+Inks every foe on the ground:\nthey get dizzy and can miss.
+Обливает чернилами врагов на земле:\nих оглушает, и они могут промахнуться.
+
+Tentacle Hold
+Хватка щупалец
+
+Wraps one foe up tight: it can't\nmove for a turn (two at Ultra).
+Крепко опутывает врага: он не\nдвигается 1 ход (2 на Ultra Rank).
+
+Press <icon PAD_A 0.6 1 2 6> just as his\ntentacles close around\nthe foe!
+Нажми <icon PAD_A 0.6 1 2 6> в тот миг, когда\nщупальца сомкнутся\nвокруг врага!
+
+Ink Read
+Чтение чернилами
+
+Reads one foe out loud. Its HP\nshows from then on.
+Читает врага вслух. С этих пор\nего HP видны.
+
+Jerry
+Jerry
+
+Lit Fuse
+Горящий фитиль
+
+Walks his lit fuse up to a foe\nand goes off. Spikes or not.
+Подходит к врагу с горящим фитилём\nи взрывается. Хоть с шипами.
+
+Hold <icon PAD_A 0.6 1 2 6> and let go when the\nfuse meter lights up!
+Держи <icon PAD_A 0.6 1 2 6> и отпусти, когда\nзагорится шкала фитиля!
+
+Big Bang
+Большой взрыв
+
+Jerry swells up and bursts,\ncatching every foe in the blast.
+Jerry раздувается и лопается:\nвзрыв задевает всех врагов.
+
+Press <icon PAD_A 0.6 1 2 6> as fast as you can to\nfill the blast gauge!
+Жми <icon PAD_A 0.6 1 2 6> как можно быстрее,\nчтобы заполнить шкалу взрыва!
+
+Jerry winds himself up and\ncharges Mario's next attack.
+Jerry заводит себя и заряжает\nследующую атаку Марио.
+
+Rotate <icon STICK 0.6 0 12 -6> until the fuse\ncatches!
+Вращай <icon STICK 0.6 0 12 -6>, пока фитиль\nне вспыхнет!
+
+Torque
+Torque
+
+Shell Slide
+Скольжение панциря
+
+Slides through every foe on the\nground. Flips shelled foes over.
+Скользит сквозь всех врагов на земле.\nПереворачивает врагов с панцирем.
+
+Wrench Work
+Работа ключом
+
+Tunes Mario up with his wrench.\nPress the buttons shown for HP.
+Подкручивает Марио своим ключом.\nНажимай кнопки, чтобы получить HP.
+
+Spike Guard
+Шипастая защита
+
+Bristles over Mario: a foe that\nlands on him meets the spikes.
+Ощетинивается над Марио: враг,\nпрыгнувший на него, налетит на шипы.
+
+Press <icon PAD_A 0.6 1 2 6> when Torque's\nshell glints!
+Нажми <icon PAD_A 0.6 1 2 6>, когда панцирь\nTorque блеснёт!
+
+<system>\n<col 0000ffff>Tune-up</col>: stand by a broken\nmachine and press <icon PAD_X_ON 0.5 -20 35 -10>. Torque gets\nunder it with his wrench.\n<k>\n<p>\nTap <icon PAD_A 0.6 -20 34 -10> to keep him working\nuntil the gauge fills. A machine\nyou've fixed stays fixed.\n<k>
+<system>\n<col 0000ffff>Наладка</col>: встань у сломанной\nмашины и нажми <icon PAD_X_ON 0.5 -20 35 -10>. Torque\nлезет под неё с ключом.\n<k>\n<p>\nНажимай <icon PAD_A 0.6 -20 34 -10>, чтобы он работал,\nпока шкала не заполнится. Что\nпочинено, то остаётся починенным.\n<k>
+
+Hayzee
+Hayzee
+
+Soft Shoe
+Мягкий шаг
+
+A little footwork: hop over and\ntap one foe with a heel.
+Немного работы ног: подскакивает\nи стукает врага каблуком.
+
+Press <icon PAD_A 0.6 1 2 6> just as he lands!
+Нажми <icon PAD_A 0.6 1 2 6> в тот миг, когда он приземлится!
+
+Sings every foe a slow, soft\nsong. Sleepy ones nod off.
+Поёт всем врагам медленную\nтихую песню. Сонные засыпают.
+
+Press <icon PAD_A 0.6 1 2 6> on each beat,\nas the signals light up!
+Нажимай <icon PAD_A 0.6 1 2 6> в такт, когда\nзагораются сигналы!
+
+The spotlight swings back to\nMario: he gets another move.
+Прожектор снова на Марио:\nу него ещё один ход.
+
+Press <icon PAD_A 0.6 1 2 6> when the gauge\nswells into the band!
+Нажми <icon PAD_A 0.6 1 2 6>, когда шкала\nдорастёт до полосы!
+
+The crowd sings along, hitting\nevery foe. More crowd, more hit.
+Публика подпевает и бьёт всех\nврагов. Больше публики, сильнее удар.
+
+Mash <icon PAD_A 0.6 1 2 6> to get the crowd\nsinging!
+Жми <icon PAD_A 0.6 1 2 6> быстро, чтобы\nпублика запела!
+
+Lie Low
+Затаиться
+
+Lights off the Grass: the next\nhit on him misses. Once an act.
+Свет в траве гаснет: следующий\nудар по нему мимо. Раз за акт.
+
+Sing it back:
+Спой в ответ:
+
+Screamy
+Screamy
+
+Swarm
+Рой
+
+Screamy darts at one foe, again\nand again: a hit for every light.
+Screamy снова и снова бросается\nна врага: удар на каждый огонёк.
+
+Press <icon PAD_A 0.6 1 2 6> each time a light\ncomes on!
+Нажимай <icon PAD_A 0.6 1 2 6> каждый раз, когда\nзагорается огонёк!
+
+Scream
+Крик
+
+A scream so loud that foes may\nrun away, or freeze for a turn.
+Крик такой громкий, что враги\nмогут сбежать или застыть на ход.
+
+Hold <icon PAD_A 0.6 1 2 6> to fill the gauge, but\nlet go while the button is down!
+Держи <icon PAD_A 0.6 1 2 6>, чтобы заполнить шкалу,\nно отпусти, пока кнопка внизу!
+
+Shade
+Тень
+
+Hides Mario in Screamy's shadow:\nfoes may miss him for a turn.
+Прячет Марио в тени Screamy:\nцелый ход враги могут промахнуться.

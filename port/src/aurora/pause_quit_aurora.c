@@ -4,21 +4,27 @@
  * the launcher) found only Alt+F4 to close it.
  *
  * Its page asks "Leave the game?", says what leaving costs (progress since the last save; quick resume's save
- * kept for the launcher's Continue; online play left first), and offers Back to the launcher, Quit Paper Cut and
- * Stay in the game: A on the tab, then A on a row (a click or a tap on each, the stick or the arrow keys between
- * them); B, or Stay, goes back to the tabs. Back to the launcher is port/include/port/launcher_back.h's (it opens
- * the launcher even when the game was started with the launcher skipped); Quit ends the game as its window's
+ * kept for the launcher's Continue; online play left first), and offers Back to file select, Back to the launcher,
+ * Quit Paper Cut and Stay in the game: A on the tab, then A on a row (a click or a tap on each, the stick or the
+ * arrow keys between them); B, or Stay, goes back to the tabs. Back to file select is port/include/port/
+ * file_select_back.h's (the title, then the files, in this process: "quitting goes to the launcher, which is
+ * slow"). Back to the launcher is port/include/port/launcher_back.h's (it opens the launcher even when the game
+ * was started with the launcher skipped); Quit ends the game as its window's
  * close does (port/include/port/quit.h), once the memory card is idle. The cursor starts on Stay when there is
  * unsaved progress, else on Back to the launcher ("That's where it should be").
  *
- * On iOS (Apple's apps don't close themselves) the page has no Quit row, and asks "Back to the launcher?"
- * (toLauncher below); Android has Quit, as the handhelds (AYN Thor, Odin) have no other way out with a controller. Not on the web, nor on the second screen's copy of the menu. In a replay's
+ * On iOS (Apple's apps don't close themselves) the page has no Quit row (toLauncher below); Android has Quit, as
+ * the handhelds (AYN Thor, Odin) have no other way out with a controller. Not on the web, nor on the second screen's
+ * copy of the menu. In a replay's
  * playback the rows are there (the menu as recorded) but each says "Not during a replay."
  *
  * Tests: $TTYD_PAUSE_QUIT=1 presses Quit once the page is up (a row: the menu opened on the tab, its page shown,
- * the game closed cleanly); on a phone (or $TTYD_QUIT_TO_LAUNCHER=1) it presses Back to the launcher. */
+ * the game closed cleanly); on a phone (or $TTYD_QUIT_TO_LAUNCHER=1) it presses Back to the launcher;
+ * $TTYD_PAUSE_QUIT=files presses Back to file select. Flows aim at a row with "qrow:NAME" (portPauseQuitRowAt). */
 #include "port/pause_settings.h"
 #include "port/companion_menu.h"
+#include "port/toggles.h" /* portDrawnLapsed: undrawn frames aren't a break */
+#include "port/file_select_back.h"
 #include "port/launcher_back.h"
 #include "port/menu_buttons.h"
 #include "port/menu_tap.h"
@@ -31,6 +37,7 @@
 #include "pmario_sound.h"
 #include <demo/DEMOPad.h>
 #include <dolphin/pad.h>
+#include <dolphin/vi.h> /* (VIGetRetraceCount: when the page last ran and drew) */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -46,17 +53,21 @@
 #define NOTE_STEP 22.0f
 #define NOTE_SCALE 0.62f
 #define ROW_X (-190.0f)
-#define ROW_TOP (-40.0f)
-#define ROW_STEP 32.0f
+#define ROW_TOP (-6.0f)     /* the first row's place at the highest (lower under long notes) */
+#define ROW_STEP 28.0f
+#define ROW_STEP_MIN 22.0f /* (the notes long, the text large: the rows closer, all inside the panel) */
+#define ROWS_BOTTOM (-104.0f) /* the last row's place at the lowest: its letters inside the panel */
 #define ROW_SCALE 0.8f
 
-enum { ROW_LAUNCHER, ROW_QUIT, ROW_STAY, ROW_MAX };
+enum { ROW_FILES, ROW_LAUNCHER, ROW_QUIT, ROW_STAY, ROW_MAX };
 
 static int sRow;         /* the cursor's row (ROW_*) while the page has it */
-static int sAnswered;    /* 1: Quit chosen, 2: Back to the launcher chosen; the page says so until it happens */
+static int sAnswered;    /* 1: Quit chosen, 2: Back to the launcher, 3: Back to file select; said until it happens */
 static const char* sWhy; /* why a row was refused (English), shown in the help box */
 static int sHelpN;
 static char sHelp[512];
+static u32 sMainAt, sDrawnAt; /* the retrace the page last ran with the cursor in it, and last drew */
+static unsigned sDrawnAtN; /* portDrawnCount() then (port/toggles.h) */
 
 /* iOS: an app doesn't close itself, so the page has Back to the launcher and Stay only (Android has Quit: the
    activity finishes, android_pc.c's portAndroidFinish). $TTYD_QUIT_TO_LAUNCHER=1 does so on a desktop (tests:
@@ -77,6 +88,7 @@ static int toLauncher(void) {
 /* the page's rows, top to bottom (no Quit on a phone) */
 static int rowList(int* out) {
     int n = 0;
+    out[n++] = ROW_FILES;
     out[n++] = ROW_LAUNCHER;
     if (!toLauncher()) {
         out[n++] = ROW_QUIT;
@@ -98,7 +110,10 @@ static int rowSlot(int row) {
 }
 
 static const char* rowName(int row) {
-    return row == ROW_LAUNCHER ? "Back to the launcher" : row == ROW_QUIT ? "Quit Paper Cut" : "Stay in the game";
+    return row == ROW_FILES      ? "Back to file select"
+           : row == ROW_LAUNCHER ? "Back to the launcher"
+           : row == ROW_QUIT     ? "Quit Paper Cut"
+                                 : "Stay in the game";
 }
 
 int portPauseQuitShown(void) {
@@ -126,12 +141,39 @@ static int notes(const char** out) {
     return n;
 }
 
+/* where the rows go: under the notes, as they wrap now (the language, the text size), the four of them inside
+   the panel; the first row's place and the step between them */
+static f32 sRowTop = ROW_TOP, sRowStep = ROW_STEP;
+
+static void layout(void) {
+    const char* say[4];
+    const int count = notes(say);
+    char lines[3][PORT_PAUSE_WRAP_LINE];
+    int list[ROW_MAX];
+    const int rows = rowList(list);
+    f32 ny = NOTE_TOP;
+    int k;
+    for (k = 0; k < count; k++) {
+        ny -= NOTE_STEP * (f32)portPauseWrapLines(portTrGame(say[k]), PANEL_W - 60.0f,
+                                                  NOTE_SCALE * portUiGameScaleK(0.75f, 0.75f * 1.5f), lines, 3);
+        ny -= 6.0f;
+    }
+    sRowTop = ny - 8.0f < ROW_TOP ? ny - 8.0f : ROW_TOP;
+    sRowStep = rows > 1 ? (sRowTop - ROWS_BOTTOM) / (f32)(rows - 1) : ROW_STEP;
+    sRowStep = sRowStep > ROW_STEP ? ROW_STEP : sRowStep < ROW_STEP_MIN ? ROW_STEP_MIN : sRowStep;
+}
+
 static const char* rowHelp(void) {
     if (sWhy != NULL) {
         return sWhy;
     }
     if (sAnswered) {
-        return sAnswered == 2 ? "On its way to the launcher..." : "Closing Paper Cut...";
+        return sAnswered == 3   ? "On its way to the file select..."
+               : sAnswered == 2 ? "On its way to the launcher..."
+                                : "Closing Paper Cut...";
+    }
+    if (sRow == ROW_FILES) {
+        return "The file select, without the launcher.";
     }
     if (sRow == ROW_LAUNCHER) {
         return "The launcher's screen, without closing Paper Cut (even if you skip the launcher at start).";
@@ -155,7 +197,7 @@ static void help(WindowWork* wp) {
 /* the hand at the cursor's row (the page's own units: win_root.c adds the page's slide) */
 static void pointAt(WindowWork* wp) {
     wp->helpTgtX = ROW_X - 30.0f;
-    wp->helpTgtY = ROW_TOP - (f32)rowSlot(sRow) * ROW_STEP - 10.0f;
+    wp->helpTgtY = sRowTop - (f32)rowSlot(sRow) * sRowStep - 10.0f;
     help(wp);
 }
 
@@ -164,6 +206,7 @@ void portPauseQuitInit2(WindowWork* wp) {
     sAnswered = 0;
     sWhy = NULL;
     sRow = portLauncherBackUnsaved() ? ROW_STAY : ROW_LAUNCHER;
+    layout();
     printf("[quit] the Start menu's question (%s)\n", portLauncherBackUnsaved() ? "progress since the last save" : "saved");
     fflush(stdout);
     pointAt(wp);
@@ -177,6 +220,19 @@ static s32 choose(WindowWork* wp) {
         return -1;
     }
     psndSFXOn((const char*)0x20012);
+    if (sRow == ROW_FILES) {
+        if (!portFileSelectBackRequest(&sWhy)) {
+            printf("[quit] the Start menu's question: refused (%s)\n", sWhy != NULL ? sWhy : "?");
+            fflush(stdout);
+            pointAt(wp);
+            return 0;
+        }
+        printf("[quit] confirmed (the Start menu): back to file select\n");
+        fflush(stdout);
+        sAnswered = 3;
+        pointAt(wp);
+        return 0; /* (the page stays, saying so, until the game goes back to its title: file_select_back_aurora.c) */
+    }
     if (sRow == ROW_LAUNCHER) {
         if (!portLauncherBackRequest(&sWhy)) {
             printf("[quit] the Start menu's question: refused (%s)\n", sWhy != NULL ? sWhy : "?");
@@ -209,6 +265,8 @@ s32 portPauseQuitMain(WindowWork* wp) {
     int list[ROW_MAX];
     const int count = rowList(list);
     int confirm = 0, picked, i;
+    sMainAt = VIGetRetraceCount();
+    layout();
     if (sAnswered) {
         return 0; /* (the game closes, or goes to the launcher, once the card is idle) */
     }
@@ -217,10 +275,10 @@ s32 portPauseQuitMain(WindowWork* wp) {
         return -1;
     }
     for (i = 0; i < count; i++) {
-        rowY[i] = ROW_TOP - (f32)i * ROW_STEP - 12.0f;
+        rowY[i] = sRowTop - (f32)i * sRowStep - 12.0f;
     }
     /* the mouse and a finger: the row under the pointer, a click or tap on the chosen one is A */
-    picked = portMenuPickRow(count, rowY, ROW_X - 40.0f, ROW_X + 360.0f, ROW_TOP - count * ROW_STEP, ROW_TOP + 10.0f,
+    picked = portMenuPickRow(count, rowY, ROW_X - 40.0f, ROW_X + 360.0f, sRowTop - count * sRowStep, sRowTop + 10.0f,
                              rowSlot(sRow), &confirm, "quit");
     if (picked >= 0 && picked < count && list[picked] != sRow) {
         sRow = list[picked];
@@ -242,9 +300,10 @@ s32 portPauseQuitMain(WindowWork* wp) {
             sTest = getenv("TTYD_PAUSE_QUIT");
         }
         if (sTest != NULL && ++sFrames == 30) {
-            printf("[quit] test: Quit pressed ($TTYD_PAUSE_QUIT)\n");
+            const int files = strcmp(sTest, "files") == 0;
+            printf("[quit] test: %s pressed ($TTYD_PAUSE_QUIT)\n", files ? "Back to file select" : "Quit");
             fflush(stdout);
-            sRow = toLauncher() ? ROW_LAUNCHER : ROW_QUIT;
+            sRow = files ? ROW_FILES : toLauncher() ? ROW_LAUNCHER : ROW_QUIT;
             confirm = 1;
         }
     }
@@ -279,10 +338,13 @@ void portPauseQuitDisp(s32 camId, WindowWork* wp, s32 idx) {
     f32 ny = y + NOTE_TOP;
     int k, i;
     (void)camId;
+    sDrawnAt = VIGetRetraceCount();
+    sDrawnAtN = portDrawnCount();
+    layout();
     winBgGX(wp, PORT_PAUSE_QUIT_TAB, x, y);
     winKirinukiGX(wp, 0, x + PANEL_X, y + PANEL_TOP, PANEL_W, PANEL_H);
     textAt(x + PANEL_X + 24.0f, y + PANEL_TOP - 14.0f, PANEL_W - 48.0f, 0.8f, heading,
-           portTrGame(toLauncher() ? "Back to the launcher?" : "Leave the game?"));
+           portTrGame("Leave the game?"));
     for (k = 0; k < count; k++) {
         const int n = portPauseWrapLines(portTrGame(say[k]), PANEL_W - 60.0f,
                                          NOTE_SCALE * portUiGameScaleK(0.75f, 0.75f * 1.5f), lines, 3);
@@ -295,7 +357,7 @@ void portPauseQuitDisp(s32 camId, WindowWork* wp, s32 idx) {
     }
     for (i = 0; i < rows; i++) {
         const int on = inside && list[i] == sRow;
-        textAt(x + ROW_X, y + ROW_TOP - (f32)i * ROW_STEP, 360.0f, ROW_SCALE,
+        textAt(x + ROW_X, y + sRowTop - (f32)i * sRowStep, 360.0f, ROW_SCALE,
                sAnswered && list[i] != sRow ? grey : on || !inside ? black : grey, portTrGame(rowName(list[i])));
     }
 }
@@ -303,10 +365,10 @@ void portPauseQuitDisp(s32 camId, WindowWork* wp, s32 idx) {
 const char* portPauseQuitMsg(const char* tag) {
     if (strcmp(tag, "pc_menu_quit") == 0) {
         static char sTab[256];
-        portPauseWrap(portTrGame(toLauncher() ? "The launcher's screen, without closing Paper Cut: it asks first, and says "
-                                                "if there is progress since your last save."
-                                              : "Back to the launcher, or quit Paper Cut. It asks first, and says if there "
-                                                "is progress since your last save."),
+        portPauseWrap(portTrGame(toLauncher() ? "Back to file select or the launcher. It asks first, and says if there is "
+                                                "progress since your last save."
+                                              : "Back to file select or the launcher, or quit Paper Cut. It asks first, and "
+                                                "says if there is progress since your last save."),
                       sTab, sizeof(sTab));
         return sTab;
     }
@@ -314,4 +376,24 @@ const char* portPauseQuitMsg(const char* tag) {
         return sHelp; /* the selected row's */
     }
     return NULL;
+}
+
+/* flows' "qrow:NAME" (port/src/common/flows_pc.c): the row's middle in the page's units, while the page has the
+ * cursor and is drawn; NAME as rowName's English, or its place from 0 */
+int portPauseQuitRowAt(const char* want, float* gx, float* gy) {
+    int list[ROW_MAX];
+    const int n = rowList(list);
+    int i;
+    if (sAnswered || VIGetRetraceCount() - sMainAt > 2u || portDrawnLapsed((unsigned)VIGetRetraceCount(), sDrawnAt, sDrawnAtN, 2u)) {
+        return 0;
+    }
+    for (i = 0; i < n; i++) {
+        if (strcmp(want, rowName(list[i])) == 0 || (want[0] >= '0' && want[0] <= '9' && atoi(want) == i)) {
+            portFlowsRowCursor(list[i] == sRow); /* (the first press on another row selects it, the next is A) */
+            *gx = ROW_X + 120.0f;
+            *gy = sRowTop - (f32)i * sRowStep - 12.0f;
+            return 1;
+        }
+    }
+    return 0;
 }

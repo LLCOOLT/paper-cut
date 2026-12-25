@@ -4,6 +4,7 @@
 // Instant leaves a flicker of it. The setting travels with an online session
 // as a gameplay setting, so both games' menus keep the same frames.
 #include "port/menu_speed.h"
+#include "port/calm.h"
 #include "port/settings.h"
 
 namespace {
@@ -27,6 +28,9 @@ extern "C" int portMenuFrames(int frames) {
   if (frames <= 0) {
     return frames; // (the first tab's stagger: none)
   }
+  if (portCalm()) {
+    return 1; // (Less flashing: no slide at all)
+  }
   const int choice = sChoice != nullptr ? *sChoice : 0;
   const int divisor = choice == 2 ? 8 : choice == 1 ? 2 : 1;
   const int n = frames / divisor;
@@ -37,7 +41,7 @@ extern "C" int portMenuFrames(int frames) {
 // Instant 1, the hand where its tab is at once (it lagged behind the tabs, left alone over the field a frame as
 // the menu closed)
 extern "C" float portMenuEase(float n) {
-  const int choice = sChoice != nullptr ? *sChoice : 0;
+  const int choice = portCalm() ? 2 : sChoice != nullptr ? *sChoice : 0;
   const float e = n / (choice == 2 ? 8.0f : choice == 1 ? 2.0f : 1.0f);
   return e < 1.0f ? 1.0f : e;
 }

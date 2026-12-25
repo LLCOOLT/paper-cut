@@ -67,6 +67,9 @@ The Paper Tower! It's made of rooms from all over, stacked into one big climb.<p
 Whoa, a trophy room right under Rogueport! Everything you've done is on show down here.<p>The Crystal Stars you've found sit on their pedestals, and the bosses you've beaten stand around as cut-outs.<p>Stand on the middle and your achievements show up!<k>
 Ух ты, зал трофеев прямо под Rogueport! Здесь выставлено всё, что ты сделал.<p>Найденные Crystal Stars стоят на пьедесталах, а побеждённые боссы стоят вокруг картонными фигурами.<p>Встань в центр, и появятся твои достижения!<k>
 
+Star Haven! This is where friends and rivals from all kinds of adventures gather.<p>The bosses you've beaten wait here for a rematch, so pick any fight you like.<p>And talk to the partners standing around, too!<k>
+Star Haven! Здесь собираются друзья и соперники из самых разных приключений.<p>Побеждённые тобой боссы ждут здесь реванша, так что выбирай любую схватку.<p>И поговори с напарниками, которые стоят вокруг!<k>
+
 So this is your house, Mario? The Mario Bros.' very own home... Aww, it's adorable!<p>And there's a pipe right in the yard that goes straight to Rogueport. Talk about an easy trip home!<k>
 Так это твой дом, Марио? Собственный дом братьев Марио... Ой, какая прелесть!<p>А прямо во дворе труба, ведущая прямо в Rogueport. Вот это лёгкая дорога домой!<k>
 
@@ -75,3 +78,6 @@ Ooh, so this is the inside of your house! It's way cozier than I pictured.<p>So 
 
 Ooh, so this is the inside of your house! It's way cozier than I pictured.<p>So this is where you rest up between adventures? I'm totally putting this in my notes!<p>And look at that shelf! Our trophies, all lined up in a row. Stand in front of it to read what each one's for.<k>
 О, так вот какой твой дом внутри! Гораздо уютнее, чем я представляла.<p>Значит, здесь ты отдыхаешь между приключениями? Обязательно запишу это в заметки!<p>А посмотри на ту полку! Наши трофеи, все в ряд. Встань перед ней, чтобы прочитать, за что каждый.<k>
+
+A screening room! You can watch the scenes from our adventure all over again down here.<p>I wonder if I look good on the big screen...<k>
+Кинозал! Здесь можно заново посмотреть сцены из нашего приключения.<p>Интересно, хорошо ли я смотрюсь на большом экране?<k>

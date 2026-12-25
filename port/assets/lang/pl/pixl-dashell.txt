@@ -30,5 +30,5 @@ Dashell: Pixl, dzięki któremu biegasz bardzo szybko.
 Dash at full speed; a dash jump clears some wide gaps.
 Biegnij pełną prędkością; skok z rozpędu pokona niektóre szerokie przepaście.
 
-That's Dashell.<wait 150> With him around, you\nrun super fast!<k><p>Take a running jump from the right\nedge and you'll clear gaps you\nnever could.<k><p>In battle he's all speed: lots\nof quick hits.<k>
+That's Dashell.<wait 150> With him\naround, you run super fast!<k><p>Take a running jump from the\nright edge and you'll clear gaps\nyou never could.<k><p>In battle he's all speed: lots\nof quick hits.<k>
 To Dashell.<wait 150> Z nim biegasz\nsuperszybko!<k><p>Skocz z rozbiegu z właściwej\nkrawędzi, a pokonasz przepaście,\nktórych inaczej nie dasz rady.<k><p>W walce to czysta szybkość:\nmnóstwo szybkich ciosów.<k>

@@ -44,6 +44,9 @@ const char* portSaveStateStatus(void);
 const char* portSaveStateStatusEnglish(void);
 /* A slot (0-3, or PORT_SAVE_STATE_RETRY) holds a state. */
 int portSaveStateHas(int slot);
+/* It does, and it goes into the game as it is now: made in the same file, and with the same mode or trial running, or
+ * none (port/play_mark.h). why (may be NULL): the reason not (English). A load asked all the same is refused with it. */
+int portSaveStateFits(int slot, const char** why);
 /* Shows text where the results show, for a few seconds. */
 void portSaveStateNotice(const char* text);
 /* the same for a text already in the menu language (shown: a translated format filled in) with its English (the
@@ -60,6 +63,7 @@ void portSaveStateSetLabel(int slot, const char* label);
 #include <stdint.h>
 #include <aurora/dvd.h>
 #include <dolphin/types.h>
+#include "port/members.h"
 #define PORT_SNAP_MAX_FILES 64
 typedef struct PortSnapRegion {
     void* addr;
@@ -78,12 +82,14 @@ typedef struct PortSnapMeta {
     unsigned lua; /* what the Lua mods kept (portLuaSnapTake, port/include/port/lua_mods.h) */
     u32 retrace;        /* the VI's retrace count, which the game reads as gp->retraceCount */
     double audioDue;    /* the frame-paced audio's phase (salPcPumpDue) */
+    PortSceneHold sceneHold; /* who stands in a partner's place through its joining scene */
 } PortSnapMeta;
 /* The game's memory, in a fixed order; the last one is the save-state heap
  * (heapSize of it). Returns how many. */
 int portSnapRegions(PortSnapRegion* out, int max, size_t heapSize);
-/* The game can be saved now (restore: or put back, which Game Over allows too). */
-int portSnapAllowed(int restore, const char** why);
+/* The game can be saved now (restore: or put back, which Game Over allows too) for a state of this kind
+ * (port/play_mark.h's PORT_STATE_PLAYER, PORT_STATE_TURN). */
+int portSnapAllowed(int restore, int kind, const char** why);
 /* The game's disc thread is in the middle of a read (DVDMgr: a read spans
  * frames, and where the thread is in it lives on its stack, not in the
  * state): no state is taken or put back until it's done. */

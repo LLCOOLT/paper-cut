@@ -4,7 +4,7 @@ The Moon
 La Lune
 
 Palace of Shadow
-Palais des Ombres
+Palais des Ténèbres
 
 Paper Mario 64's soundtrack
 Bande-son de Paper Mario 64
@@ -93,9 +93,6 @@ Avec la bande-son de Paper Mario 64, Super Paper Mario ou du remake : chaque lie
 Art gallery
 Galerie d'art
 
-With the remake linked: the trophy room's wall has the remake's Art Gallery, its concept art and sketches read from your own copy. A piece opens with each few Star Pieces you find.
-Avec le remake lié : le mur de la salle des trophées présente la galerie d'art du remake, ses concepts et croquis lus depuis votre propre copie. Une œuvre s'ouvre tous les quelques Morceaux d'étoile trouvés.
-
 Prologue - %d
 Prologue - %d
 
@@ -107,12 +104,6 @@ Chapitre %d - %d
 
 Star Pieces found: %d of %d
 Morceaux d'étoile trouvés : %d sur %d
-
-Find 1 more Star Piece to open it.
-Trouvez encore 1 Morceau d'étoile pour l'ouvrir.
-
-Find %d more Star Pieces to open it.
-Trouvez encore %d Morceaux d'étoile pour l'ouvrir.
 
 Art: %d of %d
 Art : %d sur %d

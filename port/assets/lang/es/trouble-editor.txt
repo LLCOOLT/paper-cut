@@ -184,46 +184,46 @@ A Toad in Glitzville
 Un Toad de Ciudad Brillo
 
 A Toad in Twilight Town
-Un Toad de Villa Ocaso
+Un Toad de Villa Sombría
 
 A Boo in Creepy Steeple
-Un Boo del Campanario Lúgubre
+Un Boo del Templo Lúgubre
 
 A Pianta in the Pianta Parlor
 Un Pianta del salón Pianta
 
 Petal Meadows
-Prados Pétalo
+Llanura Estelar
 
 Petalburg
-Villa Pétalo
+Villa Verde
 
 Hooktail Castle
-Castillo de Ganchona
+Castillo de Gombaba
 
 Boggly Woods
-Bosque Bruma
+Bosque Maravilloso
 
 The Great Tree
-El Gran Árbol
+Gran Árbol
 
 Twilight Town
-Villa Ocaso
+Villa Sombría
 
 Creepy Steeple
-Campanario Lúgubre
+Templo Lúgubre
 
 Keelhaul Key
-Isla Quilla
+Isla Trópico
 
 Poshley Heights
-Altos de Lujo
+Villa Preciosa
 
 Fahr Outpost
-Puesto Fahr
+Bomburgo
 
 Rogueport Sewers
-Alcantarillas de Villa Viciosa
+Subsuelo de Villa Viciosa
 
 Hello there!
 ¡Hola!

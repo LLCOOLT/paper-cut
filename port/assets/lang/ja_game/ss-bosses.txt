@@ -37,7 +37,7 @@ Enough! Time to put on the crown and get serious!<k>
 もう　おこったぞ！\nかんむりを　かぶって\nほんきを　だすぞ！<k>
 
 That's Megasparkle Goomba: sixteen Goombas stacked into one big, shiny show-off.<p>Max HP is 70, Attack is 3, and Defense is 0.<p>It stomps, throws shiny Goombas, and every third turn it slams down and shakes the stage.<p>At half its HP it crowns itself and gets a Defense of 1. Keep your guard up!<k>
-ギガキラクリボーよ　１６ひきの\nクリボーが　つみかさなった\nピカピカの　めだちたがりやなの<p>さいだい　ＨＰは　７０\nこうげきりょくは　３\nぼうぎょりょくは　０よ<p>ふみつけや　クリボーなげ\n３ターンごとに　おちてきて\nステージを　ゆらすの<p>ＨＰが　はんぶんに　なると　かんむりを　かぶって\nぼうぎょが　１に　なるわ　ガードは　わすれずに！<k>
+ギガキラクリボーよ　１６ひきの\nクリボーが　つみかさなった\nピカピカの　めだちたがりやなの<p>さいだい　ＨＰは　７０\nこうげきりょくは　３\nぼうぎょりょくは　０よ<p>ふみつけや　クリボーなげ\n３ターンごとに　おちてきて\nステージを　ゆらすの<p>ＨＰが　はんぶんに　なると　かんむりを\nかぶって　ぼうぎょが　１に　なるわ\nガードは　わすれずに！<k>
 
 Look up, little plumber. Higher. HIGHER. Yes, it's all me.<p>Think you can cut the tallest Pokey down to size?<o>
 うえを　みろ　ちいさい　はいかん\nもっと　うえ　もっと　うえだ\nそう　ぜんぶ　オレだ<p>せかいいち　せの　たかい\nサンボを　たおせるかな？<o>
@@ -52,7 +52,7 @@ My body! Fine, a head is all a Pokey needs!<k>
 オレの　からだが！\nいいさ　サンボは\nあたまが　あれば　じゅうぶんだ！<k>
 
 That's Tower Power Pokey, the tallest Pokey of them all.<p>Max HP is 75, Attack is 4, and Defense is 0.<p>It's covered in spikes, so don't jump on it! Use your hammer.<p>It slams down, throws its own segments, and shakes the stage. At half its HP its body falls apart and the head keeps fighting.<k>
-デカサンボよ　サンボの\nなかで　いちばん　せが　たかいの<p>さいだい　ＨＰは　７５\nこうげきりょくは　４\nぼうぎょりょくは　０よ<p>トゲだらけだから　ふんじゃ　ダメ！　ハンマーを\nつかってね　のしかかったり　じぶんの　からだを\nなげたり　ステージを　ゆらすわ<p>ＨＰが　はんぶんに　なると\nからだが　くずれて\nあたまだけで　せまってくるの<k>
+デカサンボよ　サンボの\nなかで　いちばん　せが　たかいの<p>さいだい　ＨＰは　７５\nこうげきりょくは　４\nぼうぎょりょくは　０よ<p>トゲだらけだから　ハンマーを　つかってね\nのしかかったり　からだを　なげたり\nステージを　ゆらすわ<p>ＨＰが　はんぶんに　なると\nからだが　くずれて\nあたまだけで　せまってくるの<k>
 
 The giant Blooper rises from the deep and waves its tentacles.<p>Blooooop!<p>Fight it?<o>
 おおきな　ゲッソーが　うみの\nそこから　あらわれて\nあしを　ふりまわした<p>ゲッソーーー！<p>たたかう？<o>
@@ -67,7 +67,7 @@ BLOOOOOP!<p>The giant Blooper thrashes all its tentacles at once!<k>
 ゲッソーーーー！<p>おおきな　ゲッソーが\nあしを　ぜんぶ\nいっぺんに　あばれさせた！<k>
 
 That's Gooper Blooper, a giant Blooper full of nasty ink.<p>Max HP is 80, Attack is 4, and Defense is 0. It really hates electricity.<p>It slaps with its tentacles, sprays ink that makes you dizzy, and every so often its poison ink hits all of us.<p>Below half its HP its tentacles go wild. Have something for poison ready!<k>
-ボスゲッソーよ　いやな　スミを\nいっぱい　もった　でっかい\nゲッソーなの<p>さいだい　ＨＰは　８０　こうげきりょくは　４\nぼうぎょりょくは　０　でんきが　だいきらいよ<p>あしで　たたいたり　めが　まわる　スミを　かけたり\nときどき　どくの　スミを　みんなに　あびせるわ<p>ＨＰが　はんぶんを　きると\nあしが　あばれだすの\nどくの　たいさくを　しておいて！<k>
+ボスゲッソーよ　いやな　スミを\nいっぱい　もった　でっかい\nゲッソーなの<p>さいだい　ＨＰは　８０　こうげきりょくは　４\nぼうぎょりょくは　０　でんきが　だいきらいよ<p>あしで　たたいたり　めが　まわる　スミや\nどくの　スミを　みんなに　あびせるわ<p>ＨＰが　はんぶんを　きると\nあしが　あばれだすの\nどくの　たいさくを　しておいて！<k>
 
 GRAAAAH!<p>Petey Piranha stomps his feet and flaps his leaves. He wants a fight!<o>
 グオオオ！<p>ボスパックンが　あしを\nふみならし　はを　ばたつかせた\nたたかいたいようだ！<o>
@@ -97,7 +97,7 @@ You're making me sweat! Time for a cold snap!<k>
 あせを　かかせて　くれるね！\nさむさの　きびしさを\nみせて　あげよう！<k>
 
 That's Mizzter Blizzard, a snowman with style and a royal crown.<p>Max HP is 85, Attack is 4, and Defense is 1. Fire hurts him more, and ice does nothing.<p>He throws snowballs, slams, and every third turn a blizzard can freeze us.<p>Below half his HP he packs on fresh snow once, then gathers the cold for an avalanche.<k>
-ミスターブリザードよ\nおしゃれで　おうかんを　かぶった\nゆきだるまなの<p>さいだい　ＨＰは　８５　こうげきりょくは　４\nぼうぎょりょくは　１　ほのおが　よく　きいて\nこおりは　むこうよ<p>ゆきだまを　なげたり　たいあたりしたり\n３ターンごとに　ふぶきで　こおらされる　ことも\nあるわ<p>ＨＰが　はんぶんを　きると\nいちど　あたらしい　ゆきを\nまとい　なだれを　ためるの<k>
+ミスターブリザードよ\nおしゃれで　おうかんを　かぶった\nゆきだるまなの<p>さいだい　ＨＰは　８５　こうげきりょくは　４\nぼうぎょりょくは　１　ほのおが　よく　きいて\nこおりは　むこうよ<p>ゆきだまを　なげたり　たいあたりしたり\n３ターンごとに　ふぶきで\nこおらされる　ことも　あるわ<p>ＨＰが　はんぶんを　きると\nいちど　あたらしい　ゆきを\nまとい　なだれを　ためるの<k>
 
 Mario! I knew you'd come snooping. His Royal Koopaness isn't here, but I am.<p>Shall I teach you some real magic?<o>
 マリオ！　かぎまわりに\nくると　おもっていたよ\nクッパさまは　いないが　わたしは　いる<p>ほんものの　まほうを\nおしえて　やろうか？<o>
@@ -112,7 +112,7 @@ Enough games! Now you face my strongest spells!<k>
 あそびは　おわりだ！\nわたしの　さいきょうの\nまほうを　くらえ！<k>
 
 That's Kamek, the Magikoopa who's looked after Bowser since he was little.<p>Max HP is 90, Attack is 5, and Defense is 1.<p>He blasts magic, casts three spells at once, and every fourth turn he tries to shrink you.<p>Below half his HP he flies at you on his broom, hides behind mirror magic, and casts a spell storm.<k>
-カメックよ　クッパが　ちいさい\nころから　せわを　してきた\nまほうつかいなの<p>さいだい　ＨＰは　９０\nこうげきりょくは　５\nぼうぎょりょくは　１よ<p>まほうを　うったり\nみっつの　まほうを　いっぺんに\n４ターンごとに　ちいさく　するわ<p>ＨＰが　はんぶんを　きると　ホウキで　とんできて\nかがみの　まほうで　かくれ　まほうの　あらしを\nおこすの<k>
+カメックよ　クッパが　ちいさい\nころから　せわを　してきた\nまほうつかいなの<p>さいだい　ＨＰは　９０\nこうげきりょくは　５\nぼうぎょりょくは　１よ<p>まほうを　うったり\nみっつの　まほうを　いっぺんに\n４ターンごとに　ちいさく　するわ<p>ＨＰが　はんぶんを　きると　ホウキで　とび\nかがみの　まほうで　かくれて\nまほうの　あらしを　おこすの<k>
 
 You! You're the one who keeps beating my papa!<p>I'm gonna beat you myself! Ready or not!<o>
 おまえ！　パパを　やっつけて\nばかり　いる　やつだな！<p>ボクが　たおして　やる！\nじゅんびは　いいか？<o>
@@ -127,7 +127,7 @@ Grrr! Now I'm really mad! Shell power!<k>
 ぐぬぬ！　ほんきで　おこった！\nコウラの　ちからだ！<k>
 
 That's Bowser Jr., Bowser's son. He's a real brat, and pretty tough.<p>Max HP is 95, Attack is 5, and Defense is 2.<p>He spins in his shell, stomps, and throws fire that can burn.<p>Below half his HP he hides in his shell to raise his Defense, hits many times, and pounds the stage.<k>
-クッパJr.よ　クッパの\nむすこで　わがままだけど\nなかなか　つよいわ<p>さいだい　ＨＰは　９５\nこうげきりょくは　５\nぼうぎょりょくは　２よ<p>コウラで　まわったり\nふみつけたり　もえる　ひを\nなげたり　するわ<p>ＨＰが　はんぶんを　きると　コウラに　こもって\nぼうぎょを　あげ　なんども　なぐって　ステージを\nたたくの<k>
+クッパJr.よ　クッパの\nむすこで　わがままだけど\nなかなか　つよいわ<p>さいだい　ＨＰは　９５\nこうげきりょくは　５\nぼうぎょりょくは　２よ<p>コウラで　まわったり\nふみつけたり　もえる　ひを\nなげたり　するわ<p>ＨＰが　はんぶんを　きると　コウラに　こもり\nぼうぎょを　あげて　なんども　なぐり\nステージを　たたくの<k>
 
 GWAHAHA! Mario! Did you think you'd find peace and quiet down here?<p>Face the King of the Koopas!<o>
 ガハハハ！　マリオ！\nここなら　しずかだと\nおもったか？<p>ノコノコたちの　おうに\nいどんで　こい！<o>
@@ -142,5 +142,5 @@ Enough! Time to show you how BIG a king can get!<k>
 もう　たくさんだ！\nおうが　どれだけ\nデカく　なれるか　みせてやる！<k>
 
 That's Bowser, the King of the Koopas himself!<p>Max HP is 110, Attack is 7, and Defense is 2.<p>He swipes with his claws, breathes fire that burns, slams his shell, and his roar lowers our Attack.<p>At half his HP he grows into a giant with a Defense of 3. Giant stomps, huge fireballs... be careful, Mario!<k>
-クッパよ　クッパ　ぞくの\nおうさま　ほんにん！<p>さいだい　ＨＰは　１１０\nこうげきりょくは　７\nぼうぎょりょくは　２よ<p>つめで　ひっかいたり　もえる　ほのおを　はいたり\nコウラで　たたいたり　ほえて　こうげきりょくを\nさげるわ<p>ＨＰが　はんぶんに　なると　ぼうぎょ　３の\nきょだいに　なるの　ふみつけや　でかい　ひのたま...\nきをつけて　マリオ！<k>
+クッパよ　クッパ　ぞくの\nおうさま　ほんにん！<p>さいだい　ＨＰは　１１０\nこうげきりょくは　７\nぼうぎょりょくは　２よ<p>つめや　コウラや　もえる　ほのおで\nこうげきするし　ほえて\nこうげきりょくを　さげるわ<p>ＨＰが　はんぶんに　なると　ぼうぎょ　３の\nきょだいに　なるの　ふみつけと　ひのたまに\nきをつけて　マリオ！<k>
 

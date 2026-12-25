@@ -80,7 +80,7 @@ Suggested assist
 （需要更多尝试）
 
 Practise any of Mario's or the partners' action commands against a dummy on the Glitz Pit's ring, with each press told in frames: early, Perfect, or late. The guard and Superguard windows show as a bar, and so do the Stylish moves' windows.
-在 Glitz Pit 的擂台上对着假人练习马力欧或同伴的任意动作指令，每次按键都以帧数告知：提早、完美或延迟。格挡和 Superguard 的判定窗口以长条显示，华丽动作的判定窗口也一样。
+在斗技场的擂台上对着假人练习马力欧或同伴的任意动作指令，每次按键都以帧数告知：提早、完美或延迟。格挡和 Superguard 的判定窗口以长条显示，华丽动作的判定窗口也一样。
 
 Mario's HP, FP and Star Power fill up every turn, and the dummy never falls. Run Away to leave: Mario is then as he was before, items and all.
 马力欧的ＨＰ、ＦＰ和 Star Power 每回合都会补满，假人永远不会倒下。选择逃跑即可离开：马力欧会恢复到进入之前的状态，道具也一样。

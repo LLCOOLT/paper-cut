@@ -1,0 +1,10 @@
+# Make a report file (port/settings/features/report_kit.cpp): see tools/port/gen_lang.py
+
+The zip couldn't be saved there. Try again, or copy the report as text.
+そこに　zipを　ほぞん　できませんでした　もういちど　ためすか　レポートを　もじで　コピーしてください
+
+Copy as text
+もじで　コピー
+
+The report is on your clipboard: paste it where you were asked for it.
+レポートを　コピーしました　たのまれた　ばしょに　はりつけてください

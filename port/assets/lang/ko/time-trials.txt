@@ -80,25 +80,25 @@ No time trial runs.
 진행 중인 타임 트라이얼이 없습니다.
 
 Petal Meadows Dash
-Petal Meadows 대시
+용용 평원 대시
 
 Shhwonk Road
 스톤 로드
 
 Rogueport Rush
-Rogueport 러시
+부랑배 타운 러시
 
 Boggly Woods Run
-Boggly Woods 런
+신비한 숲 런
 
 Twilight Trail
-Twilight Trail
+어둑어둑 도로
 
 Keelhaul Jungle
-Keelhaul Key 정글
+남국 아일랜드 정글
 
 Fahr Outpost Loop
-Fahr Outpost 루프
+땅끝 마을 루프
 
 Sewer Sprint
 지하 스프린트

@@ -2,7 +2,7 @@
 # versus-showdown (Glitz Pit Showdown, Champions' medals): see tools/port/gen_lang.py
 
 Glitz Pit Showdown
-Glitz Pit-showdown
+Knokwijck-Arena-showdown
 
 Format
 Opzet
@@ -179,10 +179,10 @@ Every pair of players fights once; the most wins take the belt.
 Elk tweetal spelers vecht één keer; de meeste zeges winnen de gordel.
 
 A night at the Glitz Pit: a best-of set between the brothers, or 2 to 4 players passing the controllers, winner stays on or a round robin. Grubba draws a card for each bout, the crowd cheers style, and the record is kept.
-Een avond in de Glitz Pit: een best-of-reeks tussen de broers, of 2 tot 4 spelers die de controllers doorgeven, winnaar blijft staan of iedereen tegen iedereen. Grubba trekt een kaart voor elke partij, het publiek juicht voor stijl, en de stand wordt bijgehouden.
+Een avond in de Knokwijck-Arena: een best-of-reeks tussen de broers, of 2 tot 4 spelers die de controllers doorgeven, winnaar blijft staan of iedereen tegen iedereen. Grubba trekt een kaart voor elke partij, het publiek juicht voor stijl, en de stand wordt bijgehouden.
 
 Set it up in the Start menu: Modes, Glitz Pit Showdown, and the Versus battle page's last row.
-Stel het in via het Startmenu: Modi, Glitz Pit-showdown, en de laatste regel van de Versus-gevechtspagina.
+Stel het in via het Startmenu: Modi, Knokwijck-Arena-showdown, en de laatste regel van de Versus-gevechtspagina.
 
 Sets won, Mario's side and Luigi's:
 Reeksen gewonnen, Mario's kant en die van Luigi:

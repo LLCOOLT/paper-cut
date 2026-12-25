@@ -7,8 +7,8 @@
 Paper notes
 Papieren briefjes
 
-Notes other players left on the ground, from set phrases, and yours for them: stand by one and press L to read and rate it, hold L elsewhere for a quick wheel of notes to leave, or use the Start menu's Online tab. Off, none are fetched or shown.
-Briefjes die andere spelers op de grond achterlieten, uit vaste zinnen, en de jouwe voor hen: ga bij een briefje staan en druk op L om het te lezen en te beoordelen, houd L elders ingedrukt voor een snel wiel met briefjes om achter te laten, of gebruik het tabblad Online van het Startmenu. Uit: er worden er geen opgehaald of getoond.
+Notes other players left on the ground, from set phrases, and yours for them: stand by one and press L to read and rate it, hold L elsewhere for a quick wheel of notes to leave, or use the Start menu's Multiplayer tab. Off, none are fetched or shown.
+Briefjes die andere spelers op de grond achterlieten, uit vaste zinnen, en de jouwe voor hen: ga bij een briefje staan en druk op L om het te lezen en te beoordelen, houd L elders ingedrukt voor een snel wiel met briefjes om achter te laten, of gebruik het tabblad Samenspel van het Startmenu. Uit: er worden er geen opgehaald of getoond.
 
 Read paper notes with A
 Papieren briefjes lezen met A

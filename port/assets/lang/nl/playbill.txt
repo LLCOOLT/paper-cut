@@ -151,7 +151,7 @@ Party: what do you know about the Thousand-Year Door?
 Feest: wat weet jij van de Thousand-Year Door?
 
 Party: Mario against Mario, or the Glitz Pit's fighters.
-Feest: Mario tegen Mario, of de vechters van de Glitz Pit.
+Feest: Mario tegen Mario, of de vechters van de Knokwijck-Arena.
 
 Story-adjacent: any chapter again, with a par to beat.
 Naast het verhaal: elk hoofdstuk opnieuw, met een par om te verslaan.
@@ -232,7 +232,7 @@ No room in the bag.
 Geen ruimte in de tas.
 
 Rogueport regular
-Vaste gast in Rogueport
+Vaste gast in Boevechem
 
 Theatre critic
 Theatercriticus
@@ -250,7 +250,7 @@ A purse of 50 coins
 Een beurs met 50 munten
 
 Glitz Pit theme
-Thema van de Glitz Pit
+Thema van de Knokwijck-Arena
 
 A title to wear: shown on the Box Office and the results.
 Een titel om te dragen: getoond bij de Kassa en de resultaten.

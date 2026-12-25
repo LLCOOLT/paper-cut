@@ -5,13 +5,13 @@ Player Troubles
 玩家委托
 
 Posts your own Troubles, and the ones shared with you, on Rogueport's Trouble Center board. Not online.
-在 Rogueport Trouble Center 的布告板上发布你自己的委托，以及别人分享给你的委托。联机时不可用。
+在恶棍镇 Trouble Center 的布告板上发布你自己的委托，以及别人分享给你的委托。联机时不可用。
 
 Your Troubles
 你的委托
 
 Your own Trouble Center requests, made from set lists: who asks, what for, the reward and their words. They're posted on the board in Rogueport as Player Troubles, and shared as codes.
-你自己的 Trouble Center 委托，从预设列表中组合：谁来委托、委托什么、报酬以及委托人的话。它们会作为玩家委托发布在 Rogueport 的布告板上，并以代码分享。
+你自己的 Trouble Center 委托，从预设列表中组合：谁来委托、委托什么、报酬以及委托人的话。它们会作为玩家委托发布在恶棍镇的布告板上，并以代码分享。
 
 Turn on Player Troubles above to see them on the board.
 开启上方的“玩家委托”即可在布告板上看到它们。
@@ -170,61 +170,61 @@ Quake Hammer
 Quake Hammer
 
 A Toad in Rogueport
-Rogueport 的 Toad
+恶棍镇的 Toad
 
 A Toadette in Rogueport
-Rogueport 的 Toadette
+恶棍镇的 Toadette
 
 A Toad in Petalburg
-Petalburg 的 Toad
+花花村的 Toad
 
 A Toadette in Petalburg
-Petalburg 的 Toadette
+花花村的 Toadette
 
 A Toad in Glitzville
-Glitzville 的 Toad
+乌龙街的 Toad
 
 A Toad in Twilight Town
-Twilight Town 的 Toad
+阴暗村的 Toad
 
 A Boo in Creepy Steeple
-Creepy Steeple 的 Boo
+惊魂寺院的 Boo
 
 A Pianta in the Pianta Parlor
 Pianta Parlor 的 Pianta
 
 Petal Meadows
-Petal Meadows
+朵拉朵拉平原
 
 Petalburg
-Petalburg
+花花村
 
 Hooktail Castle
-Hooktail Castle
+轰巴巴城堡
 
 Boggly Woods
-Boggly Woods
+神秘森林
 
 The Great Tree
-Great Tree
+大树
 
 Twilight Town
-Twilight Town
+阴暗村
 
 Creepy Steeple
-Creepy Steeple
+惊魂寺院
 
 Keelhaul Key
-Keelhaul Key
+热带小岛
 
 Poshley Heights
-Poshley Heights
+比亮丽山庄
 
 Fahr Outpost
-Fahr Outpost
+边境之村
 
 Rogueport Sewers
-Rogueport Underground
+恶棍镇地下
 
 Hello there!
 你好呀！

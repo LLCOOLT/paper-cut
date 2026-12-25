@@ -1,0 +1,202 @@
+# Paper Mario 64's partners in battle and on the Party tab, in Paper Cut's own words, for when the linked game has no text in the game's language (port/src/common/pm64_text_pc.c)
+
+Headbonk
+Kopfstoß
+
+Jump on one enemy's head, twice with good timing.
+Springt einem Gegner auf den Kopf, bei gutem Timing zweimal.
+
+Save up strength for the next attack.
+Sammelt Kraft für den nächsten Angriff.
+
+Multibonk
+Multistoß
+
+Keep bouncing on one enemy as long as the timing holds.
+Springt immer wieder auf einen Gegner, solange das Timing stimmt.
+
+Slide a shell into the first enemy on the ground.
+Schleudert den Panzer auf den vordersten Gegner am Boden.
+
+Power Shell
+Power-Panzer
+
+Sweep a shell through every enemy on the ground.
+Fegt mit dem Panzer durch alle Gegner am Boden.
+
+Dizzy Shell
+Schwindelpanzer
+
+Spin past every enemy on the ground to make them dizzy.
+Wirbelt an allen Gegnern am Boden vorbei und macht sie schwindlig.
+
+Fire Shell
+Feuerpanzer
+
+Roll a burning shell through every enemy on the ground.
+Rollt einen brennenden Panzer durch alle Gegner am Boden.
+
+Body Slam
+Rammstoß
+
+Ram one enemy at full tilt.
+Rammt einen Gegner mit voller Wucht.
+
+Bomb
+Bombe
+
+Run up to one enemy and explode.
+Rennt zu einem Gegner und explodiert.
+
+Power Bomb
+Power-Bombe
+
+Blast every enemy on the ground.
+Sprengt alle Gegner am Boden.
+
+Mega Bomb
+Megabombe
+
+Blast every enemy with a giant explosion.
+Trifft alle Gegner mit einer Riesenexplosion.
+
+Sky Dive
+Sturzflug
+
+Swoop down on one enemy and kick it.
+Stürzt sich auf einen Gegner und tritt zu.
+
+Shell Shot
+Panzerschuss
+
+Shoot a winged shell at any one enemy.
+Schießt einen Flügelpanzer auf einen beliebigen Gegner.
+
+Air Lift
+Luftentführung
+
+Grab one enemy and carry it out of the battle.
+Packt einen Gegner und trägt ihn aus dem Kampf.
+
+Race through the air and ram every enemy.
+Rast durch die Luft und rammt alle Gegner.
+
+Electro Dash
+Elektrostoß
+
+Zap one enemy with a shock that ignores Defense.
+Schockt einen Gegner, und der Schlag ignoriert dessen Abwehr.
+
+Power Shock
+Power-Schock
+
+Try to paralyze one enemy with a strong shock.
+Versucht, einen Gegner mit einem Stromstoß zu lähmen.
+
+Turbo Charge
+Turboladung
+
+Raise Mario's Attack for a few turns.
+Erhöht Marios Angriff für ein paar Runden.
+
+Mega Shock
+Megaschock
+
+Try to paralyze every enemy at once.
+Versucht, alle Gegner auf einmal zu lähmen.
+
+Belly Flop
+Bauchklatscher
+
+Leap up and land flat on one enemy.
+Springt hoch und landet platt auf einem Gegner.
+
+Squirt
+Wasserstrahl
+
+Spray one enemy with a strong jet of water.
+Trifft einen Gegner mit einem starken Wasserstrahl.
+
+Water Block
+Wasserschild
+
+Raise Mario's Defense for a few turns.
+Erhöht Marios Abwehr für ein paar Runden.
+
+Tidal Wave
+Flutwelle
+
+Wash over every enemy with a big wave.
+Überspült alle Gegner mit einer großen Welle.
+
+Spiny Flip
+Stachiwurf
+
+Throw a Spiny at one enemy.
+Wirft einen Stachi auf einen Gegner.
+
+Spiny Surge
+Stachiregen
+
+Throw a whole heap of Spinies at every enemy.
+Wirft einen ganzen Haufen Stachis auf alle Gegner.
+
+Cloud Nine
+Wolke Neun
+
+Wrap Mario in a cloud so that attacks may miss him.
+Hüllt Mario in eine Wolke, sodass Angriffe danebengehen können.
+
+Hurricane
+Wirbelsturm
+
+Try to blow the enemies out of the battle.
+Versucht, die Gegner aus dem Kampf zu wehen.
+
+Smack
+Ohrfeige
+
+Slap one enemy again and again.
+Ohrfeigt einen Gegner immer wieder.
+
+Outta Sight
+Unsichtbar
+
+Hide Mario from every attack. Bow skips her next turn.
+Verbirgt Mario vor jedem Angriff. Bow setzt eine Runde aus.
+
+Spook
+Spuk
+
+Scare the enemies so much that they run away.
+Erschreckt die Gegner so sehr, dass sie weglaufen.
+
+Fan Smack
+Fächerschlag
+
+Strike one enemy again and again with a paper fan.
+Schlägt einen Gegner immer wieder mit einem Papierfächer.
+
+A Goomba who jumps hard and knows every enemy. Press {X} and he tells you about this place or who's nearby.
+Ein Gumba, der kräftig springt und jeden Gegner kennt. Drück {X} und er erzählt dir etwas über den Ort oder die Leute in der Nähe.
+
+A Koopa who fights with his shell. Press {X} to send it out to hit switches and fetch things out of reach.
+Ein Koopa, der mit seinem Panzer kämpft. Drück {X}, damit er Schalter trifft und Dinge außer Reichweite holt.
+
+A Bob-omb who blows up in the enemies' faces. Press {X} to set her off and blast cracked walls open.
+Eine Bob-omb, die den Gegnern vor der Nase explodiert. Drück {X}, damit sie rissige Wände aufsprengt.
+
+A Paratroopa mail carrier who attacks from the air. Press {X} and he carries Mario over gaps.
+Ein Parakoopa-Postbote, der aus der Luft angreift. Drück {X} und er trägt Mario über Abgründe.
+
+A little ball of light whose shocks ignore Defense. Press {X} and Mario holds her up to light the dark.
+Eine kleine Lichtkugel, deren Schocks die Abwehr ignorieren. Drück {X} und Mario hält sie hoch, um das Dunkel zu erhellen.
+
+A Cheep Cheep who attacks and protects with water. Press {X} at the water and she carries Mario across.
+Eine Cheep-Cheep-Dame, die mit Wasser angreift und schützt. Drück {X} am Wasser und sie trägt Mario hinüber.
+
+A cloud rider who throws Spinies. Press {X} and Mario rides along, even over spikes and lava.
+Ein Wolkenreiter, der Stachis wirft. Drück {X} und Mario fährt mit, sogar über Stacheln und Lava.
+
+A Boo with a fast and furious slap. Press {X} and she makes Mario vanish from sight.
+Eine Buu-Dame mit schnellen, wütenden Ohrfeigen. Drück {X} und sie lässt Mario verschwinden.

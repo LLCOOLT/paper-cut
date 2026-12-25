@@ -57,8 +57,14 @@ Il seed e le impostazioni sono quelli del permalink.
 One text for the seed and every choice that makes the game: share it, and the same game comes out on any computer or phone of the same version.
 Un solo testo per il seed e ogni scelta che fa la partita: condividilo e la stessa partita esce su ogni computer o telefono della stessa versione.
 
-Not a permalink (they start with PC1-).
-Non è un permalink (iniziano con PC1-).
+Not a permalink (they start with PC and a number, like PC1-).
+Non è un permalink (iniziano con PC e un numero, come PC1-).
+
+This permalink is from a newer Paper Cut: update to play it.
+Questo permalink viene da un Paper Cut più recente: aggiorna per giocarlo.
+
+An older seed: its places are as in 0.7.0 and before. A new seed uses the newest logic.
+Un seed più vecchio: i suoi posti sono quelli della 0.7.0 e precedenti. Un nuovo seed usa la logica più recente.
 
 Not a permalink: its settings can't be read.
 Non è un permalink: le impostazioni non si leggono.

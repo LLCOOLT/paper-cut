@@ -10,7 +10,7 @@ All
 Alle
 
 With your Paper Mario ROM linked: the story's fights can have Paper Mario's own enemies that fit the area (Goombas and Koopas in Petal Meadows, Dry Bones in the Palace...), wandering in the field as their sprites and fighting with Paper Mario's HP and attack scaled to the chapter. Mixed: some fights, the same ones every time; All: every fight they fit. Bosses and story-scripted fights stay as they are. From the next room.
-Mit deinem verknüpften Paper-Mario-ROM: In den Kämpfen der Story können Paper Marios eigene Gegner auftauchen, die zum Gebiet passen (Gumbas und Koopas auf den Blütenwiesen, Knochentrocken im Palast ...). Im Feld laufen sie als ihre Sprites umher und kämpfen mit Paper Marios KP und Angriff, an das Kapitel angepasst. Gemischt: einige Kämpfe, immer dieselben; Alle: jeder Kampf, zu dem sie passen. Bosse und von der Story vorgegebene Kämpfe bleiben, wie sie sind. Ab dem nächsten Raum.
+Mit deinem verknüpften Paper-Mario-ROM: In den Kämpfen der Story können Paper Marios eigene Gegner auftauchen, die zum Gebiet passen (Gumbas und Koopas im Feuertal, Knochentrocken im Palast ...). Im Feld laufen sie als ihre Sprites umher und kämpfen mit Paper Marios KP und Angriff, an das Kapitel angepasst. Gemischt: einige Kämpfe, immer dieselben; Alle: jeder Kampf, zu dem sie passen. Bosse und von der Story vorgegebene Kämpfe bleiben, wie sie sind. Ab dem nächsten Raum.
 
 Paper Mario 64 bosses
 Paper-Mario-64-Bosse

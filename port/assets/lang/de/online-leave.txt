@@ -72,8 +72,8 @@ Die Regeln des Gastgebers, die sich von deinen unterscheiden: Im Raum gelten sei
 Play on this computer: the room is let go.
 An diesem Computer spielen: Der Raum wird aufgegeben.
 
-What the others see in the room: at first this computer's user name (or Player). Up to 24 letters.
-Was die anderen im Raum sehen: zuerst der Benutzername dieses Computers (oder Player). Bis zu 24 Zeichen.
+What the others see in the room: at first a made-up name. Up to 24 letters.
+Was die anderen im Raum sehen: zuerst ein ausgedachter Name. Bis zu 24 Zeichen.
 
 The host
 Der Gastgeber

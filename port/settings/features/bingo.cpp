@@ -10,6 +10,7 @@
 // seconds while it's open, every 40 then 60 while its answer stays the same
 // (each ask is a request of the relay's day, which every player shares), and
 // at once when a square is done here: nothing goes through the game.
+#include "port/calm.h"
 #include "port/detach.h"
 #include "port/http.h"
 #include "port/mod_host.h"
@@ -415,7 +416,7 @@ void frame(void*) {
   const float w = pad + grid + pad + textW + pad, h = pad + grid + 6.0f + 16.0f + pad;
   const float x0 = -portUiSafeHalfWidth() + 14.0f, top = portUiSafeBottom() + 14.0f + h;
   portUiPostWindow("bingo", x0, top, w, h, PORT_UI_WHITE);
-  const bool flash = SDL_GetTicks() < sFlashUntil && (SDL_GetTicks() / 150) % 2 == 0;
+  const bool flash = !portCalm() && SDL_GetTicks() < sFlashUntil && (SDL_GetTicks() / 150) % 2 == 0;
   for (int i = 0; i < PORT_BINGO_CELLS; i++) {
     const int owner = portBingoOwner(i);
     unsigned rgba = 0xF4EEDCFFu; // not yet: the card's paper

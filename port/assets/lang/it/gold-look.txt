@@ -1,0 +1,20 @@
+# Gold, the Journal's reward look (port/src/aurora/wardrobe_aurora.c, wardrobe_looks_aurora.c, port/src/common/gold_look_pc.c): an English line, then its translation, then a blank line.
+
+Locked
+Bloccato
+
+Earned with every Tattle, badge and recipe.
+Si ottiene con ogni scheda, ogni medaglia e ogni ricetta.
+
+Gold paper, everywhere: the reward for a complete Journal.
+Carta dorata, ovunque: la ricompensa per un Diario completo.
+
+Your reward for a complete Journal: gold paper.
+La tua ricompensa per un Diario completo: carta dorata.
+
+Gold unlocked: wear it from the Wardrobe.
+Oro sbloccato: indossalo dal Guardaroba.
+
+Worn, but Gold isn't unlocked on this file yet.
+Indossato, ma l'Oro non è ancora sbloccato in questa partita.
+

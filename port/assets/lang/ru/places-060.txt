@@ -19,7 +19,7 @@ Once the game is beaten, Fahr Outpost's mayor offers the cannon again: Mario fli
 After the ending, Fahr Outpost's cannon flies Mario to the Moon again; on or off: Extras > After the story.
 После финала пушка Fahr Outpost снова отправляет Марио на Луну; вкл./выкл.: Дополнения > После сюжета.
 
-Shall we fire you to the Moon again?
+Shall we fire you\nto the Moon again?
 Снова выстрелить тобой на Луну?
 
 Fire away!

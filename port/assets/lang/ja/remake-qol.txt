@@ -63,9 +63,6 @@ Jukebox tracks
 Heard on this file
 このデータできいた曲
 
-Remake: a share per Shine Sprite found
-リメイク：シャインで少しずつ
-
 Every track
 すべての曲
 
@@ -104,4 +101,3 @@ A Shine Sprite is still hidden in %s.
 
 A Star Piece is still hidden in %s.
 %sに、まだほしのかけらがかくれています。
-

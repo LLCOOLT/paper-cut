@@ -1394,6 +1394,22 @@ int languageIn(const Packs* p) {
 
 extern "C" int portTrLanguage(void) { return languageIn(packs()); }
 
+extern "C" int portTrDeviceLanguage(const char* const* codes, int count) {
+  int n = 0;
+  int found = -1;
+  if (SDL_Locale** locales = SDL_GetPreferredLocales(&n)) {
+    for (int i = 0; i < n && locales[i] != nullptr && found < 0; i++) {
+      for (int k = 0; k < count && found < 0; k++) {
+        if (locales[i]->language != nullptr && std::strcmp(locales[i]->language, codes[k]) == 0) {
+          found = k;
+        }
+      }
+    }
+    SDL_free(locales);
+  }
+  return found;
+}
+
 // Japanese menus need the Japanese release: the Start menu is drawn with the game's font, and the US and EU
 // releases' has no Japanese letters (their discs carry the Japanese font too, but the game holds one font at a
 // time). Rather than a choice that shows English, it's greyed out there.

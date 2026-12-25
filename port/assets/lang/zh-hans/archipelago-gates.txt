@@ -1,0 +1,5 @@
+# DRAFT, review: pending. Machine-assisted Simplified Chinese for Paper Cut's own menus: every line below needs a native speaker's review (docs/TRANSLATING.md, zh-hans/GLOSSARY.md).
+# Archipelago's story gates (port/include/port/ap_story_gates.h, port/archipelago/open_world.cpp) (简体中文)
+
+Mr. Grubba's in his office. Go right on in.<k>
+Grubba 先生在他的办公室。请进吧。<k>

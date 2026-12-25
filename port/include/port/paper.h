@@ -35,6 +35,8 @@ void portPaperDrawMtx(int poseId, Mtx mtx, int xluMode, float rotY, float scale,
  * paper turn as it was: the game reads the turn, and the character's own draw
  * steps it) */
 int portPaperShadowPass(void);
+/* ... and what lays it flat (its matrix is flat x the character's); 0, flat untouched, when no shadow is being drawn */
+int portPaperShadowFlat(Mtx flat);
 /* shadowdrv.c's shadowDisp on the 3D camera (the round shadows' turn, after
  * the ground): the shadows of the characters drawn so far this frame */
 void portPaperShadowTurn(void);

@@ -63,9 +63,6 @@ Temas de la gramola
 Heard on this file
 Oídos en esta partida
 
-Remake: a share per Shine Sprite found
-Remake: una parte por Sol hallado
-
 Every track
 Todos los temas
 
@@ -104,4 +101,3 @@ Aún queda un Sol escondido en %s.
 
 A Star Piece is still hidden in %s.
 Aún queda una Pieza Estrella escondida en %s.
-

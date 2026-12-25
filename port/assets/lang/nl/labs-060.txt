@@ -53,7 +53,7 @@ Paper Mario 64 bosses in their chapters
 Paper Mario 64-bazen in hun hoofdstukken
 
 Paper Mario 64's bosses can also wait in the chapters they belong to, not only in Rogueport.
-De bazen uit Paper Mario 64 kunnen ook wachten in de hoofdstukken waar ze horen, niet alleen in Rogueport.
+De bazen uit Paper Mario 64 kunnen ook wachten in de hoofdstukken waar ze horen, niet alleen in Boevechem.
 
 TTYD look for Paper Mario 64 partners
 TTYD-look voor de partners uit Paper Mario 64
@@ -71,7 +71,7 @@ Paper Mario 64 at home in the story
 Paper Mario 64 thuis in het verhaal
 
 Its partners in their own Thousand-Year Door models, waiting in Star Haven; its bosses fought there as memories, and its foes only where they fit.
-Zijn partners in eigen Thousand-Year Door-modellen, wachtend in Star Haven; zijn bazen daar bevochten als herinneringen, en zijn vijanden alleen waar ze passen.
+Zijn partners in eigen Thousand-Year Door-modellen, wachtend in Sterrenhaven; zijn bazen daar bevochten als herinneringen, en zijn vijanden alleen waar ze passen.
 
 Higher stat caps
 Hogere statlimieten
@@ -238,17 +238,17 @@ Kamers op je netwerk
 Find and join rooms on your own network without a code.
 Vind kamers op je eigen netwerk en doe mee zonder code.
 
-Meet other players in a shared Rogueport before playing; once on: the Online page.
-Ontmoet andere spelers in een gedeeld Rogueport voor het spelen; zodra aan: de pagina Online.
+Meet other players in a shared Rogueport before playing; once on: the Multiplayer page.
+Ontmoet andere spelers in een gedeeld Boevechem voor het spelen; zodra aan: de pagina Samenspel.
 
 Friends and letters
 Vrienden en brieven
 
-Players you played with are remembered, to invite again or write letters to; once on: the Online page.
-Spelers met wie je speelde worden onthouden, om opnieuw uit te nodigen of brieven aan te schrijven; zodra aan: de pagina Online.
+Players you played with are remembered, to invite again or write letters to; once on: the Multiplayer page.
+Spelers met wie je speelde worden onthouden, om opnieuw uit te nodigen of brieven aan te schrijven; zodra aan: de pagina Samenspel.
 
-Hides room codes and names on screen while you stream; once on: the Online page.
-Verbergt kamercodes en namen op het scherm terwijl je streamt; zodra aan: de pagina Online.
+Hides room codes and names on screen while you stream; once on: the Multiplayer page.
+Verbergt kamercodes en namen op het scherm terwijl je streamt; zodra aan: de pagina Samenspel.
 
 Choose whom to watch
 Kies wie je bekijkt
@@ -347,7 +347,7 @@ Tattle cards on the stage
 Tattle-kaarten op het podium
 
 Card duels become a card battle on the battle stage: a hand, Star Power, enemies that walk on and fight; once on: the Westside's card players and Modes > Party.
-Kaartduels worden een kaartgevecht op het gevechtspodium: een hand, Star Power, vijanden die opkomen en vechten; zodra aan: de kaartspelers in West-Rogueport en Modi > Team.
+Kaartduels worden een kaartgevecht op het gevechtspodium: een hand, Star Power, vijanden die opkomen en vechten; zodra aan: de kaartspelers in West-Boevechem en Modi > Team.
 
 Show advanced settings
 Geavanceerde instellingen tonen

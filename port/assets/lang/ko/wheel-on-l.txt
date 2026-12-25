@@ -1,0 +1,13 @@
+# Wheel on L (port/settings/features/partner_wheel.cpp): an English line, then its translation, then a blank line.
+
+Wheel on L
+휠을 L로
+
+The Partner wheel ({SWAP}) opens on the controller's L, as in the remake, and Paper notes take the left stick press. A button you chose on the Bindings page stays yours. Off puts the wheel back on the left stick press.
+파트너 휠({SWAP})이 리메이크처럼 컨트롤러의 L로 열리고, 종이 메모는 왼쪽 스틱 누르기로 바뀝니다. 버튼 설정 페이지에서 직접 고른 버튼은 그대로 유지됩니다. 끄면 휠이 다시 왼쪽 스틱 누르기로 돌아갑니다.
+
+Wheels
+휠
+
+Your controller's L stays yours: Wheel on L is off. Controls > Wheels.
+컨트롤러의 L은 그대로 유지됩니다. 휠을 L로는 꺼져 있습니다. 조작 > 휠.

@@ -17,3 +17,15 @@ Paper Cutの設定を、ゲームの本のページで。
 
 This one works on the file in play: load a file, then find it in the Start menu.
 遊んでいるファイルに使う項目です：ファイルを読み込んでから、スタートメニューで開いてください。
+
+Modes use a ready-made Mario. Your saves aren't touched.
+モードは専用のマリオで遊びます。セーブは変わりません。
+
+Press {A} again: a ready-made Mario, your saves untouched.
+もう一度{A}で決定。専用のマリオで遊び、セーブは不変です。
+
+Tap again: a ready-made Mario, your saves untouched.
+もう一度タップで決定。専用のマリオで、セーブは不変です。
+
+Click again: a ready-made Mario, your saves untouched.
+もう一度クリックで決定。専用マリオで、セーブは不変です。

@@ -1,0 +1,25 @@
+# PM64 Tattle Log editor (port/settings/features/pm64_tattle_edit.cpp), for the JP release's own font: see tools/port/gen_lang.py
+
+The Tattle Log's Paper Mario 64 page: mark its enemies and bosses met, or clear them.
+せつめいログの　マリオストーリーの　ページ：　てきと　ボスを　あったことに　するか　けします
+
+%d of %d pages filled in
+%d / %d ページ　かきこみずみ
+
+Clear all
+すべて　けす
+
+Met
+あった
+
+Tattled
+せつめいずみ
+
+Mark met
+あったことに　する
+
+Mark tattled
+せつめいずみに　する
+
+Kept on this PC, not in a save file. An enemy marked by hand counts for achievements only once it is met in a fight.
+セーブデータではなく　このＰＣに　ほぞんされます　てで　つけた　てきは　バトルで　あうまで　じっせきに　かぞえられません

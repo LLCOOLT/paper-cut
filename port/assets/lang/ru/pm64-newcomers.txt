@@ -1,0 +1,28 @@
+# Tattle Log, Paper Mario 64 page: the newcomers' own Tattles, their place and line (port/src/common/pm64_newcomers_pc.c, port/src/aurora/pm64_journal_aurora.c) (Русский). An English line, then its translation, then a blank line.
+
+That's a Groove Guy. It's a Shy Guy who just can't stop dancing! It tackles, or it twirls so fast that the spin hits all of us at once. Take it down before it finds its rhythm. ...Its footwork is actually pretty good, though.
+Это Groove Guy. Shy Guy, который просто не может перестать танцевать! Он бросается в атаку или так быстро кружится, что задевает всех нас сразу. Победи его, пока он не поймал ритм. ...Хотя танцует он, если честно, неплохо.
+
+That's a Spy Guy, a Shy Guy dressed up to sneak around in the bushes. Some keep their distance and shoot a slingshot, others run up and bonk you with a mallet. Look at what it's holding and you'll know which!
+Это Spy Guy, Shy Guy в маскировке, чтобы прятаться в кустах. Одни держатся подальше и стреляют из рогатки, другие подбегают и бьют молотком. Посмотри, что у него в руках, и поймёшь, какой это!
+
+That's a Pyro Guy. It's a Shy Guy that's on fire... all the time! Its tackle burns, and it hits a lot harder than the plain ones. Get rid of it first, before it singes somebody.
+Это Pyro Guy. Shy Guy, который горит... всё время! Его удар обжигает и бьёт гораздо сильнее, чем у обычных. Убери его первым, пока он никого не подпалил.
+
+That's a Medi Guy, a Shy Guy with a propeller who plays doctor. Once it's hurt, it patches itself right back up, so don't spread your hits around: finish it off in one go. Its own swoop barely stings.
+Это Medi Guy, Shy Guy с пропеллером, который играет в доктора. Как только его ранят, он сам себя подлечивает, так что не распыляй удары: добей его за один раз. Его собственный налёт почти не больно.
+
+That's a Clubba. They're big, tough guards who swing a huge spiked club, and that swing really hurts. They aren't that hard to knock over, though. Hit it hard and fast, before it gets a second swing in.
+Это Clubba. Большие крепкие стражники с огромной шипастой дубиной, и такой удар правда больно бьёт. Зато свалить их не так уж трудно. Бей сильно и быстро, пока он не замахнулся второй раз.
+
+That's a Duplighost. Where it comes from, it disguises itself as your friends to trick you! This one just leaps at you in a big flying tackle. It has a lot of HP for a ghost, so get ready for a long fight.
+Это Duplighost. Там, откуда он родом, он притворяется твоими друзьями, чтобы обмануть! А этот просто прыгает на тебя в большом летящем таране. Для призрака у него много HP, так что готовься к долгому бою.
+
+That's a Spear Guy, a Shy Guy from the jungle with a mask and a long spear. It runs straight up to you and jabs. It has to come close to hit, so give it a good whack while it's in reach!
+Это Spear Guy, Shy Guy из джунглей в маске и с длинным копьём. Он бежит прямо к тебе и колет. Чтобы попасть, ему надо подойти близко, так что как следует врежь ему, пока он рядом!
+
+Not met yet. It joins fights in the Pit of 100 Trials from floor %d on, and in Master Quest from chapter %d on.
+Ещё не встречен. Он присоединяется к боям в Pit of 100 Trials с этажа %d, а в Master Quest с главы %d.
+
+Fights with its own moves
+Бьётся своими приёмами

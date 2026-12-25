@@ -6,10 +6,10 @@ Versus battle
 대전
 
 Mario's team against Luigi's. Two players, one screen. Set up both sides, then fight in the Glitz Pit.
-마리오 팀 대 루이지 팀. 한 화면에서 2인. 양쪽을 설정한 뒤 Glitz Pit에서 싸웁니다.
+마리오 팀 대 루이지 팀. 한 화면에서 2인. 양쪽을 설정한 뒤 투기장에서 싸웁니다.
 
 Mario and his partners against Luigi and his, two players on one screen, in the Glitz Pit's ring. Each side has a level to share between HP, FP and BP, up to three partners to swap between, badges up to its BP and a few items.
-마리오와 동료 대 루이지와 동료, 한 화면에서 2인, Glitz Pit 링에서. 각 편은 HP, FP, BP에 나눠 쓸 레벨, 교체할 수 있는 동료 최대 3명, BP만큼의 배지, 아이템 몇 개를 가집니다.
+마리오와 동료 대 루이지와 동료, 한 화면에서 2인, 투기장 링에서. 각 편은 HP, FP, BP에 나눠 쓸 레벨, 교체할 수 있는 동료 최대 3명, BP만큼의 배지, 아이템 몇 개를 가집니다.
 
 Set both sides up in the Start menu: the Settings tab's Versus battle button. Mario's player is the first controller, Luigi's the second.
 스타트 메뉴에서 양쪽을 설정하세요: 설정 탭의 대전 버튼. 마리오는 1번 컨트롤러, 루이지는 2번.
@@ -51,7 +51,7 @@ Ultra
 울트라
 
 Glitz Pit
-Glitz Pit
+투기장
 
 Not allowed
 금지
@@ -105,7 +105,7 @@ The partners' rank: their HP and their moves.
 {A}로 아이템을 엽니다: 최대 6개. 하나도 없어도 됩니다.
 
 Where the fight is: the Glitz Pit's ring, or a battle stage from one of the chapters, with its audience and music.
-싸우는 곳: Glitz Pit 링, 또는 챕터의 전투 무대(관객과 음악 포함).
+싸우는 곳: 투기장 링, 또는 챕터의 전투 무대(관객과 음악 포함).
 
 How long each command can take; when it runs out the turn is passed.
 명령 하나에 쓸 수 있는 시간. 다 되면 턴이 넘어갑니다.

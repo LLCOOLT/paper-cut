@@ -12,8 +12,8 @@ Der Strahl der Sternengeister: Alle\nVerstärkungen und Barrieren enden.
 Peach's wish powers it up: it\nbreaks Bowser's Star Rod power.
 Peachs Wunsch verstärkt ihn: Er bricht\nBowsers Sternenstab-Kraft.
 
-The Star Beam became the Peach Beam!
-Der Sternenstrahl wurde zum Peach-Strahl!
+The Star Beam became\nthe Peach Beam!
+Der Sternenstrahl wurde\nzum Peach-Strahl!
 
 Star Beam
 Sternenstrahl

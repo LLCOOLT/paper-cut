@@ -1,0 +1,52 @@
+# The notice when there is no room to make the remake's menus again after an update and the words for a linked game's folder of which only a part could be read (port/settings/features/remake_art_auto.cpp, your_games.cpp), in Korean: an English line, then its translation, then a blank line.
+
+Remake menus: about %s GB of free space is needed to update them. Until then the ones from before stay; those are deleted afterwards.
+리메이크 메뉴: 업데이트하려면 약 %s GB의 여유 공간이 필요합니다. 그때까지는 이전 것을 사용하고, 이후 삭제합니다.
+
+Only part of your remake's folder could be read: %d files. Pick its main folder again.
+리메이크 폴더의 일부만 읽을 수 있었습니다: 파일 %d개. 기본 폴더를 다시 선택하세요.
+
+Only part of your remake's folder could be read. Pick its main folder again.
+리메이크 폴더의 일부만 읽을 수 있었습니다. 기본 폴더를 다시 선택하세요.
+
+Only part of the %s folder could be read: %d files. Pick it again.
+%s 폴더의 일부만 읽을 수 있었습니다: 파일 %d개. 다시 선택하세요.
+
+Folders that couldn't be read: %d.
+읽지 못한 폴더: %d.
+
+The phone reported no error.
+휴대전화가 오류를 알리지 않았습니다.
+
+The phone stopped answering partway.
+휴대전화가 도중에 응답을 멈췄습니다.
+
+The phone was still loading them.
+휴대전화가 아직 불러오는 중이었습니다.
+
+The phone reported an error.
+휴대전화가 오류를 알렸습니다.
+
+The phone didn't allow it.
+휴대전화가 허용하지 않았습니다.
+
+There are too many files in the folder.
+폴더에 파일이 너무 많습니다.
+
+Reading the remake's files
+리메이크 파일을 읽는 중
+
+Files that couldn't be read: %d.
+읽지 못한 파일: %d.
+
+Paper Cut isn't allowed to read your remake's folder any more. Nothing in it has changed. Pick it again.
+Paper Cut이 더 이상 리메이크 폴더를 읽을 수 있는 권한이 없습니다. 폴더 안은 바뀌지 않았습니다. 다시 선택하세요.
+
+Paper Cut isn't allowed to read the %s folder any more. Nothing in it has changed. Pick it again.
+Paper Cut이 더 이상 %s 폴더를 읽을 수 있는 권한이 없습니다. 폴더 안은 바뀌지 않았습니다. 다시 선택하세요.
+
+Your remake folder wasn't found: it was moved, deleted or can't be opened now. Pick it again or unlink it.
+리메이크 폴더를 찾을 수 없습니다. 옮겨졌거나 삭제되었거나 지금 열 수 없습니다. 다시 선택하거나 연결을 해제하세요.
+
+The %s folder wasn't found: it was moved, deleted or can't be opened now. Pick it again or unlink it.
+%s 폴더를 찾을 수 없습니다. 옮겨졌거나 삭제되었거나 지금 열 수 없습니다. 다시 선택하거나 연결을 해제하세요.

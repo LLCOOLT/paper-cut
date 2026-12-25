@@ -58,6 +58,9 @@ Noord-Amerika (US)
 Europe (EU)
 Europa (EU)
 
+damaged
+beschadigd
+
 a save
 een opslag
 

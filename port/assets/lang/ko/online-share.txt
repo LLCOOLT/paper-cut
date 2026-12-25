@@ -1,0 +1,4 @@
+# Online, each their own game: an Archipelago file refused (port/src/common/statesync_own_pc.inc), in Korean: an English line, then its translation, then a blank line.
+
+An Archipelago file can only be played online together: play in co-op.
+아키펠라고 파일은 온라인에서 함께 할 때만 플레이할 수 있습니다: 협동으로 플레이하세요.

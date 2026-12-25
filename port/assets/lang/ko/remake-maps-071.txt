@@ -1,0 +1,19 @@
+# remake-maps-071: see tools/port/gen_lang.py
+
+The remake's and more
+리메이크 + 추가
+
+The remake's: a pipe in the Creepy Steeple's basement to Twilight Town, and one back once Mario has used it and is himself again; and a pipe between the Palace of Shadow's gate and the hall before the last battles, once Mario has reached it. Paper Cut's own: from where Last Stand P was in Hooktail Castle down to the gate, and from the Palace's last hall back to its gate. In the remake's rooms, after chapter 1, Hooktail Castle has the remake's two side pipes instead.
+리메이크: 오싹오싹 사원 지하에서 어둑어둑 마을로 가는 토관, 마리오가 그것을 쓰고 원래 모습을 되찾은 뒤에는 돌아오는 토관. 그리고 어둠 궁전 입구와 마지막 전투 앞의 홀을 잇는 토관 (그 홀에 도달한 뒤). Paper Cut 고유: 곤자잔 성의 Last Stand P가 있던 곳에서 성문으로, 어둠 궁전 마지막 홀에서 입구로. 리메이크의 방에서는 챕터 1 이후 곤자잔 성에 그 대신 리메이크의 옆쪽 토관 두 개가 있습니다.
+
+The remake's: a switch on the jungle's west ledge that drops a jump stand below it, the Pirate's Grotto's floating barrels back after chapter 5, and the jungle's Fuzzies stay. Paper Cut's own: jump stands between the castaways' camp and Skull Rock once Bobbery has joined; after chapter 5, Sushie can swim from the Grotto's hidden dock out to the beach. The barrels, the Fuzzies and that way out from the next room.
+리메이크: 정글 서쪽 절벽 위 스위치를 누르면 그 아래에 점프대가 떨어지고, 챕터 5 이후 해적 동굴의 떠다니는 통이 돌아오며, 정글의 Fuzzy가 남습니다. Paper Cut 고유: Bobbery가 동료가 되면 조난자 캠프와 Skull Rock 사이에 점프대. 챕터 5 이후에는 동굴의 숨겨진 선착장에서 Sushie로 해변까지 헤엄쳐 나갈 수 있습니다. 통, Fuzzy, 그 길은 다음 방부터.
+
+The remake's: the Save Blocks and Heart Blocks it added and what they ask, read from your linked remake. The remake's and more: Paper Cut's own as well, in the Creepy Steeple, on the Excess Express and in other places. With no remake linked, Paper Cut's own only.
+리메이크: 리메이크가 추가한 세이브 블록과 하트 블록 및 그 가격을 연결한 리메이크에서 읽습니다. 리메이크 + 추가: 오싹오싹 사원, 리치리치 익스프레스 등에 있는 Paper Cut 고유의 블록도. 연결한 리메이크가 없으면 Paper Cut 고유의 블록만 있습니다.
+
+The remake's: a Koopa Troopa leaps out of a bush in Petal Meadows, and a Bulky Bob-omb falls in the Pirate's Grotto on the way back from its black chest, once each. The remake's and more: Paper Cut's own as well, on the path to Shhwonk Fortress, in the Grotto's water room and an Elite X-Naut in the X-Naut Fortress. From the next room.
+리메이크: 용용 평원의 덤불에서 Koopa Troopa가 튀어나오고, 해적 동굴의 검은 상자에서 돌아오는 길에 Bulky Bob-omb가 떨어집니다. 각각 한 번. 리메이크 + 추가: Paper Cut 고유의 기습도. 스톤 요새로 가는 길, 동굴의 물 방, 그리고 메가엑스의 아지트의 Elite X-Naut. 다음 방부터.
+
+Look, a pipe! That wasn't\nthere before. I bet it goes\nback to the palace's gate.<k>
+봐, 토관이야! 아까는\n없었는데. 궁전 입구로\n돌아가는 것 같아.<k>

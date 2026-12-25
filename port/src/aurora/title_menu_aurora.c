@@ -42,7 +42,9 @@
  * select, as before), so a replay plays out as recorded; its own
  * draws keep the game's random numbers as they were (the font takes some a
  * letter) and read no clock but the frame count. */
+#include "port/file_in_play.h"
 #include "port/title_menu.h"
+#include "port/file_select_back.h"
 #include "port/font_ext.h" /* portTextLead */
 #include "port/labs.h"
 #include "port/menu_buttons.h"
@@ -588,23 +590,42 @@ static int pagesMain(void) {
  * modes' "As you are" a fair fight: the boss rush's Mid-game loadout's level, gear and Star Powers), the Tattle
  * Log lent. Made for the hub over the title too (its rows read the pouch and the story), before the room. */
 static void tempPrepare(void) {
+    static const s16 kBag[8] = {ITEM_MUSHROOM,    ITEM_MUSHROOM,    ITEM_SUPER_SHROOM, ITEM_SUPER_SHROOM,
+                                ITEM_HONEY_SYRUP, ITEM_HONEY_SYRUP, ITEM_FIRE_FLOWER,  ITEM_THUNDER_RAGE};
     PouchData* p;
-    int unit;
+    int unit, curse;
     stg0_00_init(); /* a new file's state, as the file select's new game */
     marioPartyKill();
     portBrothersReset();
     swInit();
     swByteSet(GSW_STORY_PROGRESS, STORY_STG9_END_ROGUEPORT); /* (the story over: no scenes in Rogueport) */
+    p = pouchGetPtr();
     for (unit = 1; unit <= 7; unit++) {
         partyJoin((PartyId)unit);
+        /* (Super rank, as the Mid-game loadout has them: at Normal rank they had 10 HP beside Mario's 30, and no
+           second move) */
+        p->partyData[unit].attackLevel = p->partyData[unit].HPLevel = p->partyData[unit].techLevel = 1;
     }
-    p = pouchGetPtr();
+    /* that loadout's bag too: it was empty, so the modes' items (the Paper Tower's "win without using an item", the
+       Item command) had nothing behind them */
+    memset(p->heldItems, 0, sizeof(p->heldItems));
+    memcpy(p->heldItems, kBag, sizeof(kBag));
     p->level = 15;
     p->baseMaxHP = 30;
     p->baseMaxFP = 25;
     p->maximumBP = 21;
     p->starPowersObtained = 0x0F;
     p->maximumSP = p->currentSP = 400;
+    /* the four paper moves too, as every file has them by the story's end: the Paper Tower's first flats, a chapter
+       played again and the modes' own rooms need R and Y (a player's report: R did nothing there but the Item wheel's
+       notice); written straight in, as portModeLendGear does: no item-got hooks for lent gear */
+    for (unit = 0; unit < MAX_KEY_ITEMS && p->keyItems[unit] != ITEM_NULL; unit++) {
+    }
+    for (curse = ITEM_PAPER_CURSE; curse <= ITEM_BOAT_CURSE && unit < MAX_KEY_ITEMS; curse++) {
+        if (!pouchCheckItem((u32)curse)) {
+            p->keyItems[unit++] = (s16)curse;
+        }
+    }
     portModeLendGear(2, 2); /* (Super Boots and Hammer, with the key items the field recounts them from) */
     portModeLendRevise(0);
     for (unit = 1; unit < PORT_PARTY_UNITS; unit++) { /* the Tattle Log lent: the card duels' decks */
@@ -773,6 +794,15 @@ static void frameHook(void) {
     }
     if ((seq == SEQ_TITLE && sTemp != T_ENTER) || seq == SEQ_LOGO || seq == SEQ_LOAD) { /* (T_ENTER: the title still, its map change asked for) */
         tempEnd(); /* (a Game Over's way back, or ours) */
+        return;
+    }
+    if (portFileInPlay()) {
+        /* (a file of the player's is played now: "Back to your own adventure" after a battle lost together, a save warp.
+           The room they were in counted on as the title's, and four seconds later their own game was gone for the title) */
+        tempEnd();
+        sReopen = sReopenHub = 0;
+        printf("[title] temporary file over: a file is played\n");
+        fflush(stdout);
         return;
     }
     if (sSeamless && portStateSyncLinked()) {
@@ -1007,6 +1037,14 @@ int portTitleMenuMain(void) {
             sCrawl = 2;
             sTrg = PAD_BUTTON_A;
         }
+    }
+    if (sState == S_OFF && portFileSelectBackTake()) {
+        /* (Back to file select, from the Start menu's Quit tab: on to the files as Play, nothing of the title's own
+           kept for later: file_select_back_aurora.c) */
+        sReopen = 0;
+        sReopenHub = 0;
+        sOpenPages = 0;
+        return 2;
     }
     if (sState == S_OFF) {
         if (portBootNewPending() && !sOpenPages) { /* (the launcher's New adventure: the file menu, its slot) */

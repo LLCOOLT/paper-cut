@@ -8,16 +8,24 @@
  * numbers. */
 #include <math.h>
 #include <stddef.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <dolphin/vi.h>
 #include "port/paper.h"
 #include "port/platform.h"
+#include "port/remake_3d.h"
+#include "port/remake_paper_shadow.h"
 #include "port/settings.h"
 #include "port/toggles.h"
 #include "driver/animdrv.h"
 #include "driver/camdrv.h"
 #include "driver/lightdrv.h"
+#include "driver/npcdrv.h"
 #include "driver/shadowdrv.h"
+#include "manager/evtmgr.h"
+#include "manager/evtmgr_cmd.h"
+#include "mario/mariost.h"
 
 extern CharShadowWork* cswp; /* shadowdrv.c */
 
@@ -59,7 +67,7 @@ static int sShadowPass; /* portPaperShadowPass */
 typedef struct PaperShadow {
     int poseId, xluMode;
     float rotY, scale;
-    Mtx mtx;
+    Mtx mtx, flat; /* (flat: what lies in front of the character's own matrix in mtx) */
     PortPaperDraw draw;
     float strength, soft; /* portPaperGxShadow's */
     float feet[3], length;
@@ -68,9 +76,11 @@ static PaperShadow sQueued[QUEUED];
 static int sQueuedCount;
 static int sShadowsDone; /* this frame's shadow turn has come */
 
+static const PaperShadow* sShadowNow;
 static void drawShadow(const PaperShadow* s) {
     portPaperGxShadow(s->strength, s->soft, s->feet, s->length);
     sShadowPass = 1;
+    sShadowNow = s;
     s->draw(s->poseId, (MtxPtr)s->mtx, s->xluMode, s->rotY, s->scale);
     sShadowPass = 0;
     portPaperGxShadow(0.0f, 0.0f, NULL, 0.0f);
@@ -499,7 +509,9 @@ void portPaperDrawMtx(int poseId, Mtx mtx, int xluMode, float rotY, float scale,
             printf("[paper] shadows %d\n", *sShadows);
         }
     }
-    if (*sShadows != 0 && groundUnder(x, y, z, &ground)) {
+    /* Aurora's paperShadow writes sdepth (breaking the deferred remake floor depth match) and remake rooms already
+     * provide cascade shadows + GameCube round shadows. */
+    if (*sShadows != 0 && !portRemakeDeferredRoomActive() && groundUnder(x, y, z, &ground)) {
         const ShadowLook* look = &kLooks[*sShadows == 2 ? 1 : 0];
         /* the character's height: about 32 units at its drawn scale */
         const float top =
@@ -536,7 +548,7 @@ void portPaperDrawMtx(int poseId, Mtx mtx, int xluMode, float rotY, float scale,
                  * tucked a little under the feet, so the shadow meets the drawn feet (above the cut-out's bottom) */
                 const float toward = t->toward - 0.06f * top;
                 const float ox = -fz * t->right - fx * toward, oz = fx * t->right - fz * toward;
-                Mtx m;
+                Mtx m, id;
                 if (q == NULL) {
                     break;
                 }
@@ -549,6 +561,9 @@ void portPaperDrawMtx(int poseId, Mtx mtx, int xluMode, float rotY, float scale,
                 m[2][2] = shrink;
                 m[2][3] = z * (1.0f - shrink) + oz;
                 PSMTXConcat(m, shadow, q->mtx);
+                PSMTXIdentity(id);
+                shadowMtx(l, ground, id, shadow);
+                PSMTXConcat(m, shadow, q->flat);
                 q->poseId = poseId;
                 q->xluMode = xluMode;
                 q->rotY = rotY;
@@ -598,9 +613,31 @@ int portPaperShadowPass(void) {
     return sShadowPass;
 }
 
+int portPaperShadowFlat(Mtx flat) {
+    if (!sShadowPass) {
+        return 0;
+    }
+    PSMTXCopy((MtxPtr)sShadowNow->flat, flat);
+    return 1;
+}
+
 int portPaperShadowSkip(const struct ShadowEntry* entry) {
     const int last = sCur ^ 1;
     declare();
+    /* a deferred remake room: the room's soft circle in its place, whatever the Paper shadows setting (the GameCube's
+     * drew under the light pass, which painted over it) */
+    if (entry->camId == CAMERA_3D && entry->mode <= 2 && (entry->flags & SHADOW_FLAG_PLACED)) {
+        CameraEntry* cam = camGetPtr(CAMERA_3D);
+        const float owner[3] = {entry->pos.x, entry->pos.y, entry->pos.z};
+        float strength = entry->mode == 2 ? entry->volume : 1.0f;
+#if VERSION >= VERSION_JP
+        strength *= (float)entry->alpha / 255.0f;
+#endif
+        if (cam != NULL && portRemakeCharShadow(cam->view, (float (*)[4])entry->mtx, owner, entry->size, entry->sizeY,
+                                                strength, (entry->flags & SHADOW_FLAG_COLLISION) != 0) != 0) {
+            return 1;
+        }
+    }
     if (*sShadows == 0 || entry->camId != CAMERA_3D || entry->mode > 2 || !(entry->flags & SHADOW_FLAG_PLACED)) {
         return 0;
     }
@@ -615,6 +652,102 @@ int portPaperShadowSkip(const struct ShadowEntry* entry) {
         }
     }
     return 0;
+}
+
+/* The scenes' words on the remake rooms' paper-shaped shadows (port/remake_paper_shadow.h). */
+#define SCENE_SHADOWS 8
+static struct {
+    char who[32]; /* (as long as an NPC's name) */
+    int what;
+    s32 event; /* the event that said it, its number (0: none) */
+} sScene[SCENE_SHADOWS];
+static int sSceneCount;
+static char sSceneRoom[16];
+
+void portPaperShadowSceneClear(void) {
+    sSceneCount = 0;
+}
+
+/* (tests: $TTYD_REMAKE_PERALOG=1) */
+static void sceneSay(const char* how, int what) {
+    if (getenv("TTYD_REMAKE_PERALOG") != NULL) {
+        printf("[paper] scene shadow %s: %s %d, %d marked\n", gp->currentMapName, how, what, sSceneCount);
+    }
+}
+
+void portPaperShadowSceneSet(const char* who, int what, const void* event) {
+    int i;
+    if (strncmp(sSceneRoom, gp->currentMapName, sizeof(sSceneRoom) - 1) != 0) {
+        strncpy(sSceneRoom, gp->currentMapName, sizeof(sSceneRoom) - 1);
+        sSceneCount = 0;
+    }
+    for (i = 0; i < sSceneCount && strcmp(sScene[i].who, who) != 0; i++) {
+    }
+    if (what == PORT_PAPER_SHADOW_PLAIN) {
+        if (i < sSceneCount) {
+            sScene[i] = sScene[--sSceneCount];
+            sceneSay("back", what);
+        }
+        return;
+    }
+    if (i == SCENE_SHADOWS) {
+        return;
+    }
+    if (i == sSceneCount) {
+        strncpy(sScene[i].who, who, sizeof(sScene[i].who) - 1);
+        sScene[i].who[sizeof(sScene[i].who) - 1] = '\0';
+        sSceneCount++;
+    }
+    sScene[i].what = what;
+    sScene[i].event = event != NULL ? ((const EventEntry*)event)->eventId : 0;
+    sceneSay("set", what);
+}
+
+USER_FUNC(evt_port_paper_shadow) {
+    EvtWord* args = event->args;
+    const char* who = (const char*)evtGetValue(event, args[0]);
+    (void)isFirstCall;
+    portPaperShadowSceneSet(who, (int)evtGetValue(event, args[1]), event);
+    return EVT_RETURN_DONE;
+}
+
+int portPaperShadowScene(int poseId, int role) {
+    int i;
+    if (sSceneCount == 0) {
+        return PORT_PAPER_SHADOW_PLAIN;
+    }
+    if (strncmp(sSceneRoom, gp->currentMapName, sizeof(sSceneRoom) - 1) != 0) {
+        sSceneCount = 0; /* (the room was left) */
+        return PORT_PAPER_SHADOW_PLAIN;
+    }
+    for (i = 0; i < sSceneCount; i++) {
+        const NpcEntry* npc;
+        if (sScene[i].event != 0 && !evtCheckID(sScene[i].event)) {
+            sScene[i] = sScene[--sSceneCount]; /* (its event is over, or was skipped) */
+            i--;
+            sceneSay("over", PORT_PAPER_SHADOW_PLAIN);
+            continue;
+        }
+        if (role == 1 || role == 2) {
+            if (strcmp(sScene[i].who, role == 1 ? "mario" : "party") == 0) {
+                return sScene[i].what;
+            }
+            continue;
+        }
+        npc = npcNameToPtr_NoAssert(sScene[i].who);
+        if (npc != NULL && npc->poseId == poseId) {
+            return sScene[i].what;
+        }
+    }
+    return PORT_PAPER_SHADOW_PLAIN;
+}
+
+/* The one scene with a light of its own. The remake's direction is in its scripts, not in the settings we read, so
+ * this one is ours: across the hall and half-way up, a long shadow to one side. */
+int portPaperShadowSceneLight(float* azimuth, float* altitude) {
+    *azimuth = 225.0f;
+    *altitude = 50.0f;
+    return 1;
 }
 
 /* Stereoscopic 3D's second eye (stereo_aurora.c): this frame's shadows queued and drawn again, its characters

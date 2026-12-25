@@ -1,0 +1,4 @@
+# Archipelago's story gates (port/include/port/ap_story_gates.h, port/archipelago/open_world.cpp) (Português (Brasil))
+
+Mr. Grubba's in his office. Go right on in.<k>
+O Sr. Grubba está no escritório dele. Pode entrar.<k>

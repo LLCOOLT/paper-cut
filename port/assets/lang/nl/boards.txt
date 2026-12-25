@@ -124,5 +124,5 @@ Controleren en uploaden
 None for this board yet (finished runs of this version are kept in the replays folder).
 Nog geen voor deze ranglijst (voltooide runs van deze versie staan in de map replays).
 
-Check and upload plays the run back (the game starts again): only a run that plays out the same goes on the board, with your name from the Online tab.
-Controleren en uploaden speelt de run opnieuw af (het spel start opnieuw): alleen een run die hetzelfde verloopt komt op de ranglijst, met je naam van het tabblad Online.
+Check and upload plays the run back (the game starts again): only a run that plays out the same goes on the board, with your name from the Multiplayer tab.
+Controleren en uploaden speelt de run opnieuw af (het spel start opnieuw): alleen een run die hetzelfde verloopt komt op de ranglijst, met je naam van het tabblad Samenspel.

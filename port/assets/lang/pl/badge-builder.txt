@@ -100,26 +100,14 @@ Połącz
 Split back
 Rozdziel
 
-Left and right: the game's badges in the bag. {A}: the next.
-Lewo i prawo: odznaki gry w torbie. {A}: następna.
-
-The badge whose effects join the first's.
-Odznaka, której efekty dołączą do pierwszej.
-
 Coins (10 a BP of the result) or Star Pieces (one for every two BP).
 Monety (10 za każdy BP wyniku) lub Star Pieces (jeden za każde dwa BP).
 
 One badge that does both: their BP together, a quarter off. {A} twice.
 Jedna odznaka, która robi oba: ich BP razem, o ćwierć mniej. {A} dwa razy.
 
-Left and right: the combined badges in the bag. {A}: the next.
-Lewo i prawo: połączone odznaki w torbie. {A}: następna.
-
 Gives back its two badges, free. {A} twice.
 Oddaje jej dwie odznaki, za darmo. {A} dwa razy.
-
-%s, %d BP
-%s, %d BP
 
 Star Pieces (%d held)
 Star Pieces (masz %d)
@@ -141,3 +129,9 @@ Monety (masz %d)
 
 {X} Fuse badges
 {X} Łącz odznaki
+
+Pick one from the list.
+Wybierz jedną z listy.
+
+No badges in the bag.
+Brak odznak w torbie.

@@ -1,0 +1,13 @@
+# What opens "after chapter N" opens as that chapter's boss is beaten (port/include/port/haven_rivals.h): a field
+# trial closed while its room's story scene waits (field_trials_aurora.c), Luigi's partners' Ultra rank told "in
+# chapter N" (luigi_rank_pc.c). An English line, then its translation, then a blank line. Keep %d as it is.
+
+Not now: the story has a scene waiting in that room. Play it first.
+Nu niet: in die kamer wacht nog een scène uit het verhaal. Speel die eerst.
+
+Ultra rank in chapter %d
+Ultrarang in hoofdstuk %d
+
+Ultra in ch. %d
+Ultra in hfst. %d
+

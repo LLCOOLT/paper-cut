@@ -1,5 +1,6 @@
 /* First-time tips (port/include/port/tips.h): one at a time, low on the picture in the game's font with
  * its edge, as the first start's settings notice (settings_hint_aurora.c), each once per install. */
+#include "port/file_in_play.h"
 #include "driver/camdrv.h"
 #include "driver/dispdrv.h"
 #include "driver/seqdrv.h"
@@ -137,7 +138,7 @@ static int placeUp(int where) {
         /* (a battle runs in its own sequence: SEQ_GAME alone never let the battle's tip show, Four fighters') */
         return gp != NULL && gp->inBattle && (seq == SEQ_BATTLE || seq == SEQ_GAME);
     }
-    if (gp == NULL || seq != SEQ_GAME) {
+    if (gp == NULL || seq != SEQ_GAME || portGameOpening()) {
         return 0;
     }
     return !gp->inBattle && marioStGetSystemLevel() == 0;

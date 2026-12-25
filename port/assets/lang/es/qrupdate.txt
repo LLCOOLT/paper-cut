@@ -60,6 +60,9 @@ Norteamérica (US)
 Europe (EU)
 Europa (EU)
 
+damaged
+dañada
+
 a save
 una partida
 

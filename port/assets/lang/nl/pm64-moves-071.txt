@@ -1,0 +1,202 @@
+# Paper Mario 64's partners in battle and on the Party tab, in Paper Cut's own words, for when the linked game has no text in the game's language (port/src/common/pm64_text_pc.c)
+
+Headbonk
+Headbonk
+
+Jump on one enemy's head, twice with good timing.
+Springt op het hoofd van een vijand, tweemaal met goede timing.
+
+Save up strength for the next attack.
+Verzamelt kracht voor de volgende aanval.
+
+Multibonk
+Multibonk
+
+Keep bouncing on one enemy as long as the timing holds.
+Blijft op een vijand stuiteren zolang de timing klopt.
+
+Slide a shell into the first enemy on the ground.
+Schuift een schild tegen de eerste vijand op de grond.
+
+Power Shell
+Power Shell
+
+Sweep a shell through every enemy on the ground.
+Veegt met een schild door alle vijanden op de grond.
+
+Dizzy Shell
+Dizzy Shell
+
+Spin past every enemy on the ground to make them dizzy.
+Tolt langs alle vijanden op de grond en maakt ze duizelig.
+
+Fire Shell
+Fire Shell
+
+Roll a burning shell through every enemy on the ground.
+Rolt een brandend schild door alle vijanden op de grond.
+
+Body Slam
+Body Slam
+
+Ram one enemy at full tilt.
+Ramt een vijand op volle snelheid.
+
+Bomb
+Bomb
+
+Run up to one enemy and explode.
+Rent naar een vijand en ontploft.
+
+Power Bomb
+Power Bomb
+
+Blast every enemy on the ground.
+Blaast alle vijanden op de grond op.
+
+Mega Bomb
+Mega Bomb
+
+Blast every enemy with a giant explosion.
+Een reusachtige ontploffing raakt alle vijanden.
+
+Sky Dive
+Sky Dive
+
+Swoop down on one enemy and kick it.
+Duikt op een vijand af en geeft een trap.
+
+Shell Shot
+Shell Shot
+
+Shoot a winged shell at any one enemy.
+Schiet een gevleugeld schild op een vijand naar keuze.
+
+Air Lift
+Air Lift
+
+Grab one enemy and carry it out of the battle.
+Grijpt een vijand en draagt die uit het gevecht.
+
+Race through the air and ram every enemy.
+Raast door de lucht en ramt alle vijanden.
+
+Electro Dash
+Electro Dash
+
+Zap one enemy with a shock that ignores Defense.
+Een schok die Verdediging negeert, tegen één vijand.
+
+Power Shock
+Power Shock
+
+Try to paralyze one enemy with a strong shock.
+Probeert een vijand te verlammen met een sterke schok.
+
+Turbo Charge
+Turbo Charge
+
+Raise Mario's Attack for a few turns.
+Verhoogt Mario's Aanval een paar beurten.
+
+Mega Shock
+Mega Shock
+
+Try to paralyze every enemy at once.
+Probeert alle vijanden tegelijk te verlammen.
+
+Belly Flop
+Belly Flop
+
+Leap up and land flat on one enemy.
+Springt op en landt plat op een vijand.
+
+Squirt
+Squirt
+
+Spray one enemy with a strong jet of water.
+Raakt een vijand met een sterke waterstraal.
+
+Water Block
+Water Block
+
+Raise Mario's Defense for a few turns.
+Verhoogt Mario's Verdediging een paar beurten.
+
+Tidal Wave
+Tidal Wave
+
+Wash over every enemy with a big wave.
+Een grote golf spoelt over alle vijanden.
+
+Spiny Flip
+Spiny Flip
+
+Throw a Spiny at one enemy.
+Gooit een Spiny naar een vijand.
+
+Spiny Surge
+Spiny Surge
+
+Throw a whole heap of Spinies at every enemy.
+Gooit een hele hoop Spinies naar alle vijanden.
+
+Cloud Nine
+Cloud Nine
+
+Wrap Mario in a cloud so that attacks may miss him.
+Hult Mario in een wolk: aanvallen kunnen missen.
+
+Hurricane
+Hurricane
+
+Try to blow the enemies out of the battle.
+Probeert de vijanden uit het gevecht te blazen.
+
+Smack
+Smack
+
+Slap one enemy again and again.
+Slaat een vijand keer op keer.
+
+Outta Sight
+Outta Sight
+
+Hide Mario from every attack. Bow skips her next turn.
+Verbergt Mario voor elke aanval. Bow slaat een beurt over.
+
+Spook
+Spook
+
+Scare the enemies so much that they run away.
+Laat de vijanden zo schrikken dat ze wegrennen.
+
+Fan Smack
+Fan Smack
+
+Strike one enemy again and again with a paper fan.
+Slaat een vijand keer op keer met een papieren waaier.
+
+A Goomba who jumps hard and knows every enemy. Press {X} and he tells you about this place or who's nearby.
+Een Goomba die hard springt en elke vijand kent. Druk op {X} en hij vertelt over deze plek of over wie er in de buurt is.
+
+A Koopa who fights with his shell. Press {X} to send it out to hit switches and fetch things out of reach.
+Een Koopa die met zijn schild vecht. Druk op {X} om schakelaars te raken en dingen buiten bereik te halen.
+
+A Bob-omb who blows up in the enemies' faces. Press {X} to set her off and blast cracked walls open.
+Een Bob-omb die in het gezicht van vijanden ontploft. Druk op {X} en ze blaast gebarsten muren open.
+
+A Paratroopa mail carrier who attacks from the air. Press {X} and he carries Mario over gaps.
+Een Paratroopa-postbode die uit de lucht aanvalt. Druk op {X} en hij draagt Mario over gaten.
+
+A little ball of light whose shocks ignore Defense. Press {X} and Mario holds her up to light the dark.
+Een bolletje licht met schokken die Verdediging negeren. Druk op {X} en Mario houdt haar op om het donker te verlichten.
+
+A Cheep Cheep who attacks and protects with water. Press {X} at the water and she carries Mario across.
+Een Cheep Cheep die met water aanvalt en beschermt. Druk bij het water op {X} en ze brengt Mario naar de overkant.
+
+A cloud rider who throws Spinies. Press {X} and Mario rides along, even over spikes and lava.
+Een wolkenrijder die Spinies gooit. Druk op {X} en Mario rijdt mee, zelfs over stekels en lava.
+
+A Boo with a fast and furious slap. Press {X} and she makes Mario vanish from sight.
+Een Boo met snelle, woeste klappen. Druk op {X} en ze laat Mario verdwijnen.

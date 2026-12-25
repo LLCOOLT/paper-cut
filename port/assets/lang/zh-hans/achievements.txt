@@ -122,10 +122,10 @@ Halfway Down
 下到一半
 
 Reach the 50th floor of the Pit of 100 Trials.
-到达 Pit of 100 Trials 的第 50 层。
+到达100层地下城的第 50 层。
 
 Pit of 100 Trials
-Pit of 100 Trials
+100层地下城
 
 Defeat Bonetail at the bottom of the Pit.
 在 Pit 底层打败 Bonetail。
@@ -158,13 +158,13 @@ Know Your Way Around
 轻车熟路
 
 Visit every room of Rogueport on its area map.
-在区域地图上走遍 Rogueport 的每个房间。
+在区域地图上走遍恶棍镇的每个房间。
 
 Down Under
 深入地下
 
 Visit every room of Rogueport's underground.
-走遍 Rogueport Underground 的每个房间。
+走遍恶棍镇地下的每个房间。
 
 Explorer
 探险家
@@ -290,7 +290,7 @@ Crowd Favorite
 观众最爱
 
 Win 10 rounds in one endless Glitz Pit run.
-在一次无尽 Glitz Pit 中赢得 10 回合。
+在一次无尽斗技场中赢得 10 回合。
 
 Rematch
 再战

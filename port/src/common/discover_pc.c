@@ -1,6 +1,8 @@
 /* Finding features (port/include/port/discover.h): the registry, its own state file, and the ready notice. */
+#include "port/file_in_play.h"
 #include "port/discover.h"
 #include "port/bg_write.h"
+#include "port/open_world.h"
 #include "driver/seqdrv.h"
 #include "mario/mario.h"
 #include "mario/mario_pouch.h"
@@ -27,6 +29,7 @@
 #include "port/statesync.h"
 #include "port/tr.h"
 #include "port/ui_kit.h"
+#include "port/who_speaks.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -245,6 +248,8 @@ static const PortDiscoverInfo kInfo[] = {
      "Challenges.", "Adventure", "Partner permadeath", NULL, "challenge_permadeath"},
     {"more_rules", "No level-ups, one partner only or no badges, kept honest: Settings, Adventure, Challenges.",
      "Adventure", "More rules", NULL},
+    {"luigi_challenge", "No level-ups, but every badge costs 1 BP: Settings, Adventure, Challenges, Rule sets.",
+     "Adventure", "Luigi's challenge", NULL, "challenge_luigi"},
     /* (pit_return_aurora.c: ready once a rest floor's pipe keeps a floor) */
     {"pit_return", "Leave the Pit of 100 Trials by a rest floor's pipe, and your next visit can start there.",
      "Extras", "Back to your Pit floor", NULL},
@@ -378,10 +383,13 @@ static const PortDiscoverInfo kInfo[] = {
     {"badge_draft", "Badge draft: each chapter's title card offers three badges to pick one from. Settings, Adventure, Twists.",
      "Adventure", "Badge draft", NULL, "remix_badge_draft"},
     {"remix", "Remix: new enemy groups, traits and bosses with new phases in the story. Settings, Adventure, Twists.",
-     "Modes", "Modes shown/Remix", NULL, "lab_remix_v2"},
+     "Adventure", "Remix", NULL, "lab_remix_v2"}, /* (its preset row stays on Twists with the switch off, 0.7.1) */
     /* (story points: after chapter 3, after the credits) */
     {"after_story", "Small changes after the story: the Moon cannon, Rawk Hawk in the locker room, dusk rides on the Excess Express. Settings, Extras, After the story.",
      "Extras", "After-the-story touches", "Needs chapter 3 cleared.", "pg_rawk_hawk"},
+    /* (on by default: used once a door opens for it, glitz_champ_pass_pc.c) */
+    {"champ_pass", "After chapter 3, the Glitz Pit's guards let the champion into every room but the ring: Settings, Extras, After the story.",
+     "Extras", "Champion's pass", "Needs chapter 3 cleared.", NULL},
     {"directors_cut", "The Director's Cut: new rooms and changes after the credits. Settings, Adventure, Twists.",
      "Adventure", "Director's Cut", "Needs the story cleared.", "directors_cut"},
     {"chapters2", "Chapter select: each chapter's stamp, best time and a fair kit. Settings, Modes, Story.",
@@ -455,6 +463,9 @@ static const PortDiscoverInfo kInfo[] = {
      "Audio", "Places' music", "Needs another soundtrack linked: Settings, Audio, Soundtrack.", "place_music"},
     {"nostalgic_tunes", "Dazzle has a badge that brings the game's own music back while worn: Settings, Audio, Soundtrack.",
      "Audio", "Nostalgic Tunes", "Needs another soundtrack chosen: Settings, Audio, Soundtrack.", "nostalgic_tunes"},
+    /* (star_finder_pc.c: ready while Dazzle has it; used once it is worn) */
+    {"star_finder", "Dazzle has a badge that chimes near Star Pieces and Shine Sprites not found yet: Settings, Extras, "
+     "New badges and dishes.", "Extras", "Star Finder", NULL, NULL},
     {"side_bar_info", "The bars beside the picture can show the party's HP, the map and the Trouble taken: Settings, Display, Picture.",
      "Display", "Side bar info", NULL, "side_bar_info"},
     /* (ballot 2: rando_tracker.cpp, move_items_pc.c, ap_yaml.cpp) */
@@ -671,7 +682,7 @@ static int allowed(void) {
 
 /* why now is no quiet moment (NULL: it is one) */
 static const char* busy(void) {
-    if (seqGetSeq() != SEQ_GAME || gp == NULL) {
+    if (seqGetSeq() != SEQ_GAME || gp == NULL || portGameOpening()) {
         return "not in the game";
     }
     if (gp->inBattle) {
@@ -684,6 +695,9 @@ static const char* busy(void) {
     }
     if (portDiscoverOthersUp()) {
         return "another notice";
+    }
+    if (portSpeechBalloonUp()) {
+        return "a speech balloon"; /* (it opened half under one, over the top of its balloon: playtest, Forever Forest) */
     }
     return NULL;
 }
@@ -711,6 +725,7 @@ static void pollReady(void) {
         portDiscoverReady("challenge_seals");
         portDiscoverReady("partner_permadeath");
         portDiscoverReady("more_rules");
+        portDiscoverReady("luigi_challenge");
         portDiscoverReady("shine_hunt");
         portDiscoverReady("title_follows");
         portDiscoverReady("inn_chats");
@@ -746,16 +761,16 @@ static void pollReady(void) {
 #endif
     }
     if (seqGetSeq() == SEQ_GAME && gp != NULL) {
-        const s32 story = swStoryPeek();
-        if (story >= STORY_STG3_END_TO_STAGE_4) {
+        if (portStoryReached(STORY_STG3_34_RETURN_TO_ROGUEPORT)) { /* (Rawk Hawk's, postgame_more_aurora.c) */
             portDiscoverReady("after_story");
+            portDiscoverReady("champ_pass"); /* (port/include/port/glitz_champ_pass.h) */
         }
-        if (story >= STORY_STG8_END_AFTER_THE_BATTLE) {
+        if (portStoryReached(STORY_STG8_END_AFTER_THE_BATTLE)) {
             portDiscoverReady("directors_cut");
             portDiscoverReady("chapters2");
             portDiscoverReady("exhibition_medals");
         }
-        if (story >= STORY_STG8_00_START) {
+        if (portStoryReached(STORY_STG8_00_START)) {
             portDiscoverReady("curtain_call");
         }
         if (portBrothersOn()) {
@@ -874,6 +889,9 @@ void portDiscoverFrame(void) {
     const char* why;
     int i, waiting = 0, first = -1;
     load();
+    if (portGameOpening()) {
+        return; /* (the opening: no feature is ready or used yet) */
+    }
     if (seqGetSeq() == SEQ_GAME && gp != NULL && !gp->inBattle) {
         sFrame++;
         testReady();

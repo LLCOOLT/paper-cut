@@ -45,7 +45,7 @@ Ink Squirt
 Spruzzo d'inchiostro
 
 Inks every foe on the ground:\nthey get dizzy and can miss.
-Spruzza ogni nemico a terra:\nsi stordiscono e possono\nmancare il colpo.
+Spruzza ogni nemico a terra: si\nstordiscono e possono mancare.
 
 Press <icon PAD_A 0.6 1 2 6> over and over to\nfill the gauge before time\nruns out!
 Premi <icon PAD_A 0.6 1 2 6> a ripetizione per\nriempire l'indicatore prima\nche scada il tempo!
@@ -175,3 +175,28 @@ Premi i tasti man mano\nche appaiono!
 
 Screamy senses something hidden.\nHold <icon PAD_X 0.6 1 2 6> to Look!
 Screamy percepisce qualcosa di nascosto.\nTieni premuto <icon PAD_X 0.6 1 2 6> per guardare!
+
+# Ultra moves (12-17): Jerry's Demolition, Torque's Shell Drop
+
+Demolition
+Demolizione
+
+Goes off through a foe's armor:\nits Defense drops for 2 turns.
+Esplode attraverso la corazza:\nla Difesa cala per 2 turni.
+
+Press the buttons as they\nappear to pack the charge!
+Premi i pulsanti quando\nappaiono per caricare l'esplosivo!
+
+Shell Drop
+Guscio dall'alto
+
+Drops out of the rafters onto\none foe. Flyers and spikes too.
+Piomba dall'alto su un nemico.\nAnche volanti e spinosi.
+
+Press <icon PAD_A 0.6 1 2 6> just as\nTorque hits!
+Premi <icon PAD_A 0.6 1 2 6> proprio quando\nBricolo colpisce!
+
+# Spike Guard's action command line (12-17)
+
+Press <icon PAD_A 0.6 1 2 6> when Torque's\nshell glints!
+Premi <icon PAD_A 0.6 1 2 6> quando il guscio\ndi Bricolo luccica!

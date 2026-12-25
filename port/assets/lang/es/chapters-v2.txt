@@ -109,7 +109,7 @@ Bobbery joins
 Bobbery se une
 
 Pirate's Grotto
-Gruta Pirata
+Cueva de los Piratas
 
 Crump beaten
 Crump derrotado
@@ -118,7 +118,7 @@ The first day
 El primer día
 
 Riverside Station
-Estación Ribereña
+Estación de Riverside
 
 The second day
 El segundo día

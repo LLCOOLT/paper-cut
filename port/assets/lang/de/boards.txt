@@ -126,6 +126,6 @@ Prüfen und hochladen
 None for this board yet (finished runs of this version are kept in the replays folder).
 Noch keine für diese Liste (beendete Läufe dieser Version liegen im Wiederholungsordner).
 
-Check and upload plays the run back (the game starts again): only a run that plays out the same goes on the board, with your name from the Online tab.
-Prüfen und hochladen spielt den Lauf ab (das Spiel startet neu): Nur ein Lauf, der gleich abläuft, kommt auf die Liste, mit deinem Namen aus dem Online-Reiter.
+Check and upload plays the run back (the game starts again): only a run that plays out the same goes on the board, with your name from the Multiplayer tab.
+Prüfen und hochladen spielt den Lauf ab (das Spiel startet neu): Nur ein Lauf, der gleich abläuft, kommt auf die Liste, mit deinem Namen aus dem Mehrspieler-Reiter.
 

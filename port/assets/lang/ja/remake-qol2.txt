@@ -63,12 +63,6 @@ In the Start menu's items and badges, Left and Right turn the page (past the edg
 In Bowser's side-scrolling stages, {Y} on the pause screen plays the stage again from its start (a save state taken as it begins). From the next stage.
 クッパの横スクロールステージで、ポーズ画面の{Y}でステージを最初からやり直します（開始時のセーブステート）。次のステージから。
 
-Which tracks the Jukebox lists: those heard on this file; also a share of the list for each Shine Sprite found (all with the last); or every track.
-ジュークボックスの曲：このファイルで聞いた曲、さらにシャインスプライトを見つけるごとにリストの一部（最後の1つで全部）、またはすべての曲。
-
-The Journal sells a hint for 10 coins: where a Star Piece or Shine Sprite is still hidden, in this area first.
-きろくで10コインのヒントを買えます：まだ隠れているスターのかけらかシャインスプライトの場所。まずこのエリアから。
-
 Shorter Glitz Pit and train trips
 とうぎ場と列車の移動を短く
 
@@ -123,5 +117,5 @@ From the bag
 From storage
 預けた物から
 
-Sell from your bag or from storage?
+Sell from your bag\nor from storage?
 袋の物と預けた物、どちらを売りますか？

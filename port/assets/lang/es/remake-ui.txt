@@ -9,8 +9,8 @@ Bocadillos y marcos de menú rehechos a partir de los del remake, creados una ve
 The remake's windows are there.
 Las ventanas del remake están ahí.
 
-The remake's windows aren't in that folder. Pick the extracted folder that has ui/cmn in it.
-Las ventanas del remake no están en esa carpeta. Elige la carpeta extraída que contiene ui/cmn.
+The remake's windows aren't in that folder. Pick the remake's whole romfs folder: ui/cmn is one of the folders in it.
+Las ventanas del remake no están en esa carpeta. Elige la carpeta romfs completa del remake: ui/cmn es una de las carpetas que hay dentro.
 
 Ready: %d window pieces.
 Listo: %d piezas de ventana.

@@ -1,0 +1,7 @@
+# great-tree-music: see tools/port/gen_lang.py
+
+Great Tree music
+Great Tree 음악
+
+After chapter 2, the Great Tree plays its own music again instead of the Punis' theme, as in the remake. The Palace of Shadow's music plays on through ordinary fights.
+2장이 끝나면 Great Tree에서 Punies 테마 대신 원래 음악이 다시 나옵니다. 리메이크와 같습니다. 어둠 궁전의 음악은 일반 전투 중에도 계속 나옵니다.

@@ -1,0 +1,202 @@
+# Paper Mario 64's partners in battle and on the Party tab, in Paper Cut's own words, for when the linked game has no text in the game's language (port/src/common/pm64_text_pc.c)
+
+Headbonk
+Headbonk
+
+Jump on one enemy's head, twice with good timing.
+적 하나의 머리에 뛰어올라요. 타이밍이 맞으면 두 번이에요.
+
+Save up strength for the next attack.
+다음 공격을 위해 힘을 모아요.
+
+Multibonk
+Multibonk
+
+Keep bouncing on one enemy as long as the timing holds.
+타이밍이 맞는 동안 적 하나 위에서 계속 튀어요.
+
+Slide a shell into the first enemy on the ground.
+땅에 있는 맨 앞의 적에게 등껍질을 날려요.
+
+Power Shell
+Power Shell
+
+Sweep a shell through every enemy on the ground.
+땅에 있는 모든 적을 등껍질로 꿰뚫어요.
+
+Dizzy Shell
+Dizzy Shell
+
+Spin past every enemy on the ground to make them dizzy.
+땅에 있는 적들 사이를 돌아 어지럽게 해요.
+
+Fire Shell
+Fire Shell
+
+Roll a burning shell through every enemy on the ground.
+불타는 등껍질을 땅에 있는 모든 적에게 굴려요.
+
+Body Slam
+Body Slam
+
+Ram one enemy at full tilt.
+적 하나를 온 힘으로 들이받아요.
+
+Bomb
+Bomb
+
+Run up to one enemy and explode.
+적 하나에게 달려가 폭발해요.
+
+Power Bomb
+Power Bomb
+
+Blast every enemy on the ground.
+땅에 있는 모든 적을 폭발로 날려요.
+
+Mega Bomb
+Mega Bomb
+
+Blast every enemy with a giant explosion.
+거대한 폭발로 모든 적을 공격해요.
+
+Sky Dive
+Sky Dive
+
+Swoop down on one enemy and kick it.
+적 하나에게 급강하해 발로 차요.
+
+Shell Shot
+Shell Shot
+
+Shoot a winged shell at any one enemy.
+날개 달린 등껍질을 원하는 적 하나에게 쏴요.
+
+Air Lift
+Air Lift
+
+Grab one enemy and carry it out of the battle.
+적 하나를 잡아 전투 밖으로 데려가요.
+
+Race through the air and ram every enemy.
+하늘을 질주하며 모든 적을 들이받아요.
+
+Electro Dash
+Electro Dash
+
+Zap one enemy with a shock that ignores Defense.
+방어력을 무시하는 전기로 적 하나를 공격해요.
+
+Power Shock
+Power Shock
+
+Try to paralyze one enemy with a strong shock.
+강한 전기로 적 하나를 마비시키려 해요.
+
+Turbo Charge
+Turbo Charge
+
+Raise Mario's Attack for a few turns.
+몇 턴 동안 마리오의 공격력을 올려요.
+
+Mega Shock
+Mega Shock
+
+Try to paralyze every enemy at once.
+모든 적을 한꺼번에 마비시키려 해요.
+
+Belly Flop
+Belly Flop
+
+Leap up and land flat on one enemy.
+뛰어올라 적 하나 위로 납작하게 떨어져요.
+
+Squirt
+Squirt
+
+Spray one enemy with a strong jet of water.
+적 하나에게 강한 물줄기를 뿜어요.
+
+Water Block
+Water Block
+
+Raise Mario's Defense for a few turns.
+몇 턴 동안 마리오의 방어력을 올려요.
+
+Tidal Wave
+Tidal Wave
+
+Wash over every enemy with a big wave.
+큰 파도로 모든 적을 덮쳐요.
+
+Spiny Flip
+Spiny Flip
+
+Throw a Spiny at one enemy.
+적 하나에게 Spiny를 던져요.
+
+Spiny Surge
+Spiny Surge
+
+Throw a whole heap of Spinies at every enemy.
+모든 적에게 Spiny를 잔뜩 던져요.
+
+Cloud Nine
+Cloud Nine
+
+Wrap Mario in a cloud so that attacks may miss him.
+마리오를 구름으로 감싸 공격이 빗나갈 수 있게 해요.
+
+Hurricane
+Hurricane
+
+Try to blow the enemies out of the battle.
+적들을 전투 밖으로 날려 보내려 해요.
+
+Smack
+Smack
+
+Slap one enemy again and again.
+적 하나의 뺨을 여러 번 때려요.
+
+Outta Sight
+Outta Sight
+
+Hide Mario from every attack. Bow skips her next turn.
+마리오를 모든 공격에서 숨겨요. Bow는 다음 턴을 쉬어요.
+
+Spook
+Spook
+
+Scare the enemies so much that they run away.
+적들을 겁주어 달아나게 해요.
+
+Fan Smack
+Fan Smack
+
+Strike one enemy again and again with a paper fan.
+종이 부채로 적 하나를 여러 번 때려요.
+
+A Goomba who jumps hard and knows every enemy. Press {X} and he tells you about this place or who's nearby.
+힘차게 뛰고 모든 적을 잘 아는 Goomba. {X}를 누르면 이곳이나 근처에 있는 이에 대해 알려 줍니다.
+
+A Koopa who fights with his shell. Press {X} to send it out to hit switches and fetch things out of reach.
+등껍질로 싸우는 Koopa. {X}를 눌러 내보내면 스위치를 치고 손이 닿지 않는 것을 가져옵니다.
+
+A Bob-omb who blows up in the enemies' faces. Press {X} to set her off and blast cracked walls open.
+적의 눈앞에서 폭발하는 Bob-omb. {X}를 누르면 금이 간 벽을 폭파합니다.
+
+A Paratroopa mail carrier who attacks from the air. Press {X} and he carries Mario over gaps.
+하늘에서 공격하는 우체부 Paratroopa. {X}를 누르면 마리오를 안고 틈을 건넙니다.
+
+A little ball of light whose shocks ignore Defense. Press {X} and Mario holds her up to light the dark.
+방어력을 무시하는 전기를 쓰는 작은 빛의 공. {X}를 누르면 마리오가 들어 올려 어둠을 밝힙니다.
+
+A Cheep Cheep who attacks and protects with water. Press {X} at the water and she carries Mario across.
+물로 공격하고 지켜 주는 Cheep Cheep. 물가에서 {X}를 누르면 마리오를 태워 건넙니다.
+
+A cloud rider who throws Spinies. Press {X} and Mario rides along, even over spikes and lava.
+Spiny를 던지는 구름 조종사. {X}를 누르면 마리오도 함께 타고 가시와 용암 위도 지나갑니다.
+
+A Boo with a fast and furious slap. Press {X} and she makes Mario vanish from sight.
+빠르고 매서운 뺨 때리기를 하는 Boo. {X}를 누르면 마리오를 보이지 않게 합니다.

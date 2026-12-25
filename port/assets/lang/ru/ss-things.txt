@@ -84,6 +84,9 @@ That's every Thing I have! Use them well.<k>
 More Things are on their way to me. Come back after your next adventure!<k>
 Ко мне едут ещё Вещи. Возвращайся после следующего приключения!<k>
 
+Just so you know: every Thing is a one-time buy! I have only one of each, and once you use it in battle, it's gone for good.<p>Still want it?<o>
+Сразу предупрежу: каждую Вещь можно купить только один раз! У меня только по одной, и если использовать её в бою, она исчезнет навсегда.<p>Всё равно берёшь?<o>
+
 Sticker Star Things
 Вещи из Sticker Star
 

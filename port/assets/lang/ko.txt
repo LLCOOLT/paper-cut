@@ -249,7 +249,7 @@ changes saves
 저장 변경
 
 Saves to the file you're playing at each room change and each floor of the Pit of 100 Trials, as a Save Block would, so a crash loses little. The Paper Tower, the Pit in co-op and the endless Glitz Pit keep their deepest floor or most rounds instead. Not in a mode's own fights, as an online guest, in a replay or after practice tools changed the game.
-방을 옮길 때마다, 그리고 Pit of 100 Trials의 각 층마다 세이브 블록처럼 플레이 중인 파일에 저장하므로 크래시가 나도 잃는 것이 적습니다. 페이퍼 타워, 협동 던전, 끝없는 Glitz Pit은(는) 대신 가장 깊은 층이나 가장 많은 라운드를 기록합니다. 모드 자체의 전투, 온라인 게스트, 리플레이, 연습 도구로 게임을 바꾼 뒤에는 저장하지 않습니다.
+방을 옮길 때마다, 그리고 100층 던전의 각 층마다 세이브 블록처럼 플레이 중인 파일에 저장하므로 크래시가 나도 잃는 것이 적습니다. 페이퍼 타워, 협동 던전, 끝없는 투기장은(는) 대신 가장 깊은 층이나 가장 많은 라운드를 기록합니다. 모드 자체의 전투, 온라인 게스트, 리플레이, 연습 도구로 게임을 바꾼 뒤에는 저장하지 않습니다.
 
 Text language
 텍스트 언어
@@ -495,7 +495,7 @@ Fast travel
 빠른 이동
 
 Travel to a hub from the settings page (All settings, Travel to): Rogueport, then one more per Crystal Star.
-설정 페이지(전체 설정, 이동하기)에서 거점으로 이동합니다: Rogueport, 그리고 Crystal Stars 하나마다 한 곳씩 추가.
+설정 페이지(전체 설정, 이동하기)에서 거점으로 이동합니다: 부랑배 타운, 그리고 Crystal Stars 하나마다 한 곳씩 추가.
 
 Faster battle menus
 더 빠른 전투 메뉴
@@ -524,17 +524,17 @@ Keeps a save state of each room and battle as you enter it; on the Game Over scr
 Remake balance
 리메이크 밸런스
 
-The remake's battle numbers: Star Power fills as it does there (more from the crowd; less from commands, Danger and BINGO), Power Bounce's timing narrows twice as fast, First Attack costs 0 BP, and Hammer Throw always does 2 damage, through defense.
-리메이크의 전투 수치: Star Power이(가) 리메이크처럼 차고(관객에게서 더 많이, 커맨드, 위기, BINGO에서는 더 적게), Power Bounce 타이밍이 두 배 빨리 좁아지며, First Attack은(는) 0 BP, Hammer Throw은(는) 방어력을 무시하고 항상 2 대미지입니다.
+The remake's battle numbers: Star Power fills as it does there (more from the crowd; less from commands, Danger and BINGO), First Attack costs 0 BP, and Hammer Throw goes through defense, equally strong with every hammer.
+리메이크의 전투 수치: Star Power이(가) 리메이크처럼 차고(관객에게서 더 많이, 커맨드, 위기, BINGO에서는 더 적게), First Attack은(는) 0 BP, Hammer Throw은(는) 방어력을 무시하고 어느 해머로도 위력이 같습니다.
 
 Pit of 100 Trials extras
-Pit of 100 Trials 추가 요소
+100층 던전 추가 요소
 
 Coins for each floor cleared (1 more per 10 floors down), and the Mover on every floor once floor 50 has been cleared. The Mover from the next floor.
 층을 클리어할 때마다 코인(10층 내려갈 때마다 1개 추가), 50층을 클리어하면 모든 층에 Mover가 나옵니다. 다음 층부터 Mover가 나옵니다.
 
 Glitz Pit kindness
-Glitz Pit 배려
+투기장 배려
 
 A lost match costs no rank, and a match's bonus condition stays at the top of the screen.
 시합에 져도 순위가 내려가지 않고, 시합의 보너스 조건이 화면 위에 계속 표시됩니다.
@@ -567,7 +567,7 @@ Storage at every Save Block
 모든 세이브 블록에서 보관
 
 A Save Block also offers to store items and take them out, as the Rogueport shop's counter does, before saving.
-세이브 블록이 저장 전에 Rogueport 상점 카운터처럼 아이템을 맡기고 찾는 기능도 제공합니다.
+세이브 블록이 저장 전에 부랑배 타운 상점 카운터처럼 아이템을 맡기고 찾는 기능도 제공합니다.
 
 Walk-speed boost
 걷기 속도 부스트
@@ -639,7 +639,7 @@ Boss refights
 보스 재대결
 
 Endless Glitz Pit
-끝없는 Glitz Pit
+끝없는 투기장
 
 Built-in randomizer
 내장 랜덤마이저
@@ -1019,8 +1019,8 @@ The game crashed last time
 Copy report
 보고서 복사
 
-Your saves are kept the same as in a folder in iCloud Drive (pick the TTYD folder the Mac version uses to share them). The newer copy of each save wins; replaced saves are kept in Backups.
-세이브를 iCloud Drive의 폴더와 똑같이 유지합니다(공유하려면 Mac 버전이 쓰는 TTYD 폴더를 고르세요). 각 세이브는 더 새로운 쪽이 우선하며, 대체된 세이브는 Backups에 보관됩니다.
+Your saves are kept the same as in a folder in iCloud Drive (pick the TTYD folder the Mac version uses to share them). When both copies changed, you're asked which to keep; the other is kept in Backups.
+세이브를 iCloud Drive의 폴더와 똑같이 유지합니다(공유하려면 Mac 버전이 쓰는 TTYD 폴더를 고르세요). 두 사본이 모두 바뀌었으면 어느 쪽을 남길지 묻고, 다른 쪽은 백업에 남깁니다.
 
 Choose another iCloud Drive folder
 다른 iCloud Drive 폴더 선택
@@ -1028,11 +1028,11 @@ Choose another iCloud Drive folder
 Choose an iCloud Drive folder
 iCloud Drive 폴더 선택
 
-Your saves are kept the same as in iCloud Drive's TTYD folder (choose that folder on an iPhone or iPad to share them). The newer copy of each save wins; replaced saves are kept in Backups.
-세이브를 iCloud Drive의 TTYD 폴더와 똑같이 유지합니다(공유하려면 iPhone이나 iPad에서 그 폴더를 고르세요). 각 세이브는 더 새로운 쪽이 우선하며, 대체된 세이브는 Backups에 보관됩니다.
+Your saves are kept the same as in iCloud Drive's TTYD folder (choose that folder on an iPhone or iPad to share them). When both copies changed, you're asked which to keep; the other is kept in Backups.
+세이브를 iCloud Drive의 TTYD 폴더와 똑같이 유지합니다(공유하려면 iPhone이나 iPad에서 그 폴더를 고르세요). 두 사본이 모두 바뀌었으면 어느 쪽을 남길지 묻고, 다른 쪽은 백업에 남깁니다.
 
-Your saves are kept the same as in a folder a sync service keeps the same across computers: OneDrive, Dropbox, Google Drive, Syncthing, or iCloud for Windows' iCloud Drive (its TTYD folder, to share them with a Mac or an iPhone). The newer copy of each save wins; replaced saves are kept in Backups.
-세이브를 동기화 서비스가 여러 컴퓨터에서 똑같이 유지하는 폴더와 같게 유지합니다: OneDrive, Dropbox, Google Drive, Syncthing, 또는 Windows용 iCloud의 iCloud Drive(Mac이나 iPhone과 공유하려면 그 TTYD 폴더). 각 세이브는 더 새로운 쪽이 우선하며, 대체된 세이브는 Backups에 보관됩니다.
+Your saves are kept the same as in a folder a sync service keeps the same across computers: OneDrive, Dropbox, Google Drive, Syncthing, or iCloud for Windows' iCloud Drive (its TTYD folder, to share them with a Mac or an iPhone). When both copies changed, you're asked which to keep; the other is kept in Backups.
+세이브를 동기화 서비스가 여러 컴퓨터에서 똑같이 유지하는 폴더와 같게 유지합니다: OneDrive, Dropbox, Google Drive, Syncthing, 또는 Windows용 iCloud의 iCloud Drive(Mac이나 iPhone과 공유하려면 그 TTYD 폴더). 두 사본이 모두 바뀌었으면 어느 쪽을 남길지 묻고, 다른 쪽은 백업에 남깁니다.
 
 Save states are not available in this build yet.
 이 빌드에서는 아직 세이브 스테이트를 쓸 수 없습니다.
@@ -1311,16 +1311,16 @@ Best (%s): %s
 최고 기록 (%s): %s
 
 The Glitz Pit's teams one after another, each match with a random condition (the Pit's own); keep it or the run ends. The enemies get stronger each round.
-Glitz Pit의 팀과 연달아 싸우며, 각 시합에는 무작위 조건(Glitz Pit 자체의 조건)이 붙습니다. 지키지 못하면 도전이 끝납니다. 라운드마다 적이 강해집니다.
+투기장의 팀과 연달아 싸우며, 각 시합에는 무작위 조건(투기장 자체의 조건)이 붙습니다. 지키지 못하면 도전이 끝납니다. 라운드마다 적이 강해집니다.
 
 Start the endless Glitz Pit
-끝없는 Glitz Pit 시작
+끝없는 투기장 시작
 
 Stop
 중지
 
 It opens once the story's Glitz Pit is done (chapter 3).
-이야기의 Glitz Pit을(를) 마치면(챕터 3) 열립니다.
+이야기의 투기장을(를) 마치면(챕터 3) 열립니다.
 
 Best: %d rounds
 최고 기록: %d 라운드

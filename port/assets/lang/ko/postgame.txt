@@ -5,7 +5,7 @@ Trophy room
 트로피 룸
 
 A room under Rogueport that fills as you play: the Crystal Stars on their pedestals, the bosses you've beaten as paper cut-outs, and a plaque for each achievement (stand on the pedestal to read them). Its ways out lead into Rogueport's underground.
-플레이할수록 채워지는 Rogueport Underground의 방: 받침대 위의 Crystal Star, 종이 인형이 된 쓰러뜨린 보스들, 업적마다 하나씩 붙는 기념패(받침대에 서면 읽을 수 있습니다). 출구는 Rogueport Underground(으)로 이어집니다.
+플레이할수록 채워지는 부랑배 타운 지하의 방: 받침대 위의 Crystal Star, 종이 인형이 된 쓰러뜨린 보스들, 업적마다 하나씩 붙는 기념패(받침대에 서면 읽을 수 있습니다). 출구는 부랑배 타운 지하(으)로 이어집니다.
 
 Load a save file to visit it.
 방문하려면 세이브 파일을 불러오세요.

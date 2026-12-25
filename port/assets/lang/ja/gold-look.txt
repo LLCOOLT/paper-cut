@@ -1,0 +1,20 @@
+# Gold, the Journal's reward look (port/src/aurora/wardrobe_aurora.c, wardrobe_looks_aurora.c, port/src/common/gold_look_pc.c): an English line, then its translation, then a blank line.
+
+Locked
+ロック中
+
+Earned with every Tattle, badge and recipe.
+すべてのものしり、バッジ、レシピで手に入ります。
+
+Gold paper, everywhere: the reward for a complete Journal.
+どこでも金の紙に：ノートを完成させたごほうびです。
+
+Your reward for a complete Journal: gold paper.
+ノートを完成させたごほうび：金の紙の姿。
+
+Gold unlocked: wear it from the Wardrobe.
+ゴールドが解放されました：きせかえから着られます。
+
+Worn, but Gold isn't unlocked on this file yet.
+着がえましたが、このファイルではゴールドはまだ解放されていません。
+

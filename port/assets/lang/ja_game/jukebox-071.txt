@@ -1,0 +1,7 @@
+# The Jukebox by chapter (qol.cpp, qol_pc.c portJukeboxUnlocked). An English line, then its translation, then a blank line.
+
+By chapter: its Shine Sprites found
+ステージごと　シャインを　ぜんぶ　見つける
+
+Which tracks the Jukebox lists: those heard on this file; also, with the remake linked, a chapter's once it's done and all its Shine Sprites are found; or every track.
+ジュークボックスの　きょく　この　ファイルで　きいた　きょく　リメイクが　あれば　クリアして　シャインを　ぜんぶ　見つけた　ステージの　きょくも　または　すべての　きょく

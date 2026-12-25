@@ -23,7 +23,7 @@ Runs: %d, best floor: %d (%s)
 Runs: %d, beste verdieping: %d (%s)
 
 An endless Pit down to floor 1000. The first 99 floors are the Pit of 100 Trials' own; past them every floor is a fight from anywhere in the game, stronger the deeper you go. A rest every 10 floors, a boss every 50, a new rule every 100. The run is kept every 10 floors: leave and continue it later. Mario goes as your file has him, and your file is never touched.
-Een eindeloze Pit tot verdieping 1000. De eerste 99 verdiepingen zijn die van de Pit of 100 Trials zelf; daarna is elke verdieping een gevecht van overal uit het spel, sterker naarmate je dieper gaat. Een rustplek elke 10 verdiepingen, een baas elke 50, een nieuwe regel elke 100. De run wordt elke 10 verdiepingen bewaard: ga weg en ga later verder. Mario gaat zoals je bestand hem heeft, en je bestand wordt nooit aangeraakt.
+Een eindeloze Pit tot verdieping 1000. De eerste 99 verdiepingen zijn die van de Honderdlagenkerker zelf; daarna is elke verdieping een gevecht van overal uit het spel, sterker naarmate je dieper gaat. Een rustplek elke 10 verdiepingen, een baas elke 50, een nieuwe regel elke 100. De run wordt elke 10 verdiepingen bewaard: ga weg en ga later verder. Mario gaat zoals je bestand hem heeft, en je bestand wordt nooit aangeraakt.
 
 Leave the Pit of 1000
 De Pit of 1000 verlaten

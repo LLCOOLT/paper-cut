@@ -1,0 +1,16 @@
+# The champion's pass (port/include/port/glitz_champ_pass.h, port/settings/features/glitz_champ_pass.cpp) (日本語)
+
+Champion's pass
+チャンピオンパス
+
+After chapter 3, the Glitz Pit's guards let the champion into every room but the ring: every locker room, the champion's room and the office. Off, as in the GameCube game.
+3章のあと、とうぎ場のガードマンがチャンピオンをリング以外のすべての部屋に通します：すべてのロッカールーム、チャンピオンの部屋、事務所。オフでゲームキューブ版と同じです。
+
+After chapter 3, the Glitz Pit's guards let the champion into every room but the ring: Settings, Extras, After the story.
+3章のあと、とうぎ場のガードマンがチャンピオンをリング以外のすべての部屋に通します：設定、おまけ、クリア後。
+
+<housou>\nThis terminal is not for your\nleague.<wait 250> Please use the one\nin your own locker room.\n<k>
+<housou>\nこちらは べつのリーグの\n端末です。<wait 250>ご自分の\nロッカールームへ どうぞ。\n<k>
+
+<housou>\nYou are not signed up as a\nfighter.<wait 250> Please see Ms. Jolene\nin her office first.\n<k>
+<housou>\n選手として 登録されて\nいません。<wait 250>まず 事務所の\nキノシコワさんへ どうぞ。\n<k>

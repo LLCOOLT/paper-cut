@@ -1,0 +1,109 @@
+# daynight-clock: Time of day's clock rows and the on-screen time (see tools/port/gen_lang.py)
+
+Set the time
+Imposta l'ora
+
+Moves Cycle's day to this hour now; it runs on from there. Real time always keeps your clock's.
+Porta subito il giorno del ciclo a quest'ora; da lì continua. Il tempo reale segue sempre l'ora del tuo orologio.
+
+Freeze time
+Ferma il tempo
+
+Cycle's hour stays where it is until this is off, then runs on from there. A night's sleep doesn't move it either. Not in Real time.
+L'ora del ciclo resta dov'è finché non lo disattivi, poi riparte da lì. Neanche una notte di sonno la sposta. Non in tempo reale.
+
+Show the time
+Mostra l'ora
+
+The hour, small at the top right in the field, with a sun or a moon. Hidden in battles, menus, scenes and places with their own time.
+L'ora, piccola in alto a destra sul campo, con un sole o una luna. Nascosta in battaglia, nei menu, nelle scene e nei luoghi con un'ora propria.
+
+Clock
+Orologio
+
+How the time reads: 7:30 PM or 19:30.
+Come si legge l'ora: 7:30 PM o 19:30.
+
+12-hour
+12 ore
+
+24-hour
+24 ore
+
+%d:%02d AM
+%d:%02d AM
+
+%d:%02d PM
+%d:%02d PM
+
+12 AM
+12 AM
+
+1 AM
+1 AM
+
+2 AM
+2 AM
+
+3 AM
+3 AM
+
+4 AM
+4 AM
+
+5 AM
+5 AM
+
+6 AM
+6 AM
+
+7 AM
+7 AM
+
+8 AM
+8 AM
+
+9 AM
+9 AM
+
+10 AM
+10 AM
+
+11 AM
+11 AM
+
+12 PM
+12 PM
+
+1 PM
+1 PM
+
+2 PM
+2 PM
+
+3 PM
+3 PM
+
+4 PM
+4 PM
+
+5 PM
+5 PM
+
+6 PM
+6 PM
+
+7 PM
+7 PM
+
+8 PM
+8 PM
+
+9 PM
+9 PM
+
+10 PM
+10 PM
+
+11 PM
+11 PM

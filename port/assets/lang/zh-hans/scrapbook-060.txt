@@ -23,7 +23,7 @@ End of chapter %d
 第%d章结束
 
 Back in Rogueport
-回到 Rogueport
+回到恶棍镇
 
 Mario's adventure in numbers
 马力欧的冒险数据

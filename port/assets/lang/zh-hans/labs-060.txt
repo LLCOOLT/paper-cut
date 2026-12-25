@@ -53,7 +53,7 @@ Paper Mario 64 bosses in their chapters
 Paper Mario 64 的头目出现在各自章节
 
 Paper Mario 64's bosses can also wait in the chapters they belong to, not only in Rogueport.
-Paper Mario 64 的头目也可以在它们所属的章节等候，而不仅限于 Rogueport。
+Paper Mario 64 的头目也可以在它们所属的章节等候，而不仅限于恶棍镇。
 
 TTYD look for Paper Mario 64 partners
 纸片马力欧64伙伴的千年之门风格
@@ -71,7 +71,7 @@ Paper Mario 64 at home in the story
 Paper Mario 64 融入剧情
 
 Its partners in their own Thousand-Year Door models, waiting in Star Haven; its bosses fought there as memories, and its foes only where they fit.
-它的同伴以 Thousand-Year Door 风格的模型在 Star Haven 等候；它的头目作为回忆在那里交战，它的敌人只出现在合适的地方。
+它的同伴以 Thousand-Year Door 风格的模型在星之港湾等候；它的头目作为回忆在那里交战，它的敌人只出现在合适的地方。
 
 Higher stat caps
 更高的能力上限
@@ -238,17 +238,17 @@ Rooms on your network
 Find and join rooms on your own network without a code.
 无需代码即可查找并加入你自己网络中的房间。
 
-Meet other players in a shared Rogueport before playing; once on: the Online page.
-游玩前在共享的 Rogueport 与其他玩家见面；开启后：联机页面。
+Meet other players in a shared Rogueport before playing; once on: the Multiplayer page.
+游玩前在共享的恶棍镇与其他玩家见面；开启后：多人游戏页面。
 
 Friends and letters
 好友和信件
 
-Players you played with are remembered, to invite again or write letters to; once on: the Online page.
-会记住一起玩过的玩家，可以再次邀请或给他们写信；开启后：联机页面。
+Players you played with are remembered, to invite again or write letters to; once on: the Multiplayer page.
+会记住一起玩过的玩家，可以再次邀请或给他们写信；开启后：多人游戏页面。
 
-Hides room codes and names on screen while you stream; once on: the Online page.
-直播时隐藏画面上的房间代码和名字；开启后：联机页面。
+Hides room codes and names on screen while you stream; once on: the Multiplayer page.
+直播时隐藏画面上的房间代码和名字；开启后：多人游戏页面。
 
 Choose whom to watch
 选择观看对象
@@ -347,7 +347,7 @@ Tattle cards on the stage
 舞台上的 Tattle 卡牌
 
 Card duels become a card battle on the battle stage: a hand, Star Power, enemies that walk on and fight; once on: the Westside's card players and Modes > Party.
-卡牌对决变为战斗舞台上的卡牌战斗：手牌、Star Power、走上舞台战斗的敌人；开启后：Rogueport 西区的卡牌玩家，以及模式 > 同伴。
+卡牌对决变为战斗舞台上的卡牌战斗：手牌、Star Power、走上舞台战斗的敌人；开启后：恶棍镇西区的卡牌玩家，以及模式 > 同伴。
 
 Show advanced settings
 显示高级设置

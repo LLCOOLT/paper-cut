@@ -1,0 +1,88 @@
+# rando-more-finds: the randomizer's More finds and More partners (rando_more_finds.cpp, port/src/common/rando_pool_pc.c); see tools/port/gen_lang.py
+
+More finds
+見つかるものを増やす
+
+More partners
+仲間を増やす
+
+Shop finds
+お店でも見つかる
+
+Pit and Dazzle
+ダンジョンとキラロ
+
+PM64 badges
+PM64のバッジ
+
+A Crystal Star can be anywhere, and a chapter's end gives something else. Only in Paper Cut's open world.
+スターストーンがどこにでもあり、ステージの最後では別のものが手に入ります。Paper Cutのオープンワールドだけです。
+
+The badges Paper Cut adds can be found anywhere.
+Paper Cutが追加したバッジがどこでも見つかります。
+
+The badges you made in the badge maker can be found anywhere.
+自分で作ったバッジがどこでも見つかります。
+
+Paper Mario 64's badges can be found anywhere.
+Paper Mario 64のバッジがどこでも見つかります。
+
+A shop's shelf can hold any find, sold once. What you need to finish costs nothing there.
+お店の棚に何でも1回だけ並びます。クリアに必要なものはタダです。
+
+The Pit of 100 Trials' and Dazzle's rewards take part, never with anything you need to finish.
+１００階ダンジョンとキラロのごほうびも加わります。クリアに必要なものは入りません。
+
+Each Paper Mario 64 partner waits somewhere, and joins once found.
+Paper Mario 64の仲間がどこかで待っていて、見つけると加わります。
+
+Each Pixl waits somewhere, and joins once found.
+フェアリンがどこかで待っていて、見つけると加わります。
+
+Each of Luigi's partners waits somewhere, and joins Luigi once found.
+ルイージの仲間がどこかで待っていて、見つけるとルイージに加わります。
+
+Kersti waits somewhere, and joins once found.
+ルーシーがどこかで待っていて、見つけると加わります。
+
+More things the randomizer hides, and more places for them.
+ランダマイザーが隠すものと場所を増やします。
+
+Partners to find around the world.
+世界のどこかで見つかる仲間です。
+
+Link your Paper Mario 64 first: Settings, Games and mods.
+先にPaper Mario 64をリンクしてください：設定、ゲームとMOD。
+
+Link your Super Paper Mario first: Settings, Games and mods.
+先にSuper Paper Marioをリンクしてください：設定、ゲームとMOD。
+
+Link your Paper Mario: Sticker Star first: Settings, Games and mods.
+先にPaper Mario: Sticker Starをリンクしてください：設定、ゲームとMOD。
+
+Turn on Paper Cut's open world first.
+先にPaper Cutのオープンワールドをオンにしてください。
+
+Not on this device
+この端末にないもの
+
+This seed holds things from %s, not on this device. They show as Mysteries and are kept; the seed can be finished without them.
+このシードには、この端末にない%sのものがあります。ナゾとして表示され、なくなりません。なくてもクリアできます。
+
+%s was found! They join once %s is linked.
+%sを見つけた！%sをリンクすると加わります。
+
+%s was found! They join once they're turned on in the settings.
+%sを見つけた！設定でオンにすると加わります。
+
+%s was found! They wait until %s is back.
+%sを見つけた！%sが戻るまで待っています。
+
+A partner from %s, who joins once it is linked.
+%sの仲間。リンクすると加わります。
+
+Paper Mario 64 partner
+Paper Mario 64の仲間
+
+You got %s!
+%sを手に入れた！

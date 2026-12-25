@@ -131,3 +131,21 @@ Tu juego aún está cargando la sala del anfitrión.
 
 The relay closed the connection: a message it couldn't split.
 El relé cerró la conexión: un mensaje que no pudo dividir.
+
+Getting your room back...
+Recuperando tu sala...
+
+Its code can stay locked for up to 12 minutes after everyone has left. Start a new room to play at once.
+Su código puede quedar bloqueado hasta 12 minutos después de que salgan todos. Abre una sala nueva para jugar ya.
+
+That room isn't this game's to host.
+Esta partida no puede abrir esa sala.
+
+Start a new room to get a new code.
+Abre una sala nueva para tener un código nuevo.
+
+Start a new room
+Abrir una sala nueva
+
+Opens a room with a new code to give your friends.
+Abre una sala con un código nuevo para tus amigos.

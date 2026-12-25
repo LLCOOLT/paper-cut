@@ -9,8 +9,8 @@ Les bulles et les cadres des menus refaits d'après ceux du remake, créés une 
 The remake's windows are there.
 Les fenêtres du remake sont là.
 
-The remake's windows aren't in that folder. Pick the extracted folder that has ui/cmn in it.
-Les fenêtres du remake ne sont pas dans ce dossier. Choisis le dossier extrait qui contient ui/cmn.
+The remake's windows aren't in that folder. Pick the remake's whole romfs folder: ui/cmn is one of the folders in it.
+Les fenêtres du remake ne sont pas dans ce dossier. Choisis le dossier romfs complet du remake : ui/cmn est l'un des dossiers qu'il contient.
 
 Ready: %d window pieces.
 Prêt : %d pièces de fenêtre.

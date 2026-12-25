@@ -1,0 +1,19 @@
+# Attack FX A to E, the Paper Mario 64 badges (port/src/common/pm64_badges_pc.c: the sound each plays, its description in the game; with no ROM linked, one line for all five), in Deutsch: an English line, then its translation, then a blank line.
+
+Mario's attacks ring out with a Life Shroom's chime.
+Beim Angriff erklingt das Glockenspiel eines Lebenspilzes.
+
+Mario's attacks sound like a slide whistle.
+Beim Angriff ertönt eine Lotusflöte.
+
+Mario's attacks make the sound of a bonked Whacka.
+Beim Angriff klingt Mario wie ein gehauener Whacka.
+
+Mario's attacks ring like a Bellbell Plant.
+Beim Angriff läutet es wie eine Glockenpflanze.
+
+Mario's attacks sound like a Yoshi's call.
+Beim Angriff ruft Mario wie ein Yoshi.
+
+Changes the sound of Mario's attacks. Link your Paper Mario ROM again to hear its own.
+Ändert den Klang von Marios Angriffen. Verknüpfe dein Paper-Mario-ROM wieder, um seinen eigenen zu hören.

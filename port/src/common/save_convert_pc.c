@@ -8,6 +8,10 @@
  * close the slot at 0x3FF0. */
 #include "port/save_convert.h"
 #include "port/battlex.h"
+#include "port/cardsave_pc.h"
+#include "port/open_world.h"
+#include "port/save_words.h"
+#include "port/luigi_challenge.h"
 #include "data/item_data.h"
 #include "mario/mario_pouch.h"
 
@@ -20,6 +24,7 @@ enum {
     META_SIZE = 0x2000,
     SLOT_SIZE = 0x4000,
     SLOT_COUNT = 8,
+    LANGUAGE = 0x8 + 0x16C, /* GlobalWork.language */
     PARLOR = 0x1FD8,
     PARLOR_HEAD = 0x14, /* flags, keptTokens, tokens, dispTick, dispTokens */
     PARLOR_ROW = 6 * 4,
@@ -68,14 +73,82 @@ static int slotValid(const uint8_t* s, const Layout* l) {
            ck1 == byteSum(s, l->dataSize) && memcmp(s + SLOT_VERSION, l->version, 4) == 0;
 }
 
-static int slotEmpty(const uint8_t* s) {
+/* no file there: never written, or as the game makes and erases one (CARD_SAVE_FLAG_EMPTY, a big-endian u16) */
+static int slotEmpty(const uint8_t* s, const Layout* l) {
     int i;
+    if ((s[1] & 1) != 0 && slotValid(s, l)) {
+        return 1;
+    }
     for (i = 0; i < SLOT_SIZE; i++) {
         if (s[i] != 0) {
             return 0;
         }
     }
     return 1;
+}
+
+/* a block line's text at p (its end in *end), its key is key ("run.": every key that starts so) */
+static int lineIs(const char* p, const char* key) {
+    return strncmp(p, key, strlen(key)) == 0;
+}
+
+/* GlobalWork's saved bytes in the slot (cardsave_pc.c: GlobalWork at 0x8, gsw at 0x578 in it) */
+static const uint8_t* slotGsw(const uint8_t* s) {
+    return s + 0x8 + 0x578;
+}
+
+static int slotRandomized(const uint8_t* s) {
+    const char* p = portCardImageExtra(s);
+    const uint8_t* gsw = slotGsw(s);
+    int i;
+    if (memcmp(gsw + PORT_OPEN_MAGIC, "PCOW", 4) == 0) {
+        return 1;
+    }
+    for (i = PORT_GSW_AP_RECEIVED_FIRST; i <= PORT_GSW_AP_RECEIVED_LAST; i++) {
+        if (gsw[i] != 0) {
+            return 1;
+        }
+    }
+    for (i = PORT_GSW_PCAP_SLOT_FIRST; i <= PORT_GSW_PCAP_SLOT_LAST; i++) {
+        if (gsw[i] != 0) {
+            return 1;
+        }
+    }
+    for (; p != NULL && *p != '\0'; p = strchr(p, '\n') != NULL ? strchr(p, '\n') + 1 : NULL) {
+        if ((lineIs(p, "run.rando=") && !lineIs(p, "run.rando=-\n")) || (lineIs(p, "run.ap=") && !lineIs(p, "run.ap=-\n"))) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* Paper Cut's block for the copy: its lines but the id (a copy is another file: its first save gives it one), the run
+   (none here) and the relay's record (that file's) */
+static void convertBlock(const uint8_t* src, uint8_t* dst) {
+    const char* p = portCardImageExtra(src);
+    char* out = (char*)dst + PORT_CARD_EXTRA_AT;
+    size_t n = 0;
+    while (p != NULL && *p != '\0') {
+        const char* end = strchr(p, '\n');
+        const size_t len = end != NULL ? (size_t)(end - p) + 1 : strlen(p);
+        if (!lineIs(p, "id=") && !lineIs(p, "run.") && !lineIs(p, "relay.") && n + len < PORT_CARD_EXTRA_SIZE) {
+            memcpy(out + n, p, len);
+            n += len;
+        }
+        p = end != NULL ? end + 1 : NULL;
+    }
+}
+
+/* an empty file, as the game's erase leaves one */
+static void emptySlot(uint8_t* dst, const Layout* to) {
+    uint32_t ck;
+    memset(dst, 0, SLOT_SIZE);
+    dst[1] = 1; /* (CARD_SAVE_FLAG_EMPTY, a big-endian u16) */
+    memcpy(dst + SLOT_VERSION, to->version, 4);
+    put32(dst + SLOT_SIZE_FIELD, to->dataSize);
+    ck = byteSum(dst, to->dataSize);
+    put32(dst + SLOT_CK1, ck);
+    put32(dst + SLOT_CK2, ~ck);
 }
 
 /* Returns 1 when the slot verified and was converted. */
@@ -86,10 +159,20 @@ static int convertSlot(const uint8_t* src, const Layout* from, uint8_t* dst, con
     int table, row;
 
     memset(dst, 0, SLOT_SIZE);
-    if (slotEmpty(src)) {
+    if (slotEmpty(src, from) || (valid && slotRandomized(src))) {
+        if (valid) {
+            emptySlot(dst, to);
+        }
         return 0;
     }
     memcpy(dst, src, PARLOR + PARLOR_HEAD);
+    /* the text's language, one of the release it goes to: the Japanese one has only its own (0), the others don't have that
+     * (1: English; each puts the player's own back as it loads) */
+    if (to == &kJapan) {
+        put32(dst + LANGUAGE, 0);
+    } else if (be32(dst + LANGUAGE) == 0) {
+        put32(dst + LANGUAGE, 1);
+    }
     for (table = 0; table < 3; table++) {
         for (row = 0; row < to->rows; row++) {
             /* JP to US/PAL: the second four rows (the same four minigames) start as the first four */
@@ -101,6 +184,9 @@ static int convertSlot(const uint8_t* src, const Layout* from, uint8_t* dst, con
     memcpy(dst + toAfter - 4, src + fromAfter - 4, 4 + PARLOR_AFTER); /* pad_134, then the rest */
     memcpy(dst + SLOT_VERSION, to->version, 4);
     put32(dst + SLOT_SIZE_FIELD, to->dataSize);
+    if (valid) {
+        convertBlock(src, dst);
+    }
     if (valid) {
         const uint32_t ck = byteSum(dst, to->dataSize);
         put32(dst + SLOT_CK1, ck);
@@ -121,7 +207,7 @@ char portSaveRelease(const uint8_t* gci, size_t size) {
 
 int portSaveConvert(const uint8_t* gci, size_t size, char to, uint8_t* out) {
     const char from = portSaveRelease(gci, size);
-    int i, converted = 0;
+    int i, files = 0;
     if (from == 0 || (to != 'J' && to != 'E' && to != 'P')) {
         return -1;
     }
@@ -129,9 +215,43 @@ int portSaveConvert(const uint8_t* gci, size_t size, char to, uint8_t* out) {
     out[3] = (uint8_t)to;
     for (i = 0; i < SLOT_COUNT; i++) {
         const size_t at = GCI_HEADER + META_SIZE + (size_t)i * SLOT_SIZE;
-        converted += convertSlot(gci + at, layoutOf(from), out + at, layoutOf(to));
+        if (convertSlot(gci + at, layoutOf(from), out + at, layoutOf(to))) {
+            files |= 1 << (i % (SLOT_COUNT / 2)); /* (a file or its backup: one file) */
+        }
     }
-    return converted;
+    for (i = 0; files != 0; files &= files - 1) {
+        i++;
+    }
+    return i;
+}
+
+int portSaveFileKind(const uint8_t* gci, size_t size, int k) {
+    const char release = portSaveRelease(gci, size);
+    int kind = PORT_SAVE_FILE_EMPTY;
+    int i;
+    for (i = k; release != 0 && k >= 0 && k < SLOT_COUNT / 2 && i < SLOT_COUNT; i += SLOT_COUNT / 2) {
+        const uint8_t* s = gci + GCI_HEADER + META_SIZE + (size_t)i * SLOT_SIZE;
+        if (slotEmpty(s, layoutOf(release))) {
+            continue;
+        }
+        if (slotValid(s, layoutOf(release))) {
+            return PORT_SAVE_FILE_THERE;
+        }
+        kind = PORT_SAVE_FILE_DAMAGED;
+    }
+    return kind;
+}
+
+int portSaveRandomized(const uint8_t* gci, size_t size) {
+    const char from = portSaveRelease(gci, size);
+    int i, files = 0;
+    for (i = 0; from != 0 && i < SLOT_COUNT; i++) {
+        const uint8_t* s = gci + GCI_HEADER + META_SIZE + (size_t)i * SLOT_SIZE;
+        if (slotValid(s, layoutOf(from)) && slotRandomized(s)) {
+            files |= 1 << (i % (SLOT_COUNT / 2));
+        }
+    }
+    return files;
 }
 
 void portSaveFileName(char release, char* out, size_t cap) {
@@ -213,7 +333,7 @@ static int statsOver(const uint8_t* p) {
  * (pouchReviseMarioParam, pouchRevisePartyParam) when one was worn. */
 static int sellSlot(uint8_t* s, const Layout* l, int* paid) {
     uint8_t* p = s + POUCH;
-    int coins = 0, sold, worn = 0, i, kept = 0;
+    int coins = 0, sold, worn = 0, i, kept = 0, realCost = 0;
     if (!slotValid(s, l)) {
         return 0;
     }
@@ -239,6 +359,11 @@ static int sellSlot(uint8_t* s, const Layout* l, int* paid) {
     /* (Higher stat caps (gameplus_pc.c): HP, FP or BP past the GameCube's level-up caps, held at them) */
     worn |= statsOver(p);
     /* (coins over 999, Coins up to 9,999 (qol_pc.c): the GameCube's cap) */
+    /* (Luigi's challenge, luigi_challenge_pc.c: more worn than the BP pays for at the GameCube's costs) */
+    for (i = 0; i < MAX_BADGES; i++) {
+        realCost += portBadgeRealCost(be16(p + POUCH_EQUIPPED + i * 2));
+    }
+    worn |= realCost > be16(p + POUCH_MAX_BP);
     if (sold == 0 && !worn && be16(p + POUCH_COINS) <= COIN_MAX) {
         return 0;
     }
@@ -255,12 +380,12 @@ static int sellSlot(uint8_t* s, const Layout* l, int* paid) {
         /* worn badges past what the (held) BP pays for: taken off, the last worn first */
         for (i = 0; i < MAX_BADGES; i++) {
             const int on = be16(p + POUCH_EQUIPPED + i * 2);
-            cost += on > 0 && on < ITEM_TYPE_MAX ? itemDataTable[on].bp_cost : 0;
+            cost += on > 0 && on < ITEM_TYPE_MAX ? portBadgeRealCost(on) : 0;
         }
         for (i = MAX_BADGES - 1; i >= 0 && cost > bp; i--) {
             const int on = be16(p + POUCH_EQUIPPED + i * 2);
             if (on > 0 && on < ITEM_TYPE_MAX) {
-                cost -= itemDataTable[on].bp_cost;
+                cost -= portBadgeRealCost(on);
                 put16(p + POUCH_EQUIPPED + i * 2, 0);
             }
         }
@@ -272,7 +397,7 @@ static int sellSlot(uint8_t* s, const Layout* l, int* paid) {
             hp += on == ITEM_HP_PLUS ? 5 : 0;
             fp += on == ITEM_FP_PLUS ? 5 : 0;
             partyPlus += on == ITEM_HP_PLUS_P;
-            bp -= itemDataTable[on].bp_cost;
+            bp -= portBadgeRealCost(on);
         }
         put16(p + POUCH_MAX_HP, hp);
         put16(p + POUCH_MAX_FP, fp);

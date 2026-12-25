@@ -1,0 +1,193 @@
+# Hints for the Troubles held (troubles_more_pc.c, qol.cpp). An English line, then its translation, then a blank line.
+
+The Journal sells a hint for 10 coins: where a Star Piece or Shine Sprite is still hidden, in this area first. Another 10 coins buy the next step of a Trouble you hold.
+Het logboek verkoopt een tip voor 10 munten: waar nog een Star Piece of Shine Sprite verstopt ligt, eerst in dit gebied. Nog eens 10 munten geven de volgende stap van een aangenomen klusje.
+
+What to do next for this Trouble. Once you're further, there may be another.
+Wat je nu moet doen voor dit klusje. Ben je verder, dan is er misschien nog een tip.
+
+The hint you bought for this Trouble. It's in your Notes too.
+De tip die je voor dit klusje kocht. Hij staat ook in je Notities.
+
+Hint: %s
+Tip: %s
+
+There's nothing new to tell about this Trouble.
+Er is niets nieuws te vertellen over dit klusje.
+
+First talk to %s (%s).
+Praat eerst met %s (%s).
+
+That's done. Go back to %s (%s).
+Dat is klaar. Ga terug naar %s (%s).
+
+The House Key lies up high, near the badge shop. The way up is through the inn.
+De House Key ligt hoog, bij de badgewinkel. Je komt er via de herberg.
+
+Goomfrey stands near Professor Frankly's house. Give him the package.
+Goomfrey staat bij het huis van professor Frankly. Geef hem het pakje.
+
+See what the shop on Rogueport's plaza asks for a Fire Flower, a Sleepy Sheep and a Tasty Tonic, then tell Arfur.
+Kijk wat de winkel op het plein van Rogueport vraagt voor een Fire Flower, een Sleepy Sheep en een Tasty Tonic en vertel het Arfur.
+
+He's hiding in the alleys on Rogueport's east side.
+Hij verstopt zich in de steegjes aan de oostkant van Rogueport.
+
+He ran off to the harbor.
+Hij is naar de haven gevlucht.
+
+He's behind the houses on the plaza now.
+Hij zit nu achter de huizen op het plein.
+
+He stands on Rogueport's plaza. Keep hitting him with your hammer without a rest, or he forgets again.
+Hij staat op het plein van Rogueport. Blijf hem zonder pauze met je hamer slaan, anders vergeet hij het weer.
+
+Bring him anything that can be eaten.
+Breng hem iets wat je kunt eten.
+
+Koopook hides in Hooktail Castle, high up by a green block that moves.
+Koopook verstopt zich in Hooktail Castle, hoog bij een groen blok dat beweegt.
+
+Visit Mayor Kroop in Petalburg and hear him out. That's all he wants.
+Bezoek burgemeester Kroop in Petalburg en luister tot hij klaar is. Meer wil hij niet.
+
+The shop in Petalburg sells Courage Shells. He wants five in all.
+De winkel in Petalburg verkoopt Courage Shells. Hij wil er vijf in totaal.
+
+She lives in the Great Tree. The shop on Rogueport's west side sells Life Shrooms.
+Ze woont in de Great Tree. De winkel aan de westkant van Rogueport verkoopt Life Shrooms.
+
+Lahla works at the Pianta Parlor on Rogueport's west side. Go and talk to her.
+Lahla werkt in de Pianta Parlor aan de westkant van Rogueport. Ga met haar praten.
+
+He's in the Pit of 100 Trials. Its pipe is near the Thousand-Year Door, under Rogueport.
+Hij zit in de Pit of 100 Trials. De buis is bij de Thousand-Year Door, onder Rogueport.
+
+Take him along to a way out of the Pit.
+Neem hem mee naar een uitgang van de Pit.
+
+Pick up all the trunks in the Glitz Pit's storeroom, then tell Jolene.
+Raap alle Battle Trunks op in de opslagruimte van de Glitz Pit en vertel het Jolene.
+
+Goomfrey stands near Professor Frankly's house. The trunks are for him.
+Goomfrey staat bij het huis van professor Frankly. De Battle Trunks zijn voor hem.
+
+Toce T. lives in Petalburg's east half, in the house farthest to the right.
+Toce T. woont in de oostelijke helft van Petalburg, in het huis helemaal rechts.
+
+In the first room of the sewers, slip sideways through the bars on the right. The pipe behind them leads to the back, to Merlee's house.
+Glip in de eerste ruimte van het riool rechts zijwaarts door de tralies. De buis erachter leidt naar achteren, naar het huis van Merlee.
+
+The Pianta Parlor has Cake Mix among its prizes. Merlee needs one.
+De Pianta Parlor heeft Cake Mix als prijs. Merlee heeft er een nodig.
+
+Hot Dogs are sold at Hoggle's stand in Glitzville. Bring two.
+Hot Dogs koop je bij de kraam van Hoggle in Glitzville. Neem er twee mee.
+
+He wants one more Hot Dog, from Hoggle's stand in Glitzville.
+Hij wil nog een Hot Dog, van Hoggles kraam in Glitzville.
+
+Zess T. bakes a Mousse Cake from Cake Mix, a prize at the Pianta Parlor.
+Zess T. bakt een Mousse Cake van Cake Mix, een prijs in de Pianta Parlor.
+
+She waits on the roof of Zess T.'s house, beside the badge shop.
+Ze wacht op het dak van het huis van Zess T., naast de badgewinkel.
+
+It's in Hooktail's own room, behind something you can't see. Make some wind.
+Het is in Hooktails eigen zaal, achter iets wat je niet ziet. Maak wat wind.
+
+Show her the badge, on the roof of Zess T.'s house.
+Laat haar de badge zien op het dak van het huis van Zess T.
+
+It goes to the Puni Elder in the Great Tree.
+Het moet naar de Puni Elder in de Great Tree.
+
+It goes to Petalburg's mayor, in the pink house.
+Het moet naar de burgemeester van Petalburg, in het roze huis.
+
+It goes back to Twilight Town's mayor.
+Het moet terug naar de burgemeester van Twilight Town.
+
+There's a low gap in a wall on the ground floor of Creepy Steeple. Follow the wall.
+Op de begane grond van Creepy Steeple zit een lage opening in een muur. Volg de muur.
+
+The ring lies on the ground at the far right of Rogueport's east side.
+De ring ligt op de grond, helemaal rechts aan de oostkant van Rogueport.
+
+The ring is up on the big crates in the middle of Rogueport's east side.
+De ring ligt boven op de grote kisten, midden aan de oostkant van Rogueport.
+
+Podley runs the bar on Rogueport's plaza. Ask him about Eve.
+Podley heeft de bar op het plein van Rogueport. Vraag hem naar Eve.
+
+A Goomba waits in the storeroom of Pirate's Grotto: the upper door on the left, in the room with the sluice gate.
+Een Goomba wacht in de opslagruimte van Pirate's Grotto: de bovenste deur links, in de ruimte met de sluis.
+
+You know a chatty Goomba girl already. Walk up with Goombella.
+Je kent al een praatgraag Goomba-meisje. Loop erheen met Goombella.
+
+Ask Jolene for the magazine, in her office at the Glitz Pit.
+Vraag Jolene om het tijdschrift, in haar kantoor in de Glitz Pit.
+
+Bring the magazine to Toodles in Poshley Heights.
+Breng het tijdschrift naar Toodles in Poshley Heights.
+
+Four digits: count the chairs in Koops's house, Flurrie's house, Don Pianta's office and Toodles's house, in that order. The ones in Toodles's garden count too.
+Vier cijfers: tel de stoelen in het huis van Koops, het huis van Flurrie, het kantoor van Don Pianta en het huis van Toodles, in die volgorde. Die in de tuin van Toodles tellen ook mee.
+
+Ask the Bob-ombs in Fahr Outpost where General White went.
+Vraag de Bob-ombs in Fahr Outpost waar General White heen is.
+
+Ask at Podley's place on the plaza in Rogueport.
+Vraag het in de bar van Podley op het plein van Rogueport.
+
+Ask at the juice bar in Glitzville.
+Vraag het in de sapbar in Glitzville.
+
+Ask Goldbob in Poshley Heights.
+Vraag het Goldbob in Poshley Heights.
+
+General White sleeps in Fahr Outpost. Keep trying to wake him.
+General White slaapt in Fahr Outpost. Blijf proberen hem te wekken.
+
+General White is awake now, in Fahr Outpost. Give him the package.
+General White is nu wakker, in Fahr Outpost. Geef hem het pakje.
+
+He needs a Honey Candy. Zess T. makes it from Cake Mix, a prize at the Pianta Parlor, and Honey Syrup from the plaza's shop.
+Hij heeft een Honey Candy nodig. Zess T. maakt die van Cake Mix, een prijs in de Pianta Parlor, en Honey Syrup uit de winkel op het plein.
+
+The L Emblem is far back and high up in Poshley Sanctum. Wear it when you see her.
+Het L Emblem ligt ver achterin en hoog in Poshley Sanctum. Draag het als je naar haar toe gaat.
+
+Beat the three enemies in the part of the woods where he waits.
+Versla de drie vijanden in het deel van het bos waar hij wacht.
+
+Zess T. bakes a Shroom Cake from Cake Mix and a mushroom.
+Zess T. bakt een Shroom Cake van Cake Mix en een paddenstoel.
+
+Keel Mangos grow on a tree by the pond on Keelhaul Key.
+Keel Mango's groeien aan een boom bij de vijver op Keelhaul Key.
+
+The shop on Keelhaul Key sells Fright Masks.
+De winkel op Keelhaul Key verkoopt Fright Masks.
+
+Give the present to Bub's mother in Poshley Heights.
+Geef het cadeau aan Bubs moeder in Poshley Heights.
+
+The whole wall has to come down. It's in the Pit of 100 Trials, by the Thousand-Year Door.
+De hele muur moet weg. Die is in de Pit of 100 Trials, bij de Thousand-Year Door.
+
+Golden Leaf: the golden tree at Creepy Steeple, through the hole in the fence.
+Golden Leaf: de gouden boom bij Creepy Steeple, door het gat in het hek.
+
+Mystic Egg: ask Petuni in the Great Tree.
+Mystic Egg: vraag Petuni in de Great Tree.
+
+Keel Mango: the tree by the pond on Keelhaul Key.
+Keel Mango: de boom bij de vijver op Keelhaul Key.
+
+She needs her cookbook for two ingredients: that's her own Trouble.
+Voor twee ingrediënten heeft ze haar Cookbook nodig: dat is haar eigen klusje.
+
+Or give this Trouble up, take it again and choose another gift with Bub.
+Of geef dit klusje op, neem het opnieuw aan en kies met Bub een ander cadeau.

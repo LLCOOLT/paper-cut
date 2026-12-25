@@ -1,0 +1,16 @@
+# The champion's pass (port/include/port/glitz_champ_pass.h, port/settings/features/glitz_champ_pass.cpp) (Nederlands)
+
+Champion's pass
+Kampioenspas
+
+After chapter 3, the Glitz Pit's guards let the champion into every room but the ring: every locker room, the champion's room and the office. Off, as in the GameCube game.
+Na hoofdstuk 3 laten de bewakers van de Knokwijck-Arena de kampioen in elke ruimte behalve de ring: elke kleedkamer, de kampioenskamer en het kantoor. Uit: zoals in de GameCube-game.
+
+After chapter 3, the Glitz Pit's guards let the champion into every room but the ring: Settings, Extras, After the story.
+Na hoofdstuk 3 laten de bewakers van de Knokwijck-Arena de kampioen in elke ruimte behalve de ring: Instellingen, Extra's, Na het verhaal.
+
+<housou>\nThis terminal is not for your\nleague.<wait 250> Please use the one\nin your own locker room.\n<k>
+<housou>\nDeze terminal is niet voor\njouw divisie.<wait 250> Gebruik die\nin je eigen kleedkamer.\n<k>
+
+<housou>\nYou are not signed up as a\nfighter.<wait 250> Please see Ms. Jolene\nin her office first.\n<k>
+<housou>\nJe bent niet ingeschreven\nals vechter.<wait 250> Ga eerst naar\nJolene in haar kantoor.\n<k>

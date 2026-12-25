@@ -1,0 +1,13 @@
+# Who's speaking's Own names (port/settings/features/who_speaks_names.cpp, port/src/common/who_speaks_pc.c). An English line, then its translation, then a blank line.
+
+Own names
+Noms propres
+
+When the story's people get their own names on their tags. Once met: after the game says the name (no spoilers), their kind until then. From the start: right away.
+Quand les personnages de l'histoire portent leur propre nom sur l'étiquette. Une fois connus : dès que le jeu l'a dit (rien n'est gâché), leur espèce jusque-là. Dès le début : tout de suite.
+
+Once met
+Une fois connus
+
+From the start
+Dès le début

@@ -31,5 +31,5 @@ Nie w pokoju.
 Online room
 Pokój online
 
-Leave the room you play in online, from anywhere (the Start menu's Online page has it too).
-Opuść pokój, w którym grasz online, z dowolnego miejsca (strona Online menu Start też to ma).
+Leave the room you play in online, from anywhere (the Start menu's Multiplayer page has it too).
+Opuść pokój, w którym grasz online, z dowolnego miejsca (strona Gra wieloosobowa menu Start też to ma).

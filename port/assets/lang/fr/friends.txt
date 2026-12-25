@@ -1,0 +1,235 @@
+# Friends: their pages, the question, the room of two (port/src/aurora/pause_friends_aurora.inc, port/src/common/friends_pc.c), in Français: an English line, then its translation, then a blank line.
+
+Play with %s
+Jouer avec %s
+
+Open the room
+Ouvrir le salon
+
+You host, on your adventure: they come in the same way, with no code.
+Tu héberges, dans ton aventure : on te rejoint pareil, sans code.
+
+Wait for them
+Attendre
+
+It asks again every 20 seconds until they're there.
+Redemande toutes les 20 secondes, jusqu'à son arrivée.
+
+Asks once more for your friend.
+Redemande si ton ami est là.
+
+Back to your own game.
+Retour à ta propre partie.
+
+%s wants to be friends
+%s veut devenir ton ami
+
+{A} opens their page: Add as friend is the yes.
+{A} ouvre sa page : Ajouter en ami vaut un oui.
+
+Play together, mute them, or remove them.
+Jouer ensemble, rendre muet ou retirer.
+
+Not finished: the line dropped as you became friends. It's done by itself when you next play together.
+Pas terminé : la connexion a coupé quand vous deveniez amis. Ça se finira tout seul la prochaine fois que vous jouerez ensemble.
+
+Choose someone in the room, then Add as friend.
+Choisis quelqu'un dans le salon, puis Ajouter en ami.
+
+Played before...
+Déjà joué avec...
+
+Played before
+Déjà joué avec
+
+People you've played with online: their room again, or a letter.
+Les gens avec qui tu as joué en ligne : leur salon à nouveau, ou une lettre.
+
+Their emotes, arrows, calls and letters don't reach you. They aren't told.
+Ses emotes, flèches, appels et lettres ne t'arrivent plus. Rien ne lui est dit.
+
+Remove friend
+Retirer cet ami
+
+They can't call you, write to you or open your room together any more. They aren't told.
+Plus d'appels, de lettres ni de salon à vous deux. Rien ne lui est dit.
+
+Add as friend
+Ajouter en ami
+
+They asked you: {A} says yes.
+On te l'a demandé : {A} dit oui.
+
+Asked. It's done once they say yes too.
+Demandé. Ce sera fait dès qu'on te dira oui aussi.
+
+You're friends: play together from Friends, with no code.
+Vous êtes amis : jouez ensemble depuis Amis, sans code.
+
+They need Paper Cut 0.7.1 to be friends.
+Il lui faut Paper Cut 0.7.1 pour devenir amis.
+
+Friends are made between a host and a guest: do it when one of you hosts.
+On devient amis entre hôte et invité : faites-le quand l'un de vous héberge.
+
+Not on this connection: play in a room with a code.
+Pas avec cette connexion : jouez dans un salon avec un code.
+
+Then you play together with no code. They're asked too, and only your two devices know.
+Ensuite vous jouez ensemble sans code. La question lui est posée aussi, et seuls vos deux appareils le savent.
+
+They go back to their own adventure, and can't come back in this time.
+Retour à sa propre aventure, sans pouvoir revenir cette fois.
+
+Remove and close
+Retirer et fermer
+
+Removed, and the room is closed to new players: only those who were in it can come back.
+Retiré, et le salon est fermé aux nouveaux : seuls ceux qui y étaient peuvent revenir.
+
+The same person?
+La même personne ?
+
+%s is on your friends list already.
+%s est déjà dans ta liste d'amis.
+
+Yes, the same person
+Oui, la même personne
+
+The one on your list is replaced by this one.
+Celle de ta liste est remplacée par celle-ci.
+
+No, someone else
+Non, quelqu'un d'autre
+
+Both are on your list.
+Les deux sont dans ta liste.
+
+New players
+Nouveaux joueurs
+
+Kept out: only those who have been in this room can come in. Those who are here stay.
+Dehors : seuls ceux qui ont déjà été dans ce salon peuvent entrer. Ceux qui sont là restent.
+
+Kept out
+Dehors
+
+Let in
+Bienvenus
+
+Left and right (or {A}) turn the page.
+Gauche et droite (ou {A}) tournent la page.
+
+{B} goes back.
+{B} : retour.
+
+Here now
+Ici maintenant
+
+Not finished
+Pas terminé
+
+Played today
+Joué aujourd'hui
+
+Played yesterday
+Joué hier
+
+Played %d days ago
+Joué il y a %d jours
+
+Asked
+Demandé
+
+Asked you
+Te le demande
+
+You said yes.
+Tu as dit oui.
+
+Asked: it's done once they say yes too.
+Demandé : ce sera fait dès qu'on te dira oui aussi.
+
+Removed.
+Retiré.
+
+Opening your room with %s...
+Ouverture de ton salon avec %s...
+
+Looking for %s...
+Recherche de %s...
+
+This isn't %s's room.
+Ce n'est pas le salon de %s.
+
+%s isn't there yet.
+%s n'est pas encore là.
+
+Asking again in %d seconds.
+Nouvel essai dans %d secondes.
+
+Someone else opened it. You weren't let into their game.
+Quelqu'un d'autre l'a ouvert. Tu n'es pas entré dans sa partie.
+
+Open the room and they can come in, or wait for them.
+Ouvre le salon pour qu'on te rejoigne, ou attends.
+
+Room open: waiting for %s.
+Salon ouvert : en attente de %s.
+
+They choose to play with you on their Multiplayer page: no code needed.
+Il suffit de choisir de jouer avec toi sur la page Multijoueur : pas besoin de code.
+
+Kept on this device only.
+Gardé sur cet appareil seulement.
+
+No friends yet. In a room: Players, choose them, then Add as friend.
+Pas encore d'amis. Dans un salon : Joueurs, choisis quelqu'un, puis Ajouter en ami.
+
+Show QR code
+Afficher le code QR
+
+Your friend scans it with their phone, and Paper Cut opens on this room.
+Ton ami le scanne avec son téléphone et Paper Cut s'ouvre sur ce salon.
+
+Scan to join
+Scanner pour rejoindre
+
+Your friend scans this with their phone's camera, and Paper Cut opens on this room.
+Ton ami scanne ceci avec l'appareil photo de son téléphone, et Paper Cut s'ouvre sur ce salon.
+
+Not shown while Streamer mode is on.
+Caché quand le Mode streamer est activé.
+
+This is you: your seat, your computer and your connection.
+C'est toi : ta place, ton ordinateur et ta connexion.
+
+{A} opens their page: friends, mute and more.
+{A} ouvre sa page : amis, muet et plus.
+
+You're friends already.
+Vous êtes déjà amis.
+
+Your friends list is full: remove someone first.
+Ta liste d'amis est pleine : retire d'abord quelqu'un.
+
+It can't be saved on this device now.
+Impossible d'enregistrer sur cet appareil pour l'instant.
+
+That player isn't here any more.
+Ce joueur n'est plus là.
+
+Not finished yet: play together once by code.
+Pas encore terminé : jouez une fois ensemble avec un code.
+
+Be friends with %s? You can then play together without a code.
+Devenir ami avec %s ? Vous pourrez ensuite jouer ensemble sans code.
+
+Is this the same %s as in your friends list?
+Est-ce la même personne, %s, que dans ta liste d'amis ?
+
+Someone else
+Quelqu'un d'autre
+
+You and %s are friends now.
+%s et toi êtes amis maintenant.

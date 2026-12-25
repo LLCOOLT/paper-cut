@@ -73,8 +73,17 @@ Show the board
 The board's answer wasn't understood.
 Ответ таблицы не удалось понять.
 
+This version's results board isn't available yet. No time was sent.
+Таблица результатов этой версии пока недоступна. Время не отправлено.
+
 Today's seed, rules and board: on the full page's Modes tab.
 Сид дня, правила и таблица: во вкладке «Режимы» полной страницы.
 
 (you)
 (ты)
+
+This file doesn't count
+Этот файл не засчитывается
+
+This file has a daily seed, but not the day's other choices: its time doesn't count for the day.
+В этом файле сид дня, но остальные настройки не те, что в этот день: его время не засчитывается.

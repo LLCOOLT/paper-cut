@@ -1,0 +1,10 @@
+# Peach's hairstyle, the Wardrobe's Hairstyle row (port/src/aurora/wardrobe_aurora.c, port/src/common/peach_hair_pc.c): an English line, then its translation, then a blank line.
+
+Hairstyle
+Penteado
+
+Ponytail
+Rabo de cavalo
+
+Ponytail: her hair tied up as after her shower in the X-Naut Fortress, wherever she appears. Not on the remake look's models.
+Rabo de cavalo: o cabelo preso como depois do banho na X-Naut Fortress, onde quer que ela apareça. Não nos modelos do visual do remake.

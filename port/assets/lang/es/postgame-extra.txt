@@ -177,11 +177,11 @@ Guaka
 That's Whacka! He came all the way down here?<p>Max HP is 108, Attack is 10, and Defense is 1.<p>He butts, he shakes the whole floor, and once a fight he snacks on one of his own bumps!<p>Hit him hard and finish it fast, Mario!<k>
 ¡Es Guaka! ¿Ha bajado hasta aquí?<p>PC máx.: 108, Ataque: 10, Defensa: 1.<p>Embiste, hace temblar todo el piso, ¡y una vez por combate se come uno de sus propios chichones!<p>¡Dale fuerte y acaba rápido, Mario!<k>
 
-Whacka! You made it all the way down? Whacka followed the bumps in the rock.<p>Whacka is strong down here. Want to see? Want to fight Whacka?<o>
-¡Guaka! ¿Has llegado hasta el fondo? Guaka siguió los chichones de la roca.<p>Guaka es fuerte aquí abajo. ¿Quieres ver? ¿Quieres luchar contra Guaka?<o>
+Whacka! You made it all the way down? Whacka followed the bumps in the rock.<p>Whacka is strong down here. Give Whacka a whack with your hammer, and Whacka will play with you!<k>
+¡Guaka! ¿Has llegado hasta el fondo? Guaka siguió los chichones de la roca.<p>Guaka es fuerte aquí abajo. ¡Dale a Guaka con el martillo y Guaka jugará contigo!<k>
 
-Whacka will wait. Whacka is good at waiting.<k>
-Guaka esperará. A Guaka se le da bien esperar.<k>
+Whacka! Ow! Whacka felt that!<p>Whacka likes it! Let's play, let's play! Whacka will show you how strong Whacka is!<k>
+¡Guaka! ¡Ay! ¡Guaka lo ha sentido!<p>¡A Guaka le gusta! ¡Vamos a jugar, vamos a jugar! ¡Guaka te enseñará lo fuerte que es!<k>
 
 Whacka! Ow ow ow... That was a good fight. Take a bump, it fell off just now.<p>Whacka goes home to the island now. Whacka's bumps grow back fast there, you'll see!<k>
 ¡Guaka! Ay, ay, ay... Ha sido un buen combate. Toma un chichón, se acaba de caer.<p>Guaka vuelve a su isla. ¡Allí los chichones de Guaka crecen rápido, ya verás!<k>
@@ -735,3 +735,14 @@ abierto
 closed
 cerrado
 
+Well, look who's here! You've been to the bottom of this Pit and back!<p>For somebody like that, my work is free. Shall I send you straight down to floor 50?<o>
+¡Mira quién está aquí! ¡Ya has llegado al fondo de las Mazmorras!<p>Para alguien así, trabajo gratis. ¿Te llevo directo al piso 50?<o>
+
+Floor 50, coming right up! Hold on tight!<k>
+¡Piso 50, marchando! ¡Agárrate bien!<k>
+
+No rush at all. I'll be right here if you change your mind.<k>
+Sin ninguna prisa. Aquí estaré si cambias de idea.<k>
+
+That's a Mover. For coins, he sends people around the Pit of 100 Trials.<p>You cleared it, so he'll take us to floor 50 for free. Nice perk, Mario!<k>
+Ese es un guía. Por unas monedas, lleva a la gente por las Cien Mazmorras.<p>Como las has superado, nos bajará gratis al piso 50. ¡Qué bien, Mario!<k>

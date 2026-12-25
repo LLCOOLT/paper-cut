@@ -1,0 +1,14 @@
+# Play as from Super Paper Mario's sprites (port/src/common/spm_playas_pc.c, port/settings/features/spm_playas.cpp). An English line, then its translation, then a blank line.
+
+Super Paper Mario sprites
+超级纸片马力欧的精灵图
+
+With your Super Paper Mario linked, Luigi, Peach and Bowser are drawn from its sprites: their hurt, thinking, sitting, stylish and more poses are that game's. Wardrobe colours, costumes and character packs keep the usual sprites.
+链接你的《超级纸片马力欧》后，路易吉、桃花公主和酷霸王会用它的精灵图绘制：受伤、思考、坐下、华丽动作等姿势都来自那款游戏。衣柜颜色、服装和角色包仍使用原本的精灵图。
+
+Mario now moves as in your Super Paper Mario.
+马力欧现在会像你的《超级纸片马力欧》里那样行动。
+
+Its sprites: Settings, Adventure, Style and hero, Play as.
+精灵图：设置，冒险，风格与主角，扮演。
+

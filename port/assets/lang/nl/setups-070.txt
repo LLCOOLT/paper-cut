@@ -73,7 +73,7 @@ The Start menu keeps the original five tabs. Only what you ticked is added.
 Het startmenu houdt de vijf originele tabs. Alleen wat je aanvinkt komt erbij.
 
 Nothing is added: the Start menu has the original five tabs, and Rogueport is as it was.
-Er komt niets bij: het startmenu heeft de vijf originele tabs, en Rogueport is zoals het was.
+Er komt niets bij: het startmenu heeft de vijf originele tabs, en Boevechem is zoals het was.
 
 A base, rules and packs: one choice for every setting that changes play and every extra.
 Een basis, regels en pakketten: één keuze voor elke instelling die het spel verandert en elke extra.

@@ -60,7 +60,7 @@ static const Pm64Boss kUnits[] = {
       {MV_BARRIER, 0, 15, 0, 0, NULL, .pre = 1, .post = 8},
       /* the Fire Breath (EVS_Attack_FireBreath: PreFireBreath 35 frames, FireBreathStill 10, the breath over Mario
          70 frames in FireBreathLoop, PostFireBreath 15; 10 damage, fire) */
-      {MV_SHOT, 10, 24, 40, 0, "SFX_BOSS_KOOPA_FIRE_BREATH1", .windup = 45, .element = EL_FIRE,
+      {MV_SHOT, 10, 24, 40, 0, "SFX_BTL_DAMAGE_FIRE1", .windup = 45, .element = EL_FIRE,
        .go = "SOUND_BOWSER_FIRE_BREATH_LOOP", .fx = FX_FIRE_BREATH},
       /* the Claw Swipe (EVS_Attack_ClawSwipe: walks up, RearUpMock 25 frames, Swipe 3; 8 damage and poison for 3
          turns) */

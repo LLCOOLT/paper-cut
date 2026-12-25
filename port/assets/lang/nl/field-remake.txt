@@ -1,11 +1,11 @@
 # DRAFT, review: pending. Machine-assisted Dutch for Paper Cut's own menus: every line below needs a native speaker's review (docs/TRANSLATING.md, nl/GLOSSARY.md).
 # Remake field changes (port/settings/features/field_remake.cpp, port/src/common/field_remake_pc.c) (Deutsch)
 
-Shorter enemy notice range
-Kortere opmerkafstand vijanden
+Enemies must see you
+Vijanden moeten je zien
 
-Enemies in the field notice Mario from about two thirds as far, as in the remake.
-Vijanden buiten gevechten merken Mario op vanaf ongeveer twee derde van de afstand, zoals in de remake.
+You can walk up behind them or hide behind a wall. Once you're out of sight for a while, they give up.
+Je kunt ze van achteren besluipen of je achter een muur verstoppen. Ben je even uit het zicht, dan geven ze op.
 
 Field projectiles hurt
 Projectielen buiten gevecht doen pijn
@@ -23,7 +23,7 @@ Remake field hammer
 Hamer als in de remake
 
 Mario's hammer in the field also hits behind him as it swings over, shakes bushes, makes people and the partner flinch, shows a hidden Star Piece panel it lands near, and knocks a coin out of Rogueport's cockroaches, as in the remake.
-Mario's hamer buiten gevechten raakt ook achter hem bij de zwaai, schudt struiken, laat mensen en de partner schrikken, onthult een verborgen Star Piece-paneel waar hij vlakbij landt, en slaat een munt uit de kakkerlakken van Rogueport, zoals in de remake.
+Mario's hamer buiten gevechten raakt ook achter hem bij de zwaai, schudt struiken, laat mensen en de partner schrikken, onthult een verborgen Star Piece-paneel waar hij vlakbij landt, en slaat een munt uit de kakkerlakken van Boevechem, zoals in de remake.
 
 Koops' aim
 Mikken met Koops
@@ -40,8 +40,8 @@ Het papieren vliegtuig houdt zijn hoogte tot het voorbij het paneel is waarvan h
 Remake Yoshi rides
 Yoshi rijden als in de remake
 
-Riding Yoshi: he keeps his speed off an edge, his flutter lasts longer, {A} talks to people and opens doors without getting off, and Mario is back on him after a jump stand, as in the remake.
-Op Yoshi: hij houdt zijn snelheid over een rand, zijn fladdersprong duurt langer, met {A} praat je met mensen en open je deuren zonder af te stappen, en Mario zit weer op hem na een springpaneel, zoals in de remake.
+Riding Yoshi: he keeps his speed off an edge, {A} talks to people and opens doors without getting off, and Mario is back on him after a jump stand, as in the remake. His flutter lasts longer too, which is Paper Cut's own.
+Op Yoshi: hij houdt zijn snelheid over een rand, met {A} praat je met mensen en open je deuren zonder af te stappen, en Mario zit weer op hem na een springpaneel, zoals in de remake. Zijn fladdersprong duurt ook langer; dat is van Paper Cut zelf.
 
 Guard stances
 Afweerhoudingen

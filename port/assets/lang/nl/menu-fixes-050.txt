@@ -142,13 +142,13 @@ Italiano
 日本語
 
 Endless Glitz Pit: %d rounds won, a new best!
-Eindeloze Glitz Pit: %d rondes gewonnen, een nieuw record!
+Eindeloze Knokwijck-Arena: %d rondes gewonnen, een nieuw record!
 
 Endless Glitz Pit: %d rounds won.
-Eindeloze Glitz Pit: %d rondes gewonnen.
+Eindeloze Knokwijck-Arena: %d rondes gewonnen.
 
 Glitz Pit team %d of %d
-Glitz Pit-team %d van %d
+Knokwijck-Arena-team %d van %d
 
 %s: beaten again in %s.
 %s: opnieuw verslagen in %s.

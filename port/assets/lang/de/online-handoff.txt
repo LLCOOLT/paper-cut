@@ -104,3 +104,15 @@ Er ist ab jetzt Gastgeber, mit deinem Spielstand, wie er gerade ist. Das geschie
 
 Replaced: another game took this place in the room.
 Ersetzt: Ein anderes Spiel hat diesen Platz im Raum übernommen.
+
+Your own adventure, as you left it to play online.
+Dein eigenes Abenteuer, so wie du es für das Online-Spiel verlassen hast.
+
+The game you left to play online is in Save files.
+Das Spiel, das du für das Online-Spiel verlassen hast, ist bei den Spielständen.
+
+%s, before online play
+%s, vor dem Online-Spiel
+
+With %s, hosted on by you
+Mit %s, von dir weiter gehostet

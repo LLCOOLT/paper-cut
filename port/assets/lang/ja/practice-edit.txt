@@ -1,0 +1,28 @@
+# Practice: the Crystal Star count, and badges and key items removed (port/settings/features/practice.cpp, port/src/common/practice_edit_pc.c) (日本語). An English line, then its translation, then a blank line.
+
+Crystal Stars: each one brings its Special move and 100 more max Star Power.
+スターストーン：ひとつごとにスペシャル技がひとつと、最大スターパワーが100ふえます。
+
+Badges (Remove: a worn one comes off first, its BP back):
+バッジ（削除：つけているバッジは先にはずし、BPがもどります）：
+
+Key items:
+だいじなもの：
+
+Removing a key item the story needs can leave the file stuck. Remove asks once more.
+ストーリーに必要なだいじなものを削除すると、先に進めなくなることがあります。削除はもう一度たずねます。
+
+worn
+つけている
+
+No badges.
+バッジがありません。
+
+No key items.
+だいじなものがありません。
+
+Drop held items down to 10 first.
+持っているアイテムを10こまで減らしてください。
+
+Nothing there.
+何もありません。

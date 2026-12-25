@@ -1,52 +1,52 @@
-# The setup page's partly-on packs and Custom's list (0.7.0: enhancement_presets.cpp, pause_presets_aurora.c). English until the translation pass fills them.
+# The setup page's partly-on packs and Custom's list (0.7.0: enhancement_presets.cpp, pause_presets_aurora.c): an English line, then its translation, then a blank line.
 
 Custom: %s
-Custom: %s
+Benutzerdefiniert: %s
 
 Your settings differ from %s in 1 place.
-Your settings differ from %s in 1 place.
+Deine Einstellungen weichen von %s an 1 Stelle ab.
 
 Your settings differ from %s in %d places.
-Your settings differ from %s in %d places.
+Deine Einstellungen weichen von %s an %d Stellen ab.
 
 Which ones
-Which ones
+Welche
 
 %s: %s (this setup: %s)
-%s: %s (this setup: %s)
+%s: %s (diese Einrichtung: %s)
 
 Some of this pack is on: %d of %d.
-Some of this pack is on: %d of %d.
+Dieses Paket ist zum Teil an: %d von %d.
 
 %s is partly on: %d of %d.
-%s is partly on: %d of %d.
+%s ist zum Teil an: %d von %d.
 
 Left unticked, Use this setup turns it off.
-Left unticked, Use this setup turns it off.
+Ohne Haken schaltet Diese Einrichtung nutzen es aus.
 
 Unless picked, Use this setup turns it off.
-Unless picked, Use this setup turns it off.
+Nicht gewählt, schaltet Diese Einrichtung nutzen es aus.
 
 The choices below are a plan: nothing changes until you press Use this setup.
-The choices below are a plan: nothing changes until you press Use this setup.
+Die Auswahl unten ist ein Plan: Nichts ändert sich, bis du Diese Einrichtung nutzen drückst.
 
 Use this setup turns on what is ticked and picked, and turns off what isn't.
-Use this setup turns on what is ticked and picked, and turns off what isn't.
+Diese Einrichtung nutzen schaltet an, was angehakt und gewählt ist, und aus, was nicht.
 
 (partly)
-(partly)
+(zum Teil)
 
 %d packs (partly)
-%d packs (partly)
+%d Pakete (zum Teil)
 
 Your settings match this setup.
-Your settings match this setup.
+Deine Einstellungen passen zu dieser Einrichtung.
 
 And more: the full list is in Settings > Presets.
-And more: the full list is in Settings > Presets.
+Und mehr: die ganze Liste steht unter Einstellungen > Vorgaben.
 
 1 setting differs:
-1 setting differs:
+1 Einstellung weicht ab:
 
 %d settings differ:
-%d settings differ:
+%d Einstellungen weichen ab:

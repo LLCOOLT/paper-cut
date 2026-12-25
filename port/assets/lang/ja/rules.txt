@@ -21,8 +21,8 @@ Sweet Treat drops 2 Poison Mushrooms (was 3).
 Remake: Mystery
 リメイク：なにがおこるかな
 
-Mystery picks from a better pool: no Dried Shroom, more attack items, and stronger ones after the fourth Crystal Star.
-なにがおこるかなの中身が良くなります。しなびたキノコはなく、攻撃アイテムが多く、4つ目のクリスタルスターの後はより強いものになります。
+Mystery picks from a better pool: no Dried Shroom, more attack items, and stronger ones after the fourth Crystal Star. With the remake linked, the items are its own.
+なにがおこるかなの中身が良くなります。しなびたキノコはなく、攻撃アイテムが多く、4つ目のクリスタルスターの後はより強いものになります。リメイク版をつなぐと、中身はリメイク版のものになります。
 
 Remake: lottery prizes
 リメイク：くじの賞品
@@ -33,8 +33,8 @@ The lottery's top prize is Lucky Day and the second Power Plus (swapped).
 Remake: Pit shop
 リメイク：１００階ダンジョンの店
 
-Charlieton in the Pit of 100 Trials also sells Ultra Shrooms and Jammin' Jelly.
-１００階ダンジョンの商人が、ウルトラキノコとローヤルゼリーも売ります。
+Charlieton in the Pit of 100 Trials also sells Ultra Shrooms and Jammin' Jelly. With a linked remake, his goods and prices are the remake's.
+１００階ダンジョンの商人が、ウルトラキノコとローヤルゼリーも売ります。リメイク版をリンクしていると、品ぞろえと値段はリメイク版のものになります。
 
 Remake: Trouble rewards
 リメイク：おなやみの報酬
@@ -45,8 +45,8 @@ A Trouble that pays 20 coins pays 30.
 Remake: boss coins
 リメイク：ボスのコイン
 
-Bosses pay coins: 50 in chapters 1 and 2, 100 in 3 to 5, 200 after (Bonetail 999).
-ボスがコインを落とします。1章と2章は50、3〜5章は100、その後は200（ゾンババは999）。
+Bosses and every fight in the Pit of 100 Trials pay a bounty of coins. With the remake linked, the amounts are its own.
+ボスと１００階ダンジョンの戦いに勝つと、賞金のコインがもらえます。リメイク版をつなぐと、金額はリメイク版のものになります。
 
 Remake: keep coins when fleeing
 リメイク：にげてもコインを失わない
@@ -63,8 +63,8 @@ Stage hazards (fire jets, falling scenery, fog and the like) ignore defense.
 Remake: deep sleep
 リメイク：深い眠り
 
-A hit wakes a sleeping enemy or ally 20 % of the time (was 50 %).
-攻撃を受けて眠っている敵や味方が起きる確率が20 %になります（もとは50 %）。
+Mario's and a partner's attacks never wake a sleeping enemy, and a charged attacker's always do. Other hits mostly wake it less often, by the kind of hit.
+マリオと仲間の攻撃では眠っている敵は起きず、ためた相手の攻撃では必ず起きます。ほかの攻撃では、種類によりますが、たいてい起きにくくなります。
 
 Remake: Bob-omb blasts
 リメイク：ボムへいの爆発
@@ -81,8 +81,8 @@ Buzzy Beetles, Spike Tops and their kin are immune to explosions.
 Remake: Flower Fuzzies
 リメイク：フラワーチョロボン
 
-Flower Fuzzies go for Mario's FP only, never the partner.
-フラワーチョロボンはマリオのFPだけをねらい、なかまはねらいません。
+Flower Fuzzies drain Mario's FP only, never the partner. Their magic still hits both.
+フラワーチョロボンはマリオのFPだけをねらい、なかまはねらいません。まほうは今までどおり両方に当たります。
 
 Remake: Bandit loot
 リメイク：ボロドーの盗品
@@ -229,8 +229,8 @@ The enemies' turn starts only once the Star Power sparkles reach the gauge.
 Remake: Doopliss
 リメイク：ランペル
 
-Running away from Doopliss is easier, and in his chapter 4 fight he holds a Life Shroom.
-ランペルから逃げやすくなり、4章の戦いではふっかつキノコを持っている。
+Run Away starts with a full gauge in the fight where Doopliss can't be hurt. In his second fight he gets up again until Vivian has joined Mario.
+ランペルにダメージを与えられない戦いでは、にげるゲージが満タンから始まる。2回目の戦いでは、ビビアンがマリオの仲間になるまで何度でも起き上がる。
 
 Immunity crossed out
 効かない状態を×で表示
@@ -241,8 +241,8 @@ While picking a target, the statuses it can't take from the move show crossed ou
 Less flashing
 フラッシュを弱く
 
-Screen flashes, lightning and bright bursts at a quarter of their strength.
-画面のフラッシュ、かみなり、まぶしい光を4分の1の強さにする。
+Flashes, lightning and bright bursts at a quarter of their strength. No curtains, page turns or blinking in the launcher and menus.
+フラッシュ、かみなり、まぶしい光を4分の1の強さにする。ランチャーとメニューの幕、ページめくり、点滅もなくす。
 
 Remake: Doopliss's surprise attack
 リメイク：ランペルの不意打ち
@@ -253,8 +253,8 @@ In the Twilight Trail shed, Doopliss's surprise attack takes 1 HP from Mario bef
 Remake: Glitz Pit conditions
 リメイク：コロシアムの条件
 
-The Iron Adonises' match always asks for a partner's FP move, Rawk Hawk's has no condition, and the first cake in the locker room gives no Star Power.
-アイアンアドニスとの試合はいつも仲間のFPわざが条件、ハッスルホークとの試合は条件なし、ひかえ室の最初のケーキではスターパワーが回復しません。
+The Iron Adonises ask for a partner's move in the minor league only, Rawk Hawk's match has no condition, the last conditions don't come back soon, and the first cake in the locker room gives no Star Power.
+アイアンアドニスが仲間のわざを条件にするのはマイナーリーグだけ、ハッスルホークとの試合は条件なし、最近の条件はしばらく出ず、ひかえ室の最初のケーキではスターパワーが回復しません。
 
 Remake: stagehands
 リメイク：裏方さん
@@ -280,14 +280,14 @@ With the Ultra Boots, the Spring Jump starts only while Mario stands still: hold
 <p>\nThis is the title match, so\nthere are no special\nconditions. Just win!\n<k>\n<p>\nNow go out there and bring\nthe house down, all right?\n<k>
 <p>\nチャンピオン戦なので\nとくべつな条件はありません\nとにかく勝ってください！\n<k>\n<p>\nさあ　会場を\nもりあげてきてくださいね\n<k>
 
-<p>\nHere's the deal, son: this time\nI want your partner to use\none of their FP moves, OK?\n<k>\n<p>\nThose iron boys don't feel a\nthing from your boots, so\nlet your buddy shine!\n<k>
-<p>\nいいか　この試合では\n仲間に　FPわざを\n使わせるんだ　いいな？\n<k>\n<p>\nあの鉄の兄弟には\nおまえのクツは　きかねえ\n仲間に　かつやくさせな！\n<k>
+<p>\nHere's the deal, son: this time\nI want your partner to attack\nor use a support move, OK?\n<k>\n<p>\nThose iron boys don't feel a\nthing from your boots, so\nlet your buddy shine!\n<k>
+<p>\nいいか　この試合では\n仲間に　こうげきか\nサポートを　させな　いいな？\n<k>\n<p>\nあの鉄の兄弟には\nおまえのクツは　きかねえ\n仲間に　かつやくさせな！\n<k>
 
-<p>\nOne thing: for this battle,\nI'd like your partner to use\none of their FP moves, OK?\n<k>\n<p>\nNow go out there and bring\nthe house down, all right?\n<k>
-<p>\nいいですか　この試合では\n仲間に　FPわざを\n使わせてください\n<k>\n<p>\nさあ　会場を\nもりあげてきてくださいね\n<k>
+<p>\nOne thing: for this battle,\nI'd like your partner to attack\nor use a support move, OK?\n<k>\n<p>\nNow go out there and bring\nthe house down, all right?\n<k>
+<p>\nいいですか　この試合では\n仲間に　こうげきか\nサポートを　させてください\n<k>\n<p>\nさあ　会場を\nもりあげてきてくださいね\n<k>
 
-Have your partner use an\nFP move at least once!
-仲間のFPわざを\n1回以上　使え！
+Have your partner attack or\nuse a support move!
+仲間の攻撃か\nサポートわざを　使え！
 
 Just win the match!
 とにかく試合に勝て！

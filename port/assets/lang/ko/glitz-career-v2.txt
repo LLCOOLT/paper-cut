@@ -26,37 +26,37 @@ Draw a crowd of 80 or more.
 관객 80명 이상 모으기.
 
 Glitz Pit career: %d coins sent home
-Glitz Pit 커리어: %d코인을 집으로 보냄
+투기장 커리어: %d코인을 집으로 보냄
 
 Glitz Pit Gazette: "%s KO'd! Who IS this new guy?"
-Glitz Pit 신문: "%s KO! 이 신인은 대체 누구?"
+투기장 신문: "%s KO! 이 신인은 대체 누구?"
 
 Glitz Pit Gazette: "Crowd goes wild as %s hit the mat!"
-Glitz Pit 신문: "%s 다운에 관객 열광!"
+투기장 신문: "%s 다운에 관객 열광!"
 
 Glitz Pit Gazette: "Rookie sensation topples %s!"
-Glitz Pit 신문: "돌풍의 신인, %s 격파!"
+투기장 신문: "돌풍의 신인, %s 격파!"
 
 Glitz Pit Gazette: "Rising star stumbles against %s!"
-Glitz Pit 신문: "떠오르는 별, %s에게 발목 잡히다!"
+투기장 신문: "떠오르는 별, %s에게 발목 잡히다!"
 
 Glitz Pit Gazette: "%s hand out a lesson!"
-Glitz Pit 신문: "%s, 따끔한 한 수 가르쳐!"
+투기장 신문: "%s, 따끔한 한 수 가르쳐!"
 
 Glitz Pit Gazette: "A LEGEND! The champ floors Grubba himself!"
-Glitz Pit 신문: "전설 탄생! 챔피언이 Grubba을(를) 쓰러뜨리다!"
+투기장 신문: "전설 탄생! 챔피언이 Grubba을(를) 쓰러뜨리다!"
 
 Glitz Pit Gazette: "NEW CHAMPION CROWNED!"
-Glitz Pit 신문: "새 챔피언 탄생!"
+투기장 신문: "새 챔피언 탄생!"
 
 Glitz Pit Gazette: "Champ keeps the belt against %s!"
-Glitz Pit 신문: "챔피언, %s 상대로 벨트 방어!"
+투기장 신문: "챔피언, %s 상대로 벨트 방어!"
 
 Glitz Pit Gazette: "Ranking shake-up! %s leapfrogged!"
-Glitz Pit 신문: "랭킹 대격변! %s 추월당하다!"
+투기장 신문: "랭킹 대격변! %s 추월당하다!"
 
 Glitz Pit Gazette: "Grudge match settled! %s humbled!"
-Glitz Pit 신문: "원한의 대결 결착! %s 굴복!"
+투기장 신문: "원한의 대결 결착! %s 굴복!"
 
 Oh, and a letter came for you. It says...
 아, 그리고 편지가 왔어요. 내용은...
@@ -284,7 +284,7 @@ Fans: %d. Sponsors: %d of 8, the next at %d fans.
 팬: %d. 스폰서: %d / 8, 다음은 팬 %d명에서.
 
 Fans: %d. Every sponsor in Glitzville wants you!
-팬: %d. Glitzville의 모든 스폰서가 원해요!
+팬: %d. 우롱 거리의 모든 스폰서가 원해요!
 
 %s style. Level %d, HP %d, FP %d, BP %d.
 %s 스타일. 레벨 %d, HP %d, FP %d, BP %d.
@@ -302,7 +302,7 @@ Rivals: %s. They've got it in for you.
 라이벌: %s. 당신을 벼르고 있어요.
 
 It was a pleasure, Mario. The Glitz Pit won't forget you.<k>
-즐거웠어요, 마리오 씨. Glitz Pit은(는) 당신을 잊지 않을 거예요.<k>
+즐거웠어요, 마리오 씨. 투기장은(는) 당신을 잊지 않을 거예요.<k>
 
 That career is over: start a new one.
 그 커리어는 끝났습니다: 새로 시작하세요.
@@ -323,7 +323,7 @@ Retired
 은퇴
 
 A fighter's career in the Glitz Pit, about an hour: pick your matches from Grubba's offers, climb from 20th place to the belt, then defend it against remixed challengers. Between matches, one free turn: train, sign a sponsor deal or rest. The career has its own Mario; savings and prizes are sent home to your file when you leave.
-Glitz Pit 파이터의 커리어, 약 1시간: Grubba의 제안 중 경기를 골라 20위에서 벨트까지 오르고, 리믹스된 도전자들을 상대로 방어합니다. 경기 사이에 자유 턴 한 번: 훈련, 스폰서 계약, 휴식. 커리어에는 전용 마리오가 있으며, 나갈 때 저축과 상품이 파일로 보내집니다.
+투기장 파이터의 커리어, 약 1시간: Grubba의 제안 중 경기를 골라 20위에서 벨트까지 오르고, 리믹스된 도전자들을 상대로 방어합니다. 경기 사이에 자유 턴 한 번: 훈련, 스폰서 계약, 휴식. 커리어에는 전용 마리오가 있으며, 나갈 때 저축과 상품이 파일로 보내집니다.
 
 Best streak: %d   Savings to send home: %d coins   Sent home: %d coins
 최다 연승: %d   집으로 보낼 저축: %d코인   보낸 돈: %d코인
@@ -341,37 +341,37 @@ Free turn: talk to Jolene
 자유 턴: Jolene에게 말 걸기
 
 Glitz Pit career: the best place held is %d, with %d title defences and %d fans.
-Glitz Pit 커리어: 최고 순위 %d위, 타이틀 방어 %d, 팬 %d.
+투기장 커리어: 최고 순위 %d위, 타이틀 방어 %d, 팬 %d.
 
 Big League
 빅 리그
 
 Reach the major league in a Glitz Pit career.
-Glitz Pit 커리어에서 메이저 리그 진출.
+투기장 커리어에서 메이저 리그 진출.
 
 Champ of the Glitz Pit
-Glitz Pit 챔피언
+투기장 챔피언
 
 Win the champion's belt in a Glitz Pit career.
-Glitz Pit 커리어에서 챔피언 벨트 획득.
+투기장 커리어에서 챔피언 벨트 획득.
 
 Hall of Famer
 명예의 전당
 
 Beat Macho Grubba's title challenge in a Glitz Pit career.
-Glitz Pit 커리어에서 Macho Grubba의 타이틀 도전 격파.
+투기장 커리어에서 Macho Grubba의 타이틀 도전 격파.
 
 Sponsored
 스폰서 완비
 
 Sign all 8 sponsors in one Glitz Pit career.
-Glitz Pit 커리어 한 번에 스폰서 8곳 모두와 계약.
+투기장 커리어 한 번에 스폰서 8곳 모두와 계약.
 
 Fast Track
 초고속 출세
 
 Win the belt in under an hour of a Glitz Pit career.
-Glitz Pit 커리어 1시간 안에 벨트 획득.
+투기장 커리어 1시간 안에 벨트 획득.
 
 Talk to Grubba
 Grubba에게 말 걸기
@@ -407,7 +407,7 @@ Sponsor deals kept
 +%d코인 집으로 보냄
 
 Wardrobe: the Glitz Pit theme
-옷장: Glitz Pit 테마
+옷장: 투기장 테마
 
 3 Stylish
 스타일리시 3번

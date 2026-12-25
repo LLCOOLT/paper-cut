@@ -1,0 +1,10 @@
+# What a save state was made in, and a trial over at a Game Over (port/src/aurora/savestate_aurora.c, courses_aurora.c, field_trials_aurora.c), in 日本語（ゲームの文）: an English line, then its translation, then a blank line.
+
+That state is from another file.
+べつのファイルの ステートです
+
+That state doesn't fit the game any more.
+このステートは いまのゲームに あわなくなりました
+
+The trial is over: the game is as it was before it.
+トライアルは おわりです：ゲームは はじめるまえに もどりました

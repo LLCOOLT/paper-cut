@@ -1,0 +1,19 @@
+# remake-maps-071: see tools/port/gen_lang.py
+
+The remake's and more
+リメイク版＋追加
+
+The remake's: a pipe in the Creepy Steeple's basement to Twilight Town, and one back once Mario has used it and is himself again; and a pipe between the Palace of Shadow's gate and the hall before the last battles, once Mario has reached it. Paper Cut's own: from where Last Stand P was in Hooktail Castle down to the gate, and from the Palace's last hall back to its gate. In the remake's rooms, after chapter 1, Hooktail Castle has the remake's two side pipes instead.
+リメイク版：オドロン寺院の地下からウスグラ村への土管と、マリオがそれを使って元のすがたにもどったあとの帰りの土管。やみのきゅうでんの入口と最後の戦いの前の広間をつなぐ土管（その広間に着いたあと）。Paper Cut独自：ゴンババ城のピンチデマモールＰがあった場所から城の門へ、やみのきゅうでんの最後の広間から入口へ。リメイク版の部屋では、１章のあと、ゴンババ城はかわりにリメイク版の２本の横向き土管になります。
+
+The remake's: a switch on the jungle's west ledge that drops a jump stand below it, the Pirate's Grotto's floating barrels back after chapter 5, and the jungle's Fuzzies stay. Paper Cut's own: jump stands between the castaways' camp and Skull Rock once Bobbery has joined; after chapter 5, Sushie can swim from the Grotto's hidden dock out to the beach. The barrels, the Fuzzies and that way out from the next room.
+リメイク版：ジャングルの西のがけの上のスイッチでその下にジャンプ台が落ち、５章のあと海賊のどうくつの浮いたタルが戻り、ジャングルのチョロボンは残ります。Paper Cut独自：バレルが仲間になったあと、キャンプとドクロの岩のあいだにジャンプ台。５章のあとは、どうくつの隠し船着き場からスシーで浜辺まで泳いで出られます。タルとチョロボンとその道は次の部屋から。
+
+The remake's: the Save Blocks and Heart Blocks it added and what they ask, read from your linked remake. The remake's and more: Paper Cut's own as well, in the Creepy Steeple, on the Excess Express and in other places. With no remake linked, Paper Cut's own only.
+リメイク版：リメイク版で追加されたセーブブロックとハートブロックとその値段を、リンクしたリメイク版から読みこみます。リメイク版＋追加：オドロン寺院やリッチリッチエクスプレスなどのPaper Cut独自のものも。リメイク版をリンクしていないときはPaper Cut独自のものだけです。
+
+The remake's: a Koopa Troopa leaps out of a bush in Petal Meadows, and a Bulky Bob-omb falls in the Pirate's Grotto on the way back from its black chest, once each. The remake's and more: Paper Cut's own as well, on the path to Shhwonk Fortress, in the Grotto's water room and an Elite X-Naut in the X-Naut Fortress. From the next room.
+リメイク版：ハナハナ草原のしげみからノコノコが飛び出し、海賊のどうくつの黒い宝箱からの帰り道にヘビーボムが落ちてきます（それぞれ１回）。リメイク版＋追加：Paper Cut独自の待ちぶせも。スットンとりでへの道、どうくつの水の部屋、そしてメガバッテンのアジトのエリートぐんだんいん。次の部屋から。
+
+Look, a pipe! That wasn't\nthere before. I bet it goes\nback to the palace's gate.<k>
+見て　土管ですよ！\nさっきは　ありませんでした\n入口に　もどれそうです<k>

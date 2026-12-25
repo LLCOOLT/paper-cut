@@ -6,10 +6,10 @@ Versus battle
 Versus-gevecht
 
 Mario's team against Luigi's. Two players, one screen. Set up both sides, then fight in the Glitz Pit.
-Het team van Mario tegen dat van Luigi. Twee spelers, één scherm. Stel beide kanten in en vecht dan in de Glitz Pit.
+Het team van Mario tegen dat van Luigi. Twee spelers, één scherm. Stel beide kanten in en vecht dan in de Knokwijck-Arena.
 
 Mario and his partners against Luigi and his, two players on one screen, in the Glitz Pit's ring. Each side has a level to share between HP, FP and BP, up to three partners to swap between, badges up to its BP and a few items.
-Mario en zijn partners tegen Luigi en de zijne, twee spelers op één scherm, in de ring van de Glitz Pit. Elke kant heeft een niveau om te verdelen over HP, FP en BP, tot drie partners om tussen te wisselen, badges tot zijn BP en een paar voorwerpen.
+Mario en zijn partners tegen Luigi en de zijne, twee spelers op één scherm, in de ring van de Knokwijck-Arena. Elke kant heeft een niveau om te verdelen over HP, FP en BP, tot drie partners om tussen te wisselen, badges tot zijn BP en een paar voorwerpen.
 
 Set both sides up in the Start menu: the Settings tab's Versus battle button. Mario's player is the first controller, Luigi's the second.
 Stel beide kanten in via het Startmenu: de knop Versus-gevecht op het tabblad Instellingen. Mario's speler is de eerste controller, Luigi's de tweede.
@@ -51,7 +51,7 @@ Ultra
 Ultra
 
 Glitz Pit
-Glitz Pit
+Knokwijck-Arena
 
 Not allowed
 Niet toegestaan
@@ -105,7 +105,7 @@ De rang van de partners: hun HP en hun acties.
 {A} opent de voorwerpen: tot zes. Helemaal geen mag ook.
 
 Where the fight is: the Glitz Pit's ring, or a battle stage from one of the chapters, with its audience and music.
-Waar het gevecht is: de ring van de Glitz Pit, of een gevechtsarena uit een van de hoofdstukken, met publiek en muziek.
+Waar het gevecht is: de ring van de Knokwijck-Arena, of een gevechtsarena uit een van de hoofdstukken, met publiek en muziek.
 
 How long each command can take; when it runs out the turn is passed.
 Hoe lang elke opdracht mag duren; als de tijd op is, wordt de beurt overgeslagen.

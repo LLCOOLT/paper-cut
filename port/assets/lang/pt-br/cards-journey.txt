@@ -67,10 +67,10 @@ Tattle card players across your journey: who you've beaten, who's still out ther
 Os jogadores de cartas da sua jornada: quem você venceu, quem ainda espera e as cartas a ganhar.
 
 Excess Express
-Expresso Excess
+Excess Express
 
 X-Naut Fortress
-Fortaleza X-Naut
+X-Naut Fortress
 
 Harbour deckhand
 Marujo do porto
@@ -426,8 +426,8 @@ Ho ho! O mar é meu, e as cartas também!
 Cortez's Saber
 Sabre de Cortez
 
-On the Excess Express.
-No Expresso Excess.
+On the Excess Express, later in Poshley Heights.
+No Expresso Excess e, mais tarde, em Poshley Heights.
 
 Long ride. I play cards to unwind.
 Viagem longa. Jogo cartas para relaxar.

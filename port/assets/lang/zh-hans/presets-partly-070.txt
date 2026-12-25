@@ -1,0 +1,52 @@
+# The setup page's partly-on packs and Custom's list (0.7.0: enhancement_presets.cpp, pause_presets_aurora.c): an English line, then its translation, then a blank line.
+
+Custom: %s
+自定义：%s
+
+Your settings differ from %s in 1 place.
+你的设置与 %s 有 1 处不同。
+
+Your settings differ from %s in %d places.
+你的设置与 %s 有 %d 处不同。
+
+Which ones
+哪些不同
+
+%s: %s (this setup: %s)
+%s：%s（此配置：%s）
+
+Some of this pack is on: %d of %d.
+此包部分开启：%d / %d。
+
+%s is partly on: %d of %d.
+%s 部分开启：%d / %d。
+
+Left unticked, Use this setup turns it off.
+不勾选的话，使用此配置会将其关闭。
+
+Unless picked, Use this setup turns it off.
+不选的话，使用此配置会将其关闭。
+
+The choices below are a plan: nothing changes until you press Use this setup.
+下面的选择只是计划：按下使用此配置之前不会有任何改变。
+
+Use this setup turns on what is ticked and picked, and turns off what isn't.
+使用此配置会开启勾选和选中的内容，并关闭其余内容。
+
+(partly)
+（部分）
+
+%d packs (partly)
+%d 个包（部分）
+
+Your settings match this setup.
+你的设置与此配置一致。
+
+And more: the full list is in Settings > Presets.
+还有更多：完整列表在 设置 > 预设。
+
+1 setting differs:
+有 1 项设置不同：
+
+%d settings differ:
+有 %d 项设置不同：

@@ -1,0 +1,11 @@
+# Saves kept safe (chapters_aurora.c's kept story, saves.cpp's copy to another release). An English line, then its
+# translation, then a blank line. Keep %s as it is.
+
+The chapter can't start: your story couldn't be kept on this device.
+장을 시작할 수 없습니다: 이 기기에 이야기를 보관하지 못했습니다.
+
+This save is in a replayed chapter, but its finished story isn't on this device.
+이 저장은 다시 플레이하는 장 도중이지만, 끝낸 이야기가 이 기기에 없습니다.
+
+Not copied: File %s. Its randomizer only works in the release it was made in.
+복사하지 않음: 파일 %s. 랜더마이저는 만들어진 버전에서만 작동합니다.

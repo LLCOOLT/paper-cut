@@ -36,4 +36,4 @@ Steer the sight onto the foe\nwith <icon STICK 0.6 0 12 -6>!
 ¡Lleva la mira hasta el enemigo\ncon <icon STICK 0.6 0 12 -6>!
 
 That's Patty. He's a Spania...\nstacked up like a burger?\n<k>\n<p>\nHe says he went on Luigi's\nadventure too, but Luigi's book\nnever mentions him.\n<k>\n<p>\nHe rides like Yoshi does. Walk\nand press <icon PAD_X_ON 0.5 -20 35 -10>, and he'll spin\nyou right over a gap!\n<k>
-Ese es Patty. Es un Spania...\n¿apilado como una hamburguesa?\n<k>\n<p>\nDice que también estuvo en la\naventura de Luigi, pero el libro\nde Luigi nunca lo menciona.\n<k>\n<p>\nLo montas como a Yoshi. Camina\ny pulsa <icon PAD_X_ON 0.5 -20 35 -10>, ¡y te hará girar\npor encima de cualquier hueco!\n<k>
+Ese es Patty. Es un Spania...\n¿apilado como una\nhamburguesa?\n<k>\n<p>\nDice que también estuvo en la\naventura de Luigi, pero el libro\nde Luigi nunca lo menciona.\n<k>\n<p>\nLo montas como a Yoshi. Camina\ny pulsa <icon PAD_X_ON 0.5 -20 35 -10>, ¡y te hará girar\npor encima de cualquier hueco!\n<k>

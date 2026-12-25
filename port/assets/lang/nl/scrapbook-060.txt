@@ -23,7 +23,7 @@ End of chapter %d
 Einde van hoofdstuk %d
 
 Back in Rogueport
-Terug in Rogueport
+Terug in Boevechem
 
 Mario's adventure in numbers
 Mario's avontuur in cijfers

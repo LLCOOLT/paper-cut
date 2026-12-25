@@ -1,0 +1,55 @@
+# 0.7.1's Remake rules and the badge prices' row (port/settings/features/rules.cpp). An English line, then its translation, then a blank line.
+
+Remake: Glitz Pit pay
+리메이크: 투기장 상금
+
+A Glitz Pit match pays by the team Mario beat, with a bonus for keeping to its condition.
+투기장 경기의 상금이 쓰러뜨린 팀에 따라 정해지고, 조건을 지키면 보너스가 붙습니다.
+
+Remake: mercy for a hurt Mario
+리메이크: 위기의 마리오 배려
+
+When he is low on HP, the audience throws Mario more hearts and less that hurts, and the stage's jets and falling scenery spare him more often.
+마리오의 HP가 적을 때 관객이 하트를 더 자주, 해로운 것은 덜 던지고, 무대의 분사 장치와 떨어지는 세트도 더 자주 비켜 갑니다.
+
+Remake: audience gifts
+리메이크: 관객의 선물
+
+The audience throws something less often, but better things.
+관객이 물건을 덜 자주 던지지만 더 좋은 것을 던집니다.
+
+Remake: status turns
+리메이크: 상태 이상 턴
+
+Poison from an enemy, sleep from a Dayzee or Bonetail and the stop from X-Yux's rings last fewer turns.
+적의 독, Dayzee나 Bonetail의 수면, X-Yux 고리의 정지가 더 적은 턴 동안 지속됩니다.
+
+Remake: running again
+리메이크: 연속 도망
+
+Each battle run away from makes the next one harder to leave, up to a limit. A failed try makes it easier again, and a battle won clears it.
+배틀에서 도망칠 때마다 다음에는 도망치기 어려워집니다(한도 있음). 도망에 실패하면 다시 쉬워지고, 배틀에서 이기면 처음으로 돌아갑니다.
+
+Remake: no Glitz Pit confusion
+리메이크: 투기장 혼란 없음
+
+In a Glitz Pit match with a condition, Mario and his partner can't be confused.
+조건이 있는 투기장 경기에서는 마리오와 동료가 혼란에 걸리지 않습니다.
+
+Remake: Merlee at level 99
+리메이크: 레벨 99의 Merlee
+
+At level 99, Merlee's charm no longer picks the extra Star Points.
+레벨 99에서는 Merlee의 주문이 추가 Star Points를 고르지 않습니다.
+
+Remake: enemy levels
+리메이크: 적 레벨
+
+Works only with the remake linked: some strong enemies, such as Koopatrols and Chain Chomps, have a higher level, so they give more Star Points.
+리메이크를 연결했을 때만: Koopatrol, Chain Chomp 등 일부 강한 적의 레벨이 올라 Star Points를 더 많이 줍니다.
+
+Remake: badge prices
+리메이크: 배지 가격
+
+Badges cost and sell for what they do in the remake. Needs the linked remake.
+배지의 구매가와 판매가가 리메이크와 같아집니다. 연결된 리메이크가 필요합니다.

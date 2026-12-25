@@ -128,3 +128,12 @@ Der Raum ist voll: neuer Versuch...
 
 Copied for your report. Nothing was sent.
 Für deinen Bericht kopiert. Nichts gesendet.
+
+Online play stops in about %d minutes, for today. Save now.
+Online-Spiel endet für heute in etwa %d Minuten. Speichere jetzt.
+
+Online play stops in a moment, for today. Save now.
+Online-Spiel endet für heute gleich. Speichere jetzt.
+
+Online play stops soon: the free relay's day is used up. It starts again at %s your time.
+Online-Spiel endet bald: Der Tag des kostenlosen Relays ist aufgebraucht. Er beginnt um %s deiner Zeit neu.

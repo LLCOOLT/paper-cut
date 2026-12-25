@@ -19,8 +19,8 @@ The remake's icons are there.
 That folder has packed game files, which Paper Cut never opens. Pick the folder already extracted from your copy.
 В этой папке упакованные файлы игры, которые Paper Cut никогда не открывает. Выбери папку, уже извлечённую из твоей копии.
 
-The remake's icons aren't in that folder. Pick the extracted folder that has ui/icon in it.
-В этой папке нет иконок ремейка. Выбери извлечённую папку, где есть ui/icon.
+The remake's icons aren't in that folder. Pick the remake's whole romfs folder: ui/icon is one of the folders in it.
+В этой папке нет значков ремейка. Выбери всю папку romfs ремейка: ui/icon — одна из папок внутри неё.
 
 Ready: %d icons.
 Готово к работе: иконок: %d.

@@ -20,3 +20,15 @@ Paper Cutの　せってい　（ゲームの　本で）
 
 This one works on the file in play: load a file, then find it in the Start menu.
 あそんでいる　ファイルに　つかいます：　ファイルを　よみこんでから　スタートメニューで　どうぞ
+
+Modes use a ready-made Mario. Your saves aren't touched.
+モードは　べつの　マリオで　セーブは　かわりません
+
+Press {A} again: a ready-made Mario, your saves untouched.
+もういちど　{A}ボタン：　べつの　マリオで　セーブは　そのまま
+
+Tap again: a ready-made Mario, your saves untouched.
+もういちど　タッチ：　べつの　マリオで　セーブは　そのまま
+
+Click again: a ready-made Mario, your saves untouched.
+もういちど　クリック：　べつの　マリオで　セーブは　そのまま

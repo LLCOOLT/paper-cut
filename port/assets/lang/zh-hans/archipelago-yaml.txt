@@ -37,7 +37,7 @@ Open West Side
 开放西区
 
 Rogueport's west side is open from the start.
-Rogueport的西区一开始就开放。
+恶棍镇的西区一开始就开放。
 
 The Thousand-Year Door leads straight to the Shadow Queen.
 Thousand-Year Door直通Shadow Queen。
@@ -94,4 +94,4 @@ The file couldn't be written.
 无法写入文件。
 
 Make your Archipelago YAML in the game, from a few choices: Settings, Adventure, Randomizer, Archipelago.
-在游戏里做选择即可生成你的Archipelago YAML：设置 → 冒险 → 随机器 → Archipelago。
+在游戏里做选择即可生成你的Archipelago YAML：设置 > 冒险 > 随机器 > Archipelago。

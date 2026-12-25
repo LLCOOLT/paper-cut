@@ -5,3 +5,6 @@ Instalar atualizações automaticamente
 
 A new version found at start downloads in the background, is checked, and is put in place the next time the game starts. Never while playing online.
 Uma nova versão encontrada ao iniciar é baixada em segundo plano, verificada e instalada na próxima vez que o jogo abrir. Nunca durante o jogo online.
+
+The update replaced docs, examples and mod_sdk. Files you changed or added there are kept in %s
+A atualização substituiu docs, examples e mod_sdk. Os arquivos que você mudou ou adicionou ali estão guardados em %s

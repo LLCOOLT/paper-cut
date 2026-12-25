@@ -16,12 +16,23 @@
  * first. A load also drops Aurora's texture caches and the in-between frames'
  * last picture.
  *
+ * A save holds the game only for a copy of that memory (its pages that aren't
+ * all zero, on several threads: port/hold_pool.h), the sound playing on; the
+ * copy is packed afterwards on a thread of its own. Packed on the main thread
+ * it held the game 0.3 s on a phone, the sound cut off, at every battle's
+ * start and end with a retry on (playtest 2). One copy at a time: a save asked
+ * for while the last is packed waits for the next frames; a load doesn't wait,
+ * it takes what isn't packed yet from the copy.
+ *
  * States hold host addresses (the image, the heaps), so they are good only
  * for the run that made them. */
 #include "port/savestate.h"
+#include "port/file_in_play.h"
 #include "port/ap_native.h"
 #include "port/battle_aids.h"
+#include "port/file_in_play.h"
 #include "port/lua_mods.h"
+#include "port/mode_holds.h"
 #include "port/playmodes.h"
 #include "port/replay.h"
 #include "port/statesync.h"
@@ -36,6 +47,9 @@
 #include "port/quick_states.h"
 #include "port/turn_replay.h"
 #include "port/tr.h"
+#include "port/hold_pool.h"
+#include "port/mem_guard.h"
+#include "port/game_wait.h"
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
@@ -105,13 +119,21 @@ void portInterpInvalidate(void);       /* interp_aurora.c */
 
 typedef PortSnapRegion Region;
 
+/* A chunk of a state (at most CHUNK bytes of one region) */
+typedef struct Piece {
+    uint32_t raw;    /* its size */
+    uint32_t packed; /* data's size; raw: data as it is; 0: no data (all zero, or still in the copy) */
+    uint8_t* data;
+} Piece;
+
 typedef struct Slot {
     int used;
-    uint8_t* blob; /* per chunk: u32 raw size, u32 stored size (0: stored raw), bytes */
-    size_t blobSize;
-    size_t rawSize;
+    PortFilePlay whose; /* the file played */
+    Piece* pieces; /* the regions' chunks in order */
+    int count;
     PortSnapMeta meta;
     char info[96];
+    PortPlayMark mark; /* what it was made in: it goes back only into the same (port/play_mark.h) */
 } Slot;
 
 static Slot sSlots[PORT_SAVE_STATE_ALL]; /* the player's, the retry slot, then the practice library's */
@@ -124,14 +146,14 @@ static char sStatusEnglish[256]; /* the same in English (the game's font where i
 static Uint64 sStatusTime;
 
 #if defined(__APPLE__)
-static uint8_t* sScratch; /* the compressor's work buffer */
+/* the compressor's work buffer: each thread that packs has its own */
+static size_t packWorkSize(void) {
+    return compression_encode_scratch_buffer_size(COMPRESSION_LZ4);
+}
 
 /* Apple's LZ4: 0 if the chunk does not get smaller */
-static size_t packChunk(uint8_t* dst, size_t cap, const uint8_t* src, size_t n) {
-    if (sScratch == NULL) {
-        sScratch = (uint8_t*)malloc(compression_encode_scratch_buffer_size(COMPRESSION_LZ4));
-    }
-    return compression_encode_buffer(dst, cap, src, n, sScratch, COMPRESSION_LZ4);
+static size_t packChunk(uint8_t* dst, size_t cap, const uint8_t* src, size_t n, void* work) {
+    return compression_encode_buffer(dst, cap, src, n, (uint8_t*)work, COMPRESSION_LZ4);
 }
 
 static void unpackChunk(uint8_t* dst, size_t n, const uint8_t* src, size_t packed) {
@@ -186,10 +208,15 @@ static int lzSequence(uint8_t* dst, size_t cap, size_t* op, const uint8_t* lits,
     return mcode < 15 || lzLength(dst, cap, op, mcode - 15);
 }
 
-static size_t packChunk(uint8_t* dst, size_t cap, const uint8_t* src, size_t n) {
-    static uint32_t table[1u << LZ_HASH_BITS];
+/* the compressor's work buffer (its table): each thread that packs has its own */
+static size_t packWorkSize(void) {
+    return sizeof(uint32_t) << LZ_HASH_BITS;
+}
+
+static size_t packChunk(uint8_t* dst, size_t cap, const uint8_t* src, size_t n, void* work) {
+    uint32_t* const table = (uint32_t*)work;
     size_t ip = 0, anchor = 0, op = 0;
-    memset(table, 0xFF, sizeof(table));
+    memset(table, 0xFF, packWorkSize());
     while (ip + 8 <= n) {
         uint32_t seq, h, ref;
         memcpy(&seq, src + ip, 4);
@@ -347,7 +374,11 @@ int portSnapRegions(PortSnapRegion* out, int max, size_t heapSize) {
 }
 
 size_t portSnapPack(uint8_t* dst, size_t cap, const uint8_t* src, size_t n) {
-    return packChunk(dst, cap, src, n);
+    static void* sWork; /* (the main thread's: rewind, a turn replay kept) */
+    if (sWork == NULL && (sWork = malloc(packWorkSize())) == NULL) {
+        return 0; /* (stored as it is) */
+    }
+    return packChunk(dst, cap, src, n, sWork);
 }
 
 void portSnapUnpack(uint8_t* dst, size_t n, const uint8_t* src, size_t packed) {
@@ -365,6 +396,7 @@ int portSnapMetaTake(PortSnapMeta* m) {
     m->lua = portLuaSnapTake(); /* the Lua mods' ttyd.keep (put back by the callers: load, rewind's sync) */
     m->retrace = VIGetRetraceCount();
     m->audioDue = salPcPumpDue();
+    portMemberSceneHoldGet(&m->sceneHold);
     return m->fileCount <= PORT_SNAP_MAX_FILES;
 }
 
@@ -386,15 +418,24 @@ void portSnapMetaPut(const PortSnapMeta* m) {
     portDirectorsCutStateLoaded(); /* the item table as the setting says */
     portAcCueStateLoaded();      /* the battle units the cue follows */
     portPageTurnStateLoaded();   /* a page turned leaving a room */
+    portMemberSceneHoldSet(&m->sceneHold); /* a partner's joining scene: who stands in the place */
 }
 
-static int allowed(const char** why, int retryLoad) {
+/* what a slot is for (port/play_mark.h) */
+static int kindOf(int slot) {
+    return slot == PORT_SAVE_STATE_RETRY   ? PORT_STATE_RETRY
+           : slot >= PORT_SAVE_STATE_COURSE ? PORT_STATE_OWN
+                                            : PORT_STATE_PLAYER;
+}
+
+/* overLoad: a load the Game Over screen allows too */
+static int allowed(const char** why, int overLoad, int kind) {
     const s32 seq = (s32)seqGetSeq();
     if (!portThreadIsMain()) {
         *why = "not on the main thread";
         return 0;
     }
-    if (seq != SEQ_GAME && seq != SEQ_BATTLE && !(retryLoad && seq == SEQ_GAME_OVER)) {
+    if (seq != SEQ_GAME && seq != SEQ_BATTLE && !(overLoad && seq == SEQ_GAME_OVER)) {
         *why = "only in the field or a battle";
         return 0;
     }
@@ -407,38 +448,9 @@ static int allowed(const char** why, int retryLoad) {
         *why = "not while playing online or in the host's adventure";
         return 0;
     }
-    /* the modes whose own state lives outside the save-state sections
-     * (port/src/aurora: the chapter's GSW to put back, the tower's floors,
-     * the puzzle's and versus fight's pouches, the draft's choices): a state
-     * taken or loaded meanwhile would leave theirs behind. Rewind alike. */
-    if (portChapterActive()) {
-        *why = "not while a chapter from chapter select is played";
-        return 0;
-    }
-    if (portTowerActive()) {
-        *why = "not in the Paper Tower";
-        return 0;
-    }
-    if (portPitCoopActive()) {
-        *why = "not during a Pit co-op run";
-        return 0;
-    }
-    if (portPuzzleActive(NULL, NULL, NULL) >= 0) {
-        *why = "not during a battle puzzle";
-        return 0;
-    }
-    if (portVersusBusy()) {
-        *why = "not during a versus fight";
-        return 0;
-    }
-    if (portRemixDrafting()) {
-        *why = "not while the badge draft is up";
-        return 0;
-    }
-    if (gPortDmLive) {
-        /* its turn (the unit, its weapon and targets) lives outside the state: a load into
-         * another battle had its menu use the other battle's weapon (dungeon_master_aurora.c) */
-        *why = "not during a dungeon master's battle";
+    /* what runs now (a mode, a trial, a level) and keeps its own notes outside the save-state sections: a state taken
+     * or loaded meanwhile would leave them behind (port/include/port/mode_holds.h has the one table). Rewind alike. */
+    if (!portModeHoldsMay(kind, why)) {
         return 0;
     }
     return 1;
@@ -493,61 +505,362 @@ static int apRefused(const char** why) {
     return 0;
 }
 
-int portSnapAllowed(int restore, const char** why) {
+int portSnapAllowed(int restore, int kind, const char** why) {
     if (restore && apRefused(why)) {
         return 0;
     }
-    return allowed(why, restore);
+    return allowed(why, restore, kind);
 }
 
+int portSaveStateFits(int slot, const char** why) {
+    PortPlayMark now;
+    const char* no = NULL;
+    if (slot < 0 || slot >= PORT_SAVE_STATE_ALL || !sSlots[slot].used) {
+        no = "That slot is empty";
+    } else if (portModeHoldsMay(kindOf(slot), &no)) {
+        now = portModeMark();
+        switch (portPlayMarkFits(&sSlots[slot].mark, &now)) {
+        case PORT_MARK_FITS:
+            break;
+        case PORT_MARK_FILE:
+            no = "That state is from another file.";
+            break;
+        default:
+            no = "That state doesn't fit the game any more.";
+            break;
+        }
+    }
+    if (why != NULL) {
+        *why = no;
+    }
+    return no == NULL;
+}
+
+/* --- The copy, and its packing --- */
+
+#define COPY_PAGE 4096u
+#define PIECE_PAGES (CHUNK / COPY_PAGE)
+#define PIECES_MAX 1024 /* (a gigabyte: the state is some 150 MB) */
+
+/* The one copy under way: the pages that aren't all zero, one after another in bytes, each piece's from its place on */
+static struct {
+    uint8_t* bytes; /* kept from one copy to the next (some 35 MB; not on a device short of memory): new memory
+                       costs the game's thread a fault a page */
+    size_t cap;
+    Slot* slot; /* whose pieces it holds; NULL: none being packed */
+    int done;   /* pieces below it are packed (the packing thread's) */
+    int at;     /* the slot's number, for the log */
+    size_t size;
+    size_t start[PIECES_MAX];
+    uint64_t mask[PIECES_MAX][PIECE_PAGES / 64]; /* the pages in it */
+    const uint8_t* from[PIECES_MAX]; /* the game's memory (only while it is held) */
+} sCopy;
+static SDL_Mutex* sPackLock; /* the slot's pieces and sCopy, while one is packed */
+static SDL_Condition* sPackWork;
+static int sPackThread; /* 1 there, -1 can't be made: packed on this thread */
+
+static int zeroPage(const uint8_t* p, size_t n) {
+    size_t i = 0;
+    for (; i + 64 <= n; i += 64) {
+        uint64_t w[8];
+        memcpy(w, p + i, sizeof(w));
+        if ((w[0] | w[1] | w[2] | w[3] | w[4] | w[5] | w[6] | w[7]) != 0) {
+            return 0;
+        }
+    }
+    for (; i < n; i++) {
+        if (p[i] != 0) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static size_t pieceLen(const Piece* p, uint32_t page) {
+    const size_t off = (size_t)page * COPY_PAGE;
+    return p->raw - off < COPY_PAGE ? p->raw - off : COPY_PAGE;
+}
+
+/* (portHoldEach) which of a piece's pages have anything in them */
+static void copyLook(void* user, int k) {
+    const Piece* p = (const Piece*)user + k;
+    uint32_t i;
+    memset(sCopy.mask[k], 0, sizeof(sCopy.mask[k]));
+    for (i = 0; i * COPY_PAGE < p->raw; i++) {
+        if (!zeroPage(sCopy.from[k] + i * COPY_PAGE, pieceLen(p, i))) {
+            sCopy.mask[k][i / 64] |= (uint64_t)1 << (i % 64);
+        }
+    }
+}
+
+/* (portHoldEach) and those copied */
+static void copyTake(void* user, int k) {
+    const Piece* p = (const Piece*)user + k;
+    uint8_t* out = sCopy.bytes + sCopy.start[k];
+    uint32_t i;
+    for (i = 0; i * COPY_PAGE < p->raw; i++) {
+        if (sCopy.mask[k][i / 64] >> (i % 64) & 1) {
+            memcpy(out, sCopy.from[k] + i * COPY_PAGE, pieceLen(p, i));
+            out += COPY_PAGE;
+        }
+    }
+}
+
+/* a piece put together again from the copy */
+static void copyOut(const Piece* p, int k, uint8_t* dst) {
+    const uint8_t* in = sCopy.bytes + sCopy.start[k];
+    uint32_t i;
+    for (i = 0; i * COPY_PAGE < p->raw; i++) {
+        if (sCopy.mask[k][i / 64] >> (i % 64) & 1) {
+            memcpy(dst + i * COPY_PAGE, in, pieceLen(p, i));
+            in += COPY_PAGE;
+        } else {
+            memset(dst + i * COPY_PAGE, 0, pieceLen(p, i));
+        }
+    }
+}
+
+static int copyEmpty(int k) {
+    uint32_t i;
+    for (i = 0; i < PIECE_PAGES / 64; i++) {
+        if (sCopy.mask[k][i] != 0) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+/* The copy packed, a piece at a time; the lock is held but for the packing itself, so a load comes in between two.
+ * (On the packing thread; with none, on the main one.) */
+static void packAll(int threaded) {
+    static uint8_t *raw, *out; /* (one packs at a time) */
+    static void* work;
+    const Uint64 t0 = SDL_GetTicks();
+    Slot* const s = sCopy.slot;
+    size_t total = 0;
+    if (raw == NULL) {
+        raw = (uint8_t*)malloc(CHUNK);
+    }
+    if (out == NULL) {
+        out = (uint8_t*)malloc(CHUNK);
+    }
+    if (work == NULL) {
+        work = malloc(packWorkSize());
+    }
+    for (; sCopy.done < s->count; sCopy.done++) {
+        Piece* const p = &s->pieces[sCopy.done];
+        const int k = sCopy.done;
+        const uint8_t* from;
+        uint8_t* data;
+        size_t n;
+        if (copyEmpty(k)) {
+            continue; /* (all zero: no data) */
+        }
+        while (raw == NULL || out == NULL || work == NULL || (data = (uint8_t*)malloc(p->raw)) == NULL) {
+            /* no memory left to pack in: the copy stays as the state, good to load, until there is */
+            SDL_UnlockMutex(sPackLock);
+            SDL_Delay(500);
+            SDL_LockMutex(sPackLock);
+            raw = raw != NULL ? raw : (uint8_t*)malloc(CHUNK);
+            out = out != NULL ? out : (uint8_t*)malloc(CHUNK);
+            work = work != NULL ? work : malloc(packWorkSize());
+        }
+        SDL_UnlockMutex(sPackLock);
+        copyOut(p, k, raw); /* (the copy is only read now, by a load too) */
+        n = packChunk(out, p->raw, raw, p->raw, work);
+        from = n == 0 || n >= p->raw ? raw : out;
+        n = from == raw ? p->raw : n;
+        memcpy(data, from, n);
+        {
+            uint8_t* shrunk = (uint8_t*)realloc(data, n); /* the unused tail back */
+            data = shrunk != NULL ? shrunk : data;
+        }
+        SDL_LockMutex(sPackLock);
+        p->data = data;
+        p->packed = (uint32_t)n;
+        total += n;
+    }
+    if (portMemGuardLow()) {
+        free(sCopy.bytes);
+        sCopy.bytes = NULL;
+        sCopy.cap = 0;
+    }
+    sCopy.slot = NULL;
+    printf("[savestate] state %d packed %s: %zu MiB of %zu, %llu ms\n", sCopy.at + 1,
+           threaded ? "off the game's thread" : "on the game's thread", total >> 20, sCopy.size >> 20,
+           (unsigned long long)(SDL_GetTicks() - t0));
+    fflush(stdout);
+}
+
+static int packThread(void* arg) {
+    (void)arg;
+    SDL_SetCurrentThreadPriority(SDL_THREAD_PRIORITY_LOW); /* (a battle's loads come first) */
+    SDL_LockMutex(sPackLock);
+    for (;;) {
+        while (sCopy.slot == NULL) {
+            SDL_WaitCondition(sPackWork, sPackLock);
+        }
+        packAll(1);
+    }
+    return 0;
+}
+
+static void packInit(void) {
+    SDL_Thread* t;
+    if (sPackLock != NULL) {
+        return;
+    }
+    sPackLock = SDL_CreateMutex(); /* (NULL: SDL's lock calls do nothing) */
+    sPackWork = SDL_CreateCondition();
+    t = sPackLock != NULL && sPackWork != NULL ? SDL_CreateThread(packThread, "save state packing", NULL) : NULL;
+    if (t != NULL) {
+        SDL_DetachThread(t);
+    }
+    sPackThread = t != NULL ? 1 : -1;
+}
+
+/* a copy is still being packed */
+static int packBusy(void) {
+    int busy;
+    if (sPackLock == NULL) {
+        return 0;
+    }
+    SDL_LockMutex(sPackLock);
+    busy = sCopy.slot != NULL;
+    SDL_UnlockMutex(sPackLock);
+    return busy;
+}
+
+/* the packing kept from changing the pieces while a load reads them */
+static void packHold(int on) {
+    if (sPackLock == NULL) {
+        return;
+    }
+    if (on) {
+        SDL_LockMutex(sPackLock);
+    } else {
+        SDL_UnlockMutex(sPackLock);
+    }
+}
+
+/* a piece of a state into dst (packHold on) */
+static void pieceOut(const Slot* s, int k, uint8_t* dst) {
+    const Piece* p = &s->pieces[k];
+    if (p->data != NULL && p->packed < p->raw) {
+        unpackChunk(dst, p->raw, p->data, p->packed);
+    } else if (p->data != NULL) {
+        memcpy(dst, p->data, p->raw);
+    } else if (sCopy.slot == s) {
+        copyOut(p, k, dst);
+    } else {
+        memset(dst, 0, p->raw);
+    }
+}
+
+static void piecesFree(Slot* s) {
+    int k;
+    for (k = 0; k < s->count; k++) {
+        free(s->pieces[k].data);
+    }
+    free(s->pieces);
+    s->pieces = NULL;
+    s->count = 0;
+}
+
+static Uint64 sCheckNs; /* the last save's check took this long: no part of what a player waits */
+
+/* $TTYD_STATE_CHECK=1 (tests): the copy, whole, against the game's memory before it is let go: a thread that wrote
+ * into it meanwhile shows here */
+static void copyCheck(const Piece* pieces, int count) {
+    const char* e = getenv("TTYD_STATE_CHECK");
+    uint8_t* buf;
+    int k, bad = 0;
+    if (e == NULL || e[0] != '1' || (buf = (uint8_t*)malloc(CHUNK)) == NULL) {
+        return;
+    }
+    for (k = 0; k < count; k++) {
+        copyOut(&pieces[k], k, buf);
+        bad += memcmp(buf, sCopy.from[k], pieces[k].raw) != 0;
+    }
+    free(buf);
+    printf("[savestate] the copy is of one moment: %s (%d of %d pieces differ)\n", bad == 0 ? "yes" : "NO", bad, count);
+}
+
+/* the game held (portSnapQuiesce): its memory copied, the packing left to its thread. No packing under way (the
+ * caller's look: packBusy) */
 static void save(Slot* s) {
     Region r[512];
     void* heap;
-    size_t heapSize, cap = 0, used = 0, raw = 0;
-    int n, i;
-    uint8_t* blob = NULL;
+    size_t heapSize, raw = 0, copied = 0;
+    int n, i, k, count = 0;
+    Piece* pieces;
     const Uint64 t0 = SDL_GetTicks();
+    const Uint64 ns0 = SDL_GetTicksNS();
+    Uint64 ns1;
     sDone = 0;
+    packInit();
     portSnapHeapExtent(&heap, &heapSize);
     n = regions(r, 512, heapSize);
     for (i = 0; i < n; i++) {
         raw += r[i].size;
+        count += (int)((r[i].size + CHUNK - 1) / CHUNK);
     }
-    for (i = 0; i < n; i++) {
+    pieces = count <= PIECES_MAX ? (Piece*)calloc((size_t)count, sizeof(Piece)) : NULL;
+    if (pieces == NULL) {
+        status("Not enough memory for a save state");
+        return;
+    }
+    for (i = 0, k = 0; i < n; i++) {
         size_t off;
-        for (off = 0; off < r[i].size; off += CHUNK) {
-            const size_t len = r[i].size - off < CHUNK ? r[i].size - off : CHUNK;
-            size_t packed;
-            uint32_t hdr[2];
-            if (used + 8 + len > cap) {
-                uint8_t* nb;
-                cap = (used + 8 + len) * 2 > cap + (64u << 20) ? (used + 8 + len) * 2 : cap + (64u << 20);
-                nb = (uint8_t*)realloc(blob, cap);
-                if (nb == NULL) {
-                    free(blob);
-                    status("Not enough memory for a save state");
-                    return;
-                }
-                blob = nb;
-            }
-            packed = packChunk(blob + used + 8, len, (const uint8_t*)r[i].addr + off, len);
-            if (packed == 0 || packed >= len) {
-                memcpy(blob + used + 8, (const uint8_t*)r[i].addr + off, len);
-                packed = 0;
-            }
-            hdr[0] = (uint32_t)len;
-            hdr[1] = (uint32_t)packed;
-            memcpy(blob + used, hdr, 8);
-            used += 8 + (packed != 0 ? packed : len);
+        for (off = 0; off < r[i].size; off += CHUNK, k++) {
+            pieces[k].raw = (uint32_t)(r[i].size - off < CHUNK ? r[i].size - off : CHUNK);
+            sCopy.from[k] = (const uint8_t*)r[i].addr + off;
         }
     }
-    free(s->blob);
-    {
-        uint8_t* shrunk = used != 0 ? (uint8_t*)realloc(blob, used) : NULL; /* the unused tail back */
-        s->blob = shrunk != NULL ? shrunk : blob;
+    portHoldEach(copyLook, pieces, count);
+    for (k = 0; k < count; k++) {
+        uint32_t w;
+        sCopy.start[k] = copied;
+        for (w = 0; w < PIECE_PAGES / 64; w++) {
+            uint64_t m = sCopy.mask[k][w];
+            for (; m != 0; m &= m - 1) {
+                copied += COPY_PAGE;
+            }
+        }
     }
-    s->blobSize = used;
-    s->rawSize = raw;
+    ns1 = SDL_GetTicksNS();
+    if (copied > sCopy.cap || sCopy.bytes == NULL) {
+        const size_t cap = copied + (4u << 20); /* (a little over: the next room's is much the same) */
+        free(sCopy.bytes);
+        sCopy.bytes = (uint8_t*)malloc(cap);
+        sCopy.cap = sCopy.bytes != NULL ? cap : 0;
+    }
+    if (sCopy.bytes == NULL) {
+        free(pieces);
+        status("Not enough memory for a save state"); /* (the slot's last one stays) */
+        return;
+    }
+    portHoldEach(copyTake, pieces, count);
+    printf("[savestate] state %d: %zu MiB copied of %zu, %.1f ms (looked at in %.1f), %d threads\n", (int)(s - sSlots) + 1,
+           copied >> 20, raw >> 20, (double)(SDL_GetTicksNS() - ns0) / 1e6, (double)(ns1 - ns0) / 1e6,
+           portHoldThreads());
+    ns1 = SDL_GetTicksNS();
+    copyCheck(pieces, count);
+    sCheckNs = SDL_GetTicksNS() - ns1;
+    piecesFree(s);
+    s->pieces = pieces;
+    s->count = count;
+    SDL_LockMutex(sPackLock);
+    sCopy.size = raw;
+    sCopy.at = (int)(s - sSlots);
+    sCopy.done = 0;
+    sCopy.slot = s;
+    if (sPackThread > 0) {
+        SDL_SignalCondition(sPackWork);
+    } else {
+        packAll(0);
+    }
+    SDL_UnlockMutex(sPackLock);
     if (!portSnapMetaTake(&s->meta)) {
         s->used = 0;
         status("Too many open files for a save state");
@@ -567,12 +880,16 @@ static void save(Slot* s) {
         snprintf(s->info, sizeof(s->info), "%s  %s%.16s", when, seqGetSeq() == SEQ_BATTLE ? "battle, " : "",
                  gp != NULL ? gp->currentMapName : "?");
     }
+    s->mark = portModeMark();
+    printf("[savestate] state %d made in: file %u, holder %d, run %u\n", (int)(s - sSlots) + 1, s->mark.file,
+           s->mark.holder, s->mark.run);
     s->used = 1;
+    portFilePlayTake(&s->whose);
     sDone = 1;
     if (s - sSlots >= PORT_SAVE_STATE_LIBRARY) {
-        status("Practice state saved (%zu MiB, %llu ms)", used >> 20, (unsigned long long)(SDL_GetTicks() - t0));
+        status("Practice state saved (%zu MiB, %llu ms)", copied >> 20, (unsigned long long)(SDL_GetTicks() - t0));
     } else {
-        status("Saved state %d (%zu MiB, %llu ms)", (int)(s - sSlots) + 1, used >> 20,
+        status("Saved state %d (%zu MiB, %llu ms)", (int)(s - sSlots) + 1, copied >> 20,
                (unsigned long long)(SDL_GetTicks() - t0));
     }
 }
@@ -580,33 +897,29 @@ static void save(Slot* s) {
 static void load(Slot* s) {
     Region r[512];
     int n, i;
-    const uint8_t* p = s->blob;
+    int k = 0;
+    PortFilePlay now;
     const Uint64 t0 = SDL_GetTicks();
     sDone = 0;
     if (!portSnapHeapCommit(s->meta.heapTop)) { /* before anything is written back */
         status("Not enough memory to load the state");
         return;
     }
+    portFilePlayTake(&now);
     n = regions(r, 512, s->meta.heapTop);
+    packHold(1); /* (one still being packed: what isn't yet comes from the copy) */
     for (i = 0; i < n; i++) {
         size_t off;
-        for (off = 0; off < r[i].size;) {
-            uint32_t hdr[2];
-            memcpy(hdr, p, 8);
-            p += 8;
-            if (hdr[1] == 0) {
-                memcpy((uint8_t*)r[i].addr + off, p, hdr[0]);
-                p += hdr[0];
-            } else {
-                unpackChunk((uint8_t*)r[i].addr + off, hdr[0], p, hdr[1]);
-                p += hdr[1];
-            }
-            off += hdr[0];
+        for (off = 0; off < r[i].size && k < s->count; k++) {
+            pieceOut(s, k, (uint8_t*)r[i].addr + off);
+            off += s->pieces[k].raw;
         }
     }
+    packHold(0);
     portSnapMetaPut(&s->meta);
     portLuaSnapPut(s->meta.lua, PORT_LUA_STATE_SLOT);
     sDone = 1;
+    portFilePlayPut(&s->whose, &now); /* (which file is played lives outside the state) */
     if (s - sSlots == PORT_SAVE_STATE_RETRY) {
         /* the retry slot's load says nothing of its own: its caller's notice (a battle starting over, a Game Over
            retry, Bowser's stage again) stays, with no slot number (its time in the log only) */
@@ -616,6 +929,7 @@ static void load(Slot* s) {
     } else {
         status("Loaded state %d (%llu ms)", (int)(s - sSlots) + 1, (unsigned long long)(SDL_GetTicks() - t0));
     }
+    portFilePlayNumberKeep(s->mark.file);
 }
 
 void portSaveStateRequest(int slot, int load) {
@@ -694,12 +1008,22 @@ void portSaveStateFrame(void) {
         }
         sWaited = 0;
     }
+    if (!sRequestLoad && packBusy()) {
+        return; /* the last save's copy still being packed (some tenths of a second at most): never two at once */
+    }
     sRequestSlot = -1;
     /* (the time trials' own slots are quiet too: their start and Try again say nothing over the course) */
     sQuiet = (slot == PORT_SAVE_STATE_RETRY && !sRequestLoad) || slot >= PORT_SAVE_STATE_COURSE;
     sDone = 0;
-    if ((sRequestLoad && apRefused(&why)) || !allowed(&why, slot == PORT_SAVE_STATE_RETRY && sRequestLoad)) {
-        status("Save states: %s", portTr(why));
+    if ((sRequestLoad && apRefused(&why)) ||
+        !allowed(&why, sRequestLoad && (slot == PORT_SAVE_STATE_RETRY || slot == PORT_SAVE_STATE_COURSE_BEFORE),
+                 kindOf(slot)) ||
+        (sRequestLoad && !portSaveStateFits(slot, &why))) {
+        if (why[0] >= 'A' && why[0] <= 'Z') {
+            status(why); /* (a sentence of its own) */
+        } else {
+            status("Save states: %s", portTr(why));
+        }
         sQuiet = 0;
         if (slot >= PORT_SAVE_STATE_LIBRARY && slot < PORT_SAVE_STATE_COURSE) {
             portPracticeStateDone(slot - PORT_SAVE_STATE_LIBRARY, sRequestLoad, 0);
@@ -707,7 +1031,12 @@ void portSaveStateFrame(void) {
         portQuickStateDone(slot, sRequestLoad, 0);
         return;
     }
-    portSnapQuiesce(1);
+    /* (a save only reads: the clock and the sound go on, as for rewind's states, the audio callback held off through
+       the copy. The practice library writes its file with the game held: paused, as a load) */
+    const int pause = sRequestLoad || (slot >= PORT_SAVE_STATE_LIBRARY && slot < PORT_SAVE_STATE_COURSE);
+    const unsigned long long held = portGameWaitBegin();
+    sCheckNs = 0;
+    portSnapQuiesce(pause);
     if (sRequestLoad) {
         load(&sSlots[slot]);
     } else {
@@ -717,11 +1046,15 @@ void portSaveStateFrame(void) {
         /* the library's file written with it (its portable part read now, the game still held) */
         portPracticeStateDone(slot - PORT_SAVE_STATE_LIBRARY, sRequestLoad, sDone);
     }
+    if (sRequestLoad && sDone && slot != PORT_SAVE_STATE_RETRY) {
+        portMemberSceneHoldStateLoaded(); /* (the saved pick stands in the place of the partner who joined there) */
+    }
     portQuickStateDone(slot, sRequestLoad, sDone); /* (a quick state's load counts as practice) */
     if (sRequestLoad && sDone && slot == PORT_SAVE_STATE_RETRY) {
         portBattleRetryLoaded(); /* (what each battle keeps outside the state starts over with the retry) */
     }
-    portSnapResume(1);
+    portSnapResume(pause);
+    portGameWaitEnd(held + sCheckNs, sRequestLoad ? PORT_WAIT_STATE_LOAD : PORT_WAIT_STATE_SAVE, "a save state");
     sQuiet = 0;
 }
 
@@ -802,6 +1135,14 @@ const char* portSaveStateStatusEnglish(void) {
 
 int portSaveStateHas(int slot) {
     (void)slot;
+    return 0;
+}
+
+int portSaveStateFits(int slot, const char** why) {
+    (void)slot;
+    if (why != NULL) {
+        *why = "Save states aren't available here.";
+    }
     return 0;
 }
 

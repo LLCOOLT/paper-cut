@@ -129,3 +129,12 @@ De kamer is vol: opnieuw proberen...
 
 Copied for your report. Nothing was sent.
 Gekopieerd voor je melding. Er is niets verstuurd.
+
+Online play stops in about %d minutes, for today. Save now.
+Online spelen stopt voor vandaag over ongeveer %d minuten. Sla nu op.
+
+Online play stops in a moment, for today. Save now.
+Online spelen stopt voor vandaag zo meteen. Sla nu op.
+
+Online play stops soon: the free relay's day is used up. It starts again at %s your time.
+Online spelen stopt binnenkort: de dag van de gratis relay is op. Hij begint weer om %s jouw tijd.

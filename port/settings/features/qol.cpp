@@ -11,8 +11,10 @@
 #include "port/font_ext.h" // portTextLead
 #include "port/pause_forms.h"
 #include "port/practice.h"
+#include "port/replay.h"
 #include "port/rules.h"
 #include "port/settings.h"
+#include "port/statesync.h"
 #include "port/tr.h"
 
 #include <imgui.h>
@@ -373,16 +375,16 @@ struct Register {
                           "In Bowser's side-scrolling stages, {Y} on the pause screen plays the stage again from its "
                           "start (a save state taken as it begins). From the next stage.",
                           kPlay, "bowser_retry", "bowser retry restart stage intermission pause remake");
-    static const char* const kJukebox[] = {"Heard on this file", "Remake: a share per Shine Sprite found",
+    static const char* const kJukebox[] = {"Heard on this file", "By chapter: its Shine Sprites found",
                                            "Every track"};
     portSettingsAddChoice(kTab, "Jukebox tracks",
-                          "Which tracks the Jukebox lists: those heard on this file; also a share of the list for "
-                          "each Shine Sprite found (all with the last); or every track.",
-                          0, "jukebox_unlock", kJukebox, 3, "jukebox sound gallery unlock all shine sprite music");
+                          "Which tracks the Jukebox lists: those heard on this file; also, with the remake linked, "
+                          "a chapter's once it's done and all its Shine Sprites are found; or every track.",
+                          0, "jukebox_unlock", kJukebox, 3, "jukebox sound gallery unlock all shine sprite music chapter remake");
     portSettingsAddToggle(kTab, "Hints for coins",
                           "The Journal sells a hint for 10 coins: where a Star Piece or Shine Sprite is still "
-                          "hidden, in this area first.",
-                          kPlay, "coin_hints", "hint coins star piece shine sprite journal ian foomus remake");
+                          "hidden, in this area first. Another 10 coins buy the next step of a Trouble you hold.",
+                          kPlay, "coin_hints", "hint coins star piece shine sprite journal ian foomus remake trouble");
     static const char* const kSkipInterludes[] = {"Off", "Seen only", "Always"};
     portSettingsAddChoice(kTab, "Skip Peach's and Bowser's interludes",
                           "The story goes straight on with Mario, with all the interlude would have left. Seen "
@@ -419,6 +421,39 @@ namespace {
 char sCoinHint[128]; // the last hint bought (game encoding), in the file loaded then:
 int sCoinHintFile = -1; // (portPracticeFileLoads; another file's hint isn't this one's)
 constexpr int kCoinHintRow = 900;
+constexpr int kTroubleHintRow = 910; // + the Trouble's number
+
+// a Trouble's hint for sale, and the one bought under it (port/troubles_more.h)
+int troubleHintRows(PortPauseRow* out, int n, int max) {
+  int held[PORT_TROUBLES_MAX];
+  const int count = portStateSyncOn() || portReplayActive() ? 0 : portTroublesHeld(held);
+  for (int i = 0; i < count && n < max; i++) {
+    const int id = held[i], bought = portTroubleHintKept(id, 0, 0);
+    const bool sale = portTroubleHintSale(id) != 0;
+    char client[96], contents[512], words[640], wrapped[768];
+    const int length = bought != 0 ? portTroubleHintText(id, bought, words, sizeof(words)) : 0;
+    if (!sale && length == 0) {
+      continue;
+    }
+    portNotesTroubleText(id, client, sizeof(client), contents, sizeof(contents));
+    PortPauseRow r = portPauseRow(nullptr,
+                                  sale ? "What to do next for this Trouble. Once you're further, there may be another."
+                                       : "The hint you bought for this Trouble. It's in your Notes too.",
+                                  nullptr, sale ? kTroubleHintRow + id : -1,
+                                  sale ? PORT_PAUSE_ROW_CONFIRM : PORT_PAUSE_ROW_DIM);
+    std::snprintf(r.text, sizeof(r.text), portTrGame("Hint: %s"), client);
+    fit(r.text);
+    if (sale) {
+      std::snprintf(r.value, sizeof(r.value), portTrGame("%d coins"), PORT_TROUBLE_HINT_PRICE);
+    }
+    out[n++] = r;
+    if (length > 0) {
+      portPauseWrapCols(words, wrapped, sizeof(wrapped), 42);
+      n = addLines(out, n, max, wrapped, "The hint you bought for this Trouble. It's in your Notes too.");
+    }
+  }
+  return n;
+}
 } // namespace
 
 int portQolJournalRows(PortPauseRow* out, int n, int max) {
@@ -440,15 +475,24 @@ int portQolJournalRows(PortPauseRow* out, int n, int max) {
     fit(h.text);
     out[n++] = h;
   }
-  return n;
+  return troubleHintRows(out, n, max);
 }
 
 const char* portQolJournalAct(int id, int dir) {
-  if (id != kCoinHintRow || dir != 0) {
+  const int trouble = id - kTroubleHintRow;
+  if ((id != kCoinHintRow && (trouble < 1 || trouble > 30)) || dir != 0) {
     return nullptr;
   }
   if (gPortCompanionMenu) {
     return portPauseSecondScreenAct(id, dir);
+  }
+  if (id != kCoinHintRow) {
+    switch (portTroubleHintBuy(trouble)) {
+    case 1: return "Bought: the hint is under the row.";
+    case 0: return "Not enough coins.";
+    case -1: return "There's nothing new to tell about this Trouble.";
+    }
+    return "Shown while a game is in the field.";
   }
   sCoinHintFile = portPracticeFileLoads();
   switch (portCoinHintBuy(sCoinHint, sizeof(sCoinHint))) {

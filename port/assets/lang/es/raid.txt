@@ -30,8 +30,8 @@ Empezar la incursión de la semana
 The raid begins once this page is closed (with two players or more).
 La incursión empieza al cerrar esta página (con dos jugadores o más).
 
-Online, start it from the Start menu (Settings, Modes; or the Online tab), so it starts in every game at once.
-En línea, empiézala desde el menú Start (Ajustes, Modos; o la pestaña En línea), para que empiece en todos los juegos a la vez.
+Online, start it from the Start menu (Settings, Modes; or the Multiplayer tab), so it starts in every game at once.
+En línea, empiézala desde el menú Start (Ajustes, Modos; o la pestaña Multijugador), para que empiece en todos los juegos a la vez.
 
 Last raid: %s beaten in %d turns (%s), %d players
 Última incursión: %s vencido en %d turnos (%s), %d jugadores

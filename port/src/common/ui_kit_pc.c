@@ -1,6 +1,7 @@
 /* Paper Cut's UI in the game's own look: windows, notices and text (port/include/port/ui_kit.h).
  * Built from winmgr.c (its windows' frame, title tab, open/close and sounds) and win_main.c's font calls. */
 #include "port/ui_kit.h"
+#include "port/toggles.h" /* portDrawnCount: undrawn frames aren't a break */
 #include "port/members.h" /* portMemberEngine: the wheel's Luigi's partners' hosts */
 #include "port/font_ext.h" /* portTextLead: the game's text a letter at a time */
 #include "port/button_markup.h"
@@ -1670,6 +1671,7 @@ static void autoDrop(PortUiOpen* o) {
 void portUiOpenStart(PortUiOpen* o, int sound) {
     o->live = 1;
     o->start = o->last = nowFrame();
+    o->lastDrawn = portDrawnCount();
     o->w = 0.0f;
     if (sound) {
         portUiSfx(PORT_UI_SFX_OPEN);
@@ -1724,10 +1726,11 @@ int portUiDialog(PortUiOpen* o, float x, float y, float w, float h, unsigned cha
     float grow;
     int age;
     dialogRect(x, y, w, h);
-    if (!o->live || now - o->last > 2) {
+    if (!o->live || portDrawnLapsed(now, o->last, o->lastDrawn, 2)) {
         portUiOpenStart(o, o->sound); /* (drawn again after a gap: opens again) */
     }
     o->last = now;
+    o->lastDrawn = portDrawnCount();
     o->x = x;
     o->y = y;
     o->w = w;
@@ -1803,7 +1806,7 @@ static void autosFrame(void) {
     int i;
     for (i = 0; i < MAX_AUTOS; i++) {
         PortUiOpen* o = sAutos[i];
-        if (o != NULL && o->live && now - o->last >= 2) {
+        if (o != NULL && o->live && portDrawnLapsed(now, o->last, o->lastDrawn, 1)) {
             portUiOpenEnd(o, o->sound); /* no longer drawn: it closes */
         }
     }
@@ -2540,7 +2543,15 @@ void portUiKitFrame(void) {
                     portUiSfx(PORT_UI_SFX_OPEN);
                 }
             } else if (g != NULL && g->closing) {
+                int k, m;
                 g->closing = 0; /* back before it finished closing: open again */
+                /* (its last look from before is done with: kept, it came up again as the group closed for good) */
+                for (k = 0, m = 0; k < sGone.count; k++) {
+                    if (sGone.items[k].group != id) {
+                        sGone.items[m++] = sGone.items[k];
+                    }
+                }
+                sGone.count = m;
                 g->age = 0;
                 g->menuBorn = portPlayerMenuStartMenuUp();
             } else if (g != NULL && g->age == 0 && !g->sound && (sCur.items[i].flags & PORT_UI_SOUND)) {
@@ -2572,6 +2583,9 @@ void portUiKitFrame(void) {
     /* (under a scene skip's shade: drawn over it instead, after every camera, portUiShadePass) */
     sKitLate = (sCur.count > 0 || sGone.count > 0) && portSceneSkipShade() > 0.0f;
 #endif
+    if (sCur.count == 0 && sGone.count == 0) {
+        sCovers = 0; /* (nothing is drawn now: the last notice's place was kept as covered for good) */
+    }
     if ((sCur.count > 0 || sGone.count > 0) && !sKitLate) {
         /* (over the game's HUD while a full window asks for it, portUiKitOverHud: in the 2D camera's opaque modes
            a lower order draws later, and the battle's status icons (901), its menus and the status bar (500) stood

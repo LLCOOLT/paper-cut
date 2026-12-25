@@ -1,0 +1,55 @@
+# The Multiplayer page's short pages (port/src/aurora/pause_online_pages.inc), in 日本語: an English line, then its translation, then a blank line.
+
+Seats...
+せき...
+
+Who plays whom, Brothers mode and the team bonus.
+だれが　だれ、ブラザーズモード、チームボーナス。
+
+Party and more...
+パーティーなど...
+
+Party games and other ways to play.
+パーティーゲームや　ほかの　あそびかた。
+
+Options...
+オプション...
+
+Settings, help and a report for a problem.
+せってい、ヘルプ、もんだいの　ほうこく。
+
+Other ways...
+ほかの　方法...
+
+On this network, by address, or only to watch.
+このネットワーク、アドレス、または　見るだけ。
+
+Online options...
+オンラインの　オプション...
+
+Your name, streamer mode and who can find your room.
+なまえ、配信モード、ルームを　見つけられる　人。
+
+Streamer mode, see-through players and more.
+配信モード、半透明の　プレイヤーなど。
+
+No rooms on this network
+このネットワークに　ルームは　ありません
+
+Play with a friend again, no code needed.
+友だちと　また　遊ぼう。コードは　いりません。
+
+Your own room together, with no code.
+ふたりだけの　ルーム。コードは　いりません。
+
+A room with a code for your friends: up to four play.
+友だちに　わたす　コードつきの　ルーム。４人まで。
+
+Give your friends this address: Online, Other ways, then Join by address.
+友だちにこのアドレスを伝えよう：オンライン、ほかの方法、アドレスで参加。
+
+Playing on %s's rules: Multiplayer, Options, Rules lists them.
+%sのルールで遊びます。マルチプレイ、オプション、ルールで確認できます。
+
+The room's code, the invite link and your friends.
+ルームの　コード、招待リンク、友だち。

@@ -12,8 +12,8 @@ Tekstballonnen en menukaders nagebouwd naar die van de remake, eenmalig op dit a
 The remake's windows are there.
 De vensters van de remake zijn er.
 
-The remake's windows aren't in that folder. Pick the extracted folder that has ui/cmn in it.
-De vensters van de remake staan niet in die map. Kies de uitgepakte map waar ui/cmn in staat.
+The remake's windows aren't in that folder. Pick the remake's whole romfs folder: ui/cmn is one of the folders in it.
+De vensters van de remake staan niet in die map. Kies de hele romfs-map van de remake: ui/cmn is een van de mappen daarin.
 
 Ready: %d window pieces.
 Klaar: %d vensterdelen.
@@ -85,13 +85,13 @@ Off (rumble)
 Uit (trillen)
 
 Eastern Hills
-Eastern Hills
+Oostelijke heuvels
 
 The Arena
-The Arena
+De arena
 
 Snowfield
-Snowfield
+Sneeuwveld
 
 Rolling hills on the road east, toward an old stone fortress.
 Glooiende heuvels op de weg naar het oosten, richting een oude stenen vesting.

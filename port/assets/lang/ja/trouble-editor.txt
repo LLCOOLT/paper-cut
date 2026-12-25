@@ -193,37 +193,37 @@ A Pianta in the Pianta Parlor
 ゲームセンターの　マフィア
 
 Petal Meadows
-ハナハナ平原
+ドラドラ平原
 
 Petalburg
 ハナハナ村
 
 Hooktail Castle
-ガンスの城
+ゴンババ城
 
 Boggly Woods
 ふしぎの森
 
 The Great Tree
-えらい木
+大樹
 
 Twilight Town
 ウスグラ村
 
 Creepy Steeple
-ウスグラのとう
+オドロン寺院
 
 Keelhaul Key
-なんごくの島
+トロピコアイランド
 
 Poshley Heights
 ピカリーヒルズ
 
 Fahr Outpost
-フォア村
+サイハテ村
 
 Rogueport Sewers
-ゴロツキタウン地下
+ゴロツキタウンの地下
 
 Hello there!
 こんにちは！

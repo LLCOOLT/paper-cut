@@ -3,3 +3,38 @@
 
 A Spania stacked like a burger.\nHe was on Luigi's adventure\ntoo. The book just forgot him.
 Spania ułożony jak burger.\nTeż był na przygodzie Luigiego.\nKsiążka po prostu o nim zapomniała.
+
+# Patty's moves, help and Tattle (luigi_patty_pc.c kText). Patty is our own name and stays "Patty"; Spania stays in English.
+
+Patty
+Patty
+
+Spin Hop
+Wirujący skok
+
+Spins up and hops onto a foe.\nTime it right to hop again.
+Zakręca się i wskakuje na wroga.\nW dobrym tempie skacze znowu.
+
+Press <icon PAD_A 0.6 1 2 6> just as Patty\nlands!
+Wciśnij <icon PAD_A 0.6 1 2 6> w chwili, gdy Patty\nląduje!
+
+Top Spin
+Bączek
+
+Revs up and whirls through\nevery foe on the ground.
+Rozkręca się i wiruje przez\nwszystkich wrogów na ziemi.
+
+Press <icon BUTTON_L 0.6 1 2 6> and <icon BUTTON_R 0.6 1 2 6> together\nwhen the gauge is high!
+Wciśnij razem <icon BUTTON_L 0.6 1 2 6> i <icon BUTTON_R 0.6 1 2 6>,\ngdy wskaźnik jest wysoko!
+
+Layer Toss
+Rzut warstw
+
+Flings his rings at foes. The\nlast, the bun, lowers Defense.
+Ciska swoimi krążkami we wrogów.\nOstatni, bułka, obniża Obronę.
+
+Steer the sight onto the foe\nwith <icon STICK 0.6 0 12 -6>!
+Naprowadź celownik na wroga\n<icon STICK 0.6 0 12 -6>!
+
+That's Patty. He's a Spania...\nstacked up like a burger?\n<k>\n<p>\nHe says he went on Luigi's\nadventure too, but Luigi's book\nnever mentions him.\n<k>\n<p>\nHe rides like Yoshi does. Walk\nand press <icon PAD_X_ON 0.5 -20 35 -10>, and he'll spin\nyou right over a gap!\n<k>
+To Patty. To Spania...\nułożony jak burger?\n<k>\n<p>\nMówi, że też był w przygodzie\nLuigiego, ale księga Luigiego\nnigdy o nim nie wspomina.\n<k>\n<p>\nJeździ się na nim jak na Yoshim.\nIdź i wciśnij <icon PAD_X_ON 0.5 -20 35 -10>, a przekręci\ncię prosto nad przepaścią!\n<k>

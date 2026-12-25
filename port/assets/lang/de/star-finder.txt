@@ -1,0 +1,14 @@
+# star-finder: the Star Finder badge (star_finder_pc.c, star_finder.cpp); see tools/port/gen_lang.py
+
+Star Finder
+Sternfinder
+
+Chimes near Star Pieces and Shine Sprites not yet found.
+Klingt nahe Sternsplittern und Insignien, die noch fehlen.
+
+Dazzle in Rogueport's underground gives you the Star Finder badge (1 BP). Worn, it chimes near a Star Piece or Shine Sprite of the room not found yet, faster the closer you get.
+Funkelbart im Untergrund von Rogueport gibt dir den Orden Sternfinder (1 OP). Angelegt klingt er in der Nähe eines noch nicht gefundenen Sternsplitters oder einer Insignie im Raum, immer schneller, je näher du kommst.
+
+Dazzle has a badge that chimes near Star Pieces and Shine Sprites not found yet: Settings, Extras, New badges and dishes.
+Funkelbart hat einen Orden, der nahe noch nicht gefundener Sternsplitter und Insignien klingt: Einstellungen, Extras, Neue Orden und Gerichte.
+

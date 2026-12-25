@@ -1,0 +1,13 @@
+# The JP release's own font (kana and its few kanji): an English line, its translation, a blank line.
+
+Day and night
+ひると夜
+
+Outdoor places get morning, sunset and starry night. Real time follows your clock; Cycle runs a day in the Day length. Only the look: indoors, battles and the story's own lighting stay as they are.
+そとの　ばしょに　あさ　ゆうやけ　星空の夜が　きます　リアルタイムは　あなたの　とけいに　あわせ　サイクルは　1日の　長さで　1日が　すぎます　見た目だけで　なかの　ばしょ　バトル　ものがたりの　あかりは　そのまま
+
+How long one day lasts with Day and night's Cycle, from sunrise to sunrise. A night's sleep moves it on 8 hours.
+ひると夜の　サイクルで　1日（日の出から　日の出まで）が　つづく　長さ　ひとばん　ねむると　8じかん　すすむ
+
+Time of day
+時間

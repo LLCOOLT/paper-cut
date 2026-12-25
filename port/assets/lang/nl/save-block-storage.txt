@@ -11,7 +11,7 @@ Take out items
 Voorwerpen uithalen
 
 You have no items to store.
-Je hebt geen voorwerpen om op te bergen.
+Je hebt geen voorwerpen\nom op te bergen.
 
 The storage is full.
 De opslag is vol.

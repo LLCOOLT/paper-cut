@@ -1,0 +1,55 @@
+# The Multiplayer page's short pages (port/src/aurora/pause_online_pages.inc), in 한국어: an English line, then its translation, then a blank line.
+
+Seats...
+자리...
+
+Who plays whom, Brothers mode and the team bonus.
+누가 누구, 브라더스 모드, 팀 보너스.
+
+Party and more...
+파티와 더 보기...
+
+Party games and other ways to play.
+파티 게임과 다른 놀이 방법.
+
+Options...
+옵션...
+
+Settings, help and a report for a problem.
+설정, 도움말, 문제 보고서.
+
+Other ways...
+다른 방법...
+
+On this network, by address, or only to watch.
+이 네트워크, 주소, 또는 관전만.
+
+Online options...
+온라인 옵션...
+
+Your name, streamer mode and who can find your room.
+이름, 스트리머 모드, 내 방을 찾을 수 있는 사람.
+
+Streamer mode, see-through players and more.
+스트리머 모드, 반투명 플레이어 등.
+
+No rooms on this network
+이 네트워크에 방이 없습니다
+
+Play with a friend again, no code needed.
+코드 없이 친구와 다시 플레이합니다.
+
+Your own room together, with no code.
+코드가 필요 없는 둘만의 방.
+
+A room with a code for your friends: up to four play.
+친구에게 줄 코드가 있는 방: 최대 4명.
+
+Give your friends this address: Online, Other ways, then Join by address.
+친구에게 이 주소를 알려 주세요: 온라인, 다른 방법, 주소로 참가.
+
+Playing on %s's rules: Multiplayer, Options, Rules lists them.
+%s의 규칙으로 플레이 중: 멀티플레이, 옵션, 규칙에 목록이 있습니다.
+
+The room's code, the invite link and your friends.
+방 코드, 초대 링크, 친구.

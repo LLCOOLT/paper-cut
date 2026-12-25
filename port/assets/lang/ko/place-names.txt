@@ -3,17 +3,14 @@
 Place name on every area entry
 지역에 들어갈 때마다 지명 표시
 
-The area's name comes up in its banner each time you walk into an area, as in the remake, not only the first time.
-리메이크처럼 지역에 들어갈 때마다 지역 이름이 배너에 나타납니다. 처음 한 번만이 아닙니다.
-
 Remake place names
 리메이크 지명
 
-Places the remake renamed go by its names: the Rogueport Sewers are Rogueport Underground in the banner, the maps and the Journal.
-리메이크에서 이름이 바뀐 장소는 그 이름을 씁니다: Rogueport Sewers는 배너, 지도, 일지에서 Rogueport 지하가 됩니다.
+The Rogueport Sewers are called Rogueport Underground, as in the remake. With your own remake linked, every place it renamed goes by its name.
+하수도(Rogueport Sewers)를 리메이크처럼 부랑배 타운 지하(Rogueport Underground)라고 부릅니다. 자신의 리메이크를 연결하면 리메이크에서 이름이 바뀐 모든 장소가 그 이름을 씁니다.
 
 Rogueport Underground
-Rogueport 지하
+부랑배 타운 지하
 
 Place names
 지명

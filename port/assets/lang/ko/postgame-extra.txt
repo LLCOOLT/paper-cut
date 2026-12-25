@@ -2,7 +2,7 @@
 # More after the story (port/settings/features/postgame_extra.cpp, port/src/aurora/*_aurora.c)
 
 Once Bonetail has fallen and Keelhaul Key's Whacka has given his last bump, Whacka waits at the bottom of the Pit of 100 Trials for a fight of his own. Each win gives a Whacka Bump.
-Bonetail을(를) 쓰러뜨리고 Keelhaul Key의 Whacka이(가) 마지막 혹을 주고 떠나면, Whacka이(가) Pit of 100 Trials 바닥에서 1:1 대결을 기다립니다. 이길 때마다 혹을 줍니다.
+Bonetail을(를) 쓰러뜨리고 남국 아일랜드의 Whacka이(가) 마지막 혹을 주고 떠나면, Whacka이(가) 100층 던전 바닥에서 1:1 대결을 기다립니다. 이길 때마다 혹을 줍니다.
 
 Whacka has been beaten in the Pit on this file.
 이 파일에서 Pit의 Whacka을(를) 이겼습니다.
@@ -26,7 +26,7 @@ Pit Mover
 Pit 무버
 
 A match against any Glitz Pit team ranked below Mario, with no conditions: the only way to meet Wings of Night and the Destructors again. Back where you started after it, won or lost.
-마리오보다 순위가 낮은 Glitz Pit 팀과 조건 없이 대결합니다. Wings of Night과(와) The Destructors을(를) 다시 만날 유일한 방법입니다. 승패와 상관없이 끝나면 시작한 곳으로 돌아갑니다.
+마리오보다 순위가 낮은 투기장 팀과 조건 없이 대결합니다. Wings of Night과(와) The Destructors을(를) 다시 만날 유일한 방법입니다. 승패와 상관없이 끝나면 시작한 곳으로 돌아갑니다.
 
 Team
 팀
@@ -38,7 +38,7 @@ The match starts once the menu is closed.
 메뉴를 닫으면 대결이 시작됩니다.
 
 After the credits: the Golden Talon, the champion who left before Rawk Hawk, back for his belt; and Nighttail, who wakes in the Palace of Shadow.
-엔딩 후: Rawk Hawk 이전에 떠났던 챔피언 골든 탈론이 벨트를 되찾으러 돌아오고, Palace of Shadow에서는 Nighttail이 깨어납니다.
+엔딩 후: Rawk Hawk 이전에 떠났던 챔피언 골든 탈론이 벨트를 되찾으러 돌아오고, 어둠 궁전에서는 Nighttail이 깨어납니다.
 
 Fight the returning champion
 돌아온 챔피언과 싸우기
@@ -56,7 +56,7 @@ Nighttail
 Nighttail
 
 After the credits: a super-boss in the Palace of Shadow.
-엔딩 후: Palace of Shadow의 슈퍼 보스.
+엔딩 후: 어둠 궁전의 슈퍼 보스.
 
 Exhibition matches
 시범 경기
@@ -98,7 +98,7 @@ Whacka in the Pit
 Pit의 Whacka
 
 Once Bonetail has fallen and Keelhaul Key's Whacka is gone, Whacka waits on the Pit of 100 Trials' 100th floor; a Whacka Bump for each win. Not online.
-Bonetail을(를) 쓰러뜨리고 Keelhaul Key의 Whacka이(가) 떠나면, Whacka이(가) Pit of 100 Trials 100층에서 기다립니다. 이길 때마다 혹. 온라인 제외.
+Bonetail을(를) 쓰러뜨리고 남국 아일랜드의 Whacka이(가) 떠나면, Whacka이(가) 100층 던전 100층에서 기다립니다. 이길 때마다 혹. 온라인 제외.
 
 Gold Medal
 Gold Medal
@@ -110,7 +110,7 @@ Doopliss's second fight and the Shadow Queen's true form can be Tattled, in Pape
 Doopliss의 두 번째 전투와 Shadow Queen의 진짜 모습을 Paper Cut만의 글로 Tattle할 수 있습니다.
 
 Boo quiz in Creepy Steeple
-Creepy Steeple의 Boo 퀴즈
+오싹오싹 사원의 Boo 퀴즈
 
 After the story, a Boo in the steeple's hall asks 15 questions; all right, and a prize.
 엔딩 후, Steeple의 홀에서 Boo이(가) 15문제를 냅니다. 모두 맞히면 상품.
@@ -119,7 +119,7 @@ Newsletter Trouble
 신문 배달 고민 의뢰
 
 After chapter 7, the Rogueport paper's editor in the plaza needs three newsletters delivered.
-챕터 7 이후, 광장에 있는 Rogueport 신문 편집장이 신문 세 부 배달을 부탁합니다.
+챕터 7 이후, 광장에 있는 부랑배 타운 신문 편집장이 신문 세 부 배달을 부탁합니다.
 
 Crane game prizes
 크레인 게임 상품
@@ -166,11 +166,11 @@ Whacka
 That's Whacka! He came all the way down here?<p>Max HP is 108, Attack is 10, and Defense is 1.<p>He butts, he shakes the whole floor, and once a fight he snacks on one of his own bumps!<p>Hit him hard and finish it fast, Mario!<k>
 저건 Whacka야! 여기까지 내려온 거야?<p>최대 HP는 108, 공격력은 10, 방어력은 1.<p>박치기를 하고, 층 전체를 흔들고, 전투마다 한 번 자기 혹을 먹어 버려!<p>세게 때려서 빨리 끝내, 마리오!<k>
 
-Whacka! You made it all the way down? Whacka followed the bumps in the rock.<p>Whacka is strong down here. Want to see? Want to fight Whacka?<o>
-혹혹! 여기까지 내려왔어? Whacka은(는) 바위 속 혹을 따라왔어.<p>Whacka은(는) 여기서 강해. 보고 싶어? Whacka랑 싸울래?<o>
+Whacka! You made it all the way down? Whacka followed the bumps in the rock.<p>Whacka is strong down here. Give Whacka a whack with your hammer, and Whacka will play with you!<k>
+혹혹! 여기까지 내려왔어? Whacka은(는) 바위 속 혹을 따라왔어.<p>Whacka은(는) 여기서 강해. 망치로 Whacka을(를) 때려 봐. 그러면 Whacka은(는) 같이 놀아 줄게!<k>
 
-Whacka will wait. Whacka is good at waiting.<k>
-Whacka은(는) 기다릴게. Whacka은(는) 기다리는 거 잘해.<k>
+Whacka! Ow! Whacka felt that!<p>Whacka likes it! Let's play, let's play! Whacka will show you how strong Whacka is!<k>
+혹혹! 아야! Whacka은(는) 느꼈어!<p>Whacka은(는) 좋아! 놀자, 놀자! Whacka이(가) 얼마나 강한지 보여 줄게!<k>
 
 Whacka! Ow ow ow... That was a good fight. Take a bump, it fell off just now.<p>Whacka goes home to the island now. Whacka's bumps grow back fast there, you'll see!<k>
 혹혹! 아야야야... 좋은 싸움이었어. 혹 하나 가져가, 방금 떨어졌어.<p>Whacka은(는) 이제 섬으로 돌아가. 거기선 혹이 금방 자라, 두고 봐!<k>
@@ -188,7 +188,7 @@ The Pit Mover runs once the Pit has been cleared.
 Pit 무버는 Pit을 클리어한 뒤에 운행합니다.
 
 Stand by the Pit's entrance, under Rogueport.
-Rogueport Underground, Pit 입구 옆에 서세요.
+부랑배 타운 지하, Pit 입구 옆에 서세요.
 
 Not online or in a replay.
 온라인이나 리플레이 중에는 안 됩니다.
@@ -263,7 +263,7 @@ A fight is already on.
 이미 전투 중입니다.
 
 Only a team ranked below Mario: beat it in the Glitz Pit first.
-마리오보다 순위가 낮은 팀만 가능합니다. 먼저 Glitz Pit에서 이기세요.
+마리오보다 순위가 낮은 팀만 가능합니다. 먼저 투기장에서 이기세요.
 
 The champion comes back once the story is over.
 챔피언은 이야기가 끝나면 돌아옵니다.
@@ -287,7 +287,7 @@ Nighttail... the eldest of the three, so they say. Hooktail and Gloomtail never 
 Nighttail... 셋 중 맏이라고들 해. Hooktail도 Gloomtail도 그녀 얘기는 한 번도 안 했어.<p>어둠 그 자체를 내뿜는데, Bonetail처럼 잠들게 해.<p>HP는 Gloomtail보다 훨씬 많아. HP를 높게 유지하고, 녀석 앞에서 졸지 마!<k>
 
 Rogueport
-Rogueport
+부랑배 타운
 
 Chapter 1: Castle and Dragon
 챕터 1: Castle and Dragon
@@ -311,7 +311,7 @@ Chapter 7: Mario Shoots the Moon
 챕터 7: Mario Shoots the Moon
 
 The Palace of Shadow and the Pit
-Palace of Shadow과(와) Pit
+어둠 궁전과(와) Pit
 
 Left and right: the next model. Up and down: nearer and farther. {B}: back.
 좌우: 다음 모델. 상하: 가까이, 멀리. {B}: 뒤로.
@@ -353,7 +353,7 @@ Cooking
 요리
 
 Question two! Who lived in Hooktail Castle?<o>
-2번! Hooktail Castle에 살던 건 누구?<o>
+2번! 곤자잔 성에 살던 건 누구?<o>
 
 Bonetail
 Bonetail
@@ -371,7 +371,7 @@ Punies
 Punies
 
 Question four! Who was the Glitz Pit's champion before you?<o>
-4번! 너보다 먼저 Glitz Pit 챔피언이었던 건 누구?<o>
+4번! 너보다 먼저 투기장 챔피언이었던 건 누구?<o>
 
 Macho Grubba
 Macho Grubba
@@ -380,7 +380,7 @@ King K
 King K
 
 Question five! Who took your name in Twilight Town?<o>
-5번! Twilight Town에서 네 이름을 빼앗은 건 누구?<o>
+5번! 어둑어둑 마을에서 네 이름을 빼앗은 건 누구?<o>
 
 A Boo
 Boo
@@ -389,7 +389,7 @@ Beldam
 Beldam
 
 Question six! Whose treasure was hidden in the Pirate's Grotto?<o>
-6번! Pirate's Grotto에 숨겨진 보물은 누구의 것?<o>
+6번! 해적 동굴에 숨겨진 보물은 누구의 것?<o>
 
 Flavio's
 Flavio의 것
@@ -404,7 +404,7 @@ Question seven! What was the name of the train in chapter six?<o>
 7번! 챕터 6에 나온 열차의 이름은?<o>
 
 The Excess Express
-Excess Express
+리치리치 익스프레스
 
 The Poshley Express
 Poshley Express
@@ -458,7 +458,7 @@ Ms. Mowz
 Ms. Mowz
 
 Question twelve! Who cooks dishes for you in Rogueport?<o>
-12번! Rogueport에서 요리를 해 주는 건 누구?<o>
+12번! 부랑배 타운에서 요리를 해 주는 건 누구?<o>
 
 Charlieton
 Charlieton
@@ -500,7 +500,7 @@ Princess Peach
 피치공주
 
 Mario! The Rogueport paper's in a pickle. Our delivery Koopa went to the moon to see what all the fuss was about!<p>Could you take this week's newsletter to Petalburg, Glitzville and Twilight Town?<o>
-마리오! Rogueport 신문이 큰일이야. 배달하던 Koopa Troopa이(가) 무슨 소동인지 보겠다고 달에 가 버렸어!<p>이번 주 신문을 Petalburg, Glitzville, Twilight Town에 전해 줄 수 있겠니?<o>
+마리오! 부랑배 타운 신문이 큰일이야. 배달하던 Koopa Troopa이(가) 무슨 소동인지 보겠다고 달에 가 버렸어!<p>이번 주 신문을 꽃잎 마을, 우롱 거리, 어둑어둑 마을에 전해 줄 수 있겠니?<o>
 
 Thank you! Give one to the Toad who reads it in each town. Come back when they've all got theirs!<k>
 고마워! 마을마다 신문을 읽는 Toad에게 한 부씩 줘. 모두 받으면 돌아와!<k>
@@ -509,7 +509,7 @@ Oh... The news waits for no one, you know. Ask me again if you change your mind.
 이런... 뉴스는 아무도 기다려 주지 않는다고. 마음이 바뀌면 다시 말해 줘.<k>
 
 Still some towns without the news! Petalburg, Glitzville and Twilight Town, please.<k>
-아직 신문을 못 받은 마을이 있어! Petalburg, Glitzville, Twilight Town, 부탁해.<k>
+아직 신문을 못 받은 마을이 있어! 꽃잎 마을, 우롱 거리, 어둑어둑 마을, 부탁해.<k>
 
 Every town has the news! You're faster than any Koopa I've hired.<p>Here, your pay, and a jar of something sweet for the road.<k>
 모든 마을에 신문이 갔어! 내가 고용한 어떤 Koopa Troopa보다 빠르구나.<p>자, 수고비야. 그리고 가는 길에 먹을 달콤한 것 한 병.<k>
@@ -518,13 +518,13 @@ Next week's paper? Ha! You're in it. Front page!<k>
 다음 주 신문? 하! 네가 실렸어. 1면이야!<k>
 
 Oh, the newsletter from Rogueport! Thanks, I've been waiting all week.<k>
-오, Rogueport에서 온 신문이구나! 고마워, 일주일 내내 기다렸어.<k>
+오, 부랑배 타운에서 온 신문이구나! 고마워, 일주일 내내 기다렸어.<k>
 
 I'm reading it now. Did you know a hero saved the whole world?<k>
 지금 읽고 있어. 영웅이 온 세상을 구했다는 거 알아?<k>
 
 Hm? I'm waiting for the paper from Rogueport. It's late again.<k>
-응? Rogueport에서 오는 신문을 기다리는 중이야. 또 늦네.<k>
+응? 부랑배 타운에서 오는 신문을 기다리는 중이야. 또 늦네.<k>
 
 Hey, pal. Short on tokens? I'll sell you some. Three coins a token, and no questions asked.<o>
 이봐, 친구. 토큰가 모자라? 팔아 주지. 토큰 하나에 3코인, 묻지도 따지지도 않고.<o>
@@ -557,7 +557,7 @@ There you go. Good luck in there!<k>
 <boss>우웨엑!<wait 250> 왜 개굴 소리만 들으면 이렇게 어지러운 거야?<k>
 
 <!STG1_07><plate>Hooktail is terrorizing Petal Meadows! If she spots you, croak like a frog!<p>It might even work!<k>
-<!STG1_07><plate>Hooktail이(가) Petal Meadows을(를) 공포에 떨게 하고 있다! 눈에 띄면 개구리 울음소리를 내라!<p>어쩌면 통할지도!<k>
+<!STG1_07><plate>Hooktail이(가) 용용 평원을(를) 공포에 떨게 하고 있다! 눈에 띄면 개구리 울음소리를 내라!<p>어쩌면 통할지도!<k>
 
 The game's own
 게임 본래
@@ -584,64 +584,64 @@ The Shadow Queen's last stand
 Shadow Queen 최후의 결전
 
 Rogueport and its underground
-Rogueport과(와) 그 지하
+부랑배 타운과(와) 그 지하
 
 Petal Meadows and Hooktail Castle
-Petal Meadows과(와) Hooktail Castle
+용용 평원과(와) 곤자잔 성
 
 Boggly Woods and the Great Tree
-Boggly Woods과(와) Great Tree
+신비한 숲과(와) 거목
 
 Glitzville
-Glitzville
+우롱 거리
 
 Twilight Town and Creepy Steeple
-Twilight Town과(와) Creepy Steeple
+어둑어둑 마을과(와) 오싹오싹 사원
 
 Keelhaul Key and Pirate's Grotto
-Keelhaul Key과(와) Pirate's Grotto
+남국 아일랜드와(와) 해적 동굴
 
 The Excess Express, Riverside and Poshley Heights
-Excess Express, Riverside Station, Poshley Heights
+리치리치 익스프레스, 리버사이드 역, 트윙클 힐즈
 
 Fahr Outpost, the moon and the X-Naut Fortress
-Fahr Outpost, 달, X-Naut Fortress
+땅끝 마을, 달, 메가엑스의 아지트
 
 The Palace of Shadow
-Palace of Shadow
+어둠 궁전
 
 The Pit of 100 Trials
-Pit of 100 Trials
+100층 던전
 
 Battle music: Rogueport and its underground
-전투 음악: Rogueport과(와) 그 지하
+전투 음악: 부랑배 타운과(와) 그 지하
 
 Battle music: Petal Meadows and Hooktail Castle
-전투 음악: Petal Meadows과(와) Hooktail Castle
+전투 음악: 용용 평원과(와) 곤자잔 성
 
 Battle music: Boggly Woods and the Great Tree
-전투 음악: Boggly Woods과(와) Great Tree
+전투 음악: 신비한 숲과(와) 거목
 
 Battle music: Glitzville
-전투 음악: Glitzville
+전투 음악: 우롱 거리
 
 Battle music: Twilight Town and Creepy Steeple
-전투 음악: Twilight Town과(와) Creepy Steeple
+전투 음악: 어둑어둑 마을과(와) 오싹오싹 사원
 
 Battle music: Keelhaul Key and Pirate's Grotto
-전투 음악: Keelhaul Key과(와) Pirate's Grotto
+전투 음악: 남국 아일랜드와(와) 해적 동굴
 
 Battle music: The Excess Express, Riverside and Poshley Heights
-전투 음악: Excess Express, Riverside Station, Poshley Heights
+전투 음악: 리치리치 익스프레스, 리버사이드 역, 트윙클 힐즈
 
 Battle music: Fahr Outpost, the moon and the X-Naut Fortress
-전투 음악: Fahr Outpost, 달, X-Naut Fortress
+전투 음악: 땅끝 마을, 달, 메가엑스의 아지트
 
 Battle music: The Palace of Shadow
-전투 음악: Palace of Shadow
+전투 음악: 어둠 궁전
 
 Battle music: The Pit of 100 Trials
-전투 음악: Pit of 100 Trials
+전투 음악: 100층 던전
 
 Tattle every enemy, find every badge and have every recipe cooked.
 모든 적을 Tattle하고, 모든 배지를 찾고, 모든 요리를 만드세요.
@@ -650,31 +650,31 @@ Bump in the Road
 길 위의 혹
 
 Beat Whacka at the bottom of the Pit of 100 Trials.
-Pit of 100 Trials 바닥에서 Whacka을(를) 이기세요.
+100층 던전 바닥에서 Whacka을(를) 이기세요.
 
 Talon Tamer
 탈론 길들이기
 
 Beat the returning champion in the Glitz Pit.
-Glitz Pit에서 돌아온 챔피언을 이기세요.
+투기장에서 돌아온 챔피언을 이기세요.
 
 Lights Out
 불 꺼짐
 
 Beat Nighttail in the Palace of Shadow.
-Palace of Shadow에서 Nighttail을 이기세요.
+어둠 궁전에서 Nighttail을 이기세요.
 
 Ghost Scholar
 유령 학자
 
 Answer every question of the Boo quiz in Creepy Steeple.
-Creepy Steeple의 Boo 퀴즈를 모두 맞히세요.
+오싹오싹 사원의 Boo 퀴즈를 모두 맞히세요.
 
 Extra! Extra!
 호외! 호외!
 
 Deliver every newsletter for the Rogueport paper.
-Rogueport 신문을 모두 배달하세요.
+부랑배 타운 신문을 모두 배달하세요.
 
 Hottest Dog
 Hottest Dog
@@ -693,3 +693,15 @@ open
 
 closed
 닫힘
+
+Well, look who's here! You've been to the bottom of this Pit and back!<p>For somebody like that, my work is free. Shall I send you straight down to floor 50?<o>
+아니, 이게 누구예요! Pit의 맨 아래까지 다녀오신 분이군요!<p>돈은 안 받아요. 50층까지 곧장 보내 드릴까요?<o>
+
+Floor 50, coming right up! Hold on tight!<k>
+50층, 바로 갑니다! 꽉 잡으세요!<k>
+
+No rush at all. I'll be right here if you change your mind.<k>
+서두를 것 없어요. 마음이 바뀌면 언제든 여기 있을게요.<k>
+
+That's a Mover. For coins, he sends people around the Pit of 100 Trials.<p>You cleared it, so he'll take us to floor 50 for free. Nice perk, Mario!<k>
+저 사람은 이동꾼이에요. 코인을 받고 100층 던전 곳곳으로 보내 줘요.<p>클리어했으니 50층까지 공짜래요. 이득이네요, 마리오!<k>

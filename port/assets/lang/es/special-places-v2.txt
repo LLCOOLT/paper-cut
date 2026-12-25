@@ -19,7 +19,7 @@ The voyage to Rogueport
 La travesía a Villa Viciosa
 
 The voyage to Keelhaul Key
-La travesía a Isla Quilla
+La travesía a Isla Trópico
 
 The blimp to Glitzville
 El dirigible a Ciudad Dojo
@@ -70,7 +70,7 @@ Peach's rooms in the X-Naut Fortress on the Journal's map's Special places list,
 Las salas de Peach en la Fortaleza X-Naut en Lugares especiales del mapa del diario, como Peach; activar/desactivar: Ayudas > Viajes y mapas.
 
 The Pirate's Grotto's wave run
-Las olas de la Gruta Pirata
+Las olas de la Cueva de los Piratas
 
 The Excess Express: morning
 El Expreso Excess: mañana

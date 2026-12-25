@@ -131,3 +131,21 @@ Your game is still loading the host's room.
 
 The relay closed the connection: a message it couldn't split.
 릴레이가 연결을 닫았습니다: 나눌 수 없는 메시지가 있었습니다.
+
+Getting your room back...
+방을 되찾는 중...
+
+Its code can stay locked for up to 12 minutes after everyone has left. Start a new room to play at once.
+모두 나간 뒤에도 코드가 최대 12분 동안 잠겨 있을 수 있습니다. 바로 플레이하려면 새 방을 만드세요.
+
+That room isn't this game's to host.
+이 게임은 그 방을 호스트할 수 없습니다.
+
+Start a new room to get a new code.
+새 방을 만들면 새 코드를 받습니다.
+
+Start a new room
+새 방 만들기
+
+Opens a room with a new code to give your friends.
+친구에게 알려 줄 새 코드로 방을 만듭니다.

@@ -1,13 +1,13 @@
 # Rows and help lines added in 0.7.0 that had no translation yet (ko): an English line, then its translation, then a blank line.
 
 Excess Express mysteries
-Excess Express 미스터리
+리치리치 익스프레스 미스터리
 
 After chapter 6, repeat rides on the Excess Express bring new mysteries to solve across the train's cars. Not online.
-6장 이후 Excess Express에 다시 타면 열차 칸마다 풀어야 할 새 미스터리가 나옵니다. 온라인에서는 안 됩니다.
+6장 이후 리치리치 익스프레스에 다시 타면 열차 칸마다 풀어야 할 새 미스터리가 나옵니다. 온라인에서는 안 됩니다.
 
 After chapter 6, repeat rides on the Excess Express bring new mysteries to solve across the train's cars.
-6장 이후 Excess Express에 다시 타면 열차 칸마다 풀어야 할 새 미스터리가 나옵니다.
+6장 이후 리치리치 익스프레스에 다시 타면 열차 칸마다 풀어야 할 새 미스터리가 나옵니다.
 
 Guard notes
 가드 메모
@@ -31,7 +31,7 @@ Shows players 2 to 4's camera in a second window while player 1 keeps the main w
 플레이어 1은 기본 창을 전체 화면으로 유지하고, 플레이어 2~4의 카메라를 두 번째 창에 표시합니다. 온라인에서는 꺼집니다.
 
 With your Paper Mario ROM linked: Jr. Troopa, the Koopa Bros., Tutankoopa, Tubba Blubba, General Guy, Lava Piranha, Huff N. Puff, the Crystal King, Kammy Koopa and Bowser, drawn from your ROM, end the boss rush and can be fought any time in Boss refights, each to its own battle theme and matched to Mario's level. Where they wait as the story reaches them: Rogueport, or the chapter they belong to (a Shine Sprite when beaten there). Beaten ones wait in Star Haven to refight. Not online.
-Paper Mario 64 ROM을 연결하면: Jr. Troopa, Koopa Bros., Tutankoopa, Tubba Blubba, General Guy, Lava Piranha, Huff N. Puff, Crystal King, Kammy Koopa, Bowser가 ROM에서 그려져 보스 러시를 마무리하고, 보스 재대결에서 언제든 싸울 수 있습니다. 각자 전용 전투 음악이 나오고 마리오의 레벨에 맞춰집니다. 이야기 진행에 따라 기다리는 곳은 Rogueport 또는 그들이 속한 장입니다(거기서 쓰러뜨리면 Shine Sprite). 쓰러뜨린 상대는 스타 헤이븐에서 재대결을 기다립니다. 온라인에서는 안 됩니다.
+Paper Mario 64 ROM을 연결하면: Jr. Troopa, Koopa Bros., Tutankoopa, Tubba Blubba, General Guy, Lava Piranha, Huff N. Puff, Crystal King, Kammy Koopa, Bowser가 ROM에서 그려져 보스 러시를 마무리하고, 보스 재대결에서 언제든 싸울 수 있습니다. 각자 전용 전투 음악이 나오고 마리오의 레벨에 맞춰집니다. 이야기 진행에 따라 기다리는 곳은 부랑배 타운 또는 그들이 속한 장입니다(거기서 쓰러뜨리면 Shine Sprite). 쓰러뜨린 상대는 스타 헤이븐에서 재대결을 기다립니다. 온라인에서는 안 됩니다.
 
 Text from the remake
 리메이크의 텍스트

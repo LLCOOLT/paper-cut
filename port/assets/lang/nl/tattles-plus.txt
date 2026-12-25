@@ -53,7 +53,7 @@ In a raid, {BOSS} has {HP} max HP for two players, and a quarter more for each p
 In een raid heeft {BOSS} {HP} max. HP voor twee spelers, en een kwart meer voor elke speler boven de twee.<p>Elke week leent de raid de aanvallen van twee andere bazen. Fase 2 brengt een schild, en fase 3 een woede die alleen Superguard van iedereen kan stoppen.<k>
 
 Floor {FLOOR} of the Pit of 1000! That's, like, ten Pits of 100 Trials stacked on top of each other.<p>There's a rest every 10 floors, a boss every 50, and a new rule every 100. Pace yourself, Mario!<k>
-Laag {FLOOR} van de Pit of 1000! Dat zijn, zeg maar, tien Pit of 100 Trials op elkaar gestapeld.<p>Er is een rustpunt elke 10 lagen, een baas elke 50 en een nieuwe regel elke 100. Doe rustig aan, Mario!<k>
+Laag {FLOOR} van de Pit of 1000! Dat zijn, zeg maar, tien Honderdlagenkerker op elkaar gestapeld.<p>Er is een rustpunt elke 10 lagen, een baas elke 50 en een nieuwe regel elke 100. Doe rustig aan, Mario!<k>
 
 This floor's part of a roguelike run. Every fight we win, we get to pick one of three rewards.<p>And if we go down, the whole run's over. Your own pouch is safe, though. This run lent you everything!<k>
 Deze laag hoort bij een roguelike-run. Na elk gewonnen gevecht kiezen we een van drie beloningen.<p>En als we verliezen, is de hele run voorbij. Je eigen spullen zijn wel veilig. Deze run heeft je alles geleend!<k>
@@ -65,13 +65,19 @@ The Paper Tower! It's made of rooms from all over, stacked into one big climb.<p
 De Papieren Toren! Hij is gemaakt van kamers van overal, gestapeld tot één grote klim.<p>Dertig verdiepingen naar de top: flinterdunne kieren, lage muren om onderdoor te rollen, windstoten... en een gevecht op elke vijfde verdieping.<k>
 
 Whoa, a trophy room right under Rogueport! Everything you've done is on show down here.<p>The Crystal Stars you've found sit on their pedestals, and the bosses you've beaten stand around as cut-outs.<p>Stand on the middle and your achievements show up!<k>
-Wauw, een trofeeënzaal recht onder Rogueport! Alles wat je hebt gedaan staat hier beneden tentoongesteld.<p>De Crystal Stars die je hebt gevonden staan op hun sokkels, en de bazen die je hebt verslagen staan erbij als bordkartonnen figuren.<p>Ga in het midden staan en je prestaties verschijnen!<k>
+Wauw, een trofeeënzaal recht onder Boevechem! Alles wat je hebt gedaan staat hier beneden tentoongesteld.<p>De Crystal Stars die je hebt gevonden staan op hun sokkels, en de bazen die je hebt verslagen staan erbij als bordkartonnen figuren.<p>Ga in het midden staan en je prestaties verschijnen!<k>
+
+Star Haven! This is where friends and rivals from all kinds of adventures gather.<p>The bosses you've beaten wait here for a rematch, so pick any fight you like.<p>And talk to the partners standing around, too!<k>
+Star Haven! Hier komen vrienden en rivalen uit allerlei avonturen samen.<p>De bazen die je hebt verslagen wachten hier op een rematch, dus kies maar welk gevecht je wilt.<p>En praat ook eens met de partners die hier rondstaan!<k>
 
 So this is your house, Mario? The Mario Bros.' very own home... Aww, it's adorable!<p>And there's a pipe right in the yard that goes straight to Rogueport. Talk about an easy trip home!<k>
-Dus dit is jouw huis, Mario? Het eigen huis van de Mario Bros.... Ooh, wat schattig!<p>En er staat een buis in de tuin die zo naar Rogueport gaat. Dat noem ik nog eens makkelijk naar huis!<k>
+Dus dit is jouw huis, Mario? Het eigen huis van de Mario Bros.... Ooh, wat schattig!<p>En er staat een buis in de tuin die zo naar Boevechem gaat. Dat noem ik nog eens makkelijk naar huis!<k>
 
 Ooh, so this is the inside of your house! It's way cozier than I pictured.<p>So this is where you rest up between adventures? I'm totally putting this in my notes!<k>
 Ooh, dus zo ziet je huis er vanbinnen uit! Het is veel gezelliger dan ik dacht.<p>Dus hier rust je uit tussen avonturen? Dit zet ik zeker in mijn aantekeningen!<k>
 
 Ooh, so this is the inside of your house! It's way cozier than I pictured.<p>So this is where you rest up between adventures? I'm totally putting this in my notes!<p>And look at that shelf! Our trophies, all lined up in a row. Stand in front of it to read what each one's for.<k>
 Ooh, dus zo ziet je huis er vanbinnen uit! Het is veel gezelliger dan ik dacht.<p>Dus hier rust je uit tussen avonturen? Dit zet ik zeker in mijn aantekeningen!<p>En kijk die plank! Onze trofeeën, netjes op een rij. Ga ervoor staan om te lezen waar elke trofee voor is.<k>
+
+A screening room! You can watch the scenes from our adventure all over again down here.<p>I wonder if I look good on the big screen...<k>
+Een filmzaal! Hier beneden kun je de scènes uit ons avontuur nog eens bekijken.<p>Zou ik er goed uitzien op het grote doek?<k>

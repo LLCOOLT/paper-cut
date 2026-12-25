@@ -107,7 +107,7 @@ Fair enough!
 알겠어요!
 
 Write one at the Trouble Center's board in Rogueport (Write a request), or add a friend's from its code.
-Rogueport의 Trouble Center 게시판에서 쓰거나(의뢰 쓰기), 친구의 코드로 추가하세요.
+부랑배 타운의 Trouble Center 게시판에서 쓰거나(의뢰 쓰기), 친구의 코드로 추가하세요.
 
 Trouble
 고민

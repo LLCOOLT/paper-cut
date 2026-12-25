@@ -4,5 +4,5 @@
 Text fixes
 텍스트 수정
 
-Fixes slips in the original English text, as the remake does: Tattle numbers, the Dark Lakitu's eggs, Freddy's name, two e-mails and Koopie Koo's post-game line.
-원래 영어판 텍스트의 실수를 리메이크처럼 고칩니다: Tattle 수치, Dark Lakitu의 알, Freddy의 이름, 이메일 두 통, 엔딩 후 Koopie Koo의 대사.
+Fixes slips in the original English text, as the remake does: Tattle numbers, the Dark Lakitu's eggs, Freddy's name, two e-mails and Koopie Koo's post-game line. Also Bow's home in a linked Paper Mario 64.
+원래 영어판 텍스트의 실수를 리메이크처럼 고칩니다: Tattle 수치, Dark Lakitu의 알, Freddy의 이름, 이메일 두 통, 엔딩 후 Koopie Koo의 대사. 연결한 Paper Mario 64의 Bow의 집도 고칩니다.

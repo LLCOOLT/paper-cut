@@ -1,0 +1,14 @@
+# star-finder: the Star Finder badge (star_finder_pc.c, star_finder.cpp); see tools/port/gen_lang.py
+
+Star Finder
+Détecteur d'étoiles
+
+Chimes near Star Pieces and Shine Sprites not yet found.
+Tinte près des Morceaux d'étoile et Soleils à trouver.
+
+Dazzle in Rogueport's underground gives you the Star Finder badge (1 BP). Worn, it chimes near a Star Piece or Shine Sprite of the room not found yet, faster the closer you get.
+Sabrillin, dans les bas-fonds de Port-Lacanaïe, vous donne le badge Détecteur d'étoiles (1 PB). Équipé, il tinte près d'un Morceau d'étoile ou d'un Soleil de la salle pas encore trouvé, plus vite à mesure que vous approchez.
+
+Dazzle has a badge that chimes near Star Pieces and Shine Sprites not found yet: Settings, Extras, New badges and dishes.
+Sabrillin a un badge qui tinte près des Morceaux d'étoile et Soleils pas encore trouvés : Réglages, Bonus, Nouveaux badges et plats.
+

@@ -2,6 +2,7 @@
 // port/src/aurora/turn_replay_aurora.c): the offer's prompt ("Replay", the game's Z or a click or a tap on
 // it, about 2 seconds), the replay's banner (Skip: B; Save: Y; or a click or a tap), and the Practice tab's
 // "Turn replays", the turns saved this run, each watched again or let go.
+#include "port/calm.h"
 #include "port/dojo.h"
 #include "port/savestate.h"
 #include "port/settings.h"
@@ -140,7 +141,7 @@ void tick(int pageOpen) {
   // still up as the replay starts: 14 under it leaves the strip a gap of its own)
   const float x = -portUiSafeHalfWidth() + 16.f, top = 158.f;
   portUiPostWindow("turnreplay", x, top, tw, h, PORT_UI_WHITE);
-  if ((SDL_GetTicks() / 500) % 2 == 0) {
+  if (portCalm() || (SDL_GetTicks() / 500) % 2 == 0) {
     portUiPostFlat("turnreplay", x + 12.f, top - 9.f, 12.f, 12.f, PORT_UI_RED, 6.f);
   }
   portUiPostText("turnreplay", x + 32.f, top - 5.f, kScale, PORT_UI_INK, PORT_UI_LEFT, 0.f, title);

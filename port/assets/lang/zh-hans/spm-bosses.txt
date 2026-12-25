@@ -4,7 +4,7 @@ Super Paper Mario bosses
 Super Paper Mario 头目
 
 Super Paper Mario's bosses wait in Star Haven, above the clouds, reached from Rogueport's plaza: Settings, Games and mods, Your games.
-Super Paper Mario 的头目们在 从 Rogueport 广场可达、云端之上的 Star Haven 等你：设置，游戏与模组，你的游戏。
+Super Paper Mario 的头目们在 从恶棍镇广场可达、云端之上的星之港湾等你：设置，游戏与模组，你的游戏。
 
 STAR HAVEN\nA quiet plaza above the clouds, where old rivals wait. Go there now?<o>
 STAR HAVEN\n云端之上的一个安静广场，老对手们在这里等你。现在过去吗？<o>
@@ -22,7 +22,7 @@ Let's fight!
 来战吧！
 
 Star Haven
-Star Haven
+星之港湾
 
 Oi! The name's O'Chunks, and I've come a long way to find a proper scrap!<p>Have ye got the chunks for it, Mario?<o>
 喂！我叫 O'Chunks，大老远跑来就是为了好好打一架！<p>你有这个力气吗，马力欧？<o>
@@ -70,10 +70,10 @@ That's Dimentio, a jester who plays with whole dimensions.<p>Max HP is 110, Atta
 这是 Dimentio，一个玩弄整个维度的小丑。<p>最大 HP 110，攻击 5，防御 1。<p>他的魔法箱会爆炸，一个响指就能让你动弹不得。<p>HP 低于一半时，他会在我们所有人头上挂一个箱子，并在他的下一回合爆炸。先防御或回复！<k>
 
 With your Super Paper Mario linked, its bosses wait in Star Haven, above the clouds, reached from Rogueport's plaza, one more after each chapter: Fracktail, O'Chunks, Francis, Mimi, Mr. L, Dimentio, Bonechill, then Count Bleck after the last. Talk to one to fight; the first win over each gives a badge.
-关联 Super Paper Mario 后，它的头目们会在 从 Rogueport 广场可达、云端之上的 Star Haven 等你，每过一章多一个：Fracktail、O'Chunks、Francis、Mimi、Mr. L、Dimentio、Bonechill，最后一章之后是 Count Bleck。和其中一个说话即可开战；每个首次获胜可得一枚徽章。
+关联 Super Paper Mario 后，它的头目们会在 从恶棍镇广场可达、云端之上的星之港湾等你，每过一章多一个：Fracktail、O'Chunks、Francis、Mimi、Mr. L、Dimentio、Bonechill，最后一章之后是 Count Bleck。和其中一个说话即可开战；每个首次获胜可得一枚徽章。
 
 Eight bosses from your linked Super Paper Mario, as turn-based fights in Star Haven.
-来自你关联的 Super Paper Mario 的八位头目，在 Star Haven 进行回合制战斗。
+来自你关联的 Super Paper Mario 的八位头目，在星之港湾进行回合制战斗。
 
 Fracktail
 Fracktail

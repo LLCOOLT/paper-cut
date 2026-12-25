@@ -237,17 +237,17 @@ Stanze sulla tua rete
 Find and join rooms on your own network without a code.
 Trova le stanze sulla tua rete ed entra senza codice.
 
-Meet other players in a shared Rogueport before playing; once on: the Online page.
-Incontra altri giocatori in una Fannullopoli condivisa prima di giocare; una volta attivo: la pagina Online.
+Meet other players in a shared Rogueport before playing; once on: the Multiplayer page.
+Incontra altri giocatori in una Fannullopoli condivisa prima di giocare; una volta attivo: la pagina Multigiocatore.
 
 Friends and letters
 Amici e lettere
 
-Players you played with are remembered, to invite again or write letters to; once on: the Online page.
-I giocatori con cui hai giocato vengono ricordati, per invitarli di nuovo o scrivere loro lettere; una volta attivo: la pagina Online.
+Players you played with are remembered, to invite again or write letters to; once on: the Multiplayer page.
+I giocatori con cui hai giocato vengono ricordati, per invitarli di nuovo o scrivere loro lettere; una volta attivo: la pagina Multigiocatore.
 
-Hides room codes and names on screen while you stream; once on: the Online page.
-Nasconde sullo schermo codici delle stanze e nomi mentre sei in streaming; una volta attivo: la pagina Online.
+Hides room codes and names on screen while you stream; once on: the Multiplayer page.
+Nasconde sullo schermo codici delle stanze e nomi mentre sei in streaming; una volta attivo: la pagina Multigiocatore.
 
 Choose whom to watch
 Scegli chi guardare

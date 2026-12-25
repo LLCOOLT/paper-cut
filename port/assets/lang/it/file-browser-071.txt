@@ -1,0 +1,70 @@
+# Paper Cut's own file browser, where the system's file picker can't open (port/settings/features/file_browser.cpp), in Italiano: an English line, then its translation, then a blank line.
+
+Choose where to save
+Scegli dove salvare
+
+Choose files
+Scegli i file
+
+Places
+Posizioni
+
+Use this folder
+Usa questa cartella
+
+Replace it
+Sostituisci
+
+Choose (%d)
+Scegli (%d)
+
+Up a folder
+Cartella superiore
+
+Show all files
+Mostra tutti i file
+
+Show fewer files
+Mostra meno file
+
+This folder can't be opened.
+Impossibile aprire questa cartella.
+
+This folder has too many files to show them all.
+Questa cartella ha troppi file per mostrarli tutti.
+
+That name can't be used for a file.
+Quel nome non va bene per un file.
+
+A file with this name is already here. Press again to replace it.
+Qui c'è già un file con questo nome. Premi di nuovo per sostituirlo.
+
+Home folder
+Cartella personale
+
+Paper Cut's folder
+Cartella di Paper Cut
+
+Drive
+Unità
+
+No files of the right kind here.
+Qui non ci sono file del tipo giusto.
+
+No folders in here.
+Qui non ci sono cartelle.
+
+Nothing in here.
+Qui non c'è niente.
+
+System picker
+Selettore di sistema
+
+No permission to open this folder.
+Nessun permesso per aprire questa cartella.
+
+Try System picker instead.
+Prova con Selettore di sistema.
+
+Network
+Rete

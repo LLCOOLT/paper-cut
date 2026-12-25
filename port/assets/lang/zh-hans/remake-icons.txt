@@ -19,8 +19,8 @@ The remake's icons are there.
 That folder has packed game files, which Paper Cut never opens. Pick the folder already extracted from your copy.
 该文件夹中是打包的游戏文件，Paper Cut 绝不会打开它们。请选择已从你的副本中提取好的文件夹。
 
-The remake's icons aren't in that folder. Pick the extracted folder that has ui/icon in it.
-该文件夹中没有重制版的图标。请选择包含 ui/icon 的提取文件夹。
+The remake's icons aren't in that folder. Pick the remake's whole romfs folder: ui/icon is one of the folders in it.
+该文件夹中没有重制版的图标。请选择重制版的整个 romfs 文件夹：ui/icon 是其中的一个文件夹。
 
 Ready: %d icons.
 就绪：%d个图标。

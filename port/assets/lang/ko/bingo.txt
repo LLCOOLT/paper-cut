@@ -107,7 +107,7 @@ Tattle Log %d개
 최대 BP %d
 
 Pit of 100 Trials: floor %d
-Pit of 100 Trials: %d층
+100층 던전: %d층
 
 A partner at Ultra Rank
 울트라랭크 동료

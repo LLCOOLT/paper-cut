@@ -80,3 +80,6 @@ How mods work
 
 Link or change your games on the Play page.
 게임 연결이나 변경은 '플레이' 페이지에서 할 수 있습니다.
+
+File %d on the memory card has changed since you left off here. Continue goes back to where you left off, and your next save then replaces the changed file.
+여기서 멈춘 뒤로 메모리 카드의 파일 %d이(가) 바뀌었습니다. 이어하기는 멈춘 곳으로 돌아가며, 다음에 저장하면 바뀐 파일을 덮어씁니다.

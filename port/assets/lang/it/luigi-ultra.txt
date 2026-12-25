@@ -1,0 +1,14 @@
+# Luigi's partners' Ultra rank moves: Screamy's Soul Sap and Patty's Tall Order (port/src/common/luigi_screamy_pc.c,
+# luigi_patty_pc.c kText). Keep tags like <icon PAD_A ...> as they are.
+
+Soul Sap
+Succhianima
+
+Drains one foe through its\nDefense. Mario regains the HP.
+Prosciuga un nemico oltre la sua\nDifesa. Mario recupera i PV.
+
+Tall Order
+Ordine maxi
+
+Stacks up tall and topples onto\nevery foe, even ones in the air.
+Si impila altissimo e crolla su\nogni nemico, anche in volo.

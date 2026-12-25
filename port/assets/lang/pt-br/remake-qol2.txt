@@ -63,12 +63,6 @@ Nos itens e insígnias do menu de pausa, Esquerda e Direita viram a página (pas
 In Bowser's side-scrolling stages, {Y} on the pause screen plays the stage again from its start (a save state taken as it begins). From the next stage.
 Nas fases de rolagem lateral do Bowser, {Y} na tela de pausa joga a fase de novo desde o começo (um save state feito quando ela começa). A partir da próxima fase.
 
-Which tracks the Jukebox lists: those heard on this file; also a share of the list for each Shine Sprite found (all with the last); or every track.
-Quais faixas a Jukebox lista: as ouvidas neste save; também uma parte da lista por Shine Sprite encontrado (todas com o último); ou todas as faixas.
-
-The Journal sells a hint for 10 coins: where a Star Piece or Shine Sprite is still hidden, in this area first.
-O Diário vende uma dica por 10 moedas: onde ainda há uma Star Piece ou um Shine Sprite escondido, primeiro nesta área.
-
 Shorter Glitz Pit and train trips
 Glitz Pit e viagens de trem mais curtas
 
@@ -123,5 +117,5 @@ Da bolsa
 From storage
 Do depósito
 
-Sell from your bag or from storage?
+Sell from your bag\nor from storage?
 Vender da bolsa ou do depósito?

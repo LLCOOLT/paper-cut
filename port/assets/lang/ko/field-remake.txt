@@ -1,11 +1,11 @@
 # DRAFT, review: pending. Machine-assisted Korean for Paper Cut's own menus: every line below needs a native speaker's review (docs/TRANSLATING.md, ko/GLOSSARY.md).
 # Remake field changes (port/settings/features/field_remake.cpp, port/src/common/field_remake_pc.c) (Deutsch)
 
-Shorter enemy notice range
-적의 감지 범위 축소
+Enemies must see you
+적은 봐야 알아챔
 
-Enemies in the field notice Mario from about two thirds as far, as in the remake.
-필드의 적이 리메이크처럼 약 3분의 2 거리에서 마리오를 알아챕니다.
+You can walk up behind them or hide behind a wall. Once you're out of sight for a while, they give up.
+뒤에서 다가가거나 벽 뒤에 숨을 수 있습니다. 잠시 시야에서 벗어나면 적이 포기합니다.
 
 Field projectiles hurt
 필드 투사체 대미지
@@ -23,7 +23,7 @@ Remake field hammer
 리메이크 필드 해머
 
 Mario's hammer in the field also hits behind him as it swings over, shakes bushes, makes people and the partner flinch, shows a hidden Star Piece panel it lands near, and knocks a coin out of Rogueport's cockroaches, as in the remake.
-필드에서 마리오의 해머가 리메이크처럼 휘두를 때 뒤쪽도 맞히고, 덤불을 흔들고, 사람과 동료를 움찔하게 하고, 근처에 숨은 Star Pieces 패널을 드러내고, Rogueport의 바퀴벌레에게서 코인을 떨어뜨립니다.
+필드에서 마리오의 해머가 리메이크처럼 휘두를 때 뒤쪽도 맞히고, 덤불을 흔들고, 사람과 동료를 움찔하게 하고, 근처에 숨은 Star Pieces 패널을 드러내고, 부랑배 타운의 바퀴벌레에게서 코인을 떨어뜨립니다.
 
 Koops' aim
 Koops 조준
@@ -40,8 +40,8 @@ The Paper Plane keeps its height until it is clear of the panel it took off from
 Remake Yoshi rides
 리메이크 요시 Ride
 
-Riding Yoshi: he keeps his speed off an edge, his flutter lasts longer, {A} talks to people and opens doors without getting off, and Mario is back on him after a jump stand, as in the remake.
-요시를 탈 때: 리메이크처럼 가장자리에서 떨어져도 속도가 유지되고, 펄럭 점프가 더 길어지고, {A}로 내리지 않고 사람과 말하거나 문을 열 수 있으며, 점프대 뒤에도 다시 요시에 타 있습니다.
+Riding Yoshi: he keeps his speed off an edge, {A} talks to people and opens doors without getting off, and Mario is back on him after a jump stand, as in the remake. His flutter lasts longer too, which is Paper Cut's own.
+요시를 탈 때: 리메이크처럼 가장자리에서 떨어져도 속도가 유지되고, {A}로 내리지 않고 사람과 말하거나 문을 열 수 있으며, 점프대 뒤에도 다시 요시에 타 있습니다. 펄럭 점프도 더 길어지는데, 이는 Paper Cut만의 기능입니다.
 
 Guard stances
 가드 자세

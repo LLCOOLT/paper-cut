@@ -60,7 +60,11 @@ static uint8_t* readDisc(void* user, const char* path, uint32_t* size) {
     return data;
 }
 
-/* ---- the cache ---- */
+/* ---- the cache ----
+ * A picture and its .key are written without waiting for the disk (hundreds at a first start, before the first
+ * frame: with a flush each that took from a second to a minute, as busy as the disk was). A power cut can then
+ * leave either one cut short, or at its full length with zeros in it, whichever was written first: so the .key
+ * also holds the picture's size and hash, and a picture that isn't those bytes is made again. */
 
 /* FNV-1a 64 of the recipe file, the image, the disc and the runner: the image's key */
 static uint64_t imageKey(const Image* im) {
@@ -81,48 +85,59 @@ static uint64_t imageKey(const Image* im) {
     return h;
 }
 
+/* the .key's line: the image's key, its PNG's size and FNV-1a 64 */
+static void keyLine(const Image* im, const void* png, size_t size, char out[64]) {
+    const unsigned char* p = (const unsigned char*)png;
+    uint64_t h = 0xCBF29CE484222325ull;
+    size_t i;
+    for (i = 0; i < size; i++) {
+        h = (h ^ p[i]) * 0x100000001B3ull;
+    }
+    snprintf(out, 64, "%016llx %08llx %016llx\n", (unsigned long long)imageKey(im), (unsigned long long)size,
+             (unsigned long long)h);
+}
+
 static void cachePath(const Image* im, const char* ext, char* out, size_t size) {
     snprintf(out, size, "%s/%s%s", sCacheDir, im->path, ext);
 }
 
 static int fromCache(Image* im) {
-    char path[768], key[32], want[32];
-    size_t n = 0;
-    void* k;
+    char path[768], want[64];
+    size_t n = 0, keySize = 0;
+    char* key;
+    void* png;
+    int fits = 0;
     if (!sCacheDir[0]) {
         return 0;
     }
     cachePath(im, ".key", path, sizeof(path));
-    k = SDL_LoadFile(path, &n);
-    if (k == NULL) {
-        return 0;
-    }
-    snprintf(want, sizeof(want), "%016llx", (unsigned long long)imageKey(im));
-    snprintf(key, sizeof(key), "%.*s", (int)(n < 31 ? n : 31), (const char*)k);
-    SDL_free(k);
-    if (strncmp(key, want, 16) != 0) {
+    key = (char*)SDL_LoadFile(path, &keySize);
+    if (key == NULL) {
         return 0;
     }
     cachePath(im, "", path, sizeof(path));
-    k = SDL_LoadFile(path, &n);
-    if (k == NULL) {
-        return 0;
+    png = SDL_LoadFile(path, &n);
+    if (png != NULL && n > 0) {
+        /* (an older release's .key has the first number only: made once more) */
+        keyLine(im, png, n, want);
+        fits = keySize == strlen(want) && memcmp(key, want, keySize) == 0;
     }
-    im->data = (uint8_t*)malloc(n);
+    SDL_free(key);
+    im->data = fits ? (uint8_t*)malloc(n) : NULL;
     if (im->data == NULL) {
-        SDL_free(k);
+        SDL_free(png);
         return 0;
     }
-    memcpy(im->data, k, n);
+    memcpy(im->data, png, n);
     im->size = (unsigned int)n;
-    SDL_free(k);
+    SDL_free(png);
     im->state = 1;
     im->saved = 1;
     return 1;
 }
 
 static void toCache(Image* im) {
-    char path[768], dir[768], key[32];
+    char path[768], dir[768], key[64];
     char* slash;
     if (!sCacheDir[0]) {
         return;
@@ -133,13 +148,13 @@ static void toCache(Image* im) {
     if (slash != NULL) {
         *slash = 0;
     }
-    if (!SDL_CreateDirectory(dir) || !portFileWriteAllSdl(path, im->data, im->size)) {
+    if (!SDL_CreateDirectory(dir) || !portFileWriteAllSdlQuick(path, im->data, im->size)) {
         SDL_Log("art: can't keep %s in %s (%s)", im->path, sCacheDir, SDL_GetError());
         return;
     }
     cachePath(im, ".key", path, sizeof(path));
-    snprintf(key, sizeof(key), "%016llx\n", (unsigned long long)imageKey(im));
-    im->saved = portFileWriteAllSdl(path, key, strlen(key));
+    keyLine(im, im->data, im->size, key);
+    im->saved = portFileWriteAllSdlQuick(path, key, strlen(key));
 }
 
 /* ---- making ---- */

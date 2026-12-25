@@ -2,8 +2,9 @@
 #define PORT_CLOUD_H
 
 /* Save sync through iCloud Drive (port/apple/cloud_apple.m; Apple builds,
- * PORT_CLOUD_SYNC): the memory card's .gci files kept the same as a folder in
- * iCloud Drive, each the way of its newer copy. Plain C. */
+ * PORT_CLOUD_SYNC) or a folder (port/src/aurora/folder_sync_aurora.c,
+ * port/android/native/folder_sync_android.c): the memory card's .gci files kept
+ * the same there, by save_sync.h's rules. Plain C. */
 #ifdef __cplusplus
 extern "C" {
 #endif

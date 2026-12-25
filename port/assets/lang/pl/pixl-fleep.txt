@@ -10,7 +10,7 @@ Flip
 Odwrót
 
 Flip one foe in a frame. Flips shelled foes and drops flying ones.
-Odwraca jednego wroga w ramce. Przewraca wrogów w skorupach i strąca latających.
+Obraca wroga w ramce. Przewraca wrogów w skorupach, strąca latających.
 
 Dizzy Flip
 Zawrót

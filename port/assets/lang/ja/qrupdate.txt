@@ -60,6 +60,9 @@ North America (US)
 Europe (EU)
 ヨーロッパ (EU)
 
+damaged
+こわれている
+
 a save
 セーブあり
 

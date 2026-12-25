@@ -98,7 +98,7 @@ Luigi told everyone about the others... I was there too, you know! Nobody ever p
 Luigi a parlé de tous les autres... J'étais là aussi, tu sais ! Personne ne m'a jamais mis dans son livre.<k>
 
 That's Patty. He's a Spania...\nsort of. All those colorful rings,\nstacked up like a burger!\n<k>\n<p>\nHe says he went on an adventure\nwith Luigi, but he's not in any\nof Luigi's stories. Poor guy.\n<k>
-C'est Patty. C'est un Spania...\nen quelque sorte. Tous ces anneaux\ncolorés, empilés comme un burger !\n<k>\n<p>\nIl dit avoir vécu une aventure\navec Luigi, mais il n'apparaît dans\naucune de ses histoires. Le pauvre.\n<k>
+C'est Patty. C'est un Spania...\nen quelque sorte. Ces anneaux\ncolorés empilés en burger !\n<k>\n<p>\nIl dit avoir vécu une aventure\navec Luigi, mais Luigi n'en parle\njamais. Le pauvre.\n<k>
 
 Oh, and my pal %s is hanging around here. Go say hi!<k>
 Ah, et mon ami %s traîne par ici. Va lui dire bonjour !<k>

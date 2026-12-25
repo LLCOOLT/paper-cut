@@ -104,3 +104,9 @@ They host from here, with your save as it stands. It happens at a calm moment: t
 
 Replaced: another game took this place in the room.
 おきかえられました: ほかの　ゲームが　ルームの　この　ばしょを　ひきつぎました
+
+Your own adventure, as you left it to play online.
+じぶんの　ぼうけんです: オンラインで　あそぶ　まえの　つづきです
+
+The game you left to play online is in Save files.
+オンラインで　あそぶ　まえの　ゲームは　セーブファイルに　あります

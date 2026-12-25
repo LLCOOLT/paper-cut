@@ -131,3 +131,12 @@ The room is full: trying again...
 
 Copied for your report. Nothing was sent.
 ほうこくように　コピーしました　なにも　おくっていません
+
+Online play stops in about %d minutes, for today. Save now.
+きょうの　オンラインは　やく%dふんで　おわります　いま　セーブしてください
+
+Online play stops in a moment, for today. Save now.
+きょうの　オンラインは　まもなく　おわります　いま　セーブしてください
+
+Online play stops soon: the free relay's day is used up. It starts again at %s your time.
+オンラインは　まもなく　おわります　むりょう　リレーは　こちらの　じかんで　%sに　もどります

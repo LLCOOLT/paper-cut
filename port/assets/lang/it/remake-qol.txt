@@ -63,9 +63,6 @@ Brani del jukebox
 Heard on this file
 Ascoltati in questo salvataggio
 
-Remake: a share per Shine Sprite found
-Remake: una parte per Sole trovato
-
 Every track
 Tutti i brani
 
@@ -104,4 +101,3 @@ C'è ancora un Sole Custode nascosto qui: %s.
 
 A Star Piece is still hidden in %s.
 C'è ancora una Scheggiastella nascosta qui: %s.
-

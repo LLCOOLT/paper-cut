@@ -14,6 +14,8 @@ extern "C" {
 void portBgAppend(const char* path, const char* data, size_t n);
 /* path's whole contents replaced with data (written to path.new, then renamed over it: never half a file) */
 void portBgReplace(const char* path, const char* data, size_t n);
+/* the same, on the disk itself (synced) before the rename: for a player's record, which a power cut must not empty */
+void portBgReplaceSynced(const char* path, const char* data, size_t n);
 /* every write asked so far done (before a write the game does itself to the same file, or an exit) */
 void portBgFlush(void);
 /* The log's lines out to its file at most every 50 ms, and at each frame's end (portLogFlushFrame): the remake's log

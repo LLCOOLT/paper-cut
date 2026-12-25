@@ -1,0 +1,21 @@
+# DRAFT, review: pending. Machine-assisted Russian for Paper Cut's own menus: every line below needs a native speaker's review (docs/TRANSLATING.md, ru/GLOSSARY.md).
+# Luigi's partners' Ultra rank moves: Screamy's Soul Sap and Patty's Tall Order (port/src/common/luigi_screamy_pc.c,
+# luigi_patty_pc.c kText), and the two action command lines they share with the other moves.
+
+Soul Sap
+Душесос
+
+Drains one foe through its\nDefense. Mario regains the HP.
+Высасывает врага сквозь его\nзащиту. Марио получает эти HP.
+
+Press <icon PAD_A 0.6 1 2 6> over and over to\nfill the gauge before time\nruns out!
+Жми <icon PAD_A 0.6 1 2 6> снова и снова,\nчтобы заполнить шкалу, пока\nне вышло время!
+
+Tall Order
+Большой заказ
+
+Stacks up tall and topples onto\nevery foe, even ones in the air.
+Строит высокую башню и рушится\nна всех врагов, даже летающих.
+
+Press the buttons as they\nappear!
+Нажимай кнопки, как\nтолько они появятся!

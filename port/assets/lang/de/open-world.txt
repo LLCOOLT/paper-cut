@@ -66,9 +66,38 @@ Wenn du da oben bist, gibt es kein Zurück, bis die Sache erledigt ist.<p>Besorg
 The lid won't budge.<p>Maybe it will open once things around here have settled down.<k>
 Der Deckel rührt sich nicht.<p>Vielleicht geht die Truhe auf, wenn sich hier alles beruhigt hat.<k>
 
+The door is open, and Mario still has the key.<p>The locked door in the main hall needs one first!<k>
+Die Tür ist offen, und Mario hat den Schlüssel noch.<p>Zuerst braucht ihn die verschlossene Tür in der großen Halle!<k>
+
+A key had gone into the wrong lock. Here it is again.
+Ein Schlüssel steckte im falschen Schloss. Hier ist er wieder.
+
 The goal: this many Crystal Stars, from any chapters. The logic makes sure that many can be reached; a notice says when they are. The others may need items that lie past the goal.
 Das Ziel: so viele Sternjuwelen, aus beliebigen Kapiteln. Die Logik sorgt dafür, dass so viele erreichbar sind; ein Hinweis sagt, wann es so weit ist. Die übrigen brauchen vielleicht Gegenstände, die hinter dem Ziel liegen.
 
 The open world's seed can't be made: this file is the game's own story.
 Der Seed der offenen Welt lässt sich nicht erstellen: Diese Datei ist die Geschichte des Spiels selbst.
 
+You have a bad feeling about this...<p>Something you'll need after this fight isn't with you yet!<k>
+Du hast ein ungutes Gefühl dabei...<p>Etwas, das du nach diesem Kampf brauchst, hast du noch nicht!<k>
+
+Go on anyway?
+Trotzdem weitergehen?
+
+Turn back
+Umkehren
+
+Keep going
+Weitergehen
+
+The key fits, but this door isn't meant to open yet.<p>Win more matches first!<k>
+Der Schlüssel passt, aber diese Tür soll noch nicht aufgehen.<p>Gewinne erst mehr Kämpfe!<k>
+
+Lost? The Journal's map always takes Mario back to Rogueport.
+Verirrt? Die Karte im Tagebuch bringt Mario immer nach Rohlingen zurück.
+
+This seed had put an item out of reach. Here it is.
+Dieser Seed hatte ein Item unerreichbar versteckt. Hier ist es.
+
+Your name's thief waits past this town's east gate.
+Der Dieb deines Namens wartet hinter dem Osttor dieser Stadt.

@@ -42,17 +42,17 @@ Seine Zeilen auf einer eigenen Seite: {A} öffnet sie, {B} geht zurück.
 The remake's gameplay changes: On plays it as the remake does, Custom picks them by category. How it looks is Graphics' Remake look.
 Die Spieländerungen des Remakes: Ein spielt wie das Remake, Eigene wählt sie nach Bereich. Das Aussehen ist der Remake-Look unter Grafik.
 
-The remake's moves and rules on the field: enemies notice you later, pipes with A, steadier rides.
-Bewegungen und Regeln des Remakes auf dem Feld: Gegner bemerken dich später, Röhren mit A, ruhigere Ritte.
+The remake's moves and rules on the field: enemies must see you, pipes with A, steadier rides, ceilings that stop Spring Jumps.
+Bewegungen und Regeln des Remakes auf dem Feld: Gegner müssen dich sehen, Röhren mit A, ruhigere Ritte, Decken, die Spring Jumps stoppen.
 
-The remake's battle rules: guard stances, the FP cost shown first, hazards and sleep as it has them.
-Die Kampfregeln des Remakes: Abwehrhaltungen, FP-Kosten vorab, Gefahren und Schlaf wie dort.
+The remake's battle rules: guard stances, the FP cost shown first, hazards and sleep as it has them. Running away gets harder each time.
+Die Kampfregeln des Remakes: Abwehrhaltungen, FP-Kosten vorab, Gefahren und Schlaf wie dort. Fliehen wird jedes Mal schwerer.
 
 Enemies and bosses as the remake changed them, Doopliss and the Glitz Pit's among them.
 Gegner und Bosse, wie das Remake sie geändert hat, darunter Doopliss und die Glitz-Grube.
 
-The remake's new pipes, shortcuts, blocks, ambushes and merchants.
-Die neuen Röhren, Abkürzungen, Blöcke, Hinterhalte und Händler des Remakes.
+The remake's new pipes, shortcuts, blocks, ambushes and merchants, its Great Tree and Palace of Shadow music, and jumps over railings and off stairs.
+Die neuen Röhren, Abkürzungen, Blöcke, Hinterhalte und Händler des Remakes, seine Musik im Großen Baum und im Äonenpalast und Sprünge über Geländer und von Treppen.
 
 Items, badges, shops and coin rewards as the remake has them.
 Items, Orden, Läden und Münzbelohnungen wie im Remake.
@@ -60,8 +60,8 @@ Items, Orden, Läden und Münzbelohnungen wie im Remake.
 The remake's small comforts: level-ups heal everyone, Left and Right page lists, and more.
 Die kleinen Annehmlichkeiten des Remakes: Level-ups heilen alle, Links und Rechts blättern Listen und mehr.
 
-Mail that doesn't stop you, and marks over things to talk to or check.
-Post, die dich nicht anhält, und Zeichen über Dingen zum Reden oder Ansehen.
+Mail that doesn't stop you, marks over things to talk to or check, and the remake's place names.
+Post, die dich nicht anhält, Zeichen über Dingen zum Reden oder Ansehen und die Ortsnamen des Remakes.
 
 Saving and collectibles
 Speichern und Sammeln

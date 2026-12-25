@@ -3,8 +3,8 @@
 PM64 reunions
 PM64 重逢
 
-With your Paper Mario 64 partners along, each of them and the partner whose place they take have a chat at the next inn Mario sleeps at, once a file.
-带着 Paper Mario 64 的同伴时，他们每一位都会在马力欧下次投宿的旅店里，和自己所代替的同伴聊上一聊，每个存档一次。
+With your Paper Mario 64 partners along, each of them and the partner whose place they take have a chat at the next inn Mario sleeps at, once a file, and now and then again.
+带着 Paper Mario 64 的同伴时，他们每一位都会在马力欧下次投宿的旅店里，和自己所代替的同伴聊上一聊，每个存档一次，之后偶尔再聊一次。
 
 With your Paper Mario 64 partners along, each of them and the partner whose place they take chat at the next inn.
 带着 Paper Mario 64 的同伴时，他们每一位都会在下一家旅店里和自己所代替的同伴聊天。
@@ -25,7 +25,7 @@ You're on. The loser carries the notebooks.
 一言为定。输的人负责搬笔记本。
 
 Deal. ...Is Mario snoring?
-成交。……马力欧是在打呼噜吗？
+成交。……马力欧是在打呼吗？
 
 So you're {2}. Mario said there was another Koopa with a shell toss.
 原来你就是{2}。马力欧说还有一只会扔龟壳的慢慢龟。

@@ -67,8 +67,38 @@ Once you're up there, there's no way back down until the job's done.<p>Get every
 The lid won't budge.<p>Maybe it will open once things around here have settled down.<k>
 Крышка не поддаётся.<p>Может, она откроется, когда здесь всё уляжется.<k>
 
+The door is open, and Mario still has the key.<p>The locked door in the main hall needs one first!<k>
+Дверь открыта, а ключ остался у Марио.<p>Сначала он нужен для запертой двери в главном зале!<k>
+
+A key had gone into the wrong lock. Here it is again.
+Ключ ушёл не в тот замок. Вот он снова.
+
 The goal: this many Crystal Stars, from any chapters. The logic makes sure that many can be reached; a notice says when they are. The others may need items that lie past the goal.
 Цель: столько Crystal Stars из любых глав. Логика гарантирует, что столько можно достать; уведомление сообщит, когда они собраны. Для остальных могут понадобиться предметы, лежащие дальше цели.
 
 The open world's seed can't be made: this file is the game's own story.
 Сид открытого мира создать нельзя: в этом файле собственный сюжет игры.
+
+You have a bad feeling about this...<p>Something you'll need after this fight isn't with you yet!<k>
+У тебя дурное предчувствие...<p>Кое-чего, что понадобится после этого боя, у тебя ещё нет!<k>
+
+Go on anyway?
+Всё равно идти дальше?
+
+Turn back
+Вернуться
+
+Keep going
+Идти дальше
+
+The key fits, but this door isn't meant to open yet.<p>Win more matches first!<k>
+Ключ подходит, но этой двери ещё рано открываться.<p>Сначала выиграй больше боёв!<k>
+
+Lost? The Journal's map always takes Mario back to Rogueport.
+Заблудились? Карта Журнала всегда вернёт Марио в Rogueport.
+
+This seed had put an item out of reach. Here it is.
+Этот сид спрятал предмет там, куда не попасть. Вот он.
+
+Your name's thief waits past this town's east gate.
+Похититель твоего имени ждёт за восточными воротами этого городка.

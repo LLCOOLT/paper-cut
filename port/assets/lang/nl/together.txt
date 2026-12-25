@@ -188,7 +188,7 @@ Offer
 Aanbieden
 
 Skip the opening: a new file starts in Rogueport's plaza with Goombella and everything the opening gives. Offer: the file menu asks ({A} for the beginning, {Y} for Rogueport). Always: every new file. Not in Console-accurate mode.
-Sla de opening over: een nieuw bestand begint op het plein van Rogueport met Goombella en alles wat de opening geeft. Aanbieden: het bestandsmenu vraagt het ({A} voor het begin, {Y} voor Rogueport). Altijd: elk nieuw bestand. Niet in consolegetrouwe modus.
+Sla de opening over: een nieuw bestand begint op het plein van Boevechem met Goombella en alles wat de opening geeft. Aanbieden: het bestandsmenu vraagt het ({A} voor het begin, {Y} voor Boevechem). Altijd: elk nieuw bestand. Niet in consolegetrouwe modus.
 
 You're in the host's adventure.
 Je zit in het avontuur van de host.

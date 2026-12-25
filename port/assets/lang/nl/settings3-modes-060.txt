@@ -61,13 +61,13 @@ It needs a deck: Tattle at least five enemies first.
 Heeft een deck nodig: beschrijf eerst minstens vijf vijanden.
 
 It opens once this file has found the Pit of 100 Trials, or after chapter 2.
-Gaat open zodra dit bestand de Pit of 100 Trials heeft gevonden, of na hoofdstuk 2.
+Gaat open zodra dit bestand de Honderdlagenkerker heeft gevonden, of na hoofdstuk 2.
 
 Each boss can be fought again once this file has beaten it in the story.
 Elke baas kan opnieuw bevochten worden zodra dit bestand hem in het verhaal heeft verslagen.
 
 It needs a Glitz Pit team ranked below Mario: beat one in the story's Glitz Pit first.
-Heeft een Glitz Pit-team nodig dat onder Mario staat: versla er eerst een in de Glitz Pit van het verhaal.
+Heeft een Knokwijck-Arena-team nodig dat onder Mario staat: versla er eerst een in de Knokwijck-Arena van het verhaal.
 
 It opens once this file has finished the game.
 Gaat open zodra dit bestand het spel heeft uitgespeeld.
@@ -106,13 +106,13 @@ the sewers' stage door
 de artiesteningang in het riool
 
 the Glitz Pit's clerk
-de baliemedewerker van de Glitz Pit
+de baliemedewerker van de Knokwijck-Arena
 
 the poster at the Glitz Pit
-de poster bij de Glitz Pit
+de poster bij de Knokwijck-Arena
 
 the quiz Thwomp, Shhwonk Fortress
-het quizbeeld, Shhwonk Fortress
+het quizbeeld, Fort Beukestein
 
 In Settings
 In Instellingen

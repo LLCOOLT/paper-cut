@@ -1,0 +1,28 @@
+# legend-difficulty: the Legend difficulty (port/include/port/legend_mode.h); see tools/port/gen_lang.py
+
+Legend
+Legende
+
+Enemies have triple HP, hit three times as hard and use their Master Quest moves; only a Superguard fully blocks, 3 items a battle, no running from bosses, no retry. A file played on it from the start earns its mark.
+Vijanden hebben driedubbele HP, slaan drie keer zo hard en gebruiken hun Master Quest-aanvallen; alleen Superguard blokt helemaal, 3 voorwerpen per gevecht, niet vluchten voor bazen, geen nieuwe poging. Een bestand dat zo vanaf het begin wordt gespeeld, krijgt zijn teken.
+
+Legend (enemy HP 300 %, attacks 300 %)
+Legende (vijand-HP 300 %, aanvallen 300 %)
+
+How much HP enemies have and how hard they hit. Custom uses the two sliders below. Legend adds Master Quest moves, weaker Guards, 3 items a battle, no running from bosses and no retry. HP changes from the next battle.
+Hoeveel HP vijanden hebben en hoe hard ze raken. Aangepast gebruikt de twee schuifregelaars hieronder. Legende voegt Master Quest-aanvallen, zwakker afweren, 3 voorwerpen per gevecht, niet vluchten voor bazen en geen nieuwe poging toe. HP verandert vanaf het volgende gevecht.
+
+Living Legend
+Levende legende
+
+Finish the story on the Legend difficulty, from a new file to the end.
+Speel het verhaal uit op de moeilijkheid Legende, van een nieuw bestand tot het einde.
+
+Legend: 3 items a battle,\nand they're used up.
+Legende: 3 voorwerpen per gevecht,\nen die zijn op.
+
+Legend is off: this file's Legend mark is gone.
+Legende staat uit: het Legende-teken van dit bestand is weg.
+
+Legend cleared
+Legende voltooid

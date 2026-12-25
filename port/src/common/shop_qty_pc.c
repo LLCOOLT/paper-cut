@@ -1,4 +1,5 @@
 /* Buy several at once (port/include/port/shop_qty.h): the "How many?" choice of the shelf shops (evt_shop.c). */
+#include "port/port_text.h"
 #include "port/shop_qty.h"
 #include "port/ap_native.h"
 #include "port/qol.h"
@@ -115,8 +116,8 @@ int portEvtShopQty(struct EventEntry* event, int isFirstCall) {
     if (n < sizeof(sSelect)) {
         snprintf(sSelect + n, sizeof(sSelect) - n, "\n%s", portTrGame("Never mind"));
     }
-    evtSetValue(event, args[4], (EvtWord)sAsk);
-    evtSetValue(event, args[5], (EvtWord)sSelect);
+    evtSetValue(event, args[4], (EvtWord)portTextOwn(sAsk));
+    evtSetValue(event, args[5], (EvtWord)portTextOwn(sSelect));
     return EVT_RETURN_DONE;
 }
 

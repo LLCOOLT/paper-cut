@@ -29,10 +29,10 @@ Paper Mario 64 bosses in Star Haven
 스타 헤이븐의 Paper Mario 64 보스
 
 On: Paper Mario 64's bosses wait in Star Haven as memories of old fights, once the story reaches them. Off: in Rogueport or their chapters, as before.
-켜기: Paper Mario 64의 보스가 이야기 진행에 따라 옛 전투의 추억으로 스타 헤이븐에서 기다립니다. 끄기: 이전처럼 Rogueport이나 각 챕터에서.
+켜기: Paper Mario 64의 보스가 이야기 진행에 따라 옛 전투의 추억으로 스타 헤이븐에서 기다립니다. 끄기: 이전처럼 부랑배 타운이나 각 챕터에서.
 
 Enemies only where they fit
 맞는 곳에만 적
 
 On: in the story, Paper Mario 64's enemies come only to Bowser's places (the Palace of Shadow); the modes and the Pit keep theirs. Off: every area they fit, as before.
-켜기: 이야기에서 Paper Mario 64의 적은 쿠파의 장소(Palace of Shadow)에만 나옵니다. 모드와 Pit은 그대로. 끄기: 이전처럼 맞는 모든 지역.
+켜기: 이야기에서 Paper Mario 64의 적은 쿠파의 장소(어둠 궁전)에만 나옵니다. 모드와 Pit은 그대로. 끄기: 이전처럼 맞는 모든 지역.

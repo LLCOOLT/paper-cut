@@ -58,7 +58,7 @@ Hey, that's me! Well, the me who stayed home at the University of Goom, anyway.<
 Hey, das bin ja ich! Na ja, die Gumbrina, die zu Hause an der Gumboldt-Universität geblieben ist.<p>Professor Gumbarth lässt mich Notizen sortieren, also mach dir keine Sorgen um mich, Mario!<k>
 
 That's Koops! He used to be super shy, but after everything we went through together, he's a real hero.<p>He's back home in Petalburg, though I bet he's itching for another adventure!<k>
-Das ist Koopio! Früher war er super schüchtern, aber nach allem, was wir zusammen erlebt haben, ist er ein echter Held.<p>Jetzt ist er wieder zu Hause in Blütenburg, aber ich wette, ihn juckt's schon nach dem nächsten Abenteuer!<k>
+Das ist Koopio! Früher war er super schüchtern, aber nach allem, was wir zusammen erlebt haben, ist er ein echter Held.<p>Jetzt ist er wieder zu Hause in Blütenweiler, aber ich wette, ihn juckt's schon nach dem nächsten Abenteuer!<k>
 
 That's Admiral Bobbery, the toughest old sailor in Rogueport.<p>He loves watching the ships down at the harbor, just waiting for the next voyage.<k>
 Das ist Admiral Bart-omb, der zäheste alte Seemann in Rohlingen.<p>Er sieht gern den Schiffen unten im Hafen zu und wartet nur auf die nächste Reise.<k>
@@ -70,7 +70,7 @@ That's Madame Flurrie, the great star of the stage!<p>She's taking a breather ou
 Das ist Madame Aerona, der große Star der Bühne!<p>Sie macht hier draußen im Wald eine Pause und probt ihre nächste große Rolle.<k>
 
 That's Vivian! She's sweet, brave, and a total powerhouse with fire magic.<p>It's so nice seeing her happy and at peace here in Twilight Town.<k>
-Das ist Barbara! Sie ist lieb, mutig und mit Feuermagie ein echtes Kraftpaket.<p>Wie schön, sie hier in Dämmerstadt so glücklich und zufrieden zu sehen.<k>
+Das ist Barbara! Sie ist lieb, mutig und mit Feuermagie ein echtes Kraftpaket.<p>Wie schön, sie hier in Düsterdorf so glücklich und zufrieden zu sehen.<k>
 
 That's Ms. Mowz, the elusive badge-hunting thief!<p>She says she's just browsing this side of town, so maybe keep an eye on your pockets, Mario.<k>
 Das ist Nagerine, die schwer zu fassende Orden-Diebin!<p>Sie sagt, sie schaut sich nur auf dieser Seite der Stadt um, also pass lieber auf deine Taschen auf, Mario.<k>
@@ -112,7 +112,7 @@ That's Tubba Blubba, the huge Boo-eating monster from Gusty Gulch.<p>Good thing 
 Das ist Tubba Blubba, das riesige Buu-Huu-fressende Monster aus Gusty Gulch.<p>Nur gut, dass sein Herz diesmal nicht versteckt ist!<k>
 
 That's General Guy, commander of the Shy Guy army from Shy Guy's Toy Box.<p>Watch out if he hops back in that tank!<k>
-Das ist General Guy, der Befehlshaber der Shy-Guy-Armee aus Shy Guys Spielkiste.<p>Pass auf, wenn er wieder in seinen Panzer hüpft!<k>
+Das ist General Guy, der Chef der Shy-Guy-Armee aus Shy Guys Spielkiste.<p>Pass auf, wenn er wieder in seinen Panzer hüpft!<k>
 
 That's Lava Piranha, the fiery terror from Mt. Lavalava.<p>Even as a memory, it still looks pretty hot!<k>
 Das ist die Lava-Piranha, der feurige Schrecken vom Mt. Lavalava.<p>Selbst als Erinnerung sieht sie noch ziemlich heiß aus!<k>
@@ -180,8 +180,8 @@ Das ist Bowser Jr., der in seiner Junior-Clown-Kutsche herumfliegt!<p>Er ist ein
 That's Bowser, glowing with Royal Sticker power!<p>He looks way tougher than usual, so come prepared, Mario!<k>
 Das ist Bowser, voller Königssticker-Kraft!<p>Er sieht viel stärker aus als sonst, also komm gut vorbereitet, Mario!<k>
 
-That's a Toad who collects Things--odd objects from another world!<p>They're pricey, but each one unleashes a huge attack in battle.<k>
-Das ist ein Toad, der Dinge sammelt - seltsame Gegenstände aus einer anderen Welt!<p>Sie sind teuer, aber jedes entfesselt im Kampf einen riesigen Angriff.<k>
+That's a Toad who collects Things--odd objects from another world!<p>They're pricey, but each one unleashes a huge attack in battle.<p>He only has one of each, though, and once you use a Thing, it's gone for good. Choose carefully, Mario!<k>
+Das ist ein Toad, der Dinge sammelt: seltsame Sachen aus einer anderen Welt!<p>Sie sind teuer, aber jedes entfesselt im Kampf einen riesigen Angriff.<p>Er hat aber nur eins von jedem, und ein eingesetztes Ding ist für immer weg. Wähl gut aus, Mario!<k>
 
 That's Chan, one of The Master's students from the dojo in Toad Town.<p>He's a Buzzy Beetle, so his shell is super tough. Jump on him to flip him over!<k>
 Das ist Chan, einer der Schüler des Meisters aus dem Dojo in Toad-Stadt.<p>Sein Panzer ist superhart. Spring auf ihn, um ihn auf den Rücken zu drehen!<k>

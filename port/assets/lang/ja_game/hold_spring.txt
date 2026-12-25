@@ -1,0 +1,8 @@
+# hold_spring: see tools/port/gen_lang.py
+
+Hold to Spring Jump
+ながおしで　クルリンジャンプ
+
+With the Ultra Boots, holding jump while standing is the Spring Jump: keep holding to charge it, let go to launch. A tap is still a plain jump, begun as you let go.
+ウルトラブーツが　あれば　たちどまって　ジャンプボタンを　ながおしすると　クルリンジャンプに　なる　おしつづけると　ため　はなすと　とぶ　ちょんと　おすだけなら　ふつうの　ジャンプで　はなした　ときに　はじまる
+

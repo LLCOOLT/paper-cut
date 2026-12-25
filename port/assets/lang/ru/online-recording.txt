@@ -1,0 +1,14 @@
+# The online recording (port/settings/features/net_feel.cpp, port/src/common/net_feel_pc.c), in Russian: an English line, then its translation, then a blank line.
+# DRAFT, review: pending. Machine-assisted: needs a native speaker's review (docs/TRANSLATING.md).
+
+Online recording
+Онлайн-запись
+
+Writes down how each online game feels: delay, stalls and jumps. Numbers only: no names, codes or addresses. It stays on this device: you send it yourself, with Report a problem or from its folder.
+Записывает, как идёт каждая онлайн-игра: задержка, остановки и скачки. Только числа: без имён, кодов и адресов. Остаётся на этом устройстве: ты отправляешь её сам(а), через «Сообщить о проблеме» или из папки.
+
+Open the recordings folder
+Открыть папку записей
+
+how the last online game felt: delay, stalls and jumps (numbers only)
+как прошла последняя онлайн-игра: задержка, остановки и скачки (только числа)

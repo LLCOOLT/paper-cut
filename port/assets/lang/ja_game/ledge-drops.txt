@@ -1,0 +1,7 @@
+# ledge-drops, the game's text and the Start menu in the JP release's font: see tools/port/gen_lang.py
+
+Ledge drops
+てすり　ごえ
+
+Where the remake lets Mario jump over a railing on a balcony or stairs and drop to the floor below, the walls over the railing are gone. Walking still stops at the railing.
+リメイクばんで　マリオが　バルコニーや　かいだんの　てすりを　とびこえて　したへ　おりられる　ところでは　てすりの　うえの　かべが　なくなります　あるくだけなら　てすりで　とまります

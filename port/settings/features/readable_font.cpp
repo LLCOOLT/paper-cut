@@ -29,7 +29,7 @@
 // the pack's letters and the game's widths. Draw-only: no game state.
 //
 // Remake mode (Remake menus and windows on; remake_ui.cpp portRemakeFontOn) draws the same way with the remake's
-// own dialogue font instead (font/YoshiFont_EN.bfotf, the Japanese game's YoshiFont_JP: read from the player's own
+// own dialogue font instead (font/#h82ed58d3b3300f76.bfotf, the Japanese game's #h83053cd3b34471c3: read from the player's own
 // folder, never shipped), so the messages and menus are in the remake's lettering; per glyph as above, so a letter
 // it lacks keeps the game's (with it, Japanese also gets the remake's kana, kanji and punctuation). Readable text,
 // when on, wins over it.

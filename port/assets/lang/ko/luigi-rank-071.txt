@@ -1,0 +1,29 @@
+# Luigi's partners' ranks by the story (port/src/common/luigi_rank_pc.c): an English line, then its translation, then a
+# blank line. Keep %s, %d and <k> as they are.
+
+%s is now Super rank!<k>
+%s(이)가 슈퍼 랭크가 됐어요!<k>
+
+%s is now Ultra rank!<k>
+%s(이)가 울트라 랭크가 됐어요!<k>
+
+Luigi's partners caught up with the story: their ranks went up.
+루이지의 동료들이 이야기를 따라잡았어요: 랭크가 올랐어요.
+
+Super rank after chapter %d
+%d장 이후 슈퍼 랭크
+
+Super rank in chapter %d
+%d장에서 슈퍼 랭크
+
+Ultra rank after chapter %d
+%d장 이후 울트라 랭크
+
+Super after ch. %d
+%d장 이후 슈퍼
+
+Super in ch. %d
+%d장에서 슈퍼
+
+Ultra after ch. %d
+%d장 이후 울트라

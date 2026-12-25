@@ -110,7 +110,7 @@ Bobbery joins
 Bobbery doet mee
 
 Pirate's Grotto
-Pirate's Grotto
+Piratenspelonk
 
 Crump beaten
 Crump verslagen
@@ -119,7 +119,7 @@ The first day
 De eerste dag
 
 Riverside Station
-Riverside Station
+Station Tulpenbeek
 
 The second day
 De tweede dag
@@ -131,7 +131,7 @@ To the moon
 Naar de maan
 
 The X-Naut Fortress
-De X-Naut Fortress
+De Kruistronaut-basis
 
 The pedestal
 Het voetstuk

@@ -1,6 +1,8 @@
 #ifndef PORT_TEXT_FIXES_H
 #define PORT_TEXT_FIXES_H
 
+#include <stddef.h>
+
 /* Text fixes (General > Language; port/src/common/text_fixes_pc.c, port/settings/features/text_fixes.cpp): slips in
  * the original game's English text that the remake corrected, each one checked against the game's own data, the
  * Japanese text and the European release's translations:
@@ -13,7 +15,9 @@
  *  - Pine T. Jr.'s e-mail has his dad looking after "Bubu" (Li'l Oinks) in Toad Town, and the Hide-and-Seek Koopa's
  *    hides at "Goomstar Temple" (the Crystal Palace, "the" included);
  *  - Koopie Koo has no post-game line on the US release (the file holds her chapter 8 line under its tag and the
- *    script never asks for it): rels/nok/src/nok_01.c asks for it, and it gets a short line of Paper Cut's own.
+ *    script never asks for it): rels/nok/src/nok_01.c asks for it, and it gets a short line of Paper Cut's own;
+ *  - a linked Paper Mario 64's English has Bow's home in Forever Forest a "castle" (her partner menu description,
+ *    read by Goombella's Tattle of her and the Party tab): Boo's Mansion.
  * Each change is a small piece of a line, made only while the line still holds the original English piece (a
  * translation's, a pack's or the European disc's corrected text is left alone). Off: the text as it shipped.
  * Logs "[text-fix] TAG: fixed" (or "switched off") once per tag, when first shown. */
@@ -25,6 +29,11 @@ extern "C" {
 #define PORT_TEXT_FIXES_KEY "text_fixes" /* the switch, on by default */
 
 struct EventEntry;
+
+/* A linked Paper Mario 64's English message text (pm64_pc.c, len its length) with its fixes (Bow's partner menu
+ * description: her home in Forever Forest a mansion, not a castle) when the switch is on; the new length. Logs
+ * "[text-fix] pm64 Bow's description: fixed" (or "switched off") once */
+size_t portTextFixesPm64(char* text, size_t size, size_t len);
 
 /* msgSearch: tag's text with its fix when the switch is on and text still holds the original English; else text */
 const char* portTextFixesMsg(const char* tag, const char* text);

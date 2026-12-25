@@ -1,0 +1,172 @@
+# Paper Mario 64's badges and food in Paper Cut's own words, for when the linked game has no text in the game's language or none is linked (port/src/common/pm64_badges_pc.c, pm64_food_pc.c). A food's <M>, <F>, <N> or <PL...> is its gender for the game's articles, as on the disc
+
+Dizzy Stomp
+Salto Mareante
+
+Power Quake
+Gran Terremoto
+
+Damage Dodge
+Eludir Daño
+
+Peekaboo
+Cucú
+
+Pay-Off
+Compensación
+
+Speedy Spin
+Giro Veloz
+
+Spin Attack
+Ataque Giro
+
+Dizzy Attack
+Giro Mareante
+
+Attack FX A
+FX Golpe A
+
+Attack FX B
+FX Golpe B
+
+Attack FX C
+FX Golpe C
+
+Attack FX D
+FX Golpe D
+
+Attack FX E
+FX Golpe E
+
+Fried Shroom
+<F>Seta Salteada
+
+Nutty Cake
+<M>Pastel de Nuez
+
+Big Cookie
+<F>Galleta Grande
+
+Boiled Egg
+<M>Huevo Cocido
+
+Super Soda
+<F>Superlimonada
+
+Yoshi Cookie
+<F>Galleta Yoshi
+
+Deluxe Feast
+<M>Gran Banquete
+
+Frozen Fries
+<PLunas>Patatas Heladas
+
+Potato Salad
+<F>Ensalada de Patata
+
+Hot Shroom
+<F>Seta Picante
+
+Bland Meal
+<M>Plato Soso
+
+Yummy Meal
+<M>Plato Sabroso
+
+Sweet Shroom
+<F>Seta Dulce
+
+Egg Missile
+<M>Huevo Misil
+
+Special Shake
+<M>Batido Especial
+
+Healthy Juice
+<M>Zumo Saludable
+
+Lime Candy
+<M>Caramelo de Lima
+
+Lemon Candy
+<M>Caramelo de Limón
+
+Apple Pie
+<F>Tarta de Manzana
+
+Kooky Cookie
+<F>Galleta Loca
+
+Strange Cake
+<M>Pastel Extraño
+
+Iced Potato
+<F>Patata Congelada
+
+Goomnut
+<F>Nuez Goomba
+
+Melon
+<M>Melón
+
+Lime
+<F>Lima
+
+Lemon
+<M>Limón
+
+Apple
+<F>Manzana
+
+Strange Leaf
+<F>Hoja Extraña
+
+Stinky Herb
+<F>Hierba Apestosa
+
+Wear this to use Dizzy Stomp, a jump that can leave an enemy dizzy. It costs 2 FP.
+Equípala para usar Salto Mareante, un salto que puede marear a un enemigo. Cuesta 2 PF.
+
+A jump that can leave an enemy dizzy.
+Un salto que puede marear a un enemigo.
+
+Wear this to use Mega Jump, a mighty stomp. It costs 6 FP.
+Equípala para usar Megasalto, un pisotón tremendo. Cuesta 6 PF.
+
+Wear this to use Mega Smash, a mighty hammer blow. It costs 6 FP.
+Equípala para usar Megamartillazo, un golpe tremendo. Cuesta 6 PF.
+
+Wear this to use Power Quake and shake every enemy on the ground or ceiling. It costs 4 FP.
+Equípala para usar Gran Terremoto y sacudir a todos los enemigos del suelo o del techo. Cuesta 4 PF.
+
+Wear this to use Mega Quake and rock every enemy on the ground or ceiling. It costs 7 FP.
+Equípala para usar Megaterremoto y castigar a todos los enemigos del suelo o del techo. Cuesta 7 PF.
+
+Lets you use three items in one turn. It costs 6 FP.
+Permite usar tres objetos en un turno. Cuesta 6 PF.
+
+A well-timed guard takes 1 more off the damage.
+Una defensa a tiempo resta 1 más al daño.
+
+Shows every enemy's HP in battle.
+Muestra los PS de todos los enemigos en combate.
+
+Pays you coins after a battle for the damage you took.
+Te paga monedas tras el combate por el daño recibido.
+
+Mario's Spin Dash goes farther.
+El Spin Dash de Mario llega más lejos.
+
+Mario's Spin Dash defeats weaker enemies on the spot.
+El Spin Dash de Mario vence al instante a los enemigos más débiles.
+
+Mario's Spin Dash makes an enemy dizzy before the battle.
+El Spin Dash de Mario marea a un enemigo antes del combate.
+
+Cures your ailments and restores %d FP.
+Cura tus males y recupera %d PF.
+
+Restores %d FP. Electrifies you, hides you or puts you to sleep.
+Recupera %d PF. Te electrifica, te vuelve invisible o te duerme.

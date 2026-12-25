@@ -139,7 +139,7 @@ Grrr! Now I'm really mad! Shell power!<k>
 Grrr! Agora eu fiquei bravo de verdade! Poder do casco!<k>
 
 That's Bowser Jr., Bowser's son. He's a real brat, and pretty tough.<p>Max HP is 95, Attack is 5, and Defense is 2.<p>He spins in his shell, stomps, and throws fire that can burn.<p>Below half his HP he hides in his shell to raise his Defense, hits many times, and pounds the stage.<k>
-Esse é o Bowser Jr., filho do Bowser. Ele é um pirralho mimado, e bem forte.<p>HP máx.: 95, Ataque: 5, Defesa: 2.<p>Ele gira no casco, pisoteia e joga fogo que pode queimar.<p>Abaixo da metade do HP ele se esconde no casco para aumentar a Defesa, ataca várias vezes e martela o palco.<k>
+Esse é o Bowser Jr., filho do Bowser. Ele é um pirralho, e bem forte.<p>HP máx.: 95, Ataque: 5, Defesa: 2.<p>Ele gira no casco, pisoteia e joga fogo que pode queimar.<p>Abaixo da metade do HP ele se esconde no casco para subir a Defesa, ataca várias vezes e martela o palco.<k>
 
 GWAHAHA! Mario! Did you think you'd find peace and quiet down here?<p>Face the King of the Koopas!<o>
 GWAHAHA! Mario! Achou que ia encontrar paz e sossego aqui embaixo?<p>Encare o Rei dos Koopas!<o>

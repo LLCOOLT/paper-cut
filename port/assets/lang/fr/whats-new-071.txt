@@ -1,0 +1,37 @@
+# whats-new-071: 0.7.1's highlights, in the release notes (docs/release_notes/0.7.1.md) and on the launcher's What's new card (port/settings/features/launcher_onboard.cpp kNews): see tools/port/gen_lang.py
+
+Day and night: outdoor places get sunsets and starry skies, by your clock or on a cycle.
+Jour et nuit : dehors, couchants et ciels étoilés, à votre heure ou en cycle.
+
+Legend, a new difficulty above Expert, for anyone who wants the hardest TTYD yet.
+Légende, une nouvelle difficulté au-dessus d'Expert, pour qui veut le TTYD le plus dur à ce jour.
+
+Online: play again with friends without a code, less delay, and each other's battle menus.
+En ligne : rejouez entre amis sans code, avec moins de délai et les menus de combat des autres.
+
+New in the Wardrobe: Gold for a complete Journal, Ice Mario, Ice Luigi and Peach's ponytail.
+Nouveau dans la Garde-robe : Or pour un Journal complet, Mario de glace, Luigi de glace et la queue-de-cheval de Peach.
+
+Luigi, Peach and Bowser play in Super Paper Mario's own poses, from your own copy.
+Luigi, Peach et Bowser jouent avec leurs poses de Super Paper Mario, depuis votre propre copie.
+
+Star Finder, Dazzle's new badge, chimes near the Star Pieces and Shine Sprites you've missed.
+Le Détecteur d'étoiles, nouveau badge de Sabrillin, tinte près des Morceaux d'étoile et Soleils qui vous manquent.
+
+The randomizer can hide more badges, partners and Crystal Stars, and open-world dead ends are fixed.
+Le mode aléatoire peut cacher plus de badges, de partenaires et de Gemmes Étoiles, et des impasses du monde ouvert sont corrigées.
+
+The remake's rooms, from your own copy, get its cameras, paper shadows and footprints.
+Les salles du remake, depuis votre propre copie, ont ses caméras, ses ombres de papier et ses traces de pas.
+
+The Partner wheel opens on L, as in the remake.
+La roue des partenaires s'ouvre avec L, comme dans le remake.
+
+Music packs, and HD texture packs for your linked games.
+Des packs de musique, et des packs de textures HD pour vos jeux liés.
+
+Battles and high refresh rates run smoother.
+Les combats et les hautes fréquences sont plus fluides.
+
+No more crashes at choices, and iPhone plays EU and JP discs.
+Plus de plantages lors des choix, et l'iPhone lit les disques EU et JP.

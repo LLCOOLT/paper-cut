@@ -1,0 +1,22 @@
+# Merluvlee's hint log (port/include/port/hint_log.h): the Journal's Notes book's row and book, and the Remake rule. An English line, then its translation, then a blank line.
+
+Merluvlee's hints
+Merluvlees Hinweise
+
+The Star Piece and Shine Sprite hints Merluvlee has told you, checked off once found.
+Die Hinweise auf Sternsplitter und Insignien, die Merluvlee dir gegeben hat, abgehakt, sobald gefunden.
+
+Merluvlee hasn't told you any yet. She reads the cards in the Rogueport Sewers.
+Merluvlee hat dir noch keine gegeben. Sie liest die Karten in der Kanalisation von Rohlingen.
+
+Up and down: a hint. Left and right: Star Pieces or Shine Sprites. {A}: her next words. {B}: back.
+Hoch und runter: ein Hinweis. Links und rechts: Sternsplitter oder Insignien. {A}: ihre nächsten Worte. {B}: zurück.
+
+Up and down: a hint. Left and right: Star Pieces or Shine Sprites. {B}: back.
+Hoch und runter: ein Hinweis. Links und rechts: Sternsplitter oder Insignien. {B}: zurück.
+
+Remake: Merluvlee's hints
+Remake: Merluvlees Hinweise
+
+Merluvlee never sells the same Star Piece or Shine Sprite hint twice on a file, even after you leave her room.
+Merluvlee verkauft denselben Hinweis auf einen Sternsplitter oder eine Insignie nie zweimal pro Spielstand, auch nicht, nachdem du ihren Raum verlassen hast.

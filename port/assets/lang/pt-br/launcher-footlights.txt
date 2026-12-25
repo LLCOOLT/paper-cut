@@ -80,3 +80,6 @@ Como os mods funcionam
 
 Link or change your games on the Play page.
 Vincule ou troque seus jogos na página Jogar.
+
+File %d on the memory card has changed since you left off here. Continue goes back to where you left off, and your next save then replaces the changed file.
+O Arquivo %d do cartão de memória mudou desde que você parou aqui. Continuar volta para onde você parou, e seu próximo save substitui então o arquivo alterado.

@@ -63,9 +63,6 @@ Faixas da Jukebox
 Heard on this file
 Ouvidas neste save
 
-Remake: a share per Shine Sprite found
-Remake: uma parte por Shine Sprite encontrado
-
 Every track
 Todas as faixas
 

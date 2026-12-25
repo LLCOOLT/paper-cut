@@ -500,8 +500,12 @@ static int fieldFree(void) {
            !winCheck() && marioChkKey() && marioChkCtrl();
 }
 
+int portMarioYTransforms(void); /* mario_motion.c */
+
 static int buttonNow(int button) {
-    return button == PORT_POU_HELD || (button == PORT_POU_IN_FIELD && fieldFree());
+    /* (in the field Y is the game's own on a boat or plane panel: an achievement's toast up there took the press,
+       its Options opened and Mario never took off, gm_achv_chapter7's Plane Mode in tik_04) */
+    return button == PORT_POU_HELD || (button == PORT_POU_IN_FIELD && fieldFree() && !portMarioYTransforms());
 }
 
 static void hotBox(Hot* h, float x, float y, float w, float h2) {

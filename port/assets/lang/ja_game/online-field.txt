@@ -1,0 +1,7 @@
+# Playing together online: Mario's player away, a list only the host's screen has (statesync_party_pc.inc)
+
+You play Mario until they're back.
+もどるまで　あなたが　マリオです
+
+The host makes this choice.
+ここは　ホストが　えらびます

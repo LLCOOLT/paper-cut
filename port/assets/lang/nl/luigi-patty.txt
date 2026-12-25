@@ -3,3 +3,38 @@
 
 A Spania stacked like a burger.\nHe was on Luigi's adventure\ntoo. The book just forgot him.
 Een Spania, gestapeld als een burger.\nHij was ook op Luigi's avontuur.\nHet boek is hem gewoon vergeten.
+
+# Patty's moves, help and Tattle (luigi_patty_pc.c kText). Patty is our own name and stays "Patty"; Spania stays in English.
+
+Patty
+Patty
+
+Spin Hop
+Draaisprong
+
+Spins up and hops onto a foe.\nTime it right to hop again.
+Draait op en springt op een vijand.\nGoed getimed springt hij nog eens.
+
+Press <icon PAD_A 0.6 1 2 6> just as Patty\nlands!
+Druk op <icon PAD_A 0.6 1 2 6> net als Patty\nlandt!
+
+Top Spin
+Tolspin
+
+Revs up and whirls through\nevery foe on the ground.
+Komt op toeren en wervelt door\nelke vijand op de grond.
+
+Press <icon BUTTON_L 0.6 1 2 6> and <icon BUTTON_R 0.6 1 2 6> together\nwhen the gauge is high!
+Druk tegelijk op <icon BUTTON_L 0.6 1 2 6> en <icon BUTTON_R 0.6 1 2 6>\nals de meter hoog staat!
+
+Layer Toss
+Laagjesworp
+
+Flings his rings at foes. The\nlast, the bun, lowers Defense.
+Slingert zijn ringen. De laatste,\nhet broodje, verlaagt Verdediging.
+
+Steer the sight onto the foe\nwith <icon STICK 0.6 0 12 -6>!
+Stuur het vizier op de vijand\nmet <icon STICK 0.6 0 12 -6>!
+
+That's Patty. He's a Spania...\nstacked up like a burger?\n<k>\n<p>\nHe says he went on Luigi's\nadventure too, but Luigi's book\nnever mentions him.\n<k>\n<p>\nHe rides like Yoshi does. Walk\nand press <icon PAD_X_ON 0.5 -20 35 -10>, and he'll spin\nyou right over a gap!\n<k>
+Dat is Patty. Hij is een Spania...\nopgestapeld als een burger?\n<k>\n<p>\nHij zegt dat hij ook op Luigi's\navontuur was, maar Luigi's boek\nnoemt hem nergens.\n<k>\n<p>\nJe rijdt op hem als op Yoshi. Loop\nen druk op <icon PAD_X_ON 0.5 -20 35 -10>, dan draait hij\nje zo over een gat!\n<k>

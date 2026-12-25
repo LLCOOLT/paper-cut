@@ -11,7 +11,7 @@ Paper Cut badge set
 Paper Cut-badgeset
 
 Twelve new badges, each mixing two or three of the game's, sold by a Toad in Rogueport's plaza after the prologue. A save holding them no longer works on a GameCube.
-Twaalf nieuwe badges, elk een mix van twee of drie van het spel, verkocht door een Toad op het plein van Rogueport na de proloog. Een opslag met deze badges werkt niet meer op een GameCube.
+Twaalf nieuwe badges, elk een mix van twee of drie van het spel, verkocht door een Toad op het plein van Boevechem na de proloog. Een opslag met deze badges werkt niet meer op een GameCube.
 
 Paper Cut badges
 Paper Cut-badges
@@ -44,7 +44,7 @@ Badge
  (%d BP, %d munten)
 
 Make a badge out of up to four of the game's badges: it does all they do, for the BP they cost together (one less for each past the first). The Paper Cut merchant in Rogueport's plaza sells it.
-Maak een badge uit maximaal vier badges van het spel: hij doet alles wat zij doen, voor de BP die ze samen kosten (één minder voor elke na de eerste). De Paper Cut-koopman op het plein van Rogueport verkoopt hem.
+Maak een badge uit maximaal vier badges van het spel: hij doet alles wat zij doen, voor de BP die ze samen kosten (één minder voor elke na de eerste). De Paper Cut-koopman op het plein van Boevechem verkoopt hem.
 
 Effect
 Effect

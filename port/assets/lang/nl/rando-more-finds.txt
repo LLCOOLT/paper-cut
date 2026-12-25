@@ -1,0 +1,88 @@
+# rando-more-finds: the randomizer's More finds and More partners (rando_more_finds.cpp, port/src/common/rando_pool_pc.c); see tools/port/gen_lang.py
+
+More finds
+Meer vondsten
+
+More partners
+Meer partners
+
+Shop finds
+Vondsten in winkels
+
+Pit and Dazzle
+Kerker en Dazzle
+
+PM64 badges
+PM64-badges
+
+A Crystal Star can be anywhere, and a chapter's end gives something else. Only in Paper Cut's open world.
+Een Crystal Star kan overal zijn, en het einde van een hoofdstuk geeft iets anders. Alleen in de open wereld van Paper Cut.
+
+The badges Paper Cut adds can be found anywhere.
+De badges die Paper Cut toevoegt kunnen overal liggen.
+
+The badges you made in the badge maker can be found anywhere.
+De badges die je zelf maakte kunnen overal liggen.
+
+Paper Mario 64's badges can be found anywhere.
+De badges van Paper Mario 64 kunnen overal liggen.
+
+A shop's shelf can hold any find, sold once. What you need to finish costs nothing there.
+Een winkelplank kan elke vondst bevatten, één keer te koop. Wat je nodig hebt om te winnen is daar gratis.
+
+The Pit of 100 Trials' and Dazzle's rewards take part, never with anything you need to finish.
+De beloningen van de Honderdlagenkerker en Dazzle doen mee, nooit met iets wat je nodig hebt om te winnen.
+
+Each Paper Mario 64 partner waits somewhere, and joins once found.
+Elke partner uit Paper Mario 64 wacht ergens en sluit zich aan zodra je hem vindt.
+
+Each Pixl waits somewhere, and joins once found.
+Elke Pixl wacht ergens en sluit zich aan zodra je hem vindt.
+
+Each of Luigi's partners waits somewhere, and joins Luigi once found.
+Elke partner van Luigi wacht ergens en sluit zich bij Luigi aan zodra je hem vindt.
+
+Kersti waits somewhere, and joins once found.
+Kersti wacht ergens en sluit zich aan zodra je haar vindt.
+
+More things the randomizer hides, and more places for them.
+Meer dingen die de randomizer verstopt, en meer plekken ervoor.
+
+Partners to find around the world.
+Partners om in de wereld te vinden.
+
+Link your Paper Mario 64 first: Settings, Games and mods.
+Koppel eerst je Paper Mario 64: Instellingen, Spellen en mods.
+
+Link your Super Paper Mario first: Settings, Games and mods.
+Koppel eerst je Super Paper Mario: Instellingen, Spellen en mods.
+
+Link your Paper Mario: Sticker Star first: Settings, Games and mods.
+Koppel eerst je Paper Mario: Sticker Star: Instellingen, Spellen en mods.
+
+Turn on Paper Cut's open world first.
+Zet eerst de open wereld van Paper Cut aan.
+
+Not on this device
+Niet op dit apparaat
+
+This seed holds things from %s, not on this device. They show as Mysteries and are kept; the seed can be finished without them.
+Deze seed bevat dingen uit %s, niet op dit apparaat. Ze verschijnen als mysterie en blijven bewaard; je kunt zonder ze winnen.
+
+%s was found! They join once %s is linked.
+%s gevonden! Sluit zich aan zodra %s gekoppeld is.
+
+%s was found! They join once they're turned on in the settings.
+%s gevonden! Sluit zich aan zodra dit in de instellingen aanstaat.
+
+%s was found! They wait until %s is back.
+%s gevonden! Wacht tot %s terug is.
+
+A partner from %s, who joins once it is linked.
+Een partner uit %s, die meegaat zodra het gekoppeld is.
+
+Paper Mario 64 partner
+Partner uit Paper Mario 64
+
+You got %s!
+Je hebt %s gekregen!

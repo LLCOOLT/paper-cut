@@ -1,0 +1,235 @@
+# Friends: their pages, the question, the room of two (port/src/aurora/pause_friends_aurora.inc, port/src/common/friends_pc.c), in Русский: an English line, then its translation, then a blank line.
+
+Play with %s
+Играть с: %s
+
+Open the room
+Открыть комнату
+
+You host, on your adventure: they come in the same way, with no code.
+Хозяин ты, в твоём приключении: к тебе войдут так же, без кода.
+
+Wait for them
+Подождать
+
+It asks again every 20 seconds until they're there.
+Спрашивает каждые 20 секунд, пока друг не придёт.
+
+Asks once more for your friend.
+Ещё раз спрашивает о друге.
+
+Back to your own game.
+Назад в свою игру.
+
+%s wants to be friends
+%s хочет дружить
+
+{A} opens their page: Add as friend is the yes.
+{A} открывает страницу: «Добавить в друзья» и есть «да».
+
+Play together, mute them, or remove them.
+Играть вместе, заглушить или убрать.
+
+Not finished: the line dropped as you became friends. It's done by itself when you next play together.
+Не закончено: связь оборвалась, когда вы становились друзьями. Всё завершится само, когда снова сыграете вместе.
+
+Choose someone in the room, then Add as friend.
+Выбери кого-нибудь в комнате, потом «Добавить в друзья».
+
+Played before...
+Играли раньше...
+
+Played before
+Играли раньше
+
+People you've played with online: their room again, or a letter.
+Те, с кем ты играл по сети: снова их комната или письмо.
+
+Their emotes, arrows, calls and letters don't reach you. They aren't told.
+Эмоции, стрелки, вызовы и письма до тебя не доходят. Никто об этом не узнает.
+
+Remove friend
+Убрать из друзей
+
+They can't call you, write to you or open your room together any more. They aren't told.
+Больше ни вызовов, ни писем, ни общей комнаты. Никто об этом не узнает.
+
+Add as friend
+Добавить в друзья
+
+They asked you: {A} says yes.
+Тебя спросили: {A} значит «да».
+
+Asked. It's done once they say yes too.
+Вопрос отправлен. Готово, когда там тоже ответят «да».
+
+You're friends: play together from Friends, with no code.
+Вы друзья: играйте вместе через «Друзья», без кода.
+
+They need Paper Cut 0.7.1 to be friends.
+Там нужен Paper Cut 0.7.1.
+
+Friends are made between a host and a guest: do it when one of you hosts.
+Друзьями становятся хозяин и гость: сделайте это, когда один из вас хозяин.
+
+Not on this connection: play in a room with a code.
+Не при этом соединении: играйте в комнате с кодом.
+
+Then you play together with no code. They're asked too, and only your two devices know.
+Потом вы играете вместе без кода. Спросят обоих, и знают об этом только ваши два устройства.
+
+They go back to their own adventure, and can't come back in this time.
+Вернётся в своё приключение и в этот раз уже не войдёт.
+
+Remove and close
+Убрать и закрыть
+
+Removed, and the room is closed to new players: only those who were in it can come back.
+Игрок убран, комната закрыта для новых: вернуться может только тот, кто в ней уже был.
+
+The same person?
+Тот же человек?
+
+%s is on your friends list already.
+%s уже есть в твоём списке друзей.
+
+Yes, the same person
+Да, тот же человек
+
+The one on your list is replaced by this one.
+Запись в списке заменится этой.
+
+No, someone else
+Нет, кто-то другой
+
+Both are on your list.
+В списке будут оба.
+
+New players
+Новые игроки
+
+Kept out: only those who have been in this room can come in. Those who are here stay.
+Не войдут: войти может только тот, кто уже был в этой комнате. Кто здесь, остаётся.
+
+Kept out
+Не войдут
+
+Let in
+Войдут
+
+Left and right (or {A}) turn the page.
+Влево и вправо (или {A}) листают страницы.
+
+{B} goes back.
+{B} назад.
+
+Here now
+Сейчас здесь
+
+Not finished
+Не закончено
+
+Played today
+Играли сегодня
+
+Played yesterday
+Играли вчера
+
+Played %d days ago
+Играли %d дн. назад
+
+Asked
+Спросили
+
+Asked you
+Спрашивает тебя
+
+You said yes.
+Ты ответил «да».
+
+Asked: it's done once they say yes too.
+Вопрос отправлен: готово, когда там тоже ответят «да».
+
+Removed.
+Убрано.
+
+Opening your room with %s...
+Открываем твою комнату с: %s...
+
+Looking for %s...
+Ищем: %s...
+
+This isn't %s's room.
+Это не комната игрока %s.
+
+%s isn't there yet.
+%s: ещё не в комнате.
+
+Asking again in %d seconds.
+Снова через %d с.
+
+Someone else opened it. You weren't let into their game.
+Её открыл кто-то другой. В его игру тебя не впустили.
+
+Open the room and they can come in, or wait for them.
+Открой комнату, чтобы к тебе вошли, или подожди.
+
+Room open: waiting for %s.
+Комната открыта: ждём %s.
+
+They choose to play with you on their Multiplayer page: no code needed.
+Достаточно выбрать игру с тобой на странице «Мультиплеер»: код не нужен.
+
+Kept on this device only.
+Хранится только на этом устройстве.
+
+No friends yet. In a room: Players, choose them, then Add as friend.
+Друзей пока нет. В комнате: «Игроки», выбери кого-нибудь, потом «Добавить в друзья».
+
+Show QR code
+Показать QR-код
+
+Your friend scans it with their phone, and Paper Cut opens on this room.
+Друг сканирует его телефоном, и Paper Cut открывается в этой комнате.
+
+Scan to join
+Сканируй и входи
+
+Your friend scans this with their phone's camera, and Paper Cut opens on this room.
+Друг сканирует это камерой телефона, и Paper Cut открывается в этой комнате.
+
+Not shown while Streamer mode is on.
+Не показывается в режиме стримера.
+
+This is you: your seat, your computer and your connection.
+Это ты: твоё место, компьютер и связь.
+
+{A} opens their page: friends, mute and more.
+{A} открывает страницу: друзья, заглушить и другое.
+
+You're friends already.
+Вы уже друзья.
+
+Your friends list is full: remove someone first.
+Список друзей полон: сначала убери кого-нибудь.
+
+It can't be saved on this device now.
+Сейчас это нельзя сохранить на этом устройстве.
+
+That player isn't here any more.
+Этого игрока здесь уже нет.
+
+Not finished yet: play together once by code.
+Ещё не закончено: сыграйте раз вместе по коду.
+
+Be friends with %s? You can then play together without a code.
+Дружить с %s? Потом вы сможете играть вместе без кода.
+
+Is this the same %s as in your friends list?
+Это тот же игрок %s, что в списке друзей?
+
+Someone else
+Кто-то другой
+
+You and %s are friends now.
+Ты и %s теперь друзья.

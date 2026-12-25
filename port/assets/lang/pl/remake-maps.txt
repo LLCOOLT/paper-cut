@@ -13,8 +13,8 @@ Pomieszczenia z rurami z Director's Cut w kanałach otwierają się z pomieszcze
 The remake's pipe room
 Pomieszczenie z rurami z remake'u
 
-The sewers' two warp pipe rooms, with the pipes to the towns of chapters 1, 2, 5 and 6, get the rest of the remake's pipe room: a pipe to Rogueport once chapter 1 is over, and one to the town of chapters 3, 4 and 7 each once that chapter is over.
-Dwa pomieszczenia z rurami teleportacyjnymi w kanałach, z rurami do miast rozdziałów 1, 2, 5 i 6, dostają resztę pomieszczenia z rurami z remake'u: rurę do Rogueport po rozdziale 1 i po jednej do miasta rozdziałów 3, 4 i 7 po ukończeniu danego rozdziału.
+The sewers' two warp pipe rooms as in the remake: a numbered pipe to each chapter's town and one back there, open once that chapter is over, and a pipe to Rogueport by a blue switch.
+Dwa pomieszczenia z rurami teleportacyjnymi w kanałach jak w remake'u: numerowana rura do miasta każdego rozdziału i druga z powrotem, otwarte po ukończeniu tego rozdziału, oraz rura do Rogueport po wciśnięciu niebieskiego przełącznika.
 
 The remake's shortcut pipes
 Rury skrótów z remake'u
@@ -37,8 +37,8 @@ Rury na długie spacery tam i z powrotem: Twilight Town i Creepy Steeple w obie 
 Keelhaul Key and the Grotto
 Keelhaul Key i Grotto
 
-Jump stands between the castaways' camp and Skull Rock once Bobbery has joined, the Pirate's Grotto's floating barrels back after chapter 5 (two, as in the remake), and the jungle's Fuzzies stay. The barrels and the Fuzzies from the next room.
-Platformy do skakania między obozem rozbitków a Skull Rock, gdy Bobbery dołączy, pływające beczki w Pirate's Grotto z powrotem po rozdziale 5 (dwie, jak w remake'u), a Fuzzy w dżungli zostają. Beczki i Fuzzy od następnego pomieszczenia.
+Jump stands between the castaways' camp and Skull Rock once Bobbery has joined, the Pirate's Grotto's floating barrels back after chapter 5 (two, as in the remake), and the jungle's Fuzzies stay. After chapter 5, Sushie can also swim from the Grotto's hidden dock, where Cortez's ship lay, out to the beach. The barrels, the Fuzzies and that way out from the next room.
+Platformy do skakania między obozem rozbitków a Skull Rock, gdy Bobbery dołączy, pływające beczki w Pirate's Grotto z powrotem po rozdziale 5 (dwie, jak w remake'u), a Fuzzy w dżungli zostają. Po rozdziale 5 Sushie może też przepłynąć z ukrytej przystani groty, gdzie stał statek Corteza, na plażę. Beczki, Fuzzy i ta droga od następnego pomieszczenia.
 
 Jump down the Steeple's stairs
 Skakanie ze schodów Steeple
@@ -55,8 +55,8 @@ W rozdziale 7 wskazówka z Petalburg wystarcza za tę z Twilight Town: Glitzvill
 New Save and Heart Blocks
 Nowe Save i Heart Blocks
 
-The Save Blocks and Heart Blocks the remake added: Boggly Woods, Twilight Trail, the Steeple, the Pirate's Grotto, the Excess Express, Riverside Station, the X-Naut Fortress and the Palace of Shadow.
-Save Blocks i Heart Blocks dodane w remake'u: Boggly Woods, Twilight Trail, Steeple, Pirate's Grotto, Excess Express, Riverside Station, X-Naut Fortress i Palace of Shadow.
+The Save Blocks and Heart Blocks the remake added: the Pit of 100 Trials' entrance, Boggly Woods, Twilight Trail, the Steeple, the Pirate's Grotto, the Excess Express, Riverside Station, the X-Naut Fortress and the Palace of Shadow.
+Save Blocks i Heart Blocks dodane w remake'u: wejście do Pit of 100 Trials, Boggly Woods, Twilight Trail, Steeple, Pirate's Grotto, Excess Express, Riverside Station, X-Naut Fortress i Palace of Shadow.
 
 New ambush battles
 Nowe walki z zasadzki
@@ -76,8 +76,8 @@ Dokąd chcesz się udać?
 Stay here
 Zostań tutaj
 
-Stop at Riverside Station on the way?
-Zatrzymać się po drodze na Riverside Station?
+Stop at Riverside Station\non the way?
+Zatrzymać się po drodze\nna Riverside Station?
 
 Stop at Riverside
 Zatrzymaj się w Riverside
@@ -101,7 +101,7 @@ Pleasure doing business!\nAnything else catch your eye?<k>
 Miło robić interesy!\nCoś jeszcze wpadło ci w oko?<k>
 
 Sorry, pal, I'm all sold out!\nCatch me in Rogueport later.<k>
-Sorki, kolego, wszystko sprzedane!\nZłap mnie później w Rogueport.<k>
+Sorki, kolego, wyprzedane!\nZłap mnie później w Rogueport.<k>
 
 Phew, you made it through!\nI've got supplies for the\nrest of the trip.<k>
 Uff, udało ci się przejść!\nMam zapasy na\nresztę drogi.<k>

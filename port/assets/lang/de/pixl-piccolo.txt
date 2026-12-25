@@ -31,4 +31,4 @@ Lifts every curse from Mario and Piccolo and powers up Mario's attack.
 Löst alle Flüche von Mario und ihr selbst und stärkt Marios Angriff.
 
 A song can't move that.\n%s or %s could,\nfrom the Start menu's Pixl rows.<k>
-Ein Lied bewegt das nicht.\n%s oder %s schon:\nim Startmenü, Pixl-Zeilen.<k>
+Ein Lied bewegt das nicht, aber\n%s oder %s:\nStartmenü, Pixl-Zeilen.<k>

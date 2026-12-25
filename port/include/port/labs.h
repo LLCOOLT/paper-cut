@@ -33,6 +33,8 @@ int portLabOnAtStart(const char* id, const char* userPath);
  * (settings_layout.cpp's kOwnRow) gets that row off once when its old switch (lab_<id>) was off, so graduating
  * changes nobody's game. */
 void portLabsCarryOver(void);
+/* the settings.txt read had a lab_ line of the player's: a build with Labs wrote it (0.5.1 and older had none) */
+int portSettingsFileHadLabs(void);
 /* 1: still tagged "Experimental" (a LAB line, not yet a FEATURE) */
 int portExperimental(const char* id);
 

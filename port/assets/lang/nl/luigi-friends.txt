@@ -16,3 +16,179 @@ Een Dayzee-theaterproducent.\nGelooft in jou. Gelooft in\niedereen. Kan er niets
 
 A little Smorg from the white\nruin. Sees what's hidden.\nStartles easily. Very easily.
 Een kleine Smorg uit de witte\nruïne. Ziet wat verborgen is.\nSchrikt snel. Heel snel.
+
+# Ultra moves (12-17): Jerry's Demolition, Torque's Shell Drop
+
+Demolition
+Sloopwerk
+
+Goes off through a foe's armor:\nits Defense drops for 2 turns.
+Ontploft door het pantser van een\nvijand: Verdediging 2 beurten lager.
+
+Press the buttons as they\nappear to pack the charge!
+Druk de knoppen in zodra ze\nverschijnen om de lading\naan te stampen!
+
+Shell Drop
+Schildval
+
+Drops out of the rafters onto\none foe. Flyers and spikes too.
+Valt van boven op één vijand.\nOok vliegers en stekels.
+
+Press <icon PAD_A 0.6 1 2 6> just as\nTorque hits!
+Druk op <icon PAD_A 0.6 1 2 6> net als\nTorque inslaat!
+
+# Luigi's partners (12-17): their names, moves, help and action command lines (port/src/common/luigi_*_pc.c kText).
+# Partner names stay in English (GLOSSARY.md); keep tags like <icon PAD_A ...>, <k> and <p> as they are.
+
+Blooey
+Blooey
+
+Torpedo
+Torpedo
+
+Winds up and shoots head first\nat one foe, then bounces off.
+Neemt aanloop en schiet met zijn\nkop op een vijand af en stuitert terug.
+
+Hold the Control Stick left to\nwind him up. Let go when the\nstar lights up!
+Houd de stick naar links om\nhem op te winden. Laat los als\nde ster oplicht!
+
+Ink Squirt
+Inktstraal
+
+Inks every foe on the ground:\nthey get dizzy and can miss.
+Spuit inkt op elke vijand op de grond:\nze worden duizelig en missen soms.
+
+Tentacle Hold
+Tentakelgreep
+
+Wraps one foe up tight: it can't\nmove for a turn (two at Ultra).
+Wikkelt een vijand in: hij kan een\nbeurt niets (twee op ultraniveau).
+
+Press <icon PAD_A 0.6 1 2 6> just as his\ntentacles close around\nthe foe!
+Druk op <icon PAD_A 0.6 1 2 6> net als zijn\ntentakels zich om de\nvijand sluiten!
+
+Ink Read
+Inktlezing
+
+Reads one foe out loud. Its HP\nshows from then on.
+Leest een vijand hardop voor. Zijn HP\nis vanaf dan te zien.
+
+Jerry
+Jerry
+
+Lit Fuse
+Brandend lontje
+
+Walks his lit fuse up to a foe\nand goes off. Spikes or not.
+Loopt met brandend lontje naar een\nvijand en ontploft. Stekels of niet.
+
+Hold <icon PAD_A 0.6 1 2 6> and let go when the\nfuse meter lights up!
+Houd <icon PAD_A 0.6 1 2 6> ingedrukt en laat los als\nde lontmeter oplicht!
+
+Big Bang
+Oerknal
+
+Jerry swells up and bursts,\ncatching every foe in the blast.
+Jerry zwelt op en barst: de knal\nraakt elke vijand.
+
+Press <icon PAD_A 0.6 1 2 6> as fast as you can to\nfill the blast gauge!
+Druk zo snel je kunt op <icon PAD_A 0.6 1 2 6> om\nde knalmeter te vullen!
+
+Jerry winds himself up and\ncharges Mario's next attack.
+Jerry windt zichzelf op en laadt\nMario's volgende aanval op.
+
+Rotate <icon STICK 0.6 0 12 -6> until the fuse\ncatches!
+Draai <icon STICK 0.6 0 12 -6> tot het lontje\nvlam vat!
+
+Torque
+Torque
+
+Shell Slide
+Schildglijder
+
+Slides through every foe on the\nground. Flips shelled foes over.
+Glijdt door elke vijand op de grond.\nSchildvijanden gaan op hun rug.
+
+Wrench Work
+Sleutelwerk
+
+Tunes Mario up with his wrench.\nPress the buttons shown for HP.
+Stelt Mario bij met zijn sleutel.\nDruk de getoonde knoppen voor HP.
+
+Spike Guard
+Stekelschild
+
+Bristles over Mario: a foe that\nlands on him meets the spikes.
+Zet zijn stekels op boven Mario: wie\nop hem landt, raakt de stekels.
+
+Press <icon PAD_A 0.6 1 2 6> when Torque's\nshell glints!
+Druk op <icon PAD_A 0.6 1 2 6> als het schild\nvan Torque blinkt!
+
+<system>\n<col 0000ffff>Tune-up</col>: stand by a broken\nmachine and press <icon PAD_X_ON 0.5 -20 35 -10>. Torque gets\nunder it with his wrench.\n<k>\n<p>\nTap <icon PAD_A 0.6 -20 34 -10> to keep him working\nuntil the gauge fills. A machine\nyou've fixed stays fixed.\n<k>
+<system>\n<col 0000ffff>Onderhoud</col>: ga bij een kapotte\nmachine staan en druk op <icon PAD_X_ON 0.5 -20 35 -10>.\nTorque gaat eronder met de sleutel.\n<k>\n<p>\nTik op <icon PAD_A 0.6 -20 34 -10> om hem te laten werken\ntot de meter vol is. Wat je hebt\nhersteld, blijft hersteld.\n<k>
+
+Hayzee
+Hayzee
+
+Soft Shoe
+Soepele pas
+
+A little footwork: hop over and\ntap one foe with a heel.
+Wat voetenwerk: hupt erheen en\ntikt een vijand aan met zijn hak.
+
+Press <icon PAD_A 0.6 1 2 6> just as he lands!
+Druk op <icon PAD_A 0.6 1 2 6> net als hij landt!
+
+Sings every foe a slow, soft\nsong. Sleepy ones nod off.
+Zingt elke vijand een traag, zacht\nliedje. Slaperige vijanden dutten in.
+
+Press <icon PAD_A 0.6 1 2 6> on each beat,\nas the signals light up!
+Druk op <icon PAD_A 0.6 1 2 6> op elke tel,\nals de signalen oplichten!
+
+The spotlight swings back to\nMario: he gets another move.
+De spot zwaait terug naar Mario:\nhij krijgt nog een zet.
+
+Press <icon PAD_A 0.6 1 2 6> when the gauge\nswells into the band!
+Druk op <icon PAD_A 0.6 1 2 6> als de meter\ntot in de band zwelt!
+
+The crowd sings along, hitting\nevery foe. More crowd, more hit.
+Het publiek zingt mee en raakt elke\nvijand. Meer publiek, harder raak.
+
+Mash <icon PAD_A 0.6 1 2 6> to get the crowd\nsinging!
+Ram op <icon PAD_A 0.6 1 2 6> om het publiek\nte laten zingen!
+
+Lie Low
+Gedekt houden
+
+Lights off the Grass: the next\nhit on him misses. Once an act.
+Licht uit in het gras: de volgende\naanval op hem mist. Eens per akte.
+
+Sing it back:
+Zing het na:
+
+Screamy
+Screamy
+
+Swarm
+Zwerm
+
+Screamy darts at one foe, again\nand again: a hit for every light.
+Screamy schiet steeds weer op een\nvijand af: een treffer per lampje.
+
+Press <icon PAD_A 0.6 1 2 6> each time a light\ncomes on!
+Druk op <icon PAD_A 0.6 1 2 6> telkens als er\neen lampje aangaat!
+
+Scream
+Gil
+
+A scream so loud that foes may\nrun away, or freeze for a turn.
+Een gil zo hard dat vijanden kunnen\nvluchten, of een beurt verstijven.
+
+Hold <icon PAD_A 0.6 1 2 6> to fill the gauge, but\nlet go while the button is down!
+Houd <icon PAD_A 0.6 1 2 6> ingedrukt om de meter te vullen,\nmaar laat los terwijl de knop omlaag is!
+
+Shade
+Schaduw
+
+Hides Mario in Screamy's shadow:\nfoes may miss him for a turn.
+Verstopt Mario in Screamy's schaduw:\nvijanden kunnen hem een beurt missen.

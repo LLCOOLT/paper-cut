@@ -166,11 +166,11 @@ Whacka
 That's Whacka! He came all the way down here?<p>Max HP is 108, Attack is 10, and Defense is 1.<p>He butts, he shakes the whole floor, and once a fight he snacks on one of his own bumps!<p>Hit him hard and finish it fast, Mario!<k>
 Это Whacka! Он спустился аж сюда?<p>Макс. HP — 108, атака — 10, защита — 1.<p>Он бодается, трясёт весь этаж, а раз за бой перекусывает одной из своих шишек!<p>Бей его сильно и заканчивай быстро, Марио!<k>
 
-Whacka! You made it all the way down? Whacka followed the bumps in the rock.<p>Whacka is strong down here. Want to see? Want to fight Whacka?<o>
-Whacka! Ты дошёл до самого низа? Whacka шёл по шишкам в скале.<p>Здесь внизу Whacka сильный. Хочешь посмотреть? Хочешь сразиться с Whacka?<o>
+Whacka! You made it all the way down? Whacka followed the bumps in the rock.<p>Whacka is strong down here. Give Whacka a whack with your hammer, and Whacka will play with you!<k>
+Whacka! Ты дошёл до самого низа? Whacka шёл по шишкам в скале.<p>Здесь внизу Whacka сильный. Стукни Whacka молотом, и Whacka поиграет с тобой!<k>
 
-Whacka will wait. Whacka is good at waiting.<k>
-Whacka подождёт. Whacka умеет ждать.<k>
+Whacka! Ow! Whacka felt that!<p>Whacka likes it! Let's play, let's play! Whacka will show you how strong Whacka is!<k>
+Whacka! Ай! Whacka почувствовал!<p>Whacka нравится! Давай играть, давай играть! Whacka покажет, какой Whacka сильный!<k>
 
 Whacka! Ow ow ow... That was a good fight. Take a bump, it fell off just now.<p>Whacka goes home to the island now. Whacka's bumps grow back fast there, you'll see!<k>
 Whacka! Ой-ой-ой... Хороший был бой. Возьми шишку, она только что отвалилась.<p>Теперь Whacka идёт домой на остров. Там шишки Whacka быстро отрастают, вот увидишь!<k>
@@ -693,3 +693,15 @@ open
 
 closed
 закрыто
+
+Well, look who's here! You've been to the bottom of this Pit and back!<p>For somebody like that, my work is free. Shall I send you straight down to floor 50?<o>
+Ба, кто к нам пришёл! Самое дно Pit вам уже знакомо!<p>Для таких гостей — бесплатно. Отправить вас прямо на 50-й этаж?<o>
+
+Floor 50, coming right up! Hold on tight!<k>
+50-й этаж, сию минуту! Держитесь крепче!<k>
+
+No rush at all. I'll be right here if you change your mind.<k>
+Спешить некуда. Если передумаете, я буду здесь.<k>
+
+That's a Mover. For coins, he sends people around the Pit of 100 Trials.<p>You cleared it, so he'll take us to floor 50 for free. Nice perk, Mario!<k>
+Это перевозчик. За монеты он возит всех по Pit of 100 Trials.<p>Pit уже пройден, так что на 50-й этаж — бесплатно. Здорово, Марио!<k>

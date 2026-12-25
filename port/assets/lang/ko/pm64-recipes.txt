@@ -4,8 +4,8 @@
 Tayce T.'s recipes
 Tayce T.의 레시피
 
-With your Paper Mario ROM linked: Zess T. cooks Paper Mario's dishes from its recipes too: Fried Shroom, Hot Shroom, Yummy Meal, Deluxe Feast, Kooky Cookie, Super Soda and more, with their names, descriptions, icons and effects from your ROM. Rowf (Star Haven corner, Rogueport's plaza) sells the Paper Mario ingredients they need. In the Start menu's recipe book. Online only when every player has a ROM linked.
-Paper Mario ROM을 연결하면 Zess T.이(가) Paper Mario의 요리도 레시피대로 만듭니다: Fried Shroom, Hot Shroom, Yummy Meal, Deluxe Feast, Kooky Cookie, Super Soda 등. 이름, 설명, 아이콘, 효과는 ROM에서 가져옵니다. Rowf(Rogueport 광장의 스타 헤이븐 코너)가 필요한 Paper Mario 재료를 팝니다. 시작 메뉴의 요리 리스트에서. 온라인에서는 모든 플레이어가 ROM을 연결했을 때만.
+With your Paper Mario ROM linked: Zess T. cooks Paper Mario's dishes from its recipes too. Their icons and effects come from your ROM, and so do their names and descriptions if it has the game's language; if not, they are Paper Cut's own. Rowf (Star Haven corner, Rogueport's plaza) sells the Paper Mario ingredients they need. In the Start menu's recipe book. Online only when every player has a ROM linked.
+Paper Mario ROM을 연결하면 Zess T.이(가) Paper Mario의 요리도 레시피대로 만듭니다. 아이콘과 효과는 ROM에서 가져옵니다. 이름과 설명도 ROM에 게임의 언어가 있으면 ROM에서 가져오고, 없으면 Paper Cut의 것입니다. Rowf(부랑배 타운 광장의 스타 헤이븐 코너)가 필요한 Paper Mario 재료를 팝니다. 시작 메뉴의 요리 리스트에서. 온라인에서는 모든 플레이어가 ROM을 연결했을 때만.
 
 You can't carry\nany more items!<k>
 아이템을 더는\n가질 수 없어요!<k>

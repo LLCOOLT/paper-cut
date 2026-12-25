@@ -1,0 +1,14 @@
+# The online recording (port/settings/features/net_feel.cpp, port/src/common/net_feel_pc.c), in Dutch: an English line, then its translation, then a blank line.
+# DRAFT, review: pending. Machine-assisted: needs a native speaker's review (docs/TRANSLATING.md).
+
+Online recording
+Online opname
+
+Writes down how each online game feels: delay, stalls and jumps. Numbers only: no names, codes or addresses. It stays on this device: you send it yourself, with Report a problem or from its folder.
+Noteert hoe elk online spel aanvoelt: vertraging, haperingen en sprongen. Alleen getallen: geen namen, codes of adressen. Ze blijft op dit apparaat: je stuurt haar zelf, met Een probleem melden of vanuit de map.
+
+Open the recordings folder
+Map met opnamen openen
+
+how the last online game felt: delay, stalls and jumps (numbers only)
+hoe het laatste online spel aanvoelde: vertraging, haperingen en sprongen (alleen getallen)

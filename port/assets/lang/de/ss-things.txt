@@ -84,6 +84,9 @@ Das sind alle Dinge, die ich habe! Setz sie gut ein.<k>
 More Things are on their way to me. Come back after your next adventure!<k>
 Weitere Dinge sind zu mir unterwegs. Komm nach deinem nächsten Abenteuer wieder!<k>
 
+Just so you know: every Thing is a one-time buy! I have only one of each, and once you use it in battle, it's gone for good.<p>Still want it?<o>
+Nur damit du es weißt: Jedes Ding kannst du nur einmal kaufen! Ich habe nur eins von jedem, und wenn du es im Kampf einsetzt, ist es für immer weg.<p>Willst du es trotzdem?<o>
+
 Sticker Star Things
 Sticker Star-Dinge
 

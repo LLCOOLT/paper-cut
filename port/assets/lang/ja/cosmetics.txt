@@ -85,7 +85,7 @@ Fire Mario
 ファイアマリオ
 
 Ice Mario
-Ice Mario
+アイスマリオ
 
 Random
 ランダム

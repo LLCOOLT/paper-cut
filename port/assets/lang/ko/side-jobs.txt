@@ -19,7 +19,7 @@ Photo assignments
 사진 의뢰
 
 A reporter in Rogueport's plaza hands out photo jobs. Take the picture and he pays for it.
-Rogueport 광장의 기자가 사진 의뢰를 내줍니다. 사진을 찍어 보여 주면 보수를 줍니다.
+부랑배 타운 광장의 기자가 사진 의뢰를 내줍니다. 사진을 찍어 보여 주면 보수를 줍니다.
 
 Merluvlee's readings
 Merluvlee의 점술
@@ -40,7 +40,7 @@ Zess T. posts a dish of the day; brought to her that day, it pays coins, a rare 
 Zess T.가 오늘의 요리를 게시합니다. 그날 안에 가져다주면 코인, 희귀한 재료, 요리사 등급을 받습니다.
 
 A reporter in Rogueport's plaza hands out photo jobs; take the picture and he pays for it.
-Rogueport 광장의 기자가 사진 의뢰를 내줍니다. 사진을 찍어 보여 주면 보수를 줍니다.
+부랑배 타운 광장의 기자가 사진 의뢰를 내줍니다. 사진을 찍어 보여 주면 보수를 줍니다.
 
 In randomizer and Archipelago files, Merluvlee tells where a partner, hammer, boots or curse landed.
 랜덤마이저와 Archipelago 파일에서 Merluvlee가 동료, 해머, 부츠, 저주가 어디 있는지 알려 줍니다.
@@ -52,19 +52,19 @@ The Pianta Parlor's games have medals and a weekly target: read the Parlor's ran
 Pianta Parlor의 게임에는 메달과 주간 목표가 있습니다. Parlor의 랭킹 보드를 확인해 보세요.
 
 Zess T. posts a dish of the day in Rogueport's plaza: bring it to her that day.
-Zess T.가 Rogueport 광장에 오늘의 요리를 게시합니다. 그날 안에 가져다주세요.
+Zess T.가 부랑배 타운 광장에 오늘의 요리를 게시합니다. 그날 안에 가져다주세요.
 
 Needs Zess T.'s kitchen open.
 Zess T.의 주방이 열려 있어야 합니다.
 
 A reporter in Rogueport's plaza pays for pictures: talk to him for a photo job.
-Rogueport 광장의 기자가 사진 값을 쳐줍니다. 말을 걸어 사진 의뢰를 받으세요.
+부랑배 타운 광장의 기자가 사진 값을 쳐줍니다. 말을 걸어 사진 의뢰를 받으세요.
 
 Needs chapter 1 begun.
 챕터 1을 시작해야 합니다.
 
 In a randomizer file, Merluvlee under Rogueport tells where a partner or a key item landed.
-랜덤마이저 파일에서는 Rogueport 지하의 Merluvlee가 동료나 핵심 아이템이 어디 있는지 알려 줍니다.
+랜덤마이저 파일에서는 부랑배 타운 지하의 Merluvlee가 동료나 핵심 아이템이 어디 있는지 알려 줍니다.
 
 Needs a randomizer or Archipelago file.
 랜덤마이저 또는 Archipelago 파일이 필요합니다.
@@ -91,7 +91,7 @@ Front Page
 1면 기사
 
 Finish every photo assignment of Rogueport's reporter.
-Rogueport 기자의 사진 의뢰를 모두 완료하세요.
+부랑배 타운 기자의 사진 의뢰를 모두 완료하세요.
 
 Plane
 비행기
@@ -157,7 +157,7 @@ My cards are quiet... Nothing of that kind waits for you anywhere, dear.
 카드가 조용하구나... 그런 건 어디에도 너를 기다리고 있지 않단다, 얘야.
 
 I see... %s waits close by, in Rogueport or beneath it.
-보인다... %s이(가) 가까이, Rogueport나 그 아래에서 기다리고 있구나.
+보인다... %s이(가) 가까이, 부랑배 타운나 그 아래에서 기다리고 있구나.
 
 I see... %s waits in the lands of chapter %d.
 보인다... %s이(가) 챕터 %d의 땅에서 기다리고 있구나.
@@ -270,8 +270,8 @@ Cook something
 Come back anytime, and bring an appetite!<k>
 언제든 와, 배고픈 채로!<k>
 
-Toads in the plaza: three of them, in Rogueport's plaza.
-광장의 Toad: 세 명, Rogueport 광장에서.
+Two Toads in one shot, on Rogueport's west side.
+부랑배 타운 서쪽의 Toad 두 명을 한 장에.
 
 Professor Frankly, at home among his books.
 책에 둘러싸인 집의 Professor Frankly.
@@ -280,40 +280,40 @@ Merluvlee, the fortune teller under the town.
 마을 아래의 점쟁이 Merluvlee.
 
 Goombas in the wild: two of them, in Petal Meadows.
-야생 Goomba: 두 마리, Petal Meadows에서.
+야생 Goomba: 두 마리, 용용 평원에서.
 
 The Koopas of Petalburg: two in one shot.
-Petalburg의 Koopa: 한 장에 두 마리.
+꽃잎 마을의 Koopa: 한 장에 두 마리.
 
-Punies of the Great Tree: four in one shot.
-Great Tree의 Punies: 한 장에 네 마리.
+Punies of the Great Tree: two in one shot.
+거목의 Punies: 한 장에 두 마리.
 
 Don Pianta himself. Careful!
 Don Pianta 본인. 조심해!
 
 The people of Twilight Town: two in one shot.
-Twilight Town의 주민: 한 장에 두 명.
+어둑어둑 마을의 주민: 한 장에 두 명.
 
-Three Boos in one shot, in Creepy Steeple.
-Creepy Steeple의 Boo 세 마리를 한 장에.
+Three crows in one shot, in Twilight Town.
+어둑어둑 마을의 까마귀 세 마리를 한 장에.
 
 The Bob-ombs of Fahr Outpost: two in one shot.
-Fahr Outpost의 Bob-omb: 한 장에 두 마리.
+땅끝 마을의 Bob-omb: 한 장에 두 마리.
 
 Photo assignment: got it! Show the reporter in Rogueport's plaza.
-사진 의뢰: 찍었다! Rogueport 광장의 기자에게 보여 주자.
+사진 의뢰: 찍었다! 부랑배 타운 광장의 기자에게 보여 주자.
 
 What a shot! It's going on the front page, with your byline. Here's %d coins.
 굉장한 사진이군! 자네 이름을 달고 1면에 실리겠어. 코인 %d개야.
 
 That's every job I had! Take 100 coins more: you're the best photographer in Rogueport.
-내가 가진 일은 이게 전부야! 코인 100개를 더 받아: 자넨 Rogueport 최고의 사진가야.
+내가 가진 일은 이게 전부야! 코인 100개를 더 받아: 자넨 부랑배 타운 최고의 사진가야.
 
 Bylines so far: %d of %d. Come back for the next job!
 지금까지의 기사: %d / %d. 다음 일감은 또 와서 받아가!
 
 The best photographer in Rogueport! Every front page this season was yours.
-Rogueport 최고의 사진가! 이번 시즌 1면은 전부 자네 거였어.
+부랑배 타운 최고의 사진가! 이번 시즌 1면은 전부 자네 거였어.
 
 No jobs for now. Come back once you've seen more of the world!
 지금은 일이 없네. 세상을 더 둘러보고 다시 오게!

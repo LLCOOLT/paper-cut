@@ -1,0 +1,37 @@
+# whats-new-071: 0.7.1's highlights, in the release notes (docs/release_notes/0.7.1.md) and on the launcher's What's new card (port/settings/features/launcher_onboard.cpp kNews): see tools/port/gen_lang.py
+
+Day and night: outdoor places get sunsets and starry skies, by your clock or on a cycle.
+낮과 밤: 야외에 노을과 별이 빛나는 하늘이 펼쳐집니다. 내 시계에 맞추거나 주기로.
+
+Legend, a new difficulty above Expert, for anyone who wants the hardest TTYD yet.
+전문가보다 높은 새 난이도 레전드. 가장 어려운 TTYD를 원하는 분께.
+
+Online: play again with friends without a code, less delay, and each other's battle menus.
+온라인: 코드 없이 친구와 다시 플레이하고, 지연이 줄고, 서로의 전투 메뉴가 보입니다.
+
+New in the Wardrobe: Gold for a complete Journal, Ice Mario, Ice Luigi and Peach's ponytail.
+옷장의 새 모습: 여행 기록을 완성하면 얻는 금색, 아이스 마리오, 아이스 루이지, 피치의 포니테일.
+
+Luigi, Peach and Bowser play in Super Paper Mario's own poses, from your own copy.
+루이지, 피치, 쿠파가 Super Paper Mario의 포즈로 움직입니다 (내 디스크에서).
+
+Star Finder, Dazzle's new badge, chimes near the Star Pieces and Shine Sprites you've missed.
+대즐의 새 배지 별 탐지기는 아직 못 찾은 Star Piece와 Shine Sprite 근처에서 울립니다.
+
+The randomizer can hide more badges, partners and Crystal Stars, and open-world dead ends are fixed.
+랜덤마이저가 더 많은 배지와 동료, 크리스탈 스타를 숨길 수 있고, 오픈 월드의 막다른 길이 수정되었습니다.
+
+The remake's rooms, from your own copy, get its cameras, paper shadows and footprints.
+내 리메이크 사본에서 가져온 리메이크 방에 카메라, 종이 그림자, 발자국이 더해집니다.
+
+The Partner wheel opens on L, as in the remake.
+동료 휠은 리메이크처럼 L로 엽니다.
+
+Music packs, and HD texture packs for your linked games.
+음악 팩, 그리고 연결한 게임의 HD 텍스처 팩.
+
+Battles and high refresh rates run smoother.
+전투와 높은 주사율이 더 부드러워집니다.
+
+No more crashes at choices, and iPhone plays EU and JP discs.
+선택지에서 더 이상 멈추지 않고, iPhone에서 EU와 JP 디스크도 됩니다.

@@ -71,7 +71,7 @@ That's Madame Flurrie, the great star of the stage!<p>She's taking a breather ou
 ¡Es Madame Claudia, la gran estrella del escenario!<p>Se está tomando un respiro aquí en el bosque para ensayar su próximo gran papel.<k>
 
 That's Vivian! She's sweet, brave, and a total powerhouse with fire magic.<p>It's so nice seeing her happy and at peace here in Twilight Town.<k>
-¡Es Bibiana! Es dulce, valiente y una auténtica fiera con la magia de fuego.<p>Da gusto verla feliz y tranquila aquí en Villa Ocaso.<k>
+¡Es Bibiana! Es dulce, valiente y una auténtica fiera con la magia de fuego.<p>Da gusto verla feliz y tranquila aquí en Villa Sombría.<k>
 
 That's Ms. Mowz, the elusive badge-hunting thief!<p>She says she's just browsing this side of town, so maybe keep an eye on your pockets, Mario.<k>
 ¡Es Lupina, la escurridiza ladrona de medallas!<p>Dice que solo está echando un vistazo por este lado de la ciudad, así que vigila tus bolsillos, Mario.<k>
@@ -181,8 +181,8 @@ That's Bowser Jr., flying around in his Junior Clown Car!<p>He's a total brat, b
 That's Bowser, glowing with Royal Sticker power!<p>He looks way tougher than usual, so come prepared, Mario!<k>
 ¡Es Bowser, brillando con el poder de la Pegatina Real!<p>Parece mucho más duro de lo normal, ¡así que ven preparado, Mario!<k>
 
-That's a Toad who collects Things--odd objects from another world!<p>They're pricey, but each one unleashes a huge attack in battle.<k>
-¡Es un Toad que colecciona Objetos, cosas raras de otro mundo!<p>Son caros, pero cada uno desata un ataque enorme en combate.<k>
+That's a Toad who collects Things--odd objects from another world!<p>They're pricey, but each one unleashes a huge attack in battle.<p>He only has one of each, though, and once you use a Thing, it's gone for good. Choose carefully, Mario!<k>
+¡Es un Toad que colecciona Objetos, cosas raras de otro mundo!<p>Son caros, pero cada uno desata un ataque enorme en combate.<p>Pero solo tiene uno de cada, y cuando usas un Objeto, desaparece para siempre. ¡Elige bien, Mario!<k>
 
 That's Chan, one of The Master's students from the dojo in Toad Town.<p>He's a Buzzy Beetle, so his shell is super tough. Jump on him to flip him over!<k>
 Ese es Chan, uno de los alumnos del Maestro, del dojo de Ciudad Champiñón.<p>Su caparazón es superduro. ¡Salta encima de él para darle la vuelta!<k>

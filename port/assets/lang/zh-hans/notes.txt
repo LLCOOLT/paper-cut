@@ -7,8 +7,8 @@
 Paper notes
 纸片留言
 
-Notes other players left on the ground, from set phrases, and yours for them: stand by one and press L to read and rate it, hold L elsewhere for a quick wheel of notes to leave, or use the Start menu's Online tab. Off, none are fetched or shown.
-其他玩家用固定短语留在地上的留言，以及你留给他们的：站在一条留言旁按 L 阅读并评价，在别处按住 L 打开快速留言轮盘，或使用 Start 菜单的「联机」页。关闭时不获取也不显示。
+Notes other players left on the ground, from set phrases, and yours for them: stand by one and press L to read and rate it, hold L elsewhere for a quick wheel of notes to leave, or use the Start menu's Multiplayer tab. Off, none are fetched or shown.
+其他玩家用固定短语留在地上的留言，以及你留给他们的：站在一条留言旁按 L 阅读并评价，在别处按住 L 打开快速留言轮盘，或使用 Start 菜单的「多人游戏」页。关闭时不获取也不显示。
 
 Read paper notes with A
 用 A 阅读纸片留言

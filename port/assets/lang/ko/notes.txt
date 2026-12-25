@@ -7,8 +7,8 @@
 Paper notes
 종이 메모
 
-Notes other players left on the ground, from set phrases, and yours for them: stand by one and press L to read and rate it, hold L elsewhere for a quick wheel of notes to leave, or use the Start menu's Online tab. Off, none are fetched or shown.
-다른 플레이어가 정해진 문구로 땅에 남긴 메모와, 내가 남긴 메모: 메모 옆에서 L을 눌러 읽고 평가하고, 다른 곳에서 L을 길게 눌러 남길 메모 휠을 열거나, Start 메뉴의 온라인 탭을 쓰세요. 끄면 가져오지도 표시하지도 않습니다.
+Notes other players left on the ground, from set phrases, and yours for them: stand by one and press L to read and rate it, hold L elsewhere for a quick wheel of notes to leave, or use the Start menu's Multiplayer tab. Off, none are fetched or shown.
+다른 플레이어가 정해진 문구로 땅에 남긴 메모와, 내가 남긴 메모: 메모 옆에서 L을 눌러 읽고 평가하고, 다른 곳에서 L을 길게 눌러 남길 메모 휠을 열거나, Start 메뉴의 멀티플레이 탭을 쓰세요. 끄면 가져오지도 표시하지도 않습니다.
 
 Read paper notes with A
 A로 종이 메모 읽기

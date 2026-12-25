@@ -1,0 +1,62 @@
+# Defeat counts and Where it's sold (port/include/port/tlog_ledger.h)
+
+Defeated:
+倒した数:
+
+Defeated: %d
+倒した数: %d
+
+Sold:
+売り場:
+
+%s %d coins
+%s %dコイン
+
+%s %d Star Pieces
+%s ほしのかけら%d個
+
+%s %d Piantas
+%s チップ%d枚
+
+Westside
+ウエストサイド
+
+Howz of Badges
+バッジショップ
+
+Charlieton in the Pit
+100階ダンジョンのチャーリトン
+
+Merchant
+商人
+
+Dazzle
+ダズル
+
+Pianta Parlor
+遊技場
+
+Defeat counts
+倒した数
+
+Each Tattle Log page says how many of that foe this file has defeated. At 100 its picture gets a gold frame. The Paper Mario 64, Super Paper Mario and Sticker Star pages too.
+モンスター図鑑の各ページに、このファイルでその敵を倒した数が出ます。100になると絵のフレームが金色になります。ペーパーマリオ64、スーパーペーパーマリオ、ステッカースターのページも同じです。
+
+Where sold
+売り場
+
+An item's or badge's description ends with the shops that sell it and their prices, as each shop last had it on this file. Every shop adds the shops not visited yet, except on a randomizer or Archipelago file.
+アイテムやバッジの説明の最後に、それを売っている店と値段が出ます。このファイルで最後に行ったときの品ぞろえです。「すべての店」はまだ行っていない店も出します（ランダマイザーやArchipelagoのファイルを除く）。
+
+Shops visited
+行った店
+
+Every shop
+すべての店
+
+Each Tattle Log page counts the foes of its kind this file has defeated, and turns gold at 100.
+モンスター図鑑の各ページが、このファイルで倒したその種類の敵を数え、100で金色になります。
+
+Item and badge descriptions list the shops that sell them and their prices.
+アイテムとバッジの説明に、売っている店と値段が出ます。
+

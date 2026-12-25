@@ -21,6 +21,9 @@ You watch this battle from the field: the follower here isn't the same as player
 You watch this battle from the field: Paper Mario 64 isn't linked on this device.
 Ты смотришь этот бой с поля: Paper Mario 64 не подключена на этом устройстве.
 
+You watch this battle from the field: Super Paper Mario isn't linked on this device.
+Ты смотришь этот бой с поля: Super Paper Mario не подключена на этом устройстве.
+
 You watch this battle from the field: this device is low on memory.
 Ты смотришь этот бой с поля: на этом устройстве мало памяти.
 

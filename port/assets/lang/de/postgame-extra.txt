@@ -177,11 +177,11 @@ Whacka
 That's Whacka! He came all the way down here?<p>Max HP is 108, Attack is 10, and Defense is 1.<p>He butts, he shakes the whole floor, and once a fight he snacks on one of his own bumps!<p>Hit him hard and finish it fast, Mario!<k>
 Das ist Whacka! Er ist den ganzen Weg hier runtergekommen?<p>Max. KP: 108, Angriff: 10, Abwehr: 1.<p>Er rammt, er lässt den ganzen Boden beben, und einmal pro Kampf nascht er an einer seiner eigenen Beulen!<p>Hau kräftig zu und mach es kurz, Mario!<k>
 
-Whacka! You made it all the way down? Whacka followed the bumps in the rock.<p>Whacka is strong down here. Want to see? Want to fight Whacka?<o>
-Whacka! Du hast es ganz nach unten geschafft? Whacka ist den Beulen im Fels gefolgt.<p>Whacka ist hier unten stark. Willst du sehen? Willst du gegen Whacka kämpfen?<o>
+Whacka! You made it all the way down? Whacka followed the bumps in the rock.<p>Whacka is strong down here. Give Whacka a whack with your hammer, and Whacka will play with you!<k>
+Whacka! Du hast es ganz nach unten geschafft? Whacka ist den Beulen im Fels gefolgt.<p>Whacka ist hier unten stark. Hau Whacka mit dem Hammer, dann spielt Whacka mit dir!<k>
 
-Whacka will wait. Whacka is good at waiting.<k>
-Whacka wartet. Whacka kann gut warten.<k>
+Whacka! Ow! Whacka felt that!<p>Whacka likes it! Let's play, let's play! Whacka will show you how strong Whacka is!<k>
+Whacka! Aua! Das hat Whacka gespürt!<p>Whacka gefällt das! Lass uns spielen, lass uns spielen! Whacka zeigt dir, wie stark Whacka ist!<k>
 
 Whacka! Ow ow ow... That was a good fight. Take a bump, it fell off just now.<p>Whacka goes home to the island now. Whacka's bumps grow back fast there, you'll see!<k>
 Whacka! Au au au... Das war ein guter Kampf. Nimm eine Beule, sie ist gerade abgefallen.<p>Whacka geht jetzt heim auf die Insel. Dort wachsen Whackas Beulen schnell nach, wirst sehen!<k>
@@ -735,3 +735,14 @@ offen
 closed
 geschlossen
 
+Well, look who's here! You've been to the bottom of this Pit and back!<p>For somebody like that, my work is free. Shall I send you straight down to floor 50?<o>
+Na, wen haben wir denn da! Du warst schon ganz unten im Kerker!<p>Für so jemanden arbeite ich umsonst. Soll ich dich direkt auf Ebene 50 schicken?<o>
+
+Floor 50, coming right up! Hold on tight!<k>
+Einmal Ebene 50, kommt sofort! Gut festhalten!<k>
+
+No rush at all. I'll be right here if you change your mind.<k>
+Nur keine Eile. Ich bin hier, falls du es dir anders überlegst.<k>
+
+That's a Mover. For coins, he sends people around the Pit of 100 Trials.<p>You cleared it, so he'll take us to floor 50 for free. Nice perk, Mario!<k>
+Das ist ein Verschicker. Für Münzen schickt er Leute durch den Duellkerker.<p>Du hast ihn bezwungen, also bringt er uns gratis auf Ebene 50. Toll, Mario!<k>

@@ -524,8 +524,8 @@ Zachowuje stan zapisu każdego pomieszczenia i walki przy wejściu; na ekranie G
 Remake balance
 Balans z remake'u
 
-The remake's battle numbers: Star Power fills as it does there (more from the crowd; less from commands, Danger and BINGO), Power Bounce's timing narrows twice as fast, First Attack costs 0 BP, and Hammer Throw always does 2 damage, through defense.
-Liczby walki z remake'u: Star Power napełnia się jak tam (więcej od publiczności; mniej z komend, Danger i BINGO), rytm Power Bounce zwęża się dwa razy szybciej, First Attack kosztuje 0 BP, a Hammer Throw zawsze zadaje 2 obrażenia, przez obronę.
+The remake's battle numbers: Star Power fills as it does there (more from the crowd; less from commands, Danger and BINGO), First Attack costs 0 BP, and Hammer Throw goes through defense, equally strong with every hammer.
+Liczby walki z remake'u: Star Power napełnia się jak tam (więcej od publiczności; mniej z komend, Danger i BINGO), First Attack kosztuje 0 BP, a Hammer Throw przebija obronę i jest tak samo silny z każdym młotem.
 
 Pit of 100 Trials extras
 Dodatki Pit of 100 Trials
@@ -1019,8 +1019,8 @@ Ostatnio gra uległa awarii
 Copy report
 Kopiuj raport
 
-Your saves are kept the same as in a folder in iCloud Drive (pick the TTYD folder the Mac version uses to share them). The newer copy of each save wins; replaced saves are kept in Backups.
-Twoje zapisy są takie same jak w folderze na iCloud Drive (wybierz folder TTYD, którego używa wersja na Maca, by je współdzielić). Wygrywa nowsza kopia każdego zapisu; zastąpione zapisy trafiają do Backups.
+Your saves are kept the same as in a folder in iCloud Drive (pick the TTYD folder the Mac version uses to share them). When both copies changed, you're asked which to keep; the other is kept in Backups.
+Twoje zapisy są takie same jak w folderze na iCloud Drive (wybierz folder TTYD, którego używa wersja na Maca, by je współdzielić). Gdy zmieniły się obie kopie, padnie pytanie, którą zachować; druga trafi do kopii zapasowych.
 
 Choose another iCloud Drive folder
 Wybierz inny folder iCloud Drive
@@ -1028,11 +1028,11 @@ Wybierz inny folder iCloud Drive
 Choose an iCloud Drive folder
 Wybierz folder iCloud Drive
 
-Your saves are kept the same as in iCloud Drive's TTYD folder (choose that folder on an iPhone or iPad to share them). The newer copy of each save wins; replaced saves are kept in Backups.
-Twoje zapisy są takie same jak w folderze TTYD na iCloud Drive (wybierz ten folder na iPhonie lub iPadzie, by je współdzielić). Wygrywa nowsza kopia każdego zapisu; zastąpione zapisy trafiają do Backups.
+Your saves are kept the same as in iCloud Drive's TTYD folder (choose that folder on an iPhone or iPad to share them). When both copies changed, you're asked which to keep; the other is kept in Backups.
+Twoje zapisy są takie same jak w folderze TTYD na iCloud Drive (wybierz ten folder na iPhonie lub iPadzie, by je współdzielić). Gdy zmieniły się obie kopie, padnie pytanie, którą zachować; druga trafi do kopii zapasowych.
 
-Your saves are kept the same as in a folder a sync service keeps the same across computers: OneDrive, Dropbox, Google Drive, Syncthing, or iCloud for Windows' iCloud Drive (its TTYD folder, to share them with a Mac or an iPhone). The newer copy of each save wins; replaced saves are kept in Backups.
-Twoje zapisy są takie same jak w folderze, który usługa synchronizacji utrzymuje jednakowy na komputerach: OneDrive, Dropbox, Google Drive, Syncthing lub iCloud Drive z iCloud dla Windows (jego folder TTYD, by współdzielić z Makiem lub iPhonem). Wygrywa nowsza kopia każdego zapisu; zastąpione zapisy trafiają do Backups.
+Your saves are kept the same as in a folder a sync service keeps the same across computers: OneDrive, Dropbox, Google Drive, Syncthing, or iCloud for Windows' iCloud Drive (its TTYD folder, to share them with a Mac or an iPhone). When both copies changed, you're asked which to keep; the other is kept in Backups.
+Twoje zapisy są takie same jak w folderze, który usługa synchronizacji utrzymuje jednakowy na komputerach: OneDrive, Dropbox, Google Drive, Syncthing lub iCloud Drive z iCloud dla Windows (jego folder TTYD, by współdzielić z Makiem lub iPhonem). Gdy zmieniły się obie kopie, padnie pytanie, którą zachować; druga trafi do kopii zapasowych.
 
 Save states are not available in this build yet.
 Stany zapisu nie są jeszcze dostępne w tej kompilacji.

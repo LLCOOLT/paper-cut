@@ -1,0 +1,52 @@
+# The setup page's partly-on packs and Custom's list (0.7.0: enhancement_presets.cpp, pause_presets_aurora.c): an English line, then its translation, then a blank line.
+
+Custom: %s
+Aangepast: %s
+
+Your settings differ from %s in 1 place.
+Je instellingen wijken af van %s op 1 punt.
+
+Your settings differ from %s in %d places.
+Je instellingen wijken af van %s op %d punten.
+
+Which ones
+Welke
+
+%s: %s (this setup: %s)
+%s: %s (deze opzet: %s)
+
+Some of this pack is on: %d of %d.
+Een deel van dit pakket staat aan: %d van %d.
+
+%s is partly on: %d of %d.
+%s staat deels aan: %d van %d.
+
+Left unticked, Use this setup turns it off.
+Zonder vinkje zet Deze opzet gebruiken het uit.
+
+Unless picked, Use this setup turns it off.
+Niet gekozen zet Deze opzet gebruiken het uit.
+
+The choices below are a plan: nothing changes until you press Use this setup.
+De keuzes hieronder zijn een plan: er verandert niets tot je op Deze opzet gebruiken drukt.
+
+Use this setup turns on what is ticked and picked, and turns off what isn't.
+Deze opzet gebruiken zet aan wat aangevinkt en gekozen is, en zet de rest uit.
+
+(partly)
+(deels)
+
+%d packs (partly)
+%d pakketten (deels)
+
+Your settings match this setup.
+Je instellingen passen bij deze opzet.
+
+And more: the full list is in Settings > Presets.
+En meer: de hele lijst staat in Instellingen > Voorinstellingen.
+
+1 setting differs:
+1 instelling wijkt af:
+
+%d settings differ:
+%d instellingen wijken af:

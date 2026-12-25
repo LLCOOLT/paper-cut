@@ -1,0 +1,18 @@
+# Back to file select (port/src/aurora/pause_quit_aurora.c, the Start menu's Quit tab, drawn in the game's font): an English line, then its translation, then a blank line.
+# (tools/port/gen_lang.py makes port/settings/lang_tables.inc.)
+
+Back to file select
+ファイル　せんたくに　もどる
+
+The file select, without the launcher.
+ランチャーを　つかわずに　ファイル　せんたくへ
+
+On its way to the file select...
+ファイル　せんたくに　もどっています
+
+Back to file select or the launcher, or quit Paper Cut. It asks first, and says if there is progress since your last save.
+ファイル　せんたくか　ランチャーに　もどるか　Paper Cutを　おわります　さいしょに　かくにんが　あり　さいごの　セーブから　すすんでいれば　しらせます
+
+Back to file select or the launcher. It asks first, and says if there is progress since your last save.
+ファイル　せんたくか　ランチャーに　もどります　さいしょに　かくにんが　あり　さいごの　セーブから　すすんでいれば　しらせます
+

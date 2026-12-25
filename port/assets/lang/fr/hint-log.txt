@@ -1,0 +1,22 @@
+# Merluvlee's hint log (port/include/port/hint_log.h): the Journal's Notes book's row and book, and the Remake rule. An English line, then its translation, then a blank line.
+
+Merluvlee's hints
+Indices de Mme Merluvlee
+
+The Star Piece and Shine Sprite hints Merluvlee has told you, checked off once found.
+Les indices sur les Morceaux d'étoile et les Soleils que Mme Merluvlee t'a donnés, cochés une fois trouvés.
+
+Merluvlee hasn't told you any yet. She reads the cards in the Rogueport Sewers.
+Mme Merluvlee ne t'en a encore donné aucun. Elle tire les cartes dans les Égouts de Port-Lacanaïe.
+
+Up and down: a hint. Left and right: Star Pieces or Shine Sprites. {A}: her next words. {B}: back.
+Haut et bas : un indice. Gauche et droite : Morceaux d'étoile ou Soleils. {A} : la suite de ses mots. {B} : retour.
+
+Up and down: a hint. Left and right: Star Pieces or Shine Sprites. {B}: back.
+Haut et bas : un indice. Gauche et droite : Morceaux d'étoile ou Soleils. {B} : retour.
+
+Remake: Merluvlee's hints
+Remake : indices de Mme Merluvlee
+
+Merluvlee never sells the same Star Piece or Shine Sprite hint twice on a file, even after you leave her room.
+Mme Merluvlee ne vend jamais deux fois le même indice sur un Morceau d'étoile ou un Soleil dans une partie, même après que tu as quitté sa salle.

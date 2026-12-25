@@ -1,0 +1,193 @@
+# Hints for the Troubles held (troubles_more_pc.c, qol.cpp). An English line, then its translation, then a blank line.
+
+The Journal sells a hint for 10 coins: where a Star Piece or Shine Sprite is still hidden, in this area first. Another 10 coins buy the next step of a Trouble you hold.
+Das Tagebuch verkauft einen Tipp für 10 Münzen: wo noch ein Sternsplitter oder eine Insignie versteckt ist, zuerst in diesem Gebiet. Weitere 10 Münzen kaufen den nächsten Schritt eines angenommenen Auftrags.
+
+What to do next for this Trouble. Once you're further, there may be another.
+Was bei diesem Auftrag als Nächstes zu tun ist. Bist du weiter, gibt es vielleicht noch einen Tipp.
+
+The hint you bought for this Trouble. It's in your Notes too.
+Der gekaufte Tipp zu diesem Auftrag. Er steht auch in deinen Notizen.
+
+Hint: %s
+Tipp: %s
+
+There's nothing new to tell about this Trouble.
+Zu diesem Auftrag gibt es nichts Neues.
+
+First talk to %s (%s).
+Sprich zuerst mit %s (%s).
+
+That's done. Go back to %s (%s).
+Das ist erledigt. Geh zurück zu %s (%s).
+
+The House Key lies up high, near the badge shop. The way up is through the inn.
+Der Hausschlüssel liegt hoch oben beim Ordenladen. Der Weg hinauf führt durchs Gasthaus.
+
+Goomfrey stands near Professor Frankly's house. Give him the package.
+Gumbaniel steht beim Haus von Professor Gumbarth. Gib ihm das Paket.
+
+See what the shop on Rogueport's plaza asks for a Fire Flower, a Sleepy Sheep and a Tasty Tonic, then tell Arfur.
+Sieh nach, was Feuerblume, Schäfchen und Saures Tonic im Laden auf Rohlingens Platz kosten, und sag es Wuff.
+
+He's hiding in the alleys on Rogueport's east side.
+Er versteckt sich in den Gassen im Osten von Rohlingen.
+
+He ran off to the harbor.
+Er ist zum Hafen gerannt.
+
+He's behind the houses on the plaza now.
+Jetzt ist er hinter den Häusern am Platz.
+
+He stands on Rogueport's plaza. Keep hitting him with your hammer without a rest, or he forgets again.
+Er steht auf Rohlingens Platz. Schlag ihn ohne Pause mit dem Hammer, sonst vergisst er es wieder.
+
+Bring him anything that can be eaten.
+Bring ihm irgendetwas Essbares.
+
+Koopook hides in Hooktail Castle, high up by a green block that moves.
+Koopiel versteckt sich in Lohgards Burg, hoch oben bei einem grünen Block, der sich bewegt.
+
+Visit Mayor Kroop in Petalburg and hear him out. That's all he wants.
+Besuch den Bürgermeister von Blütenweiler und hör ihm zu. Mehr will er nicht.
+
+The shop in Petalburg sells Courage Shells. He wants five in all.
+Der Laden in Blütenweiler verkauft Hartpanzer. Er will insgesamt fünf.
+
+She lives in the Great Tree. The shop on Rogueport's west side sells Life Shrooms.
+Sie wohnt im Großen Baum. Der Laden im Westen von Rohlingen verkauft Lebenspilze.
+
+Lahla works at the Pianta Parlor on Rogueport's west side. Go and talk to her.
+Blinky arbeitet in der Spielhalle im Westen von Rohlingen. Sprich dort mit ihr.
+
+He's in the Pit of 100 Trials. Its pipe is near the Thousand-Year Door, under Rogueport.
+Er ist im Duellkerker. Dessen Röhre liegt nahe der Äonenpforte, unter Rohlingen.
+
+Take him along to a way out of the Pit.
+Bring ihn zu einem Ausgang des Duellkerkers.
+
+Pick up all the trunks in the Glitz Pit's storeroom, then tell Jolene.
+Sammle im Lagerraum der Falkenheim-Arena alle Catcher-Slips ein und sag es Toadskova.
+
+Goomfrey stands near Professor Frankly's house. The trunks are for him.
+Gumbaniel steht beim Haus von Professor Gumbarth. Die Catcher-Slips sind für ihn.
+
+Toce T. lives in Petalburg's east half, in the house farthest to the right.
+Mais T. wohnt in der Osthälfte von Blütenweiler, im Haus ganz rechts.
+
+In the first room of the sewers, slip sideways through the bars on the right. The pipe behind them leads to the back, to Merlee's house.
+Schlüpf im ersten Raum der Kanalisation rechts seitlich durch das Gitter. Die Röhre dahinter führt nach hinten, zu Merlees Haus.
+
+The Pianta Parlor has Cake Mix among its prizes. Merlee needs one.
+In der Spielhalle gibt es Backmischung als Preis. Merlee braucht eine.
+
+Hot Dogs are sold at Hoggle's stand in Glitzville. Bring two.
+Hotdogs gibt es am Stand von Bra Ten in Falkenheim. Bring zwei mit.
+
+He wants one more Hot Dog, from Hoggle's stand in Glitzville.
+Er will noch einen Hotdog vom Stand von Bra Ten in Falkenheim.
+
+Zess T. bakes a Mousse Cake from Cake Mix, a prize at the Pianta Parlor.
+Racle T. backt aus Backmischung, einem Preis der Spielhalle, eine Mustorte.
+
+She waits on the roof of Zess T.'s house, beside the badge shop.
+Sie wartet auf dem Dach von Racle T.s Haus, neben dem Ordenladen.
+
+It's in Hooktail's own room, behind something you can't see. Make some wind.
+Es ist in Lohgards eigenem Raum, hinter etwas Unsichtbarem. Mach etwas Wind.
+
+Show her the badge, on the roof of Zess T.'s house.
+Zeig ihr den Orden auf dem Dach von Racle T.s Haus.
+
+It goes to the Puni Elder in the Great Tree.
+Es geht an Bubuma im Großen Baum.
+
+It goes to Petalburg's mayor, in the pink house.
+Es geht an den Bürgermeister von Blütenweiler im rosa Haus.
+
+It goes back to Twilight Town's mayor.
+Es geht zurück an den Dorfvorsteher von Düsterdorf.
+
+There's a low gap in a wall on the ground floor of Creepy Steeple. Follow the wall.
+Im Erdgeschoss der Spukabtei ist ein niedriger Spalt in einer Wand. Folge der Wand.
+
+The ring lies on the ground at the far right of Rogueport's east side.
+Der Ring liegt ganz rechts im Osten von Rohlingen auf dem Boden.
+
+The ring is up on the big crates in the middle of Rogueport's east side.
+Der Ring liegt oben auf den großen Kisten in der Mitte des Ostens von Rohlingen.
+
+Podley runs the bar on Rogueport's plaza. Ask him about Eve.
+Meister Bien führt die Bar am Platz von Rohlingen. Frag ihn nach Diana.
+
+A Goomba waits in the storeroom of Pirate's Grotto: the upper door on the left, in the room with the sluice gate.
+Ein Gumba wartet im Lagerraum der Piratenhöhle: die obere Tür links, im Raum mit der Schleuse.
+
+You know a chatty Goomba girl already. Walk up with Goombella.
+Du kennst doch schon ein redseliges Gumba-Mädchen. Geh mit Gumbrina hin.
+
+Ask Jolene for the magazine, in her office at the Glitz Pit.
+Frag Toadskova in ihrem Büro in der Arena von Falkenheim nach dem Buch.
+
+Bring the magazine to Toodles in Poshley Heights.
+Bring das Buch zu Brillan T. in Bad Glimmerich.
+
+Four digits: count the chairs in Koops's house, Flurrie's house, Don Pianta's office and Toodles's house, in that order. The ones in Toodles's garden count too.
+Vier Ziffern: Zähle die Stühle in Koopios Haus, Aeronas Haus, Al Palmones Büro und Brillan T.s Haus, in dieser Reihenfolge. Die in Brillan T.s Garten zählen mit.
+
+Ask the Bob-ombs in Fahr Outpost where General White went.
+Frag die Bob-ombs in Großfrostheim, wohin General Bomb-umm gegangen ist.
+
+Ask at Podley's place on the plaza in Rogueport.
+Frag in Meister Biens Bar am Platz von Rohlingen.
+
+Ask at the juice bar in Glitzville.
+Frag in der Saftbar in Falkenheim.
+
+Ask Goldbob in Poshley Heights.
+Frag Goldfried in Bad Glimmerich.
+
+General White sleeps in Fahr Outpost. Keep trying to wake him.
+General Bomb-umm schläft in Großfrostheim. Versuch immer wieder, ihn zu wecken.
+
+General White is awake now, in Fahr Outpost. Give him the package.
+General Bomb-umm ist jetzt wach, in Großfrostheim. Gib ihm das Päckchen.
+
+He needs a Honey Candy. Zess T. makes it from Cake Mix, a prize at the Pianta Parlor, and Honey Syrup from the plaza's shop.
+Er braucht ein Honig-Bonbon. Racle T. macht es aus Backmischung, einem Preis der Spielhalle, und Honig-Sirup aus dem Laden am Platz.
+
+The L Emblem is far back and high up in Poshley Sanctum. Wear it when you see her.
+Der Dressman L liegt weit hinten und hoch oben im Glimmer-Tempel. Trag ihn, wenn du zu ihr gehst.
+
+Beat the three enemies in the part of the woods where he waits.
+Besiege die drei Gegner in dem Teil des Waldes, in dem er wartet.
+
+Zess T. bakes a Shroom Cake from Cake Mix and a mushroom.
+Racle T. backt aus Backmischung und einem Pilz einen Pilzkuchen.
+
+Keel Mangos grow on a tree by the pond on Keelhaul Key.
+Mangos wachsen an einem Baum am Teich auf der Isla Corsaria.
+
+The shop on Keelhaul Key sells Fright Masks.
+Der Laden auf der Isla Corsaria verkauft Furcht-Tiegel.
+
+Give the present to Bub's mother in Poshley Heights.
+Gib Bronzmuths Mutter in Bad Glimmerich das Geschenk.
+
+The whole wall has to come down. It's in the Pit of 100 Trials, by the Thousand-Year Door.
+Die ganze Wand muss weg. Sie ist im Duellkerker bei der Äonenpforte.
+
+Golden Leaf: the golden tree at Creepy Steeple, through the hole in the fence.
+Goldblatt: am goldenen Baum bei der Spukabtei, durch das Loch im Zaun.
+
+Mystic Egg: ask Petuni in the Great Tree.
+Bubu-Ei: Frag Bubulia im Großen Baum.
+
+Keel Mango: the tree by the pond on Keelhaul Key.
+Mango: am Baum am Teich auf der Isla Corsaria.
+
+She needs her cookbook for two ingredients: that's her own Trouble.
+Für zwei Zutaten braucht sie ihr Kochbuch: Das ist ihr eigener Auftrag.
+
+Or give this Trouble up, take it again and choose another gift with Bub.
+Oder gib den Auftrag ab, nimm ihn neu an und such mit Bronzmuth ein anderes Geschenk aus.

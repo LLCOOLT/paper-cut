@@ -17,7 +17,7 @@ The curated set
 精选组合
 
 The curated set remixes the whole story, the prologue to chapter 8, and the Pit of 100 Trials. Make more on the Challenges tab. Online, the host's set is played.
-精选组合重新混编整个剧情（序章到第8章）以及 Pit of 100 Trials。可在「挑战」页制作更多。联机时使用房主的组合。
+精选组合重新混编整个剧情（序章到第8章）以及100层地下城。可在「挑战」页制作更多。联机时使用房主的组合。
 
 %s: %d fight lines, %d enemy lines.
 %s：%d 条战斗行，%d 条敌人行。

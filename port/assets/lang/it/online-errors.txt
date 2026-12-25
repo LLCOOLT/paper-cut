@@ -131,3 +131,21 @@ Il tuo gioco sta ancora caricando la stanza dell'host.
 
 The relay closed the connection: a message it couldn't split.
 Il relay ha chiuso la connessione: un messaggio che non è riuscito a dividere.
+
+Getting your room back...
+Recupero della tua stanza...
+
+Its code can stay locked for up to 12 minutes after everyone has left. Start a new room to play at once.
+Il suo codice può restare bloccato fino a 12 minuti dopo che tutti sono usciti. Apri una stanza nuova per giocare subito.
+
+That room isn't this game's to host.
+Questo gioco non può ospitare quella stanza.
+
+Start a new room to get a new code.
+Apri una stanza nuova per avere un codice nuovo.
+
+Start a new room
+Apri una stanza nuova
+
+Opens a room with a new code to give your friends.
+Apre una stanza con un codice nuovo da dare ai tuoi amici.

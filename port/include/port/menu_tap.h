@@ -66,7 +66,14 @@ int portMenuTapInZone(float nx, float ny);
 int portMenuKeyInZone(float nx, float ny);
 /* A selection list is up (taps on the picture are its rows, not A). */
 int portMenuOpen(void);
-/* (No panel hides the touch controls: they are fixed, and a menu or panel under them sits where it sits; a tap on
+/* An on-screen keyboard (the text page, the Online tab's, the game's name entry) is up, each frame it takes input:
+ * pads the PAD_* buttons it reads. While it is, the touch controls it has no use for are hidden (AUTO sat on the "8"
+ * of a phone held sideways); the others stay where they are. */
+#define PORT_MENU_ENTRY_C 0x10000u /* the C-stick too (it scrolls the help box) */
+void portMenuTextEntry(unsigned pads);
+/* those buttons, or 0 with no on-screen keyboard up */
+unsigned portMenuTextEntryPads(void);
+/* (No other panel hides the touch controls: they are fixed, and a menu or panel under them sits where it sits; a tap on
  * a control is the control's, one elsewhere the menu's.)
  * A finger's left and right on a menu: a sideways
  * swipe on it is one step left (dir -1) or right (1), the stick tilted once that way at the next pad read, as
@@ -101,7 +108,9 @@ void portMenuStart(void);
  * menu or message up (0-1 across it): the game's X for port 0 when it is on the partner out with Mario (checked at
  * the next pad read, where the partner is drawn); portMenuPartnerAbility, the mouse's side button (X1) there: X.
  * portFieldPartnerAt: the point (0-1 across the picture) is on that partner (ping_pc.c: such a click never pings);
- * portFieldPartnerScreen: its middle in the game's 2D units (tests: flows_pc.c "dev click partner:out"). */
+ * portFieldPartnerScreen: its middle in the game's 2D units (tests: flows_pc.c "dev click partner:out").
+ * A click on an NPC A talks to now is A at once; on one further off, or on a spot A checks, a walk up to it and A
+ * there (port/include/port/field_click.h). */
 void portMenuFieldClick(float nx, float ny);
 void portMenuPartnerAbility(void);
 int portFieldPartnerAt(float nx, float ny);
@@ -189,6 +198,9 @@ int portWinMouse(int* cur, int first, int n, float x, float y, float dx, float d
  * box (x0..x1, y0..y1, the menu's units, y up), or the second screen's tap carried in, goes in (nonzero: the
  * page presses A; the tap goes on into the list, port/companion_menu.h). */
 int portWinMouseIn(float x0, float y0, float x1, float y1);
+/* The Journal's badge and recipe logs' page arrow (0 up, 1 down) drawn at x, y this frame: a click there turns the
+ * page (src/window/win_log.c). */
+void portLogArrowAt(int down, float x, float y);
 /* A click (or tap) inside the box: a hint's ("{Z} Sort"), its button pressed by the page. */
 int portWinClickIn(float x0, float y0, float x1, float y1);
 /* After the pad is read: the B and stick presses portMenuBack and

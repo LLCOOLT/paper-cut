@@ -84,14 +84,17 @@ That's every Thing I have! Use them well.<k>
 More Things are on their way to me. Come back after your next adventure!<k>
 물건이 더 오는 중이에요. 다음 모험 뒤에 또 오세요!<k>
 
+Just so you know: every Thing is a one-time buy! I have only one of each, and once you use it in battle, it's gone for good.<p>Still want it?<o>
+미리 말해 둘게요. 물건은 한 번만 살 수 있어요! 다 하나씩밖에 없고, 배틀에서 쓰면 영영 사라져요.<p>그래도 살래요?<o>
+
 Sticker Star Things
 Sticker Star 물건
 
 With your Sticker Star linked, a Toad in Star Haven sells its Things, one of each: rare battle items, each one big attack played by the Thing itself. More come with each chapter.
-Sticker Star를 연결하면 Star Haven의 키노피오가 그 물건을 하나씩 팔아요: 희귀한 배틀 아이템으로, 물건이 직접 큰 공격을 보여 줘요. 챕터마다 더 늘어나요.
+Sticker Star를 연결하면 스타 헤이븐의 키노피오가 그 물건을 하나씩 팔아요: 희귀한 배틀 아이템으로, 물건이 직접 큰 공격을 보여 줘요. 챕터마다 더 늘어나요.
 
 Your linked Sticker Star's Things as rare battle items, sold in Star Haven.
-연결한 Sticker Star의 물건을 Star Haven에서 파는 희귀한 배틀 아이템으로.
+연결한 Sticker Star의 물건을 스타 헤이븐에서 파는 희귀한 배틀 아이템으로.
 
 A Toad in Star Haven, above the clouds, reached from Rogueport's plaza, sells your Sticker Star's Things: Settings, Games and mods, Sticker Star.
-Rogueport 광장에서 갈 수 있는, 구름 위 Star Haven의 키노피오가 Sticker Star의 물건을 팔아요: 설정, 게임과 모드, 스티커 스타.
+부랑배 타운 광장에서 갈 수 있는, 구름 위 스타 헤이븐의 키노피오가 Sticker Star의 물건을 팔아요: 설정, 게임과 모드, 스티커 스타.

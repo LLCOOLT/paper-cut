@@ -168,8 +168,8 @@ First Steps
 Folding light
 おりめの　光
 
-Notes other players left on the ground, from set phrases, and yours for them: stand by one and press L to read and rate it, hold L elsewhere for a quick wheel of notes to leave, or use the Start menu's Online tab. Off, none are fetched or shown.
-ほかの　プレイヤーが　地面に　のこした　メモと　あなたの　メモ：メモの　そばで　Lで　よんだり　ひょうかしたり　ほかの　ばしょで　Lを　ながおしで　のこす　メモの　ホイール　スタートメニューの　オンラインでも　つかえます　オフ：なにも　とらず　みせません
+Notes other players left on the ground, from set phrases, and yours for them: stand by one and press L to read and rate it, hold L elsewhere for a quick wheel of notes to leave, or use the Start menu's Multiplayer tab. Off, none are fetched or shown.
+ほかの　プレイヤーが　地面に　のこした　メモと　あなたの　メモ：メモの　そばで　Lで　よんだり　ひょうかしたり　ほかの　ばしょで　Lを　ながおしで　のこす　メモの　ホイール　スタートメニューの　マルチプレイでも　つかえます　オフ：なにも　とらず　みせません
 
 An effect over the whole picture. CRT: an old TV's scan lines. Paper grain: paper fibres over it, a little warmer. Sharpen: crisper edges. Cut-paper outline: an ink line and a pale cut edge round each shape, as pieces of paper laid on each other. Folding light: the picture on a folded sheet, a slow light moving across its panels.
 画面　全体に　かかります　ブラウンかん：ふるい　テレビの　よこじま　かみの　しつかん：紙の　せんいを　かさねて　すこし　あたたかく　シャープ：りんかくを　くっきり　きりえの　りんかく：かたちの　まわりに　すみの　せんと　しろい　きりくち　紙を　かさねたように　おりめの　光：おった　紙の　上に　ゆっくり　動く　光

@@ -228,7 +228,7 @@ Recording needs a file in play (quick resume's save) and a game that can start i
 Leaderboards need the online relay, which this build has none of.
 ランキングは　この　ビルドでは　つかえません
 
-Check and upload plays the run back (the game starts again): only a run that plays out the same goes on the board, with your name from the Online tab.
+Check and upload plays the run back (the game starts again): only a run that plays out the same goes on the board, with your name from the Multiplayer tab.
 さいせいして　たしかめます　おなじに　なった　プレイだけが　ランキングに　のります
 
 The game starts again from where you are, recording; the clock starts as you enter the Pit's floor 1 and stops on floor 100. Then check and upload it below.

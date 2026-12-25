@@ -38,3 +38,12 @@ De instellingen uit %s in plaats van de jouwe overnemen? Eerst wordt een reserve
 
 Put them in
 Overnemen
+
+The zip couldn't be saved there. Try again, or copy the report as text.
+De zip kon daar niet worden opgeslagen. Probeer het opnieuw of kopieer het rapport als tekst.
+
+Copy as text
+Kopiëren als tekst
+
+The report is on your clipboard: paste it where you were asked for it.
+Het rapport staat op je klembord: plak het waar erom gevraagd is.

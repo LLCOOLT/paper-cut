@@ -33,8 +33,8 @@ Start this week's raid
 The raid begins once this page is closed (with two players or more).
 关闭此页面后团队战开始（需两名或以上玩家）。
 
-Online, start it from the Start menu (Settings, Modes; or the Online tab), so it starts in every game at once.
-联机时，请从开始菜单（设置，模式；或联机标签页）开始，以便在所有人的游戏中同时开始。
+Online, start it from the Start menu (Settings, Modes; or the Multiplayer tab), so it starts in every game at once.
+联机时，请从开始菜单（设置，模式；或多人游戏标签页）开始，以便在所有人的游戏中同时开始。
 
 Last raid: %s beaten in %d turns (%s), %d players
 上次团队战：%s，%d回合击败（%s），%d名玩家

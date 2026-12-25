@@ -1,0 +1,28 @@
+# The Tattle Log's Super Paper Mario and Sticker Star logs (port/src/aurora/tattle_sisters_aurora.c)
+
+Not met yet. Super Paper Mario's enemies turn up in about half the fights of the Pits, Master Quest, the boss rush, the Paper Tower, the raid and the roguelike.
+아직 만나지 않았습니다. Super Paper Mario의 적은 구덩이, 마스터 퀘스트, 보스 러시, 페이퍼 타워, 레이드, 로그라이크 전투의 절반쯤에 나타납니다.
+
+The same enemy as this game's %s, as Super Paper Mario draws it. Max HP is %d, Attack is %d, and Defense is %d.
+이 게임의 %s와(과) 같은 적으로, Super Paper Mario의 모습입니다. 최대 HP %d, 공격력 %d, 방어력 %d.
+
+One of Super Paper Mario's own enemies. Here it fights with the moves of a %s. Max HP is %d, Attack is %d, and Defense is %d.
+Super Paper Mario 고유의 적입니다. 여기서는 %s의 기술로 싸웁니다. 최대 HP %d, 공격력 %d, 방어력 %d.
+
+Not tattled yet. Have Goombella tattle it in its fight in Star Haven.
+아직 Tattle하지 않았습니다. 스타 헤이븐 전투 중 Goombella의 Tattle(으)로 조사하세요.
+
+Not met yet. Ask Mr. L in Star Haven for his rematch.
+아직 만나지 않았습니다. 스타 헤이븐에서 Mr. L에게 재대결을 청하세요.
+
+Not met yet. It waits in Star Haven, above the clouds, reached from Rogueport's plaza.
+아직 만나지 않았습니다. Rogueport 광장에서 갈 수 있는, 구름 위 스타 헤이븐에서 기다립니다.
+
+Not met yet. It comes to Star Haven after chapter %d.
+아직 만나지 않았습니다. %d장이 끝나면 스타 헤이븐에 옵니다.
+
+A Super Paper Mario boss
+Super Paper Mario의 보스
+
+A Sticker Star boss
+스티커 스타의 보스

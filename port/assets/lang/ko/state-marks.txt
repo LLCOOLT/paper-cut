@@ -1,0 +1,10 @@
+# What a save state was made in, and a trial over at a Game Over (port/src/aurora/savestate_aurora.c, courses_aurora.c, field_trials_aurora.c), in 한국어: an English line, then its translation, then a blank line.
+
+That state is from another file.
+다른 파일의 상태입니다.
+
+That state doesn't fit the game any more.
+이 상태는 더 이상 게임과 맞지 않습니다.
+
+The trial is over: the game is as it was before it.
+트라이얼이 끝났습니다: 게임이 시작 전으로 돌아왔습니다.

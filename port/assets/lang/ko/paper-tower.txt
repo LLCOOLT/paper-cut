@@ -20,7 +20,7 @@ The climb ended on floor %d after %s.
 %d층에서 오르기가 끝났습니다(%s 경과).
 
 A climb of 30 floors made of the game's own rooms, remixed: Paper-mode gaps you slip through sideways, low walls you roll under in Tube mode, and wind walls that blow you back unless you turn side-on. Every fifth floor is a battle from the Pit of 100 Trials. Walk back out of a floor's way in to start it again. Once the game is finished.
-게임의 방을 리믹스한 30층짜리 타워. Paper Mode(으)로 옆으로 빠져나가는 틈, Tube Mode(으)로 굴러 지나가는 낮은 벽, 몸을 옆으로 돌리지 않으면 밀려나는 바람 벽이 있습니다. 5층마다 Pit of 100 Trials의 전투가 있습니다. 층의 입구로 걸어 나가면 그 층을 다시 시작합니다. 게임 클리어 후.
+게임의 방을 리믹스한 30층짜리 타워. Paper Mode(으)로 옆으로 빠져나가는 틈, Tube Mode(으)로 굴러 지나가는 낮은 벽, 몸을 옆으로 돌리지 않으면 밀려나는 바람 벽이 있습니다. 5층마다 100층 던전의 전투가 있습니다. 층의 입구로 걸어 나가면 그 층을 다시 시작합니다. 게임 클리어 후.
 
 Load a save file to climb it.
 오르려면 세이브 파일을 불러오세요.
@@ -178,20 +178,20 @@ Spotlights
 The curtain
 커튼
 
-Hold R to turn side-on and slip between the slats.
-R을 눌러 몸을 옆으로 돌리고 판 사이로 빠져나가세요.
+Hold {R} to turn side-on and slip between the slats.
+{R}을 눌러 몸을 옆으로 돌리고 판 사이로 빠져나가세요.
 
-Hold R and spin the stick to roll up, then roll under.
-R을 누른 채 스틱을 돌려 몸을 말고, 아래로 굴러 지나가세요.
+Hold {R} and spin the stick to roll up, then roll under.
+{R}을 누른 채 스틱을 돌려 몸을 말고, 아래로 굴러 지나가세요.
 
-Turn side-on with R and the wind can't push you.
-R로 몸을 옆으로 돌리면 바람에 밀리지 않습니다.
+Turn side-on with {R} and the wind can't push you.
+{R}로 몸을 옆으로 돌리면 바람에 밀리지 않습니다.
 
-Tear the banner down with the hammer (B).
-해머(B)로 현수막을 찢어 버리세요.
+Tear the banner down with the hammer ({B}).
+해머({B})로 현수막을 찢어 버리세요.
 
-Jump on the springboard, or hold A and spin the stick for a Spring Jump.
-스프링 발판에서 점프하거나, A를 누른 채 스틱을 돌려 Spring Jump하세요.
+Jump on the springboard, or hold {A} and spin the stick for a Spring Jump.
+스프링 발판에서 점프하거나, {A}를 누른 채 스틱을 돌려 Spring Jump하세요.
 
 Jump over the trapdoor, or it drops you back to the last mark.
 함정문을 뛰어넘으세요. 빠지면 마지막 표시 지점으로 돌아갑니다.
@@ -250,11 +250,11 @@ The paper boat
 Wave flats
 물결 배경판
 
-Stand on the glowing panel and press Y to fly. Wait for the spotlight to sweep past first.
-빛나는 패널 위에서 Y를 눌러 날아가세요. 먼저 스포트라이트가 지나가기를 기다리세요.
+Stand on the glowing panel and press {Y} to fly. Wait for the spotlight to sweep past first.
+빛나는 패널 위에서 {Y}를 눌러 날아가세요. 먼저 스포트라이트가 지나가기를 기다리세요.
 
-Stand on the dock panel and press Y to sail. At the far dock, press Y again.
-선착장 패널 위에서 Y를 눌러 출항하세요. 건너편 선착장에서 다시 Y를 누르세요.
+Stand on the dock panel and press {Y} to sail. At the far dock, press {Y} again.
+선착장 패널 위에서 {Y}를 눌러 출항하세요. 건너편 선착장에서 다시 {Y}를 누르세요.
 
 Steer the boat through the gap between the gold posts.
 금색 기둥 사이 틈으로 배를 조종하세요.

@@ -94,8 +94,8 @@ From the bag
 From storage
 あずけた　ものから
 
-Sell from your bag or from storage?
-ふくろの　ものと　あずけた　もの　どちらを　売りますか？
+Sell from your bag\nor from storage?
+ふくろの　ものと　あずけた　もの\nどちらを　売りますか？
 
 A level-up fills every partner's HP, not only the one in battle (HP Plus P counted).
 レベルアップで　バトル中の　なかまだけでなく　ぜんいんの　HPが　まんタンに（HPプラスPも）
@@ -118,9 +118,6 @@ New mail is a notice in the corner and a chime: Mario walks on. The first mails 
 The "!" over Mario shows at every spot the A button acts on, not only the ones the game marks.
 マリオの　上の　『！』が　ゲームが　しるしを　つけた　ところ　だけでなく　Aボタンが　つかえる　すべての　ところに　出ます
 
-The Journal sells a hint for 10 coins: where a Star Piece or Shine Sprite is still hidden, in this area first.
-きろくで　10コインの　ヒントを　買えます：まだ　かくれている　スターのかけらか　シャインスプライトの　場所　まずは　この　エリアから
-
 The Partner hint key or button (H; Controls > Bindings) has the partner say where the story goes next.
 なかまの　ヒントの　キー・ボタン（H　そうさ　→　キーわりあて）で　なかまが　つぎの　行き先を　おしえてくれます
 
@@ -129,7 +126,3 @@ The file screen shows each file's partner and the date it was saved, a colour pe
 
 When the bag is full, the item you choose to leave behind is eaten instead if it heals Mario or the partner.
 バッグが　いっぱいの時　すてる　アイテムが　マリオか　なかまを　かいふくする　ものなら　かわりに　つかいます
-
-Which tracks the Jukebox lists: those heard on this file; also a share of the list for each Shine Sprite found (all with the last); or every track.
-ジュークボックスの　きょく：この　ファイルで　きいた　きょく　さらに　シャインスプライトを　見つけるごとに　リストの　一部（さいごの　一つで　ぜんぶ）　または　すべての　きょく
-

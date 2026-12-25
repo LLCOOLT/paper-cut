@@ -42,6 +42,8 @@ void portPauseQuitInit2(WindowWork* wp);
 s32 portPauseQuitMain(WindowWork* wp);
 void portPauseQuitDisp(s32 camId, WindowWork* wp, s32 idx);
 const char* portPauseQuitMsg(const char* tag);
+/* flows' "qrow:NAME": the Quit page's row (its English name, or its place from 0), while the page has the cursor */
+int portPauseQuitRowAt(const char* want, float* gx, float* gy);
 /* the menu's hand this frame a size other than 1 (a page's main, each frame: the keyboards' small hand at
  * the chosen key, off the key before it); Take: that size, and back to 1 (win_root.c, as it draws the hand) */
 void portPauseHandScale(float scale);

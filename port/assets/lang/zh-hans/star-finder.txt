@@ -1,0 +1,14 @@
+# star-finder: the Star Finder badge (star_finder_pc.c, star_finder.cpp); see tools/port/gen_lang.py
+
+Star Finder
+寻星者
+
+Chimes near Star Pieces and Shine Sprites not yet found.
+靠近未找到的 Star Piece 或 Shine Sprite 时响起。
+
+Dazzle in Rogueport's underground gives you the Star Finder badge (1 BP). Worn, it chimes near a Star Piece or Shine Sprite of the room not found yet, faster the closer you get.
+恶棍镇地下的 Dazzle 会给你“寻星者”徽章（1 BP）。装备后，靠近本房间尚未找到的 Star Piece 或 Shine Sprite 时会响起，越近响得越快。
+
+Dazzle has a badge that chimes near Star Pieces and Shine Sprites not found yet: Settings, Extras, New badges and dishes.
+Dazzle 有一枚徽章，会在尚未找到的 Star Pieces 和 Shine Sprites 附近响起：设置、额外内容、新徽章与料理。
+

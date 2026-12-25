@@ -142,7 +142,7 @@ Lie Low
 みを　ひそめる
 
 Lights off the Grass: the next\nhit on him misses. Once an act.
-くさの　うえの　しょうめいを　おとす\nつぎに　かれに　くる　こうげきは　はずれる\n１まくに　１かい
+しょうめいを　おとし　つぎの　こうげきを\nはずさせる　１まくに　１かい
 
 Sing it back:
 うたいかえして：
@@ -176,3 +176,28 @@ Press the buttons as they\nappear!
 
 Screamy senses something hidden.\nHold <icon PAD_X 0.6 1 2 6> to Look!
 ス・クリーミが　かくれた　なにかを　かんじている\n<icon PAD_X 0.6 1 2 6>を　おしつづけて　さがそう！
+
+# Ultra moves (12-17): Jerry's Demolition, Torque's Shell Drop
+
+Demolition
+ばくはかいたい
+
+Goes off through a foe's armor:\nits Defense drops for 2 turns.
+テキの　よろいごと　ばくはする\n２ターン　ぼうぎょりょくが　さがる
+
+Press the buttons as they\nappear to pack the charge!
+ひょうじされた　ボタンを　じゅんに　おして\nかやくを　つめこもう！
+
+Shell Drop
+コウラおとし
+
+Drops out of the rafters onto\none foe. Flyers and spikes too.
+てんじょうから　テキ１たいに　おちる\nとんでいる　テキや　トゲにも　とどく
+
+Press <icon PAD_A 0.6 1 2 6> just as\nTorque hits!
+トルクが　あたる　しゅんかんに\n<icon PAD_A 0.6 1 2 6>を　おそう！
+
+# Spike Guard's action command line (12-17)
+
+Press <icon PAD_A 0.6 1 2 6> when Torque's\nshell glints!
+トルクの　コウラが　ひかったら\n<icon PAD_A 0.6 1 2 6>を　おそう！

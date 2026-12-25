@@ -20,6 +20,8 @@
  * A saved turn: its start packed (the save states' codec) with its pads, a few at once, for this run. Watched
  * again: the game kept, the start unpacked and put back, the pads played, the game put back. */
 #include "port/turn_replay.h"
+#include "port/play_mark.h"
+#include "port/hold_pool.h"
 #include "port/savestate.h"
 
 #include <dolphin/pad.h>
@@ -160,18 +162,57 @@ static void pageRelease(Page* p) {
     }
 }
 
+/* What each page of a new state is, asked of several threads before it is built (port/hold_pool.h: the game waits for
+   it), and the new ones copied the same way after: a byte a page, for those wholly in one region */
+enum { PAGE_ASK, PAGE_SAME, PAGE_ZERO, PAGE_NEW };
+#define LOOK_PAGES 256
+typedef struct Look {
+    const Snap* ref;
+    size_t count;        /* the state's pages */
+    const uint8_t** src; /* each one's place in the game's memory; NULL: across two regions */
+    uint8_t* kind;
+    Page** out; /* the copy: the built pages */
+} Look;
+
+static void lookPiece(void* user, int k) {
+    const Look* l = (const Look*)user;
+    size_t i = (size_t)k * LOOK_PAGES;
+    const size_t end = i + LOOK_PAGES < l->count ? i + LOOK_PAGES : l->count;
+    for (; i < end; i++) {
+        const Page* old = l->ref != NULL && i < l->ref->count ? l->ref->pages[i] : NULL;
+        if (l->src[i] != NULL) {
+            l->kind[i] = old != NULL && memcmp(old->data, l->src[i], PAGE) == 0 ? PAGE_SAME
+                         : allZero(l->src[i], PAGE)                             ? PAGE_ZERO
+                                                                                : PAGE_NEW;
+        }
+    }
+}
+
+static void copyPiece(void* user, int k) {
+    const Look* l = (const Look*)user;
+    size_t i = (size_t)k * LOOK_PAGES;
+    const size_t end = i + LOOK_PAGES < l->count ? i + LOOK_PAGES : l->count;
+    for (; i < end; i++) {
+        if (l->kind[i] == PAGE_NEW) {
+            memcpy(l->out[i]->data, l->src[i], PAGE);
+        }
+    }
+}
+
 /* a state's pages made from the memory fed in, in order; ref's page at the same place shared when the same */
 typedef struct Builder {
     Page** out;
     size_t n, cap;
     const Snap* ref;
     size_t fill, fresh; /* tmp's bytes; pages copied anew */
+    const uint8_t* kind; /* what each page is (Look), or NULL: asked here */
     int failed;
     uint8_t tmp[PAGE];  /* a page across two regions */
 } Builder;
 
 static void buildPage(Builder* b, const uint8_t* src, size_t len) {
     Page* old = b->ref != NULL && b->n < b->ref->count ? b->ref->pages[b->n] : NULL;
+    const int kind = b->kind != NULL ? b->kind[b->n] : PAGE_ASK;
     Page* p;
     if (b->failed) {
         return;
@@ -186,10 +227,10 @@ static void buildPage(Builder* b, const uint8_t* src, size_t len) {
         b->out = grown;
         b->cap = cap;
     }
-    if (old != NULL && memcmp(old->data, src, len) == 0) {
+    if (kind == PAGE_ASK ? old != NULL && memcmp(old->data, src, len) == 0 : kind == PAGE_SAME) {
         p = old;
         p->refs++;
-    } else if (allZero(src, len)) {
+    } else if (kind == PAGE_ASK ? allZero(src, len) : kind == PAGE_ZERO) {
         p = NULL;
     } else {
         p = (Page*)malloc(sizeof(Page));
@@ -198,8 +239,10 @@ static void buildPage(Builder* b, const uint8_t* src, size_t len) {
             return;
         }
         p->refs = 1;
-        memcpy(p->data, src, len);
-        memset(p->data + len, 0, PAGE - len);
+        if (kind == PAGE_ASK) { /* (a PAGE_NEW one: copyPiece's, once all are built) */
+            memcpy(p->data, src, len);
+            memset(p->data + len, 0, PAGE - len);
+        }
         sPageBytes += sizeof(Page);
         b->fresh++;
     }
@@ -262,6 +305,7 @@ static void buildInit(Builder* b, const Snap* ref) {
     b->out = NULL;
     b->n = b->cap = b->fill = b->fresh = 0;
     b->failed = 0;
+    b->kind = NULL;
     b->ref = ref != NULL && ref->count > 0 ? ref : NULL;
 }
 
@@ -288,14 +332,40 @@ static int snapTake(Snap* s, const Snap* ref, size_t* fresh) {
     Builder b;
     void* heap;
     size_t heapSize, total = 0;
+    Look look;
     int n, i;
     portSnapHeapExtent(&heap, &heapSize);
     n = portSnapRegions(r, MAX_REGIONS, heapSize);
     buildInit(&b, ref);
     for (i = 0; i < n; i++) {
         total += r[i].size;
+    }
+    look.ref = b.ref;
+    look.count = (total + PAGE - 1) / PAGE;
+    look.src = (const uint8_t**)calloc(look.count + 1, sizeof(*look.src));
+    look.kind = (uint8_t*)calloc(look.count + 1, 1); /* (PAGE_ASK) */
+    if (look.src != NULL && look.kind != NULL) {
+        size_t at = 0;
+        for (i = 0; i < n; i++) {
+            size_t k = (at + PAGE - 1) / PAGE;
+            for (; (k + 1) * PAGE <= at + r[i].size; k++) {
+                look.src[k] = (const uint8_t*)r[i].addr + (k * PAGE - at);
+            }
+            at += r[i].size;
+        }
+        portHoldEach(lookPiece, &look, (int)((look.count + LOOK_PAGES - 1) / LOOK_PAGES));
+        b.kind = look.kind;
+    }
+    for (i = 0; i < n; i++) {
         buildFeed(&b, (const uint8_t*)r[i].addr, r[i].size);
     }
+    if (b.kind != NULL && !b.failed) {
+        look.out = b.out;
+        portHoldEach(copyPiece, &look, (int)((look.count + LOOK_PAGES - 1) / LOOK_PAGES));
+    }
+    free((void*)look.src);
+    free(look.kind);
+    b.kind = NULL; /* (buildEnd's last page, a short one, is asked there) */
     if (fresh != NULL) {
         *fresh = b.fresh;
     }
@@ -358,7 +428,7 @@ static int allowedHere(void) {
     const char* why;
     return labOn() && portSaveStateSupported() && !portReplayActive() && !portStateSyncOn() &&
            !portStateSyncSharedBattle() && !portStateSyncHostWorld() && !portRewindActive() &&
-           portSnapAllowed(0, &why);
+           portSnapAllowed(0, PORT_STATE_TURN, &why);
 }
 
 /* a state taken or put back now: the disc thread not mid-read (its place in the read isn't in the state) */

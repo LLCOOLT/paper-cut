@@ -4,8 +4,8 @@
 Paper notes
 かみのメモ
 
-Notes other players left on the ground, from set phrases, and yours for them: stand by one and press L to read and rate it, hold L elsewhere for a quick wheel of notes to leave, or use the Start menu's Online tab. Off, none are fetched or shown.
-ほかのプレイヤーが決まった言葉で地面に残したメモと、あなたが残すメモ。メモのそばでLを押すと読んだり評価したりでき、ほかの場所でLを長押しすると残すメモのホイールが出ます。スタートメニューのオンラインタブでも使えます。オフにすると、取得も表示もしません。
+Notes other players left on the ground, from set phrases, and yours for them: stand by one and press L to read and rate it, hold L elsewhere for a quick wheel of notes to leave, or use the Start menu's Multiplayer tab. Off, none are fetched or shown.
+ほかのプレイヤーが決まった言葉で地面に残したメモと、あなたが残すメモ。メモのそばでLを押すと読んだり評価したりでき、ほかの場所でLを長押しすると残すメモのホイールが出ます。スタートメニューのマルチプレイタブでも使えます。オフにすると、取得も表示もしません。
 
 Read paper notes with A
 Aでかみのメモを読む

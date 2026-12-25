@@ -1,0 +1,16 @@
+# Place banners (port/settings/features/place_names.cpp, port/src/aurora/place_names_aurora.c; 0.7.1): an English line, then its translation, then a blank line.
+
+More place banners
+Più insegne dei luoghi
+
+Places with no name banner of their own get one the first time you walk in: the sewers, the Pit of 100 Trials, the Excess Express, Flurrie's House and more, and Paper Cut's own rooms.
+I luoghi senza un'insegna col nome ne ricevono una la prima volta che entri: i sotterranei, il Labirinto dei 100 livelli, il Fasto-Express, la Casa di Spirù e altri, più le stanze di Paper Cut.
+
+Shhwonk Fortress
+Rocca Selvaggia
+
+Flurrie's House
+Casa di Spirù
+
+Poshley Sanctum
+Tempio di Sfoggy

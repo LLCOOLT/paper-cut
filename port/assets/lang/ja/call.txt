@@ -1,0 +1,64 @@
+# Come to me, Go to them, Call everyone (port/src/common/statesync_call_pc.inc), in 日本語: an English line, then its translation, then a blank line.
+
+Come to me
+こっちに来て
+
+They're asked, and land beside you when they say yes.
+相手にたずねます。OKならあなたのとなりに来ます。
+
+Go to them
+相手のところへ行く
+
+You land beside them: good when you're stuck.
+相手のとなりに行きます。動けなくなったときに便利です。
+
+Call everyone
+みんなを呼ぶ
+
+Everyone is asked to come to you.
+みんなに、こちらへ来るかたずねます。
+
+Called.
+呼びました。
+
+You land there once the menu is closed.
+メニューを閉じるとそこへ行きます。
+
+They play Mario, who leads the way: go to them instead.
+先頭のマリオを操作しています。自分から行きましょう。
+
+Their Paper Cut doesn't take calls yet.
+相手のPaper Cutはまだ呼び出しに対応していません。
+
+Not in a room that anyone can find.
+だれでも見つけられるルームではできません。
+
+One call every 10 seconds.
+呼び出しは10秒に1回です。
+
+They're not here now.
+今はここにいません。
+
+Come over?
+行きますか?
+
+%s calls you. You land beside them.
+%sが呼んでいます。すぐとなりに行きます。
+
+Go
+行く
+
+%s is coming.
+%sが来ます。
+
+%s: not now.
+%s:今はだめ。
+
+%s is busy now.
+%sは今いそがしいです。
+
+%s can't come.
+%sは来られません。
+
+Go to Mario
+マリオのところへ

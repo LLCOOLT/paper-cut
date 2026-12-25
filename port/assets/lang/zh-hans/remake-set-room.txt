@@ -1,0 +1,52 @@
+# The notice when there is no room to make the remake's menus again after an update and the words for a linked game's folder of which only a part could be read (port/settings/features/remake_art_auto.cpp, your_games.cpp), in Chinese: an English line, then its translation, then a blank line.
+
+Remake menus: about %s GB of free space is needed to update them. Until then the ones from before stay; those are deleted afterwards.
+重制版菜单：更新需要约%s GB可用空间。在此之前沿用之前的菜单，更新后会将其删除。
+
+Only part of your remake's folder could be read: %d files. Pick its main folder again.
+只能读取重制版文件夹的一部分：%d个文件。请重新选择其主文件夹。
+
+Only part of your remake's folder could be read. Pick its main folder again.
+只能读取重制版文件夹的一部分。请重新选择其主文件夹。
+
+Only part of the %s folder could be read: %d files. Pick it again.
+只能读取%s文件夹的一部分：%d个文件。请重新选择。
+
+Folders that couldn't be read: %d.
+无法读取的文件夹：%d。
+
+The phone reported no error.
+手机没有报告错误。
+
+The phone stopped answering partway.
+手机中途停止响应。
+
+The phone was still loading them.
+手机仍在加载这些文件夹。
+
+The phone reported an error.
+手机报告了错误。
+
+The phone didn't allow it.
+手机不允许读取。
+
+There are too many files in the folder.
+文件夹中的文件太多。
+
+Reading the remake's files
+正在读取重制版的文件
+
+Files that couldn't be read: %d.
+无法读取的文件：%d。
+
+Paper Cut isn't allowed to read your remake's folder any more. Nothing in it has changed. Pick it again.
+Paper Cut不再有权限读取你的重制版文件夹。里面的内容没有变化。请重新选择。
+
+Paper Cut isn't allowed to read the %s folder any more. Nothing in it has changed. Pick it again.
+Paper Cut不再有权限读取%s文件夹。里面的内容没有变化。请重新选择。
+
+Your remake folder wasn't found: it was moved, deleted or can't be opened now. Pick it again or unlink it.
+找不到你的重制版文件夹：它被移动、删除，或现在无法打开。请重新选择或取消关联。
+
+The %s folder wasn't found: it was moved, deleted or can't be opened now. Pick it again or unlink it.
+找不到%s文件夹：它被移动、删除，或现在无法打开。请重新选择或取消关联。

@@ -25,13 +25,13 @@ Warp home
 回家
 
 On the Journal's map, {Z} or its key takes Mario straight to Rogueport's plaza, when fast travel could.
-在旅行记录的地图上，按 {Z} 或点它的按键，只要能快速移动，马力欧就会直接回到 Rogueport 的广场。
+在旅行记录的地图上，按 {Z} 或点它的按键，只要能快速移动，马力欧就会直接回到恶棍镇的广场。
 
 On the Journal's map, {Z} takes Mario straight to Rogueport's plaza.
-在旅行记录的地图上，按 {Z} 马力欧就会直接回到 Rogueport 的广场。
+在旅行记录的地图上，按 {Z} 马力欧就会直接回到恶棍镇的广场。
 
 Warp home: {Z} on the Journal's map takes Mario straight to Rogueport. Settings, Helpers, Travel and maps.
-回家：在旅行记录的地图上按 {Z}，马力欧直接回到 Rogueport。设置，辅助，旅行与地图。
+回家：在旅行记录的地图上按 {Z}，马力欧直接回到恶棍镇。设置，辅助，旅行与地图。
 
 Needs Fast travel on.
 需要开启快速移动。

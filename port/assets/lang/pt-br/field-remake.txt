@@ -1,10 +1,10 @@
 # field-remake: Paper Cut's own menus in Português do Brasil (see ../pt-br.txt)
 
-Shorter enemy notice range
-Inimigos menos atentos
+Enemies must see you
+Inimigos precisam te ver
 
-Enemies in the field notice Mario from about two thirds as far, as in the remake.
-Os inimigos no mapa notam Mario a cerca de dois terços da distância, como no Remake.
+You can walk up behind them or hide behind a wall. Once you're out of sight for a while, they give up.
+Você pode chegar por trás ou se esconder atrás de uma parede. Se te perdem de vista por um tempo, eles desistem.
 
 Field projectiles hurt
 Projéteis no mapa ferem
@@ -39,8 +39,8 @@ O avião de papel mantém a altura até se afastar do painel de onde decolou, co
 Remake Yoshi rides
 Yoshi do Remake
 
-Riding Yoshi: he keeps his speed off an edge, his flutter lasts longer, {A} talks to people and opens doors without getting off, and Mario is back on him after a jump stand, as in the remake.
-Montado em Yoshi: ele mantém a velocidade ao sair de uma beirada, a planada dura mais, {A} fala com as pessoas e abre portas sem descer, e Mario volta a montá-lo depois de um trampolim, como no Remake.
+Riding Yoshi: he keeps his speed off an edge, {A} talks to people and opens doors without getting off, and Mario is back on him after a jump stand, as in the remake. His flutter lasts longer too, which is Paper Cut's own.
+Montado em Yoshi: ele mantém a velocidade ao sair de uma beirada, {A} fala com as pessoas e abre portas sem descer, e Mario volta a montá-lo depois de um trampolim, como no Remake. A planada também dura mais, e isso é do próprio Paper Cut.
 
 Guard stances
 Posturas de defesa

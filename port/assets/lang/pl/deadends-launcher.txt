@@ -1,9 +1,6 @@
 # DRAFT, review: pending. Machine-assisted Polish for Paper Cut's own menus: every line below needs a native speaker's review (docs/TRANSLATING.md, pl/GLOSSARY.md).
 # deadends-launcher: see tools/port/gen_lang.py
 
-Put the disc image in this folder, then press Add again: %s
-Umieść obraz płyty w tym folderze, potem ponownie naciśnij Dodaj: %s
-
 The file picker didn't open (%s). Put the disc image in this folder, then press Add again: %s
 Wybór pliku się nie otworzył (%s). Umieść obraz płyty w tym folderze, potem ponownie naciśnij Dodaj: %s
 

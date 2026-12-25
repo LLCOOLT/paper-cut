@@ -270,8 +270,8 @@ Cook something
 Come back anytime, and bring an appetite!<k>
 いつでも　きな　はらを　すかせてな！<k>
 
-Toads in the plaza: three of them, in Rogueport's plaza.
-ひろばの　キノピオ　３人　ゴロツキタウンの　ひろばで
+Two Toads in one shot, on Rogueport's west side.
+ゴロツキタウン　にしがわの　キノピオ　２人を　１まいに
 
 Professor Frankly, at home among his books.
 いえで　本に　かこまれた　クリハカセ
@@ -285,8 +285,8 @@ Goombas in the wild: two of them, in Petal Meadows.
 The Koopas of Petalburg: two in one shot.
 ハナハナ村の　ノコノコ　２ひきを　１まいに
 
-Punies of the Great Tree: four in one shot.
-えらい木の　プニ族　４ひきを　１まいに
+Punies of the Great Tree: two in one shot.
+えらい木の　プニ族　２ひきを　１まいに
 
 Don Pianta himself. Careful!
 マフィアボス　本人　気を　つけて！
@@ -294,8 +294,8 @@ Don Pianta himself. Careful!
 The people of Twilight Town: two in one shot.
 ウスグラ村の　人たち　２人を　１まいに
 
-Three Boos in one shot, in Creepy Steeple.
-ウスグラのとうの　テレサ　３びきを　１まいに
+Three crows in one shot, in Twilight Town.
+ウスグラ村の　カラス　３わを　１まいに
 
 The Bob-ombs of Fahr Outpost: two in one shot.
 フォア村の　ボムへい　２ひきを　１まいに

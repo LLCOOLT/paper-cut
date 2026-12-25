@@ -73,8 +73,8 @@ The host's rule settings that differ from yours: the room plays on the host's.
 Play on this computer: the room is let go.
 Играть на этом компьютере: комната будет отпущена.
 
-What the others see in the room: at first this computer's user name (or Player). Up to 24 letters.
-Что видят другие в комнате: сначала имя пользователя этого компьютера (или «Игрок»). До 24 букв.
+What the others see in the room: at first a made-up name. Up to 24 letters.
+Что видят другие в комнате: сначала придуманное имя. До 24 букв.
 
 The host
 Хост

@@ -1,0 +1,28 @@
+# legend-difficulty: the Legend difficulty (port/include/port/legend_mode.h); see tools/port/gen_lang.py
+
+Legend
+レジェンド
+
+Enemies have triple HP, hit three times as hard and use their Master Quest moves; only a Superguard fully blocks, 3 items a battle, no running from bosses, no retry. A file played on it from the start earns its mark.
+敵のHPが3倍、攻撃力も3倍になり、マスタークエストのわざを使います。完全に防げるのはスーパーガードだけ、アイテムはバトルごとに3つまで、ボスからは逃げられず、やり直しもありません。最初からこれで遊んだファイルにはしるしがつきます。
+
+Legend (enemy HP 300 %, attacks 300 %)
+レジェンド（敵のＨＰ 300 %、攻撃 300 %）
+
+How much HP enemies have and how hard they hit. Custom uses the two sliders below. Legend adds Master Quest moves, weaker Guards, 3 items a battle, no running from bosses and no retry. HP changes from the next battle.
+敵のＨＰと、敵の攻撃の強さ。「カスタム」では下の2つのスライダーを使います。「レジェンド」ではマスタークエストのわざ、弱いガード、バトルごとにアイテム3つまで、ボスから逃げられない、やり直しなしが加わります。ＨＰは次のバトルから変わります。
+
+Living Legend
+生ける伝説
+
+Finish the story on the Legend difficulty, from a new file to the end.
+むずかしさ「レジェンド」で、新しいファイルから最後までストーリーをクリアする。
+
+Legend: 3 items a battle,\nand they're used up.
+レジェンド：アイテムはバトルごとに3つまで、\nもう使いきりました。
+
+Legend is off: this file's Legend mark is gone.
+レジェンドがオフになりました：このファイルのレジェンドのしるしは消えました。
+
+Legend cleared
+レジェンドクリア

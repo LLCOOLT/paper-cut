@@ -16,3 +16,179 @@ Producentka teatralna Dayzee.\nWierzy w ciebie. Wierzy we\nwszystkich. Nic na to
 
 A little Smorg from the white\nruin. Sees what's hidden.\nStartles easily. Very easily.
 Mały Smorg z białych ruin.\nWidzi to, co ukryte.\nŁatwo się płoszy. Bardzo łatwo.
+
+# Ultra moves (12-17): Jerry's Demolition, Torque's Shell Drop
+
+Demolition
+Wyburzenie
+
+Goes off through a foe's armor:\nits Defense drops for 2 turns.
+Wybucha przez pancerz wroga:\njego Obrona spada na 2 tury.
+
+Press the buttons as they\nappear to pack the charge!
+Wciskaj przyciski, gdy się\npojawią, by upchnąć ładunek!
+
+Shell Drop
+Zrzut skorupy
+
+Drops out of the rafters onto\none foe. Flyers and spikes too.
+Spada z góry na jednego wroga.\nTakże latających i kolczastych.
+
+Press <icon PAD_A 0.6 1 2 6> just as\nTorque hits!
+Wciśnij <icon PAD_A 0.6 1 2 6> w chwili,\ngdy Torque uderza!
+
+# Luigi's partners (12-17): their names, moves, help and action command lines (port/src/common/luigi_*_pc.c kText).
+# Partner names stay in English (GLOSSARY.md); keep tags like <icon PAD_A ...>, <k> and <p> as they are.
+
+Blooey
+Blooey
+
+Torpedo
+Torpeda
+
+Winds up and shoots head first\nat one foe, then bounces off.
+Nabiera rozpędu i rzuca się głową\nna jednego wroga, po czym się odbija.
+
+Hold the Control Stick left to\nwind him up. Let go when the\nstar lights up!
+Trzymaj gałkę w lewo, by\ngo nakręcić. Puść, gdy\nzaświeci gwiazda!
+
+Ink Squirt
+Strzał atramentem
+
+Inks every foe on the ground:\nthey get dizzy and can miss.
+Oblewa atramentem wrogów na ziemi:\nsą oszołomieni i mogą pudłować.
+
+Tentacle Hold
+Uchwyt macek
+
+Wraps one foe up tight: it can't\nmove for a turn (two at Ultra).
+Mocno oplata wroga: nie rusza się\nprzez turę (dwie na Ultra Rank).
+
+Press <icon PAD_A 0.6 1 2 6> just as his\ntentacles close around\nthe foe!
+Wciśnij <icon PAD_A 0.6 1 2 6> w chwili, gdy jego\nmacki zaciskają się\nna wrogu!
+
+Ink Read
+Atramentowy odczyt
+
+Reads one foe out loud. Its HP\nshows from then on.
+Czyta jednego wroga na głos. Od tej\npory widać jego HP.
+
+Jerry
+Jerry
+
+Lit Fuse
+Zapalony lont
+
+Walks his lit fuse up to a foe\nand goes off. Spikes or not.
+Podchodzi z zapalonym lontem do\nwroga i wybucha. Kolce czy nie.
+
+Hold <icon PAD_A 0.6 1 2 6> and let go when the\nfuse meter lights up!
+Trzymaj <icon PAD_A 0.6 1 2 6> i puść, gdy\nwskaźnik lontu zaświeci!
+
+Big Bang
+Wielki wybuch
+
+Jerry swells up and bursts,\ncatching every foe in the blast.
+Jerry nadyma się i pęka, a wybuch\nsięga każdego wroga.
+
+Press <icon PAD_A 0.6 1 2 6> as fast as you can to\nfill the blast gauge!
+Wciskaj <icon PAD_A 0.6 1 2 6> jak najszybciej, by\nnapełnić wskaźnik wybuchu!
+
+Jerry winds himself up and\ncharges Mario's next attack.
+Jerry nakręca się i ładuje\nnastępny atak Mario.
+
+Rotate <icon STICK 0.6 0 12 -6> until the fuse\ncatches!
+Kręć <icon STICK 0.6 0 12 -6>, aż lont\nsię zapali!
+
+Torque
+Torque
+
+Shell Slide
+Ślizg skorupy
+
+Slides through every foe on the\nground. Flips shelled foes over.
+Ślizga się przez wszystkich wrogów\nna ziemi. Przewraca tych w skorupach.
+
+Wrench Work
+Robota kluczem
+
+Tunes Mario up with his wrench.\nPress the buttons shown for HP.
+Podkręca Mario swoim kluczem.\nWciskaj pokazane przyciski po HP.
+
+Spike Guard
+Kolczasta osłona
+
+Bristles over Mario: a foe that\nlands on him meets the spikes.
+Jeży się nad Mario: wróg, który na\nnim wyląduje, trafi na kolce.
+
+Press <icon PAD_A 0.6 1 2 6> when Torque's\nshell glints!
+Wciśnij <icon PAD_A 0.6 1 2 6>, gdy skorupa\nTorque'a błyśnie!
+
+<system>\n<col 0000ffff>Tune-up</col>: stand by a broken\nmachine and press <icon PAD_X_ON 0.5 -20 35 -10>. Torque gets\nunder it with his wrench.\n<k>\n<p>\nTap <icon PAD_A 0.6 -20 34 -10> to keep him working\nuntil the gauge fills. A machine\nyou've fixed stays fixed.\n<k>
+<system>\n<col 0000ffff>Naprawa</col>: stań przy zepsutej\nmaszynie i wciśnij <icon PAD_X_ON 0.5 -20 35 -10>. Torque\nwchodzi pod nią z kluczem.\n<k>\n<p>\nStukaj <icon PAD_A 0.6 -20 34 -10>, by dalej pracował,\naż wskaźnik się napełni. Co raz\nnaprawione, zostaje naprawione.\n<k>
+
+Hayzee
+Hayzee
+
+Soft Shoe
+Lekki krok
+
+A little footwork: hop over and\ntap one foe with a heel.
+Trochę pracy nóg: podskakuje i\nstuka jednego wroga piętą.
+
+Press <icon PAD_A 0.6 1 2 6> just as he lands!
+Wciśnij <icon PAD_A 0.6 1 2 6> w chwili lądowania!
+
+Sings every foe a slow, soft\nsong. Sleepy ones nod off.
+Śpiewa wszystkim wrogom wolną,\ncichą piosenkę. Śpiący zasypiają.
+
+Press <icon PAD_A 0.6 1 2 6> on each beat,\nas the signals light up!
+Wciskaj <icon PAD_A 0.6 1 2 6> w rytm, gdy\nzapalają się sygnały!
+
+The spotlight swings back to\nMario: he gets another move.
+Reflektor wraca na Mario:\ndostaje jeszcze jeden ruch.
+
+Press <icon PAD_A 0.6 1 2 6> when the gauge\nswells into the band!
+Wciśnij <icon PAD_A 0.6 1 2 6>, gdy wskaźnik\nwejdzie w pasek!
+
+The crowd sings along, hitting\nevery foe. More crowd, more hit.
+Publiczność śpiewa i trafia\nkażdego wroga. Im więcej, tym mocniej.
+
+Mash <icon PAD_A 0.6 1 2 6> to get the crowd\nsinging!
+Wciskaj szybko <icon PAD_A 0.6 1 2 6>, by\npubliczność zaśpiewała!
+
+Lie Low
+Przyczajenie
+
+Lights off the Grass: the next\nhit on him misses. Once an act.
+Gasną światła w trawie: następny\ncios w niego chybia. Raz na akt.
+
+Sing it back:
+Zaśpiewaj to samo:
+
+Screamy
+Screamy
+
+Swarm
+Rój
+
+Screamy darts at one foe, again\nand again: a hit for every light.
+Screamy raz po raz rzuca się na\nwroga: jedno trafienie na światło.
+
+Press <icon PAD_A 0.6 1 2 6> each time a light\ncomes on!
+Wciśnij <icon PAD_A 0.6 1 2 6> za każdym razem,\ngdy zapali się światło!
+
+Scream
+Wrzask
+
+A scream so loud that foes may\nrun away, or freeze for a turn.
+Wrzask tak głośny, że wrogowie mogą\nuciec albo zamarznąć na turę.
+
+Hold <icon PAD_A 0.6 1 2 6> to fill the gauge, but\nlet go while the button is down!
+Trzymaj <icon PAD_A 0.6 1 2 6>, by napełnić wskaźnik, ale\npuść, gdy przycisk jest wciśnięty!
+
+Shade
+Cień
+
+Hides Mario in Screamy's shadow:\nfoes may miss him for a turn.
+Chowa Mario w cieniu Screamy'ego:\nwrogowie mogą go chybić przez turę.

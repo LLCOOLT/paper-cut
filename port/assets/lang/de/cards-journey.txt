@@ -67,10 +67,10 @@ Tattle card players across your journey: who you've beaten, who's still out ther
 Kartenspieler auf deiner Reise: wen du besiegt hast, wer noch wartet und welche Karten noch zu gewinnen sind.
 
 Excess Express
-Excess-Express
+Glimmer-Liner
 
 X-Naut Fortress
-X-Naut-Festung
+Crucionen-HQ
 
 Harbour deckhand
 Hafenmatrose
@@ -382,7 +382,7 @@ Mayor's Dayzee
 Bürgermeister-Gänseblume
 
 Keelhaul Key, the friendly Whacka.
-Kielholinsel, der freundliche Wacka.
+Isla Corsaria, der freundliche Wacka.
 
 Whacka whacka! Cards? Whacka like cards!
 Wacka wacka! Karten? Wacka mag Karten!
@@ -397,7 +397,7 @@ Bump Ember
 Beulen-Flämmchen
 
 Keelhaul Key, at the crew's camp.
-Kielholinsel, im Lager der Crew.
+Isla Corsaria, im Lager der Crew.
 
 Stranded with a deck. Let's pass the time.
 Gestrandet mit einem Deck. Vertreiben wir uns die Zeit.
@@ -412,7 +412,7 @@ Castaway Bulky
 Schiffbrüchiger Bulky
 
 Keelhaul Key: the pirate captain.
-Kielholinsel: der Piratenkapitän.
+Isla Corsaria: der Piratenkapitän.
 
 Treasure, my friend, is a winning hand. Duel!
 Ein Schatz, mein Freund, ist ein Gewinnerblatt. Duell!
@@ -426,8 +426,8 @@ Hoho! Das Meer gehört mir, und die Karten auch!
 Cortez's Saber
 Cortez' Säbel
 
-On the Excess Express.
-Im Excess-Express.
+On the Excess Express, later in Poshley Heights.
+Im Glimmer-Liner, später in Bad Glimmerich.
 
 Long ride. I play cards to unwind.
 Lange Fahrt. Ich spiele Karten zur Entspannung.

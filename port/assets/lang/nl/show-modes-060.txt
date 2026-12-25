@@ -19,7 +19,7 @@ Show Tattle cards
 Tattle-kaarten tonen
 
 Show Pit of 100 Trials in co-op
-Pit of 100 Trials in co-op tonen
+Honderdlagenkerker in co-op tonen
 
 Show Dungeon master
 Kerkermeester tonen
@@ -34,7 +34,7 @@ Show Boss refights
 Baasgevechten opnieuw tonen
 
 Show Endless Glitz Pit
-Eindeloze Glitz Pit tonen
+Eindeloze Knokwijck-Arena tonen
 
 Show Glitz Pit career
 Arenacarrière tonen

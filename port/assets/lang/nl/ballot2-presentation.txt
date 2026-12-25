@@ -85,16 +85,13 @@ Nostalgic Tunes
 Nostalgische klanken
 
 With another game's soundtrack chosen, Dazzle in Rogueport's underground gives you the Nostalgic Tunes badge. Worn, the game's own music plays again; taken off, your soundtrack is back.
-Met de soundtrack van een andere game gekozen geeft Dazzle in de onderwereld van Rogueport je de badge Nostalgische klanken. Gedragen speelt de muziek van de game weer; afgedaan komt je soundtrack terug.
+Met de soundtrack van een andere game gekozen geeft Dazzle in de onderwereld van Boevechem je de badge Nostalgische klanken. Gedragen speelt de muziek van de game weer; afgedaan komt je soundtrack terug.
 
 With Paper Mario 64's, Super Paper Mario's or the remake's soundtrack chosen: each place and the track it plays, any one changed to another of its tracks or the game's own, and shared as a code.
 Met de soundtrack van Paper Mario 64, Super Paper Mario of de remake: elke plek en het nummer daar, elk te wisselen voor een ander nummer of de muziek van de game, en te delen als code.
 
 Art gallery
 Kunstgalerij
-
-With the remake linked: the trophy room's wall has the remake's Art Gallery, its concept art and sketches read from your own copy. A piece opens with each few Star Pieces you find.
-Met de remake gekoppeld: de muur van de trofeeënkamer heeft de kunstgalerij van de remake, conceptart en schetsen uit je eigen kopie. Per paar gevonden Star Pieces gaat er een stuk open.
 
 Prologue - %d
 Proloog - %d
@@ -107,12 +104,6 @@ Hoofdstuk %d - %d
 
 Star Pieces found: %d of %d
 Gevonden Star Pieces: %d van %d
-
-Find 1 more Star Piece to open it.
-Vind nog 1 Star Piece om het te openen.
-
-Find %d more Star Pieces to open it.
-Vind nog %d Star Pieces om het te openen.
 
 Art: %d of %d
 Kunst: %d van %d

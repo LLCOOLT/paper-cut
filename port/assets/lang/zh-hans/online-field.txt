@@ -1,0 +1,7 @@
+# Playing together online: Mario's player away, a list only the host's screen has (statesync_party_pc.inc)
+
+You play Mario until they're back.
+在对方回来之前，由你操控马力欧。
+
+The host makes this choice.
+这里由房主来选择。

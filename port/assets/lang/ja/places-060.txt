@@ -18,7 +18,7 @@ Once the game is beaten, Fahr Outpost's mayor offers the cannon again: Mario fli
 After the ending, Fahr Outpost's cannon flies Mario to the Moon again; on or off: Extras > After the story.
 エンディング後、フォア村のたいほうでもう一度月へ。オン／オフ：おまけ > クリア後。
 
-Shall we fire you to the Moon again?
+Shall we fire you\nto the Moon again?
 もう一度　月へ　うちあげるかね？
 
 Fire away!

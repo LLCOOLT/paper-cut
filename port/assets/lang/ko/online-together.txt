@@ -8,10 +8,10 @@ The other players are drawn see-through, so they never hide you or the way ahead
 다른 플레이어가 반투명하게 그려져 나나 앞길을 가리지 않습니다.
 
 Pit of 100 Trials together
-함께 Pit of 100 Trials
+함께 100층 던전
 
 Everyone goes down the Pit of 100 Trials from its first floor: when one of you takes a floor's pipe, the others follow. It begins once the menu is closed.
-모두 함께 Pit of 100 Trials을(를) 1층부터 내려갑니다. 한 명이 층의 토관에 들어가면 나머지도 따라갑니다. 메뉴를 닫으면 시작합니다.
+모두 함께 100층 던전을(를) 1층부터 내려갑니다. 한 명이 층의 토관에 들어가면 나머지도 따라갑니다. 메뉴를 닫으면 시작합니다.
 
 Paper Tower together
 함께 페이퍼 타워
@@ -26,7 +26,7 @@ The host starts it: everyone's game goes there together.
 호스트가 시작합니다. 모두의 게임이 함께 그곳으로 갑니다.
 
 The host started the Pit of 100 Trials for everyone.
-호스트가 모두를 위해 Pit of 100 Trials을(를) 시작했습니다.
+호스트가 모두를 위해 100층 던전을(를) 시작했습니다.
 
 The host started the Paper Tower for everyone.
 호스트가 모두를 위해 페이퍼 타워를 시작했습니다.

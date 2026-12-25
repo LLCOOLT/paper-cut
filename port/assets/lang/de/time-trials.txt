@@ -82,7 +82,7 @@ No time trial runs.
 Es läuft kein Zeitrennen.
 
 Petal Meadows Dash
-Blütenwiesen-Sprint
+Feuertal-Sprint
 
 Shhwonk Road
 Shhwonk-Weg
@@ -94,13 +94,13 @@ Boggly Woods Run
 Kraxelwald-Lauf
 
 Twilight Trail
-Zwielichtpfad
+Düsterweg
 
 Keelhaul Jungle
-Kielholinsel-Dschungel
+Isla-Corsaria-Dschungel
 
 Fahr Outpost Loop
-Fahr-Außenposten-Runde
+Großfrostheim-Runde
 
 Sewer Sprint
 Kanal-Sprint

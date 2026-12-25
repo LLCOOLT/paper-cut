@@ -1,0 +1,29 @@
+# Mods' music (port/settings/features/mods_manager.cpp, port/settings/features/music.cpp) (Polski): an English line, then its translation, then a blank line.
+
+music track
+utwór
+
+music tracks
+utwory
+
+Music
+Muzyka
+
+%d music file from mods plays first (the Mods page lists it).
+%d plik muzyki z modów gra pierwszy (strona Mody go pokazuje).
+
+%d music files from mods play first (the Mods page lists them).
+Pliki muzyki z modów (%d) grają pierwsze (strona Mody je pokazuje).
+
+Reads WAV, OGG, OPUS, MP3 and FLAC files.
+Czyta pliki WAV, OGG, OPUS, MP3 i FLAC.
+
+Reads WAV and OPUS files and some others.
+Czyta pliki WAV i OPUS oraz kilka innych.
+
+A track's readable name works too (petalburg.opus, as tracks.txt shows it), and a .loop file of the same name can give its loop.
+Działa też czytelna nazwa utworu (petalburg.opus, jak pokazuje tracks.txt), a plik .loop o tej samej nazwie może podać jego pętlę.
+
+Online: yours alone (it only changes what you hear), so it needn't match.
+Online: tylko twój (zmienia tylko to, co słyszysz), więc nie musi się zgadzać.
+

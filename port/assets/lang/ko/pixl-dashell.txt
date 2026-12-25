@@ -30,5 +30,5 @@ Dashell: a Pixl that makes you run really fast.
 Dash at full speed; a dash jump clears some wide gaps.
 전속력으로 대시. 대시 점프로 넓은 틈도 넘을 수 있다.
 
-That's Dashell.<wait 150> With him around, you\nrun super fast!<k><p>Take a running jump from the right\nedge and you'll clear gaps you\nnever could.<k><p>In battle he's all speed: lots\nof quick hits.<k>
+That's Dashell.<wait 150> With him\naround, you run super fast!<k><p>Take a running jump from the\nright edge and you'll clear gaps\nyou never could.<k><p>In battle he's all speed: lots\nof quick hits.<k>
 대셸이야.<wait 150> 얘랑 같이 있으면\n엄청 빨리 달려!<k><p>알맞은 끝에서 도움닫기 점프를\n하면 원래는 못 넘던 틈도\n넘을 수 있어.<k><p>전투에선 오로지 스피드:\n빠른 공격을 잔뜩 해.<k>

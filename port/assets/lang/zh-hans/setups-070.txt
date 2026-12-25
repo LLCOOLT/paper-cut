@@ -73,7 +73,7 @@ The Start menu keeps the original five tabs. Only what you ticked is added.
 开始菜单保留原来的五个标签。只加入你勾选的内容。
 
 Nothing is added: the Start menu has the original five tabs, and Rogueport is as it was.
-什么都不加：开始菜单只有原来的五个标签，Rogueport 也和原来一样。
+什么都不加：开始菜单只有原来的五个标签，恶棍镇也和原来一样。
 
 A base, rules and packs: one choice for every setting that changes play and every extra.
 基础、规则和内容包：一次选好所有改变玩法的设置和额外内容。

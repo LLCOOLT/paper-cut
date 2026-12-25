@@ -1,0 +1,52 @@
+# The notice when there is no room to make the remake's menus again after an update and the words for a linked game's folder of which only a part could be read (port/settings/features/remake_art_auto.cpp, your_games.cpp), in Japanese: an English line, then its translation, then a blank line.
+
+Remake menus: about %s GB of free space is needed to update them. Until then the ones from before stay; those are deleted afterwards.
+リメイクのメニュー：更新には約%s GBの空き容量が必要です。それまでは前のものを使い、更新後に削除します。
+
+Only part of your remake's folder could be read: %d files. Pick its main folder again.
+リメイクのフォルダーの一部しか読み込めませんでした：%d個のファイル。一番上のフォルダーを選び直してください。
+
+Only part of your remake's folder could be read. Pick its main folder again.
+リメイクのフォルダーの一部しか読み込めませんでした。一番上のフォルダーを選び直してください。
+
+Only part of the %s folder could be read: %d files. Pick it again.
+%sのフォルダーの一部しか読み込めませんでした：%d個のファイル。選び直してください。
+
+Folders that couldn't be read: %d.
+読み込めなかったフォルダ：%d。
+
+The phone reported no error.
+端末からエラーの報告はありません。
+
+The phone stopped answering partway.
+端末が途中で応答しなくなりました。
+
+The phone was still loading them.
+端末がまだ読み込み中でした。
+
+The phone reported an error.
+端末がエラーを報告しました。
+
+The phone didn't allow it.
+端末が許可しませんでした。
+
+There are too many files in the folder.
+フォルダのファイルが多すぎます。
+
+Reading the remake's files
+リメイクのファイルを読み込み中
+
+Files that couldn't be read: %d.
+読み込めなかったファイル：%d。
+
+Paper Cut isn't allowed to read your remake's folder any more. Nothing in it has changed. Pick it again.
+リメイクのフォルダーを読み込む許可がなくなりました。中身は何も変わっていません。選び直してください。
+
+Paper Cut isn't allowed to read the %s folder any more. Nothing in it has changed. Pick it again.
+%sのフォルダーを読み込む許可がなくなりました。中身は何も変わっていません。選び直してください。
+
+Your remake folder wasn't found: it was moved, deleted or can't be opened now. Pick it again or unlink it.
+リメイクのフォルダーが見つかりません。移動か削除をされたか、今は開けません。選び直すか、リンクを解除してください。
+
+The %s folder wasn't found: it was moved, deleted or can't be opened now. Pick it again or unlink it.
+%sのフォルダーが見つかりません。移動か削除をされたか、今は開けません。選び直すか、リンクを解除してください。

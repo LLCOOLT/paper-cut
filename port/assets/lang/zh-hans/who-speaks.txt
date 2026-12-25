@@ -1,0 +1,28 @@
+# Who's speaking's Name tag and the names its tags give (port/settings/features/who_speaks_tag.cpp, port/src/common/who_speaks_pc.c). An English line, then its translation, then a blank line.
+
+Name tag
+名牌
+
+Which corner of the speech balloon Who's speaking puts the name on. It steps aside from the balloon's tail.
+“谁在说话”把名字放在对话框的哪个角。名牌会避开对话框的尾巴。
+
+Reporter
+记者
+
+Merlon
+Merlon
+
+Jolene
+Jolene
+
+Toadette
+Toadette
+
+Mover
+传送者
+
+Cameraman
+摄影师
+
+Novelist
+小说家

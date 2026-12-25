@@ -505,13 +505,13 @@ Steeple Chase
 Corsa al campanile
 
 Visit every room of Creepy Steeple.
-Visita tutte le stanze del Campanile Spettrale.
+Visita tutte le stanze del Tempio dell'Orrore.
 
 Castaway
 Naufrago
 
 Visit every room of Keelhaul Key.
-Visita tutte le stanze dell'Isola Chiglia.
+Visita tutte le stanze dell'Isola Tropico.
 
 Grotto Spelunker
 Speleologo

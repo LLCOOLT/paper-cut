@@ -1,0 +1,55 @@
+# Archipelago's seed file chosen in the game (port/settings/features/ap_seed_file.cpp, archipelago_page.cpp), in the game's font, in Japanese for the JP release's own font: kana and its few kanji, words apart.
+
+Choose a seed...
+シードを　えらぶ...
+
+That isn't an Archipelago seed (.apttyd).
+Archipelagoの　シードでは　ありません
+
+That file is too big for a seed.
+シードには　おおきすぎる　ファイルです
+
+The seed couldn't be copied to the user folder.
+シードを　コピー　できませんでした
+
+Seed loaded.
+シードを　よみこみました
+
+No seed file is chosen.
+シードファイルが　ありません
+
+%s, slot %d
+%s　スロット%d
+
+%d places
+%dかしょ
+
+Seed's options
+シードの　せってい
+
+Your slot's .apttyd file, from the room's host: copied into the user folder, its places and options played from the next start.
+ホストから　もらった　.apttydファイル　つぎの　きどうから　つかう
+
+This start's seed: its places and options are in the game.
+いまの　シード　ゲームに　はいっています
+
+The chosen seed can't be read.
+えらんだ　シードが　よめません
+
+Every option the seed file sets, and its places. {A}: show them.
+シードの　せっていと　ばしょ　{A}：みる
+
+Clear the seed
+シードを　はずす
+
+No seed file from the next start: the server's seed is played (or the built-in randomizer's). Press {A} twice.
+つぎの　きどうから　シードファイルなし　{A}を　２かい　おす
+
+The file picker is open already.
+ファイルせんたくは　もう　ひらいています
+
+No seed file from the next start.
+つぎの　きどうから　シードファイルなし
+
+Some of this seed's options (Full Run Bar, Permanent Peekaboo and more) are only in its .apttyd file: choose it with Adventure > Randomizer > Archipelago > Choose a seed... in the Start menu's Settings tab, or in the settings' Archipelago tab, then start again.
+このシードの　オプションの　一部（Full Run Bar　Permanent Peekabooなど）は　.apttydファイルにしか　ありません　スタートメニューの　せっていの　ぼうけん　ランダマイザー　Archipelagoの　シードを　えらぶ...　で　えらび　もういちど　はじめてください

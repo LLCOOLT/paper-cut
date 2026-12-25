@@ -1,0 +1,37 @@
+# whats-new-071: 0.7.1's highlights, in the release notes (docs/release_notes/0.7.1.md) and on the launcher's What's new card (port/settings/features/launcher_onboard.cpp kNews): see tools/port/gen_lang.py
+
+Day and night: outdoor places get sunsets and starry skies, by your clock or on a cycle.
+Tag und Nacht: draußen Abendrot und Sternenhimmel, nach Uhr oder im Zyklus.
+
+Legend, a new difficulty above Expert, for anyone who wants the hardest TTYD yet.
+Legende, eine neue Schwierigkeit über Experte, für alle, die das bisher schwerste TTYD wollen.
+
+Online: play again with friends without a code, less delay, and each other's battle menus.
+Online: mit Freunden wieder ohne Code spielen, weniger Verzögerung, und ihr seht die Kampfmenüs der anderen.
+
+New in the Wardrobe: Gold for a complete Journal, Ice Mario, Ice Luigi and Peach's ponytail.
+Neu in der Garderobe: Gold für ein vollständiges Tagebuch, Eis-Mario, Eis-Luigi und Peachs Pferdeschwanz.
+
+Luigi, Peach and Bowser play in Super Paper Mario's own poses, from your own copy.
+Luigi, Peach und Bowser spielen mit ihren Posen aus Super Paper Mario, aus deiner eigenen Kopie.
+
+Star Finder, Dazzle's new badge, chimes near the Star Pieces and Shine Sprites you've missed.
+Der Sternfinder, Funkelbarts neuer Orden, klingt nahe Sternsplittern und Insignien, die dir noch fehlen.
+
+The randomizer can hide more badges, partners and Crystal Stars, and open-world dead ends are fixed.
+Der Zufallsmodus kann mehr Orden, Partner und Sternjuwelen verstecken, und Sackgassen der offenen Welt sind behoben.
+
+The remake's rooms, from your own copy, get its cameras, paper shadows and footprints.
+Die Räume des Remakes, aus deiner eigenen Kopie, bekommen dessen Kameras, Papierschatten und Fußspuren.
+
+The Partner wheel opens on L, as in the remake.
+Das Partnerrad öffnet sich auf L, wie im Remake.
+
+Music packs, and HD texture packs for your linked games.
+Musikpakete, und HD-Texturpakete für deine verknüpften Spiele.
+
+Battles and high refresh rates run smoother.
+Kämpfe und hohe Bildraten laufen flüssiger.
+
+No more crashes at choices, and iPhone plays EU and JP discs.
+Keine Abstürze mehr bei Auswahlen, und das iPhone spielt EU- und JP-Discs.

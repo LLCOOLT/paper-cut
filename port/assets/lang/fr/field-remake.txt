@@ -1,10 +1,10 @@
 # Remake field changes (port/settings/features/field_remake.cpp, port/src/common/field_remake_pc.c) (Français)
 
-Shorter enemy notice range
-Ennemis moins attentifs
+Enemies must see you
+Les ennemis doivent vous voir
 
-Enemies in the field notice Mario from about two thirds as far, as in the remake.
-Les ennemis remarquent Mario d'environ deux tiers moins loin, comme dans le remake.
+You can walk up behind them or hide behind a wall. Once you're out of sight for a while, they give up.
+Vous pouvez les approcher par-derrière ou vous cacher derrière un mur. Hors de vue un moment, ils abandonnent.
 
 Field projectiles hurt
 Projectiles blessants
@@ -39,8 +39,8 @@ L'avion en papier garde son altitude jusqu'à avoir dépassé la dalle d'où il 
 Remake Yoshi rides
 Yoshi du remake
 
-Riding Yoshi: he keeps his speed off an edge, his flutter lasts longer, {A} talks to people and opens doors without getting off, and Mario is back on him after a jump stand, as in the remake.
-Sur Yoshi : il garde sa vitesse en quittant un rebord, son vol plané dure plus longtemps, {A} parle aux gens et ouvre les portes sans descendre, et Mario remonte sur lui après un tremplin, comme dans le remake.
+Riding Yoshi: he keeps his speed off an edge, {A} talks to people and opens doors without getting off, and Mario is back on him after a jump stand, as in the remake. His flutter lasts longer too, which is Paper Cut's own.
+Sur Yoshi : il garde sa vitesse en quittant un rebord, {A} parle aux gens et ouvre les portes sans descendre, et Mario remonte sur lui après un tremplin, comme dans le remake. Son vol plané dure aussi plus longtemps, ce qui est propre à Paper Cut.
 
 Guard stances
 Postures de garde

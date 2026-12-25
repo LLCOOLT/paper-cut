@@ -17,7 +17,7 @@ The curated set
 추천 세트
 
 The curated set remixes the whole story, the prologue to chapter 8, and the Pit of 100 Trials. Make more on the Challenges tab. Online, the host's set is played.
-추천 세트는 프롤로그부터 챕터 8까지 스토리 전체와 Pit of 100 Trials을(를) 리믹스합니다. 더 만들려면 도전 탭에서. 온라인에서는 호스트의 세트로 플레이합니다.
+추천 세트는 프롤로그부터 챕터 8까지 스토리 전체와 100층 던전을(를) 리믹스합니다. 더 만들려면 도전 탭에서. 온라인에서는 호스트의 세트로 플레이합니다.
 
 %s: %d fight lines, %d enemy lines.
 %s: 전투 줄 %d개, 적 줄 %d개.

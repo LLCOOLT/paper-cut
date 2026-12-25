@@ -1,0 +1,3 @@
+# The Glitz Pit's pay: the part of it for the condition kept (rules_pc.c portEvtRuleGlitzBonus)
+<p>\nThat's with a bonus for keeping\nthe condition. Coins: %d!\n<k>\n<o>
+<p>\nAvec un bonus pour la condition\nrespectée. Pièces : %d !\n<k>\n<o>

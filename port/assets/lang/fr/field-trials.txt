@@ -49,7 +49,7 @@ Flurrie: Station posters
 Cumulia : affiches de la gare
 
 In Riverside Station, blow all fifteen posters off the walls with Flurrie's gust.
-À la Gare de Fleuvia, soufflez les quinze affiches des murs avec la bourrasque de Cumulia.
+À la Gare de Riverside, soufflez les quinze affiches des murs avec la bourrasque de Cumulia.
 
 Bobbery: Sewer blasts
 Bombart : explosions des égouts
@@ -67,7 +67,7 @@ Ms. Mowz: Meadow finds
 Carmina : trouvailles de la prairie
 
 In Petal Meadows, find the five things hidden in the bushes and trees with Ms. Mowz, and pick each one up.
-Dans la Prairie Pétale, trouvez avec Carmina les cinq choses cachées dans les buissons et les arbres, et ramassez-les toutes.
+Dans la Plaine Dragobé, trouvez avec Carmina les cinq choses cachées dans les buissons et les arbres, et ramassez-les toutes.
 
 Opens after chapter 5.
 S'ouvre après le chapitre 5.
@@ -169,7 +169,7 @@ Goombella: Meadow Tattles
 Goomélie : désignations de la prairie
 
 In Petal Meadows, Tattle a Goomba, a Spiky Goomba, a Paragoomba, a Koopa Troopa and a Bald Cleft in battle.
-Dans la Prairie Pétale, désignez en combat cinq sortes d'ennemis : Goomba, Goomba à pointe, Paragoomba, Koopa et le rocher chauve.
+Dans la Plaine Dragobé, désignez en combat cinq sortes d'ennemis : Goomba, Goomba à pointe, Paragoomba, Koopa et le rocher chauve.
 
 Goombella: Sewer Tattles
 Goomélie : désignations des égouts
@@ -181,7 +181,7 @@ Yoshi: Meadow road
 Yoshi : route de la prairie
 
 Ride Yoshi down Petal Meadows' road: across each of the next four fields to the fortress.
-Chevauchez Yoshi sur la route de la Prairie Pétale : à travers chacun des quatre champs suivants jusqu'à la forteresse.
+Chevauchez Yoshi sur la route de la Plaine Dragobé : à travers chacun des quatre champs suivants jusqu'à la forteresse.
 
 Yoshi: Moon lap
 Yoshi : tour de la Lune
@@ -205,7 +205,7 @@ Ms. Mowz: Jungle finds
 Carmina : trouvailles de la jungle
 
 On Keelhaul Key, find the five things hidden in the jungle's bushes and trees with Ms. Mowz, and pick each one up.
-Sur l'Île de la Quille, trouvez avec Carmina les cinq choses cachées dans les buissons et les arbres de la jungle, et ramassez-les toutes.
+Sur l'Île Tropatroce, trouvez avec Carmina les cinq choses cachées dans les buissons et les arbres de la jungle, et ramassez-les toutes.
 
 Opens after chapter 2.
 S'ouvre après le chapitre 2.
@@ -227,3 +227,6 @@ Je suis l'entraîneur des épreuves ! Je chronomètre les talents des partenaire
 
 Needs chapter 1 finished.
 Il faut le chapitre 1 terminé.
+
+That one doesn't count: do it inside the trial's area.
+Ça ne compte pas : fais-le dans la zone de l'épreuve.

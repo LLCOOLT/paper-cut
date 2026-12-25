@@ -131,3 +131,21 @@ Your game is still loading the host's room.
 
 The relay closed the connection: a message it couldn't split.
 中继关闭了连接：有一条它无法拆分的消息。
+
+Getting your room back...
+正在取回你的房间...
+
+Its code can stay locked for up to 12 minutes after everyone has left. Start a new room to play at once.
+所有人离开后，房间代码最多可能锁定12分钟。创建新房间即可马上开始游戏。
+
+That room isn't this game's to host.
+这个游戏不能当那个房间的房主。
+
+Start a new room to get a new code.
+创建新房间即可获得新代码。
+
+Start a new room
+创建新房间
+
+Opens a room with a new code to give your friends.
+创建一个带新代码的房间，把代码告诉朋友。

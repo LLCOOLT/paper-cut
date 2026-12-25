@@ -1,0 +1,52 @@
+# The setup page's partly-on packs and Custom's list (0.7.0: enhancement_presets.cpp, pause_presets_aurora.c): an English line, then its translation, then a blank line.
+
+Custom: %s
+사용자 지정: %s
+
+Your settings differ from %s in 1 place.
+현재 설정이 %s와 1곳 다릅니다.
+
+Your settings differ from %s in %d places.
+현재 설정이 %s와 %d곳 다릅니다.
+
+Which ones
+다른 항목
+
+%s: %s (this setup: %s)
+%s: %s (이 구성: %s)
+
+Some of this pack is on: %d of %d.
+이 팩의 일부가 켜짐: %d / %d
+
+%s is partly on: %d of %d.
+%s 일부 켜짐: %d / %d
+
+Left unticked, Use this setup turns it off.
+체크하지 않으면 이 구성 사용이 끕니다.
+
+Unless picked, Use this setup turns it off.
+고르지 않으면 이 구성 사용이 끕니다.
+
+The choices below are a plan: nothing changes until you press Use this setup.
+아래 선택은 계획입니다: 이 구성 사용을 누르기 전에는 아무것도 바뀌지 않습니다.
+
+Use this setup turns on what is ticked and picked, and turns off what isn't.
+이 구성 사용은 체크하고 고른 것을 켜고 나머지는 끕니다.
+
+(partly)
+(일부)
+
+%d packs (partly)
+팩 %d개 (일부)
+
+Your settings match this setup.
+현재 설정이 이 구성과 같습니다.
+
+And more: the full list is in Settings > Presets.
+더 있음: 전체 목록은 설정 > 프리셋에 있습니다.
+
+1 setting differs:
+설정 1개가 다릅니다:
+
+%d settings differ:
+설정 %d개가 다릅니다:

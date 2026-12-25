@@ -17,13 +17,13 @@ The trophy room
 De trofeeënkamer
 
 Walk Rogueport's streets with other players: you see them on the map you're on. No battles together; each of you plays their own game.
-Loop door de straten van Rogueport met andere spelers: je ziet ze op de kaart waar je bent. Geen gevechten samen; ieder speelt zijn eigen spel.
+Loop door de straten van Boevechem met andere spelers: je ziet ze op de kaart waar je bent. Geen gevechten samen; ieder speelt zijn eigen spel.
 
 Walk Glitzville with other players: you see them on the map you're on. No battles together; each of you plays their own game.
-Loop door Glitzville met andere spelers: je ziet ze op de kaart waar je bent. Geen gevechten samen; ieder speelt zijn eigen spel.
+Loop door Knokwijck met andere spelers: je ziet ze op de kaart waar je bent. Geen gevechten samen; ieder speelt zijn eigen spel.
 
 Meet other players in the trophy room under Rogueport, each with their own trophies.
-Ontmoet andere spelers in de trofeeënkamer onder Rogueport, ieder met zijn eigen trofeeën.
+Ontmoet andere spelers in de trofeeënkamer onder Boevechem, ieder met zijn eigen trofeeën.
 
 Go to the trophy room
 Naar de trofeeënkamer
@@ -113,7 +113,7 @@ Hub lobbies...
 Hublobby's...
 
 Walk Rogueport, Glitzville or the trophy room with up to 15 other players: emotes and set phrases, no battles.
-Loop door Rogueport, Glitzville of de trofeeënkamer met tot 15 andere spelers: emotes en vaste zinnen, geen gevechten.
+Loop door Boevechem, Knokwijck of de trofeeënkamer met tot 15 andere spelers: emotes en vaste zinnen, geen gevechten.
 
 Friends...
 Vrienden...
@@ -185,7 +185,7 @@ A moment: one at a time.
 Even geduld: één tegelijk.
 
 Every Rogueport, Glitzville and trophy room hub is full: try again later.
-Elke hub in Rogueport, Glitzville en de trofeeënkamer is vol: probeer het later opnieuw.
+Elke hub in Boevechem, Knokwijck en de trofeeënkamer is vol: probeer het later opnieuw.
 
 Leave the room first: you can't be in a room and a hub at once.
 Verlaat eerst de kamer: je kunt niet tegelijk in een kamer en een hub zijn.

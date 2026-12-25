@@ -1,0 +1,41 @@
+# Paper Cut: Archipelago: whose file is in play (0.7.1), and the quiz's host gone: an English line, then its translation, then a blank line.
+# (tools/port/gen_lang.py makes port/settings/lang_tables.inc.)
+
+This file has a randomizer of its own: start a new file for Archipelago.
+Dit bestand heeft een eigen randomizer: begin een nieuw bestand voor Archipelago.
+
+The seed file chosen is for another room or slot: choose this slot's, or clear it, then start again.
+Het gekozen seedbestand is van een andere kamer of slot: kies dat van dit slot of wis het en start opnieuw.
+
+Is this file your Archipelago slot's? Say so on the Archipelago page. Until then nothing is sent or given.
+Is dit bestand van jouw Archipelago-slot? Geef het aan op de Archipelago-pagina. Tot dan wordt niets verstuurd of gegeven.
+
+Yes, it is
+Ja, dat is het
+
+Is this the file for your Archipelago slot %s? If it is, what it found is sent to the room and the slot's items come here.
+Is dit het bestand voor je Archipelago-slot %s? Zo ja, dan gaat wat het vond naar de kamer en komen de items van het slot hier.
+
+This file has played Archipelago before. Is it the one for your slot %s? If it is, what it found is sent to the room and the slot's items come here.
+Dit bestand heeft al Archipelago gespeeld. Is het dat van je slot %s? Zo ja, dan gaat wat het vond naar de kamer en komen de items van het slot hier.
+
+Use this file for the slot
+Dit bestand gebruiken
+
+What this file found is sent to the room, for good, and the slot's items come here. Press {A} twice.
+Wat dit bestand vond gaat voorgoed naar de kamer en de items van het slot komen hier. Druk twee keer op {A}.
+
+This slot's: what you find goes to the room, its items come here.
+Van dit slot: wat je vindt gaat naar de kamer, de items komen hier.
+
+Not this slot's: nothing is sent or given. Load the slot's file or start a new one.
+Niet van dit slot: er wordt niets verstuurd of gegeven. Laad het bestand van het slot of begin een nieuw.
+
+This slot's
+Van dit slot
+
+Not the slot's
+Niet van het slot
+
+The host is gone: the quiz is over.
+De host is weg: de quiz is voorbij.

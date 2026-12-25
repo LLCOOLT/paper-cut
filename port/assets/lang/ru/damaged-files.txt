@@ -1,0 +1,10 @@
+# damaged-files: a damaged or huge file that can't be installed (port/settings/features/mods_install.cpp, translations.cpp, gpu_driver.cpp): see tools/port/gen_lang.py
+
+%s: there isn't enough memory to install it.
+%s: не хватает памяти для установки.
+
+%s: it couldn't be read.
+%s: не удалось прочитать.
+
+There isn't enough memory to add it.
+Не хватает памяти, чтобы добавить.
