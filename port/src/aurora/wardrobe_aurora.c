@@ -124,6 +124,7 @@ static const struct {
     {PORT_COSMETIC_CAP, "Cap and shirt"},
     {PORT_COSMETIC_OVERALLS, "Overalls"},
     {PORT_COSMETIC_MARIO_OUTLINE, "Outline"},
+    {PORT_COSMETIC_MARIO_HAIR, "Hair"},
     {PORT_COSMETIC_LUIGI_CAP, "Cap and shirt"},
     {PORT_COSMETIC_LUIGI_OVERALLS, "Overalls"},
     {PORT_COSMETIC_LUIGI_OUTLINE, "Outline"},

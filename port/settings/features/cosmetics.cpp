@@ -142,6 +142,7 @@ enum SlotId {
   kMowzOutline,
   kYoshiOutline,
   kFlurrieJewelry, // her necklace, earrings and bracelets
+  kMarioHair,
   kSlots
 };
 // an outline's Auto (outlineSlot's only, its default): past the palette, so every other choice keeps its number
@@ -271,12 +272,12 @@ Slot sSlots[kSlots] = {
      "partner yoshi outline ink line edge border colour color", 0x203010},
     {"cosmetic_flurrie_jewelry", "cosmetic_flurrie_jewelry_rgb", "Flurrie's jewelry", nullptr,
      "partner flurrie jewelry jewellery necklace beads earrings bracelets colour color gold green", 0xF0D21E},
-};
+    {"cosmetic_mario_hair", "cosmetic_mario_hair_rgb", "Mario's hair", nullptr, "play as mario hair mane colour color brown", 0x6E3506}};
 
 // whose each slot is: the Play as pick it dresses (0 Mario .. 3 Bowser), or -1
 int slotPick(int s) {
   switch (s) {
-  case kCap: case kOveralls: case kMarioOutline: return PORT_PLAY_AS_MARIO;
+  case kCap: case kOveralls: case kMarioOutline: case kMarioHair: return PORT_PLAY_AS_MARIO;
   case kLuigiCap: case kLuigiOveralls: case kLuigiOutline: return PORT_PLAY_AS_LUIGI;
   case kPeachDress: case kPeachCrown: case kPeachHair: case kPeachGloves: case kPeachEarrings: case kPeachShoes:
   case kPeachOutline:
@@ -925,6 +926,7 @@ constexpr Hsl kKoopsBlue{212.f, 0.40f, 0.70f};
 constexpr Hsl kFlurriePurple{250.f, 0.58f, 0.66f};
 constexpr Hsl kBobberyBrown{33.f, 0.45f, 0.24f};
 constexpr Hsl kMowzRed{10.f, 1.0f, 0.40f};
+constexpr Hsl kMarioBrown{26,94,0.24};
 
 // textures first..last of a file, whole
 std::vector<Area> span(std::vector<Area> a, int first, int last) {
@@ -1075,6 +1077,7 @@ std::vector<Set> makeSets() {
   // (and the cap's highlights, more orange: as light as no shoe is)
   const Region capLight{kCap, 19.5f, 5.5f, 3.f, 0.6f, 0.47f, kMarioRed};
   const Region overalls{kOveralls, 228.f, 22.f, 8.f, 0.35f, 0.12f, kMarioBlue};
+  const Region marioHair{kMarioHair, 20.f, 22.f, 8.f, 0.35f, 0.12f, kMarioBrown};
   const Region hair{kPartner, 40.f, 9.f, 5.f, 0.55f, 0.25f, kGoombellaHair};
   const Region vivian{kVivian, 290.f, 22.f, 8.f, 0.30f, 0.10f, kVivianPurple};
   // The partners (each measured over all of its file's textures, the parts
