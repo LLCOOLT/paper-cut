@@ -63,8 +63,7 @@ static const RomLayout kLayouts[] = {
      {{0x1B83000, 0x1C3CDA0}, {0, 0}, {0, 0}, {0, 0}}, {0xF00000, 0x1942C40}},
 };
 
-/* the item icon archive (the decomp's pm_icons segment): its start per version (kLayouts' order), the
- * same size in all four */
+/* the item icon archive: its start per version (kLayouts' order), the same size in all four */
 static const uint32_t kIconArchive[4] = {0x1CC310, 0x1D4720, 0x1DA1E0, 0x215390};
 #define ICON_ARCHIVE_SIZE 0x31EA0
 static const uint32_t kMsgTags[4] = {PM64_SEG_MESSAGES, PM64_SEG_MESSAGES_DE, PM64_SEG_MESSAGES_FR,
@@ -272,9 +271,8 @@ const uint8_t* portPm64Segment(uint32_t tag, size_t* size) {
 
 /* --- linking */
 
-/* --- the Japanese and iQue releases' text (tools/port/gen_pm64_text_tables.py from the PM64 decomp's message
- * splitter, tools/splat_ext/pm_msg.py and its msg*.yaml): their character sets, and where each US message is in
- * the Japanese release (the iQue one numbers them as the US one does) */
+/* --- the Japanese and iQue releases' text (pm64_text_tables.inc): their character sets, and where each US
+ * message is in the Japanese release (the iQue one numbers them as the US one does) */
 typedef struct {
     const char* utf8;
     const char* sjis; /* the JP release's font's Shift-JIS; "" not in it */
@@ -336,12 +334,11 @@ static uint32_t msgToUs(uint32_t own, int version) {
     return msgFromUs(own, version) == own ? own : own | PM64_MSG_NATIVE;
 }
 
-/* gMoveTable: found by its Headbonk 1 entry (name, flags, short description
- * PartnerDesc_Goombario_Battle_Headbonk 0x280002, full PartnerDesc_Goombario_
- * Pause_Headbonk1 0x280007), entry 0x83 of 0xB9, 0x14 bytes each */
+/* The table of moves: found by the entry of Goombario's first Headbonk (its name, flags, short description 0x280002
+ * and full description 0x280007), entry 0x83 of 0xB9, 0x14 bytes each */
 #define MOVE_SIZE 0x14
 #define MOVE_COUNT 0xB9
-#define MOVE_HEADBONK1 0x83
+#define MOVE_KNOWN 0x83
 static long findMoves(const uint8_t* rom, size_t size, int version) {
     /* (a Japanese ROM numbers its messages its own way: the same messages by their Japanese ids) */
     const uint32_t shortDesc = msgFromUs(0x00280002, version), fullDesc = msgFromUs(0x00280007, version);
@@ -351,16 +348,16 @@ static long findMoves(const uint8_t* rom, size_t size, int version) {
         if (be32(rom + at) == shortDesc && be32(rom + at + 4) == fullDesc &&
             (be32(rom + at - 8) >> 16) == nameSec) {
             const size_t entry = at - 8;
-            if (entry >= (size_t)MOVE_HEADBONK1 * MOVE_SIZE &&
-                entry - (size_t)MOVE_HEADBONK1 * MOVE_SIZE + (size_t)MOVE_COUNT * MOVE_SIZE <= size) {
-                return (long)(entry - (size_t)MOVE_HEADBONK1 * MOVE_SIZE);
+            if (entry >= (size_t)MOVE_KNOWN * MOVE_SIZE &&
+                entry - (size_t)MOVE_KNOWN * MOVE_SIZE + (size_t)MOVE_COUNT * MOVE_SIZE <= size) {
+                return (long)(entry - (size_t)MOVE_KNOWN * MOVE_SIZE);
             }
         }
     }
     return -1;
 }
 
-/* gItemTable: 0x16D entries of 0x20 bytes, found by what a few of Tayce T.'s dishes restore (potencyA/B at
+/* The item table: 0x16D entries of 0x20 bytes, found by what a few of Tayce T.'s dishes restore (HP and FP at
  * +0x1B/+0x1C: Mushroom 5 HP, Deluxe Feast 40/40, Yummy Meal 20/20, Koopa Tea 7 FP, Jelly Pop 64 FP) and their
  * names being in one message section */
 #define ITEM_SIZE 0x20
@@ -389,11 +386,11 @@ static long findItems(const uint8_t* rom, size_t size) {
     return -1;
 }
 
-/* The Star Beam's effect graphics (port/pm64_spirits.h): gEffectTable (0x18-byte entries: entry point, the code's
- * ROM range, its address, the graphics' ROM range), found by its run of entries (each one empty, or an 0xE0......
- * overlay with its ROM ranges in the ROM); entry 120 is EFFECT_PEACH_STAR_BEAM (the decomp's effects.yaml), whose
- * graphics hold the beam's texture, Twink and the seven Star Spirits. Checked by its size and its texture loads at
- * their places (a ROM where they aren't gets no part: the Star Beam then draws its Spirits from their sprites) */
+/* The Star Beam's effect graphics (port/pm64_spirits.h): the effect table (0x18-byte entries: entry point, the
+ * code's ROM range, its address, the graphics' ROM range), found by its run of entries (each one empty, or an
+ * 0xE0...... overlay with its ROM ranges in the ROM); entry 120 is the Star Beam's, whose graphics hold the
+ * beam's texture, Twink and the seven Star Spirits. Checked by its size and its texture loads at their places (a
+ * ROM where they aren't gets no part: the Star Beam then draws its Spirits from their sprites) */
 #define FX_PEACH_STAR_BEAM 120
 #define FX_STAR_BEAM_GFX_SIZE 0x55B0u
 static int findStarBeamGfx(const uint8_t* rom, size_t size, uint32_t* from) {
@@ -2308,222 +2305,7 @@ const void* portPm64RasterPaperTexture(const Pm64Sprite* cs, int i, int pal, int
 
 /* --- animations */
 
-static int sext12(unsigned v) {
-    v &= 0xFFF;
-    return (v & 0x800) ? (int)v - 0x1000 : (int)v;
-}
-
-static int sext16(unsigned v) {
-    v &= 0xFFFF;
-    return (v & 0x8000) ? (int)v - 0x10000 : (int)v;
-}
-
-/* component c of the animation: its commands and their count */
-static const uint8_t* compCommands(const Pm64Sprite* s, int anim, int c, int* count, int* bx, int* by, int* bz) {
-    uint32_t comps[PM64_MAX_PARTS];
-    int n;
-    const uint8_t* e;
-    uint32_t at, bytes;
-    if (s == NULL || anim < 0 || anim >= s->animCount) {
-        return NULL;
-    }
-    n = readList(s, s->anim[anim], comps, PM64_MAX_PARTS);
-    if (c < 0 || c >= n || (size_t)comps[c] + 12 > s->size) {
-        return NULL;
-    }
-    e = s->data + comps[c];
-    at = be32(e);
-    bytes = be16(e + 4);
-    if ((size_t)at + bytes > s->size) {
-        return NULL;
-    }
-    *count = (int)(bytes / 2);
-    *bx = sext16(be16(e + 6));
-    *by = sext16(be16(e + 8));
-    *bz = sext16(be16(e + 10));
-    return s->data + at;
-}
-
-void portPm64AnimStart(Pm64Anim* a, const Pm64Sprite* s, int anim) {
-    uint32_t comps[PM64_MAX_PARTS];
-    int i;
-    memset(a, 0, sizeof(*a));
-    a->sprite = s;
-    a->anim = anim;
-    if (s == NULL || anim < 0 || anim >= s->animCount) {
-        return;
-    }
-    a->count = readList(s, s->anim[anim], comps, PM64_MAX_PARTS);
-    for (i = 0; i < a->count; i++) {
-        Pm64Part* p = &a->part[i];
-        int n, bx = 0, by = 0, bz = 0;
-        compCommands(s, anim, i, &n, &bx, &by, &bz);
-        p->raster = -1;
-        p->palette = -1;
-        p->parent = -1;
-        p->sx = p->sy = p->sz = 1.0f;
-        p->bx = (float)bx;
-        p->by = (float)by;
-        p->bz = (float)bz;
-    }
-    portPm64AnimStep(a, 0.0f);
-}
-
-static void stepPart(Pm64Anim* a, int i, float frames) {
-    Pm64Part* p = &a->part[i];
-    int n, bx, by, bz, gotoAt = -1, guard = 0;
-    float px = 0, py = 0, pz = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1;
-    int changed = 0;
-    const uint8_t* cmd = compCommands(a->sprite, a->anim, i, &n, &bx, &by, &bz);
-    if (cmd == NULL || n <= 0) {
-        return;
-    }
-    p->wait -= frames;
-    while (p->wait <= 0.0f && guard++ < 1024) {
-        unsigned v;
-        if (p->pc < 0 || p->pc >= n) {
-            p->pc = 0;
-            break;
-        }
-        v = be16(cmd + p->pc * 2);
-        switch (v & 0xF000) {
-        case 0x0000: /* wait */
-            p->pc++;
-            p->wait = (float)(v & 0xFFF);
-            if (p->wait == 0.0f) {
-                p->wait = 4095.0f;
-            }
-            p->ox = p->oy = p->oz = 0.0f;
-            p->rx = p->ry = p->rz = 0.0f;
-            p->sx = p->sy = p->sz = 1.0f;
-            break;
-        case 0x1000: /* the raster (0xFFF: none) */
-            p->pc++;
-            p->raster = (v & 0xFFF) == 0xFFF ? -1 : (int)(v & 0xFFF);
-            p->palette = -1;
-            break;
-        case 0x2000: /* go to */
-            p->pc = sext12(v);
-            if (p->pc == gotoAt) {
-                p->pc = 0;
-                p->wait = 1.0f;
-            }
-            gotoAt = p->pc;
-            break;
-        case 0x3000: /* position */
-            p->pc++;
-            if ((v & 0xF) <= 1 && p->pc + 3 <= n) {
-                px = (float)sext16(be16(cmd + p->pc * 2));
-                py = (float)sext16(be16(cmd + p->pc * 2 + 2));
-                pz = (float)sext16(be16(cmd + p->pc * 2 + 4));
-                p->pc += 3;
-                changed |= 1;
-            }
-            break;
-        case 0x4000: /* rotation */
-            if (p->pc + 3 > n) {
-                p->pc = n;
-                break;
-            }
-            rx = (float)sext12(v);
-            ry = (float)sext16(be16(cmd + p->pc * 2 + 2));
-            rz = (float)sext16(be16(cmd + p->pc * 2 + 4));
-            p->pc += 3;
-            changed |= 2;
-            break;
-        case 0x5000: /* scale, percent */
-            p->pc++;
-            if (p->pc < n) {
-                const float k = be16(cmd + p->pc * 2) / 100.0f;
-                switch (v & 0xF) {
-                case 0:
-                    sx = sy = sz = k;
-                    break;
-                case 1:
-                    sx = k;
-                    break;
-                case 2:
-                    sy = k;
-                    break;
-                case 3:
-                    sz = k;
-                    break;
-                }
-                p->pc++;
-                changed |= 4;
-            }
-            break;
-        case 0x6000: /* palette (0xFFF: the raster's) */
-            p->pc++;
-            p->palette = (v & 0xFFF) == 0xFFF ? -1 : (int)(v & 0xFFF);
-            break;
-        case 0x7000: /* loop: count, back to */
-            if (p->loops != 0) {
-                if (--p->loops == 0) {
-                    p->pc += 2;
-                    break;
-                }
-            } else if (p->pc + 1 < n) {
-                p->loops = be16(cmd + p->pc * 2 + 2);
-            }
-            p->pc = sext12(v);
-            break;
-        case 0x8000: /* properties: 0x81XX parent XX, 0x82XX a notify value */
-            p->pc++;
-            if ((v & 0xF00) == 0x100) {
-                p->parent = (int)(v & 0xFF);
-            }
-            break;
-        default:
-            p->pc = 0;
-            p->wait = 1.0f;
-            break;
-        }
-    }
-    if (changed & 1) {
-        p->ox = px;
-        p->oy = py;
-        p->oz = pz;
-    }
-    if (changed & 2) {
-        p->rx = rx;
-        p->ry = ry;
-        p->rz = rz;
-    }
-    if (changed & 4) {
-        p->sx = sx;
-        p->sy = sy;
-        p->sz = sz;
-    }
-}
-
-void portPm64AnimStep(Pm64Anim* a, float frames) {
-    int i;
-    if (a->sprite == NULL) {
-        return;
-    }
-    for (i = 0; i < a->count; i++) {
-        stepPart(a, i, frames);
-    }
-    /* where each is: its offset, its parent's added, in component order as PM64's spr_component_update_finish:
-       a parent before its child gives this step's place, one after it the last step's (Bow's body follows her
-       later head that way) */
-    for (i = 0; i < a->count; i++) {
-        Pm64Part* p = &a->part[i];
-        p->cx = p->ox;
-        p->cy = p->oy;
-        p->cz = p->oz;
-        if (p->parent >= 0 && p->parent < a->count) {
-            const Pm64Part* q = &a->part[p->parent];
-            p->cx += q->cx;
-            p->cy += q->cy;
-            p->cz += q->cz;
-        }
-        p->x = p->cx + p->bx;
-        p->y = p->cy + p->by;
-        p->z = p->cz + p->bz;
-    }
-}
+#include "pm64_sprite_anim.inc"
 
 /* --- messages: a table of section offsets (0 ended); a section is a table
  * of message offsets ending where the section starts (its first offset is
@@ -2588,7 +2370,7 @@ static int ffArgs(const uint8_t* p, size_t left) {
         return 7;
     case 0x2C:
         return 8;
-    case 0x26: /* an effect; Static, Blur and DitherFade take one more */
+    case 0x26: /* an effect; three of them take one more byte */
         return left > 1 && (p[1] == 0x03 || p[1] == 0x05 || p[1] == 0x07) ? 2 : 1;
     default:
         return 0;
@@ -2628,8 +2410,7 @@ static int putStr(char* out, size_t size, size_t* n, const char* s) {
 }
 
 /* the Japanese release's text: a charset (kana, Latin, kanji, buttons) chosen by 0xF3..0xF6 and kept, kana at
- * first (the decomp's pm_msg.py, CHARSET_JP_COMMON); as UTF-8, or (sjis) the Japanese release's Shift-JIS: -2 if
- * its font hasn't a letter of it */
+ * first; as UTF-8, or (sjis) the Japanese release's Shift-JIS: -2 if its font hasn't a letter of it */
 static int decodeJp(const uint8_t* m, size_t len, int sjis, char* out, size_t outSize, size_t* n) {
     static const Pm64Glyph kSpace = {"\xE3\x80\x80", "\x81\x40"}; /* 0xF8: a full-width space */
     static const Pm64Glyph kDash = {"\xE3\x83\xBC", "\x81\x5B"};  /* 0xA4 0xA5 0xA6: a long dash, as ー */
@@ -2726,7 +2507,7 @@ static int decode(uint32_t id, int lang, int sjis, char* out, size_t outSize) {
             const uint8_t c = m[i];
             unsigned cp = 0;
             if (v == PM64_IQUE && c >= PM64_IQUE_LEAD0 && c < PM64_IQUE_LEAD0 + PM64_IQUE_LEADS && i + 1 < len) {
-                /* the iQue release's two-byte letters (CHARSET_IQUE) */
+                /* the iQue release's two-byte letters */
                 cp = m[i + 1] < PM64_IQUE_WIDTH ? kIque[c - PM64_IQUE_LEAD0][m[i + 1]] : 0;
                 i++;
             } else if (c >= 0x01 && c <= 0x5E) {
@@ -2814,7 +2595,7 @@ int portPm64MessageUtf8(uint32_t id, int lang, char* out, size_t outSize) {
 }
 
 /* $TTYD_PM64_TEXT_SELFTEST: the Japanese and iQue decoding checked without a ROM of either (the tests'
- * pm64_text_selftest), on made-up messages in the decomp's character codes (nothing of a ROM), and the message
+ * pm64_text_selftest), on made-up messages in the releases' character codes (nothing of a ROM), and the message
  * numbers both ways; "[pm64] text self-test: ..." once a launch */
 static void textSelfTest(void) {
     /* クリオ, then the kanji set: 国, kana again: あ, a boxed A button, a full-width space, a long dash */

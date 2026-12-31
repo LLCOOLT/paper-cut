@@ -170,23 +170,30 @@ static const StoryBoss kBosses[] = {
        Bowser one crowd behind Lava Piranha and General Guy, and Kammy 130 from the way in. Huff N. Puff and Tutankoopa
        once stood on the west side among Super Paper Mario's (-470 -370, -350 -400) --- */
     {0, 1, 0, "tik_hv", 270, HAVEN_Y, -150, 270, "Star Haven, the east side, the middle, west end", HAVEN},
-    {1, 2, 0, "tik_hv", 360, HAVEN_Y, -90, 270, "Star Haven, the east side, front", HAVEN},
-    {6, 5, 0, "tik_hv", 430, HAVEN_Y, -340, 270, "Star Haven, the east side, back", HAVEN},
+    {1, 2, 0, "tik_hv", 370, HAVEN_Y, -90, 270, "Star Haven, the east side, front", HAVEN},
+    {6, 5, 0, "tik_hv", 450, HAVEN_Y, -360, 270, "Star Haven, the east side, back", HAVEN},
     {2, 4, 0, "tik_hv", 550, HAVEN_Y, -120, 270, "Star Haven, the east side, by the wall, front", HAVEN},
-    {3, 6, 0, "tik_hv", 530, HAVEN_Y, -210, 270, "Star Haven, the east side, by the wall", HAVEN},
-    {5, 6, 0, "tik_hv", 310, HAVEN_Y, -250, 270, "Star Haven, the east side, the middle", HAVEN},
-    {4, 0, STORY_STG4_31_FRANKLYS_HOUSE, "tik_hv", 200, HAVEN_Y, -80, 270,
+    {3, 6, 0, "tik_hv", 530, HAVEN_Y, -220, 270, "Star Haven, the east side, by the wall", HAVEN},
+    {5, 6, 0, "tik_hv", 240, HAVEN_Y, -300, 270, "Star Haven, the east side, the middle", HAVEN},
+    {4, 0, STORY_STG4_31_FRANKLYS_HOUSE, "tik_hv", 190, HAVEN_Y, -80, 270,
      "Star Haven, the east side, front, west end", HAVEN},
 #if PM64_BOSS_FIGHTS > 10
     /* (never stands: the Koopa Bros.' figure above offers its fight too, FIGHT_KOOPA_BROS_2) */
-    {10, 3, 0, "tik_hv", 360, HAVEN_Y, -90, 270, "Star Haven, the Koopa Bros.' figure", HAVEN},
+    {10, 3, 0, "tik_hv", 370, HAVEN_Y, -90, 270, "Star Haven, the Koopa Bros.' figure", HAVEN},
 #endif
-    {7, 0, STORY_STG7_50_A_WAITING_PROF_FRANKLY, "tik_hv", 380, HAVEN_Y, -190, 270,
+    {7, 0, STORY_STG7_50_A_WAITING_PROF_FRANKLY, "tik_hv", 380, HAVEN_Y, -180, 270,
      "Star Haven, the east side, the middle", HAVEN},
     {8, 0, STORY_STG8_00_START, "tik_hv", 450, HAVEN_Y, -130, 270, "Star Haven, the east side, front",
      HAVEN},
-    {9, 0, STORY_STG9_02_RETURN_TO_ROGUEPORT, "tik_hv", 260, HAVEN_Y, -390, 270,
+    {9, 0, STORY_STG9_02_RETURN_TO_ROGUEPORT, "tik_hv", 234, HAVEN_Y, -490, 270,
      "Star Haven, the east side, back, behind the dais", HAVEN},
+
+    /* --- the Goomba King, 0.7.2 (after the rest: a row's place is its NPC's name): Rogueport once Goombella joins, his
+       own chapter's room (the prologue's end, Goomba Road and his fortress: Petal Meadows), Star Haven. He brings no
+       partner --- */
+    {11, 1, 0, "gor_02", -240, 0, 180, 90, "the east side, the street, west of its middle"},
+    {11, 1, PORT_HAVEN_AFTER_CH1, "hei_01", 300, 0, 160, 270, "Petal Meadows, the second meadow, east, front", 1},
+    {11, 1, 0, "tik_hv", 340, HAVEN_Y, -270, 270, "Star Haven, the east side, behind the middle", HAVEN},
 };
 #define COUNT ((int)(sizeof(kBosses) / sizeof(kBosses[0])))
 _Static_assert(COUNT <= PM64_FIELD_LOOKS_STORY, "a look for each");
@@ -325,8 +332,9 @@ static int inField(void) {
  * (It once ran through the boss list's refight: a mode, the boss's stage map and back to where Mario stood, touching
  * the boss, whose talk was live at once: the A press after a loss met it again, a fight for ever.) */
 
-static int sFighting = -1; /* the boss (kBosses index) whose fight is on, -1 none */
-static int sFightEvt;      /*   its script (gone without its end: a Game Over, the title, a file loaded) */
+/* (both with the fight, over a state) */
+static int sFighting PORT_STATE_DATA = -1; /* the boss (kBosses index) whose fight is on, -1 none */
+static int sFightEvt PORT_STATE_DATA; /* its script (gone without its end: a Game Over, the title, a file loaded) */
 static int sCalm;          /* frames in the field since the last battle or map change (a meeting waits 1.5 s) */
 #define CALM_FRAMES 90
 

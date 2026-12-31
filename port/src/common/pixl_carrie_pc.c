@@ -29,6 +29,7 @@
 #include "battle/ac/ac_timing_a.h"
 #include "driver/hitdrv.h"
 #include "evt/evt_audience.h"
+#include "icon_ids.h"
 #include "mario/mario.h"
 #include "mario/mario_pouch.h"
 #include "mario/mariost.h"
@@ -538,7 +539,7 @@ EVT_END()
      TARGET_CLASS_SINGLE)
 #define FOE_ALL                                                                                                \
     (TARGET_CLASS_NO_TREE_OR_SWITCH | TARGET_CLASS_NO_SYSTEM_UNIT | TARGET_CLASS_NO_OWN_ALLIANCE | TARGET_CLASS_NO_SELF | \
-     TARGET_CLASS_MULTIPLE)
+     TARGET_CLASS_MAIN_PARTS | TARGET_CLASS_MULTIPLE)
 #define BUFFS (SPECIAL_BADGE_BUFFABLE | SPECIAL_STATUS_BUFFABLE | SPECIAL_CHARGE_BUFFABLE)
 #define SPIKE_PROOF (COUNTER_RESIST_PREEMPTIVE_SPIKY | COUNTER_RESIST_FRONT_SPIKY | COUNTER_RESIST_TOP_SPIKY)
 #define WEAPON_COMMON                                                                                          \
@@ -549,7 +550,7 @@ EVT_END()
 static BattleWeapon sWeaponRush = {
     WEAPON_COMMON,
     .name = "pixl_carrie_rush",
-    .icon = 344,
+    .icon = ICON_150,
     .description = "pixl_carrie_rush_desc",
     .baseFpCost = 0,
     .hpDamageFn = weaponGetPowerFromPartyAttackLv,
@@ -567,7 +568,7 @@ static BattleWeapon sWeaponRush = {
 static BattleWeapon sWeaponStomp = {
     WEAPON_COMMON,
     .name = "pixl_carrie_stomp",
-    .icon = 344,
+    .icon = ICON_150,
     .description = "pixl_carrie_stomp_desc",
     .baseFpCost = 3,
     .hpDamageFn = weaponGetPowerFromPartyAttackLv,
@@ -585,7 +586,7 @@ static BattleWeapon sWeaponStomp = {
 static BattleWeapon sWeaponSweep = {
     WEAPON_COMMON,
     .name = "pixl_carrie_sweep",
-    .icon = 344,
+    .icon = ICON_150,
     .description = "pixl_carrie_sweep_desc",
     .baseFpCost = 5,
     .hpDamageFn = weaponGetPowerFromPartyAttackLv,
@@ -601,7 +602,7 @@ static BattleWeapon sWeaponSweep = {
 
 #define WAVE_WEAPON(turns)                                                                                      \
     {                                                                                                            \
-        WEAPON_COMMON, .name = "pixl_carrie_wave", .icon = 344, .description = "pixl_carrie_wave_desc",          \
+        WEAPON_COMMON, .name = "pixl_carrie_wave", .icon = ICON_150, .description = "pixl_carrie_wave_desc",          \
         .baseFpCost = 6,                                                                                         \
         .targetClassFlags = TARGET_CLASS_NO_TREE_OR_SWITCH | TARGET_CLASS_NO_SYSTEM_UNIT |                       \
                             TARGET_CLASS_NO_OPPOSING_ALLIANCE | TARGET_CLASS_NO_SELF | TARGET_CLASS_ONLY_MARIO | \

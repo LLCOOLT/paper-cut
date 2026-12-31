@@ -1,22 +1,6 @@
-/* Paper Mario 64's sound effects (port/include/port/pm64_sfx.h): a player of our own for the N64 game's
- * sound effect scripts in the linked ROM's cache (portPm64Segment(PM64_SEG_AUDIO): the SBN archive), and the
- * table that says which of the game's sounds become which of PM64's. What it reads, as the PM64 decomp
- * (pmret/papermario) documents the formats:
- *  - INIT (at SBN 0x24): the bank list (file, bank, bank set) loaded at start, and the extra list whose first
- *    file is the SEF.
- *  - SEF: "SEF ", at 0x0E whether there's an extra section, at 0x10 eight section offsets, at 0x20 the extra
- *    section's. A sound id's low byte - 1 picks an entry of its section (bits 8-9): for entries 0..0xBF a
- *    (script offset, info) pair (info: the player 0-7, polyphony in bits 5-6, priority in bits 8-9); from 0xC0,
- *    and in the extra section (ids 0x2000 | n), a 4-byte script of its own.
- *  - A script: a flags byte (mode: 0 basic, 8 bytes; 1 a sequence of commands; 2 compact, 4 bytes), then the
- *    mode's bytes. The sequence's commands: delays (0x01..0x77; 0x78.. with a second byte), notes (0x80..0xD7:
- *    pitch, then velocity and length), 0xE0..0xF8 (volume, pan, instrument, reverb, envelope, tune, wait,
- *    sweep, loops, ramps, jumps, random pitch and velocity, another sound).
- *  - BK: 16 instrument offsets; an instrument: VADPCM (or 16-bit) samples, loop, codebook, key base, sample
- *    rate, envelope presets.
- * Timing as the N64 engine's: an audio frame of 184 samples at 32 kHz; the effects' scripts step at 312500 /
- * 434782 of the audio frames (about every 8 ms). Paper Cut's own code under its MIT licence: nothing of the
- * ROM is in it. The voices, envelopes and synthesis are those of the soundtrack player (pm64_music_pc.c). */
+/* Paper Mario 64's sound effects (port/include/port/pm64_sfx.h), our own half: the archive (its file table, banks,
+ * samples), the table that says which of the game's sounds become which of PM64's, the places they play on, the
+ * mixer. The scripts are read by the player behind pm64_fx_player.h. */
 #include "port/file_pc.h"
 #include "port/pm64_sfx.h"
 #include "port/audio_mix.h"
@@ -25,9 +9,9 @@
 #include "port/pm64_sound_ids.h"
 #include "port/settings.h"
 #include "port/sound_shuffle.h"
+#include "port/pm64_fx_player.h"
 
 #include <math.h>
-#include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -39,14 +23,11 @@
 #include "mario/mariost.h"
 #include "party.h"
 
-#define RATE 32000
-#define FRAME 184
-#define FRAME_USEC 5750
-#define PLAYERS 16
+#define RATE PM64_RATE
+#define FRAME PM64_FRAME
+#define PLAYERS PM64_FX_PLACES
 #define SLOTS 40
-#define MAX_INSTS 256
-#define STEP 312500
-#define INTERVAL 434782
+#define MAX_TONES 1024 /* (all sounds together use 632; at 256 the rest of a session stayed silent) */
 #define SILENT_ID 0xFFFF /* the table's "no sound": the game's is silenced and nothing plays */
 
 typedef uint8_t u8;
@@ -66,16 +47,6 @@ static u16 rd16(const u8* p) {
 
 /* ---- the ROM's audio: the SBN, its SEF, the banks loaded at start, the instruments decoded ---- */
 
-typedef struct Inst {
-    const u8* src; /* its record in the SBN (the cache key) */
-    s16* pcm;
-    s32 length;
-    s32 loopStart, loopEnd, loopCount;
-    s32 keyBase;
-    float pitchRatio;
-    const u8* env;
-} Inst;
-
 static struct {
     int ready;           /* 1 loaded, -1 tried and failed (until the link changes) */
     unsigned generation; /* portPm64Generation() it was loaded at */
@@ -84,8 +55,9 @@ static struct {
     const u8* sef;
     u32 sefSize;
     const u8* bank[8][16];
-    Inst inst[MAX_INSTS];
-    int instUsed;
+    Pm64Tone tone[MAX_TONES];
+    const u8* toneAt[MAX_TONES];
+    int tones;
 } sRom;
 
 /* (as offsets, never p + n: a damaged cache's n or offset can't wrap the test) */
@@ -96,10 +68,6 @@ static int within(const u8* base, size_t size, const u8* p, size_t n) {
 
 static int inRange(const u8* p, size_t n) {
     return within(sRom.sbn, sRom.sbnSize, p, n);
-}
-
-static int inSef(const u8* p, size_t n) {
-    return within(sRom.sef, sRom.sefSize, p, n);
 }
 
 static const u8* sbnFile(u32 index, int format, u32* size) {
@@ -166,11 +134,12 @@ static void vadpcmDecode(const u8* in, s32 frames, const u8* book, int npred, s1
     }
 }
 
-static Inst* instOf(const u8* bk, int ins) {
+static Pm64Tone* sampleOf(const u8* bk, int ins) {
     const u8* r;
-    u32 off, wav, len, book, env;
+    u32 off, wav, len, book;
+    s16* pcm;
     int i, type, codebookSize;
-    Inst* in;
+    Pm64Tone* in;
     if (bk == NULL || ins < 0 || ins > 15 || !inRange(bk, 0x40)) {
         return NULL;
     }
@@ -179,17 +148,18 @@ static Inst* instOf(const u8* bk, int ins) {
         return NULL;
     }
     r = bk + off;
-    for (i = 0; i < sRom.instUsed; i++) {
-        if (sRom.inst[i].src == r) {
-            return sRom.inst[i].pcm != NULL ? &sRom.inst[i] : NULL;
+    for (i = 0; i < sRom.tones; i++) {
+        if (sRom.toneAt[i] == r) {
+            return sRom.tone[i].pcm != NULL ? &sRom.tone[i] : NULL;
         }
     }
-    if (sRom.instUsed >= MAX_INSTS) {
+    if (sRom.tones >= MAX_TONES) {
         return NULL;
     }
-    in = &sRom.inst[sRom.instUsed++];
+    sRom.toneAt[sRom.tones] = r;
+    in = &sRom.tone[sRom.tones++];
     memset(in, 0, sizeof(*in));
-    in->src = r;
+    in->id = (u32)(r - sRom.sbn);
     wav = rd32(r);
     len = rd32(r + 4);
     in->loopStart = (s32)rd32(r + 0x0C);
@@ -197,11 +167,9 @@ static Inst* instOf(const u8* bk, int ins) {
     in->loopCount = (s32)rd32(r + 0x14);
     book = rd32(r + 0x18);
     codebookSize = rd16(r + 0x1C);
-    in->keyBase = rd16(r + 0x1E);
-    in->pitchRatio = (float)(s32)rd32(r + 0x20) / (float)RATE;
+    in->rootCents = rd16(r + 0x1E);
+    in->rate = (float)(s32)rd32(r + 0x20) / (float)RATE;
     type = r[0x24];
-    env = rd32(r + 0x2C);
-    in->env = env != 0 && inRange(bk + env, 8) ? bk + env : NULL;
     if (len == 0 || !inRange(bk + wav, len)) {
         return NULL;
     }
@@ -211,18 +179,18 @@ static Inst* instOf(const u8* bk, int ins) {
             return NULL;
         }
         in->length = frames * 16;
-        if ((in->pcm = (s16*)malloc((size_t)in->length * sizeof(s16) + 2)) == NULL) {
+        if ((in->pcm = pcm = (s16*)malloc((size_t)in->length * sizeof(s16) + 2)) == NULL) {
             return NULL;
         }
-        vadpcmDecode(bk + wav, frames, bk + book, codebookSize / 32, in->pcm);
+        vadpcmDecode(bk + wav, frames, bk + book, codebookSize / 32, pcm);
     } else {
         s32 k;
         in->length = (s32)(len / 2);
-        if ((in->pcm = (s16*)malloc((size_t)in->length * sizeof(s16) + 2)) == NULL) {
+        if ((in->pcm = pcm = (s16*)malloc((size_t)in->length * sizeof(s16) + 2)) == NULL) {
             return NULL;
         }
         for (k = 0; k < in->length; k++) {
-            in->pcm[k] = (s16)rd16(bk + wav + k * 2);
+            pcm[k] = (s16)rd16(bk + wav + k * 2);
         }
     }
     if (in->loopEnd > in->length) {
@@ -234,30 +202,32 @@ static Inst* instOf(const u8* bk, int ins) {
     return in;
 }
 
-static const u8 kPressDefault[] = {61, 127, 0xFF, 0};
-static const u8 kReleaseDefault[] = {52, 0, 0xFF, 0};
-
-/* the engine's instrument lookup: bank byte (bits 4-6 the bank set, bits 0-1 the envelope), patch (bank << 4
- * | instrument) */
-static Inst* instrument(int bank, int patch, const u8** press, const u8** release) {
-    const int set = (bank & 0x70) >> 4, envIdx = bank & 3;
-    Inst* in = instOf(sRom.bank[set][(patch >> 4) & 15], patch & 15);
-    *press = kPressDefault;
-    *release = kReleaseDefault;
-    if (in != NULL && in->env != NULL && envIdx < in->env[0] && inRange(in->env + 4 + envIdx * 4, 4)) {
-        const u8* p = in->env + rd16(in->env + 4 + envIdx * 4);
-        const u8* q = in->env + rd16(in->env + 6 + envIdx * 4);
-        if (inRange(p, 2) && inRange(q, 2)) {
-            *press = p;
-            *release = q;
+/* the player's question: the sample of a bank byte (bits 4-6 the set, bits 0-1 the envelope) and a patch byte
+ * (the slot, the sample in it), with its envelope scripts */
+static const Pm64Tone* toneFor(void* archive, int bank, int patch, Pm64Shape* shape) {
+    const u8* file = sRom.bank[(bank >> 4) & 7][(patch >> 4) & 15];
+    const Pm64Tone* tone = sampleOf(file, patch & 15);
+    const u32 env = tone != NULL ? rd32(sRom.sbn + tone->id + 0x2C) : 0;
+    const int which = bank & 3;
+    (void)archive;
+    shape->attack = shape->release = NULL;
+    shape->limit = sRom.sbn + sRom.sbnSize;
+    if (env != 0 && inRange(file + env, 8) && which < file[env] && inRange(file + env + 4 + which * 4, 4)) {
+        const u8* const table = file + env;
+        const u8* const attack = table + rd16(table + 4 + which * 4);
+        const u8* const release = table + rd16(table + 6 + which * 4);
+        if (inRange(attack, 2) && inRange(release, 2)) {
+            shape->attack = attack;
+            shape->release = release;
         }
     }
-    return in;
+    return tone;
 }
 
 /* the INIT's banks and the SEF; 1 when they're there and held (romReady publishes them). The game thread,
  * outside the lock: the first call reads the whole segment from disk (several MB), and the audio thread
  * doesn't look at sRom until ready is 1 */
+static Pm64Fx* sNewFx; /* romLoad made it, romReady publishes it */
 static const char* sWhyNot = ""; /* why romLoad gave 0 */
 
 static int romLoad(void) {
@@ -302,272 +272,39 @@ static int romLoad(void) {
         sWhyNot = "no sound effects in it";
         return 0;
     }
+    {
+        Pm64FxFiles files;
+        files.effects = sRom.sef;
+        files.effectsSize = sRom.sefSize;
+        files.tone = toneFor;
+        files.archive = NULL;
+        if ((sNewFx = pm64FxOpen(&files, 0)) == NULL) {
+            sWhyNot = "out of memory";
+            return 0;
+        }
+    }
     /* (the segment stays while we read it, an unlink or not) */
-    sWhyNot = "too many of its songs are open";
-    return portPm64AudioHold(sRom.sbn, 1);
+    if (!portPm64AudioHold(sRom.sbn, 1)) {
+        pm64FxClose(sNewFx);
+        sNewFx = NULL;
+        sWhyNot = "too many of its songs are open";
+        return 0;
+    }
+    return 1;
 }
 
-/* ---- the voices (the soundtrack player's, one per script player) ---- */
+/* ---- the places the sounds play on ---- */
 
-static s32 envTime(int i) {
-    static const float kSec[80] = {
-        60, 55, 50, 45, 40, 35, 30, 27.5f, 25, 22.5f, 20, 19, 18, 17, 16, 15, 14, 13, 12, 11,
-        10, 9, 8, 7, 6, 5, 4.5f, 4, 3.5f, 3, 2.75f, 2.5f, 2.25f, 2, 1.9f, 1.8f, 1.7f, 1.6f, 1.5f, 1.4f,
-        1.3f, 1.2f, 1.1f, 1, 0.95f, 0.9f, 0.85f, 0.8f, 0.75f, 0.7f, 0.65f, 0.6f, 0.55f, 0.5f, 0.45f, 0.4f,
-        0.375f, 0.35f, 0.325f, 0.3f, 0.29f, 0.28f, 0.27f, 0.26f, 0.25f, 0.24f, 0.23f, 0.22f, 0.21f, 0.2f,
-        0.19f, 0.18f, 0.17f, 0.16f, 0.15f, 0.14f, 0.13f, 0.12f, 0.11f, 0.1f};
-    static const u8 kFrames[14] = {16, 14, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1};
-    if (i < 80) {
-        return (s32)(kSec[i] * 1000000.0f + 0.5f);
-    }
-    if (i < 94) {
-        return kFrames[i - 80] * FRAME_USEC;
-    }
-    return 0;
-}
-
-/* The script engine's own two envelopes (SetEnvelope): time index, volume pairs, 0xFF ends; press then
- * release. Fast: 290 ms up, held 900 ms, 1 s down to 95, 3 s to silence; released over 1.4 s. Slow: 290 ms
- * up, 1.8 s held, then halving every 1.1 s; released over 450 ms. */
-static const u8 kEnvFastPress[] = {60, 127, 45, 127, 43, 95, 29, 0, 0xFF, 0};
-static const u8 kEnvFastRelease[] = {39, 0, 0xFF, 0};
-static const u8 kEnvSlowPress[] = {60, 127, 35, 127, 60, 63, 42, 31, 42, 15, 42, 7, 42, 3, 54, 0, 0xFF, 0};
-static const u8 kEnvSlowRelease[] = {54, 0, 0xFF, 0};
-
-#define VOLMUL(env, client, rel, scale) ((s32)(((long long)(env) * (client) * (rel) >> 14) * (scale) >> 7))
-
-typedef struct Voice {
-    int owned; /* the player started it and it hasn't ended */
-    Inst* inst;
-    float pitch;
-    s32 volume;
-    u8 pan, reverb;
-    s32 delta;
-    const u8* press;
-    const u8* release;
-    const u8* cmd;
-    const u8* cmdEnd; /* the SBN's end when cmd is in it (NULL: one of the built-in scripts, terminated) */
-    const u8* loopAt;
-    u8 loopCount;
-    s32 envDuration, envTimeLeft;
-    float envDelta;
-    s32 envScale;
-    s32 envInitial, envTarget;
-    int flags; /* 1 releasing, 2 handled volume change, 0x10 key released, 0x20 volume changed */
-    s32 envRelStart;
-    s32 clientVolume;
-    int donePending;
-    int sync; /* 1 start, 4 params */
+typedef struct Mixed { /* a voice as the mixer has it */
     int playing;
     double pos;
     s32 loopsLeft;
-    float gainL, gainR;
-    float toL, toR;
+    float gainL, gainR; /* now */
+    float toL, toR;     /* where they glide */
     s32 rampLeft;
-} Voice;
-
-/* an envelope script's next byte; past the SBN's end (a damaged cache) it reads as the end, 0xFF */
-static u8 envPeek(const Voice* v) {
-    return v->cmdEnd != NULL && v->cmd >= v->cmdEnd ? 0xFF : *v->cmd;
-}
-
-static u8 envByte(Voice* v) {
-    const u8 b = envPeek(v);
-    if (v->cmdEnd == NULL || v->cmd < v->cmdEnd) {
-        v->cmd++;
-    }
-    return b;
-}
-
-static void envAt(Voice* v, const u8* script) {
-    v->cmd = script;
-    v->cmdEnd = sRom.sbn != NULL && script >= sRom.sbn && script < sRom.sbn + sRom.sbnSize ? sRom.sbn + sRom.sbnSize
-                                                                                          : NULL;
-}
-
-static int envStep(Voice* v) {
-    int guard = 0;
-    while (guard++ < 64) {
-        const u8 op = envByte(v);
-        if (op < 0x80) {
-            return op;
-        }
-        switch (op) {
-        case 0xFE: {
-            const u8 b = envByte(v);
-            v->envScale = b > 0x80 ? 0x80 : b;
-            break;
-        }
-        case 0xFD:
-            v->envScale += (s8)envByte(v);
-            v->envScale = v->envScale > 0x80 ? 0x80 : v->envScale < 0 ? 0 : v->envScale;
-            break;
-        case 0xFC:
-            v->loopCount = envByte(v);
-            v->loopAt = v->cmd;
-            break;
-        case 0xFB:
-            envByte(v);
-            if (v->loopAt != NULL && (v->loopCount == 0 || --v->loopCount != 0)) {
-                v->cmd = v->loopAt;
-            }
-            break;
-        default:
-            envByte(v);
-            break;
-        }
-    }
-    return 0x5F;
-}
-
-/* the voice's gains from its volume and pan, with the slot's (0..127) and the slot's pan offset */
-static void setMix(Voice* v, int slotVolume, int slotPan) {
-    const float vol = (float)v->volume * (float)v->volume / 32768.0f / 32768.0f;
-    const float sv = (float)slotVolume / 127.0f;
-    int pan = (int)v->pan + (slotPan - 64);
-    float a;
-    pan = salPcMono() ? 64 : pan < 0 ? 0 : pan > 127 ? 127 : pan; /* (the game's Mono: no pan heard) */
-    a = (pan <= 64 ? (float)pan / 64.0f : 1.0f + (float)(pan - 64) / 63.0f) * 0.78539816f; /* (64 the middle exactly) */
-    v->toL = vol * sv * sv * cosf(a);
-    v->toR = vol * sv * sv * sinf(a);
-    v->rampLeft = v->delta > 0 ? v->delta : FRAME;
-}
-
-static void voiceStart(Voice* v, int slotVolume, int slotPan) {
-    int idx;
-    envAt(v, v->press);
-    v->envScale = 0x80;
-    v->loopAt = NULL;
-    idx = envStep(v);
-    v->flags = 0;
-    v->envInitial = 0;
-    v->envTarget = envByte(v) & 0x7F;
-    v->envDuration = v->envTimeLeft = envTime(idx);
-    v->volume = VOLMUL(v->envTarget, v->clientVolume, 0x80, v->envScale);
-    v->delta = (v->envDuration / FRAME_USEC) * FRAME;
-    v->envDelta = v->envDuration != 0 ? (float)(v->envTarget - v->envInitial) / (float)v->envDuration : 0.0f;
-    v->envRelStart = 0x80;
-    v->playing = v->inst != NULL && v->inst->pcm != NULL;
-    v->pos = 0.0;
-    v->loopsLeft = v->inst != NULL ? v->inst->loopCount : 0;
-    v->gainL = v->gainR = 0.0f;
-    setMix(v, slotVolume, slotPan);
-}
-
-static void envChange(Voice* v, s32 current) {
-    v->volume = VOLMUL(current, v->clientVolume, v->envRelStart, v->envScale);
-    v->sync |= 4;
-}
-
-static void envNext(Voice* v) {
-    s32 current;
-    if (v->flags & 0x20) {
-        v->flags &= ~0x20;
-        if (v->envTimeLeft > FRAME_USEC) {
-            v->envTimeLeft -= FRAME_USEC;
-            v->flags |= 2;
-            current = v->envInitial + (s32)(v->envDelta * (float)(v->envDuration - v->envTimeLeft));
-        } else {
-            current = v->envTarget;
-        }
-        v->delta = FRAME;
-    } else {
-        v->delta = (v->envDuration / FRAME_USEC) * FRAME;
-        current = v->envTarget;
-    }
-    envChange(v, current);
-}
-
-static void voiceEnvelope(Voice* v) {
-    if (v->cmd == NULL) {
-        return;
-    }
-    if (v->flags & 2) {
-        v->volume = VOLMUL(v->envTarget, v->clientVolume, v->envRelStart, v->envScale);
-        v->delta = (v->envTimeLeft / FRAME_USEC) * FRAME;
-        v->flags &= ~2;
-        v->sync |= 4;
-        return;
-    }
-    if (v->flags & 0x10) {
-        u8 tv;
-        v->flags = (v->flags & ~0x10) | 1;
-        envAt(v, v->release);
-        if (v->envTimeLeft > FRAME_USEC) {
-            v->envInitial += (s32)(v->envDelta * (float)(v->envDuration - v->envTimeLeft));
-        } else {
-            v->envInitial = v->envTarget;
-        }
-        v->envDuration = v->envTimeLeft = envTime(envByte(v));
-        tv = envByte(v);
-        if (tv & 0x80) {
-            tv &= 0x7F;
-            v->envRelStart = v->envInitial;
-        }
-        v->envTarget = tv;
-        envNext(v);
-        return;
-    }
-    if (v->envTimeLeft == -1) {
-        if (v->flags & 0x20) {
-            v->flags &= ~0x20;
-            envChange(v, v->envInitial);
-        }
-        return;
-    }
-    v->envTimeLeft -= FRAME_USEC;
-    if (v->envTimeLeft <= 0) {
-        if (envPeek(v) == 0xFF) {
-            if (v->flags & 1) {
-                v->flags = 0;
-                v->cmd = NULL;
-                v->donePending = 1;
-            } else {
-                v->envTimeLeft = v->envDuration = -1;
-                v->delta = FRAME;
-                v->envDelta = 0.0f;
-                v->envInitial = v->envTarget;
-            }
-        } else {
-            const int idx = envStep(v);
-            v->envInitial = v->envTarget;
-            v->envTarget = envByte(v) & 0x7F;
-            v->envDuration = v->envTimeLeft = envTime(idx);
-            v->envDelta = v->envDuration != 0 ? (float)(v->envTarget - v->envInitial) / (float)v->envDuration : 0.0f;
-            envNext(v);
-        }
-    } else if (v->flags & 0x20) {
-        v->flags &= ~0x20;
-        if (v->envTimeLeft > FRAME_USEC) {
-            v->envTimeLeft -= FRAME_USEC;
-            v->flags |= 2;
-            envChange(v, v->envInitial + (s32)(v->envDelta * (float)(v->envDuration - v->envTimeLeft)));
-        } else {
-            envChange(v, v->envTarget);
-        }
-        v->delta = FRAME;
-    }
-}
-
-/* the voice stops at once (the engine's reset: a short fade over the frame) */
-static void voiceReset(Voice* v) {
-    v->cmd = NULL;
-    v->donePending = 1;
-    v->sync = 0;
-    v->toL = v->toR = 0.0f;
-    v->rampLeft = FRAME;
-}
-
-/* ---- the script players ---- */
+} Mixed;
 
 typedef struct Player {
-    const u8* pos;   /* NULL: free */
-    const u8* start; /* where Restart goes back to */
-    const u8* loopStart;
-    int loopCount;
-    int mode;   /* 0 basic, 1 sequence */
-    u8 flags;   /* the script's flags byte */
-    int state;  /* 0 init, 1 continue */
     u16 soundId;
     int priority;
     int owner;  /* the game's effect slot, or -1 */
@@ -576,21 +313,8 @@ typedef struct Player {
     int asked;  /* portPm64SfxStopName stopped it (a loop ended by its move) */
     int cap;    /* how many it may go on for then */
     int fixedVol; /* without a slot: its volume */
-    Inst* inst;
-    const u8* press;
-    const u8* release;
-    const u8* customPress;
-    s32 sfxVolume;
-    s32 delay, playLength;
-    s32 coarse, fine;
-    u8 pan, reverb, velocity;
-    s32 volCur, volStep, volTime; /* 16.16 of the 0..0x7FFF volume */
-    s32 volGoal;
-    s32 tuneCur, tuneStep, tuneTime, tuneGoal; /* 16.16 cents */
-    int randomPitch, randomVelocity;
-    int changedVol, changedTune, changedPan;
-    u8 oneShot[8];
-    Voice v;
+    int scripted; /* its script ran after the last frame */
+    Mixed v;
 } Player;
 
 static struct {
@@ -612,27 +336,16 @@ static struct {
 #define STAND_IN_VOL 80
 
 static Player sPlayer[PLAYERS];
-static s32 sCounter = INTERVAL;
-static u32 sRandom, sFrameCounter;
+static Pm64Fx* sFx; /* there while sRom.ready is 1 */
+static Pm64Heard sHeard[PLAYERS];
 /* a spin lock (as pm64_pc.c's audio lock): the game thread holds it for a table entry's start, the audio thread
  * for one mix call */
 static char sLock;
 #define LOCK() while (__atomic_test_and_set(&sLock, __ATOMIC_ACQUIRE))
 #define UNLOCK() __atomic_clear(&sLock, __ATOMIC_RELEASE)
 
-static float pitchOf(s32 cents) {
-    return powf(2.0f, (float)cents / 1200.0f);
-}
-
-static s32 randomPitch(s32 seed, s32 amplitude, s32 pitch) {
-    const s32 random = ((seed >> 7) & 0xF) + ((seed << 3) & 0xF0);
-    return ((seed >> 5) + (seed >> 2)) & 1 ? pitch + ((amplitude * 5 * random) >> 8)
-                                           : pitch - ((amplitude * 5 * random) >> 8);
-}
-
-static u8 randomVolume(s32 seed, s32 amplitude, s32 volume) {
-    const s32 random = ((seed & 0xCC) >> 2) + ((seed & 0x13) << 2);
-    return (u8)(volume * (0x8000 - amplitude * random) >> 15);
+static int doing(int i) {
+    return sFx != NULL ? pm64FxDoing(sFx, i) : 0;
 }
 
 static int slotVolume(const Player* p) {
@@ -643,495 +356,141 @@ static int slotPan(const Player* p) {
     return p->owner >= 0 ? sSlot[p->owner].pan : 64;
 }
 
+/* a place without a sound; what still sounds on it is silent from the next frame on */
 static void playerFree(Player* p) {
-    p->pos = NULL;
     p->soundId = 0;
     p->priority = 0;
     p->owner = -1;
-    if (p->v.owned) {
-        voiceReset(&p->v);
-    }
-}
-
-static void setInstrument(Player* p) {
-    const int bank = p->pos[0], patch = p->pos[1];
-    p->pos += 2;
-    p->inst = instrument(bank, patch, &p->press, &p->release);
-}
-
-static void setVolume(Player* p) {
-    const int v = *p->pos++;
-    p->sfxVolume = v != 0 ? (v << 8 | 0xFF) : 0;
-    p->changedVol = 1;
-}
-
-static s32 clientVolume(const Player* p, int basic) {
-    s32 x = (0x8000 * p->sfxVolume) >> 15;
-    if (!basic) {
-        x = ((x * p->velocity) >> 7) * (p->volCur >> 16) >> 15;
-    }
-    return x;
-}
-
-static void startVoice(Player* p, s32 cents) {
-    Voice* v = &p->v;
-    if (p->inst == NULL || p->inst->pcm == NULL) {
-        if (v->owned) {
-            voiceReset(v);
-        }
-        return;
-    }
-    v->owned = 1;
-    v->inst = p->inst;
-    v->press = p->customPress != NULL ? p->customPress : p->press;
-    v->release = p->release;
-    v->pan = p->pan;
-    v->reverb = p->reverb;
-    v->pitch = pitchOf(cents - p->inst->keyBase) * p->inst->pitchRatio;
-    v->clientVolume = clientVolume(p, p->mode == 0);
-    v->donePending = 0;
-    v->sync = 1;
-}
-
-/* the sequence's commands 0xE0.. */
-static void command(Player* p, u8 op) {
-    const u8* b = p->pos;
-    switch (op - 0xE0) {
-    case 0x00:
-        setVolume(p);
-        break;
-    case 0x01:
-        p->pan = *p->pos++;
-        p->changedPan = 1;
-        break;
-    case 0x02:
-        setInstrument(p);
-        break;
-    case 0x03:
-        p->reverb = *p->pos++;
-        p->changedPan = 1;
-        break;
-    case 0x04: { /* SetEnvelope: the engine's own presets (0 fast, the rest slow) */
-        const int preset = *p->pos++ & 0x7F;
-        p->press = preset == 0 ? kEnvFastPress : kEnvSlowPress;
-        p->release = preset == 0 ? kEnvFastRelease : kEnvSlowRelease;
-        break;
-    }
-    case 0x05:
-        p->coarse = (s8)*p->pos++ * 100;
-        break;
-    case 0x06:
-        p->fine = *p->pos++;
-        break;
-    case 0x07: /* WaitForEnd */
-        if (p->v.owned) {
-            p->delay = 2;
-            p->pos--;
-        }
-        break;
-    case 0x08: { /* PitchSweep */
-        s16 time = (s16)(b[1] + (b[0] << 8));
-        const s32 goal = (b[2] & 0x7F) * 100;
-        p->pos += 3;
-        if (time <= 0) {
-            time = 1;
-        }
-        p->tuneTime = time;
-        p->tuneGoal = goal;
-        p->tuneStep = ((goal << 16) - p->tuneCur) / time;
-        break;
-    }
-    case 0x09:
-        p->loopCount = *p->pos++;
-        p->loopStart = p->pos;
-        break;
-    case 0x0A:
-        if (p->loopStart != NULL && (p->loopCount == 0 || --p->loopCount != 0)) {
-            p->pos = p->loopStart;
-        }
-        break;
-    case 0x0B: /* WaitForRelease */
-        if (p->playLength != 0) {
-            p->delay = 3;
-            p->pos--;
-        }
-        break;
-    case 0x0C: {
-        const s32 v = *p->pos++;
-        p->volCur = v != 0 ? (s32)((u32)v << 24 | 0xFFFFFF) : 0;
-        p->changedVol = 1;
-        break;
-    }
-    case 0x0D: { /* VolumeRamp */
-        s16 time = (s16)(b[1] + (b[0] << 8));
-        s32 goal = b[2];
-        p->pos += 3;
-        goal = goal != 0 ? (goal << 8 | 0xFF) : 0;
-        if (time <= 0) {
-            time = 1;
-        }
-        p->volTime = time;
-        p->volGoal = goal;
-        p->volStep = (s32)(((long long)goal << 16) - p->volCur) / time;
-        break;
-    }
-    case 0x0E: /* an alternative sound (for the game's triggers, which we don't send) */
-        p->pos += 3;
-        break;
-    case 0x0F:
-        if (p->v.owned) {
-            voiceReset(&p->v);
-        }
-        break;
-    case 0x10: { /* Jump */
-        const u32 off = (u32)(b[0] << 8) + b[1];
-        p->start = b + 2;
-        p->pos = inSef(sRom.sef + off, 1) ? sRom.sef + off : NULL;
-        break;
-    }
-    case 0x11:
-        p->pos = p->start;
-        break;
-    case 0x12:
-        break;
-    case 0x13:
-        p->randomPitch = *p->pos++;
-        break;
-    case 0x14:
-        p->randomVelocity = *p->pos++;
-        break;
-    case 0x15:
-        p->pos++;
-        break;
-    case 0x16: { /* SetEnvelopePress */
-        const u32 off = (u32)(b[0] << 8) + b[1];
-        p->customPress = off != 0 && inSef(sRom.sef + off, 2) ? sRom.sef + off : NULL;
-        p->pos = b + 2;
-        break;
-    }
-    case 0x17: /* PlaySound: another (offset, info) entry, started as its own sound */
-        p->pos = b + 4;
-        break;
-    case 0x18:
-        p->pos++;
-        break;
-    default: /* unknown: the script ends */
-        p->pos = NULL;
-        break;
-    }
-}
-
-static void updateSequence(Player* p) {
-    int started = 0;
-    int guard = 0;
-    if (p->state == 0) {
-        p->state = 1;
-        if (p->v.owned) {
-            voiceReset(&p->v);
-        }
-    }
-    p->delay--;
-    while (p->delay == 0 && guard++ < 256) {
-        u8 op;
-        if (p->pos == NULL || !inSef(p->pos, 1)) {
-            playerFree(p);
-            return;
-        }
-        op = *p->pos++;
-        if (op < 0x80) {
-            if (op == 0) {
-                playerFree(p);
-                return;
-            }
-            p->delay = op >= 0x78 ? (u8)(*p->pos++) + ((op & 7) << 8) + 0x78 : op;
-        } else if (op < 0xD8) {
-            u32 len;
-            const s32 cents = (op & 0x7F) * 100;
-            p->tuneCur = (p->randomPitch != 0 ? randomPitch((s32)sRandom, p->randomPitch, cents) : cents) << 16;
-            p->velocity = p->randomVelocity != 0 ? randomVolume((s32)sRandom, p->randomVelocity, p->pos[0] & 0x7F)
-                                                 : (u8)(p->pos[0] & 0x7F);
-            len = p->pos[1];
-            if (len >= 0xC0) {
-                len = p->pos[2] + ((len & 0x3F) << 8) + 0xC0;
-                p->pos += 3;
-            } else {
-                p->pos += 2;
-            }
-            p->playLength = (s32)len;
-            startVoice(p, p->coarse + (s16)(p->tuneCur >> 16) + p->fine);
-            started = 1;
-        } else if (op >= 0xE0 && op <= 0xF8) {
-            command(p, op);
-            if (p->pos == NULL) {
-                playerFree(p);
-                return;
-            }
-        } else {
-            playerFree(p);
-            return;
-        }
-    }
-    if (p->delay <= 0) {
-        playerFree(p); /* a script that never waits */
-        return;
-    }
-    if (p->volTime != 0) {
-        if (--p->volTime != 0) {
-            p->volCur += p->volStep;
-        } else {
-            p->volCur = p->volGoal << 16;
-        }
-        p->changedVol = 1;
-    }
-    if (!started) {
-        if (p->playLength != 0 && --p->playLength == 0 && p->v.owned) {
-            p->v.flags |= 0x10;
-        }
-        if (p->tuneTime != 0) {
-            if (--p->tuneTime != 0) {
-                p->tuneCur += p->tuneStep;
-            } else {
-                p->tuneCur = p->tuneGoal << 16;
-            }
-            p->changedTune = 1;
-        }
-        if (p->changedPan && p->v.owned) {
-            p->v.pan = p->pan;
-            p->v.reverb = p->reverb;
-            p->v.sync |= 4;
-        }
-    }
-    if (p->changedVol && p->v.owned) {
-        p->v.clientVolume = clientVolume(p, 0);
-        p->v.flags |= 0x20;
-    }
-    if (p->changedTune && p->v.owned && p->inst != NULL) {
-        p->v.pitch = pitchOf(p->coarse + (s16)(p->tuneCur >> 16) - p->inst->keyBase + p->fine) * p->inst->pitchRatio;
-    }
-    p->changedVol = p->changedTune = p->changedPan = 0;
-}
-
-static void updateBasic(Player* p) {
-    if (p->state == 0) {
-        s32 tune;
-        setInstrument(p);
-        setVolume(p);
-        p->pan = *p->pos++;
-        p->reverb = *p->pos++;
-        tune = (*p->pos++ & 0x7F) * 100;
-        p->randomPitch = (*p->pos & 0xF) * 8;
-        p->tuneCur = (p->randomPitch != 0 ? randomPitch((s32)sRandom, p->randomPitch, tune) : tune) << 16;
-        startVoice(p, (s16)(p->tuneCur >> 16));
-        p->state = 1;
-        if (!p->v.owned) {
-            playerFree(p);
-        }
-        return;
-    }
-    if (!p->v.owned) {
-        playerFree(p);
-    }
 }
 
 static int isLoopSound(u16 id);
 
-/* starts script at on player p */
-static void playerStart(Player* p, const u8* at, u16 soundId, int priority, int owner) {
-    if (p->v.owned) {
-        voiceReset(&p->v);
-    }
-    memset(p, 0, offsetof(Player, v));
+/* starts a script on place i */
+static void playerStart(int i, u32 script, u16 soundId, int priority, int owner) {
+    Player* p = &sPlayer[i];
     p->owner = owner;
     p->serial = owner >= 0 ? sSlot[owner].serial : 0;
     p->cap = owner >= 0 && sSlot[owner].maxFrames > 0 ? sSlot[owner].maxFrames : 2 * RATE / FRAME;
     if (owner < 0 && isLoopSound(soundId)) {
         p->cap = 20 * RATE / FRAME; /* (a loop played on its own plays until its move stops it: portPm64SfxStopName) */
     }
+    p->orphan = 0;
+    p->asked = 0;
     p->fixedVol = 100;
     p->soundId = soundId;
     p->priority = priority;
-    p->pan = 64;
-    p->sfxVolume = 0x7FFF;
-    p->velocity = 127;
-    p->delay = 1;
-    p->volCur = 0x7FFFFFFF;
-    p->press = kPressDefault;
-    p->release = kReleaseDefault;
-    p->flags = *at++;
-    switch (p->flags & 3) {
-    case 1:
-        p->mode = 1;
-        p->pos = at;
-        break;
-    case 2: /* compact: bank, patch, volume and random pitch, into a basic script of our own */
-        p->mode = 0;
-        p->oneShot[0] = at[0];
-        p->oneShot[1] = at[1];
-        p->oneShot[2] = (u8)((at[2] >> 1) | 3);
-        p->oneShot[3] = 64;
-        p->oneShot[4] = 0;
-        p->oneShot[5] = 0x80 + 48;
-        p->oneShot[6] = at[2] & 7;
-        p->pos = p->oneShot;
-        break;
-    default:
-        p->mode = 0;
-        p->pos = at;
-        break;
-    }
-    p->start = p->pos;
+    p->scripted = 1;
+    pm64FxStart(sFx, i, script);
 }
 
-static Player* playerFor(u16 soundId, int owner, int priority) {
+/* the place for a sound: where it plays already for the same slot, else a free one, else the orphan longest gone or
+ * the lowest priority; -1 none */
+static int placeFor(u16 soundId, int owner, int priority) {
     int i, best = -1;
-    for (i = 0; i < PLAYERS; i++) { /* the same sound from the same slot: it starts again there */
-        if (sPlayer[i].pos != NULL && sPlayer[i].soundId == soundId && sPlayer[i].owner == owner) {
-            return &sPlayer[i];
+    for (i = 0; i < PLAYERS; i++) {
+        if ((doing(i) & PM64_FX_SCRIPT) && sPlayer[i].soundId == soundId && sPlayer[i].owner == owner) {
+            return i;
         }
     }
     for (i = 0; i < PLAYERS; i++) {
-        if (sPlayer[i].pos == NULL && !sPlayer[i].v.owned) {
-            return &sPlayer[i];
+        if (!doing(i)) {
+            return i;
         }
     }
-    for (i = 0; i < PLAYERS; i++) { /* else the orphan longest gone, or the lowest priority */
+    for (i = 0; i < PLAYERS; i++) {
         if (sPlayer[i].priority <= priority &&
             (best < 0 || sPlayer[i].orphan > sPlayer[best].orphan ||
              (sPlayer[i].orphan == sPlayer[best].orphan && sPlayer[i].priority < sPlayer[best].priority))) {
             best = i;
         }
     }
-    return best >= 0 ? &sPlayer[best] : NULL;
+    return best;
 }
 
-/* au_sfx_try_sound's lookups: a sound id to its script(s), each started on a player */
+static Pm64FxFiles fxFiles(void) {
+    Pm64FxFiles f;
+    f.effects = sRom.sef;
+    f.effectsSize = sRom.sefSize;
+    f.tone = toneFor;
+    f.archive = NULL;
+    return f;
+}
+
+/* a sound, each of its parts on a place */
 static void trySound(u16 soundId, int owner) {
-    const u8* sef = sRom.sef;
-    const u8* entry;
-    Player* p;
-    if (sef == NULL || (soundId & 0x23FF) == 0) {
+    const Pm64FxFiles files = fxFiles();
+    Pm64FxSound found;
+    int i, k;
+    if (sRom.sef == NULL || sFx == NULL) {
         return;
     }
-    if (soundId & 0x2000) {
-        const u32 index = (u32)(soundId - 1) & 0x1FF;
-        const u32 extra = rd16(sef + 0x20);
-        if (sef[0x0E] != 1 || extra == 0 || index >= 0x140 || !inSef(sef + extra + index * 4, 4)) {
-            return;
-        }
-        entry = sef + extra + index * 4;
-        if (rd16(entry) != 0 && (p = playerFor(soundId, owner, 0)) != NULL) {
-            playerStart(p, entry, soundId, 0, owner);
+    pm64FxFind(&files, soundId, &found);
+    if (found.parts == 0) {
+        return;
+    }
+    if (!found.many) {
+        if ((i = placeFor(soundId, owner, found.priority)) >= 0) {
+            playerStart(i, found.script[0], soundId, found.priority, owner);
         }
         return;
     }
-    {
-        const u32 index = (u32)(soundId - 1) & 0xFF;
-        u32 section, table;
-        if (index >= 0xC0) {
-            section = (u32)(((soundId & 0x3FF) - 1) >> 8) + 4;
-        } else {
-            section = (soundId >> 8) & 3;
+    for (i = 0; i < PLAYERS; i++) { /* the same sound from the same slot ends first */
+        if ((doing(i) & PM64_FX_SCRIPT) && sPlayer[i].soundId == soundId && sPlayer[i].owner == owner) {
+            playerFree(&sPlayer[i]);
+            pm64FxCut(sFx, i);
         }
-        if (section >= 8 || (table = rd16(sef + 0x10 + section * 2)) == 0) {
-            return;
+    }
+    for (k = 0; k < found.parts; k++) {
+        for (i = 0; i < PLAYERS && doing(i); i++) {
         }
-        entry = sef + table + (index >= 0xC0 ? index - 0xC0 : index) * 4;
-        if (!inSef(entry, 4) || rd16(entry) == 0) {
-            return;
-        }
-        if (index >= 0xC0) {
-            if ((p = playerFor(soundId, owner, 0)) != NULL) {
-                playerStart(p, entry, soundId, 0, owner);
-            }
-            return;
-        }
-        {
-            const u16 info = rd16(entry + 2);
-            const int priority = (info >> 8) & 3, poly = (info >> 5) & 3;
-            const u8* at = sef + rd16(entry);
-            if (!inSef(at, 1)) {
-                return;
-            }
-            if (poly == 0) {
-                if ((p = playerFor(soundId, owner, priority)) != NULL) {
-                    playerStart(p, at, soundId, priority, owner);
-                }
-            } else {
-                /* polyphonic: a list of (offset, info) pairs, each on a player of its own */
-                const int tracks = 2 << (poly - 1);
-                int k, i;
-                for (i = 0; i < PLAYERS; i++) {
-                    if (sPlayer[i].pos != NULL && sPlayer[i].soundId == soundId && sPlayer[i].owner == owner) {
-                        playerFree(&sPlayer[i]);
-                    }
-                }
-                for (k = 0; k < tracks && inSef(at + k * 4, 4); k++) {
-                    const u8* track = sef + rd16(at + k * 4);
-                    if (rd16(at + k * 4) == 0 || !inSef(track, 1)) {
-                        continue;
-                    }
-                    for (i = 0; i < PLAYERS && (sPlayer[i].pos != NULL || sPlayer[i].v.owned); i++) {
-                    }
-                    if (i < PLAYERS) {
-                        playerStart(&sPlayer[i], track, soundId, priority, owner);
-                    }
-                }
-            }
+        if (i < PLAYERS) {
+            playerStart(i, found.script[k], soundId, found.priority, owner);
         }
     }
 }
 
 /* ---- the audio frame ---- */
 
-static void beginFrame(void) {
-    int i;
-    for (i = 0; i < PLAYERS; i++) {
-        Player* p = &sPlayer[i];
-        Voice* v = &p->v;
-        if (v->donePending) {
-            v->donePending = 0;
-            v->cmd = NULL;
-            v->owned = 0;
-            v->playing = 0;
-        }
-        if (v->sync & 1) {
-            voiceStart(v, slotVolume(p), slotPan(p));
-        } else if (v->sync & 4) {
-            setMix(v, slotVolume(p), slotPan(p));
-        } else if (v->playing) {
-            setMix(v, slotVolume(p), slotPan(p)); /* the slot's volume and pan follow the game's */
-        }
-        v->sync = 0;
+/* what the player said for the frame's start, and a cut within it */
+static void hear(Player* p, const Pm64Heard* h) {
+    Mixed* v = &p->v;
+    if (h->stop) {
+        v->playing = 0;
     }
-}
-
-static void updatePlayers(void) {
-    int i;
-    sFrameCounter++;
-    sRandom = (u16)sRandom + (u16)sFrameCounter;
-    for (i = 0; i < PLAYERS; i++) {
-        Player* p = &sPlayer[i];
-        if (p->pos == NULL) {
-            continue;
-        }
-        if (p->mode == 1) {
-            updateSequence(p);
-        } else {
-            updateBasic(p);
-        }
+    if (h->start) {
+        v->playing = h->tone != NULL && h->tone->pcm != NULL;
+        v->pos = 0.0;
+        v->loopsLeft = h->tone != NULL ? h->tone->loopCount : 0;
+        v->gainL = v->gainR = 0.0f;
+    }
+    if (v->playing) { /* the slot's volume and pan follow the game's */
+        const float vol = (float)h->level * (float)h->level / 32768.0f / 32768.0f;
+        const float sv = (float)slotVolume(p) / 127.0f;
+        int pan = (int)h->pan + (slotPan(p) - 64);
+        float a;
+        pan = salPcMono() ? 64 : pan < 0 ? 0 : pan > 127 ? 127 : pan; /* (the game's Mono: no pan heard) */
+        a = (pan <= 64 ? (float)pan / 64.0f : 1.0f + (float)(pan - 64) / 63.0f) * 0.78539816f; /* (64 the middle exactly) */
+        v->toL = vol * sv * sv * cosf(a);
+        v->toR = vol * sv * sv * sinf(a);
+        v->rampLeft = h->ramp > 0 ? h->ramp : FRAME;
+    }
+    if (h->cut) {
+        v->toL = v->toR = 0.0f;
+        v->rampLeft = FRAME;
     }
 }
 
 static void synthFrame(float* mix) {
     int i, k;
     for (i = 0; i < PLAYERS; i++) {
-        Voice* v = &sPlayer[i].v;
-        const Inst* in = v->inst;
+        Mixed* v = &sPlayer[i].v;
+        const Pm64Tone* in = sHeard[i].tone;
         float step, dl, dr;
+        hear(&sPlayer[i], &sHeard[i]);
         if (!v->playing || in == NULL) {
             continue;
         }
-        step = v->pitch < 1.99996f ? v->pitch : 1.99996f;
+        step = sHeard[i].pitch < 1.99996f ? sHeard[i].pitch : 1.99996f;
         {
             const int n = v->rampLeft > FRAME ? FRAME : v->rampLeft;
             const float r = v->rampLeft > 0 ? (float)n / (float)v->rampLeft : 1.0f;
@@ -1165,8 +524,7 @@ static void synthFrame(float* mix) {
             }
         }
         if (!v->playing) {
-            v->cmd = NULL;
-            v->owned = 0;
+            pm64FxSampleOver(sFx, i);
         }
     }
 }
@@ -1177,22 +535,20 @@ static int sLoopLogSet;
 /* one audio frame into mix (FRAME stereo floats, added) */
 static void audioFrame(float* mix) {
     int i;
-    beginFrame();
-    sCounter -= STEP;
-    if (sCounter <= 0) {
-        sCounter += INTERVAL;
-        updatePlayers();
-    }
+    pm64FxFrame(sFx, sHeard);
     for (i = 0; i < PLAYERS; i++) {
         Player* p = &sPlayer[i];
-        voiceEnvelope(&p->v);
+        int now = doing(i);
+        if (p->scripted && !(now & PM64_FX_SCRIPT)) {
+            playerFree(p); /* (its script came to its end) */
+        }
         if (p->owner < 0 || sSlot[p->owner].serial != p->serial || !sSlot[p->owner].live) {
             /* its slot ended (or it has none): a one-shot finishes, anything longer is let go after its cap */
-            if (++p->orphan > p->cap && (p->pos != NULL || p->v.owned)) {
-                if (p->v.owned && !(p->v.flags & 1)) {
-                    p->v.flags |= 0x10; /* released: its envelope's release */
+            if (++p->orphan > p->cap && now) {
+                if ((now & PM64_FX_SCRIPT) || !(now & PM64_FX_RELEASING)) {
+                    pm64FxLetGo(sFx, i);
+                    now = doing(i);
                 }
-                p->pos = NULL;
                 if (sLoopLog && !p->asked && isLoopSound(p->soundId)) {
                     /* (a loop its move never stopped: only its cap ended it) */
                     printf("[pm64sfx] loop 0x%04X outlasted its move, ended by its cap (%s)\n", p->soundId,
@@ -1200,15 +556,17 @@ static void audioFrame(float* mix) {
                     fflush(stdout);
                 }
             }
-            if (p->orphan > p->cap + RATE / FRAME && p->pos == NULL && p->v.owned) {
+            if (p->orphan > p->cap + RATE / FRAME && !(now & PM64_FX_SCRIPT) && (now & PM64_FX_VOICE)) {
                 /* released a second ago and still sounding (a looped sample whose release never ended): cut it */
-                voiceReset(&p->v);
+                pm64FxCut(sFx, i);
+                sHeard[i].cut = 1;
                 if (sLoopLog) {
                     printf("[pm64sfx] cut 0x%04X still sounding after its release\n", p->soundId);
                     fflush(stdout);
                 }
             }
         }
+        p->scripted = (doing(i) & PM64_FX_SCRIPT) != 0;
     }
     synthFrame(mix);
 }
@@ -1275,24 +633,31 @@ int portPm64SfxReady(void) {
 /* the game thread: every player stopped and the ROM's audio let go (the lock held only to take it away from
  * the audio thread; the instruments are freed and the segment released after) */
 static void romDrop(void) {
-    s16* pcm[MAX_INSTS];
+    const s16* pcm[MAX_TONES];
     const u8* sbn;
+    Pm64Fx* fx;
     int i, n, held;
     LOCK();
     for (i = 0; i < PLAYERS; i++) {
         memset(&sPlayer[i], 0, sizeof(sPlayer[i]));
         sPlayer[i].owner = -1;
     }
-    n = sRom.instUsed;
+    n = sRom.tones;
     for (i = 0; i < n; i++) {
-        pcm[i] = sRom.inst[i].pcm;
+        pcm[i] = sRom.tone[i].pcm;
     }
     held = sRom.ready > 0;
     sbn = sRom.sbn;
     memset(&sRom, 0, sizeof(sRom));
+    memset(sHeard, 0, sizeof(sHeard));
+    fx = sFx;
+    sFx = NULL;
     UNLOCK();
+    if (fx != NULL) {
+        pm64FxClose(fx);
+    }
     for (i = 0; i < n; i++) {
-        free(pcm[i]);
+        free((void*)pcm[i]);
     }
     if (held) {
         portPm64AudioHold(sbn, -1);
@@ -1310,6 +675,8 @@ static int romReady(void) {
         const int ok = romLoad();
         if (ok) {
             LOCK();
+            sFx = sNewFx;
+            sNewFx = NULL;
             sRom.ready = 1; /* (published: the audio thread mixes from here on) */
             UNLOCK();
         }
@@ -1329,27 +696,16 @@ const char* portPm64SfxState(void) {
     return portPm64SfxReady() ? "read" : portPm64Linked() != PM64_NONE ? sWhyNot : "";
 }
 
-/* (trySound's lookup, nothing started) */
 int portPm64SfxHas(const char* name) {
     const unsigned id = portPm64SfxId(name);
-    const u8* entry;
-    u32 index, section, table;
+    Pm64FxFiles files;
+    Pm64FxSound found;
     if (id == 0 || !portPm64SfxReady()) {
         return 0;
     }
-    if (id & 0x2000) {
-        index = (id - 1) & 0x1FF;
-        table = rd16(sRom.sef + 0x20);
-        entry = sRom.sef + table + index * 4;
-        return sRom.sef[0x0E] == 1 && table != 0 && index < 0x140 && inSef(entry, 4) && rd16(entry) != 0;
-    }
-    index = (id - 1) & 0xFF;
-    section = index >= 0xC0 ? (((id & 0x3FF) - 1) >> 8) + 4 : (id >> 8) & 3;
-    if (section >= 8 || (table = rd16(sRom.sef + 0x10 + section * 2)) == 0) {
-        return 0;
-    }
-    entry = sRom.sef + table + (index >= 0xC0 ? index - 0xC0 : index) * 4;
-    return inSef(entry, 4) && rd16(entry) != 0;
+    files = fxFiles();
+    pm64FxFind(&files, id, &found);
+    return found.parts > 0;
 }
 
 /* ---- the table: the game's sounds that become PM64's ---- */
@@ -1374,154 +730,154 @@ typedef struct SfxMap {
     u16 cap; /* audio frames it may go on after the game's sound ended (0: 2 s) */
 } SfxMap;
 
-/* PM64 sound ids (the decomp's SOUND_ names, typed in as numbers) */
-#define S_GOOMBARIO_JUMP 0x200D
-#define S_GOOMBARIO_HEADBONK 0x0281
-#define S_GOOMBARIO_GATHERING 0x2003
-#define S_TATTLE_WINDOW_OPEN 0x0282
-#define S_CHARGE_UP 0x208F
-#define S_STEP_NORMAL1 0x0141
-#define S_STEP_NORMAL2 0x0142
-#define S_LAND_SOFTLY 0x0148
-#define S_QUICK_PLAYER_JUMP 0x2081
-#define S_KOOPER_STEP 0x0100
-#define S_KOOPER_SHELL_KICK 0x0283
-#define S_KOOPER_SHELL_SWIRL 0x0284
-#define S_KOOPER_PICKUP 0x0286
-#define S_KOOPER_SHELL_SPINUP 0x200C
-#define S_FIRE_SHELL_LAUNCH 0x028F
-#define S_DIZZY_SHELL_LAUNCH 0x0290
-#define S_BOMBETTE_FUSE 0x0287
-#define S_BOMBETTE_BLAST_LV1 0x2016
-#define S_BOMBETTE_BLAST_LV2 0x2017
-#define S_BOMBETTE_BLAST_LV3 0x2018
-#define S_BOMBETTE_BODY_SLAM 0x2020
-#define S_PARAKARRY_PREDIVE 0x2004
-#define S_PARAKARRY_DIVE 0x2005
-#define S_PARAKARRY_SHELL_SHOT 0x2006
-#define S_PARAKARRY_FLAP 0x2009
-#define S_PARAKARRY_AIR_RAID_1 0x200A
-#define S_PARAKARRY_AIR_RAID_2 0x200B
-#define S_WATT_CHARGE 0x0289
-#define S_WATT_POWER_SHOCK 0x028A
-#define S_WATT_TURBO_CHARGE 0x028B
-#define S_WATT_MEGA_DISCHARGE 0x028C
-#define S_WATT_MEGA_CHARGE_WAVE 0x2024
-#define S_WATT_REPEL_DARKNESS 0x2011
-#define S_SUSHIE_STEP 0x029A
-#define S_SUSHIE_DIVE 0x0294
-#define S_SUSHIE_SQUIRT 0x0297
-#define S_SUSHIE_FOUNTAIN 0x0298
-#define S_SUSHIE_EMBARK 0x2013
-#define S_SUSHIE_BELLY_FLOP 0x2034
-#define S_TIDAL_WAVE_LEAP_A 0x029B
-#define S_TIDAL_WAVE_WATER 0x029D
-#define S_CREATE_WATER_BLOCK 0x2035
-#define S_FLIGHT 0x0295
-#define S_LAKILESTER_THROW_SPINY_A 0x201B
-#define S_LAKILESTER_THROW_SPINY_B 0x201C
-#define S_LAKILESTER_MAKE_CLOUD_NINE 0x201D
-#define S_LAKILESTER_HURRICANE_INHALE 0x201E
-#define S_LAKILESTER_HURRICANE_EXHALE 0x201F
-#define S_LAKILESTER_HURRICANE_WIND 0x0288
-#define S_GOOMBA_STEP 0x20DD
-#define S_PARAGOOMBA_FLY 0x20DF
-#define S_PARAGOOMBA_DIVE 0x02C1
-#define S_KOOPA_LAUNCH_SHELL 0x037C
-#define S_BOBOMB_FUSE 0x02A8
-#define S_BOMB_BLAST 0x2076
-#define S_FUZZY_HOP_A 0x0331
-#define S_FUZZY_HOP_B 0x0332
-#define S_POKEY_WALK 0x0343
-#define S_POKEY_THROW 0x02CE
-#define S_DRY_BONES_THROW 0x02D1
-#define S_DRY_BONES_COLLAPSE 0x02D2
-#define S_DRY_BONES_ARISE 0x02D3
-#define S_MAGIKOOPA_WAND_STRIKE 0x02DC
-#define S_MAGIKOOPA_VANISH 0x02DB
-#define S_HAMMER_BROS_THROW 0x02E9
-#define S_LAKITU_THROW_SPINY 0x20D2
-#define S_SPINY_SPIN_UP 0x02C7
-#define S_BULLET_BILL_FIRE 0x02C8
-#define S_BULLET_BILL_EXPLODE_A 0x2078
-#define S_SHY_GUY_STEP_A 0x03B6
-#define S_SHY_GUY_STEP_B 0x03B7
-#define S_STAR_SPIRIT_APPEAR_A 0x2041
+/* PM64 sound ids (our names, typed in as numbers) */
+#define S_GOOMBARIO_OFF_GROUND 0x200D
+#define S_GOOMBARIO_HEAD_HIT 0x0281
+#define S_GOOMBARIO_POWER_COMES 0x2003
+#define S_TATTLE_CARD 0x0282
+#define S_POWER_GATHERS 0x208F
+#define S_PARTNER_WALK_1 0x0141
+#define S_PARTNER_WALK_2 0x0142
+#define S_SOFT_LANDING 0x0148
+#define S_MARIO_JUMPS 0x2081
+#define S_KOOPA_WALK 0x0100
+#define S_KOOPER_SHELL_OFF 0x0283
+#define S_KOOPER_SHELL_BACK 0x0284
+#define S_KOOPER_HOLDS_ITEM 0x0286
+#define S_KOOPER_IN_SHELL 0x200C
+#define S_KOOPER_FIRE_OFF 0x028F
+#define S_KOOPER_DIZZY_OFF 0x0290
+#define S_BOMBETTE_LIT_LOOP 0x0287
+#define S_BOMBETTE_BANG_SMALL 0x2016
+#define S_BOMBETTE_BANG_MIDDLE 0x2017
+#define S_BOMBETTE_BANG_HUGE 0x2018
+#define S_BOMBETTE_BUMP 0x2020
+#define S_PARAKARRY_READY 0x2004
+#define S_PARAKARRY_SWOOP 0x2005
+#define S_PARAKARRY_SHELL_OFF 0x2006
+#define S_PARAKARRY_WINGS 0x2009
+#define S_PARAKARRY_RAID_CIRCLE 0x200A
+#define S_PARAKARRY_RAID_PASS 0x200B
+#define S_WATT_BUILDS 0x0289
+#define S_WATT_LONG_SHOCK 0x028A
+#define S_WATT_GIVES_POWER 0x028B
+#define S_WATT_BIG_SHOCK 0x028C
+#define S_WATT_BIG_WAVE 0x2024
+#define S_WATT_LIGHTS_ROOM 0x2011
+#define S_SUSHIE_FLAPS 0x029A
+#define S_SUSHIE_UNDER 0x0294
+#define S_SUSHIE_JET 0x0297
+#define S_SUSHIE_SPOUT 0x0298
+#define S_SUSHIE_UP_AGAIN 0x2013
+#define S_SUSHIE_BELLY_DOWN 0x2034
+#define S_SUSHIE_LEAP_OUT 0x029B
+#define S_SUSHIE_WAVE 0x029D
+#define S_SUSHIE_WATER_SHELTER 0x2035
+#define S_CLOUD_RIDE 0x0295
+#define S_LAKI_SPINY_OFF_1 0x201B
+#define S_LAKI_SPINY_OFF_2 0x201C
+#define S_LAKI_CLOUD_SHELTER 0x201D
+#define S_LAKI_BREATH_IN 0x201E
+#define S_LAKI_BREATH_OUT 0x201F
+#define S_LAKI_WIND 0x0288
+#define S_GOOMBA_WALK 0x20DD
+#define S_WINGED_FOE_FLAP 0x20DF
+#define S_WINGED_FOE_SWOOP 0x02C1
+#define S_FOE_SHELL_OFF 0x037C
+#define S_FOE_BOMB_LIT_LOOP 0x02A8
+#define S_FOE_BOMB_BANG 0x2076
+#define S_FUZZY_UP 0x0331
+#define S_FUZZY_DOWN 0x0332
+#define S_CACTUS_WALK 0x0343
+#define S_CACTUS_THROW 0x02CE
+#define S_BONE_THROWN 0x02D1
+#define S_BONES_APART 0x02D2
+#define S_BONES_TOGETHER 0x02D3
+#define S_WIZARD_SPELL 0x02DC
+#define S_WIZARD_GONE 0x02DB
+#define S_HAMMER_THROWN 0x02E9
+#define S_FOE_SPINY_OFF 0x20D2
+#define S_SPINY_ROLLS 0x02C7
+#define S_BULLET_OFF 0x02C8
+#define S_BULLET_BANG 0x2078
+#define S_MASKED_FOE_WALK_1 0x03B6
+#define S_MASKED_FOE_WALK_2 0x03B7
+#define S_SPIRIT_COMES 0x2041
 
 static const SfxMap kMap[] = {
     /* Goombario (Goombella's place): his jump, Headbonk, Multibonk, Tattle, Charge */
-    {"SFX_PARTY_BATTLE_JUMP1", W_OUT, GOOMBARIO, S_GOOMBARIO_JUMP, 0},
-    {"SFX_PARTY_JUMP1", W_OUT, GOOMBARIO, S_GOOMBARIO_JUMP, 0},
-    {"SFX_PARTY_BATTLE_MOVE1L", W_OUT, GOOMBARIO, S_STEP_NORMAL1, 0},
-    {"SFX_PARTY_BATTLE_MOVE1R", W_OUT, GOOMBARIO, S_STEP_NORMAL2, 0},
-    {"SFX_PARTY_BATTLE_SUBMOVE1L", W_OUT, GOOMBARIO, S_STEP_NORMAL1, 0},
-    {"SFX_PARTY_BATTLE_SUBMOVE1R", W_OUT, GOOMBARIO, S_STEP_NORMAL2, 0},
-    {"SFX_PARTY_MOVE1L", W_OUT, GOOMBARIO, S_STEP_NORMAL1, 0},
-    {"SFX_PARTY_MOVE1R", W_OUT, GOOMBARIO, S_STEP_NORMAL2, 0},
-    {"SFX_PARTY_BATTLE_LANDING1", W_OUT, GOOMBARIO, S_LAND_SOFTLY, 0},
-    {"SFX_BTL_KURI_ATTACK1", W_OWN, GOOMBARIO, S_GOOMBARIO_HEADBONK, 0},
-    {"SFX_BTL_KURI_ATTACK2", W_OWN, GOOMBARIO, S_GOOMBARIO_HEADBONK, 0},
-    {"SFX_BTL_KURI_LEARNED1", W_OWN, GOOMBARIO, S_TATTLE_WINDOW_OPEN, 0},
-    {"SFX_BTL_KURI_LEARNED2", W_OWN, GOOMBARIO, S_TATTLE_WINDOW_OPEN, 0},
-    {"SFX_CONDITION_CHARGE1", W_ACT, GOOMBARIO, S_GOOMBARIO_GATHERING, 0},
+    {"SFX_PARTY_BATTLE_JUMP1", W_OUT, GOOMBARIO, S_GOOMBARIO_OFF_GROUND, 0},
+    {"SFX_PARTY_JUMP1", W_OUT, GOOMBARIO, S_GOOMBARIO_OFF_GROUND, 0},
+    {"SFX_PARTY_BATTLE_MOVE1L", W_OUT, GOOMBARIO, S_PARTNER_WALK_1, 0},
+    {"SFX_PARTY_BATTLE_MOVE1R", W_OUT, GOOMBARIO, S_PARTNER_WALK_2, 0},
+    {"SFX_PARTY_BATTLE_SUBMOVE1L", W_OUT, GOOMBARIO, S_PARTNER_WALK_1, 0},
+    {"SFX_PARTY_BATTLE_SUBMOVE1R", W_OUT, GOOMBARIO, S_PARTNER_WALK_2, 0},
+    {"SFX_PARTY_MOVE1L", W_OUT, GOOMBARIO, S_PARTNER_WALK_1, 0},
+    {"SFX_PARTY_MOVE1R", W_OUT, GOOMBARIO, S_PARTNER_WALK_2, 0},
+    {"SFX_PARTY_BATTLE_LANDING1", W_OUT, GOOMBARIO, S_SOFT_LANDING, 0},
+    {"SFX_BTL_KURI_ATTACK1", W_OWN, GOOMBARIO, S_GOOMBARIO_HEAD_HIT, 0},
+    {"SFX_BTL_KURI_ATTACK2", W_OWN, GOOMBARIO, S_GOOMBARIO_HEAD_HIT, 0},
+    {"SFX_BTL_KURI_LEARNED1", W_OWN, GOOMBARIO, S_TATTLE_CARD, 0},
+    {"SFX_BTL_KURI_LEARNED2", W_OWN, GOOMBARIO, S_TATTLE_CARD, 0},
+    {"SFX_CONDITION_CHARGE1", W_ACT, GOOMBARIO, S_GOOMBARIO_POWER_COMES, 0},
 
     /* Kooper (Koops' place): his steps, the shell's spin-up, kick and swirl, Power Shell, Fire and Dizzy Shell */
-    {"SFX_PARTY_BATTLE_JUMP1", W_OUT, KOOPER, S_QUICK_PLAYER_JUMP, 0},
-    {"SFX_PARTY_JUMP1", W_OUT, KOOPER, S_QUICK_PLAYER_JUMP, 0},
-    {"SFX_PARTY_BATTLE_MOVE1L", W_OUT, KOOPER, S_KOOPER_STEP, 0},
-    {"SFX_PARTY_BATTLE_MOVE1R", W_OUT, KOOPER, S_KOOPER_STEP, 0},
-    {"SFX_PARTY_BATTLE_SUBMOVE1L", W_OUT, KOOPER, S_KOOPER_STEP, 0},
-    {"SFX_PARTY_BATTLE_SUBMOVE1R", W_OUT, KOOPER, S_KOOPER_STEP, 0},
-    {"SFX_PARTY_MOVE1L", W_OUT, KOOPER, S_KOOPER_STEP, 0},
-    {"SFX_PARTY_MOVE1R", W_OUT, KOOPER, S_KOOPER_STEP, 0},
-    {"SFX_BTL_NOKO_ATTACK1", W_OWN, KOOPER, S_KOOPER_SHELL_SPINUP, 0},
-    {"SFX_BTL_NOKO_ATTACK2", W_OWN, KOOPER, S_KOOPER_SHELL_KICK, 0},
-    {"SFX_BTL_NOKO_SHUBIBIN1", W_OWN, KOOPER, S_KOOPER_SHELL_SPINUP, 0},
-    {"SFX_BTL_NOKO_SHUBIBIN2", W_OWN, KOOPER, S_KOOPER_SHELL_SWIRL, 0},
-    {"SFX_BTL_NOKO_IPPATSU1", W_OWN, KOOPER, S_KOOPER_SHELL_SPINUP, 0},
-    {"SFX_BTL_NOKO_IPPATSU2", W_OWN, KOOPER, S_FIRE_SHELL_LAUNCH, 0},
-    {"SFX_PARTY_PNK_KOURA1", W_OUT, KOOPER, S_KOOPER_SHELL_KICK, 0},
-    {"SFX_PARTY_PNK_KOURA_BACK1", W_OUT, KOOPER, S_KOOPER_SHELL_SWIRL, 0},
-    {"SFX_PARTY_PNK_HOLD1", W_OUT, KOOPER, S_KOOPER_PICKUP, 0},
-    {"SFX_AUDIENCE_THROW_OBJECT1", W_ACT, KOOPER, S_DIZZY_SHELL_LAUNCH, 0},
+    {"SFX_PARTY_BATTLE_JUMP1", W_OUT, KOOPER, S_MARIO_JUMPS, 0},
+    {"SFX_PARTY_JUMP1", W_OUT, KOOPER, S_MARIO_JUMPS, 0},
+    {"SFX_PARTY_BATTLE_MOVE1L", W_OUT, KOOPER, S_KOOPA_WALK, 0},
+    {"SFX_PARTY_BATTLE_MOVE1R", W_OUT, KOOPER, S_KOOPA_WALK, 0},
+    {"SFX_PARTY_BATTLE_SUBMOVE1L", W_OUT, KOOPER, S_KOOPA_WALK, 0},
+    {"SFX_PARTY_BATTLE_SUBMOVE1R", W_OUT, KOOPER, S_KOOPA_WALK, 0},
+    {"SFX_PARTY_MOVE1L", W_OUT, KOOPER, S_KOOPA_WALK, 0},
+    {"SFX_PARTY_MOVE1R", W_OUT, KOOPER, S_KOOPA_WALK, 0},
+    {"SFX_BTL_NOKO_ATTACK1", W_OWN, KOOPER, S_KOOPER_IN_SHELL, 0},
+    {"SFX_BTL_NOKO_ATTACK2", W_OWN, KOOPER, S_KOOPER_SHELL_OFF, 0},
+    {"SFX_BTL_NOKO_SHUBIBIN1", W_OWN, KOOPER, S_KOOPER_IN_SHELL, 0},
+    {"SFX_BTL_NOKO_SHUBIBIN2", W_OWN, KOOPER, S_KOOPER_SHELL_BACK, 0},
+    {"SFX_BTL_NOKO_IPPATSU1", W_OWN, KOOPER, S_KOOPER_IN_SHELL, 0},
+    {"SFX_BTL_NOKO_IPPATSU2", W_OWN, KOOPER, S_KOOPER_FIRE_OFF, 0},
+    {"SFX_PARTY_PNK_KOURA1", W_OUT, KOOPER, S_KOOPER_SHELL_OFF, 0},
+    {"SFX_PARTY_PNK_KOURA_BACK1", W_OUT, KOOPER, S_KOOPER_SHELL_BACK, 0},
+    {"SFX_PARTY_PNK_HOLD1", W_OUT, KOOPER, S_KOOPER_HOLDS_ITEM, 0},
+    {"SFX_AUDIENCE_THROW_OBJECT1", W_ACT, KOOPER, S_KOOPER_DIZZY_OFF, 0},
 
     /* Bombette (Bobbery's place): the fuse, Body Slam, Bomb, Power Bomb, Mega Bomb's blasts */
-    {"SFX_PARTY_BATTLE_JUMP1", W_OUT, BOMBETTE, S_QUICK_PLAYER_JUMP, 0},
-    {"SFX_PARTY_JUMP1", W_OUT, BOMBETTE, S_QUICK_PLAYER_JUMP, 0},
-    {"SFX_PARTY_BATTLE_MOVE1L", W_OUT, BOMBETTE, S_STEP_NORMAL1, 0},
-    {"SFX_PARTY_BATTLE_MOVE1R", W_OUT, BOMBETTE, S_STEP_NORMAL2, 0},
-    {"SFX_PARTY_BATTLE_SUBMOVE1L", W_OUT, BOMBETTE, S_STEP_NORMAL1, 0},
-    {"SFX_PARTY_BATTLE_SUBMOVE1R", W_OUT, BOMBETTE, S_STEP_NORMAL2, 0},
-    {"SFX_PARTY_MOVE1L", W_OUT, BOMBETTE, S_STEP_NORMAL1, 0},
-    {"SFX_PARTY_MOVE1R", W_OUT, BOMBETTE, S_STEP_NORMAL2, 0},
-    {"SFX_BTL_THUNDERS_ATTACK1", W_OWN, BOMBETTE, S_BOMBETTE_FUSE, 180},
-    {"SFX_BTL_THUNDERS_ATTACK2", W_OWN, BOMBETTE, S_BOMBETTE_BODY_SLAM, 0},
-    {"SFX_BTL_THUNDERS_ATTACK3", W_OWN, BOMBETTE, S_BOMBETTE_BLAST_LV1, 0},
-    {"SFX_BTL_THUNDERS_ATTACK4", W_OWN, BOMBETTE, S_BOMBETTE_BLAST_LV3, 0},
-    {"SFX_BTL_THUNDERS_BOMB1", W_OWN, BOMBETTE, S_BOMBETTE_BLAST_LV2, 0},
-    {"SFX_BTL_THUNDERS_BOMB2", W_OWN, BOMBETTE, S_BOMBETTE_BLAST_LV2, 0},
-    {"SFX_PARTY_PBM_FUSE1", W_OUT, BOMBETTE, S_BOMBETTE_FUSE, 180},
-    {"SFX_PARTY_PBM_FUSE2", W_OUT, BOMBETTE, S_BOMBETTE_FUSE, 180},
-    {"SFX_PARTY_PBM_BOMB1", W_OUT, BOMBETTE, S_BOMBETTE_BLAST_LV1, 0},
+    {"SFX_PARTY_BATTLE_JUMP1", W_OUT, BOMBETTE, S_MARIO_JUMPS, 0},
+    {"SFX_PARTY_JUMP1", W_OUT, BOMBETTE, S_MARIO_JUMPS, 0},
+    {"SFX_PARTY_BATTLE_MOVE1L", W_OUT, BOMBETTE, S_PARTNER_WALK_1, 0},
+    {"SFX_PARTY_BATTLE_MOVE1R", W_OUT, BOMBETTE, S_PARTNER_WALK_2, 0},
+    {"SFX_PARTY_BATTLE_SUBMOVE1L", W_OUT, BOMBETTE, S_PARTNER_WALK_1, 0},
+    {"SFX_PARTY_BATTLE_SUBMOVE1R", W_OUT, BOMBETTE, S_PARTNER_WALK_2, 0},
+    {"SFX_PARTY_MOVE1L", W_OUT, BOMBETTE, S_PARTNER_WALK_1, 0},
+    {"SFX_PARTY_MOVE1R", W_OUT, BOMBETTE, S_PARTNER_WALK_2, 0},
+    {"SFX_BTL_THUNDERS_ATTACK1", W_OWN, BOMBETTE, S_BOMBETTE_LIT_LOOP, 180},
+    {"SFX_BTL_THUNDERS_ATTACK2", W_OWN, BOMBETTE, S_BOMBETTE_BUMP, 0},
+    {"SFX_BTL_THUNDERS_ATTACK3", W_OWN, BOMBETTE, S_BOMBETTE_BANG_SMALL, 0},
+    {"SFX_BTL_THUNDERS_ATTACK4", W_OWN, BOMBETTE, S_BOMBETTE_BANG_HUGE, 0},
+    {"SFX_BTL_THUNDERS_BOMB1", W_OWN, BOMBETTE, S_BOMBETTE_BANG_MIDDLE, 0},
+    {"SFX_BTL_THUNDERS_BOMB2", W_OWN, BOMBETTE, S_BOMBETTE_BANG_MIDDLE, 0},
+    {"SFX_PARTY_PBM_FUSE1", W_OUT, BOMBETTE, S_BOMBETTE_LIT_LOOP, 180},
+    {"SFX_PARTY_PBM_FUSE2", W_OUT, BOMBETTE, S_BOMBETTE_LIT_LOOP, 180},
+    {"SFX_PARTY_PBM_BOMB1", W_OUT, BOMBETTE, S_BOMBETTE_BANG_SMALL, 0},
 
     /* Parakarry (Yoshi's place, flying): wing flaps for steps and jumps, Sky Dive, Shell Shot, Air Lift, Air Raid */
-    {"SFX_PARTY_BATTLE_JUMP1", W_OUT, PARAKARRY, S_PARAKARRY_FLAP, 0},
-    {"SFX_PARTY_JUMP1", W_OUT, PARAKARRY, S_PARAKARRY_FLAP, 0},
-    {"SFX_PARTY_BATTLE_MOVE1L", W_OUT, PARAKARRY, S_PARAKARRY_FLAP, 0},
+    {"SFX_PARTY_BATTLE_JUMP1", W_OUT, PARAKARRY, S_PARAKARRY_WINGS, 0},
+    {"SFX_PARTY_JUMP1", W_OUT, PARAKARRY, S_PARAKARRY_WINGS, 0},
+    {"SFX_PARTY_BATTLE_MOVE1L", W_OUT, PARAKARRY, S_PARAKARRY_WINGS, 0},
     {"SFX_PARTY_BATTLE_MOVE1R", W_OUT, PARAKARRY, SILENT_ID, 0},
-    {"SFX_PARTY_BATTLE_SUBMOVE1L", W_OUT, PARAKARRY, S_PARAKARRY_FLAP, 0},
+    {"SFX_PARTY_BATTLE_SUBMOVE1L", W_OUT, PARAKARRY, S_PARAKARRY_WINGS, 0},
     {"SFX_PARTY_BATTLE_SUBMOVE1R", W_OUT, PARAKARRY, SILENT_ID, 0},
     {"SFX_PARTY_BATTLE_LANDING1", W_OUT, PARAKARRY, SILENT_ID, 0},
-    {"SFX_PARTY_YOSH_MOVE1", W_OUT, PARAKARRY, S_PARAKARRY_FLAP, 0},
-    {"SFX_PARTY_YOSH_JUMP1", W_OUT, PARAKARRY, S_PARAKARRY_FLAP, 0},
-    {"SFX_PARTY_YOSH_RIDE1", W_OUT, PARAKARRY, S_PARAKARRY_FLAP, 0},
-    {"SFX_BTL_YOSHI_ATTACK1", W_OWN, PARAKARRY, S_PARAKARRY_DIVE, 0},
-    {"SFX_BTL_YOSHI_EGG1", W_OWN, PARAKARRY, S_PARAKARRY_PREDIVE, 0},
-    {"SFX_BTL_YOSHI_EGG2", W_OWN, PARAKARRY, S_PARAKARRY_SHELL_SHOT, 0},
-    {"SFX_BTL_YOSHI_EGG3", W_OWN, PARAKARRY, S_PARAKARRY_SHELL_SHOT, 0},
-    {"SFX_BTL_YOSHI_SWALLOW1", W_OWN, PARAKARRY, S_PARAKARRY_FLAP, 0},
-    {"SFX_BTL_YOSHI_SWALLOW5", W_OWN, PARAKARRY, S_PARAKARRY_AIR_RAID_1, 0},
-    {"SFX_BTL_YOSHI_TAIGUN1", W_OWN, PARAKARRY, S_PARAKARRY_AIR_RAID_2, 0},
+    {"SFX_PARTY_YOSH_MOVE1", W_OUT, PARAKARRY, S_PARAKARRY_WINGS, 0},
+    {"SFX_PARTY_YOSH_JUMP1", W_OUT, PARAKARRY, S_PARAKARRY_WINGS, 0},
+    {"SFX_PARTY_YOSH_RIDE1", W_OUT, PARAKARRY, S_PARAKARRY_WINGS, 0},
+    {"SFX_BTL_YOSHI_ATTACK1", W_OWN, PARAKARRY, S_PARAKARRY_SWOOP, 0},
+    {"SFX_BTL_YOSHI_EGG1", W_OWN, PARAKARRY, S_PARAKARRY_READY, 0},
+    {"SFX_BTL_YOSHI_EGG2", W_OWN, PARAKARRY, S_PARAKARRY_SHELL_OFF, 0},
+    {"SFX_BTL_YOSHI_EGG3", W_OWN, PARAKARRY, S_PARAKARRY_SHELL_OFF, 0},
+    {"SFX_BTL_YOSHI_SWALLOW1", W_OWN, PARAKARRY, S_PARAKARRY_WINGS, 0},
+    {"SFX_BTL_YOSHI_SWALLOW5", W_OWN, PARAKARRY, S_PARAKARRY_RAID_CIRCLE, 0},
+    {"SFX_BTL_YOSHI_TAIGUN1", W_OWN, PARAKARRY, S_PARAKARRY_RAID_PASS, 0},
 
     /* Watt (Ms. Mowz's place): no steps (she floats), Electro Dash, Power Shock, Turbo Charge, Mega Shock */
     {"SFX_PARTY_BATTLE_MOVE1L", W_OUT, WATT, SILENT_ID, 0},
@@ -1531,51 +887,51 @@ static const SfxMap kMap[] = {
     {"SFX_PARTY_BATTLE_LANDING1", W_OUT, WATT, SILENT_ID, 0},
     {"SFX_PARTY_MOVE1L", W_OUT, WATT, SILENT_ID, 0},
     {"SFX_PARTY_MOVE1R", W_OUT, WATT, SILENT_ID, 0},
-    {"SFX_BTL_CHUCHURINA_ATTACK1", W_OWN, WATT, S_WATT_CHARGE, 0},
-    {"SFX_BTL_CHUCHURINA_ATTACK2", W_OWN, WATT, S_WATT_POWER_SHOCK, 0},
-    {"SFX_BTL_CHUCHURINA_ATTACK3", W_OWN, WATT, S_WATT_POWER_SHOCK, 0},
-    {"SFX_BTL_CHURINA_CONFUSE1", W_OWN, WATT, S_WATT_MEGA_CHARGE_WAVE, 0},
-    {"SFX_BTL_CHURINA_CONFUSE1_2", W_OWN, WATT, S_WATT_MEGA_DISCHARGE, 0},
+    {"SFX_BTL_CHUCHURINA_ATTACK1", W_OWN, WATT, S_WATT_BUILDS, 0},
+    {"SFX_BTL_CHUCHURINA_ATTACK2", W_OWN, WATT, S_WATT_LONG_SHOCK, 0},
+    {"SFX_BTL_CHUCHURINA_ATTACK3", W_OWN, WATT, S_WATT_LONG_SHOCK, 0},
+    {"SFX_BTL_CHURINA_CONFUSE1", W_OWN, WATT, S_WATT_BIG_WAVE, 0},
+    {"SFX_BTL_CHURINA_CONFUSE1_2", W_OWN, WATT, S_WATT_BIG_SHOCK, 0},
     {"SFX_BTL_CHURINA_CONFUSE_MOVE1L", W_OWN, WATT, SILENT_ID, 0},
     {"SFX_BTL_CHURINA_CONFUSE_MOVE1R", W_OWN, WATT, SILENT_ID, 0},
-    {"SFX_BTL_DAMAGE_BIRIBIRI1", W_ACT, WATT, S_WATT_POWER_SHOCK, 0},
-    {"SFX_CONDITION_CHARGE1", W_ACT, WATT, S_WATT_TURBO_CHARGE, 0},
-    {"SFX_PARTY_CHURINA_SMELL1", W_OUT, WATT, S_WATT_REPEL_DARKNESS, 0},
+    {"SFX_BTL_DAMAGE_BIRIBIRI1", W_ACT, WATT, S_WATT_LONG_SHOCK, 0},
+    {"SFX_CONDITION_CHARGE1", W_ACT, WATT, S_WATT_GIVES_POWER, 0},
+    {"SFX_PARTY_CHURINA_SMELL1", W_OUT, WATT, S_WATT_LIGHTS_ROOM, 0},
 
     /* Sushie (Vivian's place): her steps, diving under, Belly Flop, Squirt, Water Block, Tidal Wave */
-    {"SFX_PARTY_BATTLE_JUMP1", W_OUT, SUSHIE, S_TIDAL_WAVE_LEAP_A, 0},
-    {"SFX_PARTY_JUMP1", W_OUT, SUSHIE, S_QUICK_PLAYER_JUMP, 0},
-    {"SFX_PARTY_BATTLE_MOVE1L", W_OUT, SUSHIE, S_SUSHIE_STEP, 0},
-    {"SFX_PARTY_BATTLE_MOVE1R", W_OUT, SUSHIE, S_SUSHIE_STEP, 0},
-    {"SFX_PARTY_BATTLE_SUBMOVE1L", W_OUT, SUSHIE, S_SUSHIE_STEP, 0},
-    {"SFX_PARTY_BATTLE_SUBMOVE1R", W_OUT, SUSHIE, S_SUSHIE_STEP, 0},
-    {"SFX_PARTY_MOVE1L", W_OUT, SUSHIE, S_SUSHIE_STEP, 0},
-    {"SFX_PARTY_MOVE1R", W_OUT, SUSHIE, S_SUSHIE_STEP, 0},
-    {"SFX_BTL_VIVIAN_ATTACK1", W_OWN, SUSHIE, S_TIDAL_WAVE_LEAP_A, 0},
-    {"SFX_BTL_VIVIAN_ATTACK2", W_OWN, SUSHIE, S_SUSHIE_BELLY_FLOP, 0},
-    {"SFX_BTL_VIVIAN_ATTACK3", W_OWN, SUSHIE, S_SUSHIE_BELLY_FLOP, 0},
-    {"SFX_BTL_VIVIAN_ATTACK4", W_OWN, SUSHIE, S_SUSHIE_SQUIRT, 0},
-    {"SFX_BTL_VIVIAN_SHADOW1_1", W_OWN, SUSHIE, S_SUSHIE_DIVE, 0},
-    {"SFX_BTL_VIVIAN_SHADOW1_2", W_OWN, SUSHIE, S_SUSHIE_EMBARK, 0},
-    {"SFX_BTL_VIVIAN_MAGIC1", W_OWN, SUSHIE, S_TIDAL_WAVE_WATER, 0},
-    {"SFX_BTL_VIVIAN_MEROMERO1", W_OWN, SUSHIE, S_CREATE_WATER_BLOCK, 0},
-    {"SFX_PARTY_VIVIAN_SHADOW1", W_OUT, SUSHIE, S_SUSHIE_DIVE, 0},
-    {"SFX_PARTY_VIVIAN_SHADOW1_1", W_OUT, SUSHIE, S_SUSHIE_DIVE, 0},
-    {"SFX_PARTY_VIVIAN_SHADOW1_2", W_OUT, SUSHIE, S_SUSHIE_DIVE, 0},
-    {"SFX_PARTY_VIVIAN_SHADOW2", W_OUT, SUSHIE, S_SUSHIE_EMBARK, 0},
+    {"SFX_PARTY_BATTLE_JUMP1", W_OUT, SUSHIE, S_SUSHIE_LEAP_OUT, 0},
+    {"SFX_PARTY_JUMP1", W_OUT, SUSHIE, S_MARIO_JUMPS, 0},
+    {"SFX_PARTY_BATTLE_MOVE1L", W_OUT, SUSHIE, S_SUSHIE_FLAPS, 0},
+    {"SFX_PARTY_BATTLE_MOVE1R", W_OUT, SUSHIE, S_SUSHIE_FLAPS, 0},
+    {"SFX_PARTY_BATTLE_SUBMOVE1L", W_OUT, SUSHIE, S_SUSHIE_FLAPS, 0},
+    {"SFX_PARTY_BATTLE_SUBMOVE1R", W_OUT, SUSHIE, S_SUSHIE_FLAPS, 0},
+    {"SFX_PARTY_MOVE1L", W_OUT, SUSHIE, S_SUSHIE_FLAPS, 0},
+    {"SFX_PARTY_MOVE1R", W_OUT, SUSHIE, S_SUSHIE_FLAPS, 0},
+    {"SFX_BTL_VIVIAN_ATTACK1", W_OWN, SUSHIE, S_SUSHIE_LEAP_OUT, 0},
+    {"SFX_BTL_VIVIAN_ATTACK2", W_OWN, SUSHIE, S_SUSHIE_BELLY_DOWN, 0},
+    {"SFX_BTL_VIVIAN_ATTACK3", W_OWN, SUSHIE, S_SUSHIE_BELLY_DOWN, 0},
+    {"SFX_BTL_VIVIAN_ATTACK4", W_OWN, SUSHIE, S_SUSHIE_JET, 0},
+    {"SFX_BTL_VIVIAN_SHADOW1_1", W_OWN, SUSHIE, S_SUSHIE_UNDER, 0},
+    {"SFX_BTL_VIVIAN_SHADOW1_2", W_OWN, SUSHIE, S_SUSHIE_UP_AGAIN, 0},
+    {"SFX_BTL_VIVIAN_MAGIC1", W_OWN, SUSHIE, S_SUSHIE_WAVE, 0},
+    {"SFX_BTL_VIVIAN_MEROMERO1", W_OWN, SUSHIE, S_SUSHIE_WATER_SHELTER, 0},
+    {"SFX_PARTY_VIVIAN_SHADOW1", W_OUT, SUSHIE, S_SUSHIE_UNDER, 0},
+    {"SFX_PARTY_VIVIAN_SHADOW1_1", W_OUT, SUSHIE, S_SUSHIE_UNDER, 0},
+    {"SFX_PARTY_VIVIAN_SHADOW1_2", W_OUT, SUSHIE, S_SUSHIE_UNDER, 0},
+    {"SFX_PARTY_VIVIAN_SHADOW2", W_OUT, SUSHIE, S_SUSHIE_UP_AGAIN, 0},
 
     /* Lakilester (Flurrie's place, on his cloud): the cloud's flight; Gale Force in the field his Hurricane's wind
      * (his battle moves name their PM64 sounds in pm64_partner_pc.c's scripts: Spiny Flip, Spiny Surge, Cloud
      * Nine, Hurricane's breath in and out) */
-    {"SFX_PARTY_BATTLE_JUMP1", W_OUT, LAKILESTER, S_FLIGHT, 0},
-    {"SFX_PARTY_JUMP1", W_OUT, LAKILESTER, S_FLIGHT, 0},
-    {"SFX_PARTY_BATTLE_MOVE1L", W_OUT, LAKILESTER, S_FLIGHT, 0},
+    {"SFX_PARTY_BATTLE_JUMP1", W_OUT, LAKILESTER, S_CLOUD_RIDE, 0},
+    {"SFX_PARTY_JUMP1", W_OUT, LAKILESTER, S_CLOUD_RIDE, 0},
+    {"SFX_PARTY_BATTLE_MOVE1L", W_OUT, LAKILESTER, S_CLOUD_RIDE, 0},
     {"SFX_PARTY_BATTLE_MOVE1R", W_OUT, LAKILESTER, SILENT_ID, 0},
-    {"SFX_PARTY_BATTLE_SUBMOVE1L", W_OUT, LAKILESTER, S_FLIGHT, 0},
+    {"SFX_PARTY_BATTLE_SUBMOVE1L", W_OUT, LAKILESTER, S_CLOUD_RIDE, 0},
     {"SFX_PARTY_BATTLE_SUBMOVE1R", W_OUT, LAKILESTER, SILENT_ID, 0},
     {"SFX_PARTY_BATTLE_LANDING1", W_OUT, LAKILESTER, SILENT_ID, 0},
-    {"SFX_PARTY_CLAUD_WIND1", W_OWN, LAKILESTER, S_LAKILESTER_HURRICANE_WIND, 0},
-    {"SFX_CONDITION_CHARGE1", W_ACT, LAKILESTER, S_LAKILESTER_MAKE_CLOUD_NINE, 0},
+    {"SFX_PARTY_CLAUD_WIND1", W_OWN, LAKILESTER, S_LAKI_WIND, 0},
+    {"SFX_CONDITION_CHARGE1", W_ACT, LAKILESTER, S_LAKI_CLOUD_SHELTER, 0},
 
     /* Bow (Vivian's place): she floats without a sound; Outta Sight in the field (her battle moves name their
      * PM64 sounds in pm64_partner_pc.c's scripts) */
@@ -1586,111 +942,111 @@ static const SfxMap kMap[] = {
     {"SFX_PARTY_BATTLE_LANDING1", W_OUT, BOW, SILENT_ID, 0},
     {"SFX_PARTY_MOVE1L", W_OUT, BOW, SILENT_ID, 0},
     {"SFX_PARTY_MOVE1R", W_OUT, BOW, SILENT_ID, 0},
-    {"SFX_PARTY_VIVIAN_SHADOW1", W_OUT, BOW, PM64_SOUND_BOW_VANISH, 0},
-    {"SFX_PARTY_VIVIAN_SHADOW1_1", W_OUT, BOW, PM64_SOUND_BOW_VANISH, 0},
-    {"SFX_PARTY_VIVIAN_SHADOW1_2", W_OUT, BOW, PM64_SOUND_BOW_VANISH, 0},
-    {"SFX_PARTY_VIVIAN_SHADOW2", W_OUT, BOW, PM64_SOUND_BOW_APPEAR, 0},
+    {"SFX_PARTY_VIVIAN_SHADOW1", W_OUT, BOW, PM64_SOUND_BOW_UNSEEN, 0},
+    {"SFX_PARTY_VIVIAN_SHADOW1_1", W_OUT, BOW, PM64_SOUND_BOW_UNSEEN, 0},
+    {"SFX_PARTY_VIVIAN_SHADOW1_2", W_OUT, BOW, PM64_SOUND_BOW_UNSEEN, 0},
+    {"SFX_PARTY_VIVIAN_SHADOW2", W_OUT, BOW, PM64_SOUND_BOW_SEEN_AGAIN, 0},
 
     /* the PM64 enemies (by the TTYD enemy each fights as) */
-    {"SFX_ENM_KURI_MOVE1", W_ENEMY, UNIT_GOOMBA, S_GOOMBA_STEP, 0},
-    {"SFX_ENM_KURI_MOVE2", W_ENEMY, UNIT_GOOMBA, S_GOOMBA_STEP, 0},
-    {"SFX_ENM_KURI_MOVE1", W_ENEMY, UNIT_HYPER_GOOMBA, S_GOOMBA_STEP, 0},
-    {"SFX_ENM_KURI_MOVE2", W_ENEMY, UNIT_HYPER_GOOMBA, S_GOOMBA_STEP, 0},
-    {"SFX_ENM_KURI_MOVE1", W_ENEMY, UNIT_GLOOMBA, S_GOOMBA_STEP, 0},
-    {"SFX_ENM_KURI_MOVE2", W_ENEMY, UNIT_GLOOMBA, S_GOOMBA_STEP, 0},
-    {"SFX_ENM_KURI_MOVE1", W_ENEMY, UNIT_SPIKY_GOOMBA, S_GOOMBA_STEP, 0},
-    {"SFX_ENM_KURI_MOVE2", W_ENEMY, UNIT_SPIKY_GOOMBA, S_GOOMBA_STEP, 0},
-    {"SFX_ENM_KURI_MOVE1", W_ENEMY, UNIT_GOOMBA_GLITZVILLE, S_SHY_GUY_STEP_A, 0},
-    {"SFX_ENM_KURI_MOVE2", W_ENEMY, UNIT_GOOMBA_GLITZVILLE, S_SHY_GUY_STEP_B, 0},
-    {"SFX_ENM_PATAKURI_MOVE1", W_ENEMY, UNIT_PARAGOOMBA, S_PARAGOOMBA_FLY, 0},
-    {"SFX_ENM_PATAKURI_MOVE2", W_ENEMY, UNIT_PARAGOOMBA, S_PARAGOOMBA_FLY, 0},
-    {"SFX_ENM_PATAKURI_MOVE3", W_ENEMY, UNIT_PARAGOOMBA, S_PARAGOOMBA_FLY, 0},
-    {"SFX_ENM_KURI_ATTACK1", W_ENEMY, UNIT_PARAGOOMBA, S_PARAGOOMBA_DIVE, 0},
-    {"SFX_ENM_NOKO_SHELL1", W_ENEMY, UNIT_KOOPA_TROOPA, S_KOOPA_LAUNCH_SHELL, 0},
-    {"SFX_ENM_NOKO_SHELL1", W_ENEMY, UNIT_PARATROOPA, S_KOOPA_LAUNCH_SHELL, 0},
-    {"SFX_ENM_NOKO_SHELL1", W_ENEMY, UNIT_DARK_KOOPA, S_KOOPA_LAUNCH_SHELL, 0},
-    {"SFX_ENM_NOKO_MOVE1", W_ENEMY, UNIT_KOOPA_TROOPA, S_KOOPER_STEP, 0},
-    {"SFX_ENM_NOKO_MOVE2", W_ENEMY, UNIT_KOOPA_TROOPA, S_KOOPER_STEP, 0},
-    {"SFX_ENM_BOMB_SPARK1", W_ENEMY, UNIT_BOB_OMB, S_BOBOMB_FUSE, 120},
-    {"SFX_BTL_ENM_BOMB_ATTACK2", W_ENEMY, UNIT_BOB_OMB, S_BOMB_BLAST, 0},
-    {"SFX_ENM_CHORO1_MOVE1", W_ENEMY, UNIT_FUZZY, S_FUZZY_HOP_A, 0},
-    {"SFX_ENM_CHORO1_LANDING1", W_ENEMY, UNIT_FUZZY, S_FUZZY_HOP_B, 0},
-    {"SFX_ENM_CHORO1_MOVE1", W_ENEMY, UNIT_GREEN_FUZZY, S_FUZZY_HOP_A, 0},
-    {"SFX_ENM_CHORO1_LANDING1", W_ENEMY, UNIT_GREEN_FUZZY, S_FUZZY_HOP_B, 0},
-    {"SFX_ENM_CHORO1_MOVE1", W_ENEMY, UNIT_FLOWER_FUZZY, S_FUZZY_HOP_A, 0},
-    {"SFX_ENM_CHORO1_LANDING1", W_ENEMY, UNIT_FLOWER_FUZZY, S_FUZZY_HOP_B, 0},
-    {"SFX_ENM_SAMBO_MOVE1", W_ENEMY, UNIT_POKEY, S_POKEY_WALK, 0},
-    {"SFX_ENM_SAMBO_MOVE2", W_ENEMY, UNIT_POKEY, S_POKEY_WALK, 0},
-    {"SFX_ENM_SAMBO_ATTACK1", W_ENEMY, UNIT_POKEY, S_POKEY_THROW, 0},
-    {"SFX_ENM_SAMBO_MOVE1", W_ENEMY, UNIT_POISON_POKEY, S_POKEY_WALK, 0},
-    {"SFX_ENM_SAMBO_MOVE2", W_ENEMY, UNIT_POISON_POKEY, S_POKEY_WALK, 0},
-    {"SFX_ENM_SAMBO_ATTACK1", W_ENEMY, UNIT_POISON_POKEY, S_POKEY_THROW, 0},
-    {"SFX_ENM_HONENOKO_BONE_THROW2", W_ENEMY, UNIT_DRY_BONES, S_DRY_BONES_THROW, 0},
-    {"SFX_ENM_HONENOKO_BONE_THROW3", W_ENEMY, UNIT_DRY_BONES, S_DRY_BONES_THROW, 0},
-    {"SFX_ENM_HONENOKO_CRUMBLE1", W_ENEMY, UNIT_DRY_BONES, S_DRY_BONES_COLLAPSE, 0},
-    {"SFX_ENM_HONENOKO_UNITE1", W_ENEMY, UNIT_DRY_BONES, S_DRY_BONES_ARISE, 0},
-    {"SFX_ENM_KAMEKU_MAGIC1", W_ENEMY, UNIT_MAGIKOOPA, S_MAGIKOOPA_WAND_STRIKE, 0},
-    {"SFX_ENM_KAMEKU_OFFSHOOT1", W_ENEMY, UNIT_MAGIKOOPA, S_MAGIKOOPA_VANISH, 0},
-    {"SFX_ENM_HUMMER_ATTACK1", W_ENEMY, UNIT_HAMMER_BRO, S_HAMMER_BROS_THROW, 0},
-    {"SFX_ENM_JUGEM_THROW1", W_ENEMY, UNIT_LAKITU, S_LAKITU_THROW_SPINY, 0},
-    {"SFX_ENM_TOGEZO_ROLL1", W_ENEMY, UNIT_SPINY, S_SPINY_SPIN_UP, 0},
-    {"SFX_ENM_KILLER_ATTACK1", W_ENEMY, UNIT_BULLET_BILL, S_BULLET_BILL_FIRE, 0},
-    {"SFX_BTL_ENEMY_DIE1_2", W_ENEMY, UNIT_BULLET_BILL, S_BULLET_BILL_EXPLODE_A, 0},
+    {"SFX_ENM_KURI_MOVE1", W_ENEMY, UNIT_GOOMBA, S_GOOMBA_WALK, 0},
+    {"SFX_ENM_KURI_MOVE2", W_ENEMY, UNIT_GOOMBA, S_GOOMBA_WALK, 0},
+    {"SFX_ENM_KURI_MOVE1", W_ENEMY, UNIT_HYPER_GOOMBA, S_GOOMBA_WALK, 0},
+    {"SFX_ENM_KURI_MOVE2", W_ENEMY, UNIT_HYPER_GOOMBA, S_GOOMBA_WALK, 0},
+    {"SFX_ENM_KURI_MOVE1", W_ENEMY, UNIT_GLOOMBA, S_GOOMBA_WALK, 0},
+    {"SFX_ENM_KURI_MOVE2", W_ENEMY, UNIT_GLOOMBA, S_GOOMBA_WALK, 0},
+    {"SFX_ENM_KURI_MOVE1", W_ENEMY, UNIT_SPIKY_GOOMBA, S_GOOMBA_WALK, 0},
+    {"SFX_ENM_KURI_MOVE2", W_ENEMY, UNIT_SPIKY_GOOMBA, S_GOOMBA_WALK, 0},
+    {"SFX_ENM_KURI_MOVE1", W_ENEMY, UNIT_GOOMBA_GLITZVILLE, S_MASKED_FOE_WALK_1, 0},
+    {"SFX_ENM_KURI_MOVE2", W_ENEMY, UNIT_GOOMBA_GLITZVILLE, S_MASKED_FOE_WALK_2, 0},
+    {"SFX_ENM_PATAKURI_MOVE1", W_ENEMY, UNIT_PARAGOOMBA, S_WINGED_FOE_FLAP, 0},
+    {"SFX_ENM_PATAKURI_MOVE2", W_ENEMY, UNIT_PARAGOOMBA, S_WINGED_FOE_FLAP, 0},
+    {"SFX_ENM_PATAKURI_MOVE3", W_ENEMY, UNIT_PARAGOOMBA, S_WINGED_FOE_FLAP, 0},
+    {"SFX_ENM_KURI_ATTACK1", W_ENEMY, UNIT_PARAGOOMBA, S_WINGED_FOE_SWOOP, 0},
+    {"SFX_ENM_NOKO_SHELL1", W_ENEMY, UNIT_KOOPA_TROOPA, S_FOE_SHELL_OFF, 0},
+    {"SFX_ENM_NOKO_SHELL1", W_ENEMY, UNIT_PARATROOPA, S_FOE_SHELL_OFF, 0},
+    {"SFX_ENM_NOKO_SHELL1", W_ENEMY, UNIT_DARK_KOOPA, S_FOE_SHELL_OFF, 0},
+    {"SFX_ENM_NOKO_MOVE1", W_ENEMY, UNIT_KOOPA_TROOPA, S_KOOPA_WALK, 0},
+    {"SFX_ENM_NOKO_MOVE2", W_ENEMY, UNIT_KOOPA_TROOPA, S_KOOPA_WALK, 0},
+    {"SFX_ENM_BOMB_SPARK1", W_ENEMY, UNIT_BOB_OMB, S_FOE_BOMB_LIT_LOOP, 120},
+    {"SFX_BTL_ENM_BOMB_ATTACK2", W_ENEMY, UNIT_BOB_OMB, S_FOE_BOMB_BANG, 0},
+    {"SFX_ENM_CHORO1_MOVE1", W_ENEMY, UNIT_FUZZY, S_FUZZY_UP, 0},
+    {"SFX_ENM_CHORO1_LANDING1", W_ENEMY, UNIT_FUZZY, S_FUZZY_DOWN, 0},
+    {"SFX_ENM_CHORO1_MOVE1", W_ENEMY, UNIT_GREEN_FUZZY, S_FUZZY_UP, 0},
+    {"SFX_ENM_CHORO1_LANDING1", W_ENEMY, UNIT_GREEN_FUZZY, S_FUZZY_DOWN, 0},
+    {"SFX_ENM_CHORO1_MOVE1", W_ENEMY, UNIT_FLOWER_FUZZY, S_FUZZY_UP, 0},
+    {"SFX_ENM_CHORO1_LANDING1", W_ENEMY, UNIT_FLOWER_FUZZY, S_FUZZY_DOWN, 0},
+    {"SFX_ENM_SAMBO_MOVE1", W_ENEMY, UNIT_POKEY, S_CACTUS_WALK, 0},
+    {"SFX_ENM_SAMBO_MOVE2", W_ENEMY, UNIT_POKEY, S_CACTUS_WALK, 0},
+    {"SFX_ENM_SAMBO_ATTACK1", W_ENEMY, UNIT_POKEY, S_CACTUS_THROW, 0},
+    {"SFX_ENM_SAMBO_MOVE1", W_ENEMY, UNIT_POISON_POKEY, S_CACTUS_WALK, 0},
+    {"SFX_ENM_SAMBO_MOVE2", W_ENEMY, UNIT_POISON_POKEY, S_CACTUS_WALK, 0},
+    {"SFX_ENM_SAMBO_ATTACK1", W_ENEMY, UNIT_POISON_POKEY, S_CACTUS_THROW, 0},
+    {"SFX_ENM_HONENOKO_BONE_THROW2", W_ENEMY, UNIT_DRY_BONES, S_BONE_THROWN, 0},
+    {"SFX_ENM_HONENOKO_BONE_THROW3", W_ENEMY, UNIT_DRY_BONES, S_BONE_THROWN, 0},
+    {"SFX_ENM_HONENOKO_CRUMBLE1", W_ENEMY, UNIT_DRY_BONES, S_BONES_APART, 0},
+    {"SFX_ENM_HONENOKO_UNITE1", W_ENEMY, UNIT_DRY_BONES, S_BONES_TOGETHER, 0},
+    {"SFX_ENM_KAMEKU_MAGIC1", W_ENEMY, UNIT_MAGIKOOPA, S_WIZARD_SPELL, 0},
+    {"SFX_ENM_KAMEKU_OFFSHOOT1", W_ENEMY, UNIT_MAGIKOOPA, S_WIZARD_GONE, 0},
+    {"SFX_ENM_HUMMER_ATTACK1", W_ENEMY, UNIT_HAMMER_BRO, S_HAMMER_THROWN, 0},
+    {"SFX_ENM_JUGEM_THROW1", W_ENEMY, UNIT_LAKITU, S_FOE_SPINY_OFF, 0},
+    {"SFX_ENM_TOGEZO_ROLL1", W_ENEMY, UNIT_SPINY, S_SPINY_ROLLS, 0},
+    {"SFX_ENM_KILLER_ATTACK1", W_ENEMY, UNIT_BULLET_BILL, S_BULLET_OFF, 0},
+    {"SFX_BTL_ENEMY_DIE1_2", W_ENEMY, UNIT_BULLET_BILL, S_BULLET_BANG, 0},
 
     /* general actions, last, so a partner's or enemy's own entry above wins: Mario's jump ("pm64_sfx_jump",
      * which follows "pm64_sfx_general" until set) and hammer ("pm64_sfx_hammer", which follows the jump's until
      * set), then the pick-ups and the menus
      * ("pm64_sfx_general", off by default). */
-    {"SFX_MARIO_JUMP1", W_JUMP, 0, PM64_SOUND_QUICK_PLAYER_JUMP, 0},
-    {"SFX_MARIO_BATTLE_JUMP1", W_JUMP, 0, PM64_SOUND_QUICK_PLAYER_JUMP, 0},
-    {"SFX_BTL_JUMP_CONTINUE1", W_JUMP, 0, PM64_SOUND_JUMP_COMBO_1, 0},
-    {"SFX_BTL_JUMP_CONTINUE2", W_JUMP, 0, PM64_SOUND_JUMP_COMBO_2, 0},
-    {"SFX_BTL_JUMP_CONTINUE3", W_JUMP, 0, PM64_SOUND_JUMP_COMBO_3, 0},
-    {"SFX_BTL_JUMP_CONTINUE4", W_JUMP, 0, PM64_SOUND_JUMP_COMBO_4, 0},
-    {"SFX_BTL_JUMP_CONTINUE5", W_JUMP, 0, PM64_SOUND_JUMP_COMBO_5, 0},
-    {"SFX_BTL_JUMP_CONTINUE6", W_JUMP, 0, PM64_SOUND_JUMP_COMBO_6, 0},
-    {"SFX_BTL_JUMP_CONTINUE7", W_JUMP, 0, PM64_SOUND_JUMP_COMBO_7, 0},
-    {"SFX_BTL_JUMP_CONTINUE8", W_JUMP, 0, PM64_SOUND_JUMP_COMBO_8, 0},
-    {"SFX_MARIO_HAMMER_HOLD1", W_HAMMER, 0, PM64_SOUND_HAMMER_WINDUP, 0},
-    {"SFX_MARIO_HAMMER_HOLD2", W_HAMMER, 0, PM64_SOUND_HAMMER_WINDUP, 0},
-    {"SFX_MARIO_HAMMER_HOLD3", W_HAMMER, 0, PM64_SOUND_HAMMER_WINDUP, 0},
-    {"SFX_MARIO_HAMMER_FURU1", W_HAMMER, 0, PM64_SOUND_HAMMER_SWING_1, 0},
-    {"SFX_MARIO_HAMMER_FURU2", W_HAMMER, 0, PM64_SOUND_HAMMER_SWING_2, 0},
-    {"SFX_MARIO_HAMMER_FURU3", W_HAMMER, 0, PM64_SOUND_HAMMER_SWING_3, 0},
-    {"SFX_MARIO_HAMMER_SWING1", W_HAMMER, 0, PM64_SOUND_HAMMER_SWING_1, 0},
-    {"SFX_MARIO_HAMMER_SWING2", W_HAMMER, 0, PM64_SOUND_HAMMER_SWING_2, 0},
-    {"SFX_MARIO_HAMMER_SWING3", W_HAMMER, 0, PM64_SOUND_HAMMER_SWING_3, 0},
-    {"SFX_MARIO_HAMMER_DON1", W_HAMMER, 0, PM64_SOUND_HAMMER_STRIKE_1, 0},
-    {"SFX_MARIO_HAMMER_DON2", W_HAMMER, 0, PM64_SOUND_HAMMER_STRIKE_2, 0},
-    {"SFX_MARIO_HAMMER_DON3", W_HAMMER, 0, PM64_SOUND_HAMMER_STRIKE_3, 0},
-    {"SFX_MARIO_HAMMER_HIT_GROUND1", W_HAMMER, 0, PM64_SOUND_HAMMER_STRIKE_1, 0},
-    {"SFX_MARIO_HAMMER_HIT_GROUND2", W_HAMMER, 0, PM64_SOUND_HAMMER_STRIKE_2, 0},
-    {"SFX_MARIO_HAMMER_HIT_GROUND3", W_HAMMER, 0, PM64_SOUND_HAMMER_STRIKE_3, 0},
-    {"SFX_COIN_GET1", W_GEN, 0, PM64_SOUND_COIN_PICKUP, 0},
-    {"SFX_COIN_LEAPED1", W_GEN, 0, PM64_SOUND_COIN_BOUNCE, 0},
-    {"SFX_HEART_GET1", W_GEN, 0, PM64_SOUND_HEART_PICKUP, 0},
-    {"SFX_HEART_LEAPED1", W_GEN, 0, PM64_SOUND_HEART_BOUNCE, 0},
-    {"SFX_FLOWER_GET1", W_GEN, 0, PM64_SOUND_FLOWER_PICKUP, 0},
-    {"SFX_STAR_POINT_GET1", W_GEN, 0, PM64_SOUND_STAR_POINT_PICKUP, 0},
-    {"SFX_ITEM_LEAPED1", W_GEN, 0, PM64_SOUND_ITEM_BOUNCE, 0},
-    {"SFX_BADGE_LEAPED1", W_GEN, 0, PM64_SOUND_BADGE_BOUNCE, 0},
-    {"SFX_STAR_PIECE_LEAPED1", W_GEN, 0, PM64_SOUND_STAR_PIECE_BOUNCE, 0},
-    {"SFX_ITEM_MARIO_USE1", W_GEN, 0, PM64_SOUND_USE_ITEM, 0},
-    {"SFX_ITEM_PARTY_USE1", W_GEN, 0, PM64_SOUND_USE_ITEM, 0},
-    {"SFX_MESSAGE_SAVE_OK1", W_GEN, 0, PM64_SOUND_SAVE_CONFIRM, 0},
-    {"SFX_CURSOR_MOVE1", W_GEN, 0, PM64_SOUND_MENU_CHANGE_SELECTION, 0},
-    {"SFX_CURSOR_MOVE2", W_GEN, 0, PM64_SOUND_MENU_CHANGE_SELECTION, 0},
-    {"SFX_CURSOR_OK1", W_GEN, 0, PM64_SOUND_MENU_NEXT, 0},
-    {"SFX_CURSOR_CANCEL1", W_GEN, 0, PM64_SOUND_MENU_BACK, 0},
-    {"SFX_CURSOR_NOT_CHOICE1", W_GEN, 0, PM64_SOUND_MENU_ERROR, 0},
-    {"SFX_BTL_CURSOR_MOVE1", W_GEN, 0, PM64_SOUND_MENU_CHANGE_SELECTION, 0},
-    {"SFX_BTL_CURSOR_MOVE2", W_GEN, 0, PM64_SOUND_MENU_CHANGE_SELECTION, 0},
-    {"SFX_BTL_CURSOR_OK1", W_GEN, 0, PM64_SOUND_MENU_NEXT, 0},
-    {"SFX_BTL_CURSOR_CANCEL1", W_GEN, 0, PM64_SOUND_MENU_BACK, 0},
-    {"SFX_FILE_CURSOR_MOVE1", W_GEN, 0, PM64_SOUND_FILE_MENU_MOVE_CURSOR, 0},
-    {"SFX_FILE_CURSOR_MOVE2", W_GEN, 0, PM64_SOUND_FILE_MENU_MOVE_CURSOR, 0},
-    {"SFX_BADGE_PUT1", W_GEN, 0, PM64_SOUND_MENU_BADGE_EQUIP, 0},
-    {"SFX_BADGE_REMOVE1", W_GEN, 0, PM64_SOUND_MENU_BADGE_UNEQUIP, 0},
+    {"SFX_MARIO_JUMP1", W_JUMP, 0, PM64_SOUND_MARIO_JUMPS, 0},
+    {"SFX_MARIO_BATTLE_JUMP1", W_JUMP, 0, PM64_SOUND_MARIO_JUMPS, 0},
+    {"SFX_BTL_JUMP_CONTINUE1", W_JUMP, 0, PM64_SOUND_JUMP_ROW_1, 0},
+    {"SFX_BTL_JUMP_CONTINUE2", W_JUMP, 0, PM64_SOUND_JUMP_ROW_2, 0},
+    {"SFX_BTL_JUMP_CONTINUE3", W_JUMP, 0, PM64_SOUND_JUMP_ROW_3, 0},
+    {"SFX_BTL_JUMP_CONTINUE4", W_JUMP, 0, PM64_SOUND_JUMP_ROW_4, 0},
+    {"SFX_BTL_JUMP_CONTINUE5", W_JUMP, 0, PM64_SOUND_JUMP_ROW_5, 0},
+    {"SFX_BTL_JUMP_CONTINUE6", W_JUMP, 0, PM64_SOUND_JUMP_ROW_6, 0},
+    {"SFX_BTL_JUMP_CONTINUE7", W_JUMP, 0, PM64_SOUND_JUMP_ROW_7, 0},
+    {"SFX_BTL_JUMP_CONTINUE8", W_JUMP, 0, PM64_SOUND_JUMP_ROW_8, 0},
+    {"SFX_MARIO_HAMMER_HOLD1", W_HAMMER, 0, PM64_SOUND_HAMMER_HELD_BACK, 0},
+    {"SFX_MARIO_HAMMER_HOLD2", W_HAMMER, 0, PM64_SOUND_HAMMER_HELD_BACK, 0},
+    {"SFX_MARIO_HAMMER_HOLD3", W_HAMMER, 0, PM64_SOUND_HAMMER_HELD_BACK, 0},
+    {"SFX_MARIO_HAMMER_FURU1", W_HAMMER, 0, PM64_SOUND_HAMMER_ROUND_PLAIN, 0},
+    {"SFX_MARIO_HAMMER_FURU2", W_HAMMER, 0, PM64_SOUND_HAMMER_ROUND_SUPER, 0},
+    {"SFX_MARIO_HAMMER_FURU3", W_HAMMER, 0, PM64_SOUND_HAMMER_ROUND_ULTRA, 0},
+    {"SFX_MARIO_HAMMER_SWING1", W_HAMMER, 0, PM64_SOUND_HAMMER_ROUND_PLAIN, 0},
+    {"SFX_MARIO_HAMMER_SWING2", W_HAMMER, 0, PM64_SOUND_HAMMER_ROUND_SUPER, 0},
+    {"SFX_MARIO_HAMMER_SWING3", W_HAMMER, 0, PM64_SOUND_HAMMER_ROUND_ULTRA, 0},
+    {"SFX_MARIO_HAMMER_DON1", W_HAMMER, 0, PM64_SOUND_HAMMER_DOWN_PLAIN, 0},
+    {"SFX_MARIO_HAMMER_DON2", W_HAMMER, 0, PM64_SOUND_HAMMER_DOWN_SUPER, 0},
+    {"SFX_MARIO_HAMMER_DON3", W_HAMMER, 0, PM64_SOUND_HAMMER_DOWN_ULTRA, 0},
+    {"SFX_MARIO_HAMMER_HIT_GROUND1", W_HAMMER, 0, PM64_SOUND_HAMMER_DOWN_PLAIN, 0},
+    {"SFX_MARIO_HAMMER_HIT_GROUND2", W_HAMMER, 0, PM64_SOUND_HAMMER_DOWN_SUPER, 0},
+    {"SFX_MARIO_HAMMER_HIT_GROUND3", W_HAMMER, 0, PM64_SOUND_HAMMER_DOWN_ULTRA, 0},
+    {"SFX_COIN_GET1", W_GEN, 0, PM64_SOUND_GOT_COIN, 0},
+    {"SFX_COIN_LEAPED1", W_GEN, 0, PM64_SOUND_DROP_COIN, 0},
+    {"SFX_HEART_GET1", W_GEN, 0, PM64_SOUND_GOT_HEART, 0},
+    {"SFX_HEART_LEAPED1", W_GEN, 0, PM64_SOUND_DROP_HEART, 0},
+    {"SFX_FLOWER_GET1", W_GEN, 0, PM64_SOUND_GOT_FLOWER, 0},
+    {"SFX_STAR_POINT_GET1", W_GEN, 0, PM64_SOUND_GOT_STAR_POINT, 0},
+    {"SFX_ITEM_LEAPED1", W_GEN, 0, PM64_SOUND_DROP_ITEM, 0},
+    {"SFX_BADGE_LEAPED1", W_GEN, 0, PM64_SOUND_DROP_BADGE, 0},
+    {"SFX_STAR_PIECE_LEAPED1", W_GEN, 0, PM64_SOUND_DROP_STAR_PIECE, 0},
+    {"SFX_ITEM_MARIO_USE1", W_GEN, 0, PM64_SOUND_ITEM_USED, 0},
+    {"SFX_ITEM_PARTY_USE1", W_GEN, 0, PM64_SOUND_ITEM_USED, 0},
+    {"SFX_MESSAGE_SAVE_OK1", W_GEN, 0, PM64_SOUND_GAME_SAVED, 0},
+    {"SFX_CURSOR_MOVE1", W_GEN, 0, PM64_SOUND_LIST_NEXT, 0},
+    {"SFX_CURSOR_MOVE2", W_GEN, 0, PM64_SOUND_LIST_NEXT, 0},
+    {"SFX_CURSOR_OK1", W_GEN, 0, PM64_SOUND_LIST_CHOSEN, 0},
+    {"SFX_CURSOR_CANCEL1", W_GEN, 0, PM64_SOUND_LIST_CANCEL, 0},
+    {"SFX_CURSOR_NOT_CHOICE1", W_GEN, 0, PM64_SOUND_LIST_REFUSED, 0},
+    {"SFX_BTL_CURSOR_MOVE1", W_GEN, 0, PM64_SOUND_LIST_NEXT, 0},
+    {"SFX_BTL_CURSOR_MOVE2", W_GEN, 0, PM64_SOUND_LIST_NEXT, 0},
+    {"SFX_BTL_CURSOR_OK1", W_GEN, 0, PM64_SOUND_LIST_CHOSEN, 0},
+    {"SFX_BTL_CURSOR_CANCEL1", W_GEN, 0, PM64_SOUND_LIST_CANCEL, 0},
+    {"SFX_FILE_CURSOR_MOVE1", W_GEN, 0, PM64_SOUND_FILE_LIST_NEXT, 0},
+    {"SFX_FILE_CURSOR_MOVE2", W_GEN, 0, PM64_SOUND_FILE_LIST_NEXT, 0},
+    {"SFX_BADGE_PUT1", W_GEN, 0, PM64_SOUND_BADGE_ON, 0},
+    {"SFX_BADGE_REMOVE1", W_GEN, 0, PM64_SOUND_BADGE_OFF, 0},
 };
 #define MAPS (int)(sizeof(kMap) / sizeof(kMap[0]))
 
@@ -1796,7 +1152,7 @@ unsigned portPm64SfxLookup(const char* name, int pm64Partner) {
     return i >= 0 ? kMap[i].sound : 0;
 }
 
-/* ---- by name: the decomp's SOUND_ names (port/include/port/pm64_sound_ids.h) ---- */
+/* ---- by name: our own names for them (port/include/port/pm64_sound_ids.h) ---- */
 
 typedef struct SoundName {
     const char* name; /* without "SOUND_" */
@@ -1824,6 +1180,19 @@ static unsigned idOf(const char* name, int len) {
     }
     if (len > 6 && strncmp(name, "SOUND_", 6) == 0) {
         name += 6, len -= 6;
+    }
+    if (len > 2 && len <= 6 && name[0] == '0' && name[1] == 'x') { /* by its number: SOUND_0x2019 */
+        unsigned id = 0;
+        int i;
+        for (i = 2; i < len; i++) {
+            const char c = name[i];
+            const int digit = c >= '0' && c <= '9' ? c - '0' : c >= 'A' && c <= 'F' ? c - 'A' + 10 : c >= 'a' && c <= 'f' ? c - 'a' + 10 : -1;
+            if (digit < 0) {
+                return 0;
+            }
+            id = id * 16 + (unsigned)digit;
+        }
+        return id;
     }
     while (lo <= hi) {
         const int mid = (lo + hi) / 2;
@@ -1967,10 +1336,8 @@ void portPm64SfxOff(int slot) {
     for (i = 0; i < PLAYERS; i++) {
         Player* p = &sPlayer[i];
         if (p->owner == slot && p->serial == sSlot[slot].serial) {
-            if (p->v.owned) {
-                p->v.flags |= 0x10;
-            }
-            p->pos = NULL;
+            pm64FxLetGo(sFx, i);
+            p->scripted = 0;
             p->owner = -1;
         }
     }
@@ -2006,6 +1373,9 @@ static void writeWav(const char* path, const s16* pcm, u32 frames) {
 static void dumpSounds(void) {
     static int sDone;
     static Player sSave[PLAYERS];
+    static Pm64Heard sHeardSave[PLAYERS];
+    Pm64Fx* const live = sFx;
+    const Pm64FxFiles files = fxFiles();
     static s16 sPcm[4 * RATE * 2];
     const char* e = getenv("TTYD_PM64_SFX_DUMP");
     const char* bar;
@@ -2018,6 +1388,7 @@ static void dumpSounds(void) {
     memcpy(dir, e, (size_t)(bar - e));
     dir[bar - e] = '\0';
     memcpy(sSave, sPlayer, sizeof(sPlayer));
+    memcpy(sHeardSave, sHeard, sizeof(sHeard));
     for (at = bar + 1; *at != '\0';) {
         const char* end = strchr(at, ',');
         const size_t n = end != NULL ? (size_t)(end - at) : strlen(at);
@@ -2032,13 +1403,15 @@ static void dumpSounds(void) {
                 memset(&sPlayer[i], 0, sizeof(sPlayer[i]));
                 sPlayer[i].owner = -1;
             }
-            if (id != 0) {
+            memset(sHeard, 0, sizeof(sHeard));
+            sFx = pm64FxOpen(&files, 0); /* (a player of its own, the live one untouched) */
+            if (id != 0 && sFx != NULL) {
                 trySound((u16)id, -1);
                 while (frames + FRAME <= 4 * RATE) {
                     float mix[FRAME * 2];
                     int any = 0;
                     for (i = 0; i < PLAYERS; i++) {
-                        any |= sPlayer[i].pos != NULL || sPlayer[i].v.owned;
+                        any |= doing(i) != 0;
                     }
                     if (!any) {
                         break;
@@ -2069,6 +1442,9 @@ static void dumpSounds(void) {
                 snprintf(path, sizeof(path), "%s/%s.wav", dir, name);
                 writeWav(path, sPcm, frames);
             }
+            if (sFx != NULL) {
+                pm64FxClose(sFx);
+            }
             printf("[pm64sfx] dump %s 0x%04X: %u frames (%.3f s, sound for %.3f s), peak %d, ~%d Hz\n", name, id, frames,
                    (double)frames / RATE, (double)last / RATE, peak, frames > 0 ? (int)((long long)crossings * RATE / 2 / frames) : 0);
             fflush(stdout);
@@ -2078,10 +1454,12 @@ static void dumpSounds(void) {
         }
         at = end + 1;
     }
+    sFx = live;
     memcpy(sPlayer, sSave, sizeof(sPlayer));
+    memcpy(sHeard, sHeardSave, sizeof(sHeard));
 }
 
-/* a sound whose decomp name says it loops (BOWSER_FIRE_BREATH_LOOP, HEAVY_WIND_LOOP): played without a game slot, it
+/* a sound whose name says it loops (BOWSER_FIRE_LOOP, STORM_WIND_LOOP): played without a game slot, it
  * has nothing to stop it but its cap */
 static int isLoopSound(u16 id) {
     int i;
@@ -2104,7 +1482,7 @@ void portPm64SfxStopName(const char* name) {
     LOCK();
     for (i = 0; i < PLAYERS; i++) {
         Player* p = &sPlayer[i];
-        if (p->owner < 0 && p->soundId == (u16)id && (p->pos != NULL || p->v.owned)) {
+        if (p->owner < 0 && p->soundId == (u16)id && doing(i)) {
             p->orphan = p->cap; /* (its next audio frame lets it go) */
             p->asked = 1;
             if (sLoopLog) {
@@ -2132,16 +1510,14 @@ void portPm64SfxBattleEnd(void) {
     LOCK();
     for (i = 0; i < PLAYERS; i++) {
         Player* p = &sPlayer[i];
-        if ((p->pos != NULL || p->v.owned) && ((p->owner < 0 && isLoopSound(p->soundId)) || (p->soundId & 0x2000) != 0)) {
+        if (doing(i) && ((p->owner < 0 && isLoopSound(p->soundId)) || (p->soundId & 0x2000) != 0)) {
             if (sLoopLog) {
                 printf("[pm64sfx] battle over: stopped 0x%04X (%s)\n", p->soundId, p->owner < 0 ? "no slot" : "loop");
             }
             n++;
-            p->pos = NULL;
             p->owner = -1;
-            if (p->v.owned) {
-                voiceReset(&p->v);
-            }
+            p->scripted = 0;
+            pm64FxCut(sFx, i);
         }
     }
     UNLOCK();
@@ -2189,7 +1565,7 @@ void portPm64SfxPlay(unsigned soundId, int volume) {
     LOCK();
     trySound((u16)soundId, -1);
     for (i = 0; i < PLAYERS; i++) {
-        if (sPlayer[i].owner < 0 && sPlayer[i].soundId == (u16)soundId && sPlayer[i].pos != NULL) {
+        if (sPlayer[i].owner < 0 && sPlayer[i].soundId == (u16)soundId && (doing(i) & PM64_FX_SCRIPT)) {
             sPlayer[i].fixedVol = volume < 0 ? 0 : volume > 127 ? 127 : volume;
         }
     }
@@ -2212,15 +1588,15 @@ int portPm64SfxPlayName(const char* name, int volume) {
 void portPm64SfxGreet(int p) {
     /* Goombario's jump, Kooper's shell, Bombette's fuse, Parakarry's wings, Watt's charge, Sushie's splash,
      * Lakilester's cloud, Bow appearing */
-    static const u16 kGreet[9] = {0, S_GOOMBARIO_JUMP, S_KOOPER_SHELL_KICK, S_BOMBETTE_FUSE, S_PARAKARRY_FLAP,
-                                  S_WATT_CHARGE, S_SUSHIE_EMBARK, S_LAKILESTER_MAKE_CLOUD_NINE, PM64_SOUND_BOW_APPEAR};
+    static const u16 kGreet[9] = {0, S_GOOMBARIO_OFF_GROUND, S_KOOPER_SHELL_OFF, S_BOMBETTE_LIT_LOOP, S_PARAKARRY_WINGS,
+                                  S_WATT_BUILDS, S_SUSHIE_UP_AGAIN, S_LAKI_CLOUD_SHELTER, PM64_SOUND_BOW_SEEN_AGAIN};
     if (p > 0 && p < 9) {
         portPm64SfxPlay(kGreet[p], 100);
     }
 }
 
 void portPm64SfxStarSpirit(void) {
-    portPm64SfxPlay(S_STAR_SPIRIT_APPEAR_A, 100);
+    portPm64SfxPlay(S_SPIRIT_COMES, 100);
 }
 
 void portPm64SfxMix(short* out, unsigned frames) {
@@ -2241,7 +1617,7 @@ void portPm64SfxMix(short* out, unsigned frames) {
         if (sAt >= FRAME) {
             int any = 0;
             for (i = 0; i < PLAYERS; i++) {
-                any |= sPlayer[i].pos != NULL || sPlayer[i].v.owned;
+                any |= doing(i) != 0;
             }
             memset(sMix, 0, sizeof(sMix));
             if (any) {

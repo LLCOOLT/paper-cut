@@ -432,6 +432,9 @@ void pixlBtlMoveCut(BattleUnit* attacker) {
         return;
     }
     pixlLookReset(host, 1);
+    if (pixlDef(which) != NULL && pixlDef(which)->btlMoveCut != NULL) {
+        pixlDef(which)->btlMoveCut();
+    }
     n = releaseHeld();
     portKoAt0TargetsNow(attacker); /* (Afterimage Rush onto a Spiky Goomba: the foes before it, taken to 0 HP) */
     pixlLog(which, "move cut short by a hit: %d held foe(s) let go", n);
@@ -455,6 +458,51 @@ USER_FUNC(pixlBtlPlanted) {
 int pixlBtlPlantedOut(const BattleUnit* unit) {
     const int host = unit != NULL ? BattleTransPartyId((BattleUnitType)unit->currentKind) : 0;
     return host >= 1 && host <= 7 && portSpmPixlInBattle(host) != 0 && sPlanted[host];
+}
+
+void pixlBtlUnplant(BattleUnit* unit) {
+    float x, y, z;
+    const int host = unit != NULL ? BattleTransPartyId((BattleUnitType)unit->currentKind) : 0;
+    if (host < 1 || host > 7 || !sPlanted[host]) {
+        return;
+    }
+    sPlanted[host] = 0;
+    BtlUnit_GetHomePos(unit, &x, &y, &z);
+    BtlUnit_SetPos(unit, x, y, z);
+    pixlLookReset(host, 1);
+    pixlLog(portSpmPixlInBattle(host), "planted on nothing any more: home");
+}
+
+void pixlBtlStart(void) {
+    int i;
+    for (i = 0; i < 8; i++) {
+        sPlanted[i] = 0;
+        pixlLookReset(i, 1); /* (Boomer won a battle planted: his fuse pose stayed on in the next) */
+    }
+    for (i = 1; i < PIXL_COUNT; i++) {
+        const PixlDef* d = pixlDef(i);
+        if (d != NULL && d->btlStart != NULL) {
+            d->btlStart();
+        }
+    }
+}
+
+void pixlBtlUnitGone(BattleUnit* unit) {
+    int i, host;
+    if (unit == NULL || _battleWorkPointer == NULL) {
+        return;
+    }
+    for (i = 1; i < PIXL_COUNT; i++) {
+        const PixlDef* d = pixlDef(i);
+        if (d != NULL && d->btlUnitGone != NULL) {
+            d->btlUnitGone(unit->unitId);
+        }
+    }
+    host = unit->alliance == 0 ? BattleTransPartyId((BattleUnitType)unit->currentKind) : 0;
+    if (host >= 1 && host <= 7) { /* (changed out: it comes back plain and at home) */
+        sPlanted[host] = 0;
+        pixlLookReset(host, 1);
+    }
 }
 
 void pixlBtlAfterMove(BattleUnit* unit) {
@@ -643,6 +691,12 @@ int pixlBtlEnemyAttack(int unitIndex) {
     int n, which;
     if (wp == NULL || (unit = BattleGetUnitPtr(wp, unitIndex)) == NULL || unit->alliance == 0) {
         return 0;
+    }
+    for (n = 1; n < PIXL_COUNT; n++) {
+        const PixlDef* d = pixlDef(n);
+        if (d != NULL && d->btlEnemyActs != NULL) {
+            d->btlEnemyActs();
+        }
     }
     for (n = 0; (self = pixlUnitAt(wp, n, &which)) != NULL; n++) {
         const PixlDef* d = pixlDef(which);

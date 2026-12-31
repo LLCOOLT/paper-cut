@@ -152,9 +152,9 @@ static int parakarryShort(void) {
  * partner" only keeps the carry as long as Yoshi's flutter (portPm64FlutterFrames). */
 #define CARRY_REACH 200.0f
 #define CARRY_HEADROOM 70.0f
-static int sSwimming; /* (Sushie's, below) */
-static int sCarry;      /* 0 none, 1 lifted (not yet flying), 2 flying, 3 let go */
-static float sCarryX, sCarryZ;
+static int sSwimming PORT_STATE_DATA; /* (Sushie's, below) */
+static int sCarry PORT_STATE_DATA;      /* 0 none, 1 lifted (not yet flying), 2 flying, 3 let go */
+static float sCarryX PORT_STATE_DATA, sCarryZ PORT_STATE_DATA;
 
 static float carryDist(const MarioWork* mario) {
     const float dx = mario->position.x - sCarryX, dz = mario->position.z - sCarryZ;
@@ -351,19 +351,19 @@ static int sSwimming;
  * Rogueport's east harbour (gor_02) has its quay 75 over the water; her jump (12/8 of his) catches floors up to
  * about 86 over it. */
 #define SWIM_DROP 80.0f
-static char sShoreMap[16];
-static float sShoreY;
+static char sShoreMap[16] PORT_STATE_DATA;
+static float sShoreY PORT_STATE_DATA;
 
 /* X beside deep water (as PM64's Sushie): Mario hops from the edge onto her back in the water he faces, a small
  * jump carried out over it (sushieBoardFrame), and rides on. Only where she'd swim (not the boat's water, "Full"),
  * from a floor at most SWIM_DROP over that water (so her jump gets him back out), and with no wall between. */
 #define BOARD_REACH 70.0f
 #define BOARD_STEP 3.0f
-static int sBoard;      /* frames of the hop left */
-static float sWalkDir;  /* the way Mario last walked (sushieBoardFrame) */
-static float sBoardDir, sBoardLeft;
-static float sBoardStep = BOARD_STEP; /* (this hop's speed: sushieBoard) */
-static float sBoardX, sBoardZ, sBoardGoal; /* where it began, and how far it goes */
+static int sBoard PORT_STATE_DATA;      /* frames of the hop left */
+static float sWalkDir PORT_STATE_DATA;  /* the way Mario last walked (sushieBoardFrame) */
+static float sBoardDir PORT_STATE_DATA, sBoardLeft PORT_STATE_DATA;
+static float sBoardStep PORT_STATE_DATA = BOARD_STEP; /* (this hop's speed: sushieBoard) */
+static float sBoardX PORT_STATE_DATA, sBoardZ PORT_STATE_DATA, sBoardGoal PORT_STATE_DATA; /* where it began, and how far it goes */
 
 static HitEntry* floorBelow(float x, float y, float z, float* hy) {
     f32 hx, hz, dist = 200.0f, nx, ny, nz;
@@ -555,14 +555,14 @@ static void sushieBoardFrame(void) {
  * the room and Mario's place (the same in every game of a session). */
 #define CARRY_DROP 40.0f
 #define HAZARD (HIT_ATTR_SPIKES | HIT_ATTR_DAMAGE_LIQUID)
-static int sCarried;
-static char sSafeMap[16];
-static float sSafeY;
+static int sCarried PORT_STATE_DATA;
+static char sSafeMap[16] PORT_STATE_DATA;
+static float sSafeY PORT_STATE_DATA;
 
 /* (in a room none of whose safe floors he has stood on yet, a drop in from a pipe or a hole onto a hazard: not
  * carried, hurt as with Flurrie and put back by the game, never left on a hazard he can't leave) */
-static int sRide; /* Mario on the cloud: PM64's ride (world_lakilester UseAbility), his field ability's button */
-static char sRideMap[16];
+static int sRide PORT_STATE_DATA; /* Mario on the cloud: PM64's ride (world_lakilester UseAbility), his field ability's button */
+static char sRideMap[16] PORT_STATE_DATA;
 
 static int lakilesterCarries(const MarioWork* mario) {
     return outNow() == PM64_PARTNER_LAKILESTER && extras() && sRide && mario != NULL &&
@@ -881,7 +881,7 @@ static struct {
     s32 type;
     f32 start, end;
     GXColor color;
-} sFog;
+} sFog PORT_STATE_DATA;
 
 static void wattFog(int watt) {
     if (strcmp(sFog.map, gp->currentMapName) != 0) {
@@ -921,8 +921,8 @@ static void wattFog(int watt) {
  * Put down by a battle, a scene (Mario's keys off), another room or partner. Held, the hidden blocks near her show,
  * see-through (wattReveal); out, she flies after Mario as PM64's does, with Flurrie's follow (pm64_follow_pc.c). */
 #define WATT_REVEAL 150.0f /* how far from her the hidden blocks show, held */
-static int sWattHeld;
-static char sWattHeldMap[16];
+static int sWattHeld PORT_STATE_DATA;
+static char sWattHeldMap[16] PORT_STATE_DATA;
 
 int portPm64WattHeld(void) {
     return sWattHeld;
@@ -933,7 +933,7 @@ int portPm64WattHeld(void) {
  * MARIO_FLAG_IS_CARRYING_BOBBERY is set). Every Play as pick has them (the animation parity rule; its runtime
  * fallback otherwise). Only while she's out: Bobbery's own carry never meets hers. */
 extern s32 m_w_7_sync[];
-static int sWattSync;
+static int sWattSync PORT_STATE_DATA;
 
 static void wattHold(int on, const char* why) {
     MarioWork* mario = marioGetPtr();
@@ -1026,7 +1026,7 @@ static struct {
     char map[16];
     MapObjectEntry* block[SPARKS];
     EffectEntry* spark[SPARKS];
-} sSparks;
+} sSparks PORT_STATE_DATA;
 
 /* Watt's own place (not Mario's: she floats behind him, or is in his hands) */
 static const Vec* wattAt(void) {
@@ -1058,7 +1058,7 @@ static int nearWattIn(const MapObjectEntry* m, float r) {
 static struct {
     PartyEntry* party;
     char map[16];
-} sWattLit[WATT_LIT_MAX];
+} sWattLit[WATT_LIT_MAX] PORT_STATE_DATA;
 
 static int wattLitIndex(const void* party) {
     int i;
@@ -1173,7 +1173,7 @@ static struct {
     char map[16];
     MapObjectEntry* block[REVEALS];
     char anim[REVEALS][16];
-} sReveal;
+} sReveal PORT_STATE_DATA;
 
 static void wattReveal(int held) {
     MapObjectWork* wp = portMobjGetWork();
@@ -1314,16 +1314,16 @@ static void testUnlink(void) {
 }
 
 /* --- Bow (on Vivian): Outta Sight. Vivian's Veil hides Mario as ever (its rules, its timing, what passes him
- * by); PM64's look instead of the sinking into a shadow (pm64_aurora.c's hooks leave out the shadow's paper
- * and the sunk pose). PM64's world_bow UseAbility (OUTTA_SIGHT_GATHER, _VANISH, _REAPPEAR): she gathers onto
- * Mario in 5 frames, then the two fade by 8 a frame from 255 to 128 and stay so; coming out, both are opaque
- * at once. PM64 runs 30 frames a second, TTYD 60: here 10 frames, then 4 a frame over 32. */
+ * by); PM64's look instead of the sinking into a shadow (pm64_aurora.c's hooks leave out the shadow's paper and
+ * the sunk pose). In Paper Mario she gathers onto Mario in 5 frames, then the two fade by 8 a frame from 255 to
+ * 128 and stay so; coming out, both are opaque at once. PM64 runs 30 frames a second, TTYD 60: here 10 frames,
+ * then 4 a frame over 32. */
 
 enum { BOW_GATHER = 10, BOW_FADE = 32 };
-static int sBowVeilOn;   /* hidden (the hooks) */
-static unsigned sBowVeilAt; /* the frame they last said so */
-static int sBowVeilF;    /* frames into hiding (0: out) */
-static int sBowVeilTint; /* Mario's tint is ours */
+static int sBowVeilOn PORT_STATE_DATA;   /* hidden (the hooks) */
+static unsigned sBowVeilAt PORT_STATE_DATA; /* the frame they last said so */
+static int sBowVeilF PORT_STATE_DATA;    /* frames into hiding (0: out) */
+static int sBowVeilTint PORT_STATE_DATA; /* Mario's tint is ours */
 
 void portPm64BowVeilSet(int on) {
     sBowVeilOn = on;
@@ -1353,7 +1353,7 @@ static struct {
     int drawing;
     Mtx mtx;
     float rotY, scale;
-} sBowDefer = {-1};
+} sBowDefer PORT_STATE_DATA = {-1};
 
 int portPm64BowVeilDefer(int poseId, float (*mtx)[4], int xluMode, float rotY, float scale) {
     if (sBowDefer.drawing || poseId < 0 || poseId != sBowDefer.pose || !sBowVeilTint || gp == NULL ||

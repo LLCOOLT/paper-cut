@@ -133,6 +133,7 @@ void portPartyWindowsTick(void) {
         }
         if (o->w > 0.0f && now - o->start < PORT_UI_OPEN_FRAMES) {
             dispEntry(CAMERA_2D, 904.0f, 1, closingDisp, o);
+            portUiTopNoticesOver(); /* (a notice over it stays over it till it's gone) */
         } else {
             o->w = 0.0f;
             sOpen[i] = NULL;

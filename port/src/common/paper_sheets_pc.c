@@ -185,7 +185,7 @@ static int paperStep(Paper* p) {
         sheetJobEnd(&p->job);
 #ifdef TTYD_BACKEND_AURORA
         if (p->gold) {
-            portGoldPaintRows(p->px, t->w, t->h);
+            (p->gold == 2 ? portShadowPaintRows : portGoldPaintRows)(p->px, t->w, t->h);
         }
 #endif
         tileRgba8(p->px, t->w, t->h, (unsigned char*)p->tile[p->at]);
@@ -316,7 +316,7 @@ static int paperMatches(const Paper* p, const PortTexInfo* tex, int count) {
 
 static int goldNow(void) {
 #ifdef TTYD_BACKEND_AURORA
-    return portGoldLookOn() != 0;
+    return portShadowLookOn() ? 2 : portGoldLookOn() != 0;
 #else
     return 0;
 #endif
@@ -408,7 +408,7 @@ static unsigned lookNow(int drawn) {
         for (i = 0; i < portCosmeticsSlotCount(); i++) {
             MIX(portCosmeticsSlotRgb(i));
         }
-        MIX(portGoldLookOn());
+        MIX(goldNow());
     }
 #endif
 #undef MIX
@@ -608,7 +608,7 @@ static void plainPaper(const PortTexInfo* page) {
     }
 #ifdef TTYD_BACKEND_AURORA
     if (goldNow()) {
-        portGoldPaintRows(one, 4, 4);
+        (goldNow() == 2 ? portShadowPaintRows : portGoldPaintRows)(one, 4, 4);
     }
 #endif
     tileRgba8(one, 4, 4, sPlain);

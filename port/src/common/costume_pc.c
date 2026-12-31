@@ -15,6 +15,7 @@
 #include "port/lua_mods.h"
 #include "port/luigi.h"
 #include "port/pm64.h"
+#include "port/pose_mine.h"
 #include "port/remake_charmove.h"
 #include "port/replay.h"
 #include "port/settings.h"
@@ -46,15 +47,12 @@ static unsigned now(void) {
 }
 
 static int ours(int s) {
-    AnimationPose* p;
-    unsigned magic;
+    const AnimationPose* p;
     if (sPose[s].pose1 == 0 || !portAnimGamePool()) {
         return 0; /* (the game's pool's: never read in the second screen's menu's 64) */
     }
     p = animPoseGetAnimPosePtr(sPose[s].pose1 - 1);
-    memcpy(&magic, p->pad_16C, sizeof(magic));
-    return (p->flags & ANIM_POSE_FLAG_USED) && p->typeFlags == 0 && p->type == 2 && magic == POSE_MAGIC + (unsigned)s &&
-           !strcmp(animPoseGetAnimBaseDataPtr(sPose[s].pose1 - 1)->fileName, sPose[s].model);
+    return p->typeFlags == 0 && p->type == 2 && portPoseMine(sPose[s].pose1 - 1, POSE_MAGIC + (unsigned)s, sPose[s].model);
 }
 
 static void letGo(int s) {
@@ -184,8 +182,6 @@ int portCosmeticPoseWant(const char* model, const char* anim) {
 static void loadPose(const char* model, const char* anim) {
     const unsigned t = now();
     int s, pick = -1;
-    AnimationPose* p;
-    unsigned magic;
 
     /* a free one, or one long unused, else the least recently used */
     for (s = 0; s < POSES; s++) {
@@ -216,10 +212,8 @@ static void loadPose(const char* model, const char* anim) {
         sPose[pick].pose1 = 0;
         return;
     }
-    p = animPoseGetAnimPosePtr(sPose[pick].pose1 - 1);
-    magic = POSE_MAGIC + (unsigned)pick;
-    memcpy(p->pad_16C, &magic, sizeof(magic));
     snprintf(sPose[pick].model, sizeof(sPose[pick].model), "%s", model);
+    portPoseTake(sPose[pick].pose1 - 1, POSE_MAGIC + (unsigned)pick, sPose[pick].model);
     snprintf(sPose[pick].anim, sizeof(sPose[pick].anim), "%s", anim);
     animPoseSetAnim(sPose[pick].pose1 - 1, anim, TRUE);
     animPoseMain(sPose[pick].pose1 - 1);

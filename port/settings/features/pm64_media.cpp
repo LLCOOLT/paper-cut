@@ -446,7 +446,7 @@ struct Pm64MediaSettings {
                            "paper mario 64 pm64 tattle log enemies goombario");
     portSettingsAddSection("Enhancements", "Paper Mario 64 bosses: list", nullptr, PORT_SETTING_CHANGES_PLAY,
                            bossListSection,
-                           "paper mario 64 pm64 bosses list fight jr troopa koopa bros tubba bowser star partners");
+                           "paper mario 64 pm64 bosses list fight jr troopa goomba king koopa bros tubba bowser star partners");
     portPauseAddForm(&kListForm);
     portSettingsDeclare("pm64_boss_scale", 1, 0, 1); // (modes_aurora.c, pm64_bosses_aurora.c)
     portSettingsAddChoiceOf("Enhancements", "Paper Mario 64 bosses",
@@ -455,10 +455,11 @@ struct Pm64MediaSettings {
                             "from your ROM, end the boss rush and can be fought any time in Boss refights, each to "
                             "its own battle theme and matched to Mario's level. Where they wait as the story "
                             "reaches them: Rogueport, or the chapter they belong to (a Shine Sprite when beaten "
-                            "there). Beaten ones wait in Star Haven to refight. Not online.",
+                            "there). Beaten ones wait in Star Haven to refight. Not online. The Goomba King, who "
+                            "isn't in the boss rush, is in the story and the list too.",
                             PORT_SETTING_CHANGES_PLAY, "pm64_bosses_where", bossesGet, bossesSet, kBossWhere, 4,
                             "paper mario 64 pm64 n64 bosses boss rush refight story rogueport chapters star haven "
-                            "memories jr troopa bowser crystal king music level");
+                            "memories jr troopa goomba king bowser crystal king music level");
     portSettingsAddChoiceOf("Enhancements", "Paper Mario 64 enemies",
                             "With your Paper Mario ROM linked: Paper Mario's own enemies in every battle mode (the "
                             "Pit, Master Quest, the boss rush, the Glitz Pit, the Paper Tower, the raid, the dojo, "

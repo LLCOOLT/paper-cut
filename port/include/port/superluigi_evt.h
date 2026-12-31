@@ -45,4 +45,15 @@ extern EvtWord portSlFriendAudienceAttack[];
 extern EvtWord portSlFriendFaceTo[];
 extern EvtWord portSlFriendGoHome[];
 
+/* The timed press of a friend's move that lands on a foe (command 1), judged as the game's own are (Goombella's Headbonk,
+ * Mario's jumps): from half the window before the hit to half after it, the A shown pressed meanwhile. Judged at the
+ * hit itself, a player who pressed on seeing it was always too late. Uses LW(0) */
+#define LUIGI_AC_TIMED_WINDOW                                                                                 \
+    CALL(btlevtcmd_ac_timing_flag_onoff, 1, 1)                                                                \
+    CALL(btlevtcmd_ac_timing_get_success_frame, LW(0))                                                        \
+    DIVIDE(LW(0), 2)                                                                                          \
+    WAIT_FRAMES(LW(0))                                                                                        \
+    CALL(btlevtcmd_ac_timing_flag_onoff, 0, 1)                                                                \
+    CALL(btlevtcmd_ResultAC)
+
 #endif

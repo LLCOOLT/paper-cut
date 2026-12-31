@@ -20,10 +20,10 @@
  * is hit); MV_SWALLOW draws its companions in and heals `power` HP for each; MV_REST does nothing (a turn it
  * waits). Kinds below MV_HEAL are attacks. */
 /* MV_BARRIER raises its barrier (Bowser's Star Rod): its attacks hurt nothing until a Star Power special hits it */
-/* MV_COPY (Lee, PM64 mac/actor/lee.c EVS_Move_CopyPartner): it takes the shape of Mario's partner, the unit `unit1`
- * + the PM64 partner's index - 1 (Goombario first, port/pm64.h's order). The copy plays as that unit (its look, moves
- * and defence) on the same HP for its copyTurns turns, then falls back to itself, whose phase-3 move (the Flying
- * Tackle) follows in the same turn (lee.c EVS_Lee_LoseDisguise, AVAL_State_ReadyToTackle) */
+/* MV_COPY (Lee, PM64): it takes the shape of Mario's partner, the unit `unit1` + the PM64 partner's index - 1
+ * (Goombario first, port/pm64.h's order). The copy plays as that unit (its look, moves and defence) on the same
+ * HP for its copyTurns turns, then falls back to itself, whose phase-3 move (the Flying Tackle) follows in the
+ * same turn */
 enum {
     MV_JUMP, MV_RUSH, MV_SHOT, MV_SLAM, MV_POUND, MV_SWARM, MV_ALL, MV_QUAKE,
     MV_HEAL, MV_CHARGE, MV_WARN, MV_SUMMON, MV_CLONES, MV_SWALLOW, MV_REST, MV_BARRIER, MV_COPY
@@ -45,10 +45,10 @@ enum {
     C_UNIT,     /* unit1 is standing (General Guy's Light Bulb) */
     C_NO_UNIT,
     C_NOT_FROZEN, /* Mario isn't frozen (Crystal King's Ice Bolt; frozen, its else1 the Icy Breath) */
-    C_UNIT_PARTNER, /* unit1 is standing and the partner isn't KO'd (General Guy's Lightning: general_guy.c
-                      EVS_TakeTurn, ActorExists ACTOR_BULB and the partner not STATUS_FLAG_KO) */
-    C_MARIO_HIGH  /* Mario's HP above 40% of his max (The Master's Strike Thrice: master3.c EVS_TakeTurn, Mario's HP over
-                     20, of a late PM64 Mario's 50) */
+    C_UNIT_PARTNER, /* unit1 is standing and the partner isn't KO'd (General Guy's Lightning, while the bulb is
+                       there) */
+    C_MARIO_HIGH  /* Mario's HP above 40% of his max (The Master's Strike Thrice: Mario's HP over 20, of a late
+                     PM64 Mario's 50) */
 };
 /* a move's look (BossMove.fx): PM64's own effect for it, played from the game's PM64 effect library (src/effect/n64:
  * the effects TTYD carries over from PM64; the engine's bossFx), timed by the move: its wind-up (`windup`), the
@@ -56,27 +56,28 @@ enum {
  * at its case in pm64_bosses_aurora.c bossFxStep. */
 enum {
     FX_NONE,
-    FX_FIRE_BREATH,  /* EFFECT_FIRE_BREATH from the mouth over the target (Bowser's Fire Breath) */
-    FX_SPIT_FIRE,    /* EFFECT_63 type 1, a ball of fire, and EFFECT_EMBERS where it lands (Lava Piranha) */
-    FX_FIRE_STREAM,  /* EFFECT_63 type 0, a stream of fire, and EFFECT_EMBERS (fiery Lava Piranha) */
-    FX_PETIT,        /* EFFECT_FLAME on the Bud as it spits, the Petit's flame onto the target (Lava Buds) */
-    FX_ICE_BOLT,     /* EFFECT_COLD_BREATH, then EFFECT_LIGHTNING_BOLT in white and ice blue (Crystal King) */
-    FX_ICY_BREATH,   /* EFFECT_SPARKLES, then EFFECT_HUFF_PUFF_BREATH, from him and each clone (Crystal King) */
-    FX_SPIT_BITS,    /* EFFECT_MISC_PARTICLES (ice glints) where each Bit breaks on the target */
-    FX_HURRICANE,    /* EFFECT_HUFF_PUFF_BREATH and the target spun round (Huff N. Puff) */
-    FX_SKY_BOLT,     /* EFFECT_LIGHTNING_BOLT from the sky onto the target (Jr. Troopa, Huff's direct lightning) */
-    FX_GROUND_BOLTS, /* EFFECT_LIGHTNING_BOLT, ten onto the ground across the player's side (Huff's ground lightning) */
-    FX_BULB_BOLT,    /* EFFECT_SNAKING_STATIC on the Light Bulb, then a bolt from it at each target (General Guy) */
-    FX_ROD_BOLT,     /* EFFECT_LIGHT_RAYS and EFFECT_ENERGY_IN_OUT on the Star Rod, a bolt from it (Bowser) */
-    FX_ROD_WAVE,     /* EFFECT_LIGHT_RAYS on the Star Rod, then EFFECT_ENERGY_SHOCKWAVE over everyone (Bowser) */
-    FX_SPELL,        /* EFFECT_GATHER_ENERGY_PINK on the staff, then EFFECT_SHAPE_SPELL at the target (Jr. Troopa) */
-    FX_STAFF_BOLT,   /* EFFECT_GATHER_ENERGY_PINK on the staff, then FX_SKY_BOLT's bolt (Jr. Troopa's Lightning) */
+    FX_FIRE_BREATH,  /* a stream of fire from the mouth over the target (Bowser's Fire Breath) */
+    FX_SPIT_FIRE,    /* a ball of fire, and embers where it lands (Lava Piranha) */
+    FX_FIRE_STREAM,  /* a stream of fire, and embers (fiery Lava Piranha) */
+    FX_PETIT,        /* a small flame on the Bud as it spits, the Petit's flame onto the target (Lava Buds) */
+    FX_ICE_BOLT,     /* cold breath at his mouth, then a bolt in white and ice blue (Crystal King) */
+    FX_ICY_BREATH,   /* sparkles, then a cold wind from him and each clone (Crystal King) */
+    FX_SPIT_BITS,    /* glints of ice where each Bit breaks on the target */
+    FX_HURRICANE,    /* a cloudy wind, and the target spun round (Huff N. Puff) */
+    FX_SKY_BOLT,     /* a bolt from the sky onto the target (Jr. Troopa, Huff's direct lightning) */
+    FX_GROUND_BOLTS, /* ten bolts onto the ground across the player's side (Huff's ground lightning) */
+    FX_BULB_BOLT,    /* sparks running over the Light Bulb, then a bolt from it at each target (General Guy) */
+    FX_ROD_BOLT,     /* rays of light and energy at the Star Rod, a bolt from it (Bowser) */
+    FX_ROD_WAVE,     /* rays of light at the Star Rod, then a wave over everyone (Bowser) */
+    FX_SPELL,        /* pink light at the staff, then the spell's shapes at the target (Jr. Troopa) */
+    FX_STAFF_BOLT,   /* pink light at the staff, then FX_SKY_BOLT's bolt (Jr. Troopa's Lightning) */
     FX_BOMB,         /* the bomb's blast on the target (General Guy's Bomb Toss) */
-    FX_DEBRIS,       /* EFFECT_CHOMP_DROP dust from the ceiling, then rocks onto each target (Tutankoopa) */
-    FX_BLOCK,        /* EFFECT_GATHER_ENERGY_PINK on the rod, then the block's crash on the target (Kammy) */
-    FX_SHELL_FLARE,  /* EFFECT_LENS_FLARE on the spinner as it lands back and points (the Koopa Bros.) */
-    FX_LEECH,        /* EFFECT_RECOVER on it as it drains the target (the Forest Fuzzy's Leech) */
-    FX_MALLET,       /* EFFECT_FIREWORK, the burst of a blow, on the target (the Spy Guy's Mallet) */
+    FX_DEBRIS,       /* dust from the ceiling, then rocks onto each target (Tutankoopa) */
+    FX_BLOCK,        /* pink light at the rod, then the block's crash on the target (Kammy) */
+    FX_SHELL_FLARE,  /* a flash of light on the spinner as it lands back and points (the Koopa Bros.) */
+    FX_LEECH,        /* a glow on it as it drains the target (the Forest Fuzzy's Leech) */
+    FX_MALLET,       /* the burst of a blow on the target (the Spy Guy's Mallet) */
+    FX_GOOMNUT,      /* dust shaken loose, a Goomnut down onto the target (the Goomba King) */
     FX_COUNT
 };
 
@@ -117,36 +118,34 @@ typedef struct {
                                  Slam: 1, "2 turns apart") */
     signed char perMate;      /* + this much power per companion standing (Huff N. Puff's Group Slam: 1) */
     signed char mateHits;     /* with BOSS_HITS_MATES: hits from each companion (0: 1) */
-    signed char post;         /* the row once the hit has landed (0: none; PostExhale, ExitShell) */
+    signed char post;         /* the row once the hit has landed (0: none; after the breath, out of the shell) */
     signed char darken;       /* the stage darkens over this many PM64 frames first (lightning; back after) */
     signed char hazard;       /* with MV_WARN: HZ_* bits it has while it holds its strength (Huff charged:
                                  HZ_SHOCK); gone with its next attack */
-    signed char flat;         /* its power isn't doubled while its barrier is up (PM64 final_bowser_2.c
-                                 DMG_BOOSTED_SHOCKWAVE 6 = DMG_SHOCKWAVE) */
+    signed char flat;         /* its power isn't doubled while its barrier is up (Bowser's Draining Shockwave) */
     /* --- its Paper Mario sounds: `sfx` (the hit) may be "SOUND_X|SFX_Y" (PM64's
        sound with the TTYD stand-in, port/pm64_sfx.h) or "SOUND_X|" (PM64's alone: nothing without a ROM) --- */
     const char* wind;         /* PM64's sound as the wind-up starts (ROM only: there was none) */
     const char* go;           /* PM64's sound as it lets go (a shot's, in place of the engine's own stand-in) */
     signed char fx;           /* FX_*: its look (PM64's effect for it; FX_NONE: the engine's own puffs alone) */
     signed char lead;         /* only while Mario's HP share beats its own by this many points, then by `chance`
-                                 (PM64 final_bowser_1.c EVS_Recover: 25; 0: whatever Mario's HP) */
+                                 (PM64: 25; 0: whatever Mario's HP) */
     /* --- the dojo (pm64_bosses/dojo.c) --- */
     signed char rise;         /* each hit after the first this much stronger (The Master's Strike Twice: 5, then 6) */
-    const signed char* ranks; /* a copy's power by the copied partner's rank {Normal, Super, Ultra} (lee_*.inc.c's
-                                 PARTNER_RANK_* cases); NULL: power */
+    const signed char* ranks; /* a copy's power by the copied partner's rank {Normal, Super, Ultra}; NULL: power */
     signed char rankHits;     /* with ranks: hits = this + the rank (Lee's Bow: 4, 5, 6 slaps); 0: hits */
-    signed char pierce;       /* it ignores the target's defence (PM64 DAMAGE_TYPE_IGNORE_DEFENSE: Lee's Watt) */
+    signed char pierce;       /* it ignores the target's defence (Lee's Watt) */
 } BossMove;
 
-/* a unit's own Paper Mario sounds (the decomp's SOUND_ names, port/include/port/pm64_sound_ids.h; cited per sound
- * in each file). The engine plays each where it played a TTYD sound before, with that sound as the stand-in (no
- * ROM, or "pm64_sfx" off: as before); where it played none, PM64's alone (with a ROM only). NULL: as before. */
+/* a unit's own Paper Mario sounds (port/pm64_sound_ids.h). The engine plays each where it played a TTYD sound
+ * before, with that sound as the stand-in (no ROM, or "pm64_sfx" off: as before); where it played none, PM64's
+ * alone (with a ROM only). NULL: as before. */
 typedef struct {
-    const char* step[2]; /* footsteps while it walks, left and right (actors.yaml walkSound) */
-    unsigned char stepDist; /* walked between steps (0: 30, actors.yaml stepDelay) */
-    const char* jump;    /* it takes off (actors.yaml jumpSound) */
+    const char* step[2]; /* footsteps while it walks, left and right */
+    unsigned char stepDist; /* walked between steps (0: 30) */
+    const char* jump;    /* it takes off */
     const char* land;    /* it lands from a leap, a hop or a slam */
-    const char* hurt;    /* it's hit (actors.yaml hurtSound, or its EVS_Hit's), in place of TTYD's thud */
+    const char* hurt;    /* it's hit, in place of TTYD's thud */
     const char* death;   /* it falls for good */
     const char* power;   /* MV_CHARGE / MV_WARN: it gathers its strength */
     const char* heal;    /* MV_HEAL, and MV_SWALLOW's heal */
@@ -193,8 +192,8 @@ typedef struct {
     signed char with1[BOSS_WITH]; /* the units (index + 1) that fight beside it from the start */
     signed char angry;    /* its idle row while it has gathered its strength (-1 none, 0: its idle) */
     signed char rise, fall, land; /* a slam's rows up, down and landing (0: the move's row) */
-    signed char quake;    /* the ground shakes under its steps while it runs (PM64's EVS_PlayFootstepQuaking) */
-    signed char lineMove; /* the move (index + 1) it speaks its line before, the first time (PM64's ActorSpeak) */
+    signed char quake;    /* the ground shakes under its steps while it runs */
+    signed char lineMove; /* the move (index + 1) it speaks its line before, the first time */
     unsigned lineMsg;     /* that line (the ROM's message id; 0 none) */
     unsigned fleeMsg;     /* its line as it flees (0 none) */
     /* --- engine 2 (all optional; name them: .fly = 40) --- */
@@ -216,40 +215,43 @@ typedef struct {
     signed char shedMax;  /* at most this many of it out (0: 4) */
     signed char hpRows, hpStep; /* its rows follow its HP: hpRows stages, each lost adds hpStep (Shy Stack) */
     signed char tipRow, downRow, crouchRow; /* a tower brother's rows: tipping, toppled, under another */
-    unsigned startMsg;    /* its line at its first turn (PM64 EVS_HandlePhase PHASE_PLAYER_BEGIN, the first time) */
+    unsigned startMsg;    /* its line at its first turn */
     signed char lowAt;    /* its line the first turn below this HP share % ... */
-    unsigned lowMsg;      /* ... (Jr. Troopa: MSG_CH8_0060 under 15 of 60) */
+    unsigned lowMsg;      /* ... (Jr. Troopa: under 15 of 60) */
     signed char talkRow;  /* its row while it speaks a line (0: the move's row, or its idle) */
     const signed char* order;  /* a fixed turn order: moves (index + 1), 0-ended, round and round */
     signed char chargedPal;    /* its palette + 1 while it holds its strength (Huff N. Puff's "Charged": 2) */
     const signed char* layers; /* a sprite in parts: triples {row, part, part} (-1 none), -1-ended (Huff:
                                   body, face, arms); a row not listed is drawn alone */
     /* --- engine 2: the Light Bulb, the Koopa Bros.' lines, the Star Rod barrier --- */
-    signed char lamp;     /* it glows as a lit bulb (General Guy's Light Bulb, PM64 EFFECT_BULB_GLOW) */
+    signed char lamp;     /* it glows as a lit bulb (General Guy's Light Bulb) */
     unsigned tipMsg;      /* a tower brother's: the top one's line as the tower tips (once per tipping) */
     unsigned buildMsg;    /* ... and as the tower first stands (once a fight) */
-    signed char barrierPal; /* its palette + 1 while its barrier is up (Bowser's StarRod palette: 2) */
-    signed char mockRow;  /* its row as an attack bounces off its barrier (PM64 EVS_NoDamageHit: Mock) */
+    signed char barrierPal; /* its palette + 1 while its barrier is up (Bowser's Star Rod palette: 2) */
+    signed char mockRow;  /* its row as an attack bounces off its barrier */
     unsigned bounceMsg;   /* its line the first time an attack bounces off its barrier */
     unsigned breakMsg;    /* its line the first time its barrier breaks */
     /* --- its Paper Mario sounds and music --- */
     const Pm64BossSounds* sounds; /* NULL: the engine's TTYD sounds */
-    unsigned char song;   /* a fight's first unit: PM64's battle song for it (the decomp's SONG_ id, include/enums.h),
-                             from the linked ROM ("pm64_boss_music"); 0: the game's */
-    /* --- a head on a vine (Lava Piranha, the Lava Buds: PM64 draws the vine from VineSegmentA/B sprites along
-       a skeleton and the head at its top; the head rows' parts hang from there, below the sprite's feet) --- */
+    unsigned char song;   /* a fight's first unit: PM64's battle song for it (its number there), from the linked
+                             ROM ("pm64_boss_music"); 0: the game's */
+    /* --- a head on a vine (Lava Piranha, the Lava Buds: PM64 draws the vine from many pieces and the head at its
+     * top; the head rows' parts hang from there, below the sprite's feet) --- */
     signed char vineA, vineB; /* the vine's two segment rows, + 1 (0: no vine) */
-    unsigned char vine;       /* the vine's height in PM64 units (lava_piranha.c VINE_0: 9 bones x 10) */
+    unsigned char vine;       /* the vine's height in PM64 units */
     /* --- a fight's versions (a fight's first unit only) --- */
     signed char early1;       /* the unit (index + 1) its EARLIEST PM64 fight starts with, fought at PM64's level 1
                                  for the scaling: the story meeting's, and a refight's "first fight" (Jr. Troopa's
                                  prologue fight); 0: the one version (every other boss: PM64 fights it once, or its
                                  story meeting comes when the last version fits) */
     /* --- the dojo (pm64_bosses/dojo.c) --- */
-    signed char flips;        /* a jump on it flips it onto its back for this many of its turns at defence 0, downRow
-                                 its row (Chan, a Buzzy Beetle: chan.c EVENT_FLIP_TRIGGER, AVAR_ToppleTurns 1) */
-    signed char copyTurns;    /* a copy's turns before it falls back to the one it copies (lee_*.inc.c
-                                 AVAR_FormDuration 1) */
+    signed char flips;        /* a jump on it flips it onto its back for this many of its turns at defence 0,
+                                 downRow its row (Chan, a Buzzy Beetle: 1) */
+    signed char copyTurns;    /* a copy's turns before it falls back to the one it copies */
+    /* --- in a language the ROM hasn't (a US ROM's texts are English only): our own Tattle ({HP}, {ATK}, {DEF}: its
+     * numbers) and first line, English here, translated in port/assets/lang (NULL: the ROM's English) --- */
+    const char* ownTattle;
+    const char* ownStart;
 } Pm64Boss;
 
 /* one file's units: the first `fights` are fights (the boss rush's and refights' list, in registry order), the

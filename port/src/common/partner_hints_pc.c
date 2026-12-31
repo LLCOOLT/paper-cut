@@ -16,6 +16,7 @@
 #include "port/remake_names.h"
 #include "port/remake_text_lang.h"
 #include "port/remake_vivian.h"
+#include "port/shown_text.h"
 #include "driver/swdrv.h"
 #include "mario/mario.h"
 #include "mario/mario_party.h"
@@ -339,7 +340,8 @@ int portPartnerHintHere(char* out, unsigned size) {
     if (held) {
         rtRemakeHoldLinkedRoot(0);
     }
-    if (at < 0 || !portRemakeTextHint(sPh.rows[at].label, language_dir[gp->language], VERSION <= VERSION_JP ? 0 : (int)gp->language, out, size)) {
+    if (at < 0 || !portRemakeTextHint(sPh.rows[at].label, language_dir[portShownLanguage(NULL)],
+                                       VERSION <= VERSION_JP ? 0 : portShownLanguage(NULL), out, size)) {
         return 0;
     }
     {

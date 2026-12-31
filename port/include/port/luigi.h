@@ -81,6 +81,8 @@ void portPlayAsThrownBattleStart(void);
 /* animPaperPoseDispSub: the pose a paper form's capture draws for Mario's
  * pose (his Luigi stand-in while there is one, else the pose itself). */
 struct AnimationPose* portLuigiPaperPose(struct AnimationPose* pose);
+/* the pose drawn for poseId: his stand-in's while there is one, else poseId itself */
+int portLuigiDrawnPose(int poseId);
 /* animPoseRelease for a pose Luigi may stand in for (the menus): his
  * stand-in for it goes with it. */
 void portLuigiRelease(int poseId);

@@ -8,6 +8,7 @@
  * leftovers (a PM64 row and held effects, a Pixl's look and the foe it holds). What
  * lies under a move is left be: the unit's own turn and size (baseRotation, baseScale), its place (the hurt walks it
  * home) and its statuses. */
+#include "port/bros_attacks.h"
 #include "port/members.h"
 #include "port/pixl.h"
 #include "port/pm64.h"
@@ -69,6 +70,14 @@ static const BattleUnit* sStoodFor;
 static int portPartner(const BattleUnit* unit) {
     const int host = BattleTransPartyId((BattleUnitType)unit->currentKind);
     return host >= 1 && host <= 7 && portMemberOfUnit(host, unit->kindParams) >= PORT_MEMBER_PM64_FIRST;
+}
+
+USER_FUNC(portAddedAttackWait) {
+    const BattleUnit* unit = BattleGetUnitPtr(_battleWorkPointer, _battleWorkPointer->activeUnitId);
+    if (unit == NULL || !(portPartner(unit) || portBrosAttacksActive())) {
+        return EVT_RETURN_DONE;
+    }
+    return btlevtcmd_WaitAttackEnd(event, isFirstCall);
 }
 
 void portPartnerMoveBegin(BattleUnit* unit) {

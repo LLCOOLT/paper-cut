@@ -17,6 +17,7 @@
 #include "port/boss_contact.h"
 #include "port/bossfx_check.h"
 #include "port/pm64.h"
+#include "port/platform.h"
 #include "port/pm64_text.h"
 #include "port/pm64_enemy.h"
 #include "port/enemy_variant.h"
@@ -81,6 +82,7 @@
 #include "eff/n64/eff_whirlwind_n64.h"
 #include "battle/battle_unit.h"
 #include "battle/battle_detect.h"
+#include "battle/battle_seq_command.h"
 #include "unit/party/unit_party_nokotarou.h"
 #include "battle/battle_weapon_power.h"
 #include "data/mapdata.h"
@@ -260,7 +262,7 @@ typedef struct {
     signed char beamBounced;       /* the bounce was the Star Beam's (no hint to use it after it) */
     signed char flip;              /* a lone tower brother jumped on: he flips onto his back */
     signed char fell;              /* a tower brother: he fell with the tower in the action sTower.fellIn */
-    short brokeTurn;               /* its turn when its barrier last broke (PM64 AVAR_TurnsSinceStarBeam) */
+    short brokeTurn;               /* its turn when its barrier last broke */
     signed char died;              /* its death sound has played */
     signed char out;               /* the companion its move has sent at the target (id + 1; 0 none) */
     signed char strayed;           /* the companion a cut move sent home (id + 1; 0 none): checked at its next turn */
@@ -270,9 +272,9 @@ typedef struct {
     signed char form;              /* the unit (index + 1) it plays as now, a copy; 0 itself */
     signed char formLeft;          /* the copy's turns left before it falls back */
     signed char copyRank;          /* the copied partner's rank (0 Normal, 1 Super, 2 Ultra) */
-    signed char lastCopy;          /* the PM64 partner it copied last (0 none yet: lee.c LastPartnerCopied) */
+    signed char lastCopy;          /* the PM64 partner it copied last (0 none yet) */
     signed char reverted;          /* it has just fallen back to itself (its attack shows it first) */
-    unsigned short copied;         /* the PM64 partners it has copied (bit p: lee.c PartnerCopyHistory) */
+    unsigned short copied;         /* the PM64 partners it has copied (bit p) */
     short power0;                  /* the move's power at its first hit (rise adds to each later one) */
     /* --- what it throws (kProps): in the air from propAt (retraceCount) for propFrames, from it to the target --- */
     unsigned int propAt;
@@ -321,7 +323,7 @@ static struct {
     short spun;     /* the round it last spun (+ 1): one Spin Attack a round, whoever's on top */
     signed char joining;  /* the brother building is joining a standing tower (no build line) */
     signed char built;    /* it has just gone up (its build line, once a fight: saidBuild) */
-    signed char saidBuild, sayOver, saidOver; /* the lines: MSG_CH1_010A, MSG_CH1_0109 (once per tipping) */
+    signed char saidBuild, sayOver, saidOver; /* the lines: as the tower first stands, as it tips (once each time) */
     int fellIn; /* the action that toppled it (its attacker's attack event; 0 none known) */
 } sTower;
 
@@ -349,10 +351,10 @@ static BattleUnit* unitAt(int i) {
     return _battleWorkPointer != NULL ? BattleGetUnitPtr(_battleWorkPointer, i) : NULL;
 }
 
-/* (the boss list's, the rush's and the board's: the dojo's fights after them are the dojo's alone) */
+/* (the rush's and the refights': after them the Goomba King, the lists' and the story's, then the dojo's own) */
 int portPm64BossCount(void) {
     bossTables();
-    return sDojoBase >= 0 ? sDojoBase : FIGHTS;
+    return PM64_BOSS_RUSH_FIGHTS;
 }
 
 int portPm64DojoFight(int k) {
@@ -375,10 +377,10 @@ int portPm64BossesReady(void) {
  * PM64's own; never below half of them (and at least 1). The post-game rule (x 2.5 HP, + 2 power) is off then.
  * 0: off (the boss rush, refights without it). */
 static int sScale;
-/* about Mario's level in PM64 at each fight (the rush's order: Jr. Troopa .. Bowser), then the dojo's (pm64_bosses/
+/* about Mario's level in PM64 at each fight (the rush's order: Jr. Troopa .. Bowser, then the Goomba King), then the dojo's (pm64_bosses/
  * dojo.c: Chan, Lee, The Master's three rounds, as a PM64 player meets each: Chan from chapter 1, The Master's last
  * round near the end) */
-static const unsigned char kPm64Level[] = {3, 6, 9, 13, 16, 19, 22, 25, 27, 27};
+static const unsigned char kPm64Level[] = {3, 6, 9, 13, 16, 19, 22, 25, 27, 27, 1};
 static const unsigned char kDojoLevel[PM64_DOJO_FIGHTS] = {6, 10, 15, 21, 27};
 
 /* a fight's PM64 level for the scaling */
@@ -397,6 +399,17 @@ static int scaled(int value, int least) {
 /* a hit's power: PM64's scaled, or the post-game's PM64 + 2 */
 static int bossPower(int power) {
     return sScale > 0 ? scaled(power, power > 0 ? 1 : 0) : power + 2;
+}
+
+/* a move of many small hits: one for each of the squad left or each Tuff Puff, or by the copied partner's rank */
+static int manyHits(const BossMove* m) {
+    return (m->byHp & BY_HP_HITS) != 0 || m->rankHits > 0 || m->gang;
+}
+
+/* that move's hit (first: its first): the post-game's + 2 is the whole move's, on its first hit (on each, the Shy Squad's
+   15 hits of 1 were 45) */
+static int hitPower(const BossMove* m, int power, int first) {
+    return sScale <= 0 && manyHits(m) && !first ? power : bossPower(power);
 }
 
 int portPm64BossesOn(void) {
@@ -442,10 +455,10 @@ int portPm64BossDraw(const BattleUnit* unit, int* sprite, int* palette, int* ani
     }
     *sprite = p->sprite;
     *palette = p->chargedPal > 0 && unit->work[UW_CHARGED] != 0 ? p->chargedPal - 1 : p->palette;
-    /* (under the Star Rod's barrier he keeps his own palette: PM64's UpdateEnchantedBowserColors blends towards the
-       StarRod palette and back, never sits on it, and that palette drawn as it is turned him cyan and white from
-       his second turn, when the barrier always goes up, to the end of the fight. The blend is the cycling glow
-       drawn over him: portPm64BossFx's glow 3. barrierPal is kept for a true blend.) */
+    /* (under the Star Rod's barrier he keeps his own palette: Paper Mario blends towards the Star Rod palette and
+     * back, never sits on it, and that palette drawn as it is turned him cyan and white from his second turn,
+     * when the barrier always goes up, to the end of the fight. The blend is the cycling glow drawn over him:
+     * portPm64BossFx's glow 3. barrierPal is kept for a true blend.) */
     *scale = p->scale;
     {
         /* its size: smaller as its HP goes (shrink), bigger for a move (swell), a wobble while it idles */
@@ -497,26 +510,25 @@ int portPm64BossDraw(const BattleUnit* unit, int* sprite, int* palette, int* ani
     return 1;
 }
 
-/* What a boss throws, drawn in flight from its hand to the target over its move's release (evt_pm64boss_fxtravel):
- * PM64 flies these as parts of the actor's own, with sprites of their own (the audit's "Gap left": nothing was on
- * the screen between the boss and Mario). Sprite ids are PM64's NPC sprites (tools/splat_ext/npc_sprite_names.yaml
- * order, 0-based), rows their animations:
- *   Tutankoopa's Throw Shell (tutankoopa.c EVS_Attack_ThrowShell: PRT_SHELL_n, ANIM_BuzzyBeetle_ShellSpin, FlyPartTo
- *     30 frames): BuzzyBeetle (50), ShellSpin (5).
- *   General Guy's Bomb Toss (general_guy.c EVS_Attack_ThrowBomb: PRT_BOMB, ANIM_GeneralGuyBomb_Lit, 15 frames):
- *     GeneralGuyBomb (118), Lit (1).
- *   The Shy Stack's slingshot (shy_stack.c: PRT_ROCK_n, ANIM_ShyStackRock_Still): ShyStackRock (116), Still (0).
- * lift: from how high on the thrower (PM64 units), arc: the arc's height. */
+/* What a boss throws, drawn in flight from its hand to the target over its move's release
+ * (evt_pm64boss_fxtravel): they have sprites of their own (before, nothing was on the screen between the boss and
+ * Mario). Sprite ids are PM64's NPC sprites (0-based), rows their animations:
+ *   Tutankoopa's Throw Shell (30 frames): a Buzzy Beetle (50) spinning in its shell (5).
+ *   General Guy's Bomb Toss (15 frames): the round bomb (118), lit (1).
+ *   The Shy Stack's slingshot: its rock (116), still (0). lift: from how high on the thrower (PM64 units), arc:
+ *     the arc's height. */
 static int bossLog(void);
 static int fxOff(void);
 static const struct {
     const char* english;
     signed char move, row, palette, lift, arc;
     short sprite;
+    short drop; /* it falls onto the target from this high over it, faster and faster (0: thrown from the unit) */
 } kProps[] = {
     {"Tutankoopa", 1, 5, 0, 40, 30, 50},
     {"General Guy", 1, 1, 0, 30, 40, 118},
     {"Shy Stack", 1, 0, 0, 50, 8, 116},
+    {"Goomba King", 2, 0, 0, 0, 0, 99, .drop = 190},
 };
 
 /* the unit's move throws something: its flight starts now, `frames` long, at the target */
@@ -568,6 +580,11 @@ int portPm64BossProp(const BattleUnit* unit, int* sprite, int* palette, int* row
     off[0] = rt->propTo[0] * t;
     off[1] = lift + (rt->propTo[1] - lift) * t + 4.0f * arc * t * (1.0f - t);
     off[2] = rt->propTo[2] * t + 1.0f;
+    if (kProps[i].drop > 0) {
+        off[0] = rt->propTo[0];
+        off[1] = rt->propTo[1] + (float)kProps[i].drop * (1.0f - t * t);
+        off[2] = rt->propTo[2];
+    }
     {
         /* (tests: its flight, bossfx_check.h) */
         float w[3];
@@ -685,9 +702,11 @@ static void bossKey(const BattleUnit* unit, const char* key, int frames);
 
 #define BOSS_TARGETS                                                                                               \
     (TARGET_CLASS_NO_TREE_OR_SWITCH | TARGET_CLASS_NO_SYSTEM_UNIT | TARGET_CLASS_NO_OWN_ALLIANCE | TARGET_CLASS_NO_SELF | \
-     TARGET_CLASS_MAIN_PARTS | TARGET_CLASS_NO_PARTNER) /* (PM64's enemies attack Mario alone: SetTargetActor \
-     ACTOR_PLAYER. Not TARGET_CLASS_ONLY_MARIO: the PC build's versus rule in _btlSamplingEnemy drops a Mario on \
-     the sampled side, which for an enemy's weapon is the only Mario there, so no move ever found a target) */
+     TARGET_CLASS_MAIN_PARTS | TARGET_CLASS_NO_PARTNER) /* (PM64's enemies attack Mario alone. Not            \
+                                                           TARGET_CLASS_ONLY_MARIO: the PC build's versus rule in \
+                                                           _btlSamplingEnemy drops a Mario on the sampled side, \
+                                                           which for an enemy's weapon is the only Mario there, so \
+                                                           no move ever found a target) */
 
 static void weaponFor(BattleWeapon* w, const BossMove* m, int partner) {
     memset(w, 0, sizeof(*w));
@@ -699,7 +718,7 @@ static void weaponFor(BattleWeapon* w, const BossMove* m, int partner) {
     w->bingoSlotChance = 1;
     w->reserved_1B = 1;
     w->hpDamageFn = weaponGetPowerDefault;
-    w->hpDamageWork[0] = bossPower(m->power); /* post-game: PM64's power + 2 (a story enemy's: set where it's met) */
+    w->hpDamageWork[0] = hitPower(m, m->power, 0); /* post-game: PM64's power + 2 (a story enemy's: set where it's met) */
     w->targetClassFlags =
         BOSS_TARGETS | (m->kind == MV_ALL || m->kind == MV_QUAKE ? TARGET_CLASS_MULTIPLE : TARGET_CLASS_SINGLE);
     w->targetPropertyFlags = TARGET_PROP_START_OPPOSING_SIDE | (m->kind == MV_QUAKE ? TARGET_PROP_NO_FLOATING : 0);
@@ -723,7 +742,7 @@ static void weaponFor(BattleWeapon* w, const BossMove* m, int partner) {
     w->counterResistFlags = (m->kind == MV_JUMP || m->kind == MV_RUSH || m->kind == MV_POUND || m->kind == MV_SLAM)
                                 ? 0
                                 : COUNTER_RESIST_ALL;
-    /* engine 2: its element (EL_* is TTYD's ELEMENT_* order), the status it gives, the partner hit too */
+    /* engine 2: its element (EL_*, in TTYD's order), the status it gives, the partner hit too */
     w->element = (m->element > 0 && m->element <= EL_SHOCK) ? m->element : ELEMENT_NORMAL;
     if (m->element == EL_ICE) {
         w->special &= ~SPECIAL_SHATTERS_FREEZE;
@@ -855,8 +874,7 @@ static int usable(const BattleUnit* unit, int b, int i) {
         return countUnits(unit, b, 0, -1) > 0;
     }
     if (m->kind == MV_BARRIER) {
-        /* (from its second turn, while its barrier is down: final_bowser_1.c EVS_TakeTurn_Inner, AVAR_TurnCount
-           > 1 and not ACTOR_EVENT_FLAG_STAR_ROD_ENCHANTED) */
+        /* (from its second turn, while its barrier is down) */
         return !rtOf(unit)->barrier && unit->work[UW_TURN] >= 2;
     }
     if (m->kind == MV_HEAL) {
@@ -894,9 +912,8 @@ static int chanceOk(const BattleUnit* unit, const BossMove* m) {
     return 0;
 }
 
-/* the barrier goes up (PM64 final_bowser_1.c EVS_TakeTurn_Inner): the first time on its second turn (turn 2:
- * MSG_CH8_0084 and EVS_Move_UseStarRod, always); after that by the turns since it last broke (AVAR_TurnsSinceStarBeam:
- * 1 or 2: never, 3: 15 in 100, more: 75 in 100) */
+/* the barrier goes up: the first time on its second turn, always and with a line; after that by the turns since
+ * it last broke (1 or 2: never, 3: 15 in 100, more: 75 in 100) */
 static int barrierChance(const BattleUnit* unit, int i) {
     const BossRt* rt = rtOf(unit);
     const int since = (int)unit->work[UW_TURN] - rt->brokeTurn;
@@ -1004,29 +1021,67 @@ static int rooted(const BattleUnit* unit) {
     return b >= 0 && kBosses[b].vine != 0;
 }
 
+#define HEAD_SINK 3.0f  /* (boss_contact_aurora.c's: feet this far into what they land on) */
+#define HEAD_INSET 6.0f /* (... and a spot this far inside the front) */
 #define FLOOR_SLACK PM64_FLOOR_SLACK /* (pm64_foes.h: the floor rule, the PM64 enemies' too) */
 
 static const BattleUnit* sTouchFit[BATTLE_UNIT_MAX]; /* the units touchFit has done (cleared with the fight) */
 static float sTouchTall[BATTLE_UNIT_MAX];            /* how tall each was drawn then */
 static float sTouchGrow[BATTLE_UNIT_MAX];            /* and how much over its box */
+static float sTouchSize[BATTLE_UNIT_MAX];            /* and its size (it unfolds as the fight opens; Huff N. Puff's) */
+static signed char sTouchForm[BATTLE_UNIT_MAX];      /* the shape it had (a copy's changes) */
+static struct {
+    signed char on, told;
+    float ahead, up; /* the middle of its head, as part->hitBaseOffset */
+    float eyes;      /* its face's height: what the Tattle's target is laid over */
+} sHead[BATTLE_UNIT_MAX];
 
 /* touched on what's drawn (port/include/port/boss_contact.h): its size in PM64's table is its hit box there, often
  * less than its picture (Tubba Blubba's 64 of 127, Bowser's 112 of 150), so a jump landed in his throat. On its first
  * draw standing, and again as it stands much taller or lower than then (a Koopa Bro. on his back): its spot, where
- * partners stop and its shadow */
-static void touchFit(const BattleUnit* unit, int slot, float hi) {
+ * partners stop and its shadow.
+ * And from its outline: a head is narrower than the body under it (the Goomba King's box's front is in the air beside
+ * his crown), so what comes down onto it aims at the middle of its head (hitPosPost), the cursor and the status icons
+ * stand over that, and the spot in front, a hammer's, is on its body there. */
+static void touchFit(const BattleUnit* unit, int slot, float hi, const Pm64Shape* shape, float perPx, float baseY) {
     const int b = bossOfUnit(unit);
     BattleUnitPart* part = BtlUnit_GetPartsPtr((BattleUnit*)unit, 1);
     const float tall = hi - unit->position.y;
     float grow;
+    /* (a hit spot is times the unit's size, and it's drawn at that size) */
+    const float by = unit->sizeMultiplier > 0.05f ? 1.0f / unit->sizeMultiplier : 1.0f;
+    const float base = baseY - unit->position.y;
     int first;
-    if (b < 0 || rooted(unit) || rtOf(unit)->move >= 0 || part == NULL || unit->height <= 0 || tall < 8.0f ||
-        (sTouchFit[slot] == unit && fabsf(tall - sTouchTall[slot]) < sTouchTall[slot] * 0.25f)) {
+    if (b < 0 || rtOf(unit)->move >= 0 || part == NULL || unit->height <= 0 || tall < 8.0f ||
+        (sTouchFit[slot] == unit && sTouchForm[slot] == b && fabsf(perPx - sTouchSize[slot]) < sTouchSize[slot] * 0.04f &&
+         fabsf(tall - sTouchTall[slot]) < sTouchTall[slot] * 0.25f)) {
         return;
     }
     first = sTouchFit[slot] != unit;
     sTouchFit[slot] = unit;
+    sTouchForm[slot] = (signed char)b;
     sTouchTall[slot] = tall;
+    sTouchSize[slot] = perPx;
+    sHead[slot].on = sHead[slot].told = 0;
+    if (shape != NULL && perPx > 0.0f) {
+        sHead[slot].on = 1;
+        sHead[slot].ahead = shape->headAhead * perPx * by;
+        sHead[slot].up = (base + shape->headUp * perPx) * by - HEAD_SINK;
+        sHead[slot].eyes = (base + shape->headUp * perPx * 0.65f) * by;
+        part->hitCursorBaseOffset.x = sHead[slot].ahead;
+        part->hitCursorBaseOffset.y = (base + shape->headUp * perPx) * by;
+        ((BattleUnit*)unit)->statusIconOffset[0] = (s16)(6.0f - sHead[slot].ahead);
+        ((BattleUnit*)unit)->statusIconOffset[1] = (s16)part->hitCursorBaseOffset.y;
+        if (bossLog()) {
+            printf("[pm64] %s: its head as drawn %.0f ahead, %.0f up; its front %.0f ahead\n", kBosses[b].english,
+                   sHead[slot].ahead, part->hitCursorBaseOffset.y, shape->front * perPx * by);
+            fflush(stdout);
+        }
+    }
+    if (rooted(unit)) {
+        sTouchGrow[slot] = 1.0f;
+        return; /* (what stands in front of it is its vine) */
+    }
     grow = tall / (float)unit->height;
     grow = grow < 1.05f ? 1.0f : grow > 2.0f ? 2.0f : grow;
     if (first) {
@@ -1034,6 +1089,23 @@ static void touchFit(const BattleUnit* unit, int slot, float hi) {
     }
     part->hitBaseOffset.x = (float)unit->width * 0.3f * grow;
     part->hitBaseOffset.y = tall * 0.83f;
+    if (sHead[slot].on) {
+        /* (on its body: no further ahead than its front, no higher than it reaches there) */
+        const float front = shape->front * perPx - HEAD_INSET;
+        float up;
+        int col;
+        if (part->hitBaseOffset.x > front) {
+            part->hitBaseOffset.x = front > 0.0f ? front : 0.0f;
+        }
+        col = (int)floorf(part->hitBaseOffset.x / perPx) + PM64_SHAPE_HALF;
+        up = col >= 0 && col < 2 * PM64_SHAPE_HALF && shape->up[col] > 0 ? base + (float)shape->up[col] * perPx - HEAD_SINK
+                                                                      : 0.0f;
+        if (up > 0.0f && up < part->hitBaseOffset.y) {
+            part->hitBaseOffset.y = up;
+        }
+        part->hitBaseOffset.x *= by;
+        part->hitBaseOffset.y *= by;
+    }
     if (first) {
         part->shadowSize = (s16)portBossShadowSize((float)unit->width * grow);
     }
@@ -1046,7 +1118,8 @@ static void touchFit(const BattleUnit* unit, int slot, float hi) {
 }
 
 /* where a unit's body is drawn (world y, its lowest and highest pixel), from its draw (pm64_enemy_pc.c) */
-void portPm64BossNoteDrawn(const BattleUnit* unit, float lo, float hi) {
+void portPm64BossNoteDrawn(const BattleUnit* unit, float lo, float hi, const Pm64Shape* shape, float perPx,
+                           float baseY) {
     int i, slot = -1;
     for (i = 0; i < BATTLE_UNIT_MAX && slot < 0; i++) {
         slot = sDrawnUnit[i] == unit ? i : slot;
@@ -1064,7 +1137,7 @@ void portPm64BossNoteDrawn(const BattleUnit* unit, float lo, float hi) {
     sDrawnUnit[slot] = unit;
     sDrawnLo[slot] = lo;
     sDrawnHi[slot] = hi;
-    touchFit(unit, slot, hi);
+    touchFit(unit, slot, hi, shape, perPx, baseY);
     portBossFxPm64Lowest(unit, lo);
     /* (the most it has hung below its point in any row so far: a landing row drawn lower than the one it was in when
        its landing height was asked for once still sank it) */
@@ -1081,6 +1154,50 @@ void portPm64BossNoteDrawn(const BattleUnit* unit, float lo, float hi) {
             printf("[pm64] floorcheck: %s move %d: at y %.0f, drawn %.0f..%.0f: BELOW THE FLOOR\n", kBosses[b].english,
                    m + 1, unit->position.y, lo, hi);
             fflush(stdout);
+        }
+    }
+}
+
+/* BtlUnit_GetHitPos, after: a jump on a boss comes down on the middle of its head, and the Tattle's target (and its
+ * rating) is laid over its face; what strikes from in front keeps the spot there, and so does the place a jump takes
+ * off from (gPortTakeoffPos: a wide body is still in front of him) */
+extern int gPortTakeoffPos; /* (battle_event_cmd.c) */
+extern int gPortAcSetupId;  /* (ac_help_check_pc.c: the action command set up last) */
+#define AC_TATTLE 21        /* (ac_table.c's id) */
+enum { AIM_FRONT, AIM_HEAD, AIM_FACE };
+static int aimOf(const BattleWeapon* w) {
+    if (w == NULL || gPortTakeoffPos) {
+        return AIM_FRONT;
+    }
+    return (w->targetPropertyFlags & TARGET_PROP_JUMPLIKE) ? AIM_HEAD
+           : w->hpDamageFn == NULL && gPortAcSetupId == AC_TATTLE ? AIM_FACE
+                                                                         : AIM_FRONT;
+}
+
+static void hitPosPost(BattleUnit* unit, BattleUnitPart* part, f32* x, f32* y, f32* z) {
+    int i, aim;
+    (void)z;
+    if (unit == NULL || part == NULL || _battleWorkPointer == NULL || bossOfUnit(unit) < 0) {
+        return;
+    }
+    for (i = 0; i < BATTLE_UNIT_MAX && sTouchFit[i] != unit; i++) {
+    }
+    if (i == BATTLE_UNIT_MAX || !sHead[i].on ||
+        (aim = aimOf(BattleGetSelectWeapon(_battleWorkPointer))) == AIM_FRONT) {
+        return;
+    }
+    *x += (f32)_battleWorkPointer->alliances[unit->alliance].attackDirection *
+          (sHead[i].ahead - part->hitBaseOffset.x) * unit->sizeMultiplier;
+    *y += ((aim == AIM_FACE ? sHead[i].eyes : sHead[i].up) - part->hitBaseOffset.y) * unit->sizeMultiplier;
+    if (aim == AIM_FACE && bossLog() && !sHead[i].told) {
+        sHead[i].told = 1;
+        printf("[pm64] %s: the Tattle's target %.0f ahead, %.0f up, over its face\n", kBosses[bossOfUnit(unit)].english,
+               (unit->position.x - *x), *y - unit->position.y);
+        fflush(stdout);
+        if (portBossContactOn() == 2) {
+            char name[40];
+            snprintf(name, sizeof(name), "spot_tattle_%d", (int)unit->unitId);
+            portShotRequestIn(name, 40);
         }
     }
 }
@@ -1125,16 +1242,16 @@ static int actionNow(void) {
     return a != NULL ? (int)a->attackEventId : 0;
 }
 
-/* The tower topples, at the hit that topples it (PM64 fake_bowser.c EVS_Broadcast_ToppleHit, BOSS_CMD_TOPPLE_HIT):
- * all of it at once, here, so no later hit or event sees it half fallen. Each brother in it is on his back 2 turns
- * at defence 0 and his home is his place on the ground again; one already on his back beside it (a lone brother
- * flipped) isn't in it and keeps his own turns. The fall itself is shown by the next damage event's afterhit
- * (evt_pm64boss_toppling); the rest of the same action (a hit-all's later targets, a multi-hit's later hits) passes
- * the fallen ones by, as PM64's tower is one target. Before (a playtest's freeze, 0.7.0: a hit-all on the tower with
- * a brother flipped beside it) the hit only set a flag and the collapse ran later, in whichever brother's damage
- * event got there first: the tower still stood for the action's later hits, and that one event moved the other
- * brothers down one after another while their own hit reactions still ran and walked them back to their old places
- * in the tower (the same unit's move state, two events), or stopped halfway if the event was cut. */
+/* The tower topples, at the hit that topples it: all of it at once, here, so no later hit or event sees it half
+ * fallen. Each brother in it is on his back 2 turns at defence 0 and his home is his place on the ground again;
+ * one already on his back beside it (a lone brother flipped) isn't in it and keeps his own turns. The fall itself
+ * is shown by the next damage event's afterhit (evt_pm64boss_toppling); the rest of the same action (a hit-all's
+ * later targets, a multi-hit's later hits) passes the fallen ones by, as PM64's tower is one target. Before (a
+ * playtest's freeze, 0.7.0: a hit-all on the tower with a brother flipped beside it) the hit only set a flag and
+ * the collapse ran later, in whichever brother's damage event got there first: the tower still stood for the
+ * action's later hits, and that one event moved the other brothers down one after another while their own hit
+ * reactions still ran and walked them back to their old places in the tower (the same unit's move state, two
+ * events), or stopped halfway if the event was cut. */
 static void towerTopple(void) {
     int i;
     sTower.up = 0;
@@ -1142,7 +1259,7 @@ static void towerTopple(void) {
     sTower.falling = 1;
     sTower.placed = 0;
     sTower.sayOver = 0;
-    sTower.saidOver = 0; /* (fake_bowser.c EVS_Broadcast_ToppleHit clears AFLAG_Boss_Dialogue_WereGoingOver) */
+    sTower.saidOver = 0; /* (the next tower may say its tipping line again) */
     sTower.fellIn = actionNow();
     for (i = 0; i < BATTLE_UNIT_MAX; i++) {
         sRt[i].fell = 0;
@@ -1178,11 +1295,11 @@ static void towerLanded(void) {
     }
 }
 
-/* a tower brother's turn (PM64 fake_bowser.c EVS_KoopaBros_TakeTurn): on its back it waits (its first turn) and
- * gets up (its second); in the tower only the top one moves (the Spin Attack for the tower's height); with no
- * tower, two or more standing build one; one standing beside a tower joins it (EVS_TryJoiningTower) on top.
- * The tower spins once a round, whoever is on top when it does. -1: it rests; 0: its move as usual; 1: it builds
- * the tower first; 2: it joins the tower first, then rests (the tower has spun this round) */
+/* a tower brother's turn (PM64): on its back it waits (its first turn) and gets up (its second); in the tower
+ * only the top one moves (the Spin Attack for the tower's height); with no tower, two or more standing build one;
+ * one standing beside a tower joins it on top. The tower spins once a round, whoever is on top when it does. -1:
+ * it rests; 0: its move as usual; 1: it builds the tower first; 2: it joins the tower first, then rests (the
+ * tower has spun this round) */
 static int towerTurn(BattleUnit* unit, int b) {
     BossRt* rt = rtOf(unit);
     int i, standing = 0;
@@ -1190,15 +1307,15 @@ static int towerTurn(BattleUnit* unit, int b) {
     towerLanded();
     if (rt->toppled > 0) {
         if (--rt->toppled == 0) {
-            rt->gotUp = 1; /* (BOSS_CMD_TRY_GET_UP: a hop, back to its idle and its defence) */
+            rt->gotUp = 1; /* (it gets up: a hop, back to its idle and its defence) */
             setDefence(b, ownDefence(b));
         }
         return -1;
     }
     if (sTower.up) {
         if (towerPlace(unit) < 0 && sTower.height < 4) {
-            /* (EVS_TryJoiningTower: a brother back on his feet leaps onto the tower; it steadies, and its new top
-               spins for the new height if it hasn't spun this round) */
+            /* (a brother back on his feet leaps onto the tower; it steadies, and its new top spins for the new
+             * height if it hasn't spun this round) */
             sTower.ids[(int)sTower.height] = (short)unit->unitId;
             sTower.ground[(int)sTower.height][0] = unit->homePosition.x;
             sTower.ground[(int)sTower.height][1] = unit->homePosition.y;
@@ -1218,7 +1335,7 @@ static int towerTurn(BattleUnit* unit, int b) {
         if (towerPlace(unit) != sTower.height - 1 || sTower.spun == roundNow()) {
             return -1;
         }
-        sTower.tipped = 0; /* (BOSS_CMD_STABLE: a tipping tower steadies) */
+        sTower.tipped = 0; /* (a tipping tower steadies) */
         sTower.saidOver = 0;
         sTower.spun = roundNow();
         return 0;
@@ -1233,9 +1350,9 @@ static int towerTurn(BattleUnit* unit, int b) {
 
 static void formTattle(int self, int b); /* (below: Goombella's Tattle of it, the shape's own from the ROM) */
 
-/* the unit plays as unit f now (a copy: MV_COPY), or as itself (f -1): the shape's defence, what touching it does,
- * whether it flies, and its moves' counts afresh (each shape has its own move list). Its HP stays its own: the copy
- * and the one it copies share it (PM64 lee.c SetEnemyHP each way). */
+/* the unit plays as unit f now (a copy: MV_COPY), or as itself (f -1): the shape's defence, what touching it
+ * does, whether it flies, and its moves' counts afresh (each shape has its own move list). Its HP stays its own:
+ * the copy and the one it copies share it. */
 static void formSet(BattleUnit* unit, int f) {
     BossRt* rt = rtOf(unit);
     const int self = bossOfParams(unit->kindParams);
@@ -1423,9 +1540,7 @@ USER_FUNC(evt_pm64boss_pick) {
     rt->reverted = 0;
     reachLog(unit, b);
     if (rt->form > 0 && rt->formLeft-- <= 0) {
-        /* a copy's time is up: it falls back to itself, and its phase-3 move follows at once (lee.c: each copy's
-           EVS_HandlePhase, AVAR_FormDuration spent, EVS_Lee_LoseDisguise and AVAL_State_ReadyToTackle; Lee's
-           EVS_TakeTurn then EVS_Attack_FlyingTackle) */
+        /* a copy's time is up: it falls back to itself, and its phase-3 move follows at once */
         const int was = b;
         b = bossOfParams(unit->kindParams);
         formSet(unit, -1);
@@ -1540,7 +1655,7 @@ USER_FUNC(evt_pm64boss_pick) {
     }
     rt->lastTurn[i] = (short)unit->work[UW_TURN];
     if (!pre) {
-        /* the next turn's move: this one's follow-up (PM64's AVAR_NextMove) */
+        /* the next turn's move: this one's follow-up */
         unit->work[UW_FORCE] = m->after1 > 0 && m->afterN > 0 && rt->uses[i] >= m->afterN ? m->after1 : m->next1;
     }
     /* its power now: the tower's height (the Spin Attack), or less as its HP goes (byHp); a copy's by the copied
@@ -1561,12 +1676,12 @@ USER_FUNC(evt_pm64boss_pick) {
     /* (a slam with its companions: + perMate for each one standing, Huff N. Puff's Group Slam) */
     power += m->perMate * countUnits(unit, b, 0, -1);
     if (rt->barrier && !m->flat && m->kind < MV_HEAL) {
-        /* (the Star Rod's power doubles its attacks: final_bowser_2.c DMG_BOOSTED_*, 8 -> 16, 10 -> 20; in a scaled
-           fight x 1.5, 8 -> 12, 10 -> 15: a level-25 Mario's 45 HP lost to the doubled hits) */
+        /* (the Star Rod's power doubles its attacks: 8 -> 16, 10 -> 20; in a scaled fight x 1.5, 8 -> 12, 10 ->
+         * 15: a level-25 Mario's 45 HP lost to the doubled hits) */
         power = sScale > 0 ? power * 3 / 2 : power * 2;
     }
     if (p->home == 0 && m->kind < MV_HEAL) {
-        sWeapons[b][i].hpDamageWork[0] = bossPower(power);
+        sWeapons[b][i].hpDamageWork[0] = hitPower(m, power, 1);
     }
     if (p->home == 0 && m->kind == MV_HEAL && sScale > 0) {
         power = scaled(power * 2 / 5, 1); /* (written as PM64's x 2.5: back to PM64's, then scaled) */
@@ -1713,18 +1828,25 @@ USER_FUNC(evt_pm64boss_fallen) {
     BattleUnit* unit = BattleGetUnitPtr(_battleWorkPointer, BattleTransID(event, evtGetValue(event, args[0])));
     const int b = unit != NULL ? bossOfUnit(unit) : -1;
     int next;
-    (void)isFirstCall;
     evtSetValue(event, args[1], 0);
     if (b < 0 || (next = kBosses[b].spawn1 - 1) < 0 || next >= BOSSES) {
         return EVT_RETURN_DONE;
     }
-    /* after the damage's reaction (each hit restarts the damage event, and a hit before the attack's last waits
-       for its end, so this runs once the attack is over); bossDamagePre marked it (UW_GONE 1) and kept it at
-       1 HP or more: it flees, it isn't beaten */
+    /* after the damage's reaction; bossDamagePre marked it (UW_GONE 1) and kept it at 1 HP or more: it flees, it isn't
+       beaten */
     if (unit->work[UW_GONE] != 1) {
         return EVT_RETURN_DONE;
     }
+    /* that attack may have more last hits to come (Patty's rings, one after another): each deletes this event and
+       starts it anew, and a hand-off cut short never comes again. So it's begun only after the attack's own end, as the
+       game's bosses do for a scene (Magnus's, the Gold Fuzzy's) */
+    if (btlevtcmd_WaitAttackEnd(event, isFirstCall) == EVT_RETURN_BLOCK) {
+        return EVT_RETURN_BLOCK;
+    }
+    printf("[pm64] boss: %s's place is taken by %s, the attack over\n", kBosses[b].english, kBosses[next].english);
+    fflush(stdout);
     unit->work[UW_GONE] = 2;
+    unit->damageEventCode = NULL; /* (nothing that still strikes it, a blast left over, cuts the hand-off short) */
     evtSetValue(event, args[1], (EvtWord)(intptr_t)&sSpawn[next]);
     evtSetValue(event, args[2], kBosses[b].walk);
     evtSetValue(event, args[3], kBosses[next].walk);
@@ -1747,7 +1869,7 @@ enum {
     BS_BARRIER0, BS_BARRIER1, BS_EXIT, BS_SWARM0, BS_SWARM1, BS_SWARM2, BS_SWARM3, BS_FLIP, BS_GO
 };
 
-/* the loops a move started with no game sound to stop them (SOUND_BOWSER_FIRE_BREATH_LOOP, SOUND_HEAVY_WIND_LOOP):
+/* the loops a move started with no game sound to stop them (SOUND_BOWSER_FIRE_LOOP, SOUND_STORM_WIND_LOOP):
  * stopped as the move ends, the unit falls or its slot is reset (and by portPm64SfxBattleEnd), never left to the
  * sound player's own cap */
 static char sBossLoops[4][64];
@@ -1932,8 +2054,7 @@ static void setOut3(EventEntry* event, int n, const float v[3]) {
 }
 
 /* in: the summoner, 0 its move's (MV_SUMMON) or 1 its with1 (a new phase's companions); out: the next one to
- * bring in (its setup, 0 none), its home, how it comes in. PM64: crystal_king.c EVS_Move_SummonBits (the Bits
- * that are gone come back), tutankoopa.c EVS_Move_SummonChomp. */
+ * bring in (its setup, 0 none), its home, how it comes in. */
 USER_FUNC(evt_pm64boss_nextsummon) {
     EvtWord* args = event->args;
     BattleUnit* unit = ARG_UNIT(0);
@@ -1977,8 +2098,7 @@ USER_FUNC(evt_pm64boss_nextsummon) {
     return EVT_RETURN_DONE;
 }
 
-/* in: the unit; out: its next clone to make (setup, 0 none) and where it goes (PM64 crystal_king.c
- * EVS_Move_MakeClones: two copies beside him, ACTOR_EVENT_FLAG_ILLUSORY) */
+/* in: the unit; out: its next clone to make (setup, 0 none) and where it goes (two copies beside him) */
 USER_FUNC(evt_pm64boss_nextclone) {
     EvtWord* args = event->args;
     BattleUnit* unit = ARG_UNIT(0);
@@ -2154,13 +2274,14 @@ USER_FUNC(evt_pm64boss_morehits) {
         rtOf(unit)->hitsLeft = 0;
         more = 0;
     }
-    if (more) {
+    {
         /* (each hit after the first `rise` stronger: The Master's Strike Twice 5 then 6, Thrice 5, 6, 7) */
-        const int b = bossOfUnit(unit);
+        const int b = unit != NULL ? bossOfUnit(unit) : -1;
         const int i = b >= 0 ? rtOf(unit)->move : -1;
-        if (i >= 0 && kBosses[b].moves[i].rise != 0 && kBosses[b].home == 0) {
-            rtOf(unit)->power0 = (short)(rtOf(unit)->power0 + kBosses[b].moves[i].rise);
-            sWeapons[b][i].hpDamageWork[0] = bossPower(rtOf(unit)->power0);
+        const BossMove* const m = i >= 0 && kBosses[b].home == 0 ? &kBosses[b].moves[i] : NULL;
+        if (m != NULL && ((more && m->rise != 0) || manyHits(m))) {
+            rtOf(unit)->power0 = (short)(rtOf(unit)->power0 + (more ? m->rise : 0));
+            sWeapons[b][i].hpDamageWork[0] = hitPower(m, rtOf(unit)->power0, 0);
         }
     }
     evtSetValue(event, args[2], more);
@@ -2265,12 +2386,11 @@ USER_FUNC(evt_pm64boss_windup) {
             frames = PM64_FRAMES(m->windup);
         }
         sheetShot(unit, 0, m->fx == FX_BLOCK ? frames - 8 : frames / 2 > 4 ? frames / 2 : 4);
-        /* its PM64 sound as the wind-up starts (ROM only); the Koopa Bros.' tower spins up by its height
-           (common_koopa_bros.inc.c BOSS_CMD_SPIN_ATTACK: SOUND_KOOPA_BROS_TOWER_SPIN_3 at 4, _2 at 3, _1 at 2) */
+        /* its PM64 sound as the wind-up starts (ROM only); the Koopa Bros.' tower spins up by its height */
         if (kBosses[b].tower && sTower.up && sTower.height >= 2) {
-            bossSnd(unit, sTower.height >= 4   ? "SOUND_KOOPA_BROS_TOWER_SPIN_3"
-                          : sTower.height == 3 ? "SOUND_KOOPA_BROS_TOWER_SPIN_2"
-                                               : "SOUND_KOOPA_BROS_TOWER_SPIN_1",
+            bossSnd(unit, sTower.height >= 4   ? "SOUND_BROTHERS_STACK_FULL"
+                          : sTower.height == 3 ? "SOUND_BROTHERS_STACK_FASTER"
+                                               : "SOUND_BROTHERS_STACK_SLOW",
                     NULL);
         } else if (m->wind != NULL) {
             bossSnd(unit, m->wind, NULL);
@@ -2299,7 +2419,8 @@ USER_FUNC(evt_pm64boss_release) {
     return EVT_RETURN_DONE;
 }
 
-/* in: the unit: its row once the hit has landed (a move's post: PostExhale, ExitShell), if it has one */
+/* in: the unit: its row once the hit has landed (a move's post: after the breath, out of the shell), if it has
+ * one */
 USER_FUNC(evt_pm64boss_post) {
     EvtWord* args = event->args;
     BattleUnit* unit = ARG_UNIT(0);
@@ -2311,9 +2432,8 @@ USER_FUNC(evt_pm64boss_post) {
     return EVT_RETURN_DONE;
 }
 
-/* in: the unit; out: the frames the stage takes to darken for its move (0: it doesn't). PM64 huff_n_puff.c
- * EVS_Attack_GroundLightning SetBackgroundAlpha 0 -> 200 over 60 frames; final_jr_troopa.c and general_guy.c's
- * lightning the same way */
+/* in: the unit; out: the frames the stage takes to darken for its move (0: it doesn't): 60 for Huff N. Puff's
+ * Ground Lightning, Jr. Troopa's and General Guy's lightning the same way */
 USER_FUNC(evt_pm64boss_darken) {
     EvtWord* args = event->args;
     BattleUnit* unit = ARG_UNIT(0);
@@ -2371,8 +2491,7 @@ USER_FUNC(evt_pm64boss_movemsg) {
 
 
 /* in: the unit; out: its line at this turn's start (its first turn's, or the first below its lowAt; 0 none), its
- * talk row (-1: as it is). PM64 final_jr_troopa.c: MSG_CH8_005D (EVS_HandlePhase, the first time), MSG_CH8_0060
- * (EVS_TakeTurn, the first turn under 15 HP) */
+ * talk row (-1: as it is) */
 USER_FUNC(evt_pm64boss_turnmsg) {
     EvtWord* args = event->args;
     BattleUnit* unit = ARG_UNIT(0);
@@ -2427,9 +2546,8 @@ USER_FUNC(evt_pm64boss_getup) {
     return EVT_RETURN_DONE;
 }
 
-/* in: the unit; out: the next brother to climb into the tower it builds (-1 done) and his place. PM64
- * fake_bowser.c EVS_TryFormingTower: the standing ones leap onto each other at the front one's place, the
- * builder on top */
+/* in: the unit; out: the next brother to climb into the tower it builds (-1 done) and his place. PM64: the
+ * standing ones leap onto each other at the front one's place, the builder on top */
 USER_FUNC(evt_pm64boss_towernext) {
     EvtWord* args = event->args;
     BattleUnit* unit = ARG_UNIT(0);
@@ -2514,10 +2632,8 @@ USER_FUNC(evt_pm64boss_towerfall) {
     return EVT_RETURN_DONE;
 }
 
-/* in: the unit, 0 (after a hit: the tower tips) or 1 (it has just gone up); out: the top brother (speaker) and his
- * line (0 none). PM64 fake_bowser.c: MSG_CH1_0109 by the top one as the tower tips (EVS_KoopaBros_HandleEvent,
- * once per tipping: AFLAG_Boss_Dialogue_WereGoingOver), MSG_CH1_010A by the top one once the tower first stands
- * (EVS_BuildTowerWithKoopa, AFLAG_Boss_Dialogue_HaveATaste) */
+/* in: the unit, 0 (after a hit: the tower tips) or 1 (it has just gone up); out: the top brother (speaker) and
+ * his line (0 none): one as the tower tips, once each time, one as it first stands */
 USER_FUNC(evt_pm64boss_towerline) {
     EvtWord* args = event->args;
     const int which = evtGetValue(event, args[1]);
@@ -2550,8 +2666,8 @@ USER_FUNC(evt_pm64boss_towerline) {
     return EVT_RETURN_DONE;
 }
 
-/* in: the unit; out: 1 it has just been flipped onto its back (a lone tower brother jumped on: PM64
- * common_koopa_bros.inc.c EVS_HandleEvent EVENT_FLIP_TRIGGER, toppled 2 turns at ToppledDefense 0) */
+/* in: the unit; out: 1 it has just been flipped onto its back (a lone tower brother jumped on: 2 turns at defence
+ * 0) */
 USER_FUNC(evt_pm64boss_flip) {
     EvtWord* args = event->args;
     BattleUnit* unit = ARG_UNIT(0);
@@ -2679,8 +2795,7 @@ USER_FUNC(evt_pm64boss_reverted) {
     return EVT_RETURN_DONE;
 }
 
-/* in: the unit: its barrier goes up (PM64 final_bowser_1.c EVS_StarRodCast: ACTOR_EVENT_FLAG_STAR_ROD_ENCHANTED,
- * BoostedDefense 99, its attacks the DMG_BOOSTED_* ones, recoloured) */
+/* in: the unit: its barrier goes up (defence 99, its attacks stronger, recoloured) */
 USER_FUNC(evt_pm64boss_barrier) {
     EvtWord* args = event->args;
     BattleUnit* unit = ARG_UNIT(0);
@@ -2698,8 +2813,7 @@ USER_FUNC(evt_pm64boss_barrier) {
 }
 
 /* in: the unit; out: 0 nothing, 1 a hit bounced off its barrier, 2 a Star Power special broke it; its line then
- * (0 none: the first time each, PM64 final_bowser_1.c MSG_CH8_0085 as an attack has no effect, final_bowser_2.c
- * MSG_CH8_00A7 as the Peach Beam breaks it), the barrier's hint (0 none: the first bounce) */
+ * (0 none: the first time each), the barrier's hint (0 none: the first bounce) */
 USER_FUNC(evt_pm64boss_barrierhit) {
     EvtWord* args = event->args;
     BattleUnit* unit = ARG_UNIT(0);
@@ -2814,10 +2928,10 @@ USER_FUNC(evt_pm64boss_nextclonegone) {
 }
 
 /* in: the unit, its clones just gone (a hit on him: pm64boss_afterhit); out: 1 he stands in a clone's place (he
- * traded places with one: evt_pm64boss_shuffle) and where his own is. A player's report (0.6.0, Android): hit while
- * his clones stood, he stayed in the clone's place; his next clones came out around it, one off the stage, and a
- * second trade put him there, stuck off to the side. PM64 has the three swap only while they all stand; with the
- * clones gone he goes back to his own place (crystal_king.c EVS_OnHit: his clones removed, he at his home). */
+ * traded places with one: evt_pm64boss_shuffle) and where his own is. A player's report (0.6.0, Android): hit
+ * while his clones stood, he stayed in the clone's place; his next clones came out around it, one off the stage,
+ * and a second trade put him there, stuck off to the side. PM64 has the three swap only while they all stand;
+ * with the clones gone he goes back to his own place. */
 USER_FUNC(evt_pm64boss_clonesgone) {
     EvtWord* args = event->args;
     BattleUnit* unit = ARG_UNIT(0);
@@ -3050,7 +3164,7 @@ static EVT_BEGIN(pm64boss_clones)
     RETURN
 EVT_END()
 
-/* it draws its companions in and heals LW(9) HP for each (PM64 huff_n_puff.c EVS_Move_HealOrSlam's inhale) */
+/* it draws its companions in and heals LW(9) HP for each (Huff N. Puff's inhale) */
 USER_FUNC(evt_pm64boss_healfx); /* (a heal's look: with the moves' looks, below) */
 
 static EVT_BEGIN(pm64boss_swallow)
@@ -3076,8 +3190,7 @@ static EVT_BEGIN(pm64boss_swallow)
 EVT_END()
 
 /* the tower goes up: each standing brother leaps into his place (or one joins it on top); the first time it
- * stands, the top one points (PointForward, his talkRow) and says MSG_CH1_010A (fake_bowser.c
- * EVS_BuildTowerWithKoopa: PointForward, a lens flare, Wait 20, ActorSpeak) */
+ * stands, the top one points (his talkRow), with a flash of light, and speaks */
 static EVT_BEGIN(pm64boss_build)
     LABEL(1)
     CALL(evt_pm64boss_towernext, BTL_UNIT_SELF, LW(3), LW(5), LW(6), LW(7))
@@ -3107,7 +3220,7 @@ static EVT_BEGIN(pm64boss_build)
 EVT_END()
 
 /* a turn it waits (a tower brother under the top one, one on its back, one that has just joined the tower);
- * getting up: a hop (PM64 common_koopa_bros.inc.c BOSS_CMD_TRY_GET_UP: a hop of 8 frames) */
+ * getting up: a hop of 8 frames */
 /* a mode's escort leaves once its boss has fallen (escortAlone): off the stage by the enemies' side, gone */
 static EVT_BEGIN(pm64boss_leave)
     CALL(evt_pm64boss_row, BTL_UNIT_SELF, -3)
@@ -3202,7 +3315,7 @@ static EVT_BEGIN(pm64boss_handoff2)
             CALL_CHILD(pm64boss_gone)
     END_SWITCH
     WAIT_FRAMES(10)
-    /* (its companions come in with it, side by side: a wave's twins, PM64 toy_tank.c's Left/Right formations) */
+    /* (its companions come in with it, side by side: a wave's twins) */
     SET_VALUE(LW(12), -1)
     IF_INT_NOT_EQUAL(LW(10), 0)
         BEGIN_SIBLING_EVENT_GET_ID(LW(12))
@@ -3254,10 +3367,9 @@ static EVT_BEGIN(pm64boss_afterhit)
             CALL(btlevtcmd_SetPos, BTL_UNIT_SELF, LW(5), LW(6), LW(7))
         END_IF
     END_IF
-    /* (PM64 fake_bowser.c BOSS_CMD_TOPPLE_HIT: each falls off in 20 frames, all together, a shake as the top one
-       lands. Each brother's fall is an inline event of its own, so a cut to this event (a later hit on this one)
-       never leaves the rest in the air; their homes are their places on the ground already (towerTopple), so
-       their own hit reactions walk them there too) */
+    /* (each falls off in 20 frames, all together, a shake as the top one lands. Each brother's fall is an inline
+     * event of its own, so a cut to this event (a later hit on this one) never leaves the rest in the air; their
+     * homes are their places on the ground already (towerTopple), so their own hit reactions walk them there too) */
     CALL(evt_pm64boss_toppling, BTL_UNIT_SELF, LW(0))
     IF_INT_EQUAL(LW(0), 1)
         LABEL(2)
@@ -3273,16 +3385,14 @@ static EVT_BEGIN(pm64boss_afterhit)
         WAIT_FRAMES(PM64_FRAMES(20))
         CALL(evt_btl_camera_shake_h, 0, 4, 0, 16, 0)
     END_IF
-    /* (the tower tips: the top one's "We're going over!!", fake_bowser.c EVS_KoopaBros_HandleEvent: Wait 30, the
-       tower unstable, ActorSpeak MSG_CH1_0109, Wait 20) */
+    /* (the tower tips: 30 frames, it sways, the top one speaks, 20 frames) */
     CALL(evt_pm64boss_towerline, BTL_UNIT_SELF, 0, LW(3), LW(0))
     IF_INT_NOT_EQUAL(LW(0), 0)
         WAIT_FRAMES(PM64_FRAMES(30))
         CALL(evt_msg_print, MSG_PRINT_BATTLE_UNIT, LW(0), 0, LW(3))
         WAIT_FRAMES(PM64_FRAMES(20))
     END_IF
-    /* (a lone brother jumped on flips onto his back: common_koopa_bros.inc.c EVENT_FLIP_TRIGGER, Hurt and a flip
-       over its 22 FlipPosOffsets frames, then IdleToppled) */
+    /* (a lone brother jumped on flips onto his back: hurt, a flip over in 22 frames, then on his back) */
     CALL(evt_pm64boss_flip, BTL_UNIT_SELF, LW(0))
     IF_INT_EQUAL(LW(0), 1)
         CALL(evt_pm64boss_row, BTL_UNIT_SELF, -4)
@@ -3292,9 +3402,8 @@ static EVT_BEGIN(pm64boss_afterhit)
         CALL(btlevtcmd_JumpPosition, BTL_UNIT_SELF, LW(0), LW(1), LW(2), PM64_FRAMES(22), -1)
         CALL(evt_pm64boss_row, BTL_UNIT_SELF, -1)
     END_IF
-    /* (its Star Rod barrier: an attack bounces off (final_bowser_1.c EVENT_ZERO_DAMAGE -> EVS_NoDamageHit in Mock;
-       the first time Bowser's taunt MSG_CH8_0085 and the hint); a Star Power special breaks it (final_bowser_2.c
-       EVENT_PEACH_BEAM: sparkles and a shimmer burst, Hurt, the first time MSG_CH8_00A7)) */
+    /* (its Star Rod barrier: an attack bounces off (he mocks; the first time his taunt and the hint); a Star
+     * Power special breaks it (sparkles and a burst of light, he is hurt, the first time a line)) */
     CALL(evt_pm64boss_barrierhit, BTL_UNIT_SELF, LW(0), LW(1), LW(2))
     IF_INT_EQUAL(LW(0), 2)
         CALL(btlevtcmd_snd_se, BTL_UNIT_SELF, STRING("SFX_ENM_BARRI_BARRIER_BREAK1"), EVT_NULLPTR, 0, EVT_NULLPTR)
@@ -3354,7 +3463,7 @@ static EVT_BEGIN(pm64boss_handoff)
     CALL(evt_btl_camera_set_zoom, 0, 150)
     CALL(evt_pm64boss_row, BTL_UNIT_SELF, 13) /* (PM64: Dizzy) */
     WAIT_FRAMES(40)
-    /* (PM64 tubbas_heart.c EVS_FleeFromBattle: ActorSpeak MSG_CH3_00C6, Dizzy) */
+    /* (it speaks, dizzy) */
     CALL(evt_pm64boss_line, BTL_UNIT_SELF, -1, LW(0))
     IF_INT_NOT_EQUAL(LW(0), 0)
         CALL(evt_msg_print, MSG_PRINT_BATTLE_UNIT, LW(0), 0, BTL_UNIT_SELF)
@@ -3481,7 +3590,7 @@ enum { FXP_WIND, FXP_GO, FXP_HIT, FXP_POST, FXP_HEAL };
 static const char* const kFxName[FX_COUNT] = {
     "none",   "fire_breath", "spit_fire", "fire_stream", "petit", "ice_bolt", "icy_breath",
     "spit_bits", "hurricane", "sky_bolt", "ground_bolts", "bulb_bolt", "rod_bolt", "rod_wave",
-    "spell", "staff_bolt", "bomb", "debris", "block", "shell_flare", "leech", "mallet"};
+    "spell", "staff_bolt", "bomb", "debris", "block", "shell_flare", "leech", "mallet", "goomnut"};
 
 /* its mouth (a hand, a staff's tip): `fwd` of its width in front of it, `up` of its height up */
 static void fxAt(const BattleUnit* u, float fwd, float up, float out[3]) {
@@ -3491,9 +3600,8 @@ static void fxAt(const BattleUnit* u, float fwd, float up, float out[3]) {
     out[2] = u->position.z + 5.0f;
 }
 
-/* a lightning bolt from one point to another (PM64 EFFECT_LIGHTNING_BOLT: TTYD's PokopiThunderN64, the same
- * effect pm64Beam draws Watt's bolts with), `frames` PM64 frames; ice: in white and ice blue (crystal_king.c
- * EVS_Attack_IceBolt's bolt colours) */
+/* a lightning bolt from one point to another (TTYD's PokopiThunderN64, the same effect pm64Beam draws Watt's
+ * bolts with), `frames` PM64 frames; ice: in white and ice blue (the Ice Bolt's) */
 static void fxBolt(const float a[3], const float b[3], int frames, float scale, int ice) {
     EffectEntry* e = effPokopiThunderN64Entry(2, PM64_FRAMES(frames), a[0], a[1], a[2], b[0], b[1], b[2], scale);
     if (ice && e != NULL && e->userdata != NULL) {
@@ -3504,9 +3612,8 @@ static void fxBolt(const float a[3], const float b[3], int frames, float scale, 
     }
 }
 
-/* a breath stream (PM64 EFFECT_FIRE_BREATH's puffs, 50 a frame apart, each 24 PM64 frames) from a mouth to a point,
- * growing to `scale`, in two colours (the puff's and its glow: crystal_king.c's icy breath white and ice blue,
- * huff_n_puff.c's cloud white) */
+/* a breath stream (50 puffs a frame apart, each 24 PM64 frames) from a mouth to a point, growing to `scale`, in
+ * two colours (the puff's and its glow: the Crystal King's white and ice blue, Huff N. Puff's cloud white) */
 static const int kIceBreath[6] = {220, 240, 255, 110, 180, 255};
 static const int kWindBreath[6] = {255, 255, 255, 170, 180, 200};
 static void fxBreath(float x, float y, float z, float tx, float ty, float tz, float scale, const int col[6]) {
@@ -3523,7 +3630,7 @@ static void fxBreath(float x, float y, float z, float tx, float ty, float tz, fl
     }
 }
 
-/* PM64 EFFECT_EMBERS where a fire lands (lava_piranha.c: 50 x 50, 40 of them, 55 frames) */
+/* embers where a fire lands (50 x 50, 40 of them, 55 frames) */
 static void fxEmbers(float x, float z, float size) {
     effFireSparkN64Entry(0, 40, PM64_FRAMES(55), x, 0.0f, z, 50.0f * size, 50.0f * size, size, 1.0f, 1.0f);
 }
@@ -3572,7 +3679,7 @@ static int fxTravel(int fx, int dflt) {
         case FX_SPIT_FIRE: return PM64_FRAMES(20);   /* (EFFECT_63 type 1: 20 frames to the target) */
         case FX_FIRE_STREAM: return PM64_FRAMES(16);
         case FX_PETIT: return PM64_FRAMES(20);
-        case FX_ICE_BOLT: return PM64_FRAMES(7);     /* (EVS_Attack_IceBolt: the bolt, Wait 7) */
+        case FX_ICE_BOLT: return PM64_FRAMES(7);     /* (the bolt, 7 frames) */
         case FX_ICY_BREATH: return PM64_FRAMES(20);
         case FX_HURRICANE: return PM64_FRAMES(40);
         case FX_SKY_BOLT:
@@ -3581,8 +3688,9 @@ static int fxTravel(int fx, int dflt) {
         case FX_BULB_BOLT: return PM64_FRAMES(4);
         case FX_GROUND_BOLTS: return PM64_FRAMES(30);
         case FX_ROD_WAVE: return PM64_FRAMES(10);
-        case FX_SPELL: return PM64_FRAMES(15);       /* (EFFECT_SHAPE_SPELL: 15 frames to the target) */
+        case FX_SPELL: return PM64_FRAMES(15);       /* (the shapes fly 15 frames to the target) */
         case FX_DEBRIS: return PM64_FRAMES(30);
+        case FX_GOOMNUT: return PM64_FRAMES(18);
         case FX_BLOCK: return PM64_FRAMES(20);       /* (kammy_koopa.c: the block falls in 20 frames) */
         default: return dflt;
     }
@@ -3598,16 +3706,15 @@ static void fireBall(const float a[3], const float t[3], float scale) {
                           a[1] + (t[1] - a[1]) * k, a[2] + (t[2] - a[2]) * k, scale);
 }
 
-/* Kammy's Block Drop (FX_BLOCK): PM64 kammy_koopa.c EVS_TakeTurn makes an Entity_Hammer1Block on her rod after 20
- * frames of gathered energy, grows it over 60 frames as it spins (BlockAppear: scale 0 to 1, a turn of
- * (1 - cos(scale pi)) 540 degrees), lifts it off the screen, then drops it from 200 over the target in 20 frames
- * (cubic in), where it breaks (DropBlock: the block's own hammer break, its pieces thrown out). Here it is TTYD's own
+/* Kammy's Block Drop (FX_BLOCK): in Paper Mario a hammer block appears on her rod after 20 frames of gathered
+ * energy, grows over 60 frames as it spins (one and a half turns there and back), rises off the screen, then
+ * drops from 200 over the target in 20 frames, faster and faster, and breaks into pieces. Here it is TTYD's own
  * Hammer block of the same rank, MOBJ_Lv1Block (25 across, PM64's size beside Mario), drawn as the field draws it
- * (mobjdrv.c: scale 10, its own colours), and its break eight small copies of it thrown out, falling and shrinking
- * away, with the game's puff (effKemuTestEntry, as effMObjBrokenEntry's): the map objects' own shards (effect
- * textures 56-58) are the field's, and in battle those slots hold other pictures (grey tiles). Before, only rocks
- * (GarekiN64) fell: no block was ever on the screen. One at a time; an effect of its own ("Pm64Block") so it lives
- * through the gaps between the move's phases. */
+ * (mobjdrv.c: scale 10, its own colours), and its break eight small copies of it thrown out, falling and
+ * shrinking away, with the game's puff (effKemuTestEntry, as effMObjBrokenEntry's): the map objects' own shards
+ * (effect textures 56-58) are the field's, and in battle those slots hold other pictures (grey tiles). Before,
+ * only rocks (GarekiN64) fell: no block was ever on the screen. One at a time; an effect of its own ("Pm64Block")
+ * so it lives through the gaps between the move's phases. */
 #define BLOCK_MODEL "MOBJ_Lv1Block"
 #define BLOCK_HOLD_MAX 900 /* (frames on her rod with no drop: a move cut short, gone) */
 #define BLOCK_PIECES 8
@@ -3623,6 +3730,16 @@ typedef struct {
     float vel[BLOCK_PIECES][4];   /* and their speeds */
 } Pm64BlockWork;
 static EffectEntry* sBlock;
+
+/* its work, while the effect is still it: a battle left with one up frees the effect, its entry then another one's, with
+   no word to us */
+static Pm64BlockWork* blockNow(void) {
+    if (sBlock != NULL && (sBlock->flags == 0 || sBlock->userdata == NULL || sBlock->type == NULL ||
+                           strcmp(sBlock->type, "Pm64Block") != 0)) {
+        sBlock = NULL;
+    }
+    return sBlock != NULL ? (Pm64BlockWork*)sBlock->userdata : NULL;
+}
 
 /* (the pieces' throw: out and up from the middle, a quarter of the block each; fixed, so every run is the same) */
 static const float kPieceOut[BLOCK_PIECES][3] = {{-1.6f, 3.4f, 0.4f}, {1.6f, 3.6f, -0.4f}, {-1.1f, 2.4f, -1.0f},
@@ -3728,8 +3845,8 @@ static void blockMain(EffectEntry* e) {
 static void blockStart(const float rod[3], int grow0, int growN) {
     EffectEntry* e;
     Pm64BlockWork* w;
-    if (sBlock != NULL) {
-        ((Pm64BlockWork*)sBlock->userdata)->state = 2; /* (an old one: gone) */
+    if ((w = blockNow()) != NULL) {
+        w->state = 2; /* (an old one: gone) */
         sBlock = NULL;
     }
     e = effEntry();
@@ -3754,10 +3871,9 @@ static void blockStart(const float rod[3], int grow0, int growN) {
 /* dropped from over `to` (its centre as it lands) in `frames` */
 static void blockFall(const float to[3], int frames) {
     Pm64BlockWork* w;
-    if (sBlock == NULL) {
+    if ((w = blockNow()) == NULL) {
         return;
     }
-    w = (Pm64BlockWork*)sBlock->userdata;
     w->state = 1;
     w->at = gp->retraceCount;
     w->fallN = frames > 1 ? frames : 1;
@@ -3771,8 +3887,8 @@ static void blockBreak(const float t[3]) {
     float p[3];
     int i;
     memcpy(p, t, sizeof(p));
-    if (sBlock != NULL) {
-        Pm64BlockWork* w = (Pm64BlockWork*)sBlock->userdata;
+    if (blockNow() != NULL) {
+        Pm64BlockWork* w = blockNow();
         if (w->state == 1) {
             memcpy(p, w->to, sizeof(p));
         }
@@ -3812,16 +3928,15 @@ static int bossFxStep(const BattleUnit* unit, int fx, int phase, const BattleUni
         t[2] = 5.0f;
     }
     if (phase == FXP_HEAL) {
-        /* PM64 EFFECT_RECOVER (and EFFECT_SPARKLES) over a boss that heals (final_jr_troopa.c EVS_Move_HealSelf,
-           crystal_king.c EVS_Move_Recover, final_bowser_2.c EVS_Recover, huff_n_puff.c EVS_Move_HealOrSlam) */
+        /* a glow and sparkles over a boss that heals */
         fxAt(unit, 0.0f, 1.0f, a);
         effRecoverHeartN64Entry(0, 3, a[0], a[1], a[2]);
         return 0;
     }
     switch (fx) {
         case FX_FIRE_BREATH:
-            /* final_bowser_1.c EVS_Attack_FireBreath: EFFECT_FIRE_BREATH from his mouth to 40 past the target, 20
-               up: 50 puffs a frame apart, each 24 frames (type 2; 0 under the Star Rod's power) */
+            /* fire breath from his mouth to 40 past the target, 20 up: 50 puffs a frame apart, each 24 frames
+             * (another kind under the Star Rod's power) */
             if (phase == FXP_GO && f == PM64_FRAMES(20) && getenv("TTYD_PM64_CUTMOVE") != NULL) {
                 /* tests ($TTYD_PM64_CUTMOVE=1, loopsfx_pm64_bowser_cut): he falls mid-breath; the loop must stop with him */
                 BattleUnit* self = (BattleUnit*)unit;
@@ -3851,9 +3966,8 @@ static int bossFxStep(const BattleUnit* unit, int fx, int phase, const BattleUni
             return phase == FXP_GO && f < PM64_FRAMES(25);
         case FX_SPIT_FIRE:
         case FX_FIRE_STREAM:
-            /* lava_piranha.c EVS_Attack_SpitFire / EVS_Attack_FireBreath: EFFECT_63 (TTYD's PacknBfireN64, the
-               Piranha boss's fire) type 1 a ball over 20 frames, type 0 a stream over 16 that lasts 40; EFFECT_EMBERS
-               where it lands */
+            /* fire (TTYD's PacknBfireN64, the Piranha boss's): a ball over 20 frames, or a stream over 16 that
+             * lasts 40; embers where it lands */
             if (phase == FXP_GO && f == 0) {
                 fxAt(unit, 0.4f, 0.55f, a);
                 if (fx == FX_SPIT_FIRE) {
@@ -3866,9 +3980,8 @@ static int bossFxStep(const BattleUnit* unit, int fx, int phase, const BattleUni
             }
             return 0;
         case FX_PETIT:
-            /* lava_bud.c EVS_Attack_SpitPetit: EFFECT_FLAME (small, blue) on the Bud as it spits; the Petit dives
-               in flame (petit_piranha.c EVS_TakeTurn, EFFECT_FLAME red): here a small ball of the Piranha's fire,
-               and embers where it lands */
+            /* a small blue flame on the Bud as it spits; the Petit dives in red flame: here a small ball of the
+             * Piranha's fire, and embers where it lands */
             if (phase == FXP_WIND && f == 0) {
                 fxAt(unit, 0.2f, 0.8f, a);
                 portPm64FlameBrief(1, a[0], a[1], a[2], 0.3f, PM64_FRAMES(20));
@@ -3881,8 +3994,8 @@ static int bossFxStep(const BattleUnit* unit, int fx, int phase, const BattleUni
             }
             return 0;
         case FX_ICE_BOLT:
-            /* crystal_king.c EVS_Attack_IceBolt: EFFECT_COLD_BREATH and EFFECT_SPARKLES at his mouth as he inhales,
-               then EFFECT_LIGHTNING_BOLT in white and ice blue to the target (20 frames), EFFECT_MISC_PARTICLES on it */
+            /* cold breath and sparkles at his mouth as he draws breath, then a bolt in white and ice blue to the
+             * target (20 frames), glints of ice on it */
             if (phase == FXP_WIND && (f == 0 || f == PM64_FRAMES(10))) {
                 fxAt(unit, 0.35f, 0.6f, a);
                 effSnowDustN64Entry(1, 12, PM64_FRAMES(30), a[0], a[1], a[2], 20.0f, 20.0f, 1.0f);
@@ -3894,9 +4007,8 @@ static int bossFxStep(const BattleUnit* unit, int fx, int phase, const BattleUni
             }
             return phase == FXP_WIND && f < PM64_FRAMES(10);
         case FX_ICY_BREATH:
-            /* crystal_king.c EVS_Attack_IcyBreath / EVS_Attack_CloneBreath: EFFECT_SPARKLES as he inhales, then
-               EFFECT_HUFF_PUFF_BREATH (white, 60 frames) from him and from each clone: PM64's huff_puff_breath
-               isn't in the TTYD library, so its breath stream (FIRE_BREATH's) in white and ice blue, two waves */
+            /* sparkles as he draws breath, then a cold wind (60 frames) from him and from each clone: the breath
+             * stream in white and ice blue, two waves */
             if (f != 0 && !(phase == FXP_GO && f == PM64_FRAMES(25))) {
                 return phase == FXP_GO && f < PM64_FRAMES(25);
             }
@@ -3918,16 +4030,14 @@ static int bossFxStep(const BattleUnit* unit, int fx, int phase, const BattleUni
             }
             return phase == FXP_GO && f < PM64_FRAMES(25);
         case FX_SPIT_BITS:
-            /* crystal_king.c EVS_SpitSingleBit: EFFECT_MISC_PARTICLES as each Bit shatters on the target */
+            /* glints as each Bit shatters on the target */
             if (phase == FXP_HIT && target != NULL) {
                 effIceN64Entry(0, t[0], t[1], t[2]);
             }
             return 0;
         case FX_HURRICANE:
-            /* huff_n_puff.c EVS_Move_HurricaneBreath: EFFECT_HUFF_PUFF_BREATH from his mouth for 200 frames as he
-               blows, the target spun round in the wind (the Whirlwind command): the breath stream (FIRE_BREATH's,
-               PM64's huff_puff_breath not being in the TTYD library) in cloud white, waves through the blow, and
-               the PM64 whirlwind on the target (pm64Fx's 9) */
+            /* wind from his mouth for 200 frames as he blows, the target spun round in it: the breath stream in
+             * cloud white, waves through the blow, and the PM64 whirlwind on the target (pm64Fx's 9) */
             if (phase == FXP_GO && f % PM64_FRAMES(25) == 0 && f < PM64_FRAMES(100)) {
                 const float face = unit->faceDirection < 0 ? -1.0f : 1.0f;
                 fxAt(unit, 0.45f, 0.45f, a);
@@ -3945,10 +4055,9 @@ static int bossFxStep(const BattleUnit* unit, int fx, int phase, const BattleUni
         case FX_SPELL:
         case FX_STAFF_BOLT:
         case FX_SKY_BOLT:
-            /* final_jr_troopa.c EVS_Attack_MagicSpell / EVS_Attack_LightningBolt: EFFECT_GATHER_ENERGY_PINK on the
-               staff 30 frames, then EFFECT_SHAPE_SPELL at the target (15 frames) and EFFECT_BLAST on it, or
-               EFFECT_LIGHTNING_BOLT from the sky onto it (18 frames); huff_n_puff.c EVS_Attack_DirectLightning the
-               same bolt (scale 1.5, 20 frames) */
+            /* pink light at the staff for 30 frames, then the spell's shapes at the target (15 frames) and a
+             * blast on it, or a bolt from the sky onto it (18 frames); Huff N. Puff's Direct Lightning the same
+             * bolt (scale 1.5, 20 frames) */
             if (phase == FXP_WIND && f == 0 && fx != FX_SKY_BOLT) {
                 fxAt(unit, 0.45f, 0.9f, a);
                 effChargeEntry(1, PM64_FRAMES(30), a[0], a[1], a[2], 1.0f);
@@ -3970,8 +4079,8 @@ static int bossFxStep(const BattleUnit* unit, int fx, int phase, const BattleUni
             }
             return 0;
         case FX_GROUND_BOLTS:
-            /* huff_n_puff.c EVS_Attack_GroundLightning: ten EFFECT_LIGHTNING_BOLTs onto the ground across the
-               player's side, a few frames apart (scale 3 to 4, 30 frames each) */
+            /* ten bolts onto the ground across the player's side, a few frames apart (scale 3 to 4, 30 frames
+             * each) */
             if (phase == FXP_GO && f % PM64_FRAMES(3) == 0 && f / PM64_FRAMES(3) < 10) {
                 static const signed char kAt[10] = {0, -60, 50, -110, 20, -30, 90, -90, 40, -10};
                 const int k = f / PM64_FRAMES(3);
@@ -3989,8 +4098,8 @@ static int bossFxStep(const BattleUnit* unit, int fx, int phase, const BattleUni
             }
             return phase == FXP_GO && f < PM64_FRAMES(3) * 10;
         case FX_BULB_BOLT: {
-            /* general_guy.c EVS_Attack_ShootLightning: EFFECT_SNAKING_STATIC on the bulb 40 frames, then
-               EFFECT_LIGHTNING_BOLT from it at Mario and then at the partner (18 frames each) */
+            /* sparks running over the bulb for 40 frames, then a bolt from it at Mario and then at the partner
+             * (18 frames each) */
             const BattleUnit* s = m != NULL ? fxSource(unit, m) : unit;
             fxAt(s, 0.0f, 0.5f, a);
             if (phase == FXP_WIND && f == 0) {
@@ -4004,10 +4113,8 @@ static int bossFxStep(const BattleUnit* unit, int fx, int phase, const BattleUni
         }
         case FX_ROD_BOLT:
         case FX_ROD_WAVE:
-            /* final_bowser_2.c EVS_Attack_LightningBlast / EVS_UseDrainingShockwave: EFFECT_LIGHT_RAYS and
-               EFFECT_BULB_GLOW on the Star Rod's tip (135 up at his scale) as it charges, EFFECT_ENERGY_IN_OUT
-               round him; then fx_lightning_bolt from the rod to the target, or EFFECT_ENERGY_SHOCKWAVE from him
-               over everyone (60 frames) */
+            /* rays of light and a glow on the Star Rod's tip (135 up at his scale) as it charges, energy round
+             * him; then a bolt from the rod to the target, or a wave from him over everyone (60 frames) */
             fxAt(unit, -0.15f, 0.95f, a); /* (the rod, raised in his back hand) */
             if (phase == FXP_WIND && f == 0) {
                 effRadiationN64Entry(0, a[0], a[1], a[2], 1.5f);
@@ -4023,14 +4130,14 @@ static int bossFxStep(const BattleUnit* unit, int fx, int phase, const BattleUni
             }
             return 0;
         case FX_BOMB:
-            /* general_guy.c EVS_Attack_ThrowBomb: the bomb's blast on the target (general_guy_bomb.c) */
+            /* the bomb's blast on the target */
             if (phase == FXP_HIT && target != NULL) {
                 effBombN64Entry(0, t[0], t[1], t[2]);
             }
             return 0;
         case FX_BLOCK:
-            /* kammy_koopa.c: EFFECT_GATHER_ENERGY_PINK on her rod 20 frames, the block grows there over 60 (the
-               rest of her wind-up), then falls onto the target in 20 and breaks (blockStart) */
+            /* pink light at her rod for 20 frames, the block grows there over 60 (the rest of her wind-up), then
+             * falls onto the target in 20 and breaks (blockStart) */
             if (phase == FXP_WIND && f == 0) {
                 const int wind = m != NULL && m->windup > 0 ? PM64_FRAMES(m->windup) : PM64_FRAMES(80);
                 fxAt(unit, 0.4f, 0.8f, a);
@@ -4049,8 +4156,7 @@ static int bossFxStep(const BattleUnit* unit, int fx, int phase, const BattleUni
             }
             return 0;
         case FX_DEBRIS:
-            /* tutankoopa.c EVS_Attack_DropDebris: EFFECT_CHOMP_DROP (dust shaken from the ceiling), then the rocks
-               onto Mario and his partner */
+            /* dust shaken from the ceiling, then the rocks onto Mario and his partner */
             if (phase == FXP_WIND && f == 0) {
                 for (i = 0; i < 3; i++) {
                     effHokoriN64Entry(2, PM64_FRAMES(15), t[0] + (float)(i * 50 - 50), 200.0f, t[2]);
@@ -4067,20 +4173,31 @@ static int bossFxStep(const BattleUnit* unit, int fx, int phase, const BattleUni
             }
             return 0;
         case FX_LEECH:
-            /* forest_fuzzy.inc.c EVS_Attack_Leech: EFFECT_RECOVER on the Fuzzy as it drains the target */
+            /* a glow on the Fuzzy as it drains the target */
             if (phase == FXP_HIT) {
                 fxAt(unit, 0.0f, 1.0f, a);
                 effRecoverHeartN64Entry(0, 1, a[0], a[1], a[2]);
             }
             return 0;
         case FX_MALLET:
-            /* spy_guy.inc.c EVS_Attack_Mallet: EFFECT_FIREWORK (scale 1) where the mallet lands */
+            /* a burst (scale 1) where the mallet lands */
             if (phase == FXP_HIT && target != NULL) {
                 effFireworksN64Entry(0, PM64_FRAMES(10), t[0], t[1], t[2], 0.0f, 0.0f, 0.0f, 1.0f);
             }
             return 0;
+        case FX_GOOMNUT:
+            /* dust off his landing; the Goomnut (kProps) falls meanwhile, and dust again where it breaks on the target */
+            if (phase == FXP_GO && f == 0) {
+                fxAt(unit, 0.0f, 0.0f, a);
+                effHokoriN64Entry(2, PM64_FRAMES(15), a[0] - 30.0f, unit->position.y, a[2] + 5.0f);
+                effHokoriN64Entry(2, PM64_FRAMES(15), a[0] + 30.0f, unit->position.y, a[2] + 5.0f);
+            } else if (phase == FXP_HIT && target != NULL) {
+                effFireworksN64Entry(0, PM64_FRAMES(10), t[0], t[1], t[2], 0.0f, 0.0f, 0.0f, 1.0f);
+                effHokoriN64Entry(2, PM64_FRAMES(15), target->position.x, target->position.y, t[2]);
+            }
+            return 0;
         case FX_SHELL_FLARE:
-            /* common_koopa_bros.inc.c HandleCommand: EFFECT_LENS_FLARE 30 frames as he points, back from his spin */
+            /* a flash of light for 30 frames as he points, back from his spin */
             if (phase == FXP_POST) {
                 fxAt(unit, 0.3f, 0.8f, a);
                 effLensflareN64Entry(0, PM64_FRAMES(30), a[0], a[1], a[2], 1.0f);
@@ -4115,10 +4232,10 @@ static void bossFxLog(const BattleUnit* unit, int fx, int phase) {
         return;
     }
     /* (the phases each has a look in: bits 1 wind-up, 2 release, 4 hit, 8 post) */
-    static const unsigned char kPhases[FX_COUNT] = {0, 2, 6, 6, 7, 7, 7, 4, 2, 6, 6, 5, 7, 7, 7, 7, 4, 7, 7, 8, 4, 4};
+    static const unsigned char kPhases[FX_COUNT] = {0, 2, 6, 6, 7, 7, 7, 4, 2, 6, 6, 5, 7, 7, 7, 7, 4, 7, 7, 8, 4, 4, 6};
     /* (into the release: as the breath is at its fullest, the ball halfway, the bolt at its brightest) */
     static const unsigned char kAt[FX_COUNT] = {14, 40, 20, 24, 20, 8, 40, 14, 60, 6, 30, 14, 6, 20, 14, 6, 14,
-                                                30, 20, 30, 14, 14};
+                                                30, 20, 30, 14, 14, 20};
     if (!(kPhases[fx] & (1 << phase))) {
         return;
     }
@@ -4189,8 +4306,7 @@ USER_FUNC(evt_pm64boss_fxhit) {
             bossFxLog(unit, m->fx, FXP_HIT);
             bossFxStep(unit, m->fx, FXP_HIT, target, 0);
         } else if (m->kind == MV_SLAM || m->kind == MV_POUND) {
-            /* a slam's landing: PM64 EFFECT_LANDING_DUST (tubba_blubba.c EVS_Attack_SlamFist, final_bowser_2.c
-               EVS_Attack_BodySlam; with the engine's own puff and shake) */
+            /* a slam's landing: dust (with the engine's own puff and shake) */
             effHokoriN64Entry(2, PM64_FRAMES(15), target->position.x, 0.0f, target->position.z + 5.0f);
         }
     }
@@ -4213,7 +4329,7 @@ USER_FUNC(evt_pm64boss_fxpost) {
     return EVT_RETURN_DONE;
 }
 
-/* in: the unit: a heal's look (PM64 EFFECT_RECOVER over it) */
+/* in: the unit: a heal's look */
 USER_FUNC(evt_pm64boss_healfx) {
     EvtWord* args = event->args;
     BattleUnit* unit = ARG_UNIT(0);
@@ -4285,8 +4401,8 @@ static EVT_BEGIN(pm64boss_hits)
     CALL(evt_pm64boss_post, BTL_UNIT_SELF)
     RETURN
 EVT_END()
-/* a hit per companion: each flies at the target, then comes back (a gang) or is gone (Spit Bits: PM64
- * crystal_king.c EVS_Attack_SpitBits, one hit per Bit he has) */
+/* a hit per companion: each flies at the target, then comes back (a gang) or is gone (Spit Bits: PM64, one hit
+ * per Bit he has) */
 static EVT_BEGIN(pm64boss_mates)
     CALL(evt_btl_camera_set_mode, 0, 8)
     CALL(evt_btl_camera_set_homing_unit, 0, BTL_UNIT_SELF, LW(3))
@@ -4401,8 +4517,7 @@ USER_FUNC(evt_pm64boss_charged) {
     (void)isFirstCall;
     if (unit != NULL) {
         unit->work[UW_CHARGED] = evtGetValue(event, args[1]);
-        /* (charged, it may be dangerous to touch: Huff N. Puff electrified, huff_n_puff.c EVS_Move_Charge*
-           ACTOR_EVENT_FLAG_ELECTRIFIED) */
+        /* (charged, it may be dangerous to touch: Huff N. Puff electrified) */
         if (b >= 0) {
             const BossRt* rt = rtOf(unit);
             armHazard(unit, b,
@@ -4421,8 +4536,7 @@ static struct {
 
 int portPm64BossFx(const BattleUnit* unit, int* glow, float from[3], float to[3], int* age) {
     const int b = unit != NULL ? bossOfUnit(unit) : -1;
-    /* (its glow: 1 charged (pink, pulsing), 2 a lit bulb (warm yellow: PM64 EFFECT_BULB_GLOW), 3 the Star Rod's
-       power (cycling colours: final_bowser_2.c UpdateEnchantedBowserColors)) */
+    /* (its glow: 1 charged (pink, pulsing), 2 a lit bulb (warm yellow), 3 the Star Rod's power (cycling colours)) */
     *glow = b < 0                                                ? 0
             : rtOf(unit)->barrier                                ? 3
             : kBosses[b].lamp                                    ? 2
@@ -4465,8 +4579,8 @@ USER_FUNC(evt_pm64boss_swarmfx) {
     return EVT_RETURN_DONE;
 }
 
-/* in: the unit; out: -1 once it's gone (or never quakes). While it runs, the ground shakes under its steps (PM64
- * tubba_blubba.c EVS_PlayFootstepQuaking: ShakeCam and a rumble every step of its Run) */
+/* in: the unit; out: -1 once it's gone (or never quakes). While it runs, the ground shakes under its steps (a
+ * shake and a rumble at every step) */
 USER_FUNC(evt_pm64boss_footstep) {
     EvtWord* args = event->args;
     BattleUnit* unit = BattleGetUnitPtr(_battleWorkPointer, BattleTransID(event, evtGetValue(event, args[0])));
@@ -4480,9 +4594,7 @@ USER_FUNC(evt_pm64boss_footstep) {
     }
     evtSetValue(event, args[1], 0);
     if (snd != NULL && snd->step[0] != NULL) {
-        /* its own footsteps (PM64 actors.yaml walkSound, one each stepDelay walked; tubba_blubba.c's
-           SOUND_HEAVY_NPC_STEP_C, final_bowser_1.c EVS_PlayFootstepSounds' _B and _C), with a ROM only: TTYD's
-           boss engine walks them silently */
+        /* its own footsteps, with a ROM only: TTYD's boss engine walks them silently */
         BossRt* rt = rtOf(unit);
         const float dx = unit->position.x - rt->stepAt[0], dz = unit->position.z - rt->stepAt[1];
         const float d = sqrtf(dx * dx + dz * dz);
@@ -4502,8 +4614,8 @@ USER_FUNC(evt_pm64boss_footstep) {
         btl_camera_shake_h(0, 1.5f, 0.0f, 4, 0);
     }
     if (kBosses[b].douse > 0 && (kBosses[b].hazard & HZ_FIRE) && unit->parts != NULL) {
-        /* frozen, its fire goes out and it is stuck `douse` turns; thawed, it burns again (PM64 lava_bud.c
-           EVS_Death, second phase: put out (FlameEffect removed), AVAR_Common_StunTurnsLeft 2; here a freeze) */
+        /* frozen, its fire goes out and it is stuck `douse` turns; thawed, it burns again (as in Paper Mario,
+         * where it is put out for 2 turns) */
         BossRt* rt = rtOf(unit);
         if (unit->freezeTurns > 0 && !rt->doused) {
             rt->doused = 1;
@@ -4556,9 +4668,9 @@ USER_FUNC(evt_pm64boss_line) {
     return EVT_RETURN_DONE;
 }
 
-/* the Dark Swarm (PM64 tubbas_heart.c EVS_Attack_DarkSwarm): Enraged where it stands, energy gathers on it for
- * 60 frames (GATHER_ENERGY_PINK), TalkAngry and a hop as its glow goes out, and the swarm of dark hearts flies
- * over the target (LW(3), LW(4); EFFECT_TUBBA_HEART_ATTACK): it squeezes for 145 frames, then the hit */
+/* the Dark Swarm (PM64): Enraged where it stands, energy gathers on it for 60 frames (pink), talking angrily and
+ * a hop as its glow goes out, and the swarm of dark hearts flies over the target (LW(3), LW(4)): it squeezes for
+ * 145 frames, then the hit */
 static EVT_BEGIN(pm64boss_swarm)
     WAIT_FRAMES(20)
     CALL(evt_pm64boss_snd, BTL_UNIT_SELF, BS_SWARM0, STRING("SFX_ENM_MAHO_ATTACK1"))
@@ -4658,7 +4770,7 @@ static EVT_BEGIN(pm64boss_single)
         CALL(btlevtcmd_MovePosition, BTL_UNIT_SELF, LW(0), LW(1), LW(2), 0, -1, 1)
     END_IF
     IF_INT_EQUAL(LW(10), MV_POUND)
-        /* (PM64 tubba_blubba.c EVS_Attack_SlamFist: TenseArms 8 frames, RaiseArms 20, SlamArms 3, the blow) */
+        /* (PM64: arms tensed 8 frames, arms up 20, arms down 3, the blow) */
         CALL(evt_pm64boss_row, BTL_UNIT_SELF, LW(11))
         WAIT_FRAMES(PM64_FRAMES(8))
         CALL(evt_pm64boss_snd, BTL_UNIT_SELF, BS_GO, STRING("SFX_ENM_KURI_JUMP1"))
@@ -4692,7 +4804,7 @@ static EVT_BEGIN(pm64boss_single)
     ELSE
         /* a jump (or a slam: a crouch, then high up and down hard) onto it */
         IF_INT_EQUAL(LW(10), MV_SLAM)
-            /* (PM64 tubba_blubba.c EVS_Attack_BodySlam: Lean 8 frames, Jump, Fall after 12, Land) */
+            /* (PM64: Lean 8 frames, Jump, Fall after 12, Land) */
             SET_VALUE(LW(5), LW(11))
             SET_VALUE(LW(6), LW(11))
             SET_VALUE(LW(7), LW(11))
@@ -4712,7 +4824,7 @@ static EVT_BEGIN(pm64boss_single)
             CALL(btlevtcmd_JumpPosition, BTL_UNIT_SELF, LW(0), LW(1), LW(2), PM64_FRAMES(12) + 12, -1)
             CALL(evt_pm64boss_row, BTL_UNIT_SELF, LW(7))
         ELSE
-            /* a jump: the squeeze first (PM64 tubbas_heart.c EVS_Attack_Leap: Squeeze 5 frames, then Leap) */
+            /* a jump: the squeeze first (PM64: Squeeze 5 frames, then Leap) */
             CALL(evt_pm64boss_row, BTL_UNIT_SELF, LW(15))
             WAIT_FRAMES(PM64_FRAMES(5))
             CALL(evt_pm64boss_row, BTL_UNIT_SELF, LW(11))
@@ -4844,8 +4956,8 @@ static EVT_BEGIN(pm64boss_self)
         CASE_EQUAL(MV_SWALLOW)
             CALL_CHILD(pm64boss_swallow)
         CASE_EQUAL(MV_BARRIER)
-            /* (PM64 final_bowser_1.c EVS_StarRodCast: Brandish, the rod gathers light 65 frames, light rays 30,
-               enchanted, star shimmer and the power-up 75 frames, RearUpLaugh (the move's post) and a shockwave) */
+            /* (PM64: Brandish, the rod gathers light 65 frames, light rays 30, enchanted, star shimmer and the
+             * power-up 75 frames, laughing (the move's post) and a shockwave) */
             CALL(evt_pm64boss_snd, BTL_UNIT_SELF, BS_CAST0, STRING("SFX_ENM_CHARGE1"))
             CALL(btlevtcmd_GetPos, BTL_UNIT_SELF, LW(0), LW(1), LW(2))
             ADD(LW(1), 80)
@@ -4864,9 +4976,8 @@ static EVT_BEGIN(pm64boss_self)
             CALL(evt_btl_camera_shake_h, 0, 4, 0, 20, 0)
             CALL(evt_pm64boss_snd, BTL_UNIT_SELF, BS_BARRIER1, STRING("SFX_ENM_CHARGE1"))
         CASE_EQUAL(MV_COPY)
-            /* (PM64 lee.c EVS_Move_CopyPartner: RaisedArmsTalk and SOUND_GHOST_TRANSFORM, then SOUND_SMOKE_BURST and
-               three EFFECT_BIG_SMOKE_PUFFs where he stands, 5 frames on the copy in his place; a flyer's copy rises
-               to its height over 20 frames, Lakilester's over 10) */
+            /* (arms up it speaks, a sound; then three big puffs of smoke where he stands, 5 frames on the copy in
+             * his place; a flyer's copy rises to its height over 20 frames, Lakilester's over 10) */
             CALL(evt_pm64boss_snd, BTL_UNIT_SELF, BS_POWER, STRING("SFX_ENM_CHARGE1"))
             WAIT_FRAMES(PM64_FRAMES(10))
             CALL(evt_pm64boss_snd, BTL_UNIT_SELF, BS_EXIT, STRING("SFX_ENM_CHARGE1"))
@@ -4885,7 +4996,7 @@ static EVT_BEGIN(pm64boss_self)
                 CALL(btlevtcmd_MovePosition, BTL_UNIT_SELF, LW(0), LW(5), LW(2), 0, -1, 0)
             END_IF
         CASE_DEFAULT
-            /* (PM64 tubbas_heart.c EVS_Move_Charge: energy gathers for 60 frames, a hop, charged) */
+            /* (PM64: energy gathers for 60 frames, a hop, charged) */
             CALL(evt_pm64boss_snd, BTL_UNIT_SELF, BS_POWER, STRING("SFX_ENM_CHARGE1"))
             CALL(btlevtcmd_GetPos, BTL_UNIT_SELF, LW(0), LW(1), LW(2))
             ADD(LW(1), 15)
@@ -4914,9 +5025,9 @@ static EVT_BEGIN(pm64boss_attack)
         CALL_CHILD(pm64boss_rest)
         GOTO(99)
     END_IF
-    /* a copy's time up: it falls back to itself, then its phase-3 move (PM64 lee.c EVS_Lee_LoseDisguise: the copy in
-       its hurt row 30 frames, SOUND_SMOKE_BURST and three smoke puffs, Lee in his Hurt row 30 frames, falling to the
-       ground from a flyer's height in 15 + 10 + 5 frames) */
+    /* a copy's time up: it falls back to itself, then its phase-3 move (PM64: the copy in its hurt row 30 frames,
+     * SOUND_SMOKE_PUFF and three smoke puffs, Lee in his Hurt row 30 frames, falling to the ground from a flyer's
+     * height in 15 + 10 + 5 frames) */
     CALL(evt_pm64boss_reverted, BTL_UNIT_SELF, LW(0))
     IF_INT_EQUAL(LW(0), 1)
         CALL(evt_btl_camera_set_mode, 0, 7)
@@ -4973,8 +5084,8 @@ static EVT_BEGIN(pm64boss_attack)
     END_IF
     /* a tower brother with others standing: the tower first */
     CALL_CHILD(pm64boss_build)
-    /* its line before the move, the first time (PM64 tubbas_heart.c EVS_TakeTurn: before its first Charge, the
-       camera on it, Wait 40, ActorSpeak MSG_CH3_00C5 in TalkAngry) */
+    /* its line before the move, the first time (Tubba's Heart before its first Charge: the camera on it, 40
+     * frames, it speaks angrily) */
     CALL(evt_pm64boss_line, BTL_UNIT_SELF, LW(10), LW(0))
     IF_INT_NOT_EQUAL(LW(0), 0)
         CALL(evt_btl_camera_set_mode, 0, 7)
@@ -5154,6 +5265,15 @@ static void buildKinds(void) {
     }
 }
 
+/* the linked ROM has message id in the game's language: a US ROM is English only, and a text the European one has the
+ * same in English and in the game's language was never translated */
+static int romSpeaks(unsigned id) {
+    static char sHere[PORT_PM64_TATTLE_MAX], sEnglish[PORT_PM64_TATTLE_MAX];
+    const int lang = portPm64TextLanguage();
+    return lang == 0 || (lang > 0 && portPm64MessageText(id, lang, sHere, sizeof(sHere)) > 0 &&
+                         (portPm64MessageText(id, 0, sEnglish, sizeof(sEnglish)) <= 0 || strcmp(sHere, sEnglish) != 0));
+}
+
 /* a boss's line from the ROM (its own words, in the game's language) as a speech bubble's message: PM64's new
  * page (a blank line in the plain text) a new bubble; laid out in the bubble's lines and pages (its own were PM64's
  * box's, and a page of four ran off the bubble). A Japanese ROM's Shift-JIS keeps its lines (the layout reads UTF-8;
@@ -5196,8 +5316,8 @@ int portPm64BossBeamBarrier(const void* unit) {
     return portPm64BossIs(u) && u->currentHp > 0 && rtOf(u)->barrier;
 }
 
-/* MSG_CH8_0086..008D (each partner's "The Star Beam doesn't work!"), MSG_CH8_00A4 (the Spirits': "Power up the Star
-   Beam!!"), each a message tag of the game's language's text, read on first use */
+/* Bowser's lines about the Star Beam: each partner's that it doesn't work, the Spirits' as they power it up; each
+ * a message tag of the game's language's text, read on first use */
 const char* portPm64BeamLine(int line) {
     static char sBeamTag[9][24];
     static unsigned sGen[9];
@@ -5233,22 +5353,43 @@ static int sEntries = -1, sEntriesOwn = -1;
 /* a unit with no Tattle in the ROM: Paper Cut's own (the Lab tattles_plus, port/include/port/tattles_plus.h), or
    NULL */
 static const char* ownTattle(int u) {
+    if (u >= 0 && u < BOSSES && kBosses[u].ownTattle != NULL && !romSpeaks(PM64_MSG(0x1C, kBosses[u].tattleMsg))) {
+        return kBosses[u].ownTattle; /* (the ROM's is English in a game that isn't) */
+    }
     return u >= 0 && u < BOSSES && kBosses[u].tattleMsg < 0 ? portTattlesPlusPm64(kBosses[u].english) : NULL;
+}
+
+/* unit u's name: the ROM's in the game's language, else ours in it */
+static void nameOf(int u, char* out, size_t size) {
+    const unsigned id = PM64_MSG(0x29, kBosses[u].nameMsg);
+    if (!romSpeaks(id) || portPm64MessageText(id, portPm64GameLanguage(), out, size) <= 0) {
+        snprintf(out, size, "%s", portTrMessage(kBosses[u].english));
+    }
 }
 
 static int hasTattle(int u) {
     return u >= 0 && u < BOSSES && (kBosses[u].tattleMsg >= 0 || ownTattle(u) != NULL);
 }
 
-/* its attack as the table has it (its first attack's power; 0 none) */
-static int tableAttack(int u) {
-    int i;
+/* its first attack: of the moves it picks from, else of those that only follow another (all of Tubba's Heart's and Lee's:
+   weight 0, and their Tattle said 0); -1 it has none */
+static int firstAttack(int u) {
+    int i, any = -1;
     for (i = 0; i < BOSS_MOVES && !moveEnd(&kBosses[u].moves[i]); i++) {
-        if (kBosses[u].moves[i].weight > 0 && kBosses[u].moves[i].kind < MV_HEAL && kBosses[u].moves[i].power > 0) {
-            return kBosses[u].moves[i].power;
+        if (kBosses[u].moves[i].kind < MV_HEAL && kBosses[u].moves[i].power > 0) {
+            if (kBosses[u].moves[i].weight > 0) {
+                return i;
+            }
+            any = any < 0 ? i : any;
         }
     }
-    return 0;
+    return any;
+}
+
+/* its attack as the table has it (its first attack's power; 0 none) */
+static int tableAttack(int u) {
+    const int i = firstAttack(u);
+    return i >= 0 ? kBosses[u].moves[i].power : 0;
 }
 
 static void entriesMake(void) {
@@ -5379,10 +5520,11 @@ const char* portPm64BossEntryName(int i, char* out, int size) {
     }
     out[0] = '\0';
     entriesMake();
-    if (i >= 0 && i < sEntries &&
-        portPm64MessageText(PM64_MSG(0x29, kBosses[sEntryUnit[i]].nameMsg), portPm64GameLanguage(), out,
-                            (size_t)size) <= 0) {
-        snprintf(out, (size_t)size, "%s", kBosses[sEntryUnit[i]].english);
+    if (i >= 0 && i < sEntries) {
+        const unsigned id = PM64_MSG(0x29, kBosses[sEntryUnit[i]].nameMsg);
+        if (!romSpeaks(id) || portPm64MessageText(id, portPm64GameLanguage(), out, (size_t)size) <= 0) {
+            snprintf(out, (size_t)size, "%s", portTr(kBosses[sEntryUnit[i]].english));
+        }
     }
     return out;
 }
@@ -5552,22 +5694,14 @@ static const char* msgTr(const char* english) {
 
 /* unit b's HP and attack here (its kind's: post-game, or scaled to the chapter); its attack its first attack's */
 static void tattleKindNumbers(int b, int* hp, int* attack) {
-    int i;
+    const int i = firstAttack(b);
     *hp = sKinds[b].maxHp;
-    *attack = 0;
-    for (i = 0; i < BOSS_MOVES && !moveEnd(&kBosses[b].moves[i]); i++) {
-        if (kBosses[b].moves[i].weight > 0 && kBosses[b].moves[i].kind < MV_HEAL && kBosses[b].moves[i].power > 0) {
-            *attack = (int)sWeapons[b][i].hpDamageWork[0];
-            return;
-        }
-    }
+    *attack = i >= 0 ? (int)sWeapons[b][i].hpDamageWork[0] : 0;
 }
 
 /* unit b's name and Tattle from the ROM, its numbers as they are here */
 static void tattleTexts(int b, int hp, int attack, char* name, size_t nameSize, char* text, size_t textSize) {
-    if (portPm64MessageText(PM64_MSG(0x29, kBosses[b].nameMsg), portPm64GameLanguage(), name, nameSize) <= 0) {
-        snprintf(name, nameSize, "%s", kBosses[b].english);
-    }
+    nameOf(b, name, nameSize);
     if (ownTattle(b) != NULL) {
         /* (none in the ROM: Paper Cut's own, the Lab tattles_plus, with these numbers) */
         char own[1024];
@@ -5618,6 +5752,13 @@ static void bossTexts(int b) {
     tattleTexts(b, hp, attack, name, sizeof(name), text, sizeof(text));
     portBattlexVariantTexts(kBosses[b].unitType, name, text);
     sTold[b].hp = 0;
+    if (bossLog()) {
+        printf("[pm64] texts: %s is \"%s\": %s\n", kBosses[b].english, name,
+               romSpeaks(PM64_MSG(0x29, kBosses[b].nameMsg)) ? "the ROM's words"
+               : kBosses[b].ownTattle != NULL                 ? "our words, its Tattle's too"
+                                                              : "our name, the ROM's English Tattle");
+        fflush(stdout);
+    }
     sToldKey = portPm64WordsKey();
     snprintf(sLineTag[b][0], sizeof(sLineTag[b][0]), "pc_pm64b%d_line", b);
     snprintf(sLineTag[b][1], sizeof(sLineTag[b][1]), "pc_pm64b%d_flee", b);
@@ -5625,7 +5766,11 @@ static void bossTexts(int b) {
     speechText(kBosses[b].fleeMsg, sLineTag[b][1]);
     snprintf(sLineTag[b][2], sizeof(sLineTag[b][2]), "pc_pm64b%d_start", b);
     snprintf(sLineTag[b][3], sizeof(sLineTag[b][3]), "pc_pm64b%d_low", b);
-    speechText(kBosses[b].startMsg, sLineTag[b][2]);
+    if (kBosses[b].ownStart != NULL && !romSpeaks(kBosses[b].startMsg)) {
+        portModsSetMessage(sLineTag[b][2], portGameLayout(msgTr(kBosses[b].ownStart), 30, 3));
+    } else {
+        speechText(kBosses[b].startMsg, sLineTag[b][2]);
+    }
     speechText(kBosses[b].lowMsg, sLineTag[b][3]);
     {
         static const char* const kLine[] = {"tip", "build", "bounce", "break"};
@@ -5987,6 +6132,7 @@ USER_FUNC(evt_pm64boss_battle) {
     memset(sReachLogged, 0, sizeof(sReachLogged));
     memset(sDrawnUnit, 0, sizeof(sDrawnUnit));
     memset(sTouchFit, 0, sizeof(sTouchFit));
+    memset(sHead, 0, sizeof(sHead));
     memset(sSaid, 0, sizeof(sSaid));
     /* (the last fight's swarm: its unit pointer may be a new fight's unit now) */
     memset(&sSwarm, 0, sizeof(sSwarm));
@@ -6432,13 +6578,21 @@ static void calcPost(s32* result, BattleUnit* attacker, BattleUnit* target, Batt
         const Pm64Boss* p = &kBosses[bossOfUnit(target)];
         const float f = p->scale * portPm64Size();
         portBossOutlineBox((float)p->width * f, (float)p->vine * f, (float)(p->vine + p->height) * f, &box);
-        portBossOutlineByHand(&box, part->hitBaseOffset.x, part->hitBaseOffset.y, 0.0f);
-        portBossContactHit(p->english, &box, attacker, target, part, weapon);
         {
             int i, slot = -1;
             for (i = 0; i < BATTLE_UNIT_MAX; i++) {
                 slot = sTouchFit[i] == target ? i : slot;
             }
+            if (slot >= 0 && sHead[slot].on && aimOf(weapon) == AIM_HEAD) {
+                const float s = target->sizeMultiplier, off = target->position.x - attacker->position.x;
+                portBossOutlineByHand(&box, sHead[slot].ahead * s, sHead[slot].up * s, 0.0f);
+                printf("[contact] %s: a jump by kind %d down %.0f from the middle of its head: %s\n", p->english,
+                       (int)attacker->currentKind, off - sHead[slot].ahead * s,
+                       fabsf(off - sHead[slot].ahead * s) < 6.0f ? "ON ITS HEAD" : "BESIDE ITS HEAD");
+            } else {
+                portBossOutlineByHand(&box, part->hitBaseOffset.x, part->hitBaseOffset.y, 0.0f);
+            }
+            portBossContactHit(p->english, &box, attacker, target, part, weapon);
             portBossContactShadow(p->english, part, (float)p->width * f * (slot >= 0 ? sTouchGrow[slot] : 1.0f));
         }
     }
@@ -6452,9 +6606,9 @@ static void calcPost(s32* result, BattleUnit* attacker, BattleUnit* target, Batt
     sCalc.flip = (weapon->special & SPECIAL_FLIPS_SHELLED) != 0;
 }
 
-/* a hit on a unit that flees when low (Tubba's Heart, PM64 tubbas_heart.c EVS_HandleEvent: at 5 HP of 50 or less
- * EVS_FleeFromBattle): the hit that takes it to a tenth of its HP leaves it 1 HP or more and marks it fleeing
- * (no KO, so no death and no battle's end), and once fleeing it takes no more */
+/* a hit on a unit that flees when low (Tubba's Heart: at 5 HP of 50 or less): the hit that takes it to a tenth of
+ * its HP leaves it 1 HP or more and marks it fleeing (no KO, so no death and no battle's end), and once fleeing
+ * it takes no more */
 static int bossDamagePre(s32* unitId, BattleUnit** target, BattleUnitPart** part, s32* damage, s32* fpDamage,
                          u32* result, u32* pattern, s32* flag) {
     BattleUnit* t = *target;
@@ -6497,14 +6651,14 @@ static int bossDamagePre(s32* unitId, BattleUnit** target, BattleUnitPart** part
         }
     }
     if (p->illusory) {
-        /* a clone: the hit goes through it and it vanishes (PM64 crystal_king.c, ACTOR_EVENT_FLAG_ILLUSORY) */
+        /* a clone: the hit goes through it and it vanishes */
         *damage = 0;
         rt->vanish = !clonesStay();
         return 0;
     }
     if (p->tower && towerPlace(t) >= 0) {
-        /* the tower takes no damage: a hit tips it, a second the same round topples it (PM64 fake_bowser.c
-           EVS_KoopaBros_HandleEvent, EVS_Broadcast_ToppleHit), all of it at once (towerTopple) */
+        /* the tower takes no damage: a hit tips it, a second the same round topples it (PM64), all of it at once
+         * (towerTopple) */
         *damage = 0;
         if (!sTower.tipped) {
             sTower.tipped = 1;
@@ -6525,14 +6679,12 @@ static int bossDamagePre(s32* unitId, BattleUnit** target, BattleUnitPart** part
     if (sCalc.target == t) {
         /* (what BattleCalculateDamage saw of this hit: calcPost) */
         if (rt->barrier) {
-            /* what breaks it: with the Star Beam here (port/pm64_spirits.h), the Peach Beam alone, as in Paper Mario
-               (dmg_item.c: DAMAGE_TYPE_PEACH_BEAM on ACTOR_EVENT_FLAG_STAR_ROD_ENCHANTED dispatches EVENT_PEACH_BEAM;
-               the Star Beam's DAMAGE_TYPE_REMOVE_BUFFS, EVENT_INVUNERABLE_TAUNT); without it, any Star Power
-               special, so the fight can still be won */
+            /* what breaks it: with the Star Beam here (port/pm64_spirits.h), the Peach Beam alone, as in Paper
+             * Mario (the Star Beam only earns a taunt); without it, any Star Power special, so the fight can
+             * still be won */
             const int breaks = portPm64StarBeamLearned() ? sCalc.beam == PM64_BEAM_PEACH : sCalc.special || sCalc.beam;
             if (breaks) {
-                /* broken (PM64's Peach Beam: final_bowser_2.c EVENT_PEACH_BEAM); this hit does no damage, as the beam
-                   didn't */
+                /* broken; this hit does no damage, as the Peach Beam didn't */
                 rt->barrier = 0;
                 rt->broke = 1;
                 rt->brokeTurn = (short)t->work[UW_TURN];
@@ -6545,9 +6697,7 @@ static int bossDamagePre(s32* unitId, BattleUnit** target, BattleUnitPart** part
                 rt->beamBounced = sCalc.beam != PM64_BEAM_NONE;
             }
         } else if (sCalc.flip && (p->tower || p->flips) && towerPlace(t) < 0 && rt->toppled == 0) {
-            /* a lone brother jumped on flips onto his back: 2 turns at defence 0 (common_koopa_bros.inc.c
-               EVENT_FLIP_TRIGGER: AVAR_Koopa_ToppleTurns 2, ToppledDefense); Chan for his flips (chan.c
-               EVS_HandleEvent_Ground EVENT_FLIP_TRIGGER: AVAR_ToppleTurns 1, ToppledDefenseTable 0) */
+            /* a lone brother jumped on flips onto his back: 2 turns at defence 0; Chan for his flips (1 turn) */
             rt->flip = 1;
             rt->toppled = p->flips > 0 ? p->flips : 2;
             setDefence(b, 0);
@@ -6704,6 +6854,7 @@ void portPm64FoeUnitsInit(void) {
     portModHostAddHook(0, kSlot_BattleDamageDirect, (void*)bossDamagePre);
     portBossFxCheckRegister(); /* (tests: the boss moves' state checks) */
     portModHostAddHook(1, kSlot_BattleCalculateDamage, (void*)calcPost);
+    portModHostAddHook(1, kSlot_BtlUnit_GetHitPos, (void*)hitPosPost);
     portModHostAddHook(1, kSlot_battleSetUnitMonosiriFlag, (void*)monosiriPost); /* (each PM64 boss its own Tattle entry) */
     portModHostAddHook(1, kSlot_npcSetupBattleInfo, (void*)foeSetupPost);
 }

@@ -74,8 +74,8 @@ static int bowNoPaperAnim(const char** name) {
     return bowOut() && *name != NULL && strcmp(*name, "PM_B_1") == 0;
 }
 
-/* PM64's world_bow UseAbility (OUTTA_SIGHT_GATHER) puts Mario in ANIM_Mario1_Crouch once she has gathered onto
- * him; TTYD's closest pose is the crouch before a spring (M_P_1), which holds its last, crouched frame. */
+/* In Paper Mario he crouches once she has gathered onto him; TTYD's closest pose is the crouch before a spring
+ * (M_P_1), which holds its last, crouched frame. */
 static int bowStanding(const char** name) {
     if (bowOut() && *name != NULL && strcmp(*name, "M_B_3") == 0) {
         *name = "M_P_1";

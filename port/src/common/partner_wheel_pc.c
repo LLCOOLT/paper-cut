@@ -159,8 +159,10 @@ const char* portPartnerWheelWhyNot(void) {
  * Party tab's Y (the next look on a joined partner's place), the Party tab's swap (a joined partner out) or a battle
  * Change Partner row (its look put on, portPm64BattleChangeKind, then that partner out). Before each, the last one
  * is checked: the file's joined partners unchanged, the one out joined and the one asked for, the look asked for worn
- * (a look offered must go on), every wheel row one who is here (no unjoined partner, PM64 partner or Pixl shown)
- * and everyone here on the wheel. "[stress] FAIL" lines; "[stress] done: N swaps, F failures" at the end. */
+ * (a look offered must go on), every wheel row one who comes when picked (no unjoined partner, PM64 partner or Pixl
+ * shown) and everyone here on the wheel. "[stress] FAIL" lines; "[stress] done: N swaps, F failures" at the end.
+ * <seed>,<swaps>,watt: a file past chapter 4 without Ms. Mowz, her slot held by Watt as the game itself puts her there
+ * (members_pc.c's standInFrame), Dottie in it with her while the Pixls are with Mario. */
 static unsigned sStressRng;
 static int sStressLeft = -1, sStressDone, sStressFails, sStressPolls, sStressJoined = -1;
 static int sStressOut, sStressHost, sStressLook; /* the last swap's: partner to be out (-1 any), host and look (-1 none) */
@@ -238,12 +240,18 @@ static void stressCheck(const PouchData* pouch, int current) {
                     stressFail("wheel shows a Luigi's partner who hasn't joined", id, m);
                 }
             } else if (id > PORT_PIXL_WHEEL_BASE) {
+                /* (worn only as a member with Mario, portMemberWorn: one the wheel shows by its own rules and who
+                   hasn't joined can't come, another comes in its place. Ms. Mowz's slot held for her is no reason
+                   against: after chapter 4 Dottie joins into it, as Watt does) */
                 host = portSpmPixlHost(id - PORT_PIXL_WHEEL_BASE);
-                if (!portSpmPixlAvailable(id - PORT_PIXL_WHEEL_BASE) || portPm64SlotStandIn(host)) {
-                    stressFail("wheel shows a Pixl whose partner hasn't joined", id, host);
+                if (!portMemberAvailable(portMemberOfPixl(id - PORT_PIXL_WHEEL_BASE))) {
+                    stressFail("wheel shows a Pixl who can't come", id, host);
                 }
             } else if (id >= PM64_WHEEL_BASE) {
                 host = portPm64PartnerHost(id - PM64_WHEEL_BASE);
+                if (!portMemberAvailable(portMemberOfPm64(id - PM64_WHEEL_BASE))) {
+                    stressFail("wheel shows a Paper Mario 64 partner who can't come", id, host);
+                }
             } else if (portPm64SlotStandIn(id)) {
                 stressFail("wheel shows an unjoined partner", id, set);
             }
@@ -307,14 +315,13 @@ int portPartnerStressPoll(int current) {
     sStressPolls = 0;
     if (sStressJoined < 0) {
         const char* v = getenv("TTYD_PARTNER_STRESS");
-        if (v != NULL && strstr(v, ",watt") != NULL && !(pouch->partyData[7].flags & POUCH_PARTY_FLAG_JOINED)) {
-            /* <seed>,<swaps>,watt: Watt alone in Ms. Mowz's slot, as the Aurora build's stand-in leaves a save after
-               chapter 4 without her (pm64_partner_pc.c standInFrame: GSW 2019 bit 7, her slot's joined flag, Watt
-               worn on it; the headless build has no PM64 field frame to do it) */
-            swByteSet(PORT_GSW_PM64_LAST, swByteGet(PORT_GSW_PM64_LAST) | 0x80);
-            swByteSet(PORT_GSW_PM64_LAST - 1, 5);
-            pouch->partyData[7].flags |= POUCH_PARTY_FLAG_JOINED;
-            printf("[stress] Watt alone in Ms. Mowz's slot\n");
+        if (v != NULL && strstr(v, ",watt") != NULL) {
+            /* (the start asked for, by the game's own rules: nothing is set here) */
+            if (portPm64SlotStandIn(7) && portMemberWorn(7) == portMemberOfPm64(PM64_PARTNER_WATT)) {
+                printf("[stress] Watt holds Ms. Mowz's slot\n");
+            } else {
+                stressFail("Watt doesn't hold Ms. Mowz's slot", portPm64SlotStandIn(7), portMemberWorn(7));
+            }
         }
         sStressJoined = stressJoinedMask(pouch);
         sStressOut = sStressHost = 0;

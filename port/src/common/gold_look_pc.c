@@ -8,7 +8,10 @@
 #include "port/postgame_extra.h"
 #include "port/settings.h"
 #include "port/tr.h"
+#include "port/haven_rivals.h" /* PORT_HAVEN_AFTER_CH4 */
+#include "port/open_world.h"   /* portStoryReached */
 #include "driver/seqdrv.h"
+#include "mario/mario.h"
 #include "mario/mariost.h"
 #include "port/practice.h"
 
@@ -58,9 +61,84 @@ void portGoldLookSet(int on) {
         return;
     }
     *s = on != 0;
+    if (on && portShadowLookChosen()) {
+        portShadowLookSet(0);
+    }
     portSettingsSave();
     printf("[gold] look %s%s\n", on ? "on" : "off", on && !portGoldLookUnlocked() ? " (locked on this file)" : "");
     fflush(stdout);
+}
+
+/* --- Shadow (gold_look.h) */
+
+static int* shadowSetting(void) {
+    static int* sOn;
+    if (sOn == NULL) {
+        sOn = portSettingsDeclare("shadow_look", 0, 0, 1);
+    }
+    return sOn;
+}
+
+int portShadowLookUnlocked(void) {
+    return gp != NULL && portStoryReached(PORT_HAVEN_AFTER_CH4);
+}
+
+int portShadowLookChosen(void) {
+    int* on = shadowSetting();
+    return on != NULL && *on != 0;
+}
+
+int portShadowLookOn(void) {
+    return portShadowLookChosen() && portShadowLookUnlocked();
+}
+
+void portShadowLookSet(int on) {
+    int* s = shadowSetting();
+    if (s == NULL) {
+        return;
+    }
+    *s = on != 0;
+    if (on && portGoldLookChosen()) {
+        portGoldLookSet(0);
+    }
+    portSettingsSave();
+    printf("[shadow] look %s%s\n", on ? "on" : "off", on && !portShadowLookUnlocked() ? " (locked on this file)" : "");
+    fflush(stdout);
+}
+
+/* the unlock said once, back in the field and with Mario's own controls (the scenes after the fight done) */
+static void shadowFrame(void) {
+    static int sHad = -1, sLoads = -2, sWait;
+    const SequenceType seq = seqGetSeq();
+    int now;
+    shadowSetting(); /* (declared before settings.txt is read back) */
+    if (gp == NULL || (seq != SEQ_GAME && seq != SEQ_BATTLE && seq != SEQ_MAP_CHANGE)) {
+        sHad = -1;
+        return;
+    }
+    if (seq != SEQ_GAME) {
+        return;
+    }
+    now = portShadowLookUnlocked();
+    if (sHad < 0 || sLoads != portPracticeFileLoads()) {
+        sHad = now;
+        sLoads = portPracticeFileLoads();
+        printf("[shadow] file in play: %s\n", now ? "unlocked" : "locked");
+        fflush(stdout);
+        return;
+    }
+    if (!now || sHad) {
+        sHad = now;
+        sWait = 0;
+        return;
+    }
+    sWait = marioKeyOffChk() == 0 ? sWait + 1 : 0;
+    if (sWait >= 60) {
+        sHad = 1;
+        portSaveStateNotice(portTr("Shadow unlocked: wear it from the Wardrobe."));
+        printf("[shadow] unlock said\n");
+        fflush(stdout);
+    }
 }
 
 void portGoldLookFrame(void) {
@@ -68,6 +146,7 @@ void portGoldLookFrame(void) {
     static char sShown[192];
     const SequenceType seq = seqGetSeq();
     int now;
+    shadowFrame();
     setting(); /* (declared before settings.txt is read back: the saved choice kept) */
     if (gp == NULL || (seq != SEQ_GAME && seq != SEQ_BATTLE && seq != SEQ_MAP_CHANGE)) {
         sHad = -1; /* (the title, a load: the next file's state noted afresh) */

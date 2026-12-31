@@ -217,7 +217,8 @@ static int hostOfModel(const char* file) {
     }
     /* the partners' battle pieces, units of their own on Mario's side (a Pixl never shows its
        partner's model, parts, shell or bomb, not for one frame): Koops' shell (unit_koura.c: Shell Shield, his
-       thrown shell), Bobbery's Bomb Squad bombs (unit_bomzou.c), Yoshi's eggs; each drawn as the Pixl itself */
+       thrown shell), Bobbery's Bomb Squad bombs (unit_bomzou.c), Yoshi's eggs; each drawn as the Pixl itself, when
+       the Pixl made it (battlePixl) */
     if (!strcmp(file, "c_koura")) {
         return HOST_KOOPS;
     }
@@ -347,14 +348,6 @@ int portSpmPixlPartyOn(void) {
     return portLabOn("spm_pixl_party") && portSpmLinked() && !portReplayActive();
 }
 
-/* the setting "spm_pixl_on_<host>": 0 the partner itself, k its k-th Pixl */
-static const int* hostSetting(int host) {
-    char key[24];
-    portSpmPixlDeclare();
-    snprintf(key, sizeof(key), "spm_pixl_on_%d", host);
-    return portSettingsFind(key);
-}
-
 int portSpmPixlOnHost(int host) {
     int which;
     if (host < 1 || host > 7 || !portSpmPixlPartyOn() || portPm64PartnerOn(host) != 0 || portMemberOwnLooksOn()) {
@@ -474,22 +467,39 @@ typedef char PixlLookCheck[PORT_SPM_PIXLS < PORT_LOOK_PIXL ? 1 : -1];
  * Vivian came out as Slim and her lesson waited for her own hide forever). The lessons (all_party_lecture and the
  * field-move tutorials after it) wait on the partner's own field code, which a Pixl's ability replaces: so from
  * evt_pouch_party_join until Mario leaves that room, and while the story stands between a join and the end of its
- * primer (GSW(0), the story's own values), the place is the partner's. And after it too: the join sets the place's
- * pick to the partner itself (spm_pixl_on_<host> 0), so a new partner stays itself until the player picks one of its
- * Pixls (the Party tab's Y, the partner wheel, the Link form), never the default first Pixl. */
+ * primer (GSW(0), the story's own values), the place is the partner's. And after it too: a new partner has the place
+ * itself (portSpmPixlPlaceGiven) and stays itself until the player picks one of its Pixls (the Party tab's Y, the
+ * partner wheel, the Link form), also where one found without it stood there. One who only comes back from where a
+ * scene sent it (chapter 3's cake, Doopliss) keeps the player's pick. */
 static int sJoinedHost;    /* the partner evt_pouch_party_join just took in (0 none) */
 static char sJoinedRoom[16];
 
-void portSpmPixlJustJoined(int host) {
+void portSpmPixlPlaceGiven(int host) {
+    const PouchData* pouch = pouchGetPtr();
+    unsigned char worn[8];
+    if (gp == NULL || pouch == NULL || host < 1 || host > 7 ||
+        ((pouch->partyData[host].flags & POUCH_PARTY_FLAG_JOINED) && !portPm64SlotStandIn(host))) {
+        return;
+    }
+    portMemberWornGet(worn);
+    if (worn[host - 1] > 8 && worn[host - 1] <= 8 + PORT_SPM_PIXLS) {
+        printf("[spm] Pixl party: %s makes room for partner %d, new to Mario\n", portSpmPixlName(worn[host - 1] - 8), host);
+        fflush(stdout);
+        worn[host - 1] = 0;
+        portMemberWornSet(worn);
+    }
+}
+
+void portSpmPixlJustJoined(int host, int back) {
     const char* map = gp != NULL ? gp->currentMapName : "";
-    char key[24];
     if (host < 1 || host > 7) {
         return;
     }
+    if (!back) {
+        portSpmPixlPlaceGiven(host);
+    }
     sJoinedHost = host;
     snprintf(sJoinedRoom, sizeof(sJoinedRoom), "%s", map);
-    snprintf(key, sizeof(key), "spm_pixl_on_%d", host);
-    portSettingsExtraSet(key, "0");
     printf("[spm] Pixl party: partner %d joined in %s: itself there (its primer), never its Pixl\n", host, map);
     fflush(stdout);
 }
@@ -528,13 +538,16 @@ int portSpmPixlAvailable(int which) {
         pouch == NULL || inPrimer(host) || portPcApLocked(PORT_PCAP_PIXL, which)) {
         return 0;
     }
+    /* (Watt in Ms. Mowz's place before chapter 4's end is no partner of Dottie's: joinFrame's hostWith. The wheel showed
+       her all the same, and Watt came) */
     engineOk = (pouch->partyData[host].flags & POUCH_PARTY_FLAG_JOINED) != 0 &&
-               (pouch->partyData[host].flags & POUCH_PARTY_FLAG_AWAY) == 0;
+               (pouch->partyData[host].flags & POUCH_PARTY_FLAG_AWAY) == 0 &&
+               (!portPm64SlotStandIn(host) || portSpmPixlMet(which));
     if (which == PIXL_DOTTIE && portStoryReached(STORY_STG4_31_FRANKLYS_HOUSE) &&
         !(pouch->partyData[host].flags & POUCH_PARTY_FLAG_AWAY)) {
         engineOk = 1; /* Dottie is reachable in Ms. Mowz's slot after ch4 */
     }
-    if (portRandoPoolFree(portMemberOfPixl(which))) {
+    if (portRandoPoolFree(portMemberOfPixl(which)) && !portMembersTaken()) {
         return 1; /* (found as the randomizer's item: its partner needn't have joined, port/rando_pool.h) */
     }
     return engineOk &&
@@ -1430,7 +1443,8 @@ static void standFree(int s) {
     memset(&sStand[s], 0, sizeof(sStand[s]));
 }
 
-/* the battle's partner unit (Mario's side, not Mario) one of whose parts is poseId */
+/* the battle's partner unit (Mario's side, not Mario) one of whose parts is poseId: its place in the battle's list + 1,
+   0 none */
 static int partyPose(int poseId) {
     BattleWork* wp = _battleWorkPointer;
     int i;
@@ -1445,11 +1459,47 @@ static int partyPose(int poseId) {
         }
         for (part = unit->parts; part != NULL; part = part->nextPart) {
             if (part->poseId == poseId) {
-                return 1;
+                return i + 1;
             }
         }
     }
     return 0;
+}
+
+/* Koops' Shell Shield over Mario is a unit of its own and stays when he is changed out. It is its maker's to its end:
+ * with Barry changed in for Koops, the shell turned into a second Barry, as big as the shell, around Mario. By the
+ * unit's id: the Pixl that made it, -1 Koops himself, 0 no shell. (Bobbery's bombs are on neither side, so never a
+ * Pixl's: partyPose) */
+static signed char sPiece[BATTLE_UNIT_MAX];
+
+void portSpmPixlUnitMade(const struct BattleUnit* unit) {
+    int which;
+    if (unit == NULL || unit->unitId < 0 || unit->unitId >= BATTLE_UNIT_MAX) {
+        return;
+    }
+    if (unit->currentKind != UNIT_SHELL_SHIELD) {
+        sPiece[unit->unitId] = 0;
+        return;
+    }
+    which = pixlFor(HOST_KOOPS, 1);
+    sPiece[unit->unitId] = (signed char)(which > 0 ? which : -1);
+    if (portSpmPixlPartyOn()) {
+        printf("[spm] battle: Shell Shield's shell (unit %d) is %s, whoever is changed in\n", (int)unit->unitId,
+               which > 0 ? portSpmPixlName(which) : "Koops's own");
+        fflush(stdout);
+    }
+}
+
+/* 1: poseId is a shell Koops himself made */
+static int ownPiece(int poseId) {
+    const int at = partyPose(poseId);
+    return at != 0 && sPiece[at - 1] < 0;
+}
+
+/* the Pixl a battle partner unit's pose (partyPose) of host's place is drawn as, 0 the partner itself */
+static int battlePixl(int poseId, int host) {
+    const int at = partyPose(poseId);
+    return at == 0 || sPiece[at - 1] < 0 ? 0 : sPiece[at - 1] > 0 ? sPiece[at - 1] : pixlFor(host, 1);
 }
 
 /* --- a co-op player's companion as a Pixl (portSpmPixlSlotLook, by party slot): > 0 that Pixl, -1 none, 0 as before
@@ -1569,11 +1619,11 @@ static int placePixl(int poseId, int* host, int* field, int* own) {
         return entryPixl(party, *own, model);
     }
     *own = 1;
-    if (!partyPose(poseId)) {
-        return 0;
+    if (!partyPose(poseId) || ownPiece(poseId)) {
+        return 0; /* (Koops' own shell: no place of the Pixl's, so none of its looks on it either) */
     }
     *host = model;
-    return pixlFor(model, 1);
+    return battlePixl(poseId, model);
 }
 
 /* the kind of a partner's animation: the letter before its number, with or without "_" between, and after a
@@ -1630,7 +1680,7 @@ static const char* pixlAnim(AnimationPoseData* d, const char* file, const char* 
 #define WANTS 4
 static int sWant1[WANTS]; /* battle partners' poses + 1 whose stand-ins are to be loaded */
 static int sWants;
-static int sSized; /* the Pixl whose size was last said */
+static unsigned sSized; /* the Pixls whose size has been said, a bit for each (two can be out at once) */
 static int sRideSaid; /* Mario's ride on the Pixl in Yoshi's place said (till he gets off) */
 
 /* Goombella's Tattle in the field: Tippi (or Tiptron) over to the one tattled and back (draw only) */
@@ -1728,7 +1778,7 @@ static int standIn(int poseId, float* scale, float* lift, float move[3], int* fi
            a battle never played a move's animation and every pixlBtlAnimWait ran out its cap: a Pixl's command
            came seconds after the target, playtest1) */
         own = 1;
-        if ((which = pixlFor(host, 1)) == 0) {
+        if ((which = battlePixl(poseId, host)) == 0) {
             return -1;
         }
     } else {
@@ -1891,8 +1941,8 @@ static int standIn(int poseId, float* scale, float* lift, float move[3], int* fi
     if (*field && own && host == HOST_GOOMBELLA) {
         tattleMove(party, *lift * 2.0f * (party->scale.y > 0.0f ? party->scale.y : 1.0f), move);
     }
-    if (sSized != which) {
-        sSized = which;
+    if ((sSized & 1u << which) == 0) {
+        sSized |= 1u << which;
         printf("[spm] Pixl %s: its own size (%.0f high, the partner %.0f), floating %.0f up\n", portSpmPixlName(which),
                hd, hs, *lift);
         fflush(stdout);
@@ -1978,7 +2028,7 @@ static int pixlPlace(int poseId) {
     if ((party = fieldParty(poseId, &own)) != NULL) {
         return entryPixl(party, own, host);
     }
-    return gp->inBattle && partyPose(poseId) ? pixlFor(host, 1) : 0;
+    return gp->inBattle ? battlePixl(poseId, host) : 0;
 }
 
 int portSpmPixlPartyFx(int poseId, float mtx[3][4]) {
@@ -2143,7 +2193,7 @@ int portSpmPixlPartyStandIn(int poseId, float* scale, float* lift, float move[3]
         const char* file = animPoseGetAnimBaseDataPtr(poseId)->fileName;
         const int host = hostOfModel(file);
         static char sSaidFile[32] PORT_HOST_DATA; /* (a log's: not put back with the game) */
-        if (host != 0 && pixlFor(host, 1) != 0 && strcmp(sSaidFile, file) != 0) {
+        if (host != 0 && pixlFor(host, 1) != 0 && !ownPiece(poseId) && strcmp(sSaidFile, file) != 0) {
             snprintf(sSaidFile, sizeof(sSaidFile), "%s", file);
             printf("[spm] Pixl drawn-model change: partner %d's model %s drawn in battle (pose %d, %s) while %s wears "
                    "the place\n",

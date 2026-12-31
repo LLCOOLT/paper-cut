@@ -128,6 +128,10 @@ int pixlStrikePending(void) {
 struct NpcEntry* pixlFieldTouch(struct NpcEntry* npc, unsigned* kind) {
     const int which = pixlOut();
     const PixlDef* d = pixlDef(which);
+    if (gp != NULL && gp->fbatData != NULL && gp->fbatData->mode == 1) {
+        sBattleW = NULL; /* (nothing is starting yet: one left from a touch that opened no battle, a foe beaten at once
+                             (the First Attack badge), would open a later one in place of Koops's shell) */
+    }
     if (which == 0 || kind == NULL) {
         sStrikeNpc = NULL;
         return npc;

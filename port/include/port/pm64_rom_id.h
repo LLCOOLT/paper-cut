@@ -45,10 +45,10 @@ const char* portPm64Sha1Of(int version);
 
 /* --- a Paper Mario 64 save (the PM64 bonus: port/include/port/pm64_save.h) */
 
-/* Paper Mario 64's save block starts "Mario Story 006" (the decomp's fio.c: the game's saves and its
- * globals, every release). Emulators keep its 128 KB FlashRAM as it is (.fla) or swapped in 16- or 32-bit
- * words, some inside a bigger file of every save kind (RetroArch's .srm). How many such blocks data holds,
- * in the byte order with the most (0: no Paper Mario save). Only read. */
+/* Paper Mario 64's save block starts "Mario Story 006" (the saves and the globals, every release). Emulators keep
+ * its 128 KB FlashRAM as it is (.fla) or swapped in 16- or 32-bit words, some inside a bigger file of every save
+ * kind (RetroArch's .srm). How many such blocks data holds, in the byte order with the most (0: no Paper Mario
+ * save). Only read. */
 #define PM64_SAVE_MAGIC "Mario Story 006"
 int portPm64SaveScan(const uint8_t* data, size_t size);
 

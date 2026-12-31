@@ -273,6 +273,10 @@ int portFireBreathFieldHold(int t) {
     if (!portFireBreathOn() || t != FIELD_HOLD_AT) {
         return 0;
     }
+    if (mario->enableKeyMask == PAD_BUTTON_B && pouchGetPtr()->hammerLevel >= 2) {
+        holdEnd(); /* (a better hammer's lesson: B held is the spin's there, assist_pc.c) */
+        return 0;
+    }
     keep = (mario->buttonHold & PAD_BUTTON_B) && mario->controlStickSensitivity == 0 && marioKeyOffChk() == 0 &&
            marioCtrlOffChk() == 0;
     if (!keep) {
@@ -1205,7 +1209,7 @@ static BattleWeapon sWeapon = {
     .hpDamageFn = weaponGetPowerFromMarioHammerLv,
     .hpDamageWork = {1, 2, 2, 3, 3, 4, 0, 0},
     .targetClassFlags = TARGET_CLASS_NO_TREE_OR_SWITCH | TARGET_CLASS_NO_SYSTEM_UNIT | TARGET_CLASS_NO_OWN_ALLIANCE |
-                        TARGET_CLASS_NO_SELF | TARGET_CLASS_MULTIPLE,
+                        TARGET_CLASS_NO_SELF | TARGET_CLASS_MAIN_PARTS | TARGET_CLASS_MULTIPLE,
     .targetPropertyFlags = TARGET_PROP_HAMMERLIKE | TARGET_PROP_START_OPPOSING_SIDE,
     .element = ELEMENT_FIRE,
     .acLevel = 3,

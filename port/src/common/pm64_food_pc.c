@@ -21,11 +21,8 @@
  * recipes that need a berry or Dried Fruit (every dish they make has another way), the Coco Pop and the Jelly
  * Pop (their only recipes are the game's Coco Candy's and Jelly Candy's, much the same dishes), the Mistakes.
  *
- * Sources (the Paper Mario decompilation, papermario on GitHub): kFood's HP, FP, sell price and field use are
- * src/item_table.yaml's potencyA, potencyB, sellValue and ITEM_TYPE_FLAG_WORLD_USABLE for each gItemTable index;
- * the recipes are src/recipes.yaml's (Tayce T.'s tables); in battle src/battle/use_items.c gives the Super Soda
- * its own script (FP and a cure), the Egg Missile a thrown one (potencyA damage), and the Kooky Cookie the Strange
- * Cake's (BTL_ITEM(strange_cake) twice: the same random ailment), the rest the generic food script.
+ * In battle, as in Paper Mario, the Super Soda restores FP and cures, the Egg Missile is thrown, the Kooky Cookie
+ * does what the Strange Cake does (the same random ailment); the rest are plain food.
  *
  * Only with a ROM linked and "pm64_recipes" on; online only when every player has the ROM. */
 #include "port/file_in_play.h"
@@ -73,7 +70,7 @@ enum { KIND_FOOD, KIND_SODA, KIND_THROWN, KIND_RANDOM };
 
 typedef struct Pm64Food {
     const char* english;
-    short pm64;      /* gItemTable index */
+    short pm64;      /* the item table's index */
     unsigned icon;   /* the icon archive's offset of its picture (CI4 32x32, its palette after) */
     short looks;     /* the game's item it looks like with no ROM (and sorts after) */
     u8 hp, fp, sell; /* Paper Mario's */
@@ -410,9 +407,10 @@ static EVT_BEGIN(pm64_super_soda)
     RETURN
 EVT_END()
 
-static BattleWeapon sWeapon[PORT_PM64_FOOD_COUNT];
-static BattleWeapon sRandom[2][3]; /* the Kooky Cookie's and the Strange Cake's three: electric, hidden, asleep */
-static unsigned sFilledGen = ~0u;
+/* (all three with the table, over a state) */
+static BattleWeapon sWeapon[PORT_PM64_FOOD_COUNT] PORT_STATE_DATA;
+static BattleWeapon sRandom[2][3] PORT_STATE_DATA; /* the Kooky Cookie's and the Strange Cake's three: electric, hidden, asleep */
+static unsigned sFilledGen PORT_STATE_DATA = ~0u;
 
 static void fillWeapon(int i) {
     const int id = PORT_PM64_FOOD_MIN + i;
@@ -608,7 +606,8 @@ static void cookedSave(void) {
         return;
     }
     portPracticeGameDir("Recipes");
-    if ((f = portFileWriteOpen(sCookedPath, "w")) == NULL) {
+    if ((f = portRecordWriteOpen(sCookedPath)) == NULL) {
+        portRecordOwed(cookedSave);
         return;
     }
     fprintf(f, "name=%s\n", sCookedName);
@@ -617,31 +616,14 @@ static void cookedSave(void) {
             fprintf(f, "%s\n", kFood[i].english);
         }
     }
-    portRecordWriteClose(f, sCookedPath, 1); /* (with its backup, not synced: it is written as the game plays, port/record_file.h) */
+    if (!portRecordWriteClose(f, sCookedPath, 1)) { /* (with its backup, not synced: it is written as the game plays, port/record_file.h) */
+        portRecordOwed(cookedSave);
+    }
 }
 
-void portPm64FoodFileLoaded(void) {
+/* f's dishes added to those cooked */
+static void cookedRead(FILE* f) {
     char line[64];
-    FILE* f;
-    sCooked = 0;
-    sCookedPath[0] = '\0';
-    if (gp == NULL || gp->lastSlot < 0 || gp->lastSlot > 3) {
-        return;
-    }
-    if (portReplayPlaying()) {
-        return; /* (a replay's start, maybe another player's: no file's record meanwhile) */
-    }
-    snprintf(sCookedName, sizeof(sCookedName), "%.16s", (const char*)gp->playerName);
-    snprintf(sCookedPath, sizeof(sCookedPath), "%s/Recipes/%s/file%d.txt", portPracticeUserDir(), PORT_GAME_ID,
-             (int)gp->lastSlot + 1);
-    if (portFileNewGame()) {
-        portRecordSetAside(sCookedPath, "recipes"); /* a new game: a book of its own, the old one set aside */
-        return;
-    }
-    /* (whatever the name in it: a file's record is never started over, port/record_file.h) */
-    if ((f = portRecordOpen(sCookedPath, sCookedName, "recipes", NULL, 0)) == NULL) {
-        return;
-    }
     while (fgets(line, sizeof(line), f) != NULL) {
         int i;
         line[strcspn(line, "\r\n")] = '\0';
@@ -654,7 +636,38 @@ void portPm64FoodFileLoaded(void) {
             }
         }
     }
-    fclose(f);
+}
+
+/* this file's record couldn't be read as it was loaded, and can be now */
+static void cookedAgain(FILE* f, const char* path) {
+    if (strcmp(path, sCookedPath) == 0) {
+        cookedRead(f);
+        portRecordOwed(cookedSave);
+    }
+}
+
+void portPm64FoodFileLoaded(void) {
+    FILE* f;
+    sCooked = 0;
+    sCookedPath[0] = '\0';
+    if (gp == NULL || gp->lastSlot < 0 || gp->lastSlot > 3) {
+        return;
+    }
+    if (portReplayApart()) {
+        return; /* (a replay's start, maybe another player's: no file's record meanwhile) */
+    }
+    snprintf(sCookedName, sizeof(sCookedName), "%.16s", (const char*)gp->playerName);
+    snprintf(sCookedPath, sizeof(sCookedPath), "%s/Recipes/%s/file%d.txt", portPracticeUserDir(), PORT_GAME_ID,
+             (int)gp->lastSlot + 1);
+    if (portFileNewGame()) {
+        portRecordSetAside(sCookedPath, "recipes"); /* a new game: a book of its own, the old one set aside */
+        return;
+    }
+    /* (whatever the name in it: a file's record is never started over, port/record_file.h) */
+    if ((f = portRecordOpen(sCookedPath, sCookedName, "recipes", NULL, 0, cookedAgain)) != NULL) {
+        cookedRead(f);
+        fclose(f);
+    }
 }
 
 int portPm64FoodCooked(int id) {

@@ -191,7 +191,7 @@ static int sStuckCount;
 
 /* stickers can be drawn and stuck: not in replays */
 static int stickersHere(void) {
-    return !portReplayActive();
+    return !portReplayActive() && !portReplayApart();
 }
 
 static void filePath(char* out, size_t size, const char* from, int file) {
@@ -205,8 +205,9 @@ static void save(void) {
         return;
     }
     portPracticeGameDir("Stickers");
-    f = portFileWriteOpen(sPath, "w");
+    f = portRecordWriteOpen(sPath);
     if (f == NULL) {
+        portRecordOwed(save);
         return;
     }
     fprintf(f, "name=%s\n", sName);
@@ -221,31 +222,14 @@ static void save(void) {
         fprintf(f, "stick %s %d %d %.2f %.2f %.2f %.1f %d\n", s->map, s->kind, s->id, s->x, s->y, s->z, s->yaw,
                 s->inside);
     }
-    portRecordWriteClose(f, sPath, 1); /* (with its backup, not synced: it is written as the game plays, port/record_file.h) */
+    if (!portRecordWriteClose(f, sPath, 1)) { /* (with its backup, not synced: it is written as the game plays, port/record_file.h) */
+        portRecordOwed(save);
+    }
 }
 
-void portStickersFileLoaded(void) {
+/* f's lines added to what is had and stuck */
+static void readIn(FILE* f) {
     char line[160];
-    FILE* f;
-    memset(sSeen, 0, sizeof(sSeen));
-    sStuckCount = 0;
-    sPath[0] = '\0';
-    if (gp == NULL || gp->lastSlot < 0 || gp->lastSlot > 3) {
-        return;
-    }
-    if (portReplayPlaying()) {
-        return; /* (a replay's start, maybe another player's: no file's record meanwhile) */
-    }
-    snprintf(sName, sizeof(sName), "%.16s", (const char*)gp->playerName);
-    filePath(sPath, sizeof(sPath), portPracticeUserDir(), (int)gp->lastSlot + 1);
-    if (portFileNewGame()) {
-        portRecordSetAside(sPath, "stickers"); /* (an older game's in the slot, erased or begun over: not this one's) */
-    }
-    /* (whatever the name in it: a file's record is never started over, port/record_file.h) */
-    f = portRecordOpen(sPath, sName, "stickers", NULL, 0);
-    if (f == NULL) {
-        return;
-    }
     while (fgets(line, sizeof(line), f) != NULL) {
         Stuck s;
         int id, kind, inside = 0;
@@ -264,7 +248,38 @@ void portStickersFileLoaded(void) {
             sStuck[sStuckCount++] = s;
         }
     }
-    fclose(f);
+}
+
+/* this file's record couldn't be read as it was loaded, and can be now */
+static void fileAgain(FILE* f, const char* path) {
+    if (strcmp(path, sPath) == 0) {
+        readIn(f);
+        portRecordOwed(save);
+    }
+}
+
+void portStickersFileLoaded(void) {
+    FILE* f;
+    memset(sSeen, 0, sizeof(sSeen));
+    sStuckCount = 0;
+    sPath[0] = '\0';
+    if (gp == NULL || gp->lastSlot < 0 || gp->lastSlot > 3) {
+        return;
+    }
+    if (portReplayApart()) {
+        return; /* (a replay's start, maybe another player's: no file's record meanwhile) */
+    }
+    snprintf(sName, sizeof(sName), "%.16s", (const char*)gp->playerName);
+    filePath(sPath, sizeof(sPath), portPracticeUserDir(), (int)gp->lastSlot + 1);
+    if (portFileNewGame()) {
+        portRecordSetAside(sPath, "stickers"); /* (an older game's in the slot, erased or begun over: not this one's) */
+    }
+    /* (whatever the name in it: a file's record is never started over, port/record_file.h) */
+    f = portRecordOpen(sPath, sName, "stickers", NULL, 0, fileAgain);
+    if (f != NULL) {
+        readIn(f);
+        fclose(f);
+    }
 }
 
 /* --- unlocked */

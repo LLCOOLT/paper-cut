@@ -67,6 +67,7 @@
 #include "port/wardrobe_looks.h"
 #include "port/gold_look.h"
 #include "port/peach_hair.h"
+#include "port/pose_mine.h"
 #include "driver/animdrv.h"
 #include "driver/camdrv.h"
 #include "driver/icondrv.h"
@@ -95,6 +96,7 @@ enum {
     KIND_COSTUME, KIND_SKIN, KIND_STICKER_KIND, KIND_STICKER, KIND_STICK, KIND_PEEL,
     KIND_PM64, /* Mario's Paper Mario 64 look (port/include/port/pm64_media.h), with a ROM linked */
     KIND_GOLD, /* Gold, the Journal's reward look (port/include/port/gold_look.h): locked until the Gold Medal */
+    KIND_SHADOW, /* Shadow, chapter 4's (gold_look.h): locked until Doopliss is beaten */
     KIND_HAIRSTYLE, /* Peach's hairstyle, Original or Ponytail (port/include/port/peach_hair.h, issue #146) */
     /* the saved looks (port/include/port/wardrobe_looks.h): the one chosen (left and right wear the next at
        once), save the look worn as a new one, save over the chosen one, rename it, delete it */
@@ -251,8 +253,7 @@ static s32 sYoshiColour = -1;                               /* the colour sPartn
 static s32 sBrother = -1; /* player 2's Luigi's pose (Brothers mode), -1 none */
 static s32 sPeach = -1;   /* Peach's own model (c_peach) for her Hairstyle row when she isn't the pick, -1 none */
 static const char* const kHairNote =
-    "Ponytail: her hair tied up as after her shower in the X-Naut Fortress, wherever she appears. Not on the "
-    "remake look's models.";
+    "Ponytail: her hair tied up as after her shower in the X-Naut Fortress, wherever she appears.";
 
 /* each partner's field model, its idle animation and its size on the stage
  * (they are of all sizes: Flurrie fills it, Yoshi is small) */
@@ -319,6 +320,7 @@ static void makeRows(void) {
     }
     if (look == pick) { /* (whoever is played: not over a character pack, which has its own model) */
         kRows[n++] = (Row){KIND_GOLD, 0, "Gold", NULL, SHOW_MARIO, 0, 0};
+        kRows[n++] = (Row){KIND_SHADOW, 0, "Shadow", NULL, SHOW_MARIO, 0, 0};
     }
     kRows[n++] = (Row){KIND_COSTUME, 0, "Costume", NULL, SHOW_MARIO, 0, 0};
     if (brother) { /* player 2's Luigi (Brothers mode): his looks and colours, he on the stage */
@@ -436,6 +438,13 @@ static const char* rowNote(const Row* r) {
         return portGoldLookChosen() ? "Gold paper, everywhere: the reward for a complete Journal."
                                     : "Your reward for a complete Journal: gold paper.";
     }
+    if (r->kind == KIND_SHADOW) {
+        if (!portShadowLookUnlocked()) {
+            return "Earned by beating Doopliss in chapter 4.";
+        }
+        return portShadowLookChosen() ? "A shadow, everywhere: the look chapter 4 left Mario with."
+                                      : "Your reward for beating Doopliss: the shadow look.";
+    }
     if (r->kind == KIND_HAIRSTYLE) {
         return kHairNote;
     }
@@ -490,6 +499,9 @@ static const char* rowValue(const Row* r) {
     if (r->kind == KIND_GOLD) {
         return portTrGame(!portGoldLookUnlocked() ? "Locked" : portGoldLookChosen() ? "On" : "Off");
     }
+    if (r->kind == KIND_SHADOW) {
+        return portTrGame(!portShadowLookUnlocked() ? "Locked" : portShadowLookChosen() ? "On" : "Off");
+    }
     if (r->kind == KIND_LOOK) {
         static char sLookText[PORT_LOOK_NAME + 8];
         if (sLook < 0 || sLook >= portLooksCount()) {
@@ -531,24 +543,59 @@ static const char* rowValue(const Row* r) {
     return "";
 }
 
-/* Yoshi's model on the stage, in the colour he has now */
-static void takeYoshi(void) {
+/* The stage's own models (sPartner by PartyId, Peach, player 2's Luigi): taken, and asked after before each use. A state
+ * put back with the page open gives their poses to whoever had them as it was made: taken again then, never let go of */
+#define STAGE_POSE 0x57445250u /* "WDRP" */
+enum { STAGE_PEACH = 8, STAGE_BROTHER };
+
+static s32 stageTake(int who, const char* model, const char* idle) {
+    const s32 pose = animPoseEntry(model, 0);
+    if (pose < 0) {
+        return -1; /* (the pose pool full: no model on the stage for this one, stand() draws none) */
+    }
+    portPoseTake(pose, STAGE_POSE + (u32)who, model);
+    animPoseSetAnim(pose, idle, 1);
+    animPoseSetMaterialFlagOn(pose, ANIM_MATERIAL_FLAG_NO_BLEND | ANIM_MATERIAL_FLAG_NO_BLEND2);
+    return pose;
+}
+
+/* the pose to draw now, -1 none */
+static s32 stagePose(int who, s32* pose, const char* model, const char* idle) {
+    if (*pose >= 0 && !portPoseMine(*pose, STAGE_POSE + (u32)who, model)) {
+        const s32 again = stageTake(who, model, idle);
+        if (again < 0) {
+            return -1; /* (no room in the pool, or a frame drawn between the game's: asked again at the next) */
+        }
+        *pose = again;
+    }
+    return *pose;
+}
+
+static void stageFree(int who, s32* pose, const char* model) {
+    if (portPoseMine(*pose, STAGE_POSE + (u32)who, model)) {
+        animPoseRelease(*pose);
+    }
+    *pose = -1;
+}
+
+/* Yoshi's model on the stage, in the colour he has now: the pose to draw, -1 none */
+static s32 takeYoshi(void) {
     const s32 c = yoshiColour();
     s32 pose;
-    if (sPartner[4] >= 0 && c == sYoshiColour) {
-        return;
+    const int had = sYoshiColour >= 0 && portPoseMine(sPartner[4], STAGE_POSE + 4, yoshigroup[sYoshiColour]);
+    if (had && c == sYoshiColour) {
+        return sPartner[4];
     }
-    pose = animPoseEntry(yoshigroup[c], 0);
+    pose = stageTake(4, yoshigroup[c], kPartnerModel[4].idle);
     if (pose < 0) {
-        return; /* (the pose pool full: the old colour stays on the stage, tried again next frame) */
+        return had ? sPartner[4] : -1; /* (the pose pool full: the old colour stays on the stage, tried again next frame) */
     }
-    if (sPartner[4] >= 0) {
+    if (had) {
         animPoseRelease(sPartner[4]);
     }
     sPartner[4] = pose;
-    animPoseSetAnim(sPartner[4], kPartnerModel[4].idle, 1);
-    animPoseSetMaterialFlagOn(sPartner[4], ANIM_MATERIAL_FLAG_NO_BLEND | ANIM_MATERIAL_FLAG_NO_BLEND2);
     sYoshiColour = c;
+    return pose;
 }
 
 /* Yoshi's colour stepped (pouchSetPartyColor), and Yoshi in the field, if
@@ -636,6 +683,13 @@ static int change(const Row* r, int dir) {
             return 0; /* (locked: the note says how it's earned) */
         }
         portGoldLookSet(!portGoldLookChosen());
+        return 1;
+    }
+    if (r->kind == KIND_SHADOW) {
+        if (!portShadowLookUnlocked()) {
+            return 0;
+        }
+        portShadowLookSet(!portShadowLookChosen());
         return 1;
     }
     if (r->kind == KIND_LOOK) {
@@ -745,30 +799,17 @@ void portPauseWardrobeInit(WindowWork* wp) {
             takeYoshi();
             continue;
         }
-        sPartner[i] = animPoseEntry(kPartnerModel[i].model, 0);
-        if (sPartner[i] < 0) {
-            continue; /* (the pose pool full: no model on the stage for this one, stand() draws none) */
-        }
-        animPoseSetAnim(sPartner[i], kPartnerModel[i].idle, 1);
-        animPoseSetMaterialFlagOn(sPartner[i], ANIM_MATERIAL_FLAG_NO_BLEND | ANIM_MATERIAL_FLAG_NO_BLEND2);
+        sPartner[i] = stageTake(i, kPartnerModel[i].model, kPartnerModel[i].idle);
     }
     /* Peach for her Hairstyle row when she isn't the pick (the pick's own stands on the Mario stage) */
     sPeach = -1;
     if (portPlayAs() != PORT_PLAY_AS_PEACH) {
-        sPeach = animPoseEntry("c_peach", 0);
-        if (sPeach >= 0) {
-            animPoseSetAnim(sPeach, "P_S_1", 1);
-            animPoseSetMaterialFlagOn(sPeach, ANIM_MATERIAL_FLAG_NO_BLEND | ANIM_MATERIAL_FLAG_NO_BLEND2);
-        }
+        sPeach = stageTake(STAGE_PEACH, "c_peach", "P_S_1");
     }
     /* player 2's Luigi in Brothers mode, his model as he walks (brothers_pc.c's: ours, the one recoloured) */
     sBrother = -1;
     if (portPlayAs() == PORT_PLAY_AS_MARIO && portBrothersOn() && portLuigiModelReady()) {
-        sBrother = animPoseEntry("c_luigi_pc", 0);
-        if (sBrother >= 0) {
-            animPoseSetAnim(sBrother, "S_1", 1);
-            animPoseSetMaterialFlagOn(sBrother, ANIM_MATERIAL_FLAG_NO_BLEND | ANIM_MATERIAL_FLAG_NO_BLEND2);
-        }
+        sBrother = stageTake(STAGE_BROTHER, "c_luigi_pc", "S_1");
     }
 }
 
@@ -776,19 +817,10 @@ void portPauseWardrobeExit(WindowWork* wp) {
     s32 i;
     (void)wp;
     for (i = 1; i < 8; i++) {
-        if (sPartner[i] >= 0) {
-            animPoseRelease(sPartner[i]);
-        }
-        sPartner[i] = -1;
+        stageFree(i, &sPartner[i], i != 4 ? kPartnerModel[i].model : sYoshiColour >= 0 ? yoshigroup[sYoshiColour] : NULL);
     }
-    if (sBrother >= 0) {
-        animPoseRelease(sBrother);
-    }
-    sBrother = -1;
-    if (sPeach >= 0) {
-        animPoseRelease(sPeach);
-    }
-    sPeach = -1;
+    stageFree(STAGE_BROTHER, &sBrother, "c_luigi_pc");
+    stageFree(STAGE_PEACH, &sPeach, "c_peach");
     sYoshiColour = -1;
 }
 
@@ -1035,7 +1067,7 @@ s32 portPauseWardrobeMain(WindowWork* wp) {
             sRefusalRow = done ? -1 : sRow;
         } else if (change(r, 1)) {
             psndSFXOn((const char*)0x20005);
-        } else if (r->kind == KIND_GOLD) {
+        } else if (r->kind == KIND_GOLD || r->kind == KIND_SHADOW) {
             psndSFXOn((const char*)0x20013); /* (locked: the note says how it's earned) */
         }
     } else if (wp->dirRep & DEMO_STICK_UP) {
@@ -1047,7 +1079,7 @@ s32 portPauseWardrobeMain(WindowWork* wp) {
     } else if (wp->dirRep & (DEMO_STICK_LEFT | DEMO_STICK_RIGHT)) {
         if (change(r, (wp->dirRep & DEMO_STICK_LEFT) ? -1 : 1)) {
             psndSFXOn((const char*)0x20005);
-        } else if (r->kind == KIND_GOLD) {
+        } else if (r->kind == KIND_GOLD || r->kind == KIND_SHADOW) {
             psndSFXOn((const char*)0x20013);
         }
     }
@@ -1308,13 +1340,12 @@ void portPauseWardrobeDisp(s32 camId, WindowWork* wp, s32 idx) {
         }
     } else if (show == SHOW_PARTNER) {
         const s32 p = kRows[sRow].party;
-        if (p == 4) {
-            takeYoshi(); /* (his colour changed: by the row, or by the game) */
-        }
-        stand(wp, sPartner[p], x + STAGE_X, y + FEET_Y, kPartnerModel[p].scale, 0, p == 6);
-    } else if (show == SHOW_BROTHER && sBrother >= 0) {
+        const s32 pose = p == 4 ? takeYoshi() /* (his colour changed: by the row, or by the game) */
+                                : stagePose(p, &sPartner[p], kPartnerModel[p].model, kPartnerModel[p].idle);
+        stand(wp, pose, x + STAGE_X, y + FEET_Y, kPartnerModel[p].scale, 0, p == 6);
+    } else if (show == SHOW_BROTHER && stagePose(STAGE_BROTHER, &sBrother, "c_luigi_pc", "S_1") >= 0) {
         stand(wp, sBrother, x + STAGE_X, y + FEET_Y, 2.2f, 0, 0);
-    } else if (show == SHOW_PEACH && sPeach >= 0) {
+    } else if (show == SHOW_PEACH && stagePose(STAGE_PEACH, &sPeach, "c_peach", "P_S_1") >= 0) {
         stand(wp, sPeach, x + STAGE_X, y + FEET_Y, 1.8f, 0, 0); /* (her size as the pick's on the Mario stage) */
     } else {
         /* (Peach, a head taller, and Bowser, twice as wide, a little smaller:

@@ -40,11 +40,11 @@ enum { POSE_TEX, POSE_SHOW, POSE_HIDE, POSE_TINT };
  * the first a texel matches is applied, none: it stays): the texels of shape `shape` (-1 every shape) that are
  * inside rect (when & 1: box x y w h, texture pixels from the top left), inside / outside the ellipse (2 / 4: ell
  * cx cy rx ry), of luma lumaMin..lumaMax (8; 0.299 r + 0.587 g + 0.114 b) and near one of near[] within tol (16)
- * become: act 0 rgb, 6 times rgb (shading kept), 1 clear, 2 the texture's own most common colour, 3 grey by the curve gray[] (luma in, grey
- * out, piecewise linear, clamped), 4 the colour of the nearest of the sprite's palette palFrom (-1: component
- * comp's raster's own) in palette palTo (-2: the component's this frame); with RULE_TICKS (32) only while the row's
- * frame is in f0..f1-1 (Kooper's shell-only frames of EnterShell: the card's belly cleared there and not where he
- * stands; the row's first 32 rules can be so limited) */
+ * become: act 0 rgb, 6 times rgb (shading kept), 1 clear, 2 the texture's own most common colour, 3 grey by the
+ * curve gray[] (luma in, grey out, piecewise linear, clamped), 4 the colour of the nearest of the sprite's
+ * palette palFrom (-1: component comp's raster's own) in palette palTo (-2: the component's this frame); with
+ * RULE_TICKS (32) only while the row's frame is in f0..f1-1 (Kooper's shell-only frames of into the shell: the
+ * card's belly cleared there and not where he stands; the row's first 32 rules can be so limited) */
 enum { RULE_RECT = 1, RULE_IN_ELLIPSE = 2, RULE_OUT_ELLIPSE = 4, RULE_LUMA = 8, RULE_NEAR = 16, RULE_TICKS = 32 };
 enum { ACT_RGB, ACT_CLEAR, ACT_BASE, ACT_GRAY, ACT_PALETTE, ACT_WARP, ACT_TIMES };
 typedef struct {

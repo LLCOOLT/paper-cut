@@ -18,8 +18,8 @@
 #include <stdio.h>
 #include <string.h>
 
-/* Paper Mario 64's save block (the decomp's SaveData): its magic, then at 0x40 the PlayerData, whose level is
- * at 0x09 and whose badges list (128 item ids, big-endian) at 0xB4 */
+/* Paper Mario 64's save block: its magic, then at 0x40 the player's data, whose level is at 0x09 and whose badges
+ * list (128 item ids, big-endian) at 0xB4 */
 #define SAVE_PLAYER 0x40
 #define PLAYER_LEVEL 0x09
 #define PLAYER_BADGES 0xB4

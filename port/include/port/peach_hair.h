@@ -16,7 +16,8 @@
  *    on her head as it moves, without a swing of its own (the game animates it only in those five). Animations that
  *    set those parts themselves (invisible Peach, the after-shower set the game asks for) are left as they are.
  *
- * Not with the remake look's models (they have their own clips: none of that, so the hair stays as it is there).
+ * With the remake look's models: her tied-up clips by the same names, and in her other clips the parts her tied-up
+ * stand shows (portPeachHairPoseOn; port/settings/hd/remake_3d_chardraw.inc ponytailPose).
  * Only how she looks: nothing the game reads changes. The setting "peach_ponytail" (0 Original, 1 Ponytail). */
 
 #ifdef __cplusplus
@@ -39,6 +40,9 @@ const char* portPeachHairAlias(void* pose, const void* file, const char* name);
 /* (src/driver/animdrv.c) the end of animPoseMain: the ponytail on the pose just stepped; switches a pose between
  * her plain and after-shower animations when the setting changed under it */
 void portPeachHairPose(int poseId, void* pose, const void* file);
+/* (the remake look) does pose poseId, a Peach's, wear the ponytail as it was last stepped (-1, a draw of no pose:
+ * the hairstyle of the player who plays her) */
+int portPeachHairPoseOn(int poseId);
 
 #ifdef __cplusplus
 }

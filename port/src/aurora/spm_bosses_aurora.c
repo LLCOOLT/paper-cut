@@ -271,7 +271,7 @@ int portSpmBossesOn(void) {
 }
 
 int portSpmBossesHaven(void) {
-    return portSpmBossesOn() && gp != NULL && swByteGet(0) >= STORY_STG1_00_PETAL_MEADOWS;
+    return portSpmBossesOn() && gp != NULL && portStoryReached(STORY_STG1_00_PETAL_MEADOWS);
 }
 
 static int beaten(int b) {
@@ -556,7 +556,7 @@ static int hasModel(int b, int which) {
 enum { LP_BODY = 1, LP_MISSILE, LP_HAND_F, LP_HAND_B, LP_FOOT_F, LP_FOOT_B, LP_FIST, LP_HIGE, LP_COUNT = LP_HIGE };
 _Static_assert(PORT_GSWF_SPM_REMATCH_LAST >= PORT_GSWF_SPM_REMATCH_FIRST, "the rematch's flag: save_words.h");
 
-static int sRematch;          /* the fight set (or on) is Mr. L's rematch */
+static int sRematch PORT_STATE_DATA; /* the fight set (or on) is Mr. L's rematch */
 static float sLScale = 0.43f; /* the L-type drawn at (ltypeKindMake) */
 
 static int rematchOn(int b) {
@@ -608,12 +608,13 @@ static const char* poseFor(int b, int form, const char* prefs) {
 /* (a jump or hammer move that cost FP: a badge's, Power Jump, Quake Hammer...: SEEN_SPECIAL added) */
 enum { SEEN_NONE, SEEN_JUMP, SEEN_HAMMER, SEEN_OTHER, SEEN_SPECIAL = 4 };
 
-static int sMarioMove;  /* Mario's last move on him since his turn (SEEN_*) */
-static int sAttacked;   /* anyone on Mario's side hit at him since his turn */
-static int sMirrorSaid; /* his copy line (1) and his mock line (2), said once a fight */
-static int sMoveOn;     /* one of his moves is playing (the facing check, mirrorFacing) */
-static int sScanned;    /* his first turn's scan of Mario done (mrl_scan) */
-static int sFighting = -1; /* the boss whose fight is set or on (its music asked for), -1 none */
+/* (with the fight, over a state) */
+static int sMarioMove PORT_STATE_DATA;  /* Mario's last move on him since his turn (SEEN_*) */
+static int sAttacked PORT_STATE_DATA;   /* anyone on Mario's side hit at him since his turn */
+static int sMirrorSaid PORT_STATE_DATA; /* his copy line (1) and his mock line (2), said once a fight */
+static int sMoveOn PORT_STATE_DATA;     /* one of his moves is playing (the facing check, mirrorFacing) */
+static int sScanned PORT_STATE_DATA;    /* his first turn's scan of Mario done (mrl_scan) */
+static int sFighting PORT_STATE_DATA = -1; /* the boss whose fight is set or on (its music asked for), -1 none */
 
 static void mirrorStart(void) {
     sMarioMove = SEEN_NONE;
@@ -4043,8 +4044,9 @@ static NpcBattleSelect sSelect[2];
 static BattleGroupSetup sGroup;
 static BattleUnitSetup sUnit;
 static PointDropData sNoDrops[1];
-static TattleEntry sTattleKept; /* the unit type's own Tattle entry while the fight has it */
-static int sTattleType = -1;
+/* the unit type's own Tattle entry while the fight has it (with the Tattle table, over a state) */
+static TattleEntry sTattleKept PORT_STATE_DATA;
+static int sTattleType PORT_STATE_DATA = -1;
 
 /* Rogueport's underground's stage: the area's (tik) first fight's */
 static const NpcSetupBattleInfo* stageInfo(void) {
@@ -4383,9 +4385,10 @@ int portSpmBossMusicFor(int id, char* path, size_t pathSize, char* name, size_t 
 
 static NpcSetupInfo sSetup[B_COUNT];
 static NpcTribeInfo sTribe[B_COUNT];
-static int sAsked[B_COUNT];   /* this visit's spawn asked for */
-static float sClaim[B_COUNT][2]; /* this visit's spots taken (x, z) */
-static int sClaimed[B_COUNT];
+/* (with the room, over a state) */
+static int sAsked[B_COUNT] PORT_STATE_DATA;      /* this visit's spawn asked for */
+static float sClaim[B_COUNT][2] PORT_STATE_DATA; /* this visit's spots taken (x, z) */
+static int sClaimed[B_COUNT] PORT_STATE_DATA;
 
 /* a spot's floor (straight down from high over it: the room's ground, or the raised floor before the Door) */
 static int floorAt(float x, float z, float* y) {

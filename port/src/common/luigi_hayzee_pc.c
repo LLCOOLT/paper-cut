@@ -553,7 +553,7 @@ static EVT_BEGIN(hz_soft_evt)
     END_SIBLING_EVENT
     CALL(btlevtcmd_JumpPosition, BTL_UNIT_SELF, LW(0), LW(1), LW(2), 20, -1)
     DELETE_EVENT(LW(13))
-    CALL(btlevtcmd_ResultAC)
+    LUIGI_AC_TIMED_WINDOW
     CALL(btlevtcmd_GetResultAC, LW(7))
     CALL(btlevtcmd_StopAC)
     IF_INT_NOT_EQUAL(LW(6), 1)
@@ -800,15 +800,15 @@ static BattleUnitKind* hayzeeUnit(void) {
 
 enum { SONG_SHAKE = 1, SONG_RISE = 2, SONG_ECHO = 3 };
 
-static int sSong = SONG_SHAKE; /* the song sung last: the tap sings Shake a Leaf */
-static int sDanceT;    /* frames the field's dancers have left */
-static char sDancers[8][32];
-static f32 sDancerScaleX[8]; /* each dancer's own scale.x, put back when the dance ends */
-static int sDancerCount;
+static int sSong PORT_STATE_DATA = SONG_SHAKE; /* the song sung last: the tap sings Shake a Leaf */
+static int sDanceT PORT_STATE_DATA;    /* frames the field's dancers have left */
+static char sDancers[8][32] PORT_STATE_DATA;
+static f32 sDancerScaleX[8] PORT_STATE_DATA; /* each dancer's own scale.x, put back when the dance ends */
+static int sDancerCount PORT_STATE_DATA;
 #define HZ_DANCE_FRAMES 300
 #define HZ_DANCE_BEAT 20 /* a turn each beat */
 #define HZ_DANCE_TURN 8  /* frames a turn takes */
-static char sDanceMap[16]; /* the room they dance in */
+static char sDanceMap[16] PORT_STATE_DATA; /* the room they dance in */
 
 /* out: the song sung (sing points' scripts ask) */
 USER_FUNC(evt_sl_hz_song) {
@@ -968,8 +968,8 @@ static const int kNotePitch[4] = {0, 300, 700, 1000};
  * prompt shows the notes as they're sung back; out: 1 sung right, 0 wrong.
  * Each press sings its note (Hayzee), a wrong one sours. */
 USER_FUNC(evt_sl_hz_echo) {
-    static int pos;
-    static int wait;
+    static int pos PORT_STATE_DATA;
+    static int wait PORT_STATE_DATA;
     int phrase = evtGetValue(event, event->args[0]);
     u32 trg;
     static const u32 kButtons[4] = {PAD_BUTTON_A, PAD_BUTTON_B, PAD_BUTTON_X, PAD_BUTTON_Y};
@@ -1022,7 +1022,7 @@ USER_FUNC(evt_sl_hz_echo) {
 
 /* in: the phrase: the stone plays its four notes, a beat apart */
 USER_FUNC(evt_sl_hz_echo_play) {
-    static int t;
+    static int t PORT_STATE_DATA;
     int phrase = evtGetValue(event, event->args[0]);
     if (isFirstCall) {
         t = 0;
@@ -1095,10 +1095,10 @@ EVT_END()
 #define HZ_BELT_SFX "SFX_ENM_PANSY_ATTACK1"
 
 enum { HZ_IDLE, HZ_DECIDE, HZ_SING, HZ_BELT, HZ_HELD };
-static int sMode;
-static int sModeT;
-static s32 sBeltSfx = -1;
-static int sBeltStage; /* cloud_use's step the belt's pose was set for */
+static int sMode PORT_STATE_DATA;
+static int sModeT PORT_STATE_DATA;
+static s32 sBeltSfx PORT_STATE_DATA = -1;
+static int sBeltStage PORT_STATE_DATA; /* cloud_use's step the belt's pose was set for */
 
 /* the gust's sound is his voice: Flurrie's breath swapped out the frame cloud_use starts it (cloud_use stops
  * whatever id it holds when X is let go, so his goes with it); a phrase sung out while X is held starts another */
@@ -1136,13 +1136,13 @@ static void hideBreathCloud(PartyEntry* party) {
 #define HZ_BELT_CLEAR 40.0f  /* at least this far from Luigi */
 #define HZ_BELT_BACK 46.0f   /* how far behind him, when she has to move */
 #define HZ_BELT_TOWARD_CAMERA 8.0f
-static Vec sBeltDisp;     /* the spot she's drawn at */
-static Vec sBeltFrom;     /* where the hop starts */
-static Vec sBeltMark;     /* where she sings from */
-static int sBeltHop;      /* frames of the hop there (0: she stays where she is) */
-static int sBeltT;        /* frames into the belt */
-static int sBeltLastStep; /* cloud_use's step last frame (it sets Flurrie's poses on its steps) */
-static const char* sBeltPose;
+static Vec sBeltDisp PORT_STATE_DATA;     /* the spot she's drawn at */
+static Vec sBeltFrom PORT_STATE_DATA;     /* where the hop starts */
+static Vec sBeltMark PORT_STATE_DATA;     /* where she sings from */
+static int sBeltHop PORT_STATE_DATA;      /* frames of the hop there (0: she stays where she is) */
+static int sBeltT PORT_STATE_DATA;        /* frames into the belt */
+static int sBeltLastStep PORT_STATE_DATA; /* cloud_use's step last frame (it sets Flurrie's poses on its steps) */
+static const char* sBeltPose PORT_STATE_DATA;
 
 static void beltMark(const MarioWork* m, const Vec* from, Vec* out) {
     f32 s, c, back = HZ_BELT_BACK, dist = HZ_BELT_BACK + 12.0f;
@@ -1357,15 +1357,11 @@ static void hayzeeExit(PartyEntry* party) {
 
 /* in Flurrie's slot he walks: the walking partner's field code, not her float; X is his own Big Finish (the
  * belt runs her gust itself, so the story's gusts still work) */
+static const PartyData kField = {
+    .init_func = kuribo_init, .move_func = partyMoveWalk, .bye_func = kuribo_bye, .exit_func = hayzeeExit};
+
 static void hayzeeSwapped(int on) {
-    if (on) {
-        partyDataTbl[SLOT].init_func = kuribo_init;
-        partyDataTbl[SLOT].move_func = partyMoveWalk;
-        partyDataTbl[SLOT].bye_func = kuribo_bye;
-        partyDataTbl[SLOT].exit_func = hayzeeExit;
-        partyDataTbl[SLOT].use_func = hayzeeUse;
-        partyDataTbl[SLOT].post_func = NULL;
-    }
+    (void)on;
     sMode = HZ_IDLE;
     /* (no X glyph near targets: Mario's partners show none) */
 }
@@ -1417,7 +1413,7 @@ static const PortSlFriend kHayzee = {
     hayzeeSwapped,
     .menuRanks = kMenuRanks,
     .hostJob = hayzeeHostJob,
-    .walks = 1,
+    .field = &kField,
 };
 
 const PortSlFriend* portSlFriendHayzee(void) {

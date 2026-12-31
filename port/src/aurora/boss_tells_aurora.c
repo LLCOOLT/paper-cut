@@ -727,7 +727,7 @@ float portBossBendNow(const BattleUnit* self) {
     return self != NULL && sHead.pose == poseOf(self) ? sHead.rad * NECK_BENT * 180.0f / 3.14159265f : 0.0f;
 }
 
-static int sRefightUp;
+static int sRefightUp PORT_STATE_DATA; /* (with the fight, over a state) */
 
 void portBossRefightSet(const char* boss, int chapter) {
     const PouchData* p = pouchGetPtr();

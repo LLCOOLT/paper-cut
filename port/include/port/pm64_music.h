@@ -1,15 +1,13 @@
 #ifndef PORT_PM64_MUSIC_H
 #define PORT_PM64_MUSIC_H
 
-/* The Paper Mario 64 soundtrack (docs/ROM_EXTRAS.md): Paper Cut's own player
- * for the N64 game's music, reading the SBN archive in the linked ROM's cache
- * (portPm64Segment(PM64_SEG_AUDIO)): its INIT table (songs, banks, drums), the
- * BGM sequences and the BK instrument banks (VADPCM samples, envelopes). It
- * renders stereo at 32 kHz; port/src/common/music_pc.c plays it on the game's
- * music stream channel in place of the TTYD track, so the game's own fades,
- * pauses and volume apply. Settings > Audio > Soundtrack: "Paper Mario 64's"
- * or "Mixed by area" (pm64_music 1 / 2); nothing changes without a linked ROM.
- * Formats as the PM64 decomp documents them; the code is Paper Cut's own. */
+/* The Paper Mario 64 soundtrack (docs/ROM_EXTRAS.md): Paper Cut's own player for the N64 game's music, reading
+ * the SBN archive in the linked ROM's cache (portPm64Segment(PM64_SEG_AUDIO)): its INIT table (songs, banks,
+ * drums), the BGM sequences and the BK instrument banks (VADPCM samples, envelopes). It renders stereo at 32 kHz;
+ * port/src/common/music_pc.c plays it on the game's music stream channel in place of the TTYD track, so the
+ * game's own fades, pauses and volume apply. Settings > Audio > Soundtrack: "Paper Mario 64's" or "Mixed by area"
+ * (pm64_music 1 / 2); nothing changes without a linked ROM. The formats are as the Paper Mario decompilation
+ * project documents them. */
 
 #include <stddef.h>
 
@@ -19,9 +17,8 @@ extern "C" {
 
 typedef struct Pm64Song Pm64Song;
 
-/* PM64 song songId (the decomp's SONG_ ids, 0 Toad Town .. 0x96), from its
- * first variation; NULL without a linked ROM or if it can't be read. Opened on
- * the game thread, rendered on the audio thread, closed on either. */
+/* PM64 song songId (0 Toad Town .. 0x96), from its first variation; NULL without a linked ROM or if it can't be
+ * read. Opened on the game thread, rendered on the audio thread, closed on either. */
 Pm64Song* portPm64SongOpen(int songId);
 /* frames stereo s16 frames at 32 kHz into out; the frames made (fewer only
  * once the song has ended: jingles end, field and battle songs loop). */

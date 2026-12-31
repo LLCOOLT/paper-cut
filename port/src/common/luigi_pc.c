@@ -42,11 +42,6 @@
 #include <dolphin/os.h>
 #include "party.h"
 #include "pmario_sound.h"
-#ifdef TTYD_SAVE_STATES
-/* the game keeps pointers to the texts made here: on the save-state heap */
-#define PORT_SNAPHEAP_REDIRECT
-#include "port/snapheap.h"
-#endif
 #include "port/translations.h"
 
 /* Who stands in for Mario (Enhancements "Play as", the setting playable_luigi:
@@ -1128,6 +1123,16 @@ struct AnimationPose* portLuigiPaperPose(struct AnimationPose* pose) {
         }
     }
     return pose;
+}
+
+int portLuigiDrawnPose(int poseId) {
+    int where, p;
+    for (where = 0; where < ALL_SLOTS; where++) {
+        if (poseId >= 0 && sStandIn[where].source == poseId && slotHere(where) && (p = slotPose(where)) >= 0) {
+            return p;
+        }
+    }
+    return poseId;
 }
 
 const char* portLuigiPaperLeap(int poseId) {
@@ -2247,8 +2252,10 @@ void portPlayAsTextDump(const char* path) {
 
 
 /* The texts made, by their message's text: kept for as long as the game
- * runs (the game keeps pointers to them, a message window for one), on the
- * save-state heap with the table here in the save-state section. */
+ * runs (the game keeps pointers to them, a message window for one). Texts and
+ * table are the host's, in no save state: with the texts on the save-state
+ * heap and the table here, a state older than a text left the table pointing
+ * at freed memory (the next message with that text: a wrong one, or a crash). */
 typedef struct LuigiText {
     struct LuigiText* next;
     char* in;
@@ -2256,7 +2263,7 @@ typedef struct LuigiText {
     int chr;   /* the pick it was made for */
     char* tag; /* the message's tag, when a phrase of kPhrases is that message's own (else NULL: any message's) */
 } LuigiText;
-/* the swapped texts, made on first use and kept kept outside the save states' sections, PORT_HOST_DATA: made from the linked game, not game state; the second screen's menu puts this file's statics back after each of its frames, and a save state or rewind would too, so a cache in them was made again and its last allocation lost: the second screen's menu texts were made again every frame, the last ones never freed) */
+/* the swapped texts, made on first use and kept outside the save states' sections, PORT_HOST_DATA: made from the linked game, not game state; the second screen's menu puts this file's statics back after each of its frames, and a save state or rewind would too, so a cache in them was made again and its last allocation lost: the second screen's menu texts were made again every frame, the last ones never freed) */
 static LuigiText* sTexts[1024] PORT_HOST_DATA;
 
 /* a phrase of kPhrases is this message's own, for chr */

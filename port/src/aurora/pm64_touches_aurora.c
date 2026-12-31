@@ -5,6 +5,7 @@
  *   (pm64_spirit_show_aurora.c, drawn from this hook);
  * Nothing shows without a ROM. */
 #include "port/achievements.h"
+#include "port/battle_speed.h"
 #include "port/hook_list.h"
 #include "port/mod_host.h"
 #include "port/pm64.h"
@@ -18,6 +19,7 @@
 #include "driver/dispdrv.h"
 #include "driver/swdrv.h"
 #include "evt/evt_story.h"
+#include <stdio.h>
 #include <stdlib.h>
 #include "mario/mariost.h"
 #include <string.h>
@@ -93,8 +95,9 @@ static void frameHook(void) {
         if (unit != NULL && unit->currentKind == UNIT_MARIO && act >= 0x6000006 && act <= 0x6000007 /* (its attack running) */) {
             /* (the cameo over the game's Specials is the setting's; a Spirit's own power has its own show, where the
                Spirit flies in by Mario: pm64_spirit_show_aurora.c) */
-            if (sOn != NULL && *sOn && portPm64SpiritOf(wp->weaponTargets.weapon) < 0) {
-                want = spiritOf(wp->weaponTargets.weapon);
+            const BattleWeapon* used = portBattleWeaponUsed(wp); /* (not one looked at before an Appeal) */
+            if (sOn != NULL && *sOn && used != NULL && portPm64SpiritOf(used) < 0) {
+                want = spiritOf(used);
             }
         }
     }
@@ -106,6 +109,8 @@ static void frameHook(void) {
     }
     if (want >= 0) {
         if (sFade == 0) {
+            printf("[pm64] a Star Spirit looks on: %d\n", want - ELDSTAR);
+            fflush(stdout);
             portPm64SfxStarSpirit(); /* as it appears (port/include/port/pm64_sfx.h) */
             portAchievementCounterBit("pm64_spirits", want - ELDSTAR); /* (port/include/port/achievements.h) */
         }

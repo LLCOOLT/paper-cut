@@ -268,9 +268,53 @@ static void boomerEnd(PixlField* f) {
 
 /* ------------------------------------------------------------------------------------------------ battle */
 
+/* a foe that is there and not beaten: a blast of the turn before (sRemoteLeftEvt) beats one of the move's own targets at
+   its start, and its unit goes away 168 frames later, in the middle of the move: a hop to it read nothing, a crash */
+static int foeStands(int id) {
+    BattleUnit* u = id >= 0 && id < BATTLE_UNIT_MAX ? BattleGetUnitPtr(_battleWorkPointer, id) : NULL;
+    return u != NULL && u->currentHp > 0 && !(u->flags & UNIT_FLAG_DELETE_PENDING) &&
+           !BtlUnit_CheckStatus(u, STATUS_INSTANT_KILL);
+}
+
+/* boomerStands(unit, out): 1 if it does */
+static USER_FUNC(boomerStands) {
+    (void)isFirstCall;
+    evtSetValue(event, event->args[1], foeStands(BattleTransID(event, evtGetValue(event, event->args[0]))));
+    return EVT_RETURN_DONE;
+}
+
+/* boomerTarget(out unit, out part, how): the move's target now, or the next, -1 for none left. Of a move on every foe
+   the first that still stands; of a move on one, the one picked or none */
+enum { BOOMER_STAY, BOOMER_NEXT };
+static USER_FUNC(boomerTarget) {
+    BattleWorkWeaponTargets* t = &_battleWorkPointer->weaponTargets;
+    const int all = t->weapon != NULL && (t->weapon->targetClassFlags & TARGET_CLASS_MULTIPLE);
+    int unit = -1, part = 0;
+    (void)isFirstCall;
+    if (evtGetValue(event, event->args[2]) == BOOMER_NEXT) {
+        t->currentTarget++;
+    }
+    for (; t->currentTarget < t->numTargets; t->currentTarget++) {
+        const BattleWorkTarget* w = &t->targets[t->targetIndices[t->currentTarget]];
+        if (foeStands(w->unitIdx)) {
+            unit = w->unitIdx;
+            part = w->partIdx;
+            break;
+        }
+        pixlLog(PIXL_BOOMER, "target unit %d is beaten: passed over", (int)w->unitIdx);
+        if (!all) {
+            break;
+        }
+    }
+    evtSetValue(event, event->args[0], unit);
+    evtSetValue(event, event->args[1], part);
+    return EVT_RETURN_DONE;
+}
+
 /* the start of a move: the target(s), the weapon (LW(12)), declared at one or all */
 #define BOOMER_BEGIN(declare)                                                                                   \
     CALL(btlevtcmd_GetSelectEnemy, LW(3), LW(4))                                                              \
+    CALL(boomerTarget, LW(3), LW(4), BOOMER_STAY) /* (the blast before may have beaten it) */      \
     IF_INT_EQUAL(LW(3), -1)                                                                                   \
         GOTO(99)                                                                                              \
     END_IF                                                                                                    \
@@ -398,6 +442,23 @@ EVT_END()
 /* ---- Remote Blast's arm: one at a time: the planted foe (unit index, part) and Boomer's own unit */
 static int sRemoteTarget = -1, sRemotePart = 0, sRemoteSelf = -1;
 
+/* the arm off: a battle's start, its foe gone, or Boomer (beaten, or changed out) */
+static void boomerRemoteOff(void) {
+    sRemoteTarget = sRemoteSelf = -1;
+}
+
+static void boomerUnitGone(int unitIndex) {
+    const int self = sRemoteSelf;
+    if (sRemoteTarget < 0 || (unitIndex != sRemoteTarget && unitIndex != self)) {
+        return;
+    }
+    boomerRemoteOff();
+    pixlLog(PIXL_BOOMER, "Remote Blast: off, unit %d is gone", unitIndex);
+    if (unitIndex != self) {
+        pixlBtlUnplant(BattleGetUnitPtr(_battleWorkPointer, self)); /* (he stood by nobody till his next move) */
+    }
+}
+
 /* boomerRemoteArm(target, part) */
 static USER_FUNC(boomerRemoteArm) {
     (void)isFirstCall;
@@ -411,12 +472,12 @@ static USER_FUNC(boomerRemoteArm) {
 static USER_FUNC(boomerRemoteLeft) {
     int t = -1;
     (void)isFirstCall;
-    if (sRemoteTarget >= 0 && BattleGetUnitPtr(_battleWorkPointer, sRemoteTarget) != NULL) {
+    if (foeStands(sRemoteTarget)) {
         t = sRemoteTarget;
     }
     evtSetValue(event, event->args[0], t);
     evtSetValue(event, event->args[1], sRemotePart);
-    sRemoteTarget = -1;
+    boomerRemoteOff();
     return EVT_RETURN_DONE;
 }
 
@@ -484,13 +545,20 @@ static EVT_BEGIN(sChainEvt)
     CALL(evt_btl_camera_set_mode, 0, 0)
     CALL(evt_btl_camera_set_moveSpeedLv, 0, 1)
     SET_VALUE(LW(10), 0)
+    SET_VALUE(LW(11), 0)
     LABEL(10)
+    ADD(LW(11), 1)
     BOOMER_AC_TIMED
     CALL(btlevtcmd_StartAC, 1)
     CALL_CHILD(sFlyToTargetEvt)
     CALL(pixlBtlAnim, BTL_UNIT_SELF, PTR("A_1A"), 0)
     CALL(pixlBtlFx, BTL_UNIT_SELF, PIXL_FX_SQUASH)
     BOOMER_AC_WINDOW
+    CALL(boomerStands, LW(3), LW(0))
+    IF_INT_EQUAL(LW(0), 0) /* (gone while he hopped to it: on to the next) */
+        SUBTRACT(LW(11), 1)
+        GOTO(20)
+    END_IF
     CALL(btlevtcmd_GetResultAC, LW(0))
     IF_BITS_SET(LW(0), 2)
         CALL(btlevtcmd_GetPos, LW(3), LW(0), LW(1), LW(2))
@@ -506,13 +574,16 @@ static EVT_BEGIN(sChainEvt)
     ELSE
         CALL(pixlBtlLog, BTL_UNIT_SELF, PTR("Chain Blast: a foe missed"))
     END_IF
+    LABEL(20)
     CALL(btlevtcmd_StopAC)
-    CALL(btlevtcmd_GetSelectNextEnemy, LW(3), LW(4))
+    CALL(boomerTarget, LW(3), LW(4), BOOMER_NEXT)
     IF_INT_NOT_EQUAL(LW(3), -1)
         GOTO(10)
     END_IF
-    IF_INT_EQUAL(LW(10), 0)
-        CALL(btlevtcmd_AudienceDeclareACResult, LW(12), -1)
+    IF_INT_GREATER(LW(11), 0)
+        IF_INT_EQUAL(LW(10), 0)
+            CALL(btlevtcmd_AudienceDeclareACResult, LW(12), -1)
+        END_IF
     END_IF
     CALL(pixlBtlAnim, BTL_UNIT_SELF, PTR("R_1"), 1)
     CALL(btlevtcmd_GetHomePos, BTL_UNIT_SELF, LW(0), LW(1), LW(2))
@@ -597,8 +668,9 @@ static int boomerEnemyAttack(BattleUnit* unit, int unitIndex) {
         return 0;
     }
     self = BattleGetUnitPtr(_battleWorkPointer, sRemoteSelf);
-    if (self == NULL || BattleGetUnitPtr(_battleWorkPointer, sRemoteTarget) == NULL) {
-        sRemoteTarget = -1;
+    if (self == NULL || self->currentHp <= 0 || BattleGetUnitPtr(_battleWorkPointer, sRemoteTarget) == NULL) {
+        boomerRemoteOff();
+        pixlBtlUnplant(self); /* (beaten: no bomb any more) */
         return 0;
     }
     e = evtEntry(sRemoteBoomEvt, 10, 0);
@@ -608,7 +680,7 @@ static int boomerEnemyAttack(BattleUnit* unit, int unitIndex) {
     e->unitId = self->unitId;
     e->lwData[3] = (EvtWord)sRemoteTarget;
     e->lwData[4] = (EvtWord)sRemotePart;
-    sRemoteTarget = -1;
+    boomerRemoteOff();
     return 1;
 }
 
@@ -659,17 +731,20 @@ static EVT_BEGIN(sBurstEvt)
     CALL(btlevtcmd_StageDispellFog)
     CALL(pixlBtlFxSet, BTL_UNIT_SELF, 0, 0, 0, FLOAT(0.01f), FLOAT(0.01f), FLOAT(0.01f), 0, 0, 0)
     CALL(btlevtcmd_GetSelectEnemy, LW(3), LW(4))
+    CALL(boomerTarget, LW(3), LW(4), BOOMER_STAY)
     SET_VALUE(LW(11), 0)
     LABEL(20)
+    IF_INT_EQUAL(LW(3), -1)
+        GOTO(30)
+    END_IF
     CALL(btlevtcmd_PreCheckDamage, BTL_UNIT_SELF, LW(3), LW(4), LW(12), DAMAGE_FLAG_LAST_HIT, LW(6))
     IF_INT_EQUAL(LW(6), 1)
         CALL(btlevtcmd_CheckDamage, BTL_UNIT_SELF, LW(3), LW(4), LW(12), DAMAGE_FLAG_LAST_HIT, LW(5))
         ADD(LW(11), 1)
     END_IF
-    CALL(btlevtcmd_GetSelectNextEnemy, LW(3), LW(4))
-    IF_INT_NOT_EQUAL(LW(3), -1)
-        GOTO(20)
-    END_IF
+    CALL(boomerTarget, LW(3), LW(4), BOOMER_NEXT)
+    GOTO(20)
+    LABEL(30)
     IF_INT_GREATER(LW(11), 0)
         CALL(pixlBtlLog, BTL_UNIT_SELF, PTR("Pixl Burst: hit"))
     END_IF
@@ -798,6 +873,8 @@ const PixlDef gPixl_boomer = {
     .fieldHelpEn = "Set Boomer down. Press again to blow him up, or wait for the fuse.",
     .init = boomerInit,
     .btlEnemyAttack = boomerEnemyAttack,
+    .btlStart = boomerRemoteOff,
+    .btlUnitGone = boomerUnitGone,
     /* players 3 and 4: set down in front of the companion's own spot, its player's second X (or the fuse) blows it,
        it re-forms where it stood; Mario is never touched */
     .companionOk = 1,

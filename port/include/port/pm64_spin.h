@@ -7,7 +7,7 @@
  * Mario ROM linked, or with its sounds off ("pm64_sfx"), it is TTYD's own spin: the turn and the pose (M_P_2) of
  * the game's unused spin motion (mario_motion.c mot_kaze, MARIO_MOTION_KAZE: up 5 degrees a frame to 60, then
  * down 6 a frame to a stop facing left or right) and Tornado Jump's whirlwind loop
- * (SFX_BTL_JUMP_TATUMAKI1); with them, Paper Mario 64's (its turn, its pose, its SOUND_SPIN*). The dash itself
+ * (SFX_BTL_JUMP_TATUMAKI1); with them, Paper Mario 64's (its turn, its pose, its SOUND_MARIO_TURN*). The dash itself
  * (its speed, its time, walls) is the same either way. Its control: the
  * "Spin Dash" row of Controls > Bindings (Z on the keyboard; no controller button by default) or the game's
  * L, which Mario doesn't use in the field (a controller's left trigger, the touch controls' L; the touch controls'
@@ -58,9 +58,9 @@ struct NpcEntry* portSpinDashHit(struct NpcEntry* found, void* kind);
 /* battle_seq.c btlseqFirstAct, once the first strike is over: Dizzy Attack's dizzy */
 void portSpinDashBattleStart(struct BattleWork* wp);
 
-/* A spin's shape, by Speedy Spin (src/world/action/spin.c's numbers at 60 frames a second): its frames of free
- * spinning (then it turns on to its end), the frames at full speed, its full speed as a multiple of the run's,
- * its slowing a frame after (of the run's), and its paper's turn a frame in degrees */
+/* A spin's shape, by Speedy Spin (at 60 frames a second): its frames of free spinning (then it turns on to its
+ * end), the frames at full speed, its full speed as a multiple of the run's, its slowing a frame after (of the
+ * run's), and its paper's turn a frame in degrees */
 typedef struct PortSpinShape {
     int frames, full;
     float scale, friction, rate;
@@ -81,8 +81,7 @@ void portSpinDashPoseAsked(const char* name);
 const char* portSpinDashPoseName(void);
 /* 1 for that pose, front or back-facing (its back-facing set's, as he goes away from the camera) */
 int portSpinDashIsPose(const char* name);
-/* Mario's Paper Mario 64 look: the Mario1 animation his spin plays now (ANIM_Mario1_Spin, SpeedySpin,
- * SpinAttack), -1 if he isn't spinning */
+/* Mario's Paper Mario 64 look: the row his spin plays now (plain, fast, fastest), -1 if he isn't spinning */
 int portSpinDashLookAnim(void);
 /* his paper's facing now (degrees) and 1 frame of PM64's (2 of ours) before, while he spins; 0 if he isn't */
 int portSpinDashLookFacing(float* now, float* before);
@@ -97,17 +96,17 @@ void portSpinDashTouchHeld(int port);
 
 /* the spin's sound and dust at pos (x, y, z) as who's spin (0 Mario, 1 Luigi) starts (the ROM's own Spin, Speedy
  * Spin or Spin Attack sound, else Tornado Jump's whirlwind loop TATUMAKI1; $TTYD_SPIN_SOUND kaiten2, kaiten1 or
- * turn: the spin hammer's unused second field loop, its first, or SFX_TURN_THROUGH1 then KAITEN2, comparison clips); StopFx stops who's sound as the spin
- * ends, however it ends (spin.c's set_action_state), and at a battle's start */
+ * turn: the spin hammer's unused second field loop, its first, or SFX_TURN_THROUGH1 then KAITEN2, comparison
+ * clips); StopFx stops who's sound as the spin ends, however it ends, and at a battle's start */
 void portSpinDashStartFx(int who, float x, float y, float z);
 void portSpinDashStopFx(int who);
 /* frames between the spin's puffs of dust, by the look */
 int portSpinDashDustEvery(void);
 void portSpinDashDust(float x, float y, float z, float dir);
 
-/* The badges' ribbons round a spinner (Paper Mario's fx_effect_46, the game's eff_whirlwind_n64): started for
- * target (a MarioWork, or NULL: moved by portSpinDashRibbonFollow) turning sign's way; NULL without a spin badge.
- * work: portSpinDashRibbonWork's (the effect's own, to know it is still the same); End fades it out. */
+/* The badges' ribbons round a spinner (the game's eff_whirlwind_n64): started for target (a MarioWork, or NULL:
+ * moved by portSpinDashRibbonFollow) turning sign's way; NULL without a spin badge. work:
+ * portSpinDashRibbonWork's (the effect's own, to know it is still the same); End fades it out. */
 void* portSpinDashRibbonStart(void* target, float sign);
 void* portSpinDashRibbonWork(void* fx);
 void portSpinDashRibbonFollow(void* fx, void* work, float x, float y, float z);

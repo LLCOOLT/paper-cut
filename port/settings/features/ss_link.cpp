@@ -1,5 +1,5 @@
 // Link your Paper Mario: Sticker Star (Experimental, "ss_link"; port/include/port/sticker_star.h): the player's own
-// decrypted .3ds/.cci/.cia, or the RomFS folder they extracted, picked with the system's dialogs or found in the user
+// decrypted .3ds/.cci/.cia (or Azahar's compressed .zcci/.zcia/.zcxi), or the RomFS folder they extracted, picked with the system's dialogs or found in the user
 // folder and Downloads. An encrypted file is refused with a message saying so: Paper Cut never decrypts anything and
 // never asks for keys. Its card and Start menu rows are on Games and mods > Sticker Star (your_games.cpp: Link Sticker Star), through the
 // doors at the end of this file.
@@ -73,6 +73,13 @@ void linkDone(void* user, int) {
   sLastCode = r;
   sLastPath = path;
   sOutcome = j->why;
+  if (r == PORT_SS_NOT_3DS) { // (what it is instead, when it's known: an archive, another game's file)
+    if (const char* advice = portYourGamesAdvice(path.c_str(), PORT_GAME_NONE)) {
+      sOutcome = advice;
+      std::printf("[ss] said: %s\n", advice);
+      std::fflush(stdout);
+    }
+  }
   if (r == PORT_SS_LINKED) {
     sNoticeFrames = 165;
     std::printf("[ss] linked from the menu: %s\n", path.c_str());
@@ -148,8 +155,8 @@ void pickFolder() {
 }
 
 void pickFile() {
-  static SDL_DialogFileFilter kFilters[] = {{nullptr, "3ds;cci;cia"}, {nullptr, "*"}};
-  kFilters[0].name = portTr("Decrypted 3DS game (.3ds, .cci, .cia)");
+  static SDL_DialogFileFilter kFilters[] = {{nullptr, "3ds;cci;cia;cxi;zcci;zcia;zcxi"}, {nullptr, "*"}};
+  kFilters[0].name = portTr("Decrypted 3DS game (.3ds, .cci, .zcci, .cia)");
   kFilters[1].name = portTr("All files");
   if (testPick()) {
     return;
@@ -160,7 +167,7 @@ void pickFile() {
   portShowOpenFileDialog(picked, nullptr, SDL_GetKeyboardFocus(), kFilters, 2, nullptr, false);
 }
 
-// what's ready to link without a dialog: <user>/sticker_star_romfs (a folder), .3ds/.cci/.cia files in the user
+// what's ready to link without a dialog: <user>/sticker_star_romfs (a folder), .3ds/.cci/.cia (and .zcci/.zcia/.zcxi) files in the user
 // folder and Downloads that are Sticker Star (each looked at once: portSsIsCandidate). $TTYD_SS_FIND_IN (tests): the
 // folders looked in instead (';'-separated).
 std::vector<std::string>& sFound = *new std::vector<std::string>;
@@ -211,10 +218,13 @@ void lookFor() {
     char** files = SDL_GlobDirectory(dir.c_str(), "*.*", SDL_GLOB_CASEINSENSITIVE, &n);
     for (int i = 0; files != nullptr && i < n && sFound.size() < 4; i++) {
       const std::string name = files[i];
-      const std::string ext = name.size() > 4 ? name.substr(name.size() - 4) : "";
+      const size_t dot = name.rfind('.');
+      const std::string ext = dot != std::string::npos ? name.substr(dot) : "";
       const std::string path = dir + "/" + name;
       if ((SDL_strcasecmp(ext.c_str(), ".3ds") == 0 || SDL_strcasecmp(ext.c_str(), ".cci") == 0 ||
-           SDL_strcasecmp(ext.c_str(), ".cia") == 0) &&
+           SDL_strcasecmp(ext.c_str(), ".cia") == 0 || SDL_strcasecmp(ext.c_str(), ".cxi") == 0 ||
+           SDL_strcasecmp(ext.c_str(), ".zcci") == 0 ||
+           SDL_strcasecmp(ext.c_str(), ".zcia") == 0 || SDL_strcasecmp(ext.c_str(), ".zcxi") == 0) &&
           isSs(path)) {
         sFound.push_back(path);
       }

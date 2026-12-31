@@ -19,6 +19,7 @@
 #include "port/superluigi_lang.h" /* portSlSetMessage (portMemberNameTag without the mod host) */
 #include "port/tr.h"
 #include "port/statesync.h"
+#include "port/walkers.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -174,7 +175,9 @@ typedef struct {
                                  gate of this file's holds them */
     unsigned long long alone; /* those who need no place's partner (the randomizer's finds: portRandoPoolFree) */
     int exact;                /* told who came: a run continued, another player's lend followed */
+    int drafted;              /* only who came (portMembersLentDraft) */
     int stand;                /* told whose Ms. Mowz's place is there: 1 hers, 2 another's; 0 this file's mark says */
+    PortWalkers walkers;      /* who was out with Mario (port/walkers.h) */
 } LentMembers;
 static LentMembers sLent[LENT_MAX];
 static int sLentN;
@@ -189,6 +192,29 @@ int portMembersPlaceRanks(void) {
 
 static int lentCame(int m) {
     return sLentN > 0 && (sLent[sLentN - 1].came >> m & 1);
+}
+
+static int lentDrafted(void) {
+    return sLentN > 0 && sLent[sLentN - 1].drafted;
+}
+
+/* in a drafted run (portMembersLentDraft): a friend who came with it holds place h, so h's own partner isn't there */
+static int lentPlaceTaken(int h) {
+    int m;
+    for (m = PORT_MEMBER_PM64_FIRST; lentDrafted() && m < PORT_MEMBER_COUNT; m++) {
+        if (lentCame(m) && portMemberEngine(m) == h) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+void portMembersLentDraft(void) {
+    if (sLentN > 0) {
+        sLent[sLentN - 1].drafted = 1;
+        sLent[sLentN - 1].joined = sLent[sLentN - 1].came;
+        sLent[sLentN - 1].alone = 0;
+    }
 }
 
 static int lentExact(void) {
@@ -325,7 +351,8 @@ int portMemberJoined(int m) {
         if (pouch == NULL) {
             return 0;
         }
-        return (pouch->partyData[m].flags & POUCH_PARTY_FLAG_JOINED) != 0 && !portMemberStandIn(m);
+        return (pouch->partyData[m].flags & POUCH_PARTY_FLAG_JOINED) != 0 && !portMemberStandIn(m) &&
+               !lentPlaceTaken(m);
     }
     return sLentN > 0 ? (int)(sLent[sLentN - 1].joined >> m & 1) : portMemberFileJoined(m);
 }
@@ -341,6 +368,22 @@ void portMemberSetJoined(int m) {
     }
 }
 
+/* Doopliss has Mario's name and his party (Trading Places to Back to Normal), and Mario is in Twilight, where that
+ * plays (members.h). The story as menus read it, as portPm64WattTime does; an open world file may leave meanwhile, and
+ * out there everyone is with him (portOpenNamelessMayLeave). A mode's lent party is its own */
+int portMembersTaken(void) {
+    static const char* const kAreas[] = {"usu_", "gra_", "jin_"};
+    const int story = gp != NULL && sLentN == 0 ? swStoryPeek() : 0;
+    size_t i;
+    for (i = 0; story >= STORY_STG4_10_02_TRADING_PLACES && story < STORY_STG4_15_02_BACK_TO_NORMAL &&
+                i < sizeof(kAreas) / sizeof(kAreas[0]); i++) {
+        if (strncmp(gp->currentMapName, kAreas[i], 4) == 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
 /* the one answer to "is this friend with Mario now, to be listed and picked" (members.h) */
 int portMemberAvailable(int m) {
     unsigned flags;
@@ -348,7 +391,8 @@ int portMemberAvailable(int m) {
         return 0;
     }
     flags = pouchGetPtr()->partyData[portMemberEngine(m)].flags;
-    if ((flags & POUCH_PARTY_FLAG_AWAY) || (!(flags & POUCH_PARTY_FLAG_JOINED) && !comesAlone(m))) {
+    if ((flags & POUCH_PARTY_FLAG_AWAY) ||
+        (!(flags & POUCH_PARTY_FLAG_JOINED) && (!comesAlone(m) || portMembersTaken()))) {
         return 0;
     }
     if (m <= 7) {
@@ -361,6 +405,16 @@ int portMemberAvailable(int m) {
         return 0;
     }
     return !gated(m);
+}
+
+/* a Pixl or a partner of Luigi's met on the file, his game here and on, whose place is free in the pouch now: one a
+   drafted run may offer (members.h) */
+int portMemberDraftable(int m) {
+    if (!lentDrafted() || m < PORT_MEMBER_PIXL_FIRST || m >= PORT_MEMBER_COUNT || pouchGetPtr() == NULL || !portMemberFileJoined(m) ||
+        (pouchGetPtr()->partyData[portMemberEngine(m)].flags & POUCH_PARTY_FLAG_JOINED) || portReplayActive()) {
+        return 0;
+    }
+    return (m >= PORT_MEMBER_LUIGI_FIRST ? portLuigiPartnersSetting() > 0 : portSpmPixlPartyOn() != 0) && !gated(m);
 }
 
 const char* portMemberUnavailableReason(int m) {
@@ -379,6 +433,9 @@ const char* portMemberUnavailableReason(int m) {
     /* (Luigi's come though their place's partner hasn't joined, but not in a mode's own pouch: comesAlone) */
     if (!(pouch->partyData[engine].flags & POUCH_PARTY_FLAG_JOINED) && !comesAlone(m)) {
         return "Not here yet";
+    }
+    if (!(pouch->partyData[engine].flags & POUCH_PARTY_FLAG_JOINED) && portMembersTaken()) {
+        return "Away for now";
     }
     if (m <= 7 && portMemberStandIn(m)) {
         return "Not here yet";
@@ -887,6 +944,7 @@ static void lentLog(const char* who, const char* when) {
 
 void portMembersLend(const char* who, int kind) {
     LentMembers* l;
+    PortWalkers walkers;
     int i, m;
     if (gp == NULL || who == NULL) {
         return;
@@ -901,6 +959,7 @@ void portMembersLend(const char* who, int kind) {
         return;
     }
     if (!portStateSyncCoopGuest()) {
+        portWalkersKeep(&walkers); /* (first: a trade of places ends in it, and its look is in the words) */
         portLookHpSync(0); /* (a look just picked: the pouch holds its numbers before both are kept) */
         lentLog(who, "lent");
     }
@@ -916,6 +975,7 @@ void portMembersLend(const char* who, int kind) {
     }
     if (l->restore) {
         lentCopy(l, 0);
+        l->walkers = walkers;
     }
     sLentN++;
 }
@@ -928,6 +988,7 @@ void portMembersReturn(const char* who) {
             if (gp != NULL && sLent[i].restore) {
                 lentCopy(&sLent[i], 1);
                 lentLog(who, "back");
+                portWalkersPut(&sLent[i].walkers, who);
             }
             return;
         }
@@ -1244,12 +1305,21 @@ int portMemberOfUnit(int host, const void* kindParams) {
 
 const struct BattleUnitSetup* portMemberUnitSetup(int m) {
     ensureUnits();
-    if (m >= PORT_MEMBER_PM64_FIRST && m < PORT_MEMBER_COUNT) {
-        if (sUnitSetup[m] != NULL && sUnitSetup[m]->unitKindParams != NULL) {
-            /* (a battle starting with it: the name as the linked game has it now, in the language now; its kind's
-               name set again, not only at the units' setup: a relink or a language change since) */
-            sUnitSetup[m]->unitKindParams->name = portMemberNameTag(m);
+    if (m >= PORT_MEMBER_PM64_FIRST && m < PORT_MEMBER_COUNT && sUnitSetup[m] != NULL) {
+        if (sUnitSetup[m]->unitKindParams == NULL) {
+            /* (a setup with no kind is no unit: every caller takes the partner's own then, never a battle unit made
+               of nothing) */
+            static int sSaid;
+            if (!sSaid) {
+                sSaid = 1;
+                printf("[battle] member %d has no unit kind: the partner's own unit\n", m);
+                fflush(stdout);
+            }
+            return NULL;
         }
+        /* (a battle starting with it: the name as the linked game has it now, in the language now; its kind's
+           name set again, not only at the units' setup: a relink or a language change since) */
+        sUnitSetup[m]->unitKindParams->name = portMemberNameTag(m);
         return sUnitSetup[m];
     }
     return NULL;
@@ -1838,6 +1908,20 @@ void portMemberMigrate(void) {
     fflush(stdout);
 }
 
+/* one who comes without his place's partner is out where Doopliss has Mario's party (a file from before he was held back
+ * there, or back into Twilight with him): he goes, as the game's own did */
+static void takenFrame(void) {
+    const PouchData* pouch = pouchGetPtr();
+    const int out = marioGetParty(), m = out >= 1 && out <= 7 ? wornCodeMember(out, gp->gsw[GSW_WORN + out - 1]) : 0;
+    if (pouch == NULL || m == PORT_MEMBER_NONE || (pouch->partyData[out].flags & POUCH_PARTY_FLAG_JOINED) ||
+        !portMembersTaken() || !fieldFree() || !comesAlone(m)) {
+        return;
+    }
+    printf("[member] partner %d's place: %s goes, Doopliss has Mario's party\n", out, portMemberName(m));
+    fflush(stdout);
+    marioPartyKill();
+}
+
 void portMemberFrame(void) {
     if (gp == NULL) {
         return;
@@ -1845,6 +1929,7 @@ void portMemberFrame(void) {
     if (seqGetSeq() == SEQ_GAME) {
         portMemberMigrate();
         standInFrame();
+        takenFrame();
         sceneHoldFrame();
     }
     portMemberMendFrame();

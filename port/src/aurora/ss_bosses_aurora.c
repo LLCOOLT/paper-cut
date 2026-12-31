@@ -313,7 +313,7 @@ int portSsBossesOn(void) {
 }
 
 int portSsBossesHaven(void) {
-    return portSsBossesOn() && gp != NULL && swByteGet(0) >= STORY_STG1_00_PETAL_MEADOWS;
+    return portSsBossesOn() && gp != NULL && portStoryReached(STORY_STG1_00_PETAL_MEADOWS);
 }
 
 static int beaten(int b) {
@@ -900,7 +900,9 @@ static void partFrom(BattleUnitKindPart* p, int num, const char* partName, const
 
 /* --- the fight's C side --- */
 
-static int sFighting = -1; /* the boss whose fight is set or on (its music asked for), -1 none */
+/* the boss whose fight is set or on (its music asked for), -1 none: with the fight, over a state (one made in it and
+   loaded later was a boss nobody knew: no moves, its looks and its music gone) */
+static int sFighting PORT_STATE_DATA = -1;
 
 static BattleUnit* selfUnit(EventEntry* event) {
     const s32 id = BattleTransID(event, BTL_UNIT_SELF);
@@ -3008,8 +3010,9 @@ static NpcBattleSelect sSelect[2];
 static BattleGroupSetup sGroup;
 static BattleUnitSetup sUnit;
 static PointDropData sNoDrops[1];
-static TattleEntry sTattleKept; /* the unit type's own Tattle entry while the fight has it */
-static int sTattleType = -1;
+/* the unit type's own Tattle entry while the fight has it (with the Tattle table, over a state) */
+static TattleEntry sTattleKept PORT_STATE_DATA;
+static int sTattleType PORT_STATE_DATA = -1;
 
 /* Rogueport's underground's stage: the area's (tik) first fight's */
 static const NpcSetupBattleInfo* stageInfo(void) {
@@ -3278,9 +3281,10 @@ static EvtWord* const kTalk[B_COUNT] = {ssb_talk_0, ssb_talk_1, ssb_talk_2, ssb_
 
 static NpcSetupInfo sSetup[B_COUNT];
 static NpcTribeInfo sTribe[B_COUNT];
-static int sAsked[B_COUNT];      /* this visit's spawn asked for */
-static float sClaim[B_COUNT][2]; /* this visit's spots taken (x, z) */
-static int sClaimed[B_COUNT];
+/* (with the room, over a state) */
+static int sAsked[B_COUNT] PORT_STATE_DATA;      /* this visit's spawn asked for */
+static float sClaim[B_COUNT][2] PORT_STATE_DATA; /* this visit's spots taken (x, z) */
+static int sClaimed[B_COUNT] PORT_STATE_DATA;
 
 /* the room it waits in (pm64_haven_aurora.c's Star Haven, "tik_hv": portPm64HavenMap) */
 static int inHaven(void) {

@@ -200,8 +200,10 @@ static int lull(const float c[3], float r) {
     return n;
 }
 
-/* every field frame: the sleepers' time, and Mario's touch on one (her first strike) */
-static void sleepers(const MarioWork* mario) {
+/* every field frame, her song on or off: the sleepers' time, whoever is out (counted only with her out, they stayed
+ * frozen and out of reach for good once another partner came), and Mario's touch on one, with her out (her first
+ * strike) */
+static void sleepers(const MarioWork* mario, int out) {
     int k;
     sleepersForRoom();
     for (k = 0; k < PC_SLEEPERS; k++) {
@@ -217,7 +219,7 @@ static void sleepers(const MarioWork* mario) {
             wake(k);
             continue;
         }
-        if (mario == NULL || (gp != NULL && gp->inBattle)) {
+        if (!out || mario == NULL || (gp != NULL && gp->inBattle)) {
             continue;
         }
         dx = e->position.x - mario->position.x;
@@ -309,7 +311,6 @@ static int piccoloFrame(PixlField* f) {
        second press from starting another use) */
     f->party->flags &= ~PARTY_FLAG_IS_BEING_USED;
     byHead(f);
-    sleepers(f->mario);
     switch (f->step) {
         case PC_START:
             if (pixlFieldAnimDone(f) || f->frame > 60) {
@@ -377,11 +378,6 @@ static void piccoloEnd(PixlField* f) {
         sSoftened = 0;
     }
     pixlFieldAnim(f, NULL, 0);
-}
-
-/* asleep foes keep their time (and Mario's touch) with the song off too */
-static void piccoloPassive(PixlField* f) {
-    sleepers(f->mario);
 }
 
 /* ================================================================ her gates: curses (a Cursya bound to a spot)
@@ -898,7 +894,7 @@ const PixlDef gPixl_piccolo = {
     .fieldStart = piccoloStart,
     .fieldFrame = piccoloFrame,
     .fieldEnd = piccoloEnd,
-    .fieldPassive = piccoloPassive,
+    .fieldLeft = sleepers,
     .stateWhileUsing = 0,
     .gates = kGates,
     .gateCount = sizeof(kGates) / sizeof(kGates[0]),

@@ -16,6 +16,7 @@
  * board stand there too (pm64_badges_aurora.c, pm64_board_aurora.c ask portPm64HavenMap). The first visit has an
  * arrival scene in the game's message window (GSW PM64_HAVEN b0). With neither the Lab nor Super Paper Mario's
  * bosses on, or a disc the room's textures can't be made from, nothing here: the corner as before. Not in replays. */
+#include "port/open_world.h"
 #include "port/area_maps.h"
 #include "port/companion.h"
 #include "port/discover.h"
@@ -133,7 +134,7 @@ static void setTexts(void) {
 /* (also open for Super Paper Mario's bosses, without a ROM: spm_bosses_aurora.c) */
 int portPm64HavenOn(void) {
     return ((portLabOn("pm64_integration") && portPm64Linked() != PM64_NONE && !portReplayActive() &&
-             swByteGet(0) >= STORY_STG1_00_PETAL_MEADOWS) ||
+             portStoryReached(STORY_STG1_00_PETAL_MEADOWS)) ||
             portSpmBossesHaven() || portSsBossesHaven() ||
             portSsThingsHaven()) && /* (Sticker Star's bosses and Thing collector: ss_bosses_aurora.c, ss_things_aurora.c) */
            portPm64HavenRoomMake();
@@ -143,8 +144,12 @@ const char* portPm64HavenMap(void) {
     return portPm64HavenOn() ? HAVEN_MAP : "gor_01";
 }
 
+int portPm64HavenRoom(void) {
+    return gp != NULL && strcmp(gp->currentMapName, HAVEN_MAP) == 0;
+}
+
 int portPm64HavenHere(void) {
-    return gp != NULL && seqGetSeq() == SEQ_GAME && strcmp(gp->currentMapName, HAVEN_MAP) == 0;
+    return seqGetSeq() == SEQ_GAME && portPm64HavenRoom();
 }
 
 /* The room's layout (tools/port/gen_haven_room.py, which checks these places are clear floor). The plaza is an

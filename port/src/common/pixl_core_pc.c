@@ -1003,6 +1003,15 @@ void pixlFrame(void) {
             d->fieldPassive(&pf);
         }
     }
+    if (!battle) {
+        int w;
+        for (w = 1; w < PIXL_COUNT; w++) {
+            const PixlDef* l = pixlDef(w);
+            if (l != NULL && l->fieldLeft != NULL) {
+                l->fieldLeft(marioGetPtr(), w == which);
+            }
+        }
+    }
     sFrameNo++;
     if (sRideOn && (battle || sFrameNo - sRideLast > 2)) {
         rideEnd(battle ? "a battle" : "the ride stopped");

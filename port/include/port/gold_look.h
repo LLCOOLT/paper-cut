@@ -31,6 +31,17 @@ void portGoldLookSet(int on);
  * portJournalGrantAll), so the condition turns true as a player's would. */
 void portGoldLookFrame(void);
 void portJournalGrantAll(void);
+
+/* Shadow (a player's suggestion, 12-26), the same way: whoever is played as chapter 4's shadow, his whole paper one
+ * flat dark purple (evt_kagemario.c's). Unlocked on a file whose story is past Doopliss's second fight; the setting is
+ * "shadow_look". One paper at a time: putting one on takes the other off. In the colour slot above its value is the
+ * pick plus PORT_SHADOW_PICK (an older game online reads that as none). */
+#define PORT_SHADOW_PICK 4
+int portShadowLookUnlocked(void);
+int portShadowLookChosen(void);
+int portShadowLookOn(void);
+void portShadowLookSet(int on);
+void portShadowPaintRows(unsigned char* rgba, int w, int h);
 /* portGoldPaint below on a C caller's RGBA rows (the plane's and boat's paper, port/paper_sheets.h) */
 void portGoldPaintRows(unsigned char* rgba, int w, int h);
 
@@ -44,6 +55,7 @@ void portGoldPaintRows(unsigned char* rgba, int w, int h);
  * texel's lightness through a gold ramp, the ink lines a deep bronze, the paper's edges bevelled and lit from the top
  * left with a glint on the brightest; the drawing's detail (folds, the cap's M, the eyes) kept as shading. */
 void portGoldPaint(std::vector<uint8_t>& rgba, int w, int h);
+void portShadowPaint(std::vector<uint8_t>& rgba, int w, int h);
 #endif
 
 #endif

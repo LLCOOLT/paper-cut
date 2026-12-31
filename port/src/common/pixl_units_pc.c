@@ -34,6 +34,9 @@ static const PixlStats kPixlStats[PORT_SPM_PIXLS + 1] = {
     {{10, 20, 30}, 0, 0}, /* 13 Tiptron */
 };
 
+/* (this file stays out of the save states' section, unlike the other pixl_*_pc.c: made once a run and handed to
+   members_pc.c, which is outside. In it, a state older than the first battle brought back units with no kind for good,
+   and so did the second screen's frame when it was the first to ask: CMakeLists.txt) */
 static BattleUnitSetup sSetups[PORT_SPM_PIXLS + 1];
 static BattleUnitKind sKinds[PORT_SPM_PIXLS + 1];
 static BattleUnitKindPart sParts[PORT_SPM_PIXLS + 1][2];

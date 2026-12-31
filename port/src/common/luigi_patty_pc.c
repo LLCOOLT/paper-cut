@@ -231,11 +231,11 @@ const char* portSlPattyPoseAlias(const char* name) {
 static BattleWeapon sHop, sSpin, sSpinFull, sToss, sBun, sFirst, sOrder;
 /* the party menu's rows, in rank order (Normal: Spin Hop, Top Spin; Super: Layer Toss; Ultra: Tall Order) */
 static BattleWeapon* sWaza[4] = {&sHop, &sSpin, &sToss, &sOrder};
-static int sOrderLayers; /* Tall Order: the buttons of the order pressed (0 .. 4) */
+static int sOrderLayers PORT_STATE_DATA; /* Tall Order: the buttons of the order pressed (0 .. 4) */
 static BattleUnitKind sKind;
 static BattleUnitKindPart sParts[1];
 static BattleDataEntry sData[16];
-static int sSpinLevel; /* Top Spin's gauge level reached (0 missed .. 3 full) */
+static int sSpinLevel PORT_STATE_DATA; /* Top Spin's gauge level reached (0 missed .. 3 full) */
 
 static const char* moveName(const BattleWeapon* w) {
     return w == NULL ? "?" : w == &sHop ? "Spin Hop" : w == &sSpin || w == &sSpinFull ? "Top Spin"
@@ -314,7 +314,7 @@ static void orderPose(EventEntry* event, char kind, int n) {
 /* Tall Order's command while it runs (blocks until it is over): each button pressed springs him a layer taller
    (A_4B<n>), then he teeters there (A_4C<n>); out: the buttons pressed */
 static USER_FUNC(patty_order_build) {
-    static int sShown, sSince;
+    static int sShown PORT_STATE_DATA, sSince PORT_STATE_DATA;
     const BattleActions* ac = &_battleWorkPointer->actionCommands;
     const int running = ac->maincb != NULL && ac->acState < 1002;
     int n = *(const s32*)&ac->outputParams[0];
@@ -420,7 +420,7 @@ static struct {
     int bind;       /* the colour's texture bind */
     int frame, frames;
     float from[3], to[3], at[3], spin;
-} sRing;
+} sRing PORT_STATE_DATA;
 
 static const char* texBase(const AnimationPoseData* d, int bind, char out[56]) {
     const char* slash;
@@ -535,8 +535,8 @@ static void ringShow(void) {
 /* the rings flung so far this Layer Toss, by his model's group: gone from his own stack (his battle unit's pose)
    until they come back (patty_ring_done), so a ring is never drawn twice, flying and still on him */
 #define RING_GROUPS 64
-static unsigned char sFlung[RING_GROUPS];
-static int sSelfPose = -1; /* his battle unit's pose */
+static unsigned char sFlung[RING_GROUPS] PORT_STATE_DATA;
+static int sSelfPose PORT_STATE_DATA = -1; /* his battle unit's pose */
 
 static void flungHide(int shown) {
     AnimationPose* p;
@@ -1043,11 +1043,8 @@ static EVT_BEGIN(patty_layer_toss)
     LABEL(50)
     ADD(LW(10), 1)
     IF_INT_LESS(LW(10), LW(11))
-        /* the next foe (round again past the last) */
-        CALL(btlevtcmd_GetSelectNextEnemy, LW(3), LW(4))
-        IF_INT_EQUAL(LW(3), -1)
-            CALL(btlevtcmd_GetSelectEnemy, LW(3), LW(4))
-        END_IF
+        /* the next foe still up (round again past the last; none left: no more rings) */
+        CALL(portNextStandingTarget, LW(3), LW(4))
         IF_INT_NOT_EQUAL(LW(3), -1)
             /* (A_3D again, not A_3A: that folded the wheel back into his stack and fanned it out each shot) */
             CALL(btlevtcmd_AnimeChangePose, BTL_UNIT_SELF, 1, STRING("A_3D"))
@@ -1478,7 +1475,7 @@ static struct {
     int air;      /* this hop's frames in the air */
     float height; /* its arc's rise over the straight line */
     float top;    /* where it ends above the floor: a foe's head (0 in place) */
-} sHopWork;
+} sHopWork PORT_STATE_DATA;
 
 static void hopStart(PartyEntry* party, NpcEntry* foe) {
     party->trigFlags &= ~PARTY_TRIG_FLAG_CHG_RUN_MODE;
@@ -1604,7 +1601,7 @@ static void seatLift(PartyEntry* party) {
 }
 
 /* the engine's use function while he is out (the framework's slotUse calls it each frame of a use) */
-static int sRideHeld; /* Yoshi hasn't joined: no ride (no flutter gap crossed early; sec. 1.3a) */
+static int sRideHeld PORT_STATE_DATA; /* Yoshi hasn't joined: no ride (no flutter gap crossed early; sec. 1.3a) */
 
 /* his ride is Yoshi's (yoshi_use on his entry): the host's job; his Hop and a held ride are his own (host_jobs.h
    portFieldHostJobRunning) */

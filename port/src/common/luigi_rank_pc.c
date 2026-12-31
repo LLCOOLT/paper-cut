@@ -11,6 +11,7 @@
 #include "port/haven_rivals.h"
 #include "port/hook_list.h"
 #include "port/members.h"
+#include "port/mode_lending.h"
 #include "port/mod_host.h"
 #include "port/open_world.h"
 #include "port/pm64.h"
@@ -188,8 +189,9 @@ static void frame(void) {
         sCalm = 0;
         return;
     }
-    if (gp->inBattle || !on()) {
-        sCalm = 0;
+    if (gp->inBattle || !on() || portGameLends(PORT_LEND_WORDS)) {
+        sCalm = 0; /* (a visit's or a level's step of the story is no moment of the file's: "Blooey is now Super rank!"
+                      was told once home from Peach's room, two chapters early) */
         return;
     }
     for (f = 1; f < PORT_SL_FRIENDS; f++) {

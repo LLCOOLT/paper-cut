@@ -2,6 +2,7 @@
  * their names and descriptions (the linked ROM's, else ours: port/pm64_text.h) as the game's messages, Dizzy Stomp's, and Rowf, who
  * sells them at the Star Haven corner of Rogueport's plaza (gor_01, beside Goombario's spot), drawn as his
  * Paper Mario sprite over a Toad (gPortPm64RowfPose). With "pm64_badges" on and a ROM linked. */
+#include "port/open_world.h"
 #include "port/world_npc_clear.h"
 #include "port/battlex.h"
 #include "port/hook_list.h"
@@ -302,7 +303,7 @@ static void rowfFrame(void) {
     if (!rowfOn()) {
         sRowfAsked = 0; /* (on again in the room: he comes) */
     }
-    if (sRowfAsked || !rowfOn() || swByteGet(0) < STORY_STG1_00_PETAL_MEADOWS) {
+    if (sRowfAsked || !rowfOn() || !portStoryReached(STORY_STG1_00_PETAL_MEADOWS)) {
         return;
     }
     {

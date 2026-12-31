@@ -17,7 +17,7 @@
  *   if (portPm64Linked()) {
  *       const Pm64Sprite* s = portPm64NpcSprite(PM64_SPR_WORLD_GOOMBARIO);
  *       Pm64Anim a;
- *       portPm64AnimStart(&a, s, 2);            // its third animation (Walk)
+ *       portPm64AnimStart(&a, s, 2);            // its third animation
  *       portPm64AnimStep(&a, 1.0f);             // each 60 Hz frame
  *       for each part a.part[i] with raster >= 0:
  *           portPm64RasterTexture(s, raster, palette) -> GX RGBA8 texture, size
@@ -107,11 +107,11 @@ const char* portPm64LinkFound(int i);
 #define PM64_SEG_MESSAGES_FR PM64_TAG('M', 'S', 'G', 'F')
 #define PM64_SEG_MESSAGES_ES PM64_TAG('M', 'S', 'G', 'S')
 #define PM64_SEG_AUDIO PM64_TAG('S', 'B', 'N', ' ') /* the audio's SBN archive, for the soundtrack */
-#define PM64_SEG_MOVES PM64_TAG('M', 'O', 'V', 'E') /* gMoveTable, found by its contents */
+#define PM64_SEG_MOVES PM64_TAG('M', 'O', 'V', 'E') /* the table of moves, found by its contents */
 #define PM64_SEG_ICONS PM64_TAG('I', 'C', 'O', 'N') /* the item icon archive (port/include/port/pm64_media.h) */
-#define PM64_SEG_ITEMS PM64_TAG('I', 'T', 'E', 'M') /* gItemTable, found by its contents */
-/* the Star Beam effect's graphics (EFFECT_PEACH_STAR_BEAM's, as the N64 maps them at 0x09000000: its beam's texture,
-   Twink and the seven Star Spirits); optional (a cache linked before 0.7.0 hasn't got it): port/pm64_spirits.h */
+#define PM64_SEG_ITEMS PM64_TAG('I', 'T', 'E', 'M') /* the item table, found by its contents */
+/* the Star Beam effect's graphics (as the N64 maps them at 0x09000000: its beam's texture, Twink and the seven
+ * Star Spirits); optional (a cache linked before 0.7.0 hasn't got it): port/pm64_spirits.h */
 #define PM64_SEG_FX_STAR_BEAM PM64_TAG('F', 'X', 'S', 'B')
 
 /* A segment's bytes as in the ROM (big-endian), loaded on first use and kept;
@@ -131,8 +131,7 @@ int portPm64Yay0Decode(const void* src, size_t srcSize, void* dst, size_t dstSiz
 
 /* --- NPC sprites */
 
-/* The NPC sprite archive's indices (the decomp's SPR_ ids minus 1) of the
- * partners' sprites: the field's, then the battle's. */
+/* The NPC sprite archive's indices of the partners' sprites: the field's, then the battle's. */
 enum {
     PM64_SPR_WORLD_GOOMBARIO = 0,
     PM64_SPR_WORLD_KOOPER = 1,
@@ -221,29 +220,7 @@ int portPm64RasterDrawTex(const Pm64Sprite* s, int i, int pal, Pm64DrawTex* out)
 #define PM64_PAPER_PAD 3
 const void* portPm64RasterPaperTexture(const Pm64Sprite* s, int i, int pal, int* texW, int* texH);
 
-/* An animation playing: the sprite's components (parts) and where each is. */
-#define PM64_MAX_PARTS 16
-typedef struct Pm64Part {
-    int raster;     /* -1: nothing drawn */
-    int palette;    /* -1: the raster's own */
-    float x, y, z;  /* the part's place, its parent's added: sprite pixels, y up, from the sprite's feet */
-    float rx, ry, rz;
-    float sx, sy, sz;
-    /* the command interpreter's state */
-    int pc;
-    float wait;
-    int loops;
-    int parent;
-    float ox, oy, oz; /* the part's own SetPosition offset */
-    float cx, cy, cz; /* that offset, its parent's added (PM64's compPos; kept from step to step) */
-    float bx, by, bz; /* the component's base position */
-} Pm64Part;
-typedef struct Pm64Anim {
-    const Pm64Sprite* sprite;
-    int anim;
-    int count;
-    Pm64Part part[PM64_MAX_PARTS];
-} Pm64Anim;
+#include "port/pm64_sprite_parts.h" /* an animation playing: Pm64Anim and its parts */
 
 /* Starts animation anim (0 .. count-1) of s from its first frame. */
 void portPm64AnimStart(Pm64Anim* a, const Pm64Sprite* s, int anim);
@@ -273,12 +250,12 @@ int portPm64AnimFace(const Pm64Anim* const* list, int n, Pm64Face* f, int detect
 
 /* --- messages */
 
-/* The decomp's message ids: section << 16 | index. */
+/* Message ids: section << 16 | index. */
 #define PM64_MSG(section, index) ((uint32_t)(section) << 16 | (uint32_t)(index))
-/* Ids are the US release's everywhere in Paper Cut (the iQue release numbers its messages as the US one does);
- * a Japanese ROM's own are found from them (pm64_text_tables.inc: the decomp's message names per release), and
- * the move and item tables' ids of a Japanese ROM come back as the US ones. PM64_MSG_NATIVE marks an id as the
- * linked ROM's own numbering (not looked up again). */
+/* Ids are the US release's everywhere in Paper Cut (the iQue release numbers its messages as the US one does); a
+ * Japanese ROM's own are found from them (pm64_text_tables.inc), and the move and item tables' ids of a Japanese
+ * ROM come back as the US ones. PM64_MSG_NATIVE marks an id as the linked ROM's own numbering (not looked up
+ * again). */
 #define PM64_MSG_NATIVE 0x80000000u
 /* The message's bytes in the ROM's own encoding up to its end byte (0xFD,
  * not counted); NULL if there's no such message. lang: 0 English, 1 German,
@@ -301,7 +278,7 @@ int portPm64MessageUtf8(uint32_t id, int lang, char* out, size_t outSize);
  * re-wrapping by Latin words. */
 int portPm64TextSjis(void);
 
-/* --- moves (gMoveTable) */
+/* --- moves (the ROM's table of them) */
 
 typedef struct Pm64Move {
     uint32_t nameMsg;
@@ -318,7 +295,7 @@ int portPm64Move(int index, Pm64Move* out);
 /* The move whose full description is fullDescMsg (unique per move); its index or -1. */
 int portPm64MoveByDesc(uint32_t fullDescMsg, Pm64Move* out);
 
-/* --- items (gItemTable: the decomp's item enum order) */
+/* --- items (the item table's order) */
 
 typedef struct Pm64Item {
     uint32_t nameMsg;
@@ -328,7 +305,7 @@ typedef struct Pm64Item {
     int typeFlags;
     int potencyA; /* HP restored (a thrown item's damage) */
     int potencyB; /* FP restored */
-    int moveId;   /* a badge's move (gMoveTable index), else 0 */
+    int moveId;   /* a badge's move (its place in the table of moves), else 0 */
 } Pm64Item;
 /* Item index of the ROM's table; 0 when the cache hasn't got the table (a ROM linked before it was read). */
 int portPm64Item(int index, Pm64Item* out);
@@ -450,24 +427,26 @@ int portPm64JoinNotice(void);
  * ("pm64_met_all") overrides it: then 0, all of them with their TTYD partners, without the notices. */
 int portPm64JoinByBoss(void);
 /* Paper Mario 64's boss fights, each beaten or not on this file (GSW 2024..2025, a bit per fight: 2024's 0..7,
- * 2025's 0..2). The first ten are the boss rush's, in its order: Jr. Troopa, the Koopa Bros., Tutankoopa, Tubba
+ * 2025's 0..3). The first ten are the boss rush's, in its order: Jr. Troopa, the Koopa Bros., Tutankoopa, Tubba
  * Blubba, General Guy, Lava Piranha, Huff N. Puff, the Crystal King, Kammy Koopa, Bowser. The eleventh is the Koopa
  * Bros.' rematch (the same boss and stage, its own beaten mark: in the story once Bobbery has joined; it brings
  * Bombette, the first Koopa Bros. fight Kooper alone); it isn't in the rush. The boss list and the board show it
- * after the first Koopa Bros. fight (portPm64FightAt). */
-#define PM64_BOSS_FIGHTS 11
+ * after the first Koopa Bros. fight (portPm64FightAt). The twelfth is the Goomba King with the Red and Blue Goombas
+ * (2025's bit 3; shown first in the lists, as he is met; not in the rush either; he brings no partner). */
+#define PM64_BOSS_FIGHTS 12
 #define PM64_BOSS_RUSH_FIGHTS 10
 #define PM64_FIGHT_KOOPA_BROS 1
 #define PM64_FIGHT_KOOPA_BROS_REMATCH 10
+#define PM64_FIGHT_GOOMBA_KING 11
 int portPm64BossBeaten(int fight);
 void portPm64BossSetBeaten(int fight);
-/* The boss (pm64_bosses_aurora.c's, 0..9: its sprite, battle and portPm64BossEnglish) that fight is: the rematch
- * is the Koopa Bros. (1); the rest are their own. -1 none. */
+/* The boss (pm64_bosses_aurora.c's, 0..10: its sprite, battle and portPm64BossEnglish) that fight is: the rematch
+ * is the Koopa Bros. (1), the Goomba King 10; the rest are their own. -1 none. */
 int portPm64FightBoss(int fight);
 /* A fight's name in English (portTr it): the boss's, the rematch "Koopa Bros. (rematch)". */
 const char* portPm64FightEnglish(int fight);
-/* The lists' order (the boss list, the board): the fight shown i-th (0..PM64_BOSS_FIGHTS-1), the rematch after
- * the first Koopa Bros. fight. */
+/* The lists' order (the boss list, the board): the fight shown i-th (0..PM64_BOSS_FIGHTS-1), the Goomba King
+ * first, the rematch after the first Koopa Bros. fight. */
 int portPm64FightAt(int i);
 /* The PM64 partners fight's boss brings in "Beat their boss" (Jr. Troopa: Goombario; the Koopa Bros.: Kooper; the
  * Koopa Bros.' rematch: Bombette ...; none for the last three): up to 2 into out, how many. */
@@ -557,13 +536,10 @@ int portPm64PoseRowAt(int pm64Partner, int i, int* battle, int* row);
 int portPm64SlotStandIn(int party);
 /* mario_party.c's partyJoin: the story (or an item) recruited TTYD partner party */
 void portPm64PartyJoined(int party);
-/* Their own field abilities (port/src/common/pm64_field_pc.c): each frame
- * (the frame hook) Watt's light and sparks, Sushie's swim and Lakilester's
- * carry; the PM64 partner out now in the field (0 none); Mario swimming on
- * Sushie now; Mario carried on Lakilester's cloud now.
- * The decomp's own files call the rest (mario_motion.c, mario_hit.c,
- * mot_hip.c, mot_roll.c: portPm64MarioAttr; party_yoshi.c:
- * portPm64FlutterFrames). */
+/* Their own field abilities (port/src/common/pm64_field_pc.c): each frame (the frame hook) Watt's light and
+ * sparks, Sushie's swim and Lakilester's carry; the PM64 partner out now in the field (0 none); Mario swimming on
+ * Sushie now; Mario carried on Lakilester's cloud now. The game's own files call the rest (mario_motion.c,
+ * mario_hit.c, mot_hip.c, mot_roll.c: portPm64MarioAttr; party_yoshi.c: portPm64FlutterFrames). */
 int portPm64Carried(void);
 /* Lakilester's own field ability (pm64_aurora.c's hook on Flurrie's cloud_use, "Full"): the button mounts his cloud
  * or gets off it (refused over spikes or lava, or in the air), instead of Gale Force. 1 if it was his (party: a
@@ -588,7 +564,7 @@ int portPm64BowVeilDefer(int poseId, float (*mtx)[4], int xluMode, float rotY, f
  * Vivian's veiled body sinks out of sight). unit: a BattleUnit. */
 int portPm64DrawVeiled(const void* unit);
 /* battle_seq.c, at each phase's start: 1 while Mario's side must wait for Bow to bring Mario out of Outta Sight
- * (PM64's hidePlayer runs before the player's menu). phase: the BATTLE_PHASE_* starting. */
+ * (in PM64 she lets him out before the player's menu). phase: the BATTLE_PHASE_* starting. */
 int portPm64BowOutWait(int phase);
 int portPm64PartnerOut(void);
 /* Watt in the field as in PM64 (pm64_field_pc.c; pm64_aurora.c's hook on Ms. Mowz's chuchu_use): the partner
@@ -723,9 +699,9 @@ struct EffectEntry* portPm64FlameBrief(int type, float x, float y, float z, floa
 struct BattleUnit;
 void portPm64HitLog(struct BattleUnit* attacker, struct BattleUnit* target, int hpBefore, int totalBefore, int result,
                     int element);
-/* battle_damage.c BattleCheckCounter: target is Watt (worn on her host) and attacker an enemy that her electrified
- * body shocks on contact (PM64's ACTOR_EVENT_FLAG_ELECTRIFIED): TTYD's Electrified counter, 1 damage, the hit still
- * landing; never Mario's side, nor a foe immune to electricity (its main part's electric defence attribute 2-4). */
+/* battle_damage.c BattleCheckCounter: target is Watt (worn on her host) and attacker an enemy that her
+ * electrified body shocks on contact: TTYD's Electrified counter, 1 damage, the hit still landing; never Mario's
+ * side, nor a foe immune to electricity (its main part's electric defence attribute 2-4). */
 struct BattleWeapon;
 /* battle_damage.c BattleCheckDamage: target Superguarded a hit (the TTYD look's PB_SGUARD, pm64_partner_pc.c) */
 void portPm64Superguarded(const struct BattleUnit* target);
@@ -736,6 +712,8 @@ int portPm64ShockingBody(struct BattleUnit* attacker, struct BattleUnit* target,
 void portPm64MoveCut(struct BattleUnit* attacker);
 /* the PM64 battle row a move has unit's sprite on, -1 none (tests) */
 int portPm64UnitRow(const struct BattleUnit* unit);
+/* the row drawn over it and where it is from the unit, -1 none (tests) */
+int portPm64UnitOverlay(const struct BattleUnit* unit, float off[3]);
 /* unit_party_chuchurina.c: Tease's weapon as it's made (Mega Shock's). */
 struct BattleWeapon;
 void portPm64MadowaseWeapon(struct BattleWeapon* weapon);

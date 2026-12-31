@@ -687,7 +687,7 @@ static EVT_BEGIN(bl_hold)
     END_IF
     CALL(btlevtcmd_SetFallAccel, BTL_UNIT_SELF, FLOAT(0.5f))
     CALL(btlevtcmd_JumpPosition, BTL_UNIT_SELF, LW(0), LW(1), LW(2), 20, -1)
-    CALL(btlevtcmd_ResultAC)
+    LUIGI_AC_TIMED_WINDOW
     CALL(btlevtcmd_GetResultAC, LW(7))
     CALL(btlevtcmd_StopAC)
     IF_INT_NOT_EQUAL(LW(6), 1)
@@ -1144,7 +1144,7 @@ static BattleUnitKind* blooeyUnit(void) {
 
 /* --- Swim --- */
 
-static int sRiding;
+static int sRiding PORT_STATE_DATA;
 
 /* Crossings in the story's own rooms where Swim works: the room's name, and the two shores (x, y, z each). Empty
  * until each room has been looked at, so Swim never skips a part of the story. Ends with a NULL map. */
@@ -1246,8 +1246,8 @@ static USER_FUNC(swim_done) {
 
 /* Swim's ride: Blooey under Luigi, his back at Luigi's feet, never below the shore he set off from */
 #define SWIM_RIDE_H 24
-static int sFollow;
-static f32 sFollowFloor;
+static int sFollow PORT_STATE_DATA;
+static f32 sFollowFloor PORT_STATE_DATA;
 
 static USER_FUNC(swim_follow_on) {
     PartyEntry* p = partyGetPtr(marioGetPartyId());
@@ -1336,7 +1336,7 @@ static NpcEntry* inkTarget(void) {
  * only has to face it; sLeanSide is the side it's toward (1 right, -1 left) */
 #define BL_FIELD_PIVOT 16.0f /* his middle, above his feet */
 #define BL_FIELD_TIP 18.0f   /* his middle to the tips of his tentacles, A_2B having him on his side */
-static float sLeanSide = 1.0f;
+static float sLeanSide PORT_STATE_DATA = 1.0f;
 
 /* the tips of his tentacles in the field once A_2B has him on his side (the ink leaves from there) */
 static void fieldFront(const PartyEntry* party, float side, float out[3]) {
@@ -1370,8 +1370,8 @@ static USER_FUNC(bl_face_target) {
  * to it is clear. Over BL_FLOAT_FRAMES, eased; his follow takes him back after (evt_sl_ability_done) */
 #define BL_FLOAT_AHEAD 30.0f
 #define BL_FLOAT_FRAMES 18
-static float sFloatFrom[2], sFloatTo[2];
-static int sFloatT;
+static float sFloatFrom[2] PORT_STATE_DATA, sFloatTo[2] PORT_STATE_DATA;
+static int sFloatT PORT_STATE_DATA;
 static USER_FUNC(bl_float_clear) {
     PartyEntry* party = partyGetPtr(marioGetPartyId());
     MarioWork* m = marioGetPtr();
@@ -1413,7 +1413,7 @@ static USER_FUNC(bl_float_clear) {
     return sFloatT >= BL_FLOAT_FRAMES ? EVT_RETURN_DONE : EVT_RETURN_BLOCK;
 }
 
-static int sInkSfx = -1; /* the field squirt's ink sound (Gesso's, a loop: stopped as the jet ends) */
+static int sInkSfx PORT_STATE_DATA = -1; /* the field squirt's ink sound (Gesso's, a loop: stopped as the jet ends) */
 
 /* the field squirt's sound off */
 static USER_FUNC(bl_field_ink_stop) {
@@ -1426,8 +1426,8 @@ static USER_FUNC(bl_field_ink_stop) {
     return EVT_RETURN_DONE;
 }
 
-static NpcEntry* sInkNpc; /* the foe the field squirt is aimed at (bl_field_ink), for bl_field_ink_land */
-static float sInkEnd[3];  /* where the jet ends (aimed at nothing: a foe there when it lands takes it all the same) */
+static NpcEntry* sInkNpc PORT_STATE_DATA; /* the foe the field squirt is aimed at (bl_field_ink), for bl_field_ink_land */
+static float sInkEnd[3] PORT_STATE_DATA;  /* where the jet ends (aimed at nothing: a foe there when it lands takes it all the same) */
 
 /* Ink Squirt in the field (no swim point here): A_2B lays him over at it and the jet leaves his front for the foe before
    him, landing on it; that foe is struck first (the battle opens with his Ink Squirt) */

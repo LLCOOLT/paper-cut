@@ -240,6 +240,17 @@ int portDailySeedDate(const char* seed);
 int portDailyStampIs(int date, unsigned pools, int goal, const struct PortOpenRules* rules);
 /* the first setting that isn't as that day's rules have it, NULL: they are the day's (daily.cpp; NULL headless) */
 const char* portDailyRulesOther(int date);
+/* ... of those the player alone moves, while a file of the day is played (in a room his own, not the host's in their
+ * place); what he is told while he can still put them back, and what the file's page says of one that doesn't count
+ * (daily.cpp; not headless) */
+const char* portDailyRuleMoved(int date);
+const char* portDailyMovedText(void);
+/* in a friend's room: the first of its host's rules that is easier than that day's, NULL none: of those in place in the
+ * player's own file (shared 0), or of all that a battle shared there is fought on (1); and what he is told of it before he
+ * fights (daily.cpp; not headless) */
+const char* portDailyRuleRoom(int date, int shared);
+const char* portDailyRoomText(void);
+const char* portDailyOtherText(void);
 /* ... and the version of the open world's logic its places were made with (open_world.h's PORT_OPEN_LOGIC): each has
  * its own clock file and its own results board, for its places are others. 0 not a daily file. */
 int portDailyFileLogic(void);
@@ -284,6 +295,9 @@ int portBingoDone(int i);
  * the room's answer (bingo.cpp). */
 int portBingoOwner(int i);
 void portBingoSetOwner(int i, int owner);
+/* The card just made is one for everyone in the host's adventure (bingo.cpp portBingoTeam): in a guest's game the
+ * host's world marks it, not their own file; any other card is the player's own, and that world marks nothing on it. */
+void portBingoSetTeam(void);
 /* In a lockout room: only squares this player owns count for its lines. */
 void portBingoSetLockout(int on);
 int portBingoLockout(void);

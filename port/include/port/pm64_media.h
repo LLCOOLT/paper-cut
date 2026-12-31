@@ -37,7 +37,7 @@ int portPm64BadgeCount(void);
 /* badge i's item (i < portPm64BadgeCount()); an item's badge index, -1 when it isn't one of these */
 int portPm64BadgeId(int i);
 int portPm64BadgeIndex(int id);
-/* the badge index whose move is gMoveTable's move (a Paper Mario 64 item's moveId), -1 none */
+/* the badge index whose move is this one of the ROM's table (a Paper Mario 64 item's moveId), -1 none */
 int portPm64BadgeByMove(int move);
 int portPm64BadgeGrants(int id, const short** grants);
 /* its English name: for logs, records, the randomizer and Archipelago, whatever the language shown */
@@ -56,7 +56,7 @@ int portPm64BadgeWorn(int id);
  * Triple Dip's (ITEM_TRIPLE_DIP) the PM64 badge's FP when no TTYD badge gives it. 0: TTYD's cost as it is.
  * unit: the BattleUnit paying (Brothers mode's Luigi pays his own way: port/brothers.h) */
 int portPm64BadgeWeaponFp(const void* unit, int itemId, int count, int* ttydCount, int* fp);
-/* a PM64 badge's move's FP (the ROM's, else the move table's as the decomp has it), 0 when it has no move */
+/* a PM64 badge's move's FP (the ROM's, else the move table's), 0 when it has no move */
 int portPm64BadgeMoveFp(int id);
 /* 0.7.1, Attack FX A-E: the name to play for a hit's TTYD Attack FX sound (battle_damage.c): ttydSfx itself, or
  * "SOUND_X|ttydSfx" (pm64_sfx.h) when a PM64 Attack FX badge that counts as ttydBadge (ITEM_ATTACK_FX_R...) is worn
@@ -107,6 +107,7 @@ int portPm64HavenRoomMake(void);
 int portPm64HavenOn(void);
 const char* portPm64HavenMap(void);
 int portPm64HavenHere(void);
+int portPm64HavenRoom(void); /* the room is this one, in its battles and map changes too (Here: in its field alone) */
 void portPm64HavenRowfAt(float* x, float* y, float* z, float* ry);
 void portPm64HavenBoardAt(float* x, float* y, float* z);
 /* Fast travel to Star Haven (the Journal map's Special places, warp_map_aurora.c): its row is shown while it is open
@@ -206,8 +207,8 @@ void portPm64DojoInit(void);
 void portPm64NpcsInit(void);
 
 /* --- Mario's Paper Mario 64 look (pm64_player_pc.c; the Wardrobe's row, setting "pm64_mario_look") */
-/* The player's sprites (0 Mario1, 1 its back, 2.. MarioB1.. as the decomp's player_sprite_names.yaml), made
- * on first use and kept; NULL without a ROM. */
+/* The player's sprites (0 his first sheet, 1 its back, 2 and on the ones below), made on first use and kept; NULL
+ * without a ROM. */
 struct Pm64Sprite;
 const struct Pm64Sprite* portPm64PlayerSprite(int index);
 int portPm64MarioLookOn(void);
@@ -220,12 +221,12 @@ int portPm64MarioAnim(const char* ttyd);
 #define PM64_PLAYER_MARIOB2 3 /* battle: Spin Smash, Hammer Throw */
 #define PM64_PLAYER_MARIOB3 4 /* battle: Hustled, Petrified, the burns, the hammer's charge */
 #define PM64_PLAYER_MARIOW1 5 /* field: the hammer's swings (Smash1..3 Miss / Hit), carrying, pushing */
-#define PM64_PLAYER_MARIOW2 7 /* field: riding, the story's poses (Surprise, Panic, NodYesTwice...) */
-#define PM64_PLAYER_MARIOW3 8 /* field: ShakeHead, ShakeHeadHard (and the 8-bit Mario) */
-/* Mario1's spins (player_sprite_names.yaml; src/world/action/spin.c plays them): the field's Spin Dash */
+#define PM64_PLAYER_MARIOW2 7 /* field: riding, the story's poses (Surprise, Panic, nodding...) */
+#define PM64_PLAYER_MARIOW3 8 /* field: shaking his head, shaking his head hard (and the 8-bit Mario) */
+/* Mario1's spins: the field's Spin Dash */
 #define PM64_MARIO1_SPIN 16
-#define PM64_MARIO1_SPEEDY_SPIN 17
-#define PM64_MARIO1_SPIN_ATTACK 18
+#define PM64_MARIO1_SPIN_FAST 17
+#define PM64_MARIO1_SPIN_FASTEST 18
 /* TTYD Mario's animation name (M_H_1A, M_S_1...) in the field or in battle, played for frames so far, as the
  * player sprite and its animation the look draws it with: the hammer's moves PM64's own swings with the hammer in
  * his hands, at the hammer's level (TTYD's Hammer, Super, Ultra as PM64's Smash1, 2, 3) and PM64's own steps and
@@ -245,7 +246,8 @@ int portPm64MarioLookAnimMove(const char* ttyd, int battle, int frames, int* spr
 /* Mario's paper forms the look draws as PM64's sprites, not TTYD's folded model: the Spring Jump (paperFile
  * "p_jyabara", paperAnim its PM_J_* animation; or, both NULL, the field's hang from a spring hook, poseAnim M_J_5A),
  * the pipes ("p_dokan_x" / "p_dokan_y"), the effects over his pose (portPm64MarioPaperOver: a miss's dodge as PM64's
- * Lucky, the status flickers and the Veil's shimmer his own pose's look), played for frames so far; -1 for any other (the plane, boat, tube and paper-thin
+ * Lucky, the status flickers and the Veil his own pose's look, sunk into the shadow in the Veil), played for frames
+ * so far; -1 for any other (the plane, boat, tube and paper-thin
  * side, which PM64 has no frames of: TTYD's folded model, anim_parity.py's PM64_PAPER_DELIBERATE) */
 /* the field's paper animation Mario's motion last set (marioChgPaper), NULL with no paper form on */
 const char* portPm64MarioFieldPaper(void);
@@ -254,8 +256,8 @@ int portPm64MarioPaperLook(const char* paperFile, const char* paperAnim, const c
 /* 1 for a paper effect played over Mario's pose (battle's "p_b_st", the Veil's "p_bibi"), which the look draws as his
  * pose's own look (its clock his pose's), never a fold of his paper */
 int portPm64MarioPaperOver(const char* paperFile);
-/* the palette of the look's last pick (portPm64MarioLookAnimMove): -1 the sprite's own, else a status's (MarioB3's
- * Burnt while he is burnt) */
+/* the palette of the look's last pick (portPm64MarioLookAnimMove): -1 the sprite's own, else a status's (the
+ * burnt one while he is burnt) */
 int portPm64MarioLookPalette(void);
 /* tests (TTYD_PM64_LOG), once a ROM is linked: each of the table's animations is in the ROM's sprites
  * ("[pm64] mario look table: ...") */

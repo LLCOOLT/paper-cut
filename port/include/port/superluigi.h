@@ -91,9 +91,10 @@ typedef struct PortSlFriend {
        party menu lists those the slot's rank has, to the first NULL; NULL: entry n at max(0, n - 1)). His battle
        menu offers the same moves at the same ranks */
     const signed char* menuRanks;
-    /* 1: he walks where his host flies (Hayzee on Flurrie's engine; his swapped() puts the walkers' field code on
-       it): the follow moves him on the ground (moveKind 0), never with her lift or bob (portSlFriendWalks) */
-    signed char walks;
+    /* optional: he walks where his host flies (Hayzee on Flurrie's engine): the walkers' field code, init_func, move_func,
+       bye_func and exit_func, on the engine's entry while he is out there (luigi_partners_pc.c wayPut; no other field is
+       read). The follow moves him on the ground (moveKind 0), never with her lift or bob (portSlFriendWalks) */
+    const struct PartyData* field;
     /* optional: 1 while his use on party is his host's field job run through the host's own code (host_jobs.h
        portFieldHostJobRunning); NULL or 0: his own move, so the host's getters answer neutral for it */
     int (*hostJob)(const struct PartyEntry* party);
@@ -114,7 +115,11 @@ const char* portSlPattyHostPose(const char* hostPose);
 int portLuigiPattyModel(void);
 const PortSlFriend* portSlGetFriend(int friendId);
 const PortSlFriend* portSlFriendInSlot(int partyId);
-/* 1 while the friend worn on engine partyId walks where the engine's own partner flies (PortSlFriend.walks): the
+/* the friend out in the field on that place's engine: portSlFriendInSlot's, or, while a pick waits for the partner out
+   to go (or for his move's end), the one still there: whose move runs, whose model it is. NULL: the host, a Pixl or a
+   Paper Mario 64 partner is the one still out */
+const PortSlFriend* portSlFriendOut(int partyId);
+/* 1 while the friend on engine partyId walks where the engine's own partner flies (PortSlFriend.field): the
    PM64 follow's host kind (pm64_follow_pc.c) asks, so it never sets the flier's moveKind back on him */
 int portSlFriendWalks(int partyId);
 const char* portSlFriendName(int friendId);

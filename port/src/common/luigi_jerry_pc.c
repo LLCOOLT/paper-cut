@@ -1104,7 +1104,7 @@ static BattleUnitKind* jerryUnit(void) {
 }
 
 /* While he's in the slot, the field first strike Bobbery's slot gives is his */
-static EvtWord* sFirstWas;
+static EvtWord* sFirstWas PORT_STATE_DATA; /* (in a state with the weapon it was taken from) */
 static void swapped(int on) {
     if (on) {
         makeWeapons();
@@ -1153,7 +1153,7 @@ static struct {
     Vec to;      /* where he lands */
     float vy;    /* the hop's rise */
     int held;    /* Bobbery hasn't joined: his blast opens no bomb wall (sec. 1.3a; portSlHostJobGo) */
-} sBlast;
+} sBlast PORT_STATE_DATA = {.fizz = -1};
 
 static BOOL floorFilter(HitCheckQuery* q, HitEntry* e) {
     (void)q;
@@ -1341,12 +1341,35 @@ static void luigiCarry(PartyEntry* party) {
     }
 }
 
-static PartyEntry* sParty; /* the entry his ability was used on */
+static PartyEntry* sParty PORT_STATE_DATA; /* the entry his ability was used on */
 static PartyEntry* jerryEntry(void) {
     if (sParty == NULL || !(sParty->flags & 1)) {
         return NULL;
     }
     return sParty->currentMemberId == SLOT ? sParty : NULL;
+}
+
+/* how far the blast throws Luigi back along x (side 1 or -1): up to 50, 16 short of the first wall on the way (at his
+ * feet, a low fence, and at his middle), onto a floor at his height. No room or no floor: a hop where he stands. The
+ * jump (evt_mario_jump_pos) asks for none of it: he came down past a gate the story keeps shut, or in a pit */
+static int thrownBack(const MarioWork* m, float side) {
+    static const float kUp[2] = {8.0f, 22.0f};
+    float d = 50.0f, fy;
+    int i;
+    for (i = 0; i < 2; i++) {
+        f32 hx, hy, hz, nx, ny, nz, face = d + 16.0f;
+        if (hitCheckFilter(anyFilter, &hx, &hy, &hz, &face, &nx, &ny, &nz, m->position.x, m->position.y + kUp[i],
+                           m->position.z, side, 0.0f, 0.0f) != NULL &&
+            face - 16.0f < d) {
+            d = face - 16.0f;
+        }
+    }
+    if (d < 10.0f || !floorAt(m->position.x + side * d, m->position.y, m->position.z, &fy)) {
+        d = 1.0f; /* (not 0: he keeps his heading) */
+    }
+    printf("[superluigi] the blast throws Luigi back %.0f from %.0f\n", side * d, m->position.x);
+    fflush(stdout);
+    return (int)(side * d);
 }
 
 /* Luigi too close: thrown back, unhurt */
@@ -1468,7 +1491,7 @@ static void goOff(PartyEntry* party) {
     if (hypotf(dx, dz) < 32.0f && fabsf(m->position.y - party->position.y) < 40.0f) {
         EventEntry* e = evtEntry(blast_thrown, 0, 0);
         if (e != NULL) {
-            e->lwData[3] = dx >= 0.0f ? 50 : -50;
+            e->lwData[3] = thrownBack(m, dx >= 0.0f ? 1.0f : -1.0f);
         }
     }
     printf("[superluigi] Jerry's Blast at %.0f %.0f %.0f: %d point(s)\n", party->position.x, party->position.y,
@@ -1737,7 +1760,7 @@ static int jerryHostJob(const PartyEntry* party) {
 /* the scripts' Bobbery state (evt_party_get_status 3, party_bomhei.c bomheiGetStatus) while Jerry's fuse burns (2)
    and on his blast's frame (1), as for Bobbery's own: what a scripted bomb wall waits on */
 static int blastStatusPre(u8* r) {
-    if (portSlFriendInSlot(SLOT) == NULL || jerryEntry() == NULL || sBlast.held) {
+    if (portSlFriendOut(SLOT) == NULL || jerryEntry() == NULL || sBlast.held) {
         return 0;
     }
     if (sBlast.status != 0) {
@@ -1755,7 +1778,6 @@ static void registerOnce(void) {
     static int done;
     if (!done) {
         done = 1;
-        sBlast.fizz = -1;
         portModHostAddHook(1, kSlot_marioStMain, (void*)blastFrame);
         portModHostAddHook(0, kSlot_bomheiGetStatus, (void*)blastStatusPre);
     }

@@ -31,6 +31,7 @@
 #include "eff/eff_kemuri.h"
 #include "eff/eff_spark.h"
 #include "evt/evt_audience.h"
+#include "icon_ids.h"
 #include "mario/mario.h"
 #include "mario/mario_pouch.h"
 #include "mario/mariost.h"
@@ -404,11 +405,7 @@ static EVT_BEGIN(sDashRushEvt)
     CALL(btlevtcmd_GetSelectEnemy, LW(3), LW(4))
     LABEL(10)
     IF_INT_EQUAL(LW(3), -1)
-        /* past the last foe: round again from the first */
-        CALL(btlevtcmd_GetSelectEnemy, LW(3), LW(4))
-        IF_INT_EQUAL(LW(3), -1)
-            GOTO(90)
-        END_IF
+        GOTO(90)
     END_IF
     ADD(LW(10), 1)
     IF_INT_GREATER_OR_EQUAL(LW(10), LW(11))
@@ -423,7 +420,7 @@ static EVT_BEGIN(sDashRushEvt)
     IF_INT_GREATER_OR_EQUAL(LW(10), LW(11))
         GOTO(90)
     END_IF
-    CALL(btlevtcmd_GetSelectNextEnemy, LW(3), LW(4))
+    CALL(portNextStandingTarget, LW(3), LW(4)) /* (past the last foe: round again from the first) */
     GOTO(10)
     LABEL(90)
     CALL(portKoAt0Targets) /* (every foe but the last one hit: none of those hits was the move's last) */
@@ -536,7 +533,7 @@ EVT_END()
      TARGET_CLASS_SINGLE)
 #define FOE_ALL                                                                                                     \
     (TARGET_CLASS_NO_TREE_OR_SWITCH | TARGET_CLASS_NO_SYSTEM_UNIT | TARGET_CLASS_NO_OWN_ALLIANCE | TARGET_CLASS_NO_SELF | \
-     TARGET_CLASS_MULTIPLE)
+     TARGET_CLASS_MAIN_PARTS | TARGET_CLASS_MULTIPLE)
 #define BUFFS (SPECIAL_BADGE_BUFFABLE | SPECIAL_STATUS_BUFFABLE | SPECIAL_CHARGE_BUFFABLE)
 #define WEAPON_COMMON                                                                                     \
     .baseAccuracy = 100, .reserved_14 = 1.0f, .stylishCommandMultiplier = 1, .reserved_19 = 1,            \
@@ -546,7 +543,7 @@ EVT_END()
 static BattleWeapon sWeaponBonk = {
     WEAPON_COMMON,
     .name = "pixl_dashell_bonk",
-    .icon = 344,
+    .icon = ICON_150,
     .description = "pixl_dashell_bonk_desc",
     .baseFpCost = 0,
     .hpDamageFn = weaponGetPowerFromPartyAttackLv,
@@ -562,7 +559,7 @@ static BattleWeapon sWeaponBonk = {
 static BattleWeapon sWeaponRush = {
     WEAPON_COMMON,
     .name = "pixl_dashell_rush",
-    .icon = 344,
+    .icon = ICON_150,
     .description = "pixl_dashell_rush_desc",
     .baseFpCost = 3,
     .hpDamageFn = weaponGetPowerFromPartyAttackLv,
@@ -577,7 +574,7 @@ static BattleWeapon sWeaponRush = {
 
 #define SPEED_WEAPON(turns)                                                                                    \
     {                                                                                                           \
-        WEAPON_COMMON, .name = "pixl_dashell_speed", .icon = 344, .description = "pixl_dashell_speed_desc",     \
+        WEAPON_COMMON, .name = "pixl_dashell_speed", .icon = ICON_150, .description = "pixl_dashell_speed_desc",     \
         .baseFpCost = 4,                                                                                        \
         .targetClassFlags = TARGET_CLASS_NO_TREE_OR_SWITCH | TARGET_CLASS_NO_SYSTEM_UNIT |                      \
                             TARGET_CLASS_NO_OPPOSING_ALLIANCE | TARGET_CLASS_NO_SELF | TARGET_CLASS_ONLY_MARIO | \
@@ -592,7 +589,7 @@ static BattleWeapon sWeaponSpeedShort = SPEED_WEAPON(1);
 
 #define MACH_WEAPON(slow)                                                                                        \
     {                                                                                                             \
-        WEAPON_COMMON, .name = "pixl_dashell_mach", .icon = 344, .description = "pixl_dashell_mach_desc",         \
+        WEAPON_COMMON, .name = "pixl_dashell_mach", .icon = ICON_150, .description = "pixl_dashell_mach_desc",         \
         .baseFpCost = 6, .hpDamageFn = weaponGetPowerFromPartyAttackLv, .hpDamageWork = {3, 3, 3, 3, 3, 3, 0, 0}, \
         .targetClassFlags = FOE_ALL, .targetPropertyFlags = TARGET_PROP_NO_CEILING | TARGET_PROP_START_OPPOSING_SIDE, \
         .acHelpMsg = "pixl_ac_left_lights", .special = BUFFS, .slowChance = (slow) ? 100 : 0, .slowTime = (slow) ? 2 : 0,  \

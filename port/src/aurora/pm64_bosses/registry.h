@@ -1,4 +1,5 @@
-/* Paper Mario 64's bosses, one line a file (pm64_bosses/<id>.c): the fights in the boss rush's order. */
+/* Paper Mario 64's bosses, one line a file (pm64_bosses/<id>.c): the fights in the boss rush's order, then the Goomba
+ * King (the lists', the board's and the story's: not the rush's) and the dojo's. */
 PM64_BOSS(jr_troopa)
 PM64_BOSS(koopa_bros)
 PM64_BOSS(tutankoopa)
@@ -8,5 +9,6 @@ PM64_BOSS(lava_piranha)
 PM64_BOSS(huff_n_puff)
 PM64_BOSS(crystal_king)
 PM64_BOSS(bowser)
+PM64_BOSS(goomba_king)
 PM64_BOSS(story_foes)
 PM64_BOSS(dojo)

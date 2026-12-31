@@ -16,6 +16,7 @@
  * is a rotation on top (pixlFieldFxSet / pixlBtlFxSet). Sounds: SPM's SFX_F_HAMMER_SWING1 / HIT1 from the linked
  * disc, else TTYD's. */
 #include "evt/evt_cmd.h" /* before pixl.h: declares the pixlBtl* USER_FUNCs */
+#include "port/ko_at0.h"
 #include "port/pixl.h"
 
 #include "battle/ac/ac_timing_a.h"
@@ -475,8 +476,10 @@ static USER_FUNC(cudgeDominoWeapon) {
 
 #define CUDGE_RATING                                                                                        \
     CALL(btlevtcmd_GetResultPrizeLv, LW(3), 0, LW(6))                                                       \
-    CALL(btlevtcmd_GetHitPos, LW(3), LW(4), LW(0), LW(1), LW(2))                                            \
-    CALL(btlevtcmd_ACSuccessEffect, LW(6), LW(0), LW(1), LW(2))                                             \
+    IF_INT_NOT_EQUAL(LW(3), -1) /* (no foe left to show it at) */                                           \
+        CALL(btlevtcmd_GetHitPos, LW(3), LW(4), LW(0), LW(1), LW(2))                                        \
+        CALL(btlevtcmd_ACSuccessEffect, LW(6), LW(0), LW(1), LW(2))                                         \
+    END_IF                                                                                                  \
     CALL(btlevtcmd_AudienceDeclareACResult, LW(12), LW(6))
 
 #define CUDGE_HIT(flags)                                                                                    \
@@ -685,7 +688,7 @@ static EVT_BEGIN(sDominoEvt)
     END_IF
     LABEL(20)
     IF_INT_GREATER_OR_EQUAL(LW(14), 50)
-        CALL(btlevtcmd_GetSelectEnemy, LW(3), LW(4))
+        CALL(portFirstTargetAgain, LW(3), LW(4))
         CUDGE_RATING
     ELSE
         CALL(btlevtcmd_AudienceDeclareACResult, LW(12), -1)

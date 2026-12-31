@@ -2,7 +2,7 @@
  * folder's wardrobe_looks.txt, one block a look:
  *
  *   look=<name>
- *   pick=<Play as pick>  costume=<0 none, else 1 + its index>  theme=<n>  pm64=<0 or 1>  gold=<0 or 1>  hair=<0 Original, 1 Ponytail>
+ *   pick=<Play as pick>  costume=<0 none, else 1 + its index>  theme=<n>  pm64=<0 or 1>  gold=<0 or 1>  shadow=<0 or 1>  hair=<0 Original, 1 Ponytail>
  *   slots=<choice>:<own colour, hex>,...   (each Wardrobe slot in PORT_COSMETIC_* order)
  *
  * A slot a newer build adds is left as it is when an older look is worn. */
@@ -31,6 +31,7 @@ typedef struct {
     char name[PORT_LOOK_NAME];
     int pick, costume, theme, pm64;
     int gold; /* (Gold, port/gold_look.h: -1 a look saved before it, left as it is) */
+    int shadow; /* (Shadow, the same) */
     int hair; /* (Peach's hairstyle, port/peach_hair.h: -1 a look saved before it, left as it is) */
     int slots;
     int choice[SLOTS_MAX];
@@ -45,17 +46,27 @@ static void path(char* out, size_t size) {
     snprintf(out, size, "%s/wardrobe_looks.txt", portPracticeUserDir());
 }
 
+static int sLooksRead;
+
+static void writeLooks(void);
+
+/* (it couldn't be read before: the looks saved meanwhile come after the file's own) */
 static void readLooks(void) {
+    static Look made[PORT_LOOKS_MAX];
     char p[512], line[1024];
+    int count, i;
     FILE* f;
-    if (sCount >= 0) {
+    if (sLooksRead) {
         return;
     }
-    sCount = 0;
+    sCount = sCount < 0 ? 0 : sCount;
     path(p, sizeof(p));
-    if ((f = portFopen(p, "r")) == NULL) {
+    if ((f = portKeptOpen(p, "r", &sLooksRead)) == NULL) {
         return;
     }
+    count = sCount;
+    memcpy(made, sLooks, sizeof(made));
+    sCount = 0;
     while (fgets(line, sizeof(line), f) != NULL) {
         char* eq = strchr(line, '=');
         char* v;
@@ -74,6 +85,7 @@ static void readLooks(void) {
             memset(l, 0, sizeof(*l));
             snprintf(l->name, sizeof(l->name), "%s", v);
             l->gold = -1;
+            l->shadow = -1;
             l->hair = -1;
         } else if (l == NULL) {
             continue;
@@ -87,6 +99,8 @@ static void readLooks(void) {
             l->pm64 = atoi(v) != 0;
         } else if (!strcmp(line, "gold")) {
             l->gold = atoi(v) != 0;
+        } else if (!strcmp(line, "shadow")) {
+            l->shadow = atoi(v) != 0;
         } else if (!strcmp(line, "hair")) {
             l->hair = atoi(v) != 0;
         } else if (!strcmp(line, "slots")) {
@@ -105,6 +119,12 @@ static void readLooks(void) {
         }
     }
     fclose(f);
+    for (i = 0; i < count && sCount < PORT_LOOKS_MAX; i++) {
+        sLooks[sCount++] = made[i];
+    }
+    if (count > 0) {
+        writeLooks();
+    }
 }
 
 static void writeLooks(void) {
@@ -121,6 +141,9 @@ static void writeLooks(void) {
                 l->pm64);
         if (l->gold >= 0) {
             fprintf(f, "gold=%d\n", l->gold);
+        }
+        if (l->shadow >= 0) {
+            fprintf(f, "shadow=%d\n", l->shadow);
         }
         if (l->hair >= 0) {
             fprintf(f, "hair=%d\n", l->hair);
@@ -143,6 +166,7 @@ static void take(Look* l) {
     l->theme = portCosmeticsTheme();
     l->pm64 = portPm64MarioLookOn() != 0;
     l->gold = portGoldLookChosen();
+    l->shadow = portShadowLookChosen();
     l->hair = portPeachPonytailOn();
     l->slots = portCosmeticsSlotCount() < SLOTS_MAX ? portCosmeticsSlotCount() : SLOTS_MAX;
     for (s = 0; s < l->slots; s++) {
@@ -261,6 +285,9 @@ const char* portLooksWear(int i) {
     if (l->gold >= 0 && l->gold != portGoldLookChosen()) {
         portGoldLookSet(l->gold);
     }
+    if (l->shadow >= 0 && l->shadow != portShadowLookChosen()) {
+        portShadowLookSet(l->shadow);
+    }
     if (l->hair >= 0 && l->hair != portPeachPonytailOn()) {
         portPeachPonytailSet(l->hair);
     }
@@ -279,6 +306,9 @@ const char* portLooksWear(int i) {
     }
     if (why == NULL && l->gold > 0 && !portGoldLookUnlocked()) {
         why = "Worn, but Gold isn't unlocked on this file yet.";
+    }
+    if (why == NULL && l->shadow > 0 && !portShadowLookUnlocked()) {
+        why = "Worn, but Shadow isn't unlocked on this file yet.";
     }
     sLast = i;
     printf("[wardrobe] look %d worn: %s%s\n", i + 1, l->name, why != NULL ? " (in part)" : "");

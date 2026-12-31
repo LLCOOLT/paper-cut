@@ -118,6 +118,20 @@ extern "C" void portGoldPaintRows(unsigned char* rgba, int w, int h) {
   std::copy(px.begin(), px.end(), rgba);
 }
 
+extern "C" void portShadowPaintRows(unsigned char* rgba, int w, int h) {
+  for (int i = 0; rgba != nullptr && i < w * h; i++) { // (evt_kagemario.c's colour, the paper's own shape kept)
+    rgba[i * 4] = 77;
+    rgba[i * 4 + 1] = 9;
+    rgba[i * 4 + 2] = 82;
+  }
+}
+
+void portShadowPaint(std::vector<uint8_t>& px, int w, int h) {
+  if (w > 0 && h > 0 && px.size() >= size_t(w) * size_t(h) * 4) {
+    portShadowPaintRows(px.data(), w, h);
+  }
+}
+
 void portGoldPaint(std::vector<uint8_t>& px, int w, int h) {
   if (w <= 0 || h <= 0 || px.size() < size_t(w) * size_t(h) * 4) {
     return;

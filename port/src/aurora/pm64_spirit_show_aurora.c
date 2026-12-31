@@ -662,14 +662,14 @@ static void showDisp(CameraId camId, void* param) {
 
 /* ===== The Star Beam's show (port/pm64_spirits.h PortBeamShow) ===================================================
  *
- * StarBeamSupport.inc.c's choreography in TTYD's time (each Paper Mario frame two here) and the effect's own art from
- * the ROM (EFFECT_PEACH_STAR_BEAM's graphics: the seven Spirits, Twink, the beam's texture; portPm64StarBeamPicture),
- * the Spirits in TTYD's sticker look: they come down in a slowly turning ring over Mario's head (circleRadius 48,
- * rotSpeed 5), the ring draws in to 24, they fly one by one (SpiritsFlyDelay: 5 apart, Twink last) on an arc to a
- * ring of 48 over the enemies, the beam comes down (the effect's column: its texture wrapped once round, five times
- * up, scrolling; prim 255/255/120, the Peach Beam's 240/80/200) with its shimmer bursts and the energy orb's wave,
- * fades, and they fly up and away; on a foe beyond it they scatter. Without the effect's art (a cache linked
- * before), the Spirits are their battle sprites and the beam a glow. */
+ * The show as Paper Mario's players know it, in TTYD's time (each Paper Mario frame two here), with the effect's
+ * own art from the ROM (the seven Spirits, Twink, the beam's texture; portPm64StarBeamPicture), the Spirits in
+ * TTYD's sticker look: they come down in a slowly turning ring over Mario's head (48 wide, 5 degrees a frame),
+ * the ring draws in to 24, they fly one by one (5 apart, Twink last) on an arc to a ring of 48 over the enemies,
+ * the beam comes down (the effect's column: its texture wrapped once round, five times up, scrolling; prim
+ * 255/255/120, the Peach Beam's 240/80/200) with its shimmer bursts and the energy orb's wave, fades, and they
+ * fly up and away; on a foe beyond it they scatter. Without the effect's art (a cache linked before), the Spirits
+ * are their battle sprites and the beam a glow. */
 
 #define BEAM_PICS 9 /* 0..6 the Spirits, 7 Twink, 8 the beam */
 #define BEAM_STICKER 96

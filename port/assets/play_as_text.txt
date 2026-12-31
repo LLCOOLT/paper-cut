@@ -148,6 +148,7 @@ phrase | peach | de | | Mario, wie er | Peach, wie sie
 phrase | peach | de | | Er heißt Mario | Sie heißt Peach
 phrase | peach | de | | dem Mario dieser Datei | der Peach dieser Datei
 phrase | peach | es | | un Mario falso | una Peach falsa
+phrase | peach | it | | Mario è tuo | Peach è tua
 phrase | peach | it | | il Mario di questo file | la Peach di questo file
 
 # --- The fruit and the game's own words that only look like the name ---

@@ -185,6 +185,8 @@ typedef struct PixlDef {
     int (*fieldFrame)(PixlField* f);   /* each frame of it: PIXL_RUN or PIXL_DONE */
     void (*fieldEnd)(PixlField* f);    /* always after it (done, or cut: a battle, a room change, goodbye) */
     void (*fieldPassive)(PixlField* f);/* each field frame while it is out (f->step etc. are not the ability's) */
+    void (*fieldLeft)(const struct MarioWork* mario, int out); /* each field frame whoever is out: what it left in
+                                                                   the room (out: it is the one out now) */
     unsigned stateWhileUsing;          /* PIXL_STATE_* Mario has while the ability runs (pixlState) */
     const PixlGate* gates;
     int gateCount;
@@ -200,6 +202,12 @@ typedef struct PixlDef {
     int (*btlEnemyAttack)(struct BattleUnit* self, int unitIndex); /* an enemy begins an attack: 1 cancels it */
     void (*btlContactHit)(struct BattleUnit* self, int attackerIndex, int targetIndex); /* a contact attack landed on
                                                                                            Mario's side */
+    /* (and whether it stands there or not: what its moves keep past their own end. An arm, a lent attribute, a prop
+       is let go here, or it goes on in the next battle or after Change Partner) */
+    void (*btlStart)(void);             /* a battle starts */
+    void (*btlEnemyActs)(void);         /* an enemy begins an act */
+    void (*btlUnitGone)(int unitIndex); /* a unit goes: beaten, fled, changed out (still in its slot now) */
+    void (*btlMoveCut)(void);           /* its own move is cut short (partner_move_cut_pc.c): no end of it runs */
     /* the field's PIXL_STATE_GUARD touch: the first strike with this weapon (NULL: none) */
     const struct BattleWeapon* guardWeapon;
     /* Mario's floor/wall attributes while this Pixl is out (where portPm64MarioAttr filters): the attr it keeps */
@@ -451,6 +459,11 @@ void pixlBtlMoveCut(struct BattleUnit* attacker);
  * and plain ("[pixl] X: after the move: home and shown" / "NOT BACK (why)": the battle rows fail on the latter) */
 void pixlBtlAfterMove(struct BattleUnit* unit);
 int pixlBtlPlantedOut(const struct BattleUnit* unit); /* out of its home spot on purpose (Remote Blast) */
+void pixlBtlUnplant(struct BattleUnit* unit); /* nothing left to be planted on: home at once, its look plain */
+/* battle.c (Btl_UnitSetup) and battle_unit.c (BtlUnit_Delete): a battle starts, a unit goes: PixlDef.btlStart and
+ * btlUnitGone, and the Pixls' own looks and planted words back to plain */
+void pixlBtlStart(void);
+void pixlBtlUnitGone(struct BattleUnit* unit);
 /* battle_event_cmd.c (btlevtcmd_ResultAC): 1 when a Pixl's action command kept its move waiting 15 s (ended as a
  * miss, logged); first: the call's first frame */
 struct BattleWork;

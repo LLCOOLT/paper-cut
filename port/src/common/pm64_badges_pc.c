@@ -18,8 +18,8 @@
  * - Attack FX A-E (0.7.1): their TTYD Attack FX's place in the fight, but each plays its own Paper Mario sound
  *   from the ROM (portPm64AttackFxSfx below), their texts saying which.
  *
- * The icons' offsets are the icon archive's order (the decomp's tools/splat_ext/icon.yaml: each badge a
- * "pair", 32x32 CI4 and two palettes, 0x240 bytes), the moves' the move table's (src/move_table.yaml).
+ * The icons' offsets are the icon archive's order (each badge a 32x32 CI4 picture and two palettes, 0x240 bytes),
+ * the moves' the move table's.
  *
  * Only with a ROM linked and "pm64_badges" on (Attack FX A-E worn need no setting: badgeWorks); online only when every player has the ROM (the hello's
  * pm64, portPm64PartnersActive). Their ids are past the game's (port/include/port/battlex.h). */
@@ -51,11 +51,11 @@ typedef struct Pm64Badge {
     const char* own;     /* what it does in Paper Cut's own words, where the ROM has none in the game's language
                             (port/pm64_text.h; translated in port/assets/lang/<code>/pm64-items-071.txt); NULL Attack
                             FX A-E: kAttackFx's below, always */
-    int move;          /* gMoveTable index (the decomp's move_table.yaml order) */
+    int move;          /* its place in the ROM's table of moves */
     unsigned icon;     /* the icon archive's offset of its picture (a "pair": CI4 32x32, two palettes) */
     short grants[PORT_BADGE_GRANTS];
     short looks;       /* the TTYD badge it sorts beside */
-    signed char fp;    /* its move's FP in Paper Mario 64 (the decomp's move_table.yaml costFP), when no ROM says */
+    signed char fp;    /* its move's FP in Paper Mario 64, when no ROM says */
 } Pm64Badge;
 
 static const Pm64Badge kBadges[] = {
@@ -237,26 +237,25 @@ int portPm64BadgeWorn(int id) {
     return n;
 }
 
-/* --- Attack FX A-E (0.7.1): Paper Mario's own sounds ---
- * In Paper Mario (the decomp's src/battle/dmg_player.c, with src/inventory.c's player_team_is_ability_active) each
- * Attack FX badge worn plays a sound of its own as Mario's attack lands: A a Life Shroom's chime, B a slide
- * whistle, C a bonked Whacka, D a Bellbell Plant's ring (Lavalava Island's), E a Yoshi's call (one of those worn picked at random per hit,
- * as TTYD picks among its own). Here each counts as one of TTYD's five (kBadges' grants: what Hooktail is weak to,
- * how the game picks among those worn) and, as the hit's TTYD Attack FX sound would play, its Paper Mario sound
- * plays in its place, the TTYD one its stand-in (its timing and 3D place; pm64_sfx.h). With no ROM linked, or its
- * sounds unread, the TTYD Attack FX's own sound plays. */
+/* --- Attack FX A-E (0.7.1): Paper Mario's own sounds --- In Paper Mario each Attack FX badge worn plays a sound
+ * of its own as Mario's attack lands: A a Life Shroom's chime, B a slide whistle, C a bonked Whacka, D a Bellbell
+ * Plant's ring (Lavalava Island's), E a Yoshi's call (one of those worn picked at random per hit, as TTYD picks
+ * among its own). Here each counts as one of TTYD's five (kBadges' grants: what Hooktail is weak to, how the game
+ * picks among those worn) and, as the hit's TTYD Attack FX sound would play, its Paper Mario sound plays in its
+ * place, the TTYD one its stand-in (its timing and 3D place; pm64_sfx.h). With no ROM linked, or its sounds
+ * unread, the TTYD Attack FX's own sound plays. */
 typedef struct AttackFx {
     int badge;         /* kBadges' index */
     short ttyd;        /* the TTYD Attack FX it counts as */
-    const char* sound; /* the PM64 sound (the decomp's enum SoundIDs name) */
+    const char* sound; /* the PM64 sound's name (port/pm64_sound_ids.h) */
     const char* desc;  /* its description (Paper Cut's: the ROM's says only that the sound changes) */
 } AttackFx;
 static const AttackFx kAttackFx[] = {
-    {0, ITEM_ATTACK_FX_R, "SOUND_LIFE_SHROOM_CHIME", "Mario's attacks ring out with a Life Shroom's chime."},
-    {1, ITEM_ATTACK_FX_G, "SOUND_SLIDE_WHISTLE_OUT", "Mario's attacks sound like a slide whistle."},
-    {2, ITEM_ATTACK_FX_B, "SOUND_HIT_WHACKA", "Mario's attacks make the sound of a bonked Whacka."},
-    {3, ITEM_ATTACK_FX_Y, "SOUND_PLANTS_BELL", "Mario's attacks ring like a Bellbell Plant."},
-    {4, ITEM_ATTACK_FX_P, "SOUND_YOSHI", "Mario's attacks sound like a Yoshi's call."},
+    {0, ITEM_ATTACK_FX_R, "SOUND_BADGE_FX_CHIME", "Mario's attacks ring out with a Life Shroom's chime."},
+    {1, ITEM_ATTACK_FX_G, "SOUND_BADGE_FX_WHISTLE", "Mario's attacks sound like a slide whistle."},
+    {2, ITEM_ATTACK_FX_B, "SOUND_BADGE_FX_BUMP", "Mario's attacks make the sound of a bonked Whacka."},
+    {3, ITEM_ATTACK_FX_Y, "SOUND_BADGE_FX_BELL", "Mario's attacks ring like a Bellbell Plant."},
+    {4, ITEM_ATTACK_FX_P, "SOUND_BADGE_FX_YOSHI", "Mario's attacks sound like a Yoshi's call."},
 };
 typedef char kAttackFxFit[sizeof(kAttackFx) / sizeof(kAttackFx[0]) == ATTACK_FX ? 1 : -1];
 
@@ -464,7 +463,7 @@ int portPm64PayOff(void) {
 
 /* --- the items' table entries --- */
 
-static unsigned sFilledGen = ~0u;
+static unsigned sFilledGen PORT_STATE_DATA = ~0u; /* (with the table, over a state) */
 
 void portPm64BadgesFill(void) {
     int i;
@@ -664,9 +663,11 @@ unsigned portPm64IconBinId(unsigned iconId) {
 
 /* --- Dizzy Stomp: Sleepy Stomp's weapon as it, while Dizzy Stomp is worn and no Sleepy Stomp --- */
 
-static BattleWeapon sSleepy;
-static const char* sSleepyDesc; /* the badge's own description (the Jump list's help shows it; its icon stays Sleepy Stomp's: the battle menu draws icons from icon.bin only) */
-static int sSwapped;
+/* (in a state with the weapon and the item table they tell of, PORT_STATE_DATA: a battle's retry state holds Dizzy
+   Stomp's numbers, and a mark outside it took those for Sleepy Stomp's own after a Game Over's Retry) */
+static BattleWeapon sSleepy PORT_STATE_DATA;
+static const char* sSleepyDesc PORT_STATE_DATA; /* the badge's own description (the Jump list's help shows it; its icon stays Sleepy Stomp's: the battle menu draws icons from icon.bin only) */
+static int sSwapped PORT_STATE_DATA;
 
 void portPm64BadgesBattleFrame(void) {
     PouchData* p = pouchGetPtr();

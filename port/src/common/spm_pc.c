@@ -386,9 +386,10 @@ static int placeFits(const char* where, const char* map) {
 static int readMap(int* pinned) {
     char file[1100], line[512];
     FILE* f;
+    int read;
     *pinned = 0;
     userFile(file, sizeof(file), "tracks.txt");
-    f = openUtf8(file, "r");
+    f = portKeptOpen(file, "r", &read); /* (there and not to be read now: the default map goes on, and none is written over it) */
     if (f == NULL) {
         return 0;
     }

@@ -157,7 +157,7 @@ static BattleUnitDefense kDefense = {{1, 1, 1, 1, 1}};
 
 /* --- Spike Guard's state: on Luigi's body part until Torque's next turn --- */
 
-static int sSpikeOn;
+static int sSpikeOn PORT_STATE_DATA;
 
 static BattleUnitPart* luigiBody(void) {
     BattleUnit* m = _battleWorkPointer != NULL ? BattleGetMarioPtr(_battleWorkPointer) : NULL;
@@ -243,7 +243,7 @@ static USER_FUNC(tq_pose) {
     return EVT_RETURN_DONE;
 }
 
-static s32 sWrenchRating = -1;
+static s32 sWrenchRating PORT_STATE_DATA = -1;
 
 /* Wrench Work's sign from the buttons pressed right (in: presses, the command's own level; out: the sign's level, 0-6):
  * the command's level (its difficulty) is only the top of the ladder; every button short of all three drops it two
@@ -781,7 +781,7 @@ static EVT_BEGIN(tq_drop_evt)
     CALL(btlevtcmd_StartAC, 1)
     CALL(btlevtcmd_SetFallAccel, BTL_UNIT_SELF, FLOAT(0.6f))
     CALL(btlevtcmd_JumpPosition, BTL_UNIT_SELF, LW(0), LW(1), LW(2), 22, -1)
-    CALL(btlevtcmd_ResultAC)
+    LUIGI_AC_TIMED_WINDOW
     CALL(btlevtcmd_GetResultAC, LW(7))
     CALL(btlevtcmd_StopAC)
     CALL(tq_drop_log, LW(6), LW(7))
@@ -949,7 +949,7 @@ static void makeFirst(void) {
 
 /* the Red Shells' exhibition: upright they're Defense 4, a flip lasts only till their turn, and Luigi acts
  * first: the Hammer and the Slide turned them over and back for ever with no harm. For that bout he goes through. */
-static int sSlidePierce;
+static int sSlidePierce PORT_STATE_DATA;
 void portTorqueSlidePierce(int on) {
     sSlidePierce = on;
     if (on) {
@@ -1043,7 +1043,7 @@ static struct {
     int frame;
     int big;        /* the big one: a clock */
     int framesLeft;
-} sGauge;
+} sGauge PORT_STATE_DATA;
 
 static void gaugeDisp(CameraId cameraId, void* param) {
     CameraEntry* cam = camGetPtr(CAMERA_2D);
@@ -1224,8 +1224,8 @@ static int tunePointNear(const PartyEntry* party) {
            (party != NULL && portSlPointNear(PORT_SL_ABILITY_TUNE, party->position.x, party->position.z, NULL) != NULL);
 }
 
-static int sShellUse;  /* this use is the shell (chosen as it starts, kept to its end) */
-static int sShellHeld; /* ... held: Koops hasn't joined (sec. 1.3a), no switch or far item, quietly */
+static int sShellUse PORT_STATE_DATA;  /* this use is the shell (chosen as it starts, kept to its end) */
+static int sShellHeld PORT_STATE_DATA; /* ... held: Koops hasn't joined (sec. 1.3a), no switch or far item, quietly */
 
 static void torqueUse(PartyEntry* party) {
     if (party->trigFlags & PARTY_TRIG_FLAG_CHG_RUN_MODE) {
@@ -1263,10 +1263,10 @@ static struct {
     int evt;           /* a script's shell: its poses are the script's after */
     int lock;          /* frames left of the pop-out, held over the follow poses */
     PartyEntry* party;
-} sShell;
+} sShell PORT_STATE_DATA;
 
 static int torqueIsOut(const PartyEntry* party) {
-    const PortSlFriend* f = portSlFriendInSlot(SLOT);
+    const PortSlFriend* f = portSlFriendOut(SLOT);
     return party != NULL && f != NULL && f->id == PORT_SL_FRIEND_TORQUE && party->currentMemberId == SLOT;
 }
 
@@ -1328,7 +1328,7 @@ PORT_HOOK_LIST
 #undef PORT_HOOK
 
 /* while he's in the slot, the field first strike Koops's slot gives is his */
-static EvtWord* sFirstWas;
+static EvtWord* sFirstWas PORT_STATE_DATA; /* (in a state with the weapon it was taken from) */
 
 static void swapped(int on) {
     static int hooked;

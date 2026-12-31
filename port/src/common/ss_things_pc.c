@@ -38,6 +38,7 @@
 #include "port/replay.h"
 #include "port/save_words.h"
 #include "port/settings.h"
+#include "port/pose_mine.h"
 #include "port/statesync.h"
 #include "port/sticker_star.h"
 #include "port/pm64.h" /* portStickerFromPictureFill */
@@ -200,7 +201,7 @@ int portSsThingsOn(void) {
 }
 
 int portSsThingsHaven(void) {
-    return portSsThingsOn() && gp != NULL && swByteGet(0) >= STORY_STG1_00_PETAL_MEADOWS;
+    return portSsThingsOn() && gp != NULL && portStoryReached(STORY_STG1_00_PETAL_MEADOWS);
 }
 
 int portSsThingsStock(int* out, int max) {
@@ -712,12 +713,19 @@ static void battleMusicRestart(void) {
     }
 }
 
+/* its pose, still the one taken for it: -1 none, or one whose slot a battle's end, or a state put back, gave to another
+   (an attack cut short: the next Thing let go of a foe's) */
+#define THING_POSE 0x53535448u /* "SSTH" */
+static s32 poseNow(void) {
+    if (sOut.pose > 0 && !portPoseMine(sOut.pose - 1, THING_POSE, sAs[sOut.thing])) {
+        sOut.pose = 0;
+    }
+    return sOut.pose - 1;
+}
+
 static void release(void) {
-    if (sOut.pose > 0) {
-        AnimationPose* p = animPoseGetAnimPosePtr(sOut.pose - 1);
-        if (p != NULL && (p->flags & ANIM_POSE_FLAG_USED)) {
-            animPoseRelease(sOut.pose - 1);
-        }
+    if (poseNow() >= 0) {
+        animPoseRelease(sOut.pose - 1);
     }
     sOut.pose = 0;
     if (sOut.cue) {
@@ -735,7 +743,7 @@ static void disp(CameraId camId, void* param) {
     int xlu;
     (void)camId;
     (void)param;
-    if (!sOut.on || sOut.pose == 0) {
+    if (!sOut.on || poseNow() < 0) {
         return;
     }
     PSMTXScale(m, sOut.scale * sOut.dir, sOut.scale, sOut.scale);
@@ -804,7 +812,7 @@ static void step(void) {
         break;
     }
     sOut.z = sOut.z0;
-    if (sOut.pose > 0) {
+    if (poseNow() >= 0) {
         if (sOut.stepped != gp->retraceCount) {
             animPoseMain(sOut.pose - 1);
             sOut.stepped = gp->retraceCount;
@@ -878,6 +886,7 @@ USER_FUNC(evt_ssthing_start) {
     if (made(i) && portCosmeticPoolRoom()) {
         const int id = animPoseEntry(sAs[i], 1); /* (a battle pose: let go with the battle's if it's cut short) */
         if (id >= 0) {
+            portPoseTake(id, THING_POSE, sAs[i]);
             sOut.pose = id + 1;
             sOut.scale = sFit[i];
             if (sAnim[i][0] != '\0') {

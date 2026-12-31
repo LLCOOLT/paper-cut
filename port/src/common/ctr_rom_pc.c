@@ -1,5 +1,6 @@
 /* A 3DS game's files (port/include/port/ctr_rom.h): a decrypted NCSD (.3ds / .cci), CIA or NCCH, or a RomFS folder,
- * read where it is. Written from the formats' public descriptions (3dbrew); nothing here decrypts anything. */
+ * read where it is, or inside a compressed one (.zcci, .zcia, .zcxi). Written from the formats' public descriptions
+ * (3dbrew; Z3DS: Azahar's, and Zstandard's seekable format); nothing here decrypts anything. */
 #include "port/ctr_rom.h"
 
 #include <stdlib.h>
@@ -15,6 +16,10 @@
 #include <sys/stat.h>
 #endif
 
+#ifdef PORT_HAVE_ZSTD
+#include <zstd.h>
+#endif
+
 #define MEDIA 0x200u
 #define MAX_FILES 65536
 #define MAX_PATH_LEN 512
@@ -27,10 +32,13 @@ typedef struct Entry {
     char* file;     /* a folder's: the file on disk (or a list's document) */
 } Entry;
 
+typedef struct Packed Packed;
+
 struct CtrRom {
     int kind;
     FILE* f;         /* the image (an image kind) */
-    uint64_t fileSize;
+    uint64_t fileSize; /* (a compressed image's: its size unpacked) */
+    Packed* z;         /* a compressed image's frames, NULL a plain one */
     uint64_t titleId;
     char product[17];
     int version;
@@ -102,6 +110,206 @@ static uint32_t be32(const uint8_t* p) {
     return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | p[3];
 }
 
+/* ---- A compressed image (Azahar's "Z3DS": .zcci, .zcia, .zcxi) ----
+ * A header (little-endian: "Z3DS", the magic of the image inside, u8 version 1, u8 0, u16 header size, u32 metadata
+ * size, u64 compressed size, u64 unpacked size), the metadata (not needed), then the image in Zstandard's seekable
+ * format: frames that unpack alone, and after them a skippable frame listing each one's packed and unpacked size.
+ * Reads unpack only the frames they touch and keep the last few. */
+#define Z3DS_HEADER 0x20u
+#define Z3DS_MAX_FRAME (128u << 20) /* (Azahar's own: 256 KB, and 32 MB for a CIA) */
+#define Z3DS_MAX_FRAMES (1u << 20)
+#define Z3DS_SMALL_FRAME (1u << 20)
+#define Z3DS_SLOTS 16
+
+struct Packed {
+    uint32_t frames;
+    uint64_t* in;  /* frames + 1: each frame's start in the file */
+    uint64_t* out; /* frames + 1: each frame's start in the image */
+    size_t maxIn, maxOut;
+    uint8_t* raw; /* a frame as stored */
+    int slots;
+    struct {
+        uint8_t* data;
+        uint32_t frame;
+        uint32_t used; /* 0: nothing in it */
+    } slot[Z3DS_SLOTS];
+    uint32_t clock;
+};
+
+static void packedFree(Packed* z) {
+    int i;
+    if (z == NULL) {
+        return;
+    }
+    for (i = 0; i < Z3DS_SLOTS; i++) {
+        free(z->slot[i].data);
+    }
+    free(z->raw);
+    free(z->in);
+    free(z->out);
+    free(z);
+}
+
+#ifdef PORT_HAVE_ZSTD
+/* the frame list that ends at end (nothing before start is its): 1 read, 0 there is none or it doesn't add up */
+static int packedList(CtrRom* r, Packed* z, uint64_t start, uint64_t end, uint64_t plainSize) {
+    uint8_t foot[9], head[8];
+    uint8_t* t;
+    uint32_t i, each;
+    uint64_t tableSize, at;
+    int ok = 1;
+    if (end > r->fileSize || end < start || end - start < 17 || !readAt(r->f, end - 9, foot, 9) ||
+        le32(foot + 5) != 0x8F92EAB1u || (foot[4] & 0x7C) != 0) {
+        return 0;
+    }
+    z->frames = le32(foot);
+    each = (foot[4] & 0x80) != 0 ? 12 : 8; /* (with a checksum of each frame, or not) */
+    if (z->frames == 0 || z->frames > Z3DS_MAX_FRAMES) {
+        return 0;
+    }
+    tableSize = (uint64_t)z->frames * each;
+    if (end - start < tableSize + 17) {
+        return 0;
+    }
+    at = end - 9 - tableSize - 8;
+    if (!readAt(r->f, at, head, 8) || le32(head) != 0x184D2A5Eu || le32(head + 4) != tableSize + 9) {
+        return 0;
+    }
+    t = (uint8_t*)malloc((size_t)tableSize);
+    z->in = (uint64_t*)malloc(((size_t)z->frames + 1) * sizeof(uint64_t));
+    z->out = (uint64_t*)malloc(((size_t)z->frames + 1) * sizeof(uint64_t));
+    ok = t != NULL && z->in != NULL && z->out != NULL && readAt(r->f, at + 8, t, (size_t)tableSize);
+    if (ok) {
+        z->in[0] = start;
+        z->out[0] = 0;
+        for (i = 0; i < z->frames && ok; i++) {
+            const uint32_t in = le32(t + (size_t)i * each), out = le32(t + (size_t)i * each + 4);
+            ok = out <= Z3DS_MAX_FRAME && in <= Z3DS_MAX_FRAME + (Z3DS_MAX_FRAME >> 7);
+            z->in[i + 1] = z->in[i] + in;
+            z->out[i + 1] = z->out[i] + out;
+            z->maxIn = in > z->maxIn ? in : z->maxIn;
+            z->maxOut = out > z->maxOut ? out : z->maxOut;
+        }
+        ok = ok && z->in[z->frames] <= at && z->out[z->frames] == plainSize && z->maxIn > 0 && z->maxOut > 0;
+    }
+    free(t);
+    return ok;
+}
+#endif
+
+/* r's file, when it is a compressed one, set up to be read as the image inside it (fileSize: that image's) */
+static int packedOpen(CtrRom* r) {
+    uint8_t h[Z3DS_HEADER];
+    if (r->fileSize < sizeof(h) || !readAt(r->f, 0, h, sizeof(h)) || memcmp(h, "Z3DS", 4) != 0) {
+        return CTR_ROM_OK; /* (a plain one, or no game's: readImage says) */
+    }
+#ifdef PORT_HAVE_ZSTD
+    {
+        const uint32_t headerSize = (uint32_t)h[0xA] | ((uint32_t)h[0xB] << 8);
+        const uint64_t start = (uint64_t)headerSize + le32(h + 0xC);
+        const uint64_t packed = le64(h + 0x10), plain = le64(h + 0x18);
+        Packed* z;
+        if (h[8] != 1) {
+            return CTR_ROM_UNREADABLE; /* (a later version of the format) */
+        }
+        if (headerSize < Z3DS_HEADER || start > r->fileSize || packed > r->fileSize - start) {
+            return CTR_ROM_DAMAGED;
+        }
+        z = (Packed*)calloc(1, sizeof(Packed));
+        if (z == NULL) {
+            return CTR_ROM_UNREADABLE;
+        }
+        r->z = z;
+        if (!packedList(r, z, start, start + packed, plain)) {
+            return CTR_ROM_DAMAGED;
+        }
+        z->slots = z->maxOut <= Z3DS_SMALL_FRAME ? Z3DS_SLOTS : 2;
+        z->raw = (uint8_t*)malloc(z->maxIn);
+        if (z->raw == NULL) {
+            return CTR_ROM_UNREADABLE;
+        }
+        r->fileSize = plain;
+        return CTR_ROM_OK;
+    }
+#else
+    return CTR_ROM_UNREADABLE;
+#endif
+}
+
+/* frame f unpacked, kept until its slot is the oldest: NULL if it can't be */
+static const uint8_t* packedFrame(CtrRom* r, uint32_t f) {
+    Packed* z = r->z;
+    int i, s = 0;
+    for (i = 0; i < z->slots; i++) {
+        if (z->slot[i].used != 0 && z->slot[i].frame == f) {
+            z->slot[i].used = ++z->clock;
+            return z->slot[i].data;
+        }
+        if (z->slot[i].used < z->slot[s].used) {
+            s = i;
+        }
+    }
+#ifdef PORT_HAVE_ZSTD
+    {
+        const size_t in = (size_t)(z->in[f + 1] - z->in[f]), out = (size_t)(z->out[f + 1] - z->out[f]);
+        z->slot[s].used = 0;
+        if (z->slot[s].data == NULL && (z->slot[s].data = (uint8_t*)malloc(z->maxOut)) == NULL) {
+            return NULL;
+        }
+        if (!readAt(r->f, z->in[f], z->raw, in) || ZSTD_decompress(z->slot[s].data, out, z->raw, in) != out) {
+            return NULL;
+        }
+        z->slot[s].frame = f;
+        z->slot[s].used = ++z->clock;
+        return z->slot[s].data;
+    }
+#else
+    return NULL;
+#endif
+}
+
+/* n bytes at off of the image, compressed or not: the bytes read */
+static size_t imageRead(CtrRom* r, uint64_t off, void* buf, size_t n) {
+    const Packed* z = r->z;
+    size_t done = 0;
+    uint32_t lo, hi;
+    if (z == NULL) {
+        return seekTo(r->f, off) ? fread(buf, 1, n, r->f) : 0;
+    }
+    if (off >= r->fileSize) {
+        return 0;
+    }
+    n = n > r->fileSize - off ? (size_t)(r->fileSize - off) : n;
+    for (lo = 0, hi = z->frames; hi - lo > 1;) { /* (out[lo] <= off < out[hi]) */
+        const uint32_t mid = lo + (hi - lo) / 2;
+        if (z->out[mid] <= off) {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    for (; done < n; lo++) {
+        const uint64_t at = off + done;
+        const uint64_t left = z->out[lo + 1] - at;
+        const size_t part = left < n - done ? (size_t)left : n - done;
+        const uint8_t* data;
+        if (part == 0) {
+            continue; /* (an empty frame) */
+        }
+        data = packedFrame(r, lo);
+        if (data == NULL) {
+            break;
+        }
+        memcpy((uint8_t*)buf + done, data + (at - z->out[lo]), part);
+        done += part;
+    }
+    return done;
+}
+
+static int imageAll(CtrRom* r, uint64_t off, void* buf, size_t n) {
+    return imageRead(r, off, buf, n) == n;
+}
+
 static uint64_t align64(uint64_t v) {
     return (v + 63) & ~(uint64_t)63;
 }
@@ -171,24 +379,35 @@ static int pathCmp(const char* a, const char* b) {
     return lowerc((unsigned char)*a) - lowerc((unsigned char)*b);
 }
 
-static const CtrRom* sSortRom; /* (qsort has no user pointer: sorted under the caller's handle, one thread) */
+/* (its path beside its number: the handle in a variable of the file's was one thread's under another's sort, when two
+   open the game at once: the link's page and a model's worker) */
+typedef struct SortKey {
+    const char* path;
+    int i;
+} SortKey;
 
 static int sortCmp(const void* x, const void* y) {
-    return pathCmp(sSortRom->e[*(const int*)x].path, sSortRom->e[*(const int*)y].path);
+    return pathCmp(((const SortKey*)x)->path, ((const SortKey*)y)->path);
 }
 
 static int finishList(CtrRom* r) {
+    const size_t n = (size_t)(r->count > 0 ? r->count : 1);
+    SortKey* keys = (SortKey*)malloc(n * sizeof(SortKey));
     int i;
-    r->sorted = (int*)malloc((size_t)(r->count > 0 ? r->count : 1) * sizeof(int));
-    if (r->sorted == NULL) {
+    r->sorted = (int*)malloc(n * sizeof(int));
+    if (r->sorted == NULL || keys == NULL) {
+        free(keys);
         return 0;
     }
     for (i = 0; i < r->count; i++) {
-        r->sorted[i] = i;
+        keys[i].path = r->e[i].path;
+        keys[i].i = i;
     }
-    sSortRom = r;
-    qsort(r->sorted, (size_t)r->count, sizeof(int), sortCmp);
-    sSortRom = NULL;
+    qsort(keys, (size_t)r->count, sizeof(SortKey), sortCmp);
+    for (i = 0; i < r->count; i++) {
+        r->sorted[i] = keys[i].i;
+    }
+    free(keys);
     return 1;
 }
 
@@ -300,7 +519,7 @@ static int readRomFs(CtrRom* r, uint64_t off, uint64_t size, int plain) {
     if (size < 0x60 || off + size > r->fileSize) {
         return CTR_ROM_DAMAGED;
     }
-    if (!readAt(r->f, off, ivfc, sizeof(ivfc))) {
+    if (!imageAll(r, off, ivfc, sizeof(ivfc))) {
         return CTR_ROM_UNREADABLE;
     }
     if (memcmp(ivfc, "IVFC", 4) != 0 || le32(ivfc + 4) != 0x10000) {
@@ -312,7 +531,7 @@ static int readRomFs(CtrRom* r, uint64_t off, uint64_t size, int plain) {
         return CTR_ROM_DAMAGED;
     }
     l3 = off + ((0x60 + (uint64_t)masterHash + (1u << blockLog) - 1) & ~(uint64_t)((1u << blockLog) - 1));
-    if (!readAt(r->f, l3, l3h, sizeof(l3h)) || le32(l3h) != 0x28) {
+    if (!imageAll(r, l3, l3h, sizeof(l3h)) || le32(l3h) != 0x28) {
         return plain ? CTR_ROM_DAMAGED : CTR_ROM_ENCRYPTED;
     }
     memset(&fs, 0, sizeof(fs));
@@ -328,8 +547,8 @@ static int readRomFs(CtrRom* r, uint64_t off, uint64_t size, int plain) {
     }
     fs.dirs = (uint8_t*)malloc(fs.dirsSize);
     fs.files = (uint8_t*)malloc(fs.filesSize > 0 ? fs.filesSize : 1);
-    ok = fs.dirs != NULL && fs.files != NULL && readAt(r->f, l3 + le32(l3h + 0xC), fs.dirs, fs.dirsSize) &&
-         (fs.filesSize == 0 || readAt(r->f, l3 + le32(l3h + 0x1C), fs.files, fs.filesSize));
+    ok = fs.dirs != NULL && fs.files != NULL && imageAll(r, l3 + le32(l3h + 0xC), fs.dirs, fs.dirsSize) &&
+         (fs.filesSize == 0 || imageAll(r, l3 + le32(l3h + 0x1C), fs.files, fs.filesSize));
     path[0] = '/';
     path[1] = '\0';
     ok = ok && walkDir(&fs, 0, path, 1, 0);
@@ -354,7 +573,7 @@ static int readNcch(CtrRom* r, uint64_t off) {
     uint8_t h[0x200];
     uint64_t romOff, romSize;
     int plain;
-    if (off + sizeof(h) > r->fileSize || !readAt(r->f, off, h, sizeof(h))) {
+    if (off + sizeof(h) > r->fileSize || !imageAll(r, off, h, sizeof(h))) {
         return CTR_ROM_DAMAGED;
     }
     if (memcmp(h + 0x100, "NCCH", 4) != 0) {
@@ -377,7 +596,7 @@ static int readNcch(CtrRom* r, uint64_t off) {
 
 static int readImage(CtrRom* r) {
     uint8_t h[0x200];
-    if (r->fileSize < 0x400 || !readAt(r->f, 0, h, sizeof(h))) {
+    if (r->fileSize < 0x400 || !imageAll(r, 0, h, sizeof(h))) {
         return CTR_ROM_NOT_3DS;
     }
     if (memcmp(h + 0x100, "NCSD", 4) == 0) {
@@ -403,7 +622,7 @@ static int readImage(CtrRom* r) {
         {
             uint8_t sig[4], chunk[0x30];
             uint32_t sigType, sigSize;
-            if (!readAt(r->f, tmd, sig, 4)) {
+            if (!imageAll(r, tmd, sig, 4)) {
                 return CTR_ROM_UNREADABLE;
             }
             sigType = be32(sig);
@@ -411,11 +630,11 @@ static int readImage(CtrRom* r) {
                       : sigType == 0x10004 || sigType == 0x10001 ? 0x100 + 0x3C
                       : sigType == 0x10005 || sigType == 0x10002 ? 0x3C + 0x40
                                                                   : 0;
-            if (sigSize != 0 && readAt(r->f, tmd + 4 + sigSize + 0xC4 + 0x900, chunk, sizeof(chunk)) &&
+            if (sigSize != 0 && imageAll(r, tmd + 4 + sigSize + 0xC4 + 0x900, chunk, sizeof(chunk)) &&
                 ((chunk[6] << 8 | chunk[7]) & 0x1) != 0) {
                 /* (still: a tool may have decrypted the content and left the flag; its NCCH header says) */
                 uint8_t magic[4];
-                if (!readAt(r->f, content + 0x100, magic, 4) || memcmp(magic, "NCCH", 4) != 0) {
+                if (!imageAll(r, content + 0x100, magic, 4) || memcmp(magic, "NCCH", 4) != 0) {
                     return CTR_ROM_ENCRYPTED;
                 }
             }
@@ -530,6 +749,7 @@ static void freeRom(CtrRom* r) {
     }
     free(r->e);
     free(r->sorted);
+    packedFree(r->z);
     if (r->f != NULL) {
         fclose(r->f);
     }
@@ -593,7 +813,10 @@ CtrRom* ctrRomOpen(const char* path, int* err) {
         return NULL;
     }
     r->fileSize = sizeOf(r->f);
-    e = readImage(r);
+    e = packedOpen(r);
+    if (e == CTR_ROM_OK) {
+        e = readImage(r);
+    }
     if (e != CTR_ROM_OK || !finishList(r)) {
         *err = e != CTR_ROM_OK ? e : CTR_ROM_UNREADABLE;
         freeRom(r);
@@ -740,10 +963,7 @@ size_t ctrRomRead(CtrRom* r, int i, uint64_t off, void* buf, size_t n) {
     if (n > e->size - off) {
         n = (size_t)(e->size - off);
     }
-    if (!seekTo(r->f, e->off + off)) {
-        return 0;
-    }
-    return fread(buf, 1, n, r->f);
+    return imageRead(r, e->off + off, buf, n);
 }
 
 void* ctrRomLoad(CtrRom* r, const char* path, size_t max, size_t* size) {

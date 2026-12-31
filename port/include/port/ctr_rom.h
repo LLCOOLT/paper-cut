@@ -8,6 +8,8 @@
  *  - a decrypted .cia (CTR importable archive: a header, the certificate chain, the ticket, the TMD, then the
  *    contents): its first content's NCCH, that one's RomFS;
  *  - a lone decrypted NCCH (.cxi, .app);
+ *  - any of these compressed by Azahar (.zcci, .zcia, .zcxi: "Z3DS", a header before Zstandard frames that each
+ *    unpack alone): the few frames a read needs unpacked in memory, nothing written;
  *  - a folder the player extracted the RomFS into (its root, or a folder above it holding "romfs").
  *
  * Nothing is ever decrypted: an NCCH whose RomFS doesn't read as plain IVFC data (its "NoCrypto" flag unset and its
@@ -44,7 +46,7 @@ typedef struct CtrRom CtrRom;
 typedef FILE* (*CtrRomOpenFn)(const char* path);
 void ctrRomSetOpener(CtrRomOpenFn open);
 
-/* A file (.3ds, .cci, .cia, .cxi: known by its bytes, never by its name) or a RomFS folder. NULL with *err one of
+/* A file (.3ds, .cci, .cia, .cxi, .zcci, .zcia, .zcxi: known by its bytes, never by its name) or a RomFS folder. NULL with *err one of
  * the above. */
 CtrRom* ctrRomOpen(const char* path, int* err);
 /* A flat list made by the caller (Android's picked folder): each file's path under the folder ("romfs/a/b.bin" or

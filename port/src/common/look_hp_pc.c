@@ -120,6 +120,12 @@ static int memberMaxNow(int m) {
     return maxHp;
 }
 
+/* the place's record in the pouch is m's own (a place not seen yet: the pouch is the look worn's) */
+static int pouchIs(int m) {
+    const int host = portMemberEngine(m), in = gp->gsw[GSW_POUCH + host - 1];
+    return in == m || (in == 0 && portMemberWorn(host) == m);
+}
+
 static int joined(const PouchPartyData* pd) {
     return (pd->flags & POUCH_PARTY_FLAG_JOINED) != 0;
 }
@@ -294,6 +300,11 @@ void portMemberHp(int m, int* hp, int* maxHp) {
     if (portLookHpInPouch(m)) {
         *hp = pouch->partyData[host].currentHP;
         *maxHp = pouch->partyData[host].maximumHP;
+        if (portLookHpShared() && !portMembersPlaceRanks() && !pouchIs(m)) {
+            /* (the place's HP is his too, his max his own rank's: what he has once he is in, portLookHpSync) */
+            *maxHp = memberMaxNow(m);
+            *hp = *hp > *maxHp ? *maxHp : *hp;
+        }
         return;
     }
     i = m - 1;
@@ -393,7 +404,7 @@ int portLookHpPouchMember(int host) {
 }
 
 int portLookHpInPouch(int m) {
-    int host, in;
+    int host;
     if (m <= 0 || m >= PORT_MEMBER_COUNT || gp == NULL || pouchGetPtr() == NULL) {
         return 0;
     }
@@ -404,9 +415,7 @@ int portLookHpInPouch(int m) {
     if (portLookHpShared()) {
         return 1;
     }
-    in = gp->gsw[GSW_POUCH + host - 1];
-    /* (a place not seen yet: the pouch is the look worn's) */
-    return in == m || (in == 0 && portMemberWorn(host) == m);
+    return pouchIs(m);
 }
 
 void portMemberAddHp(int m, int hp) {

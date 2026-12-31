@@ -133,10 +133,12 @@ static const char* const kFightName[PM64_DOJO_FIGHTS] = {"Chan", "Lee", "The Mas
 #define REMATCH(k) (PM64_DOJO_FIGHTS + (k))
 #define FIGHT_OF(code) ((code) % PM64_DOJO_FIGHTS)
 
-static int sFighting = -1; /* the fight on (a code), -1 none */
-static int sAsked[D_COUNT]; /* this visit's spawn asked for */
-static int sRow[PM64_DOJO_FIGHTS + 1]; /* the choice offered: each row's fight code (the last row "Not now": -1) */
-static int sChosen = -1;   /* the code picked */
+/* (with the room, its talk and its fight, over a state) */
+static int sFighting PORT_STATE_DATA = -1; /* the fight on (a code), -1 none */
+static int sAsked[D_COUNT] PORT_STATE_DATA; /* this visit's spawn asked for */
+static int sRow[PM64_DOJO_FIGHTS + 1] PORT_STATE_DATA; /* the choice offered: each row's fight code (the last row
+                                                          "Not now": -1) */
+static int sChosen PORT_STATE_DATA = -1; /* the code picked */
 
 void portCoopNotice(const char* english); /* second_player_pc.c: a notice over the picture */
 USER_FUNC(evt_pm64boss_battle);           /* pm64_bosses_aurora.c */

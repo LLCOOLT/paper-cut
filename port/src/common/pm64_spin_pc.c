@@ -1,49 +1,44 @@
 /* Paper Mario 64's Spin Dash in the field (port/include/port/pm64_spin.h, GitHub #51, docs/ROM_EXTRAS.md).
  *
- * Paper Mario's spin, re-made from what its decomp shows of it (pmret/papermario; read, never copied):
- * - who may start it (src/7E9D0.c check_input_spin): from standing, walking or running only, on the ground,
- *   not while a scene moves Mario, not with Slow Go worn, not while already spinning;
- * - its state (include/common_structs.h PlayerSpinState): a time at full speed, then slowing to a run
- *   (initialSpinTime, fullSpeedSpinTime, speedScale, frictionScale), a hit wall ending it (hitWallTime), its
- *   own sound (spinSoundID: include/enums.h SOUND_SPIN, SOUND_SPEEDY_SPIN, SOUND_SPIN_ATTACK,
- *   SOUND_SPEEDY_SPIN_ATTACK), which any other action stops (src/7E9D0.c set_action_state);
- * - its badges (src/encounter.c update_encounters_neutral and update_encounters_pre_battle,
- *   src/battle/btl_states_actions.c): with Spin Attack or Dizzy Attack worn, a spinning Mario touching an
- *   enemy starts the battle as his (no enemy first strike), Spin Attack beating the weaker ones outright and
- *   Dizzy Attack leaving the first enemy dizzy for 3 turns (EVS_ApplyDizzyAttack); a plain spin is a plain
- *   touch; Speedy Spin makes it faster and longer.
- * - the spin itself (src/world/action/spin.c action_update_spin), at Paper Mario's 30 frames a second, here
- *   at this game's 60 (each of its frames two of ours): 25 frames spinning (initialSpinTime), the first 16 at
- *   twice the run's speed (fullSpeedSpinTime 15, speedScale 2.0), then slowing by half the run's speed a frame
- *   (frictionScale 0.5) to a tenth of it; Speedy Spin 30 frames, 21 at 2.7 times the run, slowing by 0.9.
- *   His sprite turns 40 degrees a frame (spinRate) from the second frame on, one way as he goes right across the
- *   screen and the other as he goes left, and once the spin's time is up (or after 10 frames
- *   against a wall: hitWallTime) turns on until it faces left or right again, the way he went, and stops.
- *   He plays ANIM_Mario1_Spin meanwhile (ANIM_Mario1_SpeedySpin with Speedy Spin, ANIM_Mario1_SpinAttack
- *   with Spin Attack: the Spin Attack's over the Speedy Spin's), from its start, and is drawn shaded as he
- *   turns edge on, with an afterimage (src/77480.c appendGfx_player_spin, phys_get_spin_history).
- * Here, in TTYD's look, he holds a pose of his own of the same kind meanwhile (SPIN_POSE); in Mario's Paper Mario
- * 64 look (pm64_player_pc.c), PM64's own spin animations (portSpinDashLookAnim) and its shading and afterimage
- * (pm64_enemy_pc.c).
- * No ROM needed (0.6.0): without a ROM linked or with its sounds off ("pm64_sfx"), the spin is TTYD's own,
- * from what the game left unused: mario_motion.c's mot_kaze (MARIO_MOTION_KAZE, entered by no code; Z held, it
- * turned Mario in pose M_P_2 faster by 5 degrees a frame to 60, and let go, slower by 6 a frame to a stop facing
- * left or right) gives its turn and its pose (KAZE_POSE), the spin's time standing for the hold (the control stays
- * the Spin Dash's, never a controller's Z); Tornado Jump's whirlwind loop, SFX_BTL_JUMP_TATUMAKI1, its sound (the one
- * a tester's GameCube Spin Dash code plays, 11-25; before that the spin hammer's unused field loop KAITEN2). The dash (its speed, time, walls, what ends it) is Paper Mario's either way.
- * $TTYD_SPIN_KAZE=1 (tests): the press enters mot_kaze itself, in place, held by the control.
- * In this game it is the game's own machinery: the dash is marioSetForceMove's forced run (mot_dash's
- * footsteps, floors and falls), moved as a run is (marioMoveMain: walls, slopes, moving floors, a road exit's
- * push; a script's walk goes straight through them, and a spin through a map's edge or an exit's wall fell off
- * the map), its way the stick's as it starts and fixed after, as Paper Mario's
- * (no stick: where he stands), Mario's paper turning round and round meanwhile (his own facing,
- * MARIO_DISP_FLAG_DIR_LOCK as the Gale Force spin keeps it), the dust the game's (effKemuriEntry), the sound the ROM's (the "SOUND_X|SFX_Y" form of
- * port/include/port/pm64_sfx.h: the game's spin hammer whoosh without the setting). Any other move (a jump,
- * the hammer, the partner's, a paper form, a fall, a scene, an exit, the Start menu) ends it at once: still on
- * his feet, he walks or runs on as the stick asks (or stands); in another move's, at no more than a run's speed;
- * a script's own walk (an exit's walk-out) takes him as it would from a run. Spin Attack's first strike is the game's own, the spin hammer's (FBAT_HIT_SPIN_HAMMER: the battle's
- * spin hammer opening, its banner, Bump Attack and First Attack as with the hammer); Bump Attack already
- * beats the weaker enemies outright, as Spin Attack does in Paper Mario.
+ * Paper Mario's spin, with its rules and numbers:
+ * - who may start it: from standing, walking or running only, on the ground, not while a scene moves Mario, not
+ *   with Slow Go worn, not while already spinning;
+ * - its course: a time at full speed, then slowing to a run, a hit wall ending it, its own sound (another with
+ *   each spin badge), which any other action stops;
+ * - its badges: with Spin Attack or Dizzy Attack worn, a spinning Mario touching an enemy starts the battle as
+ *   his (no enemy first strike), Spin Attack beating the weaker ones outright and Dizzy Attack leaving the first
+ *   enemy dizzy for 3 turns; a plain spin is a plain touch; Speedy Spin makes it faster and longer.
+ * - the spin itself, at Paper Mario's 30 frames a second, here at this game's 60 (each of its frames two of
+ *   ours): 25 frames spinning, the first 16 at twice the run's speed, then slowing by half the run's speed a
+ *   frame to a tenth of it; Speedy Spin 30 frames, 21 at 2.7 times the run, slowing by 0.9.
+ *   His sprite turns 40 degrees a frame from the second frame on, one way as he goes right across the screen and
+ *     the other as he goes left, and once the spin's time is up (or after 10 frames against a wall) turns on
+ *     until it faces left or right again, the way he went, and stops.
+ *   He plays his spinning row meanwhile (a faster one with Speedy Spin, the fastest with Spin Attack, which goes
+ *     before), from its start, and is drawn shaded as he turns edge on, with an afterimage. Here, in TTYD's look,
+ *     he holds a pose of his own of the same kind meanwhile (SPIN_POSE); in Mario's Paper Mario 64 look
+ *     (pm64_player_pc.c), PM64's own spin animations (portSpinDashLookAnim) and its shading and afterimage
+ *     (pm64_enemy_pc.c). No ROM needed (0.6.0): without a ROM linked or with its sounds off ("pm64_sfx"), the
+ *     spin is TTYD's own, from what the game left unused: mario_motion.c's mot_kaze (MARIO_MOTION_KAZE, entered
+ *     by no code; Z held, it turned Mario in pose M_P_2 faster by 5 degrees a frame to 60, and let go, slower by
+ *     6 a frame to a stop facing left or right) gives its turn and its pose (KAZE_POSE), the spin's time standing
+ *     for the hold (the control stays the Spin Dash's, never a controller's Z); Tornado Jump's whirlwind loop,
+ *     SFX_BTL_JUMP_TATUMAKI1, its sound (the one a tester's GameCube Spin Dash code plays, 11-25; before that the
+ *     spin hammer's unused field loop KAITEN2). The dash (its speed, time, walls, what ends it) is Paper Mario's
+ *     either way. $TTYD_SPIN_KAZE=1 (tests): the press enters mot_kaze itself, in place, held by the control. In
+ *     this game it is the game's own machinery: the dash is marioSetForceMove's forced run (mot_dash's footsteps,
+ *     floors and falls), moved as a run is (marioMoveMain: walls, slopes, moving floors, a road exit's push; a
+ *     script's walk goes straight through them, and a spin through a map's edge or an exit's wall fell off the
+ *     map), its way the stick's as it starts and fixed after, as Paper Mario's (no stick: where he stands),
+ *     Mario's paper turning round and round meanwhile (his own facing, MARIO_DISP_FLAG_DIR_LOCK as the Gale Force
+ *     spin keeps it), the dust the game's (effKemuriEntry), the sound the ROM's (the "SOUND_X|SFX_Y" form of
+ *     port/include/port/pm64_sfx.h: the game's spin hammer whoosh without the setting). Any other move (a jump,
+ *     the hammer, the partner's, a paper form, a fall, a scene, an exit, the Start menu) ends it at once: still
+ *     on his feet, he walks or runs on as the stick asks (or stands); in another move's, at no more than a run's
+ *     speed; a script's own walk (an exit's walk-out) takes him as it would from a run. Spin Attack's first
+ *     strike is the game's own, the spin hammer's (FBAT_HIT_SPIN_HAMMER: the battle's spin hammer opening, its
+ *     banner, Bump Attack and First Attack as with the hammer); Bump Attack already beats the weaker enemies
+ *     outright, as Spin Attack does in Paper Mario.
  *
  * Everything that changes play reads the game's state, its settings (online, the host's) and the players'
  * input; a co-op guest never spins the host's Mario (its own Luigi it does: brothers_pc.c). */
@@ -132,12 +127,12 @@ static struct {
     int taken;       /* a forced move set since (a script's walk, an exit's walk-out): Mario is its */
     char map[16];    /* the map it started on */
     float fromX, fromZ; /* (the log) */
-} sSpin;
+} sSpin PORT_STATE_DATA;
 
 static struct {
     int pending;      /* the next battle starts with the front enemy dizzy */
     unsigned at;      /* (gp->retraceCount when its touch came) */
-} sDizzy;
+} sDizzy PORT_STATE_DATA;
 
 static int* sSetting;
 static int* sLookSetting;
@@ -184,23 +179,23 @@ static int worn(int badge) {
     return portPm64BadgeWorn(badge) > 0;
 }
 
-/* src/world/action/spin.c action_update_spin's numbers, at 30 frames a second, as this game's 60: its times
-   doubled, its slowing and its turn a frame halved */
+/* Paper Mario's numbers, at 30 frames a second, as this game's 60: its times doubled, its slowing and its turn a
+ * frame halved */
 void portSpinDashShape(PortSpinShape* out) {
     out->kaze = !lookPm64();
     out->kazeRate = 0.0f;
     if (worn(PORT_PM64_BADGE_SPEEDY_SPIN)) {
-        out->frames = 2 * (30 - 1); /* initialSpinTime 30 (its last frame already turns to the end) */
-        out->full = 2 * (20 + 1);   /* fullSpeedSpinTime 20 (curStateTime 0 .. 20 at full speed) */
-        out->scale = 2.7f;          /* speedScale */
-        out->friction = 0.9f / 2.0f; /* frictionScale */
+        out->frames = 2 * (30 - 1); /* how long the spin lasts: 30 (its last frame already turns to the end) */
+        out->full = 2 * (20 + 1);   /* at full speed: 20 */
+        out->scale = 2.7f;          /* full speed, in runs */
+        out->friction = 0.9f / 2.0f; /* its slowing a frame, in runs */
     } else {
         out->frames = 2 * (25 - 1);
         out->full = 2 * (15 + 1);
         out->scale = 2.0f;
         out->friction = 0.5f / 2.0f;
     }
-    out->rate = 40.0f / 2.0f; /* spinRate (both) */
+    out->rate = 40.0f / 2.0f; /* its turn a frame (both) */
 }
 
 float portSpinDashSpeed(const PortSpinShape* s, int t, float run) {
@@ -208,14 +203,14 @@ float portSpinDashSpeed(const PortSpinShape* s, int t, float run) {
     if (t < s->full) {
         return run * s->scale;
     }
-    /* speedScale - (curStateTime - fullSpeedSpinTime - 1) * frictionScale, at least 0.1 of the run */
+    /* full speed less the slowing for each frame past the full-speed time, at least 0.1 of the run */
     k = s->scale - (float)(t - s->full) * s->friction;
     return run * (k < 0.1f ? 0.1f : k);
 }
 
 float portSpinDashTurnSign(float dir, float camYaw) {
-    /* (spin.c: spinRate as targetYaw less the camera's yaw is at most 180, the right of the screen; else
-       -spinRate. This game's paper faces right at 180 and left at 0, as PM64's sprite does) */
+    /* (one way when he goes to the right of the screen, the other when to the left. This game's paper faces right
+     * at 180 and left at 0, as PM64's sprite does) */
     return revise360(dir - camYaw) <= 180.0f ? 1.0f : -1.0f;
 }
 
@@ -239,7 +234,7 @@ int portSpinDashTurn(PortSpinShape* s, int t, int ending, float sign, float* fac
         return 0;
     }
     if (t < 2) {
-        return 0; /* (spin.c: turning from curStateTime 2) */
+        return 0; /* (he turns from the second frame on) */
     }
     now = was + sign * s->rate;
     if (!ending && t < s->frames) {
@@ -327,10 +322,10 @@ int portSpinDashPressed(int player, int l) {
     return press || fromL;
 }
 
-/* each spinner's sound (0 Mario, 1 Luigi): its id, kept until the spin ends (spin.c's spinSoundID, which
-   set_action_state stops). The game's stand-in without Paper Mario 64's sounds, the spin hammer's whoosh, loops
-   until it is stopped: never stopped, it played on past the spin, heard again once the Start menu's mute let go */
-static s32 sSound[2] = {-1, -1};
+/* each spinner's sound (0 Mario, 1 Luigi): its id, kept until the spin ends. The game's stand-in without Paper
+ * Mario 64's sounds, the spin hammer's whoosh, loops until it is stopped: never stopped, it played on past the
+ * spin, heard again once the Start menu's mute let go */
+static s32 sSound[2] PORT_STATE_DATA = {-1, -1};
 static int logOn(void);
 
 void portSpinDashStopFx(int who) {
@@ -357,10 +352,10 @@ void portSpinDashStartFx(int who, float x, float y, float z) {
     pos.z = z;
     portSpinDashStopFx(who); /* (the last one's, if still going) */
     if (pm64Style()) {
-        name = speedy && attack ? "SOUND_SPEEDY_SPIN_ATTACK|SFX_MARIO_HAMMER_KAITEN2"
-               : attack         ? "SOUND_SPIN_ATTACK|SFX_MARIO_HAMMER_KAITEN2"
-               : speedy         ? "SOUND_SPEEDY_SPIN|SFX_MARIO_HAMMER_KAITEN1"
-                                : "SOUND_SPIN|SFX_MARIO_HAMMER_KAITEN1";
+        name = speedy && attack ? "SOUND_DASH_TURN_HIT|SFX_MARIO_HAMMER_KAITEN2"
+               : attack         ? "SOUND_MARIO_TURN_HIT|SFX_MARIO_HAMMER_KAITEN2"
+               : speedy         ? "SOUND_DASH_TURN|SFX_MARIO_HAMMER_KAITEN1"
+                                : "SOUND_MARIO_TURN|SFX_MARIO_HAMMER_KAITEN1";
     } else {
         /* TTYD's own: Tornado Jump's whirlwind loop (battle_mario.c turns it on and off round the jump), the sound
            a tester's GameCube Spin Dash code plays (playtest2, 11-25: "more fitting"). $TTYD_SPIN_SOUND (comparison
@@ -403,10 +398,9 @@ void portSpinDashDust(float x, float y, float z, float dir) {
     effKemuriEntry(0, x, y, z, dir);
 }
 
-/* The badges' ribbons round the spinner (spin.c: fx_effect_46, src/effects/effect_46.c): the game's own copy of
-   that effect, eff_whirlwind_n64 (its four bands, white, red and blue). Spin Attack's red (type 2), else Dizzy
-   Attack's blue (4), else Speedy Spin's white (0); one more turning the other way; none without them. Its end
-   (set_action_state): ten frames left to fade. */
+/* The badges' ribbons round the spinner: the game's own eff_whirlwind_n64 (its four bands, white, red and blue).
+ * Spin Attack's red (type 2), else Dizzy Attack's blue (4), else Speedy Spin's white (0); one more turning the
+ * other way; none without them. Its end: ten frames left to fade. */
 void* portSpinDashRibbonStart(void* target, float sign) {
     int type;
     EffectEntry* fx;
@@ -557,7 +551,7 @@ static void stop(MarioWork* mario, const char* why) {
     sSpin.cool = COOLDOWN;
     portSpinDashRibbonEnd(sSpin.ribbon, sSpin.ribbonWork);
     sSpin.ribbon = sSpin.ribbonWork = NULL;
-    portSpinDashStopFx(0); /* its sound with it, however it ended (spin.c: set_action_state) */
+    portSpinDashStopFx(0); /* its sound with it, however it ended */
 }
 
 static void start(MarioWork* mario) {
@@ -566,18 +560,17 @@ static void start(MarioWork* mario) {
     if (sSpin.run <= 0.0f) {
         sSpin.run = mario->baseDashSpeed > 0.0f ? mario->baseDashSpeed : 2.25f;
     }
-    /* spin.c: the way his paper turns by the way he was going (targetYaw before the spin's), then the stick's
-       way as it starts, fixed (player_input_to_move_vector: no stick, the way he was going); no stick, no
-       speed at all (inputMagnitude 0: speedModifier 0): a spin where he stands */
+    /* the way his paper turns by the way he was going, then the stick's way as it starts, fixed (no stick: the
+     * way he was going, and no speed at all: a spin where he stands) */
     sSpin.sign = portSpinDashTurnSign(mario->moveDirection, mario->targetYaw);
     sSpin.still = !(mario->controlStickSensitivity > 0.0f);
     sSpin.dir = sSpin.still ? mario->moveDirection : mario->controlStickAngle;
     sSpin.on = 1;
     sSpin.ending = 0;
     sSpin.held = 0;
-    /* (spin.c: SpinAttack over SpeedySpin; Dizzy Attack alone the plain Spin) */
-    sSpin.lookAnim = worn(PORT_PM64_BADGE_SPIN_ATTACK)   ? PM64_MARIO1_SPIN_ATTACK
-                     : worn(PORT_PM64_BADGE_SPEEDY_SPIN) ? PM64_MARIO1_SPEEDY_SPIN
+    /* (Spin Attack's row over Speedy Spin's; Dizzy Attack alone the plain one) */
+    sSpin.lookAnim = worn(PORT_PM64_BADGE_SPIN_ATTACK)   ? PM64_MARIO1_SPIN_FASTEST
+                     : worn(PORT_PM64_BADGE_SPEEDY_SPIN) ? PM64_MARIO1_SPIN_FAST
                                                          : PM64_MARIO1_SPIN;
     sSpin.lastX = sSpin.fromX = mario->position.x;
     sSpin.lastZ = sSpin.fromZ = mario->position.z;
@@ -662,7 +655,7 @@ static int under(MarioWork* mario) {
     }
     sSpin.lastX = mario->position.x;
     sSpin.lastZ = mario->position.z;
-    /* (its way fixed, as spin.c's targetYaw: the stick no longer steers it) */
+    /* (its way fixed: the stick no longer steers it) */
     mario->baseSpeed = sSpin.speed = portSpinDashSpeed(&sSpin.shape, sSpin.on, sSpin.run);
     mario->moveDirection = mario->directionView = sSpin.dir;
     /* his paper spinning at Paper Mario's turn, then on to face the way he went: there the spin ends */

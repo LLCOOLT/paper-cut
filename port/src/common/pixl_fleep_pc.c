@@ -12,6 +12,7 @@
  * His model is the linked disc's a/FRY_mekri: Z_1 S_1 W_1 R_1 N_1 T_1 A_1 (12 f, the snap) A_2 (40 f loop, holding
  * the frame) O_1 O_2. Sounds: SPM's MEKURI ones from the linked disc, else TTYD's (pixlSfx's second name). */
 #include "evt/evt_cmd.h" /* before pixl.h: declares the pixlBtl* USER_FUNCs */
+#include "port/ko_at0.h"
 #include "port/pixl.h"
 
 #include "battle/ac/ac_timing_a.h"
@@ -360,8 +361,10 @@ static USER_FUNC(fleepTurnabout) {
 /* the rating, when the command went well (LW(6) the prize level) */
 #define FLEEP_RATING                                                                                        \
     CALL(btlevtcmd_GetResultPrizeLv, LW(3), 0, LW(6))                                                       \
-    CALL(btlevtcmd_GetHitPos, LW(3), LW(4), LW(0), LW(1), LW(2))                                            \
-    CALL(btlevtcmd_ACSuccessEffect, LW(6), LW(0), LW(1), LW(2))                                             \
+    IF_INT_NOT_EQUAL(LW(3), -1) /* (no foe left to show it at) */                                           \
+        CALL(btlevtcmd_GetHitPos, LW(3), LW(4), LW(0), LW(1), LW(2))                                        \
+        CALL(btlevtcmd_ACSuccessEffect, LW(6), LW(0), LW(1), LW(2))                                         \
+    END_IF                                                                                                  \
     CALL(btlevtcmd_AudienceDeclareACResult, LW(12), LW(6))
 
 /* the hit with weapon LW(12) on LW(3)/LW(4); a dodge plays the foe's avoid (LW(5) the pre-check, 1 a hit) */
@@ -562,7 +565,7 @@ static EVT_BEGIN(sSideEvt)
         GOTO(10)
     END_IF
     IF_INT_GREATER_OR_EQUAL(LW(15), 2)
-        CALL(btlevtcmd_GetSelectEnemy, LW(3), LW(4))
+        CALL(portFirstTargetAgain, LW(3), LW(4))
         FLEEP_RATING
         CALL(pixlBtlLog, BTL_UNIT_SELF, PTR("Flipside: Nice"))
     ELSE
@@ -659,7 +662,7 @@ EVT_END()
     .targetWeightFlags = TARGET_WEIGHT_PREFER_FRONT | TARGET_WEIGHT_UNUSED_2000 | TARGET_WEIGHT_RANDOM
 #define FLEEP_TARGET_ALL                                                                                    \
     .targetClassFlags = TARGET_CLASS_NO_TREE_OR_SWITCH | TARGET_CLASS_NO_SYSTEM_UNIT | TARGET_CLASS_NO_OWN_ALLIANCE | \
-                        TARGET_CLASS_NO_SELF,                                                               \
+                        TARGET_CLASS_NO_SELF | TARGET_CLASS_MAIN_PARTS | TARGET_CLASS_MULTIPLE,             \
     .targetPropertyFlags = TARGET_PROP_START_OPPOSING_SIDE,                                                 \
     .targetWeightFlags = TARGET_WEIGHT_PREFER_FRONT | TARGET_WEIGHT_UNUSED_2000 | TARGET_WEIGHT_RANDOM
 #define FLEEP_COMMON(tag, fp)                                                                               \

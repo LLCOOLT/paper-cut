@@ -25,12 +25,14 @@
 #include "port/luigi.h"
 #include "port/char_pack.h"
 #include "port/play_as_picks.h"
+#include "port/settings.h"
 #include "port/sound_shuffle.h"
 #include "port/spm.h"
 #include "port/spm_sound.h"
 #include "port/toggles.h"
 #include "port/versus.h"
 #include "battle/battle_unit.h"
+#include "mario/mario.h"
 #include "mario/mariost.h"
 #include "pmario_sound.h"
 
@@ -382,6 +384,32 @@ void portPlayAsVoiceUnit(const void* unit) {
     } else if (u->currentKind == UNIT_MARIO && portVersusOn()) {
         sUnitChr = PORT_PLAY_AS_MARIO; /* (a versus battle is the brothers', whoever is the pick) */
     }
+}
+
+static int sBorrowed;
+
+void portPlayAsVoiceBorrowed(int on) {
+    sBorrowed = on;
+}
+
+int portPlayAsVoiceNameless(const char* name) {
+    /* the shadow flag is set and cleared at the same two scenes as the remake's (rels/jin/src/jin_04.c), and again as
+       each of Twilight's rooms is entered between them */
+    static int* sOn;
+    const MarioWork* m = marioGetPtr();
+    if (sOn == NULL) {
+        sOn = portSettingsDeclare("mute_mario_ch4", 0, 0, 1);
+    }
+    if (*sOn == 0 || name == NULL || strncmp(name, "SFX_VOICE_MARIO_", 16) != 0 || m == NULL ||
+        !(m->flags & MARIO_FLAG_IS_SHADOW_MARIO) || sBorrowed || sUnitChr >= 0 ||
+        portPlayAs() != PORT_PLAY_AS_MARIO || portPlayAsPack() >= 0) {
+        return 0;
+    }
+    if ((m->currMotionId == MARIO_MOTION_DAMAGE || m->currMotionId == MARIO_MOTION_DAMAGE_TOGE) &&
+        (strcmp(name + 16, "LAND_DAMAGE2") == 0 || strcmp(name + 16, "DAMAGED2") == 0)) {
+        return 0; /* (mot_damage.c's) */
+    }
+    return 1;
 }
 
 static void say(const char* what, int from, int to) {

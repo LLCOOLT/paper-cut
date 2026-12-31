@@ -173,7 +173,7 @@ void portPm64Sha1Hex(const void* data, size_t size, char out[41]) {
     out[40] = '\0';
 }
 
-/* the four releases' unmodified images (the decomp's ver/<v>/checksum.sha1) */
+/* the four releases' unmodified images */
 static const struct {
     int version;
     const char* sha1;

@@ -80,19 +80,18 @@ void portPm64SpiritShowFrame(void);
 /* ---- The Star Beam (#playtest request, 0.7.0; pm64_spirits_pc.c) ----
  *
  * With the player's ROM linked and the setting "pm64_star_beam" on (the default), the seven Star Spirits together
- * give Mario Paper Mario's Star Beam, as they do before Bowser's castle: once the file has all seven Crystal Stars
- * (the Door's chapter 8), a Special after Kalmar's. As in Paper Mario (the ROM's gMoveTable: MOVE_STAR_BEAM costs 0
- * Star Power, targets every enemy, does no damage): the Spirits (Twink too for the Peach Beam) circle over Mario,
- * fly to the enemies and fire the beam down on them, and it ends every enemy's boosts (StarBeamSupport.inc.c,
- * dmg_item.c DAMAGE_TYPE_REMOVE_BUFFS: attack and defence boosts, static, transparency, the charge) — in TTYD:
- * Attack Up, Defense Up, Charge, Dodgy, Electric, Invisible, Fast, Huge, Payback, Hold Fast, HP and FP Regen.
- * Barriers: Sir Grodus's (his four Grodus X's) shatters and stays down until he calls new ones; the Shadow Queen
- * while she can't be hurt, as Bowser's Star Rod power in Paper Mario, is beyond it (the Spirits scatter). Paper
- * Mario's Bowser (pm64_bosses_aurora.c): the Star Beam fails on his Star Rod power (EVENT_INVUNERABLE_TAUNT),
- * his partner's line, the Spirits power it up (MSG_CH8_00A4) and for the rest of that fight it is the Peach Beam,
- * which breaks it (EVENT_PEACH_BEAM). Online in shared battles (found by what it is: statesync_battle_pc.c); not in
- * versus fights. The beam's texture, Twink and the Spirits are the ROM's own (EFFECT_PEACH_STAR_BEAM's graphics,
- * pm64.h PM64_SEG_FX_STAR_BEAM), its sounds Paper Mario's (pm64_sound_ids.h). */
+ * give Mario Paper Mario's Star Beam, as they do before Bowser's castle: once the file has all seven Crystal
+ * Stars (the Door's chapter 8), a Special after Kalmar's. As in Paper Mario (it costs 0 Star Power, reaches every
+ * enemy, does no damage): the Spirits (Twink too for the Peach Beam) circle over Mario, fly to the enemies and
+ * fire the beam down on them, and it ends every enemy's boosts (attack and defence boosts, static, transparency,
+ * the charge) — in TTYD: Attack Up, Defense Up, Charge, Dodgy, Electric, Invisible, Fast, Huge, Payback, Hold
+ * Fast, HP and FP Regen. Barriers: Sir Grodus's (his four Grodus X's) shatters and stays down until he calls new
+ * ones; the Shadow Queen while she can't be hurt, as Bowser's Star Rod power in Paper Mario, is beyond it (the
+ * Spirits scatter). Paper Mario's Bowser (pm64_bosses_aurora.c): the Star Beam fails on his Star Rod power, his
+ * partner's line, the Spirits power it up and for the rest of that fight it is the Peach Beam, which breaks it.
+ * Online in shared battles (found by what it is: statesync_battle_pc.c); not in versus fights. The beam's
+ * texture, Twink and the Spirits are the ROM's own (pm64.h PM64_SEG_FX_STAR_BEAM), its sounds Paper Mario's
+ * (pm64_sound_ids.h). */
 enum { PM64_BEAM_NONE, PM64_BEAM_STAR, PM64_BEAM_PEACH };
 #define PORT_ICON_PM64_STAR_BEAM (PORT_ICON_PM64_SPIRIT_BASE + PM64_SPIRITS)
 #define PORT_ICON_PM64_PEACH_BEAM (PORT_ICON_PM64_SPIRIT_BASE + PM64_SPIRITS + 1)

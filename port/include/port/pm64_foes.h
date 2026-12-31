@@ -107,9 +107,8 @@ int portPm64BossDraw(const struct BattleUnit* unit, int* sprite, int* palette, i
 /* Its Tattle card's picture (pm64_enemy_pc.c): its sprite, palette and idle row, standing as itself whatever it is
  * doing now (not toppled from a tower, mid-move or hurt); 0 if the unit isn't one (headless: always 0). */
 int portPm64BossCardRow(const struct BattleUnit* unit, int* sprite, int* palette, int* row);
-/* A boss unit's effects drawn with it: *glow 1 while it has gathered its strength (PM64's EnableActorGlow); and 1
- * while its swarm of darkness is out (PM64's EFFECT_TUBBA_HEART_ATTACK): from where it set off, the target's
- * position, how many frames since (headless: always 0). */
+/* A boss unit's effects drawn with it: *glow 1 while it has gathered its strength; and 1 while its swarm of
+ * darkness is out: from where it set off, the target's position, how many frames since (headless: always 0). */
 int portPm64BossFx(const struct BattleUnit* unit, int* glow, float from[3], float to[3], int* age);
 /* a sprite in parts: the n-th part (0, 1) drawn over row; 0 none */
 int portPm64BossLayer(const struct BattleUnit* unit, int row, int n, int* anim);
@@ -122,18 +121,27 @@ int portPm64BossProp(const struct BattleUnit* unit, int* sprite, int* palette, i
 int portPm64BossVine(const struct BattleUnit* unit, int* rowA, int* rowB, float* height);
 /* where a boss unit's body was drawn this frame, world y of its lowest and highest pixel (pm64_enemy_pc.c tells
  * pm64_bosses_aurora.c: its moves keep it above the floor; headless: nothing) */
-void portPm64BossNoteDrawn(const struct BattleUnit* unit, float lo, float hi);
-/* PM64's reach and touch on a TTYD battle unit: the one rule for the PM64 bosses (pm64_bosses_aurora.c) and the PM64
- * enemies that replace TTYD's (pm64_enemy_pc.c), so a sprite drawn flying or spiky is fought as PM64 fights it, not as
- * the host underneath.
- * Reach: a flyer (PM64's ACTOR_FLAG_FLYING) floats (UNIT_ATTR_FLOATING: quakes miss it) and every part of it carries
- * TTYD's winged foes' PART_ATTR_HAMMERLIKE_CANNOT_TARGET and PART_ATTR_SHELL_TOSSLIKE_CANNOT_TARGET, so only jumps
- * and what flies reach it; fly 0 takes them off again.
- * Touch: what hurts whoever touches it, PM64_TOUCH_* bits (the bosses' HZ_* bits are the same), as TTYD's counter
- * attributes: fire burns a jump on it (PM64's FIREY), spikes on top hurt a jump (SPIKY_TOP, a Spiny's and a Pokey's
- * ALT_SPIKY), spikes in front hurt the hammer (SPIKY_FRONT), a shock any contact (ELECTRIFIED), ice (the bosses'
- * frozen hands: PM64's ICY alone does nothing). portPm64Touch replaces only these counters on every part; the rest
- * (a Bob-omb's explosive) stays the host's. */
+struct Pm64Shape;
+void portPm64BossNoteDrawn(const struct BattleUnit* unit, float lo, float hi, const struct Pm64Shape* shape,
+                           float perPx, float baseY);
+/* the outline of a boss's row as drawn (its layers with it), in the sprite's pixels from its point, ahead toward its
+ * foes: how high each column reaches, its front, and the middle of its head (the highest of it over its body, never a
+ * wing or a club held up beside it): where a jump comes down. perPx: world units a pixel; baseY: its point's world y */
+#define PM64_SHAPE_HALF 200
+typedef struct Pm64Shape {
+    float headAhead, headUp;
+    float front, top;
+    short up[2 * PM64_SHAPE_HALF]; /* column c (c - PM64_SHAPE_HALF ahead): the top of its highest pixel, -1 none */
+} Pm64Shape;
+/* PM64's reach and touch on a TTYD battle unit: the one rule for the PM64 bosses (pm64_bosses_aurora.c) and the
+ * PM64 enemies that replace TTYD's (pm64_enemy_pc.c), so a sprite drawn flying or spiky is fought as PM64 fights
+ * it, not as the host underneath. Reach: a flyer floats (UNIT_ATTR_FLOATING: quakes miss it) and every part of it
+ * carries TTYD's winged foes' PART_ATTR_HAMMERLIKE_CANNOT_TARGET and PART_ATTR_SHELL_TOSSLIKE_CANNOT_TARGET, so
+ * only jumps and what flies reach it; fly 0 takes them off again. Touch: what hurts whoever touches it,
+ * PM64_TOUCH_* bits (the bosses' HZ_* bits are the same), as TTYD's counter attributes: fire burns a jump on it,
+ * spikes on top hurt a jump (a Spiny's and a Pokey's too), spikes in front hurt the hammer, a shock any contact,
+ * ice (the bosses' frozen hands: Paper Mario's icy foes alone do nothing). portPm64Touch replaces only these
+ * counters on every part; the rest (a Bob-omb's explosive) stays the host's. */
 /* (a flyer's part attributes: battle/battle_unit.h's, expanded where used) */
 #define PM64_FLYER_PART_ATTRS (PART_ATTR_HAMMERLIKE_CANNOT_TARGET | PART_ATTR_SHELL_TOSSLIKE_CANNOT_TARGET)
 #define PM64_TOUCH_FIRE 1

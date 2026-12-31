@@ -81,6 +81,13 @@ void linkDone(void* user, int) {
   sLastCode = r;
   sLastPath = path;
   sOutcome = j->why;
+  if (r == WII_DISC_NOT_WII) { // (what it is instead, when it's known: an archive, another game's file)
+    if (const char* advice = portYourGamesAdvice(path.c_str(), PORT_GAME_SPM)) {
+      sOutcome = advice;
+      std::printf("[spm] said: %s\n", advice);
+      std::fflush(stdout);
+    }
+  }
   if (r == PORT_SPM_LINKED) {
     sNoticeFrames = 165; // (2.75 s, as long as an achievement's)
     std::printf("[spm] linked from the menu: %s\n", path.c_str());

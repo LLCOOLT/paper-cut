@@ -27,6 +27,16 @@ int portPlayAsVoice(int id, PortVoice* v);
  * battle's Luigi and Brothers mode's Luigi speak as Luigi, a versus battle's Mario as Mario. */
 void portPlayAsVoiceUnit(const void* unit);
 
+/* Audio > Volume > Mute Mario in chapter 4 ("mute_mario_ch4", off by default): the game's sound name is Mario's own
+ * voice, silent now as in the remake, with the GameCube's sounds and the remake's alike (portRemakeSfxArm asks). From
+ * the scene where Doopliss takes his name and body until the one where he has them back (not when Vivian joins: he is
+ * a shadow still), in the field, in scenes and in battle. The remake's own exception stays heard: his cries as he
+ * comes back from a pit, spikes or water. Not the Wardrobe's Shadow look, not a pick of Play as, a pack's or a versus
+ * battle's voices, not Doopliss as Mario (his are sounds of their own). Only what this player hears */
+int portPlayAsVoiceNameless(const char* name);
+/* Brothers mode's Luigi in the field around a clip of Mario's he borrows: his cry, not Mario's */
+void portPlayAsVoiceBorrowed(int on);
+
 /* __psndSFXOn, once an effect has its slot: with TTYD_VOICE_TRACE set, a log line for every voice clip that
  * starts ("[voice] SFX_VOICE_... for SFX_VOICE_..." with the pick, pitch and cut), the scenarios' check. */
 void portPlayAsVoiceStarted(int asked, int id, const PortVoice* v);

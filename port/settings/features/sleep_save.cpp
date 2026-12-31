@@ -9,12 +9,19 @@
 // write, a delay lock taken with `systemd-inhibit --mode=delay` (logind waits
 // up to its InhibitDelayMaxSec, 5 seconds by default, for the lock to go). The
 // lock's process is ended once the save is written; it is taken again on
-// waking. Without gdbus or systemd-inhibit (another Linux), nothing happens.
+// waking. Without systemd-inhibit (inside a Flatpak) the save is made all the
+// same, without the lock: the system may sleep before it is written. Where no
+// word of the sleep comes at all (no gdbus, no logind), the page says so.
+// In somebody's room it listens with the setting off too: the others are told
+// that this player steps away, and nothing is saved.
 #include "port/detach.h"
 #include "port/resume.h"
 #include "port/settings.h"
+#include "port/statesync.h"
+#include "port/tr.h"
 
 #include <SDL3/SDL.h>
+#include <imgui.h>
 
 #include <atomic>
 #include <cstring>
@@ -77,27 +84,37 @@ int readMonitor(void*) {
       sSleeping = std::strstr(line, "true") != nullptr ? 1 : 2;
     }
   }
+  SDL_Log("save before sleep: this system says nothing of its sleep (no gdbus, or no login1 on the system bus): no save then");
   sDeaf = true;
   return 0;
 }
 
+// (gdbus doesn't end with the game by itself, and one more stayed behind for each run, where Steam may take it for the
+// game still running. The shell ends it once its own input ends, as the lock's cat: a quit, a restart, a crash or a
+// kill. Its own output let go, so gdbus's end is still the end of what is read here)
+constexpr char kWatch[] = "gdbus monitor --system --dest org.freedesktop.login1 --object-path /org/freedesktop/login1 & "
+                          "exec >/dev/null 2>&1; cat; kill $!";
+
 void start() {
-  const char* args[] = {"gdbus", "monitor", "--system", "--dest", "org.freedesktop.login1",
-                        "--object-path", "/org/freedesktop/login1", nullptr};
+  const char* args[] = {"sh", "-c", kWatch, nullptr};
   sMonitor = SDL_CreateProcess(args, true);
   if (sMonitor == nullptr) {
-    SDL_Log("save before sleep: no gdbus (%s)", SDL_GetError());
+    SDL_Log("save before sleep: no watch (%s)", SDL_GetError());
+    sDeaf = true;
     return;
   }
   sReader = SDL_CreateThread(readMonitor, "sleep watch", nullptr);
   takeLock();
 }
 
+// a sleep is of interest: to the save, or to the others in the room this game is a guest in
+bool wanted() { return *sOn || (portStateSyncOn() && !ssNetIsHost()); }
+
 // each presented frame (the game's thread): turned on or off while playing, the watch starts or the lock goes
 // at once (the watch, once started, stays: off, a sleep it hears of is let by without a save)
 void tick(int) {
   static bool sTried, sGoingToSleep;
-  if (*sOn && !sTried) {
+  if (!sTried && wanted()) {
     sTried = true; // (once: no gdbus here is said once, not each frame)
     start();
     return;
@@ -110,14 +127,27 @@ void tick(int) {
       portSettingsSave();
       SDL_Log("save before sleep: saved");
     }
+    if (portStateSyncOn() && !ssNetIsHost()) {
+      // the others are told: this player's place is kept, and a shared battle goes on without waiting for them. (A
+      // host's isn't said: a guest takes the room over then, sooner than its "stepped away" would run out)
+      portStateSyncBackground(PORT_SYNC_APP_AWAY);
+    }
     dropLock(); // the system may sleep now
   } else if (state == 2) {
     sGoingToSleep = false;
+    portStateSyncBackground(PORT_SYNC_APP_BACK); // (connected again at once, when that was said)
   }
-  if (!*sOn || sDeaf) {
+  if (sDeaf || !wanted()) {
     dropLock();
   } else if (sMonitor != nullptr && !sGoingToSleep) {
     takeLock(); // (on again, or awake again: nothing when it is held)
+  }
+}
+
+// under the switch
+void below(int) {
+  if (*sOn && sDeaf) {
+    ImGui::TextWrapped("%s", portTr("This system doesn't tell Paper Cut when it goes to sleep: nothing is saved then."));
   }
 }
 
@@ -128,6 +158,7 @@ const bool sAdded = [] {
                         "resume, so a battery that runs out in its sleep loses nothing.",
                         0, "save_before_sleep",
                         "steam deck suspend sleep battery power button save resume");
+  portSettingsSetBelow("save_before_sleep", below);
   portSettingsAddOverlay(tick, nullptr);
   return true;
 }();

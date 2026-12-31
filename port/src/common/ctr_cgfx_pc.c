@@ -781,6 +781,9 @@ static int readMesh(CtrCgfx* c, uint32_t shape, CtrMesh* m) {
                 if (fd == 0 || idx == 0 || (size_t)idx + bytes > c->size || mode != 0) {
                     continue; /* (triangles only: every file read so far) */
                 }
+                if (n < 0 || (size_t)m->triangleCount + (size_t)n / 3 > c->size) {
+                    break; /* (more than the file has bytes for: a damaged count, the same indices again and again) */
+                }
                 if (m->triangleCount + n / 3 > triCap) {
                     const int cap = (m->triangleCount + n / 3) * 2 + 64;
                     uint16_t* g = (uint16_t*)realloc(m->triangles, (size_t)cap * 3 * sizeof(uint16_t));

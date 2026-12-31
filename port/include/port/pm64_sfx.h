@@ -25,15 +25,15 @@ extern "C" {
  *
  * 1. In any of the game's sound calls (evt_snd_sfxon, btlevtcmd_snd_se, psndSFXOn, psndSFXOn_3D, an NPC's
  *    step/jump/land sound...), name the PM64 sound and the TTYD stand-in together:
- *        CALL(evt_snd_sfxon, STRING("SOUND_BOW_VANISH|SFX_AUDIENCE_TELESA_INVISIBLE1"), 0)
- *    With a ROM linked and "pm64_sfx" on, PM64's SOUND_BOW_VANISH plays, with the stand-in's timing, 3D
+ *        CALL(evt_snd_sfxon, STRING("SOUND_BOW_UNSEEN|SFX_AUDIENCE_TELESA_INVISIBLE1"), 0)
+ *    With a ROM linked and "pm64_sfx" on, PM64's SOUND_BOW_UNSEEN plays, with the stand-in's timing, 3D
  *    placement, volume, fades and stop (it runs silently underneath). Otherwise the stand-in plays, as before.
- *    The names are the PM64 decomp's (include/enums.h, enum SoundIDs), listed in port/include/port/pm64_sound_ids.h;
- *    SOUND_LOOP_X plays SOUND_LRAW_X, which loops until the game's sound is stopped (psndSFXOff).
- * 2. From C, with no stand-in (centred, volume 0-127): portPm64SfxPlayName("SOUND_BOW_SPOOK", 100), or
- *    portPm64SfxPlay(PM64_SOUND_BOW_SPOOK, 100) with port/pm64_sound_ids.h's constants. */
+ *    The names are our own (port/include/port/pm64_sound_ids.h, from tools/port/pm64_sounds.tsv); any other sound
+ *    goes by its number, SOUND_0x2019. One with LOOP in its name goes on until the game's sound is stopped (psndSFXOff).
+ * 2. From C, with no stand-in (centred, volume 0-127): portPm64SfxPlayName("SOUND_BOW_BOO", 100), or
+ *    portPm64SfxPlay(PM64_SOUND_BOW_BOO, 100) with port/pm64_sound_ids.h's constants. */
 
-/* name's PM64 sound id ("SOUND_BOW_SMACK", "PM64_SOUND_BOW_SMACK" or "BOW_SMACK"), 0 if the decomp has none */
+/* name's PM64 sound id ("SOUND_BOW_SLAP", "PM64_SOUND_BOW_SLAP" or "BOW_SLAP"), 0 if there is none */
 unsigned portPm64SfxId(const char* name);
 /* id's name without "SOUND_", or NULL */
 const char* portPm64SfxName(unsigned id);
@@ -82,8 +82,8 @@ void portPm64SfxStopName(const char* name);
 /* A battle is over (any way: won, lost, ran, a mode's end): the looping PM64 sounds (those started without a game slot,
  * and the slots' own loops) stop, so no breath or wind sounds on after the move that began it. */
 void portPm64SfxBattleEnd(void);
-/* A PM64 sound (the decomp's SOUND_ ids, raw: no looping or alternating ids) played on its own, centred, at
- * volume (0-127): the corner's partners, the Star Spirits. */
+/* A PM64 sound (its number, no looping or alternating ids) played on its own, centred, at volume (0-127): the
+ * corner's partners, the Star Spirits. */
 void portPm64SfxPlay(unsigned soundId, int volume);
 /* The Star Haven corner: partner p (1..7) greets Mario with a sound of its own as he talks to it. */
 void portPm64SfxGreet(int pm64Partner);

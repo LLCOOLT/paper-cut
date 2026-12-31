@@ -70,7 +70,8 @@ static Track* sTracks;
 static int sTrackCount;
 static int* sMusic;
 static int sMap[2048]; /* the game's track -> its track + 1, 0 none */
-static int sOverride = -1, sOverrideBattleOnly; /* portSsMusicOverride */
+static int sOverride PORT_STATE_DATA = -1; /* portSsMusicOverride (with the fight or the scene it is for, over a state) */
+static int sOverrideBattleOnly PORT_STATE_DATA;
 static int sForced = -1, sForcedBgm; /* the jukebox's pick, and the game's track that carries it */
 static int sJukebox = -1;
 static unsigned sGeneration; /* the link's: caches below are dropped when it changes */
@@ -534,8 +535,9 @@ static void defaultMap(void) {
 static int readMap(void) {
     char file[1100], line[512];
     FILE* f;
+    int read;
     userFile(file, sizeof(file), "tracks.txt");
-    f = openUtf8(file, "r");
+    f = portKeptOpen(file, "r", &read); /* (there and not to be read now: the default map goes on, and none is written over it) */
     if (f == NULL) {
         return 0;
     }

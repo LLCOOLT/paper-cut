@@ -1,5 +1,6 @@
 /* Places' music (port/include/port/place_music.h): the places, the picks and their file, the code. */
 #include "port/place_music.h"
+#include "port/code_seal.h"
 #include "port/file_pc.h"
 #include "port/file_write.h"
 #include "port/labs.h"
@@ -120,13 +121,17 @@ static void trim(char* s) {
     }
 }
 
+static unsigned char sSet[PORT_PLACE_MUSIC_GAMES][PLACES]; /* picked while the file couldn't be read: they stay */
+static void writeFile(void);
+
+/* (one that is there and can't be read now, another program holds it, is asked for again: portKeptOpen) */
 static void readSaved(void) {
     char path[1024], line[256];
     FILE* f;
-    int n = 0;
-    sRead = 1;
+    int n = 0, again;
     filePath(path, sizeof(path));
-    if ((f = portFopen(path, "r")) == NULL) {
+    again = portKeptHeld(path);
+    if ((f = portKeptOpen(path, "r", &sRead)) == NULL) {
         return;
     }
     while (fgets(line, sizeof(line), f) != NULL) {
@@ -148,10 +153,16 @@ static void readSaved(void) {
             continue;
         }
         trim(eq + 1);
-        snprintf(sPick[g][p], sizeof(sPick[g][p]), "%s", eq + 1);
+        if (!sSet[g][p]) {
+            snprintf(sPick[g][p], sizeof(sPick[g][p]), "%s", eq + 1);
+        }
         n += sPick[g][p][0] != '\0';
     }
     fclose(f);
+    if (again) {
+        sSerial++;
+        writeFile();
+    }
     printf("[places] %d picks read\n", n);
     fflush(stdout);
 }
@@ -227,6 +238,7 @@ void portPlaceMusicSet(int game, const char* track, const char* pick) {
     if (game < 0 || game >= PORT_PLACE_MUSIC_GAMES || (p = placeOf(track)) < 0) {
         return;
     }
+    sSet[game][p] = 1;
     snprintf(sPick[game][p], sizeof(sPick[game][p]), "%s", pick == NULL ? "" : pick[0] == '\0' ? "=" : pick);
     sSerial++;
     writeFile();
@@ -243,6 +255,7 @@ void portPlaceMusicClear(int game) {
         return;
     }
     memset(sPick[game], 0, sizeof(sPick[game]));
+    memset(sSet[game], 1, sizeof(sSet[game]));
     sSerial++;
     writeFile();
     printf("[places] %s: every place back to the soundtrack's own\n", kGameKeys[game]);
@@ -281,20 +294,31 @@ int portPlaceMusicActive(void) {
 }
 
 int portPlaceMusicCode(int game, char* out, int size) {
-    int p, n, first = 1;
+    int p, n, at, first = 1;
+    char seal[PORT_CODE_SEAL_MAX];
     if (!sRead) {
         readFile();
     }
     if (game < 0 || game >= PORT_PLACE_MUSIC_GAMES || size < 32) {
         return 0;
     }
-    n = snprintf(out, (size_t)size, "PCPLACES1 %s ", kGameKeys[game]);
+    n = at = snprintf(out, (size_t)size, "PCPLACES1 %s ", kGameKeys[game]);
     for (p = 0; p < PLACES && n < size; p++) {
         if (sPick[game][p][0] != '\0') {
             n += snprintf(out + n, (size_t)(size - n), "%s%s=%s", first ? "" : "|", kPlaces[p].track + 4,
                           sPick[game][p]);
             first = 0;
         }
+    }
+    /* (its check first, port/code_seal.h's as a pick of a place there isn't: an older version leaves it out) */
+    p = n < size && !first ? portCodeSeal("zz", out + at, seal) : 0;
+    if (p > 0 && n + p < size) {
+        seal[p - 1] = '|';
+        memmove(out + at + p, out + at, (size_t)(n - at) + 1);
+        memcpy(out + at, seal, (size_t)p);
+        n += p;
+    } else if (p > 0) {
+        n = size;
     }
     if (n >= size) {
         out[0] = '\0';
@@ -308,7 +332,7 @@ int portPlaceMusicFromCode(const char* code, int* game) {
     char fresh[PLACES][64];
     char* at;
     char* item;
-    int g, n = 0, skip = 0;
+    int g, n = 0, skip = 0, whole = 1;
     if (code == NULL) {
         return -1;
     }
@@ -320,11 +344,19 @@ int portPlaceMusicFromCode(const char* code, int* game) {
     }
     snprintf(buf, sizeof(buf), "%s", code + 10 + strlen(key));
     trim(buf);
+    if (strncmp(buf, "zz=", 3) == 0) { /* (its check: a code cut short would take the place of all the picks here) */
+        char* end;
+        const unsigned long sum = strtoul(buf + 3, &end, 10);
+        whole = *end == '|' && sum == portCodeSealOf(end + 1);
+        if (whole) {
+            memmove(buf, end + 1, strlen(end + 1) + 1);
+        }
+    }
     if (!sRead) {
         readFile();
     }
     memset(fresh, 0, sizeof(fresh));
-    for (item = buf; item != NULL && *item != '\0'; item = at) {
+    for (item = whole ? buf : NULL; item != NULL && *item != '\0'; item = at) {
         char* eq;
         int p;
         at = strchr(item, '|');

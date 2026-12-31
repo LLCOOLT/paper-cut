@@ -127,7 +127,7 @@ static PoseTableEntry kBattlePoses[] = {
 static BattleWeapon sSwarm, sScream, sScreamWeak, sScreamLv1, sScreamLv2, sShade, sShadeUltra, sSap;
 /* the party menu's list, in rank order (Scream from Super rank, Soul Sap from Ultra), as the battle menu offers them */
 static BattleWeapon* sWaza[4] = {&sSwarm, &sShade, &sScream, &sSap};
-static int sSapLevel; /* Soul Sap's gauge level reached (0 failed .. 3 full) */
+static int sSapLevel PORT_STATE_DATA; /* Soul Sap's gauge level reached (0 failed .. 3 full) */
 static BattleUnitKind sKind;
 static BattleUnitKindPart sParts[1];
 static BattleUnitDefense sDefense = {{0, 0, 0, 0, 0}};
@@ -1065,7 +1065,7 @@ static int floatFind(f32 to[3]) {
     return 0;
 }
 
-static f32 sFloatTo[3];
+static f32 sFloatTo[3] PORT_STATE_DATA;
 
 /* out: the edge the Float goes to (x, y, z), found as X was pressed */
 static USER_FUNC(float_to) {
@@ -1091,8 +1091,8 @@ extern ChuchuTreasure chuchu_treasure_tbl[40]; /* party_chuchu.c */
 #endif
 
 #define SPOTS 16
-static Vec sSpots[SPOTS];
-static int sSpotCount;
+static Vec sSpots[SPOTS] PORT_STATE_DATA;
+static int sSpotCount PORT_STATE_DATA;
 
 static int spotNear(const Vec* at, f32 reach, f32 x, f32 y, f32 z) {
     return at == NULL || (hypotf(at->x - x, at->z - z) <= reach && fabsf(at->y - y) <= 150.0f);
@@ -1153,9 +1153,9 @@ static USER_FUNC(look_spot) {
 }
 
 
-static int sLooks;
-static s32 sLookIds[PORT_SL_POINTS];
-static int sLookCount;
+static int sLooks PORT_STATE_DATA;
+static s32 sLookIds[PORT_SL_POINTS] PORT_STATE_DATA;
+static int sLookCount PORT_STATE_DATA;
 
 /* Look: every look point within its reach of Luigi reveals; out: how many did */
 static USER_FUNC(look_run) {
@@ -1299,12 +1299,12 @@ EVT_END()
  * (shadeLook, vivian_use's post-hook). Held a second: Look. A script's hide (the lectures) is the hide at once. */
 
 enum { SC_IDLE, SC_DECIDE, SC_HIDE, SC_LOOK, SC_FLOAT };
-static int sMode;
-static int sHold;
-static int sHideStart; /* the hide's first frame is ours to hand over (not a new press) */
+static int sMode PORT_STATE_DATA;
+static int sHold PORT_STATE_DATA;
+static int sHideStart PORT_STATE_DATA; /* the hide's first frame is ours to hand over (not a new press) */
 
 static int screamyIsOut(const PartyEntry* party) {
-    const PortSlFriend* f = portSlFriendInSlot(SLOT);
+    const PortSlFriend* f = portSlFriendOut(SLOT);
     return party != NULL && f != NULL && f->id == PORT_SL_FRIEND_SCREAMY && party->currentMemberId == SLOT;
 }
 
@@ -1389,7 +1389,7 @@ static void fieldPose(PartyEntry* party, const char* pose, const char* fallback)
 /* his look on Vivian's hide: her poses there are his own clips, plus his "eep" going in. He dives (F_4: a crouch,
  * a hop with an "eep", nose-first down) as Luigi sinks with him (Vivian's own fold into the floor, her shadow
  * growing under them), peeps while hidden (F_5), and rises as the dive played backwards */
-static s32 sDiveSfx = -1; /* his "eep" going in (the audience's panic scream, a loop: stopped once he is under) */
+static s32 sDiveSfx PORT_STATE_DATA = -1; /* his "eep" going in (the audience's panic scream, a loop: stopped once he is under) */
 
 static void diveSfxOff(void) {
     if (sDiveSfx != -1 && psndSFXChk(sDiveSfx) == 0) {
@@ -1399,7 +1399,7 @@ static void diveSfxOff(void) {
 }
 
 static void shadeLook(PartyEntry* party) {
-    static u8 sLast;
+    static u8 sLast PORT_STATE_DATA;
     const u8 st = party->useMotionId;
     if (sMode != SC_HIDE) {
         return;

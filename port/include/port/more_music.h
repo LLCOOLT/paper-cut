@@ -16,8 +16,9 @@
  * for a battle, any other for a place, the same file every time for the same track. Jingles, scenes and events
  * keep the game's unless tracks.txt names a file for them.
  *
- * The setting "more_music": 0 off, 1 Color Splash, 2 The Origami King, 3 Sticker Star. Experimental:
- * portLabOn("more_music"). TTYD_MORE_MUSIC=log lists the folder's files and pairs as it reads them. */
+ * The setting "more_music": 0 off, 1 Color Splash, 2 The Origami King, 3 Sticker Star (its own choice, off by
+ * default: no switch of its; portLabOn("more_music") is 1). TTYD_MORE_MUSIC=log lists the folder's files and pairs
+ * as it reads them. */
 
 #include <stddef.h>
 
@@ -37,6 +38,10 @@ const char* portMoreMusicFolder(void);
 
 /* How many playable files the picked game's folder has (read again now) */
 int portMoreMusicRescan(void);
+
+/* How many playable files the picked game's folder has, as last read (read again when a few seconds old); 0 when
+   off. The Soundtrack page's line under the row (more_music.cpp) */
+int portMoreMusicFileCount(void);
 
 /* Any of the three games' folders holds a playable file (looked at once a minute at most; Things to try) */
 int portMoreMusicAnyFiles(void);

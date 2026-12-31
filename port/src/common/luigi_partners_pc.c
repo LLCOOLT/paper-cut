@@ -26,6 +26,7 @@
 #include "port/members.h"
 #include "port/mod_host.h"
 #include "port/pm64.h"
+#include "port/pose_mine.h"
 #include "port/spm.h"
 #include "port/save_words.h"
 #include "port/tr.h"
@@ -159,28 +160,34 @@ static const struct {
 };
 #define SLOTS ((int)(sizeof(kSlots) / sizeof(kSlots[0])))
 
+/* (who is in each place, and what he changed in the game's field tables, are in a state with those tables,
+   PORT_STATE_DATA: outside it, a state made with him worn and loaded with the setting off left the host his poses,
+   his field move and his first strike for the rest of the run) */
 static struct {
     const PortSlFriend* in;
+    const PortSlFriend* out; /* the friend whose move, poses and model the engine still has: him, or the one before
+                                him until the partner out has gone (posesPut) */
+    int told;             /* swapped(1) said to him, swapped(0) not yet */
     PartyData field;      /* the host's own field entry, while he is in */
     char* poses[15];      /* the host's own pose names */
     int posesSaved;
-    void (*heldPost)(PartyEntry*); /* outgoing friend's post_func while heldOut */
-} sSlot[SLOTS];
+} sSlot[SLOTS] PORT_STATE_DATA;
 
 /* his battle unit, a member's own (portMemberRegisterUnit): the host's entry with his kind */
 static BattleUnitSetup sSetup[PORT_SL_FRIENDS];
 
-static int sFriends;        /* PORT_SL_BIT per friend in his engine's place now */
-static int sRefreshPending; /* refresh field partner once SEQ_GAME is active */
+static int sFriends PORT_STATE_DATA; /* PORT_SL_BIT per friend in his engine's place now */
+static int sRefreshPending PORT_STATE_DATA; /* refresh field partner once SEQ_GAME is active */
 /* the pose table to put on an engine once its old partner has gone (its model still out asks for the old names:
  * "[anim] pose name not found: 'S_1' in 'c_pnk'") */
-static int sPosesPending;
+static int sPosesPending PORT_STATE_DATA;
 /* the relook hold (members_pc.c relookSlot, portLuigiSlotLook): the party slot drawn in its old look while the game's
  * own switch takes it away; its engine's tables wait for that, the switch brings the new one out */
 static int sHoldSlot = -1;
 static void slotUse(PartyEntry* party);
 static void slotPost(PartyEntry* party);
-static void (*sUseNow[SLOTS])(PartyEntry*); /* the field move running in each slot: his own or his host's (slotUse) */
+/* the field move running in each slot: his own or his host's (slotUse) */
+static void (*sUseNow[SLOTS])(PartyEntry*) PORT_STATE_DATA;
 
 static int slotIndex(int partyId) {
     int i;
@@ -197,9 +204,9 @@ const PortSlFriend* portSlFriendInSlot(int partyId) {
     return i >= 0 ? sSlot[i].in : NULL;
 }
 
-int portSlFriendWalks(int partyId) {
-    const PortSlFriend* f = portSlFriendInSlot(partyId);
-    return f != NULL && f->walks;
+const PortSlFriend* portSlFriendOut(int partyId) {
+    const int i = slotIndex(partyId);
+    return i >= 0 ? sSlot[i].out : NULL;
 }
 
 /* the engine out with Mario, held in its old look by the relook (its switch on the way) */
@@ -208,14 +215,70 @@ static int heldOut(int partyId) {
     return sHoldSlot >= 0 && (party = partyGetPtr(sHoldSlot)) != NULL && party->currentMemberId == partyId;
 }
 
+/* the engine out with Mario in the middle of a field move: what plays it stays until its end. Taken away, the partner
+   left the move where it was and Mario in it (a hide in the floor, a ride): he had no control ever again */
+static int busyOut(int partyId) {
+    const PartyEntry* party;
+    return gp != NULL && seqGetSeq() == SEQ_GAME && !gp->inBattle && marioGetParty() == partyId &&
+           (party = partyGetPtr(marioGetPartyId())) != NULL && (party->flags & PARTY_FLAG_IS_BEING_USED);
+}
+
+/* the partner out on that engine goes on as he is until he has gone, or until his move's end: a pick, or the setting,
+   changed who is in the place meanwhile */
+static int stillOut(int partyId) {
+    return heldOut(partyId) || busyOut(partyId);
+}
+
+int portSlFriendWalks(int partyId) {
+    const PortSlFriend* f = stillOut(partyId) ? portSlFriendOut(partyId) : portSlFriendInSlot(partyId);
+    return f != NULL && f->field != NULL;
+}
+
+/* the engine's entry for the partner who comes out next: the model and its init, his or the host's */
+static void entryPut(int i, const PortSlFriend* f) {
+    const int partyId = kSlots[i].partyId;
+    partyDataTbl[partyId].name = f != NULL ? (char*)f->model : sSlot[i].field.name;
+    partyDataTbl[partyId].init_func = f != NULL && f->field != NULL ? f->field->init_func : sSlot[i].field.init_func;
+}
+
+/* how the partner out follows, says goodbye and leaves: his own way (PortSlFriend.field) or the host's. Never the one
+   picked's while another is still out: Flurrie in her gust was given Hayzee's move and left Mario braced, and Hayzee,
+   taken off and put back before he had gone, floated like her */
+static void wayPut(int i, const PortSlFriend* f) {
+    const int partyId = kSlots[i].partyId;
+    const PartyData* way = f != NULL && f->field != NULL ? f->field : &sSlot[i].field;
+    partyDataTbl[partyId].move_func = way->move_func;
+    partyDataTbl[partyId].bye_func = way->bye_func;
+    partyDataTbl[partyId].exit_func = way->exit_func;
+}
+
+/* the partner out already has the model the engine's entry names (a look taken back before the switch) */
+static int modelOut(int partyId) {
+    const PartyEntry* party = partyGetPtr(marioGetPartyId());
+    const AnimationPoseData* d =
+        party != NULL && party->paperAnimGroup >= 0 ? animPoseGetAnimBaseDataPtr(party->paperAnimGroup) : NULL;
+    return d != NULL && strcmp(d->fileName, partyDataTbl[partyId].name) == 0;
+}
+
+/* he is off his place now: what he changed in the game's tables, and his own move's step, let go */
+static void tellOut(int i, const PortSlFriend* f) {
+    sUseNow[i] = NULL;
+    if (sSlot[i].told && f->swapped != NULL) {
+        f->swapped(0);
+    }
+    sSlot[i].told = 0;
+}
+
 static void refreshFieldPartner(int partyId) {
     if (heldOut(partyId)) {
         return; /* (the game's own switch takes the old look away and brings the new one: win_main.c 100-102) */
     }
     if (gp != NULL && seqGetSeq() == SEQ_GAME && !gp->inBattle && marioGetParty() == partyId &&
-        partyGetPtr(marioGetPartyId()) != NULL) {
-        marioPartyKill();
-        marioPartyEntry(partyId);
+        partyGetPtr(marioGetPartyId()) != NULL && !busyOut(partyId)) {
+        if (!modelOut(partyId)) {
+            marioPartyKill();
+            marioPartyEntry(partyId);
+        }
     } else if (partyId >= 1 && partyId <= 7) {
         sRefreshPending |= (1 << partyId);
     }
@@ -225,7 +288,14 @@ static void refreshFieldPartner(int partyId) {
 static void posesPut(int i) {
     const int partyId = kSlots[i].partyId;
     const PortSlFriend* f = sSlot[i].in;
-    sSlot[i].heldPost = NULL;
+    const PortSlFriend* was = sSlot[i].out;
+    sSlot[i].out = f;
+    if (was != NULL && was != f) {
+        tellOut(i, was);
+    }
+    if (sSlot[i].posesSaved) {
+        wayPut(i, f);
+    }
     if (f != NULL) {
         if (f->fieldPoses != NULL) {
             memcpy(partyPoseTbl[partyId], f->fieldPoses, sizeof(sSlot[i].poses));
@@ -239,15 +309,37 @@ static void posesPut(int i) {
     }
 }
 
-/* now, unless the engine's old model is still out (about to be swapped, or held by the relook) */
+/* the engine's old model is still out: about to be swapped, held by the relook, or in the middle of its move */
+static int oldModelOut(int partyId) {
+    return stillOut(partyId) ||
+           (gp != NULL && (seqGetSeq() != SEQ_GAME || gp->inBattle) && marioGetParty() == partyId &&
+            partyGetPtr(marioGetPartyId()) != NULL);
+}
+
+/* now, unless the engine's old model is still out */
 static void posesLater(int i) {
     const int partyId = kSlots[i].partyId;
-    if (heldOut(partyId) || (gp != NULL && (seqGetSeq() != SEQ_GAME || gp->inBattle) &&
-                             marioGetParty() == partyId && partyGetPtr(marioGetPartyId()) != NULL)) {
+    if (oldModelOut(partyId)) {
         sPosesPending |= 1 << partyId;
     } else {
         sPosesPending &= ~(1 << partyId);
         posesPut(i);
+    }
+}
+
+static void posesPendingFrame(void) {
+    int i;
+    for (i = 0; sPosesPending && gp != NULL && i < SLOTS; i++) {
+        const int partyId = kSlots[i].partyId;
+        if (!(sPosesPending & (1 << partyId))) {
+            continue;
+        }
+        if (!oldModelOut(partyId)) {
+            sPosesPending &= ~(1 << partyId);
+            posesPut(i);
+        } else if (!stillOut(partyId)) {
+            wayPut(i, sSlot[i].in); /* (his move over with the room or the battle's start: as at a change there) */
+        }
     }
 }
 
@@ -262,13 +354,26 @@ static void swapIn(const PortSlFriend* f) {
         memcpy(sSlot[i].poses, partyPoseTbl[f->partyId], sizeof(sSlot[i].poses));
         sSlot[i].posesSaved = 1;
     }
+    entryPut(i, f);
+    if (sSlot[i].out == f && sSlot[i].told) {
+        /* (taken back before he had gone: he is out still, his move, his way and his poses with him) */
+        wayPut(i, f);
+        sPosesPending &= ~(1 << f->partyId);
+        refreshFieldPartner(f->partyId);
+        printf("[luigi_partners] %s stays in partner slot %d\n", f->name, f->partyId);
+        fflush(stdout);
+        return;
+    }
     sUseNow[i] = NULL;
-    partyDataTbl[f->partyId].name = (char*)f->model;
+    if (!stillOut(f->partyId)) {
+        wayPut(i, f);
+    }
     /* his field move, or his host's where the story needs the host's (slotUse): deferred with poses if held out */
     posesLater(i);
     if (f->battleUnit != NULL && f->id < PORT_SL_FRIENDS && sSetup[f->id].unitKindParams != NULL) {
         sSetup[f->id].unitKindParams = f->battleUnit(); /* (his moves made again: his rank now) */
     }
+    sSlot[i].told = 1;
     if (f->swapped != NULL) {
         f->swapped(1);
     }
@@ -279,28 +384,22 @@ static void swapIn(const PortSlFriend* f) {
 
 static void swapOut(int i) {
     const PortSlFriend* f = sSlot[i].in;
-    int partyId, held;
+    int partyId;
     if (f == NULL) {
         return;
     }
     partyId = f->partyId;
-    held = heldOut(partyId);
-    sSlot[i].heldPost =
-        !held                                                         ? NULL
-        : sUseNow[i] == portSlFieldHeld                               ? NULL
-        : sUseNow[i] != NULL && sUseNow[i] == sSlot[i].field.use_func ? sSlot[i].field.post_func
-                                                                      : f->fieldPost;
-    partyDataTbl[partyId] = sSlot[i].field;
-    if (held) {
-        partyDataTbl[partyId].use_func = slotUse;
-        partyDataTbl[partyId].post_func = slotPost;
+    entryPut(i, NULL);
+    /* (the use and post handlers, his while he is out, stay until posesPut: a hide in the floor or a ride he is in
+       goes on to its end) */
+    if (!stillOut(partyId)) {
+        wayPut(i, NULL);
     }
     sSlot[i].in = NULL;
-    sUseNow[i] = NULL;
-    posesLater(i);
-    if (f->swapped != NULL) {
-        f->swapped(0);
+    if (sSlot[i].out != f || !stillOut(partyId)) {
+        tellOut(i, f); /* (at once, but for one still out in the field in his move, or on his way: posesPut) */
     }
+    posesLater(i);
     refreshFieldPartner(partyId);
     printf("[luigi_partners] %s out of partner slot %d\n", f->name, partyId);
     fflush(stdout);
@@ -324,8 +423,8 @@ static void swapFriends(int mask) {
 
 /* --- Field ability points & evt helpers --- */
 
-static PortSlPoint sPoints[PORT_SL_ABILITIES][PORT_SL_POINTS];
-static int sAbilityDone;
+static PortSlPoint sPoints[PORT_SL_ABILITIES][PORT_SL_POINTS] PORT_STATE_DATA;
+static int sAbilityDone PORT_STATE_DATA;
 /* A friend's own field move's steps (portSlFieldUse's script, portSlFieldHeld's beat): his own, never the host
    entry's useMotionId. Written there (0/1/11, 300), the host's getters read them as her ability: vivianGetStatus 4,
    nokonokoGetStatus 1 or 7, cloudGetBreathPower Gale Force (playtest 3's Boggly Woods crash) */
@@ -333,7 +432,7 @@ enum { OWN_IDLE, OWN_START, OWN_SCRIPT, OWN_END, OWN_HELD };
 static struct {
     PartyEntry* party;
     int step;
-} sOwnStep;
+} sOwnStep PORT_STATE_DATA;
 
 PortSlPoint* portSlPointGet(int ability, int id) {
     if (ability < 0 || ability >= PORT_SL_ABILITIES || id < 0 || id >= PORT_SL_POINTS) {
@@ -420,8 +519,8 @@ USER_FUNC(evt_luigi_story_pose) {
 
 /* --- prompts: the game's announcement window over the screen, for ms (msgdrv tags; the friends' own lines) --- */
 
-static const char* sPrompt;
-static int sPromptFrames;
+static const char* sPrompt PORT_STATE_DATA;
+static int sPromptFrames PORT_STATE_DATA;
 
 void portSlPrompt(const char* tag, int ms) {
     sPrompt = ms > 0 ? tag : NULL;
@@ -560,11 +659,8 @@ void portSlFieldHeld(PartyEntry* party) {
 
 static void slotUse(PartyEntry* party) {
     const int i = slotIndex(party->currentMemberId);
-    const PortSlFriend* f = i >= 0 ? sSlot[i].in : NULL;
+    const PortSlFriend* f = i >= 0 ? sSlot[i].out : NULL;
     if (f == NULL) {
-        if (i >= 0 && heldOut(party->currentMemberId)) {
-            return;
-        }
         if (i >= 0 && sSlot[i].field.use_func != NULL) {
             sSlot[i].field.use_func(party);
         }
@@ -584,12 +680,9 @@ static void slotUse(PartyEntry* party) {
 
 static void slotPost(PartyEntry* party) {
     const int i = slotIndex(party->currentMemberId);
-    const PortSlFriend* f = i >= 0 ? sSlot[i].in : NULL;
+    const PortSlFriend* f = i >= 0 ? sSlot[i].out : NULL;
     void (*post)(PartyEntry*);
     if (f == NULL) {
-        if (i >= 0 && heldOut(party->currentMemberId) && sSlot[i].heldPost != NULL) {
-            sSlot[i].heldPost(party);
-        }
         return;
     }
     post = sUseNow[i] == portSlFieldHeld                                 ? NULL
@@ -602,10 +695,10 @@ static void slotPost(PartyEntry* party) {
 
 /* --- A friend's field move reaching a foe: his own first strike (npcdrv.c, battle_seq.c) --- */
 
-static NpcEntry* sStrikeNpc;
-static BattleWeapon* sStrikeW;
-static int sStrikeFrames;
-static BattleWeapon* sBattleW;
+static NpcEntry* sStrikeNpc PORT_STATE_DATA;
+static BattleWeapon* sStrikeW PORT_STATE_DATA;
+static int sStrikeFrames PORT_STATE_DATA;
+static BattleWeapon* sBattleW PORT_STATE_DATA;
 
 static int strikeable(const NpcEntry* npc) {
     return npc != NULL &&
@@ -647,6 +740,9 @@ int portSlFirstStrike(NpcEntry* npc, BattleWeapon* w) {
 
 NpcEntry* portSlFieldTouch(NpcEntry* npc, unsigned* kind) {
     NpcEntry* struck = sStrikeNpc;
+    if (gp != NULL && gp->fbatData != NULL && gp->fbatData->mode == 1) {
+        sBattleW = NULL; /* (left from a touch that opened no battle: pixlFieldTouch's) */
+    }
     if (npc != NULL || kind == NULL || struck == NULL || sStrikeFrames <= 0) {
         return npc;
     }
@@ -793,8 +889,8 @@ const char* portSlPoseAlias(const char* file, const char* name) {
     for (k = 0; k < sizeof(kHostPoses) / sizeof(kHostPoses[0]); k++) {
         const PortSlFriend* f;
         if (strcmp(name, kHostPoses[k].host) == 0 && strcmp(file, kHostPoses[k].file) == 0 &&
-            (sFriends & PORT_SL_BIT(kHostPoses[k].friendId)) &&
-            (f = portSlGetFriend(kHostPoses[k].friendId)) != NULL && portSlFriendInSlot(f->partyId) == f) {
+            (f = portSlGetFriend(kHostPoses[k].friendId)) != NULL &&
+            (portSlFriendInSlot(f->partyId) == f || portSlFriendOut(f->partyId) == f)) {
             const char* own = portSlHostPose(f->id, name);
             return own != NULL ? own : name;
         }
@@ -1025,28 +1121,35 @@ int portLuigiMemberMoves(int m, int rank, struct BattleWeapon** out, const char*
     return count;
 }
 
+static void luigiSync(void);
+
 /* the relook's hold (members_pc.c relookSlot): slot drawn in its old look while the game's switch takes it away.
    friendId 1..6: it was him; -1: another look; 0: the hold ends (it comes back in the new one) */
 void portLuigiSlotLook(int slot, int friendId) {
-    int i;
     if (friendId != 0) {
         sHoldSlot = slot;
         return;
     }
     sHoldSlot = -1;
+    luigiSync(); /* (a look taken back before the switch: who is worn now, the one still out) */
     /* (the old one gone, the new one not yet out: the engine's pose names now, as it comes) */
-    for (i = 0; i < SLOTS; i++) {
-        if (sPosesPending & (1 << kSlots[i].partyId)) {
-            sPosesPending &= ~(1 << kSlots[i].partyId);
-            posesPut(i);
-        }
-    }
+    posesPendingFrame();
+}
+
+/* portLuigiDrawPoseAs's poses, one a friend. They are the room's (type 0), and a room change frees them all: each is
+   asked whether it is still ours before it is used, by a mark of ours in the pose and its model. Freed, its number is
+   an NPC's of the next room (who was drawn, and stepped, in the companion's place) or nobody's (a crash). The mark as
+   well as the model: the guest's own partner may wear the same friend */
+#define SEAT_POSE_MAGIC 0x534C5030u /* "SLP0" */
+static int sSeatPose[PORT_SL_FRIENDS]; /* +1; 0 none */
+
+static int seatPoseOurs(int friendId, const char* model) {
+    return portPoseMine(sSeatPose[friendId] - 1, SEAT_POSE_MAGIC + (u32)friendId, model);
 }
 
 /* one of them drawn on another's pose (a co-op companion's ghost wearing him: statesync_ghost_pc.c): his own model,
    its animation the one he has for the host's now (portSlHostPose, the host's name, his stand). 1 drawn */
 int portLuigiDrawPoseAs(int poseId, float (*mtx)[4], int xluMode, float rotY, float scale, int friendId) {
-    static int sPose[PORT_SL_FRIENDS] = {-1, -1, -1, -1, -1, -1, -1};
     static char sAnim[PORT_SL_FRIENDS][16];
     const PortSlFriend* f = portSlGetFriend(friendId);
     const AnimTableEntry* now;
@@ -1057,13 +1160,19 @@ int portLuigiDrawPoseAs(int poseId, float (*mtx)[4], int xluMode, float rotY, fl
     if (f == NULL || f->model == NULL || poseId < 0 || friendId >= PORT_SL_FRIENDS) {
         return 0;
     }
-    if (sPose[friendId] < 0) {
-        sPose[friendId] = animPoseEntry(f->model, 0);
-        if (sPose[friendId] < 0) {
+    if (!seatPoseOurs(friendId, f->model)) {
+        const int id = animPoseEntry(f->model, 0);
+        sSeatPose[friendId] = 0;
+        sAnim[friendId][0] = '\0'; /* (a new pose plays nothing yet) */
+        if (id < 0) {
             return 0;
         }
+        portPoseTake(id, SEAT_POSE_MAGIC + (u32)friendId, f->model);
+        sSeatPose[friendId] = id + 1;
+        printf("[luigi_partners] %s's companion pose %d (%s)\n", f->name, id, f->model);
+        fflush(stdout);
     }
-    pose = sPose[friendId];
+    pose = sSeatPose[friendId] - 1;
     d = animPoseGetAnimBaseDataPtr(pose);
     now = animPoseGetCurrentAnim(poseId);
     host = now != NULL ? now->name : NULL;
@@ -1126,7 +1235,7 @@ static void strayHostFrame(void) {
     if (gp == NULL || pouch == NULL || gp->inBattle || seqGetSeq() != SEQ_GAME || out < 1 || out > 7 ||
         worn[out - 1] < PORT_SL_WORN_CODE(1) || worn[out - 1] >= PORT_SL_WORN_CODE(PORT_SL_FRIENDS) ||
         (pouch->partyData[out].flags & POUCH_PARTY_FLAG_JOINED) || portSlFriendInSlot(out) != NULL ||
-        heldOut(out) || partyGetPtr(marioGetPartyId()) == NULL || marioStGetSystemLevel() != 0) {
+        heldOut(out) || busyOut(out) || partyGetPtr(marioGetPartyId()) == NULL || marioStGetSystemLevel() != 0) {
         return;
     }
     printf("[luigi] partner %d out without having joined (no friend of Luigi's in the place now): he goes\n", out);
@@ -1195,7 +1304,6 @@ static void testEnvFrame(void) {
 
 static void frameHook(void) {
     static int sMembers;
-    int i;
     if (!sMembers && gp != NULL && pouchGetPtr() != NULL) {
         sMembers = 1;
         registerMembers(); /* (his unit's moves read his rank from the pouch: not before there is one) */
@@ -1220,25 +1328,13 @@ static void frameHook(void) {
     }
     testEnvFrame();
     luigiSync();
-    if (sPosesPending && gp != NULL) {
-        for (i = 0; i < SLOTS; i++) {
-            const int partyId = kSlots[i].partyId;
-            /* (now, unless the engine's old model is still out: about to be swapped, or held by the relook) */
-            if ((sPosesPending & (1 << partyId)) && !heldOut(partyId) &&
-                (marioGetParty() != partyId || partyGetPtr(marioGetPartyId()) == NULL ||
-                 (seqGetSeq() == SEQ_GAME && !gp->inBattle))) {
-                sPosesPending &= ~(1 << partyId);
-                posesPut(i);
-            }
-        }
-    }
+    posesPendingFrame();
     if (sRefreshPending && gp != NULL && seqGetSeq() == SEQ_GAME && !gp->inBattle) {
         const int cur = marioGetParty();
         if (cur >= 1 && cur <= 7 && (sRefreshPending & (1 << cur)) && partyGetPtr(marioGetPartyId()) != NULL &&
-            !heldOut(cur)) {
+            !heldOut(cur) && !busyOut(cur)) {
             sRefreshPending &= ~(1 << cur);
-            marioPartyKill();
-            marioPartyEntry(cur);
+            refreshFieldPartner(cur);
         }
     }
     strayHostFrame();

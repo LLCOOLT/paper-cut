@@ -133,12 +133,12 @@ _Static_assert(PM64_GSW_MET2 <= PORT_GSW_PM64_LAST && PM64_GSW_WORN + 6 < PM64_G
 _Static_assert(PORT_GSW_PM64_BOSSES_LAST - PORT_GSW_PM64_BOSSES_FIRST + 1 >= (PM64_BOSS_FIGHTS + 7) / 8,
                "PM64 bosses' words: port/include/port/save_words.h");
 
-/* PM64's battles run at 30 frames a second, TTYD's at 60: a PM64 script's numbers, read off the decomp, are made
- * TTYD's with these, so the moves play at PM64's real speed (and move every TTYD frame, smoothly). Frames (waits,
- * move / jump / effect times, loop counts of a per-frame loop) twice; a distance or angle per frame half; an
- * acceleration (SetFallAccel: per frame per frame) a quarter. The shared building blocks (PM64_HOME, PM64_BOUNCE,
- * sHitAllEvt's LW(11), pm64Zoom, pm64Throw, pm64Beam, pm64Fx's lifetimes) take PM64's numbers and do it themselves.
- * An effect's duration from a PM64 script is a PM64 frame count too (PM64_FRAMES); only TTYD's own effects' and
+/* PM64's battles run at 30 frames a second, TTYD's at 60: a PM64 script's numbers are made TTYD's with these, so
+ * the moves play at PM64's real speed (and move every TTYD frame, smoothly). Frames (waits, move / jump / effect
+ * times, loop counts of a per-frame loop) twice; a distance or angle per frame half; an acceleration
+ * (per frame per frame) a quarter. The shared building blocks (PM64_HOME, PM64_BOUNCE, sHitAllEvt's
+ * LW(11), pm64Throw, pm64Beam, pm64Fx's lifetimes) take PM64's numbers and do it themselves. An
+ * effect's duration from a PM64 script is a PM64 frame count too (PM64_FRAMES); only TTYD's own effects' and
  * commands' numbers, already TTYD frames, stay as they are. */
 #define PM64_FRAMES(n) ((n) * 2)
 #define PM64_SPEED(v) FLOAT((v) * 0.5f)
@@ -234,12 +234,13 @@ static int wanted(void) {
  * this game has the partners (portPm64OnlineToken): every player needs the
  * same, or the session is refused. What it said holds while linked to another
  * game (a change of the setting or the link waits for the next session), so every
- * game of a session agrees on the partners, their abilities and their moves. A host
- * alone in its room (no player linked yet) still follows the setting. */
+ * game of a session agrees on the partners, their abilities and their moves, and
+ * while the host keeps a dropped player's place (ssNetWordHeld). A host alone in its
+ * room (no player yet, or none coming back) still follows the setting. */
 static int sOnlineSaid = -1;
 
 const char* portPm64OnlineToken(void) {
-    if (sOnlineSaid < 0 || !portStateSyncLinked()) {
+    if (sOnlineSaid < 0 || !ssNetWordHeld()) {
         sOnlineSaid = wanted();
     }
     return sOnlineSaid ? "pm64" : "";
@@ -249,7 +250,7 @@ int portPm64PartnersActive(void) {
     if (gp == NULL) {
         return 0;
     }
-    if (portStateSyncLinked() && sOnlineSaid >= 0) {
+    if (sOnlineSaid >= 0 && ssNetWordHeld()) {
         return sOnlineSaid && portPm64Linked() != PM64_NONE;
     }
     return wanted();
@@ -738,6 +739,9 @@ int portPm64FightBoss(int fight) {
     if (fight == PM64_FIGHT_KOOPA_BROS_REMATCH) {
         return PM64_FIGHT_KOOPA_BROS;
     }
+    if (fight == PM64_FIGHT_GOOMBA_KING) {
+        return PM64_BOSS_RUSH_FIGHTS; /* (pm64_bosses/registry.h: the one after the rush's) */
+    }
     return fight >= 0 && fight < PM64_BOSS_RUSH_FIGHTS ? fight : -1;
 }
 
@@ -745,6 +749,10 @@ int portPm64FightAt(int i) {
     if (i < 0 || i >= PM64_BOSS_FIGHTS) {
         return -1;
     }
+    if (i == 0) {
+        return PM64_FIGHT_GOOMBA_KING;
+    }
+    i--;
     if (i <= PM64_FIGHT_KOOPA_BROS) {
         return i;
     }
@@ -766,9 +774,9 @@ int portPm64BossBeaten(int f) {
 void portPm64BossSetBeaten(int f) {
     if (gp != NULL && f >= 0 && f < PM64_BOSS_FIGHTS) {
         gp->gsw[PM64_GSW_BOSSES + f / 8] |= (u8)(1 << (f % 8));
-        if (f < 10) {
+        if (f < 10 || f == PM64_FIGHT_GOOMBA_KING) {
             /* the boss's achievement however it was won (the story, the list, the board, a rush): bit = the
-               registry's order, which fights 0-9 share; the rematch (10) has none of its own */
+               registry's order, which fights 0-9 share, and the Goomba King's 11; the rematch (10) has none of its own */
             portAchievementCounterBit("pm64_bosses", f);
         }
         printf("[pm64] boss %d beaten on this file\n", f);
@@ -836,7 +844,7 @@ int portPm64WattTime(void) {
     if (gp == NULL) {
         return 0;
     }
-    story = swStoryPeek();
+    story = portOpenOn() ? portOpenChapterStory(4) : swStoryPeek();
     if (portStoryReached(STORY_STG4_31_FRANKLYS_HOUSE)) {
         return 1;
     }
@@ -857,7 +865,7 @@ static int hostJoined(int p) {
     if (pouch == NULL) {
         return 0;
     }
-    if (portRandoPoolFree(portMemberOfPm64(p))) {
+    if (portRandoPoolFree(portMemberOfPm64(p)) && !portMembersTaken()) {
         return 1; /* (found as the randomizer's item: he needn't wait for him, port/rando_pool.h) */
     }
     flags = pouch->partyData[kWho[p].host].flags;
@@ -1079,6 +1087,13 @@ int portPm64PairNext(int host) {
     return -1;
 }
 
+/* that Pixl may be put out by a Change Partner pick. In a battle shared online the game he was picked in has asked its
+   lesson's rule (portSpmPixlAvailable: only that game may be in the room his partner joined in); asked by each game's own,
+   he fought there and his partner here */
+static int pixlPickOk(int which) {
+    return portStateSyncBattlePlayers() > 1 ? portMemberAvailable(portMemberOfPixl(which)) : portSpmPixlAvailable(which);
+}
+
 /* BattleChangeParty: the row's look put on its host (the wheel's path: the GSW the game keeps), the unit kind */
 int portPm64BattleChangeKind(int partyKind) {
     const int look = PM64_BTL_LOOK_OF(partyKind), kind = PM64_BTL_KIND_OF(partyKind);
@@ -1105,7 +1120,7 @@ int portPm64BattleChangeKind(int partyKind) {
         portPartnerLookWear(host, 0); /* (no PM64 partner or Pixl in the place) */
         printf("[pm64] battle: partner %d themselves again\n", host);
     } else if (look > PM64_LOOK_PIXL && look < PM64_LOOK_TTYD &&
-               portSpmPixlAvailable(portSpmPixlNthOn(host, look - PM64_LOOK_PIXL))) {
+               pixlPickOk(portSpmPixlNthOn(host, look - PM64_LOOK_PIXL))) {
         /* a Super Paper Mario Pixl's row (port/spm.h): the partner's k-th Pixl in the place */
         const int which = portSpmPixlNthOn(host, look - PM64_LOOK_PIXL);
         portPartnerLookWear(host, PORT_LOOK_PIXL + which);
@@ -1241,13 +1256,12 @@ static const signed char kBattleRows[PM64_PARTNER_COUNT][B_COUNT] = {
     /* Lakilester */ {2, 2, 3, 2, 2, 2, 10, 7, 18, 2, 8, 0, 9, 2, 26, 7, 7, 12, 13, 7},
     /* Bow */ {2, 2, 3, 3, 3, 4, 21, 17, 12, 2, 26, 0, 19, 2, 27, 17, 17, 22, 23, 17},
 };
-/* (2026-11-14, checked against the PM64 decomp, src/battle/partner/<name>.c and the battle sprites' animation lists
- * (tools/splat_ext/npc_sprite_names.yaml): standing, low HP and dizzy are N(DefaultAnims)' STATUS_KEY_NORMAL, its
- * Walk (Idle is only what a script sets for a moment); KO is STATUS_KEY_KO's Injured; sleep STATUS_KEY_SLEEP's
- * (Lakilester has none, so PM64 left him standing: his Pray, as four of the others sleep in PM64); guard what
- * EVS_HandleEvent's EVENT_BLOCK plays (Block; Kooper LowerShell, Parakarry OrientShell); hurt its EVENT_HIT's
- * (Parakarry HurtStill); burnt its BurnHurt / BurnStill; glad and victory EVS_Celebrate's (Goombario's and
- * Bombette's CelebrateLoop first); run ReturnHome's Run. Talk: the sprite's Talk, else (Lakilester) standing.) */
+/* (2026-11-14, by what each partner shows in Paper Mario's battles: standing, low HP and dizzy are the walking
+ * row (the standing one is seen only for a moment in a move); knocked out the injured row; asleep the sleeping
+ * one (Lakilester has none, so Paper Mario leaves him standing: his praying row, as four of the others sleep);
+ * guard the block (Kooper ducks in his shell, Parakarry turns his forward); hurt as he is hit (Parakarry still);
+ * burnt the scorched pair; glad and victory the cheers (Goombario and Bombette the longer one first); run as on
+ * the way home. Talk: the talking row, else (Lakilester) standing.) */
 
 /* the host poses of the moves (the name after the model's prefix; Bobbery's have none), per partner */
 enum { K_NONE = -1, K_KOOPER_SHELL = -2, K_ASCEND = -3 };
@@ -1395,7 +1409,7 @@ static struct {
     signed char anim, overlay;
     float ox, oy, oz; /* the overlay's place from the unit's (a thrown thing in flight) */
     int owner;        /* the event the row belongs to (pm64Owner): it is dropped once that event is gone */
-} sForced[4];
+} sForced[4] PORT_STATE_DATA;
 
 /* a pose drawn as a PM64 partner, each with its animation playing */
 #define PLAYS 16 /* (the field partner, the Party tab's, the battle's) */
@@ -1993,9 +2007,10 @@ static int ownLoop(int p, int battle, int anim) {
            (anim == kAnims[p][battle][A_IDLE] || anim == kAnims[p][battle][A_WALK] || anim == kAnims[p][battle][A_RUN]);
 }
 /* a loop's rate in the TTYD look: kTtydLoopRate for the field, the Party tab and a battle unit's standing loops
- * (idle, walk, run, talk, low, dizzy, asleep, knocked out, celebrating); a battle move's loop, its hurt and its guard
- * keep PM64's own clock (kooper.c's spins, Lakilester's throws, Bombette's charge: a battle script times its hits and
- * action commands to its rows' frames, and a slowed loop put the throw or the flash off them; the battle audit 11-24) */
+ * (idle, walk, run, talk, low, dizzy, asleep, knocked out, celebrating); a battle move's loop, its hurt and its
+ * guard keep PM64's own clock (Kooper's spins, Lakilester's throws, Bombette's charge: a battle script times its
+ * hits and action commands to its rows' frames, and a slowed loop put the throw or the flash off them; the battle
+ * audit 11-24) */
 static float loopRate(int p, int battle, int anim) {
     static const signed char kSlow[] = {B_IDLE, B_WALK, B_RUN, B_TALK, B_LOW, B_KO, B_STILL, B_SLEEP, B_DIZZY,
                                         B_GLAD, B_APPEAL, B_VICTORY};
@@ -2139,8 +2154,8 @@ static void drawParts(const Pm64Anim* a, int paper, float dz) {
             GXBegin(GX_QUADS, GX_VTXFMT0, 4);
             for (k = 0; k < 4; k++) {
                 float px = cx[k], py = cy[k], pz = 0.0f, t;
-                /* (PM64's order, spr_appendGfx_component's T * Ry * Rz * Rx * S: x first, then z, then y, as
-                   pm64_enemy_pc.c turns them; y before z turned a part both tilted and turned off its place) */
+                /* (PM64's order: T * Ry * Rz * Rx * S: x first, then z, then y, as pm64_enemy_pc.c turns them; y
+                 * before z turned a part both tilted and turned off its place) */
                 t = py * ca - pz * sa; /* about x */
                 pz = py * sa + pz * ca;
                 py = t;
@@ -3582,12 +3597,12 @@ static void galleryMtx(Mtx m, float dx) {
     }
 }
 
-/* Watt's static: PM64 keeps an electric crackle on her whenever she's out (world_watt and battle_watt start
- * fx_static_status at her middle and move it with her: following Mario, held, standing about, in battle). Here it's
- * the game's own crackle, TTYD's Electrified sparks (eff_spark), on her middle while she's drawn (any look: her
- * sprite, her paper model, the remake's); a few frames after she isn't (another partner out, the room or the battle
- * over), soft-deleted (it fades). One per drawn Watt: Mario's partner, one standing about, a co-op or online
- * player's; field and battle ones apart (the driver runs only the current mode's effects). */
+/* Watt's static: PM64 keeps an electric crackle on her whenever she's out (at her middle, moving with her:
+ * following Mario, held, standing about, in battle). Here it's the game's own crackle, TTYD's Electrified sparks
+ * (eff_spark), on her middle while she's drawn (any look: her sprite, her paper model, the remake's); a few
+ * frames after she isn't (another partner out, the room or the battle over), soft-deleted (it fades). One per
+ * drawn Watt: Mario's partner, one standing about, a co-op or online player's; field and battle ones apart (the
+ * driver runs only the current mode's effects). */
 #define WATT_STATICS 4
 #define WATT_STATIC_MID 12.0f  /* her middle over her drawn place (after the hover), at her size */
 #define WATT_STATIC_SIZE 0.7f  /* the ring's size at hers (eff_spark's own: 0.9, round a unit) */
@@ -3665,10 +3680,10 @@ void portPm64WattStaticFrame(void) {
     }
 }
 
-/* PM64's floaters in battle: Watt and Bow stand 20 up there (partner_dma.c's home y; their TTYD hosts stand on the
- * floor), Watt bobbing 3 either way (watt.c WattFXUpdate: 15 degrees a PM64 frame, 7.5 a TTYD one). Drawn only
- * (the unit's place stays the host's, which the moves fly from), full at home and gone 40 away from it, so a move
- * leaves the height smoothly; none while knocked out. */
+/* PM64's floaters in battle: Watt and Bow stand 20 up there (their TTYD hosts stand on the floor), Watt bobbing 3
+ * either way (15 degrees a PM64 frame, 7.5 a TTYD one). Drawn only (the unit's place stays the host's, which the
+ * moves fly from), full at home and gone 40 away from it, so a move leaves the height smoothly; none while
+ * knocked out. */
 static float battleLift(int p, const BattleUnit* unit) {
     float dx, dz, d, w, lift;
     if (unit == NULL || (p != PM64_PARTNER_WATT && p != PM64_PARTNER_BOW) || unit->currentHp <= 0) {
@@ -3688,9 +3703,9 @@ static float battleLift(int p, const BattleUnit* unit) {
     return lift * w;
 }
 
-/* --- Lakilester's spinies in the TTYD look: TTYD's own curled Spiny, the spiked egg its Lakitus throw (the disc's
- * c_jugemu, the egg part's JGM_P_1: unit_jyugem.c), as PM64's are balls (SpinySpin), not walking Spinies; not
- * PM64's flat sprite. A pose of the battle's pool, marked as ours (freed with the battle's poses). */
+/* --- Lakilester's spinies in the TTYD look: TTYD's own curled Spiny, the spiked egg its Lakitus throw (the
+ * disc's c_jugemu, the egg part's JGM_P_1: unit_jyugem.c), as PM64's are balls (the spiny spinning), not walking
+ * Spinies; not PM64's flat sprite. A pose of the battle's pool, marked as ours (freed with the battle's poses). */
 #define TGZ_MAGIC 0x4A474D50u /* (JGMP) */
 #define TGZ_FILE "c_jugemu"
 #define TGZ_SCALE 1.6f /* (the egg as big as PM64's balls read: about 32 of 640 across, against 20 at 1) */
@@ -3745,7 +3760,7 @@ static void tgzDraw(float x, float y, float z, float spin) {
     }
 }
 
-/* Spiny Surge's spinies in flight, each on its own (PM64's fx_throw_spiny: a new one per throw, the earlier still
+/* Spiny Surge's spinies in flight, each on its own (as in Paper Mario: a new one per throw, the earlier still
  * flying, so a quick hand throws a stream): launched by lakilesterSpinyToss, stepped and drawn with Lakilester */
 #define LAKI_SPINIES 24
 static struct {
@@ -3779,7 +3794,7 @@ static void lakiSpinyLaunch(float sx, float sy, float sz, float tx, float ty, fl
     sLakiSpinies[i].animOn = 0;
 }
 /* the spinies in flight, stepped once a frame and drawn (m: Lakilester's sprite matrix, its place replaced by
- * each spiny's; ttyd: TTYD's Spiny model instead of PM64's SpinySpin row) */
+ * each spiny's; ttyd: TTYD's Spiny model instead of PM64's row) */
 static void lakiSpiniesDraw(int sprite, Mtx m, const AnimationPose* pose, int ttyd) {
     const int step = sLakiSpiniesAt != gp->retraceCount;
     int i;
@@ -3806,7 +3821,7 @@ static void lakiSpiniesDraw(int sprite, Mtx m, const AnimationPose* pose, int tt
         } else {
             Mtx s;
             if (!sLakiSpinies[i].animOn) {
-                portPm64AnimStart(&sLakiSpinies[i].a, portPm64NpcSprite(sprite), 21); /* (SpinySpin) */
+                portPm64AnimStart(&sLakiSpinies[i].a, portPm64NpcSprite(sprite), 21); /* (the spiny spinning) */
                 sLakiSpinies[i].animOn = 1;
             } else if (step) {
                 portPm64AnimStep(&sLakiSpinies[i].a, 1.0f);
@@ -4091,8 +4106,8 @@ static void ttydLookOverride(int p, int battle, int slot, const BattleUnit* unit
         ov = NULL;
         if (p == PM64_PARTNER_GOOMBARIO && *posed != NULL && strcmp(*posed, "PB19") == 0 &&
             (battle ? unit != NULL && unit->sleepTurns > 0 : fieldAsleep(p, animName))) {
-            /* (asleep on his sleep row's pose, CloseEyes: it shuts his eyes by frame 8 and opens them again at 10, as
-               the sprite row's last frame doesn't: held shut) */
+            /* (asleep on his sleep row's pose, eyes shut: it shuts his eyes by frame 8 and opens them again at
+             * 10, as the sprite row's last frame doesn't: held shut) */
             *frames = 9;
             *loop = 0;
         }
@@ -4172,7 +4187,7 @@ static int drawAs(int poseId, float (*mtx)[4], int xluMode, float rotY, float sc
                                                                    : fieldMoveOf(p, animName)];
         if (!battle && sAsMove < 0 && fieldAsleep(p, animName)) {
             /* asleep in the field (Mario's deep sleep, a scene's): PM64's world sprites have no sleep, so the
-               battle sprite's own sleep row (STATUS_KEY_SLEEP's, kBattleRows), played where it stands */
+             * battle sprite's own sleep row (kBattleRows), played where it stands */
             sleepRow = 1;
             sprite = kWho[p].sprite + 8;
             anim = kBattleRows[p][B_SLEEP];
@@ -4283,10 +4298,10 @@ static int drawAs(int poseId, float (*mtx)[4], int xluMode, float rotY, float sc
                 alpha = (float)portPm64BowVeilAlpha() / 255.0f; /* (Outta Sight: fading with Mario) */
             }
             if (unit != NULL && p == PM64_PARTNER_GOOMBARIO && (anim == 6 || anim == 7)) {
-                /* (PreHeadbonk and Headbonk: PM64's scripts raise the actor 18 / 9 (SetActorDispOffset) because
-                   those sprite rows are drawn low; the community model's rows are drawn about their own root, PB07
-                   reaching 11.8 below it and PB06 6.9: lifted by the sprite's offset they floated, without any they
-                   go into the floor. Raised just enough that their lowest point is on the floor.) */
+                /* (Goombario's crouch and headbonk: he is raised 18 / 9 because those sprite rows are drawn low;
+                 * the community model's rows are drawn about their own root, PB07 reaching 11.8 below it and PB06
+                 * 6.9: lifted by the sprite's offset they floated, without any they go into the floor. Raised
+                 * just enough that their lowest point is on the floor.) */
                 if (unit->displayOffset.y > 0.0f) {
                     mm[1][3] += (anim == 7 ? 11.8f : 6.9f) * modelScale - unit->displayOffset.y;
                 }
@@ -4489,8 +4504,8 @@ static int drawAs(int poseId, float (*mtx)[4], int xluMode, float rotY, float sc
         m[1][3] += portPm64FollowHover(poseId, p);
     }
     if (ride == 0 && p == PM64_PARTNER_BOW && own) {
-        /* Outta Sight (PM64 world_bow OUTTA_SIGHT_GATHER): she closes on Mario, at his middle and a little
-           before him towards the camera, and fades with him (pm64_field_pc.c); draw only */
+        /* Outta Sight: she closes on Mario, at his middle and a little before him towards the camera, and fades
+         * with him (pm64_field_pc.c); draw only */
         const float v = portPm64BowVeil();
         const MarioWork* mario = marioGetPtr();
         if (v > 0.0f && mario != NULL) {
@@ -4625,8 +4640,8 @@ extern BattleWeapon partyWeapon_ClaudaPredationAttack;
  *   dmg: PM64's damage by rank (Normal, Super, Ultra) without and with the
  *        action command done well, where the host's weapon goes by the same
  *        six numbers (weaponGetPowerFromPartyAttackLv); {0} keeps the host's.
- *        PM64's own numbers (its partners' battle scripts, the decomp).
- *   fx:  the move's other effects, mapped onto TTYD's (FX_*). */
+ *        PM64's own numbers.
+ *   fx: the move's other effects, mapped onto TTYD's (FX_*). */
 enum {
     FX_NONE = 0,
     FX_SHOCK = 1,    /* electric, through defense (Electro Dash) */
@@ -4638,11 +4653,11 @@ enum {
     FX_GROUND = 64,  /* enemies on the ground only (Power Bomb) */
     FX_CONTACT = 128, /* a plain ram (Body Slam: PM64's damage type 0, ignoring a spiky top only): normal
                          element, so no blast look, no grounding or flipping; other hazards hurt her */
-    FX_JUMP = 256,    /* PM64's DAMAGE_TYPE_JUMP (Headbonk, Multibonk, Belly Flop): flips a shelled enemy, grounds a
+    FX_JUMP = 256,    /* a jump on the enemy (Headbonk, Multibonk, Belly Flop): flips a shelled enemy, grounds a
                          winged one, as a stomp */
-    FX_BLAST = 512,   /* PM64's DAMAGE_TYPE_BLAST (Bombette's bombs): TTYD's explosion element, flips what a bomb flips */
-    FX_NO_CONTACT = 1024, /* PM64's DAMAGE_TYPE_NO_CONTACT (a jet, a wave, a thrown spiny, a blast): no counter
-                             hurts the partner, as TTYD's own ranged moves (Fiery Jinx, Mini-Egg, Gale Force:
+    FX_BLAST = 512,   /* an explosion (Bombette's bombs): TTYD's explosion element, flips what a bomb flips */
+    FX_NO_CONTACT = 1024, /* it never touches the enemy (a jet, a wave, a thrown spiny, a blast): no counter hurts
+                             the partner, as TTYD's own ranged moves (Fiery Jinx, Mini-Egg, Gale Force:
                              COUNTER_RESIST_ALL), whatever the borrowed weapon's contact flags */
 };
 
@@ -4792,6 +4807,15 @@ int portPm64UnitRow(const BattleUnit* unit) {
     return i >= 0 ? sForced[i].anim : -1;
 }
 
+int portPm64UnitOverlay(const BattleUnit* unit, float off[3]) {
+    const int i = forcedSlot(unit, 0);
+    if (i < 0 || sForced[i].overlay < 0) {
+        return -1;
+    }
+    off[0] = sForced[i].ox, off[1] = sForced[i].oy, off[2] = sForced[i].oz;
+    return sForced[i].overlay;
+}
+
 static void forcedClear(int i) {
     sForced[i].unit = NULL;
     sForced[i].anim = sForced[i].overlay = -1;
@@ -4806,9 +4830,9 @@ static void forcedClear(int i) {
  *   9 a whirlwind                  10 a flame                     11 dizzy stars
  *   12 a curtain of water          13 water spray                 14 Watt's flash
  *   15, 16, 17 Bombette's blast (small, big, huge)                18 confetti (Fan Smack)
- *   19 a lens flare (PM64 EFFECT_LENS_FLARE: Air Raid)            20 energy gathering in (EFFECT_ENERGY_IN_OUT:
+ *   19 a lens flare (Air Raid)            20 energy gathering in (for
  *   Spook)                                                        21 a shockwave of light (Mega Shock's)
- *   22 sparkles (EFFECT_SPARKLES 1, 40 across: Air Raid's; PM64's fx_sparkles is eff/n64 stardust) */
+ *   22 sparkles (40 across: Air Raid's; eff/n64 stardust) */
 enum { HELD_SPARK, HELD_GLOW, HELD_COUNT };
 
 /* The TTYD stand-in under PM64's water sounds ("SOUND_X|" PM64_WATER_SFX: heard when no ROM's sounds play). Not
@@ -5005,19 +5029,19 @@ static USER_FUNC(pm64Fx) {
     case 15:
     case 16:
     case 17:
-        /* Bombette's blast, small / big / huge (PM64's fx_explosion 0-2, 20 above her) */
+        /* Bombette's blast, small / big / huge, 20 above her */
         effBombN64Entry(kind - 15, x, y, z);
         break;
     case 18: /* (Bow's Fan Smack confetti) */
         effConfettiN64Entry(5, 40, x, y + tall * 0.5f, z, 1.0f);
         break;
-    case 19: /* (parakarry.c FlyAround: EFFECT_LENS_FLARE, 10 frames) */
+    case 19: /* (a flash of light on him, 10 frames) */
         effLensflareN64Entry(0, PM64_FRAMES(10), x, y, z, 1.0f);
         break;
-    case 20: /* (bow.c spook: EFFECT_ENERGY_IN_OUT, 45 frames, at 1.8: the charge sparkles, longer and bigger) */
+    case 20: /* (energy drawn in, 45 frames, at 1.8: the charge sparkles, longer and bigger) */
         effChargeEntry(1, PM64_FRAMES(45), x, y, z, 1.8f);
         break;
-    case 21: /* (watt.c EVS_Attack_MegaShock: EFFECT_FLASHING_BOX_SHOCKWAVE, the flash of light outward) */
+    case 21: /* (the flash of light outward) */
         effAkariSflushN64Entry(0, PM64_FRAMES(20), x, y, z, 2.5f);
         break;
     case 22:
@@ -5052,7 +5076,7 @@ static USER_FUNC(pm64Beam) {
     return EVT_RETURN_DONE;
 }
 
-/* PM64's backdrop dimming (its battle scripts' SetBackgroundAlpha: Watt darkens the background behind the stage
+/* PM64's backdrop dimming (Watt darkens the background behind the stage
  * while he charges). TTYD's own stage darkness (evt_batstage_set_stg_dark) is a black sheet before the stage, so it
  * dims the units too; this one dims only what lies behind the hindmost unit: black sheets drawn depth-tested
  * at four depths from 25 behind it to 100 behind (each a share of the dark), so the floor darkens gradually
@@ -5151,11 +5175,11 @@ static void backdropFrame(void) {
     }
 }
 
-/* The shock flash (pm64Fx 6, TTYD's port of PM64's shock hit) grows to one size whatever it hits, far bigger
- * than an enemy; PM64's (apply_shock_effect: fx_flashing_box_shockwave) is sized by the target's box,
- * 1.25 x its width by its height - 2. Each one made here is kept to that: its scale, which eases toward 8 from 0
- * (8 x (1 - 0.95^age)), is set each frame (after the effects have stepped: the frame hook) to that curve times
- * the target's share, the mesh's dark rim (about 180 across at a 0.25 scale) round the box. */
+/* The shock flash (pm64Fx 6, TTYD's port of PM64's shock hit) grows to one size whatever it hits, far bigger than
+ * an enemy; PM64's is sized by the target's box, 1.25 x its width by its height - 2. Each one made here is kept
+ * to that: its scale, which eases toward 8 from 0 (8 x (1 - 0.95^age)), is set each frame (after the effects have
+ * stepped: the frame hook) to that curve times the target's share, the mesh's dark rim (about 180 across at a
+ * 0.25 scale) round the box. */
 static struct {
     EffectEntry* e;
     void* work;
@@ -5200,77 +5224,7 @@ static void shockFrame(void) {
     }
 }
 
-/* pm64Zoom(unit, kind): the unit flies about the stage at speed, bouncing off a box, then off the side it next
- * meets after the time is up, 5 frames more. Blocks. PM64's N(FlyAround) (parakarry.c, Air Raid: kind 1, 48 a
- * frame from 60 less up to 10 degrees, box x -190..190, y -30..160, 90 frames, a new drift at the left side) and
- * N(ProcessTidalWave) (sushie.c, Tidal Wave: kind 2, 32 a frame from 315, box x -160..160, y 0..130, 90 frames,
- * a new drift at every side, a splash each frame). Angles as PM64's: 0 up, 90 forward. */
-static USER_FUNC(pm64Zoom) {
-    static struct {
-        float angle, drift;
-        int time, tail;
-    } z;
-    BattleUnit* unit = evtUnit(event, event->args[0]);
-    const int kind = evtGetValue(event, event->args[1]);
-    const float speed = PM64_PER_FRAME(kind == 1 ? 48.0f : 32.0f);
-    const float x0 = kind == 1 ? -190.0f : -160.0f, x1 = -x0, y0 = kind == 1 ? -30.0f : 0.0f;
-    const float y1 = kind == 1 ? 160.0f : 130.0f;
-    float x, y, dir;
-    int hit = 0;
-    if (unit == NULL) {
-        return EVT_RETURN_DONE;
-    }
-    if (isFirstCall) {
-        z.angle = kind == 1 ? (float)(60 - irand(10)) : 315.0f;
-        z.drift = 0.0f;
-        z.time = PM64_FRAMES(90);
-        z.tail = -1;
-    }
-    dir = unit->faceDirection < 0 ? -1.0f : 1.0f;
-    x = unit->position.x * dir;
-    y = unit->position.y;
-    x += speed * sinf(z.angle * 3.14159265f / 180.0f);
-    y -= speed * cosf(z.angle * 3.14159265f / 180.0f);
-    z.angle += PM64_PER_FRAME(z.drift * 0.5f);
-    if (x < x0 || x > x1) {
-        z.angle = 360.0f - z.angle;
-        if (kind == 2 || x < x0) {
-            z.drift = (float)(irand(5) - 2);
-        }
-        x = x < x0 ? x0 : x1;
-        hit = 1;
-    }
-    if (y < y0 || y > y1) {
-        z.angle = 180.0f - z.angle;
-        if (kind == 2) {
-            z.drift = (float)(irand(5) - 2);
-        }
-        y = y < y0 ? y0 : y1;
-        hit = 1;
-    }
-    while (z.angle < 0.0f) {
-        z.angle += 360.0f;
-    }
-    while (z.angle >= 360.0f) {
-        z.angle -= 360.0f;
-    }
-    if (hit && z.tail < 0) {
-        psndSFXOn(kind == 1 ? "SFX_PARTY_BATTLE_JUMP1" : PM64_WATER_SFX);
-    }
-    BtlUnit_SetPos(unit, x * dir, y, unit->position.z);
-    if (kind == 2 && (z.time & 1) == 0) { /* (a splash each PM64 frame) */
-        effSplashEntry(1, x * dir, y, unit->position.z + 5.0f, 0.6f);
-    }
-    if (z.time > 0) {
-        z.time--;
-    } else if (z.tail < 0 && hit) {
-        z.tail = PM64_FRAMES(5);
-    }
-    if (z.tail >= 0 && z.tail-- == 0) {
-        return EVT_RETURN_DONE;
-    }
-    return EVT_RETURN_BLOCK;
-}
+#include "pm64_moves/pm64_zoom.inc" /* pm64Zoom: Air Raid's flight */
 
 /* pm64StatusWeapon(weapon, kind, value): weapon := a copy of it (one per kind) with the action command's result
  * in it: 1 Power/Mega Shock's paralysis chance, 2 Hurricane's blow-away chance, 3 Spook's scare (flee) chance */
@@ -5372,7 +5326,7 @@ static USER_FUNC(pm64ReleaseDamage);
 
 /* The help texts the PM64 moves borrow from TTYD moves with the same command, by the game's own message tags
  * (so a row that changes a host weapon's text never changes these; every one in all the game's languages).
- * Each matches the command its moves set up and PM64's own tip for that move (its MSG_Menus_MoveTip_*), or,
+ * Each matches the command its moves set up and PM64's own tip for that move, or,
  * where TTYD has no such command, the nearest one TTYD has and the text for what it really asks
  * (tools/port/ac_help_lint.py checks the rows against PM64's tips). */
 static BattleWeapon sPm64HelpLights = {.acHelpMsg = "msg_ac_wonder_egg"}; /* Mini-Egg: "Press A when (light)
@@ -5400,7 +5354,7 @@ static USER_FUNC(pm64AcTime) {
 
 /* pm64AcMeter(frames, tick): the mash gauge just set up (TTYD's kind 6, by PM64_AC_MASH, PM64_AC_MASH_LEFT,
  * BOW_AC_FLICK, WATT_AC_MASH or LAKI_AC_MASH) made PM64's meter: its time PM64's (frames, 30 fps), each press
- * adding PM64's tick (its METER_FILL_TICK, hundredths of a percent) scaled by PM64's difficulty table (130, 120,
+ * adding PM64's step (hundredths of a percent) scaled by PM64's difficulty table (130, 120,
  * 110, 100, 90, 80, 70% from the easiest to the hardest: TTYD's command level 3, no Simplifiers, is PM64's
  * Standard, 100%), and draining as PM64's does by how full it is (ac_repeatedly_lv.c's PM64 meter flag). An A-and-B
  * input (Smooch's, by turns) halves the tick: PM64 wants both at once, one tick for the pair. Before this the TTYD
@@ -5427,11 +5381,10 @@ static USER_FUNC(pm64AcMeter) {
 }
 
 /* the action commands, set up (StartAC to run them): */
-/* PM64's three-chances command (Water Block, Turbo Charge, Cloud Nine: battle/action_cmd/three_chances.c): three
- * lights come on one after another and A is pressed as each one does; a press just before a light loses that
- * one. TTYD's: Mini-Egg's three lights along a bar filling in PM64's frames (PM64_FRAMES of them), A as each comes
- * on. AcGetOutputParam 0 (after ResultAC): how many were caught (0-3). PM64's result is that plus one (its
- * actionProgress starts at 1): the turns the buff lasts, 1 to 4 */
+/* PM64's three-chances command (Water Block, Turbo Charge, Cloud Nine): three lights come on one after another
+ * and A is pressed as each one does; a press just before a light loses that one. TTYD's: Mini-Egg's three lights
+ * along a bar filling in PM64's frames (PM64_FRAMES of them), A as each comes on. AcGetOutputParam 0 (after
+ * ResultAC): how many were caught (0-3). PM64's result is that plus one: the turns the buff lasts, 1 to 4 */
 #define PM64_AC_THREE_LIGHTS(frames)                                                                          \
     CALL(btlevtcmd_CommandGetWeaponActionLv, LW(0))                                                           \
     CALL(btlevtcmd_AcSetDifficulty, BTL_UNIT_SELF, LW(0))                                                     \
@@ -5453,7 +5406,7 @@ static USER_FUNC(pm64AcMeter) {
     WAIT_FRAMES(LW(0))                                                                                        \
     CALL(btlevtcmd_ac_timing_flag_onoff, 0, 1)                                                                \
     CALL(btlevtcmd_ResultAC)
-/* hold A, let go when the light comes on (Bobbery's Bomb's gauge in PM64's body_slam timing: held, it fills in 65
+/* hold A, let go when the light comes on (Bobbery's Bomb's gauge in PM64's timing: held, it fills in 65
  * PM64 frames (154 a frame), then the light: let go within its difficulty table's frames + 2, {9 .. 3} + 2 at 30
  * fps, here doubled: 16 frames at the normal level, 12 at Expert) */
 #define PM64_AC_HOLD_A                                                                                        \
@@ -6037,29 +5990,13 @@ static USER_FUNC(pm64WeaponRank) {
 #include "pm64_moves/sushie.inc"
 #include "pm64_moves/lakilester.inc"
 
-/* --- Bow (on Vivian): Smack and Fan Smack (Shade Fist, Infatuate), Outta Sight (Veil), Spook (Fiery Jinx).
- * Each follows PM64's own battle script for her (battle_partner_bow in the PM64 decompilation: smack, fanSmack,
- * outtaSight with hidePlayer, spook), re-made in TTYD's script commands. PM64's battles run 30 frames a second
- * and TTYD's 60, so every PM64 wait and flight here is twice as many frames, every per-frame step half. Her
- * battle sprite's animations (PM64's BattleBow list): */
-#define BOW_STILL 0
-#define BOW_IDLE 1
-#define BOW_WALK 2 /* (her standing in battle: PM64's DefaultAnims) */
-#define BOW_RUN 3  /* (flying) */
-#define BOW_PRESLAP 5
-#define BOW_SLAP_ONCE 7
-#define BOW_SLAP_BACK 8
-#define BOW_FAN_ONCE 10
-#define BOW_FAN_BACK 11
-#define BOW_CONCEAL 12
-#define BOW_SPOOK_LOOP 14
-#define BOW_CELEBRATE 17
-#define BOW_CELEBRATE_FAST 18
-#define BOW_INJURED 26
+/* --- Bow (on Vivian): Smack and Fan Smack (Shade Fist, Infatuate), Outta Sight (Veil), Spook (Fiery Jinx). Each
+ * plays the move as Paper Mario 64 shows it, written in TTYD's script commands. PM64's battles run 30 frames a
+ * second and TTYD's 60, so every PM64 wait and flight here is twice as many frames, every per-frame step half. */
 
-/* pm64BowSlaps(progress, rank, fan, out): the slaps PM64's Smack command earns (action_cmd/smack: the result
- * tier, how many of the rank's thresholds the meter passed; PM64's scripts slap tier + 1 times):
- * Normal 40/70/99, Super 35/60/80/99, Ultra 35/35/60/80/99 (Fan Smack at Ultra 35/60/80/99) */
+/* pm64BowSlaps(progress, rank, fan, out): the slaps PM64's Smack command earns (one, and one more for each of the
+ * rank's marks the meter passed): Normal 40/70/99, Super 35/60/80/99, Ultra 35/35/60/80/99 (Fan Smack at Ultra
+ * 35/60/80/99) */
 static USER_FUNC(pm64BowSlaps) {
     static const signed char kNormal[] = {40, 70, 99, -1}, kSuper[] = {35, 60, 80, 99, -1};
     static const signed char kUltra[] = {35, 35, 60, 80, 99, -1};
@@ -6080,8 +6017,8 @@ static USER_FUNC(pm64BowSlaps) {
     return EVT_RETURN_DONE;
 }
 
-/* pm64Fly(unit, x, y, z, frames, arc, ease): PM64's FlyToGoal: the unit flies there in frames, arc units up at
- * the middle, eased in and out (ease 1, EASING_COS_IN_OUT) or not (0, EASING_LINEAR); the script waits */
+/* pm64Fly(unit, x, y, z, frames, arc, ease): the unit flies there in frames, arc units up at the middle, eased in
+ * and out (ease 1) or not (0); the script waits */
 static USER_FUNC(pm64Fly) {
     BattleUnit* unit = evtUnit(event, event->args[0]);
     const int frames = evtGetValue(event, event->args[4]);
@@ -6109,36 +6046,9 @@ static USER_FUNC(pm64Fly) {
     return t >= 1.0f ? EVT_RETURN_DONE : EVT_RETURN_BLOCK;
 }
 
-/* PM64's EVS_ReturnHome_Success / _Miss: she fades out (200 down by 10 a frame) as she flies home (Run, 30
- * frames, eased), then fades back in (55 up by 10 a frame), with the Boo sounds */
-#define BOW_HOME                                                                                              \
-    PM64_CAM_STAGE                                                                                            \
-    CALL(evt_snd_sfxon, STRING("SOUND_BOO_VANISH_A|SFX_AUDIENCE_TELESA_INVISIBLE1"), 0)                                               \
-    BEGIN_INLINE_EVENT                                                                                        \
-        SET_VALUE(LW(0), 200)                                                                                 \
-        LOOP(40)                                                                                              \
-            SUBTRACT(LW(0), 5)                                                                                \
-            CALL(btlevtcmd_SetAlpha, BTL_UNIT_SELF, 1, LW(0))                                                 \
-            WAIT_FRAMES(1)                                                                                    \
-        END_LOOP                                                                                              \
-    END_INLINE_EVENT                                                                                          \
-    WAIT_FRAMES(20)                                                                                           \
-    CALL(pm64SetAnim, BTL_UNIT_SELF, BOW_RUN, -1)                                                             \
-    CALL(btlevtcmd_GetHomePos, BTL_UNIT_SELF, LW(0), LW(1), LW(2))                                            \
-    CALL(pm64Fly, BTL_UNIT_SELF, LW(0), LW(1), LW(2), 60, 0, 1)                                               \
-    CALL(pm64SetAnim, BTL_UNIT_SELF, BOW_WALK, -1)                                                            \
-    CALL(evt_snd_sfxon, STRING("SOUND_BOO_APPEAR_A|SFX_STG4_TELESA_APPEAR1"), 0)                                                  \
-    SET_VALUE(LW(0), 55)                                                                                      \
-    LOOP(40)                                                                                                  \
-        ADD(LW(0), 5)                                                                                         \
-        CALL(btlevtcmd_SetAlpha, BTL_UNIT_SELF, 1, LW(0))                                                     \
-        WAIT_FRAMES(1)                                                                                        \
-    END_LOOP                                                                                                  \
-    CALL(btlevtcmd_SetAlpha, BTL_UNIT_SELF, 1, 255)
-
-/* PM64's smack command (action_cmd/smack): flick the stick left again and again to fill the meter (TTYD's
- * repeatedly-lv command on letting go of the stick held left, tuned as Koops' Shell Slam's, the TTYD move with
- * that command), for LW(9) frames; AcGetOutputParam 1: how full (%) */
+/* PM64's smack command: flick the stick left again and again to fill the meter (TTYD's repeatedly-lv command on
+ * letting go of the stick held left, tuned as Koops' Shell Slam's, the TTYD move with that command), for LW(9)
+ * frames; AcGetOutputParam 1: how full (%) */
 #define BOW_AC_FLICK                                                                                          \
     CALL(btlevtcmd_CommandGetWeaponActionLv, LW(0))                                                           \
     CALL(btlevtcmd_AcSetDifficulty, BTL_UNIT_SELF, LW(0))                                                     \
@@ -6172,12 +6082,6 @@ static USER_FUNC(pm64Fly) {
     CALL(btlevtcmd_AcSetFlag, 0)                                                                              \
     CALL(btlevtcmd_SetupAC, BTL_UNIT_SELF, 6, 1, 0)
 
-/* Smack and Fan Smack (PM64 battle_partner_bow smack, fanSmack): while the command runs she vanishes (55) and
- * flies to the enemy (Run, 15 PM64 frames, eased), reappears (by 40 a frame), winds up (PreSlap; Fan Smack:
- * Celebrate, then CelebrateFast) shivering on the spot (half a unit each way), then slaps tier + 1 times, back
- * and forth (SlapOnce/SlapBack, FanSmackOnce/Back with confetti), each slap swelling her to 1.4 for 2 frames,
- * shaking the camera, 1 damage (Fan Smack 2) a slap and a Nice when the meter was full; Fan Smack spins her
- * after each. Should a slap miss, she spins, sees stars, Injured, and goes home. LW(13): Fan Smack. */
 static int pm64WeaponIs(const BattleWeapon* w, const BattleWeapon* host);
 /* pm64WeaponOf(weapon, host, out): out := 1 when weapon is host's slot's PM64 move (its own copy, the standalone
  * PM64 weapon, or the host's) */
@@ -6189,226 +6093,23 @@ static USER_FUNC(pm64WeaponOf) {
     return EVT_RETURN_DONE;
 }
 
-static EVT_BEGIN(sSmackEvt)
-    PM64_BEGIN(PM64_ONE)
-    SET_VALUE(LW(13), 0)
-    SET_VALUE(LW(9), 114) /* (PM64: 60 - 3 frames) */
-    /* (Fan Smack: Infatuate's slot; the weapon is the move's own copy since the standalone PM64 weapons, so never
-       the host's pointer: by the slot, or Fan Smack played as Smack) */
-    CALL(pm64WeaponOf, LW(12), PTR(&partyWeapon_VivianCharmKissAttack), LW(0))
-    IF_INT_EQUAL(LW(0), 1)
-        SET_VALUE(LW(13), 1)
-        SET_VALUE(LW(9), 174) /* (90 - 3) */
-    END_IF
-    BOW_AC_FLICK
-    /* (PM64's meter: Smack's tick 1300, Fan Smack's 850, in PM64's time) */
-    SET_VALUE(LW(0), 1300)
-    IF_INT_EQUAL(LW(13), 1)
-        SET_VALUE(LW(0), 850)
-    END_IF
-    SET_VALUE(LW(1), LW(9))
-    DIVIDE(LW(1), 2)
-    CALL(pm64AcMeter, LW(1), LW(0))
-    WAIT_FRAMES(20)
-    BEGIN_INLINE_EVENT
-        WAIT_FRAMES(20)
-        CALL(btlevtcmd_StartAC, 1)
-    END_INLINE_EVENT
-    CALL(evt_snd_sfxon, STRING("SOUND_BOO_VANISH_A|SFX_AUDIENCE_TELESA_INVISIBLE1"), 0)
-    CALL(btlevtcmd_SetAlpha, BTL_UNIT_SELF, 1, 55)
-    PM64_FACE_TARGET
-    CALL(pm64SetAnim, BTL_UNIT_SELF, BOW_RUN, -1)
-    CALL(btlevtcmd_GetPos, LW(3), LW(0), LW(1), LW(2))
-    CALL(btlevtcmd_GetWidth, LW(3), LW(5))
-    DIVIDE(LW(5), 2)
-    IF_INT_EQUAL(LW(13), 1)
-        ADD(LW(5), 25)
-    ELSE
-        ADD(LW(5), 15)
-    END_IF
-    CALL(btlevtcmd_FaceDirectionSub, BTL_UNIT_SELF, LW(0), LW(5))
-    ADD(LW(2), 5)
-    BEGIN_INLINE_EVENT
-        CALL(pm64Fly, BTL_UNIT_SELF, LW(0), LW(1), LW(2), 30, 0, 1)
-        IF_INT_EQUAL(LW(13), 0)
-            CALL(pm64SetAnim, BTL_UNIT_SELF, BOW_IDLE, -1)
-        END_IF
-    END_INLINE_EVENT
-    PM64_CAM_TARGET
-    WAIT_FRAMES(30)
-    CALL(evt_snd_sfxon, STRING("SOUND_BOO_APPEAR_A|SFX_STG4_TELESA_APPEAR1"), 0)
-    SET_VALUE(LW(0), 55)
-    LOOP(10)
-        ADD(LW(0), 20)
-        CALL(btlevtcmd_SetAlpha, BTL_UNIT_SELF, 1, LW(0))
-        WAIT_FRAMES(1)
-    END_LOOP
-    CALL(btlevtcmd_SetAlpha, BTL_UNIT_SELF, 1, 255)
-    CALL(evt_btl_camera_set_zoom, 0, 200)
-    IF_INT_EQUAL(LW(13), 1)
-        CALL(pm64SetAnim, BTL_UNIT_SELF, BOW_CELEBRATE, -1)
-    ELSE
-        CALL(pm64SetAnim, BTL_UNIT_SELF, BOW_PRESLAP, -1)
-    END_IF
-    WAIT_FRAMES(40)
-    IF_INT_EQUAL(LW(13), 1)
-        CALL(pm64SetAnim, BTL_UNIT_SELF, BOW_CELEBRATE_FAST, -1)
-        SET_VALUE(LW(0), 60)
-    ELSE
-        SET_VALUE(LW(0), 30)
-    END_IF
-    LOOP(LW(0))
-        CALL(btlevtcmd_SetDispOffset, BTL_UNIT_SELF, FLOAT(0.5f), 0, 0)
-        WAIT_FRAMES(2)
-        CALL(btlevtcmd_SetDispOffset, BTL_UNIT_SELF, FLOAT(-0.5f), 0, 0)
-        WAIT_FRAMES(2)
-    END_LOOP
-    CALL(btlevtcmd_SetDispOffset, BTL_UNIT_SELF, 0, 0, 0)
-    /* (the command is over by now: its meter decides the slaps) */
-    CALL(btlevtcmd_ResultAC)
-    CALL(btlevtcmd_AcGetOutputParam, 1, LW(0))
-    CALL(btlevtcmd_GetPartyTechLv, BTL_UNIT_SELF, LW(1))
-    CALL(pm64BowSlaps, LW(0), LW(1), LW(13), LW(10))
-    SET_VALUE(LW(7), 0)
-    IF_INT_GREATER_OR_EQUAL(LW(0), 100)
-        SET_VALUE(LW(7), DAMAGE_FLAG_AC_SUCCESS) /* (PM64: a Nice at a full meter) */
-    END_IF
-    CALL(btlevtcmd_StopAC)
-    SET_VALUE(LW(11), 0)
-    LABEL(10)
-    /* (the accuracy is rolled once, for the first slap; the rest land unless the target can't be touched) */
-    IF_INT_EQUAL(LW(11), 0)
-        CALL(btlevtcmd_PreCheckDamage, BTL_UNIT_SELF, LW(3), LW(4), LW(12), DAMAGE_FLAG_LAST_HIT, LW(5))
-    ELSE
-        CALL(btlevtcmd_PreCheckDamage, BTL_UNIT_SELF, LW(3), LW(4), LW(12), DAMAGE_FLAG_LAST_HIT | DAMAGE_FLAG_ALWAYS_HIT, LW(5))
-        IF_INT_NOT_EQUAL(LW(5), 1)
-            CALL(pm64MissLog, LW(3), LW(5))
-            GOTO(20) /* (a slap has landed: the rating, and home) */
-        END_IF
-    END_IF
-    IF_INT_NOT_EQUAL(LW(5), 1)
-        /* missed: she spins off, dazed */
-        PM64_AVOID
-        IF_INT_EQUAL(LW(13), 1)
-            CALL(pm64SetAnim, BTL_UNIT_SELF, BOW_FAN_ONCE, -1)
-        ELSE
-            CALL(pm64SetAnim, BTL_UNIT_SELF, BOW_SLAP_ONCE, -1)
-        END_IF
-        SET_VALUE(LW(0), 0)
-        LOOP(40)
-            SUBTRACT(LW(0), 23)
-            CALL(btlevtcmd_SetRotate, BTL_UNIT_SELF, 0, LW(0), 0)
-            WAIT_FRAMES(1)
-        END_LOOP
-        CALL(btlevtcmd_SetRotate, BTL_UNIT_SELF, 0, 0, 0)
-        CALL(pm64SetAnim, BTL_UNIT_SELF, BOW_INJURED, -1)
-        CALL(pm64Fx, 11, BTL_UNIT_SELF, 30)
-        WAIT_FRAMES(60)
-        CALL(pm64SetAnim, BTL_UNIT_SELF, BOW_IDLE, -1)
-        WAIT_FRAMES(20)
-        CALL(btlevtcmd_AudienceDeclareACResult, LW(12), -1)
-        CALL(evt_audience_ap_recovery)
-        CALL(btlevtcmd_InviteApInfoReport)
-        GOTO(95)
-    END_IF
-    ADD(LW(11), 1)
-    /* the slap: swelling, back and forth */
-    CALL(btlevtcmd_SetScale, BTL_UNIT_SELF, FLOAT(1.4f), FLOAT(1.4f), FLOAT(1.0f))
-    SET_VALUE(LW(0), LW(11))
-    MODULO(LW(0), 2)
-    IF_INT_EQUAL(LW(13), 1)
-        IF_INT_EQUAL(LW(0), 1)
-            CALL(pm64SetAnim, BTL_UNIT_SELF, BOW_FAN_ONCE, -1)
-        ELSE
-            CALL(pm64SetAnim, BTL_UNIT_SELF, BOW_FAN_BACK, -1)
-        END_IF
-        CALL(btlevtcmd_GetPos, LW(3), LW(0), LW(1), LW(2))
-        CALL(pm64Fx, 18, LW(3), 0)
-        CALL(evt_snd_sfxon, STRING("SOUND_BOW_FAN_SMACK|SFX_BTL_CHUCHURINA_ATTACK2"), 0)
-    ELSE
-        IF_INT_EQUAL(LW(0), 1)
-            CALL(pm64SetAnim, BTL_UNIT_SELF, BOW_SLAP_ONCE, -1)
-        ELSE
-            CALL(pm64SetAnim, BTL_UNIT_SELF, BOW_SLAP_BACK, -1)
-        END_IF
-        CALL(evt_snd_sfxon, STRING("SOUND_BOW_SMACK|SFX_BTL_CHUCHURINA_ATTACK1"), 0)
-    END_IF
-    WAIT_FRAMES(4)
-    CALL(btlevtcmd_SetScale, BTL_UNIT_SELF, FLOAT(1.0f), FLOAT(1.0f), FLOAT(1.0f))
-    CALL(evt_btl_camera_shake_h, 0, 2, 0, 12, 13)
-    /* (CheckDamage takes its flags as written, not a variable's value: one call for each. Every slap is a last
-     * hit, so the one that takes the target to 0 knocks it out, and the slaps stop there) */
-    IF_INT_EQUAL(LW(7), 0)
-        CALL(btlevtcmd_CheckDamage, BTL_UNIT_SELF, LW(3), LW(4), LW(12), DAMAGE_FLAG_LAST_HIT, LW(5))
-    ELSE
-        CALL(btlevtcmd_CheckDamage, BTL_UNIT_SELF, LW(3), LW(4), LW(12), DAMAGE_FLAG_LAST_HIT | DAMAGE_FLAG_AC_SUCCESS, LW(5))
-    END_IF
-    CALL(pm64UnitHp, LW(3), LW(0))
-    IF_INT_LESS_OR_EQUAL(LW(0), 0)
-        SET_VALUE(LW(10), LW(11))
-    END_IF
-    IF_INT_EQUAL(LW(13), 1)
-        /* Fan Smack: a whirl after each (8 PM64 frames, 144 degrees a frame; the last one twice) */
-        SET_VALUE(LW(0), 0)
-        LOOP(16)
-            ADD(LW(0), 72)
-            CALL(btlevtcmd_SetRotate, BTL_UNIT_SELF, 0, LW(0), 0)
-            WAIT_FRAMES(1)
-        END_LOOP
-        IF_INT_GREATER_OR_EQUAL(LW(11), LW(10))
-            LOOP(16)
-                ADD(LW(0), 36)
-                CALL(btlevtcmd_SetRotate, BTL_UNIT_SELF, 0, LW(0), 0)
-                WAIT_FRAMES(1)
-            END_LOOP
-        END_IF
-        CALL(btlevtcmd_SetRotate, BTL_UNIT_SELF, 0, 0, 0)
-    ELSE
-        WAIT_FRAMES(16)
-    END_IF
-    IF_INT_LESS(LW(11), LW(10))
-        CALL(pm64SetAnim, BTL_UNIT_SELF, BOW_IDLE, -1)
-        GOTO(10)
-    END_IF
-    LABEL(20)
-    IF_INT_GREATER_OR_EQUAL(LW(7), 1)
-        CALL(btlevtcmd_GetResultPrizeLv, LW(3), 0, LW(6))
-        CALL(btlevtcmd_GetHitPos, LW(3), LW(4), LW(0), LW(1), LW(2))
-        CALL(btlevtcmd_ACSuccessEffect, LW(6), LW(0), LW(1), LW(2))
-        CALL(btlevtcmd_AudienceDeclareACResult, LW(12), LW(6))
-    ELSE
-        CALL(btlevtcmd_AudienceDeclareACResult, LW(12), -1)
-    END_IF
-    /* (the Stylish: a press as the last slap's swing ends) */
-    PM64_STYLISH_ARM(6, 12)
-    WAIT_FRAMES(20)
-    PM64_STYLISH_GET
-    CALL(pm64SetAnim, BTL_UNIT_SELF, BOW_IDLE, -1)
-    CALL(evt_audience_ap_recovery)
-    CALL(btlevtcmd_InviteApInfoReport)
-    LABEL(95)
-    BOW_HOME
-    PM64_END
-EVT_END()
-
-/* Outta Sight (PM64 battle_partner_bow outtaSight; hidePlayer at the next turn's start). No command: she rises
- * a little turning round (10 frames), flies over to Mario in an arc (20, 30 up), turns back and fades to 105
- * on her way down over him (Mario + (-10, 20) by his size); Mario fades to 105 too. Then, through the enemies'
- * turn, every attack at him misses (TTYD's Invisible) and she can't be reached (veiled). As the next turn
- * starts, the two fade back in (by 5 a frame from 105) and she flies home; that turn is hers no more (PM64's
- * PARTNER_TURN_USED: Veil's skipped turn here). Used before Mario's own act, Mario can't act this turn either.
+/* Outta Sight. No command: she rises a little turning round (10 frames), flies over to Mario in an arc (20, 30
+ * up), turns back and fades to 105 on her way down over him (Mario + (-10, 20) by his size); Mario fades to 105
+ * too. Then, through the enemies' turn, every attack at him misses (TTYD's Invisible) and she can't be reached
+ * (veiled). As the next turn starts, the two fade back in (by 5 a frame from 105) and she flies home; that turn
+ * is hers no more (Veil's skipped turn here). Used before Mario's own act, Mario can't act this turn either.
  * sBowRest*: the event that waits for the next turn (it outlives her move). */
-static int sBowRestUnit = -1;
-static int sBowRestEvtId = -1;
-static int sBowRestTurn;
+static int sBowRestUnit PORT_STATE_DATA = -1;
+static int sBowRestEvtId PORT_STATE_DATA = -1;
+static int sBowRestTurn PORT_STATE_DATA;
 /* sBowHidden: Mario under her veil now; sBowOwnInvisible: his own Invisible turns from before (a Boo's Sheet), kept
  * when she lets him out; sBowHp: his HP as he went under (tests: nothing at him may land); sBowOutPending: Mario's
- * side waits for her to bring him out as the next turn starts (portPm64BowOutWait), PM64's hidePlayer first */
-static int sBowHidden;
-static int sBowOwnInvisible;
-static int sBowHp;
-static int sBowOutPending;
-static int sBowOutWaited;
+ * side waits for her to bring him out as the next turn starts (portPm64BowOutWait) */
+static int sBowHidden PORT_STATE_DATA;
+static int sBowOwnInvisible PORT_STATE_DATA;
+static int sBowHp PORT_STATE_DATA;
+static int sBowOutPending PORT_STATE_DATA;
+static int sBowOutWaited PORT_STATE_DATA;
 
 int portPm64DrawVeiled(const void* u) {
     const BattleUnit* unit = (const BattleUnit*)u;
@@ -6416,7 +6117,7 @@ int portPm64DrawVeiled(const void* u) {
 }
 
 /* pm64BowHide(on): Mario hidden (Invisible until the next turn starts) or out again; on 1 also ends Mario's
- * turn when he hasn't acted yet (PM64: playerCantMove while Outta Sight is up) */
+ * turn when he hasn't acted yet (in PM64 he can't act while Outta Sight is up) */
 static USER_FUNC(pm64BowHide) {
     BattleWork* wp = _battleWorkPointer;
     BattleUnit* mario = wp != NULL ? BattleGetMarioPtr(wp) : NULL;
@@ -6494,11 +6195,10 @@ static USER_FUNC(pm64BowOutDone) {
     return EVT_RETURN_DONE;
 }
 
-/* pm64MarioCrouch(on): PM64's outtaSight puts Mario in ANIM_Mario1_Crouch under her (unless he can't move:
- * IsPlayerImmobile) and hidePlayer gives him his idle back once she is home. TTYD's closest pose is the crouch
- * before a spring (M_P_1, holding its crouched last frame: the field's Outta Sight uses it too); off: his stay pose
- * from the table again, only if it was put on here. */
-static int sMarioCrouched;
+/* pm64MarioCrouch(on): in Paper Mario he crouches under her (unless he can't move) and stands up again once she
+ * is home. TTYD's closest pose is the crouch before a spring (M_P_1, holding its crouched last frame: the field's
+ * Outta Sight uses it too); off: his stay pose from the table again, only if it was put on here. */
+static int sMarioCrouched PORT_STATE_DATA;
 
 /* out of battle (pm64MovesFrame): Outta Sight's record of Mario let go. A battle that ended with him under her veil
  * (the last foe gone on its own turn) left it set, and the next battle's Outta Sight then skipped noting his own
@@ -6532,7 +6232,7 @@ static USER_FUNC(pm64MarioCrouch) {
         BtlUnit_SetAnim(part, "M_P_1");
         sMarioCrouched = 1;
         if (pm64Log()) {
-            printf("[pm64] Bow: Mario crouches under her (M_P_1, PM64's Crouch)\n");
+            printf("[pm64] Bow: Mario crouches under her (M_P_1)\n");
             fflush(stdout);
         }
     } else if (sMarioCrouched) {
@@ -6625,63 +6325,8 @@ static USER_FUNC(pm64BowRestWait) {
     return EVT_RETURN_DONE;
 }
 
-/* PM64's hidePlayer: wait 20, then both fade in from 105 (Mario 10 frames later) and she flies home (20) */
-static EVT_BEGIN(sBowRestEvt)
-    CALL(pm64BowRestWait, 0, LW(0), LW(10))
-    IF_INT_EQUAL(LW(0), 0)
-        CALL(pm64BowHide, 0)
-        CALL(pm64MarioCrouch, 0)
-        RETURN
-    END_IF
-    WAIT_FRAMES(40)
-    CALL(evt_snd_sfxon, STRING("SOUND_BOW_APPEAR|SFX_STG4_TELESA_APPEAR1"), 0)
-    BEGIN_INLINE_EVENT
-        WAIT_FRAMES(20)
-        CALL(pm64BowHide, 0)
-        CALL(btlevtcmd_SetAlpha, -3, 1, 210) /* (Invisible's half: 105, where PM64's fade starts) */
-        WAIT_FRAMES(1)
-        CALL(btlevtcmd_SetAlpha, -3, 1, 105)
-        SET_VALUE(LW(1), 105)
-        LOOP(60)
-            ADD(LW(1), 2)
-            IF_INT_GREATER(LW(1), 255)
-                SET_VALUE(LW(1), 255)
-            END_IF
-            CALL(btlevtcmd_SetAlpha, -3, 1, LW(1))
-            WAIT_FRAMES(1)
-        END_LOOP
-        CALL(btlevtcmd_SetAlpha, -3, 1, 255)
-        CALL(pm64MarioCrouch, 0) /* (PM64's RestorePlayerIdleAnimations; once he is solid again) */
-    END_INLINE_EVENT
-    BEGIN_INLINE_EVENT
-        SET_VALUE(LW(1), 105)
-        LOOP(60)
-            ADD(LW(1), 2)
-            IF_INT_GREATER(LW(1), 255)
-                SET_VALUE(LW(1), 255)
-            END_IF
-            CALL(btlevtcmd_SetAlpha, LW(10), 1, LW(1))
-            WAIT_FRAMES(1)
-        END_LOOP
-        CALL(btlevtcmd_SetAlpha, LW(10), 1, 255)
-    END_INLINE_EVENT
-    CALL(pm64SetAnim, LW(10), BOW_RUN, -1)
-    CALL(btlevtcmd_GetHomePos, LW(10), LW(0), LW(1), LW(2))
-    CALL(pm64Fly, LW(10), LW(0), LW(1), LW(2), 40, 0, 1)
-    CALL(pm64SetAnim, LW(10), -1, -1)
-    CALL(btlevtcmd_ResetFaceDirection, LW(10))
-    WAIT_FRAMES(45) /* (he is solid and standing again first) */
-    CALL(pm64BowOutDone)
-    /* her turn this round is used: veiled until it comes, then plain again */
-    CALL(pm64BowRestWait, 1, LW(0), LW(10))
-    IF_INT_EQUAL(LW(0), 0)
-        RETURN
-    END_IF
-    CALL(btlevtcmd_OffAttribute, LW(10), UNIT_ATTR_VEILED)
-    CALL(btlevtcmd_SetUnitWork, LW(10), UW_VIVIAN_VEIL_TURNS, 0)
-    CALL(btlevtcmd_SetAlpha, LW(10), 1, 255)
-    RETURN
-EVT_END()
+static USER_FUNC(pm64BowRestStart);
+#include "pm64_moves/bow_moves.inc" /* her four scripts */
 
 /* pm64BowRestStart: the rest's watch, an event of its own (one at a time) */
 static USER_FUNC(pm64BowRestStart) {
@@ -6692,255 +6337,13 @@ static USER_FUNC(pm64BowRestStart) {
         e = evtEntry(sBowRestEvt, 10, 0);
         sBowRestEvtId = e != NULL ? e->eventId : -1;
     }
-    /* (her row over Mario, Walk, outlives the move: the rest's from now, dropped if it ends early) */
+    /* (her row over Mario, 2, outlives the move: the rest's from now, dropped if it ends early) */
     i = forcedSlot(evtUnit(event, BTL_UNIT_SELF), 0);
     if (i >= 0 && sBowRestEvtId >= 0) {
         sForced[i].owner = sBowRestEvtId;
     }
     return EVT_RETURN_DONE;
 }
-
-static EVT_BEGIN(sOuttaSightEvt)
-    SET_VALUE(LW(3), -3)
-    CALL(btlevtcmd_GetBodyId, LW(3), LW(4))
-    CALL(btlevtcmd_CommandGetWeaponAddress, BTL_UNIT_SELF, LW(12))
-    CALL(btlevtcmd_CommandPayWeaponCost, BTL_UNIT_SELF)
-    CALL(btlevtcmd_RunDataEventChild, BTL_UNIT_SELF, 7)
-    CALL(evt_btl_camera_set_mode, 0, 7)
-    CALL(evt_btl_camera_set_homing_unit, 0, BTL_UNIT_SELF, LW(3))
-    CALL(evt_btl_camera_set_moveSpeedLv, 0, 1)
-    CALL(evt_btl_camera_set_zoom, 0, 260)
-    /* up a little, turning round */
-    CALL(pm64SetAnim, BTL_UNIT_SELF, BOW_RUN, -1)
-    BEGIN_INLINE_EVENT
-        CALL(btlevtcmd_GetPos, BTL_UNIT_SELF, LW(0), LW(1), LW(2))
-        ADD(LW(1), 5)
-        CALL(pm64Fly, BTL_UNIT_SELF, LW(0), LW(1), LW(2), 20, 0, 1)
-    END_INLINE_EVENT
-    SET_VALUE(LW(0), 0)
-    LOOP(20)
-        ADD(LW(0), 9)
-        CALL(btlevtcmd_SetRotate, BTL_UNIT_SELF, 0, LW(0), 0)
-        WAIT_FRAMES(1)
-    END_LOOP
-    WAIT_FRAMES(20)
-    /* over to Mario, in an arc */
-    CALL(btlevtcmd_GetPos, LW(3), LW(0), LW(1), LW(2))
-    CALL(btlevtcmd_FaceDirectionSub, BTL_UNIT_SELF, LW(0), 30)
-    ADD(LW(1), 30)
-    CALL(pm64Fly, BTL_UNIT_SELF, LW(0), LW(1), LW(2), 40, 30, 1)
-    /* turning back and fading as she comes down over him */
-    BEGIN_INLINE_EVENT
-        SET_VALUE(LW(0), 180)
-        LOOP(20)
-            SUBTRACT(LW(0), 9)
-            CALL(btlevtcmd_SetRotate, BTL_UNIT_SELF, 0, LW(0), 0)
-            WAIT_FRAMES(1)
-        END_LOOP
-    END_INLINE_EVENT
-    BEGIN_INLINE_EVENT
-        SET_VALUE(LW(0), 255)
-        LOOP(60)
-            SUBTRACT(LW(0), 2)
-            IF_INT_LESS(LW(0), 105)
-                SET_VALUE(LW(0), 105)
-            END_IF
-            CALL(btlevtcmd_SetAlpha, BTL_UNIT_SELF, 1, LW(0))
-            WAIT_FRAMES(1)
-        END_LOOP
-        CALL(btlevtcmd_SetAlpha, BTL_UNIT_SELF, 1, 105)
-    END_INLINE_EVENT
-    CALL(btlevtcmd_GetPos, LW(3), LW(0), LW(1), LW(2))
-    CALL(btlevtcmd_FaceDirectionSub, BTL_UNIT_SELF, LW(0), 10)
-    ADD(LW(1), 20)
-    ADD(LW(2), 5)
-    CALL(pm64SetAnim, BTL_UNIT_SELF, BOW_WALK, -1)
-    CALL(pm64Fly, BTL_UNIT_SELF, LW(0), LW(1), LW(2), 40, 0, 0)
-    CALL(btlevtcmd_SetRotate, BTL_UNIT_SELF, 0, 0, 0)
-    /* Mario crouches and fades under her */
-    CALL(pm64MarioCrouch, 1)
-    CALL(evt_snd_sfxon, STRING("SOUND_BOW_VANISH|SFX_BTL_VIVIAN_SHADOW1_2"), 0)
-    SET_VALUE(LW(0), 255)
-    LOOP(30)
-        SUBTRACT(LW(0), 5)
-        CALL(btlevtcmd_SetAlpha, -3, 1, LW(0))
-        WAIT_FRAMES(1)
-    END_LOOP
-    /* (TTYD's Invisible halves him: 210 at half is PM64's 105) */
-    CALL(pm64BowHide, 1)
-    CALL(pm64BowRestStart)
-    CALL(btlevtcmd_SetAlpha, -3, 1, 210)
-    CALL(btlevtcmd_OnAttribute, BTL_UNIT_SELF, UNIT_ATTR_VEILED)
-    CALL(btlevtcmd_SetUnitWork, BTL_UNIT_SELF, UW_VIVIAN_VEIL_TURNS, 2)
-    CALL(btlevtcmd_AudienceDeclareACResult, LW(12), -1)
-    WAIT_FRAMES(30)
-    PM64_CAM_STAGE
-    CALL(evt_audience_ap_recovery)
-    CALL(btlevtcmd_InviteApInfoReport)
-    CALL(btlevtcmd_StartWaitEvent, BTL_UNIT_SELF)
-    RETURN
-EVT_END()
-
-/* Spook (PM64 battle_partner_bow spook): she floats forward and up (+40, +10; 20 PM64 frames) and, while the
- * stick is flicked left (the same meter, 87 frames, 100 at the top), conceals herself, shivering harder near
- * the end; then the scare: SpookLoop, fading to 105, swelling by 0.3 to 0.7 a frame for 5 frames by how full
- * the meter was, then throbbing; each enemy may flee (PM64's fear: the meter's % as the chance, through each
- * enemy's own resistance; a full meter a Nice); she shrinks back, opaque again, and flies home. */
-static EVT_BEGIN(sSpookEvt)
-    PM64_BEGIN(PM64_ALL)
-    SET_VALUE(LW(9), 174)
-    BOW_AC_FLICK
-    CALL(pm64AcMeter, 87, 850) /* (PM64's spook meter) */
-    WAIT_FRAMES(20)
-    PM64_CAM_SELF
-    CALL(evt_btl_camera_set_zoom, 0, 300)
-    CALL(pm64SetAnim, BTL_UNIT_SELF, BOW_RUN, -1)
-    CALL(btlevtcmd_GetPos, BTL_UNIT_SELF, LW(0), LW(1), LW(2))
-    CALL(btlevtcmd_FaceDirectionAdd, BTL_UNIT_SELF, LW(0), 40)
-    ADD(LW(1), 10)
-    CALL(pm64Fly, BTL_UNIT_SELF, LW(0), LW(1), LW(2), 40, 0, 1)
-    WAIT_FRAMES(30)
-    BEGIN_INLINE_EVENT
-        WAIT_FRAMES(148)
-        LOOP(8)
-            CALL(btlevtcmd_SetDispOffset, BTL_UNIT_SELF, 1, 0, 0)
-            WAIT_FRAMES(2)
-            CALL(btlevtcmd_SetDispOffset, BTL_UNIT_SELF, -1, 0, 0)
-            WAIT_FRAMES(2)
-        END_LOOP
-        LOOP(7)
-            CALL(btlevtcmd_SetDispOffset, BTL_UNIT_SELF, 2, 0, 0)
-            WAIT_FRAMES(2)
-            CALL(btlevtcmd_SetDispOffset, BTL_UNIT_SELF, -2, 0, 0)
-            WAIT_FRAMES(2)
-        END_LOOP
-        LOOP(8)
-            CALL(btlevtcmd_SetDispOffset, BTL_UNIT_SELF, 3, 0, 0)
-            WAIT_FRAMES(2)
-            CALL(btlevtcmd_SetDispOffset, BTL_UNIT_SELF, -3, 0, 0)
-            WAIT_FRAMES(2)
-        END_LOOP
-        CALL(btlevtcmd_SetDispOffset, BTL_UNIT_SELF, 0, 0, 0)
-    END_INLINE_EVENT
-    CALL(btlevtcmd_StartAC, 1)
-    CALL(pm64SetAnim, BTL_UNIT_SELF, BOW_CONCEAL, -1)
-    /* the camera closes in as she gathers herself (PM64: 20 nearer each tenth of the meter) */
-    SET_VALUE(LW(9), 300)
-    LOOP(9)
-        WAIT_FRAMES(20)
-        CALL(evt_btl_camera_set_zoom, 0, LW(9))
-        SUBTRACT(LW(9), 15)
-    END_LOOP
-    CALL(btlevtcmd_ResultAC)
-    CALL(btlevtcmd_AcGetOutputParam, 1, LW(14))
-    CALL(btlevtcmd_StopAC)
-    CALL(btlevtcmd_SetDispOffset, BTL_UNIT_SELF, 0, 0, 0)
-    /* the scare */
-    CALL(pm64SetAnim, BTL_UNIT_SELF, BOW_SPOOK_LOOP, -1)
-    CALL(evt_btl_camera_set_zoom, 0, 300)
-    CALL(evt_btl_camera_shake_h, 0, 4, 0, 20, 13)
-    BEGIN_INLINE_EVENT
-        SET_VALUE(LW(0), 255)
-        LOOP(30)
-            SUBTRACT(LW(0), 5)
-            CALL(btlevtcmd_SetAlpha, BTL_UNIT_SELF, 1, LW(0))
-            WAIT_FRAMES(1)
-        END_LOOP
-    END_INLINE_EVENT
-    CALL(btlevtcmd_snd_se, BTL_UNIT_SELF, STRING("SOUND_BOW_SPOOK|SFX_ITEM_HORROR1"), EVT_NULLPTR, 0, EVT_NULLPTR)
-    /* swelling by how full the meter was: 1 + 5 x 0.3 .. 0.7 */
-    SWITCH(LW(14))
-        CASE_LESS_OR_EQUAL(20)
-        SET_FLOAT_VALUE(LW(13), FLOAT(0.15f))
-        CASE_LESS_OR_EQUAL(40)
-        SET_FLOAT_VALUE(LW(13), FLOAT(0.2f))
-        CASE_LESS_OR_EQUAL(60)
-        SET_FLOAT_VALUE(LW(13), FLOAT(0.25f))
-        CASE_LESS_OR_EQUAL(80)
-        SET_FLOAT_VALUE(LW(13), FLOAT(0.3f))
-        CASE_DEFAULT
-        SET_FLOAT_VALUE(LW(13), FLOAT(0.35f))
-    END_SWITCH
-    SET_FLOAT_VALUE(LW(8), FLOAT(1.0f))
-    LOOP(10)
-        ADD_FLOAT(LW(8), LW(13))
-        CALL(btlevtcmd_SetScale, BTL_UNIT_SELF, LW(8), LW(8), LW(8))
-        WAIT_FRAMES(1)
-    END_LOOP
-    SET_FLOAT_VALUE(LW(11), LW(8))
-    BEGIN_INLINE_EVENT
-        LOOP(5)
-            LOOP(6)
-                SUBTRACT_FLOAT(LW(11), FLOAT(0.115f))
-                CALL(btlevtcmd_SetScale, BTL_UNIT_SELF, LW(11), LW(11), LW(11))
-                WAIT_FRAMES(1)
-            END_LOOP
-            LOOP(6)
-                ADD_FLOAT(LW(11), FLOAT(0.115f))
-                CALL(btlevtcmd_SetScale, BTL_UNIT_SELF, LW(11), LW(11), LW(11))
-                WAIT_FRAMES(1)
-            END_LOOP
-        END_LOOP
-    END_INLINE_EVENT
-    /* (bow.c spook: EFFECT_ENERGY_IN_OUT twice on her, 32 up, as she swells) */
-    CALL(pm64Fx, 20, BTL_UNIT_SELF, 32)
-    WAIT_FRAMES(30)
-    /* each enemy: the fear (PM64: the meter's % as the chance) */
-    CALL(pm64StatusWeapon, LW(12), 3, LW(14))
-    SET_VALUE(LW(15), 0)
-    LABEL(10)
-    CALL(btlevtcmd_PreCheckDamage, BTL_UNIT_SELF, LW(3), LW(4), LW(12), DAMAGE_FLAG_LAST_HIT, LW(5))
-    IF_INT_EQUAL(LW(5), 1)
-        IF_INT_GREATER_OR_EQUAL(LW(14), 100)
-            CALL(btlevtcmd_CheckDamage, BTL_UNIT_SELF, LW(3), LW(4), LW(12), DAMAGE_FLAG_LAST_HIT | DAMAGE_FLAG_AC_SUCCESS, LW(5))
-            ADD(LW(15), 1)
-        ELSE
-            CALL(btlevtcmd_CheckDamage, BTL_UNIT_SELF, LW(3), LW(4), LW(12), DAMAGE_FLAG_LAST_HIT, LW(5))
-        END_IF
-    ELSE
-        PM64_AVOID
-    END_IF
-    WAIT_FRAMES(10)
-    CALL(btlevtcmd_GetSelectNextEnemy, LW(3), LW(4))
-    IF_INT_NOT_EQUAL(LW(3), -1)
-        GOTO(10)
-    END_IF
-    IF_INT_GREATER(LW(15), 0)
-        CALL(btlevtcmd_GetResultPrizeLv, BTL_UNIT_NONE, 0, LW(7))
-        CALL(btlevtcmd_GetPos, BTL_UNIT_SELF, LW(0), LW(1), LW(2))
-        ADD(LW(1), 30)
-        CALL(btlevtcmd_ACSuccessEffect, LW(7), LW(0), LW(1), LW(2))
-        CALL(btlevtcmd_AudienceDeclareACResult, LW(12), LW(7))
-    ELSE
-        CALL(btlevtcmd_AudienceDeclareACResult, LW(12), -1)
-    END_IF
-    PM64_CAM_STAGE
-    /* (the Stylish: a press as the scare peaks) */
-    PM64_STYLISH_ARM(20, 12)
-    WAIT_FRAMES(60)
-    PM64_STYLISH_GET
-    BEGIN_INLINE_EVENT
-        SET_VALUE(LW(0), 105)
-        LOOP(30)
-            ADD(LW(0), 5)
-            CALL(btlevtcmd_SetAlpha, BTL_UNIT_SELF, 1, LW(0))
-            WAIT_FRAMES(1)
-        END_LOOP
-        CALL(btlevtcmd_SetAlpha, BTL_UNIT_SELF, 1, 255)
-    END_INLINE_EVENT
-    LOOP(10)
-        SUBTRACT_FLOAT(LW(8), LW(13))
-        CALL(btlevtcmd_SetScale, BTL_UNIT_SELF, LW(8), LW(8), LW(8))
-        WAIT_FRAMES(1)
-    END_LOOP
-    CALL(btlevtcmd_SetScale, BTL_UNIT_SELF, FLOAT(1.0f), FLOAT(1.0f), FLOAT(1.0f))
-    CALL(pm64SetAnim, BTL_UNIT_SELF, BOW_RUN, -1)
-    CALL(btlevtcmd_GetHomePos, BTL_UNIT_SELF, LW(0), LW(1), LW(2))
-    CALL(pm64Fly, BTL_UNIT_SELF, LW(0), LW(1), LW(2), 30, 0, 1)
-    CALL(evt_audience_ap_recovery)
-    CALL(btlevtcmd_InviteApInfoReport)
-    PM64_END
-EVT_END()
 
 /* tests: TTYD_PM64_LOG=1 (as pm64_field_pc.c's) */
 static int pm64Log(void) {
@@ -7053,9 +6456,8 @@ static MoveMap sMoves[] = {
     {PM64_PARTNER_WATT, &partyWeapon_ChuchurinaKiss, 2, {0}, 0, NULL, BUFF_ATK_MARIO, sTurboChargeEvt, &sPm64HelpLights, 0},
     /* Belly Flop: Shade Fist's weapon, the port's leap and flop */
     {PM64_PARTNER_SUSHIE, &partyWeapon_VivianNormalAttack, 0, {1, 3, 2, 4, 3, 5}, FX_JUMP, NULL, BUFF_NONE, sBellyFlopEvt, &partyWeapon_NokotarouKouraAttack, 0},
-    /* Squirt: Infatuate's slot on Shade Fist's weapon (one enemy), the port's jet of water; PM64's hold-and-tap meter on
-       Tease's gauge and text, its bands' damage (sushie.c N(GetSquirtDamage): 3 up to 5 / 6 / 7 by rank:
-       sushieSquirtDamage) */
+    /* Squirt: Infatuate's slot on Shade Fist's weapon (one enemy), the port's jet of water; PM64's hold-and-tap
+     * meter on Tease's gauge and text, its bands' damage (3 up to 5 / 6 / 7 by rank: sushieSquirtDamage) */
     {PM64_PARTNER_SUSHIE, &partyWeapon_VivianCharmKissAttack, 1, {3, 5, 3, 6, 3, 7}, FX_WATER | FX_NO_CONTACT, &partyWeapon_VivianNormalAttack, BUFF_NONE,
      sSquirtEvt, &sPm64HelpFill, 0},
     /* Water Block: Veil's slot, the defense-up buff on Mario for PM64's turns (1 plus the lights caught), the port's
@@ -7064,7 +6466,7 @@ static MoveMap sMoves[] = {
     {PM64_PARTNER_SUSHIE, &partyWeapon_VivianShadowGuard, 2, {0}, 0, NULL, BUFF_DEF_MARIO, sWaterBlockEvt,
      &sPm64HelpLights, 0},
     /* Tidal Wave: Fiery Jinx's weapon and command, the port's wave; damage the buttons pressed (the script's
-       pm64GaugeDamage, PM64's N(EVS_Move_TidalWave) quality) */
+     * pm64GaugeDamage; PM64's goes by the meter's quality) */
     {PM64_PARTNER_SUSHIE, &partyWeapon_VivianMagicalPowder, 3, {1, 1, 1, 1, 1, 1}, FX_WATER | FX_NO_CONTACT, NULL, BUFF_NONE, sTidalWaveEvt},
     /* Bow's (wearBow): Smack on Shade Fist (1 a slap at every rank: PM64's Smack 1-3), Outta Sight on Veil,
        Spook on Fiery Jinx, Fan Smack on Infatuate, on Shade Fist's weapon (one enemy; 2 a slap) */
@@ -7379,9 +6781,9 @@ static void wear(MoveMap* m) {
     if (m->fx & FX_SHOCK) {
         w->element = ELEMENT_ELECTRIC;
         w->special |= SPECIAL_PIERCES_DEFENSE;
-        /* PM64 (dmg_partner.c): a shock attack never takes an electrified target's contact shock */
+        /* PM64: a shock attack never takes an electrified target's contact shock */
         w->counterResistFlags |= COUNTER_RESIST_ELECTRIC;
-        /* (Electro Dash: a spiky top or front doesn't prick Watt either: PM64's suppressed events) */
+        /* (Electro Dash: a spiky top or front doesn't prick Watt either, as in PM64) */
         w->counterResistFlags |= COUNTER_RESIST_TOP_SPIKY | COUNTER_RESIST_FRONT_SPIKY;
     }
     if (m->fx & FX_CONTACT) {
@@ -7391,8 +6793,8 @@ static void wear(MoveMap* m) {
     }
     if (m->fx & FX_JUMP) {
         w->special |= SPECIAL_FLIPS_SHELLED | SPECIAL_GROUNDS_WINGED;
-        /* PM64's jumps take a spiky top, not a spiky front (SUPPRESS_EVENT_SPIKY_FRONT): TTYD's own jumps'
-           (Goombella's Headbonk); Belly Flop's borrowed Shade Fist had it the other way round */
+        /* PM64's jumps take a spiky top, not a spiky front: TTYD's own jumps' (Goombella's Headbonk); Belly
+         * Flop's borrowed Shade Fist had it the other way round */
         w->counterResistFlags = COUNTER_RESIST_PREEMPTIVE_SPIKY | COUNTER_RESIST_FRONT_SPIKY;
     }
     if (m->fx & FX_BLAST) {
@@ -7490,7 +6892,7 @@ static void spriteDump(void) {
     }
     snprintf(path, sizeof(path), "%s/Mario1_player.pam", dir);
     sheetDump(portPm64PlayerSprite(PM64_PLAYER_MARIO1), path, 20, 2);
-    /* (the rest of Mario's player sprites the look draws from, rows of 10 pictures 6 frames apart: MarioB1 .. W3) */
+    /* (the rest of Mario's player sprites the look draws from, rows of 10 pictures 6 frames apart) */
     for (p = PM64_PLAYER_MARIO1 + 1; p <= PM64_PLAYER_MARIOW3; p++) {
         static const char* const kNames[] = {"Mario1_back", "MarioB1", "MarioB2", "MarioB3", "MarioW1", "MarioW1_back",
                                              "MarioW2", "MarioW3"};
@@ -7551,13 +6953,13 @@ static void shellFx(void) {
  * Everything else of the hosts' is the same for all of them (no HP bar, guard cover) or belongs to their moves
  * (Shell Shield, Veil), which the PM64 moves replace. Draw-free; the battle's own state, from the partner
  * setting every game of a session shares (online too).
- * - The other way round, Watt has a trait Ms. Mowz lacks: PM64's DefenseTable gives her ELEMENT_SHOCK 99, so
- *   electric attacks (lightning, Thunder Rage) do her no damage: TTYD's immune defence attribute (2) for the
- *   electric element. (She is the only PM64 partner with any element entry; the rest are ELEMENT_NORMAL 0.) */
+ * - The other way round, Watt has a trait Ms. Mowz lacks: in Paper Mario electric attacks (lightning, Thunder
+ *   Rage) do her no damage: TTYD's immune defence attribute (2) for the electric element. (She is the only PM64
+ *   partner with such a trait.) */
 static void hostRules(void) {
     static BattleUnitDefense sNoDefense; /* (all 0) */
     static BattleUnitDefense* sKoopsDefense;
-    static BattleUnitDefenseAttr sWattAttr = {{0, 0, 0, 0, 2}}; /* (ELEMENT_ELECTRIC immune) */
+    static BattleUnitDefenseAttr sWattAttr = {{0, 0, 0, 0, 2}}; /* (immune to electricity) */
     BattleWork* wp = _battleWorkPointer;
     int i;
     if (wp == NULL || gp == NULL || !gp->inBattle) {
@@ -7820,11 +7222,11 @@ static int selectedMove(void) {
     return -1;
 }
 
-/* PM64 (1A5830.c): an enemy that touches Watt (ACTOR_EVENT_FLAG_ELECTRIFIED) is shocked for 1 and its hit still
- * lands; not one with Static (TTYD's Electric status: BattleCheckCounter's own check) nor, here, one immune to
- * electricity. Contact only: a weapon that resists the electric counter (lightning, projectiles) passes. */
+/* PM64: an enemy that touches Watt is shocked for 1 and its hit still lands; not one with Static (TTYD's Electric
+ * status: BattleCheckCounter's own check) nor, here, one immune to electricity. Contact only: a weapon that
+ * resists the electric counter (lightning, projectiles) passes. */
 static BattleUnit* sShocked; /* (tests: the one shocked last and its HP then, for the hit log) */
-static int sShockedHp;
+static int sShockedHp PORT_STATE_DATA;
 int portPm64ShockingBody(BattleUnit* attacker, BattleUnit* target, const BattleWeapon* weapon) {
     const BattleUnitPart* main;
     int attr, shock;

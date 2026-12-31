@@ -1,11 +1,11 @@
 /* The Paper Mario 64 partners following Mario in the field (port/include/port/pm64.h).
  *
- * Each PM64 partner rides on its host's party entry (pm64_partner_pc.c's kWho): the host's follow runs as ever, and
- * the host's model is drawn as the PM64 partner. That gave each one its host's way of moving, not its own: Watt
- * walked the ground as Ms. Mowz (and stopped to sniff with Mowz's pose wherever Mowz finds something), Parakarry
- * walked as Yoshi, Sushie floated as Vivian, and Bow floated as Vivian with no lift or bob. Here each moves as PM64
- * moves it (src/world/partner/<name>.c: partner_walking_* for Goombario, Kooper, Bombette and Sushie;
- * partner_flying_* for Parakarry, Bow, Watt and Lakilester), through TTYD's own follow of that kind:
+ * Each PM64 partner rides on its host's party entry (pm64_partner_pc.c's kWho): the host's follow runs as ever,
+ * and the host's model is drawn as the PM64 partner. That gave each one its host's way of moving, not its own:
+ * Watt walked the ground as Ms. Mowz (and stopped to sniff with Mowz's pose wherever Mowz finds something),
+ * Parakarry walked as Yoshi, Sushie floated as Vivian, and Bow floated as Vivian with no lift or bob. Here each
+ * moves as PM64 moves it (Goombario, Kooper, Bombette and Sushie walk; Parakarry, Bow, Watt and Lakilester fly),
+ * through TTYD's own follow of that kind:
  *
  *   - Fliers follow with Flurrie's own follow (cloud_move: partyMoveFlyInit, partyFlyMain; party_motion.c's fly
  *     motions, her 30-unit stay distance, 8 in a door's walk, her off-screen and appear rules: portPm64FollowFlies).
@@ -35,7 +35,7 @@
 #include "party/party_move.h"
 #include "system.h"
 
-/* how each PM64 partner moves (the decomp's world partner files) */
+/* how each PM64 partner moves */
 enum { KIND_HOST, KIND_WALK, KIND_FLY };
 static const signed char kKind[PM64_PARTNER_COUNT] = {
     KIND_HOST,
@@ -172,7 +172,7 @@ static struct {
     PartyEntry* party;
     char map[16];
     float lift, phase;
-} sHover[PORT_PARTY_SLOTS];
+} sHover[PORT_PARTY_SLOTS] PORT_STATE_DATA;
 
 static float hoverTarget(const PartyEntry* party, int pm) {
     if (pm <= 0 || party->moveKind != 1 || kKind[pm] != KIND_FLY || gp->inBattle) {

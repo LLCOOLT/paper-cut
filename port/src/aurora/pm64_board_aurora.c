@@ -1,11 +1,12 @@
 /* The Paper Mario 64 boss list's board (port/include/port/pm64_media.h): a signboard at the Star Haven corner of
  * Rogueport's plaza (gor_01), in the corner's back row west of Rowf, with a ROM linked (not online or in a
- * replay), once the prologue is over. Read, it lists Paper Mario's eleven boss fights (the Koopa Bros.' rematch
- * after their first: portPm64FightAt; two pages of six and five, with the page turn and Never mind: the game's
+ * replay), once the prologue is over. Read, it lists Paper Mario's twelve boss fights (the Koopa Bros.' rematch
+ * after their first: portPm64FightAt; two pages of six, with the page turn and Never mind: the game's
  * select windows hold eight rows), each marked beaten or with the partner it brings ("Beat their boss"), then
  * asks for a loadout; the fight is the settings page's list's (portModePm64Fight): then back to the board.
  * In Star Haven it also stands for Super Paper Mario's or Sticker Star's bosses alone (no ROM), and read there it
  * first says which of theirs comes next and after which chapter (haven_rivals_aurora.c), or that all have come. */
+#include "port/open_world.h"
 #include "port/world_npc_clear.h"
 #include "port/haven_rivals.h"
 #include "port/hook_list.h"
@@ -306,7 +307,7 @@ EVT_END()
 
 /* (in Star Haven also for Super Paper Mario's or Sticker Star's bosses alone, no ROM: its line says who comes next) */
 static int boardOn(const char* map) {
-    return (portPm64BossesReady() && swByteGet(0) >= STORY_STG1_00_PETAL_MEADOWS) ||
+    return (portPm64BossesReady() && portStoryReached(STORY_STG1_00_PETAL_MEADOWS)) ||
            (strcmp(map, "gor_01") != 0 && (portSpmBossesHaven() || portSsBossesHaven()));
 }
 

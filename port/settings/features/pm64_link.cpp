@@ -41,6 +41,7 @@
 
 extern "C" void portSettingsOpenAt(const char* tab); // settings_ui.cpp: the page open on a tab
 extern "C" int seqGetSeq(void); // seqdrv.c (2 the field: SEQ_GAME)
+extern "C" void portCoopNotice(const char* english); // second_player_pc.c: a notice over the picture (translated)
 
 namespace {
 
@@ -213,8 +214,9 @@ void refuse(const char* english) {
 void finish(Read& r);
 
 void linkPath(const std::string& path) {
-  if (portStateSyncLinked()) {
-    refuse(kOnline); // (everyone in a session agreed on the partners: one player's link can't change them)
+  if (ssNetWordHeld()) {
+    refuse(kOnline); // (everyone in a session agreed on the partners: one player's link can't change them. Nor while a
+                     // host keeps a dropped player's place: unlinked then, his game had the partners and the host's none)
     return;
   }
   if (sReading) {
@@ -241,7 +243,7 @@ void finish(Read& r) {
   if (!r.prepared) {
     prepare(r); // (the thread-less fallback)
   }
-  if (portStateSyncLinked()) {
+  if (ssNetWordHeld()) {
     if (r.version != PM64_NONE) {
       portPm64LinkDiscard();
     }
@@ -263,7 +265,9 @@ void finish(Read& r) {
         sShort = text;
         sOutcome = kChangedShort;
       } else {
-        sShort = portTr(kUnknown);
+        const char* advice = portYourGamesAdvice(r.path.c_str(), PORT_GAME_PM64);
+        sShort = portTr(advice != nullptr ? advice : kUnknown);
+        sOutcome = advice != nullptr ? advice : sOutcome;
       }
       sMessage = sShort + (sha != nullptr ? std::string(" (") + sha + ")" : std::string());
     } else {
@@ -300,7 +304,9 @@ void work() {
       portIosPickedDone(r.path.c_str()); // (the picker's copy in tmp/: read, so gone; the cache has it)
 #endif
       if (r.err != nullptr) {
-        refuse(r.err);
+        // (what it is instead, when it's known: an archive, another game's file)
+        const char* advice = r.err != kUnreadable ? portYourGamesAdvice(r.path.c_str(), PORT_GAME_PM64) : nullptr;
+        refuse(advice != nullptr ? advice : r.err);
       } else {
         finish(r);
       }
@@ -327,7 +333,7 @@ void work() {
 
 // Unlink, but not online (see linkPath)
 const char* unlinkRom() {
-  if (portStateSyncLinked()) {
+  if (ssNetWordHeld()) {
     refuse(kOnline);
     return kOnline;
   }
@@ -643,6 +649,11 @@ void joinSet(int v) {
       *p = value;
     }
   };
+  const int* on = portSettingsFind("pm64_partners");
+  if (on != nullptr && (*on != 0) != (v > 0) && portPm64Linked() != PM64_NONE && ssNetWordHeld()) {
+    // (what every game agreed on holds until then: portPm64PartnersActive)
+    portCoopNotice("Paper Mario 64 partners: changed once the session is over.");
+  }
   set("pm64_partners", v > 0 ? 1 : 0);
   if (v == 0) {
     return;

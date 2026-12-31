@@ -8,7 +8,6 @@
 #include "port/peach_hair.h"
 #include "port/cosmetics.h"
 #include "port/platform.h"
-#include "port/remake_3d.h"
 #include "port/settings.h"
 #include "driver/animdrv.h"
 
@@ -58,13 +57,9 @@ void portPeachHairPlayerEnd(void) {
 }
 
 /* wanted now: Ponytail as the player who plays her here chose it (this player's setting, or, playing together,
-   the one who plays Peach's: their look's), and her GameCube model drawn (the remake look's models have clips of
-   their own) */
+   the one who plays Peach's: their look's) */
 static int wanted(void) {
     int player = sPlayer;
-    if (portRemakeModelsOn()) {
-        return 0;
-    }
     if (player == 0) {
         player = portCosmeticsSlotPlayer(PORT_COSMETIC_PEACH_HAIR);
     }
@@ -299,13 +294,24 @@ const char* portPeachHairAlias(void* pose, const void* file, const char* name) {
     return to;
 }
 
+/* each pose's hairstyle as last stepped (another player's Peach wears theirs) */
+#define POSES 1024
+static u8 sPoseOn[POSES];
+
+int portPeachHairPoseOn(int poseId) {
+    return poseId >= 0 && poseId < POSES ? sPoseOn[poseId] : wanted();
+}
+
 void portPeachHairPose(int poseId, void* posePtr, const void* file) {
     const AnimationPoseData* d = (const AnimationPoseData*)file;
     AnimationPose* pose = (AnimationPose*)posePtr;
     HairModel* m = model(d);
-    const int on = wanted();
+    const int on = m != NULL && wanted();
     s32 a;
     int s, aliased, i;
+    if (poseId >= 0 && poseId < POSES) {
+        sPoseOn[poseId] = (u8)on;
+    }
     if (m == NULL || pose == NULL || (a = pose->animId) < 0 || a >= d->animCount) {
         return;
     }

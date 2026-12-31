@@ -26,10 +26,12 @@
 #include "port/bros_attacks.h"
 #include "port/coop_camera.h"
 #include "port/coop_mobj_hit.h"
+#include "port/disp_forget.h"
 #include "port/duo.h"
 #include "port/gameplus.h"
 #include "port/luigi.h"
 #include "port/notes.h" /* portMarioAThing */
+#include "port/play_as_voice.h"
 #include "port/players.h"
 #include "port/pm64_spin.h"
 #include "port/seen_touch.h"
@@ -391,7 +393,9 @@ static void hurt(PartyEntry* p, const char* why) {
     portBrothersGetStats(&hp, &fp);
     sB.hp = hp > 1 ? hp - 1 : 1;
     sB.fp = fp;
+    portPlayAsVoiceBorrowed(1); /* (his cry, not Mario's) */
     psndSFXOn_3D(SFX_NAME_WORD(0xCB), &p->position);
+    portPlayAsVoiceBorrowed(0);
     printf("[brothers] Luigi hurt by %s in %s: HP %d -> %d\n", why, gp->currentMapName, hp, sB.hp);
     fflush(stdout);
     saidStats(why);
@@ -877,6 +881,7 @@ static void destroy(void) {
     if (p->paperAnimGroup >= 0) {
         animPoseRelease(p->paperAnimGroup);
     }
+    portDispForget(p);
     __memFree(HEAP_DEFAULT, p);
     sB.driven = 0;
     printf("[brothers] Luigi leaves\n");

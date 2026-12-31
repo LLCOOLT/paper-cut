@@ -402,7 +402,7 @@ static struct {
     float baseDir, bx, by, bz, px, py, pz;
     EffectEntry* flare;
     EffectEntry* charge;
-} sCer;
+} sCer PORT_STATE_DATA; /* (with the script that plays it, over a state) */
 
 static float smooth(float t) {
     if (t <= 0.0f) {

@@ -627,17 +627,34 @@ static USER_FUNC(thoreauBehind) {
 }
 
 /* thoreauFlingOk(unit, level, out): 1 if Big Fling throws it out of the battle (not a heavy one; HP at or under
-   5 + 2 x the command's level 0..2) */
+   5 + 2 x the command's level 0..2; not one with a blow-away event of its own (data 58), which also settles what hangs
+   on it: a split Magikoopa flung out left its clones in the fight. That one takes the landing) */
 static USER_FUNC(thoreauFlingOk) {
     const BattleUnit* u = unitArg(event, event->args[0]);
     const s32 lv = evtGetValue(event, event->args[1]);
     (void)isFirstCall;
-    evtSetValue(event, event->args[2], u != NULL && u->swallowRate >= 0 && u->currentHp <= 5 + 2 * lv ? 1 : 0);
+    evtSetValue(event, event->args[2],
+                u != NULL && u->swallowRate >= 0 && u->currentHp <= 5 + 2 * lv && !BtlUnit_CheckData((BattleUnit*)u, 58));
     return EVT_RETURN_DONE;
 }
 
 /* thoreauBlock(op, x, y, z): his throw block in battle: 0 shows it at xyz, 1 moves it, 2 shatters it there */
 static int sBtlBlock = -1;
+
+/* (a toss cut short, by a hit on him or its foe's way out, never shattered it: it hung there on into the field) */
+static void thoreauBlockAway(void) {
+    if (sBtlBlock >= 0) {
+        pixlFxModelEnd(sBtlBlock);
+        sBtlBlock = -1;
+    }
+}
+
+static void thoreauUnitGone(int unitIndex) {
+    const BattleUnit* u = BattleGetUnitPtr(_battleWorkPointer, unitIndex);
+    if (u != NULL && u->alliance == 0) {
+        thoreauBlockAway(); /* (his own, or the battle's end: every unit goes) */
+    }
+}
 static USER_FUNC(thoreauBlock) {
     const s32 op = evtGetValue(event, event->args[0]);
     float p[3];
@@ -1357,6 +1374,9 @@ const PixlDef gPixl_thoreau = {
     .helpEn = "Thoreau grabs foes and things, and throws them. A gentleman of the hand.",
     .fieldHelpEn = "Grab a foe, an item or a block; press again to throw it.",
     .init = thoreauInit,
+    .btlStart = thoreauBlockAway,
+    .btlUnitGone = thoreauUnitGone,
+    .btlMoveCut = thoreauBlockAway,
     /* players 3 and 4: Mario holds what he grabs (PIXL_STATE_HOLD, his reach): from a companion, the buzzer */
     .companionOk = 0,
 };

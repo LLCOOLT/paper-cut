@@ -615,6 +615,7 @@ static EVT_BEGIN(sFirstEvt)
 EVT_END()
 
 /* ---- the spiky counter: Barry's own part always; Mario's while Barrier / Counterspin's Defense holds on him */
+#define BARRY_SPIKES ((PartsCounterAttribute_Flags)(COUNTER_ATTR_TOP_SPIKY | COUNTER_ATTR_FRONT_SPIKY))
 static int sBarrier;      /* a Barrier was put up this battle (Mario's spikes follow his Defense-up turns) */
 static int sMarioSpiked;  /* we added the counter to Mario's part */
 
@@ -625,32 +626,40 @@ static USER_FUNC(barryBarrierOn) {
     return EVT_RETURN_DONE;
 }
 
+/* a battle starts: Mario's unit is new, with no spikes and no Barrier on it */
+static void barryBtlStart(void) {
+    sBarrier = 0;
+    sMarioSpiked = 0;
+}
+
+/* Mario's spikes, at an enemy's act: up with the Barrier's Defense, down as it ends. Barry may be changed out by
+   then: the Defense stays on Mario, and so do they, as long as it (they stayed to the battle's end) */
+static void barryEnemyActs(void) {
+    BattleUnit* mario = BattleGetMarioPtr(_battleWorkPointer);
+    if (mario == NULL || mario->parts == NULL) {
+        return;
+    }
+    if (sBarrier && mario->defChangeTurns > 0 && mario->defChangeStrength > 0) {
+        if (!sMarioSpiked) {
+            mario->parts[0].counterAttributes |= BARRY_SPIKES;
+            sMarioSpiked = 1;
+            pixlLog(PIXL_BARRY, "Mario's barrier is spiky");
+        }
+        return;
+    }
+    sBarrier = 0; /* (over before an enemy acted too: a Defense from elsewhere has no spikes) */
+    if (sMarioSpiked) {
+        mario->parts[0].counterAttributes &= ~BARRY_SPIKES;
+        sMarioSpiked = 0;
+        pixlLog(PIXL_BARRY, "Mario's barrier is down");
+    }
+}
+
 /* self: Barry's own unit (the partner's, or a player 3/4 fighter's: pixl_battle_pc.c finds each by its unit) */
 static int barryEnemyAttack(BattleUnit* self, int unitIndex) {
-    BattleWork* wp = _battleWorkPointer;
-    BattleUnit* barry = self;
-    BattleUnit* mario = BattleGetMarioPtr(wp);
-    const PartsCounterAttribute_Flags spikes = COUNTER_ATTR_TOP_SPIKY | COUNTER_ATTR_FRONT_SPIKY;
     (void)unitIndex;
-    if (barry == NULL) {
-        return 0;
-    }
-    if (barry != NULL && barry->parts != NULL) {
-        barry->parts[0].counterAttributes |= spikes;
-    }
-    if (mario != NULL && mario->parts != NULL) {
-        if (sBarrier && mario->defChangeTurns > 0 && mario->defChangeStrength > 0) {
-            if (!sMarioSpiked) {
-                mario->parts[0].counterAttributes |= spikes;
-                sMarioSpiked = 1;
-                pixlLog(PIXL_BARRY, "Mario's barrier is spiky");
-            }
-        } else if (sMarioSpiked) {
-            mario->parts[0].counterAttributes &= ~spikes;
-            sMarioSpiked = 0;
-            sBarrier = 0;
-            pixlLog(PIXL_BARRY, "Mario's barrier is down");
-        }
+    if (self != NULL && self->parts != NULL) {
+        self->parts[0].counterAttributes |= BARRY_SPIKES;
     }
     return 0;
 }
@@ -775,6 +784,8 @@ const PixlDef gPixl_barry = {
     .init = barryInit,
     .guardWeapon = &sWeaponFirst,
     .btlEnemyAttack = barryEnemyAttack,
+    .btlStart = barryBtlStart,
+    .btlEnemyActs = barryEnemyActs,
     /* players 3 and 4: his guard is Mario's (PIXL_STATE_GUARD round him, Mario slowed): from a companion, the
        buzzer */
     .companionOk = 0,

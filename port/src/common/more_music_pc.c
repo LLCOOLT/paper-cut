@@ -449,6 +449,10 @@ int portMoreMusicAnyFiles(void) {
     return sAny;
 }
 
+int portMoreMusicFileCount(void) {
+    return current() >= 0 ? sFileCount : 0;
+}
+
 int portMoreMusicRescan(void) {
     const int game = picked();
     if (game < 0) {

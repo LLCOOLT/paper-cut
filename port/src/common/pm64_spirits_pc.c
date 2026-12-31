@@ -458,7 +458,7 @@ static EVT_BEGIN(spirit_refresh)
     END_IF
     CALL(portEvtBrothersOther, BTL_UNIT_SELF, LW(8), LW(9))
     CALL(spirit_show, PM64_SHOW_POWER, -1, -1)
-    CALL(btlevtcmd_snd_se, BTL_UNIT_SELF, STRING("SOUND_REFRESH|SFX_REST_CONDITION1"), EVT_NULLPTR, 0, EVT_NULLPTR)
+    CALL(btlevtcmd_snd_se, BTL_UNIT_SELF, STRING("SOUND_SPIRIT_HEALS|SFX_REST_CONDITION1"), EVT_NULLPTR, 0, EVT_NULLPTR)
     SET_VALUE(LW(5), 5)
     SET_VALUE(LW(6), 0)
     SET_VALUE(LW(10), BTL_UNIT_SELF)
@@ -536,7 +536,7 @@ static EVT_BEGIN(spirit_lullaby)
     CALL(evt_btl_camera_set_moveSpeedLv, 0, 1)
     WAIT_FRAMES(20)
     CALL(spirit_show, PM64_SHOW_POWER, -1, -1)
-    CALL(btlevtcmd_snd_se, BTL_UNIT_SELF, STRING("SOUND_LULLABY|SFX_BTL_SAC_START3"), EVT_NULLPTR, 0, EVT_NULLPTR)
+    CALL(btlevtcmd_snd_se, BTL_UNIT_SELF, STRING("SOUND_SPIRIT_SONG|SFX_BTL_SAC_START3"), EVT_NULLPTR, 0, EVT_NULLPTR)
     CALL(btlevtcmd_check_battleflag, LW(9), 256)
     CALL(btlevtcmd_GetPos, BTL_UNIT_SELF, LW(0), LW(1), LW(2))
     IF_INT_EQUAL(LW(9), 0)
@@ -560,7 +560,7 @@ static EVT_BEGIN(spirit_chill_out)
     WAIT_FRAMES(20)
     CALL(btlevtcmd_GetPos, BTL_UNIT_SELF, LW(0), LW(1), LW(2))
     CALL(spirit_show, PM64_SHOW_POWER, -1, -1)
-    CALL(evt_snd_sfxon_3d, STRING("SOUND_CHILL_OUT|SFX_ITEM_ICE_WIND1"), LW(0), LW(1), LW(2), LW(15))
+    CALL(evt_snd_sfxon_3d, STRING("SOUND_SPIRIT_COOLS_THEM|SFX_ITEM_ICE_WIND1"), LW(0), LW(1), LW(2), LW(15))
     CALL(btlevtcmd_TransStageFloorPosition, LW(0), LW(1), LW(2))
     CALL(btlevtcmd_GetFaceDirection, BTL_UNIT_SELF, LW(5))
     ADD(LW(1), 10)
@@ -588,7 +588,7 @@ static EVT_BEGIN(spirit_smooch)
     CALL(evt_btl_camera_set_zoom, 0, 200)
     WAIT_FRAMES(20)
     CALL(spirit_show, PM64_SHOW_POWER, -1, LW(10))
-    CALL(btlevtcmd_snd_se, BTL_UNIT_SELF, STRING("SOUND_SMOOCH|SFX_BTL_SAC_START3"), EVT_NULLPTR, 0, EVT_NULLPTR)
+    CALL(btlevtcmd_snd_se, BTL_UNIT_SELF, STRING("SOUND_SPIRIT_KISS|SFX_BTL_SAC_START3"), EVT_NULLPTR, 0, EVT_NULLPTR)
     LOOP(3)
         CALL(btlevtcmd_GetHitPos, LW(10), LW(11), LW(0), LW(1), LW(2))
         CALL(evt_eff, STRING(""), STRING("stardust"), 5, LW(0), LW(1), LW(2), 30, 30, 10, 30, 0, 0, 0, 0)
@@ -631,7 +631,7 @@ EVT_END()
 /* Klevar's Time Out: his sound, then Stopwatch's clock over the stage and each enemy may stop */
 static EVT_BEGIN(spirit_time_out)
     CALL(spirit_show, PM64_SHOW_POWER, -1, -1)
-    CALL(btlevtcmd_snd_se, BTL_UNIT_SELF, STRING("SOUND_TIME_OUT|SFX_BTL_SAC_START3"), EVT_NULLPTR, 0, EVT_NULLPTR)
+    CALL(btlevtcmd_snd_se, BTL_UNIT_SELF, STRING("SOUND_SPIRIT_STOPS_THEM|SFX_BTL_SAC_START3"), EVT_NULLPTR, 0, EVT_NULLPTR)
     CALL_CHILD(ItemEvent_Stop_Watch_Core)
     RETURN
 EVT_END()
@@ -672,7 +672,7 @@ static EVT_BEGIN(spirit_up_and_away)
     CALL(evt_btl_camera_set_moveSpeedLv, 0, 1)
     WAIT_FRAMES(30)
     CALL(spirit_show, PM64_SHOW_POWER, -1, -1)
-    CALL(btlevtcmd_snd_se, BTL_UNIT_SELF, STRING("SOUND_UP_AND_AWAY_CAST|SFX_BTL_SAC_START3"), EVT_NULLPTR, 0,
+    CALL(btlevtcmd_snd_se, BTL_UNIT_SELF, STRING("SOUND_SPIRIT_STARS_THEM|SFX_BTL_SAC_START3"), EVT_NULLPTR, 0,
          EVT_NULLPTR)
     WAIT_FRAMES(40)
     CALL(btlevtcmd_GetEnemyBelong, BTL_UNIT_SELF, LW(0))
@@ -684,7 +684,7 @@ static EVT_BEGIN(spirit_up_and_away)
     END_IF
     CALL(btlevtcmd_GetHitPos, LW(10), LW(11), LW(0), LW(1), LW(2))
     CALL(evt_eff, STRING(""), STRING("stardust"), 5, LW(0), LW(1), LW(2), 30, 30, 10, 30, 0, 0, 0, 0)
-    CALL(evt_snd_sfxon_3d, STRING("SOUND_UP_AND_AWAY_SEND_AWAY|SFX_BTL_SAC_SUKKIRI4"), LW(0), LW(1), LW(2), 0)
+    CALL(evt_snd_sfxon_3d, STRING("SOUND_SPIRIT_STARS_OFF|SFX_BTL_SAC_SUKKIRI4"), LW(0), LW(1), LW(2), 0)
     WAIT_FRAMES(24)
     CALL(btlevtcmd_CheckPartsAttribute, LW(10), LW(11), PART_ATTR_EVASIVE, LW(0))
     IF_INT_EQUAL(LW(0), 0)
@@ -740,7 +740,7 @@ static EVT_BEGIN(spirit_event)
     END_SIBLING_EVENT
     // the Spirit flies in on its own sprite (the ROM's) and hovers by Mario's home
     CALL(spirit_show, PM64_SHOW_ARRIVE, LW(13), -1)
-    CALL(btlevtcmd_snd_se, BTL_UNIT_SELF, STRING("SOUND_STAR_SPIRIT_APPEAR_A|SFX_BTL_SAC_START1"), EVT_NULLPTR, 0,
+    CALL(btlevtcmd_snd_se, BTL_UNIT_SELF, STRING("SOUND_SPIRIT_COMES|SFX_BTL_SAC_START1"), EVT_NULLPTR, 0,
          EVT_NULLPTR)
     WAIT_FRAMES(40)
     CALL_CHILD(sac_mario_back_home)
@@ -748,7 +748,7 @@ static EVT_BEGIN(spirit_event)
     WAIT_FRAMES(30)
     // its casting pose and a burst of light
     CALL(spirit_show, PM64_SHOW_CAST, LW(13), -1)
-    CALL(btlevtcmd_snd_se, BTL_UNIT_SELF, STRING("SOUND_STAR_SPIRIT_CAST_A|SFX_BTL_SAC_START2"), EVT_NULLPTR, 0,
+    CALL(btlevtcmd_snd_se, BTL_UNIT_SELF, STRING("SOUND_SPIRIT_BEGINS|SFX_BTL_SAC_START2"), EVT_NULLPTR, 0,
          EVT_NULLPTR)
     WAIT_FRAMES(50)
     SWITCH(LW(13))
@@ -770,7 +770,7 @@ static EVT_BEGIN(spirit_event)
     END_SWITCH
     // the Spirit leaves
     CALL(spirit_show, PM64_SHOW_LEAVE, -1, -1)
-    CALL(btlevtcmd_snd_se, BTL_UNIT_SELF, STRING("SOUND_STAR_SPIRIT_DEPART_1|SFX_BTL_SAC_START1"), EVT_NULLPTR, 0,
+    CALL(btlevtcmd_snd_se, BTL_UNIT_SELF, STRING("SOUND_SPIRIT_LEAVES|SFX_BTL_SAC_START1"), EVT_NULLPTR, 0,
          EVT_NULLPTR)
     WAIT_FRAMES(50)
     CALL(spirit_show, PM64_SHOW_NONE, -1, -1)
@@ -796,7 +796,7 @@ static int sBeamFailed;       /* this use: the Star Beam met Bowser's Star Rod p
 static int sBeamHit, sBeamImmune; /* this use: the enemies it reached, and those beyond it */
 static PortBeamShow sBeamShow;
 
-/* Paper Mario's own numbers (the ROM's gMoveTable, MOVE_STAR_BEAM 0x7F and MOVE_PEACH_BEAM 0x80): 0 Star Power,
+/* Paper Mario's own numbers (the ROM's table of moves, Star Beam 0x7F and Peach Beam 0x80): 0 Star Power,
    flags 0x8002 (every enemy, as Lullaby's), names and help MSG 0x1D001C/0x1D001D, 0x1D0028/0x1D0029 */
 #define STAR_BEAM_SP 0
 static EvtWord* beamEvent(void); /* (the script, below) */
@@ -978,8 +978,8 @@ static USER_FUNC(beam_show) {
     return EVT_RETURN_DONE;
 }
 
-/* the boosts the beam ends (Paper Mario's DAMAGE_TYPE_REMOVE_BUFFS: attackBoost, defenseBoost, static, transparent,
-   the charge; TTYD's own boosts beside them) */
+/* the boosts the beam ends (Paper Mario's: attack, defence, static, transparency, the charge; TTYD's own boosts
+ * beside them) */
 static const struct {
     StatusEffectType status;
     const char* name;
@@ -1066,8 +1066,7 @@ static USER_FUNC(beam_hit) {
 #ifdef TTYD_BACKEND_AURORA
     if (portPm64BossIs(u)) {
         if (portPm64BossBeamBarrier(u)) {
-            /* Bowser's Star Rod power: only the Peach Beam breaks it (PM64 dmg_item.c: the Star Beam on
-               ACTOR_EVENT_FLAG_STAR_ROD_ENCHANTED dispatches EVENT_INVUNERABLE_TAUNT) */
+            /* Bowser's Star Rod power: only the Peach Beam breaks it (the Star Beam only earns a taunt) */
             if (beam != PM64_BEAM_PEACH) {
                 sBeamFailed = 1;
                 sBeamImmune++;
@@ -1100,9 +1099,9 @@ static USER_FUNC(beam_after) {
     return EVT_RETURN_DONE;
 }
 
-/* Paper Mario's lines when the Star Beam fails on Bowser (MSG_CH8_0086..008D, each partner's; MSG_CH8_00A4, the
-   Spirits'): args[0] 0 the partner's (its tag into args[1], the unit saying it into args[2]: none, 0), 1 the
-   Spirits' (args[1]). The headless build has none. */
+/* Paper Mario's lines when the Star Beam fails on Bowser (each partner's; the Spirits'): args[0] 0 the partner's
+ * (its tag into args[1], the unit saying it into args[2]: none, 0), 1 the Spirits' (args[1]). The headless build
+ * has none. */
 static USER_FUNC(beam_line) {
     const int which = (int)evtGetValue(event, event->args[0]);
     const char* tag = NULL;
@@ -1154,10 +1153,10 @@ static USER_FUNC(beam_pm64_sfx) {
     return EVT_RETURN_DONE;
 }
 
-/* The Star Beam and the Peach Beam: the Specials' opening, then StarBeamSupport.inc.c's beam in TTYD's slower, eased
-   time (each Paper Mario frame two here): the Spirits come down in a ring over Mario (40 + 20), it draws in (15),
-   they fly one by one over the enemies (30 each, 5 apart), the beam comes down (15, then 45 at full), each enemy's
-   boosts end, it fades (15 + 10) and they fly away (20 + 35); on one beyond it they scatter instead */
+/* The Star Beam and the Peach Beam: the Specials' opening, then the beam in TTYD's slower, eased time (each Paper
+ * Mario frame two here): the Spirits come down in a ring over Mario (40 + 20), it draws in (15), they fly one by
+ * one over the enemies (30 each, 5 apart), the beam comes down (15, then 45 at full), each enemy's boosts end, it
+ * fades (15 + 10) and they fly away (20 + 35); on one beyond it they scatter instead */
 static EVT_BEGIN(beam_event)
     CALL(btlevtcmd_CommandGetWeaponAddress, BTL_UNIT_SELF, LW(12))
     CALL(beam_which, LW(12), LW(13))
@@ -1181,16 +1180,16 @@ static EVT_BEGIN(beam_event)
     CALL(btlevtcmd_snd_se, BTL_UNIT_SELF, STRING("SFX_VOICE_MARIO_HAPPY1"), EVTDAT_POINTER_MAX, 0, EVTDAT_POINTER_MAX)
     CALL(evt_audience_sound_cheer, 180, 60)
     CALL(btlevtcmd_AnimeChangePose, BTL_UNIT_SELF, 1, STRING("M_I_Y"))
-    // the Spirits come down in a ring over Mario, with the beam's hum (Paper Mario's SOUND_LOOP_USE_STAR_BEAM)
+    // the Spirits come down in a ring over Mario, with the beam's hum (Paper Mario's SOUND_LOOP_STAR_BEAM)
     CALL(beam_show, PM64_BEAM_SHOW_APPEAR, LW(13))
     CALL(beam_pm64_sfx, LW(14))
     SET_VALUE(LW(15), -1)
     CALL(btlevtcmd_GetPos, BTL_UNIT_SELF, LW(0), LW(1), LW(2))
     IF_INT_EQUAL(LW(14), 1)
         IF_INT_EQUAL(LW(13), PM64_BEAM_PEACH)
-            CALL(evt_snd_sfxon_3d, STRING("SOUND_LOOP_USE_PEACH_BEAM|SFX_ITEM_ICE_WIND1"), LW(0), LW(1), LW(2), LW(15))
+            CALL(evt_snd_sfxon_3d, STRING("SOUND_LOOP_PEACH_BEAM|SFX_ITEM_ICE_WIND1"), LW(0), LW(1), LW(2), LW(15))
         ELSE
-            CALL(evt_snd_sfxon_3d, STRING("SOUND_LOOP_USE_STAR_BEAM|SFX_ITEM_ICE_WIND1"), LW(0), LW(1), LW(2), LW(15))
+            CALL(evt_snd_sfxon_3d, STRING("SOUND_LOOP_STAR_BEAM|SFX_ITEM_ICE_WIND1"), LW(0), LW(1), LW(2), LW(15))
         END_IF
     ELSE
         CALL(btlevtcmd_snd_se, BTL_UNIT_SELF, STRING("SFX_BTL_SAC_START2"), EVT_NULLPTR, 0, EVT_NULLPTR)
@@ -1201,7 +1200,7 @@ static EVT_BEGIN(beam_event)
     WAIT_FRAMES(80)
     CALL_CHILD(sac_mario_back_home)
     CALL(btlevtcmd_AnimeChangePoseType, BTL_UNIT_SELF, 1, BTL_POSE_STAY_DEFAULT)
-    // the camera out to the stage (BTL_CAM_DEFAULT), the ring draws in
+    // the camera out to the stage, the ring draws in
     CALL(evt_btl_camera_set_mode, 0, 0)
     CALL(evt_btl_camera_set_moveSpeedLv, 0, 1)
     WAIT_FRAMES(40)
@@ -1214,13 +1213,13 @@ static EVT_BEGIN(beam_event)
     ELSE
         WAIT_FRAMES(130)
     END_IF
-    // the beam comes down: its shimmer and the fire (SOUND_STAR_BEAM_FIRE)
+    // the beam comes down: its shimmer and the fire (SOUND_BEAM_OUT)
     WAIT_FRAMES(30)
     CALL(beam_show, PM64_BEAM_SHOW_FIRE, LW(13))
     IF_INT_NOT_EQUAL(LW(15), -1)
         CALL(evt_snd_sfxoff, LW(15))
     END_IF
-    CALL(btlevtcmd_snd_se, BTL_UNIT_SELF, STRING("SOUND_STAR_BEAM_FIRE|SFX_BTL_SAC_SUKKIRI4"), EVT_NULLPTR, 0,
+    CALL(btlevtcmd_snd_se, BTL_UNIT_SELF, STRING("SOUND_BEAM_OUT|SFX_BTL_SAC_SUKKIRI4"), EVT_NULLPTR, 0,
          EVT_NULLPTR)
     WAIT_FRAMES(90)
     // its power on every enemy
@@ -1257,14 +1256,14 @@ static EVT_BEGIN(beam_event)
         CALL(beam_show, PM64_BEAM_SHOW_FADE, LW(13))
         WAIT_FRAMES(40)
         CALL(beam_show, PM64_BEAM_SHOW_LEAVE, LW(13))
-        CALL(btlevtcmd_snd_se, BTL_UNIT_SELF, STRING("SOUND_STAR_SPIRIT_DEPART_1|SFX_BTL_SAC_START1"), EVT_NULLPTR, 0,
+        CALL(btlevtcmd_snd_se, BTL_UNIT_SELF, STRING("SOUND_SPIRIT_LEAVES|SFX_BTL_SAC_START1"), EVT_NULLPTR, 0,
              EVT_NULLPTR)
         WAIT_FRAMES(110)
     END_IF
     CALL(beam_show, PM64_BEAM_SHOW_NONE, LW(13))
     IF_INT_EQUAL(LW(8), 1)
         // the Star Beam failed on Bowser's Star Rod power: his partner's line, then the Spirits power it up
-        // (MSG_CH8_00A4): from now on in this battle, the Peach Beam
+        // from now on in this battle, the Peach Beam
         WAIT_FRAMES(30)
         CALL(beam_line, 0, LW(0), LW(1))
         IF_INT_NOT_EQUAL(LW(0), 0)
@@ -1276,7 +1275,7 @@ static EVT_BEGIN(beam_event)
             CALL(evt_btl_camera_set_mode, 0, 0)
         END_IF
         CALL(beam_line, 1, LW(0), LW(1))
-        CALL(btlevtcmd_snd_se, BTL_UNIT_SELF, STRING("SOUND_STAR_SPIRIT_APPEAR_A|SFX_BTL_SAC_START1"), EVT_NULLPTR, 0,
+        CALL(btlevtcmd_snd_se, BTL_UNIT_SELF, STRING("SOUND_SPIRIT_COMES|SFX_BTL_SAC_START1"), EVT_NULLPTR, 0,
              EVT_NULLPTR)
         IF_INT_NOT_EQUAL(LW(0), 0)
             CALL(evt_msg_print, 0, LW(0), 0, 0)
@@ -1285,7 +1284,7 @@ static EVT_BEGIN(beam_event)
         CALL(btlevtcmd_GetPos, BTL_UNIT_SELF, LW(0), LW(1), LW(2))
         ADD(LW(1), 40)
         CALL(evt_eff, STRING(""), STRING("stardust"), 2, LW(0), LW(1), LW(2), 80, 80, 80, 100, 0, 0, 0, 0)
-        CALL(btlevtcmd_snd_se, BTL_UNIT_SELF, STRING("SOUND_STAR_SPIRIT_CAST_A|SFX_BTL_SAC_START2"), EVT_NULLPTR, 0,
+        CALL(btlevtcmd_snd_se, BTL_UNIT_SELF, STRING("SOUND_SPIRIT_BEGINS|SFX_BTL_SAC_START2"), EVT_NULLPTR, 0,
              EVT_NULLPTR)
         CALL(evt_msg_print, 0, STRING("pc_starbeam_peach"), 0, 0)
     END_IF
@@ -1422,9 +1421,9 @@ static void tiled(const unsigned char* rgba, unsigned char* out) {
     }
 }
 
-/* --- the Star Beam's pictures: EFFECT_PEACH_STAR_BEAM's graphics (pm64.h PM64_SEG_FX_STAR_BEAM, the N64's
-   0x09000000): the beam's IA4 32 x 32 at 0x3E8; Twink's CI4 32 x 32 at 0x5E8 (its palette 0x7E8); the seven Spirits'
-   CI4 64 x 64 at 0x9E8 + 0xA00 each (their palettes 0x800 on), as the effect's display lists load them --- */
+/* --- the Star Beam's pictures: the effect's graphics (pm64.h PM64_SEG_FX_STAR_BEAM, the N64's 0x09000000): the
+ * beam's IA4 32 x 32 at 0x3E8; Twink's CI4 32 x 32 at 0x5E8 (its palette 0x7E8); the seven Spirits' CI4 64 x 64
+ * at 0x9E8 + 0xA00 each (their palettes 0x800 on) --- */
 
 static void rgba5551(const uint8_t* p, unsigned char out[4]) {
     const unsigned v = (unsigned)p[0] << 8 | p[1];
