@@ -7,6 +7,7 @@
  "versions": [
   "us"
  ],
+ "backend": "offscreen",
  "new": true,
  "env": {
   "TTYD_SYNC_TEST_RELAY": "127.0.0.1:{relay}",
@@ -16,7 +17,11 @@
   "TTYD_RACE_EXIT_WHEN": "2:3",
   "TTYD_RACE_PACE": 10,
   "TTYD_LABS": "all",
-  "TTYD_RESULTS_PICK": "leave"
+  "TTYD_RESULTS_PICK": "leave",
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_GOD": 1,
+  "TTYD_GOD_POWER": 10,
+  "TTYD_EXIT_FRAMES": 30000
  },
  "online": {
   "link": "relay",

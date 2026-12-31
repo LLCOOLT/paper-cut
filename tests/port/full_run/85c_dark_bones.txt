@@ -1,7 +1,10 @@
 #start map=las_00,w_bero story=382 party=3,1,2,4,5,6 level=23 hp=50 fp=45 coins=240 maxsp=800 sp=800 stars=255 items=ITEM_STRANGE_SACK,ITEM_HAMMER,ITEM_SUPER_HAMMER,ITEM_ULTRA_HAMMER,ITEM_BOOTS,ITEM_SUPER_BOOTS,ITEM_ULTRA_BOOTS,ITEM_MAGICAL_MAP,ITEM_PAPER_CURSE,ITEM_TUBE_CURSE,ITEM_PLANE_CURSE,ITEM_BOAT_CURSE,ITEM_DIAMOND_STAR,ITEM_EMERALD_STAR,ITEM_GOLD_STAR,ITEM_RUBY_STAR,ITEM_SAPPHIRE_STAR,ITEM_GARNET_STAR,ITEM_CRYSTAL_STAR,ITEM_ULTRA_SHROOM,ITEM_ULTRA_SHROOM,ITEM_ULTRA_SHROOM,ITEM_LIFE_SHROOM,ITEM_LIFE_SHROOM,ITEM_JAMMIN_JELLY,ITEM_JAMMIN_JELLY,ITEM_SUPER_SHROOM,ITEM_SUPER_SHROOM,ITEM_SUPER_SHROOM,ITEM_ULTRA_SHROOM,ITEM_ULTRA_SHROOM,ITEM_ULTRA_SHROOM,ITEM_LIFE_SHROOM,ITEM_LIFE_SHROOM,ITEM_HONEY_SYRUP,ITEM_HONEY_SYRUP,ITEM_HONEY_SYRUP flags=@rogueport_open,@ch2_sewers_cleared,@ch2_great_tree_done rank=2 badges=ITEM_MULTIBOUNCE,ITEM_POWER_BOUNCE,ITEM_DEFEND_PLUS,ITEM_HP_PLUS,ITEM_POWER_PLUS,ITEM_QUAKE_HAMMER,ITEM_POWER_SMASH,ITEM_DAMAGE_DODGE,ITEM_FP_PLUS
 #end story=385 map=las_05
 #env TTYD_GOD_POWER=3 TTYD_PAD_UNPLUG=2@0,3@0,4@0
-#env_hands TTYD_HANDS_HEAL=30 TTYD_HANDS_GUARD=1
+#env_hands TTYD_HANDS_HEAL=30 TTYD_HANDS_GUARD=1 TTYD_P1_PRESS=a@ac,left+full@acstart..zone,a@zone+2,a+mash@acstart~125..pm64
+#kit_hands bag=12 party=5
+#hands Flurrie is out in the halls (Bobbery's bombs can't reach the Swoopulas; he is swapped in for Dark Bones, below);
+#hands the late A mash is his Bob-ombast's: 125 frames in, past a Multibounce's last stomps, which an earlier press spoils
 #must where have 46 = 1
 # Full run, segment 85c: the Palace of Shadow's first halls and Dark Bones (382 -> 385). las_00 east; las_01 down the
 # long stair; las_02 the three walkways (top east, middle west, bottom east: stairs at each end); las_03 the spike

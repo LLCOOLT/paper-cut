@@ -7,6 +7,11 @@ HERE = os.path.join(REPO, "tests", "port", "savecheck")
 LOW = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
 
 
+# (an object made at its first use: no lock, and no note in the C library's list of what to undo at the end, which
+# isn't put back with the program's memory: it grew, and was torn once more objects than it first holds were made)
+STATICS = ["-fno-threadsafe-statics", "-fno-c++-static-destructors"]
+
+
 def read_list(name):
     with open(os.path.join(HERE, name), encoding="utf-8") as f:
         return [l.split("#")[0].strip() for l in f if l.split("#")[0].strip()]
@@ -223,7 +228,7 @@ def build(a, repo=None, out=None, base="0x200000000", search=True):
         obj = os.path.join(a.out, path.replace("/", "_") + ".obj")
         cplus = kind in ("cpp", "world")
         jobs.append((path, obj, [cxx if cplus else cc] + ([] if kind == "world" else shim) + args +
-                     ["-O2", "-w", "-MD", "-MF", obj + ".d"] + (["-fno-threadsafe-statics"] if cplus else []) +
+                     ([] if search else ["-DSC_OLDER=1"]) + ["-O2", "-w", "-MD", "-MF", obj + ".d"] + (STATICS if cplus else []) +
                      ["-I" + HERE, "-I" + a.repo, "-c", at, "-o", obj]))
         objs.append(obj)
     bad, made = compile_all(jobs, a.jobs)
@@ -253,43 +258,64 @@ def build(a, repo=None, out=None, base="0x200000000", search=True):
     return names
 
 
+def goes_wrong(r):
+    """an order played: 1 it goes wrong, by the checker's own words; 0 it is well; None: neither was said, the checker
+    itself failed (no memory left, the library not loaded), which says nothing about the save code"""
+    if r.returncode == 0:
+        return 0
+    if re.search(r"^CRASH at |^   -> (?!well )|\(can't\)$|ways played, [1-9]\d* go wrong|the start itself breaks", r.stdout, re.M):
+        return 1
+    # (2: a step before the one with every fault broke, its words alone)
+    return 1 if r.returncode == 2 and r.stdout.strip() and "savecheck: " not in r.stdout else None
+
+
 def mistakes(a, search):
     """the checker checked: one deliberate mistake at a time in a copy of the save code (mistakes.json), each to be found
     by an order the code as it is passes. search(folder) runs the orders and returns their finds"""
     with open(os.path.join(HERE, "mistakes.json"), encoding="utf-8") as f:
         todo = [m for m in json.load(f) if not a.mistake or a.mistake in m["name"]]
+    left = [m for m in todo if m.get("needs", a.old) != a.old]  # (found by an order that goes back to that release only)
+    todo = [m for m in todo if m not in left]
+    if left:
+        print("%d of the mistakes need --old %s: not looked for" % (len(left), left[0]["needs"]))
     flags, root = flags_of(a.build)
     cc, cxx = flags["port"][0], flags["cpp"][0]
     mods = modules(a.repo)
     clean = set(search(a.out))
     missed = 0
     for m in todo:
-        with open(os.path.join(a.repo, m["file"]), encoding="utf-8", newline="") as f:
-            text = f.read().replace("\r\n", "\n")
-        if text.count(m["old"]) != 1:
-            print("- %s: %s has %d places for it (mend mistakes.json)" % (m["name"], m["file"], text.count(m["old"])))
+        parts = [m] + m.get("also", [])  # (a guard behind the guard: both gone, or neither is missed)
+        texts = []
+        for p in parts:
+            with open(os.path.join(a.repo, p["file"]), encoding="utf-8", newline="") as f:
+                texts.append(f.read().replace("\r\n", "\n"))
+        wrong = [(p["file"], t.count(p["old"])) for p, t in zip(parts, texts) if t.count(p["old"]) != 1]
+        if wrong:
+            print("- %s: %s has %d places for it (mend mistakes.json)" % (m["name"], wrong[0][0], wrong[0][1]))
             missed += 1
             continue
         at = os.path.join(a.out, "mistake" + ("-kept" if a.mistake else ""))
-        copy = os.path.join(at, m["file"])
-        os.makedirs(os.path.dirname(copy), exist_ok=True)
-        with open(copy, "w", encoding="utf-8", newline="\n") as f:
-            f.write(text.replace(m["old"], m["new"]))
-        # (the files that include the whole of another: the copy found first)
-        by = m.get("by", m["file"])
-        kind, path, src = next(x for x in mods if x[1] == by)
-        args = compile_args(flags["cpp" if kind == "world" else kind], root, a.build, a.repo)
-        if kind == "game":
-            args = [x for x in args if x not in ("-DPORT_MODS=1", "-DTTYD_SNAPSHOT_SECTION=1")]
-        obj = os.path.join(at, "mistake.obj")
-        r = run([cxx if kind == "cpp" else cc, "-include", os.path.join(HERE, "sc_shim.h"), "-I" + at,
-                 "-I" + os.path.dirname(os.path.join(a.repo, m["file"]))] + args +
-                ["-O2", "-w"] + (["-fno-threadsafe-statics"] if kind == "cpp" else []) +
-                ["-I" + HERE, "-I" + a.repo, "-c", copy if by == m["file"] else src, "-o", obj])
-        os.remove(copy)
-        if r.returncode:
-            sys.exit("savecheck: the mistake \"%s\" doesn't compile:\n%s" % (m["name"], r.stdout[:3000]))
-        objs = [obj if x[1] == by else os.path.join(a.out, x[1].replace("/", "_") + ".obj") for x in mods]
+        made = {}
+        for n, (p, text) in enumerate(zip(parts, texts)):
+            copy = os.path.join(at, p["file"])
+            os.makedirs(os.path.dirname(copy), exist_ok=True)
+            with open(copy, "w", encoding="utf-8", newline="\n") as f:
+                f.write(text.replace(p["old"], p["new"]))
+            # (the files that include the whole of another: the copy found first)
+            by = p.get("by", p["file"])
+            kind, path, src = next(x for x in mods if x[1] == by)
+            args = compile_args(flags["cpp" if kind == "world" else kind], root, a.build, a.repo)
+            if kind == "game":
+                args = [x for x in args if x not in ("-DPORT_MODS=1", "-DTTYD_SNAPSHOT_SECTION=1")]
+            obj = made[by] = os.path.join(at, "mistake%d.obj" % n)
+            r = run([cxx if kind == "cpp" else cc, "-include", os.path.join(HERE, "sc_shim.h"), "-I" + at,
+                     "-I" + os.path.dirname(os.path.join(a.repo, p["file"]))] + args +
+                    ["-O2", "-w"] + (STATICS if kind == "cpp" else []) +
+                    ["-I" + HERE, "-I" + a.repo, "-c", copy if by == p["file"] else src, "-o", obj])
+            os.remove(copy)
+            if r.returncode:
+                sys.exit("savecheck: the mistake \"%s\" doesn't compile:\n%s" % (m["name"], r.stdout[:3000]))
+        objs = [made.get(x[1]) or os.path.join(a.out, x[1].replace("/", "_") + ".obj") for x in mods]
         r = link(cxx, objs + [os.path.join(a.out, "stubs.obj")], os.path.join(at, "sc_game.dll"), "0x200000000")
         if r.returncode:
             sys.exit("savecheck: the mistake \"%s\" doesn't link:\n%s" % (m["name"], r.stdout[:3000]))
@@ -331,7 +357,7 @@ def main():
     ap.add_argument("--world", type=int, action="append", help="0 a new player, 1 two finished files, 2 shared storage, 3 a one-life file, 4 New Game+, 5 autosave off, 6 the second is File 4, 7 as 6, autosave off")
     ap.add_argument("--faults", action="store_true", help="and each write cut off, refused or held, once an order")
     ap.add_argument("--fast-display", action="store_true", help="a display faster than the game")
-    ap.add_argument("--old", metavar="TAG", help="an older release (v0.7.0) gone back to and updated from, among the actions")
+    ap.add_argument("--old", metavar="TAG", help="an older release (v0.7.1, v0.7.0, v0.6.0) gone back to and updated from, among the actions")
     ap.add_argument("--devices", action="store_true", help="the save file taken to another device, among the actions")
     ap.add_argument("--random", type=float, default=0, help="seconds of long orders at random, after the short ones")
     ap.add_argument("--length", type=int, default=24, help="the longest of them")
@@ -340,7 +366,8 @@ def main():
                     help="check the checker: deliberate mistakes put into a copy of the save code, each to be found")
     ap.add_argument("--mistake", help="with --mistakes: only those with this in their name; its library is kept")
     ap.add_argument("--limit", type=float, default=0, help="seconds, for each world")
-    ap.add_argument("--order", help="one order only, told step by step (action:arg[:fault:at],...)")
+    ap.add_argument("--order", help="one order only, told step by step (action:arg[:fault:at],...; "
+                                      "one step action:arg:*[faults]: every fault at every change of it)")
     ap.add_argument("--log", action="store_true", help="with what the game's code says")
     ap.add_argument("--brief", action="store_true", help="the shortest order of each kind of find only")
     a = ap.parse_args()
@@ -376,6 +403,17 @@ def main():
     with open(os.path.join(a.repo, "port", "include", "port", "save_words.h"), encoding="utf-8") as f:
         for m in re.finditer(r"X\(GSWF, (?:CHAPTER_REPLAY|SHARED_BOX), (\d+), (\d+)", f.read()):
             notes += ["--notes", m[1] + "-" + m[2]]
+        f.seek(0)
+        used = [(int(m[2]), int(m[3]), m[1]) for m in re.finditer(r"X\(GSWF, (\w+), (\d+), (\d+)", f.read())]
+    with open(os.path.join(HERE, "sc_host.h"), encoding="utf-8") as f: # (the checker's own are this checkout's, with --rev too)
+        its = dict(re.findall(r"#define (SC_FLAGS_\w+) (\d+)", f.read()))
+    for k in [k for k in its if not k.endswith("_N")]:
+        first, last = int(its[k]), int(its[k]) + int(its[k + "_N"]) - 1
+        for lo, hi, name in used:
+            if first <= hi and last >= lo:
+                sys.exit(f"savecheck: its own flags {first}-{last} (sc_host.h, {k}) are {name}'s ({lo}-{hi}, save_words.h)")
+        if last >= 8192 or first < 5667:
+            sys.exit(f"savecheck: its own flags {first}-{last} (sc_host.h, {k}) aren't free ones of the save")
 
     if a.mistakes:
         def search(folder):
@@ -386,13 +424,23 @@ def main():
                          str(world), "--quick"] + more)
                 finds += [re.sub(r"019b[0-9a-f]+", "ID", re.split(r"\n(?:orders|\n)", t)[0].rstrip())
                           for t in r.stdout.split("FOUND: ")[1:]]
-                finds += ["it stops: " + r.stdout[-300:]] if r.returncode not in (0, 1) else []
+                if "CRASH at " in r.stdout:
+                    finds.append("it stops: " + r.stdout[-300:])
+                elif r.returncode not in (0, 1):
+                    print("(the checker itself failed in world %d: %s)" % (world, r.stdout[-300:].strip()), flush=True)
             with open(os.path.join(HERE, "orders.json"), encoding="utf-8") as f:
-                known = [o for o in json.load(f) if not (o.get("old") or o.get("from"))]
-            for o in known:
-                r = run([os.path.join(a.out, "savecheck.exe")] + notes + ["--dll", os.path.join(folder, "sc_game.dll"), "--devices",
-                         "--world", str(o["world"]), "--order", o["order"]])
-                finds += ["the order kept for: " + o["name"]] if r.returncode else []
+                known = [o for o in json.load(f) if not o.get("from") and (not o.get("old") or a.old in o["old"].split())]
+            def kept(o):
+                for _ in range(3): # (again when the checker itself failed: too little memory left)
+                    r = run([os.path.join(a.out, "savecheck.exe")] + notes + ["--dll", os.path.join(folder, "sc_game.dll"),
+                             "--devices", "--world", str(o["world"]), "--order", o["order"]] +
+                            (["--old", os.path.join(old, "sc_game.dll")] if o.get("old") else []))
+                    if goes_wrong(r) is not None:
+                        return goes_wrong(r)
+                print("(the checker itself failed three times on the order kept for: %s)" % o["name"], flush=True)
+                return 0
+            with concurrent.futures.ThreadPoolExecutor(a.jobs) as ex:
+                finds += ["the order kept for: " + o["name"] for o, code in zip(known, ex.map(kept, known)) if code]
             return finds
         return mistakes(a, search)
     def one(world):
@@ -411,7 +459,7 @@ def main():
             return world, code, named(f.read(), a.out)
 
     bad = len(fresh)
-    with concurrent.futures.ThreadPoolExecutor(min(2, a.jobs)) as ex:
+    with concurrent.futures.ThreadPoolExecutor(a.jobs) as ex:
         runs = list(ex.map(one, a.world or ([1] if a.order else [0, 1, 2, 3, 4, 5, 6, 7])))
     for world, code, text in runs:
         finds = [re.split(r"\n(?:orders|\n)", t)[0].rstrip() for t in text.split("FOUND: ")[1:]]
@@ -436,10 +484,10 @@ def main():
         with open(os.path.join(HERE, "orders.json"), encoding="utf-8") as f:
             known = json.load(f)
         wrong = 0
-        left = [o for o in known if o.get("old") and o["old"] != a.old] # (played with that release at hand only)
+        left = [o for o in known if o.get("old") and a.old not in o["old"].split()] # (played with one of those releases at hand only)
         known = [o for o in known if o not in left]
         if left:
-            print("== %d of the orders need --old %s: not played" % (len(left), left[0]["old"]))
+            print("== %d of the orders need --old %s: not played" % (len(left), left[0]["old"].replace(" ", " or ")))
         for o in known:
             disk = []
             if o.get("from"): # (a disk another world's order leaves: files never in the shared storage)

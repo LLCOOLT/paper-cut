@@ -1,0 +1,57 @@
+{
+ "desc": "The graphics cache's file is gone but its folder's notes are there (cleared by hand, or damaged and begun again), after one start: gfx_warm_cache_first's cache without dawn_cache.db, the same build and GPU, Preparing graphics asked for (TTYD_WARMUP=1). The new cache counts its starts from 1 again, the very number the notes' \"# run\" has: they are not believed, and the custom draws' pipelines are waited for (before, they were compiled behind the title and the first room stayed black meanwhile) (With a remake linked: without one its pipelines are left out)",
+ "groups": [
+  "gfx",
+  "seed"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "user_from": "gfx_warm_cache_first",
+ "env": {
+  "TTYD_WARMUP": "1",
+  "TTYD_WARMUP_SECONDS": "400",
+  "TTYD_CACHE_DIR": "{out}/user/cache",
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": 405,
+  "TTYD_EXIT_FRAMES": 1800,
+  "TTYD_REMAKE_ROOT": "{remakedir}"
+ },
+ "input": [
+  "until map ready 1200",
+  "wait 10",
+  "shot first",
+  "where",
+  "end"
+ ],
+ "expect_shots": [
+  "first"
+ ],
+ "log_must": [
+  "\\[pipelines\\] ahead: [1-9]\\d* custom draws' pipelines to build ahead, gone from the GPU cache since they were built \\(Preparing graphics waits for them\\)",
+  "^\\[warmup\\] Preparing graphics done: [1-9]\\d* pipelines built in \\d+ ms \\(\\d+ Aurora's, [1-9]\\d* the custom draws'; ",
+  "^\\[input\\] where: map 'gor_01'",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "built by an earlier run of this build",
+  "^\\[warmup\\] Preparing graphics (stopped|skipped)",
+  "\\*\\*\\* stall",
+  "\\*\\*\\* crash"
+ ],
+ "timeout": 600,
+ "user_gen": [
+  {
+   "script": "tools/port/launcher_starts_cache.py",
+   "args": [
+    "{repo}/local-docs/testpass/{run}/gfx_warm_cache_first/{version}/cache",
+    "gone"
+   ],
+   "dest": "cache"
+  }
+ ],
+ "settings": {
+  "remake_look": 1
+ }
+}

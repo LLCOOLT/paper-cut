@@ -1,0 +1,91 @@
+{
+ "desc": "The host removes a player from Players..., their row, Remove (asked again), in a small window: the players' lines are read at that size, and \"Removed: they're told...\" stands in the help box as their row goes. Before, the answer went in the frame it came, and a player's line with its way (relay) was squeezed to letters too small to read",
+ "groups": [
+  "online",
+  "online_aurora",
+  "review"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "gor_01,s_bero",
+  "TTYD_STORY": "21",
+  "TTYD_PARTY": "1",
+  "TTYD_EXIT_FRAMES": 60000,
+  "TTYD_MIX_BACKENDS": "1"
+ },
+ "online": {
+  "link": "relay",
+  "check": {
+   "progress": false,
+   "drift": false,
+   "linked": false,
+   "names": false
+  },
+  "players": [
+   {
+    "role": "host",
+    "backend": "offscreen",
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_ONLINE_ROW": "Players...>Test Guest>Remove"
+    },
+    "input": [
+     "wait_peer here 6000",
+     "wait 400",
+     "dev click 0.5 0.5 right",
+     "dev until menu 120",
+     "wait 40",
+     "dev click tab:online",
+     "wait 50",
+     "dev click tab:online",
+     "wait 40",
+     "press a",
+     "wait 60",
+     "shot players",
+     "press a",
+     "wait 40",
+     "shot person",
+     "press a",
+     "wait 20",
+     "press a",
+     "wait 90",
+     "shot removed",
+     "wait 300"
+    ],
+    "expect_shots": [
+     "players",
+     "person",
+     "removed"
+    ],
+    "log_must": [
+     "^\\[online\\] test: the cursor on 'Remove'",
+     "net: player 2 removed from the room",
+     "^\\[online\\] answer: Removed: they're told"
+    ],
+    "settings": {
+     "widescreen": 1,
+     "window_w": 854,
+     "window_h": 480
+    }
+   },
+   {
+    "role": "guest",
+    "env": {
+     "TTYD_SYNC_END_PICK": "title"
+    },
+    "input": [
+     "wait_peer here 60000",
+     "wait_peer !here 60000",
+     "wait 300"
+    ],
+    "log_must": [
+     "co-op: the host removed this player"
+    ]
+   }
+  ]
+ },
+ "timeout": 400
+}

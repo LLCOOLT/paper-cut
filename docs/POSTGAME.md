@@ -41,12 +41,11 @@ towns are also under **Travel to** (the same page, and the Start menu's
 Settings tab), on the same rules.
 
 - Only rooms and ways in from this file's map (as of its last save), and only
-  trips Mario could make on foot now: never out of a stretch the story keeps
-  him in (the Excess Express, Glitzville in chapter 3, Keelhaul Key until it
-  can be sailed to any time, the Moon and the X-Naut Fortress, the timed
-  escapes and the like), never into rooms the story has closed, never while
-  someone follows him, and only as Mario. A place with no room to go to is a
-  dark dot.
+  rooms the story has open now. A trip out works from nearly anywhere, also in
+  the middle of a chapter (Glitzville, Keelhaul Key, the Excess Express); not
+  from Twilight Town while Mario has lost his name and body, during a timed
+  escape or in the ending. Never while someone follows him, and only as Mario.
+  A place with no room to go to is a dark dot.
 - A trip past a story scene that the walk would have met (Peach's mail after a
   chapter, for one) stops in that room, plays the scene, then goes on.
 - A trip waits for any scene or battle to end; if the story changed meanwhile

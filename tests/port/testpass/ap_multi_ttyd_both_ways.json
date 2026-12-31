@@ -50,6 +50,8 @@
     "sleep:3",
     "--do",
     "say:!release",
+    "--do",
+    "until:got Map Bombs from Mario",
     "--detach"
    ],
    "dest": "ap_peer.jsonl",
@@ -73,7 +75,9 @@
     "--min-given",
     "15",
     "--sent",
-    "Rogueport Westside: Star Piece 2"
+    "Rogueport Westside: Star Piece 2",
+    "--peer-wait",
+    "120"
    ],
    "dest": "ap_check.txt",
    "when": "\\[input\\] where have 1 = "

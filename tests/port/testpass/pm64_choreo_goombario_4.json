@@ -220,7 +220,7 @@
  ],
  "log_must": [
   "\\[pm64\\] TTYD_PM64_ROM: linked US",
-  "\\[pm64\\] Goombario's move 2 hit \\S+: .*charge [1-9]"
+  "\\[pm64\\] Goombario's move 3 hit \\S+: \\d+ damage"
  ],
  "timeout": 240
 }

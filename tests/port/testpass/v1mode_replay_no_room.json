@@ -1,0 +1,39 @@
+{
+ "desc": "A chapter played again is single-player: while it runs no room can be opened from it and none joined, and the player is told why (its start clears flags, partners and items: they went out of a friend's file); the chapter goes on. (A chapter begun in a room: online_files_chapter_refused; a host in a mode, nobody told to come after them: v1mode_rogue_coop_copy and mode_lent_test)",
+ "groups": [
+  "online"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_CHAPTER_TEST": "1",
+  "TTYD_SYNC_TEST_RELAY": "127.0.0.1:9",
+  "TTYD_SYNC_MENU_AGAIN_AT": "1500:2TSTRXYM",
+  "TTYD_SYNC_MENU_JOIN_AT": "1600:2TSTRXYM",
+  "TTYD_EXIT_FRAMES": 9000
+ },
+ "input": [
+  "wait_map sys_01 6000",
+  "wait 1200",
+  "press a",
+  "wait_map hei_00 3000",
+  "press_until_control a 3000",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "(?s)\\[chapters\\] chapter 1 again.*test: the menu's Play again: A chapter played again is single-player: leave it to play online\\.",
+  "(?s)\\[chapters\\] chapter 1 again.*test: the menu's Join with 2TSTRXYM: A chapter played again is single-player: leave it to play online\\.",
+  "\\[input\\] where: map 'hei_00', .*control 1,"
+ ],
+ "log_must_not": [
+  "the menu's Play again: hosting",
+  "the menu's Join with 2TSTRXYM: on"
+ ],
+ "timeout": 200
+}

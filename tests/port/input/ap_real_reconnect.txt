@@ -2,8 +2,8 @@
 # Old Letter's place is found (GSWF 6099) and sent; the test then stops the server and starts a fresh one on the
 # same seed (nothing saved: it knows no finds). "pause" sleeps real time with no frames, so it alternates with
 # frames: the first frames after the drop start the client's 5 s wait, it connects again by itself and sends what
-# it had found. The first pause is long: the fresh server loads every world before it listens (5 s on a quiet
-# machine, past 10 s beside other games), and the client's one try 5 s after the drop must find it up.
+# it had found. The fresh server loads every world before it listens (5 s on a quiet machine, half a minute beside
+# other games): the client's tries come about 20, 30 and 50 s after the drop here, and the pauses reach past the third.
 wait 120
 press_until_control a 3000
 wait 600
@@ -11,9 +11,11 @@ flag 6099
 wait 240
 pause 20000
 wait 300
-pause 3000
+pause 11000
 wait 300
-pause 3000
+pause 11000
+wait 300
+pause 11000
 wait 300
 pause 2000
 wait 600

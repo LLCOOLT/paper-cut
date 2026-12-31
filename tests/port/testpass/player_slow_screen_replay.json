@@ -1,0 +1,48 @@
+{
+ "desc": "The recording player_slow_screen made, watched by a player: Continue in the launcher, Replays > Play, fast-forward held (Tab). The screen is one of 60 Hz that holds each frame while vsync is on ($TTYD_TEST_REFRESH_HZ): vsync is off while the key is held and the playback runs faster than the screen, and it plays to its end in step",
+ "groups": [
+  "player"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "player": true,
+ "disc": false,
+ "user_from": "player_slow_screen",
+ "env": {
+  "TTYD_LAUNCHER_INPUT": "5:pad_start",
+  "TTYD_FPS_LOG": 1,
+  "TTYD_TEST_REFRESH_HZ": "60v",
+  "TTYD_RESTART_WAIT": 1,
+  "TTYD_REPLAY_EXIT": 1,
+  "TTYD_RESTART_SET": "TTYD_INPUT={repo}/tests/port/input/player_replay_ff.txt"
+ },
+ "input": [
+  "wait 60",
+  "press a # the health notice",
+  "wait_seq 2 6000",
+  "press_until_control b 1500",
+  "practice replay list",
+  "practice replay pick 0",
+  "practice replay play",
+  "wait 6000",
+  "end"
+ ],
+ "log_must": [
+  "^\\[replay\\] page 0: .* playable",
+  "^\\[restart\\] .* \\(replay\\)",
+  "(?s)playback begins.*vsync off \\(present mode\\).*playback finished at frame 1800",
+  "(?s)playback begins.*\\[pacing\\] game ([7-9]\\d|1\\d\\d)\\.\\d frames/s over 10 s",
+  "^\\[restart\\] the program started ended \\(0\\)"
+ ],
+ "log_must_not": [
+  "out of step",
+  "ERROR: AddressSanitizer",
+  "runtime error:",
+  "\\*\\*\\* crash",
+  "OSPanic",
+  "^\\[(ERROR|FATAL): aurora(?!::card\\] Failed to (get status of|delete) file)"
+ ],
+ "timeout": 300
+}

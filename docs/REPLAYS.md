@@ -19,6 +19,13 @@ machinery, restart.cpp), from:
   (`TTYD_LOAD_SAVE`, warp_pc.c); or
 - **the title**.
 
+A file with a randomizer of its own is recorded in that one: from where you are,
+the start is made for it. When you load it from the title and this start has
+another one, the recording is saved and ends, and the game starts again for the
+file ([SAVE_FILES.md](SAVE_FILES.md)). A replay has the randomizer's settings, not
+an Archipelago seed file: played back while another seed file is chosen, it goes
+out of step.
+
 Each frame's input is taken at the pad read (src/sdk/DEMOPad.c,
 `portReplayApplyPad`), after the keyboard, the view's controls and online's:
 what the game itself gets. Controllers 1 and 2 are kept; 3 and 4 are "none"
@@ -32,6 +39,12 @@ while recording (the clock is virtual); a playback can fast-forward (its
 frames come sooner; the game clock is unchanged). Quick resume keeps making
 its snapshots during both (with the setting off too), since a snapshot reads
 the clock; during a playback none is written, so the player's own stays.
+
+A save made in a chapter played again goes on with it in a recording, and the
+recording ends (and is saved) as the chapter does: the finished story that
+comes back then is on this device alone. The file notes which loads went on
+so, and the playback has the chapter on for them; one recorded with 0.7.1 or
+older has no such note and plays with the chapter off, as it was recorded.
 
 ## Record
 
@@ -122,7 +135,7 @@ step.
 | The file | Here |
 | --- | --- |
 | the same game logic | plays |
-| an earlier release's game (0.3.0, 0.4.0, 0.4.1, 0.5.0, 0.5.1: no `VERS`, placed by its version string) | can't be played: "Made with Paper Cut X, whose game plays differently from this version: it can't be played here. Paper Cut X plays it." Its ghost can still be raced. |
+| an earlier release's game (0.3.0, 0.4.0, 0.4.1, 0.5.0, 0.5.1: no `VERS`, placed by its version string; 0.6.0 to 0.7.1: game logic 6) | can't be played: "Made with Paper Cut X, whose game plays differently from this version: it can't be played here. Paper Cut X plays it." Its ghost can still be raced. |
 | a later release's game or format (a `VERS` that says so, or a magic after `PCRPLAY2`) | can't be played: "Made with a newer Paper Cut (X): update to play it." |
 | a dev build's from before 0.6.0 (no `VERS`, a version string no release had) | plays, with the word that it may go out of step (as before) |
 

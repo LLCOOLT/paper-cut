@@ -1,0 +1,69 @@
+{
+ "desc": "Day and night through a room change with the remake look: Boggly Woods at night, out of win_00 by its east way into win_01, every picture taken: the night holds while the old room fades out and is there from the new room's first picture (a player's report, 0.7.2: both fades showed the untinted room)",
+ "groups": [
+  "daynight",
+  "looks"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_MAP": "win_00,e_bero",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 6000,
+  "TTYD_WINDOW_SIZE": "640x360",
+  "TTYD_USER_SHOT": "@go:300",
+  "TTYD_USER_SHOT_FORMAT": "bmp",
+  "TTYD_USER_SHOT_DIR": "{out}/burst",
+  "TTYD_LABS": "all",
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_ROOMS_DEV": "1",
+  "TTYD_REMAKE_TEXPACK": "0"
+ },
+ "settings": {
+  "daynight": 1,
+  "widescreen": 1,
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1,
+  "remake_look": 1
+ },
+ "input": [
+  "press_until_control b 3000",
+  "setting daynight_test_hour 93",
+  "wait 150",
+  "shot go",
+  "walk_to e_bero 1500",
+  "wait_map win_01 1500",
+  "wait 240",
+  "shot there",
+  "end"
+ ],
+ "shots_unchecked": true,
+ "tint_check": {
+  "dir": "burst",
+  "frames": 300,
+  "box": [
+   0.0,
+   0.0,
+   1.0,
+   0.35
+  ],
+  "tol": 0.03
+ },
+ "log_must": [
+  "^\\[daynight\\] 23:00 in win_00: outdoors, the time of day$",
+  "^\\[daynight\\] 23:00 in win_01: outdoors, the time of day$",
+  "^\\[burst\\] done: 300 frames \\(0 failed\\)",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "(?i)validation error",
+  "(?i)device lost",
+  "\\*\\*\\* crash"
+ ],
+ "timeout": 600
+}

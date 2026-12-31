@@ -1,0 +1,77 @@
+{
+ "desc": "Other soundtracks with the remake's soundtrack on too (a synthetic Switch Opus file named as the remake names Rogueport's theme, tools/port/make_nx_opus_test.py, and a silent OGG in music/color_splash: nothing of any game): Color Splash's file plays in the plaza, over the remake's; Other soundtracks turned off mid-room, the remake's file takes over; on again, Color Splash's back; the remake's soundtrack turned off meanwhile, Color Splash's file goes on where it is (the same file: not played again from its top)",
+ "groups": [
+  "audio",
+  "grad_more_music"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_MUSIC_LOG": 1,
+  "TTYD_MORE_MUSIC": "log",
+  "TTYD_EXIT_FRAMES": 4000
+ },
+ "settings": {
+  "sfx_volume": 0,
+  "ambience_volume": 0,
+  "more_music": 1,
+  "remake_music": 1,
+  "custom_music": 0
+ },
+ "user_gen": [
+  {
+   "script": "tools/port/make_nx_opus_test.py",
+   "args": [
+    "--seconds",
+    "20",
+    "--loop",
+    "24000",
+    "900000"
+   ],
+   "dest": "remake_music/BGM_STG0_GOR1_opus.lopus"
+  },
+  {
+   "script": "tools/port/gen_test_ogg.py",
+   "args": [
+    "--channels",
+    2,
+    "--seconds",
+    20
+   ],
+   "dest": "music/color_splash/Field_Port_Town.ogg"
+  }
+ ],
+ "input": [
+  "press_until_control b 900",
+  "wait 300",
+  "setting more_music 0",
+  "wait 300",
+  "setting more_music 1",
+  "wait 300",
+  "setting remake_music 0",
+  "wait 300",
+  "end"
+ ],
+ "log_must": [
+  "^\\[remake\\] folder: 1 music files, 1 playable",
+  "^\\[music\\] BGM_STG0_GOR1: Paper Mario: Color Splash: Field_Port_Town\\.ogg ",
+  "(?s)^\\[input\\] frame \\d+: setting more_music 0\\s*$.*?^\\[music\\] BGM_STG0_GOR1: Remake: BGM_STG0_GOR1_opus ",
+  "(?s)^\\[input\\] frame \\d+: setting more_music 1\\s*$.*?^\\[music\\] BGM_STG0_GOR1: Paper Mario: Color Splash: Field_Port_Town\\.ogg ",
+  "(?s)^\\[input\\] frame \\d+: setting remake_music 0\\s*$.*?Field_Port_Town\\.ogg goes on from stream \\d+ to stream \\d+ at its frame \\d+ \\(the same file: not a second copy\\)$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "(?s)^\\[music\\] BGM_STG0_GOR1: Remake: .*^\\[input\\] frame \\d+: setting more_music 0\\s*$",
+  "STUCK",
+  "OSPanic",
+  "\\[input\\] FAIL",
+  "can't be played"
+ ],
+ "timeout": 300
+}

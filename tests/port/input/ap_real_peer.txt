@@ -1,7 +1,7 @@
-# Archipelago against a REAL server with a second player (tests/port/testpass/ap_real_deathlink_in.json,
-# ap_real_peer_finds.json): the headless game runs thousands of frames a second, a peer script (tools/port/ap_real_peer.py,
-# started by the test when the client has connected) needs a few seconds of the clock: "pause" sleeps 8 s of real time
-# in the field with control; then the frames to take what the peer did (a DeathLink, items found for Mario).
+# Archipelago against a REAL server with a second player (tests/port/testpass/ap_real_peer_finds.json): the headless
+# game runs thousands of frames a second, a peer script (tools/port/ap_real_peer.py, started by the test when the client
+# has connected) needs a few seconds of the clock: "pause" sleeps 8 s of real time in the field with control; then the
+# frames to take what the peer did (items found for Mario).
 wait 120
 press_until_control a 3000
 pause 8000

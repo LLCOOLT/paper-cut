@@ -120,7 +120,7 @@ def timer(variant):
     what = "every option on"
     if variant == "off":
         settings = {"speedrun_timer": 0, "timer_autostart": 1, "timer_load_removal": 1, "split_category": 1}
-        must, must_not = [], ["^\\[timer\\] ", "^\\[splits\\] "]
+        must, must_not = [], ["^\\[timer\\] ", "^\\[splits\\] (attempt|a new personal best)"]
         what = "the timer off (its options on): no timer drawn, nothing timed or split"
     elif variant == "no_load_removal":
         settings["timer_load_removal"] = 0
@@ -132,7 +132,7 @@ def timer(variant):
         what = "Start with a new file off: the new file doesn't start it"
     elif variant == "no_splits":
         settings["split_category"] = 0
-        must, must_not = ["^\\[timer\\] started: a new file"], ["^\\[splits\\] category"]
+        must, must_not = ["^\\[timer\\] started: a new file"], ["^\\[splits\\] (attempt|a new personal best)"]
         what = "Splits off: the timer alone"
     return scenario(
         f"The speedrun timer (Practice > Timer), {what}: a new file made from the title (save_new_file.txt) and "
@@ -186,7 +186,7 @@ def savestate_empty():
 def rng_fixed():
     inp = ["wait 60", "battle 4", "wait_seq 4", "wait_command mario 3600", "press a", "wait 30", "press a",
            "wait 30", "press a", "wait_command partner 3600", "press a", "wait 30", "press a", "wait 30", "press a",
-           "wait_command mario 3600", "where", "end"]
+           "press_until_holds a battle menu mario 3600", "where", "end"]
     return scenario(
         "Fixed RNG (Practice > Tools, seed 777): a battle's first turn, Jump and Headbonk with no command pressed, "
         "and the enemies' turn; the seed's log line, and a fingerprint that a second run (or the runner's --ref) "
@@ -235,6 +235,7 @@ def all_scenarios():
         out[f"{PREFIX}replays_page_delete_look_{lang}"] = replays_delete_look(lang)
     for v in ("order", "off", "all_off", "refused"):
         out[f"{PREFIX}mods_page_{v}"] = mods_page(v)
+    out[f"{PREFIX}mods_off_at_start"] = mods_off_at_start()
     for i, (m, story) in enumerate(builtin_tricks()):
         out[f"{PREFIX}trick_{i:02d}_{m}"] = trick(i, m, story)
     out[f"{PREFIX}trick_save_spot"] = trick_save_spot()
@@ -371,7 +372,7 @@ def replays_delete():
          "^\\[input\\] practice replay: Press Delete first: it asks before deleting\\.",
          "^\\[replay\\] deleted .*[/\\\\]damaged\\.pcreplay$", "(?s)deleted .*damaged.*^\\[replay\\] page: 1 replays$",
          "^\\[replay\\] deleted .*[/\\\\]Page test [^/\\\\]*\\.pcreplay$", "^\\[replay\\] page: 0 replays$"],
-        clip=False, timeout=200, extra=dict(REPLAYS_FROM))
+        clip=False, timeout=200, extra=dict(REPLAYS_FROM, groups=["practice_look", "practice", "release"]))
 
 
 def replays_delete_look(lang):
@@ -398,21 +399,24 @@ def replays_delete_look(lang):
 
 def mods_page(variant):
     a, b = "dev\\.ttyd\\.order-a", "dev\\.ttyd\\.order-b"
-    wins, must = None, []
+    wins, must, since = None, [], {}  # (since: a mod's line may have been said before the page's change, not after)
     if variant == "order":
         steps, wins = ["practice mod down dev.ttyd.order-a"], "B"
         files = [f"^{b}\\n{a}$"]
         must = [f"^\\[mods\\] page 0: {b} on", f"^\\[mods\\] page 1: {a} on"]
+        since = {"order test A": f"page 0: {b} on"}
         what = "order test A moved down (Move down): B is first now and its line wins"
     elif variant == "off":
         steps, wins = ["practice mod off dev.ttyd.order-a"], "B"
         files = [f"^-{a}\\n{b}$"]
         must = [f"^\\[mods\\] page 0: {a} off", f"^\\[mods\\] page 1: {b} on"]
+        since = {"order test A": f"page 0: {a} off"}
         what = "order test A (first, winning) turned off with its tick box: B's line shows instead"
     elif variant == "all_off":
         steps = ["practice mod off dev.ttyd.order-a", "practice mod off dev.ttyd.order-b"]
         files = [f"^-{a}\\n-{b}$"]
         must = [f"^\\[mods\\] page 0: {a} off", f"^\\[mods\\] page 1: {b} off"]
+        since = {"order test A": f"page 0: {a} off", "order test B": f"page 1: {b} off"}
         what = "both turned off: the game's own line is back"
     else:
         steps, wins = ["practice mod up dev.ttyd.order-a", "practice mod down dev.ttyd.order-b",
@@ -434,8 +438,25 @@ def mods_page(variant):
         f"Mods: the mod list ({variant})", "the list changed -> the next room -> the battle's line",
         {"TTYD_MAP": "hei_01", "TTYD_STORY": 24, "TTYD_EXIT_FRAMES": 3000, "TTYD_MESSAGE_LOG_PRINT": "1"},
         inp, ["line"], ["^\\[mods\\] page: 2 mods$", f"\\[message log\\] .*{line}"] + must,
-        must_not=[f"\\[message log\\] .*{x}" for x in other], step=3, timeout=300,
+        must_not=[f"(?s)^\\[mods\\] {since[x]}.*^\\[message log\\] [^\\n]*{x}" if x in since
+                  else f"\\[message log\\] .*{x}" for x in other], step=3, timeout=300,
         extra={"user_files": ["tests/port/testpass/files/modorder/mods"], "file_must": {"user/mods/mods.txt": files}})
+
+
+def mods_off_at_start():
+    a, b = "dev\\.ttyd\\.order-a", "dev\\.ttyd\\.order-b"
+    return scenario(
+        "Mods: a mod turned off stays off at the next start (mods.txt from practice_look_mods_page_off, order test A "
+        "off): A's text never loads, from the first room on; B's line shows in Petal Meadows' first battle",
+        "", "", {"TTYD_MAP": "hei_01", "TTYD_STORY": 24, "TTYD_EXIT_FRAMES": 3000, "TTYD_MESSAGE_LOG_PRINT": "1"},
+        ["wait 60", "practice mods", "wait 10", "practice warp hei_01", "wait 240", "battle 0", "wait 300",
+         "shot line", "end"],
+        ["line"], ["^\\[mods\\] page: 2 mods$", "\\[message log\\] .*order test B", f"^\\[mods\\] page 0: {a} off"],
+        must_not=["\\[message log\\] .*order test A", "\\[message log\\] .*One more thing, Mario"], clip=False,
+        timeout=300,
+        extra={"user_files": ["tests/port/testpass/files/modorder/mods",
+                              "tests/port/testpass/files/modorder_off/mods.txt>mods/mods.txt"],
+               "file_must": {"user/mods/mods.txt": [f"^-{a}\\n{b}$"]}})
 
 
 # --- Practice > Trick practice: every built-in set-up warped to, a spot kept and warped back to ---

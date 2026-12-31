@@ -1,0 +1,54 @@
+{
+ "desc": "The start after a run that had to close because the graphics card stopped (a phone's app: gpu_lost_say=2 in its settings): the launcher says so once, with Safe graphics to turn on, on every system",
+ "groups": [
+  "gpu",
+  "platform",
+  "recovery",
+  "launcher",
+  "release"
+ ],
+ "versions": [
+  "us"
+ ],
+ "library": [
+  "us"
+ ],
+ "library_last": true,
+ "disc": false,
+ "env": {
+  "TTYD_NO_LAUNCHER": null,
+  "TTYD_FLIGHT_OFFER_PRESS": "safe",
+  "TTYD_LAUNCHER_SHOT": "20:gpu_lost_launcher,60:gpu_lost_launcher_safe",
+  "TTYD_LAUNCHER_SHOT_EXIT": 1,
+  "TTYD_LAUNCHER_STILL": 1
+ },
+ "settings": {
+  "gpu_lost_say": 2,
+  "gpu_lost": 1,
+  "launcher_skip": 1
+ },
+ "expect_shots": [
+  "gpu_lost_launcher",
+  "gpu_lost_launcher_safe"
+ ],
+ "log_must": [
+  "^\\[gpu lost\\] said: closed last time",
+  "^\\[flight\\] offer shown \\(the graphics card stopped\\): Safe graphics off",
+  "^\\[flight\\] offer: Safe graphics on"
+ ],
+ "log_must_not": [
+  "^\\[launcher\\] skipped"
+ ],
+ "file_must": {
+  "user/settings.txt": [
+   "safe_graphics=1"
+  ]
+ },
+ "file_must_not": {
+  "user/settings.txt": [
+   "gpu_lost_say=[12]"
+  ]
+ },
+ "timeout": 120,
+ "new": true
+}

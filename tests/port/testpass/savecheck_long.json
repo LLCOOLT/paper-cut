@@ -7,7 +7,7 @@
  "versions": [
   "us"
  ],
- "tool": ["savecheck.py", "--build", "{aurora}", "--depth", "6", "--faults", "--old", "v0.7.0", "--devices", "--fast-display", "--limit", "1500", "--random", "600", "--brief"],
+ "tool": ["savecheck.py", "--build", "{aurora}", "--depth", "6", "--faults", "--old", "v0.7.1", "--devices", "--fast-display", "--limit", "1500", "--random", "600", "--brief", "--jobs", "8"],
  "log_must": [
   "orders of 6 to 24 at random"
  ],

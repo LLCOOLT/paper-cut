@@ -1,0 +1,45 @@
+{
+ "desc": "A phone's Home button and back to the game (SDL's own app events, to its watches alone): quick resume is written as the app is put away, and the game goes on",
+ "groups": [
+  "quit",
+  "saves",
+  "quick_resume",
+  "platform"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "settings": {
+  "quick_resume": 1,
+  "autosave": 0
+ },
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 6000
+ },
+ "input": [
+  "wait 300",
+  "press_until_control b 1500",
+  "wait 60",
+  "goto 330 0 -40",
+  "wait 120",
+  "where",
+  "leave home",
+  "wait 60",
+  "walk_to 0 -150 600",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "(?s)\\[quit\\] test: the system's word: home.*^\\[resume\\] written: gor_01, file 1.*where: map 'gor_01', Mario at -?\\d\\d? [^\\n]*control 1",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "\\[quit\\] test: the process ends here"
+ ],
+ "timeout": 240,
+ "new": true
+}

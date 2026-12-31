@@ -1,0 +1,8 @@
+# A walk about the plaza (gor_01), what player_slow_screen records at its end
+wait_seq 2 6000
+press_until_control b 1500
+walk_to 0 50 900
+walk_to -200 100 900
+walk_to 185 -20 900
+wait 3000
+end

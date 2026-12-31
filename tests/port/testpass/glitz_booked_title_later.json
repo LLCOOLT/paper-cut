@@ -1,0 +1,77 @@
+{
+ "desc": "The title match of the league climbed again after chapter 3 (story 180, rank 1). An old trip's file, booked with the guard left behind: the corridor led to chapter 3's locked room each time; the booking and its mark go as Mario comes in. Rawk Hawk booked again in the major league's room: no trip takes Mario away from the guard, who takes him to the ring",
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "groups": [
+  "travel",
+  "travel_story",
+  "glitz_booked"
+ ],
+ "settings": {
+  "fast_travel": 1,
+  "autosave": 1
+ },
+ "env": {
+  "TTYD_MAP": "tou_04,s_bero_4",
+  "TTYD_STORY": "180",
+  "TTYD_PARTY": "1,2,3,5",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_GOD": "1",
+  "TTYD_GOD_POWER": "2",
+  "TTYD_GLITZ_RULE": "none",
+  "TTYD_EXIT_FRAMES": 40000,
+  "TTYD_GSWF": "2383,2388,2386,2443,2455,2466,2467,2468,2469,2470,2471,2472,2473,2474,2475,2476,2477,2478,2479,2480,2481,2482,2483,2484,2496,2500"
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control a 3000",
+  "where",
+  "where flag 2383",
+  "walk_to -560 -470 900",
+  "walk_to s_bero_6 stop 900",
+  "hold down 6",
+  "press_until_map a tou_08 600",
+  "press_until_control a 3000",
+  "walk_to -70 -132 600",
+  "hold up 4",
+  "press a",
+  "press_until_control a 6000",
+  "where flag 2388",
+  "where flag 2383",
+  "travel 0",
+  "wait 300",
+  "press_until_control a 3000",
+  "travel 0",
+  "wait 60",
+  "where",
+  "walk_to npc ガードマン 900",
+  "press a",
+  "press_until_map a tou_03 6000",
+  "press_until_seq a 4 9000",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "with a Glitz Pit match booked and no guard coming: the booking dropped$",
+  "^\\[input\\] where: map 'tou_04'",
+  "^\\[input\\] where flag .*\\(2383\\) = 0$",
+  "^\\[input\\] where flag .*\\(2383\\) = 1$",
+  "^\\[input\\] where flag .*\\(2388\\) = 1$",
+  "^\\[travel\\] refused: Not yet: a match is booked\\. Go with the guard\\.$",
+  "^\\[input\\] where: map 'tou_08'",
+  "^\\[input\\] where: map 'tou_03'.*sequence 4",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "^\\[travel\\] trip: ",
+  "\\[input\\] FAIL",
+  "\\*\\*\\* crash",
+  "OSPanic",
+  "map 'tou_11'"
+ ],
+ "timeout": 900
+}

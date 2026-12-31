@@ -1,0 +1,48 @@
+{
+ "desc": "Pipes with A, somebody to talk to right beside the pipe: Mario on the pipe of Rogueport's east side to the sewers, a townsperson put beside him. Off, the prompt is the person's; on, it is the pipe's and A goes down. Before the cure A talked to the person, and the pipe couldn't be taken",
+ "groups": [
+  "gameplay_matrix"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_02",
+  "TTYD_STORY": "405",
+  "TTYD_PROMPT_LOG": "1",
+  "TTYD_EXIT_FRAMES": 6000
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "remake_pipe_a": 0
+ },
+ "input": [
+  "until map ready 1800",
+  "press_until_control b 1500",
+  "until still 900",
+  "goto dokan",
+  "until still 300",
+  "where",
+  "npc_pin クリボー４ -150 20 326",
+  "hold right 3",
+  "wait 30",
+  "where npcs",
+  "setting remake_pipe_a 1",
+  "wait 30",
+  "press a",
+  "wait_map tik_01 900",
+  "end"
+ ],
+ "log_must": [
+  "(?s)\\[prompt\\] shown in gor_02[^\\n]*: npc [^\\n]*: ok.*\\[prompt\\] shown in gor_02[^\\n]*: pipe, hit 'dokan'",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\[input\\] STUCK",
+  "\\[input\\] FAIL",
+  "no such NPC"
+ ],
+ "timeout": 300
+}

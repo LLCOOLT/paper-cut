@@ -259,6 +259,7 @@
      "shot watch_lobby",
      "wait_seq 4 9000",
      "wait 300",
+     "wait 120",
      "shot watch_fight",
      "wait 6000",
      "end"

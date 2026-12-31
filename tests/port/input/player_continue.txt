@@ -1,0 +1,10 @@
+# A second start's own hands (tests/port/testpass/player_*.json): the launcher's Continue has loaded the file; a
+# look at where it put the player, then nothing (the row's "hands" close the window)
+wait_seq 2 6000
+press_until_control b 1500
+wait 60
+shot continued
+where
+where clock
+wait 3000
+end

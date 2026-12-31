@@ -1,0 +1,49 @@
+{
+ "desc": "Two starts that lost the way back are refused with a word: the curtain call while Punio follows Mario (it asked less than every mode does), and the dojo while Mario is the paper boat on the sewers' water (he came back a boat in the dojo's room)",
+ "groups": [
+  "way_back",
+  "modes"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "tik_02,w_bero_1",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_FOLLOWER": "10",
+  "TTYD_CURTAIN_TEST": "replay",
+  "TTYD_SET_lab_curtain_call": "1",
+  "TTYD_MODERUN_DOJO": "0,0,1,1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 4000
+ },
+ "input": [
+  "wait 90",
+  "party 1",
+  "give 0x5",
+  "wait 5",
+  "goto ue_1",
+  "wait 30",
+  "press y",
+  "wait 60",
+  "where boat",
+  "wait 900",
+  "end"
+ ],
+ "log_must": [
+  "^\\[curtain\\] test refused: Not while someone is following Mario",
+  "^\\[input\\] where: map 'tik_02'.*motion 25,",
+  "^\\[moderun\\] dojo not started: Not as the boat: go ashore first\\.",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\bassert",
+  "\\[input\\] (FAIL|STUCK)",
+  "\\[curtain\\] start",
+  "\\[dojo\\] started"
+ ],
+ "timeout": 200
+}

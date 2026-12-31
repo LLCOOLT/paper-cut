@@ -1,0 +1,116 @@
+{
+ "desc": "Other soundtracks, picked with a controller in the Start menu (Audio, Soundtrack) while Rogueport's plaza plays: Off to Color Splash, the plaza's music switches to the stand-in file in music/color_splash at once; on to The Origami King, its own folder's file; back to Off, the game's own stream again and the menu closed; the folder's tracks.txt written the first time it is picked. Stand-in files are silent OGGs made at test time (nothing of any game)",
+ "groups": [
+  "audio",
+  "grad_more_music"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_MUSIC_LOG": 1,
+  "TTYD_MORE_MUSIC": "log",
+  "TTYD_EXIT_FRAMES": 6000,
+  "TTYD_PAUSE_ROW": "Audio/Soundtrack/Other soundtracks"
+ },
+ "settings": {
+  "background_input": 1,
+  "more_music": 0,
+  "custom_music": 0
+ },
+ "user_gen": [
+  {
+   "script": "tools/port/gen_test_ogg.py",
+   "args": [
+    "--channels",
+    2,
+    "--seconds",
+    20
+   ],
+   "dest": "music/color_splash/Field_Port_Town.ogg"
+  },
+  {
+   "script": "tools/port/gen_test_ogg.py",
+   "args": [
+    "--channels",
+    2,
+    "--seconds",
+    20
+   ],
+   "dest": "music/origami_king/Town_Toad.ogg"
+  }
+ ],
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "until still 900",
+  "wait 20",
+  "shot clip_start",
+  "press_until_menu start 600",
+  "wait 50",
+  "press_until_tab right settings 600",
+  "wait 20",
+  "press a",
+  "wait 60",
+  "wait 40",
+  "shot row_off",
+  "press right",
+  "wait 120",
+  "shot row_cs",
+  "press right",
+  "wait 120",
+  "shot row_tok",
+  "press left",
+  "wait 30",
+  "press left",
+  "wait 120",
+  "shot row_off_again",
+  "press b",
+  "wait 30",
+  "press b",
+  "wait 30",
+  "press b",
+  "wait 30",
+  "press_until_control b 1500",
+  "wait 120",
+  "shot clip_end",
+  "end"
+ ],
+ "expect_shots": [
+  "row_off",
+  "row_cs",
+  "row_tok",
+  "row_off_again"
+ ],
+ "log_must": [
+  "\\[pause\\] row 'Audio/Soundtrack/Other soundtracks': the cursor on it",
+  "(?s)^\\[pause\\] set Other soundtracks: .*\\(1\\)$.*?^\\[music\\] BGM_STG0_GOR1: Paper Mario: Color Splash: Field_Port_Town\\.ogg ",
+  "(?s)^\\[pause\\] set Other soundtracks: .*\\(2\\)$.*?^\\[music\\] BGM_STG0_GOR1: Paper Mario: The Origami King: Town_Toad\\.ogg ",
+  "(?s)^\\[pause\\] set Other soundtracks: [^\\n]*\\(0\\)$.*?plays the game's own stream$.*?^\\[music\\] soundtrack changed: BGM_STG0_GOR1 [^\\n]*plays again from the new source$(?!.*stopped: the game's own stream)",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "STUCK",
+  "OSPanic",
+  "can't be played",
+  "\\[pause\\] row '.*': not found"
+ ],
+ "file_must": {
+  "user/music/color_splash/tracks.txt": [
+   "(?m)^BGM_STG0_GOR1 =$"
+  ]
+ },
+ "timeout": 420,
+ "clip": {
+  "from": "@clip_start",
+  "to": "@clip_end",
+  "step": 4,
+  "width": 480,
+  "feature": "Audio/Soundtrack/Other soundtracks",
+  "shows": "the row stepped Off -> Color Splash -> The Origami King -> Off with the plaza's music following each"
+ }
+}

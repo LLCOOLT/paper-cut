@@ -11,8 +11,12 @@ press_until_control a 3000
 # Mario into the cell beside it; a straight walk_to stopped at the bars, 62 short of it)
 goto 150 0 -200
 wait 30
+# (the item itself, the logo it's drawn with, before it's taken; then the get box as it is held up)
+shot ap_remote_field
 walk_to item key00 1200
-wait 120
+wait 45
+shot ap_remote_held
+wait 75
 shot ap_remote_get
 wait 300
 press_until_control a 3000

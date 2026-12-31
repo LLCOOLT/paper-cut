@@ -1,0 +1,264 @@
+{
+ "desc": "A new player's first start, as he has it: no settings.txt, no pipelines built, the launcher shown, a disc added, 'Before you play' and the setup page gone through, New adventure; the mouse clicked at Preparing graphics ('Press any button to start now'), the health notice and the title waited out, the save file made, the prologue read, a save at the harbour's Save Block, the window closed by its X. The words of the save stand over the curtain, which stays shut from its close on, no frame slot is lost by the click (the vertex buffer begins small here, as a big room's asks for more), the first rooms ask for no pipeline that isn't built ahead (each would be a line of the cache's notes, however fast it was built), and the play time is the frames'",
+ "groups": [
+  "player"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "player": true,
+ "disc": false,
+ "cold_pipelines": true,
+ "env": {
+  "TTYD_LAUNCHER_ADD": "3:{iso}",
+  "TTYD_FIRST_RUN_NEXT": "14",
+  "TTYD_LAUNCHER_INPUT": "10:shot:first_page,18:shot:setup_page,19:click:setup_start,23:shot:play_tab,24:click:play",
+  "TTYD_LAUNCHER_SHOT": "900:never",
+  "AURORA_VERTEX_BUFFER_KB": "64"
+ },
+ "hands": [
+  {
+   "when": "^\\[startup\\] worker pipelines ahead",
+   "after": 3,
+   "click": [
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "when": "^\\[input\\] frame \\d+: wait 3000",
+   "after": 2,
+   "close": true
+  }
+ ],
+ "input": [
+  "wait 120",
+  "shot logos",
+  "wait_seq 1 6000  # the logos, the health notice: played out, nothing pressed",
+  "wait 120",
+  "shot title",
+  "press_until_seq start 6 1200 # the launcher's New adventure goes on from here by itself",
+  "wait 420",
+  "shot card_question",
+  "press a # create a save file",
+  "wait 600",
+  "press a",
+  "wait 79",
+  "shot shut1",
+  "wait 9",
+  "shot shut2",
+  "wait 9",
+  "shot shut3",
+  "wait 9",
+  "shot shut4",
+  "wait 9",
+  "shot shut5",
+  "wait 9",
+  "shot shut6",
+  "wait 9",
+  "shot shut7",
+  "wait 9",
+  "shot shut8",
+  "wait 330 # dwell",
+  "shot saved",
+  "press_until_map a aaa_00 1200",
+  "wait 300",
+  "shot prologue",
+  "press_until_map a gor_00 30000",
+  "press_until_control a 6000",
+  "where clock",
+  "shot harbour",
+  "walk_to -190 240 900",
+  "walk_to -220 100 900",
+  "walk_to -275 100 900 # under the Save Block",
+  "press a",
+  "wait 60",
+  "shot save_block",
+  "press_until_control a 3000",
+  "wait 120",
+  "where clock",
+  "where",
+  "wait 3000",
+  "end"
+ ],
+ "ui_shots": true,
+ "expect_shots": [
+  "first_page",
+  "setup_page",
+  "play_tab"
+ ],
+ "log_must": [
+  "^\\[warmup\\] Preparing graphics skipped by the player",
+  "\\[savefiles\\] file \\w+ saved",
+  "^\\[quit\\] the window closed: a clean exit"
+ ],
+ "file_must_not": {
+  "cache/custom_pipelines.txt": [
+   "^[^#\\s]"
+  ]
+ },
+ "log_must_not": [
+  "Frame slot \\d",
+  "^\\[input\\] end",
+  "^\\[pipelines\\] .* built on the game thread",
+  "ERROR: AddressSanitizer",
+  "runtime error:",
+  "\\*\\*\\* crash",
+  "OSPanic",
+  "^\\[(ERROR|FATAL): aurora(?!::card\\] Failed to (get status of|delete) file)"
+ ],
+ "clock_check": {
+  "max_off": 20
+ },
+ "hue_check": {
+  "shut1": [
+   {
+    "what": "the curtain, shut",
+    "box": [
+     0,
+     0.4,
+     1,
+     0.9
+    ],
+    "hue": [
+     345,
+     15
+    ],
+    "min": 0.9
+   }
+  ],
+  "shut2": [
+   {
+    "what": "the curtain, shut",
+    "box": [
+     0,
+     0.4,
+     1,
+     0.9
+    ],
+    "hue": [
+     345,
+     15
+    ],
+    "min": 0.9
+   }
+  ],
+  "shut3": [
+   {
+    "what": "the curtain, shut",
+    "box": [
+     0,
+     0.4,
+     1,
+     0.9
+    ],
+    "hue": [
+     345,
+     15
+    ],
+    "min": 0.9
+   }
+  ],
+  "shut4": [
+   {
+    "what": "the curtain, shut",
+    "box": [
+     0,
+     0.4,
+     1,
+     0.9
+    ],
+    "hue": [
+     345,
+     15
+    ],
+    "min": 0.9
+   }
+  ],
+  "shut5": [
+   {
+    "what": "the curtain, shut",
+    "box": [
+     0,
+     0.4,
+     1,
+     0.9
+    ],
+    "hue": [
+     345,
+     15
+    ],
+    "min": 0.9
+   }
+  ],
+  "shut6": [
+   {
+    "what": "the curtain, shut",
+    "box": [
+     0,
+     0.4,
+     1,
+     0.9
+    ],
+    "hue": [
+     345,
+     15
+    ],
+    "min": 0.9
+   }
+  ],
+  "shut7": [
+   {
+    "what": "the curtain, shut",
+    "box": [
+     0,
+     0.4,
+     1,
+     0.9
+    ],
+    "hue": [
+     345,
+     15
+    ],
+    "min": 0.9
+   }
+  ],
+  "shut8": [
+   {
+    "what": "the curtain, shut",
+    "box": [
+     0,
+     0.4,
+     1,
+     0.9
+    ],
+    "hue": [
+     345,
+     15
+    ],
+    "min": 0.9
+   }
+  ],
+  "saved": [
+   {
+    "what": "the save's window over the curtain",
+    "box": [
+     0.1,
+     0.06,
+     0.9,
+     0.28
+    ],
+    "hue": [
+     225,
+     255
+    ],
+    "min": 0.4
+   }
+  ]
+ },
+ "save_must": [
+  "^map: gor_00$"
+ ],
+ "timeout": 600
+}

@@ -1,0 +1,103 @@
+{
+ "desc": "Continue in Bowser's hall (kpa_01, chapter 1's interlude, story 60): after his arrival, walked half way, quick resume's Continue: Bowser stands there with control, the castle's music on, and Kammy's scene begins only as he reaches the far door (61), as without it. Before, the scene began at once",
+ "groups": [
+  "saves",
+  "quick_resume"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "user_gen": [
+  {
+   "script": "tools/port/full_run_card.py",
+   "args": [
+    "20_interludes"
+   ],
+   "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+  },
+  {
+   "script": "tools/port/full_run_card.py",
+   "args": [
+    "20_interludes"
+   ],
+   "dest": "start.gci"
+  }
+ ],
+ "env": {
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_GOD": 1,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_STORY_WATCH": 600,
+  "TTYD_GOD_POWER": 2,
+  "TTYD_AUTO_CHOICE": "pc_cj_rows:1",
+  "TTYD_WATCHDOG": 60,
+  "TTYD_LOAD_SAVE": "{out}/user/start.gci",
+  "TTYD_EXIT_FRAMES": 90000
+ },
+ "settings": {
+  "quick_resume": 1,
+  "autosave": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control a 3000",
+  "where",
+  "walk_to w_bero 900",
+  "press_until_control a 3000",
+  "where",
+  "walk_to e_bero 900",
+  "press_until_control a 3000",
+  "where",
+  "walk_to e_bero 900",
+  "press_until_control a 3000",
+  "where",
+  "walk_to 950 0 900",
+  "press_until_control a 3000",
+  "where",
+  "walk_to e_bero_5 900",
+  "press_until_control a 12000",
+  "where",
+  "walk_to 0 0 900",
+  "wait 120",
+  "where",
+  "shot hall_before",
+  "resume_continue",
+  "wait 600",
+  "press_until_control a 6000",
+  "wait 30",
+  "where",
+  "shot hall_resumed",
+  "wait 300",
+  "where",
+  "walk_to 700 0 1200",
+  "press_until_story a 61 12000",
+  "end"
+ ],
+ "log_must": [
+  "(?s)\\[resume\\] continue: file \\d.*?where: map 'kpa_01', Mario at -?\\d{1,2} [^\\n]*story 60, [^\\n]*control 1[^\\n]*\\n.*?where: map 'kpa_01', Mario at -?\\d{1,2} [^\\n]*story 60, [^\\n]*control 1",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "\\[resume\\] continue: no snapshot yet",
+  "OSPanic",
+  "pose M_"
+ ],
+ "log_count": [
+  {
+   "rx": "\\[resume\\] continue: file \\d",
+   "min": 1,
+   "max": 1
+  }
+ ],
+ "allow_failures": [
+  "input",
+  "stuck"
+ ],
+ "timeout": 900,
+ "new": true,
+ "expect_shots": [
+  "hall_before",
+  "hall_resumed"
+ ]
+}

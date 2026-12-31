@@ -1,0 +1,22 @@
+# The Palace of Shadow's Embers stay on their bridge (rogue_area_embers_stay.json): through las_c0 and las_c1 as
+# rogue_area_ch8.txt, then a minute at las_c2's way in, then to the middle, a picture on the way.
+wait_map las_c0 4000
+press_until_control a 1500
+fight 3000 any
+fight 3000 any
+walk_to e_bero 3000
+wait_map las_c1 900
+press_until_control a 1500
+fight 3000 any
+fight 3000 any
+walk_to e_bero 3000
+wait_map las_c2 900
+press_until_control a 1500
+wait 3600
+walk_to -150 0 3000
+shot embers_1
+walk_to 0 0 3000
+shot embers_2
+wait 120
+shot embers_3
+end

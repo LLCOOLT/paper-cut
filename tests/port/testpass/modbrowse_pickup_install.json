@@ -7,7 +7,7 @@
   "TTYD_LAUNCHER_SHOT_EXIT": 1,
   "TTYD_MODS_DOWNLOADS": "{out}/user/fake_downloads",
   "TTYD_UI_CLICK": "Install Shine Sprite Hats?|Not now",
-  "TTYD_LAUNCHER_SHOT": "12:modbrowse_pickup_install"
+  "TTYD_LAUNCHER_SHOT": "60:modbrowse_pickup_install"
  },
  "user_gen": [
   {

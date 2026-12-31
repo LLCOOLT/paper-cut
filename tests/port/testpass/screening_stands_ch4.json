@@ -1,0 +1,91 @@
+{
+ "desc": "The screening room: every scene of chapter 4's card played one after the other; each plays to its end and Mario never falls into water or a pit in it",
+ "groups": [
+  "next_modes",
+  "screening_room"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "nok_01",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_LABS": "screening_room",
+  "TTYD_SCREENING_TEST": "ch4_doopliss,ch4_fake,ch4_sirens,ch4_peach,ch4_peach_quiz,ch4_bowser_station,ch4_bowser_flight,ch4_bowser_harbour,ch4_leaving,ch4_mail,ch4_frankly",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 400000,
+  "TTYD_AUTO_CHOICE": "peach_aji_175_sel:1,peach_aji_179_sel:0,peach_aji_183_sel:2,peach_aji_185_sel:1,peach_aji_187_sel:2"
+ },
+ "settings": {
+  "window_w": 1200,
+  "window_h": 540,
+  "widescreen": 1,
+  "aspect_ratio": 6,
+  "background_input": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "wait_map jin_04 6000",
+  "press_until_map a nok_01 12000",
+  "wait_map jin_04 6000",
+  "press_until_map a nok_01 12000",
+  "wait_map usu_00 6000",
+  "wait_map nok_01 40000",
+  "wait_map aji_10 6000",
+  "wait_map nok_01 40000",
+  "wait_map aji_17 6000",
+  "wait_map nok_01 40000",
+  "wait_map gor_04 6000",
+  "wait_map nok_01 40000",
+  "wait_map tou_00 6000",
+  "wait_map nok_01 40000",
+  "wait_map gor_00 6000",
+  "wait_map nok_01 40000",
+  "wait_map usu_00 6000",
+  "wait_map nok_01 40000",
+  "wait_map tik_07 6000",
+  "wait_map nok_01 40000",
+  "wait_map gor_02 6000",
+  "wait_map nok_01 40000",
+  "wait 120",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "^\\[screening\\] ch4_doopliss: home, the file put back \\(the scene played\\)",
+  "^\\[screening\\] ch4_doopliss: Mario fell 0 times",
+  "^\\[screening\\] ch4_fake: home, the file put back \\(the scene played\\)",
+  "^\\[screening\\] ch4_fake: Mario fell 0 times",
+  "^\\[screening\\] ch4_sirens: home, the file put back \\(the scene played\\)",
+  "^\\[screening\\] ch4_sirens: Mario fell 0 times",
+  "^\\[screening\\] ch4_peach: home, the file put back \\(the scene played\\)",
+  "^\\[screening\\] ch4_peach: Mario fell 0 times",
+  "^\\[screening\\] ch4_peach_quiz: home, the file put back \\(the scene played\\)",
+  "^\\[screening\\] ch4_peach_quiz: Mario fell 0 times",
+  "^\\[screening\\] ch4_bowser_station: home, the file put back \\(the scene played\\)",
+  "^\\[screening\\] ch4_bowser_station: Mario fell 0 times",
+  "^\\[screening\\] ch4_bowser_flight: home, the file put back \\(the scene played\\)",
+  "^\\[screening\\] ch4_bowser_flight: Mario fell 0 times",
+  "^\\[screening\\] ch4_bowser_harbour: home, the file put back \\(the scene played\\)",
+  "^\\[screening\\] ch4_bowser_harbour: Mario fell 0 times",
+  "^\\[screening\\] ch4_leaving: home, the file put back \\(the scene played\\)",
+  "^\\[screening\\] ch4_leaving: Mario fell 0 times",
+  "^\\[screening\\] ch4_mail: home, the file put back \\(the scene played\\)",
+  "^\\[screening\\] ch4_mail: Mario fell 0 times",
+  "^\\[screening\\] ch4_frankly: home, the file put back \\(the scene played\\)",
+  "^\\[screening\\] ch4_frankly: Mario fell 0 times",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\bassert",
+  "\\[input\\] (FAIL|STUCK)",
+  "\\[screening\\] refused",
+  "\\[screening\\] .*: Mario falls",
+  "its start \\(step \\d+\\) not found",
+  "the scene didn't start"
+ ],
+ "timeout": 1800
+}

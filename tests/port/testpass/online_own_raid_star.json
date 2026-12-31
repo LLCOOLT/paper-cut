@@ -1,0 +1,74 @@
+{
+ "desc": "each in their own game: the raid is won; the week is new to the guest alone (the host's file has every week's mark), whose Star Piece is told to the others, by itself or with the whole progress that goes both ways after a party game, and is still theirs after the host's next counts; its mark never crosses. After it both are their own files again (10 HP): the raid's end came before its shared battle's, and the lent loadout (60 HP, every Star Power, its items) stayed on the guest's file, and by the merge on the host's",
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "groups": [
+  "online",
+  "online_aurora",
+  "online_files",
+  "together"
+ ],
+ "env": {
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_MAP": "gor_01",
+  "TTYD_PARTY": "1,2",
+  "TTYD_GOD": 1,
+  "TTYD_EXIT_FRAMES": 14000,
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_GOD_POWER": 60,
+  "TTYD_LABS": "online_own,online_party,raid_v2",
+  "TTYD_SET_lab_online_own": "1"
+ },
+ "online": {
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 13600",
+     "where"
+    ],
+    "env": {
+     "TTYD_STORY": "150",
+     "TTYD_SYNC_PICK": -1,
+     "TTYD_TOGETHER_PICK": "1500:raid",
+     "TTYD_GSWF": "6586,6587,6588,6589,6590,6591,6592,6593,6594,6595,6596,6597,6598,6599"
+    },
+    "log_must": [
+     "\\[raid\\] reviews: (?!.*a Star Piece)",
+     "merge: (coins \\+0 -> \\d+, star pieces \\+1, shines \\+0|Shine Sprites 0 and 0 -> 0, Star Pieces 0 and 1 -> 1)",
+     "(?s)raid: over.*digest: story same.*pouch same",
+     "\\[input\\] where: map 'gor_01'.*, HP 10, "
+    ],
+    "log_must_not": [
+     "\\[raid\\] reviews: .*a Star Piece"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait 13000",
+     "until pouch starpieces=1 600",
+     "where"
+    ],
+    "env": {
+     "TTYD_STORY": "150"
+    },
+    "log_must": [
+     "\\[raid\\] reviews: .*a Star Piece",
+     "(?s)raid: over.*(coins \\+0, star pieces \\+1, shines \\+0 here: sent|sent the whole progress to player 1)",
+     "(?s)raid: over.*digest: story same.*pouch same",
+     "\\[input\\] where: map 'gor_01'.*, HP 10, "
+    ],
+    "log_must_not": []
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false
+  }
+ },
+ "timeout": 900
+}

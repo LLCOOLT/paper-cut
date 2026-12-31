@@ -1,0 +1,58 @@
+{
+ "desc": "Portable mode, the first start after Make this copy portable, when the game was played on meanwhile: what changed in the folder it was made of since the copy (a file changed, one new, one gone) is brought into User before anything in it is read, and the copy's note goes, so it happens once",
+ "groups": [
+  "platform-portable",
+  "saves"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "portable": true,
+ "user_gen": [
+  {
+   "script": "tools/port/portable_made_gen.py",
+   "args": [],
+   "dest": "portable_made_from.txt"
+  }
+ ],
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_EXIT_FRAMES": 400
+ },
+ "input": [
+  "until still 1200",
+  "wait 20",
+  "end"
+ ],
+ "log_must": [
+  "^\\[portable\\] 3 files of .+system changed since the copy: brought"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "STUCK"
+ ],
+ "file_must": {
+  "portable/User/Portable test/as it was.txt": [
+   "the same"
+  ],
+  "portable/User/Portable test/changed.txt": [
+   "played on"
+  ],
+  "portable/User/Portable test/new.txt": [
+   "made after the copy"
+  ]
+ },
+ "file_must_not": {
+  "portable/User/Portable test/gone.txt": [
+   "(?s)."
+  ],
+  "portable/User/portable_made_from.txt": [
+   "(?s)."
+  ],
+  "system/portable_made.txt": [
+   "(?s)."
+  ]
+ },
+ "timeout": 150
+}

@@ -1,0 +1,24 @@
+{
+ "desc": "An imported save put into File 3 from Save files too: its records go along, and File 1 keeps them",
+ "groups": [
+  "saves",
+  "records",
+  "save_routes"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "tool": [
+  "save_routes.py",
+  "slot",
+  "--build",
+  "{aurora}",
+  "--out",
+  "{out}/devices"
+ ],
+ "log_must": [
+  "^save_routes: OK"
+ ],
+ "timeout": 900
+}

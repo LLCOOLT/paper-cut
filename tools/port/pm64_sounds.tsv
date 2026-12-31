@@ -1,0 +1,242 @@
+# id	name	where it is played
+# A name with LOOP in it goes on until its move stops it (at most 20 s), any other is let go after 2 s: the players look for that word.
+0x0005	BADGE_ON	the table of swapped sounds
+0x0006	BADGE_OFF	the table of swapped sounds
+0x0010	GAME_SAVED	the table of swapped sounds
+0x00C1	BOOS_GO	scripts.inc
+0x00C3	BOOS_COME	scripts.inc
+0x00C7	LIST_NEXT	the table of swapped sounds
+0x00C9	LIST_CHOSEN	the table of swapped sounds
+0x00CA	LIST_CANCEL	the table of swapped sounds
+0x00DC	BADGE_FX_WHISTLE	pm64_badges_pc.c
+0x00F1	BADGE_FX_BELL	pm64_badges_pc.c
+0x0100	KOOPA_WALK	the table of swapped sounds
+0x010B	HAMMER_HELD_BACK	the table of swapped sounds
+0x010F	FOE_OUCH	dojo.c, general_guy.c, jr_troopa.c, story_foes.c
+0x0141	PARTNER_WALK_1	the table of swapped sounds
+0x0142	PARTNER_WALK_2	the table of swapped sounds
+0x0148	SOFT_LANDING	the table of swapped sounds
+0x0211	GOT_COIN	the table of swapped sounds
+0x0212	DROP_COIN	the table of swapped sounds
+0x0213	GOT_HEART	the table of swapped sounds
+0x0214	DROP_HEART	the table of swapped sounds
+0x0215	GOT_STAR_POINT	the table of swapped sounds
+0x0217	GOT_FLOWER	the table of swapped sounds
+0x0219	DROP_STAR_PIECE	the table of swapped sounds
+0x021A	DROP_ITEM	the table of swapped sounds
+0x021B	DROP_BADGE	the table of swapped sounds
+0x021D	LIST_REFUSED	the table of swapped sounds
+0x0235	JUMP_ROW_1	the table of swapped sounds
+0x0236	JUMP_ROW_2	the table of swapped sounds
+0x0237	JUMP_ROW_3	the table of swapped sounds
+0x0238	JUMP_ROW_4	the table of swapped sounds
+0x0239	JUMP_ROW_5	the table of swapped sounds
+0x023A	JUMP_ROW_6	the table of swapped sounds
+0x023B	JUMP_ROW_7	the table of swapped sounds
+0x023C	JUMP_ROW_8	the table of swapped sounds
+0x0242	SPIRIT_HEALS	linked_spirits.cpp, pm64_spirits_pc.c
+0x0244	SPIRIT_COOLS_THEM	linked_spirits.cpp, pm64_spirits_pc.c
+0x0245	SPIRIT_KISS	linked_spirits.cpp, pm64_spirits_pc.c
+0x0246	SPIRIT_STOPS_THEM	linked_spirits.cpp, pm64_spirits_pc.c
+0x0247	SPIRIT_STARS_THEM	linked_spirits.cpp, pm64_spirits_pc.c
+0x0248	LOOP_STAR_BEAM	linked_spirits.cpp, pm64_spirits_pc.c
+0x0249	LOOP_PEACH_BEAM	linked_spirits.cpp, pm64_spirits_pc.c
+0x024A	BEAM_OUT	linked_spirits.cpp, pm64_spirits_pc.c
+0x0281	GOOMBARIO_HEAD_HIT	dojo.c, the table of swapped sounds
+0x0282	TATTLE_CARD	the table of swapped sounds
+0x0283	KOOPER_SHELL_OFF	dojo.c, the table of swapped sounds
+0x0284	KOOPER_SHELL_BACK	the table of swapped sounds
+0x0286	KOOPER_HOLDS_ITEM	the table of swapped sounds
+0x0287	BOMBETTE_LIT_LOOP	the table of swapped sounds
+0x0288	LAKI_WIND	lakilester.inc, the table of swapped sounds
+0x0289	WATT_BUILDS	dojo.c, the table of swapped sounds
+0x028A	WATT_LONG_SHOCK	the table of swapped sounds
+0x028B	WATT_GIVES_POWER	the table of swapped sounds
+0x028C	WATT_BIG_SHOCK	the table of swapped sounds
+0x028D	WATT_DASH_SHOCK	dojo.c
+0x028F	KOOPER_FIRE_OFF	the table of swapped sounds
+0x0290	KOOPER_DIZZY_OFF	the table of swapped sounds
+0x0291	BOW_BOO	scripts.inc
+0x0294	SUSHIE_UNDER	the table of swapped sounds
+0x0295	CLOUD_RIDE	the table of swapped sounds
+0x0297	SUSHIE_JET	pm64_sushie_poses.json, the table of swapped sounds
+0x0298	SUSHIE_SPOUT	pm64_sushie_poses.json, the table of swapped sounds
+0x029A	SUSHIE_FLAPS	the table of swapped sounds
+0x029B	SUSHIE_LEAP_OUT	the table of swapped sounds
+0x029C	SUSHIE_LEAP_IN	sushie.inc
+0x029D	SUSHIE_WAVE	the table of swapped sounds
+0x02A8	FOE_BOMB_LIT_LOOP	the table of swapped sounds
+0x02C1	WINGED_FOE_SWOOP	jr_troopa.c, the table of swapped sounds
+0x02C7	SPINY_ROLLS	the table of swapped sounds
+0x02C8	BULLET_OFF	the table of swapped sounds
+0x02CA	MIMIC_WALK	dojo.c, story_foes.c
+0x02CB	MIMIC_LEAPS	dojo.c, story_foes.c
+0x02CD	SMOKE_PUFF	dojo.c, pm64_bosses_aurora.c
+0x02CE	CACTUS_THROW	the table of swapped sounds
+0x02D1	BONE_THROWN	the table of swapped sounds
+0x02D2	BONES_APART	the table of swapped sounds
+0x02D3	BONES_TOGETHER	the table of swapped sounds
+0x02D8	FOE_STRONGER	story_foes.c
+0x02DB	WIZARD_GONE	the table of swapped sounds
+0x02DC	WIZARD_SPELL	the table of swapped sounds
+0x02DE	ICE_KING_CALLS_BITS	crystal_king.c
+0x02DF	ICE_KING_CALLS_DOUBLES	crystal_king.c
+0x02E0	ICE_KING_BOLT	crystal_king.c
+0x02E2	DANCER_TURNS	story_foes.c
+0x02E4	DANCER_SLOWS	story_foes.c
+0x02E7	SLING_PULLED	general_guy.c, story_foes.c
+0x02E8	SLING_LET_GO	general_guy.c, story_foes.c
+0x02E9	HAMMER_THROWN	the table of swapped sounds
+0x02EF	FOE_SMALL_JUMP	general_guy.c, story_foes.c
+0x02F8	FOE_DRAWS_POWER	story_foes.c
+0x02F9	FOE_THROWS	general_guy.c, story_foes.c, tutankoopa.c
+0x0301	SHORT_DROP	crystal_king.c, dojo.c
+0x0309	SPEAR_HIT	story_foes.c
+0x030E	TROOP_CRIES	general_guy.c
+0x0311	SIGHT_MOVES	parakarry.inc
+0x0327	FOE_MALLET	story_foes.c
+0x0331	FUZZY_UP	the table of swapped sounds
+0x0332	FUZZY_DOWN	the table of swapped sounds
+0x0343	CACTUS_WALK	the table of swapped sounds
+0x034E	TANK_BANG	general_guy.c
+0x0353	BROTHERS_START_TURNING	koopa_bros.c
+0x0354	BROTHERS_STACK_SLOW	koopa_bros.c, pm64_bosses_aurora.c
+0x0355	BROTHERS_STACK_FASTER	pm64_bosses_aurora.c
+0x0356	BROTHERS_STACK_FULL	pm64_bosses_aurora.c
+0x035B	STORM_THUNDER_OFF	huff_n_puff.c
+0x035C	STORM_THUNDER_BUILDS	huff_n_puff.c
+0x035D	STORM_WIND_LOOP	crystal_king.c, huff_n_puff.c, pm64_bosses_aurora.c
+0x035E	GIANT_CLAWS	bowser.c, tubba.c
+0x0366	JUNIOR_THUNDER	jr_troopa.c
+0x036F	TANK_IN_PIECES	general_guy.c
+0x0372	BADGE_FX_CHIME	pm64_badges_pc.c
+0x037C	FOE_SHELL_OFF	koopa_bros.c, the table of swapped sounds
+0x03AE	TANK_LAMP_BREAKS	general_guy.c
+0x03AF	ICE_KING_DRAWS_BREATH	crystal_king.c
+0x03B0	STORM_CLOUD_DRAWS_BREATH	huff_n_puff.c
+0x03B4	FOE_WALK_2	general_guy.c, koopa_bros.c, story_foes.c, tutankoopa.c
+0x03B6	MASKED_FOE_WALK_1	the table of swapped sounds
+0x03B7	MASKED_FOE_WALK_2	the table of swapped sounds
+0x03B9	DOJO_LEAP	dojo.c
+0x03BD	BOWSER_FIRE_LOOP	bowser.c, pm64_bosses_aurora.c
+0x03C1	FIRE_PLANT_DRAWS_BREATH	lava_piranha.c
+0x03C3	FIRE_PLANT_FIREBALL	lava_piranha.c
+0x03C4	FIRE_PLANT_FLAMES	lava_piranha.c
+0x03C6	FIRE_PLANT_BEATEN	lava_piranha.c
+0x03C7	FIRE_BUD_WILTS	lava_piranha.c
+0x03C8	FIRE_PLANT_WILTS	lava_piranha.c
+0x03C9	FIRE_BUD_SPITS	lava_piranha.c
+0x03CB	FIRE_SPROUT_SWOOP	lava_piranha.c
+0x03CD	FIRE_PLANT_SINKS	lava_piranha.c
+0x03D1	STORM_CLOUD_MOVES	huff_n_puff.c
+0x03D2	SPARKS_ON_FOE	general_guy.c
+0x03D3	STORM_THUNDER_HITS	huff_n_puff.c
+0x03D5	CLOUDLET_MOVES	huff_n_puff.c
+0x03D9	ICE_KING_BIT_OFF	crystal_king.c
+0x03DB	GIANT_PRESSED	huff_n_puff.c, tubba.c
+0x03E0	FOE_DRINKS_HP	story_foes.c
+0x03E2	FOE_BIG_JUMP	koopa_bros.c, story_foes.c
+0x03E5	FOE_BEATEN	dojo.c, general_guy.c, jr_troopa.c, tutankoopa.c
+0x03E6	JUNIOR_GROWS_STRONG	jr_troopa.c
+0x03E7	GIANT_JUMPS	bowser.c, huff_n_puff.c, tubba.c
+0x03E9	BROTHERS_ON_GROUND	koopa_bros.c
+0x03EC	TROOP_MARCH	general_guy.c
+0x03ED	DOJO_PUNCH	dojo.c
+0x03EF	BOWSER_THUNDER_BUILDS	bowser.c
+0x03F4	SPIRIT_SONG	linked_spirits.cpp, pm64_spirits_pc.c
+0x2003	GOOMBARIO_POWER_COMES	the table of swapped sounds
+0x2004	PARAKARRY_READY	dojo.c, parakarry.inc, the table of swapped sounds
+0x2005	PARAKARRY_SWOOP	dojo.c, the table of swapped sounds
+0x2006	PARAKARRY_SHELL_OFF	parakarry.inc, the table of swapped sounds
+0x2009	PARAKARRY_WINGS	parakarry.inc, the table of swapped sounds
+0x200A	PARAKARRY_RAID_CIRCLE	parakarry.inc, the table of swapped sounds
+0x200B	PARAKARRY_RAID_PASS	parakarry.inc, the table of swapped sounds
+0x200C	KOOPER_IN_SHELL	dojo.c, the table of swapped sounds
+0x200D	GOOMBARIO_OFF_GROUND	the table of swapped sounds
+0x200E	BOW_UNSEEN	scripts.inc, the table of swapped sounds
+0x200F	BOW_SEEN_AGAIN	scripts.inc, the table of swapped sounds
+0x2011	WATT_LIGHTS_ROOM	the table of swapped sounds
+0x2013	SUSHIE_UP_AGAIN	the table of swapped sounds
+0x2016	BOMBETTE_BANG_SMALL	the table of swapped sounds
+0x2017	BOMBETTE_BANG_MIDDLE	the table of swapped sounds
+0x2018	BOMBETTE_BANG_HUGE	the table of swapped sounds
+0x2019	BOW_SLAP	dojo.c, scripts.inc
+0x201A	BOW_FAN_SLAP	scripts.inc
+0x201B	LAKI_SPINY_OFF_1	dojo.c, lakilester.inc, the table of swapped sounds
+0x201C	LAKI_SPINY_OFF_2	lakilester.inc, the table of swapped sounds
+0x201D	LAKI_CLOUD_SHELTER	the table of swapped sounds
+0x201E	LAKI_BREATH_IN	lakilester.inc, the table of swapped sounds
+0x201F	LAKI_BREATH_OUT	lakilester.inc, the table of swapped sounds
+0x2020	BOMBETTE_BUMP	bombette.inc, dojo.c, the table of swapped sounds
+0x2021	DOJO_SHELL_TURNS	dojo.c
+0x2024	WATT_BIG_WAVE	the table of swapped sounds
+0x2034	SUSHIE_BELLY_DOWN	dojo.c, the table of swapped sounds
+0x2035	SUSHIE_WATER_SHELTER	the table of swapped sounds
+0x2041	SPIRIT_COMES	linked_spirits.cpp, pm64_spirits_pc.c, the table of swapped sounds
+0x2043	SPIRIT_BEGINS	linked_fights.cpp, linked_spirits.cpp, pm64_spirits_pc.c
+0x2045	SPIRIT_LEAVES	linked_spirits.cpp, pm64_spirits_pc.c
+0x2052	SPIRIT_STARS_OFF	pm64_spirits_pc.c
+0x2061	CHOMP_SNAP	tutankoopa.c
+0x2062	CHOMP_LANDS	tutankoopa.c
+0x2066	STILTS_WALK	general_guy.c
+0x2067	STILTS_TOPPLE	general_guy.c
+0x2069	TANK_LAMP_SHOT	general_guy.c
+0x206A	TANK_LID	general_guy.c
+0x206D	FOE_HP_BACK	crystal_king.c, huff_n_puff.c, jr_troopa.c, story_foes.c
+0x2072	BADGE_FX_YOSHI	pm64_badges_pc.c
+0x2073	BADGE_FX_BUMP	pm64_badges_pc.c
+0x2076	FOE_BOMB_BANG	general_guy.c, the table of swapped sounds
+0x2078	BULLET_BANG	the table of swapped sounds
+0x207A	KAMMY_CONJURES	bowser.c
+0x207D	KAMMY_SETS_DOWN	bowser.c
+0x2081	MARIO_JUMPS	the table of swapped sounds
+0x208D	ITEM_USED	the table of swapped sounds
+0x208F	POWER_GATHERS	the table of swapped sounds
+0x20B4	GIANT_WALK_1	bowser.c
+0x20B6	STORM_CLOUD_WOBBLES	huff_n_puff.c
+0x20B8	MIMIC_CHANGES	dojo.c, pm64_bosses_aurora.c
+0x20B9	JUNIOR_NEW_FORM	jr_troopa.c
+0x20BA	FOE_WALK_1	general_guy.c, koopa_bros.c, story_foes.c, tutankoopa.c
+0x20BB	DOJO_FAST_FEET	dojo.c
+0x20BC	DOJO_KICK	dojo.c
+0x20BD	DOJO_NEW_STANCE	dojo.c
+0x20C1	JUNIOR_WALK	jr_troopa.c
+0x20C4	CLUB_FOE_WALK	story_foes.c
+0x20C5	CLUB_FOE_HIT	story_foes.c
+0x20C8	HEART_FOE_BEAT	tubba.c
+0x20D2	FOE_SPINY_OFF	the table of swapped sounds
+0x20D3	DOJO_SHELL_THROWN	dojo.c
+0x20D4	FOE_SPELL_1	jr_troopa.c, tubba.c
+0x20D5	FOE_SPELL_2	jr_troopa.c
+0x20DD	GOOMBA_WALK	the table of swapped sounds
+0x20DF	WINGED_FOE_FLAP	the table of swapped sounds
+0x20E0	WINGED_FOE_READY	jr_troopa.c
+0x20E1	DESERT_SPELL	tutankoopa.c
+0x20E2	JUNIOR_LEAPS	jr_troopa.c
+0x20E4	FOE_CRUMPLES	bowser.c
+0x20E7	ICE_KING_RISES	crystal_king.c
+0x20EA	GIANT_LANDS	bowser.c, huff_n_puff.c, tubba.c
+0x20EB	DESERT_ROCKS_FALL	tutankoopa.c
+0x20F6	GIANT_WALK_2	bowser.c, pm64_bosses_aurora.c, tubba.c
+0x20F7	HEART_FOE_POWER	tubba.c
+0x20F9	HEART_FOE_GHOSTS_OUT	tubba.c
+0x20FB	HEART_FOE_GHOSTS_AWAY	tubba.c
+0x2101	FILE_LIST_NEXT	the table of swapped sounds
+0x2111	MARIO_TURN	linked_spin.cpp, pm64_spin_pc.c
+0x2112	DASH_TURN	linked_spin.cpp, pm64_spin_pc.c
+0x2113	MARIO_TURN_HIT	linked_spin.cpp, pm64_spin_pc.c
+0x2114	DASH_TURN_HIT	linked_spin.cpp, pm64_spin_pc.c
+0x2115	HAMMER_ROUND_PLAIN	the table of swapped sounds
+0x2116	HAMMER_ROUND_SUPER	the table of swapped sounds
+0x2117	HAMMER_ROUND_ULTRA	the table of swapped sounds
+0x2118	HAMMER_DOWN_PLAIN	the table of swapped sounds
+0x2119	HAMMER_DOWN_SUPER	the table of swapped sounds
+0x211A	HAMMER_DOWN_ULTRA	the table of swapped sounds
+0x2121	ROD_RAISED	bowser.c
+0x2122	ROD_TAKES_POWER	bowser.c
+0x2123	ROD_LIGHT_COMES_IN	bowser.c
+0x2124	ROD_WAVE_OUT	bowser.c
+0x2125	ROD_SHIELDS_HIM	bowser.c
+0x2126	BOWSER_HEALS	bowser.c
+0x2127	BOWSER_THUNDER	bowser.c
+0x2129	BOWSER_GOES_DOWN	bowser.c

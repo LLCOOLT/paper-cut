@@ -1,0 +1,55 @@
+{
+ "desc": "A scene asked for in the screening room as a player does (up to the projectionist, A, the card of Chapter 1, Hooktail wakes up) plays, and home from its early end (the battle's curtain) Mario walks in from the door, and only then stands where he stood, with his controls. Before the cures: \"Not while a mode runs.\" for every scene, the room itself taken for a mode; and he was given the controls in the middle of the walk and put on his spot, the walk's end set him back at the door, and he stood there for a second",
+ "groups": [
+  "next_modes",
+  "screening_room"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_LABS": "screening_room",
+  "TTYD_SCREENING_ROOM": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_AUTO_CHOICE": "pc_sc_cards:1,pc_sc_scenes:1",
+  "TTYD_EXIT_FRAMES": 14000
+ },
+ "settings": {
+  "background_input": 1
+ },
+ "input": [
+  "wait_map tik_t1 3000",
+  "press_until_control b 1800",
+  "until still 900",
+  "walk_to -148 -128 900",
+  "stick -90 75 6",
+  "wait 10",
+  "where",
+  "press a",
+  "wait_map gon_11 2400",
+  "press_until_map a tik_t1 8000",
+  "until control 1800",
+  "wait 120",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "^\\[screening\\] card: Chapter 1",
+  "^\\[screening\\] asked: ch1_hooktail",
+  "^\\[screening\\] ch1_hooktail: a battle starts: the curtain, home to tik_t1",
+  "(?s)\\[screening\\] back in tik_t1 at (-?\\d+) (-?\\d+) (-?\\d+).*\\[input\\] where: map 'tik_t1', Mario at \\1 -?\\d+ \\3, story \\d+, sequence 2, control 1",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "keys given back once too often",
+  "\\[input\\] STUCK",
+  "\\[input\\] FAIL",
+  "\\[screening\\] refused"
+ ],
+ "timeout": 1000
+}

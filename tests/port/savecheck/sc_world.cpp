@@ -2,6 +2,7 @@
 // with the program, a clock that only the search moves (sc_shim.h names them for the game's files).
 #define SC_LIBRARY 1
 #include "sc_host.h"
+#include "port/file_pc.h"
 #include <SDL3/SDL.h>
 #include <windows.h>
 #include <setjmp.h>
@@ -172,7 +173,7 @@ static File* openFile(const char* path, const char* mode) {
   memset(f, 0, sizeof(*f));
   snprintf(f->path, sizeof(f->path), "%s", at);
   if (mode[0] == 'r') {
-    if (!there) {
+    if (!there || sDisk.open(sDisk.me, at) != SC_OK) {
       return nullptr;
     }
     f->write = strchr(mode, '+') != nullptr;
@@ -385,11 +386,14 @@ int sc_fscanf(FILE* fp, const char* fmt, ...) {
 }
 // ($TTYD_LOAD_SAVE and its slot, which Restart now gives the next program: a file on the disk, one start's, sc_game.c)
 char gScLoadSave[600], gScLoadSlot[4];
+int gScRecord; // (... and $TTYD_REPLAY_RECORD)
 char* sc_getenv(const char* name) {
+  static char one[] = "1";
   return gScLoadSave[0] == '\0'                           ? nullptr
          : strcmp(name, "TTYD_LOAD_SAVE") == 0      ? gScLoadSave
          : strcmp(name, "TTYD_LOAD_SAVE_SLOT") == 0 ? gScLoadSlot
-                                                    : nullptr;
+         : strcmp(name, "TTYD_REPLAY_RECORD") == 0 && gScRecord ? one
+                                                                : nullptr;
 }
 time_t sc_time(time_t* out) {
   const time_t t = time_t((kEpoch + sNow) / 1000);
@@ -423,27 +427,68 @@ int sc_disk_write(const char* path, const void* data, size_t n) {
   snprintf(tmp, sizeof(tmp), "%s.tmp", path);
   return answered(sDisk.write(sDisk.me, tmp, data, n, 1)) == SC_OK && answered(sDisk.rename(sDisk.me, tmp, path)) == SC_OK;
 }
+// the writer thread's (port/bg_write.h): done at once here, whole or not at all as there
+void portBgReplace(const char* path, const char* data, size_t n) {
+  const std::string part = std::string(path) + ".new";
+  if (sc_disk_write(part.c_str(), data, n)) {
+    portRename(part.c_str(), path);
+  }
+}
+void portBgReplaceSynced(const char* path, const char* data, size_t n) { portBgReplace(path, data, n); }
 
 // --- the port's own file calls (port/include/port/file_pc.h) ---
-FILE* portFopen(const char* path, const char* mode) { return sc_fopen(path, mode); }
-int portRemove(const char* path) { return sc_remove(path); }
-int portRename(const char* from, const char* to) { return sc_rename(from, to); }
-int portRenameQuick(const char* from, const char* to) { return sc_rename(from, to); }
+#ifndef PORT_FILE_READ // (an older release: every file where it is)
+#define PORT_FILE_READ 0
+#define PORT_FILE_WRITE 1
+#define PORT_FILE_TAKE 2
+#define PORT_FILE_REMOVE 3
+#endif
+#ifndef PORT_FILE_HELD
+#define PORT_FILE_HELD 3
+#endif
+int (*gPortFileElsewhere)(int op, const char* path, char* out, size_t size);
+// (NULL: held)
+static const char* placeOf(int op, const char* path, char* out, size_t size) {
+  const int where = gPortFileElsewhere != nullptr ? gPortFileElsewhere(op, path, out, size) : 0;
+  return where == PORT_FILE_HELD ? nullptr : where == 1 ? out : path;
+}
+FILE* portFopen(const char* path, const char* mode) {
+  char at[1200];
+  path = placeOf(mode[0] == 'r' ? PORT_FILE_READ : PORT_FILE_WRITE, path, at, sizeof(at));
+  return path != nullptr ? sc_fopen(path, mode) : nullptr;
+}
+int portRemove(const char* path) {
+  char at[1200];
+  const int where = gPortFileElsewhere != nullptr ? gPortFileElsewhere(PORT_FILE_REMOVE, path, at, sizeof(at)) : 0;
+  return where == 2 ? 0 : where == PORT_FILE_HELD ? -1 : sc_remove(where == 1 ? at : path);
+}
+int portRename(const char* from, const char* to) {
+  char a[1200], b[1200];
+  from = placeOf(PORT_FILE_TAKE, from, a, sizeof(a));
+  to = placeOf(PORT_FILE_WRITE, to, b, sizeof(b));
+  return from != nullptr && to != nullptr ? sc_rename(from, to) : -1;
+}
+int portRenameQuick(const char* from, const char* to) { return portRename(from, to); }
+FILE* portFopenSoon(const char* path, const char* mode) { return portFopen(path, mode); }
+void portFileWait(int) {} // (a file another program holds is held as long as the move is)
 static bool madeFolder(const char* path) {
   char at[600];
   return sDisk.mkdir(sDisk.me, clean(path, at, sizeof(at))) == SC_OK;
 }
 int portMkdir(const char* path) { return madeFolder(path) ? 0 : -1; }
 long long portFileSize(const char* path) {
-  char at[600];
+  char at[600], there[1200];
+  if ((path = placeOf(PORT_FILE_READ, path, there, sizeof(there))) == nullptr) {
+    return -1;
+  }
   const void* data;
   size_t size;
   long long when;
   return sDisk.read(sDisk.me, clean(path, at, sizeof(at)), &data, &size, &when) ? (long long)size : -1;
 }
 int portPathKind(const char* path) {
-  char at[600];
-  if (portFileSize(path) >= 0) {
+  char at[600], there[1200];
+  if (portFileSize(path) >= 0 || placeOf(PORT_FILE_READ, path, there, sizeof(there)) == nullptr) {
     return 1;
   }
   return sDisk.list(sDisk.me, clean(path, at, sizeof(at)), 0) != nullptr ? 2 : 0;
@@ -512,6 +557,42 @@ SDL_Mutex* SDL_CreateMutex(void) { return reinterpret_cast<SDL_Mutex*>(&sError);
 void SDL_LockMutex(SDL_Mutex*) SDL_NO_THREAD_SAFETY_ANALYSIS {}
 void SDL_UnlockMutex(SDL_Mutex*) SDL_NO_THREAD_SAFETY_ANALYSIS {}
 bool SDL_IsMainThread(void) { return true; }
+// (one thread: a lock asked for again while it is held would be waited for without end)
+void SDL_LockSpinlock(SDL_SpinLock* l) {
+  if (*l != 0) {
+    fprintf(stderr, "savecheck: a lock taken twice\n");
+    *reinterpret_cast<volatile int*>(16) = 1;
+  }
+  *l = 1;
+}
+bool SDL_TryLockSpinlock(SDL_SpinLock* l) {
+  const bool free = *l == 0;
+  *l = 1;
+  return free;
+}
+void SDL_UnlockSpinlock(SDL_SpinLock* l) { *l = 0; }
+// (the system's word that the app is put away or ended: SDL gives it to the watchers only and never queues it, so what
+// waits for it in the queue does nothing, here as there)
+static SDL_EventFilter sWatch[8];
+bool SDL_AddEventWatch(SDL_EventFilter fn, void*) {
+  for (SDL_EventFilter& w : sWatch) {
+    if (w == nullptr || w == fn) {
+      w = fn;
+      return true;
+    }
+  }
+  return false;
+}
+void sc_app_event(int type) {
+  SDL_Event e;
+  memset(&e, 0, sizeof(e));
+  e.type = static_cast<Uint32>(type);
+  for (SDL_EventFilter w : sWatch) {
+    if (w != nullptr) {
+      w(nullptr, &e);
+    }
+  }
+}
 // (no threads: the game's code then does the work at once itself; but one that writes and ends is run here, at once)
 SDL_Thread* SDL_CreateThreadRuntime(SDL_ThreadFunction fn, const char* name, void* arg, SDL_FunctionPointer,
                                     SDL_FunctionPointer) {
@@ -528,7 +609,7 @@ void* SDL_LoadFile(const char* path, size_t* n) {
   const void* data;
   size_t size;
   long long when;
-  if (!sDisk.read(sDisk.me, clean(path, at, sizeof(at)), &data, &size, &when)) {
+  if (!sDisk.read(sDisk.me, clean(path, at, sizeof(at)), &data, &size, &when) || sDisk.open(sDisk.me, at) != SC_OK) {
     SDL_SetError("no such file: %s", at);
     if (n != nullptr) {
       *n = 0;
@@ -585,6 +666,7 @@ bool SDL_CloseIO(SDL_IOStream* f) { return closeFile(F(f)) != 0; }
 bool SDL_RenamePath(const char* a, const char* b) { return sc_rename(a, b) == 0 || SDL_SetError("could not rename"); }
 bool SDL_RemovePath(const char* p) { return sc_remove(p) == 0 || SDL_SetError("could not remove"); }
 bool SDL_CreateDirectory(const char* path) { return madeFolder(path) || SDL_SetError("no room for a folder"); }
+int SDL_strcasecmp(const char* a, const char* b) { return _stricmp(a, b); }
 bool SDL_CopyFile(const char* a, const char* b) {
   size_t n = 0;
   void* data = SDL_LoadFile(a, &n);

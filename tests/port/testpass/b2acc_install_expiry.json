@@ -1,5 +1,5 @@
 {
- "desc": "Before the iPhone install expires (idea ballot 2): the install's time left given as two days and a bit ($TTYD_INSTALL_EXPIRES_IN stands for the app's embedded.mobileprovision, any system); at a quiet moment in the field a few seconds in, one notice says it runs out in 2 days and to refresh it in AltStore or SideStore, saves kept; told once that day (install_expiry_told kept in settings)",
+ "desc": "Before the iPhone install expires (idea ballot 2): the install's time left given as two days and a bit ($TTYD_INSTALL_EXPIRES_IN stands for the app's embedded.mobileprovision, any system); at a quiet moment in the field a few seconds in, one notice says it runs out in 2 days (3 late in the evening: days counted on the player's calendar) and to refresh it in AltStore or SideStore, saves kept; told once that day (install_expiry_told kept in settings)",
  "groups": [
   "ballot2",
   "b2acc",
@@ -34,7 +34,7 @@
  "timeout": 300,
  "log_must": [
   "^\\[expiry\\] the install runs out in 180000 s",
-  "^\\[expiry\\] 2 days left: told",
+  "^\\[expiry\\] [23] days left: told",
   "^\\[input\\] end"
  ],
  "log_must_not": [

@@ -1,0 +1,73 @@
+{
+ "desc": "The Japanese game, Shop improvements on: a shop's Sell asks 'from your bag or from storage' as the other releases' does (its script had no such question, though the setting's help line says so: with an empty bag and a full storage the shopkeeper said there was nothing to sell). Two Mushrooms and a Sleepy Sheep stored, none in the bag: one sold from storage, coins up, the storage list back, B to leave, no window left open",
+ "groups": [
+  "regions"
+ ],
+ "versions": [
+  "jp"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_AUTO_TEXT": "0",
+  "TTYD_RULE_TRACE": "1",
+  "TTYD_EXIT_FRAMES": 60000,
+  "TTYD_GSWF": "0",
+  "TTYD_STORY_KICK": "talk:shopper_talk_evt",
+  "TTYD_STORY_KICK_AFTER": "1100",
+  "TTYD_AUTO_CHOICE": "*:p"
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "shop_plus": 1
+ },
+ "input": [
+  "wait 240",
+  "press_until_control b 1500",
+  "wait 30",
+  "keep 0x94",
+  "keep 0x94",
+  "keep 0x8A",
+  "where",
+  "press_until_choice a 2500",
+  "wait 20",
+  "press down",
+  "wait 10",
+  "press a",
+  "press_until_choice a 600",
+  "wait 20",
+  "press down",
+  "wait 10",
+  "press a",
+  "wait 240",
+  "press a",
+  "press_until_choice a 600",
+  "wait 20",
+  "press a",
+  "wait 240",
+  "where",
+  "press b",
+  "wait 200",
+  "press_until_control a 1500",
+  "wait 60",
+  "where windows",
+  "where have 0x94",
+  "wait 30",
+  "end"
+ ],
+ "log_must": [
+  "^\\[input\\] keep 0x94: 1",
+  "\\[input\\] where: map 'gor_01'[^\\n]*, coins (\\d+),[\\s\\S]*\\[input\\] where: map 'gor_01'[^\\n]*, coins (?!\\1,)\\d+,",
+  "^\\[input\\] where have 148 = 0",
+  "^\\[input\\] where windows: 0 open",
+  "^\\[input\\] end"
+ ],
+ "timeout": 600,
+ "backend": "headless",
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ]
+}

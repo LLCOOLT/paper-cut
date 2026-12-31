@@ -12,6 +12,7 @@
  ],
  "backend": "headless",
  "new": true,
+ "user_from": "rm12_blocks_2_linked",
  "env": {
   "TTYD_AUTO_TEXT": "1",
   "TTYD_EXIT_FRAMES": 26000,
@@ -22,13 +23,13 @@
  },
  "settings": {
   "skip_any_scene": 1,
-  "remake_pipe_room": 1
+  "remake_pipe_room": 1,
+  "remake_blocks": null
  },
  "input": [
   "wait 120",
   "press_until_control b 1500",
   "wait 30",
-  "wait 12000  # (a fresh user folder: the room fits are made from the files first)",
   "goto dokan_1",
   "wait 60",
   "where",

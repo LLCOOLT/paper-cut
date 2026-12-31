@@ -1,0 +1,83 @@
+{
+ "desc": "The adventure in the Paper Tower: the host climbs its first floors, the battle of the fifth and one more. The guest and a watcher have no climb of their own; the host's Mario is there for them on every floor, and the guest fights the fifth's battle with the host. Before, they followed by the room's name alone, on no floor, and saw a room with nobody of the host's in it, and the guest stood out every battle, whose enemy its game never had",
+ "groups": [
+  "online",
+  "online_aurora"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "headless",
+ "env": {
+  "TTYD_EXIT_FRAMES": 16000,
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_SET_skip_scenes": "1",
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_AUTO_BATTLE_TURNS": 200,
+  "TTYD_GOD": 1,
+  "TTYD_GOD_POWER": 10
+ },
+ "online": {
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait_peer coop 6000",
+     "wait 14000"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_ITEMS": "2,3",
+     "TTYD_BADGES": "284",
+     "TTYD_TOWER_AUTO": "1",
+     "TTYD_TOWER_AUTO_START": 1800,
+     "TTYD_SET_paper_tower_seed": "4242"
+    },
+    "log_must": [
+     "\\[tower\\] climb from gor_01, seed 4242",
+     "\\[tower\\] floor 5: battle",
+     "\\[tower\\] floor 6: "
+    ],
+    "log_must_not": [
+     "pit: player \\d+ is on floor"
+    ],
+    "backend": "offscreen"
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait_peer here 6000",
+     "wait 14000"
+    ],
+    "log_must": [
+     "co-op: the host went to \\w{3}_w\\d\\d: along",
+     "ghost: player 1 is here in \\w{3}_w\\d\\d",
+     "battle \\d+: joining the other player's script battle with tower_foe"
+    ],
+    "backend": "offscreen"
+   },
+   {
+    "role": "guest2",
+    "input": [
+     "wait_peer here 6000",
+     "wait 14000"
+    ],
+    "env": {
+     "TTYD_SYNC_WATCH": 1
+    },
+    "log_must": [
+     "ghost: player 1 is here in \\w{3}_w\\d\\d"
+    ],
+    "backend": "offscreen"
+   }
+  ],
+  "link": "relay",
+  "check": {
+   "progress": false
+  }
+ },
+ "timeout": 900
+}

@@ -1,0 +1,138 @@
+{
+ "desc": "A computer put to sleep over midnight with the game open, brought back on the next day (the day is set, 1 November 2026, 23:57:50 UTC, for a run to have a midnight; everything else is a player's): Today's puzzle is another one, the save made has the new date, and the sleep is no play time. The setup is Everything, so that the Start menu has Today's puzzle; the lottery's board is read on both sides of it (its day is the player's own, which begins elsewhere). An app put away, whose clock stands still too, is no matter of a window on Windows: tests/port/game_clock_check.py has that",
+ "groups": [
+  "player"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "player": true,
+ "user_gen": [
+  {
+   "script": "tools/port/full_run_card.py",
+   "args": [
+    "70_pianta_errand"
+   ],
+   "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+  }
+ ],
+ "env": {
+  "TTYD_FIRST_RUN_NEXT": "5",
+  "TTYD_LAUNCHER_INPUT": "7:click:quick4,9:shot:setup,10:click:setup_start,13:click:play",
+  "TTYD_PAUSE_ROW": "Modes/Daily/Play today's puzzle",
+  "TTYD_CLOCK_DATE": "2026-11-01T23:57:50"
+ },
+ "hands": [
+  {
+   "when": "^\\[input\\] frame \\d+: wait 240",
+   "after": 1,
+   "sleep": 90
+  }
+ ],
+ "input": [
+  "press_until_seq a 1 9000",
+  "press_until_seq start 6 1200",
+  "wait 420",
+  "press_until_map a gor_02 3000",
+  "press_until_control a 3000",
+  "where clock",
+  "walk_to A_ie_02_doa02 stop 600 # out of Professor Frankly's",
+  "hold down 8",
+  "press a",
+  "press_until_control a 3000",
+  "walk_to w_bero 1200",
+  "press_until_map a gor_01 900",
+  "press_until_control a 3000",
+  "walk_to w_bero 1200",
+  "press_until_map a gor_03 900",
+  "press_until_control a 3000",
+  "walk_to 60 540 1200",
+  "walk_to -100 520 900",
+  "hold up 40",
+  "press start",
+  "wait 60",
+  "press_until_tab right settings 600",
+  "wait 20",
+  "press a",
+  "wait 90",
+  "shot puzzle_day1",
+  "back",
+  "wait 30",
+  "back",
+  "wait 30",
+  "back",
+  "wait 60",
+  "press_until_control b 600",
+  "hold up 6",
+  "press a",
+  "wait 90",
+  "press_until_control a 3000",
+  "where clock",
+  "where",
+  "wait 240",
+  "where clock",
+  "press start",
+  "wait 60",
+  "press_until_tab right settings 600",
+  "wait 20",
+  "press a",
+  "wait 90",
+  "shot puzzle_day2",
+  "back",
+  "wait 30",
+  "back",
+  "wait 30",
+  "back",
+  "wait 60",
+  "press_until_control b 600",
+  "hold up 6",
+  "press a",
+  "wait 90",
+  "press_until_control a 3000",
+  "where clock",
+  "where",
+  "save",
+  "wait 60",
+  "end"
+ ],
+ "expect_shots": [
+  "puzzle_day1",
+  "puzzle_day2"
+ ],
+ "save_must": [
+  "^saved on: 2026-11-02 00:",
+  "^lottery: \\d{4}, drawn on 2026-11-0[12]$"
+ ],
+ "differ_check": [
+  {
+   "what": "the day's puzzle",
+   "shots": [
+    "puzzle_day1",
+    "puzzle_day2"
+   ],
+   "box": [
+    0.53,
+    0.28,
+    0.92,
+    0.345
+   ],
+   "min": 0.05
+  }
+ ],
+ "clock_check": {
+  "max_off": 20
+ },
+ "log_must": [
+  "^\\[input\\] where clock:.* day 20758\\b(?s:.*)^\\[input\\] where clock:.* day 20759\\b",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "ERROR: AddressSanitizer",
+  "runtime error:",
+  "\\*\\*\\* crash",
+  "OSPanic",
+  "^\\[(ERROR|FATAL): aurora(?!::card\\] Failed to (get status of|delete) file)"
+ ],
+ "timeout": 400
+}

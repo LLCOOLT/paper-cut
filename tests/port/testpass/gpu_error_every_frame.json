@@ -1,0 +1,38 @@
+{
+ "desc": "A WebGPU error in every frame for ten seconds of frames (AURORA_TEST_ERROR_AT=<frame>:<count>: each of those frames' work made invalid) means no picture any more: taken as a lost device, the game's place kept and the program started again",
+ "groups": [
+  "gpu",
+  "platform",
+  "recovery",
+  "release"
+ ],
+ "versions": [
+  "us"
+ ],
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_EXIT_FRAMES": 6000,
+  "AURORA_TEST_ERROR_AT": "2400:900",
+  "TTYD_WARMUP": "0",
+  "TTYD_RESTART_WAIT": 1
+ },
+ "settings": {
+  "quick_resume": 1
+ },
+ "log_must": [
+  "^\\[gpu lost\\] nothing can be drawn any more: WebGPU error \\d+ in every frame: ",
+  "^\\[gpu lost\\] 1 in a row, the game's place kept: starting again",
+  "^\\[restart\\] .*\\(quick resume\\)$",
+  "^\\[warp\\] save .*\\(file slot \\d\\), as file 1",
+  "^\\[gpu lost\\] said: started again",
+  "^\\[restart\\] the program started ended \\(0\\)"
+ ],
+ "log_must_not": [
+  "FATAL",
+  "\\*\\*\\* crash",
+  "^\\[restart\\] .*this window kept",
+  "quick resume's save not loaded by itself"
+ ],
+ "timeout": 300,
+ "new": true
+}

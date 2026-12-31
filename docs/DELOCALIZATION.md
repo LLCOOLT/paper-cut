@@ -106,7 +106,7 @@ One name is also an answer: Doopliss's, which you type on the name-entry screen 
 Newname
 ```
 
-The name-entry screen takes up to 8 letters, from its own letters: keep the answer to those. Without `pc_doopliss_name`, the game's own answer stays.
+The name-entry screen takes up to 8 letters, from its own letters: keep the answer to those. Without `pc_doopliss_name`, the game's own answer stays, and his name as your `btl_un_rampell` has it is right too.
 
 ### Making one
 

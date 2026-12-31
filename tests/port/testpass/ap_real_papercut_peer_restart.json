@@ -1,0 +1,114 @@
+{
+ "desc": "Archipelago built in against a REAL server (Archipelago 0.6.8's MultiServer.py with the TTYD apworld 0.14.1: the ap-rig folder, tools/port/ap_real_server.py, seed ttyd_smoke: Mario's TTYD slot and Checker's ChecksFinder slot): Paper Cut's own Archipelago world (tools/archipelago/papercut, packed as an .apworld) against a REAL Archipelago 0.6.8 server, seed pc_smoke (slot Cut, Paper Cut; slot Checker, ChecksFinder): the file of ap_real_papercut_peer, saved before Checker's 21 items for Cut came and Checker's death ended that play, in a new start of the program (the player quit at the Game Over): the server has had all 26 of the slot's items since then. File 1 is given the 21 it hasn't, each once and in order (ap_multi_check.py); saved, back to the title and loaded again, it gets nothing a second time",
+ "groups": [
+  "ap_real"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "needs_ap_rig": [
+  "pc_smoke"
+ ],
+ "user_gen": [
+  {
+   "script": "tools/port/ap_real_server.py",
+   "args": [
+    "--seed",
+    "pc_smoke",
+    "--port",
+    "{aport}",
+    "--seconds",
+    "300"
+   ],
+   "dest": "ap_server.log"
+  },
+  {
+   "script": "tools/port/ap_real_peer.py",
+   "args": [
+    "--slot",
+    "Cut",
+    "--game",
+    "Paper Cut",
+    "--port",
+    "{aport}",
+    "--wait",
+    "0.5",
+    "--do",
+    "check:A Paper Adventure"
+   ],
+   "dest": "ap_peer_cut.jsonl"
+  },
+  {
+   "script": "tools/port/ap_real_peer.py",
+   "args": [
+    "--slot",
+    "Checker",
+    "--game",
+    "ChecksFinder",
+    "--port",
+    "{aport}",
+    "--wait",
+    "1",
+    "--do",
+    "checks"
+   ],
+   "dest": "ap_peer.jsonl"
+  }
+ ],
+ "mid_gen": [
+  {
+   "script": "tools/port/ap_multi_check.py",
+   "args": [
+    "--log",
+    "{out}/log.txt",
+    "--server",
+    "{user}/ap_server.log",
+    "--slot",
+    "Cut",
+    "--from",
+    "Checker",
+    "--pc",
+    "--min-given",
+    "21",
+    "--first",
+    "6"
+   ],
+   "dest": "ap_check.txt",
+   "when": "(?s)\\[input\\] save: .*\\[input\\] where have 132 = "
+  }
+ ],
+ "env": {
+  "TTYD_LOAD_SAVE": "{out}/user/USA/Card A/01-G8ME-mariost_save_file.gci",
+  "TTYD_LOAD_SAVE_SLOT": "0",
+  "TTYD_NO_MODS": "1",
+  "TTYD_AP_SERVER": "ws://127.0.0.1:{aport}",
+  "TTYD_AP_SLOT": "Cut",
+  "TTYD_AP_SOCKET": "mbedtls",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 20000
+ },
+ "input": "tests/port/input/ap_real_papercut_peer_restart.txt",
+ "log_must": [
+  "archipelago: connected as Cut",
+  "^INFO: archipelago: Paper Cut: gave Mode: [^\\n]+ \\(6 of 26\\)$",
+  "(?s)\\[input\\] where gsw - \\(2021\\) = 26\\n.*\\[input\\] save: .*\\[input\\] where gsw - \\(2021\\) = 26\\n",
+  "(?s)\\[input\\] save: .*\\[input\\] where: map 'gor_01', [^\\n]* coins 110, ",
+  "(?s)\\[input\\] save: .*\\[input\\] where have 148 = 3 .*\\[input\\] where have 149 = 2 .*\\[input\\] where have 151 = 1 .*\\[input\\] where have 154 = 2 .*\\[input\\] where have 132 = 1 ",
+  "\\[input\\] end"
+ ],
+ "log_must_not": [
+  "archipelago: the server refused",
+  "archipelago: can't connect",
+  "archipelago: DeathLink sent",
+  "(?s)\\[input\\] save: .*archipelago: Paper Cut: gave "
+ ],
+ "timeout": 300,
+ "file_must": {
+  "user/ap_check.txt": [
+   "^verdict: ok$"
+  ]
+ },
+ "user_from": "ap_real_papercut_peer"
+}

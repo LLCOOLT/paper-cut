@@ -1,0 +1,34 @@
+{
+ "desc": "No memory left, 2 of 2: the next start's window says it ran out of memory and what helps, and Continue comes back to the plaza",
+ "groups": [
+  "memory",
+  "platform",
+  "recovery",
+  "launcher",
+  "release"
+ ],
+ "versions": [
+  "us"
+ ],
+ "library": [
+  "us"
+ ],
+ "user_from": "mem_out_crash",
+ "env": {
+  "TTYD_NO_LAUNCHER": null,
+  "TTYD_RECOVERY_TEST": "continue:120",
+  "TTYD_LAUNCHER_SHOT": "1:recovery_memory",
+  "TTYD_EXIT_FRAMES": 900
+ },
+ "expect_shots": [
+  "recovery_memory"
+ ],
+ "log_must": [
+  "^\\[recovery\\] the reason: out of memory",
+  "\\[recovery\\] shown: .*\\(map gor_01, file 1, \\d+ s before it closed\\)",
+  "\\[warp\\] save resume_G8ME01\\.gci"
+ ],
+ "timeout": 120,
+ "disc": false,
+ "new": true
+}

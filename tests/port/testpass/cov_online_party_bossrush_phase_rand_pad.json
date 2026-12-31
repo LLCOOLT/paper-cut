@@ -99,7 +99,8 @@
      "dev ifnot orow=Party_and_more... then pad 1 down 4",
      "dev wait 12",
      "dev expect orow=Party_and_more...",
-     "wait 40",
+     "dev pad 1 confirm 4",
+     "dev wait 60",
      "dev ifnot orow=Party... then pad 1 down 4",
      "dev wait 12",
      "dev ifnot orow=Party... then pad 1 down 4",
@@ -287,7 +288,7 @@
  "clip": {
   "from": "@clip_start",
   "to": "@clip_end",
-  "frames": 9000,
+  "frames": 10200,
   "step": 30,
   "feature": "Party games online",
   "shows": "Party... > Boss rush picture > Start at the Shadow Queen > both games in its fight (the result: the result still)"

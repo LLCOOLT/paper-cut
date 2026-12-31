@@ -1,0 +1,46 @@
+{
+ "desc": "A boss refight (Hooktail) left in its battle while the boss speaks: the speech goes with the battle and never asks the battle that's gone for its speaker in the field (it closed the game), and Mario is back in his field with control",
+ "groups": [
+  "moderun"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "settings": {
+  "achievements": 1,
+  "skip_scenes": 1,
+  "skip_any_scene": 1,
+  "battle_speed": 2
+ },
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_ACHIEVEMENT_FILE": "1",
+  "TTYD_MODE_TEST": "refight:3:1",
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_EXIT_FRAMES": 30000,
+  "TTYD_RESULTS_PICK": "leave",
+  "TTYD_LEAVE_SPEAKING": 1,
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_GOD": 1
+ },
+ "log_must": [
+  "^\\[modes\\] test: left while a unit speaks$[\\s\\S]*^\\[modes\\] leave: the battle ends as run away$[\\s\\S]*^\\[message\\] the battle is over: its unit's speech closed",
+  "^\\[input\\] where: map '.*sequence 2, control 1",
+  "^\\[input\\] end$"
+ ],
+ "timeout": 300,
+ "input": [
+  "wait_seq 4 12000",
+  "wait_seq 2 20000",
+  "wait 300",
+  "press_until_control b 1200",
+  "where",
+  "shot field",
+  "end"
+ ],
+ "expect_shots": [
+  "field"
+ ]
+}

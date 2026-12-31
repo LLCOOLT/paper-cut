@@ -48,7 +48,8 @@
   "device 4 detach",
   "wait 120",
   "shot padcrash_local_after",
-  "wait 60"
+  "wait 60",
+  "end"
  ],
  "log_must": [
   "\\[pads\\] controller added: '.*' \\(instance \\d+\\) in port \\d, 1 connected \\(one computer\\)",
@@ -68,6 +69,5 @@
  "allow_failures": [
   "stuck"
  ],
- "exit": "any",
  "timeout": 600
 }

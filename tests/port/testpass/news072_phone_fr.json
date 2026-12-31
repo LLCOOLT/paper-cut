@@ -1,0 +1,56 @@
+{
+ "desc": "The What's new card in French (a long language) on the touch build held sideways (874x402), after an update from 0.7.1 (this build taken as version 1.0, $TTYD_NEWS_BUILD: a test's build has no version of its own; whatever lines the card has: news_lint.py holds them to the newest release notes): every line translated, no word past its column",
+ "groups": [
+  "menus",
+  "launcher",
+  "news072"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "library": [
+  "us"
+ ],
+ "user_files": [
+  "tests/port/upgrade/0.7.1/news/settings.txt>settings.txt"
+ ],
+ "settings": {
+  "window_w": 874,
+  "window_h": 402,
+  "menu_language": 3
+ },
+ "env": {
+  "TTYD_NO_LAUNCHER": null,
+  "TTYD_LAUNCHER_NEWS": "auto",
+  "TTYD_LAUNCHER_STILL": 1,
+  "TTYD_LAUNCHER_SHOT_EXIT": 1,
+  "TTYD_SETTINGS_TABS_LOG": 1,
+  "TTYD_WINDOW_POS": null,
+  "TTYD_WINDOW_SIZE": "874x402",
+  "TTYD_TR_MISS": "{out}/tr_miss.txt",
+  "TTYD_TEXT_FIT": "{out}/fit.txt",
+  "TTYD_LAUNCHER_TOUCH": 1,
+  "TTYD_LAUNCHER_SHOT": "4:news072_phone_fr",
+  "TTYD_NEWS_BUILD": "1.0"
+ },
+ "expect_shots": [
+  "news072_phone_fr"
+ ],
+ "log_must": [
+  "^\\[launcher\\] news due: 1 \\(build 1\\.0 = 10000, seen 701\\)$",
+  "^\\[launcher\\] news card: ([1-9]\\d*) lines, \\1 translated,"
+ ],
+ "log_must_not": [
+  "test input: [^\\n]*no such item"
+ ],
+ "file_must_not": {
+  "fit.txt": [
+   "launcher news line"
+  ]
+ },
+ "exit": "any",
+ "timeout": 300,
+ "disc": false,
+ "build": "touch"
+}

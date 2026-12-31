@@ -1,0 +1,52 @@
+{
+ "groups": [
+  "input",
+  "gh154",
+  "stick_spin_lesson",
+  "release"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_MAP": "tou_01",
+  "TTYD_STORY": "139",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_STORY_KICK": "rel_tou__talk_sakaba",
+  "TTYD_STORY_KICK_AFTER": 300,
+  "TTYD_STORY_WATCH": 120,
+  "TTYD_RUB_LOG": "1",
+  "TTYD_AUTO_CHOICE": "lecture_s_hammer_09:1",
+  "TTYD_EXIT_FRAMES": 14000
+ },
+ "settings": {
+  "background_input": 1
+ },
+ "timeout": 300,
+ "desc": "Toadette's Super Hammer lesson always shows Hold to spin's hint, for a player who has done it before too (their discover.txt says so): without it the lesson can't be left (GitHub #154)",
+ "input": [
+  "wait_seq 2 3000",
+  "wait 2000",
+  "shot lesson",
+  "dev hold key b 700",
+  "dev wait 740",
+  "wait 900",
+  "end"
+ ],
+ "log_must": [
+  "^\\[stick spin\\] hint up: B$",
+  "^\\[stick spin\\] player 1: turning \\(Hold to spin: B, the spin hammer\\)",
+  "choice 'lecture_s_hammer_09'",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\[flows\\] FAIL",
+  "OSPanic"
+ ],
+ "user_files": [
+  "tests/port/testpass/files/spin_hint_done/discover.txt"
+ ]
+}

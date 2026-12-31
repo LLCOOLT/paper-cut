@@ -50,7 +50,7 @@
   "end"
  ],
  "log_must": [
-  "\\[sharedstorage\\] file 1 went on from the newest: its 3 items are the shared storage"
+  "\\[sharedstorage\\] file 1's save has revision 5, the shared storage's file 4: its 3 items are it"
  ],
  "log_must_not": [
   "takes the shared storage: 2 items"

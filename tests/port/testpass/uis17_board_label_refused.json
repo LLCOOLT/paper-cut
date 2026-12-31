@@ -1,0 +1,53 @@
+{
+ "desc": "UI style: a leaderboard run whose start is refused (the Pit of 1000's, from the full run's segment 5 save, which hasn't found the Pit of 100 Trials): the run's label says why while it waits, where it only said \"starting in the field\" for good. Judge: gold edged game font, on two lines under the replay label, inside the safe edge, whole, nothing over it",
+ "groups": [
+  "boards",
+  "uistyle",
+  "review"
+ ],
+ "versions": [
+  "us"
+ ],
+ "user_gen": [
+  {
+   "script": "tools/port/full_run_card.py",
+   "args": [
+    "05_blooper"
+   ],
+   "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+  },
+  {
+   "script": "tools/port/full_run_card.py",
+   "args": [
+    "05_blooper"
+   ],
+   "dest": "start.gci"
+  }
+ ],
+ "env": {
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_LOAD_SAVE": "{out}/user/start.gci",
+  "TTYD_REPLAY_RECORD": "1",
+  "TTYD_REPLAY_FRAMES": "4000",
+  "TTYD_REPLAY_EXIT": "1",
+  "TTYD_REPLAY_NO_GHOST": "1",
+  "TTYD_REPLAY_OUT": "{out}/board.replay",
+  "TTYD_BOARD_RUN": "4"
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "wait 200",
+  "shot b01_refused",
+  "wait 60",
+  "end"
+ ],
+ "log_must": [
+  "^\\[boards\\] run armed: pit1000",
+  "^\\[boards\\] pit1000 can't start yet: The Pit of 100 Trials opens once"
+ ],
+ "timeout": 300,
+ "new": true,
+ "expect_shots": [
+  "b01_refused"
+ ]
+}

@@ -195,7 +195,8 @@ picture's shape. Display > Screen > Window sizes it to 1x-4x the 640x480 picture
 to the picture's shape, centres it, and can keep it above other windows.
 Display and Graphics: frame rate (60, 120, 144, 240, the
 display's; docs/FRAME_INTERPOLATION.md), VSync, fullscreen, widescreen 16:9,
-internal resolution, a frame rate counter. Audio
+internal resolution (Auto: the window's own lines; on a phone at most 720,
+on a tablet 960), a frame rate counter. Audio
 (`port/settings/features/volume.cpp`): a mixer of master, music, sound
 effects and ambience, each with a mute button and an audio taper (50% sounds
 about half as loud), mute in the background, and the volume keys (F9
@@ -327,6 +328,15 @@ when its file goes. The title, a Game Over and another file's load end every row
 made in a mode, a trial or a level. A new mode that keeps a pouch, words or flags aside: a row, or `mode_holds_lint`
 fails.
 
+A state holds the game's memory and the data of the port's files listed with `TTYD_SNAPSHOT_SECTION` in
+`CMakeLists.txt`, and nothing else. A file outside them that changes one of the game's tables keeps its mark that it did
+in the state too (`PORT_STATE_DATA`, `port/include/port_prefix.h`); a file inside keeps what is the host's out
+(`PORT_HOST_DATA`). What a setting or a session decides is put right by the load itself (`portSnapMetaPut` calls each
+`port...StateLoaded`). A pose, an effect or a file of the game's that is kept has its slot given to another after a room
+change, a battle or a load: ask before each use (`port/include/port/pose_mine.h`). A partner's field move keeps its
+step in the state: Mario's half of the move is in it. `state_carry_lint` has the list of every such place;
+`state_carry_check` plays the ones that went wrong.
+
 The save file is known by the card's slot it is played as and by its id. A save warp's or a practice state's play is
 never the card's file, not even of the same save, until a Save Block makes it file 4. A save with no id (from a
 GameCube, or from an older release and not saved here since) is known by a name instead, the time and count of its save
@@ -396,6 +406,7 @@ Environment switches (all optional):
 | `TTYD_STEAM_DIR=<folder>`, `TTYD_STEAM_TEST=1` | Add to Steam (docs/STEAM.md) against a Steam folder of the test's own in place of the installed one; with `TTYD_STEAM_TEST` the button is pressed once a frame is up (`[steam] ...`) |
 | `TTYD_SHOT=<f>[,<f>...]`, `TTYD_SHOT_DIR` | Aurora: write those frames as PNG; a range `A-B` is every frame from A to B, `A-B/S` every S-th |
 | `TTYD_FPS_LOG=1`, `TTYD_PACING_LOG=<file>` | Aurora: a `[fps]` line a second (presents per second, the mean and slowest time between presents, and the work in them: the rest is waiting for pacing or vsync); every present's interval and work in ms in the file |
+| `TTYD_TEST_RENDER_DELAY_MS=<ms>`, `TTYD_TEST_REFRESH_HZ=<n>` | Aurora, tests without `TTYD_FAST`: a slow graphics card, every frame shown that much later; a screen of n Hz that shows a frame only at its refresh, every frame shown held to the next (`<n>v`: only while VSync is on). An offscreen window's frames are held by nothing else |
 | `TTYD_UPSCALE_LOG=1`, `TTYD_UPSCALE_ASYNC=1` | Aurora, Texture upscaling: an `[upscale]` line for each frame with upscaling work (the filter's textures, texels and time on its worker threads, the time on the frame's own thread, textures handed out, put in and waiting) and a total every 600 frames. With `TTYD_FAST` each frame's end waits for its upscaled textures (the same captures whatever the machine's speed); `TTYD_UPSCALE_ASYNC=1` plays them as a player's game does |
 | `TTYD_FRAMERATE=120/144/240/display` | Aurora: frames drawn between the game's (docs/FRAME_INTERPOLATION.md); else `framerate=` in the user folder's settings.txt |
 | `TTYD_SHOT_INBETWEEN=<k>` | Aurora: capture the k-th in-between frame after each `TTYD_SHOT` frame instead |
@@ -404,6 +415,11 @@ Environment switches (all optional):
 | `TTYD_LOW_END=0` / `1` | Aurora: not / a weak computer (by default: under 6 GB of memory or 4 threads or fewer, never a phone or handheld). On one, `no_pop_in` defaults to off (new pipelines build in the background, a moment of pop-in instead of frames held for seconds), and a settings file from before 0.5.0 gets it off once. Under 6 GB a computer also takes the smaller graphics buffers (`TTYD_LOW_MEMORY`). Logged as `[gfx] a low-end computer (...)` |
 | `AURORA_FORCE_FALLBACK_ADAPTER=1` | Aurora, tests: the graphics API's software adapter instead of the GPU (with `TTYD_GPU=d3d12` or `d3d11`, WARP, the Microsoft Basic Render Driver): the picture on a GPU other than this machine's, slowly |
 | `AURORA_VALIDATE=1` | Aurora, tests: Dawn's validation and robust buffer access in a release build; an API misuse is a fatal `WebGPU error` with what was wrong |
+| `AURORA_GPU_STALL_SECS=<s>`, `AURORA_TEST_GPU_STALL_AT=<frame>[:<waits>[:<pause>]]` | Aurora, tests: how long the waits for a GPU that makes no progress add up to before it is taken as lost (60); and from that submitted frame on every wait for a frame slot times out, or so many of them, each with so many seconds after it in which nothing waits (the app put away) |
+| `AURORA_TEST_DRIVER_HANG_AT=<frame>` | Aurora, tests: the graphics driver never comes back from that frame's submit, and the main thread waits for the render worker (as when the window changes its size); with `TTYD_FREEZE_WATCH=<s>` the program ends three times that later, its place kept |
+| `AURORA_TEST_SURFACE_HANG_AT=<frame>` | Aurora, tests: the window's surface is set up again at that frame, and the driver never comes back from it: the main thread stays in the call; ends as above |
+| `AURORA_TEST_ERROR_AT=<frame>[:<count>]` | Aurora, tests: that submitted frame's work (and the count - 1 after it) made invalid, with Dawn's validation on, so none of it reaches the GPU: one costs its work and is said in the log, one in each of 600 frames is taken as a lost device |
+| `TTYD_GPU_LOSE_AT=<when>[,<when>...]`, `TTYD_GPU_LOST_PRESS=safe/again/close` | Aurora, tests: the graphics device let go, in this program and in those started after it: that many frames of the field after the run's first snapshot, `battle` (two seconds into the first fight after one), `save` (as a save is being written), `load` (as a save's room comes in, before one) or `title`; the answer to the box a second loss within ten minutes asks with. The program keeps the player's place and starts itself again (`[gpu lost] ...`; `port/include/port/gpu_lost.h`) |
 | `AURORA_LOW_LIMITS=1` | Aurora, tests: texture limits asked for no higher than an older integrated GPU's (8192) |
 | `AURORA_D3D_COMPILER=fxc` | Aurora on Windows: Direct3D 12 shaders compiled with FXC (the older compiler) instead of DXC, for an older driver that draws wrongly with DXC's shaders; `TTYD_GPU=d3d11` tries Direct3D 11 |
 | `AURORA_FAIL_BACKEND=d3d12[,vulkan,...]` | Aurora, tests: that graphics API's start reports a device-creation failure, as a driver in a bad state makes Dawn report one; it is passed over and the next API in the order starts (Direct3D 12, Vulkan, Direct3D 11 on Windows) |
@@ -416,14 +432,18 @@ Environment switches (all optional):
 | `TTYD_CACHE_DIR` | Aurora's pipeline cache elsewhere |
 | `TTYD_AUDIO_WAV=<file>` | headless: write the mixed audio |
 | `TTYD_WATCHDOG=<s>` | no frame for that long: print the main thread's stack, exit 4 |
+| `TTYD_FREEZE_WATCH=<s>` | no frame for that long (30 by default; 0 off; off with `TTYD_FAST` or `TTYD_WATCHDOG`): every thread's stack to `crash_report.txt`, the game left as it is; going on by itself, the file becomes `freeze_report.txt` |
+| `AURORA_DVD_DIES=<part of a path>` | Aurora, tests: as the first disc file with it in its path is opened, the disc image's drive goes away and comes back: what was open until then can't be read any more, opened again it can (a mod's file with it in its path: the same) |
+| `TTYD_DISC_FAIL=<part of a name>:<n>` | tests: that disc file's first n reads fail (0: every one; up to four, a comma between two); `TTYD_DISC_ANSWER=again/quit` answers the window that asks |
 | `TTYD_NO_CRASH_HANDLER` | no crash report: a crash goes to the debugger or the system as it would without Paper Cut's handler |
-| `TTYD_TEST_UNDRAWN=1` or `=N` | headless: game frames run undrawn, as on a phone: every other one (the battery saver), or about one in N, never two in a row (keep_game_speed's catch-up online); never in a shared battle ([TESTING.md](TESTING.md), "Sanitizer builds") |
+| `TTYD_TEST_UNDRAWN=1` or `=N` | headless: game frames run undrawn, as on a phone: every other one (the battery saver), or about one in N, never two in a row (keep_game_speed's catch-up, which goes to three); never in a shared battle ([TESTING.md](TESTING.md), "Sanitizer builds") |
 | `TTYD_STACK_REPORT` | Windows: the main thread's deepest stack use, printed at a test's exit |
 | `TTYD_LOW_ADDRESSES=1` | tests, Windows: before `main` the program starts itself again with bottom-up and high-entropy ASLR off, as a PC with those off in Exploit Protection runs it, so its heap and stacks lie under 2 GiB (`low_address_pc.c`) |
-| `TTYD_CRASH_TEST=<frames>[:segv/abort/invalid/stack]`, `=early`, `=gpu_start` | tests: a crash on purpose after that many retraces (`early`: as soon as the crash handler is in, before Aurora starts; `gpu_start`: while the first graphics API starts, which the next start then passes over, `gpu_start.txt` in the user folder), so a scenario can check its report and the next start's recovery screen (`crash_pc.c`, `gpu_start_aurora.c`); `=boot_stall`, `=no_device`: a start held in the graphics driver, Aurora's no-device end |
+| `TTYD_CRASH_TEST=<frames>[:segv/abort/invalid/stack/freeze]`, `=early`, `=gpu_start` | tests: a crash on purpose after that many retraces (`early`: as soon as the crash handler is in, before Aurora starts; `gpu_start`: while the first graphics API starts, which the next start then passes over, `gpu_start.txt` in the user folder), so a scenario can check its report and the next start's recovery screen (`crash_pc.c`, `gpu_start_aurora.c`); `=boot_stall`, `=no_device`: a start held in the graphics driver, Aurora's no-device end |
 | `TTYD_BOOT_FAIL_PRESS=safe/folder/close`, `TTYD_BOOT_STALL_SECS=<s>`, `TTYD_BOOT_FAIL_OFFER_PRESS=safe`, `TTYD_BOOT_FAIL_HELPER=0` | the message box when the game dies before its first frame (`port/include/port/boot_fail.h`: a crash, a start stalled 60 s, no graphics device; Try Safe graphics, Open the log folder, the help links; `boot_fail.txt` in the user folder): answered without showing it, the stall's seconds (no stall watch under `TTYD_FAST` unless set), the next start's offer pressed, no helper |
+| `TTYD_START_HOLD=<stage>:<s>` | tests: the start held that long at a stage before its first frame (1 settings, 2 graphics, 3 controllers, 4 the window, 5 the games: `port/include/port/boot_fail.h`); a start that takes `TTYD_BOOT_STALL_SECS` in all says which stage it is at |
 | `TTYD_RECOVERY_TEST=continue:<frames>` / `dismiss:<frames>` / `snap:<frames>` | tests: the recovery screen after a crash (launcher or game) presses Continue, Load your save as usual, or Continue from a few minutes ago (the newest crash-safe snapshot) after that many frames of it (`crash_report.cpp`) |
-| `TTYD_CRASH_SAFE_EVERY=<frames>`, `TTYD_CRASH_SAFE_ROOM_GAP=<frames>` | tests: crash-safe snapshots every that many frames of play (default 3 minutes), and at room changes at most once that many (default 1 minute; also none in a run's first that many). The snapshots: quick resume's clean save also kept as `crashsafe_<game ID>_1.gci` and `_2.gci` (with `.txt` beside each), the older replaced, written on a thread of their own; none while online, in replays and ghost races, leaderboard runs, the daily seed, bingo lockout or on a hardcore file (`crashsafe_<game ID>.txt` says why). The next start after a crash or a stop on screen offers them (`port/include/port/soft_crash.h`) |
+| `TTYD_CRASH_SAFE_EVERY=<frames>`, `TTYD_CRASH_SAFE_ROOM_GAP=<frames>` | tests: crash-safe snapshots every that many frames of play (default 3 minutes), and at room changes at most once that many (default 1 minute; also none in a run's first that many). The snapshots: quick resume's clean save also kept as `crashsafe_<game ID>_1.gci` and `_2.gci` (with `.txt` beside each), the older replaced, written on a thread of their own; none while online, in replays and ghost races, leaderboard runs, the daily seed, bingo lockout or on a hardcore file (`crashsafe_<game ID>.txt` says why); with quick resume off, `crashsafe_<game ID>_card.txt` has the last saves this device made of the file, so a snapshot isn't asked about after them. The next start after a crash or a stop on screen offers them (`port/include/port/soft_crash.h`) |
 | `TTYD_UNDO_TEST=undo:<frames>` / `keep:<frames>` | tests: "Paper Cut closed after you changed ...": Undo or Keep after that many frames of the question. Every settings.txt write notes what changed in `settings_changes.txt` (the last 24); a run that crashed or stopped on screen within 5 minutes of a change asks at the next start, inside the recovery screen or the Safe graphics offer, else in a window of its own (`soft_crash.cpp`) |
 | `TTYD_REPORT_PROBLEM_TEST=<frames>` | tests: Report a problem (Settings > General, the launcher's About, the recovery screen) lists the zip's contents and makes it as `papercut-report-test.zip` in the user folder after that many frames of its button; its log gets a line with an address and a room code first, which the zip must not hold (`report_problem.cpp`) |
 | `TTYD_GX_BLOB_CAP=<n>` | fewer vertex-array slots than the registry has, to bring back the old overflow for a check (`gx_arrays_pc.c`) |
@@ -439,8 +459,10 @@ Environment switches (all optional):
 | `TTYD_UI_OVERLAP=1` | Aurora, tests: the boxes Paper Cut draws into the 2D layer (the players' bars and cards, the Start menu's help box under them) compared each frame; two of different kinds that cross are logged once as `[ui-overlap] <one> over <other>`, for a scenario's `log_must_not` (`port/include/port/ui_boxes.h`) |
 | `TTYD_MENU_CRAWL=1` / `online` | Aurora, tests: at the title, Press Start and the title menu's Settings (`online`: Multiplayer) chosen by themselves (the title menu on whatever the setting, unless `TTYD_TITLE_MENU=0`; or open the Start menu's Settings tab in play), then every button, category page, row, Modes page, the versus set-up and the Bindings page shown in turn, a picture of each view in `TTYD_SHOT_DIR`, each choice measured for `TTYD_TEXT_FIT`, then exit 0; `online`: the Multiplayer tab's rows. Nothing is chosen or changed (`port/include/port/menu_crawl.h`) |
 | `TTYD_TITLE_MENU=1/0` | Aurora: the title menu on or off whatever the setting (off by default with `TTYD_INPUT`) |
+| `TTYD_TITLE_GO=1/2` | Aurora, tests: a host's pick heard once as the title's pages come in (1 the file select, 2 the no-save file) |
 | `TTYD_PAUSE_ROW=<label>` | Aurora: the Start menu's Settings tab opens with that row chosen |
 | `TTYD_SAVES_ROUNDTRIP=<dir>`, `TTYD_SAVES_IMPORT=<file>[;<file>...]` | Aurora, tests: at the first frame, each card's save written to `<dir>` as the Saves tab's Export writes it (its `.gci`, and every card in one `.raw`) and read back as Import reads it; the other tools' files (a card Dolphin wrote) read as Import reads them; `[saves]` lines, `[saves] roundtrip ok` when all came back the same ([SAVE_MANAGER.md](SAVE_MANAGER.md)) |
+| `TTYD_SAVES_EXPORT_TO=<dir>`, `TTYD_SAVES_PICK=<file>` | Aurora, tests: Export saves writes into `<dir>` and Import a save takes `<file>`, with no picker shown (`tools/port/save_routes.py`) |
 | `TTYD_SETTINGS_DUMP=<file>` | as the run ends (an input script's `end` too), every setting with its value and range in the file (`tools/port/settings_fuzz.py`) |
 | `TTYD_SETTINGS_SAVE_AT_END=1` | an input script's `end` saves settings.txt first, as any save during play would (the values set for the run only stay out of it) |
 | `TTYD_SETTINGS_HINT=1/0` | Aurora: show or skip the first room's settings hint (skipped by default with `TTYD_MAP`) |
@@ -450,7 +472,7 @@ Environment switches (all optional):
 | `TTYD_COSTUMES_ALL`, `TTYD_STICKERS_ALL` | every costume, or every sticker, unlocked whatever the file has ([COSTUMES.md](COSTUMES.md)) |
 | `TTYD_FUN_TRACE`, `TTYD_LUIGI_TRACE` | log the head groups Big heads finds in each model; log Play as's stand-in model and pose changes in each place (field, battle, menu, journal, versus) |
 | `TTYD_PAPER_SHEETS=0` | Play as: the plane's and the boat's paper as the disc has it, Mario painted on it, instead of the pick's own picture (`port/include/port/paper_sheets.h`) |
-| `TTYD_PM64_ROM=<file>` / `unlink`, `TTYD_PM64_UNLINK_AT=<frames>`, `TTYD_PM64_LOG=1` | tests: that Paper Mario ROM linked into the user folder as the settings page's picker links it (or the link undone) at the first look at the cache, `[pm64] TTYD_PM64_ROM: ...`; the ROM itself isn't kept ([ROM_LINK.md](ROM_LINK.md)). `TTYD_PM64_UNLINK_AT` unlinks that many frames into play, as the settings page's Unlink while playing. With the log, the PM64 partners' field abilities as they act (Sushie swimming, Watt's fog and sparks, Lakilester over spikes, Parakarry's flutter), each room's water, spike, lava and boat-panel hit objects, the moves worn with their FP and damage by rank, Mega Shock's stop chance, and the Paper Mario enemies armed for a battle |
+| `TTYD_PM64_ROM=<file>` / `unlink`, `TTYD_PM64_UNLINK_AT=<frames>`, `TTYD_PM64_LOG=1` | tests: that Paper Mario ROM linked into the user folder as the settings page's picker links it (or the link undone) at the first look at the cache, `[pm64] TTYD_PM64_ROM: ...`; the ROM itself isn't kept ([ROM_LINK.md](ROM_LINK.md)). `TTYD_PM64_UNLINK_AT` unlinks that many frames into play, as the settings page's Unlink while playing. With the log, the PM64 partners' field abilities as they act (Sushie swimming, Watt's fog and sparks, Lakilester over spikes, Parakarry's flutter), each room's water, spike, lava and boat-panel hit objects, the moves worn with their FP and damage by rank, Mega Shock's stop chance, and the Paper Mario enemies armed for a battle. `TTYD_PM64_PLAYS_TAKEN=<frame>`: from that frame the sprite plays not in use are General Guy's and Kammy Koopa's, as after a visit to them (Mario's look must take none of theirs over) |
 | `TTYD_PFOLLOW_LOG=1`, `TTYD_PFOLLOW_OFF=1` | tests: the Paper Mario 64 partner out checked each field frame as it follows Mario (port/src/common/pm64_follow_pc.c): `[pfollow] <partner> ...` lines, a `FAIL` one for a jump of its drawn place, too far from Mario, its animation not matching how it moves, its facing, a flier not floating or a walker off the floor (the `pfollow_*` rows, tools/port/gen_pfollow_rows.py). `TTYD_PFOLLOW_OFF` gives each its host's own follow again (the rows' before) |
 | `TTYD_WHEEL_TEST=<id>[,<frames>]` | tests: the Partner wheel held open that many frames (default 90) once the field is free, pointing at partner id (1-7, a Paper Mario 64 partner 9-15), then let go; its entries logged |
 | `TTYD_OPEN_SEED=<seed>`, `TTYD_OPEN_SELFTEST` | a new file (and `TTYD_MAP`'s) is an open-world randomizer file with that seed ([RANDOMIZER.md](RANDOMIZER.md)); with a `TTYD_MAP` start, the items and chapters' stories checked at once, PASS/FAIL lines (on a story after the prologue: `TTYD_STORY=21`). Without it a `TTYD_MAP` start is stamped as a new file is, from the user folder's `randomizer.json` when its open world is on (its seed, goal, logic and entrance shuffle) |
@@ -1009,8 +1031,9 @@ outside its range in `$TTYD_SETTINGS_DUMP`, or a save that lost something over t
 `PASS`, `FAIL` or `NOT DONE` (exit 0, 1, 2), at the latest `--minutes` (90) after its start and the mixes then under
 way. Each failure is written as `fail_NNNN.json`; `--repro FILE` runs it again. `--plan --table DUMP` says what would be
 played without a game, and names the settings left alone. The headless build declares about half of the settings: run it
-on the Aurora build too. `--aurora`, on the Aurora build: the picture's and sound's settings alone, a map and a few
-seconds each.
+on the Aurora build too. `--aurora`, on the Aurora build: the picture's and sound's settings alone, with the second
+windows, the graphics API and Quick resume, a map and a few seconds each, twice in the same user folder: every setting of
+the mix must be the same after the restart. `--selftest`: what a mix is judged by, without a game.
 
 A nightly workflow (`.github/workflows/nightly.yml`) runs it on the
 self-hosted runner, the seed being the run's number.
@@ -1055,7 +1078,9 @@ For Tools > Streaming's chat: `wait_crowd N [MAX]` (no input until N of the stre
 For playing the story: `goto HIT` or `goto X Y Z` (Mario onto a hit object,
 e.g. an exit's zone or a trigger floor, or a position, as `evt_mario_set_pos`
 does), `press_until_control KEYS [MAX]` (press every 30 frames until Mario can
-be moved again for a second: cutscenes, messages and battles over),
+be moved again for a second: cutscenes, messages and battles over; a battle's
+frames don't count against MAX, but one battle holds it 18000 at most, 108000
+where the run fights by itself, then the run fails and says so),
 `press_until_story KEYS N [MAX]` (until the story counter reaches N), `save`
 (the open file, there and then, as a Save Block does: a checkpoint a later
 run resumes from with `load_file.txt`). `$TTYD_TRACE` logs each change of the

@@ -1,0 +1,55 @@
+{
+ "desc": "Windows ends the session (WM_QUERYENDSESSION and WM_ENDSESSION to the game's window) in the first minute of play, and the process is gone right after: quick resume and the file's records are written as the word comes, and the run counts as a clean exit (1 of 2)",
+ "groups": [
+  "quit",
+  "saves",
+  "quick_resume",
+  "platform"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "settings": {
+  "quick_resume": 1,
+  "autosave": 0
+ },
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 6000
+ },
+ "input": [
+  "wait 300",
+  "press_until_control b 1500",
+  "wait 60",
+  "goto 330 0 -40",
+  "wait 120",
+  "where",
+  "leave logoff",
+  "wait 600",
+  "end"
+ ],
+ "log_must": [
+  "where: map 'gor_01', Mario at 3\\d\\d ",
+  "\\[quit\\] test: the system's word: logoff",
+  "^\\[resume\\] written: gor_01, file 1",
+  "\\[quit\\] test: the process ends here",
+  "\\[quit\\] Windows ended the session: a clean exit"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "^\\[input\\] end"
+ ],
+ "file_must": {
+  "user/resume_G8ME01.txt": [
+   "^map=gor_01$"
+  ],
+  "user/resume_G8ME01.gci": []
+ },
+ "exit": [
+  0
+ ],
+ "timeout": 240,
+ "new": true
+}

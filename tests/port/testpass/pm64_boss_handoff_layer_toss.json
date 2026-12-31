@@ -1,0 +1,74 @@
+{
+ "desc": "Paper Mario 64 bosses' hand-offs: the Shy Squad leaves during Patty's Layer Toss, five rings that are each a last hit (boss rush step 21, Mario only defending): both Stilt Guys come in once the attack is over (the rings after the one that made it leave cut its hand-off short: it stood there for good, taking no damage)",
+ "groups": [
+  "pm64",
+  "pm64_bosses",
+  "pm64_handoff"
+ ],
+ "versions": [
+  "us"
+ ],
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": 420,
+  "TTYD_MODE_TEST": "rush:0",
+  "TTYD_MODE_STEP": 21,
+  "TTYD_PM64_ROM": "{pm64rom}",
+  "TTYD_EXIT_FRAMES": 16000,
+  "TTYD_PM64_LOG": 1,
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_AUTO_BATTLE_TURNS": 200,
+  "TTYD_GOD": 1,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_FOE_HP": 99,
+  "TTYD_AUTO_BATTLE_ASSIST": 2,
+  "TTYD_AUTO_PICK": "defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend",
+  "TTYD_AUTO_PARTY_PICK": "move:6:2,move:6:2,move:6:2,move:6:2,move:6:2,move:6:2,move:6:2,move:6:2,move:6:2,move:6:2,move:6:2,move:6:2,move:6:2,move:6:2,move:6:2,move:6:2,move:6:2,move:6:2,move:6:2,move:6:2",
+  "TTYD_PARTY": "4,1,2,3,5,6,7"
+ },
+ "settings": {
+  "pm64_bosses": 1,
+  "pm64_partners": 0,
+  "luigi_partners": 1,
+  "background_input": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "wait 60",
+  "practice member 34 join",
+  "practice member 34 rank 2",
+  "practice member 34 wear",
+  "practice member 34 show",
+  "maxhp 99",
+  "hp 99",
+  "maxfp 99",
+  "fp 99",
+  "wait_seq 4 4000",
+  "wait 600",
+  "shot squad",
+  "wait 6000",
+  "shot after",
+  "end"
+ ],
+ "expect_shots": [
+  "squad",
+  "after"
+ ],
+ "log_must": [
+  "^\\[patty\\] Layer Toss: ShotTarget, shot 4: command ok",
+  "\\[pm64\\] boss: Shy Squad flees at \\d+ HP[\\s\\S]*\\[pm64\\] boss: Shy Squad's place is taken by Stilt Guy, the attack over",
+  "\\[pm64\\] boss: Stilt Guy came in[^\\n]*on stage[\\s\\S]*\\[pm64\\] boss: Stilt Guy came in[^\\n]*on stage",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "OFF STAGE",
+  "OSPanic",
+  "\\bassert",
+  "SIGSEGV",
+  "\\*\\*\\* crash",
+  "\\[story\\] STUCK",
+  "\\[flows\\] FAIL"
+ ],
+ "new": true,
+ "timeout": 1500
+}

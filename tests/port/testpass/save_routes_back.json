@@ -1,0 +1,24 @@
+{
+ "desc": "An import undone with Restore a backup: the save before it is back with its own achievements and places",
+ "groups": [
+  "saves",
+  "records",
+  "save_routes"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "tool": [
+  "save_routes.py",
+  "back",
+  "--build",
+  "{aurora}",
+  "--out",
+  "{out}/devices"
+ ],
+ "log_must": [
+  "^save_routes: OK"
+ ],
+ "timeout": 900
+}

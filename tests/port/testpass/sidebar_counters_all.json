@@ -1,0 +1,44 @@
+{
+ "desc": "Side bar counters, every badge, Tattle and recipe of the file had ($TTYD_GOLD_GRANT): their cards turn gold",
+ "groups": [
+  "counters160"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1,2,3,4,5,6,7",
+  "TTYD_EXIT_FRAMES": "3000",
+  "TTYD_GOLD_GRANT": "1"
+ },
+ "settings": {
+  "side_bar_info": 1,
+  "aspect_ratio": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "side_bar_counters": 3
+ },
+ "timeout": 600,
+ "input": [
+  "press_until_control b 900",
+  "wait 120",
+  "shot 01_all",
+  "end"
+ ],
+ "expect_shots": [
+  "01_all"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "badges (\\d+)/\\1, tattles (\\d+)/\\2, recipes (\\d+)/\\3"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "font: no glyph for"
+ ],
+ "ui_shots": true
+}

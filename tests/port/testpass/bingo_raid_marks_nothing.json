@@ -1,0 +1,41 @@
+{
+ "desc": "a Bingo card in play on a new file, and a raid alone (level 30, every partner, the last gear lent) played to its end, back in Rogueport with what it lent returned: not a square of the card is marked by it (before 1.0 half the card was, for good)",
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "groups": [
+  "online_files",
+  "raid"
+ ],
+ "env": {
+  "TTYD_SET_lab_scrapbook": 1,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "21",
+  "TTYD_PARTY": "1",
+  "TTYD_GOD": 1,
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_TOGETHER_PICK": "300:bingo",
+  "TTYD_RAID_TEST": "1",
+  "TTYD_RAID_SOLO": "1",
+  "TTYD_EXIT_FRAMES": 40000,
+  "TTYD_RESULTS_PICK": "leave"
+ },
+ "input": [
+  "wait_map gon_r0 6000",
+  "wait_map gor_01 36000",
+  "wait 600",
+  "end"
+ ],
+ "log_must": [
+  "\\[bingo\\] card PARTY-[\\s\\S]*\\[raid\\] loadout lent[\\s\\S]*\\[raid\\] won: [\\s\\S]*\\[raid\\] back at [^\\n]* in gor_01",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "\\[raid\\] loadout lent[\\s\\S]*\\[bingo\\] square",
+  "\\[scrapbook\\] picture .*joins the party!"
+ ],
+ "timeout": 600
+}

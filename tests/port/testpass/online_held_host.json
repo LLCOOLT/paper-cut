@@ -1,0 +1,60 @@
+{
+ "desc": "nothing can be drawn in the host's game for 30 s while its app is still in front (an iPhone behind Control Centre or a system alert; TTYD_HELD_AT holds the window's loop as it does): its connection is served meanwhile, so the guest never loses it as quiet and doesn't take the room (TTYD_SYNC_SUCCESSION_WAIT: 10 s without a host would do), is told after a few seconds that the host stepped away, and then that they are back",
+ "groups": [
+  "online",
+  "online_aurora"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "env": {
+  "TTYD_MAP": "gor_01"
+ },
+ "online": {
+  "link": "relay",
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 5900"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_EXIT_FRAMES": 6500,
+     "TTYD_HELD_AT": "2500:30000"
+    },
+    "log_must": [
+     "\\[test\\] nothing drawn for 30000 ms",
+     "co-op: this player steps away",
+     "co-op: this player is back"
+    ],
+    "log_must_not": [
+     "net: connection .*lost",
+     "\\] f[0-9]+ end: "
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait 15400"
+    ],
+    "env": {
+     "TTYD_EXIT_FRAMES": 15500,
+     "TTYD_SYNC_SUCCESSION_WAIT": 10
+    },
+    "log_must": [
+     "co-op: player 1 stepped away",
+     "co-op: player 1 is back"
+    ],
+    "log_must_not": [
+     "net: connection .*lost[\\s\\S]*co-op: player 1 is back",
+     "net: connection .*lost \\(quiet\\)",
+     "this game takes the room[\\s\\S]*co-op: player 1 is back",
+     "\\] f[0-9]+ end: "
+    ]
+   }
+  ]
+ },
+ "timeout": 600
+}

@@ -1,7 +1,8 @@
 /* remake_sound_play_pc.c on tables and numbers of our own: the draws of each kind of sequence, how rows join, the limits, the
  * events, and the file the tables are kept in.
  *
- *   clang -Iport/src/common tests/port/remake_sound_play_test.c port/src/common/remake_sound_play_pc.c */
+ *   clang -Iport/include -Iport/src/common tests/port/remake_sound_play_test.c port/src/common/remake_sound_play_pc.c
+ *   port/src/common/file_pc.c */
 #include "remake_sound_play.h"
 
 #include <math.h>

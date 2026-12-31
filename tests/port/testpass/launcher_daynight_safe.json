@@ -1,0 +1,36 @@
+{
+ "desc": "Safe graphics on: the launcher's Settings search still finds Day and night, greyed, with the reason under it (a player's report, 12-29: its page was empty)",
+ "groups": [
+  "menus",
+  "launcher",
+  "daynight"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_NO_LAUNCHER": null,
+  "TTYD_LAUNCHER_TAB": "Settings",
+  "TTYD_SETTINGS_SEARCH": "day and night",
+  "TTYD_SETTINGS_TABS_LOG": 1,
+  "TTYD_LAUNCHER_SHOT": "8:launcher_daynight_safe",
+  "TTYD_LAUNCHER_STILL": 1,
+  "TTYD_LAUNCHER_SHOT_EXIT": 1,
+  "TTYD_SAFE_GRAPHICS": 1
+ },
+ "expect_shots": [
+  "launcher_daynight_safe"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash"
+ ],
+ "exit": "any",
+ "timeout": 60,
+ "disc": false,
+ "log_must": [
+  "\\[launcher\\] the captures made",
+  "\\[settings\\] search \"day and night\" on the launcher's page: [1-9]\\d* found"
+ ]
+}

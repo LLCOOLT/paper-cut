@@ -43,7 +43,9 @@ player who hosts on. The table is for **each in their own game**. There, for eve
 | 108-115 | when the contact lens was ordered | made in one: made in the other too, now on its own clock | each keeps its own; only the other has one: made here too, as long ago on this file's clock | the same |
 | 116-117 | Lumpy's investments, the parlor's secrets told | as it is now | the higher | the same |
 | 118-125 | the badge shop's bargains | as it is now | the higher | the same |
+| 150-288 | Archipelago: the slot's own items the game gave | never crosses | stays the file's own, never sent | the same |
 | 301 | the can in hei_13, this visit | as it is now | the higher | the same |
+| 310-448 | Archipelago: the slot's own items the server gave first | never crosses | stays the file's own, never sent | the same |
 | 501-507 | the Glitz Pit's match: opponent, rule, rank before it | as it is now | as the player further in chapter 3 has it | by that chapter's own story |
 | 508-515 | when Mario got Yoshi's egg | made in one: made in the other too, now on its own clock | each keeps its own; only the other has one: made here too, as long ago on this file's clock | the same |
 | 519-564 | the Glitz Pit's points, two bytes a fighter | as it is now | as the player further in chapter 3 has it | by that chapter's own story |
@@ -72,6 +74,7 @@ player who hosts on. The table is for **each in their own game**. There, for eve
 | 1688-1691 | the Troubles held (with their flags) | as it is now | whole from one player | the same |
 | 1692-1694 | Luigi's challenge | never crosses | stays the file's own | the same |
 | 1696 | Archipelago | never crosses | stays the file's own | the same |
+| 1697-1699 | what the file was paid by its device's records: their marks | never crosses | stays the file's own, never sent | the same |
 | 1700-1789 | Archipelago: places checked | never crosses | stays the file's own | the same |
 | 1792-1795 | Archipelago: items received | never crosses | stays the file's own | the same |
 | 1801-1805 | Archipelago: items received, counted | never crosses | stays the file's own | the same |
@@ -190,10 +193,13 @@ such flags. Every flag the game clears again has a line.
 | 5900-5963 | clues read | as it is now | either has it | the same |
 | 5964-5996 | Archipelago: the slot this file plays | never crosses | stays the file's own | the same |
 | 6002-6456 | Archipelago: places checked | never crosses | stays the file's own | the same |
+| 6470-6484 | randomizer: Dazzle's rewards taken (with 1726) | never crosses | stays the file's own | the same |
+| 6485-6499 | Archipelago: places on a shared counter, found | never crosses | stays the file's own, never sent | the same |
 | 6500-6539 | Remake rules: the Glitz Pit's last ten conditions | as it is now | as the player further in chapter 3 has it | by that chapter's own story |
 | 6540-6577 | shared storage: this save's box and revision, that computer's | never crosses | stays the file's own | the same |
 | 6578 | open world: the train's first ride passed by, its places still to come | as it is now | as the player further in chapter 6 has it | by that chapter's own story |
 | 6579-6585 | open world: a place of that ride given later; its item goes along as any | as it is now | either has it | the same |
+| 6586-6599 | the raid's week whose Star Piece the file was given | never crosses | stays the file's own, never sent | the same |
 | 6600-6855 | Archipelago: items ever received | never crosses | stays the file's own | the same |
 | 6856-6999 | a seed's PM64 partners: found | as it is now | either has it | the same |
 | 7000-7063 | wanted posters, Prince Mush | as it is now | either has it | the same |
@@ -202,7 +208,7 @@ such flags. Every flag the game clears again has a line.
 | 7100-7155 | members' ranks | as it is now | either has it | the same |
 | 7160-7175 | Super Blocks used | as it is now | either has it | the same |
 | 7176 | the Ultra Stone found | as it is now | either has it | the same |
-| 7177 | ranks lost given back, once a file | never crosses | stays the file's own | the same |
+| 7177 | ranks lost given back, once a file | never crosses | stays the file's own, never sent | the same |
 | 7178 | remake maps: the pipe room's pipe to Rogueport open | as it is now | either has it | the same |
 | 7179 | remake maps: a file from before that pipe's switch looked at, once a file | never crosses | stays the file's own | the same |
 | 7180-7181 | remake maps: the Palace's last hall reached, its pipe's scene seen | as it is now | either has it | the same |
@@ -232,6 +238,7 @@ such flags. Every flag the game clears again has a line.
 | 7600-8015 | the Pixls' gates | as it is now | either has it | the same |
 | 8016-8099 | names heard | as it is now | either has it | the same |
 | 8100-8131 | postgame extras | as it is now | either has it | the same |
+| 8132-8147 | the Playbill's gifts claimed | never crosses | stays the file's own, never sent | the same |
 | 8150 | a player's Trouble: its item picked up (with its bytes) | as it is now | whole from one player | the same |
 | 8160-8167 | Legend ranks | as it is now | either has it | the same |
 | 8168-8175 | the train's mysteries solved | as it is now | either has it | the same |
@@ -240,7 +247,7 @@ such flags. Every flag the game clears again has a line.
 
 ## Scripts that use values with different rules
 
-Each is judged in `tests/port/online_share_pairs.txt` (124). The ones that were wrong in 0.7.0:
+Each is judged in `tests/port/online_share_pairs.txt` (125). The ones that were wrong in 0.7.0:
 
 - `rels/gon/src/gon_05.c gon_05_init_evt`: with a seed a friend's lock was open in your file, the key gone and the door off, as it asks for the chapter's story; that is shared now
 - `rels/gor/src/gor_01.c iri_09_tentyo_talk`: the Trouble of one player had the working flags of the other's; whole from one player now

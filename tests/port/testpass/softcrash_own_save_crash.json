@@ -1,0 +1,58 @@
+{
+ "desc": "A save of the player's own after the last crash-safe snapshot, quick resume and autosave off (1 of 2): Rogueport's plaza, the room's snapshot, a real save 10 s later, then a crash on purpose: the save's stamp is kept beside the snapshots, so the next start knows it for this device's",
+ "groups": [
+  "platform",
+  "recovery",
+  "softcrash",
+  "saves"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "user_gen": [
+  {
+   "script": "tools/port/save_card.py",
+   "args": [
+    "10_koops"
+   ],
+   "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+  }
+ ],
+ "settings": {
+  "quick_resume": 0,
+  "autosave": 0,
+  "crash_safe_resume": 1
+ },
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_CRASH_SAFE_ROOM_GAP": 300,
+  "TTYD_CRASH_TEST": "3000",
+  "TTYD_EXIT_FRAMES": 9000
+ },
+ "input": [
+  "wait 300",
+  "press_until_control b 1500",
+  "wait 600",
+  "save"
+ ],
+ "log_must": [
+  "^\\[crashsafe\\] written crashsafe_G8ME01_1\\.gci: gor_01, file 1",
+  "\\[crash test\\] segv after 3000 frames"
+ ],
+ "log_must_not": [
+  "^\\[crashsafe\\] snapshot 2 asked for"
+ ],
+ "file_must": {
+  "user/crashsafe_G8ME01_card.txt": [
+   "^card0=\\S+ \\S+$"
+  ]
+ },
+ "allow_failures": [
+  "crash"
+ ],
+ "exit": "any",
+ "timeout": 300,
+ "new": true
+}

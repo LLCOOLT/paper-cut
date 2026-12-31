@@ -1,0 +1,26 @@
+{
+ "desc": "A plain .gci (byte for byte the card's save) imported over another save: it comes in alone, and the records of the save before it are set aside with its backup, not left attached; the same file's .gci keeps that file's own records. The very save that is here put over itself has the achievements and places of both",
+ "groups": [
+  "saves",
+  "records",
+  "save_routes"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "tool": [
+  "save_routes.py",
+  "old",
+  "own",
+  "same",
+  "--build",
+  "{aurora}",
+  "--out",
+  "{out}/devices"
+ ],
+ "log_must": [
+  "^save_routes: OK"
+ ],
+ "timeout": 900
+}

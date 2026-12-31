@@ -1,0 +1,37 @@
+{
+ "desc": "A mod whose model and textures of Mario's and a room's map, textures and camera road aren't such files (or are empty), and a zip whose own file of that map and room text no longer unpack: each is left out with the mod's name in the log, the disc's own is read, and the room loads. The mod's tables beside the models (a/ag2tg.bin) are used. 0.7.1 stopped with an error at the first, or waited for ever at an empty one",
+ "groups": [
+  "mods"
+ ],
+ "versions": [
+  "us"
+ ],
+ "user_files": [
+  "tests/port/testpass/mods/brokenfiles/mods"
+ ],
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_EXIT_FRAMES": 600,
+  "TTYD_TRACE": 1
+ },
+ "input": [
+  "wait 300",
+  "end"
+ ],
+ "log_must": [
+  "mods: broken-files: /m/gor_01/t is damaged \\(it is empty\\) and isn't used",
+  "mods: broken-files: /m/gor_01/d is damaged \\(.*\\) and isn't used",
+  "mods: rotted-zip: /m/gor_01/d can't be read and isn't used",
+  "mods: rotted-zip: /msg/us/gor_01.txt can't be read and isn't used",
+  "mods: broken-files: /m/gor_01/c is damaged \\(.*\\) and isn't used",
+  "mods: broken-files: /a/a_mario is damaged \\(.*\\) and isn't used",
+  "mods: broken-files: /a/a_mario- is damaged \\(.*\\) and isn't used",
+  "\\[trace\\] mod file overlay/a/ag2tg.bin from broken-files"
+ ],
+ "log_must_not": [
+  "bedecode:",
+  "from mod broken-files",
+  "/a/[a-z0-9_]*\\.bin is damaged"
+ ],
+ "timeout": 180
+}

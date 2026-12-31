@@ -63,7 +63,7 @@ def main():
         with open(ck, "rb") as f:
             slot = f.read()
         if full_run.HANDS or a.kit:  # (a normal player's badges, ranks, level-ups and items there: full_run.hands_kit)
-            slot = full_run.hands_kit(slot)
+            slot = full_run.hands_kit(slot, script if full_run.HANDS else None)
     if a.gsw or a.gswf:
         if slot is None:
             sys.exit(f"full_run_card: {name} starts a new file: no save to set words in")

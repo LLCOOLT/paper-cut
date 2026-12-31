@@ -1,0 +1,55 @@
+{
+ "desc": "Hardly any memory left on a computer ($TTYD_MEM_GUARD_ROOM=600, under half of the 1536 that is little): the lighter settings at once, not at the next room change, and with the second step the picture at 480 lines; settings.txt keeps the player's own",
+ "groups": [
+  "bugs",
+  "gfx",
+  "memory",
+  "release"
+ ],
+ "versions": [
+  "us"
+ ],
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 8000,
+  "TTYD_MEM_GUARD_ROOM": 600,
+  "TTYD_MEM_GUARD_GAP_MS": 100,
+  "TTYD_SETTINGS_SAVE_AT_END": 1
+ },
+ "settings": {
+  "skip_any_scene": 1,
+  "texture_upscale": 2,
+  "supersample": 1,
+  "texture_pack_memory": 3,
+  "resolution": 0
+ },
+ "input": [
+  "press_until_control b 900",
+  "wait 1800",
+  "where",
+  "shot lightest",
+  "end"
+ ],
+ "log_must": [
+  "^\\[memory\\] little memory left \\(\\d+ MB in use, 600 MB left\\): step 1, for this run: .*supersampling off",
+  "^\\[memory\\] little memory left .*: step 2, for this run: .*the picture at 480 lines",
+  "^\\[memory\\] note shown: Memory running low",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "^\\[memory\\] a device with",
+  "\\*\\*\\* crash"
+ ],
+ "file_must": {
+  "user/settings.txt": [
+   "(?m)^texture_upscale=2$",
+   "(?m)^supersample=1$",
+   "(?m)^texture_pack_memory=3$",
+   "(?m)^resolution=0$"
+  ]
+ },
+ "timeout": 300,
+ "new": true
+}

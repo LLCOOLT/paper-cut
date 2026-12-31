@@ -1,0 +1,40 @@
+{
+ "desc": "A GPU that makes no progress (AURORA_TEST_GPU_STALL_AT: every wait for a frame slot times out from there on; AURORA_GPU_STALL_SECS: 6 s in place of 60) ends as a lost device, not as a crash: the game's place kept, the program started again in the same room",
+ "groups": [
+  "gpu",
+  "platform",
+  "recovery",
+  "release"
+ ],
+ "versions": [
+  "us"
+ ],
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_EXIT_FRAMES": 6000,
+  "AURORA_TEST_GPU_STALL_AT": "2400",
+  "AURORA_GPU_STALL_SECS": "6",
+  "TTYD_RESTART_WAIT": 1
+ },
+ "settings": {
+  "quick_resume": 1
+ },
+ "log_must": [
+  "Frame slot 0 not free after 2 s: the GPU isn't progressing, frame skipped",
+  "Frame slot 0 not free after 6 s: the GPU isn't progressing, frame skipped",
+  "^\\[gpu lost\\] nothing can be drawn any more: The GPU stopped responding \\(Frame slot 0 waited for 6 s\\)",
+  "^\\[gpu lost\\] 1 in a row, the game's place kept: starting again",
+  "^\\[restart\\] .*\\(quick resume\\)$",
+  "^\\[warp\\] save .*\\(file slot \\d\\), as file 1",
+  "^\\[gpu lost\\] said: started again",
+  "^\\[restart\\] the program started ended \\(0\\)"
+ ],
+ "log_must_not": [
+  "FATAL",
+  "\\*\\*\\* crash",
+  "^\\[restart\\] .*this window kept",
+  "quick resume's save not loaded by itself"
+ ],
+ "timeout": 300,
+ "new": true
+}

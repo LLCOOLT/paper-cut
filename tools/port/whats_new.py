@@ -6,7 +6,8 @@ at build time from the release notes (docs/release_notes/<version>.md).
 
 The notes are those of BUILD_VERSION (TTYD_PORT_VERSION) when there are
 some, otherwise the newest (a dev build shows what the next release will
-say so far). Of them, only "What's new" (or "What's in it") and "Fixed":
+say so far). Of them, only "What's new" (or "What's in it") and "What's fixed"
+(or "Fixed"):
 each *subheading* a heading, each bullet one compact line, its bold name and
 the first part of its first sentence (no Downloads table, no known issues,
 no links). The "Highlights" section, a short bullet each, is kept apart and
@@ -20,7 +21,7 @@ import re
 import sys
 import unicodedata
 
-KEEP = ("what's new", "what's in it", "fixed")
+KEEP = ("what's new", "what's in it", "what's fixed", "fixed")
 HIGHLIGHTS = "highlights"
 MAX_ITEM = 110  # characters of a compact line, about two lines of the window
 

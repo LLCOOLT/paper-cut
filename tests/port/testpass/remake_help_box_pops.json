@@ -1,0 +1,94 @@
+{
+ "desc": "Remake menus: the action command's hint box grows in with its words after it, and shrinks away, by the remake's own help balloon",
+ "groups": [
+  "remake_wide"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_MODEL_LOG": "1",
+  "TTYD_EXIT_FRAMES": 30000,
+  "TTYD_PARTY": "1",
+  "TTYD_MAP": "jin_00",
+  "TTYD_STORY": "405",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1"
+ },
+ "settings": {
+  "background_input": 1,
+  "playable_luigi": 0,
+  "remake_levels_060": 1,
+  "remake_look": 2,
+  "remake_menus": 1,
+  "remake_rooms": 2,
+  "skip_any_scene": 1,
+  "aspect_ratio": 6,
+  "window_w": 1266,
+  "window_h": 585
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 1500",
+  "wait 30",
+  "battle 8",
+  "wait_seq 4 1500",
+  "wait_command mario 3000",
+  "wait 30",
+  "foe_hp 99",
+  "press a",
+  "wait 1",
+  "shot e00",
+  "wait 1",
+  "shot e01",
+  "wait 1",
+  "shot e02",
+  "wait 1",
+  "shot e03",
+  "wait 1",
+  "shot e04",
+  "wait 1",
+  "shot e05",
+  "wait 1",
+  "shot e06",
+  "wait 1",
+  "shot e07",
+  "wait 1",
+  "shot e08",
+  "wait 1",
+  "shot e09",
+  "wait 1",
+  "shot e10",
+  "wait 1",
+  "shot e11",
+  "wait 1",
+  "shot e12",
+  "wait 1",
+  "shot e13",
+  "wait 1",
+  "shot e14",
+  "wait 1",
+  "shot e15",
+  "press a",
+  "wait 25",
+  "press a",
+  "wait 60",
+  "end"
+ ],
+ "expect_shots": [
+  "e00",
+  "e15"
+ ],
+ "log_must": [
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 160
+}

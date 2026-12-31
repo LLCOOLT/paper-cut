@@ -2,7 +2,7 @@
  * the masks, a circle and a placed voice.
  *
  *   clang -Iport/include -Iport/src/common tests/port/remake_music_zones_test.c \
- *       port/src/common/remake_music_zones_pc.c port/src/common/remake_sound_play_pc.c */
+ *       port/src/common/remake_music_zones_pc.c port/src/common/remake_sound_play_pc.c port/src/common/file_pc.c */
 #include "port/remake_music_zones.h"
 #include "remake_sound_play.h"
 

@@ -1,0 +1,40 @@
+{
+ "desc": "In the game the settings page's search finds the rows the launcher's Settings leaves out as they need a game running: \"copy diagnostics relay\", Online diagnostics' own words, finds that one row, on Multiplayer (launcher_mp_search: the same words find nothing in the launcher, which shows something only while they still name a row; TTYD_SETTINGS_SEARCH, TTYD_SETTINGS_TABS_LOG)",
+ "groups": [
+  "menus",
+  "together",
+  "mponline"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "ui_shots": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "21",
+  "TTYD_PARTY": "1",
+  "TTYD_SET_second_player": "1",
+  "TTYD_SETTINGS_OPEN": 1,
+  "TTYD_SETTINGS_TABS_LOG": 1,
+  "TTYD_EXIT_FRAMES": 900,
+  "TTYD_SETTINGS_SEARCH": "copy diagnostics relay"
+ },
+ "input": [
+  "until still 2400",
+  "wait 20",
+  "shot mp_settings_search",
+  "end"
+ ],
+ "expect_shots": [
+  "mp_settings_search"
+ ],
+ "log_must": [
+  "^\\[settings\\] search \"copy diagnostics relay\" on the game's page: 1 found \\(in: Multiplayer\\)"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash"
+ ],
+ "timeout": 150
+}

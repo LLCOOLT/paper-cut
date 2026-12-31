@@ -6,7 +6,7 @@
 #include "../../port/src/aurora/art_recipes_aurora.c"
 #include "port/game_wait.h"
 
-static int sFailures, sChecks, sMadeCount, sFlushes;
+static int sFailures, sChecks, sMadeCount, sFirstMade, sFlushes;
 #define CHECK(c)                                                                 \
     do {                                                                         \
         sChecks++;                                                               \
@@ -54,6 +54,9 @@ int portArtMake(const char* text, const char* path, PortArtDisc* disc, PortArtIm
     for (i = 0; i < 32 * 32 * 4; i++) {
         out->px[i] = (uint8_t)(i * 7 + i / 13 + path[4]);
     }
+    for (i = 0; sMadeCount == 0 && i < PICTURES; i++) {
+        sFirstMade = strcmp(path, kPaths[i]) == 0 ? i : sFirstMade;
+    }
     sMadeCount++;
     return 1;
 }
@@ -61,6 +64,19 @@ unsigned long long portGameWaitBegin(void) { return 1; }
 void portGameWaitEnd(unsigned long long begun, int kind, const char* what) {
     (void)begun; (void)what;
     sFlushes += kind == PORT_WAIT_FLUSH;
+}
+
+/* the stage over the pictures being made (warmup.cpp): once one had to be made, told of each after it before its turn,
+ * and of the end, so the window can say what it is at. Without it a first start's window showed nothing until the last
+ * was made; told of those kept from before too, it stood there at every start from a slow card */
+static int sStageCalls, sStageLast, sStageEnd;
+void portPreparingWork(int done, int total) {
+    CHECK(sMadeCount > 0 && total == PICTURES - 1 - sFirstMade);
+    CHECK(done == (sStageCalls == 0 ? 0 : sStageLast + 1));
+    CHECK(done == total || sMadeCount <= done + 1); /* before the picture is made, not after */
+    sStageCalls++;
+    sStageLast = done;
+    sStageEnd += done == total;
 }
 
 /* ---- a start: nothing in memory, then Preparing graphics; how many pictures it made ---- */
@@ -76,7 +92,9 @@ static int start(const char* user) {
         sImages[i].state = sImages[i].saved = 0;
     }
     sMadeCount = 0;
+    sStageCalls = sStageEnd = 0;
     portArtPrepare(user);
+    CHECK(sStageCalls == (sMadeCount > 0 ? PICTURES - sFirstMade : 0) && sStageEnd == (sMadeCount > 0));
     for (i = 0; i < PICTURES; i++) { /* whatever the disk held: the game gets the right pictures, and they are kept */
         CHECK(sImages[i].state == 1 && sImages[i].saved);
         if (sFirst[i] != NULL) {

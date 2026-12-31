@@ -1,0 +1,42 @@
+{
+ "desc": "Shadow's unlock said once, when the story passes Doopliss's second fight on the file in play",
+ "groups": [
+  "cosmetics",
+  "shadow_look"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "200",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 4000,
+  "TTYD_GOD": "1",
+  "TTYD_PARTY": "1"
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "playable_luigi": 0
+ },
+ "input": [
+  "press_until_control b 1500",
+  "wait 60",
+  "story 213",
+  "wait 90",
+  "shot unlocked",
+  "wait 200",
+  "end"
+ ],
+ "expect_shots": [
+  "unlocked"
+ ],
+ "log_must": [
+  "\\[shadow\\] file in play: locked",
+  "\\[shadow\\] unlock said"
+ ],
+ "log_must_not": [],
+ "timeout": 300
+}

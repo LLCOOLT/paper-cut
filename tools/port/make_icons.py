@@ -169,7 +169,7 @@ def icons(r):
     save(tile(r, 1024), OUT, "papercut-1024.png")
     save(tile(r, 512), OUT, "papercut-512.png")  # Add to Steam's artwork
     save(tile(r, 256), OUT, "papercut-256.png")  # Linux
-    # Windows: one .ico (port/windows/papercut.rc embeds it)
+    # Windows: one .ico (port/windows/papercut.rc.in embeds it)
     write_ico(os.path.join(OUT, "papercut.ico"), [tile(r, s) for s in ICO_SIZES])
     # macOS: .icns with the 1x and 2x sizes
     write_icns(os.path.join(OUT, "papercut.icns"), [(t, mac(r, s)) for t, s in ICNS])

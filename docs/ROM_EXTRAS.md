@@ -129,6 +129,11 @@ ROM (Kammy, whom Paper Mario never fights, has a Tattle of Paper Cut's own), and
 made for Paper Cut from what each does in Paper Mario: jumps, rushes, shots, blows at the whole party,
 quakes, heals and charges, some only once it's below half its HP.
 
+The **Goomba King**, with the Red and the Blue Goomba at his sides, is one more, in the story, on the boss list and
+the board, and in Star Haven, but not in the boss rush or the refights (they stay as long as they were, so best times
+still compare). He kicks, his goombas jump, and his stomp shakes a Goomnut down onto Mario. No partner joins for
+beating him.
+
 In the story (**Paper Mario 64 bosses** at **In Rogueport**), each boss
 waits in Rogueport once its Paper Mario partner's TTYD counterpart has joined (Jr. Troopa after Goombella, the Koopa Bros. after
 Koops, their rematch after Bobbery, General Guy once chapter 4 is over; the Crystal King, Kammy Koopa and
@@ -155,6 +160,7 @@ Thousand-Year Door chapter that matches its own Paper Mario chapter, paired as t
 | Paper Mario boss (its chapter) | Waits in | From |
 | --- | --- | --- |
 | Jr. Troopa (prologue, Goomba Village) | Petal Meadows, the low meadow by the pipe from Rogueport | the end of chapter 1, with Goombella |
+| Goomba King (prologue, his castle) | Petal Meadows, the second meadow | the end of chapter 1, with Goombella |
 | Koopa Bros. (1, their fortress) | Petalburg, the south-east corner | the end of chapter 1, with Koops |
 | Huff N. Puff (6, Flower Fields' sky) | Boggly Woods' first glade, its west side | the end of chapter 2, with Flurrie |
 | Tubba Blubba (3, Boo's Mansion) | Creepy Steeple's hall, the west side | leaving Twilight Town (chapter 4), with Vivian |

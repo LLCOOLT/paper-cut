@@ -35,4 +35,9 @@ S(swByteGet) S(swByteSet) S(swGet) S(swSet) S(portBeroCaseRefresh) S(portRemakeP
 S(portRemakeShortcutEntrance) S(portRemakeShortcutTo) S(portRemakeHousePipe) S(portRemakePipesRule) S(portRemakeMapExtras) S(portRemakeSidePipes)
 S(portRemakePipeStory) S(portRemakeMapRule) S(portRemakePipesFrame)
 D(areaDataPtr) D(itemDataTable) D(npc_ai_type_table) D(partyCtrlNo)
+void* portKeptOpen(const char* path, const char* mode, int* read) { /* (no file: a first start) */
+    (void)path, (void)mode;
+    *read = 1;
+    return 0;
+}
 double ttyd_sin(double x) { return x * 0.0; }

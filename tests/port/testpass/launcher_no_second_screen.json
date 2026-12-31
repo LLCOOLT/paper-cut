@@ -1,0 +1,34 @@
+{
+ "desc": "The launcher's Settings search has no \"Controller and touch on the second screen\" on a device without a second screen (a phone's screenshot, 12-29: it stood there on its own, the Second screen setting it serves hidden)",
+ "groups": [
+  "menus",
+  "launcher"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_NO_LAUNCHER": null,
+  "TTYD_LAUNCHER_TAB": "Settings",
+  "TTYD_SETTINGS_SEARCH": "controller and touch on the second screen",
+  "TTYD_SETTINGS_TABS_LOG": 1,
+  "TTYD_LAUNCHER_SHOT": "8:launcher_no_second_screen",
+  "TTYD_LAUNCHER_STILL": 1,
+  "TTYD_LAUNCHER_SHOT_EXIT": 1
+ },
+ "expect_shots": [
+  "launcher_no_second_screen"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash"
+ ],
+ "exit": "any",
+ "timeout": 60,
+ "disc": false,
+ "log_must": [
+  "\\[launcher\\] the captures made",
+  "\\[settings\\] search \"controller and touch on the second screen\" on the launcher's page: 0 found"
+ ]
+}

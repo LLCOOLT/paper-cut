@@ -1,0 +1,4 @@
+# A test tracks.txt for Other soundtracks (grad_more_music_rooms): Rogueport's plaza and its underground each
+# named after a file of their own
+BGM_STG0_GOR1 = Plaza
+BGM_STG0_TIK1 = Under

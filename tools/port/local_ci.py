@@ -41,6 +41,7 @@ import argparse
 import concurrent.futures
 import glob
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -194,17 +195,60 @@ def stage_build(s):
         s.run(["ninja", "-C", d, "-k", "0"], downloads=True)
 
 
-UNIT_TARGETS = ["bedecode_test", "share_count_test", "anim_test", "loaders_test", "map_test", "dtk_test", "musyx_swap_test",
-                "rando_test", "daily_day_test", "rando_finds_solve", "musyx_mixer_test", "disc_sweep", "musyx_seq_sweep", "story_line_test",
-                "online_direct_test", "place_names_test", "text_language_auto_test", "level_hold_test",
-                "coop_save_test"]
+def test_names(d):
+    return re.findall(r"^add_test\(\[=\[(.+?)\]=\]", open(os.path.join(d, "CTestTestfile.cmake"), encoding="utf-8",
+                                                          errors="replace").read(), re.M)
+
+
+def test_programs(d, only=None):
+    """The programs the build folder's quick tests run (ctest -LE slow), as ninja names them: a target of its own each,
+    which a plain build leaves out. Read from the folder itself, so a new test is built here with nothing added, and one
+    that this kind of build doesn't make (the drawn build's own) isn't asked for."""
+    tests = open(os.path.join(d, "CTestTestfile.cmake"), encoding="utf-8", errors="replace").read()
+    outputs = set(re.findall(r"^build ([^\s:|]+)[^:\n]*: (?!phony)", open(os.path.join(d, "build.ninja"), encoding="utf-8").read(), re.M))
+    slow = {name for name, labels in re.findall(r'set_tests_properties\(\[=\[(.+?)\]=\] PROPERTIES\s[^\n]*?LABELS "([^"]*)"', tests)
+            if "slow" in labels.split(";")}
+    found = set()
+    for name, command in re.findall(r"^add_test\(\[=\[(.+?)\]=\] (.*)\)$", tests, re.M):
+        if name in slow or only is not None and name not in only:
+            continue
+        for word in re.findall(r'"([^"]*)"', command):
+            word = word.replace("\\", "/")
+            if word.startswith(d.replace("\\", "/") + "/") and word[len(d) + 1:] in outputs:
+                found.add(word[len(d) + 1:])
+    return sorted(found)
+
+
+FEWEST_PROGRAMS = 100  # (a headless build has more: fewer found means the two files' form changed, and that is no pass)
+
+
+def print_programs(d):
+    """--programs: a build folder's test programs in one line, for a system this script only hands commands to (WSL)."""
+    programs = test_programs(d) if os.path.exists(os.path.join(d, "CTestTestfile.cmake")) else []
+    if len(programs) < FEWEST_PROGRAMS:
+        print(f"local_ci: only {len(programs)} test programs found in {d}", file=sys.stderr)
+        return 1
+    print(*programs)
+    return 0
 
 
 def stage_unit(s):
     for _, short in VERSIONS:
         d = build_dir(short, "headless")
-        s.run(["ninja", "-C", d] + UNIT_TARGETS)
+        programs = test_programs(d)
+        if len(programs) < FEWEST_PROGRAMS:
+            s.fail(f"{short}: only {len(programs)} test programs found in {os.path.basename(d)}")
+            continue
+        s.run(["ninja", "-C", d] + programs)
         s.run(["ctest", "--test-dir", d, "-LE", "slow", "--output-on-failure"])
+    if HEADLESS_ONLY:
+        return
+    # the tests only the drawn build has (its files' own: the texts' language, the mods, the updater...)
+    here, drawn = build_dir("us", "headless"), build_dir("us", "aurora")
+    common = test_names(here)
+    only = [n for n in test_names(drawn) if n not in common]
+    s.run(["ninja", "-C", drawn] + [p for p in test_programs(drawn, set(only))])
+    s.run(["ctest", "--test-dir", drawn, "-LE", "slow", "-R", "^(" + "|".join(only) + ")$", "--output-on-failure"])
 
 
 def stage_audits(s):
@@ -226,6 +270,9 @@ def stage_audits(s):
     s.run([sys.executable, "tools/port/testpass.py", "lint"])
     s.run([sys.executable, "tools/port/save_words.py", "--check"])
     s.run([sys.executable, "tools/port/online_share.py", "--check"])  # how two players' files share each saved value
+    s.run([sys.executable, "tools/port/gen_papercut_ap.py", "--check"])  # Paper Cut's Archipelago world, as the game is
+    s.run([sys.executable, "tests/port/region_source_check.py"])  # names and icons the Japanese game has otherwise
+    s.run([sys.executable, "tests/port/papercut_world_check.py"])  # its checks: behind what they need, none to miss
     s.run([sys.executable, "tools/port/mode_starts.py"])  # every way to start a mode asks the story first
     s.run([sys.executable, "tools/port/goal_places.py"])  # a goal's people really stand there
     s.run([sys.executable, "tools/port/pm64_swap_check.py", "all"])
@@ -239,10 +286,12 @@ def stage_audits(s):
     s.run([sys.executable, "tests/port/online_line_check.py"])  # the line: order, presses, the pace
     s.run([sys.executable, "tests/port/online_kept_check.py", "--each", "4"])  # no address leaves, first or again, without both yeses
     s.run([sys.executable, "tests/port/online_ws_check.py"])  # a relay link given up says no more of the games' messages
+    s.run([sys.executable, "tests/port/online_files_check.py"])  # a player's own file never gets another's progress by accident
     s.run([sys.executable, "tests/port/online_turn_check.py"])  # the faster route's credential and when it is used
     s.run([sys.executable, "tools/port/gen_mario_lead_rooms.py", "--check"])  # where a guest who plays Mario doesn't lead
     s.run([sys.executable, "tests/port/netshape_check.py"])  # the bad lines the online rows play on
     s.run([sys.executable, "tests/port/release_test_addresses_check.py"])
+    s.run([sys.executable, "tests/port/freed_reads_check.py"])  # no data of an ended effect, a gone partner or beside a table
     s.run([sys.executable, "tools/port/diag_census.py"] + [build_dir(short, "headless") for _, short in VERSIONS])
 
 
@@ -488,8 +537,11 @@ def stage_linux(s):
     script = (f"set -e; cd '{root}'; b=$HOME/ttyd-ci/build-linux-jp; "
               "cmake -S . -B $b -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DTTYD_VERSION=G8MJ01 "
               "-DTTYD_BACKEND=headless --toolchain cmake/toolchains/linux-clang.cmake; "
-              f"ninja -C $b -k 0; ninja -C $b {' '.join(UNIT_TARGETS)}; ctest --test-dir $b -LE slow --output-on-failure")
-    s.run(["wsl", "bash", "-lc", script], env=dict(os.environ))
+              # (the test programs as that build has them: read there, after its configure)
+              "tests=$(python3 tools/port/local_ci.py --programs $b); "
+              "ninja -C $b -k 0; ninja -C $b $tests; ctest --test-dir $b -LE slow --output-on-failure")
+    # (-e: without it a shell of WSL's own reads the text first and puts nothing in $b's places)
+    s.run(["wsl", "-e", "bash", "-lc", script], env=dict(os.environ))
 
 
 def stage_android(s):
@@ -546,7 +598,10 @@ def main():
     ap.add_argument("--quick", action="store_true")
     ap.add_argument("--only", default="")
     ap.add_argument("--skip", default="")
+    ap.add_argument("--programs", metavar="BUILD", help="only print a build folder's test programs")
     a = ap.parse_args()
+    if a.programs:
+        return print_programs(a.programs)
     want = set(a.only.split(",")) if a.only else set(STAGES)
     want -= set(a.skip.split(",")) if a.skip else set()
     if a.quick:

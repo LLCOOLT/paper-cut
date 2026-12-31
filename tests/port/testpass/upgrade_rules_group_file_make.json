@@ -1,0 +1,90 @@
+{
+ "desc": "upgrade: a save file of its own settings as 0.7.1 wrote them, Items and coins on without the group's new rules (settings.txt's own step already done): the file for upgrade_rules_group_file",
+ "groups": [
+  "upgrade",
+  "upgrade_rules"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "user_gen": [
+  {
+   "script": "tools/port/full_run_card.py",
+   "args": [
+    "41_minors"
+   ],
+   "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+  },
+  {
+   "script": "tools/port/full_run_card.py",
+   "args": [
+    "41_minors"
+   ],
+   "dest": "start.gci"
+  }
+ ],
+ "settings": {
+  "skip_intro": 1,
+  "defaults_060": 1,
+  "defaults_070": 1,
+  "remake_rules_060": 1,
+  "full_bag_use": 1,
+  "coin_cap": 1,
+  "rules_sleepy_sheep": 1,
+  "rules_power_lift": 1,
+  "rules_sweet_treat": 1,
+  "rules_mystery_box": 1,
+  "rules_lottery": 1,
+  "rules_pit_shop": 1,
+  "rules_trouble_coins": 1,
+  "rules_boss_coins": 1,
+  "rules_flee_coins": 1,
+  "shop_plus": 1,
+  "coin_hints": 1,
+  "remake_guard_stance": 1,
+  "rules_deep_sleep": 1,
+  "field_text_071": 1,
+  "pm64_boss_music_071": 1,
+  "remake_rules_071": 1,
+  "new_settings_071": 1,
+  "place_names_071": 1,
+  "battle_themes_071": 1,
+  "rules_hints_once": 0,
+  "rules_glitz_pay": 0,
+  "rules_merlee_99": 0,
+  "new_settings_072": 1
+ },
+ "env": {
+  "TTYD_LABS": null,
+  "TTYD_SETUP_BASELINE": null,
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 14000,
+  "TTYD_LOAD_SAVE": "{out}/user/start.gci",
+  "TTYD_LOAD_SAVE_SLOT": "0",
+  "TTYD_SETTINGS_DUMP": "{out}/settings_dump.txt"
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 1500",
+  "wait 60",
+  "where",
+  "save",
+  "wait 200",
+  "end"
+ ],
+ "file_must": {
+  "settings_dump.txt": [
+   "^\\w+\\trules_hints_once\\t0\\t",
+   "^\\w+\\trules_glitz_pay\\t0\\t",
+   "^\\w+\\trules_merlee_99\\t0\\t",
+   "^\\w+\\trules_hurt_mercy\\t0\\t",
+   "^\\w+\\trules_enemy_levels\\t0\\t",
+   "^\\w+\\tremake_guard_stance\\t1\\t"
+  ]
+ },
+ "log_must": [
+  "^\\[input\\] where: map 'tou_10'"
+ ],
+ "timeout": 300
+}

@@ -1,0 +1,48 @@
+{
+ "desc": "A file whose Pit of 100 Trials still has a rest floor's number (a co-op run left from the menu on floor 10, 0.7.1: GSW 1321 at 9), Mario set down in the Pit's first room itself (the sewers' pipe sets floor 1 before it: pit_pipe_first_floor): it is floor 1 again, with its enemy and its way down. Before, it was set up as a rest floor whose pipes it hasn't, with no way on or home",
+ "groups": [
+  "way_back",
+  "modes"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "env": {
+  "TTYD_MAP": "jon_00,dokan_2",
+  "TTYD_STORY": "405",
+  "TTYD_GSW": "1321:9",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_AUTO_BATTLE_TURNS": 200,
+  "TTYD_GOD": "1",
+  "TTYD_GOD_POWER": "10",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_SET_skip_scenes": "1",
+  "TTYD_SET_battle_speed": "2",
+  "TTYD_EXIT_FRAMES": 12000
+ },
+ "input": [
+  "wait_map jon_00 3000",
+  "wait 120",
+  "where",
+  "where gsw 1321",
+  "fight 3000",
+  "wait 300",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "^\\[pit\\] jon_00 with floor 10's number: floor 1 again",
+  "\\[input\\] where gsw .*\\(1321\\) = 0$",
+  "\\[input\\] frame \\d+: fight enemy: beaten after \\d+ frames",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\bassert",
+  "\\[input\\] (FAIL|STUCK)",
+  "\\[input\\] fight: no enemy NPC on this map"
+ ],
+ "timeout": 300
+}

@@ -1,0 +1,47 @@
+# A full bag at its place (tests/port/testpass/ap_own_item_full_bag.json)
+# (into gon_02 by its east door, as from gon_03; then the way to gon_03's place as in ap_source_castle_key.txt.
+# goto onto the item, not walk_to item: that one waits for the item to be gone, and here the bag's list opens on it.
+# The list is waited for, not a time: the item's own message closes by itself, and an A meant for it was the list's)
+wait 120
+press_until_control a 3000
+wait 600
+give 0x8A
+give 0x8A
+give 0x8A
+give 0x8A
+give 0x8A
+give 0x8A
+give 0x8A
+give 0x8A
+give 0x8A
+give 0x8A
+walk_to e_bero 1200
+press_until_control a 3000
+goto 200 0 -200
+until list 1200
+wait 30
+shot list
+# (the new item is the list's first: thrown away, found all the same)
+press a
+wait 90
+press_until_control a 1200
+where have 128 138
+# (the room made anew: the item lies at its place again)
+practice warp gon_02 e_bero
+wait_map gon_02 900
+press_until_control a 3000
+walk_to e_bero 1200
+press_until_control a 3000
+where items
+goto 200 0 -200
+until list 1200
+wait 30
+press down
+wait 20
+shot list2
+press a
+wait 90
+press_until_control a 1200
+wait 600
+where have 128 138
+end

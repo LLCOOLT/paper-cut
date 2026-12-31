@@ -1,0 +1,64 @@
+{
+ "desc": "the host picks the quiz on its title (the no-save file, its story over) while a friend in the room plays on in their own file at story 21: the friend's file keeps its story (before 1.0 it became the finished one)",
+ "groups": [
+  "online",
+  "online_aurora",
+  "online_files"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_TITLE_MENU": 1,
+  "TTYD_EXIT_FRAMES": 5000
+ },
+ "online": {
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 4800"
+    ],
+    "env": {
+     "TTYD_TOGETHER_PICK": "900:quiz"
+    },
+    "log_must": [
+     "\\[together\\] pick 13 ",
+     "\\[title\\] temporary file: to gor_02"
+    ],
+    "log_must_not": [
+     "merge: joined the other game's progress"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait_seq 2 6000",
+     "wait 4200",
+     "where",
+     "wait 200"
+    ],
+    "env": {
+     "TTYD_MAP": "gor_01",
+     "TTYD_STORY": "21"
+    },
+    "log_must": [
+     "\\[together\\] the host picked 13 ",
+     "\\[input\\] where: .*story 21,"
+    ],
+    "log_must_not": [
+     "merge: joined the other game's progress",
+     "merge: story"
+    ]
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false
+  }
+ },
+ "timeout": 600
+}

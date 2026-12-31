@@ -1,0 +1,58 @@
+{
+ "desc": "A daily seed's file (2026-11-08's, with that day's two rules) played for a while, then the difficulty lowered: it says that the rules are to be put back, and they are; lowered again and played on with for a minute, it says that its time doesn't count for the day, and its clock isn't the day's any more (GSW 1997's 0x20). Before, the time went on and could be sent",
+ "groups": [
+  "rando",
+  "bugs"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "settings": {
+  "challenge_guard": 1,
+  "challenge_no_battle_items": 1,
+  "remix_seed": 61108
+ },
+ "env": {
+  "TTYD_MAP": "gor_00",
+  "TTYD_STORY": "21",
+  "TTYD_PARTY": "1",
+  "TTYD_OPEN_SEED": "DAILY-20261108",
+  "TTYD_OPEN_GOAL": "3",
+  "TTYD_OPEN_POOLS": "11",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 30000
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control a 3000",
+  "wait 600",
+  "where gsw 1997",
+  "setting difficulty 1",
+  "wait 420",
+  "shot told",
+  "setting difficulty 0",
+  "wait 420",
+  "setting difficulty 1",
+  "wait 3480",
+  "where gsw 1997",
+  "wait 240",
+  "shot said",
+  "where gsw 1997",
+  "end"
+ ],
+ "expect_shots": [
+  "told",
+  "said"
+ ],
+ "log_must": [
+  "file stamped: seed 'DAILY-20261108', pools 11, goal 3",
+  "where gsw \\S+ \\(1997\\) = 0$[\\s\\S]*(\\[daily\\] 20261108: difficulty isn't as the day has it: to be put back[\\s\\S]*){2}where gsw \\S+ \\(1997\\) = 0$[\\s\\S]*\\[daily\\] 20261108: difficulty isn't as the day has it any more[\\s\\S]*where gsw \\S+ \\(1997\\) = 32$",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 300
+}

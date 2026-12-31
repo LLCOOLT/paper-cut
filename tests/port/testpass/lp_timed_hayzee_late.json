@@ -1,0 +1,67 @@
+{
+ "desc": "Hayzee's Soft Shoe, no assist: A pressed once, two frames after he touches the foe, as a player who presses on seeing it; it counts, as Goombella's Headbonk does (hers takes up to three frames after; the window is half before the hit and half after it, the A shown pressed meanwhile). A press on the hit was always too late",
+ "groups": [
+  "luigi_partners",
+  "luigi_partners_timing"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "tik_01",
+  "TTYD_STORY": 405,
+  "TTYD_PARTY": "5,1,2,3,4,6,7",
+  "TTYD_PARTY_RANK": 2,
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_AUTO_BATTLE_ASSIST": 0,
+  "TTYD_AUTO_BATTLE_TURNS": 200,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_MOVE_SWEEP": 1,
+  "TTYD_MOVE_SWEEP_PARTNER_FIRST": 1,
+  "TTYD_GOD": 1,
+  "TTYD_FOE_HP": 999,
+  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_LUIGI_JOINED": 16,
+  "TTYD_LUIGI_WORN": "4",
+  "TTYD_LUIGI_RANK": "4:2",
+  "TTYD_MOVE_SWEEP_ONLY": "Soft Shoe",
+  "TTYD_AC_LOG": 1,
+  "TTYD_P1_PRESS": "a@ac~2",
+  "TTYD_MOVE_SWEEP_IMMUNE": 1
+ },
+ "settings": {
+  "pm64_partners": 0,
+  "luigi_partners": 1,
+  "playable_luigi": 1,
+  "background_input": 1
+ },
+ "input": [
+  "wait 160",
+  "maxfp 99",
+  "fp 99",
+  "rank 2",
+  "battle 25",
+  "wait_seq 4 2500",
+  "wait_seq 2 30000",
+  "wait 30",
+  "end"
+ ],
+ "log_must": [
+  "^\\[luigi_partners\\] Hayzee in partner slot",
+  "timed-A verdict 3 "
+ ],
+ "log_must_not": [
+  "^\\[achelp\\] MISMATCH",
+  "\\[tex\\] draw skipped",
+  "pose name not found",
+  "\\[eff\\] effect skipped",
+  "\\[movesweep\\] .*STUCK",
+  "\\[movesweep\\] .*: not usable now",
+  "\\[movesweep\\] .*a sound left playing",
+  "\\[story\\] STUCK",
+  "OSPanic",
+  "\\*\\*\\* crash"
+ ],
+ "timeout": 600
+}

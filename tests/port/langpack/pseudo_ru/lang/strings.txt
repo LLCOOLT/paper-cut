@@ -9444,8 +9444,8 @@ How see-through the on-screen controls are.
 How sharp textures look in the distance; sharper can shimmer as the camera moves.
 Хош схарп тежтурес лоок ин тхе дистанце; схарпер цан схиммер ас тхе цамера мовес.
 
-How sharp the 3D picture is: higher is crisper but works the graphics card harder. Auto matches the window.
-Хош схарп тхе 3Д пицтуре ис: хигхер ис цриспер бут шоркс тхе грапхицс цард хардер. Ауто матцхес тхе шиндош.
+How sharp the 3D picture is: higher is crisper but works the graphics card harder. Auto matches the window (less on phones and tablets).
+Хош схарп тхе 3Д пицтуре ис: хигхер ис цриспер бут шоркс тхе грапхицс цард хардер. Ауто матцхес тхе шиндош (лесс он пхонес анд таблетс).
 
 How should the story's fights play?
 Хош схоулд тхе сторы'с фигхтс плаы?

@@ -1,0 +1,71 @@
+{
+ "desc": "Paper Mario 64 Star Spirits: Mario opens Special, picks a move as far as its targets, goes back and Appeals: no Spirit looks on, since no Special was used, and none is counted as seen (a Playtest 2 report: that move's Spirit came up over the Appeal)",
+ "groups": [
+  "pm64"
+ ],
+ "versions": [
+  "us",
+  "eu"
+ ],
+ "env": {
+  "TTYD_MAP": "tik_01",
+  "TTYD_STORY": 405,
+  "TTYD_SP": 800,
+  "TTYD_PM64_ROM": "{pm64rom}",
+  "TTYD_EXIT_FRAMES": 4000,
+  "TTYD_BATTLE_LOG": 1
+ },
+ "settings": {
+  "pm64_star_spirits": 1
+ },
+ "input": [
+  "wait 160",
+  "battle 25",
+  "wait_command mario 3000",
+  "wait 60",
+  "press left",
+  "wait 15",
+  "press left",
+  "wait 20",
+  "press a",
+  "wait 40",
+  "press down",
+  "wait 20",
+  "shot specials",
+  "press a",
+  "wait 50",
+  "shot targets",
+  "press b",
+  "wait 30",
+  "press b",
+  "wait 40",
+  "shot back",
+  "press right",
+  "wait 30",
+  "shot tactics",
+  "press a",
+  "wait 40",
+  "shot appeal_row",
+  "press a",
+  "wait 60",
+  "shot appeal_a",
+  "wait 60",
+  "shot appeal_b",
+  "wait 200",
+  "end"
+ ],
+ "expect_shots": [
+  "targets",
+  "appeal_a",
+  "appeal_b"
+ ],
+ "log_must": [
+  "\\[pm64\\] TTYD_PM64_ROM: linked US",
+  "\\[battle log\\] Mario appeals"
+ ],
+ "timeout": 200,
+ "log_must_not": [
+  "a Star Spirit looks on",
+  "OSPanic"
+ ]
+}

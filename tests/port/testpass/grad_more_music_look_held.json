@@ -1,0 +1,77 @@
+{
+ "desc": "Other soundtracks with the remake's soundtrack on and the remake look held to the GameCube's ($TTYD_REMAKE_LOOK_HELD=1, as the Remake look toggle leaves it, with the tester's own remake linked ({remakedir}, Remake characters on: the toggle needs a look part; skipped without it); the same synthetic Switch Opus file and silent OGG as grad_more_music_remake: nothing of any game): Color Splash's file plays in the plaza; Other soundtracks turned off mid-room, the game's own stream comes back, not the remake's (the look held); on again, Color Splash's back",
+ "groups": [
+  "audio",
+  "grad_more_music"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_MUSIC_LOG": 1,
+  "TTYD_MORE_MUSIC": "log",
+  "TTYD_EXIT_FRAMES": 4000,
+  "TTYD_REMAKE_LOOK_HELD": "1",
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_MODELS": "1"
+ },
+ "settings": {
+  "sfx_volume": 0,
+  "ambience_volume": 0,
+  "more_music": 1,
+  "remake_music": 1,
+  "custom_music": 0
+ },
+ "user_gen": [
+  {
+   "script": "tools/port/make_nx_opus_test.py",
+   "args": [
+    "--seconds",
+    "20",
+    "--loop",
+    "24000",
+    "900000"
+   ],
+   "dest": "remake_music/BGM_STG0_GOR1_opus.lopus"
+  },
+  {
+   "script": "tools/port/gen_test_ogg.py",
+   "args": [
+    "--channels",
+    2,
+    "--seconds",
+    20
+   ],
+   "dest": "music/color_splash/Field_Port_Town.ogg"
+  }
+ ],
+ "input": [
+  "press_until_control b 900",
+  "wait 300",
+  "setting more_music 0",
+  "wait 300",
+  "setting more_music 1",
+  "wait 300",
+  "end"
+ ],
+ "log_must": [
+  "^\\[music\\] BGM_STG0_GOR1: Paper Mario: Color Splash: Field_Port_Town\\.ogg ",
+  "(?s)^\\[input\\] frame \\d+: setting more_music 0\\s*$.*?plays the game's own stream$",
+  "(?s)^\\[input\\] frame \\d+: setting more_music 1\\s*$.*?^\\[music\\] BGM_STG0_GOR1: Paper Mario: Color Splash: Field_Port_Town\\.ogg ",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "^\\[remake look\\] released",
+  "^\\[music\\] BGM_STG0_GOR1: Remake: ",
+  "STUCK",
+  "OSPanic",
+  "\\[input\\] FAIL",
+  "can't be played"
+ ],
+ "timeout": 300
+}

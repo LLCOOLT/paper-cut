@@ -16,7 +16,7 @@
    "script": "tools/port/relay_http_standin.py",
    "args": [
     "--port",
-    "38467",
+    "{aport}",
     "--seconds",
     "600",
     "--fill-daily",
@@ -33,7 +33,7 @@
   "TTYD_MAP": "gor_01",
   "TTYD_AUTO_TEXT": 1,
   "TTYD_STORY": "405",
-  "TTYD_RELAY_HTTP": "http://127.0.0.1:38467",
+  "TTYD_RELAY_HTTP": "http://127.0.0.1:{aport}",
   "TTYD_SETTINGS_TAB": "Modes",
   "TTYD_SETTINGS_SEARCH": "daily seed",
   "TTYD_LABS": "all,-pm64_integration,-this_week",

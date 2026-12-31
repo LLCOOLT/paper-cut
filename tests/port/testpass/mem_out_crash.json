@@ -1,0 +1,36 @@
+{
+ "desc": "No memory left, 1 of 2 (TTYD_MEM_GUARD_FAIL_AT: an allocation no computer has the memory for, 600 field frames into Rogueport's plaza, that nobody catches): what is kept aside is let go and it is tried again; then quick resume's save is written, and the crash report says why",
+ "groups": [
+  "memory",
+  "platform",
+  "recovery",
+  "release"
+ ],
+ "versions": [
+  "us"
+ ],
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_EXIT_FRAMES": 3000,
+  "TTYD_MEM_GUARD_FAIL_AT": 600
+ },
+ "settings": {
+  "quick_resume": 1
+ },
+ "log_must": [
+  "^\\[memory\\] test: an allocation no computer has the memory for",
+  "^\\[resume\\] written: gor_01, file 1 \\(synced\\)",
+  "\\*\\*\\* crash"
+ ],
+ "file_must": {
+  "user/crash_report.txt": [
+   "\nmessage: out of memory"
+  ]
+ },
+ "allow_failures": [
+  "crash"
+ ],
+ "exit": "any",
+ "timeout": 240,
+ "new": true
+}

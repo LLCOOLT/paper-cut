@@ -1,0 +1,53 @@
+{
+ "desc": "Chapter 1 played again and left while Punio follows Mario (put out by the row, as the chapter's end does): the file's own Goombella walks with Mario, and nobody follows. Before, Punio stayed for good and went into the next save. (The chapter's title card waits for A, as in the story: pressed)",
+ "groups": [
+  "way_back",
+  "modes"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_CHAPTER_TEST": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_MODERUN": "1",
+  "TTYD_MODERUN_LEAVE": "3000",
+  "TTYD_RESULTS_PICK": "leave",
+  "TTYD_EXIT_FRAMES": 20000
+ },
+ "settings": {
+  "achievements": 1,
+  "skip_scenes": 1,
+  "skip_any_scene": 1,
+  "battle_speed": 2,
+  "background_input": 1
+ },
+ "input": [
+  "press_until_map a hei_00 2400",
+  "press_until_control a 3000",
+  "party 10",
+  "wait_map gor_01 9000",
+  "press_until_control a 3000",
+  "wait 60",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "^\\[chapters\\] chapter 1 again from gor_01",
+  "^\\[chapters\\] chapter 1 left",
+  "^\\[walkers\\] the chapter over: follower 10, 0 before it",
+  "^\\[input\\] where: map 'gor_01'.*partner 1 \\(",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\bassert",
+  "\\[input\\] (FAIL|STUCK)",
+  "\\[moderun\\] leave refused"
+ ],
+ "timeout": 400
+}

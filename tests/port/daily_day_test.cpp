@@ -80,10 +80,12 @@ int main() {
         const bool heard = f.kind == DayField::kOwn;
         check((dayOther(d, t) == nullptr) == heard, std::string(f.name) + " changed: seen");
         // (on or off, key items: not the stamp's; the spoiler log and the older logic: portOpenArmOtherDay's and the
-        // board's own; the badge maker's slots count with their finds only, the tricks at their level only)
+        // board's own; the badge maker's slots count with their finds only, the tricks at their level only,
+        // the common blocks in the classic randomizer only)
         const std::string name = f.name;
         if (!heard && name != "enabled" && name != "key_items" && name != "spoiler" && name != "open_world" &&
-            name != "logic" && name != "designs" && name != "tricks" && name != "pm64_partners") {
+            name != "logic" && name != "designs" && name != "tricks" && name != "pm64_partners" &&
+            name != "common_blocks") {
           check(!stampIs(d, t), name + " changed: not the day's file");
         }
         const bool logic = f.field == &PortRandoSettings::logic;
@@ -108,6 +110,14 @@ int main() {
       const std::string text = dayKeptText(kept);
       DayKept back = dayKeptOf(text);
       check(dayKeptText(back) == text, "the kept text reads as it was written");
+      check(!back.hasOf, "0.7.1's says nothing of whose they were");
+      for (const char* of : {"0197a3b4c5d6e7f8", ""}) {
+        DayKept its = kept;
+        its.hasOf = true;
+        its.of = of;
+        const DayKept read = dayKeptOf(dayKeptText(its));
+        check(read.hasOf && read.of == of && read.settings == kept.settings && read.seed == kept.seed, "whose they were");
+      }
       check(back.settings.size() == 1 && back.settings[0].first == "difficulty" && back.settings[0].second == 1,
             "a kept rule");
       PortRandoSettings t = s;
@@ -143,6 +153,31 @@ int main() {
     check(dayKeptOf("rando 0 1 1 1 1 0 1 0\nseed -\ngoal 0\n").value[9] == Options::kPcLogicVersion,
           "no seed: the newest logic");
   }
+
+  // the common blocks (0.7.2): a classic seed kept by an older version has none; a new one, and one kept with them, does
+  {
+    const auto keptCommon = [](const std::string& text) {
+      PortRandoSettings s = defaultSettings();
+      dayPutBack(dayKeptOf(text), s);
+      return optionsFor(s, 0, false).common;
+    };
+    check(!keptCommon("rando 1 1 1 1 1 0 1 0\nseed OLD\ngoal 0\nown logic 3\n"), "0.7.1's classic seed has no common blocks");
+    check(keptCommon("rando 1 1 1 1 1 0 1 0\nseed -\ngoal 0\nown logic 3\n"), "no seed: a new one has them");
+    check(keptCommon("rando 1 1 1 1 1 0 1 0\nseed NEW\ngoal 0\nown logic 3\nown common_blocks 1\n"), "kept with them");
+    PortRandoSettings s = defaultSettings();
+    s.commonBlocks = PORT_RANDO_COMMON_OLD;
+    seedIsNew(s);
+    check(s.commonBlocks == 1, "the next new seed has them");
+    s.commonBlocks = 0;
+    seedIsNew(s);
+    check(s.commonBlocks == 0, "turned off stays off");
+  }
+
+  // a rule moved while the day is played ends it; a mode's own seed and players, and the next file's options don't
+  check(dayRulePlayed("difficulty") && dayRulePlayed("challenge_guard") && dayRulePlayed("remix_seed") &&
+            dayRulePlayed("run_speed") && !dayRulePlayed("second_player") && !dayRulePlayed("rogue_seed") &&
+            !dayRulePlayed("paper_tower_seed") && !dayRulePlayed("hardcore_next") && !dayRulePlayed("dev_view"),
+        "what ends the day's game");
 
   check(daySeedDate("DAILY-20261224") == 20261224 && daySeedDate("DAILY-2026122") == 0 &&
             daySeedDate("DAILY-2026122x") == 0 && daySeedDate("DAILY-20261224~1") == 0 && daySeedDate("") == 0 &&

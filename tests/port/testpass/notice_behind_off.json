@@ -1,5 +1,5 @@
 {
- "desc": "Enemies must see you, off: a Goomba, a Koopa Troopa, a Paragoomba, a Spiky Goomba and an Ember, with their backs to Mario, know of him all the same, as on the GameCube",
+ "desc": "Enemies must see you, off: a Goomba, a Koopa Troopa, a Paragoomba, a Spiky Goomba and an Ember, with their backs to Mario, know of him all the same, as on the GameCube (beside the Paragoomba six frames only: landing on it began a battle, and the run waited in its menu)",
  "groups": [
   "world",
   "notice"
@@ -39,7 +39,7 @@
   "wait_map hei_02 1500",
   "press_until_control b 900",
   "goto -190 50 0",
-  "wait 20",
+  "wait 6",
   "where npcs",
   "practice warp hei_02",
   "wait_map hei_02 1500",

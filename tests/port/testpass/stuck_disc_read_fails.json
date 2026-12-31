@@ -1,0 +1,35 @@
+{
+ "desc": "A file of the game that can't be read (its card or drive went away): the harbour's map file fails twice as the room loads. The game asks in its own window, with the disc image's name and the file's (shot disc_error: the title, the file's line, the question, {A} Try again and {Y} Quit, all inside the window), is answered Try again twice by the test, and the room comes in with Mario in control. Before the cure the room's loading waited for ever on a black picture",
+ "groups": [
+  "saves"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "timeout": 240,
+ "env": {
+  "TTYD_MAP": "gor_00,s_bero",
+  "TTYD_STORY": "150",
+  "TTYD_DISC_FAIL": "gor_00/d:2",
+  "TTYD_DISC_ANSWER": "again",
+  "TTYD_EXIT_FRAMES": 2400
+ },
+ "input": [
+  "dev until control 1200",
+  "where",
+  "end"
+ ],
+ "expect_shots": [
+  "disc_error"
+ ],
+ "log_must": [
+  "(?s)\\[disc\\] can't read [^\\n]*gor_00/d.*\\[disc\\] Try again \\(test\\).*\\[disc\\] can't read [^\\n]*gor_00/d.*\\[disc\\] Try again \\(test\\)",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\[input\\] STUCK",
+  "\\[input\\] FAIL"
+ ]
+}

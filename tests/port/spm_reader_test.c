@@ -2,6 +2,7 @@
  * extracted folder, WIA and RVZ images (compression none, purge, RVZ packing with its padding generator, and
  * Zstandard when the build has it), the plain images that must be refused, LZ77 (0x10 and 0x11), and BRSTM with
  * DSP-ADPCM (port/src/common/wii_disc_pc.c, brstm_pc.c). Prints "spm_reader_test: ok" and exits 0. */
+#include "cpu_time.h"
 #include "damage.h"
 #include "port/brstm.h"
 #include "port/wii_disc.h"
@@ -78,6 +79,22 @@ static void testLz(void) {
     CHECK(!wiiLzIs(lz10, sizeof(lz10), 8, &n)); /* past max */
     CHECK(!wiiLzDecompress(bad, sizeof(bad), out, 9)); /* a reference before the start */
     CHECK(!wiiLzIs("RSTM", 4, 64, &n));
+    {
+        int i;
+        for (i = 0; i < 40000; i++) { /* (each in a block of its own size, for the memory checker) */
+            const unsigned char* from = i & 1 ? lz11 : lz10;
+            unsigned char* b = (unsigned char*)malloc(sizeof(lz10));
+            unsigned char* o;
+            size_t len;
+            memcpy(b, from, sizeof(lz10));
+            len = damage(b, sizeof(lz10), 0);
+            if (wiiLzIs(b, len, 4096, &n) && n > 0 && (o = (unsigned char*)malloc(n)) != NULL) {
+                wiiLzDecompress(b, len, o, n);
+                free(o);
+            }
+            free(b);
+        }
+    }
 }
 
 /* ---- BRSTM: two channels of DSP-ADPCM whose samples are easy to know ---- */
@@ -528,6 +545,82 @@ static void testImage(const char* dir, const char* name, int rvz, int method, ui
     wiiDiscClose(d);
 }
 
+/* an image cut off, or with wrong numbers in it (its headers and tables most): opened or refused, its files read as far
+   as they go, and soon; run with -fsanitize=address to see a read past its memory (and ASAN_OPTIONS=
+   max_allocation_size_mb=512 for one that asks for gigabytes) */
+static void testDamaged(const char* dir, const char* name, int times) {
+    char path[600];
+    unsigned char *good, *bad;
+    size_t size;
+    int t, opened = 0;
+    FILE* f;
+    snprintf(path, sizeof(path), "%s/%s", dir, name);
+    f = fopen(path, "rb");
+    CHECK(f != NULL);
+    if (f == NULL) {
+        return;
+    }
+    fseek(f, 0, SEEK_END);
+    size = (size_t)ftell(f);
+    fseek(f, 0, SEEK_SET);
+    good = (unsigned char*)malloc(size);
+    bad = (unsigned char*)malloc(size);
+    CHECK(good != NULL && bad != NULL && fread(good, 1, size, f) == size);
+    fclose(f);
+    snprintf(path, sizeof(path), "%s/bad%s", dir, strchr(name, '.'));
+    writeFile(path, good, size);
+    memcpy(bad, good, size);
+    for (t = 0; t < times; t++) {
+        const size_t n = damage(bad, size, t % 4 == 0 ? 0 : 0x400);
+        const double from = cpuSeconds();
+        int err = -1, i;
+        size_t k, len;
+        WiiDisc* d;
+        if (n != size) {
+            writeFile(path, bad, n);
+        } else if ((f = fopen(path, "r+b")) != NULL) { /* (the changed bytes alone) */
+            for (k = 0; k < size; k++) {
+                if (bad[k] != good[k]) {
+                    fseek(f, (long)k, SEEK_SET);
+                    fputc(bad[k], f);
+                }
+            }
+            fclose(f);
+        }
+        d = wiiDiscOpen(path, &err);
+        CHECK(d != NULL ? err == WII_DISC_OK : err != WII_DISC_OK);
+        if (d != NULL) {
+            opened++;
+            for (i = 0; i < wiiDiscCount(d) && i < 20; i++) {
+                unsigned char part[64];
+                wiiDiscRead(d, i, wiiDiscSize(d, i) - 32, part, sizeof(part));
+                free(wiiDiscLoad(d, wiiDiscPath(d, i), 1 << 20, &len));
+            }
+            wiiDiscClose(d);
+        }
+        if (cpuSeconds() - from > 3) {
+            printf("  (change %d of %s took %.1f s)\n", t, name, cpuSeconds() - from);
+            sFails++;
+        }
+        if (n != size) {
+            writeFile(path, good, size);
+        } else if ((f = fopen(path, "r+b")) != NULL) {
+            for (k = 0; k < size; k++) {
+                if (bad[k] != good[k]) {
+                    fseek(f, (long)k, SEEK_SET);
+                    fputc(good[k], f);
+                }
+            }
+            fclose(f);
+        }
+        memcpy(bad, good, size);
+    }
+    remove(path);
+    free(good);
+    free(bad);
+    printf("  %s: %d damaged copies, %d still opened\n", name, times, opened);
+}
+
 static void testFolder(const char* dir) {
     char p[600], root[600];
     unsigned char boot[0x440];
@@ -687,9 +780,13 @@ int main(int argc, char** argv) {
     testImage(dir, "purge.wia", 0, M_PURGE, 0x200000, 0);
     testImage(dir, "none.rvz", 1, M_NONE, 0x10000, 0);
     testImage(dir, "packed.rvz", 1, M_NONE, 0x10000, 1);
+    testDamaged(dir, "purge.wia", 1000);
+    testDamaged(dir, "packed.rvz", 1000);
 #ifdef PORT_HAVE_ZSTD
     testImage(dir, "zstd.rvz", 1, M_ZSTD, 0x20000, 0);
     testImage(dir, "zstd-packed.rvz", 1, M_ZSTD, 0x10000, 1);
+    testDamaged(dir, "zstd.rvz", 1000);
+    testDamaged(dir, "zstd-packed.rvz", 1000);
 #else
     printf("  (no Zstandard in this build: zstd.rvz not tried)\n");
 #endif

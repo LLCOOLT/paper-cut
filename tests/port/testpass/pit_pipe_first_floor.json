@@ -1,0 +1,48 @@
+{
+ "desc": "A file whose Pit of 100 Trials still has an ordinary floor's number (a co-op run left from the menu on floor 37, 0.7.1: GSW 1321 at 36), down the sewers' pipe into it: the pipe itself sets floor 1. Before, the visit went on from floor 37, which the player's own Mario had never reached. (A rest floor's number, set down past the pipe: pit_rest_floor_mended)",
+ "groups": [
+  "way_back",
+  "modes"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "env": {
+  "TTYD_MAP": "tik_06",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_GSW": "1321:36",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_SET_skip_scenes": "1",
+  "TTYD_EXIT_FRAMES": 8000
+ },
+ "input": [
+  "wait_map tik_06 3000",
+  "wait 120",
+  "press_until_control b 1500",
+  "where gsw 1321",
+  "goto dokan_1",
+  "wait 30",
+  "hold down 40",
+  "wait_map jon_00 1500",
+  "wait 300",
+  "where",
+  "where gsw 1321",
+  "end"
+ ],
+ "log_must": [
+  "\\[input\\] where gsw .*\\(1321\\) = 36$",
+  "^\\[input\\] where: map 'jon_00'",
+  "\\[input\\] where: map 'jon_00'[\\s\\S]*\\[input\\] where gsw .*\\(1321\\) = 0$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "^\\[pit\\] jon_00 with floor",
+  "OSPanic",
+  "\\bassert",
+  "\\[input\\] (FAIL|STUCK)"
+ ],
+ "timeout": 200
+}

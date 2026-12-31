@@ -6,7 +6,8 @@ jump, stop and go over good, far and stalling lines, by the relay and direct, to
 on through the host (placeSend, gotPlace, passPlace), with exactly the packets lost that say where they stop or turn. And a
 silence of every length from 100 ms to 2.5 s from every moment around a stop and a turn's end on, on every kind of line and with
 what a poor line holds back (lineWaits, lineSlows): the first word that comes after it has to be enough. And one who
-walks with a shaking hand or in a gentle curve over a line that fills up, which has to be slowed all the same. clang alone, two minutes;
+walks with a shaking hand or in a gentle curve over a line that fills up, which has to be slowed all the same. clang alone, two minutes
+(four on a busy computer: under a shorter time limit its parts are stopped, and it says which);
 compiled as the game is (-ffp-contract=off), so an ARM processor counts as every other.
 
   python tests/port/net_carry_check.py [--clang PATH] [--sanitize] [--seed N] [--root DIR] [--ends] [--gaps]
@@ -136,6 +137,9 @@ def main():
             o.close()
         if a.sanitize:  # (only run through: a failed judgement there is no fault)
             codes = [c if c != 1 else 0 for c in codes]
+        for r, c in zip(runs, codes):
+            if c:  # (1: judged so, its lines above say what; anything else: it broke off, or was stopped, before its end)
+                print("net_carry_check: %s: %s" % (" ".join(r) or "the movements", "not right" if c == 1 else "stopped, code %d" % c))
         print("net_carry_check: %s" % ("FAILED" if any(codes) else "ok"))
         return int(any(codes))
 

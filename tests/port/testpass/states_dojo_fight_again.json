@@ -1,0 +1,84 @@
+{
+ "desc": "A save state made in Chan's fight (PM64 dojo), the fight won, the state loaded and the fight won again: the win counts again, his rank earned as the first time (after a load the Master took the win for a loss: no rank). Watch: the talk after each fight is the same",
+ "groups": [
+  "saves",
+  "pm64_dojo"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "timeout": 1500,
+ "settings": {
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1,
+  "background_input": 1,
+  "pm64_dojo": 1,
+  "achievements": 1
+ },
+ "env": {
+  "TTYD_LABS": "pm64_integration,pm64_dojo",
+  "TTYD_PM64_ROM": "{pm64rom}",
+  "TTYD_PM64_LOG": 1,
+  "TTYD_PM64_HAVEN_TEST": 1,
+  "TTYD_GSW": "2026:1,2043:32",
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_AUTO_TEXT_DELAY": 60,
+  "TTYD_AUTO_CHOICE": "pc_pm64dj_rows:0",
+  "TTYD_ACHIEVEMENT_FILE": "1",
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_AUTO_BATTLE_TURNS": 200,
+  "TTYD_GOD": 1,
+  "TTYD_GOD_POWER": 2,
+  "TTYD_BATTLE_SHOTS": 300,
+  "TTYD_EXIT_FRAMES": 26000,
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": 405,
+  "TTYD_PARTY": "1"
+ },
+ "input": [
+  "wait_map tik_hv 1800",
+  "until still 900",
+  "wait 60",
+  "walk_to -124 110 900",
+  "wait 20",
+  "shot dojo",
+  "stick -100 0 4",
+  "wait 10",
+  "press a",
+  "wait_seq 4 1800",
+  "wait 200",
+  "state save 1",
+  "wait 60",
+  "shot battle",
+  "wait_seq 2 9000",
+  "wait 120",
+  "shot after",
+  "wait 600",
+  "state load 1",
+  "wait 60",
+  "shot loaded",
+  "wait_seq 2 9000",
+  "wait 120",
+  "shot after2",
+  "wait 600",
+  "end"
+ ],
+ "expect_shots": [
+  "battle",
+  "after",
+  "loaded",
+  "after2"
+ ],
+ "log_must": [
+  "(?s)\\[pm64\\] dojo: Chan won \\(battle result 1\\).*\\[savestate\\] Loaded state 1.*\\[pm64\\] dojo: Chan won \\(battle result 1\\)",
+  "(?s)rank earned: the First Degree.*Loaded state 1.*rank earned: the First Degree",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ]
+}

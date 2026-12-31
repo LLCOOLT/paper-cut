@@ -1,0 +1,62 @@
+{
+ "desc": "A save made just before the game is closed (the window's close the moment the save is done, $TTYD_QUIT_AT=saved), save sync on: it is in the sync folder too as the game ends, not only from the next start on (it was looked for every 2 s in play, and never as the game closed: the other device went on from the save before). 2.2 s stand still before the save, so that look has just been: the copy is the quit's own",
+ "groups": [
+  "quit",
+  "folder_sync",
+  "saves"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "user_gen": [
+  {
+   "script": "tools/port/sync_folder_gen.py",
+   "args": [],
+   "dest": "sync_folder.txt"
+  },
+  {
+   "script": "tools/port/save_card.py",
+   "args": [
+    "10_koops"
+   ],
+   "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+  }
+ ],
+ "settings": {
+  "cloud_sync": 1
+ },
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_QUIT_AT": "saved"
+ },
+ "input": [
+  "wait 300",
+  "press_until_control b 1500",
+  "pause 2200",
+  "wait 5",
+  "save",
+  "wait 600",
+  "end"
+ ],
+ "log_must": [
+  "\\[quit\\] test: the window's close as the save ends",
+  "(?s)^\\[quit\\] the window closed: a clean exit.*^\\[sync\\] USA to the folder: 1 copied, 0 waiting, 0 failed"
+ ],
+ "log_must_not": [
+  "^\\[input\\] end",
+  "\\[quit\\] the teardown didn't end",
+  "\\*\\*\\* crash"
+ ],
+ "file_must": {
+  "user/sync_test/USA/Card A/01-G8ME-mariost_save_file.gci": [
+   "gor_01"
+  ]
+ },
+ "exit": [
+  0
+ ],
+ "new": true,
+ "timeout": 200
+}

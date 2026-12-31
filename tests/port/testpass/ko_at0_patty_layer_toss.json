@@ -1,0 +1,62 @@
+{
+ "desc": "Patty's Layer Toss at Ultra rank (5 rings, one foe after the other) on four foes at 1 HP, Mario only defending: each ring takes one down and the last isn't thrown, nobody is left to aim it at (it was aimed at a foe that was gone: a crash)",
+ "groups": [
+  "luigi_partners",
+  "ko_at0"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "env": {
+  "TTYD_MAP": "hei_00",
+  "TTYD_STORY": 405,
+  "TTYD_PARTY": "4,1,2,3,5,6,7",
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_AUTO_BATTLE_ASSIST": 2,
+  "TTYD_AUTO_BATTLE_TURNS": 20,
+  "TTYD_AUTO_PICK": "defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend,defend",
+  "TTYD_AUTO_PARTY_PICK": "move:6:2,move:6:2,move:6:2,move:6:2,move:6:2,move:6:2,move:6:2,move:6:2,move:6:2,move:6:2,move:6:2,move:6:2,move:6:2,move:6:2,move:6:2,move:6:2,move:6:2,move:6:2,move:6:2,move:6:2",
+  "TTYD_EXIT_FRAMES": 40000
+ },
+ "settings": {
+  "pm64_partners": 0,
+  "luigi_partners": 1,
+  "background_input": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "wait 60",
+  "practice member 34 join",
+  "practice member 34 rank 2",
+  "practice member 34 wear",
+  "wait 90",
+  "maxhp 99",
+  "hp 99",
+  "maxfp 50",
+  "fp 50",
+  "battle 4",
+  "wait_seq 4 2500",
+  "wait_command any 3600",
+  "foe_hp 1",
+  "wait_battle 3000",
+  "end"
+ ],
+ "log_must": [
+  "^\\[patty\\] Layer Toss: ShotTarget, shot 1: command ok",
+  "^\\[patty\\] Layer Toss hits unit kind \\d+",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\bassert",
+  "SIGSEGV",
+  "\\*\\*\\* crash",
+  "\\[story\\] STUCK",
+  "\\[flows\\] FAIL",
+  "^\\[patty\\] Layer Toss: ShotTarget, shot 4:"
+ ],
+ "timeout": 900
+}

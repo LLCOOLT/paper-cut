@@ -1,0 +1,69 @@
+{
+ "groups": [
+  "saves",
+  "player_reports",
+  "release"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "settings": {
+  "skip_intro": 1
+ },
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 20000
+ },
+ "timeout": 240,
+ "desc": "A memory card file a flat battery left empty (the game called the card damaged and No went back to the title, each time): as Paper Cut starts it is moved to Kept saves and the newest backup that holds a save is put in its place, an older backup and a newer empty one left where they are; the file select has the file again and it loads",
+ "user_gen": [
+  {
+   "script": "tools/port/achv_record.py",
+   "args": [],
+   "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+  },
+  {
+   "script": "tools/port/full_run_card.py",
+   "args": [
+    "02_frankly"
+   ],
+   "dest": "Backups/USA/01-G8ME-mariost_save_file 2026-12-20 12.00.00.gci"
+  },
+  {
+   "script": "tools/port/full_run_card.py",
+   "args": [
+    "02_frankly"
+   ],
+   "dest": "Backups/USA/01-G8ME-mariost_save_file 2026-12-10 12.00.00.gci"
+  },
+  {
+   "script": "tools/port/achv_record.py",
+   "args": [],
+   "dest": "Backups/USA/01-G8ME-mariost_save_file 2026-12-25 12.00.00.gci"
+  }
+ ],
+ "input": [
+  "wait_seq 1 4800",
+  "wait 200",
+  "press_until_seq start 6 4800",
+  "wait 420",
+  "press a",
+  "wait 90",
+  "press a",
+  "wait_seq 2 3000",
+  "until map ready 1800",
+  "wait 260",
+  "shot after",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "^\\[saves\\] mend: 01-G8ME-mariost_save_file\\.gci was damaged \\(0 bytes\\): put back from 01-G8ME-mariost_save_file 2026-12-20 12\\.00\\.00\\.gci$",
+  "^\\[memory\\] note shown: Your save file was damaged\\. Its newest backup was put back\\.",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "cannot be used"
+ ]
+}

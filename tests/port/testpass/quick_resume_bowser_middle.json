@@ -1,0 +1,115 @@
+{
+ "desc": "Continue in the middle of Bowser's stage (chapter 2's interlude, kpa_02): walked on from its start to x -500, quick resume's Continue: Bowser where he was, not at the start, with control, and he walks on",
+ "groups": [
+  "saves",
+  "quick_resume"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "user_gen": [
+  {
+   "script": "tools/port/full_run_card.py",
+   "args": [
+    "39a_interludes"
+   ],
+   "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+  },
+  {
+   "script": "tools/port/full_run_card.py",
+   "args": [
+    "39a_interludes"
+   ],
+   "dest": "start.gci"
+  }
+ ],
+ "env": {
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_GOD": 1,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_STORY_WATCH": 600,
+  "TTYD_GOD_POWER": 2,
+  "TTYD_AUTO_CHOICE": "pc_cj_rows:1",
+  "TTYD_WATCHDOG": 60,
+  "TTYD_LOAD_SAVE": "{out}/user/start.gci",
+  "TTYD_EXIT_FRAMES": 90000
+ },
+ "settings": {
+  "quick_resume": 1,
+  "autosave": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control a 3000",
+  "where",
+  "walk_to e_bero 900",
+  "press_until_control a 3000",
+  "where",
+  "walk_to 950 0 900",
+  "press_until_control a 3000",
+  "where",
+  "walk_to e_bero_5 900",
+  "dance 30000",
+  "wait_map kpa_02 40000",
+  "where npcs",
+  "where mobjs",
+  "press_until_control a 3000",
+  "where",
+  "walk_to -1150 -5 600",
+  "where",
+  "stick 127 0 24",
+  "stick 127 0 14 a",
+  "stick 127 0 10",
+  "where",
+  "stick 127 0 24",
+  "stick 127 0 14 a",
+  "stick 127 0 10",
+  "stick 127 0 24",
+  "stick 127 0 14 a",
+  "stick 127 0 10",
+  "stick 127 0 24",
+  "stick 127 0 14 a",
+  "stick 127 0 10",
+  "where",
+  "walk_to -500 -5 1200",
+  "wait 120",
+  "where",
+  "shot stage_before",
+  "resume_continue",
+  "wait 600",
+  "press_until_control a 6000",
+  "wait 30",
+  "where",
+  "shot stage_resumed",
+  "walk_to -460 -5 300",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "(?s)\\[resume\\] continue: file \\d.*?\\[input\\] where: map 'kpa_02', Mario at -[45]\\d\\d [^\\n]*control 1[^\\n]*pose KPA",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "\\[resume\\] continue: no snapshot yet",
+  "OSPanic",
+  "pose M_"
+ ],
+ "log_count": [
+  {
+   "rx": "\\[resume\\] continue: file \\d",
+   "min": 1,
+   "max": 1
+  }
+ ],
+ "allow_failures": [
+  "input",
+  "stuck"
+ ],
+ "timeout": 900,
+ "new": true,
+ "expect_shots": [
+  "stage_before",
+  "stage_resumed"
+ ]
+}

@@ -1,0 +1,59 @@
+{
+ "desc": "A game started into a friend's room (the launcher's Join, an invite link) opens the Multiplayer page over the title by itself, and the host's pick comes while the title's logo is still on its way out for it: the page is let go as it opens and the guest is in the host's room, walking as player 2. Before, the picture of the field behind the page was taken for a page already gone: a crash. (The link begins at a frame of the title, $TTYD_SYNC_AT, at 60 frames a second: the logo takes 13)",
+ "groups": [
+  "online",
+  "online_aurora"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "ui_shots": false,
+ "env": {
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_EXIT_FRAMES": 12000
+ },
+ "online": {
+  "link": "relay",
+  "pace": 60,
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait_peer field 9000",
+     "wait 600"
+    ],
+    "env": {
+     "TTYD_MAP": "gor_01,s_bero",
+     "TTYD_SYNC_PICK": 1
+    },
+    "log_must": [
+     "co-op: player 2 plays seat 2"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait_seq 2 6000",
+     "wait_map gor_01 3000",
+     "wait_peer field 6000",
+     "wait 240",
+     "where"
+    ],
+    "env": {
+     "TTYD_TITLE_MENU": 1,
+     "TTYD_SYNC_AT": 828
+    },
+    "log_must": [
+     "\\[title\\] the Multiplayer page opens(?:(?!\\[title\\]|\\[online\\] page)[\\s\\S])*\\[together\\] off the title for the host's pick \\(into the host's game\\)",
+     "co-op: this guest walks its own character \\(seat 2\\)[\\s\\S]*\\[input\\] where: map 'gor_01', "
+    ]
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false
+  }
+ },
+ "timeout": 300
+}

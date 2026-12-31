@@ -1,0 +1,43 @@
+{
+ "desc": "The graphics device lost with Quick resume and the crash-safe snapshots off: where the player was is kept for this once and loaded by the program started again, and the switch stays off",
+ "groups": [
+  "gpu",
+  "platform",
+  "recovery",
+  "release"
+ ],
+ "versions": [
+  "us"
+ ],
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_EXIT_FRAMES": 6000,
+  "AURORA_TEST_GPU_STALL_AT": "2400",
+  "AURORA_GPU_STALL_SECS": "2",
+  "TTYD_RESTART_WAIT": 1
+ },
+ "settings": {
+  "quick_resume": 0,
+  "crash_safe_resume": 0
+ },
+ "log_must": [
+  "^\\[gpu lost\\] 1 in a row, the game's place kept: starting again",
+  "^\\[restart\\] .*\\(quick resume\\)$",
+  "^\\[warp\\] save .*\\(file slot \\d\\), as file 1",
+  "^\\[gpu lost\\] said: started again",
+  "^\\[restart\\] the program started ended \\(0\\)"
+ ],
+ "log_must_not": [
+  "FATAL",
+  "\\*\\*\\* crash",
+  "^\\[restart\\] .*this window kept",
+  "quick resume's save not loaded by itself"
+ ],
+ "file_must": {
+  "user/settings.txt": [
+   "quick_resume=0"
+  ]
+ },
+ "timeout": 300,
+ "new": true
+}

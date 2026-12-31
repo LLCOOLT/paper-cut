@@ -1,0 +1,79 @@
+{
+ "desc": "Playing together, the host starts the week's raid and the guest's link goes on the way to the boss's room, for 14 seconds: the guest's raid ends, and back in the host's adventure its game goes where the host is, the boss's room. It is told of the raid again there and comes into the fight. Before, its game asked into a fight it knew nothing of, was sent away each time and stood in the dark room to the fight's end. At 60 frames a second",
+ "groups": [
+  "online",
+  "online_aurora"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "150",
+  "TTYD_PARTY": "1,2",
+  "TTYD_GOD": 1,
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_AUTO_BATTLE_TURNS": 200,
+  "TTYD_GOD_POWER": 3,
+  "TTYD_LABS": "all",
+  "TTYD_RESULTS_PICK": "leave",
+  "TTYD_EXIT_FRAMES": 24000
+ },
+ "online": {
+  "link": "relay",
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait_peer coop 6000",
+     "until map ready 900",
+     "wait_seq 4 9000",
+     "wait_seq 2 14000",
+     "wait 1200",
+     "where"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_SYNC_MENU_AT": "1500:raid"
+    },
+    "log_must": [
+     "^\\[raid\\] won: week \\d+"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait_peer here 6000",
+     "wait_seq 3 9000",
+     "wait_peer drop",
+     "wait 1500",
+     "where",
+     "wait_seq 4 6000",
+     "shot watch_fight",
+     "wait_seq 2 14000",
+     "wait 900",
+     "where"
+    ],
+    "env": {
+     "TTYD_NET_FAULTS": "offline_battle:9999-14000"
+    },
+    "log_must": [
+     "\\[raid\\] the host's game is gone: this game's raid ends too",
+     "battle \\d+: joining it under way \\(player 1 at frame \\d+\\), as a watcher"
+    ],
+    "log_must_not": [
+     "fighting alone"
+    ]
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false
+  },
+  "pace": 60
+ },
+ "timeout": 1200
+}

@@ -1,0 +1,75 @@
+{
+ "desc": "A shared battle: the guest's link drops while the host thinks over the host's own turn, and is back some 16 seconds later, its game at the guest's turn while the host's menu for the guest's fighter is open, nothing chosen in it. The turn is the guest's at once: the host's menu closes, the guest chooses, nobody is given up and no turn is lost. Before, the host's game gave the fighter back and gave the turn up in the next frames (\"waits on this game: given up\"), and the unit stood there. At play speed, every menu open for ten seconds",
+ "groups": [
+  "online"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_GOD": 1,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_MAP": "hei_03",
+  "TTYD_STORY": 11,
+  "TTYD_EXIT_FRAMES": 7200,
+  "TTYD_LABS": "all",
+  "TTYD_SET_lab_online_own": "1",
+  "TTYD_ONL_BATTLE": "1",
+  "TTYD_FAST": null
+ },
+ "online": {
+  "pace": 60,
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait_peer here 6000",
+     "wait_peer field 4000",
+     "wait 200",
+     "give 148",
+     "battle 4",
+     "wait 6000"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": -1,
+     "TTYD_AUTO_BATTLE_HOLD": 600
+    },
+    "log_must": [
+     "can't be reached: their units are this player's",
+     "(?s)step 7: this game's menu for unit 2.*is back: their units are theirs again from step 7.*step 7: unit 2 is player 2's to play now: this game's menu for it closed.*step 7: player 2's choice for unit 2 taken",
+     "the shared battle ends \\(back in the field\\).* 0 unmatched"
+    ],
+    "log_must_not": [
+     ": given up",
+     "never came"
+    ]
+   },
+   {
+    "role": "guest",
+    "env": {
+     "TTYD_NET_FAULTS": "delay:70-85,offline_battle:5-16000",
+     "TTYD_AUTO_BATTLE_HOLD": 60
+    },
+    "input": [
+     "wait_peer battle 8000",
+     "wait 6000"
+    ],
+    "log_must": [
+     "step 7: this game's menu for unit 2",
+     "the shared battle ends \\(back in the field\\).* 0 unmatched"
+    ],
+    "log_must_not": [
+     ": given up",
+     "never came"
+    ]
+   }
+  ],
+  "check": {
+   "battle_ended": true
+  }
+ },
+ "timeout": 540,
+ "new": true
+}

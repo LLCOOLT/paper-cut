@@ -5,7 +5,9 @@
   settings_fuzz.py --plan --table DUMP      what would be played, and the settings left alone; no game
   settings_fuzz.py --list                   the settings and ranges, as JSON
   settings_fuzz.py --repro DIR/fail_0007.json
-  settings_fuzz.py EXE --aurora ...         the picture's and sound's settings: a map and a few seconds each
+  settings_fuzz.py EXE --aurora ...         the picture's, the sound's and the windows' settings: a map and a few
+                                            seconds each, twice
+  settings_fuzz.py --selftest               what a mix's second start is judged by; no game
 
 EXE: the headless build of this checkout when left out. The headless build has about half of the settings (the
 game's own part); the Aurora build has them all, so a release is checked on both (docs/TESTING.md).
@@ -22,7 +24,8 @@ Each mix is a new user folder with a card that has a save in it, and two starts 
 
 A mix fails on a crash, a hang (the watchdog, the time limit), an assert or panic, a script that didn't get there, a
 setting out of its range in $TTYD_SETTINGS_DUMP after either start, or a save that isn't the same file after the
-restart (save_folder.py's comparison). Failures are written as repro files (the seed and the mix).
+restart (save_folder.py's comparison). Failures are written as repro files (the seed and the mix). With --aurora the
+second start finds the settings.txt the first one left: every setting of the mix must be as it was in the first.
 
 Exit 0: PASS, every planned mix played. 1: at least one failed. 2: NOT DONE (time over, nothing to run)."""
 import argparse
@@ -47,21 +50,25 @@ import testpass  # noqa: E402
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 INPUT_DIR = os.path.join(ROOT, "tests", "port", "input")
 
-# never changed: they leave the test's window or machine (a full screen, a second window, a port or a folder of this
-# computer, the network, Discord, speech aloud), stop the game by design (frame advance), choose the graphics driver,
-# start the game another way than the test does, or belong to the launcher
+# never changed: they leave the test's window or machine (a full screen, a port or a folder of this computer, the
+# network, Discord, speech aloud), stop the game by design (frame advance), start the game another way than the test
+# does, or belong to the launcher
 DENY = {
     "fullscreen", "fullscreen_kind", "window_on_top", "window_max", "window_remember", "window_x", "window_y",
-    "window_w", "window_h", "window_display", "second_screen", "p2_window", "discord_status", "update_check",
+    "window_w", "window_h", "window_display", "discord_status", "update_check",
     "update_auto", "update_install", "crowd_control", "livesplit", "livesplit_port", "obs_overlay",
     "obs_overlay_lan", "obs_overlay_port", "tts", "frame_advance", "pause_unfocused", "background_input",
     "cloud_sync", "launcher_skip", "launcher_popup", "launcher_sounds", "dump_textures",
     "skip_intro", "settings_hint_shown", "whats_new_seen", "menu_language_pack", "custom_music",
     "music_shuffle_custom", "dualsense_speaker", "memory_watch", "memory_watch_set", "memory_watch_set2",
-    "title_menu", "quick_resume", "restart_handoff", "gfx_backend", "safe_graphics", "relay_play",
+    "title_menu", "restart_handoff", "safe_graphics", "relay_play",
     "online_lan_show", "online_direct", "online_direct_friends", "mods_watch_downloads", "texture_packs_watch",
     "lua_dev",
 }
+# changed with --aurora only, where its short run shows them: the windows are never on the screen there (offscreen.h),
+# the choice of the graphics API is the second start's too (one that can't start gives way to another, the setting
+# stays), and a snapshot of the first start is only the launcher's to go on from, never a start's on a map
+AURORA_ONLY = {"second_screen", "p2_window", "gfx_backend", "quick_resume"}
 # set in every combination (the test's own)
 BASE = {**testpass.HOUSE_SETTINGS_NEW,  # (this release's own file: no upgrade step changes the mix once)
         "skip_intro": 1, "fullscreen": 0, "discord_status": 0, "settings_hint_shown": 1, "update_check": 0,
@@ -138,7 +145,8 @@ AURORA_KEYS = ["vsync", "widescreen", "resolution", "fps", "overlay_fps", "no_po
                "aniso", "hdr", "hdr_boost", "post_filter", "supersample", "texture_upscale", "sharp_text",
                "hud_scale", "hud_theme", "colorblind", "colorblind_strength", "paper_edges", "paper_shadows",
                "paper_notes", "text_scale", "perf_overlay", "vrr", "battery_saver", "input_display", "page_turn",
-               "captions", "speakers", "game_sound_mode", "playable_luigi", "fun_big_heads"]
+               "captions", "speakers", "game_sound_mode", "playable_luigi", "fun_big_heads", "split_screen",
+               "second_player", *sorted(AURORA_ONLY)]
 AURORA_FRAMERATES = ["60", "90", "120", "144", "240", "display"]
 
 # --- settings and their ranges ---
@@ -287,6 +295,25 @@ def settings_txt(combo):
     return "\n".join(lines) + "\n"
 
 
+def kept(first, second, combo):
+    """what of a mix the second start of the same user folder has another value of than the first had"""
+    return [f"again: {k}={first[k]['value']} is {second[k]['value']} after the restart" for k in sorted(combo)
+            if k in first and k in second and first[k]["value"] != second[k]["value"]]
+
+
+def other_way(script):
+    """an input script's walks, left for right"""
+    turn = {"stick -127 0": "stick 127 0", "hold left": "hold right", "hold right": "hold left"}
+    return re.sub(r"^(stick -127 0|hold left|hold right)\b", lambda m: turn[m.group(1)], script, flags=re.M)
+
+
+def compare_stage(log):
+    """how the save after the reload is compared: at once ("again"), or as one with a room played between ("play") where
+    the walk after it went through a door and the autosave put the next room's over it"""
+    at = log.rfind("[input] save: slot")
+    return "play" if at >= 0 and re.search(r"^\[autosave\] file \d+ saved in ", log[at:], re.M) else "again"
+
+
 CARD = os.path.join("USA", "Card A", "01-G8ME-mariost_save_file.gci")
 
 
@@ -326,17 +353,27 @@ def run_combo(args, combo, run_dir):
     if args.aurora:
         env.update({"TTYD_MAP": args.map, "TTYD_PARTY": "1", "TTYD_EXIT_FRAMES": str(args.aurora_frames),
                     "TTYD_SETTINGS_DUMP": os.path.join(run_dir, "dump_aurora.tsv")})
-        code, text, secs = game_runs.run_game(args.exe, args.iso, env, os.path.join(run_dir, "aurora.log"), limit)
-        problems += classify(code, text, "aurora")
-        if code == 0 and "[warp] ok" not in text:  # (exit 0 alone: nothing shows it reached the map and ran)
-            problems.append("aurora: never ran its frames on the map (no [warp] ok)")
-        check_dump(read_dump(env["TTYD_SETTINGS_DUMP"]), combo, problems, "aurora", code == 0)
-        return problems, secs
+        if str(combo.get("second_screen", 0)) == "1":  # (Android's setting: on a computer its window is asked for so)
+            env["TTYD_COMPANION_WINDOW"] = "1"
+        dumps = []
+        for name in ("aurora", "again"):
+            env["TTYD_SETTINGS_DUMP"] = os.path.join(run_dir, f"dump_{name}.tsv")
+            code, text, took = game_runs.run_game(args.exe, args.iso, env, os.path.join(run_dir, f"{name}.log"), limit)
+            secs += took
+            problems += classify(code, text, name)
+            if code == 0 and "[warp] ok" not in text:  # (exit 0 alone: nothing shows it reached the map and ran)
+                problems.append(f"{name}: never ran its frames on the map (no [warp] ok)")
+            dumps.append(read_dump(env["TTYD_SETTINGS_DUMP"]))
+            check_dump(dumps[-1], combo, problems, name, code == 0)
+            if code != 0:
+                return problems, secs
+        return problems + kept(*dumps, combo), secs
     card = os.path.join(user, CARD)
     make_card(card)
     script = open(os.path.join(INPUT_DIR, "settings_fuzz_play.txt"), encoding="utf-8").read()
-    if str(combo.get("mirror_mode", 0)) == "1":  # (the controls are turned around with the picture)
-        script = script.replace("stick -127 0", "stick 127 0")
+    mirrored = str(combo.get("mirror_mode", 0)) == "1"  # (the controls are turned around with the picture)
+    if mirrored:
+        script = other_way(script)
     if args.no_fight:  # (the card is ready for a save only a while in: the wait the fight would have been)
         script = "".join(l if not l.startswith("battle") else "wait 900\n" for l in script.splitlines(True))
     if args.event is not None or args.map != "hei_03":  # (the door is hei_03's)
@@ -376,6 +413,8 @@ def run_combo(args, combo, run_dir):
     shutil.copy(card, os.path.join(run_dir, "after_play.gci"))
     # reload: the saved map as the goal
     script = open(os.path.join(INPUT_DIR, "settings_fuzz_reload.txt"), encoding="utf-8").read()
+    if mirrored:
+        script = other_way(script)
     rpath = os.path.join(run_dir, "reload.txt")
     with open(rpath, "w", encoding="utf-8") as f:
         f.write(script.replace("wait_map MAP", f"wait_map {m.group(2)}"))
@@ -391,7 +430,7 @@ def run_combo(args, combo, run_dir):
         problems.append("reload: the input script never reached its end")
     if code == 0:
         lost, other = save_folder.compare(save_folder.slot_of(before, slot),
-                                          save_folder.slot_of(open(card, "rb").read(), slot), "again")
+                                          save_folder.slot_of(open(card, "rb").read(), slot), compare_stage(text))
         problems += [f"reload: the save lost {x}" for x in lost] + [f"reload: note: {x}" for x in other]
     check_dump(read_dump(reload["TTYD_SETTINGS_DUMP"]), combo, problems, "reload", code == 0)
     return problems, secs + secs2
@@ -407,7 +446,7 @@ def discover(args):
         d = os.path.join(args.out, "discover")
         problems, _ = run_combo(args, {}, d)
         real, _ = summarize_problems(problems)
-        for name in ("dump_play.tsv", "dump_reload.tsv", "dump_aurora.tsv"):
+        for name in ("dump_play.tsv", "dump_reload.tsv", "dump_aurora.tsv", "dump_again.tsv"):
             dump.update(read_dump(os.path.join(d, name)))
         if real:  # (the scenario itself fails: every mix would)
             sys.exit("settings_fuzz: FAIL: the scenario fails with the default settings already:\n  " + "\n  ".join(real))
@@ -460,7 +499,7 @@ def plan(args, listed, rng):
                          for _ in range(0 if args.pairwise_only else args.runs)]
     # (a value a build doesn't declare changes nothing in it: only the declared ones make a pair)
     factors = {k: domain_of(k, listed) for k in RISKY if ":" in k or listed.get(k, {}).get("declared")}
-    others = [k for k, s in listed.items() if s["declared"] and k not in DENY and k not in factors
+    others = [k for k, s in listed.items() if s["declared"] and k not in DENY | AURORA_ONLY and k not in factors
               and (not s["field"] or k in ("text_speed", "run_speed", "ac_cue", "wide_hud"))]
     combos = []
     if not args.no_pairwise:
@@ -476,7 +515,30 @@ def plan(args, listed, rng):
     return combos
 
 
+def selftest():
+    save = "[input] save: slot 0, map 'hei_02', story 11\n"
+    auto = "[autosave] file 1 saved in hei_03\n"
+    a = {"aniso": dict(value=1), "fps": dict(value=0)}
+    for what, got, want in (
+            ("no autosave", compare_stage(save), "again"),
+            ("an autosave before the save", compare_stage(auto + save), "again"),
+            ("an autosave after it", compare_stage(save + auto), "play"),
+            ("the walks turned around", other_way("hold right 40\nstick -127 0 90\nwait 9\nhold left 26"),
+             "hold left 40\nstick 127 0 90\nwait 9\nhold right 26"),
+            ("settings kept", kept(a, a, {"aniso": 1}), []),
+            ("one changed by the restart", len(kept(a, {**a, "aniso": dict(value=0)}, {"aniso": 1})), 1),
+            ("another one changed", kept(a, {**a, "fps": dict(value=1)}, {"aniso": 1}), []),
+            ("changed there, left alone here", (AURORA_ONLY <= set(AURORA_KEYS), AURORA_ONLY & DENY), (True, set()))):
+        if got != want:
+            print(f"settings_fuzz selftest: {what}: {got!r}, not {want!r}")
+            return 1
+    print("settings_fuzz selftest: ok")
+    return 0
+
+
 def main():
+    if sys.argv[1:] == ["--selftest"]:
+        return selftest()
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("exe", nargs="?", default=game_runs.exe_of(ROOT))
     ap.add_argument("--iso")
@@ -540,7 +602,9 @@ def main():
           f"time, at most {args.minutes:g} minutes; {len(changed & declared)} settings changed")
     if not args.aurora:
         print("  left alone on purpose: " + ", ".join(sorted(declared & DENY)))
-        missed = sorted(declared - DENY - changed)
+        if declared & AURORA_ONLY:
+            print("  changed with --aurora only: " + ", ".join(sorted(declared & AURORA_ONLY)))
+        missed = sorted(declared - DENY - AURORA_ONLY - changed)
         if missed:
             print(f"  not changed in these mixes ({len(missed)}): " + ", ".join(missed))
     if args.plan:

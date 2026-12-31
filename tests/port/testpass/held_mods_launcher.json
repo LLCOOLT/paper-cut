@@ -1,0 +1,58 @@
+{
+ "desc": "The launcher's Mods tab while another program holds the list of mods (tools/port/hold_file.py), order test B first and A turned off in it: which are on isn't known, so both have their tick, and it says so over the list ('held'). Let go, the list is read by itself: B first, A off, the sentence gone ('read'). Before, both were just shown as on until the next start",
+ "groups": [
+  "launcher",
+  "mods",
+  "files"
+ ],
+ "versions": [
+  "us"
+ ],
+ "user_files": [
+  "tests/port/testpass/files/modorder/mods"
+ ],
+ "user_gen": [
+  {
+   "script": "tools/port/hold_file.py",
+   "args": [
+    "--text",
+    "dev.ttyd.order-b\\n-dev.ttyd.order-a\\n",
+    "--until",
+    "^launcher shot: \\S*held_mods_held"
+   ],
+   "dest": "mods/mods.txt"
+  }
+ ],
+ "settings": {
+  "window_w": 1280,
+  "window_h": 720
+ },
+ "env": {
+  "TTYD_NO_LAUNCHER": null,
+  "TTYD_LAUNCHER_STILL": 1,
+  "TTYD_LAUNCHER_SHOT_EXIT": 1,
+  "TTYD_EXIT_FRAMES": 120,
+  "TTYD_LAUNCHER_TAB": "Mods",
+  "TTYD_LAUNCHER_INPUT": "4:shot:held_mods_held",
+  "TTYD_LAUNCHER_SHOT": "9:held_mods_read"
+ },
+ "expect_shots": [
+  "held_mods_held",
+  "held_mods_read"
+ ],
+ "log_must": [
+  "(?s)^\\[file\\] \\S*mods\\.txt is there but can't be read now.*^\\[mods\\] the list can't be read: said on the Mods tab.*^launcher shot: \\S*held_mods_held.*^\\[mods\\] the list read again.*^launcher shot: \\S*held_mods_read"
+ ],
+ "log_must_not": [
+  "OSPanic"
+ ],
+ "file_must": {
+  "user/mods/mods.txt": [
+   "^dev\\.ttyd\\.order-b\\n-dev\\.ttyd\\.order-a$"
+  ]
+ },
+ "exit": "any",
+ "timeout": 120,
+ "disc": false,
+ "new": true
+}

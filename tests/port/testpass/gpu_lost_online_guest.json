@@ -1,0 +1,70 @@
+{
+ "desc": "A guest's graphics device lost in an online room (TTYD_GPU_LOSE_AT, its field frames counted from before it joined): the host plays on as after a dropped line; the guest's program starts itself again, its own file's place kept (its own 100 coins, never the host's world with 150), and Rejoin takes it back into the same room as player 2",
+ "groups": [
+  "online",
+  "gpu",
+  "platform",
+  "recovery",
+  "release"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "gor_01"
+ },
+ "online": {
+  "link": "relay",
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 60",
+     "give 148",
+     "coins 150",
+     "wait 36000"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_MIX_BACKENDS": 1,
+     "TTYD_EXIT_FRAMES": 36500
+    },
+    "log_must_not": [
+     "\\] f[0-9]+ end: "
+    ]
+   },
+   {
+    "role": "guest",
+    "backend": "offscreen",
+    "input": [
+     "wait 15000"
+    ],
+    "env": {
+     "TTYD_SYNC_AT": 900,
+     "TTYD_GPU_LOSE_AT": "2400",
+     "TTYD_EXIT_FRAMES": 20000,
+     "TTYD_RESTART_WAIT": 1,
+     "TTYD_RESTART_SET": "TTYD_EXIT_FRAMES=4000;TTYD_SYNC_RESUME=1;TTYD_SYNC_AT=0;TTYD_SYNC_JOIN_ROOM="
+    },
+    "log_must": [
+     "^\\[gpu lost\\] test: the graphics device let go \\(2400\\)",
+     "^\\[gpu lost\\] 1 in a row, the game's place kept: starting again",
+     "net: resuming the session this game had when it closed",
+     "(?s)^\\[warp\\] save resume_G8ME01\\.gci \\(file slot 1\\), as file 1$.*^\\[sync\\] f\\d+ status: guest seq \\d map gor_01 story 0 coins 100 ",
+     "resume: back in the room this game was in \\(player 2",
+     "^\\[restart\\] the program started ended \\(0\\)"
+    ],
+    "log_must_not": [
+     "FATAL",
+     "\\*\\*\\* crash"
+    ]
+   }
+  ],
+  "check": {
+   "progress": false
+  }
+ },
+ "timeout": 600,
+ "new": true
+}

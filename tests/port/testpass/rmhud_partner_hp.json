@@ -1,0 +1,57 @@
+{
+ "desc": "Remake menus: Change Partner's list (gh42_partner_hp's): each partner's HP and max HP inside the remake's row, clear of its end and of the name (before: past the end)",
+ "groups": [
+  "rmhud",
+  "remake_2d"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_MAP": "tik_01",
+  "TTYD_STORY": 405,
+  "TTYD_PARTY": "1,2,3,4,5,6,7",
+  "TTYD_PARTY_HP_LOG": 1,
+  "TTYD_EXIT_FRAMES": 3000
+ },
+ "settings": {
+  "background_input": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1,
+  "remake_levels_060": 1,
+  "remake_look": 0,
+  "remake_menus": 2,
+  "remake_rooms": 0,
+  "remake_m_windows": 1,
+  "remake_m_icons": 1,
+  "remake_m_hud": 1,
+  "remake_m_battle": 1
+ },
+ "input": "tests/port/input/gh42_partner_hp.txt",
+ "expect_shots": [
+  "list",
+  "list_after_swap"
+ ],
+ "log_must": [
+  "^\\[remake ui\\] battle list: a name to -?\\d+, HP from -?\\d+ to \\d+, the row's end at \\d+: inside$",
+  "^\\[partyhp\\] row 0 kind 0x[0-9a-f]+: drawn 4/(\\d+), real 4/\\1 \\(out\\)$",
+  "^\\[partyhp\\] row 2 kind 0x[0-9a-f]+: drawn 17/25, real 17/25 \\(pouch\\)$",
+  "^\\[remake icons\\] set registered: .*icons-t\\d+[/\\\\]hud$",
+  "^\\[remake ui\\] set registered: .*ui-t\\d+$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "^\\[remake ui\\] the set from before the update ",
+  "^\\[remake ui\\] battle list: .*: PAST$",
+  "MISMATCH",
+  "\\[input\\] practice .*: refused",
+  "\\*\\*\\* crash",
+  "OSPanic",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 600
+}

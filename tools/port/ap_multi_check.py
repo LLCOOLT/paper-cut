@@ -5,6 +5,7 @@ Archipelago server's log (tools/port/ap_real_server.py) and the peer's (tools/po
 
   ap_multi_check.py DEST --log {out}/log.txt --server {user}/ap_server.log --slot Mario [--peer {user}/ap_peer.jsonl]
                     [--peer-slot Checker] [--from Checker] [--pc] [--min-given N] [--sent LOCATION ...]
+                    [--after TEXT] [--first N] [--peer-wait SECONDS]
 
 The checks:
   given once     every item the server says another player sent this slot ("(Team #1) Checker sent ITEM to Mario
@@ -19,9 +20,14 @@ The checks:
                  place's item came twice
   sent           each --sent LOCATION is in the server's log as this slot's find, once
   --min-given N  at least N items given by the game (the row's own items did come)
+  --after TEXT   a Game Over took the file back to its save: only what the game gave after the log's last line with
+                 TEXT counts (what came before that load went with the play it was given in)
+  --first N      the loaded save holds the items before N: the gives are N, N + 1 ... to the last, none left out
+  --peer-wait S  the peer's summary (its last line, as it leaves) is waited for, at most S seconds: it listens until
+                 it has what the row asks for
   --allow-left   the pouch filled ("No room for ...": the rest wait for room, as the game has it): items still to
                  give at the end pass, as long as none came more often than it was sent and the index held"""
-import argparse, json, re, sys
+import argparse, json, os, re, sys, time
 from collections import Counter
 
 
@@ -38,15 +44,29 @@ def main():
     ap.add_argument("--min-given", type=int, default=1)
     ap.add_argument("--sent", action="append", default=[])
     ap.add_argument("--allow-left", action="store_true")
+    ap.add_argument("--after")
+    ap.add_argument("--first", type=int)
+    ap.add_argument("--peer-wait", type=float, default=0.0)
     a = ap.parse_args()
     out = []
 
     def say(ok, text):
         out.append(("ok: " if ok else "FAIL: ") + text)
 
+    end = time.time() + a.peer_wait
+    while a.peer and time.time() < end:
+        if os.path.exists(a.peer) and re.search(r'"peer_line": "(?:summary|until): ',
+                                                open(a.peer, encoding="utf-8", errors="replace").read()):
+            break
+        time.sleep(0.25)
+
     game = open(a.log, encoding="utf-8", errors="replace").read()
     server = open(a.server, encoding="utf-8", errors="replace").read()
     slot = re.escape(a.slot)
+    if a.after:
+        at = game.rfind(a.after)
+        say(at >= 0, f"after: the log has {a.after!r}")
+        game = game[at:] if at >= 0 else ""
 
     # given once
     sent_to = Counter()
@@ -79,6 +99,9 @@ def main():
         say(False, f"index: the last give was {gives[-1][0]} of {gives[-1][1]}: items left ungiven")
     else:
         say(True, f"index: {len(gives)} give(s), each the next item once, the last {gives[-1][0]} of {gives[-1][1]}")
+    if a.first is not None:
+        want = list(range(a.first, gives[-1][1] + 1)) if gives else []
+        say(bool(want) and order == want, f"first: item {a.first} on, each in its turn: {order}")
 
     # peer once
     if a.peer and a.peer_slot:

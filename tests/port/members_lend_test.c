@@ -21,6 +21,7 @@
 #include "port/pm64.h"
 #include "port/save_words.h"
 #include "port/superluigi.h"
+#include "port/walkers.h"
 
 static GlobalWork sGp;
 GlobalWork* gp = &sGp;
@@ -60,6 +61,8 @@ char* pouchGetYoshiName(void) { static char n[] = "Yoshi"; return n; }
 s32 marioChkCtrl(void) { return 1; }
 s32 marioGetPartyId(void) { return -1; }
 PartyId marioGetParty(void) { return 0; }
+void marioPartyKill(void) {}
+s32 swStoryPeek(void) { return 0; }
 PartyEntry* partyGetPtr(s32 id) { (void)id; return NULL; }
 u32 marioStGetSystemLevel(void) { return 0; }
 BOOL marioCheckMenuDisable(void) { return 1; }
@@ -67,6 +70,8 @@ MarioWork* marioGetPtr(void) { static MarioWork m; return &m; }
 BOOL marioBgmodeChk(void) { return 0; }
 s32 seqGetSeq(void) { return sField ? SEQ_GAME : SEQ_TITLE; }
 const char* msgSearch(const char* key) { return key; }
+void portWalkersKeep(PortWalkers* w) { (void)w; } /* (their own test: walkers_test.c) */
+void portWalkersPut(const PortWalkers* w, const char* who) { (void)w, (void)who; }
 int portPartySwapPartner(int id) { (void)id; return 0; }
 
 static int moves(int m, int rank, struct BattleWeapon** out, const char** names, int max) {
@@ -118,10 +123,15 @@ int portStateSyncHostWorld(void) { return sGuest; }
 int portStateSyncCoopHostWorn(int p, int* w) { (void)p, (void)w; return 0; }
 int portSettingsExtraRaw(const char* k, int* v) { (void)k, (void)v; return 0; }
 int portSettingsExtraWasSet(const char* k) { (void)k; return 0; }
-int portGameplus(const char* k) { (void)k; return 0; }
+static int sSharedHp; /* Shared partner HP */
+int portGameplus(const char* k) { return sSharedHp && !strcmp(k, "shared_partner_hp"); }
 int portStoryReached(int s) { (void)s; return sWattTime; }
 void portMemberMendFrame(void) {}
 FILE* portFopen(const char* path, const char* mode) { return fopen(path, mode); }
+FILE* portKeptOpen(const char* path, const char* mode, int* read) { /* (all of the test's files can be read) */
+    *read = 1;
+    return portFopen(path, mode);
+}
 int portFileWriteAll(const char* path, const void* data, size_t size) {
     FILE* f = fopen(path, "wb");
     const int ok = f != NULL && fwrite(data, 1, size, f) == size;
@@ -665,7 +675,32 @@ static void aKit(void) {
     CHECK(portMemberRank(YOSHI) == 1 && sPouch.partyData[YOSHI].currentHP == 20);
 }
 
+/* Shared partner HP: a list shows each friend of a place as he is once picked (it had the max HP of the one in the place:
+   4/30 for a friend at the lowest rank who came in with 4/10) */
+static void sharedHp(void) {
+    const int para = portMemberOfPm64(PM64_PARTNER_PARAKARRY);
+    PouchPartyData* const d = &sPouch.partyData[YOSHI];
+    int i, hp, max;
+    sSharedHp = 1;
+    finishedFile(1);
+    portMemberSetRank(para, 0);
+    for (i = 0; i < 2; i++) {
+        portMemberWear(YOSHI);
+        d->currentHP = i == 0 ? 4 : 25;
+        portMemberHp(YOSHI, &hp, &max);
+        CHECK(hp == d->currentHP && max == 30);
+        portMemberHp(para, &hp, &max);
+        CHECK(hp == (i == 0 ? 4 : 10) && max == 10);
+        portMemberWear(para);
+        CHECK(d->currentHP == hp && d->maximumHP == max);
+        portMemberHp(YOSHI, &hp, &max);
+        CHECK(hp == d->currentHP && max == 30);
+    }
+    sSharedHp = 0;
+}
+
 int main(void) {
+    sharedHp();
     aRun(1);
     aRun(0); /* (Parakarry not met on the file: the run has him all the same) */
     nothingWon();

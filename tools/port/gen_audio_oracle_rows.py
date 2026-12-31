@@ -341,9 +341,9 @@ def sfx_rows():
                    "and ambience at 0; every logged effect heard, none twice",
                    env, st, inp, sfx_spec("gc", None), ["aoracle_sfx", "aoracle_gc"], 600, None, 4000))
     env = dict(env, **SFX_SOURCES["pm64"][0])
-    jump = ["^\\[pm64sfx\\] SFX_MARIO_JUMP1 -> 0x\\w+ QUICK_PLAYER_JUMP ",
+    jump = ["^\\[pm64sfx\\] SFX_MARIO_JUMP1 -> 0x\\w+ MARIO_JUMPS ",
             "^\\[pm64sfx\\] SFX_MARIO_HAMMER_\\w+ -> 0x\\w+ HAMMER_"]
-    menu = "^\\[pm64sfx\\] SFX_BTL_CURSOR_\\w+ -> 0x\\w+ MENU_"
+    menu = "^\\[pm64sfx\\] SFX_BTL_CURSOR_\\w+ -> 0x\\w+ LIST_"
     n, r = row("aoracle_sfx_pm64_jump",
                "Audio oracle, PM64 jump and PM64 hammer alone (pm64: pm64_sfx_jump 1, pm64_sfx_hammer never set so "
                "as the jump, PM64 sounds Off): Mario's jumps and hammer swings in Petal Meadows are Paper Mario's, "

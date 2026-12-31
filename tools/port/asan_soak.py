@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
-"""The overnight memory-checker soak: the headless test scenarios, round after round, on the
-AddressSanitizer + UBSan build (CMakePresets.json's headless-asan-<version>; docs/TESTING.md,
+"""The overnight memory-checker soak: the headless test scenarios (--drawn: the drawn ones), round after round, on the
+AddressSanitizer + UBSan build (CMakePresets.json's headless-asan-<version>, aurora-asan-us; docs/TESTING.md,
 "Sanitizer builds"), until a deadline. Every report the sanitizers print is collected, counted and
 written up, one entry per place in the code.
 
-  asan_soak.py [--hours 8] [--versions us] [--groups G,...] [--scenarios S,...] [--jobs 4]
+  asan_soak.py [--hours 8] [--versions us] [--drawn] [--groups G,...] [--scenarios S,...] [--jobs 4]
                [--tree DIR] [--name NAME] [--undrawn] [--dry-run]
 
 Each round is one testpass run (tools/port/testpass.py run ... --backend headless) of the scenarios
 whose backend is headless (online ones too: their games are all headless; "link": "real" ones never,
 they spend the real relay's requests), on build-pc-<version>-headless-asan (TESTPASS_HEADLESS_SUFFIX).
+With --drawn: the scenarios drawn offscreen, on build-pc-<version>-aurora-asan, three games at a time (the graphics
+memory and the checker's own), those that ask for a save state or the second screen's Start menu left out: that build has
+neither.
 With --undrawn every other round runs as a phone does (TTYD_TEST_UNDRAWN=1). AddressSanitizer stops a
 game at its first error (the scenario fails); UBSan's reports go on (halt_on_error=0), so every log is
 read for them. The findings, after each round:
@@ -24,7 +27,8 @@ No round starts after --hours; the one running then has --last-round minutes mor
 says how far the round is. For Paper Cut's hours of play without the memory checker (memory, handles, threads and frame
 time over time) see sync_longsoak.py.
 
-Build first: `cmake --preset headless-asan-us && cmake --build --preset headless-asan-us` (or hbsan.sh).
+Build first: `cmake --preset headless-asan-us && cmake --build --preset headless-asan-us` (or hbsan.sh; --drawn:
+aurora-asan-us, and headless-asan-us too for the online scenarios whose guests are headless).
 Exit 0: PASS, no sanitizer report and every scenario of every round passed; 1: FAIL, findings or failed scenarios;
 2: NOT DONE: can't start, or a round that was ended or whose scenarios didn't all run (skipped ones too).
 """
@@ -53,8 +57,39 @@ REPORT_START = re.compile(r"(ERROR: AddressSanitizer|runtime error:|WARNING: Add
 FRAME = re.compile(r"^\s*#\d+ 0x[0-9a-fA-F]+ in (\S+)(?: (\S+))?")
 
 
-def scenarios(groups, names):
-    """the headless scenarios (all of them, or those in groups / named)"""
+# what the checked drawn build hasn't got: save states, all that is made of them (rewind, turn replays, Practice states), and
+# the Start menu on the second screen, which runs in their sections (port/include/port/companion_section.h)
+LEFT_OUT = re.compile(r"savestate|\b[Ss]ave states?\b|(Saved|Loaded) state|\bstate (save|load)\b|Practice states|"
+                      r"\[rewind\]|^\s*rewind \d|TTYD_REWIND|turnreplay|[Tt]urn replay|[Ii]nstant replay|"
+                      r"\[companion\] menu|TTYD_COMPANION_VIEW=menu", re.M)
+
+
+def words(value):
+    """every text of a row's value, a pair as KEY=VALUE, a pattern without its backslashes"""
+    if isinstance(value, dict):
+        for k, v in value.items():
+            yield from words(v) if isinstance(v, (dict, list)) else [f"{k}={v}"]
+    elif isinstance(value, list):
+        for v in value:
+            yield from words(v)
+    elif isinstance(value, str):
+        yield value.replace("\\", "")
+
+
+def wants_left_out(s):
+    """the row, or a player of it, asks for one of those: in its lines, its environment, its script (a file's too)"""
+    for g in [s] + list((s.get("online") or {}).get("players") or []):
+        texts = list(words({k: v for k, v in g.items() if k not in ("desc", "groups", "online", "log_must_not", "file_must_not")}))
+        for path in (g.get("input"), g.get("input_pre")):
+            if isinstance(path, str) and os.path.isfile(os.path.join(REPO, path)):
+                texts.append(open(os.path.join(REPO, path), encoding="utf-8").read())
+        if any(LEFT_OUT.search(t) for t in texts):
+            return True
+    return False
+
+
+def scenarios(groups, names, drawn=False):
+    """the headless scenarios, or the drawn ones (all of them, or those in groups / named)"""
     out = []
     for path in sorted(glob.glob(os.path.join(SCENARIOS, "*.json"))):
         name = os.path.splitext(os.path.basename(path))[0]
@@ -66,11 +101,13 @@ def scenarios(groups, names):
         if online is not None:
             # every game headless (an online player's backend defaults to headless); never the real relay
             players = online.get("players") or []
-            headless = online.get("link") != "real" and bool(players) and all(
+            headless = bool(players) and all(
                 p.get("backend", s.get("backend", "headless")) == "headless" for p in players)
+            if online.get("link") == "real":
+                continue
         else:
             headless = s.get("backend") == "headless"
-        if not headless:
+        if headless == drawn or drawn and (wants_left_out(s) or s.get("build")):
             continue
         if names and name not in names:
             continue
@@ -171,7 +208,8 @@ def main():
     ap.add_argument("--versions", default="us", help="us,jp,eu (each needs its -asan build)")
     ap.add_argument("--groups", help="only scenarios in these groups (comma-separated)")
     ap.add_argument("--scenarios", help="only these scenarios (comma-separated)")
-    ap.add_argument("--jobs", type=int, default=4)
+    ap.add_argument("--drawn", action="store_true", help="the drawn scenarios, on the drawn checked build")
+    ap.add_argument("--jobs", type=int, help="games at once (default 4, --drawn 3)")
     ap.add_argument("--tree", default=REPO, help="the checkout whose -asan builds are run")
     ap.add_argument("--name", default="soak-" + datetime.datetime.now().strftime("%Y%m%d-%H%M"))
     ap.add_argument("--undrawn", action="store_true", help="every other round with TTYD_TEST_UNDRAWN=1 (a phone's)")
@@ -183,14 +221,16 @@ def main():
 
     groups = [g for g in (a.groups or "").split(",") if g]
     names = [n for n in (a.scenarios or "").split(",") if n]
-    picked = scenarios(groups, names)
+    kind = "aurora" if a.drawn else "headless"
+    a.jobs = a.jobs or (3 if a.drawn else 4)
+    picked = scenarios(groups, names, a.drawn)
     if not picked:
-        print("asan_soak: NOT DONE: no headless scenario selected")
+        print(f"asan_soak: NOT DONE: no {'drawn' if a.drawn else 'headless'} scenario selected")
         return 2
     versions = [v for v in a.versions.split(",") if v]
     missing = []
     for v in versions:
-        exe = os.path.join(a.tree, f"build-pc-{v}-headless{SUFFIX}", f"ttyd-{v}" + (".exe" if os.name == "nt" else ""))
+        exe = os.path.join(a.tree, f"build-pc-{v}-{kind}{SUFFIX}", f"ttyd-{v}" + (".exe" if os.name == "nt" else ""))
         if not os.path.exists(exe):
             missing.append(exe)
     runtime = clang_runtime()
@@ -202,11 +242,13 @@ def main():
             print(f"  (not built yet: {m})")
         return 0
     if missing:
-        print("asan_soak: NOT DONE: build it first (cmake --preset headless-asan-<version>, or hbsan.sh):\n  " + "\n  ".join(missing))
+        print(f"asan_soak: NOT DONE: build it first (cmake --preset {kind}-asan-<version>, or hbsan.sh):\n  " + "\n  ".join(missing))
         return 2
 
     env = dict(os.environ)
     env["TESTPASS_HEADLESS_SUFFIX"] = SUFFIX
+    if a.drawn:
+        env["TESTPASS_AURORA_SUFFIX"] = SUFFIX
     if runtime and os.name == "nt":
         env["PATH"] = runtime + os.pathsep + env.get("PATH", "")
     # ASan: stop at the first error (the scenario fails), no leak checks (the game never frees its arenas);
@@ -225,7 +267,7 @@ def main():
     while time.time() < deadline and (not a.rounds or n < a.rounds):
         n += 1
         run = f"{a.name}-r{n:02d}"
-        cmd = [sys.executable, TESTPASS, "run", *picked, "--run", run, "--backend", "headless",
+        cmd = [sys.executable, TESTPASS, "run", *picked, "--run", run, *([] if a.drawn else ["--backend", "headless"]),
                "--versions", ",".join(versions), "--jobs", str(a.jobs), "--tree", a.tree,
                "--timeout-scale", str(a.timeout_scale)]
         undrawn = a.undrawn and n % 2 == 0

@@ -1,0 +1,51 @@
+{
+ "desc": "Paper Mario 64's soundtrack and save states: saved in a room while its song plays, loaded in the same room and from another room with another song; the room's song is heard after each",
+ "groups": [
+  "audio"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_MUSIC_LOG": 1,
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_PM64_ROM": "{pm64rom}",
+  "TTYD_PM64_LOG": 1,
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_BUS_BALANCE": 1
+ },
+ "settings": {
+  "sfx_volume": 0,
+  "ambience_volume": 0,
+  "pm64_music": 1
+ },
+ "input": [
+  "until still 900",
+  "wait 400",
+  "state save 1",
+  "wait 300",
+  "state load 1",
+  "wait 400",
+  "practice warp hei_00",
+  "wait_map hei_00 1200",
+  "until still 900",
+  "wait 400",
+  "state load 1",
+  "wait 600",
+  "end"
+ ],
+ "log_must": [
+  "\\[savestate\\] Loaded state 1",
+  "^\\[music\\] channel 1 restored: Paper Mario 64: Toad Town$",
+  "^\\[bus-balance\\] music#3\\d: left/right ",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic"
+ ],
+ "timeout": 240
+}

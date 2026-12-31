@@ -1,0 +1,53 @@
+{
+ "desc": "someone who watches the host's game, which closes without a word (nobody else is there to take the room): they are told that it is waited for ('Waiting for <host> to come back...', the wait cut to 20 s here by TTYD_SYNC_HOST_GRACE), then that the host left the room, and where to go. The picture stood still for good before, with no word",
+ "groups": [
+  "online"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "gor_01"
+ },
+ "online": {
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 1400"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_EXIT_FRAMES": 1500
+    }
+   },
+   {
+    "role": "watcher",
+    "input": [
+     "wait 9400"
+    ],
+    "env": {
+     "TTYD_EXIT_FRAMES": 9500,
+     "TTYD_SYNC_WATCH": 1,
+     "TTYD_SYNC_HOST_GRACE": 20,
+     "TTYD_SYNC_END_PICK": "own"
+    },
+    "log_must": [
+     "wait: Waiting for Test Host to come back\\.\\.\\.",
+     "end: Test Host left the room\\.",
+     "end: chose "
+    ],
+    "log_must_not": [
+     "end: You left the room"
+    ]
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false,
+   "linked": false
+  }
+ },
+ "timeout": 400
+}

@@ -1,0 +1,72 @@
+{
+ "desc": "A guest's disc image can't be read (its card or drive went away) as the host's trip takes both to Petalburg: the question with Try again and Quit stands in the guest's game for 12 s. The host is told after a moment that the guest stepped away, never loses it as a game gone silent, and is told that the guest is back once Try again is answered; it waits there until the guest is in the same room with its keys on, whatever pace either game has. Before, the host lost the guest after 8 s without a word",
+ "groups": [
+  "online",
+  "online_aurora"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_SET_fast_travel": "1"
+ },
+ "online": {
+  "link": "relay",
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait_peer coop1 12000",
+     "press_until_control b 1500",
+     "wait 300",
+     "travel 1",
+     "wait_map nok_00 3000",
+     "wait_peer room 6000",
+     "wait_peer free 6000",
+     "where",
+     "wait_peer !here 6000",
+     "wait 60"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_EXIT_FRAMES": 60000,
+     "TTYD_MIX_BACKENDS": 1
+    },
+    "log_must": [
+     "co-op: player 2 stepped away",
+     "co-op: player 2 is back"
+    ],
+    "log_must_not": [
+     "net: connection to a player lost \\(quiet\\)",
+     "\\] f[0-9]+ end: "
+    ]
+   },
+   {
+    "role": "guest",
+    "backend": "offscreen",
+    "input": [
+     "wait_map nok_00 8000",
+     "wait 1800",
+     "where"
+    ],
+    "env": {
+     "TTYD_EXIT_FRAMES": 12000,
+     "TTYD_DISC_FAIL": "nok_00/d:1",
+     "TTYD_DISC_ANSWER": "again:12"
+    },
+    "log_must": [
+     "(?s)\\[disc\\] can't read [^\\n]*nok_00/d.*co-op: this player steps away.*\\[disc\\] Try again \\(test\\)",
+     "co-op: this player is back"
+    ],
+    "log_must_not": [
+     "\\] f[0-9]+ end: "
+    ]
+   }
+  ]
+ },
+ "timeout": 600
+}

@@ -1,0 +1,92 @@
+{
+ "desc": "The host and a guest are in a raid's fight as somebody comes into the room to watch: their game is told of the raid, goes into the boss's room with its rules, comes into the fight under way, catches up with it behind the curtain and follows it to its end. Before, it stood in the dark room for the whole fight: it had no such enemy. It is paid nothing and has won nothing. At 60 frames a second: with every game as fast as it can go, nobody catches up",
+ "groups": [
+  "online",
+  "online_aurora"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "150",
+  "TTYD_PARTY": "1,2",
+  "TTYD_GOD": 1,
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_AUTO_BATTLE_TURNS": 200,
+  "TTYD_GOD_POWER": 2,
+  "TTYD_LABS": "online_party,raid_v2,online_watch",
+  "TTYD_RESULTS_PICK": "leave",
+  "TTYD_EXIT_FRAMES": 24000
+ },
+ "online": {
+  "link": "relay",
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait_peer coop 6000",
+     "wait 17000"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_TOGETHER_PICK": "1500:raid"
+    },
+    "log_must": [
+     "raid: player 3 came to watch it: told",
+     "battle \\d+: player 3 joins it under way at frame \\d+, as a watcher"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait 18000"
+    ],
+    "log_must": [
+     "\\[raid\\] the host started one: joining"
+    ]
+   },
+   {
+    "role": "watcher",
+    "input": [
+     "wait_peer here2 20000",
+     "wait_seq 4 9000",
+     "until catching up 3000",
+     "until caught up 20000",
+     "wait 120  # dwell",
+     "shot watch_fight",
+     "wait 10500"
+    ],
+    "env": {
+     "TTYD_SYNC_WATCH": 1,
+     "TTYD_SYNC_AT": 6000
+    },
+    "expect_shots": [
+     "watch_fight"
+    ],
+    "log_must": [
+     "\\[raid\\] the host started one: joining",
+     "battle \\d+: joining it under way \\(player 1 at frame \\d+\\), as a watcher",
+     "battle \\d+: caught up behind the curtain in \\d{1,5} ms",
+     "\\[raid\\] won: week \\d+"
+    ],
+    "log_must_not": [
+     "fighting alone",
+     "black before the fight: let go, no battle came",
+     "\\[results\\] raid\\..*a new best",
+     "\\[raid\\] reviews: .*[1-9]\\d* coins",
+     "this watcher's battle ends, as run away"
+    ]
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false
+  },
+  "pace": 60
+ },
+ "timeout": 1200
+}

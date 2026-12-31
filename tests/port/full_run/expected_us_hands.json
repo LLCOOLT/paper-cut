@@ -13,9 +13,9 @@
    "TTYD_P1_PRESS": "a@ac,left+full@acstart..zone",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "b8194f26db63ea7e",
-  "frames": 67245,
-  "inputs": "e12eaf9ad5e16b80",
+  "fingerprint": "7f97b2a65aa62377",
+  "frames": 55455,
+  "inputs": "ea2558d72f282438",
   "map": "aji_16",
   "story": 57
  }

@@ -1,0 +1,65 @@
+{
+ "desc": "After warp_of_file4: File 4 loaded from the file select has its own records, without the badge won in the save warp made of it",
+ "groups": [
+  "saves",
+  "save_safety",
+  "records"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "user_from": "warp_of_file4",
+ "settings": {
+  "skip_intro": 1,
+  "achievements": 1,
+  "background_input": 1
+ },
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 12000
+ },
+ "input": [
+  "wait_seq 1 4800",
+  "press_until_seq start 6 1200",
+  "wait 420",
+  "press right",
+  "wait 90",
+  "press down",
+  "wait 90",
+  "shot four",
+  "press a",
+  "wait 90",
+  "press a",
+  "wait_seq 2 3000",
+  "press_until_control a 3000",
+  "wait 200",
+  "where",
+  "end"
+ ],
+ "expect_shots": [
+  "four"
+ ],
+ "log_must": [
+  "^\\[s5\\] file 4 loaded",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "\\[input\\] FAIL",
+  "\\[flows\\] FAIL"
+ ],
+ "file_must": {
+  "user/Album/G8ME01/file4.txt": [
+   "^had 131$"
+  ],
+  "user/Save files/USA/record_owners.txt": [
+   "^file4=dd04$"
+  ]
+ },
+ "file_must_not": {
+  "user/Album/G8ME01/file4.txt": [
+   "^had 304$"
+  ]
+ },
+ "timeout": 400
+}

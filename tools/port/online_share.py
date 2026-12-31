@@ -314,9 +314,10 @@ JOIN = {
     "UNION": "either has it", "STORY": "as the player further in {c} has it", "SET": "whole from one player",
     "CLOCK": "each keeps its own; only the other has one: made here too, as long ago on this file's clock", "COUNT": "worked out from its flags",
     "TRACK": "each chapter the further of the two", "AWAY": "both files', but for partners in the party",
-    "OWN": "stays each player's own", "FILE": "stays the file's own",
+    "OWN": "stays each player's own", "FILE": "stays the file's own", "MARK": "stays the file's own, never sent",
 }
-LIVE = {"OWN": "never crosses", "FILE": "never crosses", "COUNT": "worked out again by each game", "TRACK": "only ever up",
+LIVE = {"OWN": "never crosses", "FILE": "never crosses", "MARK": "never crosses",
+        "COUNT": "worked out again by each game", "TRACK": "only ever up",
         "CLOCK": "made in one: made in the other too, now on its own clock"}
 
 

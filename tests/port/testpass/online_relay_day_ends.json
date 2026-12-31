@@ -71,7 +71,9 @@
   },
   "relay_consts": {
    "JOIN_ADVANCE": 0,
-   "NEW_SHARE": 1
+   "NEW_SHARE": 1,
+   "HARD_SHARE": 1,
+   "FAST_FROM": 1
   }
  },
  "timeout": 600

@@ -19,6 +19,7 @@
   "companion button a",
   "wait 90",
   "companion shot c01_black_page",
+  "wait 30",
   "where",
   "end"
  ],

@@ -14,7 +14,7 @@
    "script": "tools/port/relay_http_standin.py",
    "args": [
     "--port",
-    "38461",
+    "{aport}",
     "--seconds",
     "600",
     "--fill",
@@ -27,15 +27,16 @@
   "TTYD_MAP": "gor_01",
   "TTYD_AUTO_TEXT": 1,
   "TTYD_STORY": "405",
-  "TTYD_RELAY_HTTP": "http://127.0.0.1:38461",
+  "TTYD_RELAY_HTTP": "http://127.0.0.1:{aport}",
   "TTYD_BOARD_POST_TEST": "0:20000",
   "TTYD_PAUSE_ROW": "Modes/Runs/See the board",
   "TTYD_EXIT_FRAMES": 3000
  },
  "input": [
   "wait 400",
+  "wait_live 3600",
   "shot clip_start",
-  "press start",
+  "press_until_menu start 600",
   "wait 60",
   "press_until_tab right settings 600",
   "wait 20",
@@ -64,7 +65,7 @@
  ],
  "file_must": {
   "user/relay_standin.log": [
-   "POST /board\\?board=bossrush-mid&game=G8ME01&v=\\S+&frames=20000 -> 200 ok [0-9a-f]{12} 2",
+   "POST /board\\?board=bossrush-mid&game=G8ME01&v=\\S+&frames=20000&name=Test%20Runner -> 200 ok [0-9a-f]{12} 2",
    "GET /board\\?board=bossrush-mid&game=G8ME01&v=\\S+ -> 200 board 4"
   ]
  },

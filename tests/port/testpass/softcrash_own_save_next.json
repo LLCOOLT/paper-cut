@@ -1,0 +1,33 @@
+{
+ "desc": "A save of the player's own after the last crash-safe snapshot, quick resume and autosave off (2 of 2): Continue from a few minutes ago loads the snapshot at once; before, it asked first, as if another device had made the save on the card",
+ "groups": [
+  "platform",
+  "recovery",
+  "softcrash",
+  "saves"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "user_from": "softcrash_own_save_crash",
+ "settings": {
+  "quick_resume": 0,
+  "autosave": 0,
+  "crash_safe_resume": 1
+ },
+ "env": {
+  "TTYD_RECOVERY_TEST": "snap:60",
+  "TTYD_EXIT_FRAMES": 1500
+ },
+ "log_must": [
+  "^\\[recovery\\] continue from a snapshot: crashsafe_G8ME01_1\\.gci as file 1",
+  "^\\[warp\\] save crashsafe_G8ME01_1\\.gci"
+ ],
+ "log_must_not": [
+  "this device didn't make: asked before the snapshot",
+  "not loaded by itself"
+ ],
+ "timeout": 180,
+ "new": true
+}

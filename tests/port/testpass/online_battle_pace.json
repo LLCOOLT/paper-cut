@@ -1,5 +1,5 @@
 {
- "desc": "A shared battle at an even pace (PORT_ONL_BATTLE): the guest's link is down 20 seconds in the middle of it. Its game plays the steps it missed behind a closed curtain that says so (Catching up with the battle...), never racing in view, and its player then plays their turns at play speed; nobody waits for an outcome over 8 seconds. Offscreen: a headless game doesn't draw, nor go faster",
+ "desc": "A shared battle at an even pace (PORT_ONL_BATTLE): the guest's link is down 20 seconds in the middle of it. Its game plays the steps it missed behind a closed curtain that says so (Catching up with the battle...), never racing in view, and its player then plays their turns at play speed; nobody waits for an outcome over 8 seconds. Offscreen: a headless game doesn't draw, nor go faster. At 60 frames a second: as fast as they can go, the host had fought the whole battle within the 20 seconds",
  "groups": [
   "online",
   "online_aurora",
@@ -72,7 +72,8 @@
   ],
   "check": {
    "battle_ended": true
-  }
+  },
+  "pace": 60
  },
  "timeout": 540
 }

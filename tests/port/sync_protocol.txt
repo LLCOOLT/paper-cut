@@ -1,5 +1,5 @@
 # tools/port/sync_protocol.py's record: the online protocol and its messages' layout digest
 protocol 14
-layout 7c0e5acd59dfe653
+layout b8fd4e7e31a13e0e
 hub-protocol 1
 hub-layout 6d8587a2de7e88ed

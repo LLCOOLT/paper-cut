@@ -1,0 +1,109 @@
+{
+ "desc": "online co-op, both games with Super Paper Mario linked: the host has Tippi in Goombella's place already as the guest joins, whose own file has no Pixl out, its Pixls switch off and \"Pixl moves\" on TTYD. It is let in (before: \"Pixls are on in one game only\", though both had the disc), takes the host's switch and moves for the session, and both fight one battle with Tippi in it. Every mix of disc, switch, moves and who is out: pixls_join_test, battle_watch_test",
+ "groups": [
+  "online",
+  "coop",
+  "lab_spm_pixl_party"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "env": {
+  "TTYD_GOD": 1,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_MAP": "hei_03",
+  "TTYD_STORY": 405,
+  "TTYD_PARTY": "1,2,3,4,5,6,7",
+  "TTYD_SYNC_BATTLE_LOG": 1,
+  "TTYD_EXIT_FRAMES": 14000,
+  "TTYD_SPM_SOURCE": "{spmdisc}"
+ },
+ "online": {
+  "players": [
+   {
+    "role": "host",
+    "backend": "offscreen",
+    "settings": {
+     "pixls": 1,
+     "pixl_moves": 1,
+     "spm_pixl_met_all": 1,
+     "spm_pixl_join": 0,
+     "spm_pixl_on_1": 1
+    },
+    "input": [
+     "wait_peer here 6000",
+     "wait_peer field 4000",
+     "wait 600",
+     "battle 4",
+     "wait_seq 4 3000",
+     "until battle menu 2400",
+     "shot host_battle",
+     "wait_seq 2 12000",
+     "wait 300",
+     "where"
+    ],
+    "log_must": [
+     "TTYD_SPM_SOURCE: linked",
+     "\\[spm\\] Pixl Tippi: in battle in partner 1's place",
+     "both games load the battle",
+     "the shared battle ends .back in the field"
+    ],
+    "log_must_not": [
+     "watches it from the field"
+    ],
+    "env": {
+     "TTYD_SYNC_HOST": null,
+     "TTYD_SYNC_PORT": "{port}",
+     "TTYD_SYNC_MENU_HOST_AT": "1500:address"
+    }
+   },
+   {
+    "role": "guest",
+    "backend": "offscreen",
+    "settings": {
+     "pixls": 0,
+     "pixl_moves": 0,
+     "spm_pixl_met_all": 1,
+     "spm_pixl_join": 0,
+     "spm_pixl_on_1": 0
+    },
+    "input": [
+     "wait_peer field 9000",
+     "wait_seq 4 9000",
+     "until battle menu 2400",
+     "shot guest_battle",
+     "wait_seq 2 12000",
+     "wait 300",
+     "where"
+    ],
+    "log_must": [
+     "TTYD_SPM_SOURCE: linked",
+     "settings: pixls=1, the host's, for the session \\(this player's own: 0",
+     "settings: pixl_moves=1, the host's, for the session \\(this player's own: 0",
+     "net: only the Pixls differ",
+     "\\[spm\\] Pixl Tippi: in battle in partner 1's place",
+     "both games load the battle"
+    ],
+    "log_must_not": [
+     "watches it from the field",
+     "this battle alone"
+    ]
+   }
+  ],
+  "check": {
+   "linked": true,
+   "progress": false,
+   "drift": false,
+   "battle_ended": true
+  }
+ },
+ "log_must_not": [
+  "net: refused:",
+  "OSPanic",
+  "\\bassert"
+ ],
+ "timeout": 600
+}

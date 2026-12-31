@@ -1,0 +1,48 @@
+{
+ "desc": "Day and night in battles (GitHub #158): win_00's battle stage at night, readable, its HUD as ever",
+ "groups": [
+  "daynight"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_MAP": "win_00",
+  "TTYD_STORY": 405,
+  "TTYD_EXIT_FRAMES": 4000
+ },
+ "settings": {
+  "daynight": 1,
+  "widescreen": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "background_input": 1
+ },
+ "input": [
+  "setting daynight_test_hour 93",
+  "press_until_control b 3000",
+  "wait 60",
+  "shot field",
+  "battle 0",
+  "until battle menu mario 1800",
+  "wait 20",
+  "shot battle",
+  "end"
+ ],
+ "expect_shots": [
+  "field",
+  "battle"
+ ],
+ "log_must": [
+  "^\\[daynight\\] 23:00 in win_00: a battle, at the hour of the room it is fought from$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "(?i)validation error",
+  "(?i)device lost",
+  "\\*\\*\\* crash"
+ ],
+ "timeout": 300
+}

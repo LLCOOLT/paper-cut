@@ -29,7 +29,7 @@ LANG = os.path.join(ROOT, "port", "assets", "lang")
 
 # highlights that are fixes only
 NO_PAGE = {
-    "No more crashes at choices, and iPhone plays EU and JP discs.",
+    "The Super Hammer lesson can be finished again.",
 }
 
 STRING = r'"(?:[^"\\]|\\.)*"'

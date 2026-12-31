@@ -1,0 +1,75 @@
+{
+ "desc": "Restart and record a run from the Start menu (Modes, Leaderboards): the program started records from where he was with the board's run armed. The board's number was set after the restart had ended this program, so the run was a plain recording that no board took",
+ "groups": [
+  "modes",
+  "boards",
+  "restart_keeps"
+ ],
+ "backend": "offscreen",
+ "user_gen": [
+  {
+   "script": "tools/port/relay_http_standin.py",
+   "args": [
+    "--port",
+    "{aport}",
+    "--seconds",
+    "600",
+    "--fill",
+    "bossrush-mid=3"
+   ],
+   "dest": "relay_standin.log"
+  }
+ ],
+ "user_files": [
+  "tests/port/upgrade/0.4.1/card1.gci>USA/Card A/01-G8ME-mariost_save_file.gci"
+ ],
+ "settings": {
+  "quick_resume": 1
+ },
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_RELAY_HTTP": "http://127.0.0.1:{aport}",
+  "TTYD_RESTART_WAIT": 1,
+  "TTYD_REPLAY_FRAMES": "600",
+  "TTYD_REPLAY_EXIT": "1",
+  "TTYD_PAUSE_ROW": "Modes/Runs/Restart and record a run",
+  "TTYD_EXIT_FRAMES": 12000
+ },
+ "input": [
+  "wait 300",
+  "save",
+  "wait 300",
+  "wait_live 3600",
+  "press_until_menu start 600",
+  "wait 60",
+  "press_until_tab right settings 600",
+  "wait 20",
+  "press a",
+  "wait 60",
+  "shot row",
+  "press a",
+  "wait 20",
+  "press a",
+  "wait 600",
+  "end"
+ ],
+ "expect_shots": [
+  "row"
+ ],
+ "log_must": [
+  "\\[pause\\] row 'Modes/Runs/Restart and record a run': the cursor on it",
+  "(?s)^\\[restart\\] .* \\(replay\\).*^\\[boards\\] run armed: bossrush-mid$.*^\\[replay\\] recording from a save$",
+  "^\\[restart\\] the program started ended \\(0\\)"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "^\\[restart\\] not restarted"
+ ],
+ "timeout": 300,
+ "versions": [
+  "us"
+ ],
+ "new": true
+}

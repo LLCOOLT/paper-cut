@@ -9444,8 +9444,8 @@ How see-through the on-screen controls are.
 How sharp textures look in the distance; sharper can shimmer as the camera moves.
 大 别说 是出关 这 真 由 个想给; 分世 种 之产 他 由 会会 重问.
 
-How sharp the 3D picture is: higher is crisper but works the graphics card harder. Auto matches the window.
-大 别说 由 3行 上些 北: 一那 北 最人 理 之两 由 者万东 过 从以. 万 走作 由 小到.
+How sharp the 3D picture is: higher is crisper but works the graphics card harder. Auto matches the window (less on phones and tablets).
+大 别说 由 3行 上些 北: 一那 北 最人 理 之两 由 者万东 过 从以. 万 走作 由 小到 (中 人 文外 师 的己).
 
 How should the story's fights play?
 大 万来 由 书时'电 作上 方?

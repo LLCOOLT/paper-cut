@@ -9,6 +9,9 @@ and a second player ("Luigi", another game) whose finds the slot receives.
                        [--missing LOC,LOC,...]        the slot's locations not checked yet
                        [--checked LOC,...]            and checked
                        [--placements LOC:ITEM:PLAYER,...]  what LocationScouts finds (others: Luigi's item 1)
+                       [--own-back]                   the slot's own items at its checked places are among what it has
+                                                      received, first of all, and one it finds is sent back to it, with
+                                                      its place, as the real server does
                        [--slot-data JSON] [--seconds N] [--spawn]
                        [--deathlink-after S]          a DeathLink from Luigi S seconds after the slot connects
                        [--deathlink-from set]         ... S seconds after its first Set instead (the game in a
@@ -104,6 +107,10 @@ class Room:
             if p.strip():
                 loc, item, player = (int(x) for x in p.split(":"))
                 self.placements[loc] = (item, player)
+        # all it has received, in order (--own-back: its own finds with their places)
+        self.got = [self.network_item(self.placements[loc][0], loc, 1) for loc in self.checked
+                    if a.own_back and self.placements.get(loc, (1, 2))[1] == 1]
+        self.got += [self.network_item(i, 1, 2) for i in self.items]
         self.slot_data = json.loads(a.slot_data)
         self.clients = set()
         self.first = asyncio.Event()  # (a client has been here)
@@ -131,8 +138,7 @@ class Room:
                                   "checksum": "standin"}}}
 
     def received(self, index=0):
-        return {"cmd": "ReceivedItems", "index": index,
-                "items": [self.network_item(i, 1, 2) for i in self.items[index:]]}
+        return {"cmd": "ReceivedItems", "index": index, "items": self.got[index:]}
 
     def hint(self):
         """A hint about the first of the slot's places still missing (its placement, else Luigi's item 1)."""
@@ -153,7 +159,8 @@ class Room:
             if not arg.isdigit():
                 return [{"cmd": "PrintJSON", "type": "CommandResult", "data": [{"text": f"No item named {arg}."}]}]
             self.items.append(int(arg))
-            index = len(self.items) - 1
+            self.got.append(self.network_item(int(arg), 1, 2))
+            index = len(self.got) - 1
             return [{"cmd": "ReceivedItems", "index": index, "items": [self.network_item(int(arg), -1, 1)]},
                     {"cmd": "PrintJSON", "type": "ItemCheat", "receiving": 1,
                      "item": self.network_item(int(arg), -1, 1),
@@ -186,7 +193,7 @@ class Room:
                 connected["slot_data"] = self.slot_data
             connected["hint_points"] = 10
             # (as the real server: a slot that has received nothing is told nothing about items)
-            return [connected] + ([self.received(0)] if self.items else []) + [
+            return [connected] + ([self.received(0)] if self.got else []) + [
                     {"cmd": "PrintJSON", "type": "Join", "data": [{"text": f"{self.a.slot} has joined."}]}]
         if name == "Get":
             # (as the real server: every key asked for, null for one never set. The client's keepalive asks for none;
@@ -203,10 +210,13 @@ class Room:
         if name == "LocationChecks":
             replies = []
             for loc in cmd.get("locations", []):
+                item, player = self.placements.get(loc, (1, 2))
                 if loc in self.missing:
                     self.missing.remove(loc)
                     self.checked.append(loc)
-                item, player = self.placements.get(loc, (1, 2))
+                    if self.a.own_back and player == 1:
+                        self.got.append(self.network_item(item, loc, 1))
+                        replies.append(self.received(len(self.got) - 1))
                 replies.append({"cmd": "PrintJSON", "type": "ItemSend", "receiving": player,
                                 "item": self.network_item(item, loc, 1),
                                 "data": [{"type": "player_id", "text": "1"}, {"text": " found "},
@@ -225,7 +235,7 @@ async def serve(a):
         second = Room(a)
         second.seed_name = a.second_room
         second.missing += second.checked
-        second.items, second.checked = [], []
+        second.items, second.checked, second.got = [], [], []
         rooms.append(second)
     quit_asked = asyncio.Event()
 
@@ -342,6 +352,7 @@ def main():
     ap.add_argument("--missing", default="")
     ap.add_argument("--checked", default="")
     ap.add_argument("--placements", default="")
+    ap.add_argument("--own-back", action="store_true")
     ap.add_argument("--slot-data", default='{"goal": 1, "remote_items": 0, "death_link": 0}')
     ap.add_argument("--seconds", type=float, default=600)
     ap.add_argument("--deathlink-after", type=float, default=0)

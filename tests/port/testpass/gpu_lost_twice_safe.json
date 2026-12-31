@@ -1,0 +1,43 @@
+{
+ "desc": "The graphics device lost twice within ten minutes (TTYD_GPU_LOSE_AT=120,120: in the program started again too): the second time a box asks first (answered by TTYD_GPU_LOST_PRESS=safe), so a card that keeps failing never starts the game round and round; Safe graphics is on from the third start, back in the same room",
+ "groups": [
+  "gpu",
+  "platform",
+  "recovery",
+  "release"
+ ],
+ "versions": [
+  "us"
+ ],
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_EXIT_FRAMES": 3000,
+  "TTYD_GPU_LOSE_AT": "120,120",
+  "TTYD_GPU_LOST_PRESS": "safe",
+  "TTYD_RESTART_WAIT": 1
+ },
+ "settings": {
+  "quick_resume": 1
+ },
+ "log_must": [
+  "^\\[gpu lost\\] 1 in a row, the game's place kept: starting again",
+  "^\\[gpu lost\\] 2 in a row, the game's place kept: asking",
+  "^\\[gpu lost\\] pressed \\(test\\): safe",
+  "^\\[gpu lost\\] Safe graphics from the next start",
+  "^\\[gfx\\] safe graphics: ",
+  "^\\[restart\\] the program started ended \\(0\\)"
+ ],
+ "log_must_not": [
+  "FATAL",
+  "\\*\\*\\* crash",
+  "^\\[gpu lost\\] 3 in a row"
+ ],
+ "file_must": {
+  "user/settings.txt": [
+   "safe_graphics=1",
+   "gpu_lost=2"
+  ]
+ },
+ "timeout": 300,
+ "new": true
+}

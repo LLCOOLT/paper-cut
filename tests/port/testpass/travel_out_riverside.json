@@ -1,0 +1,34 @@
+{
+ "desc": "Fast travel out of Riverside Station in chapter 6: it goes through",
+ "groups": [
+  "travel",
+  "travel_story",
+  "release"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "settings": {
+  "fast_travel": 1
+ },
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_MAP": "hom_00",
+  "TTYD_STORY": "325",
+  "TTYD_AREA_RECORD": "{repo}/tests/port/testpass/travel/record_ch8.txt",
+  "TTYD_TRAVEL_TO": "gor_01",
+  "TTYD_TRAVEL_TO_AFTER": "400"
+ },
+ "input": [
+  "wait 1300",
+  "press_until_control a 3000",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "where: map 'gor_01'"
+ ],
+ "timeout": 300
+}

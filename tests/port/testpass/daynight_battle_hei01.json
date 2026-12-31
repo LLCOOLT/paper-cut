@@ -1,5 +1,5 @@
 {
- "desc": "Day and night stays out of battles: Petal Meadows east at night (story 70), then its battle 0 (the stage, its HUD and menus the game's own), the field's night again after",
+ "desc": "Day and night in battles (GitHub #158): Petal Meadows east at night (story 70), then its battle 0: the stage has the night too, a little lighter than the field's, its HUD and menus as ever; at noon the stage is the game's own",
  "groups": [
   "daynight"
  ],
@@ -11,8 +11,7 @@
  "env": {
   "TTYD_MAP": "hei_01",
   "TTYD_STORY": 70,
-  "TTYD_EXIT_FRAMES": 4000,
-  "TTYD_DAYNIGHT_HOUR": "23"
+  "TTYD_EXIT_FRAMES": 4000
  },
  "settings": {
   "daynight": 1,
@@ -22,6 +21,7 @@
   "background_input": 1
  },
  "input": [
+  "setting daynight_test_hour 93",
   "until map ready 1800",
   "wait 60",
   "shot field",
@@ -29,15 +29,23 @@
   "until battle menu mario 1800",
   "wait 20",
   "shot battle",
+  "setting daynight_test_hour 77",
+  "wait 150",
+  "shot battle_dusk",
+  "setting daynight_test_hour 49",
+  "wait 150",
+  "shot battle_noon",
   "end"
  ],
  "expect_shots": [
   "field",
-  "battle"
+  "battle",
+  "battle_dusk",
+  "battle_noon"
  ],
  "log_must": [
   "^\\[daynight\\] 23:00 in hei_01: outdoors, the time of day$",
-  "^\\[daynight\\] 23:00 in hei_01: the game's own$",
+  "^\\[daynight\\] 23:00 in hei_01: a battle, at the hour of the room it is fought from$",
   "^\\[daynight\\] pass drawn \\(depth yes\\)$",
   "^\\[input\\] end$"
  ],

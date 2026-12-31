@@ -1,0 +1,74 @@
+{
+ "desc": "The graphics device lost while the game writes its save file (TTYD_GPU_LOSE_AT=save: the memory card busy): the save is finished first, whole, then the program starts itself again in the same room; the card's file 1 (100 coins before) is the one just saved, both copies of it, and its records stay its own",
+ "groups": [
+  "gpu",
+  "platform",
+  "recovery",
+  "release"
+ ],
+ "versions": [
+  "us"
+ ],
+ "user_gen": [
+  {
+   "script": "tools/port/save_card.py",
+   "args": [
+    "02_frankly,id=aa01"
+   ],
+   "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+  },
+  {
+   "script": "tools/port/save_card.py",
+   "args": [
+    "02_frankly,id=aa01"
+   ],
+   "dest": "start.gci"
+  }
+ ],
+ "env": {
+  "TTYD_LOAD_SAVE": "{out}/user/start.gci",
+  "TTYD_LOAD_SAVE_SLOT": "0",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_GPU_LOSE_AT": "save",
+  "TTYD_RESTART_WAIT": 1,
+  "TTYD_RESTART_SET": "TTYD_EXIT_FRAMES=3000"
+ },
+ "settings": {
+  "quick_resume": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "wait 120",
+  "coins 77",
+  "wait 40",
+  "save",
+  "wait 15000"
+ ],
+ "log_must": [
+  "^\\[input\\] save: slot",
+  "^\\[gpu lost\\] test: the graphics device let go \\(save\\)",
+  "(?s)^\\[gpu lost\\] the memory card is busy: its save finished first.*^\\[gpu lost\\] 1 in a row, the game's place kept: starting again",
+  "^\\[resume\\] written: gor_01, file 1 ",
+  "^\\[warp\\] save resume_G8ME01\\.gci \\(file slot 1\\), as file 1$",
+  "(?s)^\\[restart\\] [^\\n]*\\(quick resume\\).*\\[resume\\] snapshot in gor_01",
+  "^\\[restart\\] the program started ended \\(0\\)"
+ ],
+ "log_must_not": [
+  "FATAL",
+  "\\*\\*\\* crash",
+  "^\\[restart\\] .*this window kept",
+  "quick resume's save not loaded by itself",
+  "can't be read",
+  "damaged",
+  "set aside"
+ ],
+ "save_must": [
+  "^pouch\\.coins: 77$",
+  "^map: gor_01$",
+  "^card copies: the same$"
+ ],
+ "timeout": 300,
+ "new": true
+}

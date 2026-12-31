@@ -11,7 +11,8 @@ his idle animation, and the rows on the right (`port/src/aurora/wardrobe_aurora.
   one press; Luigi has Fire Luigi and Ice Luigi), **Cap and shirt**, **Overalls**, **Outline**, **Costume** (below).
 - **Peach:** **Hairstyle** (Original or Ponytail: her hair tied up as after her
   shower in the X-Naut Fortress, with that scene's smile and blush, wherever
-  she appears; not on the remake look's model).
+  she appears, on the remake's Peach too: her own tied-up clips and hair parts,
+  read from the player's remake files).
 - **Partners**, in the order they join, each with their parts: Goombella's
   Hair and Helmet, Koops's Shell and Hoodie, Flurrie's Hair, Dress and Jewelry
   (her necklace, earrings and bracelets),

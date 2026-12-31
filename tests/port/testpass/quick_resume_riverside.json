@@ -1,0 +1,143 @@
+{
+ "desc": "Continue at Riverside Station: on its platform (hom_00) as the train has stopped, and in its hall (eki_00) with the door unlocked: Mario where he was each time, with control, and the story goes on (312)",
+ "groups": [
+  "saves",
+  "quick_resume"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "user_gen": [
+  {
+   "script": "tools/port/full_run_card.py",
+   "args": [
+    "76_riverside"
+   ],
+   "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+  },
+  {
+   "script": "tools/port/full_run_card.py",
+   "args": [
+    "76_riverside"
+   ],
+   "dest": "start.gci"
+  }
+ ],
+ "env": {
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_GOD": 1,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_STORY_WATCH": 600,
+  "TTYD_GOD_POWER": 2,
+  "TTYD_AUTO_CHOICE": "pc_cj_rows:1",
+  "TTYD_WATCHDOG": 60,
+  "TTYD_LOAD_SAVE": "{out}/user/start.gci",
+  "TTYD_EXIT_FRAMES": 90000
+ },
+ "settings": {
+  "quick_resume": 1,
+  "autosave": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control a 3000",
+  "walk_to a_tobira_5_heya stop 300",
+  "walk_to -220 -40 8",
+  "press a",
+  "wait 30",
+  "press_until_control a 600",
+  "walk_to 370 0 900",
+  "walk_to 380 -100 300",
+  "stick 127 0 30",
+  "press a",
+  "press_until_control a 3000",
+  "walk_to 100 25 600",
+  "walk_to 220 30 300",
+  "walk_to 220 52 120",
+  "walk_to 220 90 6",
+  "press a",
+  "press_until_control a 6000",
+  "walk_to -110 -60 900",
+  "wait 120",
+  "where",
+  "resume_continue",
+  "wait 600",
+  "press_until_control a 6000",
+  "wait 30",
+  "where",
+  "shot platform",
+  "walk_to npc 駅員1 1500",
+  "press a",
+  "press_until_story a 311 6000",
+  "press_until_control a 3000",
+  "walk_to -110 -90 1500",
+  "stick 0 127 18 a",
+  "stick 0 127 4",
+  "stick 0 127 18 a",
+  "stick 0 127 4",
+  "stick 0 127 18 a",
+  "stick 0 127 4",
+  "stick 0 127 18 a",
+  "stick 0 127 4",
+  "walk_to -255 -185 300",
+  "walk_to -260 -160 120",
+  "walk_to -260 -200 6",
+  "wait 10",
+  "press a",
+  "press_until_story a 312 3000",
+  "press_until_control a 3000",
+  "walk_to n_bero_2 600",
+  "press_until_control a 3000",
+  "where",
+  "walk_to 60 0 600",
+  "wait 120",
+  "where",
+  "resume_continue",
+  "wait 600",
+  "press_until_control a 6000",
+  "wait 30",
+  "where",
+  "shot hall",
+  "walk_to e_bero 1500",
+  "press_until_map a eki_01 900",
+  "press_until_control a 3000",
+  "wait 120",
+  "where",
+  "resume_continue",
+  "wait 600",
+  "press_until_control a 6000",
+  "wait 30",
+  "where",
+  "shot stairs",
+  "end"
+ ],
+ "log_must": [
+  "(?s)\\[resume\\] continue: file \\d.*?\\[input\\] where: map 'hom_00'[^\\n]*control 1",
+  "(?s)\\[resume\\] continue: file \\d.*?\\[input\\] where: map 'eki_00'[^\\n]*story 312, [^\\n]*control 1",
+  "(?s)\\[resume\\] continue: file \\d.*?\\[input\\] where: map 'eki_01'[^\\n]*control 1",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "\\[resume\\] continue: no snapshot yet",
+  "OSPanic"
+ ],
+ "log_count": [
+  {
+   "rx": "\\[resume\\] continue: file \\d",
+   "min": 3,
+   "max": 3
+  }
+ ],
+ "allow_failures": [
+  "input",
+  "stuck"
+ ],
+ "timeout": 900,
+ "new": true,
+ "expect_shots": [
+  "platform",
+  "hall",
+  "stairs"
+ ]
+}

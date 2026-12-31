@@ -1,0 +1,38 @@
+{
+ "desc": "120 frames a second on the real clock with the in-between frames' measure thrown far off (as a skipped scene or a long hitch left it, GitHub #156): after sixty left out in a row one is drawn and measured anew, and they go on",
+ "groups": [
+  "perf",
+  "pacing",
+  "gh156"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_FAST": null,
+  "TTYD_FPS_LOG": 1,
+  "TTYD_WATCHDOG": 120,
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_TEST_DRAW_EST": "187@700"
+ },
+ "settings": {
+  "framerate": "120",
+  "resolution": 1
+ },
+ "input": [
+  "wait 700",
+  "end"
+ ],
+ "timeout": 200,
+ "log_must": [
+  "^\\[pacing\\] test: the measure set to 187 ms",
+  "^\\[pacing\\] in-between frames measured again: [\\d.]+ ms to draw one, not 187\\.\\d$",
+  "measured again[\\s\\S]*\\n\\[pacing\\] game [\\d.]+ frames/s, drawn [\\d.]+/s, in-between [1-9]",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic"
+ ]
+}

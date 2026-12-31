@@ -15,7 +15,7 @@
    "args": [
     "--spawn",
     "--port",
-    "38411",
+    "{aport}",
     "--seconds",
     "900",
     "--chat",
@@ -45,7 +45,7 @@
   "TTYD_GOD": 1,
   "TTYD_AUTO_TEXT": 1,
   "TTYD_EXIT_FRAMES": 150000,
-  "TTYD_CROWD_SERVER": "ws://127.0.0.1:38411",
+  "TTYD_CROWD_SERVER": "ws://127.0.0.1:{aport}",
   "TTYD_CROWD_CHANNEL": "papercuttest"
  },
  "input": [
@@ -69,7 +69,7 @@
   "shows": "a battle at its command menu -> viewers' commands taken one per cooldown, each done by the crowd and named over the picture"
  },
  "log_must": [
-  "^\\[crowd\\] stand-in server: ws://127\\.0\\.0\\.1:38411/twitch$",
+  "^\\[crowd\\] stand-in server: ws://127\\.0\\.0\\.1:{aport}/twitch$",
   "^\\[crowd\\] status: Connecting to #papercuttest\\.\\.\\.$",
   "^\\[crowd\\] status: Reading the chat of #papercuttest\\.$",
   "^\\[crowd\\] heard !(gift|star|cheer|bingo|join) from (giftfan|starfan|cheerfan|bingofan|joinfan) \\(cooldown 5 s, harmful 0\\)",

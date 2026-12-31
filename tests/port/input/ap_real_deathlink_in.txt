@@ -1,0 +1,13 @@
+# Archipelago against a REAL server, DeathLink in (tests/port/testpass/ap_real_deathlink_in.json,
+# ap_real_multi2_ttyd_papercut.json): the peer
+# (tools/port/ap_real_peer.py) is started by "where have 1", Mario in the field with control (started as he
+# connected, its DeathLink came while a loaded machine was still starting the game), and the game waits for the
+# Game Over it brings, not for a time. After it nothing is pressed: the title.
+wait 120
+press_until_control a 3000
+where have 1                  # (the peer's cue)
+wait_seq 5 60000             # the Game Over
+wait 2400                     # (a DeathLink of his own sent back would be in the log)
+where items
+wait 600
+end

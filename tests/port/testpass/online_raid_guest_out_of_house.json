@@ -1,0 +1,94 @@
+{
+ "desc": "each in their own game: the host starts a raid while the guest is inside Mario's house; told so, the guest steps out and joins; after the raid they stand in the yard and can walk",
+ "groups": [
+  "online",
+  "online_aurora",
+  "online_files",
+  "raid"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1,2",
+  "TTYD_GOD": 1,
+  "TTYD_EXIT_FRAMES": 60000,
+  "TTYD_LABS": "online_own,online_party,tattles_plus,-trophy_shelf",
+  "TTYD_SET_lab_online_own": "1",
+  "TTYD_GOD_POWER": 4,
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_AUTO_BATTLE_TURNS": 150,
+  "TTYD_RESULTS_PICK": "leave"
+ },
+ "online": {
+  "pace": 60,
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait_peer battle 14000",
+     "wait_peer field 50000",
+     "wait 900"
+    ],
+    "env": {
+     "TTYD_MAP": "gor_01",
+     "TTYD_SYNC_PICK": -1,
+     "TTYD_RAID_TEST": "1",
+     "TTYD_RAID_SOLO": "1"
+    },
+    "log_must": [
+     "raid: started here",
+     "\\[raid\\] won: week"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait_seq 2 3000",
+     "press_until_control b 3000",
+     "wait 30",
+     "walk_to 165 -15 300",
+     "walk_to 95 -85 300",
+     "walk_to A_ie_door stop 300",
+     "press a",
+     "wait 180",
+     "press_until_control b 900",
+     "where",
+     "wait_peer !map=gor_01 6000",
+     "wait 120",
+     "walk_to A_ie_door stop 300",
+     "press a",
+     "wait_seq 4 6000",
+     "wait_seq 2 50000",
+     "press_until_control a 6000",
+     "wait 600 # (the raid's results, over the yard: auto text goes on to the Modes page)",
+     "press_until_control b 3000",
+     "wait 60",
+     "walk_to 95 -40 300",
+     "where"
+    ],
+    "env": {
+     "TTYD_MAP": "aaa_00"
+    },
+    "log_must": [
+     "raid: the host started one, but this player isn't free[\\s\\S]*\\[raid\\] the host started one: joining",
+     "\\[raid\\] back at .* in aaa_00",
+     "\\[raid\\] back at .* in aaa_00[\\s\\S]*\\[input\\] where: map 'aaa_00', .*control 1,"
+    ],
+    "log_must_not": [
+     "not joined"
+    ]
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false,
+   "linked": true
+  }
+ },
+ "timeout": 900
+}

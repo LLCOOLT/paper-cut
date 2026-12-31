@@ -13,6 +13,7 @@
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
+import zlib from "node:zlib";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -73,7 +74,8 @@ const seedAt = args.indexOf("--seed");
 const seedFile = seedAt >= 0 ? args[seedAt + 1] : null;
 
 const mod = await import(pathToFileURL(worker).href);
-const env = {};
+// (the builds a test runs name themselves dev: no release, so the worker keeps boards for it only when told)
+const env = { RELAY_BOARD_VERSIONS: "dev" };
 for (const [binding, cls] of [["NOTES", "Notes"], ["ECHOES", "Echoes"], ["BOARDS", "Board"], ["DAILY", "Daily"],
                               ["RAID", "Raid"], ["BINGO", "Bingo"], ["LOBBY", "Lobby"], ["MAIL", "Mail"]]) {
   if (typeof mod[cls] === "function") {
@@ -90,7 +92,7 @@ async function through(method, pathAndQuery, body, address) {
   const res = await mod.default.fetch(new Request("https://relay" + pathAndQuery, init), env, ctx);
   const bytes = Buffer.from(await res.arrayBuffer());
   const first = bytes.toString("utf8").split("\n")[0].slice(0, 80);
-  console.log(`[relay-standin] ${method} ${pathAndQuery.split("&name=")[0]} -> ${res.status} ${first}`);
+  console.log(`[relay-standin] ${method} ${pathAndQuery} -> ${res.status} ${first}`);
   return { res, bytes };
 }
 
@@ -106,8 +108,8 @@ if (seedFile !== null) {
 }
 
 // --fill BOARD=N: the first time a game asks for leaderboard BOARD (any disc and version: the game's own), N
-// others' runs are put on it first, each from an address of its own (a replay's first byte 0x78, as the worker
-// asks), 5, 6, 7... minutes long
+// others' runs are put on it first, each from an address of its own (its replay unpacks as a game's does, to no
+// replay), 5, 6, 7... minutes long
 const fills = new Map();
 for (let i = 0; i < args.length; i++) {
   if (args[i] === "--fill" && i + 1 < args.length) {
@@ -142,7 +144,7 @@ async function fillFirst(pathAndQuery) {
     return;
   }
   filled.add(key);
-  const replay = Buffer.concat([Buffer.from([0x78]), Buffer.alloc(63, 1)]);
+  const replay = zlib.deflateSync(Buffer.alloc(256, "not a replay "));
   for (let i = 0; i < fills.get(board); i++) {
     const q = new URLSearchParams(url.searchParams);
     q.set("frames", String((5 + i) * 3600));
@@ -154,11 +156,21 @@ async function fillFirst(pathAndQuery) {
 // --no-logic: a relay from before the boards by logic, which never looks at the word
 const noLogic = args.includes("--no-logic");
 
+// --slow PATH=SECONDS: every answer to a request whose path begins so comes that much later
+const slowAt = args.indexOf("--slow");
+const [slowPath, slowSeconds] = slowAt >= 0 ? args[slowAt + 1].split("=") : ["", "0"];
+
 let fillChain = Promise.resolve();
 const server = http.createServer((req, res) => {
   const chunks = [];
   req.on("data", (c) => chunks.push(c));
   req.on("end", async () => {
+    if (req.url === "/standin-quit") {
+      // (testpass.py, a row with {aport} has ended: gone now, not at its --seconds)
+      res.writeHead(200, { "content-length": "0", connection: "close" });
+      res.end(() => process.exit(0));
+      return;
+    }
     try {
       if (noLogic) {
         req.url = req.url.replace(/([?&])logic=[^&]*&?/, "$1").replace(/[?&]$/, "");
@@ -170,6 +182,9 @@ const server = http.createServer((req, res) => {
       await fill;
       const body = chunks.length > 0 ? Buffer.concat(chunks) : undefined;
       const { res: answer, bytes } = await through(req.method, req.url, body, "127.0.0.1");
+      if (slowPath !== "" && req.url.startsWith(slowPath)) {
+        await new Promise((r) => setTimeout(r, Number(slowSeconds) * 1000));
+      }
       const headers = {};
       answer.headers.forEach((v, k) => (headers[k] = v));
       headers["content-length"] = String(bytes.length);

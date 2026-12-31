@@ -1,5 +1,5 @@
 {
- "desc": "Co-op: player 2's B beside one of Petal Meadows' timer switches (hei_00's sw_1, before the Sun and Moon Stones, story 24) does not open the way to Hooktail Castle: the pair is a puzzle for Mario and Koops (a hit within the time on both), so a co-op character's B never hits one of a timer switch's pair, and the story stays where it was (Cherry, Discord 2026-11-19: the castle's pipe and Shhwonk Fortress's quiz pipe open early, Koops never joins). Mario stands on sw_1's own bank, west of it (-70 27 0, on the floor, at 25-27 there: at y 10 he started under it and fell into the pit below, and -25 0 70 is over the pit in front; a fall takes him back to where he came in, since the room starts at its way in), and player 2 walks the partner a step right, to the switch.",
+ "desc": "Co-op: player 2's B beside one of Petal Meadows' timer switches (hei_00's sw_1, before the Sun and Moon Stones, story 24) does not open the way to Hooktail Castle: the pair is a puzzle for Mario and Koops (a hit within the time on both), so a co-op character's B never hits one of a timer switch's pair, and the story stays where it was (Cherry, Discord 2026-11-19: the castle's pipe and Shhwonk Fortress's quiz pipe open early, Koops never joins). Mario stands on sw_1's own bank, west of it (-70 27 0, on the floor, at 25-27 there: at y 10 he started under it and fell into the pit below, and -25 0 70 is over the pit in front; a fall takes him back to where he came in, since the room starts at its way in), and player 2's partner stands within B's reach of the switch (60 units: x -85 to 35) for the presses. B passes over the pair as if it weren't there, so nothing is logged for it.",
  "groups": [
   "coop"
  ],
@@ -30,7 +30,8 @@
  "timeout": 400,
  "log_must": [
   "player 2 takes their character",
-  "\\[coop\\] player 2's character: 'sw_1' is a puzzle pair \\(with 'sw_2'\\): not hit",
+  "\\[input\\] frame \\d+: controller 2 b for 2",
+  "\\[input\\] where partner: at (-[1-8]?\\d|[0-2]?\\d) 2[4-7] ",
   "\\[input\\] where: map 'hei_00', .*story 24,"
  ],
  "log_must_not": [

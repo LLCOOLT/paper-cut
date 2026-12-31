@@ -1,0 +1,71 @@
+{
+ "desc": "The screening room: every scene of chapter 7's card played one after the other; each plays to its end and Mario never falls into water or a pit in it",
+ "groups": [
+  "next_modes",
+  "screening_room"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "nok_01",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_LABS": "screening_room",
+  "TTYD_SCREENING_TEST": "ch7_bowser_heights,ch7_bowser_star,ch7_mail,ch7_teleporter,ch7_frankly,ch7_pedestal",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 400000
+ },
+ "settings": {
+  "window_w": 1200,
+  "window_h": 540,
+  "widescreen": 1,
+  "aspect_ratio": 6,
+  "background_input": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "wait_map pik_01 6000",
+  "wait_map nok_01 40000",
+  "wait_map pik_02 6000",
+  "wait_map nok_01 40000",
+  "wait_map aji_17 6000",
+  "wait_map nok_01 40000",
+  "wait_map aji_07 6000",
+  "wait_map moo_04 9000",
+  "press_until_map a nok_01 9000",
+  "wait_map tik_00 6000",
+  "wait_map nok_01 40000",
+  "wait_map tik_05 6000",
+  "wait_map nok_01 40000",
+  "wait 120",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "^\\[screening\\] ch7_bowser_heights: home, the file put back \\(the scene played\\)",
+  "^\\[screening\\] ch7_bowser_heights: Mario fell 0 times",
+  "^\\[screening\\] ch7_bowser_star: home, the file put back \\(the scene played\\)",
+  "^\\[screening\\] ch7_bowser_star: Mario fell 0 times",
+  "^\\[screening\\] ch7_mail: home, the file put back \\(the scene played\\)",
+  "^\\[screening\\] ch7_mail: Mario fell 0 times",
+  "^\\[screening\\] ch7_teleporter: home, the file put back \\(the scene played\\)",
+  "^\\[screening\\] ch7_teleporter: Mario fell 0 times",
+  "^\\[screening\\] ch7_frankly: home, the file put back \\(the scene played\\)",
+  "^\\[screening\\] ch7_frankly: Mario fell 0 times",
+  "^\\[screening\\] ch7_pedestal: home, the file put back \\(the scene played\\)",
+  "^\\[screening\\] ch7_pedestal: Mario fell 0 times",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\bassert",
+  "\\[input\\] (FAIL|STUCK)",
+  "\\[screening\\] refused",
+  "\\[screening\\] .*: Mario falls",
+  "its start \\(step \\d+\\) not found",
+  "the scene didn't start"
+ ],
+ "timeout": 1800
+}

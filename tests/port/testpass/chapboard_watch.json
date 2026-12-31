@@ -1,0 +1,26 @@
+{
+ "desc": "chapboard_record's run watched: the chapter starts in it on the same frame, in step to its end, and nothing of the player's is written",
+ "groups": [
+  "boards",
+  "replay"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "user_from": "chapboard_record",
+ "env": {
+  "TTYD_REPLAY_PLAY": "{repo}/local-docs/testpass/{run}/chapboard_record/{version}/chapboard.replay",
+  "TTYD_REPLAY_EXIT": "1"
+ },
+ "log_must": [
+  "^\\[boards\\] chapter 1 run started",
+  "^\\[replay\\] test: done"
+ ],
+ "log_must_not": [
+  "didn't begin",
+  "out of step",
+  "\\[boards\\] chapter 1 can't start"
+ ],
+ "timeout": 300
+}

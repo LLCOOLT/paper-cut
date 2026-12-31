@@ -1,0 +1,82 @@
+{
+ "desc": "Today's seed set with a file in play, then its Restart now: the game starts again at its title, for the new file, and quick resume's save stays with where he was (it was deleted, the row saying it brings him back), so the launcher's Continue has it",
+ "groups": [
+  "saves",
+  "resume",
+  "restart_keeps",
+  "daily"
+ ],
+ "user_files": [
+  "tests/port/upgrade/0.4.1/card1.gci>USA/Card A/01-G8ME-mariost_save_file.gci"
+ ],
+ "settings": {
+  "quick_resume": 1
+ },
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "160",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_RESTART_WAIT": 1,
+  "TTYD_ONLINE_RELAY": " ",
+  "TTYD_ONLINE_SERVICES": " ",
+  "TTYD_PAUSE_ROW": "Modes/Daily/Play today's seed|Modes/Daily/Restart now",
+  "TTYD_RESTART_SET": "TTYD_PAUSE_ROW=;TTYD_EXIT_FRAMES=900",
+  "TTYD_EXIT_FRAMES": 12000
+ },
+ "input": [
+  "wait 300",
+  "save",
+  "wait 60",
+  "coins 222",
+  "wait 300",
+  "press start",
+  "wait 60",
+  "press_until_tab right settings 600",
+  "wait 20",
+  "press a",
+  "wait 60",
+  "press a",
+  "wait 20",
+  "press a",
+  "wait 60",
+  "shot set",
+  "press_until_control b 1500",
+  "wait 60",
+  "press start",
+  "wait 60",
+  "press_until_tab right settings 600",
+  "wait 20",
+  "press a",
+  "wait 60",
+  "shot row",
+  "press a",
+  "wait 20",
+  "press a",
+  "wait 600",
+  "end"
+ ],
+ "expect_shots": [
+  "set",
+  "row"
+ ],
+ "log_must": [
+  "\\[pause\\] row 'Modes/Daily/Restart now': the cursor on it",
+  "(?s)^\\[resume\\] written: gor_01, file 1 \\(synced\\)$.*^\\[restart\\] at the title, for a new file: ",
+  "^\\[restart\\] the program started ended \\(0\\)"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "^\\[restart\\] not restarted",
+  "(?s)\\[restart\\] at the title, for a new file.*^\\[warp\\] save "
+ ],
+ "file_must": {
+  "user/resume_G8ME01.txt": [
+   "^0\\s+v2\\s"
+  ]
+ },
+ "timeout": 300,
+ "versions": [
+  "us"
+ ],
+ "new": true
+}

@@ -13,11 +13,12 @@ static SequenceType sSeq = SEQ_GAME;
 SequenceType seqGetSeq(void) { return sSeq; }
 
 /* --- the holders: each on or off, its end counted --- */
-enum { COURSE, TRIAL, BOSS, RAID, DOJO, PUZZLE, VERSUS, ROGUE, PIT1000, GLITZ, LEVEL, CHAPTER, TOWER, PITCOOP, DRAFT, DM,
+enum { COURSE, TRIAL, BOSS, RAID, DOJO, PUZZLE, VERSUS, ROGUE, PIT1000, GLITZ, LEVEL, CHAPTER, TOWER, PITCOOP, DRAFT, DM, CARDS, CURTAIN,
        SPECIAL, SCREENING, BADGE, ROOM, TITLE, COUNT };
 static const char* const kName[COUNT] = {"time trial", "field trial", "boss modes", "raid", "dojo", "puzzle", "versus",
     "roguelike", "Pit of 1000", "Glitz career", "level", "chapter replay", "Paper Tower", "Pit in co-op", "badge draft",
-    "dungeon master", "special place", "screening", "badge try", "a mode's room", "the title's modes"};
+    "dungeon master", "card duel", "curtain call", "special place", "screening", "badge try", "a mode's room",
+    "the title's modes"};
 static int on[COUNT], ended[COUNT];
 static void end(int h) { on[h] = 0; ended[h]++; }
 #define POUCH_MAP (PORT_LEND_POUCH | PORT_LEND_MAP)
@@ -38,11 +39,17 @@ int portTowerActive(void) { return on[TOWER]; }
 int portPitCoopActive(void) { return on[PITCOOP]; }
 int portRemixDrafting(void) { return on[DRAFT]; }
 int gPortDmLive;
+int portCardsActive(void) { return on[CARDS]; }
+int portCurtainOn(void) { return on[CURTAIN]; }
 int portSpecialLending(void) { return on[SPECIAL] ? POUCH_MAP : 0; }
 int portScreeningLending(void) { return on[SCREENING] ? POUCH_MAP : 0; }
 int portBadgeTryLending(void) { return on[BADGE]; }
-int portModsIsHostMap(const char* map) { (void)map; return on[ROOM]; }
-int portPm64HavenHere(void) { return 0; }
+static int haven; /* Mario is in Star Haven: a host map as the modes' rooms are, but the file's own */
+static int screenRoom; /* ... in the screening room, whose own row (portScreeningLending) answers 0 to its own question */
+int portModsIsHostMap(const char* map) { (void)map; return on[ROOM] || haven || screenRoom; }
+int portScreeningRoomHere(void) { return screenRoom; }
+int portPm64HavenHere(void) { return haven && sSeq == SEQ_GAME; }
+int portPm64HavenRoom(void) { return haven; }
 int portTitleTempFile(void) { return on[TITLE]; }
 void portCourseFileGone(void) { end(COURSE); }
 void portFieldTrialFileGone(void) { end(TRIAL); }
@@ -152,8 +159,8 @@ int main(void) {
         /* the ends: the title, a Game Over, the file select, another file loaded over the field */
         for (k = 0; k < 4; k++) {
             static const SequenceType kSeq[] = {SEQ_TITLE, SEQ_GAME_OVER, SEQ_LOAD, SEQ_GAME};
-            const int own = h == CHAPTER || h == DM || inside(h) || h == ROOM || h == TITLE; /* (no end here: the table
-                                                                                                says why) */
+            const int own = h == CHAPTER || h == DM || h == CARDS || h == CURTAIN || inside(h) || h == ROOM ||
+                            h == TITLE; /* (no end here: the table says why) */
             const int was = ended[h];
             none();
             sSeq = SEQ_GAME;
@@ -211,6 +218,35 @@ int main(void) {
     none();
     check("its load at home (the state has the visit)", "the screening room", load(&in, PORT_STATE_PLAYER),
           PORT_MARK_FITS);
+
+    /* a scene asked for in that room: with its own row quiet nothing else may hold, or the projectionist refuses every
+       scene ("Not while a mode runs."); a mode that really runs still does */
+    none();
+    screenRoom = 1;
+    check("nothing lent", "the screening room's own question", portModeLending(), 0);
+    set(BOSS, 1);
+    check("lent", "the screening room's own question in a refight", portModeLending() != 0, 1);
+    screenRoom = 0;
+    none();
+
+    /* Star Haven: a room of the file's own, so nothing holds in its field, its fights or on the way in and out; a state
+       from before a fight there loads in it, and a mode begun from it holds as from anywhere */
+    none();
+    haven = 1;
+    check("its field's save", "Star Haven", save(&before, PORT_STATE_PLAYER), 1);
+    for (k = 0; k < 2; k++) {
+        const char* const where = k == 0 ? "a fight in Star Haven" : "the way out of Star Haven";
+        sSeq = k == 0 ? SEQ_BATTLE : SEQ_MAP_CHANGE;
+        check("nothing lent", where, portModeLending(), 0);
+        check("held", where, portModeHeld(), 0);
+        check("a save", where, save(&in, PORT_STATE_PLAYER), 1);
+        check("the field's state loaded", where, load(&before, PORT_STATE_PLAYER), PORT_MARK_FITS);
+    }
+    set(BOSS, 1);
+    check("lent", "a refight from its board", portModeLending() != 0, 1);
+    check("a save", "a refight from its board", save(&in, PORT_STATE_PLAYER), 0);
+    haven = 0;
+    sSeq = SEQ_GAME;
 
     /* the file: the same one loaded again, another, one with no id until its first save, none */
     none();

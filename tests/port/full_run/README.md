@@ -77,6 +77,11 @@ must (not) say (`#must_pm64`: checked in the PM64 set's run of a TTYD segment
 only); `#gap WHY`, a segment the chain doesn't reach, started from its own
 checkpoint even in a chained run.
 
+The hands set's own lines (Mario's battles fought for real, `TTYD_HANDS`; the other sets skip them, and
+their expected values don't go stale from them): `hands STEP` / `nohands STEP`, a step for that set only /
+for the others only; `#env_hands KEY=VALUE ...`, variables for its run; `#kit_hands bag=N party=N`, its card:
+the first N items of the chapter's kit as the bag, and the partner out at the start; `#hands ...`, a comment.
+
 Each segment runs in a fresh user folder in fast mode (`TTYD_FAST`), off
 screen, never taking the focus. The output folder (default
 `build-full-run/<region>-<backend>/`) gets one folder per segment (its log,

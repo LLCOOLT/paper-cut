@@ -1,0 +1,117 @@
+{
+ "desc": "A player's 0.7.1 folder (his settings.txt, fullscreen, vsync, Discord status and Check for updates on; a file in the plaza) met by this version, on the real clock: the launcher's What's new card, a newer release found on a stand-in feed, Play, Discord told what is played (a stand-in on this computer), the Start menu's Back to the launcher, Continue there, the window closed by its X; his settings are in the file as they were. (This run's window is hidden, so fullscreen is read and kept but not taken; this build is taken as version 1.0, as one of a test has no version of its own)",
+ "groups": [
+  "player"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "player": true,
+ "disc": false,
+ "library": [
+  "us"
+ ],
+ "discord": true,
+ "user_files": [
+  "tests/port/testpass/files/upgrade/player_071_settings.txt>settings.txt"
+ ],
+ "user_gen": [
+  {
+   "script": "tools/port/full_run_card.py",
+   "args": [
+    "02_frankly"
+   ],
+   "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+  }
+ ],
+ "env": {
+  "TTYD_NEWS_BUILD": "1.0",
+  "TTYD_LAUNCHER_NEWS": "auto",
+  "TTYD_UPDATE_API": "file:{repo}/tests/port/testpass/files/update/newer.json",
+  "TTYD_PAUSE_ROW": "Back to the launcher",
+  "TTYD_RESTART_WAIT": 1,
+  "TTYD_LAUNCHER_INPUT": "6:shot:news,7:click:news_close,9:shot:play_tab,10:pad_start",
+  "TTYD_LAUNCHER_SHOT": "900:never",
+  "TTYD_RESTART_SET": "TTYD_LAUNCHER_INPUT=5:shot:back_at_launcher,6:pad_start;TTYD_INPUT={repo}/tests/port/input/player_continue.txt"
+ },
+ "settings": {
+  "discord_status": 1,
+  "update_check": 1
+ },
+ "hands": [
+  {
+   "when": "^\\[input\\] frame \\d+: shot continued",
+   "after": 3,
+   "close": true
+  }
+ ],
+ "input": [
+  "press_until_seq a 1 9000",
+  "press_until_seq start 6 1200",
+  "wait 420",
+  "shot files",
+  "press_until_map a gor_01 3000",
+  "press_until_control a 3000",
+  "shot plaza",
+  "where",
+  "where clock",
+  "walk_to 0 50 900",
+  "wait 300",
+  "press start",
+  "wait 60",
+  "press_until_tab right settings 600",
+  "wait 20",
+  "press a",
+  "wait 40",
+  "shot back_row",
+  "press a",
+  "wait 40",
+  "shot back_question",
+  "press a",
+  "wait 6000",
+  "end"
+ ],
+ "ui_shots": true,
+ "expect_shots": [
+  "news",
+  "play_tab",
+  "back_row",
+  "back_question",
+  "back_at_launcher",
+  "continued"
+ ],
+ "log_must": [
+  "^\\[update\\] Paper Cut 99\\.0\\.0 is out",
+  "^\\[launcher\\] news seen",
+  "^\\[restart\\] .*\\(the launcher\\)",
+  "^\\[quit\\] the window closed: a clean exit"
+ ],
+ "file_must": {
+  "discord.txt": [
+   "\"details\":\"Rogueport\""
+  ],
+  "user/settings.txt": [
+   "^fullscreen=1$",
+   "^vsync=1$",
+   "^overlay_fps=1$",
+   "^volume=80$",
+   "^quick_moments=1$",
+   "^skip_scenes=1$",
+   "^launcher_news_seen=10000$"
+  ]
+ },
+ "file_must_not": {
+  "user/settings.txt": [
+   "^(discord_status|update_check)=0$"
+  ]
+ },
+ "log_must_not": [
+  "ERROR: AddressSanitizer",
+  "runtime error:",
+  "\\*\\*\\* crash",
+  "OSPanic",
+  "^\\[(ERROR|FATAL): aurora(?!::card\\] Failed to (get status of|delete) file)"
+ ],
+ "timeout": 400
+}

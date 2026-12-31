@@ -1,0 +1,51 @@
+{
+ "desc": "A scene skipped (START held) at 120 frames a second on the real clock: the in-between frames go on after it (GitHub #156). The one drawn as the skip's fast clock starts isn't measured; measured, it read as over a second, every later one was left out as late, and the game stayed at 60 until it was closed ($TTYD_DRAW_EST_OLD=1: the before)",
+ "groups": [
+  "perf",
+  "pacing",
+  "skipany",
+  "gh156"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_FAST": null,
+  "TTYD_FPS_LOG": 1,
+  "TTYD_WATCHDOG": 120,
+  "TTYD_MAP": "gor_00",
+  "TTYD_STORY": 3,
+  "TTYD_PARTY": 0,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_GOD": 1
+ },
+ "settings": {
+  "framerate": "120",
+  "resolution": 1,
+  "skip_any_scene": 1
+ },
+ "input": [
+  "wait 60",
+  "walk_to -200 190 300",
+  "walk_to -220 40 300",
+  "walk_to -220 -130 400",
+  "wait 20",
+  "through start",
+  "wait 80",
+  "release",
+  "wait 420",
+  "end"
+ ],
+ "timeout": 200,
+ "log_must": [
+  "\\[sceneskip\\] skipping from map 'gor_00'",
+  "^\\[pacing\\] an in-between frame drawn as the clock runs at 6400%: [\\d.]+ ms by it, not measured$",
+  "\\[sceneskip\\] done: control back[\\s\\S]*\\n\\[pacing\\] game [\\d.]+ frames/s, drawn [\\d.]+/s, in-between [1-9][\\s\\S]*\\n\\[input\\] end",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "walk_to: not reached",
+  "OSPanic"
+ ]
+}

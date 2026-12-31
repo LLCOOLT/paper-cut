@@ -1,5 +1,5 @@
 {
- "desc": "The launcher's Settings before the game has booted has no Multiplayer tab (co-op, Players, the controllers and online are the game's own; its Players section crashed there with no Mario yet, in marioGetPartyId from portCoopCharacterOf): asked for Multiplayer, the page has no such tab and shows its first instead, with co-op on and controller 2 in, and nothing crashes (TTYD_LAUNCHER_SHOT, then TTYD_LAUNCHER_SHOT_EXIT)",
+ "desc": "The launcher's Settings before the game has booted: its Multiplayer tab has the rows that can be set there (co-op's own, Paper notes, Direct connection, About online) and none that needs a game running (Players crashed there with no Mario yet, in marioGetPartyId from portCoopCharacterOf; the room and its diagnostics: launcherHides), with co-op on and controller 2 in, and nothing crashes (TTYD_LAUNCHER_SHOT, then TTYD_LAUNCHER_SHOT_EXIT). mp_settings_page_rows: in the game they are all there",
  "groups": [
   "menus",
   "together",
@@ -27,15 +27,16 @@
  ],
  "log_must_not": [
   "\\*\\*\\* crash",
-  "\\[settings\\] the launcher's tabs: .*Multiplayer",
-  "\\[settings\\] Multiplayer on the launcher's page: [0-9]+ rows"
+  "\\[settings\\] Multiplayer on the launcher's page: not there",
+  "\\[settings\\] Multiplayer rows: [^\\n]*\\| (Players|Online room|Online diagnostics) \\|"
  ],
  "exit": "any",
  "timeout": 60,
  "disc": false,
  "log_must": [
   "\\[launcher\\] the captures made",
-  "\\[settings\\] the launcher's tabs: Adventure, ",
-  "\\[settings\\] Multiplayer on the launcher's page: not there"
+  "\\[settings\\] the launcher's tabs: [^\\n]*\\bMultiplayer\\b",
+  "\\[settings\\] Multiplayer on the launcher's page: [1-9][0-9]* rows",
+  "\\[settings\\] Multiplayer rows: [^\\n]*\\| Paper notes \\|[^\\n]*\\| Direct connection \\|[^\\n]*\\| About online \\|"
  ]
 }

@@ -1,0 +1,6 @@
+# the program a restart started, its save loaded by itself at the title: where he is, and his coins
+wait_seq 2 6000
+press_until_control a 3000
+wait 60
+where
+end

@@ -1,0 +1,76 @@
+{
+ "desc": "Mario's Paper Mario 64 look walking, standing and running with his back to the camera when the plays his sprites take over were General Guy's and Kammy Koopa's (TTYD_PM64_PLAYS_TAKEN: as after a visit to Star Haven's bosses): himself each time, never General Guy (whose standing has the number of Mario's) or Kammy on her broom (her floating, his run). Every animation of Mario's sprites is played where another figure's of the same number was, and over again after another of his own (\"mario look plays\")",
+ "groups": [
+  "pm64",
+  "pm64_mario_look"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_STORY": 405,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_PM64_ROM": "{pm64rom}",
+  "TTYD_PM64_LOG": 1,
+  "TTYD_MAP": "hei_00",
+  "TTYD_PARTY": "1",
+  "TTYD_PM64_PLAYS_TAKEN": 900,
+  "TTYD_EXIT_FRAMES": 5000
+ },
+ "settings": {
+  "pm64_mario_look": 1,
+  "playable_luigi": 0
+ },
+ "input": [
+  "press_until_control b 900",
+  "goto -100 27 30",
+  "until still 600",
+  "wait 60",
+  "shot front",
+  "wait 900 # timed: past TTYD_PM64_PLAYS_TAKEN's frame",
+  "stick 0 60 8",
+  "shot first_walk",
+  "stick 0 60 2",
+  "wait 10",
+  "shot first_stand",
+  "stick 0 127 8",
+  "shot first_run",
+  "wait 12",
+  "goto -100 27 30",
+  "until still 600",
+  "stick 0 60 8",
+  "shot again_walk",
+  "stick 0 60 2",
+  "wait 10",
+  "shot again_stand",
+  "stick 0 127 8",
+  "shot again_run",
+  "wait 12",
+  "goto -100 27 30",
+  "until still 600",
+  "end"
+ ],
+ "expect_shots": [
+  "front",
+  "first_walk",
+  "first_stand",
+  "first_run",
+  "again_walk",
+  "again_stand",
+  "again_run"
+ ],
+ "log_must": [
+  "\\[pm64\\] mario look plays: \\d+ taken by bosses",
+  "\\[pm64\\] mario look: M_W_1R \\(field\\) as player sprite 0 anim 4,",
+  "\\[pm64\\] mario look: M_R_1R \\(field\\) as player sprite 0 anim 5,",
+  "\\[pm64\\] mario look plays: \\d{3} animations, 0 as another figure, 0 not started over",
+  "\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\[pm64\\] host model shown",
+  "\\[pm64\\] mario look plays: sprite",
+  "\\[pm64\\] mario look table: .* which the ROM hasn't"
+ ],
+ "timeout": 300
+}

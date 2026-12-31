@@ -14,7 +14,7 @@
    "args": [
     "--spawn",
     "--port",
-    "38419",
+    "{aport}",
     "--seconds",
     "900",
     "--chat",
@@ -44,7 +44,7 @@
   "TTYD_AUTO_TEXT": 1,
   "TTYD_EXIT_FRAMES": 150000,
   "TTYD_LABS": "all,-pm64_integration,-chat_platforms",
-  "TTYD_CROWD_SERVER": "ws://127.0.0.1:38419",
+  "TTYD_CROWD_SERVER": "ws://127.0.0.1:{aport}",
   "TTYD_CROWD_CHANNEL_TWITCH": "papercuttest",
   "TTYD_CROWD_CHANNEL_KICK": "2915325"
  },
@@ -58,7 +58,7 @@
   "end"
  ],
  "log_must": [
-  "^\\[crowd\\] stand-in server: ws://127\\.0\\.0\\.1:38419/twitch$",
+  "^\\[crowd\\] stand-in server: ws://127\\.0\\.0\\.1:{aport}/twitch$",
   "^\\[crowd\\] status: Reading the chat of #papercuttest\\.$",
   "^\\[crowd\\] heard .*; 1 taken,",
   "^\\[input\\] end$"

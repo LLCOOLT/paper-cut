@@ -1,0 +1,84 @@
+{
+ "desc": "Archipelago without the mod, Star Shuffle's Stars Only and All: Hooktail beaten (gon_11), the seed's L Emblem is at her Crystal Star's place. The star's scene gave the chapter's own star whatever the seed had there: the seed's item never came and the place was never checked, for good. The scene gives the seed's item and names it, the check goes to the server, no star is held, and the story goes on to Peach's room (the slot's intermissions on: disable_intermissions 0; left out, the apworld's own, they're passed over)",
+ "groups": [
+  "archipelago",
+  "ap_open"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_gen": [
+  {
+   "script": "tools/port/ap_standin_server.py",
+   "args": [
+    "--spawn",
+    "--port",
+    "{aport}",
+    "--slot",
+    "Mario",
+    "--seconds",
+    "600",
+    "--items",
+    "",
+    "--slot-data",
+    "{\"goal\":1,\"remote_items\":0,\"death_link\":0,\"disable_intermissions\":0}",
+    "--missing",
+    "78780209",
+    "--placements",
+    "78780209:77772105:1"
+   ],
+   "dest": "ap_server.jsonl"
+  }
+ ],
+ "env": {
+  "TTYD_STORY": "21",
+  "TTYD_PARTY": "1,2",
+  "TTYD_NO_MODS": "1",
+  "TTYD_AP_SERVER": "ws://127.0.0.1:{aport}",
+  "TTYD_AP_SLOT": "Mario",
+  "TTYD_AP_SOCKET": "mbedtls",
+  "TTYD_OPEN_SEED": "APWAYS",
+  "TTYD_OPEN_AP": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_EXIT_FRAMES": 60000,
+  "TTYD_MAP": "gon_10",
+  "TTYD_OPEN_TRACKS": "1:54",
+  "TTYD_GOD_POWER": "9",
+  "TTYD_AUTO_BATTLE": "1"
+ },
+ "input": [
+  "wait 120",
+  "press_until_control a 3000",
+  "wait 300",
+  "practice warp gon_11",
+  "press_until_seq a 4 9000",
+  "wait_seq 2 40000",
+  "press_until_control a 15000",
+  "where",
+  "where have 114 327",
+  "end"
+ ],
+ "log_must": [
+  "archipelago: connected as Mario",
+  "archipelago: Hooktail's Castle Hooktail's Room: Diamond Star: the game gives 0x147 here",
+  "^\\[input\\] where: map 'aji_16'",
+  "^\\[input\\] where have 114 = 0",
+  "^\\[input\\] where have 327 = 1",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "archipelago: the server refused",
+  "archipelago: can't connect"
+ ],
+ "timeout": 600,
+ "file_must": {
+  "user/ap_server.jsonl": [
+   "\"cmd\": \"LocationChecks\", \"locations\": \\[78780209\\]"
+  ]
+ }
+}

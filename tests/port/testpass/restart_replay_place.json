@@ -1,0 +1,51 @@
+{
+ "desc": "A replay played from the game (Practice's list, practice_look_replays_page_record's 'Page test'), quick resume on: where he is is written first. Saved, 321 coins since, well inside the minute between quick resume's own writes: its save is written right before the restart, not a minute old. 1 of 2",
+ "groups": [
+  "saves",
+  "resume",
+  "restart_keeps"
+ ],
+ "user_from": "practice_look_replays_page_record",
+ "user_files": [
+  "tests/port/upgrade/0.4.1/card1.gci>USA/Card A/01-G8ME-mariost_save_file.gci"
+ ],
+ "settings": {
+  "quick_resume": 1
+ },
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "160",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_RESTART_WAIT": 1,
+  "TTYD_REPLAY_EXIT": "1",
+  "TTYD_EXIT_FRAMES": 20000
+ },
+ "input": [
+  "wait 300",
+  "save",
+  "wait 60",
+  "coins 321",
+  "wait 300",
+  "practice replay list",
+  "practice replay pick 0",
+  "practice replay play",
+  "wait 6000",
+  "end"
+ ],
+ "log_must": [
+  "^\\[replay\\] page: picked 0, Page test$",
+  "(?s)^\\[resume\\] written: gor_01, file 1 \\(synced\\)$.*^\\[restart\\] .* \\(replay\\)",
+  "^\\[replay\\] test: done",
+  "^\\[restart\\] the program started ended \\(0\\)"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "^\\[restart\\] not restarted",
+  "(?s)^\\[restart\\] .* \\(replay\\).*^\\[resume\\] written: "
+ ],
+ "timeout": 300,
+ "versions": [
+  "us"
+ ],
+ "new": true
+}

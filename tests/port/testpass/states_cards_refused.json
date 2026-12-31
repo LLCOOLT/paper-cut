@@ -1,0 +1,53 @@
+{
+ "desc": "Save states and a Tattle card duel: one made in the duel and one from before it loaded in it are both refused in words, and the duel goes on (what the duel keeps isn't in a state: one loaded later was a duel nobody ran, or left this one running over the field)",
+ "groups": [
+  "saves"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "timeout": 300,
+ "settings": {
+  "achievements": 1,
+  "skip_scenes": 1,
+  "skip_any_scene": 1,
+  "cards_talk": 0
+ },
+ "env": {
+  "TTYD_MAP": "gor_02,w_bero",
+  "TTYD_STORY": 405,
+  "TTYD_ACHIEVEMENT_FILE": "1",
+  "TTYD_MODERUN": "1",
+  "TTYD_MODERUN_TATTLES": "all",
+  "TTYD_MODERUN_DUEL": "0",
+  "TTYD_EXIT_FRAMES": 4000
+ },
+ "input": [
+  "state save 1",
+  "wait 600",
+  "shot duel",
+  "state save 2",
+  "wait 60",
+  "state load 1",
+  "wait 60",
+  "shot refused",
+  "wait 650",
+  "end"
+ ],
+ "expect_shots": [
+  "duel",
+  "refused"
+ ],
+ "log_must": [
+  "(?s)\\[savestate\\] Saved state 1 .*\\[cards\\] duel against Westside rookie",
+  "(?s)\\[cards\\] duel against Westside rookie.*\\[input\\] frame \\d+: state save 2 .*\\[savestate\\] (?:Save states: not while a window is open|Not while a mode runs: leave it first\\.)\\s*$.*\\[input\\] frame \\d+: state load 1 .*\\[savestate\\] Not while a mode runs: leave it first\\.\\s*$.*\\[cards\\] round 1: waiting on the picks",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "\\[savestate\\] Saved state 2",
+  "\\[savestate\\] Loaded state",
+  "\\[moderun\\] duel refused"
+ ]
+}

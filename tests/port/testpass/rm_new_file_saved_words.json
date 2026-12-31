@@ -1,0 +1,82 @@
+{
+ "desc": "A new file's save with a remake linked, its name typed in the game's own name entry: the remake's curtain falls over the name entry and the words of the save (\"Your progress was saved.\", which wait for a button) stand over it, as over the game's own side curtains. Before: under it, a bare red curtain",
+ "groups": [
+  "rmlook"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_EXIT_FRAMES": 20000
+ },
+ "settings": {
+  "background_input": 1,
+  "remake_look": 1
+ },
+ "input": [
+  "press_until_seq a 1 4800",
+  "press_until_seq start 6 1200",
+  "wait 420",
+  "press a",
+  "wait 600",
+  "press a",
+  "wait 300",
+  "press a",
+  "dev until naming 900",
+  "dev wait 60",
+  "dev pad 1 attach",
+  "dev wait 30",
+  "dev click name:M",
+  "dev wait 20",
+  "dev click name:M",
+  "dev wait 20",
+  "shot typed",
+  "dev click name:end",
+  "dev wait 20",
+  "dev click name:end",
+  "dev wait 60",
+  "dev until asking 120",
+  "dev click name:yes",
+  "dev wait 20",
+  "dev click name:yes",
+  "wait 540 # dwell",
+  "shot saved",
+  "press_until_map a aaa_00 1200",
+  "end"
+ ],
+ "expect_shots": [
+  "typed",
+  "saved"
+ ],
+ "hue_check": {
+  "saved": [
+   {
+    "what": "the save's window over the curtain",
+    "box": [
+     0.1,
+     0.06,
+     0.9,
+     0.28
+    ],
+    "hue": [
+     225,
+     255
+    ],
+    "min": 0.4
+   }
+  ]
+ },
+ "log_must": [
+  "^\\[remake3d\\] folder ",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 600
+}

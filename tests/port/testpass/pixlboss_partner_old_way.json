@@ -1,5 +1,5 @@
 {
- "desc": "Pixls join: Join with their partner (spm_pixl_join 0) keeps the old way: no boss to beat. Goombella and Koops joined on a story-jump file (no save loaded, so no Pixl kept as joined before): each partner's Pixls join with it at once (told by the partners' own notices, never 'joined too'), and the field says 'A Pixl can take Goombella's place now', then Koops'",
+ "desc": "Pixls join: Join with their partner (spm_pixl_join 0) keeps the old way: no boss to beat. Goombella and Koops joined on a story-jump file (no save loaded, so no Pixl kept as joined before): each partner's Pixls join with it at once (told by the partners' own notices, never 'joined too'), and the field says 'A Pixl can take Goombella's place now', then Koops'. The story is past chapter 4 without Ms. Mowz, so Dottie holds her slot (members_pc.c standInFrame): she alone joins without her partner and is told once, 'Dottie joined too!'; no other Pixl joins",
  "groups": [
   "pixl_v2",
   "pixljoin",
@@ -45,6 +45,8 @@
   "^\\[pixl\\] join: Thoreau joins with partner 2$",
   "^\\[pixl\\] join: Tiptron joins with partner 1$",
   "^\\[pixl\\] join: Barry joins with partner 2$",
+  "^\\[pixl\\] join: Dottie joins into partner 7's slot \\(not recruited\\)$",
+  "^\\[pixl\\] notice: Dottie joined too$",
   "^\\[pixl\\] notice: a Pixl can take partner 1's place now \\(buttons\\)$",
   "^\\[pixl\\] notice: a Pixl can take partner 2's place now \\(buttons\\)$",
   "^\\[input\\] end$"
@@ -54,8 +56,10 @@
   "\\[flows\\] (FAIL|STUCK)",
   "\\[story\\] STUCK",
   "its boss beaten",
-  "joined too",
-  "^\\[pixl\\] join: (Boomer|Slim|Carrie|Fleep|Dottie)"
+  "notice: (?!Dottie )\\S+ joined too",
+  "(?s)notice: Dottie joined too.*notice: Dottie joined too",
+  "^\\[pixl\\] join: (Boomer|Slim|Thudley|Carrie|Fleep|Cudge|Dashell|Piccolo)",
+  "^\\[pixl\\] join: Dottie joins with"
  ],
  "timeout": 600
 }

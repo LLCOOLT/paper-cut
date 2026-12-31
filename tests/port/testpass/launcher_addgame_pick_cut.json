@@ -1,0 +1,48 @@
+{
+ "desc": "Add a game's picked disc image of the game whose copy stopped early (its header, program and file list are there, most files aren't) is said to be not fully copied, on the Play tab, and isn't added. 0.7.1 added it, and the game ended at the first room past the cut",
+ "groups": [
+  "menus",
+  "launcher"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "settings": {
+  "window_w": 1600,
+  "window_h": 900
+ },
+ "env": {
+  "TTYD_NO_LAUNCHER": null,
+  "TTYD_LAUNCHER_STILL": 1,
+  "TTYD_LAUNCHER_SHOT_EXIT": 1,
+  "TTYD_EXIT_FRAMES": 120,
+  "TTYD_LAUNCHER_PICK": "1:{out}/user/fixtures/cut.iso",
+  "TTYD_LAUNCHER_SHOT": "4:addgame_pick_cut"
+ },
+ "user_gen": [
+  {
+   "script": "tools/port/gen_game_fixtures.py",
+   "args": [
+    "ttyd_cut",
+    "{iso}"
+   ],
+   "dest": "fixtures/cut.iso"
+  }
+ ],
+ "expect_shots": [
+  "addgame_pick_cut"
+ ],
+ "log_must": [
+  "^\\[disc\\] .*cut\\.iso: not fully copied: \\d+ bytes, its files go to \\d+$",
+  "^\\[add a game\\] .*cut\\.iso: a disc image that can't be opened$",
+  "^\\[add a game\\] said: That disc image can't be opened\\."
+ ],
+ "log_must_not": [
+  "^\\[launcher\\] picked and added",
+  "Found Paper Mario: The Thousand-Year Door"
+ ],
+ "exit": "any",
+ "timeout": 60,
+ "disc": false
+}

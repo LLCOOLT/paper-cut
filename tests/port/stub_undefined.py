@@ -19,8 +19,15 @@ sinf snprintf sprintf sqrt sqrtf srand sscanf stderr stdin stdout strcasecmp str
 strerror strftime strlen strncasecmp strncat strncmp strncpy strpbrk strrchr strspn strstr strtod strtof strtok strtol
 strtoll strtoul strtoull system tan tanf time tolower toupper trunc truncf vfprintf vprintf vsnprintf vsprintf
 """.split())
+# Windows' own (kernel32, always linked: the C library brings some of them in itself)
+LIBC |= set("CloseHandle CreateThread GetCurrentProcessId QueryPerformanceCounter QueryPerformanceFrequency Sleep".split())
 COMPILER = re.compile(r"^(__|_[A-Z]|\?|\.|_?(fltused|tls_|errno|stricmp|strnicmp|putenv|setjmp|time64|localtime64|gmtime64|wassert|"
                       r"DYNAMIC|GLOBAL_OFFSET)|llvm\.)")
+# (and what tests with folders, clocks and threads bring)
+LIBC |= set("""
+atexit clock_gettime closedir fgetc fstat islower isupper isxdigit mkdir nanosleep opendir readdir stat timespec_get wcslen
+_beginthreadex _invalid_parameter_noinfo _invalid_parameter_noinfo_noreturn _mkdir _timespec64_get
+""".split())
 
 
 def symbols(nm, objects):

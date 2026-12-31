@@ -142,9 +142,60 @@ guest whose host plays one of them is told to turn it on to join.
 A room is the host's adventure: every guest that plays (not one that watches)
 plays it from the moment they join (`statesync_coop_pc.inc`). Only a party game
 the host picks switches it off while it runs: then each game is its own as
-before, every player free in their own game, the progress merged both ways,
-nobody following; the adventure together comes back when the party game is
-over.
+before, every player free in their own game, nobody following, and each
+file its player's own (below); what the room played before comes back when the
+party game is over.
+
+- **Whose progress crosses** (1.0, `port/include/port/progress_share.h`). One
+  rule, asked where a file's progress is sent (`progressOut`) and where it is
+  taken (`progressTaken`):
+
+  | the room plays | a guest in their own file | a guest who holds the host's world |
+  |---|---|---|
+  | the adventure, a boss rush, a dungeon master | takes the host's world (a copy, never saved over their file); gives nothing | the same |
+  | each in their own game | shared both ways ([ONLINE_SHARING.md](ONLINE_SHARING.md)) | shared both ways |
+  | versus, raid, quiz, cards, Bingo | nothing either way | goes on sharing it |
+
+  The title's no-save file (its story over, every partner) and a file with a
+  chapter played again are nobody's progress: nothing goes in or out, whatever
+  is played. A chapter can't be started in a room, nor a room entered from one.
+  A watcher's own file is never written: what they see is a copy, in the
+  no-save file when they came in from the title. A 0.7.1 game asks none of
+  this. Its title file is known by the story's step it stands at, one past
+  where the played story ends, and left out however it is played on, until
+  that player has been on their title. (A 1.0 game's whole progress says that
+  it is a file of its player's own.) A room
+  that goes back to each in their own game makes the files one again, both
+  ways. `tests/port/online_files_check.py` plays every pick against every kind
+  of file in both places, on the sync itself, and lets no other line send or
+  take a file's progress.
+- **What else crosses** (the same header, `PortShareKind`). Every kind of
+  message says what it is (`relKind`, statesync_pc.c): a file's progress (the
+  table above), the host's world (its story, its room's state, a guest's acts
+  in it, the start of a scene), or the room's (what is beaten and taken in a
+  place both stand in, a battle, the seats, a party mode's words). The host's
+  world crosses only where everyone plays together. In a room where each plays
+  their own game, or in a party game, such a message is left out where it
+  arrives, and so is a kind that nobody has judged yet: the check above fails
+  until a new one has its line. (A quiz or a room of own games ran parts of the
+  host's-world code before: one player's chest took everybody else out of
+  their rooms.) In a room that plays together, a raid, a versus fight or a Lua
+  mode ends in each game at its own moment: the host's world and its next scene
+  wait here for the end of this game's.
+- **What a mode pays.** While a raid, a versus fight or a lent loadout runs,
+  what is in the pouch is nobody's change, and at its end the file as it then
+  stands is where the sync counts on from. A Star Piece a mode gives this
+  player's own file is said apart (`portStateSyncPaid`), so the others hear of
+  it as a gain; else the host's counts took it back within seconds. A raid pays
+  every file one of its own, but where that file had the week's before: it is
+  one piece for the room, said with its week after the counts, and added once
+  (`weekPieceSame`). A 0.7.1 guest adds each that is said, until the host's
+  counts come; a 0.7.1 host is told only if its own file wasn't given one
+  (`weekPieceOwed`). A raid's
+  coins are paid by every game alike and aren't said, but for a guest who won
+  without the host (never asked into its fight, or dropped out of it: its start
+  never came, the game was too slow at the gate, left out on the way): they are
+  that guest's gain. If the host wins its own fight too, both are paid for.
 
 - **The host's world.** The guest's game goes where the host's goes (a door
   or a pipe takes everyone along), keeps its own Mario hidden where the
@@ -426,6 +477,17 @@ host again afterwards.
   connects again at once when it was away long. The system's news that the
   network changed (Wi-Fi to cellular) also connects again at once; a gap
   shorter than 8 seconds (a tunnel) is ridden out on the same connection.
+  A Steam Deck that a guest puts to sleep says the same first, whether **Save
+  before sleep** is on or not.
+- **Nothing drawn, the app still there.** On an iPhone or iPad the picture
+  stops behind Control Centre, a system alert or the app switcher, and no game
+  frame runs. The window's loop serves the connection meanwhile
+  (`portStateSyncHeld`), and after 5 seconds the others are told that this
+  player stepped away; the room is handed on only when the app is really put
+  away. A race room is served the same way (`portRaceHeld`), its clock standing.
+  A computer's game goes on in a room while its window is minimised,
+  hidden or without the focus (`aurora_set_keep_running`), its frames made and
+  not shown. Test: `online_held_host`.
 - **After a crash.** While a game plays in a room it keeps
   `<user>/online_resume.txt` (the room, its session id and the relay's ticket,
   its seat), emptied on a Leave. If the game ends without a Leave (a crash, the
@@ -690,7 +752,12 @@ its enemy's group (`layout: ...`): different places, the same group.
 on, other than texture packs, language packs and Lua-only mods), as lockstep
 online's did. Games with different ones are refused the same way ("The other
 player has different mods on (both need the same)."); the host's room stays
-open for someone else. Lua mods don't refuse anyone: each game's player
+open for someone else. The list has room for 255 letters. A longer one is cut
+there, as it always was, and the hello says that it was, with a sum of the
+whole of it (24 bits) and whether the Paper Mario 64 partners, the Pixls and
+Luigi's partners are on, whose words come last in the list (bits 4 and up of
+`links`, which a 0.7.1 game leaves alone). Before 1.0 two lists the same as far
+as they went were taken for the same. Lua mods don't refuse anyone: each game's player
 messages carry its Lua mods' hash, and while any player playing with it has a
 different set, a game's Lua mods are paused (those that only draw on the
 screen still draw): a shared battle follows player 1's steps in every game, and a
@@ -1132,7 +1199,8 @@ together, that game watches from the field too, told it was too slow. Tests:
    different number of frames in each game). All then meet in the battle
    sequence, just before the battle's map replaces the field's and the battle
    is built (`seq_battle.c`): A waits for everyone, the others for A. There
-   all take A's game clock and random numbers. A game that doesn't get there
+   all take A's game clock and random numbers (a run's time and the day stay each
+   computer's own). A game that doesn't get there
    in 8 seconds is left out.
 5. From there each game runs the battle itself, at its own pace, with only
    what the battle decides crossing (reliable messages):
@@ -1215,7 +1283,12 @@ together, that game watches from the field too, told it was too slow. Tests:
      player's own turn and level-up choice are always at play speed. After a
      game was out (its link gone while A played its units, or it came in under
      way) or is 12 steps behind, a black curtain closes, says *Catching up with
-     the battle...*, and the steps run eight times as fast behind it. With the
+     the battle...*, and the steps run eight times as fast behind it. On a
+     screen that shows a frame only at its refresh, the frames already due
+     run undrawn (`portPacingSharedBehind`), as fast-forward's do; so do a
+     field or more late ones at play speed, player 1's game too, with *Keep game
+     speed when graphics lag* on (late in-between frames are left out for it, as
+     in the field). With the
      part off, eight times as fast in view from two steps on.
      `tests/port/battle_pace_check.py` plays both rules over good and bad lines.
    - **The crowd throws nothing** in a shared battle (no mushrooms, no
@@ -1250,9 +1323,19 @@ together, that game watches from the field too, told it was too slow. Tests:
      missed from A's messages, faster while it's behind, and tells A how far
      it has got. Once it has caught up, or at the next phase's start if it's
      still on its way but heard from, its player plays their units again from
-     that step on (each step's word says who plays, so every game agrees), and
-     A waits for their choices as for anyone's while their game catches up. A
+     the next step on (each step's word says who plays, so every game agrees),
+     and A waits for their choices as for anyone's while their game catches
+     up. So a turn A has chosen in stays A's to its end, and so does a foe's
+     attack under way. The one exception is a turn nobody has chosen in: A's
+     menu for that unit is open and the player's game has come to the same
+     step, or the choice they made while cut off arrives whole. It is theirs at once.
+     A word in the middle of a step (a unit taken over or given back) belongs
+     to that step: a game still behind keeps it until it gets there. When A
+     takes a unit over, it says again what it has used of that player's in the
+     step, so a third player or a watcher behind takes the same decisions. A
      game that keeps getting further is never taken as one that says nothing.
+     `tests/port/battle_back_test.c` plays two to four games of it with a line
+     cut at every moment of a turn.
    - **A leaving** (or unreachable for 10 seconds): every other game finishes
      the battle on its own from where it is, its player playing every unit,
      and the battle ends at the end of the action under way as run away
@@ -1341,10 +1424,19 @@ played yet.
 - **The raid boss** is started by the host. Each guest's game starts the
   same raid (the same week, boss and player count) and goes to the boss's
   room with the same lent loadout. The host's game waits there for the
-  others, up to 15 seconds, then starts the fight. The others join it as one
+  others, up to 15 seconds, one whose game still loads the room and says
+  nothing meanwhile too, then starts the fight. The others join it as one
   shared battle; a guest that isn't invited within 25 seconds fights alone.
+  Those don't count while the host stands in the boss's room itself, for up to
+  a minute: on a slow phone its 15 seconds take longer. A link that is gone for
+  less than 10 seconds before the fight is waited for; a longer one ends the
+  guest's raid. Who comes into the room during a raid, to watch or to play
+  along in the host's adventure, is told of it and comes into its fight under
+  way.
   While a raid runs, progress isn't shared either way: the lent loadout isn't
-  anyone's. Changes from the other games wait until the raid is over.
+  anyone's. Changes from the other games wait until the raid is over. A raid
+  ends only once its shared battle has, which gives each guest back the pouch
+  from before the fight, the loadout: the file's own comes after it.
 
 **Why not a save state.** A save state would make the two games identical in
 one go, but Paper Cut's save states hold the addresses of the process that
@@ -1356,6 +1448,11 @@ clock and the random numbers. So that little is sent, and each game keeps its
 own field.
 
 ## Layer 4: scenes together
+
+Where everyone plays together. With each in their own game, or in a party game,
+nobody is taken into another's scene: every item box, chest, sign and talk of
+one player's holds the keys for more than half a second, and took the others
+out of their rooms and left them there.
 
 This layer is driven by the game where the scene plays:
 
@@ -1374,7 +1471,8 @@ This layer is driven by the game where the scene plays:
    a guest's Luigi's or partner's talk is read on, and its choices answered,
    by that guest's buttons, which the host's game plays as theirs.
 4. A's story flags and items come across when it's over. B's own pouch is put
-   back as it was when B came, so a scene the room also plays for B can't give
+   back as it was when B came into the room (what the others sent while it was on
+   its way is in it), so a scene the room also plays for B can't give
    B anything twice.
 5. When A's keys come back, B is let go. Meanwhile B's screen says it's
    watching the other player's scene.
@@ -1394,6 +1492,28 @@ select and the daily seed are single-player modes (the Modes tab). The
 engine's support for a run together stays in the code for tests
 (`TTYD_SYNC_MENU_AT`), with no row on the Multiplayer page.
 
+In a room where each plays their own game (or a party game), two who are both
+in the Pit or the Tower are each on their own floor: nobody is taken down to
+the deeper one's. Only a run that the host started for everyone goes down
+together, until this player is out of it. The floors share a few maps (floors
+1 to 9 are all `jon_00`, with one enemy of one name), so what is beaten, taken
+or broken, and a battle, belong to a room by its map and its floor
+(`ssFloorApart`): what happens on another floor doesn't reach this one, and a
+fight there takes nobody along. Playing together the room is the host's,
+whatever floor a guest's own file says: the guests go where the host is, and the
+host is never taken to a floor a guest's game says (a 0.7.1 guest's is their own
+file's). In the Tower a guest or a watcher has no climb of their own; they stand
+on the floor the host's game says of that room (`hostTowerFloor`), so the host
+and the others are there for them. That is for a room that plays together, and for
+watchers: once the host picks each in their own game, a guest's climb is their own,
+the copy of the host's world still in memory or not. The obstacles, coins and
+springboards of a climb are drawn by the game that climbs alone, so a guest sees
+the bare room. The climb's battles are all in one room (`jon_tw`): which floor's it
+is the climb says, not the Pit's word in a file. The enemy fought there is made by
+the climb's script; a guest or a watcher gets a stand-in for it with the host's
+invitation (`towerFoeMake`). Tests: `tests/port/online_floors_test.c`,
+`online_scene_test.c`, `online_own_pit_floors`, `online_coop_tower_floors`.
+
 ## Race rooms
 
 Races where each runner plays their own game: **Modes > Runs > Race room** (the page, or the Start menu's
@@ -1403,7 +1523,12 @@ no place, no progress, no input, only each runner's name, chapter and last split
 shows them all over the game; **See the race board** shows the same in the Start menu.
 
 - **The start.** The host's **Start the race** starts every runner's race clock as their game hears it (each
-  counts its own game's frames; again, every clock goes back to 0).
+  counts its own game's frames; again, every clock goes back to 0). A runner who comes into a story race under
+  way starts from the time it has run (the board carries it), and one who comes back under the same name, a game
+  started again included, has their splits again.
+- **A time trial.** The host can pick a course: every runner's game starts it. One that can't (the story isn't
+  that far, a hardcore or Archipelago file) says why and the board says so; one in a mode starts it once the
+  mode is left, while the race runs.
 - **Splits.** A runner's story reaching a new chapter, the end (the last battle won: that runner finished, its
   clock stops), or a split of their Tools > Timer when it runs.
 - **The room.** One of the relay's rooms, as online play's (a host, a guest and two peers: up to four runners;
@@ -1437,10 +1562,19 @@ peer places it takes the guest's instead).
   whenever the host changes rooms. Its own Mario and partner are hidden and
   kept where the host's Mario is, so the camera follows the host, whose ghost
   is drawn there. The watcher's keys stay off.
+- **The host gone.** A watcher waits as a guest does ("Waiting for *Name* to
+  come back..."), goes on watching when a guest takes the room over, and is
+  told at the end that the host left the room.
 - **What it shares.** A watcher sends no progress of its own and takes the
   players' progress, as any game in the session does. It owns no room, isn't
   drawn in the players' games, and isn't asked into scenes or versus fights.
 - **Battles.** A shared battle in the watcher's room takes it as a watcher.
+  A raid is every game's own as well, so the host tells a watcher who comes in
+  during one (`raidLateFrame`): their game comes into the fight under way
+  with the raid's boss and rules, from the boss's room if it is there already.
+  It is paid nothing and has won nothing, also where the host is gone before
+  the raid is over. A 0.7.1 watcher isn't told: it would load the boss's room
+  again, and lose the enemy just made there.
   It loads the battle with the players and follows player 1's steps and the
   players' choices as every game does. Nobody waits for it, and it sends
   nothing. The host's battle can also be shared
@@ -1478,6 +1612,9 @@ join it:
 
 A battle is its start and what was decided in it, so this works without a save
 state. The joining player can't act in it: its units were set when it began.
+So does a player whose game was closed in the host's battle and opened again:
+the battle stays shared after a new session as after a leave, player 1 plays
+their units, and they come back into it as a watcher.
 
 ## The soak test
 
@@ -1514,6 +1651,14 @@ failed round keeps its games' logs. The exit status is 0 when every round
 passed and 1 when one failed. `--slot` runs the soak through a script that
 hands out a shared slot for test games.
 
+`tools/port/battle_back_soak.py` plays the same script battle at play speed
+with a player who drops out and comes back: their line cut, or their app in
+the background, at many steps and for many lengths, with two or three games
+and players who take their time over a choice. Two rounds in three are to
+come back while player 1's menu is open for that player's fighter. A round
+fails when a choice or an outcome went unmatched, a game was given up or
+waited for in vain, or the games didn't go through the same steps.
+
 ## Not done, and the limits
 
 - **Battles while linked** are paced as shared battles, so Faster battles
@@ -1524,8 +1669,8 @@ hands out a shared slot for test games.
   to be identical when it starts. A player already in A's room when the scene
   starts isn't held for it.
 - **Players 3 and 4** play by address, and in a relay room once the relay
-  has its peer places. A shared battle takes everyone free in the room; a scene pulls in every
-  player in another room; a versus fight is the host against the player it chooses on the Online
+  has its peer places. A shared battle takes everyone free in the room; a scene (playing together)
+  pulls in every player in another room; a versus fight is the host against the player it chooses on the Online
   tab (the others play on). When a guest's game starts a new session in a shared battle the host also
   plays, the host says where that guest's controller ends; when the host only
   passes the messages on, the other guests wait for it until the 30-second

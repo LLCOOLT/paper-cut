@@ -1,0 +1,59 @@
+{
+ "desc": "Mute Mario in chapter 4 on, the remake's sounds, once Vivian is with him (usu_00, story 206): he jumps without his voice, as in the remake (silent until his body is back, not until she joins), his jump's own sound heard",
+ "groups": [
+  "shadowm",
+  "audio",
+  "remake_sfx"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_VOICE_TRACE": "1",
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_REMAKE_MUSIC_DIR": "{remakedir}",
+  "TTYD_REMAKE_SFX_LOG": "1",
+  "TTYD_MAP": "usu_00",
+  "TTYD_STORY": "206",
+  "TTYD_PARTY": "6"
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "music_volume": 0,
+  "remake_sfx_on": 1,
+  "remake_music": 1,
+  "mute_mario_ch4": 1
+ },
+ "input": [
+  "wait 240",
+  "press_until_control b 1500",
+  "wait 60",
+  "press a",
+  "wait 70",
+  "press a",
+  "wait 70",
+  "press a",
+  "wait 70",
+  "press a",
+  "wait 70",
+  "press b",
+  "wait 70",
+  "end"
+ ],
+ "log_must": [
+  "^\\[voice\\] SFX_VOICE_MARIO_FLD_JUMP\\d muted \\(chapter 4",
+  "^\\[remake sfx\\] SFX_MARIO_JUMP1 -> #h",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "^\\[remake sfx\\] SFX_VOICE_MARIO_\\w+ -> ",
+  "STUCK",
+  "OSPanic",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 600
+}

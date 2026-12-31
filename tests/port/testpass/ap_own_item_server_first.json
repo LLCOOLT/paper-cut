@@ -1,0 +1,67 @@
+{
+ "desc": "Archipelago built in, this slot's own item from the server before its place is found on this file (after a Game Over, an older save, or a new file for the slot): the server has gon_03's place checked and sends its Thunder Bolt back as Mario connects; the place then holds an AP item, \"You already have ...\", and the bag has one Thunder Bolt",
+ "groups": [
+  "archipelago",
+  "ap_own_items"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_gen": [
+  {
+   "script": "tools/port/ap_standin_server.py",
+   "args": [
+    "--spawn",
+    "--port",
+    "{aport}",
+    "--slot",
+    "Mario",
+    "--seconds",
+    "420",
+    "--own-back",
+    "--checked",
+    "78780194",
+    "--missing",
+    "78780196",
+    "--placements",
+    "78780194:77772195:1,78780196:77772025:1"
+   ],
+   "dest": "ap_server.jsonl"
+  }
+ ],
+ "env": {
+  "TTYD_MAP": "gon_02,e_bero",
+  "TTYD_PARTY": "1",
+  "TTYD_NO_MODS": "1",
+  "TTYD_AP_SERVER": "ws://127.0.0.1:{aport}",
+  "TTYD_AP_SLOT": "Mario",
+  "TTYD_AP_SOCKET": "mbedtls",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_STORY": "45",
+  "TTYD_GSWF": "235",
+  "TTYD_OPEN_SEED": "APWAYS",
+  "TTYD_OPEN_AP": "1",
+  "TTYD_OPEN_TRACKS": "1:45"
+ },
+ "log_must": [
+  "archipelago: connected as Mario",
+  "archipelago: the game's side built in",
+  "archipelago: gave item 77772195 \\(game item 0x80\\), 1 of 1",
+  "archipelago: Hooktail's Castle Red Bones Room: Castle Key: its item came from the server, so the place gives it no more",
+  "archipelago: You already have ",
+  "(?s)where have 128 = 1 .*where have 128 = 1 ",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "archipelago: the server refused",
+  "archipelago: can't connect",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "where have 128 = [02-9]"
+ ],
+ "timeout": 400,
+ "input": "tests/port/input/ap_own_item_server_first.txt"
+}

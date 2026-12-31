@@ -170,6 +170,7 @@ def play(kind: str, folder: Path, exe: Path, iso: Path, port: int, faults: str |
             key, v = kv.split("=", 1)
             env[key] = v
         env.update((more_env or {}).get(role, {}))
+        env = {key: v for key, v in env.items() if v is not None}  # (None: without that one)
         log = open(user / "log.txt", "w", encoding="utf-8", errors="replace")
         logs.append(log)
         game = exe2 if (k.get("xplat") and role != "host" and exe2 is not None) else exe

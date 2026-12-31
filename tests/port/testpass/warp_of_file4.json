@@ -1,0 +1,93 @@
+{
+ "desc": "A save warp made of the player's own File 4, a badge won in it and the game closed: that badge's Album entry is the warp's (kept apart, c0dd04), File 4's records wait in its library entry without it. Loaded next by warp_of_file4_after",
+ "groups": [
+  "saves",
+  "save_safety",
+  "records"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "settings": {
+  "skip_intro": 1,
+  "achievements": 1,
+  "autosave": 1,
+  "background_input": 1
+ },
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_LOAD_SAVE": "{out}/user/start.gci"
+ },
+ "user_gen": [
+  {
+   "script": "tools/port/save_card.py",
+   "args": [
+    "02_frankly,id=aa01",
+    "-",
+    "-",
+    "02_frankly,id=dd04"
+   ],
+   "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+  },
+  {
+   "script": "tools/port/records_seed.py",
+   "args": [
+    "--file",
+    "4",
+    "--name",
+    "A",
+    "--card-id",
+    "dd04",
+    "--owner",
+    "dd04"
+   ],
+   "dest": "seeded.txt"
+  },
+  {
+   "script": "tools/port/save_card.py",
+   "args": [
+    "02_frankly,id=dd04"
+   ],
+   "dest": "start.gci"
+  }
+ ],
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control a 3000",
+  "give 304",
+  "wait 300",
+  "press_until_control a 1800",
+  "wait 300",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "^\\[warp\\] save start\\.gci .*as file 4 \\(a real one is there: nothing saves by itself\\)",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "^\\[autosave\\] file \\d saved",
+  "\\[flows\\] FAIL",
+  "\\[input\\] FAIL"
+ ],
+ "file_must": {
+  "user/Album/G8ME01/file4.txt": [
+   "^had 131$",
+   "^had 304$"
+  ],
+  "user/Save files/USA/dd04/slot/album.txt": [
+   "^had 131$"
+  ],
+  "user/Save files/USA/record_owners.txt": [
+   "^file4=c0dd04$"
+  ]
+ },
+ "file_must_not": {
+  "user/Save files/USA/dd04/slot/album.txt": [
+   "^had 304$"
+  ]
+ },
+ "timeout": 400
+}

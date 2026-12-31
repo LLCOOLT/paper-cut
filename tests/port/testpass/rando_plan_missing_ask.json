@@ -1,0 +1,47 @@
+{
+ "desc": "The file select, a file on a planned seed whose plan isn't here: chosen, it says the plan code is needed and isn't loaded; chosen again, it is, without its randomizer. Before, it loaded at once with every place the disc's own item and nothing said so",
+ "groups": [
+  "randomizer",
+  "saves"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "user_from": "rando_plan_missing_make",
+ "settings": {
+  "background_input": 1,
+  "quick_resume": 0,
+  "autosave": 0
+ },
+ "env": {
+  "TTYD_NO_MODS": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 20000
+ },
+ "input": [
+  "press_until_seq a 1 4800",
+  "press_until_seq start 6 1200",
+  "wait 420",
+  "press a",
+  "wait 90",
+  "press_until_seq a 2 2400",
+  "until map ready 1800",
+  "press_until_control a 3000",
+  "wait 60",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "^\\[open\\] file 1: its seed's plan isn't here: PLANTEST01~0123abcd",
+  "where: map 'gor_01'",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 400
+}

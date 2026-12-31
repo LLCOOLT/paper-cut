@@ -98,7 +98,8 @@
      "dev ifnot orow=Party_and_more... then pad 1 down 4",
      "dev wait 12",
      "dev expect orow=Party_and_more...",
-     "wait 40",
+     "dev pad 1 confirm 4",
+     "dev wait 60",
      "dev ifnot orow=Party... then pad 1 down 4",
      "dev wait 12",
      "dev ifnot orow=Party... then pad 1 down 4",
@@ -169,8 +170,6 @@
      "dev pad 1 confirm 4",
      "dev wait 14",
      "shot rush_from",
-     "dev pad 1 cancel 4",
-     "dev wait 60",
      "dev pad 1 cancel 4",
      "dev wait 60",
      "shot pictures_back",
@@ -284,7 +283,7 @@
  "clip": {
   "from": "@clip_start",
   "to": "@clip_end",
-  "frames": 9000,
+  "frames": 10200,
   "step": 30,
   "feature": "Party games online",
   "shows": "Party... > Dungeon master picture > seat 2 > the fight begins (the guest's commands: logs, dm_choice still)"

@@ -1,0 +1,78 @@
+{
+ "desc": "Race room with a time trial, the guest's file in the prologue: the host's game starts the course; the guest's says why it can't (the story), once, and both boards show it (kind 6)",
+ "groups": [
+  "races_v2",
+  "races_v2_online",
+  "online_files"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_SYNC_TEST_RELAY": "127.0.0.1:{relay}",
+  "TTYD_MAP": "gor_01",
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_RACE_PACE": 10,
+  "TTYD_LABS": "all",
+  "TTYD_RESULTS_PICK": "leave",
+  "TTYD_RACE_EXIT_AT": 3000,
+  "TTYD_EXIT_FRAMES": 9000
+ },
+ "online": {
+  "link": "relay",
+  "players": [
+   {
+    "role": "host",
+    "link": false,
+    "env": {
+     "TTYD_STORY": "405",
+     "TTYD_RACE_HOST": "TRJA-MTRF",
+     "TTYD_RACE_GO_WHEN": 2,
+     "TTYD_RACE_COURSE": "0"
+    },
+    "log_must": [
+     "^\\[race\\] the race starts",
+     "^\\[course\\] petal_dash: start$",
+     "^\\[race\\] board: 2 runners, racing:.*'Test Guest' chapter -?\\d+, 0 splits, last 6/0",
+     "^\\[race\\] test: done"
+    ]
+   },
+   {
+    "role": "guest",
+    "link": false,
+    "env": {
+     "TTYD_STORY": "21",
+     "TTYD_RACE_JOIN": "TRJA-MTRF",
+     "TTYD_RACE_AT": 60
+    },
+    "log_must": [
+     "^\\[race\\] the race starts",
+     "^\\[coop\\] This course opens later in the story\\.$",
+     "^\\[race\\] board: 2 runners, racing:.*'Test Guest' \\(me\\) chapter -?\\d+, 0 splits, last 6/0",
+     "^\\[race\\] test: done"
+    ],
+    "log_must_not": [
+     "This course opens later in the story[\\s\\S]*\\[coop\\] This course opens later in the story",
+     "^\\[course\\] petal_dash: start$"
+    ]
+   }
+  ],
+  "check": {
+   "linked": false,
+   "drift": false,
+   "progress": false,
+   "names": false
+  }
+ },
+ "log_must_not": [
+  "turned away by the host",
+  "\\[race\\] test: couldn't"
+ ],
+ "allow_failures": [
+  "input",
+  "stuck"
+ ],
+ "timeout": 400
+}

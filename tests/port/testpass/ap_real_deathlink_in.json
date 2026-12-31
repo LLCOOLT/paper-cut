@@ -41,7 +41,7 @@
     "deathlink"
    ],
    "dest": "ap_peer.jsonl",
-   "when": "archipelago: Mario \\(Team #1\\) has changed tags from \\['AP'\\] to \\['AP', 'DeathLink'\\]"
+   "when": "\\[input\\] where have 1 = "
   }
  ],
  "env": {
@@ -54,7 +54,7 @@
   "TTYD_AUTO_TEXT": "1",
   "TTYD_EXIT_FRAMES": 20000
  },
- "input": "tests/port/input/ap_real_peer.txt",
+ "input": "tests/port/input/ap_real_deathlink_in.txt",
  "log_must": [
   "archipelago: connected as Mario",
   "archipelago: DeathLink from Checker: Checker fell",

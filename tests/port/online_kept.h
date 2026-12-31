@@ -19,6 +19,9 @@ typedef struct KeptSide {
     void (*hello)(void);             /* its hello once more, on the link as it is */
     const char* (*refused)(void);    /* why no session, as this side says it; "" none */
     int *mode, *isPrivate; /* the choice (port/online_direct.h); a friends' room, as this side knows */
+    void (*background)(int close); /* the app goes to the background (1: its connections closed, iOS) */
+    void (*away)(int player, int seconds); /* the host: that player said they step away for so long */
+    int (*keyed)(void);  /* the other side's key is agreed on this link */
 } KeptSide;
 const KeptSide* keptSide(void);
 const KeptSide* B_keptSide(void);

@@ -1,0 +1,57 @@
+{
+ "desc": "Ten starts that only show the launcher, then a game: gfx_warm_cache_first's cache as they leave it (tools/port/launcher_starts_cache.py: each counts as a run of the cache and uses none of the game's pipelines, so its prune has deleted them), the same build and GPU, Preparing graphics asked for (TTYD_WARMUP=1). The notes' \"# built\" is not believed any more: the custom draws' pipelines are waited for there. Before, it was: they were compiled behind the title, and the first room stayed black for up to 10 s (With a remake linked: without one its pipelines are left out)",
+ "groups": [
+  "gfx",
+  "seed"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "user_from": "gfx_warm_cache_first",
+ "env": {
+  "TTYD_WARMUP": "1",
+  "TTYD_WARMUP_SECONDS": "400",
+  "TTYD_CACHE_DIR": "{out}/user/cache",
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": 405,
+  "TTYD_EXIT_FRAMES": 1800,
+  "TTYD_REMAKE_ROOT": "{remakedir}"
+ },
+ "input": [
+  "until map ready 1200",
+  "wait 10",
+  "shot first",
+  "where",
+  "end"
+ ],
+ "expect_shots": [
+  "first"
+ ],
+ "log_must": [
+  "\\[pipelines\\] ahead: [1-9]\\d* custom draws' pipelines to build ahead, gone from the GPU cache since they were built \\(Preparing graphics waits for them\\)",
+  "^\\[warmup\\] Preparing graphics done: [1-9]\\d* pipelines built in \\d+ ms \\(\\d+ Aurora's, [1-9]\\d* the custom draws'; ",
+  "^\\[input\\] where: map 'gor_01'",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "built by an earlier run of this build",
+  "^\\[warmup\\] Preparing graphics (stopped|skipped)",
+  "\\*\\*\\* stall",
+  "\\*\\*\\* crash"
+ ],
+ "timeout": 600,
+ "user_gen": [
+  {
+   "script": "tools/port/launcher_starts_cache.py",
+   "args": [
+    "{repo}/local-docs/testpass/{run}/gfx_warm_cache_first/{version}/cache",
+    "10"
+   ],
+   "dest": "cache"
+  }
+ ],
+ "settings": {
+  "remake_look": 1
+ }
+}

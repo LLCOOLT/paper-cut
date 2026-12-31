@@ -14,6 +14,9 @@ ACTIONs, in order:
   say:TEXT         a chat line / server command ("say:!hint Fire Flower", "say:!release")
   goal             this slot's goal done (StatusUpdate 30: with the server's release_mode auto, its items go out)
   sleep:SECONDS    wait (listening)
+  until:REGEX      wait until a line of DEST (a packet, a peer_line) has REGEX, at once if one had it before; not
+                   there after --until-max seconds (default 240): the peer says so and leaves with 1. A wait on
+                   what the game does: how long a loaded machine takes to get there is no matter
 After the actions the peer listens --wait seconds (default 2) and leaves. --items is the Connect's items_handling
 (default 0: nothing received; 7 receives this slot's items, its own world's and its starting ones). --direct: past
 ap_real_server.py --proxy's relay, to the server itself (the game's link cut, the peer's kept). --detach: the
@@ -23,7 +26,7 @@ Each server packet goes to DEST as a JSON line; besides them, the peer's own lin
 ("got ITEM from PLAYER (LOCATION)"), and at the end a summary: "items N, index ok|BAD, repeats N": the slot's items
 as the protocol's index keeps them (a batch from 0 is the whole list again; one from the count adds to it), and how
 many places' items came twice in that list (none: each arrived once)."""
-import argparse, base64, json, os, socket, struct, sys, time, uuid
+import argparse, base64, json, os, re, socket, struct, sys, time, uuid
 
 
 class WS:
@@ -96,6 +99,7 @@ def main():
     ap.add_argument("--items", type=int, default=0)
     ap.add_argument("--do", action="append", default=[])
     ap.add_argument("--wait", type=float, default=2.0)
+    ap.add_argument("--until-max", type=float, default=240.0)
     ap.add_argument("--detach", action="store_true")
     ap.add_argument("--direct", action="store_true",
                     help="the server itself, not the relay in front of it (ap_real_server.py --proxy: port + 2000)")
@@ -111,12 +115,14 @@ def main():
         subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **flags)
         return 0
     log = open(a.dest, "a", encoding="utf-8")
+    said = []  # (every line of ours, for until:)
     ws = WS("127.0.0.1", a.port + (2000 if a.direct else 0))
     state = {"missing": [], "connected": False, "items": [], "bad_index": 0, "slot": 0, "players": {}, "games": {},
              "item_names": {}, "loc_names": {}, "loc_ids": {}}
 
     def line(text):
-        log.write(json.dumps({"peer": a.slot, "peer_line": text}) + "\n")
+        said.append(json.dumps({"peer": a.slot, "peer_line": text}))
+        log.write(said[-1] + "\n")
         log.flush()
 
     def pump(timeout):
@@ -127,7 +133,8 @@ def main():
             if m is None:
                 return
             for p in json.loads(m):
-                log.write(json.dumps({"peer": a.slot, **p}) + "\n")
+                said.append(json.dumps({"peer": a.slot, **p}))
+                log.write(said[-1] + "\n")
                 log.flush()
                 if p["cmd"] == "RoomInfo":
                     state["room_games"] = p.get("games", [])
@@ -196,6 +203,14 @@ def main():
             ws.send(json.dumps([{"cmd": "Say", "text": act[4:]}]))
         elif act.startswith("sleep:"):
             pump(float(act[6:]))
+            continue
+        elif act.startswith("until:"):
+            end = time.time() + a.until_max
+            while not any(re.search(act[6:], t) for t in said):
+                if time.time() >= end:
+                    line(f"until: {act[6:]!r} not seen in {a.until_max:g} s")
+                    return 1
+                pump(0.25)
             continue
         else:
             raise SystemExit("unknown action " + act)

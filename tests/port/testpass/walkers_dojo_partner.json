@@ -1,0 +1,49 @@
+{
+ "desc": "The dojo with every move lent and Bobbery picked to fight, on a file that has Goombella alone: left from its battle, Goombella walks with Mario again. Before, the lent Bobbery stayed out with him and went into the next save",
+ "groups": [
+  "way_back",
+  "modes"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_MODERUN_DOJO": "0,0,3,1",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_AUTO_BATTLE_ASSIST": 0,
+  "TTYD_AUTO_BATTLE_TURNS": 200,
+  "TTYD_GOD": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_MODERUN": "1",
+  "TTYD_MODERUN_LEAVE": "2500",
+  "TTYD_MODERUN_EXIT": "60",
+  "TTYD_RESULTS_PICK": "leave",
+  "TTYD_EXIT_FRAMES": 20000
+ },
+ "settings": {
+  "achievements": 1,
+  "skip_scenes": 1,
+  "skip_any_scene": 1,
+  "battle_speed": 2,
+  "background_input": 1
+ },
+ "input": [],
+ "log_must": [
+  "^\\[dojo\\] fight: \\S+, attacks 0, partner 3, every move 1",
+  "^\\[walkers\\] the dojo over: partner 3, 1 before it",
+  "^\\[moderun\\] check after Action-command dojo: .*partners same,.*story same.*partner out same \\(1 -> 1\\)",
+  "^\\[moderun\\] done"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\bassert",
+  "\\[input\\] (FAIL|STUCK)",
+  "\\[moderun\\] leave refused",
+  "\\[moderun\\] control not back"
+ ],
+ "timeout": 300
+}

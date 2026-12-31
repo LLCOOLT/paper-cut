@@ -1,5 +1,5 @@
 {
- "desc": "A player's page (onl-friend): Players..., the guest, Add as friend (Asked, then Friends once the guest's A says yes), Mute, New players: Kept out, and the invite's QR code. 4:3, by the mouse alone",
+ "desc": "A player's page (onl-friend): Players..., the guest, Add as friend (Asked; the guest is asked once the host's menu is closed, and is Friends there with his A), Mute, New players: Kept out, and the invite's QR code. 4:3, by the mouse alone",
  "groups": [
   "online",
   "online_aurora",
@@ -85,7 +85,26 @@
      "dev click 0.5 0.5 right",
      "wait 40",
      "shot end",
-     "wait 300"
+     "dev click orow:Close",
+     "dev until nomenu 300",
+     "wait 600",
+     "dev click 0.5 0.5 right",
+     "dev until menu 120",
+     "wait 40",
+     "dev click tab:online",
+     "wait 50",
+     "dev click tab:online",
+     "wait 40",
+     "dev click orow:Players...",
+     "wait 14",
+     "dev click orow:Players...",
+     "wait 40",
+     "dev click orow:Test_Guest",
+     "wait 14",
+     "dev click orow:Test_Guest",
+     "wait 40",
+     "shot friends",
+     "wait 60"
     ],
     "expect_shots": [
      "front",
@@ -97,11 +116,13 @@
      "door",
      "online",
      "qr",
-     "end"
+     "end",
+     "friends"
     ],
     "log_must": [
      "\\[online\\] page: player",
      "\\[friends\\] player 2 muted",
+     "\\[friends\\] entry \\d+ is a friend now",
      "the room is closed to new players",
      "\\[online\\] page: qr code"
     ],
@@ -122,8 +143,16 @@
     "input": [
      "dev until fieldask 6000",
      "wait 50",
+     "shot asked",
      "press a",
-     "wait 5000"
+     "wait 3000"
+    ],
+    "expect_shots": [
+     "asked"
+    ],
+    "log_must": [
+     "ask: friend: yes \\(A\\)",
+     "\\[friends\\] entry \\d+ is a friend now"
     ]
    }
   ]

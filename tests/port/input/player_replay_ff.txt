@@ -1,0 +1,5 @@
+# A replay watched (player_slow_screen_replay), the fast-forward key held through most of it
+wait 60
+key Tab 1500
+wait 6000
+end

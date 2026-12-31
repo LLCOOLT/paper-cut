@@ -96,7 +96,8 @@
      "dev ifnot orow=Party_and_more... then pad 1 down 4",
      "dev wait 12",
      "dev expect orow=Party_and_more...",
-     "wait 40",
+     "dev pad 1 confirm 4",
+     "dev wait 60",
      "dev ifnot orow=Each_in_their_own_game then pad 1 down 4",
      "dev wait 12",
      "dev ifnot orow=Each_in_their_own_game then pad 1 down 4",
@@ -332,7 +333,7 @@
  "clip": {
   "from": "@clip_start",
   "to": "@clip_end",
-  "frames": 4000,
+  "frames": 5200,
   "step": 6,
   "feature": "Each in their own game",
   "shows": "own mode on from the page, the host walks off alone, Together again from the page, the guest goes along to the host's room"

@@ -1,0 +1,58 @@
+{
+ "desc": "The launcher's What's new card after an update from 0.7.1, on that player's own settings.txt (launcher_news_seen 701), desktop 16:9 (1280x720): due (this build taken as version 1.0, $TTYD_NEWS_BUILD: a test's build has no version of its own; whatever lines the card has: news_lint.py holds them to the newest release notes); Return on the focused first line is the first line's (the log counts them) and goes to what its button is about, the launcher's tab, the page named or the setting found, and marks the card seen",
+ "groups": [
+  "menus",
+  "launcher",
+  "news072"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "library": [
+  "us"
+ ],
+ "user_files": [
+  "tests/port/upgrade/0.7.1/news/settings.txt>settings.txt"
+ ],
+ "settings": {
+  "window_w": 1280,
+  "window_h": 720
+ },
+ "env": {
+  "TTYD_NO_LAUNCHER": null,
+  "TTYD_LAUNCHER_NEWS": "auto",
+  "TTYD_LAUNCHER_STILL": 1,
+  "TTYD_LAUNCHER_SHOT_EXIT": 1,
+  "TTYD_SETTINGS_TABS_LOG": 1,
+  "TTYD_WINDOW_POS": null,
+  "TTYD_WINDOW_SIZE": "1280x720",
+  "TTYD_TR_MISS": "{out}/tr_miss.txt",
+  "TTYD_TEXT_FIT": "{out}/fit.txt",
+  "TTYD_LAUNCHER_INPUT": "5:enter",
+  "TTYD_LAUNCHER_SHOT": "4:news072_desktop_card,8:news072_desktop_landed",
+  "TTYD_NEWS_BUILD": "1.0"
+ },
+ "expect_shots": [
+  "news072_desktop_card",
+  "news072_desktop_landed"
+ ],
+ "log_must": [
+  "^\\[launcher\\] news due: 1 \\(build 1\\.0 = 10000, seen 701\\)$",
+  "^\\[launcher\\] news card: [1-9]\\d* lines",
+  "^\\[launcher\\] test input: enter$",
+  "(?s)^\\[launcher\\] news: line 1 of \\d+ \\(\\S+\\) pressed: tab (?P<t>\\d), page (?:-, search -\\n.*^\\[launcher\\] news: on tab (?P=t)$|-, search (?P<word>[^\\n]+)\\n.*^\\[launcher\\] news: on tab (?P=t)$.*^\\[settings\\] search \"(?P=word)\" on the launcher's page: [1-9]\\d* found|(?P<tab>[^/,\\n]+)/(?P<page>[^,\\n]+), search -\\n.*^\\[launcher\\] news: on tab (?P=t)$.*^\\[s3\\] settings page: (?P=tab) > (?P=page)$|(?P<only>[^/,\\n]+), search -\\n.*^\\[launcher\\] news: on tab (?P=t)$.*^\\[s3\\] settings page: (?P=only) > )",
+  "^\\[launcher\\] news seen: 10000$"
+ ],
+ "log_must_not": [
+  "test input: [^\\n]*no such item"
+ ],
+ "file_must_not": {
+  "fit.txt": [
+   "launcher news line"
+  ]
+ },
+ "exit": "any",
+ "timeout": 300,
+ "disc": false
+}

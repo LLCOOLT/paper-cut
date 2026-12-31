@@ -1,0 +1,50 @@
+{
+ "desc": "Classic randomizer, Common blocks (GitHub #161): Petal Meadows' first ? block (a Mushroom in the game) holds the seed's P-Up, D-Down P, given once",
+ "groups": [
+  "rando",
+  "rando_common",
+  "release"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "headless",
+ "user_files": [
+  "tests/port/testpass/modes/rando_common/randomizer.json"
+ ],
+ "env": {
+  "TTYD_MAP": "hei_00",
+  "TTYD_STORY": "20",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 6000
+ },
+ "input": [
+  "wait 120",
+  "press_until_control b 3000",
+  "wait 60",
+  "coins 0",
+  "goto 450 0 0",
+  "wait 60",
+  "mobj_hit mobj_hatenablk",
+  "wait 60",
+  "walk_to item mobj_hatenablk 300",
+  "wait 60",
+  "press_until_control a 1800",
+  "wait 30",
+  "where have 263",
+  "where flag GSWF_HEI00_MUSHROOM_BLOCK_HIT",
+  "end"
+ ],
+ "log_must": [
+  "archipelago: \\w+: \\d+ placements",
+  "where have 263\\b.*[1-9]",
+  "where flag GSWF_HEI00_MUSHROOM_BLOCK_HIT \\(\\d+\\) = 1",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 180
+}

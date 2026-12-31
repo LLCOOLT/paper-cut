@@ -1,0 +1,154 @@
+{
+ "desc": "online co-op on the relay, three players: the host and guest 1 have Super Paper Mario linked (guest 1's Pixls switched off), guest 2 hasn't; nobody has a Pixl out as they join. The host puts Tippi in Goombella's place and meets an enemy: guest 1 fights beside her, guest 2 watches from the field. Then guest 1's link drops with guest 2 still there, and later both guests' at once. Each time they are back in the same seat (before: \"Pixls are on in one game only\", or \"Link Super Paper Mario to join this game\", and out of the room for good), and the next battle is as the first",
+ "groups": [
+  "online",
+  "coop",
+  "lab_spm_pixl_party"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "env": {
+  "TTYD_GOD": 1,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_MAP": "hei_03",
+  "TTYD_STORY": 405,
+  "TTYD_PARTY": "1,2,3,4,5,6,7",
+  "TTYD_SYNC_BATTLE_LOG": 1,
+  "TTYD_EXIT_FRAMES": 60000
+ },
+ "online": {
+  "link": "relay",
+  "pace": 60,
+  "relay_args": [
+   "--kill",
+   "guest:4",
+   "guest:20",
+   "peer0:20"
+  ],
+  "relay_go": {
+   "role": "host",
+   "log": "the shared battle ends"
+  },
+  "players": [
+   {
+    "role": "host",
+    "backend": "offscreen",
+    "env": {
+     "TTYD_SPM_SOURCE": "{spmdisc}"
+    },
+    "settings": {
+     "pixls": 1,
+     "pixl_moves": 1,
+     "spm_pixl_met_all": 1,
+     "spm_pixl_join": 0
+    },
+    "input": [
+     "wait_peer here2 9000",
+     "wait_peer field2 6000",
+     "wait 600",
+     "gsw 2012 9",
+     "wait 120",
+     "battle 4",
+     "wait_seq 4 3000",
+     "wait_seq 2 14000",
+     "wait 2100 # both drops come 4 and 20 s after the battle's end (60 frames a second at most)",
+     "wait_peer here2 30000",
+     "wait_peer field2 6000",
+     "wait 600",
+     "battle 4",
+     "wait_seq 4 3000",
+     "wait_seq 2 14000",
+     "wait 300",
+     "where",
+     "wait 900",
+     "end"
+    ],
+    "log_must": [
+     "TTYD_SPM_SOURCE: linked",
+     "\\[spm\\] Pixl Tippi: in battle in partner 1's place",
+     "hold: player 2's link is back after \\d+ ms: the same seat[\\s\\S]*hold: player 2's link is back after \\d+ ms: the same seat",
+     "hold: player 3's link is back after \\d+ ms: the same seat",
+     "player 3 watches it from the field[\\s\\S]*hold: player 3's link is back[\\s\\S]*player 3 watches it from the field"
+    ],
+    "log_must_not": [
+     "seat is free",
+     "player 2 watches it from the field"
+    ]
+   },
+   {
+    "role": "guest",
+    "backend": "offscreen",
+    "env": {
+     "TTYD_SPM_SOURCE": "{spmdisc}"
+    },
+    "settings": {
+     "pixls": 0,
+     "pixl_moves": 0,
+     "spm_pixl_met_all": 1,
+     "spm_pixl_join": 0
+    },
+    "input": [
+     "wait_peer field 9000",
+     "wait_seq 4 9000",
+     "wait_seq 2 14000",
+     "wait_seq 4 30000",
+     "wait_seq 2 14000",
+     "wait 300",
+     "where",
+     "wait 600",
+     "end"
+    ],
+    "log_must": [
+     "settings: pixls=1, the host's, for the session \\(this player's own: 0",
+     "settings: pixl_moves=1, the host's, for the session \\(this player's own: 0",
+     "net: session resumed with player 1[\\s\\S]*net: session resumed with player 1",
+     "\\[spm\\] Pixl Tippi: in battle in partner 1's place"
+    ],
+    "log_must_not": [
+     "watches it from the field",
+     "this battle alone"
+    ]
+   },
+   {
+    "role": "guest2",
+    "backend": "offscreen",
+    "settings": {
+     "pixls": 1
+    },
+    "input": [
+     "wait_peer field 9000",
+     "wait_peer battle 9000",
+     "wait_peer field2 14000",
+     "wait_peer battle 30000",
+     "wait_peer field2 14000",
+     "wait 300",
+     "where",
+     "wait 600",
+     "end"
+    ],
+    "log_must": [
+     "battle \\d+: entry fail-safe: this game watches it from the field \\(its Super Paper Mario Pixl isn't here\\)[\\s\\S]*net: session resumed with player 1[\\s\\S]*entry fail-safe: this game watches it from the field"
+    ],
+    "log_must_not": [
+     "Paper Mario 64 isn't linked"
+    ]
+   }
+  ],
+  "check": {
+   "linked": true,
+   "progress": false,
+   "drift": false,
+   "battle_ended": true
+  }
+ },
+ "log_must_not": [
+  "net: refused:",
+  "OSPanic",
+  "\\bassert"
+ ],
+ "timeout": 900
+}

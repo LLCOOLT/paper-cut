@@ -34,16 +34,22 @@
   "until still 900",
   "wait 20",
   "shot placement_bowser",
+  "goto -300 0 230",
+  "until still 900",
+  "wait 20",
+  "shot placement_goomba_king",
   "wait 30",
   "end"
  ],
  "expect_shots": [
   "placement_tubba",
-  "placement_bowser"
+  "placement_bowser",
+  "placement_goomba_king"
  ],
  "log_must": [
   "\\[pm64\\] placement: Tubba Blubba in gor_02",
-  "\\[pm64\\] placement: Bowser in gor_02"
+  "\\[pm64\\] placement: Bowser in gor_02",
+  "\\[pm64\\] placement: Goomba King in gor_02"
  ],
  "log_must_not": [
   "\\[pm64\\] placement problem",

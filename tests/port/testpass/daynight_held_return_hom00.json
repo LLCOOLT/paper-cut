@@ -45,14 +45,14 @@
  ],
  "log_must": [
   "^\\[daynight\\] the cycle set to 21:00$",
-  "^\\[daynight\\] 21:\\d\\d in gor_01: the game's own$",
   "^\\[daynight\\] \\d\\d:\\d\\d in hom_00: held at its own time \\(Riverside Station's dusk\\)$",
   "^\\[daynight\\] clock hidden: a place with its own time$",
-  "^\\[daynight\\] (2[2-3]|0\\d):\\d\\d in gor_01: outdoors, the time of day$",
+  "^\\[daynight\\] (21:[3-5]\\d|(2[2-3]|0\\d):\\d\\d) in gor_01: outdoors, the time of day$",
   "^\\[daynight\\] clock shown: \\d+:\\d\\d [AP]M \\(12-hour, Cycle, the moon\\)$",
   "^\\[input\\] end$"
  ],
  "log_must_not": [
+  "^\\[daynight\\] \\d\\d:\\d\\d in gor_01: the game's own$",
   "(?i)validation error",
   "(?i)device lost",
   "(?i)WGSL",

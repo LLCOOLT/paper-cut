@@ -1,5 +1,5 @@
 {
- "desc": "The added partners through the story: full-run segment 85c_dark_bones (its script uses a field ability 2x) played as storyhands_85c_dark_bones does, with the pixl partners joined and worn on their places first (Tiptron, Barry, Thudley, Dashell, Piccolo, Cudge, Dottie; Kersti beside Mario): the story's own abilities and gates through them, no crash or stuck story; written by tools/port/gen_partners_full.py. Not in the partnersfull groups: Game Over in a real battle; its host row storyhands_85c_dark_bones loses too",
+ "desc": "The added partners through the story: full-run segment 85c_dark_bones (its script uses a field ability 2x) played as storyhands_85c_dark_bones does, with the pixl partners joined and worn on their places first (Tiptron, Barry, Thudley, Dashell, Piccolo, Cudge, Dottie; Kersti beside Mario): the story's own abilities and gates through them, no crash or stuck story; written by tools/port/gen_partners_full.py. Not in the partnersfull groups: Game Over in a real battle (auto battler); its host row passes: Dark Bones and his four met at 42 of 60 HP",
  "groups": [
   "partnersfull_known"
  ],
@@ -28,7 +28,7 @@
  ],
  "env": {
   "TTYD_HANDS": 1,
-  "TTYD_P1_PRESS": "a@ac,left+full@acstart..zone",
+  "TTYD_P1_PRESS": "a@ac,left+full@acstart..zone,a@zone+2,a+mash@acstart~125..pm64",
   "TTYD_AUTO_TEXT": 1,
   "TTYD_STORY_WATCH": 120,
   "TTYD_AUTO_BATTLE_TURNS": 120,

@@ -1,0 +1,61 @@
+{
+ "desc": "The shortcut pipes turned on while Mario stands in the Creepy Steeple's basement, one trip down that pipe: the flag for it is set, and the pipe in Twilight Town's house is there at the next visit",
+ "groups": [
+  "world",
+  "maps_remake",
+  "shortcut_pipes"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 60000,
+  "TTYD_MAP": "jin_08",
+  "TTYD_STORY": "212"
+ },
+ "settings": {
+  "remake_shortcut_pipes": 0,
+  "skip_any_scene": 1
+ },
+ "input": [
+  "wait 120",
+  "press_until_control b 1500",
+  "wait 30",
+  "where flag 7182",
+  "setting remake_shortcut_pipes 1",
+  "wait 90",
+  "goto -60 60 115",
+  "wait 60",
+  "hold down 60",
+  "until map=usu_01 900",
+  "until control 1800",
+  "until still 900",
+  "wait 30",
+  "where flag 7182",
+  "practice warp gor_01",
+  "wait_map gor_01 1200",
+  "wait 120",
+  "practice warp usu_01",
+  "wait_map usu_01 1200",
+  "wait 120",
+  "where mobjs",
+  "where flag 7182",
+  "shot next_visit",
+  "end"
+ ],
+ "timeout": 400,
+ "log_must": [
+  "(?s)where flag \\S+ \\(7182\\) = 0.*out of the pipe in the house.*where flag \\S+ \\(7182\\) = 1.*where mobj \\d+: 'rm_pipe_t'.*where flag \\S+ \\(7182\\) = 1",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ],
+ "expect_shots": [
+  "next_visit"
+ ]
+}

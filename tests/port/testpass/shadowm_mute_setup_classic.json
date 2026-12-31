@@ -1,0 +1,30 @@
+{
+ "desc": "A new install (Classic+, the game's own rules): Mute Mario in chapter 4 off",
+ "groups": [
+  "shadowm",
+  "audio"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "fresh_install": true,
+ "env": {
+  "TTYD_SETUP_BASELINE": null,
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 400,
+  "TTYD_SETTINGS_DUMP": "{out}/settings_dump.txt",
+  "TTYD_PRESETS_TEST": "show"
+ },
+ "log_must": [
+  "\\[setup\\] new install: the default setup",
+  "\\[setup\\] shown: Classic\\+, Original \\(0 differ"
+ ],
+ "file_must": {
+  "settings_dump.txt": [
+   "^\\w+\\tmute_mario_ch4\\t0\\t"
+  ]
+ },
+ "timeout": 180
+}

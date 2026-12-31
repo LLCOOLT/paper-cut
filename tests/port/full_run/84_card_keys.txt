@@ -1,5 +1,7 @@
 #end story=369 map=aji_13
 #env TTYD_GOD_POWER=2 TTYD_AUTO_CHOICE=stg7_aji_02:0,stg7_aji_07:2,stg7_aji_09:3,stg7_aji_11:1,stg7_aji_13:2,stg7_aji_15:0,stg7_aji_17:2,stg7_aji_19:3,stg7_aji_ele_1_01:1
+#env_hands TTYD_P1_PRESS=a@ac,left+full@acstart..zone,a@zone+2
+#kit_hands bag=8
 # Full run, segment 84: the X-Naut Fortress's keys (365 -> 369). aji_01 floor 2000 east (e_bero_2, open since the
 # access code): aji_04, the statue's Quirk Quiz (a_sekizou_1_a, case FRONT_A; the answers by AUTO_CHOICE, kuizu_data;
 # a wrong one only asks to go on, stg7_aji_03) (366), Elevator Key B where it lands (50 0) (367). Back west, the

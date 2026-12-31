@@ -1,0 +1,66 @@
+{
+ "desc": "Merlon, Battle puzzles, said yes to and the last line read slowly: the mode starts as Mario steps out of the house (0.7.1 could refuse a host's start as a story scene, Mario's keys being off for the host's own line)",
+ "groups": [
+  "world_entrances",
+  "world_start",
+  "release"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_LABS": "all,-pm64_integration,-playbill",
+  "TTYD_SET_world_entrances": "1",
+  "TTYD_MAP": "gor_02,w_bero",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_GSWF": "1204"
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "wait 60",
+  "goto -321 0 -10",
+  "wait 30",
+  "hold up 20",
+  "wait 10",
+  "press a",
+  "until control 600",
+  "wait 60",
+  "goto A_power_up",
+  "wait 30",
+  "hold up 4",
+  "wait 20",
+  "press a",
+  "wait 150",
+  "press_until_choice a 900",
+  "wait 10",
+  "press a",
+  "wait 120",
+  "press a",
+  "wait 200",
+  "wait 200",
+  "press_until_control b 600",
+  "wait 30",
+  "goto -321 0 -70 300",
+  "wait 10",
+  "hold down 20",
+  "wait 10",
+  "press a",
+  "wait 60",
+  "hold down 40",
+  "wait 300",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "\\[world\\] pc_we_merlon: the mode started",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\[world\\] \\w+: not started"
+ ],
+ "timeout": 300
+}

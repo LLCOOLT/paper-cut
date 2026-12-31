@@ -1,0 +1,91 @@
+{
+ "desc": "Other soundtracks (Color Splash) across rooms and a saved game state: a tracks.txt pairs Rogueport's plaza and its underground with a stand-in file each. The plaza plays its file; a game state is saved there; Practice's warp to the underground (tik_00) plays the underground's file; the state loaded brings the plaza back with its own file restored (not the game's stream). Stand-in files are silent OGGs made at test time",
+ "groups": [
+  "audio",
+  "grad_more_music"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_MUSIC_LOG": 1,
+  "TTYD_MORE_MUSIC": "log",
+  "TTYD_EXIT_FRAMES": 6000
+ },
+ "settings": {
+  "background_input": 1,
+  "more_music": 1,
+  "custom_music": 0
+ },
+ "user_gen": [
+  {
+   "script": "tools/port/gen_test_ogg.py",
+   "args": [
+    "--channels",
+    2,
+    "--seconds",
+    20
+   ],
+   "dest": "music/color_splash/Plaza.ogg"
+  },
+  {
+   "script": "tools/port/gen_test_ogg.py",
+   "args": [
+    "--channels",
+    2,
+    "--seconds",
+    20
+   ],
+   "dest": "music/color_splash/Under.ogg"
+  }
+ ],
+ "user_files": [
+  "tests/port/testpass/files/more_music/grad_rooms_tracks.txt>music/color_splash/tracks.txt"
+ ],
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "until still 900",
+  "wait 60",
+  "shot plaza",
+  "state save 1",
+  "wait 30",
+  "practice warp tik_00",
+  "wait_map tik_00 900",
+  "until still 600",
+  "wait 120",
+  "shot underground",
+  "state load 1",
+  "wait 120",
+  "until still 600",
+  "wait 60",
+  "shot plaza_again",
+  "wait 60",
+  "end"
+ ],
+ "expect_shots": [
+  "plaza",
+  "underground",
+  "plaza_again"
+ ],
+ "log_must": [
+  "^\\[more music\\] Paper Mario: Color Splash: 2 files, 2 tracks named in tracks\\.txt$",
+  "^\\[music\\] BGM_STG0_GOR1: Paper Mario: Color Splash: Plaza\\.ogg ",
+  "(?s)^\\[input\\] frame \\d+: practice warp tik_00\\s*$.*?^\\[music\\] BGM_STG0_TIK1: Paper Mario: Color Splash: Under\\.ogg ",
+  "(?s)^\\[input\\] frame \\d+: state load 1\\s*$.*?^\\[music\\] channel \\d+ restored: Paper Mario: Color Splash: Plaza\\.ogg$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "(?s)^\\[input\\] frame \\d+: state load 1\\s*$.*^\\[music\\] channel \\d+ restored: Paper Mario: Color Splash: Under\\.ogg$",
+  "\\[practice\\] warp refused",
+  "\\[input\\] FAIL",
+  "STUCK",
+  "OSPanic",
+  "can't be played"
+ ],
+ "timeout": 400
+}

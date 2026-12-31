@@ -1,0 +1,49 @@
+{
+ "desc": "Classic randomizer: a seed kept from 0.7.1 (randomizer.json without common_blocks) keeps its places: Petal Meadows' first ? block still holds the Mushroom, and the file still names no choice",
+ "groups": [
+  "rando",
+  "rando_common",
+  "release"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "headless",
+ "user_files": [
+  "tests/port/testpass/modes/rando_common_old/randomizer.json"
+ ],
+ "env": {
+  "TTYD_MAP": "hei_00",
+  "TTYD_STORY": "20",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 6000
+ },
+ "input": [
+  "wait 120",
+  "press_until_control b 3000",
+  "wait 60",
+  "coins 0",
+  "goto 450 0 0",
+  "wait 60",
+  "mobj_hit mobj_hatenablk",
+  "wait 60",
+  "walk_to item mobj_hatenablk 300",
+  "wait 60",
+  "press_until_control a 1800",
+  "wait 30",
+  "where have 148",
+  "end"
+ ],
+ "log_must": [
+  "archipelago: \\w+: \\d+ placements",
+  "where have 148\\b.*[1-9]",
+  "randomizer: seed COMMON88: ",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 180
+}

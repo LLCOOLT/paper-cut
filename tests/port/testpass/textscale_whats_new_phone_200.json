@@ -46,5 +46,8 @@
   "whats_new_row",
   "whats_new_page"
  ],
+ "log_must_not": [
+  "^\\[whats new\\] more than \\d+ lines: the rest left out"
+ ],
  "timeout": 240
 }

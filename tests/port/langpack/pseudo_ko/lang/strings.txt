@@ -9444,8 +9444,8 @@ How see-through the on-screen controls are.
 How sharp textures look in the distance; sharper can shimmer as the camera moves.
 파 시모 전로국시 다니 제 뉴 도국부드; 구케부 노 부어타 나 뉴 추추한 미두.
 
-How sharp the 3D picture is: higher is crisper but works the graphics card harder. Auto matches the window.
-파 시모 뉴 3어 고열소 헤: 나코기 헤 쿠점투 차 후소 뉴 조불히초 기어 인호포. 불호 시헤이 뉴 지로다.
+How sharp the 3D picture is: higher is crisper but works the graphics card harder. Auto matches the window (less on phones and tablets).
+파 시모 뉴 3어 고열소 헤: 나코기 헤 쿠점투 차 후소 뉴 조불히초 기어 인호포. 불호 시헤이 뉴 지로다 (타정 점 설투미 인 친보구).
 
 How should the story's fights play?
 파 불바데 뉴 취구'이 헤사후 화열?

@@ -1,0 +1,33 @@
+{
+ "desc": "The drive with the disc image goes away and is back at once (a card or USB drive that lost contact, a network folder): as the harbour's first file is opened, everything read through the image as it was open until then fails for good ($AURORA_DVD_DIES). The image is opened again under every open file, the read made again, and the room comes in with Mario in control and nothing asked. Without the reopening every read after it fails: the window asks for ever",
+ "groups": [
+  "saves"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "timeout": 240,
+ "env": {
+  "TTYD_MAP": "gor_00,s_bero",
+  "TTYD_STORY": "150",
+  "AURORA_DVD_DIES": "gor_00/",
+  "TTYD_DISC_ANSWER": "again",
+  "TTYD_EXIT_FRAMES": 2400
+ },
+ "input": [
+  "dev until control 1200",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "a read of the disc image failed: the image opened again",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "^\\[disc\\] can't read",
+  "\\[input\\] STUCK",
+  "\\[input\\] FAIL"
+ ]
+}

@@ -1,5 +1,5 @@
 {
- "desc": "Each their own game: a player past chapter 4 joins one who is still Doopliss's shadow in it. The shadow's flag is the further player's (not set) for both. 0.7.0 made the first a shadow again",
+ "desc": "Each their own game: a player past chapter 4 joins one who is still Doopliss's shadow in it. The shadow's flag is the further player's (not set) for both. 0.7.0 made the first a shadow again. In the harbour (gor_00), set up alike at both story steps: the plaza (gor_01) has the Skull Gem on the ground only until Flavio's talk after chapter 4, so the guest's, set up at 197, had it 4 s longer than the host's, a true difference put right as it should be (DRIFT, healed) and nothing to do with the shadow",
  "groups": [
   "online",
   "online_own_share"
@@ -11,7 +11,7 @@
  "env": {
   "TTYD_EXIT_FRAMES": 40000,
   "TTYD_SET_lab_online_own": "1",
-  "TTYD_MAP": "gor_01",
+  "TTYD_MAP": "gor_00",
   "TTYD_ITEMS": "0x94"
  },
  "online": {
@@ -50,6 +50,7 @@
      "TTYD_SYNC_AT": 400
     },
     "log_must": [
+     "merge: GSWF word 65: 00000002 cleared",
      "merge: joined the other game's progress",
      "has 0x94: held 1"
     ],

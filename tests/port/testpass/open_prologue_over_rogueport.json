@@ -1,0 +1,41 @@
+{
+ "desc": "An open-world file from its first minute, in Rogueport with no chapter begun: what opens once the prologue is over is there (the photo jobs' reporter in the plaza). Before, it was asked by the story of the room Mario is in, so it was there in a chapter's rooms and not in Rogueport until a chapter was done (GitHub #157's kind).",
+ "groups": [
+  "rando",
+  "photo"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_OPEN_SEED": "OWWAYS1",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_STORY": "21",
+  "TTYD_MAP": "gor_01",
+  "TTYD_AREA_RECORD": "{repo}/tests/port/testpass/travel/record_open_places.txt",
+  "TTYD_EXIT_FRAMES": 6000
+ },
+ "settings": {
+  "photo_jobs": 1
+ },
+ "input": [
+  "until still 1200",
+  "wait 20",
+  "press_until_control a 3000",
+  "wait 300",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "\\[photo jobs\\] the reporter set in gor_01",
+  "\\[input\\] end"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 300
+}

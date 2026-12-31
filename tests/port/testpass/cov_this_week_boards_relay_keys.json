@@ -12,7 +12,7 @@
   "TTYD_CLOCK_DATE": null,
   "TTYD_AUTO_TEXT": "1",
   "TTYD_LABS": "this_week",
-  "TTYD_RELAY_HTTP": "http://127.0.0.1:38464",
+  "TTYD_RELAY_HTTP": "http://127.0.0.1:{aport}",
   "TTYD_EXIT_FRAMES": 4000,
   "TTYD_PAUSE_ROW": "Modes/Daily/Everything and the boards"
  },
@@ -111,7 +111,7 @@
    "script": "tools/port/relay_http_standin.py",
    "args": [
     "--port",
-    "38464",
+    "{aport}",
     "--seconds",
     "600",
     "--fill-daily",

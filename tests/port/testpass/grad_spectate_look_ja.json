@@ -99,6 +99,7 @@
      "\\[spectate\\] free camera moved: offset"
     ],
     "log_must_not": [
+     "font: no glyph",
      "\\[spectate\\] player \\d left",
      "\\[flows\\] FAIL"
     ],

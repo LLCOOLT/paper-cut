@@ -1,0 +1,67 @@
+{
+ "desc": "A trip to a special place while a trade of places stands (\"Moves for all\"): Koops out, player 3's companion Yoshi. Player 3's X puts Yoshi in the partner's place and Koops in the companion's, a second X gets Mario off, and Mario's house is picked with the trade still standing: it goes back first. Home again, Koops walks with Mario and Yoshi with player 3. Before, Koops stayed in the companion's place for good, as a follower of the story's whom no mode starts with",
+ "groups": [
+  "way_back",
+  "special",
+  "coop",
+  "p34_field"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "2,4",
+  "TTYD_SET_second_player": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 9000
+ },
+ "settings": {
+  "background_input": 1,
+  "coop_moves": 1,
+  "fast_travel": 1,
+  "skip_any_scene": 1
+ },
+ "input": [
+  "pad 3 none",
+  "wait 120",
+  "where coop 600",
+  "pad 3 x",
+  "wait 120",
+  "pad 3 x",
+  "wait 60",
+  "special 0",
+  "wait_map aaa_00 1200",
+  "wait 300",
+  "where",
+  "special -1",
+  "wait_map gor_01 1500",
+  "until control 900",
+  "wait 180",
+  "where coop 600",
+  "end"
+ ],
+ "log_must": [
+  "^\\[coop\\] baton: P3 takes the partner's place \\(4\\), P2 walks 14$",
+  "^\\[coop\\] baton: P3 gives the partner's place back \\(a mode\\): Mario's partner 2, P3's companion 16$",
+  "^\\[special\\] trip: Mario's house \\(aaa_00 ",
+  "^\\[input\\] where: map 'aaa_00'",
+  "^\\[special\\] home: save words as before the visit",
+  "\\[special\\] home: (?s:.*)\\[mp\\] where: map 'gor_01'.* partner 2 \\|.*\\| P3 member 16 ",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\[coop\\] baton: P3's X refused",
+  "\\[special\\] refused",
+  "save words DIFFER",
+  "\\[walkers\\] the visit over: follower",
+  "following Mario",
+  "OSPanic",
+  "\\bassert",
+  "\\[input\\] (FAIL|STUCK)"
+ ],
+ "timeout": 400
+}

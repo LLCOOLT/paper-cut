@@ -38,6 +38,7 @@
   "TTYD_GLITZ_RULE": "none",
   "TTYD_STORY_KICK": "rel_tou__talk_sakaba",
   "TTYD_STORY_KICK_AFTER": 1500,
+  "TTYD_STORY_KICK_TALK": 1,
   "TTYD_AUTO_CHOICE": "lecture_s_hammer_09:1,pc_cj_rows:1",
   "TTYD_WATCHDOG": 60,
   "TTYD_LOAD_SAVE": "{out}/user/start.gci"

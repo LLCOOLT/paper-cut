@@ -28,15 +28,23 @@
  "timeout": 400,
  "desc": "UI style sweep (temporary): Roguelike seed 4242 from gor_01, a shop floor first: its four wares and coins; stills at intervals to catch the window in the kit's look",
  "input": [
-  "wait 600",
+  "until pick open 3000",
+  "wait 30",
+  "press a  # (the tour map, which comes before the shop)",
+  "wait 120",
   "shot shop1",
   "wait 300",
   "shot shop2",
-  "wait 300",
-  "shot shop3",
   "end"
  ],
  "expect_shots": [
   "shop1"
+ ],
+ "log_must": [
+  "^\\[rogue\\] shop on floor 1: ",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "\\[rogue\\] shop left"
  ]
 }

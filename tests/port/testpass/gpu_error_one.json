@@ -1,0 +1,39 @@
+{
+ "desc": "One WebGPU error nobody caught, in the middle of the game (AURORA_TEST_ERROR_AT: that frame's command buffer is made invalid, and the GPU gets nothing of it), costs its work, not the game: said in the log, the frames after it drawn as ever (the picture), and the run goes on to its end",
+ "groups": [
+  "gpu",
+  "platform",
+  "recovery",
+  "release"
+ ],
+ "versions": [
+  "us"
+ ],
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_EXIT_FRAMES": 3000,
+  "AURORA_TEST_ERROR_AT": "900"
+ },
+ "log_must": [
+  "WebGPU error \\d+: (?s:(?!WebGPU error).)*\\$AURORA_TEST_ERROR_AT(?s:(?!WebGPU error).)*\\(that work dropped, the game goes on\\)",
+  "(?s)that work dropped, the game goes on\\).*where: map 'gor_01'",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "FATAL",
+  "\\*\\*\\* crash",
+  "^\\[gpu lost\\]"
+ ],
+ "timeout": 240,
+ "new": true,
+ "input": [
+  "press_until_control b 900",
+  "wait 1500",
+  "where",
+  "shot after_error",
+  "end"
+ ],
+ "expect_shots": [
+  "after_error"
+ ]
+}

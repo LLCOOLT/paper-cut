@@ -1,5 +1,5 @@
 {
- "desc": "Back to the launcher while playing together online: the guest's leaves the room first (as Leave the room; its 'where now' window dropped, the player chose), goes back to its title and shows its launcher in this process ($TTYD_LAUNCHER_BACK_HERE), whose Play comes back to its title; the host goes on alone",
+ "desc": "Back to the launcher while playing together online: the guest's leaves the room first (as Leave the room; its 'where now' window dropped, the player chose), goes back to its title and shows its launcher in this process ($TTYD_LAUNCHER_BACK_HERE), whose Play comes back to its title; the host, who waits for that however long the guest's computer takes (ended by its own frame count it had left first), sees the guest leave the room and goes on alone",
  "groups": [
   "online",
   "online_aurora",
@@ -20,13 +20,21 @@
    {
     "role": "host",
     "input": [
-     "wait 2500"
+     "wait_peer here 20000",
+     "wait_peer !here 60000",
+     "wait 60",
+     "hold right 60",
+     "wait 300",
+     "end"
     ],
     "env": {
-     "TTYD_SYNC_PICK": 1
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_EXIT_FRAMES": 90000
     },
     "log_must": [
-     "co-op"
+     "co-op",
+     "hold: player 2 leaves the room: the seat isn.t kept",
+     "^\\[input\\] end$"
     ]
    },
    {

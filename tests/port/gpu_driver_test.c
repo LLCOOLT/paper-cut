@@ -217,6 +217,68 @@ static void testState(void) {
 }
 
 /* Get drivers...: which projects, and which of their release files may be offered and downloaded */
+/* the state on storage, or the start told that it isn't (a driver is loaded only with its "starting" line there) */
+static void testStateSave(void) {
+    static const char* const kPath = "gpu_driver_test_state.txt";
+    PortGpuDriverState st, back;
+    char text[4096];
+    size_t n = 0;
+    FILE* f;
+    portGpuDriverStateInit(&st);
+    portGpuDriverStateSelect(&st, "turnip-26");
+    CHECK(portGpuDriverStateSave(kPath, &st) == 1);
+    snprintf(st.starting, sizeof(st.starting), "%s", "turnip-26");
+    CHECK(portGpuDriverStateSave(kPath, &st) == 1); /* over the one before */
+    f = fopen(kPath, "rb");
+    CHECK(f != NULL);
+    if (f != NULL) {
+        n = fread(text, 1, sizeof(text) - 1, f);
+        fclose(f);
+    }
+    text[n] = '\0';
+    portGpuDriverStateParse(text, &back);
+    CHECK(strcmp(back.selected, "turnip-26") == 0 && strcmp(back.starting, "turnip-26") == 0);
+    remove(kPath);
+    CHECK(portGpuDriverStateSave("gpu_driver_test_no_such_folder/state.txt", &st) == 0);
+    /* a path too long for its new file: not half of it */
+    memset(text, 'a', 900);
+    text[900] = '\0';
+    CHECK(portGpuDriverStateSave(text, &st) == 0);
+}
+
+/* the start: the custom driver is used only with its "starting" line on storage */
+static void testStart(void) {
+    static const char* const kPath = "gpu_driver_test_start.txt";
+    PortGpuDriverState st, back;
+    PortGpuDriverGates g = gatesAll();
+    char crashed[96], text[4096];
+    size_t n = 0;
+    int reason = -1;
+    FILE* f;
+    portGpuDriverStateInit(&st);
+    portGpuDriverStateSelect(&st, "turnip-26");
+    CHECK(portGpuDriverStart("gpu_driver_test_no_such_folder/state.txt", &st, &g, crashed, sizeof(crashed), &reason) ==
+          PORT_GPU_DRIVER_USE_SYSTEM);
+    CHECK(reason == PORT_GPU_DRIVER_WHY_STATE && crashed[0] == '\0');
+    CHECK(strcmp(st.selected, "turnip-26") == 0 && st.starting[0] == '\0' && st.failedCount == 0);
+
+    /* storage there again: used, the line written first, so the start after a crash in it knows */
+    CHECK(portGpuDriverStart(kPath, &st, &g, crashed, sizeof(crashed), &reason) == PORT_GPU_DRIVER_USE_CUSTOM);
+    CHECK(reason == PORT_GPU_DRIVER_WHY_PICKED);
+    f = fopen(kPath, "rb");
+    CHECK(f != NULL);
+    if (f != NULL) {
+        n = fread(text, 1, sizeof(text) - 1, f);
+        fclose(f);
+    }
+    text[n] = '\0';
+    portGpuDriverStateParse(text, &back);
+    CHECK(strcmp(back.starting, "turnip-26") == 0);
+    CHECK(portGpuDriverStart(kPath, &back, &g, crashed, sizeof(crashed), &reason) == PORT_GPU_DRIVER_USE_SYSTEM);
+    CHECK(reason == PORT_GPU_DRIVER_WHY_FAILED_BEFORE && strcmp(crashed, "turnip-26") == 0);
+    remove(kPath);
+}
+
 static void testOffers(void) {
     const char* k11 = "K11MCH1/AdrenoToolsDrivers";
     const char* url = "https://github.com/K11MCH1/AdrenoToolsDrivers/releases/download/v26.0.0-rc08/Turnip_v26.0.0_R8.zip";
@@ -274,6 +336,8 @@ int gpuDriverFeedTest(const char* fixtures);
 int main(void) {
     testMeta();
     testState();
+    testStateSave();
+    testStart();
     testOffers();
     sFailures += gpuDriverFeedTest(GPU_DRIVER_FIXTURES);
     if (sFailures != 0) {

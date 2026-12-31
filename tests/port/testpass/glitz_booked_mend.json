@@ -1,0 +1,74 @@
+{
+ "desc": "A file in the state 0.7.1's trips left: Rogueport, a Glitz Pit match booked (GSWF_TOU_MATCH_RESERVED) and no guard. Autosave goes on there (it stayed off in every room), and at the first match's step (story 131, the locker room's door shut) the booking goes as Mario comes into the room, so the terminal books again and the guard comes and takes him to the ring",
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "groups": [
+  "travel",
+  "travel_story",
+  "glitz_booked",
+  "autosave"
+ ],
+ "settings": {
+  "fast_travel": 1,
+  "autosave": 1
+ },
+ "env": {
+  "TTYD_MAP": "gor_01,w_bero",
+  "TTYD_STORY": "131",
+  "TTYD_PARTY": "2,1",
+  "TTYD_GSWF": "2388",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_GOD": "1",
+  "TTYD_GOD_POWER": "2",
+  "TTYD_GLITZ_RULE": "none",
+  "TTYD_AUTO_CHOICE": "stg3_tou_70_yn:0,stg3_tou_103_yn:0",
+  "TTYD_EXIT_FRAMES": 60000,
+  "TTYD_AREA_RECORD": "{repo}/tests/port/testpass/travel/record_ch7.txt",
+  "TTYD_TRAVEL_TO": "tou_10",
+  "TTYD_TRAVEL_TO_AFTER": "3000"
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control a 3000",
+  "where flag 2388",
+  "walk_to 0 50 900",
+  "walk_to e_bero 1800",
+  "wait_map gor_02 1500",
+  "press_until_control a 1800",
+  "wait 120",
+  "wait_map tou_10 6000",
+  "press_until_control a 9000",
+  "where flag 2388",
+  "walk_to -70 -132 600",
+  "hold up 4",
+  "press a",
+  "press_until_control a 9000",
+  "wait 300",
+  "press_until_control a 3000",
+  "where flag 2388",
+  "walk_to -60 -40 600",
+  "walk_to 0 -50 600",
+  "walk_to npc ガードマン 900",
+  "press a",
+  "press_until_seq a 4 9000",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "^\\[autosave\\] file \\d+ saved in gor_02$",
+  "^\\[autosave\\] a locker room entered with a Glitz Pit match booked and no guard coming: the booking dropped$",
+  "^\\[input\\] where flag .*\\(2388\\) = 0$",
+  "^\\[input\\] where: map 'tou_03'.*sequence 4",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\[input\\] FAIL",
+  "\\*\\*\\* crash",
+  "OSPanic"
+ ],
+ "timeout": 900
+}

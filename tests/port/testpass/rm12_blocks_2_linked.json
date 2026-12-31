@@ -1,5 +1,5 @@
 {
- "desc": "New Save and Heart Blocks at The remake's, a remake linked: the linked remake's own stand there, read from it",
+ "desc": "New Save and Heart Blocks at The remake's, a remake linked: the linked remake's own stand there, read from it. The other linked rows start from its user folder (user_from), the remake's table made",
  "groups": [
   "world",
   "maps_remake",
@@ -14,7 +14,7 @@
  "env": {
   "TTYD_AUTO_TEXT": "1",
   "TTYD_RULE_TRACE": "1",
-  "TTYD_EXIT_FRAMES": 26000,
+  "TTYD_EXIT_FRAMES": 300000,
   "TTYD_MAP": "tik_06",
   "TTYD_STORY": "30",
   "TTYD_REMAKE_ROOT": "{remakedir}",
@@ -27,7 +27,7 @@
   "wait 120",
   "press_until_control b 1500",
   "wait 30",
-  "wait 12000  # (a fresh user folder: the room fits are made from the files first)",
+  "until hit MOBJ_me1_1 y>0 250000  # (a fresh user folder: the remake's table is made first, 10-20 s, longer on a busy machine; the blocks come with it)",
   "wait 90",
   "where",
   "shot blocks",

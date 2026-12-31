@@ -1,5 +1,5 @@
 {
- "desc": "New Save and Heart Blocks at The remake's and more, a remake linked: Paper Cut's own stand there",
+ "desc": "New Save and Heart Blocks at The remake's and more, a remake linked: Paper Cut's own stand there, and the linked remake's, read too, aren't put beside them",
  "groups": [
   "world",
   "maps_remake",
@@ -11,6 +11,7 @@
  ],
  "backend": "headless",
  "new": true,
+ "user_from": "rm12_blocks_2_linked",
  "env": {
   "TTYD_AUTO_TEXT": "1",
   "TTYD_RULE_TRACE": "1",
@@ -27,7 +28,7 @@
   "wait 120",
   "press_until_control b 1500",
   "wait 30",
-  "wait 12000  # (a fresh user folder: the room fits are made from the files first)",
+  "wait 300",
   "wait 90",
   "where",
   "shot blocks",
@@ -36,11 +37,16 @@
  "timeout": 400,
  "log_must": [
   "^\\[map edits\\] tik_06: save_block",
+  "(?s)\\[map edits\\] tik_06: save_block.*\\[remake\\] tik_06: a Save Block where the linked remake has it",
+  "^\\[map edits\\] tik_06: heart_block",
+  "(?s)\\[map edits\\] tik_06: heart_block.*\\[remake\\] tik_06: a Heart Block where the linked remake has it",
   "^\\[input\\] end$"
  ],
  "log_must_not": [
   "OSPanic",
   "\\*\\*\\* crash",
-  "\\[input\\] FAIL"
+  "\\[input\\] FAIL",
+  "(?s)\\[map edits\\] tik_06: save_block.*\\[map edits\\] tik_06: save_block",
+  "(?s)\\[map edits\\] tik_06: heart_block.*\\[map edits\\] tik_06: heart_block"
  ]
 }

@@ -1,0 +1,45 @@
+{
+ "desc": "A versus fight started while player 4 holds the partner's place (Yoshi, by the X of the moves for all): the trade goes back before the file's words are put by for the fight, so the partner's own look comes back with them. Before, it ended a frame later and the seat's look stayed on the partner after the fight",
+ "groups": [
+  "coop",
+  "p34_field"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "coop_moves": 1
+ },
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_PARTY": "1,4",
+  "TTYD_SET_second_player": "1",
+  "TTYD_P4_PICK": "4@60",
+  "TTYD_P4_PRESS": "x@500+4",
+  "TTYD_VERSUS_TEST": "1",
+  "TTYD_MODE_TEST_FRAME": "600",
+  "TTYD_MODERUN_VERSUS_CPU": "1",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_AUTO_BATTLE_TURNS": "300",
+  "TTYD_EXIT_FRAMES": 9000
+ },
+ "input": [
+  "wait_map tou_m2 4000",
+  "wait 60",
+  "end"
+ ],
+ "log_must": [
+  "\\[coop\\] baton: P4 takes the partner's place \\(4\\)(?s:.*)\\[coop\\] baton: P4 gives the partner's place back \\(versus\\)(?s:.*)\\[versus\\] to tou_m2"
+ ],
+ "log_must_not": [
+  "\\[versus\\] test not started",
+  "OSPanic",
+  "\\bassert"
+ ],
+ "timeout": 300
+}

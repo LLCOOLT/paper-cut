@@ -29,6 +29,7 @@
 #include "port/spm.h"
 #include "port/spm_bosses.h"
 #include "port/superluigi.h"
+#include "port/walkers.h"
 
 int friendsBattleRows(int* kinds, int max);
 int friendsPartyTab(int* members, int max);
@@ -89,6 +90,8 @@ s32 seqGetSeq(void) { return SEQ_GAME; }
 BOOL seqCheckSeq(void) { return 0; }
 s32 winCheck(void) { return 1; } /* (a window up: nobody's joining is told, only marked) */
 const char* msgSearch(const char* key) { return key; }
+void portWalkersKeep(PortWalkers* w) { (void)w; } /* (their own test: walkers_test.c) */
+void portWalkersPut(const PortWalkers* w, const char* who) { (void)w, (void)who; }
 const PortVersionInfo* portVersionSelf(void) { static PortVersionInfo v; return &v; }
 s32 pouchGetPartyColor(PartyId id) { (void)id; return 0; }
 BattleUnit* BattleGetUnitPtr(BattleWork* wp, s32 id) { static BattleUnit u; (void)wp, (void)id; return &u; }
@@ -160,10 +163,17 @@ const PortSlFriend* portSlFriendScreamy(void) { return &sFriend; }
 const PortSlFriend* portSlFriendPatty(void) { return &sFriend; }
 int portStateSyncOn(void) { return 0; }
 int portStateSyncLinked(void) { return 0; }
+static int sWordHeld; /* a dropped player's place is kept (statesync_net_pc.c) */
+int ssNetWordHeld(void) { return sWordHeld; }
 int portStateSyncCoopHost(void) { return 0; }
 int portStateSyncCoopGuest(void) { return sGuest; }
 int portStateSyncHostWorld(void) { return sGuest; }
 int portStateSyncCoopHostWorn(int p, int* w) { (void)p, (void)w; return 0; }
+/* a shared battle's: the games whose friends every player in it has (all of them but for agree's own look) */
+static unsigned sEveryone = PORT_MEMBERS_PM64 | PORT_MEMBERS_SPM;
+static int sShared; /* a battle shared online */
+int portStateSyncBattlePlayers(void) { return sShared ? 2 : 0; }
+int portStateSyncBattleMemberOk(int m) { return (portMembersGameOf(m) & ~sEveryone) == 0; }
 int portPlayerMenuWheelField(void) { return -1; }
 int portRunRulesPartnerMayFight(int e) { (void)e; return 1; }
 int portCoopExtrasEngineTaken(int e) { (void)e; return 0; }
@@ -196,7 +206,7 @@ void portPm64SfxGreet(int p) { (void)p; }
 
 /* --- the test --- */
 static int sBad;
-static unsigned long sAsked;
+static unsigned long sAsked, sTaken;
 static const char* sWhen = "";
 static int sFile;
 
@@ -247,6 +257,13 @@ static int gateOf(int m) {
            : m >= PORT_MEMBER_PIXL_FIRST ? portPcApLocked(PORT_PCAP_PIXL, portMemberPixl(m))
                                          : portPcApLocked(PORT_PCAP_PM64, portMemberPm64(m));
 }
+/* Doopliss has Mario's party and Mario is in Twilight: nobody comes without his place's partner there (since 1.0) */
+static int taken(void) {
+    const char* map = sGp.currentMapName;
+    return !portMembersLent() && sGp.gsw[0] >= STORY_STG4_10_02_TRADING_PLACES &&
+           sGp.gsw[0] < STORY_STG4_15_02_BACK_TO_NORMAL &&
+           (strncmp(map, "usu_", 4) == 0 || strncmp(map, "gra_", 4) == 0 || strncmp(map, "jin_", 4) == 0);
+}
 static int wasFree(int m) {
     const int bit = m < PORT_MEMBER_PIXL_FIRST ? 6 : 7;
     return m >= 8 && m < PORT_MEMBER_LUIGI_FIRST && swGet(PORT_GSWF_RANDO_FINDS_FIRST + 20) &&
@@ -262,9 +279,10 @@ static int pixlsOn(void) { return sRest.pixls && !sRest.replay; }
 static int wasAvailable(int m) {
     const int h = portMemberEngine(m);
     if (m >= PORT_MEMBER_LUIGI_FIRST) {
-        return mark(m) && !(placeFlags(h) & POUCH_PARTY_FLAG_AWAY) && sRest.luigi && !sRest.replay && !gateOf(m);
+        return mark(m) && !(placeFlags(h) & POUCH_PARTY_FLAG_AWAY) && (placeIn(h) || !taken()) && sRest.luigi &&
+               !sRest.replay && !gateOf(m);
     }
-    if (!placeIn(h) && !wasFree(m)) {
+    if (!placeIn(h) && (!wasFree(m) || taken())) {
         return 0;
     }
     if (m <= 7) {
@@ -279,7 +297,7 @@ static int wasPm64Met(int p) {
 static int wasPm64Available(int p) {
     const int m = portMemberOfPm64(p), h = portMemberEngine(m);
     if (!sRest.on64 || gateOf(m) ||
-        !(wasFree(m) || placeIn(h) ||
+        !((wasFree(m) && !taken()) || placeIn(h) ||
           (p == PM64_PARTNER_WATT && !(placeFlags(h) & POUCH_PARTY_FLAG_AWAY) && portPm64WattTime()))) {
         return 0;
     }
@@ -290,10 +308,10 @@ static int wasPixlAvailable(int i) {
     if (!pixlsOn() || primer(h) || gateOf(m)) {
         return 0;
     }
-    if (wasFree(m)) {
+    if (wasFree(m) && !taken()) {
         return 1;
     }
-    return (placeIn(h) || (i == 9 && portStoryReached(STORY_STG4_31_FRANKLYS_HOUSE) &&
+    return ((placeIn(h) && (!standIn(h) || mark(m))) || (i == 9 && portStoryReached(STORY_STG4_31_FRANKLYS_HOUSE) &&
                            !(placeFlags(h) & POUCH_PARTY_FLAG_AWAY))) &&
            (!(sRest.joinPixl && !sRest.metPixl && sRest.bosses) || mark(m) || portSpmBossBeaten(portSpmPixlBoss(i)));
 }
@@ -428,7 +446,8 @@ static void same(const char* what, Set got, Set want) {
     }
 }
 
-/* with a pick refused by the file for its primer alone (its partner's first lesson: outside a mode only, as ever) */
+/* refused by the file for its primer alone (its partner's first lesson: outside a mode only, as ever); the Party tab
+   shows them */
 static Set lessons(void) {
     Set s = 0;
     int i;
@@ -442,7 +461,14 @@ static Set lessons(void) {
 static void agree(void) {
     const Set a = available(), off = lessons();
     int m;
-    same("the battle's list", battleList(), a);
+    same("the battle's list", battleList(), a & ~off);
+    for (sEveryone = 0; sEveryone < (PORT_MEMBERS_PM64 | PORT_MEMBERS_SPM); sEveryone++) {
+        Set has = a & ~off;
+        for (m = 8; m < PORT_MEMBER_COUNT; m++) {
+            has &= portStateSyncBattleMemberOk(m) ? ~0ull : ~BIT(m);
+        }
+        same("the battle's list, a player without the friend's game in it", battleList(), has);
+    }
     same("the wheel's list", wheelList(), a & ~off);
     same("the looks' list", looksList(), a & PM64_PIXLS & ~off);
     same("the Party tab's", partyTab(), a);
@@ -481,6 +507,16 @@ static void agree(void) {
             sPouch = pouch;
         }
         if (m > 7) {
+            /* (picked in another player's game, whose own lesson it isn't: out here as he is there) */
+            sShared = 1;
+            (void)portPm64BattleChangeKind(kind);
+            if ((portMemberWorn(h) == m) != (int)(a >> m & 1)) {
+                fail("the pick in a battle shared online", m, portMemberWorn(h) == m, (int)(a >> m & 1));
+            }
+            sShared = 0;
+            sAsked++;
+            sGp = was;
+            sPouch = pouch;
             host = m >= PORT_MEMBER_LUIGI_FIRST  ? portLuigiPartnerWheelChoice(wheelOf(m), 0)
                    : m >= PORT_MEMBER_PIXL_FIRST ? portSpmPixlWheelChoice(wheelOf(m), 0)
                                                  : portPm64WheelChoice(wheelOf(m), 0);
@@ -530,11 +566,6 @@ static void playOn(void) {
         portPm64JoinFrame();
         portSpmPixlsNoticeFrame();
     }
-    /* (Watt in Ms. Mowz's place before chapter 4 is over, and Dottie won: on a file of that age the wheel shows her and
-       the battle doesn't, until the story marks her. As it always was: not this test's) */
-    if (!portMembersLent() && standIn(7) && portSpmPixlAvailable(9)) {
-        portMemberSetJoined(portMemberOfPixl(9));
-    }
 }
 
 /* any file at all: who has joined, who is away, bosses, marks, the story, what is worn, in any mix. settled: its first
@@ -547,6 +578,10 @@ static void randomFile(File* f, int settled) {
     memset(&sPouch, 0, sizeof(sPouch));
     sGp.gsw[0] = (u8)(pct(25) ? (const u8[]){7, 11, 33, 137, 172, 206, 222, 240}[upto(8)] : upto(256));
     sGp.gsw[PORT_GSW_MEMBERS_FIRST] = 255; /* (nothing to migrate) */
+    if (pct(12)) { /* (chapter 4 while Doopliss has his name: in Twilight, or an open world file elsewhere) */
+        sGp.gsw[0] = (u8)(STORY_STG4_10_02_TRADING_PLACES + upto(11));
+        strcpy(sGp.currentMapName, (const char*[]){"usu_00", "gra_03", "jin_04", "gor_01"}[upto(4)]);
+    }
     swSet(PORT_GSWF_PIXL_JOIN_SEEN_FIRST);
     for (i = 1; i <= 7; i++) {
         PouchPartyData* d = &sPouch.partyData[i];
@@ -633,6 +668,18 @@ static void asBefore(void) {
             fail("portSpmPixlAvailable isn't as before", portMemberOfPixl(m), portSpmPixlAvailable(m), wasPixlAvailable(m));
         }
         sAsked += 2;
+    }
+}
+
+/* in Twilight while Doopliss has the party: whoever is listed stands on a partner's place that is Mario's */
+static void doopliss(void) {
+    const Set all = available() | battleList() | wheelList() | looksList() | itemTargets() | byGame();
+    int m;
+    for (m = 1; m < PORT_MEMBER_COUNT && taken(); m++) {
+        if ((all >> m & 1) && !placeIn(portMemberEngine(m))) {
+            fail("comes without his place's partner while Doopliss has the party", m, 0, 0);
+        }
+        sTaken++;
     }
 }
 
@@ -783,6 +830,77 @@ static void followed(const File* a, const File* b, int kind) {
     agree();
 }
 
+/* online, the host's Paper Mario 64 partners switched on while a player is in the room: what it said to him stays, also
+   while his link is gone for a moment (alone, the host said "on" at once and he was turned away coming back) */
+static void saidOnline(void) {
+    int* const on = portSettingsFind("pm64_partners");
+    int i;
+    sWhen = "switched on in a room";
+    for (i = 0; i < 2; i++) {
+        sWordHeld = 0;
+        *on = i;
+        if ((portPm64OnlineToken()[0] != '\0') != i) {
+            fail("a host alone says what its switch is", 0, 0, 0);
+        }
+        sWordHeld = 1;
+        *on = !i;
+        if ((portPm64OnlineToken()[0] != '\0') != i || portPm64PartnersActive() != i) {
+            fail("the word is another with his place kept", 0, 0, 0);
+        }
+        sWordHeld = 0;
+        if ((portPm64OnlineToken()[0] != '\0') == i || portPm64PartnersActive() == i) {
+            fail("the new switch doesn't count once his place is given up", 0, 0, 0);
+        }
+    }
+}
+
+/* Thoreau, found as the randomizer's item, has Koops' place before Koops is with Mario, and Koops joins in the story (as
+   evt_pouch_party_join): he is himself in that room and in the next, until the player picks Thoreau again. A Koops only
+   back from where a scene had sent him (back) keeps the player's pick */
+static void partnerJoins(void) {
+    const int m = portMemberOfPixl(2), host = portMemberEngine(m);
+    Rest found = {.on64 = 1, .pixls = 1, .luigi = 1};
+    int back;
+    sWhen = "a partner joins where a Pixl stands";
+    found.found[row(PORT_PCAP_PIXL)][2] = 1;
+    restIn(&found);
+    for (back = 0; back < 2; back++) {
+        portMemberFileLoaded();
+        memset(&sGp, 0, sizeof(sGp));
+        memset(&sPouch, 0, sizeof(sPouch));
+        sGp.gsw[PORT_GSW_MEMBERS_FIRST] = 255;
+        sGp.gsw[0] = 25;
+        strcpy(sGp.currentMapName, "hei_01");
+        swSet(PORT_GSWF_PIXL_JOIN_SEEN_FIRST);
+        swSet(PORT_GSWF_RANDO_FINDS_FIRST + 20);
+        swSet(PORT_GSWF_RANDO_FINDS_FIRST + 7);
+        portMemberSetJoined(m);
+        portMemberWear(m);
+        if (portMemberWorn(host) != m) {
+            fail("isn't there without his place's partner", m, portMemberWorn(host), back);
+        }
+        sGp.gsw[0] = 33;
+        portSpmPixlJustJoined(host, back);
+        sPouch.partyData[host].flags |= POUCH_PARTY_FLAG_JOINED; /* (partyJoin) */
+        portMemberSceneHold(host);
+        portLookHpSync(0);
+        if (portMemberWorn(host) != host || portSpmPixlAvailable(2)) {
+            fail("stands in the room his partner joins in", m, portMemberWorn(host), back);
+        }
+        sGp.gsw[0] = 40;
+        strcpy(sGp.currentMapName, "hei_00");
+        if (portMemberWorn(host) != (back ? m : host)) {
+            fail(back ? "has lost his place by a scene" : "is back in the next room, nobody picked him", m,
+                 portMemberWorn(host), back);
+        }
+        portMemberWear(m);
+        if (portMemberWorn(host) != m) {
+            fail("isn't there once picked", m, portMemberWorn(host), back);
+        }
+        sAsked += 4;
+    }
+}
+
 int main(int argc, char** argv) {
     static File a, b;
     Rest r;
@@ -801,12 +919,19 @@ int main(int argc, char** argv) {
         sWhen = "nothing lent";
         asBefore();
         agree();
+        doopliss();
         randomFile(&b, 1);
         continued(&a, &b, PORT_LEND_OWN);
         continued(&a, &b, PORT_LEND_PLACES);
         followed(&a, &b, PORT_LEND_PLACES);
         restIn(&r);
         followed(&a, &b, PORT_LEND_OWN);
+    }
+    saidOnline();
+    partnerJoins();
+    if (sTaken == 0) {
+        sWhen = "no file at all";
+        fail("in chapter 4 without his name", 0, 0, 0);
     }
     printf("friends_ask_test: %s (%d files, %lu answers, %d wrong)\n", sBad == 0 ? "ok" : "FAILED", files, sAsked, sBad);
     return sBad != 0;

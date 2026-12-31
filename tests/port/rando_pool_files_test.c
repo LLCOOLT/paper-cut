@@ -1,7 +1,8 @@
 /* rando_pool_files_test: whose partners wait to be found, file by file (rando_pool_pc.c, with the game's flags and the
  * gates of ap_native_game_pc.c played here): a classic run's finds are only those of a file begun in it; an ordinary
  * file played in that run, or a run's file played without it, locks nobody; Luigi's partners join by themselves only
- * once found. Run by CTest. */
+ * once found. And what a Crystal Star's scene gives and says in an Archipelago seed that shuffles the stars
+ * (portEvtRandoStarPlace), the client's side of a place played here. Run by CTest. */
 #include "../../port/src/common/rando_pool_pc.c"
 
 static u8 sFlags[8192];
@@ -14,15 +15,20 @@ static int sOpen, sGated, sJoined[PORT_MEMBER_COUNT], sBad;
 BOOL swGet(s32 i) { return sFlags[i]; }
 void swSet(s32 i) { sFlags[i] = 1; }
 void swClear(s32 i) { sFlags[i] = 0; }
+static u8 sWords[2048];
+s32 swByteGet(s32 i) { return sWords[i]; }
+void swByteSet(s32 i, s32 v) { sWords[i] = (u8)v; }
 PouchData* pouchGetPtr(void) { return &sPouch; }
 BOOL pouchGetItem(ItemType t) { (void)t; return 1; }
 s32 pouchAddCoin(s32 n) { return n; }
 s32 seqGetSeq(void) { return SEQ_GAME; }
 BOOL seqCheckSeq(void) { return 0; }
 EvtWord evtGetValue(EventEntry* e, EvtWord v) { (void)e; return v; }
-EvtWord evtSetValue(EventEntry* e, EvtWord v, EvtWord w) { (void)e; (void)v; return w; }
+static EvtWord sOut; /* (the star scene's answer) */
+EvtWord evtSetValue(EventEntry* e, EvtWord v, EvtWord w) { (void)e; (void)v; return sOut = w; }
 s32 psndSFXOn(const char* n) { (void)n; return 0; }
-int portApNativeOn(void) { return 0; }
+static int sApOn;
+int portApNativeOn(void) { return sApOn; }
 static int sSlot;
 int portPcApOtherSlots(void) { return sSlot; }
 static unsigned sApKey; /* the Archipelago slot kept in the file, and whether the player said it isn't its */
@@ -43,7 +49,7 @@ const char* portOpenText(const char* s) { return s; }
 const char* portTr(const char* s) { return s; }
 const char* portTrGame(const char* s) { return s; }
 const char* portItemName(int i) { (void)i; return ""; }
-const char* portItemNameText(int i) { (void)i; return ""; }
+const char* portItemNameText(int i) { return i == ITEM_SUPER_HAMMER ? "Super Hammer" : ""; }
 const char* portPm64BadgeEnglish(int i) { (void)i; return NULL; }
 const char* portPm64PartnerName(int i) { (void)i; return "PM64"; }
 const char* portSpmPixlName(int i) { (void)i; return "Pixl"; }
@@ -93,8 +99,79 @@ void portPcApLuigiFrame(void) {
     }
 }
 
+/* a place of the seed's, as the client keeps it (port/archipelago/ttyd_ap.cpp): its item, checked, and that the game
+ * gives it there (asked for its item, apPlaceItem; not when there was no room), when the server's copy is passed over */
+static struct {
+    int item, room, checked, gamesOwn, gives, copied; /* (copied: the server gave it first; the place holds 0x71) */
+    const char* whose;
+} sPlace;
+long long portApNativePlaceOf(int kind, int key) { return kind == PORT_AP_PLACE_STAR ? 100 + key : -1; }
+int portApNativePlaceHolds(long long place) { return place > 0 ? sPlace.item : 0; }
+int portApNativePlaceItem(long long place) {
+    sPlace.gamesOwn = 1;
+    return sPlace.copied ? PORT_AP_ROM_REMOTE : portApNativePlaceHolds(place);
+}
+int portApNativePlaceDone(long long place) { return place > 0 && sPlace.checked; }
+int portApNativePlaceGive(long long place) {
+    portApNativePlaceItem(place);
+    sPlace.checked = 1;
+    if (sPlace.copied || sPlace.item == PORT_AP_ROM_REMOTE || sPlace.room) {
+        sPlace.gives++;
+        return 1;
+    }
+    sPlace.gamesOwn = 0;
+    return 2;
+}
+const char* portApPlaceRemoteName(long long place) {
+    return portApNativePlaceItem(place) == PORT_AP_ROM_REMOTE ? sPlace.whose : NULL;
+}
+int portApProgressiveItem(int i) {
+    return i == ITEM_SUPER_HAMMER && (sPlace.checked || sPlace.copied) ? ITEM_ULTRA_HAMMER : i;
+}
+int portApItemShown(int rom, char* name, int size) {
+    const int i = portApProgressiveItem(rom);
+    snprintf(name, (size_t)size, "%s", i == ITEM_L_EMBLEM ? "L Emblem" : i == ITEM_SUPER_HAMMER ? "Super Hammer"
+                                       : i == ITEM_ULTRA_HAMMER ? "Ultra Hammer" : "");
+    return 0;
+}
+void portTextForGame(const char* in, char* out, size_t n) { snprintf(out, n, "%s", in); }
+static int passedOver(void) { /* givenInGame: the server's copy of this slot's own item is never given */
+    return sPlace.checked && sPlace.gamesOwn && sPlace.item != PORT_AP_ROM_REMOTE;
+}
+
+/* the scene of chapter 3 (tou_03) played with that place: gave: 1 when it gives something else than its star */
+static int sCopied; /* (the next scene's) */
+static const char* scene(int item, int room, int checked, const char* whose, int* gave) {
+    static EventEntry ev;
+    static EvtWord args[2] = {3, 0};
+    memset(&sPlace, 0, sizeof(sPlace));
+    sPlace.copied = sCopied;
+    sPlace.item = item;
+    sPlace.room = room;
+    sPlace.checked = checked;
+    sPlace.whose = whose;
+    ev.args = args;
+    sOut = -1;
+    portEvtRandoStarPlace(&ev, 1);
+    *gave = (int)sOut;
+    return portRandoPoolMsg("stg3_tou_475");
+}
+static int says(const char* text, const char* line) {
+    char all[600];
+    snprintf(all, sizeof(all), "<system>\n%s\n<k>", line);
+    if (text != NULL && strcmp(text, all) == 0) {
+        return 1;
+    }
+    printf("      \"%s\", not \"%s\"\n", text != NULL ? text : "(the disc's line)", all);
+    return 0;
+}
+
+static void starScenes(void);
+static void dazzle(void);
+
 static void fresh(void) {
     memset(sFlags, 0, sizeof(sFlags));
+    memset(sWords, 0, sizeof(sWords));
     memset(sRow, 0, sizeof(sRow));
     memset(sJoined, 0, sizeof(sJoined));
     sGated = 0;
@@ -203,6 +280,93 @@ int main(void) {
     portRandoPoolRun(all, everyone, 0, 0x55);
     want(portRandoPoolFinds() == 0, "the run's finds aren't in a slot's own file");
     sApKey = 0;
+    starScenes();
+    dazzle();
     printf(sBad ? "rando_pool_files_test: %d FAILED\n" : "rando_pool_files_test: ok\n", sBad);
     return sBad != 0;
+}
+
+static void starScenes(void) {
+    static char longName[256], line[300];
+    const char* text;
+    int gave;
+    sApOn = 1;
+    text = scene(ITEM_L_EMBLEM, 1, 0, NULL, &gave);
+    want(says(text, "You got L Emblem!") && gave == 1 && sPlace.gives == 1 && passedOver(),
+         "the slot's own item: given and named, the server's copy passed over");
+    text = scene(PORT_AP_ROM_REMOTE, 1, 0, "Luigi's Hookshot", &gave);
+    want(says(text, "You got Luigi's Hookshot!") && gave == 1 && sPlace.gives == 1 && sPlace.checked,
+         "another player's: checked, its name and whose");
+    text = scene(ITEM_L_EMBLEM, 0, 0, NULL, &gave);
+    want(says(text, "No room for L Emblem: it comes once there's room.") && gave == 1 && !passedOver(),
+         "no room: said so, the server's copy still comes");
+    text = scene(ITEM_L_EMBLEM, 1, 1, NULL, &gave);
+    want(says(text, "You got L Emblem!") && gave == 1 && sPlace.gives == 0, "checked before the scene: named, not given twice");
+    want(!passedOver(), "checked before with no room for it: the server's copy still comes");
+    text = scene(PORT_AP_ROM_REMOTE, 1, 1, "Luigi's Hookshot", &gave);
+    want(says(text, "You got Luigi's Hookshot!") && gave == 1 && sPlace.gives == 0, "another player's, checked before: named");
+    text = scene(PORT_AP_ROM_TEN_COINS, 1, 0, NULL, &gave);
+    want(says(text, "You got 10 Coins!") && sPlace.gives == 1, "10 Coins, which have no name of the game's");
+    text = scene(ITEM_SUPER_HAMMER, 1, 0, NULL, &gave);
+    want(says(text, "You got Super Hammer!"), "a progressive hammer: the tier it gives");
+    text = scene(ITEM_SUPER_HAMMER, 1, 1, NULL, &gave);
+    want(says(text, "You got Super Hammer!"), "a progressive hammer that came before: not the next tier");
+    sCopied = 1; /* (an older save loaded: the server gave this slot's own item before the scene) */
+    text = scene(ITEM_SUPER_HAMMER, 1, 0, NULL, &gave);
+    want(says(text, "You already have Super Hammer.") && gave == 1 && sPlace.checked,
+         "had from the server: said so, by the tier that came, and checked");
+    text = scene(ITEM_GOLD_STAR, 1, 0, NULL, &gave);
+    want(text == NULL && gave == 0, "its own star had from the server: the game's scene and line");
+    sCopied = 0;
+    memset(longName, 'm', sizeof(longName) - 1);
+    snprintf(line, sizeof(line), "You got %s!", longName);
+    text = scene(PORT_AP_ROM_REMOTE, 1, 0, longName, &gave);
+    want(says(text, line), "the longest name another world's item can have: whole, the key wait after it");
+    text = scene(ITEM_GOLD_STAR, 1, 0, NULL, &gave);
+    want(text == NULL && gave == 0 && sPlace.gives == 0 && !passedOver(), "the chapter's own star there: the game's scene and line");
+    text = scene(ITEM_GOLD_STAR, 1, 1, NULL, &gave);
+    want(text == NULL && gave == 0, "its own star, checked before: the game's scene and line");
+    sApOn = 0;
+    text = scene(ITEM_L_EMBLEM, 1, 0, NULL, &gave);
+    want(text == NULL && gave == 0 && sPlace.gives == 0, "no Archipelago session: the game's scene and line");
+}
+
+/* the randomizer's Dazzle (GitHub #163): all of the rewards at once, in any order */
+static void dazzle(void) {
+    static short items[15];
+    int i, item, price, sum = 0;
+    for (i = 0; i < 15; i++) {
+        items[i] = (short)(300 + i);
+    }
+    items[9] = items[4]; /* (a badge there twice, for 4 and for 7) */
+    portRandoPoolRun(PORT_FINDS_PIT, 0, 0, 0x99);
+    portRandoPoolRunDazzle(items);
+    fresh();
+    portRandoPoolNewFile();
+    for (i = 0; portRandoDazzleRow(i, &item, &price) >= 0; i++) {
+        sum += price;
+        sBad += item != items[i];
+    }
+    want(i == 15 && portRandoDazzleLeft() == 15 && sum == 100, "Dazzle: fifteen at once, 100 Star Pieces in all");
+    want(portRandoDazzleTake(items[14]) && portRandoDazzleLeft() == 14 && portRandoDazzleTaken(14) &&
+             !portRandoDazzleTaken(0) && swByteGet(1726) == 1, "the last one first: only it is gone");
+    portRandoDazzlePick(9);
+    want(portRandoDazzleTake(items[9]) && portRandoDazzleTaken(9) && !portRandoDazzleTaken(4),
+         "one there twice: the row picked is the one taken");
+    want(portRandoDazzleTake(items[4]) && portRandoDazzleTaken(4) && !portRandoDazzleTake(items[4]) &&
+             swByteGet(1726) == 3, "then the other, and no third");
+    want(!portRandoDazzleTake(999) && portRandoDazzleLeft() == 12, "an item that isn't his: nothing taken");
+    fresh();
+    portRandoPoolNewFile();
+    swByteSet(1726, 3); /* (as 0.7.1 left it) */
+    want(portRandoDazzleLeft() == 12 && portRandoDazzleRow(0, &item, &price) == 3 && item == items[3] && price == 4,
+         "a file from 0.7.1 with three taken: the other twelve");
+    want(portRandoDazzleTake(items[10]) && portRandoDazzleTaken(2) && portRandoDazzleTaken(10) &&
+             !portRandoDazzleTaken(3) && swByteGet(1726) == 4, "it goes on from there in any order");
+    swByteSet(1726, 5); /* (0.7.1 again, one more taken) */
+    want(portRandoDazzleLeft() == 10, "played in 0.7.1 again: what it gave stays given");
+    portRandoPoolRunDazzle(NULL);
+    portRandoPoolRun(0, 0, 0, 0);
+    fresh();
+    want(portRandoDazzleLeft() == 0 && !portRandoDazzleTake(300), "the randomizer off: his own shop");
 }

@@ -1,0 +1,74 @@
+{
+ "desc": "Archipelago built in, this slot's own item met with a full bag: ten Sleepy Sheep, then gon_03's Thunder Bolt taken and thrown away: found all the same (its check sent, the server's copy passed over), and the item lies there again in the room made anew; taken once more and a Sleepy Sheep thrown away for it: one Thunder Bolt in the bag. Before, the first pick-up marked the place with nothing in the bag, and the item was lost; or, unmarked, a place that gives its item only once never sent its check",
+ "groups": [
+  "archipelago",
+  "ap_own_items"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_gen": [
+  {
+   "script": "tools/port/ap_standin_server.py",
+   "args": [
+    "--spawn",
+    "--port",
+    "{aport}",
+    "--slot",
+    "Mario",
+    "--seconds",
+    "420",
+    "--own-back",
+    "--missing",
+    "78780194",
+    "--placements",
+    "78780194:77772195:1"
+   ],
+   "dest": "ap_server.jsonl"
+  }
+ ],
+ "env": {
+  "TTYD_MAP": "gon_02,e_bero",
+  "TTYD_PARTY": "1",
+  "TTYD_NO_MODS": "1",
+  "TTYD_AP_SERVER": "ws://127.0.0.1:{aport}",
+  "TTYD_AP_SLOT": "Mario",
+  "TTYD_AP_SOCKET": "mbedtls",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_STORY": "45",
+  "TTYD_GSWF": "235",
+  "TTYD_OPEN_SEED": "APWAYS",
+  "TTYD_OPEN_AP": "1",
+  "TTYD_OPEN_TRACKS": "1:45"
+ },
+ "settings": {
+  "full_bag_store": 0,
+  "full_bag_use": 0
+ },
+ "log_must": [
+  "archipelago: connected as Mario",
+  "archipelago: the game's side built in",
+  "(?s)archipelago: 0x80 thrown away as it was found: Hooktail's Castle Red Bones Room: Castle Key.*where have 128 = 0 .*where have 138 = 10 .*archipelago: picked up 0x80: Hooktail's Castle Red Bones Room: Castle Key .*where have 128 = 1 .*where have 138 = 9 ",
+  "archipelago: 1 location\\(s\\) checked",
+  "archipelago: item 77772195 passed over \\(its place gave it in the game\\)",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "archipelago: the server refused",
+  "archipelago: can't connect",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "archipelago: gave item",
+  "warp refused"
+ ],
+ "file_must": {
+  "user/ap_server.jsonl": [
+   "\"cmd\": \"LocationChecks\", \"locations\": \\[78780194\\]"
+  ]
+ },
+ "timeout": 400,
+ "input": "tests/port/input/ap_own_item_full_bag.txt"
+}

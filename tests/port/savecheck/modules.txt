@@ -34,9 +34,12 @@ port port/src/common/shop_ledger_pc.c
 port port/src/common/hint_log_pc.c
 port port/src/common/coop_save_pc.c
 port port/src/common/coop_copy_pc.c
+port port/src/common/toggles_pc.c
 port port/src/common/special_places_pc.c
+port port/src/common/walkers_pc.c?
 port port/src/common/file_in_play_pc.c?
 port port/src/common/play_mark_pc.c
+port port/src/common/replay_pc.c
 port port/src/common/lent_moves_pc.c?
 port port/src/common/lent_run_file_pc.c?
 port port/src/common/gameplus_pc.c
@@ -48,8 +51,12 @@ port port/src/aurora/remix_aurora.c
 port port/src/aurora/modes_aurora.c
 port port/src/aurora/mode_leave_aurora.c
 port port/src/aurora/mode_holds_aurora.c
+port port/src/aurora/file_pay_aurora.c?
 port port/src/aurora/rogue_aurora.c
 port port/src/aurora/rogue_save_aurora.c
+port port/src/aurora/levels_aurora.c
+port port/src/aurora/pit1000_aurora.c
+port port/src/aurora/pit1000_save_aurora.c
 port port/src/aurora/playmodes_aurora.c
 port port/src/aurora/seals_aurora.c
 port port/src/aurora/scrapbook_aurora.c
@@ -59,6 +66,10 @@ port port/src/aurora/journal_quests_aurora.c
 port port/src/aurora/file_backups_aurora.c
 port port/src/aurora/settings_aurora.c
 cpp tests/port/savecheck/sc_files.cpp
+cpp tests/port/savecheck/sc_daily.cpp
+cpp tests/port/savecheck/sc_console.cpp
+cpp tests/port/savecheck/sc_manager.cpp
 world tests/port/savecheck/sc_world.cpp
 cpp port/settings/features/saves.cpp
+cpp port/settings/features/save_records.cpp?
 cpp port/settings/features/mod_notes.cpp

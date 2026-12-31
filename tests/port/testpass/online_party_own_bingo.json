@@ -1,0 +1,71 @@
+{
+ "desc": "each in their own game, the host at story 150 and the guest at 21: the host picks Bingo in Party; both games join the same lockout room (a code of its own), and the room is back to each in their own game, no guest taken into the host's adventure; what is in each one's own file marks squares of the card",
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "groups": [
+  "online",
+  "online_aurora",
+  "online_files",
+  "together"
+ ],
+ "env": {
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_MAP": "gor_01",
+  "TTYD_PARTY": "1,2",
+  "TTYD_GOD": 1,
+  "TTYD_EXIT_FRAMES": 5000,
+  "TTYD_LABS": "online_own,online_party",
+  "TTYD_SET_lab_online_own": "1",
+  "TTYD_ITEMS": "132,154,163,151,129,134,166,150,156,130",
+  "TTYD_BP": "20",
+  "TTYD_PARTY_RANK": "2"
+ },
+ "online": {
+  "link": "relay",
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 4600",
+     "where"
+    ],
+    "env": {
+     "TTYD_STORY": "150",
+     "TTYD_SYNC_PICK": -1,
+     "TTYD_TOGETHER_PICK": "1500:bingo"
+    },
+    "log_must": [
+     "\\[together\\] pick 15 ",
+     "the party game is over: back to each in their own game",
+     "\\[bingo\\] card PARTY-[\\s\\S]*\\[bingo\\] square "
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait 4600",
+     "where"
+    ],
+    "env": {
+     "TTYD_STORY": "21"
+    },
+    "log_must": [
+     "\\[together\\] the host picked 15 [\\s\\S]*\\[together\\] the host picked -1 ",
+     "\\[bingo\\] card PARTY-",
+     "\\[bingo\\] card PARTY-[\\s\\S]*\\[bingo\\] square "
+    ],
+    "log_must_not": [
+     "the host's whole progress taken here",
+     "the host's whole world taken"
+    ]
+   }
+  ],
+  "check": {
+   "drift": false
+  }
+ },
+ "timeout": 600
+}

@@ -1,0 +1,33 @@
+{
+ "desc": "Remake sound effects: the Excess Express pulling in at Rogueport plays the remake's own arrival for that station, as long as the braking, not the short passing-by sound that ended halfway (a player's report)",
+ "groups": [
+  "remake_sfx",
+  "audio"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "headless",
+ "env": {
+  "TTYD_REMAKE_MUSIC_DIR": "{remakedir}",
+  "TTYD_REMAKE_SFX": "1",
+  "TTYD_REMAKE_SFX_LOG": "2",
+  "TTYD_AUDIO_WAV": "{out}/audio.wav",
+  "TTYD_MAP": "gor_04,resha_return",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 1500
+ },
+ "input": [
+  "wait 1300",
+  "end"
+ ],
+ "log_must": [
+  "^\\[remake sfx\\] SFX_STG6_TRAIN_MOVE2 -> #hda8aabb584c10066",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "^\\[remake sfx\\] no sound archive"
+ ],
+ "timeout": 300
+}

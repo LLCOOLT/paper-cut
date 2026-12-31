@@ -1,5 +1,5 @@
 {
- "desc": "a user folder whose path isn't ASCII (an account named José on Windows): quick resume's save and the PC-side records are written there (UTF-8 paths, port/file_pc.h), never lost to the ANSI code page; the texture folder too (mods.cpp gives Aurora a UTF-8 std::filesystem::path). No input script: quick resume's first write comes about a minute in, past where an offscreen run's input script stops advancing",
+ "desc": "a user folder and a cache folder whose paths aren't ASCII (an account named José on Windows): quick resume's save and the PC-side records are written there (UTF-8 paths, port/file_pc.h), never lost to the ANSI code page; a texture pack in it too: its pictures (a test pack made from texpacks_dump_gor_01's names, tinted checkers) are found, read, kept compressed in the cache folder and drawn (the HUD's in the picture). Quick resume's first write comes about a minute in: the long wait",
  "groups": [
   "platform"
  ],
@@ -10,14 +10,75 @@
  "env": {
   "TTYD_MAP": "gor_01",
   "TTYD_USER_DIR": "{out}/José Łukasz あ/user",
+  "TTYD_CACHE_DIR": "{out}/José Łukasz あ/cache",
   "TTYD_EXIT_FRAMES": 3400
  },
  "log_must": [
   "\\[resume\\] written: [a-z]{3}_\\w+, file \\d",
-  "texture replacement registrations from .*José Łukasz あ"
+  "^\\[texpacks\\] packs in .*José Łukasz あ/user/textures, compressed copies in .*José Łukasz あ/cache/pack_cache",
+  "^\\[texpacks\\] 1 packs on of 1, [1-9]\\d* textures registered",
+  "^\\[input\\] end$"
  ],
  "log_must_not": [
-  "couldn't be written in the user folder"
+  "couldn't be written in the user folder",
+  "texture_replacement: failed to load"
  ],
- "timeout": 300
+ "timeout": 300,
+ "texpack_from": "texpacks_dump_gor_01",
+ "texpack_scale": 2,
+ "input": [
+  "wait 900",
+  "shot packed",
+  "wait 2100",
+  "end"
+ ],
+ "expect_shots": [
+  "packed"
+ ],
+ "new": true,
+ "file_must": {
+  "José Łukasz あ/cache/pack_cache": []
+ },
+ "hue_check": {
+  "packed": [
+   {
+    "what": "the pack's pink checkers in the HUD",
+    "box": [
+     0.0,
+     0.03,
+     1.0,
+     0.16
+    ],
+    "hue": [
+     305,
+     325
+    ],
+    "sat": 0.7,
+    "light": [
+     0.45,
+     0.75
+    ],
+    "min": 0.02
+   },
+   {
+    "what": "the pack's blue checkers in the HUD",
+    "box": [
+     0.0,
+     0.03,
+     1.0,
+     0.16
+    ],
+    "hue": [
+     180,
+     195
+    ],
+    "sat": 0.7,
+    "light": [
+     0.45,
+     0.75
+    ],
+    "min": 0.02
+   }
+  ]
+ }
 }

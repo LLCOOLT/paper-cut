@@ -1,5 +1,5 @@
 {
- "desc": "Party games online, the guest's connection lost mid-game (Raid boss, Raid 2.0: the Labs online_party and raid_v2; a relay room in Rogueport's plaza): the host's controller opens Start > Multiplayer > Party... and picks the game from the pictures; once the guest is in it, the guest's game goes silent (online stall 45 s: nothing read or sent, as a lost connection; the host's link times out). Checked: the host notices the guest gone (connection lost, seat 2 free, Player 2 left; in a battle its units the host's), plays on alone to the game's end, goes back to the adventure with control in the field; the guest, awake again, is back in its own field. Shots: the pick, the guest in the game, the host's notice, both back in the field.",
+ "desc": "Party games online, the guest's connection lost mid-game (Raid boss, Raid 2.0: the Labs online_party and raid_v2; a relay room in Rogueport's plaza): the host's controller opens Start > Multiplayer > Party... and picks the game from the pictures; once the guest is in it, the guest's game goes silent (online stall 45 s: nothing read or sent, as a lost connection; the host's link times out). Checked: the host notices the guest gone (connection lost, seat 2 free, Player 2 left; in a battle its units the host's), plays on alone to the game's end, goes back to the adventure with control in the field; the guest, awake again, is back in its own field, its results card 'Left the run', never 'Defeated'. Shots: the pick, the guest in the game, the host's notice, both back in the field.",
  "groups": [
   "cov_060",
   "lab_online_party",
@@ -19,7 +19,7 @@
   "TTYD_AUTO_BATTLE_TURNS": 200,
   "TTYD_GOD": 1,
   "TTYD_GOD_POWER": 10,
-  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_EXIT_FRAMES": 30000,
   "TTYD_LABS": "online_party,raid_v2"
  },
  "settings": {
@@ -98,7 +98,8 @@
      "dev ifnot orow=Party_and_more... then pad 1 down 4",
      "dev wait 12",
      "dev expect orow=Party_and_more...",
-     "wait 40",
+     "dev pad 1 confirm 4",
+     "dev wait 60",
      "dev ifnot orow=Party... then pad 1 down 4",
      "dev wait 12",
      "dev ifnot orow=Party... then pad 1 down 4",
@@ -162,7 +163,7 @@
      "shot host_back",
      "shot clip_end",
      "wait_peer field 3000",
-     "wait 600"
+     "wait 4200 # (a lost player's seat is kept 10 s: free, and their leaving said, after it)"
     ],
     "log_must": [
      "^\\[together\\] pick 11 \\(Raid boss\\), arg -?\\d+, sent",
@@ -213,12 +214,13 @@
      "test: this game stands still 45000 ms",
      "net: (connection lost|the relay: The connection to the relay was lost)",
      "^\\[input\\] where: map 'gor_01', .*sequence 2",
-     "battle \\d+: player 1's game has been out of the battle .*: this battle ends, as run away",
+     "battle \\d+: (player 1's game has been out of the battle .*: this battle ends, as run away|the shared battle ends \\(back in the field\\))",
      "battle \\d+: this player's own pouch back"
     ],
     "log_must_not": [
      "labs: online_party off",
-     "\\[raid\\] no invitation to the host's fight after 25 s: fighting alone"
+     "\\[raid\\] no invitation to the host's fight after 25 s: fighting alone",
+     "\\[results\\] raid\\..*: lost"
     ],
     "allow_failures": [
      "stuck"
@@ -238,7 +240,7 @@
  "clip": {
   "from": "@clip_start",
   "to": "@clip_end",
-  "frames": 12000,
+  "frames": 13200,
   "step": 30,
   "feature": "Party games online",
   "shows": "Raid boss picked from the pictures, the guest's connection lost, the host back to the adventure"

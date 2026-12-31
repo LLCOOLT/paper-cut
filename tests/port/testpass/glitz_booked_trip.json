@@ -1,0 +1,65 @@
+{
+ "desc": "A Glitz Pit match booked at the minor league's terminal: a trip left the guard behind and kept the booking, so nobody came to fetch Mario any more. While the guard is on his way, and once he waits, no trip and no special place takes Mario away (refused: a match is booked); the guard then takes him to the ring as ever",
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "groups": [
+  "travel",
+  "travel_story",
+  "glitz_booked"
+ ],
+ "settings": {
+  "fast_travel": 1,
+  "autosave": 1
+ },
+ "env": {
+  "TTYD_MAP": "tou_10",
+  "TTYD_STORY": "137",
+  "TTYD_PARTY": "2,1,5",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_GOD": "1",
+  "TTYD_GOD_POWER": "2",
+  "TTYD_GLITZ_RULE": "none",
+  "TTYD_EXIT_FRAMES": 40000
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control a 3000",
+  "walk_to -70 -132 600",
+  "hold up 4",
+  "press a",
+  "press_until_control a 6000",
+  "where flag 2388",
+  "travel 0",
+  "special 0",
+  "wait 300",
+  "press_until_control a 3000",
+  "travel 0",
+  "wait 60",
+  "where",
+  "walk_to npc 1 900",
+  "press a",
+  "press_until_seq a 4 6000",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "^\\[input\\] where flag .*\\(2388\\) = 1$",
+  "^\\[travel\\] refused: Not yet: a match is booked\\. Go with the guard\\.$",
+  "^\\[special\\] refused: Mario's house: Not yet: a match is booked\\. Go with the guard\\.$",
+  "^\\[input\\] where: map 'tou_10'",
+  "^\\[input\\] where: map 'tou_03'.*sequence 4",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "^\\[travel\\] trip: ",
+  "^\\[special\\] trip: ",
+  "\\[input\\] FAIL",
+  "\\*\\*\\* crash",
+  "OSPanic"
+ ],
+ "timeout": 900
+}

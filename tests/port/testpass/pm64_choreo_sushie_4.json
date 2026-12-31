@@ -220,7 +220,7 @@
  ],
  "log_must": [
   "\\[pm64\\] TTYD_PM64_ROM: linked US",
-  "\\[pm64\\] Sushie's move 1 hit \\S+: [1-9]"
+  "\\[pm64\\] Sushie's move 3 hit \\S+: [1-9]"
  ],
  "timeout": 240
 }

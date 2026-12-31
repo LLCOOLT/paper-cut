@@ -1,6 +1,6 @@
 #start map=tou_08 story=138 party=4,2,1,5
 #end story=142 map=tou_10
-#env TTYD_GOD_POWER=2 TTYD_GLITZ_RULE=none TTYD_STORY_KICK=rel_tou__talk_sakaba TTYD_STORY_KICK_AFTER=1500 TTYD_AUTO_CHOICE=lecture_s_hammer_09:1
+#env TTYD_GOD_POWER=2 TTYD_GLITZ_RULE=none TTYD_STORY_KICK=rel_tou__talk_sakaba TTYD_STORY_KICK_AFTER=1500 TTYD_STORY_KICK_TALK=1 TTYD_AUTO_CHOICE=lecture_s_hammer_09:1
 # Full run, segment 46: the major league from rank 10 (tou_08, 138): two matches to rank 8 and the first mail
 # (139); out to Glitzville, the juice bar's keeper (behind his counter: A across it doesn't start his talk, nor
 # input_pc's `talk`, so TTYD_STORY_KICK starts it once Mario idles there) hands over the Super Hammer and

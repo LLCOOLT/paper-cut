@@ -56,6 +56,9 @@ void portWsClose(void) {
 void portWsCloseAway(int lastWords) {
     relayClose(SIDE, !lastWords);
 }
+void portWsLeave(int lastWords) {
+    relayClose(SIDE, !lastWords);
+}
 
 /* the seal's shape without the seal: the test reads what goes */
 static uint64_t sCount[PORT_SEAL_LINKS];
@@ -158,8 +161,14 @@ static const char* refused(void) {
 static void fellBack(void) {
     directFellBack(0);
 }
+static void background(int close) {
+    ssNetBackground(1, close);
+}
+static int keyed(void) {
+    return RP->keyed;
+}
 static const KeptSide kSide = {begin, ssNetStop, frameOf,  rel,        fellBack, queued, kept,
-                               namedLines, way, protocol, helloAgain, refused, &sMode, &sPrivate};
+                               namedLines, way, protocol, helloAgain, refused, &sMode, &sPrivate, background, ssNetPeerAway, keyed};
 const KeptSide* keptSide(void) {
     return &kSide;
 }

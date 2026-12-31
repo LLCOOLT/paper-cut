@@ -1,5 +1,5 @@
 {
- "desc": "Shared storage here, then back on 0.7.0 (it drops the box's number, and its autosave changed the file's id), then here again: the file shares already, its two items are there once. Before, it joined anew and they were there twice",
+ "desc": "Shared storage here, then back on 0.7.0 (it drops the box's number, and its autosave changed the file's id), then here again: the file shares already, its two items are there once (its last save here is in Save files, as 0.7.0 left it: one that isn't there comes from another device and brings its items). Before, it joined anew and they were there twice",
  "groups": [
   "saves",
   "save_safety"
@@ -34,6 +34,15 @@
     "02_frankly,id=cc03,char=mario,stored=148/149,box=777:5"
    ],
    "dest": "start.gci"
+  },
+  {
+   "script": "tools/port/save_card.py",
+   "args": [
+    "02_frankly,id=cc03,char=mario,stored=148/149,box=777:5",
+    "--kept",
+    "1"
+   ],
+   "dest": "Save files/USA/cc03/save.bin"
   },
   {
    "script": "tools/port/save_card.py",

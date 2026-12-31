@@ -1,5 +1,5 @@
 {
- "desc": "the refused guest's Start menu, Multiplayer page (another protocol: TTYD_ONLINE_PROTOCOL 0, an old build's): the status's note whole on as many lines as it takes (the box grows, the rows give way), the builds under it, no letter squeezed thin or missing (Settings, then Updates). Shots: refused_status (the page), refused_page_a and _b (one of them the note's second page), refused_row1, refused_row2 (the rows' notes in the help box), refused_turned (a long note's page turned)",
+ "desc": "the Multiplayer page of a guest who is refused while it is open (another protocol: TTYD_ONLINE_PROTOCOL 0, an old build's; in the field a window says so instead, onlerr_newer): five presses must stand on its tab, A opens its front page, and the join comes after that (TTYD_SYNC_AT). The status's note whole on as many lines as it takes (the box grows, the rows give way), the builds under it, no letter squeezed thin or missing (Settings, then Updates). Shots: refused_status (the page), refused_page_a and _b (one of them the note's second page), refused_row1, refused_row2 (the rows' notes in the help box), refused_turned (a long note's page turned)",
  "groups": [
   "online",
   "online_aurora",
@@ -11,7 +11,7 @@
  "backend": "offscreen",
  "env": {
   "TTYD_MAP": "gor_01,s_bero",
-  "TTYD_EXIT_FRAMES": 1700,
+  "TTYD_EXIT_FRAMES": 4000,
   "TTYD_TEXT_FIT": "{out}/fit.txt",
   "TTYD_LABS": "all",
   "TTYD_SET_lab_online_own": "1"
@@ -21,7 +21,7 @@
    {
     "role": "host",
     "input": [
-     "wait 1600"
+     "wait 3800"
     ],
     "env": {
      "TTYD_SYNC_PICK": -1
@@ -36,6 +36,7 @@
      "until still 2000",
      "wait 20",
      "press start",
+     "dev until menu 600",
      "wait 45",
      "press right",
      "wait 30",
@@ -47,8 +48,9 @@
      "wait 30",
      "press right",
      "wait 30",
+     "dev expect tab=online",
      "press a",
-     "wait 60",
+     "wait 900",
      "shot refused_status",
      "wait 100",
      "shot refused_page_a",
@@ -66,10 +68,15 @@
     ],
     "env": {
      "TTYD_ONLINE_VERSION": "0.5.0-playtest1+b8bd3cb92",
-     "TTYD_ONLINE_PROTOCOL": "0"
+     "TTYD_ONLINE_PROTOCOL": "0",
+     "TTYD_SYNC_AT": 1600
     },
     "log_must": [
-     "net: refused"
+     "(?s)^\\[online\\] page: front$.*net: refused"
+    ],
+    "log_must_not": [
+     "\\[flows\\] FAIL",
+     "join: the window is up"
     ]
    }
   ],

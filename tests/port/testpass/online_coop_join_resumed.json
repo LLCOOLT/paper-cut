@@ -1,5 +1,5 @@
 {
- "desc": "Playing together, a guest's link drops while it joins: the host's whole progress already came, but the guest's own game takes it only once its file's game begins, and by then the relay has dropped its connection and forgotten its ticket a moment (relay --kill and --forget 2 s, from the host's whole world sent to it: relay_go; protocol 5 on, the host's world crosses whole, never a merge's progress). Its session resumes: the reliable messages go on and no new snapshot comes, so what it took stands. Before: every session, resumed too, forgot it (C.took), the host sends a snapshot to a new session alone, and the guest stayed \"joining the room (step 4)\" for good, its join's 'taking long' window up. Now the join's progress and world steps are done once it is back, and the two play on settled",
+ "desc": "Playing together, a guest's link drops while it joins: the host's whole progress already came, but the guest's own game takes it only once its file's game begins, and by then the relay has dropped its connection and forgotten its ticket a moment (relay --kill and --forget 2 s, from the host's whole world sent to it: relay_go; protocol 5 on, the host's world crosses whole, never a merge's progress). Its session resumes: the reliable messages go on and no new snapshot comes, so what it took stands. Before: every session, resumed too, forgot it (C.took), the host sends a snapshot to a new session alone, and the guest stayed \"joining the room (step 4)\" for good, its join's 'taking long' window up. Now the join's progress and world steps are done once it is back, and the two play on settled. The guest's seat is held through the drop, never given back and taken again",
  "groups": [
   "online"
  ],
@@ -24,7 +24,7 @@
   ],
   "relay_go": {
    "role": "host",
-   "log": "world: the whole world at rev \\d+ to player 2"
+   "log": "world: the whole world at rev \\d+ to (player 2|every player)"
   },
   "players": [
    {
@@ -41,7 +41,11 @@
      "TTYD_SYNC_PICK": 1
     },
     "log_must": [
-     "co-op: player 2 is back: seat 2 again"
+     "hold: player 2's link is down: the seat kept 10 s[\\s\\S]*hold: player 2's link is back after \\d+ ms: the same seat"
+    ],
+    "log_must_not": [
+     "co-op: seat 2's player 2 is gone: the seat is free[\\s\\S]*net: session (resumed )?with player 2",
+     "player 2's link is back after \\d+ ms(?:(?!net: connection lost \\(player 2)[\\s\\S])*co-op: seat 2's player 2 is gone: the seat is free"
     ]
    },
    {

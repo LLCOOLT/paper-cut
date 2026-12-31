@@ -1,0 +1,83 @@
+{
+ "desc": "The Japanese release: the trophy room's plaques board (Mario on the pedestal) with the raid plaque under it, a file whose record has 3 raids won against three bosses: every line of it, the file's and the bosses' names too, in letters the game's font has (before, UTF-8 went to the font as it was and the lines were almost blank). The board is there only without the trophy room's gallery, which $TTYD_SET_lab_trophy_gallery=0 takes away",
+ "groups": [
+  "ui_style",
+  "raid"
+ ],
+ "versions": [
+  "jp"
+ ],
+ "new": true,
+ "ui_shots": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_ACHIEVEMENT_FILE": "1",
+  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_PARTY": "1,2,3,4,5,6,7",
+  "TTYD_TROPHY_TEST": 1,
+  "TTYD_SET_lab_trophy_gallery": "0"
+ },
+ "settings": {
+  "background_input": 1,
+  "achievements": 1,
+  "skip_scenes": 1,
+  "skip_any_scene": 1,
+  "battle_speed": 2,
+  "widescreen": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "menu_language": 6
+ },
+ "input": [
+  "wait_map tik_t0 3000",
+  "wait 120",
+  "press_until_control a 3000",
+  "hold right 240",
+  "wait 30",
+  "where",
+  "hold up 50",
+  "wait 20",
+  "where",
+  "press a",
+  "hold up 30",
+  "wait 30",
+  "where",
+  "hold up 30",
+  "wait 60",
+  "where",
+  "hold right 12",
+  "hold up 20",
+  "press a",
+  "hold up 20",
+  "wait 40",
+  "shot plaques",
+  "wait 30",
+  "end"
+ ],
+ "log_must": [
+  "^\\[trophy\\] visit from gor_01",
+  "^\\[trophy\\] on the pedestal",
+  "^\\[input\\] end"
+ ],
+ "timeout": 300,
+ "expect_shots": [
+  "plaques"
+ ],
+ "user_gen": [
+  {
+   "script": "tools/port/achv_old_record.py",
+   "args": [
+    "name=*",
+    "c raid_wins 3",
+    "c raid_bosses 7"
+   ],
+   "dest": "Achievements/G8MJ01/file1.txt"
+  }
+ ],
+ "log_must_not": [
+  "font: no glyph",
+  "\\*\\*\\* crash"
+ ]
+}

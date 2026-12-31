@@ -97,6 +97,23 @@ int main(void) {
     CHECK(near(portRemakePhoneResolution(0, PORT_REMAKE_BALANCED, 1, 1206.0f, 1), 1.0f));
     CHECK(near(portRemakePhoneResolution(0, PORT_REMAKE_BALANCED, 0, 480.0f, 1), 0.0f));
     CHECK(near(portRemakePhoneResolution(2, PORT_REMAKE_BALANCED, 0, 1206.0f, 1), 2.0f));
+    /* without the remake rooms: a phone's 720 lines (600 hot), a tablet's or an open foldable's 960 (720 hot), either way
+     * up; never above the screen's own; a resolution picked by hand stays */
+    CHECK(near(portPhoneResolution(0, 0, 2400.0f, 1080.0f), 1.5f));
+    CHECK(near(portPhoneResolution(0, 1, 2400.0f, 1080.0f), 1.25f));
+    CHECK(near(portPhoneResolution(0, 0, 1600.0f, 900.0f), 1.5f)); /* row touch_auto_resolution's screen */
+    CHECK(near(portPhoneResolution(0, 0, 1206.0f, 2622.0f), 1.5f));
+    CHECK(near(portPhoneResolution(0, 0, 1920.0f, 1080.0f), 1.5f));
+    CHECK(near(portPhoneResolution(0, 0, 2732.0f, 2048.0f), 2.0f));
+    CHECK(near(portPhoneResolution(0, 2, 2732.0f, 2048.0f), 1.5f));
+    CHECK(near(portPhoneResolution(0, 0, 1600.0f, 2560.0f), 2.0f));
+    CHECK(near(portPhoneResolution(0, 0, 2176.0f, 1812.0f), 2.0f));
+    CHECK(near(portPhoneResolution(0, 0, 904.0f, 2316.0f), 0.0f)); /* that foldable closed, upright: asked again once open */
+    CHECK(near(portPhoneResolution(0, 0, 1600.0f, 720.0f), 0.0f));
+    CHECK(near(portPhoneResolution(0, 0, 800.0f, 1280.0f), 0.0f));
+    CHECK(near(portPhoneResolution(0, 2, 960.0f, 540.0f), 0.0f));
+    CHECK(near(portPhoneResolution(4, 2, 2400.0f, 1080.0f), 4.0f));
+    CHECK(near(portPhoneResolution(1, 0, 2732.0f, 2048.0f), 1.0f));
     if (sFailed) {
         printf("remake_tier_test: %d FAILED\n", sFailed);
         return 1;

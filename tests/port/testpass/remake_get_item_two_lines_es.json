@@ -1,0 +1,69 @@
+{
+ "desc": "Remake menus, Spanish, a wide window: an item got, its name on the sign's second line: the sign tall enough for both, the item in its burst above Mario's hands, not over his face",
+ "groups": [
+  "remake_look_es"
+ ],
+ "versions": [
+  "eu"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "timeout": 500,
+ "settings": {
+  "window_w": 1280,
+  "window_h": 576,
+  "aspect_ratio": 6,
+  "widescreen": 1,
+  "menu_language": 4,
+  "language": 4,
+  "background_input": 1,
+  "quick_resume": 0,
+  "autosave": 0,
+  "remake_look": 1,
+  "remake_menus": 2,
+  "skip_any_scene": 1,
+  "sell_helper": 1,
+  "shop_plus": 1
+ },
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_EXIT_FRAMES": 30000,
+  "TTYD_GSWF": "0",
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1"
+ },
+ "user_from": "choice139_prepare_eu",
+ "input": [
+  "wait 300",
+  "press_until_control b 1500",
+  "drop 0x7D",
+  "wait 70",
+  "shot a_star",
+  "press_until_control a 1200",
+  "wait 60",
+  "drop 0xB1",
+  "wait 70",
+  "shot b_pouch",
+  "press_until_control a 1200",
+  "wait 60",
+  "drop 0xF2",
+  "wait 70",
+  "shot c_badge",
+  "press_until_control a 1200",
+  "end"
+ ],
+ "expect_shots": [
+  "a_star",
+  "b_pouch",
+  "c_badge"
+ ],
+ "log_must": [
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ]
+}

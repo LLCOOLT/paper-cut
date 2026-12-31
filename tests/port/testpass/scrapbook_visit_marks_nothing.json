@@ -1,0 +1,66 @@
+{
+ "desc": "A visit to Peach's room (story step 230 lent) from a file in chapter 1 (step 66), One-hit KO held from the chapter's start: the file's Scrapbook takes no picture of a boss of chapters 2 to 4 and ends none of those chapters, and the rule stays held: chapter 1's end, played after the visit, is sealed (before 1.0 the visit wrote them into the book, and dropped the seal)",
+ "groups": [
+  "journal",
+  "idease_seals"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "timeout": 600,
+ "env": {
+  "TTYD_LABS": "scrapbook,adventure_numbers,challenge_seals,special_peach",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_SEALS_HELD": "1",
+  "TTYD_EXIT_FRAMES": 12000
+ },
+ "settings": {
+  "background_input": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1,
+  "fast_travel": 1,
+  "special_peach": 1,
+  "challenge_ohko": 1
+ },
+ "input": [
+  "special 25",
+  "wait_map aji_16 1800",
+  "press_until_control a 3000",
+  "wait 300",
+  "shot visiting",
+  "special -1",
+  "wait_map gor_01 6000",
+  "press_until_control a 3000",
+  "until still 1200",
+  "wait 60",
+  "story_played 70",
+  "wait 240",
+  "shot after_visit",
+  "end"
+ ],
+ "start": "gor_01.s66.p1-2",
+ "expect_shots": [
+  "visiting",
+  "after_visit"
+ ],
+ "log_must": [
+  "^\\[seals\\] tests: held 1 from the chapter's start$",
+  "(?s)\\[special\\] arrive Peach's room stage 230.*\\[special\\] home: save words as before the visit.*\\[seals\\] chapter 1 sealed: rules 1\\s",
+  "^\\[scrapbook\\] picture file\\d/070_3_1\\.png: End of chapter 1 ",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\[scrapbook\\] picture .*\\(chapter [2-9]",
+  "\\[numbers\\] chapter \\d's end crossed by a story jump",
+  "\\[input\\] FAIL",
+  "OSPanic"
+ ],
+ "file_must": {
+  "user/Scrapbook/G8ME01/file4/book.txt": [
+   "(?m)^hw 70$"
+  ]
+ }
+}

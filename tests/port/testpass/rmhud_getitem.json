@@ -1,5 +1,5 @@
 {
- "desc": "Remake menus: a Star Piece and a badge got at the normal pace: the remake's \"You got\" plate as before (rmhud_getitem_behind's control)",
+ "desc": "Remake menus: a Star Piece and a badge got at the normal pace: the remake's \"You got\" plate as before (rmhud_getitem_behind's control), the burst about the item's own middle, clear of Mario's face",
  "groups": [
   "rmhud",
   "remake_2d"
@@ -51,11 +51,13 @@
  ],
  "log_must": [
   "(?s)\\[remake ui\\] item get plate in after .*\\[remake ui\\] item get plate in after ",
-  "^\\[remake icons\\] set registered: .*icons-t11[/\\\\]hud$",
-  "^\\[remake ui\\] set registered: .*ui-t62$",
+  "^\\[remake ui\\] item get burst about the item's middle: [1-9]",
+  "^\\[remake icons\\] set registered: .*icons-t\\d+[/\\\\]hud$",
+  "^\\[remake ui\\] set registered: .*ui-t\\d+$",
   "^\\[input\\] end$"
  ],
  "log_must_not": [
+  "^\\[remake ui\\] the set from before the update ",
   "\\*\\*\\* crash",
   "OSPanic",
   "\\[input\\] FAIL"

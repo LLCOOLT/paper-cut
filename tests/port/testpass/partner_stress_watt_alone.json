@@ -1,5 +1,5 @@
 {
- "desc": "Partner swaps across the games after chapter 4 without Ms. Mowz (playtest1, xmodxgodx: partners 'lock'): Watt alone in her slot (TTYD_PARTNER_STRESS's watt: the save as the Aurora build's stand-in leaves it), Goombella, Koops, Yoshi, Flurrie and Vivian joined, PM64 linked, SPM linked, Pixls on; 300 seeded random swaps by the wheel's three sets, the Party tab's Y and swap, and a battle's Change Partner rows. After each: the joined partners unchanged, the one out joined and the one picked, the look picked worn (Slim, Ms. Mowz's Pixl, never offered; no Ms. Mowz of her own), the wheel showing everyone here and nobody else",
+ "desc": "Partner swaps across the games after chapter 4 without Ms. Mowz (a player's report: partners 'lock'): her slot held by Watt as the game itself puts her there, Dottie in it with her; Goombella, Koops, Yoshi, Flurrie and Vivian joined, PM64 linked, SPM linked, Pixls on; 300 seeded random swaps by the wheel's three sets, the Party tab's Y and swap, and a battle's Change Partner rows. After each: the joined partners unchanged, the one out joined and the one picked, the look picked worn (Ms. Mowz's own never offered), every row of the wheel one who comes when picked, and everyone here on it",
  "groups": [
   "pixl_cycle",
   "partner_stress"
@@ -36,9 +36,12 @@
   "end"
  ],
  "log_must": [
-  "^\\[stress\\] Watt alone in Ms. Mowz's slot",
-  "^\\[stress\\] start: ",
-  "^\\[stress\\] done: 300 swaps, 0 failures"
+  "^\\[member\\] Mowz slot held by Watt",
+  "^\\[pixl\\] join: Dottie joins into partner 7's slot \\(not recruited\\)",
+  "^\\[stress\\] Watt holds Ms\\. Mowz's slot",
+  "^\\[stress\\] start: joined 0xf6",
+  "^\\[stress\\] done: 300 swaps, 0 failures",
+  "^\\[pixl\\] (battle|wheel): Dottie in (partner )?7's place"
  ],
  "log_must_not": [
   "^\\[stress\\] FAIL",

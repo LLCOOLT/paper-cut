@@ -1,0 +1,53 @@
+{
+ "desc": "The second start after player_first_start, on its folder and its graphics cache: the launcher's Continue finds the harbour, Mario where he was as the window was closed. No test switch but the launcher's press.",
+ "groups": [
+  "player"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "player": true,
+ "disc": false,
+ "user_from": "player_first_start",
+ "env": {
+  "TTYD_CACHE_DIR": "{repo}/local-docs/testpass/{run}/player_first_start/{version}/cache",
+  "TTYD_LAUNCHER_INPUT": "5:shot:launcher_again,6:pad_start",
+  "TTYD_LAUNCHER_SHOT": "900:never"
+ },
+ "hands": [
+  {
+   "when": "^\\[input\\] frame \\d+: wait 3000",
+   "after": 2,
+   "close": true
+  }
+ ],
+ "input": [
+  "wait_seq 2 6000",
+  "press_until_control b 1500",
+  "wait 60",
+  "shot place",
+  "where clock",
+  "where",
+  "wait 3000",
+  "end"
+ ],
+ "ui_shots": true,
+ "expect_shots": [
+  "launcher_again"
+ ],
+ "log_must": [
+  "^\\[input\\] where: map 'gor_00', Mario at -2\\d\\d .*story 3\\b.*control 1",
+  "^\\[quit\\] the window closed: a clean exit"
+ ],
+ "log_must_not": [
+  "Frame slot \\d",
+  "^\\[input\\] end",
+  "ERROR: AddressSanitizer",
+  "runtime error:",
+  "\\*\\*\\* crash",
+  "OSPanic",
+  "^\\[(ERROR|FATAL): aurora(?!::card\\] Failed to (get status of|delete) file)"
+ ],
+ "timeout": 240
+}

@@ -1,0 +1,62 @@
+{
+ "desc": "Little memory left on a computer ($TTYD_MEM_GUARD_ROOM=900: of memory and page file, under 1536), no phone's guard: the same steps, what isn't on screen let go at once, the lighter settings (supersampling, texture upscaling, texture pack memory) behind the next room change; a card says so and settings.txt keeps the player's own. The picture keeps its resolution: 480 lines come under half of that only",
+ "groups": [
+  "bugs",
+  "gfx",
+  "memory",
+  "release"
+ ],
+ "versions": [
+  "us"
+ ],
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 8000,
+  "TTYD_MEM_GUARD_ROOM": 900,
+  "TTYD_MEM_GUARD_GAP_MS": 100,
+  "TTYD_SETTINGS_SAVE_AT_END": 1
+ },
+ "settings": {
+  "skip_any_scene": 1,
+  "texture_upscale": 2,
+  "supersample": 1,
+  "texture_pack_memory": 3,
+  "resolution": 0
+ },
+ "input": [
+  "press_until_control b 900",
+  "wait 1800",
+  "practice warp gor_03",
+  "wait 120",
+  "press_until_control b 900",
+  "wait 600",
+  "where",
+  "shot lighter",
+  "end"
+ ],
+ "log_must": [
+  "^\\[memory\\] little memory left \\(\\d+ MB in use, 900 MB left\\): step 1, for this run: \\(lighter settings at the next room change\\)",
+  "^\\[memory\\] little memory left .*: step 3, for this run: the textures let go",
+  "^\\[memory\\] the room changed, a memory step's settings: for this run: .*supersampling off",
+  "^\\[memory\\] note shown: Memory running low",
+  "where: map 'gor_03'",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "^\\[memory\\] a device with",
+  "\\*\\*\\* crash",
+  "480 lines"
+ ],
+ "file_must": {
+  "user/settings.txt": [
+   "(?m)^texture_upscale=2$",
+   "(?m)^supersample=1$",
+   "(?m)^texture_pack_memory=3$",
+   "(?m)^resolution=0$"
+  ]
+ },
+ "timeout": 300,
+ "new": true
+}

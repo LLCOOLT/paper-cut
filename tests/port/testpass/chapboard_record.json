@@ -1,0 +1,66 @@
+{
+ "desc": "A chapter leaderboard's run recorded: chapter 1 on the Stage kit starts by itself on the first free frame of a finished file, and the run goes on (before: refused as a replay, the run over at once and never on the board)",
+ "groups": [
+  "boards",
+  "replay"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "settings": {
+  "background_input": 1,
+  "quick_resume": 0,
+  "crash_safe_resume": 0,
+  "autosave": 0
+ },
+ "env": {
+  "TTYD_LOAD_SAVE": "{out}/user/start.gci",
+  "TTYD_LOAD_SAVE_SLOT": "0",
+  "TTYD_REPLAY_RECORD": "1",
+  "TTYD_REPLAY_FRAMES": "3000",
+  "TTYD_REPLAY_EXIT": "1",
+  "TTYD_REPLAY_OUT": "{out}/chapboard.replay",
+  "TTYD_BOARD_RUN": "8"
+ },
+ "user_gen": [
+  {
+   "script": "tools/port/save_card.py",
+   "args": [
+    "92_ending,story=405,map=gor_01,id=aa01"
+   ],
+   "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+  },
+  {
+   "script": "tools/port/save_card.py",
+   "args": [
+    "92_ending,story=405,map=gor_01,id=aa01"
+   ],
+   "dest": "start.gci"
+  }
+ ],
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_map a hei_00 2000",
+  "wait 300",
+  "shot chapter",
+  "wait 9000",
+  "end"
+ ],
+ "log_must": [
+  "^\\[boards\\] run armed: chapter-1",
+  "^\\[boards\\] chapter 1 run started",
+  "^\\[replay\\] saved .*chapboard\\.replay"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "Assertion",
+  "\\[input\\] FAIL",
+  "\\[boards\\] chapter 1 can't start",
+  "\\[boards\\] run failed"
+ ],
+ "expect_shots": [
+  "chapter"
+ ],
+ "timeout": 300
+}

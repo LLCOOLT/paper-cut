@@ -4,13 +4,14 @@
 
   update_delta.py make NEW_ZIP --version V [--from OLD_ZIP ...] [--out DIR]
   update_delta.py fixture DEST [--tamper-install | --tamper-delta]   (a test's files, beside DEST)
+  update_delta.py size PACKAGE ...   (small enough for the games that will download it; see check_size)
   update_delta.py selftest
 
 - The manifest, papercut-V-<platform>.manifest.json: every file the package unpacks to (its one top
   folder dropped, as the game's installer drops it) with its SHA-256, size and mode, or a symbolic
   link's target (the Mac's app bundle); and the deltas this release has.
 - A delta, papercut-V-<platform>-from-OLD.zip: only the files that differ from release OLD's package
-  (new or changed), in the same zip layout. A game on OLD downloads the manifest and that delta, puts
+  (new or changed), in the same zip layout; none where it would hardly be smaller than the package (WORTH). A game on OLD downloads the manifest and that delta, puts
   the new version together beside the install from its own unchanged files and the delta's, and checks
   every file against the manifest before it is moved into place (port/settings/features/update_install.cpp);
   anything that doesn't match, and any release with no delta from it, takes the whole zip as before.
@@ -30,7 +31,16 @@ import tempfile
 import zipfile
 
 MANIFEST_FORMAT = 1
-PACKAGE = re.compile(r"papercut-(?P<version>.+?)-(?P<platform>(?:windows|macos|linux)-(?:x64|arm64))\.zip$")
+WORTH = 0.9  # a delta is made for a release when it is at most this much of the whole package
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+# The most a game downloads for an update is its own number (update_check.cpp's kMaxZip), so an earlier release refuses
+# a package over what it was made with, for good. (the last release with that number, the number); a row goes once
+# nobody is expected to update from there.
+OLD_LIMITS = [("0.7.1", 200 << 20)]
+
+# (the names the games ask for: update_install.cpp's assetName; macos-arm64: the updaters before 0.6.0)
+PACKAGE = re.compile(r"papercut-(?P<version>.+?)-(?P<platform>(?:windows|macos|linux)-(?:x64|arm64)|macos-universal)\.zip$")
 
 
 def top_folder(names):
@@ -65,6 +75,34 @@ def entries(zip_path):
                     rec["mode"] = mode & 0o777
             out[name] = (info, rec)
     return out, top
+
+
+def own_limit():
+    """this checkout's kMaxZip"""
+    path = os.path.join(ROOT, "port", "settings", "features", "update_check.cpp")
+    m = re.search(r"kMaxZip = (\d+)ull << (\d+);", open(path, encoding="utf-8").read())
+    if not m:
+        raise SystemExit("update_delta: no kMaxZip in update_check.cpp")
+    return int(m.group(1)) << int(m.group(2))
+
+
+def check_size(name, size):
+    """stops when a package (a desktop zip, an APK) is over what the games that would download it take: this version's
+    own limit, or an earlier release's still in use ($PAPERCUT_OVER_OLD_LIMIT=1 releases it all the same: those
+    players then have to install it by hand)"""
+    if size > own_limit():
+        raise SystemExit(f"update_delta: {name} is {size} bytes, over the {own_limit()} a game downloads for an update "
+                         f"(kMaxZip, port/settings/features/update_check.cpp)")
+    for last, limit in OLD_LIMITS:
+        if size > limit:
+            text = (f"update_delta: {name} is {size} bytes: the releases up to {last} download at most {limit} for an "
+                    f"update, so nobody on them could update from inside the game")
+            if os.environ.get("PAPERCUT_OVER_OLD_LIMIT") != "1":
+                raise SystemExit(text + " (make it smaller, or $PAPERCUT_OVER_OLD_LIMIT=1)")
+            print(text)
+        else:
+            print(f"update_delta: {name}: {size} bytes, {(limit - size) / 1e6:.1f} MB below what the releases up to "
+                  f"{last} download")
 
 
 def parse_package(path):
@@ -105,10 +143,15 @@ def make(new_zip, version, olds, out_dir):
         name = f"papercut-{version}-{platform}-from-{old_version}.zip"
         path = os.path.join(out_dir, name)
         n = write_delta(new_zip, old, path)
+        size, whole = os.path.getsize(path), os.path.getsize(new_zip)
+        print(f"update_delta: {name}: {n} of {len(files)} files, {size >> 10} KB (the whole package {whole >> 10} KB)")
+        if size > whole * WORTH:
+            # (a Mac's is nearly all programs, each changed in every release: two real packages' delta was the larger one)
+            os.remove(path)
+            print(f"update_delta: {name}: hardly smaller, left out: a game on {old_version} downloads the package")
+            continue
         deltas[old_version] = name
         written.append(path)
-        print(f"update_delta: {name}: {n} of {len(files)} files, {os.path.getsize(path) >> 10} KB "
-              f"(the whole package {os.path.getsize(new_zip) >> 10} KB)")
     manifest = {"format": MANIFEST_FORMAT, "version": version, "platform": platform,
                 "package": os.path.basename(new_zip), "deltas": deltas,
                 "files": [rec for _, (_, rec) in sorted(files.items())]}
@@ -176,22 +219,51 @@ def fixture(dest, tamper_install=False, tamper_delta=False):
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+def test_sizes():
+    def refused(size):
+        try:
+            check_size("papercut-0.0.2-macos-universal.zip", size)
+            return False
+        except SystemExit:
+            return True
+    os.environ.pop("PAPERCUT_OVER_OLD_LIMIT", None)
+    assert own_limit() >= 1 << 30, f"kMaxZip is {own_limit()}: no room for years"
+    assert not refused(205496768), "0.7.1's own Mac package"
+    assert refused(250 << 20), "over what 0.7.1 downloads"
+    os.environ["PAPERCUT_OVER_OLD_LIMIT"] = "1"
+    try:
+        assert not refused(250 << 20), "this version downloads 250 MB"
+        assert refused(own_limit() + 1), "over this version's own"
+    finally:
+        del os.environ["PAPERCUT_OVER_OLD_LIMIT"]
+
+
+def test_names():
+    """every platform's package that update_install.cpp's assetName makes is one a small update is made for"""
+    for platform in ("windows-x64", "windows-arm64", "macos-universal", "macos-arm64", "linux-x64", "linux-arm64"):
+        assert parse_package(f"papercut-1.0.0-{platform}.zip") == ("1.0.0", platform), platform
+    with open(os.path.join(ROOT, "port", "settings", "features", "update_install.cpp"), encoding="utf-8") as f:
+        assert '"-macos-universal.zip"' in f.read(), "the Mac's package has another name now"
+
+
 def selftest():
+    test_sizes()
+    test_names()
     tmp = tempfile.mkdtemp(prefix="update_delta_test_")
     try:
-        old = os.path.join(tmp, "papercut-0.0.1-macos-arm64.zip")
-        new = os.path.join(tmp, "papercut-0.0.2-macos-arm64.zip")
+        old = os.path.join(tmp, "papercut-0.0.1-macos-universal.zip")
+        new = os.path.join(tmp, "papercut-0.0.2-macos-universal.zip")
         app = "Paper Cut.app/Contents"
-        _package(old, "papercut-0.0.1-macos-arm64", {f"{app}/MacOS/ttyd-us": b"old", f"{app}/Info.plist": b"plist",
+        _package(old, "papercut-0.0.1-macos-universal", {f"{app}/MacOS/ttyd-us": b"old", f"{app}/Info.plist": b"plist",
                                                      f"{app}/Frameworks/A.framework/A": ("link", "Versions/A/A"),
                                                      f"{app}/Frameworks/A.framework/Versions/A/A": b"lib"})
-        _package(new, "papercut-0.0.2-macos-arm64", {f"{app}/MacOS/ttyd-us": b"new", f"{app}/Info.plist": b"plist",
+        _package(new, "papercut-0.0.2-macos-universal", {f"{app}/MacOS/ttyd-us": b"new", f"{app}/Info.plist": b"plist",
                                                      f"{app}/Frameworks/A.framework/A": ("link", "Versions/A/A"),
                                                      f"{app}/Frameworks/A.framework/Versions/A/A": b"lib",
                                                      "HOW TO PLAY.txt": b"play"})
         written = make(new, "0.0.2", [old], tmp)
         manifest = json.load(open(written[0]))
-        assert manifest["deltas"] == {"0.0.1": "papercut-0.0.2-macos-arm64-from-0.0.1.zip"}, manifest["deltas"]
+        assert manifest["deltas"] == {"0.0.1": "papercut-0.0.2-macos-universal-from-0.0.1.zip"}, manifest["deltas"]
         paths = {f["path"]: f for f in manifest["files"]}
         assert set(paths) == {f"{app}/MacOS/ttyd-us", f"{app}/Info.plist", f"{app}/Frameworks/A.framework/A",
                               f"{app}/Frameworks/A.framework/Versions/A/A", "HOW TO PLAY.txt"}, paths
@@ -200,8 +272,8 @@ def selftest():
         assert paths[f"{app}/MacOS/ttyd-us"]["mode"] == 0o755
         with zipfile.ZipFile(written[1]) as z:
             names = sorted(z.namelist())
-        assert names == ["papercut-0.0.2-macos-arm64/HOW TO PLAY.txt",
-                         f"papercut-0.0.2-macos-arm64/{app}/MacOS/ttyd-us"], names
+        assert names == ["papercut-0.0.2-macos-universal/HOW TO PLAY.txt",
+                         f"papercut-0.0.2-macos-universal/{app}/MacOS/ttyd-us"], names
         # put together as the game does: the old package's unchanged files, the delta's changed ones
         old_files, _ = entries(old)
         delta_files, _ = entries(written[1])
@@ -214,6 +286,13 @@ def selftest():
                     assert data.decode() == f["link"], p
                 else:
                     assert hashlib.sha256(data).hexdigest() == f["sha256"], p
+        # one whose big files all changed: a delta as large as the package isn't offered
+        big = os.path.join(tmp, "papercut-0.0.3-macos-universal.zip")
+        _package(big, "papercut-0.0.3-macos-universal", {f"{app}/MacOS/ttyd-us": os.urandom(200000),
+                                                      f"{app}/Info.plist": b"plist"})
+        written = make(big, "0.0.3", [old], tmp)
+        assert len(written) == 1 and json.load(open(written[0]))["deltas"] == {}, written
+        assert not os.path.exists(os.path.join(tmp, "papercut-0.0.3-macos-universal-from-0.0.1.zip"))
         fixture(os.path.join(tmp, "fx", "fixture.txt"))
         m = json.load(open(os.path.join(tmp, "fx", "manifest.json")))
         assert len(m["files"]) == len(NEW_FILES), m
@@ -238,10 +317,16 @@ def main():
     fx.add_argument("dest")
     fx.add_argument("--tamper-install", action="store_true")
     fx.add_argument("--tamper-delta", action="store_true")
+    sz = sub.add_parser("size")
+    sz.add_argument("packages", nargs="+")
     sub.add_parser("selftest")
     a = ap.parse_args()
     if a.cmd == "make":
         make(a.new_zip, a.version, a.olds, a.out or os.path.dirname(os.path.abspath(a.new_zip)))
+        return 0
+    if a.cmd == "size":
+        for p in a.packages:
+            check_size(os.path.basename(p), os.path.getsize(p))
         return 0
     if a.cmd == "fixture":
         fixture(a.dest, a.tamper_install, a.tamper_delta)

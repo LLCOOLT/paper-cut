@@ -1,0 +1,50 @@
+{
+ "desc": "Audio's mixer by a controller: its cursor gets to the speaker beside Master, which shows it, and A mutes everything (settings.txt has mute=1). Before, no direction reached a speaker: the row's first stop was its slider",
+ "groups": [
+  "settings",
+  "input_parity"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_SETTINGS_OPEN": "1",
+  "TTYD_SETTINGS_TAB": "Audio",
+  "TTYD_SETTINGS_FOCUS": "Volume",
+  "TTYD_SETTINGS_TABS_LOG": "1",
+  "TTYD_EXIT_FRAMES": 2400
+ },
+ "settings": {
+  "background_input": 1,
+  "mute": 0
+ },
+ "input": [
+  "until still 1200",
+  "dev pad 1 attach",
+  "dev wait 60",
+  "shot speaker",
+  "dev pad 1 south 2",
+  "dev wait 30",
+  "wait 30",
+  "shot muted",
+  "wait 30",
+  "end"
+ ],
+ "expect_shots": [
+  "speaker",
+  "muted"
+ ],
+ "ui_shots": true,
+ "log_must": [
+  "^\\[settings\\] focus: Volume"
+ ],
+ "file_must": {
+  "user/settings.txt": [
+   "(?m)^mute=1$"
+  ]
+ },
+ "timeout": 180
+}

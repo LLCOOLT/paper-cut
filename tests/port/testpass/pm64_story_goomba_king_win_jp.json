@@ -1,0 +1,67 @@
+{
+ "desc": "Paper Mario 64 bosses in the story: the Goomba King stands in Petal Meadows' second meadow (hei_01) once chapter 1 is over and Goombella is along; talked to, it is an ordinary battle on his field NPC, the auto battler wins, the fight is marked beaten and he is gone: the Japanese disc",
+ "env": {
+  "TTYD_PM64_ROM": "{pm64rom}",
+  "TTYD_PM64_LOG": 1,
+  "TTYD_MAP": "hei_01",
+  "TTYD_STORY": 405,
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_AUTO_BATTLE_TURNS": 200,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_AUTO_TEXT_DELAY": 120,
+  "TTYD_GOD": 1,
+  "TTYD_EXIT_FRAMES": 30000
+ },
+ "settings": {
+  "pm64_partners": 1,
+  "pm64_join": 1,
+  "pm64_bosses": 1,
+  "pm64_boss_places": 1
+ },
+ "input": [
+  "wait 240",
+  "press_until_control b 1500",
+  "goto 240 0 160",
+  "wait 30",
+  "shot before",
+  "walk_to npc pc_pm64_sb34 900",
+  "wait 20",
+  "press a",
+  "wait_seq 4 3000",
+  "wait 200",
+  "shot fight",
+  "wait_seq 2 20000",
+  "until still 2400",
+  "wait 20",
+  "shot after",
+  "where npcs",
+  "end"
+ ],
+ "expect_shots": [
+  "before",
+  "fight",
+  "after"
+ ],
+ "log_must": [
+  "\\[pm64\\] story boss: Goomba King waits in hei_01",
+  "\\[pm64\\] story boss: Goomba King met \\((talk|touch|bump)\\) in hei_01: an ordinary battle on its NPC",
+  "\\[pm64\\] story boss: Goomba King won",
+  "\\[pm64\\] boss 11 beaten on this file"
+ ],
+ "log_must_not": [
+  "\\[modes\\] refight",
+  "boss 11 beaten[\\s\\S]*Goomba King waits",
+  "\\*\\*\\* crash"
+ ],
+ "timeout": 2400,
+ "groups": [
+  "pm64",
+  "pm64_story"
+ ],
+ "versions": [
+  "jp"
+ ],
+ "new": true,
+ "backend": "offscreen"
+}

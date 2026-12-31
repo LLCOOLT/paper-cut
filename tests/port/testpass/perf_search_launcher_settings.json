@@ -1,5 +1,5 @@
 {
- "desc": "Frame cost while searching the launcher's Settings tab (playtest2, #testers 11-24: typing in a search lagged the game): the search \"a\" typed (most settings match: the results page at its biggest), held six seconds of the launcher's clock; its frame work a second ($TTYD_FPS_LOG). Fails when the results page's mean frame work is over 9 ms by more than 2 ms and half again",
+ "desc": "Frame cost while searching the launcher's Settings tab (playtest2, #testers 11-24: typing in a search lagged the game): the search \"a\" typed (most settings match: the results page at its biggest), held six seconds of the launcher's clock; its frame work a second ($TTYD_FPS_LOG). Fails when the results page's mean frame work is over 9 ms by more than 2 ms and half again. The pop-up at the start too: while the cards rise from below the screen the results cost nothing (every row was drawn, 220 ms a frame). Run alone: it is this computer's milliseconds (10 by itself, 15.4 beside a full run's 12 games)",
  "groups": [
   "perf",
   "menu_perf",
@@ -49,5 +49,6 @@
  "library": [
   "us"
  ],
- "library_last": true
+ "library_last": true,
+ "alone": true
 }

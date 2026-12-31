@@ -8,8 +8,8 @@ names, and writes nothing.
 
 usage: mapdump.py MAP [--iso ISO | --version G8ME01] [--grid N] [--tree] [--quiet]
                       [--flip] [--both] [--nowalls] [--band-lo Y] [--band-hi Y] [--at X,Z ...]
-  --at X,Z    only the floor heights at that point (every floor there, low to high), no picture: a placed
-              thing's height checked against the room (the remake's pipes, blocks and stands)
+  --at X,Z    only the floor heights at that point (every floor there, low to high) and each one's joint, no
+              picture: a placed thing's height checked against the room (the remake's pipes, blocks and stands)
   --grid N    cell size in game units (default 50)
   --tree      every joint, not only the collision ones
   --quiet     the floor picture only
@@ -44,10 +44,10 @@ def cstr(b, a):
     return b[a:b.index(b"\0", a)].decode("ascii", "replace")
 
 
-def floors_at(tris, px, pz):
-    """the heights of the upward-facing triangles over (px, pz), low to high"""
+def floors_at(tris, owners, px, pz):
+    """the upward-facing triangles over (px, pz), low to high: (height, joint)"""
     out = set()
-    for (ax, ay, az), (bx, by, bz), (cx, cy, cz) in tris:
+    for ((ax, ay, az), (bx, by, bz), (cx, cy, cz)), owner in zip(tris, owners):
         # the game's normal, as the picture's below
         e0 = (cx - ax, cy - ay, cz - az)
         e1 = (ax - bx, ay - by, az - bz)
@@ -61,7 +61,7 @@ def floors_at(tris, px, pz):
         l1 = ((bz - cz) * (px - cx) + (cx - bx) * (pz - cz)) / d
         l2 = ((cz - az) * (px - cx) + (ax - cx) * (pz - cz)) / d
         if l1 >= -1e-6 and l2 >= -1e-6 and 1 - l1 - l2 >= -1e-6:
-            out.add(round(l1 * ay + l2 * by + (1 - l1 - l2) * cy, 1))
+            out.add((round(l1 * ay + l2 * by + (1 - l1 - l2) * cy, 1), owner))
     return sorted(out)
 
 
@@ -104,6 +104,7 @@ def main():
                     draw=u32(data, o + 0x58), parts=s32(data, o + 0x5C), off=o)
 
     tris = []
+    owners = []  # each one's joint
 
     def mesh_tris(mo, mtx):
         packed = data[mo + 3]
@@ -184,6 +185,7 @@ def main():
                     mo = u32(data, o + 0x60 + p * 8 + 4)
                     if mo:
                         mesh_tris(mo, m)
+                        owners.extend([j["name"]] * (len(tris) - len(owners)))
             walk(j["child"], depth + 1, m, hit)
             o = j["next"]
 
@@ -193,7 +195,8 @@ def main():
     if a.at:
         for spot in a.at:
             px, pz = (float(v) for v in spot.split(","))
-            print(f"floors at {px:.0f},{pz:.0f}: {' '.join(f'{y:.0f}' for y in floors_at(tris, px, pz)) or 'none'}")
+            print(f"floors at {px:.0f},{pz:.0f}: "
+                  f"{', '.join(f'{y:.0f} ({owner})' for y, owner in floors_at(tris, owners, px, pz)) or 'none'}")
         return
     # top-down: for each cell, the floor heights of upward-facing triangles there
     xs = [v[0] for t in tris for v in t]

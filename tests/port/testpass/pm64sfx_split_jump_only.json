@@ -44,7 +44,7 @@
  ],
  "log_must": [
   "^\\[input\\] end$",
-  "^\\[pm64sfx\\] SFX_MARIO_JUMP1 -> 0x\\w+ QUICK_PLAYER_JUMP ",
+  "^\\[pm64sfx\\] SFX_MARIO_JUMP1 -> 0x\\w+ MARIO_JUMPS ",
   "^\\[sfx log\\] frame \\d+: SFX_MARIO_HAMMER_"
  ],
  "log_must_not": [

@@ -1,0 +1,56 @@
+{
+ "desc": "A remake folder with sound, ui, character and map and without font and msg, from which the menus' lettering is made: Your games says \"Not found here: font, msg.\", never \"Everything is there\", and names both among the folders the right one has. Before, it said so though 349 of the menus' 890 pieces couldn't be made",
+ "groups": [
+  "your_games",
+  "your_games_remake"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "ui_shots": true,
+ "user_gen": [
+  {
+   "script": "tools/port/trim_remake_copy.py",
+   "args": [
+    "{remakedir}",
+    "sound",
+    "ui",
+    "character",
+    "map"
+   ],
+   "dest": "four"
+  }
+ ],
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_TEST_F1_AT": "900",
+  "TTYD_SETTINGS_TAB": "Games and mods/Your games",
+  "TTYD_SETTINGS_WALK": "Your games",
+  "TTYD_EXIT_FRAMES": 2600,
+  "TTYD_SPM_FIND_IN": "yourgames_nowhere",
+  "TTYD_REMAKE_PICK": "four"
+ },
+ "settings": {
+  "background_input": 1,
+  "menu_language": 1
+ },
+ "input": [
+  "wait 2500",
+  "end"
+ ],
+ "expect_shots": [
+  "walk_Your_games_0_ui",
+  "walk_Your_games_1_ui"
+ ],
+ "log_must": [
+  "^\\[your games\\] remake folder .*: sound 1, ui 1, character 1 \\(pera 1\\), map 1 \\(field 1\\), font 0, msg 0",
+  "^\\[your games\\] said of the remake folder: Not found here: font, msg\\.$"
+ ],
+ "log_must_not": [
+  "Assertion",
+  "^\\[your games\\] said of the remake folder: Everything is there"
+ ],
+ "timeout": 480
+}

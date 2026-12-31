@@ -1,0 +1,68 @@
+{
+ "desc": "Remake menus, the European game in Spanish: a Star Piece and a badge got: the remake's \"You got\" plate a line taller, both lines of its text on it",
+ "groups": [
+  "rmhud",
+  "remake_2d"
+ ],
+ "versions": [
+  "eu"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "user_from": "remake2d_prepare_eu",
+ "env": {
+  "TTYD_MAP": "hei_01",
+  "TTYD_STORY": "25",
+  "TTYD_PARTY": "2,1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 6000,
+  "TTYD_LANGUAGE": "es"
+ },
+ "settings": {
+  "background_input": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1,
+  "remake_levels_060": 1,
+  "remake_look": 0,
+  "remake_menus": 2,
+  "remake_rooms": 0,
+  "remake_m_windows": 1,
+  "remake_m_icons": 1,
+  "remake_m_hud": 1,
+  "remake_m_battle": 1
+ },
+ "input": [
+  "wait 300",
+  "drop 0x7D",
+  "wait 60",
+  "shot starpiece",
+  "press_until_control a 1200",
+  "wait 60",
+  "drop 0xF2",
+  "wait 60",
+  "shot badge",
+  "press_until_control a 1200",
+  "wait 30",
+  "end"
+ ],
+ "expect_shots": [
+  "starpiece",
+  "badge"
+ ],
+ "log_must": [
+  "(?s)\\[remake ui\\] item get plate in after .*\\[remake ui\\] item get plate in after ",
+  "^\\[remake ui\\] item get plate: text of 2 lines, plate [5-9]\\d tall$",
+  "^\\[remake ui\\] item get burst about the item's middle: [1-9]",
+  "^\\[remake icons\\] set registered: .*icons-t\\d+[/\\\\]hud$",
+  "^\\[remake ui\\] set registered: .*ui-t\\d+$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "^\\[remake ui\\] the set from before the update ",
+  "\\*\\*\\* crash",
+  "OSPanic",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 600
+}

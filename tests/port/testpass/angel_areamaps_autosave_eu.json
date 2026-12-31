@@ -1,0 +1,50 @@
+{
+ "desc": "The European disc, in Spanish: a file continued from the launcher, a room walked into and autosaved: the save's own copy of the rooms seen has it, so a load keeps Fast travel's places (a Playtest 2 report asked; angel_areamaps_autosave is the US row)",
+ "groups": [
+  "player_reports",
+  "saves"
+ ],
+ "versions": [
+  "eu"
+ ],
+ "new": true,
+ "user_from": "textlang_changed_make",
+ "env": {
+  "TTYD_NO_LAUNCHER": null,
+  "TTYD_LAUNCHER_INPUT": "3:pad_start",
+  "TTYD_LANGUAGE": "es",
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_EXIT_FRAMES": 12000
+ },
+ "settings": {
+  "background_input": 1,
+  "quick_resume": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1,
+  "menu_language": 0,
+  "autosave": 1,
+  "fast_travel": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control a 3000",
+  "wait 60",
+  "where",
+  "travel 6",
+  "wait 500",
+  "where",
+  "wait 400",
+  "end"
+ ],
+ "timeout": 240,
+ "log_must": [
+  "^\\[autosave\\] file 1 saved in "
+ ],
+ "file_must": {
+  "user/AreaMaps/G8MP01/file1.saved.txt": [
+   "(?m)^m gor_01\\r?$",
+   "(?m)^m pik_00\\r?$"
+  ]
+ }
+}

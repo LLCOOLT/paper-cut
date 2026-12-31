@@ -1,0 +1,44 @@
+{
+ "desc": "the setup page at a phone held upright (touch sizes, 540x1170) in Russian, its longest words, with the Everything quick pick at 2 s: every button's words whole inside it and on the page (Start and Undo in one row, Skip under them), the note one press fills in all three whole (under Quick picks), Rules' Original whole (in a line under Base), the cards' words whole, Your setup scrolling over its buttons where it is taller than its room",
+ "groups": [
+  "setups",
+  "menus",
+  "release"
+ ],
+ "versions": [
+  "us"
+ ],
+ "ui_shots": true,
+ "library": [
+  "us"
+ ],
+ "env": {
+  "TTYD_NO_LAUNCHER": null,
+  "TTYD_LAUNCHER_STILL": 1,
+  "TTYD_PRESET_PICKER": 1,
+  "TTYD_PRESET_PICKER_CHOOSE": "2:quick:4",
+  "TTYD_LAUNCHER_SHOT": "6:setup_page_phone_port_ru",
+  "TTYD_LAUNCHER_TOUCH": 1,
+  "TTYD_LAUNCHER_CLIPCHECK": "5",
+  "TTYD_LAUNCHER_SHOT_EXIT": 1,
+  "TTYD_EXIT_FRAMES": 120
+ },
+ "expect_shots": [
+  "setup_page_phone_port_ru"
+ ],
+ "log_must": [
+  "^\\[setup\\] page shown \\(first start\\): Classic\\+, Original",
+  "^\\[launcher\\] clip check: \\d+ controls, 0 clipped$"
+ ],
+ "exit": "any",
+ "timeout": 60,
+ "disc": false,
+ "settings": {
+  "window_w": 540,
+  "window_h": 1170,
+  "menu_language": 8
+ },
+ "log_must_not": [
+  "^\\[launcher\\] clipped: "
+ ]
+}

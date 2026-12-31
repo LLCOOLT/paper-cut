@@ -12,6 +12,8 @@
 // - he has no linked game and no design: a find that is a partner or a badge gives him nothing, so a thing that needs
 //   one makes the seed one that can't be finished;
 // - he eats and sells what he can;
+// - from the moon he comes back once and for all where the seed has more finds: nothing needed may wait there then. In a
+//   plain seed it may, and the game lets him go back for it by the sewers' teleporter (portEvtOpenMoonAgain);
 // - troubles, the Pit and Dazzle are not done until the story's end is reached: nothing before it may need them.
 // With Crystal Stars found anywhere, chapters done (their star's scene played) and stars held are counted apart, as the
 // game does: Rogueport's scenes go by the first, the Thousand-Year Door by the second.
@@ -348,7 +350,7 @@ struct Player {
       return false;
     }
     for (int g = 0; g < kRegions; g++) {
-      if (inside[size_t(g)] && !t.revisit) seen[size_t(g)] = outside[size_t(g)];
+      if (inside[size_t(g)] && !t.revisit && o.finds != 0) seen[size_t(g)] = outside[size_t(g)];
     }
     if (out >= 0) seen[size_t(out)] = 1;
     return true;

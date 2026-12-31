@@ -1,0 +1,72 @@
+{
+ "desc": "Other soundtracks (Color Splash) with only part of a soundtrack: a battle file alone in the folder's battle folder, and a tracks.txt naming Petal Meadows' theme after a file that isn't there. Petal Meadows' Goomba field (hei_02, story 405) keeps the game's own theme (the named file missing is said, no place file to fall back on); a Goomba runs into Mario and the fight plays the battle file; the win fanfare is the game's own; the field's own theme comes back. Stand-in files are silent OGGs made at test time",
+ "groups": [
+  "audio",
+  "grad_more_music"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "env": {
+  "TTYD_MAP": "hei_02",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_AUTO_BATTLE_TURNS": "200",
+  "TTYD_MUSIC_LOG": 1,
+  "TTYD_MORE_MUSIC": "log",
+  "TTYD_EXIT_FRAMES": 9000
+ },
+ "settings": {
+  "more_music": 1,
+  "custom_music": 0
+ },
+ "user_gen": [
+  {
+   "script": "tools/port/gen_test_ogg.py",
+   "args": [
+    "--channels",
+    2,
+    "--seconds",
+    20
+   ],
+   "dest": "music/color_splash/battle/Normal_Fight.ogg"
+  }
+ ],
+ "user_files": [
+  "tests/port/testpass/files/more_music/grad_partial_tracks.txt>music/color_splash/tracks.txt"
+ ],
+ "input": [
+  "wait_seq 2 3000",
+  "wait 120",
+  "wait_seq 4 1500",
+  "wait_command mario 3000",
+  "foe_hp 1",
+  "wait_seq 2 6000",
+  "until still 900",
+  "wait 300",
+  "end"
+ ],
+ "log_must": [
+  "^\\[more music\\] Paper Mario: Color Splash: 1 files, 1 tracks named in tracks\\.txt$",
+  "^\\[more music\\]   Normal_Fight\\.ogg \\(battle\\)$",
+  "^\\[more music\\] BGM_STG1_HEI1: tracks\\.txt names Hei_Missing\\.ogg, not in the folder$",
+  "^\\[music\\] BGM_ZAKO_BATTLE1: Paper Mario: Color Splash: Normal_Fight\\.ogg ",
+  "^\\[recap\\] battle won: ",
+  "plays the game's own stream$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "^\\[music\\] BGM_STG1_HEI\\d: Paper Mario",
+  "^\\[music\\] BGM_BATTLE_WIN\\d: Paper Mario",
+  "STUCK",
+  "OSPanic",
+  "\\[input\\] FAIL",
+  "can't be played"
+ ],
+ "timeout": 600
+}

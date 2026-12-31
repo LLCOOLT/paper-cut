@@ -1,0 +1,46 @@
+{
+ "desc": "upgrade: that file loaded from the file select: its Items and coins has the group's new rules on too",
+ "groups": [
+  "upgrade",
+  "upgrade_rules"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "user_from": "upgrade_rules_group_file_make",
+ "env": {
+  "TTYD_LABS": null,
+  "TTYD_SETUP_BASELINE": null,
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 14000,
+  "TTYD_SETTINGS_DUMP": "{out}/settings_dump.txt"
+ },
+ "input": [
+  "press_until_seq a 1 4800",
+  "press_until_seq start 6 1200",
+  "wait 600",
+  "press a",
+  "wait 300",
+  "press_until_map a tou_10 3000",
+  "wait 300",
+  "press_until_control b 1500",
+  "where",
+  "end"
+ ],
+ "file_must": {
+  "settings_dump.txt": [
+   "^\\w+\\trules_hints_once\\t1\\t",
+   "^\\w+\\trules_glitz_pay\\t1\\t",
+   "^\\w+\\trules_merlee_99\\t1\\t",
+   "^\\w+\\trules_hurt_mercy\\t0\\t",
+   "^\\w+\\trules_enemy_levels\\t0\\t",
+   "^\\w+\\tremake_guard_stance\\t1\\t"
+  ]
+ },
+ "log_must": [
+  "^\\[s5\\] file 1 loaded: ",
+  "^\\[savefiles\\] file .*: its Remake rules groups that were on have their new rules too"
+ ],
+ "timeout": 400
+}

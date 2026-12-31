@@ -1,7 +1,8 @@
 {
- "desc": "The added partners through the story: full-run segment 61a_jungle_climb (its script uses a field ability 1x) played as storyhands_61a_jungle_climb does, with the luigi partners joined and worn on their places first (Blooey, Torque, Jerry, Patty, Hayzee, Screamy; Kersti beside Mario): the story's own abilities and gates through them, no crash or stuck story; written by tools/port/gen_partners_full.py. Not in the partnersfull groups: its fights are won now; the script's walk to e_bero on muj_03 then stops short at x 525",
+ "desc": "The added partners through the story: full-run segment 61a_jungle_climb (its script uses a field ability 1x) played as storyhands_61a_jungle_climb does, with the luigi partners joined and worn on their places first (Blooey, Torque, Jerry, Patty, Hayzee, Screamy; Kersti beside Mario): the story's own abilities and gates through them, no crash or stuck story; written by tools/port/gen_partners_full.py",
  "groups": [
-  "partnersfull_known"
+  "partnersfull",
+  "partnersfull_story_luigi"
  ],
  "versions": [
   "us"

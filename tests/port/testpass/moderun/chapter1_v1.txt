@@ -408,6 +408,43 @@ press b
 wait 24
 hold right 12
 where
+# (more swings, gen_chapter_scenarios.py: until the fight with the leader is on)
+unless battle; press b
+wait 24
+unless battle; hold right 12
+unless battle; press b
+wait 24
+unless battle; hold right 12
+unless battle; press b
+wait 24
+unless battle; hold right 12
+unless battle; press b
+wait 24
+unless battle; hold right 12
+unless battle; press b
+wait 24
+unless battle; hold right 12
+unless battle; press b
+wait 24
+unless battle; hold right 12
+unless battle; press b
+wait 24
+unless battle; hold right 12
+unless battle; press b
+wait 24
+unless battle; hold right 12
+unless battle; press b
+wait 24
+unless battle; hold right 12
+unless battle; press b
+wait 24
+unless battle; hold right 12
+unless battle; press b
+wait 24
+unless battle; hold right 12
+unless battle; press b
+wait 24
+unless battle; hold right 12
 wait_seq 2 6000
 press_until_control a 3000       # he runs off; the hall's doors unlock (39)
 where

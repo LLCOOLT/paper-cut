@@ -1,5 +1,5 @@
 {
- "desc": "Shared storage after an update from 0.7.0, whose autosave had changed File 1's id: Continue of File 1 (the file select never opened) finds its own place in the box again, and File 2's stays File 2's. Before, File 1 took File 2's place, and File 2's stored items went in twice at its next load",
+ "desc": "Shared storage after an update from 0.7.0, whose autosave had changed File 1's id: Continue of File 1 (the file select never opened) finds its own place in the box again, and File 2's stays File 2's. The file as it was last saved here is in Save files, as 0.7.0 left it: one that isn't there comes from another device and brings its items. Before, File 1 took File 2's place, and File 2's stored items went in twice at its next load",
  "groups": [
   "saves",
   "save_safety"
@@ -35,6 +35,15 @@
     "02_frankly,id=cc03,char=mario,stored=148/149"
    ],
    "dest": "start.gci"
+  },
+  {
+   "script": "tools/port/save_card.py",
+   "args": [
+    "02_frankly,id=cc03,char=mario,stored=148/149",
+    "--kept",
+    "1"
+   ],
+   "dest": "Save files/USA/cc03/save.bin"
   },
   {
    "script": "tools/port/save_card.py",

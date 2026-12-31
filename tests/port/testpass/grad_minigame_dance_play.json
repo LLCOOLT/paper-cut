@@ -1,0 +1,70 @@
+{
+ "desc": "Peach's dance speed at 50%, end to end: Peach walks from her room to TEC's (aji_17, story 113: the waltz's way in as remake2d_dance_off); the first waltz is let go by (no button pressed: TEC's results, then the waltz again), the next danced prompt by prompt (`dance`) to its end and the scene after it. The game is at 50% from each waltz's start, before its first prompt; TEC's results between the two at the game's own speed; full speed again when the waltz is over",
+ "groups": [
+  "grad_minigames",
+  "grad_minigame_dance",
+  "minigame_assist"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_EXIT_FRAMES": 16000,
+  "TTYD_MAP": "aji_16",
+  "TTYD_STORY": "113",
+  "TTYD_PARTY": "0",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_MESSAGE_LOG_PRINT": "1"
+ },
+ "settings": {
+  "background_input": 1,
+  "minigame_dance_speed": 5,
+  "slow_speed": 0
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control a 3000",
+  "walk_to e_bero 900               # aji_01's hall (w_bero_5)",
+  "press_until_control a 3000",
+  "walk_to 950 0 900                # east, past x 900: the east door opens",
+  "press_until_control a 3000",
+  "walk_to e_bero_5 900             # aji_17: TEC's room",
+  "wait_map aji_17 900",
+  "until map ready 600",
+  "shot clip_start",
+  "shot dance_in",
+  "wait 4200                        # TEC's talk, then the first waltz with no button pressed: too few steps, TEC says so and the waltz starts again",
+  "shot dance_again",
+  "dance 6000 for                   # the prompts pressed as they come, through the waltz and TEC's results after it",
+  "shot dance_out",
+  "shot clip_end",
+  "end"
+ ],
+ "expect_shots": [
+  "dance_in",
+  "dance_again"
+ ],
+ "log_must": [
+  "(?s)^\\[input\\] frame \\d+: dance starts\\s*$(?:(?!dance prompt).)*?^\\[minigame\\] Peach's dance at 50%$",
+  "(?s)^\\[minigame\\] Peach's dance at 50%$.*?^\\[minigame\\] back to full speed$.*?^\\[input\\] frame \\d+: dance starts\\s*$.*?^\\[minigame\\] Peach's dance at 50%$.*?^\\[minigame\\] back to full speed$",
+  "^\\[input\\] frame \\d+: dance prompt 3: [abx]\\s*$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "(?s)^\\[minigame\\] back to full speed$(?:(?!\\[input\\] frame \\d+: dance starts).)*?^\\[input\\] frame \\d+: dance prompt",
+  "STUCK",
+  "OSPanic"
+ ],
+ "timeout": 1200,
+ "clip": {
+  "from": "@dance_again",
+  "to": "@clip_end",
+  "step": 6,
+  "width": 480,
+  "feature": "Accessibility/Mashing and speed/Peach's dance speed",
+  "shows": "the waltz again at half speed, danced -> TEC's thanks after it",
+  "frames": 4800
+ }
+}

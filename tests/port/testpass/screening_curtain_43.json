@@ -1,0 +1,120 @@
+{
+ "desc": "The screening room's curtains at 4:3: shut over the whole picture, and still there while the room fades out behind them",
+ "groups": [
+  "next_modes",
+  "screening_room"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_LABS": "screening_room",
+  "TTYD_SCREENING_TEST": "pro_frankly",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 30000
+ },
+ "settings": {
+  "window_w": 960,
+  "window_h": 720,
+  "widescreen": 1,
+  "background_input": 1,
+  "aspect_ratio": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "wait_seq 3 3000",
+  "wait 2",
+  "shot leaving",
+  "wait 5",
+  "wait_map gor_02 3000",
+  "wait_seq 2 3000",
+  "wait 124",
+  "shot open_done",
+  "wait_seq 3 9000",
+  "wait 10",
+  "wait_map gor_01 9000",
+  "wait_seq 2 3000",
+  "wait 124",
+  "shot home_done",
+  "end"
+ ],
+ "expect_shots": [
+  "leaving"
+ ],
+ "hue_check": {
+  "leaving": [
+   {
+    "what": "cloth, left edge",
+    "box": [
+     0,
+     0.3,
+     0.03,
+     0.7
+    ],
+    "hue": [
+     340,
+     60
+    ],
+    "sat": 0.35,
+    "light": [
+     0.04,
+     0.9
+    ],
+    "min": 0.8
+   },
+   {
+    "what": "cloth, right edge",
+    "box": [
+     0.97,
+     0.3,
+     1,
+     0.7
+    ],
+    "hue": [
+     340,
+     60
+    ],
+    "sat": 0.35,
+    "light": [
+     0.04,
+     0.9
+    ],
+    "min": 0.8
+   },
+   {
+    "what": "cloth, middle",
+    "box": [
+     0.4,
+     0.3,
+     0.6,
+     0.7
+    ],
+    "hue": [
+     340,
+     60
+    ],
+    "sat": 0.35,
+    "light": [
+     0.04,
+     0.9
+    ],
+    "min": 0.8
+   }
+  ]
+ },
+ "log_must": [
+  "^\\[screening\\] pro_frankly: home, the file put back \\(the scene played\\)",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\[input\\] (FAIL|STUCK)",
+  "\\[screening\\] refused"
+ ],
+ "timeout": 600
+}

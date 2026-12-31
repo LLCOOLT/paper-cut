@@ -1,0 +1,68 @@
+{
+ "desc": "Chapter 3's title match lost once (story still 157, its opening seen) and booked again, the guard left behind by an old trip: the terminal only repeated the booking for good. It goes as the room is entered; booked again, no trip takes Mario away from the guard, who takes him to the ring",
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "groups": [
+  "travel",
+  "travel_story",
+  "glitz_booked"
+ ],
+ "settings": {
+  "fast_travel": 1,
+  "autosave": 1
+ },
+ "env": {
+  "TTYD_MAP": "tou_08,n_bero",
+  "TTYD_STORY": "157",
+  "TTYD_PARTY": "5,1,2,4",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_GOD": "1",
+  "TTYD_GOD_POWER": "2",
+  "TTYD_GLITZ_RULE": "none",
+  "TTYD_EXIT_FRAMES": 40000,
+  "TTYD_GSWF": "18,37,46,250,1187,1188,1189,1191,1197,1212,1213,1339,1343,1344,2388,2392,2394,2395,2396,2397,2398,2402,2405,2406,2407,2408,2409,2410,2411,2412,2413,2416,2425,2426,2435,2437,2438,2439,2440,2442,2443,2446,2448,2466,2467,2468,2469,2470,2471,2472,2473,2474,2475,2476,2477,2478,2479,2480,2481,2482,2483,2484,2486,2509,2510,2511,2512,2522,2530,2532,2399,2455"
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control a 3000",
+  "where flag 2388",
+  "walk_to -70 -132 600",
+  "hold up 4",
+  "press a",
+  "press_until_control a 6000",
+  "where flag 2388",
+  "where flag 2383",
+  "travel 0",
+  "wait 300",
+  "press_until_control a 3000",
+  "travel 0",
+  "wait 60",
+  "where",
+  "walk_to npc ガードマン 900",
+  "press a",
+  "press_until_map a tou_03 6000",
+  "press_until_seq a 4 9000",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "with a Glitz Pit match booked and no guard coming: the booking dropped$",
+  "^\\[input\\] where flag .*\\(2388\\) = 0$",
+  "^\\[input\\] where flag .*\\(2388\\) = 1$",
+  "^\\[travel\\] refused: Not yet: a match is booked\\. Go with the guard\\.$",
+  "^\\[input\\] where: map 'tou_08'",
+  "^\\[input\\] where: map 'tou_03'.*sequence 4",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "^\\[travel\\] trip: ",
+  "\\[input\\] FAIL",
+  "\\*\\*\\* crash",
+  "OSPanic"
+ ],
+ "timeout": 900
+}

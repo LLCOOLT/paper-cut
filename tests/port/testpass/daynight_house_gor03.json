@@ -1,0 +1,89 @@
+{
+ "desc": "Day and night in a house (GitHub #158): a shop on Rogueport's west side at night: walking in, the street goes black and the room keeps the night, softer (it went back to daylight); out again, the street's night",
+ "groups": [
+  "daynight"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "env": {
+  "TTYD_MAP": "gor_03",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 12000
+ },
+ "settings": {
+  "daynight": 1,
+  "widescreen": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "background_input": 1,
+  "skip_any_scene": 1
+ },
+ "input": [
+  "wait 120",
+  "press_until_control b 3000",
+  "setting daynight_test_hour 93",
+  "press_until_control a 3000",
+  "where",
+  "walk_to 100 80 600",
+  "walk_to -200 80 600",
+  "walk_to -420 185 600",
+  "where",
+  "wait 60",
+  "shot street",
+  "walk_to A_ie01_doa_m01 stop 300",
+  "hold up 8",
+  "press a",
+  "wait 20",
+  "shot going_in",
+  "wait 60",
+  "press_until_control a 3000",
+  "wait 60",
+  "where",
+  "shot house_night",
+  "setting daynight_test_hour 77",
+  "wait 150",
+  "shot house_dusk",
+  "setting daynight_test_hour 49",
+  "wait 150",
+  "shot house_noon",
+  "setting daynight_test_hour 93",
+  "wait 150",
+  "walk_to A_ie01_doa_m02 stop 300",
+  "hold down 8",
+  "press a",
+  "wait 20",
+  "shot going_out",
+  "wait 120",
+  "press_until_control a 3000",
+  "wait 60",
+  "where",
+  "shot street_again",
+  "end"
+ ],
+ "expect_shots": [
+  "street",
+  "going_in",
+  "house_night",
+  "house_dusk",
+  "house_noon",
+  "going_out",
+  "street_again"
+ ],
+ "log_must": [
+  "^\\[daynight\\] 23:00 in gor_03: outdoors, the time of day$",
+  "^\\[daynight\\] 23:00 in gor_03: in a house, the indoor look of the hour$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "(?i)validation error",
+  "(?i)device lost",
+  "(?i)WGSL",
+  "(?i)shader.*(error|failed)",
+  "daynight: day and night isn't supported",
+  "\\*\\*\\* crash"
+ ],
+ "timeout": 420,
+ "new": true
+}

@@ -1,0 +1,37 @@
+{
+ "desc": "GitHub #164 (AYN Thor: 120 fps to 80-90 with the second screen on): left alone, the second screen's menu is drawn 20 times a second, not in every game frame. Real timing and alone, as companion_fps_67",
+ "groups": [
+  "menus",
+  "companion",
+  "release"
+ ],
+ "versions": [
+  "us"
+ ],
+ "alone": true,
+ "new": true,
+ "env": {
+  "TTYD_FAST": null,
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_COMPANION_WINDOW": 1,
+  "TTYD_COMPANION_VIEW": "menu",
+  "TTYD_COMPANION_DUMP": 1,
+  "TTYD_EXIT_FRAMES": 6000
+ },
+ "input": [
+  "until still 1200",
+  "wait 900",
+  "where",
+  "end"
+ ],
+ "timeout": 300,
+ "log_must": [
+  "\\[companion\\] window open",
+  "\\[companion\\] menu fps: (19|20|21)\\.\\d pictures a second",
+  "\\[input\\] where: "
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash"
+ ]
+}

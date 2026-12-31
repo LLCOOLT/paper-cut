@@ -1,0 +1,43 @@
+{
+ "desc": "Side bar counters with Side bar info off: the counters alone, This room's and nothing for badges or Tattles",
+ "groups": [
+  "counters160"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1,2,3,4,5,6,7",
+  "TTYD_EXIT_FRAMES": "3000"
+ },
+ "settings": {
+  "side_bar_info": 0,
+  "aspect_ratio": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "side_bar_counters": 1
+ },
+ "timeout": 600,
+ "input": [
+  "press_until_control b 900",
+  "wait 120",
+  "shot 01_room",
+  "end"
+ ],
+ "expect_shots": [
+  "01_room"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "counters: pieces \\d/5, sprites 0/0, badges 0/0, tattles 0/0, recipes 0/0"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "font: no glyph for"
+ ],
+ "ui_shots": true
+}

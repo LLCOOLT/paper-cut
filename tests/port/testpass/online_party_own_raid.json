@@ -1,0 +1,68 @@
+{
+ "desc": "each in their own game, both free in the plaza: the host picks the raid in Party; it is fought and over; the room is back to each in their own game and each is back at their own spot, no guest in the host's adventure",
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "groups": [
+  "online",
+  "online_aurora",
+  "online_files",
+  "together"
+ ],
+ "env": {
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_MAP": "gor_01",
+  "TTYD_PARTY": "1,2",
+  "TTYD_GOD": 1,
+  "TTYD_EXIT_FRAMES": 14000,
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_GOD_POWER": 60,
+  "TTYD_LABS": "online_own,online_party",
+  "TTYD_SET_lab_online_own": "1"
+ },
+ "online": {
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 13600",
+     "where"
+    ],
+    "env": {
+     "TTYD_STORY": "150",
+     "TTYD_SYNC_PICK": -1,
+     "TTYD_TOGETHER_PICK": "1500:raid"
+    },
+    "log_must": [
+     "\\[together\\] pick 11 ",
+     "the party game is over: back to each in their own game"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait 13600",
+     "where"
+    ],
+    "env": {
+     "TTYD_STORY": "150"
+    },
+    "log_must": [
+     "\\[raid\\] the host started one: joining[\\s\\S]*\\[raid\\] back at .* in gor_01",
+     "\\[together\\] the host picked -1 "
+    ],
+    "log_must_not": [
+     "the host's whole progress taken here",
+     "the host's whole world taken"
+    ]
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false
+  }
+ },
+ "timeout": 900
+}

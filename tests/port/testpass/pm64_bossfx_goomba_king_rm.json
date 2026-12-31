@@ -1,0 +1,50 @@
+{
+ "desc": "Paper Mario 64 bosses' looks: the Goomba King: his kick, his stomp that shakes a Goomnut loose onto Mario, his goombas' jumps; captured mid-move by the engine (fx_*): the remake look on",
+ "groups": [
+  "pm64",
+  "pm64_bosses",
+  "pm64_bossfx"
+ ],
+ "versions": [
+  "us"
+ ],
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": 420,
+  "TTYD_MODE_TEST": "pm64:11:2",
+  "TTYD_PM64_ROM": "{pm64rom}",
+  "TTYD_EXIT_FRAMES": 16000,
+  "TTYD_PM64_LOG": 1,
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_AUTO_BATTLE_TURNS": 200,
+  "TTYD_GOD": 1,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_PM64_FORCE": "Goomba King:*,Red Goomba:*,Blue Goomba:*",
+  "TTYD_REMAKE_ROOT": "{remakedir}"
+ },
+ "settings": {
+  "pm64_bosses": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1,
+  "texture_remake_icons": 1,
+  "texture_remake_ui": 1,
+  "texture_remake_hud": 1,
+  "texture_remake_battle": 1,
+  "texture_remake_tattle": 1
+ },
+ "input": "tests/port/input/pm64_bossfx.txt",
+ "expect_shots": [
+  "fx_start"
+ ],
+ "log_must": [
+  "\\[pm64\\] boss: Goomba King",
+  "\\[pm64\\] fx: .*: goomnut"
+ ],
+ "log_must_not": [
+  "companion \\d+ left away from home"
+ ],
+ "new": true,
+ "timeout": 1800,
+ "backend": "offscreen",
+ "user_from": "remake2d_prepare"
+}

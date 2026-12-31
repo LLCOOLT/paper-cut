@@ -457,22 +457,27 @@ def remove_second(sdk):
     sdk.adb("emu", "multidisplay", "del", str(SECOND_ID), timeout=60)
 
 
+ADD_ON = False
+
+
 def start_app(sdk):
     sdk.shell(f"monkey -p {PACKAGE} -c android.intent.category.LAUNCHER 1", timeout=60)
 
 
 def main():
-    global OUT
+    global OUT, ADD_ON
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--apk")
     ap.add_argument("--disc", default=os.path.join(ROOT, "orig", "G8ME01", "Paper Mario - The Thousand-Year Door.iso"))
     ap.add_argument("--keep", action="store_true", help="leave the emulator running")
+    ap.add_argument("--add-on", action="store_true", help="the second display counts as one plugged in: off at first, "
+                    "then its own choice made (second_screen_add_on)")
     ap.add_argument("--recreate", action="store_true", help="make the AVD again")
     ap.add_argument("--boot-timeout", type=int, default=600)
     ap.add_argument("--timeout", type=int, default=600, help="the longest wait for each step in the game")
     ap.add_argument("--out", default=os.path.join(ROOT, "build-android-dualscreen-test"))
     a = ap.parse_args()
-    OUT = a.out
+    OUT, ADD_ON = a.out, a.add_on
     os.makedirs(OUT, exist_ok=True)
 
     apk = a.apk
@@ -517,7 +522,15 @@ def run(sdk, apk, a):
               " settings put global stay_on_while_plugged_in 7; svc power stayon true; input keyevent WAKEUP;"
               " wm dismiss-keyguard")
     log(f"installing {os.path.basename(apk)}")
-    sdk.adb("install", "-r", "-g", apk, timeout=600, check=True)
+    try:
+        sdk.adb("install", "-r", "-g", apk, timeout=600, check=True)
+    except RuntimeError as e:
+        if "VERSION_DOWNGRADE" not in str(e):
+            raise
+        # (this emulator's own app, from a newer-numbered build: nothing in it but this test's)
+        log("a newer version is installed in the emulator: removed first")
+        sdk.adb("uninstall", PACKAGE, check=True)
+        sdk.adb("install", "-r", "-g", apk, timeout=600, check=True)
     files = f"/sdcard/Android/data/{PACKAGE}/files"
     sdk.shell(f"am force-stop {PACKAGE}; mkdir -p {files}")
     disc = f"{files}/disc.iso"
@@ -525,10 +538,18 @@ def run(sdk, apk, a):
     if sdk.shell(f"stat -c %s {disc} 2>/dev/null").strip() != str(size):
         log("copying the disc into the emulator (once)")
         sdk.adb("push", a.disc, disc, timeout=1800, check=True)
-    user = f"{files}/test-user"
-    sdk.shell(f"rm -rf {user}; mkdir -p {user}")
-    # a fresh user folder with the house settings (testpass.py's): the intro skipped
-    push_lines(sdk, {"skip_intro": 1, "discord_status": 0, "settings_hint_shown": 1}, f"{user}/settings.txt")
+    sdk.shell(f"rm -rf {files}/test-user*")
+
+    def fresh_user(**more):
+        """A fresh user folder with the house settings (testpass.py's): the intro skipped. A new name each time (the
+        shell may not remove what the app wrote), and the app may write in it (it is the shell's own otherwise)."""
+        user = f"{files}/test-user-{time.time_ns() // 1000000}"
+        sdk.shell(f"mkdir -p {user}")
+        push_lines(sdk, {"skip_intro": 1, "discord_status": 0, "settings_hint_shown": 1, **more}, f"{user}/settings.txt")
+        sdk.shell(f"chmod 777 {user}; chmod 666 {user}/settings.txt")
+        return user
+
+    user = fresh_user(second_screen_view=1)  # (the menu: the dashboard is the default since 0.7.0)
     env = {
         "TTYD_DISC": disc,
         "TTYD_USER_DIR": user,
@@ -540,8 +561,22 @@ def run(sdk, apk, a):
         "TTYD_WARP_LIMIT": str(max(T, 600)),
         "TTYD_FAST": "1",
         "TTYD_COMPANION_DUMP": "1",
-        "TTYD_COMPANION_ANY_DISPLAY": "1",
+        "TTYD_COMPANION_ANY_DISPLAY": "2" if ADD_ON else "1",
     }
+    if ADD_ON:
+        # a plugged-in screen: nothing on it until its own choice is made (second_screen_add_on)
+        push_lines(sdk, env, f"{files}/env.txt")
+        add_second(sdk)
+        lc = Log(sdk)
+        start_app(sdk)
+        seen = lc.wait(r"companion: displays: .*", T)
+        check("addon-logged", seen is not None, seen.group(0) if seen else "not in the log")
+        shown = lc.wait(r"companion on display (\d+)", 60)
+        check("addon-off-at-first", shown is None, shown.group(0) if shown else "nothing on it")
+        sdk.shell(f"am force-stop {PACKAGE}")
+        remove_second(sdk)
+        # the player's choice, in settings.txt (env.txt is read after it is declared: no $TTYD_SET_)
+        env["TTYD_USER_DIR"] = fresh_user(second_screen_add_on=2)
     push_lines(sdk, env, f"{files}/env.txt")
 
     add_second(sdk)

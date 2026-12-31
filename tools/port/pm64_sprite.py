@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Paper Mario 64's NPC sprites, read from the player's own ROM for our tools (pm64_poses.py sheet): the rasters,
-palettes and animations, played as the port plays them (port/src/common/pm64_pc.c portPm64AnimStep, one step a
+palettes and animations, played as the port plays them (port/src/common/pm64_sprite_anim.inc, one step a
 60 fps frame). Nothing of the ROM is written or kept anywhere: everything stays in memory.
 
 The ROM: $TTYD_PM64_ROM, --rom, else the first *.z64 beside this checkout.
@@ -26,11 +26,6 @@ def _be32(b, o):
 
 def _be16(b, o):
     return struct.unpack_from(">H", b, o)[0]
-
-
-def _sx12(v):
-    v &= 0xFFF
-    return v - 0x1000 if v & 0x800 else v
 
 
 def _sx16(v):
@@ -235,113 +230,128 @@ class Sprite:
         return out
 
 
-class _Part:
-    def __init__(self, cmds, base):
-        self.cmds, self.base = cmds, base
-        self.raster = self.palette = self.parent = -1
-        self.pc, self.wait, self.loops = 0, 0.0, 0
-        self.o, self.r, self.s = [0, 0, 0], [0, 0, 0], [1.0, 1.0, 1.0]
-        self.c = (0, 0, 0)  # (its place with its parent's: compPos)
+_MOST_PARTS = 16
+_LONGEST_HOLD = 4095
+_MOST_COMMANDS = 1024  # in one reading, so that a list that never holds comes to an end
 
-    def step(self, frames):
-        cmd, n = self.cmds, len(self.cmds)
-        if n <= 0:
+
+def _signed(value, bits):
+    value &= (1 << bits) - 1
+    return value - (1 << bits) if value >> (bits - 1) else value
+
+
+class _Part:
+    """One flat piece of the sprite, with its own list of commands."""
+
+    def __init__(self, words, rest):
+        self.words = words
+        self.rest = rest
+        self.at = 0            # the word that is read next
+        self.wait = 0          # ticks left of the hold
+        self.repeats_left = 0  # 0: not in a repeat
+        self.parent = -1
+        self.picture = -1
+        self.palette = -1
+        self.shift = (0, 0, 0)
+        self.turn = (0, 0, 0)
+        self.size = (1.0, 1.0, 1.0)
+        self.moved = (0, 0, 0)  # its shift together with its parents'
+
+    def step(self, ticks):
+        """Lets the hold run down and reads on once it is over."""
+        self.wait -= ticks
+        if self.wait > 0:
             return
-        self.wait -= frames
-        goto_at, guard, changed = -1, 0, 0
-        P = R = S = None
-        while self.wait <= 0 and guard < 1024:
-            guard += 1
-            if self.pc < 0 or self.pc >= n:
-                self.pc = 0
-                break
-            v = cmd[self.pc]
-            op = v & 0xF000
-            if op == 0:
-                self.pc += 1
-                self.wait = float(v & 0xFFF) or 4095.0
-                self.o, self.r, self.s = [0, 0, 0], [0, 0, 0], [1.0, 1.0, 1.0]
-            elif op == 0x1000:
-                self.pc += 1
-                self.raster = -1 if (v & 0xFFF) == 0xFFF else v & 0xFFF
+        self.wait = 0
+        named = {}
+        if self._read(named):
+            # a new hold: what wasn't named goes back to rest
+            self.shift, self.turn, self.size = (0, 0, 0), (0, 0, 0), (1.0, 1.0, 1.0)
+        self.shift = named.get("shift", self.shift)
+        self.turn = named.get("turn", self.turn)
+        if "size" in named:
+            self.size = tuple(round(percent / 100, 2) for percent in named["size"])
+
+    def _read(self, named):
+        """Reads commands up to a hold (True) or another end of the reading (False)."""
+        words, last_jump = self.words, None
+        for _ in range(_MOST_COMMANDS):
+            at = self.at
+            if not 0 <= at < len(words):
+                self.at = 0  # past the end: from the top on the next step
+                return False
+            kind, value = words[at] >> 12, words[at] & 0xFFF
+            left = len(words) - at - 1  # words behind this one
+            self.at = at + 1
+            if kind == 0:  # hold
+                self.wait = value or _LONGEST_HOLD
+                return True
+            if kind == 1:  # picture, in its own colours
+                self.picture = -1 if value == 0xFFF else value
                 self.palette = -1
-            elif op == 0x2000:
-                self.pc = _sx12(v)
-                if self.pc == goto_at:
-                    self.pc, self.wait = 0, 1.0
-                goto_at = self.pc
-            elif op == 0x3000:
-                self.pc += 1
-                if (v & 0xF) <= 1 and self.pc + 3 <= n:
-                    P = [_sx16(cmd[self.pc]), _sx16(cmd[self.pc + 1]), _sx16(cmd[self.pc + 2])]
-                    self.pc += 3
-                    changed |= 1
-            elif op == 0x4000:
-                if self.pc + 3 > n:
-                    self.pc = n
-                    break
-                R = [_sx12(v), _sx16(cmd[self.pc + 1]), _sx16(cmd[self.pc + 2])]
-                self.pc += 3
-                changed |= 2
-            elif op == 0x5000:
-                self.pc += 1
-                if self.pc < n:
-                    k = cmd[self.pc] / 100.0
-                    S = list(self.s) if S is None else S
-                    m = v & 0xF
-                    if m == 0:
-                        S = [k, k, k]
-                    elif m <= 3:
-                        S[m - 1] = k
-                    self.pc += 1
-                    changed |= 4
-            elif op == 0x6000:
-                self.pc += 1
-                self.palette = -1 if (v & 0xFFF) == 0xFFF else v & 0xFFF
-            elif op == 0x7000:
-                if self.loops != 0:
-                    self.loops -= 1
-                    if self.loops == 0:
-                        self.pc += 2
-                        continue
-                elif self.pc + 1 < n:
-                    self.loops = cmd[self.pc + 1]
-                self.pc = _sx12(v)
-            elif op == 0x8000:
-                self.pc += 1
-                if (v & 0xF00) == 0x100:
-                    self.parent = v & 0xFF
-            else:
-                self.pc, self.wait = 0, 1.0
-                break
-        if changed & 1:
-            self.o = P
-        if changed & 2:
-            self.r = R
-        if changed & 4:
-            self.s = [1.0, 1.0, 1.0] if S is None else S
+            elif kind == 2:  # go on elsewhere
+                target = _signed(value, 12)
+                if target == last_jump:
+                    self.at, self.wait = 0, 1  # round and round without a hold
+                    return False
+                self.at = last_jump = target
+            elif kind == 3:  # shift
+                if value & 0xF <= 1 and left >= 3:
+                    named["shift"] = tuple(_signed(w, 16) for w in words[at + 1:at + 4])
+                    self.at = at + 4
+            elif kind == 4:  # turn
+                if left >= 2:
+                    named["turn"] = (_signed(value, 12), _signed(words[at + 1], 16), _signed(words[at + 2], 16))
+                    self.at = at + 3
+                else:
+                    self.at = len(words)
+            elif kind == 5:  # size: all three ways, or along one axis
+                if left >= 1:
+                    size = named.setdefault("size", [100, 100, 100])
+                    way = value & 0xF
+                    for axis in range(3):
+                        if way in (0, axis + 1):
+                            size[axis] = words[at + 1]
+                    self.at = at + 2
+            elif kind == 6:  # other colours
+                self.palette = -1 if value == 0xFFF else value
+            elif kind == 7:  # repeat
+                if self.repeats_left == 0:
+                    self.repeats_left = words[at + 1] if left >= 1 else 0
+                    self.at = _signed(value, 12)
+                else:
+                    self.repeats_left -= 1
+                    self.at = _signed(value, 12) if self.repeats_left else at + 2
+            elif kind == 8:  # hang on another part; the rest was for the original game
+                if value >> 8 == 1:
+                    self.parent = value & 0xFF
+            else:  # not a command
+                self.at, self.wait = 0, 1
+                return False
+        return False
+
+
+def _add(a, b):
+    return tuple(p + q for p, q in zip(a, b))
 
 
 def play(spr, anim, ticks):
-    """[tick][component] = (raster, palette, x, y, z, (rx, ry, rz), (sx, sy, sz)), as the port plays the row"""
-    parts = [_Part(c, b) for c, b in spr.comps(anim)]
-    out = []
-    for t in range(ticks):
-        for p in parts:
-            p.step(1.0 if t else 0.0)
-        st = []
-        for i, p in enumerate(parts):
-            # (PM64's spr_component_update_finish, as pm64_pc.c: in component order, a parent before its child
-            #  gives this step's place, one after it the last step's)
-            x, y, z = p.o
-            if 0 <= p.parent < len(parts):
-                q = parts[p.parent].c
-                x, y, z = x + q[0], y + q[1], z + q[2]
-            p.c = (x, y, z)
-            st.append((p.raster, p.palette, x + p.base[0], y + p.base[1], z + p.base[2], tuple(p.r),
-                       tuple(round(v, 2) for v in p.s)))
-        out.append(st)
-    return out
+    """What animation `anim` shows on each of `ticks` ticks (60 a second), the first picture first.
+
+    One list per tick, in it one tuple per part: (picture, palette, x, y, z, (rx, ry, rz), (sx, sy, sz)).
+    A picture of -1 is none, a palette of -1 the picture's own."""
+    parts = [_Part(words, rest) for words, rest in spr.comps(anim)[:_MOST_PARTS]]
+    shown = []
+    for tick in range(ticks):
+        for part in parts:
+            part.step(1 if tick else 0)
+        # in the list's order: a part that hangs on a later one trails it by a tick
+        for part in parts:
+            part.moved = part.shift
+            if 0 <= part.parent < len(parts):
+                part.moved = _add(part.moved, parts[part.parent].moved)  # itself: its shift counts twice
+        shown.append([(p.picture, p.palette) + _add(p.moved, p.rest) + (p.turn, p.size) for p in parts])
+    return shown
 
 
 def period(states, start=90):

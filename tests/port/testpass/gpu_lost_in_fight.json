@@ -1,0 +1,57 @@
+{
+ "desc": "The graphics device lost in a fight (TTYD_GPU_LOSE_AT=battle: two seconds into the first one): no abort; the snapshot from before the fight is written and the program started again is back in the field of the same room, at that place, not in the fight and not at the title",
+ "groups": [
+  "gpu",
+  "platform",
+  "recovery",
+  "release"
+ ],
+ "versions": [
+  "us"
+ ],
+ "env": {
+  "TTYD_MAP": "hei_00",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_GPU_LOSE_AT": "battle",
+  "TTYD_RESTART_WAIT": 1,
+  "TTYD_RESTART_SET": "TTYD_EXIT_FRAMES=3000"
+ },
+ "settings": {
+  "quick_resume": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "wait 120",
+  "battle 4",
+  "wait_seq 4 1500",
+  "wait 15000"
+ ],
+ "log_must": [
+  "^\\[gpu lost\\] test: the graphics device let go \\(battle\\)",
+  "^\\[gpu lost\\] 1 in a row, the game's place kept: starting again",
+  "^\\[resume\\] written: hei_00, file 1",
+  "(?s)^\\[restart\\] [^\\n]*\\(quick resume\\).*\\[resume\\] snapshot in hei_00",
+  "^\\[gpu lost\\] said: started again",
+  "^\\[restart\\] the program started ended \\(0\\)"
+ ],
+ "log_must_not": [
+  "FATAL",
+  "\\*\\*\\* crash",
+  "^\\[restart\\] .*this window kept",
+  "quick resume's save not loaded by itself"
+ ],
+ "file_must": {
+  "user/settings.txt": [
+   "^gpu_lost=1$"
+  ]
+ },
+ "file_must_not": {
+  "user/settings.txt": [
+   "gpu_lost_say=[12]"
+  ]
+ },
+ "timeout": 300,
+ "new": true
+}

@@ -147,16 +147,23 @@ Small JSON (or TOML) files in `tests/port/testpass/`, named by their file:
 | `allow_failures` | failure kinds that don't fail it (`panic`, `crash`, `stall`, `warp`, `stuck`, `input`, `window`) |
 | `flat_max` | a share of the frame (`0.3`): a capture whose largest flat, bright region (one colour, every channel 190 or more) covers more fails; a polygon with a NaN or infinite corner drawn across the screen (`bug_white_half_*`) |
 | `hue_check` | `{"SHOT": [{"what": "Mario's cap", "box": [fx0, fy0, fx1, fy1], "hue": [270, 300], "sat": 0.35, "light": [0.15, 0.9], "min": 0.01, "max": 0.2}]}`: in the capture named SHOT, the share of the box's pixels (fractions of the frame) with that hue (degrees; wrapping when the first is the larger), saturation and lightness must be at least `min` and at most `max` (either one): a part recoloured, or a colour that must not be there. An online player's own `hue_check` alike (`mp_online_colours_*`, docs/ONLINE_COLOURS.md) |
+| `differ_check` | `[{"shots": ["DAY1", "DAY2"], "what": "the puzzle's line", "box": [fx0, fy0, fx1, fy1], "min": 0.02}]`: two captures that must not show the same there: at least `min` of the box's pixels differ (a channel by more than 24). `ROW/SHOT` is a capture of the row this one is played after (`user_from`) |
 | `file_must`, `file_must_not` | `{"speech.txt": [regex, ...]}`: files the game wrote into the run's folder (`{out}`: TTYD_SPEECH_LOG, TTYD_CRASH_REPORT_TEST, TTYD_SETTINGS_DUMP, TTYD_TEXT_FIT) must have, or must not have, each |
 | `stereo_check` | `{"layout": "sbs", "shots": [...], "hud": [[fx0, fy0, fx1, fy1]], "hud_shots": [...]}`: each stereoscopic 3D capture split into its two eyes and matched block by block: real depth (blocks shifted, near and far apart, the near rectangle in front of the far one, so the eyes aren't swapped), `"depth": false` for 3D depth 0, the HUD rectangles at screen depth. Layouts `sbs`, `sbs_half`, `tb`, `tb_half`, `red_cyan`, `green_magenta`; `testpass.py stereo PNG LAYOUT` prints one capture's numbers (`stereo_*`) |
 | `bloom_check` | `{"pairs": [["off", "on", level], ...], "max_shift": 0.02}`: each pair a capture with bloom off and one with it on a few frames later (the script's `setting bloom N` between): the glow (on minus off) lined up with what glows (the off capture's luma above `level`, the preset's own threshold) in each half of the frame, the best shift (cross-correlation across, then down) within `max_shift` of the width and height; a glow drawn squeezed, flipped or offset fails (`bloom_centred_*`) |
 | `wide_check` | `{"shots": [...], "rows": 0.35, "diff": 28, "flat": 10, "bar": 0.015, "dark": 10}`: each capture (or those named) of a frame wider than 4:3 checked for something still drawn at 4:3: a straight edge where the 4:3 picture's side would be with a flat side to it (a bar, a fade or backdrop stopping there), or a black bar at the frame's side short of it (the black past a set's walls), down `rows` of the height; `testpass.py wide PNG...` prints its numbers |
 | `compare` | `{"tolerance": 8, "threshold": 0.002}` |
 | `clip` | `{"from": "@NAME", "to": "@END", "step": 3}`: a review clip, the run's play between the input script's `shot NAME` and `shot END` made a GIF (and an MP4) in `<run>/gifs/` for a person to look at; `testpass.py review RUN --release X` lists them in the review queue ([REVIEW_GIFS.md](REVIEW_GIFS.md)) |
+| `player` | `true`: started and played as a player does: the real clock, a sound device (SDL's dummy one), the logos, no Labs, today's date, and no `settings.txt` but what `user_files`, `user_from` or the row's own `settings` give (below) |
+| `hands` | `[{"when": "^\\[startup\\] worker", "after": 3, "click": [0.5, 0.5]}, {..., "close": true}, {..., "sleep": 90}]`: the mouse clicked in the hidden window from outside, its X, or the whole program stood still as a sleeping computer's is, each once the log has its line; one never come to fails the row (Windows; skipped elsewhere) |
+| `discord` | `true`: a stand-in for Discord on this computer, what it was told in `{out}/discord.txt` (Windows; skipped elsewhere) |
+| `clock_check` | `{"max_off": 60}`: from each `where clock` of the script to the next, the file's play time must have gone on as the frames did (or as the real clock did, on a computer too busy for 60 frames a second, less the time the row's `hands` had it asleep), give or take that many seconds |
 | `online` | two to four games playing together (below) |
 | `strict_waits` | `true`: the script's bare fixed waits over 60 frames before a press or a shot fail lint (below) |
 
 **Wait for the event, not a count of frames.** A loaded machine runs late: a fixed `wait 1200` before a guest's join came before the host's room did, and a press after `wait 90` landed while another page still had the cursor. `until COND [MAX]` (no input until COND holds, at most MAX frames, default 3600) waits for the event itself, with the same checks as `dev until`: `still` (Mario on a floor, at rest, unmoved for 4 frames: a warp's fall over), `map ready` / `map ready=NAME`, `menu`, `nomenu`, `control` (Mario free and the fade in over: Start would be taken), `settled`, `battle start`, `battle menu [mario|partner]`, `battle over`, `message idle`, `message waiting`, `message typed` (a page all typed: waiting for A, or its choice up), `message typing` (the next page begun), `language applied`, `setting KEY=V`, `drawn`, `lan rooms N`, `movie at MS` (the remake movie playing at MS of its own clock), `pick changed`, `showstopper N M` (Showstopper's row N, 1-5, M frames into its change, 0 once it stands and takes presses; give a MAX after it), `map=NAME` and the rest of `dev until`'s. One not reached prints `[flows] FAIL: until COND not reached` and ends the run, which fails the row; `allow_failures` can't let a `[flows]` FAIL by. `shot NAME` holds the script until its frame is drawn and copied, so the next step's change (a language, a press) is never in the still. `testpass.py lint` counts the bare fixed waits over 60 frames that stand right before a press or a shot (`--waits` lists them, `--strict-waits` fails them); a wait kept on purpose (a clip's dwell, a press timed into an animation) says so with a `# dwell` or `# timed` comment on its line. It also fails a `log_must` that a harness line meets by itself (a press "chosen by the press before", an `ifnot`'s way out).
+
+**As a player plays.** Every other row runs on a virtual clock (`TTYD_FAST=1`: a field a frame, no sound device, nothing paced), with the launcher and Preparing graphics passed over and the tests' own settings, so a fault of the real clock, of a slow screen or of a first start can't show in it. The group `player` (`"player": true`) has none of that: it plays in real time, minutes a row, two at once at most. What it keeps is said in `PLAYER_KEEP`: the window hidden, no controllers, no Discord, GitHub or relay but a stand-in. An input script's presence alone switches things off too: Preparing graphics and the title's menu (Play, Modes, Multiplayer, Settings) are asked for again, Adventure setup's page for a new file made in the file select is not (`TTYD_ADVENTURE_SETUP=1` in the row's `env` asks for it). A slow screen is `TTYD_TEST_RENDER_DELAY_MS`, the pace is logged by `TTYD_FPS_LOG=1`. Played on the memory-checked drawn build (below) these are the rows with the sound's thread beside the game.
 
 **No false passes.** A scenario must have a positive check: `log_must`, `expect_shots`, `file_must`, `save_matches` or `fingerprint` (online: `linked` or `progress` left on, or a player's `log_must`). Without one, a run fails, and so does `testpass.py lint`, which also checks that every file parses and its fields and versions are known. On Aurora every capture asked for (`shots` frames, a script's `shot NAME`) must be made, with MSAA too. A file that doesn't parse, an unknown `--versions`, a run that selects nothing, and a scenario whose `user_from` failed all fail.
 
@@ -213,28 +220,30 @@ python tools/port/save_folder.py tests/port/upgrade --out saves_played
 `resume_aurora.c`, `chapters_aurora.c`, `save_files.cpp` and about 50 more, listed in
 `tests/port/savecheck/modules.txt`) into a small library with a memory card, a user folder and a clock of its own, and
 drives it through orders of what a player does: a new game, play, a Save Block, autosave, Continue, chapter select,
-copy, erase, Save files, a lent run, shared storage, closing, a crash. After each step it compares every saved word, each
+copy, erase, Save files, a lent run (the roguelike, the Pit of 1000, a level), shared storage, closing, a crash. After each step it compares every saved word, each
 file's identity, the library and the records beside the card with a book of what the player owns. A failure prints the
 shortest order in a player's words.
 
     python tools/port/savecheck.py --build <an Aurora build folder> --depth 4 --faults
 
 The build folder is only read, for its compile commands. `--faults` cuts off every write (the program killed before it or
-half way through it, the power gone, a full disk, a file held by another program, killed on a full disk). `--old v0.7.0` adds going back to that
-release and updating again, `--devices` a second device, `--fast-display` a display faster than the game, and
+half way through it, the power gone, a full disk, a file held by another program, killed on a full disk). `--old v0.7.0` (v0.7.1, v0.6.0) adds going back to
+that release and updating again, `--devices` a second device, `--fast-display` a display faster than the game, and
 `--random <seconds>` long orders (the seed is printed; `--seed` plays them again). `--rev <commit>` checks any commit
 without a checkout of it, `--order` tells one order step by step. A step's fault is `:<kind>:<change>`, the
 change a number or `@` and part of a file's name (its first write to that file; with a `$` after it, a name that ends so).
+`:*` in its place plays the order once for every change of that step and every kind of fault (`:*45` a full disk and a held
+file only), and what comes after it each time.
 
 Orders that once lost something are kept in `tests/port/savecheck/orders.json` and run each time. "NOT LOOKED AT" names
 functions new in the game that answer 0 in the checker, which can hide what they are for: add their file to `modules.txt`,
 or their name to `standins.txt` when 0 is right. Before a release, on the final commit:
 
-    python tools/port/savecheck.py --build <folder> --rev <commit> --depth 4 --devices --old v0.7.0 --random 120 --brief
+    python tools/port/savecheck.py --build <folder> --rev <commit> --depth 4 --devices --old v0.7.1 --random 120 --brief
     python tools/port/savecheck.py --build <folder> --rev <commit> --depth 3 --faults --random 120 --brief
 
 `--mistakes` checks the checker: each deliberate mistake in `tests/port/savecheck/mistakes.json`, put into a copy of the
-save code, has to be found. `tools/port/savecheck_real.py` plays a few of its orders in the real game (offscreen) and
+save code, has to be found; those with `needs` only with that `--old`. `tools/port/savecheck_real.py` plays a few of its orders in the real game (offscreen) and
 compares the two cards.
 
 The rows are `savecheck_short` (each merge) and `savecheck_long` (a release). Not covered: online play, rooms' own
@@ -526,14 +535,15 @@ and their exit code then counts for nothing.
 ### The randomizer, played
 
 `randofull_*` rows warp from room to room and hand over what they can't take, so they prove what each place gives,
-never that a seed can be finished. These play a seed for real. From the first room of Rogueport Mario goes on foot
+never that a seed can be finished: that is checked by code, over many seeds, for each merge and release. To look into a
+seed by hand (no part of a merge's or a release's tests), these play one for real. From the first room of Rogueport Mario goes on foot
 through the rooms' own doors, along the logic's order, with the partners and items found so far, and he is never given
 anything (`port/src/test/rando_walk.c`, headless builds, or Aurora with `-DTTYD_TEST_WALK=ON`; never in a player's
 build):
 
 ```
-python tools/port/rando_walks.py short --exe <headless ttyd-us.exe> --out <folder>     # for each merge
-python tools/port/rando_walks.py long  --exe ... --out ... --random 10                 # for a release
+python tools/port/rando_walks.py short --exe <headless ttyd-us.exe> --out <folder>
+python tools/port/rando_walks.py long  --exe ... --out ... --random 10
 python tools/port/rando_walks.py one "SEED;pools=31;goal=0;shines=0;rules=0,0,0,0" --exe ... --out ...
 ```
 
@@ -545,7 +555,9 @@ fought with the test hands' own strength, not a player's, and nothing is lost in
 
 Every step is also one line of JSON (`[rstep]`): the room, the story, the chapters' stories and what changed.
 `[rcheck]` (also with `TTYD_RANDO_CHECK=1` in any test run of a file) counts what each found place should have given
-against what came, and fails on an item lost, given twice, or needed and used up.
+against what came, and fails on an item lost, given twice, or needed and used up. It also fails when a trouble, which the
+walk leaves out, holds something the way to the seed's end can ask for (`port/archipelago/rando_needs.h`; a dish's or a
+trouble's own ingredient isn't that).
 
 `tools/port/rando_soak.py play` draws random seeds and settings until it is stopped, one line each in `results.tsv`,
 the log and save kept for failures; `again N` plays a line again, `causes` groups the failures. `solve` runs seeds
@@ -562,8 +574,10 @@ Most of the randomizer is proved without playing. A game is only for what a scen
   as the game lets a player do.
 - **Files of an earlier version**: `--pclogic 2` makes the places as 0.7.0 did, and `--handover` adds what the game hands
   over in such a file. Every one of them has to finish too.
-- **`--plant gate|room|way|ride|shop|hunt|trick|name`** breaks something after the seed is made. The solver has to report
-  it, else its "solved" says nothing. `name` takes away the cure that brings Mario to Doopliss with the ways mixed.
+- **`--plant gate|room|way|ride|shop|hunt|trick|name|trouble`** breaks something after the seed is made. The solver has to
+  report it, else its "solved" says nothing. `name` takes away the cure that brings Mario to Doopliss with the ways mixed,
+  `trouble` (with `--extra 2`) puts a key item at a trouble.
+- Every seed is also played with all the items gone that `port/archipelago/rando_needs.h` calls spare, and has to finish.
 - **`rando_finds_solve`** does the same for More finds and More partners, **`shop_books_test`** checks Rogueport's shelves
   beside a Super Luigi book.
 - **`tools/port/rando_facts.py OUT.json`** reads from the rooms' scripts every door, every scene that changes the room,
@@ -590,12 +604,20 @@ link needs the headless build's LTO off:
 `build-pc-us-headless-asan`). By hand, the same flags:
 
 ```bash
-SAN="-fsanitize=address -fsanitize=bounds,vla-bound,bool,builtin,unreachable -fno-sanitize-recover=unreachable -fno-omit-frame-pointer -gline-tables-only"
+SAN="-fsanitize=address -fsanitize=bounds,vla-bound,bool,builtin,unreachable -fno-sanitize=local-bounds -fno-sanitize-recover=unreachable -fno-omit-frame-pointer -gline-tables-only"
 CFLAGS="$SAN" CXXFLAGS="$SAN" LDFLAGS="-fsanitize=address -fsanitize=undefined" \
   cmake -S . -B build-pc-us-headless-asan -G Ninja --toolchain cmake/toolchains/windows-clang.cmake \
   -DCMAKE_BUILD_TYPE=RelWithDebInfo -DTTYD_VERSION=G8ME01 -DTTYD_BACKEND=headless -DTTYD_HEADLESS_LTO=OFF
 ninja -C build-pc-us-headless-asan
 ```
+
+`-fno-sanitize=local-bounds` belongs to it: that part of `bounds` reports nothing, it ends the game at the first read
+past a table, and what lies behind that place in the run is never seen.
+
+The drawn game: `cmake --preset aurora-asan-us && cmake --build --preset aurora-asan-us`, into
+`build-pc-us-aurora-asan`. Dawn, SDL3 and nod come built and are not checked; everything else is. It has no save
+states, rewind or turn replays (a state copies the game's sections and heaps whole, the checker's marks between them
+too), and the build does not run the settings page's own check. One row on it: `TESTPASS_AURORA_SUFFIX=-asan`.
 
 In such a build the game's own heaps are checked too (`port/include/port/asan_heap.h`).
 The OS heaps, the map heap and its battle area, and the smart heap all carve
@@ -609,7 +631,8 @@ Scenarios can add `"ERROR: AddressSanitizer"` and `"runtime error:"` to their
 `log_must_not`.
 
 The overnight soak, `tools/port/asan_soak.py [--hours 8] [--undrawn]`, does that round after round with every
-headless scenario (online ones too, never the real relay) until its deadline, and collects every sanitizer
+headless scenario (online ones too, never the real relay; `--drawn`: the drawn ones, three at a time, on the drawn
+build above) until its deadline, and collects every sanitizer
 report, one entry per place in the code, in `asan_soak/<name>/findings.txt` of the git-ignored output folder. The last
 round has `--last-round` minutes past the deadline, then it is ended. Its last line is `PASS`, `FAIL` or `NOT DONE`
 (exit 0, 1, 2); a round whose scenarios didn't all run is `NOT DONE`.
@@ -618,9 +641,10 @@ Two test hooks reproduce how a phone runs:
 
 - `TTYD_TEST_UNDRAWN=1` (headless) runs every other game frame undrawn, as the
   battery saver does. `TTYD_TEST_UNDRAWN=N` runs about one frame in N undrawn,
-  never two in a row, as a phone's keep_game_speed catch-up does online. The
-  rules match Aurora's: never in a shared battle, and a frame that brings a new
-  draw pass is always drawn.
+  never two in a row, as a phone's keep_game_speed catch-up does (there up to
+  three in a row). Never in a shared battle (Aurora leaves late frames undrawn
+  there too: `clock_slow_host` plays one on a slow screen); a frame that brings
+  a new draw pass is always drawn, as on Aurora.
 - `TTYD_STACK_REPORT=1` (Windows) prints the main thread's deepest stack use at
   a test's exit (`[stack] main thread: N KiB of 1024 KiB`). A phone gives the
   game about 1 MiB.

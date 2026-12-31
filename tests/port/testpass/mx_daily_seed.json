@@ -8,7 +8,10 @@
  ],
  "new": true,
  "settings": {
-  "achievements": 1
+  "achievements": 1,
+  "challenge_guard": 1,
+  "challenge_no_battle_items": 1,
+  "remix_seed": 61108
  },
  "user_files": [
   "tests/port/upgrade/0.4.1/card1.gci>USA/Card A/01-G8ME-mariost_save_file.gci"
@@ -19,11 +22,12 @@
   "TTYD_PARTY": "1",
   "TTYD_OPEN_SEED": "DAILY-20261108",
   "TTYD_OPEN_GOAL": "3",
-  "TTYD_OPEN_POOLS": "7",
+  "TTYD_OPEN_POOLS": "11",
   "TTYD_ACHIEVEMENT_FILE": "1",
   "TTYD_EXIT_FRAMES": 30000,
   "TTYD_AUTO_BATTLE": "1",
   "TTYD_AUTO_BATTLE_TURNS": 200,
+  "TTYD_AUTO_BATTLE_ASSIST": "-1",
   "TTYD_GOD": "1",
   "TTYD_GOD_POWER": "10",
   "TTYD_AUTO_TEXT": "1"
@@ -74,7 +78,7 @@
   "before_save"
  ],
  "log_must": [
-  "\\[open\\] file stamped: seed 'DAILY-20261108', pools 7, goal 3,",
+  "\\[open\\] file stamped: seed 'DAILY-20261108', pools 11, goal 3,",
   "open world: seed DAILY-20261108: \\d+ places",
   "\\[input\\] battle with ",
   "\\[achievement\\] Shuffled$",
@@ -88,7 +92,8 @@
   "\\[input\\] save: slot 0, map 'hei_01'"
  ],
  "log_must_not": [
-  "\\[daily\\] \\d+ done"
+  "\\[daily\\] \\d+ done",
+  "\\[daily\\] \\d+: .* isn't as the day has it"
  ],
  "file_must": {
   "user/daily_20261108_logic3.txt": [

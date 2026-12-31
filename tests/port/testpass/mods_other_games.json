@@ -1,0 +1,39 @@
+{
+ "desc": "A game given to Mods > Add a mod: a Sticker Star file, one in a zip and the remake's extracted folder are told apart from a mod and Your games named (a player got \"not a zip file\"); any other file is still not a zip. The files are made up as the test starts (gen_test_other_games.py)",
+ "groups": [
+  "mods"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_NO_LAUNCHER": null,
+  "TTYD_LAUNCHER_TAB": "Mods",
+  "TTYD_LAUNCHER_STILL": 1,
+  "TTYD_LAUNCHER_SHOT_EXIT": 1,
+  "TTYD_MODS_DOWNLOADS": "{out}/user/no_downloads",
+  "TTYD_MODS_DROP": "{out}/user/games/Sticker Star.3ds|{out}/user/games/remake|{out}/user/games/zipped.zip|{out}/user/games/notes.dat",
+  "TTYD_LAUNCHER_SHOT": "240:other_games"
+ },
+ "log_must": [
+  "^\\[mods\\] install failed: Sticker Star\\.3ds is a game, not a mod\\. Link it in Games and mods > Your games\\.$",
+  "^\\[mods\\] install failed: remake is a game, not a mod\\.",
+  "^\\[mods\\] install failed: Color Splash\\.3ds is a game, not a mod\\.",
+  "^\\[mods\\] install failed: notes\\.dat: not a zip file$"
+ ],
+ "log_must_not": [
+  "OSPanic"
+ ],
+ "timeout": 90,
+ "exit": "any",
+ "disc": false,
+ "user_gen": [
+  {
+   "script": "tools/port/gen_test_other_games.py",
+   "args": [],
+   "dest": "games"
+  }
+ ]
+}

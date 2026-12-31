@@ -33,8 +33,9 @@ An allowed line that no longer finds anything is reported too (stale), so the li
     --class C --pick P --source S --show N   (check/report: only those; show N findings each)
 
 The testpass pair playas_text_dump (the game swaps) and playas_text_verdict (its user folder checked here, from
-user_gen: a finding fails it) runs it on the US headless build; the discs are read from orig/ (all three: a
-missing one is a failure, so the check never passes on less than every language).
+user_gen: a finding fails it) runs it on the US headless build. The discs are read from orig/, or are those named after
+gen's FILE (testpass.py's {iso}, {jpdisc} and {eudisc}: a tester without one of them has the pair skipped, with the
+reason). All three are needed, so the check never passes on less than every language.
 """
 import argparse
 import fnmatch
@@ -68,8 +69,11 @@ CACHE_STAMP = 1
 
 # --- the texts ---
 
+NAMED = []  # (gen FILE ISO...: the disc images to read, each known by the game id it starts with)
+
+
 def disc_messages():
-    """{source: [(file/tag, raw bytes)]} from orig/<version>/*.iso, cached in the temp folder"""
+    """{source: [(file/tag, raw bytes)]} from orig/<version>/*.iso or the images NAMED, cached in the temp folder"""
     sys.path.insert(0, HERE)
     import gcdisc
     isos = {}
@@ -78,6 +82,9 @@ def disc_messages():
         for n in (os.listdir(d) if os.path.isdir(d) else []):
             if n.lower().endswith((".iso", ".gcm")):
                 isos[v] = os.path.join(d, n)
+    for p in NAMED:
+        with open(p, "rb") as f:
+            isos[f.read(6).decode("ascii", "replace")] = p
     missing = sorted({v for _, v, _, _ in DISCS} - set(isos))
     if missing:
         sys.exit("playas_text_check: no disc image of %s in orig/ (every language is checked)" % ", ".join(missing))
@@ -495,6 +502,8 @@ def key_of(frm, lang):
 
 
 def tables_text():
+    sys.path.insert(0, HERE)
+    import gen_lang
     rows = read_tables()
     out = ["/* Made by tools/port/playas_text_check.py tables from port/assets/play_as_text.txt: don't edit. */", ""]
     words = [r for r in rows if r[0] in ("before", "chain")]
@@ -513,10 +522,13 @@ def tables_text():
                 frm, to = frm.replace("　", " "), to.replace("　", " ")
             sj = lambda t: c_str(t.encode("cp932")) if lang == "ja" else "NULL"  # noqa: E731
             key = key_of(frm.strip(), lang)
-            out.append("    {%s, %s, %s, %s, %s, %s, %s, %s, %s}," % (
+            # (a phrase with a letter the JP disc's font lacks is only ever met in Paper Cut's own font's text: its
+            # line is marked for font_chars.py. One the disc's font has isn't, so its new words are still checked)
+            own = lang == "ja" and any(ord(c) >= 0x80 and c not in gen_lang.JA_FONT for c in frm)
+            out.append("    {%s, %s, %s, %s, %s, %s, %s, %s, %s},%s" % (
                 " | ".join(PICK_C[p] for p in picks), LANG_C[lang], c_str(tag.encode()) if tag else "NULL",
                 c_str(frm.encode()), c_str(to.encode()), sj(frm), sj(to), c_str(key.encode()),
-                c_str(key.encode("cp932")) if lang == "ja" else "NULL"))
+                c_str(key.encode("cp932")) if lang == "ja" else "NULL", " /* font_chars: not drawn */" if own else ""))
         if not sel:
             out.append("    {0, LANG_OTHER, NULL, \"\", \"\", \"\", \"\", \"\", NULL},")
         out.append("};")
@@ -542,11 +554,12 @@ def main():
         ok = tables(check)
         print("play_as_text_tables.inc %s" % ("up to date" if ok else "out of date: run playas_text_check.py tables"))
         return 0 if ok else 1
-    if len(sys.argv) == 3 and sys.argv[2] in ("gen", "verdict"):
+    if len(sys.argv) >= 3 and sys.argv[2] in ("gen", "verdict"):
         # (testpass.py's user_gen: "script DEST args": the input into DEST, or DEST the verdict on the dump
         # beside it, which playas_text_dump left in the user folder)
         dest = sys.argv[1]
         if sys.argv[2] == "gen":
+            NAMED[:] = sys.argv[3:]
             print("%d texts" % gen(dest))
             return 0
         sys.argv = [sys.argv[0], "check", os.path.join(os.path.dirname(dest), "playas_text_in.txt"),

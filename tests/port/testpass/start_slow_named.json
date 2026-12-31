@@ -1,0 +1,41 @@
+{
+ "desc": "A start that takes long outside the graphics start (TTYD_START_HOLD=4:25: held 25 s as the window opens; the limit 15 s by TTYD_BOOT_STALL_SECS) no longer leaves a black window with nothing said: the box (answered by TTYD_BOOT_FAIL_PRESS) names the stage it is at, the start goes on to the launcher, and no failed start is noted",
+ "groups": [
+  "gpu",
+  "platform",
+  "launcher",
+  "release"
+ ],
+ "versions": [
+  "us"
+ ],
+ "disc": false,
+ "env": {
+  "TTYD_NO_LAUNCHER": null,
+  "TTYD_START_HOLD": "4:25",
+  "TTYD_BOOT_STALL_SECS": 15,
+  "TTYD_BOOT_FAIL_PRESS": "close",
+  "TTYD_LAUNCHER_STILL": 1,
+  "TTYD_LAUNCHER_SHOT_EXIT": 1,
+  "TTYD_LAUNCHER_SHOT": "3:start_slow_after"
+ },
+ "expect_shots": [
+  "start_slow_after"
+ ],
+ "log_must": [
+  "^\\[startup\\] test: held 25 s while opening the window",
+  "\\[boot-fail\\] no first frame after 15 s: still opening the window",
+  "\\[boot-fail\\] the start takes long \\(slow4\\): the message box",
+  "^\\[boot-fail\\] slow4 \\(menu language \\d+\\)",
+  "^Paper Cut is still starting, after 15 seconds: opening the window\\.",
+  "^\\[boot-fail\\] pressed \\(test\\): close",
+  "^\\[launcher\\] first frame"
+ ],
+ "log_must_not": [
+  "the start failed before the first frame",
+  "^Paper Cut could not start",
+  "^\\[boot-fail\\] the last start ended before its first frame"
+ ],
+ "timeout": 120,
+ "new": true
+}

@@ -1,0 +1,33 @@
+{
+ "desc": "A file the game's own window is drawn with can't be read as the game starts: the font fails twice, then the windows' frames once. The game can't ask in its window without them, so each time it asks in a box of the system's (offscreen: named in the log, not shown), is answered Try again by the test, and comes to the harbour with Mario in control. Before the cure the window was drawn with a font whose file wasn't there: the game crashed or stood still instead of asking",
+ "groups": [
+  "saves"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "timeout": 240,
+ "env": {
+  "TTYD_MAP": "gor_00,s_bero",
+  "TTYD_STORY": "150",
+  "TTYD_DISC_FAIL": "papermarioset_US:2,msgWindow:1",
+  "TTYD_DISC_ANSWER": "again",
+  "TTYD_EXIT_FRAMES": 2400
+ },
+ "input": [
+  "dev until control 1200",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "(?s)(\\[disc\\] can't read [^\\n]*papermarioset_US.*?message box \"[^\\n]*\": not shown.*?\\[disc\\] Try again \\(the system's box\\).*?){2}\\[disc\\] can't read [^\\n]*msgWindow.*?\\[disc\\] Try again \\(the system's box\\)",
+  "\\[input\\] where: map 'gor_00'",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\[input\\] STUCK",
+  "\\[input\\] FAIL"
+ ]
+}

@@ -1,0 +1,55 @@
+{
+ "desc": "Classic randomizer, Common blocks (GitHub #161): a Star Piece panel that holds the seed's 10 Coins gives ten",
+ "groups": [
+  "rando",
+  "rando_common",
+  "release"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "headless",
+ "user_files": [
+  "tests/port/testpass/modes/rando_common/randomizer.json"
+ ],
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 6000
+ },
+ "input": [
+  "wait 120",
+  "press_until_control b 3000",
+  "wait 60",
+  "coins 0",
+  "give 0x7",
+  "wait 10",
+  "goto -455 20 -220",
+  "wait 30",
+  "until still 300",
+  "coins 0",
+  "hold a 13",
+  "wait 1",
+  "press a",
+  "wait 200",
+  "walk_to item kururin1 300",
+  "wait 120",
+  "press_until_control a 1800",
+  "where coins",
+  "end"
+ ],
+ "log_must": [
+  "archipelago: \\w+: \\d+ placements",
+  "^\\[panel\\] kururin1 flipped: item 121$",
+  "\\[open\\] a coin worth 10",
+  "\\[input\\] where: map 'gor_01'.*coins 10,",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 180
+}

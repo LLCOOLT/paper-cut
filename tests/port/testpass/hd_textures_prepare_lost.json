@@ -53,6 +53,7 @@
   "FATAL",
   "abort\\(\\)",
   "the network stopped",
+  "^\\[restart\\] .*this window kept",
   "Choose your disc in the launcher's Library first"
  ],
  "ui_shots": true,

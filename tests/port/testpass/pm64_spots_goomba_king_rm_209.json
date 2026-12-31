@@ -1,0 +1,63 @@
+{
+ "desc": "Goomba King, Red Goomba and Blue Goomba where they're drawn: Mario's jumps come down on the middle of the head, his hammer strikes the body in front, Goombella's Tattle target is laid over the face, each pictured (contact_*, spot_tattle_*): the remake look on, 20:9",
+ "groups": [
+  "pm64_bosses",
+  "boss_contact"
+ ],
+ "versions": [
+  "us"
+ ],
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": 420,
+  "TTYD_MODE_TEST": "pm64:11:2",
+  "TTYD_PM64_ROM": "{pm64rom}",
+  "TTYD_EXIT_FRAMES": 16000,
+  "TTYD_PM64_LOG": 1,
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_AUTO_BATTLE_TURNS": 400,
+  "TTYD_GOD": 1,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_BOSS_CONTACT": "shots",
+  "TTYD_AUTO_PICK": "move:0:0,move:1:0,move:0:1,move:1:1,move:0:0,move:1:0,move:0:0,move:1:0",
+  "TTYD_AUTO_TATTLE": 1,
+  "TTYD_TATTLE_SHOT": 1,
+  "TTYD_FOE_HP": 60,
+  "TTYD_REMAKE_ROOT": "{remakedir}"
+ },
+ "settings": {
+  "pm64_bosses": 1,
+  "aspect_ratio": 6,
+  "window_w": 1600,
+  "window_h": 720,
+  "remake_models_on": 1,
+  "remake_maps_on": 1,
+  "texture_remake_icons": 1,
+  "texture_remake_ui": 1,
+  "texture_remake_hud": 1,
+  "texture_remake_battle": 1,
+  "texture_remake_tattle": 1
+ },
+ "input": [
+  "wait 15000",
+  "end"
+ ],
+ "log_must": [
+  "^\\[contact\\] .*: jump by kind .*: OK$",
+  "^\\[contact\\] .*: its shadow .*: OK$",
+  "^\\[contact\\] .*: a jump by kind .*: ON ITS HEAD$",
+  "\\[pm64\\] Goomba King: the Tattle's target -?\\d+ ahead, \\d+ up, over its face",
+  "\\[pm64\\] Red Goomba: the Tattle's target -?\\d+ ahead, \\d+ up, over its face",
+  "\\[pm64\\] Blue Goomba: the Tattle's target -?\\d+ ahead, \\d+ up, over its face"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "^\\[contact\\] .*: (THROUGH|SHORT|OVERSIZED|SMALL)$",
+  "BESIDE ITS HEAD"
+ ],
+ "new": true,
+ "timeout": 1500,
+ "user_from": "remake2d_prepare",
+ "backend": "offscreen"
+}

@@ -19,7 +19,7 @@ RAW = ("portMemberFileJoined", "portPm64PartnerMet", "portSpmPixlMet", "portRand
 # (question, source) -> (how often, what for)
 KNOWN = {
     ("portMemberFileJoined", "port/src/common/members_pc.c"):
-        (1, "the one answer itself, with nothing lent"),
+        (2, "the one answer itself, with nothing lent; whom a drafted run may offer, met on the file"),
     ("portMemberFileJoined", "port/src/common/pm64_partner_pc.c"):
         (1, "met in the story: portPm64PartnerMet"),
     ("portMemberFileJoined", "port/src/common/spm_pixl_party_pc.c"):
@@ -33,7 +33,8 @@ KNOWN = {
     ("portPm64PartnerMet", "port/src/aurora/pm64_story_aurora.c"):
         (1, "a boss's badge: whom his win still frees"),
     ("portSpmPixlMet", "port/src/common/spm_pixl_party_pc.c"):
-        (4, "about to join with nothing lent; whom a boss's win still frees; the joining marked (twice)"),
+        (5, "about to join with nothing lent (one met before, though another stands in its partner's place now); whom a "
+            "boss's win still frees; the joining marked (twice)"),
     ("portRandoPoolFree", "port/src/common/members_pc.c"):
         (2, "the one answer itself: who needs no place, on the file and as one joins during a lend"),
     ("portRandoPoolFree", "port/src/common/pm64_partner_pc.c"):

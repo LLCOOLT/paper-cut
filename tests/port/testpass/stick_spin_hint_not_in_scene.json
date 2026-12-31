@@ -1,0 +1,61 @@
+{
+ "desc": "Hold to spin's hint: B held in a scene (the Excess Express's cabin at Poshley Station, the conductor's words up) brings none and turns no stick, as a Playtest 2 report asked; Mario free and B held, it shows and the spin starts; held again, the stick turns with no hint (a tester's idea: only until it has been done once)",
+ "groups": [
+  "input",
+  "gh129"
+ ],
+ "versions": [
+  "us",
+  "eu"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_MAP": "rsh_02_a,pik_touchaku",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 6000
+ },
+ "settings": {
+  "background_input": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "give 0x2",
+  "give 0x3",
+  "wait 20",
+  "dev hold key b 150",
+  "dev wait 100",
+  "shot scene",
+  "dev wait 80",
+  "press_until_control b 1800",
+  "give 0xA",
+  "goto -245 0 -185",
+  "wait 60",
+  "dev wait 30",
+  "dev hold key b 320",
+  "dev wait 100",
+  "shot first",
+  "dev wait 260",
+  "press_until_control x 600",
+  "wait 60",
+  "dev hold key b 320",
+  "dev wait 100",
+  "shot second",
+  "dev wait 260",
+  "end"
+ ],
+ "log_must": [
+  "^\\[stick spin\\] his buttons are held off",
+  "(?s)hint up: B.*hint 1 done: stick_spin.*turning \\(Hold to spin: B"
+ ],
+ "log_must_not": [
+  "(?s)hint 1 done.*hint up: B",
+  "OSPanic"
+ ],
+ "timeout": 300,
+ "expect_shots": [
+  "scene",
+  "first",
+  "second"
+ ]
+}

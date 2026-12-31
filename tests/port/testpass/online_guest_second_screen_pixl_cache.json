@@ -61,6 +61,7 @@
      "wait_peer here 9000",
      "wait 3600",
      "companion shot g00_party",
+     "wait 30",
      "where",
      "online leave",
      "wait 120"

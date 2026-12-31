@@ -1,0 +1,27 @@
+{
+ "desc": "The European game: Export with achievements, Import over another save, and the file loaded with its records; and a European save imported while the American game runs, whose records go to their file as the European one next starts",
+ "groups": [
+  "saves",
+  "records",
+  "save_routes"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "tool": [
+  "save_routes.py",
+  "export",
+  "other",
+  "--region",
+  "eu",
+  "--build",
+  "{aurora}/../build-pc-eu-aurora",
+  "--out",
+  "{out}/devices"
+ ],
+ "log_must": [
+  "^save_routes: OK"
+ ],
+ "timeout": 900
+}

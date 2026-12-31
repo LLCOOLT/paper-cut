@@ -1,0 +1,57 @@
+{
+ "desc": "A state made in the middle of a Luigi partner's field move, loaded after the move's end. Luigi's partners joined and worn, playing as Luigi, Hayzee in Flurrie's place in Rogueport's west side (gor_02): X held for his belt, let go, state 1 saved as it winds down (Luigi still braced); the belt ends; state 1 loaded: the belt winds down again and Luigi walks. Before the cure the belt's step was not in the state: Hayzee stood idle over a Luigi braced for good, who read no key",
+ "groups": [
+  "saves",
+  "luigi_partners"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "timeout": 300,
+ "settings": {
+  "pm64_partners": 0,
+  "luigi_partners": 1,
+  "playable_luigi": 1
+ },
+ "env": {
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_EXIT_FRAMES": 4000,
+  "TTYD_LUIGI_JOINED": 16,
+  "TTYD_LUIGI_WORN": "4"
+ },
+ "input": [
+  "wait 120",
+  "press_until_control b 1500",
+  "wait 30",
+  "hold x 90",
+  "state save 1",
+  "wait 150",
+  "where ended",
+  "state load 1",
+  "wait 10",
+  "shot loaded",
+  "wait 150",
+  "where stood",
+  "hold right 60",
+  "wait 10",
+  "where walked",
+  "shot walked",
+  "end"
+ ],
+ "expect_shots": [
+  "loaded",
+  "walked"
+ ],
+ "log_must": [
+  "^\\[luigi_partners\\] Hayzee in partner slot 5$",
+  "(?s)\\[savestate\\] Saved state 1.*\\[savestate\\] Loaded state 1.*?where: map 'gor_02', Mario at (\\S+) .*?where: map 'gor_02', Mario at (?!\\1 )",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\[input\\] STUCK",
+  "\\[input\\] FAIL"
+ ],
+ "start": "gor_02.s405.p5-1-2-3-4-6-7"
+}

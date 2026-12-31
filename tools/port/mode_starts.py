@@ -41,7 +41,6 @@ KEPT = {
 MOVES = {
     "port/src/aurora/cards_stage_aurora.c": "a duel's stage and back to the same room and spot",
     "port/src/aurora/courses_aurora.c": "in a save state put back; see portCourseStart",
-    "port/src/aurora/curtain_call_aurora.c": "after the credits only, and back to the same spot",
     "port/src/aurora/field_study_aurora.c": "after the story only, and back to the same spot",
     "port/src/aurora/field_trials_aurora.c": "in a save state put back; see portFieldTrialStart",
     "port/src/aurora/pit_whacka_aurora.c": "see portPitMoverGo",

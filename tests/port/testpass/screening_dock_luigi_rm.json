@@ -1,0 +1,84 @@
+{
+ "desc": "The screening room's \"Goombella in a corner\" and \"Lord Crump's X-Naut army\" (Luigi, the remake look): he stands on Rogueport's dock, not in the harbour's water",
+ "groups": [
+  "next_modes",
+  "screening_room"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "nok_01",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_LABS": "screening_room",
+  "TTYD_SCREENING_TEST": "pro_goombella,pro_crump",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 400000,
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_MODELS": "1",
+  "TTYD_REMAKE_MAPS": "1"
+ },
+ "settings": {
+  "window_w": 1200,
+  "window_h": 540,
+  "widescreen": 1,
+  "aspect_ratio": 6,
+  "background_input": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1,
+  "texture_remake_icons": 1,
+  "texture_remake_ui": 1,
+  "texture_remake_hud": 1,
+  "texture_remake_battle": 1,
+  "texture_remake_tattle": 1,
+  "remake_look": 1,
+  "playable_luigi": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "wait_map gor_00 6000",
+  "wait_live 1800",
+  "wait 90",
+  "shot pro_goombella_start",
+  "wait 90",
+  "shot pro_goombella_scene",
+  "wait_map nok_01 40000",
+  "wait_map gor_00 6000",
+  "wait_live 1800",
+  "wait 90",
+  "shot pro_crump_start",
+  "wait 90",
+  "shot pro_crump_scene",
+  "wait_map nok_01 40000",
+  "wait 120",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "^\\[screening\\] pro_goombella: home, the file put back \\(the scene played\\)",
+  "^\\[screening\\] pro_goombella: Mario fell 0 times",
+  "^\\[screening\\] pro_crump: home, the file put back \\(the scene played\\)",
+  "^\\[screening\\] pro_crump: Mario fell 0 times",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\bassert",
+  "\\[input\\] (FAIL|STUCK)",
+  "\\[screening\\] refused",
+  "\\[screening\\] .*: Mario falls",
+  "its start \\(step \\d+\\) not found",
+  "the scene didn't start"
+ ],
+ "timeout": 1800,
+ "expect_shots": [
+  "pro_goombella_start",
+  "pro_goombella_scene",
+  "pro_crump_start",
+  "pro_crump_scene"
+ ],
+ "user_from": "remake2d_prepare",
+ "backend": "offscreen"
+}

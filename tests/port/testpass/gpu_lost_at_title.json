@@ -1,0 +1,49 @@
+{
+ "desc": "The graphics device lost at the title with nothing of this run to go on from, and quick resume's save of the run before on the disk: the program started again is on its launcher, whose Continue has that save (and which says why it is there), not at the title",
+ "groups": [
+  "gpu",
+  "platform",
+  "recovery",
+  "release"
+ ],
+ "versions": [
+  "us"
+ ],
+ "env": {
+  "TTYD_GPU_LOSE_AT": "title",
+  "TTYD_GPU_LOST_PRESS": "again",
+  "TTYD_EXIT_FRAMES": 6000,
+  "TTYD_RESTART_WAIT": 1,
+  "TTYD_LAUNCHER_SHOT": "20:gpu_lost_title",
+  "TTYD_LAUNCHER_STILL": 1,
+  "TTYD_LAUNCHER_SHOT_EXIT": 1
+ },
+ "settings": {
+  "quick_resume": 1,
+  "launcher_skip": 1
+ },
+ "log_must": [
+  "^\\[gpu lost\\] test: the graphics device let go \\(title\\)",
+  "^\\[gpu lost\\] \\d in a row, the game's place not kept \\(no save yet\\): ",
+  "^\\[restart\\] .*\\(the launcher\\)$",
+  "^\\[launcher\\] shown: Back to the launcher",
+  "^\\[flight\\] offer shown \\(the graphics card stopped\\)",
+  "^\\[restart\\] the program started ended \\(0\\)"
+ ],
+ "log_must_not": [
+  "FATAL",
+  "\\*\\*\\* crash",
+  "^\\[restart\\] .*this window kept"
+ ],
+ "timeout": 240,
+ "new": true,
+ "user_from": "gpu_lost_restart",
+ "library": [
+  "us"
+ ],
+ "library_last": true,
+ "expect_shots": [
+  "gpu_lost_title"
+ ],
+ "ui_shots": true
+}

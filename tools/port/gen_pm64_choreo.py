@@ -56,19 +56,17 @@ HITS = {
     ("bombette", 4): [hit("bombette", 3)],
     ("bow", 1): [hit("bow", 0)],
     ("bow", 4): [hit("bow", 3)],
-    ("goombario", 4): [hit("goombario", 2, r".*charge [1-9]")],
+    ("goombario", 4): [hit("goombario", 3, r"\d+ damage")],
     ("kooper", 1): [hit("kooper", 0)],
     ("kooper", 2): [hit("kooper", 1, r"[1-9]\d* damage"), hit("kooper", 1)],
     ("kooper", 3): [hit("kooper", 2, r".*dizzy [1-9]")],
     ("kooper", 4): [hit("kooper", 3, r"[1-9]\d* damage"), hit("kooper", 3)],
     ("parakarry", 4): [hit("parakarry", 3)],
-    ("sushie", 1): [hit("sushie", 0)],
-    # (Tidal Wave: its command is the buttons it shows, which the script's A presses never match, so it lands for
-    #  0; the row is its choreography, the move landing)
-    ("sushie", 3): [hit("sushie", 3, r"\d+ damage")],
-    ("sushie", 4): [hit("sushie", 1)],
+    ("sushie", 1): [hit("sushie", 0, r"\d+ damage")],
+    ("sushie", 3): [hit("sushie", 2, r"\d+ damage")],
+    ("sushie", 4): [hit("sushie", 3)],
     ("watt", 1): [hit("watt", 0)],
-    ("watt", 4): [hit("watt", 2, r".*atk [1-9]")],
+    ("watt", 4): [hit("watt", 3, r"\d+ damage")],
 }
 
 # partners whose command is PM64's stick-flick mash (Bow's smack: let go of the stick held left, again and again)

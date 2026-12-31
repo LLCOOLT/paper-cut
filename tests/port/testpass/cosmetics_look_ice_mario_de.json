@@ -94,6 +94,7 @@
   ]
  },
  "log_must": [
+  "^\\[cosmetics\\] look Ice Mario: ",
   "^\\[input\\] end$"
  ],
  "log_must_not": [

@@ -1,0 +1,73 @@
+{
+ "desc": "Remake menus, Spanish: the selling list with the spares marks on: the mark between the name and the coin, on neither the coin nor the price; the eighth row inside the window",
+ "groups": [
+  "remake_look_es"
+ ],
+ "versions": [
+  "eu"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "timeout": 500,
+ "settings": {
+  "window_w": 1280,
+  "window_h": 576,
+  "aspect_ratio": 6,
+  "widescreen": 1,
+  "menu_language": 4,
+  "language": 4,
+  "background_input": 1,
+  "quick_resume": 0,
+  "autosave": 0,
+  "remake_look": 1,
+  "remake_menus": 2,
+  "skip_any_scene": 1,
+  "sell_helper": 1,
+  "shop_plus": 1
+ },
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_EXIT_FRAMES": 30000,
+  "TTYD_GSWF": "0",
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_STORY_KICK": "talk:shopper_talk_evt",
+  "TTYD_STORY_KICK_AFTER": "900",
+  "TTYD_AUTO_CHOICE": "*:1"
+ },
+ "user_from": "choice139_prepare_eu",
+ "input": [
+  "wait 240",
+  "press_until_control b 600",
+  "give 0x94",
+  "give 0x83",
+  "give 0x94",
+  "give 0x96",
+  "give 0x96",
+  "give 0x95",
+  "give 0x95",
+  "give 0x84",
+  "give 0x85",
+  "wait 1100",
+  "shot a_list",
+  "press down",
+  "wait 12",
+  "press down",
+  "wait 12",
+  "press down",
+  "wait 12",
+  "shot b_list",
+  "end"
+ ],
+ "expect_shots": [
+  "a_list"
+ ],
+ "log_must": [
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ]
+}

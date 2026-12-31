@@ -15,7 +15,7 @@
  "env": {
   "TTYD_NO_LAUNCHER": null,
   "TTYD_LAUNCHER_TAB": "Settings",
-  "TTYD_SETTINGS_SEARCH": "Remake",
+  "TTYD_SETTINGS_TAB": "Graphics/Remake look and HD",
   "TTYD_LABS": "remake_icons,remake_maps",
   "TTYD_REMAKE_PREPARE": "exit",
   "TTYD_REMAKE_PICK": "trim",

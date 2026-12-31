@@ -1,0 +1,48 @@
+{
+ "desc": "A replay's fast-forward on the real clock, on a 60 Hz screen that holds every frame while vsync is on (clock_after_recording's replay played, the fast-forward key held from its first room well into its battle): vsync is off for it, as for the game's own, and on again after, some 180 frames a second, every one drawn, and the playback stays in step to its end. Before: vsync stayed on and the screen held it to play speed",
+ "groups": [
+  "pacing",
+  "replay"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "env": {
+  "TTYD_FAST": null,
+  "TTYD_FPS_LOG": 1,
+  "TTYD_TEST_REFRESH_HZ": "60v",
+  "TTYD_MAP": "hei_03",
+  "TTYD_STORY": 11,
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_GOD": 1,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_REPLAY_PLAY": "{repo}/local-docs/testpass/{run}/clock_after_recording/{version}/clock.replay"
+ },
+ "settings": {
+  "vsync": 1
+ },
+ "input": [
+  "wait 200",
+  "key Tab 1800",
+  "goto e_bero",
+  "hold right 60",
+  "wait_map hei_04 1200",
+  "wait 120",
+  "battle 4",
+  "wait_seq 4 1200",
+  "wait 2300",
+  "end"
+ ],
+ "log_must": [
+  "(?s)playback begins.*present mode (Mailbox|Immediate).*game 1[2-8]\\d\\.\\d frames/s, drawn 1.*present mode Fifo",
+  "(?s)playback begins.*\\[battle log\\].*playback finished at frame 3000",
+  "playback begins: 3000 frames, [45] checks"
+ ],
+ "log_must_not": [
+  "out of step"
+ ],
+ "user_from": "clock_after_recording",
+ "timeout": 240,
+ "new": true
+}

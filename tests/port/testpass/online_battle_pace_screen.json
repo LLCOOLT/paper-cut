@@ -1,0 +1,84 @@
+{
+ "desc": "A shared battle caught up with on a screen that shows a frame only at its refresh (vsync on a 60 Hz screen, a phone, a Steam Deck: here every frame shown takes 14 ms more, on the real clock): the guest's link is down 20 seconds in the middle of it. Behind the closed curtain the frames already due run undrawn, so its game is back with the host's in seconds. Before, every frame was drawn and shown: the 'eight times as fast' was play speed, and the curtain stayed closed till the battle's end. Two steps behind afterwards, the guest's own Jumps play to their end: none is cut as a game that stands still",
+ "groups": [
+  "online",
+  "online_aurora",
+  "review"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "env": {
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_GOD": 1,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_MAP": "hei_03",
+  "TTYD_STORY": 11,
+  "TTYD_EXIT_FRAMES": 8600,
+  "TTYD_LABS": "all",
+  "TTYD_SET_lab_online_own": "1",
+  "TTYD_ONL_BATTLE": "1",
+  "TTYD_FAST": null
+ },
+ "online": {
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait_peer here 6000",
+     "wait_peer field 4000",
+     "wait 900",
+     "give 148",
+     "battle 4",
+     "wait 7200"
+    ],
+    "log_must": [
+     "can't be reached: their units are this player's",
+     "is back: their units are theirs again"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": -1
+    },
+    "log_must_not": [
+     "never came \\((8[2-9]|9\\d|\\d{3})\\d\\d ms after it was due"
+    ]
+   },
+   {
+    "role": "guest",
+    "env": {
+     "TTYD_NET_FAULTS": "offline_battle:6-20000",
+     "TTYD_TEST_RENDER_DELAY_MS": "14"
+    },
+    "input": [
+     "wait_peer battle 8000",
+     "until catching up 20000",
+     "shot curtain",
+     "wait 7500"
+    ],
+    "log_must": [
+     "battle \\d+: step \\d+: \\d+ steps behind player 1: at 8x, the curtain closed",
+     "(?s)at 8x, the curtain closed.*steps behind player 1: at 1x",
+     "the shared battle ends",
+     "battle \\d+: caught up behind the curtain in \\d{1,4} ms",
+     "(?s)the closed curtain's sound off.*the closed curtain's sound on"
+    ],
+    "expect_shots": [
+     "curtain"
+    ],
+    "black_ok": [
+     "curtain"
+    ],
+    "log_must_not": [
+     "heal: this game stood still in an action",
+     "never came \\((8[2-9]|9\\d|\\d{3})\\d\\d ms after it was due"
+    ]
+   }
+  ],
+  "check": {
+   "battle_ended": true
+  }
+ },
+ "timeout": 600,
+ "new": true
+}

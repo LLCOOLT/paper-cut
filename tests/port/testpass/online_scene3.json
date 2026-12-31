@@ -1,5 +1,5 @@
 {
- "desc": "the harbour scene pulls in two other players (3 games, both in gor_02)",
+ "desc": "each in their own game: the harbour scene in one game takes nobody else out of their room (3 games, the two others both in gor_02)",
  "groups": [
   "online"
  ],
@@ -24,25 +24,46 @@
     "env": {
      "TTYD_EVENT": 7,
      "TTYD_SYNC_PICK": -1
-    }
+    },
+    "log_must_not": [
+     "players [0-9a-f]+ pulled in"
+    ]
    },
    {
     "role": "guest",
     "input": [
-     "wait 3200"
+     "wait 2800",
+     "where",
+     "wait 400"
     ],
     "env": {
      "TTYD_MAP": "gor_02"
-    }
+    },
+    "log_must": [
+     "\\[input\\] where: map 'gor_02'"
+    ],
+    "log_must_not": [
+     "warped to ",
+     "pulled in"
+    ]
    },
    {
     "role": "guest2",
     "input": [
-     "wait 3200"
+     "wait 2800",
+     "where",
+     "wait 400"
     ],
     "env": {
      "TTYD_MAP": "gor_02"
-    }
+    },
+    "log_must": [
+     "\\[input\\] where: map 'gor_02'"
+    ],
+    "log_must_not": [
+     "warped to ",
+     "pulled in"
+    ]
    }
   ]
  },

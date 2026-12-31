@@ -1,0 +1,67 @@
+{
+ "desc": "Day and night on a device that can't draw it: the game plays on without it, and the Start menu's Settings still has the row, saying why (a player's report, 12-29: its page was empty)",
+ "groups": [
+  "daynight"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 6000,
+  "TTYD_DAYNIGHT_REFUSE": 1,
+  "TTYD_DAYNIGHT_HOUR": "22",
+  "TTYD_SPEECH_LOG": "{out}/speech.txt",
+  "TTYD_PAUSE_ROW": "Graphics/Time of day/Day and night"
+ },
+ "settings": {
+  "background_input": 1,
+  "daynight": 2,
+  "daynight_length": 0,
+  "widescreen": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "tts": 2
+ },
+ "input": [
+  "press_until_control b 600",
+  "until still",
+  "wait 60",
+  "press start",
+  "wait 60",
+  "press_until_tab right settings 600",
+  "wait 20",
+  "press a",
+  "wait 60",
+  "shot row",
+  "press right",
+  "wait 40",
+  "shot said",
+  "press b",
+  "wait 10",
+  "press b",
+  "wait 10",
+  "press b",
+  "wait 90",
+  "shot after",
+  "end"
+ ],
+ "log_must": [
+  "^daynight: day and night isn't supported here|day and night isn't supported here",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 420,
+ "expect_shots": [
+  "row",
+  "said",
+  "after"
+ ]
+}

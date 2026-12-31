@@ -1,5 +1,5 @@
 {
- "desc": "The launcher's Settings search finds no Multiplayer rows (the Multiplayer settings are the game's own): \"co-op\" finds Saves' Co-op copies and nothing on a Multiplayer tab (TTYD_SETTINGS_SEARCH, TTYD_SETTINGS_TABS_LOG)",
+ "desc": "The launcher's Settings search finds no row that needs a game running either (launcher_mp_no_game's: Players, the room, its diagnostics): \"copy diagnostics relay\", Online diagnostics' own words, finds nothing on the Multiplayer tab, where the same words find that row in the game (mp_settings_search) (TTYD_SETTINGS_SEARCH, TTYD_SETTINGS_TABS_LOG)",
  "groups": [
   "menus",
   "together",
@@ -13,7 +13,7 @@
  "env": {
   "TTYD_NO_LAUNCHER": null,
   "TTYD_LAUNCHER_TAB": "Settings",
-  "TTYD_SETTINGS_SEARCH": "co-op",
+  "TTYD_SETTINGS_SEARCH": "copy diagnostics relay",
   "TTYD_SETTINGS_TABS_LOG": 1,
   "TTYD_LAUNCHER_SHOT": "8:launcher_mp_search",
   "TTYD_LAUNCHER_STILL": 1,
@@ -24,13 +24,13 @@
  ],
  "log_must_not": [
   "\\*\\*\\* crash",
-  "\\[settings\\] search \"co-op\" on the launcher's page: .*Multiplayer"
+  "\\[settings\\] search \"copy diagnostics relay\" on the launcher's page: [^\\n]*Multiplayer"
  ],
  "exit": "any",
  "timeout": 60,
  "disc": false,
  "log_must": [
   "\\[launcher\\] the captures made",
-  "\\[settings\\] search \"co-op\" on the launcher's page: [1-9][0-9]* found \\(in: .*Saves"
+  "\\[settings\\] search \"copy diagnostics relay\" on the launcher's page: [0-9]+ found"
  ]
 }

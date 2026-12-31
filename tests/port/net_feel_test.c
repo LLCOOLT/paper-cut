@@ -3,13 +3,13 @@
  *   net_feel_test session DIR NAME key=value...   two files (DIR/NAME.host.txt, DIR/NAME.guest.txt) and the truth
  *   net_feel_test unit | hostile | long DIR | offline DIR | three DIR
  * tests/port/net_feel_check.py compiles it, runs all of it and compares tools/port/net_feel.py's answers. */
+#include "cpu_time.h"
 #include "port/net_feel_core.h"
 
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <time.h>
 
 static int sFailed;
 #define CHECK(cond)                                                \
@@ -746,7 +746,7 @@ static void longRun(const char* dir, const char* name, int others, int foes, uin
     unsigned long long calls = 0;
     uint32_t n;
     char path[600];
-    clock_t from;
+    double from;
     FILE* fp;
     sTextN = 0;
     portNetFeelStart(&sF, now, 2, 0, 701, 0, toText, NULL);
@@ -755,7 +755,7 @@ static void longRun(const char* dir, const char* name, int others, int foes, uin
         portNetFeelRoute(&sF, now, 3, PORT_FEEL_TURN);
         portNetFeelRoute(&sF, now, 4, PORT_FEEL_TURN);
     }
-    from = clock();
+    from = cpuSeconds();
     for (n = 0; n < hours * 3600 * 60; n++, now += 16 + (n % 3 != 0)) {
         static const int who[3] = {1, 3, 4};
         int i;
@@ -777,7 +777,7 @@ static void longRun(const char* dir, const char* name, int others, int foes, uin
     }
     portNetFeelStop(&sF, now);
     {
-        const double s = (double)(clock() - from) / CLOCKS_PER_SEC;
+        const double s = cpuSeconds() - from;
         printf("long: %u hours, %d players, %d enemies: %u bytes of %u, lines every %u s at the end, left out %u; %.0f ns "
                "a call, %.4f ms a frame; %u bytes of memory\n",
                hours, others + 1, foes, (unsigned)sTextN, 2u << 20, sF.period * 2, sF.dropped, s * 1e9 / (double)calls, s * 1000 / (double)n,

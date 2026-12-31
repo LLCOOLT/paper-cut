@@ -99,6 +99,13 @@ def chain(chapter):
                 # at the bridge's east end puts him back on its line after any way round)
                 lines.append("# (the bridge's east end: back on its line after a way round, gen_chapter_scenarios.py)")
                 lines.append("walk_to -20 0 900")
+            if s["name"] == "13_dry_bones" and re.match(r"wait_seq 2 6000", t):
+                # (the full run's swings are just enough on its own frames: here they left Mario in the swarm at x 282,
+                # the leader at 355, and the hall's door stayed shut. More of them, none
+                # once the fight is on)
+                lines.append("# (more swings, gen_chapter_scenarios.py: until the fight with the leader is on)")
+                for _ in range(12):
+                    lines += ["unless battle; press b", "wait 24", "unless battle; hold right 12"]
             lines.append(line)
             if s["name"] == "14_stairs" and re.match(r"walk_to e_bero 3000\s+# gon_04", t):
                 # (gon_03.c senkaron_event: up to story STG1_11 the Dry Bones leader shoves Mario out to gon_01's

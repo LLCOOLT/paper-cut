@@ -1,0 +1,45 @@
+{
+ "desc": "Two waits for the GPU that time out, with five seconds between them in which nothing is waited for (AURORA_TEST_GPU_STALL_AT=<frame>:2:5: the app put away, the computer asleep; AURORA_GPU_STALL_SECS: 5 s in place of 60): only the four seconds waited count, so the game goes on, where the nine by the clock ended it",
+ "groups": [
+  "gpu",
+  "platform",
+  "recovery",
+  "release"
+ ],
+ "versions": [
+  "us"
+ ],
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_EXIT_FRAMES": 6000,
+  "AURORA_TEST_GPU_STALL_AT": "900:2:5",
+  "AURORA_GPU_STALL_SECS": "5"
+ },
+ "settings": {
+  "quick_resume": 1
+ },
+ "log_must": [
+  "Frame slot 0 not free after 2 s: the GPU isn't progressing, frame skipped",
+  "Frame slot 0 not free after 4 s: the GPU isn't progressing, frame skipped",
+  "(?s)not free after 4 s.*where: map 'gor_01'",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "FATAL",
+  "\\*\\*\\* crash",
+  "^\\[gpu lost\\]",
+  "The GPU stopped responding"
+ ],
+ "timeout": 300,
+ "new": true,
+ "input": [
+  "press_until_control b 900",
+  "wait 1500",
+  "where",
+  "shot after_pause",
+  "end"
+ ],
+ "expect_shots": [
+  "after_pause"
+ ]
+}

@@ -36,12 +36,16 @@
     "--port",
     "{aport}",
     "--wait",
-    "14",
+    "1",
     "--tags",
-    "DeathLink"
+    "DeathLink",
+    "--do",
+    "check:Tile 1",
+    "--do",
+    "until:\"cmd\": \"Bounced\""
    ],
    "dest": "ap_peer.jsonl",
-   "when": "archipelago: Mario \\(Team #1\\) has changed tags from \\['AP'\\] to \\['AP', 'DeathLink'\\]"
+   "when": "\\[input\\] where have 1 = "
   }
  ],
  "env": {

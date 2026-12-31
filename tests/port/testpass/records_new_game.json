@@ -1,5 +1,5 @@
 {
- "desc": "A new game in File 2, where an erased file's records still lie: it starts its own, the old Album and seals set aside as .old, none written over",
+ "desc": "A new game in File 2, where an erased file's records still lie: it starts its own, the old Album and seals set aside whole as .bak (a slot no one has looked at since the update; a8b0baa42), none written over",
  "groups": [
   "records"
  ],
@@ -68,17 +68,17 @@
  ],
  "timeout": 600,
  "file_must": {
-  "user/Album/G8ME01/file2.txt.old": [
+  "user/Album/G8ME01/file2.txt.bak": [
    "^had 131$",
    "^hint 45$"
   ],
-  "user/Seals/G8ME01/file2.txt.old": [
+  "user/Seals/G8ME01/file2.txt.bak": [
    "^boss 1 32$"
   ],
-  "user/Scrapbook/G8ME01/file2/old_book.txt": [
+  "user/Scrapbook/G8ME01/file2.bak/book.txt": [
    "^hw 405$"
   ],
-  "user/Stickers/G8ME01/file2.txt.old": [
+  "user/Stickers/G8ME01/file2.txt.bak": [
    "^had 245$"
   ]
  }

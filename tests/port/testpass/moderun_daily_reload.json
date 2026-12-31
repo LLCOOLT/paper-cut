@@ -9,12 +9,16 @@
  "new": true,
  "user_from": "moderun_daily",
  "settings": {
-  "achievements": 1
+  "achievements": 1,
+  "challenge_guard": 1,
+  "challenge_no_battle_items": 1,
+  "remix_seed": 61108
  },
  "env": {
   "TTYD_EXIT_FRAMES": 30000,
   "TTYD_AUTO_BATTLE": "1",
   "TTYD_AUTO_BATTLE_TURNS": 200,
+  "TTYD_AUTO_BATTLE_ASSIST": "-1",
   "TTYD_GOD": "1",
   "TTYD_GOD_POWER": "10",
   "TTYD_AUTO_TEXT": "1"
@@ -62,6 +66,9 @@
   "\\[daily\\] 20261108 done in \\d{4,} frames",
   "\\[achievement\\] Daily Grind$",
   "\\[input\\] battle with "
+ ],
+ "log_must_not": [
+  "\\[daily\\] \\d+: .* isn't as the day has it"
  ],
  "file_must": {
   "user/daily_20261108_logic3.txt": [

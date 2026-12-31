@@ -1,0 +1,76 @@
+{
+ "desc": "Watch a run whose replay takes three seconds to come (the stand-in relay's --slow), the menu closed meanwhile and the game played on: it doesn't end the game to play it; a word says the run is here and to choose it again. (It started the game again wherever he was, minutes later on a slow line)",
+ "groups": [
+  "modes",
+  "boards",
+  "restart_keeps"
+ ],
+ "backend": "offscreen",
+ "user_gen": [
+  {
+   "script": "tools/port/relay_http_standin.py",
+   "args": [
+    "--port",
+    "{aport}",
+    "--seconds",
+    "600",
+    "--fill",
+    "bossrush-mid=3",
+    "--slow",
+    "/replay=3"
+   ],
+   "dest": "relay_standin.log"
+  }
+ ],
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_RELAY_HTTP": "http://127.0.0.1:{aport}",
+  "TTYD_RESTART_WAIT": 1,
+  "TTYD_PAUSE_ROW": "Modes/Runs/Watch a run",
+  "TTYD_EXIT_FRAMES": 30000
+ },
+ "input": [
+  "wait 300",
+  "wait_live 3600",
+  "press_until_menu start 600",
+  "wait 60",
+  "press_until_tab right settings 600",
+  "wait 20",
+  "press a",
+  "wait 60",
+  "wait 240",
+  "shot row",
+  "press a",
+  "wait 20",
+  "press a",
+  "wait 20",
+  "press_until_control b 1500",
+  "wait 12000",
+  "shot notice",
+  "end"
+ ],
+ "expect_shots": [
+  "row"
+ ],
+ "log_must": [
+  "\\[pause\\] row 'Modes/Runs/Watch a run': the cursor on it",
+  "^\\[boards\\] The run is here, but you played on\\. Choose it again to start it\\.$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "^\\[restart\\] "
+ ],
+ "file_must": {
+  "user/relay_standin.log": [
+   "GET /replay\\?\\S+ -> 200 "
+  ]
+ },
+ "timeout": 300,
+ "versions": [
+  "us"
+ ],
+ "new": true
+}

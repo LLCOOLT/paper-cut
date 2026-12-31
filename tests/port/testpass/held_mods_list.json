@@ -1,0 +1,58 @@
+{
+ "desc": "The mod list another program holds as the game starts (tools/port/hold_file.py: a virus scanner, a backup), order test B first and A turned off in it. Nobody there to be asked: every mod is off for this start, not A on. Let go once the page has listed them; then B is turned off too: the list is read again first, so A stays off, in its place. Taken for an empty list, A was on again in what was written over it",
+ "groups": [
+  "practice_look",
+  "files"
+ ],
+ "versions": [
+  "us"
+ ],
+ "user_files": [
+  "tests/port/testpass/files/modorder/mods"
+ ],
+ "user_gen": [
+  {
+   "script": "tools/port/hold_file.py",
+   "args": [
+    "--text",
+    "dev.ttyd.order-b\\n-dev.ttyd.order-a\\n",
+    "--until",
+    "^\\[mods\\] page: 2 mods"
+   ],
+   "dest": "mods/mods.txt"
+  }
+ ],
+ "env": {
+  "TTYD_FAST": null,
+  "TTYD_MAP": "hei_01",
+  "TTYD_STORY": 24,
+  "TTYD_EXIT_FRAMES": 3000
+ },
+ "input": [
+  "wait 60",
+  "practice mods",
+  "wait 240",
+  "practice mod off dev.ttyd.order-b",
+  "wait 10",
+  "practice mods",
+  "wait 10",
+  "end"
+ ],
+ "log_must": [
+  "^\\[file\\] \\S*mods\\.txt is there but can't be read now",
+  "^\\[mods\\] mods\\.txt can't be read: every mod off for this start",
+  "^\\[mods\\] page 0: dev\\.ttyd\\.order-b off",
+  "^\\[mods\\] page 1: dev\\.ttyd\\.order-a off",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic"
+ ],
+ "file_must": {
+  "user/mods/mods.txt": [
+   "^-dev\\.ttyd\\.order-b\\n-dev\\.ttyd\\.order-a$"
+  ]
+ },
+ "timeout": 300,
+ "new": true
+}

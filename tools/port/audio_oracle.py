@@ -2326,7 +2326,7 @@ def check_sfx(mix, log, spec, report):
     return fails
 
 
-PM64_FX = ("LIFE_SHROOM_CHIME", "SLIDE_WHISTLE_OUT", "HIT_WHACKA", "PLANTS_BELL", "YOSHI")
+PM64_FX = ("BADGE_FX_CHIME", "BADGE_FX_WHISTLE", "BADGE_FX_BUMP", "BADGE_FX_BELL", "BADGE_FX_YOSHI")
 
 
 def check_attack_fx(mix, log, spec, report, run):

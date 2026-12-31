@@ -1,5 +1,5 @@
 {
- "desc": "the Crystal King's Icy Breath wind loop (SOUND_HEAVY_WIND_LOOP) ends with the move: asked to stop (\"[pm64sfx] stop ... (asked)\"), never left to its cap or on past the battle. Needs a linked PM64 ROM",
+ "desc": "the Crystal King's Icy Breath wind loop (SOUND_STORM_WIND_LOOP) ends with the move: asked to stop (\"[pm64sfx] stop ... (asked)\"), never left to its cap or on past the battle. Needs a linked PM64 ROM",
  "groups": [
   "audio",
   "pm64_boss",

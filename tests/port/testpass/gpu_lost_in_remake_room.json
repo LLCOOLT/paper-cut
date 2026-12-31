@@ -1,0 +1,51 @@
+{
+ "desc": "The graphics device lost in a room drawn as the remake builds it, its models and textures on the lost card: the program started again reads them anew and draws the same room as the remake's again",
+ "groups": [
+  "gpu",
+  "platform",
+  "recovery",
+  "release",
+  "remake_look"
+ ],
+ "versions": [
+  "us"
+ ],
+ "start": "gor_01.s405",
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_LABS": null,
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_MODEL_LOG": "1",
+  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_GPU_LOSE_AT": "600",
+  "TTYD_RESTART_WAIT": 1,
+  "TTYD_RESTART_SET": "TTYD_EXIT_FRAMES=3000"
+ },
+ "settings": {
+  "quick_resume": 1,
+  "remake_look": 0,
+  "remake_rooms": 1,
+  "playable_luigi": 0
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "wait 15000"
+ ],
+ "log_must": [
+  "^\\[gpu lost\\] test: the graphics device let go \\(600\\)",
+  "^\\[gpu lost\\] 1 in a row, the game's place kept: starting again",
+  "(?s)^\\[warp\\] save gor_01\\.s405\\.gci \\(file slot 1\\), as file 4$.*^\\[resume\\] written: gor_01, file 4 .*^\\[warp\\] save resume_G8ME01\\.gci \\(file slot 1\\), as file 4$",
+  "(?s)^\\[remake3d\\] gor_01\\.bfres\\.zst: \\d+ bones, \\d+ shapes.*^\\[gpu lost\\] 1 in a row.*^\\[remake3d\\] gor_01\\.bfres\\.zst: \\d+ bones, \\d+ shapes",
+  "^\\[restart\\] the program started ended \\(0\\)"
+ ],
+ "log_must_not": [
+  "FATAL",
+  "\\*\\*\\* crash",
+  "^\\[restart\\] .*this window kept",
+  "quick resume's save not loaded by itself"
+ ],
+ "timeout": 420,
+ "new": true
+}

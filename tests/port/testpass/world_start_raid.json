@@ -1,0 +1,49 @@
+{
+ "desc": "The raid host in Glitzville, said yes to and the last line read slowly: the mode starts (0.7.1 refused such a start as a story scene)",
+ "groups": [
+  "world_entrances",
+  "world_start",
+  "release"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "start": "tou_01@a_door_mon.s405",
+ "env": {
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_LABS": "all,-pm64_integration,-playbill",
+  "TTYD_SET_world_entrances": "1"
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "wait 60",
+  "walk_to npc キノピオ1 900",
+  "wait 40",
+  "wait 20",
+  "press a",
+  "wait 150",
+  "press_until_choice a 900",
+  "wait 10",
+  "press a",
+  "wait 200",
+  "press a",
+  "wait 120",
+  "press a",
+  "wait 120",
+  "press a",
+  "wait 300",
+  "where",
+  "shot after",
+  "end"
+ ],
+ "log_must": [
+  "\\[world\\] \\w+: the mode started",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\[world\\] \\w+: not started"
+ ],
+ "timeout": 300
+}

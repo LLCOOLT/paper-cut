@@ -1,0 +1,57 @@
+{
+ "groups": [
+  "textlang",
+  "remake_text"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "desc": "The US game with Text language German (the European disc's text) and Text from the remake on: the badge shop's greeting in Rogueport's plaza is the remake's German, not its English",
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "30",
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_STORY_KICK": "talk:rel_gor__badgeshopper_talk_evt",
+  "TTYD_STORY_KICK_AFTER": "60",
+  "TTYD_EXIT_FRAMES": 6000,
+  "TTYD_REMAKE_TEXT_RAW": "1"
+ },
+ "settings": {
+  "remake_text_lang": 1,
+  "background_input": 1,
+  "text_language": 1
+ },
+ "timeout": 600,
+ "input": [
+  "wait 300",
+  "dev until message typed 1500",
+  "dev wait 24",
+  "shot p1",
+  "press_until_control a 1500",
+  "wait 30",
+  "where",
+  "end"
+ ],
+ "expect_shots": [
+  "p1"
+ ],
+ "log_must": [
+  "^\\[remake text\\] raw badgeshop_04: .*\\b(und|ist|der|die|das|ich|du|Sie)\\b",
+  "^\\[input\\] where: map 'gor_01'",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "^\\[remake text\\] raw \\w+: .*\\b(you|the|and)\\b",
+  "OSPanic",
+  "\\[flows\\] FAIL",
+  "SIGSEGV",
+  "\\*\\*\\* crash",
+  "\\bassert"
+ ],
+ "library": [
+  "eu"
+ ]
+}

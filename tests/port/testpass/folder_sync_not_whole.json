@@ -1,0 +1,61 @@
+{
+ "desc": "Save sync through a folder (Settings > Saves; the same checks as Android's sync folder): the sync folder holds the save cut short (a sync app still writing it: 3 of its 17 blocks), a whole copy under Syncthing's conflict name and one under a cloud app's duplicate name. None is brought into the card's folder (one file not whole there keeps the card from mounting); each is named in the log and left where it is; the game starts and plays",
+ "groups": [
+  "folder_sync",
+  "android_sync"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "user_gen": [
+  {
+   "script": "tools/port/sync_folder_gen.py",
+   "args": [
+    "partial",
+    "conflict",
+    "copy"
+   ],
+   "dest": "sync_folder.txt"
+  }
+ ],
+ "settings": {
+  "cloud_sync": 1,
+  "background_input": 1
+ },
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 400
+ },
+ "input": [
+  "wait 360",
+  "end"
+ ],
+ "log_must": [
+  "^\\[sync\\] 01-G8ME-mariost_save_file\\.gci in the folder: not whole \\(still being written\\?\\), left as it is",
+  "^\\[sync\\] 01-G8ME-mariost_save_file\\.sync-conflict-20261214-101010-ABCDEFG\\.gci in the folder: a sync app's extra copy, left as it is",
+  "^\\[sync\\] 01-G8ME-mariost_save_file \\(1\\)\\.gci in the folder: a sync app's extra copy, left as it is",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "STUCK"
+ ],
+ "file_must": {
+  "user/sync_test/USA/Card A/01-G8ME-mariost_save_file.gci": []
+ },
+ "file_must_not": {
+  "user/USA/Card A/01-G8ME-mariost_save_file.gci": [
+   "(?s)."
+  ],
+  "user/USA/Card A/01-G8ME-mariost_save_file.sync-conflict-20261214-101010-ABCDEFG.gci": [
+   "(?s)."
+  ],
+  "user/USA/Card A/01-G8ME-mariost_save_file (1).gci": [
+   "(?s)."
+  ]
+ },
+ "timeout": 120
+}

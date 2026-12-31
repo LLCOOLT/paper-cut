@@ -4,7 +4,7 @@
 
 # Paper Cut
 
-Paper Cut is a reverse-engineered reimplementation of the GameCube platform that the decompilation of Paper Mario: The Thousand-Year Door runs on. It builds that decompiled game code ([LLCOOLT/ttyd](https://github.com/LLCOOLT/ttyd)) for Windows, macOS, Linux, iOS and Android, with the GameCube's graphics, audio, input and storage provided by [Aurora](https://github.com/encounter/aurora). It is not an emulator.
+Paper Cut is a reverse-engineered reimplementation of the platform that the decompilation of the GameCube version of Paper Mario: The Thousand-Year Door runs on. It builds that decompiled game code ([LLCOOLT/ttyd](https://github.com/LLCOOLT/ttyd)) for Windows, macOS, Linux, iOS and Android, with the graphics, audio, input and storage provided by [Aurora](https://github.com/encounter/aurora). It is not an emulator.
 
 [Join the Paper Cut Discord](https://discord.gg/qkSQuRPzcQ)
 

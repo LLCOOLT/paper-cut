@@ -1,0 +1,47 @@
+{
+ "desc": "The graphics device lost in a fight of the boss rush (its loadout lent, its map its own): what the mode lends is never kept as the player's; the program started again is in Rogueport's plaza, at the place from before the rush, with the player's own pouch",
+ "groups": [
+  "gpu",
+  "platform",
+  "recovery",
+  "release",
+  "modes"
+ ],
+ "versions": [
+  "us"
+ ],
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_MODE_TEST": "rush",
+  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_GPU_LOSE_AT": "battle",
+  "TTYD_RESTART_WAIT": 1,
+  "TTYD_RESTART_SET": "TTYD_EXIT_FRAMES=3000;TTYD_MODE_TEST_FRAME=999999"
+ },
+ "settings": {
+  "quick_resume": 1,
+  "skip_scenes": 1,
+  "skip_any_scene": 1
+ },
+ "input": [
+  "wait 15000"
+ ],
+ "log_must": [
+  "\\[modes\\] .*started",
+  "^\\[resume\\] a mode lends \\(\\d+\\): no snapshot until it's over",
+  "^\\[gpu lost\\] test: the graphics device let go \\(battle\\)",
+  "^\\[gpu lost\\] 1 in a row, the game's place kept: starting again",
+  "^\\[resume\\] written: gor_01, file 1",
+  "(?s)^\\[restart\\] [^\\n]*\\(quick resume\\).*\\[resume\\] snapshot in gor_01",
+  "^\\[restart\\] the program started ended \\(0\\)"
+ ],
+ "log_must_not": [
+  "FATAL",
+  "\\*\\*\\* crash",
+  "^\\[restart\\] .*this window kept",
+  "quick resume's save not loaded by itself"
+ ],
+ "timeout": 400,
+ "new": true
+}

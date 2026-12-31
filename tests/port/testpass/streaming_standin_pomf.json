@@ -13,7 +13,7 @@
    "args": [
     "--spawn",
     "--port",
-    "38413",
+    "{aport}",
     "--seconds",
     "900",
     "--chat",
@@ -42,7 +42,7 @@
   "TTYD_GOD": 1,
   "TTYD_AUTO_TEXT": 1,
   "TTYD_EXIT_FRAMES": 150000,
-  "TTYD_CROWD_SERVER": "ws://127.0.0.1:38413",
+  "TTYD_CROWD_SERVER": "ws://127.0.0.1:{aport}",
   "TTYD_CROWD_CHANNEL_POMF": "PaperCutTest"
  },
  "input": [
@@ -55,7 +55,7 @@
   "end"
  ],
  "log_must": [
-  "^\\[crowd\\] stand-in server: ws://127\\.0\\.0\\.1:38413/pomf$",
+  "^\\[crowd\\] stand-in server: ws://127\\.0\\.0\\.1:{aport}/pomf$",
   "^\\[crowd\\] status: Reading the Pomf\\.tv chat of PaperCutTest\\.$",
   "^\\[crowd\\] heard !gift from Fan & Co \\(cooldown 5 s, harmful 0\\)",
   "^\\[crowd\\] heard !(star|cheer) from (starfan|cheerfan)",

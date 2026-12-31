@@ -1,0 +1,62 @@
+{
+ "desc": "a room where each plays their own game, two finished files: a chapter can't be played again there (its start's cleared flags, partners and items went out of the friend's file before 1.0)",
+ "groups": [
+  "online",
+  "online_aurora",
+  "online_files"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1,2,3",
+  "TTYD_EXIT_FRAMES": 3600,
+  "TTYD_LABS": "online_own,online_party",
+  "TTYD_SET_lab_online_own": "1"
+ },
+ "online": {
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 3300",
+     "where",
+     "wait 100"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": -1,
+     "TTYD_CHAPTER_TEST": "2"
+    },
+    "log_must": [
+     "\\[chapters\\] test start refused: Not during online play\\."
+    ],
+    "log_must_not": [
+     "\\[chapters\\] chapter 2 again"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait 3300",
+     "where",
+     "wait 100"
+    ],
+    "log_must": [
+     "\\[input\\] where: map 'gor_01'"
+    ],
+    "log_must_not": [
+     "\\d+ story flags cleared"
+    ]
+   }
+  ],
+  "check": {
+   "drift": true
+  }
+ },
+ "timeout": 600
+}

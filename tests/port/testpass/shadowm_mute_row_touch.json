@@ -1,0 +1,62 @@
+{
+ "desc": "Settings > Audio > Volume > Mute Mario in chapter 4, by the touch screen alone, a phone held sideways: a tap on its row turns it on (saved)",
+ "groups": [
+  "shadowm",
+  "audio"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "build": "touch",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "24",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_PAUSE_ROW": "Audio/Volume/Mute Mario in chapter 4",
+  "TTYD_TOUCH_DEVICE": "2532x1170@460,141,0,141,63"
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "wait 180",
+  "dev touch start 4",
+  "dev until menu 60",
+  "dev wait 40",
+  "dev finger tab:settings",
+  "dev wait 80",
+  "dev finger tab:settings",
+  "dev wait 60",
+  "dev finger row:Mute_Mario_in_chapter_4",
+  "dev wait 60",
+  "shot row",
+  "end"
+ ],
+ "expect_shots": [
+  "row"
+ ],
+ "log_must": [
+  "^\\[pause\\] set Mute Mario in chapter 4: ",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "STUCK",
+  "^\\[flows\\] FAIL",
+  "\\[input\\] FAIL"
+ ],
+ "file_must": {
+  "user/settings.txt": [
+   "(?m)^mute_mario_ch4=1$"
+  ]
+ },
+ "timeout": 300,
+ "transition_exempt": "menus only"
+}

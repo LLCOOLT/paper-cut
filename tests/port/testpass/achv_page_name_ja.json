@@ -1,0 +1,67 @@
+{
+ "desc": "The Japanese release, a new file with a name typed in the game: Settings > Journal > Progress says \"File 1 (name)\" with the name in its letters (the save has it in the game's own encoding; before, those bytes stood in the page's text as they were and the name was question marks). Judged by the picture",
+ "groups": [
+  "achievements",
+  "menus"
+ ],
+ "versions": [
+  "jp"
+ ],
+ "new": true,
+ "ui_shots": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 200000,
+  "TTYD_SETTINGS_TAB": "Journal/Progress"
+ },
+ "settings": {
+  "background_input": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "menu_language": 6,
+  "achievements": 1
+ },
+ "input": [
+  "press_until_seq a 1 4800",
+  "press_until_seq start 6 1200",
+  "wait 420",
+  "press a",
+  "wait 600",
+  "press a",
+  "wait 300",
+  "press a",
+  "wait 300",
+  "press a",
+  "wait 30",
+  "press a",
+  "wait 30",
+  "press start",
+  "wait 120",
+  "press up",
+  "wait 10",
+  "press a",
+  "wait 600",
+  "press a",
+  "wait_map aaa_00 3000",
+  "wait 200",
+  "key F1 4",
+  "wait 90",
+  "wheel -6",
+  "wait 20",
+  "shot progress",
+  "key Escape 4",
+  "wait 30",
+  "end"
+ ],
+ "expect_shots": [
+  "progress_ui"
+ ],
+ "log_must": [
+  "^\\[achievement\\] ",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash"
+ ],
+ "timeout": 400
+}

@@ -1,0 +1,96 @@
+{
+ "desc": "Rest on the top bunk of Mario's house (a Special places visit) with a partner out, Remake models on (their flat sheet draws elsewhere than the GameCube's): Mario lies with his head on the pillow, the rest of him under the turned-down blanket (still: lying), and once up the partner follows him again: he walks to the front room and she is beside him (still: followed). Playtest 0.7.2: he lay on top of the blanket short of the pillow, and the partner stood where she was put back, following nobody, until she was changed or the room left",
+ "groups": [
+  "places_060",
+  "gh81",
+  "special"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_AUTO_CHOICE": "*:p",
+  "TTYD_EXIT_FRAMES": 6000,
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_MODELS": "1",
+  "TTYD_REMAKE_MAPS": "0",
+  "TTYD_REMAKE_FEETLOG": "1"
+ },
+ "settings": {
+  "fast_travel": 1,
+  "mario_bunk": 1,
+  "widescreen": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "background_input": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 0,
+  "texture_remake_icons": 1,
+  "texture_remake_ui": 1,
+  "texture_remake_hud": 1,
+  "texture_remake_battle": 1,
+  "texture_remake_tattle": 1,
+  "remake_look": 1
+ },
+ "input": [
+  "wait 240",
+  "press_until_control b 1500",
+  "special 0",
+  "wait_map aaa_00 1200",
+  "wait 200",
+  "hp 3",
+  "press_until_control b 1200",
+  "walk_to A_ie_door stop 900",
+  "press a",
+  "wait 150",
+  "press_until_control b 600",
+  "walk_to -150 -300 400",
+  "walk_to -160 -340 300",
+  "wait 10",
+  "hold up 20",
+  "wait 20",
+  "where",
+  "shot bed",
+  "press a",
+  "wait_choice 600",
+  "press a",
+  "wait 135 # timed: up on the bunk and lying flat, before the spotlight closes",
+  "where",
+  "shot lying",
+  "wait 200",
+  "press_until_control b 1500",
+  "wait 30",
+  "where",
+  "shot morning",
+  "walk_to -120 -270 300",
+  "walk_to -60 -240 400",
+  "walk_to 0 -200 400",
+  "wait 90 # the partner catches up",
+  "where",
+  "shot followed",
+  "end"
+ ],
+ "timeout": 500,
+ "expect_shots": [
+  "lying",
+  "morning",
+  "followed"
+ ],
+ "log_must": [
+  "^\\[bunk\\] lying down",
+  "^\\[input\\] where: map 'aaa_00', Mario at -80 101 -390,",
+  "^\\[bunk\\] up",
+  "^\\[input\\] where: map 'aaa_00', Mario at -165 30 -318, story 405, sequence 2, control 1, coins 100, HP 10, partner 1 ",
+  "^\\[input\\] where: map 'aaa_00', Mario at -?\\d 30 -(19|20)\\d, .*control 1, .*partner 1 ",
+  "^\\[input\\] where partner: at -?[1-5]?\\d 30 -[12]\\d\\d,"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ],
+ "start": "gor_01.s405",
+ "backend": "offscreen",
+ "user_from": "remake2d_prepare"
+}

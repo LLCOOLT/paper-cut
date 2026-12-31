@@ -40,7 +40,7 @@ void readInto(Files& out, const std::string& dir, const std::string& at) {
     SDL_PathInfo info;
     if (SDL_GetPathInfo((dir + at + "/" + name).c_str(), &info) && info.type == SDL_PATHTYPE_DIRECTORY) {
       readInto(out, dir, at + "/" + name);
-    } else {
+    } else if (name.rfind("portable_made", 0) != 0) { // (the copy's own notes, until the first start from it)
       out[at + "/" + name] = portfile::readFile(dir + at + "/" + name);
     }
   }
@@ -88,6 +88,21 @@ void clear(const std::string& path, const std::string& run) {
     }
   }
   SDL_RemovePath(path.c_str());
+}
+
+// a link at path to the folder target (Windows: a junction, which needs no rights)
+bool link(const std::string& target, const std::string& path) {
+  SDL_CreateDirectory(path.substr(0, path.find_last_of('/')).c_str());
+#ifdef _WIN32
+  std::string a = path, b = target;
+  std::replace(a.begin(), a.end(), '/', '\\');
+  std::replace(b.begin(), b.end(), '/', '\\');
+  return std::system(("mklink /J \"" + a + "\" \"" + b + "\" > nul").c_str()) == 0;
+#else
+  std::error_code ec;
+  std::filesystem::create_directory_symlink(std::filesystem::absolute(target), path, ec);
+  return !ec;
+#endif
 }
 
 int run(const std::string& given) {
@@ -161,6 +176,123 @@ int run(const std::string& given) {
              !portable::standsThere(in + "User/program/User (copying)") &&
              !portable::standsThere(in + "User/program/User (copying) (2)"),
          "the program's folder in the user folder: one whole copy, not a copy of the copy");
+
+  // 8. a folder and a file kept elsewhere, by a link in the user folder: copied with it; links that go round, or
+  // nowhere, are left out and named
+  const std::string linked = base + "/linked", dir8 = base + "/program 8/", away = base + "/other disk";
+  play(linked, "8");
+  put(away + "/mods/pack/a.txt", "a mod");
+  put(away + "/gone/x.txt", "x");
+  const bool canLink = link(away + "/mods", linked + "/mods") && link(linked, linked + "/photos/round") &&
+                       link(away + "/gone", linked + "/gone");
+  clear(away + "/gone", base);
+  if (canLink) {
+    const portable::Copied with = portable::copyUserFolder(linked, dir8);
+    expect(with.ok && portfile::readFile(dir8 + "User/mods/pack/a.txt") == "a mod" &&
+               !portfile::isLink(dir8 + "User/mods"),
+           "a linked folder: what it leads to is copied");
+    expect(!portable::standsThere(dir8 + "User/photos/round") && with.left == "gone, photos/round",
+           "links that go round or nowhere are left out, and named: " + with.left);
+    SDL_RenamePath((away + "/mods").c_str(), (away + "/mods, unplugged").c_str());
+    portable::catchUp(dir8 + "User");
+    expect(portfile::readFile(dir8 + "User/mods/pack/a.txt") == "a mod", "the other disk away at the first start: its copy stays");
+    // "Back up all saves now": the same, name by name; a whole folder whose drive is away is named too
+    std::string left;
+    expect(portable::backUp(linked, base + "/Backups/All 1/Save files", "Save files", left) &&
+               portfile::readFile(base + "/Backups/All 1/Save files/mods/pack/a.txt").empty() &&
+               portfile::readFile(base + "/Backups/All 1/Save files/achievements.txt") == "records 8" &&
+               left == "Save files/gone, Save files/mods, Save files/photos/round",
+           "a backup with the other disk away: what isn't in it is named: " + left);
+    SDL_RenamePath((away + "/mods, unplugged").c_str(), (away + "/mods").c_str());
+    left.clear();
+    expect(portable::backUp(linked, base + "/Backups/All 2/Save files", "Save files", left) &&
+               portfile::readFile(base + "/Backups/All 2/Save files/mods/pack/a.txt") == "a mod" &&
+               left == "Save files/gone, Save files/photos/round",
+           "and with it back: a linked folder's saves are in it: " + left);
+    left.clear();
+    expect(portable::backUp(linked + "/gone", base + "/Backups/All 2/USA/Card A", "USA/Card A", left) &&
+               portable::backUp(linked + "/never", base + "/Backups/All 2/EUR/Card A", "EUR/Card A", left) &&
+               left == "USA/Card A",
+           "a card's folder that leads nowhere is named, one that never was isn't: " + left);
+    clear(base + "/Backups", base);
+    clear(linked + "/photos/round", base);
+    clear(linked + "/gone", base);
+    clear(linked + "/mods", base);
+  } else {
+    std::printf("skip: no links can be made here (%s)\n", SDL_GetError());
+  }
+
+  // 9. played on after the copy, then the first start from it: all of it is there
+  const std::string old9 = base + "/nine", dir9 = base + "/program 9/", user9 = dir9 + "User";
+  play(old9, "9");
+  put(old9 + "/resume_G8ME01.txt", "an older quick resume");
+  expect(portable::copyUserFolder(old9, dir9).ok, "made portable once more");
+  play(old9, "9 and played on"); // (a photo more)
+  put(old9 + "/same size.txt", "one");
+  SDL_RemovePath((old9 + "/resume_G8ME01.txt").c_str());
+  put(old9 + "/EUR/Card A/01-G8ME-mariost_save_file0.gci", "save 9 and played ON");
+  expect(portable::catchUp(user9) > 0 && filesOf(user9) == filesOf(old9),
+         "played on, then the first start: the save, the new files, the one gone, as in the old folder");
+  play(old9, "10, the old folder's again");
+  const Files portable9 = filesOf(user9);
+  expect(portable::catchUp(user9) == 0 && filesOf(user9) == portable9, "the starts after it leave User alone");
+
+  // 9b. files that can't be brought at that first start: tried again at the next, unless played on here meanwhile
+  expect(portable::copyUserFolder(old9, dir9).ok, "made portable once more");
+  const std::string save9 = "/USA/Card A/01-G8ME-mariost_save_file.gci", other9 = "/EUR/Card A/01-G8ME-mariost_save_file0.gci";
+  const std::string was9 = portfile::readFile(user9 + other9);
+  put(old9 + save9, "save 11, played on");
+  put(old9 + other9, "save 11 of the other, played on");
+  put(old9 + "/new since.txt", "new");
+  SDL_RemovePath((old9 + "/same size.txt").c_str());
+  for (const std::string& f : {save9, other9}) { // (a folder with something in it in their place: no copy goes there)
+    SDL_RenamePath((user9 + f).c_str(), (user9 + f + ".was").c_str());
+    put(user9 + f + "/in the way.txt", "x");
+  }
+  expect(portable::catchUp(user9) == -1, "two files that can't be brought: it says so");
+  expect(portfile::readFile(user9 + "/new since.txt") == "new" && !portable::standsThere(user9 + "/same size.txt"),
+         "all else is as in the old folder");
+  expect(portable::standsThere(user9 + "/portable_made_from.txt"), "they are noted for the next start");
+  for (const std::string& f : {save9, other9}) {
+    clear(user9 + f, base);
+  }
+  portfile::writeAll(user9 + "/new since.txt", std::string("played on here"));
+  { // (the note has the one here as it was then: the folder in its place, so what a held file has is noted by hand)
+    const std::string note9 = user9 + "/portable_made_from.txt", text9 = portfile::readFile(note9);
+    SDL_RenamePath((user9 + save9 + ".was").c_str(), (user9 + save9).c_str());
+    portfile::writeAll(user9 + other9, std::string("save 12, played on here"));
+    const portable::Stamp now9 = portable::stampOf(user9 + save9);
+    const size_t head9 = text9.find('\n', text9.find('\n') + 1) + 1;
+    portfile::writeAll(note9, text9.substr(0, head9) + "again\t" + std::to_string(now9.size) + "\t" +
+                                  std::to_string(now9.time) + "\t" + save9.substr(1) + "\n" + "again\t" +
+                                  std::to_string(was9.size()) + "\t1\t" + other9.substr(1) + "\n");
+  }
+  expect(portable::catchUp(user9) == 1 && portfile::readFile(user9 + save9) == "save 11, played on",
+         "the next start brings the save");
+  expect(portfile::readFile(user9 + other9) == "save 12, played on here", "not over one played on here meanwhile");
+  expect(portfile::readFile(user9 + "/new since.txt") == "played on here", "nor over what it had brought");
+  expect(portable::catchUp(user9) == 0 && !portable::standsThere(user9 + "/portable_made_from.txt") &&
+             !portable::standsThere(old9 + "/portable_made.txt"),
+         "and that is all");
+
+  // 10. the program's folder taken to another computer, where the same path has another player's folder
+  expect(portable::copyUserFolder(old9, dir9).ok, "made portable once more");
+  const Files made = filesOf(old9);
+  clear(old9, base);
+  play(old9, "another player's");
+  expect(portable::catchUp(user9) == 0 && filesOf(user9) == made, "another computer's folder of that name: nothing taken from it");
+  clear(old9, base);
+  expect(portable::catchUp(user9) == 0 && filesOf(user9) == made, "nor from none");
+
+  // 11. a file renamed over its own, or gone, since the folder was listed
+  put(base + "/list/notes.txt.new", "half");
+  SDL_CreateDirectory((base + "/to/notes.txt.new.tmp").c_str()); // (it can't be copied)
+  expect(portfile::copyListed(base + "/list/notes.txt.new", base + "/to/notes.txt.new"),
+         "a file being written that can't be copied: no failure");
+  expect(portfile::copyListed(base + "/list/gone.txt", base + "/to/gone.txt"), "one gone since the list: no failure");
+  put(base + "/list/taken.txt", "x");
+  put(base + "/to/taken.txt/in.txt", "a folder in its place");
+  expect(!portfile::copyListed(base + "/list/taken.txt", base + "/to/taken.txt"), "one that is there and can't be copied is told");
 
   if (sFailed == 0) {
     clear(base, base);

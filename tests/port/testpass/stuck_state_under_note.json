@@ -1,0 +1,57 @@
+{
+ "desc": "A save state asked for while a paper note is open (it holds Mario's keys and the NPCs): refused in words, so no state brings the note's hold back without the note. Rogueport's harbour, the note opened with L, state 2 saved (refused), the note closed, state 2 loaded (empty): Mario has his controls. Then state 1 saved with nothing open and loaded: his controls again. Before the cure state 2 was made, and its load left Mario standing for good",
+ "groups": [
+  "saves",
+  "notes"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "timeout": 240,
+ "settings": {
+  "paper_notes": 1
+ },
+ "env": {
+  "TTYD_MAP": "gor_00,s_bero",
+  "TTYD_STORY": "150",
+  "TTYD_NOTES_TEST": "35 0 15 8 5 4",
+  "TTYD_NOTES_TEST_AFTER": "300",
+  "TTYD_EXIT_FRAMES": 2400
+ },
+ "input": [
+  "wait 380  # timed: the test's note is placed 300 field frames in (TTYD_NOTES_TEST_AFTER)",
+  "press l",
+  "wait 20",
+  "state save 2",
+  "wait 60",
+  "shot refused",
+  "press b",
+  "wait 30",
+  "state load 2",
+  "wait 60",
+  "dev until control 300",
+  "where",
+  "state save 1",
+  "wait 60",
+  "hold right 30",
+  "state load 1",
+  "wait 60",
+  "dev until control 300",
+  "where",
+  "end"
+ ],
+ "expect_shots": [
+  "refused"
+ ],
+ "log_must": [
+  "(?s)\\[notes\\] open t0 .*\\[savestate\\] Save states: not while a window is open.*\\[notes\\] closed t0 .*\\[savestate\\] That slot is empty.*\\[savestate\\] Saved state 1.*\\[savestate\\] Loaded state 1",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\[savestate\\] Saved state 2",
+  "\\[input\\] STUCK",
+  "\\[input\\] FAIL"
+ ]
+}

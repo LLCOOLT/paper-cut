@@ -1,6 +1,11 @@
 #start map=las_28 story=400 party=1,2,3,4,5,6 level=27 hp=50 fp=45 coins=200 maxsp=700 sp=700 stars=255 items=ITEM_ULTRA_BOOTS,ITEM_ULTRA_HAMMER flags=@rogueport_open rank=2 badges=ITEM_MULTIBOUNCE,ITEM_POWER_BOUNCE
 #end story=402 map=gor_11
 #env TTYD_GOD_POWER=4 TTYD_PAD_UNPLUG=2@0,3@0,4@0
+#env_hands TTYD_HANDS_GUARD_PCT=85 TTYD_HANDS_HEAL=25 TTYD_P1_PRESS=a@ac,left+full@acstart..zone,a@zone+2
+#kit_hands bag=10 party=3
+#hands Bobbery is out: Yoshi's Gulp does nothing to the Queen (she can't be swallowed). The last boss played with
+#hands care: 85 hits in 100 guarded, and healed at a quarter of the HP, not a third (an Ultra Shroom at 21 of 65 wasted
+#hands part of its 50, and Life Shrooms in the bag make a hit too many good)
 # Full run, segment 91: from las_28 (400) east through las_30's long hall to the throne room (las_29): Peach, Grodus
 # and the dark world scenes, the Shadow Queen's offer (stg8_las_136_yesno1: option 0, no; yes is a Game Over), her
 # first form (battle 16, which cannot be won: it ends with result 5), the voices of everyone, the second fight (battle

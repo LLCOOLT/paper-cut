@@ -1,5 +1,5 @@
 {
- "desc": "In the game the settings page (F1) keeps its Multiplayer tab and rows (co-op, Players, Brothers mode, Duo moves and the rest), while the launcher's Settings has none of them (launcher_mp_no_game, launcher_mp_search): in Rogueport's plaza with co-op on, the page open on Multiplayer lists the tab and draws its rows (TTYD_SETTINGS_TABS_LOG)",
+ "desc": "In the game the settings page (F1) has its Multiplayer tab whole, with the rows the launcher's Settings leaves out as they need a game running (Players, Online room, Online diagnostics: launcher_mp_no_game, launcher_mp_search): in Rogueport's plaza with co-op on, the page open on Multiplayer lists the tab and draws its rows (TTYD_SETTINGS_TABS_LOG)",
  "groups": [
   "menus",
   "together",
@@ -32,7 +32,8 @@
  ],
  "log_must": [
   "\\[settings\\] the game's tabs: .*Multiplayer",
-  "\\[settings\\] Multiplayer on the game's page: ([5-9]|[1-9][0-9]) rows"
+  "\\[settings\\] Multiplayer on the game's page: ([5-9]|[1-9][0-9]) rows",
+  "\\[settings\\] Multiplayer rows: [^\\n]*\\| Players \\|[^\\n]*\\| Online diagnostics \\|[^\\n]*\\| Online room \\|"
  ],
  "log_must_not": [
   "\\*\\*\\* crash",

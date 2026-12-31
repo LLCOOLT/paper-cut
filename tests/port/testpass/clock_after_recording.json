@@ -1,0 +1,54 @@
+{
+ "desc": "The game's own clock back after a recording, on the real clock: a replay recorded for 3000 frames, a walk into the next room and a battle in them, stopped and saved, then the same game plays on with fast-forward held: about 180 game frames a second. Before: the recording's clock stayed till the game was closed, and fast-forward, faster battles, slow speed and keep game speed with it did nothing (60 a second)",
+ "groups": [
+  "pacing",
+  "replay"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "env": {
+  "TTYD_FAST": null,
+  "TTYD_FPS_LOG": 1,
+  "TTYD_FF_TEST": "1",
+  "TTYD_MAP": "hei_03",
+  "TTYD_STORY": 11,
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_GOD": 1,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_REPLAY_RECORD": "1",
+  "TTYD_REPLAY_FRAMES": "3000",
+  "TTYD_REPLAY_OUT": "{out}/clock.replay",
+  "TTYD_EXIT_FRAMES": 30000
+ },
+ "input": [
+  "wait 200",
+  "key Tab 1800",
+  "goto e_bero",
+  "hold right 60",
+  "wait_map hei_04 1200",
+  "wait 120",
+  "battle 4",
+  "wait_seq 4 1200",
+  "press_until_seq a 2 9000",
+  "where clock",
+  "wait 5400",
+  "where clock",
+  "end"
+ ],
+ "log_must": [
+  "^\\[replay\\] saved .*clock\\.replay \\(3000 frames\\)",
+  "(?s)recording begins.*\\[battle log\\].*recording ends: 3000 frames",
+  "(?s)\\[replay\\] saved.*game 1[3-9]\\d\\.\\d frames/s over 10 s",
+  "where clock: played .* virtual 0"
+ ],
+ "log_must_not": [
+  "out of step"
+ ],
+ "file_must": {
+  "clock.replay": []
+ },
+ "timeout": 240,
+ "new": true
+}

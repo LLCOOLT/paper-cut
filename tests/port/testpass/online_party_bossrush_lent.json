@@ -16,7 +16,7 @@
  "env": {
   "TTYD_MAP": "gor_01",
   "TTYD_STORY": 405,
-  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_EXIT_FRAMES": 17500,
   "TTYD_AUTO_TEXT": 1,
   "TTYD_AUTO_BATTLE": "1",
   "TTYD_GOD": 1,
@@ -28,7 +28,7 @@
     "role": "host",
     "backend": "offscreen",
     "input": [
-     "wait 8900"
+     "wait 17000"
     ],
     "env": {
      "TTYD_TOGETHER_PICK": "900:bossrush",
@@ -53,7 +53,7 @@
     "role": "guest",
     "backend": "offscreen",
     "input": [
-     "wait 8900"
+     "wait 17000"
     ],
     "env": {},
     "log_must": [

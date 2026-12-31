@@ -1,0 +1,135 @@
+{
+ "desc": "Two online games on the real clock at different speeds, through a relay: the host's screen is one of 60 Hz that holds each frame to its refresh ($TTYD_TEST_REFRESH_HZ), the guest shows some 20 pictures a second. A shared battle fought by hand, the guest's link gone for 15 seconds in it and back, then the field, the host's save, and both close the game. After the battle both have the game's own clock again and 60 game frames a second. Both begin in hei_03 at that point of the story, as a room is what is looked at here; the script's hands play the fight's menus. The guest's line about playing together stands under the bar's rows, not behind them (frames run undrawn said there were no rows)",
+ "groups": [
+  "player",
+  "online"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_FAST": null,
+  "TTYD_LABS": null,
+  "TTYD_CLOCK_DATE": null,
+  "TTYD_MAP": "hei_03",
+  "TTYD_STORY": 26,
+  "TTYD_FPS_LOG": 1,
+  "TTYD_HANDS": 1,
+  "TTYD_P1_PRESS": "a@ac,left+full@acstart..zone",
+  "TTYD_HANDS_GUARD": 1,
+  "TTYD_HANDS_GUARD_PCT": 70,
+  "TTYD_HANDS_HEAL": 35,
+  "TTYD_AUTO_TEXT": 1
+ },
+ "online": {
+  "link": "relay",
+  "players": [
+   {
+    "role": "host",
+    "env": {
+     "TTYD_TEST_REFRESH_HZ": "60"
+    },
+    "input": [
+     "wait_peer here 6000",
+     "wait_peer field 4000",
+     "where clock",
+     "wait 300",
+     "battle 4",
+     "wait_seq 4 3000",
+     "wait_seq 2 20000",
+     "press_until_control a 3000",
+     "where clock",
+     "shot after",
+     "wait 900",
+     "save",
+     "wait 60",
+     "where clock",
+     "online quit"
+    ],
+    "log_must": [
+     "a screen of 60 Hz holds every frame shown",
+     "battle \\d+: player 2 is back: their units are theirs again",
+     "(?s)the shared battle ends.*\\[pacing\\] game (5[4-9]|6\\d)\\.\\d frames/s over 10 s",
+     "(?s)the shared battle ends.*where clock: .* virtual 0, ",
+     "^\\[input\\] save: slot 0, map 'hei_03'",
+     "^\\[input\\] online quit"
+    ],
+    "log_must_not": [
+     "ERROR: AddressSanitizer",
+     "runtime error:",
+     "\\*\\*\\* crash",
+     "OSPanic",
+     "^\\[(ERROR|FATAL): aurora(?!::card\\] Failed to (get status of|delete) file)"
+    ],
+    "expect_shots": [
+     "after"
+    ],
+    "exit": "any"
+   },
+   {
+    "role": "guest",
+    "env": {
+     "TTYD_TEST_RENDER_DELAY_MS": 30,
+     "TTYD_NET_FAULTS": "offline_battle:8-15000"
+    },
+    "input": [
+     "wait_peer battle 8000",
+     "wait_seq 2 20000",
+     "wait 120",
+     "where clock",
+     "shot after",
+     "wait 1500",
+     "online quit"
+    ],
+    "log_must": [
+     "net: connection lost",
+     "caught up behind the curtain",
+     "(?s)the shared battle ends.*\\[pacing\\] game (5[4-9]|6\\d)\\.\\d frames/s over 10 s",
+     "(?s)the shared battle ends.*where clock: .* virtual 0, ",
+     "end: Test Host left the room\\.",
+     "^\\[input\\] online quit"
+    ],
+    "log_must_not": [
+     "ERROR: AddressSanitizer",
+     "runtime error:",
+     "\\*\\*\\* crash",
+     "OSPanic",
+     "^\\[(ERROR|FATAL): aurora(?!::card\\] Failed to (get status of|delete) file)"
+    ],
+    "expect_shots": [
+     "after"
+    ],
+    "exit": "any",
+    "hue_check": {
+     "after": [
+      {
+       "what": "the line 'Playing together: you're the partner.' under the bar's rows",
+       "box": [
+        0.3,
+        0.27,
+        0.7,
+        0.38
+       ],
+       "hue": [
+        0,
+        360
+       ],
+       "sat": 0,
+       "light": [
+        0.75,
+        1
+       ],
+       "min": 0.4
+      }
+     ]
+    }
+   }
+  ],
+  "check": {
+   "battle_ended": true
+  }
+ },
+ "timeout": 500
+}

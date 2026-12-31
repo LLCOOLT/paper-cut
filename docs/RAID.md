@@ -61,7 +61,7 @@ Who plays what is as in any battle with more players ([PLAYERS.md](PLAYERS.md)):
 
 ## Online
 
-The raid is the same in every game of a session: the week comes from the game clock, which online is the host's (from the session's start), so a session that began on Sunday night fights Sunday's boss even after midnight; the players present are the frame's controllers as played; the fight's counters (phases, Superguards, the shell) all happen in the game's frame; its timer counts frames. The Start menu runs in step in every game, so its rows start the raid in all of them at once; the settings page's button (one player's) is off online. Watchers see it too.
+The raid is the same in every game of a session: the week comes from the game clock, which online is the host's (from the session's start), so a session that began on Sunday night fights Sunday's boss even after midnight; the players present are the frame's controllers as played; the fight's counters (phases, Superguards, the shell) all happen in the game's frame; its timer counts frames. The Start menu runs in step in every game, so its rows start the raid in all of them at once; the settings page's button (one player's) is off online. Watchers see it too. In a room where each plays their own game a guest is taken from their own place only once they are free outdoors, as any mode's start asks; one in a house, a scene or a menu has 20 seconds and is told. After it each is back in their own room, by its first way in if they had stood in a house.
 
 ## The board
 

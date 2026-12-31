@@ -21,7 +21,8 @@
   "TTYD_PARTY": "1",
   "TTYD_GOD": "1",
   "TTYD_COSTUMES_ALL": "1",
-  "TTYD_EXIT_FRAMES": 12000
+  "TTYD_EXIT_FRAMES": 12000,
+  "TTYD_REMAKE_MODEL_LOG": "1"
  },
  "settings": {
   "remake_models_on": 1,
@@ -144,7 +145,10 @@
  ],
  "log_must": [
   "^\\[input\\] end$",
-  "^\\[remake3d\\] tint: character/pera/PCH wears "
+  "^\\[remake3d\\] tint: character/pera/PCH wears ",
+  "\\[remake3d\\] ponytail: .*: \\d+ parts",
+  "\\[peach_hair\\] ponytail on c_peach.*: her own after-shower animation",
+  "\\[remake3d\\] ponytail: .*N_WaitA1: 3 parts"
  ],
  "log_must_not": [
   "OSPanic"

@@ -22,7 +22,7 @@
 
 unsigned long long ssNetMs(void); /* (the host's) */
 
-enum { CUT, BACKLOG, BATCH, SLOW, REFUSED, REFUSED_TRY, REFUSED_BACK };
+enum { CUT, BACKLOG, BATCH, SLOW, REFUSED, REFUSED_TRY, REFUSED_BACK, SILENT, STILL, LEAVE, BACKGROUND, SUSPEND };
 enum { STANDS, HOST_OFF, PLAYER_OFF, PUBLIC }; /* what becomes of the yes: PUBLIC, the host's room opens to strangers */
 typedef struct Case {
     const char* name;
@@ -65,12 +65,31 @@ static const Case kCases[] = {
     /* ... the player doesn't allow Direct connection; the host's game stands still instead */
     {"refused_player_older_no_yes", 1, REFUSED, STANDS, PORT_DIRECT_ALL, PORT_DIRECT_OFF, 0},
     {"refused_player_older_host_still", 0, REFUSED, STANDS, PORT_DIRECT_ALL, PORT_DIRECT_ALL, 0},
+    /* (6 seconds of it: longer than a game that says no hello is waited for) */
+    {"refused_player_older_6s", 1, REFUSED, STANDS, PORT_DIRECT_ALL, PORT_DIRECT_ALL, 0},
     /* a hello the player turns down in the middle of a try, whose lines wait in a connection that stands still, their yes
-       taken back a moment ago: those must not leave with the last words */
+       taken back a moment ago: those must not leave with the last words (the player's game gives that connection up by
+       itself, and is told on its next) */
     {"refused_mid_try_player_off", 1, REFUSED_TRY, PLAYER_OFF, PORT_DIRECT_ALL, PORT_DIRECT_ALL, 0},
     /* the host's game goes and comes back as a newer version, the player's connection the same one, slow and with a try's
        address still in it: by the time the new hello is read that has left, and the last words go without it */
     {"refused_host_back_newer", 1, REFUSED_BACK, STANDS, PORT_DIRECT_ALL, PORT_DIRECT_ALL, 0},
+    /* a player who stepped away, their link in the room again and not a word on it: given up on as any silent one, not
+       kept for as long as they said */
+    {"silent_while_away", 1, SILENT, STANDS, PORT_DIRECT_ALL, PORT_DIRECT_ALL, 0},
+    /* a line given to a connection that stands still from there, and the yes taken back: the game plays on, leaves the
+       room, or its app goes to the background (the line moves again a second later), its connections closed too on iOS */
+    {"still_player_off", 1, STILL, PLAYER_OFF, PORT_DIRECT_ALL, PORT_DIRECT_ALL, 0},
+    {"still_host_off", 0, STILL, HOST_OFF, PORT_DIRECT_ALL, PORT_DIRECT_ALL, 0},
+    {"still_host_public", 0, STILL, PUBLIC, PORT_DIRECT_FRIENDS, PORT_DIRECT_FRIENDS, 0},
+    {"leave_player_off", 1, LEAVE, PLAYER_OFF, PORT_DIRECT_ALL, PORT_DIRECT_ALL, 0},
+    {"leave_host_off", 0, LEAVE, HOST_OFF, PORT_DIRECT_ALL, PORT_DIRECT_ALL, 0},
+    {"background_player_off", 1, BACKGROUND, PLAYER_OFF, PORT_DIRECT_ALL, PORT_DIRECT_ALL, 0},
+    {"background_host_off", 0, BACKGROUND, HOST_OFF, PORT_DIRECT_ALL, PORT_DIRECT_ALL, 0},
+    {"suspend_player_off", 1, SUSPEND, PLAYER_OFF, PORT_DIRECT_ALL, PORT_DIRECT_ALL, 0},
+    /* ... the yes stands: the last words go, that line with them */
+    {"leave_player_both", 1, LEAVE, STANDS, PORT_DIRECT_ALL, PORT_DIRECT_ALL, 1},
+    {"leave_host_both", 0, LEAVE, STANDS, PORT_DIRECT_ALL, PORT_DIRECT_ALL, 1},
 };
 static const Case* C;
 static const KeptSide* sSide[2];
@@ -158,6 +177,7 @@ static void empty(int side) {
 }
 int relayOpen(int side) {
     empty(side);
+    R[side].still = 0; /* (a connection of its own) */
     R[side].state = PORT_WS_OPENING;
     R[side].openAt = ssNetMs() + 30;
     return 1;
@@ -379,16 +399,17 @@ static int refusedCase(const char* name, unsigned seed) {
     unsigned frame = 0;
     const int s = C->side, atKey = seed % 3 == 0;
     unsigned long long key = 0;
+    const unsigned still = strstr(name, "_6s") != NULL ? 6000 : 300;
     int i, ok;
     R[0].later = R[1].later = 1;
-    while ((now = ssNetMs()) < sStart + 2500) {
+    while ((now = ssNetMs()) < sStart + 2200 + still) {
         frame++;
         relayRun(now);
         in = in == 0 && R[0].state == PORT_WS_OPEN && R[1].state == PORT_WS_OPEN ? now : in;
         key = key == 0 && R[s].keyAnswered ? now : key;
         for (i = 0; i < 2; i++) {
             const unsigned long long at = atKey ? key : in != 0 ? in + from : 0;
-            if (i != s || at == 0 || now < at || now > at + 300) {
+            if (i != s || at == 0 || now < at || now > at + still) {
                 sSide[i]->frame(frame);
             }
         }
@@ -407,6 +428,37 @@ static int refusedCase(const char* name, unsigned seed) {
     sSide[1]->stop();
     sSide[0]->stop();
     return ok ? 0 : 1;
+}
+
+/* the player's game stands still for good as it has answered the key round */
+static int silentCase(const char* name) {
+    unsigned long long now, key = 0;
+    unsigned frame = 0, agreed = 0, over = 0;
+    R[0].later = R[1].later = 1;
+    while ((now = ssNetMs()) < sStart + 20000 && (key == 0 || now < key + 10500)) {
+        frame++;
+        relayRun(now);
+        if (key == 0 && R[1].keyAnswered) {
+            key = now;
+            sSide[0]->away(2, 120);
+        }
+        sSide[0]->frame(frame);
+        if (key == 0) {
+            sSide[1]->frame(frame);
+        }
+        agreed |= key != 0 && sSide[0]->keyed();
+        over |= agreed && !sSide[0]->keyed();
+#ifdef _WIN32
+        Sleep(12);
+#else
+        usleep(12000);
+#endif
+    }
+    printf("%s %s: the key %s, the host %s\n", name, agreed && over ? "ok" : "FAILED", agreed ? "agreed" : "never agreed",
+           over ? "asked for it anew" : "waits for a word");
+    sSide[1]->stop();
+    sSide[0]->stop();
+    return agreed && over ? 0 : 1;
 }
 
 /* ... and in the middle of a session: the host's hello comes again as another version's */
@@ -447,6 +499,65 @@ static int refusedTry(const char* name) {
            sSide[1]->refused());
     sSide[1]->stop();
     sSide[0]->stop();
+    return ok ? 0 : 1;
+}
+
+/* a try's address in a connection that stands still, and what its player does then */
+static int stillCase(const char* name) {
+    const int s = C->side;
+    unsigned long long now, at = 0;
+    unsigned frame = 0;
+    int i, ok, waited = 0, stopped = 0, away = 0, named = 0, back = 0;
+    R[0].later = R[1].later = 1;
+    while ((now = ssNetMs()) < sStart + 6000) {
+        const Msg* m;
+        frame++;
+        if (at != 0 && now > at + 1000) {
+            R[s].still = 0;
+        }
+        relayRun(now);
+        for (i = 0; i < 2; i++) {
+            if ((i == s && stopped) || (i == s && away && now < at + 1200)) {
+                continue;
+            }
+            sSide[i]->frame(frame);
+            if (K.no[i]) {
+                K.no[i] = 0;
+                *(i == 0 ? &K.yes : &K.offered) = 0;
+            }
+        }
+        for (m = R[s].out; m != NULL && !waited; m = m->next) {
+            if (hasAddress(m->d, m->n)) {
+                waited = 1;
+                at = now;
+                R[s].still = 1;
+                named = sNamed[s];
+                yesGoes();
+                if (C->what == LEAVE) {
+                    sSide[s]->stop();
+                    stopped = 1;
+                } else if (C->what != STILL) {
+                    sSide[s]->background(C->what == SUSPEND);
+                    away = 1;
+                }
+                break;
+            }
+        }
+        back |= at != 0 && now > at + 1500 && sSide[s]->way() != 0;
+#ifdef _WIN32
+        Sleep(12);
+#else
+        usleep(12000);
+#endif
+    }
+    /* (playing on, the two are together again by a new connection) */
+    ok = sBad == 0 && waited && (C->way ? sNamed[s] > named : sNamed[s] == named) && (C->what != STILL || back);
+    printf("%s %s: %d bad, %d waited, addresses %d then %d, linked again %d\n", name, ok ? "ok" : "FAILED", sBad, waited, named,
+           sNamed[s], back);
+    if (!stopped) {
+        sSide[s]->stop();
+    }
+    sSide[!s]->stop();
     return ok ? 0 : 1;
 }
 
@@ -532,6 +643,12 @@ int main(int argc, char** argv) {
     }
     if (C->what == REFUSED_BACK) {
         return refusedBack(name);
+    }
+    if (C->what == SILENT) {
+        return silentCase(name);
+    }
+    if (C->what >= STILL) {
+        return stillCase(name);
     }
     end = sStart + (C->what == CUT ? 9000 : 7500);
     /* (a busy computer's frames are few, and what happens is counted in them: until there were enough) */

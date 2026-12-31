@@ -25,6 +25,9 @@ BOOL marioChkCtrl(void) { return TRUE; }
 s32 psndGetFlag(void) { return 0; }
 const char* portTr(const char* text) { return text; }
 int portLabOn(const char* id) { (void)id; return 1; }
+int portTripIndoors(void) { /* (nowhere in a house) */
+    return 0;
+}
 int portReplayActive(void) { return 0; }
 int portStateSyncOn(void) { return 0; }
 int portStateSyncHostWorld(void) { return 0; }

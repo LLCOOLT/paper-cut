@@ -1,0 +1,68 @@
+{
+ "desc": "A guest who joined from the title takes the room over as the host's game ends without a word: the room it hosts on from has its Save Block (the title's own file has none, and its mark stayed in the copy: no room of that adventure had one any more), and its save goes to the co-op copy",
+ "groups": [
+  "online",
+  "online_aurora"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "ui_shots": false,
+ "env": {
+  "TTYD_MAP": "gor_01,s_bero",
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_EXIT_FRAMES": 60000,
+  "TTYD_SET_lab_succession": "1"
+ },
+ "online": {
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 60000"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_SYNC_BACKGROUND_AT": "9000:0:crash"
+    },
+    "checked": false,
+    "exit": "any"
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait_seq 2 12000",
+     "wait_map gor_01 8000",
+     "wait_peer !here 60000",
+     "wait 6000",
+     "where mobjs",
+     "save",
+     "wait 300"
+    ],
+    "env": {
+     "TTYD_MAP": null,
+     "TTYD_TITLE_MENU": 1,
+     "TTYD_SYNC_SUCCESSION_WAIT": 3
+    },
+    "log_must": [
+     "off the title for the host's pick \\(into the host's game\\)",
+     "this game takes the room",
+     "handoff: a save: kept as this player's co-op copy of the room's adventure",
+     "where mobj \\d+: 'mobj_save'"
+    ],
+    "log_must_not": [
+     "\\] f[0-9]+ end: "
+    ]
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false,
+   "linked": false,
+   "names": false
+  },
+  "link": "relay"
+ },
+ "timeout": 600
+}

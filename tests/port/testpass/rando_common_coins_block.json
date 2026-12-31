@@ -1,0 +1,42 @@
+{
+ "desc": "Classic randomizer, Common blocks (GitHub #161): a ? block that holds the seed's 10 Coins gives ten, no junk key item",
+ "groups": [
+  "rando",
+  "rando_common",
+  "release"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "headless",
+ "user_files": [
+  "tests/port/testpass/modes/rando_common/randomizer.json"
+ ],
+ "env": {
+  "TTYD_MAP": "hei_06",
+  "TTYD_STORY": "20",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 6000
+ },
+ "input": [
+  "wait 120",
+  "press_until_control b 3000",
+  "wait 60",
+  "coins 0",
+  "mobj_hit mobj_hatenablk",
+  "wait 200",
+  "where coins",
+  "end"
+ ],
+ "log_must": [
+  "archipelago: \\w+: \\d+ placements",
+  "\\[input\\] where: map 'hei_06'.*coins 10,",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 180
+}

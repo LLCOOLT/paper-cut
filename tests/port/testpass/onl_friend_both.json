@@ -1,5 +1,5 @@
 {
- "desc": "Friends (onl-friend): both press Play with each other at the same time, 20 times: each time one is the host and the other the guest, in their own room; still one friend each at the end",
+ "desc": "Friends (onl-friend): both press Play with each other at the same moment, 12 times (TTYD_FRIEND_MEET keeps the two games' rounds in step: each round begins once both are out of the last one's room): each time one is the host and the other the guest, in their own room; still one friend each at the end",
  "groups": [
   "online"
  ],
@@ -25,7 +25,8 @@
     "backend": "headless",
     "env": {
      "TTYD_SYNC_PICK": 1,
-     "TTYD_FRIEND_AT": "1:add:2,1:until:1,1:leave,1:play:0,1:host,1:joined,1:until:1,1:leave,1:play:0,1:host,1:joined,1:until:1,1:leave,1:play:0,1:host,1:joined,1:until:1,1:leave,1:play:0,1:host,1:joined,1:until:1,1:leave,1:play:0,1:host,1:joined,1:until:1,1:leave,1:play:0,1:host,1:joined,1:until:1,1:leave,1:play:0,1:host,1:joined,1:until:1,1:leave,1:play:0,1:host,1:joined,1:until:1,1:leave,1:play:0,1:host,1:joined,1:until:1,1:leave,1:play:0,1:host,1:joined,1:until:1,1:leave,1:play:0,1:host,1:joined,1:until:1,1:leave,1:play:0,1:host,1:joined,1:until:1,1:leave,1:play:0,1:host,1:joined,1:until:1,1:leave,1:play:0,1:host,1:joined,1:until:1,1:leave,1:play:0,1:host,1:joined,1:until:1,1:leave,1:play:0,1:host,1:joined,1:until:1,1:leave,1:play:0,1:host,1:joined,1:until:1,1:leave,1:play:0,1:host,1:joined,1:until:1,1:leave,1:play:0,1:host,1:joined,1:until:1,1:leave,1:play:0,1:host,1:joined,1:until:1,1:leave,1:list"
+     "TTYD_FRIEND_AT": "1:add:2,1:until:1,1:meet,1:leave,1:out,1:meet,1:play:0,1:host,1:joined,1:until:1,1:meet,1:leave,1:out,1:meet,1:play:0,1:host,1:joined,1:until:1,1:meet,1:leave,1:out,1:meet,1:play:0,1:host,1:joined,1:until:1,1:meet,1:leave,1:out,1:meet,1:play:0,1:host,1:joined,1:until:1,1:meet,1:leave,1:out,1:meet,1:play:0,1:host,1:joined,1:until:1,1:meet,1:leave,1:out,1:meet,1:play:0,1:host,1:joined,1:until:1,1:meet,1:leave,1:out,1:meet,1:play:0,1:host,1:joined,1:until:1,1:meet,1:leave,1:out,1:meet,1:play:0,1:host,1:joined,1:until:1,1:meet,1:leave,1:out,1:meet,1:play:0,1:host,1:joined,1:until:1,1:meet,1:leave,1:out,1:meet,1:play:0,1:host,1:joined,1:until:1,1:meet,1:leave,1:out,1:meet,1:play:0,1:host,1:joined,1:until:1,1:meet,1:leave,1:out,1:meet,1:play:0,1:host,1:joined,1:until:1,1:meet,1:leave,1:list",
+     "TTYD_FRIEND_MEET": "{out}/meet.txt|{out}/../guest/meet.txt"
     },
     "input": [
      "wait 59700"
@@ -36,14 +37,22 @@
     "log_must_not": [
      "\\[flows\\] FAIL",
      "\\[friends\\].*Test (Host|Guest)"
+    ],
+    "log_count": [
+     {
+      "rx": "\\[friends\\] test: joined: done",
+      "min": 12,
+      "max": 12
+     }
     ]
    },
    {
     "role": "guest",
     "backend": "headless",
     "env": {
-     "TTYD_FRIEND_AT": "1:until:1,1:leave,1:play:0,1:host,1:joined,1:until:1,1:leave,1:play:0,1:host,1:joined,1:until:1,1:leave,1:play:0,1:host,1:joined,1:until:1,1:leave,1:play:0,1:host,1:joined,1:until:1,1:leave,1:play:0,1:host,1:joined,1:until:1,1:leave,1:play:0,1:host,1:joined,1:until:1,1:leave,1:play:0,1:host,1:joined,1:until:1,1:leave,1:play:0,1:host,1:joined,1:until:1,1:leave,1:play:0,1:host,1:joined,1:until:1,1:leave,1:play:0,1:host,1:joined,1:until:1,1:leave,1:play:0,1:host,1:joined,1:until:1,1:leave,1:play:0,1:host,1:joined,1:until:1,1:leave,1:play:0,1:host,1:joined,1:until:1,1:leave,1:play:0,1:host,1:joined,1:until:1,1:leave,1:play:0,1:host,1:joined,1:until:1,1:leave,1:play:0,1:host,1:joined,1:until:1,1:leave,1:play:0,1:host,1:joined,1:until:1,1:leave,1:play:0,1:host,1:joined,1:until:1,1:leave,1:play:0,1:host,1:joined,1:until:1,1:leave,1:play:0,1:host,1:joined,1:until:1,1:leave,1:list",
-     "TTYD_FIELD_ASK": "yes"
+     "TTYD_FRIEND_AT": "1:until:1,1:meet,1:leave,1:out,1:meet,1:play:0,1:host,1:joined,1:until:1,1:meet,1:leave,1:out,1:meet,1:play:0,1:host,1:joined,1:until:1,1:meet,1:leave,1:out,1:meet,1:play:0,1:host,1:joined,1:until:1,1:meet,1:leave,1:out,1:meet,1:play:0,1:host,1:joined,1:until:1,1:meet,1:leave,1:out,1:meet,1:play:0,1:host,1:joined,1:until:1,1:meet,1:leave,1:out,1:meet,1:play:0,1:host,1:joined,1:until:1,1:meet,1:leave,1:out,1:meet,1:play:0,1:host,1:joined,1:until:1,1:meet,1:leave,1:out,1:meet,1:play:0,1:host,1:joined,1:until:1,1:meet,1:leave,1:out,1:meet,1:play:0,1:host,1:joined,1:until:1,1:meet,1:leave,1:out,1:meet,1:play:0,1:host,1:joined,1:until:1,1:meet,1:leave,1:out,1:meet,1:play:0,1:host,1:joined,1:until:1,1:meet,1:leave,1:out,1:meet,1:play:0,1:host,1:joined,1:until:1,1:meet,1:leave,1:list",
+     "TTYD_FIELD_ASK": "yes",
+     "TTYD_FRIEND_MEET": "{out}/meet.txt|{out}/../host/meet.txt"
     },
     "input": [
      "wait 59700"
@@ -54,6 +63,13 @@
     "log_must_not": [
      "\\[flows\\] FAIL",
      "\\[friends\\].*Test (Host|Guest)"
+    ],
+    "log_count": [
+     {
+      "rx": "\\[friends\\] test: joined: done",
+      "min": 12,
+      "max": 12
+     }
     ]
    }
   ]

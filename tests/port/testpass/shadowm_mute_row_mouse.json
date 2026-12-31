@@ -1,0 +1,64 @@
+{
+ "desc": "Settings > Audio > Volume > Mute Mario in chapter 4, by the mouse alone: a click on its row turns it on (saved)",
+ "groups": [
+  "shadowm",
+  "audio"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "24",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_WINDOW_SIZE": "1280x720",
+  "TTYD_PAUSE_ROW": "Audio/Volume/Mute Mario in chapter 4"
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "aspect_ratio": 2
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "wait 180",
+  "dev click 0.5 0.62 right",
+  "dev wait 30",
+  "dev ifnot menu then click 0.5 0.62 right",
+  "dev until menu 120",
+  "dev wait 40",
+  "dev click tab:settings",
+  "dev wait 80",
+  "dev click tab:settings",
+  "dev wait 60",
+  "dev click row:Mute_Mario_in_chapter_4",
+  "dev wait 60",
+  "shot row",
+  "end"
+ ],
+ "expect_shots": [
+  "row"
+ ],
+ "log_must": [
+  "^\\[pause\\] set Mute Mario in chapter 4: ",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "STUCK",
+  "^\\[flows\\] FAIL",
+  "\\[input\\] FAIL"
+ ],
+ "file_must": {
+  "user/settings.txt": [
+   "(?m)^mute_mario_ch4=1$"
+  ]
+ },
+ "timeout": 300,
+ "transition_exempt": "menus only"
+}

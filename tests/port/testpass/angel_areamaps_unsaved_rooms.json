@@ -1,0 +1,84 @@
+{
+ "desc": "A map record's copy written at every save (its line \"s 1\") is still all a load of the file reads: places seen after the save, then lost with a Game Over, aren't the file's",
+ "groups": [
+  "records",
+  "player_reports"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 30000
+ },
+ "settings": {
+  "skip_intro": 1,
+  "achievements": 1
+ },
+ "input": [
+  "wait_seq 1 4800",
+  "press_until_seq start 6 1200",
+  "wait 420",
+  "press a",
+  "wait 90",
+  "press a",
+  "wait_seq 2 3000",
+  "until map ready 1800",
+  "wait 200",
+  "end"
+ ],
+ "log_must": [
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\[input\\] FAIL",
+  "OSPanic",
+  "\\*\\*\\* crash"
+ ],
+ "timeout": 600,
+ "user_gen": [
+  {
+   "script": "tools/port/full_run_card.py",
+   "args": [
+    "92_ending"
+   ],
+   "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+  },
+  {
+   "script": "tools/port/achv_record.py",
+   "args": [
+    "name=A",
+    "s 1",
+    "v gor_01",
+    "m gor_01"
+   ],
+   "dest": "AreaMaps/G8ME01/file1.saved.txt"
+  },
+  {
+   "script": "tools/port/achv_record.py",
+   "args": [
+    "name=A",
+    "v gor_01",
+    "v muj_01",
+    "v jin_00",
+    "m gor_01",
+    "m muj_01",
+    "m jin_00"
+   ],
+   "dest": "AreaMaps/G8ME01/file1.txt"
+  }
+ ],
+ "file_must": {
+  "user/AreaMaps/G8ME01/file1.txt": [
+   "(?m)^m gor_01\\r?$"
+  ]
+ },
+ "file_must_not": {
+  "user/AreaMaps/G8ME01/file1.txt": [
+   "muj_01",
+   "jin_00"
+  ]
+ }
+}

@@ -37,7 +37,7 @@ unsigned portFilePlayNumber(void) { return sNumber; }
 int portFileCopy(void) { return sCopy; }
 void portFileInPlayNamed(const char* name) { (void)name; }
 void portFileInPlayCopy(int copy) { sCopyNext = copy; }
-long long portLockstepClock(void) { return sClock; }
+long long portCalendarClock(void) { return sClock; }
 const char* portSettingsUserPath(void) { return sUser; }
 int portFriendsRoomName(const char* code, char* out, size_t size) {
     return strcmp(code, "FRND") == 0 ? snprintf(out, size, "friend-0123456789") : 0;

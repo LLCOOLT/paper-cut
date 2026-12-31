@@ -58,6 +58,7 @@
  ],
  "log_must_not": [
   "\\[choice\\] remake frame x .*TOO WIDE",
+  "\\[choice\\] cancel row's letters .*ON THEM",
   "\\[input\\] FAIL"
  ]
 }

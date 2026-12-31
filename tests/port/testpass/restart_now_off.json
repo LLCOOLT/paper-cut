@@ -1,0 +1,77 @@
+{
+ "desc": "Restart now (the Start menu's Settings key, shown once a setting changed there waits for the next start) with quick resume turned off: the row says it brings him back, and it does. His place is written for this one restart (it was dropped, with everything since the last save); the program started loads it: 654 coins, in Rogueport",
+ "groups": [
+  "saves",
+  "resume",
+  "restart_keeps"
+ ],
+ "user_files": [
+  "tests/port/upgrade/0.4.1/card1.gci>USA/Card A/01-G8ME-mariost_save_file.gci"
+ ],
+ "settings": {
+  "quick_resume": 0
+ },
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "160",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_RESTART_WAIT": 1,
+  "TTYD_PAUSE_ROW": "Extras/Restored content/Rogueport's chalk outline|Restart now",
+  "TTYD_RESTART_SET": "TTYD_INPUT={repo}/tests/port/input/restart_where.txt",
+  "TTYD_EXIT_FRAMES": 12000
+ },
+ "input": [
+  "wait 300",
+  "save",
+  "wait 60",
+  "coins 654",
+  "wait 300",
+  "press start",
+  "wait 60",
+  "press_until_tab right settings 600",
+  "wait 20",
+  "press a",
+  "wait 90",
+  "press right",
+  "wait 40",
+  "back",
+  "wait 30",
+  "back",
+  "wait 30",
+  "back",
+  "wait 30",
+  "back",
+  "wait 90",
+  "press start",
+  "wait 60",
+  "press_until_tab right settings 600",
+  "wait 20",
+  "press a",
+  "wait 60",
+  "shot row",
+  "press a",
+  "wait 20",
+  "press a",
+  "wait 600",
+  "end"
+ ],
+ "expect_shots": [
+  "row"
+ ],
+ "log_must": [
+  "^\\[pause\\] Rogueport's chalk outline: applies from the next start$",
+  "\\[pause\\] row 'Restart now': the cursor on it",
+  "^\\[restart\\] quick resume is off: where the player is was written for this restart",
+  "(?s)^\\[restart\\] for the next program: TTYD_INPUT=.*^\\[warp\\] save resume_G8ME01\\.gci .*as file 1.*^\\[input\\] where: map 'gor_01'.*coins 654,",
+  "^\\[restart\\] the program started ended \\(0\\)"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "^\\[restart\\] not restarted"
+ ],
+ "timeout": 300,
+ "versions": [
+  "us"
+ ],
+ "new": true
+}

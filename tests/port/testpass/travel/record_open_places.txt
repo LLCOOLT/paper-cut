@@ -1,0 +1,33 @@
+name=Mario
+v gor_01
+m gor_01
+e gor_01 e_bero
+w gor_01 e_bero
+v tik_01
+m tik_01
+e tik_01 w_bero
+w tik_01 w_bero
+v hei_00
+m hei_00
+e hei_00 e_bero
+w hei_00 e_bero
+v nok_00
+m nok_00
+e nok_00 w_bero
+w nok_00 w_bero
+v gon_00
+m gon_00
+e gon_00 w_bero
+w gon_00 w_bero
+v win_00
+m win_00
+e win_00 w_bero
+w win_00 w_bero
+v bom_00
+m bom_00
+e bom_00 w_bero
+w bom_00 w_bero
+v bom_02
+m bom_02
+e bom_02 w_bero
+w bom_02 w_bero

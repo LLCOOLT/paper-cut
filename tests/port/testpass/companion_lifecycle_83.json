@@ -145,6 +145,7 @@
   "press_until_control b 1500",
   "wait 60",
   "companion shot c01_after",
+  "wait 30",
   "where",
   "end"
  ],

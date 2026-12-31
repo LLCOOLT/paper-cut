@@ -1,0 +1,85 @@
+{
+ "desc": "Three in a room where each plays their own game: the host, on a slow device (every picture takes 40 ms more, on the real clock), starts a raid; a guest is in the boss's room at once, the third stands in the Start menu and doesn't come. The host's 15 seconds are its own frames, some 40 seconds here: the guest waits for it and has the host's fight. Before, it began a fight of its own after 25 seconds and the host was taken into that",
+ "groups": [
+  "online",
+  "online_aurora"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_GOD": 1,
+  "TTYD_GOD_POWER": 60,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_LABS": "online_own,online_party,raid_v2",
+  "TTYD_SET_lab_online_own": "1",
+  "TTYD_RESULTS_PICK": "leave",
+  "TTYD_EXIT_FRAMES": 14000,
+  "TTYD_FAST": null
+ },
+ "online": {
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait_peer here2 9000",
+     "wait 600",
+     "together raid",
+     "wait_seq 4 9000",
+     "wait_seq 2 9000",
+     "wait 200"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": -1,
+     "TTYD_TEST_RENDER_DELAY_MS": "40"
+    },
+    "log_must": [
+     "raid: started here",
+     "not in the boss's room after 15 s: starting without them",
+     "^\\[raid\\] won: week"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait_peer here 9000",
+     "wait_seq 4 12000",
+     "wait_seq 2 9000",
+     "wait 600"
+    ],
+    "log_must": [
+     "\\[raid\\] the host started one: joining",
+     "the shared battle begins \\(player 2",
+     "^\\[raid\\] won: week"
+    ],
+    "log_must_not": [
+     "no invitation to the host's fight after 25 s"
+    ]
+   },
+   {
+    "role": "guest2",
+    "input": [
+     "wait_peer here2 9000",
+     "wait 200",
+     "press start",
+     "wait 6000"
+    ],
+    "log_must": [
+     "raid: the host started one"
+    ],
+    "log_must_not": [
+     "\\[raid\\] the host started one: joining"
+    ]
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false
+  }
+ },
+ "timeout": 900
+}

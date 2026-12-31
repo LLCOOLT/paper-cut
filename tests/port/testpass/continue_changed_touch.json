@@ -1,5 +1,5 @@
 {
- "desc": "The same question over the title answered by touch alone, on a phone held sideways: a finger beside it does nothing in the game, one on its button answers it, and that tap doesn't press the title's Start or a control under the window",
+ "desc": "The same question over the title answered by touch alone, on a phone held sideways: a finger beside it does nothing in the game, one on its button answers it, and that tap doesn't press the title's Start or a control under the window. The question is in the game's window and font, its two keys a finger high (7 mm) with room between",
  "groups": [
   "saves",
   "save_safety",
@@ -49,6 +49,7 @@
  "log_must": [
   "^\\[resume\\] G8ME01's file 1 on the card is another save",
   "^\\[warp\\] asked: quick resume's save, or file 1 as usual",
+  "^\\[warp\\] the question's keys: each (9|[12]\\d)% of the screen's height, [2-9]% apart",
   "^\\[warp\\] answered: the save as usual",
   "^\\[input\\] frame \\d+: reached after [01] frames"
  ],

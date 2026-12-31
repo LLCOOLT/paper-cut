@@ -28,7 +28,7 @@
   "TTYD_BADGES": "0x13B,0x13C,0x13D,0x13E,0x13F,0x1A0,0x1A1,0x1A2,0x1A3,0x1A4",
   "TTYD_EXIT_FRAMES": 13000,
   "TTYD_PM64_ROM": "{pm64rom}",
-  "TTYD_PM64_SFX_DUMP": "{out}|LIFE_SHROOM_CHIME,SLIDE_WHISTLE_OUT,HIT_WHACKA,PLANTS_BELL,YOSHI"
+  "TTYD_PM64_SFX_DUMP": "{out}|BADGE_FX_CHIME,BADGE_FX_WHISTLE,BADGE_FX_BUMP,BADGE_FX_BELL,BADGE_FX_YOSHI"
  },
  "settings": {
   "music_volume": 0,
@@ -57,11 +57,11 @@
   "attack_fx": {
    "min_hits": 12,
    "heard": {
-    "LIFE_SHROOM_CHIME": 1,
-    "SLIDE_WHISTLE_OUT": 1,
-    "HIT_WHACKA": 1,
-    "PLANTS_BELL": 1,
-    "YOSHI": 1
+    "BADGE_FX_CHIME": 1,
+    "BADGE_FX_WHISTLE": 1,
+    "BADGE_FX_BUMP": 1,
+    "BADGE_FX_BELL": 1,
+    "BADGE_FX_YOSHI": 1
    },
    "ttyd": [
     0.25,

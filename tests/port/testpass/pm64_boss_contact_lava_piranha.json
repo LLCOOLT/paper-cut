@@ -1,5 +1,5 @@
 {
- "desc": "Paper Mario 64's bosses touched where they're drawn (lava_piranha), as spmb_contact_ltype: its move sweep (pm64_bossfx_sweep_lava_piranha) with Mario's jumps and hammers played on it in turn. Must: none THROUGH it or SHORT of it, its shadow about its size",
+ "desc": "Paper Mario 64's bosses touched where they're drawn (lava_piranha), as spmb_contact_ltype: its move sweep (pm64_bossfx_sweep_lava_piranha) with Mario's jumps and hammers played on it in turn. Must: jumps come down on the middle of the head as drawn; none THROUGH it or SHORT of it, its shadow about its size",
  "groups": [
   "pm64_bosses",
   "boss_contact"
@@ -33,12 +33,14 @@
  ],
  "log_must": [
   "^\\[contact\\] .*: jump by kind .*: OK$",
-  "^\\[contact\\] .*: its shadow .*: OK$"
+  "^\\[contact\\] .*: its shadow .*: OK$",
+  "^\\[contact\\] .*: a jump by kind .*: ON ITS HEAD$"
  ],
  "log_must_not": [
   "OSPanic",
   "\\*\\*\\* crash",
-  "^\\[contact\\] .*: (THROUGH|SHORT|OVERSIZED|SMALL)$"
+  "^\\[contact\\] .*: (THROUGH|SHORT|OVERSIZED|SMALL)$",
+  "BESIDE ITS HEAD"
  ],
  "new": true,
  "timeout": 2700

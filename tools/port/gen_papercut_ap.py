@@ -224,7 +224,8 @@ def named_rows(src, struct_pattern, table_pattern, what, want):
 
 def achievements():
     src = strip_comments(read("port/src/common/achievements_pc.c"))
-    want = {"num": INT, "slug": STRING, "name": STRING, "note": STRING, "kind": "K_*", "a": None, "cat": "C_*"}
+    want = {"num": INT, "type": "T_*", "slug": STRING, "name": STRING, "note": STRING, "kind": "K_*", "a": None,
+            "cat": "C_*"}
     out, nums, slugs = [], set(), set()
     for r, f in enumerate(named_rows(src, r"typedef struct Achievement\s*\{", r"static const Achievement kList\[\]\s*=",
                                      "achievements_pc.c kList", want)):
@@ -243,7 +244,7 @@ def achievements():
         out.append({
             "id": slug, "num": num, "name": cstring(f["name"]), "note": cstring(f["note"]), "kind": f["kind"].strip(),
             "a": f["a"].strip(), "key": cstring(f.get("key", "NULL")), "b": f.get("b", "0").strip(),
-            "cat": f["cat"].strip(), "flags": flags, "lab": cstring(lab) if lab is not None else None,
+            "cat": f["cat"].strip(), "type": f["type"].strip(), "flags": flags, "lab": cstring(lab) if lab is not None else None,
         })
     return out
 
@@ -315,15 +316,41 @@ LONG_IDS = {"level_50", "level_99", "coins_10000", "coins_spent", "photo_25", "d
 # earned only on another kind of file than the slot's (a randomizer file, a hardcore one, Master Quest's, a quick
 # start's): never in the world
 OTHER_FILE_IDS = {"rando_file", "rando_3", "rando_7", "rando_everything", "hardcore_ch1", "hardcore_game",
-                  "mq_chapter", "mq_done", "quick_start_ch1", "legend_story"}
-# an achievement earned in a mode with no Lab of its own (its counter is the mode's): the mode it needs (kModes' id)
+                  "mq_chapter", "mq_done", "quick_start_ch1", "legend_story",
+                  "pm64_boss_goomba_king"}
+# checks a file can lose for good, besides the achievements' own missable type (T_MISS): the challenge seals, each
+# held from a chapter's start or the new game (Chapter select gives none). They keep their rows and ids, so a room
+# made with an older world still gets them; a new world leaves them out ("missable" in data.json, read by
+# papercut/__init__.py), as another player's needed item could lie there and nobody could fetch it
+MISSABLE_IDS = {"seal_chapter", "seal_chapters_all", "seal_boss", "seal_story"}
+# an achievement earned in a mode with no Lab of its own (its counter is the mode's): the mode it needs (kModes' id),
+# or the modes, all of them
 MODE_OF_ACHIEVEMENT = [
     (r"tower_", "paper_tower"), (r"bossrush_", "boss_rush"), (r"glitz_10$", "endless_pit"),
-    (r"refight_", "refights"), (r"chapter_replay$", "chapters"), (r"remix_", "remix"), (r"daily_(done|7)$",
-                                                                                         "daily_seed"),
+    (r"refight_", "refights"), (r"chapter_replay$", "chapters"), (r"remix_chapter$", ("remix", "chapters")),
+    (r"remix_", "remix"), (r"daily_(done|7)$", "daily_seed"),
     (r"card_", "cards"), (r"cards_won$", "cards"), (r"trophy_", "trophy_room"), (r"pitcoop_", "pit_coop"),
     (r"raid_", "raid"), (r"versus_", "versus"), (r"quiz_", "quiz"), (r"bingo_", "bingo"),
+    # (a chapter of the story, or its boss, played in some way: the story gives eight, and once they were played another
+    # way only Chapter select gives them again)
+    (r"(luigi|peach|bowser|cool|coop|brothers)_chapter$|playas_all$|luigi_three$|luigi_partner$|boss_flawless$",
+     "chapters"),
+    (r"pm64_rush$", "boss_rush"), (r"party_all$", ("versus", "raid", "boss_rush", "quiz", "cards", "bingo")),
 ]
+# the modes', the multiplayer and the Paper Mario 64 achievements that need no item: each one looked at, none earned in
+# a mode an item opens. A new one with no need of its own stops the script until it is looked at too: a check the logic
+# takes for open that isn't can hold the very item that opens it
+NO_ITEM_NEEDED = {
+    "photo_first", "photo_25", "skips_50", "parlor_gold", "zess_orders_10", "photo_jobs_all", "wanted_all",
+    "online_coop", "online_four", "online_guest", "coop_copy", "coop_four", "lent_partner", "crowd_throw", "crowd_10", "emotes_all", "whos_who", "team_bonus",
+    "team_bonus_10",
+    # (his bosses stand in the story's world and on Rogueport's board too, not in the refights and the rush alone)
+    "pm64_boss_jr_troopa", "pm64_boss_koopa_bros", "pm64_boss_tutankoopa", "pm64_boss_tubba",
+    "pm64_boss_general_guy", "pm64_boss_lava_piranha", "pm64_boss_huff", "pm64_boss_crystal_king",
+    "pm64_boss_kammy", "pm64_boss_bowser", "pm64_bosses_all", "pm64_dish_first", "pm64_dishes_all",
+    "pm64_rowf_all", "pm64_foes_20", "pm64_foes_all", "pm64_spirit", "pm64_spirits_all", "pm64_save",
+    "pm64_dojo_first", "pm64_dojo_diploma",
+}
 
 
 def chapter_of_story(value):
@@ -408,9 +435,14 @@ def build():
     item(KIND_COINS, 10, "10 Coins", "filler", "Filler", "10")
 
     label_of = {m["id"]: m["label"] for m in mode_rows}
-    for pattern, mid in MODE_OF_ACHIEVEMENT:
-        if mid not in label_of:
-            raise SystemExit("gen_papercut_ap: MODE_OF_ACHIEVEMENT names no mode: " + mid)
+    for pattern, mids in MODE_OF_ACHIEVEMENT:
+        for mid in (mids,) if isinstance(mids, str) else mids:
+            if mid not in label_of:
+                raise SystemExit("gen_papercut_ap: MODE_OF_ACHIEVEMENT names no mode: " + mid)
+    slugs = {a["id"] for a in ach}
+    for named in (MISSABLE_IDS, NO_ITEM_NEEDED):
+        if named - slugs:
+            raise SystemExit("gen_papercut_ap: no such achievement: " + ", ".join(sorted(named - slugs)))
     partner_of = {p["name"].lower(): p["name"] for p in partners}
 
     locations = []
@@ -424,16 +456,15 @@ def build():
             ch = chapter_of_story(a["a"])
             if ch is not None and ch > 0:
                 region = "Chapter %d done" % ch
-        mode = None
+        in_modes = ()
         if a["lab"] and a["lab"] in mode_of_lab:
-            mode = mode_of_lab[a["lab"]]
+            in_modes = (mode_of_lab[a["lab"]],)
         elif a["lab"] and a["lab"] in label_of:
-            mode = a["lab"]
-        for pattern, mid in MODE_OF_ACHIEVEMENT:
-            if mode is None and re.match(pattern, a["id"]):
-                mode = mid
-        if mode is not None:
-            needs.append("Mode: " + label_of[mode])
+            in_modes = (a["lab"],)
+        for pattern, mids in MODE_OF_ACHIEVEMENT:
+            if not in_modes and re.match(pattern, a["id"]):
+                in_modes = (mids,) if isinstance(mids, str) else mids
+        needs += ["Mode: " + label_of[mid] for mid in in_modes]
         m = re.match(r"pm64_(?:move_)?([a-z]+)$", a["id"])
         if m and m.group(1) in partner_of:
             needs.append("PM64 partner: " + partner_of[m.group(1)])
@@ -441,12 +472,19 @@ def build():
             needs += ["PM64 partner: " + p["name"] for p in partners]
         if a["lab"] == "spm_pixls":
             needs_any += ["Pixl: " + p["name"] for p in pixl_rows]
+        if a["cat"] in ("C_MODES", "C_MULTI", "C_PM64") and not needs and not needs_any and \
+                a["id"] not in NO_ITEM_NEEDED:
+            raise SystemExit("gen_papercut_ap: achievement %s needs no item, and nobody looked: name its mode in "
+                             "MODE_OF_ACHIEVEMENT, or add it to NO_ITEM_NEEDED" % a["id"])
+        missable = a["type"] == "T_MISS" or a["id"] in MISSABLE_IDS
+        if a["id"].startswith("seal_") and not missable:
+            raise SystemExit("gen_papercut_ap: %s is a challenge seal: MISSABLE_IDS doesn't have it" % a["id"])
         locations.append({
             "kind": LOC_ACHIEVEMENT, "index": i, "tag": a["id"], "name": a["name"],
             "note": a["note"], "region": region, "needs": needs, "needs_any": needs_any, "category": a["cat"],
             "pm64": "F_PM64" in flags or a["cat"] == "C_PM64", "spm": "F_SPM" in flags,
             "secret": "F_SECRET" in flags, "multiplayer": a["cat"] == "C_MULTI",
-            "long": a["kind"] in LONG_KINDS or a["id"] in LONG_IDS, "lab": a["lab"],
+            "long": a["kind"] in LONG_KINDS or a["id"] in LONG_IDS, "missable": missable, "lab": a["lab"],
         })
     for p in places:
         if p["map"] == "dig_00":
@@ -456,7 +494,7 @@ def build():
             "kind": LOC_SPECIAL, "index": p["index"], "tag": str(p["index"]), "name": "Visit " + p["name"],
             "note": "", "region": "Chapter %d done" % ch if ch else "Anywhere",
             "needs": ["Special place: " + p["name"]], "needs_any": [], "category": "C_EXPLORE", "pm64": False, "spm": False,
-            "secret": False, "multiplayer": False, "long": False, "lab": None,
+            "secret": False, "multiplayer": False, "long": False, "missable": False, "lab": None,
         })
     return items, locations
 

@@ -1,0 +1,58 @@
+{
+ "desc": "The graphics device lost with Quick resume off, after a Practice jump (no snapshots of a jumped game) and a save of file 1 in Petal Meadows: the program started again has that save, never the snapshot from Rogueport from before it, whose play then went over the newer save",
+ "groups": [
+  "gpu",
+  "platform",
+  "recovery",
+  "release"
+ ],
+ "versions": [
+  "us"
+ ],
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "160",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 60000,
+  "TTYD_GPU_LOSE_AT": "15000",
+  "TTYD_RESTART_WAIT": 1,
+  "TTYD_RESTART_SET": "TTYD_EXIT_FRAMES=3000"
+ },
+ "settings": {
+  "quick_resume": 0
+ },
+ "log_must": [
+  "^\\[resume\\] snapshot in gor_01 ",
+  "^\\[resume\\] practice changes: no snapshot until a file is loaded",
+  "^\\[gpu lost\\] 1 in a row, the game's place kept: starting again",
+  "^\\[resume\\] written: hei_00, file 1",
+  "(?s)^\\[restart\\] [^\\n]*\\(quick resume\\).*\\[resume\\] snapshot in hei_00",
+  "^\\[restart\\] the program started ended \\(0\\)"
+ ],
+ "log_must_not": [
+  "FATAL",
+  "\\*\\*\\* crash",
+  "^\\[restart\\] .*this window kept",
+  "quick resume's save not loaded by itself",
+  "^\\[resume\\] written: gor_01"
+ ],
+ "file_must": {
+  "user/settings.txt": [
+   "quick_resume=0"
+  ]
+ },
+ "timeout": 600,
+ "new": true,
+ "user_files": [
+  "tests/port/upgrade/0.4.1/card1.gci>USA/Card A/01-G8ME-mariost_save_file.gci"
+ ],
+ "input": [
+  "wait 120",
+  "practice jump 1",
+  "press_until_map a hei_00 12000",
+  "press_until_control a 9000",
+  "wait 120",
+  "save",
+  "wait 50000"
+ ]
+}

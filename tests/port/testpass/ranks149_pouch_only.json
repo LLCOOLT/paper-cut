@@ -11,7 +11,7 @@
  "new": true,
  "env": {
   "TTYD_MAP": "gor_02",
-  "TTYD_STORY": 260,
+  "TTYD_STORY": 273,
   "TTYD_PARTY": "1,3",
   "TTYD_PARTY_RANK": 1,
   "TTYD_GSWF": "5554,5555,5556,5557,5558,5561",

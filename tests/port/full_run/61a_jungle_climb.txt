@@ -61,6 +61,8 @@ press_until_control b 3000
 # ride and the flutters again, with no foe there now
 unless mario x<-90; party 4
 unless mario x<-90; wait 40
+hands unless mario x<-90; walk_to 165 0 200     # (the walk to 140 from the east, as the first time: from the west he
+#hands stops 20 short of there, and the ride goes off pCube3's edge before the flutter)
 unless mario x<-90; walk_to 140 0 200
 unless mario x<-90; stick -127 0 2
 unless mario x<-90; press x
@@ -70,6 +72,8 @@ unless mario x<-90; stick -127 0 60 a
 unless mario x<-90; stick -127 0 3
 unless mario x<-90; stick -127 0 70 a
 unless mario x<-90; wait 10
+hands unless control; swap        # off his back after a second ride (swap_to waits for a Mario on foot)
+hands unless control; wait 40
 swap_to 6 600
 walk_to -284 -5 400              # against the west step (pCube2's 150 part, x -350..-290)
 stick -127 0 4

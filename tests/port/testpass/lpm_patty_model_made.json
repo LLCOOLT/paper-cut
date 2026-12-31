@@ -13,7 +13,7 @@
  "backend": "headless",
  "input": "tests/port/input/wait.txt",
  "log_must": [
-  "^luigi: Patty's model made from the disc: 45 animations, every one checked"
+  "^luigi: Patty's model made from the disc: 60 animations, every one checked"
  ],
  "log_must_not": [
   "^luigi: .* isn't the file Patty's recipe fits",

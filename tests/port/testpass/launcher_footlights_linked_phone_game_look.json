@@ -1,5 +1,5 @@
 {
- "desc": "launcher_footlights in the game look (its art from the disc), a phone held sideways (touch sizes, 1170x540), with the tester's other games added one after another with Add a game (a Paper Mario ROM, Super Paper Mario as Dolphin extracted it, the remake's folder: each known by its contents and linked by its own link): the right wing says Linked for all three",
+ "desc": "launcher_footlights in the game look (its art from the disc), a phone held sideways (touch sizes, 1170x540), with the tester's other games added one after another with Add a game (a Paper Mario ROM, Super Paper Mario as Dolphin extracted it, the remake's folder: each known by its contents and linked by its own link): the right wing says Linked for all three (the ROM last: its reading goes on behind the page, and the next game added before it is done takes the place of its sentence; the still 10 s after it)",
  "groups": [
   "menus",
   "launcher",
@@ -19,9 +19,9 @@
   "TTYD_LAUNCHER_STILL": 1,
   "TTYD_LAUNCHER_SHOT_EXIT": 1,
   "TTYD_EXIT_FRAMES": 120,
-  "TTYD_LAUNCHER_ADD": "2:{iso}|3:{pm64rom}|4:{spmdisc}|5:{remakedir}",
+  "TTYD_LAUNCHER_ADD": "2:{iso}|3:{spmdisc}|5:{remakedir}|9:{pm64rom}",
   "TTYD_PM64_ASK_ANSWER": "no",
-  "TTYD_LAUNCHER_SHOT": "9:footlights_linked_phone_game_look",
+  "TTYD_LAUNCHER_SHOT": "19:footlights_linked_phone_game_look",
   "TTYD_LAUNCHER_TOUCH": 1
  },
  "expect_shots": [

@@ -1,0 +1,79 @@
+{
+ "desc": "Player report (achievements and visited places gone after an update): 0.6.0's autosave left the map record's copy of the save (file<N>.saved.txt) as of the last Save Block. The first load from the file select after the update read that copy and wrote it over the whole record. A copy without the line \"s 1\" has the whole record's places added now",
+ "groups": [
+  "records",
+  "player_reports"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 30000
+ },
+ "settings": {
+  "skip_intro": 1,
+  "achievements": 1
+ },
+ "input": [
+  "wait_seq 1 4800",
+  "press_until_seq start 6 1200",
+  "wait 420",
+  "press a",
+  "wait 90",
+  "press a",
+  "wait_seq 2 3000",
+  "until map ready 1800",
+  "wait 200",
+  "end"
+ ],
+ "log_must": [
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\[input\\] FAIL",
+  "OSPanic",
+  "\\*\\*\\* crash"
+ ],
+ "timeout": 600,
+ "user_gen": [
+  {
+   "script": "tools/port/full_run_card.py",
+   "args": [
+    "92_ending"
+   ],
+   "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+  },
+  {
+   "script": "tools/port/achv_record.py",
+   "args": [
+    "name=A",
+    "v gor_01",
+    "m gor_01"
+   ],
+   "dest": "AreaMaps/G8ME01/file1.saved.txt"
+  },
+  {
+   "script": "tools/port/achv_record.py",
+   "args": [
+    "name=A",
+    "v gor_01",
+    "v muj_01",
+    "v jin_00",
+    "m gor_01",
+    "m muj_01",
+    "m jin_00"
+   ],
+   "dest": "AreaMaps/G8ME01/file1.txt"
+  }
+ ],
+ "file_must": {
+  "user/AreaMaps/G8ME01/file1.txt": [
+   "(?m)^m muj_01\\r?$",
+   "(?m)^m jin_00\\r?$",
+   "(?m)^m gor_01\\r?$"
+  ]
+ }
+}

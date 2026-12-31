@@ -1,5 +1,5 @@
 {
- "desc": "Multiplayer > About online on the settings page, on a phone held upright (the touch build), in German: its whole text on the page, nothing past its edge, the page scrolling to its last line",
+ "desc": "Multiplayer > About online on the settings page, on a phone held upright (the touch build), in German: its whole text on the page, nothing past its edge, the page scrolling to its last line, which stands clear of the touch controls' B there (five turns of the wheel: each row that leaves the view at the top makes the page a pixel or so longer, so one turn stops a little before its end)",
  "groups": [
   "online_privacy"
  ],
@@ -28,6 +28,14 @@
   "shot middle",
   "wheel -40",
   "wait 30",
+  "wheel -40",
+  "wait 30",
+  "wheel -40",
+  "wait 30",
+  "wheel -40",
+  "wait 30",
+  "wheel -40",
+  "wait 30",
   "shot bottom",
   "end"
  ],
@@ -36,7 +44,11 @@
   "middle_ui",
   "bottom_ui"
  ],
+ "log_must": [
+  "\\[settings\\] the page's end: its last row clear of the touch B"
+ ],
  "log_must_not": [
+  "the page's end: its last row UNDER",
   "Assertion",
   "font: no glyph for"
  ],

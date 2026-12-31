@@ -13,7 +13,7 @@
    "args": [
     "--spawn",
     "--port",
-    "38422",
+    "{aport}",
     "--seconds",
     "900",
     "--chat",
@@ -42,7 +42,7 @@
   "TTYD_GOD": 1,
   "TTYD_AUTO_TEXT": 1,
   "TTYD_EXIT_FRAMES": 150000,
-  "TTYD_CROWD_SERVER": "ws://127.0.0.1:38422",
+  "TTYD_CROWD_SERVER": "ws://127.0.0.1:{aport}",
   "TTYD_CROWD_CHANNEL_YOUTUBE": "https://www.youtube.com/@PaperCutTest/live",
   "TTYD_CROWD_YOUTUBE_KEY": "standinYOUTUBEkey42xQ"
  },

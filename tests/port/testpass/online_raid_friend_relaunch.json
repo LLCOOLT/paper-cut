@@ -1,0 +1,97 @@
+{
+ "desc": "Playing together, the host and a friend are in a raid's fight as the friend's game is closed by their phone, and opened again: back in the room their game is told of the raid and comes into the host's fight under way. Before, the host's fight wasn't shared any more once its only other player's game had started again: the friend stood in the dark room to its end, and told of the raid there fought the boss alone. On a busy computer it may not have caught up as the host wins: its raid is over then too, not won. At 60 frames a second",
+ "groups": [
+  "online",
+  "online_aurora"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "150",
+  "TTYD_PARTY": "1,2",
+  "TTYD_GOD": 1,
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_AUTO_BATTLE_TURNS": 200,
+  "TTYD_GOD_POWER": 2,
+  "TTYD_LABS": "online_party,raid_v2",
+  "TTYD_RESULTS_PICK": "leave",
+  "TTYD_EXIT_FRAMES": 24000
+ },
+ "online": {
+  "link": "relay",
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait_peer coop 6000",
+     "wait_seq 4 9000",
+     "wait_seq 2 16000",
+     "wait 1500",
+     "where"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_SYNC_MENU_AT": "4000:raid"
+    },
+    "log_must": [
+     "raid: started here \\(week \\d+, 2 players\\)",
+     "battle \\d+: player 2 left the battle, the last other: this player plays their units, the battle still shared",
+     "raid: player 2 came into it: told",
+     "battle \\d+: player 2 joins it under way at frame \\d+, as a watcher",
+     "^\\[raid\\] won: week \\d+"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait 23000"
+    ],
+    "env": {
+     "TTYD_SYNC_BACKGROUND_AT": "5000:1000:kill"
+    },
+    "relaunch": {
+     "env": {
+      "TTYD_SYNC_BACKGROUND_AT": null,
+      "TTYD_SYNC_JOIN_ROOM": null,
+      "TTYD_SYNC_RESUME": 1
+     },
+     "input": [
+      "wait_seq 4 12000",
+      "until catching up 3000",
+      "until caught up 20000",
+      "wait 120  # dwell",
+      "shot friend_fight",
+      "wait_seq 2 16000",
+      "wait 1500",
+      "where"
+     ],
+     "delay": 3
+    },
+    "expect_shots": [
+     "friend_fight"
+    ],
+    "log_must": [
+     "test: the system ends the app in the background \\(no Leave\\)",
+     "\\[raid\\] the host started one: joining",
+     "battle \\d+: joining it under way \\(player 1 at frame \\d+\\), as a watcher",
+     "^\\[raid\\] (won|over): week \\d+",
+     "\\[input\\] where: map 'gor_01'.*, HP 10, "
+    ],
+    "log_must_not": [
+     "fighting alone"
+    ]
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false
+  },
+  "pace": 60
+ },
+ "timeout": 1200
+}

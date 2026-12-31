@@ -64,6 +64,7 @@
   "coins 101",
   "wait 150",
   "companion shot c01_after",
+  "wait 30",
   "where",
   "end"
  ],

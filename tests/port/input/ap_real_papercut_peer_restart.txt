@@ -1,0 +1,22 @@
+# The file of ap_real_papercut_peer in a new start of the program (tests/port/testpass/
+# ap_real_papercut_peer_restart.json): the server has had everything all along
+wait_seq 2 6000
+press_until_control a 3000
+wait 1500                     # one item every 42 frames
+where gsw 2021 2022
+where have 148 149 151 154 132
+where
+save                          # with all of them
+hold b+x+start 60             # the soft reset
+wait_seq 1 900
+wait 120
+press_until_seq start 6 1200  # the file select
+wait 600
+press_until_map a gor_01 3000 # file 1 loaded again: nothing comes a second time
+press_until_control a 3000
+wait 600
+where gsw 2021 2022
+where have 148 149 151 154 132
+where
+pause 5000                    # (the count's cue was the line above: ap_multi_check.py)
+end

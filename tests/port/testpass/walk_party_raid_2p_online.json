@@ -183,12 +183,18 @@
      "^\\[together\\] the host picked 11 ",
      "^\\[raid\\] week \\d+: ",
      "^\\[input\\] where: map '\\w+', .*sequence 2,"
+    ],
+    "log_must_not": [
+     "^\\[achievement\\] Year of Luigi: 0 of 3$[\\s\\S]*^\\[achievement\\] Year of Luigi: 0 of 3$"
     ]
    }
   ],
   "check": {
    "progress": false,
-   "drift": false
+   "drift": false,
+   "same_lines": [
+    "^\\[raid\\] (?:turn \\d+: cue .*|standing ovation .*|act \\d+ at turn \\d+|reviews: .* ovation\\(s\\))"
+   ]
   }
  },
  "timeout": 1800,

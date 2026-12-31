@@ -1,5 +1,5 @@
 {
- "desc": "PM64 Attack FX E worn, ROM linked (PM64 sounds as by default): Mario's hammer lands with Paper Mario's Yoshi call (SOUND_YOSHI on the TTYD Attack FX P sound as its stand-in)",
+ "desc": "PM64 Attack FX E worn, ROM linked (PM64 sounds as by default): Mario's hammer lands with Paper Mario's Yoshi call (SOUND_BADGE_FX_YOSHI on the TTYD Attack FX P sound as its stand-in)",
  "groups": [
   "pm64sfx",
   "pm64_attackfx",
@@ -42,8 +42,8 @@
  "log_must": [
   "^\\[input\\] end$",
   "^\\[badges\\] TTYD_BADGES: 420 \\(0x1a4\\) worn$",
-  "^\\[attackfx\\] Attack FX E: SOUND_YOSHI \\(PM64\\), stand-in SFX_MARIO_HAMMER_PIKKYO_P1$",
-  "^\\[pm64sfx\\] \\S*PIKKYO_P1 -> 0x2072 YOSHI "
+  "^\\[attackfx\\] Attack FX E: SOUND_BADGE_FX_YOSHI \\(PM64\\), stand-in SFX_MARIO_HAMMER_PIKKYO_P1$",
+  "^\\[pm64sfx\\] \\S*PIKKYO_P1 -> 0x2072 BADGE_FX_YOSHI "
  ],
  "log_must_not": [
   "STUCK",

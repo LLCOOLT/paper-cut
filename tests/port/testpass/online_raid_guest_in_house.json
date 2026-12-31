@@ -1,0 +1,80 @@
+{
+ "desc": "each in their own game: the host starts a raid while the guest is inside Mario's house and stays there: told that the host started one, not taken (before 1.0 they were, and after it fell for ever below the shut house)",
+ "groups": [
+  "online",
+  "online_aurora",
+  "online_files",
+  "raid"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1,2",
+  "TTYD_GOD": 1,
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_LABS": "online_own,online_party,tattles_plus,-trophy_shelf",
+  "TTYD_SET_lab_online_own": "1"
+ },
+ "online": {
+  "pace": 60,
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 7800"
+    ],
+    "env": {
+     "TTYD_MAP": "gor_01",
+     "TTYD_SYNC_PICK": -1,
+     "TTYD_RAID_TEST": "1",
+     "TTYD_RAID_SOLO": "1",
+     "TTYD_AUTO_BATTLE": "1"
+    },
+    "log_must": [
+     "raid: started here"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait_seq 2 3000",
+     "press_until_control b 3000",
+     "wait 30",
+     "walk_to 165 -15 300",
+     "walk_to 95 -85 300",
+     "walk_to A_ie_door stop 300",
+     "press a",
+     "wait 180",
+     "press_until_control b 900",
+     "where",
+     "wait 4200",
+     "where",
+     "shot still_inside",
+     "wait 120"
+    ],
+    "env": {
+     "TTYD_MAP": "aaa_00"
+    },
+    "log_must": [
+     "raid: the host started one, but this player isn't free",
+     "20 s ago and this game wasn't free since: not joined",
+     "\\[input\\] where: map 'aaa_00'[\\s\\S]*not joined[\\s\\S]*\\[input\\] where: map 'aaa_00'"
+    ],
+    "log_must_not": [
+     "\\[raid\\] the host started one: joining"
+    ]
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false,
+   "linked": true
+  }
+ },
+ "timeout": 900
+}

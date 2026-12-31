@@ -1,5 +1,5 @@
 {
- "desc": "Archipelago with a server that hangs as the game asks it for the seed's items: the stand-in (tools/port/ap_standin_server.py --silent-after LocationScouts) lets the slot in, then answers nothing and leaves the link open. The log stops at \"asking the server for N locations' items\" as a stuck run's does, but the game plays on: Mario walks back and forth in Rogueport's square the whole time (he moves while nothing is answered) and the Start menu opens. After 45 s with nothing heard, the keepalives unanswered too, the client says the server stopped answering, closes the link and joins again by itself; the seed's items come then. ap_multi_drop_silent has the same on a real server, dropped later on, where the ap-rig is",
+ "desc": "Archipelago with a server that hangs as the game asks it for the seed's items: the stand-in (tools/port/ap_standin_server.py --silent-after LocationScouts) lets the slot in, then answers nothing and leaves the link open. The log stops at \"asking the server for N locations' items\" as a stuck run's does, but the game plays on: Mario walks back and forth in Rogueport's square the whole time (he moves while nothing is answered) and the Start menu opens. After 45 s with nothing heard, the keepalives unanswered too, the client says the server stopped answering, closes the link and joins again by itself; the seed's items come then. ap_multi_drop_silent has the same on a real server, dropped later on, where the ap-rig is. Both are said in the game, once each: the lost link, and that it is back",
  "groups": [
   "moderun"
  ],
@@ -131,6 +131,7 @@
   "archipelago: connecting again in 5 s",
   "archipelago: the same room again",
   "where after[\\s\\S]*\\[input\\] where: map 'gor_01', .* control 1,",
+  "archipelago: Connection lost: reconnecting\\.\\.\\.[\\s\\S]*archipelago: Connected\\s",
   "\\[input\\] end"
  ],
  "log_must_not": [
@@ -148,5 +149,12 @@
   "hung_menu",
   "joined_again"
  ],
- "timeout": 300
+ "timeout": 300,
+ "log_count": [
+  {
+   "rx": "archipelago: Connection lost: reconnecting",
+   "min": 1,
+   "max": 1
+  }
+ ]
 }

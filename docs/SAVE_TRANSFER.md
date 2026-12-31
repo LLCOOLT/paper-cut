@@ -12,14 +12,16 @@ The Saves tab of the settings page moves this game's save files from one device 
   - `/<token>`: a page with each file as a download link, for a phone's or computer's browser;
   - `/<token>/list`: `<size> <name>` lines, for another Paper Cut;
   - `/<token>/f/<name>`: a file.
-  - `/<token>/d/<name>`: for a card holding Paper Cut's own badges or dishes, a copy for Dolphin or a GameCube with them sold for coins (docs/SAVE_FILES.md); the page shows it as a second link.
+  - `/<token>/d/<name>`: for a card holding Paper Cut's own badges or dishes, a copy for Dolphin or a GameCube with them sold for coins (docs/SAVE_FILES.md); the page shows it as a link of its own.
+  - `/<token>/records/<name>`: that card's files' achievements, visited places and other records ([SAVE_FILES.md](SAVE_FILES.md), "Records that go with a save"). Not in the list, so a receiver from before 0.7.2 takes the saves alone as it always did; a sender from before has none (404).
+  - `/<token>/s/<name>`: the save and its records in one `.sav`, as Export with achievements makes it: the page's first link, for Import saves on the device that downloads it.
 - It stops once every file was taken, after 5 minutes, or with Stop.
 
 The address is shown as text (with Copy) and as a QR code ([Nayuki's QR Code generator](https://github.com/nayuki/QR-Code-generator), `libs/qrcodegen/`, v1.8.0).
 
 ## Receiving
 
-**Receive saves** takes the address, typed or pasted (Paste reads the clipboard). It fetches the list and the files and keeps only real saves of this game (the name must match the save's own release). Then it asks which of each card file's four game files (File 1 to 4, each a slot and its backup slot) to replace, showing which are saves and which are empty on each side. Before anything is written, the save already here is copied to the dated backups (`<user>/Backups/<region>/`, the Restore a backup section). Choosing all four writes the received file as it is, byte for byte; choosing fewer replaces only those slots in the file already here. A file of the running game's card is written once the game isn't writing the card, then the game starts again to read it, as Restore does. On a phone, which can't restart itself, that card is received from the launcher.
+**Receive saves** takes the address, typed or pasted (Paste reads the clipboard). It fetches the list and the files and keeps only real saves of this game (the name must match the save's own release). Then it asks which of each card file's four game files (File 1 to 4, each a slot and its backup slot) to replace, showing which are saves and which are empty on each side. Before anything is written, the save already here is copied to the dated backups (`<user>/Backups/<region>/`, the Restore a backup section). The page says whether their achievements and visited places came with them; each game file replaced gets those of the save that came, and a file not chosen keeps its own. Choosing all four writes the received file as it is, byte for byte; choosing fewer replaces only those slots in the file already here. A file of the running game's card is written once the game isn't writing the card, then the game starts again to read it, as Restore does. On a phone, which can't restart itself, that card is received from the launcher.
 
 ## Which way works where
 

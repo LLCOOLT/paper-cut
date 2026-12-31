@@ -1,0 +1,84 @@
+{
+ "desc": "The host opens a room and begins a raid alone in it; a friend comes in during the fight to play along: their game goes to the boss's room, is told of the raid there and comes into the fight under way. Before, the host noted a raid only with somebody in the room as it began: the friend stood in the dark room to the fight's end, asking into it again and again. On a busy computer it may not have caught up as the host wins: its raid is over then too, not won. At 60 frames a second",
+ "groups": [
+  "online",
+  "online_aurora"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "150",
+  "TTYD_PARTY": "1,2",
+  "TTYD_GOD": 1,
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_AUTO_BATTLE_TURNS": 200,
+  "TTYD_GOD_POWER": 2,
+  "TTYD_LABS": "online_party,raid_v2",
+  "TTYD_RESULTS_PICK": "leave",
+  "TTYD_EXIT_FRAMES": 24000
+ },
+ "online": {
+  "link": "relay",
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait_seq 4 9000",
+     "wait_peer coop 12000",
+     "wait_seq 2 14000",
+     "wait 1500",
+     "where"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_RAID_TEST": "1"
+    },
+    "log_must": [
+     "battle \\d+: raid_foe fought \\(a script's battle\\) here, nobody else free in the room",
+     "raid: player 2 came into it: told",
+     "^\\[raid\\] won: week \\d+"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait_peer here 20000",
+     "wait_seq 4 9000",
+     "until catching up 3000",
+     "until caught up 20000",
+     "wait 120  # dwell",
+     "shot friend_fight",
+     "wait_seq 2 14000",
+     "wait 1500",
+     "where"
+    ],
+    "env": {
+     "TTYD_SYNC_AT": 3000
+    },
+    "expect_shots": [
+     "friend_fight"
+    ],
+    "log_must": [
+     "\\[raid\\] the host started one: joining",
+     "battle \\d+: joining it under way \\(player 1 at frame \\d+\\), as a watcher",
+     "^\\[raid\\] (won|over): week \\d+",
+     "\\[input\\] where: map 'gor_01'.*, HP 10, "
+    ],
+    "log_must_not": [
+     "fighting alone"
+    ]
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false
+  },
+  "pace": 60
+ },
+ "timeout": 1200
+}

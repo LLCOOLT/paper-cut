@@ -1,0 +1,74 @@
+{
+ "desc": "Remake menus with Mark duplicates when selling on: the sell list's x3 and x2 marks stand between the name and the remake's coin, neither over the coin and the price nor over the name (before: over both)",
+ "groups": [
+  "rmhud",
+  "remake_2d"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_GSWF": "0",
+  "TTYD_STORY_KICK": "talk:shopper_talk_evt",
+  "TTYD_STORY_KICK_AFTER": "1100",
+  "TTYD_AUTO_CHOICE": "*:1",
+  "TTYD_AUTO_TEXT_DELAY": "150"
+ },
+ "settings": {
+  "background_input": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "widescreen": 1,
+  "remake_levels_060": 1,
+  "remake_look": 0,
+  "remake_menus": 2,
+  "remake_rooms": 0,
+  "remake_m_windows": 1,
+  "remake_m_icons": 1,
+  "remake_m_hud": 1,
+  "remake_m_battle": 1,
+  "skip_any_scene": 1,
+  "sell_helper": 1
+ },
+ "input": [
+  "wait 240",
+  "press_until_control b 1500",
+  "wait 30",
+  "give 0x8A",
+  "give 0x94",
+  "give 0x94",
+  "give 0x94",
+  "give 0x84",
+  "give 0x84",
+  "give 0x8",
+  "give 0x8",
+  "wait 900",
+  "wait 400",
+  "shot list",
+  "end"
+ ],
+ "expect_shots": [
+  "list"
+ ],
+ "log_must": [
+  "^\\[remake ui\\] sell list: a name to -?\\d+, its mark x\\d from -?\\d+ to -?\\d+, the coin at -?\\d+: clear$",
+  "^\\[remake icons\\] set registered: .*icons-t\\d+[/\\\\]hud$",
+  "^\\[remake ui\\] set registered: .*ui-t\\d+$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "^\\[remake ui\\] the set from before the update ",
+  "^\\[remake ui\\] sell list: .*: OVER$",
+  "\\*\\*\\* crash",
+  "OSPanic",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 600
+}

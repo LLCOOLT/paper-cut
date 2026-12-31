@@ -1,0 +1,37 @@
+# Archipelago: a place on a shared counter found with the link down, kept across a restart
+# (tests/port/testpass/ap_place_offline_kept.json)
+wait 120
+press_until_control a 3000
+wait 600                      # the slot's starting items given
+where have 2                  # (the cut's cue: the relay drops the link during the pause)
+pause 8000                    # (its script starts within a second or two, later on a loaded machine)
+wait 60                       # (the client reads the closed line in the next frames: the find is after it)
+give 0x71                     # another world's item: in Rogueport, the Train Ticket's place alone has one
+wait 60
+hold right 90                 # the Save Block (as alone_save)
+hold up 45
+press a
+wait 60
+press_until_control a 3000    # saved, the offline find in the file
+hold b+x+start 60             # the soft reset
+wait_seq 1 900
+wait 120
+press_until_seq start 6 1200  # the file select
+wait 600
+press_until_map a gor_01 3000 # file 1 loaded
+press_until_control a 3000
+wait 60
+where have 1                  # (still offline here: the row's log asks for it)
+pause 20000
+wait 300
+pause 20000
+wait 300
+pause 20000
+wait 300
+pause 20000
+wait 300
+pause 20000
+wait 1200
+pause 5000
+where have 3
+end

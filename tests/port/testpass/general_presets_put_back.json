@@ -1,0 +1,50 @@
+{
+ "desc": "Setup codes, Put mine back: the code general_presets_share_out wrote put in place over a setup of the player's own (a badge of their own made, big heads off), then Put mine back: the player's settings are there again and the made badge never left",
+ "groups": [
+  "general",
+  "presets"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "ui_shots": true,
+ "user_from": "general_presets_share_out",
+ "settings": {
+  "fun_big_heads": 0,
+  "colorblind": 0,
+  "hud_scale": 100,
+  "text_scale": 130,
+  "badge_maker_0_fx": 5,
+  "badge_maker_0_icon": 5
+ },
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_SETTINGS_OPEN": 1,
+  "TTYD_SETTINGS_SEARCH": "settings presets",
+  "TTYD_PRESET_APPLY": "@{out}/user/preset_code.txt",
+  "TTYD_EXIT_FRAMES": 600,
+  "TTYD_PRESET_BACK": 1
+ },
+ "input": [
+  "until still 1200",
+  "wait 20",
+  "shot presets_back",
+  "end"
+ ],
+ "expect_shots": [
+  "presets_back_ui"
+ ],
+ "log_must": [
+  "^\\[presets\\] put in place: ([2-9]|\\d\\d+) settings changed",
+  "^\\[presets\\] put back: ([2-9]|\\d\\d+) settings changed"
+ ],
+ "timeout": 120,
+ "file_must": {
+  "user/settings.txt": [
+   "(?m)^text_scale=130$",
+   "(?m)^badge_maker_0_fx=5$"
+  ]
+ }
+}

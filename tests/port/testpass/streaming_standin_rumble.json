@@ -13,7 +13,7 @@
    "args": [
     "--spawn",
     "--port",
-    "38420",
+    "{aport}",
     "--seconds",
     "900",
     "--chat",
@@ -46,7 +46,7 @@
   "TTYD_GOD": 1,
   "TTYD_AUTO_TEXT": 1,
   "TTYD_EXIT_FRAMES": 150000,
-  "TTYD_CROWD_SERVER": "ws://127.0.0.1:38420",
+  "TTYD_CROWD_SERVER": "ws://127.0.0.1:{aport}",
   "TTYD_CROWD_CHANNEL_RUMBLE": "https://rumble.com/-livestream-api/get-data?key=standinRUMBLEkey93x"
  },
  "input": [

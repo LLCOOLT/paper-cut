@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """A test's card with chosen files, made at test time (testpass.py's user_gen), for the rows about saves themselves.
 
-  save_card.py DEST FILE1 [FILE2 [FILE3 [FILE4]]] [--resume N] [--kept-story N CHAPTER]
+  save_card.py DEST FILE1 [FILE2 [FILE3 [FILE4]]] [--resume N] [--kept N] [--kept-story N CHAPTER]
 
 A FILE is "-" (empty) or CHECKPOINT[,key=value ...]: a full run's checkpoint (tests/port/full_run/checkpoints/us) with
   story=N         the story's step
@@ -12,6 +12,7 @@ A FILE is "-" (empty) or CHECKPOINT[,key=value ...]: a full run's checkpoint (te
   box=ID:REV      the stored items are shared storage's box ID as of its revision REV
   id=HEX          Paper Cut's block, with this file id; s.KEY=V and any other key: its lines
 --resume N writes only that file as a card of its own (what quick resume's save is).
+--kept N writes only that file as Save files keeps it (Save files/USA/<its id>/save.bin: it was saved on this device).
 --shared-box ID:REV:ITEM/ITEM:KEY[/KEY][:REV:ITEM/ITEM (the first file's last save there)] writes shared storage's file instead: the box, its items and the files in it.
 --kept-story N CHAPTER writes chapter select's kept state of file N instead, as a release before 0.7.1 did."""
 
@@ -115,6 +116,7 @@ def main():
     ap.add_argument("dest")
     ap.add_argument("files", nargs="*")
     ap.add_argument("--resume", type=int, default=0)
+    ap.add_argument("--kept", type=int, default=0)
     ap.add_argument("--kept-story", type=int, nargs=2)
     ap.add_argument("--shared-box")
     a = ap.parse_args()
@@ -130,6 +132,8 @@ def main():
     slots = [make(f) for f in a.files] + [full_run.empty_slot("us")] * (4 - len(a.files))
     if a.kept_story:
         data = kept_story(slots[a.kept_story[0] - 1], a.kept_story[1])
+    elif a.kept:
+        data = slots[a.kept - 1]
     elif a.resume:
         data = full_run.gci_from_slot(slots[a.resume - 1], "us")
     else:

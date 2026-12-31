@@ -1,5 +1,5 @@
 {
- "desc": "Paper Mario 64 bosses: General Guy's fight (boss rush step 21, Mario's own loadout: 10 HP) with a Life Shroom and no god mode: the Shy Squad's 15-hit rush stops once Mario is down, so the Life Shroom revives him and the fight goes on",
+ "desc": "Paper Mario 64 bosses: General Guy's fight (boss rush step 21, Mario's own loadout: 10 HP) with a Life Shroom, no god mode and nobody guarding (TTYD_AUTO_BATTLE_ASSIST 0: the rush is 3 and fourteen times 1; all of it guarded is 2 and leaves him up): the Shy Squad's 15-hit rush stops once Mario is down, with hits still to come, so the Life Shroom revives him and the fight goes on",
  "groups": [
   "pm64",
   "pm64_bosses"
@@ -17,20 +17,34 @@
   "TTYD_EXIT_FRAMES": 9000,
   "TTYD_PM64_LOG": 1,
   "TTYD_AUTO_BATTLE": 1,
+  "TTYD_AUTO_BATTLE_ASSIST": 0,
   "TTYD_AUTO_BATTLE_TURNS": 200,
   "TTYD_AUTO_TEXT": 1
  },
  "settings": {
   "pm64_bosses": 1
  },
- "input": "tests/port/input/pm64_boss.txt",
+ "input": [
+  "wait 900",
+  "shot boss_00",
+  "wait 450",
+  "shot boss_01",
+  "wait 450",
+  "shot boss_02",
+  "wait 450",
+  "shot boss_03",
+  "wait_battle 6000",
+  "wait 60",
+  "end"
+ ],
  "expect_shots": [
-  "boss_00"
+  "boss_00",
+  "boss_03"
  ],
  "log_must": [
   "\\[pm64\\] boss: General Guy",
-  "Shy Squad's hits stop: the target is down",
-  "hits stop[\\s\\S]*\\[versus\\] the computer:"
+  "Shy Squad's hits stop: the target is down \\([1-9]\\d* to come\\)",
+  "hits stop[\\s\\S]*^\\[battle log\\] Mario recovers \\d+ HP\\.[\\s\\S]*\\[versus\\] the computer:"
  ],
  "exit": "any",
  "timeout": 900

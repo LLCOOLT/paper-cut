@@ -501,6 +501,11 @@ def scenario(pick, kind, spec):
     return s
 
 
+# (the ones in every release's regression)
+RELEASE = [f"{PREFIX}{n}" for n in ("bowser_field_moves", "luigi_field_moves", "peach_field_moves",
+                                    "bowser_travel_hei_10", "luigi_travel_hei_10")]
+
+
 def all_scenarios():
     out = {}
     for pick in PICKS:
@@ -517,6 +522,8 @@ def all_scenarios():
                 s["desc"] += " (the touch build: the on-screen controls over it)"
                 out[f"{PREFIX}{pick}_{kind}_touch"] = s
             out[f"{PREFIX}{pick}_travel_hei_10"] = travel_hei_10(pick)
+    for n in RELEASE:
+        out[n]["groups"] = out[n]["groups"] + ["release"]
     return out
 
 

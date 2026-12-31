@@ -1,0 +1,53 @@
+{
+ "desc": "Bowser's stages speed at 100% (off, the default): Practice's warp to Bowser's stage 2 by the sea (kpa_03), Bowser run to the right: the stage at the game's own speed, no minigame line",
+ "groups": [
+  "grad_minigames",
+  "grad_minigame_bowser",
+  "minigame_assist"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "216",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_GSW": "4:11,1221:1,1222:180",
+  "TTYD_GSWF": "2529,4195"
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "minigame_bowser_speed": 0,
+  "slow_speed": 0
+ },
+ "input": [
+  "wait 240",
+  "press_until_control b 1500",
+  "wait 30",
+  "practice warp kpa_03",
+  "wait_map kpa_03 1200",
+  "dev until control 1800",
+  "wait 20",
+  "hold right 150",
+  "wait 30",
+  "shot stage",
+  "end"
+ ],
+ "expect_shots": [
+  "stage"
+ ],
+ "log_must": [
+  "^\\[practice\\] warp: kpa_03",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "^\\[minigame\\]",
+  "^\\[speed\\] slow speed [1-9]\\d%$",
+  "OSPanic",
+  "STUCK"
+ ],
+ "timeout": 400
+}

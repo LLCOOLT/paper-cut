@@ -1,0 +1,127 @@
+{
+ "desc": "online co-op, the host with Super Paper Mario linked, the guest without it, no Pixl worn: they fight one battle together. On Mario's turn the host opens Tactics > Change Partner: no Pixl is in the list (Go's word: not every game here has them), so up once from Goombella lands on Ms. Mowz, not on a Pixl, and A brings Ms. Mowz in on both games. On Mario's next turn the list opens on her: A on the one who is out does nothing and B goes back to the ring (the keys that only pressed A stood there for good). From there the auto battle plays Mario and the battle ends on both (before: the last row was a Pixl, who came in for the host alone, while the guest's game fought on beside the place's own partner). Every mix of links: battle_watch_test, friends_ask_test",
+ "groups": [
+  "online",
+  "coop",
+  "lab_spm_pixl_party"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "env": {
+  "TTYD_GOD": 1,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_MAP": "hei_03",
+  "TTYD_STORY": 405,
+  "TTYD_PARTY": "1,2,3,4,5,6,7",
+  "TTYD_EXIT_FRAMES": 12000,
+  "TTYD_SYNC_BATTLE_LOG": 1,
+  "TTYD_PARTY_HP_LOG": 1
+ },
+ "online": {
+  "players": [
+   {
+    "role": "host",
+    "env": {
+     "TTYD_SPM_SOURCE": "{spmdisc}",
+     "TTYD_AUTO_BATTLE": 1,
+     "TTYD_AUTO_BATTLE_HOLD": 500
+    },
+    "settings": {
+     "pixls": 1,
+     "spm_pixl_met_all": 1,
+     "spm_pixl_join": 0,
+     "pm64_partners": 0
+    },
+    "input": [
+     "wait_peer here 6000",
+     "wait_peer field 4000",
+     "wait 600",
+     "battle 4",
+     "wait_seq 4 3000",
+     "until battle menu mario 2400",
+     "press_until_holds left battle cursor=tactics 300",
+     "press a",
+     "wait 30 # dwell (Tactics' own list)",
+     "press a",
+     "wait 40 # dwell (the partners' list drawn)",
+     "press up",
+     "wait 20 # dwell",
+     "press a",
+     "wait 300 # dwell (she comes in on both)",
+     "until battle menu mario 3000",
+     "press_until_holds left battle cursor=tactics 300",
+     "press a",
+     "wait 30 # dwell (Tactics' own list)",
+     "press a",
+     "wait 40 # dwell (the list, the hand on Ms. Mowz, who is out)",
+     "press a",
+     "wait 40 # dwell (nothing: she's out)",
+     "press b",
+     "wait 30 # dwell",
+     "press b",
+     "wait_seq 2 12000",
+     "wait 200",
+     "where"
+    ],
+    "log_must": [
+     "TTYD_SPM_SOURCE: linked",
+     "\\[pixl\\] join: Tippi joins with partner 1",
+     "battle \\d+: Change Partner's friends here: Paper Mario 64 no, Pixls no \\(not every game here can bring them out\\)",
+     "both games load the battle",
+     "\\[partyhp\\] row 0 kind 0xe0: ",
+     "\\[lookhp\\] battle: place 7's \\S.* in at \\d+/\\d+ \\(place 1's out",
+     "in at \\d+/\\d+ \\(place 1's out[\\s\\S]*this game's menu for unit 1: Change Partner \\(act 5\\)[\\s\\S]*this game's menu for unit 1: the ring",
+     "the shared battle ends .back in the field"
+    ],
+    "backend": "headless",
+    "log_must_not": [
+     "\\[partyhp\\] row \\d+ kind 0x[9a-e][0-9a-f]{2}:",
+     "\\[pixl\\] battle:",
+     "this battle alone"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait_peer field 9000",
+     "wait_seq 4 9000",
+     "wait_seq 2 12000",
+     "wait 200",
+     "where"
+    ],
+    "log_must": [
+     "both games load the battle",
+     "\\[lookhp\\] battle: place 7's \\S.* in at \\d+/\\d+ \\(place 1's out",
+     "the shared battle ends .back in the field"
+    ],
+    "log_must_not": [
+     "\\[pixl\\] battle:",
+     "watches it from the field",
+     "this battle alone"
+    ],
+    "backend": "headless",
+    "settings": {
+     "pixls": 1,
+     "pm64_partners": 0
+    },
+    "env": {
+     "TTYD_AUTO_BATTLE": 1
+    }
+   }
+  ],
+  "check": {
+   "linked": true,
+   "progress": false,
+   "drift": false,
+   "battle_ended": true
+  }
+ },
+ "log_must_not": [
+  "OSPanic",
+  "\\bassert"
+ ],
+ "timeout": 600
+}

@@ -1,0 +1,40 @@
+{
+ "desc": "Skip any scene on a player's clock (no TTYD_FAST): the prologue skipped by holding START: the play time goes on by the scene's own frames, as when it is played, and its waits by time and by frames stay in step. Before: 64 seconds of play time for each real second the skip ran",
+ "groups": [
+  "scenes",
+  "skipany",
+  "pacing"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "env": {
+  "TTYD_FAST": null,
+  "TTYD_MAP": "aaa_00,prologue",
+  "TTYD_STORY": "0",
+  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_CONTROL_WATCH": "120"
+ },
+ "settings": {
+  "skip_any_scene": 1
+ },
+ "input": [
+  "wait 60",
+  "where clock",
+  "hold start 60",
+  "wait 2600",
+  "where clock",
+  "wait 1000",
+  "where",
+  "where words",
+  "end"
+ ],
+ "log_must": [
+  "\\[sceneskip\\] skipping from map",
+  "\\[sceneskip\\] done: control back",
+  "(?s)\\[sceneskip\\] skipping from map.*where clock: played 4[5-9]\\.\\d s"
+ ],
+ "timeout": 400,
+ "new": true
+}

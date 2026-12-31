@@ -43,7 +43,7 @@
  "log_must": [
   "^\\[screening\\] pro_frankly: leave asked \\(the key\\)",
   "^\\[screening\\] pro_frankly: left, home to gor_01",
-  "^\\[screening\\] left early: the controls and the picture's shape back",
+  "^\\[screening\\] left early: the picture's shape back",
   "^\\[screening\\] back in gor_01",
   "^\\[input\\] end$"
  ],

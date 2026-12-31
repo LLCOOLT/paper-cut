@@ -40,9 +40,10 @@ COPIES = re.compile(r"\.saved\.txt\.prev$")
 # this release's settings 0.7.0 can't hold: key -> (0.7.0's value, why)
 MOVED_BACK = {"difficulty": ("3", "Legend (4) is new in 0.7.1: Custom in 0.7.0")}
 # a new 0.7.0 player's Classic+: what this release changes in it
-CLASSIC_MOVED = {"fast_field_text": ("0", "the game's own text speed on Classic+ (#136)")}
+CLASSIC_MOVED = {"fast_field_text": ("0", "the game's own text speed on Classic+ (#136)"),
+                 "area_banner_every": ("-1", "never picked: off, or the remake's small sign with its menus")}
 # fields of a save that move with any load and save, or that a load sets up again
-MOVES = ("saveCount", "saveTime", "savePos", "playtime", "deadInfo", "wrapped.")
+MOVES = ("saveCount", "saveTime", "saved on", "savePos", "playtime", "deadInfo", "wrapped.")
 
 
 def read_save(user, slot):

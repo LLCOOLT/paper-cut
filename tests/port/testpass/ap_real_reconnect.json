@@ -1,5 +1,5 @@
 {
- "desc": "Archipelago built in against a REAL server (Archipelago 0.6.8's MultiServer.py with the TTYD apworld 0.14.1: the ap-rig folder, tools/port/ap_real_server.py, seed ttyd_smoke: Mario's TTYD slot and Checker's ChecksFinder slot): the real server goes away and comes back: after Mario's find of the Old Letter's place is sent, the test stops the server and starts a fresh one on the same seed (it has no finds); the client sees the link drop, connects again by itself and sends the find again, which the new server's log shows",
+ "desc": "Archipelago built in against a REAL server (Archipelago 0.6.8's MultiServer.py with the TTYD apworld 0.14.1: the ap-rig folder, tools/port/ap_real_server.py, seed ttyd_smoke: Mario's TTYD slot and Checker's ChecksFinder slot): the real server goes away and comes back: after Mario's find of the Old Letter's place is sent, the test stops the server and starts a fresh one on the same seed (it has no finds); the client sees the link drop, connects again by itself (as often as it takes: a try while the new server still loads its worlds finds nobody) and sends the find again, which the new server's log shows",
  "groups": [
   "ap_real"
  ],
@@ -60,7 +60,7 @@
  ],
  "log_must_not": [
   "archipelago: the server refused",
-  "archipelago: can't connect"
+  "\\A(?:(?!archipelago: connected as Mario)[\\s\\S])*?archipelago: can't connect"
  ],
  "file_must": {
   "user/ap_server.log": [

@@ -46,8 +46,10 @@ Scenario fields (all optional but one start; see docs/TESTING.md):
               when unset, failed when set to nothing there), {ssdisc} the tester's own Sticker Star (a decrypted
               .3ds/.cia or RomFS folder, $PAPERCUT_SS_DISC, else the first in a paper-ss folder beside the
               checkout's; skipped when neither), {eudisc} the European disc image beside the US one (orig/G8MP01:
-              a US row that links it, port/include/port/eu_text.h), {remakedir} the tester's own extracted Switch
-              remake folder ($PAPERCUT_REMAKE_DIR, the one with ui/ in it; skipped when unset), {data_root} the extracted
+              a US row that links it, port/include/port/eu_text.h; the tree's, this checkout's or the main
+              checkout's; skipped when there is none), {jpdisc} the Japanese one the same way, {remakedir} the
+              tester's own extracted Switch remake folder ($PAPERCUT_REMAKE_DIR, the one with ui/ in it; skipped when
+              unset), {data_root} the extracted
               discs' folder (data/: the player's saves in data/saves; a worktree's falls back to the main
               checkout's; skipped, not failed, when no data/ has the files it names)
   disc        false: no disc on the command line (the launcher)
@@ -74,7 +76,8 @@ Scenario fields (all optional but one start; see docs/TESTING.md):
   user_from   another scenario's name: its user folder from the same run (and version) instead of a
               fresh one, as a second launch finds it (its settings.txt kept: the house defaults only fill
               what it lacks); such scenarios run after the ones they start from, which a run of them
-              alone brings along
+              alone brings along (as is the row whose folder of this run a path in env, user_files or user_gen names:
+              {repo}/local-docs/testpass/{run}/NAME/...)
   user_from_player  with user_from an online row: whose folder of its games ("host", "guest", "guest2")
   user_dir_slash  true: TTYD_USER_DIR given with a separator at its end (as a desktop install's SDL_GetPrefPath)
   tree        "ref041"/"ref051": played on the 0.4.1/0.5.1 reference checkout ($TTYD_REF041_TREE/$TTYD_REF051_TREE,
@@ -93,6 +96,20 @@ Scenario fields (all optional but one start; see docs/TESTING.md):
   fresh_install  true: a new player's first start, NO settings.txt in the user folder; the house's and the row's
               settings become $TTYD_SET_<key> (this run's, never saved) and the house TTYD_LABS is dropped, so
               each feature's own default decides (fresh_<lab> rows: a graduated feature's default on a new install)
+  player      true: played as a player's own start is: the launcher shown ("disc": false), the real clock, a sound
+              device (SDL's dummy one), the logos, no Labs, today's date, no watchdog of the tests' (PLAYER_OFF), no
+              settings.txt but the one the row's folder has (user_files, user_from) or its own "settings" make. What
+              stays keeps the run inside this computer: the window hidden, no controllers, no live services, and
+              this run's fullscreen, Discord status and update check off (PLAYER_KEEP; the row's "settings" may turn
+              them on, with a stand-in). An input script is the player's hands: with one, Preparing graphics and the
+              title's menu are asked for (TTYD_WARMUP=1, TTYD_TITLE_MENU=1), which scripted games pass over. Adventure
+              setup's page is still passed over for a new file made in the file select ($TTYD_ADVENTURE_SETUP=1 asks)
+  hands       [{"when": <regex of a log line>, "after": seconds, "click": [0.5, 0.5]} | {..., "close": true}
+              | {..., "sleep": seconds}]: what a script in the game can't do, done from outside, one after the other
+              (Windows; elsewhere the row is skipped): the mouse clicked there in its window (shares of it), also where
+              no script runs (Preparing graphics); its window closed by the X; the computer put to sleep: the game
+              stands still that long while the clocks go on. Each is a line of {out}/hands.txt; one never come to fails
+              the row
   input       an input script: a list of lines, or a file under the repo ("tests/port/input/x.txt")
   shots       frames to capture (TTYD_SHOT; the script's "shot NAME" lines capture too); on Aurora each one
               asked for (frame or script line) must be made, or the run fails
@@ -147,6 +164,9 @@ Scenario fields (all optional but one start; see docs/TESTING.md):
               wrapping when the first is the larger), as saturated as "sat" and as light as "light" (HSL), must be
               at least "min" and at most "max" (either one): a part recoloured, or a colour that must not be
               there; an online player's own "hue_check" alike
+  differ_check  [{"shots": ["DAY1", "DAY2"], "what": "the puzzle's line", "box": [fx0, fy0, fx1, fy1], "min": 0.02}]:
+              the two captures must not show the same there: at least "min" of the box's pixels differ (a channel by
+              more than 24). "ROW/SHOT" is the capture of the row this one is played after (user_from)
   stereo_check  {"layout": "sbs"|"sbs_half"|"tb"|"tb_half"|"red_cyan"|"green_magenta", "shots": [...],
               "depth": true, "min_moving": 0.15, "min_spread": 2, "near": [fx0, fy0, fx1, fy1], "far": [...],
               "direction": true, "hud": [[fx0, fy0, fx1, fy1]], "hud_shots": [...]}: each capture split into its two eyes and matched
@@ -173,6 +193,12 @@ Scenario fields (all optional but one start; see docs/TESTING.md):
               jumps by jump in a frame and comes back within back frames (flicker_events), past ignored cells; and
               no "lamps ...: set churn" or "light ...: state flicker" line in the log ("testpass.py flicker DIR"); "motion": true
               measures each cell after the picture's own pan (burst_luma_moving: a walk's camera carries no edge into a cell)
+  tint_check  {"dir": "burst", "frames": 100, "box": [0, 0, 1, 0.3], "tol": 0.03, "dark": 6, "side": 15, "fade": 3}: a room
+              change on a burst (as edge_check's): the box's own colour (its share of red and of blue, which a fade to
+              black leaves alone) stays the room's, within tol, from the burst's start until the picture is black
+              (mean under dark of 255) and from the first picture after that to the end: a look (day and night) that
+              goes before the fade out ends, or comes after the fade in began, fails. Each side's colour is that of
+              its "side" pictures farthest from the black; at least "fade" pictures a side must be seen part faded.
   pace_check  {"dir": "burst", "frames": 100, "box": [0, 0, 1, 1], "moving": 0.3, "still": 0.05, "gap": 30,
               "min_moving": 10, "max_run": 4, "max_still": null, "max_cv": null}: frame pacing on a burst of every
               frame shown (as edge_check's): each frame's change from the one before in the box (fractions of the
@@ -208,6 +234,13 @@ Scenario fields (all optional but one start; see docs/TESTING.md):
   save_matches  {"ref": "tests/port/full_run/checkpoints/{version}/02_frankly.sav", "ignore": [...]}: the run's
               last save, field by field, the same as the reference (tools/port/save_diff.py; play time and
               counters left out)
+  discord     true: a stand-in for Discord ($TTYD_DISCORD_IPC: DiscordStandin; Windows), what the game told it a line
+              each of {out}/discord.txt (file_must)
+  clock_check  {"max_off": 30}: between each two "where clock" lines of the script the file's play time went on as the
+              frames did (60 a second; as the real clock did where the computer was too busy for that, less the time the
+              row's hands had it asleep), give or take max_off seconds; at least two must be there (clock_verdict)
+  save_must   ["^pouch.coins: 77$", "^map: gor_01$"]: regular expressions over what the card's last save holds after the
+              run, a value a line (save_diff.py --dump): the file itself read, whatever the game's log says of it
   clip        {"from": "@NAME"|frame, "to": "@NAME"|frame, "frames": 600, "step": 3, "width": 480, "max_mb": 8,
               "window": "WxH", "dither": "light"|"none", "feature": "...", "shows": "entry -> end"}: a review
               clip (docs/REVIEW_GIFS.md): the whole window as shown, every step-th game frame from the input
@@ -227,6 +260,7 @@ Scenario fields (all optional but one start; see docs/TESTING.md):
 
 import argparse
 import concurrent.futures
+import functools
 import glob
 import json
 import os
@@ -291,6 +325,14 @@ HOUSE_SETTINGS_NEW = {"wide_hud_050": 1, "lab_pm64_bosses_one": 1, "lab_bros_att
                       # (0.7.1: a setup's pm64_boss_music=0 turned back on once, enhancement_presets.cpp
                       # migrateBossMusic; bossmusic_refight_off keeps its 0, bossmusic_migrate_* set the mark to 0)
                       "pm64_boss_music_071": 1}
+
+
+# "player": true: the house's test switches a player's start hasn't got
+PLAYER_OFF = ("TTYD_FAST", "TTYD_NO_LAUNCHER", "TTYD_LABS", "TTYD_CLOCK_DATE", "TTYD_WATCHDOG", "TTYD_WARMUP",
+              "TTYD_SETUP_BASELINE", "TTYD_WINDOW_POS")
+# and what stays, as this run's own ($TTYD_SET_<key>, never saved): no screen taken, no Discord or GitHub of the
+# tester's asked
+PLAYER_KEEP = {"fullscreen": 0, "discord_status": 0, "update_check": 0}
 
 
 def house_settings(s):
@@ -796,6 +838,62 @@ def flicker_verdict(burst_dir, check, text=""):
     return summary, why
 
 
+def burst_colour(path, box, step=2):
+    """a burst frame's mean red, green and blue (0..255) in a box (shares of the frame)"""
+    if path.endswith(".bmp"):
+        w, h, bpp, rows = bmp_rows(path)
+        r, b = 2, 0
+    else:
+        w, h, px = png_read(path)
+        bpp, r, b = 4, 0, 2
+        rows = [bytes(px[y * w * 4:(y + 1) * w * 4]) for y in range(h)]
+    x0, x1 = int(box[0] * w), max(int(box[0] * w) + 1, int(box[2] * w))
+    y0, y1 = int(box[1] * h), max(int(box[1] * h) + 1, int(box[3] * h))
+    sums, n = [0, 0, 0], 0
+    for y in range(y0, y1, step):
+        row = rows[y][x0 * bpp:x1 * bpp]
+        for i, o in enumerate((r, 1, b)):
+            sums[i] += sum(row[o::bpp])
+        n += x1 - x0
+    return [c / max(n, 1) for c in sums]
+
+
+def tint_verdict(burst_dir, check):
+    """tint_check: each side of a room change's black keeps one colour, the fades' pictures too (their shares of red
+    and blue against that side's own, taken farthest from the black). Returns (summary, [failures])"""
+    files = sorted(glob.glob(os.path.join(burst_dir, "*.bmp")) + glob.glob(os.path.join(burst_dir, "*.png")))
+    if len(files) < check.get("frames", 2):
+        return {"frames": len(files)}, [f"tint_check: {len(files)} frames in {burst_dir}, {check.get('frames', 2)} wanted"]
+    dark, tol, side = float(check.get("dark", 6)), float(check.get("tol", 0.03)), int(check.get("side", 15))
+    cols = [burst_colour(f, check.get("box", (0, 0, 1, 1))) for f in files]
+    lum = [sum(c) / 3 for c in cols]
+    share = [(c[0] / max(sum(c), 1e-6), c[2] / max(sum(c), 1e-6)) for c in cols]
+    black = [i for i, v in enumerate(lum) if v < dark]
+    if not black:
+        return {"frames": len(files)}, ["tint_check: the picture never went black: no room change in the burst"]
+    parts = [("the room left", list(range(0, black[0])), False),
+             ("the room entered", list(range(black[-1] + 1, len(files))), True)]
+    summary, why = {"frames": len(files), "black": [black[0], black[-1]]}, []
+    for what, at, last in parts:
+        far = at[-side:] if last else at[:side]
+        if len(at) < 2 * side:
+            why.append(f"tint_check: {what}: {len(at)} pictures, {2 * side} wanted")
+            continue
+        own = [sorted(share[i][k] for i in far)[len(far) // 2] for k in (0, 1)]
+        full = sorted(lum[i] for i in far)[len(far) // 2]
+        faded = sum(1 for i in at if lum[i] < 0.8 * full)
+        off = [(max(abs(share[i][0] - own[0]), abs(share[i][1] - own[1])), i) for i in at]
+        bad = [i for d, i in off if d > tol]
+        summary[what] = {"red": round(own[0], 3), "blue": round(own[1], 3), "faded": faded,
+                         "worst": [round(max(off)[0], 3), max(off)[1]], "off": len(bad)}
+        if faded < check.get("fade", 3):
+            why.append(f"tint_check: {what}: {faded} picture(s) part faded, {check.get('fade', 3)} wanted")
+        if bad:
+            why.append(f"tint_check: {what}: {len(bad)} picture(s) in another colour than its own (red {own[0]:.3f}, "
+                       f"blue {own[1]:.3f}), {bad[0]} to {bad[-1]}, by up to {max(off)[0]:.3f} (over {tol})")
+    return summary, why
+
+
 def pace_numbers(burst_dir, check):
     """pace_check's numbers: the burst's frames, each one's change from the one before in the box (mean luma
     difference, 0..255) and the stretches of motion (lists of frame indices into the changes)"""
@@ -1111,6 +1209,37 @@ def hue_verdict(checks, shots_dir, shots):
                 bad.append(f"hue_check: {name}: {what}: {share:.2%} of the box, at least {row['min']:.2%} wanted")
             if "max" in row and share > row["max"]:
                 bad.append(f"hue_check: {name}: {what}: {share:.2%} of the box, at most {row['max']:.2%} wanted")
+    return got, bad
+
+
+def differ_verdict(checks, out, shots):
+    """differ_check over a game's captures: ({what: share of the box that differs}, problems)."""
+    got, bad = {}, []
+    for row in checks or []:
+        what, pics = row.get("what", " / ".join(row["shots"])), []
+        for name in row["shots"]:
+            if "/" in name:  # (another row's of this run: <run>/<row>/<version>/shots, beside out's own <row>/<version>)
+                other, name = name.split("/", 1)
+                path = os.path.join(out, "..", "..", other, os.path.basename(out), "shots", name + ".png")
+            else:
+                files = [f for f in shots if f == name + ".png" or f.endswith("__" + name + ".png")]
+                path = os.path.join(out, "shots", files[0]) if files else ""
+            if not os.path.isfile(path):
+                bad.append(f"differ_check: no capture {name}")
+                break
+            pics.append(png_read(path))
+        if len(pics) < 2:
+            continue
+        (w, h, a), (w2, h2, b) = pics
+        if (w, h) != (w2, h2):
+            bad.append(f"differ_check: {what}: the captures differ in size ({w}x{h}, {w2}x{h2})")
+            continue
+        x0, y0, x1, y1 = row.get("box") or (0.0, 0.0, 1.0, 1.0)
+        spots = [(y * w + x) * 4 for y in range(int(y0 * h), int(y1 * h)) for x in range(int(x0 * w), int(x1 * w))]
+        share = sum(max(abs(a[o + i] - b[o + i]) for i in range(3)) > 24 for o in spots) / max(1, len(spots))
+        got[what] = round(share, 5)
+        if share < row["min"]:
+            bad.append(f"differ_check: {what}: {share:.2%} of the box differs, at least {row['min']:.2%} wanted")
     return got, bad
 
 
@@ -1474,13 +1603,14 @@ FIELDS = {"name", "path", "desc", "groups", "versions", "backend", "build", "env
           "user_from_player",
           "tree", "portable", "texpack_from", "texpack_scale", "library", "settings", "input", "shots", "ui_shots",
           "fingerprint", "timeout", "exit", "log_must", "log_must_not", "allow_failures", "flat_max", "compare",
-          "online", "save_matches", "expect_shots", "file_must", "file_must_not", "new", "shots_partial",
+          "online", "save_matches", "save_must", "expect_shots", "file_must", "file_must_not", "new", "shots_partial",
           "shots_unchecked", "stereo_check", "user_gen", "user_dir_slash", "tattle_check", "library_last",
-          "expected_fail", "clean_frame", "bloom_check", "edge_check", "flicker_check", "pace_check", "smooth_check", "wide_check", "video_check", "clip",
+          "expected_fail", "clean_frame", "bloom_check", "edge_check", "flicker_check", "tint_check", "pace_check", "smooth_check", "wide_check", "video_check", "clip",
           "livesplit", "transition", "transition_exempt", "hue_check", "strict_waits", "fresh_install",
           "input_written", "start", "start_settle", "catalog_id", "black_ok", "cold_pipelines", "mid_gen", "frame_budget",
           "handmade", "log_same_as", "needs_ap_rig", "audio_oracle", "detail_shots", "repeat_ok", "alone",
-          "log_count", "input_pre", "starter", "user_kept", "tool"}  # (input_pre: lines put before a full-run segment's script; handmade: a row gen_ftmap_scenarios.py leaves alone; input_written: the script as written, before its transition blocks: load_scenario)
+          "log_count", "input_pre", "starter", "user_kept", "tool", "player", "hands", "discord",
+          "clock_check", "differ_check"}  # (input_pre: lines put before a full-run segment's script; handmade: a row gen_ftmap_scenarios.py leaves alone; input_written: the script as written, before its transition blocks: load_scenario)
 LIVESPLIT_FIELDS = {"late", "drop_after"}
 CLIP_FIELDS = {"from", "to", "frames", "step", "width", "max_mb", "dither", "feature", "shows", "window", "gif", "audio"}
 ONLINE_FIELDS = {"link", "relay_vars", "relay_consts", "relay_args", "relay_go", "faults", "seed", "pace", "code", "players", "check", "budget",
@@ -1490,7 +1620,8 @@ PLAYER_FIELDS = {"role", "env", "input", "settings", "version", "backend", "tree
                  "log_must_not", "exit", "allow_failures", "expect_shots", "user_files", "start_delay", "disc",
                  "faults", "ui_shots", "shots", "build", "user_gen", "relaunch", "hue_check", "optional_build",
                  "repeat_ok", "log_count", "black_ok"}
-CHECK_FIELDS = {"linked", "drift", "progress", "names", "battle_ended", "same_hits", "same_where", "same_world", "screen", "follow",
+CHECK_FIELDS = {"linked", "drift", "progress", "names", "battle_ended", "same_hits", "same_lines", "same_where", "same_world", "screen",
+                "follow",
                 "relay_per_min", "relay_last_min", "relay_health", "looks_lost", "private"}
 
 
@@ -1530,9 +1661,9 @@ def positive_checks(s):
         if any(pl.get("hue_check") for pl in o.get("players", [])):
             got.append("hue_check")
         return got
-    for k in ("log_must", "expect_shots", "save_matches", "fingerprint", "file_must", "stereo_check", "tattle_check",
-              "bloom_check", "edge_check", "flicker_check", "pace_check", "smooth_check", "wide_check", "video_check",
-              "hue_check", "audio_oracle"):
+    for k in ("log_must", "expect_shots", "save_matches", "save_must", "fingerprint", "file_must", "stereo_check", "tattle_check",
+              "bloom_check", "edge_check", "flicker_check", "tint_check", "pace_check", "smooth_check", "wide_check", "video_check",
+              "hue_check", "audio_oracle", "clock_check", "differ_check"):
         if s.get(k):
             got.append(k)
     if any("min" in c for c in (s.get("log_count") or []) if isinstance(c, dict)):
@@ -1733,6 +1864,32 @@ def shot_live_env(s):
     return env
 
 
+# what ends a game that its input script doesn't: a mode's own word after its end, a kill, a quit, a crash asked for
+ENDING_ENV = re.compile(r"^TTYD_(\w*EXIT|QUIT_AT|\w*KILL_AT|GPU_LOSE_AT|CRASH_TEST)$")
+
+
+def endless_problems(s):
+    """an input script with no `end` (used up, it still counts as the one that ends the game: $TTYD_EXIT_FRAMES never
+    does, trace_pc.c, and the row plays on to its timeout: bingo_raid_marks_nothing, 20 minutes) in a game nothing
+    else ends"""
+    script = s.get("input")
+    if isinstance(script, str):
+        try:
+            with open(os.path.join(REPO, script), encoding="utf-8", errors="replace") as fh:
+                script = fh.read().splitlines()
+        except OSError:
+            return []
+    if not isinstance(script, list) or not script or "online" in s:
+        return []
+    steps = [str(x).split("#")[0].strip() for x in script]
+    if any(re.search(r"(^|\s)(end|exit|loop)\b", x) for x in steps):
+        return []
+    if any(ENDING_ENV.match(k) and v not in (None, 0, "0") for k, v in (s.get("env") or {}).items()):
+        return []
+    return ["input has no `end`: the script used up, the game plays on to the row's timeout ($TTYD_EXIT_FRAMES doesn't "
+            "end a game with a script)"]
+
+
 def lint_scenario(s, by_name):
     """problems with a scenario as written: [text]"""
     bad = []
@@ -1752,6 +1909,7 @@ def lint_scenario(s, by_name):
                    "(online: keep linked or progress, or a player's log_must)")
     if s.get("exit") == "any" and not positive_checks(s):
         bad.append('exit "any" with no positive check passes a game that never started')
+    bad += endless_problems(s)
     bad += own_row_problems(s)
     bad += own_pick_problems(s)
     bad += part_room_problems(s)
@@ -1770,6 +1928,15 @@ def lint_scenario(s, by_name):
                     re.compile(rx)
                 except re.error as e:
                     bad.append(f"expected_fail.match: /{rx}/ is no regular expression: {e}")
+    for row in s.get("differ_check") or []:
+        if not isinstance(row, dict) or len(row.get("shots", [])) != 2 or not row.get("min"):
+            bad.append("differ_check: rows of two shots and a min above 0")
+        elif any("/" in n and n.split("/")[0] != s.get("user_from") for n in row["shots"]):
+            bad.append("differ_check: another row's capture only of the one in user_from (played before this one)")
+    if s.get("hands") is not None or s.get("player"):
+        if "online" in s:
+            bad.append("player and hands are a single game's")
+        bad += hands_problems(s.get("hands"))
     for k in ("user_from", "texpack_from"):
         if s.get(k) and s[k] not in by_name:
             bad.append(f"{k} {s[k]!r} is no scenario")
@@ -1791,7 +1958,7 @@ def lint_scenario(s, by_name):
             bad.append(f"shots: {f!r} is not a frame number")
     if "black_ok" in s and (not isinstance(s["black_ok"], list) or not all(isinstance(n, str) for n in s["black_ok"])):
         bad.append('black_ok is ["capture name", ...] (stills that may be black)')
-    for k in ("log_must", "log_must_not", "repeat_ok"):
+    for k in ("log_must", "log_must_not", "repeat_ok", "save_must"):
         for rx in s.get(k, []):
             try:
                 re.compile(rx)
@@ -1814,10 +1981,12 @@ def lint_scenario(s, by_name):
             if pl.get("version") and pl["version"] not in VERSIONS:
                 bad.append(f"online player {pl.get('role', i)}: unknown version {pl['version']!r}")
         bad += online_timing_problems(o)
+        bad += peer_word_problems(o)
     bad += clip_problems(s)
     bad += transition_problems(s)
     bad += menu_at_problems(s)
     bad += headless_brothers_problems(s)
+    bad += headless_state_problems(s)
     bad += fallback_log_problems(s)
     bad += allowed_fail_problems(s)
     bad += settings_place_problems(s)
@@ -1976,6 +2145,16 @@ def clip_problems(s):
 
 
 BROTHERS_IN_BATTLE = re.compile(r"Luigi in the battle|brothers.{0,4}after the battle|Bros\.|bros_")
+
+
+def headless_state_problems(s):
+    """The headless build has no save states (port/src/aurora/savestate_aurora.c): "state save" and "state load" do
+    nothing there, so a row that waits for their line fails with a cure and without it, and proves nothing."""
+    if "online" in s or s.get("backend") != "headless":
+        return []
+    wants = [m for m in s.get("log_must", []) if re.search(r"savestate|(Saved|Loaded) state", m)]
+    return [f"headless, but it waits for a save state's line ({wants[0]}): the headless build has none; give it "
+            '"backend": "offscreen"'] if wants else []
 
 
 def headless_brothers_problems(s):
@@ -2157,6 +2336,36 @@ def online_timing_problems(o):
                                f"while {', '.join(others)} only wait fixed frames: wait_peer here/field first, "
                                "and the others wait_peer battle")
                 break
+    return bad
+
+
+@functools.lru_cache(maxsize=None)
+def peer_words():
+    """what wait_peer can wait for, read from the game's own answer (portStateSyncPeerShows, testStep):
+    (words, beginnings such as map=)"""
+    text = ""
+    for name, start in (("statesync_pc.c", r"^int portStateSyncPeerShows\("), ("statesync_test_pc.inc", r"^static int testStep\(")):
+        with open(os.path.join(REPO, "port", "src", "common", name), encoding="utf-8") as f:
+            m = re.search(start + r".*?^}", f.read(), re.M | re.S)
+        text += m.group(0) if m else ""
+    return (frozenset(re.findall(r'\bstrcmp\((?:name|what), "([^"]+)"\)', text)),
+            tuple(dict.fromkeys(re.findall(r'\bstrncmp\((?:name|what), "([^"]+)"', text))))
+
+
+def peer_word_problems(o):
+    """a wait_peer for a word the game doesn't know ('wait_peer in'): it is never shown, and the row waits out its time"""
+    words, starts = peer_words()
+    bad = []
+    for i, pl in enumerate(o.get("players", []) or []):
+        for script in (pl.get("input"), (pl.get("relaunch") or {}).get("input")) if isinstance(pl, dict) else ():
+            for ln in script_lines(script):
+                st = ln.split("#")[0].split()
+                if st[:1] != ["wait_peer"] or len(st) < 2:
+                    continue
+                what = st[1].lstrip("!<")
+                if not (what in words or what.rstrip("0123456789") in words or what.startswith(starts)):
+                    bad.append(f"online player {pl.get('role', i)}: '{' '.join(st)}': the game knows no '{what}' to wait for "
+                               f"(one of {', '.join(sorted(words))}, {', '.join(starts)}...)")
     return bad
 
 
@@ -2692,6 +2901,11 @@ def lint(names=(), rows_only=False):
         bad = sfx_name_lint.problems()
         rows.append({"scenario": "(source: sound names exist)", "version": "-", "ok": not bad,
                      **({"why": bad} if bad else {})})
+        # the added partners' moves: each asks its own targets only, and a boss's two parts are one foe
+        import partner_move_lint
+        bad = partner_move_lint.problems()
+        rows.append({"scenario": "(source: added partners' moves and their targets)", "version": "-", "ok": not bad,
+                     **({"why": bad} if bad else {})})
         # the launcher's What's new card says the release notes' highlights, in their words
         import news_lint
         bad = news_lint.problems()
@@ -2787,17 +3001,22 @@ VISIBLE_EVERY = 1.0     # seconds between the visible-window guard's looks (an E
 
 def visible_windows(exe):
     """Visible top-level windows of processes running this executable: [(pid, title, rect)]."""
+    return [w[:3] for w in program_windows(exe)]
+
+
+def program_windows(exe, hidden=False):
+    """the same, and with hidden the ones never shown too: [(pid, title, rect, window handle, class)]"""
     if os.name != "nt":
         return []
     import ctypes
     from ctypes import wintypes
     user32, kernel32 = ctypes.windll.user32, ctypes.windll.kernel32
-    want = os.path.normcase(os.path.abspath(exe))
+    want = os.path.normcase(os.path.realpath(exe))  # (a build folder may be a link: Windows tells where the program is)
     found = []
 
     @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
     def each(hwnd, _):
-        if not user32.IsWindowVisible(hwnd):
+        if not hidden and not user32.IsWindowVisible(hwnd):
             return True
         pid = wintypes.DWORD()
         user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
@@ -2819,11 +3038,134 @@ def visible_windows(exe):
             user32.GetWindowTextW(hwnd, title, 256)
             r = wintypes.RECT()
             user32.GetWindowRect(hwnd, ctypes.byref(r))
-            found.append((pid.value, title.value, (r.left, r.top, r.right, r.bottom)))
+            kind = ctypes.create_unicode_buffer(64)
+            user32.GetClassNameW(hwnd, kind, 64)
+            found.append((pid.value, title.value, (r.left, r.top, r.right, r.bottom), hwnd, kind.value))
         return True
 
     user32.EnumWindows(each, 0)
     return found
+
+
+# --- the runner's own hand on a game ("hands"): what a script in the game can't do ---
+
+HAND_DOES = {"click", "close", "sleep"}
+
+
+def hands_problems(steps):
+    if steps is None:
+        return []
+    if not isinstance(steps, list) or not steps:
+        return ['hands is a list of steps ({"when": regex, "after": seconds, "close": true})']
+    bad = []
+    for k, step in enumerate(steps):
+        does = HAND_DOES & set(step)
+        if len(does) != 1 or set(step) - HAND_DOES - {"when", "after"}:
+            bad.append(f"hands {k + 1}: one of click, close and sleep, with when and after")
+        try:
+            re.compile(step.get("when", ""))
+        except re.error as e:
+            bad.append(f"hands {k + 1}: /{step['when']}/ is no regular expression: {e}")
+    return bad
+
+
+class Hands(threading.Thread):
+    """a row's "hands", one after the other, each once the log has its line (looked for from the last one's place on)"""
+
+    def __init__(self, steps, exe, log_path, out):
+        super().__init__(daemon=True)
+        self.steps, self.exe, self.log_path, self.out = steps, exe, log_path, out
+        self.done, self.over = 0, threading.Event()
+        self.slept = []  # (how far the log was, the seconds) of each sleep (clock_verdict)
+
+    def say(self, text):
+        with open(self.out, "a", encoding="utf-8") as f:
+            f.write(f"{time.strftime('%H:%M:%S')} {text}\n")
+
+    def window(self):
+        """the game's own window, never shown: SDL's, of the program started last (a restart's; the one before waits)"""
+        import ctypes
+        from ctypes import wintypes
+
+        def started(w):
+            times = [wintypes.FILETIME() for _ in range(4)]
+            h = wintypes.HANDLE(ctypes.windll.kernel32.OpenProcess(0x1000, False, w[0]))
+            ctypes.windll.kernel32.GetProcessTimes(h, *(ctypes.byref(x) for x in times))
+            ctypes.windll.kernel32.CloseHandle(h)
+            return times[0].dwHighDateTime << 32 | times[0].dwLowDateTime
+        for _ in range(40):
+            found = [w for w in program_windows(self.exe, hidden=True) if w[4] == "SDL_app"]
+            if found:
+                return max(found, key=started), ctypes.windll
+            if self.over.wait(0.25):
+                break
+        return None, None
+
+    def run(self):
+        at = 0
+        for step in self.steps:
+            rx = re.compile(step.get("when", ""), re.M)
+            while not self.over.is_set():
+                with open(self.log_path, encoding="utf-8", errors="replace") as f:
+                    text = f.read()
+                if m := rx.search(text, at):
+                    at = m.end()
+                    break
+                self.over.wait(0.1)
+            if self.over.wait(step.get("after", 0)):
+                return
+            w, dll = self.window()
+            if w is None:
+                self.say(f"no window for {json.dumps(step)}")
+                return
+            from ctypes import wintypes
+
+            def post(message, wparam, lparam):
+                dll.user32.PostMessageW(wintypes.HWND(w[3]), wintypes.UINT(message), wintypes.WPARAM(wparam),
+                                        wintypes.LPARAM(lparam))
+            if "click" in step:
+                x, y = (int(f * (w[2][i + 2] - w[2][i])) for i, f in enumerate(step["click"]))
+                post(0x200, 0, y << 16 | x)  # WM_MOUSEMOVE, WM_LBUTTONDOWN, WM_LBUTTONUP
+                post(0x201, 1, y << 16 | x)
+                self.over.wait(0.1)
+                post(0x202, 0, y << 16 | x)
+            elif "close" in step:
+                post(0x10, 0, 0)  # WM_CLOSE
+            else:
+                h = wintypes.HANDLE(dll.kernel32.OpenProcess(0x800, False, w[0]))  # PROCESS_SUSPEND_RESUME
+                dll.ntdll.NtSuspendProcess(h)
+                with open(self.log_path, encoding="utf-8", errors="replace") as f:
+                    self.slept.append((len(f.read()), step["sleep"]))
+                self.over.wait(step["sleep"])
+                dll.ntdll.NtResumeProcess(h)
+                dll.kernel32.CloseHandle(h)
+            self.done += 1
+            self.say(f"{json.dumps(step)}: done")
+
+    def verdict(self):
+        self.over.set()
+        self.join(timeout=20)
+        return [f"hands: step {k + 1} never came: {json.dumps(self.steps[k])}"
+                for k in range(self.done, len(self.steps))][:1]
+
+
+def clock_verdict(check, text, sleeps=()):
+    """a file's play time beside the frames run, from one "where clock" line of the script to the next: (what, [why]).
+    A computer too busy for 60 frames a second takes real time for its frames, and the play time is right to have it:
+    it is off only outside what the frames and the real clock (the game's clock less how far that is ahead) say. The
+    time the row's hands had the computer asleep (Hands.slept) is taken off the real clock's: the play time may not
+    have it"""
+    lines = [(m.start(), float(m[1]), int(m[2]), float(m[3])) for m in
+             re.finditer(r"^\[input\] where clock: played ([\d.]+) s, frame (\d+), ahead (-?[\d.]+) s", text, re.M)]
+    if len(lines) < 2:
+        return {}, ["clock_check: fewer than two \"where clock\" lines"]
+    off = []
+    for (s0, p0, f0, a0), (s1, p1, f1, a1) in zip(lines, lines[1:]):
+        played, frames = p1 - p0, (f1 - f0) / 60
+        real = played - (a1 - a0) - sum(n for where, n in sleeps if s0 < where <= s1)
+        off.append(round(played - min(max(played, min(frames, real)), max(frames, real)), 1))
+    return {"off_s": off}, [f"clock_check: the play time went {o:+} s against the frames between 'where clock' {k + 1} "
+                            f"and {k + 2}" for k, o in enumerate(off) if abs(o) > check["max_off"]]
 
 
 def kill_pid(pid):
@@ -3327,14 +3669,20 @@ def dep_passed(run, name):
     return bool(found)
 
 
+# another scenario's folder of this run, in a path of a row's
+RUN_FOLDER = re.compile(r"/testpass/\{run\}/([^/{}]+)/")
+
+
 def scenario_dep(s):
     """the scenario s is played after (and brings along): the one whose user folder it starts from (user_from), whose
-    texture dumps it packs (texpack_from), whose log it matches (log_same_as), or whose sound effects its audio oracle
+    texture dumps it packs (texpack_from), whose log it matches (log_same_as), whose sound effects its audio oracle
     judges it against (audio_oracle.sfx_baseline: the GameCube run of the same scenario, whose report must be there
-    when its oracle runs; played side by side, the remake's and PM64's rows found none and failed)"""
+    when its oracle runs; played side by side, the remake's and PM64's rows found none and failed), or whose files it
+    reads by their path alone (chapend_watch: chapend_record's replay on a fresh user folder; played before it was there)"""
     ao = s.get("audio_oracle") if isinstance(s.get("audio_oracle"), dict) else {}
+    reads = RUN_FOLDER.search(json.dumps([s.get("env"), s.get("user_files"), s.get("user_gen")]))
     return (s.get("user_from") or s.get("texpack_from") or (s.get("log_same_as") or {}).get("scenario")
-            or ao.get("sfx_baseline"))
+            or ao.get("sfx_baseline") or (reads.group(1) if reads and reads.group(1) != s.get("name") else None))
 
 
 def audio_oracle_verdict(out, spec):
@@ -3997,6 +4345,29 @@ def warm_cache(d, kin=None):
     return True
 
 
+def custom_pipelines_first(d):
+    """The first line of a runner cache's custom_pipelines.txt ("# built <build> <GPU>": the custom draws' pipelines are
+    in Dawn's cache) taken out, so Preparing graphics waits for them as $TTYD_WARMUP asks. In a runner's cache the line
+    can be untrue: a start that only shows the launcher asks for none of them, and counts as one of the ten runs the
+    cache's prune goes by (Aurora's gpu_cache.cpp, KeepRuns). After ten launcher rows on one folder they were deleted
+    with the line still there: the next game didn't wait, compiled 76 of them behind the title (18 s), and its first
+    room's fade in was held for them, 10 s ("Start not taken: a fade not finished" at a row's fixed `wait 300`, `press
+    start`: the leaderboard rows on m2a1. Not the computer's load: leave_ended, eight such starts after a game, took
+    0.95 s in the same minute). A player met it too, once, after ten starts without playing: the game counts those
+    starts itself now (the notes' "# run"), a build from before doesn't. No ordinary row shows either: the rows that
+    test the notes have a cache folder of their own (gfx_warm_cache_second, gfx_warm_cache_pruned)"""
+    path = os.path.join(d, "custom_pipelines.txt")
+    try:
+        with open(path, encoding="utf-8", errors="surrogateescape", newline="") as f:
+            lines = f.readlines()
+        kept = [x for x in lines if not x.startswith("# built ")]
+        if len(kept) != len(lines):
+            with open(path, "w", encoding="utf-8", errors="surrogateescape", newline="") as f:
+                f.writelines(kept)
+    except OSError:
+        pass
+
+
 def cache_release():
     lease = _CACHE_LEASES.pop(threading.get_ident(), None)
     if lease:
@@ -4018,7 +4389,9 @@ def busy_game_slots():
 def boot_stalled(s, version, a, res):
     """whether a failed run is a boot stall: the game's stall watchdog fired ("no frame for 60 s") and no log of
     the run (one per player online) got as far as a scripted frame ("[input] frame N:")"""
-    if "no frame for 60 s" not in str(res.get("why") or ""):
+    # (the reasons quote the log's first "*** stall" line only, and since the watchdog names the main thread's last step
+    # that one no longer has the "no frame" words: no stalled boot was played again any more, ap_deathlink_in on m2a1)
+    if "*** stall" not in str(res.get("why") or ""):
         return False
     out = os.path.join(OUT_ROOT, a.run, s["name"], version)
     logs = glob.glob(os.path.join(out, "log.txt")) + glob.glob(os.path.join(out, "*", "log.txt"))
@@ -4175,6 +4548,43 @@ def ssdisc_problem(text):
     if not os.environ.get("PAPERCUT_SS_DISC", ""):
         return True, "no Sticker Star dump ($PAPERCUT_SS_DISC)"
     return False, f"$PAPERCUT_SS_DISC is set to {disc!r}, which isn't there"
+
+
+@functools.lru_cache(maxsize=None)
+def main_checkout():
+    """the main checkout of this one's repository (a worktree's orig/ has the disc it builds, often no other)"""
+    try:
+        common = subprocess.run(["git", "-C", REPO, "rev-parse", "--path-format=absolute", "--git-common-dir"],
+                                capture_output=True, text=True).stdout.strip()
+    except OSError:
+        return REPO
+    return os.path.dirname(common) if os.path.basename(common) == ".git" else REPO
+
+
+def other_disc(tree, version):
+    """another version's disc image for a US row ({eudisc}, {jpdisc}): the tree's own orig/, else this checkout's, else
+    the main checkout's, else none ("")"""
+    return next(filter(None, (disc_of(t, version, None) for t in (tree, REPO, main_checkout()))), "")
+
+
+def disc_fill(text, tree):
+    """{eudisc} and {jpdisc} in text made those disc images"""
+    text = str(text)
+    for v in ("eu", "jp"):
+        if "{%sdisc}" % v in text:
+            text = text.replace("{%sdisc}" % v, other_disc(tree, v))
+    return text
+
+
+def other_disc_problem(text, tree):
+    """(True, why) for a scenario whose text names {eudisc} or {jpdisc} when that disc image is nowhere (other_disc):
+    a skip (a tester without that disc); None when it can run"""
+    for v, name in (("eu", "European"), ("jp", "Japanese")):
+        if "{%sdisc}" % v in text and not other_disc(tree, v):
+            places = dict.fromkeys(os.path.join(os.path.abspath(t), "orig", VERSIONS[v])
+                                   for t in (tree, REPO, main_checkout()))
+            return True, f"no {name} disc (an .iso in {' or '.join(places)})"
+    return None
 
 
 def remakedir_problem(text):
@@ -4369,6 +4779,18 @@ def run_tool(s, out, tree, res):
     return res
 
 
+def npc_line(line):
+    """a step's bytes: a Japanese NPC name in Shift-JIS, as the game's own strings are and as a full run's segments get
+    them (the game converts a UTF-8 one by the JP font's map, which hasn't every letter: the Glitz Pit's guard and
+    Rogueport's innkeeper were "no such NPC"); every other step UTF-8"""
+    if re.match(r"\s*(walk_to npc|talk|npc_pin) [^\x00-\x7f]", line):
+        try:
+            return line.encode("shift_jis")
+        except UnicodeEncodeError:
+            pass
+    return line.encode("utf-8")
+
+
 def run_one(s, version, a):
     if "{aport}" in json.dumps(s):
         port = ap_port_take()
@@ -4395,6 +4817,11 @@ def run_one(s, version, a):
     build = s.get("build")
     exe = exe_of(tree, version, backend, build, ref=s.get("tree") in REF_TREES)
     window_exe = exe  # (the visible-window guard's program: the game's, also under Paper Cut.exe)
+    if (s.get("hands") or s.get("discord")) and os.name != "nt":
+        res["skipped"] = res["ok"] = True
+        res["why"] = "hands and discord: only on Windows"
+        json.dump(res, open(os.path.join(out, "result.json"), "w"), indent=1)
+        return res
     if s.get("starter") and exe is not None:
         # (Windows: started as a player starts it, through Paper Cut.exe beside the build, which starts ttyd-us.exe and
         # waits for it: its status is the game's, its crash details the game's (port/include/port/crash_share.h))
@@ -4435,6 +4862,8 @@ def run_one(s, version, a):
     if (rom := pm64rom_problem(" ".join([str(v) for v in s.get("env", {}).values()] + s.get("user_files", [])))
             or spmdisc_problem(" ".join(str(v) for v in s.get("env", {}).values()))
             or ssdisc_problem(" ".join(str(v) for v in s.get("env", {}).values()))
+            or other_disc_problem(" ".join([str(v) for v in s.get("env", {}).values()]
+                                           + [str(x) for g in s.get("user_gen", []) for x in g.get("args", [])]), tree)
             or remakedir_problem(" ".join([str(v) for v in s.get("env", {}).values()]
                                           + [str(x) for g in s.get("user_gen", []) for x in g.get("args", [])]))
             or testmods_problem(s) or aprig_problem(s)):
@@ -4515,8 +4944,9 @@ def run_one(s, version, a):
                         ignore=shutil.ignore_patterns("shots", *([] if keep_flight else ["flight_record_*.txt"])))
     else:
         os.makedirs(user)
-    settings = house_settings(s)
-    if not os.path.exists(os.path.join(user, "settings.txt")):
+    player = s.get("player")
+    settings = {} if player else house_settings(s)  # (a player's start: nothing of the house's in its folder)
+    if not player and not os.path.exists(os.path.join(user, "settings.txt")):
         settings.update(HOUSE_SETTINGS_NEW)  # (a fresh folder's file is this release's; old data keeps its own)
     try:  # (a second launch keeps the settings the first one left: old data; the house defaults fill the rest)
         for line in open(os.path.join(user, "settings.txt"), encoding="utf-8", errors="replace"):
@@ -4544,8 +4974,9 @@ def run_one(s, version, a):
     if ("remake_look" in own or "remake_rooms" in own) and "remake_levels_060" not in own:
         settings["remake_levels_060"] = 0
     settings = {k: v for k, v in settings.items() if v is not None}  # (a row's null: no line, the game's own default)
-    with open(os.path.join(user, "settings.txt"), "w", newline="\n", encoding="utf-8") as f:  # (the game reads UTF-8)
-        f.writelines(f"{k}={v}\n" for k, v in settings.items())
+    if settings or not player:
+        with open(os.path.join(user, "settings.txt"), "w", newline="\n", encoding="utf-8") as f:  # (the game reads UTF-8)
+            f.writelines(f"{k}={v}\n" for k, v in settings.items())
     # the discs in the library: the run's own version's is the disc the game runs ($TTYD_ISO, --iso-dir); other
     # versions' from the tree's orig/ (a worktree run with --iso-dir and no orig/ of its own had an empty library,
     # and "Choose your disc in the launcher's Library first": remake2d_prepare, cc1)
@@ -4599,7 +5030,7 @@ def run_one(s, version, a):
         dest = os.path.join(user, g["dest"])
         os.makedirs(os.path.dirname(dest), exist_ok=True)
         r = subprocess.run([sys.executable, os.path.join(REPO, g["script"]), dest] +
-                           [str(x).replace("{repo}", REPO).replace("{version}", version).replace("{run}", a.run)
+                           [disc_fill(x, tree).replace("{repo}", REPO).replace("{version}", version).replace("{run}", a.run)
                             .replace("{tree}", tree).replace("{testmods}", testmods_dir())
                             .replace("{remakedir}", os.environ.get("PAPERCUT_REMAKE_DIR", ""))
                             .replace("{iso}", iso or "") for x in g.get("args", [])],
@@ -4624,6 +5055,7 @@ def run_one(s, version, a):
         os.makedirs(cache, exist_ok=True)
     else:
         warm_cache(cache)
+        custom_pipelines_first(cache)
     env = dict(os.environ)
     for k in [k for k in env if k.startswith("TTYD_") and k not in ("TTYD_GAME_SLOT",)]:
         del env[k]  # only the scenario's switches
@@ -4638,6 +5070,13 @@ def run_one(s, version, a):
         # going as the first room came, its fade in was held for them, and a row's fixed-frame still or Start press
         # met a black, unfinished fade: 94 rows on 26c5a139a)
         env["TTYD_WARMUP"] = "1"
+    if player:  # (a player's own start: none of the tests' switches but those that keep it inside this computer)
+        for k in PLAYER_OFF:
+            env.pop(k, None)
+        if s.get("input") is not None:  # (what a scripted game passes over unasked)
+            env["TTYD_WARMUP"] = "1"      # Preparing graphics
+            env["TTYD_TITLE_MENU"] = "1"  # the title's Play, Modes, Multiplayer and Settings
+        env.update({f"TTYD_SET_{k}": str(v) for k, v in PLAYER_KEEP.items() if k not in s.get("settings", {})})
     if s.get("user_dir_slash"):  # the user folder named with a separator at its end, as SDL_GetPrefPath's is
         env["TTYD_USER_DIR"] = user + os.sep
     if portable:  # (no user or cache folder named: the game finds both beside "the program", TTYD_PORTABLE_BASE)
@@ -4660,10 +5099,9 @@ def run_one(s, version, a):
             env.pop(k, None)
         else:
             # ({data_root}: chosen above, where the player's own files are: data/saves)
-            env[k] = (ss_fill(v).replace("{iso}", iso).replace("{out}", out).replace("{repo}", REPO)
+            env[k] = (disc_fill(ss_fill(v), tree).replace("{iso}", iso).replace("{out}", out).replace("{repo}", REPO)
                       .replace("{pm64rom}", pm64rom).replace("{data_root}", data_root)
                       .replace("{spmdisc}", os.environ.get("PAPERCUT_SPM_DISC", ""))
-                      .replace("{eudisc}", disc_of(REPO, "eu", None) or "")
                       .replace("{remakedir}", os.environ.get("PAPERCUT_REMAKE_DIR", ""))
                       .replace("{version}", version).replace("{run}", a.run)
                       .replace("{from_out}", os.path.join(OUT_ROOT, a.run, s.get("user_from") or s["name"], version)))
@@ -4696,7 +5134,8 @@ def run_one(s, version, a):
     if script is not None:
         path = os.path.join(out, "input.txt")
         if isinstance(script, list):
-            open(path, "w", newline="\n", encoding="utf-8").write("\n".join(script) + "\n")  # (NPC names: UTF-8)
+            with open(path, "wb") as fh:
+                fh.write(b"\n".join(npc_line(line) for line in script) + b"\n")
         elif script.replace("\\", "/").startswith("tests/port/full_run/"):
             # the full run's segments as full_run.py gives them to the game: Japanese NPC names (walk_to npc 村長)
             # in Shift-JIS, as the game's own strings are (the files are UTF-8; copied as they are, 07/08/13's
@@ -4720,6 +5159,14 @@ def run_one(s, version, a):
     # (t51o00's bug_white_half_gor00_120, crump_harbour_all, cut off mid-script), so the game gets twice it, said in
     # its log when it ran past it. (Stopping one that stood still past it from here, by taskkill on the slot script's
     # tree, left the game itself running on Windows, holding its build's program: the timeout tool ends it)
+    discord = DiscordStandin(os.path.join(out, "discord.txt")) if s.get("discord") else None
+    if discord:
+        env["TTYD_DISCORD_IPC"] = discord.pipe
+    if s.get("hands"):  # (a program of the row's own, so the hand finds this game's window among the others')
+        own_exe = exe
+        exe = window_exe = os.path.join(os.path.dirname(exe), "%s-tp-%d%s" % (
+            os.path.splitext(os.path.basename(exe))[0], next_ports()[0], ".exe" if os.name == "nt" else ""))
+        shutil.copy2(own_exe, exe)
     # "disc": false starts with no disc on the command line (the launcher)
     # (a scenario whose exit is "any" may end by the timeout on purpose: its timeout stays as it is)
     grace = s.get("exit", [0]) != "any"
@@ -4745,6 +5192,11 @@ def run_one(s, version, a):
     with open(log_path, "w", encoding="utf-8", errors="replace") as log:
         p = subprocess.Popen(cmd, cwd=os.path.dirname(exe), env=env, stdout=log, stderr=subprocess.STDOUT,
                              start_new_session=os.name != "nt")
+        if discord:
+            discord.start()
+        hands = Hands(s["hands"], exe, log_path, os.path.join(out, "hands.txt")) if s.get("hands") else None
+        if hands:
+            hands.start()
         # the guard: a visible window of this build is a failure, and the game is stopped at once
         looked = 0.0
         while p.poll() is None:
@@ -4785,6 +5237,16 @@ def run_one(s, version, a):
     if extended:
         with open(log_path, "a", encoding="utf-8") as log:
             log.write(f"[testpass] ran past its {timeout} s timeout (let go on, up to {timeout * 2} s: a loaded machine)\n")
+    if discord:
+        discord.stop()
+    hands_why = hands.verdict() if hands else []
+    if hands:
+        for _ in range(20):  # (its copy of the program, once the last of it has ended)
+            try:
+                os.unlink(exe)
+                break
+            except OSError:
+                time.sleep(0.5)
     res["seconds"] = round(time.time() - started, 1)
     res["exit"] = p.returncode
     text = open(os.path.join(out, "log.txt"), encoding="utf-8", errors="replace").read()
@@ -4825,6 +5287,10 @@ def run_one(s, version, a):
         if (m := re.search(rx, text, re.M)):
             why.append(f"log has /{rx}/: {text[m.start():text.find(chr(10), m.start())][:160]}")
     why += log_count_problems(text, s.get("log_count"))
+    why += hands_why
+    if s.get("clock_check"):
+        res["clock"], bad = clock_verdict(s["clock_check"], text, hands.slept if hands else ())
+        why += bad
     why += repeat_log_problems(text, s.get("repeat_ok", []))
     why += log_same_as_verdict(s, version, a, text)
     if s.get("start_meta"):  # arrived where the state was made: checked, and the validity kept per build
@@ -4858,6 +5324,11 @@ def run_one(s, version, a):
         open(os.path.join(out, "save_diff.txt"), "w").write(r.stdout + r.stderr)
         if r.returncode != 0:
             why.append("save differs from " + sm["ref"] + ": " + "; ".join(r.stdout.splitlines()[:4]))
+    if s.get("save_must"):  # what the card's file really holds
+        r = subprocess.run([sys.executable, os.path.join(REPO, "tools", "port", "save_diff.py"), "--dump", user],
+                           capture_output=True, text=True, encoding="utf-8", errors="replace")
+        open(os.path.join(out, "save.txt"), "w", encoding="utf-8").write(r.stdout + r.stderr)
+        why += [f"the save lacks /{rx}/ (save.txt)" for rx in s["save_must"] if not re.search(rx, r.stdout, re.M)]
     if portable:  # the caches went to Cache beside "the program" (the settings: User, written above)
         if not os.path.isdir(os.path.join(portable, "Cache")) or not os.listdir(os.path.join(portable, "Cache")):
             why.append("portable: nothing in Cache beside the program")
@@ -4873,6 +5344,9 @@ def run_one(s, version, a):
                 why.append(f"{f}: a flat bright region over {share:.0%} of the frame")
     if s.get("hue_check"):  # a hue's share of a box in named captures (hue_verdict)
         res["hue"], bad = hue_verdict(s["hue_check"], os.path.join(out, "shots"), res["shots"])
+        why += bad
+    if s.get("differ_check"):  # two captures that must not show the same (differ_verdict)
+        res["differ"], bad = differ_verdict(s["differ_check"], out, res["shots"])
         why += bad
     if s.get("stereo_check"):  # depth between the two eyes in each named capture (stereo_verdict)
         sc = s["stereo_check"]
@@ -4926,6 +5400,9 @@ def run_one(s, version, a):
         res["flicker"], bad = flicker_verdict(os.path.join(out, s["flicker_check"].get("dir", "burst")),
                                               s["flicker_check"], text)
         why += bad
+    if s.get("tint_check"):  # a room change's fades keep each room's own colour (day and night)
+        res["tint"], bad = tint_verdict(os.path.join(out, s["tint_check"].get("dir", "burst")), s["tint_check"])
+        why += bad
     if s.get("pace_check"):  # what moves on screen moves on every frame shown, or on every game frame at least
         res["pace"], bad = pace_verdict(os.path.join(out, s["pace_check"].get("dir", "burst")), s["pace_check"])
         why += bad
@@ -4964,6 +5441,8 @@ def run_one(s, version, a):
 # tested tree has no build or disc of that version for it (a run that builds US only; refuse_disc's JP guest)
 # same_hits: every checked game's "[story] damage:" lines (TTYD_SYNC_BATTLE_LOG) the same, in the same order:
 # a shared battle's hits and the HP they met alike on every screen
+# same_lines: ["REGEX", ...]: what each matches in every checked game's log (the match, or its groups) the same, in the
+# same order, and at least once: what a mode's own game says it decided (a raid's applause at each turn)
 # relay_go: {"role": ROLE, "log": REGEX} (a relay room): the stand-in relay's timed faults (--kill, --seconds) count
 # from when that game's log first matches (sync_test_relay.py --go), never from the relay's start, so a loaded
 # machine's slower join can't meet a drop meant for after it (online_host_world_held)
@@ -5166,6 +5645,52 @@ class LiveSplitStandin:
         srv.close()
 
 
+class DiscordStandin(threading.Thread):
+    """a stand-in for Discord on this computer (a scenario's "discord"; Windows): a pipe of the run's own that greets
+    the game as Discord does and writes each status it is sent as a line of `path`; the tester's Discord is never
+    asked"""
+
+    def __init__(self, path):
+        super().__init__(daemon=True)
+        self.path, self.over = path, False
+        self.pipe = rf"\\.\pipe\papercut-test-{os.getpid()}-{next_ports()[0]}"
+
+    def run(self):
+        import _winapi
+        while not self.over:  # (one after the other, or two at once: a restarted game beside the one that waits for it)
+            h = _winapi.CreateNamedPipe(self.pipe, _winapi.PIPE_ACCESS_DUPLEX, 0, _winapi.PIPE_UNLIMITED_INSTANCES, 65536,
+                                        65536, 0, 0)
+            try:
+                _winapi.ConnectNamedPipe(h)
+            except OSError:
+                _winapi.CloseHandle(h)
+                continue
+            threading.Thread(target=self.serve, args=(h,), daemon=True).start()
+
+    def serve(self, h):
+        import _winapi
+        try:
+            while not self.over:
+                op, size = struct.unpack("<II", _winapi.ReadFile(h, 8)[0])
+                body = _winapi.ReadFile(h, size)[0].decode("utf-8", "replace")
+                if op == 0:
+                    ready = b'{"cmd":"DISPATCH","evt":"READY"}'
+                    _winapi.WriteFile(h, struct.pack("<II", 1, len(ready)) + ready)
+                with open(self.path, "a", encoding="utf-8", newline="\n") as f:
+                    f.write(body + "\n")
+        except (OSError, struct.error):
+            pass  # (the game went)
+        finally:
+            _winapi.CloseHandle(h)
+
+    def stop(self):
+        self.over = True
+        try:
+            open(self.pipe, "r+b", buffering=0).close()  # (ends the wait for a connection)
+        except OSError:
+            pass
+
+
 def copy_user_file(p, user):
     """A user_files entry copied into the user folder: by its own name, or "SRC>DEST" to DEST there (a card
     put where the game reads it: "tests/port/upgrade/0.4.1/card1.gci>USA/Card A/01-G8ME-mariost_save_file.gci")."""
@@ -5180,6 +5705,24 @@ def copy_user_file(p, user):
 MP_WHERE = re.compile(r"^\[mp\] where: map '(?P<map>\w*)' story (?P<story>-?\d+) seq (?P<seq>\d+) battle (?P<battle>\d) "
                       r".*? partner (?P<partner>\d+) \| P1 Mario (?P<x>-?\d+) (?P<y>-?\d+) (?P<z>-?\d+) .*\| "
                       r"(?P<verdict>settled|NOT SETTLED: .*)$")
+
+
+def same_lines_problems(texts, regexes):
+    """online check "same_lines": what each regex matches in every checked game's log {role: text}, the first game's
+    in the same order"""
+    why = []
+    for rx in regexes:
+        got = {role: [m.group(0) if not m.groups() else m.groups() for m in re.finditer(rx, text, re.M)]
+               for role, text in texts.items()}
+        first, want = next(iter(got.items()))
+        if not want:
+            why.append(f"{first}: log has nothing of /{rx}/ (same_lines)")
+        for role, lines in got.items():
+            if lines != want:
+                at = next((i for i, (x, y) in enumerate(zip(want, lines)) if x != y), min(len(want), len(lines)))
+                why.append(f"{role}: /{rx}/ differs from {first}'s at #{at + 1}: "
+                           f"{lines[at] if at < len(lines) else 'none'} | {want[at] if at < len(want) else 'none'}")
+    return why
 
 
 def same_where_problems(wheres, tolerance):
@@ -5672,6 +6215,7 @@ def run_online(s, version, a):
             # Preparing graphics while its host and guest gave up on it (wait_peer here2 6000), every still of
             # grad_spectate_in_mouse missing, RC 0.7.0 B rerun)
             warm_cache(cache, os.path.join(OUT_ROOT, ".cache", f"{os.path.basename(os.path.normpath(tree))}-{v}-{backend}"))
+            custom_pipelines_first(cache)
         env = {k: x for k, x in os.environ.items() if not k.startswith("TTYD_")}
         env.update(TTYD_FAST="1", TTYD_USER_DIR=user, TTYD_SHOT_DIR=os.path.join(d, "shots"), TTYD_CACHE_DIR=cache,
                    TTYD_NO_LAUNCHER="1", TTYD_LABS=HOUSE_LABS, TTYD_CLOCK_DATE=HOUSE_DATE, TTYD_WATCHDOG="60", TTYD_WINDOW_POS="-5000,-5000",
@@ -6057,6 +6601,9 @@ def run_online(s, version, a):
             why.append(f"follow: {len(ffails) - 12} more (follow.txt)")
     if chk.get("same_where"):
         why += same_where_problems(wheres, chk["same_where"])
+    if chk.get("same_lines"):
+        why += same_lines_problems({g["role"]: open(os.path.join(g["dir"], "log.txt"), encoding="utf-8",
+                                                    errors="replace").read() for g in checked}, chk["same_lines"])
     if chk.get("same_world"):
         # (every game's story, items, coins, HP and room the host's, from their "[online-world]" lines)
         import online_world

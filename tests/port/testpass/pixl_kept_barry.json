@@ -1,0 +1,73 @@
+{
+ "desc": "Barry's Barrier in two battles one after the other: Mario gets the spikes in both (the second had none, or kept them for good)",
+ "groups": [
+  "pixl_v2",
+  "pixlv2_battle",
+  "pixl_kept"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_STORY": 405,
+  "TTYD_LABS": "spm_link,spm_pixl_party",
+  "TTYD_SPM_SOURCE": "{spmdisc}",
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_EXIT_FRAMES": 16000,
+  "TTYD_MAP": "hei_01",
+  "TTYD_PARTY": "2,1,3,4,5,6,7",
+  "TTYD_PARTY_RANK": 2,
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_AUTO_BATTLE_ASSIST": 2,
+  "TTYD_AUTO_BATTLE_TURNS": 200,
+  "TTYD_MOVE_SWEEP": 1,
+  "TTYD_MOVE_SWEEP_ONLY": "Barrier",
+  "TTYD_MOVE_SWEEP_WIN": 1,
+  "TTYD_GOD": 1,
+  "TTYD_FOE_HP": 4
+ },
+ "settings": {
+  "pm64_partners": 0,
+  "spm_pixl_on_2": 2,
+  "background_input": 1
+ },
+ "input": [
+  "wait 160",
+  "maxfp 99",
+  "fp 99",
+  "rank 2",
+  "battle 4",
+  "wait_seq 4 2500",
+  "wait_battle 7000",
+  "wait_seq 2 3000",
+  "wait 120",
+  "fp 99",
+  "battle 4",
+  "wait_seq 4 2500",
+  "wait_battle 7000",
+  "wait_seq 2 3000",
+  "wait 60",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "^\\[pixl\\] Barry: Barrier: up on Mario$",
+  "^\\[pixl\\] Barry: Mario's barrier is spiky$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "OSPanic",
+  "\\[story\\] STUCK",
+  "after the move: NOT BACK"
+ ],
+ "log_count": [
+  {
+   "rx": "^\\[pixl\\] Barry: Mario's barrier is spiky$",
+   "min": 2
+  }
+ ],
+ "timeout": 900
+}

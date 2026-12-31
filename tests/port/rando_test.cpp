@@ -10,6 +10,7 @@
 #include "../../port/archipelago/rando_defaults.h"
 #include "../../port/archipelago/rando_gen.h"
 #include "../../port/archipelago/rando_link.h"
+#include "../../port/archipelago/rando_plan_block.h"
 #include "../../port/archipelago/ttyd_ap_data.h"
 #include "../../port/archipelago/ttyd_rando_logic.h"
 #include "../../port/archipelago/pc_world.h"
@@ -603,6 +604,76 @@ int main(int argc, char** argv) {
   check(digest(w) == 0x23F0CB2040C2B904ull, "the open world's PaperCut placements changed");
 #endif
 
+  // A plan in a save's block (rando_plan_block.h): back as it was, small enough for the block, and never a part of one
+  {
+    Options po;
+    po.logic = kPaperCut;
+    po.seed = "PLANS";
+    po.finds = kFindAll;
+    const std::vector<Plannable> at = plannable(po);
+    Plan plan, back;
+    for (size_t i = 0; i < at.size(); i += 9) plan.push_back({at[i].location, at[(i * 7 + 3) % at.size()].vanilla});
+    plan.push_back({kFindBase + 5, 77772000 + 40000}); // (one near no table, and one of Paper Cut's own)
+    const std::string line = planBlockLine(plan), block = "pcx1\nid=ab\n" + line + "x=1\n";
+    check(planOfBlock(block, back) && back == plan, "plan: back from a save's block");
+    check(plan.size() > 30 && line.size() < plan.size() * 8 + 40, "plan: a line of about 7 letters a place");
+    int parts = 0;
+    for (size_t n = 0; n < line.size() - 1; n++) parts += planOfBlock("pcx1\nid=ab\n" + line.substr(0, n), back);
+    check(parts == 0, "plan: one cut short is none");
+    check(!planOfBlock("pcx1\nid=ab\n", back) && !planOfBlock("", back), "plan: a block without one");
+  }
+
+  // Common blocks (GitHub #161): more places, the same items, nothing the story or a trouble looks for
+  {
+    int moved = 0, most = 0;
+    for (int n = 0; n < 300; n++) {
+      Options o;
+      o.seed = "common" + std::to_string(n);
+      if (n % 3 == 1) o.extra = kExtraShops | kExtraTroubles;
+      if (n % 3 == 2) o.finds = kFindAll;
+      Options plain = o;
+      o.common = true;
+      const Result a = generate(plain), b = generate(o);
+      check(a.ok && b.ok && b.shuffled == int(b.placements.size()) && b.shuffled >= a.shuffled + 70, "common: more places");
+      most = std::max(most, b.shuffled - a.shuffled);
+      std::map<int64_t, int> count;
+      for (const Placement& p : b.placements) {
+        const int64_t id = kTtydApLocations[p.location].id;
+        check(id != 78780082 && id != 78780532 && id != 78780483 && id != 78780484 && id != 78780515 && id != 78780502, "common: a place that stays");
+        for (const TtydRandoLocation& l : kTtydRandoLocations) {
+          if (l.id != id) continue;
+          count[l.vanilla]--;
+          moved += p.item != l.vanilla;
+        }
+        count[p.item]++;
+      }
+      if (o.finds == 0) {
+        for (const auto& [item, c] : count) check(c == 0, std::string("common: ") + itemName(item) + " isn't kept");
+      }
+    }
+    std::printf("common blocks: 300 seeds, %d more places at most, %d items moved\n", most, moved);
+    Options open;
+    open.logic = kPaperCut;
+    open.seed = "common";
+    const Result a = generate(open);
+    open.common = true;
+    check(digest(a) == digest(generate(open)), "common: the open world's seeds don't change");
+    Options none;
+    none.pools = kBadges;
+    none.seed = "common";
+    const Result c = generate(none);
+    none.common = true;
+    check(digest(c) == digest(generate(none)), "common: nothing without the items");
+  }
+  {
+    Link l;
+    const std::string text = linkText(3, 0xF | kLinkCommon, "S-1");
+    check(text == "PC4-800000000000F-S-1" && linkParse(text, l) == nullptr && l.code == (0xF | kLinkCommon) && l.seed == "S-1",
+          "link: the common blocks");
+    check(linkText(3, 0xF, "S") == "PC1-000000F-S", "link: without them as it was");
+    check(linkParse("PC4-000002F-S", l) != nullptr, "link: an open world of a newer logic");
+  }
+
   // Permalinks (rando_link.h): the logic's version in an open world's, "PC1-" as 0.7.0 and older made them
   {
     Link l;
@@ -616,6 +687,10 @@ int main(int argc, char** argv) {
           "link: thirteen digits, more finds and the badge maker's slots");
     check(linkText(3, 0x7FFFE0000002Full, "S") == "PC3-7FFFE0000002F-S", "link: thirteen digits written");
     check(linkParse("PC1-0000003-S", l) == nullptr && l.logic == Options::kPcLogicVersion, "link: a classic one");
+    // one pasted behind the one that stood there: read (a file made with it plays on), but not taken again
+    check(linkParse("PC3-000002F-APC3-000002F-B", l) == nullptr && linkInSeed(l.seed), "link: two behind each other");
+    check(!linkInSeed("A-B") && !linkInSeed("PC") && !linkInSeed("PC1-12-X") && !linkInSeed("SPC3-ZZZZZZZ-A"),
+          "link: a seed of its own");
     for (const char* bad : {"", "PC", "PC-0000003-S", "PC0-000002F-S", "PC1-03-S", "PC1-000000G-S", "PC1-FFFFFFFFFFFFF-S",
                             "PC1-000002F", "XC1-000002F-S"}) {
       check(linkParse(bad, l) != nullptr, std::string("link: \"") + bad + "\" is refused");
@@ -836,6 +911,7 @@ int main(int argc, char** argv) {
     std::memset(&want, 0, sizeof(want));
     want.badges = want.items = want.starPieces = want.shineSprites = want.spoiler = 1;
     want.logic = 3;
+    want.commonBlocks = 1;
     const PortRandoSettings got = defaultSettings();
     check(std::memcmp(&want, &got, sizeof(got)) == 0, "settings: a new game has the newest logic and its own pools only");
     check(settingsLogic(0, false) == 3 && settingsLogic(1, false) == 1 && settingsLogic(2, false) == 2 &&

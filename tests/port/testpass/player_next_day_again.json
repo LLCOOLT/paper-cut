@@ -1,0 +1,83 @@
+{
+ "desc": "The next day's start after player_next_day (3 November 2026): Continue, Today's puzzle once more another one, the lottery's number newly drawn that day, and the save's date",
+ "groups": [
+  "player"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "player": true,
+ "disc": false,
+ "user_from": "player_next_day",
+ "env": {
+  "TTYD_LAUNCHER_INPUT": "5:pad_start",
+  "TTYD_PAUSE_ROW": "Modes/Daily/Play today's puzzle",
+  "TTYD_CLOCK_DATE": "2026-11-03"
+ },
+ "input": [
+  "wait 60",
+  "press a # the health notice",
+  "wait_seq 2 6000",
+  "press_until_control b 1500",
+  "wait 60",
+  "press start",
+  "wait 60",
+  "press_until_tab right settings 600",
+  "wait 20",
+  "press a",
+  "wait 90",
+  "shot puzzle_day3",
+  "back",
+  "wait 30",
+  "back",
+  "wait 30",
+  "back",
+  "wait 60",
+  "press_until_control b 600",
+  "hold up 6",
+  "press a",
+  "wait 90",
+  "press_until_control a 3000",
+  "where clock",
+  "where",
+  "save",
+  "wait 60",
+  "end"
+ ],
+ "expect_shots": [
+  "puzzle_day3"
+ ],
+ "differ_check": [
+  {
+   "what": "the day's puzzle",
+   "shots": [
+    "puzzle_day3",
+    "player_next_day/puzzle_day2"
+   ],
+   "box": [
+    0.53,
+    0.28,
+    0.92,
+    0.345
+   ],
+   "min": 0.05
+  }
+ ],
+ "save_must": [
+  "^saved on: 2026-11-03 ",
+  "^lottery: \\d{4}, drawn on 2026-11-03$"
+ ],
+ "log_must": [
+  "^\\[input\\] where clock:.* day 20760\\b",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "ERROR: AddressSanitizer",
+  "runtime error:",
+  "\\*\\*\\* crash",
+  "OSPanic",
+  "^\\[(ERROR|FATAL): aurora(?!::card\\] Failed to (get status of|delete) file)"
+ ],
+ "timeout": 300
+}

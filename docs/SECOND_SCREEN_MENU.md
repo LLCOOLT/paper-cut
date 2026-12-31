@@ -1,7 +1,8 @@
 # The second screen's Start menu
 
-The second screen (Android with a second built-in display, such as the AYN
-Thor; on the desktop only for tests) shows the game's own pause menu, drawn by
+The second screen (Android with a second display: a built-in one, such as the AYN
+Thor's, or one plugged in by USB-C or HDMI, which stays off until the player turns
+it on; never a cast, virtual or recorder's display; on the desktop only for tests) shows the game's own pause menu, drawn by
 the game's own code, live and navigable while the game plays on the main
 screen.
 

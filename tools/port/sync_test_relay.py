@@ -29,7 +29,8 @@ test_relay.py PORT [--kill ROLE:SECONDS ...] [--quiet ROLE:SECONDS[:FAIL] ...] [
               [--forge SECONDS] [--full-today] [--no-caps] [--budget N]
               [--hostile SEED:PERCENT[:ROLES[:UNTIL[:FROM]]]]
               [--lifetime SECONDS] [--hub-max N] [--hub-closed] [--hub-cut N[:restart]]
---kill: that role's connection closed after that many seconds from its first open (a drop).
+--kill: that role's connection closed after that many seconds from its first open (a drop). A role named again is
+dropped again: the connection it came back with.
 --go FILE: --kill's, --quiet's, --zombie's, --forget's and --seconds' times count from when FILE appears (testpass's "relay_go": a game's log line).
 --quiet: that role's connection goes quiet that many seconds from its first open, as the deployed relay's
 did mid-session: never closed, nothing more passed to it or from it (the others' messages to it lost), and
@@ -736,9 +737,12 @@ async def gone_go():
         await asyncio.sleep(0.05)
 
 
-async def killer(role, seconds, w):
+async def killer(role, seconds, w, room=None):
+    """--kill; ROOM: a role's second and later kill, of the connection it has by then (its first is closed already)"""
     await gone_go()
     await asyncio.sleep(seconds)
+    if room is not None:
+        w = room.conn.get(role) or w
     if not w.is_closing():
         log("kill", role)
         w.close()
@@ -834,9 +838,10 @@ def start_faults(role, w, room=None):
     for fr, fs, fh in FORGETS:
         if fr == role and room is not None:
             asyncio.ensure_future(forgetter(role, fs, fh, room))
-    for kr, ks in KILLS:
+    for i, (kr, ks) in enumerate(KILLS):
         if kr == role:
-            asyncio.ensure_future(killer(role, ks, w))
+            again = any(r == role for r, _ in KILLS[:i])
+            asyncio.ensure_future(killer(role, ks, w, room if again else None))
     for qr, qs, qf in QUIETS:
         if qr == role:
             asyncio.ensure_future(quieter(role, qs, qf, w))

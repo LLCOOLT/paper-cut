@@ -13,7 +13,7 @@
    "args": [
     "--spawn",
     "--port",
-    "38415",
+    "{aport}",
     "--seconds",
     "900",
     "--chat",
@@ -42,7 +42,7 @@
   "TTYD_GOD": 1,
   "TTYD_AUTO_TEXT": 1,
   "TTYD_EXIT_FRAMES": 150000,
-  "TTYD_CROWD_SERVER": "ws://127.0.0.1:38415",
+  "TTYD_CROWD_SERVER": "ws://127.0.0.1:{aport}",
   "TTYD_CROWD_CHANNEL_TWITCH": "papercuttest",
   "TTYD_CROWD_CHANNEL_KICK": "2915325",
   "TTYD_CROWD_CHANNEL_POMF": "PaperCutTest",

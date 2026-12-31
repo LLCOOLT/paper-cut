@@ -1,0 +1,63 @@
+{
+ "desc": "the host's file (story 21) has a quiz up and a friend comes in from the title (the no-save file, its story over): the host's file keeps its story, level and partners (before 1.0 it became the finished one, saved so)",
+ "groups": [
+  "online",
+  "online_aurora",
+  "online_files"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_TITLE_MENU": 1,
+  "TTYD_EXIT_FRAMES": 7000
+ },
+ "online": {
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait_seq 2 6000",
+     "wait 6000",
+     "where",
+     "wait 200"
+    ],
+    "env": {
+     "TTYD_MAP": "gor_01",
+     "TTYD_STORY": "21",
+     "TTYD_SYNC_PICK": 13
+    },
+    "log_must": [
+     "\\[input\\] where: map 'gor_01'.*story 21,"
+    ],
+    "log_must_not": [
+     "merge: joined the other game's progress",
+     "merge: story"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait_seq 1 6000",
+     "wait_seq 2 9000",
+     "wait 1500"
+    ],
+    "log_must": [
+     "\\[together\\] the host picked 13 ",
+     "off the title for the host's pick \\(into the host's game\\)"
+    ],
+    "log_must_not": [
+     "merge: joined the other game's progress"
+    ]
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false
+  }
+ },
+ "timeout": 600
+}

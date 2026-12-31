@@ -1,0 +1,106 @@
+{
+ "desc": "Playing together online, both with Paper Mario 64 linked: its bosses are left out while online (as every one of them, port/src/aurora/pm64_story_aurora.c), so the Goomba King does not stand in Petal Meadows' second meadow for the host or the guest; the host gone, he stands there again in the guest's own game",
+ "groups": [
+  "online",
+  "pm64",
+  "pm64_story"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_GOD": 1,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_MAP": "hei_01",
+  "TTYD_STORY": 405,
+  "TTYD_PARTY": "1,2",
+  "TTYD_SYNC_BATTLE_LOG": 1,
+  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_FOE_HP": 20
+ },
+ "online": {
+  "players": [
+   {
+    "role": "host",
+    "backend": "offscreen",
+    "env": {
+     "TTYD_PM64_ROM": "{pm64rom}",
+     "TTYD_PM64_LOG": 1
+    },
+    "settings": {
+     "pm64_partners": 1,
+     "pm64_join": 1,
+     "pm64_bosses": 1,
+     "pm64_boss_places": 1,
+     "background_input": 1
+    },
+    "input": [
+     "wait_peer coop1 6000",
+     "wait_peer field 4000",
+     "wait 200",
+     "press_until_control b 1500",
+     "goto 240 0 160",
+     "wait 60",
+     "shot room",
+     "where npcs",
+     "wait 900"
+    ],
+    "log_must": [
+     "\\[input\\] where"
+    ],
+    "log_must_not": [
+     "\\*\\*\\* crash",
+     "OSPanic",
+     "pc_pm64_sb34",
+     "Goomba King waits"
+    ]
+   },
+   {
+    "role": "guest",
+    "backend": "offscreen",
+    "env": {
+     "TTYD_PM64_ROM": "{pm64rom}",
+     "TTYD_PM64_LOG": 1
+    },
+    "settings": {
+     "pm64_partners": 1,
+     "pm64_join": 1,
+     "pm64_bosses": 1,
+     "pm64_boss_places": 1,
+     "background_input": 1
+    },
+    "input": [
+     "wait_peer field 4000",
+     "wait 400",
+     "shot room",
+     "where npcs",
+     "wait 1600",
+     "press down",
+     "wait 10",
+     "press down",
+     "wait 10",
+     "press a",
+     "wait 700",
+     "shot alone"
+    ],
+    "log_must": [
+     "co-op: left(?s:.*)story boss: Goomba King waits in hei_01"
+    ],
+    "log_must_not": [
+     "\\*\\*\\* crash",
+     "OSPanic",
+     "Goomba King waits(?s:.*)co-op: left"
+    ]
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false,
+   "linked": false
+  }
+ },
+ "timeout": 900,
+ "new": true
+}

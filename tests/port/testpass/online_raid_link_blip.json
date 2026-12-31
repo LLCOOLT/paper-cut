@@ -1,0 +1,77 @@
+{
+ "desc": "The host starts a raid and the guest's link goes as its game is on the way to the boss's room, for six seconds (a phone from Wi-Fi to mobile data): it waits there for the link, comes into the host's fight and the raid is won in both games. Before, a link gone for two seconds in the field ended the guest's raid as lost, and it was back in its own room while the host fought. At 60 frames a second",
+ "groups": [
+  "online",
+  "online_aurora"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "150",
+  "TTYD_PARTY": "1,2",
+  "TTYD_GOD": 1,
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_AUTO_BATTLE_TURNS": 200,
+  "TTYD_GOD_POWER": 4,
+  "TTYD_LABS": "online_party,raid_v2,online_watch",
+  "TTYD_RESULTS_PICK": "leave",
+  "TTYD_EXIT_FRAMES": 20000
+ },
+ "online": {
+  "link": "relay",
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait_peer coop 6000",
+     "until map ready 900",
+     "wait_seq 4 9000",
+     "wait_seq 2 14000",
+     "wait 900"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_TOGETHER_PICK": "1500:raid"
+    },
+    "log_must": [
+     "^\\[raid\\] won: week \\d+"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait_peer here 6000",
+     "press_until_pick none 11 9000",
+     "wait_seq 3 3000",
+     "wait_peer drop",
+     "wait_seq 4 3000",
+     "wait_seq 2 14000",
+     "wait 600"
+    ],
+    "env": {
+     "TTYD_NET_FAULTS": "offline_battle:9999-6000"
+    },
+    "log_must": [
+     "\\[raid\\] the host started one: joining",
+     "^\\[raid\\] won: week \\d+"
+    ],
+    "log_must_not": [
+     "the host's game is gone: this game's raid ends too",
+     "fighting alone",
+     "\\[results\\] raid\\..*: (lost|left)"
+    ]
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false
+  },
+  "pace": 60
+ },
+ "timeout": 1200
+}

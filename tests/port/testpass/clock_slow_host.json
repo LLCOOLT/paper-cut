@@ -1,0 +1,90 @@
+{
+ "desc": "Online with a slow host, on the real clock: every frame it shows takes 35 ms more (a hot phone, some 20 a second). Its game keeps its 60 frames a second in the field, where up to three in a row may go undrawn as alone (before: one, some 40 to 45 a second, and its foes and NPCs that much slower for everybody), and in a shared battle (before: none, 20 to 25 a second, and the guest stood at every step). The guest's screen holds each frame to its refresh at 40 Hz (a Steam Deck's, set so): it keeps up with the battle at 60 all the same (before: 40 a second, behind player 1 again and again)",
+ "groups": [
+  "online",
+  "online_aurora",
+  "pacing"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "env": {
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_GOD": 1,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_MAP": "hei_03",
+  "TTYD_STORY": 11,
+  "TTYD_EXIT_FRAMES": 30000,
+  "TTYD_LABS": "all",
+  "TTYD_SET_lab_online_own": "1",
+  "TTYD_ONL_BATTLE": "1",
+  "TTYD_FAST": null,
+  "TTYD_FPS_LOG": 1
+ },
+ "online": {
+  "players": [
+   {
+    "role": "host",
+    "env": {
+     "TTYD_SYNC_PICK": -1,
+     "TTYD_TEST_RENDER_DELAY_MS": "35"
+    },
+    "input": [
+     "wait_peer here 6000",
+     "wait_peer field 4000",
+     "wait 600",
+     "where clock",
+     "hold left 240",
+     "hold right 240",
+     "hold left 240",
+     "hold right 240",
+     "wait 800",
+     "where gsw 0",
+     "give 148",
+     "battle 4",
+     "wait_seq 4 1200",
+     "wait_seq 2 9000",
+     "wait 60",
+     "end"
+    ],
+    "log_must": [
+     "(?s)where clock.*game (5[4-9]|6[0-3])\\.\\d frames/s over 10 s.*the shared battle begins",
+     "(?s)the shared battle begins.*game (5[4-9]|6[0-3])\\.\\d frames/s over 10 s.*the shared battle ends"
+    ],
+    "log_must_not": [
+     "(?s)where clock(?:(?!where gsw).)*game ([1-3]\\d|4[0-6])\\.\\d frames/s over 10 s",
+     "(?s)the shared battle begins(?:(?!the shared battle ends).)*game ([1-3]\\d|4[0-6])\\.\\d frames/s over 10 s"
+    ]
+   },
+   {
+    "role": "guest",
+    "env": {
+     "TTYD_TEST_REFRESH_HZ": "40"
+    },
+    "input": [
+     "wait_peer here 8000",
+     "wait_peer battle 8000",
+     "wait_seq 4 1200",
+     "wait_seq 2 9000",
+     "wait_peer !here 3000",
+     "wait 60",
+     "end"
+    ],
+    "log_must": [
+     "a screen of 40 Hz holds every frame shown",
+     "(?s)the shared battle begins.*game (5[4-9]|6[0-3])\\.\\d frames/s over 10 s.*the shared battle ends"
+    ],
+    "log_must_not": [
+     "(?s)the shared battle begins(?:(?!the shared battle ends).)*game ([1-3]\\d|4[0-6])\\.\\d frames/s over 10 s",
+     "steps behind player 1: at 8x"
+    ]
+   }
+  ],
+  "check": {
+   "battle_ended": true
+  }
+ },
+ "timeout": 600,
+ "new": true
+}

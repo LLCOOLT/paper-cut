@@ -90,11 +90,12 @@
   "s03"
  ],
  "log_must": [
-  "^\\[remake icons\\] set registered: .*icons-t11[/\\\\]hud$",
-  "^\\[remake ui\\] set registered: .*ui-t62$",
+  "^\\[remake icons\\] set registered: .*icons-t\\d+[/\\\\]hud$",
+  "^\\[remake ui\\] set registered: .*ui-t\\d+$",
   "^\\[input\\] end$"
  ],
  "log_must_not": [
+  "^\\[remake ui\\] the set from before the update ",
   "\\*\\*\\* crash",
   "OSPanic",
   "\\[input\\] FAIL"

@@ -293,6 +293,10 @@ class Server:
                     break
                 rest += chunk
             post = rest[:length].decode("utf-8", errors="replace")
+        if path == "/standin-quit":  # (testpass.py, a row with {aport} has ended: gone now, not at its --seconds)
+            writer.write(b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n")
+            await writer.drain()
+            os._exit(0)
         platform = path.strip("/").split("/")[0] if path.strip("/") else ""
         if not any(l.lower().startswith(b"upgrade:") for l in lines):  # a plain GET: Kick's lookup, Rumble's API
             status, body = self.http_answer(platform, path, post)
@@ -534,6 +538,9 @@ def main():
     ap.add_argument("--spawn", action="store_true")
     a = ap.parse_args()
     if a.spawn:
+        if listening(a.port):  # (another's server: the game would talk to that one, this row's log staying empty)
+            print(f"port {a.port} is taken already", file=sys.stderr)
+            return 1
         args = [sys.executable, os.path.abspath(__file__)] + [x for x in sys.argv[1:] if x != "--spawn"]
         flags = {}
         if os.name == "nt":

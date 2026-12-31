@@ -1,0 +1,50 @@
+{
+ "desc": "The Door hall's Toad, Trophy room, said yes to the host and read the last line slowly: the mode starts (0.7.1 refused it as a story scene, Mario's keys being off for the host's own line)",
+ "groups": [
+  "world_entrances",
+  "world_start",
+  "release"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_LABS": "all,-pm64_integration,-playbill",
+  "TTYD_SET_world_entrances": "1"
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "wait 60",
+  "goto -200 0 330",
+  "wait 30",
+  "hold up 4",
+  "wait 40",
+  "press a",
+  "wait 150",
+  "press_until_choice a 900",
+  "wait 10",
+  "press down",
+  "wait 20",
+  "press a",
+  "wait 120",
+  "press a",
+  "wait 200",
+  "press a",
+  "wait 300",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "\\[world\\] pc_we_door: the mode started",
+  "\\[trophy\\] visit from tik_05",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\[world\\] \\w+: not started"
+ ],
+ "timeout": 300,
+ "start": "tik_05.s405"
+}

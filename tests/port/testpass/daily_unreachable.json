@@ -17,7 +17,7 @@
   "TTYD_MAP": "gor_01",
   "TTYD_AUTO_TEXT": 1,
   "TTYD_STORY": "405",
-  "TTYD_RELAY_HTTP": "http://127.0.0.1:38468",
+  "TTYD_RELAY_HTTP": "http://127.0.0.1:{aport}",
   "TTYD_SETTINGS_TAB": "Modes",
   "TTYD_SETTINGS_SEARCH": "daily seed",
   "TTYD_SETTINGS_PRESS": "daily_board:60",

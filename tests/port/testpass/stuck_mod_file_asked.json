@@ -1,0 +1,49 @@
+{
+ "desc": "A mod's file in the disc file's place that can't be read, its drive away as the game reads it (TTYD_DISC_FAIL: once): the game asks as for its own files and names the mod, not the disc image, answered Try again by the test; Mario is in control in the harbour then. Before, the player was asked about the disc image's drive, which was there",
+ "groups": [
+  "saves",
+  "mods"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "timeout": 240,
+ "settings": {
+  "remake_models_on": 0
+ },
+ "env": {
+  "TTYD_MAP": "gor_00,s_bero",
+  "TTYD_STORY": "150",
+  "TTYD_DISC_FAIL": "a_mario-:1",
+  "TTYD_DISC_ANSWER": "again",
+  "TTYD_EXIT_FRAMES": 2400
+ },
+ "user_gen": [
+  {
+   "script": "tools/port/make_modrows_fixture.py",
+   "args": [
+    "remakechar",
+    "{tree}"
+   ],
+   "dest": "mods"
+  }
+ ],
+ "input": [
+  "dev until control 1200",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "^\\[disc\\] can't read [^\\n]*a_mario-",
+  "^\\[disc\\] asked about Mod rows remake char: [^\\n]*a_mario-$",
+  "^\\[disc\\] Try again \\(",
+  "^\\[files\\] a/a_mario- \\(\\d+ bytes\\) from mod test\\.modrows\\.remakechar: decoded",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\[input\\] STUCK",
+  "\\[input\\] FAIL"
+ ]
+}

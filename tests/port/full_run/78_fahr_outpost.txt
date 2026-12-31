@@ -1,6 +1,8 @@
 #start map=tik_07,n_bero story=351 party=1,2,3,4,5,6 level=21 hp=40 fp=35 coins=200 maxsp=700 stars=127 items=ITEM_HAMMER,ITEM_SUPER_HAMMER,ITEM_ULTRA_HAMMER,ITEM_BOOTS,ITEM_SUPER_BOOTS,ITEM_ULTRA_BOOTS,ITEM_MAGICAL_MAP,ITEM_PAPER_CURSE,ITEM_TUBE_CURSE,ITEM_PLANE_CURSE,ITEM_BOAT_CURSE,ITEM_DIAMOND_STAR,ITEM_EMERALD_STAR,ITEM_GOLD_STAR,ITEM_RUBY_STAR,ITEM_SAPPHIRE_STAR,ITEM_GARNET_STAR flags=@rogueport_open,@ch2_sewers_cleared,@ch2_great_tree_done
 #end story=354 map=bom_02
 #env TTYD_GOD_POWER=2
+#env_hands TTYD_P1_PRESS=a@ac,left+full@acstart..zone,a@zone+2
+#kit_hands bag=8
 # Full run, segment 78: chapter 7 from the sewers' west room (tik_07, 351, in at its north door from tik_08):
 # the big Lv2 block (mobj_blk01, -300 100 -50) walls the west ledge off: the hammer, facing west, breaks it; the
 # Fahr Outpost pipe (dokan__1, -450 -52, top 130; until 352 it leads to the chapter card, sys_01 stg_7) and down:

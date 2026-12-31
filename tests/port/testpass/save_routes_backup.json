@@ -1,0 +1,24 @@
+{
+ "desc": "Back up all saves restored on a new device and over another save: each file's records are back, its pictures too; a backup from before 0.7.2 (no records in it) doesn't leave the other save's attached",
+ "groups": [
+  "saves",
+  "records",
+  "save_routes"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "tool": [
+  "save_routes.py",
+  "backup",
+  "--build",
+  "{aurora}",
+  "--out",
+  "{out}/devices"
+ ],
+ "log_must": [
+  "^save_routes: OK"
+ ],
+ "timeout": 900
+}

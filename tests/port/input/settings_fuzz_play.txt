@@ -2,8 +2,8 @@
 # walk, fight the nearest enemy, through the door to the next room, save the file, leave. The next run
 # reloads it (settings_fuzz_reload.txt).
 wait 90
-hold right 60
-hold left 40
+hold right 40            # (as far as 60 at the plain speed: at 150 % no further than hei_03 is wide)
+hold left 26
 press a
 wait 30
 battle 0                 # the area's first battle on the nearest NPC (hei: Goombas)

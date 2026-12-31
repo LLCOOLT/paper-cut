@@ -1,0 +1,44 @@
+{
+ "desc": "Dazzle on an Archipelago slot's file (its mark, GSWF 5964) with no connection and no seed file: his rewards aren't known, and he keeps his own badges back too. The Star Pieces they took never came back, and the slot's last reward needs all 100. He says he has none, with five Star Pieces in Mario's hand",
+ "groups": [
+  "archipelago"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_NO_MODS": "1",
+  "TTYD_MAP": "tik_00",
+  "TTYD_STORY": 405,
+  "TTYD_PARTY": "1",
+  "TTYD_GSWF": "5964",
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_STORY_KICK": "talk:rel_tik__starmaniac_talk",
+  "TTYD_STORY_KICK_AFTER": "400"
+ },
+ "settings": {
+  "star_finder": 0,
+  "badge_try": 0,
+  "skip_scenes": 1
+ },
+ "input": [
+  "wait 200",
+  "practice stat pieces 5",
+  "until message waiting 1500",
+  "press_until_control b 1500",
+  "where gsw 1726",
+  "end"
+ ],
+ "log_must": [
+  "^\\[ap\\] Dazzle's next reward: none now$",
+  "^\\[input\\] where gsw \\S+ \\(1726\\) = 0$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\[ap\\] Dazzle's next reward: on offer",
+  "\\[input\\] FAIL",
+  "\\*\\*\\* crash"
+ ],
+ "timeout": 400
+}

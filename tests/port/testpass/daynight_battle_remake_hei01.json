@@ -1,0 +1,66 @@
+{
+ "desc": "Day and night in a battle with the remake look (GitHub #158): the stage at night, the fight easy to read",
+ "groups": [
+  "daynight"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_MAP": "hei_01",
+  "TTYD_STORY": 70,
+  "TTYD_EXIT_FRAMES": 4000,
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_LABS": "all",
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_REMAKE_ROOMS_DEV": "1",
+  "TTYD_REMAKE_TEXPACK": "0"
+ },
+ "settings": {
+  "daynight": 1,
+  "widescreen": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "background_input": 1,
+  "remake_models_on": 1,
+  "remake_maps_on": 1,
+  "remake_look": 1
+ },
+ "input": [
+  "setting daynight_test_hour 93",
+  "until map ready 1800",
+  "wait 60",
+  "shot field",
+  "battle 0",
+  "until battle menu mario 1800",
+  "wait 20",
+  "shot battle",
+  "setting daynight_test_hour 77",
+  "wait 150",
+  "shot battle_dusk",
+  "setting daynight_test_hour 49",
+  "wait 150",
+  "shot battle_noon",
+  "end"
+ ],
+ "expect_shots": [
+  "field",
+  "battle",
+  "battle_dusk",
+  "battle_noon"
+ ],
+ "log_must": [
+  "^\\[daynight\\] 23:00 in hei_01: outdoors, the time of day$",
+  "^\\[daynight\\] 23:00 in hei_01: a battle, at the hour of the room it is fought from$",
+  "^\\[daynight\\] pass drawn \\(depth yes\\)$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "(?i)validation error",
+  "(?i)device lost",
+  "\\*\\*\\* crash"
+ ],
+ "timeout": 300
+}

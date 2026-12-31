@@ -1,0 +1,58 @@
+{
+ "desc": "Co-op on one computer: player 2's partner talks to Gus ('盗賊団１': the log has his name in the disc's own bytes, of which the pattern reads the 'c' and 'P') on Rogueport's east side and tells him no, so the talk ends in a fight; Co-op is turned off during that fight. Won, Gus runs off, and Mario has his controls back. Before the cure the talk's hold on Mario's keys was only given back with Co-op on, so he stood there for good and Start was refused",
+ "groups": [
+  "coop",
+  "fieldact"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "timeout": 600,
+ "env": {
+  "TTYD_MAP": "gor_02",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_GOD": "1",
+  "TTYD_GOD_POWER": "3",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_AUTO_CHOICE": "gor_02_005_select:2",
+  "TTYD_EXIT_FRAMES": 30000
+ },
+ "settings": {
+  "second_player": 1
+ },
+ "input": [
+  "until map ready 1800",
+  "press_until_control b 1500",
+  "until still 900",
+  "pad 2 none 2",
+  "wait 30",
+  "goto -98 0 134",
+  "until still 300",
+  "party 1",
+  "wait 60",
+  "pad 2 right 6",
+  "wait 30",
+  "where npcs",
+  "pad 2 b",
+  "wait_seq 4 3000",
+  "wait 30",
+  "setting second_player 0",
+  "wait_seq 2 12000",
+  "press_until_control b 3000",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "(?s)\\[coop\\] player 2's character talks to '[^'\\n]*c[^'\\n]P'.*choice 'gor_02_005_select'.*\\[input\\] setting second_player = 0.*\\[battle\\] star points won.*\\[input\\] where: map 'gor_02'[^\\n]*control 1",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "keys given back once too often",
+  "\\[input\\] FAIL",
+  "\\[input\\] STUCK"
+ ]
+}

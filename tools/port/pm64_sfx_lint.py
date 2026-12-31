@@ -10,6 +10,7 @@ It reads the sources, no build or game:
   - the loops: every TTYD sound the decompiled game keeps the id of (evt_snd_sfxon / evt_snd_sfxon_3d /
     btlevtcmd_snd_se with a variable for the id, `x = psndSFXOn...("SFX_Y"...)`), and KNOWN_LOOPS;
   - the moves (port/src/common/pm64_moves/*.inc, pm64_partner_pc.c): each sound started without its id kept (evt_snd_sfxon ..., 0 / EVT_NULLPTR; psndSFXOn(...) as a statement), its stand-in (a #define resolved).
+  - the names (port/include/port/pm64_sound_ids.h): sorted, and every "SOUND_X|..." the code asks for is there.
 A started loop whose id isn't kept is a mismatch. In game, the move sweep's watch says the same at run time
 ("[movesweep] <move>: a sound left playing: <name>", story_test_aurora.c; the partner_moves_all rows forbid it).
 Exit 1 on a mismatch, 0 when none.
@@ -97,6 +98,25 @@ def loops():
     return found
 
 
+def name_list():
+    """port/pm64_sound_ids.h is searched as a sorted list (pm64_sfx_pc.c idOf): a name out of its place, or one that
+    the code asks for and the list lacks, is a sound that never plays"""
+    text = open(os.path.join(ROOT, "port", "include", "port", "pm64_sound_ids.h"), encoding="utf-8").read()
+    names = re.findall(r"PM64_SOUND\((\w+), 0x", text)
+    bad = ["pm64_sound_ids.h: %s comes after %s: sort the list" % (b, a) for a, b in zip(names, names[1:]) if a >= b]
+    known = set(names)
+    for folder, _, files in os.walk(os.path.join(ROOT, "port", "src")):
+        for f in sorted(files):
+            if f.endswith((".c", ".inc", ".cpp", ".h")):
+                source = open(os.path.join(folder, f), encoding="utf-8", errors="replace").read()
+                source = re.sub(r"/\*.*?\*/", lambda c: re.sub(r"[^\n]", " ", c.group(0)), source, flags=re.S)
+                for m in re.finditer(r'"(?:PM64_)?SOUND_(\w+)\|', source):
+                    if m.group(1) not in known and not re.fullmatch(r"0x[0-9A-Fa-f]{1,4}", m.group(1)):
+                        bad.append("%s:%d: SOUND_%s isn't in pm64_sound_ids.h" %
+                                   (f, source.count("\n", 0, m.start()) + 1, m.group(1)))
+    return bad
+
+
 def main():
     verbose = "-v" in sys.argv
     loop = loops()
@@ -104,7 +124,7 @@ def main():
     defs = {}
     for f in files:
         defs.update(defines(open(f, encoding="utf-8").read()))
-    bad, seen = [], 0
+    bad, seen = name_list(), 0
     for f in files:
         text = open(f, encoding="utf-8").read()
         rel = os.path.relpath(f, ROOT).replace("\\", "/")

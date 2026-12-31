@@ -1,5 +1,5 @@
 {
- "desc": "Playtest2 (cliffordlonghead 11-24, Cudge's first strike softlocked): Dottie in its host's place (partner 7) strikes hei_04's Koopa Troopa from the field; the battle opens with Dottie's own attack on the struck foe and plays to its end, back to the field. Before: Cudge, Fleep and Thudley's strikes were never taken (Mario's keys off: the touch check skipped), Cudge's swing held Mario for good, and a move-script first strike (Cudge, Slim, Dottie, Fleep) found no target",
+ "desc": "A player report (Cudge's first strike softlocked): Dottie in its host's place (partner 7) strikes hei_04's Koopa Troopa from the field; the battle opens with Dottie's own attack on the struck foe and plays to its end, back to the field (after her strike the three Koopas are put at 1 HP: her other moves take nothing from their shells, and the computer's hammer alone wasn't done in 7500 frames). Before: Cudge, Fleep and Thudley's strikes were never taken (Mario's keys off: the touch check skipped), Cudge's swing held Mario for good, and a move-script first strike (Cudge, Slim, Dottie, Fleep) found no target",
  "groups": [
   "pixl_v2",
   "pixl_firststrike"
@@ -27,7 +27,7 @@
   "wait 120",
   "press_until_control b 1500",
   "wait 20",
-  "where npcs",
+  "npc_pin ノコノコ -308 0 -28",
   "goto -150 0 -52",
   "wait 2",
   "stick -60 0 2",
@@ -40,6 +40,8 @@
   "wait_seq 4 900",
   "wait 60",
   "shot f1_battle",
+  "wait 600",
+  "foe_hp 1",
   "wait_battle 6000",
   "wait_seq 2 1500",
   "wait 30",

@@ -1,0 +1,64 @@
+{
+ "desc": "A file an older release autosaved inside Keelhaul Key's inn, loaded: the inn comes up shut, so Mario comes in by the camp's entrance, seen and free to walk. Before he stood unseen in the shut inn (its floor has a name of its own, apart from the shop's: load_in_shut_shop)",
+ "groups": [
+  "saves",
+  "save_safety"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "user_gen": [
+  {
+   "script": "tools/port/save_card.py",
+   "args": [
+    "64_skull_rock,pos=366:0:-128"
+   ],
+   "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+  },
+  {
+   "script": "tools/port/save_card.py",
+   "args": [
+    "64_skull_rock,pos=366:0:-128",
+    "--resume",
+    "1"
+   ],
+   "dest": "start.gci"
+  }
+ ],
+ "env": {
+  "TTYD_LOAD_SAVE": "{out}/user/start.gci",
+  "TTYD_LOAD_SAVE_SLOT": "0",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 12000
+ },
+ "settings": {
+  "quick_resume": 1,
+  "autosave": 1,
+  "skip_any_scene": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "wait 700",
+  "press_until_control b 1500",
+  "wait 60",
+  "where",
+  "hold down 40",
+  "wait 60",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "^\\[warp\\] save start\\.gci .*as file 1",
+  "(?s)^\\[resume\\] the save was made in a house of muj_01, shut now: Mario comes in by \\S+$.*where: map 'muj_01', Mario at \\S+ \\S+ \\S+, .*control 1.* motion 0,",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "\\[flows\\] FAIL"
+ ],
+ "timeout": 400
+}

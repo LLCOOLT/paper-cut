@@ -1,0 +1,52 @@
+{
+ "groups": [
+  "input",
+  "gh154",
+  "stick_spin_lesson",
+  "release"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_MAP": "tou_01",
+  "TTYD_STORY": "139",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_STORY_KICK": "rel_tou__talk_sakaba",
+  "TTYD_STORY_KICK_AFTER": 300,
+  "TTYD_STORY_WATCH": 120,
+  "TTYD_RUB_LOG": "1",
+  "TTYD_AUTO_CHOICE": "lecture_s_hammer_09:1",
+  "TTYD_EXIT_FRAMES": 14000,
+  "TTYD_TOUCH_DEVICE": "1920x1200@207",
+  "TTYD_STORY_KICK_TALK": "1"
+ },
+ "settings": {
+  "background_input": 1
+ },
+ "timeout": 300,
+ "desc": "The Super Hammer's lesson on a tablet's touch controls (a player's report, 0.7.1): ended by B held on the screen alone (Hold to spin); started as A in front of the keeper starts it, so the talk around it holds (GitHub #154)",
+ "input": [
+  "wait_seq 2 3000",
+  "wait 2000",
+  "shot lesson",
+  "dev hold touch b 700",
+  "dev wait 740",
+  "wait 300",
+  "shot after",
+  "wait 600",
+  "end"
+ ],
+ "log_must": [
+  "choice 'lecture_s_hammer_09'",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\[flows\\] FAIL",
+  "OSPanic"
+ ],
+ "build": "touch"
+}

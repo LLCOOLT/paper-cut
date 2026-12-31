@@ -26,7 +26,8 @@
   "spirit_b"
  ],
  "log_must": [
-  "\\[pm64\\] TTYD_PM64_ROM: linked US"
+  "\\[pm64\\] TTYD_PM64_ROM: linked US",
+  "^\\[pm64\\] a Star Spirit looks on: 0$"
  ],
  "timeout": 200
 }

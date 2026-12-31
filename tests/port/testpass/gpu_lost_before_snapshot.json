@@ -1,0 +1,50 @@
+{
+ "desc": "The graphics device lost as quick resume's save is still coming in, before this run made a snapshot of its own (TTYD_GPU_LOSE_AT=120,load: once in play, and again in the program started again, at its first moment): the program started after that loads the same save once more, never the title, from where an older file's play went over it",
+ "groups": [
+  "gpu",
+  "platform",
+  "recovery",
+  "release"
+ ],
+ "versions": [
+  "us"
+ ],
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_EXIT_FRAMES": 3000,
+  "TTYD_GPU_LOSE_AT": "120,load",
+  "TTYD_RESTART_WAIT": 1,
+  "TTYD_GPU_LOST_PRESS": "again"
+ },
+ "settings": {
+  "quick_resume": 1
+ },
+ "log_must": [
+  "^\\[gpu lost\\] 1 in a row, the game's place kept: starting again",
+  "^\\[gpu lost\\] test: the graphics device let go \\(load\\)",
+  "^\\[gpu lost\\] 2 in a row, the game's place in the save it was loading: asking",
+  "^\\[gpu lost\\] pressed \\(test\\): again",
+  "^\\[restart\\] .*\\(the save it was loading\\)$",
+  "(?s)\\(the save it was loading\\).*\\[warp\\] save resume_G8ME01\\.gci \\(file slot \\d\\), as file 1.*\\[resume\\] snapshot in gor_01",
+  "^\\[restart\\] the program started ended \\(0\\)"
+ ],
+ "log_must_not": [
+  "FATAL",
+  "\\*\\*\\* crash",
+  "^\\[restart\\] .*this window kept",
+  "quick resume's save not loaded by itself",
+  "(?s)let go \\(load\\).*\\[resume\\] snapshot in .*2 in a row"
+ ],
+ "file_must": {
+  "user/settings.txt": [
+   "^gpu_lost=2$"
+  ]
+ },
+ "file_must_not": {
+  "user/settings.txt": [
+   "gpu_lost_say=[12]"
+  ]
+ },
+ "timeout": 300,
+ "new": true
+}

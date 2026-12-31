@@ -15,6 +15,9 @@ row marked INSIDE keeps its notes in the state (CMakeLists.txt's TTYD_SNAPSHOT_S
 doesn't, and that a row without an end says why (NO_END). New finding: add the row; only what can never outlive its own
 frame, or is ruled out another way, goes in NOT_HELD.
 
+And whatever puts a whole pouch back puts the shops back with it (port/shops_kept.h), or a badge bought with the lent
+pouch is gone from the file and from its shop; one that never lets Mario near a shop with it is in NO_SHOPS, with why.
+
   python tools/port/mode_holds_lint.py [repo root]
   python tools/port/mode_holds_lint.py --self-test
 """
@@ -40,11 +43,29 @@ NOT_HELD = {
 NO_END = {
     "chapter": "a replay is part of the file's own save: each load says whether one goes on (chapters_aurora.c)",
     "dungeon_master": "a battle's: off as the battle is",
+    "cards": "its own frame ends it at the title and a Game Over (portCardsFrame, portCardsStageFrame), and no file loads over a battle",
+    "curtain_call": "its own frame ends it at the title and a Game Over (frameHook); it takes the controls meanwhile",
     "special_place": "seqdrv.c and seq_load.c tell it (portSpecialSeq)",
     "screening": "through special_places_pc.c's portSpecialSeq",
     "badge_try": "dropped as it is next asked (badge_try_pc.c dropIfStale); a battle's, so no file loads over it",
     "title_modes": "the title menu's own file, ended by it",
 }
+NO_SHOPS = {
+    "badge_try_pc.c": "a battle's: no room is walked in with the pouch it lends",
+    "dojo_aurora.c": "its own room and its battles",
+    "glitz_career_aurora.c": "its own locker rooms and ring: no badge shop, no parlor",
+    "modes_aurora.c": "the fights' own rooms, from one to the next by itself",
+    "pit1000_aurora.c": "its own floors, and a merchant of its own",
+    "puzzles_aurora.c": "a battle's",
+    "raid_aurora.c": "a battle's",
+    "rogue_aurora.c": "its own floors, and a shop of its own",
+    "rogue_net_aurora.c": "the same floors, followed",
+    "statesync_battle_pc.c": "a shared battle's",
+    "versus_aurora.c": "a battle's",
+}
+SHOPS = "port/shops_kept.h"
+POUCH_PUT = re.compile(r"\*\s*(?:pouchGetPtr\s*\(\s*\)|p|pd|pouch)\s*=\s*[A-Za-z_][\w.>-]*[pP]ouch\s*;|"
+                       r"\bmemcpy\s*\(\s*pouchGetPtr\s*\(\s*\)\s*,|\*\s*pouchGetPtr\s*\(\s*\)\s*=")
 FINDS = [
     ("a pouch kept", re.compile(r"\bPouchData\s+(?!\*)[A-Za-z_]\w*\s*(?:\[[^\]]*\]\s*)?(?:[;,=])")),
     ("the story's words copied", re.compile(r"\bmemcpy\s*\([^;,]*,\s*&?\s*gp\s*->\s*gsw(?:0|f)?\b")),
@@ -81,6 +102,16 @@ def finds(text):
         for m in pattern.finditer(code):
             out.append((code.count("\n", 0, m.start()) + 1, what))
     return sorted(out)
+
+
+@functools.lru_cache(maxsize=None)
+def pouch_put(text):
+    """the line a whole pouch is put back on, 0 none"""
+    if "PouchData" not in text and "pouchGetPtr" not in text:
+        return 0
+    code = bare(text)
+    m = POUCH_PUT.search(code)
+    return code.count("\n", 0, m.start()) + 1 if m else 0
 
 
 def rows(text):
@@ -134,6 +165,13 @@ def check(files, table, cmake):
         if name in NOT_HELD and (name in named or not got):
             bad.append("NOT_HELD: %s %s: take it out" % (name, "has a row" if name in named else "keeps nothing any more"))
     bad += ["NOT_HELD: %s isn't there: take it out" % n for n in sorted(NOT_HELD) if n not in files]
+    for name in sorted(files):
+        put = pouch_put(files[name])
+        if put and SHOPS not in files[name] and name not in NO_SHOPS:
+            bad.append("%s:%d: a whole pouch put back, and not the shops (%s; or NO_SHOPS, with why)" % (name, put, SHOPS))
+        if name in NO_SHOPS and (not put or SHOPS in files[name]):
+            bad.append("NO_SHOPS: %s %s: take it out" % (name, "keeps the shops" if put else "puts no pouch back"))
+    bad += ["NO_SHOPS: %s isn't there: take it out" % n for n in sorted(NO_SHOPS) if n not in files]
     return bad
 
 
@@ -169,6 +207,9 @@ def self_test(root):
                        ("a hold let go", "void f(void) { portPm64JoinHold(0); portDifficultyOverride(0, 0); }")):
         if any("new_mode_aurora.c" in b for b in check(dict(files, **{"new_mode_aurora.c": code}), table, cmake)):
             fails.append("%s: found, and is none" % what)
+    for f in ("chapters_aurora.c", "levels_aurora.c", "special_places_pc.c", "screening_pc.c"):
+        want("the shops left out of " + f, check(dict(files, **{f: files[f].replace(SHOPS, "x.h")}), table, cmake),
+             "not the shops")
     want("a row taken out", check(files, re.sub(r'\{"raid",.*?\},\n', "", table, count=1, flags=re.S), cmake),
          "raid_aurora.c:")
     want("a row's notes moved out of the state", check(files, table, cmake.replace("screening_pc badge_try_pc", "")),

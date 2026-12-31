@@ -122,6 +122,19 @@ walk_to 0 -110 900
 walk_to -350 -90 900
 walk_to -400 -30 600
 walk_to w_bero 900
+#hands a foe that catches Mario in the slit leaves him south of it, his paper turn over, when its fight is won: the
+#hands way through again, as a player takes it; passed over once he is in gra_04
+hands on_map gra_03 walk_to 250 40 600
+hands on_map gra_03 walk_to 149 75 300
+hands on_map gra_03 walk_to 149 40 60
+hands on_map gra_03 hold r 40
+hands on_map gra_03 stick 0 127 200 r
+hands on_map gra_03 stick 0 127 20
+hands on_map gra_03 walk_to 149 -80 300
+hands on_map gra_03 walk_to 0 -110 900
+hands on_map gra_03 walk_to -350 -90 900
+hands on_map gra_03 walk_to -400 -30 600
+hands on_map gra_03 walk_to w_bero 900
 press_until_map a gra_04 600
 press_until_control a 3000
 walk_to -305 -15 900

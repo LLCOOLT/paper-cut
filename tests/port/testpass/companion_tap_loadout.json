@@ -25,6 +25,7 @@
   "companion button a",
   "wait 200",
   "companion shot c01_worn",
+  "wait 30",
   "end"
  ],
  "timeout": 300,

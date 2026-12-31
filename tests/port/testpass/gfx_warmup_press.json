@@ -1,0 +1,43 @@
+{
+ "desc": "A button pressed at \"Preparing graphics\", as its note says (\"Press any button to start now\"): a fresh cache, the stage up, the press in its 20th frame ($TTYD_WARMUP_SKIP_AT). The stage's frame is ended before the game begins its own. Before, it stayed open: one of the two frame slots was gone for the run, and a room that wants larger buffers (here they begin at 64 KiB; a player's, a big remake room) waited two seconds for it at every picture and never got them",
+ "groups": [
+  "gfx",
+  "seed"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_WARMUP": "1",
+  "TTYD_WARMUP_SKIP_AT": "20",
+  "TTYD_CACHE_DIR": "{out}/cache",
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": 405,
+  "AURORA_VERTEX_BUFFER_KB": "64",
+  "AURORA_INDEX_BUFFER_KB": "64",
+  "TTYD_EXIT_FRAMES": 1800
+ },
+ "input": [
+  "until map ready 1200",
+  "wait 300",
+  "shot room",
+  "where",
+  "end"
+ ],
+ "expect_shots": [
+  "room"
+ ],
+ "log_must": [
+  "^\\[warmup\\] Preparing graphics skipped by the player",
+  "(?s)skipped by the player.*Frame buffers grown: vertex",
+  "^\\[input\\] where: map 'gor_01'",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "Frame slot \\d+ not free",
+  "\\*\\*\\* stall",
+  "\\*\\*\\* crash"
+ ],
+ "timeout": 240
+}

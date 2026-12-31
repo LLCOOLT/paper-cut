@@ -1,5 +1,5 @@
 {
- "desc": "A partner who just joins is itself, never its Pixl (playtest, vulpixfox 11-24: Vivian came out as Slim and her primer waited forever): Goombella out as Tippi (a Pixl out before), Vivian joins in usu_00 (the join as the story's evt_pouch_party_join does it) and comes out as Vivian, never Slim, and her/his own field move answers X; Mario leaves the room (fast travel to Rogueport) and the partner is still itself (the join set its place to itself: it stays so until the player picks a Pixl); the pick made,  Slim, the Pixl picked for that place, wears it again",
+ "desc": "A partner who is new to Mario has the place, never a Pixl who stood there before (playtest, 11-24: Vivian came out as Slim and her primer waited forever): Slim already has Vivian's place in the save (spm_pixl_on_6: the runner writes the worn byte, as a randomizer's file that found Slim first has it), Goombella is out as Tippi; Vivian joins in usu_00 at the story's own point (story 206; the join as evt_pouch_party_join does it) and comes out as Vivian, Slim nowhere in that room, and her own field move answers X; Mario leaves the room (the lesson's story over, fast travel to Rogueport): Vivian is still herself. Only once the player picks Slim is Slim there (Before, Slim had the place again at the next room with nobody asked. A partner a scene only sent away comes back with the pick kept: pixlspread_join_bobbery; a place nobody was picked for stays its partner's: pixljoin_next_partner)",
  "groups": [
   "pixl_v2",
   "pixlspread",
@@ -31,6 +31,7 @@
   "wait 120",
   "press_until_control b 1500",
   "wait 30",
+  "story 206",
   "join 6",
   "party 6",
   "wait 90",
@@ -42,34 +43,38 @@
   "press x",
   "wait 60",
   "where joined",
+  "story 405",
   "travel 0",
   "wait_map gor_01 3000",
   "until still 900",
-  "wait 90",
-  "where still_itself",
-  "shot still_itself",
-  "setting spm_pixl_on_6 1",
-  "wait 90",
+  "hold left 60",
+  "wait 60",
+  "shot itself_after",
+  "where after",
+  "practice member 19 wear",
+  "wait 120",
+  "hold left 40",
+  "wait 60",
   "shot pixl_after",
   "shot clip_end",
-  "where after",
+  "wait 400",
+  "where picked",
   "end"
  ],
  "expect_shots": [
   "joined",
   "field_move",
-  "still_itself",
+  "itself_after",
   "pixl_after"
  ],
  "log_must": [
+  "\\[spm\\] Pixl party: Slim makes room for partner 6, new to Mario",
   "\\[spm\\] Pixl party: partner 6 joined in usu_00: itself there \\(its primer\\), never its Pixl",
-  "\\[spm\\] Pixl party: partner 6's join room left: its Pixl may wear its place again",
-  "^\\[spm\\] Pixl Slim: in the field in partner 6's place \\(a/FRY_slit, c_vivian\\)$",
-  "where: map 'usu_00', .*partner 6 ",
-  "where: map 'gor_01', .*partner 6 ",
-  "where: map 'gor_01', .*partner 6 \\("
+  "where: map 'gor_01', [^\\n]*partner 6 [\\s\\S]*^\\[input\\] practice member 19 wear: [^\\n]*worn 1[\\s\\S]*^\\[spm\\] Pixl Slim: in the field in partner 6's place \\(a/FRY_slit, c_vivian\\)$",
+  "\\[spm\\] Pixl party: partner 6's join room left: its Pixl may wear its place again"
  ],
  "log_must_not": [
+  "^\\[spm\\] Pixl Slim: in the field[\\s\\S]*^\\[input\\] practice member 19 wear",
   "\\[story\\] STUCK",
   "\\[flows\\] (FAIL|STUCK)",
   "\\[tex\\] draw skipped"
@@ -82,6 +87,6 @@
   "frames": 5000,
   "window": "640x480",
   "feature": "Pixls: a new partner is itself",
-  "shows": "Vivian joins as Vivian, Slim after the room"
+  "shows": "Vivian joins as Vivian and stays herself after the room, Slim once picked"
  }
 }

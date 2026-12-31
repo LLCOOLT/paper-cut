@@ -1,5 +1,5 @@
 {
- "desc": "the host's game goes to the card duels' stage, a room of its two players' alone: the guest waits where they are and is never taken along (before: they went along, were sent back for having no duel, and went along again until it was over)",
+ "desc": "Two play in the host's adventure and a third watches: the host's game goes to the card duels' stage, a room of the duel's two players' alone, and the watcher, who follows the host from room to room and has no duel there, waits where they are the whole time and is never taken along (before: they went along, were sent back for having no duel, and went along again until it was over). The adventure goes on for all three after it. (A co-op guest beside them isn't asked at all while the duel is on: the room's game is then the duel, not the adventure)",
  "groups": [
   "online",
   "online_aurora"
@@ -15,61 +15,104 @@
   "TTYD_STORY": "405",
   "TTYD_PARTY": "1,2",
   "TTYD_GSWF": "0,235",
-  "TTYD_EXIT_FRAMES": 5000
+  "TTYD_EXIT_FRAMES": 40000,
+  "TTYD_LABS": "online_party,cards_stage",
+  "TTYD_SET_cards_classic": 0,
+  "TTYD_MODERUN": "1",
+  "TTYD_MODERUN_TATTLES": "all",
+  "TTYD_CARDS_AUTO": "2",
+  "TTYD_RESULTS_PICK": "leave"
  },
  "online": {
-  "pace": 60,
   "players": [
    {
     "role": "host",
     "input": [
-     "wait 200",
-     "wait 900",
-     "practice warp gor_td",
-     "wait 1000",
-     "wait 20",
-     "shot s00",
-     "wait 20",
-     "shot s01",
-     "wait 1200"
+     "wait_peer coop 9000",
+     "wait_peer here2 9000",
+     "until control 3000",
+     "wait 300",
+     "together cards",
+     "wait_map gor_td 6000",
+     "wait 300",
+     "shot duel",
+     "dev until cards over 12000",
+     "wait 400",
+     "press_until_pick a 1 30000",
+     "until control 6000",
+     "wait 600",
+     "where"
     ],
     "env": {
-     "TTYD_SYNC_PICK": 1,
-     "TTYD_SYNC_SEAT_YES": "1",
-     "TTYD_AUTO_CHOICE": "*:0"
+     "TTYD_SYNC_PICK": 1
     },
-    "settings": {
-     "skip_any_scene": 0
-    },
-    "log_must": [],
-    "log_must_not": []
+    "log_must": [
+     "^\\[cards2\\] the duel is over: ",
+     "^\\[together\\] the party game is over: back to the adventure",
+     "\\[input\\] where: map 'gor_01', .*control 1,"
+    ],
+    "log_must_not": [
+     "couldn't start"
+    ],
+    "expect_shots": [
+     "duel"
+    ]
    },
    {
     "role": "guest",
     "input": [
-     "wait 1200",
-     "wait 1500",
-     "wait_map gor_01 60",
-     "wait 60"
+     "wait_peer here 6000",
+     "wait_map gor_td 20000",
+     "dev until cards over 12000",
+     "wait 400",
+     "press_until_pick a 1 30000",
+     "wait_map gor_01 6000",
+     "wait_peer map=gor_01 6000",
+     "wait 900",
+     "where"
     ],
-    "env": {
-     "TTYD_SYNC_SEAT_ASK_AT": "700:1",
-     "TTYD_SYNC_LIST_PICK": "0,b,b,b",
-     "TTYD_AUTO_CHOICE": "*:0"
-    },
     "log_must": [
-     "\\[sync\\].*seats now 1:2 2:1"
+     "^\\[cards2\\] the duel is over: ",
+     "\\[input\\] where: map 'gor_01'",
+     "(?s)\\[cards2\\] the show is over: back to gor_01.*this guest walks its own character \\(seat 2\\)"
+    ]
+   },
+   {
+    "role": "watcher",
+    "input": [
+     "wait_peer here 6000",
+     "wait_peer map=gor_td 24000",
+     "wait 600",
+     "where",
+     "shot waits",
+     "wait_peer !map=gor_td 40000",
+     "wait 900",
+     "where"
+    ],
+    "log_must": [
+     "(?s)\\[input\\] where: map 'gor_01'.*\\[input\\] where: map 'gor_01'",
+     "watch: this game watches the host's",
+     "^\\[sync\\] f\\d+ join: step 5 world done"
     ],
     "log_must_not": [
+     "watch: the host went to gor_td: after them",
      "the host went to gor_td: along",
-     "cards2\\] in gor_td"
-    ]
+     "cards2\\] in gor_td",
+     "join: step \\d \\w+ taking long"
+    ],
+    "expect_shots": [
+     "waits"
+    ],
+    "env": {
+     "TTYD_SYNC_WATCH": 1
+    }
    }
   ],
   "check": {
    "progress": false,
    "drift": false
-  }
+  },
+  "link": "relay"
  },
  "timeout": 900
 }

@@ -1,0 +1,170 @@
+{
+ "desc": "Continue in Peach's other rooms (chapter 3's interlude): her own room (aji_16, her music on again), the changing room's booth just changed (aji_09, story 166: in the X-Naut uniform still, and out of it: 167) and Grodus's room (aji_10): Peach each time, with control, and the story goes on from there (168)",
+ "groups": [
+  "saves",
+  "quick_resume"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "user_gen": [
+  {
+   "script": "tools/port/full_run_card.py",
+   "args": [
+    "49b_interludes"
+   ],
+   "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+  },
+  {
+   "script": "tools/port/full_run_card.py",
+   "args": [
+    "49b_interludes"
+   ],
+   "dest": "start.gci"
+  }
+ ],
+ "env": {
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_GOD": 1,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_STORY_WATCH": 600,
+  "TTYD_GOD_POWER": 2,
+  "TTYD_AUTO_CHOICE": "pc_cj_rows:1",
+  "TTYD_WATCHDOG": 60,
+  "TTYD_LOAD_SAVE": "{out}/user/start.gci",
+  "TTYD_EXIT_FRAMES": 90000
+ },
+ "settings": {
+  "quick_resume": 1,
+  "autosave": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control a 3000",
+  "walk_to 60 0 300",
+  "wait 120",
+  "resume_continue",
+  "wait 600",
+  "press_until_control a 6000",
+  "wait 30",
+  "where",
+  "shot own_room",
+  "where",
+  "walk_to e_bero 900",
+  "press_until_map a aji_01 900",
+  "press_until_control a 3000",
+  "where",
+  "walk_to 950 0 900",
+  "press_until_control a 3000",
+  "walk_to e_bero_5 900",
+  "press_until_map a aji_17 900",
+  "press_until_map a aji_01 30000",
+  "press_until_story a 166 3000",
+  "press_until_control a 3000",
+  "where",
+  "walk_to 550 0 900",
+  "press_until_control a 3000",
+  "where",
+  "walk_to 550 -40 300",
+  "stick 0 127 20",
+  "press_until_control a 9000",
+  "where",
+  "walk_to n_bero_4 1800",
+  "press_until_map a aji_09 900",
+  "press_until_control a 3000",
+  "where",
+  "walk_to -100 -100 600",
+  "walk_to -100 -110 120",
+  "hold up 10",
+  "wait 15",
+  "where hits a_door_2_omote",
+  "press a",
+  "wait 20",
+  "press_until_control a 3000 fresh",
+  "where",
+  "walk_to -60 -70 300",
+  "walk_to -100 -70 300",
+  "walk_to -100 -108 120",
+  "hold up 10",
+  "wait 15",
+  "where hits A_R_fuku_g",
+  "press a",
+  "wait 20",
+  "press_until_control a 3000 fresh",
+  "where flag GSWF_AJI09_PEACH3_UNIFORM_TAKEN",
+  "walk_to 87 -80 600",
+  "hold up 8",
+  "wait 15",
+  "press a",
+  "press_until_control a 3000 fresh",
+  "wait 120",
+  "where",
+  "shot booth_before",
+  "resume_continue",
+  "wait 600",
+  "press_until_control a 6000",
+  "wait 30",
+  "where",
+  "shot booth_resumed",
+  "where",
+  "hold down 14",
+  "wait 15",
+  "press a",
+  "press_until_story a 167 3000",
+  "press_until_control a 3000",
+  "where",
+  "walk_to s_bero 900",
+  "press_until_map a aji_01 900",
+  "press_until_control a 3000",
+  "where",
+  "walk_to e_bero3 1800",
+  "press_until_map a aji_10 900",
+  "press_until_control a 3000",
+  "walk_to 150 60 300",
+  "wait 120",
+  "where",
+  "resume_continue",
+  "wait 600",
+  "press_until_control a 6000",
+  "wait 30",
+  "where",
+  "shot grodus_resumed",
+  "where",
+  "where npcs",
+  "walk_to npc シュリョー 900",
+  "press_until_story a 168 3000",
+  "end"
+ ],
+ "log_must": [
+  "(?s)\\[resume\\] continue: file \\d.*?\\[input\\] where: map 'aji_16'[^\\n]*control 1[^\\n]*pose P_",
+  "(?s)\\[resume\\] continue: file \\d.*?\\[input\\] where: map 'aji_09'[^\\n]*story 166, [^\\n]*control 1[^\\n]*pose P",
+  "(?s)\\[resume\\] continue: file \\d.*?\\[input\\] where: map 'aji_10'[^\\n]*story 167, [^\\n]*control 1",
+  "\\[story\\] frame \\d+: 167 -> 168",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "\\[resume\\] continue: no snapshot yet",
+  "OSPanic",
+  "pose M_"
+ ],
+ "log_count": [
+  {
+   "rx": "\\[resume\\] continue: file \\d",
+   "min": 3,
+   "max": 3
+  }
+ ],
+ "allow_failures": [
+  "input",
+  "stuck"
+ ],
+ "timeout": 1200,
+ "new": true,
+ "expect_shots": [
+  "own_room",
+  "booth_before",
+  "booth_resumed",
+  "grodus_resumed"
+ ]
+}

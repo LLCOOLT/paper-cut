@@ -24,7 +24,7 @@
      "wait 1800"
     ],
     "env": {
-     "TTYD_SYNC_PICK": -1
+     "TTYD_SYNC_PICK": 1
     }
    },
    {

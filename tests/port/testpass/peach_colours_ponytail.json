@@ -18,7 +18,8 @@
   "TTYD_GOD": "1",
   "TTYD_COSTUMES_ALL": "1",
   "TTYD_EXIT_FRAMES": 12000,
-  "TTYD_SHOT_LIVE": "1"
+  "TTYD_SHOT_LIVE": "1",
+  "TTYD_SHOT_LIVE_SKIP": "menu,wardrobe"
  },
  "settings": {
   "playable_luigi": 2,

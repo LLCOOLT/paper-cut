@@ -1,0 +1,69 @@
+{
+ "desc": "A quick resume save from before 0.4.1, made in Keelhaul Key's inn: on Continue he comes in by the camp's entrance with the save's own numbers in the HUD at once (picture in_1: none counting up from 0, no blinking) and in his own state. Before, only a load put where it was made did that",
+ "groups": [
+  "saves",
+  "save_safety"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_gen": [
+  {
+   "script": "tools/port/save_card.py",
+   "args": [
+    "64_skull_rock,pos=366:0:-128"
+   ],
+   "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+  },
+  {
+   "script": "tools/port/save_card.py",
+   "args": [
+    "64_skull_rock,pos=366:0:-128",
+    "--resume",
+    "1"
+   ],
+   "dest": "resume_G8ME01.gci"
+  },
+  {
+   "script": "tools/port/user_text_file.py",
+   "args": [
+    "0\n"
+   ],
+   "dest": "resume_G8ME01.txt"
+  }
+ ],
+ "settings": {
+  "quick_resume": 1,
+  "autosave": 0,
+  "background_input": 1
+ },
+ "env": {
+  "TTYD_LOAD_SAVE": "{out}/user/resume_G8ME01.gci",
+  "TTYD_LOAD_SAVE_SLOT": "0",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 12000
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "shot in_1",
+  "wait 30",
+  "shot in_2",
+  "where",
+  "end"
+ ],
+ "expect_shots": [
+  "in_1",
+  "in_2"
+ ],
+ "log_must": [
+  "^\\[warp\\] save resume_G8ME01\\.gci .*as file 1",
+  "^\\[warp\\] quick resume save from before 0\\.4\\.1 on muj_01: Mario at the entrance",
+  "(?s)^\\[resume\\] entering muj_01 by \\S+.*where: map 'muj_01', Mario at .*control 1.* motion 0,",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [],
+ "timeout": 400
+}

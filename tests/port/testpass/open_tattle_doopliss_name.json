@@ -1,0 +1,74 @@
+{
+ "desc": "An open-world file with chapter 4 over, in Rogueport: the Tattle Log has Doopliss by his name (his picture's line \"Doopliss\"), not \"?????\", which it went back to in every room but chapter 4's (GitHub #157's kind).",
+ "groups": [
+  "rando",
+  "menus"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_OPEN_SEED": "OWWAYS1",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_STORY": "21",
+  "TTYD_MAP": "gor_01",
+  "TTYD_OPEN_TRACKS": "4:221",
+  "TTYD_AREA_RECORD": "{repo}/tests/port/testpass/travel/record_open_places.txt",
+  "TTYD_EXIT_FRAMES": 6000,
+  "TTYD_OPEN_FLAGS": "4551",
+  "TTYD_MODERUN": "1",
+  "TTYD_MODERUN_TATTLES": "all"
+ },
+ "settings": {
+  "fast_travel": 1
+ },
+ "input": [
+  "until still 1200",
+  "wait 20",
+  "press_until_control a 3000",
+  "press start",
+  "wait 45",
+  "press right",
+  "wait 60",
+  "press right",
+  "wait 60",
+  "press right",
+  "wait 60",
+  "press right",
+  "wait 60",
+  "press a",
+  "wait 60",
+  "press_until_log down tattle 300",
+  "wait 20",
+  "press a",
+  "wait 60",
+  "press r",
+  "wait 30",
+  "press r",
+  "wait 30",
+  "press r",
+  "wait 30",
+  "press r",
+  "wait 30",
+  "press r",
+  "wait 30",
+  "press r",
+  "wait 30",
+  "shot t01_log",
+  "end"
+ ],
+ "log_must": [
+  "\\[input\\] end"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ],
+ "expect_shots": [
+  "t01_log"
+ ],
+ "timeout": 300
+}

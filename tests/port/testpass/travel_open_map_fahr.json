@@ -1,0 +1,59 @@
+{
+ "desc": "Fast travel in an open-world file (GitHub #157): the Journal's map opened in Fahr Outpost (chapter 7's story, 358) shows the places Mario has been, whichever room he opens it in. Before, it showed by the story of the room he stood in: in Rogueport and Petal Meadows places he had been were gone, at Fahr Outpost every place was there.",
+ "groups": [
+  "travel",
+  "rando",
+  "menus"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_OPEN_SEED": "OWWAYS1",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_STORY": "21",
+  "TTYD_MAP": "bom_01",
+  "TTYD_OPEN_TRACKS": "1:64,2:81,7:358",
+  "TTYD_AREA_RECORD": "{repo}/tests/port/testpass/travel/record_open_places.txt",
+  "TTYD_EXIT_FRAMES": 6000
+ },
+ "settings": {
+  "fast_travel": 1
+ },
+ "input": [
+  "until still 1200",
+  "wait 20",
+  "press_until_control a 3000",
+  "press start",
+  "wait 45",
+  "press right",
+  "wait 60",
+  "press right",
+  "wait 60",
+  "press right",
+  "wait 60",
+  "press right",
+  "wait 60",
+  "press a",
+  "wait 60",
+  "press a",
+  "wait 120",
+  "shot t01_map",
+  "end"
+ ],
+ "log_must": [
+  "\\[journal\\] map: map7\\.tpl: gor tik hei nok gon win mri hou bom moo$",
+  "\\[input\\] end"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ],
+ "expect_shots": [
+  "t01_map"
+ ],
+ "timeout": 300
+}

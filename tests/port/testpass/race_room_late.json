@@ -1,0 +1,63 @@
+{
+ "desc": "Race room on the stand-in relay: the host starts the race alone, and a runner comes in some seconds later: its race clock goes on from the time the race has run (before 1.0 it began at 0, and its splits looked the fastest)",
+ "groups": [
+  "racerooms",
+  "online_files"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "headless",
+ "env": {
+  "TTYD_SYNC_TEST_RELAY": "127.0.0.1:{relay}",
+  "TTYD_RACE_EXIT_WHEN": "2:2",
+  "TTYD_RACE_PACE": 10,
+  "TTYD_LABS": "all"
+ },
+ "online": {
+  "link": "relay",
+  "players": [
+   {
+    "role": "host",
+    "link": false,
+    "env": {
+     "TTYD_RACE_HOST": "SPAT-TST2",
+     "TTYD_RACE_GO_AT": 120,
+     "TTYD_RACE_TEST_SPLIT": "1000ms,2000ms"
+    },
+    "log_must": [
+     "^\\[race\\] the race starts",
+     "^\\[race\\] runner 'Test Guest' split 2 at",
+     "^\\[race\\] test: done"
+    ]
+   },
+   {
+    "role": "guest",
+    "link": false,
+    "env": {
+     "TTYD_RACE_JOIN": "SPAT-TST2",
+     "TTYD_RACE_AT": 1200,
+     "TTYD_RACE_TEST_SPLIT": "1000ms,2000ms"
+    },
+    "log_must": [
+     "^\\[race\\] the race starts",
+     "^\\[race\\] under way: on from \\d{3,}, 0 splits so far",
+     "^\\[race\\] split 1 at \\d{3,}: kind 4",
+     "^\\[race\\] test: done"
+    ]
+   }
+  ],
+  "check": {
+   "linked": false,
+   "drift": false,
+   "progress": false,
+   "names": false
+  }
+ },
+ "log_must_not": [
+  "turned away by the host",
+  "\\[race\\] test: couldn't"
+ ],
+ "timeout": 240
+}

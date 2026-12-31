@@ -1,0 +1,45 @@
+{
+ "desc": "A graphics driver that never comes back as the window's surface is set up again (AURORA_TEST_SURFACE_HANG_AT: the main thread itself stays in the call, the render worker has nothing to do): the freeze watch keeps the stacks, and twice that time later this program ends by itself, the game's place kept and the next start told. Before, the freeze was reported and the picture stood still for good",
+ "groups": [
+  "gpu",
+  "platform",
+  "recovery"
+ ],
+ "versions": [
+  "us"
+ ],
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_EXIT_FRAMES": 6000,
+  "TTYD_FREEZE_WATCH": "5",
+  "AURORA_TEST_SURFACE_HANG_AT": "2400"
+ },
+ "settings": {
+  "quick_resume": 1
+ },
+ "exit": [
+  4
+ ],
+ "log_must": [
+  "^\\[freeze\\] no frame for \\d+ s: ",
+  "^\\[gpu lost\\] no frame for \\d+ s, the graphics driver never came back: this program ends, the game's place kept$"
+ ],
+ "log_must_not": [
+  "FATAL",
+  "\\*\\*\\* crash",
+  "^\\[gpu lost\\] nothing can be drawn any more",
+  "^\\[freeze\\] the game goes on"
+ ],
+ "file_must": {
+  "user/crash_report.txt": [
+   "\\*\\*\\* freeze: no frame for",
+   "main thread:"
+  ],
+  "user/settings.txt": [
+   "gpu_lost=1",
+   "gpu_lost_say=2"
+  ]
+ },
+ "timeout": 240,
+ "new": true
+}

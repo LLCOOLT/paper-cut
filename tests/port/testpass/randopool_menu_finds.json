@@ -1,5 +1,5 @@
 {
- "desc": "Settings, Adventure, Randomizer, More finds in the Start menu, by controller: Crystal Stars and PM64 badges say why they can't be turned on (no open world, no game linked) and stay off; Paper Cut badges, Your badges and Shop finds turn on and are kept in randomizer.json (2 + 4 + 16)",
+ "desc": "Settings, Adventure, Randomizer, More finds in the Start menu, by controller: Common blocks starts on and turns off; Crystal Stars and PM64 badges say why they can't be turned on (no open world, no game linked) and stay off; Paper Cut badges, Your badges and Shop finds turn on and are kept in randomizer.json (2 + 4 + 16)",
  "groups": [
   "rando",
   "release"
@@ -37,6 +37,13 @@
   "shot finds",
   "press a",
   "wait 40",
+  "press a",
+  "wait 40",
+  "shot common_off",
+  "press down",
+  "wait 20",
+  "press a",
+  "wait 40",
   "shot stars_need_open_world",
   "press down",
   "wait 20",
@@ -62,13 +69,15 @@
  "expect_shots": [
   "page",
   "finds",
+  "common_off",
   "stars_need_open_world",
   "pm64_not_linked",
   "finds_on"
  ],
  "file_must": {
   "user/randomizer.json": [
-   "\"finds\":\\s*22\\b"
+   "\"finds\":\\s*22\\b",
+   "\"common_blocks\":\\s*false"
   ]
  },
  "log_must": [

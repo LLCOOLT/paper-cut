@@ -1,0 +1,28 @@
+{
+ "desc": "A first start on a slow disk (TTYD_ART_SLOW: each of the disc's pictures 20 ms more, none kept from before; TTYD_WARMUP=1, as a player's start): while they are made the window shows Preparing graphics with their count and goes on answering. It stayed black until the last one, a minute on a slow card",
+ "groups": [
+  "launcher",
+  "gfx",
+  "recovery"
+ ],
+ "env": {
+  "TTYD_WARMUP": "1",
+  "TTYD_WARMUP_SECONDS": "5",
+  "TTYD_ART_SLOW": "20",
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 300
+ },
+ "log_must": [
+  "^\\[warmup\\] the disc's pictures: the stage shown (?:[2-9]|\\d{2,}) frames in \\d+ ms$",
+  "(?s)^\\[startup\\] .*launcher and disc.*^\\[gpu\\] .* drew the first frame$.*^\\[warmup\\] the disc's pictures.*^\\[startup\\] .*art recipes"
+ ],
+ "log_must_not": [
+  "OSPanic"
+ ],
+ "timeout": 300,
+ "versions": [
+  "us"
+ ],
+ "new": true
+}

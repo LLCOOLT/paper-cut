@@ -44,9 +44,11 @@ typedef long time_t;
 typedef long clock_t;
 typedef int pid_t;
 typedef unsigned int uid_t;
+typedef unsigned int gid_t;
 typedef unsigned int mode_t;
 typedef int clockid_t;
 typedef long suseconds_t;
+typedef unsigned int useconds_t;
 typedef unsigned long pthread_t;
 """
 H["sys/types.h"] = "#pragma once\n#include <bits/types.h>\n"
@@ -63,24 +65,54 @@ typedef struct { long fds_bits[1024 / (8 * sizeof(long))]; } fd_set;
 #define FD_ISSET(d, s) (((s)->fds_bits[(d) / (8 * sizeof(long))] & (1l << ((d) % (8 * sizeof(long))))) != 0)
 int select(int, fd_set*, fd_set*, fd_set*, struct timeval*);
 """
-# livesplit_pc.c: a non-blocking TCP client
+H["sys/time.h"] = r"""
+#pragma once
+#include <sys/select.h>
+int gettimeofday(struct timeval* restrict, void* restrict);
+"""
+# the online link, its relay and rooms, and livesplit_pc.c
 H["sys/socket.h"] = r"""
 #pragma once
 #include <sys/types.h>
 typedef unsigned int socklen_t;
 typedef unsigned short sa_family_t;
 struct sockaddr { sa_family_t sa_family; char sa_data[14]; };
+struct sockaddr_storage { sa_family_t ss_family; char __ss_padding[118]; unsigned long __ss_align; };
+#define AF_UNSPEC 0
 #define AF_INET 2
+#define AF_INET6 10
 #define SOCK_STREAM 1
+#define SOCK_DGRAM 2
 #define SOL_SOCKET 1
+#define SO_REUSEADDR 2
 #define SO_ERROR 4
+#define SO_BROADCAST 6
+#define SO_SNDBUF 7
+#define SO_RCVBUF 8
+#define SO_KEEPALIVE 9
+#define SO_RCVTIMEO 20
+#define SO_SNDTIMEO 21
+#define SOMAXCONN 4096
+#define SHUT_RD 0
+#define SHUT_WR 1
+#define SHUT_RDWR 2
+#define MSG_PEEK 2
+#define MSG_DONTWAIT 0x40
 #define MSG_NOSIGNAL 0x4000
 int socket(int, int, int);
+int bind(int, const struct sockaddr*, socklen_t);
+int listen(int, int);
+int accept(int, struct sockaddr* restrict, socklen_t* restrict);
 int connect(int, const struct sockaddr*, socklen_t);
+int shutdown(int, int);
+int getsockname(int, struct sockaddr* restrict, socklen_t* restrict);
+int getpeername(int, struct sockaddr* restrict, socklen_t* restrict);
 int getsockopt(int, int, int, void* restrict, socklen_t* restrict);
 int setsockopt(int, int, int, const void*, socklen_t);
 ssize_t send(int, const void*, size_t, int);
 ssize_t recv(int, void*, size_t, int);
+ssize_t sendto(int, const void*, size_t, int, const struct sockaddr*, socklen_t);
+ssize_t recvfrom(int, void* restrict, size_t, int, struct sockaddr* restrict, socklen_t* restrict);
 """
 H["netinet/in.h"] = r"""
 #pragma once
@@ -88,14 +120,71 @@ H["netinet/in.h"] = r"""
 typedef unsigned int in_addr_t;
 typedef unsigned short in_port_t;
 struct in_addr { in_addr_t s_addr; };
+struct in6_addr { union { unsigned char __b[16]; unsigned int __w[4]; } __in6_u; };
+#define s6_addr __in6_u.__b
+extern const struct in6_addr in6addr_any;
 struct sockaddr_in { sa_family_t sin_family; in_port_t sin_port; struct in_addr sin_addr; unsigned char sin_zero[8]; };
+struct sockaddr_in6 { sa_family_t sin6_family; in_port_t sin6_port; unsigned int sin6_flowinfo;
+                      struct in6_addr sin6_addr; unsigned int sin6_scope_id; };
+#define IPPROTO_IP 0
 #define IPPROTO_TCP 6
+#define IPPROTO_UDP 17
+#define IPPROTO_IPV6 41
+#define IP_TTL 2
+#define IP_MULTICAST_TTL 33
+#define IPV6_V6ONLY 26
+#define INADDR_ANY ((in_addr_t)0)
+#define INADDR_BROADCAST ((in_addr_t)0xffffffff)
 #define INADDR_LOOPBACK ((in_addr_t)0x7f000001)
+#define INADDR_NONE ((in_addr_t)0xffffffff)
+#define INET_ADDRSTRLEN 16
+#define INET6_ADDRSTRLEN 46
 unsigned int htonl(unsigned int);
 unsigned short htons(unsigned short);
+unsigned int ntohl(unsigned int);
+unsigned short ntohs(unsigned short);
 """
 H["netinet/tcp.h"] = "#pragma once\n#define TCP_NODELAY 1\n"
-H["arpa/inet.h"] = "#pragma once\n#include <netinet/in.h>\n"
+H["arpa/inet.h"] = r"""
+#pragma once
+#include <netinet/in.h>
+in_addr_t inet_addr(const char*);
+int inet_pton(int, const char* restrict, void* restrict);
+const char* inet_ntop(int, const void* restrict, char* restrict, socklen_t);
+"""
+H["netdb.h"] = r"""
+#pragma once
+#include <netinet/in.h>
+struct addrinfo { int ai_flags, ai_family, ai_socktype, ai_protocol; socklen_t ai_addrlen; struct sockaddr* ai_addr;
+                  char* ai_canonname; struct addrinfo* ai_next; };
+#define AI_PASSIVE 1
+#define AI_NUMERICHOST 4
+#define NI_NUMERICHOST 1
+#define NI_NUMERICSERV 2
+int getaddrinfo(const char* restrict, const char* restrict, const struct addrinfo* restrict,
+                struct addrinfo** restrict);
+void freeaddrinfo(struct addrinfo*);
+const char* gai_strerror(int);
+int getnameinfo(const struct sockaddr* restrict, socklen_t, char* restrict, socklen_t, char* restrict, socklen_t, int);
+"""
+H["ifaddrs.h"] = r"""
+#pragma once
+#include <sys/socket.h>
+struct ifaddrs { struct ifaddrs* ifa_next; char* ifa_name; unsigned ifa_flags; struct sockaddr* ifa_addr;
+                 struct sockaddr* ifa_netmask; union { struct sockaddr* ifu_broadaddr; } ifa_ifu; void* ifa_data; };
+int getifaddrs(struct ifaddrs**);
+void freeifaddrs(struct ifaddrs*);
+"""
+H["poll.h"] = r"""
+#pragma once
+struct pollfd { int fd; short events, revents; };
+#define POLLIN 1
+#define POLLOUT 4
+#define POLLERR 8
+#define POLLHUP 16
+#define POLLNVAL 32
+int poll(struct pollfd*, unsigned long, int);
+"""
 H["stdio.h"] = r"""
 #pragma once
 #include <bits/types.h>
@@ -122,6 +211,8 @@ size_t fread(void* restrict, size_t, size_t, FILE* restrict);
 size_t fwrite(const void* restrict, size_t, size_t, FILE* restrict);
 int fseek(FILE*, long, int);
 long ftell(FILE*);
+int fseeko(FILE*, off_t, int);
+off_t ftello(FILE*);
 void rewind(FILE*);
 int feof(FILE*);
 int ferror(FILE*);
@@ -317,9 +408,12 @@ int clock_gettime(clockid_t, struct timespec*);
 H["wchar.h"] = r"""
 #pragma once
 #include <bits/types.h>
-typedef int wchar_t;
+typedef __WCHAR_TYPE__ wchar_t;
 typedef unsigned int wint_t;
+typedef struct { int __count; unsigned int __value; } mbstate_t;
 size_t wcslen(const wchar_t*);
+size_t wcsrtombs(char* restrict, const wchar_t** restrict, size_t, mbstate_t* restrict);
+size_t mbsrtowcs(wchar_t* restrict, const char** restrict, size_t, mbstate_t* restrict);
 """
 H["assert.h"] = r"""
 #undef assert
@@ -338,8 +432,25 @@ int* __errno_location(void);
 #define EINTR 4
 #define EAGAIN 11
 #define EWOULDBLOCK EAGAIN
+#define EPERM 1
 #define ENOENT 2
+#define EACCES 13
+#define EEXIST 17
+#define EXDEV 18
 #define EINVAL 22
+#define ENOSPC 28
+#define EROFS 30
+#define EPIPE 32
+#define EMSGSIZE 90
+#define EADDRINUSE 98
+#define ENETUNREACH 101
+#define ECONNRESET 104
+#define EISCONN 106
+#define ETIMEDOUT 110
+#define ECONNREFUSED 111
+#define EHOSTUNREACH 113
+#define EALREADY 114
+#define EINPROGRESS 115
 """
 H["setjmp.h"] = r"""
 #pragma once
@@ -490,6 +601,10 @@ int pthread_cond_timedwait(pthread_cond_t* restrict, pthread_mutex_t* restrict, 
 int pthread_cond_signal(pthread_cond_t*);
 int pthread_cond_broadcast(pthread_cond_t*);
 int pthread_once(pthread_once_t*, void (*)(void));
+int pthread_key_create(pthread_key_t*, void (*)(void*));
+int pthread_key_delete(pthread_key_t);
+void* pthread_getspecific(pthread_key_t);
+int pthread_setspecific(pthread_key_t, const void*);
 """
 H["dlfcn.h"] = r"""
 #pragma once
@@ -557,7 +672,57 @@ int unlink(const char*);
 int rmdir(const char*);
 long sysconf(int);
 int isatty(int);
+#define _SC_PAGESIZE 30
+#define _SC_NPROCESSORS_ONLN 84
+unsigned alarm(unsigned);
+pid_t fork(void);
+int execv(const char*, char* const*);
+int execvp(const char*, char* const*);
+int execl(const char*, const char*, ...);
+int pipe(int[2]);
+int dup(int);
+int dup2(int, int);
+int ftruncate(int, off_t);
+int gethostname(char*, size_t);
+uid_t getuid(void);
 _Noreturn void _exit(int);
+"""
+H["sys/wait.h"] = r"""
+#pragma once
+#include <bits/types.h>
+#define WNOHANG 1
+#define WUNTRACED 2
+#define WTERMSIG(s) ((s) & 0x7f)
+#define WEXITSTATUS(s) (((s) & 0xff00) >> 8)
+#define WIFEXITED(s) (WTERMSIG(s) == 0)
+#define WIFSIGNALED(s) ((signed char)(((s) & 0x7f) + 1) >> 1 > 0)
+pid_t wait(int*);
+pid_t waitpid(pid_t, int*, int);
+"""
+H["sched.h"] = r"""
+#pragma once
+#include <bits/types.h>
+int sched_yield(void);
+"""
+H["sys/resource.h"] = r"""
+#pragma once
+#include <sys/select.h>
+struct rusage { struct timeval ru_utime, ru_stime; long ru_maxrss, __rest[13]; };
+#define RUSAGE_SELF 0
+int getrusage(int, struct rusage*);
+"""
+H["iconv.h"] = r"""
+#pragma once
+#include <bits/types.h>
+typedef void* iconv_t;
+iconv_t iconv_open(const char*, const char*);
+size_t iconv(iconv_t, char** restrict, size_t* restrict, char** restrict, size_t* restrict);
+int iconv_close(iconv_t);
+"""
+H["alloca.h"] = r"""
+#pragma once
+#include <bits/types.h>
+#define alloca(size) __builtin_alloca(size)
 """
 H["fcntl.h"] = r"""
 #pragma once
@@ -579,15 +744,21 @@ H["sys/stat.h"] = r"""
 #include <bits/types.h>
 struct stat { unsigned long st_dev, st_ino, st_nlink; unsigned int st_mode, st_uid, st_gid; int __pad0;
               unsigned long st_rdev; long st_size, st_blksize, st_blocks; struct { long tv_sec, tv_nsec; } st_atim, st_mtim, st_ctim; long __unused[3]; };
+#define st_atime st_atim.tv_sec
+#define st_mtime st_mtim.tv_sec
+#define st_ctime st_ctim.tv_sec
 #define S_IFMT 0170000
+#define S_IFLNK 0120000
 #define S_IFDIR 0040000
 #define S_IFREG 0100000
 #define S_ISDIR(m) (((m) & S_IFMT) == S_IFDIR)
 #define S_ISREG(m) (((m) & S_IFMT) == S_IFREG)
+#define S_ISLNK(m) (((m) & S_IFMT) == S_IFLNK)
 int stat(const char* restrict, struct stat* restrict);
 int lstat(const char* restrict, struct stat* restrict);
 int fstat(int, struct stat*);
 int mkdir(const char*, mode_t);
+int chmod(const char*, mode_t);
 """
 H["dirent.h"] = r"""
 #pragma once
@@ -623,6 +794,9 @@ typedef struct { Elf64_Word p_type, p_flags; Elf64_Off p_offset; Elf64_Addr p_va
 #define STT_OBJECT 1
 #define STT_FUNC 2
 #define PT_LOAD 1
+#define PF_X 1
+#define PF_W 2
+#define PF_R 4
 """
 H["link.h"] = r"""
 #pragma once

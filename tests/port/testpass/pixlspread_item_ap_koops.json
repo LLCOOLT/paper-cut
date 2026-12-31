@@ -1,0 +1,101 @@
+{
+ "desc": "A partner who comes as an item of an Archipelago room is new to Mario too, so the place is his own: Thoreau has Koops's place in the save (spm_pixl_on_2: the runner writes the worn byte), then the stand-in server gives Koops (77772104). Thoreau gives way at once, and in the next room it is still Koops who comes out; only once the player picks Thoreau is he there (the open world's own item: pixlspread_item_koops, the story's join: pixlspread_join_koops)",
+ "groups": [
+  "pixl_v2",
+  "pixlspread",
+  "pixlspread_join",
+  "moderun"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "user_gen": [
+  {
+   "script": "tools/port/ap_standin_server.py",
+   "args": [
+    "--spawn",
+    "--port",
+    "{aport}",
+    "--slot",
+    "Mario",
+    "--seconds",
+    "420",
+    "--items",
+    "77772104",
+    "--missing",
+    "78780004",
+    "--placements",
+    "78780004:77772124:1"
+   ],
+   "dest": "ap_server.jsonl"
+  }
+ ],
+ "env": {
+  "TTYD_MAP": "nok_00",
+  "TTYD_PARTY": "1",
+  "TTYD_NO_MODS": "1",
+  "TTYD_AP_SERVER": "ws://127.0.0.1:{aport}",
+  "TTYD_AP_SLOT": "Mario",
+  "TTYD_AP_SOCKET": "mbedtls",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_STORY": "45",
+  "TTYD_OPEN_SEED": "APWAYS",
+  "TTYD_OPEN_AP": "1",
+  "TTYD_OPEN_TRACKS": "1:45",
+  "TTYD_LABS": "spm_link,spm_pixl_party",
+  "TTYD_SPM_SOURCE": "{spmdisc}"
+ },
+ "settings": {
+  "pm64_join": 0,
+  "pm64_partners": 0,
+  "spm_pixl_on_2": 1,
+  "background_input": 1,
+  "fast_travel": 1
+ },
+ "input": [
+  "wait 120",
+  "press_until_control b 3000",
+  "wait 900",
+  "practice member 17 show",
+  "party 2",
+  "wait 60",
+  "where joined",
+  "hold left 60",
+  "wait 60",
+  "shot itself",
+  "travel 0",
+  "wait_map gor_01 3000",
+  "until still 900",
+  "wait 60",
+  "shot itself_after",
+  "where after",
+  "practice member 17 show",
+  "practice member 17 wear",
+  "wait 90",
+  "practice member 17 show",
+  "shot picked",
+  "end"
+ ],
+ "expect_shots": [
+  "itself",
+  "itself_after",
+  "picked"
+ ],
+ "log_must": [
+  "archipelago: connected as Mario",
+  "archipelago: gave item 77772104 \\(game item 0x38\\), 1 of 1",
+  "^\\[spm\\] Pixl party: Thoreau makes room for partner 2, new to Mario$",
+  "where: map 'gor_01', [^\\n]*partner 2 [\\s\\S]*?^\\[input\\] practice member 17 show: [^\\n]*worn 0[\\s\\S]*^\\[input\\] practice member 17 show: [^\\n]*worn 1",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "\\[tex\\] draw skipped",
+  "archipelago: the server refused",
+  "archipelago: can't connect"
+ ],
+ "timeout": 400
+}

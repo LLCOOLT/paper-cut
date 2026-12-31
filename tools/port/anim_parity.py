@@ -542,7 +542,7 @@ PM64_WHERE = {"AT_F": ("field",), "AT_B": ("battle",), "AT_FB": ("field", "battl
 # Crystal Star held high drawn as a frozen jump, a yawn as his idle). Right for TTYD's own standing, walking, running
 # and jumping (PM64_PLAIN_NAMES); for any other name a gap that fails the check, unless PM64_STANDIN_DELIBERATE gives
 # why it is right.
-PM64_NEUTRAL = {"M1_Idle", "M1_Still", "M1_Jump", "M1_Fall", "M1_Walk", "M1_Run", "M1_Land"}
+PM64_NEUTRAL = {"M1_STAND", "M1_STILL", "M1_RISE", "M1_DROP", "M1_WALK", "M1_RUN", "M1_TOUCH_DOWN"}
 PM64_PLAIN_NAMES = re.compile(r"^M_(Z_1|S_1|W_1|R_1|J_1[A-D]|J_5A|W_4A)R?$")
 PM64_STANDIN_DELIBERATE = {
     ("field", "M_W_4C"): "the throw's settle back to standing (M_W_4B is PM64's Throw)",

@@ -1,0 +1,46 @@
+{
+ "desc": "The on-screen time and a place's sign, both of which stand under the bar at the right: the time steps aside while the sign is in, and is back once it has gone",
+ "groups": [
+  "daynight",
+  "looks",
+  "release"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 4000
+ },
+ "settings": {
+  "daynight": 1,
+  "widescreen": 1,
+  "window_w": 1280,
+  "window_h": 720,
+  "background_input": 1,
+  "area_banner_every": 2
+ },
+ "input": [
+  "wait_seq 2 2400",
+  "setting daynight_test_hour 49",
+  "press_until_control b 600",
+  "wait 30",
+  "shot sign",
+  "wait 600 # dwell",
+  "shot back",
+  "end"
+ ],
+ "expect_shots": [
+  "sign",
+  "back"
+ ],
+ "log_must": [
+  "^\\[daynight\\] clock hidden: a place's sign$",
+  "^\\[daynight\\] clock shown: 12:00 PM",
+  "^\\[input\\] end$"
+ ],
+ "timeout": 200
+}

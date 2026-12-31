@@ -1,0 +1,108 @@
+{
+ "desc": "Playing together on a bad line: the host's messages 60-120 ms late with a stall of 0.6 s every 2 s; the host walks out of hei_00 into hei_13 and fights the enemy there with the guest; then, both standing in the room, the guest's line is cut and its place not free again for 3 s (relay_go: 12 s after the battle's end, whatever the time it took). Its seat is held through it, the line comes back, and both games end in the same place with the same progress. Each game waits for the other to be back before its last look (as a row of the memory-checked run it had fixed waits: the guest's script ended while the host still waited for it)",
+ "groups": [
+  "online",
+  "together"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "hei_00",
+  "TTYD_STORY": "405",
+  "TTYD_GSWF": "0",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_GOD": 1,
+  "TTYD_EXIT_FRAMES": 45000
+ },
+ "online": {
+  "link": "relay",
+  "relay_args": [
+   "--kill",
+   "guest:12",
+   "--forget",
+   "guest:12:3"
+  ],
+  "relay_go": {
+   "role": "guest",
+   "log": "the shared battle ends"
+  },
+  "pace": 60,
+  "players": [
+   {
+    "role": "host",
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_AUTO_CHOICE": "*:0",
+     "TTYD_NET_FAULTS": "delay:60-120,stall_every:2+0.6"
+    },
+    "input": [
+     "wait_peer here 9000",
+     "wait_peer field 6000",
+     "wait 400",
+     "stick -60 0 40",
+     "stick 60 0 40",
+     "wait 60",
+     "walk_to e_bero 2500",
+     "wait_map hei_13 3000",
+     "wait_peer map=hei_13 3000",
+     "wait 300",
+     "fight 9000",
+     "wait 200",
+     "wait_peer !here 30000",
+     "wait_peer here 30000",
+     "wait 1500",
+     "where coop 2400",
+     "wait 1500",
+     "end"
+    ],
+    "log_must": [
+     "hold: player 2's link is down: the seat kept 10 s[\\s\\S]*hold: player 2's link is back after \\d+ ms: the same seat"
+    ],
+    "log_must_not": [
+     "co-op: seat 2's player 2 is gone: the seat is free[\\s\\S]*net: session (resumed )?with player 2",
+     "player 2's link is back after \\d+ ms(?:(?!net: connection lost \\(player 2)[\\s\\S])*co-op: seat 2's player 2 is gone: the seat is free"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait_peer here 9000",
+     "wait_peer field 6000",
+     "wait 400",
+     "stick -90 0 40",
+     "stick 90 0 60",
+     "wait_map hei_13 9000",
+     "wait 300",
+     "wait_battle 1",
+     "wait_seq 4 9000",
+     "wait 200",
+     "wait_seq 2 9000",
+     "until still 1200",
+     "wait_peer !here 30000",
+     "wait_peer here 30000",
+     "wait 600",
+     "where coop 2400",
+     "wait 900",
+     "end"
+    ],
+    "log_must": [
+     "the shared battle begins"
+    ],
+    "log_must_not": [
+     "fighting alone"
+    ]
+   }
+  ],
+  "check": {
+   "linked": true,
+   "drift": true,
+   "battle_ended": true,
+   "same_where": true
+  }
+ },
+ "timeout": 900
+}

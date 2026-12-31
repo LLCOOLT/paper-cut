@@ -1,0 +1,44 @@
+{
+ "desc": "A replay an earlier release made (0.4.1's), asked to play: it can't be, the game starts as usual, and the title says why in the game's own notice at once. Before, the reason stood in the Replays section alone and the title came up as if nothing had been asked",
+ "groups": [
+  "replay",
+  "replay_versions"
+ ],
+ "versions": [
+  "us"
+ ],
+ "user_dir_slash": true,
+ "user_from": "replay_slash_record",
+ "user_gen": [
+  {
+   "script": "tools/port/replay_tool.py",
+   "args": [
+    "{repo}/local-docs/testpass/{run}/replay_slash_record/{version}/slash.replay",
+    "--version",
+    "0.4.1",
+    "--strip-vers"
+   ],
+   "dest": "replays/replay_refused_said.pcreplay"
+  }
+ ],
+ "env": {
+  "TTYD_REPLAY_PLAY": "{out}/user/replays/replay_refused_said.pcreplay",
+  "TTYD_EXIT_FRAMES": 6000
+ },
+ "log_must": [
+  "^\\[replay\\] refused: made with Paper Cut 0\\.4\\.1 ",
+  "^\\[replay\\] said over the game: Made with Paper Cut 0\\.4\\.1, "
+ ],
+ "timeout": 240,
+ "new": true,
+ "input": [
+  "wait_seq 1 5000",
+  "wait 60",
+  "shot refused",
+  "end"
+ ],
+ "expect_shots": [
+  "refused"
+ ],
+ "ui_shots": true
+}

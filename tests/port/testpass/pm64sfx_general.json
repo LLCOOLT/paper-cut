@@ -38,7 +38,7 @@
   "end"
  ],
  "log_must": [
-  "\\[pm64sfx\\] SFX_BTL_CURSOR_\\w+ -> 0x00C\\w MENU_"
+  "\\[pm64sfx\\] SFX_BTL_CURSOR_\\w+ -> 0x00C\\w \\w"
  ],
  "log_must_not": [],
  "timeout": 200

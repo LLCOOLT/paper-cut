@@ -1,0 +1,44 @@
+{
+ "desc": "Achievements turned on while a Pit of 1000 run is on (the first full look at them falls into a mode that lends its own team, as for a guest who comes into a party mode): the log has the list of what is still to earn once, not again at every look, twice a second, until the run ends (1 MB of log before)",
+ "groups": [
+  "modes",
+  "achievements"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_LABS": "pit1000",
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_GOD": 1,
+  "TTYD_PIT1000_TEST": "4242,1",
+  "TTYD_PIT1000_HOLD": "4000",
+  "TTYD_ACHIEVEMENT_FILE": "1",
+  "TTYD_EXIT_FRAMES": 9000
+ },
+ "settings": {
+  "achievements": 0
+ },
+ "input": [
+  "wait_map jon_p0 4000",
+  "wait 60",
+  "setting achievements 1",
+  "wait 600",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "^\\[achievement\\] a mode lends: only the modes' own count meanwhile$",
+  "^\\[achievement\\] Hall of Fame: 0 of 1$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "(?s)^\\[achievement\\] Hall of Fame: 0 of 1$.*^\\[achievement\\] Hall of Fame: ",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 300
+}

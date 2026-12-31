@@ -1,5 +1,5 @@
 {
- "desc": "PM64 Attack FX A worn, ROM linked, PM64 sounds Off: Mario's hammer lands with Paper Mario's Life Shroom chime (SOUND_LIFE_SHROOM_CHIME, armed on the TTYD Attack FX R sound as its stand-in), the badge's own pick whatever PM64 sounds is set to",
+ "desc": "PM64 Attack FX A worn, ROM linked, PM64 sounds Off: Mario's hammer lands with Paper Mario's Life Shroom chime (SOUND_BADGE_FX_CHIME, armed on the TTYD Attack FX R sound as its stand-in), the badge's own pick whatever PM64 sounds is set to",
  "groups": [
   "pm64sfx",
   "pm64_attackfx",
@@ -43,8 +43,8 @@
  "log_must": [
   "^\\[input\\] end$",
   "^\\[badges\\] TTYD_BADGES: 416 \\(0x1a0\\) worn$",
-  "^\\[attackfx\\] Attack FX A: SOUND_LIFE_SHROOM_CHIME \\(PM64\\), stand-in SFX_MARIO_HAMMER_PIKKYO_R1$",
-  "^\\[pm64sfx\\] \\S*PIKKYO_R1 -> 0x0372 LIFE_SHROOM_CHIME "
+  "^\\[attackfx\\] Attack FX A: SOUND_BADGE_FX_CHIME \\(PM64\\), stand-in SFX_MARIO_HAMMER_PIKKYO_R1$",
+  "^\\[pm64sfx\\] \\S*PIKKYO_R1 -> 0x0372 BADGE_FX_CHIME "
  ],
  "log_must_not": [
   "STUCK",

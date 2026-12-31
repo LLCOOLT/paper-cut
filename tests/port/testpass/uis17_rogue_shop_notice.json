@@ -1,0 +1,56 @@
+{
+ "desc": "A notice that comes up while the Roguelike's tour map or its shop window is up lies over the window's top edge, whole, and is read (it lay wholly under it): a state asked for there is refused in words. The log can't tell: look at 'tour_refused' against 'tour', and 'refused' against uis16_rogue_shop's 'shop1' (a notice goes by the clock, and a test's frames by faster: the first one may still be up as the shop opens)",
+ "groups": [
+  "ui"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "timeout": 400,
+ "settings": {
+  "skip_scenes": 1,
+  "skip_any_scene": 1,
+  "battle_speed": 2
+ },
+ "env": {
+  "TTYD_RESULTS_PICK": "leave",
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_ROGUE_TEST": "4242,5,1",
+  "TTYD_ROGUE_PICK": "-1",
+  "TTYD_ROGUE_FLOORS": "1:shop",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 6000
+ },
+ "input": [
+  "until pick open 3000",
+  "wait 60",
+  "shot tour",
+  "state save 2",
+  "wait 40",
+  "shot tour_refused",
+  "press a",
+  "wait 180  # (the shop opens as the map goes: no moment without a window)",
+  "state save 2",
+  "wait 40",
+  "shot refused",
+  "wait 60",
+  "end"
+ ],
+ "expect_shots": [
+  "tour",
+  "tour_refused",
+  "refused"
+ ],
+ "log_must": [
+  "(?s)\\[rogue\\] tour map up on floor 1 .*\\[input\\] frame \\d+: state save 2 .*\\[savestate\\] (?:Save states: not while a window is open|Not while a mode runs: leave it first\\.)\\s*$.*\\[rogue\\] tour map: on \\(A\\)",
+  "(?s)\\[rogue\\] shop on floor 1: .*\\[input\\] frame \\d+: state save 2 .*\\[savestate\\] (?:Save states: not while a window is open|Not while a mode runs: leave it first\\.)\\s*$",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "\\[savestate\\] Saved state 2",
+  "\\[rogue\\] shop left"
+ ]
+}

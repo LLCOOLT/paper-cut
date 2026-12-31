@@ -1,5 +1,5 @@
 {
- "desc": "the harbour scene pulls in three other players (4 games, in gor_02 and gor_03)",
+ "desc": "playing together: the harbour scene pulls in three other players (4 games, in gor_02 and gor_03)",
  "groups": [
   "online"
  ],
@@ -23,7 +23,7 @@
     ],
     "env": {
      "TTYD_EVENT": 7,
-     "TTYD_SYNC_PICK": -1
+     "TTYD_SYNC_PICK": 1
     }
    },
    {
@@ -33,7 +33,10 @@
     ],
     "env": {
      "TTYD_MAP": "gor_02"
-    }
+    },
+    "log_must": [
+     "scene \\d+: here in .* beside the other player, held while their scene plays"
+    ]
    },
    {
     "role": "guest2",
@@ -42,7 +45,10 @@
     ],
     "env": {
      "TTYD_MAP": "gor_02"
-    }
+    },
+    "log_must": [
+     "scene \\d+: here in .* beside the other player, held while their scene plays"
+    ]
    },
    {
     "role": "guest3",
@@ -51,7 +57,10 @@
     ],
     "env": {
      "TTYD_MAP": "gor_03"
-    }
+    },
+    "log_must": [
+     "scene \\d+: here in .* beside the other player, held while their scene plays"
+    ]
    }
   ]
  },

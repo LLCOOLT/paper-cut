@@ -1,0 +1,38 @@
+{
+ "desc": "A start made for a Continue ($TTYD_LOAD_SAVE, as another version's launcher starts this one) whose disc can't be opened: said, then the launcher; its Play of another image goes to the title. It loaded the Continue's save there, a game nobody asked for",
+ "groups": [
+  "launcher",
+  "resume"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "disc": false,
+ "settings": {
+  "launcher_skip": 0
+ },
+ "library": [
+  "us"
+ ],
+ "library_last": true,
+ "env": {
+  "TTYD_NO_LAUNCHER": null,
+  "TTYD_DISC": "{out}/user/gone.iso",
+  "TTYD_DISC_DIRECT": "1",
+  "TTYD_LOAD_SAVE": "{repo}/tests/port/upgrade/0.4.1/card1.gci",
+  "TTYD_LOAD_SAVE_SLOT": "0",
+  "TTYD_LAUNCHER_STILL": 1,
+  "TTYD_LAUNCHER_PLAY_AT": 3,
+  "TTYD_EXIT_FRAMES": 900
+ },
+ "log_must": [
+  "(?s)^\\[launcher-back\\] not passed on: TTYD_LOAD_SAVE$.*^\\[launcher-back\\] not passed on: TTYD_LOAD_SAVE_SLOT$.*^\\[launcher\\] TTYD_LAUNCHER_PLAY_AT: Play$.*^\\[warp\\] ok: no warp, 900 frames from the start$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "^\\[warp\\] save "
+ ],
+ "timeout": 150,
+ "new": true
+}

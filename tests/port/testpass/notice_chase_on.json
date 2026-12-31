@@ -32,7 +32,7 @@
   "press_until_control b 900",
   "goto -260 0 50",
   "wait 40",
-  "goto 420 0 -10",
+  "goto -600 0 0  # (to the west, where its area is wide: to the east it is at its area's edge, and turns home, before the while is over)",
   "wait 400",
   "where npcs",
   "end"

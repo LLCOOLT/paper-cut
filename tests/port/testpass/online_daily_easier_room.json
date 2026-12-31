@@ -1,0 +1,81 @@
+{
+ "desc": "A daily seed's file (2026-11-08's) played on in a friend's room whose host has twice the Star Points: the guest is told that the host's rules are easier than the day's before anything is lost, and only a battle fought on them after that ends the day for the file (GSW 1997's 0x20). Before, what was won there went into the day's time, which could be sent",
+ "groups": [
+  "online",
+  "online_aurora",
+  "rando"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "headless",
+ "env": {
+  "TTYD_EXIT_FRAMES": 12000,
+  "TTYD_MIX_BACKENDS": "1",
+  "TTYD_MAP": "jon_00,dokan_2",
+  "TTYD_STORY": "21",
+  "TTYD_SET_skip_scenes": "1",
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_AUTO_BATTLE_TURNS": 200,
+  "TTYD_AUTO_BATTLE_ASSIST": "-1",
+  "TTYD_GOD": 1,
+  "TTYD_GOD_POWER": 10
+ },
+ "online": {
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait_peer here 6000",
+     "wait 9000"
+    ],
+    "env": {
+     "TTYD_MAP": "gor_01",
+     "TTYD_SYNC_PICK": 13,
+     "TTYD_SET_challenge_guard": "1",
+     "TTYD_SET_challenge_no_battle_items": "1",
+     "TTYD_SET_exp_multiplier": "2"
+    }
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait_peer here 6000",
+     "until control 3000",
+     "npc_pin 0 100 0 0 # (held until he has been told)",
+     "wait 150",
+     "shot told",
+     "wait 750",
+     "where gsw 1997",
+     "fight 3000",
+     "until control 6000",
+     "wait 120",
+     "where gsw 1997"
+    ],
+    "env": {
+     "TTYD_GSWF": "7293",
+     "TTYD_OPEN_SEED": "DAILY-20261108",
+     "TTYD_OPEN_GOAL": "3",
+     "TTYD_OPEN_POOLS": "11",
+     "TTYD_SET_challenge_guard": "1",
+     "TTYD_SET_challenge_no_battle_items": "1",
+     "TTYD_SET_remix_seed": "61108"
+    },
+    "expect_shots": [
+     "told"
+    ],
+    "log_must": [
+     "\\[daily\\] 20261108: the host's exp_multiplier is easier than the day's: said",
+     "where gsw \\S+ \\(1997\\) = 0$[\\s\\S]*\\[daily\\] 20261108: a battle in a friend's room[\\s\\S]*where gsw \\S+ \\(1997\\) = 32$"
+    ],
+    "backend": "offscreen"
+   }
+  ],
+  "check": {
+   "progress": false
+  }
+ },
+ "timeout": 420
+}

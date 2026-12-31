@@ -1,5 +1,5 @@
 {
- "desc": "Frame cost of the launcher's tabs (the Settings tab ran at 9 fps on an iPhone 17 Pro, its rows built every frame; every other page checked for the same): Play, Settings, Mods and About, R1 from one to the next, each held six seconds of its 60-a-second clock; its frame work a second ($TTYD_FPS_LOG, the launcher's own line). Fails when a tab's mean frame work is over 9 ms (about play's on a PC) by more than 2 ms and half again: the Settings tab's took 78 ms (every row's per-file lookup and the next-start snapshot of the whole settings table, each frame)",
+ "desc": "Frame cost of the launcher's tabs (the Settings tab ran at 9 fps on an iPhone 17 Pro, its rows built every frame; every other page checked for the same): Play, Settings, Mods and About, R1 from one to the next, each held fifteen seconds of its 60-a-second clock (900 frames: four seconds and as many lines at the 230 a second a free computer draws; six left it one); its frame work a second ($TTYD_FPS_LOG, the launcher's own line). Fails when a tab's mean frame work is over 9 ms (about play's on a PC) by more than 2 ms and half again: the Settings tab's took 78 ms (every row's per-file lookup and the next-start snapshot of the whole settings table, each frame). Run alone: it is this computer's milliseconds",
  "groups": [
   "perf",
   "menu_perf",
@@ -14,8 +14,8 @@
   "TTYD_FPS_LOG": 1,
   "TTYD_NO_LAUNCHER": null,
   "TTYD_LAUNCHER_PAD": 1,
-  "TTYD_LAUNCHER_SHOT": "2:launcher_play_a,8:launcher_play_b,10:launcher_settings_a,16:launcher_settings_b,18:launcher_mods_a,24:launcher_mods_b,26:launcher_about_a,32:launcher_about_b",
-  "TTYD_LAUNCHER_INPUT": "8.5:pad_rb,16.5:pad_rb,24.5:pad_rb",
+  "TTYD_LAUNCHER_SHOT": "2:launcher_play_a,17:launcher_play_b,19:launcher_settings_a,34:launcher_settings_b,36:launcher_mods_a,51:launcher_mods_b,53:launcher_about_a,68:launcher_about_b",
+  "TTYD_LAUNCHER_INPUT": "17.5:pad_rb,34.5:pad_rb,51.5:pad_rb",
   "TTYD_LAUNCHER_SHOT_EXIT": 1
  },
  "settings": {
@@ -56,5 +56,6 @@
  "library": [
   "us"
  ],
- "library_last": true
+ "library_last": true,
+ "alone": true
 }

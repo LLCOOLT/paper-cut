@@ -1,0 +1,75 @@
+{
+ "desc": "A field trial in a slot of Paper Cut's own Archipelago world (the stand-in server's --game \"Paper Cut\"): it doesn't start, and says why. Its Leave and Again put a save state back, which no session allows: started anyway, it left Mario in the trial's room with what he had used up there, and paid no medal",
+ "groups": [
+  "archipelago",
+  "moderun"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_gen": [
+  {
+   "script": "tools/port/ap_standin_server.py",
+   "args": [
+    "--spawn",
+    "--port",
+    "{aport}",
+    "--slot",
+    "Mario",
+    "--game",
+    "Paper Cut",
+    "--seconds",
+    "420",
+    "--items",
+    "1346568199,1346568272",
+    "--missing",
+    "1346600960,1346600961",
+    "--slot-data",
+    "{\"goal\": 0, \"modes_as_items\": 1, \"special_places\": 1, \"death_link\": 0}"
+   ],
+   "dest": "ap_server.jsonl"
+  }
+ ],
+ "env": {
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_FIELD_TRIAL_TEST": "goombella_meadows",
+  "TTYD_MAP": "tik_01",
+  "TTYD_STORY": "300",
+  "TTYD_PARTY": "1,2,3",
+  "TTYD_NO_MODS": "1",
+  "TTYD_AP_SERVER": "ws://127.0.0.1:{aport}",
+  "TTYD_AP_SLOT": "Mario",
+  "TTYD_AP_SOCKET": "mbedtls"
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "field_trials": 0
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "wait 600",
+  "setting field_trials 1",
+  "wait 180",
+  "where items",
+  "end"
+ ],
+ "log_must": [
+  "archipelago: connected as Mario",
+  "archipelago: Paper Cut's own world: goal 0",
+  "archipelago: connected as Mario[\\s\\S]*\\[trials\\] test not started: Not in an Archipelago game: items sent and received can't go back\\.",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "\\[trials\\] \\w+: (started|ready|running)",
+  "\\[savestate\\] state \\d+ made in",
+  "archipelago: the server refused",
+  "archipelago: can't connect",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 400
+}

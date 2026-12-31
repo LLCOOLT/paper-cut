@@ -1,0 +1,63 @@
+{
+ "desc": "The same question in German with the largest text on a phone held sideways: the whole window on the screen, its title's tab and both keys, the keys still a finger high; the lower one answers it. (The letters are made smaller until it fits)",
+ "groups": [
+  "saves",
+  "save_safety",
+  "resume",
+  "touch",
+  "textscale"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "user_from": "continue_changed_make",
+ "user_gen": [
+  {
+   "script": "tools/port/save_card.py",
+   "args": [
+    "06_petalburg,id=aa01,pieces=33"
+   ],
+   "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+  }
+ ],
+ "env": {
+  "TTYD_LOAD_SAVE": "{out}/user/resume_G8ME01.gci",
+  "TTYD_LOAD_SAVE_SLOT": "0",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_TOUCH_DEVICE": "2532x1170@460,141,0,141,63"
+ },
+ "input": [
+  "press_until_seq a 1 4800",
+  "wait 240",
+  "shot largest_question",
+  "dev finger srow:Continue_question/Continue 6",
+  "dev wait 120",
+  "wait_seq 2 4000",
+  "end"
+ ],
+ "log_must": [
+  "^\\[warp\\] asked: quick resume's save, or file 1 as usual",
+  "^\\[warp\\] the question's keys: each (9|[12]\\d)% of the screen's height, [2-9]% apart; its window from ([2-9]|[12]\\d)% to ([5-9]\\d)%$",
+  "^\\[warp\\] answered: Continue",
+  "^\\[warp\\] save resume_G8ME01\\.gci .*as file 1"
+ ],
+ "log_must_not": [
+  "\\[flows\\] FAIL",
+  "\\[input\\] FAIL"
+ ],
+ "exit": "any",
+ "timeout": 400,
+ "ui_shots": true,
+ "build": "touch",
+ "backend": "offscreen",
+ "settings": {
+  "background_input": 1,
+  "large_text": 4,
+  "menu_language": 2
+ },
+ "expect_shots": [
+  "largest_question"
+ ]
+}

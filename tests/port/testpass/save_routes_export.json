@@ -1,0 +1,24 @@
+{
+ "desc": "Export with achievements makes one file, Import takes it on a device that has another save there and on a new one: the achievements, places and other records come along, the other save's stay under its own id, and the file select loads them",
+ "groups": [
+  "saves",
+  "records",
+  "save_routes"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "tool": [
+  "save_routes.py",
+  "export",
+  "--build",
+  "{aurora}",
+  "--out",
+  "{out}/devices"
+ ],
+ "log_must": [
+  "^save_routes: OK"
+ ],
+ "timeout": 900
+}

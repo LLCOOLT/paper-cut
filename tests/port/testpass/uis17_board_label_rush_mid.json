@@ -28,14 +28,15 @@
   "TTYD_AUTO_TEXT": 1,
   "TTYD_LOAD_SAVE": "{out}/user/start.gci",
   "TTYD_REPLAY_RECORD": "1",
-  "TTYD_REPLAY_FRAMES": "1500",
+  "TTYD_REPLAY_FRAMES": "4000",
   "TTYD_REPLAY_EXIT": "1",
   "TTYD_REPLAY_NO_GHOST": "1",
   "TTYD_REPLAY_OUT": "{out}/board.replay",
   "TTYD_BOARD_RUN": "0"
  },
  "input": [
-  "wait 500",
+  "wait_seq 2 3000  # (a picture taken before showed the opening's logos)",
+  "wait 60",
   "shot b01_label",
   "wait 500",
   "shot b02_label",

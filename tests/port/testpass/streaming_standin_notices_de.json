@@ -1,5 +1,5 @@
 {
- "desc": "Streaming's notices over the battle in de (menu language): each command taken from the stand-in Twitch chat is named over the picture translated (\"viewer: a gift from the stands\" in de), its dark box sized to the text, a viewer with a 40-letter name cut with ...; nothing past the picture's edge or over the audience counter",
+ "desc": "Streaming's notices over the battle in de (menu language): each command taken from the stand-in Twitch chat is named over the picture translated (\"viewer: a gift from the stands\" in de), its dark box sized to the text, a viewer with a 40-letter name cut with ...; every letter in the game's font; nothing past the picture's edge or over the audience counter",
  "groups": [
   "settings",
   "battle",
@@ -14,7 +14,7 @@
    "args": [
     "--spawn",
     "--port",
-    "38440",
+    "{aport}",
     "--seconds",
     "900",
     "--chat",
@@ -43,7 +43,7 @@
   "TTYD_GOD": 1,
   "TTYD_AUTO_TEXT": 1,
   "TTYD_EXIT_FRAMES": 150000,
-  "TTYD_CROWD_SERVER": "ws://127.0.0.1:38440",
+  "TTYD_CROWD_SERVER": "ws://127.0.0.1:{aport}",
   "TTYD_CROWD_CHANNEL": "papercuttest"
  },
  "input": [
@@ -70,6 +70,9 @@
   "^\\[crowd\\] heard .*; 3 taken,",
   "^\\[burst\\] \\S*crowd_end: until frame",
   "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "font: no glyph"
  ],
  "timeout": 900,
  "versions": [

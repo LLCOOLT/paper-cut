@@ -1,0 +1,31 @@
+{
+ "desc": "A disc image given at start whose copy stopped early is refused with the reason and the image's path, before the game starts; 0.7.1 started it",
+ "groups": [
+  "launcher"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_DISC": "{out}/user/fixtures/cut.iso",
+  "TTYD_EXIT_FRAMES": 120
+ },
+ "user_gen": [
+  {
+   "script": "tools/port/gen_game_fixtures.py",
+   "args": [
+    "ttyd_cut",
+    "{iso}"
+   ],
+   "dest": "fixtures/cut.iso"
+  }
+ ],
+ "log_must": [
+  "^\\[disc\\] .*cut\\.iso: not fully copied: \\d+ bytes, its files go to \\d+$",
+  "It may be damaged or not fully copied: copy it again"
+ ],
+ "exit": "any",
+ "timeout": 60,
+ "disc": false
+}

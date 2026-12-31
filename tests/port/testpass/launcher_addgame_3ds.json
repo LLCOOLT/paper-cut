@@ -1,0 +1,44 @@
+{
+ "desc": "Add a game with a 3DS file: tried as Sticker Star's; this one, still encrypted, is refused with that reason",
+ "groups": [
+  "menus",
+  "launcher",
+  "footlights"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "settings": {
+  "window_w": 1600,
+  "window_h": 900
+ },
+ "env": {
+  "TTYD_NO_LAUNCHER": null,
+  "TTYD_LAUNCHER_STILL": 1,
+  "TTYD_LAUNCHER_SHOT_EXIT": 1,
+  "TTYD_EXIT_FRAMES": 120,
+  "TTYD_LAUNCHER_ADD": "2:{out}/user/fixtures/encrypted.3ds",
+  "TTYD_PM64_ASK_ANSWER": "no",
+  "TTYD_LAUNCHER_SHOT": "5:addgame_3ds"
+ },
+ "user_gen": [
+  {
+   "script": "tools/port/make_ss_test.py",
+   "args": [],
+   "dest": "fixtures/encrypted.3ds"
+  }
+ ],
+ "expect_shots": [
+  "addgame_3ds"
+ ],
+ "log_must": [
+  "^\\[add a game\\] .*said: Found a 3DS game, but it didn't link: That file's game data is encrypted"
+ ],
+ "log_must_not": [
+  "^\\[launcher\\] disc picture"
+ ],
+ "exit": "any",
+ "timeout": 60,
+ "disc": false
+}

@@ -100,6 +100,8 @@
      "wait 20",
      "press right",
      "wait 20",
+     "press right",
+     "wait 20",
      "press a",
      "wait 50",
      "wait 120",

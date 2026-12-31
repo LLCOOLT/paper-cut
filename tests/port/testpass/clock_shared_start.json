@@ -1,0 +1,32 @@
+{
+ "desc": "The shared clock a little under the frames' schedule, on the real clock: at frame 1500 the game's clock goes virtual and 12 ms back, as a shared battle's does where its games waited a frame for each other at its start. The game keeps its 60 frames a second. Before: every frame, drawn or not, slept those 12 to 25 ms on a clock that doesn't move with real time, some 40 game frames and 15 pictures a second for the battle's first half minute",
+ "groups": [
+  "pacing",
+  "online_aurora"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "env": {
+  "TTYD_FAST": null,
+  "TTYD_FPS_LOG": 1,
+  "TTYD_MAP": "hei_03",
+  "TTYD_STORY": 11,
+  "TTYD_PACE_TEST": 1,
+  "TTYD_PACE_TEST_AT": 1500,
+  "TTYD_PACE_TEST_AHEAD_MS": -12
+ },
+ "input": [
+  "wait 3600",
+  "end"
+ ],
+ "log_must": [
+  "(?s)this game's clock put -12 ms ahead.*game (5[4-9]|6[0-3])\\.\\d frames/s over 10 s.*game (5[4-9]|6[0-3])\\.\\d frames/s over 10 s"
+ ],
+ "log_must_not": [
+  "(?s)this game's clock put -12 ms ahead.*game ([1-4]\\d|5[0-2])\\.\\d frames/s over 10 s"
+ ],
+ "timeout": 240,
+ "new": true
+}

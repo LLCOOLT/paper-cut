@@ -5,6 +5,284 @@
   "order": "2:0,12:0,8:0,14:0,5:0,4:1"
  },
  {
+  "name": "File 4 played, and played again, while its records wait to leave for a save warp's: whichever of them another program holds, the newest are its own",
+  "world": 6,
+  "order": "2:0,29:0:*9,5:0,4:3,7:0,5:0,4:3"
+ },
+ {
+  "name": "... its Album held, autosave off",
+  "world": 7,
+  "order": "2:0,29:0:9:@Album/G8ME01/file4,5:0,4:3,7:0,5:0,4:3"
+ },
+ {
+  "name": "... then copied from the title: the copy has them too",
+  "world": 7,
+  "order": "2:0,29:0:9:@Album/G8ME01/file4,5:0,4:3,7:0,5:0,15:12,4:0"
+ },
+ {
+  "name": "... the program ended at each change as they go at last: the newest wins over what was copied from the older one meanwhile",
+  "world": 6,
+  "order": "2:0,29:0:9:@Album/G8ME01/file4,5:0,4:3,7:0,27:0:*1,1:0,4:3"
+ },
+ {
+  "name": "... each file held once more as it's loaded again",
+  "world": 6,
+  "order": "2:0,29:0:9:@TattleCounts/G8ME01/file4,5:0,4:3,7:0,5:0,4:3:*5,7:0,5:0,4:3"
+ },
+ {
+  "name": "... and later a whole backup from before a new game over File 1 put back: File 1 has none of that game's records",
+  "world": 6,
+  "order": "56:0,1:0,3:0,7:0,8:0,5:0,29:0:9:@Album/G8ME01/file4,5:0,4:3,7:0,5:0,4:0,10:0,57:0,1:0,4:0"
+ },
+ {
+  "name": "... with File 1 erased first, autosave off",
+  "world": 7,
+  "order": "56:0,1:0,16:0,3:0,7:0,8:0,5:0,29:0:9:@Album/G8ME01/file4,5:0,4:3,7:0,5:0,4:0,10:0,57:0,1:0,4:0"
+ },
+ {
+  "name": "a save warp saved over a File 4 that is another play than the one in Save files: both are kept there",
+  "world": 6,
+  "order": "55:3,1:0,29:0,8:0"
+ },
+ {
+  "name": "... its first save cut off, refused or held at every change, then saved again",
+  "world": 7,
+  "order": "55:3,1:0,4:0,29:0,8:0:*1459,8:0,10:0,1:0,4:3"
+ },
+ {
+  "name": "a save file played on on another device from an earlier save, more often than here, then brought back: this device's own play is kept in Save files as a file of its own",
+  "world": 1,
+  "order": "56:0,1:0,4:0,7:0,8:0,10:0,57:0,104:0,1:0,4:0,7:0,8:0,8:0,8:0,10:0,104:0,1:0,4:0,8:0"
+ },
+ {
+  "name": "... that save cut off, refused or held at every change",
+  "world": 1,
+  "order": "56:0,1:0,4:0,7:0,8:0,10:0,57:0,104:0,1:0,4:0,7:0,8:0,8:0,8:0,10:0,104:0,1:0,4:0,8:0:*1459,10:0,1:0,4:0,8:0"
+ },
+ {
+  "name": "... or the file erased there",
+  "world": 1,
+  "order": "56:0,1:0,4:0,7:0,8:0,10:0,57:0,104:0,1:0,4:0,7:0,8:0,8:0,8:0,10:0,104:0,1:0,16:0"
+ },
+ {
+  "name": "... or played on less often there, and another game begun over it",
+  "world": 1,
+  "order": "56:0,1:0,4:0,7:0,8:0,8:0,8:0,8:0,10:0,57:0,104:0,1:0,4:0,7:0,8:0,8:0,10:0,104:0,1:0,3:0,8:0"
+ },
+ {
+  "name": "... or a save warp saved over it",
+  "world": 6,
+  "order": "56:0,1:0,4:3,7:0,8:0,10:0,57:0,104:0,1:0,4:3,7:0,8:0,8:0,8:0,10:0,104:0,1:0,29:0,8:0"
+ },
+ {
+  "name": "a save file taken to another device and back, played on at each: one play, and no earlier save of it is kept as a file of its own",
+  "world": 1,
+  "order": "104:0,1:0,4:0,7:0,8:0,10:0,1:0,4:0,7:0,8:0,8:0,10:0,104:0,1:0,4:0,7:0,8:0,10:0,104:0,1:0,4:0,7:0,8:0"
+ },
+ {
+  "name": "a save warp made on a full disk has its file's records from the start, and keeps them once it's saved over File 4",
+  "world": 6,
+  "order": "2:0,29:3:4:1,27:0,8:0,10:0"
+ },
+ {
+  "name": "... the disk full, or a record held, at every change of the warp",
+  "world": 7,
+  "order": "2:0,29:3:*49,7:0,8:0,5:0,4:3"
+ },
+ {
+  "name": "... a warp of another file, saved over File 4 at once",
+  "world": 7,
+  "order": "1:0,4:0,7:0,5:0,29:0:*49,8:0,7:0,5:0,4:3,5:0,4:0"
+ },
+ {
+  "name": "... or saved after a minute",
+  "world": 6,
+  "order": "1:0,4:0,7:0,8:0,5:0,29:0:*9,27:0,8:0,5:0,4:3"
+ },
+ {
+  "name": "... or closed before there was room, and continued",
+  "world": 7,
+  "order": "1:0,4:0,7:0,5:0,29:0:*49,7:0,10:0,2:0,7:0,8:0,5:0,4:3"
+ },
+ {
+  "name": "... or a warp of the same file again, before the first one was saved",
+  "world": 6,
+  "order": "2:0,29:3,29:3:*45,7:0,8:0,5:0,4:3"
+ },
+ {
+  "name": "... or closed at once",
+  "world": 6,
+  "order": "2:0,29:3,29:3:4:98,10:0"
+ },
+ {
+  "name": "... or of another file, after one of File 4",
+  "world": 7,
+  "order": "1:0,29:3,7:0,29:0:*49,7:0,10:0,2:0,7:0,8:0,5:0,4:3"
+ },
+ {
+  "name": "a save warp of File 4 saved over it, cut off or held at every change, then saved again: still one file",
+  "world": 7,
+  "order": "2:0,29:3,7:0,8:0:*1459,5:0,4:3,7:0,8:0,5:0,4:3"
+ },
+ {
+  "name": "the game killed as a save warp's quick resume is made: File 4 gets none of the warp's records",
+  "world": 6,
+  "order": "1:0,4:0,7:0,5:0,29:0,7:0,27:0:*13,1:0,4:3"
+ },
+ {
+  "name": "something won in File 1, then another game begun over it with the disk full, or a file held, at every change, and not saved: File 1 keeps the win",
+  "world": 1,
+  "order": "1:0,4:0,7:0,5:0,3:0:*45,5:0,4:0"
+ },
+ {
+  "name": "something won in File 4, then a save warp with the disk full, or a file held, at every change: File 4 keeps the win",
+  "world": 6,
+  "order": "2:0,7:0,29:0:*45,5:0,4:3"
+ },
+ {
+  "name": "... and a second warp starts with it",
+  "world": 6,
+  "order": "2:0,7:0,29:0:4:82,29:3"
+ },
+ {
+  "name": "another play of a file in Save files after one was put back on another device",
+  "world": 1,
+  "order": "104:0,1:0,4:0,8:0,10:0,104:0,55:0,1:0,4:0,8:0"
+ },
+ {
+  "name": "... or after the older release was played",
+  "world": 1,
+  "old": "v0.7.0 v0.7.1",
+  "order": "102:0,1:0,4:1,7:0,8:0,10:0,103:0,55:1,1:0,4:1,8:0"
+ },
+ {
+  "name": "a save warp of File 4 made with the disk full, then Continue: File 4's own records are all there, and with it when it is loaded again",
+  "world": 6,
+  "order": "2:0,29:3:*4,10:0,2:0,5:0,4:3"
+ },
+ {
+  "name": "... of File 1, in File 4's place",
+  "world": 7,
+  "order": "2:0,29:0:*4,10:0,2:0,5:0,4:3"
+ },
+ {
+  "name": "a save warp whose save another program holds: the game says so, and the file played goes on",
+  "world": 6,
+  "order": "2:0,29:3:7:@warp.gci,10:0,2:0"
+ },
+ {
+  "name": "the settings from before the daily seed held by another program as they are put back: the game says so, and they are back when asked again",
+  "world": 1,
+  "order": "2:0,43:1,43:0:7:@daily_before.txt,43:0,8:0,10:0,1:0,4:1"
+ },
+ {
+  "name": "a ghost race while another program holds the note of why no snapshot is made: nothing else is another than it was",
+  "world": 2,
+  "order": "1:0,45:0:5:5"
+ },
+ {
+  "name": "the rooms he has been in held by another program for a second as Continue loads the file: all there at its next save",
+  "world": 7,
+  "old": "v0.7.0 v0.7.1",
+  "order": "102:0,1:0,4:3,12:0,10:0,103:0,2:0:8:@AreaMaps/G8ME01/file4.txt,8:0,10:0,2:0"
+ },
+ {
+  "name": "a slot emptied by 0.7.0 and never looked at here, then a new game in it: nothing the last game had heard, seen or been told is its own",
+  "world": 1,
+  "old": "v0.7.0 v0.7.1",
+  "order": "1:0,4:1,63:0,8:0,10:0,102:0,1:0,16:1,10:0,103:0,105:0,1:0,3:1,28:0,63:0,8:0"
+ },
+ {
+  "name": "the device's list of scenes seen held by another program as the next one is seen: both can be skipped",
+  "world": 1,
+  "order": "1:0,4:1,63:0,10:0,1:0,4:1,63:0:7:@us_seen.txt,27:0,10:0"
+ },
+ {
+  "name": "a scene seen with the disk full: it can be skipped once there is room again",
+  "world": 1,
+  "order": "1:0,4:1,63:0,63:0:4:0,10:0"
+ },
+ {
+  "name": "... emptied by an erase cut off, before an update that knows nothing of whose the records are",
+  "world": 1,
+  "order": "1:0,4:1,63:0,8:0,10:0,1:0,16:1:*1,105:0,1:0,3:1,28:0,63:0,8:0"
+ },
+ {
+  "name": "an older card put back and played on: its first save doesn't go over the longer play in Save files, which is kept there as a file of its own",
+  "world": 1,
+  "order": "55:0,1:0,4:0,8:0:*123456789,10:0,1:0,4:0,8:0"
+ },
+ {
+  "name": "... with a whole backup put back",
+  "world": 1,
+  "order": "56:0,1:0,4:0,7:0,8:0,10:0,57:0,1:0,4:0,8:0:*123456789,8:0"
+ },
+ {
+  "name": "... and when that card's file is erased, it is kept in Save files too",
+  "world": 1,
+  "order": "55:0,1:0,16:0:*123456789,10:0,1:0"
+ },
+ {
+  "name": "... or another new game is begun over it",
+  "world": 1,
+  "order": "55:0,1:0,3:0,10:0,1:0,4:0"
+ },
+ {
+  "name": "a new game whose first save the card couldn't take is not kept twice",
+  "world": 0,
+  "order": "1:0,3:1:4:24,8:0,8:0"
+ },
+ {
+  "name": "File 4 loaded again while its records wait to leave for a save warp's (another program holds one): it has them all, and keeps them",
+  "world": 6,
+  "order": "2:0,29:0:9:@Achievements/G8ME01/file4,5:0,4:3,7:0,8:0,10:0,1:0,4:3"
+ },
+ {
+  "name": "... its Album the one held, not saved after",
+  "world": 7,
+  "order": "2:0,29:0:9:@Album/G8ME01/file4,5:0,4:3,7:0,10:0,1:0,4:3"
+ },
+ {
+  "name": "... the game killed then: what it wrote beside its place and what is there come together",
+  "world": 6,
+  "order": "2:0,29:0:9:@TattleCounts/G8ME01/file4,5:0,4:3,7:0,100:0,1:0,4:3,7:0"
+ },
+ {
+  "name": "... with its notes held, and another file loaded first",
+  "world": 7,
+  "order": "2:0,29:0:9:@gameplus_us_file4,5:0,4:3,7:0,100:0,1:0,4:0,7:0,5:0,4:3"
+ },
+ {
+  "name": "a new game's records written beside its slot, the game killed at each change of that: none is lost or left there",
+  "world": 1,
+  "order": "2:0,5:0,3:1:9:@Achievements/G8ME01/file2.txt,7:0,7:0:*1,1:0,4:1,7:0"
+ },
+ {
+  "name": "a record left set aside while its place has a newer one (0.7.1 could leave it there for good): it goes, and nothing is lost",
+  "world": 1,
+  "order": "1:0,4:0,7:0,8:0,10:0,107:0,1:0,4:0,7:0"
+ },
+ {
+  "name": "... that is newer than the one there: it is the one again",
+  "world": 1,
+  "order": "1:0,4:0,7:0,8:0,10:0,107:4,1:0,4:0,7:0,8:0"
+ },
+ {
+  "name": "... of a file taken out of its slot: never over the newer one in Save files",
+  "world": 1,
+  "order": "1:0,4:0,7:0,8:0,10:0,17:4,107:8,1:0,4:1,10:0,17:4,1:0,4:0"
+ },
+ {
+  "name": "a save warp made after another, the game killed before a snapshot of it: Continue is the first one's, with that one's own settings",
+  "world": 3,
+  "order": "1:0,29:0,11:0,1:0,3:0,5:0,29:0,21:1,100:0,2:0"
+ },
+ {
+  "name": "a new game in an empty place where a release before 0.7.1 left an erased file's records: it has none of them",
+  "world": 1,
+  "order": "1:0,4:0,7:0,63:0,8:0,10:0,105:2,1:0,3:2,7:0,8:0,5:0,4:2"
+ },
+ {
   "name": "a new file in the slot of a file erased in the middle of a replay",
   "world": 5,
   "order": "2:0,12:0,8:0,10:0,1:0,16:1,3:1,28:0,8:0,5:0,4:1"
@@ -12,20 +290,23 @@
  {
   "name": "0.7.0's shared storage: Continue of File 1 after the update, an item taken out, then File 2: its place is its own",
   "world": 2,
-  "from": {"world": 1, "order": "2:0"},
-  "old": "v0.7.0",
+  "from": {
+   "world": 1,
+   "order": "2:0"
+  },
+  "old": "v0.7.0 v0.7.1",
   "order": "102:0,1:0,4:0,22:128,8:0,5:0,4:1,8:0,5:0,4:0,9:0,10:0,103:0,2:0,23:128,8:0,5:0,4:1,8:0"
  },
  {
   "name": "the same with files that shared here before, gone back to 0.7.0",
   "world": 2,
-  "old": "v0.7.0",
+  "old": "v0.7.0 v0.7.1",
   "order": "102:0,1:0,4:0,22:128,8:0,5:0,4:1,8:0,5:0,4:0,9:0,10:0,103:0,2:0,23:128,8:0,5:0,4:1,8:0"
  },
  {
   "name": "back to 0.7.0 and here again, the file's id changed there: it shares already, nothing goes in twice",
   "world": 2,
-  "old": "v0.7.0",
+  "old": "v0.7.0 v0.7.1",
   "order": "102:0,1:0,4:0,22:128,8:0,5:0,4:0,9:0,10:0,103:0,2:0"
  },
  {
@@ -56,13 +337,13 @@
  {
   "name": "saved in a replay as File 4, a save warp in its place, back to 0.7.0, which put a copy of it in File 2: the kept story is found in Save files",
   "world": 3,
-  "old": "v0.7.0",
+  "old": "v0.7.0 v0.7.1",
   "order": "2:0,29:0,12:1,29:0,102:0,17:5,17:5,103:0,1:0,4:1,14:0"
  },
  {
   "name": "the same, and File 4 itself",
   "world": 3,
-  "old": "v0.7.0",
+  "old": "v0.7.0 v0.7.1",
   "order": "2:0,29:0,12:1,29:0,102:0,17:5,103:0,1:0,4:3,14:0"
  },
  {
@@ -85,6 +366,21 @@
   "name": "an item stored, closed without saving, Continue",
   "world": 2,
   "order": "2:0,22:129,10:0,2:0"
+ },
+ {
+  "name": "an item stored and saved, a crash, then its snapshot from before it: the item is in the bag, not in the box too",
+  "world": 2,
+  "order": "2:0,27:0,22:129,8:0,100:0,30:0"
+ },
+ {
+  "name": "the same, stored in a chapter replayed, the disk full and the game killed",
+  "world": 2,
+  "order": "2:0,27:0,22:129,12:0,7:0:6:3,30:0"
+ },
+ {
+  "name": "the same with another file's item stored after it: that one stays in the box",
+  "world": 2,
+  "order": "2:0,27:0,22:129,8:0,5:0,4:0,22:128,8:0,100:0,30:0"
  },
  {
   "name": "an item stored on another device",
@@ -131,6 +427,26 @@
   "name": "an item stored by one file, then another file that shares",
   "world": 2,
   "order": "2:0,22:129,8:0,5:0,4:0"
+ },
+ {
+  "name": "a save state, another file's item stored since, then the state put back and saved: the shared storage has the item",
+  "world": 2,
+  "order": "1:0,4:0,31:0,8:0,5:0,4:1,22:129,8:0,5:0,4:0,32:0,8:0,5:0,4:1"
+ },
+ {
+  "name": "a save state, an item stored after it and saved, the file loaded again, then the state: the item is in the bag alone",
+  "world": 2,
+  "order": "1:0,4:0,31:0,22:128,8:0,5:0,4:0,32:0,8:0,5:0,4:1"
+ },
+ {
+  "name": "a save state, an item another file took out since, then the state put back and saved",
+  "world": 2,
+  "order": "1:0,4:0,22:128,8:0,31:0,5:0,4:1,23:128,8:0,5:0,4:0,32:0,8:0,5:0,4:1"
+ },
+ {
+  "name": "a save state, an item stored by its file and one by another since, then the state put back and saved",
+  "world": 2,
+  "order": "1:0,4:0,31:0,22:128,8:0,5:0,4:1,22:129,8:0,5:0,4:0,32:0,8:0,5:0,4:1,23:129,8:0"
  },
  {
   "name": "a setting changed in a new game, then another file",
@@ -248,6 +564,16 @@
   "order": "17:0,104:0,1:0,15:1,10:0,104:0,2:0"
  },
  {
+  "name": "Continue with an older start's words, for another file than quick resume's",
+  "world": 0,
+  "order": "1:0,3:0,5:0,3:1,7:0,8:0,7:1,10:0,2:2,8:0,10:0,2:0"
+ },
+ {
+  "name": "Quick resume off, a Practice tool, a save, then Restart now: he is where he saved, not before it",
+  "world": 1,
+  "order": "1:0,4:0,7:1,27:1,7:2,8:0,42:0,1:0,7:3,8:0"
+ },
+ {
   "name": "an item taken out of a shared storage on a Stage kit, then the chapter left",
   "world": 2,
   "order": "17:0,17:9,1:0,4:1,22:128,12:1,23:128,14:0"
@@ -265,7 +591,7 @@
  {
   "name": "achievements a full disk held back, written at last, and the power gone at once",
   "world": 4,
-  "order": "2:0,7:0:4:2,9:0,101:0,2:0"
+  "order": "2:0,7:0:4:@Achievements,9:0,101:0,2:0"
  },
  {
   "name": "a second copy of a replay's save, the program killed as it is put in, then that copy put in",
@@ -330,12 +656,12 @@
  {
   "name": "a new game begun in File 4 and left, then its old save: its rooms",
   "world": 7,
-  "order": "1:0,3:3,28:0,9:0,5:0,3:3,5:0,15:12,4:0,10:0,2:0"
+  "order": "1:0,3:3,28:0,9:0,5:0,3:3,5:0,15:12,4:0,9:0,10:0,2:0"
  },
  {
   "name": "a 0.7.0 crash-safe snapshot of File 1, autosaved by 0.7.0 since, loaded after the update",
   "world": 6,
-  "old": "v0.7.0",
+  "old": "v0.7.0 v0.7.1",
   "order": "102:0,1:0,4:0,27:0,9:0,27:0,9:0,100:0,103:0,30:0,9:0,10:0,1:0,4:0"
  },
  {
@@ -346,7 +672,7 @@
  {
   "name": "a save warp of a 0.7.0 save that shares the storage",
   "world": 2,
-  "old": "v0.7.0",
+  "old": "v0.7.0 v0.7.1",
   "order": "102:0,1:0,4:0,22:128,8:0,10:0,103:0,1:0,29:0"
  },
  {
@@ -468,7 +794,7 @@
   "name": "back to 0.7.0, another save put in and played there, and updated again: both files' records",
   "world": 1,
   "order": "1:0,4:0,7:0,8:0,10:0,102:0,17:4,1:0,4:0,7:0,7:0,8:0,10:0,103:0,1:0,4:0,10:0,17:4,1:0,4:0",
-  "old": "v0.7.0"
+  "old": "v0.7.0 v0.7.1"
  },
  {
   "name": "a new game saved before its story began, loaded again: the shared storage",
@@ -488,13 +814,13 @@
  {
   "name": "a 0.7.0 crash-safe snapshot of a save warp, loaded after the update, over a real File 4",
   "world": 6,
-  "old": "v0.7.0",
+  "old": "v0.7.0 v0.7.1",
   "order": "102:0,1:0,4:3,8:0,8:0,8:0,5:0,29:0,7:0,27:0,100:0,103:0,30:0,9:0,10:0"
  },
  {
   "name": "Continue of a 0.7.0 save warp after the update, over a real File 4",
   "world": 6,
-  "old": "v0.7.0",
+  "old": "v0.7.0 v0.7.1",
   "order": "102:0,1:0,29:0,7:0,10:0,103:0,2:0,9:0,10:0"
  },
  {
@@ -520,7 +846,7 @@
  {
   "name": "Continue of a 0.7.0 save warp after the update, over a real File 4 with no id",
   "world": 6,
-  "old": "v0.7.0",
+  "old": "v0.7.0 v0.7.1",
   "order": "34:3,102:0,1:0,29:0,7:0,10:0,103:0,2:0,9:0,10:0"
  },
  {
@@ -571,13 +897,13 @@
  {
   "name": "File 4 played here, then on 0.7.0 (another id), a save warp first after the update: its records",
   "world": 6,
-  "old": "v0.7.0",
+  "old": "v0.7.0 v0.7.1",
   "order": "2:0,7:0,8:0,10:0,102:0,1:0,4:3,9:0,8:0,10:0,103:0,1:0,29:0,7:7,10:0,1:0,4:3,10:0"
  },
  {
   "name": "a 0.7.0 snapshot of File 4 from before its id changed: he is told it isn't saved by itself",
   "world": 6,
-  "old": "v0.7.0",
+  "old": "v0.7.0 v0.7.1",
   "order": "102:0,1:0,4:3,27:0,9:0,100:0,103:0,30:0,7:9,9:0"
  },
  {
@@ -588,7 +914,7 @@
  {
   "name": "the same, the warp saved by 0.7.0: two files with one id",
   "world": 1,
-  "old": "v0.7.0",
+  "old": "v0.7.0 v0.7.1",
   "order": "102:0,1:0,29:0,7:0,8:0,8:0,8:0,10:0,103:0,17:0"
  },
  {
@@ -610,5 +936,1171 @@
   "name": "the same, killed as that save's own records are copied",
   "world": 1,
   "order": "1:0,29:0,29:0,29:0,7:0,11:0,17:1:1:@/slot/stats.txt$,2:0"
+ },
+ {
+  "name": "a badge bought in a replay on the Stage kit, saved and loaded in it: it is in its shop again at the end",
+  "world": 1,
+  "order": "1:0,4:0,12:1,7:0,8:0,5:0,4:0,7:1,14:0"
+ },
+ {
+  "name": "an adventure taken over online by a player who came from the title, saved: its rooms have their Save Blocks",
+  "world": 1,
+  "order": "1:0,4:0,49:0,8:0,5:0,4:0,49:0,9:0,5:0,4:0"
+ },
+ {
+  "name": "a roguelike run: no image of the game is made for a save or a co-op copy",
+  "world": 1,
+  "order": "1:0,4:0,18:0,7:0,19:0"
+ },
+ {
+  "name": "a one-time reward that the device counts, paid and saved, then paid and not saved",
+  "world": 1,
+  "order": "1:0,4:0,7:0,8:0,7:1,5:0,4:0,7:0,8:0"
+ },
+ {
+  "name": "a replay recorded from the title of a file saved in a chapter played again: the chapter goes on",
+  "world": 1,
+  "order": "1:0,4:0,12:0,8:0,5:0,4:4"
+ },
+ {
+  "name": "the same, saved by an autosave on the Stage kit",
+  "world": 1,
+  "order": "1:0,29:0,12:1,29:0,5:0,4:7"
+ },
+ {
+  "name": "a one-time reward paid, the disk full as it is saved: it waits for the next save",
+  "world": 1,
+  "order": "1:0,4:0,7:0,8:0:4:5,8:0"
+ },
+ {
+  "name": "the same, one of the save's two copies written",
+  "world": 2,
+  "order": "1:0,4:0,7:0,8:0:4:26,8:0"
+ },
+ {
+  "name": "the graphics stop in play: the program started again has his place",
+  "world": 1,
+  "order": "1:0,4:0,7:1,50:0,1:0,7:2,8:0"
+ },
+ {
+  "name": "Quick resume off, a Practice tool, a save, then the graphics stop: never the play from before the save",
+  "world": 1,
+  "order": "1:0,4:0,51:1,7:1,51:0,7:2,8:0,50:0,1:0"
+ },
+ {
+  "name": "Continue, and the graphics stop before he can move: the program started again loads the same save, twice over",
+  "world": 1,
+  "order": "2:0,7:1,10:0,50:1,1:0,10:0,50:1,1:0,7:2,8:0"
+ },
+ {
+  "name": "the app put away and ended by the phone: Continue is where he was",
+  "world": 1,
+  "order": "2:0,7:0,11:0,2:0"
+ },
+ {
+  "name": "Bowser's part, the game closed in it, autosave off: Continue is in it",
+  "world": 5,
+  "order": "1:0,4:0,9:2,7:0,10:0,2:0"
+ },
+ {
+  "name": "Peach's part, the app put away in it and ended, autosave off: Continue is in it",
+  "world": 5,
+  "order": "1:0,4:0,9:3,7:0,11:0,2:0"
+ },
+ {
+  "name": "a crash, the other device's save of that file, then the crash screen's snapshot: asked first",
+  "world": 1,
+  "order": "2:0,27:0,27:0,27:0,100:0,104:0,1:0,4:1,7:0,8:0,10:0,104:0,30:0"
+ },
+ {
+  "name": "another program holds a file's achievements as Continue loads it: all of them are there again after",
+  "world": 1,
+  "order": "2:0,7:0,10:0,2:0:7:@Achievements/G8ME01/file2.txt,7:0,27:0,8:0,7:0,27:0,10:0,2:0"
+ },
+ {
+  "name": "the same twice, a crash between",
+  "world": 1,
+  "order": "2:0,7:0,10:0,2:0,7:0,10:0,2:0:7:@Achievements/G8ME01/file2.txt,7:0,27:0,7:0,27:0,100:0,2:0:7:@Achievements/G8ME01/file2.txt,7:0,27:0"
+ },
+ {
+  "name": "... the area maps, two rooms on",
+  "world": 1,
+  "order": "2:0,9:1,9:3,10:0,2:0:7:@AreaMaps/G8ME01/file2.txt,9:2,10:0,2:0:7:@AreaMaps/G8ME01/file2.txt,9:0,27:0,8:0,10:0,2:0"
+ },
+ {
+  "name": "... the shared storage, with an item in it",
+  "world": 2,
+  "order": "2:0,22:129,8:0,5:0,4:0:7:@shared_storage_us.txt,27:0,8:0,10:0,1:0,4:1,23:129,8:0"
+ },
+ {
+  "name": "a disk full as a replay's rooms are kept: File 1's own two rooms are there after it",
+  "world": 3,
+  "order": "2:0,12:1:4:9,14:0,11:0,2:0"
+ },
+ {
+  "name": "aboard the Excess Express, minutes in a cabin, the game closed there: Continue is in the corridor",
+  "world": 1,
+  "order": "2:0,9:4,10:0,2:0"
+ },
+ {
+  "name": "the same with autosave off",
+  "world": 5,
+  "order": "1:0,4:0,9:4,10:0,2:0"
+ },
+ {
+  "name": "... in Keelhaul Key's shop, whose door says nothing to the sound",
+  "world": 1,
+  "order": "2:0,9:5,10:0,2:0"
+ },
+ {
+  "name": "a crash in a cabin, then the crash screen's snapshot",
+  "world": 1,
+  "order": "2:0,9:4,100:0,30:0"
+ },
+ {
+  "name": "settings.txt held for a second as the program starts, a setting changed after: it is there at the next start",
+  "world": 5,
+  "order": "104:0:8:@settings.txt,1:0,4:0,21:1,10:0,1:0,4:0"
+ },
+ {
+  "name": "a save warp of File 4 itself, played and closed, then File 4: none of the warp's achievements or Album",
+  "world": 6,
+  "order": "1:0,29:3,7:0,11:0,1:0,4:3"
+ },
+ {
+  "name": "the same, Continue between the two: the warp's play has its own again, File 4 its own",
+  "world": 6,
+  "order": "1:0,4:3,7:0,8:0,5:0,29:3,7:1,10:0,2:0,7:2,5:0,4:3,7:3"
+ },
+ {
+  "name": "a save warp of File 4 itself saved over it: File 4 is that play, with its records",
+  "world": 7,
+  "order": "1:0,4:3,7:0,8:0,29:3,7:1,8:0,7:2,8:0,10:0,1:0,4:3"
+ },
+ {
+  "name": "save warps of two saves, none saved: Continue of the first has that one's records, not the second's",
+  "world": 5,
+  "order": "2:0,29:0,10:0,17:0,2:0,29:0,100:0,2:0"
+ },
+ {
+  "name": "File 4 loaded after a save warp, that load cut off, refused or held at every change of it; then a chapter again, saved",
+  "world": 6,
+  "order": "1:0,29:0,7:0,5:0,4:3:*,12:0,8:0,10:0,1:0,4:3"
+ },
+ {
+  "name": "the same, then played on: File 4's records are its own and nothing won in it is lost",
+  "world": 6,
+  "order": "1:0,29:0,7:0,5:0,4:3:*,7:0,8:0,10:0,1:0,4:3"
+ },
+ {
+  "name": "the same, then another file, and File 4 again",
+  "world": 6,
+  "order": "1:0,29:0,7:0,5:0,4:3:*,5:0,1:0,4:0,7:0,5:0,4:3,7:0"
+ },
+ {
+  "name": "a save warp cut off, refused or held at every change of it, a chapter again in it, Continue",
+  "world": 1,
+  "order": "1:0,29:0:*,12:0,10:0,2:0"
+ },
+ {
+  "name": "the same, played on, Continue, saved",
+  "world": 1,
+  "order": "1:0,29:0:*,7:0,10:0,2:0,7:0,8:0"
+ },
+ {
+  "name": "a save warp out of a replayed chapter, moving.txt held, a chapter again in the warp",
+  "world": 2,
+  "order": "2:0,12:0,29:0:5:48,12:1,11:0,2:0"
+ },
+ {
+  "name": "the Album held by another program for one write, then the power goes: it was written again, on the disk",
+  "world": 6,
+  "order": "2:0,7:0:5:@Album,12:0,101:0,2:0"
+ },
+ {
+  "name": "a real File 4 with no records yet, after a save warp of another file: not that one's",
+  "world": 7,
+  "order": "25:3,1:0,29:0,7:0,5:0,4:3"
+ },
+ {
+  "name": "the same, put there from Save files",
+  "world": 6,
+  "order": "25:3,17:4,1:0,29:0,5:0,4:7"
+ },
+ {
+  "name": "a save warp saved over by a chapter's start, then the snapshot from before it: the same play, with all its records",
+  "world": 1,
+  "order": "1:0,29:0,27:0,12:1,7:0,11:0,30:0"
+ },
+ {
+  "name": "the same by an autosave",
+  "world": 1,
+  "order": "1:0,29:0,27:0,9:0,7:0,100:0,30:0"
+ },
+ {
+  "name": "the same, one more won first",
+  "world": 4,
+  "order": "1:0,29:0,27:0,7:0,12:0,100:0,30:0"
+ },
+ {
+  "name": "a copy cut off by the power, a new game of the same name in that slot, killed: it has none of the copy's records",
+  "world": 4,
+  "order": "1:0,16:0,15:4:3:@G8ME01/file1.saved.txt.tmp,1:0,3:0,100:0,17:4,17:4,1:0,4:0"
+ },
+ {
+  "name": "a copy cut off between the card's two writes, then another save put there: the newer of the two is kept first",
+  "world": 4,
+  "order": "104:0,1:0,15:1:3:56,17:1"
+ },
+ {
+  "name": "the same, one write earlier",
+  "world": 4,
+  "order": "104:0,1:0,15:1:3:55,17:1"
+ },
+ {
+  "name": "a save warp of File 4 itself, back to 0.7.0, File 4 played and saved there, updated: what it won there is its own",
+  "world": 6,
+  "old": "v0.7.0 v0.7.1",
+  "order": "1:0,29:3,7:0,10:0,102:0,1:0,4:3,7:0,8:0,10:0,103:0,1:0,4:3"
+ },
+ {
+  "name": "the same, not saved there",
+  "world": 6,
+  "old": "v0.7.0 v0.7.1",
+  "order": "1:0,29:3,7:0,10:0,102:0,1:0,4:3,7:0,10:0,103:0,1:0,4:3"
+ },
+ {
+  "name": "the same, saved there by its autosave alone (File 4 has another id then)",
+  "world": 6,
+  "old": "v0.7.0 v0.7.1",
+  "order": "1:0,29:3,7:0,10:0,102:0,1:0,4:3,7:0,9:0,10:0,103:0,1:0,4:3"
+ },
+ {
+  "name": "the same after a save warp of File 1",
+  "world": 6,
+  "old": "v0.7.0 v0.7.1",
+  "order": "1:0,29:0,7:0,10:0,102:0,1:0,4:3,7:0,8:0,10:0,103:0,1:0,4:3"
+ },
+ {
+  "name": "a save warp, played on and saved by 0.7.0's autosave, updated: File 4 has its records",
+  "world": 1,
+  "old": "v0.7.0 v0.7.1",
+  "order": "1:0,29:0,7:0,10:0,102:0,2:0,7:0,9:0,10:0,103:0,1:0,4:3"
+ },
+ {
+  "name": "a daily seed's settings put in place while File 1 is played, saved, put back while File 2 is: each file's own",
+  "world": 1,
+  "order": "1:0,4:0,21:1,8:0,43:1,8:0,5:0,4:1,43:0,5:0,4:0"
+ },
+ {
+  "name": "the same, put back with no file played",
+  "world": 1,
+  "order": "1:0,4:0,21:1,8:0,43:1,8:0,5:0,43:0,4:1,5:0,4:0"
+ },
+ {
+  "name": "the same, not put back",
+  "world": 1,
+  "order": "1:0,4:0,21:1,43:1,8:0,5:0,4:1,5:0,4:0"
+ },
+ {
+  "name": "a daily seed's settings in place, an autosave, a crash, Continue: the file's own",
+  "world": 1,
+  "order": "1:0,4:0,21:1,43:1,9:0,100:0,2:0,43:0,10:0,2:0"
+ },
+ {
+  "name": "a daily seed set in File 2, put back in File 1",
+  "world": 1,
+  "order": "1:0,4:1,21:1,43:1,5:0,4:0,8:0,43:0,10:0,2:0,5:0,4:1"
+ },
+ {
+  "name": "a new file begun on the daily seed keeps its settings; the one before has its own",
+  "world": 1,
+  "order": "1:0,4:0,21:1,43:1,5:0,3:3,8:0,10:0,2:0,43:0,8:0,5:0,4:0"
+ },
+ {
+  "name": "Console-accurate mode on in File 1, saved, off in File 2: each file's own settings",
+  "world": 1,
+  "order": "1:0,4:0,21:1,8:0,44:1,8:0,5:0,4:1,44:0,5:0,4:0"
+ },
+ {
+  "name": "the same, off with no file played",
+  "world": 1,
+  "order": "1:0,4:0,21:1,8:0,44:1,8:0,5:0,44:0,4:1,5:0,4:0"
+ },
+ {
+  "name": "the same, both files played in it",
+  "world": 1,
+  "order": "1:0,4:0,21:1,44:1,5:0,4:1,8:0,5:0,44:0,10:0,2:0,5:0,4:0"
+ },
+ {
+  "name": "a daily seed set in Console-accurate mode, which goes off first",
+  "world": 1,
+  "order": "1:0,4:0,21:1,44:1,43:1,44:0,8:0,43:0,8:0,5:0,4:1,5:0,4:0"
+ },
+ {
+  "name": "a save warp of File 1 on other settings than its save has: Continue has the warp's",
+  "world": 1,
+  "order": "2:0,21:1,5:0,29:0,11:0,1:0,3:1,10:0,2:0"
+ },
+ {
+  "name": "the same, File 1 played after it, a crash",
+  "world": 0,
+  "order": "1:0,3:0,9:0,21:1,5:0,29:0,27:0,5:0,4:0,100:0,2:0"
+ },
+ {
+  "name": "a save warp's settings after a roguelike run lost and a new game",
+  "world": 5,
+  "order": "2:0,21:1,29:0,18:0,20:0,3:0,10:0,2:0"
+ },
+ {
+  "name": "a save warp's settings, a new game over File 1, the power gone",
+  "world": 7,
+  "order": "2:0,21:1,29:0,5:0,3:0,27:0,101:0,2:0"
+ },
+ {
+  "name": "a race against a ghost: nothing of the player's is written by its game",
+  "world": 1,
+  "order": "1:0,45:0"
+ },
+ {
+  "name": "a replay watched, in which files are copied and erased: the same",
+  "world": 1,
+  "order": "1:0,45:4"
+ },
+ {
+  "name": "a race of File 4, then that file",
+  "world": 7,
+  "order": "1:0,45:3,1:0,4:3"
+ },
+ {
+  "name": "a file played on since the replay, a race of it, Continue",
+  "world": 0,
+  "order": "1:0,3:0,7:0,8:0,21:1,10:0,1:0,45:0,2:0"
+ },
+ {
+  "name": "Continue of a 0.7.0 play, its file on the card another device's save by now: asked",
+  "world": 5,
+  "old": "v0.7.0 v0.7.1",
+  "order": "102:0,1:0,4:1,10:0,103:0,104:0,25:1,104:0,2:0"
+ },
+ {
+  "name": "a chapter begun again on File 4 in 0.7.0 after a save warp of another file: its finished story is File 4's after the update",
+  "world": 7,
+  "old": "v0.7.0 v0.7.1",
+  "order": "2:0,29:0,100:0,102:0,1:0,4:3,12:0,8:0,10:0,103:0,1:0,4:3"
+ },
+ {
+  "name": "... and comes back at the chapter's end",
+  "world": 7,
+  "old": "v0.7.0 v0.7.1",
+  "order": "2:0,29:0,100:0,102:0,1:0,4:3,12:0,8:0,10:0,103:0,1:0,4:3,13:0,8:0"
+ },
+ {
+  "name": "a file new to a box 0.7.0 once wrote, from another device, with the very same item stored: both are there",
+  "world": 2,
+  "old": "v0.7.0 v0.7.1",
+  "order": "102:0,1:0,4:0,22:128,8:0,9:0,10:0,103:0,104:0,1:0,3:2,28:0,46:128,22:128,8:0,10:0,104:0,1:0,4:2,8:0"
+ },
+ {
+  "name": "... and a file that shares on both devices",
+  "world": 2,
+  "old": "v0.7.0 v0.7.1",
+  "order": "102:0,1:0,4:0,22:128,8:0,9:0,10:0,103:0,104:0,1:0,4:1,46:128,22:128,8:0,10:0,104:0,1:0,4:1,8:0"
+ },
+ {
+  "name": "what a file stored on another device after 0.7.0 wrote this one's box is in the box",
+  "world": 2,
+  "old": "v0.7.0 v0.7.1",
+  "order": "102:0,1:0,4:0,22:128,8:0,9:0,10:0,103:0,104:0,1:0,4:1,22:129,8:0,10:0,104:0,1:0,4:1,8:0"
+ },
+ {
+  "name": "... and what it took out there is out of it",
+  "world": 2,
+  "old": "v0.7.0 v0.7.1",
+  "order": "102:0,1:0,4:1,22:129,8:0,9:0,9:0,10:0,103:0,104:0,1:0,4:1,23:129,8:0,10:0,104:0,1:0,4:1,8:0,5:0,4:0"
+ },
+ {
+  "name": "an older release's file first loaded online: its rules are upgraded at its first load alone",
+  "world": 0,
+  "old": "v0.7.0 v0.7.1",
+  "order": "102:0,1:0,3:0,8:0,10:0,103:0,1:0,4:8,8:0,10:0,2:0,8:0,5:0,4:0"
+ },
+ {
+  "name": "... Continue in between",
+  "world": 0,
+  "old": "v0.7.0 v0.7.1",
+  "order": "102:0,1:0,3:0,8:0,10:0,103:0,1:0,4:8,10:0,2:0,7:0,8:0,5:0,4:0"
+ },
+ {
+  "name": "... and one first loaded in Console-accurate mode",
+  "world": 0,
+  "old": "v0.7.0 v0.7.1",
+  "order": "102:0,1:0,3:0,8:0,10:0,103:0,1:0,44:1,4:0,8:0,10:0,2:0,44:0,8:0,5:0,4:0"
+ },
+ {
+  "name": "... and a save warp made of it",
+  "world": 0,
+  "old": "v0.7.0 v0.7.1",
+  "order": "102:0,1:0,3:0,8:0,10:0,103:0,1:0,4:8,8:0,100:0,2:0,29:0,8:0,5:0,4:3,5:0,4:0"
+ },
+ {
+  "name": "a European save at 50 Hz brought over: the game keeps its own speed",
+  "world": 1,
+  "order": "1:0,4:0,47:0,8:0,10:0,1:0,4:0"
+ },
+ {
+  "name": "... with Continue too",
+  "world": 1,
+  "order": "1:0,4:0,47:0,8:0,10:0,2:0"
+ },
+ {
+  "name": "Add the card's saves to the library pressed twice with a save from a GameCube: once in the list",
+  "world": 1,
+  "order": "34:0,48:0,48:0"
+ },
+ {
+  "name": "... two of them, and one saved here since",
+  "world": 1,
+  "order": "34:0,34:1,48:0,48:0,1:0,4:0,8:0,10:0,48:0"
+ },
+ {
+  "name": "Continue of a save warp with an empty File 4, in 0.7.0 and again after the update",
+  "world": 3,
+  "old": "v0.7.0 v0.7.1",
+  "order": "1:0,29:0,10:0,102:0,2:0,10:0,103:0,2:0"
+ },
+ {
+  "name": "... autosave off",
+  "world": 5,
+  "old": "v0.7.0 v0.7.1",
+  "order": "2:0,29:0,10:0,102:0,2:0,10:0,103:0,2:0"
+ },
+ {
+  "name": "the real File 4 loaded after a warp with the disk full, then the app ended: its records are its own again",
+  "world": 6,
+  "order": "2:0,29:0,11:0,1:0,4:7:4:30,11:0,1:0,4:3"
+ },
+ {
+  "name": "a save warp made again starts with what its file has, not with the earlier warp's",
+  "world": 7,
+  "order": "25:3,1:0,15:12,29:0,7:0,101:0,17:7,1:0,29:0"
+ },
+ {
+  "name": "... and after one was taken out: it is in the storage again",
+  "world": 2,
+  "order": "2:0,22:129,8:0,27:0,23:129,8:0,100:0,30:0,8:0,5:0,4:0,8:0,5:0,4:1"
+ },
+ {
+  "name": "... with what another file put in since",
+  "world": 2,
+  "order": "2:0,22:129,8:0,27:0,23:129,8:0,5:0,4:0,22:128,8:0,10:0,30:0,8:0,5:0,4:0"
+ },
+ {
+  "name": "an item taken out of the shared storage, the save cut off at each write",
+  "world": 2,
+  "order": "2:0,22:129,8:0,27:0,23:129,8:0:*[1235],1:0,4:1"
+ },
+ {
+  "name": "a file saved in a chapter begun again, loaded as a run is recorded: once the recording stops the chapter goes on",
+  "world": 1,
+  "order": "1:0,4:0,12:1,8:0,10:0,1:0,4:4"
+ },
+ {
+  "name": "... and its finished story comes back at its end",
+  "world": 1,
+  "order": "1:0,4:0,12:0,8:0,5:0,4:4,13:0,8:0,5:0,4:0"
+ },
+ {
+  "name": "a save warp saved over File 4, the power gone before the card had it: Continue asks",
+  "world": 5,
+  "order": "1:0,29:0,8:0,29:0,8:0:3:31,2:0"
+ },
+ {
+  "name": "a save state made in a save warp, loaded in the next warp of the same save",
+  "world": 6,
+  "order": "1:0,29:0,31:0,29:0,7:0,32:0"
+ },
+ {
+  "name": "a race's new game in a slot leaves the player's loadouts, tracks heard and what that file had seen",
+  "world": 1,
+  "order": "25:1,17:0,1:0,45:0"
+ },
+ {
+  "name": "a save warp's first autosave on a full disk, the game closed right after: whose records the slot's are is written at the close",
+  "world": 3,
+  "order": "2:0,5:0,29:0,9:0:4:10,10:0,2:0"
+ },
+ {
+  "name": "a race after an erase the full disk cut off",
+  "world": 2,
+  "order": "1:0,16:0:4:1,10:0,1:0,45:0"
+ },
+ {
+  "name": "a Star Piece spent in a chapter begun again as himself stays spent",
+  "world": 1,
+  "order": "1:0,4:0,12:0,7:0,14:0"
+ },
+ {
+  "name": "the power gone at each change as a setting is written: the shared storage is still on and still has its item",
+  "world": 2,
+  "order": "2:0,22:129,8:0,21:1:*[3],1:0,4:0"
+ },
+ {
+  "name": "quick resume off, a file saved after its snapshot, then another file played and saved, a crash: the first one's snapshot isn't asked about",
+  "world": 2,
+  "order": "1:0,4:1,51:1,27:0,8:0,5:0,4:0,8:0,100:0,30:0"
+ },
+ {
+  "name": "... with quick resume on, and the program closed the usual way",
+  "world": 2,
+  "order": "1:0,4:1,27:0,8:0,5:0,4:0,8:0,10:0,30:0"
+ },
+ {
+  "name": "the daily seed's settings put in place, cut off, refused or held at each change",
+  "world": 1,
+  "order": "1:0,4:0,21:1,8:0,43:1:*,1:0,4:1,5:0,4:0"
+ },
+ {
+  "name": "... and put back, cut off, refused or held at each change",
+  "world": 1,
+  "order": "1:0,4:0,21:1,8:0,43:1,8:0,5:0,4:1,43:0:*,2:0,5:0,4:0"
+ },
+ {
+  "name": "the same, the program going on: the seed isn't set, and File 1's save has its own settings",
+  "world": 1,
+  "order": "1:0,4:0,21:1,8:0,43:1:*,8:0,5:0,4:0"
+ },
+ {
+  "name": "... a seed that wasn't set, a change, then the seed set and put back",
+  "world": 1,
+  "order": "1:0,4:0,21:1,8:0,43:1:*45,21:3,43:1,8:0,43:0,8:0,5:0,4:0"
+ },
+ {
+  "name": "a save with no id loaded while the daily seed is in place: what is changed in it is its own",
+  "world": 1,
+  "order": "34:0,1:0,43:1,4:0,21:3,8:0,10:0,1:0,4:0"
+ },
+ {
+  "name": "the same, changed after its first save",
+  "world": 1,
+  "order": "34:0,1:0,43:1,4:0,8:0,21:3,8:0,5:0,4:0"
+ },
+ {
+  "name": "the same, the day put back before its first save",
+  "world": 1,
+  "order": "34:0,1:0,43:1,4:0,21:3,43:0,8:0,5:0,4:0"
+ },
+ {
+  "name": "the same, the seed set again over the change",
+  "world": 1,
+  "order": "34:0,1:0,43:1,4:0,21:3,43:1,43:0,8:0,5:0,4:0"
+ },
+ {
+  "name": "File 1 changed after a daily seed, the seed set again and put back: the change stays",
+  "world": 1,
+  "order": "1:0,4:0,21:1,8:0,43:1,5:0,4:0,21:3,43:1,43:0,8:0,5:0,4:0"
+ },
+ {
+  "name": "a file loaded as a recording begins while the daily seed is in place: what is changed in it is its own",
+  "world": 1,
+  "order": "1:0,43:1,4:4,21:3,8:0,5:0,4:0"
+ },
+ {
+  "name": "the daily seed put back with Settings per save file off, which goes on again: a change is the file's",
+  "world": 1,
+  "order": "1:0,4:0,21:1,43:1,52:0,43:0,52:1,21:3,8:0,5:0,4:0"
+ },
+ {
+  "name": "Settings per save file off as File 1 is loaded in the daily seed's settings, then on: they don't become its own",
+  "world": 1,
+  "order": "1:0,4:0,21:1,8:0,5:0,43:1,52:0,4:0,52:1,8:0,43:0,8:0,5:0,4:0"
+ },
+ {
+  "name": "... off, cut off, refused or held at each change",
+  "world": 1,
+  "order": "1:0,4:0,21:1,8:0,44:1,8:0,5:0,4:1,44:0:*,2:0,5:0,4:0"
+ },
+ {
+  "name": "... on, cut off, refused or held at each change: not on without the player's settings kept",
+  "world": 1,
+  "order": "1:0,4:0,21:1,8:0,44:1:*,44:0,8:0,5:0,4:0"
+ },
+ {
+  "name": "... each change of its save online cut off, refused or held",
+  "old": "v0.7.0 v0.7.1",
+  "world": 1,
+  "order": "102:0,1:0,3:1,28:0,8:0,10:0,103:0,1:0,4:9,8:0:*,5:0,4:1"
+ },
+ {
+  "name": "... online twice, a copy of it, and a daily seed in place meanwhile",
+  "old": "v0.7.0 v0.7.1",
+  "world": 1,
+  "order": "102:0,1:0,3:1,28:0,8:0,10:0,103:0,43:1,1:0,4:9,8:0,5:0,4:9,8:0,5:0,15:4,43:0,4:0,5:0,4:1"
+ },
+ {
+  "name": "the shared storage's file held by another program at a save, another file saves: both items are there",
+  "world": 2,
+  "order": "1:0,4:0,22:128,8:0:5:4,5:0,4:1,22:129,8:0,5:0,4:0,8:0"
+ },
+ {
+  "name": "... and held again as that file is erased: what it stored is still there",
+  "world": 2,
+  "order": "1:0,4:0,8:0,22:128,8:0:5:4,5:0,16:0:5:0,4:1"
+ },
+ {
+  "name": "an item stored, every fault at every change of the save, another file saves next",
+  "world": 2,
+  "order": "1:0,4:0,22:128,8:0:*,5:0,4:1,22:129,8:0,5:0,4:0"
+ },
+ {
+  "name": "... the game started again in between",
+  "world": 2,
+  "order": "1:0,4:0,22:128,8:0:*,1:0,4:1,22:129,8:0,5:0,4:0"
+ },
+ {
+  "name": "... and the file that stored it was from a GameCube",
+  "world": 2,
+  "order": "34:0,1:0,4:0,22:128,8:0:*,1:0,4:1,8:0,5:0,4:0"
+ },
+ {
+  "name": "a full disk at a save with an item stored, and every fault at the next",
+  "world": 2,
+  "order": "1:0,4:0,22:128,8:0:4:0,8:0:*,5:0,4:1"
+ },
+ {
+  "name": "a save that failed, its file erased and put back from Save files: the item is there once",
+  "world": 2,
+  "order": "1:0,4:0,8:0,22:128,8:0:*,5:0,4:1,22:129,8:0,5:0,16:0,10:0,17:0,1:0,4:0"
+ },
+ {
+  "name": "an older backup put back, another file plays, the newer one put back",
+  "world": 2,
+  "order": "1:0,4:0,8:0,22:128,8:0,5:0,24:0,4:1,22:129,8:0,5:0,24:0,4:0"
+ },
+ {
+  "name": "a file erased whose last save Save files couldn't keep as it was saved: it is there",
+  "world": 1,
+  "order": "1:0,4:0,7:0,8:0:*5,5:0,16:0"
+ },
+ {
+  "name": "a save from a GameCube gets its number at an autosave, and a save warp of it is another file",
+  "world": 1,
+  "order": "34:0,1:0,4:0,9:0,5:0,4:1,8:0,29:0"
+ },
+ {
+  "name": "a race cut off at each change, and another race: nothing of the player's is touched",
+  "world": 1,
+  "order": "1:0,45:0:*,1:0,45:0"
+ },
+ {
+  "name": "autosave off, the area maps' copy held up at a save: the rooms seen after it don't count for the save",
+  "world": 5,
+  "order": "1:0,4:0,8:0:*[45],9:0,5:0,4:0"
+ },
+ {
+  "name": "Restart now on the daily seed's page (Adventure setup's does the same) keeps the play for Continue",
+  "world": 1,
+  "order": "1:0,4:0,43:1,7:0,53:0,2:0"
+ },
+ {
+  "name": "... cut off, refused or held at each change",
+  "world": 1,
+  "order": "1:0,4:0,7:0,43:1,53:0:*,2:0"
+ },
+ {
+  "name": "... in a save warp",
+  "world": 6,
+  "order": "1:0,29:0,7:0,43:1,53:0,2:0"
+ },
+ {
+  "name": "a save warp made again of a file played on since: it starts with what that file has won by now",
+  "world": 1,
+  "order": "1:0,29:0,7:0,5:0,4:0,7:0,8:0,5:0,29:0"
+ },
+ {
+  "name": "... each change cut off, refused or held; File 4 keeps its own",
+  "world": 6,
+  "order": "1:0,29:0,7:0,5:0,4:0,7:0,8:0,5:0,29:0:*,5:0,4:3,8:0"
+ },
+ {
+  "name": "Continue of 0.6.0's quick resume: nothing asked, and the file keeps its identity and its settings",
+  "world": 1,
+  "order": "1:0,4:0,21:1,8:0,7:0,5:0,4:1,21:2,8:0,10:0,54:1,2:0,8:0,5:0,4:0,5:0,4:1"
+ },
+ {
+  "name": "... each change cut off, refused or held",
+  "world": 1,
+  "order": "1:0,4:0,8:0,7:0,10:0,54:0,2:0:*,8:0,5:0,4:0"
+ },
+ {
+  "name": "Continue of 0.5.1's quick resume, its save's clock ahead by fast-forward: nothing asked",
+  "world": 1,
+  "order": "1:0,4:0,8:0,7:0,10:0,54:4,2:0,8:0,5:0,4:0"
+ },
+ {
+  "name": "... after an autosave",
+  "world": 1,
+  "order": "1:0,4:0,8:0,7:0,9:0,10:0,54:4,2:0,9:0"
+ },
+ {
+  "name": "the card's own play of a file, saved fewer times than the one in Save files, is kept there when another save goes over it",
+  "world": 1,
+  "order": "55:0,17:4,1:0,4:0"
+ },
+ {
+  "name": "... and when a co-op copy does",
+  "world": 2,
+  "order": "55:1,25:1,1:0,4:1"
+ },
+ {
+  "name": "... and when the one in Save files is put back over it",
+  "world": 1,
+  "order": "55:1,17:1,17:1,1:0,4:1"
+ },
+ {
+  "name": "... and at each place a write fails, or a file can't be read",
+  "world": 1,
+  "order": "55:0,17:4:*,1:0,4:0"
+ },
+ {
+  "name": "the settings changed since each file's last save, their list held by another program as a file is loaded: the other files' are still in it after",
+  "world": 1,
+  "order": "1:0,4:0,21:1,10:0,1:0,4:1:7:@settings_since_save.txt,21:2,5:0,4:0"
+ },
+ {
+  "name": "whose the records are, the note of it held as Continue loads a save warp: the warp's own stay its own",
+  "world": 6,
+  "order": "2:0,29:0,7:0,10:0,2:0:7:@record_owners.txt,7:0,8:0,10:0,1:0,4:3"
+ },
+ {
+  "name": "... and as the game starts after a new game went over a file",
+  "world": 1,
+  "order": "1:0,16:1,3:1,7:0,8:0,10:0,1:0:*[7],4:0,5:0,4:1"
+ },
+ {
+  "name": "... as a file whose story has just begun is loaded, its records there all along: they stay as they were",
+  "world": 0,
+  "order": "1:0,3:0,7:0,7:1,8:0,10:0,1:0:7:@record_owners.txt,4:0:7:@record_owners.txt,7:0,8:0,10:0,1:0,4:0"
+ },
+ {
+  "name": "the note of a move into File 2 cut off, held as File 1 is loaded: the same",
+  "world": 1,
+  "order": "1:0,4:0,7:0,7:1,7:2,8:0,10:0,17:1:1:@save_file.gci,1:0:7:@moving.txt,4:0:7:@moving.txt,7:0"
+ },
+ {
+  "name": "whose the records are, held as a kept co-op copy is first loaded: its achievements stay",
+  "world": 1,
+  "order": "1:0,4:0,7:0,7:1,7:2,8:0,10:0,106:0,1:0:7:@record_owners.txt,4:0:7:@record_owners.txt,7:0"
+ },
+ {
+  "name": "... as the real File 4 is loaded after a save warp of the same player was played in its place: its own come back",
+  "world": 6,
+  "order": "1:0,4:0,7:0,8:0,29:0,7:0,10:0,1:0:7:@record_owners.txt,4:3:7:@record_owners.txt,7:3,8:0,10:0,1:0,4:0,7:4,8:0,5:0,4:3"
+ },
+ {
+  "name": "... as the save is warped into again, then saved",
+  "world": 6,
+  "order": "2:0,29:0,7:0,11:0,1:0:7:@record_owners.txt,29:0:7:@record_owners.txt,8:0,7:3,5:0,4:3,7:4,8:0,5:0,4:0"
+ },
+ {
+  "name": "... as a file is loaded whose records the full disk only let go beside, a new game's in their place",
+  "world": 0,
+  "order": "1:0,3:0,7:0,28:0,8:0,5:0,3:0:4:0,7:0,100:0,1:0:7:@record_owners.txt,4:0:7:@record_owners.txt,8:0,7:3,10:0,1:0,4:0"
+ },
+ {
+  "name": "... the same, saved after more was played, then the game killed",
+  "world": 0,
+  "order": "1:0,3:0,7:0,28:0,8:0,5:0,3:0:4:0,7:0,100:0,1:0:7:@record_owners.txt,4:0:7:@record_owners.txt,7:3,100:0,1:0,4:0"
+ },
+ {
+  "name": "a whole backup put back after another game was begun in File 1: each plays with its own records",
+  "world": 1,
+  "order": "1:0,4:0,7:0,8:0,10:0,56:0,1:0,16:0,3:0,28:0,7:0,8:0,10:0,57:0,100:0,1:0,4:0,7:0,8:0,10:0,17:5,1:0,4:1,7:0"
+ },
+ {
+  "name": "a whole backup put back: a file played on since without a save keeps the records it has in its entry",
+  "world": 6,
+  "order": "1:0,29:0,5:0,10:0,1:0,4:3,10:0,56:0,1:0,4:3,7:0,5:0,29:0,5:0,10:0,57:0,100:0,1:0,4:3"
+ },
+ {
+  "name": "a save warp made as File 4's stats are held by another program: they aren't written into the warp's",
+  "world": 6,
+  "order": "1:0,4:3,7:0,5:0,29:0:5:7,7:1"
+ },
+ {
+  "name": "the same, the Tattle Log's counts, held before too",
+  "world": 6,
+  "order": "1:0,4:3,7:0,7:1:5:@TattleCounts,29:0:5:7,7:2"
+ },
+ {
+  "name": "Continue as another program holds quick resume's save: it loads once that is done with it",
+  "world": 1,
+  "order": "1:0,4:0,7:0,9:0,10:0,2:0:7:@resume_G8ME01.gci,58:0,7:1,8:0"
+ },
+ {
+  "name": "the same with the words beside it: as the file it is of, not as a copy",
+  "world": 1,
+  "order": "1:0,4:0,7:0,9:0,10:0,2:0:7:@resume_G8ME01.txt,58:0,7:1,10:0,2:0"
+ },
+ {
+  "name": "... and he plays a mode from the title before it is done with: the save never comes in over that",
+  "world": 1,
+  "order": "1:0,4:0,7:0,9:0,10:0,2:0:7:@resume_G8ME01.gci,61:0,4:0,7:1,8:0"
+ },
+ {
+  "name": "... or opens the title's Settings: it loads once they are closed",
+  "world": 1,
+  "order": "1:0,4:0,7:0,9:0,10:0,2:0:7:@resume_G8ME01.gci,61:1,58:0,7:1,8:0"
+ },
+ {
+  "name": "the same, another file loaded at the title meanwhile: that one stays",
+  "world": 1,
+  "order": "1:0,4:0,7:0,9:0,10:0,2:0:7:@resume_G8ME01.gci,4:1,7:1,8:0,9:2,10:0,2:0"
+ },
+ {
+  "name": "a save warp's first save leaves the file it was made of its place in the shared storage and what is aside there",
+  "world": 2,
+  "order": "1:0,4:1,59:30,8:0,5:0,60:0,4:0,59:10,8:0,60:1,8:0,5:0,29:0,8:0,5:0,4:0,60:0,8:0"
+ },
+ {
+  "name": "... and a save warp that leaves the shared storage takes none of it",
+  "world": 2,
+  "order": "1:0,4:1,59:30,8:0,5:0,60:0,4:0,59:10,8:0,60:1,8:0,5:0,29:0,60:0,8:0,5:0,4:0,8:0"
+ },
+ {
+  "name": "a snapshot from before a GameCube save's first save here, an item stored since: the same file, and the item once",
+  "world": 2,
+  "order": "34:0,1:0,4:0,27:0,22:128,8:0,100:0,30:0,22:128,8:0"
+ },
+ {
+  "name": "a file's area maps held by another program as it is loaded, through three rooms and a Save Block: those rooms count for its save",
+  "world": 1,
+  "order": "1:0,4:0:9@AreaMaps/G8ME01/file1.saved.txt,9:0,9:5,8:0,27:0,10:0,1:0,4:0"
+ },
+ {
+  "name": "chapter select's records held by another program through a whole chapter: what it made counts once they can be read",
+  "world": 6,
+  "order": "1:0,4:0,12:1,13:0,8:0,10:0,1:0,4:0,12:1:9@chapter_records,27:0,27:0,13:0,27:0,12:1,27:0,10:0"
+ },
+ {
+  "name": "... held still as another file is loaded: they are written there all the same",
+  "world": 6,
+  "order": "1:0,4:0,12:1,13:0,8:0,10:0,1:0,4:0,12:1:9@chapter_records,13:0,5:0,4:3,27:0,10:0"
+ },
+ {
+  "name": "a new game over a file whose achievements another program holds: they go to Save files with that file once they are let go",
+  "world": 6,
+  "order": "1:0,4:0,7:1,8:0,5:0,3:0:7@Achievements/G8ME01/file1.txt,7:2,27:0,8:0,27:0,10:0,17:5,1:0,4:1,8:0"
+ },
+ {
+  "name": "... its Album held through three moves more",
+  "world": 6,
+  "order": "1:0,4:0,7:1,8:0,5:0,3:0:9@Album/G8ME01/file1.txt,7:2,27:0,8:0,27:0,10:0,17:5,1:0,4:1,8:0"
+ },
+ {
+  "name": "... its own list of what was heard and seen",
+  "world": 6,
+  "order": "1:0,4:0,7:1,8:0,5:0,3:0:7@gameplus_us_file1,7:2,27:0,8:0,27:0,10:0,17:5,1:0,4:1,8:0"
+ },
+ {
+  "name": "... its Tattle Log's counts held: the other lists of that file go with it whole",
+  "world": 6,
+  "order": "1:0,4:0,7:1,8:0,5:0,3:0:7@TattleCounts/G8ME01/file1.txt,7:2,27:0,8:0,27:0,10:0,17:5,1:0,4:1,8:0"
+ },
+ {
+  "name": "the same with its achievements, and the new game loaded: it begins with none of theirs, nor with their backup's",
+  "world": 6,
+  "order": "1:0,4:3,7:1,8:0,5:0,3:3:7@Achievements/G8ME01/file4.txt,7:2,27:0,8:0,27:0,10:0,1:0,4:3"
+ },
+ {
+  "name": "... its Album still held as another file is loaded: it goes out all the same, and the new game has none of it",
+  "world": 6,
+  "order": "1:0,4:3,7:1,8:0,5:0,3:3:9@Album/G8ME01/file4.txt,8:0,5:0,4:0,7:2,27:0,5:0,10:0,1:0,4:3,8:0"
+ },
+ {
+  "name": "... and the old file put back has it",
+  "world": 6,
+  "order": "1:0,4:3,7:1,8:0,5:0,3:3:9@Album/G8ME01/file4.txt,8:0,5:0,4:0,7:2,27:0,5:0,10:0,17:5,1:0,4:1,8:0"
+ },
+ {
+  "name": "... its achievements still held as the game is closed and started again",
+  "world": 6,
+  "order": "1:0,4:3,7:1,8:0,5:0,3:3:9@Achievements/G8ME01/file4.txt,8:0,10:0,1:0,4:3,7:2,8:0,10:0,17:5,1:0,4:1,8:0"
+ },
+ {
+  "name": "an item stored and saved, then the file put back at the file select from its backup before that: the item once",
+  "world": 2,
+  "order": "1:0,4:0,22:128,8:0,5:0,24:0,4:0,8:0,5:0,4:1"
+ },
+ {
+  "name": "... an item taken out and saved, then the backup: it is in the storage again, once",
+  "world": 2,
+  "order": "1:0,4:0,22:128,8:0,27:0,8:0,23:128,8:0,5:0,24:0,4:0,8:0,5:0,4:1"
+ },
+ {
+  "name": "an item in the storage of a file that hasn't been played on this device yet is there",
+  "world": 2,
+  "order": "2:0,22:129,12:1,11:0,104:0,1:0,3:0"
+ },
+ {
+  "name": "a run of the Pit of 1000 from the field, played, minutes in it, left and saved: the file as it was",
+  "world": 1,
+  "order": "1:0,4:0,8:0,18:1,7:0,27:0,19:0,8:0,5:0,4:0"
+ },
+ {
+  "name": "a run of the Pit of 1000 left for the title, its file loaded, the kept run continued, the game closed in it",
+  "world": 1,
+  "order": "1:0,4:0,18:1,7:0,5:0,4:0,18:2,7:1,10:0,2:0,8:0"
+ },
+ {
+  "name": "a level made with the map editor played, minutes in it, left and saved: the file as it was",
+  "world": 1,
+  "order": "1:0,4:0,8:0,18:3,7:0,27:0,19:0,8:0,5:0,4:0"
+ },
+ {
+  "name": "... lost, and the game closed in another",
+  "world": 6,
+  "order": "1:0,4:0,18:3,7:0,20:0,4:0,18:3,7:1,10:0,2:0,8:0"
+ },
+ {
+  "name": "... as a file is loaded that 0.7.0 played on: its own, under the id that release gave it, stay its",
+  "world": 2,
+  "old": "v0.7.0",
+  "order": "102:0,1:0,4:0,22:128,8:0,5:0,4:1,8:0,5:0,4:0,9:0,10:0,103:0,2:0:7:@record_owners.txt,23:128,8:0,5:0,4:1,8:0"
+ },
+ {
+  "name": "... as the update after 0.7.0 starts, a save warp's last in its slot: what 0.7.0 won stays File 4's",
+  "world": 6,
+  "old": "v0.7.0",
+  "order": "1:0,29:3,7:0,10:0,102:0,1:0,4:3,7:0,8:0,10:0,103:0,1:0:7:@record_owners.txt,4:3"
+ },
+ {
+  "name": "... and a chapter begun again there goes on",
+  "world": 7,
+  "old": "v0.7.0",
+  "order": "2:0,29:0,100:0,102:0,1:0,4:3,12:0,8:0,10:0,103:0,1:0:7:@record_owners.txt,4:3,13:0,8:0"
+ },
+ {
+  "name": "a file saved in a chapter played again, its finished story held by another program as it is loaded: the chapter goes on, and the story comes back at its end",
+  "world": 7,
+  "order": "1:0,4:3,12:0,8:0,10:0,1:0,4:3:7:@chapter_replay_3.bin,7:0,13:0,8:0,10:0,1:0,4:3"
+ },
+ {
+  "name": "... as Continue loads it",
+  "world": 7,
+  "order": "1:0,4:3,12:0,8:0,9:0,10:0,2:0:7:@chapter_replay_3.bin,7:0,13:0,8:0"
+ },
+ {
+  "name": "... as the chapter is begun and saved, then loaded and saved again",
+  "world": 7,
+  "order": "1:0,4:3,12:0,7:0,8:0,5:0,4:3:7:@chapter_replay_3.bin,8:0,7:1,10:0,1:0,4:3,13:0,8:0"
+ },
+ {
+  "name": "... and left from the menu as soon as it can be read",
+  "world": 7,
+  "order": "1:0,4:3,12:0,8:0,10:0,1:0,4:3:7:@chapter_replay_3.bin,14:0,8:0,10:0,1:0,4:3"
+ },
+ {
+  "name": "a save warp's play in a chapter, saved over a real File 4 and cut off at each change: Continue is that play, and the card's file stays",
+  "world": 7,
+  "order": "25:3,1:0,29:0,12:1,8:0:*123456,2:0"
+ },
+ {
+  "name": "another device's save of a file loaded here and played on, the app ended: its crash-safe snapshot is of that play, and asks for nothing",
+  "world": 1,
+  "order": "104:0,1:0,4:0,27:0,11:0,30:0"
+ },
+ {
+  "name": "... played here before as well, the snapshot's write cut off at each change",
+  "world": 0,
+  "order": "1:0,3:1,28:0,100:0,104:0,1:0,4:1,27:0,27:0:*123456,30:0"
+ },
+ {
+  "name": "... and saved on the other device after that: the snapshot asks first",
+  "world": 1,
+  "order": "104:0,1:0,4:0,27:0,11:0,104:0,1:0,4:0,7:0,8:0,10:0,104:0,30:0"
+ },
+ {
+  "name": "a crash-safe snapshot that another program holds: it is said, and it loads once it is free",
+  "world": 0,
+  "order": "1:0,3:1,9:0,27:0,10:0,30:0:7:@crashsafe_G8ME01_1.gci,58:0"
+ },
+ {
+  "name": "... each file held as it loads, or for a second",
+  "world": 0,
+  "order": "1:0,3:1,9:0,27:0,10:0,30:0:*789"
+ },
+ {
+  "name": "Continue as another program holds the memory card's file: it waits, and asks for nothing",
+  "world": 4,
+  "order": "2:0:7:@mariost_save_file.gci,58:0,8:0,10:0,2:0"
+ },
+ {
+  "name": "... each file held as it loads, or for a second",
+  "world": 4,
+  "order": "2:0:*789"
+ },
+ {
+  "name": "... a crash-safe snapshot the same way",
+  "world": 0,
+  "order": "1:0,3:1,9:0,27:0,10:0,30:0:7:@mariost_save_file.gci,58:0"
+ },
+ {
+  "name": "... and the other device saved that file since: once the card's file is free it asks",
+  "world": 1,
+  "order": "2:0,27:0,27:0,27:0,100:0,104:0,1:0,4:1,7:0,8:0,10:0,104:0,30:0:7:@mariost_save_file.gci,58:0"
+ },
+ {
+  "name": "a save warp whose file another program holds: it is said, and he plays on where he was",
+  "world": 6,
+  "order": "2:0,29:3:7:@warp.gci,8:0,10:0,2:0"
+ },
+ {
+  "name": "a crash-safe snapshot, then back to 0.7.0, whose autosave gives that file another number: after the update it plays as File 4, a copy, and the file stays as 0.7.0 saved it",
+  "world": 1,
+  "old": "v0.7.0",
+  "order": "2:0,27:0,100:0,102:0,2:0,9:0,10:0,103:0,30:0:*123456789,7:0,8:0,10:0,1:0,4:1"
+ },
+ {
+  "name": "... the file saved once in this version since",
+  "world": 1,
+  "old": "v0.7.0",
+  "order": "2:0,27:0,100:0,102:0,2:0,9:0,10:0,103:0,1:0,4:1,8:0,10:0,30:0,7:0,8:0,10:0,1:0,4:1"
+ },
+ {
+  "name": "... played on in 0.7.0 from the card's older save",
+  "world": 4,
+  "old": "v0.7.0",
+  "order": "2:0,27:0,10:0,102:0,1:0,4:1,9:0,10:0,103:0,30:0,8:0,10:0,1:0,4:1"
+ },
+ {
+  "name": "... with a real File 4: he is told that nothing saves by itself, and that file stays",
+  "world": 6,
+  "old": "v0.7.0",
+  "order": "1:0,4:0,27:0,100:0,102:0,1:0,4:0,9:0,10:0,103:0,30:0,7:0,10:0,2:0,10:0,1:0,4:3"
+ },
+ {
+  "name": "a chapter begun again in 0.7.0, the update, and Continue with the disk full, or a file held: the chapter goes on, and the finished story comes back at its end",
+  "world": 7,
+  "old": "v0.7.0",
+  "order": "102:0,1:0,4:3,12:0,10:0,103:0,2:0:*456789,8:0,10:0,1:0,4:3,13:0,8:0"
+ },
+ {
+  "name": "... loaded from the file select",
+  "world": 7,
+  "old": "v0.7.0",
+  "order": "102:0,1:0,4:3,12:0,8:0,10:0,103:0,1:0,4:3:*456789,8:0,10:0,1:0,4:3"
+ },
+ {
+  "name": "... with a run begun and left while a file is held",
+  "world": 7,
+  "old": "v0.7.0",
+  "order": "102:0,1:0,4:3,12:0,10:0,103:0,2:0:*9,18:0,19:0,8:0"
+ },
+ {
+  "name": "... with Continue's save held: the card is kept aside once, not again at every try",
+  "world": 7,
+  "old": "v0.7.0",
+  "order": "102:0,1:0,4:3,12:0,8:0,10:0,103:0,1:0,4:3:9:@resume_G8ME01.gci,27:0,27:0,27:0,27:0,8:0"
+ },
+ {
+  "name": "a file with a randomizer of its own loaded as a replay is recorded: the game starts again for it",
+  "world": 1,
+  "order": "40:5,1:0,4:5,7:0,8:0,10:0,2:0"
+ },
+ {
+  "name": "... loaded after a recording was stopped",
+  "world": 1,
+  "order": "40:5,1:0,4:4,5:0,4:1,7:0,8:0"
+ },
+ {
+  "name": "... with the disk full, or a file held: he is told that it plays without",
+  "world": 1,
+  "order": "40:5,1:0,4:5:*45789,8:0,10:0,2:0"
+ },
+ {
+  "name": "... recorded from where he was: that start is made for the file, and another file's has its own again",
+  "world": 1,
+  "order": "40:5,1:0,4:1,7:0,10:0,2:1:*123456789,8:0,5:0,4:0,7:0,8:0"
+ },
+ {
+  "name": "a save warp played last here, a co-op copy put into File 4 on another device since: Continue is the save warp's play, a copy, and the card's file stays",
+  "world": 6,
+  "order": "1:0,29:3,11:0,104:0,25:3,104:0,2:0,7:0,10:0,1:0,4:3"
+ },
+ {
+  "name": "a chapter's play left while a file is held, and the card's save loaded: it has its own rooms, not those of that play",
+  "world": 7,
+  "order": "1:0,4:3,12:0,10:0,2:0:*123456789,10:0,1:0,4:3,8:0"
+ },
+ {
+  "name": "another file put in File 1 on another device after a crash-safe snapshot, and loaded here since: the snapshot plays as File 4, a copy, and that file stays",
+  "world": 1,
+  "order": "1:0,4:0,27:0,10:0,104:0,1:0,15:4,10:0,104:0,1:0,4:0,10:0,30:0:*123456789,7:0,8:0,10:0,1:0,4:0"
+ },
+ {
+  "name": "... a new game begun there instead, saved more often than the file before it",
+  "world": 1,
+  "order": "1:0,4:0,27:0,11:0,104:0,1:0,3:0,7:0,8:0,7:0,8:0,7:0,8:0,7:0,8:0,10:0,104:0,30:0,7:0,8:0,10:0,1:0,4:0"
+ },
+ {
+  "name": "another device's save of the snapshot's file: it asks, and with Continue it goes on from the snapshot as that file",
+  "world": 1,
+  "order": "104:0,1:0,4:0,27:0,11:0,104:0,1:0,4:0,7:0,8:0,10:0,104:0,30:2,7:0,8:0,10:0,1:0,4:0"
+ },
+ {
+  "name": "a crash-safe snapshot of a GameCube save never saved here, another file put in its place on another device since: it plays as File 4, a copy, and that file stays",
+  "world": 1,
+  "order": "34:0,1:0,4:0,27:0,10:0,104:0,1:0,15:4,10:0,104:0,1:0,4:0,10:0,30:0:*123456789,7:0,8:0,10:0,1:0,4:0"
+ },
+ {
+  "name": "... not loaded here since: it asks, and with Continue it is that copy as well",
+  "world": 1,
+  "order": "34:0,1:0,4:0,27:0,10:0,104:0,1:0,15:4,10:0,104:0,30:2,7:0,8:0,10:0,1:0,4:0"
+ },
+ {
+  "name": "... of File 4: he is told that nothing saves by itself, and that file stays",
+  "world": 6,
+  "order": "34:3,1:0,4:3,27:0,10:0,104:0,1:0,15:3,10:0,104:0,1:0,4:3,10:0,30:0,7:0,10:0,1:0,4:3"
+ },
+ {
+  "name": "... no other file there, File 4 saved here since: the snapshot is that file, with the number its first save gave it",
+  "world": 7,
+  "order": "34:3,1:0,4:3,27:0,8:0,7:0,8:0,100:0,30:0:*123456789,7:0,8:0,10:0,1:0,4:3"
+ },
+ {
+  "name": "a save warp made on a full disk of a file that has won nothing, saved as File 4: its records are beside the ones there before for a second, and in their place with the next move",
+  "world": 6,
+  "order": "2:0,29:0:4:1,8:0,7:0,8:0"
+ },
+ {
+  "name": "... the program ended in that second",
+  "world": 7,
+  "order": "2:0,29:0:4:1,8:0,100:0,1:0,4:3,7:0,8:0"
+ },
+ {
+  "name": "the program ended at each change of a save, then Continue and an autosave: a save that only Save files got stays there as a file of its own",
+  "world": 6,
+  "order": "2:0,8:0:*123,2:0,9:0"
+ },
+ {
+  "name": "a one-time reward of a game left unsaved, then a file loaded in the middle of a chapter's replay: the device takes it back as the replay ends",
+  "world": 6,
+  "order": "2:0,12:0,10:0,1:0,3:0,7:0,5:0,4:3,8:0,13:0,8:0"
+ },
+ {
+  "name": "another file played, then a new game left before its first save: loaded again it has none of that file's places",
+  "world": 1,
+  "order": "1:0,4:1,5:0,3:0,10:0,1:0,4:0,8:0"
+ },
+ {
+  "name": "... over the very file played",
+  "world": 5,
+  "order": "1:0,4:0,5:0,3:0,5:0,4:0,8:0"
+ },
+ {
+  "name": "... its first save not taken by the card, the disk full",
+  "world": 1,
+  "order": "1:0,4:1,5:0,3:0,8:0:4:11,5:0,4:0"
  }
 ]

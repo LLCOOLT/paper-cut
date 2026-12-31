@@ -1,0 +1,38 @@
+{
+ "desc": "upgrade: that file as 0.7.1 left it (none of 0.7.2's lines): Mute Mario in chapter 4 is off, the Remake rules or not, and the file still reads as the Remake setup",
+ "groups": [
+  "shadowm",
+  "audio"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "user_from": "upgrade071_mute_make",
+ "settings": {
+  "skip_intro": 1,
+  "new_settings_072": null,
+  "side_bar_counters": null,
+  "collectible_tracker_scope": null,
+  "mute_mario_ch4": null,
+  "spm_pixl_join": 1
+ },
+ "env": {
+  "TTYD_SETUP_BASELINE": null,
+  "TTYD_LABS": null,
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 400,
+  "TTYD_SETTINGS_DUMP": "{out}/settings_dump.txt",
+  "TTYD_PRESETS_TEST": "show"
+ },
+ "log_must": [
+  "^\\[setup\\] shown: Classic\\+, Remake \\(0 differ"
+ ],
+ "file_must": {
+  "settings_dump.txt": [
+   "^\\w+\\tmute_mario_ch4\\t0\\t"
+  ]
+ },
+ "timeout": 180
+}

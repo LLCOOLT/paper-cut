@@ -1,0 +1,75 @@
+{
+ "desc": "Archipelago without the mod against a REAL server (seed ttyd_smoke behind the server script's relay): the link is cut, then Rogueport's Train Ticket place gives what the seed has there, ChecksFinder's Map Width. The apworld marks that place by a counter it shares with the Blimp Ticket's, which no mod counts here: its find was kept for the session alone, so after a save, a soft reset and file 1 loaded, all with the link down, the check was never sent and the other player never got the item. It has a saved flag of its own now (port/archipelago/ap_place_flags.h): the check goes out once the link is back, and the Blimp Ticket's, below it on the same counter, doesn't",
+ "groups": [
+  "ap_real",
+  "ap_multi"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "needs_ap_rig": [
+  "ttyd_smoke"
+ ],
+ "user_gen": [
+  {
+   "script": "tools/port/ap_real_server.py",
+   "args": [
+    "--seed",
+    "ttyd_smoke",
+    "--port",
+    "{aport}",
+    "--seconds",
+    "1200",
+    "--proxy"
+   ],
+   "dest": "ap_server.log"
+  }
+ ],
+ "mid_gen": [
+  {
+   "script": "tools/port/ap_real_server.py",
+   "args": [
+    "--port",
+    "{aport}",
+    "--cut",
+    "close",
+    "--down",
+    "75"
+   ],
+   "dest": "ap_cut.log",
+   "when": "\\[input\\] where have 2 = "
+  }
+ ],
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_PARTY": "1",
+  "TTYD_NO_MODS": "1",
+  "TTYD_AP_SERVER": "ws://127.0.0.1:{aport}",
+  "TTYD_AP_SLOT": "Mario",
+  "TTYD_AP_SOCKET": "mbedtls",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 400000
+ },
+ "input": "tests/port/input/ap_place_offline_kept.txt",
+ "log_must": [
+  "archipelago: connecting again in \\d+ s(?:(?!archipelago: connected as Mario)[\\s\\S])*archipelago: picked up 0x71: Rogueport Westside: Train Ticket(?:(?!archipelago: connected as Mario)[\\s\\S])*\\[input\\] where have 1 = [\\s\\S]*archipelago: connected as Mario",
+  "\\[input\\] end"
+ ],
+ "log_must_not": [
+  "archipelago: the server refused",
+  "\\*\\*\\* crash"
+ ],
+ "file_must": {
+  "user/ap_server.log": [
+   "\\(Team #1\\) Mario sent Map Width to Checker \\(Rogueport Westside: Train Ticket\\)"
+  ]
+ },
+ "file_must_not": {
+  "user/ap_server.log": [
+   "Rogueport Westside: Blimp Ticket"
+  ]
+ },
+ "timeout": 600
+}

@@ -13,7 +13,7 @@
    "args": [
     "--spawn",
     "--port",
-    "38412",
+    "{aport}",
     "--seconds",
     "900",
     "--chat",
@@ -46,7 +46,7 @@
   "TTYD_GOD": 1,
   "TTYD_AUTO_TEXT": 1,
   "TTYD_EXIT_FRAMES": 150000,
-  "TTYD_CROWD_SERVER": "ws://127.0.0.1:38412",
+  "TTYD_CROWD_SERVER": "ws://127.0.0.1:{aport}",
   "TTYD_CROWD_CHANNEL_KICK": "2915325"
  },
  "input": [
@@ -59,7 +59,7 @@
   "end"
  ],
  "log_must": [
-  "^\\[crowd\\] stand-in server: ws://127\\.0\\.0\\.1:38412/kick$",
+  "^\\[crowd\\] stand-in server: ws://127\\.0\\.0\\.1:{aport}/kick$",
   "^\\[crowd\\] kick: Pusher turned app standinkey0001 \\(us2\\) away: ",
   "^\\[crowd\\] kick: Pusher took app 34bf7a0ff419a2a775b9 \\(us2\\)$",
   "^\\[crowd\\] status: Reading the Kick chat of 2915325\\.$",

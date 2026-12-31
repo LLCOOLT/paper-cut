@@ -1,0 +1,99 @@
+{
+ "desc": "Somebody watches a raid and the host's game closes in the middle of the fight: the watcher's raid is over and nothing is said of how it came out, which nobody here knows. Before, the card said \"Defeated\". The guest who fought in it has the card of a run that was left. At 60 frames a second",
+ "groups": [
+  "online",
+  "online_aurora"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "150",
+  "TTYD_PARTY": "1,2",
+  "TTYD_GOD": 1,
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_AUTO_BATTLE_TURNS": 200,
+  "TTYD_GOD_POWER": 2,
+  "TTYD_LABS": "online_party,raid_v2,online_watch",
+  "TTYD_RESULTS_PICK": "leave",
+  "TTYD_EXIT_FRAMES": 24000
+ },
+ "online": {
+  "link": "relay",
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait_peer coop 6000",
+     "wait_seq 4 9000",
+     "wait_peer battle2 9000",
+     "wait 900",
+     "online quit",
+     "wait 600"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_TOGETHER_PICK": "1500:raid"
+    },
+    "log_must": [
+     "raid: player 3 came to watch it: told",
+     "battle \\d+: player 3 joins it under way at frame \\d+, as a watcher"
+    ],
+    "checked": false,
+    "exit": "any"
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait_peer here 6000",
+     "wait_seq 4 12000",
+     "wait_seq 2 14000",
+     "wait 1800",
+     "where"
+    ],
+    "log_must": [
+     "\\[raid\\] the host started one: joining",
+     "^\\[raid\\] over: week"
+    ],
+    "log_must_not": [
+     "\\[results\\] raid\\..*: lost"
+    ]
+   },
+   {
+    "role": "watcher",
+    "input": [
+     "wait_peer here2 20000",
+     "wait_seq 4 9000",
+     "wait_seq 2 14000",
+     "wait 1800",
+     "where"
+    ],
+    "env": {
+     "TTYD_SYNC_WATCH": 1,
+     "TTYD_SYNC_AT": 6000
+    },
+    "log_must": [
+     "\\[raid\\] the host started one: joining",
+     "battle \\d+: joining it under way \\(player 1 at frame \\d+\\), as a watcher",
+     "^\\[raid\\] over: week"
+    ],
+    "log_must_not": [
+     "fighting alone",
+     "\\[results\\] raid\\."
+    ]
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false,
+   "linked": false,
+   "names": false
+  },
+  "pace": 60
+ },
+ "timeout": 1200
+}

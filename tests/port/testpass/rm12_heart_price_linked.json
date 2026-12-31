@@ -1,5 +1,5 @@
 {
- "desc": "The X-Naut Fortress's own Heart Block asks what the linked remake's does while the remake's blocks are on",
+ "desc": "The X-Naut Fortress's own Heart Block (aji_13) asks what the linked remake's does while the remake's blocks are on, another price than the game's own 10. The Z-Yux beside it is fought first (by the auto battler, god mode); then Mario jumps into the block with 100 coins: healed, and the price asked is the price paid (any price: the last digits of what is asked and what is left make 10, the tens after them)",
  "groups": [
   "world",
   "maps_remake",
@@ -11,10 +11,13 @@
  ],
  "backend": "headless",
  "new": true,
+ "user_from": "rm12_blocks_2_linked",
  "env": {
   "TTYD_AUTO_TEXT": "1",
   "TTYD_RULE_TRACE": "1",
-  "TTYD_EXIT_FRAMES": 26000,
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_GOD": 1,
+  "TTYD_EXIT_FRAMES": 60000,
   "TTYD_MAP": "aji_13",
   "TTYD_STORY": "370",
   "TTYD_REMAKE_ROOT": "{remakedir}",
@@ -24,18 +27,30 @@
   "remake_blocks": 2
  },
  "input": [
-  "wait 120",
   "press_until_control b 1500",
-  "wait 30",
-  "wait 12000  # (a fresh user folder: the room fits are made from the files first)",
-  "wait 90",
+  "fight 20000  # (it strikes first within a second or two, or is met on the way to it)",
+  "press_until_control b 1500",
+  "flag 234  # (a first Heart Block's explanation, seen long before)",
+  "press_until_control b 20000",
+  "walk_to 300 100 900",
+  "coins 100",
+  "hp 5",
   "where",
   "shot blocks",
+  "hold a 20",
+  "wait 60",
+  "press_until_control b 900",
+  "where",
   "end"
  ],
  "timeout": 400,
  "log_must": [
-  "^\\[remake\\] aji_13: the Heart Block asks \\d+ coins$",
+  "^\\[remake\\] aji_13: the Heart Block asks (?!10 )\\d+ coins$",
+  "^\\[input\\] frame \\d+: fight enemy: beaten",
+  "^\\[input\\] where: map 'aji_13'.*coins 100, HP 5,",
+  "^\\[input\\] where: map 'aji_13'.*coins (?!100,|90,)\\d+, HP 10,",
+  "(?s)aji_13: the Heart Block asks \\d*(0 coins$.*coins \\d*0, HP 10|1 coins$.*coins \\d*9, HP 10|2 coins$.*coins \\d*8, HP 10|3 coins$.*coins \\d*7, HP 10|4 coins$.*coins \\d*6, HP 10|5 coins$.*coins \\d*5, HP 10|6 coins$.*coins \\d*4, HP 10|7 coins$.*coins \\d*3, HP 10|8 coins$.*coins \\d*2, HP 10|9 coins$.*coins \\d*1, HP 10),",
+  "(?s)aji_13: the Heart Block asks ([1-9] coins$.*coins 9\\d, HP 10|1[1-9] coins$.*coins 8\\d, HP 10|2[1-9] coins$.*coins 7\\d, HP 10|3[1-9] coins$.*coins 6\\d, HP 10|4[1-9] coins$.*coins 5\\d, HP 10|5[1-9] coins$.*coins 4\\d, HP 10|6[1-9] coins$.*coins 3\\d, HP 10|7[1-9] coins$.*coins 2\\d, HP 10|8[1-9] coins$.*coins 1\\d, HP 10|9[1-9] coins$.*coins \\d, HP 10|20 coins$.*coins 80, HP 10|30 coins$.*coins 70, HP 10|40 coins$.*coins 60, HP 10|50 coins$.*coins 50, HP 10|60 coins$.*coins 40, HP 10|70 coins$.*coins 30, HP 10|80 coins$.*coins 20, HP 10|90 coins$.*coins 10, HP 10),",
   "^\\[input\\] end$"
  ],
  "log_must_not": [

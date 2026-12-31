@@ -1,12 +1,12 @@
 {
- "desc": "4 games in the plaza; the host's Multiplayer page picks raid at 1,700 frames: each game's start of it, then its end and every game back in the field",
+ "desc": "4 games in the plaza; the host's Multiplayer page picks raid once all three others stand in the plaza (at a frame of its own it went without a player whose game was slow to start): each game's start of it, then its end and every game back in the field",
  "env": {
   "TTYD_AUTO_TEXT": 1,
   "TTYD_GOD": 1,
   "TTYD_MAP": "gor_01",
   "TTYD_STORY": "21",
   "TTYD_PARTY": "1,2",
-  "TTYD_EXIT_FRAMES": 90000,
+  "TTYD_EXIT_FRAMES": 150000,
   "TTYD_AUTO_BATTLE": "1",
   "TTYD_RESULTS_PICK": "leave",
   "TTYD_AUTO_BATTLE_TURNS": "150",
@@ -17,10 +17,13 @@
    {
     "role": "host",
     "input": [
-     "wait_peer coop3 4000",
-     "wait_peer room3 4000",
+     "wait_peer coop3 60000",
+     "wait_peer room3 12000",
+     "wait_peer !busy 12000",
      "wait 90",
      "shot 70_before",
+     "wait 300",
+     "together raid",
      "wait 90",
      "shot 71_party_00",
      "wait 90",
@@ -91,8 +94,7 @@
      "wait 600"
     ],
     "env": {
-     "TTYD_SYNC_PICK": 1,
-     "TTYD_TOGETHER_PICK": "1700:raid"
+     "TTYD_SYNC_PICK": 1
     },
     "log_must": [
      "^\\[together\\] pick 11 ",
@@ -105,8 +107,8 @@
    {
     "role": "guest",
     "input": [
-     "wait_peer here3 4000",
-     "wait_peer room3 4000",
+     "wait_peer here3 60000",
+     "wait_peer room3 12000",
      "wait 90",
      "shot 70_before",
      "wait 90",
@@ -188,8 +190,8 @@
    {
     "role": "guest2",
     "input": [
-     "wait_peer here3 4000",
-     "wait_peer room3 4000",
+     "wait_peer here3 60000",
+     "wait_peer room3 12000",
      "wait 90",
      "shot 70_before",
      "wait 90",
@@ -271,8 +273,8 @@
    {
     "role": "guest3",
     "input": [
-     "wait_peer here3 4000",
-     "wait_peer room3 4000",
+     "wait_peer here3 60000",
+     "wait_peer room3 12000",
      "wait 90",
      "shot 70_before",
      "wait 90",
@@ -354,7 +356,10 @@
   ],
   "check": {
    "progress": false,
-   "drift": false
+   "drift": false,
+   "same_lines": [
+    "^\\[raid\\] (?:turn \\d+: cue .*|standing ovation .*|act \\d+ at turn \\d+|reviews: .* ovation\\(s\\))"
+   ]
   }
  },
  "timeout": 1800,

@@ -5,6 +5,21 @@
 #include <SDL3/SDL.h>
 #include <stdio.h>
 #include <string.h>
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+static HANDLE sHand;
+/* another program has it open for itself */
+static void hold(const char* path) { sHand = CreateFileA(path, GENERIC_READ, 0, NULL, OPEN_EXISTING, 0, NULL); }
+static void letGo(const char* path) {
+    (void)path;
+    CloseHandle(sHand);
+}
+#else
+#include <sys/stat.h>
+static void hold(const char* path) { chmod(path, 0); }
+static void letGo(const char* path) { chmod(path, 0600); }
+#endif
 
 static int sAsked, sAnswer; /* the question's times, and its answer: 1 the folder's, 0 here, -1 closed */
 static char sPick[1024];
@@ -18,6 +33,7 @@ static void testFolderDialog(SDL_DialogFileCallback callback, void* userdata) {
     const char* files[2] = {sPick, NULL};
     callback(userdata, files, -1);
 }
+#include "port/gci_check.h"
 #define SDL_ShowMessageBox(box, button) testBox(box, button)
 #define SDL_ShowOpenFolderDialog(cb, data, window, at, many) testFolderDialog(cb, data)
 #include "../../port/src/aurora/save_sync_aurora.c"
@@ -38,6 +54,10 @@ int portPickerOursFirst(void) { return 0; }
 void portPickerSystemFailed(void) {}
 unsigned long long portGameWaitBegin(void) { return 0; }
 void portGameWaitEnd(unsigned long long begun, int kind, const char* what) { (void)begun, (void)kind, (void)what; }
+/* (what file_write_pc.c and file_pc.c call, never here) */
+void portFreezeWatchHold(int on) { (void)on; }
+int portCrashBootStage(int stage) { return stage; }
+void portBgReplaceSynced(const char* path, const char* data, size_t n) { (void)path, (void)data, (void)n; }
 const char* portTr(const char* english) { return english; }
 const char* portSettingsUserPath(void) { return sUser; }
 void portSettingsCloudPush(int wait) {
@@ -47,13 +67,23 @@ void portSettingsCloudPush(int wait) {
     }
 }
 
-static void put(const char* dir, const char* name, const char* text, int minutes) {
+/* text as a card file's: its header (two blocks), the text at the start of the first; cut: only so many bytes of it */
+static void putCut(const char* dir, const char* name, const char* text, int minutes, size_t cut) {
+    static char data[PORT_GCI_HEADER + 2 * PORT_GCI_BLOCK];
     char file[1500];
     struct utimbuf t;
     snprintf(file, sizeof(file), "%s/%s", dir, name);
-    SDL_SaveFile(file, text, strlen(text));
+    memset(data, 0, sizeof(data));
+    memcpy(data, "G8ME01", 6);
+    memcpy(data + 8, "mariost_save_file", 17);
+    data[0x39] = 2;
+    snprintf(data + PORT_GCI_HEADER, 200, "%s", text);
+    SDL_SaveFile(file, data, cut < sizeof(data) ? cut : sizeof(data));
     t.actime = t.modtime = 1700000000 + minutes * 60;
     utime(file, &t);
+}
+static void put(const char* dir, const char* name, const char* text, int minutes) {
+    putCut(dir, name, text, minutes, (size_t)-1);
 }
 static const char* get(const char* dir, const char* name) {
     static char out[4][200];
@@ -64,7 +94,8 @@ static const char* get(const char* dir, const char* name) {
     at = (at + 1) & 3;
     snprintf(file, sizeof(file), "%s/%s", dir, name);
     text = (char*)SDL_LoadFile(file, &n);
-    snprintf(out[at], sizeof(out[at]), "%s", text != NULL ? text : "(none)");
+    snprintf(out[at], sizeof(out[at]), "%s%s", text == NULL ? "(none)" : n > PORT_GCI_HEADER ? text + PORT_GCI_HEADER : "",
+             text != NULL && n > PORT_GCI_HEADER && n != PORT_GCI_HEADER + 2 * PORT_GCI_BLOCK ? " (cut)" : "");
     SDL_free(text);
     return out[at];
 }
@@ -77,6 +108,15 @@ static int kept(const char* text) { /* how many kept copies hold text (NULL: all
     }
     SDL_free(names);
     return found;
+}
+/* a program that held a file lets it go while the sync runs: after what both had was read, before it is written */
+static char sHeldState[1200];
+static long long timeLetGo(void* me, const char* name) {
+    if (sHeldState[0] != '\0') {
+        letGo(sHeldState);
+        sHeldState[0] = '\0';
+    }
+    return folderTime(me, name);
 }
 static void check(const char* what, const char* here, const char* there, int asked, int keptAll, const char* keptOne) {
     char h[200], t[200];
@@ -112,6 +152,20 @@ static void fresh(const char* name) {
     sAnswer = -1;
     sAsked = 0;
     sStateCount = 0;
+}
+static const char* join(const char* dir, const char* name) {
+    static char file[1500];
+    snprintf(file, sizeof(file), "%s/%s", dir, name);
+    return file;
+}
+/* the times the list has of the copies that aren't whole, so many minutes back */
+static void minutesLater(int minutes) {
+    int i;
+    stateRead(sUser);
+    for (i = 0; i < sStateCount; i++) {
+        sState[i].time -= strncmp(sState[i].key, "cut ", 4) == 0 ? minutes * 60000LL : 0;
+    }
+    stateWrite(sUser);
 }
 static void pick(int i) {
     snprintf(sPick, sizeof(sPick), "%s", sFolders[i]);
@@ -242,9 +296,61 @@ int main(int argc, char** argv) {
     fresh("empty-there");
     put(sHere, CARD, "one", 10);
     pick(0);
-    put(sThere, CARD, "", 20); /* (a sync service still writing it) */
+    putCut(sThere, CARD, "", 20, 0); /* (a sync service still writing it) */
     startOver();
     check("a file not whole there yet", "one", "", 0, 0, NULL);
+
+    fresh("cut-there");
+    put(sHere, CARD, "one", 10);
+    pick(0);
+    putCut(sThere, CARD, "two, elsewhere", 20, 5000); /* (still arriving, or cut off) */
+    startOver();
+    check("a save cut short there isn't brought", "one", "two, elsewhere (cut)", 0, 0, NULL);
+    expect("it says so", strstr(sStatus, "isn't all there yet") != NULL);
+    put(sHere, CARD, "one more", 30);
+    portSettingsCloudPush(0);
+    check("... nor written over while it may still be arriving", "one more", "two, elsewhere (cut)", 0, 0, NULL);
+    put(sThere, CARD, "two, elsewhere", 21);
+    sAnswer = 1;
+    startOver();
+    check("it is there whole: asked", "two, elsewhere", "two, elsewhere", 1, 1, "one more");
+    putCut(sThere, CARD, "three, elsewhere", 40, 5000);
+    startOver();
+    minutesLater(11);
+    startOver();
+    check("cut for good: no older save goes over it", "two, elsewhere", "three, elsewhere (cut)", 0, 1, NULL);
+    put(sHere, CARD, "four", 50);
+    portSettingsCloudPush(0);
+    check("... this device's next save does, not blocked for good, and the cut one is kept", "four", "four", 0, 2,
+          "three, elsewhere (cut)");
+    put(sHere, CARD, "five", 60);
+    portSettingsCloudPush(0);
+    check("... and the one after", "five", "five", 0, 2, NULL);
+
+    fresh("cut-here");
+    put(sHere, CARD, "one", 10);
+    pick(0);
+    putCut(sHere, CARD, "two", 20, 5000); /* (0.7.1 brought one so) */
+    portSettingsCloudPush(0);
+    check("a save cut short here isn't sent", "two (cut)", "one", 0, 0, NULL);
+    startOver();
+    check("... the folder's whole one takes its place", "one", "one", 0, 1, NULL);
+    putCut(sThere, CARD, "three", 30, 5000);
+    SDL_RemovePath(join(sHere, CARD));
+    startOver();
+    check("none here, a cut one there: not brought", "(none)", "three (cut)", 0, 1, NULL);
+
+    fresh("extra-copy");
+    put(sHere, CARD, "one", 10);
+    pick(0);
+    put(sThere, STEM ".sync-conflict-20261214-101010-ABCDEFG.gci", "two", 20);
+    put(sThere, STEM " (1).gci", "three", 20);
+    put(sHere, STEM " (2).gci", "four", 20);
+    startOver();
+    check("a sync app's extra copy goes neither way", "one", "one", 0, 0, NULL);
+    expect("... nor does it come", strcmp(get(sHere, STEM " (1).gci"), "(none)") == 0 &&
+                                       strcmp(get(sHere, STEM ".sync-conflict-20261214-101010-ABCDEFG.gci"), "(none)") == 0 &&
+                                       strcmp(get(sThere, STEM " (2).gci"), "(none)") == 0);
 
     fresh("icloud");
     {
@@ -265,6 +371,24 @@ int main(int argc, char** argv) {
         portSyncOlderKept(sUser);
         expect("a save iCloud's sync kept before is put where Restore lists it",
                strcmp(get(sKept, STEM " (sync folder) 2026-11-30 10.20.30.gci"), "kept by 0.7.0") == 0);
+    }
+
+    /* what both had when they last matched stands in a file another program holds as a save is made */
+    fresh("held");
+    put(sHere, CARD, "one", 10);
+    pick(0);
+    {
+        Folder f = {"", NULL, 0};
+        const PortSyncSide side = {&f, folderName, timeLetGo, folderRead, folderWrite};
+        snprintf(f.dir, sizeof(f.dir), "%s", sThere);
+        statePath(sHeldState, sizeof(sHeldState), sUser);
+        hold(sHeldState);
+        put(sHere, CARD, "two", 20);
+        portSyncRun(&side, sUser, "USA", 0);
+        check("the list held: nothing goes over the folder's", "two", "one", 0, 0, NULL);
+        SDL_Delay(1100); /* (asked for again once a second) */
+        portSettingsCloudPush(0);
+        check("... and it wasn't written over: the next save goes there unasked", "two", "two", 0, 0, NULL);
     }
 
     fresh("many");

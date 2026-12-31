@@ -1,0 +1,74 @@
+{
+ "groups": [
+  "input",
+  "gh154",
+  "stick_spin_lesson",
+  "release"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_MAP": "tou_01",
+  "TTYD_STORY": "139",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_STORY_KICK": "rel_tou__talk_sakaba",
+  "TTYD_STORY_KICK_AFTER": 300,
+  "TTYD_STORY_WATCH": 120,
+  "TTYD_RUB_LOG": "1",
+  "TTYD_AUTO_CHOICE": "lecture_s_hammer_09:1",
+  "TTYD_EXIT_FRAMES": 14000
+ },
+ "settings": {
+  "background_input": 1,
+  "playable_luigi": 1
+ },
+ "timeout": 300,
+ "desc": "Played as Luigi (a player's report, 0.7.1): The Super Hammer's lesson (Glitzville's juice bar, Toadette: hold B, turn the stick, let go) ended on a keyboard with the arrow keys overlapped, slowly: the eight directions one after another, 11 frames each",
+ "input": [
+  "wait_seq 2 3000",
+  "wait 2000",
+  "shot lesson",
+  "dev hold key b 560",
+  "dev wait 30",
+  "dev key right 11",
+  "dev key right+up 11",
+  "dev key up 11",
+  "dev key up+left 11",
+  "dev key left 11",
+  "dev key left+down 11",
+  "dev key down 11",
+  "dev key down+right 11",
+  "dev key right 11",
+  "dev key right+up 11",
+  "dev key up 11",
+  "dev key up+left 11",
+  "dev key left 11",
+  "dev key left+down 11",
+  "dev key down 11",
+  "dev key down+right 11",
+  "dev key right 11",
+  "dev key right+up 11",
+  "dev key up 11",
+  "dev key up+left 11",
+  "dev key left 11",
+  "dev key left+down 11",
+  "dev key down 11",
+  "dev key down+right 11",
+  "dev wait 200",
+  "wait 200",
+  "end"
+ ],
+ "log_must": [
+  "^\\[stick spin\\] player 1: turning \\(keys gone round\\)",
+  "choice 'lecture_s_hammer_09'",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\[flows\\] FAIL",
+  "OSPanic"
+ ]
+}

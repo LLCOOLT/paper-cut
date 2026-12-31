@@ -8,11 +8,12 @@ saved) or a card folder. Play time, save counters, the date and what a scene lea
 that the next room sets again are left out by default (--all keeps them).
 
   save_diff.py A B [--slot N] [--ignore NAME ...] [--all] [--quiet]
-  save_diff.py --dump A              (every set value of one save)
+  save_diff.py --dump A              (every set value of one save; of a card, whether its two copies are the same)
 
 Exit 0 when they match, 1 when they don't. Used by the test pass ("save_matches", tools/port/testpass.py).
 """
 import argparse
+import datetime
 import glob
 import os
 import re
@@ -25,14 +26,15 @@ META = 0x2000
 SLOT = 0x4000
 G = 0x8  # GlobalWork in a slot (GameCube layout)
 GW = {"gsw0": 0x174, "gswf": 0x178, "gsw": 0x578, "lswf": 0xD78, "lsw": 0xDB8, "map": 0x12C, "area": 0x13C,
-      "saveCount": 0x11F0, "saveTime": 0x11E8, "savePos": 0x11D4, "party": 0x11E0, "name": 0x11BC}
+      "saveCount": 0x11F0, "saveTime": 0x11E8, "playtime": 0x20, "lottery": 0xA8,
+      "savePos": 0x11D4, "party": 0x11E0, "name": 0x11BC}
 P = 0x13E0  # PouchData in a slot
 # Left out unless --all: the time and counters, and where Mario stood when saving; and Your TTYD Wrapped's
 # lifetime counters (GSW 1550-1687, port/include/port/save_words.h's WRAPPED, named "wrapped.GSW(i)"): play
 # counts, not story, so a skipped opening's file (Start in Rogueport) has none of the played one's battle with
 # Lord Crump (quickstart_rogueport: GSW(1566) None | 1)
 WRAPPED_GSW = range(1550, 1688)
-DEFAULT_IGNORE = {"saveCount", "saveTime", "savePos", "playtime", "deadInfo", "wrapped."}
+DEFAULT_IGNORE = {"saveCount", "saveTime", "saved on", "savePos", "playtime", "lottery", "deadInfo", "wrapped."}
 
 
 def enum_names(header, prefix):
@@ -45,8 +47,9 @@ def enum_names(header, prefix):
     return out
 
 
-def load(path, slot=None):
-    """One slot's bytes from a slot file, a .gci or a card folder."""
+def card_slots(path):
+    """a card's eight slot images (the four files, then the second copy of each) and the last saved file's number; one
+    slot's file: its bytes and None"""
     if os.path.isdir(path):
         found = glob.glob(os.path.join(path, "**", "*mariost_save_file*.gci"), recursive=True)
         if not found:
@@ -55,14 +58,34 @@ def load(path, slot=None):
         path = sorted(found, key=lambda p: ("Card A" not in p, -os.path.getmtime(p)))[0]
     data = open(path, "rb").read()
     if len(data) == SLOT:
-        return data
+        return data, None
     body = data[GCI_HEADER:]
-    slots = [body[META + SLOT * i: META + SLOT * (i + 1)] for i in range(4)]
-    if slot is None:  # the last saved: the card's lastSlot (metadata 0x1E44)
-        slot = struct.unpack_from(">H", body, 0x1E44)[0]
-        if not 0 <= slot < 4 or struct.unpack_from(">H", slots[slot], 0)[0] & 1:
-            slot = next((i for i in range(4) if not struct.unpack_from(">H", slots[i], 0)[0] & 1), 0)
-    return slots[slot]
+    slots = [body[META + SLOT * i: META + SLOT * (i + 1)] for i in range(8)]
+    last = struct.unpack_from(">H", body, 0x1E44)[0]  # the card's lastSlot (metadata 0x1E44)
+    if not 0 <= last < 4 or struct.unpack_from(">H", slots[last], 0)[0] & 1:
+        last = next((i for i in range(4) if not struct.unpack_from(">H", slots[i], 0)[0] & 1), 0)
+    return slots, last
+
+
+def load(path, slot=None):
+    """One slot's bytes from a slot file, a .gci or a card folder (the last saved, when no slot is named)."""
+    slots, last = card_slots(path)
+    return slots if last is None else slots[last if slot is None else slot]
+
+
+def copies(path, slot=None):
+    """whether the two copies the game keeps of that file are the same (a save cut off half way leaves the older one
+    in the second); None: one slot's file"""
+    slots, last = card_slots(path)
+    if last is None:
+        return None
+    slot = last if slot is None else slot
+    return slots[slot] == slots[slot + 4]
+
+
+def when(ticks):
+    """a time in a save (the console's clock: ticks since 2000)"""
+    return datetime.datetime(2000, 1, 1) + datetime.timedelta(seconds=ticks // 40500000)
 
 
 def fields(s):
@@ -90,6 +113,11 @@ def fields(s):
     out["partner out"] = struct.unpack_from(">ii", s, G + GW["party"])
     out["saveCount"] = struct.unpack_from(">i", s, G + GW["saveCount"])[0]
     out["saveTime"] = struct.unpack_from(">q", s, G + GW["saveTime"])[0]
+    out["saved on"] = str(when(out["saveTime"]))
+    out["playtime"] = f"{struct.unpack_from('>q', s, G + GW['playtime'])[0] // 40500000} s"
+    drawn, number = struct.unpack_from(">qh", s, G + GW["lottery"] + 8)
+    if s[G + GW["lottery"] + 1] & 1:  # (LOTTERY_FLAG_DRAWN)
+        out["lottery"] = f"{number:04d}, drawn on {when(drawn).date()}"
     out["savePos"] = tuple(round(v, 1) for v in struct.unpack_from(">fff", s, G + GW["savePos"]))
     for i in range(8):
         f = struct.unpack_from(">Hhhhhhh", s, P + i * 14)
@@ -131,6 +159,9 @@ def main():
     if a.dump or not a.b:
         for k, v in fa.items():
             print(f"{k}: {v}")
+        same = copies(a.a, a.slot)
+        if same is not None:
+            print("card copies: " + ("the same" if same else "not the same"))
         return 0
     fb = fields(load(a.b, a.slot_b))
     ignore = set(a.ignore) | (set() if a.all else DEFAULT_IGNORE)

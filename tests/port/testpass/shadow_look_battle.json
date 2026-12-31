@@ -1,0 +1,49 @@
+{
+ "desc": "Shadow (a player's suggestion, 12-26): the look worn on a file past chapter 4: Mario all one dark purple, his outline kept, in the field and in battle",
+ "groups": [
+  "cosmetics",
+  "shadow_look"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "hei_01",
+  "TTYD_STORY": "405",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 4000,
+  "TTYD_GOD": "1",
+  "TTYD_PARTY": "1"
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "playable_luigi": 0,
+  "shadow_look": 1
+ },
+ "input": [
+  "wait 240",
+  "press_until_control b 1500",
+  "wait 60",
+  "shot field",
+  "where",
+  "battle 0",
+  "wait_seq 4 1500",
+  "wait 20",
+  "wait_command mario 3000",
+  "wait 30",
+  "shot battle",
+  "end"
+ ],
+ "expect_shots": [
+  "field",
+  "battle"
+ ],
+ "log_must": [
+  "\\[shadow\\] file in play: unlocked",
+  "\\[cosmetics\\] paper painted: shadow, pick 0"
+ ],
+ "log_must_not": [],
+ "timeout": 300
+}

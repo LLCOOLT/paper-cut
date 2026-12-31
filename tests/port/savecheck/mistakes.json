@@ -6,6 +6,193 @@
   "new": "        return;"
  },
  {
+  "name": "a record played on beside its place is taken for an older release's, and the later copy of the older one wins",
+  "file": "port/settings/features/save_files.cpp",
+  "old": ", file, i, name.ends_with(kAside)});",
+  "new": ", file, i, false});",
+  "by": "tests/port/savecheck/sc_files.cpp"
+ },
+ {
+  "name": "a record moved into its file's entry is newer than the note, as only an older release's are",
+  "file": "port/settings/features/save_files.cpp",
+  "old": "         pi.modify_time <= note.modify_time || ownersWrite();",
+  "new": "         pi.modify_time <= note.modify_time || true;",
+  "by": "tests/port/savecheck/sc_files.cpp"
+ },
+ {
+  "name": "the backup of a record set aside is left alone where it was, and taken for the record",
+  "file": "port/settings/features/save_files.cpp",
+  "old": "{ return removed(path + \".prev\") && renamed(path, to); }",
+  "new": "{ return (SDL_RemovePath((path + \".prev\").c_str()), true) && renamed(path, to); }",
+  "by": "tests/port/savecheck/sc_files.cpp"
+ },
+ {
+  "name": "a record set aside goes into a slot its file's records are leaving",
+  "file": "port/settings/features/save_files.cpp",
+  "old": "  const int moving = step > \"1\" ? movingSlot() : -1;",
+  "new": "  const int moving = step > \"9\" ? movingSlot() : -1;",
+  "by": "tests/port/savecheck/sc_files.cpp"
+ },
+ {
+  "name": "a file copied from the title lacks what it won beside its place",
+  "file": "port/settings/features/save_files.cpp",
+  "old": "    if (sBeside.on && !atTitle() && a.file == sBeside.slot",
+  "new": "    if (sBeside.on && a.file == sBeside.slot",
+  "by": "tests/port/savecheck/sc_files.cpp"
+ },
+ {
+  "name": "a save warp's first save goes over another play of File 4",
+  "file": "port/settings/features/save_files.cpp",
+  "old": "    cardLeaves(slot); // (another",
+  "new": "    (void)0; // (another",
+  "by": "tests/port/savecheck/sc_files.cpp"
+ },
+ {
+  "name": "another play of a file that was saved more often passes for the one that went on",
+  "file": "port/settings/features/save_files.cpp",
+  "old": "std::atoi(from.c_str()) ? -1 : 0;",
+  "new": "std::atoi(from.c_str()) ? -1 : -1;",
+  "by": "tests/port/savecheck/sc_files.cpp"
+ },
+ {
+  "name": "an earlier save of the same play is kept as a file of its own",
+  "file": "port/settings/features/save_files.cpp",
+  "old": "  if (fromHas(from, mark)) {\n    return 1;",
+  "new": "  if (fromHas(from, mark)) {\n    return 0;",
+  "by": "tests/port/savecheck/sc_files.cpp"
+ },
+ {
+  "name": "a record moved into its entry for want of room has its older backup put over it by the next try",
+  "file": "port/settings/features/save_files.cpp",
+  "old": "(full && removed(other) && renamed(from, kept))",
+  "new": "(full && renamed(from, kept))",
+  "by": "tests/port/savecheck/sc_files.cpp"
+ },
+ {
+  "name": "a save warp made on a full disk begins with none of its file's records",
+  "file": "port/settings/features/save_files.cpp",
+  "old": "  if (!sBeside.from.empty()) {\n    const std::string own",
+  "new": "  if (false) {\n    const std::string own",
+  "by": "tests/port/savecheck/sc_files.cpp"
+ },
+ {
+  "name": "the records a save warp starts with are looked for in its file's slot, gone from there already",
+  "file": "port/settings/features/save_files.cpp",
+  "old": "cardName(gci, at))) ? at : -1;",
+  "new": "cardName(gci, at))) ? at : at;",
+  "by": "tests/port/savecheck/sc_files.cpp"
+ },
+ {
+  "name": "what couldn't be copied for a save warp isn't when it's continued",
+  "file": "port/settings/features/save_files.cpp",
+  "old": "    } else if (was != id) {\n      ready = borrowedRest",
+  "new": "    } else if (false) {\n      ready = borrowedRest",
+  "by": "tests/port/savecheck/sc_files.cpp"
+ },
+ {
+  "name": "a save under way gives its file the records of the one there before",
+  "file": "port/settings/features/save_files.cpp",
+  "old": "now != sBeside.id && as != sBeside.id && borrowedBecame(as) != sBeside.id) {",
+  "new": "false) {",
+  "by": "tests/port/savecheck/sc_files.cpp"
+ },
+ {
+  "name": "a record held as a save warp is first saved is left out",
+  "file": "port/settings/features/save_files.cpp",
+  "old": "  } else if (sBeside.from.empty() && !sBeside.id.empty()) {",
+  "new": "  } else if (false) {",
+  "by": "tests/port/savecheck/sc_files.cpp"
+ },
+ {
+  "name": "a save warp's quick resume, cut off, passes for an older release's play of File 4",
+  "file": "port/settings/features/save_files.cpp",
+  "old": "lineOf(quick, \"copy\") != \"1\"",
+  "new": "true",
+  "by": "tests/port/savecheck/sc_files.cpp"
+ },
+ {
+  "name": "a new game takes over what the slot's last one had heard and been told",
+  "file": "port/src/common/gameplus2_pc.c",
+  "old": "    memset(sFile.fortunes, 0, sizeof(sFile.fortunes));\n    sFile.stock = 0;\n    sFile.tattles = 0;\n",
+  "new": "",
+  "also": [
+   {
+    "file": "port/settings/features/save_files.cpp",
+    "old": "  if (was.empty() && sBegun && ",
+    "new": "  if (was.empty() && sBegun && slot > 3 && ",
+    "by": "tests/port/savecheck/sc_files.cpp"
+   }
+  ]
+ },
+ {
+  "name": "the device's list of scenes seen written over by one that couldn't read it",
+  "file": "port/src/common/gameplus2_pc.c",
+  "old": "            sEver[0] |= a;\n            sEver[1] |= b;\n",
+  "new": "            sEver[0] = a;\n            sEver[1] = b;\n"
+ },
+ {
+  "name": "a scene seen with the disk full is not written later",
+  "file": "port/src/common/gameplus2_pc.c",
+  "old": "        portRecordOwedDevice(everWrite);\n",
+  "new": "        (void)0;\n"
+ },
+ {
+  "name": "a game begun in a slot no one has looked at since an update has the achievements of the file erased there",
+  "file": "port/settings/features/save_files.cpp",
+  "old": "  if (was.empty() && sBegun && ",
+  "new": "  if (was.empty() && sBegun && slot > 3 && ",
+  "by": "tests/port/savecheck/sc_files.cpp"
+ },
+ {
+  "name": "the save of an older card put back goes over the longer play in Save files",
+  "file": "port/settings/features/save_files.cpp",
+  "old": "    if (!keepOther(id, first, image, slot)) {\n",
+  "new": "    if (slot > 3 && !keepOther(id, first, image, slot)) {\n",
+  "by": "tests/port/savecheck/sc_files.cpp"
+ },
+ {
+  "name": "an older card's play erased, kept nowhere as Save files has a longer one",
+  "file": "port/settings/features/save_files.cpp",
+  "old": "    keepLeaving(gci, file, as);\n",
+  "new": "",
+  "by": "tests/port/savecheck/sc_files.cpp"
+ },
+ {
+  "name": "a record set aside is lost when its write is cut off between the two renames",
+  "file": "port/settings/features/save_files.cpp",
+  "old": "          if (!asideName(own) || ",
+  "new": "          if (!asideName(name) || ",
+  "by": "tests/port/savecheck/sc_files.cpp"
+ },
+ {
+  "name": "a file played again doesn't find the records it had not left with yet",
+  "file": "port/settings/features/save_files.cpp",
+  "old": "lineOf(text, \"out\") == sBeside.id && lineOf(text, \"step\") < \"3\"",
+  "new": "lineOf(text, \"out\") == sBeside.id && lineOf(text, \"step\") < \"0\"",
+  "by": "tests/port/savecheck/sc_files.cpp"
+ },
+ {
+  "name": "a record set aside stays there for good when its place has one too",
+  "file": "port/settings/features/save_files.cpp",
+  "old": "      } else if (home == slot || !inPlay() || portFileSlot() != home) {",
+  "new": "      } else if (home > 3) {",
+  "by": "tests/port/savecheck/sc_files.cpp"
+ },
+ {
+  "name": "a record set aside from its backup alone is found by nothing again",
+  "file": "port/settings/features/save_files.cpp",
+  "old": " || record == own + \".prev\"",
+  "new": "",
+  "by": "tests/port/savecheck/sc_files.cpp"
+ },
+ {
+  "name": "an old record set aside goes over the newer one in Save files",
+  "file": "port/settings/features/save_files.cpp",
+  "old": "      if (entry && isFile(to) && !isEmpty(to)) {",
+  "new": "      if (!entry && isFile(to) && !isEmpty(to)) {",
+  "by": "tests/port/savecheck/sc_files.cpp"
+ },
+ {
   "name": "a save made during a replay loads as the file itself",
   "file": "port/src/aurora/chapters_aurora.c",
   "old": "    if (chapter != 0) {\n        file = bitsGet",
@@ -16,6 +203,12 @@
   "file": "port/src/aurora/chapters_aurora.c",
   "old": "    const int n = now - found;",
   "new": "    const int n = now - found + 1;"
+ },
+ {
+  "name": "a save state's list of the shared storage put over what another file did since",
+  "file": "port/src/common/shared_storage_pc.c",
+  "old": "    othersDid(file, now);\n",
+  "new": "    memcpy(now, s->others, sizeof(now));\n"
  },
  {
   "name": "an older list of the shared storage put over the newer",
@@ -40,13 +233,27 @@
   "name": "autosave saves the Mario a mode lends",
   "file": "port/src/common/autosave_pc.c",
   "old": "        portModeLending() || /* (a mode lends: a loadout",
-  "new": "        0 || /* (a mode lends: a loadout"
+  "new": "        0 || /* (a mode lends: a loadout",
+  "also": [
+   {
+    "file": "src/manager/cardmgr.c",
+    "old": "    if (portGameLent() || portCardSnapshotHeld() != NULL) {",
+    "new": "    if (portCardSnapshotHeld() != NULL) {"
+   }
+  ]
  },
  {
   "name": "quick resume keeps the Mario a mode lends",
   "file": "port/src/aurora/resume_aurora.c",
   "old": "           !portModeLending() &&       /* (a mode's: see above) */",
-  "new": ""
+  "new": "",
+  "also": [
+   {
+    "file": "src/manager/cardmgr.c",
+    "old": "    if (portGameLent() || portCardSnapshotHeld() != NULL) {",
+    "new": "    if (portCardSnapshotHeld() != NULL) {"
+   }
+  ]
  },
  {
   "name": "the copy of settings.txt put in place before it is on the disk",
@@ -58,7 +265,7 @@
   "name": "a file's settings of its own not set as it loads",
   "file": "port/settings/features/save_files.cpp",
   "by": "tests/port/savecheck/sc_files.cpp",
-  "old": "  if (!*sPerFile || text.find(\"\\ns.\") == std::string::npos) {\n    menuChangesTaken(); // (in effect already)",
+  "old": "  if (!*sPerFile || (!its && !day && since().count(sLoadedId) == 0)) {\n    menuChangesTaken(); // (in effect already)",
   "new": "  if (true) {\n    menuChangesTaken(); // (in effect already)"
  },
  {
@@ -81,10 +288,308 @@
   "new": "getenv(\"TTYD_LOAD_SAVE_ASKED\") != NULL &&"
  },
  {
+  "name": "Continue loads quick resume's save as whatever file the start names",
+  "file": "port/src/common/warp_pc.c",
+  "old": "of >= 0 && of <= 3 && of != sSlot) {",
+  "new": "of > 3 && of != sSlot) {"
+ },
+ {
   "name": "a start made for a file loads what the card had when it was asked for",
   "file": "port/settings/features/save_files.cpp",
   "by": "tests/port/savecheck/sc_files.cpp",
   "old": "modifiedAt(resume) > asked &&",
   "new": "modifiedAt(resume) < 0 &&"
+ },
+ {
+  "name": "a one-time reward taken for saved before its save is written",
+  "file": "src/manager/cardmgr.c",
+  "old": "    portFilePaySaving();",
+  "new": "    portFilePaySaving();\n    portFilePaySaved();"
+ },
+ {
+  "name": "the graphics lost with Quick resume off bring back the snapshot from before the last save",
+  "file": "port/src/aurora/resume_aurora.c",
+  "old": "        if (!sHave) {\n            return;\n        }\n        /* (the snapshot in memory",
+  "new": "        return;\n        /* (the snapshot in memory"
+ },
+ {
+  "name": "the graphics lost as Continue's room comes in start the game at the title",
+  "file": "port/src/aurora/resume_aurora.c",
+  "old": "    } else if (sHave || !portWarpFrom(path, size, slot)) {",
+  "new": "    } else if (1) {"
+ },
+ {
+  "name": "a save made in a cabin of the Excess Express",
+  "file": "port/src/common/special_places_pc.c",
+  "old": "            if (rest != NULL && (rest->flags & MAPOBJ_FLAG_HIDE)) {",
+  "new": "            if (rest == NULL) {"
+ },
+ {
+  "name": "a quick resume made in a house whose door says nothing to the sound",
+  "file": "port/src/aurora/resume_aurora.c",
+  "old": "           !portTripIndoors() && /*",
+  "new": "           1 && /*"
+ },
+ {
+  "name": "what a file did in the shared storage after the snapshot loaded stays done",
+  "file": "port/src/common/shared_storage_pc.c",
+  "old": "    } else if (wentBack(m, own, n)) {",
+  "new": "    } else if (0 && wentBack(m, own, n)) {"
+ },
+ {
+  "name": "a record that couldn't be written is forgotten",
+  "file": "port/src/common/record_file_pc.c",
+  "old": "    if (i == sOwedN && sOwedN < OWED_MAX) {",
+  "new": "    if (0 && i == sOwedN && sOwedN < OWED_MAX) {"
+ },
+ {
+  "name": "this device's save of a file, another one played since, taken for another device's",
+  "file": "port/src/aurora/resume_aurora.c",
+  "old": " || cardKnown(own[snap.of], now) ||",
+  "new": " ||"
+ },
+ {
+  "name": "a shared storage that couldn't be written is forgotten",
+  "file": "port/src/common/shared_storage_pc.c",
+  "old": "    if (sOwes) {\n        portRecordOwedDevice(boxOwed);",
+  "new": "    if (sOwes) {\n        sOwes = 0;"
+ },
+ {
+  "name": "a save that failed keeps its change in the shared storage",
+  "file": "port/src/common/shared_storage_pc.c",
+  "old": "            didAgain(d, c, 0, newest == NULL);",
+  "new": "            d->slot = DID_SEEN;"
+ },
+ {
+  "name": "a daily seed is set though its note can't be written",
+  "file": "port/settings/features/daily.cpp",
+  "by": "tests/port/savecheck/sc_daily.cpp",
+  "old": "  if (!portSaveFilesSettingsDay()) {",
+  "new": "  if (!portSaveFilesSettingsDay() && false) {"
+ },
+ {
+  "name": "a race isn't apart from the player's own",
+  "file": "port/src/common/replay_pc.c",
+  "old": "    sApart = 1;",
+  "new": "    sApart = 0;"
+ },
+ {
+  "name": "Restart now on the daily seed's page forgets the last minute",
+  "file": "port/settings/features/daily.cpp",
+  "by": "tests/port/savecheck/sc_daily.cpp",
+  "old": "  portResumeFlush();\n  portRestartRequest(PORT_RESTART_TITLE);",
+  "new": "  portRestartRequest(PORT_RESTART_TITLE);"
+ },
+ {
+  "name": "a save warp made again goes on with its last play's records",
+  "file": "port/settings/features/save_files.cpp",
+  "by": "tests/port/savecheck/sc_files.cpp",
+  "old": "} else if (was == id && warped && swapSlotRecords",
+  "new": "} else if (false && was == id && warped && swapSlotRecords"
+ },
+ {
+  "name": "Continue of a release before 0.7.0 makes the file another one",
+  "file": "port/src/common/warp_pc.c",
+  "old": "    if (latest && !copy && !renamed) {",
+  "new": "    if (0 && latest && !copy && !renamed) {"
+ },
+ {
+  "name": "another play of a file on the card is written over",
+  "file": "port/settings/features/save_files.cpp",
+  "old": "  const std::vector<uint8_t> kept = readAll(entryDir(out) + \"/save.bin\");\n",
+  "new": "  return true;\n  const std::vector<uint8_t> kept = readAll(entryDir(out) + \"/save.bin\");\n",
+  "by": "tests/port/savecheck/sc_files.cpp"
+ },
+ {
+  "name": "a whole backup's notes go over the library's own",
+  "file": "port/settings/features/save_manager.cpp",
+  "old": "theirs.type != SDL_PATHTYPE_DIRECTORY) {\n        if (id == \"saved_071.txt\"",
+  "new": "theirs.type != SDL_PATHTYPE_DIRECTORY) {\n        copyTree(src, dst);\n        if (id == \"saved_071.txt\"",
+  "by": "tests/port/savecheck/sc_manager.cpp"
+ },
+ {
+  "name": "a whole backup's copy of a save the library has goes over its newer records",
+  "file": "port/settings/features/save_manager.cpp",
+  "old": "if (portfile::readAll(src + \"/save.bin\") == portfile::readAll(dst + \"/save.bin\")) {",
+  "new": "if (src == dst) {",
+  "by": "tests/port/savecheck/sc_manager.cpp"
+ },
+ {
+  "name": "the file before's stats go into the next file's record",
+  "file": "port/src/common/practice_pc.c",
+  "old": "    portStatsFileDone();",
+  "new": "    "
+ },
+ {
+  "name": "Continue is given up when another program holds its save",
+  "file": "port/src/common/warp_pc.c",
+  "old": "    if (!own || n < 4 ||",
+  "new": "    if (1 || n < 4 ||"
+ },
+ {
+  "name": "Continue's save loads over a mode played from the title meanwhile",
+  "file": "port/src/common/warp_pc.c",
+  "old": "    if (sFor[0] != '\\0' && !titleAway() && wentOn()) {",
+  "new": "    if (0 && !titleAway() && wentOn()) {"
+ },
+ {
+  "name": "... or under the title's pages",
+  "file": "port/src/common/warp_pc.c",
+  "old": "(--sNext > 0 || titleAway())",
+  "new": "--sNext > 0"
+ },
+ {
+  "name": "a save warp's play has its file's place in the shared storage",
+  "file": "port/src/common/shared_storage_pc.c",
+  "old": "    if (gp != NULL && slot == gp->saveSlot && portFileCopy() != 0) {",
+  "new": "    if (0 && slot == gp->saveSlot && portFileCopy() != 0) {"
+ },
+ {
+  "name": "a snapshot from before a file had an id plays as another file",
+  "file": "port/src/common/warp_pc.c",
+  "old": "snapshot ? samePlayerSince(image) : portSaveCardBefore(",
+  "new": "snapshot ? playedOn(image) : portSaveCardBefore("
+ },
+ {
+  "name": "a save made while the area maps couldn't be read has none of its rooms",
+  "file": "port/src/common/area_maps_pc.c",
+  "old": "        sSavedWaits = 1; /*",
+  "new": "        sSavedWaits = 0; /*"
+ },
+ {
+  "name": "chapter select's records, read late, go over what a chapter has made meanwhile",
+  "file": "port/src/aurora/chapters_aurora.c",
+  "old": "            recJoin(&sRec[c][k], &r);",
+  "new": "            sRec[c][k] = r;"
+ },
+ {
+  "name": "a list of the device's that couldn't be written is forgotten as another file is loaded",
+  "file": "port/src/common/record_file_pc.c",
+  "old": "        if (sOwed[i].device) {",
+  "new": "        if (0) {"
+ },
+ {
+  "name": "a held record of the file a new game went over is given up",
+  "file": "port/settings/features/save_files.cpp",
+  "old": "    if (recordsAway(lineOf(movingText(), \"out\"), slot) && movingDone()) {",
+  "new": "    recordsAway(lineOf(movingText(), \"out\"), slot);\n    if (movingDone()) {",
+  "by": "tests/port/savecheck/sc_files.cpp"
+ },
+ {
+  "name": "a new game empties the list of the file before it, before that has gone",
+  "file": "port/src/common/gameplus2_pc.c",
+  "old": "    sFile.slot = -1;\n    sNewIn = gp->saveSlot;\n",
+  "new": "    sNewIn = gp->saveSlot;\n    fileRead(gp->saveSlot);\n"
+ },
+ {
+  "name": "a run of the Pit of 1000 left: the file's pouch isn't given back",
+  "file": "port/src/aurora/pit1000_aurora.c",
+  "old": "    if (sPouchSaved) {\n        *pouchGetPtr() = sSavedPouch;\n",
+  "new": "    if (sPouchSaved) {\n"
+ },
+ {
+  "name": "a level left: the file's flags aren't given back",
+  "file": "port/src/aurora/levels_aurora.c",
+  "old": "    memcpy(gp->gswf, sFile.gswf, sizeof(sFile.gswf));\n",
+  "new": ""
+ },
+ {
+  "name": "the memory card's file, held by another program, taken for a card without it",
+  "file": "port/settings/features/save_files.cpp",
+  "old": "        out[0] = '\\0';\n        return;\n      }\n      std::fclose(f);",
+  "new": "        return;\n      }\n      std::fclose(f);",
+  "by": "tests/port/savecheck/sc_files.cpp"
+ },
+ {
+  "name": "Continue loads while the memory card's file can't be looked at, and asks nothing",
+  "file": "port/src/common/warp_pc.c",
+  "old": "heldFile(words, first) || cardHeld(first)",
+  "new": "heldFile(words, first)"
+ },
+ {
+  "name": "a snapshot goes over another device's save",
+  "file": "port/src/aurora/resume_aurora.c",
+  "old": "    *slot = snap.of;\n    printf(",
+  "new": "    *slot = snap.of;\n    return 0;\n    printf("
+ },
+ {
+  "name": "a held snapshot isn't waited for, and nothing says why",
+  "file": "port/src/common/warp_pc.c",
+  "old": "portTr(\"Another program is using this save: it loads once it's free.\"));\n        failed();",
+  "new": "portTr(\"Another program is using this save: it loads once it's free.\"));"
+ },
+ {
+  "name": "a save warp that can't be opened says nothing",
+  "file": "port/src/common/warp_pc.c",
+  "old": "portTr(\"Cannot open %s\"), name);\n        failed();",
+  "new": "portTr(\"Cannot open %s\"), name);"
+ },
+ {
+  "name": "a snapshot takes the place of another file of the same player's name",
+  "file": "port/src/common/warp_pc.c",
+  "old": "        renamed = playedOn(data + GCI_HEADER + PORT_CARD_META_SIZE);",
+  "new": "        renamed = samePlayerSince(data + GCI_HEADER + PORT_CARD_META_SIZE);"
+ },
+ {
+  "name": "0.7.0's chapter is given up when the card can't be copied first",
+  "needs": "v0.7.0",
+  "file": "port/src/aurora/chapters_aurora.c",
+  "old": "            sSnapWaits = s.chapter;\n",
+  "new": ""
+ },
+ {
+  "name": "0.7.0's chapter is given up when its kept story can't be written",
+  "needs": "v0.7.0",
+  "file": "port/src/aurora/chapters_aurora.c",
+  "old": "            sSnapWaits = sActive;\n",
+  "new": ""
+ },
+ {
+  "name": "the card is kept aside again at every try while Continue's save can't be",
+  "needs": "v0.7.0",
+  "file": "port/settings/features/saves.cpp",
+  "old": "      if (!made.empty()) {\n        SDL_RemovePath(made.c_str());",
+  "new": "      if (false) {\n        SDL_RemovePath(made.c_str());"
+ },
+ {
+  "name": "a file with a run of its own loaded in a recording is played in this start's",
+  "file": "port/settings/features/save_files.cpp",
+  "old": "  return portReplayApart() || portStateSyncLinked()",
+  "new": "  return portReplayActive() || portReplayApart() || portStateSyncLinked()",
+  "by": "tests/port/savecheck/sc_files.cpp"
+ },
+ {
+  "name": "a recording from where he was is started without its file's run",
+  "file": "port/settings/features/save_files.cpp",
+  "old": "  if (bytes.empty()) {\n    runRecorded();",
+  "new": "  if (bytes.empty()) {",
+  "by": "tests/port/savecheck/sc_files.cpp"
+ },
+ {
+  "name": "a start that can't be made for a file says nothing",
+  "file": "port/settings/features/save_files.cpp",
+  "old": "played in this start's run\\n\", slot + 1);\n    portSaveStateNotice(portTr(\"This file's randomizer could not be started: it plays without it now.\"));",
+  "new": "played in this start's run\\n\", slot + 1);",
+  "by": "tests/port/savecheck/sc_files.cpp"
+ },
+ {
+  "name": "a snapshot from before its file had a number takes the place of another file",
+  "file": "port/src/common/warp_pc.c",
+  "old": "    return name[0] == '\\0' ? -1 : strcmp(name, was) == 0;",
+  "new": "    return name[0] == '\\0' ? -1 : 1;"
+ },
+ {
+  "name": "what a File 4 set aside goes into the slot still noted under its number (an older release's autosave gave the file there another)",
+  "needs": "v0.7.0",
+  "file": "port/settings/features/save_files.cpp",
+  "by": "tests/port/savecheck/sc_files.cpp",
+  "old": "home >= 0 ? renumbered(home, a) : -1",
+  "new": "-1"
+ },
+ {
+  "name": "a new game's first save keeps the places of the file played before it",
+  "file": "port/src/common/area_maps_pc.c",
+  "old": "    if (!portFileInPlay()) {\n        /* (a new game's",
+  "new": "    if (0) {\n        /* (a new game's"
  }
 ]

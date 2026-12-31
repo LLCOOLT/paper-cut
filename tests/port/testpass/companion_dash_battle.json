@@ -30,6 +30,7 @@
   "wait_seq 2 9000",
   "wait 300",
   "companion shot b02_field_again",
+  "wait 30",
   "end"
  ],
  "timeout": 1500,

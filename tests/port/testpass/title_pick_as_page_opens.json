@@ -1,0 +1,37 @@
+{
+ "desc": "A friend's pick heard while the title's Multiplayer page is on its way in, as on every join from the launcher into a game under way: the page doesn't open for it and the game goes on into the room. Before, the page opened and was wiped within the one step, and drawing its backdrop crashed the game",
+ "groups": [
+  "online_aurora",
+  "stability"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "ui_shots": false,
+ "env": {
+  "TTYD_TITLE_MENU": 1,
+  "TTYD_OPEN_MULTIPLAYER": 1,
+  "TTYD_TITLE_GO": 2,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_EXIT_FRAMES": 12000
+ },
+ "input": [
+  "wait_seq 2 6000",
+  "wait_map gor_02 6000",
+  "press_until_control a 3000",
+  "wait 60",
+  "end"
+ ],
+ "log_must": [
+  "^\\[title\\] the Multiplayer page opens",
+  "^\\[title\\] a pick was there before the pages opened: off the title without them",
+  "^\\[title\\] temporary file: to gor_02"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 300
+}

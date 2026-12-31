@@ -1,9 +1,11 @@
 #start map=win_03,n_bero story=84 party=2
 #end story=86 map=win_00
 #env TTYD_GOD_POWER=2
+#kit_hands bag=6 party=2
 # Full run, segment 26: from win_03's back path (84) all the way back west to win_00: the back path's pipe up to the
 # front, out through the slit, win_02 and win_01; in win_00 past x -325 the Shadow Sirens attack (85); they lose (86)
 # and drop Flurrie's necklace (-361 0 -22): Mario picks it up and Punio says to take it to her.
+#hands Koops is out: win_00's Pale Piranhas are spiky on top, where Goombella's Headbonk can't land.
 wait_seq 2 3000
 press_until_control a 3000
 where

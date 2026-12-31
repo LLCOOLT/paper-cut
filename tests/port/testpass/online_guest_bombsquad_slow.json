@@ -1,0 +1,69 @@
+{
+ "desc": "A friend who takes their time over Bobbery's Bomb Squad (no press: 6 s a throw, 18 s in all, over the 8 s an outcome may take) isn't cut off while their game talks: their own outcome is taken, no miss, and the battle ends in both",
+ "groups": [
+  "online",
+  "guestbattle"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_GOD": 1,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_MAP": "hei_03",
+  "TTYD_STORY": 11,
+  "TTYD_PARTY": "3",
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_SYNC_BATTLE_LOG": 1,
+  "TTYD_LABS": "all",
+  "TTYD_SET_lab_online_own": "1"
+ },
+ "online": {
+  "pace": 60,
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait_peer here 6000",
+     "wait_peer field 4000",
+     "wait 200",
+     "give 148",
+     "battle 4",
+     "wait 8400"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": -1
+    },
+    "log_must": [
+     "outcome 1 #\\d+ from player 2",
+     "the shared battle ends .*back in the field"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait_peer battle 8000",
+     "wait 8600"
+    ],
+    "env": {
+     "TTYD_MOVE_SWEEP": 1,
+     "TTYD_MOVE_SWEEP_ONLY": "Bomb Squad"
+    },
+    "log_must": [
+     "outcome 1 #\\d+ sent",
+     "the shared battle ends .*back in the field"
+    ]
+   }
+  ],
+  "check": {
+   "battle_ended": true
+  },
+  "faults": "delay:75"
+ },
+ "log_must_not": [
+  "outcome 1 #\\d+ never came"
+ ],
+ "timeout": 480
+}

@@ -1,0 +1,33 @@
+{
+ "desc": "A setup with the Remake rules picked turns Mute Mario in chapter 4 on",
+ "groups": [
+  "shadowm",
+  "audio"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "settings": {
+  "skip_intro": 1
+ },
+ "env": {
+  "TTYD_SETUP_BASELINE": null,
+  "TTYD_LABS": null,
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 400,
+  "TTYD_SETTINGS_DUMP": "{out}/settings_dump.txt",
+  "TTYD_PRESETS_TEST": "show",
+  "TTYD_SETUP_USE": "plus,remake"
+ },
+ "log_must": [
+  "^\\[setup\\] shown: Classic\\+, Remake \\(0 differ"
+ ],
+ "file_must": {
+  "settings_dump.txt": [
+   "^\\w+\\tmute_mario_ch4\\t1\\t"
+  ]
+ },
+ "timeout": 180
+}

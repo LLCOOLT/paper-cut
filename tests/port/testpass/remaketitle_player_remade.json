@@ -78,16 +78,18 @@
   {
    "script": "tools/port/user_text_file.py",
    "args": [
-    "C:/moved/remake"
+    "C:/moved/remake",
+    "ui-t*/ready.txt"
    ],
-   "dest": "textures/_remake/ui-t62/ready.txt"
+   "dest": "textures/_remake"
   },
   {
    "script": "tools/port/user_text_file.py",
    "args": [
-    "C:/moved/remake"
+    "C:/moved/remake",
+    "icons-t*/ready.txt"
    ],
-   "dest": "textures/_remake/icons-t11/ready.txt"
+   "dest": "textures/_remake"
   }
  ]
 }

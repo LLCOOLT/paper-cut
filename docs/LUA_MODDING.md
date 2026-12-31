@@ -293,7 +293,7 @@ Only the host's game runs `start` and `frame`, so they may use `math.random` and
 
 **apart = true** keeps each player's game their own while the mode runs, as versus and the raid boss do: nobody follows
 the host, and nothing anyone gets (coins, items, flags) is shared; when it's over, what each got stays in their own
-game. A coin rush needs it (each player's coins are their score); tag doesn't (in co-op everyone is in the host's world,
+game. (In a room where each plays their own game the files are made one again then, as after any party game.) A coin rush needs it (each player's coins are their score); tag doesn't (in co-op everyone is in the host's world,
 so they meet on the same maps).
 
 The host's **Stop the mode** ends it for everyone with no results. A mode's text (its name, rules, HUD and results) is

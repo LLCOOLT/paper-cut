@@ -1,0 +1,90 @@
+{
+ "desc": "Art Attack drawn round the Shadow Queen (las_29, battle 17) in a 4:3 picture: the star goes to the picture's own edge (300, the game's, at 4:3), the loop closes there, its piece of the picture is cut out and all three of her parts take the full 3 (a player's report)",
+ "groups": [
+  "battle",
+  "widescreen"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_MAP": "las_29",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_SP": "800",
+  "TTYD_EXIT_FRAMES": 6000,
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1"
+ },
+ "settings": {
+  "skip_any_scene": 1,
+  "background_input": 1,
+  "widescreen": 0,
+  "aspect_ratio": 1,
+  "window_w": 960,
+  "window_h": 720,
+  "side_bar_info": 0
+ },
+ "input": [
+  "press_until_control b 900",
+  "wait 30",
+  "stars 0xff",
+  "sp 800",
+  "battle 17",
+  "until battle menu mario 2400",
+  "wait 60",
+  "press_until_holds right battle cursor=special 300",
+  "wait 10",
+  "press a",
+  "wait 20",
+  "press down",
+  "wait 8",
+  "press down",
+  "wait 8",
+  "press down",
+  "wait 8",
+  "press down",
+  "wait 8",
+  "shot list",
+  "press a",
+  "wait 30",
+  "press a",
+  "wait 300",
+  "shot ready",
+  "press a",
+  "stick 0 -127 45",
+  "stick 127 0 90",
+  "shot right",
+  "stick 0 127 80",
+  "stick -127 0 150",
+  "shot left",
+  "stick 0 -127 85",
+  "stick 127 0 60",
+  "shot cross",
+  "wait 25",
+  "shot cut",
+  "wait 60",
+  "shot after",
+  "wait 10",
+  "end"
+ ],
+ "log_must": [
+  "^\\[artattack\\] the star goes 300 to each side",
+  "^\\[artattack\\] loop closed: \\d+ points, capture made",
+  "^\\[sac\\] Art Attack: unit 4, power 3",
+  "^\\[sac\\] Art Attack: unit 5, power 3",
+  "^\\[sac\\] Art Attack: unit 6, power 3",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash"
+ ],
+ "timeout": 400,
+ "expect_shots": [
+  "ready",
+  "left",
+  "cut"
+ ]
+}

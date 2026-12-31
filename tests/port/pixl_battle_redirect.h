@@ -1,0 +1,32 @@
+/* pixl_battle_test.c: the action command, the walks and the camera of a Pixl's battle script are the test's own (a fixed
+ * wait each); everything about units, targets and hits stays the game's (battle_event_cmd.c, battle_unit.c) */
+#define btlevtcmd_SetupAC t_SetupAC
+#define btlevtcmd_StartAC t_StartAC
+#define btlevtcmd_StopAC t_nothing
+#define btlevtcmd_ResultAC t_ResultAC
+#define btlevtcmd_GetResultAC t_GetResultAC
+#define btlevtcmd_InviteApInfoReport t_nothing
+#define btlevtcmd_AcGetOutputParam t_AcOutput
+#define btlevtcmd_AcGetDifficulty t_AcDifficulty
+#define btlevtcmd_AcSetDifficulty t_nothing
+#define btlevtcmd_AcSetFlag t_nothing
+#define btlevtcmd_AcSetGaugeParam t_nothing
+#define btlevtcmd_AcSetParamAll t_nothing
+#define btlevtcmd_ACSuccessEffect t_nothing
+#define btlevtcmd_AnimeChangePose t_nothing
+#define btlevtcmd_AnimeChangePoseType t_nothing
+#define btlevtcmd_AttackDeclare t_nothing
+#define btlevtcmd_AttackDeclareAll t_nothing
+#define btlevtcmd_WaitGuardMove t_nothing
+#define btlevtcmd_WeaponAftereffect t_nothing
+#define btlevtcmd_RunDataEventChild t_nothing
+#define btlevtcmd_StageDispellFog t_nothing
+#define btlevtcmd_SetMoveSoundDataWork t_nothing
+#define btlevtcmd_SetMoveSpeed t_nothing
+#define btlevtcmd_StartWaitEvent t_nothing
+#define btlevtcmd_CommandGetWeaponAddress t_Weapon
+#define btlevtcmd_CommandGetWeaponActionLv t_AcDifficulty
+#define btlevtcmd_CommandPayWeaponCost t_Pay
+#define btlevtcmd_AudienceDeclareACResult t_Audience
+#define btlevtcmd_MovePosition t_Move
+#define pixlBtlAcPress t_AcPress

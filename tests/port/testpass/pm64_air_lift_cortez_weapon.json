@@ -1,0 +1,73 @@
+{
+ "desc": "Parakarry's Air Lift on Cortez's weapons (muj_01's battle 4, story 405): a weapon lifted leaves by its own blow-away, struck off Cortez's list, and his last fall, which goes through that list, ends the fight (it crashed the game there)",
+ "groups": [
+  "pm64"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "env": {
+  "TTYD_PM64_ROM": "{pm64rom}",
+  "TTYD_PM64_LOG": 1,
+  "TTYD_SPM_SOURCE": "{spmdisc}",
+  "TTYD_SS_SOURCE": "{ssdisc}",
+  "TTYD_LABS": "spm_link,spm_pixl_party",
+  "TTYD_MAP": "muj_01",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "4,1,2,3,5,6,7",
+  "TTYD_PARTY_RANK": 2,
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_AUTO_BATTLE_ASSIST": 2,
+  "TTYD_AUTO_BATTLE_TURNS": 200,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_GOD": 1,
+  "TTYD_GOD_POWER": 4,
+  "TTYD_EXIT_FRAMES": 60000,
+  "TTYD_AUTO_PARTY_PICK": "move:6:2,move:6:2,move:6:2,move:6:2,move:6:2,move:6:2,move:6:2,move:6:2,move:6:2,move:6:2,move:6:2,move:6:2,move:6:2,move:6:2,move:6:2,move:6:2,move:6:2,move:6:2,move:6:2,move:6:2,move:6:2,move:6:2,move:6:2,move:6:2,move:6:2,move:6:2,move:6:2,move:6:2,move:6:2,move:6:2,move:6:2,move:6:2,move:6:2,move:6:2,move:6:2,move:6:2,move:6:2,move:6:2,move:6:2,move:6:2"
+ },
+ "settings": {
+  "pm64_partners": 1,
+  "pm64_join": 0,
+  "pm64_met_all": 1,
+  "luigi_partners": 1,
+  "ss_kersti": 1,
+  "background_input": 1,
+  "skip_scenes": 1,
+  "skip_any_scene": 1,
+  "battle_speed": 2
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "wait 60",
+  "practice member 11 join",
+  "practice member 11 rank 2",
+  "practice member 11 wear",
+  "wait 90",
+  "maxfp 99",
+  "fp 99",
+  "battle 4",
+  "wait_seq 4 2500",
+  "wait_seq 2 40000",
+  "wait 30",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "^\\[input\\] practice member 11 wear: joined 1, .*worn 1",
+  "^\\[input\\] battle 4 of ",
+  "^\\[pm64\\] Air Lift: unit kind 9[5-8] is blown away by its own event",
+  "where: map 'muj_01', ",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\bassert",
+  "SIGSEGV",
+  "\\*\\*\\* crash",
+  "\\[story\\] STUCK",
+  "\\[flows\\] FAIL"
+ ],
+ "timeout": 1500
+}

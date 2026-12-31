@@ -1,0 +1,33 @@
+{
+ "desc": "upgrade: a settings file on Classic, for upgrade071_classic",
+ "groups": [
+  "upgrade",
+  "upgrade_rules"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "settings": {
+  "skip_intro": 1
+ },
+ "env": {
+  "TTYD_LABS": null,
+  "TTYD_SETUP_BASELINE": null,
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 400,
+  "TTYD_SETTINGS_DUMP": "{out}/settings_dump.txt",
+  "TTYD_SETUP_USE": "classic,original",
+  "TTYD_SETTINGS_SAVE_AT_END": "1"
+ },
+ "log_must": [
+  "^\\[setup\\] put in place: Classic, Original"
+ ],
+ "file_must": {
+  "user/settings.txt": [
+   "(?m)^new_settings_071=1$"
+  ]
+ },
+ "timeout": 180
+}

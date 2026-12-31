@@ -1,0 +1,62 @@
+{
+ "desc": "A save made in a chapter played again, recorded from the title to the chapter's end: the recording ends there with a word, then the finished story is back",
+ "groups": [
+  "replay",
+  "save_safety"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "settings": {
+  "background_input": 1,
+  "quick_resume": 0,
+  "crash_safe_resume": 0,
+  "autosave": 0
+ },
+ "user_from": "chapsafe_unsaved_end_make",
+ "env": {
+  "TTYD_REPLAY_RECORD": "1",
+  "TTYD_REPLAY_OUT": "{out}/chapend.replay",
+  "TTYD_EXIT_FRAMES": 15000
+ },
+ "input": [
+  "press_until_seq a 1 4800",
+  "press_until_seq start 6 1200",
+  "wait 420",
+  "press a",
+  "wait 90",
+  "press a",
+  "wait_seq 2 4000",
+  "until map ready 1800",
+  "press_until_control a 3000",
+  "hold right 40",
+  "wait 120",
+  "story 70",
+  "press_until_map a gor_01 4000",
+  "press_until_control a 3000",
+  "wait 60",
+  "shot cleared",
+  "press b",
+  "wait 60",
+  "shot saved",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "\\[chapters\\] a save made during chapter 1's replay: it goes on",
+  "^\\[replay\\] saved .*chapend\\.replay",
+  "\\[chapters\\] the recording ends with the chapter: saved",
+  "where: map 'gor_01', .*story 405"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "Assertion",
+  "\\[input\\] FAIL"
+ ],
+ "expect_shots": [
+  "cleared",
+  "saved"
+ ],
+ "timeout": 400
+}

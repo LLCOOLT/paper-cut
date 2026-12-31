@@ -1,0 +1,59 @@
+{
+ "desc": "The What's new card after an update straight from 0.7.0 (launcher_news_seen 700), in German (long words) on a desktop: due (this build taken as version 1.0, $TTYD_NEWS_BUILD: a test's build has no version of its own; whatever lines the card has: news_lint.py holds them to the newest release notes); every line translated, no word past its column; a click on the fourth line's button opens what it is about, a setting by its German name",
+ "groups": [
+  "menus",
+  "launcher",
+  "news072"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "library": [
+  "us"
+ ],
+ "user_files": [
+  "tests/port/upgrade/0.7.1/news/settings.txt>settings.txt"
+ ],
+ "settings": {
+  "window_w": 1280,
+  "window_h": 720,
+  "menu_language": 2,
+  "launcher_news_seen": 700
+ },
+ "env": {
+  "TTYD_NO_LAUNCHER": null,
+  "TTYD_LAUNCHER_NEWS": "auto",
+  "TTYD_LAUNCHER_STILL": 1,
+  "TTYD_LAUNCHER_SHOT_EXIT": 1,
+  "TTYD_SETTINGS_TABS_LOG": 1,
+  "TTYD_WINDOW_POS": null,
+  "TTYD_WINDOW_SIZE": "1280x720",
+  "TTYD_TR_MISS": "{out}/tr_miss.txt",
+  "TTYD_TEXT_FIT": "{out}/fit.txt",
+  "TTYD_LAUNCHER_SHOT": "4:news072_desktop_de,8:news072_desktop_de_landed",
+  "TTYD_LAUNCHER_INPUT": "5:click:news_line_4",
+  "TTYD_NEWS_BUILD": "1.0"
+ },
+ "expect_shots": [
+  "news072_desktop_de",
+  "news072_desktop_de_landed"
+ ],
+ "log_must": [
+  "^\\[launcher\\] news due: 1 \\(build 1\\.0 = 10000, seen 700\\)$",
+  "^\\[launcher\\] news card: ([1-9]\\d*) lines, \\1 translated,",
+  "^\\[launcher\\] test input: click news_line_4 at",
+  "(?s)^\\[launcher\\] news: line 4 of \\d+ \\(\\S+\\) pressed: tab (?P<t>\\d), page (?:-, search -\\n.*^\\[launcher\\] news: on tab (?P=t)$|-, search (?P<word>[^\\n]+)\\n.*^\\[launcher\\] news: on tab (?P=t)$.*^\\[settings\\] search \"(?P=word)\" on the launcher's page: [1-9]\\d* found|(?P<tab>[^/,\\n]+)/(?P<page>[^,\\n]+), search -\\n.*^\\[launcher\\] news: on tab (?P=t)$.*^\\[s3\\] settings page: (?P=tab) > (?P=page)$|(?P<only>[^/,\\n]+), search -\\n.*^\\[launcher\\] news: on tab (?P=t)$.*^\\[s3\\] settings page: (?P=only) > )"
+ ],
+ "log_must_not": [
+  "test input: [^\\n]*no such item"
+ ],
+ "file_must_not": {
+  "fit.txt": [
+   "launcher news line"
+  ]
+ },
+ "exit": "any",
+ "timeout": 300,
+ "disc": false
+}

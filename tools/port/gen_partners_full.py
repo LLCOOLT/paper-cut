@@ -8,8 +8,8 @@ Star's Kersti beside Mario in all of them:
       every place before it starts: the story's own abilities and gates through the added partner
   pfull_field_<map>_<engine>  a room whose story or puzzle uses the place's ability (its hook in the map scripts:
       CASE_COND_BOBBERY, evt_cloud_ent, vivianGetStatus, evt_party_yoshi_ride; Koops' switches, Mowz, Goombella),
-      every added partner on that place in turn: its ability used, and swapped to the host and back, and to another
-      added partner, 2..60 frames into the move (the 12-15 crash report: a swap while an ability was out)
+      every added partner on that place in turn: its ability used, and the host picked on the wheel and back, and
+      another added partner, 2..30 frames into the move (the 12-15 crash report: a swap while an ability was out)
   pfull_boss_<boss>_<member>  each chapter's boss fought with an added partner out, every move it has used
       (the move sweep), the battle played out
 
@@ -29,15 +29,20 @@ GROUPS = ["partnersfull"]
 LOSE = "Game Over in a real battle (auto battler); its host row passes"
 KNOWN = {
     "story_52_tree_trunk_pm64": LOSE + ": an Amazy Dayzee (19-20 a hit) at once; the computer gave Lakilester Cloud Nine 3 times",
-    "story_61a_jungle_climb_luigi": "its fights are won now; the script's walk to e_bero on muj_03 then stops short at x 525",
     "story_63_bobbery_crew_pm64": LOSE + ": Parakarry 4.0, Bombette 2.8 damage a move against Bobbery's 3.6",
     "story_81_moon_pixl": LOSE + ": Thudley 7.5 damage a move against Bobbery's 1.4",
     "story_81_moon_pm64": LOSE + ": Bombette 1.3 damage a move against Bobbery's 1.4",
-    "story_85c_dark_bones_luigi": "its fights before Dark Bones are won now; the script's swap_to 6 then fails on las_05, a message open",
-    "story_85c_dark_bones_pixl": "Game Over in a real battle; its host row storyhands_85c_dark_bones loses too",
-    "story_85c_dark_bones_pm64": "Game Over in a real battle; its host row storyhands_85c_dark_bones loses too",
+    "story_85c_dark_bones_pixl": LOSE + ": Dark Bones and his four met at 42 of 60 HP",
+    "story_85c_dark_bones_pm64": LOSE + ": Dark Bones and his four met at 16 of 60 HP",
     "story_87_riddle_tower_pm64": LOSE + ": the hands cannot fill Squirt's PM64 meter (always its least, 3)",
-    "story_89e_palace_key_luigi": "the script's timed jumps on las_22 miss with Torque out (a scripted walk, not the game)",
+}
+
+# a segment's steps as one family plays them: (the script's lines, theirs instead). The row then has its own copy of the
+# script, made here
+STEPS = {
+    # Jerry goes off where Luigi's throw lands, in the trench, a second after it (Bobbery walks to the switch first): the
+    # bridge is out and back in the script's 230 frames, so here he goes as it starts to come out
+    ("89e_palace_key", "luigi"): ("wait 230\nwhere\nwhere hits A_move_dai\n", "wait_hit A_move_dai z <= -5\n"),
 }
 
 # member ids (port/include/port/members.h) and their engines (members_pc.c kPm64Engine, kPixlEngine, kLuigiEngine)
@@ -67,6 +72,20 @@ CRASH = ["OSPanic", "\\bassert", "SIGSEGV", "\\*\\*\\* crash", "\\[flows\\] FAIL
 
 def wear_line(m):
     return f"^\\[input\\] practice member {m} wear: joined 1, .*worn 1"
+
+
+def swap_rx(e, m):
+    """one swap that showed: a field move began, then the partner out went and came back in its new look, then m is worn;
+    nothing of another swap in between (each ends in its own 'show')"""
+    same = "(?:(?!\\[input\\] practice member)[^\\n]*\\n)*?"
+    return (f"^\\[party\\] field move: [^\\n]*\\n{same}\\[pswap\\] partner {e}: comes back in its new look\\n{same}"
+            f"\\[input\\] practice member {m} show: [^\\n]*worn 1")
+
+
+def wheel_id(m):
+    """a member's id on the Partner wheel (gameplus_pc.c quickSwapPoll): the partner's own, 8 + a PM64 partner, 17 + a
+    Pixl, 32 + one of Luigi's"""
+    return m if m < 8 else m + 1 if m in PM64 else m + 2 if m in PIXL else m + 4
 
 
 def worn_for(family, engine, turn):
@@ -104,6 +123,13 @@ def story_rows():
             if o is not None:
                 must.append(wear_line(o))
             who = ", ".join(MEMBERS[p][0] for p in picks)
+            script = {"input_pre": pre, "input": f"tests/port/full_run/{name}.txt"}
+            if (name, family) in STEPS:
+                old, new = STEPS[name, family]
+                if text.count(old) != 1:
+                    sys.exit(f"gen_partners_full: {name}.txt hasn't the {family} partners' step once: {old!r}")
+                steps = [ln.split("#", 1)[0].rstrip() for ln in text.replace(old, new).splitlines()]
+                script = {"input": pre + [ln for ln in steps if ln]}
             rows[f"{PREFIX}story_{name}_{family}"] = {
                 "desc": f"The added partners through the story: full-run segment {name} (its script uses a field "
                         f"ability {x_uses(text)}x) played as storyhands_{name} does, with the {family} partners "
@@ -117,8 +143,7 @@ def story_rows():
                 "user_gen": sh["user_gen"],
                 "env": {**sh["env"], **ENV},
                 "settings": dict(SETTINGS),
-                "input_pre": pre,
-                "input": f"tests/port/full_run/{name}.txt",
+                **script,
                 "log_must": must,
                 "log_must_not": list(sh.get("log_must_not", [])) + [c for c in CRASH if "STUCK" not in c],
                 "allow_failures": sh.get("allow_failures", []),
@@ -129,13 +154,15 @@ def story_rows():
     return rows
 
 
-# --- rooms whose story or puzzle uses a place's ability (map, story, engine)
+# --- rooms whose story or puzzle uses a place's ability (map, story, engine; map,entrance where foes would reach the
+# room's middle, or it is water: Mario is a boat there and no partner is out; a story where the room itself takes nobody
+# away: Twilight Town's shadow, evt_kagemario.c, does from 201 to 205)
 FIELD = [
-    ("gor_01", 405, 1), ("hei_01", 70, 2), ("gon_04", 60, 2), ("tik_01", 405, 2),
-    ("gor_03", 405, 3), ("tik_00", 200, 3), ("muj_05", 405, 3), ("dou_09", 250, 3), ("moo_00", 361, 3),
-    ("las_09", 391, 3), ("tou_04", 134, 4), ("usu_00", 205, 4), ("pik_03", 337, 4), ("gor_02", 405, 5),
+    ("gor_01", 405, 1), ("hei_01", 70, 2), ("gon_04,w_bero_1", 60, 2), ("tik_01", 405, 2),
+    ("gor_03", 405, 3), ("tik_00", 200, 3), ("muj_05", 405, 3), ("dou_09,w_bero", 250, 3), ("moo_00", 361, 3),
+    ("las_09,w_bero", 391, 3), ("tou_04", 134, 4), ("usu_00", 219, 4), ("pik_03,s_bero", 337, 4), ("gor_02", 405, 5),
     ("hei_02", 40, 5), ("tou_06", 405, 5), ("mri_06", 405, 5), ("gra_02", 405, 5), ("eki_01", 318, 5),
-    ("las_19", 405, 5), ("jin_08", 405, 6), ("usu_01", 405, 6), ("las_04", 405, 6), ("gor_01", 405, 7),
+    ("las_19,w_bero", 405, 5), ("jin_08", 405, 6), ("usu_01", 405, 6), ("las_04,w_bero", 405, 6), ("gor_01", 405, 7),
 ]
 
 
@@ -143,37 +170,61 @@ def field_rows():
     rows = {}
     for mp, story, e in FIELD:
         ms = sorted(m for m, (_, en) in MEMBERS.items() if en == e)
-        inp = ["wait_seq 2 3000", "press_until_control b 3000", "wait 120"]
+        room = mp.split(",")[0]
+        # A foe that walks into Mario is fought by the auto battler, then the field again (before, a row stood in the
+        # battle's menu to its end and passed with nothing swapped). B: the way out of a Veil, a ride, a rest of a move.
+        free = ["press_until_control b 1800"]
+
+        def swap(d, m):
+            """X, then m picked d frames into the move as the Partner wheel picks him (the pick waits for the field up
+            to a second and a half, else "Not now."); Mario free again, m picked again if he wasn't taken, and worn"""
+            pick = f"companion partner {wheel_id(m)}"
+            return (["press x", f"wait {d} # timed", pick, "wait 150"] + free + [pick, "wait 90"] + free +
+                    ["where", f"practice member {m} show"])
+
+        inp = ["wait_seq 2 3000", "press_until_control b 20000", "wait 120"]
         inp += [f"practice member {m} join" for m in ms]
         must = []
+        swaps = dict.fromkeys([e] + ms, 0)  # who was picked, how often
         for k, m in enumerate(ms):
             other = ms[(k + 1) % len(ms)]
-            inp += [f"practice member {m} wear", "wait 90", "where"]
+            inp += [f"practice member {m} wear", "wait 90"] + free + ["where"]
             for d in (2, 30):
-                inp += ["press x", f"wait {d} # timed", f"practice member {e} wear", "wait 150", "where",
-                        "press x", f"wait {d} # timed", f"practice member {m} wear", "wait 150", "where"]
+                inp += swap(d, e) + swap(d, m)
+                swaps[e] += 1
+                swaps[m] += 1
             if other != m:
-                inp += ["press x", "wait 15 # timed", f"practice member {other} wear", "wait 150", "where",
-                        f"practice member {m} wear", "wait 90"]
+                inp += swap(15, other) + [f"practice member {m} wear", "wait 90"] + free
+                swaps[other] += 1
             must.append(wear_line(m))
-        inp += ["press x", "wait 60", f"practice member {e} wear", "wait 120", "where", "end"]
+        inp += ["press x", "wait 60", f"companion partner {wheel_id(e)}", "wait 120"] + free + ["where", "end"]
         who = ", ".join(MEMBERS[m][0] for m in ms)
-        rows[f"{PREFIX}field_{mp}_{e}"] = {
-            "desc": f"The added partners in a room whose story or puzzle uses {HOST[e]}'s ability: {mp} (story "
+        rows[f"{PREFIX}field_{room}_{e}"] = {
+            "desc": f"The added partners in a room whose story or puzzle uses {HOST[e]}'s ability: {room} (story "
                     f"{story}), {HOST[e]} out, each added partner on her place in turn ({who}): its ability used, "
-                    f"swapped to {HOST[e]} and back 2 and 30 frames into the move, and to the next added partner 15 "
-                    f"frames in; the game plays on (Kersti beside Mario); written by tools/port/gen_partners_full.py",
+                    f"{HOST[e]} picked as on the Partner wheel and back 2 and 30 frames into the move, and the next "
+                    f"added partner 15 frames in; each time Mario is free again and the one picked is out (Kersti "
+                    f"beside Mario; a foe that comes is fought by the auto battler); written by "
+                    f"tools/port/gen_partners_full.py",
             "groups": GROUPS + ["partnersfull_field"],
             "versions": ["us"],
             "backend": "headless",
             "new": True,
             "env": {**ENV, "TTYD_MAP": mp, "TTYD_STORY": str(story),
                     "TTYD_PARTY": ",".join(str(x) for x in [e] + [i for i in range(1, 8) if i != e]),
-                    "TTYD_GOD": 1, "TTYD_AUTO_TEXT": 1, "TTYD_EXIT_FRAMES": 60000},
+                    "TTYD_GOD": 1, "TTYD_GOD_POWER": 4, "TTYD_AUTO_BATTLE": 1, "TTYD_AUTO_TEXT": 1, "TTYD_EXIT_FRAMES": 60000},
             "settings": dict(SETTINGS),
             "input": inp,
-            "log_must": must + ["^\\[input\\] where: map '" + mp.split(",")[0], "^\\[input\\] end$"],
-            "log_must_not": CRASH + ["STUCK"],
+            "log_must": must + ["^\\[input\\] where: map '" + room, "^\\[input\\] end$"],
+            # (a swap a battle fell on shows nothing: every one in the field, and Mario on his feet after it: left in
+            # the Veil's motion, 28, he has his controls and can't move; and somebody of this place out with him each
+            # time, 'show' only knows who was picked)
+            "log_must_not": CRASH + ["STUCK", "^\\[input\\] where: map .*, sequence (?!2,)",
+                                     "^\\[input\\] where: map .*, motion (?!0,)", "^\\[input\\] FAIL",
+                                     f"^\\[input\\] where: map .*, partner (?!{e} )",
+                                     "^\\[input\\] practice member \\d+ show: .*worn 0"],
+            # (every swap seen: 'show' and 'where' name who was picked, and are right too when nobody went or came)
+            "log_count": [{"rx": swap_rx(e, m), "min": n, "max": n} for m, n in swaps.items()],
             "timeout": 1800,
         }
     return rows

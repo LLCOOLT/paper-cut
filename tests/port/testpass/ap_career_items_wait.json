@@ -1,0 +1,89 @@
+{
+ "desc": "Archipelago and a mode that lends its own pouch but has no Leave row of its own: the server has twelve badges for the slot, a Glitz Pit career starts after the first of them came (TTYD_GLITZ_CAREER_TEST) and is left again from its locker room. While the career has Mario nothing is given (what went into its pouch was gone with it, and counted as received); once the file's pouch is back the rest come, and Mario holds all twelve (ap_native.cpp modeHolds)",
+ "groups": [
+  "archipelago",
+  "lab_glitz_career"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_gen": [
+  {
+   "script": "tools/port/ap_standin_server.py",
+   "args": [
+    "--spawn",
+    "--port",
+    "{aport}",
+    "--slot",
+    "Mario",
+    "--seconds",
+    "600",
+    "--items",
+    "77772027,77772028,77772029,77772031,77772032,77772040,77772041,77772042,77772043,77772046,77772047,77772048",
+    "--missing",
+    "78780004,78780001",
+    "--placements",
+    "78780004:77772124:1,78780001:1:2"
+   ],
+   "dest": "ap_server.jsonl"
+  }
+ ],
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_NO_MODS": "1",
+  "TTYD_AP_SERVER": "ws://127.0.0.1:{aport}",
+  "TTYD_AP_SLOT": "Mario",
+  "TTYD_AP_SOCKET": "mbedtls",
+  "TTYD_LABS": "glitz_career",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_GLITZ_CAREER_SEED": "12345",
+  "TTYD_GLITZ_CAREER_RULE": "-1",
+  "TTYD_GLITZ_CAREER_TEST": "60",
+  "TTYD_GLITZ_CAREER_MATCHES": "0",
+  "TTYD_EXIT_FRAMES": 24000
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_scenes": 1,
+  "skip_any_scene": 1
+ },
+ "input": [
+  "dev until map=tou_k1 6000",
+  "dev until map=gor_01 6000",
+  "dev until control 1800",
+  "wait 900",
+  "where have 256 257 320 299 300 276 277 274 275 254 255 288",
+  "end"
+ ],
+ "log_must": [
+  "archipelago: the game's side built in",
+  "\\[glitz-career\\] new career from gor_01: step 0",
+  "\\[glitz-career\\] in the locker room",
+  "\\[glitz-career\\] the file's pouch back[\\s\\S]*archipelago: gave item \\d+ \\(game item 0x[0-9A-F]+\\), 12 of 12",
+  "\\[input\\] where have 256 = 1 ",
+  "\\[input\\] where have 257 = 1 ",
+  "\\[input\\] where have 320 = 1 ",
+  "\\[input\\] where have 299 = 1 ",
+  "\\[input\\] where have 300 = 1 ",
+  "\\[input\\] where have 276 = 1 ",
+  "\\[input\\] where have 277 = 1 ",
+  "\\[input\\] where have 274 = 1 ",
+  "\\[input\\] where have 275 = 1 ",
+  "\\[input\\] where have 254 = 1 ",
+  "\\[input\\] where have 255 = 1 ",
+  "\\[input\\] where have 288 = 1 "
+ ],
+ "log_must_not": [
+  "\\[glitz-career\\] test start refused",
+  "\\[glitz-career\\] new career[\\s\\S]*archipelago: gave item [\\s\\S]*\\[glitz-career\\] the file's pouch back",
+  "archipelago: the server refused",
+  "archipelago: can't connect",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 900
+}

@@ -1,0 +1,50 @@
+{
+ "desc": "The graphics device lost while the game is played (GitHub #145; TTYD_GPU_LOSE_AT: Aurora's device let go in Rogueport's plaza, as a driver's reset or update does): no abort and no crash report; quick resume's save is written from the snapshot in memory, the program starts itself again in the same room and says why",
+ "groups": [
+  "gpu",
+  "platform",
+  "recovery",
+  "release"
+ ],
+ "versions": [
+  "us"
+ ],
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_EXIT_FRAMES": 3000,
+  "TTYD_GPU_LOSE_AT": "120",
+  "TTYD_RESTART_WAIT": 1
+ },
+ "settings": {
+  "quick_resume": 1
+ },
+ "log_must": [
+  "^\\[gpu lost\\] test: the graphics device let go",
+  "\\(taken by the application\\)",
+  "^\\[gpu lost\\] nothing can be drawn any more: ",
+  "^\\[resume\\] written: gor_01, file 1",
+  "^\\[gpu lost\\] 1 in a row, the game's place kept: starting again",
+  "^\\[restart\\] .*\\(quick resume\\)$",
+  "^\\[warp\\] save .*\\(file slot \\d\\), as file 1",
+  "^\\[gpu lost\\] said: started again",
+  "^\\[restart\\] the program started ended \\(0\\)"
+ ],
+ "log_must_not": [
+  "FATAL",
+  "\\*\\*\\* crash",
+  "^\\[restart\\] .*this window kept",
+  "quick resume's save not loaded by itself"
+ ],
+ "file_must": {
+  "user/settings.txt": [
+   "^gpu_lost=1$"
+  ]
+ },
+ "file_must_not": {
+  "user/settings.txt": [
+   "gpu_lost_say=[12]"
+  ]
+ },
+ "timeout": 240,
+ "new": true
+}

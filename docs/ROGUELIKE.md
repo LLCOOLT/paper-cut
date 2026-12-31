@@ -91,10 +91,11 @@ their own way (co-op: the host's way, everyone along).
 - **Partners** join by picks and events and rank up by the rank upgrade, the training events and a boss's reward: after
   a boss (not the last), the first choice of the pick is a partner's next rank. With a linked Paper Mario 64 ROM and
   its partners on (Games and mods > Paper Mario 64 > **Paper Mario 64 partners**), a partner pick or a new friend may be one of Paper
-  Mario's: he joins in his TTYD partner's place, as that setting puts him, with Paper Mario's moves; the file's own
+  Mario's: he joins in his TTYD partner's place, as that setting puts him, with Paper Mario's moves. A Pixl or a
+  partner of Luigi's met on the file, with his setting on, may be offered the same way while his place is free. Only who
+  is picked or asks to join in the run comes along: friends met on the file stay there until they are. The file's own
   partner looks come back when the run ends. Whoever joins, by a pick or the unlock "A partner to start", comes at the
-  lowest rank with that rank's HP and moves, however far the file's own had come, and goes up a rank at a time. A
-  partner of Luigi's can stand in only once the run has his place's partner. The hero is whoever Play as picks: the run's texts name them.
+  lowest rank with that rank's HP and moves, however far the file's own had come, and goes up a rank at a time. The hero is whoever Play as picks: the run's texts name them.
 - **Mario starts alone**, at level 1 with the plain boots and hammer, no badges and no Star Powers; he levels up from
   the fights as ever.
 - **Difficulty.** Easy: more HP, FP and BP and a few Mushrooms to start, enemies at 75% HP and attack, shallower sets.
@@ -235,8 +236,9 @@ file and the history), `rogue_chapters_aurora.c` (the chapter areas), `port/incl
    Every member's rank, the HP he keeps while another stands in his place and who is worn there are save words, not the
    pouch's: `portMembersLend` (port/include/port/members.h, as every mode that lends a pouch) keeps the file's, reads a
    rank from the run's pouch only (all who share a place share its rank and HP), and `portMembersReturn` puts the file's
-   back at the end, with the Badges page's found marks. A Pixl met on the file can stand in once the run has that
-   place's partner, at the place's rank. What was tattled in a run stays in the Tattle Log.
+   back at the end, with the Badges page's found marks. The run is a drafted lend (`portMembersLentDraft`):
+   nobody met on the file comes along, only who a pick brings (`portMemberLentJoin`), and a friend picked for a place is
+   there instead of its own partner. What was tattled in a run stays in the Tattle Log.
 2. **A floor** is one of the run's own maps (`portModsAddHostMap`, as the modes' maps are): the Pit's rooms `jon_g0`
    to `jon_g5` (the files of `jon_00` to `jon_05`, so the map change loads the Pit's REL and its battle table), and a
    map per boss in its area (`hei_g0` reads `hei_10`: the area's REL and battle table). The map's only script starts the

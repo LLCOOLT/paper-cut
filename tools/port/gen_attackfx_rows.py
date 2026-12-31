@@ -14,8 +14,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "..", "..", "tests", "port", "testpass")
 
 # (letter: item, its Paper Mario sound: port/src/common/pm64_badges_pc.c)
-PM = {"a": (0x1A0, "LIFE_SHROOM_CHIME"), "b": (0x1A1, "SLIDE_WHISTLE_OUT"), "c": (0x1A2, "HIT_WHACKA"),
-      "d": (0x1A3, "PLANTS_BELL"), "e": (0x1A4, "YOSHI")}
+PM = {"a": (0x1A0, "BADGE_FX_CHIME"), "b": (0x1A1, "BADGE_FX_WHISTLE"), "c": (0x1A2, "BADGE_FX_BUMP"),
+      "d": (0x1A3, "BADGE_FX_BELL"), "e": (0x1A4, "BADGE_FX_YOSHI")}
 SOUNDS = [s for _, s in PM.values()]
 
 

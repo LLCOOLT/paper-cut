@@ -42,6 +42,7 @@
   "give 0x8A",
   "wait 120",
   "companion shot p01_after",
+  "wait 30",
   "where",
   "end"
  ],

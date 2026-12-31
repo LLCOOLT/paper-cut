@@ -1,0 +1,48 @@
+{
+ "desc": "The same for a file a mod has in the disc file's place: the mod's Mario textures (the tester's own disc's, unchanged, made at test time) fail as the game reads them ($AURORA_DVD_DIES), the file is opened again and read on, nothing asked, and Mario is in control in the harbour. Without the reopening the game asks for that file for ever",
+ "groups": [
+  "saves",
+  "mods"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "timeout": 240,
+ "settings": {
+  "remake_models_on": 0
+ },
+ "env": {
+  "TTYD_MAP": "gor_00,s_bero",
+  "TTYD_STORY": "150",
+  "AURORA_DVD_DIES": "overlay/a/a_mario-",
+  "TTYD_DISC_ANSWER": "again",
+  "TTYD_EXIT_FRAMES": 2400
+ },
+ "user_gen": [
+  {
+   "script": "tools/port/make_modrows_fixture.py",
+   "args": [
+    "remakechar",
+    "{tree}"
+   ],
+   "dest": "mods"
+  }
+ ],
+ "input": [
+  "dev until control 1200",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "mods: a read of [^\\n]*a_mario- failed: opened again",
+  "^\\[files\\] a/a_mario- \\(\\d+ bytes\\) from mod test\\.modrows\\.remakechar: decoded",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "^\\[disc\\] can't read",
+  "\\[input\\] STUCK",
+  "\\[input\\] FAIL"
+ ]
+}

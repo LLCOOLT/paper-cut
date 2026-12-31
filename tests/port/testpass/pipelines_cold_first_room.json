@@ -1,5 +1,5 @@
 {
- "desc": "A fresh install's first room (52b6b5b0a): an empty pipeline cache of its own (cold_pipelines), Rogueport's plaza in the default look; the fade in is held while the custom draws' pipelines build, then the room is first seen whole: the still once the map is ready is not black, and the game never freezes on them (no stall)",
+ "desc": "A fresh install's first room (52b6b5b0a): an empty pipeline cache of its own (cold_pipelines), Rogueport's plaza in the default look; no remake linked, so none of the remake look's pipelines is built, at the start or at the room's change (GitHub #159: a tablet's graphics driver crashed on one before the title); the room is first seen whole: the still once the map is ready is not black, and the game never freezes (no stall)",
  "groups": [
   "release",
   "pipelines_cold"
@@ -26,11 +26,12 @@
   "first"
  ],
  "log_must": [
-  "^\\[pipelines\\] \\S+ variant \\d+ \\(layout [0-9a-f]+\\): built ",
+  "\\[pipelines\\] ahead: \\d+ left out \\(the remake look's: no remake in use\\)",
   "^\\[input\\] where: map 'gor_01'",
   "^\\[input\\] end$"
  ],
  "log_must_not": [
+  "\\[pipelines\\] (remake|room_)\\S* variant",
   "\\*\\*\\* stall",
   "\\*\\*\\* crash"
  ],

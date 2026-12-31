@@ -63,6 +63,7 @@ void tFilter(short* pcm, unsigned n, unsigned from, unsigned to, double rate, fl
 #include "battle/battle_audience.h"
 #include "battle/battle_unit.h"
 #include "data/item_data.h"
+#include "driver/hitdrv.h"
 #include "driver/swdrv.h"
 #include "evt/evt_badgeshop.h"
 #include "evt/evt_bero.h"
@@ -185,10 +186,17 @@ struct RtElf {
     const Row* rows;
     int n;
     RtSym sym;
+    int room; /* the plaza's: 1 its links (one, by a pipe to the remake's pipe room), 2 its things (that pipe) */
 };
+static int sPlaza; /* the made-up remake has the plaza's pipe */
 int rtRemakeVersion(void) { return sVersion; }
 RtElf* rtElfLoad(const char* rel) {
-    static struct RtElf e[3];
+    static struct RtElf e[3], room[2] = {{NULL, 1, {0}, 1}, {NULL, 1, {0}, 2}};
+    if (sPlaza && strstr(rel, "map/gor_01/")) {
+        RtElf* r = &room[strstr(rel, "data_Mobj") != NULL];
+        r->sym.size = 0x158;
+        return r;
+    }
     const int k = strstr(rel, "data_ui") ? 0 : strstr(rel, "param_field") ? 1 : strstr(rel, "battle/data_Parameter") ? 2 : -1;
     if (k < 0) {
         return NULL;
@@ -201,12 +209,40 @@ RtElf* rtElfLoad(const char* rel) {
 void rtElfFree(RtElf* e) {}
 const RtSym* rtElfSymSuffix(const RtElf* e, const char* suffix) { return &((RtElf*)e)->sym; }
 long rtElfNum(const RtElf* e, const char* suffix) { return e->n; }
-int rtElfCheckTable(const char* rel, const RtSym* s, uint64_t stride, long n) { return stride == 24; }
+int rtElfCheckTable(const char* rel, const RtSym* s, uint64_t stride, long n) { return stride == 24 || stride == 0x158; }
+const RtSym* rtElfPtr(const RtElf* e, const RtSym* s, uint64_t off, uint64_t* into) {
+    *into = 0;
+    return &e->sym;
+}
 const char* rtElfStr(const RtElf* e, const RtSym* s, uint64_t off) {
+    if (e->room == 1) {
+        return off == 0x38 ? "pipe/0" : off == 0x40 ? "#hee705af2b035441c" : NULL;
+    }
+    if (e->room == 2) {
+        return off == 8 ? "pipe" : NULL;
+    }
     return off % 24 == 0 ? e->rows[off / 24].a : e->rows[off / 24].b;
 }
-uint32_t rtElfU32(const RtElf* e, const RtSym* s, uint64_t off) { return e->rows[off / 24].u; }
-float rtElfF32(const RtElf* e, const RtSym* s, uint64_t off) { return e->rows[off / 24].f; }
+uint32_t rtElfU32(const RtElf* e, const RtSym* s, uint64_t off) { return e->room ? 1 : e->rows[off / 24].u; }
+float rtElfF32(const RtElf* e, const RtSym* s, uint64_t off) { return e->room ? (float)off : e->rows[off / 24].f; }
+static int sFits; /* the rooms' fits are made (on a first launch they aren't yet) */
+int portRemakeBridgeRoomToGc(const char* gcMap, const float r[3], float gc[3]) {
+    if (sFits) {
+        gc[0] = r[0] * 10.0f;
+        gc[1] = 0.0f;
+        gc[2] = r[2] * 10.0f;
+    }
+    return sFits;
+}
+/* (a floor at 0 everywhere) */
+HitEntry* hitCheckFilter(HitFilterCallback filter, f32* hx, f32* hy, f32* hz, f32* d, f32* nx, f32* ny, f32* nz, f32 x,
+                         f32 y, f32 z, f32 dx, f32 dy, f32 dz) {
+    static int sFloor;
+    *hx = x;
+    *hy = 0.0f;
+    *hz = z;
+    return dy < 0.0f ? (HitEntry*)&sFloor : NULL;
+}
 void portGameplus2Declare(void) {}
 int rtNameEq(const char* key, const char* name) { return strcmp(key, name) == 0; }
 
@@ -751,12 +787,45 @@ static void filters(void) {
     }
 }
 
+/* a new visit to the plaza: where its pipe to the pipe room stands; 1 our own spot, 2 the remake's */
+static int plazaPipe(void) {
+    static const float kOwn[3] = {PORT_RM_PIPE_GOR};
+    float at[3];
+    gp->mapEventId++;
+    room("gor_01", "");
+    if (!portRemakePipeAt(PORT_RM_PIPE_NAME(0), at)) {
+        return 0;
+    }
+    return at[0] == kOwn[0] && at[1] == kOwn[1] && at[2] == kOwn[2] ? 1 : at[0] == 240.0f && at[2] == 320.0f ? 2 : 3;
+}
+
+static void pipePlace(void) {
+    sPlaza = 1;
+    /* the first launch after linking: the rooms' fits come only after the first visit */
+    link_(1);
+    sFits = 0;
+    CHECK(plazaPipe() == 1, "no fits yet: our own spot");
+    sFits = 1;
+    CHECK(plazaPipe() == 1, "the fits made since: the pipe stays where it was");
+    CHECK(plazaPipe() == 1, "and stays");
+    /* the remake unlinked, then linked again, in the same run */
+    link_(0);
+    CHECK(plazaPipe() == 1, "unlinked: our own spot");
+    link_(1);
+    CHECK(plazaPipe() == 2, "linked with the fits there: the remake's");
+    CHECK(plazaPipe() == 2, "and stays");
+    link_(0);
+    CHECK(plazaPipe() == 1, "unlinked again: back at our own");
+    sPlaza = sFits = 0;
+}
+
 int main(void) {
     static const struct {
         const char* name;
         void (*run)(void);
     } kTests[] = {{"the Pit's shop", pit},       {"Appeal", appeals}, {"Power Bounce", bounces}, {"Flower Fuzzy", fuzzy},
-                  {"Glitz Pit", glitz}, {"the pipe room", pipeRoom}, {"filters", filters}};
+                  {"Glitz Pit", glitz}, {"the pipe room", pipeRoom}, {"a pipe's place", pipePlace},
+                  {"filters", filters}};
     int i, all = 0;
     portGameplusDeclare();
     for (i = 0; i < (int)(sizeof(kTests) / sizeof(kTests[0])); i++) {

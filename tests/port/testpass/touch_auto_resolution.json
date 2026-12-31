@@ -1,0 +1,42 @@
+{
+ "desc": "A phone with a 1600x900 screen at the default settings (the touch build, $TTYD_REMAKE_PHONE=1 stands for the phone): Internal resolution at Auto draws 720 lines, not the screen's own 900 (a larger test screen is halved to fit, below the 720). Look at the shot beside one made with $TTYD_REMAKE_PHONERES=0 (the screen's own, as before): the HUD and the menu's text stay easy to read",
+ "groups": [
+  "touch"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "build": "touch",
+ "ui_shots": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_TOUCH_DEVICE": "1600x900@350,75,0,75,50",
+  "TTYD_REMAKE_PHONE": 1,
+  "TTYD_EXIT_FRAMES": 2400
+ },
+ "settings": {
+  "background_input": 1
+ },
+ "input": [
+  "wait 240",
+  "press_until_control b 1500",
+  "wait 60",
+  "shot field",
+  "press start",
+  "wait 90",
+  "shot menu",
+  "end"
+ ],
+ "expect_shots": [
+  "field_ui",
+  "menu_ui"
+ ],
+ "log_must": [
+  "\\[remakeperf\\] phone resolution capped: 1\\.50 \\(no remake rooms, heat step 0, screen 1600x900\\)",
+  "^\\[input\\] end$"
+ ],
+ "timeout": 300,
+ "shots_partial": true
+}

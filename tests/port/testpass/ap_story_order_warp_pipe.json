@@ -1,0 +1,48 @@
+{
+ "desc": "An Archipelago slot's file in the story's order whose Crystal Stars lie anywhere (a slot's mark on it, GSWF 5964, no star held): chapter 1 done opens the sewers' warp pipe (remake_warp_pipes) to Petalburg, as in an open Archipelago file; it waited for the Diamond Star itself",
+ "groups": [
+  "moderun",
+  "maps_remake"
+ ],
+ "versions": [
+  "us"
+ ],
+ "env": {
+  "TTYD_MAP": "tik_14",
+  "TTYD_STORY": "100",
+  "TTYD_GSWF": "5964",
+  "TTYD_NO_MODS": "1",
+  "TTYD_EXIT_FRAMES": 4000
+ },
+ "settings": {
+  "remake_warp_pipes": 1,
+  "menu_language": 1
+ },
+ "input": [
+  "wait 60",
+  "goto 95 0 -130",
+  "wait 20",
+  "hold right 60",
+  "wait 90",
+  "shot ask",
+  "press down",
+  "wait 10",
+  "shot menu",
+  "press a",
+  "until map ready=nok_01 900",
+  "until still 600",
+  "where",
+  "shot arrived",
+  "end"
+ ],
+ "expect_shots": [
+  "ask",
+  "menu",
+  "arrived"
+ ],
+ "log_must": [
+  "\\[remake\\] warp pipe: nok_01"
+ ],
+ "timeout": 240,
+ "new": true
+}

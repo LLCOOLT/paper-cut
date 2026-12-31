@@ -21,9 +21,9 @@
    "TTYD_GOD": "1",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "9bc853b2f8099024",
+  "fingerprint": "18b59d65e0cf63aa",
   "frames": 13036,
-  "inputs": "aa8da6ea8694e0b4",
+  "inputs": "ffd8709f6f7807ce",
   "map": "gor_01",
   "story": 7
  },
@@ -37,7 +37,7 @@
   },
   "fingerprint": "1aa6af3a695099a7",
   "frames": 7108,
-  "inputs": "738ca50050f5db00",
+  "inputs": "ce32d3fd16a474a2",
   "map": "gor_02",
   "story": 11
  },
@@ -49,9 +49,9 @@
    "TTYD_GOD": "1",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "7183d492619b44bb",
-  "frames": 12168,
-  "inputs": "7f8ee22226f09e65",
+  "fingerprint": "1cea2384f12d088b",
+  "frames": 11311,
+  "inputs": "5c2b2a22391e8548",
   "map": "tik_04",
   "story": 13
  },
@@ -65,7 +65,7 @@
   },
   "fingerprint": "745df5e984415dd0",
   "frames": 19534,
-  "inputs": "846648d6a5761efa",
+  "inputs": "27493e19ca162d4c",
   "map": "gor_02",
   "story": 19
  },
@@ -77,9 +77,9 @@
    "TTYD_GOD": "1",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "5f5ebe332ef70840",
-  "frames": 12160,
-  "inputs": "8175d8bbc518586d",
+  "fingerprint": "2bcab1988a11c21a",
+  "frames": 12760,
+  "inputs": "798ec9ac8e4bfe21",
   "map": "hei_00",
   "story": 23
  },
@@ -91,9 +91,9 @@
    "TTYD_GOD": "1",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "48b44db57789504f",
-  "frames": 17273,
-  "inputs": "ba40c37bc7e105ea",
+  "fingerprint": "705da985a693c2ae",
+  "frames": 17333,
+  "inputs": "0c752b480f83801c",
   "map": "nok_00",
   "story": 26
  },
@@ -106,9 +106,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "c2941df16114855b",
-  "frames": 15153,
-  "inputs": "5ab33e8295214cf9",
+  "fingerprint": "9ef65a4a6aa58f4c",
+  "frames": 15180,
+  "inputs": "3c7c1dd4df61a34e",
   "map": "hei_03",
   "story": 29
  },
@@ -122,9 +122,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "52f5eaeb3c15f88e",
-  "frames": 6900,
-  "inputs": "332cdb27317639c1",
+  "fingerprint": "01f47cab97c261e7",
+  "frames": 6967,
+  "inputs": "853b411f3bfe72e8",
   "map": "hei_05",
   "story": 30
  },
@@ -137,9 +137,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "5d4f93d91dc6f575",
-  "frames": 37298,
-  "inputs": "ca77facabfc70f5e",
+  "fingerprint": "b4c949e09a933de5",
+  "frames": 34145,
+  "inputs": "e0aae11d3f02d1a7",
   "map": "hei_10",
   "story": 32
  },
@@ -152,9 +152,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "c17ca55c047aadff",
-  "frames": 19570,
-  "inputs": "2b239732a99236fb",
+  "fingerprint": "822d72c8f78e57ff",
+  "frames": 22000,
+  "inputs": "836a0d45d5aab061",
   "map": "hei_01",
   "story": 33
  },
@@ -167,9 +167,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "5f581a6a7eb3c04d",
-  "frames": 12788,
-  "inputs": "776c4b7ffe64a816",
+  "fingerprint": "44a5b1be77f58c64",
+  "frames": 12590,
+  "inputs": "c22eb54c5590df3a",
   "map": "gon_01",
   "story": 37
  },
@@ -182,9 +182,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "b28c4f02b4b9b375",
-  "frames": 12771,
-  "inputs": "93841275a72d72bd",
+  "fingerprint": "bfa30bf2b814c8fa",
+  "frames": 12075,
+  "inputs": "f568070426861be5",
   "map": "gon_03",
   "story": 38
  },
@@ -199,7 +199,7 @@
   },
   "fingerprint": "35e903c38f176a5d",
   "frames": 4509,
-  "inputs": "03e9eb85204167c0",
+  "inputs": "244ec05c40828319",
   "map": "gon_03",
   "story": 39
  },
@@ -212,9 +212,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "4e4e4aecb7086e22",
+  "fingerprint": "30f6e539f72a2e81",
   "frames": 11106,
-  "inputs": "bb36c196c946ba85",
+  "inputs": "0715b16ee700acc9",
   "map": "gon_05",
   "story": 42
  },
@@ -227,9 +227,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "073a96a4971ae8a8",
-  "frames": 8177,
-  "inputs": "d055d213a106d561",
+  "fingerprint": "529928298892afb0",
+  "frames": 8147,
+  "inputs": "02daa778d2880ea5",
   "map": "gon_06",
   "story": 44
  },
@@ -244,7 +244,7 @@
   },
   "fingerprint": "a1efd607f0226457",
   "frames": 3469,
-  "inputs": "2bb1d466e17e8140",
+  "inputs": "7948f72d336860a7",
   "map": "gon_06",
   "story": 45
  },
@@ -257,9 +257,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "c0c2179d29864b1f",
-  "frames": 10250,
-  "inputs": "2fa668efb2e81b0f",
+  "fingerprint": "80a0daaef96a9352",
+  "frames": 10251,
+  "inputs": "1ed65083d5d699bd",
   "map": "gon_05",
   "story": 47
  },
@@ -272,9 +272,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "559a3f8f36e3679d",
-  "frames": 12016,
-  "inputs": "a6e04a0d345bc502",
+  "fingerprint": "d8e4134cf332062c",
+  "frames": 11906,
+  "inputs": "bac45da1daff7c22",
   "map": "gon_08",
   "story": 52
  },
@@ -287,9 +287,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "614832bad00f35e1",
-  "frames": 41175,
-  "inputs": "e12eaf9ad5e16b80",
+  "fingerprint": "4e286909f8bfa462",
+  "frames": 41355,
+  "inputs": "74d9340e941e99ed",
   "map": "aji_16",
   "story": 57
  },
@@ -302,9 +302,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "c889bb0239e909b6",
-  "frames": 16468,
-  "inputs": "56004616abe81abe",
+  "fingerprint": "3ddd0849d74db90a",
+  "frames": 16454,
+  "inputs": "e4a5aca6f0ef613e",
   "map": "nok_01",
   "story": 62
  },
@@ -317,9 +317,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "58c2c74cae283ecb",
-  "frames": 28064,
-  "inputs": "d18131514dad4179",
+  "fingerprint": "8faedf1a36eeb1ee",
+  "frames": 27524,
+  "inputs": "d6fdaf6ac84bea36",
   "map": "gor_02",
   "story": 65
  },
@@ -332,9 +332,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "e175ba0a90e3f7f7",
-  "frames": 13044,
-  "inputs": "7709ff307f040047",
+  "fingerprint": "163a687e015f209b",
+  "frames": 13050,
+  "inputs": "729a1b33241bc89b",
   "map": "win_06",
   "story": 71
  },
@@ -347,9 +347,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "90ec4bab49d63ba0",
-  "frames": 17860,
-  "inputs": "1264b576638fb615",
+  "fingerprint": "aded1eb997c1ca94",
+  "frames": 17854,
+  "inputs": "87993a32e4d64b31",
   "map": "win_01",
   "story": 79
  },
@@ -362,9 +362,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "1a5d808dd72f4f9a",
-  "frames": 14999,
-  "inputs": "ccee0005c01e6140",
+  "fingerprint": "81f4743d8e06a764",
+  "frames": 15653,
+  "inputs": "5d20004858675aa2",
   "map": "win_03",
   "story": 80
  },
@@ -377,9 +377,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "360d0c933a05df9a",
-  "frames": 6421,
-  "inputs": "8e9a8a63ee18b5b0",
+  "fingerprint": "d164139bb5492395",
+  "frames": 6423,
+  "inputs": "a79151d0aafed710",
   "map": "win_03",
   "story": 84
  },
@@ -392,9 +392,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "17c09dfbe22f1865",
-  "frames": 26162,
-  "inputs": "08dc7a156b3aec23",
+  "fingerprint": "fd8fbc7ac38248c5",
+  "frames": 27092,
+  "inputs": "0f9e36281ca751dd",
   "map": "win_00",
   "story": 86
  },
@@ -407,9 +407,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "c02644db4dbd9fda",
+  "fingerprint": "218d1a2f51065ed1",
   "frames": 13275,
-  "inputs": "d91ac6ceae07b914",
+  "inputs": "2bb9f1c64115c8ef",
   "map": "win_04",
   "story": 87
  },
@@ -422,9 +422,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "cf97f354b690b955",
-  "frames": 12544,
-  "inputs": "97cdf1161e5221d4",
+  "fingerprint": "d768b27d3f6e86f3",
+  "frames": 12604,
+  "inputs": "383c2851e1ef5938",
   "map": "mri_00",
   "story": 88
  },
@@ -437,9 +437,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "7de8793a0e1efad1",
+  "fingerprint": "eb497d41cec29a37",
   "frames": 8134,
-  "inputs": "6fad8a2fb648f39a",
+  "inputs": "d8f741f672d4af17",
   "map": "mri_01",
   "story": 90
  },
@@ -452,9 +452,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "51c82e60df9cb0cf",
-  "frames": 14195,
-  "inputs": "5554211e18d296be",
+  "fingerprint": "e7dee9a912e2b126",
+  "frames": 15497,
+  "inputs": "6d7e3d217ef36dc3",
   "map": "mri_03",
   "story": 94
  },
@@ -467,9 +467,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "853fefab2919c055",
+  "fingerprint": "14ed324bd33f8985",
   "frames": 7136,
-  "inputs": "24cd9097d11fcbd4",
+  "inputs": "4daee8d51a679364",
   "map": "mri_02",
   "story": 96
  },
@@ -482,9 +482,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "af0a1a7ece5b3ccf",
-  "frames": 15925,
-  "inputs": "0de5d72fd00aa3ca",
+  "fingerprint": "731fb9318075446d",
+  "frames": 16555,
+  "inputs": "71ab6d0e4ff33208",
   "map": "mri_06",
   "story": 97
  },
@@ -497,9 +497,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "053380b8e4994750",
-  "frames": 6882,
-  "inputs": "893aed28ea7b4dac",
+  "fingerprint": "987af37878242647",
+  "frames": 6876,
+  "inputs": "f3a5acd16e469213",
   "map": "mri_08",
   "story": 99
  },
@@ -512,9 +512,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "f144c2150443f250",
-  "frames": 12382,
-  "inputs": "558455ba79f6de3a",
+  "fingerprint": "9088db97dbb679cf",
+  "frames": 12664,
+  "inputs": "a18f335253d3a06d",
   "map": "mri_03",
   "story": 101
  },
@@ -527,9 +527,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "6d4fb7f00fe726b3",
-  "frames": 32560,
-  "inputs": "87ff202e7f144ada",
+  "fingerprint": "f645f25ba4f76cd4",
+  "frames": 39316,
+  "inputs": "ceb6e0adda66e101",
   "map": "mri_06",
   "story": 101
  },
@@ -542,9 +542,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "c90b9bc9e9d8713f",
-  "frames": 16497,
-  "inputs": "81e020dc491fdbaf",
+  "fingerprint": "02e46a4a63fd7c58",
+  "frames": 16713,
+  "inputs": "0a87459486b4df8d",
   "map": "mri_17",
   "story": 102
  },
@@ -559,7 +559,7 @@
   },
   "fingerprint": "214bbf63e17de1ab",
   "frames": 13408,
-  "inputs": "c2a4a7441b5524ef",
+  "inputs": "d2b22ab12f25c347",
   "map": "mri_10",
   "story": 105
  },
@@ -572,9 +572,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "b23de3313337adb7",
-  "frames": 50652,
-  "inputs": "0880e48ed6e09f61",
+  "fingerprint": "f6dffcfff721640d",
+  "frames": 47154,
+  "inputs": "2f4c61422b771ee9",
   "map": "mri_17",
   "story": 106
  },
@@ -587,9 +587,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "a7059cbe35e3b279",
-  "frames": 22053,
-  "inputs": "cfbe1b647db8aa17",
+  "fingerprint": "07d5def9a79bcd17",
+  "frames": 20824,
+  "inputs": "6fa9e6e25deb82b5",
   "map": "mri_16",
   "story": 106
  },
@@ -602,9 +602,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "a04218e6f7396ff3",
-  "frames": 8809,
-  "inputs": "d69d52eb82f014dd",
+  "fingerprint": "f1e153e483bffac7",
+  "frames": 8827,
+  "inputs": "5dc038ef6ef3fb4e",
   "map": "mri_13",
   "story": 107
  },
@@ -617,9 +617,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "5d04a177f343ccf0",
+  "fingerprint": "50dc36f7036383b5",
   "frames": 8878,
-  "inputs": "f74e27bc70e30177",
+  "inputs": "0797d56afb880aeb",
   "map": "mri_15",
   "story": 110
  },
@@ -632,9 +632,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "5ac5c3f84a03be25",
-  "frames": 21971,
-  "inputs": "ab1e7e643f17b977",
+  "fingerprint": "f426552922cca499",
+  "frames": 21875,
+  "inputs": "41417230b7618383",
   "map": "aji_16",
   "story": 113
  },
@@ -647,9 +647,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "c5a1099a8344bc61",
+  "fingerprint": "9e4c593be4f17a67",
   "frames": 16512,
-  "inputs": "2529156ab7e269a5",
+  "inputs": "325fe3aaed5d8e73",
   "map": "mri_00",
   "story": 118
  },
@@ -662,9 +662,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "d18cdb1ab9c00c4f",
-  "frames": 64419,
-  "inputs": "73ffabc3a53b9c02",
+  "fingerprint": "73786c3f5ba760da",
+  "frames": 64661,
+  "inputs": "b7d632511740b53f",
   "map": "gor_04",
   "story": 125
  },
@@ -680,7 +680,7 @@
   },
   "fingerprint": "35528da0bc0ba087",
   "frames": 29150,
-  "inputs": "99d733156b279f27",
+  "inputs": "d3ee9af87f74df29",
   "map": "tou_10",
   "story": 134
  },
@@ -694,9 +694,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "84636b712974e525",
-  "frames": 29482,
-  "inputs": "8bcdf6d93fa3285b",
+  "fingerprint": "8d00c85482d22eaa",
+  "frames": 32086,
+  "inputs": "b79455c9889f2e38",
   "map": "tou_01",
   "story": 135
  },
@@ -710,9 +710,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "6da5c3018f956b73",
-  "frames": 29765,
-  "inputs": "79c4204b2ee96ce0",
+  "fingerprint": "bd96f4bb1a81fb4a",
+  "frames": 29039,
+  "inputs": "611de5d36f0edb1e",
   "map": "tou_10",
   "story": 137
  },
@@ -726,9 +726,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "7d753cfbeae3cbb9",
-  "frames": 6287,
-  "inputs": "a0938e08e70b9932",
+  "fingerprint": "6cf20824d06e1b5d",
+  "frames": 5003,
+  "inputs": "181f4445f3f6b8bf",
   "map": "tou_10",
   "story": 137
  },
@@ -743,9 +743,9 @@
    "TTYD_GOD": "0",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "68e07046e18bf2a5",
-  "frames": 16753,
-  "inputs": "1c7f1c01e6797e20",
+  "fingerprint": "f818419f2ad3e957",
+  "frames": 18727,
+  "inputs": "f05d04cfd6adc4c0",
   "map": "tou_10",
   "story": 137
  },
@@ -760,9 +760,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "eb5e54de1d1e83ef",
+  "fingerprint": "41a4bce51a440be9",
   "frames": 11817,
-  "inputs": "c97989a061ba2011",
+  "inputs": "947dcb0e09d8929b",
   "map": "tou_08",
   "story": 138
  },
@@ -776,11 +776,12 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_KICK": "rel_tou__talk_sakaba",
    "TTYD_STORY_KICK_AFTER": "1500",
+   "TTYD_STORY_KICK_TALK": "1",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "135e8edbcca03140",
-  "frames": 23039,
-  "inputs": "7625212901e385af",
+  "fingerprint": "e9efa51bc26021b5",
+  "frames": 26081,
+  "inputs": "3a6daa2d269f09f6",
   "map": "tou_10",
   "story": 142
  },
@@ -794,9 +795,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "8dcdb997d50e70cd",
-  "frames": 3316,
-  "inputs": "04124ee1d456f593",
+  "fingerprint": "2b6c79e4faa3e737",
+  "frames": 3256,
+  "inputs": "f7bf9b19ec5b3c52",
   "map": "tou_10",
   "story": 143
  },
@@ -810,9 +811,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "68231e87b4432342",
-  "frames": 47362,
-  "inputs": "fd6eadf4faf1e63f",
+  "fingerprint": "844e07cf65a7f8af",
+  "frames": 53710,
+  "inputs": "bb3a1eaa33319199",
   "map": "tou_06",
   "story": 150
  },
@@ -826,9 +827,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "581567bfab10ae32",
+  "fingerprint": "7b74518548ed9473",
   "frames": 7125,
-  "inputs": "4af2371f14971851",
+  "inputs": "c5646fcd4bea7b0b",
   "map": "tou_06",
   "story": 152
  },
@@ -842,9 +843,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "66812c7318bfb531",
-  "frames": 20068,
-  "inputs": "5f1d6a549370e3f4",
+  "fingerprint": "1a1169427b1c33ac",
+  "frames": 21850,
+  "inputs": "e2a81fe054d50267",
   "map": "tou_08",
   "story": 153
  },
@@ -858,9 +859,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "c2234e95f6a49627",
+  "fingerprint": "c81ae2a1bbcc6dfe",
   "frames": 9482,
-  "inputs": "f5df1a9e05a59609",
+  "inputs": "7e263612afd4bb5b",
   "map": "tou_12",
   "story": 156
  },
@@ -876,7 +877,7 @@
   },
   "fingerprint": "60a93e1a2f1bb731",
   "frames": 12652,
-  "inputs": "0d5c74af146482ac",
+  "inputs": "22b0df73dab84865",
   "map": "tou_08",
   "story": 157
  },
@@ -890,9 +891,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "b265ee1caf62c43f",
-  "frames": 14292,
-  "inputs": "4906a6ae9dd61105",
+  "fingerprint": "2609abbff3e455d5",
+  "frames": 12870,
+  "inputs": "990940fc4b6b433b",
   "map": "tou_07",
   "story": 158
  },
@@ -906,9 +907,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "bb2f0383f87cd182",
+  "fingerprint": "6fbe9d67f2457a21",
   "frames": 5171,
-  "inputs": "61f40b82518032ec",
+  "inputs": "1c73860839714b43",
   "map": "tou_05",
   "story": 163
  },
@@ -922,9 +923,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "a79b8be4b316a790",
-  "frames": 19150,
-  "inputs": "ec56dea2ddf972b4",
+  "fingerprint": "bc484366e3d9ab17",
+  "frames": 21214,
+  "inputs": "11dc97b255d63017",
   "map": "aji_16",
   "story": 165
  },
@@ -937,9 +938,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "3dae160181502a4b",
-  "frames": 18965,
-  "inputs": "4c2aec370c4ca6fb",
+  "fingerprint": "aeaed8049464d530",
+  "frames": 18983,
+  "inputs": "b3f63ff2a1396453",
   "map": "tou_01",
   "story": 172
  },
@@ -952,9 +953,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "a5769dbdd781c8ca",
-  "frames": 38397,
-  "inputs": "3551a98839bbfe1a",
+  "fingerprint": "65cead3312f5e7e9",
+  "frames": 39273,
+  "inputs": "7c4a35e380d52bf2",
   "map": "tik_08",
   "story": 176
  },
@@ -967,9 +968,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "5ea0b83f311b3b89",
-  "frames": 26009,
-  "inputs": "090887656ae931cc",
+  "fingerprint": "fa8fb127b0f20a07",
+  "frames": 27802,
+  "inputs": "556f306e99f32d28",
   "map": "usu_01",
   "story": 184
  },
@@ -982,9 +983,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "7607aa5eb485721e",
-  "frames": 11214,
-  "inputs": "807a00125959465f",
+  "fingerprint": "6110f2d34929a4db",
+  "frames": 19039,
+  "inputs": "eddb6ec9fc5e23d5",
   "map": "gra_02",
   "story": 188
  },
@@ -997,9 +998,9 @@
    "TTYD_GOD_POWER": "4",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "eb641227c5a1020c",
-  "frames": 14621,
-  "inputs": "ec94b76d7e0a1bf6",
+  "fingerprint": "2f3e79ccfdad84c2",
+  "frames": 16997,
+  "inputs": "d319710f78b878d3",
   "map": "gra_06",
   "story": 193
  },
@@ -1012,9 +1013,9 @@
    "TTYD_GOD_POWER": "4",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "2fca9c02bf40203d",
-  "frames": 11842,
-  "inputs": "541eb48990fdfbfd",
+  "fingerprint": "91c4850d17cbd8d7",
+  "frames": 11216,
+  "inputs": "51ae07b0cd3d21e3",
   "map": "jin_00",
   "story": 197
  },
@@ -1027,9 +1028,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "4d94dc7220c1bd8f",
-  "frames": 16841,
-  "inputs": "061230455b570b68",
+  "fingerprint": "5e606b266743e3a0",
+  "frames": 21421,
+  "inputs": "6daebf3eeaff148b",
   "map": "jin_00",
   "story": 199
  },
@@ -1042,9 +1043,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "c604d1114251b59b",
-  "frames": 16848,
-  "inputs": "8314197dca91e78c",
+  "fingerprint": "286bb20a7b886abd",
+  "frames": 15948,
+  "inputs": "e96f5157a835ec5d",
   "map": "gra_06",
   "story": 202
  },
@@ -1057,9 +1058,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "a7d4432cb8763083",
-  "frames": 29920,
-  "inputs": "906189d79c27acd8",
+  "fingerprint": "2a0aa26b1f435654",
+  "frames": 29380,
+  "inputs": "a28884a719941603",
   "map": "usu_01",
   "story": 203
  },
@@ -1072,9 +1073,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "4bde8d75341ef5d6",
+  "fingerprint": "733a909d8849a1d8",
   "frames": 7535,
-  "inputs": "7af8b851dcc6d679",
+  "inputs": "580e0125c33e90a6",
   "map": "usu_00",
   "story": 206
  },
@@ -1088,9 +1089,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "d680ba8793e9b6d9",
-  "frames": 23577,
-  "inputs": "b064b38aa0066839",
+  "fingerprint": "ca226ea0412865ea",
+  "frames": 32389,
+  "inputs": "15d179d46155de5c",
   "map": "gra_06",
   "story": 207
  },
@@ -1104,9 +1105,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "9cb440031af7948f",
-  "frames": 23042,
-  "inputs": "1ee869f8c27d9346",
+  "fingerprint": "b9c5211e9938b3a8",
+  "frames": 23228,
+  "inputs": "4bacd0a9dcb15e5b",
   "map": "jin_08",
   "story": 209
  },
@@ -1120,9 +1121,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "b0d268b512c85ed8",
-  "frames": 16360,
-  "inputs": "a87e9d5a509002ef",
+  "fingerprint": "520d31180eb2040c",
+  "frames": 17165,
+  "inputs": "ff0cd537ec93fa5a",
   "map": "gra_03",
   "story": 209
  },
@@ -1136,9 +1137,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "f91c80707acae7d4",
-  "frames": 24376,
-  "inputs": "b28c424d77ac088f",
+  "fingerprint": "7c13037d4adc8d02",
+  "frames": 22582,
+  "inputs": "dc35fb101db70e19",
   "map": "gra_00",
   "story": 210
  },
@@ -1152,9 +1153,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "9af71658a8b6f4b0",
-  "frames": 21272,
-  "inputs": "8cb730b036f71912",
+  "fingerprint": "2284ceebdeddf112",
+  "frames": 21361,
+  "inputs": "46b4bf46d969c7fb",
   "map": "jin_00",
   "story": 210
  },
@@ -1168,9 +1169,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "6c564e575c68d69b",
-  "frames": 31010,
-  "inputs": "96cc0b4398458c5b",
+  "fingerprint": "5a603ac898910596",
+  "frames": 29042,
+  "inputs": "ecc78bf8d3e158f8",
   "map": "kpa_03",
   "story": 216
  },
@@ -1184,9 +1185,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "041b4afde310a6f1",
-  "frames": 31378,
-  "inputs": "ec59118a616d30f4",
+  "fingerprint": "60082d6207fe5f07",
+  "frames": 30550,
+  "inputs": "57bafe7f9435f03c",
   "map": "gor_02",
   "story": 222
  },
@@ -1199,9 +1200,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "29e2f1a2316813c2",
-  "frames": 39784,
-  "inputs": "3a3850640dbe747e",
+  "fingerprint": "98673746b05ddafc",
+  "frames": 39724,
+  "inputs": "a52f29d6de8355df",
   "map": "muj_00",
   "story": 232
  },
@@ -1214,9 +1215,9 @@
    "TTYD_GOD_POWER": "4",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "0eda589c4fe39451",
-  "frames": 13771,
-  "inputs": "bffc96d288ed0a67",
+  "fingerprint": "2d9d32023834201b",
+  "frames": 12822,
+  "inputs": "8908c53a3951a2fc",
   "map": "muj_03",
   "story": 233
  },
@@ -1229,9 +1230,9 @@
    "TTYD_GOD_POWER": "4",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "d2f3e46ccc498a59",
-  "frames": 7373,
-  "inputs": "9bd49c154dd8e286",
+  "fingerprint": "7ffde24b151667ca",
+  "frames": 8308,
+  "inputs": "08954e6e01fb0ab3",
   "map": "muj_04",
   "story": 233
  },
@@ -1244,9 +1245,9 @@
    "TTYD_GOD_POWER": "4",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "f9d6d6a36e0de068",
-  "frames": 18124,
-  "inputs": "d466c4675189d6e8",
+  "fingerprint": "5da10e1bdb158dcf",
+  "frames": 22666,
+  "inputs": "c16d6af52d597386",
   "map": "muj_01",
   "story": 237
  },
@@ -1259,9 +1260,9 @@
    "TTYD_GOD_POWER": "4",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "d2b6b15f03d23720",
-  "frames": 20663,
-  "inputs": "d50fe17302deeabd",
+  "fingerprint": "f6c1b3f3fc1fe58e",
+  "frames": 27347,
+  "inputs": "cc8dc325cd105263",
   "map": "muj_01",
   "story": 240
  },
@@ -1274,9 +1275,9 @@
    "TTYD_GOD_POWER": "4",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "78722cd6e307882f",
-  "frames": 17433,
-  "inputs": "c311f4681de14936",
+  "fingerprint": "315c4dec596db9f9",
+  "frames": 17313,
+  "inputs": "e1c74681d2e8d84a",
   "map": "dou_00",
   "story": 243
  },
@@ -1289,9 +1290,9 @@
    "TTYD_GOD_POWER": "4",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "0062e573c58c08de",
-  "frames": 14181,
-  "inputs": "45d2c8ccd6055274",
+  "fingerprint": "267a54da2312462c",
+  "frames": 14171,
+  "inputs": "345312f2b0bf0622",
   "map": "dou_03",
   "story": 244
  },
@@ -1304,9 +1305,9 @@
    "TTYD_GOD_POWER": "4",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "de0872f7495d4668",
-  "frames": 14915,
-  "inputs": "78e747e9f5297288",
+  "fingerprint": "5b337e4f146bb20c",
+  "frames": 15154,
+  "inputs": "05355dbdfb44338a",
   "map": "dou_05",
   "story": 245
  },
@@ -1319,9 +1320,9 @@
    "TTYD_GOD_POWER": "4",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "66399adfb8dd5f1e",
-  "frames": 20308,
-  "inputs": "54d77d3e8373b2f1",
+  "fingerprint": "4d2b055998f03d28",
+  "frames": 19390,
+  "inputs": "6b6af8aaf37ea74e",
   "map": "dou_07",
   "story": 247
  },
@@ -1334,9 +1335,9 @@
    "TTYD_GOD_POWER": "4",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "32b90170d6f81d83",
-  "frames": 7606,
-  "inputs": "0e1439e41168ec86",
+  "fingerprint": "c948ed4675dc0b49",
+  "frames": 9513,
+  "inputs": "8a58ea19b2efd284",
   "map": "dou_03",
   "story": 247
  },
@@ -1351,7 +1352,7 @@
   },
   "fingerprint": "d8d7e68f9a87ceff",
   "frames": 7631,
-  "inputs": "3899e7d6ad6aa9cd",
+  "inputs": "bfd5b37f0cba1c9e",
   "map": "dou_03",
   "story": 248
  },
@@ -1366,7 +1367,7 @@
   },
   "fingerprint": "cb7979bf08ca37a7",
   "frames": 10216,
-  "inputs": "3ae40373472e79f8",
+  "inputs": "965766d4770192fc",
   "map": "dou_11",
   "story": 249
  },
@@ -1381,7 +1382,7 @@
   },
   "fingerprint": "906513dd97a2e43f",
   "frames": 11722,
-  "inputs": "1240f77a389b4bbb",
+  "inputs": "97c5440ad8b1a8f0",
   "map": "dou_11",
   "story": 250
  },
@@ -1396,7 +1397,7 @@
   },
   "fingerprint": "064e9ef18b79c684",
   "frames": 19456,
-  "inputs": "2baeef90883205db",
+  "inputs": "276f8aaa1c083a51",
   "map": "muj_10",
   "story": 254
  },
@@ -1409,9 +1410,9 @@
    "TTYD_GOD_POWER": "4",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "aa72a37814243b66",
+  "fingerprint": "766b3bae33485870",
   "frames": 9901,
-  "inputs": "d007352e05e3075f",
+  "inputs": "95c618d71c91fdf4",
   "map": "muj_00",
   "story": 257
  },
@@ -1424,9 +1425,9 @@
    "TTYD_GOD_POWER": "4",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "f89da1535bd7500e",
-  "frames": 56776,
-  "inputs": "88f63465e9443cd2",
+  "fingerprint": "20222791ff881b12",
+  "frames": 57328,
+  "inputs": "a5eebf844caf7eda",
   "map": "gor_00",
   "story": 270
  },
@@ -1439,9 +1440,9 @@
    "TTYD_GOD_POWER": "4",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "e1ed41c96bd54fb1",
-  "frames": 20356,
-  "inputs": "44c9a75042b92825",
+  "fingerprint": "3fd05622991bb6bd",
+  "frames": 20176,
+  "inputs": "677eb5c8ba3a9019",
   "map": "gor_02",
   "story": 272
  },
@@ -1454,9 +1455,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "5267c54fd964dfe1",
-  "frames": 15245,
-  "inputs": "de35e4701c5ae1d7",
+  "fingerprint": "a2adf4b8a4ebeeec",
+  "frames": 15670,
+  "inputs": "fe723e466cd8941a",
   "map": "muj_00",
   "story": 274
  },
@@ -1469,9 +1470,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "b3a02c0f03ada734",
-  "frames": 21837,
-  "inputs": "d309916d1d886ffc",
+  "fingerprint": "94295097cc05052a",
+  "frames": 26445,
+  "inputs": "d5caa8cb64b0e648",
   "map": "muj_02",
   "story": 276
  },
@@ -1484,9 +1485,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "74157920128b893f",
-  "frames": 24784,
-  "inputs": "2f57680f5792b922",
+  "fingerprint": "87e6046c0b12fcd6",
+  "frames": 24790,
+  "inputs": "12901a2e334d524a",
   "map": "rsh_02_a",
   "story": 282
  },
@@ -1499,9 +1500,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "28277cd076948254",
+  "fingerprint": "cc8f17fc1583c7cb",
   "frames": 31706,
-  "inputs": "d1a051f4a5f8ef0e",
+  "inputs": "431262bd86e1310b",
   "map": "rsh_02_c",
   "story": 297
  },
@@ -1514,9 +1515,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "7f001dc159cc3009",
-  "frames": 17249,
-  "inputs": "d71ddb75b4d80b43",
+  "fingerprint": "558c343be775c076",
+  "frames": 17258,
+  "inputs": "fa610c8052a3f115",
   "map": "rsh_02_a",
   "story": 303
  },
@@ -1529,9 +1530,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "badcf5429c227b81",
+  "fingerprint": "bcc54186c1939b67",
   "frames": 19821,
-  "inputs": "e5ac0ab1da54229d",
+  "inputs": "f377178837440920",
   "map": "rsh_02_b",
   "story": 310
  },
@@ -1546,7 +1547,7 @@
   },
   "fingerprint": "fcde57eb0aaa449b",
   "frames": 5769,
-  "inputs": "670351770702aecd",
+  "inputs": "14dc7df3554e5ef9",
   "map": "eki_00",
   "story": 312
  },
@@ -1559,9 +1560,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "10646eef897cd7b0",
-  "frames": 16979,
-  "inputs": "628000a6e18ea486",
+  "fingerprint": "1c189470b9aa5c85",
+  "frames": 16803,
+  "inputs": "54090d84353650d3",
   "map": "hom_00",
   "story": 325
  },
@@ -1574,9 +1575,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "0cf984da7355ab70",
-  "frames": 15719,
-  "inputs": "20d81bedee0be447",
+  "fingerprint": "892e49c0c0131d68",
+  "frames": 16361,
+  "inputs": "1799cc77c04b3206",
   "map": "rsh_05_a",
   "story": 331
  },
@@ -1589,9 +1590,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "d83d7718714497a9",
-  "frames": 16594,
-  "inputs": "3fda20dcba6efe94",
+  "fingerprint": "0adae853bae9d6a1",
+  "frames": 17374,
+  "inputs": "050f04e2b926e171",
   "map": "rsh_02_a",
   "story": 334
  },
@@ -1604,9 +1605,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "63b3f66ddfdb295b",
-  "frames": 25657,
-  "inputs": "84ef82c65cf4fe9b",
+  "fingerprint": "67bb7aef8e32feb2",
+  "frames": 30457,
+  "inputs": "d069f73f2e9d5854",
   "map": "aji_16",
   "story": 340
  },
@@ -1619,9 +1620,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "9fd1ad79a815d6d0",
+  "fingerprint": "5113d29deeaa929b",
   "frames": 18412,
-  "inputs": "aeec58acbe870d89",
+  "inputs": "83628ac498f5ce93",
   "map": "gor_04",
   "story": 346
  },
@@ -1634,9 +1635,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "70ff9a669feb3969",
-  "frames": 38588,
-  "inputs": "ebcc6e96ef9ce5da",
+  "fingerprint": "6063779617752dea",
+  "frames": 39495,
+  "inputs": "54b53fd70759f7e5",
   "map": "tik_07",
   "story": 350
  },
@@ -1649,9 +1650,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "2371e23488b171e5",
-  "frames": 25468,
-  "inputs": "b26901b671682709",
+  "fingerprint": "0505f98fae67c8e4",
+  "frames": 25768,
+  "inputs": "ced3652cfce33201",
   "map": "bom_02",
   "story": 354
  },
@@ -1664,9 +1665,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "62898fa833896a54",
-  "frames": 14751,
-  "inputs": "18e80207312c16a3",
+  "fingerprint": "900f4eb1780bd267",
+  "frames": 14835,
+  "inputs": "e829a82512831c89",
   "map": "bom_02",
   "story": 354
  },
@@ -1679,9 +1680,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "aadf4d989531430a",
-  "frames": 22361,
-  "inputs": "a647d9198ecc6578",
+  "fingerprint": "19feae1825856c54",
+  "frames": 21269,
+  "inputs": "d9a433d3a59a3fda",
   "map": "moo_00",
   "story": 358
  },
@@ -1694,9 +1695,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "4886fff7216c87a5",
-  "frames": 47945,
-  "inputs": "fd2fd3e18295d191",
+  "fingerprint": "f4436a867f38ba14",
+  "frames": 43193,
+  "inputs": "996e208aa31128b7",
   "map": "aji_00",
   "story": 361
  },
@@ -1711,7 +1712,7 @@
   },
   "fingerprint": "f7dd1fa8f07ee896",
   "frames": 7181,
-  "inputs": "a48b71a663e6b3ef",
+  "inputs": "c60f77e08b37f9d6",
   "map": "aji_01",
   "story": 363
  },
@@ -1724,9 +1725,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "06faae693c788c83",
-  "frames": 20458,
-  "inputs": "e7cf6f48ac05f450",
+  "fingerprint": "586696a554bf45c1",
+  "frames": 20548,
+  "inputs": "8e441b3ea95825c1",
   "map": "aji_01",
   "story": 365
  },
@@ -1739,9 +1740,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "91c76ae8cf0c26ff",
-  "frames": 37782,
-  "inputs": "713f0a2acb37346c",
+  "fingerprint": "904dcf590acd8855",
+  "frames": 38238,
+  "inputs": "73528b61d767feab",
   "map": "aji_13",
   "story": 369
  },
@@ -1754,9 +1755,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "9a4609332a9a1d9a",
-  "frames": 24069,
-  "inputs": "3af39a8f38f86f3a",
+  "fingerprint": "658d0e51704bd50f",
+  "frames": 19501,
+  "inputs": "42d69ba1dc161611",
   "map": "aji_14",
   "story": 372
  },
@@ -1769,9 +1770,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "f1342aadf48c22dc",
+  "fingerprint": "c4c401555dfb14c1",
   "frames": 27444,
-  "inputs": "ae1d8db7caaadb61",
+  "inputs": "a218670876ada5c7",
   "map": "aji_17",
   "story": 376
  },
@@ -1786,7 +1787,7 @@
   },
   "fingerprint": "4a781f448d5e8794",
   "frames": 7235,
-  "inputs": "8384e479c3c4c224",
+  "inputs": "733c5d5ab08938d6",
   "map": "tik_00",
   "story": 378
  },
@@ -1799,9 +1800,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "617d92c6a842e109",
-  "frames": 21149,
-  "inputs": "d5f8883c52fe9619",
+  "fingerprint": "62d3aae9e75f0857",
+  "frames": 19925,
+  "inputs": "b61be4fcad1ec5db",
   "map": "las_00",
   "story": 382
  },
@@ -1815,9 +1816,9 @@
    "TTYD_PAD_UNPLUG": "2@0,3@0,4@0",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "a029aa1c1465482d",
-  "frames": 77066,
-  "inputs": "8aa71fe5051f3444",
+  "fingerprint": "40c40a8a00a1789b",
+  "frames": 58276,
+  "inputs": "8e2998f54dbafd50",
   "map": "las_05",
   "story": 385
  },
@@ -1831,9 +1832,9 @@
    "TTYD_PAD_UNPLUG": "2@0,3@0,4@0",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "a57d24e5da6b3416",
-  "frames": 30490,
-  "inputs": "2bef20595db577de",
+  "fingerprint": "3b9c7c24a28d34cf",
+  "frames": 30820,
+  "inputs": "68823229c77c7b0a",
   "map": "las_09",
   "story": 387
  },
@@ -1847,9 +1848,9 @@
    "TTYD_PAD_UNPLUG": "2@0,3@0,4@0",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "1b6eb0ddac2016a5",
-  "frames": 21640,
-  "inputs": "c28507526fd58d1d",
+  "fingerprint": "f581ed4a99748d92",
+  "frames": 20154,
+  "inputs": "803d33b27cd36d56",
   "map": "las_26",
   "story": 387
  },
@@ -1863,9 +1864,9 @@
    "TTYD_PAD_UNPLUG": "2@0,3@0,4@0",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "a53f7d928b47b054",
-  "frames": 16370,
-  "inputs": "1c7ba15a2b1dab04",
+  "fingerprint": "6927abc349dbe70f",
+  "frames": 15462,
+  "inputs": "2b015059062c12b1",
   "map": "las_09",
   "story": 388
  },
@@ -1880,7 +1881,7 @@
   },
   "fingerprint": "c142b7c1c7ae4ead",
   "frames": 11740,
-  "inputs": "c6e1d1954920f75a",
+  "inputs": "b54658507d9e5709",
   "map": "las_10",
   "story": 388
  },
@@ -1893,9 +1894,9 @@
    "TTYD_GOD_POWER": "3",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "29dd5ba3a4ef2b6c",
-  "frames": 28978,
-  "inputs": "b3c9c9d9622242ea",
+  "fingerprint": "86d5557afeff887a",
+  "frames": 28917,
+  "inputs": "ef8e95b7e27791f7",
   "map": "las_10",
   "story": 389
  },
@@ -1908,9 +1909,9 @@
    "TTYD_GOD_POWER": "3",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "d0991b0bccee8f9f",
+  "fingerprint": "d64502ff3072b375",
   "frames": 21752,
-  "inputs": "54254eb9258b080d",
+  "inputs": "bc5502e954d5319c",
   "map": "las_10",
   "story": 390
  },
@@ -1923,9 +1924,9 @@
    "TTYD_GOD_POWER": "3",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "13772e3f406e7b97",
-  "frames": 5131,
-  "inputs": "bf07684ee437494f",
+  "fingerprint": "49b1ce3c48ad1665",
+  "frames": 5132,
+  "inputs": "3d3592f887353d2b",
   "map": "las_09",
   "story": 390
  },
@@ -1939,9 +1940,9 @@
    "TTYD_PAD_UNPLUG": "2@0,3@0,4@0",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "b9bcfd79c23b6fc2",
-  "frames": 10631,
-  "inputs": "400ae40b5fe56bc8",
+  "fingerprint": "8855f41ef5ef755e",
+  "frames": 9581,
+  "inputs": "ff22f7465c398115",
   "map": "las_09",
   "story": 391
  },
@@ -1954,9 +1955,9 @@
    "TTYD_GOD_POWER": "3",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "d9fae3aeffe86537",
-  "frames": 6751,
-  "inputs": "ada9960aa4f068de",
+  "fingerprint": "63da4e47d862b29b",
+  "frames": 10382,
+  "inputs": "9e4a567d30c4f2be",
   "map": "las_19",
   "story": 392
  },
@@ -1971,7 +1972,7 @@
   },
   "fingerprint": "213b107fc54bc917",
   "frames": 1284,
-  "inputs": "4346bf52240738d3",
+  "inputs": "213097d2f4b0ae37",
   "map": "las_20",
   "story": 392
  },
@@ -1986,7 +1987,7 @@
   },
   "fingerprint": "a48b3c459fc5e091",
   "frames": 2811,
-  "inputs": "71dd60c857252350",
+  "inputs": "1bc18c825c614ba6",
   "map": "las_21",
   "story": 392
  },
@@ -1999,9 +2000,9 @@
    "TTYD_GOD_POWER": "3",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "ef1bab27a692aa66",
-  "frames": 6866,
-  "inputs": "c62a954f9e3d4a91",
+  "fingerprint": "25aabfc05ce35109",
+  "frames": 6867,
+  "inputs": "4743320fb4a090ae",
   "map": "las_23",
   "story": 392
  },
@@ -2014,9 +2015,9 @@
    "TTYD_GOD_POWER": "3",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "69ca6515e83aa88c",
-  "frames": 6872,
-  "inputs": "cebb212077af4487",
+  "fingerprint": "8214cdb02338de18",
+  "frames": 6748,
+  "inputs": "3a79f16fde6faac2",
   "map": "las_20",
   "story": 394
  },
@@ -2029,9 +2030,9 @@
    "TTYD_GOD_POWER": "3",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "579b6292aa425643",
-  "frames": 3529,
-  "inputs": "f6372687c042f52f",
+  "fingerprint": "310298804fa380c0",
+  "frames": 3728,
+  "inputs": "27ba957ad28fbd63",
   "map": "las_20",
   "story": 395
  },
@@ -2044,9 +2045,9 @@
    "TTYD_GOD_POWER": "3",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "627bf30ba3eda3d0",
-  "frames": 15393,
-  "inputs": "1e7da8aa8af1d340",
+  "fingerprint": "1110428742030678",
+  "frames": 15207,
+  "inputs": "92bb12b6034735e6",
   "map": "las_28",
   "story": 399
  },
@@ -2061,9 +2062,9 @@
    "TTYD_STORY_WATCH": "120",
    "TTYD_VERSUS_CPU_SAC": "1"
   },
-  "fingerprint": "8be2ba39c0904128",
-  "frames": 54690,
-  "inputs": "bc0b83def2096503",
+  "fingerprint": "41677a755cc75c5c",
+  "frames": 40170,
+  "inputs": "341ae38b975d2af0",
   "map": "las_28",
   "story": 400
  },
@@ -2077,9 +2078,9 @@
    "TTYD_PAD_UNPLUG": "2@0,3@0,4@0",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "af160ad7e712d8de",
-  "frames": 52532,
-  "inputs": "65223f689db3cf5a",
+  "fingerprint": "55b3bee69b7fd1c2",
+  "frames": 51728,
+  "inputs": "53639f95f77283f2",
   "map": "gor_11",
   "story": 402
  },
@@ -2092,9 +2093,9 @@
    "TTYD_GOD_POWER": "2",
    "TTYD_STORY_WATCH": "120"
   },
-  "fingerprint": "6cc1017b7d7a4054",
+  "fingerprint": "a28cfe8f7404be82",
   "frames": 37940,
-  "inputs": "54a4dd63344591b2",
+  "inputs": "6cba3c9969e1122c",
   "map": "gor_00",
   "story": 405
  }

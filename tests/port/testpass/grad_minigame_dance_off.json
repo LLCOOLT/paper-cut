@@ -1,0 +1,54 @@
+{
+ "desc": "Peach's dance speed at 100% (off, the default): Peach's waltz with TEC (aji_17, story 113, the way in as remake2d_dance_off) danced prompt by prompt: the game's own speed all through, no minigame line",
+ "groups": [
+  "grad_minigames",
+  "grad_minigame_dance",
+  "minigame_assist"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_MAP": "aji_16",
+  "TTYD_STORY": "113",
+  "TTYD_PARTY": "0",
+  "TTYD_AUTO_TEXT": "1"
+ },
+ "settings": {
+  "background_input": 1,
+  "minigame_dance_speed": 0,
+  "slow_speed": 0
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control a 3000",
+  "walk_to e_bero 900               # aji_01's hall (w_bero_5)",
+  "press_until_control a 3000",
+  "walk_to 950 0 900                # east, past x 900: the east door opens",
+  "press_until_control a 3000",
+  "walk_to e_bero_5 900             # aji_17: TEC's room",
+  "wait_map aji_17 900",
+  "until map ready 600",
+  "dance 2400 for                   # TEC's talk, then the waltz's prompts pressed",
+  "shot dance_mid",
+  "end"
+ ],
+ "expect_shots": [
+  "dance_mid"
+ ],
+ "log_must": [
+  "^\\[input\\] frame \\d+: dance starts\\s*$",
+  "^\\[input\\] frame \\d+: dance prompt 3: [abx]\\s*$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "^\\[minigame\\]",
+  "^\\[speed\\] slow speed [1-9]\\d%$",
+  "STUCK",
+  "OSPanic"
+ ],
+ "timeout": 600
+}

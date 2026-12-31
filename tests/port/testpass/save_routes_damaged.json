@@ -1,0 +1,24 @@
+{
+ "desc": "The exported file with its records damaged, cut short, or saying a made-up size: the save comes in whole, the records are refused and said so, and none of the other save's stay attached",
+ "groups": [
+  "saves",
+  "records",
+  "save_routes"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "tool": [
+  "save_routes.py",
+  "damaged",
+  "--build",
+  "{aurora}",
+  "--out",
+  "{out}/devices"
+ ],
+ "log_must": [
+  "^save_routes: OK"
+ ],
+ "timeout": 900
+}

@@ -1,0 +1,97 @@
+{
+ "desc": "Roguelike online, co-op, and the guest's copy of the adventure: the host's run goes on for longer than the three minutes a copy is sent every, and through new rooms, and no copy goes to the guest in it (its Mario and pouch are the run's, and the guest's copy is written over); the first one after it is sent at once, with the file's own. A guest is told that nobody comes after the host while it runs, and in a battle of it the host's Pass the room is refused: the guest would host the run's Mario",
+ "groups": [
+  "mpparty",
+  "online"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_gen": [
+  {
+   "script": "tools/port/mp_card.py",
+   "dest": "start.gci",
+   "args": [
+    "tests/port/full_run/checkpoints/{version}/03_sewers.sav",
+    "--region",
+    "{version}",
+    "--card"
+   ]
+  }
+ ],
+ "env": {
+  "TTYD_RESULTS_PICK": "leave",
+  "TTYD_LOAD_SAVE": "{out}/user/start.gci",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_AUTO_BATTLE_TURNS": 200,
+  "TTYD_GOD": "1",
+  "TTYD_GOD_POWER": "10",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_STORY_WATCH": "1200",
+  "TTYD_LABS": "all",
+  "TTYD_SET_lab_succession": "1",
+  "TTYD_SET_lab_handoff": "1"
+ },
+ "online": {
+  "link": "relay",
+  "players": [
+   {
+    "role": "host",
+    "backend": "offscreen",
+    "input": [
+     "wait_seq 2 3000",
+     "press_until_control a 3000",
+     "wait_peer coop 6000",
+     "wait_seq 4 12000",
+     "online handoff 2",
+     "wait 24000",
+     "where coop 600",
+     "wait 600"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_ROGUE_NET": "coop,4243,6,1",
+     "TTYD_ROGUE_PICK": "60"
+    },
+    "log_must": [
+     "\\[roguenet\\] test: coop run asked",
+     "\\[input\\] online handoff 2: Not while another mode runs\\.",
+     "co-op: the host's save to the guests for their copies",
+     "succession: player 2 told that nobody comes after this host for now",
+     "(?s)\\[rogue\\] run over: won on floor 6 of 6.*co-op: the host's save to the guests for their copies"
+    ],
+    "log_must_not": [
+     "(?s)\\[rogue\\] floor 2 of 6(?:(?!\\[rogue\\] run over).)*co-op: the host's save to the guests",
+     "handoff: the save and the room offered"
+    ]
+   },
+   {
+    "role": "guest",
+    "backend": "offscreen",
+    "input": [
+     "wait_seq 2 3000",
+     "wait_peer here 6000",
+     "wait 24000",
+     "where coop 600",
+     "wait 600"
+    ],
+    "env": {
+     "TTYD_SYNC_AT": 400
+    },
+    "log_must": [
+     "\\[roguenet\\] following the host's run: seed 4243",
+     "\\[roguenet\\] the host's run is over here \\(won\\): this game's pouch back"
+    ]
+   }
+  ],
+  "check": {
+   "same_where": true
+  }
+ },
+ "log_must_not": [
+  "\\[rogue\\] run over: (lost|left)"
+ ],
+ "timeout": 1500
+}

@@ -1,5 +1,5 @@
 {
- "desc": "PM64 Attack FX B alone, its ROM linked and no PM64 setting touched (PM64 badges at its default, Off): every hit is SLIDE_WHISTLE_OUT, heard in the mix, jumps and hammers",
+ "desc": "PM64 Attack FX B alone, its ROM linked and no PM64 setting touched (PM64 badges at its default, Off): every hit is BADGE_FX_WHISTLE, heard in the mix, jumps and hammers",
  "groups": [
   "audio",
   "audio_oracle",
@@ -28,7 +28,7 @@
   "TTYD_BADGES": "0x1A1",
   "TTYD_EXIT_FRAMES": 13000,
   "TTYD_PM64_ROM": "{pm64rom}",
-  "TTYD_PM64_SFX_DUMP": "{out}|LIFE_SHROOM_CHIME,SLIDE_WHISTLE_OUT,HIT_WHACKA,PLANTS_BELL,YOSHI"
+  "TTYD_PM64_SFX_DUMP": "{out}|BADGE_FX_CHIME,BADGE_FX_WHISTLE,BADGE_FX_BUMP,BADGE_FX_BELL,BADGE_FX_YOSHI"
  },
  "settings": {
   "music_volume": 0,
@@ -56,7 +56,7 @@
   "attack_fx": {
    "min_hits": 12,
    "heard": {
-    "SLIDE_WHISTLE_OUT": 12
+    "BADGE_FX_WHISTLE": 12
    },
    "only": true,
    "moves": true

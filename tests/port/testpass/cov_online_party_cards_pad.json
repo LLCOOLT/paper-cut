@@ -97,7 +97,8 @@
      "dev ifnot orow=Party_and_more... then pad 1 down 4",
      "dev wait 12",
      "dev expect orow=Party_and_more...",
-     "wait 40",
+     "dev pad 1 confirm 4",
+     "dev wait 60",
      "dev ifnot orow=Party... then pad 1 down 4",
      "dev wait 12",
      "dev ifnot orow=Party... then pad 1 down 4",
@@ -241,7 +242,7 @@
  "clip": {
   "from": "@clip_start",
   "to": "@clip_end",
-  "frames": 3000,
+  "frames": 4200,
   "step": 10,
   "feature": "Party games online",
   "shows": "Party... > Tattle-card duel picture > both draft and play to the duel's result"

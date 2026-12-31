@@ -16,10 +16,11 @@ static int sStory, sFails;
 SequenceType seqGetSeq(void) { return sSeq; }
 s32 swStoryPeek(void) { return sStory; }
 static int sRoom, sWorld, sReplay; /* an online room open; the host's world here; 1 recording, 2 playing a replay */
+void portWarpFromSaved(void) {}
 int portStateSyncOn(void) { return sRoom; }
 int portStateSyncCopyHeld(void) { return sWorld; }
 int portReplayActive(void) { return sReplay != 0; }
-int portReplayPlaying(void) { return sReplay == 2; }
+int portReplayApart(void) { return sReplay == 2; }
 int portTitleTempFile(void) { return 0; }
 /* what a load is (practice_pc.c, warp_pc.c), and the slots' blocks (cardsave_pc.c) */
 static int sLoads, sTaint, sRead, sRecords;
@@ -48,6 +49,10 @@ int portCardBlockId(const char* block, char* out, int size) {
     return snprintf(out, (size_t)size, "%.*s", at != NULL ? (int)strcspn(at + 4, "\n") : 0, at != NULL ? at + 4 : "");
 }
 int portCardSlotId(int slot, char* out, int size) { return portCardBlockId(portCardSlotExtra(slot), out, size); }
+/* the shared storage's part of a state (shared_storage_pc.c; the save checker's orders play it) */
+static int sStored;
+void portSharedStorageStateTake(PortSharedStorageState* s, unsigned file) { s->boxCount = (int)file; }
+void portSharedStorageStatePut(const PortSharedStorageState* s, unsigned file) { sStored += s->boxCount == (int)file; }
 static int recordsLoad(int slot) {
     sRecords = slot;
     return 0;
@@ -444,6 +449,7 @@ int main(void) {
         portPracticeFileLoaded();
         portFilePlayTake(&own);
         check("a state of the file played now: nothing to do", portFilePlayPut(&own, &own), 0);
+        check("  but its part in the shared storage", sStored, 1);
         portCardSlotExtraSet(3, "pcx1\nid=other");
         portFileInPlayCopy(PORT_FILE_BORROWS);
         portPracticeFileLoaded();
@@ -453,6 +459,7 @@ int main(void) {
         check("  under its own id", strcmp(portCardSlotExtra(3), "pcx1\nid=own4"), 0);
         check("  that file's settings from here on", sRead, 3);
         check("  and nothing saves by itself", sTaint, 1);
+        check("  its part in the shared storage", sStored, 2);
         portFilePlayTake(&now);
         check("the warp's over the real one", portFilePlayPut(&warp, &now), 1);
         check("  borrowed", portFileCopy(), PORT_FILE_BORROWS);

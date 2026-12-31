@@ -902,10 +902,10 @@ SPOTS = {
     "spm Francis": (-290, -320), "spm Mr. L": (-270, -150), "spm Bonechill": (-550, -130), "spm Bleck": (-210, -370),
     "spm spot 1": (-200, -90), "spm spot 2": (-310, -230),
     # (the Koopa Bros.' one figure for both their fights: their rematch's row never stands)
-    "pm64 Jr. Troopa": (270, -150), "pm64 Koopa Bros.": (360, -90), "pm64 Tubba Blubba": (530, -210),
-    "pm64 Tutankoopa": (550, -120), "pm64 Lava Piranha": (310, -250), "pm64 General Guy": (200, -80),
-    "pm64 Huff N. Puff": (430, -340), "pm64 Bowser": (260, -390), "pm64 Crystal King": (380, -190),
-    "pm64 Kammy Koopa": (450, -130),
+    "pm64 Jr. Troopa": (270, -150), "pm64 Koopa Bros.": (370, -90), "pm64 Tubba Blubba": (530, -220),
+    "pm64 Tutankoopa": (550, -120), "pm64 Lava Piranha": (240, -300), "pm64 General Guy": (190, -80),
+    "pm64 Huff N. Puff": (450, -360), "pm64 Bowser": (234, -490), "pm64 Crystal King": (380, -180),
+    "pm64 Kammy Koopa": (450, -130), "pm64 Goomba King": (340, -270),
     # (ss_bosses_aurora.c kBoss / kSpots: Sticker Star's bosses)
     "ss Goomba": (-140, -570), "ss Pokey": (-230, -550), "ss Blooper": (-280, -480), "ss Petey": (-10, -580),
     "ss Blizzard": (130, -490), "ss Kamek": (-150, -480), "ss Jr.": (-70, -520), "ss Bowser": (60, -530),
@@ -941,7 +941,7 @@ HIDE_MAX = 0.2  # of a Sticker Star boss's head another may cover (view_check)
 WIDE = {
     "pm64 Jr. Troopa": 25, "pm64 Koopa Bros.": 34, "pm64 Huff N. Puff": 162, "pm64 Tutankoopa": 38,
     "pm64 Tubba Blubba": 100, "pm64 Lava Piranha": 64, "pm64 General Guy": 28,
-    "pm64 Crystal King": 57, "pm64 Kammy Koopa": 77, "pm64 Bowser": 149,
+    "pm64 Crystal King": 57, "pm64 Goomba King": 92, "pm64 Kammy Koopa": 77, "pm64 Bowser": 149,
     "spm O'Chunks": 46, "spm Mimi": 25, "spm Dimentio": 27, "spm Fracktail": 170, "spm Francis": 79, "spm Mr. L": 25,
     "spm Bonechill": 50, "spm Bleck": 33,
     "ss Goomba": 38, "ss Pokey": 25, "ss Blooper": 102, "ss Petey": 40, "ss Blizzard": 27, "ss Kamek": 25, "ss Jr.": 26,
@@ -952,7 +952,7 @@ BOX = {
     "pm64 Jr. Troopa": (25, 38), "pm64 Koopa Bros.": (34, 42), "pm64 Huff N. Puff": (162, 175),
     "pm64 Tutankoopa": (38, 56), "pm64 Tubba Blubba": (100, 120), "pm64 Lava Piranha": (64, 80),
     "pm64 General Guy": (28, 55), "pm64 Crystal King": (57, 70),
-    "pm64 Kammy Koopa": (77, 55), "pm64 Bowser": (149, 150),
+    "pm64 Kammy Koopa": (77, 55), "pm64 Bowser": (149, 150), "pm64 Goomba King": (92, 112),
     "spm O'Chunks": (75, 88), "spm Mimi": (25, 35), "spm Dimentio": (40, 57), "spm Fracktail": (120, 130),
     "spm Francis": (79, 45), "spm Mr. L": (30, 42), "spm Bonechill": (90, 100), "spm Bleck": (40, 60),
     **SS_SIZE,

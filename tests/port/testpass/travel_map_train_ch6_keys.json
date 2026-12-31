@@ -1,5 +1,5 @@
 {
- "desc": "The Journal's map after chapter 6 (story 346): Poshley Heights' room shows 'The Excess Express' in its hint (the ride shown, the game's name), then picked: {A} on the room, {A} on its way, and the trip rides the train (pik_00 'resha', the car, the platform). Stills: the area, the ways, the ride's arrival",
+ "desc": "The Journal's map after chapter 6 (story 346): Poshley Heights' room picked, {A} on the room, {A} on its way, and Mario stands there at once: a plain trip, its hint without the train (it was the train's whole arrival until 0.7.2). Stills: the area, the ways, the arrival",
  "groups": [
   "travel",
   "travel_gate",
@@ -52,7 +52,7 @@
   "dev wait 40",
   "wait 300",
   "shot t03_ride",
-  "wait 2400",
+  "wait 300",
   "where",
   "end"
  ],
@@ -63,16 +63,15 @@
  ],
  "log_must": [
   "^\\[warpmap\\] area pik \\(",
-  "^\\[warpmap\\] ride shown: The Excess Express\\. ",
-  "^\\[travel\\] ride: The Excess Express, to Poshley Heights",
-  "^\\[travel\\] trip: pik_00 resha",
-  "^\\[travel\\] ride: arrived \\(rsh_02_a\\), on to pik_00 n_bero",
-  "^\\[input\\] where: map 'pik_00'"
+  "^\\[input\\] where: map 'pik_00'",
+  "^\\[travel\\] trip: pik_00 ",
+  "^\\[travel\\] the train: at Poshley Heights"
  ],
  "log_must_not": [
   "OSPanic",
   "^\\[travel\\] (refused|dropped)",
-  "ride: dropped"
+  "ride: dropped",
+  "ride shown|resha"
  ],
  "timeout": 600
 }

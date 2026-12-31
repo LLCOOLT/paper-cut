@@ -1,0 +1,43 @@
+{
+ "groups": [
+  "saves",
+  "player_reports",
+  "release"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "settings": {
+  "skip_intro": 1
+ },
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 20000
+ },
+ "timeout": 240,
+ "desc": "The same with no backup to put back: the empty file is moved to Kept saves, the game makes a new card file and a new game can be started and saved",
+ "user_gen": [
+  {
+   "script": "tools/port/achv_record.py",
+   "args": [],
+   "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+  }
+ ],
+ "input": [
+  "wait_seq 1 4800",
+  "wait 200",
+  "press_until_seq start 6 4800",
+  "wait 600",
+  "shot files",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "^\\[saves\\] mend: 01-G8ME-mariost_save_file\\.gci is damaged \\(0 bytes\\), no backup: moved to ",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "Failed to read GCI"
+ ]
+}

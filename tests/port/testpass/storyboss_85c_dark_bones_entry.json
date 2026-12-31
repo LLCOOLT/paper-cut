@@ -26,13 +26,13 @@
  ],
  "env": {
   "TTYD_HANDS": 1,
-  "TTYD_P1_PRESS": "a@ac,left+full@acstart..zone",
+  "TTYD_P1_PRESS": "a@ac,left+full@acstart..zone,a@zone+2,a+mash@acstart~125..pm64",
   "TTYD_AUTO_TEXT": 1,
   "TTYD_STORY_WATCH": 120,
   "TTYD_AUTO_BATTLE_TURNS": 120,
   "TTYD_AUTO_BATTLE_FRAMES": 7200,
   "TTYD_HANDS_GUARD": 1,
-  "TTYD_HANDS_GUARD_PCT": 70,
+  "TTYD_HANDS_GUARD_PCT": 85,
   "TTYD_HANDS_HEAL": 30,
   "TTYD_PAD_UNPLUG": "2@0,3@0,4@0",
   "TTYD_AUTO_CHOICE": "pc_cj_rows:1",
@@ -67,14 +67,5 @@
   "max_mb": 12,
   "feature": "The story: Dark Bones (the entry)",
   "shows": "Dark Bones's fight from its first frame: the entry, the boss's intro, up to Mario's first command menu"
- },
- "expected_fail": {
-  "by": "the hands' tactics",
-  "why": "a Game Over on las_02, before Dark Bones",
-  "match": [
-   "^exit 7$",
-   "^log lacks /",
-   "^clip: "
-  ]
  }
 }

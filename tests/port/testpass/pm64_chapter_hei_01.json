@@ -1,0 +1,53 @@
+{
+ "desc": "Paper Mario 64 bosses in their own chapters: after the story, Petal Meadows' second meadow (hei_01, chapter 1) has the Goomba King waiting; the placement check: his ground leaves every way through the room open, no entrance or NPC beside it, not in the floor or over nothing",
+ "groups": [
+  "pm64",
+  "pm64_story",
+  "pm64_chapter",
+  "pm64_placement"
+ ],
+ "versions": [
+  "us"
+ ],
+ "settings": {
+  "pm64_partners": 1,
+  "pm64_join": 1,
+  "pm64_bosses": 1
+ },
+ "env": {
+  "TTYD_PM64_ROM": "{pm64rom}",
+  "TTYD_PM64_LOG": 1,
+  "TTYD_PM64_PLACEMENT": 14,
+  "TTYD_MAP": "hei_01",
+  "TTYD_STORY": 405,
+  "TTYD_PARTY": "1,2,3,4,5,6,7",
+  "TTYD_EXIT_FRAMES": 2500
+ },
+ "input": [
+  "wait 600",
+  "shot room",
+  "goto 240 0 160",
+  "wait 30",
+  "until still 300",
+  "hold right 3",
+  "wait 20",
+  "shot boss",
+  "where",
+  "end"
+ ],
+ "expect_shots": [
+  "room",
+  "boss"
+ ],
+ "log_must": [
+  "\\[pm64\\] story boss: Goomba King waits in hei_01",
+  "\\[pm64\\] placement: Goomba King in hei_01"
+ ],
+ "log_must_not": [
+  "\\[pm64\\] placement problem",
+  "\\[pm64\\] host model shown",
+  "no floor at"
+ ],
+ "new": true,
+ "timeout": 300
+}

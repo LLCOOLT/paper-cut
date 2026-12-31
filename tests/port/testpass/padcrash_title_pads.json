@@ -23,7 +23,8 @@
   "device 2 detach",
   "wait 60",
   "shot padcrash_title_after",
-  "wait 30"
+  "wait 30",
+  "end"
  ],
  "log_must": [
   "\\[pads\\] controller added: '.*' \\(instance \\d+\\) in port \\d, 2 connected",
@@ -31,6 +32,5 @@
  ],
  "log_must_not": ["\\*\\*\\* crash", "\\[pads\\] script: .*(can't|no virtual)"],
  "expect_shots": ["padcrash_title_after"],
- "exit": "any",
  "timeout": 300
 }

@@ -1,0 +1,83 @@
+{
+ "desc": "Remake rooms with the GameCube's characters: Gold worn in a battle: once Mario's turn is over he is grey by his gold paper's own shades, not his plain picture's",
+ "groups": [
+  "rmblook",
+  "remake_look",
+  "shadow_look"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_from": "remake2d_prepare",
+ "env": {
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOD": "1",
+  "TTYD_WINDOW_SIZE": "1280x720",
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_REMAKE_MODEL_LOG": "1",
+  "TTYD_REMAKE_UNITLOOK_LOG": "1",
+  "TTYD_MAP": "hei_00",
+  "TTYD_GOLD_GRANT": "1"
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "widescreen": 1,
+  "remake_look": 4,
+  "gold_look": 1,
+  "remake_rooms": 2,
+  "remake_levels_060": 1,
+  "remake_c_people": 0,
+  "remake_c_enemies": 0,
+  "playable_luigi": 0
+ },
+ "input": [
+  "press_until_control b 1500",
+  "wait 30",
+  "battle 4",
+  "until battle menu mario 3000",
+  "foe_hp 99",
+  "wait 30",
+  "shot before",
+  "press a",
+  "wait 30",
+  "press a",
+  "wait 30",
+  "press a",
+  "until battle menu partner 1500",
+  "shot turn_over",
+  "wait 30",
+  "shot grey",
+  "wait 90 # (all the way down)",
+  "shot grey_late",
+  "wait 10",
+  "end"
+ ],
+ "expect_shots": [
+  "before",
+  "grey_late"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[unitlook\\] fighter \\d+ kind 222: grey",
+  "^\\[unitlook\\] a GameCube-made fighter's picture in the Wardrobe's colours in grey"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 600,
+ "clip": {
+  "from": "@turn_over",
+  "to": "@grey_late",
+  "step": 2,
+  "feature": "Gold look, turn over",
+  "shows": "gold Mario, then grey in the same shades"
+ }
+}

@@ -1,0 +1,56 @@
+{
+ "desc": "The Pit in co-op left on floor 100 with Bonetail not beaten (moved there by its word): the run says floor 100 and isn't the bottom reached. Before, a run lost or left there won, with its time as the best",
+ "groups": [
+  "way_back",
+  "modes"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_MODERUN_PITCOOP": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_MODERUN": "1",
+  "TTYD_RESULTS_PICK": "leave",
+  "TTYD_EXIT_FRAMES": 12000
+ },
+ "settings": {
+  "achievements": 1,
+  "skip_scenes": 1,
+  "skip_any_scene": 1,
+  "battle_speed": 2,
+  "background_input": 1
+ },
+ "input": [
+  "wait_map jon_00 3000",
+  "wait 120",
+  "where gsw 1321",
+  "gsw 1321 99",
+  "wait_map gor_01 3000",
+  "press_until_control a 3000",
+  "wait 60",
+  "where",
+  "where gsw 1321",
+  "end"
+ ],
+ "log_must": [
+  "^\\[pit\\] co-op run from gor_01",
+  "^\\[moderun\\] Pit in co-op: floor 100 reached",
+  "^\\[pit\\] co-op run over at floor 100, \\d+ ms$",
+  "^\\[results\\] pit_coop: left, ",
+  "^\\[input\\] where: map 'gor_01'[\\s\\S]*\\[input\\] where gsw .*\\(1321\\) = 0$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\bassert",
+  "\\[input\\] (FAIL|STUCK)",
+  "\\[moderun\\] leave refused",
+  "^\\[results\\] pit_coop: (won|.*new best)",
+  "tickets \\(pit, \\w+ floor100\\)"
+ ],
+ "timeout": 300
+}

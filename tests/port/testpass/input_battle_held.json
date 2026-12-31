@@ -1,0 +1,36 @@
+{
+ "desc": "An input script's press_until_control in a battle nobody fights (a row that ran into an enemy, its key one that picks nothing, no auto-battle): the battle's frames don't count against the step's MAX, but the step gives up after 18000 of them with a line that says so, exit 5. Before, it held its game until the row's timeout (notice_behind_off, 40 minutes)",
+ "groups": [
+  "input"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "headless",
+ "env": {
+  "TTYD_MAP": "tik_01",
+  "TTYD_STORY": 405,
+  "TTYD_PARTY": "1"
+ },
+ "input": [
+  "wait 160",
+  "battle 25",
+  "wait_seq 4 900",
+  "press_until_control b 900",
+  "end"
+ ],
+ "exit": [
+  5
+ ],
+ "allow_failures": [
+  "input"
+ ],
+ "log_must": [
+  "^\\[input\\] FAIL: press_until_control b 900 +not reached: one battle nobody fights held it 18000 frames \\(map 'tik_01'\\)"
+ ],
+ "log_must_not": [
+  "^\\[input\\] end"
+ ],
+ "timeout": 300
+}

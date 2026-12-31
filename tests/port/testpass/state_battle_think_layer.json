@@ -1,0 +1,58 @@
+{
+ "groups": [
+  "save_states",
+  "remake_music"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "timeout": 400,
+ "input": [
+  "wait 150",
+  "battle 4",
+  "wait_seq 4 1500",
+  "wait_command mario 3600",
+  "wait 300",
+  "state save 2",
+  "wait 30",
+  "foe_hp 1",
+  "wait_seq 2 12000",
+  "until still 900",
+  "state load 2",
+  "wait_seq 4 600",
+  "wait_command mario 900",
+  "wait 300",
+  "end"
+ ],
+ "desc": "The remake's battle music after a save state: a state saved in a fight with its Think layer in, the fight won, the state loaded: the music is opened again with its Think layer, which comes in at the menu as before (it stayed out until the next fight)",
+ "settings": {
+  "remake_music": 1
+ },
+ "env": {
+  "TTYD_MAP": "hei_00",
+  "TTYD_LABS": "remake_music",
+  "TTYD_REMAKE_MUSIC_DIR": "{remakedir}",
+  "TTYD_MUSIC_LOG": "1",
+  "TTYD_MUSIC_THINK_MS": "0,0",
+  "TTYD_MUSIC_THINK_PRESS": "0",
+  "TTYD_EXIT_FRAMES": "20000",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_AUTO_BATTLE_HOLD": "900",
+  "TTYD_GOD": "1"
+ },
+ "log_must": [
+  "^\\[input\\] end$",
+  "^\\[savestate\\] Loaded state 2 ",
+  "(?s)its Think layer comes in at its frame.*\\[savestate\\] Loaded state 2 .*\\[music\\] channel \\d restored: .*its Think layer comes in at its frame"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ]
+}

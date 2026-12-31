@@ -18,7 +18,7 @@
   "TTYD_AUTO_BATTLE_TURNS": 200,
   "TTYD_GOD": 1,
   "TTYD_GOD_POWER": 10,
-  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_EXIT_FRAMES": 30000,
   "TTYD_LABS": "online_party"
  },
  "settings": {
@@ -97,7 +97,8 @@
      "dev ifnot orow=Party_and_more... then pad 1 down 4",
      "dev wait 12",
      "dev expect orow=Party_and_more...",
-     "wait 40",
+     "dev pad 1 confirm 4",
+     "dev wait 60",
      "dev ifnot orow=Party... then pad 1 down 4",
      "dev wait 12",
      "dev ifnot orow=Party... then pad 1 down 4",
@@ -166,7 +167,7 @@
      "wait 60",
      "shot host_back",
      "shot clip_end",
-     "wait 600"
+     "wait 4200 # (a lost player's seat is kept 10 s: free, and their leaving said, after it)"
     ],
     "log_must": [
      "^\\[together\\] pick 14 \\(Tattle-card duel\\), arg -?\\d+, sent",
@@ -237,7 +238,7 @@
  "clip": {
   "from": "@clip_start",
   "to": "@clip_end",
-  "frames": 12000,
+  "frames": 13200,
   "step": 30,
   "feature": "Party games online",
   "shows": "Tattle-card duel picked from the pictures, the guest's connection lost, the host back to the adventure"

@@ -3,6 +3,8 @@
 Linux: in the container, tools/port/linux-release.Dockerfile):
 
   linux_packages.py ZIP OUTDIR
+  linux_packages.py --check    (ctest linux_packages_check) the desktop entry, and that the Flatpak's permissions name
+                               each service of the system bus the port asks
 
   Paper_Cut-<version>-x86_64.AppImage   one file to run (appimagetool), named
                                         as the AppImage catalog has it
@@ -44,7 +46,8 @@ build-finish, so no Flatpak runtime is needed to make it: the metadata names
 the runtime (org.freedesktop.Platform) and the sandbox's permissions. Those
 are the whole file system (disc images and a sync folder can be anywhere,
 an SD card on a Steam Deck included), every device (controllers, the GPU),
-the display, sound, and the network (the update check)."""
+the display, sound, the network (the update check), and the system's login
+service (Save before sleep)."""
 import calendar
 import os
 import platform
@@ -82,7 +85,12 @@ shared=network;ipc;
 sockets=x11;wayland;pulseaudio;
 devices=all;
 filesystems=host;
+
+[System Bus Policy]
+org.freedesktop.login1=talk
 """
+# (login1: Save before sleep hears there that the system is about to sleep, sleep_save.cpp. A Flatpak reaches no name on
+# the system bus but those named here)
 
 
 def appimage_file(version, arch):
@@ -331,6 +339,26 @@ def appimage(zpath, outdir, version, arch, work, top):
     return made
 
 
+def check_system_bus():
+    """Each service of the system bus the port's sources ask (gdbus --system --dest NAME) is in the Flatpak's
+    permissions: without it the call fails in the sandbox, and only there."""
+    policy = re.search(r"^\[System Bus Policy\]\n((?:[^\[\n].*\n)*)", FLATPAK_METADATA, re.M)
+    allowed = set(re.findall(r"^([\w.]+)=(?:talk|own)$", policy[1] if policy else "", re.M))
+    asked = {}
+    for folder in ("port/settings", "port/src"):
+        for at, _, names in os.walk(os.path.join(ROOT, folder)):
+            for name in names:
+                if name.endswith((".c", ".cpp", ".h")):
+                    with open(os.path.join(at, name), encoding="utf-8", errors="replace") as f:
+                        for bus in re.findall(r"--system\b[^\n]*?--dest[ =\", ]+([\w.]+)", f.read()):
+                            asked[bus] = name
+    missing = sorted(f"{bus} ({name})" for bus, name in asked.items() if bus not in allowed)
+    if missing or not asked:
+        sys.exit("linux_packages: the Flatpak's permissions ([System Bus Policy]) don't name " +
+                 (", ".join(missing) or "anything the sources ask: this check has lost its source"))
+    print(f"linux_packages: the Flatpak may talk to {', '.join(sorted(asked))}")
+
+
 def flatpak(zpath, outdir, top, work, arch="x86_64"):
     """the Flatpak bundle, for the zip's architecture (x86_64, aarch64: the runtime, the export and the entry)"""
     tool = shutil.which("flatpak")
@@ -397,6 +425,10 @@ def tarball(zpath, outdir, top):
 
 
 def main():
+    if sys.argv[1:] == ["--check"]:
+        check_desktop_entry(os.path.join(ROOT, "port", "linux", f"{APP_ID}.desktop"))
+        check_system_bus()
+        return 0
     if len(sys.argv) != 3:
         sys.exit(__doc__)
     zpath, outdir = sys.argv[1], os.path.abspath(sys.argv[2])
@@ -406,6 +438,7 @@ def main():
         sys.exit(f"linux_packages: {top}.zip isn't papercut-<version>-linux-<x64|arm64>.zip")
     version, arch = m.group(1), ARCHES[m.group(2)]
     check_desktop_entry(os.path.join(ROOT, "port", "linux", f"{APP_ID}.desktop"))
+    check_system_bus()
     work = os.path.join(outdir, f"_{top}_linux")
     shutil.rmtree(work, ignore_errors=True)
     builds = os.path.join(work, "check")

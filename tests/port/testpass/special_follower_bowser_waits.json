@@ -40,7 +40,7 @@
   "^\\[special\\] the guest \\(member 10\\) waits at home",
   "^\\[special\\] trip: Bowser's Castle",
   "^\\[input\\] where: map 'kpa_01'",
-  "^\\[special\\] partner 10 called back",
+  "^\\[walkers\\] the visit over: follower 0, 10 before it",
   "^\\[special\\] home: save words as before the visit",
   "^\\[input\\] where: map 'gor_01'.*story 405, sequence 2, control 1,"
  ],

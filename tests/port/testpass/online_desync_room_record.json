@@ -1,5 +1,5 @@
 {
- "desc": "Desync healing, a defeats record told again: each player free in the Rogueport Sewers (tik_01, TTYD_SYNC_PICK -1: the host owns the room), the guest's game defeats its Spiky Goomba at frame 1,300 and its word never goes (TTYD_SYNC_CORRUPT npc_dead:enemy). The host's room digest still has the enemy alive and no defeat recorded; at two in a row the guest's game logs DRIFT room and tells the host its defeats record again, and the host's game records it and defeats its own Spiky Goomba",
+ "desc": "Desync healing, a defeats record told again: each player free in the Rogueport Sewers (tik_01, TTYD_SYNC_PICK -1: the host owns the room, there first: the guest walks in from tik_00 once the host stands in it), the guest's game defeats its Spiky Goomba at frame 1,600 and its word never goes (TTYD_SYNC_CORRUPT npc_dead:enemy). The host's room digest still has the enemy alive and no defeat recorded; at two in a row the guest's game logs DRIFT room and tells the host its defeats record again, and the host's game records it and defeats its own Spiky Goomba",
  "groups": [
   "online",
   "desync"
@@ -40,11 +40,18 @@
    {
     "role": "guest",
     "input": [
+     "wait_peer map=tik_01 4000",
+     "wait_peer free 4000",
+     "until still 600",
+     "stick -60 0 40",
+     "walk_to e_bero 1500",
+     "wait_map tik_01 1200",
      "wait_peer room1 4000",
      "wait 3000"
     ],
     "env": {
-     "TTYD_SYNC_CORRUPT": "npc_dead:enemy@1300"
+     "TTYD_MAP": "tik_00,e_bero",
+     "TTYD_SYNC_CORRUPT": "npc_dead:enemy@1600"
     },
     "log_must": [
      "test: corrupt: .* defeated here, unsaid",

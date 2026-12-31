@@ -1,0 +1,52 @@
+{
+ "groups": [
+  "input",
+  "gh154",
+  "stick_spin_lesson",
+  "release"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_MAP": "tou_01",
+  "TTYD_STORY": "139",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_STORY_KICK": "rel_tou__talk_sakaba",
+  "TTYD_STORY_KICK_AFTER": 300,
+  "TTYD_STORY_WATCH": 120,
+  "TTYD_RUB_LOG": "1",
+  "TTYD_AUTO_CHOICE": "lecture_s_hammer_09:1",
+  "TTYD_EXIT_FRAMES": 14000,
+  "TTYD_STORY_KICK_TALK": "1"
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_tutorials": 1,
+  "text_hold_skip": 1
+ },
+ "timeout": 300,
+ "desc": "Skip the tutorials on: the juice bar's keeper gives the Super Hammer with no lesson, from A in front of him to X's mail, and his talk never gives Mario back meanwhile",
+ "input": [
+  "wait_seq 2 3000",
+  "wait 1500",
+  "press_until_control a 6000",
+  "wait 60",
+  "shot free",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "\\[talk\\] ends",
+  "where: map .tou_01.*story 140",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\[flows\\] FAIL",
+  "OSPanic",
+  "\\[talk\\] the talk gives Mario back"
+ ]
+}

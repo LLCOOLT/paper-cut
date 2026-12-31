@@ -1,7 +1,8 @@
 {
- "desc": "The added partners through the story: full-run segment 85c_dark_bones (its script uses a field ability 2x) played as storyhands_85c_dark_bones does, with the luigi partners joined and worn on their places first (Blooey, Torque, Jerry, Patty, Hayzee, Screamy; Kersti beside Mario): the story's own abilities and gates through them, no crash or stuck story; written by tools/port/gen_partners_full.py. Not in the partnersfull groups: its fights before Dark Bones are won now; the script's swap_to 6 then fails on las_05, a message open",
+ "desc": "The added partners through the story: full-run segment 85c_dark_bones (its script uses a field ability 2x) played as storyhands_85c_dark_bones does, with the luigi partners joined and worn on their places first (Blooey, Torque, Jerry, Patty, Hayzee, Screamy; Kersti beside Mario): the story's own abilities and gates through them, no crash or stuck story; written by tools/port/gen_partners_full.py",
  "groups": [
-  "partnersfull_known"
+  "partnersfull",
+  "partnersfull_story_luigi"
  ],
  "versions": [
   "us"
@@ -28,7 +29,7 @@
  ],
  "env": {
   "TTYD_HANDS": 1,
-  "TTYD_P1_PRESS": "a@ac,left+full@acstart..zone",
+  "TTYD_P1_PRESS": "a@ac,left+full@acstart..zone,a@zone+2,a+mash@acstart~125..pm64",
   "TTYD_AUTO_TEXT": 1,
   "TTYD_STORY_WATCH": 120,
   "TTYD_AUTO_BATTLE_TURNS": 120,

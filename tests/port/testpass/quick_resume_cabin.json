@@ -1,0 +1,90 @@
+{
+ "desc": "Quick resume in a cabin of the Excess Express (its corridor hidden, only by the train's own script): no snapshot in there, so Continue is in the corridor where he stood before, seen and with control, and he walks on to the dining car; before, he came back into a cabin that is hidden as the car starts",
+ "groups": [
+  "saves",
+  "quick_resume",
+  "express_dusk"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_GOD": 1,
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 40000
+ },
+ "settings": {
+  "pg_express_dusk": 1,
+  "quick_resume": 1,
+  "autosave": 0
+ },
+ "timeout": 900,
+ "input": [
+  "until still 1200",
+  "wait 20",
+  "give 0x35",
+  "wait 10",
+  "save",
+  "wait 120",
+  "goto -300 80 100",
+  "wait 20",
+  "walk_to npc sjis:897788F5 600",
+  "press a",
+  "press_until_map a rsh_02_b 3600",
+  "press_until_control a 3000",
+  "wait 30",
+  "where",
+  "shot dusk_cabin",
+  "walk_to a_tobira_5 stop 300",
+  "walk_to -220 -40 8",
+  "press a",
+  "wait 30",
+  "press_until_control a 600",
+  "wait 20",
+  "wait 120",
+  "where",
+  "shot corridor",
+  "walk_to a_tobira_5 stop 300",
+  "walk_to -220 -110 8",
+  "press a",
+  "wait 30",
+  "press_until_control a 600",
+  "wait 600",
+  "where",
+  "shot in_cabin",
+  "resume_continue",
+  "wait 600",
+  "press_until_control a 6000",
+  "wait 30",
+  "where",
+  "shot corridor_again",
+  "walk_to -370 0 900",
+  "walk_to -380 -100 300",
+  "stick -127 0 30",
+  "press a",
+  "press_until_control a 3000",
+  "wait 30",
+  "where",
+  "shot dining",
+  "end"
+ ],
+ "expect_shots": [
+  "dusk_cabin",
+  "corridor",
+  "in_cabin",
+  "corridor_again",
+  "dining"
+ ],
+ "log_must": [
+  "(?s)where: map 'rsh_02_b', Mario at -\\d+ -?\\d+ -1\\d\\d,[^\\n]*\\n.*\\[resume\\] continue: file \\d.*?where: map 'rsh_02_b', Mario at -\\d+ -?\\d+ -?\\d{1,2},[^\\n]*control 1",
+  "(?s)\\[resume\\] continue: file \\d.*where: map 'rsh_03_b'",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\[resume\\] continue: no snapshot yet",
+  "\\[mapchange\\] no map"
+ ],
+ "start": "gor_04.s405"
+}

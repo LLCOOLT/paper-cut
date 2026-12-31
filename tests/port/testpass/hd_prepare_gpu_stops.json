@@ -1,0 +1,69 @@
+{
+ "desc": "HD textures: the graphics card stops answering (AURORA_TEST_GPU_STALL_AT; 6 s of waits in place of 60) while the launcher prepares, long enough for the freeze watch (3 s here) to have written where the program stood. It goes the way of any lost graphics: started again at once, no window of the old one kept waiting, and the new start finds a note (freeze_report.txt), not a crash: no crash recovery beside the question 'HD textures stopped'",
+ "groups": [
+  "hd_prepare",
+  "gpu",
+  "recovery",
+  "launcher"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "disc": false,
+ "library": [
+  "us"
+ ],
+ "library_last": true,
+ "env": {
+  "TTYD_NO_LAUNCHER": null,
+  "TTYD_LABS": "all",
+  "TTYD_LAUNCHER_TAB": "Settings",
+  "TTYD_SETTINGS_TAB": "Graphics/Remake look and HD",
+  "TTYD_UI_CLICK": "hd_go",
+  "TTYD_HD_PREPARE_ONLY": "m/",
+  "TTYD_HD_LOST_ANSWER": "later",
+  "AURORA_TEST_GPU_STALL_AT": "900",
+  "AURORA_GPU_STALL_SECS": "6",
+  "TTYD_FREEZE_WATCH": "3",
+  "TTYD_RESTART_WAIT": 1,
+  "TTYD_RESTART_SET": "TTYD_FREEZE_WATCH=0;TTYD_LAUNCHER_SHOT=90:hd_stopped_after;TTYD_LAUNCHER_SHOT_EXIT=1"
+ },
+ "settings": {
+  "texture_hd": 4,
+  "lab_hd_textures": 1,
+  "background_input": 1
+ },
+ "expect_shots": [
+  "hd_stopped_after"
+ ],
+ "log_must": [
+  "^\\[ui\\] click hd_go",
+  "^\\[freeze\\] no frame for ",
+  "^\\[hd\\] the graphics device was lost while preparing: The GPU stopped responding",
+  "^\\[hd\\] lost 1 time\\(s\\) in a row: starting again \\(the launcher\\)",
+  "^\\[restart\\] .* \\(the launcher\\)$",
+  "^\\[hd\\] asked: the graphics device was lost while preparing \\(1 in a row\\)"
+ ],
+ "log_must_not": [
+  "FATAL",
+  "\\*\\*\\* crash",
+  "^\\[restart\\] .*this window kept"
+ ],
+ "file_must": {
+  "user/freeze_report.txt": [
+   "\\*\\*\\* freeze: no frame for"
+  ]
+ },
+ "file_must_not": {
+  "user/last_crash.txt": [
+   "."
+  ],
+  "user/crash_report.txt": [
+   "."
+  ]
+ },
+ "ui_shots": true,
+ "timeout": 300
+}

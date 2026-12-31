@@ -13,7 +13,7 @@
    "args": [
     "--spawn",
     "--port",
-    "38432",
+    "{aport}",
     "--seconds",
     "900",
     "--chat",
@@ -46,7 +46,7 @@
   "TTYD_GOD": 1,
   "TTYD_AUTO_TEXT": 1,
   "TTYD_EXIT_FRAMES": 450000,
-  "TTYD_CROWD_SERVER": "ws://127.0.0.1:38432",
+  "TTYD_CROWD_SERVER": "ws://127.0.0.1:{aport}",
   "TTYD_CROWD_CHANNEL_SSN": "https://socialstream.ninja/dock.html?session=paper-cut.Test9&server2"
  },
  "input": [
@@ -59,7 +59,7 @@
   "end"
  ],
  "log_must": [
-  "^\\[crowd\\] stand-in server: ws://127\\.0\\.0\\.1:38432/ssn$",
+  "^\\[crowd\\] stand-in server: ws://127\\.0\\.0\\.1:{aport}/ssn$",
   "(?s)^\\[crowd\\] status: Connected to Social Stream Ninja; waiting for chat \\(Send chat messages to API server must be on\\)$.*^\\[crowd\\] status: Reading your Social Stream Ninja session's chat\\.$",
   "^\\[crowd\\] ssn: chat messages are coming in$",
   "^\\[crowd\\] heard !(gift|star|cheer|bingo|join) from (giftfan|starfan|cheerfan|bingofan|joinfan) \\(cooldown 5 s, harmful 0\\)",

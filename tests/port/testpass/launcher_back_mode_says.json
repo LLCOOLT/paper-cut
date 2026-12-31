@@ -1,0 +1,36 @@
+{
+ "desc": "Back to the launcher asked in the middle of a boss rush, on the settings page: the question says that the mode you are playing ends first, and what it lent is given back. Before, it never did: only the progress since the last save",
+ "groups": [
+  "modes",
+  "launcher"
+ ],
+ "versions": [
+  "us"
+ ],
+ "env": {
+  "TTYD_LOAD_SAVE": "{repo}/tests/port/upgrade/0.4.1/card1.gci",
+  "TTYD_LOAD_SAVE_SLOT": "0",
+  "TTYD_MODE_TEST": "rush:2",
+  "TTYD_LAUNCHER_BACK_ASK": "2400",
+  "TTYD_EXIT_FRAMES": 3400
+ },
+ "input": [
+  "wait 2600",
+  "shot back_mode",
+  "end"
+ ],
+ "ui_shots": true,
+ "expect_shots": [
+  "back_mode_ui"
+ ],
+ "log_must": [
+  "\\[modes\\] boss rush started",
+  "\\[launcher-back\\] TTYD_LAUNCHER_BACK_ASK: the question",
+  "\\[launcher-back\\] the settings page's question \\(.*, a mode ends first\\)"
+ ],
+ "log_must_not": [
+  "\\[launcher-back\\] confirmed"
+ ],
+ "new": true,
+ "timeout": 300
+}

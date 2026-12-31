@@ -1,0 +1,54 @@
+{
+ "desc": "Mute Mario in chapter 4 on, the remake's sounds, a battle (jin_04's entry 0, story 205): his jump attack and what follows without his voice, as in the remake",
+ "groups": [
+  "shadowm",
+  "audio",
+  "remake_sfx"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_VOICE_TRACE": "1",
+  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_REMAKE_MUSIC_DIR": "{remakedir}",
+  "TTYD_REMAKE_SFX_LOG": "1",
+  "TTYD_MAP": "jin_04",
+  "TTYD_STORY": "205",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_GOD": "1",
+  "TTYD_GOD_POWER": "10"
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "music_volume": 0,
+  "remake_sfx_on": 1,
+  "remake_music": 1,
+  "mute_mario_ch4": 1
+ },
+ "input": [
+  "wait 240",
+  "press_until_control b 1500",
+  "wait 60",
+  "battle 0",
+  "wait_seq 4 1500",
+  "wait_seq 2 12000",
+  "wait 60",
+  "end"
+ ],
+ "log_must": [
+  "^\\[voice\\] SFX_VOICE_MARIO_(BATTLE_JUMP1|AC\\d_\\d|POWER\\d|PAUSE\\d) muted \\(chapter 4",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "^\\[remake sfx\\] SFX_VOICE_MARIO_\\w+ -> ",
+  "STUCK",
+  "OSPanic",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 600
+}

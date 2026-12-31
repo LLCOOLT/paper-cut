@@ -1,0 +1,149 @@
+{
+ "desc": "The same question over the title answered by a controller alone: \"Load your save as usual\" has the focus and is lit as the question comes up (what A will do is seen before it is pressed), one press down moves to Continue and lights it, A presses it, and the game goes on where it was left (7 Star Pieces, not the other device's 33). Before, no key was lit: the focus stayed on the key of the question's first frames, drawn before the game's font is in, and the first press down lit either one",
+ "groups": [
+  "saves",
+  "save_safety",
+  "resume",
+  "input_parity"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "user_from": "continue_changed_make",
+ "user_gen": [
+  {
+   "script": "tools/port/save_card.py",
+   "args": [
+    "06_petalburg,id=aa01,pieces=33"
+   ],
+   "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+  }
+ ],
+ "env": {
+  "TTYD_LOAD_SAVE": "{out}/user/resume_G8ME01.gci",
+  "TTYD_LOAD_SAVE_SLOT": "0",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 9000
+ },
+ "input": [
+  "dev pad 1 attach",
+  "press_until_seq a 1 4800",
+  "wait 240",
+  "shot pad_first",
+  "dev pad 1 ddown 4",
+  "wait 30",
+  "shot pad_question",
+  "dev pad 1 a 4",
+  "wait_seq 2 4000",
+  "press_until_control a 3000",
+  "wait 60",
+  "where have 125",
+  "end"
+ ],
+ "log_must": [
+  "^\\[resume\\] G8ME01's file 1 on the card is another save",
+  "^\\[warp\\] asked: quick resume's save, or file 1 as usual",
+  "^\\[warp\\] answered: Continue",
+  "^\\[warp\\] save resume_G8ME01\\.gci .*as file 1",
+  "where have 125 = 7 "
+ ],
+ "log_must_not": [
+  "^\\[warp\\] answered: the save as usual",
+  "\\[flows\\] FAIL",
+  "\\[input\\] FAIL"
+ ],
+ "exit": "any",
+ "timeout": 400,
+ "ui_shots": true,
+ "backend": "offscreen",
+ "settings": {
+  "background_input": 1
+ },
+ "expect_shots": [
+  "pad_first",
+  "pad_question"
+ ],
+ "hue_check": {
+  "pad_first_ui": [
+   {
+    "what": "Load your save as usual lit",
+    "box": [
+     0.15,
+     0.505,
+     0.85,
+     0.545
+    ],
+    "hue": [
+     40,
+     60
+    ],
+    "sat": 0.4,
+    "light": [
+     0.5,
+     0.85
+    ],
+    "min": 0.6
+   },
+   {
+    "what": "Continue not lit",
+    "box": [
+     0.15,
+     0.585,
+     0.85,
+     0.63
+    ],
+    "hue": [
+     40,
+     60
+    ],
+    "sat": 0.4,
+    "light": [
+     0.5,
+     0.85
+    ],
+    "max": 0.05
+   }
+  ],
+  "pad_question_ui": [
+   {
+    "what": "Load your save as usual not lit",
+    "box": [
+     0.15,
+     0.505,
+     0.85,
+     0.545
+    ],
+    "hue": [
+     40,
+     60
+    ],
+    "sat": 0.4,
+    "light": [
+     0.5,
+     0.85
+    ],
+    "max": 0.05
+   },
+   {
+    "what": "Continue lit",
+    "box": [
+     0.15,
+     0.585,
+     0.85,
+     0.63
+    ],
+    "hue": [
+     40,
+     60
+    ],
+    "sat": 0.4,
+    "light": [
+     0.5,
+     0.85
+    ],
+    "min": 0.6
+   }
+  ]
+ }
+}

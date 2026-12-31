@@ -1,6 +1,8 @@
 #start map=las_28,w_bero story=398 party=1,2,3,4,5,6 level=27 hp=50 fp=45 coins=200 maxsp=700 sp=700 stars=255 items=ITEM_HAMMER,ITEM_SUPER_HAMMER,ITEM_ULTRA_HAMMER,ITEM_BOOTS,ITEM_SUPER_BOOTS,ITEM_ULTRA_BOOTS,ITEM_MAGICAL_MAP,ITEM_PAPER_CURSE,ITEM_TUBE_CURSE,ITEM_PLANE_CURSE,ITEM_BOAT_CURSE flags=@rogueport_open rank=2 badges=ITEM_MULTIBOUNCE,ITEM_POWER_BOUNCE
 #end story=400 map=las_28
 #env TTYD_GOD_POWER=3 TTYD_PAD_UNPLUG=2@0,3@0,4@0 TTYD_VERSUS_CPU_SAC=1
+#env_hands TTYD_P1_PRESS=a@ac,left+full@acstart..zone,a@zone+2
+#kit_hands bag=12
 # TEMPORARY: controllers 2-4 unplugged (TTYD_PAD_UNPLUG) until the BINGO-reel fix is in the shared exe: the reels after the partner's move read player 2's pad (headless counts one) and wait for ever
 # Full run, segment 90: the Queen's chamber (las_28). Mario walks in (399) and east up the steps (x >= -160): Sir
 # Grodus and his Grodus X's (battle 15; Multibounce worn and the partners at Ultra rank, or the computer only ever

@@ -1,0 +1,53 @@
+{
+ "desc": "Tracker counts, This area, at the bottom left: Rogueport's 21 Star Pieces and 5 Shine Sprites, in rows of the status bar that come and go with it (Z)",
+ "groups": [
+  "counters160"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1,2,3,4,5,6,7",
+  "TTYD_EXIT_FRAMES": "3000",
+  "TTYD_RULE_TRACE": "1"
+ },
+ "settings": {
+  "side_bar_info": 0,
+  "aspect_ratio": 0,
+  "window_w": 1280,
+  "window_h": 720,
+  "side_bar_counters": 0,
+  "widescreen": 1,
+  "collectible_tracker": 3,
+  "collectible_tracker_scope": 1
+ },
+ "timeout": 600,
+ "input": [
+  "press_until_control b 900",
+  "wait 60",
+  "press z",
+  "wait 60",
+  "shot 01_area",
+  "press z",
+  "wait 60",
+  "shot 02_away",
+  "end"
+ ],
+ "expect_shots": [
+  "01_area",
+  "02_away"
+ ],
+ "log_must": [
+  "^\\[input\\] end$",
+  "the tracker drawn: Star Pieces \\d+/\\d+   Shine Sprites \\d+/5"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "font: no glyph for"
+ ],
+ "ui_shots": true
+}

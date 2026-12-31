@@ -1,0 +1,56 @@
+{
+ "desc": "Co-op on one computer: player 2's partner asks Rogueport Station's attendant for the ride and the talk ends in another room, aboard the Excess Express. Mario's controls are held by the boarding scene alone and come back once, after it: nothing is given back a second time. Before the cure the talk gave the keys back in the room change as well, so Mario could walk about in the boarding scene and then stood for a second",
+ "groups": [
+  "coop",
+  "fieldact"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "timeout": 600,
+ "env": {
+  "TTYD_GOD": 1,
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 30000,
+  "TTYD_SET_second_player": "1"
+ },
+ "settings": {
+  "pg_express_dusk": 1
+ },
+ "input": [
+  "until still 1200",
+  "wait 20",
+  "give 0x35",
+  "wait 10",
+  "pad 2 none 2",
+  "goto -300 80 100",
+  "until still 300",
+  "party 1",
+  "wait 60",
+  "walk_to npc 駅員 600",
+  "wait 60",
+  "pad 2 left 6",
+  "wait 30",
+  "where npcs",
+  "pad 2 b",
+  "wait 60",
+  "where",
+  "press_until_map a rsh_02_b 3600",
+  "press_until_control a 3000",
+  "wait 150",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "\\[coop\\] player 2's character talks to",
+  "\\[input\\] where: map 'rsh_02_b'",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "keys given back once too often",
+  "\\[input\\] FAIL",
+  "\\[input\\] STUCK"
+ ],
+ "start": "gor_04.s405"
+}

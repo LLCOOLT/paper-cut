@@ -1,0 +1,75 @@
+{
+ "desc": "A partner found as the randomizer's item is new to Mario too, so the place is his own: Thoreau (0x1F9) is found first and stands in the place without Koops; then Koops' own item (0x6F) comes. Thoreau gives way at once, and in the next room it is still Koops who comes out. Only once the player picks Thoreau is he there again (the story's own join: pixlspread_join_koops)",
+ "groups": [
+  "pixl_v2",
+  "pixlspread",
+  "pixlspread_join",
+  "rando"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "nok_00",
+  "TTYD_STORY": "21",
+  "TTYD_PARTY": "1",
+  "TTYD_OPEN_SEED": "PIXLITEM1",
+  "TTYD_OPEN_RULES": "0,0,0,0,128,0",
+  "TTYD_LABS": "spm_link,spm_pixl_party",
+  "TTYD_SPM_SOURCE": "{spmdisc}",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 6000
+ },
+ "settings": {
+  "pm64_join": 0,
+  "pm64_partners": 0,
+  "background_input": 1,
+  "fast_travel": 1
+ },
+ "input": [
+  "wait 120",
+  "press_until_control b 1500",
+  "give 0x1F9",
+  "wait 90",
+  "press_until_control b 900",
+  "practice member 17 wear",
+  "wait 60",
+  "practice member 17 show",
+  "give 0x6F",
+  "wait 60",
+  "press_until_control b 900",
+  "practice member 17 show",
+  "party 2",
+  "wait 60",
+  "where joined",
+  "travel 0",
+  "wait_map gor_01 3000",
+  "until still 900",
+  "wait 60",
+  "shot itself_after",
+  "where after",
+  "practice member 17 show",
+  "practice member 17 wear",
+  "wait 90",
+  "practice member 17 show",
+  "shot picked",
+  "end"
+ ],
+ "expect_shots": [
+  "itself_after",
+  "picked"
+ ],
+ "log_must": [
+  "\\[randopool\\] found item 0x1F9: Thoreau",
+  "^\\[spm\\] Pixl party: Thoreau makes room for partner 2, new to Mario\\n[\\s\\S]*^\\[open\\] partner 2 joins",
+  "where: map 'gor_01', [^\\n]*partner 2 [\\s\\S]*?^\\[input\\] practice member 17 show: [^\\n]*worn 0[\\s\\S]*^\\[input\\] practice member 17 show: [^\\n]*worn 1",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL",
+  "\\[tex\\] draw skipped"
+ ],
+ "timeout": 300
+}

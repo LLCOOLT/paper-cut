@@ -1,0 +1,34 @@
+{
+ "desc": "Two games added at once: the tester's own Paper Mario ROM and, while it is still being read, a disc of the game. Both are said: the disc's sentence at once, the ROM's under it once it is linked (it never came before)",
+ "groups": [
+  "menus",
+  "launcher",
+  "footlights"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "settings": {
+  "window_w": 1600,
+  "window_h": 900
+ },
+ "env": {
+  "TTYD_NO_LAUNCHER": null,
+  "TTYD_LAUNCHER_STILL": 1,
+  "TTYD_LAUNCHER_SHOT_EXIT": 1,
+  "TTYD_EXIT_FRAMES": 120,
+  "TTYD_LAUNCHER_ADD": "2:{pm64rom}|2:{iso}",
+  "TTYD_PM64_ASK_ANSWER": "no",
+  "TTYD_LAUNCHER_SHOT": "12:addgame_two_at_once"
+ },
+ "expect_shots": [
+  "addgame_two_at_once"
+ ],
+ "log_must": [
+  "(?s)^\\[add a game\\] [^\\n]*: Paper Mario 64 NMQE$.*^\\[add a game\\] said: Found Paper Mario: The Thousand-Year Door \\([^\\n]*\\)\\. It's in your discs\\.\\nFound Paper Mario 64 \\(US\\)\\. Linked\\.$"
+ ],
+ "exit": "any",
+ "timeout": 60,
+ "disc": false
+}

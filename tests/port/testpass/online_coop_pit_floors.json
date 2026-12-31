@@ -1,0 +1,140 @@
+{
+ "desc": "The adventure in the Pit of 100 Trials: its floors are a few maps, and which floor one is stands in each player's own file. The guest and a watcher are on the host's floor as he goes down its pipes: 8, then 9 (the same map again), then the tenth's room. Before, their rooms were their own file's floor, other enemies in them, from the second floor on",
+ "groups": [
+  "online",
+  "together"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "headless",
+ "env": {
+  "TTYD_EXIT_FRAMES": 20000,
+  "TTYD_MAP": "jon_00,dokan_2",
+  "TTYD_STORY": "405",
+  "TTYD_SET_skip_scenes": "1",
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_AUTO_BATTLE_TURNS": 200,
+  "TTYD_GOD": 1,
+  "TTYD_GOD_POWER": 10
+ },
+ "online": {
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait_peer coop 6000",
+     "until control 3000",
+     "npc_pin 0 100 0 0 # (it ran into Mario before the others were there)",
+     "wait 900",
+     "fight 3000",
+     "until control 6000",
+     "wait 90",
+     "walk_to 0 65 900",
+     "wait 20",
+     "jump_to 0 0 150",
+     "wait 20",
+     "walk_to 0 0 60",
+     "hold down 60",
+     "wait 300",
+     "unless gsw 1321=8; until control 3000",
+     "unless gsw 1321=8; walk_to 0 65 900",
+     "unless gsw 1321=8; wait 20",
+     "unless gsw 1321=8; jump_to 0 0 150",
+     "unless gsw 1321=8; wait 20",
+     "unless gsw 1321=8; walk_to 0 0 60",
+     "unless gsw 1321=8; hold down 60",
+     "unless gsw 1321=8; wait 300",
+     "unless gsw 1321=8; until control 3000",
+     "unless gsw 1321=8; walk_to 0 65 900",
+     "unless gsw 1321=8; wait 20",
+     "unless gsw 1321=8; jump_to 0 0 150",
+     "unless gsw 1321=8; wait 20",
+     "unless gsw 1321=8; walk_to 0 0 60",
+     "unless gsw 1321=8; hold down 60",
+     "unless gsw 1321=8; wait 300",
+     "unless control; until battle over 30000",
+     "until control 3000",
+     "wait 300",
+     "fight 9000 any",
+     "until control 6000",
+     "wait 90",
+     "walk_to 0 65 900",
+     "wait 20",
+     "jump_to 0 0 150",
+     "wait 20",
+     "walk_to 0 0 60",
+     "hold down 60",
+     "wait 300",
+     "unless gsw 1321=9; until control 3000",
+     "unless gsw 1321=9; walk_to 0 65 900",
+     "unless gsw 1321=9; wait 20",
+     "unless gsw 1321=9; jump_to 0 0 150",
+     "unless gsw 1321=9; wait 20",
+     "unless gsw 1321=9; walk_to 0 0 60",
+     "unless gsw 1321=9; hold down 60",
+     "unless gsw 1321=9; wait 300",
+     "unless gsw 1321=9; until control 3000",
+     "unless gsw 1321=9; walk_to 0 65 900",
+     "unless gsw 1321=9; wait 20",
+     "unless gsw 1321=9; jump_to 0 0 150",
+     "unless gsw 1321=9; wait 20",
+     "unless gsw 1321=9; walk_to 0 0 60",
+     "unless gsw 1321=9; hold down 60",
+     "unless gsw 1321=9; wait 300",
+     "until map ready=jon_03 1800",
+     "until control 3000",
+     "wait 900",
+     "where gsw 1321"
+    ],
+    "env": {
+     "TTYD_GSW": "1321:7",
+     "TTYD_SYNC_PICK": 1
+    },
+    "log_must": [
+     "\\[input\\] where gsw .*\\(1321\\) = 9$"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait_peer here 6000",
+     "wait_map jon_03 18000",
+     "wait 1000"
+    ],
+    "env": {
+     "TTYD_GSW": "1321:11"
+    },
+    "log_must": [
+     "pit: the host is on floor 8: here too",
+     "pit: the host is on floor 9: here too",
+     "pit: the host is on floor 10: here too",
+     "ghost: player 1 is here in jon_03"
+    ]
+   },
+   {
+    "role": "guest2",
+    "input": [
+     "wait_peer here 6000",
+     "wait_map jon_03 18000",
+     "wait 1000"
+    ],
+    "env": {
+     "TTYD_SYNC_WATCH": 1,
+     "TTYD_GSW": "1321:20"
+    },
+    "log_must": [
+     "pit: the host is on floor 9: here too",
+     "pit: the host is on floor 10: here too"
+    ]
+   }
+  ],
+  "link": "relay",
+  "check": {
+   "progress": false
+  }
+ },
+ "timeout": 600
+}

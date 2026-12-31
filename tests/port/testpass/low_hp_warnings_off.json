@@ -1,0 +1,55 @@
+{
+ "desc": "Low HP warnings off: Mario at 4 HP and Goombella at 5 standing in the field, then Mario at 1 in a battle: their usual poses, no panting, no PERIL or DANGER sign, no beep",
+ "groups": [
+  "battle_aids",
+  "low_hp_warnings"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_MAP": "hei_00",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 60000,
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_SFX_LOG": "1",
+  "TTYD_PARTY_HP": "5"
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1,
+  "low_hp_warnings": 0
+ },
+ "input": [
+  "wait 240",
+  "press_until_control b 1500",
+  "wait 30",
+  "hp 4",
+  "wait 240",
+  "shot field",
+  "hp 1",
+  "battle 4",
+  "wait_seq 4 1500",
+  "wait 20",
+  "wait_command mario 3000",
+  "wait 130",
+  "shot signs",
+  "end"
+ ],
+ "log_must": [
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "STUCK",
+  "SFX_BTL_(PINCH|DANGER)1"
+ ],
+ "timeout": 600,
+ "expect_shots": [
+  "field",
+  "signs"
+ ]
+}

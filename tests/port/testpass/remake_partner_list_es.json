@@ -1,0 +1,92 @@
+{
+ "desc": "Remake menus, Spanish: the battle's partner list, HP to 40 / 40: the names clear of the HP, every number inside its row",
+ "groups": [
+  "remake_look_es"
+ ],
+ "versions": [
+  "eu"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "timeout": 500,
+ "settings": {
+  "window_w": 1280,
+  "window_h": 576,
+  "aspect_ratio": 6,
+  "widescreen": 1,
+  "menu_language": 4,
+  "language": 4,
+  "background_input": 1,
+  "quick_resume": 0,
+  "autosave": 0,
+  "remake_look": 1,
+  "remake_menus": 2,
+  "skip_any_scene": 1,
+  "sell_helper": 1,
+  "shop_plus": 1,
+  "pm64_partners": 1
+ },
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_REMAKE_ROOT": "{remakedir}",
+  "TTYD_EXIT_FRAMES": 30000,
+  "TTYD_GSWF": "0",
+  "TTYD_MAP": "tik_01",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1,2,3,4,5,6,7",
+  "TTYD_PARTY_RANK": 2,
+  "TTYD_GOD": 1,
+  "TTYD_PM64_ROM": "{pm64rom}"
+ },
+ "user_from": "choice139_prepare_eu",
+ "input": [
+  "wait 160",
+  "battle 25",
+  "wait_seq 4 2500",
+  "until battle menu 2400",
+  "wait 60",
+  "press left",
+  "wait 25",
+  "press a",
+  "wait 30",
+  "shot a_tactics",
+  "press a",
+  "wait 40",
+  "shot b_list",
+  "press down",
+  "wait 10",
+  "press down",
+  "wait 10",
+  "press down",
+  "wait 10",
+  "press down",
+  "wait 10",
+  "press down",
+  "wait 10",
+  "press down",
+  "wait 10",
+  "press down",
+  "wait 30",
+  "shot c_list",
+  "press b",
+  "wait 20",
+  "press b",
+  "wait 20",
+  "press right",
+  "wait 30",
+  "press a",
+  "wait 40",
+  "shot d_jump",
+  "end"
+ ],
+ "expect_shots": [
+  "b_list"
+ ],
+ "log_must": [
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\*\\*\\* crash",
+  "\\[input\\] FAIL"
+ ]
+}

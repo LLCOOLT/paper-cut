@@ -20,7 +20,7 @@
   "TTYD_SURROUND_WAV": "{out}/audio.wav",
   "TTYD_MUSIC_LOG": 1,
   "TTYD_SFX_LOG": 1,
-  "TTYD_PM64_SFX_DUMP": "{out}|LAKILESTER_THROW_SPINY_A,LAKILESTER_THROW_SPINY_B"
+  "TTYD_PM64_SFX_DUMP": "{out}|LAKI_SPINY_OFF_1,LAKI_SPINY_OFF_2"
  },
  "settings": {
   "pm64_join": 0,
@@ -34,15 +34,15 @@
  "log_must": [
   "\\[pm64\\] TTYD_PM64_ROM: linked US",
   "\\[pm64\\] Lakilester in ",
-  "^\\[pm64sfx\\] \\S+ -> 0x\\w+ LAKILESTER_THROW_SPINY_A "
+  "^\\[pm64sfx\\] \\S+ -> 0x\\w+ LAKI_SPINY_OFF_1 "
  ],
  "log_must_not": [],
  "timeout": 240,
  "audio_oracle": {
   "music": false,
   "pm64_heard": {
-   "LAKILESTER_THROW_SPINY_A": 1,
-   "LAKILESTER_THROW_SPINY_B": 1
+   "LAKI_SPINY_OFF_1": 1,
+   "LAKI_SPINY_OFF_2": 1
   }
  }
 }

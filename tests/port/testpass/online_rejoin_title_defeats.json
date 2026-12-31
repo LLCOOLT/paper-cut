@@ -1,0 +1,86 @@
+{
+ "desc": "a guest leaves for the title and joins again: its game starts from the host's save it had, in which the room's enemy was beaten; meanwhile the host's game forgot that defeat (TTYD_SYNC_CORRUPT mask_clear, which only a game in a session does: player 3 stays in the room for it). The guest's room is the host's from the start: no DRIFT over a defeat recorded here, not there (before: found by the digests, the room entered again seconds later)",
+ "groups": [
+  "online",
+  "together"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "env": {
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_MAP": "tik_01",
+  "TTYD_STORY": "21",
+  "TTYD_GSWF": "235",
+  "TTYD_EXIT_FRAMES": 20000
+ },
+ "online": {
+  "pace": 60,
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait_peer here2 6000",
+     "wait_peer <here2 6000",
+     "wait_peer here2 30000",
+     "wait 1800"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_SYNC_SEAT_YES": "1",
+     "TTYD_SYNC_CORRUPT": "npc_dead:enemy@500,mask_clear@2600"
+    },
+    "log_must": [
+     "co-op: player 2 plays seat 2",
+     "test: corrupt: .* defeated here, unsaid",
+     "test: corrupt: tik_01's defeats record [0-9a-f]{8} forgotten here, unsaid[\\s\\S]*co-op: player 2 is back: seat 2 again"
+    ],
+    "log_must_not": [
+     "defeated here too"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait_peer here2 6000",
+     "wait 1200",
+     "online leave",
+     "wait 400",
+     "online stall 24000 # (the host forgets the defeat meanwhile, at its frame 2600)",
+     "online join port",
+     "wait 1500"
+    ],
+    "env": {
+     "TTYD_SYNC_AT": 1000,
+     "TTYD_SYNC_END_PICK": "title",
+     "TTYD_SYNC_PORT": "{port}"
+    },
+    "log_must": [
+     "end: You left the room\\.",
+     "end: chose \"Title screen\"",
+     "co-op: joined on the title: into a game from the host's save",
+     "co-op: welcome back: seat 2 \\(again\\)",
+     "world: the host's whole world taken at rev \\d+[\\s\\S]*room: tik_01 as the host's room is now"
+    ],
+    "log_must_not": [
+     "defeats recorded here, not there"
+    ]
+   },
+   {
+    "role": "guest2",
+    "input": [
+     "wait_peer here2 6000",
+     "wait_peer <here2 6000",
+     "wait_peer here2 30000",
+     "wait 900"
+    ]
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false
+  }
+ },
+ "timeout": 360
+}

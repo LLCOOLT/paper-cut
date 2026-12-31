@@ -1,0 +1,83 @@
+{
+ "desc": "Each their own game: two in the Pit of 100 Trials on floors 5 and 12, which are the same map with the same one enemy, both enemies held where they stand. The host beats floor 5's while the guest on 12 stands free: it isn't asked into that fight, its own enemy stays up, and it beats that one itself afterwards. Before, the guest was taken into the fight on floor 5, or found its own pipe open with nothing fought",
+ "groups": [
+  "online",
+  "together"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "headless",
+ "env": {
+  "TTYD_EXIT_FRAMES": 12000,
+  "TTYD_SET_lab_online_own": "1",
+  "TTYD_MAP": "jon_00,dokan_2",
+  "TTYD_STORY": "405",
+  "TTYD_SET_skip_scenes": "1",
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_AUTO_BATTLE_TURNS": 200,
+  "TTYD_GOD": 1,
+  "TTYD_GOD_POWER": 10
+ },
+ "online": {
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "npc_pin 0 100 0 0 # (it would run into Mario by itself)",
+     "until control 3000",
+     "wait_peer free 12000",
+     "wait 300",
+     "fight 3000",
+     "wait 900",
+     "where gsw 1321",
+     "wait_peer battle 12000",
+     "wait 60"
+    ],
+    "env": {
+     "TTYD_GSW": "1321:4",
+     "TTYD_SYNC_PICK": -1
+    },
+    "log_must": [
+     "fight .*: beaten after \\d+ frames",
+     "\\[input\\] where gsw .*\\(1321\\) = 4$"
+    ],
+    "log_must_not": [
+     "battle \\d+: player 2's battle is under way here: asked to join it",
+     "battle \\d+: player 2 joins it under way"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "npc_pin 0 100 0 0 # (held till the host has beaten its own)",
+     "until control 3000",
+     "wait_peer battle 12000",
+     "wait_peer free 14000",
+     "wait 300",
+     "where npcs",
+     "fight 3000",
+     "wait 300",
+     "where gsw 1321"
+    ],
+    "env": {
+     "TTYD_GSW": "1321:11"
+    },
+    "log_must": [
+     "fight .*: beaten after \\d+ frames",
+     "\\[input\\] where gsw .*\\(1321\\) = 11$"
+    ],
+    "log_must_not": [
+     "battle \\d+: player 1's battle is under way here: asked to join it",
+     "room: .* defeated by the other player: gone here too"
+    ]
+   }
+  ],
+  "check": {
+   "progress": false
+  }
+ },
+ "timeout": 420
+}

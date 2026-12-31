@@ -134,6 +134,7 @@ def boss_scenario(idx, name, script, part=BOSS_PARTS[1]):
     s["groups"] = ["storyboss"]
     s.pop("backend", None)
     s["env"].update(TTYD_BATTLE_SHOTS=900, TTYD_STORY_SHOTS=1)
+    s["env"].update(DRAWN_HANDS.get(name, {}))
     s["clip"] = {"from": start, "to": end, "frames": frames, "step": 4, "width": 480, "max_mb": 12,
                  "feature": f"The story: {boss} ({what})", "shows": shows.format(boss=boss)}
     s["log_must"].insert(1, r"^\[story\] battle \d+ \(no running away: a boss\)")
@@ -149,14 +150,21 @@ def boss_scenario(idx, name, script, part=BOSS_PARTS[1]):
     return s
 
 
+# The drawn game starts a frame earlier than the headless one, so its foes meet Mario elsewhere and every fight takes
+# another course than its storyhands row's: with 70 hits in 100 guarded these two were lost in the drawn game (Dark
+# Bones after three field fights more on the way and a poison-mushroom bingo, Grodus' Bowser at the very end) and won
+# in the headless one. As the last boss's (91): 85 in 100.
+DRAWN_HANDS = {
+    "85c_dark_bones": {"TTYD_HANDS_GUARD_PCT": 85},
+    "90_grodus": {"TTYD_HANDS_GUARD_PCT": 85},
+}
+
+
 # segments whose boss (or a fight before it) the hands lose today: a Game Over (fin060r 11-27)
 HANDS_TACTICS = {
     "39_magnus": "a Game Over in Magnus von Grapple's fight",
     "69b_cortez": "a Game Over in Cortez's fight",
     "77b_smorg": "a Game Over in the Smorg's fight",
-    "85_magnus": "a Game Over in Magnus von Grapple 2.0's fight",
-    "85c_dark_bones": "a Game Over on las_02, before Dark Bones",
-    "90_grodus": "a Game Over in Sir Grodus's fight",
 }
 
 

@@ -1,9 +1,12 @@
 # Archipelago against a REAL server, DeathLink out (tests/port/testpass/ap_real_deathlink_out.json): in gor_01 with
-# control, 8 s of real time for the listening peer to join (tools/port/ap_real_peer.py), then Mario's HP to 0: the
-# game's own Game Over, which the client sends as a DeathLink and the real server hands to the peer.
+# control the listening peer joins (tools/port/ap_real_peer.py, started by "where have 1") and finds a tile with an
+# item of Mario's: his sixth (the slot's five starting ones before it, GSW 1792 counts them) says it's in the room.
+# Then Mario's HP to 0: the game's own Game Over, which the client sends as a DeathLink and the real server hands to
+# the peer, who stays until it has it.
 wait 120
 press_until_control a 3000
-pause 8000
+where have 1                  # (the peer's cue)
+until gsw 1792=6 60000
 hp 0
 wait 2400
 where items

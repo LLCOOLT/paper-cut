@@ -1,0 +1,63 @@
+{
+ "desc": "Fast travel between Rogueport and Poshley Heights (story 405) is a plain trip each time, never the train's arrival scenes again (a Playtest 2 report: they played on every trip, as if a first visit): three there and three back, the story and every saved word but the train's own the same after them, the train left where Mario is",
+ "groups": [
+  "travel",
+  "travel_gate",
+  "travel_train"
+ ],
+ "versions": [
+  "us",
+  "eu"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "settings": {
+  "fast_travel": 1
+ },
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 12000,
+  "TTYD_AREA_RECORD": "{repo}/tests/port/testpass/travel/record_ch8.txt"
+ },
+ "input": [
+  "wait 300",
+  "where",
+  "where words",
+  "travel 6",
+  "wait 420",
+  "where",
+  "travel 0",
+  "wait 420",
+  "where",
+  "travel 6",
+  "wait 420",
+  "where",
+  "travel 0",
+  "wait 420",
+  "where",
+  "travel 6",
+  "wait 420",
+  "where",
+  "travel 0",
+  "wait 420",
+  "where",
+  "where words",
+  "end"
+ ],
+ "log_must": [
+  "\\[travel\\] trip: pik_00 (?!resha)",
+  "\\[travel\\] the train: at Poshley Heights",
+  "\\[input\\] where: map 'pik_00'",
+  "\\[travel\\] the train: at Rogueport Station",
+  "\\[travel\\] trip: gor_01 ",
+  "\\[input\\] where: map 'gor_01'"
+ ],
+ "log_must_not": [
+  "\\[travel\\] (refused|dropped)",
+  "resha",
+  "OSPanic"
+ ],
+ "timeout": 600
+}

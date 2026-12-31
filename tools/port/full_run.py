@@ -136,18 +136,27 @@ KIT_ITEMS = [(26, ["ITEM_MUSHROOM", "ITEM_MUSHROOM", "ITEM_HONEY_SYRUP", "ITEM_F
                     "ITEM_MAPLE_SYRUP", "ITEM_LIFE_SHROOM", "ITEM_THUNDER_RAGE", "ITEM_SHOOTING_STAR"]),
              (350, ["ITEM_ULTRA_SHROOM", "ITEM_ULTRA_SHROOM", "ITEM_ULTRA_SHROOM", "ITEM_JAMMIN_JELLY",
                     "ITEM_JAMMIN_JELLY", "ITEM_LIFE_SHROOM", "ITEM_LIFE_SHROOM", "ITEM_SHOOTING_STAR",
-                    "ITEM_SHOOTING_STAR", "ITEM_MAPLE_SYRUP"])]  # (the latest kit, in order, while the bag has under 6)
+                    "ITEM_SHOOTING_STAR", "ITEM_MAPLE_SYRUP", "ITEM_ULTRA_SHROOM", "ITEM_ULTRA_SHROOM"])]
+# (the latest kit, in order, while the bag has under 6; the last two only for a segment that packs more than ten,
+# '#kit_hands bag=12': the Strange Sack is assumed, which is optional, the Pit of 100 Trials' floor 50. Such a row shows
+# that the fight and its scenes work, not that a bag of ten is enough for it)
 PARTY_MAX_HP = [(0, 0, 0), (10, 20, 30), (10, 15, 25), (20, 30, 40), (10, 20, 30), (15, 25, 35), (15, 20, 30),
                 (15, 20, 25)]  # (mario_pouch.c's _party_max_hp_table)
 
 
-def hands_kit(slot):
+def hands_kit(slot, script=None):
     """A checkpoint's slot (TTYD set, god mode) as a normal player has it at its story value (KIT_*, above): the
     level-ups taken in turn as HP, BP and FP when every one went to HP (its BP still 3); the kit's badges added to
     the bag and worn while the BP lasts; the partners' ranks; the bag topped up from its kit (to 6); HP and FP full.
-    A slot that already has a player's choices (BP above 3, badges worn) keeps them. The slot's checksum again."""
+    A slot that already has a player's choices (BP above 3, badges worn) keeps them. A segment's '#kit_hands bag=N'
+    line (its script picks up no item): the bag a player packs for it, the kit's first N items in place of what god
+    mode's never-hurt Mario left in it (chapter 8 with an Inn Coupon, two Dried Shrooms and a Mushroom, so two of
+    the kit's ten items fitted under the 6); its 'party=N': partner N out at the start, where the script has no
+    moment to swap (a boss that begins as Mario walks in). The slot's checksum again."""
     if slot is None:
         return None
+    own = directives(script)["kit_hands"] if script else {}
+    bag = int(own.get("bag", 0))
     import save_diff
     items = {v: k for k, v in save_diff.enum_names("include/mario/mario_pouch.h", "ITEM_").items()}
     names = {v: k for k, v in items.items()}
@@ -197,8 +206,12 @@ def hands_kit(slot):
         o = P + pid * 14
         hp = PARTY_MAX_HP[pid][min(2, struct.unpack_from(">h", s, o + 8)[0])]
         struct.pack_into(">hhh", s, o + 2, hp, hp, hp)  # maximum, base and current (no HP Plus P in the kit)
+    if "party" in own:
+        struct.pack_into(">i", s, save_diff.G + save_diff.GW["party"], int(own["party"]))
     held = list(struct.unpack_from(">20h", s, P + 0x192))
     kit = ([[items[i] for i in its] for at, its in KIT_ITEMS if story >= at] or [[]])[-1]
+    if bag:
+        held = kit[:bag] + [0] * (len(held) - len(kit[:bag]))
     for i in kit:
         if held.count(i) < kit.count(i) and 0 in held and len([x for x in held if x]) < 6:
             held[held.index(0)] = i
@@ -211,9 +224,14 @@ def hands_kit(slot):
 
 def inputs_hash(script, start):
     """What a segment's expected entry was recorded from: its script (line ends as LF, so a checkout's CRLF
-    doesn't count) and its start save's slot bytes (None: a new file). Kept as the entry's 'inputs'."""
+    doesn't count) and its start save's slot bytes (None: a new file). Kept as the entry's 'inputs'. The other sets
+    never play the hands' own lines ('#env_hands', '#kit_hands', 'hands STEP', and '#hands ...' that says why), so
+    theirs leaves them out: a better plan for the hands doesn't make the god chain's entry stale."""
     with open(script, "rb") as f:
         text = f.read().replace(b"\r\n", b"\n")
+    if not HANDS:
+        own = (b"#env_hands ", b"#kit_hands ", b"#hands ", b"hands ")
+        text = b"".join(l for l in text.splitlines(True) if not l.startswith(own))
     return hashlib.sha256(b"script\0" + text + b"\0start\0" + (start or b"")).hexdigest()[:16]
 
 
@@ -372,11 +390,12 @@ def failure(out, code):
 
 def directives(script):
     """A segment's '#start', '#end', '#env' and '#setting' lines (settings.txt keys, an Enhancement a player
-    can turn on: fast_travel=1): {key: value} each (later lines add to earlier ones);
+    can turn on: fast_travel=1): {key: value} each (later lines add to earlier ones); '#env_hands' and '#kit_hands':
+    the hands set's own hooks and card (segment_env, hands_kit);
     '#must REGEX' and '#must_not REGEX' lines: what its log must (not) say (a join, a partner's move), each a
     list; '#gap WHY': in a chained run it starts from its own checkpoint, not the save before it (the chain
     doesn't reach it yet: WHY is reported)."""
-    out = {"start": {}, "end": {}, "env": {}, "env_hands": {}, "setting": {}, "must": [], "must_not": [], "gap": ""}
+    out = {"start": {}, "end": {}, "env": {}, "env_hands": {}, "kit_hands": {}, "setting": {}, "must": [], "must_not": [], "gap": ""}
     with open(script, encoding="utf-8") as f:
         for line in f:
             g = line.strip().split(None, 1)
@@ -388,7 +407,7 @@ def directives(script):
                 elif PM64:  # (#must_pm64: checked in the PM64 set's run of a TTYD segment only)
                     out[g[0][1:-5]].append(g[1].strip())
                 continue
-            m = re.match(r"#(start|end|env_hands|env|setting)\s+(.*)$", line.strip())
+            m = re.match(r"#(start|end|env_hands|kit_hands|env|setting)\s+(.*)$", line.strip())
             if m:
                 for kv in m.group(2).split():
                     k, _, v = kv.partition("=")
@@ -864,7 +883,7 @@ def main():
                     start = f.read()
                 if HANDS:  # (a normal player's state there: hands_kit; the inputs hash still of the checkpoint's
                     raw = start  # own bytes, as stale_entries reads it)
-                    start = hands_kit(start)
+                    start = hands_kit(start, script)
                 print(f"[full_run] {name}: from {os.path.relpath(ck, ROOT)}", flush=True)
         print(f"[full_run] {name} ...", flush=True)
         res = run_segment(a, name, script, start, os.path.join(a.out, name))

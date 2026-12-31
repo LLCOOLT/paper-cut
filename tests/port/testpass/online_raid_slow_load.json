@@ -1,0 +1,78 @@
+{
+ "desc": "The host starts a raid and the guest's game is slow to load the boss's room: it says nothing for seven seconds on the way there (a phone; here it stands still). The host waits for it, and both fight. Before, a game not heard from for six seconds (two, in a room of an older game) didn't count as on its way: the host began alone and the guest only watched the raid. At 60 frames a second",
+ "groups": [
+  "online",
+  "online_aurora"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "150",
+  "TTYD_PARTY": "1,2",
+  "TTYD_GOD": 1,
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_AUTO_BATTLE_TURNS": 200,
+  "TTYD_GOD_POWER": 4,
+  "TTYD_LABS": "online_party,raid_v2",
+  "TTYD_RESULTS_PICK": "leave",
+  "TTYD_EXIT_FRAMES": 20000
+ },
+ "online": {
+  "link": "relay",
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait_peer coop 6000",
+     "until map ready 900",
+     "wait_seq 4 9000",
+     "wait_seq 2 14000",
+     "wait 600"
+    ],
+    "env": {
+     "TTYD_SYNC_PICK": 1,
+     "TTYD_TOGETHER_PICK": "1500:raid"
+    },
+    "log_must": [
+     "the shared battle begins \\(player 1",
+     "^\\[raid\\] won: week \\d+"
+    ],
+    "log_must_not": [
+     "joins it under way"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait_peer here 6000",
+     "press_until_pick none 11 9000",
+     "wait_seq 3 3000",
+     "online stall 7000",
+     "wait_seq 4 3000",
+     "wait_seq 2 14000",
+     "wait 600"
+    ],
+    "log_must": [
+     "\\[raid\\] the host started one: joining",
+     "the shared battle begins \\(player 2",
+     "^\\[raid\\] won: week \\d+"
+    ],
+    "log_must_not": [
+     "as a watcher",
+     "fighting alone"
+    ]
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false
+  },
+  "pace": 60
+ },
+ "timeout": 1200
+}

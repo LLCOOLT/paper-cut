@@ -41,7 +41,7 @@
     "deathlink"
    ],
    "dest": "ap_peer.jsonl",
-   "when": "archipelago: Paper Cut's own world"
+   "when": "\\[input\\] where have 1 = "
   }
  ],
  "env": {
@@ -55,7 +55,7 @@
   "TTYD_EXIT_FRAMES": 20000,
   "TTYD_STORY": "25"
  },
- "input": "tests/port/input/ap_real_peer.txt",
+ "input": "tests/port/input/ap_real_deathlink_in.txt",
  "log_must": [
   "archipelago: connected as Cut",
   "archipelago: Paper Cut's own world",

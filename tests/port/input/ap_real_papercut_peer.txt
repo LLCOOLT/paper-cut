@@ -1,0 +1,26 @@
+# Archipelago against a REAL server with a second player: a Game Over with items on the way
+# (tests/port/testpass/ap_real_papercut_peer.json). The headless game runs hundreds of frames a second, the peer
+# script (tools/port/ap_real_peer.py, started once the file is saved) needs seconds of the clock: "pause" sleeps in
+# the field, and all the peer did meanwhile is there in the next frame: its finds for this slot, its death behind them.
+wait 120
+press_until_control a 3000
+wait 900                      # the slot's own five given: its four starting items and its first achievement's
+where gsw 2021 2022           # 5: how many the file has been given
+hold right 90                 # the Save Block (as alone_save), as a player saves: file 1 with those five
+hold up 45
+press a
+wait 60
+press_until_control a 3000
+pause 10000                   # (its line is the peer's cue)
+wait 300                      # the DeathLink: Game Over
+press_until_seq a 1 6000      # the title
+press_until_seq start 6 2400  # the file select
+wait 600
+press_until_map a gor_01 3000 # file 1 loaded as it was saved: none of the peer's items in it
+press_until_control a 3000
+wait 1500                     # one item every 42 frames
+where gsw 2021 2022
+where have 148 149 151 154 132
+where
+pause 5000                    # (the count's cue was the line above: ap_multi_check.py)
+end

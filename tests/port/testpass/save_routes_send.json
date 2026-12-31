@@ -1,0 +1,24 @@
+{
+ "desc": "Send saves and Receive saves between two devices on this computer: the records come with the files chosen, a file not chosen keeps its own; the sender's page offers a browser the save with its records first, and Import takes that file",
+ "groups": [
+  "saves",
+  "records",
+  "save_routes"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "tool": [
+  "save_routes.py",
+  "send",
+  "--build",
+  "{aurora}",
+  "--out",
+  "{out}/devices"
+ ],
+ "log_must": [
+  "^save_routes: OK"
+ ],
+ "timeout": 900
+}

@@ -1,0 +1,65 @@
+{
+ "desc": "each in their own game, but the guest came in while the host had a quiz up (story 150 and 21, their files apart meanwhile); the host goes back to each in their own game and the two files are made one both ways: the guest's story is the host's then",
+ "groups": [
+  "online",
+  "online_files"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "headless",
+ "env": {
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_MAP": "gor_01",
+  "TTYD_EXIT_FRAMES": 4200,
+  "TTYD_LABS": "online_own,online_party"
+ },
+ "online": {
+  "pace": 60,
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 1500",
+     "where",
+     "wait 2000",
+     "where",
+     "wait 300"
+    ],
+    "env": {
+     "TTYD_STORY": "150",
+     "TTYD_SYNC_PICK": 13,
+     "TTYD_SYNC_PICK_AT": "2000:-1"
+    },
+    "log_must": [
+     "test: the host picks -1",
+     "the progress merged again both ways[\\s\\S]*merge: joined the other game's progress"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait 900",
+     "where",
+     "wait 2600",
+     "where",
+     "wait 300"
+    ],
+    "env": {
+     "TTYD_STORY": "21"
+    },
+    "log_must": [
+     "\\[input\\] where: map 'gor_01'.*story 21,[\\s\\S]*co-op: the host picked -1[\\s\\S]*\\[input\\] where: map 'gor_01'.*story 150,"
+    ],
+    "log_must_not": [
+     "DRIFT"
+    ]
+   }
+  ],
+  "check": {
+   "drift": false
+  }
+ },
+ "timeout": 360
+}

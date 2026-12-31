@@ -1,0 +1,61 @@
+{
+ "desc": "The memory card's folder shared with an emulator, another game's save in it cut short (a copy that failed; a file another program holds is the same to the reader): this game's save is read all the same, file 1 with its play on the file select and loaded. Before, the whole card couldn't be read",
+ "groups": [
+  "platform",
+  "saves",
+  "release"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "user_gen": [
+  {
+   "script": "tools/port/full_run_card.py",
+   "args": [
+    "02_frankly"
+   ],
+   "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+  }
+ ],
+ "user_files": [
+  "tests/port/testpass/files/card_other_game/cut_short.txt>USA/Card A/01-GZLE-gczelda.gci"
+ ],
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 20000
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 1
+ },
+ "input": [
+  "press_until_seq a 1 4800",
+  "press_until_seq start 6 1200",
+  "wait 600",
+  "shot file_select",
+  "press_until_seq a 2 9000",
+  "wait 240",
+  "where",
+  "end"
+ ],
+ "expect_shots": [
+  "file_select"
+ ],
+ "log_must": [
+  "01-GZLE-gczelda\\.gci' \\(another game's: left out\\)",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\[input\\] STUCK",
+  "\\[input\\] FAIL",
+  "\\*\\*\\* crash"
+ ],
+ "file_must": {
+  "user/USA/Card A/01-GZLE-gczelda.gci": [
+   "a copy cut short"
+  ]
+ },
+ "timeout": 400
+}

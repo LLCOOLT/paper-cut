@@ -211,16 +211,16 @@ Any of the game's sound calls (`evt_snd_sfxon`, `btlevtcmd_snd_se`, `psndSFXOn`,
 step, jump and landing sounds) can name a Paper Mario sound with the game's own sound as its stand-in:
 
 ```c
-CALL(evt_snd_sfxon, STRING("SOUND_BOW_VANISH|SFX_AUDIENCE_TELESA_INVISIBLE1"), 0)
+CALL(evt_snd_sfxon, STRING("SOUND_BOW_UNSEEN|SFX_AUDIENCE_TELESA_INVISIBLE1"), 0)
 ```
 
-With a ROM linked and PM64 sounds on, `SOUND_BOW_VANISH` plays, with the stand-in's timing, 3D
+With a ROM linked and PM64 sounds on, `SOUND_BOW_UNSEEN` plays, with the stand-in's timing, 3D
 placement, volume, fades and stop (the stand-in runs silently underneath). Otherwise the stand-in plays as it
-always did, so the name is safe with no ROM. The names are the Paper Mario decompilation's `SOUND_` names
-(its `include/enums.h`), all listed in `port/include/port/pm64_sound_ids.h` (written by
-`tools/port/gen_pm64_sound_ids.py`); a `SOUND_LOOP_` name plays its looping `SOUND_LRAW_` script until the
-game's sound is stopped. From C, with no stand-in: `portPm64SfxPlayName("SOUND_BOW_SPOOK", 100)` or
-`portPm64SfxPlay(PM64_SOUND_BOW_SPOOK, 100)` (centred, volume 0-127; `port/include/port/pm64_sfx.h`).
+always did, so the name is safe with no ROM. The names are our own, for the sounds Paper Cut plays itself, all listed in
+`port/include/port/pm64_sound_ids.h` (written by `tools/port/gen_pm64_sound_ids.py`); one with `LOOP` in it
+plays until the game's sound is stopped. Any other sound goes by its number: `SOUND_0x2019`. The names changed
+in 0.7.2: a script with an older name plays its stand-in. From C, with no stand-in: `portPm64SfxPlayName("SOUND_BOW_BOO", 100)` or
+`portPm64SfxPlay(PM64_SOUND_BOW_BOO, 100)` (centred, volume 0-127; `port/include/port/pm64_sfx.h`).
 
 ## Online
 
@@ -236,6 +236,6 @@ A replay with Paper Mario partners plays back the same only where a ROM is linke
 ## Credits
 
 The [Paper Mario decompilation](https://github.com/pmret/papermario) and its contributors are the reference
-for reading the ROM's data and for how the partners, enemies and bosses move and fight. Paper Cut's own code
-re-creates that behaviour; none of the decompilation's code or data is included. Each re-created move notes
-which part of the decompilation it follows.
+for reading the ROM's data and for how the partners, enemies and bosses move and fight. Paper Cut's code for
+them is its own; what followed the decompilation's code closely in earlier versions has been written anew from
+descriptions of what is seen and heard. [THIRD_PARTY.md](THIRD_PARTY.md) lists the facts taken from it.

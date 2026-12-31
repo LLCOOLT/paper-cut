@@ -32,7 +32,8 @@
   "device 4 attach ps",
   "wait 60",
   "shot padports_after",
-  "wait 20"
+  "wait 20",
+  "end"
  ],
  "log_must": [
   "\\[pads\\] controller added: '.*' \\(instance \\d+\\) in port 1, 1 connected",
@@ -51,6 +52,5 @@
  "expect_shots": [
   "padports_after"
  ],
- "exit": "any",
  "timeout": 300
 }

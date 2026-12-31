@@ -29,9 +29,10 @@
 //     doors, the ways between areas and the rides lead where the game's own calls say (gateTarget, doorTargets,
 //     rideTarget), each door taken for itself; the chosen tricks add their ways and places; shuffled shelves
 //     are checked for what the story buys; a Shine Sprite hunt opens the door by Shine Sprites
-//   --plant gate|room|way|ride|shop|hunt|trick|name breaks the world after the seed is made (a gate shut, a region cut
-//     apart, a way or ride gone, a story shelf's item moved, the hunt one short, the tricks not to be done,
-//     Twilight Town's gate not leading to Doopliss's scenes): the solver has to find it, else its "solved" means nothing
+//   --plant gate|room|way|ride|shop|hunt|trick|name|trouble breaks the world after the seed is made (a gate shut, a
+//     region cut apart, a way or ride gone, a story shelf's item moved, the hunt one short, the tricks not to be done,
+//     Twilight Town's gate not leading to Doopliss's scenes, a key item put at a trouble, with --extra 2): the solver
+//     has to find it, else its "solved" means nothing
 //   rando_solve --ingame N [--goal N] [--pools N] [--pclogic N]
 //     (N open-world seeds played as the game plays them: each trip taken when the game's own
 //     check, heldOf and pcTripCanEnd from what the game sees, lets him; every seed must finish.
@@ -45,6 +46,7 @@
 #include "../../port/archipelago/ttyd_rando_logic.h"
 #include "../../port/archipelago/pc_world.h"
 #include "../../port/archipelago/pc_doors.h"
+#include "../../port/archipelago/rando_needs.h"
 
 #include <algorithm>
 #include <atomic>
@@ -525,8 +527,17 @@ struct Sweeper {
     const int exitPlace = t.exitPlace ? T().locIndex.at(t.exitPlace) : -1;
     st.region[regionOf(t.entry)] = 1;
     bool ends = false;
+    // Keelhaul Key's palm hands over its own Coconut again once what the seed put there is found (muj_04's yashi_yure:
+    // the item made at y -1000 is handed over, so portApOnceItem gives the word's own back), on every later visit. The
+    // generator places a seed's items without counting on it (genTraps)
+    static const int palm = T().locById.at(78780483);
+    bool palmTaken = std::strcmp(t.why, "pc_world.h") == 0;
     for (bool changed = true; changed;) {
       changed = false;
+      if (!palmTaken && inside[kTtydRandoLocations[palm].region] && placeOpen(st, palm)) {
+        palmTaken = changed = true;
+        st.collect(kTtydRandoLocations[palm].vanilla);
+      }
       for (const PcModel::Edge& e : PC().edges) {
         if (!st.region[e.from] || !inside[e.from]) continue;
         if (e.to == exitRegion) {
@@ -693,6 +704,17 @@ Seed makeSeed(const Options& o) {
       s.r.placements[other].item = own;
     }
   }
+  if (planted("trouble")) { // (the first key item placed and the first trouble's reward change places)
+    int needed = -1, trouble = -1;
+    for (int i = 0; i < int(s.r.placements.size()); i++) {
+      const Placement& p = s.r.placements[i];
+      const TtydRandoLocation& l = kTtydRandoLocations[T().locById.at(kTtydApLocations[p.location].id)];
+      if (!p.shuffled) continue;
+      if (l.tags & RANDO_TAG_TROUBLE) trouble = trouble < 0 ? i : trouble;
+      else if (needed < 0 && partnerOf(p.item) == 0 && storyNeeds(p.item, 0)) needed = i;
+    }
+    if (needed >= 0 && trouble >= 0) std::swap(s.r.placements[needed].item, s.r.placements[trouble].item);
+  }
   for (int i = 0; i < kLocs; i++) {
     const TtydRandoLocation& l = kTtydRandoLocations[i];
     s.at[i] = l.vanilla;
@@ -784,6 +806,10 @@ Verdict solve(Seed& s, bool detail) {
           v.problems.push_back(std::string("a vanilla-story place not in a REL's script: ") + loc.name);
       }
     }
+    // nothing the way to the end can ask for waits at a trouble or in the Pit, where nothing counts on Mario going
+    if (s.o.logic != kVanillaStory && p.shuffled && (kTtydRandoLocations[i].tags & (RANDO_TAG_TROUBLE | RANDO_TAG_PIT_FLOOR)) &&
+        storyNeeds(p.item, huntOf(s.o)))
+      v.problems.push_back(std::string("the way to the end can ask for ") + itemName(p.item) + ", which waits at " + loc.name);
     if (s.o.logic == kPaperCut) {
       if (storyShelf(loc.id) && p.item != kTtydRandoLocations[i].vanilla)
         v.problems.push_back(std::string("a shelf the story buys from moved: ") + loc.name);
@@ -848,6 +874,22 @@ Verdict solve(Seed& s, bool detail) {
   st.hunt = huntOf(s.o);
   st.version = s.o.pcLogic;
   sw.run(st, nullptr, nullptr, &genTraps());
+  // --- without a single item rando_needs.h calls spare: the end is still reached, so none of them can shut a player
+  // out, wherever it waits (a rule that names too little says so here) ---
+  {
+    Seed bare = s;
+    for (int i = 0; i < kLocs; i++) {
+      if (!storyNeeds(bare.at[i], huntOf(s.o))) bare.at[i] = 0;
+    }
+    Sweeper b(bare);
+    State e;
+    e.goal = goalOf(s.o);
+    e.hunt = huntOf(s.o);
+    e.version = s.o.pcLogic;
+    b.run(e, nullptr, nullptr, s.o.logic == kPaperCut ? &kGameTraps() : &genTraps());
+    if (st.region[RANDO_REGION_GOAL] && !e.region[RANDO_REGION_GOAL])
+      v.problems.push_back("the end isn't reached without the items rando_needs.h calls spare");
+  }
   if (s.o.logic == kOpenWorld) {
     v.genGoal = v.genWays = v.genDoor = v.genQueen = v.gameGoal = v.gameQueen = st.region[RANDO_REGION_GOAL] != 0;
     if (!v.genQueen) v.blocked.push_back("gen: the Shadow Queen isn't reached; key items not reached:\n" + itemsAt(s, st));
@@ -997,7 +1039,7 @@ struct Totals {
 
 std::string describe(const Options& o) {
   return "seed " + o.seed + " logic " + logicName(o.logic) + " pools " + std::to_string(o.pools) + " goal " +
-         std::to_string(o.goalStars);
+         std::to_string(o.goalStars) + (o.extra ? " extra " + std::to_string(o.extra) : "");
 }
 
 void one(const Options& o, Totals& t) {
@@ -1080,7 +1122,7 @@ int main(int argc, char** argv) {
     }
   }
   if (!gPlant.empty() && gPlant != "gate" && gPlant != "room" && gPlant != "way" && gPlant != "ride" && gPlant != "shop" &&
-      gPlant != "hunt" && gPlant != "trick" && gPlant != "name") {
+      gPlant != "hunt" && gPlant != "trick" && gPlant != "name" && gPlant != "trouble") {
     std::fprintf(stderr, "rando_solve: --plant %s: no such fault\n", gPlant.c_str());
     return 2;
   }
@@ -1230,6 +1272,7 @@ int main(int argc, char** argv) {
       o.logic = logic;
       o.pools = p;
       o.goalStars = g;
+      if (logic == kPaperCut && i % 2 == 1) o.extra = kExtraShops | kExtraTroubles; // (every other one)
       o.seed = seedText((uint64_t(logic) << 40) ^ (uint64_t(p) << 32) ^ (uint64_t(g) << 24) ^ uint64_t(i));
       jobs.push_back(o);
     }

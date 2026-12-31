@@ -1,0 +1,40 @@
+{
+ "desc": "Remake sound effects: each of the Excess Express's other departures and arrivals (by station and direction) plays the remake's own sound for it",
+ "groups": [
+  "remake_sfx",
+  "audio"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "headless",
+ "env": {
+  "TTYD_REMAKE_MUSIC_DIR": "{remakedir}",
+  "TTYD_REMAKE_SFX": "1",
+  "TTYD_REMAKE_SFX_LOG": "2",
+  "TTYD_AUDIO_WAV": "{out}/audio.wav",
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 9000,
+  "TTYD_REMAKE_SFX_PLAY": "SFX_STG6_TRAIN_MOVE1,SFX_STG6_TRAIN_MOVE1_2,SFX_STG6_TRAIN_MOVE1_2_2,SFX_STG6_TRAIN_MOVE1_2_3,SFX_STG6_TRAIN_MOVE1_3,SFX_STG6_TRAIN_MOVE2_2,SFX_STG6_TRAIN_MOVE2_2_2"
+ },
+ "input": [
+  "wait 4500",
+  "end"
+ ],
+ "log_must": [
+  "^\\[remake sfx\\] SFX_STG6_TRAIN_MOVE1 -> #hbad593d54bad7c47",
+  "^\\[remake sfx\\] SFX_STG6_TRAIN_MOVE1_2 -> #h69d22bd82905b495",
+  "^\\[remake sfx\\] SFX_STG6_TRAIN_MOVE1_2_2 -> #h69d228d82905af7c",
+  "^\\[remake sfx\\] SFX_STG6_TRAIN_MOVE1_2_3 -> #h60badd5a1a58bc2d",
+  "^\\[remake sfx\\] SFX_STG6_TRAIN_MOVE1_3 -> #h33ff9bc38b38b157",
+  "^\\[remake sfx\\] SFX_STG6_TRAIN_MOVE2_2 -> #hf5468133846c4e76",
+  "^\\[remake sfx\\] SFX_STG6_TRAIN_MOVE2_2_2 -> #hdd6e8ffd47ed9d0e",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "^\\[remake sfx\\] no sound archive"
+ ],
+ "timeout": 300
+}

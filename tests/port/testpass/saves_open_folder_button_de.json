@@ -1,0 +1,38 @@
+{
+ "desc": "Settings > Saves in German: the Save folder button has the menu's language, not English (it was drawn by its English name in every language): the click's log names the words shown",
+ "groups": [
+  "saves"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "ui_shots": true,
+ "settings": {
+  "menu_language": 2
+ },
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_SETTINGS_OPEN": 1,
+  "TTYD_SETTINGS_TAB": "Saves",
+  "TTYD_EXIT_FRAMES": 900
+ },
+ "input": [
+  "wait 300",
+  "wheel -40",
+  "wait 60",
+  "shot open_folder_words",
+  "ui_click Save folder",
+  "wait 60",
+  "end"
+ ],
+ "expect_shots": [
+  "open_folder_words_ui"
+ ],
+ "log_must": [
+  "^\\[ui\\] click Save folder \\(Speicherordner\\)$",
+  "^\\[offscreen\\] open file:///.+: not shown"
+ ],
+ "timeout": 150
+}

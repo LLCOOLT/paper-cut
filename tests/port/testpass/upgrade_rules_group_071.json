@@ -1,0 +1,60 @@
+{
+ "desc": "upgrade: the same file as 0.7.1 left it (its marks, the group's new rules still off though the switch read On): on now, once",
+ "groups": [
+  "upgrade",
+  "upgrade_rules"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "settings": {
+  "skip_intro": 1,
+  "defaults_060": 1,
+  "defaults_070": 1,
+  "remake_rules_060": 1,
+  "full_bag_use": 1,
+  "coin_cap": 1,
+  "rules_sleepy_sheep": 1,
+  "rules_power_lift": 1,
+  "rules_sweet_treat": 1,
+  "rules_mystery_box": 1,
+  "rules_lottery": 1,
+  "rules_pit_shop": 1,
+  "rules_trouble_coins": 1,
+  "rules_boss_coins": 1,
+  "rules_flee_coins": 1,
+  "shop_plus": 1,
+  "coin_hints": 1,
+  "remake_guard_stance": 1,
+  "rules_deep_sleep": 1,
+  "field_text_071": 1,
+  "pm64_boss_music_071": 1,
+  "remake_rules_071": 1,
+  "new_settings_071": 1,
+  "place_names_071": 1,
+  "battle_themes_071": 1,
+  "rules_hints_once": 0,
+  "rules_glitz_pay": 0,
+  "rules_merlee_99": 0
+ },
+ "env": {
+  "TTYD_LABS": null,
+  "TTYD_SETUP_BASELINE": null,
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_EXIT_FRAMES": 400,
+  "TTYD_SETTINGS_DUMP": "{out}/settings_dump.txt"
+ },
+ "file_must": {
+  "settings_dump.txt": [
+   "^\\w+\\trules_hints_once\\t1\\t",
+   "^\\w+\\trules_glitz_pay\\t1\\t",
+   "^\\w+\\trules_merlee_99\\t1\\t",
+   "^\\w+\\trules_hurt_mercy\\t0\\t",
+   "^\\w+\\trules_enemy_levels\\t0\\t",
+   "^\\w+\\tremake_guard_stance\\t1\\t"
+  ]
+ },
+ "timeout": 180
+}

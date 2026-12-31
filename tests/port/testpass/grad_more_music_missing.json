@@ -1,0 +1,52 @@
+{
+ "desc": "Other soundtracks picked (Color Splash) with nothing in its folder yet: the folder is made with its tracks.txt (every place's and battle's track listed, blank), no file is found and Rogueport's plaza plays the game's own stream; nothing fails and no file is asked for",
+ "groups": [
+  "audio",
+  "grad_more_music"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_MUSIC_LOG": 1,
+  "TTYD_MORE_MUSIC": "log",
+  "TTYD_EXIT_FRAMES": 3000
+ },
+ "settings": {
+  "background_input": 1,
+  "more_music": 1,
+  "custom_music": 0
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control b 3000",
+  "wait 300",
+  "shot plaza",
+  "end"
+ ],
+ "expect_shots": [
+  "plaza"
+ ],
+ "log_must": [
+  "^\\[more music\\] Paper Mario: Color Splash: 0 files, 0 tracks named in tracks\\.txt$",
+  "plays the game's own stream$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "^\\[music\\] BGM_STG0_GOR1: Paper Mario",
+  "STUCK",
+  "OSPanic",
+  "can't be played"
+ ],
+ "file_must": {
+  "user/music/color_splash/tracks.txt": [
+   "(?m)^BGM_STG0_GOR1 =$",
+   "(?m)^BGM_ZAKO_BATTLE1 =$"
+  ]
+ },
+ "timeout": 240
+}

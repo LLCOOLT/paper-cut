@@ -1,0 +1,61 @@
+{
+ "desc": "Shadow with Play as Luigi, put on from the Wardrobe while Gold is worn: Gold goes off, Luigi is one dark purple on the stage and in the field",
+ "groups": [
+  "cosmetics",
+  "shadow_look",
+  "play_as"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_GOLD_GRANT": "1",
+  "TTYD_WARDROBE_ROW": "Shadow",
+  "TTYD_COSMETIC_DUMP": "{out}",
+  "TTYD_EXIT_FRAMES": 2000
+ },
+ "settings": {
+  "playable_luigi": 1,
+  "gold_look": 1
+ },
+ "input": [
+  "press_until_control b 900",
+  "wait 240",
+  "press start",
+  "wait 60",
+  "press_until_tab right wardrobe 600",
+  "wait 20",
+  "press a",
+  "wait 60",
+  "press a",
+  "wait 60",
+  "shot wardrobe_luigi_shadow",
+  "press b",
+  "wait 10",
+  "press b",
+  "wait 10",
+  "press b",
+  "wait 90",
+  "shot field_luigi_shadow",
+  "end"
+ ],
+ "expect_shots": [
+  "wardrobe_luigi_shadow",
+  "field_luigi_shadow"
+ ],
+ "log_must": [
+  "\\[gold\\] look off",
+  "\\[shadow\\] look on\\r?$",
+  "\\[cosmetics\\] paper painted: gold, pick 1",
+  "\\[cosmetics\\] paper painted: shadow, pick 1"
+ ],
+ "log_must_not": [
+  "\\[cosmetics\\] dump a_a_mario_ #"
+ ],
+ "timeout": 300
+}

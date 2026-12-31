@@ -1,0 +1,49 @@
+{
+ "desc": "Mute Mario in chapter 4 on, the remake's sounds: the scene where he has his name and body back (jin_04, story 211): his cry as he spins, still a shadow, silent; his nod once he is himself heard, and his cheers as the chapter ends; where the remake lets his voice go again",
+ "groups": [
+  "shadowm",
+  "audio",
+  "remake_sfx"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "headless",
+ "new": true,
+ "env": {
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_VOICE_TRACE": "1",
+  "TTYD_EXIT_FRAMES": 30000,
+  "TTYD_REMAKE_MUSIC_DIR": "{remakedir}",
+  "TTYD_REMAKE_SFX_LOG": "1",
+  "TTYD_MAP": "jin_04",
+  "TTYD_STORY": "211",
+  "TTYD_PARTY": "6"
+ },
+ "settings": {
+  "background_input": 1,
+  "skip_any_scene": 0,
+  "music_volume": 0,
+  "remake_sfx_on": 1,
+  "remake_music": 1,
+  "mute_mario_ch4": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_story a 214 20000",
+  "end"
+ ],
+ "log_must": [
+  "^\\[voice\\] SFX_VOICE_MARIO_PAUSE1 muted \\(chapter 4",
+  "^\\[remake sfx\\] SFX_VOICE_MARIO_NOD1_4 -> #h",
+  "^\\[remake sfx\\] SFX_VOICE_MARIO_HAPPY\\d -> #h",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "^\\[voice\\] SFX_VOICE_MARIO_(NOD|HAPPY)\\w+ muted \\(chapter 4",
+  "STUCK",
+  "OSPanic",
+  "\\[input\\] FAIL"
+ ],
+ "timeout": 600
+}

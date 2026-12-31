@@ -10,6 +10,7 @@
   "us"
  ],
  "new": true,
+ "user_from": "rm12_blocks_2_linked",
  "env": {
   "TTYD_AUTO_TEXT": "1",
   "TTYD_EXIT_FRAMES": 40000,
@@ -24,13 +25,13 @@
   "remake_shortcut_pipes": 1,
   "skip_any_scene": 1,
   "remake_models_on": 1,
-  "remake_maps_on": 1
+  "remake_maps_on": 1,
+  "remake_blocks": null
  },
  "input": [
   "wait 120",
   "press_until_control b 1500",
   "wait 30",
-  "wait 12000  # (a fresh user folder: the room fits are made from the files first)",
   "goto -60 60 115",
   "wait 60",
   "where",

@@ -1,0 +1,3 @@
+# A test tracks.txt for Other soundtracks (grad_more_music_partial): a place track named after a file that is not
+# in the folder (the place keeps the game's own: the folder has a battle file only)
+BGM_STG1_HEI1 = Hei_Missing.ogg

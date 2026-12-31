@@ -1,0 +1,44 @@
+{
+ "desc": "the setup page at a phone held upright (touch sizes, 540x1170) in French, whose Skip (Passer : jouer en Classique+) is too long to stand beside Start: every button's words whole inside it (Start and Undo in one row, Skip under them; it was cut off at both ends), none outside the page; Skip at 9 s puts Classic+, Original in place",
+ "groups": [
+  "setups",
+  "menus",
+  "release"
+ ],
+ "versions": [
+  "us"
+ ],
+ "ui_shots": true,
+ "library": [
+  "us"
+ ],
+ "env": {
+  "TTYD_NO_LAUNCHER": null,
+  "TTYD_LAUNCHER_STILL": 1,
+  "TTYD_PRESET_PICKER": 1,
+  "TTYD_PRESET_PICKER_CHOOSE": "9:skip",
+  "TTYD_LAUNCHER_SHOT": "6:setup_page_phone_port_fr",
+  "TTYD_LAUNCHER_TOUCH": 1,
+  "TTYD_LAUNCHER_CLIPCHECK": "5"
+ },
+ "expect_shots": [
+  "setup_page_phone_port_fr"
+ ],
+ "log_must": [
+  "\\[setup\\] page shown \\(first start\\): Classic\\+, Original",
+  "\\[presets\\] first run: skip",
+  "\\[setup\\] put in place: Classic\\+, Original \\(packs 000",
+  "^\\[launcher\\] clip check: \\d+ controls, 0 clipped$"
+ ],
+ "exit": "any",
+ "timeout": 60,
+ "disc": false,
+ "settings": {
+  "window_w": 540,
+  "window_h": 1170,
+  "menu_language": 3
+ },
+ "log_must_not": [
+  "^\\[launcher\\] clipped: "
+ ]
+}

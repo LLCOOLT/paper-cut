@@ -1,0 +1,53 @@
+{
+ "desc": "The Pit in co-op left from the menu on floor 10 (moved there by its word): the run says floor 10, Mario is back in Rogueport and the file's Pit starts at floor 1 again (GSW 1321 at 0). Before, the file kept the rest floor's number",
+ "groups": [
+  "way_back",
+  "modes"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_MODERUN_PITCOOP": "1",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_MODERUN": "1",
+  "TTYD_RESULTS_PICK": "leave",
+  "TTYD_EXIT_FRAMES": 12000
+ },
+ "settings": {
+  "achievements": 1,
+  "skip_scenes": 1,
+  "skip_any_scene": 1,
+  "battle_speed": 2,
+  "background_input": 1
+ },
+ "input": [
+  "wait_map jon_00 3000",
+  "wait 120",
+  "where gsw 1321",
+  "gsw 1321 9",
+  "wait_map gor_01 3000",
+  "press_until_control a 3000",
+  "wait 60",
+  "where",
+  "where gsw 1321",
+  "end"
+ ],
+ "log_must": [
+  "^\\[pit\\] co-op run from gor_01",
+  "^\\[moderun\\] Pit in co-op: floor 10 reached",
+  "^\\[pit\\] co-op run over at floor 10,",
+  "^\\[input\\] where: map 'gor_01'[\\s\\S]*\\[input\\] where gsw .*\\(1321\\) = 0$",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\bassert",
+  "\\[input\\] (FAIL|STUCK)",
+  "\\[moderun\\] leave refused"
+ ],
+ "timeout": 300
+}

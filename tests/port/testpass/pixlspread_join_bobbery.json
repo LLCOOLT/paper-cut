@@ -1,5 +1,5 @@
 {
- "desc": "A partner who just joins is itself, never its Pixl (playtest, vulpixfox 11-24: Vivian came out as Slim and her primer waited forever): Goombella out as Tippi (a Pixl out before), Bobbery joins in hei_01 (the join as the story's evt_pouch_party_join does it) and comes out as Bobbery, never Boomer, and her/his own field move answers X; Mario leaves the room (fast travel to Rogueport) and the partner is still itself (the join set its place to itself: it stays so until the player picks a Pixl); the pick made,  Boomer, the Pixl picked for that place, wears it again",
+ "desc": "A partner who only comes back from where a scene sent him keeps the player's pick (as Doopliss's catch or chapter 3's cake; story 405, long past his own joining): Boomer has Bobbery's place in the save (spm_pixl_on_3: the runner writes the worn byte), Goombella is out as Tippi; Bobbery joins in hei_01 (the join as the story's evt_pouch_party_join does it) and comes out as Bobbery, Boomer nowhere in that room, and his own field move answers X; Mario leaves the room (fast travel to Rogueport): Boomer has the place again, and nothing holds Bobbery's Pixls back any more (one new to Mario keeps the place: pixlspread_join_koops, _vivian; a place nobody was picked for stays its partner's: pixljoin_next_partner)",
  "groups": [
   "pixl_v2",
   "pixlspread",
@@ -45,31 +45,27 @@
   "travel 0",
   "wait_map gor_01 3000",
   "until still 900",
-  "wait 90",
-  "where still_itself",
-  "shot still_itself",
-  "setting spm_pixl_on_3 1",
-  "wait 90",
+  "hold left 60",
+  "wait 60",
   "shot pixl_after",
   "shot clip_end",
+  "wait 400",
   "where after",
   "end"
  ],
  "expect_shots": [
   "joined",
   "field_move",
-  "still_itself",
   "pixl_after"
  ],
  "log_must": [
   "\\[spm\\] Pixl party: partner 3 joined in hei_01: itself there \\(its primer\\), never its Pixl",
-  "\\[spm\\] Pixl party: partner 3's join room left: its Pixl may wear its place again",
-  "^\\[spm\\] Pixl Boomer: in the field in partner 3's place \\(a/FRY_bakudan, c_bomt_n\\)$",
-  "where: map 'hei_01', .*partner 3 ",
-  "where: map 'gor_01', .*partner 3 ",
-  "where: map 'gor_01', .*partner 3 \\("
+  "where: map 'hei_01', [^\\n]*partner 3 [\\s\\S]*^\\[spm\\] Pixl Boomer: in the field in partner 3's place \\(a/FRY_bakudan, c_bomt_n\\)$[\\s\\S]*where: map 'gor_01', [^\\n]*partner 3 \\(",
+  "\\[spm\\] Pixl party: partner 3's join room left: its Pixl may wear its place again"
  ],
  "log_must_not": [
+  "^\\[spm\\] Pixl Boomer: in the field[\\s\\S]*^\\[input\\] frame \\d+: travel 0",
+  "makes room for partner 3",
   "\\[story\\] STUCK",
   "\\[flows\\] (FAIL|STUCK)",
   "\\[tex\\] draw skipped"
@@ -81,7 +77,7 @@
   "step": 4,
   "frames": 5000,
   "window": "640x480",
-  "feature": "Pixls: a new partner is itself",
+  "feature": "Pixls: a partner back from a scene keeps the pick",
   "shows": "Bobbery joins as Bobbery, Boomer after the room"
  }
 }

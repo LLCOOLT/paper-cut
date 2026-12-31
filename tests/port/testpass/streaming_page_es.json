@@ -14,7 +14,7 @@
    "args": [
     "--spawn",
     "--port",
-    "38433",
+    "{aport}",
     "--seconds",
     "300",
     "--chat",
@@ -43,7 +43,7 @@
   "TTYD_SETTINGS_OPEN": 1,
   "TTYD_SETTINGS_TAB": "Tools/Streaming",
   "TTYD_EXIT_FRAMES": 1500,
-  "TTYD_CROWD_SERVER": "ws://127.0.0.1:38433",
+  "TTYD_CROWD_SERVER": "ws://127.0.0.1:{aport}",
   "TTYD_CROWD_CHANNEL_TWITCH": "papercuttest",
   "TTYD_CROWD_CHANNEL_KICK": "2915325",
   "TTYD_CROWD_CHANNEL_POMF": "PaperCutTest",
@@ -61,8 +61,8 @@
   "streaming_tab_ui"
  ],
  "log_must": [
-  "^\\[crowd\\] stand-in server: ws://127\\.0\\.0\\.1:38433/twitch$",
-  "^\\[crowd\\] stand-in server: ws://127\\.0\\.0\\.1:38433/pomf$",
+  "^\\[crowd\\] stand-in server: ws://127\\.0\\.0\\.1:{aport}/twitch$",
+  "^\\[crowd\\] stand-in server: ws://127\\.0\\.0\\.1:{aport}/pomf$",
   "^\\[input\\] end$"
  ],
  "log_must_not": [

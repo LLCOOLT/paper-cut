@@ -1,5 +1,5 @@
 {
- "desc": "Bowser's (PM64) Fire Breath loop ends with the move: his turns play the breath (SOUND_BOWSER_FIRE_BREATH_LOOP) and each one is stopped by the move's end (\"[pm64sfx] stop 0x03BD (asked)\"), never left to the sound player's cap or on to the end of the battle. Needs a linked PM64 ROM",
+ "desc": "Bowser's (PM64) Fire Breath loop ends with the move: his turns play the breath (SOUND_BOWSER_FIRE_LOOP) and each one is stopped by the move's end (\"[pm64sfx] stop 0x03BD (asked)\"), never left to the sound player's cap or on to the end of the battle. Needs a linked PM64 ROM",
  "groups": [
   "audio",
   "pm64_boss",

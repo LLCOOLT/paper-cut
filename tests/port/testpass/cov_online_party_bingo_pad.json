@@ -37,7 +37,7 @@
      "TTYD_SYNC_PICK": 1
     },
     "input": [
-     "wait_peer here 6000",
+     "wait_peer field 12000",
      "wait 300",
      "shot clip_start",
      "dev pad 1 attach",
@@ -97,7 +97,8 @@
      "dev ifnot orow=Party_and_more... then pad 1 down 4",
      "dev wait 12",
      "dev expect orow=Party_and_more...",
-     "wait 40",
+     "dev pad 1 confirm 4",
+     "dev wait 60",
      "dev ifnot orow=Party... then pad 1 down 4",
      "dev wait 12",
      "dev ifnot orow=Party... then pad 1 down 4",

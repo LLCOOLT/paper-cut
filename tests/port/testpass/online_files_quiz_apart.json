@@ -1,0 +1,67 @@
+{
+ "desc": "a guest joins from their own file (story 21, 77 coins) while the host's file (story 150) has a quiz up: neither file gets anything of the other's (before 1.0 the two were made one, for good)",
+ "groups": [
+  "online",
+  "online_files"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "headless",
+ "env": {
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_MAP": "gor_01",
+  "TTYD_EXIT_FRAMES": 3000
+ },
+ "online": {
+  "pace": 60,
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait 2400",
+     "where",
+     "wait 300"
+    ],
+    "env": {
+     "TTYD_STORY": "150",
+     "TTYD_SYNC_PICK": 13
+    },
+    "log_must": [
+     "each file is its player's own here",
+     "\\[input\\] where: map 'gor_01'.*story 150,"
+    ],
+    "log_must_not": [
+     "merge: joined the other game's progress"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait 600",
+     "coins 77",
+     "wait 1700",
+     "where",
+     "wait 300"
+    ],
+    "env": {
+     "TTYD_STORY": "21"
+    },
+    "log_must": [
+     "co-op: the host picked 13",
+     "\\[input\\] where: map 'gor_01'.*story 21,.*coins 77,"
+    ],
+    "log_must_not": [
+     "merge: joined the other game's progress",
+     "DRIFT"
+    ]
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false
+  }
+ },
+ "timeout": 360
+}

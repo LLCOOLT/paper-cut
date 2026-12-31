@@ -33,6 +33,7 @@ def main():
     ap.add_argument("--seconds", type=int, default=900)
     ap.add_argument("--fill", action="append", default=[])
     ap.add_argument("--fill-daily", type=int, default=0)
+    ap.add_argument("--slow", metavar="PATH=SECONDS", help="answers to requests whose path begins so come later")
     ap.add_argument("--no-logic", action="store_true", help="a relay from before the daily boards by logic")
     a = ap.parse_args()
     node = shutil.which("node")
@@ -47,6 +48,8 @@ def main():
         args += ["--fill", f]
     if a.fill_daily > 0:
         args += ["--fill-daily", str(a.fill_daily)]
+    if a.slow:
+        args += ["--slow", a.slow]
     if a.no_logic:
         args += ["--no-logic"]
     flags = {}

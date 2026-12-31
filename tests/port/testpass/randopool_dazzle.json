@@ -1,5 +1,5 @@
 {
- "desc": "The randomizer's Pit and Dazzle on (32, with Paper Cut badges, 2): Dazzle offers the seed's rewards one at a time; the first is taken for 1 Star Piece, is in the file, and the count of his rewards (GSW 1726) goes up",
+ "desc": "The randomizer's Pit and Dazzle on (32, with Paper Cut badges, 2): Dazzle's list has all fifteen of the seed's rewards at once, each at its own Star Pieces (GitHub #163). The third is taken for 3 and is in the file (GSW 1726 counts it); asked again, he lists the other fourteen",
  "groups": [
   "rando",
   "release"
@@ -30,7 +30,7 @@
  },
  "input": [
   "wait 200",
-  "practice stat pieces 1",
+  "practice stat pieces 6",
   "wait 100",
   "where gsw 1726",
   "press_until_choice a 2400",
@@ -38,6 +38,10 @@
   "press_until_holds a list 900",
   "wait 20",
   "shot list",
+  "press down",
+  "wait 12",
+  "press down",
+  "wait 12",
   "press a",
   "press_until_choice a 900",
   "press a",
@@ -45,13 +49,25 @@
   "press_until_control b 1500",
   "wait 60",
   "where gsw 1726",
+  "press a",
+  "press_until_choice a 2400",
+  "press a",
+  "press_until_holds a list 900",
+  "wait 20",
+  "shot list_after",
+  "press b",
+  "wait 40",
+  "press_until_control b 1500",
   "end"
  ],
  "expect_shots": [
-  "list"
+  "list",
+  "list_after"
  ],
  "log_must": [
-  "\\[ap\\] Dazzle's reward 1 \\(item 0x[0-9A-F]+, 1 Star Pieces\\) given",
+  "\\[randopool\\] Dazzle's rewards left: 15",
+  "\\[randopool\\] Dazzle's reward 3 \\(item 0x[0-9A-F]+, 3 Star Pieces\\) taken, 1 in all",
+  "\\[randopool\\] Dazzle's rewards left: 14",
   "^\\[input\\] where gsw \\S+ \\(1726\\) = 0$",
   "^\\[input\\] where gsw \\S+ \\(1726\\) = 1$",
   "^\\[input\\] end$"

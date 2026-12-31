@@ -1,0 +1,69 @@
+{
+ "desc": "a room where each plays their own game, the host's file at story 21; a friend comes in from the title: to the file select, to play a file of their own (before 1.0 into the title's no-save file, whose finished story went into the host's file)",
+ "groups": [
+  "online",
+  "online_aurora",
+  "online_files"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_TITLE_MENU": 1,
+  "TTYD_EXIT_FRAMES": 7000,
+  "TTYD_LABS": "online_own,online_party",
+  "TTYD_SET_lab_online_own": "1"
+ },
+ "online": {
+  "players": [
+   {
+    "role": "host",
+    "input": [
+     "wait_seq 2 6000",
+     "wait 6000",
+     "where",
+     "wait 200"
+    ],
+    "env": {
+     "TTYD_MAP": "gor_01",
+     "TTYD_STORY": "21",
+     "TTYD_SYNC_PICK": -1
+    },
+    "log_must": [
+     "\\[input\\] where: map 'gor_01'.*story 21,"
+    ],
+    "log_must_not": [
+     "merge: story"
+    ]
+   },
+   {
+    "role": "guest",
+    "input": [
+     "wait_seq 1 6000",
+     "wait_seq 6 9000",
+     "wait 300",
+     "shot files",
+     "wait 600"
+    ],
+    "expect_shots": [
+     "files"
+    ],
+    "log_must": [
+     "\\[together\\] the host picked -1 ",
+     "off the title for the host's pick \\(the files\\)"
+    ],
+    "log_must_not": [
+     "into the host's game"
+    ]
+   }
+  ],
+  "check": {
+   "progress": false,
+   "drift": false
+  }
+ },
+ "timeout": 600
+}

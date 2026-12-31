@@ -20,7 +20,7 @@
   "TTYD_SURROUND_WAV": "{out}/audio.wav",
   "TTYD_MUSIC_LOG": 1,
   "TTYD_SFX_LOG": 1,
-  "TTYD_PM64_SFX_DUMP": "{out}|LAKILESTER_HURRICANE_WIND",
+  "TTYD_PM64_SFX_DUMP": "{out}|LAKI_WIND",
   "TTYD_PARTY_RANK": 2
  },
  "settings": {
@@ -35,14 +35,14 @@
  "log_must": [
   "\\[pm64\\] TTYD_PM64_ROM: linked US",
   "\\[pm64\\] Lakilester in ",
-  "^\\[pm64sfx\\] \\S+ -> 0x\\w+ LAKILESTER_HURRICANE_WIND "
+  "^\\[pm64sfx\\] \\S+ -> 0x\\w+ LAKI_WIND "
  ],
  "log_must_not": [],
  "timeout": 240,
  "audio_oracle": {
   "music": false,
   "pm64_heard": {
-   "LAKILESTER_HURRICANE_WIND": 1
+   "LAKI_WIND": 1
   }
  }
 }

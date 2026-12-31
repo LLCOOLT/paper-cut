@@ -1,0 +1,16 @@
+# Its place first, then the server's copy (tests/port/testpass/ap_own_item_sent_back.json)
+# (into gon_02 by its east door, as from gon_03; then the way to gon_03's place as in ap_source_castle_key.txt)
+wait 120
+press_until_control a 3000
+wait 600
+where have 128
+walk_to e_bero 1200
+press_until_control a 3000
+goto 150 0 -200
+wait 30
+walk_to item key00 1200
+wait 300
+press_until_control a 3000
+wait 600
+where have 128
+end

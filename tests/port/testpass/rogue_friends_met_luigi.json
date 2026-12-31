@@ -1,0 +1,51 @@
+{
+ "desc": "The same file with no Paper Mario 64 linked: a partner of Luigi's met on it may be the partner picked, in his place's stead, and he comes alone",
+ "groups": [
+  "moderun",
+  "rogue_friends"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "settings": {
+  "achievements": 1,
+  "skip_scenes": 1,
+  "skip_any_scene": 1,
+  "battle_speed": 2,
+  "luigi_partners": 1
+ },
+ "env": {
+  "TTYD_RESULTS_PICK": "leave",
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_ACHIEVEMENT_FILE": "1",
+  "TTYD_ROGUE_TEST": "4242,5,1",
+  "TTYD_ROGUE_PICK": "30",
+  "TTYD_ROGUE_PM64_PARTNER": "2",
+  "TTYD_ROGUE_FLOORS": "2:battle,3:battle",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_AUTO_BATTLE_TURNS": 200,
+  "TTYD_GOD": "1",
+  "TTYD_GOD_POWER": "10",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_MODERUN": "1",
+  "TTYD_MODERUN_EXIT": "60",
+  "TTYD_EXIT_FRAMES": 60000,
+  "TTYD_GSWF": "7071,7072,7073,7074,7075,7076,7077,7078,7079,7080,7081,7082,7083,7084,7085,7086,7087,7088,7089,7090,7091,7241,7242,7243,7244,7245,7246"
+ },
+ "log_must": [
+  "\\[rogue\\] floor 1: with Mario:$",
+  "\\[rogue\\] picked 8:1[0-9][0-9] on floor 1",
+  "\\[rogue\\] floor 2: with Mario: (29|3[0-9])$",
+  "\\[rogue\\] run over: won on floor 5 of 5",
+  "\\[moderun\\] check after Roguelike: stats same, partners same",
+  "\\[moderun\\] done"
+ ],
+ "log_must_not": [
+  "\\[rogue\\] test start refused",
+  "\\[rogue\\] run over: (lost|left)",
+  "\\[moderun\\] control not back"
+ ],
+ "timeout": 900
+}

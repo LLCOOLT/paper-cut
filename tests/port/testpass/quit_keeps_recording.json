@@ -1,0 +1,42 @@
+{
+ "desc": "A replay being recorded, the game closed by its window (SDL_EVENT_QUIT at frame 1500, $TTYD_QUIT_AT): the recording so far is saved as the game ends, as Leave and Quit keep it (its file was only written where the close never came by, and the whole recording was gone)",
+ "groups": [
+  "quit",
+  "replay"
+ ],
+ "versions": [
+  "us"
+ ],
+ "user_files": [
+  "tests/port/upgrade/0.4.1/card1.gci>USA/Card A/01-G8ME-mariost_save_file.gci"
+ ],
+ "env": {
+  "TTYD_REPLAY_RECORD": "1",
+  "TTYD_REPLAY_FRAMES": "90000",
+  "TTYD_REPLAY_OUT": "{out}/closed.replay",
+  "TTYD_QUIT_AT": 1500
+ },
+ "input": [
+  "press_until_seq a 1 4800",
+  "press_until_seq start 6 1200",
+  "wait 4000",
+  "end"
+ ],
+ "log_must": [
+  "\\[quit\\] test: the window's close at frame 1500",
+  "^\\[replay\\] saved .*closed\\.replay",
+  "\\[quit\\] the window closed: a clean exit"
+ ],
+ "log_must_not": [
+  "^\\[input\\] end",
+  "\\*\\*\\* crash"
+ ],
+ "file_must": {
+  "closed.replay": []
+ },
+ "exit": [
+  0
+ ],
+ "new": true,
+ "timeout": 240
+}

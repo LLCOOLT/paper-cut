@@ -51,6 +51,8 @@
   "press up",
   "wait 12",
   "press up",
+  "wait 12",
+  "press up",
   "wait 30",
   "shot wardrobe_looks_row",
   "press b",

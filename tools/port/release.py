@@ -582,6 +582,29 @@ def check_no_disc_data(paths, version):
     print(f"checked {len(paths)} file(s): no bytes of the disc's {', '.join(names)} ({len(probes)} probes)")
 
 
+def exe_version(path):
+    """A Windows program's own version text (Properties, Details): port/windows/papercut.rc.in's; None: it has none"""
+    import ctypes
+    from ctypes import wintypes
+    ver = ctypes.WinDLL("version")
+    size = ver.GetFileVersionInfoSizeW(path, None)
+    data = ctypes.create_string_buffer(max(size, 1))
+    text, count = ctypes.c_void_p(), wintypes.UINT()
+    if not size or not ver.GetFileVersionInfoW(path, 0, size, data) or not ver.VerQueryValueW(
+            data, "\\StringFileInfo\\040904B0\\ProductVersion", ctypes.byref(text), ctypes.byref(count)):
+        return None
+    return ctypes.wstring_at(text.value)
+
+
+def check_exe_versions(paths, version_string):
+    """Each Windows program says this release's version (a build configured for another one would say that)"""
+    for path in paths:
+        says = exe_version(path)
+        if says != version_string:
+            sys.exit(f"release: {os.path.basename(path)} says it is version {says}, not {version_string}")
+    print(f"checked {len(paths)} program(s): version {version_string}")
+
+
 def check_package(path):
     """Every file inside a package (.zip, .apk, .ipa) holds none of any version's disc bytes: the package as
     uploaded, whichever runner or container made it (the Linux zip from the Mac's container, the Mac's app)"""
@@ -767,6 +790,7 @@ def package_desktop(outs, version_string, dist, machine=None, intel_outs=None):
             exe = os.path.join(out, f"ttyd-{short}.exe")
             check_no_disc_data([exe], VERSIONS[short])
             files.append((exe, f"ttyd-{short}.exe"))
+        check_exe_versions([src for src, _ in files], version_string)
         # the libraries: the same set in every build (the US build's)
         files += [(p, os.path.basename(p)) for p in sorted(glob.glob(os.path.join(us, "*.dll")))]
         # the app-local C runtime: no separate VC++ redistributable install needed (the builds use the DLL
@@ -1590,6 +1614,9 @@ def make(a, targets):
     for f in files:  # (each package as it will be uploaded, every file in it)
         if f.endswith((".zip", ".apk", ".ipa")):
             check_package(f)
+            if not f.endswith(".ipa"):  # (what a game downloads itself: not over the most it takes)
+                import update_delta
+                update_delta.check_size(os.path.basename(f), os.path.getsize(f))
             if not is_bridge(f):  # (a bridge has no game in it: nothing to seed)
                 check_seed_in(f, seed_digest)
     sums = checksums(files)

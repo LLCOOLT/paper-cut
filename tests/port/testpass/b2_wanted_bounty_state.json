@@ -1,0 +1,81 @@
+{
+ "desc": "A wanted poster's bounty and a save state: the Grand Goomba's poster read in Rogueport, a state made beside the bounty in hei_03, the room left, the state loaded there again. The bounty Mario meets is still the wanted one: its battle arms the variant (HP and attack as the poster's), and the win marks the poster. (Its notes were outside the state: a plain Goomba was fought, and the win counted for nothing)",
+ "groups": [
+  "ballot2",
+  "b2_wanted"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "backend": "offscreen",
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "1",
+  "TTYD_EXIT_FRAMES": 24000,
+  "TTYD_QUIT_TO_LAUNCHER": "0",
+  "TTYD_GOD": "1",
+  "TTYD_GOD_POWER": "10",
+  "TTYD_AUTO_BATTLE": "1",
+  "TTYD_SHOT_FINAL": "1"
+ },
+ "settings": {
+  "background_input": 1,
+  "wanted_posters": 1
+ },
+ "timeout": 900,
+ "input": [
+  "wait_seq 2 3000",
+  "until still 600",
+  "wait 60",
+  "goto 400 0 85",
+  "wait 30",
+  "hold right 4",
+  "wait 40",
+  "press a",
+  "dev until message typed 900",
+  "dev wait 24",
+  "press_until_control a 1500",
+  "until still 600",
+  "practice warp hei_03",
+  "wait_map hei_03 900",
+  "until still 900",
+  "state save 1  # (at once: the bounty sees him from where he comes in and is on him within 90 frames, and in its battle no warp is taken)",
+  "wait 10",
+  "practice warp gor_01",
+  "wait_map gor_01 900",
+  "until still 900",
+  "wait 90",
+  "state load 1",
+  "wait_map hei_03 900",
+  "wait 30",
+  "shot bounty_back",
+  "walk_to npc pc_wp_bounty 1800",
+  "wait 150",
+  "shot bounty_battle",
+  "wait_seq 2 12000",
+  "until still 900",
+  "wait 30",
+  "shot caught",
+  "end"
+ ],
+ "expect_shots": [
+  "bounty_back",
+  "bounty_battle",
+  "caught"
+ ],
+ "log_must": [
+  "^\\[wanted\\] poster 0 read: the Grand Goomba, in hei_03$",
+  "^\\[wanted\\] Grand Goomba placed in hei_03 at ",
+  "\\[savestate\\] state 1 made in[\\s\\S]*Loaded state 1[\\s\\S]*\\[wanted\\] the Grand Goomba's battle: armed",
+  "^\\[wanted\\] the Grand Goomba's battle over: won$",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "\\[input\\] FAIL",
+  "Assertion",
+  "OSPanic",
+  "\\*\\*\\* crash"
+ ]
+}

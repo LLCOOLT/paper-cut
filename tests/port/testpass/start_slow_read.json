@@ -1,0 +1,37 @@
+{
+ "desc": "A start whose first read of the disc takes ten seconds (TTYD_START_READ_MS), behind its 'Reading your game' stage: the stage is a frame drawn, so the graphics API counts as started before the read ends and the 'window hasn't opened' box (here after 4 s) never comes over it, nor is the API passed over by the next start. Pictured at 7 s, the read still under way",
+ "groups": [
+  "launcher",
+  "gpu",
+  "recovery"
+ ],
+ "library": [
+  "us"
+ ],
+ "library_last": true,
+ "env": {
+  "TTYD_NO_LAUNCHER": null,
+  "TTYD_START_READ_MS": "10000",
+  "TTYD_BOOT_STALL_SECS": 4,
+  "TTYD_BOOT_FAIL_PRESS": "safe",
+  "TTYD_LAUNCHER_STILL": 1,
+  "TTYD_LAUNCHER_SHOT": "7:start_slow_read",
+  "TTYD_LAUNCHER_SHOT_EXIT": 1
+ },
+ "expect_shots": [
+  "start_slow_read"
+ ],
+ "log_must": [
+  "^\\[link\\] Reading your game: shown after \\d+ ms$",
+  "(?s)^\\[link\\] Reading your game: shown after .*^\\[gpu\\] .* drew the first frame$"
+ ],
+ "log_must_not": [
+  "\\[boot-fail\\] .*has been starting for"
+ ],
+ "exit": "any",
+ "timeout": 120,
+ "versions": [
+  "us"
+ ],
+ "new": true
+}

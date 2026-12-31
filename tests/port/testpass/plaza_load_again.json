@@ -1,0 +1,64 @@
+{
+ "desc": "A save loaded in the very room Mario stands in (Rogueport's plaza, $TTYD_LOAD_SAVE_AGAIN): our own people are all there again, set once per load",
+ "groups": [
+  "saves",
+  "t_postgame"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "timeout": 300,
+ "settings": {
+  "pg_newsletter": 1,
+  "photo_jobs": 1,
+  "wanted_posters": 1
+ },
+ "env": {
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_LOAD_SAVE_AGAIN": 1500,
+  "TTYD_EXIT_FRAMES": 9000
+ },
+ "start": "gor_01.s405",
+ "input": [
+  "dev until control 1200",
+  "wait 200",
+  "where npcs",
+  "shot before",
+  "wait 1500",
+  "dev until control 1800",
+  "wait 200",
+  "where npcs",
+  "shot after",
+  "end"
+ ],
+ "expect_shots": [
+  "before",
+  "after"
+ ],
+ "log_count": [
+  {
+   "rx": "\\[people\\] pc_guide in gor_01: placed at ",
+   "min": 2,
+   "max": 2
+  },
+  {
+   "rx": "\\[wanted\\] the Toad set in gor_01 ",
+   "min": 2,
+   "max": 2
+  },
+  {
+   "rx": "\\[postgame\\] pg_news_editor set in gor_01",
+   "min": 2,
+   "max": 2
+  }
+ ],
+ "log_must": [
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\[input\\] FAIL"
+ ]
+}

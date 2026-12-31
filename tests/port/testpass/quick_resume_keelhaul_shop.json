@@ -1,0 +1,95 @@
+{
+ "desc": "Quick resume in Keelhaul Key's shop, whose door is a script of the room's own (no indoor sound flag): no snapshot in there, so Continue is where he stood before its door, and he walks in again; before, he came back unseen in the shut shop",
+ "groups": [
+  "saves",
+  "quick_resume"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "user_gen": [
+  {
+   "script": "tools/port/full_run_card.py",
+   "args": [
+    "64_skull_rock"
+   ],
+   "dest": "USA/Card A/01-G8ME-mariost_save_file.gci"
+  },
+  {
+   "script": "tools/port/full_run_card.py",
+   "args": [
+    "64_skull_rock"
+   ],
+   "dest": "start.gci"
+  }
+ ],
+ "env": {
+  "TTYD_AUTO_BATTLE": 1,
+  "TTYD_GOD": 1,
+  "TTYD_AUTO_TEXT": 1,
+  "TTYD_STORY_WATCH": 600,
+  "TTYD_GOD_POWER": 2,
+  "TTYD_AUTO_CHOICE": "pc_cj_rows:1",
+  "TTYD_WATCHDOG": 60,
+  "TTYD_LOAD_SAVE": "{out}/user/start.gci",
+  "TTYD_EXIT_FRAMES": 90000
+ },
+ "settings": {
+  "quick_resume": 1,
+  "autosave": 1
+ },
+ "input": [
+  "wait_seq 2 3000",
+  "press_until_control a 3000",
+  "walk_to A_mise_doa stop 1800",
+  "wait 120",
+  "where",
+  "stick 0 127 20",
+  "until control 600",
+  "wait 300",
+  "where",
+  "shot shop_inside",
+  "resume_continue",
+  "wait 600",
+  "press_until_control a 6000",
+  "wait 30",
+  "where",
+  "shot shop_outside",
+  "where words",
+  "walk_to A_mise_doa stop 600",
+  "stick 0 127 20",
+  "until control 600",
+  "wait 60",
+  "where",
+  "shot shop_again",
+  "end"
+ ],
+ "log_must": [
+  "(?s)on 'A_mise_yuka'.*\\[resume\\] continue: file \\d.*?where: map 'muj_01'",
+  "(?s)\\[resume\\] continue: file \\d(?:(?!on 'A_mise_yuka').)*?where words gswf.*on 'A_mise_yuka'",
+  "^\\[input\\] end"
+ ],
+ "log_must_not": [
+  "\\[resume\\] continue: no snapshot yet",
+  "OSPanic"
+ ],
+ "log_count": [
+  {
+   "rx": "\\[resume\\] continue: file \\d",
+   "min": 1,
+   "max": 1
+  }
+ ],
+ "allow_failures": [
+  "input",
+  "stuck"
+ ],
+ "timeout": 900,
+ "new": true,
+ "expect_shots": [
+  "shop_inside",
+  "shop_outside",
+  "shop_again"
+ ]
+}

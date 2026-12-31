@@ -1,5 +1,5 @@
 {
- "desc": "Archipelago built in against a REAL server (Archipelago 0.6.8's MultiServer.py with the TTYD apworld 0.14.1: the ap-rig folder, tools/port/ap_real_server.py, seed ttyd_smoke: Mario's TTYD slot and Checker's ChecksFinder slot): Paper Cut's own Archipelago world (tools/archipelago/papercut, packed as an .apworld) against a REAL Archipelago 0.6.8 server, seed pc_smoke (slot Cut, Paper Cut; slot Checker, ChecksFinder): Checker (ChecksFinder, a real peer) finds its places: the Paper Cut items the multiworld put there come to Cut and are given; then Checker's DeathLink takes Cut through the game's Game Over",
+ "desc": "Archipelago built in against a REAL server (Archipelago 0.6.8's MultiServer.py with the TTYD apworld 0.14.1: the ap-rig folder, tools/port/ap_real_server.py, seed ttyd_smoke: Mario's TTYD slot and Checker's ChecksFinder slot): Paper Cut's own Archipelago world (tools/archipelago/papercut, packed as an .apworld) against a REAL Archipelago 0.6.8 server, seed pc_smoke (slot Cut, Paper Cut; slot Checker, ChecksFinder): a Game Over with items on the way. The file is saved at Rogueport's Save Block with the slot's own five items; then Checker (ChecksFinder, a real peer) finds all its places, 21 of them holding Paper Cut's items for Cut, and dies right after: the DeathLink takes Cut through the game's Game Over with one of the 21 given at most. File 1 loaded again: all 21 are given then, each once and in the server's order, from the item after the saved ones on (ap_multi_check.py), the bag and the coins as they must be",
  "groups": [
   "ap_real"
  ],
@@ -43,7 +43,29 @@
     "deathlink"
    ],
    "dest": "ap_peer.jsonl",
-   "when": "archipelago: Paper Cut's own world"
+   "when": "\\[input\\] frame \\d+: pause 10000"
+  },
+  {
+   "script": "tools/port/ap_multi_check.py",
+   "args": [
+    "--log",
+    "{out}/log.txt",
+    "--server",
+    "{user}/ap_server.log",
+    "--slot",
+    "Cut",
+    "--from",
+    "Checker",
+    "--pc",
+    "--min-given",
+    "16",
+    "--after",
+    "press_until_map a gor_01 3000",
+    "--first",
+    "6"
+   ],
+   "dest": "ap_check.txt",
+   "when": "\\[input\\] where have 132 = "
   }
  ],
  "env": {
@@ -57,14 +79,22 @@
   "TTYD_EXIT_FRAMES": 20000,
   "TTYD_STORY": "25"
  },
- "input": "tests/port/input/ap_real_peer.txt",
+ "input": "tests/port/input/ap_real_papercut_peer.txt",
  "log_must": [
   "archipelago: connected as Cut",
-  "archipelago: Received Mode: .+ from Checker\\.",
-  "archipelago: Paper Cut: gave Special place: Bowser's Castle",
+  "^\\[input\\] where gsw - \\(2021\\) = 5$",
   "archipelago: DeathLink from Checker",
   "archipelago: DeathLink in: Mario's HP to 0",
   "archipelago: DeathLink taken: Game Over",
+  "(?s)archipelago: DeathLink taken: Game Over.*archipelago: Received Mode: [^\\n]+ from Checker\\.",
+  "(?s)archipelago: DeathLink taken: Game Over.*archipelago: Paper Cut: gave Special place: Bowser's Castle \\(",
+  "(?s)archipelago: DeathLink taken: Game Over.*\\[input\\] where gsw - \\(2021\\) = 26\\n",
+  "\\[input\\] where: map 'gor_01', .* coins 110, ",
+  "^\\[input\\] where have 148 = 3 ",
+  "^\\[input\\] where have 149 = 2 ",
+  "^\\[input\\] where have 151 = 1 ",
+  "^\\[input\\] where have 154 = 2 ",
+  "^\\[input\\] where have 132 = 1 ",
   "\\[input\\] end"
  ],
  "log_must_not": [
@@ -72,5 +102,10 @@
   "archipelago: can't connect",
   "archipelago: DeathLink sent"
  ],
- "timeout": 300
+ "timeout": 300,
+ "file_must": {
+  "user/ap_check.txt": [
+   "^verdict: ok$"
+  ]
+ }
 }

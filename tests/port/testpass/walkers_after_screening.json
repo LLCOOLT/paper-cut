@@ -1,0 +1,49 @@
+{
+ "desc": "The screening room's \"The stairs to the pedestal\" (Goombella and Professor Frankly walk in it), watched on a file that has Ms. Mowz out: home again, she walks with Mario and Frankly is gone. Before, both stayed, and every mode, ride and special place said that someone is following Mario",
+ "groups": [
+  "way_back",
+  "modes"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_MAP": "gor_01",
+  "TTYD_STORY": "405",
+  "TTYD_PARTY": "7,1",
+  "TTYD_LABS": "screening_room",
+  "TTYD_SCREENING_TEST": "pro_stairs",
+  "TTYD_AUTO_TEXT": "1",
+  "TTYD_EXIT_FRAMES": 12000
+ },
+ "settings": {
+  "achievements": 1,
+  "skip_scenes": 1,
+  "skip_any_scene": 1,
+  "battle_speed": 2,
+  "background_input": 1
+ },
+ "input": [
+  "wait_map tik_05 3000",
+  "wait_map gor_01 6000",
+  "press_until_control a 3000",
+  "wait 120",
+  "where",
+  "end"
+ ],
+ "log_must": [
+  "^\\[screening\\] pro_stairs: home, the file put back",
+  "^\\[walkers\\] the screening over: follower [1-9]\\d*, 0 before it",
+  "^\\[walkers\\] the screening over: partner 1, 7 before it",
+  "^\\[input\\] where: map 'gor_01'.*partner 7 \\(",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "OSPanic",
+  "\\bassert",
+  "\\[input\\] (FAIL|STUCK)",
+  "\\[screening\\] refused"
+ ],
+ "timeout": 300
+}

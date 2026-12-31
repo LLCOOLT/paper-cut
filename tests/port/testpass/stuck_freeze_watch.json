@@ -1,0 +1,48 @@
+{
+ "desc": "A game that stands still writes where: the main thread is held in the harbour for a few seconds past the freeze watch's time (5 s here, 30 s for a player). Every thread's stack is kept, with the place the main one stood in, the game goes on by itself, and the report is then freeze_report.txt, so the next start says nothing of a crash. Before, only a run with $TTYD_WATCHDOG wrote a stack, and it ended the game",
+ "groups": [
+  "platform",
+  "recovery"
+ ],
+ "versions": [
+  "us"
+ ],
+ "backend": "offscreen",
+ "new": true,
+ "timeout": 240,
+ "env": {
+  "TTYD_MAP": "gor_00,s_bero",
+  "TTYD_STORY": "150",
+  "TTYD_FREEZE_WATCH": "5",
+  "TTYD_CRASH_TEST": "900:freeze",
+  "TTYD_EXIT_FRAMES": 2400
+ },
+ "input": [
+  "dev until control 1200",
+  "wait 900  # timed: the test's freeze comes 900 frames in",
+  "hold right 30",
+  "where",
+  "end"
+ ],
+ "file_must": {
+  "user/freeze_report.txt": [
+   "Paper Cut freeze report",
+   "\\*\\*\\* freeze: no frame for",
+   "main thread:",
+   "(?s)main thread:.*thread \\d+"
+  ]
+ },
+ "file_must_not": {
+  "user/crash_report.txt": [
+   "."
+  ]
+ },
+ "log_must": [
+  "(?s)\\[freeze\\] no frame for .*\\[freeze\\] the game goes on after ",
+  "^\\[input\\] end$"
+ ],
+ "log_must_not": [
+  "\\[input\\] STUCK",
+  "\\[input\\] FAIL"
+ ]
+}

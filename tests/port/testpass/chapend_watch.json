@@ -1,0 +1,24 @@
+{
+ "desc": "chapend_record's replay watched, without the kept story of the one who recorded it: the chapter is on there too, in step to the replay's end",
+ "groups": [
+  "replay",
+  "save_safety"
+ ],
+ "versions": [
+  "us"
+ ],
+ "new": true,
+ "env": {
+  "TTYD_REPLAY_PLAY": "{repo}/local-docs/testpass/{run}/chapend_record/{version}/chapend.replay",
+  "TTYD_REPLAY_EXIT": "1"
+ },
+ "log_must": [
+  "\\[chapters\\] a save made during chapter 1's replay: it goes on",
+  "^\\[replay\\] test: done"
+ ],
+ "log_must_not": [
+  "didn't begin",
+  "out of step"
+ ],
+ "timeout": 300
+}
