@@ -279,6 +279,7 @@ std::vector<Part> gather() {
   };
   add("system.txt", "the version, the build, the system and the graphics card", systemPart());
   add("crash_report.txt", "the last crash report", portCrashReportText());
+  add("freeze_report.txt", "where the game stood still for a while", fileText(userFile("freeze_report.txt")));
   {
     const char* flight = portFlightLastPath();
     add("flight_record_last.txt", "what the graphics were doing as the last run ended",

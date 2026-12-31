@@ -18,7 +18,8 @@
  *    there with status 0.
  *
  * Tests: $TTYD_QUIT_AT=<frame> asks to quit as the window's close does (SDL_EVENT_QUIT) at that frame begun (1:
- * before the first one is drawn, while the graphics API still starts); $TTYD_QUIT_TEARDOWN_HANG=1 makes the
+ * before the first one is drawn, while the graphics API still starts), or =saved the moment the run's first save to
+ * the card is done; $TTYD_QUIT_TEARDOWN_HANG=1 makes the
  * teardown hang (the watchdog's end). */
 
 #ifdef __cplusplus
@@ -41,6 +42,11 @@ int portQuitRequest(const char** why);
 int portQuitBusy(void);
 /* each frame begun (vi_aurora.c's portAuroraBeginFrame): a request whose card is idle, $TTYD_QUIT_AT */
 void portQuitFrame(void);
+/* tests (input_pc.c's leave): the system's own word that the app is put away or ended, as it comes on that system:
+ * "home" a phone's Home button and back again, "killed" Home and the system ends it there without another word,
+ * "ended" the system asks it to end, "logoff" Windows ends the session (its message to the game's window). All but
+ * "home" end the process at once, so only what is written as the word comes is kept */
+void portQuitLeaveTest(const char* how);
 /* "Preparing graphics" under way (1) or over (0): its frames are not counted toward $TTYD_QUIT_AT */
 void portQuitFramesPause(int on);
 

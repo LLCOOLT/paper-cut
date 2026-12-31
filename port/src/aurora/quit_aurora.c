@@ -4,6 +4,7 @@
 #include "port/bg_write.h" /* (portLogPipeSettle) */
 #include "port/companion.h"
 #include "port/p2_window.h"
+#include "port/file_in_play.h"
 #include "port/flight.h"
 #include "port/gpu_start.h"
 #include "port/mem_guard.h"
@@ -13,10 +14,12 @@
 #include "port/resume.h"
 #include "port/settings.h"
 #include "port/statesync.h"
+#include "port/worker_pipelines.h"
 
 #include <aurora/aurora.h>
 #include <SDL3/SDL.h>
 
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -33,6 +36,8 @@ int cardIsExec(void); /* src/manager/cardmgr.c (its BOOL): a card operation is u
 
 /* how long Aurora's teardown may take before the process ends there (status 0, everything written) */
 #define QUIT_TEARDOWN_MS 5000
+/* and Android's last folder sync before it (the document provider of a cloud drive may never answer) */
+#define QUIT_SYNC_MS 30000
 
 void portQuitEventSet(int on) {
 #ifdef _WIN32
@@ -69,14 +74,15 @@ void portQuitMark(const char* why) {
     portModsStartedOk(); /* (a quit isn't a failed start: mods' safe mode, port/include/port/mods.h) */
     portFlightQuit(why); /* (synced: the next start reads a clean exit, whatever the teardown does) */
     portMemGuardQuit();
+    portWorkerPipelinesQuit();
 }
 
 /* the teardown's watchdog: a hang there (the graphics driver's or the sound's threads) ends the process
  * quietly, everything that matters written, instead of a window "not responding" for the player to end */
 static int SDLCALL teardownWatch(void* data) {
-    (void)data;
-    SDL_Delay(QUIT_TEARDOWN_MS);
-    printf("[quit] the teardown didn't end within %d ms: the process ends here\n", QUIT_TEARDOWN_MS);
+    const int ms = (int)(intptr_t)data;
+    SDL_Delay((Uint32)ms);
+    printf("[quit] the teardown didn't end within %d ms: the process ends here\n", ms);
     fflush(stdout);
 #ifdef _WIN32
     portLogPipeSettle(500); /* (TerminateProcess runs no exit callback: the log's last lines in its file first) */
@@ -90,14 +96,21 @@ void portQuitNow(const char* why) {
     portCrashQuitStarted(); /* ending on purpose: a fault from here on is no crash (#27) */
     portQuitMark(why);
     portResumeFlush();           /* quick resume: where the player was */
+    portFileRecordsSave();       /* what the file's records have counted since their last write, or couldn't write */
     portBgFlush();               /* the small files still with the writer thread (port/bg_write.h) */
     portSettingsSaveIfChanged(); /* settings.txt as the settings are (a value set without a save) */
+    portReplaySaveIfRecording(); /* a replay or a leaderboard run being recorded: its file */
+    portHapticsLetGo();
     portStateSyncAppQuit();      /* online: the room left as by Leave (the others told at once, not after a drop) */
     portCompanionShutdown();
     portP2WindowShutdown();
     fflush(stdout);
     fflush(stderr);
 #ifdef __ANDROID__
+    /* (its folder sync writes in place, so it has a longer clock than the one below: cut off, the folder has half a
+       save, which the next sync knows for one: save_sync_aurora.c) */
+    SDL_DetachThread(SDL_CreateThread(teardownWatch, "quit sync watchdog", (void*)(intptr_t)QUIT_SYNC_MS));
+    portSettingsCloudLast(1);
     /* Android: the activity and its task finished first (SDL's own finish waits for main to return, which the exit
        below never does), so the app leaves the screen and the recent apps, not a black window or a process left */
     if (portAndroidFinish()) {
@@ -106,7 +119,13 @@ void portQuitNow(const char* why) {
         SDL_Delay(200); /* (the UI thread's finish under way before the process ends) */
     }
 #endif
-    SDL_DetachThread(SDL_CreateThread(teardownWatch, "quit watchdog", NULL));
+    SDL_DetachThread(SDL_CreateThread(teardownWatch, "quit watchdog", (void*)(intptr_t)QUIT_TEARDOWN_MS));
+#ifndef __ANDROID__
+    /* a save made since the last look for one (every 2 s): to the sync folder or iCloud Drive now, or the other device
+       goes on from the older one. Under the clock: a folder on a drive that is gone may never answer (each file is
+       written whole or not at all) */
+    portSettingsCloudLast(1);
+#endif
     if (getenv("TTYD_QUIT_TEARDOWN_HANG") != NULL) {
         printf("[quit] test: the teardown hangs ($TTYD_QUIT_TEARDOWN_HANG)\n");
         fflush(stdout);
@@ -159,7 +178,10 @@ static LRESULT CALLBACK endSessionProc(HWND hwnd, UINT message, WPARAM wParam, L
         portCrashQuitStarted();
         portQuitMark("Windows ended the session");
         portResumeFlush();
+        portFileRecordsSave();
         portSettingsSaveIfChanged();
+        portReplaySaveIfRecording();
+        portBgFlushFor(2000); /* (a file another program holds: Windows gives about five seconds in all) */
         portStateSyncAppQuit();
         fflush(stdout);
     }
@@ -231,6 +253,54 @@ static void watchEndSession(void) {
 }
 #endif
 
+/* (SDL gives a phone's app events to its watches alone, on the game's thread: so here) */
+static void tellWatches(Uint32 type) {
+    SDL_Event e;
+    SDL_zero(e);
+    e.type = type;
+    SDL_PushEvent(&e);
+    SDL_FlushEvent(type);
+}
+
+void portQuitLeaveTest(const char* how) {
+    printf("[quit] test: the system's word: %s\n", how);
+    fflush(stdout);
+    if (strcmp(how, "home") == 0 || strcmp(how, "killed") == 0) {
+        tellWatches(SDL_EVENT_WILL_ENTER_BACKGROUND);
+        tellWatches(SDL_EVENT_DID_ENTER_BACKGROUND);
+        if (strcmp(how, "home") == 0) {
+            tellWatches(SDL_EVENT_WILL_ENTER_FOREGROUND);
+            tellWatches(SDL_EVENT_DID_ENTER_FOREGROUND);
+            return;
+        }
+    } else if (strcmp(how, "ended") == 0) {
+        tellWatches(SDL_EVENT_TERMINATING);
+    } else if (strcmp(how, "logoff") == 0) {
+#ifdef _WIN32
+        SDL_Window* window = aurora_get_window();
+        HWND hwnd = window == NULL ? NULL
+                                   : (HWND)SDL_GetPointerProperty(SDL_GetWindowProperties(window),
+                                                                  SDL_PROP_WINDOW_WIN32_HWND_POINTER, NULL);
+        if (hwnd == NULL) {
+            printf("[quit] test: no window to tell\n");
+            fflush(stdout);
+            return;
+        }
+        SendMessageW(hwnd, WM_QUERYENDSESSION, 0, (LPARAM)ENDSESSION_LOGOFF);
+        SendMessageW(hwnd, WM_ENDSESSION, TRUE, (LPARAM)ENDSESSION_LOGOFF);
+#endif
+    } else {
+        return;
+    }
+    printf("[quit] test: the process ends here\n");
+    fflush(stdout);
+#ifdef _WIN32
+    portLogPipeSettle(500);
+    TerminateProcess(GetCurrentProcess(), 0);
+#endif
+    _Exit(0);
+}
+
 static int sFramesPaused; /* "Preparing graphics" (warmup.cpp): its frames are not the game's */
 
 void portQuitFramesPause(int on) {
@@ -258,6 +328,17 @@ void portQuitFrame(void) {
             portQuitNow("the window closed");
         }
         pushQuit();
+    }
+    if (sAt != NULL && strcmp(sAt, "saved") == 0) {
+        static int sSaving; /* (1 a save under way, 2 asked) */
+        if (sSaving == 1 && !cardIsExec()) {
+            sSaving = 2;
+            printf("[quit] test: the window's close as the save ends ($TTYD_QUIT_AT)\n");
+            fflush(stdout);
+            pushQuit();
+        } else if (sSaving == 0 && cardIsExec()) {
+            sSaving = 1;
+        }
     }
     if (sRequested == 1 && !cardIsExec()) {
         sRequested = 2;

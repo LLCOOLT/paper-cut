@@ -324,13 +324,19 @@ SDL_Window* window() { return aurora_get_window(); }
 std::string layoutPath() { return std::string(portSettingsUserPath()) + "/touch_layout.txt"; }
 
 void readOffsets() {
-  sOffsetsRead = true;
-  resetOffsets(0);
-  resetOffsets(1);
-  char* text = static_cast<char*>(SDL_LoadFile(layoutPath().c_str(), nullptr));
-  if (text == nullptr) {
+  // (one that is there and can't be read now, another program holds it, is asked for again: the default places till then)
+  static bool sAsked = false;
+  const std::string layout = portfile::readKept(layoutPath(), sOffsetsRead);
+  if (!sOffsetsRead && sAsked) {
     return;
   }
+  sAsked = true;
+  resetOffsets(0);
+  resetOffsets(1);
+  if (layout.empty()) {
+    return;
+  }
+  const char* text = layout.c_str();
   // "v2" first (moves from each control's own default place), then one
   // control a line: <orientation 0|1> <control> <dx> <dy> [<size> [<opacity> <hidden>]]
   // ("v4" on a line of its own after "v3": written with the Spin Dash button, which a file without it gains
@@ -350,7 +356,7 @@ void readOffsets() {
   const bool v3 = std::strncmp(text, "v3", 2) == 0;
   const bool v2 = v3 || std::strncmp(text, "v2", 2) == 0;
   bool any = false;
-  for (char* line = text; line != nullptr && *line != '\0';) {
+  for (const char* line = text; line != nullptr && *line != '\0';) {
     int o = 0;
     int c = 0;
     float dx = 0.f;
@@ -380,7 +386,6 @@ void readOffsets() {
       line++;
     }
   }
-  SDL_free(text);
   sLegacy[0] = sLegacy[1] = any && !v2;
   sRowV2 = any && v2 && !v3;
   if (any && v2 && !v4) {
@@ -3605,9 +3610,8 @@ extern "C" void portTouchEvent(const SDL_Event* event) {
     break;
   case SDL_EVENT_WINDOW_FOCUS_LOST:
   case SDL_EVENT_WINDOW_MINIMIZED:
-  case SDL_EVENT_WILL_ENTER_BACKGROUND:
-  case SDL_EVENT_WINDOW_FOCUS_GAINED:  // (and coming back: an up lost while away, under another app's overlay,
-  case SDL_EVENT_DID_ENTER_FOREGROUND: // a screen recorder's, left its control held for good)
+  case SDL_EVENT_WINDOW_FOCUS_GAINED: // (and coming back: an up lost while away, under another app's overlay,
+                                      // a screen recorder's, left its control held for good)
     portTouchReleaseAll();
     return;
   default:
@@ -4089,6 +4093,18 @@ extern "C" int portTouchDiscs(float* xyr, int max) {
   const int n = sDiscN < max ? sDiscN : max;
   std::memcpy(xyr, sDiscs, sizeof(float) * 3 * static_cast<size_t>(n));
   return n;
+}
+
+// (the place it goes to, from the page's first frame on, the other controls still fading out)
+extern "C" int portTouchPageB(float* xyr) {
+  Layout l;
+  if (!settingsPageUp() || !touchPlays() || !sVisible || !computeLayout(l)) {
+    return 0;
+  }
+  xyr[0] = l.c[kB].x;
+  xyr[1] = l.c[kB].y;
+  xyr[2] = l.c[kB].r;
+  return 1;
 }
 
 // --- tests: the device flows (port/src/common/flows_pc.c's "dev touch") ---

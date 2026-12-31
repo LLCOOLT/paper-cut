@@ -261,40 +261,25 @@ uint64_t treeSize(const std::string& dir, int depth = 0) {
   return size;
 }
 
+// (whole or not at all: a loose texture dropped is put over the one of its name in the textures folder, and may be that
+// very file. Emptied first, it was gone when the disk was full or the source ended early, and lost when dropped from there)
 bool copyFile(const std::string& from, const std::string& to, uint64_t& done, std::string& why) {
-  SDL_IOStream* in = SDL_IOFromFile(from.c_str(), "rb");
-  if (in == nullptr) {
+  switch (portfile::copyRead(from, to, [&done](uint64_t bytes) {
+    done += bytes;
+    setProgress(done, 0);
+  })) {
+  case portfile::CopyEnd::kDone:
+    return true;
+  case portfile::CopyEnd::kCantRead:
     why = format("can't read %s: %s", baseName(from).c_str(), SDL_GetError());
     return false;
-  }
-  SDL_IOStream* out = SDL_IOFromFile(to.c_str(), "wb");
-  if (out == nullptr) {
+  case portfile::CopyEnd::kCantWrite:
     why = format("can't write %s: %s", to.c_str(), SDL_GetError());
-    SDL_CloseIO(in);
+    return false;
+  default:
+    why = format("can't copy %s: %s", baseName(from).c_str(), SDL_GetError());
     return false;
   }
-  std::vector<uint8_t> buf(1 << 20);
-  bool ok = true;
-  for (;;) {
-    const size_t n = SDL_ReadIO(in, buf.data(), buf.size());
-    if (n == 0) {
-      ok = SDL_GetIOStatus(in) == SDL_IO_STATUS_EOF;
-      break;
-    }
-    if (SDL_WriteIO(out, buf.data(), n) != n) {
-      ok = false;
-      break;
-    }
-    done += n;
-    setProgress(done, 0);
-  }
-  ok = SDL_CloseIO(out) && ok;
-  SDL_CloseIO(in);
-  if (!ok) {
-    why = format("can't copy %s: %s", baseName(from).c_str(), SDL_GetError());
-    SDL_RemovePath(to.c_str());
-  }
-  return ok;
 }
 
 bool copyTree(const std::string& from, const std::string& to, uint64_t& done, std::string& why, int depth = 0) {
@@ -659,11 +644,19 @@ bool stageDiscTree(const std::string& from, const modfmt::DiscTree& tree, const 
 }
 
 // mods.txt: these ids named, turned off, if it doesn't name them yet (a mod it doesn't name goes after the ones it
-// does, turned on: so an option comes before its main mod, and wins over it once turned on)
-void listOff(const std::vector<std::string>& ids) {
+// does, turned on: so an option comes before its main mod, and wins over it once turned on). False: it couldn't be read
+// (another program holds it) or written
+bool listOff(const std::vector<std::string>& ids) {
   const std::string path = modsDir() + "/mods.txt";
-  std::string text = portfile::readFile(path);
-  bool changed = false;
+  bool read = false, changed = false;
+  std::string text = portfile::readKept(path, read);
+  for (int i = 0; !read && i < 50; i++) { // (this is the installs' own thread)
+    SDL_Delay(100);
+    text = portfile::readKept(path, read);
+  }
+  if (!read) {
+    return false;
+  }
   for (const std::string& id : ids) {
     if (text.find("\n" + id + "\n") == std::string::npos && text.find("\n-" + id + "\n") == std::string::npos &&
         text.rfind(id + "\n", 0) != 0 && text.rfind("-" + id + "\n", 0) != 0) {
@@ -674,9 +667,7 @@ void listOff(const std::vector<std::string>& ids) {
       changed = true;
     }
   }
-  if (changed) {
-    portfile::writeAll(path, text.data(), text.size());
-  }
+  return !changed || portfile::writeAll(path, text.data(), text.size());
 }
 
 // An extracted disc's tree (from: its folder) made a disc-file mod named shown, and each option beside it a mod of
@@ -691,7 +682,10 @@ void installDiscTree(const std::string& from, const std::string& shown, const mo
   for (const modfmt::DiscTree& option : tree.options) {
     optionIds.push_back(id + "." + slug(option.label));
   }
-  listOff(optionIds);
+  if (!listOff(optionIds)) {
+    report(false, format("%s: it couldn't be read.", "mods.txt"));
+    return;
+  }
   for (size_t i = 0; i < tree.options.size(); i++) {
     const modfmt::DiscTree& option = tree.options[i];
     const std::string name = shown + " (" + option.label + ")";
@@ -884,6 +878,29 @@ void installFolder(const std::string& path, int depth) {
   report(false, format("%s: no mod here (no mod.json, language pack, texture pack or disc files).", name.c_str()));
 }
 
+// another game's file: not a mod, it is linked on Your games (a player added Sticker Star here, 1 GB copied to be told
+// "not a zip file")
+bool otherGame(const std::string& name) {
+  for (const char* end : {".3ds", ".cci", ".cia", ".cxi", ".z64", ".n64", ".v64", ".nsp", ".nsz", ".xci", ".wbfs"}) {
+    if (endsWith(name, end)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// the Switch remake's extracted folder, or the one it is in
+bool remakeFolder(const std::string& path) {
+  for (const std::string& at : {path, path + "/romfs"}) {
+    if (isDir(at + "/sound") && isDir(at + "/ui") && isDir(at + "/character") && isDir(at + "/map")) {
+      return true;
+    }
+  }
+  return false;
+}
+
+constexpr const char kLinkGame[] = "%s is a game, not a mod. Link it in Games and mods > Your games.";
+
 // A .7z or .rar (path: where it is, read in place): unpacked into mods_incoming, then installed as that folder would be
 // (a mod, a folder of mods, a texture pack, an extracted disc's files), the unpacked copy deleted after.
 void installArchive(const std::string& path, const std::string& name, int depth) {
@@ -899,7 +916,19 @@ void installArchive(const std::string& path, const std::string& name, int depth)
     report(false, format("%s: %s", name.c_str(), why.c_str()));
     return;
   }
-  installFolder(unpacked, depth);
+  int count = 0; // (a game packed for the download: the same, said by the game's own name)
+  std::string game;
+  if (char** in = SDL_GlobDirectory(unpacked.c_str(), nullptr, 0, &count); in != nullptr) {
+    for (int i = 0; i < count && game.empty(); i++) {
+      game = otherGame(in[i]) ? baseName(slashes(in[i])) : "";
+    }
+    SDL_free(in);
+  }
+  if (!game.empty()) {
+    report(false, format(kLinkGame, game.c_str()));
+  } else {
+    installFolder(unpacked, depth);
+  }
   removeTree(unpacked);
 }
 
@@ -1103,6 +1132,13 @@ void installZip(const std::string& staged, const std::string& name) {
     SDL_RemovePath(staged.c_str());
     report(false, format("%s: %s", name.c_str(), why.c_str()));
     return;
+  }
+  for (const auto& [file, size] : files) {
+    if (otherGame(file)) { // (a game zipped, as many are downloaded: said by the game's own name)
+      SDL_RemovePath(staged.c_str());
+      report(false, format(kLinkGame, baseName(file).c_str()));
+      return;
+    }
   }
   uint64_t total = 0;
   bool textures = false;
@@ -1345,7 +1381,15 @@ void installPath(const std::string& given, int depth) {
     return;
   }
   if (isDir(path)) {
+    if (remakeFolder(path)) {
+      report(false, format(kLinkGame, name.c_str()));
+      return;
+    }
     installFolder(path, depth);
+    return;
+  }
+  if (otherGame(name)) {
+    report(false, format(kLinkGame, name.c_str()));
     return;
   }
   uint64_t done = 0;

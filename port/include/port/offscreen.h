@@ -17,7 +17,8 @@
 #include <SDL3/SDL_error.h>
 #include <SDL3/SDL_messagebox.h>
 #include <SDL3/SDL_misc.h>
-#include "port/tr.h" /* (portPickerError's text) */
+#include "port/boot_fail.h" /* portCrashBootStage: a box waits for the player */
+#include "port/tr.h"        /* (portPickerError's text) */
 #if defined(__APPLE__)
 #include <TargetConditionals.h>
 #endif
@@ -107,21 +108,41 @@ static inline bool portOpenFolder(const char* path) {
     return ok;
 }
 
+#ifdef __cplusplus
+extern "C"
+#endif
+void portFreezeWatchHold(int on); /* (port/platform.h) */
+
+/* (before the first frame, the time a box is up is the player's: a start isn't said to take long meanwhile, boot_fail.h) */
 static inline bool portShowMessageBox(const SDL_MessageBoxData* box, int* button) {
+    int stage;
+    bool shown;
     if (portOffscreen()) {
         printf("[offscreen] message box \"%s\": not shown\n", box->title != NULL ? box->title : "");
         return false;
     }
-    return SDL_ShowMessageBox(box, button);
+    portFreezeWatchHold(1); /* (the main thread waits for the player: no freeze) */
+    stage = portCrashBootStage(PORT_START_NONE);
+    shown = SDL_ShowMessageBox(box, button);
+    portCrashBootStage(stage);
+    portFreezeWatchHold(0);
+    return shown;
 }
 
 static inline bool portShowSimpleMessageBox(SDL_MessageBoxFlags flags, const char* title, const char* message,
                                             SDL_Window* window) {
+    int stage;
+    bool shown;
     if (portOffscreen()) {
         printf("[offscreen] message box \"%s\": not shown (%s)\n", title, message);
         return false;
     }
-    return SDL_ShowSimpleMessageBox(flags, title, message, window);
+    portFreezeWatchHold(1); /* (the main thread waits for the player: no freeze) */
+    stage = portCrashBootStage(PORT_START_NONE);
+    shown = SDL_ShowSimpleMessageBox(flags, title, message, window);
+    portCrashBootStage(stage);
+    portFreezeWatchHold(0);
+    return shown;
 }
 
 #if defined(__APPLE__)

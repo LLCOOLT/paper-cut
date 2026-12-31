@@ -63,7 +63,8 @@ std::string offFile(int game) { return userDir() + "/texture_packs_" + kTexGames
 
 std::set<std::string> readOff(int game) {
   std::set<std::string> out;
-  const std::string text = portfile::readFile(offFile(game));
+  bool read = false; // (there and not to be read now: none is written over it, writeAll)
+  const std::string text = portfile::readKept(offFile(game), read);
   size_t at = 0;
   while (at < text.size()) {
     size_t end = text.find('\n', at);

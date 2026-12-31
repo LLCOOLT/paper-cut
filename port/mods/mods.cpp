@@ -27,8 +27,12 @@
 // Apply keeps what it replaced alive: the game may hold a message pointer or
 // an open file of the previous set.
 #include "port/mods.h"
+#include "port/file_pc.h"
 #include "port/linked_tex.h"
 #include "port/code_import.h"
+#include "port/disc_error.h" // portDiscReadFailed
+#include "port/disc_file_check.h"
+#include "port/tr.h"
 #include "port/rel_pc.h"
 #include "port/translations.h"
 #include "port/char_pack.h"
@@ -64,6 +68,7 @@
 #include "../settings/hd/hd_core.h"
 #include <aurora/aurora.h>
 #include <aurora/dvd.h>
+#include <dolphin/dvd.h> // DVDConvertPathToEntrynum
 #include <dolphin/gx.h> // GXTexObj, for aurora/texture.hpp
 #include <aurora/texture.hpp>
 #include <zlib.h>
@@ -145,6 +150,7 @@ struct ZipEntry {
   uint32_t compressed;
   uint32_t size;
   uint32_t localHeader;
+  uint32_t crc; // of what it unpacks to
 };
 
 class Source {
@@ -200,14 +206,18 @@ public:
     const auto it = mFiles.find(mPrefix + rel);
     return it == mFiles.end() ? 0 : it->second;
   }
-  // Thread safe (overlay and texture reads come from Aurora's workers).
-  bool read(const std::string& rel, std::vector<uint8_t>& out) const {
+  // Thread safe (overlay and texture reads come from Aurora's workers). rotted: a zip's file that was read and is none
+  // (another look finds the same), not one that couldn't be read just now.
+  bool read(const std::string& rel, std::vector<uint8_t>& out, bool* rotted = nullptr) const {
+    bool bad = false;
+    bool& isRotted = rotted != nullptr ? *rotted : bad;
+    isRotted = false;
     if (!mZip) {
       const std::string host = hostPath(rel);
       return !host.empty() && readHostFile(host, out);
     }
     const auto it = mEntries.find(mPrefix + rel);
-    return it != mEntries.end() && readZipEntry(it->second, out);
+    return it != mEntries.end() && readZipEntry(it->second, out, isRotted);
   }
   // A folder's file on disk, for streaming it instead of reading it whole.
   // "" for a zip's, and for a path (a mod.json's or a list's own words) that leaves the mod's folder.
@@ -320,7 +330,7 @@ private:
       }
       const uint8_t* h = &cd[at];
       const uint16_t flags = le16(h + 8);
-      ZipEntry entry{le16(h + 10), le32(h + 20), le32(h + 24), le32(h + 42)};
+      ZipEntry entry{le16(h + 10), le32(h + 20), le32(h + 24), le32(h + 42), le32(h + 16)};
       const uint16_t nameLen = le16(h + 28);
       const size_t next = at + 46 + nameLen + le16(h + 30) + le16(h + 32);
       if (next > cd.size()) {
@@ -355,17 +365,19 @@ private:
 
   // Thread safe, and never throws: Aurora's texture workers and the DVD
   // overlay's thread read through it (a bad_alloc there was a terminate).
-  bool readZipEntry(const ZipEntry& entry, std::vector<uint8_t>& out) const {
+  bool readZipEntry(const ZipEntry& entry, std::vector<uint8_t>& out, bool& rotted) const {
     try {
-      return readZipEntryOrThrow(entry, out);
+      return readZipEntryOrThrow(entry, out, rotted);
     } catch (const std::bad_alloc&) {
       out.clear();
+      rotted = true; // (no room for it: asked for again at once there is none either)
       return false;
     }
   }
 
-  bool readZipEntryOrThrow(const ZipEntry& entry, std::vector<uint8_t>& out) const {
+  bool readZipEntryOrThrow(const ZipEntry& entry, std::vector<uint8_t>& out, bool& rotted) const {
     if (entry.size > kZipEntryMax || uint64_t(entry.localHeader) + 30 + entry.compressed > mSize) {
+      rotted = true;
       return false;
     }
     if (entry.size == 0) {
@@ -379,24 +391,32 @@ private:
       return false;
     }
     // (the file can have changed since its directory was read: its size checked again)
-    if (Sint64(entry.localHeader) + 30 + Sint64(entry.compressed) > SDL_GetIOSize(io)) {
+    if (const Sint64 size = SDL_GetIOSize(io); Sint64(entry.localHeader) + 30 + Sint64(entry.compressed) > size) {
       SDL_CloseIO(io);
+      rotted = size >= 0;
       return false;
     }
     uint8_t header[30];
     std::vector<uint8_t> data(entry.compressed);
-    bool ok = SDL_SeekIO(io, entry.localHeader, SDL_IO_SEEK_SET) >= 0 && SDL_ReadIO(io, header, 30) == 30 &&
-              le32(header) == 0x04034B50 &&
-              SDL_SeekIO(io, Sint64(entry.localHeader) + 30 + le16(header + 26) + le16(header + 28), SDL_IO_SEEK_SET) >=
-                  0 &&
-              SDL_ReadIO(io, data.data(), data.size()) == data.size();
+    bool ok = SDL_SeekIO(io, entry.localHeader, SDL_IO_SEEK_SET) >= 0 && SDL_ReadIO(io, header, 30) == 30;
+    rotted = ok && le32(header) != 0x04034B50;
+    ok = ok && !rotted &&
+         SDL_SeekIO(io, Sint64(entry.localHeader) + 30 + le16(header + 26) + le16(header + 28), SDL_IO_SEEK_SET) >= 0 &&
+         SDL_ReadIO(io, data.data(), data.size()) == data.size();
     SDL_CloseIO(io);
     if (!ok) {
       return false;
     }
+    // (a file with flipped bytes is no file: a stored one had nothing else to tell by. A list that says 0 has no
+    // checksum to go by)
+    const auto whole = [&entry](const std::vector<uint8_t>& bytes) {
+      return entry.crc == 0 || uint32_t(crc32(0, bytes.data(), uInt(bytes.size()))) == entry.crc;
+    };
+    rotted = true; // (read to its end: what it is by now it stays)
     if (entry.method == 0) {
       out = std::move(data);
-      return true;
+      rotted = !whole(out);
+      return !rotted;
     }
     out.resize(entry.size);
     z_stream z{};
@@ -409,7 +429,8 @@ private:
     z.avail_out = uInt(out.size());
     const int result = inflate(&z, Z_FINISH);
     inflateEnd(&z);
-    return result == Z_STREAM_END && z.total_out == entry.size;
+    rotted = result != Z_STREAM_END || z.total_out != entry.size || !whole(out);
+    return !rotted;
   }
 };
 
@@ -445,6 +466,9 @@ struct Mod {
   int files = 0, textures = 0, messages = 0, patches = 0;
   int applies = 0, appliedData = 0, appliedTweaks = 0, notApplied = 0; // mod.json "applies" (a code mod's import)
   std::string warning; // the first patch that could not be applied
+  std::vector<std::string> damaged; // its overlay files the game can't use (portModsPathAlias), by disc path
+  std::vector<std::string> unread;  // ... and those that couldn't be read at all
+  std::string shownWarning;         // both, for the mod manager
   std::vector<std::unique_ptr<Option>> options;
   struct MapSpec {
     std::string name, init, files; // the map, its init script, another map's files
@@ -540,11 +564,45 @@ struct OverlayFile {
   std::string rel;                            // in the source: "overlay/..."
   const std::vector<uint8_t>* bytes = nullptr; // or the host's own (sHostFiles)
   std::string host;                            // or a file on this device (a translation's: translations.h)
+  uint64_t size = 0;                           // as it is listed: the length the game takes it for
 };
 // Disc files the host itself adds (an Archipelago seed's), below every mod's.
 std::map<std::string, std::vector<uint8_t>> sHostFiles; // disc path -> contents
 std::vector<std::unique_ptr<Source>> sRetiredSources;
 std::vector<std::unique_ptr<std::vector<OverlayFile>>> sOverlayGenerations;
+// The mods' disc files, each tried once just before the game opens it (portModsPathAlias): that it can be read at all,
+// and a model, texture or map file by the game's own decoders. Those tried since the mods were read, by overlayKey ("":
+// good, else why not), and the ones in use that weren't yet, by lower-case disc path
+std::unordered_map<std::string, std::string> sFileVerdicts;
+constexpr const char* kUnread = "it can't be read"; // (the verdict of one there was nothing to look at)
+struct FileToTry {
+  const Source* source;
+  std::string rel, id; // in the source, and the mod's
+};
+std::unordered_map<std::string, FileToTry> sFilesToTry;
+// the mods whose drive stayed away through every question (modFileRead), by id: not asked about again while it does
+std::set<std::string> sModsAway;
+// the last one tried out of a zip, unpacked: for the open right after it (overlayOpen)
+struct TriedFile {
+  const Source* source = nullptr;
+  std::string rel;
+  std::vector<uint8_t> bytes;
+};
+TriedFile sTriedFile;
+std::mutex sTriedLock;
+// a zip's file: as it was unpacked to try it a moment ago, else now
+bool unpackOverlay(const OverlayFile& file, std::vector<uint8_t>& out) {
+  {
+    std::lock_guard lock(sTriedLock);
+    if (sTriedFile.source == file.source && sTriedFile.rel == file.rel) {
+      out = std::move(sTriedFile.bytes);
+      sTriedFile = {};
+      return true;
+    }
+  }
+  return file.source->read(file.rel, out);
+}
+std::string overlayKey(const Source& source, const std::string& rel) { return source.path() + "|" + rel; }
 std::vector<aurora::texture::ReplacementGroup> sTextureGroups;
 // counts every change to the packs' registrations (portModsTexturesGeneration)
 int sTexturesGeneration;
@@ -616,13 +674,79 @@ constexpr size_t kMessageBudget = 16 * 1024 * 1024; // every mod's kept text tog
 
 struct OverlayHandle {
   SDL_IOStream* io = nullptr;
+  std::string host; // io's file, opened again when a read fails
+  uint64_t listed = 0;     // its size when the mods were read (OverlayFile)
+  bool mayBeEmpty = false; // (portDiscFileMayBeEmpty)
+  bool dead = false; // tests: io's drive went away (diesForTest)
   std::vector<uint8_t> data;
   size_t pos = 0;
 };
 
+// $AURORA_DVD_DIES=<part of a path> (tests; the disc image's part is Aurora's patch 0139): a mod file with it in its path
+// is dead once open, as when its drive went away and came back, until one was opened again
+std::atomic<bool> sTestDriveBack = false;
+bool diesForTest(const std::string& rel) {
+  static const char* const dies = getenv("AURORA_DVD_DIES");
+  return dies != nullptr && !sTestDriveBack && rel.find(dies) != std::string::npos;
+}
+
+// handle's file opened again and put to `at`: its drive went away, the old stream stays dead, one opened now reads on if
+// it is back (else dvdmgr.c asks the player)
+bool overlayReopen(OverlayHandle* handle, Sint64 at) {
+  SDL_IOStream* again = SDL_IOFromFile(handle->host.c_str(), "rb");
+  if (again == nullptr) {
+    return false;
+  }
+  SDL_CloseIO(handle->io);
+  handle->io = again;
+  handle->dead = false;
+  sTestDriveBack = true;
+  if (at < 0 || SDL_SeekIO(again, at, SDL_IO_SEEK_SET) != at) {
+    return false;
+  }
+  SDL_Log("mods: a read of %s failed: opened again", handle->host.c_str());
+  return true;
+}
+
+// handle's file ends at `at`, before the size it was listed with: saved shorter while the game runs (its folder is read
+// again by Reload alone). It ends there, and the rest up to that size is zeros, len of them at most: the game took its
+// length and its buffer from the list, and asking the player would find the same file each time. Not one that is empty
+// where that is no file, nor one that is being written right now: it is waited for until it hasn't changed for a second,
+// 2 s at most. -1: neither, a read that failed
+int64_t overlayShorter(OverlayHandle* handle, Sint64 at, uint8_t* buf, size_t len) {
+  for (int tries = 0; tries < 40; tries++) {
+    SDL_PathInfo info;
+    SDL_Time now = 0;
+    const Sint64 end = SDL_GetIOSize(handle->io);
+    if (!SDL_GetPathInfo(handle->host.c_str(), &info) || end < 0 || (end == 0 && !handle->mayBeEmpty)) {
+      return -1; // (gone: its drive, likely)
+    }
+    if (end <= at && (!SDL_GetCurrentTime(&now) || info.modify_time > now || // (by another clock: as it is)
+                      now - info.modify_time > SDL_NS_PER_SECOND)) {
+      if (at == end) { // (once a read)
+        SDL_Log("mods: %s ends sooner than when the mods were read: zeros from byte %d on", handle->host.c_str(), int(at));
+      }
+      const size_t n = size_t(std::min<uint64_t>(len, handle->listed - uint64_t(at)));
+      memset(buf, 0, n);
+      SDL_SeekIO(handle->io, at + Sint64(n), SDL_IO_SEEK_SET); // (past its end: the next read goes on from there)
+      return int64_t(n);
+    }
+    SDL_Delay(50);
+    if (SDL_SeekIO(handle->io, at, SDL_IO_SEEK_SET) != at) { // (from there anew: its end was seen)
+      return -1;
+    }
+    if (const size_t n = SDL_ReadIO(handle->io, buf, len); n > 0) {
+      return int64_t(n);
+    }
+  }
+  return -1;
+}
+
 void* overlayOpen(void* userData) {
   const auto* file = static_cast<const OverlayFile*>(userData);
   auto* handle = new OverlayHandle;
+  handle->listed = file->size;
+  handle->mayBeEmpty = portDiscFileMayBeEmpty(file->rel.c_str() + strlen("overlay")) != 0;
   if (file->bytes != nullptr) {
     handle->data = *file->bytes;
     return handle;
@@ -630,6 +754,7 @@ void* overlayOpen(void* userData) {
   if (file->source == nullptr) { // a translation's file (port/include/port/translations.h)
     handle->io = SDL_IOFromFile(file->host.c_str(), "rb");
     if (handle->io != nullptr) {
+      handle->host = file->host;
       return handle;
     }
     SDL_Log("translation: can't read %s", file->host.c_str());
@@ -655,9 +780,11 @@ void* overlayOpen(void* userData) {
   if (!host.empty()) {
     handle->io = SDL_IOFromFile(host.c_str(), "rb");
     if (handle->io != nullptr) {
+      handle->host = host;
+      handle->dead = diesForTest(file->rel);
       return handle;
     }
-  } else if (file->source->read(file->rel, handle->data)) {
+  } else if (unpackOverlay(*file, handle->data)) {
     return handle;
   }
   SDL_Log("mods: can't read %s from %s", file->rel.c_str(), file->source->path().c_str());
@@ -676,8 +803,16 @@ void overlayClose(void* h) {
 int64_t overlayRead(void* h, uint8_t* buf, size_t len) {
   auto* handle = static_cast<OverlayHandle*>(h);
   if (handle->io != nullptr) {
-    const size_t n = SDL_ReadIO(handle->io, buf, len);
-    return n == 0 && SDL_GetIOStatus(handle->io) == SDL_IO_STATUS_ERROR ? -1 : int64_t(n);
+    const Sint64 at = SDL_TellIO(handle->io);
+    size_t n = handle->dead ? 0 : SDL_ReadIO(handle->io, buf, len);
+    if (n == 0 && (handle->dead || SDL_GetIOStatus(handle->io) == SDL_IO_STATUS_ERROR)) {
+      n = overlayReopen(handle, at) ? SDL_ReadIO(handle->io, buf, len) : 0;
+      return n == 0 && len > 0 ? -1 : int64_t(n);
+    }
+    if (n == 0 && len > 0 && at >= 0 && uint64_t(at) < handle->listed) {
+      return overlayShorter(handle, at, buf, len);
+    }
+    return int64_t(n);
   }
   const size_t n = std::min(len, handle->data.size() - std::min(handle->pos, handle->data.size()));
   memcpy(buf, handle->data.data() + handle->pos, n);
@@ -688,7 +823,10 @@ int64_t overlayRead(void* h, uint8_t* buf, size_t len) {
 int64_t overlaySeek(void* h, int64_t offset, int32_t whence) {
   auto* handle = static_cast<OverlayHandle*>(h);
   if (handle->io != nullptr) {
-    return SDL_SeekIO(handle->io, offset, whence == 1 ? SDL_IO_SEEK_CUR : whence == 2 ? SDL_IO_SEEK_END : SDL_IO_SEEK_SET);
+    const Sint64 at =
+        SDL_SeekIO(handle->io, offset, whence == 1 ? SDL_IO_SEEK_CUR : whence == 2 ? SDL_IO_SEEK_END : SDL_IO_SEEK_SET);
+    // (a place in the file that can't be gone to: its drive went away, as for a read)
+    return at < 0 && whence == 0 && offset >= 0 && overlayReopen(handle, offset) ? offset : at;
   }
   const int64_t base = whence == 1 ? int64_t(handle->pos) : whence == 2 ? int64_t(handle->data.size()) : 0;
   if (base + offset < 0) {
@@ -1447,7 +1585,16 @@ void readMod(const std::string& path, bool isZip, const std::string& display) {
   sMods.push_back(std::move(mod));
 }
 
+bool sOrderRead = true;
+bool sOrderKnown = false; // (mods.txt was read once in this run, for the launcher's list too: sOrderText, what it said)
+std::string sOrderText;
+std::map<std::string, bool> sMeant; // (turned on or off while it couldn't be read: they stay so once it has been)
+void readOrder(bool lists = false);
+void writeList();
+
 void scan() {
+  sFileVerdicts.clear(); // (a file may have been mended: each is tried again)
+  sModsAway.clear();
   std::vector<std::unique_ptr<Mod>> old = std::move(sMods);
   for (auto& mod : old) {
     if (mod->source != nullptr) {
@@ -1499,34 +1646,43 @@ void scan() {
       sMods.push_back(std::move(mod));
     }
   }
-  // mods.txt: the order, the first winning; "-" in front: turned off. Mods
-  // it doesn't name yet go after the ones it does, turned on.
-  std::vector<uint8_t> list;
+  readOrder(true);
+}
+
+// mods.txt put on the mods there are: the order, the first winning; "-" in front: turned off. Mods it doesn't name yet
+// go after the ones it does, turned on. sOrderRead false: it is there and can't be read now (portfile::readKept), so
+// nothing is written over it, and it is asked for again before the next change (orderAgain). lists: the mods were just
+// listed, each on: what it said last in this run stands for a file that can't be read
+void readOrder(bool lists) {
+  std::string text = portfile::readKeptSoon(sModsDir + "/mods.txt", sOrderRead);
+  if (sOrderRead) {
+    sOrderText = text;
+    sOrderKnown = true;
+  } else if (lists) {
+    text = sOrderText;
+  }
   std::vector<std::unique_ptr<Mod>> ordered;
-  if (readHostFile(sModsDir + "/mods.txt", list)) {
-    std::string text(list.begin(), list.end());
-    size_t at = 0;
-    while (at < text.size()) {
-      size_t eol = text.find('\n', at);
-      if (eol == std::string::npos) {
-        eol = text.size();
-      }
-      std::string line = text.substr(at, eol - at);
-      at = eol + 1;
-      while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) {
-        line.pop_back();
-      }
-      if (line.empty() || line[0] == '#') {
-        continue;
-      }
-      const bool off = line[0] == '-';
-      const std::string id = off ? line.substr(1) : line;
-      for (auto& mod : sMods) {
-        if (mod != nullptr && mod->id == id) {
-          mod->enabled = !off;
-          ordered.push_back(std::move(mod));
-          break;
-        }
+  size_t at = 0;
+  while (at < text.size()) {
+    size_t eol = text.find('\n', at);
+    if (eol == std::string::npos) {
+      eol = text.size();
+    }
+    std::string line = text.substr(at, eol - at);
+    at = eol + 1;
+    while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) {
+      line.pop_back();
+    }
+    if (line.empty() || line[0] == '#') {
+      continue;
+    }
+    const bool off = line[0] == '-';
+    const std::string id = off ? line.substr(1) : line;
+    for (auto& mod : sMods) {
+      if (mod != nullptr && mod->id == id) {
+        mod->enabled = !off;
+        ordered.push_back(std::move(mod));
+        break;
       }
     }
   }
@@ -1536,6 +1692,33 @@ void scan() {
     }
   }
   sMods = std::move(ordered);
+  for (auto& mod : sMods) {
+    if (const auto meant = sMeant.find(mod->id); meant != sMeant.end()) {
+      mod->enabled = meant->second;
+    }
+  }
+  if (sOrderRead && !sMeant.empty()) {
+    sMeant.clear();
+    writeList();
+  }
+}
+
+bool sOrderNew = false; // (read since the mods were: portModsListAgain)
+
+// where the mod at index is once a mods.txt that couldn't be read before has been
+int orderAgain(int index) {
+  if (sOrderRead) {
+    return index;
+  }
+  const Mod* mod = sMods[size_t(index)].get();
+  readOrder();
+  sOrderNew = sOrderRead;
+  for (size_t i = 0; i < sMods.size(); i++) {
+    if (sMods[i].get() == mod) {
+      return int(i);
+    }
+  }
+  return index;
 }
 
 void writeList() {
@@ -1544,6 +1727,9 @@ void writeList() {
       "# A \"-\" in front of an id turns that mod off. The settings page (Mods) writes this file.\n";
   for (const auto& mod : sMods) {
     text += (mod->enabled ? "" : "-") + mod->id + "\n";
+  }
+  if (sOrderKnown) {
+    sOrderText = text;
   }
   portfile::writeAll((sModsDir + "/mods.txt"), text.data(), text.size());
 }
@@ -1610,12 +1796,12 @@ void startCode() {
   }
 }
 
+bool sOptionsRead = true;
+
+// (one that is there and can't be read now is asked for again before the next change, and what was set meanwhile stays)
 void readOptions() {
-  std::vector<uint8_t> bytes;
-  if (!readHostFile(sModsDir + "/options.txt", bytes)) {
-    return;
-  }
-  std::string text(bytes.begin(), bytes.end());
+  const bool late = !sOptionsRead;
+  const std::string text = portfile::readKept(sModsDir + "/options.txt", sOptionsRead);
   size_t at = 0;
   while (at < text.size()) {
     size_t eol = text.find('\n', at);
@@ -1626,12 +1812,17 @@ void readOptions() {
     at = eol + 1;
     const size_t eq = line.find('=');
     if (eq != std::string::npos && line[0] != '#') {
-      sOptionValues[line.substr(0, eq)] = atoi(line.c_str() + eq + 1);
+      if (!late || sOptionValues.count(line.substr(0, eq)) == 0) {
+        sOptionValues[line.substr(0, eq)] = atoi(line.c_str() + eq + 1);
+      }
     }
   }
 }
 
 void writeOptions() {
+  if (!sOptionsRead) {
+    readOptions();
+  }
   std::string text = "# The mods' options (mod id.option = value); the settings page (Mods) writes this file.\n";
   for (const auto& [key, value] : sOptionValues) {
     text += key + "=" + std::to_string(value) + "\n";
@@ -2297,11 +2488,18 @@ void applyLua() {
   portLuaSetMods(std::move(specs)); // (the launcher never runs a frame: only its hash counts there)
 }
 
+// the disc itself has a file there, whatever is in its place now (Aurora numbers the disc's own entries first)
+bool discHasFile(const char* path) {
+  const s32 entry = DVDConvertPathToEntrynum(path);
+  return entry >= 0 && entry < aurora_dvd_base_entry_count();
+}
+
 // Disc files: the first mod with a path wins, then the host's own files (portModsSetHostFile), then the player's
 // translation. Alone (portModsHostFilesApply) when only the host's files changed: no mods folder scan, no texture
 // re-register and no texture cache flush (a Super Paper Mario model handed over did a whole portModsReload, up to
 // seven in a room's first frames with the Pixl party on: every texture of the room made again on a phone)
 void applyOverlay() {
+  sFilesToTry.clear();
   auto files = std::make_unique<std::vector<OverlayFile>>();
   std::unordered_map<std::string, size_t> byPath; // lower-case disc path
   std::vector<AuroraOverlayFile> overlay;
@@ -2310,12 +2508,30 @@ void applyOverlay() {
     mod->files = 0;
     mod->startPaths.clear();
     mod->characterFiles = 0;
+    mod->damaged.clear();
+    mod->unread.clear();
     if (mod->source == nullptr) {
       continue;
     }
     const bool use = usable(*mod);
     for (const auto& [rel, size] : mod->source->list("overlay/")) {
       const std::string disc = lower(rel.substr(strlen("overlay")));
+      auto verdict = sFileVerdicts.end();
+      if (use) {
+        const std::string key = overlayKey(*mod->source, rel);
+        verdict = sFileVerdicts.find(key);
+        // (nothing to try: the game waited for it for ever, or read a table that isn't there. One of a place the disc
+        // has none at is a code mod's own, a marker say: the mod's to read)
+        if (verdict == sFileVerdicts.end() && size == 0 && !portDiscFileMayBeEmpty(disc.c_str()) &&
+            (portDiscFileChecked(disc.c_str()) || discHasFile(disc.c_str()))) {
+          verdict = sFileVerdicts.emplace(key, "it is empty").first;
+          SDL_Log("mods: %s: %s is damaged (it is empty) and isn't used", mod->id.c_str(), disc.c_str());
+        }
+        if (verdict != sFileVerdicts.end() && !verdict->second.empty()) {
+          (verdict->second == kUnread ? mod->unread : mod->damaged).push_back(disc);
+          continue; // (the next mod's, or the disc's own)
+        }
+      }
       if (portModsReadAtStart(disc.c_str())) {
         mod->startPaths.push_back(disc); // (an off mod's too: turned on, they wait for the next start)
         if (use) {
@@ -2323,9 +2539,12 @@ void applyOverlay() {
         }
       }
       if (use && byPath.emplace(disc, files->size()).second) {
-        files->push_back({mod->source.get(), rel});
+        files->push_back({mod->source.get(), rel, nullptr, std::string(), size});
         overlay.push_back({nullptr, nullptr, size});
         mod->files++;
+        if (verdict == sFileVerdicts.end()) {
+          sFilesToTry[disc] = {mod->source.get(), rel, mod->id};
+        }
         if (disc.rfind("/a/", 0) == 0) {
           characters.emplace(disc, mod->id); // (a character's model or textures: portModsCharacterOwner)
           mod->characterFiles++;
@@ -2340,7 +2559,7 @@ void applyOverlay() {
   }
   for (const auto& [path, bytes] : sHostFiles) {
     if (byPath.emplace(lower(path), files->size()).second) {
-      files->push_back({nullptr, "overlay" + path, &bytes});
+      files->push_back({nullptr, "overlay" + path, &bytes, std::string(), bytes.size()});
       overlay.push_back({nullptr, nullptr, bytes.size()});
     }
   }
@@ -2351,7 +2570,7 @@ void applyOverlay() {
     const char* host = nullptr;
     uint64_t size = 0;
     if (portTranslationOverlayFile(i, &path, &size, &host) && byPath.emplace(lower(path), files->size()).second) {
-      files->push_back({nullptr, std::string("overlay") + path, nullptr, host});
+      files->push_back({nullptr, std::string("overlay") + path, nullptr, host, size});
       overlay.push_back({nullptr, nullptr, static_cast<size_t>(size)});
     }
   }
@@ -2576,6 +2795,29 @@ void classify(Mod& mod) {
                                                                     : PORT_MOD_ONLINE_SHARED;
 }
 
+// What the mod manager says of it in amber: its first patch that couldn't be applied, and its damaged files
+void showWarning(Mod& mod) {
+  constexpr size_t kMost = 4;
+  mod.shownWarning = mod.warning;
+  const size_t all = mod.damaged.size() + mod.unread.size();
+  for (size_t i = 0; i < all; i++) {
+    if (!mod.shownWarning.empty()) {
+      mod.shownWarning += "\n";
+    }
+    if (i == kMost) {
+      mod.shownWarning += "+" + std::to_string(all - kMost);
+      break;
+    }
+    char line[256];
+    const bool read = i < mod.damaged.size();
+    std::snprintf(line, sizeof(line),
+                  read ? portTr("%s is damaged and isn't used.") : portTr("%s can't be read and isn't used."),
+                  (read ? mod.damaged[i] : mod.unread[i - mod.damaged.size()]).c_str() + 1);
+    mod.shownWarning += line;
+  }
+  mod.info.warning = mod.shownWarning.empty() ? nullptr : mod.shownWarning.c_str();
+}
+
 // Each mod's info for the settings page (and the log).
 void publish() {
   for (auto& mod : sMods) {
@@ -2606,10 +2848,11 @@ void publish() {
     mod->info = {mod->id.c_str(), mod->name.c_str(), mod->version.c_str(), mod->author.c_str(),
                  mod->description.c_str(), mod->display.c_str(), mod->error.empty() ? nullptr : mod->error.c_str(),
                  mod->enabled ? 1 : 0, mod->files, mod->textures, mod->messages, mod->patches,
-                 mod->warning.empty() ? nullptr : mod->warning.c_str(), code, codeError, int(mod->options.size()),
+                 nullptr, code, codeError, int(mod->options.size()),
                  mod->luaFiles, mod->kinds, mod->pack ? 1 : 0, mod->online,
                  mod->source != nullptr ? mod->folder.c_str() : "",
                  mod->applies, mod->appliedData, mod->appliedTweaks, mod->notApplied};
+    showWarning(*mod);
     if (usable(*mod)) {
       const std::string scripts = (mod->scripts ? ", " + std::to_string(mod->scripts) + " scripts" : "") +
                                   (mod->mapEdits ? ", " + std::to_string(mod->mapEdits) + " map edits" : "");
@@ -2795,6 +3038,24 @@ void (*sBeforeScan)(const char* userPath); // (portModsSetBeforeScan)
 std::string sStartingFile; // <user>/mods_starting.txt while this start is under way
 std::string sLastFailed;
 
+// A start whose mods.txt can't be read, and wasn't in this run: which mods the player turned off isn't known, and with
+// all of them on they would be in the saves made. It is waited for (2 s), then he is asked: again, or this start with
+// every mod off (safe mode: the list stays as it is). No one to ask: off
+void orderOrOff() {
+  const auto any = [] { return std::any_of(sMods.begin(), sMods.end(), [](const auto& m) { return usable(*m); }); };
+  while (portModsListUnread() && any()) {
+    for (int i = 0; i < 20 && !sOrderRead; i++) {
+      SDL_Delay(100);
+      readOrder();
+    }
+    if (!sOrderRead && (sSafeAsk == nullptr || sSafeAsk(nullptr) != 0)) {
+      sSafeMode = sDisabledAll = true;
+      printf("[mods] mods.txt can't be read: every mod off for this start\n");
+      fflush(stdout);
+    }
+  }
+}
+
 std::string startingPath(const std::string& user) { return user + "/mods_starting.txt"; }
 
 void clearStart() {
@@ -2896,6 +3157,7 @@ void portModsInit(const char* userPath, const char* cachePath) {
   portApInit(userPath); // an Archipelago seed: its options and files, before the mods (and their code)
   markScanning(); // safe mode's file from here: a damaged mod could end the scan itself
   scan();
+  orderOrOff();
   readOptions();
   markStart(); // safe mode's file, while this start is under way (before any mod's code runs)
   apply();
@@ -3194,6 +3456,21 @@ int portModsRestartFiles(int index) {
 
 int portModsCount(void) { return int(sMods.size()); }
 
+int portModsListAgain(void) {
+  if (!sOrderRead) {
+    readOrder();
+    if (sOrderRead) {
+      apply();
+      sOrderNew = true;
+    }
+  }
+  const bool other = sOrderNew;
+  sOrderNew = false;
+  return other;
+}
+
+int portModsListUnread(void) { return !sOrderRead && !sOrderKnown ? 1 : 0; }
+
 extern "C++" std::string portModsPeek(const std::string& target) { // (C++: inside the C block)
   indexReflection();
   std::vector<Place> places;
@@ -3236,14 +3513,22 @@ void portModsSetEnabled(int index, int enabled) {
   if (index < 0 || index >= int(sMods.size())) {
     return;
   }
+  index = orderAgain(index);
   sMods[size_t(index)]->enabled = enabled != 0;
+  if (!sOrderRead) {
+    sMeant[sMods[size_t(index)]->id] = enabled != 0;
+  }
   writeList();
   apply();
 }
 
 void portModsMove(int index, int delta) {
+  if (index < 0 || index >= int(sMods.size())) {
+    return;
+  }
+  index = orderAgain(index);
   const int to = index + delta;
-  if (index < 0 || index >= int(sMods.size()) || to < 0 || to >= int(sMods.size())) {
+  if (to < 0 || to >= int(sMods.size())) {
     return;
   }
   std::swap(sMods[size_t(index)], sMods[size_t(to)]);
@@ -3347,11 +3632,8 @@ int portModsFolderOff(const char* userPath, const char* folder) {
       id = root.str("id");
     }
   }
-  bytes.clear();
-  if (!readHostFile(dir + "/mods.txt", bytes)) {
-    return 0;
-  }
-  const std::string text(bytes.begin(), bytes.end());
+  bool read = false;
+  const std::string text = portfile::readKept(dir + "/mods.txt", read);
   for (size_t at = 0; at < text.size();) {
     size_t eol = text.find('\n', at);
     eol = eol == std::string::npos ? text.size() : eol;
@@ -3801,7 +4083,154 @@ void* portModsMapScript(const char* map) {
   return it == sMaps.end() ? nullptr : it->second.script;
 }
 
-const char* portModsPathAlias(const char* path) {
+void OSYieldThread(void); // (dolphin/os.h)
+
+// the mod itself is there: its folder or zip gone means its drive is (a stick, a card, a network folder), not its file
+static bool modThere(const FileToTry& file) {
+  SDL_PathInfo info;
+  return SDL_GetPathInfo(file.source->path().c_str(), &info);
+}
+
+// a file that couldn't be read just now may be in a moment: another program holds it or a part of it (a virus scanner, a
+// backup), or its drive dropped out. Not one that is gone from its mod, nor a zip's rotted entry
+static bool modFileMayCome(const FileToTry& file, bool rotted) {
+  if (!modThere(file)) {
+    return true;
+  }
+  SDL_PathInfo info;
+  return !rotted && (file.source->zip() || SDL_GetPathInfo(file.source->hostPath(file.rel).c_str(), &info));
+}
+
+// read by the reader (rotted: Source::read's), again for a second while it may come; then, its mod's drive away, the
+// player is asked as for the disc's own files (port/disc_error.h), three times at most: the disc's own file would else
+// stand in for it for the rest of the run, in the room it is made for or beside the mod's others. With the drive still
+// away after those, the mod's next files are looked for once each and not asked about, until it is back
+static bool modFileRead(const FileToTry& file, const std::string& disc, const std::function<bool(bool& rotted)>& reader) {
+  if (sModsAway.count(file.id) != 0) {
+    bool rotted = false;
+    if (!modThere(file)) {
+      return reader(rotted);
+    }
+    sModsAway.erase(file.id);
+  }
+  for (int asks = 3;; asks--) {
+    bool last = false, rotted = false;
+    for (int tries = 1;; tries++) {
+      if (reader(rotted)) {
+        return true;
+      }
+      if (last) {
+        break;
+      }
+      last = tries >= 5 || !modFileMayCome(file, rotted); // (come back between the two: one more look all the same)
+      if (!last) {
+        portFileWait(200);
+      }
+    }
+    if (modThere(file)) {
+      return false;
+    }
+    if (asks == 0) {
+      sModsAway.insert(file.id);
+      SDL_Log("mods: %s: its folder or zip isn't there any more, asked %d times: its files aren't asked about again",
+              file.id.c_str(), 3);
+      return false;
+    }
+    portDiscReadFailed(disc.c_str());
+    while (portDiscErrorUp()) {
+      OSYieldThread();
+    }
+  }
+}
+
+// (the game's "./m/gor_01/d", "././msg/US/gor_01.txt" as "/m/gor_01/d", "/msg/us/gor_01.txt")
+static std::string plainDiscPath(const char* path) {
+  std::string disc;
+  const std::string given = lower(path);
+  for (size_t at = 0, end; at < given.size(); at = end + 1) {
+    end = std::min(given.find('/', at), given.size());
+    if (end > at && given.compare(at, end - at, ".") != 0) {
+      disc += "/" + given.substr(at, end - at);
+    }
+  }
+  return disc;
+}
+
+const char* portModsFileFrom(const char* path) {
+  if (path == nullptr || sOverlayGenerations.empty()) {
+    return nullptr;
+  }
+  const std::string disc = plainDiscPath(path);
+  for (const OverlayFile& file : *sOverlayGenerations.back()) {
+    if (file.source != nullptr && lower(file.rel.substr(std::strlen("overlay"))) == disc) {
+      for (const auto& mod : sMods) {
+        if (mod->source.get() == file.source) {
+          return mod->name.c_str();
+        }
+      }
+    }
+  }
+  return nullptr;
+}
+
+static void modFileCheck(const char* path) {
+  if (sFilesToTry.empty() || path == nullptr) {
+    return;
+  }
+  const std::string disc = plainDiscPath(path);
+  const auto it = sFilesToTry.find(disc);
+  if (it == sFilesToTry.end()) {
+    return;
+  }
+  const FileToTry file = std::move(it->second);
+  sFilesToTry.erase(it);
+  std::vector<uint8_t> bytes;
+  char why[256];
+  std::snprintf(why, sizeof(why), "%s", kUnread); // (a zip's rotted entry, a file that is gone or can't be opened)
+  bool good;
+  if (file.source->zip() || portDiscFileChecked(disc.c_str())) {
+    good = modFileRead(file, disc, [&](bool& rotted) { return file.source->read(file.rel, bytes, &rotted); }) &&
+           portDiscFileCheck(disc.c_str(), bytes.data(), uint32_t(bytes.size()), why, sizeof(why)) != 0;
+  } else { // (any other of a mod's folder, a song say, is read as it is needed)
+    good = modFileRead(file, disc, [&](bool&) {
+      SDL_IOStream* io = SDL_IOFromFile(file.source->hostPath(file.rel).c_str(), "rb");
+      SDL_CloseIO(io);
+      return io != nullptr;
+    });
+  }
+  sFileVerdicts[overlayKey(*file.source, file.rel)] = good ? "" : why;
+  if (good) {
+    if (file.source->zip()) {
+      std::lock_guard lock(sTriedLock);
+      sTriedFile = {file.source, file.rel, std::move(bytes)};
+    }
+    return;
+  }
+  if (std::strcmp(why, kUnread) == 0) {
+    SDL_Log("mods: %s: %s can't be read and isn't used", file.id.c_str(), disc.c_str());
+  } else {
+    SDL_Log("mods: %s: %s is damaged (%s) and isn't used", file.id.c_str(), disc.c_str(), why);
+  }
+  applyOverlay();
+  {
+    // (one read only at the start was never read from this mod: turning the mod off changes nothing of it)
+    std::lock_guard lock(sWinnersLock);
+    if (const auto start = sStartWinners.find(disc); start != sStartWinners.end() && start->second == file.id) {
+      const auto now = sNowWinners.find(disc);
+      if (now != sNowWinners.end()) {
+        start->second = now->second;
+      } else {
+        sStartWinners.erase(start);
+      }
+    }
+  }
+  for (auto& mod : sMods) {
+    showWarning(*mod);
+  }
+  modFileCheck(path); // (the next mod's file at the same place)
+}
+
+static const char* pathAlias(const char* path) {
   std::lock_guard lock(sMapLock);
   if (sAliases.empty()) {
     return path;
@@ -3824,6 +4253,12 @@ const char* portModsPathAlias(const char* path) {
       return out.c_str();
     }
   }
+  return path;
+}
+
+const char* portModsPathAlias(const char* path) {
+  path = pathAlias(path);
+  modFileCheck(path);
   return path;
 }
 

@@ -74,19 +74,19 @@ std::string relative(std::string path) {
   return path;
 }
 
+void writeLoops();
+
+// (one that is there and can't be read now is asked for again, and a loop kept meanwhile stays)
 void readLoops() {
-  std::lock_guard<std::mutex> lock(sLoopsLock);
+  std::unique_lock<std::mutex> lock(sLoopsLock);
   if (sLoopsRead) {
     return;
   }
-  sLoopsRead = true;
-  size_t size = 0;
-  char* text = static_cast<char*>(SDL_LoadFile((folder() + "/loops.txt").c_str(), &size));
-  if (text == nullptr) {
+  const std::string all = portfile::readKept(folder() + "/loops.txt", sLoopsRead);
+  if (!sLoopsRead) {
     return;
   }
-  const std::string all(text, size);
-  SDL_free(text);
+  const bool late = !sLoops.empty();
   size_t at = 0;
   while (at < all.size()) {
     size_t end = all.find('\n', at);
@@ -103,8 +103,12 @@ void readLoops() {
     const unsigned s = static_cast<unsigned>(std::strtoul(line.c_str() + t1 + 1, nullptr, 10));
     const unsigned e = static_cast<unsigned>(std::strtoul(line.c_str() + t2 + 1, nullptr, 10));
     if (e > s) {
-      sLoops[line.substr(0, t1)] = {s, e};
+      sLoops.emplace(line.substr(0, t1), std::make_pair(s, e));
     }
+  }
+  if (late) {
+    lock.unlock();
+    writeLoops();
   }
 }
 

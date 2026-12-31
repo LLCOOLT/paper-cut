@@ -5,6 +5,7 @@
 #include "port/companion_menu.h"
 #include "port/display.h"
 #include "port/flight.h"
+#include "port/gpu_lost.h"
 #include "port/gpu_start.h"
 #include "port/mem_guard.h"
 #include "port/settings.h"
@@ -300,6 +301,7 @@ std::string lastRecord() {
 } // namespace
 
 extern "C" void portSafeGraphicsStart(void) {
+  portGpuLostTaken(); // (first: Safe graphics pressed as the run before lost the graphics)
   sWas = sSafe != nullptr ? *sSafe : 0; // (one changed in the launcher's settings: held once the game draws)
   if (portSafeGraphicsAtStart()) { // (the setting as read at start, or $TTYD_SAFE_GRAPHICS)
     hold();
@@ -331,8 +333,9 @@ bool portFlightOfferShows() {
   const bool here = force != nullptr && force[0] != '\0' && force[0] != '0';
 #endif
   const bool stopped = portFlightStoppedOnScreen() || portMemGuardClosedOnScreen();
-  // (or, on every system, a start that died before its first frame with no crash report: a stall, no device)
-  return ((here && stopped) || bootFailOffer()) && !portCrashReportPending();
+  // (or, on every system, a start that died before its first frame with no crash report: a stall, no device; or a run
+  // whose graphics were lost: gpu_lost.h)
+  return ((here && stopped) || bootFailOffer() || portGpuLostSay() != 0) && !portCrashReportPending();
 }
 
 void portBootFailSafeRows() {
@@ -360,7 +363,8 @@ void portBootFailSafeRows() {
 }
 
 // The launcher's offer, once, after a run that stopped on screen with no clean exit and no crash report (the
-// flight record's verdict, or the memory guard's): Android only ($TTYD_FLIGHT_OFFER=1 anywhere, for tests).
+// flight record's verdict, or the memory guard's): Android only ($TTYD_FLIGHT_OFFER=1 anywhere, for tests). After one
+// whose graphics card stopped (gpu_lost.h): everywhere.
 // $TTYD_FLIGHT_OFFER_PRESS=safe|api|copy|close presses that after 30 frames (tests).
 void portFlightOfferDraw(float scale) {
   static int sState = -1; // -1 not looked at, 0 not shown, 1 up, 2 done
@@ -368,6 +372,7 @@ void portFlightOfferDraw(float scale) {
   static int sFrames;
   static bool sCopied;
   static bool sBoot; // the last start died before its first frame (boot_fail.h), not a run on screen
+  static int sLost;  // the graphics card stopped: 1 this start came of it, 2 the last run had to close (gpu_lost.h)
   static const char* sPress;
   if (sState == 0 || sState == 2) {
     return;
@@ -380,9 +385,14 @@ void portFlightOfferDraw(float scale) {
     sState = 1;
     sRecord = lastRecord();
     sPress = SDL_getenv("TTYD_FLIGHT_OFFER_PRESS");
-    sBoot = bootFailOffer() && !(portFlightStoppedOnScreen() || portMemGuardClosedOnScreen());
+    sLost = portGpuLostSay();
+    portGpuLostSaid(); // (once: not in the game again)
+    sBoot = sLost == 0 && bootFailOffer() && !(portFlightStoppedOnScreen() || portMemGuardClosedOnScreen());
     std::printf("[flight] offer shown%s: Safe graphics %s, graphics API %s\n",
-                sBoot ? " (the last start ended before its first frame)" : "", sSafe != nullptr && *sSafe ? "on" : "off",
+                sBoot   ? " (the last start ended before its first frame)"
+                : sLost ? " (the graphics card stopped)"
+                        : "",
+                sSafe != nullptr && *sSafe ? "on" : "off",
                 aurora_get_backend() == BACKEND_OPENGLES ? "OpenGL ES" : "Vulkan");
     std::fflush(stdout);
   }
@@ -404,6 +414,10 @@ void portFlightOfferDraw(float scale) {
   bool close = std::strcmp(press, "close") == 0;
   if (sBoot) {
     portBootFailSafeRows(); // (its line and Turn on Safe graphics)
+  } else if (sLost != 0) {
+    ImGui::TextWrapped("%s", portTr(sLost == 1 ? "The graphics card stopped, so Paper Cut started again."
+                                               : "Last time the graphics card stopped, so Paper Cut closed. If it "
+                                                 "happens again, try Safe graphics."));
   } else {
     ImGui::TextWrapped("%s", portTr("Last time the game stopped while it was on screen, with no crash report: the "
                                     "device or its graphics driver ended it. If the picture slowed right down first, "

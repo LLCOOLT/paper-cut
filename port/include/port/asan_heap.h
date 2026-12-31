@@ -24,6 +24,7 @@ extern "C" {
 #endif
 void __asan_poison_memory_region(void const volatile* addr, size_t size);
 void __asan_unpoison_memory_region(void const volatile* addr, size_t size);
+void* __asan_region_is_poisoned(void* addr, size_t size); /* its first marked byte, else NULL */
 #ifdef __cplusplus
 }
 #endif

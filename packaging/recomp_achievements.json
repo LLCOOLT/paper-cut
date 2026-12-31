@@ -224,7 +224,8 @@
     {"id": 236, "title": "Frankly's Thesis", "description": "Fill the Tattle Log with every foe Professor Frankly's field studies can show you.", "points": 25, "bonus": true, "event": "frankly_thesis", "icon": "book:cyan"},
     {"id": 230, "title": "Flip Side", "description": "Find a secret only the flipped view shows.", "points": 10, "event": "flip_secret", "icon": "magic:green"},
     {"id": 231, "title": "Depth Perception", "description": "Find all 24 secrets only the flipped view shows, across the adventure.", "points": 50, "event": "flip_secrets_all", "icon": "magic:green"},
-    {"id": 285, "title": "Living Legend", "description": "Finish the story on the Legend difficulty, from a new file to the end.", "points": 50, "bonus": true, "event": "legend_story", "icon": "gem:red"}
+    {"id": 285, "title": "Living Legend", "description": "Finish the story on the Legend difficulty, from a new file to the end.", "points": 50, "bonus": true, "event": "legend_story", "icon": "gem:red"},
+    {"id": 286, "title": "Crowned No More", "description": "Beat the Goomba King.", "points": 10, "bonus": true, "event": "pm64_boss_goomba_king", "icon": "leaf:blue"}
   ],
   "leaderboards": [
     {"id": 1, "title": "Paper Tower", "description": "The fastest climb to the top of the Paper Tower, unhelped.", "format": "millisecs", "lower_is_better": true},

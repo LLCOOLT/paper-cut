@@ -403,9 +403,7 @@ void portGpuStartFrame(void) {
                              "change Settings > Graphics > Graphics API.",
                              skipped, apiName(used), skipped));
             printf("[gpu] notice: %s\n", text);
-            if (!portOffscreen()) {
-                SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION, "Paper Cut", text, aurora_get_window());
-            }
+            portShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION, "Paper Cut", text, aurora_get_window());
         }
     }
     fflush(stdout);

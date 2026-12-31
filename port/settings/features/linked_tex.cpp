@@ -455,23 +455,24 @@ uint32_t be32At(const uint8_t* p, const uint8_t* end) {
   return v;
 }
 
-// Rice Video's texture checksum (GLideN64's RiceCRC32): each row's 32-bit words (as the N64 reads them) from its
-// last to its first, each mixed with its offset, the row's last mixed with its row number counted down
-uint32_t riceCrc(const uint8_t* src, const uint8_t* end, int width, int height, int size, int rowStride) {
-  const int bytesPerLine = (width << size) >> 1;
-  uint32_t crc = 0;
-  for (int y = height - 1; y >= 0; y--) {
-    uint32_t esi = 0;
-    for (int x = bytesPerLine - 4; x >= 0; x -= 4) {
-      esi = be32At(src + x, end) ^ uint32_t(x);
-      crc = (crc << 4) + ((crc >> 28) & 15);
-      crc += esi;
+// The number that Rice Video's packs name a texture by. The rows are taken from the top, the big-endian words of a row
+// from its right end. A word counts XORed with its byte offset; the sum turns by four bits before each is added. At the
+// end of a row its leftmost word counts once more, XORed with how many rows are still to come.
+uint32_t riceNumber(const uint8_t* texels, const uint8_t* end, int width, int height, int size, int pitch) {
+  const int bytes = (width << size) / 2;
+  const int margin = bytes % 4; // (a row that isn't whole words long: its first bytes don't count)
+  uint32_t sum = 0;
+  for (int row = 0; row < height; row++) {
+    const uint8_t* line = texels + ptrdiff_t(row) * pitch;
+    uint32_t mixed = 0;
+    for (int word = bytes / 4; word-- > 0;) {
+      const int offset = margin + word * 4;
+      mixed = be32At(line + offset, end) ^ uint32_t(offset);
+      sum = (sum << 4 | sum >> 28) + mixed;
     }
-    esi ^= uint32_t(y);
-    crc += esi;
-    src += rowStride;
+    sum += mixed ^ uint32_t(height - 1 - row);
   }
-  return crc;
+  return sum;
 }
 
 // the largest palette index a CI4 texture uses (its rows at the load's pitch)
@@ -1100,7 +1101,7 @@ std::vector<uint32_t> spritePalCrcs(const uint8_t* data, const uint8_t* dataEnd,
   std::vector<uint32_t> out;
   for (int k = 0; palettes != nullptr && k < count && k < 256; k++) {
     if (data + palettes[k] + 32 <= dataEnd) {
-      out.push_back(riceCrc(data + palettes[k], data + palettes[k] + 32, cimax + 1, 1, 2, 512));
+      out.push_back(riceNumber(data + palettes[k], data + palettes[k] + 32, cimax + 1, 1, 2, 512));
     }
   }
   return out;
@@ -1116,9 +1117,9 @@ extern "C" void portLinkedTexPm64Offer(const uint8_t* raster, const uint8_t* dat
   const int stride = ((w >> 1) + 7) / 8 * 8; // (gDPLoadTextureBlock_4b's line: its rows padded to 8 bytes)
   Offer o;
   o.game = kPm64;
-  o.crc = riceCrc(raster, dataEnd, w, h, 0, stride);
+  o.crc = riceNumber(raster, dataEnd, w, h, 0, stride);
   const int cimax = maxCi4(raster, dataEnd, w, h, stride);
-  o.pal = riceCrc(pal, pal + 32, cimax + 1, 1, 2, 512);
+  o.pal = riceNumber(pal, pal + 32, cimax + 1, 1, 2, 512);
   o.spritePals = spritePalCrcs(data, dataEnd, palettes, paletteCount, cimax);
   std::memcpy(o.palRaw, pal, 32);
   o.cimax = cimax;
@@ -1145,8 +1146,8 @@ extern "C" int portLinkedTexPm64Has(const uint8_t* raster, const uint8_t* data, 
   }
   const int stride = ((w >> 1) + 7) / 8 * 8;
   const int cimax = maxCi4(raster, dataEnd, w, h, stride);
-  const uint32_t crc = riceCrc(raster, dataEnd, w, h, 0, stride);
-  const uint32_t palCrc = riceCrc(pal, pal + 32, cimax + 1, 1, 2, 512);
+  const uint32_t crc = riceNumber(raster, dataEnd, w, h, 0, stride);
+  const uint32_t palCrc = riceNumber(pal, pal + 32, cimax + 1, 1, 2, 512);
   const int has =
       findRice(crc, palCrc, spritePalCrcs(data, dataEnd, palettes, paletteCount, cimax)) != nullptr ? 1 : 0;
   if (sCache.size() > 50000) {

@@ -90,6 +90,10 @@ inline void cubeHintFor(const wgpu::Device& dev, wgpu::TextureDescriptor& td, wg
   }
 }
 
+// a linked remake with some of its look on: its draws' pipelines are asked for early (at the title, at a room's change)
+// only then. Without one they were built for every player, and a phone's driver crashed on one (GitHub #159)
+bool remakeInUse();
+
 } // namespace wpipe
 
 extern "C" {
@@ -103,6 +107,12 @@ void portWorkerPipelinesInit(const char* cacheDir);
  * the last run's notes, and the seed's (worker_pipelines_seed.inc: a fresh install's), before the title; else at the
  * first frame */
 void portWorkerPipelinesAhead(void);
+/* the player turned the remake look on again after the graphics driver's crash: the pipelines it crashed on stay left
+ * out, and only a crash on another one turns the look off again */
+void portWorkerPipelinesRemakeAgain(void);
+
+/* a clean quit: a build still going isn't taken for a crash by the next start (the guard, worker_pipelines.cpp) */
+void portWorkerPipelinesQuit(void);
 /* those still to build ahead (0 once done): "Preparing graphics" waits for them too (warmup.cpp) */
 unsigned portWorkerPipelinesAheadLeft(void);
 /* those of them "Preparing graphics" waits for: all of them on a start new to this build, GPU or driver (or one whose

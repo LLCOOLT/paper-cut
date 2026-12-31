@@ -60,6 +60,8 @@ void launcherRowDecorate(bool selected, float scale, float room);
 // The glove points at this item now (min, max: its rectangle); fallback: only when nothing hovered
 // or focused points elsewhere (a list's chosen row).
 void launcherPoint(ImVec2 min, ImVec2 max, bool fallback = false);
+// a card over the page: what the page behind it named for the glove is forgotten (the card names its own)
+void launcherPointOver();
 // Once a frame, last: the glove, gliding to what it points at, its sounds.
 void launcherCursorFrame(float time, float scale);
 // Tests ($TTYD_LAUNCHER_CLIPCHECK="SECONDS"): the last item checked against the panel it is in. A control cut off by
@@ -67,6 +69,7 @@ void launcherCursorFrame(float time, float scale);
 // and launcherRow check their own; call it after other controls). launcherClipCheckFrame once a frame, first.
 void launcherClipCheck(const char* name);
 void launcherClipCheckLabel(const char* label); // (a button's label wider than the button)
+void launcherClipCheckText(const char* text, bool cut); // (words drawn without an item: a note, a summary, a card's)
 void launcherClipCheckFrame(float time);
 
 // ---- tabs and pages ----

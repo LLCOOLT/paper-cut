@@ -39,6 +39,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <iterator>
 
 extern "C" void portSettingsShowTab(const char* tab);     // settings_ui.cpp
 extern "C" void portSettingsShowSearch(const char* label); // (the same: one setting found)
@@ -72,6 +73,13 @@ int versionNumber(const char* v) {
   return n[0] * 10000 + n[1] * 100 + n[2];
 }
 
+// this build's version, whose news the card is ($TTYD_NEWS_BUILD, tests: as if this build were that version: a test's
+// build has none, and a row that waited for the real one would be right for one release only)
+const char* newsBuild() {
+  static const char* sAs = SDL_getenv("TTYD_NEWS_BUILD");
+  return sAs != nullptr ? sAs : portWhatsNewBuild;
+}
+
 int* newsSeen() {
   static int* sSeen = portSettingsDeclare("launcher_news_seen", 0, 0, 999999);
   return sSeen;
@@ -94,6 +102,7 @@ void beginOverlay(const char* id, float scale, ImVec2 a, ImVec2 b, float maxW, f
   if (sFocus) {
     ImGui::SetNextWindowFocus();
   }
+  launcherPointOver(); // (its first line scrolled out of sight, a phone: the glove pointed at the disc behind the card)
   ImGui::Begin(id, nullptr,
                ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings |
                    ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoScrollbar);
@@ -124,7 +133,7 @@ bool backPressed() {
 void closeOverlay() {
   if (sUp == Overlay::News) {
     // seen: this build's version (and the game's own window for it: the same news once)
-    const int current = versionNumber(portWhatsNewBuild);
+    const int current = versionNumber(newsBuild());
     if (current != 0) {
       *newsSeen() = current;
       if (int* game = portSettingsDeclare("whats_new_seen", 0, 0, 999999); game != nullptr && *game < current) {
@@ -157,35 +166,33 @@ struct NewsLine {
 };
 
 const NewsLine kNews[] = {
-    // (0.7.1's: the release notes' Highlights word for word, so one translation serves both (whats-new-071.txt); each
+    // (0.7.2's: the release notes' Highlights word for word, so one translation serves both (whats-new-072.txt); each
     // button goes to the page or setting it is about. A highlight that is a fix only has no line.
     // tools/port/news_lint.py holds the two together)
-    {"Day and night: outdoor places get sunsets and starry skies, by your clock or on a cycle.",
-     "Settings##news_daynight", 1, nullptr, "Day and night", false},
-    {"Legend, a new difficulty above Expert, for anyone who wants the hardest TTYD yet.", "Settings##news_legend", 1,
-     nullptr, "Difficulty", false},
-    {"Online: play again with friends without a code, less delay, and each other's battle menus.", "Settings##news_online", 1,
+    {"Sturdier saves, and exports with your achievements.", "Settings##news_saves", 1,
+     "Saves/Move to another device", nullptr, false},
+    {"Online battles and raids survive a lost connection.", "Settings##news_online", 1,
      "Multiplayer/Online", nullptr, false},
-    {"New in the Wardrobe: Gold for a complete Journal, Ice Mario, Ice Luigi and Peach's ponytail.",
-     "Settings##news_wardrobe", 1, "Wardrobe/Mario and Luigi", nullptr, false},
-    // (its own row shows only once Super Paper Mario is linked, inside Play as)
-    {"Luigi, Peach and Bowser play in Super Paper Mario's own poses, from your own copy.", "Settings##news_spm", 1,
-     nullptr, "Play as", false},
-    {"Star Finder, Dazzle's new badge, chimes near the Star Pieces and Shine Sprites you've missed.",
-     "Settings##news_finder", 1, nullptr, "Star Finder", false},
-    {"The randomizer can hide more badges, partners and Crystal Stars, and open-world dead ends are fixed.",
-     "Settings##news_rando", 1, "Adventure/Randomizer", nullptr, false},
-    {"The remake's rooms, from your own copy, get its cameras, paper shadows and footprints.", "Settings##news_remake", 1,
-     nullptr, "Remake rooms", false},
-    {"The Partner wheel opens on L, as in the remake.", "Settings##news_wheel", 1, nullptr, "Wheel on L", false},
-    {"Music packs, and HD texture packs for your linked games.", "Settings##news_packs", 1, "Games and mods/Mods",
-     nullptr, false},
-    {"Battles and high refresh rates run smoother.", "Settings##news_smooth", 1, "Display/Frame rate", nullptr, false},
+    // (where that game is linked: its bosses' row is on a page of its own, further on)
+    {"Goomba King, from your own Paper Mario 64.", "Settings##news_goomba", 1,
+     "Games and mods/Your games", nullptr, false},
+    {"Night now falls in houses and battles too.", "Settings##news_night", 1,
+     nullptr, "Day and night", false},
+    {"See what you've collected, beside the picture.", "Settings##news_bars", 1,
+     nullptr, "Side bar counters", false},
+    {"Beat Doopliss to earn the new Shadow look.", "Settings##news_shadow", 1,
+     "Wardrobe/Mario and Luigi", nullptr, false},
+    {"The randomizer shuffles more blocks.", "Settings##news_rando", 1,
+     "Adventure/Randomizer", nullptr, false},
+    // (the page: the Second screen row itself shows only on a device with one)
+    {"Second screens: smoother play, plugged-in ones too.", "Settings##news_screen", 1,
+     "Display/Screen", nullptr, false},
 };
 
 // one line: a gold sparkle, the text wrapped, its button at the right (under the text where it's narrow);
 // true when its button was pressed
-bool newsLine(const NewsLine& n, float scale, bool first) {
+bool newsLine(const NewsLine& n, float scale, int at) {
+  const bool first = at == 0;
   ImDrawList* dl = ImGui::GetWindowDrawList();
   const char* label = portTrLabel(n.button);
   const float bw = ImGui::CalcTextSize(label, ImGui::FindRenderedTextEnd(label)).x + 44.f * scale;
@@ -205,7 +212,15 @@ bool newsLine(const NewsLine& n, float scale, bool first) {
                                   : ImVec2(start.x + avail - bw, start.y));
   const bool pressed = launcherButton(label, ImVec2(0, 0), scale);
   if (const char* id = std::strstr(n.button, "##"); id != nullptr) {
-    portLauncherTestItemHere(id + 2); // (tests: click:news_daynight, tap:news_packs...)
+    portLauncherTestItemHere(id + 2); // (tests: click:news_night, tap:news_screen...)
+  }
+  if (SDL_getenv("TTYD_LAUNCHER_INPUT") != nullptr) { // (and by its place, whatever a release's lines are)
+    char place[24];
+    std::snprintf(place, sizeof(place), "news_line_%d", at + 1);
+    portLauncherTestItemHere(place);
+    if (&n == std::end(kNews) - 1) {
+      portLauncherTestItemHere("news_line_last");
+    }
   }
   if (portTextFitOn()) {
     // (tests, $TTYD_TEXT_FIT: the line's longest word against its column, as wrapped; a word wider than the
@@ -229,7 +244,7 @@ bool newsLine(const NewsLine& n, float scale, bool first) {
   if (first && sFocus) {
     ImGui::FocusItem();
   }
-  ImGui::SetCursorScreenPos(ImVec2(start.x, std::max(textBottom, ImGui::GetItemRectMax().y) + 8.f * scale));
+  ImGui::SetCursorScreenPos(ImVec2(start.x, std::max(textBottom, ImGui::GetItemRectMax().y) + 2.f * scale));
   ImGui::Dummy(ImVec2(0, 0));
   return pressed;
 }
@@ -242,7 +257,7 @@ int drawNews(float scale, ImVec2 a, ImVec2 b) {
   ImGui::Spacing();
   int go = -1;
   for (size_t i = 0; i < sizeof(kNews) / sizeof(kNews[0]); i++) {
-    if (newsLine(kNews[i], scale, i == 0)) {
+    if (newsLine(kNews[i], scale, static_cast<int>(i))) {
       go = static_cast<int>(i);
     }
   }
@@ -253,19 +268,26 @@ int drawNews(float scale, ImVec2 a, ImVec2 b) {
   portLauncherTestItemHere("news_close");
   static bool sSized;
   if (!sSized && (SDL_getenv("TTYD_LAUNCHER_INPUT") != nullptr || portTextFitOn())) {
-    // (tests: the card's size once; taller than the stage it scrolls, its first line focused)
+    // (tests: the card's size once, and how many of its lines are another text than the English one; taller than the
+    // stage it scrolls, its first line focused)
     sSized = true;
-    std::printf("[launcher] news card: %d lines, content %.0f of %.0f high, %.0f wide\n",
-                static_cast<int>(sizeof(kNews) / sizeof(kNews[0])), ImGui::GetCursorPosY(), ImGui::GetWindowHeight(),
-                ImGui::GetWindowWidth());
+    int translated = 0;
+    for (const NewsLine& n : kNews) {
+      translated += std::strcmp(portTr(n.text), n.text) != 0;
+    }
+    std::printf("[launcher] news card: %d lines, %d translated, content %.0f of %.0f high, %.0f wide\n",
+                static_cast<int>(sizeof(kNews) / sizeof(kNews[0])), translated, ImGui::GetCursorPosY(),
+                ImGui::GetWindowHeight(), ImGui::GetWindowWidth());
     std::fflush(stdout);
   }
   endOverlay();
   sFocus = false;
   if (go >= 0) {
     const NewsLine& n = kNews[go];
-    std::printf("[launcher] news: %s pressed: tab %d, page %s, search %s\n", std::strstr(n.button, "##") + 2, n.tab,
-                n.page != nullptr ? n.page : "-", n.search != nullptr ? n.search : "-");
+    // (the search word as the search field gets it, so the results' line has the same one in every language)
+    std::printf("[launcher] news: line %d of %d (%s) pressed: tab %d, page %s, search %s\n", go + 1,
+                static_cast<int>(sizeof(kNews) / sizeof(kNews[0])), std::strstr(n.button, "##") + 2, n.tab,
+                n.page != nullptr ? n.page : "-", n.search != nullptr ? portTr(n.search) : "-");
     std::fflush(stdout);
     closeOverlay();
     launcherSound(LauncherSound::Select);
@@ -544,7 +566,7 @@ bool launcherNewsDue() {
   static int sDue = -1;
   if (sDue < 0) {
     const char* force = SDL_getenv("TTYD_LAUNCHER_NEWS");
-    const int current = versionNumber(portWhatsNewBuild);
+    const int current = versionNumber(newsBuild());
     // ($TTYD_LAUNCHER_NEWS: 1 shows it, 0 not; "auto" (tests) decides as a player's launch does, without the
     // test runs' own skip for TTYD_FAST and a shot)
     const bool natural = force != nullptr && std::strcmp(force, "auto") == 0;
@@ -564,7 +586,7 @@ bool launcherNewsDue() {
       sDue = 1;
     }
     if (natural) {
-      std::printf("[launcher] news due: %d (build %s = %d, seen %d)\n", sDue, portWhatsNewBuild, current, *newsSeen());
+      std::printf("[launcher] news due: %d (build %s = %d, seen %d)\n", sDue, newsBuild(), current, *newsSeen());
       std::fflush(stdout);
     }
   }

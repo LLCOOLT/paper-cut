@@ -159,6 +159,8 @@ static int launcherData(void) {
 #endif
 }
 
+void portPortableCatchUp(const char* user); /* portable.cpp */
+
 void portPortableInit(void) {
     char path[1100];
     SDL_PathInfo info;
@@ -179,6 +181,7 @@ void portPortableInit(void) {
     if (env == NULL || env[0] == '\0') {
         snprintf(path, sizeof(path), "%sUser", sDir);
         SDL_CreateDirectory(path);
+        portPortableCatchUp(path); /* (just made portable: what was played since, still in the folder from before) */
         setEnv("TTYD_USER_DIR", path);
     }
     env = getenv("TTYD_CACHE_DIR");

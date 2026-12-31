@@ -1056,6 +1056,7 @@ typedef struct Source {
     unsigned long long played; /* the file's frames taken so far, loops and all (the drift log) */
     char name[64];
     char path[512]; /* what it was bound from (bind: its binding's path; "" a restore's), song: Paper Mario 64's, -1 */
+    char think[512]; /* hasAlt: the Think layer's file, for the binding */
     int song;
     int park;       /* stopped, it is kept paused for the Journal map's music back (portMusicPark), not closed */
     int fromSound;  /* a remake file with no loop (no sound archive): 0 not asked, 1 its loop being found, 2 done */
@@ -1403,6 +1404,7 @@ static Source* sourceOpenParts(const char* path, const char* name, int loop, con
         if (part.rate == s->dec.rate) {
             s->alt = part;
             s->hasAlt = 1;
+            snprintf(s->think, sizeof(s->think), "%s", think);
         } else {
             part.close(part.d);
         }
@@ -1481,10 +1483,6 @@ static Source* sourceOpenParts(const char* path, const char* name, int loop, con
     sourceFrame(s, s->cur);
     sourceFrame(s, s->next);
     return s;
-}
-
-static Source* sourceOpen(const char* path, const char* name, int loop) {
-    return sourceOpenParts(path, name, loop, NULL, NULL, 0);
 }
 
 /* The Paper Mario 64 soundtrack (port/include/port/pm64_music.h): its
@@ -1847,6 +1845,7 @@ static void bind(int chan, Source* s, const char* path, int song, int loop) {
         b->loop = loop;
         snprintf(b->path, sizeof(b->path), "%s", path != NULL ? path : "");
         snprintf(b->name, sizeof(b->name), "%s", s->name);
+        snprintf(b->think, sizeof(b->think), "%s", s->think);
         snprintf(s->path, sizeof(s->path), "%s", path != NULL ? path : "");
         s->song = song;
     }
@@ -2250,8 +2249,11 @@ void portMusicSync(void) {
             PortMusicBinding* b = &gPortMusicBinding[c];
             b->path[sizeof(b->path) - 1] = '\0';
             b->name[sizeof(b->name) - 1] = '\0';
+            b->think[sizeof(b->think) - 1] = '\0';
+            /* (its Think layer with it, or the music no longer changed while a move was chosen until the next fight;
+               its intro was over, or is) */
             s = b->song >= 0 ? pm64SourceOpen(b->song)
-                : b->path[0] != '\0' ? sourceOpen(b->path, b->name, b->loop) : NULL;
+                : b->path[0] != '\0' ? sourceOpenParts(b->path, b->name, b->loop, NULL, b->think, 0) : NULL;
             if (s != NULL) {
                 snprintf(s->path, sizeof(s->path), "%s", b->song >= 0 ? "" : b->path);
                 s->song = b->song;

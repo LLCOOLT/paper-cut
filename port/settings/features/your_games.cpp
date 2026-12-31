@@ -216,13 +216,34 @@ struct RemakeLook {
   std::string folder = "\x01"; // the folder looked at
   bool content = false;        // a content:// tree (Android): only the file checks, no folders
   bool sound = false, ui = false, character = false, map = false;
+  bool font = false, msg = false;   // (the menus' lettering is made from them)
   bool data = false;                // the tables the characters and rooms are found by
   bool pera = false, field = false; // the 3D features' folders
   bool program = false;             // the game's program files (exefs, main.npdm) in the folder picked
   bool someGame = false;            // any of the game's other romfs folders (msg, script, data, ...)
+  bool package = false;             // a Switch package (.nsp, .xci) lies in the folder picked
   bool above = false;               // they were found in a folder above the one picked (a subfolder was picked)
 };
 RemakeLook sLook;
+
+// a folder with a Switch package right in it, not the extracted files
+bool packageIn(const std::string& folder) {
+  bool found = false;
+  SDL_EnumerateDirectory(
+      folder.c_str(),
+      [](void* user, const char*, const char* name) {
+        const char* dot = std::strrchr(name, '.');
+        for (const char* end : {".nsp", ".xci", ".nsz", ".xcz"}) {
+          if (dot != nullptr && SDL_strcasecmp(dot, end) == 0) {
+            *static_cast<bool*>(user) = true;
+            return SDL_ENUM_SUCCESS;
+          }
+        }
+        return SDL_ENUM_CONTINUE;
+      },
+      &found);
+  return found;
+}
 
 void lookAtRemake(bool again) {
   const char* folder = portRemakeMusicFolder();
@@ -263,6 +284,8 @@ void lookAtRemake(bool again) {
   sLook.ui = isDir(base + "/ui");
   sLook.character = isDir(base + "/character");
   sLook.map = isDir(base + "/map");
+  sLook.font = isDir(base + "/font");
+  sLook.msg = isDir(base + "/msg");
   sLook.data = isDir(base + "/data");
   sLook.pera = isDir(base + "/character/pera");
   sLook.field = isDir(base + "/map/field");
@@ -270,16 +293,17 @@ void lookAtRemake(bool again) {
     sLook.someGame = sLook.someGame || isDir(base + "/" + other);
   }
   const std::string f = tree ? std::string(PORT_REMAKE_TREE_ROOT) : trimmed(folder);
+  sLook.package = !tree && best <= 0 && packageIn(f);
   sLook.program = isDir(f + "/exefs") || isFile(f + "/main.npdm") || isFile(f + "/exefs/main.npdm");
   std::printf("[your games] remake folder %s: sound %d, ui %d, character %d (pera %d), map %d (field %d), "
-              "program files %d, other game folders %d (in %s)\n",
-              folder, sLook.sound, sLook.ui, sLook.character, sLook.pera, sLook.map, sLook.field, sLook.program,
-              sLook.someGame, base.c_str());
+              "font %d, msg %d, program files %d, other game folders %d (in %s)\n",
+              folder, sLook.sound, sLook.ui, sLook.character, sLook.pera, sLook.map, sLook.field, sLook.font, sLook.msg,
+              sLook.program, sLook.someGame, base.c_str());
   std::fflush(stdout);
 }
 
-constexpr char kRightFolder[] = "The right folder has sound, ui, character and map in it.";
-constexpr char kAllThere[] = "Everything is there: sound, ui, character and map.";
+constexpr char kRightFolder[] = "The right folder has sound, ui, character, map, font and msg in it.";
+constexpr char kAllThere[] = "Everything is there: sound, ui, character, map, font and msg.";
 constexpr char kProgram[] =
     "This is the game's program folder (exefs), not its files. Pick the romfs folder: the one with sound, ui, "
     "character and map in it.";
@@ -295,9 +319,14 @@ constexpr char kNothing[] =
     "None of the remake's folders are here. Pick the folder you extracted from your own copy: the one with sound, "
     "ui, character and map in it.";
 
+constexpr char kArchive[] = "That's a zip, .7z or .rar archive. Unpack it first, then pick the game's file or folder from it.";
+constexpr char kPackage[] =
+    "That's a Switch game package (.nsp or .xci), which can't be read. Paper Cut needs the folder extracted from your "
+    "copy: the one with sound, ui, character and map in it.";
+
 // what is wrong with the folder (English, for portTr; one %s: missing, for kMissing), NULL when nothing is or none
 // is picked; also says whether the right folder's line should follow
-const char* remakeDiagnosis(std::string& missing, bool& addRight) {
+const char* remakeFault(std::string& missing, bool& addRight) {
   PortRemakeCheck c;
   portRemakeMusicCheck(&c);
   missing.clear();
@@ -328,14 +357,23 @@ const char* remakeDiagnosis(std::string& missing, bool& addRight) {
     return nullptr;
   }
   const bool ui = sLook.ui || icons || windows;
+  const bool has[] = {ui, sLook.character, sLook.map, sLook.font, sLook.msg};
+  const char* const names[] = {"ui", "character", "map", "font", "msg"};
+  for (int i = 0; i < 5; i++) {
+    if (!has[i]) {
+      missing += (missing.empty() ? "" : ", ");
+      missing += names[i];
+    }
+  }
   if (music && ui && sLook.character && sLook.map) {
-    return kAllThere;
+    // (the right folder; without its font and msg most of the menus' pieces, those with letters, stay the GameCube's)
+    return missing.empty() ? kAllThere : kMissing;
   }
   if (!music && sLook.above) {
     return kInside;
   }
   if (!music && !ui && !sLook.character && !sLook.map) {
-    return sLook.program ? kProgram : kNothing;
+    return sLook.program ? kProgram : sLook.package ? kPackage : kNothing;
   }
   if (!music && !sLook.character && (ui || sLook.map || sLook.someGame)) {
     return kUpdate;
@@ -344,15 +382,23 @@ const char* remakeDiagnosis(std::string& missing, bool& addRight) {
   if (!music) {
     return kNoSound;
   }
-  const bool has[] = {ui, sLook.character, sLook.map};
-  const char* const names[] = {"ui", "character", "map"};
-  for (int i = 0; i < 3; i++) {
-    if (!has[i]) {
-      missing += (missing.empty() ? "" : ", ");
-      missing += names[i];
-    }
-  }
   return kMissing;
+}
+
+// the same for the page and the Start menu, each change of it in the log
+const char* remakeDiagnosis(std::string& missing, bool& addRight) {
+  static const char* sSaid;
+  static std::string sMissing;
+  const char* const said = remakeFault(missing, addRight);
+  if (said != sSaid || missing != sMissing) {
+    sSaid = said;
+    sMissing = missing;
+    std::printf("[your games] said of the remake folder: ");
+    std::printf(said == kMissing ? kMissing : "%s", said == nullptr ? "nothing" : said == kMissing ? missing.c_str() : said);
+    std::printf("\n");
+    std::fflush(stdout);
+  }
+  return said;
 }
 
 // --- the settings page's section (Dear ImGui) ---
@@ -832,10 +878,10 @@ void spmCard() {
 // --- Paper Mario: Sticker Star (ss_link.cpp; Experimental) ---
 
 constexpr char kSsAbout[] =
-    "Your own Paper Mario: Sticker Star: a decrypted .3ds, .cci or .cia file made from your own game, or the RomFS "
+    "Your own Paper Mario: Sticker Star: a decrypted .3ds, .cci, .zcci or .cia file made from your own game, or the RomFS "
     "folder you extracted from it. It's read on this device only; nothing from it is copied, uploaded or shared. An "
     "encrypted file can't be used, and Paper Cut never asks for keys.";
-constexpr char kSsFileNote[] = "Pick the decrypted .3ds, .cci or .cia file made from your own game.";
+constexpr char kSsFileNote[] = "Pick the decrypted .3ds, .cci, .zcci or .cia file made from your own game.";
 constexpr char kSsFolderNote[] = "Pick the RomFS folder you extracted from your own game.";
 constexpr char kSsFoundNote[] = "Your Sticker Star, found on this device. Choose it to link it.";
 
@@ -899,7 +945,7 @@ void ssCard(bool pickers) {
             [](bool on) { portSsLinkSetMusic(on ? 1 : 0); });
   if (pickers) {
     subheading("Where Paper Cut looks");
-    lookedInList("A .3ds, .cci or .cia file, or a folder named sticker_star_romfs, in one of these is listed above "
+    lookedInList("A .3ds, .cci, .zcci or .cia file, or a folder named sticker_star_romfs, in one of these is listed above "
                  "to link:",
                  lookedIn());
   }
@@ -1349,6 +1395,10 @@ int formRows(PortPauseRow* out, int max) {
       PortPauseRow r = portPauseRow("What was found", diagnosis == kMissing || addRight ? kRightFolder : diagnosis,
                                     diagnosis == kAllThere ? "All of it" : "Not the right folder", kRowRemakeFound,
                                     diagnosis == kAllThere ? 0u : unsigned(PORT_PAUSE_ROW_DIM));
+      if (diagnosis == kMissing) {
+        r.valueTr = nullptr;
+        std::snprintf(r.value, sizeof(r.value), portTrGame(kMissing), missing.c_str());
+      }
       out[n++] = r;
     }
     out[n++] = portPauseRow(picked ? "Pick another folder..." : "Pick the remake's folder...", kRemakeAbout, nullptr,
@@ -1614,7 +1664,7 @@ const bool kRegistered = [] {
                          "wbfs switch remake folder romfs extracted music partners pixls");
   portPauseAddForm(&kForm);
   portSettingsAddSection("Enhancements", "Link Sticker Star", kSsAbout, 0, ssSection,
-                         "sticker star 3ds cia cci romfs decrypted link music soundtrack kersti");
+                         "sticker star 3ds cia cci romfs zcci azahar decrypted link music soundtrack kersti");
   portPauseAddForm(&kSsForm);
   return true;
 }();
@@ -1772,6 +1822,7 @@ const char* spmRegionOf(const char* id) {
 std::string sAddSaid;  // the last Add's sentence, translated
 int sAddState = -1;    // 1 done, 0 not, 2 working; -1 none
 bool sAddPm64 = false; // a Paper Mario 64 ROM being read and linked (said once it's done)
+bool sAddPm64Under = false; // ... and another game added meanwhile has the sentence: the ROM's is put under that one's
 int sAddPm64Version = 0;
 unsigned sAddPm64Generation = 0; // (the link's count before: a refusal leaves it, so an older link isn't taken for this)
 
@@ -1825,6 +1876,10 @@ extern "C" int portYourGamesIdentify(const char* path, PortGameFound* out) {
       out->kind = PORT_GAME_REMAKE;
     } else if (hits >= 1 && own) {
       out->partial = 1;
+    } else if (portSsIsCandidate(p.c_str())) {
+      out->other = PORT_GAME_FILE_3DS;
+    } else if (packageIn(p)) {
+      out->other = PORT_GAME_FILE_SWITCH;
     }
     return out->kind;
   }
@@ -1837,6 +1892,23 @@ extern "C" int portYourGamesIdentify(const char* path, PortGameFound* out) {
     return PORT_GAME_NONE;
   }
   if (got < 0x40) {
+    return PORT_GAME_NONE;
+  }
+  // no game as they are, but known by their first bytes: an archive, a Switch package, a 3DS game's file
+  const auto at = [&](size_t o, const char* magic) {
+    return got >= o + 4 && std::memcmp(head + o, magic, 4) == 0;
+  };
+  if (at(0, "PK\x03\x04") || at(0, "7z\xBC\xAF") || at(0, "Rar!")) {
+    out->other = PORT_GAME_FILE_ARCHIVE;
+    return PORT_GAME_NONE;
+  }
+  if (at(0, "PFS0") || at(0x100, "HEAD")) {
+    out->other = PORT_GAME_FILE_SWITCH;
+    return PORT_GAME_NONE;
+  }
+  if (at(0x100, "NCSD") || at(0x100, "NCCH") || at(0, "Z3DS") ||
+      (be32At(head) == 0x20200000u && head[4] == 0 && head[5] == 0)) { // (a .cia: its header's size, 0x2020)
+    out->other = PORT_GAME_FILE_3DS;
     return PORT_GAME_NONE;
   }
   // an N64 ROM in any byte order: its header's game code (NMQ: Paper Mario), put in the big-endian order first
@@ -1862,11 +1934,16 @@ extern "C" int portYourGamesIdentify(const char* path, PortGameFound* out) {
   }
   // a GameCube disc of the game (any image the disc list reads: .iso, .gcm, .ciso, .gcz, .rvz...), probed as the
   // launcher probes its discs
-  if (const PortVersionInfo* v = portAuroraProbeDiscBanner(path, nullptr, nullptr)) {
+  int cut = 0;
+  if (const PortVersionInfo* v = portAuroraProbeDiscWhole(path, nullptr, nullptr, &cut)) {
     out->kind = PORT_GAME_TTYD;
     out->ttyd = v;
     std::snprintf(out->id, sizeof(out->id), "%.6s", v->id);
     return out->kind;
+  }
+  if (cut) { // (the game's, and its copy stopped early: the files past the cut are missing)
+    out->damaged = 1;
+    return PORT_GAME_NONE;
   }
   if (be32At(head + 0x1C) == 0xC2339F3Du && std::memcmp(head, "G8M", 3) == 0) {
     out->kind = PORT_GAME_TTYD; // (a release this build doesn't know: the list says so)
@@ -1913,6 +1990,8 @@ struct AddJob {
   bool looked = false; // identified already (a file); else the folder is looked at in the work
   bool same = false;   // Super Paper Mario: the one linked already
   bool cancelled = false;
+  int ss = -1; // Sticker Star's link (PORT_SS_*), -1 not tried; and its sentence
+  char ssWhy[512] = "";
 };
 
 // what was found, logged and said (a Paper Mario 64 ROM: its reading queued, said once it's done)
@@ -1927,12 +2006,15 @@ void announce(const AddJob& j) {
               : kind == PORT_GAME_REMAKE ? "the remake's folder"
               : f.partial                ? "part of the remake's files"
               : f.n64                    ? "an N64 ROM, not Paper Mario 64"
+              : f.other == PORT_GAME_FILE_ARCHIVE ? "an archive"
+              : f.other == PORT_GAME_FILE_SWITCH  ? "a Switch package"
+              : f.other == PORT_GAME_FILE_3DS     ? "a 3DS game's file"
               : f.unreadable             ? "can't be read"
               : f.damaged                ? "a disc image that can't be opened"
                                          : "not one of the games",
               f.id[0] ? " " : "", f.id);
   std::fflush(stdout);
-  sAddPm64 = false;
+  sAddPm64Under = sAddPm64;
   switch (kind) {
   case PORT_GAME_TTYD:
     if (f.ttyd != nullptr) {
@@ -1962,6 +2044,7 @@ void announce(const AddJob& j) {
   case PORT_GAME_PM64:
     portPm64LinkQueue(path); // (read on a thread: portYourGamesAddMessage says how it went)
     sAddPm64 = true;
+    sAddPm64Under = false;
     sAddPm64Version = f.pm64;
     sAddPm64Generation = portPm64Generation();
     sAddSaid = portTr("Reading the Paper Mario 64 ROM...");
@@ -1977,6 +2060,16 @@ void announce(const AddJob& j) {
           0);
     } else if (f.n64) {
       say(portTr("That's an N64 ROM, but not Paper Mario 64. Only an unmodified Paper Mario ROM links."), 0);
+    } else if (f.other == PORT_GAME_FILE_ARCHIVE) {
+      say(portTr(kArchive), 0);
+    } else if (f.other == PORT_GAME_FILE_SWITCH) {
+      say(portTr(kPackage), 0);
+    } else if (f.other == PORT_GAME_FILE_3DS) {
+      if (j.ss == PORT_SS_LINKED) {
+        say(portTr("Found Paper Mario: Sticker Star. Linked."), 1);
+      } else {
+        say(portTrf("Found a 3DS game, but it didn't link: %s", portTr(j.ssWhy)), 0);
+      }
     } else if (f.unreadable) {
       say(portTr("Paper Cut can't read that file. If it's on a memory card, a USB drive or in a cloud folder, copy it "
                  "to the device's own storage, then add it again."),
@@ -1987,8 +2080,8 @@ void announce(const AddJob& j) {
           0);
     } else {
       say(portTr("This isn't one of the games Paper Cut can use. Add a disc image of Paper Mario: The Thousand-Year "
-                 "Door, Super Paper Mario (RVZ, WIA or a folder Dolphin extracted), a Paper Mario 64 ROM, or the "
-                 "folder extracted from the remake."),
+                 "Door, Super Paper Mario (RVZ, WIA or a folder Dolphin extracted), a Paper Mario 64 ROM, a "
+                 "decrypted Paper Mario: Sticker Star file, or the folder extracted from the remake."),
           0);
     }
     break;
@@ -2015,6 +2108,9 @@ void addWork(void* user) {
   } else if (j.kind == PORT_GAME_REMAKE) {
     portLinkSetWhat("Linking the remake's files");
     portRemakeMusicSetFolder(trimmed(j.path).c_str()); // (the one folder every remake feature reads: music.cpp)
+  } else if (j.found.other == PORT_GAME_FILE_3DS) {
+    portLinkSetWhat("Linking Sticker Star");
+    j.ss = portSsLinkPath(j.path.c_str(), j.ssWhy, sizeof(j.ssWhy));
   }
 }
 
@@ -2031,7 +2127,48 @@ void addDone(void* user, int) {
   delete j;
 }
 
+// a 3DS game's file: Sticker Star's own link, behind the stage
+int addSticker(const char* path) {
+  AddJob* j = new AddJob;
+  j->path = path != nullptr ? path : "";
+  j->found.other = PORT_GAME_FILE_3DS;
+  j->looked = true;
+  sAddPm64Under = sAddPm64;
+  say(portTr("Linking Sticker Star"), 2);
+  portLinkLater("Linking Sticker Star", addWork, addDone, j, 0);
+  return PORT_GAME_PENDING;
+}
+
 } // namespace
+
+extern "C" const char* portYourGamesAdvice(const char* path, int own) {
+  PortGameFound f;
+  const int kind = portYourGamesIdentify(path, &f);
+  if (f.other == PORT_GAME_FILE_ARCHIVE) {
+    return kArchive;
+  }
+  if (f.other == PORT_GAME_FILE_SWITCH) {
+    return kPackage;
+  }
+  if (own != PORT_GAME_NONE && f.other == PORT_GAME_FILE_3DS) {
+    return "That's a 3DS game's file. Sticker Star has its own link: pick it there.";
+  }
+  if (kind == own) {
+    return nullptr;
+  }
+  switch (kind) {
+  case PORT_GAME_TTYD:
+    return "That's Paper Mario: The Thousand-Year Door, not this game. Its disc goes in the launcher's Library.";
+  case PORT_GAME_SPM:
+    return "That's Super Paper Mario, which has its own link: pick it there.";
+  case PORT_GAME_PM64:
+    return "That's Paper Mario 64, which has its own link: pick it there.";
+  case PORT_GAME_REMAKE:
+    return "That's the remake's folder, which has its own link: pick it there.";
+  default:
+    return nullptr;
+  }
+}
 
 extern "C" int portYourGamesAdd(const char* path) {
   AddJob* j = new AddJob;
@@ -2042,6 +2179,10 @@ extern "C" int portYourGamesAdd(const char* path) {
     // a file: known from its first bytes at once; only linking Super Paper Mario takes a while
     j->kind = portYourGamesIdentify(path, &j->found);
     j->looked = true;
+    if (j->found.other == PORT_GAME_FILE_3DS) {
+      delete j;
+      return addSticker(path);
+    }
     if (!((j->kind == PORT_GAME_SPM && !j->found.plain) || j->kind == PORT_GAME_REMAKE)) {
       announce(*j);
       const int kind = j->kind;
@@ -2049,7 +2190,7 @@ extern "C" int portYourGamesAdd(const char* path) {
       return kind;
     }
   }
-  sAddPm64 = false;
+  sAddPm64Under = sAddPm64;
   say(portTr(folder ? "Looking at the folder..." : "Linking Super Paper Mario..."), 2);
   const int kind = folder ? PORT_GAME_PENDING : j->kind;
   portLinkLater(folder ? "Looking at the folder" : "Linking Super Paper Mario", addWork, addDone, j, folder ? 1 : 0);
@@ -2064,13 +2205,17 @@ extern "C" int portYourGamesAddFound(const char* path, const PortGameFound* foun
   }
   j->kind = j->found.kind;
   j->looked = true;
+  if (j->found.other == PORT_GAME_FILE_3DS) {
+    delete j;
+    return addSticker(path);
+  }
   if (!((j->kind == PORT_GAME_SPM && !j->found.plain) || j->kind == PORT_GAME_REMAKE)) {
     announce(*j);
     const int kind = j->kind;
     delete j;
     return kind;
   }
-  sAddPm64 = false;
+  sAddPm64Under = sAddPm64;
   say(portTr("Linking Super Paper Mario..."), 2);
   const int kind = j->kind;
   portLinkLater("Linking Super Paper Mario", addWork, addDone, j, 0);
@@ -2080,17 +2225,19 @@ extern "C" int portYourGamesAddFound(const char* path, const PortGameFound* foun
 extern "C" const char* portYourGamesAddMessage(int* state) {
   if (sAddPm64) {
     (void)portPm64LinkPoll();
-    if (!portPm64LinkBusy()) {
+    if (!portPm64LinkBusy() && !(sAddPm64Under && sAddState == 2)) { // (the other one still looked at: after its own)
       sAddPm64 = false;
       const int v = portPm64Linked();
-      if (v != PM64_NONE && portPm64Generation() != sAddPm64Generation) { // (linked by this Add, not before it)
-        say(portTrf("Found Paper Mario 64 (%s). Linked.", portTr(portPm64VersionName(v))), 1);
-      } else {
-        const std::string why = portPm64LinkMessage(); // (portTrf's buffer is reused below)
-        say(portTrf("Found Paper Mario 64 (%s), but it didn't link: %s", portTr(portPm64VersionName(sAddPm64Version)),
-                    why.c_str()),
-            0);
+      const bool linked = v != PM64_NONE && portPm64Generation() != sAddPm64Generation; // (by this Add, not before it)
+      const std::string why = linked ? "" : portPm64LinkMessage(); // (portTrf's buffer is reused below)
+      std::string said = linked ? portTrf("Found Paper Mario 64 (%s). Linked.", portTr(portPm64VersionName(v)))
+                                : portTrf("Found Paper Mario 64 (%s), but it didn't link: %s",
+                                          portTr(portPm64VersionName(sAddPm64Version)), why.c_str());
+      const bool under = sAddPm64Under && !sAddSaid.empty();
+      if (under) {
+        said = sAddSaid + "\n" + said;
       }
+      say(said.c_str(), linked && (!under || sAddState == 1) ? 1 : 0);
     }
   }
   if (state != nullptr) {
@@ -2100,7 +2247,7 @@ extern "C" const char* portYourGamesAddMessage(int* state) {
 }
 
 extern "C" void portYourGamesAddClear(void) {
-  if (!sAddPm64) {
+  if (!sAddPm64 || sAddPm64Under) {
     sAddSaid.clear();
     sAddState = -1;
   }

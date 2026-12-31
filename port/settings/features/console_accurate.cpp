@@ -15,6 +15,7 @@
 // settings (save_files.cpp) leave the locked ones alone, on every side alike.
 #include "port/presets.h"
 #include "port/replay.h"
+#include "port/save_files.h"
 #include "port/settings.h"
 #include "port/statesync.h"
 #include "port/toggles.h"
@@ -31,6 +32,7 @@
 #include <vector>
 
 extern "C" int portSettingsPlayKeys(const char** keys, int max); // settings_ui.cpp
+extern "C" void portSaveStateNotice(const char* text);           // port/include/port/savestate.h
 
 namespace {
 
@@ -81,6 +83,13 @@ bool remakeKey(const char* key) {
 }
 
 int* sOn;
+
+// the mode as the player himself has it: in a room sOn is the host's
+bool ownOn() {
+  int own = 0;
+  const int held = portStateSyncRuleOwn("console_accurate", &own); // (2: he has none of his own, its default then)
+  return held != 0 ? held == 1 && own != 0 : sOn != nullptr && *sOn != 0;
+}
 
 std::string savedFile() { return std::string(portSettingsUserPath()) + "/console_accurate.txt"; }
 
@@ -144,18 +153,21 @@ int originalOf(const std::string& key, const std::map<std::string, int>& classic
   return v;
 }
 
+std::map<std::string, int> classicValues() {
+  static const char* keys[1024];
+  static int values[1024];
+  std::map<std::string, int> classic;
+  const int c = portSetupClassicValues(keys, values, 1024);
+  for (int i = 0; i < c; i++) {
+    classic[keys[i]] = values[i];
+  }
+  return classic;
+}
+
 // the locked settings at the original's values; returns how many were changed
 int putBack() {
   int changed = 0;
-  std::map<std::string, int> classic;
-  {
-    static const char* keys[1024];
-    static int values[1024];
-    const int c = portSetupClassicValues(keys, values, 1024);
-    for (int i = 0; i < c; i++) {
-      classic[keys[i]] = values[i];
-    }
-  }
+  const std::map<std::string, int> classic = classicValues();
   for (const std::string& key : lockedKeys()) {
     int now = 0;
     const int want = originalOf(key, classic);
@@ -180,28 +192,47 @@ int putBack() {
   return changed;
 }
 
+constexpr const char* kOf = "# of="; // (whose they are, a save file's id: a comment to an older version)
+
+// what is kept, as a text ("" nothing), read once: a save asks for each setting (only this file writes it: keptChanged).
+// False: it is there and can't be read now (asked again), and text is as it was last read
+std::string sKeptText;
+bool sKeptRead = false;
+void keptChanged() { sKeptRead = false; }
+bool keptText(std::string& text) {
+  if (!sKeptRead) {
+    if (const std::string now = portfile::readKept(savedFile(), sKeptRead); sKeptRead) {
+      sKeptText = now;
+    }
+  }
+  text = sKeptText;
+  return sKeptRead;
+}
+
 // the values console-accurate mode is about to put back, kept for turning it off
-void keepValues() {
+// (false: the file is there and can't be read now, or couldn't be written. An "off" that couldn't put them back left the
+// mode on, so what it has may be all there is of them)
+bool keepValues() {
   std::string text = "# Paper Cut: the settings console-accurate mode put back, restored when it is turned off\n";
+  text += std::string(kOf) + portSaveFilesSettingsOf() + "\n";
   for (const std::string& key : lockedKeys()) {
     int v = 0;
     if (valueOf(key, &v)) {
       text += key + "=" + std::to_string(v) + "\n";
     }
   }
-  portfile::writeAll(savedFile(), text.data(), text.size());
+  keptChanged();
+  return portfile::writeAll(savedFile(), text.data(), text.size());
 }
 
 // the mode on since an older release, which didn't lock a setting this one does: the player's own value of it (away from
-// its default) kept with the others before it is put back
-void keepNewlyLocked() {
-  size_t size = 0;
-  char* data = static_cast<char*>(SDL_LoadFile(savedFile().c_str(), &size));
-  if (data == nullptr) {
-    return;
+// its default) kept with the others before it is put back. False: not now (keptText, a full disk), to be asked again
+bool keepNewlyLocked() {
+  std::string text;
+  if (!keptText(text)) {
+    return false;
   }
-  std::string text = "\n" + std::string(data, size);
-  SDL_free(data);
+  text = "\n" + text;
   int added = 0;
   for (const std::string& key : lockedKeys()) {
     int v = 0, def = 0;
@@ -213,12 +244,19 @@ void keepNewlyLocked() {
   }
   if (added > 0) {
     std::printf("[console] %d setting(s) locked since an update kept too\n", added);
-    portfile::writeAll(savedFile(), text.data() + 1, text.size() - 1);
+    keptChanged();
+    return portfile::writeAll(savedFile(), text.data() + 1, text.size() - 1);
   }
+  return true;
 }
 
-void turnOn() {
-  keepValues();
+// false: his settings couldn't be kept (a full disk): it stays off, for they would be gone with it
+bool turnOn() {
+  if (!keepValues()) {
+    std::printf("[console] console-accurate mode not on: the settings couldn't be kept\n");
+    std::fflush(stdout);
+    return false;
+  }
   const int changed = putBack();
   *sOn = 1;
   std::printf("[console] console-accurate mode on: %d settings back at the original's, %d locked\n", changed,
@@ -226,52 +264,96 @@ void turnOn() {
   std::fflush(stdout);
   portSettingsApply();
   portSettingsSave();
+  return true;
 }
 
-void turnOff() {
-  size_t size = 0;
-  char* data = static_cast<char*>(SDL_LoadFile(savedFile().c_str(), &size));
+// a line of what is kept: false when it is no setting's
+bool lineOf(const std::string& text, size_t& at, std::string& key, std::string& value) {
+  const size_t end = std::min(text.find('\n', at), text.size());
+  std::string line = text.substr(at, end - at);
+  at = end + 1;
+  if (!line.empty() && line.back() == '\r') {
+    line.pop_back();
+  }
+  const size_t eq = line.find('=');
+  if (line.empty() || line[0] == '#' || eq == std::string::npos) {
+    return false;
+  }
+  key = line.substr(0, eq);
+  value = line.substr(eq + 1);
+  return true;
+}
+
+// false: the player's own can't be read now, and nothing is changed (turned off without them, the next "on" kept the
+// original's in their place)
+bool turnOff() {
+  std::string text;
+  if (!keptText(text)) {
+    return false;
+  }
+  const bool any = !text.empty();
   static std::map<std::string, int> sKept; // (what the file has, for portSetupKeptBack)
   sKept.clear();
+  bool known = false;
   *sOn = 0;
-  std::printf("[console] console-accurate mode off: %s\n", data != nullptr ? "the kept settings back" : "nothing kept");
+  std::printf("[console] console-accurate mode off: %s\n", any ? "the kept settings back" : "nothing kept");
   std::fflush(stdout);
-  if (data != nullptr) {
-    std::string text(data, size);
-    SDL_free(data);
-    size_t at = 0;
-    while (at < text.size()) {
-      size_t end = text.find('\n', at);
-      if (end == std::string::npos) {
-        end = text.size();
-      }
-      std::string line = text.substr(at, end - at);
-      at = end + 1;
-      if (!line.empty() && line.back() == '\r') {
-        line.pop_back();
-      }
-      const size_t eq = line.find('=');
-      if (line.empty() || line[0] == '#' || eq == std::string::npos) {
+  if (any) {
+    // (not in one kept by 0.7.1 or older: all set, and taken for changes of the file played, as there)
+    const size_t whose = text.find(std::string("\n") + kOf);
+    std::string of = whose == std::string::npos ? std::string() : text.substr(whose + 1 + std::strlen(kOf));
+    of.resize(std::min(of.size(), of.find_first_of("\r\n")));
+    known = whose != std::string::npos;
+    const bool all = !known || portSaveFilesPutBackBegin(of.c_str(), 0) != 0;
+    std::string key, value;
+    for (size_t at = 0; at < text.size();) {
+      if (!lineOf(text, at, key, value)) {
         continue;
       }
-      portSettingsSetKey(line.substr(0, eq).c_str(), line.substr(eq + 1).c_str());
-      sKept[line.substr(0, eq)] = 1;
+      if (all || !portSaveFilesPerFile(key.c_str())) {
+        portSettingsSetKey(key.c_str(), value.c_str());
+      }
+      sKept[key] = 1;
     }
-    SDL_RemovePath(savedFile().c_str());
     portSetupKeptBack([](const char* key) { return sKept.count(key) != 0 ? 1 : 0; });
   }
   portSettingsApply();
   portSettingsSave();
+  if (!known || portSaveFilesPutBackEnd()) {
+    SDL_RemovePath(savedFile().c_str()); // (once settings.txt has them)
+    keptChanged();
+  }
+  return true;
 }
 
+std::string sNotKept; // (on, but nothing is put back: the player's own settings couldn't be kept. Why: tick)
+
 void section(int) {
+  static bool sUnread = false;
+  static std::string sWhy;
   bool on = *sOn != 0;
+  // (a guest's settings are the host's while the session lasts, a replay's the recording's: kept as the player's own, they
+  // would be in console_accurate.txt's place)
+  const bool session = (portStateSyncOn() && !ssNetIsHost()) || portReplayApart();
+  ImGui::BeginDisabled(session);
   if (ImGui::Checkbox(portTrLabel("Console-accurate mode##console_accurate"), &on)) {
+    sUnread = false;
+    sWhy.clear();
     if (on) {
-      turnOn();
+      sWhy = turnOn() ? "" : portTr("Your settings couldn't be saved, so this mode stays off.");
     } else {
-      turnOff();
+      sUnread = !turnOff();
     }
+  }
+  ImGui::EndDisabled();
+  if (session) {
+    ImGui::TextWrapped("%s", portTr("The session's settings can't be changed here."));
+  }
+  if (sUnread) {
+    ImGui::TextWrapped("%s", portTr("Your settings from before couldn't be read."));
+  }
+  if (const std::string& why = on && sWhy.empty() ? sNotKept : sWhy; !why.empty()) {
+    ImGui::TextWrapped("%s", why.c_str());
   }
   ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
   ImGui::TextWrapped("%s", portTr("The game as the GameCube plays it: every setting that changes play goes back to the "
@@ -285,22 +367,28 @@ void section(int) {
 // (a preset, a mode's own change) is put back
 void tick(int) {
   static Uint64 sNext;
+  static bool sKept = false;
+  if (sOn != nullptr && *sOn == 0) {
+    sKept = false; // (turned on again by a code, its values are kept again)
+  }
   // (online, as the header says: a guest's values are the host's, never kept in
   // console_accurate.txt, and nothing is put back by this game's own clock)
-  if (sOn == nullptr || *sOn == 0 || SDL_GetTicks() < sNext || portReplayActive() || portStateSyncOn()) {
+  // (nor in a replay's own game once it has played: its settings are in place until the program ends)
+  if (sOn == nullptr || *sOn == 0 || SDL_GetTicks() < sNext || portReplayActive() || portReplayApart() ||
+      portStateSyncOn()) {
     return;
   }
   sNext = SDL_GetTicks() + 1000;
   // turned on some other way than its switch (settings.txt, a preset or a
   // challenge code, TTYD_SET_): the values are kept first, as the switch keeps
   // them, so turning it off brings them back.
-  static bool sKept = false;
   if (!sKept) {
-    sKept = true;
-    if (!SDL_GetPathInfo(savedFile().c_str(), nullptr)) {
-      keepValues();
-    } else {
-      keepNewlyLocked();
+    sKept = !SDL_GetPathInfo(savedFile().c_str(), nullptr) ? keepValues() : keepNewlyLocked();
+    sNotKept = sKept                                        ? std::string()
+               : portKeptHeld(savedFile().c_str()) != 0     ? portTr("Your settings from before couldn't be read.")
+                                                            : portTrf("Could not write it: %s", SDL_GetError());
+    if (!sKept) {
+      return; // (nothing is put back that isn't kept: again in a second)
     }
   }
   if (putBack() > 0) {
@@ -373,6 +461,58 @@ extern "C" int portConsoleAccurateCovers(const char* key) {
     }
   }
   return 0;
+}
+
+// ... and what the player had it at (while it is on): 1; 0 it isn't one of them; -1 not known: its file can't be read now.
+// Off: 0, whatever the file has. One a setup code turned on leaves its file behind when the code is put back (what that
+// code had, the original's), and so does an "off" whose settings couldn't be written
+extern "C" int portConsoleAccurateKept(const char* key, int* value) {
+  if (!ownOn()) {
+    return 0;
+  }
+  std::string text;
+  const bool read = keptText(text);
+  text = "\n" + text;
+  const std::string line = std::string("\n") + key + "=";
+  const size_t at = text.find(line);
+  if (at == std::string::npos) {
+    return read || text.size() > 1 ? 0 : -1;
+  }
+  *value = std::atoi(text.c_str() + at + line.size());
+  return 1;
+}
+
+// Setup codes (presets.cpp), about to turn the mode off without its switch: each setting it has put back, with what the
+// player had it at. A code never holds this device's own (Settings per save file, the live chats...), and for those that
+// file is all there is of them. 0: the mode is off, there are none; -1: the file can't be read now
+extern "C" int portConsoleAccurateKeptEach(void (*each)(const char* key, const char* value, void* to), void* to) {
+  if (!ownOn()) {
+    return 0;
+  }
+  std::string text, key, value;
+  if (!keptText(text)) {
+    return -1;
+  }
+  const std::map<std::string, int> classic = classicValues();
+  for (size_t at = 0; at < text.size();) {
+    int now = 0;
+    // (one that isn't at the original's was changed since: that is the player's)
+    if (lineOf(text, at, key, value) && valueOf(key, &now) && now == originalOf(key, classic)) {
+      each(key.c_str(), value.c_str(), to);
+    }
+  }
+  return 1;
+}
+
+// "Put mine back" (presets.cpp) has the settings back as they were before a setup code, this mode off among them: what the
+// code had it keep is given back where it was the player's (above), the rest is the code's, and the next code that turns
+// the mode on would take it for his own. (Never as a code turns it off: that file is all there is of the player's settings
+// then, for "Put mine back" to turn it on again)
+extern "C" void portConsoleAccurateForget(void) {
+  if (!ownOn()) {
+    SDL_RemovePath(savedFile().c_str());
+    keptChanged();
+  }
 }
 
 // The Start menu's Settings tab (pause_settings_aurora.c): a control, by its value, can't change.

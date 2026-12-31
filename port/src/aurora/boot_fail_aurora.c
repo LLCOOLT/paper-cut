@@ -127,6 +127,7 @@ typedef struct {
     char detail[420];
     int safeOn;
     int stallSecs;
+    int slow; /* the start isn't over, it takes long at this stage (PORT_START_*) */
 } Failure;
 
 static const char* T(const char* english, int local) {
@@ -146,6 +147,16 @@ static void compose(const Failure* f, int local, char* out, size_t size) {
         }                                                                                                             \
     } while (0)
     out[0] = '\0';
+    if (f->slow != 0) {
+        snprintf(what, sizeof(what), T("Paper Cut is still starting, after %d seconds: %s.", local), f->stallSecs,
+                 T(portBootStageName(f->slow), local));
+        ADD("%s\n\n%s\n", what,
+            T("It goes on by itself. If its window stays black, close it and start it again.", local));
+        ADD("\nPaper Cut %s\n", portBuildVersion());
+        snprintf(buf, sizeof(buf), T("The crash report and the log are in: %s", local), sUser);
+        ADD("%s\n\n%s %s\n%s %s", buf, T("Help on Discord:", local), kDiscord, T("Report it on GitHub:", local), kGitHub);
+        return;
+    }
     if (strcmp(f->kind, "gpu-all") == 0) {
         snprintf(what, sizeof(what), "%s",
                  T("The graphics driver closed Paper Cut each time it started its graphics (Direct3D 12, Vulkan and "
@@ -267,12 +278,26 @@ static void commonControls6(void) {
 /* settings.txt's safe_graphics=1 (its line replaced, or added): from the next start (safe_graphics.h) */
 static int turnOnSafeGraphics(void) {
     char path[1100];
-    size_t size = 0;
-    char* text;
+    char* text = NULL;
     FILE* f;
     const char* line;
+    int read;
     userFile(path, sizeof(path), "settings.txt");
-    text = (char*)SDL_LoadFile(path, &size);
+    if ((f = portKeptOpen(path, "rb", &read)) != NULL) {
+        long size;
+        fseek(f, 0, SEEK_END);
+        size = ftell(f);
+        rewind(f);
+        text = size >= 0 ? (char*)SDL_malloc((size_t)size + 1) : NULL;
+        if (text != NULL) {
+            text[fread(text, 1, (size_t)size, f)] = '\0';
+        }
+        read = text != NULL;
+        fclose(f);
+    }
+    if (!read) {
+        return 0; /* (there, and another program holds it: never one with this line only over the player's settings) */
+    }
     f = portFileWriteOpen(path, "wb"); /* (to settings.txt.tmp, renamed over it once whole: a full disk keeps it) */
     if (f == NULL) {
         SDL_free(text);
@@ -419,6 +444,7 @@ int portBootFailRun(const char* kind, unsigned long pid, const char* detail) {
     }
     f.safeOn = getenv("TTYD_SAFE_GRAPHICS") != NULL ? atoi(getenv("TTYD_SAFE_GRAPHICS")) != 0
                                                      : portSettingsPeek(sUser, "safe_graphics", 0) != 0;
+    f.slow = strncmp(f.kind, "slow", 4) == 0 && portBootStageName(atoi(f.kind + 4)) != NULL ? atoi(f.kind + 4) : 0;
     f.stallSecs = secs != NULL && atoi(secs) > 0 ? atoi(secs) : 60;
     if (strcmp(f.kind, "crash") == 0) {
         reportLine("while starting the graphics API: ", " (the next", f.api, sizeof(f.api));
@@ -431,9 +457,11 @@ int portBootFailRun(const char* kind, unsigned long pid, const char* detail) {
     /* the log: stdout and stderr (a handheld's PortMaster log, a terminal), and boot_fail.txt in the user folder */
     printf("[boot-fail] %s (menu language %d)\n%s\n", f.kind, portTrLanguage(), english);
     fflush(stdout);
-    fprintf(stderr, "Paper Cut could not start:\n%s\n", english);
+    if (f.slow == 0) {
+        fprintf(stderr, "Paper Cut could not start:\n%s\n", english);
+    }
     userFile(path, sizeof(path), "boot_fail.txt");
-    log = portFopen(path, "w");
+    log = f.slow == 0 ? portFopen(path, "w") : NULL; /* (it may yet start: no "the last start failed" then) */
     if (log != NULL) {
         fprintf(log, "Paper Cut could not start (%s, %ld)\n\n%s\n", f.kind, (long)time(NULL), english);
         fclose(log);
@@ -458,19 +486,20 @@ int portBootFailRun(const char* kind, unsigned long pid, const char* detail) {
             wrapText(joined, text, sizeof(text), 72);
             commonControls6();
             memset(&box, 0, sizeof(box));
-            box.flags = SDL_MESSAGEBOX_ERROR | SDL_MESSAGEBOX_BUTTONS_LEFT_TO_RIGHT;
-            box.title = portTr("Paper Cut could not start");
+            box.flags = (f.slow != 0 ? SDL_MESSAGEBOX_INFORMATION : SDL_MESSAGEBOX_ERROR) |
+                        SDL_MESSAGEBOX_BUTTONS_LEFT_TO_RIGHT;
+            box.title = f.slow != 0 ? "Paper Cut" : portTr("Paper Cut could not start");
             box.message = text;
-            box.buttons = f.safeOn ? safeButtons + 1 : safeButtons;
-            box.numbuttons = f.safeOn ? 2 : 3;
+            box.buttons = f.safeOn || f.slow != 0 ? safeButtons + 1 : safeButtons;
+            box.numbuttons = f.safeOn || f.slow != 0 ? 2 : 3;
             if (!portShowMessageBox(&box, &button)) {
                 /* (offscreen, or no way to show one: a handheld with no desktop) the log is all */
                 printf("[boot-fail] no message box here: the text is in the log and boot_fail.txt\n");
                 fflush(stdout);
-                return PORT_EXIT_BOOT_FAIL;
+                return f.slow != 0 ? 0 : PORT_EXIT_BOOT_FAIL;
             }
         }
-        if (button == 1) {
+        if (button == 1 && f.slow == 0) {
             printf("[boot-fail] Try Safe graphics\n");
             fflush(stdout);
             return restartSafe(&f, pid);
@@ -484,7 +513,7 @@ int portBootFailRun(const char* kind, unsigned long pid, const char* detail) {
         }
         printf("[boot-fail] closed\n");
         fflush(stdout);
-        return PORT_EXIT_BOOT_FAIL; /* (its own status: what a launcher reading exit codes says, not a disc's) */
+        return f.slow != 0 ? 0 : PORT_EXIT_BOOT_FAIL; /* (its own status: what a launcher reading exit codes says, not a disc's) */
     }
 }
 

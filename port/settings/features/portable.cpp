@@ -52,7 +52,7 @@ void setStatus(const std::string& text) {
 // a save for minutes, and portSettingsHoldSaves is a plain on/off that online play and replays set, which a
 // copy's "off" would undo. Files written whole through a .tmp renamed over them (file_util.h writeAll) are
 // skipped while being written, so each is copied as one whole version, from before a save made meanwhile
-// or after it)
+// or after it. The next start brings what changed since: portable_copy.h's catchUp)
 void makePortable(std::string user, std::string dir, std::string marker) {
   const portable::Copied copied = portable::copyUserFolder(user, dir);
   const bool ok = copied.ok;
@@ -66,6 +66,12 @@ void makePortable(std::string user, std::string dir, std::string marker) {
                   copied.kept.c_str());
     keptLine = std::string("\n") + line;
     std::printf("[portable] the User folder that was there is kept: %s%s\n", dir.c_str(), copied.kept.c_str());
+  }
+  if (!copied.left.empty()) {
+    char line[1024];
+    std::snprintf(line, sizeof(line), portTr("Not copied (links that can't be followed): %s"), copied.left.c_str());
+    keptLine += std::string("\n") + line;
+    std::printf("[portable] links left out: %s\n", copied.left.c_str());
   }
   static const char kText[] = "Paper Cut keeps its settings and saves in User beside this file.\n";
   const bool marked = ok && portfile::writeAll(marker, kText, sizeof(kText) - 1);
@@ -165,3 +171,6 @@ const bool sAdded = [] {
 #endif
 
 } // namespace
+
+// (portable_aurora.c, as portable mode's folder is taken: before anything in it is read)
+extern "C" void portPortableCatchUp(const char* user) { portable::catchUp(portfile::trimTrailing(user)); }

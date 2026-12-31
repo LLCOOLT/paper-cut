@@ -73,7 +73,7 @@ void portIosExcludeFromBackup(const char* path);
 void portIosPickedDone(const char* path);
 /* A file the open picker gave that is to be read where it is from now on (a linked Super Paper Mario RVZ/WIA,
  * port/src/common/spm_pc.c): its tmp/ copy, which iOS may purge while the app isn't running, moved into
- * Documents as the disc picker's is (a free name; an earlier disc image of the same name replaced). 1 with its
+ * Documents as the disc picker's is (a free name: no file there is replaced, port/import_place.h). 1 with its
  * new path in out; 0 for a path outside tmp/ (left alone) or one that couldn't be moved. */
 int portIosImportPicked(const char* path, char* out, size_t size);
 
@@ -108,7 +108,8 @@ void portIosLifecycleInit(void);
 /* Before the iPhone install expires (port/src/aurora/ios_expiry_aurora.c): a sideloaded app (AltStore, SideStore,
  * Sideloadly, a free or paid Apple ID's own signing) stops opening when its provisioning profile runs out. The
  * whole seconds until that profile's ExpirationDate (the app's own embedded.mobileprovision: a signed plist), or
- * -1 when there is none to read (an App Store, TestFlight or enterprise build, a simulator) or it can't be read. */
+ * 0 once it has run out, -1 when there is none to read (an App Store, TestFlight or enterprise build, a
+ * simulator) or it can't be read. */
 long long portIosInstallSecondsLeft(void);
 
 #ifdef __cplusplus

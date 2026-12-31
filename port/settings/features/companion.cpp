@@ -375,7 +375,7 @@ void crystalStars(const PortCompanionSnapshot& s) {
     const bool found = (s.crystalStars >> i) & 1;
     ImGui::SetCursorScreenPos(ImVec2(c.x - r, c.y - r));
     ImGui::PushID(i);
-    ImGui::InvisibleButton("star", ImVec2(r * 2, r * 2));
+    ImGui::InvisibleButton("star", ImVec2(r * 2, r * 2)); // (no nav: only its name under the pointer)
     ImGui::PopID();
     if (found) {
       launcherSparkle(dl, c, r * 1.15f, IM_COL32(255, 255, 255, 255));
@@ -455,6 +455,7 @@ void partyPanel(const PortCompanionSnapshot& s) {
     const float rowH = px(46);
     ImGui::PushID(i);
     ImGui::BeginDisabled(!canSwitch && i > 0 && m.out != 1);
+    // (no nav: the second screen's, touched; a controller plays the game, whose own keys switch the partner)
     const bool pressed = ImGui::InvisibleButton("member", ImVec2(w, rowH)) && canSwitch;
     const bool hovered = ImGui::IsItemHovered() && canSwitch;
     ImGui::EndDisabled();
@@ -989,6 +990,7 @@ int dualScreen() {
 
 const bool sAdded = [] {
   portCompanionSetting(); // declared at start, so the launcher's Settings tab has it
+  portCompanionAddOn();   // (and a plugged-in screen's choice)
   static const char* const kChoices[] = {"Off", "On"};
   (void)kChoices;
   // the Lab second_screen_controls: the menu takes the controller and touch itself, its buttons hidden unless
@@ -1000,12 +1002,16 @@ const bool sAdded = [] {
   // dashboard / 1 the menu, second_screen_buttons 0 hidden / 1 shown
   static const char* const kScreen[] = {"Off", "Dashboard", "Menu", "Menu with buttons"};
   portSettingsAddChoiceOf("Display", "Second screen",
-                          "On a device with a second screen of its own (a dual-screen handheld). Dashboard: the map, "
+                          "On a second screen: a dual-screen handheld's own, or one plugged in (off until you "
+                          "choose here). Dashboard: the map, "
                           "your party, items and badges and, in a battle, the enemies, all at a touch; its Menu "
                           "button shows the Start menu. Menu: the Start menu there, live while you play; with "
                           "buttons, the on-screen buttons under it.",
                           0, "second_screen_menu",
                           [] {
+                            if (const int* addOn = portCompanionAddOn()) {
+                              return *addOn; // (a plugged-in screen's own choice)
+                            }
                             const int* on = portSettingsFind("second_screen");
                             const int* view = portSettingsFind("second_screen_view");
                             const int* buttons = portSettingsFind("second_screen_buttons");
@@ -1018,6 +1024,10 @@ const bool sAdded = [] {
                             return buttons != nullptr && *buttons != 0 ? 3 : 2;
                           },
                           [](int v) {
+                            if (int* addOn = portCompanionAddOn()) {
+                              *addOn = v;
+                              return;
+                            }
                             if (int* on = portSettingsFind("second_screen")) {
                               *on = v > 0 ? 1 : 0;
                             }
@@ -1038,7 +1048,8 @@ const bool sAdded = [] {
                         0, "second_screen_bg", kBackground, 2,
                         "companion dual screen second background black purple oled colour color ds thor");
   portSettingsSetShown("second_screen_bg", []() -> int {
-    const int* on = portSettingsFind("second_screen");
+    const int* addOn = portCompanionAddOn();
+    const int* on = addOn != nullptr ? addOn : portSettingsFind("second_screen");
     return dualScreen() && (on == nullptr || *on != 0);
   });
   portSettingsSetInside("Second screen background", "Second screen"); // (in its panel: 8 rows a page)

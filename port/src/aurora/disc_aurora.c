@@ -19,8 +19,11 @@
 #include <stdlib.h>
 #include <string.h>
 #include <dolphin/dvd.h>
+#include "port/boot_fail.h"
 #include "port/aurora_pc.h"
+#include "port/disc_image.h"
 #include "port/file_write.h"
+#include "port/launcher_back.h"
 #include "port/offscreen.h"
 #include "port/platform.h"
 #include "port/pm64_rom_id.h" /* portPm64Sha1Hex (a disc's code files against the release's: portAuroraDiscCode) */
@@ -28,6 +31,7 @@
 #include "port/text_language.h"
 #include "port/dual_text.h"
 #include "port/restorations.h"
+#include "port/tr.h"
 #include "port/translations.h"
 #ifdef SDL_PLATFORM_IOS
 #include "port/ios_pc.h"
@@ -82,6 +86,30 @@ static BOOL dvdOpen(const char* path) {
     return aurora_dvd_open(path);
 }
 
+static int imageRead(void* user, unsigned long long at, void* out, unsigned size) {
+    SDL_IOStream* io = (SDL_IOStream*)user;
+    return SDL_SeekIO(io, (Sint64)at, SDL_IO_SEEK_SET) >= 0 && SDL_ReadIO(io, out, size) == size;
+}
+
+/* the image at path ends before its files do (port/include/port/disc_image.h); 0 too when it can't be told */
+static BOOL imageCut(const char* path) {
+    SDL_IOStream* io = SDL_IOFromFile(path, "rb");
+    Sint64 size;
+    unsigned long long end;
+    if (io == NULL) {
+        return FALSE; /* (the browser's "web:" file) */
+    }
+    size = SDL_GetIOSize(io);
+    end = size > 0 ? portDiscImageEnd(imageRead, io) : 0;
+    SDL_CloseIO(io);
+    if (end == 0 || (unsigned long long)size >= end) {
+        return FALSE;
+    }
+    printf("[disc] %s: not fully copied: %lld bytes, its files go to %llu\n", path, (long long)size, end);
+    fflush(stdout);
+    return TRUE;
+}
+
 /* Opens path; FALSE with the reason in why if it isn't this build's disc. */
 static BOOL openDisc(const char* path, char* why, size_t size) {
     char gid[6];
@@ -92,6 +120,13 @@ static BOOL openDisc(const char* path, char* why, size_t size) {
     discId(gid);
     if (!portCheckGameDisc(gid, discHas, NULL, path, why, size)) {
         aurora_dvd_close();
+        return FALSE;
+    }
+    if (imageCut(path)) { /* (its header and file list are there: it opens, and ends hours later at a file that isn't) */
+        aurora_dvd_close();
+        snprintf(why, size, "%s\n\n%s", path,
+                 portTr("That disc image can't be opened. It may be damaged or not fully copied: copy it again, or check "
+                        "it in Dolphin, then add it again."));
         return FALSE;
     }
     {
@@ -165,8 +200,14 @@ static BOOL readBanner(unsigned char* rgba) {
 }
 
 const PortVersionInfo* portAuroraProbeDiscBanner(const char* path, unsigned char* banner, int* hasBanner) {
+    int cut;
+    return portAuroraProbeDiscWhole(path, banner, hasBanner, &cut);
+}
+
+const PortVersionInfo* portAuroraProbeDiscWhole(const char* path, unsigned char* banner, int* hasBanner, int* cut) {
     const PortVersionInfo* v;
     char gid[6];
+    *cut = 0;
     if (hasBanner != NULL) {
         *hasBanner = 0;
     }
@@ -175,6 +216,10 @@ const PortVersionInfo* portAuroraProbeDiscBanner(const char* path, unsigned char
     }
     discId(gid);
     v = portVersionIdentify(gid, discHas, NULL);
+    if (v != NULL && imageCut(path)) {
+        *cut = 1;
+        v = NULL;
+    }
     if (v != NULL && banner != NULL && hasBanner != NULL) {
         *hasBanner = readBanner(banner);
     }
@@ -197,8 +242,8 @@ typedef struct PortDiscCodeHash {
 } PortDiscCodeHash;
 #include "disc_code_hashes.inc"
 
-/* the open disc's file at path (from "/"), hashed; FALSE if it isn't there or can't be read */
-static BOOL discFileSha1(const char* path, char hex[41]) {
+/* the open disc's file at path (from "/"), hashed; FALSE if it isn't there or can't be read (*unread 1 then) */
+static BOOL discFileSha1(const char* path, char hex[41], BOOL* unread) {
     DVDFileInfo info;
     unsigned char* data;
     BOOL ok = FALSE;
@@ -209,6 +254,9 @@ static BOOL discFileSha1(const char* path, char hex[41]) {
     if (data != NULL && (info.length == 0 || DVDReadPrio(&info, data, (s32)info.length, 0, 2) == (s32)info.length)) {
         portPm64Sha1Hex(data, info.length, hex);
         ok = TRUE;
+    }
+    if (!ok) {
+        *unread = TRUE;
     }
     free(data);
     DVDClose(&info);
@@ -221,6 +269,7 @@ int portAuroraDiscCode(const char* path, PortDiscCode* out) {
     int t, i;
     const int tables = (int)(sizeof(kDiscCode) / sizeof(kDiscCode[0]));
     const PortDiscCodeHash* files = NULL;
+    BOOL unread = FALSE;
     int count = 0;
     memset(out, 0, sizeof(*out));
     if (!dvdOpen(path)) {
@@ -260,7 +309,7 @@ int portAuroraDiscCode(const char* path, PortDiscCode* out) {
         } else {
             char at[64];
             snprintf(at, sizeof(at), "/%s", files[i].path);
-            same = discFileSha1(at, hex) && strcmp(hex, files[i].sha1) == 0;
+            same = discFileSha1(at, hex, &unread) && strcmp(hex, files[i].sha1) == 0;
             out->rels += !same;
         }
         out->differ += !same;
@@ -294,6 +343,11 @@ int portAuroraDiscCode(const char* path, PortDiscCode* out) {
         }
     }
     aurora_dvd_close();
+    if (unread) { /* (a file that can't be read is no changed one: nothing to say of a mod, asked again next time) */
+        printf("[disc] %s: a code file can't be read\n", path);
+        memset(out, 0, sizeof(*out));
+        return 0;
+    }
     return 1;
 }
 
@@ -323,7 +377,29 @@ const char* portAuroraPickError(void) {
 
 /* The system's file dialog; FALSE if the user cancelled it. withRom (the launcher): a Paper
  * Mario 64 ROM may be picked too, which the launcher links (port/include/port/pm64.h). */
+static BOOL pickDiscShown(BOOL withRom);
+/* a picker's wait is the player's time: neither the start's (boot_fail.h) nor a freeze, though no frame is drawn
+ * (platform.h). Every way out of a wait goes through these two */
+static int pickerWaits(void) {
+    portFreezeWatchHold(1);
+    return portCrashBootStage(PORT_START_NONE);
+}
+static void pickerDone(int stage) {
+    portCrashBootStage(stage);
+    portFreezeWatchHold(0);
+}
 static BOOL pickDisc(BOOL withRom) {
+    const int stage = pickerWaits();
+    const BOOL picked = pickDiscShown(withRom);
+    pickerDone(stage);
+    return picked;
+}
+
+static void discError(const char* title, const char* why) {
+    portShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, title, why, aurora_get_window());
+}
+
+static BOOL pickDiscShown(BOOL withRom) {
     static const SDL_DialogFileFilter kFilters[] = {
         {"GameCube disc image", DISC_EXTENSIONS},
         {"All files", "*"},
@@ -463,7 +539,7 @@ static BOOL openDiscInFolder(const char* dir, char* why, size_t size) {
 
 #ifdef SDL_PLATFORM_IOS
 /* The document picker (port/ios/ios_app.m); FALSE if cancelled. */
-static BOOL pickDiscIos(void) {
+static BOOL pickDiscIosShown(void) {
     int state;
     sPicked[0] = '\0';
     if (!portIosPickDiscBegin()) {
@@ -480,6 +556,12 @@ static BOOL pickDiscIos(void) {
         SDL_Delay(10);
     }
     return state == 1 && sPicked[0] != '\0';
+}
+static BOOL pickDiscIos(void) {
+    const int stage = pickerWaits();
+    const BOOL picked = pickDiscIosShown();
+    pickerDone(stage);
+    return picked;
 }
 
 /* A disc image in Documents, else ask for one (picker) until a good one is
@@ -697,7 +779,7 @@ BOOL portAuroraOpenDisc(int argc, char* argv[], const char* userPath) {
             }
             /* a GUI start (Windows, Finder's Open With, a launch option that
              * isn't a disc): said, then the launcher instead of no window */
-            portShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, title, why, aurora_get_window());
+            discError(title, why);
         } else {
             return TRUE;
         }
@@ -717,13 +799,16 @@ BOOL portAuroraOpenDisc(int argc, char* argv[], const char* userPath) {
             }
         }
 #endif
+        if (given != NULL && given[0] != '\0') {
+            portStartSaveForget(); /* (its disc didn't open: another image's Play from here starts at the title) */
+        }
         if (!portLauncherRun(userPath, finder, path, sizeof(path))) {
             return FALSE;
         }
         if (openDisc(path, why, sizeof(why))) {
             return TRUE;
         }
-        portShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, title, why, aurora_get_window());
+        discError(title, why);
         return FALSE;
     }
 #ifdef SDL_PLATFORM_IOS
@@ -738,7 +823,7 @@ BOOL portAuroraOpenDisc(int argc, char* argv[], const char* userPath) {
             }
             return TRUE;
         }
-        portShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, title, why, aurora_get_window());
+        discError(title, why);
     }
 #endif
     last = SDL_LoadFile(saved, NULL);
@@ -760,6 +845,6 @@ BOOL portAuroraOpenDisc(int argc, char* argv[], const char* userPath) {
             }
             return TRUE;
         }
-        portShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, title, why, aurora_get_window());
+        discError(title, why);
     }
 }

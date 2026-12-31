@@ -51,6 +51,10 @@ std::string sha256File(const std::string& path);
 /* Where the update is put together: <install>/update (macOS: beside the app). */
 std::string stageDir();
 
+/* An update cut off while it was put in place, which this start could neither finish nor take back (something holds one
+ * of the files): the next start goes on with it, and no other is staged before. */
+bool unfinished();
+
 /* zip (a downloaded release) unpacked into <stage>/new, its one top folder
  * dropped, then marked ready for the next start (version). false and why. */
 bool stage(const std::string& zip, const std::string& version, std::string& why);

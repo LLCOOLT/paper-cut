@@ -36,6 +36,7 @@ static NSString* const kBookmarkKey = @"cloud_folder_bookmark";
 static NSURL* sFolder;      /* the cloud folder (TTYD), when there is one */
 static BOOL sAccessing;     /* iOS: security-scoped access started */
 static char sStatus[600];
+static int sRefused; /* iOS: the last folder picked couldn't be kept */
 
 /* english: a format, shown in the menu language (port/tr.h: the format looked up, then filled in) */
 static void setStatus(const char* english, ...) {
@@ -48,6 +49,10 @@ static void setStatus(const char* english, ...) {
 
 const char* portCloudStatus(void) {
     return sStatus;
+}
+
+int portCloudPickRefused(void) {
+    return sRefused;
 }
 
 /* The cloud folder: on the Mac iCloud Drive/TTYD (made if iCloud Drive is on);
@@ -245,6 +250,9 @@ static int syncNow(const char* userPath, const char* region, int pull) {
         if (done.waiting) {
             setStatus("The sync folder has a newer save from another device: this one waits. Start the game "
                       "again to choose which to keep.");
+        } else if (done.partial) {
+            setStatus("A save in the sync folder isn't all there yet (still syncing?): it's left until the "
+                      "next start.");
         } else if (done.failed) {
             setStatus("Could not copy %s: %s", region, SDL_GetError());
         } else if (pull && done.copied) {
@@ -296,7 +304,11 @@ void portCloudFlush(void) {
 - (void)documentPicker:(UIDocumentPickerViewController*)controller didPickDocumentsAtURLs:(NSArray<NSURL*>*)urls {
     NSURL* url = urls.firstObject;
     BOOL access = [url startAccessingSecurityScopedResource];
-    NSData* bookmark = [url bookmarkDataWithOptions:0 includingResourceValuesForKeys:nil relativeToURL:nil error:nil];
+    NSError* error = nil;
+    NSData* bookmark = [url bookmarkDataWithOptions:0
+                     includingResourceValuesForKeys:nil
+                                      relativeToURL:nil
+                                              error:&error];
     if (access) {
         [url stopAccessingSecurityScopedResource];
     }
@@ -312,7 +324,12 @@ void portCloudFlush(void) {
         sFolder = nil;
         sAccessing = NO;
         setStatus("Saves sync with %s", url.lastPathComponent.UTF8String);
+    } else {
+        /* (nothing was said: the folder there was, or none, went on) */
+        const char* why = error.localizedDescription.UTF8String;
+        setStatus("The iCloud Drive folder can't be opened (%s): choose it again", why != NULL ? why : "?");
     }
+    sRefused = bookmark == nil;
     self.state = 2;
 }
 - (void)documentPickerWasCancelled:(UIDocumentPickerViewController*)controller {
@@ -363,6 +380,7 @@ void portCloudForget(void) {
     }
     sFolder = nil;
     sAccessing = NO;
+    sRefused = 0;
     setStatus("No iCloud Drive folder");
 }
 #else

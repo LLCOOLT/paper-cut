@@ -334,21 +334,19 @@ public class TtydActivity extends SDLActivity {
                 continue;
             }
             String name = MoveImportActivity.nameOf(from);
+            final int lang = PrepareActivity.language(this);
             android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(this,
                     android.R.style.Theme_DeviceDefault_Dialog_Alert);
-            b.setTitle(name + " is still installed");
+            b.setTitle(MoveWords.of(lang, MoveWords.STILL, name));
             if (state == 2) {
-                b.setMessage("Its saves and settings can move into this app now. They are copied and checked "
-                        + "first; nothing in " + name + " changes.");
-                b.setPositiveButton("Move now", (d, w) -> moveStart(from));
+                b.setMessage(MoveWords.of(lang, MoveWords.CAN_MOVE, name));
+                b.setPositiveButton(MoveWords.of(lang, MoveWords.MOVE_NOW), (d, w) -> moveStart(from));
             } else {
-                b.setMessage("Paper Cut is one app for every release now. To bring " + name + "'s saves and "
-                        + "settings here, install the release's move-from-" + from + " file over " + name
-                        + " (it keeps its data), open it and tap Move. Settings > Saves has this too.");
-                b.setPositiveButton("OK", null);
+                b.setMessage(MoveWords.of(lang, MoveWords.HOW, name, from));
+                b.setPositiveButton(MoveWords.of(lang, MoveWords.OK), null);
             }
-            b.setNegativeButton("Later", null);
-            b.setNeutralButton("Don't ask again", (d, w) -> GameLibrary.writeSmall(dismissed, "1"));
+            b.setNegativeButton(MoveWords.of(lang, MoveWords.LATER), null);
+            b.setNeutralButton(MoveWords.of(lang, MoveWords.NEVER), (d, w) -> GameLibrary.writeSmall(dismissed, "1"));
             b.show();
             return; // (one at a time)
         }
@@ -491,7 +489,11 @@ public class TtydActivity extends SDLActivity {
         deviceKind(); // before SDL starts the game
         if (sGameLibrary == null) { // (the process's first activity: before the game library loads)
             if (!PrepareActivity.done()) { // (started some other way than through PrepareActivity: done here)
-                AppData.atStart(this);
+                if (!AppData.atStart(this)) { // (a move under way: PrepareActivity's screen says so, and waits)
+                    relaunch(this);
+                    android.os.SystemClock.sleep(4000); // (the relauncher ends this process, and starts that)
+                    android.os.Process.killProcess(android.os.Process.myPid());
+                }
                 PrepareActivity.markDone();
             }
             takeNextStart();
@@ -695,16 +697,19 @@ public class TtydActivity extends SDLActivity {
         }
         if (requestCode == PICK_SYNC) {
             // the sync folder's picker (pickSyncTree): read and write access kept, its URI for pickedSyncTree
+            // ("-": Android gives no lasting access to it, so it would be out of reach from the next start: not taken)
             Uri tree = resultCode == RESULT_OK && data != null ? data.getData() : null;
+            String picked = tree != null ? tree.toString() : "";
             if (tree != null) {
                 try {
                     getContentResolver().takePersistableUriPermission(
                         tree, Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
                 } catch (SecurityException e) {
                     Log.w(TAG, "no lasting access to the sync folder " + tree, e);
+                    picked = "-";
                 }
             }
-            sPickedSync = tree != null ? tree.toString() : "";
+            sPickedSync = picked;
             return;
         }
         if (resultCode == RESULT_OK && data != null) {
@@ -1290,10 +1295,20 @@ public class TtydActivity extends SDLActivity {
                 }
             }
             long modified = 0;
-            final String[] when = {android.provider.DocumentsContract.Document.COLUMN_LAST_MODIFIED};
+            final long length = new File(path).length();
+            final String[] when = {android.provider.DocumentsContract.Document.COLUMN_LAST_MODIFIED,
+                                   android.provider.DocumentsContract.Document.COLUMN_SIZE};
             try (android.database.Cursor row = resolver.query(document, when, null, null, null)) {
-                if (row != null && row.moveToFirst() && !row.isNull(0)) {
-                    modified = row.getLong(0);
+                if (row != null && row.moveToFirst()) {
+                    if (!row.isNull(0)) {
+                        modified = row.getLong(0);
+                    }
+                    // (cut short, or the provider didn't truncate a longer one: not written, so not counted as the
+                    // same on both sides, and tried again)
+                    if (!row.isNull(1) && row.getLong(1) > 0 && row.getLong(1) != length) {
+                        Log.w(TAG, name + " in the sync folder is " + row.getLong(1) + " bytes, not " + length);
+                        return -1;
+                    }
                 }
             }
             return modified;

@@ -1,0 +1,174 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: LLCOOLT <114613597+LLCOOLT@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 12:00:00 -0500
+Subject: [PATCH] window: an online game goes on while its window is minimised or hidden
+
+aurora_set_keep_running: in an online session a game that stands still drops out of the others'. On a Mac a window put
+into the Dock (or hidden, or on any computer one without the focus where the player asked for that pause) stopped it
+whole. Its frames go on now and aren't put on the window meanwhile. On iPhone and iPad, inactive but not in the
+background, the wait for events ends every 250 ms, as on Android, so the application can keep its connection.
+
+---
+ include/aurora/aurora.h |  4 ++++
+ lib/aurora.cpp          |  8 +++++---
+ lib/window.cpp          | 47 +++++++++++++++++++++++++++++++++++++++++++----
+ lib/window.hpp          |  5 +++++
+ 4 files changed, 57 insertions(+), 7 deletions(-)
+
+diff --git a/include/aurora/aurora.h b/include/aurora/aurora.h
+--- a/include/aurora/aurora.h
++++ b/include/aurora/aurora.h
+@@ -157,6 +157,10 @@ void aurora_set_present_interval(long long ns);
+ 
+ void aurora_set_log_level(AuroraLogLevel level);
+ void aurora_set_pause_on_focus_lost(bool value);
++/* The game goes on while its window is minimised, hidden or without the focus (an online session: a game that stands
++ * still drops out of the others'): no AURORA_PAUSED, its frames made and not shown while nobody can see them. Android,
++ * iOS and tvOS stop their apps themselves: nothing there. From the thread that calls aurora_update. */
++void aurora_set_keep_running(bool value);
+ void aurora_set_background_input(bool value);
+ void aurora_set_resampler(AuroraSampler sampler);
+ /** Sets the clock timescale. Default 1.0f. 0.0f is paused. Range 0.0f-16.0f. */
+diff --git a/lib/aurora.cpp b/lib/aurora.cpp
+--- a/lib/aurora.cpp
++++ b/lib/aurora.cpp
+@@ -524,7 +524,8 @@ void end_frame() noexcept {
+     wgpu::Texture currentTexture;
+     wgpu::TextureView currentView;
+     auto surfaceStatus = wgpu::SurfaceGetCurrentTextureStatus::Error;
+-    {
++    const bool unseen = window::is_unseen(); // (kept running, minimised or hidden: made, never shown)
++    if (!unseen) {
+       window::SurfaceLock surfaceLock;
+       if (window::is_presentable() && g_surface && webgpu::surface_stale()) {
+         // (made from a window surface that has gone away: never acquired from; refreshed below, made again)
+@@ -707,7 +708,7 @@ void end_frame() noexcept {
+       if (!g_surface) {
+         webgpu::copy_present_encode(encoder);
+       }
+-    } else {
++    } else if (!unseen) {
+       Log.info("Skipping present; window not presentable");
+     }
+     webgpu::finish_frame_picture_capture(); // (a frame that drew no picture: its capture answered with none)
+@@ -752,7 +753,7 @@ void end_frame() noexcept {
+         webgpu::note_surface_failure("present failed, refreshing the surface");
+         webgpu::request_surface_refresh("present failed");
+       }
+-    } else if (g_surface) {
++    } else if (g_surface && !unseen) {
+       switch (surfaceStatus) {
+       case wgpu::SurfaceGetCurrentTextureStatus::Timeout:
+         webgpu::note_surface_failure("surface texture acquisition timed out");
+@@ -820,6 +821,7 @@ void aurora_end_frame() { aurora::end_frame(); }
+ extern "C" void aurora_set_present_interval(long long ns) {
+   aurora::even_pacing::g_intervalNs.store(ns, std::memory_order_relaxed);
+ }
++void aurora_set_keep_running(bool value) { aurora::window::set_keep_running(value); }
+ SDL_Window* aurora_get_window() { return aurora::window::get_sdl_window(); }
+ AuroraWindowSize aurora_get_window_size() {
+   return aurora::window::get_sdl_window() != nullptr ? aurora::window::get_window_size() : AuroraWindowSize{};
+diff --git a/lib/window.cpp b/lib/window.cpp
+--- a/lib/window.cpp
++++ b/lib/window.cpp
+@@ -59,6 +59,9 @@ AuroraWindowSize g_windowSize;
+ std::vector<AuroraEvent> g_events;
+ std::deque<std::string> g_eventStrings;
+ std::atomic_bool g_backgrounded = false;
++std::atomic_bool g_keepRunning = false; // aurora_set_keep_running
++std::atomic_bool g_unseen = false;      // is_unseen
++bool g_keepRunningChanged = false;      // poll_events: the pause may have changed with no event of its own
+ #if defined(SDL_PLATFORM_ANDROID)
+ std::atomic_bool g_surfaceReady = false;
+ #else
+@@ -170,7 +173,8 @@ bool SDLCALL lifecycle_event_watch(void*, SDL_Event* event) {
+     switch (event->type) {
+ #if defined(SDL_PLATFORM_ANDROID) || defined(SDL_PLATFORM_APPLE)
+     case SDL_EVENT_WINDOW_MINIMIZED:
+-      time::internal::set_pause_reason(time::internal::PauseReason::Background, true);
++      time::internal::set_pause_reason(time::internal::PauseReason::Background,
++                                       !g_keepRunning.load(std::memory_order_relaxed));
+       g_backgrounded.store(true, std::memory_order_relaxed);
+       break;
+     case SDL_EVENT_WINDOW_RESTORED:
+@@ -335,9 +339,19 @@ const AuroraEvent* poll_events() {
+   SDL_Event event;
+   // Clear out the previous scroll values to prevent ghost input
+   gamepad::set_mouse_scroll(0, 0);
+-  if (is_paused()) {
++  if (g_keepRunningChanged) {
++    g_keepRunningChanged = false;
++    sync_paused(); // (told at once, not after the wait below)
++  }
++  if (g_events.empty() && is_paused()) {
+     ZoneScopedN("SDL_WaitEvent (paused)");
+-#if defined(SDL_PLATFORM_ANDROID)
++#if defined(SDL_PLATFORM_IOS) || defined(SDL_PLATFORM_TVOS)
++    // iOS: inactive (Control Centre, a system alert, the app switcher), not in the background: the application does
++    // what goes on without a frame (an online session's connection) between the waits
++    if (SDL_WaitEventTimeout(&event, 250)) {
++      process_event(event);
++    }
++#elif defined(SDL_PLATFORM_ANDROID)
+     // Android: the surface comes back (nativeSetSurfaceReady) on the activity's thread, often after SDL's
+     // foreground events were handled here, and it wakes this wait (CustomEvent::Wake). A bounded wait as
+     // well, so a lost wake costs a moment, never a black screen until the next input.
+@@ -653,6 +667,11 @@ bool is_paused() noexcept {
+     // never shown, so never focused or minimized: always running
+     return false;
+   }
++  if (g_keepRunning.load(std::memory_order_relaxed)) {
++    g_unseen.store(g_backgrounded.load(std::memory_order_relaxed) || (flags & SDL_WINDOW_HIDDEN) != 0u,
++                   std::memory_order_relaxed);
++    return false;
++  }
+   if ((flags & SDL_WINDOW_HIDDEN) != 0u) {
+     return true;
+   }
+@@ -665,10 +684,30 @@ bool is_paused() noexcept {
+ }
+ 
+ bool is_presentable() noexcept {
+-  return g_window != nullptr && !g_backgrounded.load(std::memory_order_acquire) &&
++  return g_window != nullptr &&
++         (!g_backgrounded.load(std::memory_order_acquire) || g_keepRunning.load(std::memory_order_relaxed)) &&
+          g_surfaceReady.load(std::memory_order_acquire);
+ }
+ 
++void set_keep_running(bool value) noexcept {
++#if !defined(SDL_PLATFORM_ANDROID) && !defined(SDL_PLATFORM_IOS) && !defined(SDL_PLATFORM_TVOS)
++  if (g_keepRunning.exchange(value) == value) {
++    return;
++  }
++  if (!value) {
++    g_unseen.store(false, std::memory_order_relaxed);
++  }
++  // (the clock stood still for a window minimised before it: on again, as the frames are)
++  time::internal::set_pause_reason(time::internal::PauseReason::Background,
++                                   !value && g_backgrounded.load(std::memory_order_relaxed));
++  g_keepRunningChanged = true;
++#else
++  (void)value;
++#endif
++}
++
++bool is_unseen() noexcept { return g_unseen.load(std::memory_order_relaxed); }
++
+ // the window's surface is there to draw to (Android: from surfaceChanged to surfaceDestroyed; elsewhere always)
+ bool surface_ready() noexcept { return g_surfaceReady.load(std::memory_order_acquire); }
+ 
+diff --git a/lib/window.hpp b/lib/window.hpp
+--- a/lib/window.hpp
++++ b/lib/window.hpp
+@@ -52,6 +52,11 @@ SDL_Window* get_sdl_window();
+ SDL_Renderer* get_sdl_renderer();
+ bool is_paused() noexcept;
+ bool is_presentable() noexcept;
++// aurora_set_keep_running: frames go on while the window is minimised or hidden
++void set_keep_running(bool value) noexcept;
++// kept running with a window nobody can see now: its frames aren't put on it (macOS holds the caller up to a second
++// for a picture to draw into then). Any thread
++bool is_unseen() noexcept;
+ bool surface_ready() noexcept;
+ // Counts the times the window's native window went away (Android: surfaceDestroyed; a size change or a turn isn't
+ // one). A GPU surface made from the window before the last of them is stale: its native window is gone

@@ -37,15 +37,10 @@ struct Line {
   std::string session, folder, id;
 };
 
-std::vector<Line> readList(const char* userPath) {
+// read false: the list is there and another program holds it (nothing is written over it, and it is asked for again)
+std::vector<Line> readList(const char* userPath, bool& read) {
   std::vector<Line> out;
-  size_t size = 0;
-  char* text = static_cast<char*>(SDL_LoadFile(listPath(userPath).c_str(), &size));
-  if (text == nullptr) {
-    return out;
-  }
-  const std::string all(text, size);
-  SDL_free(text);
+  const std::string all = portfile::readKeptSoon(listPath(userPath), read);
   size_t at = 0;
   while (at < all.size()) {
     size_t end = all.find('\n', at);
@@ -93,8 +88,7 @@ void trialsEnd(const char* userPath) {
   if (sDone || userPath == nullptr) {
     return;
   }
-  sDone = true;
-  const std::vector<Line> lines = readList(userPath);
+  const std::vector<Line> lines = readList(userPath, sDone); // (not read: at the next scan)
   if (lines.empty()) {
     return;
   }
@@ -261,7 +255,12 @@ void tick() {
   for (const Pending& p : pending) {
     const PortModInfo* m = modById(p.id);
     if (m != nullptr && m->folder != nullptr && plainName(m->folder)) {
-      std::vector<Line> lines = readList(user);
+      bool read = false;
+      std::vector<Line> lines = readList(user, read);
+      if (!read) {
+        still.push_back(p); // (unless it is on the list, it stays for good: again with the next frame)
+        continue;
+      }
       lines.push_back(Line{session(), m->folder, p.id});
       writeList(user, lines);
       trials().insert(m->folder);
@@ -286,8 +285,13 @@ void keep(const PortModInfo* mod) {
   if (!trying(mod) || user == nullptr) {
     return;
   }
+  bool read = false;
+  std::vector<Line> lines = readList(user, read), left;
+  if (!read) {
+    sSaid = "That file couldn't be read.";
+    return;
+  }
   trials().erase(mod->folder);
-  std::vector<Line> lines = readList(user), left;
   for (const Line& l : lines) {
     if (!(l.session == session() && l.folder == mod->folder)) {
       left.push_back(l);

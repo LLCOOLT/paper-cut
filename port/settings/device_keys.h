@@ -21,7 +21,10 @@ constexpr const char* kKeys[] = {
     "discord_status", "rewind_key", "rewind_pad", "bind_", "mouse_camera", "dualsense", "update_auto",
     "save_library", "whats_new", "battery_saver", "keep_game_speed", "restart_handoff", "system_bars", "tip_",
     "safe_graphics", "gfx_backend", // (Safe graphics and the graphics API: this device's, safe_graphics.cpp)
+    "gpu_lost", // (this device's graphics card stopped: gpu_lost.cpp)
     "lab_gpu_driver", // (a GPU driver of the player's own: this device's, gpu_driver.cpp)
+    "race_runner", // (this device's number in the race rooms: race_room_pc.c)
+    "bingo_room_card", // (the last room's Bingo card it had: together_aurora.c)
     "preset_", // (the first-run picker answered, an older release's settings looked at: enhancement_presets.cpp)
 };
 

@@ -98,14 +98,8 @@ void readHandled() { // (sLock held)
   if (sHandledRead) {
     return;
   }
-  sHandledRead = true;
-  size_t size = 0;
-  char* data = static_cast<char*>(SDL_LoadFile(seenPath().c_str(), &size));
-  if (data == nullptr) {
-    return;
-  }
-  const std::string text(data, size);
-  SDL_free(data);
+  // (one that is there and can't be read now, another program holds it, is asked for again)
+  const std::string text = portfile::readKept(seenPath(), sHandledRead);
   for (size_t at = 0; at < text.size();) {
     size_t eol = text.find('\n', at);
     eol = eol == std::string::npos ? text.size() : eol;

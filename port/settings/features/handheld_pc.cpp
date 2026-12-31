@@ -82,7 +82,7 @@ std::string firmwareNames() {
   static const char* const kFiles[] = {"sys_vendor", "product_name", "product_family", "product_version",
                                        "board_vendor"};
   for (const char* file : kFiles) {
-    std::ifstream in(std::string("/sys/devices/virtual/dmi/id/") + file);
+    std::ifstream in(std::string("/sys/devices/virtual/dmi/id/") + file); // path_lint: Linux only
     std::string line;
     if (std::getline(in, line)) {
       out += line;

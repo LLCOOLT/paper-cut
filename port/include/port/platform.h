@@ -50,7 +50,27 @@ void portWatchdogFrame(void);
 void portStallStage(const char* what);
 /* the longest of those steps (ms) since this was last asked, and which; the main thread's to ask */
 unsigned portStallLongest(const char** what);
+/* since this was last asked: the processor time this game's threads used (ms), and how busy the whole computer was (%,
+ * -1 not known here): a step that stood with next to none of the first waited, for the graphics driver or a disk, or
+ * for a computer busy with something else. The main thread's to ask, each frame */
+void portStallWork(unsigned* ownMs, int* busy);
 void portStallWait(const char* what);
+/* The freeze watch (crash_pc.c): PORT_FREEZE_SECS without a frame (every build but Fast tests'; $TTYD_FREEZE_WATCH=<secs>,
+ * 0 off), and each thread's stack goes to the crash report's file; the game is left as it is. Ended there by the
+ * player, the next start has the report, as after a crash; going on by itself, the file becomes freeze_report.txt and
+ * nothing is asked. Not counted: paused (a window out of sight, a held frame), under a debugger, and
+ * portFreezeWatchHold(1) to (0): the main thread waiting for the player's answer in a box of the system's.
+ * portFreezeWatchAway: the app in the background (phones). portFreezeReportAside: this run ends in another's favour (a
+ * restart, port/restart.h): a freeze's report still in the crash report's place becomes the note now, before the one
+ * started looks there. portFreezeWatchNext: asked once a second from the watch's report on, with the seconds without a
+ * frame, on the watch's thread (gpu_lost.h: a graphics driver that never comes back). portCrashEndStuck: this program
+ * ended from there, whatever its other threads and libraries hold; the freeze's report stays the next start's. */
+#define PORT_FREEZE_SECS 30
+void portFreezeWatchHold(int on);
+void portFreezeWatchAway(int away);
+void portFreezeReportAside(void);
+void portFreezeWatchNext(void (*fn)(int secs, int watchSecs));
+void portCrashEndStuck(void);
 /* This build's region, for messages: "Japan", "US" or "Europe" (PORT_GAME_ID
  * G8MJ01, G8ME01, G8MP01); PORT_REGION_SHORT as in the version names. */
 #if defined(VERSION_G8MP01)
@@ -206,14 +226,24 @@ s64 portFastClockGet(void);
 void portFastClockSet(s64 t);
 /* Aurora: the game runs the same from the same input ($TTYD_FAST, or online
  * co-op's lockstep: the virtual clock, disc reads within their frame, audio
- * rendered per frame); portLockstepBegin starts it with the host's clock
- * (os_time_aurora.c) */
+ * rendered per frame); portLockstepBegin starts it for a replay,
+ * portLockstepShare for a shared battle with the host's clock
+ * (os_time_aurora.c), portLockstepEnd gives the game its own clock back, its
+ * time going on where it is: called by whoever began it, a shared battle as it
+ * ends and a recording as it is saved (a playback and a race leave by a
+ * restart); nothing with $TTYD_FAST */
 int portLockstep(void);
 void portLockstepBegin(s64 base);
-/* Aurora, in lockstep: the game clock now (OSTime) without moving it, as a
- * read from drawing or a menu must (the raid's week, port/include/port/raid.h) */
+void portLockstepShare(s64 base);
+void portLockstepEnd(void);
+/* A run's clock (OSTime; port/run_clock.h), read without moving it: the real
+ * time, in a shared battle too; the virtual clock in a replay and with
+ * $TTYD_FAST */
 s64 portLockstepClock(void);
-/* days since 1970-01-01 (UTC) by portLockstepClock: what every date that
+/* the calendar's time (OSTime), for what is dated: a save, the lottery, the day. As portLockstepClock, but it goes on
+ * while the game stands still (the window minimised, the app put away, the computer asleep) */
+s64 portCalendarClock(void);
+/* days since 1970-01-01 (UTC) by portCalendarClock: what every date that
  * picks game content uses (port/include/port/date_seed.h's portDateDay) */
 unsigned portLockstepDay(void);
 /* online, a guest: the host's day (its roster, statesync_pc.c), what portLockstepDay gives while it's set, so both

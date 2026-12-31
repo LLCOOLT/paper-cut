@@ -28,6 +28,7 @@
 #endif
 #include <pthread.h>
 #endif
+#include "port/disc_error.h"
 #include "port/os_pc.h"
 #include "port/platform.h"
 
@@ -407,6 +408,7 @@ void OSYieldThread(void) {
         switchToMain();
     } else {
         portThreadsRunSlice();
+        portDiscErrorYield(); /* (what it waits for may be a file that can't be read: the player asked) */
     }
 }
 

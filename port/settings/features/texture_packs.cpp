@@ -152,14 +152,20 @@ struct Pack {
 std::mutex sStateLock;
 std::set<std::string> sOff; // packs turned off (texture_packs.txt)
 bool sStateRead = false;
+std::map<std::string, bool> sMeant; // (turned on or off while the file couldn't be read)
 
+void writeState();
+
+// (one that is there and can't be read now is asked for again, and nothing goes over it until then)
 void readState() {
-  std::lock_guard lk(sStateLock);
+  std::unique_lock lk(sStateLock);
   if (sStateRead) {
     return;
   }
-  sStateRead = true;
-  const std::string text = portfile::readFile(stateFile());
+  const std::string text = portfile::readKept(stateFile(), sStateRead);
+  if (!sStateRead) {
+    return;
+  }
   size_t at = 0;
   while (at < text.size()) {
     size_t end = text.find('\n', at);
@@ -174,6 +180,16 @@ void readState() {
       sOff.insert(line.substr(4));
     }
     at = end + 1;
+  }
+  for (const auto& [id, on] : sMeant) {
+    if (on) {
+      sOff.erase(id);
+    }
+  }
+  if (!sMeant.empty()) {
+    sMeant.clear();
+    lk.unlock();
+    writeState();
   }
 }
 
@@ -423,7 +439,7 @@ uint64_t signature(const std::string& root);
 // ---------------------------------------------------------------- the folder watched
 
 std::mutex sWatchLock;
-std::condition_variable sWatchWake;
+std::condition_variable& sWatchWake = *new std::condition_variable;
 std::atomic<bool> sWatchStop{false};
 std::atomic<bool> sWatchPoke{false}; // (tests: look again now, not in a second)
 bool sTestEdited = false;
@@ -771,6 +787,9 @@ void setPackOn(const std::string& id, bool on) {
       sOff.erase(id);
     } else {
       sOff.insert(id);
+    }
+    if (!sStateRead) {
+      sMeant[id] = on;
     }
   }
   writeState();

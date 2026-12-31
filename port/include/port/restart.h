@@ -23,17 +23,27 @@ int portRestartPending(void);
 const char* portRestartWhy(const int* value);
 /* Restarts as soon as it is safe (the memory card not being written), from
  * the next frame: resume 1 brings the player back where they were (quick
- * resume's save), 0 starts the game fresh (a card changed under it: quick
- * resume's save from before is dropped, so Continue can't undo it). Settings
+ * resume's save, written for it with the setting off too), 0 starts the game
+ * fresh (a card changed under it: quick
+ * resume's save from before is dropped, so Continue can't undo it; the player
+ * said yes to that first). Every caller is in tools/port/restart_lint.py. Settings
  * are saved first. Nothing on a platform that can't restart. */
 void portRestartRequest(int resume);
 /* resume PORT_RESTART_KEEP: quick resume's save left as it is and nothing loaded by it: a start made for a save file
  * of its own (port/settings/features/save_files.cpp, its next_run.txt loads the file) */
 #define PORT_RESTART_KEEP 5
+/* resume PORT_RESTART_TITLE: the title, for a new file (a Daily seed's, an adventure's): where the player was is written
+ * as quick resume's save, whatever its setting, and left for the launcher's Continue */
+#define PORT_RESTART_TITLE 6
 /* The same, with whenIdle run first, once the card is idle (a save tool writing
  * a card file the running game has open): it returns 0 to not restart after
  * all (it failed; nothing was changed). */
 void portRestartRequestWith(int resume, int (*whenIdle)(void));
+/* The graphics are gone (port/include/port/gpu_lost.h): the program started again at once (a launcher shown: on its
+ * launcher; kept: quick resume's save was written, loaded whatever its setting; not kept: the save this run was loading
+ * (portResumeFrom), or the launcher when quick resume has an earlier run's), this one ended without leaving an online
+ * room. Returns only when it couldn't start. */
+void portRestartAfterLoss(int toLauncher, int kept);
 /* Back to the launcher (port/include/port/launcher_back.h), its last step at the
  * title: this program started again with no disc, on its launcher (quick
  * resume's save written for its Continue), and this one ended. Returns 0 only

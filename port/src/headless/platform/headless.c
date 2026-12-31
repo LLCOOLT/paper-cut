@@ -404,6 +404,12 @@ void* portDirectorsCutSelect(void* select) {
 int portBoardRunState(void) {
     return 0; /* (no leaderboard runs in the headless build) */
 }
+int portTitleTempFile(void) {
+    return 0; /* (nor the title's modes and their no-save file) */
+}
+int portChapterActive(void) {
+    return 0; /* (nor chapter select) */
+}
 void portDirectorsCutSetup(const char* map, void** data, unsigned int* size) {
     (void)map;
     (void)data;
@@ -628,8 +634,9 @@ int portBossFxProject(const float p[3], float out[2]) {
     (void)p, (void)out;
     return 0;
 }
-void portPm64BossNoteDrawn(const struct BattleUnit* unit, float lo, float hi) {
-    (void)unit, (void)lo, (void)hi;
+void portPm64BossNoteDrawn(const struct BattleUnit* unit, float lo, float hi, const struct Pm64Shape* shape,
+                           float perPx, float baseY) {
+    (void)unit, (void)lo, (void)hi, (void)shape, (void)perPx, (void)baseY;
 }
 int portPm64BossFx(const struct BattleUnit* unit, int* glow, float from[3], float to[3], int* age) {
     (void)unit;

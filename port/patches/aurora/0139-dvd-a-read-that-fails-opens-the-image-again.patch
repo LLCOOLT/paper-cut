@@ -1,0 +1,343 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: LLCOOLT <114613597+LLCOOLT@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 02:00:00 -0500
+Subject: [PATCH] dvd: a read that fails is made again, the disc image opened again
+
+A drive that went away and came back (a card, USB, a network folder) left its stream dead, and every read after it
+failed for good.
+
+---
+ lib/dolphin/dvd/dvd.cpp | 223 ++++++++++++++++++++++++++++++++++++++++--------
+ 1 file changed, 182 insertions(+), 41 deletions(-)
+
+diff --git a/lib/dolphin/dvd/dvd.cpp b/lib/dolphin/dvd/dvd.cpp
+--- a/lib/dolphin/dvd/dvd.cpp
++++ b/lib/dolphin/dvd/dvd.cpp
+@@ -8,6 +8,7 @@
+ #include <tracy/Tracy.hpp>
+ 
+ #include <atomic>
++#include <chrono>
+ #include <condition_variable>
+ #include <cstddef>
+ #include <cstdint>
+@@ -61,19 +62,54 @@
+   virtual ~CommandDataBase() = default;
+   virtual int64_t read(uint8_t *buf, size_t len) = 0;
+   virtual int64_t seek(int64_t offset, int32_t whence) = 0;
++  // after a read that failed: what it reads from opened again; false: it can't be
++  virtual bool reopen() { return false; }
+ };
++
++// The disc image's path (aurora_dvd_open's; empty for a host's own stream), to open it again: a drive that went away and
++// came back (a card, USB, a network folder) leaves the old stream dead for good.
++std::string s_imagePath;
++// A read of the image failed: nothing more is read through nod until the image is opened again. (It keeps the name of the
++// block before over a buffer the failed read may have written part of, so a later read could give wrong bytes.)
++std::atomic<bool> s_imageStale = false;
++// The same for a read that nod made ahead by itself, whose failure it keeps to itself: opened again before the next read.
++std::atomic<bool> s_streamFailed = false;
++// $AURORA_DVD_DIES=<part of a path> (tests): as the first file with it in its path is opened, the image's drive goes away
++// and comes back: the stream read until then is dead, one opened after it is whole.
++std::atomic<SDL_IOStream*> s_imageIo = nullptr;
++std::atomic<SDL_IOStream*> s_deadIo = nullptr;
++
++class CommandDataNod;
++bool reopenImage();
++std::mutex s_nodFilesLock;
++std::vector<CommandDataNod*> s_nodFiles; // every one there is
+ 
+ class CommandDataNod final : public CommandDataBase {
+ public:
+   NodHandle* handle;
+-  explicit CommandDataNod(NodHandle* nod_handle) : handle(nod_handle) { }
++  s32 entryNum; // on the image; -1: the whole disc
++  CommandDataNod(NodHandle* nod_handle, s32 entry) : handle(nod_handle), entryNum(entry) {
++    std::lock_guard lock{s_nodFilesLock};
++    s_nodFiles.push_back(this);
++  }
+   ~CommandDataNod() override {
++    std::lock_guard lock{s_nodFilesLock};
++    std::erase(s_nodFiles, this);
+     nod_free(handle);
+   }
+ 
+   int64_t read(uint8_t* buf, size_t len) override {
+-    return nod_read(handle, buf, len);
+-  }
++    if (s_imageStale) {
++      return -1;
++    }
++    const int64_t result = nod_read(handle, buf, len);
++    if (result < 0 && !s_imagePath.empty()) {
++      s_imageStale = true;
++    }
++    return result;
++  }
++
++  bool reopen() override { return reopenImage(); }
+ 
+   int64_t seek(int64_t offset, int32_t whence) override {
+     return nod_seek(handle, offset, whence);
+@@ -114,6 +150,9 @@
+   s_currentDir = 0;
+   s_currentPath = "/";
+   s_diskID = {};
++  s_imagePath.clear();
++  s_imageStale = false;
++  s_streamFailed = false;
+   s_initialized = false;
+ }
+ 
+@@ -143,9 +182,13 @@
+ 
+   size_t total = 0;
+   auto* dst = static_cast<uint8_t*>(out);
++  const bool dead = io == s_deadIo;
+   while (total < len) {
+-    const size_t read = SDL_ReadIO(io, dst + total, len - total);
++    const size_t read = dead ? 0 : SDL_ReadIO(io, dst + total, len - total);
+     if (read == 0) {
++      if (dead || SDL_GetIOStatus(io) == SDL_IO_STATUS_ERROR) {
++        s_streamFailed = true;
++      }
+       break;
+     }
+     total += read;
+@@ -168,7 +211,98 @@
+   if (io == nullptr) {
+     return;
+   }
++  if (io == s_deadIo) {
++    s_deadIo = nullptr; // (its address can be the next stream's)
++  }
+   SDL_CloseIO(io);
++}
++
++bool openNodStream(const NodDiscStream& stream, NodHandle** disc, NodHandle** partition) {
++  const NodDiscOptions options{
++#if defined(__EMSCRIPTEN__) && !defined(__EMSCRIPTEN_PTHREADS__)
++      .preloader_threads = 0, // one thread (the browser)
++#else
++      .preloader_threads = 1,
++#endif
++  };
++  *disc = *partition = nullptr;
++  if (nod_disc_open_stream(&stream, &options, disc) != NOD_RESULT_OK || *disc == nullptr) {
++    return false;
++  }
++  if (nod_disc_open_partition_kind(*disc, NOD_PARTITION_KIND_DATA, nullptr, partition) != NOD_RESULT_OK ||
++      *partition == nullptr) {
++    nod_free(*disc);
++    *disc = nullptr;
++    return false;
++  }
++  return true;
++}
++
++bool openImagePath(const char* path, NodHandle** disc, NodHandle** partition) {
++  SDL_IOStream* io = SDL_IOFromFile(path, "rb");
++  if (io == nullptr) {
++    return false;
++  }
++  s_imageIo = io;
++  const NodDiscStream stream{
++      .user_data = io,
++      .read_at = sdlStreamReadAt,
++      .stream_len = sdlStreamLen,
++      .close = sdlStreamClose,
++  };
++  return openNodStream(stream, disc, partition);
++}
++
++// The image opened again under every file open on it (the worker's, between two reads): the same game's, with every one
++// of them, or nothing changes. A drive that isn't there is asked twice a second at most: each ask can take its time.
++bool reopenImage() {
++  using namespace std::chrono_literals;
++  static std::chrono::steady_clock::time_point s_failedAt{};
++  if (s_imagePath.empty() || (s_failedAt != std::chrono::steady_clock::time_point{} &&
++                              std::chrono::steady_clock::now() - s_failedAt < 500ms)) {
++    return false;
++  }
++  NodHandle* disc = nullptr;
++  NodHandle* partition = nullptr;
++  bool ok = openImagePath(s_imagePath.c_str(), &disc, &partition);
++  if (ok) {
++    NodDiscHeader header{};
++    ok = nod_disc_header(disc, &header) == NOD_RESULT_OK &&
++         std::memcmp(header.game_id, s_diskID.gameName, sizeof(s_diskID.gameName)) == 0 &&
++         header.disc_version == s_diskID.gameVersion;
++    std::scoped_lock lock{s_fstLock, s_nodFilesLock};
++    std::vector<NodHandle*> fresh;
++    for (size_t i = 0; ok && i < s_nodFiles.size(); ++i) {
++      NodHandle* handle = disc;
++      if (s_nodFiles[i]->entryNum >= 0) {
++        handle = nullptr;
++        ok = nod_partition_open_file(partition, s_nodFiles[i]->entryNum, &handle) == NOD_RESULT_OK && handle != nullptr;
++      }
++      fresh.push_back(handle);
++    }
++    if (ok) {
++      for (size_t i = 0; i < fresh.size(); ++i) {
++        std::swap(s_nodFiles[i]->handle, fresh[i]);
++      }
++      std::swap(s_partition, partition);
++      s_imageStale = false;
++      s_streamFailed = false;
++    }
++    // (the files first, then the partition, then the disc)
++    NodHandle* whole = disc;
++    for (size_t i = 0; i < fresh.size(); ++i) {
++      if (s_nodFiles[i]->entryNum < 0) {
++        whole = fresh[i];
++      } else if (fresh[i] != nullptr) {
++        nod_free(fresh[i]);
++      }
++    }
++    nod_free(partition);
++    nod_free(whole);
++  }
++  s_failedAt = ok ? std::chrono::steady_clock::time_point{} : std::chrono::steady_clock::now();
++  Log.warn("a read of the disc image failed: {}", ok ? "the image opened again" : "it can't be opened again now");
++  return ok;
+ }
+ 
+ bool nameEqualsIgnoreCase(const std::string& lhs, const char* rhs, size_t rhsLen) {
+@@ -227,7 +361,7 @@
+   return out;
+ }
+ 
+-s32 readFromHandle(CommandDataBase* handle, void* out, s32 length, s32 offset, u32* transferredOut) {
++s32 readOnce(CommandDataBase* handle, void* out, s32 length, s32 offset, u32* transferredOut) {
+   if (transferredOut != nullptr) {
+     *transferredOut = 0;
+   }
+@@ -260,6 +394,25 @@
+     *transferredOut = static_cast<u32>(totalRead);
+   }
+   return totalRead;
++}
++
++// A read that fails is made again, what it reads from opened again: at once, then after a moment.
++s32 readFromHandle(CommandDataBase* handle, void* out, s32 length, s32 offset, u32* transferredOut) {
++  if (handle != nullptr && s_streamFailed) {
++    handle->reopen();
++  }
++  for (int tries = 0;; ++tries) {
++    const s32 result = readOnce(handle, out, length, offset, transferredOut);
++    if (result >= 0 || tries == 2 || handle == nullptr || out == nullptr || length < 0 || offset < 0) {
++      return result;
++    }
++    if (tries == 1) {
++      std::this_thread::sleep_for(std::chrono::milliseconds{250});
++    }
++    if (!handle->reopen()) {
++      return result;
++    }
++  }
+ }
+ 
+ template <typename T>
+@@ -663,28 +816,22 @@
+ 
+ extern "C" {
+ 
+-static bool open_nod_stream(const NodDiscStream& stream);
++static bool open_disc(bool opened, NodHandle* discHandle, NodHandle* partition);
+ 
+ bool aurora_dvd_open(const char* disc_path) {
+   if (disc_path == nullptr) {
+     return false;
+   }
+ 
++  const std::string path = disc_path;
+   s_worker.stop();
+   clearState();
+ 
+-  SDL_IOStream* io = SDL_IOFromFile(disc_path, "rb");
+-  if (io == nullptr) {
+-    return false;
+-  }
+-
+-  const NodDiscStream stream{
+-      .user_data = io,
+-      .read_at = sdlStreamReadAt,
+-      .stream_len = sdlStreamLen,
+-      .close = sdlStreamClose,
+-  };
+-  return open_nod_stream(stream);
++  NodHandle* disc;
++  NodHandle* partition;
++  const bool opened = openImagePath(path.c_str(), &disc, &partition);
++  s_imagePath = path;
++  return open_disc(opened, disc, partition);
+ }
+ 
+ bool aurora_dvd_open_stream(const AuroraDvdStream* source) {
+@@ -701,32 +848,20 @@
+       .stream_len = source->length,
+       .close = source->close,
+   };
+-  return open_nod_stream(stream);
+-}
+-
+-static bool open_nod_stream(const NodDiscStream& stream) {
+-  const NodDiscOptions options{
+-#if defined(__EMSCRIPTEN__) && !defined(__EMSCRIPTEN_PTHREADS__)
+-      .preloader_threads = 0, // one thread (the browser)
+-#else
+-      .preloader_threads = 1,
+-#endif
+-  };
+-
+-  NodHandle* discHandle;
+-  NodResult result = nod_disc_open_stream(&stream, &options, &discHandle);
+-  if (result != NOD_RESULT_OK || discHandle == nullptr) {
++  NodHandle* disc;
++  NodHandle* partition;
++  const bool opened = openNodStream(stream, &disc, &partition);
++  return open_disc(opened, disc, partition);
++}
++
++static bool open_disc(bool opened, NodHandle* discHandle, NodHandle* partition) {
++  if (!opened) {
+     clearState();
+     return false;
+   }
+ 
+-  s_disc = new CommandDataNod(discHandle);
+-
+-  result = nod_disc_open_partition_kind(s_disc->handle, NOD_PARTITION_KIND_DATA, nullptr, &s_partition);
+-  if (result != NOD_RESULT_OK || s_partition == nullptr) {
+-    clearState();
+-    return false;
+-  }
++  s_disc = new CommandDataNod(discHandle, -1);
++  s_partition = partition;
+ 
+   NodDiscHeader header{};
+   if (nod_disc_header(s_disc->handle, &header) == NOD_RESULT_OK) {
+@@ -1138,13 +1273,19 @@
+ 
+     fileInfo->auroraHandle = new CommandDataOverlay(handle);
+   } else {
++    static const char* const dies = SDL_getenv("AURORA_DVD_DIES");
++    if (static bool once = false;
++        dies != nullptr && !once && build_path(fstIndex).find(dies) != std::string::npos) {
++      once = true;
++      s_deadIo = s_imageIo.load();
++    }
+     NodHandle* handle = nullptr;
+     NodResult result = nod_partition_open_file(s_partition, entry.origEntryNum, &handle);
+     if (result != NOD_RESULT_OK || handle == nullptr) {
+       return FALSE;
+     }
+ 
+-    fileInfo->auroraHandle = new CommandDataNod(handle);
++    fileInfo->auroraHandle = new CommandDataNod(handle, entry.origEntryNum);
+   }
+ 
+   s_openFiles[fileInfo] = {fileInfo->auroraHandle, entrynum};
+-- 
+2.50.0
+

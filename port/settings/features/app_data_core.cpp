@@ -446,6 +446,8 @@ bool rollForward(const Places& p, std::string& done) {
       std::error_code ec;
       fs::remove(fs::path(j), ec);
     }
+  } else if (isFile(j)) {
+    ok = false; // (there, and not to be read now: what it is to put in place stays where it is)
   }
   if (ok && !isFile(p.work + "/import.txt")) { // (an import waiting for this start keeps its checked files)
     dropStaging(p);

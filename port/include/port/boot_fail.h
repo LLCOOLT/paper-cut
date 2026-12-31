@@ -11,6 +11,9 @@
  *     "<exe> --boot-fail crash <pid>", which shows the message box (no GPU: the system's own box);
  *   - a graphics API that stays starting (gpu_start.h's two stretches) for 60 s ($TTYD_BOOT_STALL_SECS; never
  *     under $TTYD_FAST unless that is set) starts the helper with "stall", the game left as it is;
+ *   - a start that takes that long in all for any other reason (its stages: PORT_START_* below) starts it with
+ *     "slow<stage>", once: the box says which stage it is at, and the start goes on ($TTYD_START_HOLD=<stage>:<s>,
+ *     tests: held there that long). No boot_fail.txt: a start that ends well offers nothing at the next;
  *   - no graphics device at all (Aurora's exit_without_graphics, seen in the log callback) shows it in the game's
  *     own process ("nodevice"), then ends as Aurora would;
  *   - Paper Cut.exe (Windows), after every graphics API ended the game while it started, runs
@@ -41,6 +44,21 @@ void portCrashBootBegin(void);
 void portCrashBootDone(void);
 /* still before the first frame */
 int portCrashBooting(void);
+
+/* The stages before the first frame, as the player reads them ("Paper Cut is still starting, after 60 seconds:
+ * reading your games."; the report's "stage:" line, in English). Each is named as it begins (portStartupNext,
+ * port/include/port/startup_stage.h). */
+enum { PORT_START_NONE, PORT_START_SETTINGS, PORT_START_GRAPHICS, PORT_START_CONTROLLERS, PORT_START_WINDOW,
+       PORT_START_GAMES, PORT_START_COUNT };
+#define PORT_START_NAMES                                                                                               \
+    {NULL, "reading your settings", "starting the graphics", "looking for controllers", "opening the window",          \
+     "reading your games"}
+/* the stage under way now; 0: the time doesn't count (a box waits for the player). The one before it is returned, to
+ * put back */
+int portCrashBootStage(int stage);
+/* the window is hidden (1) or there again (0): no first frame can come meanwhile, so nothing counts */
+void portCrashBootAway(int away);
+const char* portBootStageName(int stage);
 
 /* the helper's work (main_aurora.c's --boot-fail <kind> [pid], or in-process for "nodevice"): the box and what
  * the player picks; returns the exit code */

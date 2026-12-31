@@ -27,6 +27,7 @@ import android.widget.TextView;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -63,6 +64,9 @@ public class MoveImportActivity extends Activity {
     private ProgressBar progress;
     private LinearLayout buttons;
     private String from, fromPackage, fromName;
+    private int lang; // (the player's language as this screen opened: the move brings other settings)
+
+    private String w(int which, Object... with) { return MoveWords.of(lang, which, with); }
 
     static String nameOf(String from) { return "Paper Cut (" + from.toUpperCase(Locale.ROOT) + ")"; }
 
@@ -84,20 +88,19 @@ public class MoveImportActivity extends Activity {
         }
         fromPackage = packageOf(this, from);
         fromName = nameOf(from);
+        lang = PrepareActivity.language(this);
         build();
         // (another app may start this: only the bridge, signed with this app's key, or this app goes on)
         String caller = getCallingPackage();
         if (caller != null && !caller.equals(getPackageName())
                 && getPackageManager().checkSignatures(caller, getPackageName()) != PackageManager.SIGNATURE_MATCH) {
-            say("Not allowed", "Only Paper Cut's own apps can start a move.", null);
+            say(w(MoveWords.NOT_ALLOWED), w(MoveWords.OWN_APPS), null);
             return;
         }
         keepDiscAccess(getIntent());
-        say("Move from " + fromName, "Your saves, settings and the rest of " + fromName + "'s folder are copied "
-                + "into this app and checked before anything here changes. Nothing in " + fromName
-                + " is changed or removed.", null);
-        addButton("Start the move", v -> start());
-        addButton("Cancel", v -> finish());
+        say(w(MoveWords.FROM_HEAD, fromName), w(MoveWords.FROM, fromName), null);
+        addButton(w(MoveWords.START), v -> start());
+        addButton(w(MoveWords.CANCEL), v -> finish());
     }
 
     // --- the screen ---
@@ -152,10 +155,18 @@ public class MoveImportActivity extends Activity {
         });
     }
 
-    /** The player's answer to a question on the move's thread: the index of the button pressed. */
+    private volatile CountDownLatch asked; // the question that stands
+    private volatile boolean gone;         // this screen is: nobody sees or answers anything here any more
+
+    /** The player's answer to a question on the move's thread: the index of the button pressed; -1 when the screen has
+     * gone, which every caller takes for Cancel. */
     private int ask(String head, String text, String... choices) {
         final int[] answer = {-1};
         final CountDownLatch done = new CountDownLatch(1);
+        asked = done;
+        if (gone) { // (looked at after the line above, as onDestroy goes the other way round: one of them sees the other)
+            return -1;
+        }
         say(head, text, null);
         for (int i = 0; i < choices.length; i++) {
             final int k = i;
@@ -170,6 +181,19 @@ public class MoveImportActivity extends Activity {
             return -1;
         }
         return answer[0];
+    }
+
+    /** Swiped away in the recent apps, or made anew by Android: the move ends as with Cancel, nothing changed. Its thread
+     * went on waiting for a button of a screen that was gone, with the lock held and the files staged, so no start of
+     * Paper Cut got past "A move isn't finished" and no other move began, until this process ended. */
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        gone = true;
+        CountDownLatch question = asked;
+        if (question != null) {
+            question.countDown();
+        }
     }
 
     @Override
@@ -243,7 +267,7 @@ public class MoveImportActivity extends Activity {
     private void run() {
         try (AppData.Lock lock = AppData.lock(this, false)) {
             if (lock == null) {
-                fail("Another move or restore is running. Try again in a moment.");
+                fail(w(MoveWords.RUNNING));
                 return;
             }
             AppData.rollForward(this);
@@ -252,16 +276,15 @@ public class MoveImportActivity extends Activity {
             Log.e(TAG, "move: failed", t);
             AppData.deleteTree(AppData.stagingFor(this, "files"));
             AppData.deleteTree(AppData.stagingFor(this, "external"));
-            fail("Something went wrong (" + t.getMessage() + ").");
+            fail(w(MoveWords.WRONG, t.getMessage()));
         } finally {
             busy = false;
         }
     }
 
     private void fail(String why) {
-        say("Nothing was moved", why + "\n\nNothing in this app or in " + (fromName != null ? fromName : "the old app")
-                + " was changed.", null);
-        addButton("Close", v -> finish());
+        say(w(MoveWords.NOTHING), why + "\n\n" + w(MoveWords.UNCHANGED, fromName), null);
+        addButton(w(MoveWords.CLOSE), v -> finish());
     }
 
     private Uri providerUri(String path) { return Uri.parse("content://" + fromPackage + ".move/" + path); }
@@ -303,15 +326,14 @@ public class MoveImportActivity extends Activity {
     }
 
     private void moveLocked() throws Exception {
-        say("Reading " + fromName + "'s files", "Making the list of files and their checksums...", 0);
+        say(w(MoveWords.READING, fromName), w(MoveWords.LISTING), 0);
         List<Entry> entries = readManifest();
         if (entries == null) {
-            fail("Couldn't read " + fromName + "'s files. Is it the version that moves your files (its name "
-                    + "has \"move-from-" + from + "\")?");
+            fail(w(MoveWords.UNREAD, fromName, "move-from-" + from));
             return;
         }
         if (entries.isEmpty()) {
-            fail(fromName + " has no saves or settings to move.");
+            fail(w(MoveWords.NONE, fromName));
             return;
         }
         // room: each data folder's staging beside it (a disc image is the big one; it can stay behind)
@@ -338,16 +360,13 @@ public class MoveImportActivity extends Activity {
             long withoutDisc = needFiles + needExt - discBytes;
             boolean fitsWithout = discBytes > 0 && freeFiles >= withoutDisc + backupNeed + margin;
             if (!fitsWithout) {
-                fail("There isn't enough free space on this device for the move ("
-                        + ((needFiles + needExt + backupNeed + margin) >> 20) + " MB needed). Free some space and "
-                        + "try again.");
+                fail(w(MoveWords.FULL, (needFiles + needExt + backupNeed + margin) >> 20));
                 return;
             }
-            int a = ask("Not enough room for the disc image", "The disc image (" + (discBytes >> 20) + " MB) doesn't "
-                    + "fit beside the copy. Move everything else and link your disc again in Paper Cut afterwards?",
-                    "Move without the disc image", "Cancel");
+            int a = ask(w(MoveWords.DISC_HEAD), w(MoveWords.DISC, discBytes >> 20), w(MoveWords.NO_DISC),
+                    w(MoveWords.CANCEL));
             if (a != 0) {
-                fail("You cancelled the move.");
+                fail(w(MoveWords.CANCELLED));
                 return;
             }
             skipDiscs = true;
@@ -367,7 +386,7 @@ public class MoveImportActivity extends Activity {
             }
             File stage = AppData.stagingFor(this, e.root), base = AppData.rootDir(this, e.root);
             if (stage == null || base == null) {
-                fail("This app's external files folder isn't available right now.");
+                fail(w(MoveWords.NO_FOLDER));
                 return;
             }
             // a disc image where this app already has one by that name (both apps' disc.iso): it arrives beside it
@@ -397,42 +416,44 @@ public class MoveImportActivity extends Activity {
             String got;
             try (ParcelFileDescriptor pfd = getContentResolver().openFileDescriptor(
                          providerUri("file/" + e.root + "/" + Uri.encode(e.path, "/")), "r");
-                 InputStream in = new FileInputStream(pfd.getFileDescriptor());
+                 InputStream in = new FileInputStream(pfd.getFileDescriptor()) {
+                     @Override
+                     public int read(byte[] b) throws IOException {
+                         if (gone) { // (Android may stop a process with no screen half way, for as long as it likes)
+                             throw new IOException("the move's screen was closed");
+                         }
+                         return super.read(b);
+                     }
+                 };
                  FileOutputStream os = new FileOutputStream(out)) {
                 got = AppData.sha256(in, os);
                 os.getFD().sync();
             } catch (Exception ex) {
                 cleanStaging();
-                fail("Copying " + e.path + " failed (" + ex.getMessage() + ").");
+                fail(w(MoveWords.COPY_FAILED, e.path, ex.getMessage()));
                 return;
             }
             if (out.length() != e.size || !got.equals(e.sha256)) {
                 cleanStaging();
-                fail(e.path + " didn't arrive whole (its checksum differs).");
+                fail(w(MoveWords.NOT_WHOLE, e.path));
                 return;
             }
             String bad = AppData.checkContent(e.path, out);
             if (bad != null) {
                 cleanStaging();
-                fail("A file to move doesn't look right: " + bad + ".");
+                Log.w(TAG, "move: " + bad);
+                fail(w(MoveWords.NOT_RIGHT, e.path));
                 return;
             }
             out.setLastModified(e.mtime);
             staged.add(new String[] {out.getPath(), there.getPath(), e.root + "/" + dest});
             done += e.size;
-            say("Copying", e.path, total > 0 ? (int) (done * 100 / total) : 100);
+            say(w(MoveWords.COPYING), e.path, total > 0 ? (int) (done * 100 / total) : 100);
         }
         rewritePaths(staged);
         // the game closed: its files mustn't change while they are compared and replaced
-        if (gameRunning()) {
-            int a = ask("Paper Cut is open", "Paper Cut closes for the move (anything not saved in the game is lost: "
-                    + "save first). It opens again afterwards.", "Close it and go on", "Cancel");
-            if (a != 0) {
-                cleanStaging();
-                fail("You cancelled the move.");
-                return;
-            }
-            killGame();
+        if (!closeGame()) {
+            return;
         }
         // what both apps have
         List<String[]> moves = new ArrayList<>(), conflicts = new ArrayList<>();
@@ -453,42 +474,46 @@ public class MoveImportActivity extends Activity {
             for (int i = 0; i < conflicts.size() && i < 8; i++) {
                 File have = new File(conflicts.get(i)[1]), moved = new File(conflicts.get(i)[0]);
                 names.append("\n- ").append(conflicts.get(i)[2].replaceFirst("^files/", ""))
-                        .append(have.lastModified() > moved.lastModified() ? " (this app's is newer)"
-                                : " (" + fromName + "'s is newer)");
+                        .append(' ').append(have.lastModified() > moved.lastModified() ? w(MoveWords.HERE_NEWER)
+                                : w(MoveWords.THERE_NEWER, fromName));
             }
             if (conflicts.size() > 8) {
-                names.append("\n- and ").append(conflicts.size() - 8).append(" more");
+                names.append("\n- ").append(w(MoveWords.MORE, conflicts.size() - 8));
             }
-            int a = ask("Both apps have these files", "These files are in both apps and differ:" + names
-                    + "\n\nWhichever you don't pick is kept in a backup (Settings > Saves > Backups of everything), "
-                    + "so nothing is lost.",
-                    "Use " + fromName + "'s", "Keep this app's", "Cancel");
+            int a = ask(w(MoveWords.BOTH_HEAD), w(MoveWords.BOTH) + names + "\n\n" + w(MoveWords.KEPT),
+                    w(MoveWords.USE, fromName), w(MoveWords.KEEP), w(MoveWords.CANCEL));
             if (a == 2 || a < 0) {
                 cleanStaging();
-                fail("You cancelled the move.");
+                fail(w(MoveWords.CANCELLED));
                 return;
             }
             useMoved = a == 0;
         }
-        say("Making a backup", "A backup of this app's saves and settings as they are now...", null);
+        // (opened again while the question stood: a game running now would write its saves and settings over the moved
+        // ones. AppData.atStart lets none start since the copy began, and one that waits there is none; before the
+        // backup, which has its last save then)
+        if (!closeGame()) {
+            return;
+        }
+        say(w(MoveWords.BACKUP_HEAD), w(MoveWords.BACKUP), null);
         AppData.BackupResult b = AppData.backup(this, "before-move-from-" + from);
         if (b.zip == null) {
             cleanStaging();
-            fail("The backup that comes first couldn't be made: " + b.error + ".");
+            Log.w(TAG, "move: " + b.error);
+            fail(w(MoveWords.NO_BACKUP));
             return;
         }
         if (useMoved) {
             moves.addAll(conflicts);
         } else if (!conflicts.isEmpty() && !keepAside(conflicts)) {
             cleanStaging();
-            fail("The files not used couldn't be kept in a backup.");
+            fail(w(MoveWords.NOT_KEPT));
             return;
         }
         String text = System.currentTimeMillis() + " " + staged.size(); // (every file checked, as the done screen says)
         if (!AppData.commit(this, moves, "move from " + from, marker(this, from), text)) {
-            say("The move didn't finish", "It finishes when Paper Cut next starts. Your saves are safe: "
-                    + b.zip.getName() + " has everything from before.", null);
-            addButton("Close", v -> finish());
+            say(w(MoveWords.UNFINISHED), w(MoveWords.FINISHES, b.zip.getName()), null);
+            addButton(w(MoveWords.CLOSE), v -> finish());
             return;
         }
         GameLibrary.choose(this, from); // (the next start plays the release the player came from)
@@ -498,19 +523,38 @@ public class MoveImportActivity extends Activity {
         result.putExtra(EXTRA_VERIFIED, true);
         result.putExtra(EXTRA_FILES, staged.size());
         setResult(RESULT_OK, result);
-        say("Moved", "Your " + fromName + " saves and settings are in Paper Cut now (" + staged.size()
-                + " files, each checked). Open Paper Cut and play once to see them."
-                + (refused.isEmpty() ? "" : "\n\nAndroid didn't let this app read a folder linked in " + fromName + " ("
-                + String.join(", ", refused) + "). Pick it again in Paper Cut, under Your games.")
-                + (left.isEmpty() ? "" : "\n\n" + AppData.leftOut(left)) + "\n\nKeep " + fromName
-                + " installed until you have: uninstalling it deletes its copy.", null);
-        addButton("Open Paper Cut", v -> {
+        say(w(MoveWords.MOVED), w(MoveWords.MOVED_HERE, fromName, staged.size())
+                + (refused.isEmpty() ? "" : "\n\n" + w(MoveWords.REFUSED, fromName, String.join(", ", refused)))
+                + (left.isEmpty() ? "" : "\n\n" + w(MoveWords.LEFT, someOf(left)))
+                + "\n\n" + w(MoveWords.KEEP_OLD, fromName), null);
+        addButton(w(MoveWords.OPEN), v -> {
             Intent start = new Intent(this, PrepareActivity.class);
             start.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
             startActivity(start);
             finish();
         });
-        addButton("Back to " + fromName, v -> finish());
+        addButton(w(MoveWords.BACK, fromName), v -> finish());
+    }
+
+    /** the first eight of those names, and how many more */
+    private String someOf(List<String> names) {
+        return String.join(", ", names.subList(0, Math.min(8, names.size()))).replaceAll("\\p{Cntrl}", " ")
+                + (names.size() > 8 ? ", " + w(MoveWords.MORE, names.size() - 8) : "");
+    }
+
+    /** The game closed if it is open, asked first; false when the player cancelled (the move ended, and said so). */
+    private boolean closeGame() {
+        if (!gone && !gameRunning()) {
+            return true;
+        }
+        int a = ask(w(MoveWords.GAME_OPEN), w(MoveWords.CLOSES), w(MoveWords.GO_ON), w(MoveWords.CANCEL));
+        if (a != 0) {
+            cleanStaging();
+            fail(w(MoveWords.CANCELLED));
+            return false;
+        }
+        killGame();
+        return true;
     }
 
     private void cleanStaging() {
@@ -596,7 +640,8 @@ public class MoveImportActivity extends Activity {
         List<ActivityManager.RunningAppProcessInfo> procs = am != null ? am.getRunningAppProcesses() : null;
         if (procs != null) {
             for (ActivityManager.RunningAppProcessInfo p : procs) {
-                if (p.processName.equals(getPackageName()) && p.pid != Process.myPid()) {
+                if (p.processName.equals(getPackageName()) && p.pid != Process.myPid()
+                        && !AppData.startWaits(this, p.pid)) { // (it waits for this move: no game, nothing to lose)
                     return true;
                 }
             }

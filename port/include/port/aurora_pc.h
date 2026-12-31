@@ -9,6 +9,7 @@ extern "C" {
 
 /* Pump Aurora events until a new frame can be started (exits on quit). */
 void portAuroraBeginFrame(void);
+void portAuroraEndFrame(void); /* its end: aurora_end_frame, and known to be so (vi_aurora.c) */
 /* Open the user's disc (port/src/aurora/disc_aurora.c): the argument,
  * $TTYD_DISC, or the launcher (the last disc chosen, or the file dialog,
  * with $TTYD_NO_LAUNCHER). 0 if there is none. */
@@ -23,6 +24,10 @@ const struct PortVersionInfo* portAuroraProbeDisc(const char* path);
 /* The same, and the disc's banner (its opening.bnr, the picture a GameCube's menu shows for it) as
  * 96x32 RGBA8 into banner (96 * 32 * 4 bytes), *hasBanner 1 if it has one. */
 const struct PortVersionInfo* portAuroraProbeDiscBanner(const char* path, unsigned char* banner, int* hasBanner);
+/* The same; *cut 1 (and NULL) when it is the game's and the image ends before its files do (port/include/port/
+ * disc_image.h): a copy that stopped early, which would play until the first file past the cut */
+const struct PortVersionInfo* portAuroraProbeDiscWhole(const char* path, unsigned char* banner, int* hasBanner,
+                                                       int* cut);
 /* 1 if Aurora's disc reader opens the image at path at all (any GameCube disc, opened and closed): Add a game tells
  * a damaged or half-copied image from another game's this way */
 int portAuroraDiscOpens(const char* path);
@@ -85,6 +90,11 @@ void portPipelineWarmupWait(void);
  * any key, click, tap or button was pressed this frame */
 void portPreparingStageDraw(float seconds, const char* line, int percent);
 int portPreparingSkipPressed(void);
+/* The same stage over work that stays on the game's thread, before its first frame (the pictures made from the disc,
+ * art_recipes_aurora.c): called before each of total steps (done: 0 first) and once more with done == total. It draws a
+ * frame once the work has taken a quarter of a second, ten a second at most, so the window says what it is at and
+ * answers. Nothing in scripted runs, unless $TTYD_WARMUP=1. */
+void portPreparingWork(int done, int total);
 /* A wait inside a game frame (its Aurora frame open), on the same "Preparing graphics" stage: ready(ms) waits up
  * to ms and returns nonzero once done (its value is returned: 1 ready, < 0 failed). Nothing is shown when it is
  * done within showAfterMs; after that the stage is presented frame by frame (the window keeps drawing and

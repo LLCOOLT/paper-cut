@@ -8,6 +8,8 @@ extern "C" {
 #endif
 
 void portStartupStage(const char* what);
+/* the stage that begins now (PORT_START_*, port/include/port/boot_fail.h): what a start that takes long is said to be at */
+void portStartupNext(int stage);
 /* a step inside one (the launcher's own) that took ms: "[startup] <what>: <ms> ms" */
 void portStartupNote(const char* what, unsigned long long ms);
 

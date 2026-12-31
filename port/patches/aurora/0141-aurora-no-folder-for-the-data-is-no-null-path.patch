@@ -1,0 +1,31 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: LLCOOLT <114613597+LLCOOLT@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 02:00:00 -0500
+Subject: [PATCH] aurora: no folder for the application's data is no null path
+
+SDL_GetPrefPath's answer was taken as it came: with no home folder, or one that can't be written to, a string was made
+of a null pointer as the caches and the menus' context were set up, and the program ended there.
+
+---
+ lib/aurora.cpp | 7 +++++++
+ 1 file changed, 7 insertions(+)
+
+diff --git a/lib/aurora.cpp b/lib/aurora.cpp
+--- a/lib/aurora.cpp
++++ b/lib/aurora.cpp
+@@ -172,6 +172,13 @@ AuroraInfo initialize(int argc, char* argv[], const AuroraConfig& config) noexce
+   } else {
+     g_config.cachePath = strdup(g_config.cachePath);
+   }
++  // SDL_GetPrefPath fails where the system has no folder for apps, or can't make it (no home, a full disk): strings and
++  // paths are made of both from here on, so the current folder then, never a null pointer
++  if (g_config.userPath == nullptr || g_config.cachePath == nullptr) {
++    Log.warn("No folder for the application's data: {}", SDL_GetError());
++    g_config.userPath = g_config.userPath != nullptr ? g_config.userPath : ".";
++    g_config.cachePath = g_config.cachePath != nullptr ? g_config.cachePath : ".";
++  }
+   if (g_config.resourcesPath == nullptr) {
+     g_config.resourcesPath = SDL_GetBasePath();
+   } else {
+-- 
+2.51.0

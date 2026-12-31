@@ -21,7 +21,8 @@
  *
  * The same undrawn frames keep the game's speed when the GPU falls behind
  * ("keep_game_speed", vi_aurora.c portPacingBehind): a frame already due on
- * screen when it starts runs undrawn, a few in a row at most; and
+ * screen when it starts runs undrawn, a few in a row at most, online and in
+ * a shared battle too (portPacingSharedBehind); and
  * fast-forward's when the screen holds its frames to the display's rate
  * (portPacingFastBehind, GitHub #63). */
 #include <aurora/aurora.h>
@@ -79,15 +80,17 @@ static void update(void) {
     const Uint64 now = SDL_GetTicks();
     /* a hot phone (port/thermal.h): its step 2 is the saver's; any change applies the display settings again */
     const int hotChanged = portThermalPoll();
+    /* (and a phone's or tablet's screen of another size: its resolution goes by it) */
+    const int screenChanged = portPhoneScreenChanged();
     int saving;
-    if (now < sNext && !hotChanged) {
+    if (now < sNext && !hotChanged && !screenChanged) {
         return;
     }
     if (now >= sNext) {
         sNext = now + CHECK_MS;
     }
     saving = *mode() == 2 || (*mode() == 1 && onBattery()) || portThermalStep() >= PORT_THERMAL_STEP_SAVER;
-    if (saving != sSaving || hotChanged) {
+    if (saving != sSaving || hotChanged || screenChanged) {
         if (saving != sSaving) {
             printf("[battery] saver %s\n", saving ? "on" : "off");
             fflush(stdout);
@@ -168,6 +171,9 @@ int portBatterySkipDraw(void) {
     }
     if (!skip && portPacingFastBehind(sSinceDrawn)) {
         skip = 1; /* fast-forward held back by the screen: the game frames keep the clock's pace (vi_aurora.c) */
+    }
+    if (!skip && portPacingSharedBehind(sSinceDrawn)) {
+        skip = 1; /* a shared battle on a slow screen or graphics card, or its missed steps: the same (vi_aurora.c) */
     }
     if (sGridTest < 0) {
         const char* v = getenv("TTYD_TEST_GRID_UNDRAWN"); /* (tests: on in $TTYD_FAST's lockstep too) */

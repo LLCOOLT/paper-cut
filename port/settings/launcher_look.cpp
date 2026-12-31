@@ -446,6 +446,21 @@ void launcherClipCheckLabel(const char* label) {
   std::fflush(stdout);
 }
 
+// words drawn straight onto the page that don't fit their room (tests: the clip check)
+void launcherClipCheckText(const char* text, bool cut) {
+  if (!sClipOn || !cut) {
+    return;
+  }
+  const std::string key = std::string("text:") + text;
+  if (std::find(sClipNames.begin(), sClipNames.end(), key) != sClipNames.end()) {
+    return;
+  }
+  sClipNames.push_back(key);
+  sClipBad++;
+  std::printf("[launcher] clipped: %s (%s): its words don't fit their room\n", text, ImGui::GetCurrentWindow()->Name);
+  std::fflush(stdout);
+}
+
 bool launcherButton(const char* label, ImVec2 size, float scale, LauncherButton kind) {
   const bool primary = kind == LauncherButton::Primary;
   if (primary) {
@@ -606,6 +621,10 @@ void launcherPoint(ImVec2 min, ImVec2 max, bool fallback) {
   t.min = min;
   t.max = max;
   t.set = true;
+}
+
+void launcherPointOver() {
+  sHover.set = sFallback.set = false;
 }
 
 void launcherCursorFrame(float time, float scale) {

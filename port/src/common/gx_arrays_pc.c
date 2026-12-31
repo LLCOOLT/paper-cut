@@ -3,6 +3,7 @@
 #define PORT_SECTION_KEEP
 #include "port/companion_section.h"
 #include "port/gx_arrays.h"
+#include "port/snapheap.h" /* (portSnapOwns) */
 
 #include <stddef.h>
 #include <stdio.h>
@@ -29,8 +30,18 @@ static unsigned int sArrayNext;
  * it drew as nothing but its shadow (chapter 5's ruin, a long run in). The file manager has 1024 entries
  * and the maps two, so this many never fill; lookups stop at the highest slot used. */
 #define PORT_GX_BLOB_REGISTRY 1100
-static BlobEntry sBlobs[PORT_GX_BLOB_REGISTRY];
-static unsigned int sBlobTop; /* slots in use or since freed */
+/* Each is known where its memory is: [0] the game's own, in the save states with it; [1] the host's (the second
+ * screen's menu's models, kept for the run), in none: a state loaded forgot those, and their big-endian vertices were
+ * read as native */
+typedef struct {
+    BlobEntry at[PORT_GX_BLOB_REGISTRY];
+    unsigned int top; /* slots in use or since freed */
+} BlobReg;
+static BlobReg sStateBlobs;
+static BlobReg sHostBlobs PORT_HOST_DATA;
+static BlobReg* blobsAt(int host) {
+    return host ? &sHostBlobs : &sStateBlobs;
+}
 static unsigned int sBlobCap; /* PORT_GX_BLOB_REGISTRY, or TTYD_GX_BLOB_CAP to see the old overflow */
 static void portGXForgetArrayRanges(const void* base, unsigned int size);
 
@@ -61,16 +72,17 @@ void portGXRegisterNativeArray(const void* data, unsigned int size) {
 }
 
 void portGXRegisterDiscBlob(const void* base, unsigned int size) {
-    unsigned int i, freeSlot = sBlobTop;
+    BlobReg* const r = blobsAt(!portSnapOwns(base));
+    unsigned int i, freeSlot = r->top;
     if (!base) {
         return;
     }
-    for (i = 0; i < sBlobTop; i++) {
-        if (sBlobs[i].base == base) {
-            sBlobs[i].size = size;
+    for (i = 0; i < r->top; i++) {
+        if (r->at[i].base == base) {
+            r->at[i].size = size;
             return;
         }
-        if (!sBlobs[i].base && freeSlot == sBlobTop) {
+        if (!r->at[i].base && freeSlot == r->top) {
             freeSlot = i;
         }
     }
@@ -79,9 +91,9 @@ void portGXRegisterDiscBlob(const void* base, unsigned int size) {
         sBlobCap = lim != NULL && atoi(lim) > 0 && atoi(lim) < PORT_GX_BLOB_REGISTRY ? (unsigned int)atoi(lim)
                                                                                      : PORT_GX_BLOB_REGISTRY;
     }
-    if (freeSlot == sBlobTop) {
-        if (sBlobTop < sBlobCap) {
-            if (++sBlobTop == 65) {
+    if (freeSlot == r->top) {
+        if (r->top < sBlobCap) {
+            if (++r->top == 65) {
                 printf("[gx] disc blobs: 65 slots in use (the old registry held 64)\n");
                 fflush(stdout);
             }
@@ -92,21 +104,40 @@ void portGXRegisterDiscBlob(const void* base, unsigned int size) {
             freeSlot = 0;
         }
     }
-    sBlobs[freeSlot].base = (const uint8_t*)base;
-    sBlobs[freeSlot].size = size;
+    r->at[freeSlot].base = (const uint8_t*)base;
+    r->at[freeSlot].size = size;
     portGXForgetArrayRanges(base, size);
+}
+
+/* the blob p is in, or NULL */
+static const BlobEntry* blobOf(const uint8_t* p) {
+    unsigned int i;
+    int h;
+    for (h = 0; h < 2; h++) {
+        const BlobReg* r = blobsAt(h);
+        for (i = 0; i < r->top; i++) {
+            if (r->at[i].base && p >= r->at[i].base && p < r->at[i].base + r->at[i].size) {
+                return &r->at[i];
+            }
+        }
+    }
+    return NULL;
 }
 
 void portGXUnregisterDiscBlob(const void* base) {
     unsigned int i;
     unsigned int size = 0;
-    for (i = 0; i < sBlobTop; i++) {
-        if (sBlobs[i].base == base) {
-            if (sBlobs[i].size > size) {
-                size = sBlobs[i].size;
+    int h;
+    for (h = 0; h < 2; h++) {
+        BlobReg* r = blobsAt(h);
+        for (i = 0; i < r->top; i++) {
+            if (r->at[i].base == base) {
+                if (r->at[i].size > size) {
+                    size = r->at[i].size;
+                }
+                r->at[i].base = NULL;
+                r->at[i].size = 0;
             }
-            sBlobs[i].base = NULL;
-            sBlobs[i].size = 0;
         }
     }
     /* Arrays registered inside the blob go stale with it. */
@@ -172,10 +203,14 @@ void portGXForgetRange(const void* lo_, const void* hi_) {
     const uint8_t* lo = (const uint8_t*)lo_;
     const uint8_t* hi = (const uint8_t*)hi_;
     unsigned int i;
-    for (i = 0; i < sBlobTop; i++) {
-        if (sBlobs[i].base && sBlobs[i].base >= lo && sBlobs[i].base < hi) {
-            sBlobs[i].base = NULL;
-            sBlobs[i].size = 0;
+    int h;
+    for (h = 0; h < 2; h++) {
+        BlobReg* r = blobsAt(h);
+        for (i = 0; i < r->top; i++) {
+            if (r->at[i].base && r->at[i].base >= lo && r->at[i].base < hi) {
+                r->at[i].base = NULL;
+                r->at[i].size = 0;
+            }
         }
     }
     for (i = 0; i < PORT_GX_ARRAY_REGISTRY; i++) {
@@ -203,16 +238,12 @@ int portGXIsDiscData(const void* data) {
             return !sArrays[i].le;
         }
     }
-    for (i = 0; i < sBlobTop; i++) {
-        if (sBlobs[i].base && p >= sBlobs[i].base && p < sBlobs[i].base + sBlobs[i].size) {
-            return 1;
-        }
-    }
-    return 0;
+    return blobOf(p) != NULL;
 }
 
 int portGXArrayInfo(const void* data, unsigned int* size, int* le) {
     const uint8_t* p = (const uint8_t*)data;
+    const BlobEntry* b;
     unsigned int i;
     *size = 0;
     *le = 1;
@@ -234,12 +265,10 @@ int portGXArrayInfo(const void* data, unsigned int* size, int* le) {
             return 1;
         }
     }
-    for (i = 0; i < sBlobTop; i++) {
-        if (sBlobs[i].base && p >= sBlobs[i].base && p < sBlobs[i].base + sBlobs[i].size) {
-            *size = (unsigned int)(sBlobs[i].base + sBlobs[i].size - p);
-            *le = 0;
-            return 1;
-        }
+    if ((b = blobOf(p)) != NULL) {
+        *size = (unsigned int)(b->base + b->size - p);
+        *le = 0;
+        return 1;
     }
     return 0;
 }

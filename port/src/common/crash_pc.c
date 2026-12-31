@@ -39,9 +39,12 @@ static void shareContext(void);
 #define shareContext() ((void)0)
 #endif
 
+static void freezeOver(void);
+
 void portCrashQuitStarted(void) {
     sQuitting = 1;
     shareQuitting();
+    freezeOver(); /* (the game answers again: a freeze just before the player quit is no crash) */
 }
 
 int portCrashQuitting(void) {
@@ -132,9 +135,16 @@ static void versionReady(void) {
     }
 }
 
+/* where a freeze's report goes once the game went on (freezeOver): beside the crash report */
+static char sFreezePath[1024];
+
 void portCrashSetReportPath(const char* path) {
+    size_t dir;
     versionReady();
     snprintf(sReportPath, sizeof(sReportPath), "%s", path != NULL ? path : "");
+    for (dir = strlen(sReportPath); dir > 0 && sReportPath[dir - 1] != '/' && sReportPath[dir - 1] != '\\'; dir--) {
+    }
+    snprintf(sFreezePath, sizeof(sFreezePath), "%.*sfreeze_report.txt", (int)dir, sReportPath);
     reportPathSet();
 }
 
@@ -219,9 +229,16 @@ static int sBootStallSecs;         /* a graphics API starting this long with no 
 static int sBootWaitTest;          /* tests ($TTYD_RESTART_WAIT): this process waits for the helper, as a restart does */
 static volatile int sBootWaiting;  /* waiting for the helper: no stall for $TTYD_WATCHDOG */
 static const char kBootWhen[] = "when: starting, before the first frame (the window never drew)\n";
+/* the stage before the first frame under way now (PORT_START_*; 0: none that counts, a box waits for the player, the
+ * window is hidden, a run with no window), and how long the start as a whole may take before it is said */
+static volatile int sBootStage;
+static int sBootSlowed;            /* said already (the watch's thread) */
+static volatile int sBootAway;     /* the window is hidden: no frame can come, whatever the start is at */
+static const char* const kBootStages[PORT_START_COUNT] = PORT_START_NAMES;
 static int bootPrepare(void);      /* (each half) */
 static void bootSpawn(const char* kind);
 static void bootStallWatch(void);
+static void out(const char* fmt, ...);
 
 void portCrashBootBegin(void) {
     const char* secs = getenv("TTYD_BOOT_STALL_SECS");
@@ -249,6 +266,52 @@ void portCrashBootDone(void) {
 
 int portCrashBooting(void) {
     return sBooting;
+}
+
+int portCrashBootStage(int stage) {
+    const int was = sBootStage;
+    sBootStage = stage > 0 && stage < PORT_START_COUNT ? stage : 0;
+    return was;
+}
+
+void portCrashBootAway(int away) {
+    sBootAway = away;
+}
+
+const char* portBootStageName(int stage) {
+    return stage > 0 && stage < PORT_START_COUNT ? kBootStages[stage] : NULL;
+}
+
+/* the watch, once a second before the first frame: a graphics API starting (gpu_start.h's stretches) for
+ * sBootStallSecs, the helper with "stall", the game left as it is (the driver may yet come back; the box's Safe
+ * graphics ends it): 1, the watch is over. Whatever else takes the start that long in all (a slow disk, a big game
+ * library, a controller's driver) left the window black with nothing said: the helper with "slow<stage>" says which
+ * stage it is at, once, and the start goes on. */
+static int bootWatchSecond(void) {
+    static int held, waited;
+    const int stage = sBootStage;
+    if (sBootAway) {
+        return 0; /* (a start put away for a minute was said to have a graphics card that doesn't answer) */
+    }
+    if (sBooting && sGpuStarting[0] != '\0') {
+        held++;
+    } else {
+        held = 0;
+        waited += sBooting && stage != 0;
+    }
+    if (held >= sBootStallSecs) {
+        out("\n[boot-fail] %s has been starting for %d s with no first frame\n", sGpuStarting, held);
+        bootSpawn("stall");
+        return 1;
+    }
+    if (waited >= sBootStallSecs && held == 0 && !sBootSlowed && sBooting && stage != 0) {
+        char kind[16];
+        sBootSlowed = 1;
+        out("\n[boot-fail] no first frame after %d s: still %s\n", waited, kBootStages[stage]);
+        snprintf(kind, sizeof(kind), "slow%d", stage);
+        bootSpawn(kind);
+    }
+    return 0;
 }
 
 /* this run's last log lines, oldest first, a line each (port/include/port/soft_crash.h: Report a problem) */
@@ -280,6 +343,96 @@ static void logTail(void (*put)(const char* line)) {
     for (i = first; i < sLogNext; i++) {
         put(sLog[i % LOG_LINES]);
         put("\n");
+    }
+}
+
+/* --- the freeze watch (port/platform.h) ---------------------------------------------------------------------- */
+#define FREEZE_REPORTS 3      /* a run: the first ones tell */
+#define FREEZE_BOOT_SECS 120  /* before the first frame: a first start's long steps draw nothing for a while */
+static int sFreezeSecs;       /* 0: off */
+static volatile int sFreezeHeld, sFreezeAway;
+static int freezeReport(int secs); /* (each half) every thread's stack to the report's file; 0: a crash's is there */
+static void freezeMoved(void);     /* (each half) the file moved to sFreezePath, room for a crash's again */
+static int freezeExcused(void);    /* (each half) a debugger, or a window being dragged */
+
+void portFreezeWatchHold(int on) {
+    __atomic_fetch_add(&sFreezeHeld, on ? 1 : -1, __ATOMIC_RELAXED);
+}
+
+void portFreezeWatchAway(int away) {
+    sFreezeAway = away;
+}
+
+/* a freeze's report is in the crash report's place */
+static volatile int sFreezeUp;
+
+/* ...and is a note from here: the game went on or is quit, or it crashed after all and that report goes there */
+static void freezeOver(void) {
+    if (__atomic_exchange_n(&sFreezeUp, 0, __ATOMIC_SEQ_CST)) {
+        freezeMoved();
+    }
+}
+
+void portFreezeReportAside(void) {
+    freezeOver();
+}
+
+static void (*volatile sFreezeNext)(int secs, int watchSecs);
+
+void portFreezeWatchNext(void (*fn)(int secs, int watchSecs)) {
+    sFreezeNext = fn;
+}
+
+static void freezeInit(const char* watchdogSecs) {
+    const char* v = getenv("TTYD_FREEZE_WATCH");
+    /* (RecompLauncher's setup step draws no frame, however long it works: main_aurora.c. Fast tests and
+     * $TTYD_WATCHDOG's runs: a loaded machine, and the watchdog there ends a stall itself) */
+    sFreezeSecs = getenv("TTYD_PREPARE") != NULL ? 0
+                  : v != NULL && v[0] != '\0' ? atoi(v)
+                  : getenv("TTYD_FAST") != NULL || (watchdogSecs != NULL && atoi(watchdogSecs) > 0) ? 0
+                                                                                                    : PORT_FREEZE_SECS;
+}
+
+/* once a second, on the watch's own thread; frames: how many completed */
+static void freezeTick(int frames) {
+    static int last = -1, idle, told, reports;
+    int excused = 0;
+    if (frames != last) {
+        last = frames;
+        if (told) {
+            told = 0;
+            freezeOver();
+            printf("[freeze] the game goes on after %d s without a frame\n", idle);
+            fflush(stdout);
+        }
+        idle = 0;
+        return;
+    }
+    if (sQuitting || portIsPaused() || sFreezeHeld > 0 || sFreezeAway || sBootWaiting) {
+        excused = 1;
+        if (!told) {
+            idle = 0;
+            return;
+        }
+    }
+    idle++;
+    if (idle < (sBooting && sFreezeSecs < FREEZE_BOOT_SECS ? FREEZE_BOOT_SECS : sFreezeSecs)) {
+        return;
+    }
+    if (!told && freezeExcused()) {
+        idle = 0;
+        return;
+    }
+    if (!told && reports < FREEZE_REPORTS) {
+        told = freezeReport(idle);
+        reports++;
+        sFreezeUp = told;
+        if (sQuitting) {
+            freezeOver(); /* (quit while it was written) */
+        }
+    }
+    if (!excused && !sBooting && sFreezeNext != NULL) {
+        sFreezeNext(idle, sFreezeSecs);
     }
 }
 
@@ -339,6 +492,7 @@ static void checkAddressSpace(void) {
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <dbghelp.h>
+#include <tlhelp32.h>
 #include <signal.h>
 #include <stdarg.h>
 #include <string.h>
@@ -525,6 +679,11 @@ static void reportBegin(const char* what) {
     writeRaw(sReport, buf, n > 0 && n < (int)sizeof(buf) ? (size_t)n : 0);
     if (sBooting) {
         writeRaw(sReport, kBootWhen, sizeof(kBootWhen) - 1); /* (the next start offers Safe graphics: boot_fail.h) */
+        if (sBootStage != 0) {
+            writeRaw(sReport, "stage: ", 7);
+            writeRaw(sReport, kBootStages[sBootStage], strlen(kBootStages[sBootStage]));
+            writeRaw(sReport, "\n", 1);
+        }
     }
 }
 
@@ -631,6 +790,7 @@ static LONG WINAPI onException(EXCEPTION_POINTERS* info) {
         /* ending on purpose (the window closed, the system logging off): part of ending, no report */
         TerminateProcess(proc, 0);
     }
+    freezeOver();
     if (info->ExceptionRecord->ExceptionCode == EXCEPTION_STACK_OVERFLOW) {
         /* this thread's stack is all but gone (SetThreadStackGuarantee's few pages on the main thread): the
          * walk and dbghelp run on a thread of their own, with this one's context */
@@ -665,6 +825,7 @@ static void onAbort(int sig) {
     if (sQuitting) {
         TerminateProcess(proc, 0); /* (ending on purpose: no report) */
     }
+    freezeOver();
     if (sReported) {
         /* the abort() after a report already written (an invalid parameter's): that one stays */
         bootSpawn("crash");
@@ -696,6 +857,7 @@ static void onInvalidParameter(const wchar_t* expr, const wchar_t* func, const w
     if (sQuitting) {
         TerminateProcess(proc, 0); /* (ending on purpose: no report) */
     }
+    freezeOver();
     reportBegin("crash");
     out("\n*** crash: invalid argument to a C runtime function\n");
     symbolsReady(proc);
@@ -756,13 +918,162 @@ static void stallMarksOut(void) {
     }
 }
 
+/* A thread's stack is copied while it is held, for a moment, and walked from the copy once it runs again: the walk and
+ * the symbols take locks (the heap's, the loader's) that a thread held in the middle of its work may have. */
+#define STACK_COPY (256 * 1024)
+static BYTE* sStackCopy;
+static DWORD64 sStackLo, sStackHi;
+
+static int stackCopy(HANDLE thread, CONTEXT* ctx) {
+    MEMORY_BASIC_INFORMATION mem;
+    int ok;
+    sStackLo = sStackHi = 0;
+    memset(ctx, 0, sizeof(*ctx));
+    ctx->ContextFlags = CONTEXT_FULL;
+    if (SuspendThread(thread) == (DWORD)-1) {
+        return 0;
+    }
+    ok = GetThreadContext(thread, ctx) != 0;
+    if (ok && VirtualQuery((void*)(uintptr_t)CTX_SP(*ctx), &mem, sizeof(mem)) != 0 && mem.State == MEM_COMMIT) {
+        const DWORD64 end = (DWORD64)(uintptr_t)mem.BaseAddress + mem.RegionSize; /* (the stack's top) */
+        sStackLo = CTX_SP(*ctx);
+        sStackHi = end - sStackLo > STACK_COPY ? sStackLo + STACK_COPY : end;
+        memcpy(sStackCopy, (void*)(uintptr_t)sStackLo, (size_t)(sStackHi - sStackLo));
+    }
+    ResumeThread(thread);
+    return ok;
+}
+
+static BOOL CALLBACK stackRead(HANDLE proc, DWORD64 at, PVOID to, DWORD size, LPDWORD got) {
+    SIZE_T n = 0;
+    if (at >= sStackLo && at + size <= sStackHi) {
+        memcpy(to, sStackCopy + (at - sStackLo), size);
+        *got = size;
+        return TRUE;
+    }
+    if (!ReadProcessMemory(proc, (void*)(uintptr_t)at, to, size, &n)) {
+        n = 0;
+    }
+    *got = (DWORD)n;
+    return n == size;
+}
+
+static void threadOut(HANDLE proc, HANDLE thread, CONTEXT* ctx, int frames) {
+    STACKFRAME64 frame = {0};
+    int i;
+    frame.AddrPC.Offset = CTX_PC(*ctx);
+    frame.AddrPC.Mode = AddrModeFlat;
+    frame.AddrFrame.Offset = CTX_FP(*ctx);
+    frame.AddrFrame.Mode = AddrModeFlat;
+    frame.AddrStack.Offset = CTX_SP(*ctx);
+    frame.AddrStack.Mode = AddrModeFlat;
+    for (i = 0; i < frames; i++) {
+        if (!StackWalk64(CTX_MACHINE, proc, thread, &frame, ctx, stackRead, SymFunctionTableAccess64, SymGetModuleBase64,
+                         NULL) ||
+            frame.AddrPC.Offset == 0) {
+            if (i == 0) {
+                printFrame(proc, CTX_PC(*ctx));
+            }
+            break;
+        }
+        printFrame(proc, frame.AddrPC.Offset);
+    }
+}
+
+static int freezeReport(int secs) {
+    typedef HRESULT(WINAPI * GetDescription)(HANDLE, PWSTR*);
+    const GetDescription description =
+        (GetDescription)(void*)GetProcAddress(GetModuleHandleW(L"kernel32.dll"), "GetThreadDescription");
+    HANDLE proc = GetCurrentProcess();
+    HANDLE list;
+    CONTEXT ctx;
+    int n = 0;
+    if (sReported || (sStackCopy == NULL && (sStackCopy = (BYTE*)malloc(STACK_COPY)) == NULL)) {
+        return 0;
+    }
+    if (!stackCopy(sMainThread, &ctx)) {
+        return 0;
+    }
+    reportBegin("freeze");
+    /* (first what takes no lock: should the symbols wait for one the frozen thread has, this is in the file) */
+    out("\n*** freeze: no frame for %d s; the main thread's last step: %s; waits in: %s; at %p\n", secs,
+        sStallStageWhat != NULL ? sStallStageWhat : "none said", sStallWaitWhat != NULL ? sStallWaitWhat : "none said",
+        (void*)(uintptr_t)CTX_PC(ctx));
+    symbolsReady(proc);
+    out("main thread:\n");
+    threadOut(proc, sMainThread, &ctx, 48);
+    list = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
+    if (list != INVALID_HANDLE_VALUE) {
+        const DWORD me = GetCurrentThreadId(), first = GetThreadId(sMainThread), pid = GetCurrentProcessId();
+        THREADENTRY32 e;
+        BOOL more;
+        e.dwSize = sizeof(e);
+        for (more = Thread32First(list, &e); more && n < 64; more = Thread32Next(list, &e)) {
+            HANDLE thread;
+            if (e.th32OwnerProcessID != pid || e.th32ThreadID == me || e.th32ThreadID == first) {
+                continue;
+            }
+            thread = OpenThread(THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT | THREAD_QUERY_INFORMATION, FALSE,
+                                e.th32ThreadID);
+            if (thread == NULL) {
+                continue;
+            }
+            if (stackCopy(thread, &ctx)) {
+                PWSTR name = NULL;
+                char text[96] = "";
+                if (description != NULL && description(thread, &name) >= 0 && name != NULL) {
+                    WideCharToMultiByte(CP_UTF8, 0, name, -1, text, sizeof(text) - 1, NULL, NULL);
+                    LocalFree(name);
+                }
+                out("\nthread %lu %s:\n", (unsigned long)e.th32ThreadID, text);
+                threadOut(proc, thread, &ctx, 24);
+                n++;
+            }
+            CloseHandle(thread);
+        }
+        CloseHandle(list);
+    }
+    reportEnd();
+    printf("[freeze] no frame for %d s: %d threads' stacks kept, the game left as it is\n", secs, n + 1);
+    fflush(stdout);
+    return 1;
+}
+
+void portCrashEndStuck(void) {
+    TerminateProcess(GetCurrentProcess(), 4); /* (not ExitProcess: the driver's own end would hold it too) */
+}
+
+static void freezeMoved(void) {
+    wchar_t to[1024];
+    if (sReportPathW[0] != 0 && sReported &&
+        MultiByteToWideChar(CP_UTF8, 0, sFreezePath, -1, to, (int)(sizeof(to) / sizeof(to[0]))) != 0) {
+        MoveFileExW(sReportPathW, to, MOVEFILE_REPLACE_EXISTING);
+    }
+    sReported = 0;
+    if (sShare != NULL) {
+        sShare->reported = 0;
+    }
+}
+
+static int freezeExcused(void) {
+    GUITHREADINFO gui;
+    gui.cbSize = sizeof(gui);
+    return IsDebuggerPresent() ||
+           (GetGUIThreadInfo(GetThreadId(sMainThread), &gui) &&
+            (gui.flags & (GUI_INMOVESIZE | GUI_INMENUMODE | GUI_POPUPMENUMODE | GUI_SYSTEMMENUMODE)) != 0);
+}
+
+/* secs 0: $TTYD_WATCHDOG not set, the freeze watch alone */
 static DWORD WINAPI watchdog(void* arg) {
     int secs = (int)(intptr_t)arg, idle = 0;
     LONG last = -1;
     for (;;) {
         Sleep(1000);
         sStallTicks++;
-        if (sFrames != last || portIsPaused() || sBootWaiting) {
+        if (sFreezeSecs > 0) {
+            freezeTick((int)sFrames);
+        }
+        if (secs <= 0 || sFrames != last || portIsPaused() || sBootWaiting) {
             last = sFrames;
             idle = 0;
         } else if (++idle >= secs) {
@@ -849,8 +1160,8 @@ static void bootSpawn(const char* kind) {
     if (sGpuStarting[0] != '\0' && sBootUnderStart && strcmp(kind, "crash") == 0) {
         return; /* (Paper Cut.exe starts the game again without that API first: gpu_start.h) */
     }
-    if (InterlockedExchange(&sBootSpawned, 1) != 0) {
-        return;
+    if (strncmp(kind, "slow", 4) != 0 && InterlockedExchange(&sBootSpawned, 1) != 0) {
+        return; /* (once; a slow start said before may still end in one of the others) */
     }
     for (i = 0; kind[i] != '\0' && i + 1 < sizeof(wkind) / sizeof(wkind[0]); i++) {
         wkind[i] = (wchar_t)(unsigned char)kind[i];
@@ -867,7 +1178,8 @@ static void bootSpawn(const char* kind) {
     portLogPipeSettle(500); /* (this start's lines in the log's file before the helper's: port/bg_write.h) */
     if (CreateProcessW(sBootExe, sBootLine, NULL, NULL, TRUE, 0, NULL, NULL, &si, &pi)) {
         CloseHandle(pi.hThread);
-        out("\n[boot-fail] the start failed before the first frame (%s): the message box, process %lu\n", kind,
+        out("\n[boot-fail] %s (%s): the message box, process %lu\n",
+            strncmp(kind, "slow", 4) == 0 ? "the start takes long" : "the start failed before the first frame", kind,
             (unsigned long)pi.dwProcessId);
         if (sBootWaitTest && strcmp(kind, "crash") == 0) {
             sBootWaiting = 1;
@@ -880,20 +1192,12 @@ static void bootSpawn(const char* kind) {
     }
 }
 
-/* a graphics API starting (gpu_start.h's stretches) for sBootStallSecs with no first frame: the helper, the
- * game left as it is (the driver may yet come back; the box's Safe graphics ends it) */
+/* (the first frame may come while it sleeps: nothing more to say) */
 static DWORD WINAPI bootStall(void* arg) {
-    int held = 0;
     (void)arg;
-    while (sBooting) {
+    do {
         Sleep(1000);
-        held = sBooting && sGpuStarting[0] != '\0' ? held + 1 : 0;
-        if (held >= sBootStallSecs) {
-            out("\n[boot-fail] %s has been starting for %d s with no first frame\n", sGpuStarting, held);
-            bootSpawn("stall");
-            break;
-        }
-    }
+    } while (sBooting && !bootWatchSecond());
     return 0;
 }
 
@@ -905,7 +1209,8 @@ static LONG WINAPI onFatalFirstChance(EXCEPTION_POINTERS* info) {
     const DWORD code = info->ExceptionRecord->ExceptionCode;
     if ((code == 0xC0000374u /* STATUS_HEAP_CORRUPTION */ || code == 0xC0000409u /* STATUS_STACK_BUFFER_OVERRUN */ ||
          code == 0xC0000602u /* STATUS_FAIL_FAST_EXCEPTION */) &&
-        !sQuitting && !sReported) {
+        !sQuitting && (!sReported || sFreezeUp)) {
+        freezeOver();
         reportException(info->ExceptionRecord, info->ContextRecord, GetCurrentThread());
     }
     return EXCEPTION_CONTINUE_SEARCH;
@@ -933,10 +1238,11 @@ void portCrashInit(void) {
         signal(SIGABRT, onAbort);
         sFilterOn = 1;
     }
-    if (wd != NULL && atoi(wd) > 0) {
+    freezeInit(wd);
+    if ((wd != NULL && atoi(wd) > 0) || sFreezeSecs > 0) {
         DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &sMainThread, 0, FALSE,
                         DUPLICATE_SAME_ACCESS);
-        CreateThread(NULL, 0, watchdog, (void*)(intptr_t)atoi(wd), 0, NULL);
+        CreateThread(NULL, 0, watchdog, (void*)(intptr_t)(wd != NULL ? atoi(wd) : 0), 0, NULL);
     }
     crashTestEarly();
 }
@@ -1027,6 +1333,7 @@ const char* portSymbolName(const void* addr, char* buf, size_t size) {
 #if defined(__APPLE__)
 #include <mach-o/dyld.h>
 #include <mach-o/loader.h>
+#include <sys/sysctl.h>
 #endif
 
 #define MAX_FRAMES 48
@@ -1035,6 +1342,7 @@ const char* portSymbolName(const void* addr, char* buf, size_t size) {
 #define STALL_SIGNAL SIGUSR2
 
 static int sReportFd = -1;
+void portCrashThreadsEach(void (*each)(pthread_t thread, const char* name)); /* crash_thread_pc.c */
 
 /* (the handlers open sReportPath with open() only: nothing to make ready) */
 static void reportPathSet(void) {}
@@ -1109,6 +1417,11 @@ static void reportBegin(const char* what) {
         ssize_t w = write(fd, buf, (size_t)(n > 0 && n < (int)sizeof(buf) ? n : 0));
         if (sBooting) {
             w = write(fd, kBootWhen, sizeof(kBootWhen) - 1); /* (the next start offers Safe graphics: boot_fail.h) */
+            if (sBootStage != 0) {
+                w = write(fd, "stage: ", 7);
+                w = write(fd, kBootStages[sBootStage], strlen(kBootStages[sBootStage]));
+                w = write(fd, "\n", 1);
+            }
         }
 #if defined(__APPLE__)
         {
@@ -1386,18 +1699,22 @@ static _Unwind_Reason_Code traceStep(struct _Unwind_Context* ctx, void* arg) {
     return _URC_NO_REASON;
 }
 
-/* The current thread's stack from the interrupted instruction pc (the
- * handler's own frames and the signal trampoline left out). fromAbort: start
- * at abort()'s caller, as the frames below it are the C library's. */
-static void printStack(uintptr_t pc, int fromAbort) {
-    uintptr_t ips[MAX_FRAMES * 2];
-    Trace t;
+/* the current thread's frames, the handler's own first */
+static void traceHere(Trace* t, uintptr_t* ips, int max) {
+    t->ip = ips;
+    t->n = 0;
+    t->max = max;
+    _Unwind_Backtrace(traceStep, t);
+}
+
+/* A thread's frames from the interrupted instruction pc (the handler's own
+ * and the signal trampoline left out). fromAbort: start at abort()'s caller,
+ * as the frames below it are the C library's. */
+static void printTrace(const Trace* trace, uintptr_t pc, int fromAbort) {
+    const Trace t = *trace;
+    const uintptr_t* const ips = t.ip;
     char buf[480];
     int i, start = -1, printed;
-    t.ip = ips;
-    t.n = 0;
-    t.max = MAX_FRAMES * 2;
-    _Unwind_Backtrace(traceStep, &t);
     for (i = 0; i < t.n; i++) {
         if (ips[i] == pc) {
             start = i;
@@ -1427,6 +1744,14 @@ static void printStack(uintptr_t pc, int fromAbort) {
         describe(ips[i], ips[i] == pc ? ips[i] : ips[i] - 1, buf, sizeof(buf));
         out("  %016llx %s\n", (unsigned long long)ips[i], buf);
     }
+}
+
+/* the current thread's stack, in a fault's or a stall's handler */
+static void printStack(uintptr_t pc, int fromAbort) {
+    uintptr_t ips[MAX_FRAMES * 2];
+    Trace t;
+    traceHere(&t, ips, MAX_FRAMES * 2);
+    printTrace(&t, pc, fromAbort);
 }
 #endif /* __EMSCRIPTEN__ */
 
@@ -1635,6 +1960,7 @@ void portCrashQuitSignalsInit(void) {
 
 /* The crash's report: its header, the signal and the stack from pc (signal-safe: open and write) */
 static void writeCrash(int sig, siginfo_t* si, uintptr_t pc) {
+    freezeOver();
     reportBegin("crash");
     if (sig == SIGABRT) {
         /* abort() (also std::terminate in Aurora or Dawn): as on Windows,
@@ -1728,9 +2054,30 @@ static void stallMarksOut(void) {
     }
 }
 
+#ifndef __EMSCRIPTEN__
+/* a freeze's report under way: the thread the signal goes to notes its frames here and goes on where it was. The watch
+ * puts names to them and writes: the names take the loader's lock, which a thread stopped in the middle of its work may
+ * have, and this one goes on after */
+static volatile int sFreezeAsked, sFreezeNoted;
+static uintptr_t sFreezeIps[MAX_FRAMES * 2], sFreezePc;
+static Trace sFreezeTrace;
+#endif
+
 static void onStall(int sig, siginfo_t* si, void* uc) {
     (void)sig;
     (void)si;
+    if (sStallSecs == 0) {
+#ifndef __EMSCRIPTEN__
+        const int saved = errno;
+        if (__atomic_exchange_n(&sFreezeAsked, 0, __ATOMIC_SEQ_CST)) { /* (an answer after its time notes nothing) */
+            sFreezePc = contextPC(uc);
+            traceHere(&sFreezeTrace, sFreezeIps, MAX_FRAMES * 2);
+            __atomic_store_n(&sFreezeNoted, 1, __ATOMIC_SEQ_CST);
+        }
+        errno = saved;
+#endif
+        return;
+    }
     fflush(stdout);
     reportBegin("stall");
     stallMarksOut();
@@ -1749,6 +2096,90 @@ static void sleepSeconds(int secs) {
     }
 }
 
+#ifdef __EMSCRIPTEN__
+static int freezeReport(int secs) { /* (no watch there: portCrashInit) */
+    (void)secs;
+    return 0;
+}
+#else
+/* one thread's stack (crash_thread_pc.c's port threads, and the main one): asked by the signal, waited for 2 s */
+static void threadStack(pthread_t thread, const char* name) {
+    static int busy; /* one still at it after its 2 s has the room for the frames: no other is asked */
+    int i;
+    if (pthread_equal(thread, pthread_self()) || busy) {
+        return;
+    }
+    out("%s:\n", name);
+    __atomic_store_n(&sFreezeNoted, 0, __ATOMIC_SEQ_CST);
+    __atomic_store_n(&sFreezeAsked, 1, __ATOMIC_SEQ_CST);
+    if (pthread_kill(thread, STALL_SIGNAL) == 0) {
+        for (i = 0; i < 200 && !__atomic_load_n(&sFreezeNoted, __ATOMIC_SEQ_CST); i++) {
+            struct timespec ts = {0, 10 * 1000 * 1000};
+            nanosleep(&ts, NULL);
+        }
+    }
+    if (__atomic_exchange_n(&sFreezeAsked, 0, __ATOMIC_SEQ_CST)) {
+        out("  (it did not report its stack)\n");
+    } else if (__atomic_load_n(&sFreezeNoted, __ATOMIC_SEQ_CST)) {
+        printTrace(&sFreezeTrace, sFreezePc, 0);
+    } else {
+        out("  (its stack takes too long to read)\n");
+        busy = 1;
+    }
+}
+
+static int freezeReport(int secs) {
+    if (sInHandler || sReportFd >= 0) {
+        return 0;
+    }
+    reportBegin("freeze");
+    out("\n*** freeze: no frame for %d s; the main thread's last step: %s; waits in: %s\n", secs,
+        sStallStageWhat != NULL ? sStallStageWhat : "none said", sStallWaitWhat != NULL ? sStallWaitWhat : "none said");
+    threadStack(sMainThread, "main thread");
+    portCrashThreadsEach(threadStack);
+    reportEnd();
+    printf("[freeze] no frame for %d s: the threads' stacks kept, the game left as it is\n", secs);
+    fflush(stdout);
+    return 1;
+}
+#endif
+
+void portCrashEndStuck(void) {
+    _Exit(4);
+}
+
+static void freezeMoved(void) {
+    if (sReportPath[0] != '\0') {
+        rename(sReportPath, sFreezePath); /* (signal-safe) */
+    }
+}
+
+static int freezeExcused(void) {
+#if defined(__APPLE__)
+    struct kinfo_proc info;
+    size_t size = sizeof(info);
+    int mib[4] = {CTL_KERN, KERN_PROC, KERN_PROC_PID, getpid()};
+    memset(&info, 0, sizeof(info));
+    return sysctl(mib, 4, &info, &size, NULL, 0) == 0 && (info.kp_proc.p_flag & P_TRACED) != 0;
+#elif defined(__linux__)
+    char buf[2048];
+    const char* at;
+    ssize_t n;
+    const int fd = open("/proc/self/status", O_RDONLY | O_CLOEXEC);
+    if (fd < 0) {
+        return 0;
+    }
+    n = read(fd, buf, sizeof(buf) - 1);
+    close(fd);
+    buf[n > 0 ? n : 0] = '\0';
+    at = strstr(buf, "TracerPid:");
+    return at != NULL && atoi(at + 10) != 0;
+#else
+    return 0;
+#endif
+}
+
+/* secs 0: $TTYD_WATCHDOG not set, the freeze watch alone */
 static void* watchdog(void* arg) {
     int secs = (int)(intptr_t)arg, idle = 0, last = -1;
     portCrashThreadInit(); /* (its own alternate stack: crash_thread_pc.c) */
@@ -1757,7 +2188,10 @@ static void* watchdog(void* arg) {
         sleepSeconds(1);
         sStallTicks++;
         frames = __atomic_load_n(&sFrames, __ATOMIC_RELAXED);
-        if (frames != last || portIsPaused() || sBootWaiting) {
+        if (sFreezeSecs > 0) {
+            freezeTick(frames);
+        }
+        if (secs <= 0 || frames != last || portIsPaused() || sBootWaiting) {
             last = frames;
             idle = 0;
         } else if (++idle >= secs) {
@@ -1849,8 +2283,9 @@ static int bootPrepare(void) {
 
 static void bootSpawn(const char* kind) {
     pid_t pid;
-    if (!sBooting || !sBootHelper || __atomic_exchange_n(&sBootSpawned, 1, __ATOMIC_SEQ_CST) != 0) {
-        return;
+    if (!sBooting || !sBootHelper ||
+        (strncmp(kind, "slow", 4) != 0 && __atomic_exchange_n(&sBootSpawned, 1, __ATOMIC_SEQ_CST) != 0)) {
+        return; /* (once; a slow start said before may still end in one of the others) */
     }
     pid = fork();
     if (pid == 0) {
@@ -1870,7 +2305,8 @@ static void bootSpawn(const char* kind) {
         out("\n[boot-fail] the start failed before the first frame (%s); the message box couldn't start\n", kind);
         return;
     }
-    out("\n[boot-fail] the start failed before the first frame (%s): the message box, process %ld\n", kind,
+    out("\n[boot-fail] %s (%s): the message box, process %ld\n",
+        strncmp(kind, "slow", 4) == 0 ? "the start takes long" : "the start failed before the first frame", kind,
         (long)pid);
     if ((sBootWait || sBootWaitTest) && strcmp(kind, "crash") == 0) {
         int status;
@@ -1880,20 +2316,12 @@ static void bootSpawn(const char* kind) {
     }
 }
 
-/* a graphics API starting (gpu_start.h's stretches) for sBootStallSecs with no first frame: the helper, the
- * game left as it is (the driver may yet come back; the box's Safe graphics ends it) */
+/* (the first frame may come while it sleeps: nothing more to say) */
 static void* bootStall(void* arg) {
-    int held = 0;
     (void)arg;
-    while (sBooting) {
+    do {
         sleepSeconds(1);
-        held = sBooting && sGpuStarting[0] != '\0' ? held + 1 : 0;
-        if (held >= sBootStallSecs) {
-            out("\n[boot-fail] %s has been starting for %d s with no first frame\n", sGpuStarting, held);
-            bootSpawn("stall");
-            break;
-        }
-    }
+    } while (sBooting && !bootWatchSecond());
     return NULL;
 }
 
@@ -1972,19 +2400,22 @@ void portCrashInit(void) {
         sigemptyset(&sa.sa_mask);
         sigaction(SIGFPE, &sa, NULL);
     }
-    if (wd != NULL && atoi(wd) > 0) {
+#ifndef __EMSCRIPTEN__
+    freezeInit(wd);
+#endif
+    if ((wd != NULL && atoi(wd) > 0) || sFreezeSecs > 0) {
         pthread_t thread;
         pthread_attr_t attr;
         loadSymbols();
         sMainThread = pthread_self();
         memset(&sa, 0, sizeof(sa));
         sa.sa_sigaction = onStall;
-        sa.sa_flags = SA_SIGINFO | SA_ONSTACK;
+        sa.sa_flags = SA_SIGINFO | SA_ONSTACK | SA_RESTART; /* (a freeze's report: the thread goes on) */
         sigemptyset(&sa.sa_mask);
         sigaction(STALL_SIGNAL, &sa, NULL);
         pthread_attr_init(&attr);
         pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED);
-        if (pthread_create(&thread, &attr, watchdog, (void*)(intptr_t)atoi(wd)) != 0) {
+        if (pthread_create(&thread, &attr, watchdog, (void*)(intptr_t)(wd != NULL ? atoi(wd) : 0)) != 0) {
             fprintf(stderr, "TTYD_WATCHDOG: cannot start the watchdog thread\n");
         }
         pthread_attr_destroy(&attr);
@@ -2017,7 +2448,7 @@ const char* portSymbolName(const void* addr, char* buf, size_t size) {
 }
 #endif
 
-/* $TTYD_CRASH_TEST=<frames>[:segv|abort|invalid|stack] (tests, docs/TECHNICAL.md): the game crashes on purpose
+/* $TTYD_CRASH_TEST=<frames>[:segv|abort|invalid|stack|freeze] (tests, docs/TECHNICAL.md): the game crashes on purpose
  * after that many retraces (vi_aurora.c), so a scenario can check the report and the next start's
  * recovery screen. segv (the default) writes to address 8; invalid is a C runtime function given a
  * bad argument (Windows' invalid-parameter handler, then its abort; elsewhere an abort); stack
@@ -2026,6 +2457,13 @@ static int crashTestDeeper(volatile int depth) {
     volatile char block[4096];
     block[0] = (char)depth;
     return crashTestDeeper(depth + 1) + block[0]; /* (no tail call: the block stays) */
+}
+
+/* tests' "freeze": the main thread held here a few seconds past the freeze watch's time, then on */
+static void crashTestFreeze(void) {
+    const unsigned long long until = ssNetMs() + ((unsigned)sFreezeSecs + 5) * 1000ull;
+    while (ssNetMs() < until) {
+    }
 }
 
 void portCrashTestFrame(void) {
@@ -2049,6 +2487,10 @@ void portCrashTestFrame(void) {
         sAt = sFrame + 600;
         return;
     }
+    if (strcmp(sKind, "freeze") == 0) {
+        crashTestFreeze();
+        return;
+    }
     if (strcmp(sKind, "fastfail") == 0) {
         crashTestFastFail();
     } else if (strcmp(sKind, "abort") == 0) {
@@ -2060,4 +2502,39 @@ void portCrashTestFrame(void) {
     } else {
         *(volatile int*)(uintptr_t)8 = 1;
     }
+}
+
+/* ---- what a frame that stood did meanwhile (portStallWork, port/platform.h) ---- */
+
+#ifndef _WIN32
+#include <sys/resource.h>
+#endif
+
+void portStallWork(unsigned* ownMs, int* busy) {
+    static unsigned long long sOwn, sIdle, sAll; /* (units of 100 ns) */
+    unsigned long long own = sOwn, idle = 0, all = 0;
+#ifdef _WIN32
+    FILETIME made, ended, kernel, user, rest;
+    if (GetProcessTimes(GetCurrentProcess(), &made, &ended, &kernel, &user)) {
+        own = ((unsigned long long)kernel.dwHighDateTime << 32 | kernel.dwLowDateTime) +
+              ((unsigned long long)user.dwHighDateTime << 32 | user.dwLowDateTime);
+    }
+    if (GetSystemTimes(&rest, &kernel, &user)) { /* (the kernel's holds the idle time) */
+        idle = (unsigned long long)rest.dwHighDateTime << 32 | rest.dwLowDateTime;
+        all = ((unsigned long long)kernel.dwHighDateTime << 32 | kernel.dwLowDateTime) +
+              ((unsigned long long)user.dwHighDateTime << 32 | user.dwLowDateTime);
+    }
+#elif !defined(__EMSCRIPTEN__)
+    struct rusage r;
+    if (getrusage(RUSAGE_SELF, &r) == 0) {
+        own = ((unsigned long long)r.ru_utime.tv_sec + (unsigned long long)r.ru_stime.tv_sec) * 10000000ull +
+              ((unsigned long long)r.ru_utime.tv_usec + (unsigned long long)r.ru_stime.tv_usec) * 10ull;
+    }
+#endif
+    *ownMs = sOwn != 0 && own > sOwn ? (unsigned)((own - sOwn) / 10000ull) : 0;
+    *busy = sAll != 0 && all > sAll && idle >= sIdle && idle - sIdle <= all - sAll
+                ? 100 - (int)((idle - sIdle) * 100ull / (all - sAll)) : -1;
+    sOwn = own;
+    sIdle = idle;
+    sAll = all;
 }

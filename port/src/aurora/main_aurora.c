@@ -17,6 +17,7 @@
 #include <dolphin/gx/GXAurora.h>
 #include "port/bg_write.h"
 #include "port/handheld.h"
+#include "port/file_backups.h"
 #include "port/mem_guard.h"
 #include "port/flight.h"
 #include "port/safe_graphics.h"
@@ -43,6 +44,8 @@
 #include "port/build_id.h"
 #include "port/offscreen.h"
 #include "port/gpu_start.h"
+#include "port/gpu_lost.h"
+#include "port/resume.h"
 #include "port/gpu_driver.h"
 #include "port/linux_start.h"
 #include "port/boot_fail.h"
@@ -109,6 +112,7 @@ static void logCallback(AuroraLogLevel level, const char* module, const char* me
         char text[400];
         snprintf(text, sizeof(text), "[%s] %.*s", module, (int)len, message);
         portCrashSetMessage(text); /* into the crash report (crash_pc.c) */
+        portResumeLastWords(); /* (the game itself is well: its place as it is now, for the next start's Continue) */
         fflush(stdout); /* the trace and Aurora's warnings before it */
         fflush(out);
         abort();
@@ -150,6 +154,34 @@ int portOffscreen(void) {
 #endif
     }
     return sOffscreen;
+}
+
+/* No folder given for the saves, the settings and the caches: Aurora takes the system's for apps, made as it is asked for.
+ * 0: it is there. 1: it can't be made (no home folder, one that can't be written to, a full disk on the first start), and
+ * the player was told so: without it the start ended in Aurora, and its box blamed the graphics. Never another folder
+ * instead: the next good start wouldn't find what was played in it */
+static int noUserFolder(const AuroraConfig* config) {
+    char why[600], text[1200];
+    char* made;
+    if (config->userPath != NULL && config->cachePath != NULL) {
+        return 0;
+    }
+    made = SDL_GetPrefPath(NULL, config->appName);
+    if (made != NULL) {
+        SDL_free(made);
+        return 0;
+    }
+    snprintf(why, sizeof(why), "%s", SDL_GetError());
+    fprintf(stderr, "Paper Cut can't make its folder for saves and settings: %s\n", why);
+    portTrInit("."); /* (the menu language as at a first start) */
+    (void)portTrLanguage();
+    snprintf(text, sizeof(text), "%s\n\n%s",
+             portTr("Paper Cut can't make its folder for saves and settings. Free some space, or check that your home "
+                    "folder can be written to."),
+             why);
+    portShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Paper Cut", text, NULL); /* (offscreen, the setup step's too: not shown) */
+    fflush(NULL);
+    return 1;
 }
 
 /* --game <path> or --game=<path>: the disc image, as the first argument gives it (the spelling launchers and
@@ -475,6 +507,9 @@ int aurora_main(int argc, char* argv[]) {
         config.cachePath = portIosCacheDir();
     }
 #endif
+    if (noUserFolder(&config)) {
+        return 1;
+    }
     /* the window's saved size and place, and full screen from the start
      * (port/settings/features/window.cpp). -1: anywhere, as Aurora takes it
      * (0, 0 put the window in the screen's corner). */
@@ -657,8 +692,12 @@ int aurora_main(int argc, char* argv[]) {
         }
     }
     portStartupStage("settings and options read, before Aurora");
+    if (!prepare) { /* (the setup step has no window to wait for) */
+        portStartupNext(PORT_START_GRAPHICS);
+    }
     info = aurora_initialize(argc, argv, &config);
     portStartupStage("Aurora up (window, graphics device, pipeline cache)");
+    portGpuLostStart(); /* the device lost from here on: the game kept, started again (port/include/port/gpu_lost.h) */
     portGpuStartDeviceUp(); /* (until the first frame, nothing here is the driver's: no disc never marks an API) */
     portGpuDriverAfterInit(); /* (a custom driver that made no Vulkan device: the system driver next start) */
     portLinuxStartVideo(); /* the video driver SDL picked and the window */
@@ -702,6 +741,9 @@ int aurora_main(int argc, char* argv[]) {
         portWorkerPipelinesInit(info.cachePath);
     }
     portStartupStage("worker pipelines");
+    if (!prepare) {
+        portStartupNext(PORT_START_CONTROLLERS);
+    }
     portControllersInit(info.userPath); /* every kind of controller: the mappings (controllers.cpp) */
     portTrInit(info.userPath); /* the language packs, for the fonts (port/include/port/tr.h) */
     portUiInit();
@@ -713,6 +755,9 @@ int aurora_main(int argc, char* argv[]) {
     PADInit();
     portKeyboardActivate();
     portStartupStage("PADInit (SDL gamepads)");
+    if (!prepare) {
+        portStartupNext(PORT_START_SETTINGS);
+    }
     /* The 4:3 picture keeps its shape in any window or screen (bars beside it
      * on a phone, a resized or full-screen desktop window). Aurora starts
      * with FIT as its GX state but sizes the framebuffer to the window until
@@ -729,14 +774,21 @@ int aurora_main(int argc, char* argv[]) {
     }
 
     portSettingsLoad(info.userPath); /* settings.txt (port/include/port/settings.h); the launcher shows them */
+    portSavesMend(); /* a card file a flat battery left empty: its newest backup (port/include/port/file_backups.h) */
     portHandheldPreset(); /* a handheld's first start: the Handheld preset (handheld_aurora.c) */
     portSafeGraphicsStart(); /* Safe graphics' settings for the run (port/include/port/safe_graphics.h) */
     /* phones and tablets: the graphics capped by the device's memory, the memory watched, and the note when
      * the system closed the last run (port/include/port/mem_guard.h) */
     portMemGuardStart(info.userPath);
     portStartupStage("settings loaded");
+    if (!prepare) {
+        portStartupNext(PORT_START_WINDOW);
+    }
     portWindowRestore(pos != NULL); /* inside a screen, maximized as it was (window.cpp) */
     portStartupStage("window restored");
+    if (!prepare) {
+        portStartupNext(PORT_START_GAMES);
+    }
     {
         /* an offscreen run's $TTYD_WINDOW_SIZE under Aurora's 640x480 floor (a phone held sideways in points,
          * 874x402): set again now the window is made, as Aurora made it at least 640x480 */

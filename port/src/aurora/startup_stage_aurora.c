@@ -1,9 +1,12 @@
 #include "port/startup_stage.h"
 
+#include "port/boot_fail.h"
 #include "port/platform.h"
 
 #include <SDL3/SDL.h>
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 
 static Uint64 sFirst, sLast;
 
@@ -19,6 +22,17 @@ void portStartupStage(const char* what) {
     printf("%s\n", line);
     fflush(stdout);
     portCrashLogLine(line);
+}
+
+void portStartupNext(int stage) {
+    const char* hold = getenv("TTYD_START_HOLD");
+    portCrashBootStage(stage);
+    if (hold != NULL && atoi(hold) == stage && strchr(hold, ':') != NULL) {
+        const int secs = atoi(strchr(hold, ':') + 1);
+        printf("[startup] test: held %d s while %s\n", secs, portBootStageName(stage));
+        fflush(stdout);
+        SDL_Delay((Uint32)secs * 1000u);
+    }
 }
 
 void portStartupNote(const char* what, unsigned long long ms) {

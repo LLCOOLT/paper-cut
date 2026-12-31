@@ -169,7 +169,7 @@ static void load(void) {
     }
     sLoaded = 1;
     filePath(path, sizeof(path));
-    if ((f = portFopen(path, "r")) == NULL) {
+    if ((f = portKeptOpen(path, "r", &sLoaded)) == NULL) {
         return;
     }
     while (fgets(line, sizeof(line), f) != NULL) {

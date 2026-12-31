@@ -160,6 +160,9 @@ int portCosmeticsTexRecoloured(const void* data);
  * each slot (PORT_COSMETIC_*) it is recoloured in, as 0xRRGGBB into rgb[slot] (slots below n; the others left as
  * they are), from this player's Wardrobe, a co-op owner's look or a worn ghost's; 1 if it is recoloured, else 0. */
 int portCosmeticsTexColours(const void* data, int* rgb, int n);
+/* TexPixels: that texture's picture in those colours, RGBA rows of w by h (its HD texture's size with one); NULL if it
+ * is not recoloured where it is. Good until the colours change. */
+const void* portCosmeticsTexPixels(const void* data, int* w, int* h);
 /* AutoInk: an outline's Auto line beside a part (slot part) in colour rgb (0xRRGGBB): the part's shade, as the game's
  * line is of the part's own colour; -1 for a slot that isn't one. */
 int portCosmeticsAutoInk(int outlineSlot, int part, int rgb);

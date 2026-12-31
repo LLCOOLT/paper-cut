@@ -129,6 +129,7 @@ struct Disc {
   std::string name; // the file's name, as the list shows it
   const PortVersionInfo* version = nullptr; // nullptr: unreadable or not the game
   bool exists = true;
+  bool cut = false; // the game's, but not fully copied (version is nullptr then)
   // its banner (the picture a GameCube's menu shows for it), read from the disc when it's probed
   std::vector<unsigned char> bannerPixels; // 96x32 RGBA8, until its picture is made
   bool hasBanner = false;
@@ -150,6 +151,7 @@ std::string sUserDir; // the user folder (the art cache the disc pictures are ma
 
 struct Launcher {
   std::string libraryFile;
+  bool libraryRead = false; // library.txt has been read (or there is none): portfile::readKept
   std::string lastFile;
   std::vector<Disc> discs;
   int selected = -1;
@@ -174,6 +176,8 @@ struct Launcher {
   int modAskThen = 0;      // what Play anyway does then (kModThen*)
   int continueAsk = -1;    // the disc whose Continue asks (the card's file is another save now: drawContinueAsk), or -1
   int continueFile = 0;    // the card's file it is of (0-3)
+  std::string continueFrom; // the crash-safe snapshot last asked to start from ("": quick resume's save), and its file
+  int continueFromSlot = 3;
 };
 
 enum { kModThenBar, kModThenPlay, kModThenContinue }; // Play anyway: the bar's play button's, Play, Continue
@@ -270,7 +274,8 @@ void writeFile(const std::string& path, const std::string& text) {
   }
 }
 
-// ---- What a disc image is, kept (disc_probe.txt in the user folder) ----
+// ---- What a disc image is, kept (disc_probe_2.txt in the user folder; 0.7.1's disc_probe.txt has images nobody had
+// checked for a copy that stopped early) ----
 // Opening an image to read its ID, its marker files and its banner is the first thing every start did, for every disc in
 // the library, on the frame's thread before any frame: a big or slow image (a network drive, an NKit image on a slow
 // disk) held the window black for as long as that took, at every start. What it found is kept now, a line a disc keyed by
@@ -291,7 +296,7 @@ std::vector<ProbeLine> readProbeCache() {
   if (sUserDir.empty()) {
     return out;
   }
-  const std::string text = readFile(sUserDir + "/disc_probe.txt");
+  const std::string text = readFile(sUserDir + "/disc_probe_2.txt");
   size_t at = 0;
   while (at < text.size()) {
     const size_t end = std::min(text.find('\n', at), text.size());
@@ -343,7 +348,8 @@ void writeProbeCache(const std::vector<ProbeLine>& lines) {
     }
     text += "\t" + c.path + "\n";
   }
-  writeFile(sUserDir + "/disc_probe.txt", text);
+  writeFile(sUserDir + "/disc_probe_2.txt", text);
+  SDL_RemovePath((sUserDir + "/disc_probe.txt").c_str());
 }
 
 // portVersionIdentify's file lookup, from what was kept
@@ -369,6 +375,7 @@ void probe(Disc& d) {
     d.name = fileName(d.path);
   }
   d.version = nullptr;
+  d.cut = false;
   d.codeDiffer = -1; // (checked again when it is chosen: codeCheck)
   d.hasBanner = false;
   d.picture.clear(); // (made again at its next draw: launcherTexture gives back the same textures)
@@ -395,9 +402,10 @@ void probe(Disc& d) {
         }
       }
     }
-    int has = 0;
+    int has = 0, cut = 0;
     d.bannerPixels.assign(96 * 32 * 4, 0);
-    d.version = portAuroraProbeDiscBanner(d.path.c_str(), d.bannerPixels.data(), &has);
+    d.version = portAuroraProbeDiscWhole(d.path.c_str(), d.bannerPixels.data(), &has, &cut);
+    d.cut = cut != 0;
     d.hasBanner = has != 0;
     if (!d.hasBanner) {
       d.bannerPixels.clear();
@@ -580,7 +588,8 @@ std::string discCodeFile(const Launcher& l) { return l.userPath + "/disc_code.tx
 
 std::vector<DiscCodeLine> readDiscCode(const Launcher& l) {
   std::vector<DiscCodeLine> out;
-  const std::string text = readFile(discCodeFile(l));
+  bool read = false; // (one that can't be read now: nothing is written over it, readKept)
+  const std::string text = portfile::readKept(discCodeFile(l), read);
   size_t at = 0;
   while (at < text.size()) {
     const size_t end = std::min(text.find('\n', at), text.size());
@@ -884,6 +893,7 @@ int dropEvent(const void* sdlEvent) {
   }
   PortGameFound f;
   if (portYourGamesIdentify(e->drop.data, &f) == PORT_GAME_NONE && !f.n64 &&
+      f.other != PORT_GAME_FILE_SWITCH && f.other != PORT_GAME_FILE_3DS &&
       !gameLikeName(e->drop.data)) {
     return 0;
   }
@@ -1093,14 +1103,8 @@ void pickAdd(Launcher& l) {
 #endif
 }
 
-void load(Launcher& l, const char* userPath) {
-  const std::string dir = userPath != nullptr ? userPath : ".";
-  l.libraryFile = dir + "/library.txt";
-  l.lastFile = dir + "/last_disc.txt";
-  std::string text = readFile(l.libraryFile);
-  if (text.empty()) {
-    text = readFile(dir + "/disc.txt"); // the one disc 0.1 remembered
-  }
+// library.txt's discs, beside the ones the list has
+void libraryLines(Launcher& l, const std::string& text) {
   size_t at = 0;
   while (at < text.size()) {
     size_t end = text.find('\n', at);
@@ -1124,6 +1128,45 @@ void load(Launcher& l, const char* userPath) {
     }
     at = end + 1;
   }
+}
+
+// each frame: a library.txt that was there and couldn't be read as the launcher started, asked for again
+void libraryAgain(Launcher& l) {
+  if (l.libraryRead) {
+    return;
+  }
+  const std::string text = portfile::readKept(l.libraryFile, l.libraryRead);
+  if (!l.libraryRead) {
+    return;
+  }
+  const size_t added = l.discs.size();
+  libraryLines(l, text);
+  for (size_t i = added; i < l.discs.size(); i++) {
+    probe(l.discs[i]);
+  }
+  if (l.selected < 0 && !l.discs.empty()) {
+    l.selected = 0;
+  }
+  if (added != 0) {
+    save(l);
+  }
+}
+
+void load(Launcher& l, const char* userPath) {
+  const std::string dir = userPath != nullptr ? userPath : ".";
+  l.libraryFile = dir + "/library.txt";
+  l.lastFile = dir + "/last_disc.txt";
+  // (another program may hold it: waited for a moment, behind the reading's stage. Taken for none, the page asked for a
+  // disc, and the one added was all there was from then on)
+  std::string text = portfile::readKept(l.libraryFile, l.libraryRead);
+  for (int i = 0; !l.libraryRead && i < 20; i++) {
+    SDL_Delay(100);
+    text = portfile::readKept(l.libraryFile, l.libraryRead);
+  }
+  if (text.empty() && l.libraryRead) {
+    text = readFile(dir + "/disc.txt"); // the one disc 0.1 remembered
+  }
+  libraryLines(l, text);
 #if defined(__APPLE__) && TARGET_OS_IPHONE
   // iOS: the disc images in this app's folder (the Files app) are listed too, and left out of backups
   if (const char* docs = portIosDocumentsDir()) {
@@ -1252,6 +1295,10 @@ std::string playProblem(const Disc& d) {
     }
 #endif
     return portTr("The file isn't there any more.");
+  }
+  if (d.cut) {
+    return portTr("That disc image can't be opened. It may be damaged or not fully copied: copy it again, or check it "
+                  "in Dolphin, then add it again.");
   }
   if (d.version == nullptr) {
     return portTr("This isn't a disc image of Paper Mario: The Thousand-Year Door that can be read.");
@@ -1446,7 +1493,9 @@ std::string resumeFile(const Disc& d, SDL_Time* when = nullptr) {
 // executable started (which takes this one's environment)
 // (from, fromSlot: another save to start from instead, a crash-safe snapshot: port/include/port/soft_crash.h)
 // (sure: the question about the card's changed file answered, drawContinueAsk)
-void continueGame(Launcher& l, int i, const std::string& from = {}, int fromSlot = 3, bool sure = false) {
+void continueGame(Launcher& l, int i, const std::string from = {}, int fromSlot = 3, bool sure = false) {
+  l.continueFrom = from; // (for a question on the way: the same again once it is answered)
+  l.continueFromSlot = fromSlot;
   const std::string path = from.empty() ? resumeFile(l.discs[i]) : from;
   char sidecar[1024];
   portResumePath(sidecar, sizeof(sidecar), l.discs[i].version->id, 1);
@@ -1464,7 +1513,8 @@ void continueGame(Launcher& l, int i, const std::string& from = {}, int fromSlot
   if (!sure && l.discs[i].version != portVersionSelf()) {
     portSettingsCloudPull(l.discs[i].version->id); // (its program would only after the question: this one's came at start)
   }
-  if (from.empty() && !sure && portResumeCardChanged(l.discs[i].version->id, &l.continueFile)) {
+  if (!sure && (from.empty() ? portResumeCardChanged(l.discs[i].version->id, &l.continueFile)
+                             : portSnapshotCardChanged(l.discs[i].version->id, from.c_str(), &l.continueFile))) {
     l.selected = i;
     l.continueAsk = i;
     return;
@@ -2727,8 +2777,7 @@ void drawPm64(Launcher& l, float scale, bool wing = false) {
     {
       info(1, portTr("Super Paper Mario"), [&] {
         ImGui::TextWrapped("%s", portTr("Mario, Luigi, Peach, Bowser and Mr. L: choose one in Play as"));
-        ImGui::TextWrapped("%s", portTr("With the Pixls in the partners' places, each Pixl uses that partner's field "
-                                        "abilities and moves."));
+        ImGui::TextWrapped("%s", portTr("Super Paper Mario's Pixls join your party"));
         note(portTr("Your own Super Paper Mario: a folder you extracted from your own disc with Dolphin, or an RVZ "
                     "or WIA file of it. It's read on this device only; nothing from it is copied, uploaded or shared. "
                     "A plain .iso or .wbfs file can't be used: its game data is encrypted."));
@@ -2787,8 +2836,8 @@ void drawPm64(Launcher& l, float scale, bool wing = false) {
       note(part);
       note(portLinkedFolderFound(PORT_TREE_SS));
     }
-    // (as Super Paper Mario's: its two forms at the button, a decrypted .3ds, .cci or .cia file or its RomFS folder)
-    switch (linkChoice("ss_link", "Sticker Star", linked, p, ".3ds, .cci, .cia", "A RomFS folder...", l.pad, scale)) {
+    // (as Super Paper Mario's: its two forms at the button, a decrypted .3ds, .cci, .zcci or .cia file or its RomFS folder)
+    switch (linkChoice("ss_link", "Sticker Star", linked, p, ".3ds, .cci, .zcci, .cia", "A RomFS folder...", l.pad, scale)) {
     case LinkChoice::File:
       portSsLinkPickFile();
       break;
@@ -2808,7 +2857,7 @@ void drawPm64(Launcher& l, float scale, bool wing = false) {
       info(3, portTr("Sticker Star"), [&] {
         ImGui::TextWrapped("%s", portTr("Kersti beside Mario, its bosses and Things in Star Haven, its foes' looks "
                                         "and its music"));
-        note(portTr("Your own Paper Mario: Sticker Star: a decrypted .3ds, .cci or .cia file made from your own "
+        note(portTr("Your own Paper Mario: Sticker Star: a decrypted .3ds, .cci, .zcci or .cia file made from your own "
                     "game, or the RomFS folder you extracted from it. It's read on this device only; nothing from it "
                     "is copied, uploaded or shared. An encrypted file can't be used, and Paper Cut never asks for "
                     "keys."));
@@ -2980,7 +3029,10 @@ void drawLibrary(Launcher& l, float scale, bool stacked) {
   const float rowH = ImGui::GetTextLineHeightWithSpacing() * 2.f + 8.f * scale;
   for (size_t i = 0; i < l.discs.size(); i++) {
     Disc& d = l.discs[i];
-    const char* label = d.version != nullptr ? portTr(d.version->label) : (d.exists ? portTr("Not the game") : portTr("Missing"));
+    const char* label = d.version != nullptr ? portTr(d.version->label)
+                        : !d.exists          ? portTr("Missing")
+                        : d.cut              ? portTr("Not fully copied")
+                                             : portTr("Not the game");
     ImGui::PushID(static_cast<int>(i));
     // (a phone's app plays its own version only: another's disc greyed, its details say which app plays it)
     const bool playable = d.version == self ||
@@ -3359,7 +3411,9 @@ void drawModAsk(Launcher& l, float scale) {
     const int then = l.modAskThen;
     modAnswer(l, i);
     launcherSound(LauncherSound::Select);
-    if (then == kModThenContinue || (then == kModThenBar && !resumeFile(d).empty())) {
+    if (then == kModThenContinue) {
+      continueGame(l, i, l.continueFrom, l.continueFromSlot);
+    } else if (then == kModThenBar && !resumeFile(d).empty()) {
       continueGame(l, i);
     } else {
       play(l, i);
@@ -3449,7 +3503,7 @@ void drawContinueAsk(Launcher& l, float scale) {
   if (load) {
     play(l, i);
   } else if (go) {
-    continueGame(l, i, {}, 3, true);
+    continueGame(l, i, l.continueFrom, l.continueFromSlot, true);
   }
 }
 
@@ -3855,7 +3909,10 @@ void drawDiscWing(Launcher& l, float scale, ImVec2 size, bool shortStage) {
   }
   for (size_t i = 0; i < l.discs.size(); i++) {
     Disc& d = l.discs[i];
-    const char* label = d.version != nullptr ? portTr(d.version->label) : (d.exists ? portTr("Not the game") : portTr("Missing"));
+    const char* label = d.version != nullptr ? portTr(d.version->label)
+                        : !d.exists          ? portTr("Missing")
+                        : d.cut              ? portTr("Not fully copied")
+                                             : portTr("Not the game");
     ImGui::PushID(static_cast<int>(i));
     const bool playable = d.version == self || (d.version != nullptr && d.version->ported);
     const bool chosen = launcherRow("##disc", l.selected == static_cast<int>(i), rowH, scale);
@@ -5455,8 +5512,12 @@ bool card(const char* id, const char* name, const char* line, ImVec2 size, bool 
   const float textW = b.x - pad - x;
   dl->PushClipRect(a, b, true);
   dl->AddText(head, nameSize, ImVec2(x, a.y + pad), can ? kCardInk : kCardGrey, name, nullptr, textW);
+  const ImVec2 nameWH = head->CalcTextSizeA(nameSize, FLT_MAX, textW, name);
+  launcherClipCheckText(name, nameWH.x > textW + pad || a.y + pad + nameWH.y > b.y + 1.f);
   if (line != nullptr && line[0] != '\0') {
-    const float nameH = head->CalcTextSizeA(nameSize, FLT_MAX, textW, name).y;
+    const float nameH = nameWH.y;
+    launcherClipCheckText(line, a.y + pad + nameH + 2.f * scale +
+                                        body->CalcTextSizeA(lineSize, FLT_MAX, textW, line).y > b.y + 1.f);
     dl->AddText(body, lineSize, ImVec2(x, a.y + pad + nameH + 2.f * scale), can ? kCardSoft : kCardGrey, line, nullptr,
                 textW);
   }
@@ -5475,7 +5536,8 @@ float cardH(const char* name, const char* line, float w, bool mark, float scale,
   return h + pad * 2.f;
 }
 
-// a step's heading: its name, and "pick one" / "tick any" after it in the soft ink
+// a step's heading: its name, and "pick one" / "tick any" after it in the soft ink (under it, wrapped, where it is too
+// long to stand beside it: a phone held upright in Russian or Portuguese)
 void stepHeading(const char* name, const char* how, float scale) {
   ImFont* head = gLauncherFonts.heading;
   const float hs = head->FontSize * ImGui::GetIO().FontGlobalScale * 0.82f;
@@ -5484,8 +5546,18 @@ void stepHeading(const char* name, const char* how, float scale) {
   dl->AddText(head, hs, at, kCardInk, name);
   const float w = head->CalcTextSizeA(hs, FLT_MAX, 0.f, name).x;
   const float bs = ImGui::GetFontSize() * 0.85f;
-  dl->AddText(gLauncherFonts.body, bs, ImVec2(at.x + w + 10.f * scale, at.y + (hs - bs) * 0.6f), kCardSoft, how);
-  ImGui::Dummy(ImVec2(w, hs + 6.f * scale));
+  const float room = ImGui::GetContentRegionAvail().x;
+  const float howX = w + 10.f * scale;
+  launcherClipCheckText(name, w > room);
+  if (howX + gLauncherFonts.body->CalcTextSizeA(bs, FLT_MAX, 0.f, how).x <= room) {
+    dl->AddText(gLauncherFonts.body, bs, ImVec2(at.x + howX, at.y + (hs - bs) * 0.6f), kCardSoft, how);
+    ImGui::Dummy(ImVec2(w, hs + 6.f * scale));
+  } else {
+    const ImVec2 under = gLauncherFonts.body->CalcTextSizeA(bs, FLT_MAX, room, how);
+    launcherClipCheckText(how, under.x > room + 1.f);
+    dl->AddText(gLauncherFonts.body, bs, ImVec2(at.x, at.y + hs + 2.f * scale), kCardSoft, how, nullptr, room);
+    ImGui::Dummy(ImVec2(w, hs + 2.f * scale + under.y + 6.f * scale));
+  }
 }
 
 // cards of one step in rows of cols across width w, each row as tall as its tallest
@@ -5556,18 +5628,23 @@ void steps(float w, float scale, bool narrow) {
   }
   ImGui::Dummy(ImVec2(0, 2.f * scale));
   // 1. Base
+  auto baseName = [](int b) {
+    std::string name = portTr(portSetupBaseName(b));
+    if (b == PORT_SETUP_CLASSIC_PLUS) {
+      name += std::string("  (") + portTr("Default") + ")";
+    }
+    return name;
+  };
   stepHeading(portTr("1. Base"), portTr("pick one"), scale);
   grid(PORT_SETUP_BASES, 2, w, gap, scale,
        [&](int b, float cw) {
-         return cardH(portTr(portSetupBaseName(b)), portTr(portSetupBaseLine(b)), cw, true, scale, nameSize, lineSize);
+         // (with its "(Default)", which can take a line of its own)
+         return cardH(baseName(b).c_str(), portTr(portSetupBaseLine(b)), cw, true, scale, nameSize, lineSize);
        },
        [&](int b, ImVec2 size) {
          char id[16];
          std::snprintf(id, sizeof(id), "base%d", b);
-         std::string name = portTr(portSetupBaseName(b));
-         if (b == PORT_SETUP_CLASSIC_PLUS) {
-           name += std::string("  (") + portTr("Default") + ")";
-         }
+         const std::string name = baseName(b);
          if (card(id, name.c_str(), portTr(portSetupBaseLine(b)), size, sPick.base == b, true, Mark::Radio, scale,
                   nameSize, lineSize)) {
            sPick.base = b;
@@ -5654,19 +5731,26 @@ void summary(float w, float scale, bool compact) {
     at.y += hs * 1.25f;
   }
   // Base and Rules (one line each; compact: one line for both)
+  auto pairW = [&](const char* label, const char* value) {
+    return body->CalcTextSizeA(bs, FLT_MAX, 0.f, label).x + 8.f * scale +
+           head->CalcTextSizeA(bs * 1.05f, FLT_MAX, 0.f, value).x;
+  };
   auto pair = [&](const char* label, const char* value) {
+    launcherClipCheckText(value, at.x + pairW(label, value) > x0 + w + 1.f);
     dl->AddText(body, bs, at, kCardSoft, label);
     const float lw = body->CalcTextSizeA(bs, FLT_MAX, 0.f, label).x + 8.f * scale;
     dl->AddText(head, bs * 1.05f, ImVec2(at.x + lw, at.y - bs * 0.05f), kCardInk, value);
     return lw + head->CalcTextSizeA(bs * 1.05f, FLT_MAX, 0.f, value).x;
   };
   const float baseW = pair(portTr("Base"), portTr(portSetupBaseName(sPick.base)));
-  if (compact) {
+  const char* rules = portTr("Rules");
+  const char* rulesName = portTr(portSetupRulesName(sPick.rules));
+  if (compact && baseW + 18.f * scale + pairW(rules, rulesName) <= w) {
     at.x += baseW + 18.f * scale;
-  } else {
+  } else { // (compact too where both don't fit in one line: Russian on a phone held upright)
     at.y += bs * 1.35f;
   }
-  pair(portTr("Rules"), portTr(portSetupRulesName(sPick.rules)));
+  pair(rules, rulesName);
   at.x = x0;
   at.y += bs * 1.45f;
   // the packs ticked, as small chips (none: one line)
@@ -5688,6 +5772,7 @@ void summary(float w, float scale, bool compact) {
       cx = x0;
       at.y += chipH + 5.f * scale;
     }
+    launcherClipCheckText(name, cx + cw > x0 + w + 1.f);
     dl->AddRectFilled(ImVec2(cx, at.y), ImVec2(cx + cw, at.y + chipH), IM_COL32(240, 214, 160, 255), chipH * 0.5f);
     dl->AddRect(ImVec2(cx, at.y), ImVec2(cx + cw, at.y + chipH), kCardLine, chipH * 0.5f, 0, 1.2f * scale);
     dl->AddText(body, chip, ImVec2(cx + 8.f * scale, at.y + (chipH - chip) * 0.5f), kCardInk, name);
@@ -5771,7 +5856,13 @@ void drawPresetPicker(Launcher& l, float time, float scale, bool headingDone) {
   bool start = false, skip = false, undo = false;
   if (wide) {
     // the steps at the left (they scroll), Your setup at the right with its buttons at its foot
-    const float sideW = std::clamp(avail.x * 0.27f, std::min(250.f * scale, avail.x * 0.36f), 340.f * scale);
+    float sideW = std::clamp(avail.x * 0.27f, std::min(250.f * scale, avail.x * 0.36f), 340.f * scale);
+    // (wider only where Skip: play Classic+ is cut off at that: German and Russian at 4:3, Russian at 16:9)
+    const float skipNeed = ImGui::CalcTextSize(skipLabel, ImGui::FindRenderedTextEnd(skipLabel)).x +
+                           ImGui::GetStyle().WindowPadding.x * 2.f;
+    if (skipNeed + 4.f * scale > sideW) {
+      sideW = std::max(sideW, std::min(skipNeed + 16.f * scale, avail.x * 0.42f));
+    }
     const float mainW = avail.x - sideW - gap;
     ImGui::BeginChild("setup_steps", ImVec2(mainW, avail.y), ImGuiChildFlags_NavFlattened,
                       ImGuiWindowFlags_NoBackground);
@@ -5838,7 +5929,16 @@ void drawPresetPicker(Launcher& l, float time, float scale, bool headingDone) {
     // Start, Undo and Skip (Back) in one row where they fit; else Undo in a row of its own under Start and Skip (a
     // phone held upright: Skip: play Classic+ was cut off)
     const bool oneRow = rowW - skipW - undoW - gap * 2.f >= rowW * 0.3f;
-    const float undoRowH = oneRow ? 0.f : buttonH * 0.8f + ImGui::GetStyle().ItemSpacing.y;
+    // (Skip's words too long to stand beside Start, as in French: Undo beside Start and Skip in the row under them; a
+    // row each where Undo's don't fit there either)
+    ImGui::PushFont(gLauncherFonts.heading);
+    const float startNeed = ImGui::CalcTextSize(startLabel, ImGui::FindRenderedTextEnd(startLabel)).x + 24.f * scale;
+    ImGui::PopFont();
+    const float besideW = std::max(rowW - skipW - gap, rowW * 0.4f); // (Start's width with Skip beside it)
+    const bool besideStart = besideW >= startNeed && rowW - besideW - gap >= skipW - 40.f * scale; // (6 a side at least)
+    const bool besideUndo = !besideStart && rowW - undoW - gap >= startNeed;
+    const float spacingY = ImGui::GetStyle().ItemSpacing.y;
+    const float undoRowH = oneRow ? 0.f : (buttonH * 0.8f + spacingY) * (besideStart || besideUndo ? 1.f : 2.f);
     const float summaryH = shortPage ? bodySize * 3.6f : bodySize * 7.5f;
     const float stepsH = std::max(bodySize * 6.f, avail.y - summaryH - buttonH - undoRowH - gap * 2.f);
     ImGui::BeginChild("setup_steps", ImVec2(avail.x, stepsH), ImGuiChildFlags_NavFlattened,
@@ -5850,13 +5950,18 @@ void drawPresetPicker(Launcher& l, float time, float scale, bool headingDone) {
     ImGui::Dummy(ImVec2(0, 4.f * scale));
     ImGui::BeginChild("setup_side", ImVec2(avail.x, ImGui::GetContentRegionAvail().y), ImGuiChildFlags_NavFlattened,
                       ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoScrollbar);
-    summary(avail.x, scale, true);
-    const float startW = oneRow ? std::max(rowW - skipW - undoW - gap * 2.f, rowW * 0.3f)
-                                : std::max(rowW - skipW - gap, rowW * 0.4f);
     const float footY = ImGui::GetWindowPos().y + ImGui::GetWindowHeight() - buttonH - undoRowH - 2.f * scale;
-    if (ImGui::GetCursorScreenPos().y < footY) {
-      ImGui::SetCursorScreenPos(ImVec2(ImGui::GetCursorScreenPos().x, footY));
-    }
+    // (it scrolls where it is taller than its room, as with every pack ticked: the buttons under it were pushed off the
+    // page)
+    ImGui::BeginChild("setup_summary", ImVec2(avail.x, std::max(bodySize, footY - ImGui::GetCursorScreenPos().y)),
+                      ImGuiChildFlags_None, ImGuiWindowFlags_NoBackground);
+    summary(ImGui::GetContentRegionAvail().x, scale, true);
+    ImGui::EndChild();
+    ImGui::SetCursorScreenPos(ImVec2(ImGui::GetCursorScreenPos().x, footY));
+    const float startW = oneRow ? std::max(rowW - skipW - undoW - gap * 2.f, rowW * 0.3f)
+                         : besideStart ? besideW
+                         : besideUndo  ? rowW - undoW - gap
+                                       : rowW;
     ImGui::PushFont(gLauncherFonts.heading);
     start = launcherButton(startLabel, ImVec2(startW, buttonH), scale, LauncherButton::Primary);
     ImGui::PopFont();
@@ -5874,9 +5979,20 @@ void drawPresetPicker(Launcher& l, float time, float scale, bool headingDone) {
       ImGui::SameLine(0.f, gap);
       skip = launcherButton(skipLabel, ImVec2(std::max(rowW - startW - undoW - gap * 2.f, 40.f * scale), buttonH), scale);
       testItem("setup_skip");
-    } else {
+    } else if (besideUndo) {
       ImGui::SameLine(0.f, gap);
-      skip = launcherButton(skipLabel, ImVec2(rowW - startW - gap, buttonH), scale);
+      ImGui::BeginDisabled(!canUndo);
+      undo = launcherButton(undoLabel, ImVec2(undoW, buttonH), scale);
+      ImGui::EndDisabled();
+      testItem("setup_undo");
+      skip = launcherButton(skipLabel, ImVec2(rowW, buttonH * 0.8f), scale);
+      testItem("setup_skip");
+    } else {
+      if (besideStart) {
+        ImGui::SameLine(0.f, gap);
+      }
+      skip = launcherButton(skipLabel, besideStart ? ImVec2(rowW - startW - gap, buttonH) : ImVec2(rowW, buttonH * 0.8f),
+                            scale);
       testItem("setup_skip");
       ImGui::BeginDisabled(!canUndo);
       undo = launcherButton(undoLabel, ImVec2(rowW, buttonH * 0.8f), scale);
@@ -6245,6 +6361,12 @@ void draw(Launcher& l, float time) {
   const float rowRight = ImGui::GetCursorScreenPos().x + ImGui::GetContentRegionAvail().x;
   ImVec4 tabRects[kTabCount];
   l.tab = launcherTabs(tabs, kTabCount, l.tab, scale, kHomeQuit ? quitW + 12.f * scale : 0.f, tabRects);
+  static bool sNewsTurned; // (a What's new line's button turned to its tab: where that ended, said in the log)
+  if (sNewsTurned) {
+    std::printf("[launcher] news: on tab %d\n", l.tab);
+    std::fflush(stdout);
+    sNewsTurned = false;
+  }
   {
     static const char* const kTabItems[kTabCount] = {"tab_play", "tab_settings", "tab_mods", "tab_about"};
     for (int i = 0; i < kTabCount; i++) { // (tests: tap:tab_about...)
@@ -6377,6 +6499,7 @@ void draw(Launcher& l, float time) {
     ImGui::PopFont();
     if (go >= 0) {
       l.wantTab = go;
+      sNewsTurned = true;
     }
   }
   launcherCursorFrame(time, scale); // the glove, at what is chosen
@@ -6457,6 +6580,8 @@ void drawSoftCrash(Launcher& l, float scale) {
 std::string sPreselect; // a disc given at start, shown chosen (portLauncherPreselect)
 
 } // namespace
+
+int portLauncherUp() { return sLiveLauncher != nullptr ? 1 : 0; }
 
 // The disc HD textures and the remake's sets read while the launcher shows (port/include/port/launcher_chosen_disc.h):
 // the Library's chosen one. A disc given at start (RecompLauncher) or the Library's first is chosen before it is
@@ -6585,6 +6710,9 @@ void startWork(void* user) {
   StartWork& w = *static_cast<StartWork*>(user);
   Launcher& l = *w.l;
   portLinkSetLook(nullptr, "Reading your game's disc image. Only the first time with a new or changed image.", 0);
+  if (const char* slow = SDL_getenv("TTYD_START_READ_MS"); slow != nullptr) {
+    SDL_Delay(static_cast<Uint32>(SDL_atoi(slow))); // (tests: as from a slow disk)
+  }
   Uint64 t = SDL_GetTicksNS();
   const auto done = [&](const char* what) {
     const Uint64 now = SDL_GetTicksNS();
@@ -6720,6 +6848,7 @@ extern "C" int portLauncherRun(const char* userPath, const char* finder, char* p
     }
     frameOpen = false;
     const Uint64 workFrom = SDL_GetTicksNS();
+    libraryAgain(l);
     draw(l, time);
     const bool browsing = portFileBrowserShown(); // (the file browser: nothing over it)
     if (!browsing) {
@@ -6745,7 +6874,7 @@ extern "C" int portLauncherRun(const char* userPath, const char* finder, char* p
     portPadKeyboardDraw(); // a controller's on-screen keyboard over a text field being typed in (pad_keyboard.cpp)
     launcherStyleEnd();
     const Uint64 workTo = SDL_GetTicksNS();
-    aurora_end_frame();
+    portAuroraEndFrame();
     if (frame < 60) {
       const double work = double(workTo - workFrom) / 1e6;
       if (frame == 0) {
@@ -6797,7 +6926,7 @@ extern "C" int portLauncherRun(const char* userPath, const char* finder, char* p
     }
   }
   if (frameOpen) {
-    aurora_end_frame(); // (played straight in, no frame drawn: the one opened for the reading closed)
+    portAuroraEndFrame(); // (played straight in, no frame drawn: the one opened for the reading closed)
   }
   gPortLauncherShown = false;
   sLiveLauncher = nullptr;

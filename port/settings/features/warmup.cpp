@@ -243,7 +243,10 @@ int presentLink(void (*work)(void*), void* user) {
       if (drawLinkStage(static_cast<float>(SDL_GetTicks() - start) / 1000.f, st)) {
         portLinkCancel();
       }
-      aurora_end_frame();
+      portAuroraEndFrame();
+      // (the graphics API draws: without this a disc read for a minute got the "window hasn't opened" box over it, and
+      // a start ended meanwhile had its API passed over for a month: port/include/port/gpu_start.h)
+      portGpuStartFrame();
       launcherShotFrame(static_cast<float>(SDL_GetTicks() - start) / 1000.f); // tests: $TTYD_LAUNCHER_SHOT
       portAuroraBeginFrame(); // exits the program if the window is closed
       portWatchdogFrame();    // a frame drawn ($TTYD_WATCHDOG: the wait is no hang)
@@ -356,6 +359,53 @@ extern "C" void portPreparingStageDraw(float seconds, const char* line, int perc
 
 extern "C" int portPreparingSkipPressed(void) { return skipPressed() ? 1 : 0; }
 
+extern "C" void portPreparingWork(int done, int total) {
+  static Uint64 sSince, sLast;
+  static int sFrames;
+  static bool sOff;
+  if (done == 0) {
+    // (scripted runs go straight on, as for the pipelines: portPipelineWarmupWait; the setup step has no window)
+    const char* forced = SDL_getenv("TTYD_WARMUP");
+    sOff = SDL_getenv("TTYD_PREPARE") != nullptr ||
+           ((forced == nullptr || std::strcmp(forced, "1") != 0) &&
+            (SDL_getenv("TTYD_FAST") != nullptr || SDL_getenv("TTYD_INPUT") != nullptr ||
+             SDL_getenv("TTYD_MAP") != nullptr));
+    sSince = SDL_GetTicks();
+    sLast = 0;
+    sFrames = 0;
+  }
+  if (sOff || total <= 0) {
+    return;
+  }
+  const Uint64 now = SDL_GetTicks();
+  if (done < total) {
+    if (now - sSince < 250 || (sFrames > 0 && now - sLast < 100)) {
+      return;
+    }
+    if (sFrames == 0) {
+      gPortLauncherShown = true; // (no page or game key takes a press meanwhile, as at the stages after this one)
+      portQuitFramesPause(1);
+    }
+    portAuroraBeginFrame(); // exits the program if the window is closed
+    portWatchdogFrame();    // a frame drawn ($TTYD_WATCHDOG: the wait is no hang)
+    char line[32];
+    std::snprintf(line, sizeof(line), "%d / %d", done, total);
+    drawStageOf(static_cast<float>(now - sSince) / 1000.f, portTr("Preparing graphics"), line,
+                static_cast<float>(done) / static_cast<float>(total), false, portTr("Only the first time."));
+    portAuroraEndFrame();
+    portGpuStartFrame(); // the first frame drawn: the graphics API started (port/include/port/gpu_start.h)
+    sLast = SDL_GetTicks();
+    sFrames++;
+  } else if (sFrames > 0) {
+    portQuitFramesPause(0);
+    gPortLauncherShown = false;
+    portUiReleaseInput(); // the game gets the keyboard and controller
+    std::printf("[warmup] the disc's pictures: the stage shown %d frames in %llu ms\n", sFrames,
+                static_cast<unsigned long long>(now - sSince));
+    std::fflush(stdout);
+  }
+}
+
 extern "C" int portPreparingGraphicsWait(int (*ready)(int ms), int limitMs, int showAfterMs,
                                          PortPreparingWaitStats* out) {
   // (called inside a game frame, its Aurora frame open: the stage is drawn into it and presented, and a new one
@@ -380,7 +430,7 @@ extern "C" int portPreparingGraphicsWait(int (*ready)(int ms), int limitMs, int 
       lastPresent = now;
     }
     drawStage(static_cast<float>(now - start) / 1000.f, -1);
-    aurora_end_frame();
+    portAuroraEndFrame();
     const Uint64 at = SDL_GetTicks();
     if (st.frames == 0) {
       st.firstMs = static_cast<int>(at - lastPresent); // (the stage's first: its textures made)
@@ -432,7 +482,7 @@ void normalBufferAhead(const AuroraStats* stats) {
   AuroraRequestNormalBuffer();
   // (taken at the next frame's start, where the scene's new layout queues the known pipelines again; nothing drawn)
   portAuroraBeginFrame();
-  aurora_end_frame();
+  portAuroraEndFrame();
   std::printf("[warmup] remake rooms: the normal buffer asked for before Preparing graphics (pipelines queued %u, "
               "were %u)\n",
               stats->queuedPipelines, before);
@@ -481,6 +531,8 @@ extern "C" void portPipelineWarmupWait(void) {
   // the rest built through play, GitHub #138. $TTYD_WARMUP_BOOST=<n>: at most n, 0 none)
   const char* boostEnv = SDL_getenv("TTYD_WARMUP_BOOST");
   const uint32_t boost = AuroraSetPipelineWarmupBoost(boostEnv != nullptr ? static_cast<u32>(SDL_atoi(boostEnv)) : 16u);
+  const char* skipEnv = SDL_getenv("TTYD_WARMUP_SKIP_AT"); // tests: a button pressed at that frame of the stage
+  int pressIn = skipEnv != nullptr ? SDL_atoi(skipEnv) : 0;
   while (left() > 0) {
     if (SDL_GetTicks() - start >= static_cast<Uint64>(limitS) * 1000) {
       how = "stopped at its time limit";
@@ -488,16 +540,17 @@ extern "C" void portPipelineWarmupWait(void) {
     }
     portAuroraBeginFrame(); // exits the program if the window is closed
     portWatchdogFrame();    // a frame drawn ($TTYD_WATCHDOG: the wait is no hang)
-    if (skipPressed()) {
-      how = "skipped by the player";
-      break;
-    }
+    const bool skip = skipPressed() || (pressIn > 0 && --pressIn == 0);
     const uint32_t now = left();
     total = std::max(total, now);
     drawStage(static_cast<float>(SDL_GetTicks() - start) / 1000.f,
               static_cast<int>(100.f * static_cast<float>(total - now) / total));
-    aurora_end_frame();
+    portAuroraEndFrame(); // (the frame ended on a skip too: the next one begun is the game's)
     portGpuStartFrame(); // the first frame drawn: the graphics API started (port/include/port/gpu_start.h)
+    if (skip) {
+      how = "skipped by the player";
+      break;
+    }
   }
   portQuitFramesPause(0);
   AuroraSetPipelineWarmupBoost(0);

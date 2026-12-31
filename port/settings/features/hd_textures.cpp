@@ -24,7 +24,7 @@
 
 #include <dolphin/dvd.h>
 #include <dolphin/gx.h> // GXTexObj, for aurora/texture.hpp
-#include <aurora/aurora.h> // aurora_set_device_lost_handler (port/patches/aurora/0095)
+#include <aurora/aurora.h> // aurora_device_lost, aurora_device_let_go (port/patches/aurora/0095)
 #include <aurora/dvd.h>
 #include <aurora/gfx.hpp>
 #include <aurora/texture.hpp>
@@ -34,9 +34,13 @@
 #include "port/labs.h"
 #include "port/launcher_chosen_disc.h"
 #include "port/mod_host.h"
+#include "port/offscreen.h"
 #include "port/pm64.h"
 #include "port/quit.h"
+#include "port/replay.h" // portReplayApart
 #include "port/restart.h"
+#include "port/resume.h" // portResumeKeepNow
+#include "port/gpu_lost.h" // portGpuLostKeep
 #include "port/settings.h"
 #include "port/tr.h"
 #include "port/ui_click.h"
@@ -242,10 +246,11 @@ struct Job {
 Job sJob;
 
 // The graphics device lost while a run is under way (playtest 0.6.0: an AMD driver reset, DXGI_ERROR_DEVICE_REMOVED,
-// while the launcher prepared HD textures; Aurora aborted). Aurora asks onDeviceLost first (its patch 0095) and,
-// while a run is under way, it is taken: no abort. The next frame here (takeLost) ends the run as Cancel does
-// (everything made is kept: each file whole, written then renamed, and in the manifest), notes it and starts the
-// program again (nothing more can be drawn on a lost device): the launcher, or in the game where the player was.
+// while the launcher prepared HD textures; Aurora aborted). Aurora asks gpu_lost.cpp's handler, which asks
+// portHdDeviceLostTake first: while a run is under way, the loss is the run's. The frame loop's wait on a lost device
+// (portHdDeviceLostFrame: no frame begins any more) ends the run as Cancel does (everything made is kept: each file
+// whole, written then renamed, and in the manifest), notes it and starts the program again as after any other loss
+// (portRestartAfterLoss): the launcher, or in the game where the player was.
 // That start asks: Try again (it goes on where it stopped, in smaller batches; after a second loss in a row the rest
 // by the classic scaler, which needs no graphics card) or Not now.
 std::atomic<bool> sRunning{false}; // startJob to endJob
@@ -262,18 +267,6 @@ constexpr const char* kLostNote = "The graphics card stopped while preparing: wh
 // Submit, or loses the device with "closing pending command list failed with E_FAIL"). The worker only takes what
 // this thread hands it at the frame's end, so once it is drained nothing else uses the device until then.
 void quietGpu() { aurora::gfx::synchronize(); }
-
-bool onDeviceLost(const char* message) { // (any thread)
-  if (!sRunning.load()) {
-    return false; // (not while preparing: Aurora's abort and crash report, as before)
-  }
-  {
-    std::lock_guard lock(sLostMu);
-    sLostWhy = message != nullptr ? message : "";
-  }
-  sLost = true;
-  return true;
-}
 
 void hdLog(const char* fmt, const std::string& a = {}) { std::printf("[hd] %s%s\n", fmt, a.c_str()); }
 
@@ -515,7 +508,10 @@ void endJob(Phase phase, const char* note, const std::string& arg = {}) {
   const bool ran = sJob.phase == kRun;
   sRunning = false;
   stopWorkers();
-  if (sJob.net.ready()) {
+  // (the graphics gone: the network's buffers left as they are, as this program ends; the renderer may still be inside a
+  // driver that doesn't answer, and the wait for it, or Dawn's own lock, would then have no end)
+  const bool gone = aurora_device_lost();
+  if (sJob.net.ready() && !gone) {
     quietGpu(); // (its buffers let go of with the renderer idle)
   }
   if (sJob.discOpen) {
@@ -525,7 +521,9 @@ void endJob(Phase phase, const char* note, const std::string& arg = {}) {
   sJob.discLent = false;
   sJob.gameDisc = false; // (the game's: left open)
   sJob.startInGame = false;
-  sJob.net.shutdown();
+  if (!gone) {
+    sJob.net.shutdown();
+  }
   sJob.pieces.clear();
   sJob.inFlight.clear();
   sJob.todo.clear();
@@ -1033,8 +1031,7 @@ void startJob(bool inGame = false) {
   sJob.dirs = {"/"};
   sJob.pm64Next = -1;
   sJob.phase = kCollect;
-  aurora_set_device_lost_handler(onDeviceLost); // (a lost device from now on ends the run, not the program)
-  sRunning = true;
+  sRunning = true; // (a lost device from now on ends the run: portHdDeviceLostTake)
   hdLog("reading the disc ", disc);
 }
 
@@ -1049,8 +1046,9 @@ void lostClear() {
   }
 }
 
-// each frame (the launcher's and the game's), first: a device lost while preparing (onDeviceLost) ends the run,
-// keeping what is made, and the program starts again, the question waiting
+// a device lost while preparing ends the run, keeping what is made, and the program starts again, the question waiting.
+// Never from a frame, whose middle is no place to end a save under way on the memory card: from the frame loop's wait on
+// a lost device alone (portHdDeviceLostFrame), once that save is finished
 void takeLost() {
   if (!sLost.exchange(false)) {
     return;
@@ -1060,28 +1058,25 @@ void takeLost() {
     std::lock_guard lock(sLostMu);
     why = sLostWhy;
   }
-  const bool inGame = !gPortLauncherShown;
+  const bool inGame = !portLauncherUp();
   hdLog("the graphics device was lost while preparing: ", why);
   endJob(kFailed, kLostNote);
   if (sLostCount != nullptr) {
     *sLostCount = std::min(9, *sLostCount + 1);
     *sLostAsk = 1;
   }
-  portSettingsSave();
+  static const char* const kKeys[] = {"hd_lost", "hd_lost_ask"};
+  portGpuLostKeep(kKeys, 2); // (past a shared battle's or a replay's hold, or a file that can't be read: this run ends here)
   std::printf("[hd] lost %d time(s) in a row: starting again (%s), the question waiting\n",
               sLostCount != nullptr ? *sLostCount : 0, inGame ? "the game, where it was" : "the launcher");
   std::fflush(stdout);
-  if (portRestartSupported()) {
-    if (inGame) {
-      portRestartRequest(1); // (where the player was, once the memory card is idle)
-      return;
-    }
-    if (portRestartToLauncher()) {
-      return; // (it doesn't: this one has ended)
-    }
-  }
+  // as after any other loss of the graphics (gpu_lost.cpp's act), not as a restart the player asked for: never refused
+  // (a full disk: his place couldn't be written, and the words for it have no picture to be shown on), an online room
+  // not left, and no picture of this one kept waiting for the new program's
+  const bool kept = inGame && !portReplayApart() && portResumeKeepNow() != 0;
+  portRestartAfterLoss(!inGame, kept ? 1 : 0); // (returns only when it couldn't)
   // no restart here (a phone, or it couldn't): said plainly, then the end, since nothing more can be drawn
-  SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_WARNING, "Paper Cut",
+  portShowSimpleMessageBox(SDL_MESSAGEBOX_WARNING, "Paper Cut",
                            portTr("The graphics card stopped while HD textures were being prepared. What was made is "
                                   "kept. Open Paper Cut again to go on."),
                            aurora_get_window());
@@ -1406,7 +1401,6 @@ const bool sAdded = [] {
 } // namespace
 
 extern "C" void portHdLauncherFrame(void) {
-  takeLost();
   lostQuestion(false);
   if ((sJob.phase == kCollect || sJob.phase == kRun) && !portLabOn(kLab)) {
     // the Lab switched off: its page (and Cancel) gone, so the run with it; what is made is kept, unused
@@ -1428,25 +1422,23 @@ extern "C" void portHdLauncherFrame(void) {
   }
 }
 
+extern "C" int portHdDeviceLostTake(const char* message) {
+  if (!sRunning.load()) {
+    return 0;
+  }
+  {
+    std::lock_guard lock(sLostMu);
+    sLostWhy = message != nullptr ? message : "";
+  }
+  sLost = true;
+  return 1;
+}
+
 extern "C" void portHdDeviceLostFrame(void) {
   // (12-07 hd_textures_prepare_lost: Aurora's frame can't begin on a lost device, its staging buffer unmapped, so
   // portAuroraBeginFrame went round for good, the launcher's frame and its takeLost never came: no frame, no
   // restart, the watchdog's stall)
-  takeLost(); // (the program started again: returns only when it couldn't, or the game's restart waits for the card)
-  static Uint64 sSince = 0;
-  const Uint64 now = SDL_GetTicks();
-  if (sSince == 0) {
-    sSince = now;
-  } else if (now - sSince > 10000) {
-    std::printf("[hd] the graphics device is still lost 10 s on, nothing drawn: the end\n");
-    std::fflush(stdout);
-    SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_WARNING, "Paper Cut",
-                             portTr("The graphics card stopped while HD textures were being prepared. What was made "
-                                    "is kept. Open Paper Cut again to go on."),
-                             aurora_get_window());
-    portQuitNow("the graphics device was lost while preparing HD textures");
-  }
-  SDL_Delay(16); // (no frame to pace the loop)
+  takeLost(); // (doesn't return: the program started again, or its box and the end)
 }
 
 extern "C" void portHdDiscYield(void) {
@@ -1522,7 +1514,6 @@ namespace {
 // between the game's frames: the save's area noted (the next preparing starts there), and a run that went on
 // into the game: its GPU share, its new files registered, its end
 void gameFrame(int /*pageOpen*/) {
-  takeLost();
   if (!gPortLauncherShown) {
     lostQuestion(true);
   }

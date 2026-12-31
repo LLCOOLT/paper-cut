@@ -1,0 +1,87 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: LLCOOLT <114613597+LLCOOLT@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 00:40:00 -0500
+Subject: [PATCH] card: another game's file that can't be read is left out,
+ this game's own is asked for again for 2 s while another program holds it
+
+---
+ lib/card/CardGciFolder.cpp | 30 +++++++++++++++++++++++++++---
+ 1 file changed, 27 insertions(+), 3 deletions(-)
+
+diff --git a/lib/card/CardGciFolder.cpp b/lib/card/CardGciFolder.cpp
+--- a/lib/card/CardGciFolder.cpp
++++ b/lib/card/CardGciFolder.cpp
+@@ -4,6 +4,7 @@
+ #include <cstring>
+ 
+ #include <SDL3/SDL_filesystem.h>
++#include <SDL3/SDL_timer.h>
+ 
+ #include <filesystem>
+ #include "../io.hpp"
+@@ -24,6 +25,9 @@ ECardResult check_new_path(const std::filesystem::path& path) {
+   }
+   return std::filesystem::exists(status) ? ECardResult::EXIST : ECardResult::READY;
+ }
++
++// How long a file of the running game that another program holds (a virus scanner, a cloud folder's) is asked for again
++constexpr Uint64 HeldFor = 2000;
+ } // namespace
+ 
+ std::string gci_filename(std::string_view game, std::string_view maker, std::string_view filename) {
+@@ -555,9 +559,16 @@ bool CardGciFolder::open(const std::filesystem::path& filepath) {
+       Log.debug("Ignoring GCI file with a noncanonical filename: '{}'", io::fs_path_to_string(path));
+       continue;
+     }
++    // The folder may hold other games' files too (one shared with an emulator). One of those that can't be read, or isn't
++    // whole, is left out: it kept this game's save from being read
++    const bool ours = m_game[0] == '\0' || (diskName.compare(0, 2, m_maker) == 0 && diskName.compare(3, 4, m_game) == 0);
+     const auto status = entry.status(ec);
+     if (ec) {
+       Log.warn("Failed to inspect GCI folder entry '{}': {}", io::fs_path_to_string(path), ec.message());
++      if (!ours) {
++        ec.clear();
++        continue;
++      }
+       return false;
+     }
+     if (!std::filesystem::is_regular_file(status)) {
+@@ -565,14 +576,24 @@ bool CardGciFolder::open(const std::filesystem::path& filepath) {
+     }
+ 
+     auto file = io::open_file(path, "rb");
++    for (const Uint64 from = SDL_GetTicks(); !file && ours && SDL_GetTicks() - from < HeldFor;) {
++      SDL_Delay(50);
++      file = io::open_file(path, "rb");
++    }
+     if (!file) {
+-      Log.warn("Failed to open GCI file '{}'", io::fs_path_to_string(path));
++      Log.warn("Failed to open GCI file '{}'{}", io::fs_path_to_string(path), ours ? "" : " (another game's: left out)");
++      if (!ours) {
++        continue;
++      }
+       return false;
+     }
+ 
+     File fileData;
+     if (!io::read_exact(file.get(), &fileData, sizeof(File))) {
+-      Log.warn("Failed to read GCI file '{}'", io::fs_path_to_string(path));
++      Log.warn("Failed to read GCI file '{}'{}", io::fs_path_to_string(path), ours ? "" : " (another game's: left out)");
++      if (!ours) {
++        continue;
++      }
+       return false;
+     }
+     fileData.swapEndian();
+@@ -592,7 +613,10 @@ bool CardGciFolder::open(const std::filesystem::path& filepath) {
+     const auto fileSize = SDL_GetIOSize(file.get());
+     if (fileSize < static_cast<Sint64>(sizeof(File)) || fileData.m_blockCount == 0 ||
+         fileSize != sizeof(File) + static_cast<size_t>(fileData.m_blockCount) * BlockSize) {
+-      Log.warn("Invalid GCI file size: '{}'", io::fs_path_to_string(path));
++      Log.warn("Invalid GCI file size: '{}'{}", io::fs_path_to_string(path), ours ? "" : " (another game's: left out)");
++      if (!ours) {
++        continue;
++      }
+       return false;
+     }
+     files.push_back({fileData, static_cast<size_t>(fileSize), path.filename().u8string(), false});

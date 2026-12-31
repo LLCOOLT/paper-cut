@@ -3,9 +3,13 @@
 #include "port/gpu_driver.h"
 
 #include <ctype.h>
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifndef _WIN32
+#include <unistd.h>
+#endif
 
 static void copyText(char* out, size_t size, const char* text, size_t len) {
     if (size == 0) {
@@ -377,6 +381,44 @@ size_t portGpuDriverStateWrite(const PortGpuDriverState* st, char* out, size_t s
     return n;
 }
 
+int portGpuDriverStateSave(const char* path, const PortGpuDriverState* st) {
+    char text[8192], part[800];
+    const size_t n = portGpuDriverStateWrite(st, text, sizeof(text));
+    const int partLen = snprintf(part, sizeof(part), "%s.part", path);
+    FILE* f;
+    int ok;
+    if (n == 0 || partLen < 0 || (size_t)partLen >= sizeof(part)) {
+        return 0;
+    }
+    f = fopen(part, "wb");
+    if (f == NULL) {
+        printf("[gpu driver] can't write %s: %s\n", part, strerror(errno));
+        return 0;
+    }
+    /* (each step checked: on a full disk the write or the close fails, and the rename then put an empty file
+       over the pick, the driver forgotten, 12-13) */
+    ok = fwrite(text, 1, n, f) == n;
+    ok = fflush(f) == 0 && ok;
+#ifndef _WIN32
+    ok = fsync(fileno(f)) == 0 && ok;
+#endif
+    ok = fclose(f) == 0 && ok;
+    if (!ok) {
+        printf("[gpu driver] can't write %s (the disk full?): the pick stays as it was\n", part);
+        remove(part);
+        return 0;
+    }
+#ifdef _WIN32
+    remove(path); /* (the tests' only: rename doesn't replace a file there) */
+#endif
+    if (rename(part, path) != 0) {
+        printf("[gpu driver] can't put %s in place: %s\n", path, strerror(errno));
+        remove(part);
+        return 0;
+    }
+    return 1;
+}
+
 int portGpuDriverStateFailed(const PortGpuDriverState* st, const char* id) {
     int k;
     for (k = 0; k < st->failedCount; k++) {
@@ -462,6 +504,21 @@ int portGpuDriverDecide(PortGpuDriverState* st, const PortGpuDriverGates* g, cha
     }
     if (reason != NULL) {
         *reason = why;
+    }
+    return PORT_GPU_DRIVER_USE_SYSTEM;
+}
+
+int portGpuDriverStart(const char* path, PortGpuDriverState* st, const PortGpuDriverGates* g, char* crashed,
+                       size_t crashedSize, int* reason) {
+    if (portGpuDriverDecide(st, g, crashed, crashedSize, reason) != PORT_GPU_DRIVER_USE_CUSTOM) {
+        return PORT_GPU_DRIVER_USE_SYSTEM;
+    }
+    if (portGpuDriverStateSave(path, st)) {
+        return PORT_GPU_DRIVER_USE_CUSTOM;
+    }
+    st->starting[0] = '\0'; /* (not blamed for a start it never made) */
+    if (reason != NULL) {
+        *reason = PORT_GPU_DRIVER_WHY_STATE;
     }
     return PORT_GPU_DRIVER_USE_SYSTEM;
 }

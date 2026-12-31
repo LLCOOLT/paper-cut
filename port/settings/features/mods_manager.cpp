@@ -428,9 +428,14 @@ int selectedIndex() {
   return -1;
 }
 
-void setEnabled(int i, bool on) {
+// (i: where it is after, when mods.txt could be read only now: another order)
+void setEnabled(int& i, bool on) {
   const unsigned kinds = portModsGet(i)->kinds;
+  const std::string id = portModsGet(i)->id;
   portModsSetEnabled(i, on ? 1 : 0);
+  for (int k = 0; id != portModsGet(i)->id && k < portModsCount(); k++) {
+    i = id == portModsGet(k)->id ? k : i;
+  }
   modmgr::listChanged(kinds);
   if (const int n = portModsRestartFiles(i); n > 0) { // (the testpass rows read it: the restart note shown)
     std::printf("[mods] %s %s: %d files change after a restart\n", portModsGet(i)->id, on ? "on" : "off", n);
@@ -762,6 +767,30 @@ void safeBanner(bool launcher) {
   }
 }
 
+// (over the launcher's list, and the start's question)
+std::string unreadText() {
+  return tr("Which mods are on can't be read: another program holds mods.txt. Close it and try again, or start with "
+            "every mod off this time.");
+}
+
+// The launcher's list while mods.txt can't be read: each mod shows as on, whatever the player chose. Said, and asked for
+// again (once a second: file_write.h) until it can be.
+void unreadBanner() {
+  if (!sInLauncher || !portModsListUnread() || portModsCount() == 0 || portModsSafeMode()) {
+    return;
+  }
+  static bool sSaid;
+  portModsListAgain();
+  if (portModsListUnread()) {
+    colored(kAmber, unreadText());
+  }
+  if (sSaid != (portModsListUnread() != 0)) {
+    sSaid = !sSaid;
+    std::printf("[mods] %s\n", sSaid ? "the list can't be read: said on the Mods tab" : "the list read again");
+    std::fflush(stdout);
+  }
+}
+
 // Online play and the Lua mods: whether they run in the session now.
 void onlineLine() {
   int lua = 0, shared = 0;
@@ -976,6 +1005,7 @@ void manager(bool inGame, bool twoColumns, float scale) {
   }
   installBar(!inGame);
   safeBanner(!inGame);
+  unreadBanner();
   onlineLine();
   modshelf::draw(sInLauncher, scale, drawIcon, [](const char* label, bool primary) { return modButton(label, primary); });
   if (sInLauncher) {
@@ -1119,30 +1149,35 @@ std::string sOfferNames; // safe mode's offer: the last start's mods, a name a l
 bool sOfferChecked, sOfferOpen;
 
 // Safe mode's question, as a message box (no launcher, or it skipped to the
-// disc): not under $TTYD_FAST (tests run unattended).
+// disc): not under $TTYD_FAST (tests run unattended). names NULL: which are
+// on can't be read (mods.h): the box that can't be shown is mods off too.
 int askBox(const char* names) {
+  const bool unread = names == nullptr;
   if (SDL_getenv("TTYD_FAST") != nullptr) {
-    return 0;
+    return unread ? 1 : 0;
   }
   std::string text = tr("Paper Cut closed while starting last time, with these mods on:") + "\n\n";
-  for (const char* p = names; *p != '\0';) {
+  for (const char* p = unread ? "" : names; *p != '\0';) {
     const char* eol = std::strchr(p, '\n');
     const std::string name = eol != nullptr ? std::string(p, eol) : std::string(p);
     text += "  - " + name + "\n";
     p = eol != nullptr ? eol + 1 : p + name.size();
   }
   text += "\n" + tr("Start with every mod off this time? They stay as they are, and come back at the next start.");
+  if (unread) {
+    text = unreadText();
+  }
   static std::string sOff, sOn, sTitle;
   sOff = tr("Start with mods off");
-  sOn = tr("Start with mods on");
+  sOn = unread ? tr("Try again") : tr("Start with mods on");
   sTitle = tr("Safe mode");
   const SDL_MessageBoxButtonData buttons[] = {
-      {SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, 1, sOff.c_str()},
-      {SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, 0, sOn.c_str()},
+      {unread ? SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT : SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, 1, sOff.c_str()},
+      {unread ? SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT : SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, 0, sOn.c_str()},
   };
   const SDL_MessageBoxData box = {SDL_MESSAGEBOX_WARNING, nullptr, sTitle.c_str(), text.c_str(), 2, buttons, nullptr};
   int chosen = 0;
-  return portShowMessageBox(&box, &chosen) && chosen == 1 ? 1 : 0;
+  return portShowMessageBox(&box, &chosen) ? (chosen == 1 ? 1 : 0) : unread ? 1 : 0;
 }
 
 } // namespace

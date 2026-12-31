@@ -97,6 +97,11 @@ enum {
                           portYourGamesAddMessage says what it was once it's done */
 };
 struct PortVersionInfo;
+enum { /* PortGameFound.other */
+    PORT_GAME_FILE_ARCHIVE = 1, /* a zip, .7z or .rar: a game may be packed in it */
+    PORT_GAME_FILE_SWITCH,      /* a Switch game's package (.nsp, .xci), or a folder with nothing but one in it */
+    PORT_GAME_FILE_3DS          /* a 3DS game's file or RomFS folder: Add tries it as Sticker Star's */
+};
 typedef struct PortGameFound {
     int kind;    /* PORT_GAME_* */
     int plain;   /* Super Paper Mario as a plain (encrypted) .iso/.wbfs: known, can't be linked */
@@ -108,6 +113,7 @@ typedef struct PortGameFound {
     int unreadable; /* the file couldn't be opened at all (kind PORT_GAME_NONE: a lost grant, a card or cloud folder) */
     int damaged;    /* a disc image's header (RVZ, WIA, GCZ, CISO, WBFS, a GameCube disc's) that the disc reader can't
                        open (kind PORT_GAME_NONE: damaged or not fully copied) */
+    int other;      /* PORT_GAME_FILE_*: no game as it is, but known (kind PORT_GAME_NONE) */
 } PortGameFound;
 /* What path is (opened and read a little: not every frame); the kind */
 int portYourGamesIdentify(const char* path, PortGameFound* out);
@@ -122,6 +128,9 @@ int portYourGamesAddFound(const char* path, const PortGameFound* found);
 /* Each frame the launcher shows (a Paper Mario 64 ROM is read on a thread): the last Add's sentence, translated (""
  * none yet), and its state: 1 linked or added, 0 not (the sentence says why), 2 still working */
 const char* portYourGamesAddMessage(int* state);
+/* A game's link refused path: what to do instead (English, for portTr) when it is an archive, a Switch package or
+ * another game Paper Cut links, NULL otherwise. own: the link's game (PORT_GAME_*, PORT_GAME_NONE for Sticker Star) */
+const char* portYourGamesAdvice(const char* path, int own);
 /* The sentence cleared (another action on the page) */
 void portYourGamesAddClear(void);
 

@@ -80,12 +80,20 @@ if(TTYD_SANITIZE)
     if(NOT CMAKE_C_COMPILER_ID MATCHES "Clang")
         message(FATAL_ERROR "TTYD_SANITIZE=address needs clang")
     endif()
-    set(_ttyd_san "-fsanitize=address -fsanitize=bounds,vla-bound,bool,builtin,unreachable -fno-sanitize-recover=unreachable -fno-omit-frame-pointer")
+    # (local-bounds, a part of "bounds", has no report of its own: it ends the program at the first read past a table, and
+    # whatever lay behind that place in the run went unseen; array-bounds and AddressSanitizer say the same reads, by name)
+    set(_ttyd_san "-fsanitize=address -fsanitize=bounds,vla-bound,bool,builtin,unreachable -fno-sanitize=local-bounds -fno-sanitize-recover=unreachable -fno-omit-frame-pointer")
     string(APPEND CMAKE_C_FLAGS " ${_ttyd_san}")
     string(APPEND CMAKE_CXX_FLAGS " ${_ttyd_san}")
     foreach(_kind EXE SHARED MODULE)
         string(APPEND CMAKE_${_kind}_LINKER_FLAGS " -fsanitize=address -fsanitize=undefined")
     endforeach()
+    if(TTYD_BACKEND STREQUAL "aurora")
+        # The drawn build: the graphics library, SDL and the disc reader come built (Dawn, SDL3, nod), without the checker.
+        # Microsoft's std::vector and std::string mark their spare room for it, which those don't: no such marks where the
+        # two meet. Everything else (Aurora, Dear ImGui, zlib, FreeType, Abseil, Mbed TLS...) is built here and is checked.
+        string(APPEND CMAKE_CXX_FLAGS " -D_DISABLE_STL_ANNOTATION")
+    endif()
     message(STATUS "Sanitizer build: ${_ttyd_san}")
 endif()
 
@@ -1232,7 +1240,9 @@ endif()
 # The browser: clang ignores the section pragma for wasm, so tools/web/snap_cc.py
 # (the compiler launcher here and on ttyd, cmake/web.cmake) moves each such
 # object's segments there after compiling it, as rel_rename.py does for the RELs.
-if(TTYD_BACKEND STREQUAL "aurora" AND TTYD_RELS_STATIC)
+# The memory checker's build has none (the calls answer that there are none, as a headless build's): a state copies the
+# game's whole sections and heaps, AddressSanitizer's marks between the tables and around the free blocks with them.
+if(TTYD_BACKEND STREQUAL "aurora" AND TTYD_RELS_STATIC AND NOT TTYD_SANITIZE)
     set(TTYD_SAVE_STATES ON)
     foreach(_t ttyd_dol musyx_pc)
         target_compile_definitions(${_t} PRIVATE TTYD_SAVE_STATES=1 TTYD_SNAPSHOT_SECTION=1)
@@ -1269,6 +1279,9 @@ if(TTYD_BACKEND STREQUAL "aurora" AND TTYD_RELS_STATIC)
     # (and the duo moves' choreography: its scripts, which a battle's events point at mid-move)
     file(GLOB _pixl_sources CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/port/src/common/pixl_*_pc.c
          ${CMAKE_SOURCE_DIR}/port/src/common/duo_team*_pc.c)
+    # (pixl_units_pc, the Pixls' battle units, stays out, as pm64_units_pc: made once a run and handed to members_pc,
+    # which is outside, so a state older than that, or the second screen's frame, left it with units wiped to zero)
+    list(FILTER _pixl_sources EXCLUDE REGEX "/pixl_units_pc\\.c$")
     foreach(_f ${_pixl_sources})
         set_property(SOURCE ${_f} APPEND PROPERTY COMPILE_DEFINITIONS TTYD_SNAPSHOT_SECTION=1)
         set_property(SOURCE ${_f} APPEND PROPERTY COMPILE_OPTIONS -fno-common)
@@ -1279,8 +1292,10 @@ if(TTYD_BACKEND STREQUAL "aurora" AND TTYD_RELS_STATIC)
     # groupSetup and the units' kind params point into them: sFoePool, sKinds) and their fight's state.
     # The other modes there keep state of their own outside: save states and rewind are
     # refused while they run, mode_holds_aurora.c's table; 0.7.1: daynight_shafts_aurora, the game's own colours
-    # of the map objects day and night tints)
-    foreach(_f master_quest_aurora directors_cut_aurora pm64_bosses_aurora daynight_shafts_aurora)
+    # of the map objects day and night tints; 1.0: wanted_posters_aurora, whose bounty stands in the room, the battle
+    # its NPC points at and whether that is on)
+    foreach(_f master_quest_aurora directors_cut_aurora pm64_bosses_aurora daynight_shafts_aurora
+               wanted_posters_aurora)
         set_property(SOURCE ${CMAKE_SOURCE_DIR}/port/src/aurora/${_f}.c APPEND PROPERTY
             COMPILE_DEFINITIONS TTYD_SNAPSHOT_SECTION=1)
         set_property(SOURCE ${CMAKE_SOURCE_DIR}/port/src/aurora/${_f}.c APPEND PROPERTY COMPILE_OPTIONS -fno-common)
@@ -1475,10 +1490,19 @@ endif()
 # executable icon from a resource script; macOS's in the bundle (below)
 if(WIN32)
     enable_language(RC)
-    target_sources(ttyd PRIVATE ${CMAKE_SOURCE_DIR}/port/windows/papercut.rc)
+    # its version block: the release's, as four numbers and as text ("dev": 0.0.0.0)
+    set(TTYD_PORT_VERSION "dev" CACHE STRING "The port's version (releases: e.g. 0.1.0)")
+    set(PORT_RC_NUMBERS "0,0,0,0")
+    if(TTYD_PORT_VERSION MATCHES "^([0-9]+)(\\.([0-9]+))?(\\.([0-9]+))?")
+        set(PORT_RC_NUMBERS "${CMAKE_MATCH_1},0${CMAKE_MATCH_3},0${CMAKE_MATCH_5},0")
+        string(REGEX REPLACE ",0+([0-9])" ",\\1" PORT_RC_NUMBERS "${PORT_RC_NUMBERS}") # (rc.exe reads 07 as octal)
+    endif()
+    set(PORT_RC ${CMAKE_BINARY_DIR}/generated/papercut.rc)
+    configure_file(${CMAKE_SOURCE_DIR}/port/windows/papercut.rc.in ${PORT_RC} @ONLY)
+    target_sources(ttyd PRIVATE ${PORT_RC})
     # the resource compiler doesn't report the .ico as a dependency: a new icon
     # alone rebuilds the resources only with this
-    set_source_files_properties(${CMAKE_SOURCE_DIR}/port/windows/papercut.rc PROPERTIES
+    set_source_files_properties(${PORT_RC} PROPERTIES
         OBJECT_DEPENDS ${CMAKE_SOURCE_DIR}/port/assets/icon/papercut.ico)
     # no console window of their own for the game programs (port/windows/console.manifest, merged by the linker
     # into the manifest it embeds anyway)
@@ -1490,10 +1514,9 @@ if(WIN32)
     # launcher starts the disc's version (tools/port/release.py packages the
     # three builds together); a window program, no console
     if(TTYD_BACKEND STREQUAL "aurora")
-        add_executable(papercut WIN32 ${CMAKE_SOURCE_DIR}/port/windows/papercut_start.c
-            ${CMAKE_SOURCE_DIR}/port/windows/papercut.rc)
+        add_executable(papercut WIN32 ${CMAKE_SOURCE_DIR}/port/windows/papercut_start.c ${PORT_RC})
         set_target_properties(papercut PROPERTIES OUTPUT_NAME "Paper Cut")
-        target_compile_definitions(papercut PRIVATE UNICODE _UNICODE)
+        target_compile_definitions(papercut PRIVATE UNICODE _UNICODE PORT_VERSION="${TTYD_PORT_VERSION}")
         target_link_options(papercut PRIVATE -municode)
     endif()
 endif()
@@ -1543,6 +1566,7 @@ if(TARGET zstd::libzstd)
     # (and the remake's camera roads, port/src/common/remake_cam_pc.c: map/field/<room>.cam.zst, read from the
     # player's files)
     set_property(SOURCE ${CMAKE_SOURCE_DIR}/port/src/common/wii_disc_pc.c
+        ${CMAKE_SOURCE_DIR}/port/src/common/ctr_rom_pc.c # (Sticker Star's compressed .zcci)
         ${CMAKE_SOURCE_DIR}/port/src/common/remake_cam_pc.c TARGET_DIRECTORY ttyd APPEND PROPERTY
         COMPILE_DEFINITIONS PORT_HAVE_ZSTD=1)
     # the remake's data tables (port/remake_elf.h: every run-time reader of the player's remake files goes through it)
@@ -1903,7 +1927,8 @@ if(TTYD_BACKEND STREQUAL "aurora")
     endif()
     # The port's version, shown on the settings page (tools/port/release.py sets it).
     set(TTYD_PORT_VERSION "dev" CACHE STRING "The port's version (releases: e.g. 0.1.0)")
-    target_compile_definitions(ttyd_settings PRIVATE _CRT_SECURE_NO_WARNINGS=1 PORT_VERSION="${TTYD_PORT_VERSION}" ${TTYD_VERSION_DEFINES})
+    target_compile_definitions(ttyd_settings PRIVATE _CRT_SECURE_NO_WARNINGS=1 PORT_VERSION="${TTYD_PORT_VERSION}" ${TTYD_VERSION_DEFINES}
+        PORT_SETTINGS_LIBRARY=1) # (nothing asks port/mode_lending.h here)
     # and the commit, for replays and online co-op (port/include/port/build_id.h): written at
     # every build, only when it changed
     add_custom_target(ttyd_build_id
@@ -2007,9 +2032,29 @@ if(TTYD_BACKEND STREQUAL "aurora")
         ${CMAKE_SOURCE_DIR}/port/settings/hd/remake_tex.cpp ${CMAKE_SOURCE_DIR}/port/settings/hd/remake_icons.cpp
         ${CMAKE_SOURCE_DIR}/port/settings/hd/remake_ui.cpp ${CMAKE_SOURCE_DIR}/port/settings/hd/remake_font.cpp
         ${CMAKE_SOURCE_DIR}/port/settings/hd/hd_core.cpp
-        ${CMAKE_SOURCE_DIR}/port/src/common/remake_names_pc.c)
+        ${CMAKE_SOURCE_DIR}/port/src/common/remake_names_pc.c
+    ${CMAKE_SOURCE_DIR}/port/src/common/file_pc.c)
     target_compile_features(remake_tool PRIVATE cxx_std_20)
     target_link_libraries(remake_tool PRIVATE xxHash::xxhash ZLIB::ZLIB)
+    # hd_path_test: the remake's folder and the user folder under names in other letters (port/settings/hd/hd_path.h)
+    add_executable(hd_path_test EXCLUDE_FROM_ALL ${CMAKE_SOURCE_DIR}/tests/port/hd_path_test.cpp
+        ${CMAKE_SOURCE_DIR}/port/settings/hd/remake_tex.cpp ${CMAKE_SOURCE_DIR}/port/settings/hd/hd_core.cpp)
+    target_compile_features(hd_path_test PRIVATE cxx_std_20)
+    target_include_directories(hd_path_test PRIVATE ${CMAKE_SOURCE_DIR}/port/include)
+    target_link_libraries(hd_path_test PRIVATE xxHash::xxhash ZLIB::ZLIB)
+    add_test(NAME hd_path_test COMMAND hd_path_test ${CMAKE_BINARY_DIR}/hd_path_test)
+    # remake_damage_test: the remake's texture, font, layout, menu, lamp and data file readers, and a texture pack's
+    # pictures, on thousands of cut or changed copies of small made-up files (no remake data)
+    add_executable(remake_damage_test EXCLUDE_FROM_ALL ${CMAKE_SOURCE_DIR}/tests/port/remake_damage_test.cpp
+        ${CMAKE_SOURCE_DIR}/tests/port/remake_damage_lamps.cpp ${CMAKE_SOURCE_DIR}/port/settings/hd/remake_ui.cpp
+        ${CMAKE_SOURCE_DIR}/port/settings/hd/remake_tex.cpp ${CMAKE_SOURCE_DIR}/port/settings/hd/remake_font.cpp
+        ${CMAKE_SOURCE_DIR}/port/settings/hd/hd_core.cpp ${CMAKE_SOURCE_DIR}/port/src/common/remake_elf_pc.c)
+    target_compile_features(remake_damage_test PRIVATE cxx_std_20)
+    target_compile_definitions(remake_damage_test PRIVATE _CRT_SECURE_NO_WARNINGS=1)
+    target_include_directories(remake_damage_test PRIVATE ${CMAKE_SOURCE_DIR}/port/include
+        ${CMAKE_SOURCE_DIR}/extern/aurora/include)
+    target_link_libraries(remake_damage_test PRIVATE xxHash::xxhash ZLIB::ZLIB)
+    add_test(NAME remake_damage_test COMMAND remake_damage_test)
     # pack_tool: the texture pack list's compression checked (ASTC 4x4 and BC7 against the decoders), no game
     # (tests/port/pack_tool.cpp, port/settings/hd/pack_compress.cpp)
     add_executable(pack_tool EXCLUDE_FROM_ALL ${CMAKE_SOURCE_DIR}/tests/port/pack_tool.cpp
@@ -2029,6 +2074,8 @@ if(TTYD_BACKEND STREQUAL "aurora")
     endif()
     # aurora/gfx.hpp's WebGPU (custom draws: port/settings/features/rt_lighting.cpp)
     target_link_libraries(ttyd_settings PRIVATE aurora::gx)
+    # Aurora's own SQLite: how many starts the GPU cache has counted (port/settings/features/worker_pipelines.cpp)
+    target_link_libraries(ttyd_settings PRIVATE sqlite3)
     # Luigi's faces for Play as Luigi: the art recipes, run on the player's disc at the start
     # (port/src/aurora/art_recipes_aurora.c, port/assets/luigi/art/RECIPES.md), and the drawn PNGs that
     # stand in where they can't be made, our own work, by their path under port/assets/luigi
@@ -2538,7 +2585,8 @@ add_test(NAME remake_deferred_test COMMAND remake_deferred_test)
 # remake_script_start_test: what a script global starts as (port/include/port/remake_script.h, rtScriptGlobalStart), from
 # a made-up script file (no remake data).
 add_executable(remake_script_start_test EXCLUDE_FROM_ALL ${CMAKE_SOURCE_DIR}/tests/port/remake_script_start_test.cpp
-    ${CMAKE_SOURCE_DIR}/port/src/common/remake_script_pc.cpp)
+    ${CMAKE_SOURCE_DIR}/port/src/common/remake_script_pc.cpp
+    ${CMAKE_SOURCE_DIR}/port/src/common/file_pc.c)
 target_include_directories(remake_script_start_test PRIVATE ${CMAKE_SOURCE_DIR}/port/include)
 target_compile_definitions(remake_script_start_test PRIVATE _CRT_SECURE_NO_WARNINGS=1)
 set_target_properties(remake_script_start_test PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
@@ -2559,7 +2607,8 @@ add_test(NAME pm64_rom_id_test COMMAND pm64_rom_id_test)
 add_executable(remake_music_zones_test EXCLUDE_FROM_ALL
     ${CMAKE_SOURCE_DIR}/tests/port/remake_music_zones_test.c
     ${CMAKE_SOURCE_DIR}/port/src/common/remake_music_zones_pc.c
-    ${CMAKE_SOURCE_DIR}/port/src/common/remake_sound_play_pc.c)
+    ${CMAKE_SOURCE_DIR}/port/src/common/remake_sound_play_pc.c
+    ${CMAKE_SOURCE_DIR}/port/src/common/file_pc.c)
 target_include_directories(remake_music_zones_test PRIVATE ${CMAKE_SOURCE_DIR}/port/include
     ${CMAKE_SOURCE_DIR}/port/src/common)
 add_test(NAME remake_music_zones_test COMMAND remake_music_zones_test)
@@ -2601,6 +2650,29 @@ target_include_directories(gpu_driver_test PRIVATE ${CMAKE_SOURCE_DIR}/port/incl
 target_compile_definitions(gpu_driver_test PRIVATE
     GPU_DRIVER_FIXTURES="${CMAKE_SOURCE_DIR}/tests/port/gpu_driver_fixture")
 add_test(NAME gpu_driver_test COMMAND gpu_driver_test)
+# memory_ballast_test: an allocation that fails (port/settings/features/memory_ballast.h), under a memory limit of the
+# test's own (a job object's on Windows; 77: none to be had here).
+add_executable(memory_ballast_test EXCLUDE_FROM_ALL ${CMAKE_SOURCE_DIR}/tests/port/memory_ballast_test.cpp)
+target_compile_features(memory_ballast_test PRIVATE cxx_std_20)
+add_test(NAME memory_ballast_test COMMAND memory_ballast_test)
+set_tests_properties(memory_ballast_test PROPERTIES SKIP_RETURN_CODE 77)
+# room_posed_test: a remake room's posed vertices when little memory is left (port/settings/features/room_posed.h).
+add_executable(room_posed_test EXCLUDE_FROM_ALL ${CMAKE_SOURCE_DIR}/tests/port/room_posed_test.cpp)
+target_compile_features(room_posed_test PRIVATE cxx_std_20)
+add_test(NAME room_posed_test COMMAND room_posed_test)
+# remake_set_test: a remake picture set and a power cut (port/settings/hd/remake_set_sync.h, remake_set_resume.h).
+add_executable(remake_set_test EXCLUDE_FROM_ALL ${CMAKE_SOURCE_DIR}/tests/port/remake_set_test.cpp)
+target_include_directories(remake_set_test PRIVATE ${CMAKE_SOURCE_DIR}/port/settings/hd)
+target_compile_features(remake_set_test PRIVATE cxx_std_20)
+add_test(NAME remake_set_test COMMAND remake_set_test)
+# gpu_health_test: what Aurora does when the graphics go wrong while the game runs (its lib/webgpu/device_health.hpp,
+# port/patches/aurora/0138): the count of a GPU that makes no progress, the errors nobody asked about; no GPU.
+if(EXISTS ${CMAKE_SOURCE_DIR}/extern/aurora/lib/webgpu/device_health.hpp)
+    add_executable(gpu_health_test EXCLUDE_FROM_ALL ${CMAKE_SOURCE_DIR}/tests/port/gpu_health_test.cpp)
+    target_include_directories(gpu_health_test PRIVATE ${CMAKE_SOURCE_DIR}/extern/aurora/lib ${CMAKE_SOURCE_DIR}/port/include)
+    target_compile_features(gpu_health_test PRIVATE cxx_std_20)
+    add_test(NAME gpu_health_test COMMAND gpu_health_test)
+endif()
 # ios_pick_test: the iOS pickers' guard (port/include/port/picker_guard.h: a pick, a cancel and a pick again within
 # 10 s all show) and the remake's romfs found where the player copied it (port/include/port/remake_find.h), on a
 # made-up clock and made-up empty folders (no remake data).
@@ -2654,7 +2726,7 @@ add_executable(linked_tree_test EXCLUDE_FROM_ALL
     ${CMAKE_SOURCE_DIR}/port/src/common/tracks_file_pc.c
     ${CMAKE_SOURCE_DIR}/port/src/common/file_write_pc.c
     ${CMAKE_SOURCE_DIR}/port/src/common/file_pc.c)
-target_compile_definitions(linked_tree_test PRIVATE __ANDROID__=1)
+target_compile_definitions(linked_tree_test PRIVATE __ANDROID__=1 "PORT_STATE_DATA=")
 target_compile_options(linked_tree_test PRIVATE -include unistd.h)
 target_include_directories(linked_tree_test PRIVATE ${CMAKE_SOURCE_DIR}/port/include)
 if(WIN32) # (no unistd.h there)
@@ -2670,6 +2742,31 @@ add_executable(tracks_file_test EXCLUDE_FROM_ALL
     ${CMAKE_SOURCE_DIR}/port/src/common/file_pc.c)
 target_include_directories(tracks_file_test PRIVATE ${CMAKE_SOURCE_DIR}/port/include)
 add_test(NAME tracks_file_test COMMAND tracks_file_test)
+# kept_file_test: a record that is there but can't be read for a moment (another program holds it) is never taken for none
+# and written over (port/file_write.h's portKeptOpen, port/record_file.h); its files made up in a folder of its own.
+add_executable(kept_file_test EXCLUDE_FROM_ALL
+    ${CMAKE_SOURCE_DIR}/tests/port/kept_file_test.c
+    ${CMAKE_SOURCE_DIR}/port/src/common/record_file_pc.c
+    ${CMAKE_SOURCE_DIR}/port/src/common/results_pc.c
+    ${CMAKE_SOURCE_DIR}/port/src/common/file_write_pc.c
+    ${CMAKE_SOURCE_DIR}/port/src/common/file_pc.c)
+target_compile_definitions(kept_file_test PRIVATE PORT_GAME_ID="TEST")
+target_include_directories(kept_file_test PRIVATE ${CMAKE_SOURCE_DIR}/port/include)
+file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/kept_file_test_files)
+add_test(NAME kept_file_test COMMAND kept_file_test ${CMAKE_BINARY_DIR}/kept_file_test_files)
+# threads_check: the places where several threads work on the same things (the files' writer, the remake textures'
+# read-ahead, an online link) under clang's thread checker, and three races put back, each to be found; on Windows it runs
+# inside WSL, so only on asking (ctest -L slow).
+set(_threads_tls)
+if(mbedtls_SOURCE_DIR)
+    set(_threads_tls --deps ${mbedtls_SOURCE_DIR})
+endif()
+add_test(NAME threads_check COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/port/threads_check.py ${_threads_tls})
+add_test(NAME threads_check_selftest COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/port/threads_check.py --selftest ${_threads_tls})
+set_tests_properties(threads_check threads_check_selftest PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 1800)
+if(WIN32)
+    set_tests_properties(threads_check threads_check_selftest PROPERTIES LABELS slow)
+endif()
 # picked_write_test: a file saved into a document the player's picker made (port/settings/picked_write.h): an empty or
 # short one is written again or said, never taken as saved.
 add_executable(picked_write_test EXCLUDE_FROM_ALL ${CMAKE_SOURCE_DIR}/tests/port/picked_write_test.cpp)
@@ -2683,6 +2780,61 @@ target_compile_definitions(save_file_kind_test PRIVATE ${TTYD_DEFINES})
 target_include_directories(save_file_kind_test PRIVATE ${TTYD_INCLUDES})
 target_compile_options(save_file_kind_test PRIVATE ${TTYD_CFLAGS})
 add_test(NAME save_file_kind_test COMMAND save_file_kind_test ${CMAKE_SOURCE_DIR}/tests/port/upgrade/0.4.1/card1.gci)
+# move_targets_test: a move that goes round its foes passes over the fallen and never reads past its list (ko_at0_pc.c).
+add_executable(move_targets_test EXCLUDE_FROM_ALL ${CMAKE_SOURCE_DIR}/tests/port/move_targets_test.c)
+target_compile_definitions(move_targets_test PRIVATE ${TTYD_DEFINES})
+target_include_directories(move_targets_test PRIVATE ${TTYD_INCLUDES})
+target_compile_options(move_targets_test PRIVATE ${TTYD_CFLAGS})
+add_test(NAME move_targets_test COMMAND move_targets_test)
+# unit_gone_test: the battle scripts' commands on a unit that is gone do nothing, or say 0 (battle_event_cmd.c's own code).
+# field_left_test: what a partner's field move leaves behind: Piccolo's sleepers, a first strike's weapon, Jerry's blast.
+# own_exit_test: a foe that settles something as it's blown away is left to do it by the partners' moves that take it.
+# boss_handoff_test: a Paper Mario 64 boss gives way to its next form whole, however many last hits the attack has; its
+# Tattle has its attack, and a move of many small hits the post-game bonus once.
+# hide_swap_test: a partner picked over another while both hide in the floor (Vivian, Screamy) never leaves Mario there;
+# Flurrie and Hayzee on her place each keep their own gust, way and goodbye until they have gone.
+set(TTYD_unit_gone_SOURCES src/battle/battle_event_cmd.c)
+set(TTYD_field_left_SOURCES port/src/common/pixl_core_pc.c port/src/common/pixl_piccolo_pc.c
+    port/src/common/pixl_mario_pc.c port/src/common/luigi_partners_pc.c)
+set(TTYD_hide_swap_SOURCES port/src/common/luigi_screamy_pc.c port/src/common/luigi_hayzee_pc.c
+    port/src/common/host_jobs_pc.c src/party/party_vivian.c src/party/party_cloud.c src/party.c src/party/party_kuribo.c
+    src/data/party_data.c)
+set(TTYD_battle_evt_SOURCES tests/port/battle_evt_stubs.c src/battle/battle_event_cmd.c src/battle/battle_unit_event.c
+    src/battle/battle_event_default.c src/battle/battle_event_subset.c src/battle/battle_unit.c src/battle/battle_sub.c
+    src/battle/battle.c src/battle/battle_status_effect.c src/manager/evtmgr.c src/manager/evtmgr_cmd.c
+    src/event/evt_sub.c)
+set(TTYD_own_exit_SOURCES ${TTYD_battle_evt_SOURCES} rels/tst/src/unit/unit_kamec.c
+    rels/muj/src/unit/unit_boss_cortez_sword.c)
+file(GLOB TTYD_boss_handoff_SOURCES RELATIVE ${CMAKE_SOURCE_DIR} CONFIGURE_DEPENDS
+    ${CMAKE_SOURCE_DIR}/port/src/aurora/pm64_bosses/*.c)
+list(APPEND TTYD_boss_handoff_SOURCES ${TTYD_battle_evt_SOURCES})
+# puni_maze_test: the Punis' mazes in the Great Tree, every block's way back to Mario from the game's own tables.
+# battle_log_test: the battle log's words for a status taken off, the stage, the crowd and the Bomb Squad's bombs.
+set(TTYD_battle_log_SOURCES port/src/common/battle_log_pc.c src/battle/battle_damage.c src/battle/battle_unit.c
+    src/data/battle/battle_item_data.c src/unit/unit_system.c src/unit/unit_bomzou.c)
+# gold_bump_test: the golden Whacka Bump's words after a save state from before the remake was linked.
+set(TTYD_gold_bump_SOURCES port/src/common/gold_bump_pc.c)
+# clefts_scene_test: the Iron Clefts' first hurt under an added move with several last hits: their lines once.
+set(TTYD_clefts_scene_SOURCES port/src/common/partner_move_cut_pc.c ${TTYD_battle_evt_SOURCES})
+foreach(name unit_gone field_left hide_swap own_exit boss_handoff puni_maze battle_log gold_bump clefts_scene)
+    list(TRANSFORM TTYD_${name}_SOURCES PREPEND ${CMAKE_SOURCE_DIR}/)
+    add_library(${name}_objects OBJECT EXCLUDE_FROM_ALL ${CMAKE_SOURCE_DIR}/tests/port/${name}_test.c
+        ${TTYD_${name}_SOURCES})
+    target_compile_definitions(${name}_objects PRIVATE ${TTYD_DEFINES})
+    target_include_directories(${name}_objects PRIVATE ${TTYD_INCLUDES} ${CMAKE_SOURCE_DIR}/port/src/common
+        ${CMAKE_SOURCE_DIR}/rels/muj/include ${CMAKE_SOURCE_DIR}/rels/mri/include)
+    target_compile_options(${name}_objects PRIVATE ${TTYD_CFLAGS} -w)
+    add_custom_command(OUTPUT ${CMAKE_BINARY_DIR}/generated/${name}_stubs.c
+        COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/port/stub_undefined.py ${CMAKE_NM}
+            ${CMAKE_BINARY_DIR}/generated/${name}_stubs.c $<TARGET_OBJECTS:${name}_objects>
+        DEPENDS ${name}_objects $<TARGET_OBJECTS:${name}_objects> ${CMAKE_SOURCE_DIR}/tests/port/stub_undefined.py
+        COMMAND_EXPAND_LISTS VERBATIM)
+    add_executable(${name}_test EXCLUDE_FROM_ALL ${CMAKE_BINARY_DIR}/generated/${name}_stubs.c
+        $<TARGET_OBJECTS:${name}_objects>)
+    target_compile_options(${name}_test PRIVATE -w -fno-builtin)
+    target_link_libraries(${name}_test PRIVATE ${TTYD_LIBM})
+    add_test(NAME ${name}_test COMMAND ${name}_test)
+endforeach()
 # patch_apply_test: translation patches (VCDIFF with its LZMA secondary compression, BPS, IPS, PPF), a tiny made-up
 # GameCube image's changed files, and the translations' core (port/include/port/translations.h), from patches made
 # in the test itself (no game data, no real translation).
@@ -2709,6 +2861,20 @@ add_executable(disc_messages_test EXCLUDE_FROM_ALL
 target_compile_definitions(disc_messages_test PRIVATE ${TTYD_DEFINES})
 target_include_directories(disc_messages_test PRIVATE ${TTYD_INCLUDES})
 target_compile_options(disc_messages_test PRIVATE ${TTYD_CFLAGS})
+# disc_image_test: a disc image that wasn't fully copied is told by its own tables (port/include/port/disc_image.h)
+add_executable(disc_image_test EXCLUDE_FROM_ALL
+    ${CMAKE_SOURCE_DIR}/tests/port/disc_image_test.c
+    ${CMAKE_SOURCE_DIR}/port/src/common/disc_image_pc.c)
+target_include_directories(disc_image_test PRIVATE ${CMAKE_SOURCE_DIR}/port/include)
+add_test(NAME disc_image_test COMMAND disc_image_test)
+# dvd_short_read_test: a read that gives fewer bytes than the file has is no whole file (src/manager/dvdmgr.c)
+add_executable(dvd_short_read_test EXCLUDE_FROM_ALL
+    ${CMAKE_SOURCE_DIR}/tests/port/dvd_short_read_test.c
+    ${CMAKE_SOURCE_DIR}/src/manager/dvdmgr.c)
+target_compile_definitions(dvd_short_read_test PRIVATE ${TTYD_DEFINES})
+target_include_directories(dvd_short_read_test PRIVATE ${TTYD_INCLUDES})
+target_compile_options(dvd_short_read_test PRIVATE ${TTYD_CFLAGS})
+add_test(NAME dvd_short_read_test COMMAND dvd_short_read_test)
 # archive_test: the .7z reader on archives the test writes (right ones, names that leave the folder, wrong sizes and
 # order, random damage), its files in memory (tests/port/memio in SDL's place).
 add_executable(archive_test EXCLUDE_FROM_ALL
@@ -2751,6 +2917,14 @@ add_executable(ctr_rom_test EXCLUDE_FROM_ALL
 target_compile_definitions(ctr_rom_test PRIVATE ${TTYD_DEFINES})
 target_include_directories(ctr_rom_test PRIVATE ${TTYD_INCLUDES})
 target_compile_options(ctr_rom_test PRIVATE ${TTYD_CFLAGS})
+if(TARGET zstd::libzstd)
+    target_link_libraries(ctr_rom_test PRIVATE zstd::libzstd)
+    target_compile_definitions(ctr_rom_test PRIVATE PORT_HAVE_ZSTD=1)
+    if(TARGET ttyd_zstd_dec) # (headless: the game's decoder alone; the test packs its own files)
+        file(GLOB _ttyd_zstd_enc_ctr ${FETCHCONTENT_SOURCE_DIR_ZSTD}/lib/compress/*.c)
+        target_sources(ctr_rom_test PRIVATE ${_ttyd_zstd_enc_ctr})
+    endif()
+endif()
 add_test(NAME ctr_rom_test COMMAND ctr_rom_test)
 # remake_tier_test: the remake look's quality tiers (port/include/port/remake_tiers.h): every part drawn at every
 # tier, lighter tiers cheaper, Auto's picks, a hot phone's step down and a phone's resolution
@@ -2759,6 +2933,19 @@ add_executable(remake_tier_test EXCLUDE_FROM_ALL
     ${CMAKE_SOURCE_DIR}/port/src/common/remake_tiers_pc.c)
 target_include_directories(remake_tier_test PRIVATE ${CMAKE_SOURCE_DIR}/port/include)
 add_test(NAME remake_tier_test COMMAND remake_tier_test)
+# ios_expiry_test: the reminder before an iPhone install runs out, in a game suspended for days and never closed
+# (port/src/aurora/ios_expiry_aurora.c's own code, the clock the test's)
+add_executable(ios_expiry_test EXCLUDE_FROM_ALL ${CMAKE_SOURCE_DIR}/tests/port/ios_expiry_test.c)
+target_compile_definitions(ios_expiry_test PRIVATE ${TTYD_DEFINES})
+target_include_directories(ios_expiry_test PRIVATE ${TTYD_INCLUDES})
+target_compile_options(ios_expiry_test PRIVATE ${TTYD_CFLAGS} -w)
+add_test(NAME ios_expiry_test COMMAND ios_expiry_test)
+# import_place_test: a file picked on iPhone or iPad never takes the place of another of its name (port/import_place.h)
+add_executable(import_place_test EXCLUDE_FROM_ALL ${CMAKE_SOURCE_DIR}/tests/port/import_place_test.c)
+target_include_directories(import_place_test PRIVATE ${CMAKE_SOURCE_DIR}/port/include)
+target_compile_definitions(import_place_test PRIVATE _CRT_SECURE_NO_WARNINGS=1)
+target_compile_options(import_place_test PRIVATE -w)
+add_test(NAME import_place_test COMMAND import_place_test ${CMAKE_BINARY_DIR}/import_place_test_files)
 # battle_rules_test: the arithmetic of the Remake rules' battle rows (port/include/port/battle_rules_math.h)
 add_executable(battle_rules_test EXCLUDE_FROM_ALL
     ${CMAKE_SOURCE_DIR}/tests/port/battle_rules_test.c)
@@ -2833,6 +3020,12 @@ if(TARGET ice_tool)
         set_tests_properties(online_route_say PROPERTIES TIMEOUT 300)
     endif()
 endif()
+# game_clock_test: the game's clock over a shared battle's and a recording's virtual one, and the calendar beside a game
+# that stands still (port/src/aurora/os_time_aurora.c on clocks of the test's)
+if(NOT ANDROID AND NOT EMSCRIPTEN)
+    add_test(NAME game_clock_test COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/port/game_clock_check.py
+        --clang ${CMAKE_C_COMPILER})
+endif()
 # replay_compat_test: replays across versions (port/include/port/replay_compat.h)
 add_executable(replay_compat_test EXCLUDE_FROM_ALL
     ${CMAKE_SOURCE_DIR}/tests/port/replay_compat_test.c
@@ -2858,6 +3051,37 @@ target_compile_definitions(members_test PRIVATE ${TTYD_DEFINES})
 target_include_directories(members_test PRIVATE ${TTYD_INCLUDES})
 target_compile_options(members_test PRIVATE ${TTYD_CFLAGS})
 add_test(NAME members_test COMMAND members_test)
+# kana_key_test: what the Japanese game sorts badges by name with (port/include/port/kana_key.h).
+add_executable(kana_key_test EXCLUDE_FROM_ALL ${CMAKE_SOURCE_DIR}/tests/port/kana_key_test.c)
+target_compile_definitions(kana_key_test PRIVATE ${TTYD_DEFINES})
+target_include_directories(kana_key_test PRIVATE ${TTYD_INCLUDES})
+target_compile_options(kana_key_test PRIVATE ${TTYD_CFLAGS})
+add_test(NAME kana_key_test COMMAND kana_key_test)
+
+# choice_grow_test: the remake's choice window wide enough for its rows and the cancel row's button mark
+# (port/include/port/choice_grow.h).
+add_executable(choice_grow_test EXCLUDE_FROM_ALL ${CMAKE_SOURCE_DIR}/tests/port/choice_grow_test.c)
+target_compile_definitions(choice_grow_test PRIVATE ${TTYD_DEFINES})
+target_include_directories(choice_grow_test PRIVATE ${TTYD_INCLUDES})
+target_compile_options(choice_grow_test PRIVATE ${TTYD_CFLAGS})
+add_test(NAME choice_grow_test COMMAND choice_grow_test)
+
+# wide_camera_test: what of the widened frame each camera's picture takes (port/include/port/wide_camera.h).
+add_executable(wide_camera_test EXCLUDE_FROM_ALL ${CMAKE_SOURCE_DIR}/tests/port/wide_camera_test.c)
+target_compile_definitions(wide_camera_test PRIVATE ${TTYD_DEFINES})
+target_include_directories(wide_camera_test PRIVATE ${TTYD_INCLUDES})
+target_compile_options(wide_camera_test PRIVATE ${TTYD_CFLAGS})
+add_test(NAME wide_camera_test COMMAND wide_camera_test)
+# glitz_booked_test: a Glitz Pit match booked and its guard: no trip away from him, a locker room without him books
+# again, saves held in Glitzville alone (port/include/port/resume.h portGlitz*)
+add_executable(glitz_booked_test EXCLUDE_FROM_ALL
+    ${CMAKE_SOURCE_DIR}/tests/port/glitz_booked_test.c
+    ${CMAKE_SOURCE_DIR}/port/src/common/autosave_pc.c
+    ${CMAKE_SOURCE_DIR}/port/src/common/fast_travel_story_pc.c)
+target_compile_definitions(glitz_booked_test PRIVATE ${TTYD_DEFINES})
+target_include_directories(glitz_booked_test PRIVATE ${TTYD_INCLUDES})
+target_compile_options(glitz_booked_test PRIVATE ${TTYD_CFLAGS})
+add_test(NAME glitz_booked_test COMMAND glitz_booked_test)
 # members_lend_test: the partners lent with a mode's pouch (members.h portMembersLend): the run's ranks and HP its own,
 # the file's back after it
 add_executable(members_lend_test EXCLUDE_FROM_ALL
@@ -2869,9 +3093,92 @@ target_compile_definitions(members_lend_test PRIVATE ${TTYD_DEFINES})
 target_include_directories(members_lend_test PRIVATE ${TTYD_INCLUDES})
 target_compile_options(members_lend_test PRIVATE ${TTYD_CFLAGS})
 add_test(NAME members_lend_test COMMAND members_lend_test)
+# walkers_test: who walks with Mario before a mode walks with him after it (port/walkers.h, by the lend of members_pc.c),
+# also with a trade of places standing (port/coop_baton.h)
+add_library(walkers_objects OBJECT EXCLUDE_FROM_ALL
+    ${CMAKE_SOURCE_DIR}/tests/port/walkers_test.c
+    ${CMAKE_SOURCE_DIR}/port/src/common/walkers_pc.c
+    ${CMAKE_SOURCE_DIR}/port/src/common/coop_baton_pc.c
+    ${CMAKE_SOURCE_DIR}/port/src/common/members_pc.c)
+target_compile_definitions(walkers_objects PRIVATE ${TTYD_DEFINES})
+target_include_directories(walkers_objects PRIVATE ${TTYD_INCLUDES})
+target_compile_options(walkers_objects PRIVATE ${TTYD_CFLAGS} -w)
+add_custom_command(OUTPUT ${CMAKE_BINARY_DIR}/generated/walkers_stubs.c
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/port/stub_undefined.py ${CMAKE_NM}
+        ${CMAKE_BINARY_DIR}/generated/walkers_stubs.c $<TARGET_OBJECTS:walkers_objects>
+    DEPENDS walkers_objects $<TARGET_OBJECTS:walkers_objects> ${CMAKE_SOURCE_DIR}/tests/port/stub_undefined.py
+    COMMAND_EXPAND_LISTS VERBATIM)
+add_executable(walkers_test EXCLUDE_FROM_ALL ${CMAKE_BINARY_DIR}/generated/walkers_stubs.c
+    $<TARGET_OBJECTS:walkers_objects>)
+target_compile_options(walkers_test PRIVATE -w -fno-builtin)
+target_link_libraries(walkers_test PRIVATE ${TTYD_LIBM})
+add_test(NAME walkers_test COMMAND walkers_test)
+# mode_start_test: the one rule every mode's start asks (port/modes.h portModeStartRefusal) refuses in the Pit in co-op,
+# indoors, as the paper boat and with a follower, and the curtain call asks it too
+add_library(mode_start_objects OBJECT EXCLUDE_FROM_ALL
+    ${CMAKE_SOURCE_DIR}/tests/port/mode_start_test.c
+    ${CMAKE_SOURCE_DIR}/tests/port/mode_start_curtain.c
+    ${CMAKE_SOURCE_DIR}/port/src/aurora/modes_aurora.c
+    ${CMAKE_SOURCE_DIR}/port/src/aurora/mode_leave_aurora.c)
+target_compile_definitions(mode_start_objects PRIVATE ${TTYD_DEFINES} PORT_MODS=1)
+target_include_directories(mode_start_objects BEFORE PRIVATE ${CMAKE_SOURCE_DIR}/tests/port/fake_sdl)
+target_include_directories(mode_start_objects PRIVATE ${TTYD_INCLUDES})
+target_compile_options(mode_start_objects PRIVATE ${TTYD_CFLAGS} -w)
+add_custom_command(OUTPUT ${CMAKE_BINARY_DIR}/generated/mode_start_stubs.c
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/port/stub_undefined.py ${CMAKE_NM}
+        ${CMAKE_BINARY_DIR}/generated/mode_start_stubs.c $<TARGET_OBJECTS:mode_start_objects>
+    DEPENDS mode_start_objects $<TARGET_OBJECTS:mode_start_objects> ${CMAKE_SOURCE_DIR}/tests/port/stub_undefined.py
+    COMMAND_EXPAND_LISTS VERBATIM)
+add_executable(mode_start_test EXCLUDE_FROM_ALL ${CMAKE_BINARY_DIR}/generated/mode_start_stubs.c
+    $<TARGET_OBJECTS:mode_start_objects>)
+target_compile_options(mode_start_test PRIVATE -w -fno-builtin)
+target_link_libraries(mode_start_test PRIVATE ${TTYD_LIBM})
+add_test(NAME mode_start_test COMMAND mode_start_test)
+# replay_chapter_test: a chapter played again in a recording, its playback, a race and a chapter board's run.
+# pitcoop_bottom_test: the Pit in co-op is won once floor 100's Bonetail is gone, not by a fall to him.
+# daily_rules_test: a daily seed's file whose rules are changed while it is played counts for the day no more.
+# lent_story_test: a visit, a level or a mode that lends its own story or pouch takes neither a Legend file's mark nor
+# what is held for a seal, and puts nothing into the file's Scrapbook, its friends' ranks, its seed's row or its things
+# to try
+# (port/include/port/mode_lending.h portGameLends).
+# notice_over_test: a notice at the top against a window drawn over the kit (port/include/port/ui_kit.h
+# portUiTopNoticesOver), by the game's own list of what is drawn when.
+# (Each the modes' real files over a small game, a stub for what the test plays no part of, as above.)
+set(TTYD_replay_chapter_SOURCES port/src/aurora/chapters_aurora.c port/src/common/replay_pc.c
+    port/src/aurora/board_run_aurora.c)
+set(TTYD_pitcoop_bottom_SOURCES port/src/aurora/pit_coop_aurora.c)
+set(TTYD_daily_rules_SOURCES port/src/aurora/daily_aurora.c)
+set(TTYD_lent_story_SOURCES tests/port/lent_story_book.c port/src/common/legend_mode_pc.c
+    port/src/aurora/seals_aurora.c port/src/common/luigi_rank_pc.c port/src/common/rando_finds_pc.c
+    port/src/common/stats_pc.c port/src/common/discover_pc.c)
+set(TTYD_notice_over_SOURCES port/src/common/ui_kit_pc.c port/src/aurora/party_aurora.c src/driver/dispdrv.c)
+foreach(name replay_chapter pitcoop_bottom daily_rules lent_story notice_over)
+    list(TRANSFORM TTYD_${name}_SOURCES PREPEND ${CMAKE_SOURCE_DIR}/)
+    add_library(${name}_objects OBJECT EXCLUDE_FROM_ALL ${CMAKE_SOURCE_DIR}/tests/port/${name}_test.c
+        ${TTYD_${name}_SOURCES})
+    target_compile_definitions(${name}_objects PRIVATE ${TTYD_DEFINES} PORT_MODS=1)
+    target_include_directories(${name}_objects BEFORE PRIVATE ${CMAKE_SOURCE_DIR}/tests/port/fake_sdl)
+    target_include_directories(${name}_objects PRIVATE ${TTYD_INCLUDES})
+    target_compile_options(${name}_objects PRIVATE ${TTYD_CFLAGS} -w)
+    add_custom_command(OUTPUT ${CMAKE_BINARY_DIR}/generated/${name}_stubs.c
+        COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/port/stub_undefined.py ${CMAKE_NM}
+            ${CMAKE_BINARY_DIR}/generated/${name}_stubs.c $<TARGET_OBJECTS:${name}_objects>
+        DEPENDS ${name}_objects $<TARGET_OBJECTS:${name}_objects> ${CMAKE_SOURCE_DIR}/tests/port/stub_undefined.py
+        COMMAND_EXPAND_LISTS VERBATIM)
+    add_executable(${name}_test EXCLUDE_FROM_ALL ${CMAKE_BINARY_DIR}/generated/${name}_stubs.c
+        $<TARGET_OBJECTS:${name}_objects>)
+    target_compile_options(${name}_test PRIVATE -w -fno-builtin)
+    target_link_libraries(${name}_test PRIVATE ${TTYD_LIBM})
+    add_test(NAME ${name}_test COMMAND ${name}_test)
+endforeach()
+target_compile_definitions(lent_story_objects PRIVATE PORT_MODE_HOLDS_TEST=1) # (portModeLending asked in every build)
+if(TTYD_BACKEND STREQUAL "headless")
+    target_compile_definitions(notice_over_objects PRIVATE extButton=button) # (the console's controllers have no such one)
+endif()
 # friends_ask_test: who is with Mario now, asked in every place that lists or picks a friend (the battle's Change Partner,
 # the wheel, the looks, the Party tab ...) by the game's real files, over made-up files and lends. What those files use
-# besides is a stub each, made from their objects (tests/port/stub_undefined.py)
+# besides is a stub each, made from their objects (tests/port/stub_undefined.py). In a battle shared online, whoever another
+# player's game picked comes out here too
 add_library(friends_ask_objects OBJECT EXCLUDE_FROM_ALL
     ${CMAKE_SOURCE_DIR}/tests/port/friends_ask_test.c
     ${CMAKE_SOURCE_DIR}/tests/port/friends_ask_battle.c
@@ -2897,10 +3204,40 @@ add_executable(friends_ask_test EXCLUDE_FROM_ALL ${CMAKE_BINARY_DIR}/generated/f
 target_compile_options(friends_ask_test PRIVATE -w -fno-builtin)
 target_link_libraries(friends_ask_test PRIVATE ${TTYD_LIBM})
 add_test(NAME friends_ask_test COMMAND friends_ask_test)
+# pixl_battle_test: what a Pixl's battle move keeps past its end goes with the battle, its foe or the Pixl (Boomer's
+# Remote Blast, Barry's Barrier, Thoreau's tossed block), and Boomer passes over a foe beaten in the middle of his move:
+# their own scripts on the game's event runner, units and targets (port/include/port/pixl.h btlStart, btlUnitGone)
+add_library(pixl_battle_objects OBJECT EXCLUDE_FROM_ALL
+    ${CMAKE_SOURCE_DIR}/tests/port/pixl_battle_test.c
+    ${CMAKE_SOURCE_DIR}/tests/port/pixl_battle_barry.c
+    ${CMAKE_SOURCE_DIR}/tests/port/pixl_battle_thoreau.c
+    ${CMAKE_SOURCE_DIR}/src/battle/battle_event_cmd.c
+    ${CMAKE_SOURCE_DIR}/src/battle/battle_unit.c
+    ${CMAKE_SOURCE_DIR}/src/battle/battle_sub.c
+    ${CMAKE_SOURCE_DIR}/src/manager/evtmgr.c
+    ${CMAKE_SOURCE_DIR}/src/manager/evtmgr_cmd.c
+    ${CMAKE_SOURCE_DIR}/port/src/common/pixl_battle_pc.c
+    ${CMAKE_SOURCE_DIR}/port/src/common/pixl_core_pc.c)
+target_compile_definitions(pixl_battle_objects PRIVATE ${TTYD_DEFINES})
+target_include_directories(pixl_battle_objects PRIVATE ${TTYD_INCLUDES} ${CMAKE_SOURCE_DIR}/port/src/common)
+target_compile_options(pixl_battle_objects PRIVATE ${TTYD_CFLAGS} -w)
+add_custom_command(OUTPUT ${CMAKE_BINARY_DIR}/generated/pixl_battle_stubs.c
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/port/stub_undefined.py ${CMAKE_NM}
+        ${CMAKE_BINARY_DIR}/generated/pixl_battle_stubs.c $<TARGET_OBJECTS:pixl_battle_objects>
+    DEPENDS pixl_battle_objects $<TARGET_OBJECTS:pixl_battle_objects> ${CMAKE_SOURCE_DIR}/tests/port/stub_undefined.py
+    COMMAND_EXPAND_LISTS VERBATIM)
+add_executable(pixl_battle_test EXCLUDE_FROM_ALL ${CMAKE_BINARY_DIR}/generated/pixl_battle_stubs.c
+    $<TARGET_OBJECTS:pixl_battle_objects>)
+target_compile_options(pixl_battle_test PRIVATE -w -fno-builtin)
+target_link_libraries(pixl_battle_test PRIVATE ${TTYD_LIBM})
+add_test(NAME pixl_battle_test COMMAND pixl_battle_test)
 # battle_watch_test: player 1's invitation to a battle, and what a game with other games linked does with it (plays, or
-# watches from the field and says which game it lacks): statesync_battle_pc.c's and members_pc.c's own code
+# watches from the field and says which game it lacks), and whose friends each game's Change Partner lists, one joining
+# under way too: statesync_battle_pc.c's and members_pc.c's own code. A follower that stood still in an added partner's move
+# leaves nobody tipped or faded (partner_move_cut_pc.c)
 add_library(battle_watch_objects OBJECT EXCLUDE_FROM_ALL
     ${CMAKE_SOURCE_DIR}/tests/port/battle_watch_test.c
+    ${CMAKE_SOURCE_DIR}/port/src/common/partner_move_cut_pc.c
     ${CMAKE_SOURCE_DIR}/port/src/common/members_pc.c)
 target_compile_definitions(battle_watch_objects PRIVATE ${TTYD_DEFINES})
 target_include_directories(battle_watch_objects PRIVATE ${TTYD_INCLUDES} ${CMAKE_SOURCE_DIR}/port/src/common)
@@ -2915,8 +3252,88 @@ add_executable(battle_watch_test EXCLUDE_FROM_ALL ${CMAKE_BINARY_DIR}/generated/
 target_compile_options(battle_watch_test PRIVATE -w -fno-builtin)
 target_link_libraries(battle_watch_test PRIVATE ${TTYD_LIBM})
 add_test(NAME battle_watch_test COMMAND battle_watch_test)
+# battle_back_test: two to four games in one shared battle, a player's line cut (or their game held) at every moment of a
+# step and for several lengths, once or twice: who plays that player's fighter is one answer in every game and every step,
+# a versus fight's, a duo move's and a minigame's too, and a choice that comes cut short holds nobody up
+# (statesync_battle_pc.c's own code, a copy of what it keeps for each game). An argument plays that round alone, its log shown
+add_library(battle_back_objects OBJECT EXCLUDE_FROM_ALL
+    ${CMAKE_SOURCE_DIR}/tests/port/battle_back_test.c
+    ${CMAKE_SOURCE_DIR}/port/src/common/battle_pace_pc.c)
+target_compile_definitions(battle_back_objects PRIVATE ${TTYD_DEFINES})
+target_include_directories(battle_back_objects PRIVATE ${TTYD_INCLUDES} ${CMAKE_SOURCE_DIR}/port/src/common)
+target_compile_options(battle_back_objects PRIVATE ${TTYD_CFLAGS} -w)
+add_custom_command(OUTPUT ${CMAKE_BINARY_DIR}/generated/battle_back_stubs.c
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/port/stub_undefined.py ${CMAKE_NM}
+        ${CMAKE_BINARY_DIR}/generated/battle_back_stubs.c $<TARGET_OBJECTS:battle_back_objects>
+    DEPENDS battle_back_objects $<TARGET_OBJECTS:battle_back_objects> ${CMAKE_SOURCE_DIR}/tests/port/stub_undefined.py
+    COMMAND_EXPAND_LISTS VERBATIM)
+add_executable(battle_back_test EXCLUDE_FROM_ALL ${CMAKE_BINARY_DIR}/generated/battle_back_stubs.c
+    $<TARGET_OBJECTS:battle_back_objects>)
+target_compile_options(battle_back_test PRIVATE -w -fno-builtin)
+target_link_libraries(battle_back_test PRIVATE ${TTYD_LIBM})
+add_test(NAME battle_back_test COMMAND battle_back_test)
+# pixls_join_test: the Pixls at a room's door and back after a dropped link, every mix of the disc linked, the switch, the
+# moves and who is out in two games (statesync_net_pc.c's own code): only who joins without the disc is turned away. And
+# Luigi's partners switched while a player is dropped: the two games agree again once he is back
+add_library(pixls_join_objects OBJECT EXCLUDE_FROM_ALL ${CMAKE_SOURCE_DIR}/tests/port/pixls_join_test.c)
+target_compile_definitions(pixls_join_objects PRIVATE ${TTYD_DEFINES})
+target_include_directories(pixls_join_objects PRIVATE ${TTYD_INCLUDES})
+target_compile_options(pixls_join_objects PRIVATE ${TTYD_CFLAGS} -w)
+add_custom_command(OUTPUT ${CMAKE_BINARY_DIR}/generated/pixls_join_stubs.c
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/port/stub_undefined.py ${CMAKE_NM}
+        ${CMAKE_BINARY_DIR}/generated/pixls_join_stubs.c $<TARGET_OBJECTS:pixls_join_objects>
+    DEPENDS pixls_join_objects $<TARGET_OBJECTS:pixls_join_objects> ${CMAKE_SOURCE_DIR}/tests/port/stub_undefined.py
+    COMMAND_EXPAND_LISTS VERBATIM)
+add_executable(pixls_join_test EXCLUDE_FROM_ALL ${CMAKE_BINARY_DIR}/generated/pixls_join_stubs.c
+    $<TARGET_OBJECTS:pixls_join_objects>)
+target_compile_options(pixls_join_test PRIVATE -w -fno-builtin)
+target_link_libraries(pixls_join_test PRIVATE ${TTYD_LIBM})
+if(WIN32)
+    target_link_libraries(pixls_join_test PRIVATE ws2_32)
+endif()
+add_test(NAME pixls_join_test COMMAND pixls_join_test)
+# raid_words_test: a Showdown raid fought in two games at their own pace (raid_aurora.c's own code): the applause, the
+# ovations, the cues, the acts and every hit's damage the same in both by player 1's words, not without them. The words
+# come as in play, in the step's own message (raid_words_wire.c: statesync_battle_pc.c's own code)
+add_library(raid_words_objects OBJECT EXCLUDE_FROM_ALL ${CMAKE_SOURCE_DIR}/tests/port/raid_words_test.c
+    ${CMAKE_SOURCE_DIR}/tests/port/raid_words_wire.c)
+target_compile_definitions(raid_words_objects PRIVATE ${TTYD_DEFINES})
+target_include_directories(raid_words_objects PRIVATE ${TTYD_INCLUDES})
+target_compile_options(raid_words_objects PRIVATE ${TTYD_CFLAGS} -w)
+add_custom_command(OUTPUT ${CMAKE_BINARY_DIR}/generated/raid_words_stubs.c
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/port/stub_undefined.py ${CMAKE_NM}
+        ${CMAKE_BINARY_DIR}/generated/raid_words_stubs.c $<TARGET_OBJECTS:raid_words_objects>
+    DEPENDS raid_words_objects $<TARGET_OBJECTS:raid_words_objects> ${CMAKE_SOURCE_DIR}/tests/port/stub_undefined.py
+    COMMAND_EXPAND_LISTS VERBATIM)
+add_executable(raid_words_test EXCLUDE_FROM_ALL ${CMAKE_BINARY_DIR}/generated/raid_words_stubs.c
+    $<TARGET_OBJECTS:raid_words_objects>)
+target_compile_options(raid_words_test PRIVATE -w -fno-builtin)
+target_link_libraries(raid_words_test PRIVATE ${TTYD_LIBM})
+add_test(NAME raid_words_test COMMAND raid_words_test)
+# rejoin_defeats_test: a co-op guest back in the room by an earlier save of the host's (statesync_pc.c takeSnapshot's and
+# statesync_room_pc.c's own code): what was beaten in that save goes, what was beaten since stays
+add_library(rejoin_defeats_objects OBJECT EXCLUDE_FROM_ALL ${CMAKE_SOURCE_DIR}/tests/port/rejoin_defeats_test.c
+    ${CMAKE_SOURCE_DIR}/port/src/common/statesync_room_pc.c)
+target_compile_definitions(rejoin_defeats_objects PRIVATE ${TTYD_DEFINES})
+target_include_directories(rejoin_defeats_objects PRIVATE ${TTYD_INCLUDES})
+target_compile_options(rejoin_defeats_objects PRIVATE ${TTYD_CFLAGS} -w)
+add_custom_command(OUTPUT ${CMAKE_BINARY_DIR}/generated/rejoin_defeats_stubs.c
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/port/stub_undefined.py ${CMAKE_NM}
+        ${CMAKE_BINARY_DIR}/generated/rejoin_defeats_stubs.c $<TARGET_OBJECTS:rejoin_defeats_objects>
+    DEPENDS rejoin_defeats_objects $<TARGET_OBJECTS:rejoin_defeats_objects>
+        ${CMAKE_SOURCE_DIR}/tests/port/stub_undefined.py
+    COMMAND_EXPAND_LISTS VERBATIM)
+add_executable(rejoin_defeats_test EXCLUDE_FROM_ALL ${CMAKE_BINARY_DIR}/generated/rejoin_defeats_stubs.c
+    $<TARGET_OBJECTS:rejoin_defeats_objects>)
+target_compile_options(rejoin_defeats_test PRIVATE -w -fno-builtin)
+target_link_libraries(rejoin_defeats_test PRIVATE ${TTYD_LIBM})
+add_test(NAME rejoin_defeats_test COMMAND rejoin_defeats_test)
 # friend_question_lint: no place asks the file's own marks who is with Mario (tools/port/friend_question_lint.py)
 add_test(NAME friend_question_lint COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/port/friend_question_lint.py
+    ${CMAKE_SOURCE_DIR})
+# restart_lint: every place that ends the running game to start it anew writes where the player is first, or asks
+# (tools/port/restart_lint.py, the list)
+add_test(NAME restart_lint COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/port/restart_lint.py
     ${CMAKE_SOURCE_DIR})
 # pm64_text_test: the Paper Mario 64 partners' move names, explanations and Party tab texts for every release, text
 # language and kind of ROM: the ROM's words or our own translated, never the TTYD partner's (port/pm64_text.h); and
@@ -2946,6 +3363,47 @@ target_compile_definitions(file_in_play_test PRIVATE ${TTYD_DEFINES})
 target_include_directories(file_in_play_test PRIVATE ${TTYD_INCLUDES})
 target_compile_options(file_in_play_test PRIVATE ${TTYD_CFLAGS})
 add_test(NAME file_in_play_test COMMAND file_in_play_test)
+# file_backups_test: the file select's list of a file's earlier saves, the autosaves of one count each a row
+add_executable(file_backups_test EXCLUDE_FROM_ALL ${CMAKE_SOURCE_DIR}/tests/port/file_backups_test.c)
+target_compile_definitions(file_backups_test PRIVATE ${TTYD_DEFINES})
+target_include_directories(file_backups_test PRIVATE ${TTYD_INCLUDES})
+target_compile_options(file_backups_test PRIVATE ${TTYD_CFLAGS})
+add_test(NAME file_backups_test COMMAND file_backups_test)
+# ap_states_lint: what puts a save state back by itself refuses to start in an Archipelago session, and a slot's items
+# wait for whatever mode has the game
+add_test(NAME ap_states_lint COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/port/ap_states_lint.py
+    ${CMAKE_SOURCE_DIR})
+# ap_items_test: an Archipelago slot's own items, each into the file once, from its place or from the server: the real
+# client (ttyd_ap.cpp, ap_native.cpp), the real pouch and the game's side of it, a server and a field of the test's own
+if(TARGET ttyd_ap_headless)
+    add_library(ap_items_client OBJECT ${CMAKE_SOURCE_DIR}/tests/port/ap_items/items_test.cpp
+        ${CMAKE_SOURCE_DIR}/port/archipelago/ttyd_ap.cpp ${CMAKE_SOURCE_DIR}/port/archipelago/ap_native.cpp
+        ${CMAKE_SOURCE_DIR}/port/archipelago/rando_gen.cpp)
+    set_target_properties(ap_items_client PROPERTIES EXCLUDE_FROM_ALL TRUE)
+    target_include_directories(ap_items_client PRIVATE ${CMAKE_SOURCE_DIR}/port/src/headless/ap_sdl
+        ${CMAKE_SOURCE_DIR}/port/include ${CMAKE_SOURCE_DIR}/port/archipelago)
+    target_compile_features(ap_items_client PRIVATE cxx_std_20)
+    target_compile_definitions(ap_items_client PRIVATE _CRT_SECURE_NO_WARNINGS=1 ${TTYD_VERSION_DEFINES}
+        PORT_AP_HEADLESS=1)
+    add_executable(ap_items_test EXCLUDE_FROM_ALL $<TARGET_OBJECTS:ap_items_client>
+        ${CMAKE_SOURCE_DIR}/tests/port/ap_items/game.c ${CMAKE_SOURCE_DIR}/tests/port/ap_items/stubs.c
+        ${CMAKE_SOURCE_DIR}/port/src/common/ap_native_game_pc.c ${CMAKE_SOURCE_DIR}/port/src/common/ap_game_pc.c
+        ${CMAKE_SOURCE_DIR}/src/mario/mario_pouch.c ${CMAKE_SOURCE_DIR}/src/driver/swdrv.c)
+    set_target_properties(ap_items_test PROPERTIES LINKER_LANGUAGE CXX)
+    # (the C files ask portModeLending as the Aurora build's do, the client's library never can: ap_native.h)
+    target_compile_definitions(ap_items_test PRIVATE ${TTYD_DEFINES} PORT_MODE_HOLDS_TEST=1)
+    target_include_directories(ap_items_test PRIVATE ${TTYD_INCLUDES})
+    target_compile_options(ap_items_test PRIVATE ${TTYD_CFLAGS})
+    add_test(NAME ap_items_test COMMAND ap_items_test)
+endif()
+# wanted_state_check: a wanted poster's bounty is still the wanted one once a state made beside it is loaded, its data
+# where the lists above put it (linked with lld: Xcode has none)
+get_filename_component(_wanted_cc_dir "${CMAKE_C_COMPILER}" DIRECTORY)
+find_program(TTYD_LLD NAMES lld-link ld.lld HINTS "${_wanted_cc_dir}")
+if(CMAKE_C_COMPILER_ID MATCHES "Clang" AND NOT CMAKE_CROSSCOMPILING AND NOT APPLE AND TTYD_LLD)
+    add_test(NAME wanted_state_check COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/port/wanted_state_check.py
+        --clang ${CMAKE_C_COMPILER})
+endif()
 # coop_save_test: a guest's own game kept, and the copies of a room's adventure: none written over by another game
 add_executable(coop_save_test EXCLUDE_FROM_ALL ${CMAKE_SOURCE_DIR}/tests/port/coop_save_test.c)
 target_compile_definitions(coop_save_test PRIVATE ${TTYD_DEFINES})
@@ -2962,6 +3420,48 @@ target_compile_definitions(level_hold_test PRIVATE ${TTYD_DEFINES} PORT_MODS=1)
 target_include_directories(level_hold_test PRIVATE ${TTYD_INCLUDES})
 target_compile_options(level_hold_test PRIVATE ${TTYD_CFLAGS})
 add_test(NAME level_hold_test COMMAND level_hold_test)
+# file_pay_test: a one-time reward (the career's, the tower's, the raid's week, a gift) is the file's once a save has it
+# (port/include/port/file_pay.h); the modes' own code pays
+add_executable(file_pay_test EXCLUDE_FROM_ALL
+    ${CMAKE_SOURCE_DIR}/tests/port/file_pay_test.c
+    ${CMAKE_SOURCE_DIR}/tests/port/file_pay_career.c
+    ${CMAKE_SOURCE_DIR}/tests/port/file_pay_tower.c
+    ${CMAKE_SOURCE_DIR}/tests/port/file_pay_raid.c
+    ${CMAKE_SOURCE_DIR}/tests/port/file_pay_stubs.c
+    ${CMAKE_SOURCE_DIR}/port/src/aurora/playbill_aurora.c
+    ${CMAKE_SOURCE_DIR}/port/src/aurora/file_pay_aurora.c)
+target_compile_definitions(file_pay_test PRIVATE ${TTYD_DEFINES} PORT_MODS=1)
+target_include_directories(file_pay_test BEFORE PRIVATE ${CMAKE_SOURCE_DIR}/tests/port/fake_sdl)
+target_include_directories(file_pay_test PRIVATE ${TTYD_INCLUDES})
+target_compile_options(file_pay_test PRIVATE ${TTYD_CFLAGS})
+add_test(NAME file_pay_test COMMAND file_pay_test)
+# minigame_speed_test: the minigames' speeds slow the minigames alone (port/include/port/minigame_assist.h); Peach's
+# dance as aji_17.c's own script marks it
+add_executable(minigame_speed_test EXCLUDE_FROM_ALL
+    ${CMAKE_SOURCE_DIR}/tests/port/minigame_speed_test.c
+    ${CMAKE_SOURCE_DIR}/tests/port/minigame_speed_dance.c
+    ${CMAKE_SOURCE_DIR}/tests/port/minigame_speed_stubs.c
+    ${CMAKE_SOURCE_DIR}/port/src/common/minigame_assist_pc.c)
+target_compile_definitions(minigame_speed_test PRIVATE ${TTYD_DEFINES})
+target_include_directories(minigame_speed_test PRIVATE ${TTYD_INCLUDES} ${CMAKE_SOURCE_DIR}/rels/aji/include)
+target_compile_options(minigame_speed_test PRIVATE ${TTYD_CFLAGS})
+add_test(NAME minigame_speed_test COMMAND minigame_speed_test)
+# mode_lent_test: a co-op room whose host is in a mode, a visit or a chapter played again (statesync_pc.c's own code): no
+# copy of it for a guest, the room not passed on, every guest told that nobody comes after the host, the late ones too
+add_library(mode_lent_objects OBJECT EXCLUDE_FROM_ALL ${CMAKE_SOURCE_DIR}/tests/port/mode_lent_test.c)
+target_compile_definitions(mode_lent_objects PRIVATE ${TTYD_DEFINES} PORT_MODS=1)
+target_include_directories(mode_lent_objects PRIVATE ${TTYD_INCLUDES})
+target_compile_options(mode_lent_objects PRIVATE ${TTYD_CFLAGS} -w)
+add_custom_command(OUTPUT ${CMAKE_BINARY_DIR}/generated/mode_lent_stubs.c
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/port/stub_undefined.py ${CMAKE_NM}
+        ${CMAKE_BINARY_DIR}/generated/mode_lent_stubs.c $<TARGET_OBJECTS:mode_lent_objects>
+    DEPENDS mode_lent_objects $<TARGET_OBJECTS:mode_lent_objects> ${CMAKE_SOURCE_DIR}/tests/port/stub_undefined.py
+    COMMAND_EXPAND_LISTS VERBATIM)
+add_executable(mode_lent_test EXCLUDE_FROM_ALL ${CMAKE_BINARY_DIR}/generated/mode_lent_stubs.c
+    $<TARGET_OBJECTS:mode_lent_objects>)
+target_compile_options(mode_lent_test PRIVATE -w -fno-builtin)
+target_link_libraries(mode_lent_test PRIVATE ${TTYD_LIBM})
+add_test(NAME mode_lent_test COMMAND mode_lent_test)
 # practice_states_test: a practice state held in this run loads, or the player is told why not (a small SDL of its own)
 add_executable(practice_states_test EXCLUDE_FROM_ALL
     ${CMAKE_SOURCE_DIR}/tests/port/practice_states_test.c
@@ -2971,6 +3471,10 @@ target_include_directories(practice_states_test BEFORE PRIVATE ${CMAKE_SOURCE_DI
 target_include_directories(practice_states_test PRIVATE ${TTYD_INCLUDES})
 target_compile_options(practice_states_test PRIVATE ${TTYD_CFLAGS})
 add_test(NAME practice_states_test COMMAND practice_states_test)
+# mode_way_back_lint: whatever a mode lends has somebody who gives it back on every way out of it (its end, the Start
+# menu's Leave, the title or a Game Over), and every mode asks the one start rule
+add_test(NAME mode_way_back_lint COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/port/mode_way_back_lint.py
+    ${CMAKE_SOURCE_DIR})
 # mode_holds_test: a state goes back only into what it was made in, and what holds a file ends with it (port/include/
 # port/play_mark.h, mode_holds.h); mode_holds_lint: whatever keeps the file's pouch, story or flags aside has its row
 add_executable(mode_holds_test EXCLUDE_FROM_ALL
@@ -2981,8 +3485,103 @@ target_compile_definitions(mode_holds_test PRIVATE ${TTYD_DEFINES} PORT_MODE_HOL
 target_include_directories(mode_holds_test PRIVATE ${TTYD_INCLUDES})
 target_compile_options(mode_holds_test PRIVATE ${TTYD_CFLAGS})
 add_test(NAME mode_holds_test COMMAND mode_holds_test)
+# leaving_lint: what is done as the app is put away, ended or quit hangs on an event that really comes, and the end of
+# the program waits for no thread (tools/port/leaving_lint.py)
+add_test(NAME leaving_lint COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/port/leaving_lint.py ${CMAKE_SOURCE_DIR})
+# kept_lint: a table whose file another program holds is not emptied each time it is asked for (tools/port/kept_lint.py)
+add_test(NAME kept_lint COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/port/kept_lint.py ${CMAKE_SOURCE_DIR})
+# whole_file_lint: a file read whole and written back whole is read the way that tells "none" from "not now"
+# (tools/port/whole_file_lint.py; portKeptOpen, portfile::readKept)
+add_test(NAME whole_file_lint COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/port/whole_file_lint.py ${CMAKE_SOURCE_DIR})
+add_test(NAME whole_file_lint_self COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/port/whole_file_lint.py --self-test)
+# linux_packages_check: the Flatpak's permissions name each service of the system bus the port asks, and the desktop entry
+add_test(NAME linux_packages_check COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/port/linux_packages.py --check)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    # sleep_watch_test: Save before sleep's gdbus ends with the game, however that ends
+    add_test(NAME sleep_watch_test COMMAND bash ${CMAKE_SOURCE_DIR}/tests/port/sleep_watch_test.sh ${CMAKE_C_COMPILER})
+    if(TTYD_BACKEND STREQUAL "aurora")
+        # user_folder_test: with no home folder, or one that can't be written to, the game says so and ends
+        add_test(NAME user_folder_test COMMAND bash ${CMAKE_SOURCE_DIR}/tests/port/user_folder_test.sh
+            $<TARGET_FILE:ttyd>)
+    endif()
+endif()
 add_test(NAME mode_holds_lint COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/port/mode_holds_lint.py
     ${CMAKE_SOURCE_DIR})
+# state_carry_check: what a save state, a retry or the second screen's frame puts back and what it doesn't still fit
+# each other afterwards, on the real sources with their data where the lists above put it (tests/port/state_carry_test.c);
+# state_carry_lint: every place that writes a table of the game's, or keeps a pose, an effect or a file, is read for it
+add_test(NAME state_carry_lint COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/port/state_carry_lint.py
+    ${CMAKE_SOURCE_DIR})
+# (state_carry_check links with lld, which names all that is missing at once: Xcode has none, and it is optional on Linux)
+get_filename_component(_cc_dir "${CMAKE_C_COMPILER}" DIRECTORY)
+find_program(TTYD_LLD NAMES lld-link ld.lld HINTS "${_cc_dir}")
+if(CMAKE_C_COMPILER_ID MATCHES "Clang" AND NOT CMAKE_CROSSCOMPILING AND NOT APPLE AND TTYD_LLD)
+    add_test(NAME state_carry_check COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/port/state_carry_check.py
+        --clang ${CMAKE_C_COMPILER})
+endif()
+# dvdmgr_test: a read of the disc that fails is asked about and made again, never waited for for ever (port/include/port/
+# disc_error.h)
+add_executable(dvdmgr_test EXCLUDE_FROM_ALL
+    ${CMAKE_SOURCE_DIR}/tests/port/dvdmgr_test.c
+    ${CMAKE_SOURCE_DIR}/src/manager/dvdmgr.c
+    ${CMAKE_SOURCE_DIR}/port/src/common/disc_error_pc.c)
+target_compile_definitions(dvdmgr_test PRIVATE ${TTYD_DEFINES})
+target_include_directories(dvdmgr_test PRIVATE ${TTYD_INCLUDES})
+target_compile_options(dvdmgr_test PRIVATE ${TTYD_CFLAGS})
+add_test(NAME dvdmgr_test COMMAND dvdmgr_test)
+# font_read_test: a text over the held game while the font's own file can't be read (port/include/port/disc_error.h)
+add_executable(font_read_test EXCLUDE_FROM_ALL
+    ${CMAKE_SOURCE_DIR}/tests/port/font_read_test.c
+    ${CMAKE_SOURCE_DIR}/tests/port/font_read_stubs.c
+    ${CMAKE_SOURCE_DIR}/src/manager/fontmgr.c)
+target_compile_definitions(font_read_test PRIVATE ${TTYD_DEFINES})
+target_include_directories(font_read_test PRIVATE ${TTYD_INCLUDES})
+target_compile_options(font_read_test PRIVATE ${TTYD_CFLAGS})
+add_test(NAME font_read_test COMMAND font_read_test)
+set_tests_properties(font_read_test PROPERTIES TIMEOUT 60)
+# file_wait_test: a file asked for while its preload is being read, as the JP release's code waits for it (in every
+# region's build: the version's own macros given here)
+add_executable(file_wait_test EXCLUDE_FROM_ALL
+    ${CMAKE_SOURCE_DIR}/tests/port/file_wait_test.c
+    ${CMAKE_SOURCE_DIR}/tests/port/file_wait_stubs.c
+    ${CMAKE_SOURCE_DIR}/src/manager/filemgr.c)
+set(_jp_defines ${TTYD_DEFINES})
+list(REMOVE_ITEM _jp_defines VERSION_G8MJ01 VERSION_G8ME01 VERSION_G8MP01)
+target_compile_definitions(file_wait_test PRIVATE ${_jp_defines} VERSION_G8MJ01)
+target_include_directories(file_wait_test PRIVATE ${TTYD_INCLUDES})
+target_compile_options(file_wait_test PRIVATE ${TTYD_CFLAGS})
+add_test(NAME file_wait_test COMMAND file_wait_test)
+set_tests_properties(file_wait_test PROPERTIES TIMEOUT 60)
+# freeze_watch_test: a main thread with no frame for a while leaves every thread's stack in the report and runs on
+# (port/include/port/platform.h, the freeze watch)
+add_executable(freeze_watch_test EXCLUDE_FROM_ALL
+    ${CMAKE_SOURCE_DIR}/tests/port/freeze_watch_test.c
+    ${CMAKE_SOURCE_DIR}/port/src/common/crash_pc.c
+    ${CMAKE_SOURCE_DIR}/port/src/common/crash_thread_pc.c)
+target_compile_definitions(freeze_watch_test PRIVATE ${TTYD_DEFINES})
+target_include_directories(freeze_watch_test PRIVATE ${TTYD_INCLUDES})
+target_compile_options(freeze_watch_test PRIVATE ${TTYD_CFLAGS})
+if(WIN32)
+    target_link_libraries(freeze_watch_test PRIVATE dbghelp)
+endif()
+add_test(NAME freeze_watch_test COMMAND freeze_watch_test)
+if(WIN32)
+    # log_exit_test: the log's last lines are in its file however the program ends
+    add_executable(log_exit_test EXCLUDE_FROM_ALL ${CMAKE_SOURCE_DIR}/tests/port/log_exit_test.cpp)
+    target_include_directories(log_exit_test PRIVATE ${CMAKE_SOURCE_DIR}/port/include)
+    target_compile_features(log_exit_test PRIVATE cxx_std_20)
+    target_compile_definitions(log_exit_test PRIVATE _CRT_SECURE_NO_WARNINGS=1)
+    add_test(NAME log_exit_test COMMAND log_exit_test)
+endif()
+# evt_hold_lint: a script that goes round doesn't take Mario's keys once more each time
+add_test(NAME evt_hold_lint COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/port/evt_hold_lint.py
+    ${CMAKE_SOURCE_DIR})
+# field_windows_lint: a window of the port's that holds the field is named where the player's states ask
+# (port/include/port/field_windows.h)
+add_test(NAME field_windows_lint COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/port/field_windows_lint.py
+    ${CMAKE_SOURCE_DIR})
+# nav_lint: a key drawn by hand on Paper Cut's own pages is a controller's and the keyboard's too (tools/port/nav_lint.py)
+add_test(NAME nav_lint COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/port/nav_lint.py ${CMAKE_SOURCE_DIR})
 # art_recipe_test: the art recipe runner on an extracted disc (tests/port/art_recipe_check.py
 # compares it with the authoring tool, port/assets/luigi/art/tools/recipes.py).
 # `rotate` turns by the game's sine and cosine (fdlibm, as the game does).
@@ -3014,6 +3613,48 @@ target_compile_options(map_test PRIVATE ${TTYD_CFLAGS})
 target_link_libraries(map_test PRIVATE ${TTYD_LIBM})
 add_test(NAME map_test COMMAND map_test)
 
+# disc_file_check_test: a mod's models, textures and map files tried before the game is given them (disc_file_check_pc.c),
+# on map_test's and anim_test's made-up ones, whole and damaged
+add_library(disc_file_check_parts OBJECT EXCLUDE_FROM_ALL
+    ${CMAKE_SOURCE_DIR}/port/src/common/disc_file_check_pc.c
+    ${CMAKE_SOURCE_DIR}/port/src/common/bedecode.c
+    ${CMAKE_SOURCE_DIR}/port/src/common/bedecode_gen_map.c
+    ${CMAKE_SOURCE_DIR}/port/src/common/bedecode_gen_tpl.c
+    ${CMAKE_SOURCE_DIR}/port/src/common/bedecode_gen_anim.c
+    ${CMAKE_SOURCE_DIR}/port/src/common/bedecode_gen_camroad.c
+    ${CMAKE_SOURCE_DIR}/port/src/common/map_pc.c
+    ${CMAKE_SOURCE_DIR}/port/src/common/tpl_pc.c
+    ${CMAKE_SOURCE_DIR}/port/src/common/anim_pc.c
+    ${CMAKE_SOURCE_DIR}/port/src/common/camroad_pc.c
+    ${CMAKE_SOURCE_DIR}/port/src/common/gx_arrays_pc.c)
+add_executable(disc_file_check_test EXCLUDE_FROM_ALL
+    ${CMAKE_SOURCE_DIR}/tests/port/disc_file_check_test.c $<TARGET_OBJECTS:disc_file_check_parts>)
+foreach(_t disc_file_check_parts disc_file_check_test)
+    target_compile_definitions(${_t} PRIVATE ${TTYD_DEFINES} PORT_BEDECODE_STANDALONE=1)
+    target_include_directories(${_t} PRIVATE ${TTYD_INCLUDES} ${CMAKE_SOURCE_DIR}/tests/port)
+    target_compile_options(${_t} PRIVATE ${TTYD_CFLAGS})
+endforeach()
+target_link_libraries(disc_file_check_test PRIVATE ${TTYD_LIBM})
+add_test(NAME disc_file_check_test COMMAND disc_file_check_test)
+# mods_files_test: which file the game is given for each path, through the mods' own code (port/mods/mods.cpp) with a
+# made-up disc: a file it can't use is left out and named, the next mod's or the disc's own is there instead
+if(TARGET ttyd_mods)
+    add_executable(mods_files_test EXCLUDE_FROM_ALL
+        ${CMAKE_SOURCE_DIR}/tests/port/mods_files_test.cpp
+        ${CMAKE_SOURCE_DIR}/port/src/common/file_write_pc.c
+        ${CMAKE_SOURCE_DIR}/port/src/common/file_pc.c
+        ${CMAKE_SOURCE_DIR}/port/src/common/path_link_pc.c $<TARGET_OBJECTS:disc_file_check_parts>)
+    target_include_directories(mods_files_test PRIVATE ${CMAKE_SOURCE_DIR}/port/include
+        ${CMAKE_SOURCE_DIR}/tools/mod_sdk/include)
+    target_compile_features(mods_files_test PRIVATE cxx_std_20)
+    target_compile_definitions(mods_files_test PRIVATE _CRT_SECURE_NO_WARNINGS=1 ${TTYD_VERSION_DEFINES}
+        TTYD_MOD_PLATFORM="${TTYD_MOD_PLATFORM}")
+    # (Aurora for its headers: what the mods ask of it is the test's own)
+    target_link_libraries(mods_files_test PRIVATE aurora::core aurora::gx aurora::dvd ZLIB::ZLIB ${AURORA_SDL3_TARGET}
+        ${TTYD_LIBM})
+    add_test(NAME mods_files_test COMMAND mods_files_test ${CMAKE_BINARY_DIR}/mods_files_test_run)
+endif()
+
 # ap_client_test: the Archipelago client's protocol handling (port/archipelago/ap_client.cpp): typed
 # addresses, the handshake, items by their owner's game, ReceivedItems' index; "ap_client_test live PORT"
 # against tools/port/ap_standin_server.py. The platform's own socket (WinHTTP on Windows, plain elsewhere).
@@ -3033,9 +3674,176 @@ if(TARGET ttyd_mods)
     add_test(NAME ap_client_test COMMAND ap_client_test)
 endif()
 
+# relay_send_test: the weekend goal's and the raid's sends as the game makes them, the relay made up: one that didn't get
+# through isn't taken for sent and goes again. (Both files are in it whole; what they draw isn't, and is never called)
+if(TARGET ttyd_settings AND (WIN32 OR CMAKE_SYSTEM_NAME STREQUAL "Linux"))
+    add_executable(relay_send_test EXCLUDE_FROM_ALL
+        ${CMAKE_SOURCE_DIR}/tests/port/relay_send_test.cpp
+        ${CMAKE_SOURCE_DIR}/tests/port/relay_send_raid.cpp)
+    target_include_directories(relay_send_test PRIVATE ${CMAKE_SOURCE_DIR}/port/include)
+    target_compile_features(relay_send_test PRIVATE cxx_std_20)
+    target_compile_definitions(relay_send_test PRIVATE _CRT_SECURE_NO_WARNINGS=1 PORT_VERSION="test"
+        ${TTYD_VERSION_DEFINES})
+    target_link_libraries(relay_send_test PRIVATE imgui ${AURORA_SDL3_TARGET})
+    if(WIN32)
+        target_link_options(relay_send_test PRIVATE "LINKER:/FORCE:UNRESOLVED")
+    else()
+        target_link_options(relay_send_test PRIVATE "LINKER:--unresolved-symbols=ignore-all")
+    endif()
+    add_test(NAME relay_send_test COMMAND relay_send_test ${CMAKE_BINARY_DIR})
+    # game_key_test: the game's keys on Paper Cut's own windows, gone through by a controller and the keyboard
+    add_executable(game_key_test EXCLUDE_FROM_ALL ${CMAKE_SOURCE_DIR}/tests/port/game_key_test.cpp)
+    target_include_directories(game_key_test PRIVATE ${CMAKE_SOURCE_DIR}/port/include
+        $<TARGET_PROPERTY:aurora::core,INTERFACE_INCLUDE_DIRECTORIES>)
+    target_compile_features(game_key_test PRIVATE cxx_std_20)
+    target_compile_definitions(game_key_test PRIVATE _CRT_SECURE_NO_WARNINGS=1 ${TTYD_VERSION_DEFINES})
+    target_link_libraries(game_key_test PRIVATE imgui ${AURORA_SDL3_TARGET})
+    add_test(NAME game_key_test COMMAND game_key_test)
+    # pad_keys_test: the mixer's speakers and the map editor's help and panel, by a controller and the keyboard
+    add_executable(pad_keys_test EXCLUDE_FROM_ALL
+        ${CMAKE_SOURCE_DIR}/tests/port/pad_keys_test.cpp
+        ${CMAKE_SOURCE_DIR}/tests/port/pad_keys_volume.cpp)
+    target_include_directories(pad_keys_test PRIVATE ${CMAKE_SOURCE_DIR}/port/include
+        $<TARGET_PROPERTY:aurora::core,INTERFACE_INCLUDE_DIRECTORIES>)
+    target_compile_features(pad_keys_test PRIVATE cxx_std_20)
+    target_compile_definitions(pad_keys_test PRIVATE TARGET_PC=1 _CRT_SECURE_NO_WARNINGS=1 ${TTYD_VERSION_DEFINES})
+    target_link_libraries(pad_keys_test PRIVATE imgui ${AURORA_SDL3_TARGET})
+    if(WIN32)
+        target_link_options(pad_keys_test PRIVATE "LINKER:/FORCE:UNRESOLVED")
+    else()
+        target_link_options(pad_keys_test PRIVATE "LINKER:--unresolved-symbols=ignore-all")
+    endif()
+    add_test(NAME pad_keys_test COMMAND pad_keys_test)
+    # late_lists_test: lists another program holds as they are first asked for (the modes' bests, this week's, the paper
+    # notes, the mods a save was made with, the loops, the texture packs, the places' music, the friends' letter
+    # addresses): each through its own file, the rest of the game not linked
+    add_executable(late_lists_test EXCLUDE_FROM_ALL
+        ${CMAKE_SOURCE_DIR}/tests/port/late_lists/late_lists_test.cpp
+        ${CMAKE_SOURCE_DIR}/tests/port/late_lists/modes.cpp
+        ${CMAKE_SOURCE_DIR}/tests/port/late_lists/week.cpp
+        ${CMAKE_SOURCE_DIR}/tests/port/late_lists/notes.cpp
+        ${CMAKE_SOURCE_DIR}/tests/port/late_lists/mod_notes.cpp
+        ${CMAKE_SOURCE_DIR}/tests/port/late_lists/loops.cpp
+        ${CMAKE_SOURCE_DIR}/tests/port/late_lists/packs.cpp
+        ${CMAKE_SOURCE_DIR}/tests/port/late_lists/places.cpp
+        ${CMAKE_SOURCE_DIR}/tests/port/late_lists/mail.c
+        ${CMAKE_SOURCE_DIR}/port/src/common/place_music_pc.c
+        ${CMAKE_SOURCE_DIR}/port/src/common/file_write_pc.c
+        ${CMAKE_SOURCE_DIR}/port/src/common/file_pc.c)
+    target_compile_features(late_lists_test PRIVATE cxx_std_20)
+    target_include_directories(late_lists_test PRIVATE ${CMAKE_SOURCE_DIR}/port/include
+        $<TARGET_PROPERTY:aurora::core,INTERFACE_INCLUDE_DIRECTORIES>
+        $<TARGET_PROPERTY:xxHash::xxhash,INTERFACE_INCLUDE_DIRECTORIES>)
+    target_compile_definitions(late_lists_test PRIVATE TARGET_PC=1 _CRT_SECURE_NO_WARNINGS=1 PORT_VERSION="test"
+        ${TTYD_VERSION_DEFINES})
+    target_link_libraries(late_lists_test PRIVATE imgui ZLIB::ZLIB ${AURORA_SDL3_TARGET})
+    if(WIN32)
+        target_link_options(late_lists_test PRIVATE "LINKER:/FORCE:UNRESOLVED")
+    else()
+        target_link_options(late_lists_test PRIVATE "LINKER:--unresolved-symbols=ignore-all")
+    endif()
+    add_test(NAME late_lists_test COMMAND late_lists_test ${CMAKE_BINARY_DIR}/late_lists_test_files)
+    # replay_start_test: what a replay's start is told (a leaderboard run's recording, Check and upload, a video export's
+    # end), the restart made up as one that never comes back; and the upload from its row to the relay's answer
+    add_executable(replay_start_test EXCLUDE_FROM_ALL
+        ${CMAKE_SOURCE_DIR}/tests/port/replay_start_test.cpp
+        ${CMAKE_SOURCE_DIR}/tests/port/replay_start_boards.cpp
+        ${CMAKE_SOURCE_DIR}/port/src/common/file_pc.c
+        ${CMAKE_SOURCE_DIR}/port/src/common/replay_compat.c)
+    target_include_directories(replay_start_test PRIVATE ${CMAKE_SOURCE_DIR}/port/include
+        $<TARGET_PROPERTY:aurora::core,INTERFACE_INCLUDE_DIRECTORIES>)
+    target_compile_features(replay_start_test PRIVATE cxx_std_20)
+    target_compile_definitions(replay_start_test PRIVATE _CRT_SECURE_NO_WARNINGS=1 PORT_VERSION="test"
+        ${TTYD_VERSION_DEFINES})
+    target_link_libraries(replay_start_test PRIVATE imgui ZLIB::ZLIB ${AURORA_SDL3_TARGET})
+    if(WIN32)
+        target_link_options(replay_start_test PRIVATE "LINKER:/FORCE:UNRESOLVED")
+    else()
+        target_link_options(replay_start_test PRIVATE "LINKER:--unresolved-symbols=ignore-all")
+    endif()
+    add_test(NAME replay_start_test COMMAND replay_start_test ${CMAKE_BINARY_DIR})
+    # daily_room_test: a daily seed's rules in a friend's room, whose host's are in place there: the player's own say
+    # whether the day's moved, and are what today's seed keeps and puts back
+    add_executable(daily_room_test EXCLUDE_FROM_ALL ${CMAKE_SOURCE_DIR}/tests/port/daily_room_test.cpp)
+    target_include_directories(daily_room_test PRIVATE ${CMAKE_SOURCE_DIR}/port/include
+        $<TARGET_PROPERTY:aurora::core,INTERFACE_INCLUDE_DIRECTORIES>)
+    target_compile_features(daily_room_test PRIVATE cxx_std_20)
+    target_compile_definitions(daily_room_test PRIVATE _CRT_SECURE_NO_WARNINGS=1 PORT_VERSION="test"
+        ${TTYD_VERSION_DEFINES})
+    target_link_libraries(daily_room_test PRIVATE imgui ZLIB::ZLIB ${AURORA_SDL3_TARGET})
+    if(WIN32)
+        target_link_options(daily_room_test PRIVATE "LINKER:/FORCE:UNRESOLVED")
+    else()
+        target_link_options(daily_room_test PRIVATE "LINKER:--unresolved-symbols=ignore-all")
+    endif()
+    add_test(NAME daily_room_test COMMAND daily_room_test)
+    # gpu_lost_next_test: what the program started after lost graphics knows (how often, what to say, Safe graphics), also
+    # when settings.txt was held by a shared battle or a replay, or couldn't be read
+    add_executable(gpu_lost_next_test EXCLUDE_FROM_ALL
+        ${CMAKE_SOURCE_DIR}/tests/port/gpu_lost_next_test.cpp
+        ${CMAKE_SOURCE_DIR}/tests/port/gpu_lost_next_settings.c
+        ${CMAKE_SOURCE_DIR}/port/src/common/settings_extra.c
+        ${CMAKE_SOURCE_DIR}/port/src/common/file_pc.c
+        ${CMAKE_SOURCE_DIR}/port/src/aurora/file_write_aurora.c)
+    # (settings_aurora.c is in the second whole: the game's own flags for it. A source's own options take no SHELL:)
+    string(REPLACE "SHELL:" "" _settings_cflags "${TTYD_CFLAGS}")
+    set_source_files_properties(${CMAKE_SOURCE_DIR}/tests/port/gpu_lost_next_settings.c PROPERTIES
+        INCLUDE_DIRECTORIES "${TTYD_INCLUDES}" COMPILE_DEFINITIONS "${TTYD_DEFINES}"
+        COMPILE_OPTIONS "${_settings_cflags}")
+    target_include_directories(gpu_lost_next_test PRIVATE ${CMAKE_SOURCE_DIR}/port/include
+        $<TARGET_PROPERTY:aurora::core,INTERFACE_INCLUDE_DIRECTORIES>)
+    target_compile_features(gpu_lost_next_test PRIVATE cxx_std_20)
+    target_compile_definitions(gpu_lost_next_test PRIVATE _CRT_SECURE_NO_WARNINGS=1 ${TTYD_VERSION_DEFINES})
+    target_link_libraries(gpu_lost_next_test PRIVATE imgui ${AURORA_SDL3_TARGET})
+    if(WIN32)
+        target_link_options(gpu_lost_next_test PRIVATE "LINKER:/FORCE:UNRESOLVED")
+    else()
+        target_link_options(gpu_lost_next_test PRIVATE "LINKER:--unresolved-symbols=ignore-all")
+    endif()
+    add_test(NAME gpu_lost_next_test COMMAND gpu_lost_next_test ${CMAKE_BINARY_DIR})
+    # room_first_draw_test: a remake room's shapes and maps as its light first takes them with little memory left
+    # (port/settings/features/room_deferred.cpp, no graphics card)
+    add_executable(room_first_draw_test EXCLUDE_FROM_ALL ${CMAKE_SOURCE_DIR}/tests/port/room_first_draw_test.cpp)
+    target_include_directories(room_first_draw_test PRIVATE ${CMAKE_SOURCE_DIR}/port/include
+        $<TARGET_PROPERTY:aurora::gx,INTERFACE_INCLUDE_DIRECTORIES>)
+    target_compile_features(room_first_draw_test PRIVATE cxx_std_20)
+    target_compile_definitions(room_first_draw_test PRIVATE _CRT_SECURE_NO_WARNINGS=1 ${TTYD_VERSION_DEFINES}
+        $<TARGET_PROPERTY:aurora::gx,INTERFACE_COMPILE_DEFINITIONS>)
+    target_link_libraries(room_first_draw_test PRIVATE imgui ${AURORA_SDL3_TARGET})
+    if(WIN32)
+        target_link_options(room_first_draw_test PRIVATE "LINKER:/FORCE:UNRESOLVED")
+    else()
+        target_link_options(room_first_draw_test PRIVATE "LINKER:--unresolved-symbols=ignore-all")
+    endif()
+    add_test(NAME room_first_draw_test COMMAND room_first_draw_test)
+    # setup_back_test: a setup code and "Put mine back" over the settings as they are kept: the player's own are in
+    # settings.txt or still in setup_before.txt, whatever the disk does, in a friend's room and with Console-accurate mode
+    add_executable(setup_back_test EXCLUDE_FROM_ALL
+        ${CMAKE_SOURCE_DIR}/tests/port/setup_back_test.cpp
+        ${CMAKE_SOURCE_DIR}/tests/port/gpu_lost_next_settings.c
+        ${CMAKE_SOURCE_DIR}/port/settings/features/console_accurate.cpp
+        ${CMAKE_SOURCE_DIR}/port/src/common/settings_extra.c
+        ${CMAKE_SOURCE_DIR}/port/src/common/file_write_pc.c
+        ${CMAKE_SOURCE_DIR}/port/src/common/path_link_pc.c
+        ${CMAKE_SOURCE_DIR}/port/src/common/file_pc.c
+        ${CMAKE_SOURCE_DIR}/port/src/aurora/file_write_aurora.c)
+    target_include_directories(setup_back_test PRIVATE ${CMAKE_SOURCE_DIR}/port/include
+        $<TARGET_PROPERTY:aurora::core,INTERFACE_INCLUDE_DIRECTORIES>)
+    target_compile_features(setup_back_test PRIVATE cxx_std_20)
+    target_compile_definitions(setup_back_test PRIVATE _CRT_SECURE_NO_WARNINGS=1 ${TTYD_VERSION_DEFINES})
+    target_link_libraries(setup_back_test PRIVATE imgui ${AURORA_SDL3_TARGET})
+    if(WIN32)
+        target_link_options(setup_back_test PRIVATE "LINKER:/FORCE:UNRESOLVED")
+    else()
+        target_link_options(setup_back_test PRIVATE "LINKER:--unresolved-symbols=ignore-all")
+    endif()
+    add_test(NAME setup_back_test COMMAND setup_back_test ${CMAKE_BINARY_DIR})
+endif()
+
 # update_install_test: an update put in place by the updater's own code, in an install of the test's own with links in
-# it: nothing a link points to is deleted, and the new version is what starts
-if(TARGET ttyd_settings AND NOT APPLE AND NOT ANDROID)
+# it: nothing a link points to is deleted, the new version is what starts, and one cut off anywhere is finished or
+# taken back whole by the next start
+if(TARGET ttyd_settings AND NOT ANDROID AND NOT TTYD_IOS)
     add_executable(update_install_test EXCLUDE_FROM_ALL
         ${CMAKE_SOURCE_DIR}/tests/port/update_install_test.cpp
         ${CMAKE_SOURCE_DIR}/port/settings/features/file_links.cpp)
@@ -3043,7 +3851,18 @@ if(TARGET ttyd_settings AND NOT APPLE AND NOT ANDROID)
     target_compile_features(update_install_test PRIVATE cxx_std_20)
     target_compile_definitions(update_install_test PRIVATE _CRT_SECURE_NO_WARNINGS=1)
     target_link_libraries(update_install_test PRIVATE ZLIB::ZLIB ${AURORA_SDL3_TARGET})
-    add_test(NAME update_install_test COMMAND update_install_test ${CMAKE_BINARY_DIR}/update_install_test_run)
+    # (Windows: Paper Cut.exe itself too, which finishes an update cut off before it starts the game)
+    set(_update_starter "")
+    if(TARGET papercut)
+        add_dependencies(update_install_test papercut)
+        set(_update_starter $<TARGET_FILE:papercut>)
+    endif()
+    add_test(NAME update_install_test COMMAND update_install_test ${CMAKE_BINARY_DIR}/update_install_test_run
+        ${_update_starter})
+    # the release's side of it: the manifest, the deltas, and packages no bigger than the games download
+    add_test(NAME update_delta COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/port/update_delta.py selftest)
+endif()
+if(TARGET ttyd_settings AND NOT APPLE AND NOT ANDROID)
     # portable_copy_test: "Make this copy portable" over a User folder from before: what was there is kept whole
     add_executable(portable_copy_test EXCLUDE_FROM_ALL
         ${CMAKE_SOURCE_DIR}/tests/port/portable_copy_test.cpp
@@ -3053,6 +3872,31 @@ if(TARGET ttyd_settings AND NOT APPLE AND NOT ANDROID)
     target_compile_definitions(portable_copy_test PRIVATE _CRT_SECURE_NO_WARNINGS=1)
     target_link_libraries(portable_copy_test PRIVATE ${AURORA_SDL3_TARGET})
     add_test(NAME portable_copy_test COMMAND portable_copy_test ${CMAKE_BINARY_DIR}/portable_copy_test_run)
+    # held_files_test: the settings side's whole-file calls (port/settings/file_util.h): a copy whose source ends early
+    # leaves what was there, a list another program holds is never taken for an empty one and written over
+    add_executable(held_files_test EXCLUDE_FROM_ALL
+        ${CMAKE_SOURCE_DIR}/tests/port/held_files_test.cpp
+        ${CMAKE_SOURCE_DIR}/port/src/common/file_write_pc.c
+        ${CMAKE_SOURCE_DIR}/port/src/common/file_pc.c)
+    target_include_directories(held_files_test PRIVATE ${CMAKE_SOURCE_DIR}/port/include)
+    target_compile_features(held_files_test PRIVATE cxx_std_20)
+    target_compile_definitions(held_files_test PRIVATE _CRT_SECURE_NO_WARNINGS=1)
+    target_link_libraries(held_files_test PRIVATE ${AURORA_SDL3_TARGET})
+    file(REMOVE_RECURSE ${CMAKE_BINARY_DIR}/held_files_test_files)
+    file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/held_files_test_files)
+    add_test(NAME held_files_test COMMAND held_files_test ${CMAKE_BINARY_DIR}/held_files_test_files)
+    # save_records_test: the records that go with a save (port/settings/features/save_records.h): a pack from outside that is
+    # damaged, cut short or made up is refused, nothing in it is a path, a sound one finds its save in any of the files
+    add_executable(save_records_test EXCLUDE_FROM_ALL
+        ${CMAKE_SOURCE_DIR}/tests/port/save_records_test.cpp
+        ${CMAKE_SOURCE_DIR}/port/settings/features/save_records.cpp
+        ${CMAKE_SOURCE_DIR}/port/src/common/file_write_pc.c
+        ${CMAKE_SOURCE_DIR}/port/src/common/file_pc.c)
+    target_include_directories(save_records_test PRIVATE ${CMAKE_SOURCE_DIR}/port/include)
+    target_compile_features(save_records_test PRIVATE cxx_std_20)
+    target_compile_definitions(save_records_test PRIVATE _CRT_SECURE_NO_WARNINGS=1 PORT_GAME_ID="G8ME01")
+    target_link_libraries(save_records_test PRIVATE ${AURORA_SDL3_TARGET})
+    add_test(NAME save_records_test COMMAND save_records_test)
 endif()
 
 # save_sync_test: save sync through a folder, the real files (port/include/port/save_sync.h): two devices' saves met
@@ -3060,11 +3904,34 @@ endif()
 if(TARGET ttyd_mods AND NOT APPLE AND NOT ANDROID)
     add_executable(save_sync_test EXCLUDE_FROM_ALL
         ${CMAKE_SOURCE_DIR}/tests/port/save_sync_test.c
+        ${CMAKE_SOURCE_DIR}/port/src/common/file_write_pc.c
+        ${CMAKE_SOURCE_DIR}/port/src/common/file_pc.c
         ${CMAKE_SOURCE_DIR}/port/src/aurora/file_write_aurora.c)
     target_include_directories(save_sync_test PRIVATE ${CMAKE_SOURCE_DIR}/port/include)
     target_compile_definitions(save_sync_test PRIVATE _CRT_SECURE_NO_WARNINGS=1)
     target_link_libraries(save_sync_test PRIVATE ${AURORA_SDL3_TARGET})
     add_test(NAME save_sync_test COMMAND save_sync_test ${CMAKE_BINARY_DIR}/save_sync_test)
+    # folder_sync_android_test: Android's side of it (port/android/native/folder_sync_android.c), its document provider made
+    # up in the test: one that cuts a write short, touches a copy's time, a save here that can't be put in place or read.
+    add_executable(folder_sync_android_test EXCLUDE_FROM_ALL
+        ${CMAKE_SOURCE_DIR}/tests/port/folder_sync_android_test.c
+        ${CMAKE_SOURCE_DIR}/port/src/common/file_write_pc.c
+        ${CMAKE_SOURCE_DIR}/port/src/common/file_pc.c
+        ${CMAKE_SOURCE_DIR}/port/src/aurora/file_write_aurora.c)
+    target_include_directories(folder_sync_android_test PRIVATE ${CMAKE_SOURCE_DIR}/port/include
+        ${CMAKE_SOURCE_DIR}/tests/port/folder_sync_host)
+    target_compile_definitions(folder_sync_android_test PRIVATE _CRT_SECURE_NO_WARNINGS=1)
+    target_link_libraries(folder_sync_android_test PRIVATE ${AURORA_SDL3_TARGET})
+    add_test(NAME folder_sync_android_test COMMAND folder_sync_android_test ${CMAKE_BINARY_DIR}/folder_sync_android_test_files)
+    # disc_away_test: what an online room's others are told while a player's disc image can't be read
+    # (port/src/aurora/disc_error_aurora.c's own code), a phone's app put away meanwhile too
+    add_executable(disc_away_test EXCLUDE_FROM_ALL ${CMAKE_SOURCE_DIR}/tests/port/disc_away_test.c)
+    target_compile_definitions(disc_away_test PRIVATE ${TTYD_DEFINES})
+    target_include_directories(disc_away_test PRIVATE ${TTYD_INCLUDES}
+        $<TARGET_PROPERTY:aurora::core,INTERFACE_INCLUDE_DIRECTORIES>)
+    target_compile_options(disc_away_test PRIVATE ${TTYD_CFLAGS} -w)
+    target_link_libraries(disc_away_test PRIVATE ${AURORA_SDL3_TARGET}) # (its headers)
+    add_test(NAME disc_away_test COMMAND disc_away_test)
 endif()
 
 # The extracted disc the tests below read: data/<version>, or orig/<version>
@@ -3100,6 +3967,12 @@ add_test(NAME disc_sweep COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools
 set_tests_properties(disc_sweep PROPERTIES SKIP_RETURN_CODE 77)
 # game_font_utf8: no code that sets a game message measures its UTF-8 with the game's font (portModsMessageWidth)
 add_test(NAME game_font_utf8 COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/port/lint_game_font_utf8.py)
+# settings_fuzz_selftest: what a mix of settings is judged by after its restart, and which settings each pass changes; no game
+add_test(NAME settings_fuzz_selftest COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/port/settings_fuzz.py --selftest)
+# script_names_check: no script uses a name it hasn't got (tools/port/script_names_check.py)
+add_test(NAME script_names_check COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/port/script_names_check.py --selftest)
+# path_lint: no file path made from, or turned into, plain text in the system's code page (tools/port/path_lint.py)
+add_test(NAME path_lint COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/port/path_lint.py --selftest)
 # remake_shader_lint: no shader code written from the shaders in the remake's files in the tree (the remake look reads the
 # player's own copy on their device; tools/port/remake_shader_lint.py)
 add_test(NAME remake_shader_lint COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/port/remake_shader_lint.py
@@ -3202,6 +4075,13 @@ target_compile_features(rando_test PRIVATE cxx_std_20)
 target_include_directories(rando_test PRIVATE ${CMAKE_SOURCE_DIR}/port/include)
 target_compile_definitions(rando_test PRIVATE ${TTYD_VERSION_DEFINES}) # (the build's version: its places, its pinned seed)
 add_test(NAME rando_test COMMAND rando_test)
+# ap_place_flags_test: a place found in an Archipelago slot's game is in the save, and marks no other place
+# (port/archipelago/ap_place_flags.h): a find made with the link down is sent at the next connection.
+add_executable(ap_place_flags_test EXCLUDE_FROM_ALL ${CMAKE_SOURCE_DIR}/tests/port/ap_place_flags_test.cpp)
+target_compile_features(ap_place_flags_test PRIVATE cxx_std_20)
+target_include_directories(ap_place_flags_test PRIVATE ${CMAKE_SOURCE_DIR}/port/include)
+target_compile_definitions(ap_place_flags_test PRIVATE ${TTYD_VERSION_DEFINES})
+add_test(NAME ap_place_flags_test COMMAND ap_place_flags_test)
 # daily_day_test: the daily seed's day (port/archipelago/daily_day.h): each randomizer choice set, compared, kept and
 # put back, and a file's stamp told from another game's.
 add_executable(daily_day_test EXCLUDE_FROM_ALL ${CMAKE_SOURCE_DIR}/tests/port/daily_day_test.cpp)
@@ -3218,6 +4098,8 @@ target_compile_features(rando_solve PRIVATE cxx_std_20)
 target_include_directories(rando_solve PRIVATE ${CMAKE_SOURCE_DIR}/port/include)
 target_compile_definitions(rando_solve PRIVATE ${TTYD_VERSION_DEFINES})
 add_test(NAME rando_solve COMMAND rando_solve 2)
+# (the open-world files begun with 0.4.1, whose Coconuts may be eaten: the ship to Keelhaul Key sails for each)
+add_test(NAME rando_solve_old_files COMMAND rando_solve --ingame 100 --pclogic 1)
 # rando_stuck_min: the fewest things that let a player into a room (tools/port/rando_stuck.py).
 add_executable(rando_stuck_min EXCLUDE_FROM_ALL
     ${CMAKE_SOURCE_DIR}/tests/port/rando_stuck_min.cpp
@@ -3238,11 +4120,149 @@ add_test(NAME rando_finds_solve COMMAND rando_finds_solve 300)
 # the flag the place is counted by
 add_test(NAME rando_place_readers COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/port/rando_place_readers.py
     $<TARGET_FILE:rando_finds_solve>)
-# whose partners wait to be found, file by file (rando_pool_pc.c with the game's side played by the test)
+# whose partners wait to be found, file by file, and what a Crystal Star's scene gives in an Archipelago seed
+# (rando_pool_pc.c with the game's side and the client's played by the test)
 add_executable(rando_pool_files_test EXCLUDE_FROM_ALL ${CMAKE_SOURCE_DIR}/tests/port/rando_pool_files_test.c)
 target_include_directories(rando_pool_files_test PRIVATE $<TARGET_PROPERTY:ttyd,INCLUDE_DIRECTORIES>)
 target_compile_definitions(rando_pool_files_test PRIVATE $<TARGET_PROPERTY:ttyd,COMPILE_DEFINITIONS>)
 add_test(NAME rando_pool_files_test COMMAND rando_pool_files_test)
+# rando_plan_file_test: a file on a seed with a plan ("Plan your own") taken to another device has its plan in its save,
+# and one without it is asked for at the file select (each device a program of its own, over the randomizer's real files)
+if(TTYD_BACKEND STREQUAL "headless")
+    add_library(rando_plan_c_objects OBJECT EXCLUDE_FROM_ALL
+        ${CMAKE_SOURCE_DIR}/tests/port/rando_plan_file_side.c
+        ${CMAKE_SOURCE_DIR}/port/src/common/cardsave_pc.c
+        ${CMAKE_SOURCE_DIR}/port/src/common/open_world_pc.c)
+    target_compile_definitions(rando_plan_c_objects PRIVATE ${TTYD_DEFINES})
+    target_include_directories(rando_plan_c_objects PRIVATE ${TTYD_INCLUDES})
+    target_compile_options(rando_plan_c_objects PRIVATE ${TTYD_CFLAGS} -w)
+    add_library(rando_plan_objects OBJECT EXCLUDE_FROM_ALL
+        ${CMAKE_SOURCE_DIR}/tests/port/rando_plan_file_test.cpp
+        ${CMAKE_SOURCE_DIR}/port/archipelago/ttyd_rando.cpp
+        ${CMAKE_SOURCE_DIR}/port/archipelago/rando_gen.cpp
+        ${CMAKE_SOURCE_DIR}/port/archipelago/open_world.cpp
+        ${CMAKE_SOURCE_DIR}/port/archipelago/open_world_trips.cpp)
+    target_compile_definitions(rando_plan_objects PRIVATE _CRT_SECURE_NO_WARNINGS=1 ${TTYD_VERSION_DEFINES}
+        PORT_AP_HEADLESS=1)
+    target_include_directories(rando_plan_objects PRIVATE ${CMAKE_SOURCE_DIR}/port/src/headless/ap_sdl
+        ${CMAKE_SOURCE_DIR}/port/include)
+    target_compile_options(rando_plan_objects PRIVATE -w)
+    set_target_properties(rando_plan_objects PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
+    add_custom_command(OUTPUT ${CMAKE_BINARY_DIR}/generated/rando_plan_stubs.c
+        COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/port/stub_undefined.py ${CMAKE_NM}
+            ${CMAKE_BINARY_DIR}/generated/rando_plan_stubs.c $<TARGET_OBJECTS:rando_plan_objects>
+            $<TARGET_OBJECTS:rando_plan_c_objects>
+        DEPENDS rando_plan_objects $<TARGET_OBJECTS:rando_plan_objects> rando_plan_c_objects
+            $<TARGET_OBJECTS:rando_plan_c_objects> ${CMAKE_SOURCE_DIR}/tests/port/stub_undefined.py
+        COMMAND_EXPAND_LISTS VERBATIM)
+    add_executable(rando_plan_file_test EXCLUDE_FROM_ALL ${CMAKE_BINARY_DIR}/generated/rando_plan_stubs.c
+        $<TARGET_OBJECTS:rando_plan_objects> $<TARGET_OBJECTS:rando_plan_c_objects>)
+    target_compile_options(rando_plan_file_test PRIVATE -w -fno-builtin)
+    set_target_properties(rando_plan_file_test PROPERTIES LINKER_LANGUAGE CXX)
+    target_link_libraries(rando_plan_file_test PRIVATE ${TTYD_LIBM})
+    add_test(NAME rando_plan_file_test COMMAND rando_plan_file_test ${CMAKE_BINARY_DIR}/rando_plan_test_files)
+endif()
+# speedrun_timer_test: a run started over keeps its best segments; crowd_youtube_test: a YouTube key put right is asked at
+# once; tattle_keys_test: each foe tattled in a game of its own is kept to the last; pause_text_test: a paste in the Start
+# menu's text page takes the place of the text it opened with. Each over the real files, with what they use besides a stub
+# each (stub_undefined.py)
+if(TTYD_BACKEND STREQUAL "headless")
+    find_package(Threads REQUIRED)
+    add_library(speedrun_timer_objects OBJECT EXCLUDE_FROM_ALL
+        ${CMAKE_SOURCE_DIR}/tests/port/speedrun_timer_test.c
+        ${CMAKE_SOURCE_DIR}/port/src/common/practice_pc.c
+        ${CMAKE_SOURCE_DIR}/port/src/common/splits_lss_pc.c)
+    target_compile_definitions(speedrun_timer_objects PRIVATE ${TTYD_DEFINES})
+    target_include_directories(speedrun_timer_objects PRIVATE ${TTYD_INCLUDES})
+    target_compile_options(speedrun_timer_objects PRIVATE ${TTYD_CFLAGS} -w)
+    add_library(crowd_youtube_objects OBJECT EXCLUDE_FROM_ALL
+        ${CMAKE_SOURCE_DIR}/tests/port/crowd_youtube_test.cpp
+        ${CMAKE_SOURCE_DIR}/port/settings/features/crowd_chat.cpp)
+    target_include_directories(crowd_youtube_objects PRIVATE ${CMAKE_SOURCE_DIR}/port/src/headless/ap_sdl
+        ${CMAKE_SOURCE_DIR}/port/include)
+    target_compile_definitions(crowd_youtube_objects PRIVATE _CRT_SECURE_NO_WARNINGS=1)
+    target_compile_options(crowd_youtube_objects PRIVATE -w)
+    set_target_properties(crowd_youtube_objects PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
+    add_library(tattle_keys_objects OBJECT EXCLUDE_FROM_ALL
+        ${CMAKE_SOURCE_DIR}/tests/port/tattle_keys_test.c
+        ${CMAKE_SOURCE_DIR}/port/src/common/pm64_enemy_pc.c)
+    target_compile_definitions(tattle_keys_objects PRIVATE ${TTYD_DEFINES}
+        TATTLES_PLUS_C="${CMAKE_SOURCE_DIR}/port/src/aurora/tattles_plus_aurora.c")
+    target_include_directories(tattle_keys_objects PRIVATE ${TTYD_INCLUDES})
+    target_compile_options(tattle_keys_objects PRIVATE ${TTYD_CFLAGS} -w)
+    add_library(pause_text_objects OBJECT EXCLUDE_FROM_ALL ${CMAKE_SOURCE_DIR}/tests/port/pause_text_test.c)
+    target_compile_definitions(pause_text_objects PRIVATE ${TTYD_DEFINES}
+        PAUSE_PAGES_C="${CMAKE_SOURCE_DIR}/port/src/aurora/pause_pages_aurora.c")
+    target_include_directories(pause_text_objects BEFORE PRIVATE ${CMAKE_SOURCE_DIR}/tests/port/fake_sdl)
+    target_include_directories(pause_text_objects PRIVATE ${TTYD_INCLUDES})
+    target_compile_options(pause_text_objects PRIVATE ${TTYD_CFLAGS} -w)
+    foreach(t speedrun_timer crowd_youtube tattle_keys pause_text)
+        add_custom_command(OUTPUT ${CMAKE_BINARY_DIR}/generated/${t}_stubs.c
+            COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/port/stub_undefined.py ${CMAKE_NM}
+                ${CMAKE_BINARY_DIR}/generated/${t}_stubs.c $<TARGET_OBJECTS:${t}_objects>
+            DEPENDS ${t}_objects $<TARGET_OBJECTS:${t}_objects> ${CMAKE_SOURCE_DIR}/tests/port/stub_undefined.py
+            COMMAND_EXPAND_LISTS VERBATIM)
+        add_executable(${t}_test EXCLUDE_FROM_ALL ${CMAKE_BINARY_DIR}/generated/${t}_stubs.c
+            $<TARGET_OBJECTS:${t}_objects>)
+        target_compile_options(${t}_test PRIVATE -w -fno-builtin)
+        set_target_properties(${t}_test PROPERTIES LINKER_LANGUAGE CXX)
+        target_link_libraries(${t}_test PRIVATE ${TTYD_LIBM} $<$<PLATFORM_ID:Windows>:ws2_32>)
+    endforeach()
+    target_link_libraries(crowd_youtube_test PRIVATE Threads::Threads)
+    add_test(NAME speedrun_timer_test COMMAND speedrun_timer_test ${CMAKE_BINARY_DIR}/speedrun_timer_files)
+    add_test(NAME tattle_keys_test COMMAND tattle_keys_test ${CMAKE_BINARY_DIR}/tattle_keys_files)
+    add_test(NAME crowd_youtube_test COMMAND crowd_youtube_test ${CMAKE_BINARY_DIR}/crowd_youtube_answers.txt)
+    add_test(NAME pause_text_test COMMAND pause_text_test)
+endif()
+# makers_test: what a player makes and what a friend sends (Master Quest sets, challenges, battles, enemies, Troubles,
+# setup codes, levels, mod sets, a friend's creations mod, Places' music codes), through the makers' own pages with a stand-in for Dear ImGui and SDL (tests/port/makers): nothing made is
+# lost, and a code that was cut short is refused. What those files use besides is a stub each (stub_undefined.py)
+if(TTYD_BACKEND STREQUAL "headless")
+    add_library(makers_c_objects OBJECT EXCLUDE_FROM_ALL
+        ${CMAKE_SOURCE_DIR}/tests/port/makers/stand_ins.c
+        ${CMAKE_SOURCE_DIR}/port/src/common/code64_pc.c
+        ${CMAKE_SOURCE_DIR}/port/src/common/enemy_variant_pc.c
+        ${CMAKE_SOURCE_DIR}/port/src/common/master_quest_pc.c
+        ${CMAKE_SOURCE_DIR}/port/src/common/place_music_pc.c
+        ${CMAKE_SOURCE_DIR}/port/src/common/player_trouble_pc.c
+        ${CMAKE_SOURCE_DIR}/port/src/aurora/battle_maker_aurora.c)
+    target_compile_definitions(makers_c_objects PRIVATE ${TTYD_DEFINES})
+    target_include_directories(makers_c_objects PRIVATE ${TTYD_INCLUDES})
+    target_compile_options(makers_c_objects PRIVATE ${TTYD_CFLAGS} -w)
+    add_library(makers_objects OBJECT EXCLUDE_FROM_ALL
+        ${CMAKE_SOURCE_DIR}/tests/port/makers/makers_test.cpp
+        ${CMAKE_SOURCE_DIR}/port/settings/features/battle_maker.cpp
+        ${CMAKE_SOURCE_DIR}/port/settings/features/battlex.cpp
+        ${CMAKE_SOURCE_DIR}/port/settings/features/challenge_editor.cpp
+        ${CMAKE_SOURCE_DIR}/port/settings/features/console_accurate.cpp
+        ${CMAKE_SOURCE_DIR}/port/settings/features/creations.cpp
+        ${CMAKE_SOURCE_DIR}/port/settings/features/level_code.cpp
+        ${CMAKE_SOURCE_DIR}/port/settings/features/master_quest.cpp
+        ${CMAKE_SOURCE_DIR}/port/settings/features/mod_sets.cpp
+        ${CMAKE_SOURCE_DIR}/port/settings/features/presets.cpp
+        ${CMAKE_SOURCE_DIR}/port/settings/features/trouble_editor.cpp)
+    target_compile_definitions(makers_objects PRIVATE ${TTYD_DEFINES})
+    target_include_directories(makers_objects BEFORE PRIVATE ${CMAKE_SOURCE_DIR}/tests/port/makers)
+    target_include_directories(makers_objects PRIVATE ${TTYD_INCLUDES})
+    target_compile_options(makers_objects PRIVATE -w -funsigned-char)
+    set_target_properties(makers_objects PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
+    add_custom_command(OUTPUT ${CMAKE_BINARY_DIR}/generated/makers_stubs.c
+        COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/port/stub_undefined.py ${CMAKE_NM}
+            ${CMAKE_BINARY_DIR}/generated/makers_stubs.c $<TARGET_OBJECTS:makers_objects>
+            $<TARGET_OBJECTS:makers_c_objects>
+        DEPENDS makers_objects $<TARGET_OBJECTS:makers_objects> makers_c_objects $<TARGET_OBJECTS:makers_c_objects>
+            ${CMAKE_SOURCE_DIR}/tests/port/stub_undefined.py
+        COMMAND_EXPAND_LISTS VERBATIM)
+    add_executable(makers_test EXCLUDE_FROM_ALL ${CMAKE_BINARY_DIR}/generated/makers_stubs.c
+        $<TARGET_OBJECTS:makers_objects> $<TARGET_OBJECTS:makers_c_objects>)
+    target_compile_options(makers_test PRIVATE -w -fno-builtin)
+    set_target_properties(makers_test PROPERTIES LINKER_LANGUAGE CXX)
+    target_link_libraries(makers_test PRIVATE ${TTYD_LIBM})
+    add_test(NAME makers_test COMMAND makers_test ${CMAKE_BINARY_DIR}/makers_test_files)
+    add_test(NAME makers_list_test COMMAND makers_test ${CMAKE_BINARY_DIR}/makers_list_files "master quest list")
+    add_test(NAME makers_late_test COMMAND makers_test ${CMAKE_BINARY_DIR}/makers_late_files "late lists")
+    add_test(NAME makers_set_test COMMAND makers_test ${CMAKE_BINARY_DIR}/makers_set_files "mod set used")
+endif()
 # Rogueport's shop beside a Super Luigi book: a seed's shelves stay on sale (shop_books_pc.c)
 add_executable(shop_books_test EXCLUDE_FROM_ALL ${CMAKE_SOURCE_DIR}/tests/port/shop_books_test.c)
 target_include_directories(shop_books_test PRIVATE $<TARGET_PROPERTY:ttyd,INCLUDE_DIRECTORIES>)
@@ -3254,6 +4274,29 @@ add_executable(place_names_test EXCLUDE_FROM_ALL ${CMAKE_SOURCE_DIR}/tests/port/
 target_include_directories(place_names_test PRIVATE $<TARGET_PROPERTY:ttyd,INCLUDE_DIRECTORIES>)
 target_compile_definitions(place_names_test PRIVATE $<TARGET_PROPERTY:ttyd,COMPILE_DEFINITIONS>)
 add_test(NAME place_names_test COMMAND place_names_test)
+# shown_text_test: the text on the screen in another language than the release's (the US one with the European disc's
+# text): Doopliss's name as that text teaches it is right, and its item and count markers are filled in
+# (port/src/common/shown_text_pc.c, restorations_pc.c portEvtNameAnswer, src/event/evt_msg.c).
+add_executable(shown_text_test EXCLUDE_FROM_ALL ${CMAKE_SOURCE_DIR}/tests/port/shown_text_test.c
+    ${CMAKE_SOURCE_DIR}/tests/port/shown_text_stubs.c)
+target_include_directories(shown_text_test PRIVATE $<TARGET_PROPERTY:ttyd,INCLUDE_DIRECTORIES>)
+target_compile_definitions(shown_text_test PRIVATE $<TARGET_PROPERTY:ttyd,COMPILE_DEFINITIONS>)
+add_test(NAME shown_text_test COMMAND shown_text_test)
+# clue_pages_test: the clue notebook shows a clue's own pages in English, the whole message in any other text
+# (port/src/common/clue_notebook_pc.c).
+add_executable(clue_pages_test EXCLUDE_FROM_ALL ${CMAKE_SOURCE_DIR}/tests/port/clue_pages_test.c)
+target_include_directories(clue_pages_test PRIVATE $<TARGET_PROPERTY:ttyd,INCLUDE_DIRECTORIES>)
+target_compile_definitions(clue_pages_test PRIVATE $<TARGET_PROPERTY:ttyd,COMPILE_DEFINITIONS>)
+add_test(NAME clue_pages_test COMMAND clue_pages_test)
+# sell_stored_test: a shop's Sell with items in storage, this release's own scripts (src/event/evt_shop.c) run by the
+# game's event engine: asked from where, the stored item gone and paid for, the windows closed.
+add_executable(sell_stored_test EXCLUDE_FROM_ALL ${CMAKE_SOURCE_DIR}/tests/port/sell_stored_test.c
+    ${CMAKE_SOURCE_DIR}/tests/port/sell_stored_stubs.c
+    ${CMAKE_SOURCE_DIR}/src/manager/evtmgr.c ${CMAKE_SOURCE_DIR}/src/manager/evtmgr_cmd.c)
+target_include_directories(sell_stored_test PRIVATE $<TARGET_PROPERTY:ttyd,INCLUDE_DIRECTORIES>)
+target_compile_definitions(sell_stored_test PRIVATE $<TARGET_PROPERTY:ttyd,COMPILE_DEFINITIONS>)
+target_compile_options(sell_stored_test PRIVATE ${TTYD_CFLAGS})
+add_test(NAME sell_stored_test COMMAND sell_stored_test)
 
 # text_language_auto_test: the European release's text language follows the device's where no choice was made
 # (Aurora only: the settings and the system's languages are asked for in no other build)
@@ -3262,6 +4305,22 @@ if(TTYD_BACKEND STREQUAL "aurora")
     target_include_directories(text_language_auto_test PRIVATE $<TARGET_PROPERTY:ttyd,INCLUDE_DIRECTORIES>)
     target_compile_definitions(text_language_auto_test PRIVATE $<TARGET_PROPERTY:ttyd,COMPILE_DEFINITIONS>)
     add_test(NAME text_language_auto_test COMMAND text_language_auto_test)
+endif()
+# audio_device_late_test: a game started with no sound device has sound once there is one (hw_pc.c as Aurora's, on SDL's
+# dummy driver, its first tries failing), and a test's run opens none.
+if(TTYD_BACKEND STREQUAL "aurora" AND NOT ANDROID AND NOT EMSCRIPTEN)
+    add_library(audio_device_late_hw OBJECT EXCLUDE_FROM_ALL
+        ${CMAKE_SOURCE_DIR}/libs/musyx/src/musyx/runtime/hw_pc.c)
+    ttyd_game_target(audio_device_late_hw)
+    target_compile_options(audio_device_late_hw PRIVATE -iquote ${CMAKE_SOURCE_DIR}/libs/musyx/include/musyx)
+    target_compile_definitions(audio_device_late_hw PRIVATE TTYD_NO_SNAPSHOT=1 TTYD_BACKEND_AURORA=1)
+    target_link_libraries(audio_device_late_hw PRIVATE ${AURORA_SDL3_TARGET})
+    add_executable(audio_device_late_test EXCLUDE_FROM_ALL ${CMAKE_SOURCE_DIR}/tests/port/audio_device_late_test.c
+        $<TARGET_OBJECTS:audio_device_late_hw>)
+    target_compile_definitions(audio_device_late_test PRIVATE _CRT_SECURE_NO_WARNINGS=1)
+    target_link_libraries(audio_device_late_test PRIVATE ${AURORA_SDL3_TARGET})
+    add_test(NAME audio_device_late_test COMMAND audio_device_late_test)
+    add_test(NAME audio_device_late_fast_test COMMAND audio_device_late_test fast)
 endif()
 # musyx_mixer_test: MusyX PC layer (ADPCM decode, software DSP mixer, end to end
 # through sndInit/sndFXStart). Headless only: on Aurora, hw_pc.c drives an SDL device.
@@ -3304,9 +4363,10 @@ endif()
 # Every setting has its place on the settings page (port/settings/settings_layout.cpp): the linked program
 # names each one without and the build fails (a new feature's control must be given one). Only where the
 # program can run here; TTYD_SETTINGS_LAYOUT_CHECK=OFF skips it.
+# (the memory checker's program doesn't start without the checker's library on PATH: left to the plain build)
 option(TTYD_SETTINGS_LAYOUT_CHECK "Fail the build when a setting has no place in settings_layout.cpp" ON)
 if(TTYD_SETTINGS_LAYOUT_CHECK AND TTYD_BACKEND STREQUAL "aurora" AND NOT CMAKE_CROSSCOMPILING AND NOT ANDROID
-   AND NOT IOS AND NOT EMSCRIPTEN)
+   AND NOT IOS AND NOT EMSCRIPTEN AND NOT TTYD_SANITIZE)
     add_custom_command(TARGET ttyd POST_BUILD
         COMMAND $<TARGET_FILE:ttyd> --settings-layout-check
         COMMENT "Checking every setting has its place (settings_layout.cpp)")

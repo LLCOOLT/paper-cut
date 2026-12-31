@@ -1,0 +1,63 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: LLCOOLT <114613597+LLCOOLT@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 21:30:00 -0500
+Subject: [PATCH] io: a file written whole is on the disk before it takes the old one's
+ place (a power cut left the memory card empty)
+
+---
+ lib/io.cpp | 28 +++++++++++++++++++++++++++-
+ 1 file changed, 27 insertions(+), 1 deletion(-)
+
+diff --git a/lib/io.cpp b/lib/io.cpp
+index 31749d7..02a14c3 100644
+--- a/lib/io.cpp
++++ b/lib/io.cpp
+@@ -9,6 +9,12 @@
+ #include <utility>
+ 
+ #include <SDL3/SDL_filesystem.h>
++#include <SDL3/SDL_properties.h>
++
++#if !defined(_WIN32) && !defined(__EMSCRIPTEN__)
++#include <cstdio>
++#include <unistd.h>
++#endif
+ 
+ namespace aurora::io {
+ namespace {
+@@ -208,12 +214,32 @@ void AtomicFileWriter::discard() noexcept {
+   m_targetPath.clear();
+ }
+ 
++// The stream's bytes on the disk itself: Windows' SDL_FlushIO does that, elsewhere it only hands them to the system,
++// and a power cut just after the rename then leaves an empty file where the old one was
++static bool sync_to_disk(SDL_IOStream* stream) noexcept {
++  if (!SDL_FlushIO(stream)) {
++    return false;
++  }
++#if !defined(_WIN32) && !defined(__EMSCRIPTEN__)
++  const SDL_PropertiesID props = SDL_GetIOProperties(stream);
++  auto fd = static_cast<int>(SDL_GetNumberProperty(props, SDL_PROP_IOSTREAM_FILE_DESCRIPTOR_NUMBER, -1));
++  if (fd < 0) {
++    auto* file = static_cast<FILE*>(SDL_GetPointerProperty(props, SDL_PROP_IOSTREAM_STDIO_FILE_POINTER, nullptr));
++    fd = file != nullptr ? fileno(file) : -1;
++  }
++  if (fd >= 0 && fsync(fd) != 0) {
++    return SDL_SetError("Failed to sync file to the disk");
++  }
++#endif
++  return true;
++}
++
+ bool AtomicFileWriter::commit() noexcept {
+   if (!m_stream) {
+     return SDL_SetError("Atomic file writer is not open");
+   }
+ 
+-  const bool flushed = SDL_FlushIO(m_stream.get());
++  const bool flushed = sync_to_disk(m_stream.get());
+   const std::string flushError = flushed ? std::string{} : std::string{SDL_GetError()};
+   const bool closed = SDL_CloseIO(m_stream.release());
+   if (!flushed || !closed) {
+-- 
+2.50.0

@@ -37,6 +37,7 @@
 #include <SDL3/SDL_init.h>
 #include <SDL3/SDL_system.h>
 #include "port/android_pc.h"
+#include "port/disc_error.h"
 #include "port/platform.h"
 #include "port/remake_tree.h"
 #include "port/statesync.h"
@@ -265,7 +266,9 @@ static bool SDLCALL onAppEvent(void* userdata, SDL_Event* event) {
         sBackground = FALSE;
         __android_log_write(ANDROID_LOG_INFO, TAG, "foreground: resumed");
         portResume();
-        portStateSyncBackground(PORT_SYNC_APP_BACK); /* (online: connected again at once, the others told) */
+        if (!portDiscErrorStaysAway()) { /* (not while a file of the game can't be read: its answer says it) */
+            portStateSyncBackground(PORT_SYNC_APP_BACK); /* (online: connected again at once, the others told) */
+        }
     } else if (event->type == SDL_EVENT_LOW_MEMORY) {
         __android_log_write(ANDROID_LOG_WARN, TAG, "the system is low on memory");
     }

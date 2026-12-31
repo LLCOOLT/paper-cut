@@ -15,21 +15,26 @@
  * declarations, and undeclared these returned an int (time cut to 32 bits). */
 OSTime OSGetTime(void);
 OSTick OSGetTick(void);
+OSTime OSGetSystemTime(void);
 
 static int sFast = -1;
+static BOOL sFastRun; /* $TTYD_FAST: the virtual clock for the whole run */
 static OSTime sBase, sVirtual;
+static BOOL sShared; /* the virtual clock is a shared battle's alone (portLockstepShare): no replay's, not $TTYD_FAST's */
 
 /* $TTYD_CLOCK_DAYS=N (tests, docs/TECHNICAL.md): the real clock N days on (or
  * back, negative), for every read of it here: a run's dates (the daily seed,
  * the shop specials, the raid's week) as on another day, e.g. a replay played
  * back "tomorrow", which must still take its dates from the recording. */
-/* $TTYD_CLOCK_DATE=YYYY-MM-DD (tests): the real clock starts at noon UTC that day and runs on from there, so the
- * daily content (seeds, puzzles, the week's boss, the bill) and the dates shown are the same whatever day a test
- * runs (its stills' goldens stay put). Seconds since 2000-01-01 at that noon; 0 when unset or unreadable. */
+/* $TTYD_CLOCK_DATE=YYYY-MM-DD (tests): the real clock starts at noon UTC that day (YYYY-MM-DDThh:mm:ss: at that time
+ * of it) and runs on from there, so the daily content (seeds, puzzles, the week's boss, the bill) and the dates shown
+ * are the same whatever day a test runs (its stills' goldens stay put). Seconds since 2000-01-01 at that moment; 0
+ * when unset or unreadable. */
 static long long clockDateSecs(void) {
     const char* date = getenv("TTYD_CLOCK_DATE");
-    int y, m, d, yy, era, yoe, doy, doe;
-    if (date == NULL || sscanf(date, "%d-%d-%d", &y, &m, &d) != 3 || y < 2000 || m < 1 || m > 12 || d < 1 || d > 31) {
+    int y, m, d, yy, era, yoe, doy, doe, hh = 12, mm = 0, ss = 0;
+    if (date == NULL || sscanf(date, "%d-%d-%dT%d:%d:%d", &y, &m, &d, &hh, &mm, &ss) < 3 || y < 2000 || m < 1 ||
+        m > 12 || d < 1 || d > 31) {
         return 0;
     }
     yy = y - (m <= 2); /* (days from the civil date: H. Hinnant's days_from_civil) */
@@ -37,12 +42,13 @@ static long long clockDateSecs(void) {
     yoe = yy - era * 400;
     doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
     doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-    return ((long long)era * 146097 + doe - 719468 - 10957) * 86400 + 43200;
+    return ((long long)era * 146097 + doe - 719468 - 10957) * 86400 + hh * 3600 + mm * 60 + ss;
 }
+
+static OSTime sShift;
 
 static OSTime realNow(void) {
     static int sRead;
-    static OSTime sShift;
     if (!sRead) {
         const char* days = getenv("TTYD_CLOCK_DAYS");
         const long long date = clockDateSecs();
@@ -64,20 +70,54 @@ static BOOL sClockPaused, sClockStarted;
 
 static BOOL fast(void) {
     if (sFast < 0) {
-        sFast = getenv("TTYD_FAST") != NULL;
+        sFast = sFastRun = getenv("TTYD_FAST") != NULL;
         sBase = realNow();
     }
     return sFast;
 }
 
-/* A shared battle online (port/include/port/statesync.h) or a replay: the
+/* A replay, or a shared battle online (portLockstepShare): the
  * game clock virtual from here, as with $TTYD_FAST, from one start (base), so
  * every game reads the same times; the frames still keep to the wall clock
  * (vi_aurora.c paces them). */
 void portLockstepBegin(s64 base) {
+    fast(); /* ($TTYD_FAST read before it is overruled) */
     sFast = 1;
     sBase = base;
     sVirtual = 0;
+}
+
+/* A shared battle (port/include/port/statesync.h), base its player 1's clock: the game's alone. A run's clock and the
+ * calendar stay this computer's own. On the virtual one a Pit in co-op or a climb was hours longer, or under nothing, in
+ * its battles, by as much as the two computers' clocks differ, a run or a scene lost in one kept such a time, and once
+ * player 1's game had been away the day went back to yesterday for everybody at each battle's start. */
+void portLockstepShare(s64 base) {
+    if (!fast()) {
+        sShared = TRUE;
+    }
+    portLockstepBegin(base);
+}
+
+/* the virtual clock, for what is timed and dated beside the game too */
+static BOOL fastAll(void) {
+    return fast() && !sShared;
+}
+
+/* The shared battle or the recording over: the game's own clock again, on from the virtual one's time without a jump.
+ * It was never given back: from the first shared battle, or a recording saved, till the game was closed nothing that
+ * steps aside for the virtual clock ran again (keep game speed, even frames, fast-forward, faster battles, slow speed,
+ * Quicker moments, a skipped scene's speed). Not with $TTYD_FAST. */
+void portLockstepEnd(void) {
+    if (!fast() || sFastRun) {
+        return;
+    }
+    sFast = 0;
+    sShared = FALSE;
+    sClockStarted = TRUE;
+    sGame = sBase + sVirtual;
+    sReal = realNow();
+    printf("[clock] the game's own clock again\n");
+    fflush(stdout);
 }
 
 /* the game runs the same from the same input: $TTYD_FAST, a shared battle, a replay */
@@ -86,14 +126,33 @@ int portLockstep(void) {
 }
 
 s64 portLockstepClock(void) {
-    return fast() ? sBase + sVirtual : realNow();
+    return fastAll() ? sBase + sVirtual : realNow();
 }
 
-/* days since 1970-01-01 (UTC) by the lockstep clock (OSTime counts from 2000-01-01, UTC: 10957 days on) */
+/* The calendar: a save's date, the lottery's day, the day of all daily content. Aurora's clock (realNow) stands still
+ * while the window is minimised, the app is put away or a Linux handheld sleeps, as the game does: after a night of
+ * that the day was still yesterday's till the game was started again. So the system's own clock, with the tests' shift,
+ * and never back within a run (its clock set by the network a little back would be the lottery's cheat). The virtual
+ * clock where portLockstepClock is, which a run's times keep to: they stand still with the game. */
+s64 portCalendarClock(void) {
+    static OSTime sLatest;
+    OSTime now;
+    if (fastAll()) {
+        return sBase + sVirtual;
+    }
+    realNow(); /* (the tests' shift read) */
+    now = OSGetSystemTime() + sShift;
+    if (now > sLatest) {
+        sLatest = now;
+    }
+    return sLatest;
+}
+
+/* days since 1970-01-01 (UTC) by the calendar (OSTime counts from 2000-01-01, UTC: 10957 days on) */
 unsigned portLockstepDayOverride; /* (online, a guest: the host's day; port/platform.h) */
 
 unsigned portLockstepDay(void) {
-    const OSTime t = (OSTime)portLockstepClock();
+    const OSTime t = (OSTime)portCalendarClock();
     if (portLockstepDayOverride != 0) {
         return portLockstepDayOverride;
     }

@@ -1,9 +1,9 @@
 /* Undrawn frames on the headless build (port/include/port/toggles.h; Aurora's: port/src/aurora/battery_aurora.c).
  * Headless draws every frame, but for $TTYD_TEST_UNDRAWN (tests): game frames run without their draw, as a
- * phone's do when its GPU falls behind ("keep_game_speed", vi_aurora.c portPacingBehind: online, never two in a
- * row) or with the battery saver (every other frame). The same rules as Aurora's: never in a shared battle (its
- * lockstep, which $TTYD_FAST otherwise makes every test run), and a frame whose draw list has a callback the
- * frame before's hadn't (a pass made once) is drawn.
+ * phone's do when its GPU falls behind ("keep_game_speed", vi_aurora.c portPacingBehind, there up to three in a
+ * row) or with the battery saver (every other frame). Never in a shared battle (Aurora's late frames go undrawn there
+ * too, portPacingSharedBehind); a frame whose draw list has a callback the frame before's hadn't (a pass made once) is
+ * drawn, as on Aurora.
  *   TTYD_TEST_UNDRAWN=1  every other frame undrawn
  *   TTYD_TEST_UNDRAWN=N  (N >= 2) a frame undrawn about one in N, never two in a row (seeded by the frame) */
 #include "port/statesync.h"

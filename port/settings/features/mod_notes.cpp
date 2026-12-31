@@ -7,6 +7,7 @@
 #include "port/mod_notes.h"
 #include "port/labs.h"
 #include "port/mods.h"
+#include "port/replay.h"
 #include "port/savestate.h"
 #include "port/settings.h"
 #include "port/tr.h"
@@ -35,20 +36,23 @@ bool on() { return sOn != nullptr && *sOn != 0 && portLabOn("mod_notes") != 0; }
 
 std::string path() { return std::string(portSettingsUserPath()) + "/mod_notes.txt"; }
 
+void write();
+
+// (one that is there and can't be read now is asked for again, and what a save was made with meanwhile stays)
 std::map<std::string, std::vector<Note>>& notes() {
   static std::map<std::string, std::vector<Note>> sNotes;
   static bool sRead;
   if (sRead || portSettingsUserPath() == nullptr) {
     return sNotes;
   }
-  sRead = true;
-  size_t size = 0;
-  char* text = static_cast<char*>(SDL_LoadFile(path().c_str(), &size));
-  if (text == nullptr) {
+  const std::string all = portfile::readKept(path(), sRead);
+  if (!sRead) {
     return sNotes;
   }
-  const std::string all(text, size);
-  SDL_free(text);
+  std::set<std::string> newer;
+  for (const auto& [file, list] : sNotes) {
+    newer.insert(file);
+  }
   size_t at = 0;
   while (at < all.size()) {
     size_t end = all.find('\n', at);
@@ -67,16 +71,25 @@ std::map<std::string, std::vector<Note>>& notes() {
       }
       p = tab + 1;
     }
+    if (newer.count(parts[0]) != 0) {
+      continue;
+    }
     if (parts.size() == 2 && parts[1] == "-" && !parts[0].empty()) {
       sNotes[parts[0]]; // (made with no mods)
     } else if (parts.size() == 5 && !parts[0].empty() && !parts[1].empty()) {
       sNotes[parts[0]].push_back(Note{parts[1], parts[2], parts[4], parts[3] != "o"});
     }
   }
+  if (!newer.empty()) {
+    write();
+  }
   return sNotes;
 }
 
 void write() {
+  if (portReplayApart()) {
+    return; // (a replay's or a race's saves aren't the player's files)
+  }
   std::string text;
   for (const auto& [file, list] : notes()) {
     if (list.empty()) {

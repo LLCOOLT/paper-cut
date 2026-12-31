@@ -10,7 +10,6 @@
 #include "port/companion.h"
 #include "port/companion_menu.h"
 #include "port/launcher_back.h"
-#include "port/mode_lending.h"
 #include "port/pause_forms.h"
 #include "port/replay.h"
 #include "port/resume.h"
@@ -56,7 +55,7 @@ int notes(const char** out) {
   if (portStateSyncOn()) {
     out[n++] = kOnline;
   }
-  if (portModeLending() != 0) {
+  if (portLauncherBackMode()) {
     out[n++] = kMode;
   }
   return n;
@@ -137,8 +136,9 @@ const char* formAct(int id, int dir) {
   if (portLauncherBackBusy()) {
     return "On its way to the launcher...";
   }
-  std::printf("[launcher-back] the Start menu's question (%s)\n",
-              portLauncherBackUnsaved() ? "progress since the last save" : "saved");
+  std::printf("[launcher-back] the Start menu's question (%s%s)\n",
+              portLauncherBackUnsaved() ? "progress since the last save" : "saved",
+              portLauncherBackMode() ? ", a mode ends first" : "");
   std::fflush(stdout);
   portPauseInfoOpen(&kConfirm);
   return nullptr;
@@ -164,8 +164,9 @@ void question() {
   if (sAsk) {
     sAsk = false;
     ImGui::OpenPopup(kId);
-    std::printf("[launcher-back] the settings page's question (%s)\n",
-                portLauncherBackUnsaved() ? "progress since the last save" : "saved");
+    std::printf("[launcher-back] the settings page's question (%s%s)\n",
+                portLauncherBackUnsaved() ? "progress since the last save" : "saved",
+                portLauncherBackMode() ? ", a mode ends first" : "");
     std::fflush(stdout);
   }
   const ImVec2 d = ImGui::GetIO().DisplaySize;

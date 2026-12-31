@@ -72,6 +72,10 @@ void portGpuDriverStateInit(PortGpuDriverState* st);
 void portGpuDriverStateParse(const char* text, PortGpuDriverState* st);
 /* *st as state.txt's text into out: the length, or 0 if it doesn't fit */
 size_t portGpuDriverStateWrite(const PortGpuDriverState* st, char* out, size_t size);
+/* ... and into the file at path, whole and written through, or not at all: 1 when it is there; 0 (the disk full, the
+ * folder gone or unwritable): what was there stays, said in the log. A driver is never loaded without its "starting"
+ * line there: a crash inside it would go unnoticed, and every start would load it again. */
+int portGpuDriverStateSave(const char* path, const PortGpuDriverState* st);
 int portGpuDriverStateFailed(const PortGpuDriverState* st, const char* id);
 void portGpuDriverStateMarkFailed(PortGpuDriverState* st, const char* id);
 /* The player picked id ("" the system driver): selected, and tried again even if it failed before. */
@@ -101,13 +105,19 @@ enum {
     PORT_GPU_DRIVER_WHY_NOT_VULKAN,
     PORT_GPU_DRIVER_WHY_SAFE,
     PORT_GPU_DRIVER_WHY_MISSING,        /* the package's files are gone */
+    PORT_GPU_DRIVER_WHY_STATE,          /* its "starting" line couldn't be written: never loaded unrecorded */
 };
 
 /* The start's decision. A "starting" line left by the last run (it ended while the custom driver started or drew
  * its first frames) marks that driver failed and *crashed gets its id (else ""): tell the player. Using the custom
- * driver, the "starting" line is set to it (write the state before loading it). *reason: why not, or WHY_PICKED. */
+ * driver, the "starting" line is set to it, not written yet. *reason: why not, or WHY_PICKED. */
 int portGpuDriverDecide(PortGpuDriverState* st, const PortGpuDriverGates* g, char* crashed, size_t crashedSize,
                         int* reason);
+/* ... and that line in the state file at path: what the start does. USE_CUSTOM only once it is on storage; not written
+ * (the disk full, the folder unwritable), a crash in the driver would go unnoticed and every start after would load it
+ * and crash again: USE_SYSTEM, WHY_STATE, the pick kept, nothing in *st of a start. */
+int portGpuDriverStart(const char* path, PortGpuDriverState* st, const PortGpuDriverGates* g, char* crashed,
+                       size_t crashedSize, int* reason);
 /* The custom driver could not start the graphics this run: failed, "starting" dropped */
 void portGpuDriverStartFailed(PortGpuDriverState* st);
 /* It drew PORT_GPU_DRIVER_OK_FRAMES frames, or the game closed on purpose before: "starting" dropped */

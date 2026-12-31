@@ -76,7 +76,10 @@ constexpr const char* kRepository = "LLCOOLT/paper-cut";
 // releases/latest/download/ is always the newest release's
 constexpr const char* kSourceFile = "altstore-source.json";
 
-constexpr uint64_t kMaxZip = 200ull << 20;
+// The most a game downloads for an update (0.7.1's largest package is 206 MB; the number was 200 MiB then). A game asks
+// with its own number, so this one has to last for the years a player may stay on this version. tools/port/
+// update_delta.py reads it here: no release is made with a package over it, or over an earlier release's still in use.
+constexpr uint64_t kMaxZip = 1024ull << 20;
 
 int* sOn;
 int* sAuto; // install updates automatically
@@ -124,6 +127,7 @@ uint64_t sPolled; // when installResult was last asked (the drawing thread's)
 const char* const kLauncherKeeps = "RecompLauncher keeps Paper Cut up to date.";
 
 // the messages (messageConstant keeps them by address)
+const char* const kUnfinished = "The last update isn't finished: start the game again."; // (port_update::unfinished)
 const char* const kNoApkFolder = "Can't save the download: get it from the release page.";
 const char* const kApkReady = "Downloaded and checked. Android asks before it installs; the game closes while it "
                               "updates.";
@@ -529,6 +533,10 @@ bool downloadDelta(const std::string& dir) {
 void download() {
   // Android: the APK in the app's cache (an earlier one there removed); elsewhere the zip beside the install
   const bool android = port_update::mode() == port_update::Mode::Android;
+  if (!android && port_update::unfinished()) {
+    setMessage(Failed, kUnfinished);
+    return;
+  }
   if (!android && !port_update::stageDir().empty()) {
     SDL_CreateDirectory(port_update::stageDir().c_str());
     sProgress.cancel = false;
@@ -804,7 +812,7 @@ const char* messageConstant() {
       "The download doesn't match the release's checksum, so it wasn't installed.",
       "It couldn't be unpacked:",
       "The new version is installed at the next start.",
-      kNoApkFolder, kApkReady, kApkAsking, kApkAllow, kApkNoInstaller, kApkOtherKey, kApkFailed,
+      kUnfinished, kNoApkFolder, kApkReady, kApkAsking, kApkAllow, kApkNoInstaller, kApkOtherKey, kApkFailed,
   };
   std::lock_guard<std::mutex> hold(sLock);
   for (const char* k : kKnown) {

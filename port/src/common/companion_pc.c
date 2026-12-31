@@ -77,15 +77,26 @@ static PortCompanionSnapshot sShown; /* as last filled (under the lock) */
 static PortCompanionSnapshot sWork;  /* being filled (the game thread's) */
 static int sActive;
 
+static volatile int sDualScreen;
+
+int* portCompanionAddOn(void) {
+    static int* sValue;
+    if (sValue == NULL) {
+        sValue = portSettingsDeclare("second_screen_add_on", 0, 0, 3);
+    }
+    return sDualScreen == PORT_COMPANION_ADD_ON ? sValue : NULL;
+}
+
 int portCompanionSetting(void) {
 #ifdef __ANDROID__
-    /* on by default; shown on the settings page only on a device with a
-     * second display of its own (TtydCompanion.java, portCompanionSetDualScreen) */
+    const int* addOn = portCompanionAddOn();
+    /* on by default on a device with a second display of its own, off on one plugged in; shown on the settings page
+     * only with one of the two (TtydCompanion.java, portCompanionSetDualScreen) */
     static int* sValue;
     if (sValue == NULL) {
         sValue = portSettingsDeclare("second_screen", 1, 0, 1);
     }
-    return *sValue;
+    return addOn != NULL ? *addOn != 0 : *sValue;
 #else
     /* elsewhere only for tests and development: $TTYD_COMPANION_WINDOW=1, a
      * window of its own on the desktop (no setting) */
@@ -98,10 +109,8 @@ int portCompanionSetting(void) {
 #endif
 }
 
-static volatile int sDualScreen;
-
-void portCompanionSetDualScreen(int dual) {
-    sDualScreen = dual;
+void portCompanionSetDualScreen(int kind) {
+    sDualScreen = kind;
 }
 
 int portCompanionDualScreen(void) {
@@ -382,6 +391,16 @@ static void fillMap(PortCompanionSnapshot* s) {
     }
 #endif
     portCollectiblesHere(&s->pieces, &s->piecesTotal, &s->sprites, &s->spritesTotal);
+    {
+        const int counters = portGameplus("side_bar_counters");
+        int k;
+        memset(s->collected, 0, sizeof(s->collected));
+        for (k = 0; counters > 0 && k < PORT_COLLECT_KINDS; k++) {
+            if (!portCollected(counters - 1, k, &s->collected[k][0], &s->collected[k][1])) {
+                s->collected[k][1] = 0;
+            }
+        }
+    }
     portAreaMapBuild(NULL, &s->areaMap); /* the area's map (area_maps_pc.c) */
     s->dotCount = 0;
     s->boxMin[0] = s->boxMin[1] = s->boxMax[0] = s->boxMax[1] = 0.0f;
@@ -723,6 +742,12 @@ int portCompanionButtonsShown(void) {
     static int* sValue;
     if (sValue == NULL) {
         sValue = portSettingsDeclare("second_screen_buttons", 0, 0, 1);
+    }
+    {
+        const int* addOn = portCompanionAddOn();
+        if (addOn != NULL && *addOn != 0) {
+            return !portCompanionTouchMode() || *addOn == 3;
+        }
     }
     return !portCompanionTouchMode() || (sValue != NULL && *sValue != 0);
 }

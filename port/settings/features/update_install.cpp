@@ -3,7 +3,10 @@
 //   <install>/update/new/...   the release's files, unpacked (its one top
 //                              folder dropped), for the next start
 //   <install>/update/ready     the version, once new/ is complete
-//   <install>/update/old/...   what they replaced, removed the start after
+//   <install>/update/moving    the moves under way, for the next start to finish after a power cut; then
+//   <install>/update/placed    the same, until the new version has started (port/include/port/update_moves.h)
+//   <install>/update/failed    the version that couldn't be put in place, until one is
+//   <install>/update/old/...   what they replaced, removed once the new version has started
 //   <install>/update/files.txt the installed version's own files in docs, examples and mod_sdk (SHA-256 and path):
 //                              what an update finds changed or added there is the player's, and kept (keepPlayersFiles)
 //
@@ -13,7 +16,8 @@
 // aside: at the next start, before anything else, each of new/'s entries
 // moves the install's own of that name to old/ and takes its place, then the
 // program starts again from the new files. A move that fails puts back the
-// ones done, so the install is never half one version and half another.
+// ones done, and moves cut off are finished by the next start (Paper Cut.exe's
+// first, on Windows), so the install is never half one version and half another.
 #ifdef _WIN32
 #define NOMINMAX
 #include <windows.h>
@@ -47,6 +51,8 @@
 
 #if defined(__ANDROID__) || (defined(__APPLE__) && TARGET_OS_IPHONE) || defined(__EMSCRIPTEN__)
 #define UPDATE_NONE 1
+#else
+#include "port/update_moves.h"
 #endif
 
 namespace port_update {
@@ -118,12 +124,29 @@ std::vector<std::string> entries(const std::string& dir, bool* read = nullptr) {
   return names;
 }
 
+// one file, link or empty folder. (Windows doesn't delete what is marked read-only: the mark is taken off then)
+bool removePath(const std::string& path) {
+  if (SDL_RemovePath(path.c_str())) {
+    return true;
+  }
+#ifdef _WIN32
+  std::wstring wide(size_t(MultiByteToWideChar(CP_UTF8, 0, path.c_str(), -1, nullptr, 0)), L'\0');
+  MultiByteToWideChar(CP_UTF8, 0, path.c_str(), -1, wide.data(), int(wide.size()));
+  const DWORD marks = GetFileAttributesW(wide.c_str());
+  if (marks != INVALID_FILE_ATTRIBUTES && (marks & FILE_ATTRIBUTE_READONLY) != 0) {
+    SetFileAttributesW(wide.c_str(), marks & ~DWORD(FILE_ATTRIBUTE_READONLY));
+    return SDL_RemovePath(path.c_str());
+  }
+#endif
+  return false;
+}
+
 // a folder and everything in it. A link or junction, in it or path itself, is taken away alone, never gone through:
 // what it points to is the player's, on another disk maybe (asked before exists(), which doesn't see a link whose
 // target is gone: a macOS framework's Versions/Current, once its Versions/A is removed)
 void removeTree(const std::string& path) {
   if (portfile::isLink(path)) {
-    SDL_RemovePath(path.c_str());
+    removePath(path);
     return;
   }
   SDL_PathType type = SDL_PATHTYPE_NONE;
@@ -135,7 +158,7 @@ void removeTree(const std::string& path) {
       removeTree(path + "/" + name);
     }
   }
-  SDL_RemovePath(path.c_str());
+  removePath(path);
 }
 
 // --- SHA-256 (FIPS 180-4) ---
@@ -355,7 +378,8 @@ bool extract(SDL_IOStream* io, const Entry& entry, const std::string& to, std::s
   static const uint8_t kNothing = 0;
   // (the close checked: SDL_SaveFile doesn't check it, and on a full disk only the close fails, leaving a cut-short
   // file to be moved into the install)
-  if (!portfile::writeAll(to, out.empty() ? &kNothing : out.data(), out.size(), portfile::kNoSync)) {
+  // (and on the disk: the program put in place from it must be whole after a power cut too)
+  if (!portfile::writeAll(to, out.empty() ? &kNothing : out.data(), out.size())) {
     why = std::string("can't write beside the install (") + SDL_GetError() + ")";
     return false;
   }
@@ -365,6 +389,13 @@ bool extract(SDL_IOStream* io, const Entry& entry, const std::string& to, std::s
   }
 #endif
   return true;
+}
+
+// the file's bytes on the disk before the next step counts on them
+bool onDisk(const std::string& path) {
+  SDL_IOStream* io = SDL_IOFromFile(path.c_str(), "r+b");
+  const bool synced = io != nullptr && SDL_FlushIO(io) && portfile::syncToDisk(io);
+  return io != nullptr && SDL_CloseIO(io) && synced;
 }
 
 // This program's own executable
@@ -493,9 +524,7 @@ bool moveFile(const std::string& from, const std::string& wanted) {
   if (!portfile::copyWhole(from, to)) {
     return false;
   }
-  SDL_IOStream* io = SDL_IOFromFile(to.c_str(), "r+b");
-  const bool synced = io != nullptr && SDL_FlushIO(io) && portfile::syncToDisk(io);
-  return io != nullptr && SDL_CloseIO(io) && synced;
+  return onDisk(to);
 }
 
 // Before update/old/ is cleared: what stood in docs, examples and mod_sdk and isn't the program's own file, unchanged,
@@ -504,15 +533,15 @@ bool moveFile(const std::string& from, const std::string& wanted) {
 // Each file is taken from old/ here, one by one, once it is known whose it is, and clearOld goes by that: another copy
 // of the game started at the same moment may still be moving a folder in there.
 // true: nothing of the player's was left in old/
-bool keepPlayersFiles(const std::string& root, const std::string& dir) {
-  const std::string old = dir + "/old";
+bool keepPlayersFiles(const std::string& root, const std::string& dir, const std::string& folder = "old") {
+  const std::string old = dir + "/" + folder;
   if (portfile::isLink(old)) {
     return true; // (taken away as a link: nothing behind it goes)
   }
   std::vector<std::string> files;
   bool ok = true;
-  for (const char* folder : kOpenFolders) {
-    ok = listFiles(old, folder, files) && ok;
+  for (const char* open : kOpenFolders) {
+    ok = listFiles(old, open, files) && ok;
   }
   if (files.empty() && ok) {
     return true;
@@ -530,11 +559,11 @@ bool keepPlayersFiles(const std::string& root, const std::string& dir) {
   for (const std::string& file : files) {
     const std::string sha = sha256File(old + "/" + file);
     if (!sha.empty() && (ours.count(sha + " " + file) != 0 || sha == sha256File(root + "/" + file))) {
-      SDL_RemovePath((old + "/" + file).c_str());
+      removePath(old + "/" + file);
       continue;
     }
     if (!user.empty() && moveFile(old + "/" + file, to + "/" + file)) {
-      SDL_RemovePath((old + "/" + file).c_str()); // (copied to another disk, or kept there by an earlier start)
+      removePath(old + "/" + file); // (copied to another disk, or kept there by an earlier start)
       kept++;
     } else {
       std::printf("[update] can't keep %s in %s: %s\n", file.c_str(), to.c_str(), SDL_GetError());
@@ -555,9 +584,9 @@ bool keepPlayersFiles(const std::string& root, const std::string& dir) {
   }
   SDL_CreateDirectory(aside.c_str());
   ok = true;
-  for (const char* folder : kOpenFolders) {
-    const std::string from = old + "/" + folder;
-    if (exists(from) && !SDL_RenamePath(from.c_str(), (aside + "/" + folder).c_str())) {
+  for (const char* open : kOpenFolders) {
+    const std::string from = old + "/" + open;
+    if (exists(from) && !SDL_RenamePath(from.c_str(), (aside + "/" + open).c_str())) {
       ok = false;
     }
   }
@@ -578,7 +607,7 @@ void removeEmpty(const std::string& path) {
       removeEmpty(path + "/" + name);
     }
   }
-  SDL_RemovePath(path.c_str()); // (a folder with something in it isn't removed)
+  removePath(path); // (a folder with something in it isn't removed)
 }
 
 // update/old/ cleared, after keepPlayersFiles: of the player's folders only what that left empty
@@ -595,6 +624,17 @@ void clearOld(const std::string& old) {
     }
   }
   SDL_RemovePath(old.c_str());
+}
+
+// The folders what an update replaced stands in: old, and "old (2)" and so on beside one that couldn't be cleared
+std::vector<std::string> oldFolders(const std::string& dir) {
+  std::vector<std::string> out;
+  for (const std::string& name : entries(dir)) {
+    if (name == "old" || name.compare(0, 5, "old (") == 0) {
+      out.push_back(name);
+    }
+  }
+  return out;
 }
 
 // The new version's own files in those folders, listed for the update after: only at the very start the switch-over
@@ -760,10 +800,30 @@ std::string sha256File(const std::string& path) {
   return sha.hex();
 }
 
+bool unfinished() {
+  const std::string dir = stageDir();
+  return !dir.empty() && exists(dir + "/moving");
+}
+
+namespace {
+// The install may be half of the version whose moves these are, and what they need is in new/ and old/: nothing is put
+// there until a start has finished them, or taken them back
+bool movesWait(const std::string& dir, std::string& why) {
+  if (!exists(dir + "/moving")) {
+    return false;
+  }
+  why = "the last update isn't finished";
+  return true;
+}
+} // namespace
+
 bool stage(const std::string& zip, const std::string& version, std::string& why) {
   const std::string dir = stageDir();
   if (dir.empty()) {
     why = "this isn't a release's install";
+    return false;
+  }
+  if (movesWait(dir, why)) {
     return false;
   }
   SDL_RemovePath((dir + "/ready").c_str());
@@ -880,6 +940,9 @@ bool stageDeltaAt(const std::string& root, const std::string& dir, const std::st
     why = "the release's file list is of another kind";
     return false;
   }
+  if (movesWait(dir, why)) {
+    return false;
+  }
   SDL_RemovePath((dir + "/ready").c_str());
   removeTree(dir + "/new");
   SDL_IOStream* io = SDL_IOFromFile(deltaZip.c_str(), "rb");
@@ -951,7 +1014,7 @@ bool stageDeltaAt(const std::string& root, const std::string& dir, const std::st
 #endif
       } else {
         SDL_CreateDirectory(parentOf(to).c_str());
-        ok = portfile::copyWhole(local, to);
+        ok = portfile::copyWhole(local, to) && onDisk(to);
         if (!ok) {
           why = "a file the update keeps isn't here: " + path;
         }
@@ -998,6 +1061,185 @@ bool stageDeltaAt(const std::string& root, const std::string& dir, const std::st
   return ok;
 }
 
+#ifndef UPDATE_NONE
+namespace {
+
+#ifdef _WIN32
+std::wstring native(const std::string& path) {
+  std::wstring wide(size_t(MultiByteToWideChar(CP_UTF8, 0, path.c_str(), -1, nullptr, 0)), L'\0');
+  MultiByteToWideChar(CP_UTF8, 0, path.c_str(), -1, wide.data(), int(wide.size()));
+  wide.pop_back();
+  std::replace(wide.begin(), wide.end(), L'/', L'\\');
+  return wide;
+}
+#else
+const std::string& native(const std::string& path) { return path; }
+#endif
+
+// line n (0: the first) of update/placed or update/moving (port/include/port/update_moves.h)
+std::string listLine(const std::string& path, int n) {
+  const std::string text = readText(path);
+  size_t at = 0;
+  for (; n > 0 && at != std::string::npos; n--) {
+    at = text.find('\n', at);
+    at = at == std::string::npos ? at : at + 1;
+  }
+  return at == std::string::npos ? std::string() : text.substr(at, text.find('\n', at) - at);
+}
+
+// What the start before left, then an update that waits put in place; under the lock (port/include/port/update_moves.h).
+// true: the program in place is another one than this now, to be started in its stead (version: the one put there, or
+// empty for the one before the update).
+bool switchOver(const std::string& root, const std::string& dir, std::string& version) {
+  const auto at = native(dir), in = native(root);
+  const std::string moving = dir + "/moving", placed = dir + "/placed", ready = dir + "/ready";
+  int moved = 0;
+  if (exists(moving)) { // cut off: the power went, or the program was ended
+    version = listLine(moving, 1);
+    switch (portUpdateMoves(at.c_str(), in.c_str(), portBuildVersion(), &moved)) {
+    case PORT_MOVES_DONE:
+      if (moved > 0) {
+        std::printf("[update] Paper Cut %s was being put in place when it was cut off: finished; starting it\n",
+                    version.c_str());
+        return true;
+      }
+      if (exists(moving)) {
+        return false; // (the list couldn't be renamed: nothing is cleared yet)
+      }
+      break;
+    case PORT_MOVES_BACK:
+      std::printf("[update] Paper Cut %s was being put in place when it was cut off, and can't be finished: the "
+                  "version before is back\n",
+                  version.c_str());
+      if (exists(moving)) { // (the list can't be renamed, and comes to this at every start)
+        const bool here = listLine(moving, 2) == portBuildVersion(); // (the program for what is back is this one)
+        version.clear();
+        return !here;
+      }
+      SDL_RemovePath(ready.c_str());
+      writeText(dir + "/failed", version);
+      version.clear();
+      return true;
+    case PORT_MOVES_BAD:
+      SDL_RemovePath(moving.c_str());
+      break;
+    case PORT_MOVES_OVER:
+      std::printf("[update] Paper Cut %s was being put in place when it was cut off: this one is newer, and stays\n",
+                  version.c_str());
+      SDL_RemovePath(moving.c_str());
+      if (exists(moving)) {
+        return false; // (held for a moment: at the next start)
+      }
+      SDL_RemovePath(ready.c_str());
+      removeTree(dir + "/new");
+      break;
+    default:
+      std::printf("[update] Paper Cut %s can't be put in place or taken back now: tried again at the next start\n",
+                  version.c_str());
+      return false;
+    }
+  }
+  if (const std::string back = listLine(dir + "/failed", 1); !back.empty()) { // (by Paper Cut.exe, which has no log)
+    std::printf("[update] Paper Cut %s was being put in place when it was cut off, and couldn't be finished: the "
+                "version before is back\n",
+                back.c_str());
+    writeText(dir + "/failed", back);
+  }
+  const std::string now = listLine(placed, 1), was = listLine(placed, 2); // (update/placed: until the new one starts)
+  const char* applied = SDL_getenv("TTYD_UPDATE_APPLIED");
+  const bool told = applied != nullptr && now == applied;
+  // (the version replaced, started just before: the new one clears what is left, once it runs)
+  if (now.empty() || told || was != portBuildVersion() || was == now) {
+    if (!now.empty()) {
+      // (cut off before its first start, or Paper Cut.exe finished the moves. A newer one unpacked by hand since: it wasn't
+      // updated to that one)
+      if (!told && !pumNewer(portBuildVersion(), now.c_str())) {
+        SDL_SetEnvironmentVariable(SDL_GetEnvironment(), "TTYD_UPDATE_APPLIED", now.c_str(), true);
+      }
+      if (readText(ready) == now) {
+        SDL_RemovePath(ready.c_str()); // (cut off between the list and this)
+      }
+      if (!exists(ready)) {
+        removeTree(dir + "/new");
+      }
+      SDL_RemovePath((dir + "/failed").c_str());
+    }
+    // the last update's (on Windows, once that program has ended)
+    const std::vector<std::string> olds = oldFolders(dir);
+    for (const std::string& old : olds) {
+      if (keepPlayersFiles(root, dir, old)) {
+        clearOld(dir + "/" + old);
+      }
+    }
+    if (!now.empty() || !olds.empty()) {
+      listOwnFiles(root, dir);
+    }
+    SDL_RemovePath(placed.c_str());
+  }
+
+  version = readText(ready);
+  if (version.empty()) {
+    return false;
+  }
+  if (pumNewer(portBuildVersion(), version.c_str())) { // (a newer one unpacked over the install by hand since)
+    std::printf("[update] Paper Cut %s was to be put in place: this one is newer, and stays\n", version.c_str());
+    SDL_RemovePath(ready.c_str());
+    removeTree(dir + "/new");
+    return false;
+  }
+  std::string old = "old";
+  for (int n = 2; exists(dir + "/" + old) || portfile::isLink(dir + "/" + old); n++) {
+    old = "old (" + std::to_string(n) + ")"; // (something in it can't be deleted: a program that still runs, say)
+  }
+  std::string list = std::string(PUM_FORMAT "\n") + version + "\n" + portBuildVersion() + "\n" + old + "\n";
+  size_t count = 0;
+  for (const std::string& name : entries(dir + "/new")) {
+#ifdef __APPLE__
+    // the app alone (the zip's notes beside it stay out of /Applications), at the bundle's own path
+    if (name.size() <= 4 || name.compare(name.size() - 4, 4, ".app") != 0 || count > 0) {
+      continue;
+    }
+    const std::string to = root;
+#else
+    const std::string to = root + "/" + name;
+#endif
+    if (samePath(to, dir) || holdsUserFolder(to)) {
+      std::printf("[update] %s left as it is (the update's or the user's folder)\n", to.c_str());
+      continue;
+    }
+    list += (pumThere(native(to).c_str()) ? "1 " : "0 ") +
+            std::to_string(pumId(native(dir + "/new/" + name).c_str())) + " " + name + "\n";
+    count++;
+  }
+  list += "end\n";
+  if (count > 0 && count <= PUM_MAX && list.size() < PUM_TEXT - 1) {
+    if (!SDL_CreateDirectory((dir + "/" + old).c_str()) || !writeText(moving, list)) {
+      std::printf("[update] can't write beside the install (%s): tried again at the next start\n", SDL_GetError());
+      return false; // (nothing has moved)
+    }
+    SDL_RemovePath(ready.c_str()); // (tried once: a failure isn't tried at every start)
+    const int result = portUpdateMoves(at.c_str(), in.c_str(), portBuildVersion(), &moved);
+    if (result == PORT_MOVES_DONE) {
+      removeTree(dir + "/new");
+      SDL_RemovePath((dir + "/failed").c_str());
+      std::printf("[update] Paper Cut %s is in place (%zu entries); starting it\n", version.c_str(), count);
+      return true;
+    }
+    if (result != PORT_MOVES_BACK) {
+      std::printf("[update] Paper Cut %s can't be put in place or taken back now: tried again at the next start\n",
+                  version.c_str());
+      return false;
+    }
+  }
+  SDL_RemovePath(ready.c_str());
+  std::fprintf(stdout, "[update] Paper Cut %s was not installed; this version goes on\n", version.c_str());
+  writeText(dir + "/failed", version);
+  return false;
+}
+
+} // namespace
+#endif
+
 } // namespace port_update
 
 // Tests ($TTYD_UPDATE_DELTA_TEST=<folder>, tools/port/update_delta.py fixture): the folder's install/
@@ -1042,92 +1284,37 @@ extern "C" void portUpdateApplyStaged(int argc, char** argv) {
     return; // (RecompLauncher's install: nothing here moves its files, an update staged before is left as it is)
   }
   const std::string dir = stageDir();
-  if (dir.empty()) {
+  if (dir.empty() || (!exists(dir + "/ready") && !exists(dir + "/moving") && !exists(dir + "/placed") &&
+                      oldFolders(dir).empty())) {
     return;
   }
-  const std::string root = installRoot();
-  if (exists(dir + "/old") || portfile::isLink(dir + "/old")) {
-    if (keepPlayersFiles(root, dir)) {
-      clearOld(dir + "/old"); // the last update's (on Windows, once that program has ended)
-    }
-    listOwnFiles(root, dir);
-  }
-  const std::string version = readText(dir + "/ready");
-  if (version.empty()) {
-    return;
-  }
-  // tried once: a failure isn't tried at every start. Renamed first, which only one of two copies started together can
-  if (!SDL_RenamePath((dir + "/ready").c_str(), (dir + "/ready.taken").c_str())) {
-    return;
-  }
-  SDL_RemovePath((dir + "/ready.taken").c_str());
   // the program to start again, asked for before anything moves: Linux names the running file by where it is now, and
   // after the move that is update/old/, the version just replaced
   const std::string exe = selfExe();
-  // (new name, the install's path it replaces)
-  std::vector<std::pair<std::string, std::string>> moves;
-  for (const std::string& name : entries(dir + "/new")) {
-#ifdef __APPLE__
-    // the app alone (the zip's notes beside it stay out of /Applications), at the bundle's own path
-    if (name.size() > 4 && name.compare(name.size() - 4, 4, ".app") == 0) {
-      moves.emplace_back(name, root);
-    }
-#else
-    moves.emplace_back(name, root + "/" + name);
-#endif
-  }
-  std::vector<std::pair<std::string, bool>> done; // (index's target, had an old one)
-  bool ok = !moves.empty();
-  SDL_CreateDirectory((dir + "/old").c_str());
-  for (size_t i = 0; ok && i < moves.size(); i++) {
-    const std::string& to = moves[i].second;
-    const std::string from = dir + "/new/" + moves[i].first, aside = dir + "/old/" + moves[i].first;
-    if (samePath(to, dir) || holdsUserFolder(to)) {
-      std::printf("[update] %s left as it is (the update's or the user's folder)\n", to.c_str());
-      continue;
-    }
-    const bool had = exists(to);
-    if (had && !SDL_RenamePath(to.c_str(), aside.c_str())) {
-      std::fprintf(stdout, "[update] can't move %s aside: %s\n", to.c_str(), SDL_GetError());
-      ok = false;
-      break;
-    }
-    if (!SDL_RenamePath(from.c_str(), to.c_str())) {
-      std::fprintf(stdout, "[update] can't move %s into place: %s\n", from.c_str(), SDL_GetError());
-      if (had) {
-        SDL_RenamePath(aside.c_str(), to.c_str());
-      }
-      ok = false;
-      break;
-    }
-    done.emplace_back(moves[i].first, had);
-  }
-  if (!ok) {
-    // put back what was moved: the install stays the version it was
-    for (size_t i = done.size(); i-- > 0;) {
-      const std::string to = std::find_if(moves.begin(), moves.end(), [&](const auto& m) {
-                               return m.first == done[i].first;
-                             })->second;
-      SDL_RenamePath(to.c_str(), (dir + "/new/" + done[i].first).c_str());
-      if (done[i].second) {
-        SDL_RenamePath((dir + "/old/" + done[i].first).c_str(), to.c_str());
-      }
-    }
-    std::fprintf(stdout, "[update] Paper Cut %s was not installed; this version goes on\n", version.c_str());
-    writeText(dir + "/failed", version);
+  PumLock lock; // (of two copies started together, the second would clear or take back what the first is moving)
+  if (const int held = portUpdateLock(native(dir).c_str(), &lock); held != 1) {
+    std::printf(held == 0 ? "[update] another copy of the game is at the update: nothing done here\n"
+                          : "[update] the install's folder can't be written: what an update left there stays\n");
     return;
   }
-  removeTree(dir + "/new");
-  SDL_RemovePath((dir + "/failed").c_str());
-  std::printf("[update] Paper Cut %s is in place (%zu entries); starting it\n", version.c_str(), done.size());
+  std::string version; // the one put in place; empty: the one before is back
+  const bool again = switchOver(installRoot(), dir, version);
+  portUpdateUnlock(lock);
   std::fflush(stdout);
-  // the new program, from the same path, with the same arguments
+  if (!again) {
+    return;
+  }
+  // the program in place now, from the same path, with the same arguments
   std::vector<const char*> args{exe.c_str()};
   for (int i = 1; i < argc; i++) {
     args.push_back(argv[i]);
   }
   args.push_back(nullptr);
-  SDL_SetEnvironmentVariable(SDL_GetEnvironment(), "TTYD_UPDATE_APPLIED", version.c_str(), true);
+  if (version.empty()) {
+    SDL_UnsetEnvironmentVariable(SDL_GetEnvironment(), "TTYD_UPDATE_APPLIED");
+  } else {
+    SDL_SetEnvironmentVariable(SDL_GetEnvironment(), "TTYD_UPDATE_APPLIED", version.c_str(), true);
+  }
   SDL_Process* process = exe.empty() ? nullptr : SDL_CreateProcess(args.data(), false);
   if (process == nullptr) {
     std::fprintf(stdout, "[update] can't start the new version (%s): this one goes on\n", SDL_GetError());

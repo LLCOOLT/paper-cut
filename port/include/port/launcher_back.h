@@ -38,6 +38,8 @@ extern "C" {
 /* The game has progress since the memory card was last written or read (a
  * save, a file loaded): a file is being played and played on since. */
 int portLauncherBackUnsaved(void);
+/* A mode is played that lends (port/mode_lending.h): the way to the launcher ends it first. */
+int portLauncherBackMode(void);
 /* Asks for it (the menus, once confirmed); nothing while one is under way.
  * Refused (0, why in English) during a replay's playback or on the second
  * screen's copy of the Start menu. */
@@ -63,6 +65,10 @@ void portLauncherBackFrame(void);
  * taken out of the environment, so a version started from the launcher
  * doesn't inherit it). */
 int portLauncherBackForced(void);
+/* What this start was told to load ($TTYD_LOAD_SAVE: a Continue of this version from another's program) forgotten, before
+ * a launcher shows that this start didn't come for: this one's, and that of a start whose disc can't be opened
+ * (disc_aurora.c). Else its next plain Play loaded a game nobody asked for, or took it for another file. */
+void portStartSaveForget(void);
 
 #ifdef __cplusplus
 }

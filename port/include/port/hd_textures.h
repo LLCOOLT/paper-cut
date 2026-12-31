@@ -16,10 +16,13 @@ extern "C" {
 /* The launcher's frame (launcher_ui.cpp): the preparing's work on the main thread (reading the disc, the GPU's
  * share), throttled to about half the GPU. */
 void portHdLauncherFrame(void);
-/* A frame that can't begin because the graphics device was lost while preparing (vi_aurora.c's
- * portAuroraBeginFrame, aurora_device_lost()): no frame is drawn again, so neither the launcher's frame nor the
- * game's takes the loss; this does (the run ended, the program started again), and quits with a message when the
- * program is still here seconds later. */
+/* The graphics device was lost (port/include/port/gpu_lost.h's handler, any thread): 1 when textures are being
+ * prepared, the loss that run's to handle (portHdDeviceLostFrame); 0 the game's. */
+int portHdDeviceLostTake(const char* message);
+/* A frame that can't begin because the graphics device was lost while preparing (portGpuLostFrame): no frame is drawn
+ * again, so neither the launcher's frame nor the game's takes the loss; this does. The run is ended and the program
+ * started again as after any loss of the graphics (port/restart.h portRestartAfterLoss), or, where it can't be, a box
+ * says so and it quits: this doesn't return. */
 void portHdDeviceLostFrame(void);
 /* Another part of the launcher opens a disc image now (the art cache, the remake's icons and windows): a launcher
  * disc read in progress lends it and opens it again on its next step, going on where it was; one reading the

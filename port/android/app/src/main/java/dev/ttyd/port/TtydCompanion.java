@@ -30,12 +30,13 @@ import java.util.List;
 /**
  * The second screen on Android (port/include/port/companion.h): on a device
  * with a second display of its own (a dual-screen handheld such as the AYN
- * Thor; not an external monitor or a cast screen), a Presentation there with
+ * Thor) or one plugged in (an add-on screen or a monitor, off until the player
+ * chooses it; never a cast or virtual screen), a Presentation there with
  * the game's own Start menu, live while the game plays on
  * (port/include/port/companion_menu.h): its picture with buttons under it, a
  * tap on the picture the menu's own (a tab, a row; again on the selected one
  * is A). Until the first picture (or without readback), panels drawn from
- * the game's snapshot. Display > Second screen (shown only on such a device)
+ * the game's snapshot. Display > Second screen (shown only with such a display)
  * turns it off.
  *
  * A tap only queues input (tap()): the game reads it with controller 1 and
@@ -61,8 +62,8 @@ final class TtydCompanion implements DisplayManager.DisplayListener {
     private static native void menuTouch(int phase, float x, float y); // the Lab second_screen_controls
     private static native boolean touchMode();
     private static native boolean buttonsShown();
-    private static native void setDualScreen(boolean dual);
-    private static native boolean anyDisplay(); // tests: $TTYD_COMPANION_ANY_DISPLAY
+    private static native void setDualScreen(int kind); // NONE, BUILT_IN, ADD_ON
+    private static native int anyDisplay(); // the kind any display counts as, NONE outside tests: $TTYD_COMPANION_ANY_DISPLAY
     private static native boolean blackBackground(); // Second screen background: Black (GitHub #67)
 
     // port/include/port/companion_menu.h
@@ -138,26 +139,56 @@ final class TtydCompanion implements DisplayManager.DisplayListener {
         }
     };
 
-    /**
-     * A second display of the device's own: built in (Display.getType(),
-     * TYPE_INTERNAL, read by reflection; it isn't public), not an external
-     * monitor (HDMI, USB-C), a wireless or cast screen, an overlay or a
-     * virtual display (another app's, a screen recorder's). Where the type
-     * can't be read: public, not a presentation-only virtual one, and not
-     * named as one of those.
-     */
-    private static boolean builtIn(Display d) {
+    // What a second display is to the setting (port/companion.h, PORT_COMPANION_*)
+    private static final int NONE = 0, BUILT_IN = 1, ADD_ON = 2;
+
+    /** Display.getType(), read by reflection (it isn't public); -1 where it can't be. */
+    private static int typeOf(Display d) {
         try {
             java.lang.reflect.Method type = Display.class.getMethod("getType");
-            return ((Integer) type.invoke(d)) == 1; // Display.TYPE_INTERNAL
+            return (Integer) type.invoke(d);
         } catch (Exception | LinkageError e) {
-            if ((d.getFlags() & Display.FLAG_PRIVATE) != 0) {
-                return false;
-            }
-            String name = d.getName() != null ? d.getName().toLowerCase(java.util.Locale.ROOT) : "";
-            return !(name.contains("hdmi") || name.contains("wifi") || name.contains("wireless")
-                    || name.contains("cast") || name.contains("overlay") || name.contains("virtual")
-                    || name.contains("usb"));
+            return -1;
+        }
+    }
+
+    /**
+     * BUILT_IN: a second display of the device's own (TYPE_INTERNAL). ADD_ON:
+     * one plugged in (TYPE_EXTERNAL: an add-on screen or a monitor, by USB-C
+     * or HDMI). NONE: a wireless or cast screen, an overlay or a virtual
+     * display (another app's, a screen recorder's). Where the type can't be
+     * read: public, and by its name.
+     */
+    private static int kindOf(Display d) {
+        final int type = typeOf(d);
+        if (type >= 0) {
+            return type == 1 ? BUILT_IN : type == 2 ? ADD_ON : NONE;
+        }
+        if ((d.getFlags() & Display.FLAG_PRIVATE) != 0) {
+            return NONE;
+        }
+        String name = d.getName() != null ? d.getName().toLowerCase(java.util.Locale.ROOT) : "";
+        if (name.contains("wifi") || name.contains("wireless") || name.contains("cast")
+                || name.contains("overlay") || name.contains("virtual")) {
+            return NONE;
+        }
+        return name.contains("hdmi") || name.contains("usb") ? ADD_ON : BUILT_IN;
+    }
+
+    private String logged = ""; // the displays as last logged
+
+    /** Each display's id, type, flags and size, at the start and when they change (never a name: a TV's can be a person's). */
+    private void logDisplays() {
+        StringBuilder all = new StringBuilder();
+        for (Display d : displays.getDisplays()) {
+            Display.Mode m = d.getMode();
+            all.append(all.length() > 0 ? "; " : "").append("id ").append(d.getDisplayId()).append(" type ")
+                    .append(typeOf(d)).append(" flags 0x").append(Integer.toHexString(d.getFlags())).append(' ')
+                    .append(m.getPhysicalWidth()).append('x').append(m.getPhysicalHeight());
+        }
+        if (!logged.contentEquals(all)) {
+            logged = all.toString();
+            Log.i(TAG, "companion: displays: " + logged + "; the game's: " + gameDisplay());
         }
     }
 
@@ -169,16 +200,29 @@ final class TtydCompanion implements DisplayManager.DisplayListener {
         return own != null ? own.getDisplayId() : Display.DEFAULT_DISPLAY;
     }
 
-    private Display secondDisplay(boolean any) {
+    private int secondKind; // the kind of secondDisplay()'s last answer
+
+    /** The second display to use: the device's own first, else one plugged in (secondKind says which). */
+    private Display secondDisplay(int any) {
         Display[] list = displays.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION);
         final int game = gameDisplay();
+        Display addOn = null;
         for (Display d : list) {
             // never the game's own display: the menu would cover the game
-            if (d.getDisplayId() != Display.DEFAULT_DISPLAY && d.getDisplayId() != game && (any || builtIn(d))) {
+            if (d.getDisplayId() == Display.DEFAULT_DISPLAY || d.getDisplayId() == game) {
+                continue;
+            }
+            final int kind = any != NONE ? any : kindOf(d);
+            if (kind == BUILT_IN) {
+                secondKind = BUILT_IN;
                 return d;
             }
+            if (kind == ADD_ON && addOn == null) {
+                addOn = d;
+            }
         }
-        return null;
+        secondKind = addOn != null ? ADD_ON : NONE;
+        return addOn;
     }
 
     private void update() {
@@ -187,9 +231,10 @@ final class TtydCompanion implements DisplayManager.DisplayListener {
             return; // (a display change posted before stop())
         }
         Display second;
+        logDisplays();
         try {
             second = secondDisplay(anyDisplay());
-            setDualScreen(second != null); // the setting shows only then
+            setDualScreen(secondKind); // the setting shows only with one, each kind with its own choice
             on = enabled();
         } catch (UnsatisfiedLinkError e) {
             return; // the game's library isn't loaded yet
@@ -211,7 +256,7 @@ final class TtydCompanion implements DisplayManager.DisplayListener {
                 screen = new Screen(activity, d);
                 screen.show();
                 setActive(true);
-                Log.i(TAG, "companion on display " + d.getDisplayId() + " (" + d.getName() + ")");
+                Log.i(TAG, "companion on display " + d.getDisplayId() + (secondKind == ADD_ON ? " (plugged in)" : ""));
             } catch (WindowManager.InvalidDisplayException e) {
                 Log.w(TAG, "companion: the second display went away", e);
                 screen = null;

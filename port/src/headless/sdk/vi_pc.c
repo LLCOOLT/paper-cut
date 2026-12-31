@@ -12,6 +12,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #endif
+#include "port/disc_error.h"
 #include "port/os_pc.h"
 #include "port/platform.h"
 #include "port/dtk_pc.h"
@@ -161,6 +162,7 @@ void VIWaitForRetrace(void) {
     sRetraceCount++;
     /* Other game threads run while the main thread would be blocked. */
     portThreadsRunSlice();
+    portDiscErrorHold(); /* (a file that can't be read: nobody to ask here) */
     portDTKPump();
     portARQPoll();
     portShotFrame();

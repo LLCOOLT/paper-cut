@@ -24,6 +24,10 @@
  *   last.<key>=<revision> <box> <revision> <id>,...
  *                              the list that file's last save here has, and the revision it says; then the other
  *                              device's box whose changes it brought here last, and that box's revision (0.7.1)
+ *   did=<revision> <key> <count>:<time>:<slot>:<joined> <id>,-<id>,...
+ *                              what that file stored (and took out: -) with the save that made this revision, the
+ *                              newest DID_MAX; that save's own count and time, its slot (-1: seen on the card, -2:
+ *                              it never came there and is undone), and whether the file joined with it (1.0)
  *
  * (A file from before these keys has "joined=<mask>" and "aside<N>=" by slot: read as the files in those
  * slots now.) The save's own storage is the box as it was when the file last saved.
@@ -32,11 +36,18 @@
  * and that box's revision. So, a file loaded whose save has this box's number:
  *  - with the box's newest revision: its list is that one with what this file changed since (Continue after a
  *    change that wasn't saved, a session online, play on a device without this box): the box takes it;
- *  - with an older one: another file changed the box since, and the box's list is taken;
+ *  - with an older one: another file changed the box since, and the box's list is taken. What this very file changed in
+ *    it after that (did=...) is undone: it is an earlier state of the file (a backup, the crash screen's older
+ *    snapshot, a save cut off after the box was written), whose bag has what it stored since and hasn't what it took;
  *  - with another box's number, the file in this box too: it was played on a device with a box of its own. What
  *    changed there since its last save here (last.<key>) is made on this box, once;
  *  - whether or not its id is a member: a copy of a file that shares, or one whose id changed (each autosave gave
- *    a file a new one before 0.7.1), never brings the box's own items in again. */
+ *    a file a new one before 0.7.1), never brings the box's own items in again.
+ *
+ * The box's file is written just before the card, and either may fail (a full disk, another program holding it, the
+ * program ended in between). So the card is asked as the box is read (settle): a change whose save it hasn't is undone,
+ * and a save that says a newer revision than the box has is the box. One that couldn't be written is owed: kept in
+ * memory as it was saved, read from there, and written again until it is on the disk. */
 #include "port/file_in_play.h"
 #include "port/shared_storage.h"
 #include "port/cardsave_pc.h"
@@ -46,7 +57,9 @@
 #include "port/save_words.h"
 #include "port/file_write.h"
 #include "port/practice.h"
+#include "port/record_file.h"
 #include "port/replay.h"
+#include "port/resume.h"
 #include "port/settings.h"
 #include "port/statesync.h"
 #include "version.h"
@@ -63,6 +76,7 @@
 #define ASIDE_MAX 64
 #define MEMBERS_MAX 256 /* (32 before 0.7.1, whose autosaves filled them with a file's earlier ids) */
 #define KEY_MAX 32
+#define DID_MAX 128 /* the revisions whose changes are known */
 
 typedef struct Member {
     char key[KEY_MAX];
@@ -77,7 +91,21 @@ typedef struct Member {
     unsigned awayBox, awayRev; /* the other device's box it brought changes from last, and that box's revision */
 } Member;
 
-static struct {
+#define DID_SEEN (-1)   /* that save was seen on the card */
+#define DID_UNDONE (-2) /* it wasn't: the change isn't in the box (it is again when that very save turns up) */
+
+typedef struct Did { /* what the save that made a revision changed */
+    unsigned rev;
+    char key[KEY_MAX];
+    int saves;    /* which save that is: its count (0: not known), */
+    long long at; /* its time, */
+    int slot;     /* and the card's file it went into; else DID_SEEN or DID_UNDONE */
+    int joined;   /* the file joined with it: its own items are among these */
+    s16 items[2 * BOX_MAX]; /* (below 0: taken out) */
+    int count;
+} Did;
+
+typedef struct Box {
     int read;
     int dirty; /* changed since the box's file was written: written as the file attached saves */
     s16 box[BOX_MAX];
@@ -88,13 +116,24 @@ static struct {
     unsigned rev; /* its revision: one more each time it is written changed */
     int older;    /* an older release wrote it before it got its number */
     int bumped;   /* rev counted for the save under way already */
-} sBox;
+    s16 was[BOX_MAX]; /* the list as last written (or owed) */
+    int wasCount;
+    Did did[DID_MAX]; /* one for each of the last revisions, up to rev (else none: an older release wrote the box) */
+    int didCount;
+} Box;
+
+static Box sBox;
+static Box sOwed; /* the box as its file should say it, */
+static int sOwes; /* ... and couldn't be written yet: read instead of the file */
 
 static int sAttached = -1;   /* the slot attached (-1: none since the last load) */
 static int sAttachedOn;      /* whether the setting was on as it was attached */
 static int sSharing;         /* the file attached uses the box as its storage */
 static char sKey[KEY_MAX];   /* the file attached's key in the box */
 static int sNewGame;         /* the file loaded is a new game */
+static int sWarped;          /* ... a save warp or a practice state just made, not Continue of one */
+static int sJoined;          /* the file attached joined since its last save */
+static int sSeen;            /* a save was seen on the card (Did.slot) that the box's file doesn't say so of yet */
 static s16 sSnap[BOX_MAX];   /* the storage as last put in the box */
 static s16 sLoaded[BOX_MAX]; /* the storage as the file was loaded, while it isn't attached (online) */
 static int sLoadedCount = -1; /* (-1: none) */
@@ -176,10 +215,19 @@ static void boxPath(char* out, size_t size) {
     snprintf(out, size, "%s/shared_storage_%s.txt", portPracticeUserDir(), v);
 }
 
-/* the file in slot's key: its save's id, or slot<N> while it has none */
-static void keyOf(int slot, char* out) {
+/* the id of the save in slot, or slot<N> while it has none */
+static void idOf(int slot, char* out) {
     if (portCardSlotId(slot, out, KEY_MAX) == 0) {
         snprintf(out, KEY_MAX, "slot%d", (slot & 3) + 1);
+    }
+}
+
+/* the file in slot's key: that, or "copy" for a save warp's or a practice state's play until it is saved: it has the id
+   of the file it was made of, whose place in the box and whose items aside aren't its own */
+static void keyOf(int slot, char* out) {
+    idOf(slot, out);
+    if (gp != NULL && slot == gp->saveSlot && portFileCopy() != 0) {
+        snprintf(out, KEY_MAX, "copy");
     }
 }
 
@@ -231,6 +279,9 @@ static int readIds(const char* v, s16* out, int max) {
 }
 
 static void boxWrite(void);
+static void diskIs(int written);
+static void boxOwed(void);
+static void settle(void);
 
 /* a box with no number yet (from before 0.7.1, or new) gets one, written at once: a save can only say which box it
    shares once the box itself says so. The old one is kept beside it */
@@ -263,7 +314,14 @@ static void boxNumber(void) {
         sBox.id = ((unsigned)ts.tv_sec * 2654435761u ^ (unsigned)ts.tv_nsec / 100u) >> 7 & ((1u << BOX_BITS) - 1);
     } while (sBox.id == 0);
     sBox.rev = 1;
+    sBox.didCount = 0;
     boxWrite();
+}
+
+/* what the next revision's change is counted from */
+static void wasNow(void) {
+    memcpy(sBox.was, sBox.box, sizeof(sBox.was));
+    sBox.wasCount = sBox.boxCount;
 }
 
 static void boxRead(void) {
@@ -276,10 +334,16 @@ static void boxRead(void) {
     if (sBox.read) {
         return;
     }
+    if (sOwes) {
+        boxOwed(); /* (once more; else it goes on being tried) */
+        sBox = sOwed;
+        settle();
+        return;
+    }
     memset(&sBox, 0, sizeof(sBox));
     sBox.read = 1;
     boxPath(path, sizeof(path));
-    f = portFopen(path, "r");
+    f = portKeptOpen(path, "r", &sBox.read);
     if (f == NULL) {
         return;
     }
@@ -317,6 +381,23 @@ static void boxRead(void) {
                     m->lastCount = readIds(v + at, m->last, BOX_MAX);
                 }
             }
+        } else if (strncmp(line, "did=", 4) == 0 && sBox.didCount < DID_MAX) {
+            Did* d = &sBox.did[sBox.didCount];
+            int at = 0;
+            memset(d, 0, sizeof(*d));
+            if (sscanf(line + 4, "%u %31[0-9a-z] %d:%lld:%d:%d%n", &d->rev, d->key, &d->saves, &d->at, &d->slot,
+                       &d->joined, &at) == 6 && at > 0) {
+                const char* v = line + 4 + at;
+                char* end;
+                long id;
+                while (d->count < 2 * BOX_MAX && (id = strtol(v, &end, 10), end != v)) {
+                    if (id != 0 && id > -0x200 && id < 0x200) {
+                        d->items[d->count++] = (s16)id;
+                    }
+                    v = end + (*end == ',');
+                }
+                sBox.didCount++;
+            }
         } else if (strncmp(line, "joined=", 7) == 0) {
             oldJoined = (unsigned)strtoul(line + 7, NULL, 10) & 0xF;
         } else if (strncmp(line, "aside", 5) == 0 && line[5] >= '1' && line[5] <= '4' && line[6] == '=') {
@@ -325,12 +406,18 @@ static void boxRead(void) {
         }
     }
     fclose(f);
+    wasNow();
+    for (k = 0; k < sBox.didCount && sBox.did[k].rev == sBox.rev - (unsigned)(sBox.didCount - 1 - k); k++) {
+    }
+    if (k < sBox.didCount) {
+        sBox.didCount = 0; /* (not each of the last ones: not known what was changed since) */
+    }
     for (k = 0; k < 4; k++) { /* (the slots' places from before the keys: the files in them now) */
         Member* m;
         if (!(oldJoined & (1u << k)) && oldCount[k] == 0) {
             continue;
         }
-        keyOf(k, key);
+        idOf(k, key);
         if ((m = find(key)) == NULL && (m = add(key)) == NULL) {
             continue;
         }
@@ -338,6 +425,8 @@ static void boxRead(void) {
         memcpy(m->aside, oldAside[k], (size_t)oldCount[k] * sizeof(s16));
         m->asideCount = oldCount[k];
     }
+    diskIs(0);
+    settle();
 }
 
 static void writeIds(FILE* f, const char* key, const s16* ids, int n) {
@@ -349,39 +438,40 @@ static void writeIds(FILE* f, const char* key, const s16* ids, int n) {
     fprintf(f, "\n");
 }
 
-static void boxWrite(void) {
+/* b written as the box's file; 1 when it is on the disk */
+static int boxPut(const Box* b) {
     char path[512], key[48];
     FILE* f;
     int i;
     boxPath(path, sizeof(path));
     f = portFileWriteOpen(path, "w");
     if (f == NULL) {
-        return;
+        return 0;
     }
-    writeIds(f, "box", sBox.box, sBox.boxCount);
-    if (sBox.id != 0) {
-        fprintf(f, "mark=%u %u\n", sBox.id, sBox.rev);
-        if (sBox.older) {
+    writeIds(f, "box", b->box, b->boxCount);
+    if (b->id != 0) {
+        fprintf(f, "mark=%u %u\n", b->id, b->rev);
+        if (b->older) {
             fprintf(f, "older=1\n");
         }
     }
-    for (i = 0; i < sBox.memberCount; i++) {
-        if (sBox.members[i].joined) {
-            fprintf(f, "member=%s\n", sBox.members[i].key);
+    for (i = 0; i < b->memberCount; i++) {
+        if (b->members[i].joined) {
+            fprintf(f, "member=%s\n", b->members[i].key);
         }
     }
-    for (i = 0; i < sBox.memberCount; i++) {
-        if (sBox.members[i].asideCount > 0) {
-            snprintf(key, sizeof(key), "aside.%s", sBox.members[i].key);
-            writeIds(f, key, sBox.members[i].aside, sBox.members[i].asideCount);
+    for (i = 0; i < b->memberCount; i++) {
+        const Member* m = &b->members[i];
+        int k;
+        if (m->asideCount > 0) {
+            snprintf(key, sizeof(key), "aside.%s", m->key);
+            writeIds(f, key, m->aside, m->asideCount);
         }
-        if (sBox.members[i].keptCount > 0) {
-            snprintf(key, sizeof(key), "kept.%s", sBox.members[i].key);
-            writeIds(f, key, sBox.members[i].kept, sBox.members[i].keptCount);
+        if (m->keptCount > 0) {
+            snprintf(key, sizeof(key), "kept.%s", m->key);
+            writeIds(f, key, m->kept, m->keptCount);
         }
-        if (sBox.members[i].joined && sBox.members[i].lastCount >= 0) {
-            const Member* m = &sBox.members[i];
-            int k;
+        if (m->joined && m->lastCount >= 0) {
             fprintf(f, "last.%s=%u %u %u ", m->key, m->lastRev, m->awayBox, m->awayRev);
             for (k = 0; k < m->lastCount; k++) {
                 fprintf(f, "%s%d", k ? "," : "", m->last[k]);
@@ -389,7 +479,74 @@ static void boxWrite(void) {
             fprintf(f, "\n");
         }
     }
-    portFileWriteClose(f, path);
+    for (i = 0; i < b->didCount && b->id != 0; i++) {
+        const Did* d = &b->did[i];
+        int k;
+        fprintf(f, "did=%u %s %d:%lld:%d:%d ", d->rev, d->key, d->saves, d->at, d->slot, d->joined);
+        for (k = 0; k < d->count; k++) {
+            fprintf(f, "%s%d", k ? "," : "", d->items[k]);
+        }
+        fprintf(f, "\n");
+    }
+    return portFileWriteClose(f, path);
+}
+
+/* the box owed written once more; if it still can't be, again in a second (also as the program goes to the background
+   or ends) */
+static void boxOwed(void) {
+    if (sOwes && boxPut(&sOwed)) {
+        sOwes = 0;
+    }
+    if (sOwes) {
+        portRecordOwedDevice(boxOwed);
+    }
+}
+
+/* the box as it is now, on the disk or owed to it */
+static void boxWrite(void) {
+    wasNow();
+    sOwed = sBox;
+    sOwed.dirty = sOwed.bumped = 0;
+    sOwes = 1;
+    sSeen = 0;
+    diskIs(1); /* (owed or on the disk: it is read back from here either way) */
+    boxOwed();
+}
+
+/* the box's file is about to say its newest revision, made by the save of the file of that key: what that changes */
+static void didNow(const char* key, int slot, long long at, int saves, int joined) {
+    int left[0x200] = {0};
+    int i;
+    Did* d;
+    if (sBox.id == 0 || (sBox.didCount > 0 && sBox.did[sBox.didCount - 1].rev == sBox.rev)) {
+        return;
+    }
+    if (sBox.didCount > 0 && sBox.did[sBox.didCount - 1].rev + 1 != sBox.rev) {
+        sBox.didCount = 0;
+    }
+    if (sBox.didCount == DID_MAX) {
+        memmove(sBox.did, sBox.did + 1, (DID_MAX - 1) * sizeof(Did));
+        sBox.didCount--;
+    }
+    d = &sBox.did[sBox.didCount++];
+    memset(d, 0, sizeof(*d));
+    d->rev = sBox.rev;
+    snprintf(d->key, KEY_MAX, "%s", key);
+    d->slot = slot;
+    d->at = at;
+    d->saves = saves;
+    d->joined = joined;
+    for (i = 0; i < sBox.boxCount; i++) {
+        left[sBox.box[i] & 0x1FF]++;
+    }
+    for (i = 0; i < sBox.wasCount; i++) {
+        left[sBox.was[i] & 0x1FF]--;
+    }
+    for (i = 1; i < 0x200; i++) {
+        for (; left[i] != 0; left[i] += left[i] < 0 ? 1 : -1) {
+            d->items[d->count++] = (s16)(left[i] < 0 ? -i : i);
+        }
+    }
 }
 
 /* the pouch's storage, packed (its count) */
@@ -444,16 +601,32 @@ static int onCard(char ids[4][KEY_MAX], const char* key) {
     return k < 4;
 }
 
+/* the items file key's last save on this device has, by Save files (-1: none was made here, -2: not known) */
+static int savedHere(const char* key, s16* out) {
+#ifdef TTYD_BACKEND_AURORA
+    return portSaveKeptStored(key, out, BOX_MAX);
+#else
+    (void)key;
+    (void)out;
+    return -2;
+#endif
+}
+
 /* The place in the box of a file whose id a 0.7.0 autosave changed: a file with an id but no mark and no place of its
-   own, whose stored items are the box's, one for one (a file from elsewhere's never are). The place under an id that
-   no file on the card has now is its own, with what that id put aside. With more than one (a file kept in Save files
-   has one too) it can't be told which: it gets a new one, and they all stay. */
+   own, whose stored items as last saved here are the box's, one for one (as they are now, where Save files can't
+   say). One that was never saved here is from another device: the same few items in both are two sets of them. The
+   place under an id that no file on the card has now is its own, with what that id put aside. With more than one (a
+   file kept in Save files has one too) it can't be told which: it gets a new one, and they all stay. */
 static Member* earlierId(const s16* own, int n, const char* key) {
     Member* m = NULL;
     char ids[4][KEY_MAX];
-    int i, places;
-    if (n == 0 || n != sBox.boxCount || memcmp(own, sBox.box, (size_t)n * sizeof(s16)) != 0 ||
-        strncmp(key, "slot", 4) == 0) {
+    s16 last[BOX_MAX];
+    int i, places, here = strncmp(key, "slot", 4) == 0 ? -1 : savedHere(key, last);
+    if (here >= 0) {
+        own = last;
+        n = here;
+    }
+    if (here == -1 || n == 0 || n != sBox.boxCount || memcmp(own, sBox.box, (size_t)n * sizeof(s16)) != 0) {
         return NULL;
     }
     places = !cardKeys(ids); /* (not known whose the places are: none is taken) */
@@ -487,19 +660,9 @@ static int lastKeep(Member* m, const s16* ids, int n, unsigned rev) {
     return 1;
 }
 
-/* what the file changed since from (count of them, -1: not known), made on the box: put in, taken out */
-static void changesToBox(const s16* own, int n, const s16* from, int count) {
-    int left[0x200] = {0};
+/* how many of each item to put in the box (below 0: to take out); more than fit are put aside for m */
+static void leftToBox(int* left, Member* m) {
     int i, k, in = 0, out = 0;
-    if (count < 0) {
-        return;
-    }
-    for (i = 0; i < n; i++) {
-        left[own[i] & 0x1FF]++;
-    }
-    for (i = 0; i < count; i++) {
-        left[from[i] & 0x1FF]--;
-    }
     for (i = 1; i < 0x200; i++) {
         for (; left[i] < 0; left[i]++) {
             for (k = 0; k < sBox.boxCount && sBox.box[k] != i; k++) {
@@ -516,11 +679,256 @@ static void changesToBox(const s16* own, int n, const s16* from, int count) {
             sBox.box[sBox.boxCount++] = (s16)i;
             in++;
         }
+        for (; left[i] > 0 && m != NULL && m->asideCount < ASIDE_MAX; left[i]--) {
+            m->aside[m->asideCount++] = (s16)i;
+            in++;
+        }
     }
     if (in + out > 0) {
         sBox.dirty = 1;
         printf("[sharedstorage] changed while not attached: %d in, %d out; %d shared\n", in, out, sBox.boxCount);
     }
+}
+
+/* what the file changed since from (count of them, -1: not known), made on the box: put in, taken out */
+static void changesToBox(Member* m, const s16* own, int n, const s16* from, int count) {
+    int left[0x200] = {0};
+    int i;
+    if (count < 0) {
+        return;
+    }
+    for (i = 0; i < n; i++) {
+        left[own[i] & 0x1FF]++;
+    }
+    for (i = 0; i < count; i++) {
+        left[from[i] & 0x1FF]--;
+    }
+    leftToBox(left, m);
+}
+
+/* m's save shares the box, and its place there is gone or never came to the box's file */
+static void rejoin(Member* m) {
+    int i;
+    for (i = 0; !m->joined && i < m->keptCount && m->asideCount < ASIDE_MAX; i++) {
+        m->aside[m->asideCount++] = m->kept[i]; /* (its joining, never saved: Continue) */
+    }
+    m->joined = 1;
+}
+
+#ifdef TTYD_BACKEND_AURORA
+typedef struct OnCard { /* a file's save as the card (or Save files) has it */
+    int there;
+    char key[KEY_MAX];
+    unsigned box, rev;
+    int saves;
+    long long at;
+    s16 ids[BOX_MAX];
+    int count;
+} OnCard;
+
+/* the save of the card's file slot, or (slot -1) the one kept in Save files under that id */
+static void cardRead(int slot, const char* id, OnCard* c) {
+    static uint8_t image[PORT_CARD_SLOT_SIZE];
+    static PortSaveInfo info;
+    static uint32_t flags[PORT_GSWF_SHARED_BOX_LAST / 32 + 1];
+    int f;
+    memset(c, 0, sizeof(*c));
+    if ((slot >= 0 ? portSaveCardImage(slot, image) : portSaveKeptImage(id, image)) != 1 ||
+        !portSaveImageInfo(image, &info) ||
+        !portSaveImageFlags(image, flags, PORT_GSWF_SHARED_BOX_LAST / 32 + 1) ||
+        (c->count = portSaveImageStored(image, c->ids, BOX_MAX)) < 0) {
+        return;
+    }
+    c->there = 1;
+    c->saves = info.saveCount;
+    c->at = info.saveTime;
+    for (f = PORT_GSWF_SHARED_BOX_FIRST; f <= PORT_GSWF_SHARED_BOX_LAST; f++) {
+        const unsigned v = (flags[f / 32] >> (f % 32)) & 1u;
+        const int bit = f - PORT_GSWF_SHARED_BOX_FIRST;
+        *(bit < BOX_BITS ? &c->box : &c->rev) |= v << (bit < BOX_BITS ? bit : bit - BOX_BITS);
+    }
+    if (portCardBlockId(portCardImageExtra(image), c->key, KEY_MAX) == 0) {
+        snprintf(c->key, KEY_MAX, "slot%d", slot + 1);
+    }
+}
+
+/* the save c is from before the one that d is of */
+static int isBefore(const OnCard* c, const Did* d) {
+    return c->saves < d->saves || (c->saves == d->saves && c->at < d->at);
+}
+
+/* A change whose save the card hasn't, undone: that file's bag is as it was before it. As it was last saved here it is
+   the save c now; one that joined with that save hasn't, and joins again as it is played. Or made again: c is that
+   very save (written to Save files before the card, whose own write failed). A revision of its own; box 0: the box's
+   list knows of it already */
+static void didAgain(Did* d, const OnCard* c, int again, int box) {
+    int left[0x200] = {0};
+    Member* m = find(d->key);
+    int i;
+    for (i = 0; box && i < d->count; i++) {
+        left[abs(d->items[i]) & 0x1FF] += (d->items[i] < 0) == !again ? 1 : -1;
+    }
+    if (again && (m != NULL || (m = add(d->key)) != NULL)) {
+        rejoin(m);
+    } else if (d->joined && m != NULL) {
+        memcpy(m->kept, m->aside, sizeof(m->kept));
+        m->keptCount = m->asideCount;
+        m->asideCount = 0;
+        m->joined = 0;
+        m->lastCount = -1;
+        if (m->keptCount == 0) {
+            drop(m);
+        }
+        m = NULL;
+    }
+    leftToBox(left, m);
+    if (m != NULL && c->box == sBox.id) {
+        lastKeep(m, c->ids, c->count, c->rev);
+    }
+    if (m != NULL) {
+        snprintf(m->key, KEY_MAX, "%s", c->key); /* (that save was the one that gave it its id) */
+    }
+    d->slot = again ? DID_SEEN : DID_UNDONE;
+    if (box) {
+        char key[KEY_MAX];
+        printf("[sharedstorage] %s's save %d %s: what it changed in the shared storage %s\n", d->key, d->saves,
+               again ? "is there after all" : "never came to the card", again ? "is made again" : "is undone");
+        snprintf(key, sizeof(key), "%s", d->key);
+        sBox.rev++;
+        didNow(key, DID_SEEN, 0, 0, 0);
+        wasNow();
+    }
+}
+#endif
+
+/* The box's file, just read, against the card: the two are written one after the other, and either may have failed */
+static void settle(void) {
+#ifdef TTYD_BACKEND_AURORA
+    static OnCard kept; /* (a file that isn't on the card any more: as Save files has it) */
+    OnCard card[4];
+    int known[4] = {0}; /* (that file's newest change that came to the card was seen: those before it did too) */
+    const OnCard* newest = NULL;
+    int i, k, changed = 0;
+    if (sBox.id == 0) {
+        return;
+    }
+    for (k = 0; k < 4; k++) {
+        cardRead(k, "", &card[k]);
+        if (card[k].there && card[k].box == sBox.id && card[k].rev != REV_LEFT &&
+            card[k].rev > (newest != NULL ? newest->rev : sBox.rev)) {
+            newest = &card[k];
+        }
+    }
+    if (newest != NULL) {
+        /* (it went on from the box's newest, and that never came to the box's file: as if it had. What was undone before
+           it was, isn't in its list) */
+        Member* m = find(newest->key);
+        printf("[sharedstorage] file %d's save has revision %u, the shared storage's file %u: its %d items are it\n",
+               (int)(newest - card) + 1, newest->rev, sBox.rev, newest->count);
+        wasNow();
+        memcpy(sBox.box, newest->ids, sizeof(sBox.box));
+        sBox.boxCount = newest->count;
+        sBox.rev = newest->rev;
+        if ((m != NULL || (m = add(newest->key)) != NULL)) {
+            rejoin(m);
+            m->keptCount = 0;
+            lastKeep(m, newest->ids, newest->count, newest->rev);
+        }
+        didNow(newest->key, (int)(newest - card), newest->at, newest->saves, 0);
+        changed = 1;
+    }
+    for (i = sBox.didCount - 1; i >= 0; i--) {
+        Did* d = &sBox.did[i];
+        const int full = sBox.didCount == DID_MAX;
+        const OnCard* c;
+        int of = -1;
+        for (k = 0; k < 4; k++) {
+            if (card[k].there && strcmp(card[k].key, d->key) == 0 && (of < 0 || card[k].saves > card[of].saves)) {
+                of = k;
+            }
+        }
+        if (of < 0 && d->slot >= 0 && d->slot < 4 && card[d->slot].there && card[d->slot].saves == d->saves - 1 &&
+            strncmp(card[d->slot].key, "slot", 4) == 0) {
+            of = d->slot; /* (its first save here, which gave it an id) */
+        }
+        if (d->saves == 0 || d->slot == DID_SEEN) {
+            if (of >= 0 && d->slot == DID_SEEN) {
+                known[of] = 1; /* (an earlier state of the file put back later is that: wentBack) */
+            }
+            continue;
+        }
+        c = &card[of < 0 ? 0 : of];
+        if (of < 0) {
+            c = &kept;
+            cardRead(-1, d->key, &kept);
+            if (!kept.there) {
+                continue;
+            }
+        }
+        if (d->slot == DID_UNDONE) {
+            if (c->saves == d->saves && c->at == d->at) {
+                didAgain(d, c, 1, 1);
+                i -= full; /* (its own revision took the oldest's place) */
+                changed = 1;
+            }
+        } else if ((of >= 0 && known[of]) || !isBefore(c, d)) {
+            if (of >= 0) {
+                known[of] = 1;
+            }
+            d->slot = DID_SEEN;
+            sSeen = 1;
+        } else {
+            didAgain(d, c, 0, newest == NULL);
+            i -= full && newest == NULL;
+            changed = 1;
+        }
+    }
+    if (changed) {
+        fflush(stdout);
+        diskIs(0); /* (not the doing of the file played now) */
+        boxWrite();
+        sBox.dirty = 0;
+    }
+#endif
+}
+
+void portSharedStorageCardChanging(void) {
+    if (sAttached >= 0 || portReplayActive() || portReplayApart()) {
+        return;
+    }
+    sBox.read = 0;
+    boxRead();
+    if (sSeen) {
+        boxWrite();
+    }
+    sBox.read = 0;
+}
+
+/* The save loaded is an earlier state of the file: what the file changed in the box after its revision undone, and what
+   that state had changed since then itself made. 0: not known (an older release wrote the box since, too long ago), or
+   a play that isn't the slot's own file (a save warp's: the file itself has those things) */
+static int wentBack(Member* m, const s16* own, int n) {
+    const unsigned rev = markRev();
+    int left[0x200] = {0};
+    int i, k;
+    if (markBox() != sBox.id || rev >= sBox.rev || !portFileOwn() || sBox.didCount == 0 || sBox.did[0].rev > rev + 1) {
+        return 0;
+    }
+    for (i = 0; i < n; i++) {
+        left[own[i] & 0x1FF]++;
+    }
+    for (i = 0; i < sBox.boxCount; i++) {
+        left[sBox.box[i] & 0x1FF]--;
+    }
+    for (i = 0; i < sBox.didCount; i++) { /* (the box as it was at that revision: now, without what all did since) */
+        const Did* d = &sBox.did[i];
+        const int others = strcmp(d->key, sKey) != 0;
+        for (k = 0; d->rev > rev && others && k < d->count; k++) {
+            left[abs(d->items[k]) & 0x1FF] += d->items[k] > 0 ? 1 : -1;
+        }
+    }
+    leftToBox(left, m);
+    return 1;
 }
 
 /* A file whose list isn't the box's newest: what it changed, made on the box. Its save here is what it is compared
@@ -529,17 +937,27 @@ static void changesToBox(const s16* own, int n, const s16* from, int count) {
    already, and would take out what was stored since). Else, what changed since it was loaded */
 static void changesSince(Member* m, const s16* own, int n) {
     const unsigned box = markBox(), rev = markRev();
+    s16 last[BOX_MAX];
+    int n0;
     if (m != NULL && m->lastCount >= 0 && box == sBox.id && rev == m->lastRev) {
-        changesToBox(own, n, m->last, m->lastCount);
+        changesToBox(m, own, n, m->last, m->lastCount);
+    } else if (wentBack(m, own, n)) {
+        /* (done) */
     } else if (m != NULL && m->lastCount >= 0 && box != 0 && box != sBox.id) {
         if (box != m->awayBox || (rev != m->awayRev && (m->awayRev == REV_LEFT || rev > m->awayRev))) {
-            changesToBox(own, n, m->last, m->lastCount);
+            changesToBox(m, own, n, m->last, m->lastCount);
             m->awayBox = box;
             m->awayRev = rev;
             sBox.dirty = 1;
         }
+    } else if (m != NULL && m->lastCount < 0 && box != sBox.id &&
+               (box != 0 || n != sBox.boxCount || memcmp(own, sBox.box, (size_t)n * sizeof(s16)) != 0) &&
+               (n0 = savedHere(m->key, last)) >= 0) {
+        /* (an older release wrote the box since, and left last.<key> out. No mark and the box's very list: saved here,
+           not kept in Save files) */
+        changesToBox(m, own, n, last, n0);
     } else {
-        changesToBox(own, n, sLoaded, sLoadedCount);
+        changesToBox(m, own, n, sLoaded, sLoadedCount);
     }
 }
 
@@ -554,6 +972,42 @@ static int boxFrom(const s16* ids, int n) {
     return 1;
 }
 
+/* a file with no place in the box under its id may have one under an earlier id (earlierId) */
+static int maybeEarlier(void) {
+    return markBox() == 0 || (sBox.older && markBox() != sBox.id && markRev() != REV_LEFT);
+}
+
+/* the copy loaded into slot (keyOf) gets a place of its own: in the box or not as its file is, that one's list as last
+   saved, nothing aside */
+static void copyPlace(int slot, const s16* own, int n) {
+    char of[KEY_MAX];
+    const Member* file;
+    Member* m;
+    idOf(slot, of);
+    file = strncmp(of, "slot", 4) == 0 ? NULL : find(of); /* (with no id it says nothing of whose it is) */
+    if (file == NULL && !sNewGame && strncmp(of, "slot", 4) != 0 && maybeEarlier()) {
+        file = earlierId(own, n, of);
+    }
+    if ((m = find(sKey)) == NULL && (file == NULL || (m = add(sKey)) == NULL)) {
+        return;
+    }
+    m->joined = 0; /* (what its joining puts aside stays: Continue of such a play) */
+    m->asideCount = 0;
+    if (sWarped) {
+        sWarped = 0;
+        m->keptCount = 0; /* (an earlier copy's, never saved. Once: from here on it is this one's) */
+    }
+    m->lastCount = -1;
+    if (file != NULL) {
+        m->joined = file->joined;
+        memcpy(m->last, file->last, sizeof(m->last));
+        m->lastCount = file->lastCount;
+        m->lastRev = file->lastRev;
+        m->awayBox = file->awayBox;
+        m->awayRev = file->awayRev;
+    }
+}
+
 /* the file in slot attached: joining or taking the box (sharing), or leaving it (not) */
 static void attach(int slot, int on) {
     s16 own[BOX_MAX];
@@ -566,6 +1020,9 @@ static void attach(int slot, int on) {
         boxNumber();
     }
     keyOf(slot, sKey);
+    if (strcmp(sKey, "copy") == 0 && sAttached != slot) {
+        copyPlace(slot, own, n);
+    }
     m = find(sKey);
     if (sNewGame && m != NULL && m->joined && markBox() == sBox.id && strncmp(sKey, "slot", 4) != 0) {
         sNewGame = 0; /* (saved before its story began, and in this box by its own id: it shares already) */
@@ -593,23 +1050,21 @@ static void attach(int slot, int on) {
             m = NULL;
         }
     }
-    if (m == NULL && !sNewGame && (markBox() == 0 || (sBox.older && markBox() != sBox.id && rev != REV_LEFT))) {
+    if (m == NULL && !sNewGame && maybeEarlier()) {
         m = earlierId(own, n, sKey);
     }
     sNewGame = 0;
     sAttached = slot;
     sAttachedOn = on;
     sSharing = 0;
+    sJoined = 0;
     if (on) {
         if (ours) {
             if (m == NULL) {
                 m = add(sKey); /* (no room: it shares all the same, its mark says so) */
             }
             if (m != NULL && !m->joined) {
-                for (int i = 0; i < m->keptCount && m->asideCount < ASIDE_MAX; i++) {
-                    m->aside[m->asideCount++] = m->kept[i]; /* (its joining, never saved: Continue) */
-                }
-                m->joined = 1;
+                rejoin(m);
                 sBox.dirty = 1;
             }
             if (rev >= sBox.rev) {
@@ -643,6 +1098,7 @@ static void attach(int slot, int on) {
                 }
             }
             m->joined = 1;
+            sJoined = 1;
             sBox.dirty = 1;
             printf("[sharedstorage] file %d joined: %d items in, %d put aside; %d shared (saved with the file)\n",
                    slot + 1, in, aside, sBox.boxCount);
@@ -707,7 +1163,9 @@ static void forget(void) {
 }
 
 void portSharedStorageFileLoaded(void) {
+    int own = 1;
     forget();
+    sWarped = portWarpLoading(&own) != NULL && !own;
     sNewGame = gp != NULL && swStoryPeek() == 0;
     if (gp != NULL && pouchGetPtr() != NULL) {
         sLoadedCount = stored(sLoaded);
@@ -726,7 +1184,7 @@ void portSharedStorageFrame(void) {
     if (seq != SEQ_GAME || pouchGetPtr() == NULL) {
         return;
     }
-    if (portReplayActive() || portStateSyncCopyHeld()) {
+    if (portReplayActive() || portReplayApart() || portStateSyncCopyHeld()) {
         return; /* (replays, and a co-op guest in the host's world: not this player's storage) */
     }
     if (portStateSyncOn()) {
@@ -741,7 +1199,10 @@ void portSharedStorageFrame(void) {
     on = *setting() != 0 && portLabOn("shared_storage");
     if (sAttached != gp->saveSlot || sAttachedOn != on) {
         boxRead();
-        keyOf(gp->saveSlot, key);
+        if (!sBox.read) {
+            return; /* (the box is there and can't be read now: attached once it can be) */
+        }
+        idOf(gp->saveSlot, key);
         m = find(key);
         if (!on && (m == NULL || !m->joined) &&
             (sBox.id == 0 || markBox() != sBox.id || markRev() == REV_LEFT)) {
@@ -749,7 +1210,7 @@ void portSharedStorageFrame(void) {
             sAttachedOn = 0;
             sSharing = 0;
             sNewGame = 0;
-            snprintf(sKey, KEY_MAX, "%s", key);
+            keyOf(gp->saveSlot, sKey);
             return;
         }
         attach(gp->saveSlot, on);
@@ -760,7 +1221,7 @@ void portSharedStorageFrame(void) {
 
 /* Online, the file loaded there and not attached: its changes made on the box as it saves. Its save keeps the older
    revision it has, so the next load offline takes the box, which has them */
-static void unattachedSave(int slot, int write) {
+static void unattachedSave(int slot, int write, long long at, int saves) {
     s16 own[BOX_MAX];
     char key[KEY_MAX];
     int n;
@@ -769,6 +1230,9 @@ static void unattachedSave(int slot, int write) {
         return;
     }
     boxRead();
+    if (!sBox.read) {
+        return;
+    }
     keyOf(slot, key);
     m = find(key);
     if (sBox.id == 0 || markBox() != sBox.id || markRev() == REV_LEFT || m == NULL || !m->joined) {
@@ -781,23 +1245,26 @@ static void unattachedSave(int slot, int write) {
         return;
     }
     n = stored(own);
-    changesToBox(own, n, sLoaded, sLoadedCount);
+    changesToBox(m, own, n, sLoaded, sLoadedCount);
     memcpy(sLoaded, own, sizeof(sLoaded));
     sLoadedCount = n;
     n = lastKeep(m, own, n, markRev()); /* (its changes are in the box: not to be made again at its next load) */
     if (sBox.dirty || n) {
-        sBox.rev += sBox.dirty != 0;
+        if (sBox.dirty) {
+            sBox.rev++;
+            didNow(key, slot, at, saves, 0);
+        }
         boxWrite();
         sBox.dirty = 0;
     }
 }
 
 void portSharedStorageCardSaving(int slot) {
-    if (gp == NULL || pouchGetPtr() == NULL || portReplayActive() || portStateSyncCopyHeld()) {
+    if (gp == NULL || pouchGetPtr() == NULL || portReplayActive() || portReplayApart() || portStateSyncCopyHeld()) {
         return;
     }
     if (sAttached != slot) {
-        unattachedSave(slot, 0);
+        unattachedSave(slot, 0, 0, 0);
         return;
     }
     if (!sBox.read) {
@@ -813,14 +1280,14 @@ void portSharedStorageCardSaving(int slot) {
     }
 }
 
-void portSharedStorageCardWrite(int slot) {
+void portSharedStorageCardWrite(int slot, long long saveSeconds, int saveCount) {
     char key[KEY_MAX];
     Member* m;
-    if (gp == NULL || portReplayActive() || portStateSyncCopyHeld()) {
+    if (gp == NULL || portReplayActive() || portReplayApart() || portStateSyncCopyHeld()) {
         return;
     }
     if (sAttached != slot) {
-        unattachedSave(slot, 1);
+        unattachedSave(slot, 1, saveSeconds, saveCount);
         return;
     }
     if (!sBox.read) {
@@ -828,10 +1295,15 @@ void portSharedStorageCardWrite(int slot) {
     }
     keyOf(slot, key);
     if (strcmp(key, sKey) != 0) {
-        /* a first save gave the file its id: its place in the box goes with it */
+        /* a first save gave the file its id (a copy: one of its own): its place in the box goes with it */
         if ((m = find(sKey)) != NULL && find(key) == NULL) {
             snprintf(m->key, KEY_MAX, "%s", key);
             sBox.dirty = 1;
+        }
+        for (int i = 0; i < sBox.didCount; i++) {
+            if (strcmp(sBox.did[i].key, sKey) == 0) {
+                snprintf(sBox.did[i].key, KEY_MAX, "%s", key);
+            }
         }
         snprintf(sKey, KEY_MAX, "%s", key);
     }
@@ -846,10 +1318,223 @@ void portSharedStorageCardWrite(int slot) {
         if (!sBox.bumped && sBox.id != 0) {
             sBox.rev++;
         }
+        didNow(sKey, slot, saveSeconds, saveCount, sJoined);
         boxWrite();
         sBox.dirty = 0;
         sBox.bumped = 0;
+        sJoined = 0;
         printf("[sharedstorage] file %d saved: the shared storage written, %d items\n", slot + 1, sBox.boxCount);
+        fflush(stdout);
+    }
+}
+
+/* --- save states --- */
+
+/* What each file has done to the box's file in this run of the program: a state put back undoes the play since, the
+ * file's own part of it, never another file's. all: every change seen in it; did: those this file's saves made. */
+#define IDS 0x200
+#define WRITERS 64 /* (as many files as port/play_mark.h tells apart; a state of one more is refused there) */
+typedef struct Writer {
+    unsigned file, used; /* (file 0: free) */
+    s16 did[IDS];
+} Writer;
+static struct {
+    s16 list[BOX_MAX]; /* the list the box's file has */
+    int count;
+    int known;
+    s16 all[IDS];
+    unsigned writes;
+    Writer by[WRITERS];
+} sDisk;
+_Static_assert(sizeof(((PortSharedStorageState*)0)->box) == BOX_MAX * sizeof(s16) &&
+                   sizeof(((PortSharedStorageState*)0)->loaded) == BOX_MAX * sizeof(s16) &&
+                   sizeof(((PortSharedStorageState*)0)->aside) == ASIDE_MAX * sizeof(s16) &&
+                   sizeof(((PortSharedStorageState*)0)->others) == IDS * sizeof(s16),
+               "a state's part of the shared storage");
+
+static Writer* writer(unsigned file, int make) {
+    Writer* oldest = &sDisk.by[0];
+    int i;
+    for (i = 0; i < WRITERS; i++) {
+        if (sDisk.by[i].file == file) {
+            return &sDisk.by[i];
+        }
+        if (sDisk.by[i].used < oldest->used) {
+            oldest = &sDisk.by[i];
+        }
+    }
+    if (!make) {
+        return NULL;
+    }
+    memset(oldest, 0, sizeof(*oldest));
+    oldest->file = file;
+    return oldest;
+}
+
+/* the box's file has this list now (or is owed it: boxOwed): read, or written by the file played */
+static void diskIs(int written) {
+    s16 by[IDS] = {0};
+    int i, differs = 0;
+    for (i = 0; i < sBox.boxCount; i++) {
+        by[sBox.box[i] & (IDS - 1)]++;
+    }
+    for (i = 0; i < sDisk.count; i++) {
+        by[sDisk.list[i] & (IDS - 1)]--;
+    }
+    for (i = 0; i < IDS; i++) {
+        differs |= by[i];
+    }
+    if (sDisk.known && differs) {
+        Writer* w = written ? writer(portFilePlayNumber(), 1) : NULL;
+        for (i = 0; i < IDS; i++) {
+            sDisk.all[i] = (s16)(sDisk.all[i] + by[i]);
+            if (w != NULL) {
+                w->did[i] = (s16)(w->did[i] + by[i]);
+            }
+        }
+        if (w != NULL) {
+            w->used = ++sDisk.writes;
+        }
+    }
+    memcpy(sDisk.list, sBox.box, sizeof(sDisk.list));
+    sDisk.count = sBox.boxCount;
+    sDisk.known = 1;
+}
+
+static void othersDid(unsigned file, s16* out) {
+    const Writer* w = writer(file, 0);
+    int i;
+    for (i = 0; i < IDS; i++) {
+        out[i] = (s16)(sDisk.all[i] - (w != NULL ? w->did[i] : 0));
+    }
+}
+
+/* (the pouch in the game is that of the file played) */
+static int stateOfFile(void) {
+    return gp != NULL && pouchGetPtr() != NULL && portFileInPlay() && !portReplayActive() && !portStateSyncCopyHeld();
+}
+
+void portSharedStorageStateTake(PortSharedStorageState* s, unsigned file) {
+    char key[KEY_MAX];
+    const Member* m;
+    memset(s, 0, sizeof(*s));
+    if (!stateOfFile()) {
+        return;
+    }
+    boxRead();
+    if (!sBox.read) {
+        return;
+    }
+    s->known = 1;
+    s->sharing = (signed char)(sSharing && sAttached == gp->saveSlot);
+    if (s->sharing) {
+        s->boxCount = stored(s->box); /* (with a change of this very frame) */
+        snprintf(key, sizeof(key), "%s", sKey);
+    } else {
+        memcpy(s->box, sBox.box, sizeof(s->box));
+        s->boxCount = sBox.boxCount;
+        keyOf(gp->saveSlot, key);
+    }
+    if ((m = find(key)) != NULL) {
+        s->joined = (signed char)(m->joined != 0);
+        memcpy(s->aside, m->aside, sizeof(s->aside));
+        s->asideCount = m->asideCount;
+    }
+    memcpy(s->loaded, sLoaded, sizeof(s->loaded));
+    s->loadedCount = sLoadedCount;
+    s->newGame = (signed char)sNewGame;
+    othersDid(file, s->others);
+}
+
+void portSharedStorageStatePut(const PortSharedStorageState* s, unsigned file) {
+    s16 list[BOX_MAX], now[IDS], aside[ASIDE_MAX];
+    int n, i, k, in = 0, out = 0, asideCount;
+    char key[KEY_MAX];
+    Member* m;
+    if (!stateOfFile()) {
+        return;
+    }
+    if (!s->known) {
+        portSharedStorageFileLoaded(); /* (from before its box could be read: as a save of it is loaded) */
+        return;
+    }
+    forget(); /* (what the file did and hasn't saved is undone too) */
+    boxRead();
+    if (!sBox.read) {
+        return;
+    }
+    /* the state's list, with what the others did since. What there is no room for goes beside the file's own; an item
+       they took out that this file stored after the state is in both their hands now, as a state can always bring back
+       what was given away */
+    if (s->sharing) {
+        n = stored(list);
+    } else {
+        memcpy(list, s->box, sizeof(list));
+        n = s->boxCount;
+    }
+    memcpy(aside, s->aside, sizeof(aside));
+    asideCount = s->asideCount;
+    othersDid(file, now);
+    for (i = 1; i < IDS; i++) {
+        for (k = now[i] - s->others[i]; k < 0; k++) {
+            int at;
+            for (at = 0; at < n && list[at] != i; at++) {
+            }
+            if (at < n) {
+                memmove(&list[at], &list[at + 1], (size_t)(n - at - 1) * sizeof(s16));
+                n--;
+                out++;
+            }
+        }
+    }
+    for (i = 1; i < IDS; i++) {
+        for (k = now[i] - s->others[i]; k > 0; k--) {
+            if (n < BOX_MAX) {
+                list[n++] = (s16)i;
+            } else if (asideCount < ASIDE_MAX) {
+                aside[asideCount++] = (s16)i;
+            }
+            in++;
+        }
+    }
+    keyOf(gp->saveSlot, key);
+    m = find(key);
+    if (m == NULL && (s->joined || asideCount > 0)) {
+        m = add(key); /* (no room: it shares all the same, its mark says so) */
+        sBox.dirty = 1;
+    }
+    if (m != NULL) {
+        if (m->joined != s->joined || m->asideCount != asideCount ||
+            memcmp(m->aside, aside, (size_t)asideCount * sizeof(s16)) != 0) {
+            m->joined = s->joined;
+            memcpy(m->aside, aside, sizeof(aside));
+            m->asideCount = asideCount;
+            sBox.dirty = 1;
+        }
+        if (!m->joined && m->asideCount == 0) {
+            drop(m);
+            sBox.dirty = 1;
+        }
+    }
+    boxFrom(list, n);
+    if (s->sharing) {
+        if (sBox.id == 0) {
+            boxNumber(); /* (the box's file gone meanwhile) */
+        }
+        sAttached = gp->saveSlot;
+        sAttachedOn = 1;
+        sSharing = 1;
+        snprintf(sKey, KEY_MAX, "%s", key);
+        putStored(sBox.box, sBox.boxCount);
+        mark(sBox.id, sBox.rev);
+    } else { /* (attached as after a load, the next frame) */
+        sNewGame = s->newGame;
+        memcpy(sLoaded, s->loaded, sizeof(sLoaded));
+        sLoadedCount = s->loadedCount;
+    }
+    if (in + out > 0) {
+        printf("[sharedstorage] a state of file %d: what other files did since stays: %d in, %d out; %d shared\n",
+               gp->saveSlot + 1, in, out, sBox.boxCount);
         fflush(stdout);
     }
 }

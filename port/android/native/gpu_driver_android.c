@@ -20,7 +20,6 @@
 #include <adrenotools/driver.h>
 #include <android/api-level.h>
 #include <dlfcn.h>
-#include <errno.h>
 #include <jni.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -89,36 +88,15 @@ static void readState(void) {
     portGpuDriverStateParse(text, &sState);
 }
 
-/* written through to storage before the driver is called: a crash inside it leaves the "starting" line */
-static void writeState(void) {
-    char path[600], part[620];
-    char text[8192];
-    const size_t n = portGpuDriverStateWrite(&sState, text, sizeof(text));
-    FILE* f;
-    if (n == 0 || portGpuDriverDir()[0] == '\0') {
-        return;
+/* written through to storage before the driver is called: a crash inside it leaves the "starting" line. 1 when it is
+   on storage; 0: the old file stays as it was */
+static int writeState(void) {
+    char path[600];
+    if (portGpuDriverDir()[0] == '\0') {
+        return 0;
     }
     statePath(path, sizeof(path));
-    snprintf(part, sizeof(part), "%s.part", path);
-    f = fopen(part, "wb");
-    if (f == NULL) {
-        printf("[gpu driver] can't write %s: %s\n", part, strerror(errno));
-        return;
-    }
-    {
-        /* (each step checked: on a full disk the write or the close fails, and the rename then put an empty file
-           over the pick, the driver forgotten, 12-13) */
-        int ok = fwrite(text, 1, n, f) == n;
-        ok = fflush(f) == 0 && ok;
-        fsync(fileno(f));
-        ok = fclose(f) == 0 && ok;
-        if (!ok) {
-            printf("[gpu driver] can't write %s (the disk full?): the pick stays as it was\n", part);
-            remove(part);
-            return;
-        }
-    }
-    rename(part, path);
+    return portGpuDriverStateSave(path, &sState);
 }
 
 static void ensureState(void) {
@@ -315,6 +293,7 @@ void portGpuDriverConfig(void* configPtr) {
     PortGpuDriverGates g;
     char crashed[96];
     char why[160];
+    char path[600];
     int use;
     ensureState();
     if (portGpuDriverDir()[0] == '\0') {
@@ -335,7 +314,11 @@ void portGpuDriverConfig(void* configPtr) {
     } else {
         g.packagePresent = sState.selected[0] != '\0' && packagePresent(sState.selected);
     }
-    use = portGpuDriverDecide(&sState, &g, crashed, sizeof(crashed), &sWhy);
+    statePath(path, sizeof(path));
+    if (getenv("TTYD_GPU_DRIVER_STATE_FAIL") != NULL) { /* (tests: a file that can't be written) */
+        snprintf(path, sizeof(path), "%sno_such_folder/state.txt", portGpuDriverDir());
+    }
+    use = portGpuDriverStart(path, &sState, &g, crashed, sizeof(crashed), &sWhy);
     if (crashed[0] != '\0') {
         char label[160];
         sBlamed = 1;
@@ -358,11 +341,20 @@ void portGpuDriverConfig(void* configPtr) {
             return;
         }
     }
+    if (use != PORT_GPU_DRIVER_USE_CUSTOM && sWhy == PORT_GPU_DRIVER_WHY_STATE) {
+        char label[160];
+        packageLabel(sState.selected, label, sizeof(label), NULL);
+        snprintf(sNotice, sizeof(sNotice), "%s",
+                 portTrf("Paper Cut couldn't write to its own storage, so the GPU driver \"%s\" wasn't loaded this "
+                         "time (it is only loaded when a failed start can be noticed). Your device's own driver is "
+                         "used. Free some space and start again.",
+                         label));
+    }
     if (use != PORT_GPU_DRIVER_USE_CUSTOM) {
         static const char* const kWhy[] = {"the system driver is picked", "the Experimental switch is off",
                                            "it stopped the game before", "this GPU is no Adreno",
                                            "the graphics API is OpenGL ES", "Safe graphics is on",
-                                           "its files are gone"};
+                                           "its files are gone", "its start can't be recorded"};
         if (sState.selected[0] != '\0') {
             printf("[gpu driver] %s is picked; the system driver this start: %s\n", sState.selected,
                    sWhy >= 0 && sWhy < (int)(sizeof(kWhy) / sizeof(kWhy[0])) ? kWhy[sWhy] : "?");
@@ -377,7 +369,6 @@ void portGpuDriverConfig(void* configPtr) {
     } else {
         packageLabel(sUsing, sUsingLabel, sizeof(sUsingLabel), NULL);
     }
-    writeState(); /* the "starting" line on storage before the driver is touched */
     printf("[gpu driver] starting %s\n", sUsingLabel);
     fflush(stdout);
     sHandle = openDriver(testHooks ? NULL : sUsing, why, sizeof(why));
@@ -432,7 +423,7 @@ void portGpuDriverFrame(void) {
         printf("[gpu driver] notice: %s\n", sNotice);
         fflush(stdout);
         if (!portOffscreen()) {
-            SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION, "Paper Cut", sNotice, aurora_get_window());
+            portShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION, "Paper Cut", sNotice, aurora_get_window());
         }
     }
     if (!sWatching) {

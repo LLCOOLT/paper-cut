@@ -7,8 +7,11 @@
  * reinstall over it; only deleting the app loses them, which the notice warns about too.
  *
  * The date is the app's own embedded.mobileprovision's ExpirationDate (port/ios/ios_app.m,
- * portIosInstallSecondsLeft). Other systems never warn. Tests, any system: $TTYD_INSTALL_EXPIRES_IN=<seconds> stands
- * for the profile's time left; "[expiry] N days left: told" when the notice is shown. */
+ * portIosInstallSecondsLeft). Other systems never warn. The time left is read again each new day (iOS can keep the
+ * app suspended for days: one start's reading would go stale) and when the notice shows; "a day" is the player's
+ * own calendar day, so the notice comes at most once a day wherever they are, and a clock set back or forward only
+ * moves which day it is. Tests, any system: $TTYD_INSTALL_EXPIRES_IN=<seconds> stands for the profile's time left;
+ * "[expiry] N days left: told" when the notice is shown. */
 #include "port/settings.h"
 #include "port/savestate.h"
 #include "port/tr.h"
@@ -51,39 +54,75 @@ static int quietNow(void) {
     return seq == SEQ_GAME && gp != NULL && !gp->inBattle && marioChkKey();
 }
 
+/* the player's calendar day, as a number that changes at their midnight (year * 1000 + day of the year) */
+static int localDay(void) {
+    const time_t now = time(NULL);
+    const struct tm* t = localtime(&now);
+    return t != NULL ? (t->tm_year + 1900) * 1000 + t->tm_yday : (int)(now / 86400);
+}
+
+/* calendar days from today to the day it runs out (0: today, 1: tomorrow), on the player's calendar */
+static int daysUntil(long long left) {
+    const time_t now = time(NULL);
+    const time_t then = now + (time_t)left;
+    struct tm a, b;
+    const struct tm* t = localtime(&now);
+    if (t == NULL) {
+        return (int)(left / 86400);
+    }
+    a = *t;
+    t = localtime(&then);
+    if (t == NULL) {
+        return (int)(left / 86400);
+    }
+    b = *t;
+    a.tm_hour = b.tm_hour = 12; /* (noon to noon: a daylight saving change moves neither across a day) */
+    a.tm_min = b.tm_min = 0;
+    a.tm_sec = b.tm_sec = 0;
+    a.tm_isdst = b.tm_isdst = -1;
+    return (int)((difftime(mktime(&b), mktime(&a)) + 43200) / 86400);
+}
+
 void portInstallExpiryFrame(void) {
-    static int sChecked; /* 0 not yet, 1 nothing to say this start, 2 waiting for a quiet moment */
-    static long long sLeft;
+    static int sDay = -1;   /* the day the time left was last read */
+    static int sWaiting;    /* within WARN_DAYS: waiting for a quiet moment */
+    static unsigned sTick;
     static int sQuiet;
     static int* sOn;
     static int* sToldDay;
     char english[256], shown[512];
-    const long long today = (long long)(time(NULL) / 86400);
+    long long left;
     int days;
     if (sOn == NULL) {
         sOn = portSettingsDeclare("install_expiry_warn", 1, 0, 1);
         sToldDay = portSettingsDeclare("install_expiry_told", 0, 0, 0x7FFFFFFF);
     }
-    if (sChecked == 0) {
-        sLeft = secondsLeft();
-        sChecked = sLeft < 0 || sLeft > (long long)WARN_DAYS * 86400 ? 1 : 2;
-        if (sLeft >= 0) {
-            printf("[expiry] the install runs out in %lld s\n", sLeft);
-            fflush(stdout);
+    if ((sTick++ % 60) == 0) { /* (the day looked at once a second) */
+        const int today = localDay();
+        if (today != sDay) {
+            sDay = today;
+            left = secondsLeft();
+            sWaiting = left >= 0 && left <= (long long)WARN_DAYS * 86400;
+            sQuiet = 0;
+            if (left >= 0) {
+                printf("[expiry] the install runs out in %lld s\n", left);
+                fflush(stdout);
+            }
         }
     }
-    if (sChecked != 2 || !*sOn || *sToldDay == (int)today) {
+    if (!sWaiting || !*sOn || *sToldDay == sDay) {
         return;
     }
     sQuiet = quietNow() ? sQuiet + 1 : 0;
     if (sQuiet < QUIET_FRAMES) {
         return;
     }
-    sChecked = 1;
-    *sToldDay = (int)today;
+    sWaiting = 0;
+    *sToldDay = sDay;
     portSettingsSave();
-    days = (int)(sLeft / 86400);
-    if (sLeft <= 0) {
+    left = secondsLeft(); /* (as it is now, not as it was at the day's first look) */
+    days = left > 0 ? daysUntil(left) : 0;
+    if (left <= 0) {
         snprintf(english, sizeof(english), "%s",
                  "This install has run out: refresh it in AltStore or SideStore. Your saves stay; don't delete the "
                  "app.");

@@ -15,7 +15,10 @@
 #include "../file_util.h"
 #include "../hd/hd_core.h"
 
+#include "port/code64.h"
+#include "port/code_seal.h"
 #include "port/discover.h"
+#include "port/levels.h"
 #include "port/mods.h"
 #include "port/photo.h"
 #include "port/png_read.h"
@@ -68,6 +71,23 @@ std::vector<std::string> codes(const std::string& text, const char* prefix) {
     at = end + 1;
   }
   return out;
+}
+
+// a battle's or an enemy's code as the player's own list has it: one copied to share starts with a check
+// (port/code_seal.h), so the same one compares as another. (One cut short stays as it is: no list takes it.)
+std::string listed(const std::string& code) {
+  const size_t body = code.find(':') + 1;
+  std::string text(code.size() + 1, '\0');
+  const int n = body == 0 ? 0 : portCode64Decode(code.c_str() + body, reinterpret_cast<unsigned char*>(&text[0]), int(text.size()));
+  for (const char* key : {"zz", "z"}) {
+    const char* pairs = n > 0 ? portCodeUnseal(key, text.c_str()) : nullptr;
+    if (pairs != nullptr && pairs != text.c_str()) {
+      std::string out(code.size() + 1, '\0');
+      const int len = portCode64Encode(reinterpret_cast<const unsigned char*>(pairs), int(std::strlen(pairs)), &out[0], int(out.size()));
+      return len > 0 ? code.substr(0, body) + out.substr(0, size_t(len)) : code;
+    }
+  }
+  return code;
 }
 
 std::vector<std::string> levelFiles(const std::string& dir) {
@@ -192,8 +212,18 @@ uint32_t fnv(const std::vector<uint8_t>& bytes, uint32_t h) {
 
 std::string joinedPath() { return portfile::join(portModsDir(), "creations_joined.txt"); }
 
-// one creations mod's contents joined into the player's lists; the counts added in *added
-void join(int index, int added[4]) {
+// a code's name among those that found a list full (creations_joined.txt's "*room" lines: no mod's id has a star)
+std::string roomLine(const std::string& code) {
+  char line[24];
+  std::snprintf(line, sizeof(line), "*room %08x", fnv(std::vector<uint8_t>(code.begin(), code.end()), 2166136261u));
+  return line;
+}
+
+// one creations mod's contents joined into the player's lists; the counts added in *added. A code whose list is full goes
+// in room, and out of it once it is in (rest: it was joined before, only those of it. The others the player may have
+// removed since). false: a write failed
+bool join(int index, int added[4], std::set<std::string>& room, bool rest) {
+  bool whole = true;
   // levels: each file not already there (by name, or by the same contents under another name)
   const std::string levels = userPath("levels");
   SDL_CreateDirectory(levels.c_str());
@@ -202,7 +232,7 @@ void join(int index, int added[4]) {
     have.insert(portfile::readFile(portfile::join(levels, f)));
   }
   for (const std::string& rel : portModsFiles(index, "creations/levels/")) {
-    if (rel.size() < 9 || rel.compare(rel.size() - 8, 8, ".pclevel") != 0) {
+    if (rest || rel.size() < 9 || rel.compare(rel.size() - 8, 8, ".pclevel") != 0) {
       continue;
     }
     std::vector<uint8_t> bytes;
@@ -218,13 +248,12 @@ void join(int index, int added[4]) {
     if (base.size() > 32) {
       base.resize(32);
     }
-    std::string name = base;
-    for (int k = 2; SDL_GetPathInfo(portfile::join(levels, name + ".pclevel").c_str(), nullptr) && k < 100; k++) {
-      name = base + "-" + std::to_string(k);
-    }
+    const std::string name = portLevelFreeId(base);
     if (portfile::writeAll(portfile::join(levels, name + ".pclevel"), text.data(), text.size())) {
       have.insert(text);
       added[0]++;
+    } else {
+      whole = false;
     }
   }
   // the code lists: each code not already there, up to the list's limit
@@ -234,36 +263,62 @@ void join(int index, int added[4]) {
       continue;
     }
     const std::string path = userPath(kLists[l][0]);
-    std::string mine = portfile::readFile(path);
+    bool read = false;
+    std::string mine = portfile::readKept(path, read);
+    if (!read) {
+      whole = false; // (there and can't be read now: joined at the next start)
+      continue;
+    }
     std::vector<std::string> now = codes(mine, kLists[l][1]);
-    bool changed = false;
-    for (const std::string& code : codes(std::string(bytes.begin(), bytes.end()), kLists[l][1])) {
-      if (int(now.size()) >= kListMax[l]) {
-        break;
-      }
-      if (std::find(now.begin(), now.end(), code) != now.end()) {
+    std::set<std::string> in; // (out of room once the list is written)
+    int more = 0;
+    for (const std::string& shared : codes(std::string(bytes.begin(), bytes.end()), kLists[l][1])) {
+      const std::string code = l == 0 ? shared : listed(shared); // (a Trouble's has a check of its own)
+      if (rest && room.count(roomLine(code)) == 0) {
         continue;
       }
+      if (std::find(now.begin(), now.end(), code) != now.end()) {
+        in.insert(roomLine(code));
+        continue;
+      }
+      if (int(now.size()) >= kListMax[l]) {
+        room.insert(roomLine(code));
+        continue;
+      }
+      in.insert(roomLine(code));
       if (!mine.empty() && mine.back() != '\n') {
         mine += '\n';
       }
       mine += code + "\n";
       now.push_back(code);
-      added[l + 1]++;
-      changed = true;
+      more++;
     }
-    if (changed) {
-      portfile::writeAll(path, mine.data(), mine.size());
+    if (more > 0 && portfile::writeAll(path, mine.data(), mine.size())) {
+      added[l + 1] += more;
+    } else if (more > 0) {
+      whole = false;
+      continue;
+    }
+    for (const std::string& line : in) {
+      room.erase(line);
     }
   }
+  return whole;
 }
 
 // the creations mods on now, and their contents' marks ("id hash"), joined once each
 void joinAll() {
-  std::string joined = portfile::readFile(joinedPath());
+  bool read = false;
+  std::string joined = portfile::readKept(joinedPath(), read);
+  if (!read) {
+    return; // (what was joined before isn't known now: what the player deleted since would come back. The next start)
+  }
+  const std::vector<std::string> before = codes(joined, "*room ");
+  std::set<std::string> room(before.begin(), before.end());
   int added[4] = {};
-  std::string names;
+  std::string names, full;
   bool any = false;
+  size_t none = 0; // (those of the mods joined now that had no room)
   for (int i = 0; i < portModsCount(); i++) {
     const PortModInfo* mod = portModsGet(i);
     if (mod == nullptr || !mod->enabled || mod->error != nullptr || !(mod->kinds & PORT_MOD_KIND_CREATIONS)) {
@@ -278,14 +333,21 @@ void joinAll() {
     }
     char mark[160];
     std::snprintf(mark, sizeof(mark), "%s %08x", mod->id, h);
-    if (joined.find(std::string(mark) + "\n") != std::string::npos) {
+    const bool rest = joined.find(std::string(mark) + "\n") != std::string::npos;
+    if (rest && room.empty()) {
       continue;
     }
-    const int before = added[0] + added[1] + added[2] + added[3];
-    join(i, added);
-    joined += std::string(mark) + "\n";
-    any = true;
-    if (added[0] + added[1] + added[2] + added[3] > before) {
+    const int had = added[0] + added[1] + added[2] + added[3];
+    const size_t waited = room.size();
+    if (join(i, added, room, rest) && !rest) {
+      joined += std::string(mark) + "\n"; // (one that couldn't be written is joined again at the next start)
+    }
+    any = any || !rest || room.size() != waited;
+    if (!rest && room.size() > waited) {
+      none += room.size() - waited;
+      full += full.empty() ? mod->name : std::string(", ") + mod->name;
+    }
+    if (added[0] + added[1] + added[2] + added[3] > had) {
       names += names.empty() ? mod->name : std::string(", ") + mod->name;
     }
     std::printf("[creations] joined %s: %d levels, %d Troubles, %d battles, %d enemies so far\n", mod->id, added[0],
@@ -295,7 +357,17 @@ void joinAll() {
   if (!any) {
     return;
   }
-  portfile::writeAll(joinedPath(), joined.data(), joined.size());
+  std::string text;
+  for (size_t at = 0, end; at < joined.size(); at = end + 1) {
+    end = std::min(joined.find('\n', at), joined.size());
+    if (joined.compare(at, 6, "*room ") != 0) {
+      text += joined.substr(at, end - at) + "\n";
+    }
+  }
+  for (const std::string& line : room) {
+    text += line + "\n";
+  }
+  portfile::writeAll(joinedPath(), text.data(), text.size());
   if (added[2] > 0) {
     portBattleMakerReload();
   }
@@ -303,15 +375,25 @@ void joinAll() {
     portEnemyMakerReload();
   }
   const int total = added[0] + added[1] + added[2] + added[3];
+  std::string shown, english;
+  char line[256];
   if (total > 0) {
-    char english[256];
-    std::snprintf(english, sizeof(english),
+    std::snprintf(line, sizeof(line),
                   "From %s: %d levels, %d Troubles, %d battles and %d enemies joined your own, in their makers.",
                   names.c_str(), added[0], added[1], added[2], added[3]);
-    const char* shown = portTrf("From %s: %d levels, %d Troubles, %d battles and %d enemies joined your own, in their "
-                                "makers.",
-                                names.c_str(), added[0], added[1], added[2], added[3]);
-    portSaveStateNoticeMade(shown, english);
+    english = line;
+    shown = portTrf("From %s: %d levels, %d Troubles, %d battles and %d enemies joined your own, in their makers.",
+                    names.c_str(), added[0], added[1], added[2], added[3]);
+  }
+  if (none > 0) {
+    std::snprintf(line, sizeof(line), "%s: no room for %d. Remove some of yours, and they join at the next start.",
+                  full.c_str(), int(none));
+    english += (english.empty() ? "" : " ") + std::string(line);
+    shown += (shown.empty() ? "" : " ") + std::string(portTrf("%s: no room for %d. Remove some of yours, and they join at the next start.",
+                                                              full.c_str(), int(none)));
+  }
+  if (!shown.empty()) {
+    portSaveStateNoticeMade(shown.c_str(), english.c_str());
   }
 }
 
@@ -452,8 +534,9 @@ bool bundle(const std::string& name, const std::string& author, bool picture, st
   const std::string dir = portfile::join(portModsDir(), folder);
   const std::string manifest = portfile::join(dir, "mod.json");
   const std::string id = "creations." + folder;
-  const std::string existing = portfile::readFile(manifest);
-  if (!existing.empty() && manifestId(existing) != id) {
+  bool read = false;
+  const std::string existing = portfile::readKept(manifest, read);
+  if (!read || (!existing.empty() && manifestId(existing) != id)) { // (whose it is can't be told: not taken for ours)
     why = "A mod of that name is there already: choose another name.";
     return false;
   }

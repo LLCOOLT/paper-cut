@@ -75,6 +75,7 @@ int portStatusWinBlinkOff(void); /* port/hud.h (statuswindow.c) */
 #include "port/side_jobs.h"
 #include "port/ui_shot.h"
 #include "port/widescreen.h"
+#include "port/toggles.h"
 #include "port/tr.h"
 #include "port/video_export.h"
 #include "port/clip.h"
@@ -85,7 +86,7 @@ int portStatusWinBlinkOff(void); /* port/hud.h (statuswindow.c) */
 
 static AuroraReadbackStream sStream;
 static int sCapturing;   /* a copy is in flight */
-static u32 sWaited;      /* frames since the copy */
+static u32 sWaited;      /* frames drawn since the copy */
 /* Each capture's own readback key: a stream returns its latest completed
  * capture, so with one key the next lookup found the previous capture. */
 static u64 sKey;
@@ -1514,7 +1515,8 @@ void portShotFrame(void) {
         }
         free(rgb);
         sCapturing = 0;
-    } else if (++sWaited > 30) {
+    } else if (!portBatteryUndrawn() && ++sWaited > 30) {
+        /* (drawn ones: at eight times play speed 31 can go undrawn in a row, 60 ms, and the picture was given up) */
         printf("[shot] no readback for %s after 30 frames\n", sName);
         if (sUser) {
             status("Screenshot failed");

@@ -1,0 +1,117 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: LLCOOLT <114613597+LLCOOLT@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 12:00:00 -0500
+Subject: [PATCH] gpu: a driver that sets the window's surface up on the main thread
+ is a driver at work too, for the watch on one that never comes back
+
+---
+ include/aurora/aurora.h |  9 +++++----
+ lib/webgpu/gpu.cpp      | 38 +++++++++++++++++++++++++++++++++++---
+ 2 files changed, 40 insertions(+), 7 deletions(-)
+
+diff --git a/include/aurora/aurora.h b/include/aurora/aurora.h
+--- a/include/aurora/aurora.h
++++ b/include/aurora/aurora.h
+@@ -187,10 +187,11 @@ void aurora_set_device_lost_handler(AuroraDeviceLostHandler handler);
+ /** The device was lost and a handler took it (aurora_set_device_lost_handler). */
+ bool aurora_device_lost();
+ /** For a watch on a thread of its own (any thread may ask): true while the render worker is in the middle of a piece of
+- * work. A graphics driver that never comes back from a call (a submit, a present) leaves it there for good, and the
+- * main thread waiting for it, or for a lock the driver holds, where no time limit reaches. done: how many pieces it
+- * finished and pipelines were made or failed, so far (a count that wraps); making: the pipelines being made this moment,
+- * one of which may take long. */
++ * work, or the main thread has the driver set the window's surface up. A graphics driver that never comes back from a
++ * call (a submit, a present, a swapchain made) leaves it there for good, and the main thread in that call, waiting for
++ * the worker, or for a lock the driver holds, where no time limit reaches. done: how many pieces it finished, pipelines
++ * were made or failed and surfaces were set up, so far (a count that wraps); making: the pipelines being made this
++ * moment, one of which may take long. */
+ bool aurora_render_worker_busy(uint32_t* done, uint32_t* making);
+ /** Tests: the device destroyed as a driver's reset loses it, once the pipeline creations under way have ended
+  * (none starts after it: Dawn read freed memory creating one on a destroyed device). The lost handler is asked. */
+diff --git a/lib/webgpu/gpu.cpp b/lib/webgpu/gpu.cpp
+--- a/lib/webgpu/gpu.cpp
++++ b/lib/webgpu/gpu.cpp
+@@ -106,6 +106,16 @@ static std::atomic_bool g_deviceLostTaken = false;
+ static std::atomic_bool g_deviceLetGo = false;
+ static std::atomic_int g_pipelinesCreating = 0;
+ static std::atomic_uint32_t g_pipelinesTried = 0; // (made or not: aurora_render_worker_busy)
++// the window's surface is being set up or let go of by the driver this moment, on the main thread, and how often it was
++static std::atomic_int g_surfaceSetting = 0;
++static std::atomic_uint32_t g_surfacesSet = 0;
++struct SurfaceSetting {
++  SurfaceSetting() noexcept { g_surfaceSetting.fetch_add(1); }
++  ~SurfaceSetting() {
++    g_surfacesSet.fetch_add(1);
++    g_surfaceSetting.fetch_sub(1);
++  }
++};
+ 
+ static void note_pipeline_error(std::string_view text) noexcept {
+   const uint32_t count = g_pipelineErrors.fetch_add(1, std::memory_order_acq_rel) + 1;
+@@ -197,8 +207,21 @@ bool test_driver_hung() noexcept {
+   return at != 0 && frames_submitted() + 1 >= at;
+ }
+ 
++// tests: $AURORA_TEST_SURFACE_HANG_AT=<frame>: the window's surface is set up again at that frame, and the driver never
++// comes back from it. The frame, 0 none
++static uint64_t test_surface_hang_at() noexcept {
++  static const uint64_t at = [] {
++    const char* env = SDL_getenv_unsafe("AURORA_TEST_SURFACE_HANG_AT");
++    return env != nullptr ? std::strtoull(env, nullptr, 10) : 0;
++  }();
++  return at;
++}
++
+ void after_submit_memory() noexcept {
+   g_framesSubmitted.fetch_add(1, std::memory_order_acq_rel);
++  if (test_surface_hang_at() != 0 && frames_submitted() == test_surface_hang_at()) {
++    request_surface_refresh("a test's");
++  }
+ #if defined(WEBGPU_DAWN)
+   if (!g_device) {
+     return;
+@@ -302,9 +325,9 @@ bool device_gone(std::string_view why) noexcept {
+ 
+ extern "C" bool aurora_render_worker_busy(uint32_t* done, uint32_t* making) {
+   // (the count first: a piece finished after it is seen the next time)
+-  *done = gfx::render_worker::finished_items() + g_pipelinesTried.load();
++  *done = gfx::render_worker::finished_items() + g_pipelinesTried.load() + g_surfacesSet.load();
+   *making = static_cast<uint32_t>(std::max(0, g_pipelinesCreating.load()));
+-  return gfx::render_worker::is_working();
++  return gfx::render_worker::is_working() || g_surfaceSetting.load() > 0;
+ }
+ 
+ extern "C" void aurora_device_let_go() {
+@@ -1687,6 +1710,7 @@ static bool g_surfaceLetGo = false;
+ 
+ static void release_surface_locked() noexcept {
+   if (g_surface && g_surfaceConfigured) {
++    const SurfaceSetting setting;
+     g_surface.Unconfigure();
+     g_surfaceLetGo = true;
+   }
+@@ -2660,7 +2684,12 @@ static void resize_swapchain_internal(uint32_t width, uint32_t height, uint32_t
+     if (hdr) {
+       surfaceConfiguration.format = HdrSurfaceFormat;
+     }
++    while (test_surface_hang_at() != 0 && frames_submitted() >= test_surface_hang_at()) {
++      static const SurfaceSetting setting;
++      std::this_thread::sleep_for(std::chrono::seconds{1});
++    }
+     if (copy_present_active()) {
++      const SurfaceSetting setting;
+       copy_present_resize(nativeWidth, nativeHeight);
+     } else {
+       window::SurfaceLock surfaceLock;
+@@ -2673,7 +2702,10 @@ static void resize_swapchain_internal(uint32_t width, uint32_t height, uint32_t
+         release_surface_locked();
+         return;
+       }
+-      g_surface.Configure(&surfaceConfiguration);
++      {
++        const SurfaceSetting setting;
++        g_surface.Configure(&surfaceConfiguration);
++      }
+       g_surfaceConfigured = true;
+ #ifdef DAWN_ENABLE_BACKEND_METAL
+       if (g_backendType == wgpu::BackendType::Metal) {

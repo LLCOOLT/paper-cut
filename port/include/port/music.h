@@ -70,6 +70,7 @@ typedef struct PortMusicBinding {
     int loop;
     char path[512];
     char name[64];
+    char think[512]; /* its Think layer's file (the remake's battle music), "" none */
 } PortMusicBinding;
 extern PortMusicBinding gPortMusicBinding[3];
 /* The mixer (portAudioMixExtra, audio thread): the player's files on top of

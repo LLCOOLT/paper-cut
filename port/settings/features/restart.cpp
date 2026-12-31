@@ -3,12 +3,15 @@
 // "Restart now" button on the page once it is changed, and the Start menu's
 // Settings tab a "Restart now" row. The restart waits until the memory card is
 // not being written (a Save Block's save, autosave), writes quick resume's
-// save and the settings out, starts this program again with the same disc
-// (and, with quick resume, the save warp to where the player was: as the
+// save (with its setting off too) and the settings out, starts this program
+// again with the same disc (and the save warp to where the player was: as the
 // launcher's Continue does), and ends this one. iOS and Android apps can't
 // start themselves again: there the note says to close and reopen the app.
 #include "port/aurora_pc.h"
+#include "port/bg_write.h"
+#include "port/file_in_play.h"
 #include "port/statesync.h"
+#include "port/launcher_back.h" // portLauncherBackUnsaved
 #include "port/quit.h"
 #include "port/replay.h"
 #include "port/restart.h"
@@ -19,8 +22,10 @@
 #include "port/settings.h"
 #include "port/tr.h"
 
+#include "port/bg_write.h" // portLogPipeSettle
 #include "port/mods.h"
 #include "port/offscreen.h"
+#include "port/playmodes.h" // portGhostRacing
 #include <SDL3/SDL.h>
 #include <aurora/aurora.h>
 #include <imgui.h>
@@ -53,6 +58,7 @@
 extern "C" int cardIsExec(void); // src/manager/cardmgr.c: a card operation is under way
 extern "C" void portPause(void);  // pause_pc.c: the game clock and the sound stopped
 extern "C" void portCrashQuitStarted(void); // crash_pc.c (port/platform.h, C only): ending on purpose
+extern "C" void portFreezeReportAside(void); // ... a freeze's report out of the crash report's place
 
 namespace {
 
@@ -102,11 +108,14 @@ void snapshot() {
   }
 }
 
+bool sKept; // where the player is was written for the program about to start (keepPlay)
 bool sRequested;
 int sResume;
 constexpr int kReplay = 3;       // sResume: a replay's recording or playback (replay.cpp puts its environment in place)
 constexpr int kLauncher = 4;     // sResume: Back to the launcher (port/include/port/launcher_back.h): no disc, its launcher
 int (*sWhenIdle)(void);
+bool sAfterLoss;  // portRestartAfterLoss: the graphics are gone, and with them this window's picture
+bool sLossKept;   // ... and quick resume's save was written for it, whatever its setting
 std::string sWhy;    // why restartNow couldn't start the program (SDL's, in English)
 std::string sFailed; // the last requested restart that didn't happen, as shown (portRestartButton, a notice)
 
@@ -151,7 +160,8 @@ std::string readSmall(const char* path) {
 int* sHandoffOn;
 
 bool handoffWanted() {
-  return aurora_get_window() != nullptr && SDL_getenv("TTYD_RESTART_PLAIN") == nullptr &&
+  // (the graphics gone: this one lets go of the graphics card first, whose memory and whose driver the new one needs)
+  return !sAfterLoss && aurora_get_window() != nullptr && SDL_getenv("TTYD_RESTART_PLAIN") == nullptr &&
          (sHandoffOn == nullptr || *sHandoffOn != 0);
 }
 
@@ -183,6 +193,11 @@ void waitForHandoff(SDL_Process* process, const std::string& ready) {
     SDL_Delay(15);
   }
   SDL_RemovePath(ready.c_str());
+}
+
+bool quickResumeOn() {
+  const int* on = portSettingsFind("quick_resume");
+  return on != nullptr && *on != 0;
 }
 
 // Starts this program again and ends this one; false (and the reason in the
@@ -248,9 +263,11 @@ bool restartNow() {
       SDL_UnsetEnvironmentVariable(env, name);
     }
   }
-  char path[1024], sidecar[1024];
+  char path[1024], sidecar[1024], from[1024];
   portResumePath(path, sizeof(path), PORT_GAME_ID, 0);
   portResumePath(sidecar, sizeof(sidecar), PORT_GAME_ID, 1);
+  const char* went = ""; // (what the new program starts with, for the log)
+  int fromSlot = -1;
   if (sResume == kLauncher) {
     // Back to the launcher: the new program shows its launcher, whatever "Skip the launcher" says, and no disc
     // is given to it (nor a test's or a script's start); quick resume's save written for its Continue
@@ -260,25 +277,49 @@ bool restartNow() {
     }
     SDL_SetEnvironmentVariable(env, "TTYD_LAUNCHER_BACK", "1", true);
     portResumeFlush();
+    went = " (the launcher)";
   } else if (sResume == kReplay) {
     // a replay's recording or playback: its start save and file (replay.cpp);
-    // quick resume left as it is
+    // quick resume's save is where the player is (keepPlay), and the way back from it
     portReplayRestartEnv();
+    went = " (replay)";
   } else if (sResume == PORT_RESTART_KEEP) {
     // a start made for a save file (save_files.cpp loads it): quick resume left as it is
+    went = " (for a save file)";
   } else if (!sResume) {
     // the card was changed under the game (a save restored or copied in): the
     // launcher's Continue must not bring back the game from before it, whose
     // next save would go over the new one (the old save is a backup already)
     SDL_RemovePath(path);
     SDL_RemovePath(sidecar);
-  } else if (portResumeHave()) {
+  } else if (portResumeHave() || sLossKept) {
     // quick resume's save, as the save file it came from (the launcher's Continue)
     portResumeFlush();
     std::string slot = readSmall(sidecar);
     slot = slot.empty() || slot[0] < '0' || slot[0] > '3' ? "3" : slot.substr(0, 1);
     SDL_SetEnvironmentVariable(env, "TTYD_LOAD_SAVE", path, true);
     SDL_SetEnvironmentVariable(env, "TTYD_LOAD_SAVE_SLOT", slot.c_str(), true);
+    went = " (quick resume)";
+  } else if ((sAfterLoss || quickResumeOn()) && portResumeFrom(from, sizeof(from), &fromSlot)) {
+    // no snapshot in this run yet (Continue pressed, its room still coming in): the save it was loading, again. At the
+    // title he would load an older file, whose play then went over quick resume's newer save within a minute
+    SDL_SetEnvironmentVariable(env, "TTYD_LOAD_SAVE", from, true);
+    if (fromSlot >= 0) {
+      SDL_SetEnvironmentVariable(env, "TTYD_LOAD_SAVE_SLOT", std::to_string(fromSlot).c_str(), true);
+    }
+    went = " (the save it was loading)";
+  }
+  if (sResume == PORT_RESTART_TITLE) {
+    SDL_UnsetEnvironmentVariable(env, "TTYD_LOAD_SAVE"); // (where the player was, keepPlay's, is the launcher's Continue)
+    SDL_UnsetEnvironmentVariable(env, "TTYD_LOAD_SAVE_SLOT");
+    std::printf("[restart] at the title, for a new file: Continue has where the player was\n");
+  } else if (sResume == 1 && sKept && !portResumeHave()) {
+    // quick resume is off: this restart, which the player didn't ask to lose anything by, comes back all the same
+    const std::string side = readSmall(sidecar);
+    SDL_SetEnvironmentVariable(env, "TTYD_LOAD_SAVE", path, true);
+    SDL_SetEnvironmentVariable(env, "TTYD_LOAD_SAVE_SLOT",
+                               side.empty() || side[0] < '0' || side[0] > '3' ? "3" : side.substr(0, 1).c_str(), true);
+    std::printf("[restart] quick resume is off: where the player is was written for this restart\n");
   }
   portSettingsSave();
   portSettingsCloudPush(1);
@@ -299,6 +340,8 @@ bool restartNow() {
   // this run's records end cleanly before the new program starts and reads them (it read this still-running
   // run's flight record, with no end, as one that stopped on screen: the "closed unexpectedly" window and its
   // undo offer after a restart). Should the start fail, this run goes on with its recorder stopped
+  portFreezeReportAside(); // (a freeze this run got out of, or whose restart this is: no crash for the new one to find)
+  portFileRecordsFlush(); // (what the records and the writer thread still have: this run ends without another word, and the new one reads it)
   portQuitMark("restarted");
   SDL_Process* process = SDL_CreateProcess(args, false);
   if (process == nullptr) {
@@ -315,23 +358,40 @@ bool restartNow() {
     }
     return false;
   }
-  std::printf("[restart] %s%s%s\n", exe.c_str(),
-              sResume == kLauncher          ? " (the launcher)"
-              : sResume == kReplay          ? " (replay)"
-              : sResume == PORT_RESTART_KEEP ? " (for a save file)"
-              : sResume && portResumeHave() ? " (quick resume)"
-                                            : "",
+  std::printf("[restart] %s%s%s\n", exe.c_str(), went,
               handoff.empty() ? "" : ", this window kept until the new one has drawn");
   std::fflush(stdout);
   portModsStartedOk(); // a restart isn't a failed start (safe mode, port/include/port/mods.h)
   // online play left now, as this program's end would (the room told while this window is still
-  // up): every way out, the handoff's or not (portEndForStarted's _Exit runs no leave of its own)
-  portStateSyncLeave();
+  // up): every way out, the handoff's or not (portEndForStarted's _Exit runs no leave of its own).
+  // Not after the graphics were lost: nobody left, so the others wait as after a dropped line, and the program
+  // started offers the room again (portStateSyncResumeOffer)
+  if (!sAfterLoss) {
+    portStateSyncLeave();
+  }
   if (!handoff.empty()) {
     waitForHandoff(process, handoff); // the wait for its window
   }
   portEndForStarted(process); // it runs on; this one ends
   return true;
+}
+
+// Where the player is, written for the program about to start, whatever quick resume's setting says: what was played
+// since the last save would end with this one. (Out of a playback or a race: written as it began, and that one is no
+// play of his. With the setting off, nothing when nothing would be lost: he starts at the title, as he asked.) Not for
+// a start whose card was just replaced, nor one made for a save file: they load another. False when there is something
+// and it couldn't be written
+bool keepPlay() {
+  sKept = false;
+  int slot = 0;
+  size_t size = 0;
+  if ((sResume != 1 && sResume != kReplay && sResume != PORT_RESTART_TITLE) || portReplayPlaying() ||
+      portGhostRacing() || portResumeImage(&slot, &size) == nullptr ||
+      (!portResumeHave() && !portLauncherBackUnsaved())) {
+    return true;
+  }
+  sKept = portResumeWriteNow() != 0 && portResumeWritten() != 0;
+  return sKept;
 }
 
 // a requested restart once the card is idle: what had to wait for it, then the restart
@@ -345,6 +405,13 @@ void tryRestart() {
   if (whenIdle != nullptr && !whenIdle()) {
     // (what failed is on the tool's own page: its status line)
     sFailed = portTr("Not restarted: the save couldn't be changed.");
+    portSaveStateNotice(sFailed.c_str());
+    return;
+  }
+  if (!keepPlay() && !sAfterLoss) {
+    std::printf("[restart] not restarted: quick resume's save couldn't be written\n");
+    std::fflush(stdout);
+    sFailed = portTr("Not restarted: your place couldn't be saved.");
     portSaveStateNotice(sFailed.c_str());
     return;
   }
@@ -403,6 +470,7 @@ extern "C" void portMarkHandedOver(void) {
 
 extern "C" void portEndForStarted(SDL_Process* process) {
   portCrashQuitStarted(); // (a fault while handing over is no crash)
+  portBgFlush();          // (_Exit below ends the writer thread with what it still has: port/bg_write.h)
   portMarkHandedOver();
   // a handover, not the end: Paper Cut.exe waits on for the program started (port/windows/papercut_start.c), and
   // that one's own quit or crash decides its status
@@ -451,6 +519,14 @@ extern "C" void portEndForStarted(SDL_Process* process) {
   }
 #endif
   SDL_DestroyProcess(process);
+#ifdef _WIN32
+  if (aurora_device_lost()) {
+    // (not _Exit's ExitProcess: a graphics driver that hangs would hold it in its own shutdown, the process and
+    // the memory it has on the card left behind)
+    portLogPipeSettle(500);
+    TerminateProcess(GetCurrentProcess(), 0);
+  }
+#endif
   // at once: Aurora's shutdown (its GPU and audio threads) can hang, and everything that matters is written
   std::_Exit(0);
 }
@@ -554,6 +630,39 @@ extern "C" void portRestartRequestWith(int resume, int (*whenIdle)(void)) {
 }
 
 extern "C" void portRestartRequest(int resume) { portRestartRequestWith(resume, nullptr); }
+
+// The graphics are gone (gpu_lost.cpp): this program again, now. A restart asked for before goes on as it was asked
+// for (a save tool's change of the card with it); returns only when the program couldn't start
+extern "C" void portRestartAfterLoss(int toLauncher, int kept) {
+  if (!kCanRestart) {
+    return;
+  }
+  SDL_Environment* env = SDL_GetEnvironment();
+  for (const char* name : {"AURORA_TEST_GPU_STALL_AT", "AURORA_TEST_ERROR_AT"}) {
+    SDL_UnsetEnvironmentVariable(env, name); // (tests' own: this run's)
+  }
+  sAfterLoss = true;
+  sLossKept = kept != 0;
+  const bool asked = sRequested && !cardIsExec();
+  if (!asked) {
+    sRequested = false;
+    sWhenIdle = nullptr; // (the card never became idle: that change isn't made, nothing is lost)
+    sResume = toLauncher ? kLauncher : 1;
+  }
+  char from[1024];
+  int slot = 0;
+  if (sResume == 1 && !kept && !portResumeFrom(from, sizeof(from), &slot) && portResumeOnDisk()) {
+    // (nothing of this run to go on from, and quick resume's save of an earlier one there: its Continue shown, never
+    // the title, where nothing says that it is there)
+    sResume = kLauncher;
+  }
+  if (asked) {
+    tryRestart();
+  } else {
+    restartNow();
+  }
+  sAfterLoss = sLossKept = false;
+}
 
 // Back to the launcher (launcher_back_aurora.c), at the title with the card idle: this program again, on
 // its launcher; 0 when it couldn't start (this one plays on)

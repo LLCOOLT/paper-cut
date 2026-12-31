@@ -111,7 +111,7 @@
             android:screenOrientation="sensorLandscape"
             android:excludeFromRecents="true"
             android:taskAffinity="${applicationId}.prepare"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode" />
+            android:configChanges="layoutDirection|locale|grammaticalGender|fontScale|fontWeightAdjustment|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation|density|touchscreen|colorMode|mcc|mnc" />
         <activity-alias
             android:name=".TtydActivity"
             android:targetActivity=".PrepareActivity"
@@ -147,7 +147,8 @@
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
         <!-- The move from Paper Cut (JP) or (EU): its own process, so the game's can be closed for it. It keeps its screen
-             when the phone turns (configChanges: the scrolling page reflows), so a move under way keeps its progress and result -->
+             when the phone turns or its language, font or display size changes (configChanges, as the game's: the scrolling
+             page reflows), so a move under way keeps its progress and result: a screen made anew cancels it -->
         <activity
             android:name=".MoveImportActivity"
             android:process=":move"
@@ -155,7 +156,7 @@
             android:permission="dev.ttyd.port.permission.MOVE_DATA"
             android:label="Move to Paper Cut"
             android:screenOrientation="unspecified"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode"
+            android:configChanges="layoutDirection|locale|grammaticalGender|fontScale|fontWeightAdjustment|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation|density|touchscreen|colorMode|mcc|mnc"
             android:theme="@android:style/Theme.DeviceDefault" />
         <!-- (in the move's process: the bridge asks it each time it opens, and in the main process that start
              looked like the game running, so every move asked to close a game that wasn't open) -->

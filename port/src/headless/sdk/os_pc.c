@@ -108,17 +108,22 @@ void* OSAllocFromArenaHi(u32 size, u32 align) {
  * notice, message pacing, WAIT_MS) take the same number of frames as in real
  * time; each read also adds 1 us so a busy-wait on the clock still ends. */
 static int sFast = -1;
+static BOOL sFastRun; /* $TTYD_FAST: the virtual clock for the whole run */
 static OSTime sBase, sVirtual;
+static OSTime sAhead; /* the game's clock ahead of the real one (portLockstepEnd) */
+static BOOL sShared; /* (portLockstepShare: os_time_aurora.c) */
 /* portPause: the real clock stands still while paused, and the real time
  * spent paused is left out of it afterwards */
 static s64 sPausedNs, sPauseStartNs;
 static BOOL sClockPaused;
 
-/* $TTYD_CLOCK_DATE=YYYY-MM-DD: seconds since 2000-01-01 at noon UTC that day, 0 unset (os_time_aurora.c) */
+/* $TTYD_CLOCK_DATE=YYYY-MM-DD[Thh:mm:ss]: seconds since 2000-01-01 at noon UTC (or that time) that day, 0 unset
+   (os_time_aurora.c) */
 static long long clockDateSecs(void) {
     const char* date = getenv("TTYD_CLOCK_DATE");
-    int y, m, d, yy, era, yoe, doy, doe;
-    if (date == NULL || sscanf(date, "%d-%d-%d", &y, &m, &d) != 3 || y < 2000 || m < 1 || m > 12 || d < 1 || d > 31) {
+    int y, m, d, yy, era, yoe, doy, doe, hh = 12, mm = 0, ss = 0;
+    if (date == NULL || sscanf(date, "%d-%d-%dT%d:%d:%d", &y, &m, &d, &hh, &mm, &ss) < 3 || y < 2000 || m < 1 ||
+        m > 12 || d < 1 || d > 31) {
         return 0;
     }
     yy = y - (m <= 2);
@@ -126,7 +131,7 @@ static long long clockDateSecs(void) {
     yoe = yy - era * 400;
     doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
     doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-    return ((long long)era * 146097 + doe - 719468 - 10957) * 86400 + 43200;
+    return ((long long)era * 146097 + doe - 719468 - 10957) * 86400 + hh * 3600 + mm * 60 + ss;
 }
 
 /* the real clock; $TTYD_CLOCK_DAYS=N moves it N days on, $TTYD_CLOCK_DATE starts it on a fixed day
@@ -153,7 +158,7 @@ static OSTime realNow(void) {
 
 static BOOL fast(void) {
     if (sFast < 0) {
-        sFast = getenv("TTYD_FAST") != NULL;
+        sFast = sFastRun = getenv("TTYD_FAST") != NULL;
         sBase = realNow();
     }
     return sFast;
@@ -164,13 +169,36 @@ int portLockstep(void) {
 }
 
 void portLockstepBegin(s64 base) {
+    fast();
     sFast = 1;
     sBase = base;
     sVirtual = 0;
 }
 
+/* (os_time_aurora.c) */
+void portLockstepShare(s64 base) {
+    if (!fast()) {
+        sShared = TRUE;
+    }
+    portLockstepBegin(base);
+}
+
+static BOOL fastAll(void) {
+    return fast() && !sShared;
+}
+
+/* (os_time_aurora.c) */
+void portLockstepEnd(void) {
+    if (!fast() || sFastRun) {
+        return;
+    }
+    sFast = 0;
+    sShared = FALSE;
+    sAhead = sBase + sVirtual - realNow();
+}
+
 s64 portLockstepClock(void) {
-    return fast() ? sBase + sVirtual : realNow();
+    return fastAll() ? sBase + sVirtual : realNow();
 }
 
 s64 portRealTime(void) {
@@ -196,19 +224,25 @@ OSTime OSGetTime(void) {
         sVirtual += OSMicrosecondsToTicks(1);
         return sBase + sVirtual;
     }
-    return realNow();
+    return realNow() + sAhead;
 }
 
 /* OSGetTime without moving the virtual clock (draws, snapshots: port/platform.h) */
 s64 portGameClockPeek(void) {
-    return fast() ? sBase + sVirtual : realNow();
+    return fast() ? sBase + sVirtual : realNow() + sAhead;
 }
 
-/* days since 1970-01-01 (UTC) by the lockstep clock */
+/* the calendar (os_time_aurora.c): the time paused counts */
+s64 portCalendarClock(void) {
+    return fastAll() ? sBase + sVirtual
+                     : realNow() + nsToTicks(sPausedNs + (sClockPaused ? monotonicNs() - sPauseStartNs : 0));
+}
+
+/* days since 1970-01-01 (UTC) by the calendar */
 unsigned portLockstepDayOverride; /* (online, a guest: the host's day; port/platform.h) */
 
 unsigned portLockstepDay(void) {
-    const OSTime t = (OSTime)portLockstepClock();
+    const OSTime t = (OSTime)portCalendarClock();
     if (portLockstepDayOverride != 0) {
         return portLockstepDayOverride;
     }

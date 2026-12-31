@@ -24,6 +24,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import java.util.zip.ZipInputStream;
@@ -107,24 +108,40 @@ final class AppData {
             } catch (IOException e) {
                 // nothing more to do
             }
+            sHeld.set(false);
         }
     }
 
-    /** move/lock held (null if another process holds it: wait is false, or it wasn't free within the wait). */
+    /** This process holds the lock. Asked for again by it (a second move screen, the save door during a start's backup),
+     * the file isn't even opened: closed again, by hand or by the garbage collector, it would let go of the first one's
+     * lock, as Linux drops all of a process's locks on a file with any of its closes. */
+    private static final AtomicBoolean sHeld = new AtomicBoolean();
+
+    /** move/lock held (null if it is taken: wait is false, or by this very process). */
     static Lock lock(Context c, boolean wait) {
-        try {
-            RandomAccessFile f = new RandomAccessFile(new File(moveDir(c), "lock"), "rw");
-            FileChannel ch = f.getChannel();
-            FileLock l = wait ? ch.lock() : ch.tryLock();
-            if (l == null) {
-                f.close();
-                return null;
-            }
-            return new Lock(f, l);
-        } catch (Exception e) {
-            Log.w(TAG, "data: no lock: " + e);
+        if (!sHeld.compareAndSet(false, true)) {
             return null;
         }
+        Lock got = null;
+        try {
+            RandomAccessFile f = new RandomAccessFile(new File(moveDir(c), "lock"), "rw");
+            try {
+                FileChannel ch = f.getChannel();
+                FileLock l = wait ? ch.lock() : ch.tryLock();
+                got = l != null ? new Lock(f, l) : null;
+            } finally {
+                if (got == null) {
+                    f.close();
+                }
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "data: no lock: " + e);
+        } finally {
+            if (got == null) {
+                sHeld.set(false);
+            }
+        }
+        return got;
     }
 
     // --- small helpers ---
@@ -532,7 +549,8 @@ final class AppData {
      * At each start of the game's activity, before the library loads: a journal left finished; a restore asked
      * for done; the first start of this app's whole-folder era backed up. Quick when there is nothing to do.
      */
-    /** What atStart is doing, for PrepareActivity's screen: "backup", "restore" or "" and a percentage (its thread's). */
+    /** What the start is doing, for PrepareActivity's screen: "backup", "restore", "library" (the game's unpacked),
+     * "move" (waiting for one's end) or "", and a percentage (its thread's). */
     static volatile String sStep = "";
     static volatile int sProgress;
 
@@ -560,16 +578,57 @@ final class AppData {
         }
     }
 
-    static void atStart(Context c) {
-        try (Lock l = lock(c, false)) {
+    /** The process of a start that waits for the lock: no game runs in it, and none will while a move has the lock and
+     * its files staged, so the move has nothing to close there (MoveImportActivity.gameRunning). */
+    private static File waitingFile(Context c) { return new File(moveDir(c), "waiting.txt"); }
+
+    private static void noteWaiting(Context c) {
+        GameLibrary.writeSmall(waitingFile(c), String.valueOf(android.os.Process.myPid()));
+    }
+
+    static boolean startWaits(Context c, int pid) {
+        return GameLibrary.readSmall(waitingFile(c)).equals(String.valueOf(pid));
+    }
+
+    /** The lock for a start: the save door (SaveDoorProvider) takes it for a moment too, so it is tried for 5 s. */
+    private static Lock lockAtStart(Context c) {
+        boolean noted = false;
+        for (long until = android.os.SystemClock.uptimeMillis() + 5000;;) {
+            Lock l = lock(c, false);
+            if (l != null) {
+                waitingFile(c).delete(); // (this one's, or one an ended start left)
+                return l;
+            }
+            if (android.os.SystemClock.uptimeMillis() >= until) {
+                return null;
+            }
+            if (!noted) {
+                noteWaiting(c);
+                noted = true;
+            }
+            android.os.SystemClock.sleep(100);
+        }
+    }
+
+    /** False: a move is under way on its own screen (it holds the lock, its files are staged), so the game must not
+     * start: the move puts saves in place, and a game running then would write its own over them. */
+    static boolean atStart(Context c) {
+        try (Lock l = lockAtStart(c)) {
             if (l == null) {
-                Log.i(TAG, "data: the move screen is busy: nothing done at this start");
-                return;
+                waitingFile(c).delete(); // (before the look: a move whose files come right after it finds a game here)
+                File stageFiles = stagingFor(c, "files"), stageExt = stagingFor(c, "external");
+                if (stageFiles.exists() || (stageExt != null && stageExt.exists())) {
+                    noteWaiting(c);
+                    Log.i(TAG, "data: a move is under way: the game doesn't start before its end");
+                    return false;
+                }
+                Log.i(TAG, "data: the lock is taken: nothing done at this start");
+                return true;
             }
             if (!rollForward(c)) {
                 GameLibrary.writeSmall(noticeFile(c), "A change to your data couldn't finish: it is tried again at "
                         + "the next start. Your saves are safe.");
-                return; // (nothing more over a journal that isn't done)
+                return true; // (nothing more over a journal that isn't done)
             }
             dropPartBackups(c);
             File request = restoreRequest(c);
@@ -599,6 +658,7 @@ final class AppData {
                 }
             }
         }
+        return true;
     }
 
     /** Backup name put back (its files over the folders' own; files it doesn't have stay); a line for the player. */

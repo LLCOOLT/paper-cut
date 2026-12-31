@@ -4,9 +4,14 @@
 
 #include "port/bg_write.h"
 #include "port/build_id.h"
+#include "port/settings.h"
+#include "port/remake_look.h"
+#include "port/remake_music.h"
+#include "port/file_pc.h"
 #include "../hd/remake_3d_api/room_lit_hold.h"
 
 #include <SDL3/SDL_log.h>
+#include <sqlite3.h>
 
 #include <algorithm>
 #include <atomic>
@@ -16,6 +21,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <map>
 #include <set>
 #include <string>
 #include <thread>
@@ -88,8 +94,15 @@ std::atomic<unsigned> sAheadQueued{0}, sAheadDone{0};
 // Preparing graphics doesn't wait for them: they build behind the title, and a room's fade in is held for any it asks
 // for first (portWorkerPipelinesCoverHold). Any other start (a fresh install, a new build, a new GPU or driver, a run
 // that ended before its pass did) waits as before. (12-11: an AYN Thor showed the stage 12 s at every start)
+// Its second line, "# run <n>": the start of the GPU cache's own count (cache_runs) that pass ran in. The cache's prune
+// deletes what its last kCacheRuns starts didn't use, and a start that only shows the launcher counts and uses none of
+// these: after ten of them they were gone with "# built" still there, and the next game's first room stayed black while
+// they were compiled again. So the first line is believed only until that many starts later, and never without its cache
 std::string sNoteStamp;              // this run's line
 bool sNoteStamped = false;           // the notes carry it (read so, or this run's pass built them all)
+int64_t sNoteBuiltRun = 0;           // the start of the notes' second line
+int64_t sCacheRun = 0;               // this start, by the cache's count (0: no cache there, or none that can be read)
+constexpr int64_t kCacheRuns = 10;   // (Aurora's gpu_cache.cpp: KeepRuns)
 std::atomic<bool> sAheadFresh{false}; // this run's ahead entries are new to the cache: Preparing graphics waits
 // the queue's order (Cache::Entry::seq): a fade's hold waits for those its room asked for at first (queuedUpTo)
 std::atomic<uint64_t> sQueueSeq{0};
@@ -178,7 +191,7 @@ void noteWrite() {
     sNoteDirty = false;
     if (sNoteStamped && !sNoteStamp.empty()) {
       text += sNoteStamp;
-      text += '\n';
+      text += "\n# run " + std::to_string(sNoteBuiltRun) + '\n';
     }
     for (const std::string& l : sNoteLines) {
       text += l;
@@ -207,7 +220,135 @@ void aheadPop(const wgpu::Device& dev, Cache* cache, uint64_t key) {
 
 #include "worker_pipelines_seed.inc"
 
+// THE GUARD (GitHub #159: an Adreno 610's driver crashed inside its own compiler on one of the seed's pipelines, at every
+// start, so the game never opened): the pipeline being built is named in a small file for as long as its build takes. A
+// start that finds one there knows the last run closed inside that build, and counts it against that pipeline for this
+// build, GPU and driver: kGuardOut at once when it left a crash report (a crash of the driver's), one when it didn't
+// (the system or the player may have ended the game just then; a clean quit doesn't count). A pipeline counted at all
+// isn't built ahead; one at kGuardOut isn't built at all (its draw is off, as a refused one's) and nothing is built
+// ahead. Kept in custom_pipelines_crash.txt.
+// All under the build lock but the load (before any build). $TTYD_WPIPE_CRASH_TEST=<cache>: that cache's builds crash
+std::string sGuardMark, sGuardFile, sGuardStamp;
+std::map<std::string, int> sGuardCount;
+constexpr int kGuardOut = 3;
+constexpr const char* kGuardAccepted = "accepted"; // (no cache's name: how many of the remake look's were out as the player turned it on again)
+std::atomic<bool> sGuardQuit{false}; // (a clean quit: no build's mark left behind)
+
+bool readLine(FILE* f, std::string& out) {
+  char buf[512];
+  if (std::fgets(buf, sizeof buf, f) == nullptr) {
+    return false;
+  }
+  out = buf;
+  while (!out.empty() && (out.back() == '\n' || out.back() == '\r')) {
+    out.pop_back();
+  }
+  return true;
+}
+
+void guardSave() {
+  if (sGuardFile.empty()) {
+    return;
+  }
+  if (FILE* w = portFopen(sGuardFile.c_str(), "wb"); w != nullptr) {
+    std::fprintf(w, "%s\n", sGuardStamp.c_str());
+    for (const auto& [l, n] : sGuardCount) {
+      std::fprintf(w, "%d %s\n", n, l.c_str());
+    }
+    std::fclose(w);
+  }
+}
+
+void guardLoad(const std::string& dir, const std::string& stamp) {
+  sGuardMark = dir + "/custom_pipelines_building.txt";
+  sGuardFile = dir + "/custom_pipelines_crash.txt";
+  sGuardStamp = stamp;
+  std::string line;
+  if (FILE* f = portFopen(sGuardFile.c_str(), "rb"); f != nullptr) {
+    if (readLine(f, line) && line == stamp) { // (another build, GPU or driver: all tried anew)
+      while (readLine(f, line)) {
+        const size_t at = line.find(' ');
+        if (at != std::string::npos && sGuardCount.size() < kNoteMax) {
+          sGuardCount[line.substr(at + 1)] = std::atoi(line.c_str());
+        }
+      }
+    }
+    std::fclose(f);
+  }
+  FILE* f = portFopen(sGuardMark.c_str(), "rb");
+  if (f == nullptr) {
+    return;
+  }
+  std::string was;
+  const bool ours = readLine(f, was) && was == stamp && readLine(f, line) && !line.empty();
+  std::fclose(f);
+  portRemove(sGuardMark.c_str());
+  if (!ours) {
+    return;
+  }
+  const bool crashed = portCrashReportFound() != 0; // (found at this start, its notice shown or not)
+  sGuardCount[line] += crashed ? kGuardOut : 1;
+  SDL_Log("[pipelines] guard: the last run closed while it built %s%s", line.c_str(),
+          crashed ? " (a crash): left out from now on" : ": not built ahead");
+  guardSave();
+}
+
+int guardCount(const std::string& line) {
+  const auto it = sGuardCount.find(line);
+  return it == sGuardCount.end() ? 0 : it->second;
+}
+
+bool guardAheadOff() {
+  return std::any_of(sGuardCount.begin(), sGuardCount.end(), [](const auto& e) { return e.second >= kGuardOut; });
+}
+
+// (under the build lock) one build's name in the file while it lasts
+struct GuardBuild {
+  bool on = false;
+  GuardBuild(const char* cache, const std::string& line) {
+    if (sGuardMark.empty() || sGuardQuit.load()) {
+      return;
+    }
+    if (FILE* f = portFopen(sGuardMark.c_str(), "wb"); f != nullptr) {
+      std::fprintf(f, "%s\n%s\n", sGuardStamp.c_str(), line.c_str());
+      std::fclose(f);
+      on = true;
+    }
+    static const char* sTest = std::getenv("TTYD_WPIPE_CRASH_TEST");
+    if (sTest != nullptr && std::strcmp(sTest, cache) == 0) {
+      SDL_Log("[pipelines] guard test: a crash in %s", cache);
+      *static_cast<volatile int*>(nullptr) = 1;
+    }
+  }
+  ~GuardBuild() {
+    if (on) {
+      portRemove(sGuardMark.c_str());
+    }
+  }
+};
+
+// the remake look's own draws (every one of the seed's): only a linked remake with some of its look on asks for them. A
+// player without one had all 130 built at the first start all the same, on a phone for tens of seconds
+bool remakeCache(const std::string& cache) {
+  return cache.rfind("remake", 0) == 0 || cache.rfind("room_", 0) == 0;
+}
+
 } // namespace
+
+// the remake look's pipelines at kGuardOut (under the build lock)
+int guardRemakeOut() {
+  int n = 0;
+  for (const auto& [line, count] : sGuardCount) {
+    n += count >= kGuardOut && remakeCache(line) ? 1 : 0;
+  }
+  return n;
+}
+
+bool remakeInUse() {
+  const char* folder = portRemakeMusicFolder();
+  const char* root = std::getenv("TTYD_REMAKE_ROOT");
+  return ((folder != nullptr && folder[0] != '\0') || (root != nullptr && root[0] != '\0')) && portRemakeLookOn() != 0;
+}
 
 bool Cache::aheadQueue(const aurora::gfx::RenderTargetLayout& layout, int variant) {
   const uint64_t key = keyOf(layout.key, variant);
@@ -244,7 +385,10 @@ bool Cache::aheadBuildOne(const wgpu::Device& dev) {
     dev.PushErrorScope(wgpu::ErrorFilter::Internal);
     dev.PushErrorScope(wgpu::ErrorFilter::OutOfMemory);
     dev.PushErrorScope(wgpu::ErrorFilter::Validation);
-    p = mBuild(dev, e.layout, e.variant);
+    {
+      const GuardBuild guard{mName, noteLine(mName, e.variant, e.layout)};
+      p = mBuild(dev, e.layout, e.variant);
+    }
     {
       std::lock_guard lock{mMutex};
       const auto it = mEntries.find(key);
@@ -377,12 +521,21 @@ void Cache::pump(const wgpu::Device& dev) {
         continue; // (the ahead thread built it meanwhile)
       }
     }
+    const std::string line = noteLine(mName, e.variant, e.layout);
+    if (guardCount(line) >= kGuardOut) {
+      refuse(key, "the graphics driver crashed on it in an earlier run");
+      continue;
+    }
     // (three scopes: a validation error, running out of memory, or the driver failing the compile)
     dev.PushErrorScope(wgpu::ErrorFilter::Internal);
     dev.PushErrorScope(wgpu::ErrorFilter::OutOfMemory);
     dev.PushErrorScope(wgpu::ErrorFilter::Validation);
     const auto t0 = std::chrono::steady_clock::now();
-    wgpu::RenderPipeline p = mBuild(dev, e.layout, e.variant);
+    wgpu::RenderPipeline p;
+    {
+      const GuardBuild guard{mName, line};
+      p = mBuild(dev, e.layout, e.variant);
+    }
     // (a slow one said: which custom draw's pipeline, where, and how long)
     const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
     if (ms >= 50.0) {
@@ -419,36 +572,68 @@ void Cache::pump(const wgpu::Device& dev) {
 namespace {
 std::string sCacheDir;
 
+// which start of the GPU cache's own count this is (Aurora's gpu_cache.cpp counts them in the cache's file)
+int64_t cacheRun() {
+  int64_t run = 0;
+  sqlite3* db = nullptr;
+  if (sqlite3_open_v2((sCacheDir + "/dawn_cache.db").c_str(), &db, SQLITE_OPEN_READWRITE, nullptr) == SQLITE_OK) {
+    sqlite3_busy_timeout(db, 2000);
+    sqlite3_exec(
+        db, "SELECT MAX(value) FROM cache_runs",
+        [](void* to, int, char** v, char**) {
+          *static_cast<int64_t*>(to) = v[0] != nullptr ? std::strtoll(v[0], nullptr, 10) : 0;
+          return 0;
+        },
+        &run, nullptr);
+  }
+  sqlite3_close(db);
+  return run;
+}
+
 // (first frame) the last run's notes read and queued, built on a thread one by one
 void aheadStart(const std::vector<wpipe::Cache*>& caches, const wgpu::Device& dev) {
   using namespace wpipe;
-  if (sCacheDir.empty() || !aheadOn()) {
+  if (sCacheDir.empty()) {
+    return;
+  }
+  // this run's stamp: the build, and the GPU and its driver (Dawn's cache keys change with them)
+  std::string stamp = std::string("# built ") + portBuildVersion();
+  wgpu::AdapterInfo info{};
+  if (dev.GetAdapter().GetInfo(&info) == wgpu::Status::Success) {
+    char ids[48];
+    std::snprintf(ids, sizeof ids, " %04x:%04x ", info.vendorID, info.deviceID);
+    stamp += ids;
+    stamp += std::string(info.description.data != nullptr ? info.description.data : "",
+                         info.description.data == nullptr || info.description.length == WGPU_STRLEN
+                             ? 0
+                             : info.description.length);
+  }
+  for (char& ch : stamp) {
+    ch = ch == '\n' || ch == '\r' ? ' ' : ch;
+  }
+  if (stamp.size() > 400) {
+    stamp.resize(400); // (the notes' lines are read 512 bytes at most)
+  }
+  guardLoad(sCacheDir, stamp);
+  // (one left out isn't enough: the driver crashed on the next of its kind in the first room, start after start)
+  // (those the player turned it on again with stay left out and don't count: each crash leaves the look one nearer to
+  // working, where tried anew they would crash for ever)
+  const int out = guardRemakeOut();
+  portRemakeLookDriverCrashed(out > guardCount(kGuardAccepted) ? out : 0);
+  if (!aheadOn()) {
+    return;
+  }
+  if (guardAheadOff()) {
+    SDL_Log("[pipelines] ahead: none, the graphics driver crashed on one in an earlier run");
     return;
   }
   std::vector<Noted> notes;
+  bool dropped = false; // (built by this build, and gone from the GPU cache since)
   {
-    // this run's stamp: the build, and the GPU and its driver (Dawn's cache keys change with them)
-    std::string stamp = std::string("# built ") + portBuildVersion();
-    wgpu::AdapterInfo info{};
-    if (dev.GetAdapter().GetInfo(&info) == wgpu::Status::Success) {
-      char ids[48];
-      std::snprintf(ids, sizeof ids, " %04x:%04x ", info.vendorID, info.deviceID);
-      stamp += ids;
-      stamp += std::string(info.description.data != nullptr ? info.description.data : "",
-                           info.description.data == nullptr || info.description.length == WGPU_STRLEN
-                               ? 0
-                               : info.description.length);
-    }
-    for (char& ch : stamp) {
-      ch = ch == '\n' || ch == '\r' ? ' ' : ch;
-    }
-    if (stamp.size() > 400) {
-      stamp.resize(400); // (the notes' lines are read 512 bytes at most)
-    }
     std::lock_guard lock{sNoteMutex};
     sNoteStamp = stamp;
     sNotePath = sCacheDir + "/custom_pipelines.txt";
-    if (FILE* f = std::fopen(sNotePath.c_str(), "rb"); f != nullptr) {
+    if (FILE* f = portFopen(sNotePath.c_str(), "rb"); f != nullptr) {
       char buf[512];
       while (std::fgets(buf, sizeof buf, f) != nullptr) {
         std::string line = buf;
@@ -459,6 +644,10 @@ void aheadStart(const std::vector<wpipe::Cache*>& caches, const wgpu::Device& de
           sNoteStamped = line == sNoteStamp;
           continue;
         }
+        if (line.rfind("# run ", 0) == 0) {
+          sNoteBuiltRun = std::strtoll(line.c_str() + 6, nullptr, 10);
+          continue;
+        }
         Noted n;
         if (sNoteSet.size() < kNoteMax && noteParse(line, n) && sNoteSet.insert(line).second) {
           sNoteLines.push_back(line);
@@ -467,6 +656,9 @@ void aheadStart(const std::vector<wpipe::Cache*>& caches, const wgpu::Device& de
       }
       std::fclose(f);
     }
+    sCacheRun = cacheRun();
+    dropped = sNoteStamped && (sNoteBuiltRun <= 0 || sCacheRun <= sNoteBuiltRun || sCacheRun - sNoteBuiltRun >= kCacheRuns);
+    sNoteStamped = sNoteStamped && !dropped;
   }
   // a fresh install (no notes yet) and a cache new to this version: the seed's lines too, after the notes' own (a
   // first room asked for 37 of them on its first frame, 16 s of one frame on the game thread, 12-06)
@@ -476,14 +668,23 @@ void aheadStart(const std::vector<wpipe::Cache*>& caches, const wgpu::Device& de
       notes.push_back(std::move(n));
     }
   }
-  size_t queued = 0;
+  size_t queued = 0, left = 0;
+  const bool remake = remakeInUse();
   for (const Noted& n : notes) {
+    if ((!remake && remakeCache(n.cache)) || guardCount(noteLine(n.cache.c_str(), n.variant, n.layout)) != 0) {
+      left++;
+      continue;
+    }
     for (Cache* c : caches) {
       if (n.cache == c->name()) {
         queued += c->aheadQueue(n.layout, n.variant) ? 1 : 0;
         break;
       }
     }
+  }
+  if (left != 0) {
+    SDL_Log("[pipelines] ahead: %zu left out (%s)", left,
+            remake ? "the last run closed while it built one" : "the remake look's: no remake in use");
   }
   if (queued == 0) {
     return;
@@ -493,8 +694,10 @@ void aheadStart(const std::vector<wpipe::Cache*>& caches, const wgpu::Device& de
     sAheadFresh = !sNoteStamped;
   }
   SDL_Log("[pipelines] ahead: %zu custom draws' pipelines to build ahead, %s", queued,
-          sAheadFresh.load() ? "new to this build, GPU or driver (Preparing graphics waits for them)"
-                             : "built by an earlier run of this build (in the background, Preparing graphics doesn't wait)");
+          dropped ? "gone from the GPU cache since they were built (Preparing graphics waits for them)"
+          : sAheadFresh.load()
+              ? "new to this build, GPU or driver (Preparing graphics waits for them)"
+              : "built by an earlier run of this build (in the background, Preparing graphics doesn't wait)");
   sAheadQueued = static_cast<unsigned>(queued);
   sAheadRunning = true;
   wpipe::threadMark(1);
@@ -520,8 +723,9 @@ void aheadStart(const std::vector<wpipe::Cache*>& caches, const wgpu::Device& de
             built, queued, ms);
     {
       std::lock_guard lock{sNoteMutex};
-      if (!sNoteStamped && !sNotePath.empty()) {
+      if ((!sNoteStamped || sNoteBuiltRun != sCacheRun) && !sNotePath.empty()) {
         sNoteStamped = true; // (all built: the next start finds them in the cache)
+        sNoteBuiltRun = sCacheRun;
         sNoteDirty = true;
       }
     }
@@ -538,8 +742,9 @@ void aheadStart(const std::vector<wpipe::Cache*>& caches, const wgpu::Device& de
 // until none is left (portWorkerPipelinesWaiting). Outside a cover the pump builds on the game thread as before (a
 // draw's pipeline ready the next frame). $TTYD_WPIPE_ASYNC=0: always on the game thread
 std::atomic<bool> sAsync{false};
-std::mutex sBuilderMutex;
-std::condition_variable sBuilderCv;
+// (never destroyed: the builder thread waits on them as the program ends, and glibc's condition variable waits for it)
+std::mutex& sBuilderMutex = *new std::mutex;
+std::condition_variable& sBuilderCv = *new std::condition_variable;
 bool sBuilderStarted = false; // (detached: it waits on its condition for the run's length)
 bool sBuilderBusy = false;
 std::vector<wpipe::Cache*> sBuilderCaches;
@@ -751,6 +956,20 @@ extern "C" void portWorkerPipelinesCoverLetGo(void) {
     fadeHoldEnd("the player pressed",
                 std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - sFadeHoldT0).count(),
                 portWorkerPipelinesWaiting());
+  }
+}
+
+extern "C" void portWorkerPipelinesRemakeAgain(void) {
+  using namespace wpipe;
+  std::lock_guard build{buildMutex()};
+  sGuardCount[kGuardAccepted] = guardRemakeOut();
+  guardSave();
+}
+
+extern "C" void portWorkerPipelinesQuit(void) {
+  wpipe::sGuardQuit = true;
+  if (!wpipe::sGuardMark.empty()) {
+    portRemove(wpipe::sGuardMark.c_str());
   }
 }
 

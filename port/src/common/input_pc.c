@@ -155,7 +155,9 @@
  *                       to Mario (las_05's Dark Bones coming past Mario hidden under Vivian's Veil)
  *   press_until_seq KEYS N [MAX]  press KEYS every 30 frames until sequence N
  *   press_until_control KEYS [MAX]  the same until Mario has had control a second; the keys
- *                       are pressed only while he has none (next to an NPC, A would talk again)
+ *                       are pressed only while he has none (next to an NPC, A would talk again). A battle's
+ *                       frames don't count, but one battle holds it 18000 at most (108000 where the run fights:
+ *                       $TTYD_AUTO_BATTLE, $TTYD_HANDS), then the run fails with a line that says so
  *   press_until_menu KEYS [MAX]  the same until the Start menu is open (default MAX 600): a Start that
  *                       the game takes only once it lets the menu open (a room's first moments)
  *   press_until_tab KEYS ID [MAX]  the same until the Start menu's tabs have the cursor on tab ID (settings,
@@ -280,6 +282,8 @@
  *                       this frame (Aurora, port/src/aurora/savestate_aurora.c)
  *   resume_continue     quick resume's last snapshot written out and loaded as the launcher's Continue
  *                       loads it (Aurora, port/src/aurora/resume_aurora.c)
+ *   leave home|killed|ended|logoff  the system's word that the app is put away (home: and back) or ended, then the
+ *                       process ended at once (Aurora, port/src/aurora/quit_aurora.c)
  *   npc_pin NAME|N X Y Z  an NPC put at X Y Z and its regular script (its wander) stopped: a capture's set-up
  *   where [npcs|hits|mobjs]  print the map, Mario's place, the story, the sequence, control;
  *                       npcs: each NPC of the map too (index, name, x y z); hits: each hit
@@ -299,6 +303,9 @@
  *   where bgm           the BGM channels heard now (a track on them, not fading out or held): how many, their
  *                       tracks
  *   where effects       the effects alive now (effdrv.c's entries in use): how many, their types
+ *   where clock         the file's play time (seconds), the frames run, how far the game's clock is ahead of the
+ *                       real one (seconds), whether it is the virtual one (portLockstep), the day, and how far a
+ *                       run's clock (portRunClockMs) is ahead of the real one
  *   where screen        "live" (the field on screen: the 3D camera and the map drawn, the fades done) or what
  *                       hides it ("black: the 3D camera is off", a fade ended out, ...), the Start menu, Mario
  *   where punies [X Z [R [BAND]]] | list  the Great Tree's Punies (mri only): how many are on the map (of 101), strays,
@@ -360,6 +367,7 @@
  *   end                 exit (0) once any capture is written
  * Each command is logged as "[input] frame F: <line>". */
 #include "port/spm.h" /* portSpmPixlJustJoined */
+#include "port/open_world.h" /* portOpenPartyBack */
 #include "port/file_pc.h"
 #include "port/mario_lead.h"
 #include "port/achievements.h"
@@ -871,6 +879,10 @@ static s32 sBattleFieldSince; /* battle's wait (-90): 1 + the wait's frame the f
  * step has had (its own, or one an enemy began first, sBattleOwn: that step then starts none) */
 static u32 sBattleStarts, sBattleStartFrame, sBattlesTaken;
 static BOOL sBattleWasIn, sBattleOwn;
+/* the battle a press_until_control waits out (heldByBattle): its frames so far, which one (sBattleStarts), since when */
+static s32 sHeldFrames;
+static u32 sHeldBattle;
+static unsigned long long sHeldMs;
 /* the partner out when a battle began, and the one to bring back after it (TTYD_HANDS runs: a confused partner's
    turn may change partners, as the game's own, and the run's next field step asks the one it had) */
 static int sBattlePartner = -1, sPartnerBack = 0, sPartnerBackFrames = 0;
@@ -1304,6 +1316,11 @@ __attribute__((weak)) void portSaveStateRequest(int slot, int load) {
 /* port/src/aurora/resume_aurora.c: quick resume's snapshot written and Continued, as the launcher's Continue
    (tests); the headless build has no quick resume */
 __attribute__((weak)) void portResumeContinueTest(void) {
+}
+
+/* port/src/aurora/quit_aurora.c: the app put away or ended by the system (tests); the headless build has no window */
+__attribute__((weak)) void portQuitLeaveTest(const char* how) {
+    (void)how;
 }
 
 /* port/src/aurora/rewind_aurora.c: the Rewind control held for frames (tests) */
@@ -1787,7 +1804,7 @@ static void load(const char* path) {
             s->frames = -7;
             snprintf(s->name, sizeof(s->name), "%s", a1);
         } else if (strcmp(cmd, "give") == 0 || strcmp(cmd, "keep") == 0 || strcmp(cmd, "loadout_store") == 0 || strcmp(cmd, "join") == 0 ||
-                   strcmp(cmd, "leave") == 0 ||
+                   (strcmp(cmd, "leave") == 0 && a1[0] >= '0' && a1[0] <= '9') || /* (a partner; a word: the app, below) */
                    strcmp(cmd, "party") == 0 ||
                    strcmp(cmd, "story") == 0 || strcmp(cmd, "story_played") == 0 || strcmp(cmd, "flag") == 0 ||
                    strcmp(cmd, "audience") == 0 ||
@@ -2018,6 +2035,11 @@ static void load(const char* path) {
             s->waitMax = atoi(a1);
         } else if (strcmp(cmd, "resume_continue") == 0) {
             s->frames = -87; /* (0.5.1 used -46, which is wait_battle here) */
+        } else if (strcmp(cmd, "leave") == 0) {
+            if (strcmp(a1, "home") != 0 && strcmp(a1, "killed") != 0 && strcmp(a1, "ended") != 0 &&
+                strcmp(a1, "logoff") != 0) goto bad;
+            s->frames = -131;
+            snprintf(s->name, sizeof(s->name), "%s", a1);
         } else if (strcmp(cmd, "state") == 0) {
             s->frames = -24;
             s->waitMax = atoi(a2) - 1;
@@ -2032,7 +2054,7 @@ static void load(const char* path) {
                       : strcmp(a1, "have") == 0 ? 9 : strcmp(a1, "windows") == 0 ? 10
                       : strcmp(a1, "screen") == 0 ? 11 : strcmp(a1, "punies") == 0 ? 12
                       : strcmp(a1, "sfx") == 0 ? 13 : strcmp(a1, "effects") == 0 ? 14
-                      : strcmp(a1, "bgm") == 0 ? 15 : 0;
+                      : strcmp(a1, "bgm") == 0 ? 15 : strcmp(a1, "clock") == 0 ? 16 : 0;
             /* where flag|gsw|have: every name or number to the line's end (from the line itself: the
                split above keeps three, and a3 only 15 characters, so a longer list or name was cut) */
             {
@@ -3448,6 +3470,39 @@ static int fullrunHand(const Step* s) {
         return portFullrunHandStep(s->text, 1); /* (not found yet) */
     }
     return portFullrunHandStep(s->text, 0);
+}
+
+/* A battle during a press_until_control: its frames don't count against the step's MAX, they count here, a battle at
+ * a time. One nobody fights (a row that ran into an enemy with keys that pick nothing, and neither $TTYD_AUTO_BATTLE
+ * nor $TTYD_HANDS) held its game until the row's timeout, 40 minutes (notice_behind_off, a Koopa Troopa). The
+ * longest fights the step waited out: 3209 frames without either, 49919 with (Grodus, then Bowser and Kammy: two
+ * battles; the auto-battle's own caps, $TTYD_AUTO_BATTLE_TURNS and _FRAMES, end one of its that goes nowhere).
+ * Online by the clock too, as every wait there (waitRanOut) */
+static void heldByBattle(const Step* w) {
+    enum { ALONE_MAX = 18000, FOUGHT_MAX = 108000 }; /* 5 and 30 minutes at 60 a second */
+    static int sFought = -1;
+    s32 max;
+    if (sFought < 0) {
+        const char* a = getenv("TTYD_AUTO_BATTLE");
+        const char* h = getenv("TTYD_HANDS");
+        sFought = (a != NULL && atoi(a) != 0) || (h != NULL && atoi(h) != 0);
+    }
+    if (sHeldFrames == 0 || sHeldBattle != sBattleStarts) {
+        sHeldBattle = sBattleStarts;
+        sHeldFrames = 0;
+        sHeldMs = ssNetMs();
+    }
+    max = sFought ? FOUGHT_MAX : ALONE_MAX;
+    if (++sHeldFrames <= max ||
+        (portStateSyncOn() && ssNetMs() - sHeldMs < (unsigned long long)max * 1000ull / 60ull)) {
+        return;
+    }
+    printf("[input] FAIL: %s not reached: one battle%s held it %d frames (map '%s')\n", w->text,
+           sFought ? "" : " nobody fights", (int)max, gp != NULL ? gp->currentMapName : "");
+    fflush(stdout);
+    portStoryTestDumpScripts("a battle held the step");
+    portSettingsDumpNow(); /* tests: $TTYD_SETTINGS_DUMP, a failed run's too */
+    portTestExit(5);
 }
 
 static void applyScriptSteps(PADStatus* pad) {
@@ -5143,7 +5198,8 @@ static void applyScriptSteps(PADStatus* pad) {
         if (!met && w->frames == -9 && seqGetSeq() == SEQ_BATTLE) {
             /* press_until_control: a battle on the way, its frames not counted (an online shared battle of four
                players ran 2861 frames, past the step's 3000 with its scene after, s51-017); the keys pressed as
-               before */
+               before. One that never ends has a limit of its own */
+            heldByBattle(w);
             memset(&pad[0], 0, sizeof(pad[0]));
             pad[0].err = PAD_ERR_NONE;
             if (sFrame % 30 < 2) {
@@ -5600,6 +5656,7 @@ static void applyScriptSteps(PADStatus* pad) {
                 continue;
             }
             sWaitFrames = 0;
+            sHeldFrames = 0;
             sWaitStartMs = ssNetMs();
             sCoopSettledSeen = 0;
             memset(&pad[0], 0, sizeof(pad[0]));
@@ -5837,7 +5894,7 @@ static void applyScriptSteps(PADStatus* pad) {
                 }
                 fflush(stdout);
             } else if (strcmp(s->name, "join") == 0) {
-                portSpmPixlJustJoined(v); /* (as the story's evt_pouch_party_join: itself through its primer) */
+                portSpmPixlJustJoined(v, portOpenPartyBack(v)); /* (as the story's evt_pouch_party_join: itself through its primer) */
                 partyJoin((PartyId)v);
             } else if (strcmp(s->name, "leave") == 0) {
                 partyLeft((PartyId)v); /* (as the story's evt_pouch_party_left: Doopliss takes them in jin_04) */
@@ -6257,6 +6314,10 @@ static void applyScriptSteps(PADStatus* pad) {
             portResumeContinueTest();
             continue;
         }
+        if (s->frames == -131) { /* leave */
+            portQuitLeaveTest(s->name);
+            continue;
+        }
         if (s->frames == -28) {
             char what[16] = "", b1[32] = "", b2[32] = "", b3[16] = "";
             int ok = 0;
@@ -6599,6 +6660,14 @@ static void applyScriptSteps(PADStatus* pad) {
                 char names[512];
                 const int n = portSfxPlaying(names, (int)sizeof(names));
                 printf("[input] where sfx: %d playing%s%s\n", n, n > 0 ? ": " : "", names);
+            } else if (s->stickX == 16) {
+                printf("[input] where clock: played %.1f s, frame %u, ahead %.1f s, virtual %d, day %u, "
+                       "a run's %.1f s ahead\n",
+                       gp != NULL ? (double)OSTicksToMilliseconds(gp->retraceLocalTime) / 1000.0 : 0.0,
+                       (unsigned)(gp != NULL ? gp->retraceCount : 0),
+                       (double)OSTicksToMilliseconds((OSTime)(portGameClockPeek() - portRealTime())) / 1000.0,
+                       portLockstep(), portLockstepDay(),
+                       (double)OSTicksToMilliseconds((OSTime)(portLockstepClock() - portRealTime())) / 1000.0);
             } else if (s->stickX == 15) {
                 /* where bgm: the BGM channels heard (one room's music laid over the next's after a trip, 12-11) */
                 char names[160];

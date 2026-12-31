@@ -4,6 +4,7 @@
 #include <dolphin/vi.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include "port/asan_heap.h"
 #include "port/aurora_compat.h"
 #include "port/low_address.h"
 #include "port/platform.h"
@@ -56,6 +57,12 @@ void portGXSetArraySized(int attr, const void* data, unsigned char stride, unsig
                    portSymbolName(__builtin_return_address(0), name, sizeof(name)));
         }
     }
+#ifdef PORT_ASAN_HEAPS
+    if (size != 0 && data != NULL) { /* (a checked build: a window ends with the thing it begins in) */
+        const char* end = (const char*)__asan_region_is_poisoned((void*)data, size);
+        size = end > (const char*)data ? (unsigned int)(end - (const char*)data) : size;
+    }
+#endif
     if (size != 0 && data != NULL && !(mem1Lo != 0 && p >= mem1Lo && p < mem1Hi)) {
         /* outside game memory (a table in the executable, a host buffer): a window never runs past the last
          * readable page. Aurora copies [data, data + size) on its own thread, and the 64 KiB guess for the Great

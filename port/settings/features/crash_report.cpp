@@ -12,6 +12,7 @@
 // Both scrub the player's own names from the text first: the user folder's
 // path, the home folder's, the account name, and any C:\Users\<name>\,
 // /Users/<name>/ or /home/<name>/ (the build's own source paths too).
+#include "port/file_pc.h"
 #include "port/settings.h"
 #include "port/offscreen.h"
 #include "port/resume.h"
@@ -589,10 +590,14 @@ PortRecoveryResume portRecoveryResume(const char* gameId) {
   r.path = path;
   long long made = static_cast<long long>(info.modify_time / SDL_NS_PER_SECOND);
   portResumePath(path, sizeof(path), gameId, 1);
-  size_t size = 0;
-  if (char* data = static_cast<char*>(SDL_LoadFile(path, &size))) {
-    const std::string text(data, size);
-    SDL_free(data);
+  // (opened by another program for a moment: whose file it is is in there, so it is waited for)
+  std::string text;
+  if (FILE* f = portFopenSoon(path, "rb")) {
+    char part[1024];
+    for (size_t n; (n = std::fread(part, 1, sizeof(part), f)) > 0;) {
+      text.append(part, n);
+    }
+    std::fclose(f);
     if (!text.empty() && text[0] >= '0' && text[0] <= '3') {
       r.slot = text[0] - '0';
     }
@@ -789,6 +794,13 @@ int portRecoveryDraw(const PortRecoveryResume& r, float scale, bool modal, void 
     }
     if (inside != nullptr) {
       inside();
+    }
+    if (sReport.find("\nmessage: out of memory") != std::string::npos) { // (mem_guard.cpp's last words)
+      if (sFrames == 0) {
+        std::printf("[recovery] the reason: out of memory\n");
+      }
+      ImGui::TextWrapped("%s", portTr("It ran out of memory. Closing other programs helps, as do lower Supersampling "
+                                      "and Texture upscaling in Settings > Graphics."));
     }
     portBootFailSafeRows(); // a start that died before its first frame: Turn on Safe graphics (safe_graphics.cpp)
     portSettingsUndoRows(); // "Paper Cut closed after you changed ...": the one window for it (soft_crash.cpp)

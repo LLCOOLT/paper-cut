@@ -2,9 +2,19 @@
 #define PORT_MEM_GUARD_H
 
 /* The memory guard (Aurora backend, port/settings/features/mem_guard.cpp): phones and tablets (iOS, Android)
- * only, where the system ends an app that takes too much memory without a word (iOS's jetsam, Android's
- * low-memory killer) and no crash report is left. A computer is never touched ($TTYD_MEM_GUARD=1 turns it on
- * anywhere, for tests; =0 off on a phone).
+ * first, where the system ends an app that takes too much memory without a word (iOS's jetsam, Android's
+ * low-memory killer) and no crash report is left ($TTYD_MEM_GUARD=1 plays a phone's guard anywhere, for tests; =0 off
+ * everywhere).
+ *
+ * A computer's graphics stay as chosen, with no cap and no record; only the steps down are taken there too, when a
+ * failed allocation is near: less left of memory and page file together (Linux: memory and swap) than a tenth of all
+ * of it, 1536 MB at most, three seconds in a row while the game plays (low_room.h); or once an allocation failed
+ * (memory_ballast.h: 128 MB kept aside are let go and it is tried again). Only the looks asked, and the room is back at
+ * the door where the lighter settings wait: they aren't put on. The picture at 480 lines comes there only under half of
+ * that mark, or once an allocation failed or video memory ran out. Not looked at on a Linux handheld (handheld.h), nor
+ * under $TTYD_FAST, except with $TTYD_MEM_GUARD_ROOM. An allocation that still fails and that nobody catches ends the game: quick resume's save is
+ * written first, and the crash report and its window say why ($TTYD_MEM_GUARD_FAIL_AT=<frame>, tests: one in the
+ * field's nth frame).
  *
  * - At start (portMemGuardStart, main_aurora.c, after settings.txt is read): the graphics settings capped by
  *   the device's memory for the run (settings.txt keeps the player's): Texture upscaling 4x needs about 8 GB,
@@ -21,8 +31,8 @@
  *   its record (kept as memory_record_last.txt) and a short note says so. One that ended in the background
  *   (the system's own business: an app put away is often ended) brings nothing.
  *
- * Tests: $TTYD_MEM_GUARD_RAM=<MB> the device's memory, $TTYD_MEM_GUARD_ROOM=<MB> the room left (a low one
- * steps down), $TTYD_MEM_GUARD_WARN_AT=<frame> a memory warning then, $TTYD_MEM_GUARD_KILL_AT=<frame> the run
+ * Tests: $TTYD_MEM_GUARD_RAM=<MB> the device's memory (a computer's with its page file), $TTYD_MEM_GUARD_ROOM=<MB> the
+ * room left (a low one steps down; a computer: <MB>:<looks>:<MB>, the second after that many looks), $TTYD_MEM_GUARD_WARN_AT=<frame> a memory warning then, $TTYD_MEM_GUARD_KILL_AT=<frame> the run
  * ended there as the system would (no exit handlers), $TTYD_MEM_GUARD_KILL_BG=1 after going to the background
  * first, $TTYD_MEM_GUARD_GAP_MS=<ms> the least gap between steps (10000). */
 
@@ -33,6 +43,8 @@ extern "C" {
 void portMemGuardStart(const char* userPath);
 /* in a Dear ImGui frame (the settings page's overlays, the launcher's loop) */
 void portMemGuardFrame(void);
+/* a short note among the guard's own, on any device: shown once the player is in the game (English: translated here) */
+void portMemGuardSay(const char* text);
 /* ending on purpose (port/include/port/quit.h): its record's clean exit written now, not at atexit */
 void portMemGuardQuit(void);
 /* the last run's record says the system closed it while on screen (the Safe graphics offer, safe_graphics.h) */

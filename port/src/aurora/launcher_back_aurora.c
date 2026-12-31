@@ -18,6 +18,7 @@
 #include "port/launcher_back.h"
 #include "port/aurora_pc.h"
 #include "port/companion_menu.h"
+#include "port/file_pc.h"
 #include "port/file_select_back.h"
 #include "port/mode_lending.h"
 #include "port/online_end.h"
@@ -103,6 +104,10 @@ int portLauncherBackUnsaved(void) {
     return sPlayed > UNSAVED_FRAMES;
 }
 
+int portLauncherBackMode(void) {
+    return portModeLending() != 0;
+}
+
 int portLauncherBackBusy(void) {
     return sStep != B_IDLE || sHere;
 }
@@ -163,6 +168,18 @@ int portLauncherBackForced(void) {
     return sForced || sHere;
 }
 
+void portStartSaveForget(void) {
+    static const char* const kStart[] = {"TTYD_LOAD_SAVE", "TTYD_LOAD_SAVE_SLOT", "TTYD_LOAD_SAVE_ASKED"};
+    size_t i;
+    for (i = 0; i < sizeof(kStart) / sizeof(kStart[0]); i++) {
+        if (SDL_GetEnvironmentVariable(SDL_GetEnvironment(), kStart[i]) != NULL) {
+            printf("[launcher-back] not passed on: %s\n", kStart[i]);
+            SDL_UnsetEnvironmentVariable(SDL_GetEnvironment(), kStart[i]);
+            portSetEnvUtf8(kStart[i], ""); /* (warp_pc.c reads the C library's) */
+        }
+    }
+}
+
 /* the launcher in this process, over the title: its Play or Continue of this version comes back here */
 static void launcherHere(void) {
     static char path[4096], was[4096], why[4600];
@@ -171,6 +188,9 @@ static void launcherHere(void) {
     portPause(); /* the game clock and its sound stopped meanwhile */
     aurora_dvd_wait_idle(); /* (the title's reads done: the launcher reads its discs through the same drive) */
     sHere = 1;
+    /* (read long since: left in place, the launcher's next plain Play passed it on, as startOnPhone hands on every
+     * TTYD_*. As restart.cpp does on a desktop) */
+    portStartSaveForget();
     say("the launcher, in this process");
     portLauncherRun(portSettingsUserPath(), "", path, sizeof(path));
     sHere = 0;

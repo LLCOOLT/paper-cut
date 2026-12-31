@@ -7,6 +7,7 @@
 #include "port/discover.h"
 #include "port/labs.h"
 #include "port/mods.h"
+#include "port/replay.h"
 #include "port/savestate.h"
 #include "port/settings.h"
 #include "port/statesync.h"
@@ -49,18 +50,42 @@ std::vector<std::string> split(const std::string& s, char by) {
   }
 }
 
+void write();
+
+Set* find(std::vector<Set>& sets, const std::string& name) {
+  for (Set& s : sets) {
+    if (s.name == name) {
+      return &s;
+    }
+  }
+  return nullptr;
+}
+Set* find(const std::string& name) { return find(sSets, name); }
+
+// s's name beside the player's sets: another of his by that name stays, and s is "Name 2". The one that is there when it
+// is the very same set, else nullptr
+const Set* nameBeside(Set& s, std::vector<Set>& sets) {
+  const std::string base = s.name;
+  const Set* old = find(sets, s.name);
+  for (int k = 2; old != nullptr && old->ids != s.ids; k++) {
+    s.name = base + " " + std::to_string(k);
+    old = find(sets, s.name);
+  }
+  return old;
+}
+
+// (one that is there and can't be read now is asked for again. What was kept meanwhile stays, beside what the file has)
 void read() {
   if (sRead || portSettingsUserPath() == nullptr) {
     return;
   }
-  sRead = true;
-  size_t size = 0;
-  char* text = static_cast<char*>(SDL_LoadFile(path().c_str(), &size));
-  if (text == nullptr) {
+  const std::string all = portfile::readKept(path(), sRead);
+  if (!sRead) {
     return;
   }
-  const std::string all(text, size);
-  SDL_free(text);
+  const bool late = !sSets.empty() || !sFiles.empty();
+  std::vector<Set> has;
+  std::map<std::string, std::string> files;
   for (std::string line : split(all, '\n')) {
     if (!line.empty() && line.back() == '\r') {
       line.pop_back();
@@ -73,10 +98,29 @@ void read() {
           s.ids.push_back(id);
         }
       }
-      sSets.push_back(std::move(s));
+      has.push_back(std::move(s));
     } else if (parts.size() == 3 && parts[0] == "file" && !parts[1].empty()) {
-      sFiles[parts[1]] = parts[2];
+      files[parts[1]] = parts[2];
     }
+  }
+  std::vector<Set> names = has;             // (the names there are)
+  std::map<std::string, std::string> named; // (what was kept meanwhile: its name now)
+  for (Set& mine : sSets) {
+    const std::string was = mine.name;
+    if (nameBeside(mine, names) != nullptr) {
+      has.erase(std::remove_if(has.begin(), has.end(), [&](const Set& s) { return s.name == mine.name; }), has.end());
+    } else {
+      names.push_back(mine);
+    }
+    named.emplace(was, mine.name);
+  }
+  for (auto& [file, set] : sFiles) {
+    set = named.count(set) != 0 ? named[set] : set;
+  }
+  sSets.insert(sSets.end(), has.begin(), has.end()); // (after them: the one picked on the page stays that one)
+  sFiles.insert(files.begin(), files.end());
+  if (late) {
+    write();
   }
 }
 
@@ -123,15 +167,6 @@ std::vector<std::string> onNow() {
     }
   }
   return ids;
-}
-
-Set* find(const std::string& name) {
-  for (Set& s : sSets) {
-    if (s.name == name) {
-      return &s;
-    }
-  }
-  return nullptr;
 }
 
 // the set whose mods are exactly the ones on now (the first such), or ""
@@ -191,7 +226,8 @@ void use(const std::string& name) {
   unsigned kinds = 0;
   int changed = 0;
   bool code = false;
-  for (int i = 0; i < portModsCount(); i++) {
+  // (a list another program held can be read only now, or as one of them is turned on: another order, others on)
+  for (int i = 0; portModsListAgain() ? (i = 0, portModsCount() > 0) : i < portModsCount(); i++) {
     const PortModInfo* m = portModsGet(i);
     if (!counted(m)) {
       continue;
@@ -393,9 +429,7 @@ void fold(bool inLauncher, float scale, bool (*button)(const char*, bool)) {
           missing.push_back(id);
         }
       }
-      if (Set* old = find(s.name)) {
-        old->ids = s.ids;
-      } else {
+      if (nameBeside(s, sSets) == nullptr) {
         sSets.push_back(s);
       }
       write();
@@ -450,7 +484,7 @@ void draw(bool inLauncher, float scale, bool (*button)(const char* label, bool p
 } // namespace modsets
 
 extern "C" void portModSetsSaved(const char* fileId) {
-  if (!on() || fileId == nullptr || fileId[0] == '\0') {
+  if (!on() || fileId == nullptr || fileId[0] == '\0' || portReplayApart()) {
     return;
   }
   read();

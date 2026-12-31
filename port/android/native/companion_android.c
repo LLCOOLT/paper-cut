@@ -128,21 +128,22 @@ JNIEXPORT jboolean JNICALL Java_dev_ttyd_port_TtydCompanion_buttonsShown(JNIEnv*
     return portCompanionButtonsShown() != 0;
 }
 
-/* Tests: $TTYD_COMPANION_ANY_DISPLAY=1 (env.txt) takes any second display that
- * can show a presentation, such as the emulator's (not built in), for
+/* Tests: $TTYD_COMPANION_ANY_DISPLAY (env.txt) takes any second display that
+ * can show a presentation, such as the emulator's (a virtual one), as a
+ * built-in one (1) or a plugged-in one (2), for
  * tools/port/android_dualscreen_test.py. */
-JNIEXPORT jboolean JNICALL Java_dev_ttyd_port_TtydCompanion_anyDisplay(JNIEnv* env, jclass cls) {
+JNIEXPORT jint JNICALL Java_dev_ttyd_port_TtydCompanion_anyDisplay(JNIEnv* env, jclass cls) {
     const char* v = getenv("TTYD_COMPANION_ANY_DISPLAY");
     (void)env;
     (void)cls;
-    return v != NULL && atoi(v) != 0;
+    return v != NULL ? atoi(v) : 0;
 }
 
-/* The device has a second display of its own: the setting shows. */
-JNIEXPORT void JNICALL Java_dev_ttyd_port_TtydCompanion_setDualScreen(JNIEnv* env, jclass cls, jboolean dual) {
+/* The second display there is (portCompanionSetDualScreen's kinds): the setting shows. */
+JNIEXPORT void JNICALL Java_dev_ttyd_port_TtydCompanion_setDualScreen(JNIEnv* env, jclass cls, jint kind) {
     (void)env;
     (void)cls;
-    portCompanionSetDualScreen(dual ? 1 : 0);
+    portCompanionSetDualScreen(kind);
 }
 
 /* Second screen background: black (1) or the purple (0) behind the menu (GitHub #67). */

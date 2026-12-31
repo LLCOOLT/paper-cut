@@ -29,7 +29,7 @@ typedef struct PortModInfo {
     int textures;      /* texture replacements */
     int messages;      /* messages added or replaced */
     int patches;       /* data patch lines applied */
-    const char* warning; /* the first patch line that could not be applied, or NULL */
+    const char* warning; /* the first patch line that could not be applied, its damaged files; or NULL */
     int code;          /* PORT_MOD_CODE_*: its code (a library or built in) */
     const char* codeError; /* why its code didn't start, or NULL */
     int optionCount;   /* options (mod.json "options"): portModsGetOption */
@@ -88,7 +88,8 @@ int portModsSafeMode(void);
 void portModsStartedOk(void);
 /* Asked by portModsInit when the last start failed and nothing decided yet
  * (no launcher, or it skipped to the disc): names as above; returns 1 for
- * safe mode. Set by the mod manager (port/settings/features/mods_manager.cpp). */
+ * safe mode. names NULL: mods.txt can't be read (another program holds it),
+ * 0 to try again. Set by the mod manager (port/settings/features/mods_manager.cpp). */
 void portModsSetSafeAsk(int (*ask)(const char* names));
 /* Called once at the top of portModsInit and portModsPreview, before the mods folder is first read (the mods tried
  * in an earlier session moved out: port/settings/mods_try.h). Set at start by a feature's static initializer. */
@@ -116,6 +117,10 @@ int portModsRestartFiles(int index);
  * or the host's own): for the log of what the game read (filemgr.c). Thread safe; the text lasts until the next
  * call on the same thread. */
 const char* portModsOverlayOwner(const char* path);
+/* The name of the mod whose file the game is given at this disc path, as the Mods page has it, or NULL (the disc's own, or
+ * the host's): for the question about a file that can't be read (port/disc_error.h). The game's thread; the text lasts
+ * until the mods are read again. */
+const char* portModsFileFrom(const char* path);
 /* The id of the first mod on whose overlay replaces or adds the character file a/<name> or its textures a/<name>-
  * (name: a model's, "a_mario"), or NULL. Remake characters, drawing the remake's model over such a character, says
  * so once a start (remake_3d_pc.c). Thread safe; the text lasts until the next call on the same thread. */
@@ -220,6 +225,13 @@ int portModsPackHasTexture(const void* texels, int width, int height, int format
 void portModsInit(const char* userPath, const char* cachePath);
 /* The mods in order, the first winning. */
 int portModsCount(void);
+/* mods.txt asked for again when another program held it as the mods were read: 1 when the list (its order, what is on)
+ * has become another since the last call, so that a walk through it begins again. portModsSetEnabled and portModsMove
+ * ask too, before they change it: a mod's index after one of them is looked up by its id. */
+int portModsListAgain(void);
+/* 1 while mods.txt can't be read and wasn't yet in this run: which mods the player turned off isn't known, and the list
+ * has each of them on. */
+int portModsListUnread(void);
 const PortModInfo* portModsGet(int index);
 /* Changes are written to mods.txt and applied at once: files the game reads
  * from then on (the next map, the next battle), textures right away. */
@@ -260,7 +272,10 @@ void portModsSetHostMapText(const char* map, const char* text);
 const char* portModsMapFiles(const char* map);
 
 /* DVDMgrOpen (src/manager/dvdmgr.c): path, or the path a mod's new map reads
- * its files from (mod.json "maps": "files": another map's). */
+ * its files from (mod.json "maps": "files": another map's). The file is about to be opened, on the game's thread: a
+ * mod's file there is tried first, once: that it can be read, and a model, texture or map file as the game decodes it
+ * (port/include/port/disc_file_check.h). One that can't is taken out of what the mods replace, said in the log and under
+ * the mod on the Mods page, and the next mod's or the disc's own is there instead, until the mods are read again. */
 const char* portModsPathAlias(const char* path);
 
 /* A disc file the host itself adds (an Archipelago seed's), below every mod's

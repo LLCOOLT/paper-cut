@@ -109,6 +109,27 @@ final class GameLibrary {
         }
     }
 
+    /** This install's mark on a library unpacked by it. */
+    private static String stampText(Context context, String abi) {
+        try {
+            PackageInfo info = context.getPackageManager().getPackageInfo(context.getPackageName(), 0);
+            return info.lastUpdateTime + " " + info.getLongVersionCode() + " " + abi;
+        } catch (Exception e) {
+            return "?";
+        }
+    }
+
+    /** The version this start plays is still to be unpacked (the first start of an install, an update or another
+     * version): PrepareActivity does it behind its screen, as the window is empty while the game's activity loads. */
+    static boolean toUnpack(Context context) {
+        String abi = assetAbi(context), version = abi != null ? chosen(context) : null;
+        if (version == null) {
+            return false;
+        }
+        File lib = new File(new File(context.getNoBackupFilesDir(), "game"), "libmain_" + version + ".so");
+        return !lib.isFile() || !stampText(context, abi).equals(readSmall(new File(lib.getPath() + ".stamp")));
+    }
+
     /**
      * Version's library unpacked (if this install's copy isn't there yet) and its path; null when it can't be
      * (no room: the reason in the log, and SDL's error dialog says the library couldn't load).
@@ -125,13 +146,7 @@ final class GameLibrary {
         String name = "libmain_" + version + ".so";
         File lib = new File(dir, name);
         File stamp = new File(dir, name + ".stamp");
-        String want;
-        try {
-            PackageInfo info = context.getPackageManager().getPackageInfo(context.getPackageName(), 0);
-            want = info.lastUpdateTime + " " + info.getLongVersionCode() + " " + abi;
-        } catch (Exception e) {
-            want = "?";
-        }
+        String want = stampText(context, abi);
         if (lib.isFile() && want.equals(readSmall(stamp))) {
             Log.i(TAG, "game library: " + name + " (" + lib.length() + " bytes, unpacked before)");
             removeOthers(dir, name);
@@ -144,9 +159,13 @@ final class GameLibrary {
         try (InputStream in = context.getAssets().open("native/" + abi + "/libmain_" + version + ".lib");
              FileOutputStream out = new FileOutputStream(part)) {
             byte[] buffer = new byte[1 << 18];
+            final long total = Math.max(1, in.available()); // (an asset's: its whole length)
+            long done = 0;
             int n;
             while ((n = in.read(buffer)) > 0) {
                 out.write(buffer, 0, n);
+                done += n;
+                AppData.sProgress = (int) Math.min(100, done * 100 / total);
             }
             out.getFD().sync();
         } catch (Exception e) {
@@ -186,12 +205,18 @@ final class GameLibrary {
 
     static File nextStartFile(Context context) { return new File(context.getNoBackupFilesDir(), "next_start.txt"); }
 
+    /** Whether startVersion left something for the start under way (not one that never came). */
+    static boolean nextStartFresh(Context context) {
+        File f = nextStartFile(context);
+        return f.isFile() && System.currentTimeMillis() - f.lastModified() < 60000;
+    }
+
     /** What startVersion left for this start: [0] the arguments, [1] NAME=value lines. Read once (removed). */
     static List<List<String>> takeNextStart(Context context) {
         List<String> args = new ArrayList<>(), env = new ArrayList<>();
         File f = nextStartFile(context);
         // (one left by a start that never came, a minute or more ago, is dropped: never a stale disc or save warp)
-        if (f.isFile() && System.currentTimeMillis() - f.lastModified() < 60000) {
+        if (nextStartFresh(context)) {
             for (String line : readSmall(f).split("\n")) {
                 if (line.startsWith("A")) {
                     args.add(line.substring(1));

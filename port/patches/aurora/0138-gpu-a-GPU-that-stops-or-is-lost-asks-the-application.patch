@@ -1,0 +1,514 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: LLCOOLT <114613597+LLCOOLT@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 12:00:00 -0500
+Subject: [PATCH] gpu: a GPU that stops, or an error in every frame, asks the
+ application's lost handler as a lost device does; the stall counts the time
+ waited; one WebGPU error after the first frame costs its work, not the run
+
+---
+ include/aurora/aurora.h            |   9 +-
+ lib/aurora.cpp                     |   4 +
+ lib/gfx/frame.cpp                  |  71 +++++++++---
+ lib/webgpu/device_health.hpp       |  92 ++++++++++++++++
+ lib/webgpu/gpu.cpp                 | 160 ++++++++++++++++++++--------
+ lib/webgpu/gpu.hpp                 |   8 ++
+ 6 files changed, 280 insertions(+), 64 deletions(-)
+
+diff --git a/include/aurora/aurora.h b/include/aurora/aurora.h
+index de01544..55d9d63 100644
+--- a/include/aurora/aurora.h
++++ b/include/aurora/aurora.h
+@@ -172,10 +172,11 @@ uint32_t aurora_get_surface_configure_count();
+ float aurora_get_timescale();
+ 
+ /**
+- * The graphics device lost after start (a driver reset, DXGI_ERROR_DEVICE_REMOVED): the handler is asked, from
+- * whatever thread found it. It returns true to take it: no abort, the loss logged as a warning, and the run goes
+- * on with no picture until the application ends or restarts itself; WebGPU errors after it are logged, not fatal.
+- * false (or no handler: the default) aborts as before. One handler; NULL removes it.
++ * The graphics device lost after start (a driver reset, DXGI_ERROR_DEVICE_REMOVED), a GPU that made no progress for a
++ * minute, or a WebGPU error in every frame for a long while: the handler is asked, from whatever thread found it (the
++ * message says which). It returns true to take it: no abort, the loss logged as a warning, and the run goes
++ * on with no picture (aurora_begin_frame returns false) until the application ends or restarts itself; WebGPU errors
++ * after it are logged, not fatal. false (or no handler: the default) aborts as before. One handler; NULL removes it.
+  */
+ typedef bool (*AuroraDeviceLostHandler)(const char* message);
+ void aurora_set_device_lost_handler(AuroraDeviceLostHandler handler);
+diff --git a/lib/aurora.cpp b/lib/aurora.cpp
+index f38ff88..7235eab 100644
+--- a/lib/aurora.cpp
++++ b/lib/aurora.cpp
+@@ -355,6 +355,9 @@ const AuroraEvent* update() noexcept {
+ bool begin_frame() noexcept {
+   ZoneScoped;
+ #ifdef AURORA_ENABLE_GX
++  if (aurora_device_lost()) {
++    return false; // (nothing can be drawn: the application's handler took the loss, and ends or restarts the program)
++  }
+   {
+     if (!window::is_presentable()) {
+       webgpu::release_surface();
+@@ -709,6 +712,7 @@ void end_frame() noexcept {
+     }
+     webgpu::finish_frame_picture_capture(); // (a frame that drew no picture: its capture answered with none)
+     webgpu::gpu_prof::frame_end(encoder);
++    webgpu::test_invalid_work(encoder);
+     const wgpu::CommandBufferDescriptor cmdBufDescriptor{.label = "Redraw command buffer"};
+     const auto buffer = encoder.Finish(&cmdBufDescriptor);
+     {
+diff --git a/lib/gfx/frame.cpp b/lib/gfx/frame.cpp
+index f9899b9..ae3b82b 100644
+--- a/lib/gfx/frame.cpp
++++ b/lib/gfx/frame.cpp
+@@ -12,6 +12,7 @@
+ #ifdef AURORA_ENABLE_RMLUI
+ #include "../rmlui/pipeline.hpp"
+ #endif
++#include "../webgpu/device_health.hpp"
+ #include "../webgpu/gpu.hpp"
+ #include "../webgpu/gpu_prof.hpp"
+ 
+@@ -22,6 +23,7 @@
+ #include <atomic>
+ #include <chrono>
+ #include <cstdint>
++#include <cstdio>
+ #include <cstdlib>
+ #include <deque>
+ #include <mutex>
+@@ -690,24 +692,59 @@ void shutdown() {
+ // The waits for the GPU at a frame's start (a frame slot, a staging buffer mapped) give up after
+ // GpuWaitTimeout: the frame is skipped (begin_frame false) and the next one waits again, so a GPU that has
+ // stopped (a hung or reset device, whose callbacks never come) leaves the game's loop and its window running and
+-// says so in the log, rather than hanging inside the wait. One that stays stopped for GpuStallFatal ends the
+-// game with that message. That long: on a busy machine a wait of 25 s has been seen to end well (several programs' GPU
+-// work held up together), and a GPU the system has reset is reported as a lost device long before.
++// says so in the log, rather than hanging inside the wait. One that stays stopped for GpuStallFatal of such waits is
++// taken as a lost device: the application's handler is asked (aurora_set_device_lost_handler), and without one the
++// game ends with that message. That long: on a busy machine a wait of 25 s has been seen to end well (several programs'
++// GPU work held up together), and a GPU the system has reset is reported as a lost device long before.
+ constexpr auto GpuWaitTimeout = std::chrono::seconds{2};
+ constexpr auto GpuStallFatal = std::chrono::seconds{60};
+-static PresentClock::time_point g_gpuStallSince{};
+ 
+-// a wait that timed out: logged, and fatal once the GPU has made no progress for GpuStallFatal
+-static void gpu_wait_timed_out(const char* what, size_t slot) {
+-  const auto now = PresentClock::now();
+-  if (g_gpuStallSince == PresentClock::time_point{}) {
+-    g_gpuStallSince = now - GpuWaitTimeout;
++// ($AURORA_GPU_STALL_SECS=<s>, tests: that long instead)
++static webgpu::StallClock& gpu_stall() {
++  static webgpu::StallClock stall{[] {
++    const char* env = SDL_getenv_unsafe("AURORA_GPU_STALL_SECS");
++    const int secs = env != nullptr ? std::atoi(env) : 0;
++    return secs > 0 ? std::chrono::seconds{secs} : GpuStallFatal;
++  }()};
++  return stall;
++}
++
++// tests: $AURORA_TEST_GPU_STALL_AT=<frame>[:<waits>[:<pause>]]: from that submitted frame on every wait for a frame slot
++// times out, or so many of them, each with <pause> seconds after it in which nothing waits (the app put away, the
++// computer asleep)
++struct TestStall {
++  unsigned long long at = 0, waits = ~0ull, pause = 0;
++};
++static TestStall& test_stall() {
++  static TestStall stall = [] {
++    TestStall s;
++    if (const char* env = SDL_getenv_unsafe("AURORA_TEST_GPU_STALL_AT"); env != nullptr) {
++      std::sscanf(env, "%llu:%llu:%llu", &s.at, &s.waits, &s.pause);
++    }
++    return s;
++  }();
++  return stall;
++}
++static bool test_gpu_stalled() {
++  TestStall& stall = test_stall();
++  if (stall.at == 0 || stall.waits == 0 || webgpu::frames_submitted() < stall.at) {
++    return false;
+   }
+-  const auto stalled = std::chrono::duration_cast<std::chrono::seconds>(now - g_gpuStallSince);
++  stall.waits--;
++  return true;
++}
++
++// a wait that timed out: logged, and the end once the GPU has made no progress for GpuStallFatal
++static void gpu_wait_timed_out(const char* what, size_t slot) {
++  const bool stopped = gpu_stall().timed_out(GpuWaitTimeout);
++  const auto waited = gpu_stall().waited().count();
+   Log.warn("{} {} not {} after {} s: the GPU isn't progressing, frame skipped", what, slot,
+-           std::string_view{what} == "Frame slot" ? "free" : "mapped", stalled.count());
+-  if (now - g_gpuStallSince >= GpuStallFatal && !aurora_device_lost()) {
+-    Log.fatal("The GPU stopped responding ({} {} waited for {} s)", what, slot, stalled.count());
++           std::string_view{what} == "Frame slot" ? "free" : "mapped", waited);
++  if (stopped && !aurora_device_lost()) {
++    const auto why = fmt::format("The GPU stopped responding ({} {} waited for {} s)", what, slot, waited);
++    if (!webgpu::device_gone(why)) {
++      Log.fatal("{}", why);
++    }
+   }
+ }
+ 
+@@ -734,6 +771,12 @@ bool wait_for_staging_buffer(size_t slot) {
+ std::optional<size_t> acquire_frame_slot() {
+   ZoneScopedN("Acquire frame slot");
+   const auto waitStart = PresentClock::now();
++  if (test_gpu_stalled()) {
++    std::this_thread::sleep_for(GpuWaitTimeout);
++    gpu_wait_timed_out("Frame slot", 0);
++    std::this_thread::sleep_for(std::chrono::seconds{test_stall().pause});
++    return std::nullopt;
++  }
+   while (true) {
+     if (const auto slot = g_frameSlots.try_acquire()) {
+       const auto waitDuration = PresentClock::now() - waitStart;
+@@ -1028,7 +1071,7 @@ bool begin_frame() {
+     g_frameSlots.release(frameSlot);
+     return false;
+   }
+-  g_gpuStallSince = {};
++  gpu_stall().progress();
+ 
+   auto& frame = g_framePackets[frameSlot];
+   frame = {};
+diff --git a/lib/webgpu/device_health.hpp b/lib/webgpu/device_health.hpp
+new file mode 100644
+index 0000000..3b29c34
+--- /dev/null
++++ b/lib/webgpu/device_health.hpp
+@@ -0,0 +1,92 @@
++#pragma once
++
++// When the graphics go wrong while the game runs: the decisions alone, no GPU in them, so a test can check them
++// (the application's tests/port/gpu_health_test.cpp).
++
++#include <algorithm>
++#include <chrono>
++#include <cstdint>
++#include <functional>
++#include <mutex>
++#include <string_view>
++#include <vector>
++
++namespace aurora::webgpu {
++
++// The GPU makes no progress. Only the waits that timed out count, each for as long as a wait takes: by the clock since
++// the first one, two slow waits with the app put away, or the computer asleep, for a minute between them read as a
++// minute's stall and ended the game.
++class StallClock {
++public:
++  explicit StallClock(std::chrono::seconds limit) : m_limit(limit) {}
++
++  // a wait gave up after `wait`; true once the waits in a row add up to the limit
++  bool timed_out(std::chrono::seconds wait) noexcept {
++    m_waited += wait;
++    return m_waited >= m_limit;
++  }
++  // a frame began: the GPU goes on
++  void progress() noexcept { m_waited = {}; }
++  std::chrono::seconds waited() const noexcept { return m_waited; }
++
++private:
++  std::chrono::seconds m_limit;
++  std::chrono::seconds m_waited{};
++};
++
++// A WebGPU error nobody asked about. Before a frame was ever submitted nothing works yet: fatal, so the next start
++// can pass the graphics API over. After it, it costs that work (most often one frame), not the game: said once per
++// message. One in every frame for a long while means there is no picture any more: too many.
++class FrameErrors {
++public:
++  enum class Verdict {
++    Fatal,   // no frame submitted yet
++    Say,     // go on, and say this one
++    Quiet,   // go on: said before, or enough said
++    TooMany, // in every frame for m_limit frames (once)
++  };
++  static constexpr size_t MaxSaid = 20;
++  static constexpr uint64_t LateEvery = 30; // frames in a row, each with an error, before one may be late again
++
++  explicit FrameErrors(uint64_t framesInARow) : m_limit(framesInARow) {}
++
++  // frames: how many were submitted so far. Any thread
++  Verdict note(uint64_t frames, std::string_view message) {
++    if (frames == 0) {
++      return Verdict::Fatal;
++    }
++    std::lock_guard lock{m_mutex};
++    // (an error can come a frame after its own: one frame without any, now and then, is still "every frame"; every
++    // second or third frame is not)
++    const uint64_t gap = frames > m_last ? frames - m_last : 0;
++    if (m_last == 0 || gap > 2 || (gap == 2 && m_sinceLate < LateEvery)) {
++      m_inARow = 1;
++      m_sinceLate = 0;
++    } else {
++      m_inARow += gap;
++      m_sinceLate = gap == 2 ? 0 : m_sinceLate + gap;
++    }
++    m_last = std::max(m_last, frames);
++    if (m_inARow >= m_limit && !m_tooMany) {
++      m_tooMany = true;
++      return Verdict::TooMany;
++    }
++    const size_t hash = std::hash<std::string_view>{}(message);
++    if (m_said.size() >= MaxSaid || std::find(m_said.begin(), m_said.end(), hash) != m_said.end()) {
++      return Verdict::Quiet;
++    }
++    m_said.push_back(hash);
++    return Verdict::Say;
++  }
++
++private:
++  std::mutex m_mutex;
++  uint64_t m_limit;
++  uint64_t m_last = 0;
++  uint64_t m_inARow = 0;
++  uint64_t m_sinceLate = 0;
++  bool m_tooMany = false;
++  std::vector<size_t> m_said;
++};
++
++} // namespace aurora::webgpu
+diff --git a/lib/webgpu/gpu.cpp b/lib/webgpu/gpu.cpp
+index 2492554..1ac00cf 100644
+--- a/lib/webgpu/gpu.cpp
++++ b/lib/webgpu/gpu.cpp
+@@ -6,6 +6,7 @@
+ #include <chrono>
+ #include <cctype>
+ #include <cmath>
++#include <cstdlib>
+ #include <cstdint>
+ #include <mutex>
+ #include <span>
+@@ -34,6 +35,7 @@
+ #include "../window.hpp"
+ #include "gpu_prof.hpp"
+ #include "copy_present.hpp"
++#include "device_health.hpp"
+ 
+ #ifdef WEBGPU_DAWN
+ #include "../dawn/TracyPlatform.hpp"
+@@ -153,7 +155,41 @@ void reduce_memory_now() noexcept {
+ #endif
+ }
+ 
++// The frames submitted (this runs after each submit), and the errors nobody asked about since the first of them
++static std::atomic_uint64_t g_framesSubmitted = 0;
++static FrameErrors g_frameErrors{600}; // (ten seconds of frames at 60 a second, each with an error)
++
++uint64_t frames_submitted() noexcept { return g_framesSubmitted.load(std::memory_order_acquire); }
++
++// Tests: $AURORA_TEST_ERROR_AT=<frame>[:<count>]: that submitted frame's work (and the count - 1 after it) made invalid
++// by a copy past a buffer's end, so its command buffer is an error and nothing of it reaches the GPU (Dawn's validation
++// is on for it: initialize)
++void test_invalid_work(const wgpu::CommandEncoder& encoder) noexcept {
++  static uint64_t from = 0, to = 0;
++  static const bool on = [] {
++    const char* env = SDL_getenv_unsafe("AURORA_TEST_ERROR_AT");
++    if (env == nullptr || env[0] == '\0') {
++      return false;
++    }
++    char* end = nullptr;
++    from = std::strtoull(env, &end, 10);
++    to = from + (end != nullptr && *end == ':' ? std::strtoull(end + 1, nullptr, 10) : 1);
++    return from != 0;
++  }();
++  const uint64_t frame = frames_submitted() + 1;
++  if (!on || frame < from || frame >= to) {
++    return;
++  }
++  const wgpu::BufferDescriptor descriptor{
++      .label = "a test's buffer ($AURORA_TEST_ERROR_AT)",
++      .usage = wgpu::BufferUsage::CopySrc | wgpu::BufferUsage::CopyDst,
++      .size = 16,
++  };
++  encoder.CopyBufferToBuffer(g_device.CreateBuffer(&descriptor), 0, g_device.CreateBuffer(&descriptor), 0, 4096);
++}
++
+ void after_submit_memory() noexcept {
++  g_framesSubmitted.fetch_add(1, std::memory_order_acq_rel);
+ #if defined(WEBGPU_DAWN)
+   if (!g_device) {
+     return;
+@@ -239,6 +275,19 @@ static std::atomic<AuroraDeviceLostHandler> g_deviceLostHandler = nullptr;
+ extern "C" void aurora_set_device_lost_handler(AuroraDeviceLostHandler handler) { g_deviceLostHandler = handler; }
+ extern "C" bool aurora_device_lost() { return g_deviceLostTaken.load(); }
+ 
++bool device_gone(std::string_view why) noexcept {
++  if (g_deviceLostTaken.exchange(true)) {
++    return true; // (taken before: a GPU that stopped, then its device lost)
++  }
++  const std::string text{why};
++  if (const AuroraDeviceLostHandler handler = g_deviceLostHandler.load(); handler != nullptr && handler(text.c_str())) {
++    Log.warn("{} (taken by the application)", text);
++    return true;
++  }
++  g_deviceLostTaken = false;
++  return false;
++}
++
+ extern "C" void aurora_device_let_go() {
+   g_deviceLetGo = true;
+   // (the pipeline creations under way end first, 5 s at most: none starts after the flag)
+@@ -314,6 +363,64 @@ void note_out_of_memory(std::string_view message) noexcept {
+   }
+ }
+ 
++// The device's errors that no error scope caught (its uncaptured error callback)
++static void uncaptured_error(wgpu::ErrorType type, std::string_view message) noexcept {
++#ifdef __EMSCRIPTEN__
++  // The browser validates everything (Dawn native's release builds skip validation): an error drops that
++  // frame's work but the game goes on; the first ones are reported (the browser's console has them too).
++  static int sReported;
++  if (sReported < 20) {
++    sReported++;
++    Log.error("WebGPU error {}: {}", underlying(type), message);
++  }
++#else
++  if (type == wgpu::ErrorType::OutOfMemory) {
++    // (a texture or buffer too many for the GPU's memory: recoverable, never an abort; Paper Cut #56)
++    note_out_of_memory(message);
++    return;
++  }
++  if (g_initialized && type == wgpu::ErrorType::Internal &&
++      (message.find("CreateRenderPipeline") != std::string_view::npos ||
++       message.find("CreateShaderModule") != std::string_view::npos)) {
++    note_pipeline_error(message);
++    return;
++  }
++  if (g_initialized && type == wgpu::ErrorType::Validation &&
++      (out_of_memory_count() != 0 || g_pipelineErrors.load(std::memory_order_acquire) != 0)) {
++    // an error object from running out of memory or a failed pipeline used in a pass: that work dropped
++    static std::atomic_int sTold = 0;
++    if (sTold.fetch_add(1) < 20) {
++      Log.warn("WebGPU error {} after a recoverable GPU error (that work dropped): {}", underlying(type), message);
++    }
++    return;
++  }
++  if (!g_initialized || g_deviceLostTaken) {
++    Log.warn("WebGPU error {}: {}", underlying(type), message);
++    return;
++  }
++  // (AURORA_VALIDATE, tests: an API misuse stops the run)
++  static const bool strict = [] {
++    const char* env = SDL_getenv_unsafe("AURORA_VALIDATE");
++    return env != nullptr && env[0] != '\0' && env[0] != '0';
++  }();
++  switch (strict ? FrameErrors::Verdict::Fatal : g_frameErrors.note(frames_submitted(), message)) {
++  case FrameErrors::Verdict::Say:
++    Log.error("WebGPU error {}: {} (that work dropped, the game goes on)", underlying(type), message);
++    return;
++  case FrameErrors::Verdict::Quiet:
++    return;
++  case FrameErrors::Verdict::TooMany:
++    if (device_gone(fmt::format("WebGPU error {} in every frame: {}", underlying(type), message))) {
++      return;
++    }
++    break;
++  case FrameErrors::Verdict::Fatal:
++    break;
++  }
++  FATAL("WebGPU error {}: {}", underlying(type), message);
++#endif
++}
++
+ namespace {
+ 
+ #ifdef WEBGPU_DAWN // (Dawn's logging; the browser's goes to its console)
+@@ -2232,6 +2339,8 @@ static bool initialize_backend(AuroraBackend auroraBackend, bool allowCpu, bool
+         return std::string_view{toggle} == "skip_validation" || std::string_view{toggle} == "disable_robustness";
+       });
+       Log.info("$AURORA_VALIDATE: validation and robustness on");
++    } else if (env_flag("AURORA_TEST_ERROR_AT")) {
++      std::erase_if(enableToggles, [](const char* toggle) { return std::string_view{toggle} == "skip_validation"; });
+     }
+     {
+       // Robust buffer access (Dawn's bounds checks on every buffer and texture read in the shaders): on for
+@@ -2306,59 +2415,18 @@ static bool initialize_backend(AuroraBackend auroraBackend, bool allowCpu, bool
+     });
+     deviceDescriptor.SetUncapturedErrorCallback(
+         [](const wgpu::Device& device, wgpu::ErrorType type, wgpu::StringView message) {
+-#ifdef __EMSCRIPTEN__
+-          // The browser validates everything (Dawn native's release builds skip validation): an error drops that
+-          // frame's work but the game goes on; the first ones are reported (the browser's console has them too).
+-          static int sReported;
+-          if (sReported < 20) {
+-            sReported++;
+-            Log.error("WebGPU error {}: {}", underlying(type), message);
+-          }
+           (void)device;
+-          return;
+-#endif
+-          if (type == wgpu::ErrorType::OutOfMemory) {
+-            // (a texture or buffer too many for the GPU's memory: recoverable, never an abort; Paper Cut #56)
+-            note_out_of_memory(std::string_view{message.data, message.length});
+-            return;
+-          }
+-          if (g_initialized && type == wgpu::ErrorType::Internal) {
+-            const std::string_view text{message.data, message.length};
+-            if (text.find("CreateRenderPipeline") != std::string_view::npos ||
+-                text.find("CreateShaderModule") != std::string_view::npos) {
+-              note_pipeline_error(text);
+-              return;
+-            }
+-          }
+-          if (g_initialized && type == wgpu::ErrorType::Validation &&
+-              (out_of_memory_count() != 0 || g_pipelineErrors.load(std::memory_order_acquire) != 0)) {
+-            // an error object from running out of memory or a failed pipeline used in a pass: that work dropped
+-            static std::atomic_int sTold = 0;
+-            if (sTold.fetch_add(1) < 20) {
+-              Log.warn("WebGPU error {} after a recoverable GPU error (that work dropped): {}", underlying(type),
+-                       message);
+-            }
+-            return;
+-          }
+-          if (g_initialized && !g_deviceLostTaken) {
+-            FATAL("WebGPU error {}: {}", underlying(type), message);
+-          } else {
+-            Log.warn("WebGPU error {}: {}", underlying(type), message);
+-          }
++          uncaptured_error(type, std::string_view{message});
+         });
+     deviceDescriptor.SetDeviceLostCallback(
+         wgpu::CallbackMode::AllowSpontaneous,
+         [](const wgpu::Device& device, wgpu::DeviceLostReason reason, wgpu::StringView message) {
+           if (g_initialized) {
+             // the application's handler may take it (aurora_set_device_lost_handler): no abort, no picture
+-            if (const AuroraDeviceLostHandler handler = g_deviceLostHandler.load()) {
+-              const std::string text{std::string_view{message}};
+-              g_deviceLostTaken = true;
+-              if (handler(text.c_str())) {
+-                Log.warn("Device lost (taken by the application): {}", text);
+-                return;
+-              }
+-              g_deviceLostTaken = false;
++            const std::string text{std::string_view{message}};
++            if (device_gone(text)) {
++              Log.warn("Device lost (taken by the application): {}", text);
++              return;
+             }
+             FATAL("Device lost: {}", message);
+           } else {
+diff --git a/lib/webgpu/gpu.hpp b/lib/webgpu/gpu.hpp
+index 6b16c38..816c899 100644
+--- a/lib/webgpu/gpu.hpp
++++ b/lib/webgpu/gpu.hpp
+@@ -112,6 +112,14 @@ void request_memory_stats() noexcept;
+ void after_submit_memory() noexcept;
+ GpuMemory gpu_memory() noexcept;
+ void note_out_of_memory(std::string_view message) noexcept;
++// The graphics are gone while the game runs (the device lost, a GPU that stopped, an error in every frame): the
++// application's handler is asked (aurora_set_device_lost_handler). true: it takes it, no frame begins any more
++// (aurora_device_lost), and it ends or restarts the program; false: the caller ends the game as before. Any thread
++bool device_gone(std::string_view why) noexcept;
++// the frames submitted so far this run
++uint64_t frames_submitted() noexcept;
++// before a frame's encoder is finished (tests: $AURORA_TEST_ERROR_AT)
++void test_invalid_work(const wgpu::CommandEncoder& encoder) noexcept;
+ wgpu::RenderPipeline create_render_pipeline_safe(const wgpu::RenderPipelineDescriptor& descriptor,
+                                                  const char* label) noexcept;
+ 
+-- 
+2.50.0
+

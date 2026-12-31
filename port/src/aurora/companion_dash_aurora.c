@@ -87,6 +87,12 @@ static int dump(void) {
 static int* sSetting;
 static int sSeen = -1;
 
+/* the setting's view now: 0 the dashboard, 1 the menu (a plugged-in screen's own choice: portCompanionAddOn) */
+static int viewSet(void) {
+    const int* addOn = portCompanionAddOn();
+    return addOn != NULL && *addOn != 0 ? *addOn >= 2 : sSetting != NULL ? *sSetting : 0;
+}
+
 int portCompanionDashView(void) {
     static int sEnv = -2;
     if (sEnv == -2) {
@@ -98,11 +104,11 @@ int portCompanionDashView(void) {
     }
     if (sDash < 0) {
         /* (the desktop's test window too: the Start menu's own rows ask for it with $TTYD_COMPANION_VIEW=menu) */
-        sDash = sEnv >= 0 ? sEnv : sSetting == NULL || *sSetting == 0;
-        sSeen = sSetting != NULL ? *sSetting : 0;
-    } else if (sSetting != NULL && *sSetting != sSeen) {
-        sSeen = *sSetting;
-        sDash = *sSetting == 0; /* (the setting changed: its view) */
+        sDash = sEnv >= 0 ? sEnv : viewSet() == 0;
+        sSeen = viewSet();
+    } else if (viewSet() != sSeen) {
+        sSeen = viewSet();
+        sDash = sSeen == 0; /* (the setting changed: its view) */
     }
     return sDash;
 }
@@ -117,8 +123,13 @@ void portCompanionDashSetView(int dash, int page) {
     if (sSetting != NULL && (dash || page < 0)) {
         /* (remembered: Menu and {B} Dashboard set the setting's view; Journal, Tattle log and Settings only visit the
            Start menu; $TTYD_COMPANION_VIEW only picks the first view) */
-        *sSetting = sDash ? 0 : 1;
-        sSeen = *sSetting;
+        int* addOn = portCompanionAddOn();
+        if (addOn != NULL && *addOn != 0) {
+            *addOn = sDash ? 1 : *addOn > 2 ? 3 : 2; /* (a plugged-in screen's own choice) */
+        } else {
+            *sSetting = sDash ? 0 : 1;
+        }
+        sSeen = viewSet();
         portSettingsSave();
     }
     if (dump()) {
@@ -1981,7 +1992,8 @@ void portCompanionDashBackDisp(void) {
         return;
     }
     plate(BACK_X, BACK_Y, BACK_W, 0);
-    textAt(BACK_X + 12.0f, BACK_Y - 6.0f, 0.7f, kWhite, BACK_W - 28.0f, 1, portTrGame("{B} Dashboard"));
+    /* (no outline: the game's outlined text draws no button icons, FontDrawStringMtx) */
+    textAt(BACK_X + 12.0f, BACK_Y - 6.0f, 0.7f, kWhite, BACK_W - 28.0f, 0, portTrGame("{B} Dashboard"));
 }
 
 int portCompanionDashBackAt(float gx, float gy) {

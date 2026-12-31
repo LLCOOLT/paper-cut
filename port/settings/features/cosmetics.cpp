@@ -51,6 +51,7 @@
 #include <imgui.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -2172,8 +2173,17 @@ int64_t inkColour(const Set& s, int index, const int64_t* colours) {
   return colours[s.ink];
 }
 
-// Gold on the set in colours: it is the paper of the pick who wears it (port/include/port/gold_look.h)
-bool goldOf(const Set& s, const int64_t* colours) { return s.goldPick >= 0 && colours[kGold] == s.goldPick; }
+static_assert(PORT_SHADOW_PICK == PORT_PLAY_AS_COUNT, "Shadow's picks come right after Gold's");
+
+// Gold or Shadow on the set in colours: it is the paper of the pick who wears it (port/include/port/gold_look.h)
+bool goldOf(const Set& s, const int64_t* colours) {
+  return s.goldPick >= 0 && colours[kGold] >= 0 && colours[kGold] % PORT_SHADOW_PICK == s.goldPick;
+}
+
+// this player's own entry there: the paper worn on pick, -1 none
+int64_t paperWorn(int pick) {
+  return portShadowLookOn() ? pick + PORT_SHADOW_PICK : portGoldLookOn() ? pick : -1;
+}
 
 // one texture recoloured by the set's regions, or false: nothing of it changes
 bool recolour(const Set& s, int index, const PortTexInfo& t, const int64_t* colours, std::vector<uint8_t>& px) {
@@ -2183,7 +2193,12 @@ bool recolour(const Set& s, int index, const PortTexInfo& t, const int64_t* colo
         std::find(s.noGold.begin(), s.noGold.end(), index) != s.noGold.end() || !decode(t, px)) {
       return false;
     }
-    portGoldPaint(px, t.width, t.height);
+    static std::atomic<int> sSaid{-1}; // (tests: which paper was really painted, each time it changes)
+    if (sSaid.exchange(int(colours[kGold])) != int(colours[kGold])) {
+      std::printf("[cosmetics] paper painted: %s, pick %d\n", colours[kGold] >= PORT_SHADOW_PICK ? "shadow" : "gold",
+                  s.goldPick);
+    }
+    (colours[kGold] >= PORT_SHADOW_PICK ? portShadowPaint : portGoldPaint)(px, t.width, t.height);
     return true;
   }
   const int probed = probeIndex(s, index);
@@ -2688,7 +2703,7 @@ std::string coloursKey(const Set& s, const int64_t* colours, bool* any = nullptr
   if (gold && any != nullptr) {
     *any = true;
   }
-  key += gold ? "g1," : "g0,";
+  key += !gold ? "g0," : colours[kGold] >= PORT_SHADOW_PICK ? "g2," : "g1,";
   return key;
 }
 
@@ -2953,7 +2968,7 @@ void ownedColours(int64_t* colours) {
     colours[i] = i < kSlots ? slotColour(i) : -1;
   }
   // Gold: on the hero, this player's own (port/include/port/gold_look.h)
-  colours[kGold] = portGoldLookOn() ? worldPick() : -1;
+  colours[kGold] = paperWorn(worldPick());
   if (!sharedWorld()) {
     return;
   }
@@ -3422,11 +3437,11 @@ extern "C" int portCosmeticsLookWrite(unsigned char* out, int cap) {
     out[n++] = static_cast<unsigned char>((autoBits >> 8) & 0xFF);
     out[n++] = static_cast<unsigned char>(autoBits & 0xFF);
   }
-  if (portGoldLookOn() && n / 4 < PORT_COSMETIC_LOOK_MAX && n + 4 <= cap) {
+  if (paperWorn(0) >= 0 && n / 4 < PORT_COSMETIC_LOOK_MAX && n + 4 <= cap) {
     out[n++] = static_cast<unsigned char>(kLookGoldEntry);
     out[n++] = 0;
     out[n++] = 0;
-    out[n++] = static_cast<unsigned char>(portPlayAs());
+    out[n++] = static_cast<unsigned char>(paperWorn(portPlayAs()));
   }
   if (portPeachPonytailOn() && n / 4 < PORT_COSMETIC_LOOK_MAX && n + 4 <= cap) {
     out[n++] = static_cast<unsigned char>(kLookHairEntry);
@@ -3472,7 +3487,7 @@ extern "C" void portCosmeticsLookHeard(int player, const unsigned char* p, int n
       continue;
     }
     if (slot == kLookGoldEntry) {
-      next[kGold] = p[at + 3] < PORT_PLAY_AS_COUNT ? int64_t(p[at + 3]) : -1;
+      next[kGold] = p[at + 3] < PORT_SHADOW_PICK + PORT_PLAY_AS_COUNT ? int64_t(p[at + 3]) : -1;
       count++;
       continue;
     }
@@ -3598,6 +3613,21 @@ extern "C" int portCosmeticsSlotPart(int slot, float* v) {
     }
   }
   return 0;
+}
+
+extern "C" const void* portCosmeticsTexPixels(const void* data, int* w, int* h) {
+  const auto it = sRecolouredBy.find(data);
+  if (data == nullptr || it == sRecolouredBy.end() || it->second == nullptr) {
+    return nullptr;
+  }
+  for (const Set::Tex& t : it->second->applied) {
+    if (t.data == data && !t.pixels.empty()) {
+      *w = t.width;
+      *h = t.height;
+      return t.pixels.data();
+    }
+  }
+  return nullptr;
 }
 
 extern "C" int portCosmeticsTexColours(const void* data, int* rgb, int n) {

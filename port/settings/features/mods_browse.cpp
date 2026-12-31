@@ -457,14 +457,7 @@ void readOpened() { // (sOpenedLock held)
   if (sOpenedRead) {
     return;
   }
-  sOpenedRead = true;
-  size_t size = 0;
-  char* data = static_cast<char*>(SDL_LoadFile(openedPath().c_str(), &size));
-  if (data == nullptr) {
-    return;
-  }
-  const std::string text(data, size);
-  SDL_free(data);
+  const std::string text = portfile::readKept(openedPath(), sOpenedRead);
   for (size_t at = 0; at < text.size();) {
     size_t eol = text.find('\n', at);
     eol = eol == std::string::npos ? text.size() : eol;
@@ -947,7 +940,7 @@ void listInput(float dt) {
 // brought under the finger, the wheel over it scrolls the list. Its colours the page's (each look's own).
 void scrollBar(float w, float h) {
   const ImVec2 at = ImGui::GetCursorScreenPos();
-  ImGui::PushItemFlag(ImGuiItemFlags_NoNav, true); // (the cursor moves between the rows, never to the bar)
+  ImGui::PushItemFlag(ImGuiItemFlags_NoNav, true); // (no nav: the cursor moves between the rows, never to the bar)
   ImGui::InvisibleButton("##modbrowsebar", ImVec2(w, h));
   ImGui::PopItemFlag();
   ImGui::SetItemKeyOwner(ImGuiKey_MouseWheelY); // (its wheel the list's, not the page's)

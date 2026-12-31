@@ -1,0 +1,27 @@
+// The Windows programs' resources, one file for the game's and for Paper Cut.exe (CMakeLists.txt fills in the @names@).
+// Paper Cut's icon (port/assets/icon, made by tools/port/make_icons.py): the
+// executable's in Explorer and the taskbar. The window's own is set at start.
+1 ICON "@CMAKE_SOURCE_DIR@/port/assets/icon/papercut.ico"
+
+// Properties, Details, and the name the Task Manager and the volume mixer show
+1 VERSIONINFO
+FILEVERSION @PORT_RC_NUMBERS@
+PRODUCTVERSION @PORT_RC_NUMBERS@
+FILEOS 0x40004L
+FILETYPE 0x1L
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "FileDescription", "Paper Cut"
+            VALUE "FileVersion", "@TTYD_PORT_VERSION@"
+            VALUE "ProductName", "Paper Cut"
+            VALUE "ProductVersion", "@TTYD_PORT_VERSION@"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0409, 1200
+    END
+END

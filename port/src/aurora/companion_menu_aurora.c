@@ -157,6 +157,10 @@ void portCompanionMenuButton(int button) {
     unlock();
 }
 
+static unsigned sFrames;  /* its frames counted */
+static unsigned sUsedAt;  /* the last one with input, or its view changed */
+static unsigned sDrawnAt; /* the last one drawn */
+
 static int nextInput(Input* out) {
     int got = 0;
     lock();
@@ -165,6 +169,7 @@ static int nextInput(Input* out) {
         sQueueHead = (sQueueHead + 1) % QUEUE;
         sQueueCount--;
         got = 1;
+        sUsedAt = sFrames;
     }
     unlock();
     return got;
@@ -1065,6 +1070,9 @@ static int dashAllowed(int* battle) {
     return allowed();
 }
 
+static int drawNow(int dash);
+static void rate(const char* view);
+
 /* The dashboard's frame: the presenter's input (a tap, a finger lifted without a drag, a button), then its page
  * drawn. The menu stays as it was meanwhile (its state kept for its own view). */
 static void dashFrame(int battle) {
@@ -1091,10 +1099,44 @@ static void dashFrame(int battle) {
         break; /* (one a frame, as the menu's) */
     }
     portCompanionDashMain(battle, tap, gx, gy, button);
-    draw(1, battle);
+    if (drawNow(1)) {
+        draw(1, battle);
+    }
+    rate("dash");
 }
 
-static unsigned sFrames, sRanAt; /* its frames counted; the last one it ran */
+/* Its picture drawn this frame? It is drawn in the game's own frame: half as many draws again, a pass over the whole
+ * frame buffer and a copy back, 60 times a second, which took an AYN Thor from 120 fps to a stuttering 80-90 (GitHub
+ * #164). So every frame only while it is used (and USED_FRAMES after: GitHub #67's smooth menu); else the menu 20
+ * times a second, the dashboard 10, as often as what it shows is looked at (companion_pc.c FILL_FRAMES). */
+#define USED_FRAMES 120
+#define IDLE_MENU 3
+#define IDLE_DASH 6
+static int drawNow(int dash) {
+    static int sWasDash = -1;
+    if (dash != sWasDash) {
+        sWasDash = dash;
+        sUsedAt = sFrames;
+    }
+    if (sFrames - sUsedAt >= USED_FRAMES && !portCompanionFocused() && sShotName[0] == 0 &&
+        sFrames - sDrawnAt < (unsigned)(dash ? IDLE_DASH : IDLE_MENU)) {
+        return 0;
+    }
+    sDrawnAt = sFrames;
+    return 1;
+}
+
+/* tests: the second screen's pictures over the last 300 frames it ran (60 a second while it is used) */
+static void rate(const char* view) {
+    if (sDump && ++sRateFrames >= 300) {
+        printf("[companion] %s fps: %.1f pictures a second (%u in %u game frames)\n", view,
+               sRatePictures * 60.0f / (float)sRateFrames, sRatePictures, sRateFrames);
+        fflush(stdout);
+        sRateFrames = sRatePictures = 0;
+    }
+}
+
+static unsigned sRanAt; /* the last frame it ran */
 
 int portCompanionMenuLive(void) {
     return sRanAt != 0 && sFrames - sRanAt <= 2 && sOpen;
@@ -1220,14 +1262,10 @@ void portCompanionMenuFrame(void) {
             closed(ret);
         }
         sRanAt = sFrames;
-        draw(0, 0);
-        if (sDump && ++sRateFrames >= 300) {
-            /* tests: the second screen's pictures over the last 300 frames the menu ran (60 a second) */
-            printf("[companion] menu fps: %.1f pictures a second (%u in %u game frames)\n",
-                   sRatePictures * 60.0f / (float)sRateFrames, sRatePictures, sRateFrames);
-            fflush(stdout);
-            sRateFrames = sRatePictures = 0;
+        if (drawNow(0)) {
+            draw(0, 0);
         }
+        rate("menu");
     }
     leave();
     portCompanionAuditEnd();

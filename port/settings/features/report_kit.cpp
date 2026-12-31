@@ -347,6 +347,8 @@ Kit gather(const std::string& zipName) {
     }
   }
   part("last_crash.txt", [&] { addText("last_crash.txt", portCrashReportText()); }); // (scrubbed already; its age first)
+  // a freeze the game came out of by itself (port/platform.h, the freeze watch)
+  part("freeze_report.txt", [&] { addText("freeze_report.txt", portfile::readFile(user + "/freeze_report.txt")); });
   part("the last run's records", [&] {
     // the last run's end, crash report or not: the flight record (what it was doing, to the last seconds), the
     // memory record (phones), the online link's diagnostics (no names or codes), as Report a problem gives them

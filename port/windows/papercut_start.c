@@ -22,7 +22,10 @@
  *    session) sets the event named in $TTYD_QUIT_EVENT first thing (port/include/port/quit.h: portQuitEventSet), so
  *    the status is 0 then, whatever the teardown after it does (a driver's fast fail on the way out, which no
  *    handler in the game sees); a handover clears it again. Else the status is the last one that wasn't 0 (a
- *    crash's, though the crash's message box ended with 0 after it), or 0. */
+ *    crash's, though the crash's message box ended with 0 after it), or 0.
+ *
+ * First of all it finishes an update that was cut off while its files were put in place (a power cut): the game's own
+ * program or a library it needs may be the one missing then (port/include/port/update_moves.h). */
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <wchar.h>
@@ -30,6 +33,11 @@
 #define PORT_GPU_START_EXIT_ONLY
 #include "../include/port/gpu_start.h"
 #include "../include/port/crash_share.h"
+#include "../include/port/update_moves.h"
+
+#ifndef PORT_VERSION
+#define PORT_VERSION "dev" /* (CMakeLists.txt: the release's) */
+#endif
 
 /* Direct3D 12, Vulkan, Direct3D 11: a start each, then the message */
 #define GPU_START_TRIES 3
@@ -340,6 +348,34 @@ static DWORD runTracked(const wchar_t* exe, wchar_t* line, BOOL* started) {
     return quitOnPurpose() ? 0 : failed;
 }
 
+/* an update's moves that were cut off, gone on with or taken back (update_install.cpp does the rest: the game's next step
+ * is the first start of what is in place now). Nothing without update/moving, nor under RecompLauncher, which installs
+ * the game itself */
+static void finishUpdate(void) {
+    static wchar_t root[PUM_PATH], dir[PUM_PATH], list[PUM_PATH];
+    wchar_t launcher[4];
+    PumLock lock;
+    DWORD marks;
+    int moved;
+    const size_t n = wcslen(sFolder); /* (with its last backslash) */
+    if (n < 2 || n >= PUM_PATH ||
+        (GetEnvironmentVariableW(L"RECOMPLAUNCHER", launcher, 4) == 1 && launcher[0] == L'1')) {
+        return;
+    }
+    wcscpy(root, sFolder);
+    root[n - 1] = L'\0';
+    if (!pumJoin(dir, root, "update", NULL) || !pumJoin(list, dir, "moving", NULL)) {
+        return;
+    }
+    marks = GetFileAttributesW(dir);
+    if (marks == INVALID_FILE_ATTRIBUTES || (marks & FILE_ATTRIBUTE_REPARSE_POINT) != 0 || !pumThere(list) ||
+        portUpdateLock(dir, &lock) != 1) {
+        return;
+    }
+    portUpdateMoves(dir, root, PORT_VERSION, &moved);
+    portUpdateUnlock(lock);
+}
+
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, PWSTR args, int show) {
     static wchar_t exe[32768], line[32768];
     wchar_t* slash;
@@ -361,6 +397,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, PWSTR args, int show
         return 1;
     }
     wcscpy(sFolder, exe);
+    finishUpdate();
     wcscat(exe, L"ttyd-us.exe");
     shareMake(); /* (before the first start: each game program takes its slot as it starts) */
     /* the clean quit's event, by name for every program started under this one (port/include/port/quit.h) */

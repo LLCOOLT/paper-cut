@@ -2048,21 +2048,21 @@ std::string sActive[4];                                   // each player's profi
 std::vector<std::pair<std::string, std::string>> sDefaults; // a controller type, its profile's file
 bool sProfilesRead;
 bool sLoading; // a profile being put in: nothing saved back meanwhile
+bool sDefaultsWait; // defaults.ini is there and couldn't be read yet
 
 std::string profileDir() { return std::string(portSettingsUserPath()) + "/bindings"; }
 std::string profilePath(const std::string& file) { return profileDir() + "/" + file + ".txt"; }
 std::string defaultsPath() { return profileDir() + "/defaults.ini"; }
 
-// the lines of a file, as key and value
-std::vector<std::pair<std::string, std::string>> readPairs(const std::string& path) {
+// the lines of a file, as key and value. *read false: it is there and can't be read now (portfile::readKept: nothing is
+// written over it until it has been)
+std::vector<std::pair<std::string, std::string>> readPairs(const std::string& path, bool* read = nullptr) {
   std::vector<std::pair<std::string, std::string>> out;
-  size_t size = 0;
-  char* data = static_cast<char*>(SDL_LoadFile(path.c_str(), &size));
-  if (data == nullptr) {
-    return out;
+  bool is = false;
+  const std::string text = portfile::readKept(path, is);
+  if (read != nullptr) {
+    *read = is;
   }
-  std::string text(data, size);
-  SDL_free(data);
   size_t at = 0;
   while (at < text.size()) {
     size_t end = text.find('\n', at);
@@ -2165,23 +2165,45 @@ void readProfiles() {
   SDL_free(found);
   std::sort(sProfiles.begin(), sProfiles.end(),
             [](const Profile& a, const Profile& b) { return SDL_strcasecmp(a.name.c_str(), b.name.c_str()) < 0; });
-  for (std::string& a : sActive) {
-    a.clear();
+  bool read = false;
+  const auto defaults = readPairs(defaultsPath(), &read);
+  const bool late = sDefaultsWait;
+  sDefaultsWait = !read;
+  sProfilesRead = true;
+  if (!read) {
+    return; // (asked for again a second later, by ensureProfiles; the ones known here stay)
   }
-  sDefaults.clear();
-  for (const auto& kv : readPairs(defaultsPath())) {
+  if (!late) {
+    for (std::string& a : sActive) {
+      a.clear();
+    }
+    sDefaults.clear();
+  }
+  bool mine = false; // (chosen while the file couldn't be read: they stay)
+  for (const std::string& a : sActive) {
+    mine = mine || !a.empty();
+  }
+  mine = mine || !sDefaults.empty();
+  const auto chosen = sDefaults;
+  for (const auto& kv : defaults) {
     if (kv.first.size() == 9 && kv.first.compare(0, 8, "active_p") == 0 && kv.first[8] >= '1' && kv.first[8] <= '4' &&
         profileIndex(kv.second) >= 0) {
-      sActive[kv.first[8] - '1'] = kv.second;
-    } else if (kv.first.compare(0, 5, "type:") == 0 && profileIndex(kv.second) >= 0) {
+      std::string& a = sActive[kv.first[8] - '1'];
+      a = a.empty() ? kv.second : a;
+    } else if (kv.first.compare(0, 5, "type:") == 0 && profileIndex(kv.second) >= 0 &&
+               std::none_of(chosen.begin(), chosen.end(), [&](const auto& d) { return d.first == kv.first.substr(5); })) {
       sDefaults.emplace_back(kv.first.substr(5), kv.second);
     }
   }
-  sProfilesRead = true;
+  if (mine) {
+    writeDefaults();
+  }
 }
 
 void ensureProfiles() {
-  if (!sProfilesRead) {
+  static Uint64 sNext;
+  if (!sProfilesRead || (sDefaultsWait && SDL_GetTicks() >= sNext)) {
+    sNext = SDL_GetTicks() + 1000;
     readProfiles();
   }
 }
@@ -2388,7 +2410,12 @@ bool renameProfile(int i, const char* rawName) {
   }
   const std::string old = sProfiles[i].file;
   std::string text = "name=" + name + "\n";
-  for (const auto& kv : readPairs(profilePath(old))) {
+  bool read = false;
+  const auto pairs = readPairs(profilePath(old), &read);
+  if (!read) {
+    return false; // (there and can't be read now: the new one would have its name only, and this one goes)
+  }
+  for (const auto& kv : pairs) {
     if (kv.first != "name") {
       text += kv.first + "=" + kv.second + "\n";
     }
@@ -2465,7 +2492,12 @@ void printedFaces() {
     char model[16];
     std::snprintf(model, sizeof(model), "%04x_%04x", unsigned(SDL_GetGamepadVendor(gp)), unsigned(SDL_GetGamepadProduct(gp)));
     const std::string path = profileDir() + "/printed_letters.ini";
-    auto done = readPairs(path);
+    bool read = false;
+    const auto done = readPairs(path, &read);
+    if (!read) {
+      sSeen[port] = 0; // (which ones were done isn't known now: looked at again)
+      continue;
+    }
     if (std::any_of(done.begin(), done.end(), [&](const auto& d) { return d.first == model; })) {
       continue;
     }

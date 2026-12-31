@@ -88,6 +88,7 @@ typedef struct PortCompanionSnapshot {
     char area[PORT_COMPANION_NAME], map[16];
     char hint[160];   /* where the story goes next */
     int pieces, piecesTotal, sprites, spritesTotal; /* this room's (found, of) */
+    int collected[5][2]; /* the side bars' counters, by PORT_COLLECT_PIECES... (found, of; of 0: none to show) */
     float boxMin[2], boxMax[2]; /* the room's extent (x, z) */
     int dotCount;
     PortCompanionDot dots[PORT_COMPANION_DOTS];
@@ -107,13 +108,19 @@ typedef struct PortCompanionSnapshot {
 } PortCompanionSnapshot;
 
 /* The companion is on: on Android its setting ("second_screen", on by
- * default; shown only on a dual-screen device); elsewhere only for tests and
+ * default; a plugged-in display's: portCompanionAddOn; shown only with a second display); elsewhere only for tests and
  * development, $TTYD_COMPANION_WINDOW=1 (a window of its own, no setting). */
 int portCompanionSetting(void);
-/* Android (TtydCompanion.java): the device has a second display of its own
- * (built in, not an external monitor or a cast screen); the setting shows. */
-void portCompanionSetDualScreen(int dual);
+/* Android (TtydCompanion.java): the second display there is now: PORT_COMPANION_BUILT_IN, one of the device's own;
+ * PORT_COMPANION_ADD_ON, one plugged in (an add-on screen, a monitor), when there is none of its own; 0 none (nor for
+ * a cast, virtual or recorder's display). The setting shows while there is one, and each kind has its own choice. */
+#define PORT_COMPANION_BUILT_IN 1
+#define PORT_COMPANION_ADD_ON 2
+void portCompanionSetDualScreen(int kind);
 int portCompanionDualScreen(void);
+/* A plugged-in display's choice, "second_screen_add_on": 0 Off (the default: a monitor plugged in to play on stays the
+ * game's), 1 the dashboard, 2 the menu, 3 the menu with buttons; NULL while the second display isn't one. */
+int* portCompanionAddOn(void);
 /* The setting "second_screen_bg" (Second screen background: 0 the purple, the default; 1 black, for an
  * OLED screen and the DS's look): what every presenter and the menu's picture draw behind the menu. Any
  * thread (declared at start by the presenter's settings file). */

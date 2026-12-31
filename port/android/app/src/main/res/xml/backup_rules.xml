@@ -3,8 +3,40 @@
      but the streaming chat's secrets (port/settings/features/crowd_control.cpp): the Rumble API address,
      which holds the streamer's key, the Social Stream Ninja session ID and the YouTube API key; and what online play keeps secret: friends (their keys),
      the letters box's key and the room to come back to. The user folder is the
-     internal files folder (SDL_GetPrefPath), the "file" domain. -->
+     internal files folder (SDL_GetPrefPath), the "file" domain.
+     And out of the 25 MB Google keeps for an app: past that nothing at all is kept, and the graphics cache alone is
+     more after one start. So what the game makes again, discs, mods and copies stay out; the saves, their records
+     (achievements, places seen, Album...) and the settings go in. -->
 <full-backup-content>
+    <exclude domain="external" path="." />
+    <exclude domain="file" path="pipeline_cache.db" />
+    <exclude domain="file" path="pipeline_cache.db-wal" />
+    <exclude domain="file" path="pipeline_cache.db-shm" />
+    <exclude domain="file" path="pipeline_cache.db-journal" />
+    <exclude domain="file" path="dawn_cache.db" />
+    <exclude domain="file" path="dawn_cache.db-wal" />
+    <exclude domain="file" path="dawn_cache.db-shm" />
+    <exclude domain="file" path="dawn_cache.db-journal" />
+    <exclude domain="file" path="vulkan/" />
+    <exclude domain="file" path="cache/" />
+    <exclude domain="file" path="art_cache/" />
+    <exclude domain="file" path="pack_cache/" />
+    <exclude domain="file" path="remake/" />
+    <exclude domain="file" path="remake_music/" />
+    <exclude domain="file" path="remake_bridge_parts/" />
+    <exclude domain="file" path="spm/" />
+    <exclude domain="file" path="spm_disc/" />
+    <exclude domain="file" path="sticker_star/" />
+    <exclude domain="file" path="pm64/" />
+    <exclude domain="file" path="mods/" />
+    <exclude domain="file" path="textures/" />
+    <exclude domain="file" path="music/" />
+    <exclude domain="file" path="replays/" />
+    <exclude domain="file" path="practice_states/" />
+    <exclude domain="file" path="Screenshots/" />
+    <exclude domain="file" path="Downloads/" />
+    <exclude domain="file" path="Exports/" />
+    <exclude domain="file" path="Backups/" />
     <exclude domain="file" path="crowd_rumble.txt" />
     <exclude domain="file" path="crowd_ssn.txt" />
     <exclude domain="file" path="crowd_youtube_key.txt" />

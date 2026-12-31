@@ -16,6 +16,7 @@
 #include "port/remake_roadcam.h"
 #include "port/settings.h"
 #include "port/view.h"
+#include "port/wide_camera.h"
 #include "port/theatre_frame.h"
 #include "port/widescreen.h"
 #include "wide_x.h"
@@ -35,7 +36,7 @@
 
 /* The game's frame is 608x480 with square pixels (camdrv's 3D aspect,
  * 1.2666666); the widened frame is the chosen aspect (16:9 by default). */
-#define GAME_ASPECT (608.0f / 480.0f)
+#define GAME_ASPECT PORT_GAME_ASPECT
 #define WIDE_ASPECT (16.0f / 9.0f)
 
 static int sEnabled = -1;
@@ -625,21 +626,7 @@ void portWideSqueezeEnd(void) {
 }
 
 void portWidescreenCamera(int cameraId) {
-    f32 scale = 1.0f;
-    if (sAspect > 0.0f) {
-        switch (cameraId) {
-        case CAMERA_BACKGROUND: /* full-screen background pictures */
-        case CAMERA_FADE:       /* full-screen fades */
-        case CAMERA_FADE2:
-            break;
-        case CAMERA_3D:
-            scale = sView3DStretch > 0.0f ? 1.0f / sView3DStretch : GAME_ASPECT / sAspect;
-            break;
-        default:
-            scale = GAME_ASPECT / sAspect;
-            break;
-        }
-    }
+    f32 scale = portWideCameraScale(cameraId, sAspect, sView3DStretch);
     if (mirrored(cameraId)) {
         scale = -scale;
     }

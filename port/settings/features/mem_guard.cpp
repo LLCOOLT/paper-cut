@@ -1,16 +1,20 @@
 // The memory guard on phones and tablets (port/include/port/mem_guard.h): graphics capped by the device's
 // memory at start, stepped down when memory runs low, and a note at the next start when the system closed
 // the game while it played (iOS and Android end such an app without a crash report: the player saw nothing).
-// Off on computers.
+// On computers only the last steps down before an allocation fails, and what one that fails does.
 #include "port/mem_guard.h"
 #include "../file_util.h" // writeAll
 #include "port/bg_write.h"
 #include "port/flight.h"
 #include "port/remake_elf.h"
+#include "port/resume.h"
 #include "port/display.h"
 #include "port/settings.h"
 #include "port/tr.h"
 #include "port/ui_kit.h"
+#include "port/handheld.h"
+#include "low_room.h"
+#include "memory_ballast.h"
 
 #include <SDL3/SDL.h>
 #include <aurora/aurora.h>
@@ -58,6 +62,7 @@ extern "C" void AuroraReduceGpuMemory(void);          // (dolphin/gx/GXAurora.h:
 extern "C" void portRemakeMemoryTrim(int step);       // (remake_3d.cpp: the remake look's models not drawn here)
 extern "C" unsigned int AuroraOutOfMemoryCount(void);  // (dolphin/gx/GXAurora.h: video memory ran out, never fatal)
 extern "C" int seqGetSeq(void);             // seqdrv.c (2 the field)
+extern "C" void portCrashSetMessage(const char* text); // crash_pc.c (port/platform.h, C only)
 extern "C" int portRemakeUpscale(int chosen);     // remake_perf.cpp: none on a phone with the remake rooms on
 extern "C" int portRemakeSupersample(int chosen); // remake_perf.cpp: likewise
 extern "C" const char* portModGameMap(void); // port/mod_host.h: the room now
@@ -193,8 +198,55 @@ unsigned roomMiB() {
   return envNumber("TTYD_MEM_GUARD_ROOM", room);
 }
 
-// room under this is low: iOS's figure is the app's own, Android's the system's (a twentieth of it, 256 MB at least)
+// A computer's room: what is left before an allocation fails (Windows: memory and page file together, 16 GB of memory
+// free or not) or the system ends a program (Linux: the memory available and the swap left). A Mac's: 0, unknown (its
+// swap grows with the disk's free space)
+unsigned sLooks; // watchComputer's
+unsigned computerRoomMiB() {
+  unsigned room = 0;
+#if defined(_WIN32)
+  MEMORYSTATUSEX m;
+  m.dwLength = sizeof(m);
+  if (GlobalMemoryStatusEx(&m)) {
+    room = static_cast<unsigned>(std::min<unsigned long long>(m.ullAvailPageFile >> 20, ~0u));
+  }
+#elif defined(__linux__)
+  room = procMeminfo("MemAvailable");
+  room += room != 0 ? procMeminfo("SwapFree") : 0;
+#endif
+  // (tests: "<MiB>", or "<MiB>:<looks>:<MiB>", the second from after that many looks on)
+  unsigned first = 0, looks = 0, then = 0;
+  if (const char* v = SDL_getenv("TTYD_MEM_GUARD_ROOM");
+      v != nullptr && std::sscanf(v, "%u:%u:%u", &first, &looks, &then) == 3 && sLooks > looks) {
+    return then;
+  }
+  return envNumber("TTYD_MEM_GUARD_ROOM", room);
+}
+
+// All that a computer may give out: memory and page file (or swap) together ($TTYD_MEM_GUARD_RAM, tests); 0: unknown
+unsigned computerLimitMiB() {
+  unsigned limit = 0;
+#if defined(_WIN32)
+  MEMORYSTATUSEX m;
+  m.dwLength = sizeof(m);
+  if (GlobalMemoryStatusEx(&m)) {
+    limit = static_cast<unsigned>(std::min<unsigned long long>(m.ullTotalPageFile >> 20, ~0u));
+  }
+#elif defined(__linux__)
+  static const unsigned all = procMeminfo("MemTotal") + procMeminfo("SwapTotal");
+  limit = all;
+#endif
+  return envNumber("TTYD_MEM_GUARD_RAM", limit);
+}
+
+unsigned leftMiB() { return sOn ? roomMiB() : computerRoomMiB(); }
+
+// room under this is low: iOS's figure is the app's own, Android's the system's (a twentieth of it, 256 MB at least);
+// a computer's: low_room.h
 unsigned lowRoomMiB() {
+  if (!sOn) {
+    return portmem::lowRoom(computerLimitMiB());
+  }
 #if defined(__APPLE__) && TARGET_OS_IPHONE
   return std::max(256u, sLimitMiB / 10);
 #else
@@ -444,21 +496,27 @@ void capForDevice() {
 // rule: nothing on screen pops or swaps). They wait for the next room change now, behind its
 // transition; what a step lets go of that isn't on screen (caches, pipelines, models not drawn) goes at once. Short
 // of half the low mark, or $TTYD_MEM_GUARD_NOW=1, they apply at once as before (the system ending the game is worse)
-int sPendingSteps = 0;      // bits: the steps whose settings wait (1 << step)
+int sPendingSteps = 0;      // bits: the steps whose settings wait (1 << step; kLines)
+bool sPendingLooks;         // a computer's looks alone asked for them: not needed once the room is back (pendingSteps)
 std::string sPendingMap;    // the room they wait to leave
 std::string sPendingWhy;
 
 bool visibleNow(unsigned room) {
   static const bool now = envNumber("TTYD_MEM_GUARD_NOW", 0) != 0;
   const char* map = portModGameMap();
-  return now || map == nullptr || map[0] == 0 || (room != 0 && room < lowRoomMiB() / 2) ||
+  return now || map == nullptr || map[0] == 0 || portmem::veryLow(room, lowRoomMiB()) ||
          portRemakeMoviePlaying() != 0 || seqGetSeq() != 2;
 }
 
-std::string applyStepSettings(int step) {
+// The picture at 480 lines comes with step 2; on a computer only once it is short in earnest (low_room.h's veryLow, an
+// allocation that failed, video memory that ran out), whatever step it is at then
+constexpr int kLines = 1;
+bool sLines; // asked for in this run
+
+std::string applyStepSettings(int steps) {
   std::string changed;
   PortSettings* ps = portSettings();
-  if (step == 1) {
+  if ((steps & (1 << 1)) != 0) {
     if (setForRun("supersample", 0)) {
       add(changed, "supersampling off");
     }
@@ -472,15 +530,14 @@ std::string applyStepSettings(int step) {
       setForRun("texture_pack_memory", 1);
       add(changed, "texture pack memory Low");
     }
-  } else if (sStep == 2) {
-    if (setForRun("texture_upscale", 0)) {
-      portTextureUpscaleSet(0);
-      add(changed, "texture upscaling off");
-    }
-    if (ps->resolution != 1) {
-      portSettingsSetForRun("resolution", "1");
-      add(changed, "the picture at 480 lines");
-    }
+  }
+  if ((steps & (1 << 2)) != 0 && setForRun("texture_upscale", 0)) {
+    portTextureUpscaleSet(0);
+    add(changed, "texture upscaling off");
+  }
+  if ((steps & kLines) != 0 && ps->resolution != 1) {
+    portSettingsSetForRun("resolution", "1");
+    add(changed, "the picture at 480 lines");
   }
   return changed;
 }
@@ -496,7 +553,8 @@ void applySettingsNow(std::string changed, const char* why) {
   card(nullptr, portTr("Memory running low: lighter graphics for this session"));
 }
 
-void stepDown(const char* why) {
+// looks: a computer's looks at the room ask for it, nothing failed yet
+void stepDown(const char* why, bool looks = false) {
   const Uint64 now = SDL_GetTicks();
   if (sLastStep != 0 && now - sLastStep < sStepGap) {
     return;
@@ -504,11 +562,18 @@ void stepDown(const char* why) {
   sLastStep = now;
   sStep++;
   std::string changed;
-  const bool atOnce = visibleNow(roomMiB());
+  const unsigned left = leftMiB();
+  const bool atOnce = visibleNow(left);
+  int steps = sStep <= 2 ? 1 << sStep : 0;
+  if (sStep >= 2 && !sLines && (sOn || !looks || portmem::veryLow(left, lowRoomMiB()))) {
+    sLines = true;
+    steps |= kLines;
+  }
   if (atOnce) {
-    changed = applyStepSettings(sStep);
-  } else if (sStep <= 2) {
-    sPendingSteps |= 1 << sStep;
+    changed = applyStepSettings(steps);
+  } else if (steps != 0) {
+    sPendingLooks = looks && (sPendingSteps == 0 || sPendingLooks);
+    sPendingSteps |= steps;
     const char* map = portModGameMap();
     sPendingMap = map != nullptr ? map : "";
     sPendingWhy = why;
@@ -526,8 +591,8 @@ void stepDown(const char* why) {
   AuroraFlushStaticTextureCaches();
   AuroraTrimPipelines();
   AuroraReduceGpuMemory(); // (the staging, upload buffers and heaps the GPU backend pooled: after the next submit)
-  portRemakeMemoryTrim(sStep);
-  const unsigned inUse = inUseMiB(), room = roomMiB();
+  portRemakeMemoryTrim(sOn || sLines ? sStep : 1); // (a computer: those textures only when short in earnest, as above)
+  const unsigned inUse = inUseMiB(), room = leftMiB();
   if (before > inUse) {
     std::printf("[memory] step %d let go of %u MB at once\n", sStep, before - inUse);
   }
@@ -550,22 +615,47 @@ void pendingSteps() {
   }
   const char* map = portModGameMap();
   const bool left = map == nullptr || sPendingMap != map;
-  if (!left && !visibleNow(roomMiB())) {
+  const unsigned room = leftMiB();
+  if (!left && !visibleNow(room)) {
     return;
   }
-  std::string changed;
-  for (int step = 1; step <= 2; step++) {
-    if ((sPendingSteps & (1 << step)) != 0) {
-      const std::string c = applyStepSettings(step);
-      if (!c.empty()) {
-        add(changed, c.c_str());
-      }
-    }
+  if (portmem::roomIsBack(!sOn && sPendingLooks, room, lowRoomMiB())) {
+    // (another program had it for a while: the player's graphics stay, and nothing is short any more)
+    std::printf("[memory] %u MB left again: the graphics stay as chosen\n", room);
+    std::fflush(stdout);
+    sLines = sLines && (sPendingSteps & kLines) == 0;
+    sPendingSteps = sStep = 0;
+    return;
   }
+  const std::string changed = applyStepSettings(sPendingSteps);
   sPendingSteps = 0;
   // (behind a room change's transition, the map still the old one, is the room change too)
   const bool changing = left || map == nullptr || map[0] == 0 || seqGetSeq() != 2;
   applySettingsNow(changed, changing ? "the room changed, a memory step's settings" : "little memory left");
+}
+
+// --- a computer ---
+
+bool sWatch;                       // the room left looked at while the game plays (not under $TTYD_FAST: a test's
+                                   // picture never depends on what else the machine does; not on a Linux handheld,
+                                   // which has a computer's figures and a phone's memory, its own preset set for it)
+std::atomic<int> sFailed{0};       // an allocation failed and went through once what is kept aside was let go
+std::atomic<int> sGaveUp{0};       // one that didn't (whoever asked may have caught it: the game goes on)
+int sFailAt = -1;                  // tests: $TTYD_MEM_GUARD_FAIL_AT
+
+void watchComputer(Uint64 now) {
+  static portmem::LowRoomWatch sLow;
+  sLastPoll = now;
+  if (seqGetSeq() != 2) {
+    return; // (nothing here would lighten the launcher, the title or a load's own moment)
+  }
+  sLooks++;
+  const unsigned room = computerRoomMiB(), low = lowRoomMiB();
+  if (sLow.look(room, low)) {
+    stepDown("little memory left", true);
+  } else if (room >= low) {
+    portmem::putAside(); // (what a failed allocation used, kept aside again)
+  }
 }
 
 void drawCards() {
@@ -695,6 +785,9 @@ const bool sAdded = [] {
 
 } // namespace
 
+// a line of another part's among the notes (English; shown in the player's language)
+extern "C" void portMemGuardSay(const char* text) { card(nullptr, portTr(text)); }
+
 // the memory now, for a flight mark: "1189 MB in use, 2186 MB left" (what is known of it)
 extern "C" const char* portMemGuardNowText(void) {
   static thread_local char text[64];
@@ -712,7 +805,21 @@ void remakeMark(const char* line) {
 
 extern "C" void portMemGuardStart(const char* userPath) {
   rtSetMarkHook(remakeMark); // (every device: a computer's flight record says it too)
+  portmem::start([] { sFailed++; },
+                 [] {
+                   portCrashSetMessage("out of memory: the system had none left to give"); // (the report's reason)
+                   portResumeLastWords();
+                   sGaveUp = 1;
+                 });
+  sFailAt = static_cast<int>(envNumber("TTYD_MEM_GUARD_FAIL_AT", 0));
   const char* env = SDL_getenv("TTYD_MEM_GUARD");
+  if (!MEM_GUARD_PHONE && (env == nullptr || env[0] == '\0')) {
+    const char* fast = SDL_getenv("TTYD_FAST");
+    sWatch = (fast == nullptr || fast[0] == '\0' || fast[0] == '0' || SDL_getenv("TTYD_MEM_GUARD_ROOM") != nullptr) &&
+             !portHandheld();
+    sStepGap = std::max<Uint64>(100, envNumber("TTYD_MEM_GUARD_GAP_MS", static_cast<unsigned>(kStepGapMs)));
+    sPollMs = std::min(kPollMs, sStepGap);
+  }
   sOn = env != nullptr && env[0] != '\0' ? env[0] != '0' : MEM_GUARD_PHONE;
   if (!sOn || userPath == nullptr || userPath[0] == '\0') {
     sOn = false;
@@ -777,8 +884,26 @@ extern "C" void portMemGuardFrame(void) {
       stepDown("out of video memory");
     }
   }
+  if (sFailed.exchange(0) != 0) {
+    std::printf("[memory] an allocation failed: the memory kept aside let go, tried again\n");
+    sLastStep = 0; // (now, whenever the last step was)
+    stepDown("an allocation failed");
+  }
+  if (sGaveUp.exchange(0) != 0) {
+    portCrashSetMessage(""); // (whoever asked for it does without: no reason of a later crash's)
+    stepDown("an allocation failed, nothing kept aside");
+  }
+  if (sFailAt > 0 && seqGetSeq() == 2 && --sFailAt == 0) {
+    std::printf("[memory] test: an allocation no computer has the memory for\n");
+    std::fflush(stdout);
+    static_cast<char*>(::operator new(size_t(1) << 46))[0] = 1; // (std::bad_alloc that nobody catches)
+  }
   if (!sOn) {
-    return; // (a computer: the note above only, drawCards' poster)
+    pendingSteps(); // (a step's settings waiting for the room change: they never came on a computer)
+    if (const Uint64 now = SDL_GetTicks(); sWatch && now - sLastPoll >= sPollMs) {
+      watchComputer(now);
+    }
+    return; // (a computer: no record and no caps by the device's memory)
   }
   sFrames++;
   notePeak(inUseMiB());
