@@ -234,8 +234,11 @@ static const Pipe* pipeOf(const char* map, const char* bero) {
 int portRemakePipeAt(const char* bero, float at[3]) {
     static char sMap[16];
     static s32 sLoad;
-    static float sAt[3];
-    static int sLinked;
+    static struct { /* (a pipe's place, found on its room's first visit) */
+        int known; /* 0 not yet, else 1, 2 with the remake linked then */
+        int linked;
+        float at[3];
+    } sSpot[PIPES];
     const Pipe* p = gp != NULL ? pipeOf(gp->currentMapName, bero) : NULL;
     if (p == NULL) {
         return portRemakeShortcutAt(bero, at); /* (not the pipe room's: a two-way shortcut's, remake_maps_pc.c) */
@@ -250,13 +253,21 @@ int portRemakePipeAt(const char* bero, float at[3]) {
     if (strcmp(sMap, p->map) != 0 || (gp->mapEventId != 0 && gp->mapEventId != sLoad)) {
         snprintf(sMap, sizeof(sMap), "%s", p->map);
         sLoad = gp->mapEventId;
-        /* (Twilight Town's always our own: where the remake has it, the GameCube's pots stand against its left side) */
-        sLinked = p->number != 4 && linkedSpot(p->map, sAt);
-        printf("[remake] %s: the pipe's place is %s\n", sMap, sLinked ? "the linked remake's" : "our own");
+        /* (kept for the session: right after linking the rooms' fits are still being made, so Rogueport's plaza had
+           the pipe in our own place on the first visit and in the remake's on the next. Looked for again when the
+           remake was linked or unlinked since.
+           Twilight Town's always our own: where the remake has it, the GameCube's pots stand against its left side) */
+        const int with = rtRemakeVersion() == RT_REMAKE_SUPPORTED ? 2 : 1;
+        if (sSpot[p - kPipes].known != with) {
+            sSpot[p - kPipes].known = with;
+            sSpot[p - kPipes].linked = p->number != 4 && linkedSpot(p->map, sSpot[p - kPipes].at);
+        }
+        printf("[remake] %s: the pipe's place is %s\n", sMap,
+               sSpot[p - kPipes].linked ? "the linked remake's" : "our own");
         portLogFlushSoon();
     }
-    if (sLinked) {
-        memcpy(at, sAt, sizeof(sAt));
+    if (sSpot[p - kPipes].linked) {
+        memcpy(at, sSpot[p - kPipes].at, sizeof(sSpot[0].at));
     }
     return 1;
 }

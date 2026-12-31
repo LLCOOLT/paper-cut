@@ -5,10 +5,12 @@
 
 #include "port/audio_mix.h"
 #include "port/bg_write.h"
+#include "port/file_pc.h"
 #include "port/labs.h"
 #include "port/menu_tap.h"
 #include "port/nx_audio.h"
 #include "port/nx_sound_archive.h"
+#include "port/play_as_voice.h"
 #include "port/practice.h"
 #include "port/remake_music.h"
 #include "port/remake_elf.h"
@@ -231,7 +233,7 @@ static void quietRead(void) {
     int i, n = portPsndSfxCount();
     sQuietRead = 1;
     snprintf(path, sizeof(path), "%s/%s", portPracticeUserDir(), LEVELS_FILE);
-    f = fopen(path, "r");
+    f = portFopen(path, "r");
     if (f != NULL) { /* "NAME dB" */
         while (fgets(line, sizeof(line), f) != NULL) {
             char nm[96];
@@ -250,7 +252,7 @@ static void quietRead(void) {
         fclose(f);
     }
     quietPath(path, sizeof(path));
-    f = fopen(path, "r");
+    f = portFopen(path, "r");
     if (f == NULL) {
         return;
     }
@@ -1480,7 +1482,20 @@ void portRemakeSfxArm(int slot, unsigned serial, const char* name, int index) {
     sSlot[slot].layers = 0;
     sSlot[slot].started = 0;
     UNLOCK();
-    if (name == NULL || name[0] == '\0' || index < 0 || index >= LIST || !portRemakeSfxActive()) {
+    if (name == NULL || name[0] == '\0' || index < 0 || index >= LIST) {
+        return;
+    }
+    if (portPlayAsVoiceNameless(name)) { /* (the remake's sounds on or not: the game's runs silent) */
+        LOCK();
+        if (sSlot[slot].serial == serial) {
+            sSlot[slot].silent = 1;
+        }
+        UNLOCK();
+        printf("[voice] %s muted (chapter 4: Mario has no name or body, slot %d)\n", name, slot);
+        portLogFlushSoon();
+        return;
+    }
+    if (!portRemakeSfxActive()) {
         return;
     }
     why[0] = '\0';

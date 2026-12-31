@@ -49,6 +49,11 @@ void portRemakeTierPlan(int tier, int phone, PortRemakeTierPlan* out);
  * lighter or off draws as Light, 480 lines): 0 keeps the screen's own. A resolution picked by hand (> 0) always
  * stays. */
 float portRemakePhoneResolution(int resolution, int tier, int thermalStep, float windowLines, int roomLight);
+/* The same without the remake rooms, for a window of width x height pixels: Auto draws at most 720 lines on a phone (600
+ * while hot) and 960 on a tablet's or a foldable's squarer screen (720 hot), about 1.2 million pixels either way. */
+float portPhoneResolution(int resolution, int thermalStep, float width, float height);
+/* remake_perf.cpp: 1 when a phone's or tablet's window has other pixels than its resolution was worked out for */
+int portPhoneScreenChanged(void);
 const char* portRemakeTierName(int tier);
 
 #ifdef __cplusplus

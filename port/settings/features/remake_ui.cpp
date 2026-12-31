@@ -10,6 +10,7 @@
 // registered next to the remake's icons (below the player's packs and mods, above HD textures) at game start, or
 // once made, at a quiet frame. The folder is the player's: no export, no upload.
 #include "../hd/hd_core.h"
+#include "../hd/remake_set_sync.h"
 #include "../hd/remake_tex.h"
 #include "../hd/remake_ui.h"
 #include "../file_util.h"
@@ -381,6 +382,12 @@ void launchJob() {
     }
     // (many pieces that couldn't be written, a full disk: not whole, gone on with at the next start)
     const bool whole = sJob.result.made > 0 && sJob.result.failed <= std::max(8, sJob.result.made / 10);
+    if (whole && !sJob.stop) { // (on the disk itself before it is called ready: remake_set_sync.h)
+      rtex::setOnDisk(u8path(dir), [](int) {
+        rmauto::workerBreath();
+        return !sJob.stop.load();
+      });
+    }
     const int phase = sJob.stop ? kCancelled : whole ? kDone : kFailed;
     if (phase == kDone) {
       std::error_code ec2;

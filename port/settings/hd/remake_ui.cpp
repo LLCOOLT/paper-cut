@@ -1716,34 +1716,36 @@ bool materialColour(const uint8_t* d, size_t size, const char* material, const c
   // FRES (version 9/10): each material ("FMAT") has its name at +8, its shader parameters at +0x50 (0x20 each: the
   // name at +8, type, size and offset into the values at +0x10), their dictionary at +0x58 (count at +4) and their
   // values at +0x60; a name is a 16-bit length and the letters
-  auto u64 = [&](size_t o) -> uint64_t {
+  // (never a place + a length: a damaged offset near the top of 64 bits wraps round to a small one)
+  auto in = [size](uint64_t o, uint64_t n) { return n <= size && o <= size - n; };
+  auto u64 = [&](uint64_t o) -> uint64_t {
     uint64_t v = 0;
-    if (o + 8 <= size) {
+    if (in(o, 8)) {
       std::memcpy(&v, d + o, 8);
     }
     return v;
   };
   auto named = [&](uint64_t o, const char* want) {
     const size_t n = std::strlen(want);
-    return o + 2 + n <= size && size_t(d[o] | (d[o + 1] << 8)) == n && std::memcmp(d + o + 2, want, n) == 0;
+    return in(o, 2 + n) && size_t(d[o] | (d[o + 1] << 8)) == n && std::memcmp(d + o + 2, want, n) == 0;
   };
   for (size_t m = 0; m + 0x68 <= size; m += 8) {
     if (std::memcmp(d + m, "FMAT", 4) != 0 || !named(u64(m + 8), material)) {
       continue;
     }
     const uint64_t params = u64(m + 0x50), dict = u64(m + 0x58), values = u64(m + 0x60);
-    if (dict + 8 > size) {
+    if (!in(dict, 8)) {
       return false;
     }
     uint32_t count = 0;
     std::memcpy(&count, d + dict + 4, 4);
     for (uint32_t i = 0; i < count && i < 256; i++) {
       const uint64_t e = params + uint64_t(i) * 0x20;
-      if (e + 0x14 > size || !named(u64(e + 8), param)) {
+      if (!in(e, 0x14) || !named(u64(e + 8), param)) {
         continue;
       }
       const unsigned bytes = d[e + 0x11], at = unsigned(d[e + 0x12] | (d[e + 0x13] << 8));
-      if (bytes < 12 || values + at + 12 > size) {
+      if (bytes < 12 || !in(values, uint64_t(at) + 12)) {
         return false;
       }
       for (int c = 0; c < 3; c++) {

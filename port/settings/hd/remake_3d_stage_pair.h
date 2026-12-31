@@ -41,7 +41,7 @@ struct StageElf {
 
   template <class T> T at(uint64_t o) const {
     T v{};
-    if (o + sizeof(T) <= d.size()) {
+    if (sizeof(T) <= d.size() && o <= d.size() - sizeof(T)) { // (never o + n: a damaged offset wraps round)
       std::memcpy(&v, d.data() + o, sizeof(T));
     }
     return v;
@@ -70,6 +70,9 @@ struct StageElf {
       s.size = at<uint64_t>(h + 32);
       s.link = at<uint32_t>(h + 40);
       s.info = at<uint32_t>(h + 44);
+      if (s.type != 8 && (s.off > d.size() || s.size > d.size() - s.off)) {
+        return false; // (not in the file: cut off, or a wrong number in it; 8: a section with no bytes)
+      }
       secs.push_back(s);
     }
     if (shstrndx >= secs.size()) {

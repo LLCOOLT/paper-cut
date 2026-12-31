@@ -89,6 +89,22 @@ float portRemakePhoneResolution(int resolution, int tier, int thermalStep, float
     return cap;
 }
 
+float portPhoneResolution(int resolution, int thermalStep, float width, float height) {
+    /* A 2400x1080 phone drew its screen's own 1080 lines, 2.25 times the pixels of 720, for a game made for 480: it ran
+     * hot and under 60 frames a second at the defaults. A tablet has fewer columns to a line and is looked at larger. */
+    const float shorter = width < height ? width : height, longer = width < height ? height : width;
+    const float lines = width < height ? width * 0.75f : height; /* (upright, the 4:3 picture's own) */
+    const int square = longer < 1.65f * shorter;
+    float cap = square ? 2.0f : 1.5f;
+    if (resolution > 0) {
+        return (float)resolution; /* picked by hand */
+    }
+    if (thermalStep >= PORT_THERMAL_STEP_LIGHTER) {
+        cap = square ? 1.5f : 1.25f;
+    }
+    return lines <= 0.0f || cap * 480.0f >= lines ? 0.0f : cap; /* (0: the screen's own) */
+}
+
 const char* portRemakeTierName(int tier) {
     return tier <= PORT_REMAKE_HIGH ? "High" : tier == PORT_REMAKE_BALANCED ? "Balanced" : "Light";
 }

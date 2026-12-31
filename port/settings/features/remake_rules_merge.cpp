@@ -206,36 +206,36 @@ const bool sAdded = [] {
 // a rule new since 0.7.0 (settings_new071.h)
 bool isNew(const char* key) { return newSince(key, From::k070); }
 
-// how many of the rules a file from before 0.7.1 had aren't on (Story's bigger bag counts: its rules are on too)
-int oldRulesOff() {
-  int off = 0;
-  auto count = [&off](const Rule* r, int n) {
-    for (int i = 0; i < n; i++) {
-      const int* v = portSettingsFind(r[i].key);
-      if (v != nullptr && !isNew(r[i].key)) {
-        off += std::strcmp(r[i].key, "bigger_bag") == 0 ? *v == 0 : !isOn(r[i], *v);
+// a category whose every rule from before 0.7.1 is on, as its switch leaves them
+bool oldRulesOn(const Category& c) {
+  int old = 0;
+  for (int i = 0; i < c.count; i++) {
+    const int* v = portSettingsFind(c.rules[i].key);
+    if (v != nullptr && !isNew(c.rules[i].key)) {
+      if (!isOn(c.rules[i], *v)) {
+        return false;
       }
+      old++;
     }
-  };
-  for (const Category& c : kCats) {
-    count(c.rules, c.count);
   }
-  count(kOwn, int(sizeof(kOwn) / sizeof(kOwn[0])));
-  return off;
+  return old > 0;
 }
 
 } // namespace
 
+// (by category: one on under Custom had its new rules left off, while its switch read On, as most of them were)
 bool portRemakeRulesAddNew() {
-  if (oldRulesOff() != 0) {
-    return false;
-  }
   int added = 0;
-  for (const NewSetting& n : kNew071) {
-    int* v = n.rule ? portSettingsFind(n.key) : nullptr;
-    if (v != nullptr && *v == 0) {
-      *v = 1;
-      added++;
+  for (const Category& c : kCats) {
+    if (!oldRulesOn(c)) {
+      continue;
+    }
+    for (int i = 0; i < c.count; i++) {
+      int* v = isNew(c.rules[i].key) ? portSettingsFind(c.rules[i].key) : nullptr;
+      if (v != nullptr && !isOn(c.rules[i], *v)) {
+        *v = c.rules[i].on;
+        added++;
+      }
     }
   }
   if (added > 0) {
@@ -245,14 +245,17 @@ bool portRemakeRulesAddNew() {
   return added > 0;
 }
 
-// settings_aurora.c's portSettingsLoad, once settings.txt is read. A file whose Remake rules were on (every other
-// change on, the Remake and Story setups' among them) has the ones added since on too, once, so the row still reads On
-// rather than Custom: at the first start of 0.7.1 (kMark071), after 0.7.0 or a playtest of 0.7.1. (On a playtest's
+// settings_aurora.c's portSettingsLoad, once settings.txt is read. A file with a category of the Remake rules on
+// (every other change of it, the Remake and Story setups' among them) has the ones added since on too, once, so the row
+// still reads On rather than Custom: at the first start of 0.7.1 (kMark071), after 0.7.0 or a playtest of 0.7.1. (On a playtest's
 // file, a new rule off with every other one on is no player's choice: no row shows them, their category's switch turns
 // all of its changes off together. It is one the playtest hadn't, or 0.7.0's Story, which the playtest left without.)
 extern "C" void portRemakeRulesCarryOver(void) {
   (void)portSettingsUpgradeOnce("remake_rules_071", portSettingsFileFound()); // (the playtests' mark: fileFrom)
-  if (portSettingsUpgradeOnce(kMark071, portSettingsFileFound())) {
+  const bool from070 = portSettingsUpgradeOnce(kMark071, portSettingsFileFound()) != 0;
+  // (0.7.1's own step asked for every rule on, not a category's: its files once more, at the first start of 0.7.2)
+  const bool from071 = portSettingsUpgradeOnce(kMark072, portSettingsFileFound()) != 0;
+  if (from070 || from071) {
     (void)portRemakeRulesAddNew();
   }
   // (a file with a line for it: on, chosen or kept while it was off by default. No line: told by the menus)

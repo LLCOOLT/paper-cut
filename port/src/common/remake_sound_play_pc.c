@@ -12,6 +12,7 @@
  * - Events: a sound's triggers move the volume or the low-pass of whole groups while it plays or for a set time. Which
  *   groups is written with the groups: the action sets each one names. */
 #include "remake_sound_play.h"
+#include "port/file_pc.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -549,7 +550,7 @@ int rspTopCount(void) {
 
 int rspWrite(const char* path, const char* key) {
     char head[96];
-    FILE* f = fopen(path, "wb");
+    FILE* f = portFopen(path, "wb");
     int i, ok;
     if (f == NULL) {
         return 0;
@@ -566,7 +567,7 @@ int rspWrite(const char* path, const char* key) {
         ok = 0;
     }
     if (!ok) {
-        remove(path);
+        portRemove(path);
     }
     return ok;
 }
@@ -646,7 +647,7 @@ int rspRead(const char* path, const char* key) {
     FILE* f;
     int i, ok;
     rspClear();
-    if ((f = fopen(path, "rb")) == NULL) {
+    if ((f = portFopen(path, "rb")) == NULL) {
         return 0;
     }
     memset(want, 0, sizeof(want));

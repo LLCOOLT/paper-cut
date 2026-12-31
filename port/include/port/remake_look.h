@@ -44,6 +44,11 @@ const char* portRemakeLookWhyLocked(const int* value);
 /* any of the remake look on, for this run (the player's, or a test's) */
 int portRemakeLookOn(void);
 
+/* the graphics driver crashed on the remake look (worker_pipelines.cpp's guard, at the start): how many of its pipelines.
+ * With any, the whole look is off (the menus too: their title and theatre draw with the same kind), said once, until
+ * the player changes one of the three rows or the build, GPU or driver is another. The rows keep their values */
+void portRemakeLookDriverCrashed(int pipelines);
+
 /* the parts the readers ask per draw (port/src/common/remake_parts_pc.c, both backends) */
 enum {
     PORT_RM_PEOPLE,  /* Mario, partners, NPCs (remake_3d.cpp portRemake3dCharDraw, a row not an object's) */

@@ -7,7 +7,7 @@
 #include "port/remake_names.h"
 #include "port/remake_elf.h"
 #include "port/practice.h"
-#include "port/file_pc.h" /* (portCloseWritten) */
+#include "port/file_pc.h" /* (portFopen, portCloseWritten) */
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -473,7 +473,7 @@ static char sMadeFor[1024];     /* the folder this run's names are from */
 /* (lock held) */
 static int readCache(const char* path) {
     char want[96], line[1100];
-    FILE* f = fopen(path, "rb");
+    FILE* f = portFopen(path, "rb");
     int ok = 0;
     if (f == NULL) {
         return 0;
@@ -525,7 +525,7 @@ static void writeCache(const char* path, int listed) {
     FILE* f;
     unsigned i;
     snprintf(tmp, sizeof(tmp), "%s.tmp", path);
-    f = fopen(tmp, "wb");
+    f = portFopen(tmp, "wb");
     if (f == NULL) {
         return;
     }
@@ -537,11 +537,11 @@ static void writeCache(const char* path, int listed) {
         }
     }
     if (!portCloseWritten(f)) {
-        remove(tmp); /* (a full disk: the cache written before stays) */
+        portRemove(tmp); /* (a full disk: the cache written before stays) */
         return;
     }
-    remove(path);
-    rename(tmp, path);
+    portRemove(path);
+    portRename(tmp, path);
 }
 
 /* the player's files the names are read from (paths inside the remake's RomFS) */
@@ -556,7 +556,7 @@ static void dropMadeWithout(const char* userDir) {
     size_t i;
     for (i = 0; i < sizeof(kMade) / sizeof(kMade[0]); i++) {
         snprintf(path, sizeof(path), "%s/%s", userDir != NULL && userDir[0] != '\0' ? userDir : ".", kMade[i]);
-        if (remove(path) == 0) {
+        if (portRemove(path) == 0) {
             printf("[rmnames] %s was made without the names: made again\n", kMade[i]);
         }
     }
@@ -582,7 +582,7 @@ int rtNamesLoad(const char* userDir) {
     }
     if (!ok && sCacheKeys > 0 && sCacheNames * 4 < sCacheKeys * 3) {
         dropMadeWithout(userDir);
-        remove(path); /* (once: the names made next are written with what they are from) */
+        portRemove(path); /* (once: the names made next are written with what they are from) */
     }
     fflush(stdout);
     if (ok) {

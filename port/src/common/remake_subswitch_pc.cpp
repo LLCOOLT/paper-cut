@@ -11,7 +11,7 @@
 // here; the names this file looks for are all in kName, as keys.
 #include "port/remake_subparams.h"
 #include "port/practice.h"
-#include "port/file_pc.h" // (portCloseWritten)
+#include "port/file_pc.h" // (portFopen, portCloseWritten)
 #include "port/remake_elf.h"
 #include "port/remake_names.h"
 #include "port/remake_script.h"
@@ -233,7 +233,7 @@ std::string cachePath() {
 
 bool cacheRead(const std::string& key, Table& t) {
     const std::string path = cachePath();
-    FILE* f = path.empty() ? nullptr : std::fopen(path.c_str(), "rb");
+    FILE* f = path.empty() ? nullptr : portFopen(path.c_str(), "rb");
     if (f == nullptr) {
         return false;
     }
@@ -279,7 +279,7 @@ void cacheWrite(const std::string& key, const Table& t) {
         return;
     }
     const std::string tmp = path + ".tmp";
-    FILE* f = std::fopen(tmp.c_str(), "wb");
+    FILE* f = portFopen(tmp.c_str(), "wb");
     if (f == nullptr) {
         return;
     }
@@ -289,11 +289,11 @@ void cacheWrite(const std::string& key, const Table& t) {
                      double(r.ms), double(r.at), double(r.callAt), r.record.c_str());
     }
     if (!portCloseWritten(f)) {
-        std::remove(tmp.c_str()); // (a full disk: the cache written before stays)
+        portRemove(tmp.c_str()); // (a full disk: the cache written before stays)
         return;
     }
-    std::remove(path.c_str());
-    std::rename(tmp.c_str(), path.c_str());
+    portRemove(path.c_str());
+    portRename(tmp.c_str(), path.c_str());
 }
 
 bool isWait(const char* act, bool* frames) {

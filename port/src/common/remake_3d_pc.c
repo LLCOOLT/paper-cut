@@ -21,6 +21,7 @@
 #include "port/battlex.h" /* PORT_ITEM_TABLE_SIZE */
 #include "port/bros_attacks.h"
 #include "port/cosmetics.h"
+#include "port/gold_look.h"
 #include "port/costume.h"
 #include "port/duo.h"
 #include "port/luigi.h"
@@ -214,6 +215,13 @@ static int poseColours(const AnimationPoseData* pd, int* rgb) {
     (void)rgb;
     return 0;
 #endif
+}
+
+/* the pose wears the Shadow look (port/gold_look.h); Play as: the pick's own pose, drawn in Mario's place */
+int portRemakePoseInShadow(int poseId) {
+    int rgb[REMAKE_TINT_SLOTS];
+    const AnimationPoseData* pd = animPoseGetAnimBaseDataPtr(portLuigiDrawnPose(poseId));
+    return pd != NULL && poseColours(pd, rgb) == 1 && rgb[PORT_GOLD_SLOT] >= PORT_SHADOW_PICK;
 }
 
 /* the row's file for the pose's model: Vivian as an enemy (the Shadow Sirens' fights, before she joins) is the
@@ -1827,6 +1835,22 @@ void portRemakeIconPicksApply(const char* const* items, int count, unsigned on) 
                 itemDataTable[k].icon_id = (u16)(PORT_ICON_REMAKE_PICK_BASE + i);
                 break;
             }
+        }
+    }
+}
+
+/* a state put back: the item table is the state's, what is kept here isn't. Each item's icon as the set has it now */
+void portRemakeIconPicksStateLoaded(void) {
+    int i, k;
+    for (k = 1; k < PORT_ITEM_TABLE_SIZE; k++) {
+        const unsigned pick = (unsigned)itemDataTable[k].icon_id - PORT_ICON_REMAKE_PICK_BASE;
+        if (pick < PORT_ICON_REMAKE_PICK_COUNT && sPickKnown[pick]) {
+            itemDataTable[k].icon_id = sPickOwn[pick];
+        }
+    }
+    for (i = 0; i < PORT_ICON_REMAKE_PICK_COUNT; i++) {
+        if (sPickItem[i] > 0) {
+            itemDataTable[sPickItem[i]].icon_id = (u16)(PORT_ICON_REMAKE_PICK_BASE + i);
         }
     }
 }

@@ -1,6 +1,7 @@
 /* Grey copies of a GameCube-made fighter's pictures and colours (port/unit_grey.h): made as he first shows each, kept
  * for the fight, each with a texture object of its own so Aurora finds it at once the next time */
 #include "port/unit_grey.h"
+#include "port/cosmetics.h"
 #include "port/remake_unit_look.h"
 #include "port/remake_unit_look_math.h"
 
@@ -99,7 +100,7 @@ static void say(const char* what, int w, int h, int fmt) {
 }
 
 GXTexObj* portUnitGreyObj(GXTexObj* obj) {
-    const void* data;
+    const void *data, *worn;
     Grey* g;
     int w, h, fmt, wrap, made;
     size_t size;
@@ -110,6 +111,13 @@ GXTexObj* portUnitGreyObj(GXTexObj* obj) {
     h = GXGetTexObjHeight(obj);
     fmt = (int)GXGetTexObjFmt(obj);
     wrap = (int)GXGetTexObjWrapS(obj) << 4 | (int)GXGetTexObjWrapT(obj);
+    /* (in the Wardrobe's colours: Aurora lays them over the game's own texels by their address, so a copy of those would
+       be the character without them) */
+    worn = portCosmeticsTexPixels(data, &w, &h);
+    if (worn != NULL) {
+        data = worn;
+        fmt = GX_TF_RGBA8_PC;
+    }
     if (fmt == GX_TF_CMPR) {
         size = (size_t)((w + 7) / 8) * ((h + 7) / 8) * 32;
     } else if (fmt == GX_TF_RGBA8) {
@@ -136,14 +144,14 @@ GXTexObj* portUnitGreyObj(GXTexObj* obj) {
             rulGrey16(g->out, size, fmt == GX_TF_RGB5A3);
         }
         /* (the first level alone: how many more the original holds isn't told) */
-        if (GXGetTexObjMipMap(obj)) {
+        if (worn != NULL || GXGetTexObjMipMap(obj)) {
             GXInitTexObj(&g->obj, g->out, (u16)w, (u16)h, (GXTexFmt)fmt, GXGetTexObjWrapS(obj), GXGetTexObjWrapT(obj),
                          GX_FALSE);
         } else {
             g->obj = *obj;
             GXInitTexObjData(&g->obj, g->out);
         }
-        say("picture", w, h, fmt);
+        say(worn != NULL ? "picture in the Wardrobe's colours" : "picture", w, h, fmt);
     }
     return &g->obj;
 }

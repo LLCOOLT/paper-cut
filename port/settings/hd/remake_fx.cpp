@@ -7,6 +7,7 @@
 // copied. Names and numbers only in the repository.
 #include "port/bg_write.h" // (portLogFlushSoon: the log macros)
 #include "remake_fx.h"
+#include "hd_path.h"
 
 #include "remake_tex.h"
 
@@ -53,7 +54,7 @@ extern "C" {
 #include "../../../include/driver/camdrv.h" // the 3D camera's eye: the light shafts slide as it travels
 }
 
-namespace fs = std::filesystem;
+namespace fs = hdfs; // (paths as UTF-8: hd_path.h)
 
 namespace {
 
@@ -159,7 +160,10 @@ std::vector<SetRec> loadSetRecs() {
   for (uint32_t i = 0; i < shnum; i++) {
     const uint8_t* s = &d[shoff + uint64_t(i) * shentsize];
     sh[i] = {rd32(s + 4), rd32(s + 0x28), rd32(s + 0x2C), rd64(s + 0x18), rd64(s + 0x20)};
-    if (sh[i].type != 8 && (sh[i].off > n || sh[i].size > n - sh[i].off)) { // (8: NOBITS)
+    if (sh[i].type == 8) {
+      sh[i].off = sh[i].size = 0; // (NOBITS: nothing of it is in the file)
+    }
+    if (sh[i].off > n || sh[i].size > n - sh[i].off) {
       return bad();
     }
   }
@@ -190,7 +194,7 @@ std::vector<SetRec> loadSetRecs() {
       if (rtNameEq("#hf395c34e3ce1b763", name)) {
         dataSec = int(shndx);
         dataOff = val;
-      } else if (rtNameEq("#h21775818352c1d0e", name) && val + 4 <= sh[shndx].size) {
+      } else if (rtNameEq("#h21775818352c1d0e", name) && sh[shndx].size >= 4 && val <= sh[shndx].size - 4) {
         count = rd32(&d[sh[shndx].off + val]);
       }
     }

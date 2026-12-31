@@ -83,16 +83,21 @@ float sTheatreBake = -1.0f; // the next draw's bake blend mix (portRemake3dTheat
 }
 
 // (the level-up plates' fade: only over a remake battle stage, the remake rooms on; with them off the plates draw as
-// the remake look always drew them. The log tells each quarter of a fade)
+// the remake look always drew them. The log tells each quarter once a level-up: the three plates are asked in turn each
+// frame, the lit one apart from the others)
 void portRemake3dTheatreNextBake(float mix) {
   if (!portRemake3dRoomActive()) {
     return;
   }
   sTheatreBake = mix;
-  static int told = -1;
-  const int q = int(std::clamp(mix, 0.0f, 1.0f) * 4.0f);
-  if (q != told) {
-    told = q;
+  static unsigned told = 0, last = 0;
+  const unsigned now = drawFrame(), q = 1u << int(std::clamp(mix, 0.0f, 1.0f) * 4.0f);
+  if (now - last > 120) {
+    told = 0; // (another level-up)
+  }
+  last = now;
+  if ((told & q) == 0) {
+    told |= q;
     RLOG("plate bake fade: mix %.2f", double(mix));
   }
 }

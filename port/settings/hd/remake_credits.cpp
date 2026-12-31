@@ -21,6 +21,7 @@
 // $TTYD_REMAKE_GC_CREDITS=1: none of it (the empty stage with the GameCube's caption and names, as before).
 // $TTYD_REMAKE_GC_CREDIT_NAMES=1: the remake's pictures, but the GameCube's names.
 #include "remake_font.h"
+#include "hd_path.h"
 #include "remake_tex.h"
 #include "remake_ui.h" // uiName: the remake's names are keys here
 
@@ -49,7 +50,7 @@
 
 namespace {
 
-namespace fs = std::filesystem;
+namespace fs = hdfs; // (paths as UTF-8: hd_path.h)
 
 constexpr const char* kSnapFile = "ui/demo/#hb2e4589a50db5d1d.bfres.zst";
 constexpr const char* kBgFile = "ui/demo/#h666b474235deaa26.bfres.zst";

@@ -27,6 +27,16 @@ inline std::filesystem::path setPath(const std::string& s) {
   return std::filesystem::path(std::u8string(s.begin(), s.end()));
 }
 
+// a name as UTF-8 (string() is in the system's code page on Windows, and throws for a letter it hasn't)
+inline std::string nameOf(const std::filesystem::path& p) {
+  try {
+    const std::u8string s = p.filename().u8string();
+    return std::string(s.begin(), s.end());
+  } catch (const std::system_error&) {
+    return {};
+  }
+}
+
 inline std::string firstLine(const std::string& s) { return s.substr(0, s.find_first_of("\r\n")); }
 
 // the newest set under root named prefix + version that a version before current made whole, not older than oldest
@@ -80,7 +90,7 @@ inline void dropOlderSets(const std::string& root, std::vector<std::string> pref
     std::error_code ec;
     std::vector<fs::path> gone;
     for (fs::directory_iterator it(setPath(root), ec), end; !ec && it != end; it.increment(ec)) {
-      const std::string name = it->path().filename().string();
+      const std::string name = nameOf(it->path());
       std::error_code dirEc;
       for (const std::string& p : prefixes) {
         if (name.rfind(p, 0) == 0 && name != p + std::to_string(current) && it->is_directory(dirEc)) {
@@ -92,7 +102,7 @@ inline void dropOlderSets(const std::string& root, std::vector<std::string> pref
       std::error_code rm;
       fs::remove(p / "ready.txt", rm);
       fs::remove_all(p, rm);
-      std::printf("[%s] an older version's set removed: %s\n", tag.c_str(), p.filename().string().c_str());
+      std::printf("[%s] an older version's set removed: %s\n", tag.c_str(), nameOf(p).c_str());
       std::fflush(stdout);
     }
   }).detach();

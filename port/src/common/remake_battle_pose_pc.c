@@ -6,7 +6,8 @@
  *   Swoopers' ceiling tables (Swooper, Swampire, Swoopula): walk / run name BSA_W_1 / BSA_R_1 (CYU_) for the stand
  *   Bulky Bob-omb's and Bob-ulk's last fuse table (3): walk / run W_1 / R_1 for the stand
  *   Magnus von Grapple 1 and 2.0 and their fists, armed and not: run MGN_W_1 / MGN_W_3 for the stand
- *   Mario: a successful guard (31) M_B_2 for M_B_1; hurt type 35 M_D_1 for M_V_2
+ *   Mario: a successful guard (31) M_B_2 for M_B_1. (The remake leaves out his hurt type 35, a harmless status: the
+ *   GameCube's M_V_2 stays, not the remake's fallback, a hit: portRemakeBattlePose)
  *   the Shadow Queen's hands: sleep / stop KRT_Z_1 for the stand; the Shadow Queen talks in KRT_S_1 (not KRT_T_1)
  *   Spike Top and Dark Spike Top: pose 41 R_1 for the stand
  * (Tools: the anim writer's scratch rnpc/pairs.py and check.py; REMAKE_ANIM_AUDIT.md.)
@@ -104,6 +105,11 @@ static const struct {
     {"btl_un_vivian", 0x0a7aee96u, "#h110ce1d82618e6a2"},                                  /* pose_table */
     {"btl_un_yamitogedaruma", 0x5e1d052du, "#h55eb3dbcacfa4a6f"},                      /* pose_table */
     {"btl_un_yamitogedaruma", 0xbd543d80u, "#h7a7b52a78d7375df"},                 /* pose_table_turn */
+    /* Prince Mush (prince_mush_aurora.c): Paper Cut's own tables for him, one a stance, answered by the remake's */
+    {"pc_un_mush", 0xdac15edbu, "#h15b7ecdc533e6e07"}, /* hopping */
+    {"pc_un_mush", 0x2afd57d6u, "#he02d49ab0dbb25ad"}, /* side-stepping */
+    {"pc_un_mush", 0x7264c4d2u, "#hd86d0e8fc50efe04"}, /* his guard up */
+    {"pc_un_mush", 0x4130ed43u, "#h85938183bbf74e5d"}, /* off balance */
 };
 #define PAIRS ((int)(sizeof(kPairs) / sizeof(kPairs[0])))
 
@@ -398,7 +404,8 @@ static int tableFor(const BattleUnitPart* part) {
             k = tableNamed(rtNameOf(kPairs[i].table));
         }
     }
-    if (k >= 0) { /* the guard: at least half agree */
+    if (k >= 0 && strcmp(kp->partName, "pc_un_mush") != 0) {
+        /* the guard: at least half agree (Prince Mush's are ours: his disc model has five animations for them all) */
         const PoseTableEntry* p;
         for (p = firstEntry(gc); p != NULL; p = nextEntry(p), n++) {
             const char* r = entryOf(&sTables[k], remakeId(p->poseType));
@@ -457,6 +464,16 @@ static const char* gcAnswer(const PoseTableEntry* p, int type, int alt) {
         }
     }
     return NULL;
+}
+
+/* whether the GameCube table names the type itself (not its fallback) */
+static int gcNames(const PoseTableEntry* p, int type) {
+    for (p = firstEntry(p); p != NULL; p = nextEntry(p)) {
+        if (p->poseType == type) {
+            return 1;
+        }
+    }
+    return 0;
 }
 
 /* one of the remake's own names: an alias ("*" first) or a clip "N_WaitA1" (not a GameCube one such as Bobbery's
@@ -534,6 +551,13 @@ const char* portRemakeBattlePose(struct BattleUnitPart* part, int type) {
             continue;
         }
         if (name[0] == '\0') {
+            return NULL;
+        }
+        if (type > BTL_POSE_NORMAL && type < BTL_POSE_WALK && t->e[i].id != rtype && gcNames(part->poseTable, type)) {
+            /* a hurt type the remake's table leaves out and the GameCube's names: the event asks for it because the
+               GameCube's names it (btlevtcmd_CheckDefinePosetype; the remake's event then shows no pose at all), so
+               the remake's fallback, being hit, is no answer. Mario's 35, a harmless status (Attack or Defense raised,
+               Power Lift): his cheer, not a hit (a player's report) */
             return NULL;
         }
         gc = gcAnswer(part->poseTable, type, alt);

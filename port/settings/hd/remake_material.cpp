@@ -64,7 +64,7 @@ bool envOn(const char* k) {
 struct Rd {
   const uint8_t* d = nullptr;
   size_t n = 0;
-  bool ok(uint64_t o, size_t k) const { return o + k <= n; }
+  bool ok(uint64_t o, size_t k) const { return k <= n && o <= n - k; } // (never o + k: a damaged offset wraps round)
   uint8_t u8(uint64_t o) const { return ok(o, 1) ? d[o] : 0; }
   uint16_t u16(uint64_t o) const { return ok(o, 2) ? uint16_t(d[o] | d[o + 1] << 8) : 0; }
   uint32_t u32(uint64_t o) const { return ok(o, 4) ? uint32_t(u16(o)) | uint32_t(u16(o + 2)) << 16 : 0; }

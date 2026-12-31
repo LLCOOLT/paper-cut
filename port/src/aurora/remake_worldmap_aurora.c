@@ -11,6 +11,7 @@
 #include "port/remake_layout.h"
 #include "port/remake_names.h"
 #include "port/remake_toggle.h"
+#include "port/open_world.h"
 #include "port/pause_settings.h"
 #include "port/tr.h"
 #include "port/warp_map.h"
@@ -454,22 +455,30 @@ static void quad(int pic, f32 cx, f32 cy, f32 w, f32 h, f32 angle, GXColor tint)
 
 static const GXColor kWhite = {0xFF, 0xFF, 0xFF, 0xFF};
 
-static int starsHeld(int story) {
-    int n = 0;
-    while (n < 7 && story >= kStarStory[n]) {
-        n++;
+/* chapter n's star (1..7; 8: the Door open): by the chapter's own story in an open-world file, where they come in any
+   order and the story read here is only that of the room Mario is in (port/include/port/open_world.h) */
+static int starShown(int n) {
+    int i;
+    if (n <= 0) {
+        return 1;
     }
-    return n == 7 && story >= DOOR_STORY ? 8 : n;
+    if (n <= 7) {
+        return portStoryReached(kStarStory[n - 1]);
+    }
+    for (i = 0; i < 7; i++) {
+        if (!portStoryReached(kStarStory[i])) {
+            return 0;
+        }
+    }
+    return portStoryReached(DOOR_STORY);
 }
 
-static int placeShown(const Place* p, int story, int (*shown)(const char* area)) {
-    return p->area != NULL ? (shown != NULL && shown(p->area)) : story >= p->story;
+static int placeShown(const Place* p, int (*shown)(const char* area)) {
+    return p->area != NULL ? (shown != NULL && shown(p->area)) : portStoryReached(p->story);
 }
 
 void portRemakeWorldMapDisp(float mx, float my, const char* selected, int (*shown)(const char* area),
                             unsigned (*dim)(const char* area)) {
-    const int story = swStoryPeek();
-    const int stars = starsHeld(story);
     const u32 frame = VIGetRetraceCount();
     int i;
     checkGeneration();
@@ -483,19 +492,19 @@ void portRemakeWorldMapDisp(float mx, float my, const char* selected, int (*show
     /* the map, the chapters' colours, the roads to the places shown */
     for (i = 0; i < LAYERS; i++) {
         const Layer* l = &kLayers[i];
-        if (l->star > stars) {
+        if (!starShown(l->star)) {
             continue;
         }
         if (l->place != NULL) {
             const Place* p = placeOf(l->place);
-            if (p == NULL || !placeShown(p, story, shown)) {
+            if (p == NULL || !placeShown(p, shown)) {
                 continue;
             }
         }
         quad(l->pic, mx + l->x * WM_K, my + l->y * WM_K, l->w * WM_K, l->h * WM_K, 0.0f, kWhite);
     }
     /* the Door, its two auras turning behind it (the remake's loop: 600 frames a turn, their size breathing) */
-    if (stars >= 8) {
+    if (starShown(8)) {
         const f32 t = (f32)(frame % 600u) / 600.0f * 6.2831853f;
         const f32 a = 0.86f + 0.14f * cosf((f32)(frame % 343u) / 343.0f * 6.2831853f);
         const f32 b = 0.9f + 0.1f * cosf((f32)(frame % 177u) / 177.0f * 6.2831853f);
@@ -510,7 +519,10 @@ void portRemakeWorldMapDisp(float mx, float my, const char* selected, int (*show
         GXSetBlendMode(GX_BM_BLEND, GX_BL_SRCALPHA, GX_BL_INVSRCALPHA, GX_LO_CLEAR);
     }
     /* the Crystal Stars Mario has */
-    for (i = 0; i < 7 && i < stars; i++) {
+    for (i = 0; i < 7; i++) {
+        if (!starShown(i + 1)) {
+            continue;
+        }
         quad(WM_STAR1 + i, mx + kStars[i][0] * WM_K, my + kStars[i][1] * WM_K, STAR_SIZE * WM_K, STAR_SIZE * WM_K, 0.0f,
              kWhite);
     }
@@ -518,7 +530,7 @@ void portRemakeWorldMapDisp(float mx, float my, const char* selected, int (*show
     for (i = 0; i < PLACES; i++) {
         const Place* p = &kPlaces[i];
         const f32 x = mx + p->x * WM_K, y = my + p->y * WM_K;
-        if (!placeShown(p, story, shown)) {
+        if (!placeShown(p, shown)) {
             continue;
         }
         if (selected != NULL && strcmp(selected, p->area != NULL ? p->area : p->remake) == 0) {
@@ -609,7 +621,7 @@ static const struct {
 
 static int extraShown(const char* id) {
     const Place* p = placeOf(id);
-    return p != NULL && p->area == NULL && swStoryPeek() >= p->story;
+    return p != NULL && p->area == NULL && portStoryReached(p->story);
 }
 
 const char* portRemakeWorldMapExtraNear(float x, float y, float* d) {

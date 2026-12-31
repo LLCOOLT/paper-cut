@@ -212,6 +212,10 @@ int portRemakeHealBlockDisp(const void* mtx, int number, int frame, int alpha) {
 int portRemakeHudOn(void) { return 0; }
 int portRemakeHudCoinFrames(int clip) { (void)clip; return 0; }
 float portRemakeHudCoinAt(int clip, float frame) { (void)clip; (void)frame; return 0.0f; }
+int portRemakeHudApPos(float dy, int ap, float* x, float* y) {
+    (void)dy; (void)ap; (void)x; (void)y;
+    return 0;
+}
 int portRemakeHudDisp(PortRemakeHud* hud, float dy) {
     (void)hud; (void)dy;
     return 0;

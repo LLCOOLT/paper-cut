@@ -10,6 +10,7 @@
 
 #include "battle/battle.h"
 #include "battle/battle_stage.h"
+#include "battle/battle_stage_object.h"
 #include "driver/mapdrv.h"
 #include "mario/mario.h"
 #include "mario/mario_pouch.h"
@@ -66,6 +67,20 @@ void portRemakeStageAnchorsUpdate(void) {
         shown = !(obj->flags & (MAPOBJ_FLAG_HIDE | MAPOBJ_FLAG_DISABLE));
         if (obj->flags & MAPOBJ_FLAG_COLOR_ALPHA) {
             alpha = obj->color.a;
+        }
+        if (strcmp(portRemake3dStageAnchorName(i), "if_body") == 0) {
+            /* the frame over the stage: at the place the battle holds it, its height over the floor (0 fallen). Its
+               matrix is the mesh's origin's, 121.5 below its foot; the remake's model stands on its origin */
+            BattleStageObject* so = BattleSearchObjectPtr("if_body");
+            if (so != NULL) {
+                Mtx at;
+                PSMTXCopy(obj->modelWorldMtx, at);
+                at[0][3] = so->position.x + so->positionOffset.x + so->positionOffset2.x;
+                at[1][3] = so->position.y + so->positionOffset.y + so->positionOffset2.y;
+                at[2][3] = so->position.z + so->positionOffset.z + so->positionOffset2.z;
+                portRemake3dStageAnchor(i, at, shown, alpha);
+                continue;
+            }
         }
         portRemake3dStageAnchor(i, obj->modelWorldMtx, shown, alpha);
     }

@@ -19,6 +19,7 @@
 #include "port/remake_names.h"
 #include "port/remake_text.h"
 #include "port/settings.h"
+#include "port/shown_text.h"
 #include "port/tr.h"
 #include "driver/msgdrv.h"
 #include "mario/mariost.h"
@@ -314,7 +315,8 @@ void portRemakeVivianFrame(void) {
 #if VERSION <= VERSION_JP
     const int lang = PORT_REMAKE_LANG_JA;
 #else
-    const int lang = gp != NULL ? (int)gp->language : PORT_REMAKE_LANG_EN; /* (the game's numbers are the reader's) */
+    /* (the game's numbers are the reader's; the text's on the screen: the US release's may be the European disc's) */
+    const int lang = gp != NULL ? portShownLanguage(NULL) : PORT_REMAKE_LANG_EN;
 #endif
     const int on = v != NULL && *v != 0;
     const int linked = on && portRemakeVivianLinked();

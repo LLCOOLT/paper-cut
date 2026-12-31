@@ -1611,6 +1611,10 @@ bool decodeFile(const std::vector<uint8_t>& bytes, Image& out) {
     return false;
   }
   const size_t stride = size_t(w) * 4;
+  // (deflate packs 1,032 to 1 at best: a damaged size asks for no more than its bytes can hold)
+  if ((stride + 1) * size_t(h) / 1032 > z.size()) {
+    return false;
+  }
   std::vector<uint8_t> raw((stride + 1) * size_t(h));
   uLongf rawSize = uLongf(raw.size());
   if (uncompress(raw.data(), &rawSize, z.data(), uLong(z.size())) != Z_OK || rawSize != raw.size()) {

@@ -2,7 +2,9 @@
 // animations read from the folder the player extracted from their own copy, and drawn through GX in place of the
 // GameCube's. Written from public format descriptions (nintendo-formats.com's BFRES/BNTX pages) and from looking at
 // the layouts in the player's files; no code copied. Names and numbers only in the repository.
+#include "bone_parents.h"
 #include "port/bg_write.h"
+#include "hd_path.h"
 #include "port/daynight.h"
 #include "port/flight.h"
 #include "port/mem_guard.h"
@@ -90,6 +92,7 @@ extern "C" {
 #include <aurora/gfx.h>    // (aurora_get_stats: the room's cover counts pipelines built on demand)
 
 #include "port/cosmetics.h"
+#include "port/peach_hair.h"
 #include "port/paper_box.h" // portBoxTexelRgba: a field item's icon for the G-buffer
 #include "port/labs.h"
 #include "port/practice.h"
@@ -137,7 +140,7 @@ constexpr int kStoryShadowQueen = 401;      // STORY_STG8_16_SHADOW_QUEEN
 constexpr int kStoryAfterTheBattle = 402;   // STORY_STG8_END_AFTER_THE_BATTLE (gor_00's epilogue on the dock)
 constexpr int kStoryGrubbasPlans = 163;     // STORY_STG3_31_GRUBBAS_PLANS (tou_03's Grubba finale)
 
-namespace fs = std::filesystem;
+namespace fs = hdfs; // (paths as UTF-8: hd_path.h)
 
 // (remake_tex.h; here rather than in remake_tex.cpp, which the test tools build without the linked folder's code)
 std::vector<std::string> rtex::rootTries() {
@@ -163,9 +166,8 @@ std::vector<std::string> rtex::rootTries() {
     }
     return tries;
   }
-  for (fs::path p = fs::path(m); !p.empty() && p != p.parent_path(); p = p.parent_path()) {
-    tries.push_back(p.string());
-    tries.push_back((p / "romfs").string());
+  for (std::string& t : hdfs::foldersAbove(m)) {
+    tries.push_back(std::move(t));
   }
   return tries;
 }
@@ -309,7 +311,15 @@ const std::string& root() {
 struct Rd {
   const uint8_t* d = nullptr;
   size_t n = 0;
-  bool ok(uint64_t o, size_t k) const { return o + k <= n; }
+  mutable uint64_t read = 0;
+  // (never o + k: an offset near the top of 64 bits, in a damaged file, wraps round to a small one)
+  bool ok(uint64_t o, uint64_t k) const { return k <= n && o <= n - k; }
+  // `count` entries of `each` bytes at o, and no more read in all than a file this size can hold: a damaged count is no
+  // allocation of gigabytes and no loop of minutes (whole files share some of their tables, so with room to spare)
+  bool all(uint64_t o, uint64_t count, uint64_t each) const {
+    read += count * each;
+    return (count == 0 || ok(o, count * each)) && read <= 16 * uint64_t(n) + (uint64_t(16) << 20);
+  }
   uint8_t u8(uint64_t o) const { return ok(o, 1) ? d[o] : 0; }
   uint16_t u16(uint64_t o) const { return ok(o, 2) ? uint16_t(d[o] | d[o + 1] << 8) : 0; }
   int16_t s16(uint64_t o) const { return int16_t(u16(o)); }
@@ -334,8 +344,8 @@ struct Rd {
       return v;
     }
     const uint32_t c = u32(o + 4);
-    for (uint32_t i = 0; i < c && i < 65536; i++) {
-      v.push_back(str(u64(o + 8 + 16 * (i + 1) + 8)));
+    for (uint32_t i = 0; i < c && i < 65536 && ok(o + 8 + 16 * uint64_t(i + 1), 16); i++) {
+      v.push_back(str(u64(o + 8 + 16 * uint64_t(i + 1) + 8)));
     }
     return v;
   }
@@ -391,6 +401,9 @@ Curve readCurve(const Rd& r, uint64_t o) {
     scale = 1.0f;
   }
   const bool baked = c.kind == 2 || c.kind == 5 || c.kind == 7;
+  if (!r.all(0, 1, nk)) {
+    return c; // (more keys than the file holds: parseBfresAt gives the model up)
+  }
   for (int i = 0; i < nk; i++) {
     float f = 0;
     if (!baked) {
@@ -909,6 +922,9 @@ bool parseBfresAt(Model& m, const uint8_t* data, size_t size, int modelIndex) {
   const uint16_t nBones = r.u16(sk + 0x3A) ? r.u16(sk + 0x3A) : 0;
   const auto boneNames = r.dict(r.u64(sk + 8));
   const uint64_t boneArr = r.u64(sk + 0x10);
+  if (!r.all(boneArr, boneNames.size(), 0x60)) {
+    return false; // (here and below: a table that isn't whole in the file, a damaged one; the GameCube's look stays)
+  }
   for (size_t i = 0; i < boneNames.size(); i++) {
     const uint64_t b = boneArr + i * 0x60;
     Bone bn;
@@ -1042,6 +1058,7 @@ bool parseBfresAt(Model& m, const uint8_t* data, size_t size, int modelIndex) {
     m.bones.push_back(bn);
   }
   (void)nBones;
+  boneParentsEnd(m.bones);
   // (the mask words up the bone chain: a shape is a mesh fog card, or in the bloom's mesh mask, when its own bone or
   // any ancestor carries the word; the card's two values stay its own bone's. $TTYD_REMAKE_MASKCHAIN=0: own bone only)
   {
@@ -1137,6 +1154,9 @@ bool parseBfresAt(Model& m, const uint8_t* data, size_t size, int modelIndex) {
   }
   const uint16_t nShapes = r.u16(mdl + 0x6A), nMats = r.u16(mdl + 0x6C);
   const uint64_t matArr = r.u64(mdl + 0x38);
+  if (!r.all(matArr, nMats, 0xA8)) {
+    return false;
+  }
   for (int i = 0; i < nMats; i++) {
     const uint64_t o = matArr + uint64_t(i) * 0xA8;
     Material mt;
@@ -1342,12 +1362,18 @@ bool parseBfresAt(Model& m, const uint8_t* data, size_t size, int modelIndex) {
   }
   matStatesTag(m);
   const uint64_t shArr = r.u64(mdl + 0x28);
+  if (!r.all(shArr, nShapes, 0x60)) {
+    return false;
+  }
   for (int i = 0; i < nShapes; i++) {
     const uint64_t so = shArr + uint64_t(i) * 0x60;
     Shape s;
     s.name = r.str(r.u64(so + 8));
     s.mat = r.u16(so + 0x52);
     s.bone = r.u16(so + 0x54);
+    if (size_t(s.mat) >= m.mats.size() || size_t(s.bone) >= m.bones.size()) {
+      return false;
+    }
     const uint64_t fv = r.u64(so + 0x10), me = r.u64(so + 0x18);
     s.skin = r.u8(fv + 0x54);
     const int nAttr = r.u8(fv + 0x4C), nBuf = r.u8(fv + 0x4D);
@@ -1367,15 +1393,21 @@ bool parseBfresAt(Model& m, const uint8_t* data, size_t size, int modelIndex) {
     const uint64_t aArr = r.u64(fv + 8);
     for (int k = 0; k < nAttr; k++) {
       const uint64_t ao = aArr + 16 * k;
-      attrs[r.str(r.u64(ao))] = A{r.u32(ao + 8), r.u16(ao + 0xC), r.u16(ao + 0xE)};
+      if (const int b = r.u16(ao + 0xE); b < nBuf) {
+        attrs[r.str(r.u64(ao))] = A{r.u32(ao + 8), r.u16(ao + 0xC), b};
+      }
     }
     auto stride = [&](int b) { return r.u32(r.u64(fv + 0x38) + 16 * b); };
-    s.pos.resize(size_t(nVtx) * 3);
-    s.uv.resize(size_t(nVtx) * 2);
     const auto pa = attrs.find("_p0"), ua = attrs.find("_u0"), ca = attrs.find("_c0"), na = attrs.find("_n0");
     if (pa == attrs.end()) {
       continue;
     }
+    // (the vertices are all in the file before room is made for them)
+    if (nVtx > 0 && (!r.all(0, nVtx, 1) || !r.ok(bufAt[size_t(pa->second.buf)] + uint64_t(nVtx - 1) * stride(pa->second.buf), 1))) {
+      return false;
+    }
+    s.pos.resize(size_t(nVtx) * 3);
+    s.uv.resize(size_t(nVtx) * 2);
     // (the baked map's own UV set: the one the material's shader takes as its bake UVs, _u1 unless it names another)
     auto u1a = attrs.find("_u1");
     if (s.mat < int(m.mats.size()) && m.mats[size_t(s.mat)].cls.bakeUv[0] != '\0' &&
@@ -1542,6 +1574,9 @@ bool parseBfresAt(Model& m, const uint8_t* data, size_t size, int modelIndex) {
       RLOG("%s: primitive %u not drawn", s.name.c_str(), prim);
       continue;
     }
+    if (!r.all(ib, nIdx, ifmt == 2 ? 4 : ifmt == 1 ? 2 : 1)) {
+      return false;
+    }
     for (uint32_t k = 0; k < nIdx; k++) {
       const uint32_t ix = first + (ifmt == 2 ? r.u32(ib + 4 * k) : ifmt == 1 ? r.u16(ib + 2 * k) : r.u8(ib + k));
       s.idx.push_back(ix < nVtx ? ix : 0);
@@ -1556,7 +1591,7 @@ bool parseBfresAt(Model& m, const uint8_t* data, size_t size, int modelIndex) {
         const uint32_t lp = r.u32(ml + 0x24), lf = r.u32(ml + 0x28), ln = r.u32(ml + 0x2C), l0 = r.u32(ml + 0x30);
         const uint64_t lb = pool + r.u32(ml + 0x20);
         std::vector<uint32_t>& li = s.lods[size_t(l)].idx;
-        if (lp == 3) {
+        if (lp == 3 && r.all(lb, ln, lf == 2 ? 4 : lf == 1 ? 2 : 1)) {
           li.reserve(ln);
           for (uint32_t k = 0; k < ln; k++) {
             const uint32_t ix = l0 + (lf == 2 ? r.u32(lb + 4 * k) : lf == 1 ? r.u16(lb + 2 * k) : r.u8(lb + k));
@@ -1683,6 +1718,9 @@ bool parseBfresAt(Model& m, const uint8_t* data, size_t size, int modelIndex) {
     return -1;
   };
   const uint64_t skaArr = r.u64(0x58);
+  if (!r.all(skaArr, nSka, 0x50)) {
+    return false;
+  }
   for (int i = 0; i < nSka; i++) {
     const uint64_t o = skaArr + uint64_t(i) * 0x50;
     Anim a;
@@ -1690,6 +1728,9 @@ bool parseBfresAt(Model& m, const uint8_t* data, size_t size, int modelIndex) {
     a.loop = (r.u32(o + 4) & 4) != 0;
     a.frames = float(r.u32(o + 0x40));
     const uint64_t ba = r.u64(o + 0x28);
+    if (!r.all(ba, r.u16(o + 0x4C), 0x38)) {
+      return false;
+    }
     for (int k = 0; k < r.u16(o + 0x4C); k++) {
       const uint64_t bo = ba + uint64_t(k) * 0x38;
       BoneAnim b;
@@ -1711,6 +1752,9 @@ bool parseBfresAt(Model& m, const uint8_t* data, size_t size, int modelIndex) {
         for (int c = 0; c < 3; c++, bd += 4) b.base[7 + c] = r.f32(bd);
       }
       const uint64_t cv = r.u64(bo + 8);
+      if (!r.all(cv, r.u8(bo + 0x2E), 0x30)) {
+        return false;
+      }
       for (int c = 0; c < r.u8(bo + 0x2E); c++) {
         b.curves.push_back(readCurve(r, cv + uint64_t(c) * 0x30));
       }
@@ -1736,6 +1780,9 @@ bool parseBfresAt(Model& m, const uint8_t* data, size_t size, int modelIndex) {
     m.anims.push_back(std::move(a));
   }
   const uint64_t maaArr = r.u64(0x68);
+  if (!r.all(maaArr, nMaa, 0x70)) {
+    return false;
+  }
   for (int i = 0; i < nMaa; i++) {
     const uint64_t o = maaArr + uint64_t(i) * 0x70;
     const std::string name = r.str(r.u64(o + 8));
@@ -1751,10 +1798,13 @@ bool parseBfresAt(Model& m, const uint8_t* data, size_t size, int modelIndex) {
     }
     Anim& a = m.anims[size_t(it->second)];
     const uint64_t texNames = r.u64(o + 0x38);
+    const uint64_t md = r.u64(o + 0x28);
+    if (!r.all(texNames, r.u16(o + 0x6C), 8) || !r.all(md, r.u16(o + 0x62), 0x40)) {
+      return false;
+    }
     for (int k = 0; k < r.u16(o + 0x6C); k++) {
       a.patTex.push_back(r.str(r.u64(texNames + 8 * k)));
     }
-    const uint64_t md = r.u64(o + 0x28);
     for (int k = 0; k < r.u16(o + 0x62); k++) {
       const uint64_t mo = md + uint64_t(k) * 0x40;
       const uint64_t tp = r.u64(mo + 0x10);
@@ -1781,6 +1831,9 @@ bool parseBfresAt(Model& m, const uint8_t* data, size_t size, int modelIndex) {
     }
   }
   const uint64_t bvaArr = r.u64(0x78);
+  if (!r.all(bvaArr, nBva, 0x60)) {
+    return false;
+  }
   for (int i = 0; i < nBva; i++) {
     const uint64_t o = bvaArr + uint64_t(i) * 0x60;
     const std::string name = r.str(r.u64(o + 8));
@@ -1798,6 +1851,9 @@ bool parseBfresAt(Model& m, const uint8_t* data, size_t size, int modelIndex) {
     Anim& a = m.anims[size_t(it->second)];
     const uint64_t names = r.u64(o + 0x38), base = r.u64(o + 0x30), cv = r.u64(o + 0x28);
     const int n = r.u16(o + 0x58), nc = r.u16(o + 0x5A);
+    if (!r.all(names, n, 8) || (cv != 0 && !r.all(cv, nc, 0x30))) {
+      return false;
+    }
     std::vector<int> idx;
     for (int k = 0; k < n; k++) {
       idx.push_back(boneIndex(r.str(r.u64(names + 8 * k))));
@@ -1811,7 +1867,7 @@ bool parseBfresAt(Model& m, const uint8_t* data, size_t size, int modelIndex) {
       }
     }
   }
-  return true;
+  return r.all(0, 0, 0); // (no curve past what the file holds)
 }
 
 bool parseBfres(Model& m, int modelIndex = 0) { return parseBfresAt(m, m.raw.data(), m.raw.size(), modelIndex); }
@@ -9988,6 +10044,9 @@ bool elfSyms(const std::vector<uint8_t>& raw, std::map<std::string, ElfSym>& out
   for (uint16_t i = 0; i < shn; i++) {
     const uint64_t h = shoff + uint64_t(i) * shsz;
     secs.push_back({r.u32(h + 4), r.u32(h + 40), r.u32(h + 44), r.u64(h + 24), r.u64(h + 32)});
+    if (secs.back().type != 8 ? !r.ok(secs.back().off, secs.back().size) : secs.back().size > (1u << 28)) {
+      return false; // (not in the file: cut off, or a wrong number in it; 8: a section with no bytes)
+    }
   }
   auto cstr = [&](uint64_t o) {
     std::string s;
@@ -10016,7 +10075,8 @@ bool elfSyms(const std::vector<uint8_t>& raw, std::map<std::string, ElfSym>& out
     syms.push_back({cstr(secs[symtab->link].off + r.u32(e)), r.u16(e + 6), r.u64(e + 8), r.u64(e + 16)});
   }
   for (const Sym& s : syms) {
-    if (!s.name.empty() && s.size != 0 && s.shn < secs.size()) {
+    if (!s.name.empty() && s.size != 0 && s.shn < secs.size() && s.val <= secs[s.shn].size &&
+        s.size <= secs[s.shn].size - s.val) {
       out[s.name] = {secs[s.shn].off + s.val, s.size, {}};
     }
   }

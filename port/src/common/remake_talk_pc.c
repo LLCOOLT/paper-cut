@@ -17,6 +17,7 @@
 #include "port/remake_sfx.h"
 #include "port/remake_text.h"
 #include "port/remake_text_lang.h"
+#include "port/shown_text.h"
 #include "port/spm.h"
 #include "port/superluigi.h"
 #include "port/tr.h"
@@ -284,7 +285,7 @@ static void findTurns(Talk* t, const MsgWinData* data) {
         char label[160];
         const char* p;
         snprintf(label, sizeof(label), part < 0 ? "%s" : "%s_%02d", t->label, part);
-        if (portRemakeTextGetEx((int)gp->language, NULL, label, PORT_REMAKE_TAGS_DROP,
+        if (portRemakeTextGetEx(portShownLanguage(NULL), NULL, label, PORT_REMAKE_TAGS_DROP,
                                 markTag, NULL, text, sizeof(text)) < 0) {
             if (part > 0) {
                 break;

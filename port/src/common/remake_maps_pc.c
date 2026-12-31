@@ -615,10 +615,15 @@ static const char* hubMap(int i, const char** bero) {
     return kHubs[i].map;
 }
 
+/* a chapter's Crystal Star is in: held, or its scene over in a file whose stars lie anywhere (there a star held says
+ * nothing of its chapter; an Archipelago seed's may lie anywhere or not, so both count) */
+static int starIn(int chapter) {
+    const int held = !portRandoPoolStars() && pouchCheckItem((s16)(ITEM_DIAMOND_STAR + chapter - 1)) != 0;
+    return held || (portOpenStarsAnywhere() && portOpenChapterStarDone(chapter));
+}
+
 static int hubLit(int i) {
-    return i == 0 ||
-           ((portRandoPoolStars() ? portOpenChapterStarDone(i)
-                                  : pouchCheckItem((s16)(ITEM_DIAMOND_STAR + i - 1)) != 0) && portTravelStoryLets(kHubs[i].map));
+    return i == 0 || (starIn(i) && portTravelStoryLets(kHubs[i].map));
 }
 
 /* the lit hubs, in order (the choice's rows), at most 7 and Stay here (a choice has 8 rows) */
@@ -1250,12 +1255,12 @@ static int inHouse(const float at[3]) {
 }
 
 /* the basement's comes out of the house's pipe once that one is open (story: the file's now), so there and back are one way */
-static int steepleToHouse(const char* bero, int story) {
-    return strcmp(bero, STEEPLE_DOWN) == 0 && story >= STORY_STG4_15_02_BACK_TO_NORMAL;
+static int steepleToHouse(const char* bero) {
+    return strcmp(bero, STEEPLE_DOWN) == 0 && portStoryReached(STORY_STG4_15_02_BACK_TO_NORMAL);
 }
 
 void portRemakeShortcutTo(const char* bero, char* to, size_t toSize, char* entrance, size_t entranceSize) {
-    if (bero != NULL && steepleToHouse(bero, swByteGet(GSW_STORY_PROGRESS))) {
+    if (bero != NULL && steepleToHouse(bero)) {
         snprintf(to, toSize, "usu_01");
         snprintf(entrance, entranceSize, "%s", STEEPLE_TOWN);
     }
@@ -1317,9 +1322,9 @@ int portRemakeShortcutLink(int i, const char** map, const char** to) {
     const End* e;
     for (e = kEnds; e->map != NULL; e++) {
         const Thing* t = endThing(e->map, e->bero);
-        if (t != NULL && endOn(e) && swStoryPeek() >= t->story && (t->flag < 0 || swGet(t->flag)) && i-- == 0) {
+        if (t != NULL && endOn(e) && portStoryReached(t->story) && (t->flag < 0 || swGet(t->flag)) && i-- == 0) {
             *map = e->map;
-            *to = steepleToHouse(e->bero, swStoryPeek()) ? "usu_01" : e->to;
+            *to = steepleToHouse(e->bero) ? "usu_01" : e->to;
             return 1;
         }
     }
@@ -1368,7 +1373,7 @@ static void endsRoom(struct EventEntry* event) {
         b->exitEvent = (EvtWord*)e->leave;
         b->nextMapName = e->to;
         b->nextBeroName = e->toBero;
-        if (steepleToHouse(e->bero, swByteGet(GSW_STORY_PROGRESS))) {
+        if (steepleToHouse(e->bero)) {
             b->nextMapName = "usu_01";
             b->nextBeroName = STEEPLE_TOWN;
         }

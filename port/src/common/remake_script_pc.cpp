@@ -5,7 +5,7 @@
 #include "port/remake_script.h"
 #include "port/remake_elf.h"
 #include "port/remake_names.h"
-#include "port/file_pc.h" // (portCloseWritten)
+#include "port/file_pc.h" // (portFopen, portCloseWritten)
 
 #include <algorithm>
 #include <cmath>
@@ -374,11 +374,21 @@ struct Reader {
         }
         return s;
     }
+    int typeDeep = 0; /* (a type inside a type: a list of arrays of ...) */
     TypeInfo* typeinfo() {
         const char ch = (char)u8();
         if (ch == 0) {
             return nullptr;
         }
+        if (typeDeep >= 64) {
+            throw ReadErr();
+        }
+        typeDeep++;
+        TypeInfo* t = typeinfoOf(ch);
+        typeDeep--; /* (a throw ends the whole reading) */
+        return t;
+    }
+    TypeInfo* typeinfoOf(char ch) {
         tiPool.emplace_back();
         TypeInfo* t = &tiPool.back();
         t->kind = ch;
@@ -1183,6 +1193,12 @@ struct Val {
     std::string op;
     Func* fn = nullptr;
     std::map<int64_t, VP> list;
+    int deep = 0; /* (values inside its values) */
+    void holds(const VP& v) {
+        if (v && v->deep >= deep && (deep = v->deep + 1) > 24) {
+            throw PyErr(); /* (a damaged script's: comparing two such would take for ever) */
+        }
+    }
 };
 
 VP mk(VK k) {
@@ -1239,6 +1255,8 @@ VP vCmp(const VP& a, const VP& b, const char* op) {
     v->k = K_CMP;
     v->a = a;
     v->c = b;
+    v->holds(a);
+    v->holds(b);
     v->op = op;
     return v;
 }
@@ -1458,9 +1476,21 @@ struct Decomp {
     }
 
     /* ---- rendering ---- */
-    std::string text(const VP& v, const Vars& vars) const {
+    /* (deep: a value inside a value; a damaged script's may hold itself, or double with every instruction. A real one is
+     * a few values deep and a few hundred characters long) */
+    std::string text(const VP& v, const Vars& vars, int deep = 0) const {
+        std::string s = textOf(v, vars, deep);
+        if (s.size() > ((size_t)1 << 18)) {
+            throw PyErr();
+        }
+        return s;
+    }
+    std::string textOf(const VP& v, const Vars& vars, int deep) const {
         if (!v) {
             return "?";
+        }
+        if (deep > 100) {
+            throw PyErr();
         }
         switch (v->k) {
         case K_CONST:
@@ -1479,19 +1509,19 @@ struct Decomp {
         case K_MARK: {
             const VP inner = vget(vars, v->var);
             if (inner && inner->k != K_REF && inner->k != K_MARK) {
-                return text(inner, vars);
+                return text(inner, vars, deep + 1);
             }
             return "v" + i2s(v->var);
         }
         case K_CMP:
-            return "cmp(" + text(v->a, vars) + "," + text(v->c, vars) + ")";
+            return "cmp(" + text(v->a, vars, deep + 1) + "," + text(v->c, vars, deep + 1) + ")";
         case K_FN:
             return "@" + v->fn->qual;
         case K_LIST: {
             std::string s = "[";
             bool first = true;
             for (const auto& kv : v->list) {
-                s += (first ? "" : ", ") + text(kv.second, vars);
+                s += (first ? "" : ", ") + text(kv.second, vars, deep + 1);
                 first = false;
             }
             return s + "]";
@@ -2158,6 +2188,7 @@ struct Decomp {
         if (lv && lv->k == K_LIST) {
             auto nl = std::make_shared<Val>(*lv);
             nl->list[idx] = val ? val : vExpr("?");
+            nl->holds(val);
             vars[var] = nl;
         }
     }
@@ -3712,7 +3743,7 @@ std::vector<std::string> split(const std::string& s, char sep) {
 void writeCache(const std::string& key, const std::map<std::string, std::vector<Row>>& all) {
     const std::string path = gUserDir + "/" + kCacheName;
     const std::string tmp = path + ".tmp";
-    FILE* f = fopen(tmp.c_str(), "wb");
+    FILE* f = portFopen(tmp.c_str(), "wb");
     if (f == nullptr) {
         return;
     }
@@ -3746,18 +3777,18 @@ void writeCache(const std::string& key, const std::map<std::string, std::vector<
         }
     }
     if (!portCloseWritten(f)) { // (the error flag too: a write the close didn't see failing)
-        remove(tmp.c_str()); // (a full disk: the cache written before stays)
+        portRemove(tmp.c_str()); // (a full disk: the cache written before stays)
         return;
     }
-    remove(path.c_str());
-    if (rename(tmp.c_str(), path.c_str()) != 0) {
-        remove(tmp.c_str());
+    portRemove(path.c_str());
+    if (portRename(tmp.c_str(), path.c_str()) != 0) {
+        portRemove(tmp.c_str());
     }
 }
 
 bool readCache(const std::string& key, std::map<std::string, std::vector<Row>>& all) {
     const std::string path = gUserDir + "/" + kCacheName;
-    FILE* f = fopen(path.c_str(), "rb");
+    FILE* f = portFopen(path.c_str(), "rb");
     if (f == nullptr) {
         return false;
     }

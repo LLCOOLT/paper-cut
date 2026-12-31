@@ -6,7 +6,8 @@
  * side whose turn is over keeps his colours, then is grey; a burn leaves a flat black shape for a second.
  * Drawing alone: battle_disp.c says what is true of the unit, nothing goes back to it. A fighter of the players' side
  * drawn by a GameCube-made model beside them (a linked partner, a brother's friend, a costume's hat) goes grey the same
- * way (port/unit_grey.h) and burns as long; his other looks, and an enemy's, stay the GameCube's.
+ * way (port/unit_grey.h) and burns as long; his other looks, and an enemy's, stay the GameCube's. In the Shadow look
+ * nobody goes grey: he is darkened as on the GameCube.
  * The looks themselves are ours (port/remake_unit_look_math.h; port/settings/hd/remake_3d_unitlook.inc).
  * Tests: $TTYD_REMAKE_UNITLOOK=0 as before; $TTYD_REMAKE_UNITLOOK_LOG=1 a line when a fighter's looks change. */
 #ifdef __cplusplus
@@ -39,6 +40,8 @@ void portRemakeUnitLookEnd(void);
  * colour without the mix; 0 and tint untouched: as before */
 unsigned portRemakeUnitLookOf(const struct AnimationPose* pose, const char* file, const char* anim,
                               unsigned char tint[4]);
+/* remake_3d_pc.c: the pose wears the Shadow look: never grey, darkened as on the GameCube */
+int portRemakePoseInShadow(int poseId);
 /* the part being drawn is a fighter's gone grey (the GameCube-made models' draws ask: port/unit_grey.h) */
 int portRemakeUnitLookGrey(void);
 /* a draw outside a battle: the last fight forgotten */

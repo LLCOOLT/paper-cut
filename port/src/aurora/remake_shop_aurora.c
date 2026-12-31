@@ -575,6 +575,27 @@ static void threePart(int i, f32 x0, f32 y0, f32 x1, f32 y1, f32 end, f32 endW, 
     quad(x1 - endW, y0, x1, y1, 1.0f - end, 1.0f);
 }
 
+/* a picture from (x0, y0) to (x1, y1) made more units taller at its foot: its top and bottom as they are, a strip of its
+ * middle stretched */
+static void taller(int i, f32 x0, f32 y0, f32 x1, f32 y1, f32 more, int alpha) {
+    const f32 mid = 0.5f * (y0 + y1), ys[4] = {y1, mid, mid - more, y0 - more}, vs[4] = {0.0f, 0.5f, 0.5f, 1.0f};
+    int k;
+    picState(i, 0xFFFFFFu, alpha);
+    GXBegin(GX_QUADS, GX_VTXFMT0, 12);
+    for (k = 0; k < 3; k++) {
+        GXPosition3f32(x0, ys[k], 0.0f);
+        GXTexCoord2f32(0.0f, vs[k]);
+        GXPosition3f32(x0, ys[k + 1], 0.0f);
+        GXTexCoord2f32(0.0f, vs[k + 1]);
+        GXPosition3f32(x1, ys[k + 1], 0.0f);
+        GXTexCoord2f32(1.0f, vs[k + 1]);
+        GXPosition3f32(x1, ys[k], 0.0f);
+        GXTexCoord2f32(1.0f, vs[k]);
+    }
+}
+
+#define LIST_ROWS 8 /* the game's rows shown at once */
+
 float portRemakeItemListDisp(float rowX, float rowY, float pitch, float scale, int alpha, float* titleX,
                              float* titleY) {
     const PortRemakeLayout* l = portRemakeLayout(L_ITEMS);
@@ -592,11 +613,18 @@ float portRemakeItemListDisp(float rowX, float rowY, float pitch, float scale, i
     cx = sItems.ox + wx * k;
     cy = sItems.oy + wy * k;
     if (scale > 0.0f) {
+        /* (the remake's window shows a row fewer: the last of the game's eight lay on its foot. As much taller as that
+           row needs) */
+        f32 more = 0.0f;
         if (piece(l, "Bg", &bx, &by, &bw, &bh)) {
-            centred(P_LBG, cx + (bx - wx) * k * scale, cy + (by - wy) * k * scale, bw * k * scale, bh * k * scale,
-                    alpha);
+            const f32 x = cx + (bx - wx) * k * scale, y = cy + (by - wy) * k * scale, w = 0.5f * bw * k * scale,
+                      h = 0.5f * bh * k * scale;
+            more = (sItems.oy + (by - 0.5f * bh) * k) - (rowY - ((f32)LIST_ROWS - 0.5f) * pitch - 1.0f);
+            more = more > 0.0f && more < 2.0f * pitch ? more * scale : 0.0f;
+            taller(P_LBG, x - w, y - h, x + w, y + h, more, alpha);
         }
-        centred(P_LWDW, cx, cy, ww * k * scale, wh * k * scale, alpha);
+        taller(P_LWDW, cx - 0.5f * ww * k * scale, cy - 0.5f * wh * k * scale, cx + 0.5f * ww * k * scale,
+               cy + 0.5f * wh * k * scale, more, alpha);
     }
     if (titleX != NULL && titleY != NULL && piece(l, "Txt_Title", &tx, &ty, &tw, &th)) {
         *titleX = sItems.ox + tx * k;

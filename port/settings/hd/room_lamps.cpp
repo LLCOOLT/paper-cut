@@ -17,6 +17,7 @@
 // that x up and down as torches flicker, so there it is a dimmer.
 #include "port/bg_write.h" // (portLogFlushSoon: the log macros)
 #include "room_lamps.h"
+#include "hd_path.h"
 #include "room_set.h"
 #include "room_params.h"
 
@@ -40,7 +41,7 @@
 #include <string>
 #include <vector>
 
-namespace fs = std::filesystem;
+namespace fs = hdfs; // (paths as UTF-8: hd_path.h)
 
 extern "C" int portRemakeLampCap(void); // (remake_perf.cpp: the lamps lit at once at the room's tier)
 
@@ -71,7 +72,8 @@ constexpr float kStay = 1.25f;      // ours: a lit lamp keeps its place until an
 
 struct Rd {
   const std::vector<uint8_t>& d;
-  bool ok(uint64_t o, size_t n) const { return o + n <= d.size(); }
+  // (never o + n: a damaged offset near the top of 64 bits wraps round to a small one)
+  bool ok(uint64_t o, size_t n) const { return n <= d.size() && o <= d.size() - n; }
   uint8_t u8(uint64_t o) const { return ok(o, 1) ? d[o] : 0; }
   uint16_t u16(uint64_t o) const { return ok(o, 2) ? uint16_t(d[o] | d[o + 1] << 8) : 0; }
   uint32_t u32(uint64_t o) const { return ok(o, 4) ? uint32_t(u16(o)) | uint32_t(u16(o + 2)) << 16 : 0; }

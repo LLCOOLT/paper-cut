@@ -25,6 +25,8 @@ int portRemakeSignDisp(const char* msg, int going, float age, float maxTop);
 const unsigned char* portPlaceSignPicture(int* w, int* h);
 /* "area_banner_every" as it is now: never picked, the sign with the remake's menus, else off (place_names.cpp) */
 int portPlaceSignChoice(void);
+/* the sign is on the screen (place_names_aurora.c): the on-screen time steps aside for it */
+int portPlaceSignUp(void);
 
 #ifdef __cplusplus
 }

@@ -1035,8 +1035,9 @@ static const Track* trackForEntry(const PortRemakeTrack* e) {
 static int readMap(void) {
     char file[1100], line[512];
     FILE* f;
+    int read;
     userFile(file, sizeof(file), "remake_tracks.txt");
-    f = openUtf8(file, "r");
+    f = portKeptOpen(file, "r", &read); /* (there and not to be read now: none is written over it, writeMap) */
     if (f == NULL) {
         return 0;
     }

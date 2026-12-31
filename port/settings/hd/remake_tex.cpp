@@ -2,6 +2,7 @@
 // library), BNTX and BFRES (as the community's format pages describe them), the Tegra X1
 // block-linear layout (NVIDIA's Tegra X1 TRM) and BC1-BC7 (Microsoft's Direct3D 11 block compression docs).
 #include "remake_tex.h"
+#include "hd_path.h"
 #include "port/remake_names.h"
 
 #include <algorithm>
@@ -190,7 +191,7 @@ bool exists(const std::string& path) {
 #endif
   }
   std::error_code ec;
-  return std::filesystem::exists(std::filesystem::path(path), ec);
+  return std::filesystem::exists(hdfs::path(path), ec);
 }
 
 bool isDir(const std::string& path) {
@@ -200,7 +201,7 @@ bool isDir(const std::string& path) {
 #endif
   }
   std::error_code ec;
-  return std::filesystem::is_directory(std::filesystem::path(path), ec);
+  return std::filesystem::is_directory(hdfs::path(path), ec);
 }
 
 bool isFile(const std::string& path) {
@@ -210,7 +211,7 @@ bool isFile(const std::string& path) {
 #endif
   }
   std::error_code ec;
-  return std::filesystem::is_regular_file(std::filesystem::path(path), ec);
+  return std::filesystem::is_regular_file(hdfs::path(path), ec);
 }
 
 std::vector<Entry> listDir(const std::string& dir) {
@@ -238,10 +239,10 @@ std::vector<Entry> listDir(const std::string& dir) {
     return out;
   }
   std::error_code ec;
-  for (std::filesystem::directory_iterator it(std::filesystem::path(dir), ec), end; !ec && it != end; it.increment(ec)) {
+  for (std::filesystem::directory_iterator it(hdfs::path(dir), ec), end; !ec && it != end; it.increment(ec)) {
     const auto& e = *it;
     std::error_code ec2;
-    out.push_back(Entry{e.path().filename().string(), e.is_directory(ec2)});
+    out.push_back(Entry{hdfs::text(e.path().filename()), e.is_directory(ec2)});
   }
   return out;
 }
@@ -315,7 +316,7 @@ bool readFileNow(const std::string& path, std::vector<uint8_t>& out) {
         return false;
       }
     } else {
-      std::ifstream f(path, std::ios::binary | std::ios::ate);
+      std::ifstream f(hdfs::path(path), std::ios::binary | std::ios::ate);
       if (!f) {
         return false;
       }
@@ -378,8 +379,9 @@ struct Ahead {
   bool ok = false;
   std::vector<uint8_t> bytes;
 };
-std::mutex sAheadM;
-std::condition_variable sAheadCv;
+// (never destroyed: its threads may wait on them as the program ends, and glibc's condition variable waits for them)
+std::mutex& sAheadM = *new std::mutex;
+std::condition_variable& sAheadCv = *new std::condition_variable;
 std::deque<std::shared_ptr<Ahead>> sAheadQ;
 std::unordered_map<std::string, std::shared_ptr<Ahead>> sAhead; // (by aheadKey: the queued, being read and read)
 size_t sAheadBytes = 0;                                          // (the read ones' bytes, not taken yet)
@@ -619,7 +621,9 @@ bool parseBntx(const uint8_t* d, size_t size, Bntx& out, std::string& err) {
   }
   const uint32_t count = le32(d + 0x24);
   const uint64_t infoArr = le64(d + 0x28);
-  if (count > 65536 || infoArr + uint64_t(count) * 8 > size) {
+  // (each "is it in the file" below asks what is left, never adds: a damaged offset near the top of 64 bits wraps round)
+  auto in = [size](uint64_t at, uint64_t n) { return n <= size && at <= size - n; };
+  if (count > 65536 || !in(infoArr, uint64_t(count) * 8)) {
     err = "texture table out of range";
     return false;
   }
@@ -627,7 +631,7 @@ bool parseBntx(const uint8_t* d, size_t size, Bntx& out, std::string& err) {
   out.size = size;
   for (uint32_t i = 0; i < count; i++) {
     const uint64_t ti = le64(d + infoArr + i * 8);
-    if (ti + 0xA0 > size || std::memcmp(d + ti, "BRTI", 4) != 0) {
+    if (!in(ti, 0xA0) || std::memcmp(d + ti, "BRTI", 4) != 0) {
       err = "bad texture info";
       return false;
     }
@@ -646,18 +650,18 @@ bool parseBntx(const uint8_t* d, size_t size, Bntx& out, std::string& err) {
     t.compSel = le32(b + 0x58);
     const uint64_t nameOff = le64(b + 0x60);
     const uint64_t mipArr = le64(b + 0x70);
-    if (nameOff + 2 <= size) {
+    if (in(nameOff, 2)) {
       const uint16_t n = le16(d + nameOff);
-      if (nameOff + 2 + n <= size) {
+      if (in(nameOff, 2 + uint64_t(n))) {
         t.name.assign(reinterpret_cast<const char*>(d + nameOff + 2), n);
       }
     }
-    if (mipArr + 8 > size) {
+    if (!in(mipArr, 8)) {
       err = "bad mip table";
       return false;
     }
     t.dataOffset = size_t(le64(d + mipArr));
-    if (t.mips >= 1 && t.mips <= 16 && mipArr + uint64_t(t.mips) * 8 <= size) {
+    if (t.mips >= 1 && t.mips <= 16 && in(mipArr, uint64_t(t.mips) * 8)) {
       for (int k = 0; k < t.mips; k++) {
         t.mipOffsets.push_back(size_t(le64(d + mipArr + uint64_t(k) * 8)));
       }
@@ -674,7 +678,9 @@ bool parseBntx(const uint8_t* d, size_t size, Bntx& out, std::string& err) {
 std::vector<size_t> findBntx(const uint8_t* d, size_t size) {
   std::vector<size_t> found;
   if (size >= 4 && std::memcmp(d, "BNTX", 4) == 0) {
-    found.push_back(0);
+    if (size >= 0x58) { // (less: cut off inside its header, which every reader of what is found here looks into)
+      found.push_back(0);
+    }
     return found;
   }
   // BFRES and SARC both keep their embedded files aligned; the BNTX header is checked whole before it counts
@@ -1619,6 +1625,12 @@ bool levelBlocks(const Bntx& b, const Texture& tex, int level, std::vector<uint8
       err = "mip out of range";
       return false;
     }
+  }
+  // (the picture's own bytes are all there before room is made for them: a size with a wrong number in it would ask for a
+  // gigabyte and more)
+  if (size_t(wb) * size_t(hb) * size_t(bpb) > avail) {
+    err = "data out of range";
+    return false;
   }
   if (t.tileMode == 1) {
     lin.assign(src, src + std::min(avail, size_t(wb) * size_t(hb) * size_t(bpb)));

@@ -16,7 +16,7 @@
 #include "remake_sound_play.h"
 #include "port/bg_write.h" /* (portLogFlushSoon: the log's lines out at most every 50 ms) */
 
-#include "port/file_pc.h" /* (portCloseWritten) */
+#include "port/file_pc.h" /* (portFopen, portCloseWritten) */
 #include "port/nx_sound_archive.h"
 #include "port/practice.h"
 #include "port/remake_elf.h"
@@ -1692,7 +1692,7 @@ static int readCache(const char* key) {
     FILE* f;
     int version, ok = 0;
     cachePath(path, sizeof(path));
-    if ((f = fopen(path, "r")) == NULL) {
+    if ((f = portFopen(path, "r")) == NULL) {
         return 0;
     }
     if (fgets(line, sizeof(line), f) == NULL || sscanf(line, "rvcache %d %63s", &version, tag) != 2 ||
@@ -1789,13 +1789,13 @@ static void writeCache(const char* key) {
     FILE* f;
     int i;
     voicesPath(path, sizeof(path));
-    remove(path);
+    portRemove(path);
     if (!rspWrite(path, voicesKey(key))) {
         return; /* (no cache: made again at the next start) */
     }
     cachePath(path, sizeof(path));
     snprintf(tmp, sizeof(tmp), "%s.new", path);
-    if ((f = fopen(tmp, "w")) == NULL) {
+    if ((f = portFopen(tmp, "w")) == NULL) {
         return;
     }
     fprintf(f, "rvcache %d %s\n", CACHE_VERSION, key);
@@ -1854,10 +1854,10 @@ static void writeCache(const char* key) {
     }
     fputs("end\n", f);
     if (portCloseWritten(f)) {
-        remove(path);
-        rename(tmp, path);
+        portRemove(path);
+        portRename(tmp, path);
     } else {
-        remove(tmp); /* (a full disk: the tables written before stay) */
+        portRemove(tmp); /* (a full disk: the tables written before stay) */
     }
 }
 

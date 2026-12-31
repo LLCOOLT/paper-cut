@@ -7,6 +7,7 @@
 // slot keys are found from the first slot's by that rule (slotMap).
 #include "port/bg_write.h" // (portLogFlushSoon: the log macros)
 #include "room_set.h"
+#include "hd_path.h"
 #include "room_params.h"
 
 #include "remake_tex.h"
@@ -32,7 +33,7 @@
 #include <utility>
 #include <vector>
 
-namespace fs = std::filesystem;
+namespace fs = hdfs; // (paths as UTF-8: hd_path.h)
 
 #define RSLOG(...) (std::printf("[remake3d] " __VA_ARGS__), std::putchar('\n'), portLogFlushSoon())
 

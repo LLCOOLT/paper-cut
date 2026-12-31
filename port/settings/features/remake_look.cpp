@@ -3,7 +3,7 @@
 // On, lighter / Custom) draws the remake's characters and enemies, their models and their own animations, and nothing
 // else: items and effects (projectiles, attack effects, Paper Mario 64's and Super Paper Mario's bosses' effects
 // too) stay the GameCube's unless picked in Custom (Remake characters swaps the character models only); Remake menus (remake_menus:
-// Off / On / Custom) its menus, windows, icons, HUD, title screen and place names; Remake rooms (remake_rooms, the
+// Off / On / Custom) its menus, windows, icons, HUD and title screen; Remake rooms (remake_rooms, the
 // same levels as the characters, Experimental) its rooms: maps, battle stages, placed objects, lighting, shadows
 // and cameras. Custom opens a switch for each piece, inside the row's panel. Auto picks On or On, lighter for this
 // machine from its hardware, then steps down once the first remake room measures too slow (a notice once).
@@ -22,6 +22,7 @@
 #include "port/settings.h"
 #include "settings_new071.h"
 #include "port/soft_crash.h"
+#include "port/worker_pipelines.h"
 
 #include <SDL3/SDL.h>
 
@@ -164,12 +165,21 @@ int autoRooms() {
   const int v = at(sAutoRooms);
   return v == kLighter || v == kBasic ? v : v == kAutoOff ? kOff : kOn;
 }
+// The graphics driver crashed on the look (portRemakeLookDriverCrashed): all of it off, whatever the rows say; the rows as they were then (one changed by the player: tried again)
+bool sDriverOff;
+int sDriverRows[3];
+
 // the rows' levels with Auto resolved (Off, On, On lighter, Custom; the rooms also kBasic)
-int charsLevel() {
+int charsSetLevel() {
   const int v = at(sChars);
   return v == kAuto ? autoChars() : v;
 }
+int charsLevel() { return sDriverOff ? kOff : charsSetLevel(); }
+int menusLevel() { return sDriverOff ? 0 : at(sMenus, 1); }
 int roomsLevel() {
+  if (sDriverOff) {
+    return kOff;
+  }
   const int v = roomsSet();
   return v == kAuto ? autoRooms() : v;
 }
@@ -436,7 +446,7 @@ bool on(const Piece& p) { return at(p.value, 1) != 0; }
 // every part at the rows' values, and the remake's quality by the characters' (On, lighter: Light); the 2D sets
 // registered again when they changed while the game runs
 void holdParts(bool again) {
-  const int chars = charsLevel(), rooms = roomsLevel(), menus = at(sMenus, 1);
+  const int chars = charsLevel(), rooms = roomsLevel(), menus = menusLevel();
   int parts[PORT_RM_PART_COUNT] = {};
   for (int i = 0; i < kCharPieceCount; i++) {
     parts[i] = chars == kOff ? 0 : chars == kCustom ? on(kCharPieces[i]) : kCharPieces[i].customOnly ? 0 : 1;
@@ -527,7 +537,7 @@ unsigned rowsHash() {
   auto add = [&h](int v) { h = (h ^ unsigned(v)) * 16777619u; };
   add(charsLevel());
   add(roomsLevel());
-  add(at(sMenus, 1));
+  add(menusLevel());
   add(at(sDetail));
   add(at(sLight));
   for (const Piece& p : kCharPieces) {
@@ -598,7 +608,8 @@ void syncPreset(PresetSync& s, int* level, const char* levelKey, int custom, Pie
 
 void syncPresets() {
   // (Detail under a level: Lighter for On, lighter and for Auto's lighter pick)
-  syncPreset(sCharSync, sChars, kKey, kCustom, kCharPieces, kCharPieceCount, sDetail, charsLevel() == kLighter ? 1 : 0);
+  syncPreset(sCharSync, sChars, kKey, kCustom, kCharPieces, kCharPieceCount, sDetail,
+             charsSetLevel() == kLighter ? 1 : 0);
   syncPreset(sMenuSync, sMenus, kMenus, kMenusCustom, kMenuPieces, kMenuPieceCount, nullptr, 0);
 }
 
@@ -620,6 +631,12 @@ void watch(int pageOpen) {
     }
   }
   sPrevChars = *sChars;
+  if (sDriverOff && (*sChars != sDriverRows[0] || *sRooms != sDriverRows[1] || at(sMenus, 1) != sDriverRows[2])) {
+    sDriverOff = false;
+    portWorkerPipelinesRemakeAgain();
+    std::printf("[remake look] tried again after the graphics driver's crash: a row was changed\n");
+    std::fflush(stdout);
+  }
   syncPresets();
   const unsigned h = rowsHash();
   if (h != sHash) {
@@ -674,10 +691,10 @@ const bool sAdded = [] {
   static const char* const kMenuNames[] = {"Off", "On", "Custom"};
   sMenus = portSettingsDeclare(kMenus, 1, 0, 2);
   portSettingsAddChoice("Graphics", kMenusLabel,
-                        "The remake's menus, windows, icons, HUD, title screen and place names, made on this device "
+                        "The remake's menus, windows, icons, HUD and title screen, made on this device "
                         "from your own linked remake. Custom picks them one by one.",
                         0, kMenus, kMenuNames, 3,
-                        "remake look menus windows icons 2d hud battle tattle title screen place names banners custom");
+                        "remake look menus windows icons 2d hud battle tattle title screen custom");
   portSettingsSetBelow(kMenus, belowMenus);
   addPieces(kMenuPieces, kMenuPieceCount, kMenusLabel, always);
 
@@ -717,7 +734,24 @@ int fromOld(int v) { return v <= 0 ? kOff : v == 1 ? kOn : kLighter; }
 } // namespace
 
 extern "C" int portRemakeLookOn(void) {
-  return charsLevel() != kOff || roomsLevel() != kOff || at(sMenus, 1) != 0;
+  return charsLevel() != kOff || roomsLevel() != kOff || menusLevel() != 0;
+}
+
+extern "C" void portRemakeLookDriverCrashed(int pipelines) {
+  if (pipelines <= 0 || sChars == nullptr || !linked()) {
+    return;
+  }
+  sDriverOff = true;
+  sDriverRows[0] = at(sChars);
+  sDriverRows[1] = at(sRooms);
+  sDriverRows[2] = at(sMenus, 1);
+  std::printf("[remake look] the graphics driver crashed on it (%d): off until a row is changed\n", pipelines);
+  std::fflush(stdout);
+  if (sAppliedChars >= 0) { // (now, not with the next frame: the warm-up asks for the rooms' draws in this one)
+    sHash = rowsHash();
+    holdParts(true);
+  }
+  portDiscoverReady("remake_driver_off");
 }
 
 extern "C" const char* portRemakeLookWhyLocked(const int* value) {

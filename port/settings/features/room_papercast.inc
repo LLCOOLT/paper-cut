@@ -1315,12 +1315,12 @@ bool paperFight(const Light& L, float share) {
         d.decal = 0;
         if (d.dynSize != 0) {
           const size_t from = d.dynOff / 4, n = d.dynSize / 4;
-          if (from + n > cur.dynVerts.size()) {
+          const size_t at = p->dynVerts.size();
+          if (from + n > cur.dynVerts.size() || !rposed::more(p->dynVerts, n, sG.posedPaper)) {
             continue;
           }
-          d.dynOff = uint32_t(p->dynVerts.size() * 4);
-          p->dynVerts.insert(p->dynVerts.end(), cur.dynVerts.begin() + std::ptrdiff_t(from),
-                             cur.dynVerts.begin() + std::ptrdiff_t(from + n));
+          d.dynOff = uint32_t(at * 4);
+          std::copy_n(&cur.dynVerts[from], n, &p->dynVerts[at]);
         }
         meshes.insert(d.mesh);
         texs.insert(d.a0);
@@ -1343,6 +1343,7 @@ bool paperFight(const Light& L, float share) {
         }
       }
     };
+    sG.posedPaper.last = p->dynVerts.size();
     take(cur.meshUps, p->meshUps, meshes, [](const auto&) {});
     take(cur.texUps, p->texUps, texs, [](const auto&) {});
     take(sG.texWait, p->texUps, texs, [](const auto& t) { sG.texWaitBytes -= std::min(sG.texWaitBytes, t.n); });

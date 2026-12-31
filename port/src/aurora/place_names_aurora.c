@@ -236,6 +236,10 @@ static int signUp(void) {
     return sSign == SIGN_IN || sSign == SIGN_UP || sSign == SIGN_GOING;
 }
 
+int portPlaceSignUp(void) {
+    return signUp();
+}
+
 /* the sign away: by its slide (now 0) or at once; a waiting one dropped */
 static void signClose(int now, const char* why) {
     if (sSign == SIGN_NONE || (!now && sSign == SIGN_GOING)) {

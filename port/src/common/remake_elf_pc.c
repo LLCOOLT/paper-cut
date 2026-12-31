@@ -103,7 +103,13 @@ void rtElfFree(RtElf* e) {
     free(e);
 }
 
-/* takes d (malloc'd) */
+/* n bytes at a inside `size` (never a + n: a damaged file's number near the top of 64 bits wraps round to a small one) */
+static int inside(uint64_t size, uint64_t a, uint64_t n) {
+    return n <= size && a <= size - n;
+}
+#define NOBITS_MAX 0x10000000ull /* (a section with no bytes in the file: no data table is near this) */
+
+/* takes d (malloc'd). A file cut off or with wrong numbers in it is refused, or its bad symbols are empty ones */
 static RtElf* elfOpen(uint8_t* d, size_t size) {
     RtElf* e;
     uint64_t shoff;
@@ -123,7 +129,7 @@ static RtElf* elfOpen(uint8_t* d, size_t size) {
     shentsize = rd16(d + 0x3a);
     e->secs = rd16(d + 0x3c);
     strndx = rd16(d + 0x3e);
-    if (shentsize < 64 || shoff + (uint64_t)e->secs * shentsize > size || strndx >= e->secs) {
+    if (shentsize < 64 || !inside(size, shoff, (uint64_t)e->secs * shentsize) || strndx >= e->secs) {
         rtElfFree(e);
         return NULL;
     }
@@ -144,7 +150,7 @@ static RtElf* elfOpen(uint8_t* d, size_t size) {
         e->sec[i].size = rd64(h + 0x20);
         e->sec[i].link = rd32(h + 0x28);
         e->sec[i].info = rd32(h + 0x2c);
-        if (e->sec[i].type != 8 && e->sec[i].off + e->sec[i].size > size) {
+        if (e->sec[i].type != 8 ? !inside(size, e->sec[i].off, e->sec[i].size) : e->sec[i].size > NOBITS_MAX) {
             rtElfFree(e);
             return NULL;
         }
@@ -154,8 +160,17 @@ static RtElf* elfOpen(uint8_t* d, size_t size) {
         const Sec* s = &e->sec[i];
         if (s->type == 2 && s->link < (uint32_t)e->secs) { /* symbols */
             const int n = (int)(s->size / 24);
-            RtSym* grown = (RtSym*)realloc(e->sym, (size_t)(e->syms + n) * sizeof(RtSym));
-            uint16_t* gx = (uint16_t*)realloc(e->shndx, (size_t)(e->syms + n) * sizeof(uint16_t));
+            RtSym* grown;
+            uint16_t* gx;
+            if (n == 0) {
+                continue;
+            }
+            if ((uint64_t)(e->syms + n) * 24 > size) { /* (more than the file has bytes for: the same ones again) */
+                rtElfFree(e);
+                return NULL;
+            }
+            grown = (RtSym*)realloc(e->sym, (size_t)(e->syms + n) * sizeof(RtSym));
+            gx = (uint16_t*)realloc(e->shndx, (size_t)(e->syms + n) * sizeof(uint16_t));
             if (grown != NULL) {
                 e->sym = grown;
             }
@@ -174,6 +189,9 @@ static RtElf* elfOpen(uint8_t* d, size_t size) {
                 y->sec = e->shndx[e->syms + j];
                 y->value = rd64(p + 8);
                 y->size = rd64(p + 16);
+                if (y->sec != 0 && (y->sec >= e->secs || !inside(e->sec[y->sec].size, y->value, y->size))) {
+                    y->size = 0; /* (it isn't in its section: a reader counts a table's records by its size) */
+                }
             }
             e->syms += n;
         }
@@ -325,13 +343,13 @@ static FILE* openRemake(const char* rel) {
         FILE* f;
         snprintf(path, sizeof(path), "%s/%s", root, rel);
         /* (a folder picked on Android: its tree, port/remake_music.h's PORT_REMAKE_TREE_ROOT) */
-        f = portRemakeIsTreePath(path) ? portRemakeTreeOpen(path) : fopen(path, "rb");
+        f = portRemakeOpenRead(path);
         if (f == NULL && strncmp(rel, "sound/", 6) == 0 && rel[6] != '\0') {
             /* (the RomFS's sound folder itself linked, the setup's advice for a phone: "sound/data/..." is "data/..."
                in it, as portRemakeFolderFile reads it; else the sound tables, the loops' archive and the release
                check found nothing there, and the music's stems were missing) */
             snprintf(path, sizeof(path), "%s/%s", root, rel + 6);
-            f = portRemakeIsTreePath(path) ? portRemakeTreeOpen(path) : fopen(path, "rb");
+            f = portRemakeOpenRead(path);
         }
         return f;
     }
@@ -685,14 +703,14 @@ const RtSym* rtElfSymAt(const RtElf* e, int i) {
 
 /* section data at (sec, a), n bytes; NULL outside it */
 static const uint8_t* at(const RtElf* e, int sec, uint64_t a, uint64_t n) {
-    if (sec <= 0 || sec >= e->secs || e->sec[sec].type == 8 || a + n > e->sec[sec].size) {
+    if (sec <= 0 || sec >= e->secs || e->sec[sec].type == 8 || !inside(e->sec[sec].size, a, n)) {
         return NULL;
     }
     return e->d + e->sec[sec].off + a;
 }
 
 const uint8_t* rtElfData(const RtElf* e, const RtSym* s, uint64_t off, uint64_t n) {
-    if (e == NULL || s == NULL || off + n > s->size) {
+    if (e == NULL || s == NULL || !inside(s->size, off, n)) {
         return NULL;
     }
     return at(e, s->sec, s->value + off, n);
@@ -801,7 +819,7 @@ static const char* target(const RtElf* e, int sec, uint64_t off, const RtSym** s
 const char* rtElfStr(const RtElf* e, const RtSym* s, uint64_t off) {
     const RtSym* y;
     uint64_t into;
-    if (e == NULL || s == NULL || off + 8 > s->size) {
+    if (e == NULL || s == NULL || !inside(s->size, off, 8)) {
         return NULL;
     }
     return target(e, s->sec, s->value + off, &y, &into);
@@ -810,7 +828,7 @@ const char* rtElfStr(const RtElf* e, const RtSym* s, uint64_t off) {
 const RtSym* rtElfPtr(const RtElf* e, const RtSym* s, uint64_t off, uint64_t* into) {
     const RtSym* y;
     uint64_t in;
-    if (e == NULL || s == NULL || off + 8 > s->size) {
+    if (e == NULL || s == NULL || !inside(s->size, off, 8)) {
         return NULL;
     }
     target(e, s->sec, s->value + off, &y, &in);

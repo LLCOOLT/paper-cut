@@ -460,7 +460,7 @@ static unsigned char* readAll(const char* dir, const char* rel, size_t* size) {
     *size = 0;
     if (dir != NULL) {
         snprintf(path, sizeof(path), "%s/%s", dir, rel);
-        f = fopen(path, "rb");
+        f = portRemakeOpenRead(path);
     } else {
         f = portRemakeFolderFile(rel, path, sizeof(path)) ? portRemakeOpenRead(path) : NULL;
     }

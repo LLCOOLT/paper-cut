@@ -77,7 +77,9 @@ const TheatreDevice kTheatreDevices[] = {{"nozzle_l", "#h756b2913f3e1382b"},
                                          {"spotlight", "#h93c89b30bee368e2"},
                                          {nullptr, nullptr}};
 // the frame hanging over the stage, by the stage's rank: its chains its own (the GameCube's wires left out with it).
-// At the GameCube object if_body's matrix: its fall, its shake and its fade carry over, as does hiding it (a stage
+// Where the battle holds the GameCube object if_body (its height over the floor: remake_3d_stage_pc.c; the object's
+// own matrix is 121.5 lower, its mesh drawn that much up in it, and the remake's, whose foot is its origin, lay on the
+// floor over everyone's legs): its fall, its shake and its fade carry over, as does hiding it (a stage
 // without one, the level-up's clean-up). $TTYD_REMAKE_STAGE_GCFRAME=1 keeps the GameCube's, for A/B
 const char* const kFrameModels[4] = {"#he627e400ddbf3dc6", "#h3a8f17da2636ddaf", "#h5ef0b1c69ea3156c",
                                      "#h904db41cf80e26bd"};
@@ -1013,6 +1015,9 @@ void portRemake3dStageAnchor(int i, float (*mtx)[4], int shown, int alpha) {
   std::memcpy(a.now, mtx, sizeof(a.now));
   if (a.seen < 3 && ++a.seen == 3) {
     std::memcpy(a.rest, mtx, sizeof(a.rest));
+    if (a.name == "if_body" && a.shown) {
+      RLOG("stage: the frame hangs %.0f over the floor", mtx[1][3]);
+    }
   }
 }
 

@@ -151,7 +151,7 @@ void portRemakeUnitLookBegin(const BattleUnitPart* part, unsigned char color[4])
     BattleUnit* unit = part->owner;
     const UnitSlot* s;
     const PartSlot* b;
-    int k;
+    int k, shadow = 0;
     sNow.on = 0;
     if (!lookOn() || !portRemakeModelsOn() || unit == NULL) {
         return;
@@ -185,7 +185,17 @@ void portRemakeUnitLookBegin(const BattleUnitPart* part, unsigned char color[4])
     if ((b != NULL && b->black) || (part->animFlags & PART_ANIM_BLACKEN_EVT)) {
         sNow.bits |= PORT_LOOK_BLACK;
     }
-    if (sNow.fighter) {
+    if (sNow.fighter && portRemakePoseInShadow(part->poseId)) {
+        /* (the Shadow look is one flat colour, nothing left of it in grey: the GameCube's darkening, as drawn without
+           the remake) */
+        shadow = 1;
+        for (k = 0; k < 3; k++) {
+            if (sNow.bits & PORT_LOOK_BLACK) {
+                color[k] = 0;
+            }
+            sNow.plain[k] = color[k];
+        }
+    } else if (sNow.fighter) {
         sNow.bits |= PORT_LOOK_SOON;
         if (s != NULL && s->level <= RUL_DONE && !(sNow.bits & PORT_LOOK_BLACK) &&
             !(unit->actEndEventId != 0 && evtCheckID(unit->actEndEventId))) {
@@ -200,11 +210,13 @@ void portRemakeUnitLookBegin(const BattleUnitPart* part, unsigned char color[4])
     if (lookLog() && sNow.fighter && s != NULL && (part->attributes & PART_ATTR_MAIN)) {
         /* (whatever model draws him: a linked partner's is no remake model, portRemakeUnitLookOf never sees it) */
         UnitSlot* t = unitSlot(unit);
-        const unsigned say = (sNow.bits & (unsigned)PORT_LOOK_GREY) | 0x100;
+        const int dark = shadow && unit->moveColorLvDisp <= RUL_DONE;
+        const unsigned say = (sNow.bits & (unsigned)PORT_LOOK_GREY) | 0x100 | (dark ? 0x200 : 0);
         if (t->told != say) {
             t->told = say;
             printf("[unitlook] fighter %d kind %d: %s, level %d, goal %d, his own %d, end script %d\n", (int)unit->unitId,
-                   (int)unit->currentKind, (sNow.bits & PORT_LOOK_GREY) ? "grey" : "in colour", s->level, s->goal,
+                   (int)unit->currentKind,
+                   (sNow.bits & PORT_LOOK_GREY) ? "grey" : dark ? "in shadow, darker" : "in colour", s->level, s->goal,
                    (int)unit->moveColorLv, unit->actEndEventId != 0 && evtCheckID(unit->actEndEventId) ? 1 : 0);
             fflush(stdout);
         }

@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <set>
 
 namespace rtex {
 
@@ -145,7 +146,8 @@ bool parseFont(std::vector<uint8_t> bytes, Font& f, std::string& err) {
     return false;
   }
   // widths: a chain of ranges (first glyph, last glyph, the next range), three bytes per glyph
-  for (int guard = 0; cwdh != 0 && cwdh + 8 <= d.size() && guard < 4096; guard++) {
+  std::set<size_t> been; // (a range read once: a damaged chain that leads back to itself ends there)
+  while (cwdh != 0 && cwdh + 8 <= d.size() && been.insert(cwdh).second) {
     const int first = le16(d, cwdh), last = le16(d, cwdh + 2);
     const size_t next = le32(d, cwdh + 4);
     for (int g = first; g <= last && cwdh + 8 + size_t(g - first) * 3 + 3 <= d.size(); g++) {
@@ -156,11 +158,15 @@ bool parseFont(std::vector<uint8_t> bytes, Font& f, std::string& err) {
   }
   // character maps: a chain of ranges (first and last character, how, the next range): 0 direct (the first glyph,
   // then in order), 1 a table (a glyph per character, 0xFFFF none), 2 a list of (character, glyph) pairs
-  for (int guard = 0; cmap != 0 && cmap + 16 <= d.size() && guard < 4096; guard++) {
+  been.clear();
+  while (cmap != 0 && cmap + 16 <= d.size() && been.insert(cmap).second) {
     const uint32_t first = le32(d, cmap), last = le32(d, cmap + 4);
     const int how = le16(d, cmap + 8);
     const size_t next = le32(d, cmap + 12), at = cmap + 16;
-    if (how == 0 && at + 2 <= d.size() && last >= first && last - first < 0x110000) {
+    if (last == 0xFFFFFFFFu) {
+      break; // (no such character: a wrong number, and a loop up to it never ends)
+    }
+    if (how == 0 && at + 2 <= d.size() && last >= first && last - first < 0x10000) { // (a glyph's number has 16 bits)
       const int base = le16(d, at);
       for (uint32_t c = first; c <= last; c++) {
         f.glyphOf[c] = base + int(c - first);

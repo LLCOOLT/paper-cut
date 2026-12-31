@@ -94,8 +94,9 @@ struct Gate {
     }
 };
 Gate& sScript = *new Gate; // (never destroyed: threads may wait in it as the game quits)
-std::mutex sCtl;    // the fields below
-std::condition_variable sCv;
+// (never destroyed, as sScript: the thread waits on them as the program ends)
+std::mutex& sCtl = *new std::mutex; // the fields below
+std::condition_variable& sCv = *new std::condition_variable;
 std::string sRoot;  // the remake folder the models are read from ("": the remake music folder's)
 bool sStarted = false;
 bool sWantLoad = false;

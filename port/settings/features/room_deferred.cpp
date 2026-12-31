@@ -45,6 +45,7 @@
 #include "port/room_deferred_lamps.h" // (the lamps: room_lamps.cpp)
 #include "port/worker_pipelines.h"
 #include "room_coating_pass.h" // (the coatings: room_coating.cpp)
+#include "room_posed.h"        // (a frame's posed vertices)
 #include "room_stage_tap.h"  // (the check's taps: the passes in room_chars.inc, room_decal.inc)
 
 extern "C" int portRoomLightSceneSize(uint32_t* w, uint32_t* h); // (room_light.cpp: this frame's scene snapshot)
@@ -375,6 +376,8 @@ struct Game {
   uint32_t lastSweep = 0;
   std::vector<std::shared_ptr<TexUp>> texWait; // (new maps not sent yet: a few MB a frame, uploadBudget)
   size_t texWaitBytes = 0;
+  rposed::Room posed, posedPaper; // (the posed vertices' room this room, and the last frame's; the paper cast's copy's)
+  rposed::Copies copies;           // (the meshes' and maps' own copies this room)
 };
 Game sG;
 
@@ -538,10 +541,10 @@ void boxOf(const float* pos, size_t nv, float lo[3], float hi[3]) {
   }
 }
 
-void interleave(const MeshDesc& m, std::vector<float>& out) {
-  out.assign(m.nv * kVertFloats, 0.0f);
+// (to: m.nv * kVertFloats floats, all 0)
+void interleave(const MeshDesc& m, float* to) {
   for (size_t v = 0; v < m.nv; v++) {
-    float* o = &out[v * kVertFloats];
+    float* o = to + v * kVertFloats;
     if (m.pos != nullptr) {
       std::memcpy(o, m.pos + v * 3, 12);
     }
@@ -690,15 +693,21 @@ uint32_t tex(const TexDesc& t) {
   auto it = sG.texs.find(k);
   if (it == sG.texs.end()) {
     auto up = std::make_shared<TexUp>();
-    up->id = sG.nextTex++;
-    up->d = t;
     if (t.keep) {
       up->keep = t.keep;
       up->ptr = t.bytes;
     } else {
-      up->bytes.assign(t.bytes, t.bytes + t.size);
+      if (!rposed::copy(t.size, sG.copies, [&] { up->bytes.assign(t.bytes, t.bytes + t.size); })) {
+        static uint32_t sSaid = 0;
+        if (sSaid++ < 5) {
+          DLOG("a map of %zu KB left out of the light: no memory for it", t.size >> 10);
+        }
+        return 0; // (as one the deferred path can't read)
+      }
       up->ptr = up->bytes.data();
     }
+    up->id = sG.nextTex++;
+    up->d = t;
     up->n = t.size;
     up->d.bytes = nullptr;
     up->d.keep.reset();
@@ -731,10 +740,12 @@ void roomChanged() {
   charsRoomChanged();
   paperRoomChanged();
   // the next room's transition held closed until its light is drawn (litHold)
-  sHoldArmed = on();
+  sHoldArmed = on() && wpipe::remakeInUse(); // (no remake in use: nothing of it is ever drawn)
   sHoldLit = sLitCount.load(std::memory_order_acquire);
   sHoldOffered = false;
   sHoldAsked = 0;
+  sG.posed = sG.posedPaper = {};
+  sG.copies = {};
   if (sHoldArmed) {
     (void)pipelinesWarm(); // (asked for now: built behind the transition, while the room loads)
   }
@@ -784,14 +795,36 @@ bool offer(const MeshDesc& mesh, bool dynamic, const Item& item) {
     }
   }
   // ---- (the decals' projection)
+  // (a posed shape's vertices: before anything names its draw)
+  const size_t posedAt = p.dynVerts.size();
+  const bool posed = dynamic && !boxDecal;
+  if (posed && !rposed::more(p.dynVerts, mesh.nv * kVertFloats, sG.posed)) {
+    static uint32_t sSaid = 0;
+    if (sSaid++ < 5) {
+      DLOG("a posed shape of %zu vertices left out of the light: %zu MB of them this frame, no memory for more", mesh.nv,
+           posedAt >> 18);
+    }
+    return false;
+  }
   // the mesh: cached by its key and arrays (a posed one by its rest arrays: its indices and UVs never change)
   const MeshKey k{mesh.key, dynamic ? nullptr : mesh.pos, mesh.idx, mesh.nv, mesh.ni};
   auto it = sG.meshes.find(k);
   if (it == sG.meshes.end()) {
     auto up = std::make_shared<MeshUp>();
+    const size_t bytes = mesh.nv * kVertFloats * sizeof(float) + mesh.ni * sizeof(uint32_t);
+    if (!rposed::copy(bytes, sG.copies, [&] {
+          up->verts.assign(mesh.nv * kVertFloats, 0.0f);
+          up->idx.assign(mesh.idx, mesh.idx + mesh.ni);
+        })) {
+      static uint32_t sSaid = 0;
+      if (sSaid++ < 5) {
+        DLOG("a shape of %zu vertices left out of the light: no memory for its %zu KB", mesh.nv, bytes >> 10);
+      }
+      p.dynVerts.resize(posedAt);
+      return false;
+    }
     up->id = sG.nextMesh++;
-    interleave(mesh, up->verts);
-    up->idx.assign(mesh.idx, mesh.idx + mesh.ni);
+    interleave(mesh, up->verts.data());
     p.meshUps.push_back(up);
     Seen sn{up->id, sG.frame};
     boxOf(mesh.pos, mesh.nv, sn.lo, sn.hi);
@@ -827,12 +860,10 @@ bool offer(const MeshDesc& mesh, bool dynamic, const Item& item) {
   }
   Draw d;
   d.mesh = it->second.id;
-  if (dynamic && !boxDecal) {
-    std::vector<float> v;
-    interleave(mesh, v);
-    d.dynOff = uint32_t(p.dynVerts.size() * 4);
-    d.dynSize = uint32_t(v.size() * 4);
-    p.dynVerts.insert(p.dynVerts.end(), v.begin(), v.end());
+  if (posed) {
+    interleave(mesh, p.dynVerts.data() + posedAt);
+    d.dynOff = uint32_t(posedAt * 4);
+    d.dynSize = uint32_t(mesh.nv * kVertFloats * 4);
   }
   d.a0 = item.a0;
   d.d0 = item.d0;
@@ -1254,6 +1285,7 @@ void frame(const Light& L) {
   }
   std::shared_ptr<Packet> p = std::move(sG.cur);
   sG.cur.reset();
+  sG.posed.last = p->dynVerts.size();
   // (meshes and textures not offered for $TTYD_REMAKE_DEFERRED_KEEP frames: freed on the worker. 0, the default: kept
   // for the room, let go all at once by roomChanged. At 600 a house's inside, drawn alone, let the town's maps go after
   // 10 seconds, and walking out sent them all again in one frame (a building entry or exit with the

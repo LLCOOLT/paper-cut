@@ -239,7 +239,7 @@ void warmRead() {
   if (f.empty()) {
     return;
   }
-  std::ifstream in(f);
+  std::ifstream in{fs::path(f)};
   std::string line;
   while (std::getline(in, line)) {
     // room|tier \t wrap \t path \t tex
@@ -267,7 +267,7 @@ void warmTexRead() {
   if (f.empty()) {
     return;
   }
-  std::ifstream in(f);
+  std::ifstream in{fs::path(f)};
   std::string line;
   while (std::getline(in, line)) {
     const size_t a = line.find('\t'), b = a == std::string::npos ? a : line.find('\t', a + 1);
@@ -756,6 +756,50 @@ Model* rowModel(const CharRow& c, bool back) {
   back = back || (c.flags & kBackFile) != 0 ||
          (n > 2 && std::strcmp(c.gc + n - 2, "_r") == 0); // a back file (a_mario_r): from behind throughout
   return rowModelAt(c, back ? c.back : nullptr);
+}
+
+// Peach's ponytail (port/peach_hair.h; the Wardrobe's Hairstyle) on the remake's Peach: she has a stand with her hair
+// tied up and one with it down, and the parts the two show differently are the hairstyle. Her stand, idle, walk, run
+// and talk play as the tied-up clips by the GameCube's names (peach_hair_pc.c); in every other clip those parts are
+// put as the tied-up stand has them. A clip that has any of them otherwise than her stand with it down (the tied-up
+// ones, her invisible ones) is left as it is. Read from the player's own model. $TTYD_REMAKE_PONYTAIL=0: off
+bool animVis(const Model& m, const Anim& a, size_t bone) {
+  bool v = m.bones[bone].visible;
+  for (const auto& vb : a.visBase) {
+    if (vb.first == int(bone)) {
+      v = vb.second;
+    }
+  }
+  return v;
+}
+void ponytailPose(Model& m, Pose& p) {
+  static const bool off = envOff("TTYD_REMAKE_PONYTAIL");
+  if (off || portPeachHairPoseOn(sCharInst) == 0) {
+    return;
+  }
+  const auto down = m.animByName.find(rtNameOf("#hc08da950d1a4aa68")), tied = m.animByName.find(rtNameOf("#h731a101549092fef"));
+  if (down == m.animByName.end() || tied == m.animByName.end()) {
+    return;
+  }
+  const Anim &d = m.anims[size_t(down->second)], &t = m.anims[size_t(tied->second)];
+  std::vector<std::pair<size_t, bool>> parts;
+  for (size_t i = 0; i < m.bones.size() && i < p.vis.size(); i++) {
+    const bool vd = animVis(m, d, i), vt = animVis(m, t, i);
+    if (vd == vt) {
+      continue;
+    }
+    if (p.vis[i] != vd) {
+      return;
+    }
+    parts.emplace_back(i, vt);
+  }
+  for (const auto& [i, v] : parts) {
+    p.vis[i] = v;
+  }
+  static std::unordered_set<std::string> told;
+  if (!parts.empty() && p.anim != nullptr && told.insert(m.file + p.anim->name).second) {
+    RLOG("ponytail: %s %s: %zu parts", RK(m.file), p.anim->name.c_str(), parts.size());
+  }
 }
 
 bool backAnim(const char* n) {
@@ -1426,6 +1470,7 @@ bool retargetDraw(const CharRow& c, Model& m, const rtgt::CharMap& rt, const rtg
   std::vector<std::array<float, 12>> world, restWorld;
   poseEval(m, nullptr, 0.0f, rp, restWorld);
   poseEval(m, base, 0.0f, p, world);
+  ponytailPose(m, p);
   const size_t nb = m.bones.size();
   std::vector<std::string> names(nb);
   std::vector<int> parent(nb);
@@ -2272,6 +2317,7 @@ int portRemake3dCharDraw(const char* file, const char* gcName, float frame, floa
     } else {
       poseEval(*m, a, f, p, world, nullptr, 0, fading ? &st->from : nullptr, w);
     }
+    ponytailPose(*m, p);
     visInherit(*m, p); // (a character: a hidden group hides its parts)
     moveRock(*c, *m, a, p, world);
     if (queenPart != queen::kNone) {

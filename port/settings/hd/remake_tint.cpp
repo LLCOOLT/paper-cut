@@ -720,7 +720,7 @@ std::string key(const std::string& rowModel, const int* colours) {
     add(i->slot);
   }
   if (colours[PORT_GOLD_SLOT] >= 0) {
-    k = "gold"; // (over every colour)
+    k = colours[PORT_GOLD_SLOT] >= PORT_SHADOW_PICK ? "shadow" : "gold"; // (over every colour)
   }
   return k;
 }
@@ -738,11 +738,12 @@ bool apply(const std::string& root, const std::string& rowModel, const std::stri
     if (named(name, "Title;Shadow")) {
       return false;
     }
+    const bool shadow = colours[PORT_GOLD_SLOT] >= PORT_SHADOW_PICK;
     static std::set<std::string> logged;
-    if (logged.insert(code).second) {
-      TLOG("gold: %s in gold paper", shownCode(code).c_str());
+    if (logged.insert(code + (shadow ? "s" : "g")).second) {
+      TLOG("%s in %s", ((shadow ? "shadow: " : "gold: ") + shownCode(code)).c_str(), shadow ? "shadow" : "gold paper");
     }
-    portGoldPaint(rgba, w, h);
+    (shadow ? portShadowPaint : portGoldPaint)(rgba, w, h);
     return true;
   }
   std::vector<const Region*> all;

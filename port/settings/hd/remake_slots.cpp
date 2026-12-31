@@ -5,6 +5,7 @@
 // slot layout places them (SaveSlot.bfres's panes: the title at 0,160, Level at 80, Play Time at 20, the stars at
 // -288..288 step 96 on -72).
 #include "remake_tex.h"
+#include "hd_path.h"
 
 #include <cstdlib>
 #include <cstring>
@@ -23,7 +24,7 @@
 
 namespace {
 
-namespace fs = std::filesystem;
+namespace fs = hdfs; // (paths as UTF-8: hd_path.h)
 
 constexpr const char* kFile = "ui/demo/SaveSlot.bfres.zst";
 // the card in its 1100 x 600 picture (centred on the slot's middle): its solid box, rows rounded to whole 4 x 4

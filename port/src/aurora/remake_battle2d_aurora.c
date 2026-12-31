@@ -213,13 +213,6 @@ static void picBoxGrow(int i, Mtx mtx, f32 x0, f32 y0, f32 x1, f32 y1, f32 grow,
         return;
     }
     picState(i, mtx, k, 0);
-    {
-        static f32 sLogged;
-        if (grow != sLogged) {
-            sLogged = grow;
-            printf("[remake help] balloon %.0f taller: top and bottom at scale, body extended\n", grow);
-        }
-    }
     mid = y0 + h * 0.5f;
     picQuadV(x0, mid + grow, x1, y1 + grow, 0.0f, 0.49f);
     picQuadV(x0, mid, x1, mid + grow, 0.49f, 0.51f);
@@ -489,6 +482,18 @@ float portRemakeCmdRowX(int what, float gcX) {
             return sRow.iconX;
         case 1:
             return sRow.textX;
+        case 2: { /* (10 before the bar's end: its round end's) */
+            const f32 end = sRow.row[2] * sRow.unit - 10.0f;
+            return gcX > end ? end : gcX;
+        }
+        case 3:
+            return sRow.row[2] * sRow.unit;
+        case 4: { /* the cost's right end: the remake's place for it, inside the bar's round end */
+            const f32 end = sRow.row[2] * sRow.unit - 10.0f;
+            return sRow.pointX > 0.0f && sRow.pointX < end ? sRow.pointX : end;
+        }
+        case 5: /* where a cost's coloured end begins (seven tenths along the bar) */
+            return (sRow.row[0] + 0.7f * (sRow.row[2] - sRow.row[0])) * sRow.unit;
         default:
             return gcX;
     }
@@ -672,6 +677,13 @@ int portRemakeCmdHelpDisp(void) {
         return 0;
     }
     /* (box[1] its bottom: y0 under y1); a longer help extends the body, never scales the whole balloon */
+    if (sHelpGrow > 0.0f) {
+        static f32 sLogged;
+        if (sHelpGrow != sLogged) {
+            sLogged = sHelpGrow;
+            printf("[remake help] balloon %.0f taller: top and bottom at scale, body extended\n", sHelpGrow);
+        }
+    }
     picBoxGrow(P_EXPLAIN, camGetPtr(CAMERA_2D)->view, sHelp.box[0], sHelp.box[1], sHelp.box[2], sHelp.box[3], sHelpGrow,
                (GXColor){0xFF, 0xFF, 0xFF, 0xFF});
     return picReady(P_EXPLAIN);
@@ -749,9 +761,11 @@ static f32 animAt(const PortRemakeLayout* l, const char* anim, const char* bone,
     return v;
 }
 
+#define GET_LINE 28.0f /* (FontDrawMessage's lines apart) */
+
 int portRemakeGetItemDisp(const void* who, int badge, int alpha, float textW, int lines, float* textTop) {
     const PortRemakeLayout* l;
-    f32 b[4], ty, sx, sy, cx, cy, grow, half;
+    f32 b[4], ty, sx, sy, cx, cy, grow, half, tall;
     Mtx t, s, view;
     int pic = badge ? P_NAME_BADGE : P_NAME_ITEM;
     int age;
@@ -775,11 +789,13 @@ int portRemakeGetItemDisp(const void* who, int badge, int alpha, float textW, in
     PSMTXScale(s, sx * grow, sy, 1.0f);
     PSMTXConcat(camGetPtr(CAMERA_2D)->view, t, view);
     PSMTXConcat(view, s, view);
-    picBox(pic, view, (b[0] * REMAKE_K) - cx, (b[1] * REMAKE_K) - cy, (b[2] * REMAKE_K) - cx,
-           (b[3] * REMAKE_K) - cy, (GXColor){0xFF, 0xFF, 0xFF, clampU8((f32)alpha)}, 0);
+    /* a second line (Spanish's, a long name's) makes the plate a line taller, about its middle */
+    tall = lines > 1 ? GET_LINE * (f32)(lines - 1) : 0.0f;
+    picBoxGrow(pic, view, (b[0] * REMAKE_K) - cx, (b[1] * REMAKE_K) - cy - 0.5f * tall, (b[2] * REMAKE_K) - cx,
+               (b[3] * REMAKE_K) - cy - 0.5f * tall, tall, (GXColor){0xFF, 0xFF, 0xFF, clampU8((f32)alpha)});
     if (textTop != NULL) {
-        /* the game's lines (24 apart) centred on the remake's text line */
-        *textTop = ty * REMAKE_K + 12.0f * (f32)(lines > 0 ? lines : 1);
+        /* the game's lines centred on the remake's text line */
+        *textTop = ty * REMAKE_K + 12.0f + 0.5f * tall;
     }
     if (sx >= 0.98f && sy >= 0.98f) {
         static int sTold;
@@ -788,6 +804,8 @@ int portRemakeGetItemDisp(const void* who, int badge, int alpha, float textW, in
             sTold++;
             printf("[remake ui] item get plate in after %d game frames, %u frames shown in all\n", age,
                    portDrawnCount());
+            printf("[remake ui] item get plate: text of %d line%s, plate %.0f tall\n", lines, lines == 1 ? "" : "s",
+                   (b[3] - b[1]) * REMAKE_K + tall);
             fflush(stdout);
         }
         return 1;
@@ -795,7 +813,7 @@ int portRemakeGetItemDisp(const void* who, int badge, int alpha, float textW, in
     return 0;
 }
 
-int portRemakeGetItemIconDisp(const void* who, int kind, float x, float y, int icon, int alpha) {
+int portRemakeGetItemIconDisp(const void* who, int kind, float x, float y, float hands, int icon, int alpha) {
     static const int kBurst[6] = {P_BURST_ITEM, P_BURST_BADGE, P_BURST_KEY, P_BURST_MAP, P_BURST_SHINE, P_BURST_STAR};
     static const char* const kBone[6] = {"#h027f102cc60560c6", "#h6c1455d241ee8438", "#hd51fd3e334d5a663", "#h2c4aeb6089b2cbb1", "#h84eae2995804d44c",
                                          "#hde9c39264caa8be9"};
@@ -819,7 +837,13 @@ int portRemakeGetItemIconDisp(const void* who, int kind, float x, float y, int i
     sc = animAt(l, "#h359495b9b647fc27", "IO", 0, age, 1.0f);
     /* the item's kind sets the icon's scale bone (the Icon's parent: the map's icon a little larger) */
     portRemakeLayoutAnim(l, kType[kind], "#he3a1785573750ee0", 0, 0.0f, &ms);
-    /* (x, y): the item's middle on screen; the layout's IO is that middle */
+    /* (x, y): the item's middle on screen; the layout's IO is that middle. The icon is one size whatever the camera,
+       the held item isn't: seen from far its middle is nearer the hands than half the icon, which then hid the face of
+       who holds it. The icon stands on the hands, never lower */
+    {
+        const f32 low = hands + 0.5f * (i1 - i0) * ms * REMAKE_K - (iy - io[1]) * REMAKE_K;
+        y = y > low ? y : low;
+    }
     PSMTXTrans(t, x, y, 0.0f);
     PSMTXScale(s, sc * REMAKE_K, sc * REMAKE_K, 1.0f);
     PSMTXConcat(camGetPtr(CAMERA_2D)->view, t, view);

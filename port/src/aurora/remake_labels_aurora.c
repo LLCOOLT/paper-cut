@@ -7,6 +7,7 @@
 #include "manager/fontmgr.h"
 
 #include "port/remake_icons.h"
+#include "port/choice_grow.h"
 #include "port/remake_layout.h"
 #include "port/remake_look.h" /* portRemakeClipRate */
 #include "port/text_language.h"
@@ -2152,22 +2153,44 @@ static void hudCoin(const PortRemakeHud* h, f32 x, f32 y, f32 k, f32 turn) {
     PSMTXCopy(keep, cam->view);
 }
 
+/* the row's half width and a remake unit, in the 2D camera's units before the bar's own scale */
+static f32 hudRowK(f32* halfW) {
+    f32 tx, ty, edge, k;
+    portHudSplitPlace(&tx, &ty, &edge);
+    if (!gPortWideHud || edge < 1.0f) {
+        edge = 1.0f;
+    }
+    *halfW = 304.0f * edge / (gPortHudStatusScale > 0.0f ? gPortHudStatusScale : 1.0f);
+    k = *halfW / 960.0f;
+    return k > HUD_K_MAX ? HUD_K_MAX : k;
+}
+
+int portRemakeHudApPos(float dy, int ap, float* x, float* y) {
+    f32 halfW, k;
+    int stars = 0, at;
+    if (!portRemakeHudOn()) {
+        return 0;
+    }
+    k = hudRowK(&halfW);
+    while (stars < 8 && (pouchGetPtr()->starPowersObtained & (1 << stars))) {
+        stars++;
+    }
+    at = ap / 100;
+    at = at >= stars ? stars - 1 : at;
+    at = at < 0 ? 0 : at;
+    *x = halfW - (960.0f - sHud.sk) * k + (sHud.orbX + sHud.orbStep * (f32)at) * k;
+    *y = 240.0f + dy - sHud.row * k + sHud.orbY * k;
+    return 1;
+}
+
 int portRemakeHudDisp(PortRemakeHud* h, float dy) {
-    f32 tx, ty, edge, halfW, k, top, y;
+    f32 halfW, k, top, y;
     f32 hpX, partyX, fpX, skX, spX, coinX;
     int i;
     if (h == NULL || !portRemakeHudOn()) {
         return 0;
     }
-    portHudSplitPlace(&tx, &ty, &edge);
-    if (!gPortWideHud || edge < 1.0f) {
-        edge = 1.0f;
-    }
-    halfW = 304.0f * edge / (gPortHudStatusScale > 0.0f ? gPortHudStatusScale : 1.0f);
-    k = halfW / 960.0f;
-    if (k > HUD_K_MAX) {
-        k = HUD_K_MAX;
-    }
+    k = hudRowK(&halfW);
     top = 240.0f + dy;
     y = top - sHud.row * k;
     hpX = -halfW + (960.0f + sHud.hp) * k;
@@ -2359,12 +2382,11 @@ int portRemakeChoiceLayout(PortRemakeChoice* c) {
     halfW = 0.5f * sSel.winW[c->size] * SEL_K;
     /* (a row wider than the large window's text box: the window, its buttons and the finger's and the key's places
        move out by what is missing, half to each side, as the game's own window grows to its widest row: the badge
-       folder's Spanish "Plegar dos medallas en una" stood out of both sides. At most the 4:3 frame) */
-    grow = c->textW - sSel.textW[c->size] * SEL_K;
-    side = c->textW + 24.0f - 2.0f * (sSel.faceHalf + sSel.side[c->size]) * SEL_K; /* (on its button's face too) */
-    grow = 0.5f * (side > grow ? side : grow);
-    grow = grow > 300.0f - halfW ? 300.0f - halfW : grow;
-    grow = grow < 0.0f ? 0.0f : grow;
+       folder's Spanish "Plegar dos medallas en una" stood out of both sides. The same for a cancel row up to its key
+       mark. At most the 4:3 frame) */
+    grow = portChoiceGrow(c->textW, c->cancelW, (sSel.textX[c->size] + 0.5f * sSel.textW[c->size]) * SEL_K,
+                          sSel.textW[c->size] * SEL_K, 2.0f * (sSel.faceHalf + sSel.side[c->size]) * SEL_K,
+                          (sSel.key[c->size] - sSel.keyW) * SEL_K, halfW);
     halfW += grow;
     halfH = 0.5f * (sSel.winH2 + sSel.rowStep * (f32)(c->rows - 2)) * SEL_K;
     /* (kept on the picture: 240 up and down, the 4:3 frame's 304 across) */
@@ -2931,9 +2953,10 @@ void portRemakeMenuBoxText(float x0, float y0, float x1, float y1, int align, fl
 
 /* The Start menu's dimmed field behind the remake's pages (the remake's Fade_Thin_Black: ui/cmn/Fade's fade material, its
  * wait animation's opacity, in its diffuse), at share t of it (0-1: the menu coming in) */
+static const float* sDimPart; /* the part of the picture dimmed (left, bottom, right, top), NULL the whole */
 void portRemakeMenuDim(float t) {
     const PortRemakeLayout* l = portRemakeLayout("ui/cmn/Fade.bfres.zst");
-    f32 op = 0.0f, c[4] = {0.0f, 0.0f, 0.0f, 1.0f}, tx, ty, edge, hw;
+    f32 op = 0.0f, c[4] = {0.0f, 0.0f, 0.0f, 1.0f}, tx, ty, edge, hw, x0, y0, x1, y1;
     if (l == NULL || !portRemakeTabsOn() || !portRemakeLayoutMatAnim(l, "#hb9cbec4bd2ab00dd", "#h739a32fb79ab8607", "opacity", 0,
                                                                      0.0f, &op)) {
         return;
@@ -2942,6 +2965,10 @@ void portRemakeMenuDim(float t) {
     t = t < 0.0f ? 0.0f : t > 1.0f ? 1.0f : t;
     portHudSplitPlace(&tx, &ty, &edge);
     hw = 330.0f * (edge < 1.0f ? 1.0f : edge);
+    x0 = sDimPart != NULL ? sDimPart[0] : -hw;
+    y0 = sDimPart != NULL ? sDimPart[1] : -250.0f;
+    x1 = sDimPart != NULL ? sDimPart[2] : hw;
+    y1 = sDimPart != NULL ? sDimPart[3] : 250.0f;
     sheetState(&sParlor[136]);
     GXSetTevColor(GX_TEVREG0, (GXColor){(u8)(c[0] * 255.0f), (u8)(c[1] * 255.0f), (u8)(c[2] * 255.0f),
                                         (u8)(op * t * 255.0f)});
@@ -2950,12 +2977,18 @@ void portRemakeMenuDim(float t) {
     GXSetTevColorOp(GX_TEVSTAGE0, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, GX_TRUE, GX_TEVPREV);
     GXSetTevAlphaOp(GX_TEVSTAGE0, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, GX_TRUE, GX_TEVPREV);
     GXBegin(GX_QUADS, GX_VTXFMT0, 4);
-    GXPosition3f32(-hw, 250.0f, 0.0f);
+    GXPosition3f32(x0, y1, 0.0f);
     GXTexCoord2f32(0.0f, 0.0f);
-    GXPosition3f32(-hw, -250.0f, 0.0f);
+    GXPosition3f32(x0, y0, 0.0f);
     GXTexCoord2f32(0.0f, 1.0f);
-    GXPosition3f32(hw, -250.0f, 0.0f);
+    GXPosition3f32(x1, y0, 0.0f);
     GXTexCoord2f32(1.0f, 1.0f);
-    GXPosition3f32(hw, 250.0f, 0.0f);
+    GXPosition3f32(x1, y1, 0.0f);
     GXTexCoord2f32(1.0f, 0.0f);
+}
+
+void portRemakeMenuDimPart(float t, const float* part) {
+    sDimPart = part;
+    portRemakeMenuDim(t);
+    sDimPart = NULL;
 }

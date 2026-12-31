@@ -55,11 +55,13 @@ struct SetManifest {
   }
 };
 
-// a made file that is there and not empty
+// a made file that is there, not empty and not zeros (what a power cut leaves of one whose bytes weren't on the disk yet;
+// a picture starts with its kind's letters)
 inline bool madeFile(const std::string& path) {
-  std::error_code ec;
-  const uintmax_t n = std::filesystem::file_size(std::filesystem::path(std::u8string(path.begin(), path.end())), ec);
-  return !ec && n > 0;
+  std::ifstream in(std::filesystem::path(std::u8string(path.begin(), path.end())), std::ios::binary);
+  char first[4] = {};
+  in.read(first, sizeof(first));
+  return in.gcount() == sizeof(first) && (first[0] != 0 || first[1] != 0 || first[2] != 0 || first[3] != 0);
 }
 
 } // namespace rtex

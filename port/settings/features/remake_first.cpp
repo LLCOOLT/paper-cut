@@ -298,7 +298,7 @@ extern "C" int portRemakePrepareFirst(int windowless) {
       char line[96];
       std::snprintf(line, sizeof(line), portTr("Getting the remake's art ready: %d%%"), w.percent);
       portPreparingStageDraw(static_cast<float>(SDL_GetTicks() - start) / 1000.f, line, w.percent);
-      aurora_end_frame(); // (the frame ended on a skip too: the next one begun is the game's or the warmup's)
+      portAuroraEndFrame(); // (the frame ended on a skip too: the next one begun is the game's or the warmup's)
       portGpuStartFrame(); // the first frame drawn: the graphics API started (port/include/port/gpu_start.h)
       frames++;
       if (skip) {

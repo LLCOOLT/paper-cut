@@ -648,19 +648,39 @@ extern "C" int portRemakeLampCap(void) {
   return p.lampCap;
 }
 
-// settings_aurora.c: a phone's internal resolution with the remake on (port/remake_tiers.h), read when the settings
-// apply (a change of setting, tier or heat): Auto resolution at most the tier's lines; a resolution picked by hand
-// stays; $TTYD_REMAKE_PHONERES=0 the screen's own as before
+static unsigned sLinesForW, sLinesForH; // the window's pixels portRemakeResolution last looked at
+
+// settings_aurora.c: a phone's or tablet's internal resolution (port/remake_tiers.h), read when the settings apply (a
+// change of setting, tier, heat or the screen's size): Auto resolution at most the tier's lines with the remake rooms on, without them
+// portPhoneResolution's; one picked by hand stays; $TTYD_REMAKE_PHONERES=0 the screen's own as before
 extern "C" float portRemakeResolution(int resolution) {
   static const bool off = [] {
     const char* e = std::getenv("TTYD_REMAKE_PHONERES");
     return e != nullptr && e[0] == '0';
   }();
-  if (off || !rperf::phone() || !portRemakeMapsChosen()) {
+  if (!rperf::phone()) {
     return float(resolution);
   }
   const AuroraWindowSize size = aurora_get_window_size();
+  sLinesForW = size.native_fb_width;
+  sLinesForH = size.native_fb_height;
+  if (off) {
+    return float(resolution);
+  }
   const float lines = float(std::min(size.native_fb_width, size.native_fb_height));
+  if (!portRemakeMapsChosen()) {
+    const float r = portPhoneResolution(resolution, portThermalStep(), float(size.native_fb_width),
+                                        float(size.native_fb_height));
+    static float sToldPlain = -1.0f;
+    if (r != sToldPlain) {
+      sToldPlain = r;
+      std::printf("[remakeperf] phone resolution %s: %.2f (no remake rooms, heat step %d, screen %ux%u)\n",
+                  resolution > 0 ? "as picked" : r > 0 ? "capped" : "the screen's own", r, portThermalStep(),
+                  unsigned(size.native_fb_width), unsigned(size.native_fb_height));
+      portLogFlushSoon();
+    }
+    return r;
+  }
   if (resolution > 0) {
     // picked by hand: kept, but never past the screen's own lines (the deferred path's dozen targets follow the
     // scene's size: an iPhone's 3.4 GB was gone at 8 megapixels, memory_record 11-30)
@@ -678,6 +698,18 @@ extern "C" float portRemakeResolution(int resolution) {
     portLogFlushSoon();
   }
   return r;
+}
+
+// battery_aurora.c, each game frame: 1 when the window has other pixels than the resolution was worked out for (a
+// foldable opened, a phone turned, another app beside it). It stayed the first size's until a setting changed: a foldable
+// started closed and upright drew all its lines once opened
+extern "C" int portPhoneScreenChanged(void) {
+  if (!rperf::phone()) {
+    return 0;
+  }
+  const AuroraWindowSize size = aurora_get_window_size();
+  return size.native_fb_width != 0 && size.native_fb_height != 0 &&
+         (size.native_fb_width != sLinesForW || size.native_fb_height != sLinesForH);
 }
 
 // upscale_aurora.c: the texture upscaling in use (0 off, 1 2x, 2 4x) for the one chosen. A phone with the remake rooms

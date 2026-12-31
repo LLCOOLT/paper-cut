@@ -2,6 +2,7 @@
 // whose skeleton places the layout's parts, whose shapes are its pictures' boxes and whose skeletal animations move
 // them. Read from the player's own folder when first asked for, kept in memory only. Written from the public BFRES
 // format description (the first model's skeleton, shapes and the file's skeletal animations).
+#include "bone_parents.h"
 #include "remake_tex.h"
 #include "remake_ui.h" // uiName: the callers' names may be keys (port/remake_names.h)
 
@@ -179,6 +180,7 @@ bool parse(const std::vector<uint8_t>& data, PortRemakeLayout& l) {
     for (int k = 0; k < 4; k++) bone.loc[3 + k] = r.f(b + 0x44 + 4 * k);
     for (int k = 0; k < 3; k++) bone.loc[7 + k] = r.f(b + 0x54 + 4 * k);
   }
+  boneParentsEnd(l.bones);
   // each shape's box (its positions' bounds) on its bone: the first one read for a bone
   const uint64_t sh = r.u64(mdl + 0x28);
   const int ns = r.u16(mdl + 0x6A);

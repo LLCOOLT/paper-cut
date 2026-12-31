@@ -12,6 +12,7 @@
 // packs and mods and above HD textures. The folder is the player's: no export, no upload.
 #include "../hd/hd_core.h"
 #include "../hd/remake_icons.h"
+#include "../hd/remake_set_sync.h"
 #include "../hd/remake_tex.h"
 #include "../hd/remake_ui.h" // uiName
 #include "../file_util.h"
@@ -456,6 +457,14 @@ void launchJob() {
     }
     // (many pictures that couldn't be written, a full disk: not whole, gone on with at the next start)
     const bool whole = sJob.result.made > 0 && unwritten <= std::max(8, sJob.result.made / 10);
+    if (whole && !sJob.stop) { // (on the disk itself before it is called ready: remake_set_sync.h)
+      const auto goOn = [](int) {
+        rmauto::workerBreath();
+        return !sJob.stop.load();
+      };
+      rtex::setOnDisk(u8path(dir), goOn);
+      rtex::setOnDisk(u8path(tattleDir()), goOn);
+    }
     const int phase = sJob.stop ? kCancelled : whole ? kDone : kFailed;
     if (phase == kDone) {
       // the set whole: ready.txt last (the older version's goes once this one has been drawn from: dropOlder)
