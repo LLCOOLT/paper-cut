@@ -57,8 +57,8 @@ Des questions tirées du jeu : A, B, X ou Y pour répondre, dix par manche.
 Draft five cards each from the same twelve, then best of five rounds.
 Chacun choisit cinq cartes parmi les mêmes douze, puis en cinq manches.
 
-One card for everyone, played on your files: a square goes to whoever reaches it first.
-Une grille pour tous, sur vos sauvegardes : une case revient au premier qui l'atteint.
+One card for everyone: filled together in the adventure; each in their own game, a square goes to whoever reaches it first.
+Une grille pour tous : dans l'aventure, vous la remplissez ensemble ; chacun dans sa partie, une case revient au premier qui l'atteint.
 
 One of you commands the enemies: a boss rush where the bosses' moves are that player's picks.
 L'un de vous commande les ennemis : un enchaînement de boss dont ce joueur choisit les coups.

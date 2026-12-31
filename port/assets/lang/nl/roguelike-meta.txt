@@ -279,3 +279,6 @@ Met je Paper Mario 64-ROM gekoppeld: verdiepingen met de vijanden en muziek daar
 
 Revives: %d
 Herkansingen: %d
+
+A partner in %s's place, with their own moves.
+Een partner op de plek van %s, met eigen acties.

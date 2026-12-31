@@ -11,11 +11,11 @@ Link Sticker Star
 Paper Mario: Sticker Star
 纸片马力欧 贴纸星球
 
-Your own Paper Mario: Sticker Star: a decrypted .3ds, .cci or .cia file made from your own game, or the RomFS folder you extracted from it. It's read on this device only; nothing from it is copied, uploaded or shared. An encrypted file can't be used, and Paper Cut never asks for keys.
-你自己的纸片马力欧 贴纸星球：用你自己的游戏制作的解密.3ds、.cci或.cia文件，或你从中提取的RomFS文件夹。只在本设备上读取；其中的任何内容都不会被复制、上传或分享。加密的文件无法使用，Paper Cut也从不索要密钥。
+Your own Paper Mario: Sticker Star: a decrypted .3ds, .cci, .zcci or .cia file made from your own game, or the RomFS folder you extracted from it. It's read on this device only; nothing from it is copied, uploaded or shared. An encrypted file can't be used, and Paper Cut never asks for keys.
+你自己的纸片马力欧 贴纸星球：用你自己的游戏制作的解密.3ds、.cci、.zcci或.cia文件，或你从中提取的RomFS文件夹。只在本设备上读取；其中的任何内容都不会被复制、上传或分享。加密的文件无法使用，Paper Cut也从不索要密钥。
 
-Pick the decrypted .3ds, .cci or .cia file made from your own game.
-请选择用你自己的游戏制作的解密.3ds、.cci或.cia文件。
+Pick the decrypted .3ds, .cci, .zcci or .cia file made from your own game.
+请选择用你自己的游戏制作的解密.3ds、.cci、.zcci或.cia文件。
 
 Pick the RomFS folder you extracted from your own game.
 请选择你从自己的游戏中提取的RomFS文件夹。
@@ -38,14 +38,14 @@ Choose a RomFS folder...
 Sticker Star music
 贴纸星球音乐
 
-A .3ds, .cci or .cia file, or a folder named sticker_star_romfs, in one of these is listed above to link:
-这些位置中的.3ds、.cci或.cia文件，或名为sticker_star_romfs的文件夹，会列在上方供连接：
+A .3ds, .cci, .zcci or .cia file, or a folder named sticker_star_romfs, in one of these is listed above to link:
+这些位置中的.3ds、.cci、.zcci或.cia文件，或名为sticker_star_romfs的文件夹，会列在上方供连接：
 
 Your Sticker Star
 你的贴纸星球
 
-Decrypted 3DS game (.3ds, .cci, .cia)
-解密的3DS游戏（.3ds、.cci、.cia）
+Decrypted 3DS game (.3ds, .cci, .zcci, .cia)
+解密的3DS游戏（.3ds、.cci、.zcci、.cia）
 
 Sticker Star linked.
 已连接贴纸星球。

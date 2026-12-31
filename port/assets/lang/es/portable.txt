@@ -41,3 +41,6 @@ Ya hay una carpeta User junto al programa, con sus propias partidas y ajustes. S
 
 The User folder that was there is kept whole beside it: %s. To go back to it: close the game, rename User, then name that folder User.
 La carpeta User que había se conserva entera al lado: %s. Para volver a ella: cierra el juego, cambia el nombre de User y luego llama User a esa carpeta.
+
+Not copied (links that can't be followed): %s
+No copiado (enlaces que no se pueden seguir): %s

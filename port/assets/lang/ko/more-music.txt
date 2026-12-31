@@ -23,3 +23,9 @@ Another Paper Mario's music can play here, from files of your own copy: Settings
 
 Needs music files you extracted from your own copy, in the music folder.
 직접 가진 게임에서 추출한 음악 파일이 음악 폴더에 있어야 합니다.
+
+No music files in %s yet: put the files you extracted from your own copy there. They play from the next track; until then the game's own music plays.
+%s에 아직 음악 파일이 없습니다. 직접 가진 게임에서 추출한 파일을 그곳에 넣으세요. 다음 곡부터 재생되며, 그때까지는 게임 본래의 음악이 재생됩니다.
+
+%d music files found in %s.
+%d개의 음악 파일을 %s에서 찾았습니다.

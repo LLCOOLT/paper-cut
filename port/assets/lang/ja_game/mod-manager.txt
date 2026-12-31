@@ -50,3 +50,6 @@ Its code follows at the next start.
 
 The mods folder read again.
 modsフォルダを　よみなおしました
+
+Which mods are on can't be read: another program holds mods.txt. Close it and try again, or start with every mod off this time.
+どのMODが　オンか　よめません　ほかの　プログラムが　mods.txtを　つかっています　とじてから　もういちど　ためすか　こんかいは　MODを　すべて　オフにして　はじめてください

@@ -1,0 +1,38 @@
+# The Goomba King, a Paper Mario 64 boss (0.7.2)
+
+Crowned No More
+王冠不再
+
+Beat the Goomba King.
+打败 Goomba King。
+
+That's the Goomba King, with his two sidekicks, Red and Blue Goomba.<p>I'm a Goomba too, and I never voted for him!<k>
+那是 Goomba King，还有他的两个跟班 Red Goomba 和 Blue Goomba。<p>我也是栗宝宝，可我从没投过他的票！<k>
+
+# (what a ROM without the game's language has only in English: his fight's names, Tattles and lines)
+Goomba King
+Goomba King
+
+Red Goomba
+Red Goomba
+
+Blue Goomba
+Blue Goomba
+
+That's the Goomba King, the boss of Red Goomba and Blue Goomba.<p>Max HP is {HP}, Attack is {ATK}, and Defense is {DEF}.<p>When he stomps, a Goomnut drops right on your head. He's big, but you're way tougher, so go knock that crown off!<k>
+那是 Goomba King，Red Goomba 和 Blue Goomba 的老大。<p>最大HP是{HP}，攻击力是{ATK}，防御力是{DEF}。<p>他一跺脚，就会有栗宝宝果掉到你头上。他个子大，可你强得多，把那顶王冠打下来吧！<k>
+
+That's Red Goomba, the big brother of the Goomba Bros.<p>Max HP is {HP}, Attack is {ATK}, and Defense is {DEF}.<p>He works for the Goomba King, and he headbonks like any other Goomba. No sweat!<k>
+那是 Red Goomba，Goomba Bros. 里的哥哥。<p>最大HP是{HP}，攻击力是{ATK}，防御力是{DEF}。<p>他为 Goomba King 办事，和别的栗宝宝一样用头撞人。小菜一碟！<k>
+
+That's Blue Goomba, Red Goomba's little brother.<p>Max HP is {HP}, Attack is {ATK}, and Defense is {DEF}.<p>He does whatever the Goomba King says. His headbonk is nothing special, so you've got this!<k>
+那是 Blue Goomba，Red Goomba 的弟弟。<p>最大HP是{HP}，攻击力是{ATK}，防御力是{DEF}。<p>Goomba King 说什么他就做什么。他的头撞没什么特别的，你一定行！<k>
+
+So you're here, Mario! The Goomba King will stomp you flat!<k>
+你来了，马力欧！Goomba King 要把你踩扁！<k>
+
+Get him, King!<k>
+上啊，大王！<k>
+
+We're right behind you, King!<k>
+我们支持你，大王！<k>

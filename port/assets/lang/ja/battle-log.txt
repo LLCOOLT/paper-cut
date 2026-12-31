@@ -63,6 +63,15 @@ The battle so far, turn by turn:\nwho did what, the damage, the statuses.
 %s attacks.
 %sのこうげき。
 
+The stage attacks.
+舞台のこうげき。
+
+The crowd throws something.
+観客が何かを投げた。
+
+A Boo flies out of the crowd.
+観客席からテレサが飛んできた。
+
 %s Superguards it!
 %sはスーパーガードした！
 

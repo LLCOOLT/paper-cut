@@ -7,8 +7,8 @@
 Pick a thing to move first
 请先选一个要移动的东西
 
-Click: place or pick. Space: place. N: next kind. [ / ]: pick. Drag: move it. M: move it here. Right-drag: look. WASD, Q / E and the wheel: fly. R: turn. F: on the floor. G: grid. Delete: take away. Ctrl+Z / Ctrl+Y: undo / redo. Tab: test play. H: the panel. F1: help. Esc: save and close.
-点击：放置或选取。空格：放置。N：下一种。[ / ]：选取。拖动：移动。M：移到这里。右键拖动：环视。WASD、Q / E 和滚轮：飞行。R：旋转。F：贴地。G：网格。Delete：移除。Ctrl+Z / Ctrl+Y：撤销 / 重做。Tab：试玩。H：面板。F1：帮助。Esc：保存并关闭。
+Click: place or pick. Space: place. N: next kind. [ / ]: pick. Drag: move it. M: move it here. Right-drag, or J / L, U / O: look. WASD, Q / E and the wheel: fly. R: turn. F: on the floor. G: grid. Delete: take away. Ctrl+Z / Ctrl+Y: undo / redo. Tab: test play. H: the panel. F1: help. Page Up / Page Down: the help's pages. Esc: save and close.
+点击：放置或选取。空格：放置。N：下一种。[ / ]：选取。拖动：移动。M：移到这里。右键拖动或 J / L, U / O：环视。WASD、Q / E 和滚轮：飞行。R：旋转。F：贴地。G：网格。Delete：移除。Ctrl+Z / Ctrl+Y：撤销 / 重做。Tab：试玩。H：面板。F1：帮助。Page Up / Page Down：帮助翻页。Esc：保存并关闭。
 
 Click: place or pick. Drag: move it. Right-drag: look. WASD: fly. N: next kind. Tab: test play. Esc: save and close. F1: every control.
 点击：放置或选取。拖动：移动。右键拖动：环视。WASD：飞行。N：下一种。Tab：试玩。Esc：保存并关闭。F1：全部操作。

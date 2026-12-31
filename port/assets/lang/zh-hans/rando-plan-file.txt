@@ -1,0 +1,10 @@
+# a save file whose randomizer plan isn't on this device: see tools/port/gen_lang.py
+
+This file's plan isn't on this device: paste its plan code in Plan your own. Choose the file again to play without it.
+此设备上没有该文件的计划：请在“自定计划”中粘贴计划代码。再次选择该文件则不用计划游玩。
+
+This file's plan isn't on this device: paste its plan code in Plan your own.
+此设备上没有该文件的计划：请在“自定计划”中粘贴计划代码。
+
+Those are two permalinks: paste one of them alone.
+这是两个永久链接：请只粘贴其中一个。

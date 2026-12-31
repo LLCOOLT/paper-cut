@@ -35,6 +35,9 @@ void portTouchSetPort(int port);
  * area (port/include/port/ui_kit.h portUiTouchRight...): 0 while they aren't drawn (a controller has them, the
  * layout editor is up). */
 int portTouchDiscs(float* xyr, int max);
+/* The B drawn over the full settings page, its way back out, as a circle in window points (x, y, r): 1, or 0 with none
+ * there. The page keeps room for it after its last row (port/settings/settings_ui.cpp touchBRoom). */
+int portTouchPageB(float* xyr);
 
 /* Tests (the device flows, port/src/common/flows_pc.c): the controls drawn now; a finger on a control by
  * name ("a", "start", "stick-right", ...: 0 none such), or at a window fraction, through SDL's event queue. */

@@ -1,0 +1,28 @@
+# The side bars' counters and what the tracker counts (GitHub #160)
+
+Side bar counters
+Contatori laterali
+
+Where the picture has bars beside it, they count the Star Pieces and Shine Sprites found. Whole game counts badges, Tattles and recipes too.
+Dove l'immagine ha barre ai lati, contano le Scheggiastelle e i Soli Custodi trovati. Tutto il gioco conta anche tessere, voci dell'enciclopedia e ricette.
+
+Tracker counts
+Il contatore conta
+
+What the Star Piece and Shine Sprite tracker counts. Whole game counts badges and Tattles too.
+Che cosa conta il contatore di Scheggiastelle e Soli Custodi. Tutto il gioco conta anche tessere e voci dell'enciclopedia.
+
+Whole game
+Tutto il gioco
+
+Badges %d/%d
+Tessere %d/%d
+
+Tattles %d/%d
+Enciclopedia %d/%d
+
+The bars beside the picture count your Star Pieces, Shine Sprites, badges and Tattles: Settings, Display, HUD and pop-ups.
+Le barre accanto all'immagine contano Scheggiastelle, Soli Custodi, tessere e voci dell'enciclopedia: Impostazioni, Schermo, HUD e avvisi.
+
+The bars beside the picture can show the party's HP, the map and the Trouble taken: Settings, Display, HUD and pop-ups.
+Le bande accanto all'immagine possono mostrare i PV del gruppo, la mappa e l'incarico accettato: Impostazioni, Schermo, HUD e avvisi.

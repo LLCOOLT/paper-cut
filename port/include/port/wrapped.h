@@ -62,6 +62,7 @@ void portCurtainPad(struct PADStatus* pads);
 /* the curtain call again: from the field, the menu closed; 0 and why (English) when it can't now */
 int portCurtainReplay(const char** why);
 int portCurtainOpen(void); /* the file has seen the credits */
+int portCurtainOn(void);   /* the curtain call or the card is up (mode_holds_aurora.c) */
 /* the Wrapped card: shown once the menu is closed, in the field; 0 and why when it can't now */
 int portWrappedShow(const char** why);
 

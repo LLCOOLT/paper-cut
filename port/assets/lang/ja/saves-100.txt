@@ -1,0 +1,11 @@
+# Saves and lists held by another program, damaged or full (warp_pc.c, file_util.h's keepBad, creations.cpp). An English line,
+# then its translation, then a blank line.
+
+Another program is using this save: it loads once it's free.
+ほかのプログラムがこのセーブデータを使っています。空きしだい読みこみます。
+
+%s was damaged. What it had is kept in %s.
+%sがこわれていました。中身は%sに残してあります。
+
+%s: no room for %d. Remove some of yours, and they join at the next start.
+%s：%d個は入りきりませんでした。自分のものを減らすと、次の起動で加わります。

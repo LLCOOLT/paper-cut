@@ -64,8 +64,8 @@ Liczniki Star Piece i Shine Sprite, podpowiedzi monet, darmowe Tattle i szybka p
 Second player on, duo moves, the team bonus and gentler battles.
 Drugi gracz wł., ruchy w duecie, premia drużynowa i łagodniejsze walki.
 
-Retry on Game Over, bigger text, captions, wider timing, less flashing and shake.
-Ponowienie po Game Over, większy tekst, napisy, szersze okna czasowe, mniej błysków i drgań.
+Retry on Game Over, bigger text, captions, wider timing, less flashing and shake. Battles run a little slower (80%).
+Ponowienie po Game Over, większy tekst, napisy, szersze okna czasowe, mniej błysków i drgań. Walki toczą się nieco wolniej (80%).
 
 Your linked Paper Mario 64's partners, enemies, bosses, badges, recipes, music and sounds.
 Partnerzy, wrogowie, bossowie, odznaki, przepisy, muzyka i dźwięki z połączonego Paper Mario 64.

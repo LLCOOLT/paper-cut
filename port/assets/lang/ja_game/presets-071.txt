@@ -51,8 +51,8 @@ A timer with load removal, and the races. Best on Classic.
 Archipelago and Remix, with helpers for a shuffled world.
 Archipelagoと　リミックス　シャッフルされた　世界の　ための　おたすけつき
 
-Bigger text, captions, wider timing, less flashing, and every helper.
-大きな　もじ　じまく　ゆるい　タイミング　てんめつの　けいげん　すべての　おたすけ
+Bigger text, captions, wider timing, less flashing, and every helper. Battles run a little slower (80%).
+大きな　もじ　じまく　ゆるい　タイミング　てんめつの　けいげん　すべての　おたすけ　バトルは　すこし　ゆっくり　（80%）
 
 Blooey, Jerry, Torque, Hayzee, Screamy and Patty, found in Rogueport.
 ゴロツキタウンで　見つかる　Blooey　Jerry　Torque　Hayzee　Screamy　Patty

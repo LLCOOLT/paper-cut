@@ -75,6 +75,9 @@ float portHudStatusRowsBottom(void);
 /* The same with the bar where it stands open (its slide in and out left out), from the last bar drawn: 0 before
  * any. The modes' boxes keep this room free, so they stay put while the bar slides (port/mode_hud.h). */
 float portHudStatusRowsBottomOpen(void);
+/* How far the bar has slid up from where it stands open, in 2D units at the HUD's size (0 open): what shows with the
+ * bar slides with it. -1 when it isn't on the picture (closed, off, no field or battle frame). */
+float portHudStatusBarAway(void);
 /* A battle menu (Mario's or the partner's command ring, a sub-list) drawn within the last few frames, from the
  * ring's first growing frame on (hud_aurora.c; the touch controls' top row steps aside for it). */
 int portHudBattleMenuShown(void);

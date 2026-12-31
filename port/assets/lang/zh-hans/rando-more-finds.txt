@@ -86,3 +86,12 @@ Paper Mario 64 伙伴
 
 You got %s!
 获得了 %s！
+
+Common blocks
+普通方块
+
+Blocks and other places with coins or common items take part too. Turning it on or off moves this seed's items.
+装有金币或普通道具的方块和其他地点也会参与。开启或关闭会改变这个种子的道具位置。
+
+The open world always has these.
+开放世界中始终包含这些。

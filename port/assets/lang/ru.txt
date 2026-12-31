@@ -602,8 +602,8 @@ Multiplies the Star Points each battle gives (still at most 100 at once).
 Star Piece and Shine Sprite tracker
 Счётчик Star Piece и Shine Sprite
 
-How many of this map's Star Pieces and Shine Sprites you've found, in the corner you pick.
-Сколько Star Pieces и Shine Sprites этой карты ты нашёл, в выбранном углу.
+How many of this map's Star Pieces and Shine Sprites you've found, in the corner you pick. It shows with the status bar.
+Сколько Star Pieces и Shine Sprites этой карты ты нашёл, в выбранном углу. Появляется вместе со строкой состояния.
 
 On this map
 На этой карте
@@ -680,8 +680,8 @@ Waits for the screen before showing each frame: no tearing, slightly more input 
 A blurred copy of the picture instead of black bars beside it.
 Размытая копия картинки вместо чёрных полос по бокам.
 
-How sharp the 3D picture is: higher is crisper but works the graphics card harder. Auto matches the window.
-Чёткость 3D-картинки: выше — чётче, но больше нагрузка на видеокарту. Авто — по окну.
+How sharp the 3D picture is: higher is crisper but works the graphics card harder. Auto matches the window (less on phones and tablets).
+Чёткость 3D-картинки: выше — чётче, но больше нагрузка на видеокарту. Авто — по окну (на телефонах и планшетах меньше).
 
 The game's textures up close: smooth, as the game draws them, or sharp pixels.
 Текстуры игры вблизи: сглаженные, как рисует игра, или чёткие пиксели.

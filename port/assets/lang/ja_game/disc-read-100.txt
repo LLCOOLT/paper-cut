@@ -1,0 +1,13 @@
+# The JP font's form (kana) of the texts about a disc that can't be read, a save state under a window, and a freeze's report.
+
+Can't read the game
+ゲームを　よみこめません
+
+Is its card, drive or network folder still connected?
+カードや　ドライブ　ネットワークの　フォルダーは　つながっていますか？
+
+not while a window is open
+ウィンドウを　ひらいている　あいだは　できません
+
+where the game stood still for a while
+ゲームが　しばらく　とまっていた　ところ

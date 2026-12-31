@@ -24,8 +24,8 @@ Fichiers du remake trouvés. Liés.
 Found some of the remake's files, but not the folder they're all in. Add the folder with sound, ui, character and map in it.
 Une partie des fichiers du remake trouvée, mais pas le dossier qui les contient tous. Ajoute le dossier qui contient sound, ui, character et map.
 
-This isn't one of the games Paper Cut can use. Add a disc image of Paper Mario: The Thousand-Year Door, Super Paper Mario (RVZ, WIA or a folder Dolphin extracted), a Paper Mario 64 ROM, or the folder extracted from the remake.
-Ce n'est pas un des jeux que Paper Cut peut utiliser. Ajoute une image disque de Paper Mario : La Porte Millénaire, Super Paper Mario (RVZ, WIA ou un dossier extrait par Dolphin), une ROM de Paper Mario 64, ou le dossier extrait du remake.
+This isn't one of the games Paper Cut can use. Add a disc image of Paper Mario: The Thousand-Year Door, Super Paper Mario (RVZ, WIA or a folder Dolphin extracted), a Paper Mario 64 ROM, a decrypted Paper Mario: Sticker Star file, or the folder extracted from the remake.
+Ce n'est pas un des jeux que Paper Cut peut utiliser. Ajoute une image disque de Paper Mario : La Porte Millénaire, Super Paper Mario (RVZ, WIA ou un dossier extrait par Dolphin), une ROM de Paper Mario 64, un fichier déchiffré de Paper Mario: Sticker Star, ou le dossier extrait du remake.
 
 Found Paper Mario 64 (%s). Linked.
 Paper Mario 64 (%s) trouvé. Lié.

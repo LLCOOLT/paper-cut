@@ -58,6 +58,16 @@ static void swapRecords(uint8_t* p, uint32_t len, uint32_t stride, uint32_t from
     }
 }
 
+void portCamRoadForget(void* blob) {
+    CamRoadLive* live = findLive(blob);
+    if (live) {
+        live->blob = NULL;
+        if (live == &sLive[(sLiveNext + CR_LIVE_MAX - 1) % CR_LIVE_MAX]) {
+            sLiveNext = (sLiveNext + CR_LIVE_MAX - 1) % CR_LIVE_MAX; /* (its place is free again) */
+        }
+    }
+}
+
 CamRoadMap* portCamRoadDecode(void* blob, uint32_t size, const char* name) {
     uint8_t* b = (uint8_t*)blob;
     PortDecodeCtx ctx;

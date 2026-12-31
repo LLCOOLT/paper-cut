@@ -10,3 +10,6 @@ Jeszcze nie: najpierw wyjdź przez drzwi.
 
 Not yet: a story scene waits in this room. Walk on first.
 Jeszcze nie: w tym pomieszczeniu czeka scena fabuły. Najpierw idź dalej.
+
+Not yet: a match is booked. Go with the guard.
+Jeszcze nie: walka jest już umówiona. Idź ze strażnikiem.

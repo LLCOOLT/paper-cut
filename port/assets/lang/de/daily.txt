@@ -86,3 +86,9 @@ Dieser Spielstand zählt nicht
 
 This file has a daily seed, but not the day's other choices: its time doesn't count for the day.
 Dieser Spielstand hat einen Tages-Seed, aber nicht die übrigen Einstellungen des Tages: Seine Zeit zählt nicht für den Tag.
+
+The day's rules were changed. Put them back, or this file's time won't count.
+Die Regeln des Tages wurden geändert. Stell sie zurück, sonst zählt die Zeit dieses Spielstands nicht.
+
+The host's rules are easier than the day's. Once you fight on them, this file's time won't count.
+Die Regeln des Gastgebers sind leichter als die des Tages. Sobald du damit kämpfst, zählt die Zeit dieses Spielstands nicht.

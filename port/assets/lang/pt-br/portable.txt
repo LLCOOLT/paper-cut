@@ -41,3 +41,6 @@ Já existe uma pasta User ao lado do programa, com seus próprios jogos salvos e
 
 The User folder that was there is kept whole beside it: %s. To go back to it: close the game, rename User, then name that folder User.
 A pasta User que estava lá foi mantida inteira ao lado: %s. Para voltar a ela: feche o jogo, renomeie User e depois dê o nome User a essa pasta.
+
+Not copied (links that can't be followed): %s
+Não copiado (links que não podem ser seguidos): %s

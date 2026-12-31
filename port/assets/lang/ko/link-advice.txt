@@ -1,0 +1,31 @@
+# What a file refused by a game's link is instead (port/settings/features/your_games.cpp): an English line, then its translation, then a blank line.
+
+That's a zip, .7z or .rar archive. Unpack it first, then pick the game's file or folder from it.
+압축 파일(.zip, .7z 또는 .rar)입니다. 먼저 압축을 푼 다음 게임 파일이나 폴더를 고르세요.
+
+That's a Switch game package (.nsp or .xci), which can't be read. Paper Cut needs the folder extracted from your copy: the one with sound, ui, character and map in it.
+Switch 게임 패키지(.nsp 또는 .xci)라서 읽을 수 없습니다. 내 게임에서 추출한 폴더, 즉 sound, ui, character, map이 들어 있는 폴더가 필요합니다.
+
+Found Paper Mario: Sticker Star. Linked.
+Paper Mario: Sticker Star를 찾았습니다. 연결했습니다.
+
+Found a 3DS game, but it didn't link: %s
+3DS 게임을 찾았지만 연결하지 못했습니다: %s
+
+That's a 3DS game's file. Sticker Star has its own link: pick it there.
+3DS 게임 파일입니다. Sticker Star는 따로 연결하는 곳이 있으니 거기서 고르세요.
+
+That's Paper Mario: The Thousand-Year Door, not this game. Its disc goes in the launcher's Library.
+이 게임이 아니라 Paper Mario: The Thousand-Year Door입니다. 그 디스크는 런처의 라이브러리에 추가하세요.
+
+That's Super Paper Mario, which has its own link: pick it there.
+Super Paper Mario입니다. 따로 연결하는 곳이 있으니 거기서 고르세요.
+
+That's Paper Mario 64, which has its own link: pick it there.
+Paper Mario 64입니다. 따로 연결하는 곳이 있으니 거기서 고르세요.
+
+That's the remake's folder, which has its own link: pick it there.
+리메이크 폴더입니다. 따로 연결하는 곳이 있으니 거기서 고르세요.
+
+Linking Sticker Star
+스티커 스타를 연결하는 중...

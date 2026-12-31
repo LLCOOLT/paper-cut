@@ -5,3 +5,6 @@ Vor dem Ruhezustand speichern
 
 Linux and the Steam Deck: before the system sleeps, where you are is saved for quick resume, so a battery that runs out in its sleep loses nothing.
 Linux und Steam Deck: Bevor das System schläft, wird deine Position für das schnelle Fortsetzen gespeichert, damit ein leerer Akku im Ruhezustand nichts kostet.
+
+This system doesn't tell Paper Cut when it goes to sleep: nothing is saved then.
+Dieses System sagt Paper Cut nicht, wann es schlafen geht: Dann wird nichts gespeichert.

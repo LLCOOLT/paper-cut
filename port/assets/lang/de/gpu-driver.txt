@@ -163,3 +163,6 @@ Treiber holen...
 
 A GPU driver package (a .zip with meta.json, such as Turnip) instead of your device's own, for Adreno GPUs, as emulators load one: Import... one you downloaded, or Get drivers... from community projects on GitHub. At your own risk: if it stops the game, the next start goes back to your device's driver and tells you. From the next start.
 Ein GPU-Treiberpaket (eine .zip mit meta.json, etwa Turnip) statt des Treibers deines Geräts, für Adreno-GPUs, so wie Emulatoren einen laden: Importiere eines, das du heruntergeladen hast, oder hol dir mit Treiber holen... eines aus Community-Projekten auf GitHub. Auf eigenes Risiko: Stoppt er das Spiel, kehrt der nächste Start zum Treiber deines Geräts zurück und sagt es dir. Ab dem nächsten Start.
+
+Paper Cut couldn't write to its own storage, so the GPU driver "%s" wasn't loaded this time (it is only loaded when a failed start can be noticed). Your device's own driver is used. Free some space and start again.
+Paper Cut konnte nicht in seinen eigenen Speicher schreiben, daher wurde der GPU-Treiber "%s" diesmal nicht geladen (er wird nur geladen, wenn ein fehlgeschlagener Start bemerkt werden kann). Der Treiber deines Geräts wird verwendet. Gib etwas Speicher frei und starte erneut.

@@ -63,8 +63,8 @@ Anzeigen für Sternsplitter und Insignien, Münz-Tipps, freie Scans und Schnellr
 Second player on, duo moves, the team bonus and gentler battles.
 Zweiter Spieler an, Duo-Attacken, Teambonus und sanftere Kämpfe.
 
-Retry on Game Over, bigger text, captions, wider timing, less flashing and shake.
-Neuversuch nach Game Over, größerer Text, Untertitel, mehr Timing, weniger Blitze und Wackeln.
+Retry on Game Over, bigger text, captions, wider timing, less flashing and shake. Battles run a little slower (80%).
+Neuversuch nach Game Over, größerer Text, Untertitel, mehr Timing, weniger Blitze und Wackeln. Kämpfe laufen etwas langsamer (80 %).
 
 Your linked Paper Mario 64's partners, enemies, bosses, badges, recipes, music and sounds.
 Partner, Gegner, Bosse, Orden, Rezepte, Musik und Geräusche deines verknüpften Paper Mario 64.

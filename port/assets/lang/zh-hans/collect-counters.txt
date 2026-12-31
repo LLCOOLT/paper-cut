@@ -1,0 +1,28 @@
+# The side bars' counters and what the tracker counts (GitHub #160)
+
+Side bar counters
+侧边计数
+
+Where the picture has bars beside it, they count the Star Pieces and Shine Sprites found. Whole game counts badges, Tattles and recipes too.
+画面两侧有边条时，显示已找到的 Star Piece 和 Shine Sprite 数量。“整个游戏”还会统计徽章、Tattle 和料理。
+
+Tracker counts
+计数范围
+
+What the Star Piece and Shine Sprite tracker counts. Whole game counts badges and Tattles too.
+Star Piece 和 Shine Sprite 计数的范围。“整个游戏”还会统计徽章和 Tattle。
+
+Whole game
+整个游戏
+
+Badges %d/%d
+徽章 %d/%d
+
+Tattles %d/%d
+Tattle %d/%d
+
+The bars beside the picture count your Star Pieces, Shine Sprites, badges and Tattles: Settings, Display, HUD and pop-ups.
+画面两侧的边条显示 Star Piece、Shine Sprite、徽章和 Tattle 的数量：设置、画面、HUD 与弹窗。
+
+The bars beside the picture can show the party's HP, the map and the Trouble taken: Settings, Display, HUD and pop-ups.
+画面两侧的黑边可以显示队伍 ＨＰ、地图和已接的委托：设置、画面、HUD 与弹窗。

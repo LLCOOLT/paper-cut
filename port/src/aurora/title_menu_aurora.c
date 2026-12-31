@@ -565,6 +565,16 @@ static void pagesOpen(void) {
 static int pagesMain(void) {
     WindowWork* w = winGetPtr();
     s32 r;
+    if (w->active == 0 && sGo != 0) {
+        /* (the host's pick came while the pages were on their way in, as with every join from the launcher into a
+           game under way: they don't open for it. Opened and wiped within the one step, the backdrop's copy they had
+           queued was drawn without its picture: a crash) */
+        printf("[title] a pick was there before the pages opened: off the title without them\n");
+        fflush(stdout);
+        w->res = NULL;
+        winReInit();
+        return 1;
+    }
     w->buttonTrg = sTrg;
     w->buttonRep = keyGetButtonRep(0);
     w->dirTrg = keyGetDirTrg(0);
@@ -671,8 +681,10 @@ static int modeBusy(void) {
     /* (a session counts while it's on, linked or not: a guest that joined from the title plays on this temporary
        file, and a network drop of a few seconds (the link down, reconnecting) had it calm in the field, not busy,
        and back to the title four seconds later: player 2 out of the game for good once the link came back. A
-       session that really ends, the host gone or Leave, turns off and the title comes as before) */
-    return portStateSyncOn() || portStateSyncLinked() || portQuizActive() || portCardsActive() || portVersusBusy() || portRaidActive() ||
+       session that really ends, the host gone or Leave, turns off and the title comes as before. Nor does one that
+       waits for this player's own file: together_aurora.c guestGo) */
+    const int waits = portTogetherGuestOwed() == 1 && !portStateSyncHostWorld();
+    return (!waits && (portStateSyncOn() || portStateSyncLinked())) || portQuizActive() || portCardsActive() || portVersusBusy() || portRaidActive() ||
            portDojoRunning() || portModeLeaveName() != NULL || /* (and the rest Leave covers: mode_leave.h) */
            portPuzzleActive(&daily, &turn, &maxTurns) >= 0 || (m->mode != PORT_MODE_NONE && !m->finished);
 }
@@ -1149,6 +1161,14 @@ int portTitleMenuMain(void) {
             sShow -= 0.12f;
             sLogo += 0.08f;
             sLogo = sLogo > 1.0f ? 1.0f : sLogo;
+            {
+                static int sTested; /* tests: $TTYD_TITLE_GO=<1|2>, a host's pick heard as the pages come in, once */
+                const char* e = sTested ? NULL : getenv("TTYD_TITLE_GO");
+                sTested = 1;
+                if (e != NULL && e[0] != '\0') {
+                    portTitleGo(atoi(e));
+                }
+            }
             if (sLogo >= 1.0f && sShow <= 0.0f && resReady()) {
                 sWaited = 0;
                 sShow = 0.0f;
@@ -1246,6 +1266,10 @@ int portTitleOnPages(void) {
 
 int portTitleMenuShown(void) {
     return sState == S_MENU || sState == S_PAGES;
+}
+
+int portTitleMenuAway(void) {
+    return sState == S_TO_PAGES || sState == S_PAGES || sState == S_TO_MODES;
 }
 
 void portTitleMenuShift(float* logoUp, float* creditDown) {

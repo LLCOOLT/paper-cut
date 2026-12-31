@@ -63,6 +63,9 @@ Masz zaproszenie: {A} mówi tak.
 Asked. It's done once they say yes too.
 Zapytano. Gotowe, gdy druga strona też powie tak.
 
+Asked: they see it once your menu is closed. It's done once they say yes too.
+Zapytano: pytanie pojawi się po zamknięciu menu. Gotowe, gdy druga strona też powie tak.
+
 You're friends: play together from Friends, with no code.
 Jesteście znajomymi: grajcie razem ze strony Znajomi, bez kodu.
 

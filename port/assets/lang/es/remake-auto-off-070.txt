@@ -5,3 +5,6 @@ Auto (desactivado)
 
 Remake rooms turned off, to keep this device smooth: Settings, Graphics.
 Salas del remake desactivadas, para que este dispositivo vaya fluido: Ajustes, Gráficos.
+
+Remake look turned off: this device's graphics driver crashed on it. Change it to try again: Settings, Graphics.
+Aspecto del remake desactivado: el controlador gráfico de este dispositivo falló con él. Cámbialo para volver a probar: Ajustes, Gráficos.

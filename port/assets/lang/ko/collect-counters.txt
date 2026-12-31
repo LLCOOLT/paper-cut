@@ -1,0 +1,28 @@
+# The side bars' counters and what the tracker counts (GitHub #160)
+
+Side bar counters
+옆 막대 카운터
+
+Where the picture has bars beside it, they count the Star Pieces and Shine Sprites found. Whole game counts badges, Tattles and recipes too.
+화면 양옆에 막대가 있으면 찾은 Star Piece와 Shine Sprite 수를 보여 줍니다. 게임 전체는 배지, Tattle, 요리도 셉니다.
+
+Tracker counts
+카운터 범위
+
+What the Star Piece and Shine Sprite tracker counts. Whole game counts badges and Tattles too.
+Star Piece와 Shine Sprite 카운터가 세는 범위입니다. 게임 전체는 배지와 Tattle도 셉니다.
+
+Whole game
+게임 전체
+
+Badges %d/%d
+배지 %d/%d
+
+Tattles %d/%d
+Tattle %d/%d
+
+The bars beside the picture count your Star Pieces, Shine Sprites, badges and Tattles: Settings, Display, HUD and pop-ups.
+화면 옆 막대가 Star Piece, Shine Sprite, 배지, Tattle 수를 보여 줍니다: 설정, 화면, HUD와 팝업.
+
+The bars beside the picture can show the party's HP, the map and the Trouble taken: Settings, Display, HUD and pop-ups.
+화면 옆 띠에 파티 HP, 지도, 맡은 고민을 보여 줄 수 있습니다: 설정, 화면, HUD와 팝업.

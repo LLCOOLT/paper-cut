@@ -45,8 +45,8 @@ Side jobs, mysteries, new badges, dress-up, trackers, helpers and the modes afte
 Archipelago and Remix, with helpers for a shuffled world.
 Archipelago とリミックス。シャッフルされた世界のためのお助けつき。
 
-Bigger text, captions, wider timing, less flashing, and every helper.
-大きな文字、字幕、ゆるいタイミング、点滅の軽減、すべてのお助け。
+Bigger text, captions, wider timing, less flashing, and every helper. Battles run a little slower (80%).
+大きな文字、字幕、ゆるいタイミング、点滅の軽減、すべてのお助け。バトルは少しゆっくり（80%）になります。
 
 A timer with load removal, and the races. Best on Classic.
 ロード時間を除くタイマーとレース。クラシック向き。

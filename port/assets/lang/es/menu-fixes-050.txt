@@ -399,6 +399,9 @@ solo en el campo o en combate
 not while the memory card is in use
 no mientras se usa la tarjeta de memoria
 
+not while a window is open
+no mientras haya una ventana abierta
+
 not while a chapter from chapter select is played
 no mientras se juega un capítulo de la selección de capítulos
 
@@ -658,3 +661,12 @@ Any%
 
 Names from the decomp (include/evt/evt_story.h); hover one for its comment.
 Nombres de la descompilación (include/evt/evt_story.h); pasa el ratón sobre uno para ver su comentario.
+
+Can't read the game
+No se puede leer el juego
+
+Is its card, drive or network folder still connected?
+¿Sigue conectada su tarjeta, unidad o carpeta de red?
+
+where the game stood still for a while
+dónde se quedó parado el juego un rato

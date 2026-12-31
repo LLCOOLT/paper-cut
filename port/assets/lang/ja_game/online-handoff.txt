@@ -110,3 +110,9 @@ Your own adventure, as you left it to play online.
 
 The game you left to play online is in Save files.
 オンラインで　あそぶ　まえの　ゲームは　セーブファイルに　あります
+
+%s, before online play
+%s　（オンラインの　まえ）
+
+With %s, hosted on by you
+%sと　じぶんが　ホストを　ひきついだ　ぶん

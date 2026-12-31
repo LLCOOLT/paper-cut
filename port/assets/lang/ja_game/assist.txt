@@ -15,8 +15,8 @@ One-handed controls
 Slower only in battle
 バトルだけ　ゆっくり
 
-Slower, for more time for the action commands: the game plays the same, only slower. Not while playing online (both games must keep the same pace) or fast-forwarding.
-ゆっくりに　なり　アクションコマンドの　時間が　ふえます　ゲームの　なかみは　おなじです　オンラインや　はやおくりの　あいだは　かわりません
+Slower, for more time for the action commands: the game plays the same, only slower. Not while playing online (both games must keep the same pace) or fast-forwarding. The frame rate counter reads lower too.
+ゆっくりに　なり　アクションコマンドの　時間が　ふえます　ゲームの　なかみは　おなじです　オンラインや　はやおくりの　あいだは　かわりません　フレームレートの　ひょうじも　ひくく　なります
 
 The field at full speed, the battles at the speed above.
 フィールドは　ふつうの　はやさ　バトルは　うえの　はやさ

@@ -83,9 +83,11 @@ int portRestorationsDiscOpened(const char* path);
  * (port/settings/features/message_dump.cpp). */
 void portMessageDumpFrame(void);
 
-/* gra_00.c: the answer to Doopliss's name puzzle, a text pack's
- * ("pc_doopliss_name" in its messages) when it has one: out = that text, or
- * the game's answer (in). */
+/* gra_00.c: the answer to Doopliss's name puzzle (typed, in, out): out =
+ * typed where that is right, else the answer it is compared with. Right are
+ * the release's own (in) and his name as the shown text has it (the European
+ * disc's text on the US release says Rumpel or Rampel, port/shown_text.h); a
+ * text pack's ("pc_doopliss_name" in its messages) alone, when it has one. */
 int portEvtNameAnswer(struct EventEntry* event, int isFirstCall);
 
 #ifdef __cplusplus

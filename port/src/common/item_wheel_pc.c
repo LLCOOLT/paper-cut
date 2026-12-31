@@ -5,6 +5,7 @@
  * once a game frame, from player 1's pad, before it is recorded or sent (DEMOPad.c): what goes out is what this
  * game plays. */
 #include "port/item_wheel.h"
+#include "port/battlex.h" /* PORT_ITEM_MIN */
 #include "port/labs.h"
 #include "port/lent_moves.h"
 #include "port/companion.h"
@@ -413,10 +414,11 @@ void portItemWheelName(int id, char* out, int size) {
     }
 }
 
-/* an item's name in the game's text: the JP release's table has it in place, the others by its tag */
+/* an item's name in the game's text: the JP release's table has it in place, but for Paper Cut's own items (there
+ * battlex_pc.c has their internal name, "pc_item_160"); the others by its tag */
 const char* portItemNameText(int id) {
 #if VERSION <= VERSION_JP
-    return itemDataTable[id].id;
+    return id >= PORT_ITEM_MIN ? msgSearch(itemDataTable[id].name) : itemDataTable[id].id;
 #else
     return msgSearch(itemDataTable[id].name);
 #endif

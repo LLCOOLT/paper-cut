@@ -1,4 +1,4 @@
-# damaged-files: a damaged or huge file that can't be installed (port/settings/features/mods_install.cpp, translations.cpp, gpu_driver.cpp): see tools/port/gen_lang.py
+# damaged-files: a damaged or huge file that can't be installed (port/settings/features/mods_install.cpp, translations.cpp, gpu_driver.cpp, update_check.cpp): see tools/port/gen_lang.py
 
 %s: there isn't enough memory to install it.
 %s: no hay memoria suficiente para instalarlo.
@@ -8,3 +8,15 @@
 
 There isn't enough memory to add it.
 No hay memoria suficiente para añadirlo.
+
+Not fully copied
+Copia incompleta
+
+%s is damaged and isn't used.
+%s está dañado y no se usa.
+
+%s can't be read and isn't used.
+%s no se puede leer y no se usa.
+
+The last update isn't finished: start the game again.
+La última actualización no ha terminado: vuelve a iniciar el juego.

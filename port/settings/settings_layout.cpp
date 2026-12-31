@@ -292,6 +292,7 @@ const Row kLayout[] = {
     FROM("Area map", "Area map"),
     // (the tracker with the maps)
     FROM("Star Piece and Shine Sprite tracker", "Enhancements"),
+    NEW_FROM("Tracker counts", "Enhancements"), // (this room, this area or the whole game; GitHub #160)
     FROM("On this map", "Enhancements"),
     NEW_FROM("Foes stay beaten", "Adventure").lab("stay_beaten"), // (explore_aids.cpp)
     FROM("Partner hint", "Enhancements"),
@@ -604,7 +605,6 @@ const Row kLayout[] = {
     ITEM("Widest picture"),
     ITEM("Bars where a scene ends"),
     ITEM("Blurred side bars"),
-    NEW("Side bar info"), // (side_bars.cpp: the party, the map and the Trouble in the bars beside a 4:3 picture, ballot #83)
     NEW_FROM("Wide audience", "Graphics").lab("wide_audience"), // (wide_audience.cpp; port/include/port/wide_audience.h)
     ITEM("HDR output"),
     GROUP("HUD and pop-ups"),
@@ -614,6 +614,9 @@ const Row kLayout[] = {
     FROM("Performance overlay", "Interface"),
     FROM("Input display", "Interface"),
     NEW_FROM("More place banners", "Interface"), // (place_names.cpp: the banner where the game has none; 0.7.1)
+    NEW_FROM("Low HP warnings", "Accessibility"), // (battle_aids.cpp; Accessibility > Battle info is full)
+    NEW("Side bar counters"), // (side_bars.cpp: what the file has collected, big in those bars; GitHub #160)
+    NEW("Side bar info"), // (side_bars.cpp: the party, the map and the Trouble in the bars beside a 4:3 picture, ballot #83)
 
     TAB("Graphics"),
     GROUP("Quality"),
@@ -702,6 +705,7 @@ const Row kLayout[] = {
     ITEM("Ambience"),
     ITEM("Talk blips"),
     NEW("Partner voices").lab("partner_voices"), // (niceties.cpp)
+    NEW("Mute Mario in chapter 4"), // (niceties.cpp: while Doopliss has his name and body)
     NEW("Music dips").lab("music_duck"), // (access_more.cpp: under Read text aloud and the partner voices)
     GROUP("Output"),
     ITEM("Speakers"),
@@ -1412,10 +1416,10 @@ const Lab kLabs[] = {
         "With Tippi out, 24 rooms hide something only Flip to 3D shows: coins, an item or a paper scrap.", 0),
     // (Sticker Star stashed, labs.h PORT_STICKER_STAR: its music not named; more_music.cpp)
 #if PORT_STICKER_STAR
-    LAB("more_music", "Other soundtracks",
+    FEATURE("more_music", "Other soundtracks",
         "Color Splash's, The Origami King's or Sticker Star's music, from files you extract from your own copy.", 0),
 #else
-    LAB("more_music", "Other soundtracks",
+    FEATURE("more_music", "Other soundtracks",
         "Color Splash's or The Origami King's music, from files you extract from your own copy.", 0),
 #endif
     FEATURE("battle_maker", "Battle maker",
@@ -1660,8 +1664,8 @@ const Lab kLabs[] = {
         0),
     // Minigame assists (minigame_assists.cpp): each its own off-by-default choice, so no switch
     FEATURE("minigame_parlor", "Pianta Parlor speed", "The Pianta Parlor's four games play slower, their clocks too.", 0),
-    LAB("minigame_dance", "Peach's dance speed", "Peach's dance with TEC's hologram plays slower.", 0),
-    LAB("minigame_bowser", "Bowser's stages speed", "Bowser's side-scrolling stages play slower.", 0),
+    FEATURE("minigame_dance", "Peach's dance speed", "Peach's dance with TEC's hologram plays slower.", 0),
+    FEATURE("minigame_bowser", "Bowser's stages speed", "Bowser's side-scrolling stages play slower.", 0),
     // Skip the tutorials and Pause during scenes (tutorials.cpp, scene_pause.cpp): their own off-by-default settings
     FEATURE("skip_tutorials", "Skip the tutorials",
         "For a second run: the story's lessons are left out, every ability still given.", 0),
@@ -1828,7 +1832,7 @@ const Lab kLabs[] = {
     FEATURE("music_duck", "Music dips", "The music dips under Read text aloud and the partner voices.", 0),
     FEATURE("auto_pages", "Auto-turn pages", "Message pages turn themselves after time to read them.", 0),
     FEATURE("hazard_outline", "Hazard outlines", "What hurts in the field, outlined in a bright colour.", 0),
-    TAG("install_expiry", "Install expiry", "A reminder before a sideloaded iPhone or iPad install runs out.", 0),
+    FEATURE("install_expiry", "Install expiry", "A reminder before a sideloaded iPhone or iPad install runs out.", 0),
     FEATURE("battle_status", "Battle status", "One key reads the battle aloud: HP, FP, Star Power and each enemy.", 0),
     FEATURE("handheld_pc", "Handheld setup",
         "This handheld's own settings, as on its first start: full screen in its screen's shape, larger text, its "

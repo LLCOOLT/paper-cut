@@ -601,8 +601,8 @@ Vervielfacht die Sternenpunkte jedes Kampfes (weiterhin höchstens 100 auf einma
 Star Piece and Shine Sprite tracker
 Anzeige für Sternsplitter und Insignien
 
-How many of this map's Star Pieces and Shine Sprites you've found, in the corner you pick.
-Wie viele Sternsplitter und Insignien dieser Karte du gefunden hast, in der Ecke deiner Wahl.
+How many of this map's Star Pieces and Shine Sprites you've found, in the corner you pick. It shows with the status bar.
+Wie viele Sternsplitter und Insignien dieser Karte du gefunden hast, in der Ecke deiner Wahl. Erscheint zusammen mit der Statusleiste.
 
 On this map
 Auf dieser Karte
@@ -679,8 +679,8 @@ Wartet vor jedem Bild auf den Bildschirm: kein Reißen, etwas mehr Eingabeverzö
 A blurred copy of the picture instead of black bars beside it.
 Eine unscharfe Kopie des Bildes statt schwarzer Balken daneben.
 
-How sharp the 3D picture is: higher is crisper but works the graphics card harder. Auto matches the window.
-Wie scharf das 3D-Bild ist: höher ist klarer, fordert aber die Grafikkarte mehr. Auto passt sich dem Fenster an.
+How sharp the 3D picture is: higher is crisper but works the graphics card harder. Auto matches the window (less on phones and tablets).
+Wie scharf das 3D-Bild ist: höher ist klarer, fordert aber die Grafikkarte mehr. Auto passt sich dem Fenster an (auf Handys und Tablets weniger).
 
 The game's textures up close: smooth, as the game draws them, or sharp pixels.
 Die Texturen des Spiels aus der Nähe: weich, wie das Spiel sie zeichnet, oder scharfe Pixel.

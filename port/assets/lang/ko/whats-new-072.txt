@@ -1,0 +1,28 @@
+# whats-new-072: 0.7.2's highlights, in the release notes (docs/release_notes/0.7.2.md) and on the launcher's What's new card (port/settings/features/launcher_onboard.cpp kNews): see tools/port/gen_lang.py
+
+Sturdier saves, and exports with your achievements.
+더 튼튼해진 세이브, 그리고 업적과 함께 내보내기.
+
+Online battles and raids survive a lost connection.
+온라인 전투와 레이드는 연결이 끊겨도 이어집니다.
+
+The Super Hammer lesson can be finished again.
+Super Hammer 레슨을 다시 끝까지 마칠 수 있습니다.
+
+Goomba King, from your own Paper Mario 64.
+내 Paper Mario 64에서 온 Goomba King.
+
+Night now falls in houses and battles too.
+이제 집 안과 전투에도 밤이 찾아옵니다.
+
+See what you've collected, beside the picture.
+모은 것이 화면 옆에 표시됩니다.
+
+Beat Doopliss to earn the new Shadow look.
+Doopliss를 이기면 새로운 그림자 모습을 얻습니다.
+
+The randomizer shuffles more blocks.
+랜덤마이저가 더 많은 블록을 섞습니다.
+
+Second screens: smoother play, plugged-in ones too.
+세컨드 스크린: 게임이 더 부드럽고, 연결한 화면도 됩니다.

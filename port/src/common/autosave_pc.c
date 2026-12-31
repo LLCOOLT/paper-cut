@@ -49,6 +49,7 @@
 #include "mario/mario.h"
 #include "mario/mariost.h"
 #include "port/cardsave_pc.h"
+#include "port/open_world.h"
 #include "port/shared_storage.h"
 #include "port/statesync.h"
 #include "port/special_places.h"
@@ -56,7 +57,6 @@
 #include "port/replay.h"
 #include "port/resume.h"
 #include "port/settings.h"
-#include "pmario_sound.h"
 #ifdef TTYD_BACKEND_AURORA
 #include <SDL3/SDL_timer.h>
 #include "port/mode_lending.h"
@@ -105,11 +105,12 @@ void portAutosaveMark(int ok) {
 }
 
 /* as quick resume's (resume_aurora.c): not inside a house or shop shown on walking in (a save there loads
-   with the floor gone and Mario falling for ever), nor in an exhibition's room (no way out but its fight).
+   with the floor gone and Mario falling for ever) or in a cabin of the Excess Express (portTripIndoors), nor in an
+   exhibition's room (no way out but its fight).
    Not safe now keeps the save pending, for when it is */
 static int safe(void) {
     return gp != NULL && seqGetSeq() == SEQ_GAME && !seqCheckSeq() && !gp->inBattle && marioChkKey() &&
-           marioChkCtrl() && !(psndGetFlag() & PSND_FLAG_MUTE_DOOR_SFX) &&
+           marioChkCtrl() && !portTripIndoors() &&
 #ifdef TTYD_BACKEND_AURORA
            !portExhibitionRoom() &&
 #endif
@@ -117,21 +118,62 @@ static int safe(void) {
            gp->saveSlot >= 0 && gp->saveSlot < 4;
 }
 
+static int inGlitzville(void) {
+    return gp != NULL && strncmp(gp->currentMapName, "tou_", 4) == 0;
+}
+
 int portGlitzMatchPending(void) {
-    return gp != NULL && swGet(GSWF_TOU_MATCH_RESERVED);
+    /* (in Glitzville alone: a booking a trip took along, as 0.7.1 let one, held every save in every room after) */
+    return inGlitzville() && swGet(GSWF_TOU_MATCH_RESERVED);
 }
 
 /* The booking is one whose guard walks in to fetch Mario (evt_gardman, through the door): a locker room's, minor
-   league tou_10, major league tou_08, the champion's tou_07. Not the title match's once its guard came: from tou_11
-   through the restroom and tou_04's toilet to tou_08's stall (story 157, STORY_STG3_21_1ST_MATCH_WITH_RAWK_HAWK)
-   the flag waits for tou_03's ring, whose evt_match needs it (0 runs the spectators' evt_watch_match: no Rawk
-   Hawk, the story stuck; the 48d_rawk_hawk row) */
+   league tou_10, major league tou_08, the champion's tou_07. Not chapter 3's title match once its guard came: from
+   tou_11 through the restroom and tou_04's toilet to tou_08's stall (story 157,
+   STORY_STG3_21_1ST_MATCH_WITH_RAWK_HAWK) the flag waits for tou_03's ring, whose evt_match needs it (0 runs the
+   spectators' evt_watch_match: no Rawk Hawk, the story stuck; the 48d_rawk_hawk row). Nor on the way there a step
+   before: Mario comes up in tou_08's stall with the belt's scene seen and both flags set, and 157 follows as he walks
+   out of it (tou_08.c evt_toile). That match alone: lost, Mario books Rawk Hawk again at 157 with the match's opening
+   seen, and after chapter 3 with the belt's scene seen for good, and the guard fetches him both times */
 static int glitzGuardRoom(void) {
     const char* map = gp->currentMapName;
+    const int story = swStoryPeek();
     if (strcmp(map, "tou_10") != 0 && strcmp(map, "tou_08") != 0 && strcmp(map, "tou_07") != 0) {
         return 0;
     }
-    return swStoryPeek() != STORY_STG3_21_1ST_MATCH_WITH_RAWK_HAWK;
+    if (story == STORY_STG3_21_1ST_MATCH_WITH_RAWK_HAWK) {
+        return swGet(GSWF_TOU_CHAMP_OPENING_SEEN) != 0;
+    }
+    return story > STORY_STG3_21_1ST_MATCH_WITH_RAWK_HAWK ||
+           !(swGet(GSWF_TOU_TITLE_MATCH_RESERVED) && swGet(GSWF_TOU03_CHAMPION_CROWNED_SEEN));
+}
+
+int portGlitzGuardComing(void) {
+    return portGlitzMatchPending() && glitzGuardRoom();
+}
+
+/* The title match's own mark (GSWF_TOU_TITLE_MATCH_RESERVED: tou_04's guard takes Mario to the locked room, not to the
+   ring) where it can only lead wrong, dropped */
+static void titleMarkDrop(const char* why) {
+    swClear(GSWF_TOU_TITLE_MATCH_RESERVED);
+    printf("[autosave] the title match's mark dropped in %s, story %d: %s\n", gp->currentMapName, (int)swStoryPeek(), why);
+    fflush(stdout);
+}
+
+/* each frame: at story 157 Mario is out of the locked room. Booked again then (the first booking lost), the mark took
+   him there for ever, as only the way out before 157 takes it back (an open-world file: open_world_pc.c titleFrame) */
+static void titleMarkFrame(void) {
+    if (inGlitzville() && swGet(GSWF_TOU_TITLE_MATCH_RESERVED) &&
+        swStoryPeek() == STORY_STG3_21_1ST_MATCH_WITH_RAWK_HAWK && !portOpenOn() && !portStateSyncCopyHeld()) {
+        titleMarkDrop("the way is to the ring now");
+    }
+}
+
+static void bookingDrop(const char* where) {
+    swClear(GSWF_TOU_MATCH_RESERVED);
+    swClear(GSWF_TOU_TITLE_MATCH_RESERVED); /* (the title match's: set again as it's booked again) */
+    printf("[autosave] %s with a Glitz Pit match booked and no guard coming: the booking dropped\n", where);
+    fflush(stdout);
 }
 
 void portGlitzMatchPendingDrop(void) {
@@ -145,16 +187,46 @@ void portGlitzMatchPendingDrop(void) {
         fflush(stdout);
         return;
     }
-    swClear(GSWF_TOU_MATCH_RESERVED);
-    printf("[autosave] a file loaded with a Glitz Pit match booked and no guard coming: the booking dropped\n");
-    fflush(stdout);
+    bookingDrop("a file loaded");
+}
+
+static int sLoading = 1; /* a file's first frame in the field is still ahead (portAutosaveFrame) */
+
+void portGlitzRoomIn(void) {
+    if (!inGlitzville() || portStateSyncCopyHeld()) { /* (a guest online: the host's booking, and the host's guard) */
+        return;
+    }
+    if (swGet(GSWF_TOU_TITLE_MATCH_RESERVED) && swStoryPeek() >= STORY_STG3_34_RETURN_TO_ROGUEPORT &&
+        strcmp(gp->currentMapName, "tou_03") != 0) {
+        /* (after chapter 3 the guard takes Mario from tou_08 straight to the ring, tou.c talk_gardman, and the match
+           takes the mark back: in any other room he was left behind, and tou_04 would lead to chapter 3's locked room) */
+        if (swGet(GSWF_TOU_MATCH_RESERVED)) {
+            bookingDrop(sLoading ? "a file loaded" : "a room entered");
+        } else {
+            titleMarkDrop("no match booked");
+        }
+        return;
+    }
+    if (swGet(GSWF_TOU_TITLE_MATCH_RESERVED) && !swGet(GSWF_TOU_MATCH_RESERVED) &&
+        !swGet(GSWF_TOU03_CHAMPION_CROWNED_SEEN) && strcmp(gp->currentMapName, "tou_03") != 0) {
+        /* (0.7.1 dropped a loaded file's booking and left the mark: tou_03's belt scene waits for a Rawk Hawk who is
+           there with a match booked only) */
+        titleMarkDrop("no match booked");
+    }
+    if (!portGlitzGuardComing()) {
+        return;
+    }
+    if (strcmp(gp->currentMapName, "tou_07") == 0 && strcmp(gp->beroEnterName, "e_bero") == 0) {
+        return; /* (out of the air duct: the room's own script sends the guard again, tou_07.c) */
+    }
+    bookingDrop(sLoading ? "a file loaded" : "a locker room entered");
 }
 
 /* the modes' own progress, kept as it is made (Aurora: their files; each writes only a new deepest floor, by
    its own rules: not a helped climb) */
 static void modesFrame(void) {
 #ifdef TTYD_BACKEND_AURORA
-    if (portReplayActive()) {
+    if (portReplayActive() || portReplayApart()) {
         return;
     }
     if (portTowerAutosave() | portPitCoopAutosave()) {
@@ -166,7 +238,6 @@ static void modesFrame(void) {
 /* once a retrace (vi_aurora.c, the headless vi_pc.c), after quick resume's */
 void portAutosaveFrame(void) {
     static const unsigned long long kGap[] = {0, 0, 2 * 60000, 5 * 60000, 10 * 60000};
-    static int sLoading = 1;
     const unsigned long long now = nowMs();
     const int on = portAutosaveOn();
     /* a file's first frame in the field after the title, the file select or a Game Over: a save made with a Glitz
@@ -179,6 +250,7 @@ void portAutosaveFrame(void) {
     } else if (gp == NULL || (seqGetSeq() != SEQ_MAP_CHANGE && seqGetSeq() != SEQ_BATTLE && seqGetSeq() != SEQ_GAME)) {
         sLoading = 1;
     }
+    titleMarkFrame();
     if (sWriting) {
         /* the game's card manager writes it over the next frames */
         if (!cardIsExec()) {
@@ -222,7 +294,7 @@ void portAutosaveFrame(void) {
         portPracticeTainted() ||
         portSpecialLending() || /* (a special place's visit, every build: port/special_places.h) */
         portStateSyncCopyHeld() || /* (nor online the host's world, a co-op guest's: port/statesync.h) */
-        portReplayActive()) { /* (this game alone: see the top) */
+        portReplayActive() || portReplayApart()) { /* (this game alone: see the top) */
         sPending = 0;
         return;
     }

@@ -87,3 +87,9 @@ This file doesn't count
 
 This file has a daily seed, but not the day's other choices: its time doesn't count for the day.
 В этом файле сид дня, но остальные настройки не те, что в этот день: его время не засчитывается.
+
+The day's rules were changed. Put them back, or this file's time won't count.
+Правила дня изменены. Верни их, иначе время этого файла не засчитается.
+
+The host's rules are easier than the day's. Once you fight on them, this file's time won't count.
+Правила хоста легче правил дня. Начнёшь по ним бой — время этого файла не засчитается.

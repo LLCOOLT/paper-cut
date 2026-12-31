@@ -278,3 +278,6 @@ Con la tua ROM di Paper Mario 64 collegata: piani con i suoi nemici e la sua mus
 
 Revives: %d
 Rinascite: %d
+
+A partner in %s's place, with their own moves.
+Un compagno al posto di %s, con le sue mosse.

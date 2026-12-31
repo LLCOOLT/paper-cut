@@ -963,8 +963,8 @@ On a battle picture wider than 16:9, the audience goes on beside the theatre: Se
 On a battle picture wider than 16:9, the audience's rows go on beside the theatre with more of the same fans.
 バトルの画面が16:9よりよこながのとき　かんきゃくせきがげきじょうのよこまでおなじファンでつづきます
 
-On a device with a second screen of its own (a dual-screen handheld). Dashboard: the map, your party, items and badges and, in a battle, the enemies, all at a touch; its Menu button shows the Start menu. Menu: the Start menu there, live while you play; with buttons, the on-screen buttons under it.
-せんようの2画面目があるきき(2画面のけいたいき)で　ダッシュボード:マップ　なかま　アイテムとバッジ　バトル中はてきを　タッチひとつで　メニューボタンでポーズメニューをひょうじ　メニュー:そこにポーズメニューを　プレイ中ずっとひょうじ　ボタンありなら　その下に画面ボタン
+On a second screen: a dual-screen handheld's own, or one plugged in (off until you choose here). Dashboard: the map, your party, items and badges and, in a battle, the enemies, all at a touch; its Menu button shows the Start menu. Menu: the Start menu there, live while you play; with buttons, the on-screen buttons under it.
+2画面目で　2画面のけいたいきのもの　または　つないだ画面(ここでえらぶまでオフ)　ダッシュボード:マップ　なかま　アイテムとバッジ　バトル中はてきを　タッチひとつで　メニューボタンでポーズメニューをひょうじ　メニュー:そこにポーズメニューを　プレイ中ずっとひょうじ　ボタンありなら　その下に画面ボタン
 
 One key reads the battle aloud: HP, FP, Star Power and each enemy.
 1つのキーでバトルをよみ上げ：HP　FP　スターパワー　てきそれぞれ
@@ -1575,8 +1575,8 @@ This install runs out in %d days: refresh it in AltStore or SideStore. Your save
 This install runs out today: refresh it in AltStore or SideStore. Your saves stay; don't delete the app.
 このインストールは今日できげんぎれです：AltStoreかSideStoreでこうしんしてください　セーブはのこります　アプリはけさないでください
 
-This isn't one of the games Paper Cut can use. Add a disc image of Paper Mario: The Thousand-Year Door, Super Paper Mario (RVZ, WIA or a folder Dolphin extracted), a Paper Mario 64 ROM, or the folder extracted from the remake.
-これは Paper Cut が使えるゲームではありません　ペーパーマリオRPG のディスクイメージ　スーパーペーパーマリオ（RVZ　WIA　または Dolphin でとり出したフォルダ）　マリオストーリーの ROM　またはリメイクからとり出したフォルダをついかしてください
+This isn't one of the games Paper Cut can use. Add a disc image of Paper Mario: The Thousand-Year Door, Super Paper Mario (RVZ, WIA or a folder Dolphin extracted), a Paper Mario 64 ROM, a decrypted Paper Mario: Sticker Star file, or the folder extracted from the remake.
+これは Paper Cut が使えるゲームではありません　ペーパーマリオRPG のディスクイメージ　スーパーペーパーマリオ（RVZ　WIA　または Dolphin でとり出したフォルダ）　マリオストーリーの ROM　スーパーシールの ファイル　またはリメイクからとり出したフォルダをついかしてください
 
 This place has no map.
 この場所にはマップがありません
@@ -1689,9 +1689,6 @@ Paper Mario 64　Super Paper Mario　リメイクのサウンドトラックを�
 With another game's soundtrack chosen, Dazzle in Rogueport's underground gives you the Nostalgic Tunes badge. Worn, the game's own music plays again; taken off, your soundtrack is back.
 ほかのゲームのサウンドトラックを選ぶと　ゴロツキタウンの地下でダズルが『なつかしのメロディ』バッジをくれます　つけるとゲームのおんがくにもどり　はずすと選んだサウンドトラックにもどります
 
-With the Pixls in the partners' places, each Pixl uses that partner's field abilities and moves.
-フェアリンがなかまのかわりになると　かくフェアリンはそのなかまのフィールドのわざとこうげきを使います
-
 With the bag full, the item left behind goes to storage.
 もち物がいっぱいのとき　おいていくアイテムをあずけます
 
@@ -1704,8 +1701,8 @@ With the bag full, the item you leave behind can go to storage: Settings, Helper
 With your Paper Mario 64 ROM linked and its save picked (A Paper Mario save), Rowf gives each file one of each of his badges that save owned. Picked before? Pick it again.
 ペーパーマリオ64のROMをリンクし　そのセーブを選ぶと（ペーパーマリオのセーブ）　ロウフがそのセーブでもっていたかれのバッジをかくファイルにひとつずつくれます　前に選んだ場合は　もういちど　えらんでください
 
-With your Paper Mario ROM linked: Jr. Troopa, the Koopa Bros., Tutankoopa, Tubba Blubba, General Guy, Lava Piranha, Huff N. Puff, the Crystal King, Kammy Koopa and Bowser, drawn from your ROM, end the boss rush and can be fought any time in Boss refights, each to its own battle theme and matched to Mario's level. Where they wait as the story reaches them: Rogueport, or the chapter they belong to (a Shine Sprite when beaten there). Beaten ones wait in Star Haven to refight. Not online.
-ペーパーマリオ64のROMをリンクすると　ジュニア　クッパ兄弟　ツタンクッパ　ドッシンブロス　ゼネラルガイ　ラヴァピラニア　ハフパフ　クリスタルキング　カメック　クッパがROMからかかれ　ボスラッシュのさいごにとうじょうし　いつでもボスとさいせんでたたかえます　せんとうきょくはそれぞれせんようで　マリオのレベルにあわせてつよさがきまります　ものがたりのしんこうでまつ場所は　ゴロツキタウンかそれぞれのしょうです（そこでたおすとシャイン）　たおした相手はスター　ヘイブンでさいせんをまちます　オンラインでは使えません
+With your Paper Mario ROM linked: Jr. Troopa, the Koopa Bros., Tutankoopa, Tubba Blubba, General Guy, Lava Piranha, Huff N. Puff, the Crystal King, Kammy Koopa and Bowser, drawn from your ROM, end the boss rush and can be fought any time in Boss refights, each to its own battle theme and matched to Mario's level. Where they wait as the story reaches them: Rogueport, or the chapter they belong to (a Shine Sprite when beaten there). Beaten ones wait in Star Haven to refight. Not online. The Goomba King, who isn't in the boss rush, is in the story and the list too.
+ペーパーマリオ64のROMをリンクすると　ジュニア　クッパ兄弟　ツタンクッパ　ドッシンブロス　ゼネラルガイ　ラヴァピラニア　ハフパフ　クリスタルキング　カメック　クッパがROMからかかれ　ボスラッシュのさいごにとうじょうし　いつでもボスとさいせんでたたかえます　せんとうきょくはそれぞれせんようで　マリオのレベルにあわせてつよさがきまります　ものがたりのしんこうでまつ場所は　ゴロツキタウンかそれぞれのしょうです（そこでたおすとシャイン）　たおした相手はスター　ヘイブンでさいせんをまちます　オンラインでは使えません　クリキングは　ボスラッシュには　でないけど　ものがたりと　リストには　いるよ
 
 With your Paper Mario: Sticker Star linked, foes it has a cousin for are drawn with its models and moves. Only how they look; a foe or a move it has no match for stays as the Thousand-Year Door draws it.
 ペーパーマリオ スーパーシールをつなぐと　そちらにもなかまがいるてきが　そのモデルとモーションでかかれます　かわるのは見た目だけで　たいおうするものがないてきやモーションは　ペーパーマリオRPGのままです
@@ -1817,3 +1814,6 @@ Your controller's L stays yours: Wheel on L is off. Controls > Wheels.
 
 File %d on the memory card has changed since you left off here. Continue goes back to where you left off, and your next save then replaces the changed file.
 ここで　やめたあと　メモリーカードの　ファイル%dが　かわっています　つづきからは　やめたところに　もどり　つぎの　セーブで　かわった　ファイルに　うわがきします
+
+A save in the sync folder isn't all there yet (still syncing?): it's left until the next start.
+どうきフォルダーのセーブが　まだ　ぜんぶ　とどいていません（どうき中？）　つぎに　ゲームをはじめるまで　そのままにします

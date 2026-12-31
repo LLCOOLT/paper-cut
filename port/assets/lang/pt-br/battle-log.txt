@@ -63,6 +63,15 @@ A batalha até agora, turno a turno:\nquem fez o quê, dano, estados.
 %s attacks.
 %s ataca.
 
+The stage attacks.
+O palco ataca.
+
+The crowd throws something.
+A plateia joga algo.
+
+A Boo flies out of the crowd.
+Um Boo sai voando da plateia.
+
 %s Superguards it!
 %s faz uma Superdefesa!
 

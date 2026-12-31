@@ -7,6 +7,9 @@ Replays
 Record a run's input to a small file, and play it back exactly: from where you are or from the title.
 플레이 입력을 작은 파일로 기록하고 그대로 재생합니다: 현재 위치부터 또는 타이틀부터.
 
+The recording ends with the chapter. The replay is saved.
+기록은 장과 함께 끝납니다. 리플레이를 저장했습니다.
+
 The replay couldn't be saved.
 리플레이를 저장할 수 없습니다.
 

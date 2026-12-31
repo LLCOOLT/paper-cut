@@ -5,3 +5,6 @@ There is a User folder beside the program already, with saves and settings of it
 
 The User folder that was there is kept whole beside it: %s. To go back to it: close the game, rename User, then name that folder User.
 まえのUserフォルダーは　なかみを　そのままに　よこに　のこしてあります：%s　もどすには　ゲームを　とじて　Userの名前を　かえてから　そのフォルダーの名前を　Userに　してください
+
+Not copied (links that can't be followed): %s
+コピーしなかったもの（たどれないリンク）：%s

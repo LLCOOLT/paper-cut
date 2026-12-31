@@ -7,6 +7,7 @@
 // Every change applies at once and is written to settings.txt
 // (port/src/aurora/settings_aurora.c).
 
+#include "port/companion.h"
 #include "port/menu_buttons.h"
 #include "port/menu_tap.h"
 extern "C" void portBindingsPageEvent(const void* sdlEvent); // features/bindings.cpp
@@ -44,7 +45,9 @@ extern "C" void portSettingsToggle(void); // (below: the page opened or closed; 
 #include "port/pad_keyboard.h"
 #include "port/menu_typing.h"
 #include "port/ui_click.h"
+#include "game_look.h"
 #include "port/pou.h"
+#include "port/large_text.h" // portLargeTextScale
 #include "port/text_scale.h"
 #include "../archipelago/ttyd_ap.h"
 #include "../archipelago/ap_yaml.h"
@@ -248,8 +251,35 @@ void portui::dottedHeading(const char* label) {
   dottedSeparatorText(label);
 }
 
-static void pressRoom() {}
-static bool sCoverList; // testPress: the list covered this frame (scrollFade draws it) // (no room added after the last row: the view is chosen in testPress)
+// after a list's last row: as much room as the touch controls' B covers of the list's foot, so the end of a long page
+// scrolls clear of it (the last words of About online lay under it on a phone, however far the page was scrolled)
+static void touchBRoom() {
+#ifdef PORT_TOUCH_OVERLAY
+  float b[3];
+  if (portTouchPageB(b) == 0) {
+    return;
+  }
+  const ImRect& list = ImGui::GetCurrentWindow()->InnerClipRect;
+  const float top = b[1] - b[2];
+  if (b[0] + b[2] <= list.Min.x || b[0] - b[2] >= list.Max.x || top >= list.Max.y ||
+      top < (list.Min.y + list.Max.y) * 0.5f) { // (moved up there by the player: what is under it scrolls down clear)
+    return;
+  }
+  const float end = ImGui::GetCursorScreenPos().y - ImGui::GetStyle().ItemSpacing.y; // (the last row's foot)
+  ImGui::Dummy(ImVec2(1.f, list.Max.y - top));
+  static const bool sTests = SDL_getenv("TTYD_TOUCH_DEVICE") != nullptr;
+  static float sLast = -1.f, sTold = -1.f; // (told once the page stands still)
+  if (sTests && ImGui::GetScrollY() > 0.f && ImGui::GetScrollY() >= ImGui::GetScrollMaxY() - 0.5f && end == sLast &&
+      end != sTold) {
+    sTold = end;
+    std::printf("[settings] the page's end: its last row %s the touch B (%.0f, %.0f)\n",
+                end <= top + 0.5f ? "clear of" : "UNDER", end, top);
+    std::fflush(stdout);
+  }
+  sLast = end;
+#endif
+}
+static bool sCoverList; // testPress: the list covered this frame (scrollFade draws it)
 
 // a scrolled list's edges (the search results, a tab's rows): where more lies past an edge, the paper fades over
 // the last line there, so a line the edge cuts reads as more to scroll to, not as text sliced in half
@@ -660,7 +690,7 @@ void drawCrashNotice(float scale) {
   } else if (pick >= 3 && pick - 3 < int(sResume.snaps.size())) {
     // a crash-safe snapshot, a few minutes earlier (port/include/port/soft_crash.h), as the file it came from
     const PortRecoverySnap& snap = sResume.snaps[size_t(pick - 3)];
-    portWarpRequestResume(snap.path.c_str(), snap.slot);
+    portWarpRequestContinue(snap.path.c_str(), snap.slot); // (asked first too)
   }
   if (pick != 0) {
     portCrashReportDismiss();
@@ -699,21 +729,24 @@ void drawSoftCrashWindow(float scale) {
   std::string gameId, path;
   int slot = 3;
   if (portSoftCrashTakeContinue(&gameId, &path, &slot) && gameId == PORT_GAME_ID) {
-    portWarpRequestResume(path.c_str(), slot);
+    portWarpRequestContinue(path.c_str(), slot); // (another device saved the file since: asked first)
   }
 }
 
 // Quick resume's save was about to load over a card with a newer save of its file (portWarpAsking: another device's,
 // brought by save sync as the game started): the launcher's Continue question (drawContinueAsk), over the game's title.
-// "Load your save as usual" has the focus, and is what the way back means
+// "Load your save as usual" comes first, has the focus, and is what the way back means. In the game's window and font
+// (its title is up), its two keys as wide as the window, on a touch screen each a finger's height with room between
 void drawContinueQuestion(float scale) {
   static bool sHeld;
+  static int sShown; // (frames)
   int slot = 0;
   if (!portWarpAsking(&slot)) {
     return;
   }
   const bool first = !sHeld;
   sHeld = true;
+  sShown = first ? 1 : sShown + 1;
   if (first) {
     ImGui::SetNextWindowFocus();
     std::printf("[warp] asked: quick resume's save, or file %d as usual\n", slot + 1);
@@ -722,26 +755,76 @@ void drawContinueQuestion(float scale) {
   boxTakesInput();
   ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad;
   portMenuUiFrame();
+  const gamelook::Scope look;
   const ImVec2 display = ImGui::GetIO().DisplaySize;
+  const char* const loadLabel = portTr("Load your save as usual");
+  const char* const goLabel = portTr("Continue");
+  char text[600];
+  std::snprintf(text, sizeof(text),
+                portTr("File %d on the memory card has changed since you left off here. Continue goes back to "
+                       "where you left off, and your next save then replaces the changed file."),
+                slot + 1);
+  // the keys' height and the room between, in letters (one is 2.2 mm of a phone's screen at least)
+  const float keyLines = sTouchDevice ? 3.2f : 2.f, gapLines = sTouchDevice ? 1.f : 0.5f;
+  float px = look.on ? gamelook::bodyPx() : ImGui::GetFontSize() * scale;
+  const float width = std::min(display.x - 32.f, look.on ? px * 34.f : 600.f * scale);
+  if (look.on) { // (a phone held upright: the longer key's words still fit)
+    const float words = gamelook::measure(px, loadLabel).x + px * 4.f;
+    px = words > width ? px * width / words : px;
+    // the whole of it on the screen, the title's tab too (the largest text on a phone held sideways: a key under its foot)
+    const ImGuiStyle& style = ImGui::GetStyle();
+    const float room = width - style.WindowPadding.x * 2.f;
+    const float rest = gamelook::unit() * 30.f + style.WindowPadding.y * 2.f + style.ItemSpacing.y * 5.f;
+    const float least = portUiTextPx(14.f) / portLargeTextScale();
+    while (px > least &&
+           rest + gamelook::measureWrapped(px, text, room).y + px * 2.f * (keyLines + gapLines) > display.y) {
+      px = std::max(least, px * 0.95f);
+    }
+  }
   ImGui::SetNextWindowPos(ImVec2(display.x * 0.5f, display.y * 0.5f), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
-  ImGui::SetNextWindowSize(ImVec2(std::min(display.x - 32.f, 600.f * scale), 0.f), ImGuiCond_Always);
+  ImGui::SetNextWindowSize(ImVec2(width, 0.f), ImGuiCond_Always);
   bool go = false, load = false;
   const std::string id = std::string(portTr("Continue")) + "##continue_question";
   if (ImGui::Begin(id.c_str(), nullptr, ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoResize |
-                                            ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings)) {
-    ImGui::SetWindowFontScale(scale);
+                                            ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings | look.flags())) {
+    look.frameHere(portTr("Continue"));
     noteWindow(); // (touches go to it)
-    ImGui::TextWrapped(portTr("File %d on the memory card has changed since you left off here. Continue goes back to "
-                              "where you left off, and your next save then replaces the changed file."),
-                       slot + 1);
-    ImGui::Spacing();
-    load = portui::button(portTrLabel("Load your save as usual##continue_question_load"));
-    portui::notePlaceHere("Continue question/Load"); // (a test's tap on it)
+    const float room = ImGui::GetContentRegionAvail().x;
+    const float gap = px * gapLines;
+    const ImVec2 key(room, px * keyLines);
+    // (one name for each key in both looks: the game's font comes in some frames after the question, and the key lit in
+    // the first of them was gone with the other look: none lit, A did nothing, and Down lit either)
+    const char* const loadId = "###continue_question_load";
+    const char* const goId = "###continue_question_go";
+    if (look.on) {
+      gamelook::label(text, px, gamelook::kInk, room);
+      ImGui::Dummy(ImVec2(1.f, gap));
+      load = gamelook::button(loadId, loadLabel, px, true, key, true);
+    } else {
+      ImGui::SetWindowFontScale(scale);
+      ImGui::TextWrapped("%s", text);
+      ImGui::Dummy(ImVec2(1.f, gap));
+      load = ImGui::Button((std::string(loadLabel) + loadId).c_str(), key);
+    }
+    load = portUiClickTake("Load your save as usual##continue_question_load") || load; // (a test's click)
+    portui::notePlaceHere("Continue question/Load");                                    // (and its tap)
     if (first) {
       ImGui::SetItemDefaultFocus();
     }
-    go = portui::button(portTrLabel("Continue##continue_question_go"));
+    const float foot = ImGui::GetItemRectMax().y;
+    ImGui::Dummy(ImVec2(1.f, gap));
+    go = look.on ? gamelook::button(goId, goLabel, px, true, key, true)
+                 : ImGui::Button((std::string(goLabel) + goId).c_str(), key);
+    go = portUiClickTake("Continue##continue_question_go") || go;
     portui::notePlaceHere("Continue question/Continue");
+    if (sShown == 3 && display.y > 0.f) { // (tests; its window has its size by then)
+      const float top = ImGui::GetWindowPos().y;
+      std::printf("[warp] the question's keys: each %.0f%% of the screen's height, %.0f%% apart; its window from %.0f%% to "
+                  "%.0f%%\n",
+                  key.y * 100.f / display.y, (ImGui::GetItemRectMin().y - foot) * 100.f / display.y,
+                  top * 100.f / display.y, (top + ImGui::GetWindowSize().y) * 100.f / display.y);
+      std::fflush(stdout);
+    }
     load = load || (!first && !go && (ImGui::IsKeyPressed(ImGuiKey_Escape, false) || ImGui::IsMouseClicked(3)));
   }
   ImGui::End();
@@ -823,7 +906,7 @@ void cloudSection(PortSettings* s) {
     }
   }
 #endif
-  if (s->cloudSync && portCloudStatus()[0] != '\0') {
+  if ((s->cloudSync || portCloudPickRefused()) && portCloudStatus()[0] != '\0') {
     // (in the menu language already: folder_sync_aurora.c fills in its formats)
     ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
     ImGui::TextWrapped("%s", portCloudStatus());
@@ -1555,7 +1638,8 @@ Item kItems[] = {
     {"Display", "Blurred side bars", "Where the picture doesn't fill the screen, a blurred copy of it instead of black bars.",
      0, TOGGLE(sideBars), "pillarbox black bars", nullptr},
     {"Graphics", "Internal resolution",
-     "How sharp the 3D picture is: higher is crisper but works the graphics card harder. Auto matches the window.", 0,
+     "How sharp the 3D picture is: higher is crisper but works the graphics card harder. Auto matches the window "
+     "(less on phones and tablets).", 0,
      resolution, "resolution scale sharp 4k", nullptr},
     {"Graphics", "Texture filtering", "The game's textures up close: smooth, as the game draws them, or sharp pixels.", 0, CHOICE(texFilter, kFilters, 2), "pixels smooth sharp", nullptr},
     {"Graphics", "Anti-aliasing", "Smooths jagged edges (4x MSAA); costs a little graphics card time.", 0,
@@ -1603,7 +1687,7 @@ Item kItems[] = {
      "the on-screen menu button opens this too.",
      kInGame,
      [](PortSettings*, const Item& it) {
-       if (ImGui::Button(it.label)) {
+       if (portui::button(portTrLabel(it.label))) {
          setOpen(false);
          portTouchEditLayout();
        }
@@ -1683,7 +1767,7 @@ Item kItems[] = {
 #endif
      kInGame,
      [](PortSettings*, const Item& it) {
-       if (ImGui::Button(it.label)) {
+       if (portui::button(portTrLabel(it.label))) {
          setOpen(false);
          portShotRequestUser(); // the next frame, without this page
        }
@@ -1697,7 +1781,7 @@ Item kItems[] = {
     // (the save folder: opened from here on a computer; where it is on a phone, one row under one name)
     {"Saves", "Save folder", "Opens the folder with your saves: the memory cards (one per region) and settings.txt.", 0,
      [](PortSettings*, const Item& it) {
-       if (portui::button(it.label)) {
+       if (portui::button(portTrLabel(it.label))) {
          openFolder(portSettingsUserPath(), "saves");
        }
        openSaid("saves");
@@ -2270,7 +2354,7 @@ void drawItem(PortSettings* s, const Item& it) {
     }
   }
   // what a mode needs before it plays (port/include/port/mode_tags.h, Plan 2 G3): "2+ players", "new file"...
-  if (modesRow(it)) {
+  if (modesRow(it) && !it.section) { // (a section's: in its heading, portSettingsAddSection)
     char tags[160];
     if (portModeTags(it.label, tags, sizeof(tags), 0, 0) > 0) {
       marker(tags, IM_COL32(112, 84, 58, 255));
@@ -2677,21 +2761,22 @@ void portSettingsTabs(bool inGame) {
   const auto results = [&]() {
     // the results, under the names of their tabs (labels above their controls on a narrow page: sideLabel)
     sNarrowPage = ImGui::GetContentRegionAvail().x < ImGui::GetFontSize() * 26.f;
-    ImGui::BeginChild("results", ImVec2(0, 0));
+    if (!ImGui::BeginChild("results", ImVec2(0, 0))) {
+      // (out of sight, below the screen as the launcher's cards rise: nothing in it takes any room there, so every row
+      // was in view and drawn, 220 ms a frame)
+      ImGui::EndChild();
+      sNarrowPage = false;
+      return;
+    }
     ImGui::PushItemWidth(ImGui::GetFontSize() * 16.f);
     int found = 0;
     const std::vector<const Item*> items = allItems();
     // Only the rows in view, and a view's height either side (the hand's next steps), are drawn; the rest stand in
-    // at their last drawn height (a guess until drawn once). Playtest2 (#testers 11-24, "typing in the search lags
-    // the game"): each letter typed drew every matching row each frame, sections and all; one letter matched 459
-    // rows, the game at 9 fps behind the page and the launcher's frames 83 ms of work.
+    // at their last drawn height (a guess until drawn once, or since the page's width changed: the list keeps its
+    // place while a window's edge is dragged). Playtest2 (#testers 11-24, "typing in the search lags the game"): each
+    // letter typed drew every matching row each frame, sections and all; one letter matched 459 rows, the game at
+    // 9 fps behind the page and the launcher's frames 83 ms of work.
     static std::unordered_map<const Item*, float> sRowH;
-    static float sRowHFor = -1.f; // (the heights' page width, letter size and language: any change, measured again)
-    const float rowHFor = ImGui::GetContentRegionAvail().x * 4096.f + ImGui::GetFontSize() * 64.f + portTrLanguage();
-    if (rowHFor != sRowHFor) {
-      sRowH.clear();
-      sRowHFor = rowHFor;
-    }
     const float viewTop = ImGui::GetScrollY(), viewH = ImGui::GetWindowHeight();
     const float gap = ImGui::GetStyle().ItemSpacing.y;
     static const bool sTests = SDL_getenv("TTYD_INPUT") != nullptr;
@@ -2742,7 +2827,7 @@ void portSettingsTabs(bool inGame) {
       std::fprintf(stdout, "[settings] search \"%s\" on the %s page: %d found (in: %s)\n", sSearch,
                    inGame ? "game's" : "launcher's", found, in.c_str());
     }
-    pressRoom();
+    touchBRoom();
     scrollFade();
     ImGui::PopItemWidth();
     ImGui::EndChild();
@@ -3129,7 +3214,7 @@ void portSettingsTabs(bool inGame) {
       drawItem(s, *it);
     }
   }
-  pressRoom();
+  touchBRoom();
   ImGui::PopItemWidth();
   static bool sTabsLogged[2];
   if (SDL_getenv("TTYD_SETTINGS_TABS_LOG") != nullptr && !sTabsLogged[inGame]) { // tests: the page's tabs
@@ -3539,8 +3624,9 @@ extern "C" void portSettingsAddSection(const char* tab, const char* label, const
             noteHead(sSectionHeadY);
             // the section's name over what it draws, its markers in the heading beside the name (the line runs on
             // after them; never a line of their own under it, a chip alone between the heading and the text)
-            const char* chips[2] = {nullptr, nullptr};
-            ImU32 chipBg[2] = {0, 0};
+            const char* chips[3] = {nullptr, nullptr, nullptr};
+            ImU32 chipBg[3] = {0, 0, 0};
+            char needs[160]; // (what a mode needs before it plays, as beside a mode's own row: drawItem)
             int nChips = 0;
             if (self.flags & kChangesPlay) {
               chipBg[nChips] = IM_COL32(206, 112, 22, 255);
@@ -3558,6 +3644,17 @@ extern "C" void portSettingsAddSection(const char* tab, const char* label, const
             }
             const char* name =
                 portTr(portSettingsShownAs(self.label) != nullptr ? portSettingsShownAs(self.label) : self.label);
+            bool needsUnder = false; // (no room beside the name, on a narrow page or in a long language: under it)
+            if (modesRow(self) && portModeTags(self.label, needs, sizeof(needs), 0, 0) > 0) {
+              const float w = gap + ImGui::CalcTextSize(needs).x + padX * 2.f;
+              needsUnder = ImGui::CalcTextSize(name).x + chipsW + w + ImGui::GetTreeNodeToLabelSpacing() * 2.f >
+                           ImGui::GetContentRegionAvail().x;
+              if (!needsUnder) {
+                chipBg[nChips] = IM_COL32(112, 84, 58, 255);
+                chips[nChips++] = needs;
+                chipsW += w;
+              }
+            }
             if (foldTab(self)) { // (a mode: one row that opens its panel, the markers beside its name)
               const bool open = foldRow("##panel", self.label, name, true);
               notePlace(self.label); // (tests: "srow:NAME", the fold's own row)
@@ -3572,6 +3669,9 @@ extern "C" void portSettingsAddSection(const char* tab, const char* label, const
                                   size.y);
                 dl->AddText(ImVec2(x + padX, y), IM_COL32(255, 255, 255, 255), chips[i]);
                 x += size.x + padX * 2.f + gap;
+              }
+              if (needsUnder) {
+                marker(needs, IM_COL32(112, 84, 58, 255));
               }
               if (!open) {
                 return;
@@ -3603,6 +3703,9 @@ extern "C" void portSettingsAddSection(const char* tab, const char* label, const
                 dl->AddText(ImVec2(x + padX, y), IM_COL32(255, 255, 255, 255), chips[i]);
                 x += size.x + padX * 2.f;
               }
+            }
+            if (needsUnder) {
+              marker(needs, IM_COL32(112, 84, 58, 255));
             }
             portYourGamesSectionLead(self.label); // (the launcher's Your games: where its pickers are now)
             // the options that live in this panel, at its top (portSettingsSetInside: a mode's own settings)
@@ -3890,8 +3993,7 @@ extern "C" void portSettingsEvent(const void* sdlEvent) {
   if (e->type == SDL_EVENT_FINGER_DOWN || e->type == SDL_EVENT_FINGER_MOTION || e->type == SDL_EVENT_FINGER_UP ||
       e->type == SDL_EVENT_FINGER_CANCELED) {
     touchToMouse(e);
-  } else if (e->type == SDL_EVENT_WINDOW_FOCUS_LOST || e->type == SDL_EVENT_WILL_ENTER_BACKGROUND ||
-             e->type == SDL_EVENT_DID_ENTER_FOREGROUND) {
+  } else if (e->type == SDL_EVENT_WINDOW_FOCUS_LOST) { // (a phone's app put away too)
     touchForget();
   }
   portMenuUiEvent(sdlEvent); // a controller's confirm and back, as its own (menu_buttons.cpp)
@@ -3922,13 +4024,8 @@ extern "C" void portSettingsEvent(const void* sdlEvent) {
       return; // a feature's key
     }
   }
+  // (the app put away, ended or quit never comes here: settings_aurora.c's lifecycleWatch, quit_aurora.c)
   switch (e->type) {
-  case SDL_EVENT_DID_ENTER_BACKGROUND:
-  case SDL_EVENT_TERMINATING:
-  case SDL_EVENT_QUIT:
-    portResumeFlush();        // quick resume: where the player was (resume_aurora.c)
-    portSettingsCloudPush(1); // the app may be suspended or gone next
-    break;
   case SDL_EVENT_KEY_DOWN:
     if (e->key.repeat) {
       break;
@@ -4257,7 +4354,8 @@ const PauseField kPauseFields[] = {
     {"Display", "Blurred side bars", "A blurred copy of the picture instead of black bars beside it.", 0, 0,
      &PortSettings::sideBars},
     {"Graphics", "Internal resolution",
-     "How sharp the 3D picture is: higher is crisper but works the graphics card harder. Auto matches the window.", 0,
+     "How sharp the 3D picture is: higher is crisper but works the graphics card harder. Auto matches the window "
+     "(less on phones and tablets).", 0,
      1, &PortSettings::resolution, nullptr, kResNames, 9},
     {"Graphics", "Texture filtering", "The game's textures up close: smooth, as the game draws them, or sharp pixels.", 0, 1,
      &PortSettings::texFilter, nullptr, kFilters, 2},
@@ -4489,6 +4587,9 @@ const bool sLabsAdded = [] {
     if (l->optIn && !modeSwitch && !portLabStashed(l->id)) { // (a stashed one has no switch: labs.h)
       portSettingsDeclare(l->key, l->on, 0, 1);
       portSettingsAddToggle(PORT_EXPERIMENTAL_TAB, l->name, l->note, l->flags, l->key, l->keywords);
+      if (std::strcmp(l->id, "second_screen_controls") == 0) {
+        portSettingsSetShown(l->key, portCompanionDualScreen); // (as Second screen, the row it serves: companion.cpp)
+      }
     }
   }
   return true;

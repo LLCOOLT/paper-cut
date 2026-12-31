@@ -145,7 +145,7 @@ Cloud Nine
 Wolke Neun
 
 Wrap Mario in a cloud so that attacks may miss him.
-Hüllt Mario in eine Wolke, sodass Angriffe danebengehen können.
+Hüllt Mario in eine Wolke, sodass Angriffe ihn verfehlen können.
 
 Hurricane
 Wirbelsturm

@@ -41,3 +41,6 @@ Accanto al programma c'è già una cartella User, con salvataggi e impostazioni 
 
 The User folder that was there is kept whole beside it: %s. To go back to it: close the game, rename User, then name that folder User.
 La cartella User che c'era è conservata intera lì accanto: %s. Per tornarci: chiudi il gioco, rinomina User, poi chiama User quella cartella.
+
+Not copied (links that can't be followed): %s
+Non copiati (collegamenti che non si possono seguire): %s

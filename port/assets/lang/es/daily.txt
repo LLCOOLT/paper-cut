@@ -86,3 +86,9 @@ Esta partida no cuenta
 
 This file has a daily seed, but not the day's other choices: its time doesn't count for the day.
 Esta partida tiene una semilla diaria, pero no las demás opciones del día: su tiempo no cuenta para el día.
+
+The day's rules were changed. Put them back, or this file's time won't count.
+Has cambiado las reglas del día. Vuelve a ponerlas o el tiempo de esta partida no contará.
+
+The host's rules are easier than the day's. Once you fight on them, this file's time won't count.
+Las reglas del anfitrión son más fáciles que las del día. En cuanto luches con ellas, el tiempo de esta partida no contará.

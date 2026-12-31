@@ -86,3 +86,12 @@ Paper Mario 64の仲間
 
 You got %s!
 %sを手に入れた！
+
+Common blocks
+ふつうのブロック
+
+Blocks and other places with coins or common items take part too. Turning it on or off moves this seed's items.
+コインやふつうのアイテムが入ったブロックなどの場所も対象になります。切りかえると、このシードのアイテムの場所が変わります。
+
+The open world always has these.
+オープンワールドではいつも対象です。

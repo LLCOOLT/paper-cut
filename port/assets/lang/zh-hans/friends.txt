@@ -63,6 +63,9 @@ They asked you: {A} says yes.
 Asked. It's done once they say yes too.
 已发出请求。对方也同意后即完成。
 
+Asked: they see it once your menu is closed. It's done once they say yes too.
+已发出请求：关闭菜单后对方才会看到。对方也同意后即完成。
+
 You're friends: play together from Friends, with no code.
 你们是好友：从“好友”中一起玩，无需代码。
 

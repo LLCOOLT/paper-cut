@@ -477,8 +477,11 @@ void controllerConfig(const std::string& root, const std::string& account) {
   std::transform(name.begin(), name.end(), name.begin(), [](unsigned char c) { return static_cast<char>(SDL_tolower(c)); });
   for (const Set& set : kSets) {
     const std::string path = dir + "/configset_" + set.controller + ".vdf";
-    const std::vector<uint8_t> bytes = readAll(path);
-    std::string text(bytes.begin(), bytes.end());
+    bool read = false;
+    std::string text = portfile::readKeptSoon(path, read);
+    if (!read) {
+      continue; // (the player's other games' set-ups are in it: left as it is)
+    }
     std::string lower = text;
     std::transform(lower.begin(), lower.end(), lower.begin(), [](unsigned char c) { return static_cast<char>(SDL_tolower(c)); });
     if (lower.find("\"" + name + "\"") != std::string::npos) {
@@ -503,7 +506,13 @@ std::string sStatus;
 bool addTo(const std::string& root, const std::string& account, const std::string& exe, std::string& why) {
   const std::string config = root + "/userdata/" + account + "/config";
   const std::string path = config + "/shortcuts.vdf";
-  std::vector<uint8_t> bytes = readAll(path);
+  bool read = false;
+  const std::string list = portfile::readKeptSoon(path, read);
+  if (!read) { // (another program has it: taken for none, the player's other games were gone from Steam)
+    why = "Steam's list of non-Steam games couldn't be read; it was left as it is.";
+    return false;
+  }
+  std::vector<uint8_t> bytes(list.begin(), list.end());
   Node top;
   top.type = 0;
   top.key = "shortcuts";

@@ -1,0 +1,20 @@
+# Shadow, Doopliss's reward look (port/src/aurora/wardrobe_aurora.c, wardrobe_looks_aurora.c, port/src/common/gold_look_pc.c): an English line, then its translation, then a blank line.
+
+Shadow
+그림자
+
+Earned by beating Doopliss in chapter 4.
+4장에서 Doopliss를 이기면 얻습니다.
+
+A shadow, everywhere: the look chapter 4 left Mario with.
+어디서나 그림자: 4장에서 마리오의 모습입니다.
+
+Your reward for beating Doopliss: the shadow look.
+Doopliss를 이긴 보상: 그림자 모습입니다.
+
+Shadow unlocked: wear it from the Wardrobe.
+그림자 잠금 해제: 옷장에서 입어 보세요.
+
+Worn, but Shadow isn't unlocked on this file yet.
+입었지만 이 파일에서는 그림자가 아직 잠겨 있습니다.
+

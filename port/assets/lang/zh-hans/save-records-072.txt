@@ -1,0 +1,26 @@
+# The records that go with a save: Export, Import, Send, Receive and whole backups (save_records.cpp). An English line,
+# then its translation, then a blank line.
+
+Export with achievements
+连同成就一起导出
+
+With achievements: one file (.sav) for Paper Cut on another device, with each save's achievements and visited places. The .gci and .raw have the save alone.
+连同成就：一个文件（.sav），供其他设备上的 Paper Cut 使用，包含每个存档的成就和去过的地点。.gci 和 .raw 只有存档本身。
+
+Its achievements and visited places came along.
+成就和去过的地点也一起带来了。
+
+The achievements and visited places in it are damaged and were left out. The save itself is fine.
+其中的成就和去过的地点已损坏，未导入。存档本身没有问题。
+
+No achievements or visited places came with it. Those of a save it replaced are kept with that save's backup.
+没有带来成就或去过的地点。被替换存档的那些与它的备份一起保留。
+
+With its achievements and visited places.
+带有成就和去过的地点。
+
+The achievements and visited places in it are damaged: only the save comes in.
+其中的成就和去过的地点已损坏：只导入存档。
+
+The save alone: no achievements or visited places are with it.
+只有存档：不带成就或去过的地点。

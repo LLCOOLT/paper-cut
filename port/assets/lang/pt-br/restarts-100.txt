@@ -1,0 +1,10 @@
+# Restarts that keep the player's place (port/settings/features/restart.cpp, boards.cpp), the first start's stage (warmup.cpp)
+
+Not restarted: your place couldn't be saved.
+Não reiniciado: não foi possível salvar onde você está.
+
+The run is here, but you played on. Choose it again to start it.
+A partida chegou, mas você continuou jogando. Escolha-a de novo para começar.
+
+Only the first time.
+Só da primeira vez.

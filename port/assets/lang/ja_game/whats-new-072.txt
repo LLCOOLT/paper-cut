@@ -1,0 +1,28 @@
+# whats-new-072 in the JP release's font (../ja/whats-new-072.txt's lines): see tools/port/gen_lang.py
+
+Sturdier saves, and exports with your achievements.
+セーブが　もっと　じょうぶに　じっせきも　いっしょに　かきだせる
+
+Online battles and raids survive a lost connection.
+オンラインの　バトルと　レイドは　せつぞくが　きれても　つづけられる
+
+The Super Hammer lesson can be finished again.
+スーパーハンマーの　レッスンが　また　さいごまで　できる
+
+Goomba King, from your own Paper Mario 64.
+クリキングが　とうじょう（じぶんの　マリオストーリーから）
+
+Night now falls in houses and battles too.
+いえの　なかと　バトルにも　夜が　くる
+
+See what you've collected, beside the picture.
+あつめた　ものが　画面の　よこに　でる
+
+Beat Doopliss to earn the new Shadow look.
+ランペルを　たおすと　きせかえの　あたらしい　すがた　カゲが　手に入る
+
+The randomizer shuffles more blocks.
+ランダマイザーで　もっと　たくさんの　ブロックを　シャッフル
+
+Second screens: smoother play, plugged-in ones too.
+２つめの　画面：うごきが　よりなめらかに　つないだ　画面も　つかえる

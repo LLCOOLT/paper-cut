@@ -895,8 +895,8 @@ Click the room to place it there.
 Click: place or pick. Drag: move it. Right-drag: look. WASD: fly. N: next kind. Tab: test play. Esc: save and close. F1: every control.
 クリック：おく・選ぶ　ドラッグ：動かす　右ドラッグ：見まわす　WASD：いどう　N：つぎの　しゅるい　Tab：テストプレイ　Esc：ほぞんして　とじる　F1：すべての　そうさ
 
-Click: place or pick. Space: place. N: next kind. [ / ]: pick. Drag: move it. M: move it here. Right-drag: look. WASD, Q / E and the wheel: fly. R: turn. F: on the floor. G: grid. Delete: take away. Ctrl+Z / Ctrl+Y: undo / redo. Tab: test play. H: the panel. F1: help. Esc: save and close.
-クリック：おく・選ぶ　スペース：おく　N：つぎの　しゅるい　[ / ]：選ぶ　ドラッグ：動かす　M：ここへ　動かす　右ドラッグ：見まわす　WASD・Q / E・ホイール：いどう　R：回す　F：ゆかに　おく　G：グリッド　Delete：とりのぞく　Ctrl+Z / Ctrl+Y：元に　もどす / やりなおす　Tab：テストプレイ　H：パネル　F1：ヘルプ　Esc：ほぞんして　とじる
+Click: place or pick. Space: place. N: next kind. [ / ]: pick. Drag: move it. M: move it here. Right-drag, or J / L, U / O: look. WASD, Q / E and the wheel: fly. R: turn. F: on the floor. G: grid. Delete: take away. Ctrl+Z / Ctrl+Y: undo / redo. Tab: test play. H: the panel. F1: help. Page Up / Page Down: the help's pages. Esc: save and close.
+クリック：おく・選ぶ　スペース：おく　N：つぎの　しゅるい　[ / ]：選ぶ　ドラッグ：動かす　M：ここへ　動かす　右ドラッグ・J / L, U / O：見まわす　WASD・Q / E・ホイール：いどう　R：回す　F：ゆかに　おく　G：グリッド　Delete：とりのぞく　Ctrl+Z / Ctrl+Y：元に　もどす / やりなおす　Tab：テストプレイ　H：パネル　F1：ヘルプ　Page Up / Page Down：ヘルプの　ページ　Esc：ほぞんして　とじる
 
 Climb again
 もういちど　のぼる
@@ -1357,8 +1357,8 @@ Everyone in the room: their seat, their computer and their connection. You can r
 Everyone types the same code (any 4 to 8 letters or digits). The first one in brings the card; the others get it when they join.
 ぜんいんが　おなじ　コード(4～8もじの　えいすうじ)を　入力します　さいしょに　入った人の　カードが　使われ　ほかの人は　さんか時に　うけとります
 
-Everything is there: sound, ui, character and map.
-すべて　そろっています：sound　ui　character　map
+Everything is there: sound, ui, character, map, font and msg.
+すべて　そろっています：sound　ui　character　map　font　msg
 
 Exact (this run)
 そのまま（この　きどう中）
@@ -2645,9 +2645,6 @@ Not during %s: leave it first (Start menu, Settings).
 
 Not during a replay or a recording: stop it first.
 リプレイ中や　ろく画中はできません：先にとめてください
-
-Not during a replay or online co-op.
-リプレイ中や　オンラインきょう力プレイ中はできません
 
 Not during a replay: what changes play stays as the run began.
 リプレイ中はできません　プレイをかえるせっていは　はじめたときのままです
@@ -4628,8 +4625,8 @@ The replay couldn't be deleted:
 The replay was left: the file's story is as it was.
 リプレイを　ぬけました　ファイルの　ストーリーは　もとの　ままです
 
-The right folder has sound, ui, character and map in it.
-正しい　フォルダには　sound・ui・character・mapが　入っています
+The right folder has sound, ui, character, map, font and msg in it.
+正しい　フォルダには　sound・ui・character・map・font・msgが　入っています
 
 The room plays on the host's while you're in it; yours come back when you leave.
 ルームに　いる間は　ホストの　ルールです　出ると　あなたの　ルールに　もどります

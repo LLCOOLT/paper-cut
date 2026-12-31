@@ -10,3 +10,6 @@ Not yet: walk out through the door first.
 
 Not yet: a story scene waits in this room. Walk on first.
 Пока нет: в этой комнате ждёт сцена сюжета. Сначала пройди дальше.
+
+Not yet: a match is booked. Go with the guard.
+Пока нет: бой уже назначен. Иди с охранником.

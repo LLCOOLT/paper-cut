@@ -1,0 +1,7 @@
+# Audio > Volume > Mute Mario in chapter 4 (port/settings/features/niceties.cpp): an English line, then its translation, then a blank line.
+
+Mute Mario in chapter 4
+第4章でマリオの声なし
+
+Mario has no voice while Doopliss has his name and body, as in the remake. His jumps, hammer and steps are still heard.
+ランペルに名前と体をとられている間、リメイクと同じくマリオの声が出ません。ジャンプ、ハンマー、足音は聞こえます。

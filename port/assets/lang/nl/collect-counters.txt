@@ -1,0 +1,28 @@
+# The side bars' counters and what the tracker counts (GitHub #160)
+
+Side bar counters
+Tellers in de zijbalken
+
+Where the picture has bars beside it, they count the Star Pieces and Shine Sprites found. Whole game counts badges, Tattles and recipes too.
+Waar het beeld balken aan de zijkant heeft, tellen ze de gevonden Star Pieces en Shine Sprites. Hele spel telt ook badges, Tattles en recepten.
+
+Tracker counts
+Teller telt
+
+What the Star Piece and Shine Sprite tracker counts. Whole game counts badges and Tattles too.
+Wat de teller voor Star Pieces en Shine Sprites telt. Hele spel telt ook badges en Tattles.
+
+Whole game
+Hele spel
+
+Badges %d/%d
+Badges %d/%d
+
+Tattles %d/%d
+Tattles %d/%d
+
+The bars beside the picture count your Star Pieces, Shine Sprites, badges and Tattles: Settings, Display, HUD and pop-ups.
+De balken naast het beeld tellen je Star Pieces, Shine Sprites, badges en Tattles: Instellingen, Beeld, HUD en meldingen.
+
+The bars beside the picture can show the party's HP, the map and the Trouble taken: Settings, Display, HUD and pop-ups.
+De balken naast het beeld kunnen de HP van de groep, de kaart en het aangenomen klusje tonen: Instellingen, Beeld, HUD en meldingen.

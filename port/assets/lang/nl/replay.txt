@@ -7,6 +7,9 @@ Replays
 Record a run's input to a small file, and play it back exactly: from where you are or from the title.
 Neem de invoer van een run op in een klein bestand en speel hem exact af: vanaf waar je bent of vanaf het titelscherm.
 
+The recording ends with the chapter. The replay is saved.
+De opname eindigt met het hoofdstuk. De replay is opgeslagen.
+
 The replay couldn't be saved.
 De replay kon niet worden opgeslagen.
 

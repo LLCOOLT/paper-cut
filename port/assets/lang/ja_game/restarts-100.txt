@@ -1,0 +1,10 @@
+# Restarts that keep the player's place (port/settings/features/restart.cpp, boards.cpp), the first start's stage (warmup.cpp)
+
+Not restarted: your place couldn't be saved.
+さいきどうしませんでした：いまの　ばしょを　セーブできませんでした
+
+The run is here, but you played on. Choose it again to start it.
+ランが　とどきましたが　プレイちゅうでした　もういちど　えらぶと　はじまります
+
+Only the first time.
+しょかいだけです

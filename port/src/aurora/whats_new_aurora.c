@@ -8,6 +8,7 @@
 /* the Start menu's statics in a block of their own, the second screen's menu's while it runs (port/companion_section.h) */
 #define PORT_SECTION_MENU
 #include "port/companion_section.h"
+#include "port/field_windows.h"
 #include "port/text_fit.h"
 #include "port/font_ext.h" /* portTextCharLen */
 #include "port/text_scale.h"
@@ -47,7 +48,7 @@
 #define TITLE_SCALE (0.85f * GROW)
 #define TITLE_GAP (34.0f * GROW)
 #define LINE_STEP (19.0f * GROW)
-#define MAX_LINES 400
+#define MAX_LINES 1200 /* (0.7.1's list is 410 at the usual size, 550 with the largest text) */
 #define PAGE_ROWS ((int)(11.0f / GROW + 0.001f)) /* the Start menu page's lines */
 
 #define KIND_NOTE 3 /* a line of the page's own (where the full list is), grey */
@@ -423,6 +424,10 @@ static void winDisp(CameraId camId, void* param) {
     portRandSetState(seed);
 }
 
+int portWhatsNewHolds(void) { /* (port/field_windows.h: the HUD's, no lock) */
+    return sHudClosed;
+}
+
 void portWhatsNewFrame(void) {
     static int* sSeen;
     static int sChecked, sWait;
@@ -497,6 +502,7 @@ void portWhatsNewFrame(void) {
         }
     }
     dispEntry(CAMERA_2D, 904.0f, 1, winDisp, NULL);
+    portUiTopNoticesOver();
 }
 
 void portWhatsNewPad(PADStatus* pads) {

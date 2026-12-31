@@ -166,12 +166,21 @@ bool sOwnRead;
 
 std::string ownFile() { return std::string(portSettingsUserPath()) + "/notes.txt"; }
 
+void writeOwn();
+
+// (one that is there and can't be read now, another program holds it, is asked for again: which notes are his, and can be
+// taken back, stands only there. What came meanwhile stays)
 void readOwn() {
   if (sOwnRead) {
     return;
   }
-  sOwnRead = true;
-  if (FILE* f = portFopen(ownFile().c_str(), "r")) {
+  int read = 0;
+  const bool late = !sMine.empty() || !sRated.empty();
+  const std::vector<std::string> newer = std::move(sMine);
+  sMine.clear();
+  FILE* f = portKeptOpen(ownFile().c_str(), "r", &read);
+  sOwnRead = read != 0;
+  if (f != nullptr) {
     char kind[16], id[32];
     int d = 0;
     char line[96];
@@ -180,11 +189,15 @@ void readOwn() {
         if (std::strcmp(kind, "mine") == 0) {
           sMine.push_back(std::string(id).substr(0, sizeof(PortNote::id) - 1)); // (as the list's ids are read)
         } else if (std::strcmp(kind, "rated") == 0) {
-          sRated[id] = d;
+          sRated.emplace(id, d);
         }
       }
     }
     std::fclose(f);
+  }
+  sMine.insert(sMine.end(), newer.begin(), newer.end());
+  if (sOwnRead && late) {
+    writeOwn();
   }
 }
 
@@ -226,9 +239,13 @@ bool validCode(const std::string& code) {
 }
 
 // the code in the file, or "" (nothing made)
-std::string readCode() {
+// read false: it is there and another program holds it
+std::string readCode(bool& known) {
   std::string code;
-  if (FILE* f = portFopen(codeFile().c_str(), "r")) {
+  int read = 0;
+  FILE* f = portKeptOpen(codeFile().c_str(), "r", &read);
+  known = read != 0;
+  if (f != nullptr) {
     char text[72] = {};
     if (std::fscanf(f, "%70s", text) == 1) {
       code = text;
@@ -243,9 +260,8 @@ const std::string& deviceCode() {
   if (sCodeRead) {
     return sCode;
   }
-  sCodeRead = true;
-  sCode = readCode();
-  if (!sCode.empty()) {
+  sCode = readCode(sCodeRead);
+  if (!sCode.empty() || !sCodeRead) { // (never a new one over the one his notes are under)
     return sCode;
   }
   uint8_t bytes[16];
@@ -263,7 +279,8 @@ const std::string& deviceCode() {
     written = portFileWriteClose(f, codeFile().c_str()) && written; // (whole or not at all)
   }
   // (kept only once it's in the file: a code lost with the run would leave notes no one can take back)
-  sCode = written && readCode() == text ? text : "";
+  bool known = false;
+  sCode = written && readCode(known) == text ? text : "";
   std::printf("[notes] device code %s\n", sCode.empty() ? "not made: notes_code.txt can't be written" : "made");
   std::fflush(stdout);
   return sCode;
@@ -660,9 +677,10 @@ struct Register {
 
 void portNotesScrubCode(std::string& text) {
   std::string code;
+  bool known = false;
   {
     std::lock_guard<std::mutex> lock(sLock);
-    code = sCodeRead ? sCode : readCode(); // (never made here: only a code there is can be in text)
+    code = sCodeRead ? sCode : readCode(known); // (never made here: only a code there is can be in text)
   }
   if (code.empty()) {
     return;
@@ -677,9 +695,10 @@ extern "C" void portCrashLogLine(const char* text); // crash_pc.c (port/platform
 
 void portNotesCodeTestLine() {
   std::string code;
+  bool known = false;
   {
     std::lock_guard<std::mutex> lock(sLock);
-    code = sCodeRead ? sCode : readCode();
+    code = sCodeRead ? sCode : readCode(known);
   }
   if (!code.empty()) {
     portCrashLogLine(("[report] test: the paper notes' device code " + code).c_str());

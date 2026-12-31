@@ -16,8 +16,12 @@ void portBgAppend(const char* path, const char* data, size_t n);
 void portBgReplace(const char* path, const char* data, size_t n);
 /* the same, on the disk itself (synced) before the rename: for a player's record, which a power cut must not empty */
 void portBgReplaceSynced(const char* path, const char* data, size_t n);
-/* every write asked so far done (before a write the game does itself to the same file, or an exit) */
+/* A write that fails (another program holds the file, the disk is full for a moment) is tried again for three seconds,
+ * then given up with a line in the log: the file before it stays. */
+/* every write asked so far done or given up (before a write the game does itself to the same file, or an exit) */
 void portBgFlush(void);
+/* the same, waiting ms at most (the system ends the program: what it gives is short): 1 all done, 0 not yet */
+int portBgFlushFor(unsigned ms);
 /* The log's lines out to its file at most every 50 ms, and at each frame's end (portLogFlushFrame): the remake's log
  * macros flushed stdout after every line, and a room change's hundreds of lines (the sweep's "house covers" ones)
  * were a write each, 3.8 s of gor_01's game thread on a PC whose scanner reads the log as it grows (12-05) */

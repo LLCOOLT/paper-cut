@@ -45,8 +45,8 @@ Petits boulots, mystères, nouveaux badges, garde-robe, suivis, aides et les mod
 Archipelago and Remix, with helpers for a shuffled world.
 Archipelago et Remix, avec des aides pour un monde mélangé.
 
-Bigger text, captions, wider timing, less flashing, and every helper.
-Texte plus grand, sous-titres, timing plus souple, moins de flashs et toutes les aides.
+Bigger text, captions, wider timing, less flashing, and every helper. Battles run a little slower (80%).
+Texte plus grand, sous-titres, timing plus souple, moins de flashs et toutes les aides. Les combats sont un peu plus lents (80 %).
 
 A timer with load removal, and the races. Best on Classic.
 Un chrono sans chargements, et les courses. Mieux en Classique.

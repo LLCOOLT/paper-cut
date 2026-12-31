@@ -1,0 +1,8 @@
+# DRAFT, review: pending. Machine-assisted Polish for Paper Cut's own menus: every line below needs a native speaker's review (docs/TRANSLATING.md, pl/GLOSSARY.md).
+# Archipelago's notices: a place whose item the server gave already, a DeathLink too late (port/archipelago/)
+
+You already have %s.
+Masz już: %s.
+
+DeathLink: another player fell before this file was loaded.
+DeathLink: inny gracz padł, zanim wczytano ten plik.

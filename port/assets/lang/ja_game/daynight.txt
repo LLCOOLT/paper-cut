@@ -3,11 +3,17 @@
 Day and night
 ひると夜
 
-Outdoor places get morning, sunset and starry night. Real time follows your clock; Cycle runs a day in the Day length. Only the look: indoors, battles and the story's own lighting stay as they are.
-そとの　ばしょに　あさ　ゆうやけ　星空の夜が　きます　リアルタイムは　あなたの　とけいに　あわせ　サイクルは　1日の　長さで　1日が　すぎます　見た目だけで　なかの　ばしょ　バトル　ものがたりの　あかりは　そのまま
+Outdoor places get morning, sunset and starry night; houses and battles get a softer light to match. Real time follows your clock; Cycle runs a day in the Day length. Only the look: places with their own time of day keep it.
+そとの　ばしょに　あさ　ゆうやけ　星空の夜が　きます　いえの　なかと　バトルも　すこし　やわらかく　あわせます　リアルタイムは　あなたの　とけいに　あわせ　サイクルは　1日の　長さで　1日が　すぎます　見た目だけで　じぶんの　じかんが　ある　ばしょは　そのまま
 
 How long one day lasts with Day and night's Cycle, from sunrise to sunrise. A night's sleep moves it on 8 hours.
 ひると夜の　サイクルで　1日（日の出から　日の出まで）が　つづく　長さ　ひとばん　ねむると　8じかん　すすむ
 
 Time of day
 時間
+
+Safe graphics is on, so this stays off. Turn Safe graphics off, then start the game again.
+セーフグラフィックが オンなので　オフの ままです　セーフグラフィックを オフにして　ゲームを はじめなおしてください
+
+This device's graphics driver can't draw it, so it stays off.
+このきかいでは ひょうじ できないので　オフの ままです

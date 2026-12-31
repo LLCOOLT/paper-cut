@@ -23,3 +23,9 @@ Another Paper Mario's music can play here, from files of your own copy: Settings
 
 Needs music files you extracted from your own copy, in the music folder.
 Нужны музыкальные файлы, извлечённые из вашей копии, в папке музыки.
+
+No music files in %s yet: put the files you extracted from your own copy there. They play from the next track; until then the game's own music plays.
+В %s пока нет музыкальных файлов: положите туда файлы, извлечённые из вашей копии. Они зазвучат со следующего трека; до тех пор играет музыка игры.
+
+%d music files found in %s.
+Найдено музыкальных файлов: %d в %s.

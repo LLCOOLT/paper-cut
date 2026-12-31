@@ -278,3 +278,6 @@ Con tu ROM de Paper Mario 64 vinculada: pisos con sus enemigos y su música, alg
 
 Revives: %d
 Resurrecciones: %d
+
+A partner in %s's place, with their own moves.
+Un compañero en el lugar de %s, con sus propios movimientos.

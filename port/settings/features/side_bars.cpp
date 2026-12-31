@@ -6,6 +6,7 @@
 //
 // The party and the map are read from the second screen's snapshot (port/include/port/companion.h, filled a few
 // times a second while this shows: portCompanionWant), the Trouble from the Notes page's (port/include/port/qol.h).
+// The counters of what the file has collected ("side_bar_counters") stand at each bar's foot, below those cards.
 // A bar too narrow for its card shows nothing; the cards never sit under the touch controls (portTouchDiscs): each
 // bar's card ends above the highest circle in it, and shows nothing when that leaves too little.
 // Logs "[side-bars] ..." once as they first show.
@@ -35,20 +36,20 @@
 namespace {
 
 int* sOn;
+int* sCounters; // 0 off, 1 this room's, 2 this area's, 3 the whole game's (GitHub #160)
 PortCompanionSnapshot sSnap;
 
-// In the game's own look (port/settings/game_look.h): the game's white window (see-through, as a field counter's),
-// its font, the status bar's own pictures (Mario's face, the FP flower, a partner's face) by each gauge, and the map's
-// rooms as the game's small tiles (the corner map's, port/settings/features/explore_aids.cpp).
-constexpr ImU32 kWindow = IM_COL32(255, 255, 255, 0xCF);
+// All of it the game's own pictures: the party and the counters are the status bar's (statuswindow.c: its banners, faces,
+// digits and slash), the place and the Trouble stand in the game's white window in its font, solid (see-through over a
+// black bar it was a grey box of nobody's), and the map's rooms are the game's small tiles (the corner map's,
+// port/settings/features/explore_aids.cpp).
+constexpr ImU32 kWindow = IM_COL32(255, 255, 255, 255);
 constexpr ImU32 kInk = IM_COL32(0, 0, 0, 255);
 constexpr ImU32 kDim = IM_COL32(0x50, 0x50, 0x50, 255);   // a box's heading (port/ui_kit.h PORT_UI_HEAD)
 constexpr ImU32 kFaint = IM_COL32(0, 0, 0, 90);
-constexpr ImU32 kTrough = IM_COL32(0, 0, 0, 60);
-constexpr ImU32 kHp = IM_COL32(0xE0, 0x30, 0x30, 255);    // the HP banner's red
-constexpr ImU32 kFp = IM_COL32(0xF0, 0x90, 0x20, 255);    // the FP banner's orange
 constexpr ImU32 kTile = IM_COL32(0xFA, 0xF8, 0xF0, 255);  // a key's face (PORT_UI_KEY)
-constexpr ImU32 kUnseen = IM_COL32(0xFF, 0xFF, 0xFF, 110);
+constexpr ImU32 kTileEdge = IM_COL32(0x80, 0x80, 0x80, 255);
+constexpr ImU32 kUnseen = IM_COL32(0xD8, 0xD4, 0xC8, 255); // (the corner map's)
 constexpr ImU32 kHere = IM_COL32(0xFF, 0xE8, 0x90, 255);  // the chosen tile's cream (PORT_UI_CHOSEN)
 constexpr ImU32 kStar = IM_COL32(0xE8, 0xB8, 0x28, 255);
 
@@ -72,44 +73,59 @@ float clearBottom(float x0, float x1, float bottom) {
   return bottom;
 }
 
-// one of the status bar's pictures, sz high, its left at x and its middle at cy; its width (0: none)
-float hudIcon(ImDrawList* dl, int id, float x, float cy, float sz) {
+// one of the status bar's pictures, its middle at (cx, cy), z times the size it has there; its width (0: none yet)
+float hudPicture(ImDrawList* dl, int id, float cx, float cy, float z, ImU32 tint = IM_COL32_WHITE) {
   int iw = 0, ih = 0;
   const ImTextureID tex = id >= 0 && gamelook::ready() ? gamelook::icon(id, &iw, &ih) : ImTextureID{};
   if (tex == ImTextureID{} || iw <= 0 || ih <= 0) {
     return 0.f;
   }
-  const float w = sz * static_cast<float>(iw) / static_cast<float>(ih);
-  const ImVec2 a(std::floor(x), std::floor(cy - sz * 0.5f));
-  dl->AddImage(tex, a, ImVec2(a.x + w, a.y + sz));
+  const float w = z * static_cast<float>(iw), h = z * static_cast<float>(ih);
+  dl->AddImage(tex, ImVec2(cx - w * 0.5f, cy - h * 0.5f), ImVec2(cx + w * 0.5f, cy + h * 0.5f), ImVec2(0.f, 0.f),
+               ImVec2(1.f, 1.f), tint);
   return w;
 }
 
-// a gauge at at, w wide: the picture, the name, now/most at the right, the game's meter under them; its height
-float gauge(ImDrawList* dl, ImVec2 at, float w, float u, int icon, const char* name, int now, int most, ImU32 col) {
-  const float px = 13.f * u, iconSz = 15.f * u;
-  char num[32];
-  std::snprintf(num, sizeof(num), "%d/%d", now, most);
-  const float iw = hudIcon(dl, icon, at.x, at.y + px * 0.55f, iconSz);
-  const float nx = at.x + (iw > 0.f ? iw + 3.f * u : 0.f);
-  const float numW = gamelook::measure(px, num).x;
-  // the name whole or not at all, never cut ("Goombella" was "Go" at 16:9): smaller to fit, down to seven tenths of
-  // the size; narrower still, no name (the face by the gauge already says whose it is)
-  const float room = at.x + w - numW - 4.f * u - nx;
-  const float nameW = gamelook::measure(px, name).x;
-  const float namePx = nameW <= room ? px : px * room / std::max(1.f, nameW);
-  if (namePx >= px * 0.7f) {
-    gamelook::text(dl, ImVec2(nx, std::floor(at.y + (px - namePx) * 0.5f)), namePx, kDim, name);
+// a row of the status bar (statuswindow.c's alwaysDt and numDisp), w wide from x with its middle at cy: the banner, the
+// face or thing on its left end, now in its big digits up to 4 left of the banner's middle, the slash 16 right of it,
+// most in its small ones up to 62; what stands on the row a little over the banner's foot, as there
+constexpr float kRowLeft = 90.f, kRowRight = 78.f, kRowHigh = 40.f;
+float rowHeight(float w) { return w * kRowHigh / (kRowLeft + kRowRight); }
+void hudFoot(ImDrawList* dl, int id, float cx, float foot, float z, ImU32 tint = IM_COL32_WHITE) {
+  int iw = 0, ih = 0;
+  if (id >= 0 && gamelook::ready() && gamelook::icon(id, &iw, &ih) != ImTextureID{} && ih > 0) {
+    hudPicture(dl, id, cx, foot - z * 0.5f * static_cast<float>(ih), z, tint);
   }
-  gamelook::text(dl, ImVec2(std::floor(at.x + w - numW), at.y), px, kInk, num);
-  // (the kit's meter, port/ui_kit.h portUiBar: a trough and its fill, 5 units high)
-  const float gy = std::floor(at.y + px * 1.25f), gh = std::max(3.f, 5.f * u);
-  const float f = most > 0 ? std::clamp(static_cast<float>(now) / static_cast<float>(most), 0.f, 1.f) : 0.f;
-  dl->AddRectFilled(ImVec2(at.x, gy), ImVec2(at.x + w, gy + gh), kTrough, gh * 0.5f);
-  if (f > 0.f) {
-    dl->AddRectFilled(ImVec2(at.x, gy), ImVec2(at.x + std::max(w * f, gh), gy + gh), col, gh * 0.5f);
+}
+void hudRow(ImDrawList* dl, float x, float cy, float w, int banner, int face, int now, int most,
+            ImU32 tint = IM_COL32_WHITE) {
+  const float z = w / (kRowLeft + kRowRight), cx = x + kRowLeft * z, foot = cy + 20.f * z;
+  int iw = 0, ih = 0, hpw = 0, hph = 0;
+  // (the blue and green banners are longer: every row's as long as the HP's)
+  if (banner >= 0 && gamelook::ready() && gamelook::icon(portUiHudIcon(PORT_UI_HUD_HP), &hpw, &hph) != ImTextureID{}) {
+    if (const ImTextureID tex = gamelook::icon(banner, &iw, &ih); tex != ImTextureID{}) {
+      const float bw = 0.5f * z * static_cast<float>(hpw), bh = z * static_cast<float>(ih);
+      dl->AddImage(tex, ImVec2(cx - bw, foot - bh), ImVec2(cx + bw, foot));
+    }
   }
-  return px * 1.25f + gh + 7.f * u;
+  if (face >= 0 && gamelook::ready() && gamelook::icon(face, &iw, &ih) != ImTextureID{} && ih > 0) {
+    hudPicture(dl, face, cx - 70.f * z, cy, z * std::min(1.f, kRowHigh / static_cast<float>(ih)));
+  }
+  float at = -4.f;
+  for (int n = std::max(now, 0);; n /= 10, at -= 20.f) {
+    hudFoot(dl, portUiHudIcon(PORT_UI_HUD_DIGIT + n % 10), cx + at * z, foot - 4.f * z, z, tint);
+    if (n < 10) {
+      break;
+    }
+  }
+  hudFoot(dl, portUiHudIcon(PORT_UI_HUD_SLASH), cx + 16.f * z, foot - 6.f * z, z);
+  at = 62.f;
+  for (int n = std::max(most, 0);; n /= 10, at -= 16.f) {
+    hudFoot(dl, portUiHudIcon(PORT_UI_HUD_DIGIT_SMALL + n % 10), cx + at * z, foot - 5.f * z, z, tint);
+    if (n < 10) {
+      break;
+    }
+  }
 }
 
 // the area's map cropped round Mario's room: that room, the rooms next to it on the grid and the ones its ways
@@ -206,7 +222,10 @@ float miniMap(ImDrawList* dl, const PortAreaView& v, ImVec2 at, float w, float m
     const PortAreaViewRoom& r = v.rooms[i];
     const ImVec2 c = centre(r);
     const ImVec2 p0(c.x - card * 0.5f, c.y - card * 0.5f), p1(c.x + card * 0.5f, c.y + card * 0.5f);
-    gamelook::frame(dl, p0, p1, r.here ? kHere : r.visited ? kTile : kUnseen, std::max(3.f * u, card * 0.2f));
+    // (on the white window a white tile was no tile: an edge in the map's own grey, and a room seen a shade deeper)
+    const float curve = std::max(3.f * u, card * 0.2f), line = std::max(1.f, 1.2f * u);
+    gamelook::frame(dl, ImVec2(p0.x - line, p0.y - line), ImVec2(p1.x + line, p1.y + line), kTileEdge, curve);
+    gamelook::frame(dl, p0, p1, r.here ? kHere : r.visited ? kTile : kUnseen, curve);
     if (r.here) {
       const float sz = std::min(card * 0.5f, 18.f * u);
       int iw = 0, ih = 0;
@@ -236,27 +255,23 @@ float miniMap(ImDrawList* dl, const PortAreaView& v, ImVec2 at, float w, float m
   return mapH;
 }
 
-// the left card: Mario's HP and FP, the partner out's HP; its height
-float partyCard(ImDrawList* dl, float x, float y, float w, float bottom, float u) {
+// the left: Mario's HP and FP, the partner out's HP, as rows of the status bar
+void partyRows(ImDrawList* dl, float x, float y, float w, float bottom) {
   const PortCompanionMember* mario = sSnap.memberCount > 0 ? &sSnap.members[0] : nullptr;
   const PortCompanionMember* partner = nullptr;
   for (int i = 1; i < sSnap.memberCount; i++) {
     partner = sSnap.members[i].out ? &sSnap.members[i] : partner;
   }
-  const float pad = 10.f * u, row = 13.f * 1.25f * u + std::max(3.f, 5.f * u) + 7.f * u;
-  const float need = 2.f * pad + row * (partner != nullptr ? 3.f : 2.f) - 7.f * u;
-  if (mario == nullptr || bottom - y < need) {
-    return 0.f;
+  const float row = rowHeight(w) * 1.05f;
+  if (mario == nullptr || bottom - y < row * (partner != nullptr ? 3.f : 2.f)) {
+    return;
   }
-  gamelook::frame(dl, ImVec2(x, y), ImVec2(x + w, y + need), kWindow, 16.f * u);
-  const float inner = w - 2.f * pad;
-  ImVec2 at(x + pad, y + pad);
-  at.y += gauge(dl, at, inner, u, portUiHudIcon(PORT_UI_HUD_MARIO), portTr("HP"), mario->hp, mario->maxHp, kHp);
-  at.y += gauge(dl, at, inner, u, portUiHudIcon(PORT_UI_HUD_FP_ICON), portTr("FP"), sSnap.fp, sSnap.maxFp, kFp);
+  const int hp = portUiHudIcon(PORT_UI_HUD_HP), fp = portUiHudIcon(PORT_UI_HUD_FP);
+  hudRow(dl, x, y + row * 0.5f, w, hp, portUiHudIcon(PORT_UI_HUD_MARIO), mario->hp, mario->maxHp);
+  hudRow(dl, x, y + row * 1.5f, w, fp, portUiHudIcon(PORT_UI_HUD_FP_ICON), sSnap.fp, sSnap.maxFp);
   if (partner != nullptr) {
-    gauge(dl, at, inner, u, portUiHudPartnerIcon(partner->id), partner->name, partner->hp, partner->maxHp, kHp);
+    hudRow(dl, x, y + row * 2.5f, w, hp, portUiHudPartnerIcon(partner->id), partner->hp, partner->maxHp);
   }
-  return need;
 }
 
 // the right card: the place's name, its map, and the Trouble taken under it
@@ -309,6 +324,29 @@ void placeCard(ImDrawList* dl, float x, float y, float w, float bottom, float u)
   }
 }
 
+// the counters (GitHub #160): what the file has collected, a row of the status bar each with the thing's own picture in
+// the face's place, the digits gold once all are found. They stand at the bar's foot, kinds' last the lowest, as many as
+// fit below top (its first ones go first); returns what is left above them
+float counters(ImDrawList* dl, const int* kinds, int count, float x, float w, float top, float bottom) {
+  const float row = rowHeight(w) * 1.05f;
+  float y = bottom;
+  for (int i = count - 1; i >= 0; i--) {
+    const int* c = sSnap.collected[kinds[i]];
+    if (c[1] <= 0) {
+      continue;
+    }
+    if (y - row < top) {
+      break;
+    }
+    y -= row;
+    const int icon = portCollectIcon(kinds[i]);
+    hudRow(dl, x, y + row * 0.5f, w, portUiHudIcon(portCollectBanner(kinds[i])),
+           icon >= 0 ? icon : portUiHudPartnerIcon(1), c[0], c[1],
+           c[0] >= c[1] ? IM_COL32(0xFF, 0xE0, 0x50, 255) : IM_COL32_WHITE);
+  }
+  return y;
+}
+
 void overlay(int pageOpen) {
   if (ImGui::GetCurrentContext() == nullptr || sOn == nullptr) {
     return;
@@ -322,8 +360,10 @@ void overlay(int pageOpen) {
   static int sReady;
   if (room && (++sReady % 60) == 1) {
     portDiscoverReady("side_bar_info"); // (its notice once the picture has bars wide enough)
+    portDiscoverReady("side_bar_counters");
   }
-  const bool show = *sOn != 0 && room && !pageOpen;
+  const bool counting = sCounters != nullptr && *sCounters != 0;
+  const bool show = (*sOn != 0 || counting) && room && !pageOpen;
   portCompanionWant(show ? 1 : 0);
   if (!show) {
     return;
@@ -371,10 +411,28 @@ void overlay(int pageOpen) {
     rightX += trimR;
     rightW -= trimR;
   }
-  partyCard(dl, std::floor(leftX), std::floor(top), std::floor(leftW), clearBottom(0.f, pic[0], pic[1] + pic[3] - gap),
-            u);
-  placeCard(dl, std::floor(rightX), std::floor(top), std::floor(rightW),
-            clearBottom(pic[0] + pic[2], size.x, pic[1] + pic[3] - gap), u);
+  float leftEnd = clearBottom(0.f, pic[0], pic[1] + pic[3] - gap);
+  float rightEnd = clearBottom(pic[0] + pic[2], size.x, pic[1] + pic[3] - gap);
+  if (counting) {
+    // (the counters first, the other cards in what they leave: the party's needs about 100 units, the place's more)
+    static const int kLeft[] = {PORT_COLLECT_RECIPES, PORT_COLLECT_PIECES, PORT_COLLECT_SPRITES};
+    static const int kRight[] = {PORT_COLLECT_BADGES, PORT_COLLECT_TATTLES};
+    const float keepL = *sOn != 0 ? leftW * 0.95f : 0.f, keepR = *sOn != 0 ? 180.f * u : 0.f;
+    leftEnd = counters(dl, kLeft, 3, std::floor(leftX), std::floor(leftW), top + keepL, leftEnd);
+    rightEnd = counters(dl, kRight, 2, std::floor(rightX), std::floor(rightW), top + keepR, rightEnd);
+    static int sSaid[PORT_COLLECT_KINDS][2];
+    if (std::memcmp(sSaid, sSnap.collected, sizeof(sSaid)) != 0) {
+      std::memcpy(sSaid, sSnap.collected, sizeof(sSaid));
+      std::printf("[side-bars] counters: pieces %d/%d, sprites %d/%d, badges %d/%d, tattles %d/%d, recipes %d/%d\n",
+                  sSaid[0][0], sSaid[0][1], sSaid[1][0], sSaid[1][1], sSaid[2][0], sSaid[2][1], sSaid[3][0], sSaid[3][1],
+                  sSaid[4][0], sSaid[4][1]);
+      std::fflush(stdout);
+    }
+  }
+  if (*sOn != 0) {
+    partyRows(dl, std::floor(leftX), std::floor(top), std::floor(leftW), leftEnd);
+    placeCard(dl, std::floor(rightX), std::floor(top), std::floor(rightW), rightEnd, u);
+  }
   ImGui::End();
 }
 
@@ -384,6 +442,13 @@ const bool sAdded = [] {
                         "Where the picture has bars beside it, they show the party's HP and FP, the area's map and "
                         "the Trouble taken instead of black. Never under the touch controls.",
                         0, "side_bar_info", "side bars pillarbox 4:3 hp fp map trouble info edges black");
+  sCounters = portSettingsDeclare("side_bar_counters", 3, 0, 3);
+  static const char* const kCount[] = {"Off", "This room", "This area", "Whole game"};
+  portSettingsAddChoice("Display", "Side bar counters",
+                        "Where the picture has bars beside it, they count the Star Pieces and Shine Sprites found. Whole "
+                        "game counts badges, Tattles and recipes too.",
+                        0, "side_bar_counters", kCount, 4,
+                        "side bars pillarbox 4:3 star piece shine sprite badge tattle recipe counter collectible hud");
   portSettingsAddOverlay(overlay, nullptr);
   return true;
 }();

@@ -163,3 +163,6 @@ Get drivers...
 
 A GPU driver package (a .zip with meta.json, such as Turnip) instead of your device's own, for Adreno GPUs, as emulators load one: Import... one you downloaded, or Get drivers... from community projects on GitHub. At your own risk: if it stops the game, the next start goes back to your device's driver and tells you. From the next start.
 GPU 드라이버 패키지(meta.json이 든 .zip, 예: Turnip)를 기기 드라이버 대신 사용합니다. Adreno GPU용이며 에뮬레이터가 불러오는 방식과 같습니다: 내려받은 것을 가져오거나, GitHub의 커뮤니티 프로젝트에서 받으세요. 위험은 본인 책임: 게임이 멈추면 다음 실행에서 기기 드라이버로 돌아가고 알려 드립니다. 다음 실행부터.
+
+Paper Cut couldn't write to its own storage, so the GPU driver "%s" wasn't loaded this time (it is only loaded when a failed start can be noticed). Your device's own driver is used. Free some space and start again.
+Paper Cut이 자체 저장소에 쓸 수 없어서 이번에는 GPU 드라이버 "%s"을(를) 불러오지 않았습니다(시작 실패를 알아챌 수 있을 때만 불러옵니다). 기기의 드라이버를 사용합니다. 공간을 확보한 뒤 다시 시작하세요.

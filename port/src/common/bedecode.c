@@ -5,11 +5,22 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+/* the C library's own (PortDecodeArena.host), before the names below mean the save-state heap's */
+static void* hostRealloc(void* p, size_t size) {
+    return realloc(p, size);
+}
+static void hostFree(void* p) {
+    free(p);
+}
 #ifdef TTYD_SAVE_STATES
 /* the game keeps pointers into these allocations: on the save-state heap */
 #define PORT_SNAPHEAP_REDIRECT
 #include "port/snapheap.h"
 #endif
+
+void* portDecodeRealloc(int host, void* p, size_t size) {
+    return host ? hostRealloc(p, size) : realloc(p, size);
+}
 
 #ifndef PORT_BEDECODE_STANDALONE
 void OSPanic(const char* file, int line, const char* msg, ...);
@@ -89,7 +100,7 @@ void* portDecodeArenaAlloc(PortDecodeArena* arena, size_t size, size_t align) {
     }
     {
         size_t cap = size + align > PORT_ARENA_CHUNK ? size + align : PORT_ARENA_CHUNK;
-        c = (PortDecodeArenaChunk*)malloc(PORT_ARENA_HDR + cap);
+        c = (PortDecodeArenaChunk*)portDecodeRealloc(arena->host, NULL, PORT_ARENA_HDR + cap);
         if (!c) {
             return NULL;
         }
@@ -106,7 +117,11 @@ void portDecodeArenaFree(PortDecodeArena* arena) {
     PortDecodeArenaChunk* c = arena->head;
     while (c) {
         PortDecodeArenaChunk* n = c->next;
-        free(c);
+        if (arena->host) {
+            hostFree(c);
+        } else {
+            free(c);
+        }
         c = n;
     }
     arena->head = NULL;

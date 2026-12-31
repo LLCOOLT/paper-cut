@@ -81,11 +81,11 @@ Not in this folder
 Folder: %s
 フォルダ：%s
 
-The right folder has sound, ui, character and map in it.
-正しいフォルダには、sound、ui、character、mapが入っています。
+The right folder has sound, ui, character, map, font and msg in it.
+正しいフォルダには、sound、ui、character、map、font、msgが入っています。
 
-Everything is there: sound, ui, character and map.
-すべてそろっています：sound、ui、character、map。
+Everything is there: sound, ui, character, map, font and msg.
+すべてそろっています：sound、ui、character、map、font、msg。
 
 This is the game's program folder (exefs), not its files. Pick the romfs folder: the one with sound, ui, character and map in it.
 これはゲームのプログラムのフォルダ（exefs）で、ゲームのファイルではありません。romfsフォルダを選んでください：sound、ui、character、mapが入っているフォルダです。

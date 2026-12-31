@@ -56,6 +56,11 @@ int portUiPartnerIcon(int partner);
 #define PORT_UI_HUD_HP 1
 #define PORT_UI_HUD_FP_ICON 2
 #define PORT_UI_HUD_FP 3
+#define PORT_UI_HUD_BLUE 4         /* the Star Power banner's blue */
+#define PORT_UI_HUD_GREEN 5        /* the coin banner's green */
+#define PORT_UI_HUD_SLASH 6        /* the slash between two numbers */
+#define PORT_UI_HUD_DIGIT 10       /* its big digits (what is had): this and the nine after it */
+#define PORT_UI_HUD_DIGIT_SMALL 20 /* its small ones (of how many), the same way */
 int portUiHudIcon(int which);
 int portUiHudPartnerIcon(int partner);
 /* the battle prompts' picture of a button (PAD_BUTTON_A...; the stick: 0x10000 up, 0x20000 down, 0x40000 left, 0x80000 right), pressed (a stick: tilted) or not */
@@ -370,6 +375,10 @@ void portUiAddPoster(void (*fn)(void));
  * the kit's drawing to go over the game's own HUD this frame and the next, the status bar, a battle's menus and its
  * units' status icons (otherwise the kit draws under them: notices stay out of their way) */
 void portUiKitOverHud(void);
+/* A window drawn straight onto the picture this frame, not posted here (a party game's, What's new): the notices at the
+ * top that come up while it does so go over it. (It is drawn after the kit, so they came up behind it: a refused save
+ * state said why under the card duel.) One already up as it opened stays under it, as the rest of what is posted does. */
+void portUiTopNoticesOver(void);
 /* What shows while the game is held (frame advance, photo mode, a lost controller), when no game frame runs and
  * a poster's posts would never be drawn: fn runs in each of the hold's redraws (portUiHeldPass) and what it posts
  * is drawn over the held picture, standing open (no window animation: the picture itself stands still). Only
@@ -378,6 +387,9 @@ void portUiAddHeldPoster(void (*fn)(void));
 /* vi_aurora.c, in a hold's loop after the held frame is drawn again: the held posters' pass, drawn through the
  * 2D camera (camdrv.c portCamDrawOne) */
 void portUiHeldPass(void);
+/* the font, the windows' frames and the button pictures are all in (each comes from the disc as the game starts): before,
+ * a window of the game's can't be read, or drawn at all */
+int portUiLoaded(void);
 /* camdrv.c camDraw (and the in-between frames' draw), after every camera: Skip any scene's shade (port/scene_skip.h
  * portSceneSkipShade) black over the whole picture, the game's message windows and fades included, and the kit's
  * own drawing over it (while shaded, its pass moves here from the 2D camera's list, so the ring shows) */

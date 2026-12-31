@@ -133,6 +133,7 @@ static f32 sCellH = 26.0f;
 #define CELL_H sCellH
 static const char* sTitle;
 static char sText[MAX_TEXT + 1];
+static int sTextNew; /* it is still what the page opened with: a paste goes in its place */
 static int sMax;
 static void (*sDone)(const char* text);
 static const char* sCharset;
@@ -272,6 +273,7 @@ void portPauseTextOpen(const char* title, const char* start, int max, const char
     sMax = max < MAX_TEXT ? max : MAX_TEXT;
     snprintf(sText, sizeof(sText), "%s", start != NULL ? start : "");
     sText[sMax] = '\0';
+    sTextNew = 1;
     sDone = done;
     sCharset = charset;
     sPages = charset[0] == '\x01' && kanaRelease() ? 3 : 1;
@@ -336,7 +338,11 @@ static size_t lastLetter(void) {
 
 static void typeKey(const Key* k) {
     const size_t len = strlen(sText);
+    const int opened = sTextNew;
     sPasteSaid = NULL;
+    if (k->ch != KEY_PAGE) {
+        sTextNew = 0;
+    }
     if (k->ch == KEY_DELETE) {
         if (len > 0) {
             sText[lastLetter()] = '\0';
@@ -363,17 +369,24 @@ static void typeKey(const Key* k) {
         }
     } else if (k->ch == KEY_PASTE) {
         char* clip = SDL_HasClipboardText() ? SDL_GetClipboardText() : NULL;
+        int pasted = 0;
         if (clip != NULL) {
-            size_t i, n = strlen(sText);
+            /* (a code's page opens with the code in place, or its first part: a copied one, whole, was put after it,
+               read as neither, and one that filled the page couldn't be pasted at all) */
+            size_t i, n = opened ? 0 : len;
             for (i = 0; clip[i] != '\0' && n < (size_t)sMax; i++) {
                 const unsigned char c = (unsigned char)clip[i];
                 if (c >= 0x20 && c < 0x7F) { /* (the game's font: ASCII is the same in every release) */
                     sText[n++] = (char)c;
+                    pasted = 1;
                 }
             }
-            sText[n] = '\0';
+            if (pasted) {
+                sText[n] = '\0';
+            }
         }
-        if (strlen(sText) == len) {
+        if (!pasted) {
+            sTextNew = opened;
             sPasteSaid = clip == NULL || clip[0] == '\0' ? "There's no text on the clipboard."
                          : len >= (size_t)sMax           ? "The text is as long as it can be."
                                                          : "Only plain letters and numbers can be pasted.";
@@ -494,6 +507,7 @@ static int textMain(WindowWork* wp) {
             return textLeave();
         }
         sText[len - 1] = '\0';
+        sTextNew = 0;
         return 0;
     }
     if (wp->buttonTrg & PAD_BUTTON_START) { /* Start: Done, as the game's name entry */

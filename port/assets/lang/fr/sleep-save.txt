@@ -5,3 +5,6 @@ Sauvegarder avant la veille
 
 Linux and the Steam Deck: before the system sleeps, where you are is saved for quick resume, so a battery that runs out in its sleep loses nothing.
 Linux et Steam Deck : avant la mise en veille, votre position est sauvegardée pour la reprise rapide, et une batterie vide pendant la veille ne fait rien perdre.
+
+This system doesn't tell Paper Cut when it goes to sleep: nothing is saved then.
+Ce système ne prévient pas Paper Cut de sa mise en veille : rien n'est alors sauvegardé.

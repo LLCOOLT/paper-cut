@@ -1,0 +1,20 @@
+# Shadow, Doopliss's reward look (port/src/aurora/wardrobe_aurora.c, wardrobe_looks_aurora.c, port/src/common/gold_look_pc.c): an English line, then its translation, then a blank line.
+
+Shadow
+Sombra
+
+Earned by beating Doopliss in chapter 4.
+Obtido ao vencer Doopliss no capítulo 4.
+
+A shadow, everywhere: the look chapter 4 left Mario with.
+Uma sombra, em todo lugar: o visual de Mario no capítulo 4.
+
+Your reward for beating Doopliss: the shadow look.
+Sua recompensa por vencer Doopliss: o visual de sombra.
+
+Shadow unlocked: wear it from the Wardrobe.
+Sombra desbloqueada: vista pelo Guarda-roupa.
+
+Worn, but Shadow isn't unlocked on this file yet.
+Vestido, mas Sombra ainda não foi desbloqueada neste arquivo.
+

@@ -1,0 +1,31 @@
+# What a file refused by a game's link is instead (port/settings/features/your_games.cpp): an English line, then its translation, then a blank line.
+
+That's a zip, .7z or .rar archive. Unpack it first, then pick the game's file or folder from it.
+Dat is een archief (.zip, .7z of .rar). Pak het eerst uit en kies dan het bestand of de map van het spel.
+
+That's a Switch game package (.nsp or .xci), which can't be read. Paper Cut needs the folder extracted from your copy: the one with sound, ui, character and map in it.
+Dat is een Switch-spelpakket (.nsp of .xci), dat niet gelezen kan worden. Paper Cut heeft de map nodig die uit je eigen kopie is uitgepakt: die met sound, ui, character en map erin.
+
+Found Paper Mario: Sticker Star. Linked.
+Paper Mario: Sticker Star gevonden. Gekoppeld.
+
+Found a 3DS game, but it didn't link: %s
+3DS-spel gevonden, maar het is niet gekoppeld: %s
+
+That's a 3DS game's file. Sticker Star has its own link: pick it there.
+Dat is een bestand van een 3DS-spel. Sticker Star heeft een eigen koppeling: kies het daar.
+
+That's Paper Mario: The Thousand-Year Door, not this game. Its disc goes in the launcher's Library.
+Dat is Paper Mario: The Thousand-Year Door, niet dit spel. Die schijf hoort in de bibliotheek van de launcher.
+
+That's Super Paper Mario, which has its own link: pick it there.
+Dat is Super Paper Mario, met een eigen koppeling: kies het daar.
+
+That's Paper Mario 64, which has its own link: pick it there.
+Dat is Paper Mario 64, met een eigen koppeling: kies het daar.
+
+That's the remake's folder, which has its own link: pick it there.
+Dat is de map van de remake, met een eigen koppeling: kies het daar.
+
+Linking Sticker Star
+Sticker Star wordt gekoppeld...

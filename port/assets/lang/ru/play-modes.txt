@@ -115,9 +115,6 @@ tricks.txt в папке пользователя: по строке на каж
 Warp in the field, with a file loaded.
 Перемещайся на поле, с загруженным файлом.
 
-Not during a replay or online co-op.
-Не во время повтора или онлайн-кооператива.
-
 Not while a mode runs.
 Не пока работает режим.
 
@@ -186,6 +183,12 @@ The chapter's story again with this file's Mario. It begins once the menu is clo
 
 The chapter begins once the menu is closed.
 Глава начнётся, когда меню будет закрыто.
+
+Not in the Pit: leave it first.
+Не в Pit: сначала выйди.
+
+Not as the boat: go ashore first.
+Не в виде лодки: сначала выйди на берег.
 
 Not indoors: step outside first.
 Не в помещении: сначала выйди наружу.

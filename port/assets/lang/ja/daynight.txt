@@ -3,8 +3,8 @@
 Day and night
 昼と夜
 
-Outdoor places get morning, sunset and starry night. Real time follows your clock; Cycle runs a day in the Day length. Only the look: indoors, battles and the story's own lighting stay as they are.
-屋外の場所に朝、夕焼け、星空の夜が訪れます。リアルタイムは時計に合わせ、サイクルは1日の長さで1日が過ぎます。見た目だけ：屋内、バトル、物語の演出の明かりはそのままです。
+Outdoor places get morning, sunset and starry night; houses and battles get a softer light to match. Real time follows your clock; Cycle runs a day in the Day length. Only the look: places with their own time of day keep it.
+屋外の場所に朝、夕焼け、星空の夜が訪れ、家の中とバトルもそれに合わせてやわらかな明かりになります。リアルタイムは時計に合わせ、サイクルは1日の長さで1日が過ぎます。見た目だけ：決まった時間帯のある場所はそのままです。
 
 Real time
 リアルタイム
@@ -32,3 +32,9 @@ How long one day lasts with Day and night's Cycle, from sunrise to sunrise. A ni
 
 Time of day
 時間帯
+
+Safe graphics is on, so this stays off. Turn Safe graphics off, then start the game again.
+セーフグラフィックがオンのため、オフのままです。セーフグラフィックをオフにして、ゲームを起動し直してください。
+
+This device's graphics driver can't draw it, so it stays off.
+この端末のグラフィックドライバーでは表示できないため、オフのままです。

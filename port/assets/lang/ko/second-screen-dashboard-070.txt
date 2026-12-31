@@ -3,8 +3,8 @@
 Dashboard
 대시보드
 
-On a device with a second screen of its own (a dual-screen handheld). Dashboard: the map, your party, items and badges and, in a battle, the enemies, all at a touch; its Menu button shows the Start menu. Menu: the Start menu there, live while you play; with buttons, the on-screen buttons under it.
-자체 두 번째 화면이 있는 기기(듀얼 스크린 휴대 기기)에서. 대시보드: 지도, 동료, 아이템과 배지, 전투 중에는 적까지 터치 한 번으로; 메뉴 버튼은 일시정지 메뉴를 보여 줍니다. 메뉴: 그곳에 일시정지 메뉴를 플레이 중 실시간으로; 버튼 포함이면 그 아래 화면 버튼.
+On a second screen: a dual-screen handheld's own, or one plugged in (off until you choose here). Dashboard: the map, your party, items and badges and, in a battle, the enemies, all at a touch; its Menu button shows the Start menu. Menu: the Start menu there, live while you play; with buttons, the on-screen buttons under it.
+두 번째 화면에서: 듀얼 스크린 휴대 기기의 화면 또는 연결한 화면(여기서 고를 때까지 꺼짐). 대시보드: 지도, 동료, 아이템과 배지, 전투 중에는 적까지 터치 한 번으로; 메뉴 버튼은 일시정지 메뉴를 보여 줍니다. 메뉴: 그곳에 일시정지 메뉴를 플레이 중 실시간으로; 버튼 포함이면 그 아래 화면 버튼.
 
 Next level:
 다음 레벨까지:

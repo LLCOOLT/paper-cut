@@ -1,0 +1,4 @@
+# A computer that ran out of memory (port/settings/features/mem_guard.cpp, crash_report.cpp)
+
+It ran out of memory. Closing other programs helps, as do lower Supersampling and Texture upscaling in Settings > Graphics.
+Der Speicher war voll. Es hilft, andere Programme zu schließen oder Supersampling und Texturen hochskalieren unter Einstellungen > Grafik zu verringern.

@@ -11,6 +11,9 @@
 //   /<token>/f/<name>   a file
 //   /<token>/d/<name>   a file holding Paper Cut's own items, as a copy for Dolphin
 //                       or a GameCube (sold: port/include/port/save_convert.h)
+//   /<token>/records/<name>  that card's files' records (achievements, places...: save_records.h), and
+//   /<token>/s/<name>   both in one file, as Export with achievements makes it (a browser's download).
+//                       Neither is in /list: a receiver from before 0.7.2 takes the saves alone, as it always did
 // It stops once every file was taken, after 5 minutes, or with Stop. The
 // address is shown as text and as a QR code (libs/qrcodegen).
 //
@@ -72,6 +75,7 @@ extern "C" {
 #include "../../../libs/qrcodegen/qrcodegen.h"
 }
 #include "../file_util.h"
+#include "save_records.h"
 
 namespace {
 
@@ -88,6 +92,8 @@ struct File {
   std::string name;
   std::vector<uint8_t> bytes;
   std::vector<uint8_t> dolphin; // a copy for Dolphin or a GameCube, when it holds Paper Cut's own items
+  std::vector<uint8_t> records; // its files' records, one pack (save_records.h; empty none)
+  std::vector<uint8_t> both;    // (sending: the save and its records in one file, for a browser)
 };
 
 using portfile::readAll;
@@ -191,11 +197,16 @@ std::string htmlPage(const std::string& token) {
                      "content=\"width=device-width,initial-scale=1\"><title>Paper Cut saves</title><style>body{"
                      "font-family:system-ui,sans-serif;margin:24px;line-height:1.5}a{display:block;padding:12px;"
                      "margin:8px 0;border:1px solid #888;border-radius:8px;text-decoration:none}</style></head><body>"
-                     "<h1>Paper Cut saves</h1><p>Download a file, then put it in Paper Cut's card folder (for a "
-                     "phone's Paper Cut: type this page's address in its Saves tab, Receive saves, instead).</p>";
+                     "<h1>Paper Cut saves</h1><p>In Paper Cut on this device: type this page's address in its Saves tab, "
+                     "Receive saves. Or download a file here and open it with Import a save in the same tab.</p>";
   bool dolphin = false;
   for (const File& f : sSend.files) {
-    page += "<a download href=\"/" + token + "/f/" + f.name + "\">" + f.name + " (" + releaseName(f.name[6]) + ")</a>";
+    if (!f.both.empty()) {
+      page += "<a download href=\"/" + token + "/s/" + f.name + "\"><b>" + releaseName(f.name[6]) +
+              ": the save with its achievements and visited places</b></a>";
+    }
+    page += "<a download href=\"/" + token + "/f/" + f.name + "\">" + f.name + " (" + releaseName(f.name[6]) +
+            (f.both.empty() ? ")</a>" : ", the save alone)</a>");
     if (!f.dolphin.empty()) {
       page += "<a download href=\"/" + token + "/d/" + f.name + "\">" + f.name + " (" + releaseName(f.name[6]) +
               ", for Dolphin or a GameCube*)</a>";
@@ -246,13 +257,24 @@ void serveOne(Socket c, const std::string& token, std::vector<bool>& served) {
       list += std::to_string(f.bytes.size()) + " " + f.name + "\n";
     }
     respond(c, 200, "text/plain; charset=utf-8", list);
-  } else if (path.rfind(base + "/f/", 0) == 0 || path.rfind(base + "/d/", 0) == 0) {
-    const bool dolphin = path[base.size() + 1] == 'd';
+  } else if (path.rfind(base + "/records/", 0) == 0) {
+    const std::string name = path.substr(base.size() + 9);
+    for (const File& f : sSend.files) {
+      if (f.name == name && !f.records.empty()) {
+        respond(c, 200, "application/octet-stream", std::string(f.records.begin(), f.records.end()));
+        return;
+      }
+    }
+    respond(c, 404, "text/plain", "");
+  } else if (path.rfind(base + "/f/", 0) == 0 || path.rfind(base + "/d/", 0) == 0 || path.rfind(base + "/s/", 0) == 0) {
+    const char kind = path[base.size() + 1];
     const std::string name = path.substr(base.size() + 3);
     for (size_t i = 0; i < sSend.files.size(); i++) {
-      if (sSend.files[i].name == name && (!dolphin || !sSend.files[i].dolphin.empty())) {
-        const std::vector<uint8_t>& bytes = dolphin ? sSend.files[i].dolphin : sSend.files[i].bytes;
-        const std::string disposition = "Content-Disposition: attachment; filename=\"" + name + "\"\r\n";
+      const File& f = sSend.files[i];
+      const std::vector<uint8_t>& bytes = kind == 'd' ? f.dolphin : kind == 's' ? f.both : f.bytes;
+      if (f.name == name && !bytes.empty()) {
+        const std::string as = kind == 's' ? portSaveAndRecordsName(name[6]) : name;
+        const std::string disposition = "Content-Disposition: attachment; filename=\"" + as + "\"\r\n";
         respond(c, 200, "application/octet-stream", std::string(bytes.begin(), bytes.end()), disposition.c_str());
         served[i] = true;
         return;
@@ -322,12 +344,19 @@ void startSending() {
     int count = 0;
     char** found = SDL_GlobDirectory(dir.c_str(), "*.gci", 0, &count);
     for (int i = 0; found != nullptr && i < count; i++) {
-      File f{found[i], readAll(dir + "/" + found[i]), {}};
+      File f;
+      f.name = found[i];
+      f.bytes = readAll(dir + "/" + found[i]);
       if (saveOf(f.name, f.bytes) != 0) {
         if (portSaveHasPortItems(f.bytes.data(), f.bytes.size())) {
           f.dolphin = f.bytes;
           portSaveDolphinSafe(f.dolphin.data(), f.dolphin.size(), nullptr);
         }
+        if (const portrec::Pack pack = portrec::gather(release, f.bytes, false); portrec::any(pack)) {
+          f.records = portrec::write(pack);
+          f.both = portSaveAndRecords(f.bytes, pack);
+        }
+        std::printf("[save_transfer] sender: %s %s\n", f.name.c_str(), f.records.empty() ? "without records" : "with its records");
         sSend.files.push_back(std::move(f));
       }
     }
@@ -501,11 +530,14 @@ struct Incoming {
   char release = 0;
   std::vector<uint8_t> here; // this device's file of that name, if any
   bool replace[4] = {};
+  int came = PORT_RECORDS_NONE; // its files' records (achievements, places...)
+  portrec::Pack records;
 };
 
 struct Receiver {
   std::atomic<int> state{0}; // 0 waiting for an address, 1 fetching, 2 choosing, 3 a restart writes it
   std::string error, done;   // (set before state changes)
+  const char* said = nullptr; // with done: whether the records came too (portSaveRecordsSaid)
   std::vector<Incoming> files;
   char url[300] = "";
   // where you stopped on the other device (its quick resume save), if it sent one
@@ -663,6 +695,13 @@ void fetchAll(std::string base) {
         continue;
       }
       Incoming in;
+      // (its files' records first: the sender stops once every file was taken. A sender from before 0.7.2 has none, and one
+      // whose answer is cut short or too big is a save without them)
+      std::vector<uint8_t> records;
+      std::string noRecords;
+      if (port_lan::fetch(base + "/records/" + name, records, portrec::kMaxPack + 4096, noRecords) && !records.empty()) {
+        in.came = portrec::read(records.data(), records.size(), in.records) ? PORT_RECORDS_CAME : PORT_RECORDS_DAMAGED;
+      }
       if (!port_lan::fetch(base + "/f/" + name, in.file.bytes, kMaxFile, why)) {
         files.clear();
         break;
@@ -672,6 +711,11 @@ void fetchAll(std::string base) {
       if (in.release == 0) {
         continue; // not a save of this game
       }
+      if (in.came == PORT_RECORDS_CAME && (in.records.release != in.release || !portrec::any(in.records))) {
+        in.came = PORT_RECORDS_NONE;
+      }
+      std::printf("[save_transfer] receiver: %s: %s\n", name.c_str(),
+                  in.came == PORT_RECORDS_CAME ? "with its records" : in.came == PORT_RECORDS_DAMAGED ? "records damaged" : "without records");
       in.here = readAll(portSavesCardDir(in.release) + "/" + name);
       files.push_back(std::move(in));
     }
@@ -758,7 +802,7 @@ std::vector<uint8_t> merged(const Incoming& in) {
 }
 
 bool writeChosen() {
-  int written = 0;
+  int written = 0, came = PORT_RECORDS_CAME;
   std::string why;
   if (!readHere()) {
     sReceive.error = std::string("Could not write it: ") + SDL_GetError();
@@ -769,7 +813,14 @@ bool writeChosen() {
     if (!std::any_of(in.replace, in.replace + 4, [](bool b) { return b; })) {
       continue;
     }
-    if (!portSavesWriteFile(in.release, in.file.name, merged(in), why)) {
+    const bool whole = merged(in) == in.file.bytes; // (all four: also when this device had no card to keep the others of)
+    int taken = 0;
+    for (int k = 0; k < 4; k++) {
+      taken |= whole || in.replace[k] ? 1 << k : 0;
+    }
+    came = in.came == PORT_RECORDS_CAME || came == PORT_RECORDS_DAMAGED ? came : in.came;
+    if (!portSavesWriteWithRecords(in.release, in.file.name, merged(in), in.came == PORT_RECORDS_CAME ? &in.records : nullptr,
+                                   taken, why)) {
       sReceive.error = "Could not write it: " + why;
       sReceive.state = 2;
       std::printf("[save_transfer] receiver: write failed: %s\n", why.c_str());
@@ -786,6 +837,7 @@ bool writeChosen() {
   const bool resumed = resumeTaken() && writeResume();
   sReceive.done = resumed ? "Received: the saves as they were are kept as backups. Continue picks up where you stopped."
                           : "Received: the saves as they were are kept as backups.";
+  sReceive.said = portSaveRecordsSaid(came);
   sReceive.files.clear();
   sReceive.resume.clear();
   sReceive.state = 0;
@@ -813,6 +865,13 @@ void applyChosen(int inGame) {
   portRestartRequestWith(resumeTaken() ? PORT_RESTART_KEEP : 0, [] { return writeChosen() ? 1 : 0; });
 }
 
+// said where the files to replace are chosen (save_manager.cpp's of an import)
+const char* cameNote(int came) {
+  return came == PORT_RECORDS_CAME      ? "With its achievements and visited places."
+         : came == PORT_RECORDS_DAMAGED ? "The achievements and visited places in it are damaged: only the save comes in."
+                                        : "The save alone: no achievements or visited places are with it.";
+}
+
 void receiveSection(int inGame) {
   const int state = sReceive.state;
   if (state == 0) {
@@ -831,7 +890,7 @@ void receiveSection(int inGame) {
     }
     ImGui::EndDisabled();
   } else if (state == 1) {
-    ImGui::TextDisabled("%s", portTr("Receiving..."));
+    portui::hintText(portTr("Receiving..."));
   } else if (state == 2) {
     ImGui::TextWrapped("%s", portTr("Which game files to replace? The save here is kept as a backup first."));
     bool any = false, running = false;
@@ -840,6 +899,7 @@ void receiveSection(int inGame) {
       Incoming& in = sReceive.files[i];
       ImGui::PushID(int(i));
       ImGui::TextUnformatted(portTr(releaseName(in.release)));
+      portui::hintText(portTr(cameNote(in.came)));
       for (int k = 0; k < 4; k++) {
         const char* there = portTr(in.theirs[k]);
         const char* here = portTr(in.ours[k]);
@@ -857,7 +917,7 @@ void receiveSection(int inGame) {
     if (!sReceive.resume.empty()) {
       ImGui::Separator();
       if (sReceive.resumeWhy != RESUME_OK) {
-        ImGui::TextDisabled("%s", portTr(kResumeWhy[sReceive.resumeWhy]));
+        portui::hintText(portTr(kResumeWhy[sReceive.resumeWhy]));
       } else if (!resumeUsable()) {
         ImGui::TextDisabled(portTr("Where you stopped comes with file %d: replace file %d too."),
                             sReceive.resumeSlot + 1, sReceive.resumeSlot + 1);
@@ -868,7 +928,7 @@ void receiveSection(int inGame) {
                       area.empty() ? portTr("Continue where you stopped there")
                                    : portTrf("Continue where you stopped there (%s)", area.c_str()));
         ImGui::Checkbox(label, &sReceive.takeResume);
-        ImGui::TextDisabled("%s", portTr(resumeHere() ? "Replaces where this device would continue."
+        portui::hintText(portTr(resumeHere() ? "Replaces where this device would continue."
                                                       : "Continue in the launcher picks up there."));
       }
     }
@@ -885,17 +945,20 @@ void receiveSection(int inGame) {
       sReceive.state = 0;
     }
     if (locked) {
-      ImGui::TextDisabled("%s", portTr("Receive saves from the launcher, before starting."));
+      portui::hintText(portTr("Receive saves from the launcher, before starting."));
     } else if (running) {
-      ImGui::TextDisabled("%s", portTr("This is the running game's card: the game starts again to load it."));
+      portui::hintText(portTr("This is the running game's card: the game starts again to load it."));
     }
   } else {
-    ImGui::TextDisabled("%s", portTr("Restarting when the game has finished saving..."));
+    portui::hintText(portTr("Restarting when the game has finished saving..."));
   }
   if (state != 1 && !sReceive.error.empty()) {
     ImGui::TextWrapped("%s %s", portTr("Could not receive the saves:"), sReceive.error.c_str());
   } else if (state != 1 && !sReceive.done.empty()) {
     ImGui::TextWrapped("%s", portTr(sReceive.done.c_str()));
+    if (sReceive.said != nullptr) {
+      ImGui::TextWrapped("%s", portTr(sReceive.said));
+    }
   }
 }
 
@@ -1040,7 +1103,9 @@ int receiveRows(PortPauseRow* out, int max) {
       out[n++] = portPauseRow(releaseName(in.release), nullptr, nullptr, -1, PORT_PAUSE_ROW_HEADING);
       for (int k = 0; k < 4 && n < max - 4; k++) {
         PortPauseRow r = portPauseRow(nullptr,
-                                      "Replace: the other device's file here (backed up first).",
+                                      in.came == PORT_RECORDS_NONE
+                                          ? "Replace: the other device's file here (backed up first)."
+                                          : cameNote(in.came),
                                       in.replace[k] ? "Replace" : "Keep", int(i) * 4 + k);
         std::snprintf(r.text, sizeof(r.text), portTrGame("File %d: %s over %s"), k + 1,
                       portTrGame(in.theirs[k]),
@@ -1077,7 +1142,7 @@ int receiveRows(PortPauseRow* out, int max) {
     std::snprintf(r.text, sizeof(r.text), "%s", sReceive.error.c_str());
     out[n++] = r;
   } else if (state != 1 && !sReceive.done.empty() && n < max) {
-    out[n++] = portPauseRow("Received: the saves as they were are kept as backups.", nullptr, nullptr, kStatus,
+    out[n++] = portPauseRow("Received: the saves as they were are kept as backups.", sReceive.said, nullptr, kStatus,
                             PORT_PAUSE_ROW_DIM);
   }
   return n;

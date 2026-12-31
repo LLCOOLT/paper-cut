@@ -63,6 +63,9 @@ They asked you: {A} says yes.
 Asked. It's done once they say yes too.
 さそいました。相手もOKすると完了です。
 
+Asked: they see it once your menu is closed. It's done once they say yes too.
+さそいました。メニューを閉じると相手に表示されます。相手もOKすると完了です。
+
 You're friends: play together from Friends, with no code.
 フレンドです。「フレンド」からコードなしで遊べます。
 

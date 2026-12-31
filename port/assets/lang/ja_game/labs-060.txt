@@ -312,8 +312,8 @@ Shows each message in a second language under its window, read from your own dis
 Hold Z in the field (or R until Mario can turn to paper, or the Item wheel key in Bindings) for a ring of your items: point at one and let go, or click or tap it.
 フィールドで　Z（ペーパーモードを　おぼえるまでは　R　か　キーわりあての　アイテムホイールの　キー）を　おしつづけると　アイテムの　わ：むけて　はなすか　クリック・タップで　えらぶ
 
-Gives every save file one item storage: what one file stores, another can take out. Changes saves; not online or in replays.
-すべての　セーブファイルで　あずかりじょを　ひとつに：あずけた　ものを　ほかの　ファイルで　ひきだせます　セーブが　かわります　オンラインと　リプレイでは　つかえません
+Gives every save file one item storage: what one file stores, another can take out. Changes saves; not online or in replays. Each device has its own: with the same saves on two of them, an item can be there twice.
+すべての　セーブファイルで　あずかりじょを　ひとつに：あずけた　ものを　ほかの　ファイルで　ひきだせます　セーブが　かわります　オンラインと　リプレイでは　つかえません　たんまつごとに　べつです　おなじセーブを　2だいで　つかうと　アイテムが　ふたつに　なることが　あります
 
 Posts your own Troubles, and the ones shared with you, on Rogueport's Trouble Center board. Not online.
 じぶんの　いらいと　もらった　いらいを　ゴロツキタウンの　おなやみセンターに　はります　オンラインでは　つかえません

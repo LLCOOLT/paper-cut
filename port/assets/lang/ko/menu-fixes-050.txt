@@ -372,6 +372,9 @@ only in the field or a battle
 not while the memory card is in use
 메모리 카드 사용 중에는 불가
 
+not while a window is open
+창이 열려 있는 동안에는 불가
+
 not while a chapter from chapter select is played
 챕터 선택으로 플레이 중에는 불가
 
@@ -632,3 +635,12 @@ Names from the decomp (include/evt/evt_story.h); hover one for its comment.
 
 Set
 설정
+
+Can't read the game
+게임을 읽을 수 없습니다
+
+Is its card, drive or network folder still connected?
+카드, 드라이브 또는 네트워크 폴더가 아직 연결되어 있나요?
+
+where the game stood still for a while
+게임이 한동안 멈춰 있던 곳

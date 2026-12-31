@@ -64,8 +64,8 @@ Star Pieces과(와) Shine Sprites 추적, 코인 힌트, 무료 Tattle, 빠른 �
 Second player on, duo moves, the team bonus and gentler battles.
 2P 켜기, 합동 기술, 팀 보너스, 더 순한 전투.
 
-Retry on Game Over, bigger text, captions, wider timing, less flashing and shake.
-게임 오버 시 재도전, 큰 글자, 자막, 넓은 타이밍, 깜빡임과 흔들림 감소.
+Retry on Game Over, bigger text, captions, wider timing, less flashing and shake. Battles run a little slower (80%).
+게임 오버 시 재도전, 큰 글자, 자막, 넓은 타이밍, 깜빡임과 흔들림 감소. 배틀은 조금 느려집니다(80%).
 
 Your linked Paper Mario 64's partners, enemies, bosses, badges, recipes, music and sounds.
 연결한 Paper Mario 64의 동료, 적, 보스, 배지, 요리, 음악, 효과음.

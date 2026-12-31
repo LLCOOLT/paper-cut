@@ -1,0 +1,31 @@
+# What a file refused by a game's link is instead (port/settings/features/your_games.cpp): an English line, then its translation, then a blank line.
+
+That's a zip, .7z or .rar archive. Unpack it first, then pick the game's file or folder from it.
+È un archivio (.zip, .7z o .rar). Estrailo prima, poi scegli il file o la cartella del gioco.
+
+That's a Switch game package (.nsp or .xci), which can't be read. Paper Cut needs the folder extracted from your copy: the one with sound, ui, character and map in it.
+È un pacchetto di gioco per Switch (.nsp o .xci), che non può essere letto. Paper Cut ha bisogno della cartella estratta dalla tua copia: quella con sound, ui, character e map.
+
+Found Paper Mario: Sticker Star. Linked.
+Trovato Paper Mario: Sticker Star. Collegato.
+
+Found a 3DS game, but it didn't link: %s
+Trovato un gioco per 3DS, ma non è stato collegato: %s
+
+That's a 3DS game's file. Sticker Star has its own link: pick it there.
+È il file di un gioco per 3DS. Sticker Star ha il suo collegamento: sceglilo lì.
+
+That's Paper Mario: The Thousand-Year Door, not this game. Its disc goes in the launcher's Library.
+È Paper Mario: Il Portale Millenario, non questo gioco. Il suo disco va nella libreria del launcher.
+
+That's Super Paper Mario, which has its own link: pick it there.
+È Super Paper Mario, che ha il suo collegamento: sceglilo lì.
+
+That's Paper Mario 64, which has its own link: pick it there.
+È Paper Mario 64, che ha il suo collegamento: sceglilo lì.
+
+That's the remake's folder, which has its own link: pick it there.
+È la cartella del remake, che ha il suo collegamento: sceglilo lì.
+
+Linking Sticker Star
+Collegamento di Sticker Star...

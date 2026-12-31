@@ -17,6 +17,32 @@ static const s32 kEnd[] = {
     STORY_STG6_END_ULTRA_HAMMER,    STORY_STG7_END_TO_THE_LAST_DUNGEON, STORY_STG8_END_AFTER_THE_BATTLE,
 };
 
+int portSaveImageStored(const uint8_t* image, short* ids, int max) {
+    static CardSaveSlot slot;
+    int i, n = 0;
+    if (!portCardSlotFromImage(image, &slot) || (slot.data.flags & (CARD_SAVE_FLAG_EMPTY | CARD_SAVE_FLAG_CORRUPT))) {
+        return -1;
+    }
+    for (i = 0; i < MAX_STORED_ITEMS && n < max; i++) {
+        if (slot.data.pouch.storedItems[i] > 0) {
+            ids[n++] = slot.data.pouch.storedItems[i];
+        }
+    }
+    return n;
+}
+
+int portSaveImageFlags(const uint8_t* image, uint32_t* words, int count) {
+    static CardSaveSlot slot;
+    int i;
+    if (!portCardSlotFromImage(image, &slot) || (slot.data.flags & (CARD_SAVE_FLAG_EMPTY | CARD_SAVE_FLAG_CORRUPT))) {
+        return 0;
+    }
+    for (i = 0; i < count; i++) {
+        words[i] = slot.data.global.gswf[i];
+    }
+    return 1;
+}
+
 int portSaveImageInfo(const uint8_t* image, PortSaveInfo* info) {
     static CardSaveSlot slot;
     char name[sizeof(slot.data.global.playerName) + 1];

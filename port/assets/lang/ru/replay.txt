@@ -7,6 +7,9 @@ Replays
 Record a run's input to a small file, and play it back exactly: from where you are or from the title.
 Запиши ввод забега в небольшой файл и воспроизведи его точно: с текущего места или с титульного экрана.
 
+The recording ends with the chapter. The replay is saved.
+Запись заканчивается вместе с главой. Повтор сохранён.
+
 The replay couldn't be saved.
 Не удалось сохранить повтор.
 

@@ -63,6 +63,9 @@ They asked you: {A} says yes.
 Asked. It's done once they say yes too.
 Вопрос отправлен. Готово, когда там тоже ответят «да».
 
+Asked: they see it once your menu is closed. It's done once they say yes too.
+Вопрос отправлен: он появится, когда меню закроется. Готово, когда там тоже ответят «да».
+
 You're friends: play together from Friends, with no code.
 Вы друзья: играйте вместе через «Друзья», без кода.
 

@@ -57,8 +57,8 @@ Trivia from the game's own data: A, B, X or Y answers, ten questions a round.
 Draft five cards each from the same twelve, then best of five rounds.
 同じ　12まいから　５まいずつ　えらび、５ラウンドで　しょうぶ。
 
-One card for everyone, played on your files: a square goes to whoever reaches it first.
-みんなで　同じ　カード。それぞれの　セーブで　遊び、マスは　先に　とった人の　もの。
+One card for everyone: filled together in the adventure; each in their own game, a square goes to whoever reaches it first.
+みんなで　同じ　カード。冒険では　いっしょに　うめて、それぞれの　ゲームで　遊ぶなら、マスは　先に　とった人の　もの。
 
 One of you commands the enemies: a boss rush where the bosses' moves are that player's picks.
 １人が　てきを　あやつる：ボスの　わざを　その人が　えらぶ　ボスラッシュ。

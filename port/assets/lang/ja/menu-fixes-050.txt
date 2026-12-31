@@ -387,6 +387,9 @@ only in the field or a battle
 not while the memory card is in use
 メモリーカードを使っている間はできません
 
+not while a window is open
+ウィンドウを開いている間はできません
+
 not while a chapter from chapter select is played
 章セレクトの章を遊んでいる間はできません
 
@@ -643,3 +646,12 @@ Any%
 
 Names from the decomp (include/evt/evt_story.h); hover one for its comment.
 デコンパイルの名前（include/evt/evt_story.h）。カーソルを合わせるとコメントを表示。
+
+Can't read the game
+ゲームを読みこめません
+
+Is its card, drive or network folder still connected?
+カードやドライブ、ネットワークフォルダは つながっていますか？
+
+where the game stood still for a while
+ゲームがしばらく止まっていた場所

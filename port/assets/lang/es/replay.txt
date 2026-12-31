@@ -6,6 +6,9 @@ Repeticiones
 Record a run's input to a small file, and play it back exactly: from where you are or from the title.
 Graba los controles de una partida en un archivo pequeño y reprodúcela exactamente igual: desde donde estás o desde la pantalla de título.
 
+The recording ends with the chapter. The replay is saved.
+La grabación termina con el capítulo. La repetición está guardada.
+
 The replay couldn't be saved.
 No se pudo guardar la repetición.
 

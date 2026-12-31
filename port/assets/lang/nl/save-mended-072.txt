@@ -1,0 +1,8 @@
+# A damaged memory card file put right as Paper Cut starts (saves.cpp). An English line, then its translation, then a
+# blank line. "Kept saves" is a folder's name: keep it.
+
+Your save file was damaged. Its newest backup was put back.
+Je opslagbestand was beschadigd. De nieuwste back-up is teruggezet.
+
+Your save file was damaged and there was no backup. It is kept in Kept saves.
+Je opslagbestand was beschadigd en er was geen back-up. Het staat in Kept saves.

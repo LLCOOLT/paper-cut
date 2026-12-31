@@ -1,0 +1,28 @@
+# The side bars' counters and what the tracker counts (GitHub #160)
+
+Side bar counters
+Счётчики на полосах
+
+Where the picture has bars beside it, they count the Star Pieces and Shine Sprites found. Whole game counts badges, Tattles and recipes too.
+Когда по бокам картинки есть полосы, на них видно, сколько найдено Star Pieces и Shine Sprites. «Вся игра» считает также значки, записи Tattle и рецепты.
+
+Tracker counts
+Счётчик считает
+
+What the Star Piece and Shine Sprite tracker counts. Whole game counts badges and Tattles too.
+Что считает счётчик Star Pieces и Shine Sprites. «Вся игра» считает также значки и записи Tattle.
+
+Whole game
+Вся игра
+
+Badges %d/%d
+Значки %d/%d
+
+Tattles %d/%d
+Tattle %d/%d
+
+The bars beside the picture count your Star Pieces, Shine Sprites, badges and Tattles: Settings, Display, HUD and pop-ups.
+Полосы по бокам картинки считают ваши Star Pieces, Shine Sprites, значки и записи Tattle: Настройки, Экран, HUD и всплывающие окна.
+
+The bars beside the picture can show the party's HP, the map and the Trouble taken: Settings, Display, HUD and pop-ups.
+Полосы рядом с картинкой могут показывать HP команды, карту и взятое задание: Настройки, Экран, HUD и всплывающие окна.

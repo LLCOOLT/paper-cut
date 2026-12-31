@@ -63,6 +63,15 @@ The battle so far, turn by turn:\nwho did what, the damage, the statuses.
 %s attacks.
 %s의 공격.
 
+The stage attacks.
+무대의 공격.
+
+The crowd throws something.
+관객이 무언가를 던짐.
+
+A Boo flies out of the crowd.
+관객석에서 부끄부끄가 날아옴.
+
 %s Superguards it!
 %s 슈퍼가드!
 

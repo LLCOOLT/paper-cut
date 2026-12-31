@@ -30,6 +30,11 @@ int portSavesBackUpNow(void);
  * which nothing takes away again (the backups above keep the newest few): before something the player didn't ask for
  * changes a file. 0 when it couldn't be. */
 int portSavesKeepCopy(const char* why);
+/* As Paper Cut starts, before anything reads a card: a memory card file left empty, cut short or with no file on it that
+ * reads (a flat battery just after a save: the game called the card damaged and its title came back each time) is moved
+ * to <user>/Kept saves/<region>/, and the newest backup that holds a save is put in its place; with none, the game makes
+ * a new one. A card whose saves only partly read is left alone (the file select's own words, and its backups above). */
+void portSavesMend(void);
 
 #ifdef __cplusplus
 }

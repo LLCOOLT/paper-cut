@@ -9,6 +9,7 @@
  * its save, or counts play, asks here, never the sequence and the story alone. */
 
 #include "port/cardsave_pc.h"
+#include "port/shared_storage.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -44,6 +45,8 @@ int portFileNewGameOnce(int* seen);
 /* the save loaded: its slot (0-3, -1 none), its story's step and its player's name (save_files.cpp's readers) */
 int portFileSlot(void);
 int portFileStory(void);
+/* it is a game begun just now, no save loaded (asked as it starts, before its first room) */
+int portFileBegun(void);
 void portFilePlayer(char* out, int size);
 
 /* The file being played, by number: the same each time it is loaded while the program runs, also after its first save,
@@ -67,19 +70,23 @@ void portFileInPlayCopy(int copy);
 /* cardmgr.c, as a save of the game played into slot begins: a copy is that slot's file from here on */
 void portFileInPlaySaving(int slot);
 /* Whose play the game's memory holds, kept with a save state (savestate_aurora.c): the load it comes from, its slot,
- * and that slot's Paper Cut block. Put back over another load's play (was: whose it was until then), that file is the
+ * that slot's Paper Cut block, and its part in the shared storage. Put back over another load's play (was: whose it was until then), that file is the
  * one loaded again, its records and all, and nothing saves by itself until a file is loaded (its slot may have another
  * save since). 1 when it was another's. */
 typedef struct PortFilePlay {
     int loaded, loads, slot, copy; /* (loaded 0: the opening, no file's) */
     unsigned file;                 /* portFilePlayNumber */
     char block[PORT_CARD_EXTRA_SIZE];
+    PortSharedStorageState storage;
 } PortFilePlay;
 void portFilePlayTake(PortFilePlay* p);
 int portFilePlayPut(const PortFilePlay* p, const PortFilePlay* was);
 void portFileInPlayFrame(void);
 /* practice_pc.c: what the records hold in memory written, before a slot's files change hands */
 void portFileRecordsFlush(void);
+/* ... without the wait for the writer thread: the game closing, which waits for all of it (the stats are written every ten
+ * seconds, the Tattle Log's counts as a battle ends) */
+void portFileRecordsSave(void);
 
 /* The records kept by the file's number (Achievements, Album, Scrapbook...: slotRecords, save_files.cpp) belong to
  * one save, known by its id (the card block's, cardsave_pc.h). Before a loaded file's records are read, the slot's

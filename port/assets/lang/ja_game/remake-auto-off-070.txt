@@ -5,3 +5,9 @@ Auto (off)
 
 Remake rooms turned off, to keep this device smooth: Settings, Graphics.
 リメイクの　へやを　オフに　しました
+
+Remake look turned off: this device's graphics driver crashed on it. Change it to try again: Settings, Graphics.
+リメイクの　みためを　オフに　しました
+
+%s is a game, not a mod. Link it in Games and mods > Your games.
+%sは　ゲームです　あなたのゲームで　リンクします

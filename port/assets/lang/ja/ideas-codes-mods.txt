@@ -149,3 +149,6 @@ MOD：あなたのMODやパックを作った人たちを、画像と、ほか�
 
 Each save keeps which mods were on, and its card warns when one is missing.
 セーブするたびにオンだったMODを記録し、ないものがあればカードでお知らせします。
+
+%s is a game, not a mod. Link it in Games and mods > Your games.
+%sはMODではなくゲームです。「ゲームとMOD > あなたのゲーム」でリンクしてください。

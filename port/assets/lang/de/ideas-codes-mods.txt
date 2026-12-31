@@ -149,3 +149,6 @@ Mods: wer deine Mods und Pakete gemacht hat, mit ihren Bildern und Wegen, mehr v
 
 Each save keeps which mods were on, and its card warns when one is missing.
 Jeder Spielstand merkt sich, welche Mods an waren, und seine Karte warnt, wenn eine fehlt.
+
+%s is a game, not a mod. Link it in Games and mods > Your games.
+%s ist ein Spiel, keine Mod. Verknüpfe es unter Spiele und Mods > Deine Spiele.

@@ -3,8 +3,8 @@
 Dashboard
 Dashboard
 
-On a device with a second screen of its own (a dual-screen handheld). Dashboard: the map, your party, items and badges and, in a battle, the enemies, all at a touch; its Menu button shows the Start menu. Menu: the Start menu there, live while you play; with buttons, the on-screen buttons under it.
-Auf einem Gerät mit eigenem zweitem Bildschirm (einem Handheld mit zwei Bildschirmen). Dashboard: die Karte, deine Gruppe, Items und Orden und im Kampf die Gegner, alles mit einem Tippen; seine Menü-Taste zeigt das Start-Menü. Menü: dort das Start-Menü, live während du spielst; mit Tasten die Bildschirmtasten darunter.
+On a second screen: a dual-screen handheld's own, or one plugged in (off until you choose here). Dashboard: the map, your party, items and badges and, in a battle, the enemies, all at a touch; its Menu button shows the Start menu. Menu: the Start menu there, live while you play; with buttons, the on-screen buttons under it.
+Auf einem zweiten Bildschirm: dem eigenen eines Handhelds mit zwei Bildschirmen oder einem angeschlossenen (aus, bis du hier wählst). Dashboard: die Karte, deine Gruppe, Items und Orden und im Kampf die Gegner, alles mit einem Tippen; seine Menü-Taste zeigt das Start-Menü. Menü: dort das Start-Menü, live während du spielst; mit Tasten die Bildschirmtasten darunter.
 
 Next level:
 Nächstes Level:

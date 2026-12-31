@@ -23,3 +23,9 @@ Tu może grać muzyka innego Paper Mario, z plików twojej własnej kopii: Ustaw
 
 Needs music files you extracted from your own copy, in the music folder.
 Wymaga plików muzyki wyodrębnionych z własnej kopii, w folderze muzyki.
+
+No music files in %s yet: put the files you extracted from your own copy there. They play from the next track; until then the game's own music plays.
+W %s nie ma jeszcze plików muzyki: umieść tam pliki wyodrębnione z własnej kopii. Zagrają od następnego utworu; do tego czasu gra muzyka gry.
+
+%d music files found in %s.
+Znaleziono plików muzyki: %d w %s.

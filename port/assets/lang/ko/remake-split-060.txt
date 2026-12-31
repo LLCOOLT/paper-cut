@@ -57,8 +57,8 @@ Auto (no lighting)
 The remake's characters, enemies, items and effects, from your own linked remake. Auto picks On or On, lighter for this device; Custom picks them one by one.
 리메이크의 캐릭터, 적, 아이템, 효과를 연결한 내 리메이크에서 가져옵니다. 자동은 이 기기에 맞게 켜기 또는 켜기, 가볍게를 고르고, 사용자 지정은 하나씩 고릅니다.
 
-The remake's menus, windows, icons, HUD, title screen and place names, made on this device from your own linked remake. Custom picks them one by one.
-리메이크의 메뉴, 창, 아이콘, HUD, 타이틀 화면, 장소 이름을 연결한 내 리메이크에서 이 기기로 만듭니다. 사용자 지정은 하나씩 고릅니다.
+The remake's menus, windows, icons, HUD and title screen, made on this device from your own linked remake. Custom picks them one by one.
+리메이크의 메뉴, 창, 아이콘, HUD, 타이틀 화면을 연결한 내 리메이크에서 이 기기로 만듭니다. 사용자 지정은 하나씩 고릅니다.
 
 The remake's rooms too: its maps, battle stages, objects, lighting and cameras. On, lighter skips its costliest light for older PCs. Turns on Remake characters. From the next room.
 리메이크의 방도: 맵, 전투 무대, 오브젝트, 조명, 카메라. 켜기, 가볍게는 오래된 PC를 위해 가장 무거운 조명을 생략합니다. 리메이크 캐릭터를 켭니다. 다음 방부터.

@@ -1,0 +1,38 @@
+# The Goomba King, a Paper Mario 64 boss (0.7.2)
+
+Crowned No More
+Sem coroa
+
+Beat the Goomba King.
+Vença o Goomba King.
+
+That's the Goomba King, with his two sidekicks, Red and Blue Goomba.<p>I'm a Goomba too, and I never voted for him!<k>
+É o Goomba King, com seus dois capangas, Red Goomba e Blue Goomba.<p>Eu também sou uma Goomba e nunca votei nele!<k>
+
+# (what a ROM without the game's language has only in English: his fight's names, Tattles and lines)
+Goomba King
+Goomba King
+
+Red Goomba
+Red Goomba
+
+Blue Goomba
+Blue Goomba
+
+That's the Goomba King, the boss of Red Goomba and Blue Goomba.<p>Max HP is {HP}, Attack is {ATK}, and Defense is {DEF}.<p>When he stomps, a Goomnut drops right on your head. He's big, but you're way tougher, so go knock that crown off!<k>
+É o Goomba King, o chefe do Red Goomba e do Blue Goomba.<p>Max HP: {HP}, ataque: {ATK} e defesa: {DEF}.<p>Quando ele pisa forte, uma Noz Goomba cai na sua cabeça. Ele é grande, mas você é muito mais forte, então derrube aquela coroa!<k>
+
+That's Red Goomba, the big brother of the Goomba Bros.<p>Max HP is {HP}, Attack is {ATK}, and Defense is {DEF}.<p>He works for the Goomba King, and he headbonks like any other Goomba. No sweat!<k>
+É o Red Goomba, o mais velho dos Goomba Bros.<p>Max HP: {HP}, ataque: {ATK} e defesa: {DEF}.<p>Ele trabalha para o Goomba King e dá cabeçadas como qualquer Goomba. Moleza!<k>
+
+That's Blue Goomba, Red Goomba's little brother.<p>Max HP is {HP}, Attack is {ATK}, and Defense is {DEF}.<p>He does whatever the Goomba King says. His headbonk is nothing special, so you've got this!<k>
+É o Blue Goomba, o irmão mais novo do Red Goomba.<p>Max HP: {HP}, ataque: {ATK} e defesa: {DEF}.<p>Ele faz tudo o que o Goomba King manda. A cabeçada dele não é nada de mais, você consegue!<k>
+
+So you're here, Mario! The Goomba King will stomp you flat!<k>
+Então você veio, Mario! O Goomba King vai esmagar você!<k>
+
+Get him, King!<k>
+Pega ele, Rei!<k>
+
+We're right behind you, King!<k>
+Estamos com você, Rei!<k>

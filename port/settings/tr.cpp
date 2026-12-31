@@ -2470,8 +2470,12 @@ extern "C" const char* portTrWriteTemplate(int* added) {
     all.insert(sSeen.begin(), sSeen.end());
   }
   const std::string path = dir + "/strings.txt";
-  bool exists = false;
-  const std::string have = readText(path, &exists);
+  bool read = false;
+  const std::string have = portfile::readKept(path, read);
+  if (!read) {
+    return nullptr; // (there, and another program has it open: never a new one over the translator's own)
+  }
+  const bool exists = SDL_GetPathInfo(path.c_str(), nullptr);
   std::string out;
   if (exists) {
     // already there: only the texts it lacks, at its end

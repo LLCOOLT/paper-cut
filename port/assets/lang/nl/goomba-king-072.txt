@@ -1,0 +1,38 @@
+# The Goomba King, a Paper Mario 64 boss (0.7.2)
+
+Crowned No More
+Kroon kwijt
+
+Beat the Goomba King.
+Versla de Goomba King.
+
+That's the Goomba King, with his two sidekicks, Red and Blue Goomba.<p>I'm a Goomba too, and I never voted for him!<k>
+Dat is de Goomba King, met zijn twee handlangers, Red Goomba en Blue Goomba.<p>Ik ben ook een Goomba, en ik heb nooit op hem gestemd!<k>
+
+# (what a ROM without the game's language has only in English: his fight's names, Tattles and lines)
+Goomba King
+Goomba King
+
+Red Goomba
+Red Goomba
+
+Blue Goomba
+Blue Goomba
+
+That's the Goomba King, the boss of Red Goomba and Blue Goomba.<p>Max HP is {HP}, Attack is {ATK}, and Defense is {DEF}.<p>When he stomps, a Goomnut drops right on your head. He's big, but you're way tougher, so go knock that crown off!<k>
+Dat is de Goomba King, de baas van Red Goomba en Blue Goomba.<p>Max. HP is {HP}, aanval is {ATK} en verdediging is {DEF}.<p>Als hij stampt, valt er een Goombanoot op je hoofd. Hij is groot, maar jij bent veel sterker, dus sla die kroon eraf!<k>
+
+That's Red Goomba, the big brother of the Goomba Bros.<p>Max HP is {HP}, Attack is {ATK}, and Defense is {DEF}.<p>He works for the Goomba King, and he headbonks like any other Goomba. No sweat!<k>
+Dat is Red Goomba, de oudste van de Goomba Bros.<p>Max. HP is {HP}, aanval is {ATK} en verdediging is {DEF}.<p>Hij werkt voor de Goomba King en geeft kopstoten zoals elke andere Goomba. Een makkie!<k>
+
+That's Blue Goomba, Red Goomba's little brother.<p>Max HP is {HP}, Attack is {ATK}, and Defense is {DEF}.<p>He does whatever the Goomba King says. His headbonk is nothing special, so you've got this!<k>
+Dat is Blue Goomba, het broertje van Red Goomba.<p>Max. HP is {HP}, aanval is {ATK} en verdediging is {DEF}.<p>Hij doet alles wat de Goomba King zegt. Zijn kopstoot stelt niks voor, dus dit kun je!<k>
+
+So you're here, Mario! The Goomba King will stomp you flat!<k>
+Daar ben je dan, Mario! De Goomba King stampt je plat!<k>
+
+Get him, King!<k>
+Pak hem, King!<k>
+
+We're right behind you, King!<k>
+Wij staan achter je, King!<k>

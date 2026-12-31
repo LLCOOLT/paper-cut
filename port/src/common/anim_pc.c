@@ -13,16 +13,12 @@
 extern const PortType portBE_anim_AnimationPoseData;
 extern const PortType portBE_anim_AnimData;
 
+#include "port/snapheap.h" /* (portSnapOwns) */
 #ifdef PORT_BEDECODE_STANDALONE
 #define LOCK() 0
 #define UNLOCK(x) ((void)(x))
 #else
 #include <dolphin/os.h>
-#ifdef TTYD_SAVE_STATES
-/* the game keeps pointers into these allocations: on the save-state heap */
-#define PORT_SNAPHEAP_REDIRECT
-#include "port/snapheap.h"
-#endif
 #define LOCK() OSDisableInterrupts()
 #define UNLOCK(x) OSRestoreInterrupts(x)
 #endif
@@ -46,23 +42,33 @@ typedef struct AnimLive {
 
 void (*portAnimErrorHook)(struct PortDecodeCtx* ctx, const char* msg);
 
-static AnimLive* sLive;
-static uint32_t sLiveCount, sLiveCap;
+/* The models decoded, each known where its blob is: [0] those in the game's own memory, in the save states with it;
+ * [1] those in the host's (the second screen's menu's files, kept for the run), in none: a state loaded put the first
+ * back as it was and must not take the second away. Their tables likewise (PortDecodeArena.host) */
+typedef struct AnimReg {
+    AnimLive* live;
+    uint32_t count, cap;
+} AnimReg;
+static AnimReg sState;
+static AnimReg sHost PORT_HOST_DATA;
+static AnimReg* regAt(int host) {
+    return host ? &sHost : &sState;
+}
 static uint32_t sMended; /* draw calls and changes kept inside damaged models' tables (keepInside) */
 
-static AnimLive* findLive(void* blob) {
+static AnimLive* findLive(AnimReg* r, const void* blob) {
     uint32_t i;
-    for (i = 0; i < sLiveCount; i++) {
-        if (sLive[i].blob == blob) {
-            return &sLive[i];
+    for (i = 0; i < r->count; i++) {
+        if (r->live[i].blob == blob) {
+            return &r->live[i];
         }
     }
     return NULL;
 }
 
-static void dropLive(AnimLive* e) {
+static void dropLive(AnimReg* r, AnimLive* e) {
     portDecodeArenaFree(&e->arena);
-    *e = sLive[--sLiveCount];
+    *e = r->live[--r->count];
 }
 
 static void* arenaAlloc(void* user, size_t size, size_t align) {
@@ -404,10 +410,12 @@ AnimationPoseData* portAnimDecode(void* blob, uint32_t size, const char* name) {
     AnimationPoseData* root;
     PortAnimHeader hdr;
     AnimLive* e;
+    AnimReg* const reg = regAt(!portSnapOwns(blob));
     s32 i, j;
     int lvl;
 
     portDecodeBegin(&ctx, blob, size, name ? name : "anim");
+    ctx.arena.host = reg == &sHost;
     ctx.onError = portAnimErrorHook;
     if (!blob || size < ANIM_DISC_HEADER || ((uintptr_t)blob & (_Alignof(PortAnimHeader) - 1))) {
         portDecodeFail(&ctx, "anim blob %p (0x%X bytes) is too small or misaligned", blob, (unsigned)size);
@@ -415,7 +423,7 @@ AnimationPoseData* portAnimDecode(void* blob, uint32_t size, const char* name) {
     }
     if (((PortAnimHeader*)blob)->magic == PORT_ANIM_MAGIC) {
         lvl = LOCK();
-        e = findLive(blob);
+        e = findLive(reg, blob);
         UNLOCK(lvl);
         if (e) {
             return ((PortAnimHeader*)blob)->root; /* already decoded */
@@ -483,13 +491,13 @@ AnimationPoseData* portAnimDecode(void* blob, uint32_t size, const char* name) {
     }
 
     lvl = LOCK();
-    e = findLive(blob);
+    e = findLive(reg, blob);
     if (e) {
-        dropLive(e); /* an earlier model lived at this address */
+        dropLive(reg, e); /* an earlier model lived at this address */
     }
-    if (sLiveCount == sLiveCap) {
-        uint32_t cap = sLiveCap ? sLiveCap * 2 : 64;
-        AnimLive* n = (AnimLive*)realloc(sLive, cap * sizeof(AnimLive));
+    if (reg->count == reg->cap) {
+        uint32_t cap = reg->cap ? reg->cap * 2 : 64;
+        AnimLive* n = (AnimLive*)portDecodeRealloc(ctx.arena.host, reg->live, cap * sizeof(AnimLive));
         if (!n) {
             UNLOCK(lvl);
             ctx.failed = 0;
@@ -497,12 +505,12 @@ AnimationPoseData* portAnimDecode(void* blob, uint32_t size, const char* name) {
             portDecodeArenaFree(&ctx.arena);
             return NULL;
         }
-        sLive = n;
-        sLiveCap = cap;
+        reg->live = n;
+        reg->cap = cap;
     }
-    sLive[sLiveCount].blob = blob;
-    sLive[sLiveCount].arena = ctx.arena;
-    sLiveCount++;
+    reg->live[reg->count].blob = blob;
+    reg->live[reg->count].arena = ctx.arena;
+    reg->count++;
     hdr.magic = PORT_ANIM_MAGIC;
     hdr.discSize = root->size;
     hdr.root = root;
@@ -512,27 +520,33 @@ AnimationPoseData* portAnimDecode(void* blob, uint32_t size, const char* name) {
 }
 
 void portAnimRelease(void* blob) {
-    int lvl = LOCK();
-    AnimLive* e = findLive(blob);
-    if (e) {
-        dropLive(e);
+    int h, lvl = LOCK();
+    for (h = 0; h < 2; h++) {
+        AnimLive* e = findLive(regAt(h), blob);
+        if (e) {
+            dropLive(regAt(h), e);
+        }
     }
     UNLOCK(lvl);
 }
 
 void portAnimForgetRange(const void* lo, const void* hi) {
     uint32_t i;
-    int lvl = LOCK();
-    for (i = 0; i < sLiveCount;) {
-        if ((const uint8_t*)sLive[i].blob >= (const uint8_t*)lo && (const uint8_t*)sLive[i].blob < (const uint8_t*)hi) {
-            dropLive(&sLive[i]); /* moves the last entry here */
-        } else {
-            i++;
+    int h, lvl = LOCK();
+    for (h = 0; h < 2; h++) {
+        AnimReg* r = regAt(h);
+        for (i = 0; i < r->count;) {
+            const uint8_t* b = (const uint8_t*)r->live[i].blob;
+            if (b >= (const uint8_t*)lo && b < (const uint8_t*)hi) {
+                dropLive(r, &r->live[i]); /* moves the last entry here */
+            } else {
+                i++;
+            }
         }
     }
     UNLOCK(lvl);
 }
 
 uint32_t portAnimLiveCount(void) {
-    return sLiveCount;
+    return sState.count + sHost.count;
 }

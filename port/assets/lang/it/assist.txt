@@ -24,8 +24,8 @@ Apri il registro dei messaggi
 Game speed
 Velocità di gioco
 
-Slower, for more time for the action commands: the game plays the same, only slower. Not while playing online (both games must keep the same pace) or fast-forwarding.
-Più lento, per avere più tempo nei comandi d'azione: il gioco è lo stesso, solo più lento. Non quando giochi online (i due giochi devono tenere lo stesso ritmo) o con l'avanzamento rapido.
+Slower, for more time for the action commands: the game plays the same, only slower. Not while playing online (both games must keep the same pace) or fast-forwarding. The frame rate counter reads lower too.
+Più lento, per avere più tempo nei comandi d'azione: il gioco è lo stesso, solo più lento. Non quando giochi online (i due giochi devono tenere lo stesso ritmo) o con l'avanzamento rapido. Anche il contatore dei fotogrammi segna di meno.
 
 100% (off)
 100% (disattivato)

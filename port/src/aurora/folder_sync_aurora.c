@@ -32,6 +32,7 @@
 static char sFolder[1024]; /* the sync folder, "" none */
 static int sRead;
 static char sStatus[1024];
+static int sRefused; /* the last pick couldn't be made: the status says why */
 
 static void path(char* out, size_t size, const char* a, const char* b) {
     snprintf(out, size, "%s/%s", a, b);
@@ -49,6 +50,7 @@ static void takePicked(void) {
     if (!ready) {
         return;
     }
+    sRefused = ready == 2;
     if (ready == 2) { /* the dialog's error (portPickerError's text): the folder stays as it was */
         snprintf(sStatus, sizeof(sStatus), "%s", sPicked);
         __atomic_store_n(&sPickedReady, 0, __ATOMIC_RELEASE);
@@ -67,20 +69,19 @@ static void takePicked(void) {
 
 static void readFolder(void) {
     const char* user = portSettingsUserPath();
-    char file[1200];
-    size_t size = 0;
-    char* text;
+    char file[1200], text[sizeof(sFolder)];
+    FILE* f;
     takePicked();
     if (sRead || user == NULL || user[0] == '\0') {
         return;
     }
-    sRead = 1;
     path(file, sizeof(file), user, "sync_folder.txt");
-    text = SDL_LoadFile(file, &size);
-    if (text != NULL) {
-        size_t n = strcspn(text, "\r\n");
-        snprintf(sFolder, sizeof(sFolder), "%.*s", (int)(n < sizeof(sFolder) ? n : sizeof(sFolder) - 1), text);
-        SDL_free(text);
+    f = portKeptOpen(file, "r", &sRead); /* (there and not to be read now: asked for again, not sync turned off) */
+    if (f != NULL) {
+        if (fgets(text, sizeof(text), f) != NULL) {
+            snprintf(sFolder, sizeof(sFolder), "%.*s", (int)strcspn(text, "\r\n"), text);
+        }
+        fclose(f);
     }
 }
 
@@ -177,6 +178,10 @@ int portCloudSync(const char* userPath, const char* region, int pull) {
         snprintf(sStatus, sizeof(sStatus), "%s",
                  portTr("The sync folder has a newer save from another device: this one waits. Start the game "
                         "again to choose which to keep."));
+    } else if (done.partial) {
+        snprintf(sStatus, sizeof(sStatus), "%s",
+                 portTr("A save in the sync folder isn't all there yet (still syncing?): it's left until the "
+                        "next start."));
     } else if (done.failed) {
         snprintf(sStatus, sizeof(sStatus), portTr("Could not copy %s: %s"), pull ? local : f.dir, SDL_GetError());
     } else if (pull && done.copied) {
@@ -208,6 +213,11 @@ static void SDLCALL picked(void* userdata, const char* const* files, int filter)
     }
 }
 
+int portCloudPickRefused(void) {
+    readFolder();
+    return sRefused;
+}
+
 int portCloudPickFolder(void) {
     readFolder();
     portShowOpenFolderDialog(picked, NULL, NULL, sFolder[0] != '\0' ? sFolder : NULL, false);
@@ -218,5 +228,6 @@ void portCloudForget(void) {
     sFolder[0] = '\0';
     saveFolder();
     sStatus[0] = '\0';
+    sRefused = 0;
 }
 #endif

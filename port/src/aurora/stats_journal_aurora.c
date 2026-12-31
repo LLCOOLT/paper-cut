@@ -253,7 +253,7 @@ static int spreads(void) {
 /* --- the entry --- */
 
 int portStatsJournalEntry(void) {
-    return !portReplayActive();
+    return !portReplayActive() && !portReplayApart();
 }
 
 void portStatsJournalOpen(struct WindowWork* wp) {

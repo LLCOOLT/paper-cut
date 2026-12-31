@@ -24,8 +24,8 @@ Open the message log
 Game speed
 ゲームの速さ
 
-Slower, for more time for the action commands: the game plays the same, only slower. Not while playing online (both games must keep the same pace) or fast-forwarding.
-遅くして、アクションコマンドの時間を長くします。ゲームの中身は同じで、遅くなるだけです。オンライン中（両方のゲームが同じ速さでないといけません）と早送り中は使えません。
+Slower, for more time for the action commands: the game plays the same, only slower. Not while playing online (both games must keep the same pace) or fast-forwarding. The frame rate counter reads lower too.
+遅くして、アクションコマンドの時間を長くします。ゲームの中身は同じで、遅くなるだけです。オンライン中（両方のゲームが同じ速さでないといけません）と早送り中は使えません。フレームレートの表示も低くなります。
 
 100% (off)
 100%（オフ）

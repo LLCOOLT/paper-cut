@@ -58,8 +58,8 @@ Trivia from the game's own data: A, B, X or Y answers, ten questions a round.
 Draft five cards each from the same twelve, then best of five rounds.
 같은 12장에서 각자 5장을 드래프트한 뒤 5라운드 3선승.
 
-One card for everyone, played on your files: a square goes to whoever reaches it first.
-모두 같은 카드 한 장으로, 각자의 파일에서 플레이: 칸은 먼저 도달한 사람의 것.
+One card for everyone: filled together in the adventure; each in their own game, a square goes to whoever reaches it first.
+모두 같은 카드 한 장: 모험에서는 함께 채우고, 각자의 게임에서는 칸이 먼저 도달한 사람의 것.
 
 One of you commands the enemies: a boss rush where the bosses' moves are that player's picks.
 한 명이 적을 지휘합니다: 보스의 기술을 그 플레이어가 고르는 보스 러시.

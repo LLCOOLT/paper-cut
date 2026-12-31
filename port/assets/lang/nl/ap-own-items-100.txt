@@ -1,0 +1,8 @@
+# DRAFT, review: pending. Machine-assisted Dutch for Paper Cut's own menus: every line below needs a native speaker's review (docs/TRANSLATING.md, nl/GLOSSARY.md).
+# Archipelago's notices: a place whose item the server gave already, a DeathLink too late (port/archipelago/)
+
+You already have %s.
+Je hebt %s al.
+
+DeathLink: another player fell before this file was loaded.
+DeathLink: een andere speler viel voordat dit bestand geladen was.

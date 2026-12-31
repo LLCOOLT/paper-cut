@@ -45,6 +45,10 @@ void portDiscoverReady(const char* id);
 void portDiscoverUsed(const char* id);
 /* Show me was chosen on it (the page shows it as seen, after the new ones) */
 void portDiscoverLooked(const char* id);
+/* a feature's own hint on the picture (which: 0 or 1, for one with two) is done with, as the player has done what it
+ * says; kept as the marks are, and "Show these again" brings it back */
+void portDiscoverHintDone(const char* id, int which);
+int portDiscoverHintIsDone(const char* id, int which);
 int portDiscoverIsReady(int i);
 int portDiscoverIsUsed(int i);
 int portDiscoverIsLooked(int i);

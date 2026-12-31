@@ -160,7 +160,7 @@ Mario's Spin Dash goes farther.
 Marios Spin Dash reicht weiter.
 
 Mario's Spin Dash defeats weaker enemies on the spot.
-Marios Spin Dash besiegt schwächere Gegner auf der Stelle.
+Mit dem Spin Dash besiegt Mario schwächere Gegner sofort.
 
 Mario's Spin Dash makes an enemy dizzy before the battle.
 Marios Spin Dash macht einen Gegner schon vor dem Kampf schwindlig.

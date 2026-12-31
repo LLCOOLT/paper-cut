@@ -109,3 +109,6 @@ Les Pixels sont activés dans un seul jeu : chaque joueur doit avoir son propre 
 
 Paper Mario 64 partners or Pixls differ between players: every player needs the same linked games on or off.
 Les partenaires de Paper Mario 64 ou les Pixels diffèrent entre les joueurs : chaque joueur doit activer ou désactiver les mêmes jeux liés.
+
+Paper Mario 64 partners: changed once the session is over.
+Partenaires de Paper Mario 64 : changement une fois la session terminée.

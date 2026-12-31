@@ -24,6 +24,14 @@ void portSnapHeapExtent(void** base, size_t* size);
 int portSnapHeapCommit(size_t size);
 /* After a load put the region back: the part past its (restored) top is free. */
 void portSnapHeapRestored(void);
+/* p is in memory a state holds (the game's own, the sections, this heap: savestate_aurora.c). What is made from a
+ * file and pointed to from it belongs where the file is: beside a file of the host's (the second screen's menu's,
+ * port/companion_menu.h) in this heap, a state loaded took it away and the file kept pointing at it. */
+#ifdef TTYD_SAVE_STATES
+int portSnapOwns(const void* p);
+#else
+#define portSnapOwns(p) 1
+#endif
 
 #ifdef __cplusplus
 }

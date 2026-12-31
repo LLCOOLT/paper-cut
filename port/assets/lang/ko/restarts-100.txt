@@ -1,0 +1,10 @@
+# Restarts that keep the player's place (port/settings/features/restart.cpp, boards.cpp), the first start's stage (warmup.cpp)
+
+Not restarted: your place couldn't be saved.
+다시 시작하지 않음: 지금 위치를 저장할 수 없었습니다.
+
+The run is here, but you played on. Choose it again to start it.
+런이 도착했지만 계속 플레이하고 있었습니다. 다시 고르면 시작합니다.
+
+Only the first time.
+처음 한 번만.

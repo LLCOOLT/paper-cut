@@ -122,8 +122,8 @@ Dokąd zmierza fabuła, nierozwiązane Troubles i twoje pinezki.
 Shared storage
 Wspólny schowek
 
-Gives every save file one item storage: what one file stores, another can take out. Changes saves; not online or in replays.
-Daje wszystkim plikom zapisu jeden schowek na przedmioty: co jeden plik schowa, inny może wyjąć. Zmienia zapisy; nie online ani w powtórkach.
+Gives every save file one item storage: what one file stores, another can take out. Changes saves; not online or in replays. Each device has its own: with the same saves on two of them, an item can be there twice.
+Daje wszystkim plikom zapisu jeden schowek na przedmioty: co jeden plik schowa, inny może wyjąć. Zmienia zapisy; nie online ani w powtórkach. Każde urządzenie ma własny: przy tych samych zapisach na dwóch przedmiot może być podwójnie.
 
 %s  Chapter %d, level %d
 %s  Rozdział %d, poziom %d

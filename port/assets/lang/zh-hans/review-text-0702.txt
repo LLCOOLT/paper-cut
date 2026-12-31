@@ -30,8 +30,8 @@ Player 2 in their own window
 Shows players 2 to 4's camera in a second window while player 1 keeps the main window full screen. Off online.
 在第二个窗口显示玩家2到4的镜头，玩家1的主窗口保持全屏。联机时关闭。
 
-With your Paper Mario ROM linked: Jr. Troopa, the Koopa Bros., Tutankoopa, Tubba Blubba, General Guy, Lava Piranha, Huff N. Puff, the Crystal King, Kammy Koopa and Bowser, drawn from your ROM, end the boss rush and can be fought any time in Boss refights, each to its own battle theme and matched to Mario's level. Where they wait as the story reaches them: Rogueport, or the chapter they belong to (a Shine Sprite when beaten there). Beaten ones wait in Star Haven to refight. Not online.
-链接你的 Paper Mario ROM 后：Jr. Troopa、Koopa Bros.、Tutankoopa、Tubba Blubba、General Guy、Lava Piranha、Huff N. Puff、Crystal King、Kammy Koopa 和 Bowser 取自你的 ROM，作为头目连战的终点，可随时在头目再战中挑战，各有自己的战斗音乐，并匹配马里奥的等级。随剧情推进他们等待的地方：恶棍镇或所属章节（在那里击败可得 Shine Sprite）。已击败的会在星之港湾等你再战。联机时无效。
+With your Paper Mario ROM linked: Jr. Troopa, the Koopa Bros., Tutankoopa, Tubba Blubba, General Guy, Lava Piranha, Huff N. Puff, the Crystal King, Kammy Koopa and Bowser, drawn from your ROM, end the boss rush and can be fought any time in Boss refights, each to its own battle theme and matched to Mario's level. Where they wait as the story reaches them: Rogueport, or the chapter they belong to (a Shine Sprite when beaten there). Beaten ones wait in Star Haven to refight. Not online. The Goomba King, who isn't in the boss rush, is in the story and the list too.
+链接你的 Paper Mario ROM 后：Jr. Troopa、Koopa Bros.、Tutankoopa、Tubba Blubba、General Guy、Lava Piranha、Huff N. Puff、Crystal King、Kammy Koopa 和 Bowser 取自你的 ROM，作为头目连战的终点，可随时在头目再战中挑战，各有自己的战斗音乐，并匹配马里奥的等级。随剧情推进他们等待的地方：恶棍镇或所属章节（在那里击败可得 Shine Sprite）。已击败的会在星之港湾等你再战。联机时无效。Goomba King 不在首领连战中，但在故事和列表里也有。
 
 Text from the remake
 重制版的文本

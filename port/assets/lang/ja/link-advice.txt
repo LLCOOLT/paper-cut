@@ -1,0 +1,31 @@
+# What a file refused by a game's link is instead (port/settings/features/your_games.cpp): an English line, then its translation, then a blank line.
+
+That's a zip, .7z or .rar archive. Unpack it first, then pick the game's file or folder from it.
+これは圧縮ファイル（.zip、.7z、.rar）です。先に展開してから、中のゲームのファイルかフォルダを選んでください。
+
+That's a Switch game package (.nsp or .xci), which can't be read. Paper Cut needs the folder extracted from your copy: the one with sound, ui, character and map in it.
+これは Switch のゲームパッケージ（.nsp、.xci）で、読み込めません。自分のソフトから取り出した、sound、ui、character、map が入ったフォルダが必要です。
+
+Found Paper Mario: Sticker Star. Linked.
+ペーパーマリオ スーパーシールが見つかりました。リンクしました。
+
+Found a 3DS game, but it didn't link: %s
+3DS のゲームが見つかりましたが、リンクできませんでした：%s
+
+That's a 3DS game's file. Sticker Star has its own link: pick it there.
+これは 3DS のゲームのファイルです。スーパーシールは専用のリンクから選んでください。
+
+That's Paper Mario: The Thousand-Year Door, not this game. Its disc goes in the launcher's Library.
+これはペーパーマリオRPG で、このゲームではありません。ディスクはランチャーのライブラリに追加してください。
+
+That's Super Paper Mario, which has its own link: pick it there.
+これはスーパーペーパーマリオです。専用のリンクから選んでください。
+
+That's Paper Mario 64, which has its own link: pick it there.
+これはマリオストーリーです。専用のリンクから選んでください。
+
+That's the remake's folder, which has its own link: pick it there.
+これはリメイクのフォルダです。専用のリンクから選んでください。
+
+Linking Sticker Star
+スーパーシールをリンクしています...

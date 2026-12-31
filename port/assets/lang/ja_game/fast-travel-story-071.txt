@@ -10,3 +10,6 @@ Not yet: walk out through the door first.
 
 Not yet: a story scene waits in this room. Walk on first.
 まだです　この　へやで　ものがたりの　シーンが　まっています　さきに　あるいて　すすんでください
+
+Not yet: a match is booked. Go with the guard.
+まだです　しあいが　きまっています　ガードマンに　ついていってください

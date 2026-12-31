@@ -149,3 +149,6 @@ Mods: who made your mods and packs, with their pictures and the ways to find mor
 
 Each save keeps which mods were on, and its card warns when one is missing.
 Каждое сохранение помнит, какие моды были включены, и его карточка предупреждает, если какого-то нет.
+
+%s is a game, not a mod. Link it in Games and mods > Your games.
+%s: это игра, а не мод. Привяжите её в «Игры и моды > Твои игры».

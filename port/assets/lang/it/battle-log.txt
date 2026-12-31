@@ -63,6 +63,15 @@ La battaglia finora, turno per turno:\nchi ha fatto cosa, danni, stati.
 %s attacks.
 %s attacca.
 
+The stage attacks.
+Il palco attacca.
+
+The crowd throws something.
+Il pubblico lancia qualcosa.
+
+A Boo flies out of the crowd.
+Un Boo vola fuori dal pubblico.
+
 %s Superguards it!
 %s fa una Super difesa!
 

@@ -24,8 +24,8 @@ Found the remake's files. Linked.
 Found some of the remake's files, but not the folder they're all in. Add the folder with sound, ui, character and map in it.
 리메이크의 파일 일부를 찾았지만, 모두 들어 있는 폴더는 아닙니다. sound, ui, character, map이 들어 있는 폴더를 추가하세요.
 
-This isn't one of the games Paper Cut can use. Add a disc image of Paper Mario: The Thousand-Year Door, Super Paper Mario (RVZ, WIA or a folder Dolphin extracted), a Paper Mario 64 ROM, or the folder extracted from the remake.
-Paper Cut이 사용할 수 있는 게임이 아닙니다. Paper Mario: The Thousand-Year Door의 디스크 이미지, Super Paper Mario(RVZ, WIA 또는 Dolphin이 추출한 폴더), Paper Mario 64 ROM, 또는 리메이크에서 추출한 폴더를 추가하세요.
+This isn't one of the games Paper Cut can use. Add a disc image of Paper Mario: The Thousand-Year Door, Super Paper Mario (RVZ, WIA or a folder Dolphin extracted), a Paper Mario 64 ROM, a decrypted Paper Mario: Sticker Star file, or the folder extracted from the remake.
+Paper Cut이 사용할 수 있는 게임이 아닙니다. Paper Mario: The Thousand-Year Door의 디스크 이미지, Super Paper Mario(RVZ, WIA 또는 Dolphin이 추출한 폴더), Paper Mario 64 ROM, 복호화된 Paper Mario: Sticker Star 파일, 또는 리메이크에서 추출한 폴더를 추가하세요.
 
 Found Paper Mario 64 (%s). Linked.
 Paper Mario 64(%s)을(를) 찾았습니다. 연결됨.

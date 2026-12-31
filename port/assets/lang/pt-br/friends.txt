@@ -63,6 +63,9 @@ Você recebeu um pedido: {A} diz sim.
 Asked. It's done once they say yes too.
 Pedido feito. Fica pronto quando também disserem sim.
 
+Asked: they see it once your menu is closed. It's done once they say yes too.
+Pedido feito: a pergunta aparece com o seu menu fechado. Fica pronto quando também disserem sim.
+
 You're friends: play together from Friends, with no code.
 Vocês são amigos: joguem juntos em Amigos, sem código.
 

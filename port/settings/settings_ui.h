@@ -9,6 +9,9 @@ void portSettingsTabs(bool inGame);
 // The launcher is on screen (launcher_ui.cpp): touches drive its ImGui
 // windows, as they do the settings page's (settings_ui.cpp, touchToMouse).
 extern bool gPortLauncherShown;
+// the launcher itself is up (gPortLauncherShown is also set over the game while a stage of its own shows: Preparing
+// graphics, a link being read) (launcher_ui.cpp)
+int portLauncherUp();
 
 // The current ImGui window, drawn over the running game, is a finger's too where it lies: called in it each frame it is
 // drawn. Without it a tap there goes to the game's on-screen controls and never presses its buttons.

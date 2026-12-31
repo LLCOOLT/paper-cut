@@ -7,6 +7,7 @@
 #include "mario/mariost.h"
 #include "port/practice.h"
 #include "port/replay.h"
+#include "port/resume.h"
 #include "port/statesync.h"
 #ifdef TTYD_BACKEND_AURORA
 #include "port/title_menu.h"
@@ -48,7 +49,7 @@ void portFileInPlayLoaded(void) {
        file as he records or has an online room open: left out there, a warp's stayed in the slot, and the file's next
        save made them its own) */
     if (gPortSlotRecordsLoad != NULL && gp != NULL && gp->lastSlot >= 0 && gp->lastSlot <= 3 &&
-        !portStateSyncCopyHeld() && !portReplayPlaying()) {
+        !portStateSyncCopyHeld() && !portReplayApart()) {
         known = gPortSlotRecordsLoad((int)gp->lastSlot);
     }
     sNewGame = gp != NULL && swStoryPeek() == 0 && !known;
@@ -121,6 +122,9 @@ int portFileCopyLoading(void) {
 }
 
 void portFileInPlaySaving(int slot) {
+    if (gp != NULL && slot == gp->saveSlot) {
+        portWarpFromSaved(); /* (the card's is newer than what it was loaded from) */
+    }
     if (portFileCopy() && gp != NULL && slot == gp->saveSlot) {
         sCopy = 0;
         printf("[file] saved over file %d: the slot is this save's now\n", slot + 1);
@@ -136,6 +140,7 @@ void portFilePlayTake(PortFilePlay* p) {
     p->copy = portFileCopy();
     p->file = portFilePlayNumber();
     snprintf(p->block, sizeof(p->block), "%s", portCardSlotExtra(p->slot));
+    portSharedStorageStateTake(&p->storage, p->file);
 }
 
 int portFilePlayPut(const PortFilePlay* p, const PortFilePlay* was) {
@@ -149,6 +154,7 @@ int portFilePlayPut(const PortFilePlay* p, const PortFilePlay* was) {
     if (p->slot < 0 ||
         (was->loaded && (p->loads == was->loads || p->file == was->file || /* (it may have had no id yet then) */
                          (p->slot == was->slot && p->copy == was->copy && strcmp(id, before) == 0)))) {
+        portSharedStorageStatePut(&p->storage, p->file);
         return 0;
     }
     portCardSlotExtraSet(p->slot, p->block);
@@ -156,6 +162,7 @@ int portFilePlayPut(const PortFilePlay* p, const PortFilePlay* was) {
     portCardExtraKeepNext(p->slot);
     portCardExtraLoaded(p->slot); /* (which file the settings changed from here on are) */
     portPracticeFileLoaded();
+    portSharedStorageStatePut(&p->storage, p->file); /* (after the load, which forgets what the box was) */
     portPracticeTaint();
     printf("[file] file %d's play again (a state's): nothing saves by itself until a file is loaded\n", p->slot + 1);
     fflush(stdout);
@@ -208,6 +215,10 @@ int portFileSlot(void) {
 
 int portFileStory(void) {
     return gp != NULL ? (int)swStoryPeek() : 0;
+}
+
+int portFileBegun(void) {
+    return gp != NULL && swStoryPeek() == 0 && !(gp->flags & GLOBAL_FLAG_LOADED);
 }
 
 void portFilePlayer(char* out, int size) {

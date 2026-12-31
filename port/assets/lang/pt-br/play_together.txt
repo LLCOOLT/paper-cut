@@ -170,3 +170,6 @@ Não dá para acessar a pasta sincronizada: escolha de novo (Configurações, Sa
 
 The sync folder has a newer save from another device: this one waits. Start the game again to choose which to keep.
 A pasta sincronizada tem um save mais novo de outro dispositivo: este espera. Inicie o jogo de novo para escolher qual manter.
+
+A save in the sync folder isn't all there yet (still syncing?): it's left until the next start.
+Um save na pasta sincronizada ainda não chegou inteiro (ainda sincronizando?): fica lá até o próximo início.

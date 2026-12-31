@@ -1,0 +1,38 @@
+# The Goomba King, a Paper Mario 64 boss (0.7.2)
+
+Crowned No More
+왕관은 이제 없다
+
+Beat the Goomba King.
+Goomba King 쓰러뜨리기.
+
+That's the Goomba King, with his two sidekicks, Red and Blue Goomba.<p>I'm a Goomba too, and I never voted for him!<k>
+Goomba King이야. 부하인 Red Goomba와 Blue Goomba도 함께 있네.<p>나도 굼바지만, 저 녀석에게 투표한 적은 없어!<k>
+
+# (what a ROM without the game's language has only in English: his fight's names, Tattles and lines)
+Goomba King
+Goomba King
+
+Red Goomba
+Red Goomba
+
+Blue Goomba
+Blue Goomba
+
+That's the Goomba King, the boss of Red Goomba and Blue Goomba.<p>Max HP is {HP}, Attack is {ATK}, and Defense is {DEF}.<p>When he stomps, a Goomnut drops right on your head. He's big, but you're way tougher, so go knock that crown off!<k>
+Goomba King이야. Red Goomba와 Blue Goomba의 대장이지.<p>최대 HP는 {HP}, 공격력은 {ATK}, 방어력은 {DEF}야.<p>발을 쿵 구르면 머리 위로 굼바 열매가 떨어져. 덩치는 크지만 네가 훨씬 강하니까, 저 왕관을 날려 버려!<k>
+
+That's Red Goomba, the big brother of the Goomba Bros.<p>Max HP is {HP}, Attack is {ATK}, and Defense is {DEF}.<p>He works for the Goomba King, and he headbonks like any other Goomba. No sweat!<k>
+Red Goomba야. Goomba Bros. 중에 형이지.<p>최대 HP는 {HP}, 공격력은 {ATK}, 방어력은 {DEF}야.<p>Goomba King의 부하인데, 다른 굼바처럼 박치기를 해. 식은 죽 먹기야!<k>
+
+That's Blue Goomba, Red Goomba's little brother.<p>Max HP is {HP}, Attack is {ATK}, and Defense is {DEF}.<p>He does whatever the Goomba King says. His headbonk is nothing special, so you've got this!<k>
+Blue Goomba야. Red Goomba의 동생이지.<p>최대 HP는 {HP}, 공격력은 {ATK}, 방어력은 {DEF}야.<p>Goomba King이 시키는 건 뭐든지 해. 박치기는 별거 아니니까 이길 수 있어!<k>
+
+So you're here, Mario! The Goomba King will stomp you flat!<k>
+왔구나, 마리오! Goomba King님이 납작하게 밟아 주마!<k>
+
+Get him, King!<k>
+해치워요, 왕님!<k>
+
+We're right behind you, King!<k>
+저희가 뒤에 있어요, 왕님!<k>

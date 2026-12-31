@@ -170,3 +170,6 @@ The sync folder can't be reached: choose it again (Settings, Saves).
 
 The sync folder has a newer save from another device: this one waits. Start the game again to choose which to keep.
 同步文件夹里有其他设备较新的存档：本设备的先等待。重新启动游戏即可选择保留哪一份。
+
+A save in the sync folder isn't all there yet (still syncing?): it's left until the next start.
+同步文件夹中的一个存档尚未完整（仍在同步？）：先留着，等下次启动。

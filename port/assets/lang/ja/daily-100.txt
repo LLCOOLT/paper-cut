@@ -1,0 +1,15 @@
+# The daily seed and Console-accurate mode: Restart now, and settings that couldn't be kept (port/settings/features/daily.cpp,
+# console_accurate.cpp)
+# An English line, then its translation, then a blank line.
+
+Press {A} twice to restart at the title. Continue brings this game back.
+{A}を2回押すと、タイトルから再起動します。「つづきから」でこのゲームに戻れます。
+
+Your settings couldn't be saved, so the seed isn't set.
+設定を保存できなかったので、シードは設定されていません。
+
+Your settings are back but couldn't be saved. Try again.
+設定は元に戻りましたが、保存できませんでした。もう一度試してください。
+
+Your settings couldn't be saved, so this mode stays off.
+設定を保存できなかったので、このモードはオフのままです。

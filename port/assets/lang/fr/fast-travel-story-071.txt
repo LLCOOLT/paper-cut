@@ -10,3 +10,6 @@ Pas encore : sortez d'abord par la porte.
 
 Not yet: a story scene waits in this room. Walk on first.
 Pas encore : une scène de l'histoire attend dans cette salle. Avancez d'abord.
+
+Not yet: a match is booked. Go with the guard.
+Pas encore : un combat est réservé. Suivez le garde.

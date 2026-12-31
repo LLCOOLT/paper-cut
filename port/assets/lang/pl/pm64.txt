@@ -97,3 +97,6 @@ Pixle są włączone tylko w jednej grze: każdy gracz musi mieć podłączoną 
 
 Paper Mario 64 partners or Pixls differ between players: every player needs the same linked games on or off.
 Partnerzy z Paper Mario 64 lub Pixle różnią się między graczami: każdy gracz musi mieć włączone lub wyłączone te same powiązane gry.
+
+Paper Mario 64 partners: changed once the session is over.
+Partnerzy z Paper Mario 64: zmiana po zakończeniu sesji.

@@ -12,6 +12,7 @@
 #include <string.h>
 #include "port/file_write.h"
 #include "port/practice.h"
+#include "port/record_file.h"
 
 #define makeDir(p) portMkdir(p) /* (UTF-8 paths: port/file_pc.h) */
 
@@ -27,6 +28,9 @@ typedef struct Kept {
 
 static Kept sKept, sBestKept;
 static char sPath[1024];
+/* attempts made while <category>.txt was held by another program: joined with what it has once it can be read */
+static Kept sLate; /* (attempts 0: none) */
+static char sLateBase[1000], sLateCategory[64];
 
 static void fileBase(char* out, size_t size) {
     char name[64];
@@ -53,22 +57,39 @@ const char* portSplitsFilePath(void) {
     return sPath;
 }
 
-/* the kept numbers for the category now; a list of other splits starts again */
-static void readKept(Kept* k) {
-    char base[1000], path[1024], line[256];
-    FILE* f;
+static void noTimes(Kept* k, int i) {
+    k->pbGame[i] = k->pbReal[i] = k->goldGame[i] = k->goldReal[i] = -1.0;
+}
+
+/* the splits of the category now, with no times yet */
+static void listNow(Kept* k) {
     int i, n = portSplitCount();
     memset(k, 0, sizeof(*k));
     k->count = n > SEG_MAX ? SEG_MAX : n;
     for (i = 0; i < k->count; i++) {
         snprintf(k->names[i], sizeof(k->names[i]), "%s", portSplitName(i));
-        k->pbGame[i] = k->pbReal[i] = k->goldGame[i] = k->goldReal[i] = -1.0;
+        noTimes(k, i);
     }
-    fileBase(base, sizeof(base));
+}
+
+/* k's numbers from <base>.txt. The splits may have been changed in splits.txt since: with as many as before, a name or
+ * two among them others, each keeps its place's times (as LiveSplit does); else those go with their names, a segment's
+ * best where the split before it is the same too. *dropped: some times have no split any more. 0: it is there, and
+ * can't be read now */
+static int readKept(Kept* k, const char* base, int* dropped) {
+    Kept was; /* (the page's thread reads them too: none shared) */
+    char path[1024], line[256];
+    FILE* f;
+    int i, j, read, same = 0;
+    *dropped = 0;
     snprintf(path, sizeof(path), "%s.txt", base);
-    f = portFopen(path, "r");
+    f = portKeptOpen(path, "r", &read); /* (there but not to be read now: not written over) */
     if (f == NULL) {
-        return;
+        return read;
+    }
+    memset(&was, 0, sizeof(was));
+    for (i = 0; i < SEG_MAX; i++) {
+        noTimes(&was, i);
     }
     while (fgets(line, sizeof(line), f) != NULL) {
         int at;
@@ -77,18 +98,70 @@ static void readKept(Kept* k) {
         if (sscanf(line, "attempts %d", &at) == 1) {
             k->attempts = at;
         } else if (sscanf(line, "seg %d %lf %lf %lf %lf %47[^\r\n]", &at, &a, &b, &c, &d, name) == 6 && at >= 0 &&
-                   at < k->count) {
-            if (strcmp(name, k->names[at]) != 0) { /* the splits changed: from scratch */
-                for (i = 0; i < k->count; i++) {
-                    k->pbGame[i] = k->pbReal[i] = k->goldGame[i] = k->goldReal[i] = -1.0;
-                }
-                break;
-            }
-            k->pbGame[at] = a;
-            k->pbReal[at] = b;
-            k->goldGame[at] = c;
-            k->goldReal[at] = d;
+                   at < SEG_MAX) {
+            was.count = at + 1 > was.count ? at + 1 : was.count;
+            snprintf(was.names[at], sizeof(was.names[at]), "%s", name);
+            was.pbGame[at] = a;
+            was.pbReal[at] = b;
+            was.goldGame[at] = c;
+            was.goldReal[at] = d;
         }
+    }
+    fclose(f);
+    if (was.count == k->count) {
+        for (i = 0; i < k->count; i++) {
+            same += strcmp(was.names[i], k->names[i]) == 0;
+        }
+        if (same > 0 || k->count == 1) {
+            memcpy(k->pbGame, was.pbGame, sizeof(k->pbGame));
+            memcpy(k->pbReal, was.pbReal, sizeof(k->pbReal));
+            memcpy(k->goldGame, was.goldGame, sizeof(k->goldGame));
+            memcpy(k->goldReal, was.goldReal, sizeof(k->goldReal));
+            return 1;
+        }
+    }
+    for (i = j = 0; i < was.count; i++) {
+        int at = j;
+        while (at < k->count && strcmp(was.names[i], k->names[at]) != 0) {
+            at++;
+        }
+        if (at == k->count) {
+            *dropped |= was.pbGame[i] >= 0.0 || was.goldGame[i] >= 0.0;
+            continue;
+        }
+        k->pbGame[at] = was.pbGame[i];
+        k->pbReal[at] = was.pbReal[i];
+        if (i == 0 ? at == 0 : at > 0 && strcmp(was.names[i - 1], k->names[at - 1]) == 0) {
+            k->goldGame[at] = was.goldGame[i];
+            k->goldReal[at] = was.goldReal[i];
+        } else {
+            *dropped |= was.goldGame[i] >= 0.0;
+        }
+        j = at + 1;
+    }
+    return 1;
+}
+
+/* <base>.txt as it is, kept as <base> (before).txt before times are dropped: never over another one there */
+static void keepBefore(const char* base) {
+    char path[1024], to[1024], part[4096];
+    FILE *f, *out;
+    size_t n;
+    int i, read;
+    snprintf(to, sizeof(to), "%s (before).txt", base);
+    for (i = 2; i < 100 && portPathKind(to) != 0; i++) {
+        snprintf(to, sizeof(to), "%s (before %d).txt", base, i);
+    }
+    snprintf(path, sizeof(path), "%s.txt", base);
+    if ((f = portKeptOpen(path, "rb", &read)) == NULL) {
+        return;
+    }
+    if ((out = portFileWriteOpen(to, "wb")) != NULL) {
+        while ((n = fread(part, 1, sizeof(part), f)) > 0) {
+            fwrite(part, 1, n, out);
+        }
+        portFileWriteClose(out, to);
+        printf("[splits] the splits are others now: the times before are in %s\n", to);
     }
     fclose(f);
 }
@@ -116,13 +189,12 @@ static void xmlText(FILE* f, const char* s) {
     }
 }
 
-static void writeAll(void) {
-    char base[1000], path[1024];
+static void writeAll(const char* base, const char* category) {
+    char path[1024];
     FILE* f;
     int i;
     snprintf(path, sizeof(path), "%s/splits", portPracticeUserDir());
     makeDir(path);
-    fileBase(base, sizeof(base));
     snprintf(path, sizeof(path), "%s.txt", base);
     f = portFileWriteOpen(path, "w");
     if (f != NULL) {
@@ -134,13 +206,14 @@ static void writeAll(void) {
         }
         portFileWriteClose(f, path);
     }
-    f = portFileWriteOpen(portSplitsFilePath(), "w");
+    snprintf(path, sizeof(path), "%s.lss", base);
+    f = portFileWriteOpen(path, "w");
     if (f == NULL) {
         return;
     }
     fputs("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<Run version=\"1.7.0\">\n  <GameIcon />\n", f);
     fputs("  <GameName>Paper Mario: The Thousand-Year Door</GameName>\n  <CategoryName>", f);
-    xmlText(f, portSplitCategoryName(portSplitCategory()));
+    xmlText(f, category);
     fputs("</CategoryName>\n  <LayoutPath>\n  </LayoutPath>\n", f);
     fputs("  <Metadata>\n    <Run id=\"\" />\n    <Platform usesEmulator=\"False\">\n    </Platform>\n"
           "    <Region>\n    </Region>\n    <Variables />\n  </Metadata>\n",
@@ -159,17 +232,64 @@ static void writeAll(void) {
         fputs("</BestSegmentTime>\n      <SegmentHistory />\n    </Segment>\n", f);
     }
     fputs("  </Segments>\n  <AutoSplitterSettings />\n</Run>\n", f);
-    portFileWriteClose(f, portSplitsFilePath());
+    portFileWriteClose(f, path);
+}
+
+static void less(double* mine, double v) {
+    if (v >= 0.0 && (*mine < 0.0 || v < *mine)) {
+        *mine = v;
+    }
+}
+
+/* the attempts made while their file was held, with what it has by now */
+static void lateSave(void) {
+    static Kept k;
+    int i, dropped;
+    const int last = sLate.count - 1;
+    if (sLate.attempts == 0) {
+        return;
+    }
+    k = sLate;
+    k.attempts = 0;
+    for (i = 0; i < k.count; i++) {
+        noTimes(&k, i);
+    }
+    if (!readKept(&k, sLateBase, &dropped)) {
+        portRecordOwedDevice(lateSave);
+        return;
+    }
+    k.attempts += sLate.attempts;
+    for (i = 0; i < k.count; i++) {
+        less(&k.goldGame[i], sLate.goldGame[i]);
+        less(&k.goldReal[i], sLate.goldReal[i]);
+    }
+    if (last >= 0 && sLate.pbGame[last] >= 0.0 && (k.pbGame[last] < 0.0 || sLate.pbGame[last] < k.pbGame[last])) {
+        memcpy(k.pbGame, sLate.pbGame, sizeof(k.pbGame));
+        memcpy(k.pbReal, sLate.pbReal, sizeof(k.pbReal));
+    }
+    if (dropped) {
+        keepBefore(sLateBase);
+    }
+    sKept = k;
+    writeAll(sLateBase, sLateCategory);
+    sLate.attempts = 0;
 }
 
 void portSplitsSaveRun(int finished) {
-    int i;
+    char base[1000];
+    int i, read, dropped;
     double prevGame = 0.0, prevReal = 0.0;
     const int n = portSplitCount();
     if (portSplitCategory() == STEPS_CATEGORY || n <= 0) {
         return;
     }
-    readKept(&sKept);
+    lateSave();
+    fileBase(base, sizeof(base));
+    listNow(&sKept);
+    read = readKept(&sKept, base, &dropped);
+    if (!read && sLate.attempts > 0 && strcmp(base, sLateBase) == 0 && sLate.count == sKept.count) {
+        sKept = sLate; /* (and one more while it is held) */
+    }
     sKept.attempts++;
     /* the best segments: each made this attempt, against its gold */
     for (i = 0; i < sKept.count && portSplitTime(i) >= 0.0; i++) {
@@ -192,7 +312,19 @@ void portSplitsSaveRun(int finished) {
         }
         printf("[splits] a new personal best\n");
     }
-    writeAll();
+    if (!read) {
+        sLate = sKept;
+        snprintf(sLateBase, sizeof(sLateBase), "%s", base);
+        snprintf(sLateCategory, sizeof(sLateCategory), "%s", portSplitCategoryName(portSplitCategory()));
+        portRecordOwedDevice(lateSave);
+        printf("[splits] the attempts before can't be read now: this one waits for them\n");
+        fflush(stdout);
+        return;
+    }
+    if (dropped) {
+        keepBefore(base);
+    }
+    writeAll(base, portSplitCategoryName(portSplitCategory()));
     printf("[splits] attempt %d kept in %s\n", sKept.attempts, portSplitsFilePath());
     fflush(stdout);
 }
@@ -201,6 +333,12 @@ double portSplitsBest(void) {
     if (portSplitCategory() == STEPS_CATEGORY || portSplitCount() <= 0) {
         return -1.0;
     }
-    readKept(&sBestKept); /* (the page's thread: a copy of its own) */
+    {
+        char base[1000];
+        int dropped;
+        fileBase(base, sizeof(base));
+        listNow(&sBestKept); /* (the page's thread: a copy of its own) */
+        readKept(&sBestKept, base, &dropped);
+    }
     return sBestKept.count > 0 ? sBestKept.pbGame[sBestKept.count - 1] : -1.0;
 }

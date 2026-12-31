@@ -170,3 +170,6 @@ Le dossier de synchronisation est inaccessible : choisis-le à nouveau (Paramèt
 
 The sync folder has a newer save from another device: this one waits. Start the game again to choose which to keep.
 Le dossier de synchronisation a une sauvegarde plus récente d'un autre appareil : celle-ci attend. Relance le jeu pour choisir laquelle garder.
+
+A save in the sync folder isn't all there yet (still syncing?): it's left until the next start.
+Une sauvegarde du dossier de synchronisation n'est pas encore complète (synchronisation en cours ?) : elle est laissée jusqu'au prochain démarrage.

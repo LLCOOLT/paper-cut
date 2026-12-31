@@ -42,3 +42,6 @@ There is a User folder beside the program already, with saves and settings of it
 
 The User folder that was there is kept whole beside it: %s. To go back to it: close the game, rename User, then name that folder User.
 원래 있던 User 폴더는 옆에 그대로 보관되어 있습니다: %s. 그 폴더로 돌아가려면 게임을 닫고 User의 이름을 바꾼 다음 그 폴더의 이름을 User로 바꾸세요.
+
+Not copied (links that can't be followed): %s
+복사하지 않음(따라갈 수 없는 링크): %s

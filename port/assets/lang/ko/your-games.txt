@@ -82,11 +82,11 @@ Not in this folder
 Folder: %s
 폴더: %s
 
-The right folder has sound, ui, character and map in it.
-올바른 폴더에는 sound, ui, character, map이 들어 있습니다.
+The right folder has sound, ui, character, map, font and msg in it.
+올바른 폴더에는 sound, ui, character, map, font, msg가 들어 있습니다.
 
-Everything is there: sound, ui, character and map.
-모두 있습니다: sound, ui, character, map.
+Everything is there: sound, ui, character, map, font and msg.
+모두 있습니다: sound, ui, character, map, font, msg.
 
 This is the game's program folder (exefs), not its files. Pick the romfs folder: the one with sound, ui, character and map in it.
 게임의 프로그램 폴더(exefs)이지 파일 폴더가 아닙니다. romfs 폴더를 고르세요: sound, ui, character, map이 들어 있는 폴더.

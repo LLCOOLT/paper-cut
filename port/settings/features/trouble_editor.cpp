@@ -30,21 +30,49 @@ constexpr int kMax = 64; // Troubles kept in the file (the board pages them, fou
 
 std::vector<PortTrouble> sList;
 bool sRead;
+Uint64 sReadAt;
 
+// The Trouble Center's board writes the file too (a request written there), and your creations brought in from a
+// friend: read again now and then while the page or the menu is up, and right before a change, which is made to the
+// list as it is then. One read once at the start wrote every request made since out of the file.
 void readList() {
-  if (sRead) {
-    return;
-  }
+  const bool first = !sRead;
+  const size_t had = sList.size();
   sRead = true;
+  sReadAt = SDL_GetTicks();
   PortTrouble buf[kMax];
   const int n = portTroubleFileRead(buf, kMax);
   sList.assign(buf, buf + n);
-  std::printf("[trouble] %d of your Troubles read\n", n);
+  if (first || had != sList.size()) {
+    std::printf("[trouble] %d of your Troubles read\n", n);
+  }
+}
+
+void readFresh() {
+  if (!sRead || SDL_GetTicks() - sReadAt > 1000) {
+    readList();
+  }
+}
+
+// one of them in the list as it is now (no index: the list changes under the page), or its end
+std::vector<PortTrouble>::iterator find(const PortTrouble& t) {
+  return std::find_if(sList.begin(), sList.end(), [&](const PortTrouble& s) { return portTroubleEqual(&s, &t) != 0; });
 }
 
 bool writeList() { return portTroubleFileWrite(sList.data(), int(sList.size())) != 0; }
 
 constexpr const char* kNotWritten = "Your Troubles couldn't be written to their file.";
+
+// t out of the list and the file; false when it couldn't be written
+bool takeDown(const PortTrouble t) {
+  readList();
+  const auto at = find(t);
+  if (at == sList.end()) {
+    return true; // (gone already)
+  }
+  sList.erase(at);
+  return writeList();
+}
 
 PortTrouble fresh() {
   PortTrouble t{};
@@ -92,7 +120,8 @@ std::string codeOf(const PortTrouble& t) {
 // --- the page ---
 
 PortTrouble sEdit;
-int sEditing = -1; // -1 not editing, kMax a new one, else the list's index
+PortTrouble sEdited; // the one opened to edit, as it is in the file
+bool sEditing, sEditNew;
 char sCode[256];
 std::string sMessage;
 
@@ -174,24 +203,29 @@ void editor() {
   ImGui::BeginDisabled(!sound);
   if (ImGui::Button(portTrLabel("Save to your Troubles##trouble"))) {
     readList();
-    if (sEditing >= 0 && sEditing < int(sList.size())) {
-      sList[size_t(sEditing)] = check;
+    const auto was = sEditNew ? sList.end() : find(sEdited);
+    if (was != sList.end()) {
+      *was = check;
     } else if (int(sList.size()) < kMax) {
       sList.push_back(check);
     }
-    const bool written = writeList();
-    sEditing = -1;
-    sMessage = portTr(written ? "Saved." : kNotWritten);
+    if (find(check) == sList.end()) {
+      sMessage = portTr("Your Troubles are full: remove one first.");
+    } else {
+      const bool written = writeList();
+      sEditing = !written; // (not written: it stays open to try again)
+      sMessage = portTr(written ? "Saved." : kNotWritten);
+    }
   }
   ImGui::EndDisabled();
   portui::sameLineOrButton(portTrLabel("Cancel##trouble"));
   if (ImGui::Button(portTrLabel("Cancel##trouble"))) {
-    sEditing = -1;
+    sEditing = false;
   }
 }
 
 void section(int) {
-  readList();
+  readFresh();
   ImGui::TextWrapped("%s", portTr("Your own Trouble Center requests, made from set lists: who asks, what for, the "
                                   "reward and their words. They're posted on the board in Rogueport as Player "
                                   "Troubles, and shared as codes."));
@@ -199,12 +233,12 @@ void section(int) {
   if (on != nullptr && *on == 0) {
     portui::hint("Turn on Player Troubles above to see them on the board.");
   }
-  if (sEditing >= 0) {
+  if (sEditing) {
     editor();
   } else if (int(sList.size()) < kMax) {
     if (ImGui::Button(portTrLabel("New Trouble##trouble"))) {
       sEdit = fresh();
-      sEditing = kMax;
+      sEditing = sEditNew = true;
     }
   }
   ImGui::Spacing();
@@ -219,8 +253,9 @@ void section(int) {
     }
     portui::sameLineOrSmallButton(portTrLabel("Edit##trouble"));
     if (ImGui::SmallButton(portTrLabel("Edit##trouble"))) {
-      sEdit = t;
-      sEditing = i;
+      sEdit = sEdited = t;
+      sEditing = true;
+      sEditNew = false;
     }
     portui::sameLineOrSmallButton(portTrLabel("Remove##trouble"));
     if (ImGui::SmallButton(portTrLabel("Remove##trouble"))) {
@@ -229,9 +264,7 @@ void section(int) {
     ImGui::PopID();
   }
   if (remove >= 0) {
-    sList.erase(sList.begin() + remove);
-    sEditing = -1;
-    if (!writeList()) {
+    if (!takeDown(sList[size_t(remove)])) {
       sMessage = portTr(kNotWritten);
     }
   }
@@ -251,6 +284,7 @@ void section(int) {
   portui::sameLineOrButton(portTrLabel("Add from the code##trouble"));
   if (ImGui::Button(portTrLabel("Add from the code##trouble"))) {
     PortTrouble t{};
+    readList();
     if (!portTroubleDecode(sCode, &t)) {
       sMessage = portTr("That isn't a Trouble code.");
     } else if (int(sList.size()) >= kMax) {
@@ -277,15 +311,6 @@ void section(int) {
 enum { kRowPick, kRowCopy, kRowShow, kRowAdd, kRowRemove, kRowNone };
 const char* sTypedSaid; // the last typed code's answer, for the help box (English)
 int sPick;
-Uint64 sReadAt; // (the board writes the file too: read again now and then while the menu is up)
-
-void readFresh() {
-  if (SDL_GetTicks() - sReadAt > 1000 && sEditing < 0) {
-    sRead = false;
-    readList();
-    sReadAt = SDL_GetTicks();
-  }
-}
 
 std::string pickedCode() {
   return sPick >= 0 && sPick < int(sList.size()) ? codeOf(sList[sPick]) : std::string();
@@ -327,10 +352,13 @@ int formRows(PortPauseRow* out, int max) {
 }
 
 
+constexpr const char* kPrefix = "PCTROUBLE1:";
+
 void codeTyped(const char* text) {
   PortTrouble t{};
   readList();
-  if (!portTroubleDecode(text, &t)) {
+  // (the page opens with the prefix and a paste takes its place: a code copied without it)
+  if (!portTroubleDecode(text, &t) && !portTroubleDecode((std::string(kPrefix) + text).c_str(), &t)) {
     sTypedSaid = "That isn't a Trouble code.";
   } else if (std::any_of(sList.begin(), sList.end(), [&](const PortTrouble& s) { return portTroubleEqual(&s, &t); })) {
     sTypedSaid = "That request is on your board already.";
@@ -393,15 +421,14 @@ const char* formAct(int id, int dir) {
   }
   case kRowAdd:
     sTypedSaid = nullptr;
-    portPauseTextOpen("Trouble code", "PCTROUBLE1:", 48,
+    portPauseTextOpen("Trouble code", kPrefix, 64, // (room for the prefix twice)
                       "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_:", codeTyped);
     return nullptr;
   case kRowNone:
     return sTypedSaid;
   case kRowRemove:
     if (sPick >= 0 && sPick < int(sList.size())) {
-      sList.erase(sList.begin() + sPick);
-      return writeList() ? "Taken down from your board." : kNotWritten;
+      return takeDown(sList[size_t(sPick)]) ? "Taken down from your board." : kNotWritten;
     }
     return nullptr;
   default:

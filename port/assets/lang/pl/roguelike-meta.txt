@@ -279,3 +279,6 @@ Z połączonym ROM-em Paper Mario 64: piętra z jego przeciwnikami i muzyką, ni
 
 Revives: %d
 Wskrzeszenia: %d
+
+A partner in %s's place, with their own moves.
+Partner na miejscu %s, z własnymi ruchami.

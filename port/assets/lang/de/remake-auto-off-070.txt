@@ -5,3 +5,6 @@ Auto (aus)
 
 Remake rooms turned off, to keep this device smooth: Settings, Graphics.
 Remake-Räume ausgeschaltet, damit dieses Gerät flüssig läuft: Einstellungen, Grafik.
+
+Remake look turned off: this device's graphics driver crashed on it. Change it to try again: Settings, Graphics.
+Remake-Look ausgeschaltet: Der Grafiktreiber dieses Geräts ist daran abgestürzt. Zum erneuten Versuch umstellen: Einstellungen, Grafik.

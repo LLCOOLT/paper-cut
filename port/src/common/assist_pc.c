@@ -270,12 +270,18 @@ static void holdToggle(PADStatus* pads) {
  *     for SPIN_WAIT frames (B with the Super Hammer, standing; R in Paper Mode with Tube Mode), and the stick turns
  *     until the move starts, the button is let go, the stick is pushed or SPIN_MAX frames pass: a controller's,
  *     a key's, a mouse button's or a touch control's B or R alike.
+ * And always, on a keyboard or a d-pad: the direction keys pressed round (GitHub #154). The game counts turns of less
+ * than a quarter only, at least four in ten frames: right, up, left, down one after another are quarters and never
+ * count, and a key held a little long is too slow, so the Super Hammer's lesson couldn't be ended by keys. With the
+ * move's button held, KEY_ROUND degrees round one way in steps only keys make (an eighth or a quarter at once; a
+ * stick's own turn goes through every angle and stays the game's) and the stick turns for player 1 until the move
+ * starts.
  * Tests: $TTYD_STICK_SPIN_HELD=<players> ("1", "12") holds the binding for them; "[stick spin] player N: ..." in the
  * log as a spin starts and stops. */
 #define SPIN_STEP 22.5f /* degrees a frame */
 #define SPIN_REST 24    /* a raw stick no further out than this is let go (Aurora's own dead zone is about 31) */
 #define SPIN_WAIT 60    /* frames the move's button is held with the stick let go before it turns */
-#define SPIN_MAX 240    /* frames one Hold to spin turns at most */
+#define SPIN_MAX 240    /* frames one Hold to spin turns at most, before it waits and tries again */
 #define SPIN_HINT 20    /* frames of that wait before its hint shows (a hold that is a hammer's swing shows none) */
 
 /* the field, Mario under the player's control, no menu up */
@@ -305,13 +311,32 @@ static int spinBound(int port) {
 /* the button of a move that waits on the stick turned, held on pad (player 1's) where it would start one now: B
  * (the spin hammer: the Super Hammer or better, Mario standing or walking), R (the tube: Paper Mode, the Tube
  * curse); else 0. moving: Mario may be walking (a spin under way turns him round) */
+static int hammerLesson(void) { /* Toadette's lesson of a better hammer: B the only button heard */
+    return marioGetPtr() != NULL && marioGetPtr()->enableKeyMask == PAD_BUTTON_B && pouchGetPtr()->hammerLevel >= 2;
+}
+
+static int sKeysOffSaid; /* (logged once a hold) */
+
 static unsigned int spinMoveButton(const PADStatus* pad, int moving) {
     MarioWork* mario = marioGetPtr();
     const PouchData* pouch = pouchGetPtr();
     if (mario == NULL || pouch == NULL || !marioChkCtrl() || (mario->flags & MARIO_FLAG_IS_8_BIT) ||
-        portFireBreathOn()) { /* (Play as Bowser: B held is his breath, his hammer's spin none) */
+        (!moving && portFireBreathOn() && !hammerLesson())) {
+        /* (Play as Bowser: B held is his breath, so Hold to spin leaves it to him but in the hammer's lesson, which
+           ends with the spin alone: by keys he could never leave it, GitHub #154. The stick turned is his own) */
         return 0;
     }
+    if (mario->keyOffCount != 0 && mario->enableKeyMask == 0) {
+        /* (text up or a scene running, his buttons held off: B there turns the pages, and the hint came up over them.
+           A lesson that listens to one button alone (Toadette's hammers, the tube's) is no such scene) */
+        if ((pad->button & (PAD_BUTTON_B | PAD_TRIGGER_R)) && !sKeysOffSaid) {
+            printf("[stick spin] his buttons are held off (%d): no turning, no hint\n", (int)mario->keyOffCount);
+            fflush(stdout);
+        }
+        sKeysOffSaid = (pad->button & (PAD_BUTTON_B | PAD_TRIGGER_R)) != 0;
+        return 0;
+    }
+    sKeysOffSaid = 0;
     if ((pad->button & PAD_BUTTON_B) && pouch->hammerLevel >= 2 &&
         (mario->currMotionId == MARIO_MOTION_STAY || (moving && mario->currMotionId == MARIO_MOTION_WALK))) {
         return PAD_BUTTON_B;
@@ -323,15 +348,57 @@ static unsigned int spinMoveButton(const PADStatus* pad, int moving) {
     return 0;
 }
 
+#define KEY_ROUND 270 /* degrees gone round by keys: four directions in turn */
+#define KEY_GAP 40    /* frames a direction (or none) may last between two steps of it */
+
+/* player 1's directions gone round by keys while a turning move's button is held: 1 as they have been */
+static int keysWentRound(const PADStatus* pad) {
+    static int sLast, sSum, sStill, sHave;
+    const PouchData* pouch = pouchGetPtr();
+    const int held = ((pad->button & PAD_BUTTON_B) && pouch->hammerLevel >= 2) ||
+                     ((pad->button & PAD_TRIGGER_R) && portMoveHas(ITEM_TUBE_CURSE));
+    int a, d;
+    if (!held) {
+        sHave = sSum = sStill = 0;
+        return 0;
+    }
+    if (++sStill > KEY_GAP) {
+        sHave = sSum = 0;
+    }
+    if (abs(pad->stickX) <= SPIN_REST && abs(pad->stickY) <= SPIN_REST) {
+        return 0; /* (between two keys) */
+    }
+    a = (int)lroundf(atan2f((float)pad->stickY, (float)pad->stickX) * 57.29578f);
+    d = sHave ? a - sLast : 0;
+    d += d > 180 ? -360 : d < -180 ? 360 : 0;
+    if (sHave && d == 0) {
+        return 0;
+    }
+    sStill = 0;
+    if (sHave && abs(d) >= 40 && abs(d) <= 95) {
+        sSum = (sSum > 0) == (d > 0) ? sSum + d : d;
+    } else {
+        sSum = 0;
+    }
+    sLast = a;
+    sHave = 1;
+    if (abs(sSum) >= KEY_ROUND) {
+        sSum = 0;
+        return 1;
+    }
+    return 0;
+}
+
 static void stickSpin(PADStatus* pads) {
     static int* sOn;
+    static int sKeys;                         /* player 1: frames turned for keys gone round (0 none) */
     static int sWait;                         /* player 1: frames a move's button has waited, the stick let go */
     static int sAuto;                         /* player 1: frames Hold to spin has turned (0 none; -1 done until
                                                  its button is let go: a tube left with R still held isn't rolled
                                                  up again) */
     static unsigned int sAutoButton;          /* the button it turns (turned) for */
     static float sAngle[PAD_MAX_CONTROLLERS]; /* where each player's turned stick points, degrees */
-    static u8 sWas[PAD_MAX_CONTROLLERS];      /* turned last frame (1 binding, 2 Hold to spin) */
+    static u8 sWas[PAD_MAX_CONTROLLERS];      /* turned last frame (1 binding, 2 Hold to spin, 3 keys) */
     static int sHinted;                       /* its hint up (logged once each time) */
     int i;
     if (sOn == NULL) {
@@ -350,9 +417,14 @@ static void stickSpin(PADStatus* pads) {
             if (sAuto != 0) {
                 if (!(pad->button & sAutoButton)) {
                     sAuto = 0; /* (its button let go: ready again) */
-                } else if (sAuto > 0 && (!field || !*sOn || !rest || spinMoveButton(pad, 1) != sAutoButton ||
-                                         ++sAuto > SPIN_MAX)) {
-                    sAuto = -1; /* (the move under way, the stick pushed: the player's own, or too long) */
+                } else if (sAuto > 0 && (!field || !*sOn || !rest || spinMoveButton(pad, 1) != sAutoButton)) {
+                    const s32 motion = marioGetPtr() != NULL ? marioGetPtr()->currMotionId : MARIO_MOTION_STAY;
+                    if (motion == (sAutoButton == PAD_BUTTON_B ? MARIO_MOTION_HAMMER_2 : MARIO_MOTION_ROLL)) {
+                        portDiscoverHintDone("stick_spin", sAutoButton != PAD_BUTTON_B); /* (done once: no hint more) */
+                    }
+                    sAuto = -1; /* (the move under way, or the stick pushed: the player's own) */
+                } else if (sAuto > 0 && ++sAuto > SPIN_MAX) {
+                    sAuto = 0; /* (too long with no move: a lesson that wasn't listening yet; again after the wait) */
                 }
                 sWait = 0;
             } else {
@@ -370,8 +442,26 @@ static void stickSpin(PADStatus* pads) {
             if (sAuto > 0 && how == 0) {
                 how = 2;
             }
-            /* the hint, low on the picture: from a third of a second of waiting until the move is under way */
-            if ((sAuto == 0 && sWait >= SPIN_HINT) || sAuto > 0) {
+            if (!field) {
+                sKeys = 0;
+            } else if (keysWentRound(pad) && sKeys == 0) {
+                sKeys = 1;
+            }
+            if (sKeys > 0) {
+                const unsigned int want = spinMoveButton(pad, 1);
+                if (want == 0 || ++sKeys > SPIN_MAX) {
+                    sKeys = 0; /* (the move under way, or its button let go) */
+                } else if (how == 0) {
+                    how = 3;
+                    sAutoButton = sAuto == 0 ? want : sAutoButton;
+                }
+            }
+            /* the hint, low on the picture: from a third of a second of waiting until the move is under way. Until the
+               move has started so once (each move its own, kept: discover.h), and always in a lesson, which can't be
+               left without it */
+            if (((sAuto == 0 && sWait >= SPIN_HINT) || sAuto > 0) &&
+                (marioGetPtr()->enableKeyMask != 0 ||
+                 !portDiscoverHintIsDone("stick_spin", sAutoButton != PAD_BUTTON_B))) {
                 portUiPostNotice("stick-spin", PORT_UI_AT_BOTTOM, PORT_UI_ENGLISH | PORT_UI_FIXED,
                                  sAutoButton == PAD_BUTTON_B ? "Keep holding {B}: the stick spins for you"
                                                              : "Keep holding {R}: the stick spins for you");
@@ -389,6 +479,7 @@ static void stickSpin(PADStatus* pads) {
             if (sWas[i] == 0) {
                 printf("[stick spin] player %d: turning (%s)\n", i + 1,
                        how == 1 ? "the binding"
+                       : how == 3 ? "keys gone round"
                        : sAutoButton == PAD_BUTTON_B ? "Hold to spin: B, the spin hammer"
                                                      : "Hold to spin: R, the tube");
                 fflush(stdout);

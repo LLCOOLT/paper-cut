@@ -5,3 +5,6 @@ Auto (off)
 
 Remake rooms turned off, to keep this device smooth: Settings, Graphics.
 이 기기가 부드럽게 돌도록 리메이크 방을 껐습니다: 설정, 그래픽.
+
+Remake look turned off: this device's graphics driver crashed on it. Change it to try again: Settings, Graphics.
+리메이크 모습을 껐습니다: 이 기기의 그래픽 드라이버가 충돌했습니다. 바꾸면 다시 시도합니다: 설정, 그래픽.

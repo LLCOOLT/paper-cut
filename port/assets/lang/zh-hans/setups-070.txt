@@ -45,8 +45,8 @@ Side jobs, mysteries, new badges, dress-up, trackers, helpers and the modes afte
 Archipelago and Remix, with helpers for a shuffled world.
 Archipelago 和重混，附带适合打乱世界的辅助。
 
-Bigger text, captions, wider timing, less flashing, and every helper.
-更大的文字、字幕、更宽松的时机、更少闪烁，以及所有辅助。
+Bigger text, captions, wider timing, less flashing, and every helper. Battles run a little slower (80%).
+更大的文字、字幕、更宽松的时机、更少闪烁，以及所有辅助。战斗会稍慢（80%）。
 
 A timer with load removal, and the races. Best on Classic.
 去除读取时间的计时器，以及竞速。最适合经典。

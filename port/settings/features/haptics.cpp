@@ -193,34 +193,15 @@ void tick(int pageOpen) {
     if (g == sSent[port] && want == sMask[port]) {
       continue;
     }
+    if (g != sSent[port]) {
+      // (said before the first thing sent to one just plugged in: dualsense_speaker.cpp's say)
+      std::printf("[pads] DualSense in port %d: its first report from the game (the triggers)\n", port + 1);
+      std::fflush(stdout);
+    }
     sendTriggers(g, want);
     sSent[port] = g;
     sMask[port] = want;
   }
-}
-
-// quitting, or the app put in the background (frames stop, so the tick can't
-// see the command end): every DualSense's triggers let go now, not left
-// resisting on the controller (the tick sends them again once frames run)
-int event(const void* sdlEvent) {
-  const SDL_Event* e = static_cast<const SDL_Event*>(sdlEvent);
-  switch (e->type) {
-  case SDL_EVENT_QUIT:
-  case SDL_EVENT_TERMINATING:
-  case SDL_EVENT_WILL_ENTER_BACKGROUND:
-  case SDL_EVENT_DID_ENTER_BACKGROUND:
-    for (int port = 0; port < PAD_CHANMAX; port++) {
-      SDL_Gamepad* g = gamepadFor(port);
-      if (isDualSense(g) && g == sSent[port] && sMask[port] != 0) {
-        sendTriggers(g, 0);
-        sMask[port] = 0;
-      }
-    }
-    break;
-  default:
-    break;
-  }
-  return 0; // (never the event's only reader)
 }
 
 const bool sAdded = [] {
@@ -233,8 +214,24 @@ const bool sAdded = [] {
                         0, "controller_haptics",
                         "haptics rumble vibration dualsense adaptive triggers action command guard superguard timing "
                         "gauge stick");
-  portSettingsAddOverlay(tick, event);
+  portSettingsAddOverlay(tick, nullptr);
   return true;
 }();
 
 } // namespace
+
+// quitting, or the app put in the background (frames stop, so the tick can't
+// see the command end): every DualSense's triggers let go now, not left
+// resisting on the controller (the tick sends them again once frames run)
+extern "C" void portHapticsLetGo(void) {
+  for (int port = 0; port < PAD_CHANMAX; port++) {
+    if (sSent[port] == nullptr || sMask[port] == 0) {
+      continue;
+    }
+    SDL_Gamepad* g = gamepadFor(port);
+    if (isDualSense(g) && g == sSent[port]) {
+      sendTriggers(g, 0);
+      sMask[port] = 0;
+    }
+  }
+}

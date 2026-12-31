@@ -58,8 +58,8 @@ Quizvragen uit de eigen data van het spel: A, B, X of Y als antwoord, tien vrage
 Draft five cards each from the same twelve, then best of five rounds.
 Kies elk vijf kaarten uit dezelfde twaalf, dan best of five.
 
-One card for everyone, played on your files: a square goes to whoever reaches it first.
-Eén kaart voor iedereen, gespeeld op je eigen bestanden: een vakje gaat naar wie het eerst haalt.
+One card for everyone: filled together in the adventure; each in their own game, a square goes to whoever reaches it first.
+Eén kaart voor iedereen: in het avontuur vul je hem samen; speelt ieder zijn eigen spel, dan gaat een vakje naar wie het eerst haalt.
 
 One of you commands the enemies: a boss rush where the bosses' moves are that player's picks.
 Een van jullie bestuurt de vijanden: een baasrace waarin die speler de acties van de bazen kiest.

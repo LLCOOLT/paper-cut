@@ -25,8 +25,8 @@ Zachowane strony: %d
 Game speed
 Szybkość gry
 
-Slower, for more time for the action commands: the game plays the same, only slower. Not while playing online (both games must keep the same pace) or fast-forwarding.
-Wolniej, by mieć więcej czasu na komendy akcji: gra działa tak samo, tylko wolniej. Nie podczas gry online (obie gry muszą trzymać to samo tempo) ani przyspieszenia.
+Slower, for more time for the action commands: the game plays the same, only slower. Not while playing online (both games must keep the same pace) or fast-forwarding. The frame rate counter reads lower too.
+Wolniej, by mieć więcej czasu na komendy akcji: gra działa tak samo, tylko wolniej. Nie podczas gry online (obie gry muszą trzymać to samo tempo) ani przyspieszenia. Licznik klatek też pokazuje wtedy mniej.
 
 100% (off)
 100% (wył.)

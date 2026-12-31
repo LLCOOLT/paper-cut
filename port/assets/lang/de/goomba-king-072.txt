@@ -1,0 +1,38 @@
+# The Goomba King, a Paper Mario 64 boss (0.7.2)
+
+Crowned No More
+Krone verloren
+
+Beat the Goomba King.
+Besiege den Gumba-König.
+
+That's the Goomba King, with his two sidekicks, Red and Blue Goomba.<p>I'm a Goomba too, and I never voted for him!<k>
+Das ist der Gumba-König mit seinen zwei Handlangern, Rotgumba und Blaugumba.<p>Ich bin auch ein Gumba, und ich habe ihn nie gewählt!<k>
+
+# (what a ROM without the game's language has only in English: his fight's names, Tattles and lines)
+Goomba King
+Gumba-König
+
+Red Goomba
+Rotgumba
+
+Blue Goomba
+Blaugumba
+
+That's the Goomba King, the boss of Red Goomba and Blue Goomba.<p>Max HP is {HP}, Attack is {ATK}, and Defense is {DEF}.<p>When he stomps, a Goomnut drops right on your head. He's big, but you're way tougher, so go knock that crown off!<k>
+Das ist der Gumba-König, der Chef von Rotgumba und Blaugumba.<p>Max. KP: {HP}, Angriff: {ATK}, Verteidigung: {DEF}.<p>Wenn er aufstampft, fällt dir eine Gumba-Nuss auf den Kopf. Er ist groß, aber du bist viel stärker, also runter mit der Krone!<k>
+
+That's Red Goomba, the big brother of the Goomba Bros.<p>Max HP is {HP}, Attack is {ATK}, and Defense is {DEF}.<p>He works for the Goomba King, and he headbonks like any other Goomba. No sweat!<k>
+Das ist Rotgumba, der ältere der Gumba-Brüder.<p>Max. KP: {HP}, Angriff: {ATK}, Verteidigung: {DEF}.<p>Er arbeitet für den Gumba-König und verteilt Kopfnüsse wie jeder andere Gumba. Ein Klacks!<k>
+
+That's Blue Goomba, Red Goomba's little brother.<p>Max HP is {HP}, Attack is {ATK}, and Defense is {DEF}.<p>He does whatever the Goomba King says. His headbonk is nothing special, so you've got this!<k>
+Das ist Blaugumba, der kleine Bruder von Rotgumba.<p>Max. KP: {HP}, Angriff: {ATK}, Verteidigung: {DEF}.<p>Er tut alles, was der Gumba-König sagt. Seine Kopfnuss ist nichts Besonderes, das schaffst du!<k>
+
+So you're here, Mario! The Goomba King will stomp you flat!<k>
+Da bist du ja, Mario! Der Gumba-König stampft dich platt!<k>
+
+Get him, King!<k>
+Schnapp ihn dir, König!<k>
+
+We're right behind you, King!<k>
+Wir stehen hinter dir, König!<k>

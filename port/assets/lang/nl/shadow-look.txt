@@ -1,0 +1,20 @@
+# Shadow, Doopliss's reward look (port/src/aurora/wardrobe_aurora.c, wardrobe_looks_aurora.c, port/src/common/gold_look_pc.c): an English line, then its translation, then a blank line.
+
+Shadow
+Schaduw
+
+Earned by beating Doopliss in chapter 4.
+Verdiend door Doopliss te verslaan in hoofdstuk 4.
+
+A shadow, everywhere: the look chapter 4 left Mario with.
+Een schaduw, overal: zo zag Mario eruit in hoofdstuk 4.
+
+Your reward for beating Doopliss: the shadow look.
+Je beloning voor het verslaan van Doopliss: de schaduwlook.
+
+Shadow unlocked: wear it from the Wardrobe.
+Schaduw ontgrendeld: draag hem via de Kledingkast.
+
+Worn, but Shadow isn't unlocked on this file yet.
+Gedragen, maar Schaduw is in dit bestand nog niet ontgrendeld.
+

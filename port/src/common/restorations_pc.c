@@ -8,6 +8,7 @@
 #include "driver/msgdrv.h"
 #include "driver/npcdrv.h"
 #include "port/luigi.h"
+#include "port/shown_text.h"
 #include "evt/evt_cmd.h"
 #include "evt/evt_nannpc.h"
 #include "manager/evtmgr_cmd.h"
@@ -98,7 +99,7 @@ void portRestoreCreditNpc(const char** model, const char** anim) {
 }
 
 #if VERSION > VERSION_JP
-static int sPosePending; /* the setting changed: the Boo already in the room still has the other model */
+static int sPosePending PORT_STATE_DATA; /* the setting changed: the Boo already in the room still has the other model */
 
 /* The Boo in the room now (the tribe's NPCs) given the model the setting wants, in place: the pose
  * swapped as npcRecoveryFiledNpc re-creates one after a battle (its turn and facing kept), her animation
@@ -161,7 +162,8 @@ static void bunnyRepose(NpcTribeInfo* tribe, int on) {
 void portRestorationsApply(void) {
 #if VERSION > VERSION_JP
     static NpcTribeInfo* sBunny;
-    static int sSearched, sWas = -1;
+    static int sSearched;
+    static int sWas PORT_STATE_DATA = -1; /* (with the tribes' table, over a state) */
     const int on = portRestoreOn(PORT_RESTORE_BUNNY_BOO);
     if (!sSearched) {
         NpcTribeInfo* t;
@@ -203,16 +205,18 @@ void portRestorationsApply(void) {
 /* --- Doopliss's name ------------------------------------------------------------- */
 
 int portEvtNameAnswer(struct EventEntry* event, int isFirstCall) {
-    EvtWord answer = evtGetValue(event, event->args[0]);
+    const EvtWord typed = evtGetValue(event, event->args[0]);
+    EvtWord answer = evtGetValue(event, event->args[1]);
+    const char* pack = NULL;
     (void)isFirstCall;
 #ifdef PORT_MODS
-    {
-        const char* pack = portModMsgSearch("pc_doopliss_name", language_dir[gp->language]);
-        if (pack != NULL && pack[0] != '\0') {
-            answer = (EvtWord)pack;
-        }
-    }
+    pack = portModMsgSearch("pc_doopliss_name", language_dir[gp->language]);
 #endif
-    evtSetValue(event, event->args[1], answer);
+    if (portTypedAnswerIs((const char*)typed, (const char*)answer, msgSearch("btl_un_rampell"), pack)) {
+        answer = typed;
+    } else if (pack != NULL && pack[0] != '\0') {
+        answer = (EvtWord)pack;
+    }
+    evtSetValue(event, event->args[2], answer);
     return EVT_RETURN_DONE;
 }

@@ -372,6 +372,9 @@ tylko w terenie lub w walce
 not while the memory card is in use
 nie podczas używania karty pamięci
 
+not while a window is open
+nie przy otwartym oknie
+
 not while a chapter from chapter select is played
 nie podczas gry w rozdział z wyboru rozdziałów
 
@@ -632,3 +635,12 @@ Nazwy z dekompilacji (include/evt/evt_story.h); najedź na jedną, aby zobaczyć
 
 Set
 Ustaw
+
+Can't read the game
+Nie można odczytać gry
+
+Is its card, drive or network folder still connected?
+Czy karta, dysk lub folder sieciowy są nadal podłączone?
+
+where the game stood still for a while
+gdzie gra na chwilę stanęła

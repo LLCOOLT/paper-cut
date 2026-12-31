@@ -63,8 +63,8 @@ Contadores de Piezas Estrella y Soles, pistas de monedas, descripciones gratis y
 Second player on, duo moves, the team bonus and gentler battles.
 Segundo jugador activado, ataques a dúo, bonus de equipo y combates más suaves.
 
-Retry on Game Over, bigger text, captions, wider timing, less flashing and shake.
-Reintentar tras Game Over, texto más grande, subtítulos, más margen, menos destellos y temblores.
+Retry on Game Over, bigger text, captions, wider timing, less flashing and shake. Battles run a little slower (80%).
+Reintentar tras Game Over, texto más grande, subtítulos, más margen, menos destellos y temblores. Los combates van algo más lentos (80 %).
 
 Your linked Paper Mario 64's partners, enemies, bosses, badges, recipes, music and sounds.
 Los compañeros, enemigos, jefes, medallas, recetas, música y sonidos de tu Paper Mario 64 vinculado.

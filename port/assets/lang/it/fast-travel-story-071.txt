@@ -10,3 +10,6 @@ Non ancora: esci prima dalla porta.
 
 Not yet: a story scene waits in this room. Walk on first.
 Non ancora: una scena della storia aspetta in questa stanza. Prima prosegui a piedi.
+
+Not yet: a match is booked. Go with the guard.
+Non ancora: c'è un incontro prenotato. Segui la guardia.

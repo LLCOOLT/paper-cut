@@ -63,8 +63,8 @@ Contatori di Scheggiastelle e Soli Custodi, suggerimenti sulle monete, Enciclope
 Second player on, duo moves, the team bonus and gentler battles.
 Secondo giocatore attivo, attacchi in coppia, bonus di squadra e battaglie più gentili.
 
-Retry on Game Over, bigger text, captions, wider timing, less flashing and shake.
-Riprova dopo il Game Over, testo più grande, sottotitoli, tempi più larghi, meno lampi e scosse.
+Retry on Game Over, bigger text, captions, wider timing, less flashing and shake. Battles run a little slower (80%).
+Riprova dopo il Game Over, testo più grande, sottotitoli, tempi più larghi, meno lampi e scosse. Le battaglie sono un po' più lente (80%).
 
 Your linked Paper Mario 64's partners, enemies, bosses, badges, recipes, music and sounds.
 Compagni, nemici, boss, tessere, ricette, musica e suoni del tuo Paper Mario 64 collegato.

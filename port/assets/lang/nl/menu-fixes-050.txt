@@ -372,6 +372,9 @@ alleen in het veld of een gevecht
 not while the memory card is in use
 niet terwijl de geheugenkaart in gebruik is
 
+not while a window is open
+niet terwijl er een venster open is
+
 not while a chapter from chapter select is played
 niet terwijl een hoofdstuk uit hoofdstukkeuze gespeeld wordt
 
@@ -632,3 +635,12 @@ Namen uit de decomp (include/evt/evt_story.h); ga erop staan voor de opmerking.
 
 Set
 Instellen
+
+Can't read the game
+Het spel is niet te lezen
+
+Is its card, drive or network folder still connected?
+Is de kaart, schijf of netwerkmap nog verbonden?
+
+where the game stood still for a while
+waar het spel een tijdje stilstond

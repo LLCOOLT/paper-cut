@@ -3,8 +3,8 @@
 Day and night
 Dag en nacht
 
-Outdoor places get morning, sunset and starry night. Real time follows your clock; Cycle runs a day in the Day length. Only the look: indoors, battles and the story's own lighting stay as they are.
-Buitenplekken krijgen ochtend, zonsondergang en een sterrennacht. Echte tijd volgt je klok; Cyclus laat een dag zo lang duren als de Daglengte. Alleen het uiterlijk: binnen, gevechten en het eigen licht van het verhaal blijven zoals ze zijn.
+Outdoor places get morning, sunset and starry night; houses and battles get a softer light to match. Real time follows your clock; Cycle runs a day in the Day length. Only the look: places with their own time of day keep it.
+Buitenplekken krijgen ochtend, zonsondergang en een sterrennacht; huizen en gevechten krijgen er zachter licht bij. Echte tijd volgt je klok; Cyclus laat een dag zo lang duren als de Daglengte. Alleen het uiterlijk: plekken met een eigen tijd van de dag houden die.
 
 Real time
 Echte tijd
@@ -32,3 +32,9 @@ Hoe lang één dag duurt met de Cyclus van Dag en nacht, van zonsopgang tot zons
 
 Time of day
 Tijd van de dag
+
+Safe graphics is on, so this stays off. Turn Safe graphics off, then start the game again.
+Veilige graphics staat aan, dus dit blijft uit. Zet Veilige graphics uit en start het spel opnieuw.
+
+This device's graphics driver can't draw it, so it stays off.
+De grafische driver van dit apparaat kan dit niet tekenen, dus het blijft uit.

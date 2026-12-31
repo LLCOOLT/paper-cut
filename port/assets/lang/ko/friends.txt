@@ -63,6 +63,9 @@ They asked you: {A} says yes.
 Asked. It's done once they say yes too.
 요청했습니다. 상대도 수락하면 완료됩니다.
 
+Asked: they see it once your menu is closed. It's done once they say yes too.
+요청했습니다. 메뉴를 닫으면 상대에게 표시됩니다. 상대도 수락하면 완료됩니다.
+
 You're friends: play together from Friends, with no code.
 친구입니다. 친구 메뉴에서 코드 없이 함께 플레이하세요.
 

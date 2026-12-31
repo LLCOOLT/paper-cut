@@ -11,6 +11,7 @@
  * the game's own where it has none. An image not made yet (Preparing skipped:
  * $TTYD_ART=lazy) is made at its first use. */
 #include "port/art_recipe.h"
+#include "port/aurora_pc.h"
 #include "port/file_write.h"
 #include "port/hd_textures.h"
 
@@ -275,10 +276,23 @@ static void collect(void) {
     }
 }
 
+/* tests: $TTYD_ART_SLOW=<ms>, each picture that much slower, as on a busy disk */
+static void testSlow(void) {
+    static int sMs = -1;
+    if (sMs < 0) {
+        const char* v = SDL_getenv("TTYD_ART_SLOW");
+        sMs = v != NULL ? SDL_atoi(v) : 0;
+    }
+    if (sMs > 0) {
+        SDL_Delay((Uint32)sMs);
+    }
+}
+
 void portArtPrepare(const char* userPath) {
     const char* mode = SDL_getenv("TTYD_ART");
     const Uint64 start = SDL_GetTicks();
     int i, made = 0, kept = 0, failed = 0, other = 0, reported = -1;
+    int from = -1; /* the picture after the first that had to be made: from there on the window says so */
     const int report = SDL_getenv("TTYD_PREPARE") != NULL;
     gameId();
     if (userPath != NULL && userPath[0]) {
@@ -301,6 +315,12 @@ void portArtPrepare(const char* userPath) {
     }
     for (i = 0; i < sCount; i++) {
         const int cached = sImages[i].state == 0 && fromCache(&sImages[i]);
+        if (from >= 0) {
+            /* (hundreds at a first start: port/aurora_pc.h. None while they all come from the cache, however slowly, nor
+               for those this disc hasn't: "Only the first time." would stand there at every start) */
+            portPreparingWork(i - from, sCount - from);
+        }
+        testSlow();
         if (report && i * 20 / sCount != reported) {
             /* RecompLauncher's setup step (--prepare, main_aurora.c): a progress line each 5% */
             reported = i * 20 / sCount;
@@ -315,8 +335,14 @@ void portArtPrepare(const char* userPath) {
         }
         kept += cached;
         made += !cached && sImages[i].state == 1;
+        if (from < 0 && made > 0) {
+            from = i + 1;
+        }
         failed += sImages[i].state == 2;
         other += sImages[i].state == 3;
+    }
+    if (from >= 0) {
+        portPreparingWork(sCount - from, sCount - from);
     }
     portArtDiscClose(sDisc);
     sDisc = NULL;

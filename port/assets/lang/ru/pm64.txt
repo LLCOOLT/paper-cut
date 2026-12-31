@@ -97,3 +97,6 @@ Pixls are on in one game only: every player needs their own Super Paper Mario di
 
 Paper Mario 64 partners or Pixls differ between players: every player needs the same linked games on or off.
 Напарники из Paper Mario 64 или пикслы отличаются у игроков: у всех должны быть включены или выключены одни и те же связанные игры.
+
+Paper Mario 64 partners: changed once the session is over.
+Напарники Paper Mario 64: изменится после окончания сессии.

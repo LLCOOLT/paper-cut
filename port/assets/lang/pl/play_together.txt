@@ -170,3 +170,6 @@ Folder synchronizacji jest niedostępny: wybierz go ponownie (Ustawienia, Zapisy
 
 The sync folder has a newer save from another device: this one waits. Start the game again to choose which to keep.
 Folder synchronizacji ma nowszy zapis z innego urządzenia: ten czeka. Uruchom grę ponownie, by wybrać, który zachować.
+
+A save in the sync folder isn't all there yet (still syncing?): it's left until the next start.
+Zapis w folderze synchronizacji nie jest jeszcze kompletny (wciąż się synchronizuje?): zostaje do następnego uruchomienia.

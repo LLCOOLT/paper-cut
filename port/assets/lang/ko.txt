@@ -602,8 +602,8 @@ Multiplies the Star Points each battle gives (still at most 100 at once).
 Star Piece and Shine Sprite tracker
 Star Pieces과(와) Shine Sprites 트래커
 
-How many of this map's Star Pieces and Shine Sprites you've found, in the corner you pick.
-이 맵의 Star Pieces과(와) Shine Sprites을(를) 몇 개 찾았는지 선택한 모서리에 표시합니다.
+How many of this map's Star Pieces and Shine Sprites you've found, in the corner you pick. It shows with the status bar.
+이 맵의 Star Pieces과(와) Shine Sprites을(를) 몇 개 찾았는지 선택한 모서리에 표시합니다. 상태 표시줄과 함께 나타납니다.
 
 On this map
 이 맵에서
@@ -680,8 +680,8 @@ Waits for the screen before showing each frame: no tearing, slightly more input 
 A blurred copy of the picture instead of black bars beside it.
 검은 막대 대신 흐리게 처리한 그림을 옆에 표시합니다.
 
-How sharp the 3D picture is: higher is crisper but works the graphics card harder. Auto matches the window.
-3D 화면의 선명도: 높을수록 또렷하지만 그래픽 카드 부담이 커집니다. 자동은 창에 맞춥니다.
+How sharp the 3D picture is: higher is crisper but works the graphics card harder. Auto matches the window (less on phones and tablets).
+3D 화면의 선명도: 높을수록 또렷하지만 그래픽 카드 부담이 커집니다. 자동은 창에 맞춥니다(휴대폰과 태블릿에서는 더 낮게).
 
 The game's textures up close: smooth, as the game draws them, or sharp pixels.
 가까이 본 게임의 텍스처: 게임이 그리는 대로 부드럽게, 또는 선명한 픽셀로.

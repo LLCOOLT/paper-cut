@@ -114,9 +114,6 @@ tricks.txt in the user folder: a line each, name|map|entrance|story|x y z.
 Warp in the field, with a file loaded.
 ファイルをロードして、フィールドでワープしてください。
 
-Not during a replay or online co-op.
-リプレイ中やオンライン協力プレイ中はできません。
-
 Not while a mode runs.
 モードの最中はできません。
 
@@ -185,6 +182,12 @@ The chapter's story again with this file's Mario. It begins once the menu is clo
 
 The chapter begins once the menu is closed.
 メニューを閉じるとチャプターが始まります。
+
+Not in the Pit: leave it first.
+ダンジョンの中ではできません。先に外に出てください。
+
+Not as the boat: go ashore first.
+船のままではできません。先に陸に上がってください。
 
 Not indoors: step outside first.
 屋内ではできません。先に外に出てください。

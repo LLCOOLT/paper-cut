@@ -149,3 +149,6 @@ Mods: wie je mods en pakketten maakte, met hun afbeeldingen en manieren om meer 
 
 Each save keeps which mods were on, and its card warns when one is missing.
 Elke opslag onthoudt welke mods aan stonden, en zijn kaart waarschuwt als er een ontbreekt.
+
+%s is a game, not a mod. Link it in Games and mods > Your games.
+%s is een spel, geen mod. Koppel het bij Spellen en mods > Jouw spellen.

@@ -32,6 +32,7 @@
 #include "port/battle_aids.h"
 #include "port/file_in_play.h"
 #include "port/lua_mods.h"
+#include "port/field_windows.h"
 #include "port/mode_holds.h"
 #include "port/playmodes.h"
 #include "port/replay.h"
@@ -41,6 +42,7 @@
 #include "port/versus.h"
 #include "port/dungeon_master.h"
 #include "port/directors_cut.h"
+#include "port/remake_icons.h"
 #include "port/ac_cue.h"
 #include "port/toggles.h"
 #include "port/practice_states.h"
@@ -140,6 +142,9 @@ static Slot sSlots[PORT_SAVE_STATE_ALL]; /* the player's, the retry slot, then t
 static int sQuiet; /* the retry slot's saves: no message on screen */
 static int sDone;  /* the last save or load went through (the practice library's are told: practice_states.h) */
 static int sRequestSlot = -1;
+/* a room's retry point waiting for the window that holds the field to close (its lock would be in it): apart from
+ * sRequestSlot, so what the player asks for meanwhile is answered and doesn't take its place */
+static int sRetryWaits;
 static int sRequestLoad;
 static char sStatus[256];
 static char sStatusEnglish[256]; /* the same in English (the game's font where it can't show the menu language) */
@@ -353,6 +358,44 @@ static int regions(Region* out, int max, size_t heapSize) {
     return n;
 }
 
+/* p is in one of those regions (port/include/port/snapheap.h). The launcher's stage decodes a model before there is a
+ * game: none of it is the game's then */
+int portSnapOwns(const void* p) {
+    const char* const at = (const char*)p;
+    void* heap;
+    size_t heapNow;
+    int i;
+#define IN(lo, size) (at >= (const char*)(lo) && at < (const char*)(lo) + (size))
+    if (p == NULL || OSBaseAddress == 0) {
+        return 0;
+    }
+    if (IN((void*)OSBaseAddress, OSGetPhysicalMemSize())) {
+        return 1;
+    }
+    portSnapHeapExtent(&heap, &heapNow);
+    if (IN(heap, heapNow) || IN(&sSnapDataStart, &sSnapDataEnd - &sSnapDataStart) ||
+        IN(&sSnapBssStart, &sSnapBssEnd - &sSnapBssStart)) {
+        return 1;
+    }
+#if !defined(_WIN32)
+    for (i = 0; i < 4; i++) {
+        char* lo;
+        const size_t size = portCompanionBlock(i, &lo);
+        if (size > 0 && IN(lo, size)) {
+            return 1;
+        }
+    }
+#endif
+    for (i = 0; i < portRelStaticCount; i++) {
+        const PortRelStatic* r = &portRelStaticTable[i];
+        if (IN(r->dataStart, r->dataEnd - r->dataStart) || IN(r->bssStart, r->bssEnd - r->bssStart)) {
+            return 1;
+        }
+    }
+    return ARGetStorageAddress() != NULL && IN(ARGetStorageAddress(), ARGetSize());
+#undef IN
+}
+
 extern DVDEntry* dvdq; /* dvdmgr.c: its queue */
 
 int portSnapDiscBusy(void) {
@@ -416,6 +459,8 @@ void portSnapMetaPut(const PortSnapMeta* m) {
     /* what lives outside the state but follows the game's: put back to match it */
     portDmStateLoaded();         /* the dungeon master's turn (its held call, options) */
     portDirectorsCutStateLoaded(); /* the item table as the setting says */
+    portRemakeIconPicksStateLoaded(); /* and its icons as the remake's set is */
+    portApNativeStateLoaded();   /* a seed's costs and items, its session over */
     portAcCueStateLoaded();      /* the battle units the cue follows */
     portPageTurnStateLoaded();   /* a page turned leaving a room */
     portMemberSceneHoldSet(&m->sceneHold); /* a partner's joining scene: who stands in the place */
@@ -505,8 +550,19 @@ static int apRefused(const char** why) {
     return 0;
 }
 
+/* A state of the player's made while a window of the port's holds the field (port/include/port/field_windows.h): it would
+ * bring the lock back without the window. Only as one is made, and not a mode's own: a load under a window is harmless,
+ * and a trial starts from a free field (its own test) */
+static int windowRefused(int kind, const char** why) {
+    if (kind == PORT_STATE_PLAYER && portFieldWindowHolds()) {
+        *why = "not while a window is open";
+        return 1;
+    }
+    return 0;
+}
+
 int portSnapAllowed(int restore, int kind, const char** why) {
-    if (restore && apRefused(why)) {
+    if (restore ? apRefused(why) : windowRefused(kind, why)) {
         return 0;
     }
     return allowed(why, restore, kind);
@@ -967,6 +1023,19 @@ void portSaveStateRequest(int slot, int load) {
     }
     sRequestSlot = slot;
     sRequestLoad = load;
+    if (slot == PORT_SAVE_STATE_RETRY || load) {
+        sRetryWaits = 0; /* (a newer point, or another place altogether) */
+    }
+}
+
+/* a retry point that waited: taken as soon as the field is free, in the room it was asked in */
+static void retryWaits(void) {
+    if (portModeHeld() || portStateSyncOn() || portStateSyncHostWorld() ||
+        (seqGetSeq() != SEQ_GAME && seqGetSeq() != SEQ_BATTLE)) {
+        sRetryWaits = 0; /* (a mode's, another player's or no room: portRetryPoint makes none there, and the next room its own) */
+    } else if (sRequestSlot < 0 && seqGetSeq() == SEQ_GAME && !portFieldWindowHolds()) {
+        portSaveStateRequest(PORT_SAVE_STATE_RETRY, 0);
+    }
 }
 
 void portSaveStateFrame(void) {
@@ -995,6 +1064,9 @@ void portSaveStateFrame(void) {
             portSaveStateRequest(0, 1);
         }
     }
+    if (sRetryWaits) {
+        retryWaits();
+    }
     slot = sRequestSlot;
     if (slot < 0) {
         return;
@@ -1012,10 +1084,15 @@ void portSaveStateFrame(void) {
         return; /* the last save's copy still being packed (some tenths of a second at most): never two at once */
     }
     sRequestSlot = -1;
+    if (!sRequestLoad && slot == PORT_SAVE_STATE_RETRY && seqGetSeq() == SEQ_GAME && portFieldWindowHolds()) {
+        sRetryWaits = 1;
+        sDone = 0;
+        return;
+    }
     /* (the time trials' own slots are quiet too: their start and Try again say nothing over the course) */
     sQuiet = (slot == PORT_SAVE_STATE_RETRY && !sRequestLoad) || slot >= PORT_SAVE_STATE_COURSE;
     sDone = 0;
-    if ((sRequestLoad && apRefused(&why)) ||
+    if ((sRequestLoad ? apRefused(&why) : windowRefused(kindOf(slot), &why)) ||
         !allowed(&why, sRequestLoad && (slot == PORT_SAVE_STATE_RETRY || slot == PORT_SAVE_STATE_COURSE_BEFORE),
                  kindOf(slot)) ||
         (sRequestLoad && !portSaveStateFits(slot, &why))) {

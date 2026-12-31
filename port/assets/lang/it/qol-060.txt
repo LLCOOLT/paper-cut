@@ -121,8 +121,8 @@ Dove va la storia, gli incarichi non ancora risolti e le tue puntine della mappa
 Shared storage
 Deposito condiviso
 
-Gives every save file one item storage: what one file stores, another can take out. Changes saves; not online or in replays.
-Dà a tutti i salvataggi un solo deposito degli oggetti: ciò che un file deposita, un altro può ritirarlo. Modifica i salvataggi; non online né nei replay.
+Gives every save file one item storage: what one file stores, another can take out. Changes saves; not online or in replays. Each device has its own: with the same saves on two of them, an item can be there twice.
+Dà a tutti i salvataggi un solo deposito degli oggetti: ciò che un file deposita, un altro può ritirarlo. Modifica i salvataggi; non online né nei replay. Ogni dispositivo ha il suo: con gli stessi salvataggi su due, un oggetto può esserci due volte.
 
 %s  Chapter %d, level %d
 %s  Capitolo %d, livello %d

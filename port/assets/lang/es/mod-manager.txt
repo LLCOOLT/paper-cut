@@ -302,3 +302,6 @@ Replaced %s (the old one is in mods_old).
 
 A language pack for Paper Cut's own menus.
 Un paquete de idioma para los menús de Paper Cut.
+
+Which mods are on can't be read: another program holds mods.txt. Close it and try again, or start with every mod off this time.
+No se puede leer qué mods están activados: otro programa tiene ocupado mods.txt. Ciérralo y vuelve a intentarlo, o empieza esta vez con todos los mods desactivados.

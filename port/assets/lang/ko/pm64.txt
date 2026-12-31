@@ -97,3 +97,6 @@ Pixls are on in one game only: every player needs their own Super Paper Mario di
 
 Paper Mario 64 partners or Pixls differ between players: every player needs the same linked games on or off.
 페이퍼 마리오 64 동료 또는 픽셀 설정이 플레이어마다 다릅니다. 모든 플레이어가 동일한 연결 게임을 켜거나 꺼야 합니다.
+
+Paper Mario 64 partners: changed once the session is over.
+Paper Mario 64 동료: 세션이 끝난 뒤 바뀝니다.

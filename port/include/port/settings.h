@@ -91,6 +91,12 @@ int portSteamDeck(void);
 int portSettingsPeek(const char* userPath, const char* key, int def);
 /* Applies the settings as they are now, then writes settings.txt. */
 void portSettingsSave(void);
+/* The player's settings as settings.txt has them or, where it couldn't be written, is to have them: its lines (SDL_free
+ * it). NULL: not known now. *held: settings.txt is left alone for now (portSettingsHoldSavesFor), and what is changed
+ * meanwhile isn't kept: in a replay or a shared battle the values in memory are another's, and the lines are the file's */
+char* portSettingsText(int* held);
+/* 1: settings.txt has them as they are in memory (for what may go only once it does) */
+int portSettingsSaved(void);
 void portSettingsApply(void);
 /* a remake room's cover: draws don't wait for their pipelines while held (1), as the settings say again after (0) */
 void portDrawsBlockingHold(int hold);
@@ -104,10 +110,12 @@ void portDrawsWaitEnd(void);
  * tenth of a second, spent at once on a cold cache), past it it is skipped as one that doesn't: a picture kept for
  * good is taken again the next frame until it is whole. 1 off Aurora. */
 int portDrawsWaitWhole(void);
-/* iCloud Drive save sync: once a frame (pushes the card's changes), and when
- * the app goes to the background or quits (wait: until done). */
+/* Save sync (port/include/port/cloud.h): once a frame (pushes the card's changes, a look every 2 s), and at once
+ * (wait: until done). */
 void portSettingsCloudTick(void);
 void portSettingsCloudPush(int wait);
+/* the app put away or closing: what the card got since the last look, unless it is being written just now */
+void portSettingsCloudLast(int wait);
 /* the saves of another release's disc (its game ID) brought now, before its program starts: only while that card isn't
  * in use, which this program's own is once the game runs */
 void portSettingsCloudPull(const char* gameId);
@@ -208,8 +216,15 @@ void portSettingsSetForRun(const char* key, const char* value);
 void portSettingsHoldSaves(int hold);
 /* The same, by holder: settings.txt is left alone while any holder holds it (a shared battle's end no longer
  * lets a replay's or the device check's for-the-run values be written as the player's) */
-enum { PORT_HOLD_SAVES_ANY = 1, PORT_HOLD_SAVES_REPLAY = 2, PORT_HOLD_SAVES_BATTLE = 4, PORT_HOLD_SAVES_DEVICE = 8 };
+enum { PORT_HOLD_SAVES_ANY = 1, PORT_HOLD_SAVES_REPLAY = 2, PORT_HOLD_SAVES_BATTLE = 4, PORT_HOLD_SAVES_DEVICE = 8,
+       PORT_HOLD_SAVES_UNREAD = 16 /* (settings.txt is there and couldn't be read at the start) */ };
 void portSettingsHoldSavesFor(int who, int hold);
+/* These settings alone (declared ones) put into settings.txt as they are now, held or not, the rest of a held file as it
+ * is: for a run about to end whatever holds it (the graphics gone). 0: not written (the file couldn't be read) */
+int portSettingsSaveThrough(const char* const* keys, int count);
+/* ... these alone also when nothing holds it, and none of them applied: for another thread than the game's, which may be
+ * stuck in the very call that applying one makes (the freeze watch's, before it ends the program) */
+int portSettingsSaveKeys(const char* const* keys, int count);
 /* settings.txt's look for changes at the next frame instead of up to a second later (a page or menu closed) */
 void portSettingsSaveSoon(void);
 /* The backend's fixed fields one by one ("sync what matters" online's shared
@@ -226,6 +241,8 @@ int portSettingsExtraHeld(const char* key);
  * settings.txt keeps the player's (the first hold's) until the player changes it themselves, which makes
  * their new value the one saved (as portSettingsSetForRun's fixed fields) */
 void portSettingsExtraHoldRun(const char* key, int value);
+/* a DualSense's triggers let go (haptics.cpp): the app put away or closing, when no frame comes to do it */
+void portHapticsLetGo(void);
 /* settings.txt written now if anything in it would change (a value set without a save; checked once a second,
  * and when the app goes to the background or quits): 1 when it was written */
 int portSettingsSaveIfChanged(void);

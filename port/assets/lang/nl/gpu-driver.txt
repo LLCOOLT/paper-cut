@@ -163,3 +163,6 @@ Drivers ophalen...
 
 A GPU driver package (a .zip with meta.json, such as Turnip) instead of your device's own, for Adreno GPUs, as emulators load one: Import... one you downloaded, or Get drivers... from community projects on GitHub. At your own risk: if it stops the game, the next start goes back to your device's driver and tells you. From the next start.
 Een GPU-driverpakket (een .zip met meta.json, zoals Turnip) in plaats van dat van je apparaat, voor Adreno-GPU's, zoals emulators er een laden: importeer er een die je hebt gedownload, of haal er een op uit communityprojecten op GitHub. Op eigen risico: als het de game stopt, gaat de volgende start terug naar de driver van je apparaat en zegt het je. Vanaf de volgende start.
+
+Paper Cut couldn't write to its own storage, so the GPU driver "%s" wasn't loaded this time (it is only loaded when a failed start can be noticed). Your device's own driver is used. Free some space and start again.
+Paper Cut kon niet naar zijn eigen opslag schrijven, dus is de GPU-driver "%s" deze keer niet geladen (hij wordt alleen geladen als een mislukte start opgemerkt kan worden). De driver van je apparaat wordt gebruikt. Maak wat ruimte vrij en start opnieuw.

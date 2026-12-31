@@ -14,6 +14,8 @@ void portSpeedControl(int down);
 void portSpeedToggle(void);
 /* The game runs faster than real time this frame. */
 int portSpeedActive(void);
+/* 1 while the clock runs at a skipped scene's speed (port/scene_skip.h): it goes on a field a frame (vi_aurora.c) */
+int portSpeedSkipping(void);
 /* Once per game frame (vi_aurora.c): the speed for the next one. */
 void portSpeedFrame(void);
 /* Slow speed (Accessibility): the game's pace this frame, 50-100 %; 100

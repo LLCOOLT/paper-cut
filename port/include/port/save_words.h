@@ -3,7 +3,9 @@
  * GlobalWork past what the game uses, in one table, so two features never share one.
  *
  * The game names GSWs up to 1474 and GSWFs up to 5666 (include/evt/evt_story.h); the words below are past
- * those, or (Archipelago) where the TTYD AP mod has always kept them. A feature takes its words from here
+ * those, or (Archipelago) where the TTYD AP mod has always kept them, and AP_GIVEN and AP_COPIED in two long gaps
+ * between the game's own (online_share.h's FREE: no script of the game's touches them, online_share.py --check). A
+ * feature takes its words from here
  * (PORT_<KIND>_<NAME>_FIRST/_LAST), and asserts its own layout fits (_Static_assert / static_assert).
  * Chapter select's end puts the file's words back as they were: a range for something Mario keeps (a prize, a rank, a
  * record) goes into chapters_aurora.c's kPortWordsStay or kPortFlagsStay as well.
@@ -15,11 +17,14 @@
  *
  * X(kind, name, first, last, what): inclusive; kind GSW, GSWF, LSW or LSWF. Keep it sorted by kind and first. */
 #define PORT_SAVE_WORDS(X)                                                                                   \
+    X(GSW, AP_GIVEN, 150, 288, "Archipelago: the places (a bit each, by location id) whose item, this slot's own, the game gave on this file") \
+    X(GSW, AP_COPIED, 310, 448, "Archipelago: the places still to be found whose item, this slot's own, came from the server on this file") \
     X(GSW, PLAYER_TROUBLE, 1476, 1549, "Player Troubles: the one taken, its progress, the 26 paid for (0.6.0)")  \
     X(GSW, WRAPPED, 1550, 1687, "Your TTYD Wrapped: Game Overs, partners, boss tries, badges worn (wrapped.h)") \
     X(GSW, TROUBLES_MORE, 1688, 1691, "Several Troubles at once: who holds the working flags now, the three held (troubles_more.h)") \
     X(GSW, LUIGI_CHALLENGE, 1692, 1694, "Luigi's challenge: the BP it added, BP added and since traded away, on for this file (luigi_challenge.h, 0.7.1)") \
     X(GSW, AP_DIRTY, 1696, 1696, "Archipelago: AP mod's dirty bits (0x10 replay items; 0x40 built-in start stats)") \
+    X(GSW, FILE_PAY, 1697, 1699, "one-time rewards counted on the device: the mark of the last payment this file got, 12 bits a kind (file_pay_aurora.c)") \
     X(GSW, AP_LOCATIONS, 1700, 1789, "Archipelago: the AP mod's location checks (troubles, presents)")        \
     X(GSW, AP_RECEIVED, 1792, 1795, "Archipelago: the received items' index (u32)")                           \
     X(GSW, AP_COUNTERS, 1801, 1805, "Archipelago: items ever received, counted (5 kinds)")                    \
@@ -36,7 +41,7 @@
     X(GSW, MEMBERS, 2020, 2020, "standalone members layout version (0 before, 1 first migration, 2, 3 own pages, 4 Luigi's partners as members; members.h)") \
     X(GSW, PCAP_RECEIVED, 2021, 2022, "Paper Cut's own Archipelago world: the slot's items given on this file (u16; its own, not the TTYD slot's AP_RECEIVED)") \
     X(GSW, ALONE, 2023, 2023, "Mario alone: b0 the partner rests, none follows or fights (alone.h, 0.7.0)") \
-    X(GSW, PM64_BOSSES, 2024, 2025, "PM64 bosses: each fight beaten on this file (11: 2024 b0..7, 2025 b0..2)") \
+    X(GSW, PM64_BOSSES, 2024, 2025, "PM64 bosses: each fight beaten on this file (12: 2024 b0..7, 2025 b0..3)") \
     X(GSW, PM64_HAVEN, 2026, 2026, "PM64 Star Haven room: its arrival scene seen (b0; the Lab pm64_integration)") \
     X(GSW, PM64_GIFT, 2027, 2029, "PM64 save's badges: each given in Rowf's parcel (badge index i: 2027 + i / 8, bit i % 8)") \
     X(GSW, KEELHAUL, 2030, 2030, "remake maps: Keelhaul Key's jump stands switch")                            \
@@ -55,8 +60,11 @@
     X(GSWF, CLUE_NOTEBOOK, 5900, 5963, "the clue notebook: each clue read on this file (5900 + its index; clue_notebook.h)") \
     X(GSWF, AP_SLOT, 5964, 5996, "Archipelago: the slot this file plays (its room's seed and slot, hashed: 32 flags), then b32 the player said it isn't that slot's (ap_native.h, 0.7.1)") \
     X(GSWF, AP_LOCATIONS, 6002, 6456, "Archipelago: the AP mod's location checks (recipes 6400..6456)")      \
+    X(GSWF, RANDO_DAZZLE, 6470, 6484, "randomizer: which of Dazzle's fifteen rewards this file took (6470 + n; GSW 1726 counts them; rando_pool.h, 0.7.2)") \
+    X(GSWF, AP_PLACES, 6485, 6499, "Archipelago: places the AP mod counts on a counter they share, each found (ap_place_flags.h)") \
     X(GSWF, GLITZ_RULES, 6500, 6539, "remake rules: the Glitz Pit's last ten conditions, 4 flags each, the newest first (0 none, else its index in the rules + 1); two files' may meet online, so any value is checked (0.7.1)") \
     X(GSWF, SHARED_BOX, 6540, 6577, "shared storage: the box this save's stored items are the list of (16 bits) and its revision (22 bits; shared_storage_pc.c, 0.7.1)") \
+    X(GSWF, RAID_WEEK, 6586, 6599, "raids: the last week whose Star Piece this file was given, + 1 (14 bits; raid_aurora.c)") \
     X(GSWF, AP_EVER, 6600, 6855, "Archipelago: item ever received (6600 + its id 1..255)")                        \
     X(GSWF, PCAP, 6856, 6999, "Paper Cut's own Archipelago world (and a seed's PM64 partners): the file's mark, the gated kinds, each kind's rows found (ap_native.h; 6002.. before, among the AP mod's flags)") \
     X(GSWF, B2_ADVENTURE, 7000, 7063, "ballot 2: wanted posters read, beaten and paid (7000..7023), Prince Mush beaten, his prize, his two letters (7030..7033; b2_adventure.h)") \
@@ -91,6 +99,7 @@
     X(GSWF, PIXL_GATES, 7600, 8015, "Pixls v2: each Pixl's own gates (32 a Pixl: 8 solved, 8 rewards thrown out, 16 taken; pixl.h, 0.6.0)") \
     X(GSWF, WHO_NAMES, 8016, 8099, "Who's speaking: the people heard named on this file, ids 0..83 (8016 + id; who_speaks_people_pc.c)") \
     X(GSWF, POSTGAME, 8100, 8131, "postgame extras: Whacka, newsletter, quiz, crane, champion, Nighttail, the Atomic Dark Boo, the chapter 4 apologies") \
+    X(GSWF, PLAYBILL_GIFTS, 8132, 8147, "the Playbill: each gift claimed on this file (8132 + its place in playbill_aurora.c's kGiftFlags)") \
     X(GSWF, PLAYER_TROUBLE, 8150, 8150, "Player Troubles: the hidden item picked up (0.6.0)") \
     X(GSWF, LEGEND, 8160, 8167, "Legend rank: each partner's (8160 + its party id 1..7; legend_rank.h, 0.6.0)") \
     X(GSWF, EXPRESS_MYSTERY, 8168, 8175, "Excess Express mysteries: each mystery solved on this file (8168 + index 0..7; express_mysteries.h)") \

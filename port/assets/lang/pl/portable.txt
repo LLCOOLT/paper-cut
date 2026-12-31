@@ -42,3 +42,6 @@ Obok programu jest już folder User z własnymi zapisami i ustawieniami. Zostani
 
 The User folder that was there is kept whole beside it: %s. To go back to it: close the game, rename User, then name that folder User.
 Poprzedni folder User zachowano w całości obok: %s. Aby do niego wrócić: zamknij grę, zmień nazwę folderu User, a potem nazwij tamten folder User.
+
+Not copied (links that can't be followed): %s
+Nie skopiowano (linki, które donikąd nie prowadzą): %s

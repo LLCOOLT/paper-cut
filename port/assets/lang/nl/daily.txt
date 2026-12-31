@@ -87,3 +87,9 @@ Dit bestand telt niet mee
 
 This file has a daily seed, but not the day's other choices: its time doesn't count for the day.
 Dit bestand heeft een dagelijkse seed, maar niet de andere keuzes van die dag: de tijd telt niet mee voor de dag.
+
+The day's rules were changed. Put them back, or this file's time won't count.
+De regels van de dag zijn gewijzigd. Zet ze terug, anders telt de tijd van dit bestand niet mee.
+
+The host's rules are easier than the day's. Once you fight on them, this file's time won't count.
+De regels van de host zijn makkelijker dan die van de dag. Zodra je ermee vecht, telt de tijd van dit bestand niet mee.

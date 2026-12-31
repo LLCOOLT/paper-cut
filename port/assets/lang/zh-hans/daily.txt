@@ -87,3 +87,9 @@ This file doesn't count
 
 This file has a daily seed, but not the day's other choices: its time doesn't count for the day.
 此存档使用每日种子，但其他设置与当天不同：它的时间不计入当天。
+
+The day's rules were changed. Put them back, or this file's time won't count.
+当天的规则已被更改。请改回来，否则此存档的时间不计入当天。
+
+The host's rules are easier than the day's. Once you fight on them, this file's time won't count.
+房主的规则比当天的规则简单。在此规则下战斗后，此存档的时间不计入当天。

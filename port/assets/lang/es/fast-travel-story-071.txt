@@ -10,3 +10,6 @@ Aún no: sal primero por la puerta.
 
 Not yet: a story scene waits in this room. Walk on first.
 Aún no: una escena de la historia espera en esta sala. Sigue andando primero.
+
+Not yet: a match is booked. Go with the guard.
+Aún no: hay un combate reservado. Ve con el guardia.

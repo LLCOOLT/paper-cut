@@ -602,8 +602,8 @@ Vermenigvuldigt de Star Points die elk gevecht geeft (nog steeds hooguit 100 teg
 Star Piece and Shine Sprite tracker
 Teller voor Star Pieces en Shine Sprites
 
-How many of this map's Star Pieces and Shine Sprites you've found, in the corner you pick.
-Hoeveel van de Star Pieces en Shine Sprites van deze kaart je hebt gevonden, in de hoek die je kiest.
+How many of this map's Star Pieces and Shine Sprites you've found, in the corner you pick. It shows with the status bar.
+Hoeveel van de Star Pieces en Shine Sprites van deze kaart je hebt gevonden, in de hoek die je kiest. Verschijnt samen met de statusbalk.
 
 On this map
 Op deze kaart
@@ -680,8 +680,8 @@ Wacht op het scherm voor elk frame: geen scheuren, iets meer invoervertraging.
 A blurred copy of the picture instead of black bars beside it.
 Een vervaagde kopie van het beeld in plaats van zwarte balken ernaast.
 
-How sharp the 3D picture is: higher is crisper but works the graphics card harder. Auto matches the window.
-Hoe scherp het 3D-beeld is: hoger is scherper maar belast de videokaart meer. Auto volgt het venster.
+How sharp the 3D picture is: higher is crisper but works the graphics card harder. Auto matches the window (less on phones and tablets).
+Hoe scherp het 3D-beeld is: hoger is scherper maar belast de videokaart meer. Auto volgt het venster (minder op telefoons en tablets).
 
 The game's textures up close: smooth, as the game draws them, or sharp pixels.
 De texturen van het spel van dichtbij: zacht, zoals het spel ze tekent, of scherpe pixels.

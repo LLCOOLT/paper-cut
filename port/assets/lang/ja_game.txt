@@ -628,8 +628,8 @@ Multiplies the Star Points each battle gives (still at most 100 at once).
 Star Piece and Shine Sprite tracker
 ほしのかけらと　シャインの　きろく
 
-How many of this map's Star Pieces and Shine Sprites you've found, in the corner you pick.
-いまの　マップの　ほしのかけらと　シャインを　いくつ　見つけたかを　すみに　出します
+How many of this map's Star Pieces and Shine Sprites you've found, in the corner you pick. It shows with the status bar.
+いまの　マップの　ほしのかけらと　シャインを　いくつ　見つけたかを　すみに　出します　ステータスと　いっしょに　出ます
 
 On this map
 この　マップ
@@ -706,7 +706,7 @@ Waits for the screen before showing each frame: no tearing, slightly more input 
 A blurred copy of the picture instead of black bars beside it.
 よこの　くろい　おびの　かわりに　ぼかした画面
 
-How sharp the 3D picture is: higher is crisper but works the graphics card harder. Auto matches the window.
+How sharp the 3D picture is: higher is crisper but works the graphics card harder. Auto matches the window (less on phones and tablets).
 3Dの　えの　くっきりさ　たかいほど　きれいですが　おもく　なります
 
 The game's textures up close: smooth, as the game draws them, or sharp pixels.

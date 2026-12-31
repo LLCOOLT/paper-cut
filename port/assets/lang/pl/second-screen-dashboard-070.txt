@@ -3,8 +3,8 @@
 Dashboard
 Panel
 
-On a device with a second screen of its own (a dual-screen handheld). Dashboard: the map, your party, items and badges and, in a battle, the enemies, all at a touch; its Menu button shows the Start menu. Menu: the Start menu there, live while you play; with buttons, the on-screen buttons under it.
-Na urządzeniu z własnym drugim ekranem (konsola przenośna z dwoma ekranami). Panel: mapa, drużyna, przedmioty i odznaki, a w walce wrogowie, wszystko jednym dotknięciem; jego przycisk Menu pokazuje menu Start. Menu: tam menu Start, na żywo podczas gry; z przyciskami, przyciski ekranowe pod nim.
+On a second screen: a dual-screen handheld's own, or one plugged in (off until you choose here). Dashboard: the map, your party, items and badges and, in a battle, the enemies, all at a touch; its Menu button shows the Start menu. Menu: the Start menu there, live while you play; with buttons, the on-screen buttons under it.
+Na drugim ekranie: własnym konsoli z dwoma ekranami albo podłączonym (wyłączony, dopóki tu nie wybierzesz). Panel: mapa, drużyna, przedmioty i odznaki, a w walce wrogowie, wszystko jednym dotknięciem; jego przycisk Menu pokazuje menu Start. Menu: tam menu Start, na żywo podczas gry; z przyciskami, przyciski ekranowe pod nim.
 
 Next level:
 Następny poziom:

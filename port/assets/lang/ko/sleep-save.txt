@@ -6,3 +6,6 @@ Save before sleep
 
 Linux and the Steam Deck: before the system sleeps, where you are is saved for quick resume, so a battery that runs out in its sleep loses nothing.
 Linux와 Steam Deck: 시스템이 절전 모드로 들어가기 전에 현재 위치를 빠른 재개용으로 저장하므로, 절전 중 배터리가 다 되어도 잃는 것이 없습니다.
+
+This system doesn't tell Paper Cut when it goes to sleep: nothing is saved then.
+이 시스템은 절전 모드로 들어갈 때 Paper Cut에 알리지 않으므로, 그때는 아무것도 저장되지 않습니다.

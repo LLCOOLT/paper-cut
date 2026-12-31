@@ -279,3 +279,6 @@ Paper Mario 64 ROM을 연결하면 그 적과 음악이 나오는 층이 일부 
 
 Revives: %d
 부활: %d
+
+A partner in %s's place, with their own moves.
+%s 대신 자신만의 기술로 싸우는 동료입니다.

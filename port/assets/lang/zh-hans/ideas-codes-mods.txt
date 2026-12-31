@@ -149,3 +149,6 @@ Mods: who made your mods and packs, with their pictures and the ways to find mor
 
 Each save keeps which mods were on, and its card warns when one is missing.
 每个存档都会记下开启了哪些模组，缺少时它的卡片会提醒。
+
+%s is a game, not a mod. Link it in Games and mods > Your games.
+%s 是游戏，不是模组。请在“游戏与模组 > 你的游戏”中关联。

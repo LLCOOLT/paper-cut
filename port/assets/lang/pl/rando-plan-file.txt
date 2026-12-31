@@ -1,0 +1,10 @@
+# a save file whose randomizer plan isn't on this device: see tools/port/gen_lang.py
+
+This file's plan isn't on this device: paste its plan code in Plan your own. Choose the file again to play without it.
+Planu tego pliku nie ma na tym urządzeniu: wklej jego kod w Własny plan. Wybierz plik ponownie, aby grać bez niego.
+
+This file's plan isn't on this device: paste its plan code in Plan your own.
+Planu tego pliku nie ma na tym urządzeniu: wklej jego kod w Własny plan.
+
+Those are two permalinks: paste one of them alone.
+To dwa permalinki: wklej tylko jeden z nich.

@@ -97,3 +97,6 @@ Pixls staan maar in één spel aan: elke speler moet zijn eigen Super Paper Mari
 
 Paper Mario 64 partners or Pixls differ between players: every player needs the same linked games on or off.
 Paper Mario 64-partners of Pixls verschillen tussen spelers: elke speler moet dezelfde gekoppelde spellen aan of uit hebben.
+
+Paper Mario 64 partners: changed once the session is over.
+Partners uit Paper Mario 64: gewijzigd zodra de sessie voorbij is.

@@ -170,3 +170,6 @@ De sync-map is niet bereikbaar: kies hem opnieuw (Instellingen, Opslagbestanden)
 
 The sync folder has a newer save from another device: this one waits. Start the game again to choose which to keep.
 De sync-map heeft een nieuwer opslagbestand van een ander apparaat: dit wacht. Start het spel opnieuw om te kiezen welke je houdt.
+
+A save in the sync folder isn't all there yet (still syncing?): it's left until the next start.
+Een opslagbestand in de sync-map is nog niet compleet (wordt nog gesynchroniseerd?): het blijft liggen tot de volgende start.

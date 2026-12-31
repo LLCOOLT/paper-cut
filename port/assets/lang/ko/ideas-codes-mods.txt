@@ -149,3 +149,6 @@ Mods: who made your mods and packs, with their pictures and the ways to find mor
 
 Each save keeps which mods were on, and its card warns when one is missing.
 저장할 때마다 켜져 있던 모드를 기록하고, 없는 모드가 있으면 카드가 알려 줘요.
+
+%s is a game, not a mod. Link it in Games and mods > Your games.
+%s은(는) 모드가 아니라 게임이에요. 게임과 모드 > 내 게임에서 연결하세요.

@@ -86,3 +86,12 @@ Paper Mario 64 동료
 
 You got %s!
 %s 획득!
+
+Common blocks
+일반 블록
+
+Blocks and other places with coins or common items take part too. Turning it on or off moves this seed's items.
+코인이나 흔한 아이템이 든 블록과 다른 장소도 포함됩니다. 켜거나 끄면 이 시드의 아이템 위치가 바뀝니다.
+
+The open world always has these.
+오픈 월드에는 항상 포함됩니다.

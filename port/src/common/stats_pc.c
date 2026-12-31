@@ -21,6 +21,7 @@
 #include "mario/mariost.h"
 #include "port/file_write.h"
 #include "port/battlex.h"
+#include "port/mode_lending.h"
 #include "port/practice.h"
 #include "port/replay.h"
 #include "port/record_file.h"
@@ -88,11 +89,29 @@ static void readInto(PortStats* s, FILE* f, const char* name) {
     }
 }
 
-static void writeOut(const PortStats* s, const char* path, const char* name) {
-    FILE* f = portFileWriteOpen(path, "w");
+/* a record's numbers added to those counted by now */
+static void addTo(PortStats* s, FILE* f) {
+    static PortStats r;
+    int k;
+    memset(&r, 0, sizeof(r));
+    readInto(&r, f, NULL);
+    for (k = 0; k < PORT_STAT_COUNT; k++) {
+        s->v[k] = isBest(k) ? (r.v[k] > s->v[k] ? r.v[k] : s->v[k]) : s->v[k] + r.v[k];
+    }
+    for (k = 0; k < PORT_STATS_CHAPTERS; k++) {
+        s->chapterFrames[k] += r.chapterFrames[k];
+    }
+    for (k = 0; k < PORT_STATS_KINDS; k++) {
+        s->enemies[k] += r.enemies[k];
+    }
+}
+
+/* 0: couldn't be written */
+static int writeOut(const PortStats* s, const char* path, const char* name) {
+    FILE* f = portRecordWriteOpen(path);
     int k;
     if (f == NULL) {
-        return;
+        return 0;
     }
     fprintf(f, "# Paper Cut lifetime stats (the Journal's Records; docs/BATTLE_EXTRAS.md)\n");
     if (name != NULL) {
@@ -111,11 +130,9 @@ static void writeOut(const PortStats* s, const char* path, const char* name) {
             fprintf(f, "enemy %d %u\n", k, s->enemies[k]);
         }
     }
-    if (name != NULL) {
-        portRecordWriteClose(f, path, 1); /* (a file's, with its backup: port/record_file.h) */
-    } else {
-        portFileWriteCloseQuick(f, path); /* (every ten seconds of play: not synced, the rename keeps it whole) */
-    }
+    /* (a file's, with its backup: port/record_file.h; the device's every ten seconds of play too: not synced, the rename
+       keeps it whole) */
+    return name != NULL ? portRecordWriteClose(f, path, 1) : portFileWriteCloseQuick(f, path);
 }
 
 static void readTotals(void) {
@@ -124,10 +141,9 @@ static void readTotals(void) {
     if (sTotalsRead) {
         return;
     }
-    sTotalsRead = 1;
     totalsPath(path, sizeof(path));
-    if ((f = portFopen(path, "r")) != NULL) {
-        readInto(&sTotals, f, NULL);
+    if ((f = portKeptOpen(path, "r", &sTotalsRead)) != NULL) { /* (there but not to be read: again later) */
+        addTo(&sTotals, f);
         fclose(f);
     }
 }
@@ -143,21 +159,35 @@ static void makeDirs(void) {
 void portStatsSave(void) {
     if (sFileDirty && sPath[0] != '\0') {
         makeDirs();
-        writeOut(&sFile, sPath, sName);
+        sFileDirty = !writeOut(&sFile, sPath, sName);
     }
     if (sTotalsDirty) {
         char path[1024];
         makeDirs();
         totalsPath(path, sizeof(path));
-        writeOut(&sTotals, path, NULL);
+        sTotalsDirty = !writeOut(&sTotals, path, NULL);
     }
+    if (sFileDirty || sTotalsDirty) {
+        portRecordOwed(portStatsSave); /* (a full disk, a file held: not done with yet) */
+    }
+}
+
+void portStatsFileDone(void) {
     sFileDirty = 0;
-    sTotalsDirty = 0;
+}
+
+/* this file's record couldn't be read as it was loaded, and can be now */
+static void fileAgain(FILE* f, const char* path) {
+    if (strcmp(path, sPath) == 0) {
+        addTo(&sFile, f);
+        sFileDirty = 1;
+    }
 }
 
 void portStatsFileLoaded(void) {
     FILE* f;
-    portStatsSave(); /* the file before's */
+    portStatsSave(); /* (this device's totals; the file before's are done with: portStatsFileDone) */
+    sFileDirty = 0;
     readTotals();
     memset(&sFile, 0, sizeof(sFile));
     sPath[0] = '\0';
@@ -167,7 +197,7 @@ void portStatsFileLoaded(void) {
     if (gp == NULL || gp->lastSlot < 0 || gp->lastSlot > 3) {
         return;
     }
-    if (portReplayPlaying()) {
+    if (portReplayApart()) {
         return; /* (a replay's start, maybe another player's: no file's record meanwhile) */
     }
     snprintf(sName, sizeof(sName), "%.16s", (const char*)gp->playerName);
@@ -181,7 +211,7 @@ void portStatsFileLoaded(void) {
         sFileDirty = 1;
         return;
     }
-    if ((f = portRecordOpen(sPath, sName, "stats", NULL, 0)) != NULL) {
+    if ((f = portRecordOpen(sPath, sName, "stats", NULL, 0, fileAgain)) != NULL) {
         readInto(&sFile, f, sName);
         fclose(f);
     }
@@ -198,7 +228,7 @@ int portStatsCountsFile(void) {
 /* what's counted now: this file's (1), the device's (2) */
 static int counting(void) {
     int which = 0;
-    if (gp == NULL || portReplayActive() || portGameOpening() || (gPortStatsSkip != NULL && gPortStatsSkip())) {
+    if (gp == NULL || portReplayActive() || portReplayApart() || portGameOpening() || (gPortStatsSkip != NULL && gPortStatsSkip())) {
         return 0; /* (the opening: nobody plays) */
     }
     readTotals();
@@ -330,6 +360,7 @@ static void testFile(void) {
 void portStatsFrame(void) {
     static unsigned sTick;
     static int sWasBattle;
+    static int sChapter; /* the file's own: a visit's or a level's step of the story is another's */
     const SequenceType seq = seqGetSeq();
     const int playing = gp != NULL && (seq == SEQ_GAME || seq == SEQ_BATTLE) && pouchGetPtr() != NULL;
     int which;
@@ -342,18 +373,20 @@ void portStatsFrame(void) {
         sPrevCoins = -1;
         sPrevPlace = 0;
     } else {
-        const int chapter = portStatsChapter(swByteGet(GSW_STORY_PROGRESS));
         const int coins = pouchGetPtr()->coins;
+        if (!portGameLends(PORT_LEND_WORDS)) {
+            sChapter = portStatsChapter(swByteGet(GSW_STORY_PROGRESS));
+        }
         add(PORT_STAT_PLAY_FRAMES, 1);
         if (which & 1) {
-            sFile.chapterFrames[chapter]++;
+            sFile.chapterFrames[sChapter]++;
         }
-        sTotals.chapterFrames[chapter]++;
+        sTotals.chapterFrames[sChapter]++;
         /* coins gained (the battles' paid out in the field; the Bowser stages' are the pouch's too) */
         if (sPrevCoins >= 0 && coins > sPrevCoins) {
             add(PORT_STAT_COINS, coins - sPrevCoins);
         }
-        sPrevCoins = coins;
+        sPrevCoins = portGameLends(PORT_LEND_POUCH) ? -1 : coins; /* (a purse put away and back isn't earned) */
         if (seq == SEQ_GAME && !gp->inBattle) {
             MarioWork* m = marioGetPtr();
             const int motion = (int)m->currMotionId;

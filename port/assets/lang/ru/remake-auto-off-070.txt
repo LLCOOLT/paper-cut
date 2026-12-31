@@ -5,3 +5,6 @@ Auto (off)
 
 Remake rooms turned off, to keep this device smooth: Settings, Graphics.
 Комнаты ремейка выключены, чтобы это устройство работало плавно: Настройки, Графика.
+
+Remake look turned off: this device's graphics driver crashed on it. Change it to try again: Settings, Graphics.
+Вид ремейка выключен: на нём произошёл сбой графического драйвера устройства. Измените его, чтобы попробовать снова: Настройки, Графика.

@@ -14,6 +14,7 @@
 enum class NewIn {
   kPlaytest2, // 0.7.1's playtests: their files have marks of 0.7.1's own, and these settings
   kRelease,   // 0.7.1 itself: a playtest's file hasn't them either (or its setups didn't name them)
+  k072,       // 0.7.2: 0.7.1's own files haven't them
 };
 inline constexpr char kPlaceNames[] = "remake_place_names";
 struct NewSetting {
@@ -43,6 +44,10 @@ inline constexpr NewSetting kNew071[] = {
     {"rules_enemy_levels", NewIn::kRelease, true},
     // (a row of its own, off for every file: not one of the Remake rules)
     {"rules_badge_prices", NewIn::kRelease, false},
+    // (0.7.2's: the side bars' counters, on by default, and the tracker's reach they share)
+    {"side_bar_counters", NewIn::k072, false},
+    {"collectible_tracker_scope", NewIn::k072, false},
+    {"mute_mario_ch4", NewIn::k072, false}, // (off after an update, whatever the setup: enhancement_presets.cpp kPutOnly)
 };
 
 // the build an older settings file was last written by, for the steps from it
@@ -50,11 +55,13 @@ enum class From {
   kNow,       // this one: every setting counts
   k070,       // 0.7.0 or older: it hadn't any of them
   kPlaytest2, // a 0.7.1 playtest: it hadn't the release's
+  k071,       // 0.7.1 (or 0.7.2's first playtest, which has no mark of its own): it hadn't 0.7.2's
 };
 inline bool newSince(const char* key, From from) {
   for (const NewSetting& n : kNew071) {
     if (std::strcmp(n.key, key) == 0) {
-      return from == From::k070 || (from == From::kPlaytest2 && n.in == NewIn::kRelease);
+      return from == From::k070 || (from == From::kPlaytest2 && n.in != NewIn::kPlaytest2) ||
+             (from == From::k071 && n.in == NewIn::k072);
     }
   }
   return false;
@@ -62,9 +69,11 @@ inline bool newSince(const char* key, From from) {
 
 // written by the first start of 0.7.1 itself (a playtest's file hasn't it)
 inline constexpr char kMark071[] = "new_settings_071";
+// written by the first start of 0.7.2 (from its second playtest on)
+inline constexpr char kMark072[] = "new_settings_072";
 
-// remake_rules_merge.cpp: with every other Remake rule on, the ones new since on too (a bag as big as Story's
-// counts); false when they weren't, or already were
+// remake_rules_merge.cpp: in each category of the Remake rules with every other one on, the ones new since on too;
+// false when none was, or they already were
 bool portRemakeRulesAddNew();
 // remake_look.cpp: Remake place names (on by default, a setting of its own since 0.7.1) off, for a file that didn't show
 // them: until then they were a part of Remake menus, linked or not (off with the menus off, or by Custom's Place names)

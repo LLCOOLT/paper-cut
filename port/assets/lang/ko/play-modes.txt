@@ -115,9 +115,6 @@ tricks.txt in the user folder: a line each, name|map|entrance|story|x y z.
 Warp in the field, with a file loaded.
 파일을 불러온 상태로 필드에서 워프하세요.
 
-Not during a replay or online co-op.
-리플레이나 온라인 협동 중에는 할 수 없습니다.
-
 Not while a mode runs.
 모드가 진행 중일 때는 할 수 없습니다.
 
@@ -186,6 +183,12 @@ The chapter's story again with this file's Mario. It begins once the menu is clo
 
 The chapter begins once the menu is closed.
 메뉴를 닫으면 챕터가 시작됩니다.
+
+Not in the Pit: leave it first.
+Pit 안에서는 안 됩니다. 먼저 나가세요.
+
+Not as the boat: go ashore first.
+배인 채로는 안 됩니다. 먼저 뭍에 오르세요.
 
 Not indoors: step outside first.
 실내에서는 안 됩니다. 먼저 밖으로 나가세요.

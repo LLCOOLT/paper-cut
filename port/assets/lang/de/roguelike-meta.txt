@@ -278,3 +278,6 @@ Mit verknüpftem Paper-Mario-64-ROM: Ebenen mit seinen Gegnern und seiner Musik,
 
 Revives: %d
 Wiederbelebungen: %d
+
+A partner in %s's place, with their own moves.
+Ein Partner an der Stelle von %s, mit eigenen Attacken.

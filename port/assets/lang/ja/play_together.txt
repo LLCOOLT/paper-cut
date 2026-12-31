@@ -170,3 +170,6 @@ The sync folder can't be reached: choose it again (Settings, Saves).
 
 The sync folder has a newer save from another device: this one waits. Start the game again to choose which to keep.
 同期フォルダーに別の端末の新しいセーブがあるので、こちらは待っています。どちらを残すか選ぶには、ゲームを起動しなおしてください。
+
+A save in the sync folder isn't all there yet (still syncing?): it's left until the next start.
+同期フォルダーのセーブがまだ全部届いていません（同期中？）。次の起動まで残しておきます。

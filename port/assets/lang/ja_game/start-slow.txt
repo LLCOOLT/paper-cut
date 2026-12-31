@@ -1,0 +1,22 @@
+# A slow start's words (ja_game: the JP release's game font, hiragana and katakana): an English line, then its translation, then a blank line.
+
+Paper Cut is still starting, after %d seconds: %s.
+%dびょう　たちましたが　Paper Cutは　まだ　きどうちゅうです：%s
+
+reading your settings
+せっていを　よみこみちゅう
+
+starting the graphics
+グラフィックを　きどうちゅう
+
+looking for controllers
+コントローラーを　さがしています
+
+opening the window
+ウィンドウを　ひらいています
+
+reading your games
+ゲームを　よみこみちゅう
+
+It goes on by itself. If its window stays black, close it and start it again.
+このまま　まてば　つづきます　ウィンドウが　くろい　ままなら　とじて　もう一ど　きどうしてください

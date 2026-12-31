@@ -3,8 +3,8 @@
 Day and night
 낮과 밤
 
-Outdoor places get morning, sunset and starry night. Real time follows your clock; Cycle runs a day in the Day length. Only the look: indoors, battles and the story's own lighting stay as they are.
-야외 장소에 아침, 노을, 별이 뜬 밤이 찾아옵니다. 실시간은 시계를 따르고, 순환은 하루 길이 동안 하루가 지나갑니다. 겉모습만 바뀝니다: 실내, 전투, 스토리 자체의 조명은 그대로입니다.
+Outdoor places get morning, sunset and starry night; houses and battles get a softer light to match. Real time follows your clock; Cycle runs a day in the Day length. Only the look: places with their own time of day keep it.
+야외 장소에 아침, 노을, 별이 뜬 밤이 찾아오고, 집 안과 전투도 그에 맞춰 은은한 빛이 됩니다. 실시간은 시계를 따르고, 순환은 하루 길이 동안 하루가 지나갑니다. 겉모습만 바뀝니다: 고유한 시간대가 있는 장소는 그대로입니다.
 
 Real time
 실시간
@@ -32,3 +32,9 @@ How long one day lasts with Day and night's Cycle, from sunrise to sunrise. A ni
 
 Time of day
 시간대
+
+Safe graphics is on, so this stays off. Turn Safe graphics off, then start the game again.
+안전 그래픽이 켜져 있어 꺼진 상태로 유지됩니다. 안전 그래픽을 끄고 게임을 다시 시작하세요.
+
+This device's graphics driver can't draw it, so it stays off.
+이 기기의 그래픽 드라이버로는 표시할 수 없어 꺼진 상태로 유지됩니다.

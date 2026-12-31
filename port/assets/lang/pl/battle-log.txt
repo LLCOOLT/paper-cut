@@ -63,6 +63,15 @@ Walka do tej pory, tura po turze:\nkto co zrobił, obrażenia, stany.
 %s attacks.
 %s atakuje.
 
+The stage attacks.
+Scena atakuje.
+
+The crowd throws something.
+Publiczność czymś rzuca.
+
+A Boo flies out of the crowd.
+Z publiczności wylatuje Boo.
+
 %s Superguards it!
 %s robi Superblok!
 

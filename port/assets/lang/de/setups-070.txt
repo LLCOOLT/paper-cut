@@ -45,8 +45,8 @@ Nebenjobs, Rätsel, neue Orden, Verkleiden, Tracker, Hilfen und die Modi nach de
 Archipelago and Remix, with helpers for a shuffled world.
 Archipelago und Remix, mit Hilfen für eine gemischte Welt.
 
-Bigger text, captions, wider timing, less flashing, and every helper.
-Größerer Text, Untertitel, mehr Zeit beim Timing, weniger Blitze und alle Hilfen.
+Bigger text, captions, wider timing, less flashing, and every helper. Battles run a little slower (80%).
+Größerer Text, Untertitel, mehr Zeit beim Timing, weniger Blitze und alle Hilfen. Kämpfe laufen etwas langsamer (80 %).
 
 A timer with load removal, and the races. Best on Classic.
 Ein Timer ohne Ladezeiten, und die Rennen. Am besten mit Klassisch.

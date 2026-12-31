@@ -6,6 +6,9 @@ Replays
 Record a run's input to a small file, and play it back exactly: from where you are or from the title.
 Nimm die Eingaben eines Laufs in einer kleinen Datei auf und spiele sie exakt wieder ab: ab deiner Stelle oder ab dem Titelbild.
 
+The recording ends with the chapter. The replay is saved.
+Die Aufnahme endet mit dem Kapitel. Das Replay ist gespeichert.
+
 The replay couldn't be saved.
 Das Replay konnte nicht gespeichert werden.
 

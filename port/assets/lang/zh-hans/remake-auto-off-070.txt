@@ -5,3 +5,6 @@ Auto (off)
 
 Remake rooms turned off, to keep this device smooth: Settings, Graphics.
 为让本设备运行流畅，重制版房间已关闭：设置，图形。
+
+Remake look turned off: this device's graphics driver crashed on it. Change it to try again: Settings, Graphics.
+重制版外观已关闭：本设备的图形驱动因它崩溃。更改该选项即可重试：设置，图形。

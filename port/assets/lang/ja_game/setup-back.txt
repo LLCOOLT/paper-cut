@@ -1,0 +1,7 @@
+# setup codes, "Put mine back": see tools/port/gen_lang.py
+
+Put mine back
+じぶんの　せっていに　もどす
+
+Your settings as they were before the last code.
+さいごの　コードの　まえの　せっていに　もどします

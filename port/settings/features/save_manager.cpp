@@ -8,7 +8,9 @@
 //           (a backup of the save there kept first); the running game's card
 //           is written once the game isn't writing it, then the game starts
 //           again (from the launcher on a phone or tablet).
-//   Export  a card's .gci, or one memory card image (.raw) holding every
+//   Export  a card's save with its files' records (achievements, places...) as
+//           one file for Paper Cut (.sav: portSaveAndRecords, below); or the
+//           save alone: a .gci, or one memory card image (.raw) holding every
 //           release's save, for Dolphin's Memory Card mode or Nintendont.
 //   Backups every card and the save-file library copied into
 //           <user>/Backups/All <date>/, and restored from there.
@@ -20,12 +22,15 @@
 #include "port/offscreen.h"
 #include "port/resume.h"
 #include "port/save_convert.h"
+#include "port/save_files.h"
 #include "port/save_transfer.h"
 #include "port/settings.h"
 #include "port/tr.h"
 #include "../file_util.h"
 #include "../file_export.h"
 #include "../settings_ui.h" // gPortLauncherShown
+#include "portable_copy.h"  // backUp
+#include "save_records.h"
 
 #include <SDL3/SDL.h>
 #ifdef __ANDROID__
@@ -94,8 +99,31 @@ bool isOurEntry(const uint8_t* e) {
          std::strncmp(reinterpret_cast<const char*>(e + 8), "mariost_save_file", sizeof("mariost_save_file")) == 0;
 }
 
-// The saves of this game in a memory card image: each as a .gci
-std::vector<std::vector<uint8_t>> fromImage(const std::vector<uint8_t>& img) {
+// The records of a save's files (save_records.h), as a file of their own on the card the save is exported on: other
+// tools show it as another game's, and the releases before 0.7.2 leave it, as any
+constexpr char kRecordsCode[7] = "PCRE01", kRecordsName[] = "papercut_records";
+bool isRecordsEntry(const uint8_t* e) {
+  return std::memcmp(e, kRecordsCode, 6) == 0 &&
+         std::strncmp(reinterpret_cast<const char*>(e + 8), kRecordsName, sizeof(kRecordsName)) == 0;
+}
+std::vector<uint8_t> recordsEntry(const portrec::Pack& pack) {
+  const std::vector<uint8_t> bytes = portrec::write(pack);
+  const size_t blocks = (bytes.size() + kBlock - 1) / kBlock;
+  std::vector<uint8_t> out(kEntry + blocks * kBlock, 0);
+  uint8_t* e = out.data();
+  std::memcpy(e, kRecordsCode, 6);
+  e[6] = 0xFF;
+  std::memcpy(e + 8, kRecordsName, sizeof(kRecordsName));
+  std::memset(e + 0x2C, 0xFF, 4); // (no picture)
+  e[0x34] = 0x04;                 // (public, as the game's own)
+  put16(e + 0x38, uint16_t(blocks));
+  std::memset(e + 0x3A, 0xFF, 6); // (no comment)
+  std::memcpy(out.data() + kEntry, bytes.data(), bytes.size());
+  return out;
+}
+
+// The saves of this game in a memory card image: each as a .gci. records: Paper Cut's own files of records instead
+std::vector<std::vector<uint8_t>> fromImage(const std::vector<uint8_t>& img, bool records = false) {
   std::vector<std::vector<uint8_t>> out;
   if (img.size() < 5 * kBlock || img.size() % kBlock != 0 || img.size() > kMaxImage) {
     return out;
@@ -120,14 +148,15 @@ std::vector<std::vector<uint8_t>> fromImage(const std::vector<uint8_t>& img) {
   }
   for (int i = 0; i < 127; i++) {
     const uint8_t* e = dir + i * kEntry;
-    if (!isOurEntry(e)) {
+    if (!(records ? isRecordsEntry(e) : isOurEntry(e))) {
       continue;
     }
     const size_t first = be16(e + 0x36), count = be16(e + 0x38);
     // (a damaged card's count past the card's own blocks, or a chain that comes back to a block it has
     // been through, skipped: either would grow the file 8 KB a step up to half a gigabyte; and any count
     // but the game's own, which no card writer or .raw export would take)
-    if (blocks <= 5 || count != kSaveBlocks || count > blocks - 5) {
+    if (blocks <= 5 || count > blocks - 5 ||
+        (records ? count == 0 || count > portrec::kMaxPack / kBlock + 1 : count != kSaveBlocks)) {
       continue;
     }
     std::vector<uint8_t> gci(e, e + kEntry);
@@ -143,8 +172,8 @@ std::vector<std::vector<uint8_t>> fromImage(const std::vector<uint8_t>& img) {
       // the next block: the map's chain, or the following block without a map
       b = bat != nullptr ? be16(bat + 0x0A + (b - 5) * 2) : b + 1;
     }
-    if (!gci.empty() && portSaveRelease(gci.data(), gci.size()) != 0) {
-      out.push_back(std::move(gci));
+    if (records || (!gci.empty() && portSaveRelease(gci.data(), gci.size()) != 0)) {
+      out.push_back(std::move(gci)); // (records that aren't whole: empty)
     }
   }
   return out;
@@ -261,6 +290,32 @@ std::vector<std::vector<uint8_t>> savesIn(const std::vector<uint8_t>& bytes) {
   return out;
 }
 
+// Paper Cut's own file cut short on its way: its whole blocks, which can have all of the save still
+std::vector<uint8_t> cutShort(std::vector<uint8_t> bytes) {
+  if (bytes.size() % kBlock != 0 && bytes.size() <= kMaxImage) {
+    bytes.resize(bytes.size() / kBlock * kBlock);
+    if (fromImage(bytes, true).empty()) {
+      bytes.clear();
+    }
+    return bytes;
+  }
+  return {};
+}
+
+// PORT_RECORDS_*: the records that are in the file with release's save
+int recordsWith(const std::vector<uint8_t>& bytes, char release, portrec::Pack& pack) {
+  int came = PORT_RECORDS_NONE;
+  for (const std::vector<uint8_t>& file : fromImage(bytes, true)) {
+    if (file.size() <= kEntry || !portrec::read(file.data() + kEntry, file.size() - kEntry, pack)) {
+      came = PORT_RECORDS_DAMAGED;
+    } else if (pack.release == release) {
+      return portrec::any(pack) ? PORT_RECORDS_CAME : PORT_RECORDS_NONE;
+    }
+  }
+  pack = portrec::Pack{};
+  return came;
+}
+
 // --- what is waiting: files picked or dropped, then the saves found in them
 std::mutex sLock;
 std::vector<std::string> sPicked; // from the dialogs' threads, and drops
@@ -271,6 +326,8 @@ struct Found {
   char release;               // its card
   bool replaces;              // that card has a save already
   bool take = true;           // ticked
+  int came = PORT_RECORDS_NONE; // its files' records (achievements, places...)
+  portrec::Pack records;
 };
 std::vector<Found> sFound;
 std::string sStatus;
@@ -325,12 +382,19 @@ void readPicked() {
     }
     std::vector<std::vector<uint8_t>> saves = savesIn(bytes);
     if (saves.empty()) {
+      bytes = cutShort(std::move(bytes));
+      saves = savesIn(bytes);
+    }
+    if (saves.empty()) {
       sStatus = shownName(path) + ": " + portTr("no save of this game in that file.");
       continue;
     }
     for (auto& gci : saves) {
-      Found f{shownName(path), std::move(gci), 0, false};
+      Found f;
+      f.from = shownName(path);
+      f.gci = std::move(gci);
       f.release = portSaveRelease(f.gci.data(), f.gci.size());
+      f.came = recordsWith(bytes, f.release, f.records);
       // the same release found twice (two files, a card with two): the last one counts
       sFound.erase(std::remove_if(sFound.begin(), sFound.end(), [&](const Found& o) { return o.release == f.release; }),
                    sFound.end());
@@ -358,15 +422,16 @@ void picked(void*, const char* const* files, int) {
 
 // The chosen saves into their cards (each backed up first)
 bool writeFound() {
-  int done = 0;
+  int done = 0, came = PORT_RECORDS_CAME;
   std::string why;
   for (const Found& f : sFound) {
     if (!f.take) {
       continue;
     }
+    came = f.came == PORT_RECORDS_CAME || came == PORT_RECORDS_DAMAGED ? came : f.came;
     char name[64];
     portSaveFileName(f.release, name, sizeof(name));
-    if (!portSavesWriteFile(f.release, name, f.gci, why)) {
+    if (!portSavesWriteWithRecords(f.release, name, f.gci, f.came == PORT_RECORDS_CAME ? &f.records : nullptr, 15, why)) {
       sStatus = std::string(portTr("Could not write it: ")) + why;
       return done > 0;
     }
@@ -376,7 +441,10 @@ bool writeFound() {
   char line[96];
   std::snprintf(line, sizeof(line), portTr("Imported %d save files (backups of the saves they replaced are kept)."),
                 done);
-  sStatus = line;
+  sStatus = std::string(line) + " " + portTr(portSaveRecordsSaid(came));
+  std::printf("[saves] imported %d: %s\n", done,
+              came == PORT_RECORDS_CAME ? "records too" : came == PORT_RECORDS_DAMAGED ? "records damaged" : "no records");
+  std::fflush(stdout);
   sFound.clear();
   return done > 0;
 }
@@ -385,7 +453,12 @@ void importSection(int inGame) {
   readPicked();
   ImGui::TextWrapped("%s", portTr("Dolphin's .gci, GameShark's .gcs, Action Replay's .sav, or a whole memory card "
                                   "(.raw, .mcp): pick the file, or drop it on the window."));
-  if (portui::button(portTrLabel("Import a save..."))) {
+  if (portui::button(portTrLabel("Import a save...##import_pick"))) {
+    if (const char* test = SDL_getenv("TTYD_SAVES_PICK"); test != nullptr && test[0] != '\0') {
+      std::lock_guard lock(sLock); // (tests: the picker's answer)
+      sPicked.push_back(test);
+      return;
+    }
     static const SDL_DialogFileFilter kFilters[] = {
         {"GameCube saves and memory cards (.gci, .gcs, .sav, .raw, .mcp)", "gci;gcs;sav;raw;mcp"},
         {"All files", "*"},
@@ -398,8 +471,13 @@ void importSection(int inGame) {
       ImGui::PushID(f.release);
       ImGui::Checkbox("##take", &f.take);
       ImGui::SameLine();
-      ImGui::Text(portTr("%s, from %s%s"), portTr(releaseName(f.release)), f.from.c_str(),
+      ImGui::TextWrapped(portTr("%s, from %s%s"), portTr(releaseName(f.release)), f.from.c_str(),
                   f.replaces ? portTr(" (replaces the save there)") : "");
+      if (f.take) {
+        portui::hintText(portTr(f.came == PORT_RECORDS_CAME      ? "With its achievements and visited places."
+                            : f.came == PORT_RECORDS_DAMAGED ? "The achievements and visited places in it are damaged: only the save comes in."
+                                                             : "The save alone: no achievements or visited places are with it."));
+      }
       ImGui::PopID();
       running = running || (f.take && inGame && f.release == PORT_GAME_ID[3]);
       any = any || f.take;
@@ -410,7 +488,7 @@ void importSection(int inGame) {
     const char* label = sConfirm ? (running ? "Replace and restart (backups are kept)##imp"
                                             : "Replace (backups are kept)##imp")
                                  : (running ? "Import and restart##imp" : "Import##imp");
-    if (ImGui::Button(portTrLabel(label))) {
+    if (portui::button(portTrLabel(label))) {
       if (replaces && !sConfirm) {
         sConfirm = true;
       } else if (running) {
@@ -428,9 +506,9 @@ void importSection(int inGame) {
       sConfirm = false;
     }
     if (locked) {
-      ImGui::TextDisabled("%s", portTr("Import into the card of the game that is running from the launcher, before it starts."));
+      portui::hintText(portTr("Import into the card of the game that is running from the launcher, before it starts."));
     } else if (running) {
-      ImGui::TextDisabled("%s", portTr(portRestartWaiting() ? "Restarting when the game has finished saving..."
+      portui::hintText(portTr(portRestartWaiting() ? "Restarting when the game has finished saving..."
                                                             : "This is the running game's card: the game starts "
                                                               "again to load it."));
     }
@@ -441,7 +519,7 @@ void importSection(int inGame) {
 }
 
 // --- export: written, then where it goes asked (portfile::exportFile: a computer's save dialog, iOS's export
-// picker); on Android, into <user>/Exports
+// picker, Android's documents); on an Android device with no picker, into <user>/Exports
 std::string sExportStatus;
 std::mutex sExportLock;
 
@@ -455,13 +533,44 @@ void exported(void*, const char* const* files, int) {
   } // (cancelled: nothing written)
 }
 
-void exportBytes(std::vector<uint8_t> bytes, const char* name, const SDL_DialogFileFilter* filter) {
 #if defined(__ANDROID__)
-  (void)filter;
-  const std::string dir = std::string(portSettingsUserPath()) + "/Exports", to = dir + "/" + name;
-  SDL_CreateDirectory(dir.c_str());
-  const bool ok = portfile::writeAll(to, bytes.data(), bytes.size());
-  exported(nullptr, ok ? std::vector<const char*>{to.c_str(), nullptr}.data() : nullptr, 0);
+// (a device with no file manager to ask: the app's own folder, as every release before 0.7.2)
+struct AndroidExport {
+  std::string name;
+  std::vector<uint8_t> bytes;
+};
+void exportedAndroid(void* p, const char* const* files, int filter) {
+  const AndroidExport* e = static_cast<AndroidExport*>(p);
+  if (files == nullptr) {
+    const std::string dir = std::string(portSettingsUserPath()) + "/Exports", to = dir + "/" + e->name;
+    SDL_CreateDirectory(dir.c_str());
+    if (portfile::writeAll(to, e->bytes.data(), e->bytes.size())) {
+      const char* const there[] = {to.c_str(), nullptr};
+      exported(nullptr, there, filter);
+      delete e;
+      return;
+    }
+  }
+  const char* const named[] = {e->name.c_str(), nullptr}; // (the picker answers with an address no player can read)
+  const bool address = files != nullptr && files[0] != nullptr && std::string(files[0]).rfind("content:", 0) == 0;
+  exported(nullptr, address ? named : files, filter);
+  delete e;
+}
+#endif
+
+void exportBytes(std::vector<uint8_t> bytes, const char* name, const SDL_DialogFileFilter* filter) {
+  if (const char* dir = SDL_getenv("TTYD_SAVES_EXPORT_TO"); dir != nullptr && dir[0] != '\0') { // (tests: no picker)
+    const std::string to = std::string(dir) + "/" + name;
+    SDL_CreateDirectory(dir);
+    const char* const there[] = {to.c_str(), nullptr};
+    const bool ok = portfile::writeAll(to, bytes.data(), bytes.size());
+    std::printf("[saves] exported %s (%zu bytes): %s\n", name, bytes.size(), ok ? "ok" : "FAILED");
+    exported(nullptr, ok ? there : nullptr, 0);
+    return;
+  }
+#if defined(__ANDROID__)
+  AndroidExport* e = new AndroidExport{name, bytes};
+  portfile::exportFile(exportedAndroid, e, filter, 1, name, std::move(bytes));
 #else
   portfile::exportFile(exported, nullptr, filter, 1, name, std::move(bytes));
 #endif
@@ -470,6 +579,7 @@ void exportBytes(std::vector<uint8_t> bytes, const char* name, const SDL_DialogF
 void exportSection(int) {
   static const SDL_DialogFileFilter kGci = {"Dolphin save (.gci)", "gci"};
   static const SDL_DialogFileFilter kRaw = {"Memory card image (.raw)", "raw"};
+  static const SDL_DialogFileFilter kSav = {"Paper Cut save (.sav)", "sav"};
   bool any = false;
   for (char release : kReleases) {
     const std::string path = cardFile(release);
@@ -480,8 +590,15 @@ void exportSection(int) {
     ImGui::PushID(release);
     ImGui::AlignTextToFramePadding();
     ImGui::TextUnformatted(portTr(releaseName(release)));
+    portui::sameLineOrSmallButton(portTrLabel("Export with achievements##exp_all"));
+    if (portui::button(portTrLabel("Export with achievements##exp_all"))) { // (full size: the one most players want)
+      const std::vector<uint8_t> gci = portfile::readAll(path);
+      if (portSaveRelease(gci.data(), gci.size()) == release) {
+        exportBytes(portSaveAndRecords(gci, portrec::gather(release, gci, false)), portSaveAndRecordsName(release).c_str(), &kSav);
+      }
+    }
     portui::sameLineOrSmallButton(portTrLabel("Export .gci##exp"));
-    if (ImGui::SmallButton(portTrLabel("Export .gci##exp"))) {
+    if (portui::button(portTrLabel("Export .gci##exp"), true)) {
       char name[64];
       portSaveFileName(release, name, sizeof(name));
       exportBytes(portfile::readAll(path), name, &kGci);
@@ -489,7 +606,7 @@ void exportSection(int) {
     ImGui::PopID();
   }
   if (!any) {
-    ImGui::TextDisabled("%s", portTr("No card here has a save of this game yet."));
+    portui::hintText(portTr("No card here has a save of this game yet."));
   } else if (portui::button(portTrLabel("Export a memory card image (.raw)..."))) {
     std::vector<std::vector<uint8_t>> all;
     for (char release : kReleases) {
@@ -501,9 +618,13 @@ void exportSection(int) {
     }
     exportBytes(toImage(all), "Paper Cut.raw", &kRaw);
   }
-  ImGui::TextDisabled("%s", portTr("The .gci goes in Dolphin's GCI folder; the .raw is a whole card, for Dolphin's "
-                                   "Memory Card mode or Nintendont. Paper Cut's own badges and dishes: make A copy "
-                                   "for Dolphin or a GameCube first."));
+  if (any) {
+    portui::hintText(portTr("With achievements: one file (.sav) for Paper Cut on another device, with each save's "
+                        "achievements and visited places. The .gci and .raw have the save alone."));
+  }
+  portui::hintText(portTr("The .gci goes in Dolphin's GCI folder; the .raw is a whole card, for Dolphin's "
+                      "Memory Card mode or Nintendont. Paper Cut's own badges and dishes: make A copy "
+                      "for Dolphin or a GameCube first."));
   std::lock_guard lock(sExportLock);
   if (!sExportStatus.empty()) {
     ImGui::TextWrapped("%s", sExportStatus.c_str());
@@ -513,13 +634,15 @@ void exportSection(int) {
 // --- whole backups: <user>/Backups/All <date>/<JAP|USA|EUR>/Card A and Save files
 std::string allDir() { return std::string(portSettingsUserPath()) + "/Backups"; }
 
+// a backup's folder back to where it was
 bool copyTree(const std::string& from, const std::string& to) {
   SDL_PathInfo info;
   if (!SDL_GetPathInfo(from.c_str(), &info)) {
     return true; // nothing there
   }
   if (info.type == SDL_PATHTYPE_FILE) {
-    return portfile::copyWhole(from, to); // (a restore's copy over a save: the old one stays if the copy fails)
+    // (a restore's copy over a save: the old one stays if the copy fails)
+    return portfile::copyWhole(from, to);
   }
   SDL_CreateDirectory(to.c_str());
   int count = 0;
@@ -539,6 +662,7 @@ bool copyTree(const std::string& from, const std::string& to) {
 }
 
 std::string sBackupStatus;
+constexpr const char* kCardRecords = "records.bin"; // (in a whole backup's Card A)
 
 // every card and the whole library backed up as "All <date>" (its folder name in *name): false when a part
 // of it couldn't be written
@@ -559,13 +683,27 @@ bool backUpAll(std::string* name = nullptr) {
   SDL_CreateDirectory(allDir().c_str());
   SDL_CreateDirectory(to.c_str());
   bool ok = true;
+  std::string left;
   for (char release : kReleases) {
     SDL_CreateDirectory((to + "/" + regionDir(release)).c_str());
-    ok = copyTree(portSavesCardDir(release), to + "/" + regionDir(release) + "/Card A") && ok;
+    const std::string card = std::string(regionDir(release)) + "/Card A";
+    ok = portable::backUp(portSavesCardDir(release), to + "/" + card, card, left) && ok;
+    // (its files' records, pictures too, as they are now: the library has a file's from when it last left the card)
+    const std::vector<uint8_t> gci = portfile::readAll(cardFile(release));
+    if (const portrec::Pack pack = portrec::gather(release, gci, true); !gci.empty() && portrec::any(pack)) {
+      const std::vector<uint8_t> bytes = portrec::write(pack);
+      ok = portfile::writeAll(to + "/" + card + "/" + kCardRecords, bytes.data(), bytes.size()) && ok;
+    }
   }
-  ok = copyTree(user + "/Save files", to + "/Save files") && ok;
+  ok = portable::backUp(user + "/Save files", to + "/Save files", "Save files", left) && ok;
   sBackupStatus = ok ? std::string(portTr("Backed up to ")) + to : std::string(portTr("Could not write it: ")) + SDL_GetError();
-  std::printf("[backup all] %s: %s\n", folder.c_str(), ok ? "made" : "NOT made");
+  if (!left.empty()) {
+    char line[1024];
+    std::snprintf(line, sizeof(line), portTr("Not copied (links that can't be followed): %s"), left.c_str());
+    sBackupStatus += std::string("\n") + line;
+  }
+  std::printf("[backup all] %s: %s%s%s\n", folder.c_str(), ok ? "made" : "NOT made",
+              left.empty() ? "" : "; links left out: ", left.c_str());
   if (name != nullptr) {
     *name = folder;
   }
@@ -642,10 +780,35 @@ void pruneRestoreBackups(const std::string& made) {
   }
 }
 
+// the lines of a list from is that to hasn't, added to it (a line's name: up to its first space, or to the "=" in it)
+void joinLines(const std::string& from, const std::string& to) {
+  bool read = false, there = false;
+  const std::string more = portfile::readKeptSoon(from, read);
+  std::string text = portfile::readKeptSoon(to, there);
+  if (!read || !there) {
+    return;
+  }
+  const size_t had = text.size();
+  text += !text.empty() && text.back() != '\n' ? "\n" : "";
+  for (size_t at = 0, end; at < more.size(); at = end + 1) {
+    end = std::min(more.find('\n', at), more.size());
+    const std::string line = more.substr(at, end - at) + "\n", name = line.substr(0, line.find_first_of(" =\r\n") + 1);
+    if (line[0] != '#' && name.size() > 1 && ("\n" + text).find("\n" + name) == std::string::npos) {
+      text += line;
+    }
+  }
+  if (text.size() > had) {
+    portfile::writeAll(to, text);
+  }
+}
+
 // a backup's library merged into the library (<region>/<id>/: save.bin, info.txt, thumb.bmp, slot/): an
 // entry the library hasn't got is added; one it has is taken from the backup only when the backup's save
 // is the newer, so a save file played on since the backup keeps its progress. Returns the entries kept as
 // they were.
+// The library's own notes stay as they are: whose records each of the card's files has beside it (record_owners.txt: a
+// backup's word is of the slots as they were there; its files' records come with its cards, records.bin), a move of them under way, the settings changed since each
+// save, the next start's run. Only the two lists of what is known of each file take in what the backup's say.
 int mergeLibrary(const std::string& from, const std::string& to) {
   int kept = 0;
   SDL_CreateDirectory(to.c_str());
@@ -662,6 +825,15 @@ int mergeLibrary(const std::string& from, const std::string& to) {
       continue;
     }
     SDL_CreateDirectory((to + "/" + region).c_str());
+    // (an entry newer than that note is taken for an older release's work (save_files.cpp's ownersAfterOlder): the note is
+    // written again once they are all in, and keeping.txt says so till then)
+    const std::string owners = to + "/" + region + "/record_owners.txt";
+    const std::string keeping = to + "/" + region + "/keeping.txt";
+    SDL_PathInfo note;
+    const bool noted = SDL_GetPathInfo(owners.c_str(), &note);
+    if (noted) {
+      portfile::writeAll(keeping, "1\n");
+    }
     int ids = 0;
     char** idNames = SDL_GlobDirectory((from + "/" + region).c_str(), "*", 0, &ids);
     for (int i = 0; idNames != nullptr && i < ids; i++) {
@@ -671,9 +843,19 @@ int mergeLibrary(const std::string& from, const std::string& to) {
       }
       const std::string src = from + "/" + region + "/" + id, dst = to + "/" + region + "/" + id;
       SDL_PathInfo mine, theirs;
+      if (!SDL_GetPathInfo(src.c_str(), &theirs) || theirs.type != SDL_PATHTYPE_DIRECTORY) {
+        if (id == "saved_071.txt" || id == "randomizer_files.txt") {
+          joinLines(src, dst);
+        }
+        continue;
+      }
       if (SDL_GetPathInfo((dst + "/save.bin").c_str(), &mine)) {
         if (!SDL_GetPathInfo((src + "/save.bin").c_str(), &theirs)) {
           continue; // (nothing to restore there)
+        }
+        // (a copy's time is when it was made on some systems: the same save is no newer, its records may be older)
+        if (portfile::readAll(src + "/save.bin") == portfile::readAll(dst + "/save.bin")) {
+          continue;
         }
         if (theirs.modify_time <= mine.modify_time) {
           kept += theirs.modify_time < mine.modify_time; // (the library's own is the newer: it stays)
@@ -683,6 +865,13 @@ int mergeLibrary(const std::string& from, const std::string& to) {
       copyTree(src, dst);
     }
     SDL_free(idNames);
+    if (noted) {
+      bool read = false;
+      const std::string text = portfile::readKeptSoon(owners, read);
+      if (!text.empty() && portfile::writeAll(owners, text)) {
+        SDL_RemovePath(keeping.c_str());
+      }
+    }
   }
   SDL_free(regionNames);
   return kept;
@@ -692,7 +881,7 @@ int mergeLibrary(const std::string& from, const std::string& to) {
 // it was is backed up first, as a backup of its own in the same list, so a restore can be undone
 bool restoreAll() {
   const std::string from = allDir() + "/" + sRestoreFrom;
-  int done = 0;
+  int done = 0, came = PORT_RECORDS_CAME;
   std::string why, before;
   if (!backUpAll(&before)) {
     sBackupStatus = std::string(portTr("Not restored: the saves as they are now couldn't be backed up first. ")) +
@@ -707,18 +896,28 @@ bool restoreAll() {
     if (!isFile(path)) {
       continue;
     }
-    if (!portSavesWriteFile(release, name, portfile::readAll(path), why)) {
+    // (none in a backup of a release before 0.7.2: a file that is here still keeps its own then)
+    const std::vector<uint8_t> records = portfile::readAll(from + "/" + regionDir(release) + "/Card A/" + kCardRecords);
+    portrec::Pack pack;
+    const bool with = !records.empty() && portrec::read(records.data(), records.size(), pack, true);
+    came = with || came == PORT_RECORDS_DAMAGED ? came : records.empty() ? PORT_RECORDS_NONE : PORT_RECORDS_DAMAGED;
+    // (to their files once the library is in too: below)
+    if (!portSavesWriteWithRecords(release, name, portfile::readAll(path), with ? &pack : nullptr, 15, why, true)) {
       sBackupStatus = std::string(portTr("Could not write it: ")) + why;
       return done > 0;
     }
     portResumeForget((std::string("G8M") + release + "01").c_str(), -1);
     done++;
   }
+  portSaveFilesMerging(1);
   const int kept = mergeLibrary(from + "/Save files", std::string(portSettingsUserPath()) + "/Save files");
+  portSaveFilesMerging(0);
+  portSaveRecordsArrived();
   std::printf("[backup all] %s restored: %d cards, %d newer save files kept; the saves before it: %s\n",
               sRestoreFrom.c_str(), done, kept, before.c_str());
   sBackupStatus = std::string(portTr("Restored the backup of ")) + sRestoreFrom.substr(4) + ". " +
-                  portTr("The saves from before it are kept as the backup of ") + before.substr(4) + ".";
+                  portTr("The saves from before it are kept as the backup of ") + before.substr(4) + ". " +
+                  portTr(portSaveRecordsSaid(came));
   if (kept > 0) {
     char line[160];
     std::snprintf(line, sizeof(line), portTr("%d save files played since the backup kept their newer progress."),
@@ -768,7 +967,7 @@ void backupAllSection(int inGame) {
     ImGui::PopID();
   }
   if (locked && !list.empty()) {
-    ImGui::TextDisabled("%s", portTr("Restore saves from the launcher, before starting."));
+    portui::hintText(portTr("Restore saves from the launcher, before starting."));
   }
   if (!sBackupStatus.empty()) {
     ImGui::TextWrapped("%s", sBackupStatus.c_str());
@@ -913,3 +1112,18 @@ const bool sAdded = [] {
 
 // for the mods' drop (mods_install.cpp): these files are the save manager's
 bool portSaveManagerTakesDrop(const char* path) { return path != nullptr && isSaveName(path); }
+
+std::vector<uint8_t> portSaveAndRecords(const std::vector<uint8_t>& gci, const portrec::Pack& pack) {
+  return portrec::any(pack) ? toImage({gci, recordsEntry(pack)}) : toImage({gci});
+}
+
+std::string portSaveAndRecordsName(char release) {
+  SDL_Time now = 0;
+  SDL_DateTime dt;
+  SDL_GetCurrentTime(&now);
+  SDL_TimeToDateTime(now, &dt, true);
+  char name[64];
+  std::snprintf(name, sizeof(name), "Paper Cut save %s %04d-%02d-%02d.sav",
+                release == 'J' ? "JP" : release == 'P' ? "EU" : "US", dt.year, dt.month, dt.day);
+  return name;
+}

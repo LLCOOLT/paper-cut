@@ -7,6 +7,9 @@ Replays
 Record a run's input to a small file, and play it back exactly: from where you are or from the title.
 把一局的输入录成小文件，并精确回放：从当前位置或从标题画面开始。
 
+The recording ends with the chapter. The replay is saved.
+录制随章节一起结束。回放已保存。
+
 The replay couldn't be saved.
 回放无法保存。
 

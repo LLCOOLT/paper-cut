@@ -63,8 +63,8 @@ Star Piece and Shine Sprite trackers, coin hints, free Tattles and fast travel.
 Second player on, duo moves, the team bonus and gentler battles.
 2人目のプレイヤーをオン、デュオわざ、チームボーナス、やさしいバトル。
 
-Retry on Game Over, bigger text, captions, wider timing, less flashing and shake.
-ゲームオーバーからやり直し、大きな文字、字幕、広いタイミング、フラッシュとゆれを弱く。
+Retry on Game Over, bigger text, captions, wider timing, less flashing and shake. Battles run a little slower (80%).
+ゲームオーバーからやり直し、大きな文字、字幕、広いタイミング、フラッシュとゆれを弱く。バトルは少しゆっくり（80%）になります。
 
 Your linked Paper Mario 64's partners, enemies, bosses, badges, recipes, music and sounds.
 リンクしたマリオストーリーのなかま、敵、ボス、バッジ、レシピ、音楽、効果音。

@@ -1,0 +1,4 @@
+# The GPU driver's lines (ja_game: the JP release's game font, hiragana and katakana): an English line, then its translation, then a blank line.
+
+Paper Cut couldn't write to its own storage, so the GPU driver "%s" wasn't loaded this time (it is only loaded when a failed start can be noticed). Your device's own driver is used. Free some space and start again.
+Paper Cutの　データを　かきこめなかったので　こんかいは　GPUドライバー『%s』を　よみこみませんでした　（きどうの　しっぱいに　きづける　ときだけ　よみこみます）　たんまつの　ドライバーを　つかいます　あきようりょうを　ふやして　もう一ど　きどうしてください

@@ -109,3 +109,6 @@ I Pixl sono attivi in un solo gioco: ogni giocatore deve avere il proprio disco 
 
 Paper Mario 64 partners or Pixls differ between players: every player needs the same linked games on or off.
 I compagni di Paper Mario 64 o i Pixl differiscono tra i giocatori: ogni giocatore deve avere gli stessi giochi collegati attivi o disattivi.
+
+Paper Mario 64 partners: changed once the session is over.
+Compagni di Paper Mario 64: la modifica vale a sessione finita.

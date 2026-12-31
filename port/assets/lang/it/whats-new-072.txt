@@ -1,0 +1,28 @@
+# whats-new-072: 0.7.2's highlights, in the release notes (docs/release_notes/0.7.2.md) and on the launcher's What's new card (port/settings/features/launcher_onboard.cpp kNews): see tools/port/gen_lang.py
+
+Sturdier saves, and exports with your achievements.
+Salvataggi più solidi, ed esportazioni con i tuoi obiettivi.
+
+Online battles and raids survive a lost connection.
+Le battaglie e i raid online resistono a una connessione persa.
+
+The Super Hammer lesson can be finished again.
+La lezione del Super martello si può di nuovo completare.
+
+Goomba King, from your own Paper Mario 64.
+Il Re Goomba, dal tuo Paper Mario 64.
+
+Night now falls in houses and battles too.
+Ora la notte scende anche nelle case e nelle battaglie.
+
+See what you've collected, beside the picture.
+Guarda cosa hai raccolto, accanto all'immagine.
+
+Beat Doopliss to earn the new Shadow look.
+Batti Rampel per ottenere il nuovo aspetto Ombra.
+
+The randomizer shuffles more blocks.
+Il modo casuale mescola più blocchi.
+
+Second screens: smoother play, plugged-in ones too.
+Secondo schermo: il gioco è più fluido, e va bene anche uno collegato.

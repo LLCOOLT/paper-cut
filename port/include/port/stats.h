@@ -103,6 +103,7 @@ int portStatsChapter(int storyProgress);
 void portStatsFileLoaded(void);
 void portStatsFrame(void);
 void portStatsSave(void);
+void portStatsFileDone(void); /* the file's record is over with, written or not (portFileRecordsFlush) */
 /* battlex_pc.c: a battle over (1 won, 3 lost, 4 fled) with its numbers (won
  * only: recap, else NULL), and Mario's side's moves (the act record's). */
 void portStatsBattleOver(int result, const PortBattleRecap* recap, int jumps, int hammers, int specials,

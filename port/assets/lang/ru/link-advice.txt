@@ -1,0 +1,31 @@
+# What a file refused by a game's link is instead (port/settings/features/your_games.cpp): an English line, then its translation, then a blank line.
+
+That's a zip, .7z or .rar archive. Unpack it first, then pick the game's file or folder from it.
+Это архив (.zip, .7z или .rar). Сначала распакуй его, затем выбери файл или папку игры.
+
+That's a Switch game package (.nsp or .xci), which can't be read. Paper Cut needs the folder extracted from your copy: the one with sound, ui, character and map in it.
+Это пакет игры для Switch (.nsp или .xci), его нельзя прочитать. Paper Cut нужна папка, извлечённая из твоей копии: та, где есть sound, ui, character и map.
+
+Found Paper Mario: Sticker Star. Linked.
+Найдена Paper Mario: Sticker Star. Привязана.
+
+Found a 3DS game, but it didn't link: %s
+Найдена игра для 3DS, но привязать не удалось: %s
+
+That's a 3DS game's file. Sticker Star has its own link: pick it there.
+Это файл игры для 3DS. У Sticker Star своя привязка: выбери его там.
+
+That's Paper Mario: The Thousand-Year Door, not this game. Its disc goes in the launcher's Library.
+Это Paper Mario: The Thousand-Year Door, а не эта игра. Её диск добавляется в библиотеку лаунчера.
+
+That's Super Paper Mario, which has its own link: pick it there.
+Это Super Paper Mario, у этого своя привязка: выбери там.
+
+That's Paper Mario 64, which has its own link: pick it there.
+Это Paper Mario 64, у этого своя привязка: выбери там.
+
+That's the remake's folder, which has its own link: pick it there.
+Это папка ремейка, у этого своя привязка: выбери там.
+
+Linking Sticker Star
+Подключаем Sticker Star...

@@ -6,7 +6,17 @@
 #include <windows.h>
 #else
 #include <sys/stat.h>
+#include <time.h>
 #endif
+
+int (*gPortFileElsewhere)(int op, const char* path, char* out, size_t size);
+#define PATH_CAP 1200
+
+/* portFileAt; NULL for one that is held (and for no path) */
+static const char* placeOf(int op, const char* path, char* out, size_t size) {
+    const int where = gPortFileElsewhere != NULL && path != NULL ? gPortFileElsewhere(op, path, out, size) : 0;
+    return where == PORT_FILE_HELD ? NULL : where == 1 ? out : path;
+}
 
 #ifdef _WIN32
 /* the path as UTF-16 (malloc'd), NULL when it isn't UTF-8 */
@@ -25,12 +35,16 @@ static wchar_t* widen(const char* s) {
 #endif
 
 FILE* portFopen(const char* path, const char* mode) {
+    char at[PATH_CAP];
 #ifdef _WIN32
     wchar_t* w;
     wchar_t m[16];
     FILE* f;
     size_t i;
     if (path == NULL || mode == NULL) {
+        return NULL;
+    }
+    if ((path = placeOf(mode[0] == 'r' ? PORT_FILE_READ : PORT_FILE_WRITE, path, at, sizeof(at))) == NULL) {
         return NULL;
     }
     for (i = 0; mode[i] != '\0' && i + 1 < sizeof(m) / sizeof(m[0]); i++) {
@@ -44,11 +58,15 @@ FILE* portFopen(const char* path, const char* mode) {
     free(w);
     return f;
 #else
-    return path != NULL && mode != NULL ? fopen(path, mode) : NULL;
+    if (path == NULL || mode == NULL) {
+        return NULL;
+    }
+    path = placeOf(mode[0] == 'r' ? PORT_FILE_READ : PORT_FILE_WRITE, path, at, sizeof(at));
+    return path != NULL ? fopen(path, mode) : NULL;
 #endif
 }
 
-int portRemove(const char* path) {
+static int removeAt(const char* path) {
 #ifdef _WIN32
     wchar_t* w = path != NULL ? widen(path) : NULL;
     int r;
@@ -63,7 +81,16 @@ int portRemove(const char* path) {
 #endif
 }
 
+int portRemove(const char* path) {
+    char at[PATH_CAP];
+    const int where = gPortFileElsewhere != NULL && path != NULL ? gPortFileElsewhere(PORT_FILE_REMOVE, path, at, sizeof(at)) : 0;
+    return where == 2 ? 0 : where == PORT_FILE_HELD ? -1 : removeAt(where == 1 ? at : path);
+}
+
 static int renameWith(const char* from, const char* to, int writeThrough) {
+    char fromAt[PATH_CAP], toAt[PATH_CAP];
+    from = placeOf(PORT_FILE_TAKE, from, fromAt, sizeof(fromAt));
+    to = placeOf(PORT_FILE_WRITE, to, toAt, sizeof(toAt));
 #ifdef _WIN32
     wchar_t* wf = from != NULL ? widen(from) : NULL;
     wchar_t* wt = to != NULL ? widen(to) : NULL;
@@ -86,6 +113,27 @@ int portRenameQuick(const char* from, const char* to) {
     return renameWith(from, to, 0);
 }
 
+FILE* portFopenSoon(const char* path, const char* mode) {
+    FILE* f = portFopen(path, mode);
+    int k;
+    for (k = 0; f == NULL && k < 10 && portPathKind(path) == 1; k++) {
+        portFileWait(20);
+        f = portFopen(path, mode);
+    }
+    return f;
+}
+
+void portFileWait(int ms) {
+#ifdef _WIN32
+    Sleep((DWORD)ms);
+#else
+    struct timespec t;
+    t.tv_sec = ms / 1000;
+    t.tv_nsec = (long)(ms % 1000) * 1000000L;
+    nanosleep(&t, NULL);
+#endif
+}
+
 int portMkdir(const char* path) {
 #ifdef _WIN32
     wchar_t* w = path != NULL ? widen(path) : NULL;
@@ -102,6 +150,12 @@ int portMkdir(const char* path) {
 }
 
 int portPathKind(const char* path) {
+    char at[PATH_CAP];
+    const char* const asked = path;
+    path = placeOf(PORT_FILE_READ, path, at, sizeof(at));
+    if (path == NULL && asked != NULL) {
+        return 1; /* (held: there) */
+    }
 #ifdef _WIN32
     wchar_t* w = path != NULL ? widen(path) : NULL;
     DWORD attr;
@@ -124,6 +178,8 @@ int portPathKind(const char* path) {
 }
 
 long long portFileSize(const char* path) {
+    char at[PATH_CAP];
+    path = placeOf(PORT_FILE_READ, path, at, sizeof(at));
 #ifdef _WIN32
     wchar_t* w = path != NULL ? widen(path) : NULL;
     WIN32_FILE_ATTRIBUTE_DATA d;

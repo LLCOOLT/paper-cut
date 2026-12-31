@@ -7,8 +7,8 @@
 Pick a thing to move first
 Kies eerst iets om te verplaatsen
 
-Click: place or pick. Space: place. N: next kind. [ / ]: pick. Drag: move it. M: move it here. Right-drag: look. WASD, Q / E and the wheel: fly. R: turn. F: on the floor. G: grid. Delete: take away. Ctrl+Z / Ctrl+Y: undo / redo. Tab: test play. H: the panel. F1: help. Esc: save and close.
-Klik: plaatsen of kiezen. Spatie: plaatsen. N: volgende soort. [ / ]: kiezen. Slepen: verplaatsen. M: hierheen verplaatsen. Rechts slepen: kijken. WASD, Q / E en het wieltje: vliegen. R: draaien. F: op de vloer. G: raster. Delete: weghalen. Ctrl+Z / Ctrl+Y: ongedaan maken / opnieuw. Tab: testspelen. H: het paneel. F1: hulp. Esc: opslaan en sluiten.
+Click: place or pick. Space: place. N: next kind. [ / ]: pick. Drag: move it. M: move it here. Right-drag, or J / L, U / O: look. WASD, Q / E and the wheel: fly. R: turn. F: on the floor. G: grid. Delete: take away. Ctrl+Z / Ctrl+Y: undo / redo. Tab: test play. H: the panel. F1: help. Page Up / Page Down: the help's pages. Esc: save and close.
+Klik: plaatsen of kiezen. Spatie: plaatsen. N: volgende soort. [ / ]: kiezen. Slepen: verplaatsen. M: hierheen verplaatsen. Rechts slepen of J / L, U / O: kijken. WASD, Q / E en het wieltje: vliegen. R: draaien. F: op de vloer. G: raster. Delete: weghalen. Ctrl+Z / Ctrl+Y: ongedaan maken / opnieuw. Tab: testspelen. H: het paneel. F1: hulp. Page Up / Page Down: de pagina's ervan. Esc: opslaan en sluiten.
 
 Click: place or pick. Drag: move it. Right-drag: look. WASD: fly. N: next kind. Tab: test play. Esc: save and close. F1: every control.
 Klik: plaatsen of kiezen. Slepen: verplaatsen. Rechts slepen: kijken. WASD: vliegen. N: volgende soort. Tab: testspelen. Esc: opslaan en sluiten. F1: alle bediening.

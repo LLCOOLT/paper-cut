@@ -82,11 +82,11 @@ Not in this folder
 Folder: %s
 文件夹：%s
 
-The right folder has sound, ui, character and map in it.
-正确的文件夹里有 sound、ui、character 和 map。
+The right folder has sound, ui, character, map, font and msg in it.
+正确的文件夹里有 sound、ui、character、map、font 和 msg。
 
-Everything is there: sound, ui, character and map.
-全部齐全：sound、ui、character 和 map。
+Everything is there: sound, ui, character, map, font and msg.
+全部齐全：sound、ui、character、map、font 和 msg。
 
 This is the game's program folder (exefs), not its files. Pick the romfs folder: the one with sound, ui, character and map in it.
 这是游戏的程序文件夹（exefs），不是它的文件。请选择 romfs 文件夹：里面有 sound、ui、character 和 map 的那个。

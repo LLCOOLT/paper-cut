@@ -1,0 +1,5 @@
+# DRAFT, review: pending. Machine-assisted Polish for Paper Cut's own menus: every line below needs a native speaker's review (docs/TRANSLATING.md, pl/GLOSSARY.md).
+# user-folder: see tools/port/gen_lang.py
+
+Paper Cut can't make its folder for saves and settings. Free some space, or check that your home folder can be written to.
+Paper Cut nie może utworzyć folderu na zapisy i ustawienia. Zwolnij miejsce lub sprawdź, czy w folderze domowym można zapisywać.

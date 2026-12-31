@@ -1,0 +1,4 @@
+# user-folder: Paper Cut's own menus in Português do Brasil (see ../pt-br.txt)
+
+Paper Cut can't make its folder for saves and settings. Free some space, or check that your home folder can be written to.
+O Paper Cut não consegue criar a pasta de jogos salvos e configurações. Libere espaço ou verifique se é possível gravar na sua pasta pessoal.

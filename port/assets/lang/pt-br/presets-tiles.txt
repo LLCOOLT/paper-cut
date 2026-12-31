@@ -63,8 +63,8 @@ Contadores de Star Pieces e Shine Sprites, dicas de moedas, Tattles grátis e vi
 Second player on, duo moves, the team bonus and gentler battles.
 Segundo jogador ligado, golpes em dupla, bônus de equipe e batalhas mais leves.
 
-Retry on Game Over, bigger text, captions, wider timing, less flashing and shake.
-Tentar de novo no Game Over, texto maior, legendas, tempo mais folgado, menos flashes e tremores.
+Retry on Game Over, bigger text, captions, wider timing, less flashing and shake. Battles run a little slower (80%).
+Tentar de novo no Game Over, texto maior, legendas, tempo mais folgado, menos flashes e tremores. As batalhas ficam um pouco mais lentas (80%).
 
 Your linked Paper Mario 64's partners, enemies, bosses, badges, recipes, music and sounds.
 Parceiros, inimigos, chefes, insígnias, receitas, músicas e sons do seu Paper Mario 64 vinculado.

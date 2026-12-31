@@ -41,3 +41,6 @@ Neben dem Programm liegt schon ein User-Ordner mit eigenen Spielständen und Ein
 
 The User folder that was there is kept whole beside it: %s. To go back to it: close the game, rename User, then name that folder User.
 Der User-Ordner, der dort lag, bleibt vollständig daneben erhalten: %s. Um zu ihm zurückzukehren: das Spiel schließen, User umbenennen und dann diesen Ordner User nennen.
+
+Not copied (links that can't be followed): %s
+Nicht kopiert (Verknüpfungen, denen nicht gefolgt werden kann): %s

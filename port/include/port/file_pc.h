@@ -23,6 +23,25 @@ int portRenameQuick(const char* from, const char* to);
 int portMkdir(const char* path);                  /* 0 made or already there */
 int portPathKind(const char* path);               /* 0 missing, 1 a file, 2 a folder */
 long long portFileSize(const char* path);         /* -1 when it can't be read */
+void portFileWait(int ms);                        /* a moment for another program to let a file go (never in play) */
+/* portFopen of a file to be read now or not at all: one that is there and doesn't open (a virus scanner has it) is tried
+ * for 200 ms */
+FILE* portFopenSoon(const char* path, const char* mode);
+/* A save file's record that isn't in its place for now (port/settings/features/save_files.cpp: the slot still has the
+ * file before's, on a full disk or with one of them held by another program). NULL, or: where the file at path is for
+ * op ("name" for a read, a write, a rename away or a removal). 0: at path, as asked; 1: at out; 2: done already;
+ * PORT_FILE_HELD: there, and whose it is can't be told now, so it is as a file another program holds (it opens for
+ * nothing, and is neither moved nor removed). The calls above ask it; a path given to anything else (SDL's PNG calls)
+ * goes through portFileAt */
+#define PORT_FILE_READ 0
+#define PORT_FILE_WRITE 1
+#define PORT_FILE_TAKE 2
+#define PORT_FILE_REMOVE 3
+#define PORT_FILE_HELD 3
+extern int (*gPortFileElsewhere)(int op, const char* path, char* out, size_t size);
+static inline const char* portFileAt(int op, const char* path, char* out, size_t size) {
+    return gPortFileElsewhere != NULL && path != NULL && gPortFileElsewhere(op, path, out, size) == 1 ? out : path;
+}
 /* f closed (always): 1 when all written to it is in the file, the flush, its error flag and the close all good.
  * A temp file is renamed over the real one only on 1: on a full disk an fwrite or fprintf "succeeds" into the
  * buffer and only the flush or the close fails, and the rename then put an empty or cut-short file over a good

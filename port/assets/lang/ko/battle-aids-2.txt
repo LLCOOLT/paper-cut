@@ -1,4 +1,4 @@
-# Ballot 2's battle aids (port/src/common/battle_aids_pc.c, port/src/common/battle_badges_pc.c, port/settings/features/battle_aids.cpp, port/src/common/discover_pc.c): Status odds, Badges in battle, Easier First Strikes, Danger lines. An English line, then its translation, then a blank line.
+# Ballot 2's battle aids (port/src/common/battle_aids_pc.c, port/src/common/battle_badges_pc.c, port/settings/features/battle_aids.cpp, port/src/common/discover_pc.c): Status odds, Badges in battle, Easier First Strikes, Danger lines, Low HP warnings. An English line, then its translation, then a blank line.
 
 Status odds
 상태 이상 확률
@@ -107,3 +107,9 @@ No badges are worn.
 
 Mario has no badges yet.
 마리오는 아직 배지가 없습니다.
+
+Low HP warnings
+낮은 HP 경고
+
+At 5 HP or less, Mario pants, he and his partner look tired, and battles show Danger or Peril with a beep. Off: none of that. Badges work the same.
+HP가 5 이하가 되면 마리오가 숨을 헐떡이고, 마리오와 동료가 지쳐 보이며, 배틀에서는 위기나 대위기 표시와 경고음이 나옵니다. 끄기: 모두 나오지 않습니다. 배지 효과는 그대로입니다.

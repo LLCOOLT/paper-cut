@@ -63,6 +63,9 @@ Te lo ha pedido: {A} dice que sí.
 Asked. It's done once they say yes too.
 Pedido. Queda hecho cuando también diga que sí.
 
+Asked: they see it once your menu is closed. It's done once they say yes too.
+Pedido: la pregunta aparece al cerrar tu menú. Queda hecho cuando también diga que sí.
+
 You're friends: play together from Friends, with no code.
 Sois amigos: jugad juntos desde Amigos, sin código.
 

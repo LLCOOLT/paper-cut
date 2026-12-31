@@ -278,3 +278,6 @@ With your Paper Mario 64 ROM linked: floors with its enemies and music, some of 
 
 Revives: %d
 ふっかつ：%d
+
+A partner in %s's place, with their own moves.
+%sのかわりに入る仲間です。自分のわざを使います。

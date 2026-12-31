@@ -45,8 +45,8 @@ Side jobs, mysteries, new badges, dress-up, trackers, helpers and the modes afte
 Archipelago and Remix, with helpers for a shuffled world.
 Archipelago и Ремикс, с помощниками для перемешанного мира.
 
-Bigger text, captions, wider timing, less flashing, and every helper.
-Крупный текст, субтитры, мягкие тайминги, меньше вспышек и все помощники.
+Bigger text, captions, wider timing, less flashing, and every helper. Battles run a little slower (80%).
+Крупный текст, субтитры, мягкие тайминги, меньше вспышек и все помощники. Бои идут чуть медленнее (80%).
 
 A timer with load removal, and the races. Best on Classic.
 Таймер без загрузок и гонки. Лучше с «Классикой».

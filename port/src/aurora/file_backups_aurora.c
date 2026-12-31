@@ -87,14 +87,17 @@ static int slotUsed(int slot) {
            (card->saves[slot].data.flags & (CARD_SAVE_FLAG_EMPTY | CARD_SAVE_FLAG_CORRUPT)) != CARD_SAVE_FLAG_EMPTY;
 }
 
-/* the file's saves in the backups, newest first, each once (its save count tells them apart), and not the
- * one the file has now */
+/* the file's saves in the backups, newest first, each once, and not the one the file has now. A save is known by its
+ * count and its time: every autosave between two Save Blocks has the same count (the live one goes up at a Save Block
+ * alone), and by that alone all of them were taken for the save the file has now */
 static void build(void) {
     static char names[32][96];
     const CardData* card = cardGetFilePtr();
     const int n = portSavesBackupNames(names, 32);
     const int nowOk = card != NULL && !(card->saves[S.slot].data.flags & (CARD_SAVE_FLAG_EMPTY | CARD_SAVE_FLAG_CORRUPT));
     const int now = nowOk ? (int)card->saves[S.slot].data.global.saveCount : -1;
+    const long long nowTime = nowOk ? (long long)OSTicksToSeconds(card->saves[S.slot].data.global.saveTime) : 0;
+    long long seenTime[MAX_ROWS];
     int seen[MAX_ROWS], i, k;
     S.count = 0;
     for (i = 0; i < n && S.count < MAX_ROWS; i++) {
@@ -103,15 +106,16 @@ static void build(void) {
         if (!portSavesBackupSlot(names[i], S.slot, sImage) || !portSaveImageInfo(sImage, &info)) {
             continue;
         }
-        if (info.saveCount == now) {
+        if (info.saveCount == now && info.saveTime == nowTime) {
             continue;
         }
-        for (k = 0; k < S.count && seen[k] != info.saveCount; k++) {
+        for (k = 0; k < S.count && (seen[k] != info.saveCount || seenTime[k] != info.saveTime); k++) {
         }
         if (k < S.count) {
             continue;
         }
         seen[S.count] = info.saveCount;
+        seenTime[S.count] = info.saveTime;
         snprintf(S.rows[S.count].name, sizeof(S.rows[0].name), "%s", names[i]);
         portSavesBackupDate(names[i], date, sizeof(date));
         date[16] = '\0'; /* (to the minute) */

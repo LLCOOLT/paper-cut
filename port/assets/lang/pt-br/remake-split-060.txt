@@ -57,8 +57,8 @@ Auto (sem luz)
 The remake's characters, enemies, items and effects, from your own linked remake. Auto picks On or On, lighter for this device; Custom picks them one by one.
 Os personagens, inimigos, itens e efeitos do remake, do seu próprio remake vinculado. Auto escolhe Sim ou Liga, mais leve para este aparelho; Personalizado escolhe um por um.
 
-The remake's menus, windows, icons, HUD, title screen and place names, made on this device from your own linked remake. Custom picks them one by one.
-Os menus, janelas, ícones, HUD, tela de título e nomes de lugares do remake, feitos neste aparelho a partir do seu próprio remake vinculado. Personalizado escolhe um por um.
+The remake's menus, windows, icons, HUD and title screen, made on this device from your own linked remake. Custom picks them one by one.
+Os menus, janelas, ícones, HUD e tela de título do remake, feitos neste aparelho a partir do seu próprio remake vinculado. Personalizado escolhe um por um.
 
 The remake's rooms too: its maps, battle stages, objects, lighting and cameras. On, lighter skips its costliest light for older PCs. Turns on Remake characters. From the next room.
 As salas do remake também: seus mapas, palcos de batalha, objetos, iluminação e câmeras. Liga, mais leve pula a luz mais pesada em PCs antigos. Liga Personagens do remake. A partir da próxima sala.

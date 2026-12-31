@@ -1,0 +1,10 @@
+# a save file whose randomizer plan isn't on this device: see tools/port/gen_lang.py
+
+This file's plan isn't on this device: paste its plan code in Plan your own. Choose the file again to play without it.
+Het plan van dit bestand staat niet op dit apparaat: plak de plancode bij Eigen plan. Kies het bestand nog eens om zonder te spelen.
+
+This file's plan isn't on this device: paste its plan code in Plan your own.
+Het plan van dit bestand staat niet op dit apparaat: plak de plancode bij Eigen plan.
+
+Those are two permalinks: paste one of them alone.
+Dat zijn twee permalinks: plak er maar één.

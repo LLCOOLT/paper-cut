@@ -45,8 +45,8 @@ Prace dodatkowe, zagadki, nowe odznaki, przebieranki, liczniki, pomoce i tryby p
 Archipelago and Remix, with helpers for a shuffled world.
 Archipelago i Remix, z pomocami do przetasowanego świata.
 
-Bigger text, captions, wider timing, less flashing, and every helper.
-Większy tekst, napisy, luźniejsze wyczucie czasu, mniej błysków i wszystkie pomoce.
+Bigger text, captions, wider timing, less flashing, and every helper. Battles run a little slower (80%).
+Większy tekst, napisy, luźniejsze wyczucie czasu, mniej błysków i wszystkie pomoce. Walki toczą się nieco wolniej (80%).
 
 A timer with load removal, and the races. Best on Classic.
 Licznik bez ładowania i wyścigi. Najlepiej z Klasycznym.

@@ -10,3 +10,6 @@ Not yet: walk out through the door first.
 
 Not yet: a story scene waits in this room. Walk on first.
 还不行：这个房间里有一段剧情在等待。请先往前走。
+
+Not yet: a match is booked. Go with the guard.
+还不行：已经约好了比赛。请跟着保安走。

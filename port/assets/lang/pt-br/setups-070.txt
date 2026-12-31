@@ -45,8 +45,8 @@ Trabalhos extras, mistérios, novas insígnias, guarda-roupa, rastreadores, ajud
 Archipelago and Remix, with helpers for a shuffled world.
 Archipelago e Remix, com ajudas para um mundo embaralhado.
 
-Bigger text, captions, wider timing, less flashing, and every helper.
-Texto maior, legendas, tempo mais folgado, menos clarões e todas as ajudas.
+Bigger text, captions, wider timing, less flashing, and every helper. Battles run a little slower (80%).
+Texto maior, legendas, tempo mais folgado, menos clarões e todas as ajudas. As batalhas ficam um pouco mais lentas (80%).
 
 A timer with load removal, and the races. Best on Classic.
 Um cronômetro sem carregamentos, e as corridas. Melhor no Clássico.

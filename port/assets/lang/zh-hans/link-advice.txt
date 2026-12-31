@@ -1,0 +1,31 @@
+# What a file refused by a game's link is instead (port/settings/features/your_games.cpp): an English line, then its translation, then a blank line.
+
+That's a zip, .7z or .rar archive. Unpack it first, then pick the game's file or folder from it.
+这是压缩包（.zip、.7z 或 .rar）。请先解压，再选择其中的游戏文件或文件夹。
+
+That's a Switch game package (.nsp or .xci), which can't be read. Paper Cut needs the folder extracted from your copy: the one with sound, ui, character and map in it.
+这是 Switch 游戏包（.nsp 或 .xci），无法读取。Paper Cut 需要从你自己的游戏中提取的文件夹：里面有 sound、ui、character 和 map。
+
+Found Paper Mario: Sticker Star. Linked.
+找到了 Paper Mario: Sticker Star。已连接。
+
+Found a 3DS game, but it didn't link: %s
+找到了 3DS 游戏，但没有连接成功：%s
+
+That's a 3DS game's file. Sticker Star has its own link: pick it there.
+这是 3DS 游戏文件。Sticker Star 有单独的连接入口：请在那里选择。
+
+That's Paper Mario: The Thousand-Year Door, not this game. Its disc goes in the launcher's Library.
+这是 Paper Mario: The Thousand-Year Door，不是这款游戏。它的光盘请添加到启动器的游戏库。
+
+That's Super Paper Mario, which has its own link: pick it there.
+这是 Super Paper Mario，它有单独的连接入口：请在那里选择。
+
+That's Paper Mario 64, which has its own link: pick it there.
+这是 Paper Mario 64，它有单独的连接入口：请在那里选择。
+
+That's the remake's folder, which has its own link: pick it there.
+这是 重制版的文件夹，它有单独的连接入口：请在那里选择。
+
+Linking Sticker Star
+正在连接 Sticker Star...

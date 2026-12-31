@@ -54,6 +54,7 @@
 #include "port/notes.h"
 #include "port/bindings.h"
 #include "port/button_markup.h"
+#include "port/field_windows.h"
 #include "port/hud.h"
 #include "port/luigi.h"
 #include "port/menu_tap.h"
@@ -930,6 +931,10 @@ static void hold(int on) {
             fflush(stdout);
         }
     }
+}
+
+int portNotesHolds(void) { /* (port/field_windows.h) */
+    return sView.held;
 }
 
 static void viewClose(const char* why) {

@@ -63,6 +63,15 @@ The battle so far, turn by turn:\nwho did what, the damage, the statuses.
 %s attacks.
 %s атакует.
 
+The stage attacks.
+Сцена атакует.
+
+The crowd throws something.
+Зрители что-то бросают.
+
+A Boo flies out of the crowd.
+Из зала вылетает Бу.
+
 %s Superguards it!
 %s делает суперзащиту!
 

@@ -602,8 +602,8 @@ Multiplies the Star Points each battle gives (still at most 100 at once).
 Star Piece and Shine Sprite tracker
 Star Pieces 和 Shine Sprites 追踪
 
-How many of this map's Star Pieces and Shine Sprites you've found, in the corner you pick.
-在你选择的角落显示本地图已找到的 Star Pieces 和 Shine Sprites 数量。
+How many of this map's Star Pieces and Shine Sprites you've found, in the corner you pick. It shows with the status bar.
+在你选择的角落显示本地图已找到的 Star Pieces 和 Shine Sprites 数量。与状态栏一起显示。
 
 On this map
 本地图
@@ -680,8 +680,8 @@ Waits for the screen before showing each frame: no tearing, slightly more input 
 A blurred copy of the picture instead of black bars beside it.
 用画面的模糊副本代替两侧黑边。
 
-How sharp the 3D picture is: higher is crisper but works the graphics card harder. Auto matches the window.
-3D 画面的清晰度：越高越清晰，但显卡负担越大。自动与窗口匹配。
+How sharp the 3D picture is: higher is crisper but works the graphics card harder. Auto matches the window (less on phones and tablets).
+3D 画面的清晰度：越高越清晰，但显卡负担越大。自动与窗口匹配（手机和平板上较低）。
 
 The game's textures up close: smooth, as the game draws them, or sharp pixels.
 近处的游戏纹理：平滑（游戏原本的画法）或清晰像素。

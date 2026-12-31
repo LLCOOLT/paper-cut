@@ -64,8 +64,8 @@ Star Pieces 和 Shine Sprites 追踪、金币提示、免费 Tattle 和快速移
 Second player on, duo moves, the team bonus and gentler battles.
 开启第二玩家、双人招式、团队奖励和更温和的战斗。
 
-Retry on Game Over, bigger text, captions, wider timing, less flashing and shake.
-游戏结束可重试、更大的文字、字幕、更宽的时机、更少的闪烁和震动。
+Retry on Game Over, bigger text, captions, wider timing, less flashing and shake. Battles run a little slower (80%).
+游戏结束可重试、更大的文字、字幕、更宽的时机、更少的闪烁和震动。战斗会稍慢（80%）。
 
 Your linked Paper Mario 64's partners, enemies, bosses, badges, recipes, music and sounds.
 你关联的 Paper Mario 64 的同伴、敌人、头目、徽章、料理、音乐和音效。

@@ -1,0 +1,5 @@
+# DRAFT, review: pending. Machine-assisted Korean for Paper Cut's own menus: every line below needs a native speaker's review (docs/TRANSLATING.md, ko/GLOSSARY.md).
+# user-folder: see tools/port/gen_lang.py
+
+Paper Cut can't make its folder for saves and settings. Free some space, or check that your home folder can be written to.
+Paper Cut의 저장 및 설정 폴더를 만들 수 없습니다. 공간을 확보하거나 홈 폴더에 쓸 수 있는지 확인하세요.

@@ -24,8 +24,8 @@ De bestanden van de remake gevonden. Gekoppeld.
 Found some of the remake's files, but not the folder they're all in. Add the folder with sound, ui, character and map in it.
 Een deel van de bestanden van de remake gevonden, maar niet de map waar ze allemaal in staan. Voeg de map toe met sound, ui, character en map erin.
 
-This isn't one of the games Paper Cut can use. Add a disc image of Paper Mario: The Thousand-Year Door, Super Paper Mario (RVZ, WIA or a folder Dolphin extracted), a Paper Mario 64 ROM, or the folder extracted from the remake.
-Dit is geen van de spellen die Paper Cut kan gebruiken. Voeg een schijfbestand toe van Paper Mario: The Thousand-Year Door, Super Paper Mario (RVZ, WIA of een map die Dolphin uitpakte), een Paper Mario 64-ROM, of de map die uit de remake is uitgepakt.
+This isn't one of the games Paper Cut can use. Add a disc image of Paper Mario: The Thousand-Year Door, Super Paper Mario (RVZ, WIA or a folder Dolphin extracted), a Paper Mario 64 ROM, a decrypted Paper Mario: Sticker Star file, or the folder extracted from the remake.
+Dit is geen van de spellen die Paper Cut kan gebruiken. Voeg een schijfbestand toe van Paper Mario: The Thousand-Year Door, Super Paper Mario (RVZ, WIA of een map die Dolphin uitpakte), een Paper Mario 64-ROM, een ontsleuteld bestand van Paper Mario: Sticker Star, of de map die uit de remake is uitgepakt.
 
 Found Paper Mario 64 (%s). Linked.
 Paper Mario 64 (%s) gevonden. Gekoppeld.

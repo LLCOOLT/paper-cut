@@ -6,3 +6,6 @@ Zapis przed uśpieniem
 
 Linux and the Steam Deck: before the system sleeps, where you are is saved for quick resume, so a battery that runs out in its sleep loses nothing.
 Linux i Steam Deck: przed uśpieniem systemu twoje miejsce jest zapisywane do szybkiego wznawiania, więc bateria, która wyczerpie się w uśpieniu, nic nie traci.
+
+This system doesn't tell Paper Cut when it goes to sleep: nothing is saved then.
+Ten system nie informuje Paper Cut o uśpieniu: wtedy nic nie jest zapisywane.

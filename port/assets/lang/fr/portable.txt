@@ -41,3 +41,6 @@ Il y a déjà un dossier User à côté du programme, avec ses propres sauvegard
 
 The User folder that was there is kept whole beside it: %s. To go back to it: close the game, rename User, then name that folder User.
 Le dossier User qui s'y trouvait est gardé en entier à côté : %s. Pour y revenir : fermez le jeu, renommez User, puis nommez ce dossier User.
+
+Not copied (links that can't be followed): %s
+Non copié (liens impossibles à suivre) : %s

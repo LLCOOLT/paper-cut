@@ -405,6 +405,9 @@ nur auf dem Feld oder im Kampf
 not while the memory card is in use
 nicht, während die Memory Card benutzt wird
 
+not while a window is open
+nicht, solange ein Fenster offen ist
+
 not while a chapter from chapter select is played
 nicht, während ein Kapitel aus der Kapitelwahl gespielt wird
 
@@ -664,3 +667,12 @@ Any%
 
 Names from the decomp (include/evt/evt_story.h); hover one for its comment.
 Namen aus der Dekompilierung (include/evt/evt_story.h); zeige mit der Maus auf einen für seinen Kommentar.
+
+Can't read the game
+Das Spiel ist nicht lesbar
+
+Is its card, drive or network folder still connected?
+Ist die Karte, das Laufwerk oder der Netzwerkordner noch verbunden?
+
+where the game stood still for a while
+wo das Spiel eine Zeit lang stillstand

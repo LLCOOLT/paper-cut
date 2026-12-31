@@ -1,6 +1,7 @@
 /* One question over the field, in the game's own window: port/include/port/ask_card.h */
 #include "port/ask_card.h"
 #include "port/field_ask.h"
+#include "port/field_windows.h"
 #include "port/button_markup.h"
 #include "port/menu_buttons.h"
 #include "port/menu_tap.h"
@@ -40,6 +41,10 @@ static int sTestAnswer = -1, sTestAt;
 
 int portAskCardState(void) {
     return sState;
+}
+
+int portAskCardHolds(void) { /* (port/field_windows.h) */
+    return sState == 1;
 }
 
 int portAskCardOpen(const PortAskCard* card, const char* text) {

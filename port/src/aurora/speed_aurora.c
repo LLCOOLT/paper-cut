@@ -55,6 +55,8 @@ static int sToggled; /* toggled on (toggle mode) */
 static int sVsyncOff;
 static int sReplaySpeed = 1;
 static int sSkipMuted; /* a skipped scene's silence applied */
+static int sCurtainMuted; /* a shared battle's behind its closed curtain (portStateSyncCatchUpHidden), the same */
+static int sSkipClock; /* the game's clock runs at a skipped scene's speed (portSpeedSkipping) */
 
 int portReplaySpeed(void) {
     return sReplaySpeed < 1 ? 1 : sReplaySpeed;
@@ -118,6 +120,17 @@ int portSpeedActive(void) {
     return portClockSpeedPct() > 100;
 }
 
+int portSpeedSkipping(void) {
+    return sSkipClock && !portLockstep();
+}
+
+static void vsyncOff(int off) {
+    if (off != sVsyncOff) {
+        sVsyncOff = off;
+        aurora_enable_vsync(!off && portSettings()->vsync);
+    }
+}
+
 void portSpeedFrame(void) {
     static int sFast = -1, sTest = -1;
     int speed = 1;
@@ -132,6 +145,13 @@ void portSpeedFrame(void) {
             printf("[speed] slow speed %d%%\n", sPercent);
         }
     }
+    if (!sFast && portStateSyncCatchUpHidden() != sCurtainMuted) {
+        /* (before the branch: a battle that ends behind its curtain ends the lockstep with it) */
+        sCurtainMuted = !sCurtainMuted;
+        printf("[speed] the closed curtain's sound %s\n", sCurtainMuted ? "off" : "on");
+        fflush(stdout);
+        portSettingsApply();
+    }
     if (sFast || portLockstep()) {
         /* online co-op too: the other game can't run faster; a replay's
            playback can (its frames sooner, the game clock as it was) */
@@ -143,13 +163,15 @@ void portSpeedFrame(void) {
             /* a replay saved as a video (port/include/port/video_export.h): as fast as the encoder takes the
              * frames, vsync off for it (nobody watches the picture under the export's progress) */
             sReplaySpeed = portVideoExportSpeed();
-            if (!sVsyncOff) {
-                sVsyncOff = 1;
-                aurora_enable_vsync(0);
-            }
+            vsyncOff(1);
+        } else if (!sFast) {
+            /* a playback fast-forwarded: vsync off for it too, or a 60 Hz screen held it to play speed (every frame
+             * is still drawn, so it stays in step) */
+            vsyncOff(portReplayPlaying() && sReplaySpeed > 1);
         }
         return;
     }
+    sReplaySpeed = 1; /* (a shared battle's catching up isn't the field's after it) */
     if (sTest < 0) {
         /* $TTYD_FF_TEST (tests): fast-forward held from the start */
         sTest = getenv("TTYD_FF_TEST") != NULL;
@@ -192,13 +214,11 @@ void portSpeedFrame(void) {
     if (speed > 100) {
         sPercent = 100; /* fast-forward and a faster battle win over slow speed */
     }
+    sSkipClock = speed > 100 && speed == portSceneSkipSpeedPct();
     portClockSetSpeedPct(speed);
     portClockSetPercent(sPercent);
     /* a faster battle's vsync off for all of it, not at each change of speed */
-    if ((speed > 100 || portBattleSpeedOn()) != sVsyncOff) {
-        sVsyncOff = speed > 100 || portBattleSpeedOn();
-        aurora_enable_vsync(!sVsyncOff && portSettings()->vsync);
-    }
+    vsyncOff(speed > 100 || portBattleSpeedOn());
 }
 
 /* The settings changed vsync: not while fast-forwarding. */

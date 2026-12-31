@@ -23,6 +23,8 @@ int portCloudPickFolder(void);
 void portCloudForget(void);
 /* The last thing done, for the settings page. */
 const char* portCloudStatus(void);
+/* The last folder picked couldn't be taken, and the status says why: shown with syncing off too (the button is there). */
+int portCloudPickRefused(void);
 
 #ifdef __cplusplus
 }

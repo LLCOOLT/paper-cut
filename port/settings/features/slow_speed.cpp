@@ -14,7 +14,8 @@ const bool sAdded = [] {
   portSettingsDeclare("slow_speed_battle", 0, 0, 1);
   portSettingsAddChoice("Accessibility", "Game speed",
                         "Slower, for more time for the action commands: the game plays the same, only slower. Not "
-                        "while playing online (both games must keep the same pace) or fast-forwarding.",
+                        "while playing online (both games must keep the same pace) or fast-forwarding. "
+                        "The frame rate counter reads lower too.",
                         PORT_SETTING_CHANGES_PLAY, "slow_speed", kChoices, 6,
                         "slow speed slower slow motion game speed time action commands timing reaction accessibility");
   portSettingsAddToggle("Accessibility", "Slower only in battle",

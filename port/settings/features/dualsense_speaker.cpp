@@ -19,6 +19,7 @@
 #include <atomic>
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
 #include <vector>
 
@@ -35,6 +36,7 @@ constexpr int kRate = 48000;
 int* sOn;
 SDL_AudioStream* sStream;
 SDL_AudioDeviceID sDevice;
+SDL_JoystickID sSeen; // the DualSense last looked at, its sound device found or not
 SDL_JoystickID sPad; // the DualSense told to use its speaker (by id: its SDL_Gamepad is gone once unplugged)
 int* sSfxVolume;
 int* sSfxMute;
@@ -151,15 +153,19 @@ SDL_Gamepad* dualSense() {
   return nullptr;
 }
 
-// the controller's sound device, by its name ("Wireless Controller", "DualSense")
+// a sound device's name is a DualSense's ("Wireless Controller", "DualSense")
+bool itsName(const char* name) {
+  return name != nullptr && (SDL_strcasestr(name, "Wireless Controller") != nullptr ||
+                             SDL_strcasestr(name, "DualSense") != nullptr);
+}
+
+// the controller's sound device, by its name
 SDL_AudioDeviceID findDevice() {
   int count = 0;
   SDL_AudioDeviceID* ids = SDL_GetAudioPlaybackDevices(&count);
   SDL_AudioDeviceID found = 0;
   for (int i = 0; ids != nullptr && i < count && found == 0; i++) {
-    const char* name = SDL_GetAudioDeviceName(ids[i]);
-    if (name != nullptr && (SDL_strcasestr(name, "Wireless Controller") != nullptr ||
-                            SDL_strcasestr(name, "DualSense") != nullptr)) {
+    if (itsName(SDL_GetAudioDeviceName(ids[i]))) {
       found = ids[i];
     }
   }
@@ -182,15 +188,53 @@ void closeDevice() {
   sDevice = 0;
 }
 
+// a line for each step with a controller plugged in, a few at most (a device that never opens is tried every 3 s)
+int sTold;
+void say(const char* what, const char* why = "") {
+  static const char* sLast;
+  if (sTold < 8 && (sTold == 0 || what != sLast)) {
+    sTold++;
+    sLast = what;
+    std::printf("[pads] DualSense %d: %s%s%s\n", int(sSeen), what, why[0] != '\0' ? ": " : "", why);
+    std::fflush(stdout);
+  }
+}
+
+// a DualSense on a cable is a sound device too, which the system may make its main one: the game's own sound moves
+// there. Said as it happens, beside pad_hotplug_aurora.c's lines. Any other device by its number alone: headphones are
+// often named after a person, and players share their logs
+int event(const void* sdlEvent) {
+  const SDL_Event* e = static_cast<const SDL_Event*>(sdlEvent);
+  static int sLines;
+  if ((e->type == SDL_EVENT_AUDIO_DEVICE_ADDED || e->type == SDL_EVENT_AUDIO_DEVICE_REMOVED ||
+       e->type == SDL_EVENT_AUDIO_DEVICE_FORMAT_CHANGED) &&
+      !e->adevice.recording && sLines < 60) {
+    const bool gone = e->type == SDL_EVENT_AUDIO_DEVICE_REMOVED;
+    sLines++;
+    std::printf("[audio] sound device %u %s%s\n", unsigned(e->adevice.which),
+                e->type == SDL_EVENT_AUDIO_DEVICE_ADDED ? "added"
+                : gone                                  ? "removed"
+                                                        : "has another format",
+                !gone && itsName(SDL_GetAudioDeviceName(e->adevice.which)) ? " (a DualSense's)" : "");
+    std::fflush(stdout);
+  }
+  return 0; // (never the event's only reader)
+}
+
 // each presented frame: the device kept open while there's a DualSense on a
 // cable, and the cue heard played
 void tick(int pageOpen) {
   (void)pageOpen;
   const int kind = sHeard.exchange(NONE);
   SDL_Gamepad* g = *sOn ? dualSense() : nullptr;
-  if ((g != nullptr ? SDL_GetGamepadID(g) : 0) != sPad) {
+  const SDL_JoystickID id = g != nullptr ? SDL_GetGamepadID(g) : 0;
+  if (id != sSeen) {
+    // (by the controller, not by whether its sound opened: until it had, this looked, and tried to open, every frame,
+    // just as the system set the new device up)
     closeDevice();
+    sSeen = id;
     sNextLook = 0;
+    sTold = 0;
   }
   if (g == nullptr || !SDL_WasInit(SDL_INIT_AUDIO)) {
     return;
@@ -202,16 +246,23 @@ void tick(int pageOpen) {
     sNextLook = SDL_GetTicks() + 3000;
     sDevice = findDevice();
     if (sDevice == 0) {
+      say("no sound device of its own yet");
       return;
     }
+    // (each step said before it is taken: a game that closed as a DualSense was plugged in online wrote no report, and
+    // its log ended before any of this)
+    say("its sound device opens");
     const SDL_AudioSpec spec{SDL_AUDIO_F32, 4, kRate};
     sStream = SDL_OpenAudioDeviceStream(sDevice, &spec, nullptr, nullptr);
     if (sStream == nullptr) {
+      say("its sound device didn't open", SDL_GetError());
       return;
     }
     SDL_ResumeAudioStreamDevice(sStream);
+    say("told to use its speaker");
     routeToSpeaker(g, true);
-    sPad = SDL_GetGamepadID(g);
+    sPad = id;
+    say("its speaker is ready");
   }
   // the game's sound effects: their volume and mute, and the device's (the master volume, its mutes,
   // rewind's); nothing while paused
@@ -241,7 +292,7 @@ const bool sAdded = [] {
                         "On a DualSense connected with a cable: the action commands' blips, the Superguard's clink "
                         "and coins also sound from the controller's own speaker.",
                         0, "dualsense_speaker", "dualsense ps5 controller speaker sound audio playstation");
-  portSettingsAddOverlay(tick, nullptr);
+  portSettingsAddOverlay(tick, event);
   return true;
 }();
 

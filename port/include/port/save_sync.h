@@ -3,7 +3,7 @@
 
 /* What save sync does with each save file (port/src/aurora/save_sync_aurora.c): one for the folder sync of Windows and
  * Linux (folder_sync_aurora.c) and iCloud Drive's (port/apple/cloud_apple.m), which bring the other side's files.
- * Android's own (port/android/native/folder_sync_android.c) goes by the same rules and writes the same list.
+ * Android's folder (port/android/native/folder_sync_android.c) is one too.
  *
  * Which side has changed is told from the contents both had when they last matched, kept in
  * <user>/sync_folder_state.txt (a line a file: its name, the other side's time then, the contents' hash), never from
@@ -12,7 +12,10 @@
  *  - only the other side's changed: it comes here as the game starts (never while it runs: the card is in memory), the
  *    save here kept first;
  *  - both changed, or they never matched (sync just turned on, another folder picked): nothing is written; the next
- *    start asks which to keep, and the other one is kept first.
+ *    start asks which to keep, and the other one is kept first;
+ *  - one that isn't whole (port/gci_check.h: still arriving, or cut off) is never brought: with it in the card's folder no
+ *    save on the card can be reached. Nor is it sent. One there that stays as it is for ten minutes is no longer
+ *    arriving: this device's next save goes there in its place. A sync app's extra copy ("... (1).gci") stays where it is.
  * Kept: <user>/Backups/<region>/<name> (sync folder) <date>.gci, which Saves > Restore a backup lists. Without that copy
  * nothing is replaced. */
 #include <stddef.h>
@@ -35,12 +38,14 @@ typedef struct PortSyncSide {
     void* (*read)(void* me, const char* name, size_t* size);
     /* written there whole, with that time when it is known: 1 done */
     int (*write)(void* me, const char* name, const void* data, size_t size, long long time);
+    int asksNewer; /* 1: also asked before a newer one there takes the place of this device's (Android says so) */
 } PortSyncSide;
 
 typedef struct PortSyncDone {
     int copied;  /* files brought here (pull) or put there */
     int waiting; /* files both sides changed, or only the other: the next start asks, or brings them */
     int failed;  /* one couldn't be read, kept or written: left as it was */
+    int partial; /* files there that aren't whole: left as they are */
 } PortSyncDone;
 
 /* the save files of card (<user>/<region>/Card A): pull as the game starts, before the card is mounted, else a push */

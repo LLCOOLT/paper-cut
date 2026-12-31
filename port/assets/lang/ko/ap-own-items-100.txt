@@ -1,0 +1,8 @@
+# DRAFT, review: pending. Machine-assisted Korean for Paper Cut's own menus: every line below needs a native speaker's review (docs/TRANSLATING.md, ko/GLOSSARY.md).
+# Archipelago's notices: a place whose item the server gave already, a DeathLink too late (port/archipelago/)
+
+You already have %s.
+%s은(는) 이미 가지고 있습니다.
+
+DeathLink: another player fell before this file was loaded.
+DeathLink: 이 파일을 불러오기 전에 다른 플레이어가 쓰러졌습니다.

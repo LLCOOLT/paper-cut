@@ -17,8 +17,15 @@
 #include "port/tr.h"
 #include "port/widescreen.h"
 #include "port/ac_cue.h"
+#include "port/bg_write.h" /* portBgFlushFor */
 #include "port/cloud.h"
+#include "port/gpu_start.h" /* portGpuStartQuit */
+#include "port/record_file.h"
+#include "port/replay.h"    /* portReplaySaveIfRecording */
+#include "port/resume.h"    /* portResumeFlush */
 #include "port/save_sync.h"
+#include "port/stats.h" /* portStatsSave */
+#include "port/tlog_ledger.h" /* portTlogCountsFlush */
 #include "manager/cardmgr.h"
 #include "port/gameplay.h"
 #include "port/speed.h"
@@ -27,6 +34,7 @@
 #include "port/platform.h"
 #include "port/audio_mix.h"
 #include "port/scene_skip.h"
+#include "port/statesync.h"
 #include "port/handheld.h"
 #include "port/handheld_pc.h"
 #include "port/soft_crash.h"
@@ -484,12 +492,36 @@ void portSettingsCarryOvers(void) {
  * own first part, ending in the middle of a line): the copy beside it (safeKeep), put back in its place. Any other is
  * the player's, whatever the copy says: edited by hand, or written by an older release since, which keeps no copy.
  * One that isn't there at all stays so: a player deletes it to start afresh */
+static int sUnread;       /* settings.txt is there and couldn't be read: nothing is written over it */
+static char* sUnreadCopy; /* the copy's text, which this run has instead (NULL: none, it runs on the defaults) */
+
 static char* loadWhole(const char* path) {
     char safe[1200];
     size_t n = 0, m = 0;
     char* text = (char*)SDL_LoadFile(path, &n);
     char* kept;
-    int whole;
+    int whole, k;
+    for (k = 0; text == NULL && k < 20 && portPathKind(path) == 1; k++) {
+        portFileWait(50); /* (there, and another program holds it: a backup, a virus scanner) */
+        text = (char*)SDL_LoadFile(path, &n);
+    }
+    if (text == NULL && portPathKind(path) == 1) {
+        /* (not a first start: the copy, and no write over either until the file is seen to be the same) */
+        snprintf(safe, sizeof(safe), "%s.safe", path);
+        kept = (char*)SDL_LoadFile(safe, &m);
+        if (kept != NULL && (m == 0 || memchr(kept, 0, m) != NULL)) {
+            SDL_free(kept);
+            kept = NULL;
+        }
+        sUnread = 1;
+        SDL_free(sUnreadCopy); /* (one look at a setting before this one) */
+        sUnreadCopy = kept != NULL ? SDL_strdup(kept) : NULL;
+        portSettingsHoldSavesFor(PORT_HOLD_SAVES_UNREAD, 1);
+        printf("[settings] settings.txt is there but can't be read: %s, and it isn't written over\n",
+               kept != NULL ? "its copy is used" : "the defaults are used");
+        fflush(stdout);
+        return kept;
+    }
     if (text == NULL) {
         return NULL;
     }
@@ -532,6 +564,14 @@ void portSettingsLoad(const char* userPath) {
     }
     snprintf(sPath, sizeof(sPath), "%s/settings.txt", sUserPath);
     crashReportInit(sUserPath);
+    /* (a look at one setting may have come before, portSettingsPeek, with the file held then: what counts is whether it
+       can be read now. It stayed "can't be read" for the whole run, and nothing changed in it was saved) */
+    if (sUnread) {
+        sUnread = 0;
+        SDL_free(sUnreadCopy);
+        sUnreadCopy = NULL;
+        portSettingsHoldSavesFor(PORT_HOLD_SAVES_UNREAD, 0);
+    }
     text = loadWhole(sPath);
     sFileFound = text != NULL;
     if (text != NULL) {
@@ -691,6 +731,17 @@ void portSettingsCloudPush(int wait) {
         if (wait) {
             portCloudFlush();
         }
+    }
+#else
+    (void)wait;
+#endif
+}
+
+void portSettingsCloudLast(int wait) {
+#ifdef PORT_CLOUD_SYNC
+    /* (never in the middle of a save: a file between two of the card's writes would go to the other device) */
+    if (sSettings.cloudSync && !cardIsExec() && cardStamp() != sPushedStamp) {
+        portSettingsCloudPush(wait);
     }
 #else
     (void)wait;
@@ -1055,6 +1106,102 @@ void portSettingsSave(void) {
 #endif
 }
 
+char* portSettingsText(int* held) {
+    char* text = NULL;
+    int k;
+    *held = sHoldSaves != 0;
+    if ((sHoldSaves & ~PORT_HOLD_SAVES_UNREAD) == 0) {
+        return composeText(); /* (the player's, also with settings.txt not read at the start: this run goes on its copy) */
+    }
+    for (k = 0; text == NULL && k < 10 && sPath[0] != 0; k++) {
+        if (k > 0) {
+            portFileWait(20); /* (another program holds it) */
+        }
+        text = (char*)SDL_LoadFile(sPath, NULL);
+    }
+    return text;
+}
+
+int portSettingsSaved(void) {
+    char* now = sHoldSaves || sWritten == NULL ? NULL : composeText();
+    const int saved = now != NULL && strcmp(now, sWritten) == 0;
+    SDL_free(now);
+    return saved;
+}
+
+/* these settings alone, as they are now, into settings.txt past a hold: what this run's end leaves for the next start
+ * (the graphics gone in a shared battle or a replay: gpu_lost.cpp). The rest of the file stays as it is: what is in
+ * memory then is the host's or the replay's. Not over one that couldn't be read at the start. 1 written */
+int portSettingsSaveThrough(const char* const* keys, int count) {
+    if (!sHoldSaves) {
+        portSettingsSave();
+        return sSaveFailedAt == 0;
+    }
+    return portSettingsSaveKeys(keys, count);
+}
+
+/* (any thread: portSettingsSave applies the settings first, and a change of the window's mode waits for the driver) */
+int portSettingsSaveKeys(const char* const* keys, int count) {
+    char* text = NULL;
+    SDL_IOStream* m;
+    SDL_Mutex* lock;
+    int k, ok = 0;
+    if ((sHoldSaves & PORT_HOLD_SAVES_UNREAD) || sPath[0] == 0 || (m = SDL_IOFromDynamicMem()) == NULL) {
+        return 0;
+    }
+    lock = writeLock();
+    if (lock != NULL) {
+        SDL_LockMutex(lock);
+    }
+    for (k = 0; text == NULL && k < 10; k++) {
+        if (k > 0) {
+            portFileWait(50); /* (another program holds it: a backup, a virus scanner) */
+        }
+        text = (char*)SDL_LoadFile(sPath, NULL);
+    }
+    if (text != NULL) {
+        const char* line = text;
+        Sint64 size;
+        char* now;
+        ok = 1;
+        while (*line != '\0') {
+            const size_t len = strcspn(line, "\r\n");
+            const size_t name = strcspn(line, "=\r\n");
+            for (k = 0; k < count; k++) {
+                if (strlen(keys[k]) == name && strncmp(line, keys[k], name) == 0) {
+                    break;
+                }
+            }
+            if (len > 0 && k == count) {
+                ok = ok && SDL_WriteIO(m, line, len) == len && SDL_WriteIO(m, "\n", 1) == 1;
+            }
+            line += len;
+            line += strspn(line, "\r\n");
+        }
+        for (k = 0; k < count; k++) {
+            const int* v = portSettingsFind(keys[k]);
+            ok = ok && (v == NULL || SDL_IOprintf(m, "%s=%d\n", keys[k], *v) > 0);
+        }
+        size = SDL_TellIO(m);
+        now = ok && size > 0 ? (char*)SDL_malloc((size_t)size + 1) : NULL;
+        ok = now != NULL && SDL_SeekIO(m, 0, SDL_IO_SEEK_SET) == 0 && SDL_ReadIO(m, now, (size_t)size) == (size_t)size;
+        if (ok) {
+            now[size] = '\0';
+            ok = writeText(now);
+        }
+        SDL_free(now);
+        SDL_free(text);
+    }
+    if (lock != NULL) {
+        SDL_UnlockMutex(lock);
+    }
+    SDL_CloseIO(m);
+    printf("[settings] %s%d of its settings %s settings.txt\n", sHoldSaves ? "held: " : "", count,
+           ok ? "alone written to" : "NOT written to");
+    fflush(stdout);
+    return ok;
+}
+
 /* settings.txt as it should be now, written when it isn't. Every row of the settings page saves as it is
  * changed, but a value set elsewhere without a save (a feature's own menu, the game's Start menu, a test) was
  * written only by the next change's save: lost when the app was closed, killed or suspended first. A phone's
@@ -1096,20 +1243,67 @@ void portSettingsSaveSoon(void) {
     sNextSaveLook = 0;
 }
 
+/* settings.txt couldn't be read at the start: once it can be and is what its copy said, written as ever */
+static void unreadLook(void) {
+    char* text = (char*)SDL_LoadFile(sPath, NULL);
+    if (text == NULL) {
+        return;
+    }
+    sUnread = 0;
+    if (sUnreadCopy != NULL && strcmp(text, sUnreadCopy) == 0) {
+        printf("[settings] settings.txt can be read again, as its copy: saved to from here on\n");
+        portSettingsHoldSavesFor(PORT_HOLD_SAVES_UNREAD, 0);
+    } else {
+        printf("[settings] settings.txt can be read again, and isn't what this run has: kept, for the next start\n");
+    }
+    fflush(stdout);
+    SDL_free(text);
+    SDL_free(sUnreadCopy);
+    sUnreadCopy = NULL;
+}
+
 void portSettingsAutoSaveTick(void) {
     const Uint64 now = SDL_GetTicks();
     if (now < sNextSaveLook) {
         return;
     }
     sNextSaveLook = now + (sSaveFailedAt != 0 ? 10000 : 1000);
+    if (sUnread) {
+        unreadLook();
+    }
     saveIfChanged();
+}
+
+/* the app is put away (a phone's: the system may end it there without another word, and mostly does), or it ends it
+ * (ends): all the next start goes on from, now and on this thread, as no frame comes to do it. The most dear first:
+ * iOS gives about five seconds. */
+static void leaving(int ends) {
+    portResumeFlush(); /* quick resume: where the player is, not where he was up to a minute ago */
+    if (ends) {
+        portReplaySaveIfRecording(); /* (it ends the recording: never at a mere look at another app) */
+    }
+    portRecordOwedNow(); /* records that couldn't be written before */
+    portStatsSave();      /* (written every ten seconds) */
+    portTlogCountsFlush();
+    portSettingsSaveIfChanged();
+    portBgFlushFor(1000); /* the small records still with the writer thread */
+    portHapticsLetGo();
+    portSettingsCloudLast(0);
 }
 
 /* the app leaving: written before it can be suspended or killed (iOS: the home gesture, the app switcher, a
  * call; Android: onPause, the recents screen; desktop: the window closed, the session ending). From SDL's
- * event watch, as the system sends them: an event read from the queue later may come after the app is gone. */
+ * event watch, as the system sends them: SDL never puts the phones' six (background, foreground, the end, low memory)
+ * in the queue at all, so nothing that reads it ever sees them (tools/port/leaving_lint.py). A close or a quit is
+ * portQuitNow's (quit_aurora.c), which comes next. */
 static bool SDLCALL lifecycleWatch(void* userdata, SDL_Event* event) {
     (void)userdata;
+    if (event->type == SDL_EVENT_WILL_ENTER_BACKGROUND || event->type == SDL_EVENT_DID_ENTER_FOREGROUND) {
+        portFreezeWatchAway(event->type == SDL_EVENT_WILL_ENTER_BACKGROUND); /* (no frames there: no freeze) */
+    } else if (event->type == SDL_EVENT_TERMINATING) {
+        portCrashQuitStarted(); /* the system ends the app: no crash report from here */
+        portGpuStartQuit();     /* (asked to end while the graphics API starts: not the driver's doing) */
+    }
     switch (event->type) {
     case SDL_EVENT_WILL_ENTER_BACKGROUND:
     case SDL_EVENT_DID_ENTER_BACKGROUND:
@@ -1118,7 +1312,12 @@ static bool SDLCALL lifecycleWatch(void* userdata, SDL_Event* event) {
     case SDL_EVENT_QUIT:
     case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
         if (SDL_IsMainThread()) {
-            portSettingsSaveIfChanged();
+            /* (not at WILL_ENTER_BACKGROUND, iOS' for a pulled down Control Centre or a call too: the game goes on) */
+            if (event->type == SDL_EVENT_DID_ENTER_BACKGROUND || event->type == SDL_EVENT_TERMINATING) {
+                leaving(event->type == SDL_EVENT_TERMINATING);
+            } else {
+                portSettingsSaveIfChanged();
+            }
         } else if (event->type == SDL_EVENT_TERMINATING || event->type == SDL_EVENT_LOW_MEMORY ||
                    event->type == SDL_EVENT_WILL_ENTER_BACKGROUND || event->type == SDL_EVENT_DID_ENTER_BACKGROUND) {
             /* (Android sends low memory and the end from the activity's thread: the game's may never run again,
@@ -1149,6 +1348,9 @@ static float masterGain(void) {
     }
     if (portSceneSkipMuted()) {
         return 0.0f; /* a scene skipped runs silent (port/scene_skip.h; speed_aurora.c applies it) */
+    }
+    if (portStateSyncCatchUpHidden()) {
+        return 0.0f; /* and a shared battle's missed steps, eight times as fast behind the closed curtain (the same) */
     }
     return portVolumeGain(sSettings.volume);
 }
@@ -1238,10 +1440,13 @@ void portSettingsApply(void) {
         sFullscreen = sSettings.fullscreen;
     }
     {
-        /* the battery saver's half, or with the remake on a phone its tier's lines (remake_perf.cpp; the
-         * resolution a hot phone steps down to too) */
-        const float res = portBatterySaving() ? (float)portBatteryResolution(sSettings.resolution)
-                                              : portRemakeResolution(sSettings.resolution);
+        /* a phone's or tablet's own lines at Auto (remake_perf.cpp; the resolution a hot one steps down to too), the
+         * battery saver's half never above them (upright it counts the screen's long side) */
+        const float usual = portRemakeResolution(sSettings.resolution);
+        float res = portBatterySaving() ? (float)portBatteryResolution(sSettings.resolution) : usual;
+        if (sSettings.resolution == 0 && usual > 0.0f && res > usual) {
+            res = usual;
+        }
         if (sResolution != res) {
             sResolution = res;
             VISetFrameBufferScale(res);

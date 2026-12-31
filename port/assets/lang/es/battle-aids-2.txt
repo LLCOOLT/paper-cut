@@ -1,4 +1,4 @@
-# Ballot 2's battle aids (port/src/common/battle_aids_pc.c, port/src/common/battle_badges_pc.c, port/settings/features/battle_aids.cpp, port/src/common/discover_pc.c): Status odds, Badges in battle, Easier First Strikes, Danger lines. An English line, then its translation, then a blank line.
+# Ballot 2's battle aids (port/src/common/battle_aids_pc.c, port/src/common/battle_badges_pc.c, port/settings/features/battle_aids.cpp, port/src/common/discover_pc.c): Status odds, Badges in battle, Easier First Strikes, Danger lines, Low HP warnings. An English line, then its translation, then a blank line.
 
 Status odds
 Probabilidad de estado
@@ -107,3 +107,9 @@ No llevas medallas.
 
 Mario has no badges yet.
 Mario aún no tiene medallas.
+
+Low HP warnings
+Avisos de pocos PS
+
+At 5 HP or less, Mario pants, he and his partner look tired, and battles show Danger or Peril with a beep. Off: none of that. Badges work the same.
+Con 5 PS o menos, Mario jadea, él y su compañero parecen cansados y los combates avisan del peligro o del peligro extremo con un pitido. Desactivado: nada de eso. Las medallas funcionan igual.

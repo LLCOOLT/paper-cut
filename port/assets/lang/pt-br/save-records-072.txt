@@ -1,0 +1,26 @@
+# The records that go with a save: Export, Import, Send, Receive and whole backups (save_records.cpp). An English line,
+# then its translation, then a blank line.
+
+Export with achievements
+Exportar com conquistas
+
+With achievements: one file (.sav) for Paper Cut on another device, with each save's achievements and visited places. The .gci and .raw have the save alone.
+Com conquistas: um arquivo (.sav) para o Paper Cut em outro aparelho, com as conquistas e os lugares visitados de cada save. O .gci e o .raw têm só o save.
+
+Its achievements and visited places came along.
+As conquistas e os lugares visitados vieram junto.
+
+The achievements and visited places in it are damaged and were left out. The save itself is fine.
+As conquistas e os lugares visitados dentro dele estão danificados e ficaram de fora. O save em si está bem.
+
+No achievements or visited places came with it. Those of a save it replaced are kept with that save's backup.
+Não vieram conquistas nem lugares visitados. Os de um save substituído ficam guardados com o backup dele.
+
+With its achievements and visited places.
+Com as conquistas e os lugares visitados.
+
+The achievements and visited places in it are damaged: only the save comes in.
+As conquistas e os lugares visitados dentro dele estão danificados: só o save entra.
+
+The save alone: no achievements or visited places are with it.
+Só o save: não há conquistas nem lugares visitados com ele.

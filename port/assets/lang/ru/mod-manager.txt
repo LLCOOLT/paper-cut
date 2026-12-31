@@ -303,3 +303,6 @@ Replaced %s (the old one is in mods_old).
 
 A language pack for Paper Cut's own menus.
 Языковой пакет для меню самого Paper Cut.
+
+Which mods are on can't be read: another program holds mods.txt. Close it and try again, or start with every mod off this time.
+Не удаётся прочитать, какие моды включены: файл mods.txt занят другой программой. Закройте её и попробуйте снова или начните в этот раз без модов.

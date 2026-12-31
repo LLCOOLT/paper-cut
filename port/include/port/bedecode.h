@@ -147,9 +147,13 @@ typedef struct PortDecodeArenaChunk PortDecodeArenaChunk;
 typedef struct PortDecodeArena {
     PortDecodeArenaChunk* head;
     size_t used;      /* bytes handed out, for tests/diagnostics */
+    int host;         /* its memory is the C library's, in no save state, as its blob is (port/snapheap.h portSnapOwns);
+                         0: the save-state heap's where there is one. Set before the first allocation */
 } PortDecodeArena;
 void* portDecodeArenaAlloc(PortDecodeArena* arena, size_t size, size_t align);
 void portDecodeArenaFree(PortDecodeArena* arena);
+/* realloc in the C library's heap (host) or in the save-state heap, as the arenas' */
+void* portDecodeRealloc(int host, void* p, size_t size);
 
 /* ---- Context ---- */
 typedef void* (*PortDecodeAllocFn)(void* user, size_t size, size_t align);

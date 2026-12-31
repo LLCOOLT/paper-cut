@@ -610,8 +610,8 @@ Multiplica los Puntos Estrella de cada combate (como mucho 100 de una vez).
 Star Piece and Shine Sprite tracker
 Contador de Piezas Estrella y Soles
 
-How many of this map's Star Pieces and Shine Sprites you've found, in the corner you pick.
-Cuántas Piezas Estrella y Soles de este mapa has encontrado, en la esquina que elijas.
+How many of this map's Star Pieces and Shine Sprites you've found, in the corner you pick. It shows with the status bar.
+Cuántas Piezas Estrella y Soles de este mapa has encontrado, en la esquina que elijas. Aparece junto con la barra de estado.
 
 On this map
 En este mapa
@@ -688,8 +688,8 @@ Espera a la pantalla antes de mostrar cada fotograma: sin cortes, con algo más 
 A blurred copy of the picture instead of black bars beside it.
 Una copia difuminada de la imagen en lugar de franjas negras a los lados.
 
-How sharp the 3D picture is: higher is crisper but works the graphics card harder. Auto matches the window.
-Lo nítida que es la imagen 3D: más alta es más definida pero exige más a la tarjeta gráfica. Auto se ajusta a la ventana.
+How sharp the 3D picture is: higher is crisper but works the graphics card harder. Auto matches the window (less on phones and tablets).
+Lo nítida que es la imagen 3D: más alta es más definida pero exige más a la tarjeta gráfica. Auto se ajusta a la ventana (menos en móviles y tabletas).
 
 The game's textures up close: smooth, as the game draws them, or sharp pixels.
 Las texturas del juego de cerca: suaves como las dibuja el juego, o píxeles nítidos.

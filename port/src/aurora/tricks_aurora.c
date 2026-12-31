@@ -7,11 +7,12 @@
  * A warp sets the story (GSW 0), changes map and, for a spot, puts Mario
  * where it was saved once the room is in. It counts as practice: no
  * achievements until a file is loaded (port/include/port/practice.h). Not
- * during a replay or online co-op. */
+ * during a replay, online or in a mode. */
 #include "port/file_pc.h"
 #include "port/playmodes.h"
 #include "port/modes.h"
 #include "port/practice.h"
+#include "port/practice_more.h"
 #include "port/replay.h"
 #include "port/settings.h"
 #include "driver/seqdrv.h"
@@ -149,13 +150,35 @@ void portTricksReload(void) {
     sRead = 0;
 }
 
-static int canWarp(const char** why) {
+static int inField(const char** why) {
     if (seqGetSeq() != SEQ_GAME || gp == NULL || gp->inBattle) {
         *why = "Warp in the field, with a file loaded.";
         return 0;
     }
+    return 1;
+}
+
+/* a warp moves the story: as "Warp to a room", never in a room (the story went to every other player's file, which
+   nothing marks as practice), a replay or any mode */
+static int canWarp(const char** why) {
+    const char* no;
+    if (!inField(why)) {
+        return 0;
+    }
+    if ((no = portRoomWarpRefusal()) != NULL) {
+        *why = no;
+        return 0;
+    }
+    return 1;
+}
+
+/* a spot kept only writes tricks.txt: online too */
+static int canKeep(const char** why) {
+    if (!inField(why)) {
+        return 0;
+    }
     if (portReplayActive()) {
-        *why = "Not during a replay or online co-op.";
+        *why = "Not while a replay records or plays.";
         return 0;
     }
     if (portChapterActive() || portPitCoopActive() ||
@@ -180,7 +203,7 @@ int portTrickWarp(int i, const char** why) {
 }
 
 int portTrickSaveHere(const char* name, const char** why) {
-    if (!canWarp(why)) {
+    if (!canKeep(why)) {
         return 0;
     }
     snprintf(sSaveName, sizeof(sSaveName), "%s", name != NULL && name[0] != '\0' ? name : "My spot");
@@ -208,6 +231,12 @@ void portTricksFrame(void) {
         sRead = 0;
     }
     if (__atomic_exchange_n(&sWarpAsked, 0, __ATOMIC_SEQ_CST) && seq == SEQ_GAME && gp != NULL && !gp->inBattle) {
+        const char* no = portRoomWarpRefusal(); /* (a room may have begun since it was asked) */
+        if (no != NULL) {
+            printf("[tricks] %s: not now: %s\n", sWarp.name, no);
+            fflush(stdout);
+            return;
+        }
         printf("[tricks] %s: %s, story %d\n", sWarp.name, sWarp.map, sWarp.story);
         fflush(stdout);
         swByteSet(GSW_STORY_PROGRESS, sWarp.story);

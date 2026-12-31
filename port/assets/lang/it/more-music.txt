@@ -23,3 +23,9 @@ Qui può suonare la musica di un altro Paper Mario, da file della tua copia: Imp
 
 Needs music files you extracted from your own copy, in the music folder.
 Servono file musicali estratti dalla tua copia, nella cartella della musica.
+
+No music files in %s yet: put the files you extracted from your own copy there. They play from the next track; until then the game's own music plays.
+Ancora nessun file musicale in %s: mettici i file estratti dalla tua copia. Suonano dal brano successivo; fino ad allora suona la musica del gioco.
+
+%d music files found in %s.
+%d file musicali trovati in %s.

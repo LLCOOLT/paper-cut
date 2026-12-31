@@ -121,8 +121,8 @@ Where the story goes next, the Troubles not solved yet and your map pins.
 Shared storage
 共有の預かり所
 
-Gives every save file one item storage: what one file stores, another can take out. Changes saves; not online or in replays.
-すべてのセーブファイルで預かり所を1つに：あるファイルで預けた物を、別のファイルで引き出せます。セーブが変わります。オンラインとリプレイでは使えません。
+Gives every save file one item storage: what one file stores, another can take out. Changes saves; not online or in replays. Each device has its own: with the same saves on two of them, an item can be there twice.
+すべてのセーブファイルで預かり所を1つに：あるファイルで預けた物を、別のファイルで引き出せます。セーブが変わります。オンラインとリプレイでは使えません。預かり所は端末ごとに別です。同じセーブを2台で使うと、アイテムが2つになることがあります。
 
 %s  Chapter %d, level %d
 %s　%d章　レベル%d

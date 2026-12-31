@@ -81,11 +81,11 @@ Não está nesta pasta
 Folder: %s
 Pasta: %s
 
-The right folder has sound, ui, character and map in it.
-A pasta certa tem sound, ui, character e map dentro.
+The right folder has sound, ui, character, map, font and msg in it.
+A pasta certa tem sound, ui, character, map, font e msg dentro.
 
-Everything is there: sound, ui, character and map.
-Está tudo aí: sound, ui, character e map.
+Everything is there: sound, ui, character, map, font and msg.
+Está tudo aí: sound, ui, character, map, font e msg.
 
 This is the game's program folder (exefs), not its files. Pick the romfs folder: the one with sound, ui, character and map in it.
 Esta é a pasta do programa do jogo (exefs), não os arquivos dele. Escolha a pasta romfs: a que tem sound, ui, character e map dentro.

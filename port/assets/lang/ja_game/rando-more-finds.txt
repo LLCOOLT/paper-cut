@@ -86,3 +86,12 @@ Paper Mario 64の　なかま
 
 You got %s!
 %sを　てに　いれた！
+
+Common blocks
+ふつうの　ブロック
+
+Blocks and other places with coins or common items take part too. Turning it on or off moves this seed's items.
+コインや　ふつうの　アイテムが　ある　ブロックなども　たいしょうに　なります　きりかえると　このシードの　アイテムの　ばしょが　かわります
+
+The open world always has these.
+オープンワールドでは　いつも　たいしょうです

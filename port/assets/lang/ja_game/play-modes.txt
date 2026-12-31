@@ -42,6 +42,12 @@ Each field enemy leads to a random fight from its area (never a boss), the same 
 Trick practice
 テクニック　れんしゅう
 
+Not in the Pit: leave it first.
+ダンジョンの　なかでは　できません　さきに　そとに　でてください
+
+Not as the boat: go ashore first.
+ふねの　ままでは　できません　さきに　りくに　あがってください
+
 Not indoors: step outside first.
 たてものの　なかでは　できません　さきに　そとに　でてください
 

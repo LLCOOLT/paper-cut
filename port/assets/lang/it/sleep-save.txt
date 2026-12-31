@@ -5,3 +5,6 @@ Salva prima della sospensione
 
 Linux and the Steam Deck: before the system sleeps, where you are is saved for quick resume, so a battery that runs out in its sleep loses nothing.
 Linux e Steam Deck: prima che il sistema vada in sospensione, la tua posizione viene salvata per la ripresa rapida, così una batteria scarica non fa perdere nulla.
+
+This system doesn't tell Paper Cut when it goes to sleep: nothing is saved then.
+Questo sistema non avvisa Paper Cut quando va in sospensione: in quel caso non viene salvato nulla.

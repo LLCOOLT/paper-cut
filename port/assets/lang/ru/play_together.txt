@@ -170,3 +170,6 @@ The sync folder can't be reached: choose it again (Settings, Saves).
 
 The sync folder has a newer save from another device: this one waits. Start the game again to choose which to keep.
 В папке синхронизации более новое сохранение с другого устройства: это ждёт. Запустите игру снова, чтобы выбрать, какое оставить.
+
+A save in the sync folder isn't all there yet (still syncing?): it's left until the next start.
+Сохранение в папке синхронизации ещё не получено полностью (идёт синхронизация?): оно остаётся там до следующего запуска.

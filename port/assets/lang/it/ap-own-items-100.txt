@@ -1,0 +1,7 @@
+# Archipelago's notices: a place whose item the server gave already, a DeathLink too late (port/archipelago/)
+
+You already have %s.
+Hai già %s.
+
+DeathLink: another player fell before this file was loaded.
+DeathLink: un altro giocatore è caduto prima che questa partita fosse caricata.

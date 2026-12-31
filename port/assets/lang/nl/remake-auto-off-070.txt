@@ -5,3 +5,6 @@ Auto (uit)
 
 Remake rooms turned off, to keep this device smooth: Settings, Graphics.
 Remake-kamers uitgezet, zodat dit apparaat soepel blijft: Instellingen, Graphics.
+
+Remake look turned off: this device's graphics driver crashed on it. Change it to try again: Settings, Graphics.
+Remake-uiterlijk uitgezet: het grafische stuurprogramma van dit apparaat crashte erop. Wijzig het om het opnieuw te proberen: Instellingen, Graphics.

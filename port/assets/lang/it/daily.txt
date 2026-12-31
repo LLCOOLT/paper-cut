@@ -86,3 +86,9 @@ Questa partita non conta
 
 This file has a daily seed, but not the day's other choices: its time doesn't count for the day.
 Questa partita ha un seme del giorno, ma non le altre scelte del giorno: il suo tempo non conta per quel giorno.
+
+The day's rules were changed. Put them back, or this file's time won't count.
+Le regole del giorno sono state cambiate. Rimettile, o il tempo di questa partita non conterà.
+
+The host's rules are easier than the day's. Once you fight on them, this file's time won't count.
+Le regole dell'host sono più facili di quelle del giorno. Appena combatti con quelle, il tempo di questa partita non conterà.

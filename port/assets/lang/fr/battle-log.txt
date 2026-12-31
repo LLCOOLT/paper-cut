@@ -63,6 +63,15 @@ Le combat jusqu'ici, tour par tour :\nqui a fait quoi, dégâts, états.
 %s attacks.
 %s attaque.
 
+The stage attacks.
+La scène attaque.
+
+The crowd throws something.
+Le public lance quelque chose.
+
+A Boo flies out of the crowd.
+Un Boo s'envole du public.
+
 %s Superguards it!
 %s fait un Contre !
 

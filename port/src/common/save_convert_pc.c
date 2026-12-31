@@ -24,6 +24,7 @@ enum {
     META_SIZE = 0x2000,
     SLOT_SIZE = 0x4000,
     SLOT_COUNT = 8,
+    FRAMERATE = 0x8 + 0x4,  /* GlobalWork.framerate */
     LANGUAGE = 0x8 + 0x16C, /* GlobalWork.language */
     PARLOR = 0x1FD8,
     PARLOR_HEAD = 0x14, /* flags, keptTokens, tokens, dispTick, dispTokens */
@@ -33,6 +34,10 @@ enum {
     SLOT_SIZE_FIELD = 0x3FF4,
     SLOT_CK1 = 0x3FF8,
     SLOT_CK2 = 0x3FFC,
+    PLAYER_NAME = 0x8 + 0x11BC, /* GlobalWork.playerName */
+    PLAYER_NAME_SIZE = 20,
+    YOSHI_NAME = 0x13E0 + 0x5C0, /* PouchData.yoshiName */
+    YOSHI_NAME_SIZE = 16,
 };
 
 typedef struct Layout {
@@ -151,6 +156,20 @@ static void emptySlot(uint8_t* dst, const Layout* to) {
     put32(dst + SLOT_CK2, ~ck);
 }
 
+/* A name in letters the other release has none of (kana on the American and European games, accents on the Japanese
+ * one: each byte from 0x80 on is read another way there) becomes `instead`, as that release has it for a new file; one
+ * in plain letters stays. */
+static void convertName(uint8_t* name, int size, const char* instead) {
+    int i;
+    for (i = 0; i < size && name[i] != 0; i++) {
+        if (name[i] >= 0x80) {
+            memset(name, 0, (size_t)size);
+            memcpy(name, instead, strlen(instead));
+            return;
+        }
+    }
+}
+
 /* Returns 1 when the slot verified and was converted. */
 static int convertSlot(const uint8_t* src, const Layout* from, uint8_t* dst, const Layout* to) {
     const uint32_t fromAfter = PARLOR + PARLOR_HEAD + 3 * from->rows * PARLOR_ROW + 4;
@@ -173,6 +192,7 @@ static int convertSlot(const uint8_t* src, const Layout* from, uint8_t* dst, con
     } else if (be32(dst + LANGUAGE) == 0) {
         put32(dst + LANGUAGE, 1);
     }
+    put32(dst + FRAMERATE, 60); /* (the European game can run at 50, and puts its own back as it loads; the others have 60) */
     for (table = 0; table < 3; table++) {
         for (row = 0; row < to->rows; row++) {
             /* JP to US/PAL: the second four rows (the same four minigames) start as the first four */
@@ -182,6 +202,11 @@ static int convertSlot(const uint8_t* src, const Layout* from, uint8_t* dst, con
         }
     }
     memcpy(dst + toAfter - 4, src + fromAfter - 4, 4 + PARLOR_AFTER); /* pad_134, then the rest */
+    if (from != to) { /* (the American and European games have the same letters) */
+        /* (Yoshi's: none, and the game says its own name for him. Mario's: the game's own for a new file, マリオ in Japan) */
+        convertName(dst + YOSHI_NAME, YOSHI_NAME_SIZE, "");
+        convertName(dst + PLAYER_NAME, PLAYER_NAME_SIZE, to == &kJapan ? "\x83\x7D\x83\x8A\x83\x49" : "Mario");
+    }
     memcpy(dst + SLOT_VERSION, to->version, 4);
     put32(dst + SLOT_SIZE_FIELD, to->dataSize);
     if (valid) {

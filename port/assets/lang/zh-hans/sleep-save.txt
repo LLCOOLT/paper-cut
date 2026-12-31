@@ -6,3 +6,6 @@ Save before sleep
 
 Linux and the Steam Deck: before the system sleeps, where you are is saved for quick resume, so a battery that runs out in its sleep loses nothing.
 Linux和Steam Deck：系统休眠前保存当前位置供快速继续，即使休眠中电池耗尽也不会丢失进度。
+
+This system doesn't tell Paper Cut when it goes to sleep: nothing is saved then.
+此系统休眠时不会通知Paper Cut，因此那时不会保存。

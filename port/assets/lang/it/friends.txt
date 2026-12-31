@@ -63,6 +63,9 @@ Te l'ha chiesto: {A} dice sì.
 Asked. It's done once they say yes too.
 Chiesto. È fatta quando anche dall'altra parte arriva un sì.
 
+Asked: they see it once your menu is closed. It's done once they say yes too.
+Chiesto: la domanda appare quando chiudi il tuo menu. È fatta quando anche dall'altra parte arriva un sì.
+
 You're friends: play together from Friends, with no code.
 Siete amici: giocate insieme da Amici, senza codice.
 

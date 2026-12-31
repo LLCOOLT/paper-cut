@@ -607,8 +607,8 @@ Multiplie les Points Étoile de chaque combat (toujours 100 au plus d'un coup).
 Star Piece and Shine Sprite tracker
 Suivi des Morceaux d'étoile et des Soleils
 
-How many of this map's Star Pieces and Shine Sprites you've found, in the corner you pick.
-Combien de Morceaux d'étoile et de Soleils de cette carte vous avez trouvés, dans le coin de votre choix.
+How many of this map's Star Pieces and Shine Sprites you've found, in the corner you pick. It shows with the status bar.
+Combien de Morceaux d'étoile et de Soleils de cette carte vous avez trouvés, dans le coin de votre choix. Il s'affiche avec la barre d'état.
 
 On this map
 Sur cette carte
@@ -685,8 +685,8 @@ Attend l'écran avant d'afficher chaque image : pas de déchirure, un peu plus d
 A blurred copy of the picture instead of black bars beside it.
 Une copie floue de l'image au lieu de bandes noires à côté.
 
-How sharp the 3D picture is: higher is crisper but works the graphics card harder. Auto matches the window.
-La netteté de l'image 3D : plus haut, c'est plus net mais plus lourd pour la carte graphique. Auto suit la fenêtre.
+How sharp the 3D picture is: higher is crisper but works the graphics card harder. Auto matches the window (less on phones and tablets).
+La netteté de l'image 3D : plus haut, c'est plus net mais plus lourd pour la carte graphique. Auto suit la fenêtre (moins sur téléphone et tablette).
 
 The game's textures up close: smooth, as the game draws them, or sharp pixels.
 Les textures du jeu vues de près : lisses comme le jeu les dessine, ou des pixels nets.

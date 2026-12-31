@@ -24,8 +24,8 @@ Found the remake's files. Linked.
 Found some of the remake's files, but not the folder they're all in. Add the folder with sound, ui, character and map in it.
 找到了重制版的部分文件，但不是包含全部文件的文件夹。请添加里面有 sound、ui、character 和 map 的文件夹。
 
-This isn't one of the games Paper Cut can use. Add a disc image of Paper Mario: The Thousand-Year Door, Super Paper Mario (RVZ, WIA or a folder Dolphin extracted), a Paper Mario 64 ROM, or the folder extracted from the remake.
-这不是 Paper Cut 能使用的游戏。请添加 Paper Mario: The Thousand-Year Door 的光盘镜像、Super Paper Mario（RVZ、WIA 或 Dolphin 提取的文件夹）、Paper Mario 64 的 ROM，或从重制版提取的文件夹。
+This isn't one of the games Paper Cut can use. Add a disc image of Paper Mario: The Thousand-Year Door, Super Paper Mario (RVZ, WIA or a folder Dolphin extracted), a Paper Mario 64 ROM, a decrypted Paper Mario: Sticker Star file, or the folder extracted from the remake.
+这不是 Paper Cut 能使用的游戏。请添加 Paper Mario: The Thousand-Year Door 的光盘镜像、Super Paper Mario（RVZ、WIA 或 Dolphin 提取的文件夹）、Paper Mario 64 的 ROM、已解密的 Paper Mario: Sticker Star 文件，或从重制版提取的文件夹。
 
 Found Paper Mario 64 (%s). Linked.
 找到了 Paper Mario 64（%s）。已连接。

@@ -1,0 +1,38 @@
+# The Goomba King, a Paper Mario 64 boss (0.7.2)
+
+Crowned No More
+Découronné
+
+Beat the Goomba King.
+Battre le Roi Goomba.
+
+That's the Goomba King, with his two sidekicks, Red and Blue Goomba.<p>I'm a Goomba too, and I never voted for him!<k>
+C'est le Roi Goomba, avec ses deux acolytes, Goomba Rouge et Goomba Bleu.<p>Je suis une Goomba aussi, et je n'ai jamais voté pour lui !<k>
+
+# (what a ROM without the game's language has only in English: his fight's names, Tattles and lines)
+Goomba King
+Roi Goomba
+
+Red Goomba
+Goomba Rouge
+
+Blue Goomba
+Goomba Bleu
+
+That's the Goomba King, the boss of Red Goomba and Blue Goomba.<p>Max HP is {HP}, Attack is {ATK}, and Defense is {DEF}.<p>When he stomps, a Goomnut drops right on your head. He's big, but you're way tougher, so go knock that crown off!<k>
+C'est le Roi Goomba, le chef de Goomba Rouge et de Goomba Bleu.<p>PV max : {HP}, Attaque : {ATK}, Défense : {DEF}.<p>Quand il tape du pied, une Noix Goomba te tombe sur la tête. Il est grand, mais tu es bien plus fort, alors fais sauter cette couronne !<k>
+
+That's Red Goomba, the big brother of the Goomba Bros.<p>Max HP is {HP}, Attack is {ATK}, and Defense is {DEF}.<p>He works for the Goomba King, and he headbonks like any other Goomba. No sweat!<k>
+C'est Goomba Rouge, l'aîné des frères Goomba.<p>PV max : {HP}, Attaque : {ATK}, Défense : {DEF}.<p>Il travaille pour le Roi Goomba et donne des coups de tête comme n'importe quel Goomba. Facile !<k>
+
+That's Blue Goomba, Red Goomba's little brother.<p>Max HP is {HP}, Attack is {ATK}, and Defense is {DEF}.<p>He does whatever the Goomba King says. His headbonk is nothing special, so you've got this!<k>
+C'est Goomba Bleu, le petit frère de Goomba Rouge.<p>PV max : {HP}, Attaque : {ATK}, Défense : {DEF}.<p>Il fait tout ce que dit le Roi Goomba. Son coup de tête n'a rien de spécial, tu vas y arriver !<k>
+
+So you're here, Mario! The Goomba King will stomp you flat!<k>
+Te voilà, Mario ! Le Roi Goomba va t'aplatir !<k>
+
+Get him, King!<k>
+Attrape-le, Roi !<k>
+
+We're right behind you, King!<k>
+On est avec toi, Roi !<k>

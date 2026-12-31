@@ -1,0 +1,15 @@
+# The daily seed and Console-accurate mode: Restart now, and settings that couldn't be kept (port/settings/features/daily.cpp,
+# console_accurate.cpp)
+# An English line, then its translation, then a blank line.
+
+Press {A} twice to restart at the title. Continue brings this game back.
+Pulsa {A} dos veces para reiniciar en el título. Continuar te devuelve a esta partida.
+
+Your settings couldn't be saved, so the seed isn't set.
+No se pudieron guardar tus ajustes, así que la semilla no está puesta.
+
+Your settings are back but couldn't be saved. Try again.
+Tus ajustes han vuelto, pero no se pudieron guardar. Inténtalo de nuevo.
+
+Your settings couldn't be saved, so this mode stays off.
+No se pudieron guardar tus ajustes, así que este modo sigue desactivado.

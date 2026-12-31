@@ -3,8 +3,8 @@
 Dashboard
 Панель
 
-On a device with a second screen of its own (a dual-screen handheld). Dashboard: the map, your party, items and badges and, in a battle, the enemies, all at a touch; its Menu button shows the Start menu. Menu: the Start menu there, live while you play; with buttons, the on-screen buttons under it.
-На устройстве со своим вторым экраном (портативная консоль с двумя экранами). Панель: карта, отряд, предметы и значки, а в бою враги, всё одним касанием; её кнопка «Меню» показывает меню паузы. Меню: там меню паузы, вживую во время игры; с кнопками — экранные кнопки под ним.
+On a second screen: a dual-screen handheld's own, or one plugged in (off until you choose here). Dashboard: the map, your party, items and badges and, in a battle, the enemies, all at a touch; its Menu button shows the Start menu. Menu: the Start menu there, live while you play; with buttons, the on-screen buttons under it.
+На втором экране: своём у консоли с двумя экранами или подключённом (выключен, пока не выберешь здесь). Панель: карта, отряд, предметы и значки, а в бою враги, всё одним касанием; её кнопка «Меню» показывает меню паузы. Меню: там меню паузы, вживую во время игры; с кнопками — экранные кнопки под ним.
 
 Next level:
 След. уровень:

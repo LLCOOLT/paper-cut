@@ -121,8 +121,8 @@ Wohin die Geschichte als Nächstes führt, die noch offenen Aufträge und deine 
 Shared storage
 Gemeinsames Lager
 
-Gives every save file one item storage: what one file stores, another can take out. Changes saves; not online or in replays.
-Gibt allen Spielständen ein gemeinsames Item-Lager: Was ein Spielstand einlagert, kann ein anderer herausnehmen. Ändert Spielstände; nicht online oder in Replays.
+Gives every save file one item storage: what one file stores, another can take out. Changes saves; not online or in replays. Each device has its own: with the same saves on two of them, an item can be there twice.
+Gibt allen Spielständen ein gemeinsames Item-Lager: Was ein Spielstand einlagert, kann ein anderer herausnehmen. Ändert Spielstände; nicht online oder in Replays. Jedes Gerät hat sein eigenes: Mit denselben Spielständen auf zwei Geräten kann ein Item doppelt da sein.
 
 %s  Chapter %d, level %d
 %s  Kapitel %d, Level %d

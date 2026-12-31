@@ -25,8 +25,8 @@ Open the message log
 Game speed
 게임 속도
 
-Slower, for more time for the action commands: the game plays the same, only slower. Not while playing online (both games must keep the same pace) or fast-forwarding.
-더 느리게 해서 액션 커맨드에 시간을 더 줍니다: 게임은 똑같이 진행되고 느려지기만 합니다. 온라인 플레이(두 게임이 같은 속도여야 함)나 빨리 감기 중에는 적용되지 않습니다.
+Slower, for more time for the action commands: the game plays the same, only slower. Not while playing online (both games must keep the same pace) or fast-forwarding. The frame rate counter reads lower too.
+더 느리게 해서 액션 커맨드에 시간을 더 줍니다: 게임은 똑같이 진행되고 느려지기만 합니다. 온라인 플레이(두 게임이 같은 속도여야 함)나 빨리 감기 중에는 적용되지 않습니다. 프레임 표시 숫자도 낮아집니다.
 
 100% (off)
 100% (끄기)

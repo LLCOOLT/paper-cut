@@ -63,6 +63,15 @@ The battle so far, turn by turn:\nwho did what, the damage, the statuses.
 %s attacks.
 %s发动攻击。
 
+The stage attacks.
+舞台发动攻击。
+
+The crowd throws something.
+观众扔来了东西。
+
+A Boo flies out of the crowd.
+一只害羞幽灵从观众席飞来。
+
 %s Superguards it!
 %s超级防御！
 

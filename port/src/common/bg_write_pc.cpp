@@ -20,15 +20,28 @@
 namespace {
 namespace fs = std::filesystem;
 
+using Clock = std::chrono::steady_clock;
+
 struct Job {
   bool replace = false;
   bool sync = false; // (a replace: on the disk before its rename)
   std::string path, data;
+  int tries = 0;            // (that failed)
+  Clock::time_point next{}; // (when it is tried again)
 };
 
-std::mutex sMutex;
-std::condition_variable sWake, sIdle;
-std::deque<Job> sJobs;
+// (never destroyed: the writer thread waits on them as the program ends. exit() destroys static objects, and glibc's
+// condition variable then waits for whoever waits on it: a quit on Linux that didn't end by itself)
+std::mutex& sMutex = *new std::mutex;
+std::condition_variable& sWake = *new std::condition_variable;
+std::condition_variable& sIdle = *new std::condition_variable;
+std::deque<Job>& sJobs = *new std::deque<Job>;
+// A write that failed (a backup or virus scanner holding the file, a disk full for a moment) waits here and is tried
+// again, kTries times kTryAgain apart, while the other files go on; then it is given up, with a line in the log (the
+// file before it stays, and its next change writes it whole). Its asker was told long ago that it went well
+std::deque<Job>& sLate = *new std::deque<Job>;
+constexpr int kTries = 12;
+constexpr auto kTryAgain = std::chrono::milliseconds(250);
 bool sBusy = false;
 bool sStarted = false;
 
@@ -40,61 +53,118 @@ fs::path pathOf(const std::string& p) {
 #endif
 }
 
-void run(const Job& j) {
+// (its last part only: a user folder's path has the player's name)
+std::string nameOf(const std::string& path) {
+  const size_t cut = path.find_last_of("/\\");
+  return cut == std::string::npos ? path : path.substr(cut + 1);
+}
+
+// true: its bytes are in the file; false: the file is as it was
+bool run(const Job& j) {
+  std::error_code ec, rm;
   {
     // (its folder made when missing, here: a folder's make on the game thread held a room's frame for a second on a
     // PC whose disk was busy, 12-05)
-    std::error_code ec;
     const fs::path dir = pathOf(j.path).parent_path();
     if (!dir.empty() && !fs::exists(dir, ec)) {
       fs::create_directories(dir, ec);
     }
   }
-  if (j.replace) {
-    const std::string fresh = j.path + ".new";
-    if (j.sync) {
-      if (!portFileWriteAll(fresh.c_str(), j.data.data(), j.data.size())) {
-        return; // (a full disk: the old file stays)
-      }
-    } else {
-      std::ofstream f(pathOf(fresh), std::ios::binary | std::ios::trunc);
-      if (!f) {
-        return;
-      }
-      f.write(j.data.data(), std::streamsize(j.data.size()));
-      f.close(); // (the write is only known whole once flushed: on a full disk the close is what fails, and the
-                 // rename then put an empty file over the good one, discover.txt on a full phone, 12-13)
-      if (!f) {
-        std::error_code rm;
-        fs::remove(pathOf(fresh), rm);
-        return;
-      }
+  if (!j.replace) {
+    std::ofstream f(pathOf(j.path), std::ios::binary | std::ios::app);
+    if (!f) {
+      return false;
     }
-    std::error_code ec;
-    fs::rename(pathOf(fresh), pathOf(j.path), ec);
-    return;
+    f.write(j.data.data(), std::streamsize(j.data.size()));
+    return true; // (part of it may be there: once more would leave it twice)
   }
-  std::ofstream f(pathOf(j.path), std::ios::binary | std::ios::app);
-  f.write(j.data.data(), std::streamsize(j.data.size()));
+  const std::string fresh = j.path + ".new";
+  if (j.sync) {
+    if (!portFileWriteAll(fresh.c_str(), j.data.data(), j.data.size())) {
+      return false; // (a full disk: the old file stays)
+    }
+  } else {
+    std::ofstream f(pathOf(fresh), std::ios::binary | std::ios::trunc);
+    if (!f) {
+      return false;
+    }
+    f.write(j.data.data(), std::streamsize(j.data.size()));
+    f.close(); // (the write is only known whole once flushed: on a full disk the close is what fails, and the
+               // rename then put an empty file over the good one, discover.txt on a full phone, 12-13)
+    if (!f) {
+      fs::remove(pathOf(fresh), rm);
+      return false;
+    }
+  }
+  fs::rename(pathOf(fresh), pathOf(j.path), ec);
+  if (ec) {
+    fs::remove(pathOf(fresh), rm);
+  }
+  return !ec;
+}
+
+// j's file has one waiting to be tried again: a new whole file takes its place, more lines go with it (true: j is in it)
+bool joinLate(Job& j) {
+  for (auto it = sLate.begin(); it != sLate.end(); ++it) {
+    if (it->path != j.path) {
+      continue;
+    }
+    if (!j.replace) {
+      it->data += j.data;
+      return true;
+    }
+    j.sync = j.sync || it->sync;
+    sLate.erase(it);
+    return false;
+  }
+  return false;
 }
 
 void worker() {
   std::unique_lock<std::mutex> lock(sMutex);
+  const auto more = [] { return !sJobs.empty(); };
   for (;;) {
-    sWake.wait(lock, [] { return !sJobs.empty(); });
-    Job j = std::move(sJobs.front());
-    sJobs.pop_front();
-    // (the appends to the same file queued behind it: one open)
-    while (!j.replace && !sJobs.empty() && !sJobs.front().replace && sJobs.front().path == j.path) {
-      j.data += sJobs.front().data;
+    Job j;
+    if (!sLate.empty() && sLate.front().next <= Clock::now()) { // (each waits as long as the others: the first is first)
+      j = std::move(sLate.front());
+      sLate.pop_front();
+    } else if (sJobs.empty()) {
+      if (sLate.empty()) {
+        sWake.wait(lock, more);
+      } else {
+        const auto next = sLate.front().next;
+        sWake.wait_until(lock, next, more);
+      }
+      continue;
+    } else {
+      j = std::move(sJobs.front());
       sJobs.pop_front();
+      // (the appends to the same file queued behind it: one open)
+      while (!j.replace && !sJobs.empty() && !sJobs.front().replace && sJobs.front().path == j.path) {
+        j.data += sJobs.front().data;
+        sJobs.pop_front();
+      }
+      if (joinLate(j)) {
+        continue;
+      }
     }
     sBusy = true;
     lock.unlock();
-    run(j);
+    const bool ok = run(j);
     lock.lock();
     sBusy = false;
-    if (sJobs.empty()) {
+    if (!ok && ++j.tries < kTries) {
+      if (j.tries == 1) {
+        std::printf("[bg_write] %s can't be written now: tried again\n", nameOf(j.path).c_str());
+      }
+      j.next = Clock::now() + kTryAgain;
+      sLate.push_back(std::move(j));
+    } else if (!ok) {
+      std::printf("[bg_write] %s could NOT be written, %d tries: the file before it stays\n", nameOf(j.path).c_str(),
+                  j.tries);
+      std::fflush(stdout);
+    }
+    if (sJobs.empty() && sLate.empty()) {
       sIdle.notify_all();
     }
   }
@@ -126,44 +196,61 @@ extern "C" void portBgAppend(const char* path, const char* data, size_t n) {
   if (path == nullptr || path[0] == '\0' || data == nullptr || n == 0) {
     return;
   }
-  push(Job{false, false, path, std::string(data, n)});
+  push(Job{false, false, path, std::string(data, n), 0, {}});
 }
 
 extern "C" void portBgReplace(const char* path, const char* data, size_t n) {
+  if (portKeptHeld(path)) {
+    return; // (there, and not read yet: what this would be written from hasn't it)
+  }
   if (path == nullptr || path[0] == '\0') {
     return;
   }
-  push(Job{true, false, path, std::string(data != nullptr ? data : "", data != nullptr ? n : 0)});
+  push(Job{true, false, path, std::string(data != nullptr ? data : "", data != nullptr ? n : 0), 0, {}});
 }
 
 extern "C" void portBgReplaceSynced(const char* path, const char* data, size_t n) {
   if (path == nullptr || path[0] == '\0') {
     return;
   }
-  push(Job{true, true, path, std::string(data != nullptr ? data : "", data != nullptr ? n : 0)});
+  push(Job{true, true, path, std::string(data != nullptr ? data : "", data != nullptr ? n : 0), 0, {}});
 }
 
 extern "C" void portStallWait(const char* what); // (port/platform.h: a stall's report names this wait)
 
-extern "C" void portBgFlush(void) {
+// all asked so far written or given up, ms at most (-1: however long it takes): 1 it is
+static int flushFor(long long most) {
   std::unique_lock<std::mutex> lock(sMutex);
-  if (sJobs.empty() && !sBusy) {
-    return;
+  const auto done = [] { return sJobs.empty() && sLate.empty() && !sBusy; };
+  if (done()) {
+    return 1;
   }
   // (the writer's file still open or renaming, a disk or a scanner holding it: the game's thread waits here, and a
   // stall's report says so; a long wait is logged)
-  const auto start = std::chrono::steady_clock::now();
-  const std::string path = !sJobs.empty() ? sJobs.front().path : std::string("(the file being written)");
+  const auto start = Clock::now();
+  const std::string path = nameOf(!sJobs.empty()   ? sJobs.front().path
+                                  : !sLate.empty() ? sLate.front().path
+                                                   : std::string("(the file being written)"));
+  bool all = true;
   portStallWait("bg_write: portBgFlush, the writer thread's files (port/bg_write.h)");
-  sIdle.wait(lock, [] { return sJobs.empty() && !sBusy; });
+  if (most < 0) {
+    sIdle.wait(lock, done);
+  } else {
+    all = sIdle.wait_for(lock, std::chrono::milliseconds(most), done);
+  }
   portStallWait(nullptr);
   lock.unlock();
-  const long long ms =
-      (long long)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count();
-  if (ms >= 1000) {
-    std::printf("[bg_write] the game's thread waited %lld ms for the writer thread (%s)\n", ms, path.c_str());
+  const long long ms = (long long)std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - start).count();
+  if (ms >= 1000 || !all) {
+    std::printf("[bg_write] the game's thread waited %lld ms for the writer thread (%s)%s\n", ms, path.c_str(),
+                all ? "" : ": not all of it is written");
   }
+  return all;
 }
+
+extern "C" void portBgFlush(void) { flushFor(-1); }
+
+extern "C" int portBgFlushFor(unsigned ms) { return flushFor((long long)ms); }
 
 namespace {
 std::atomic<long long> sLogFlushed{0};
@@ -212,6 +299,11 @@ std::atomic<long> sHandAt{0}, sHandEnd{0};
 // read in hand (a loaded machine) read as idle, and the exit that followed lost that read: a test's last lines
 // ("[burst] done", "[input] end": cov_wardrobe_looks_manage_keys at release-regression load)
 std::atomic<int> sLogBusy{0};
+// how much the writer's read under way takes from the pipe (0: none). A process that ends stops the writer at any
+// moment, also between its ReadFile's end and marking the read in hand: those bytes were in the pipe no more and in the
+// file not yet, and an exit without a drain lost a test's last lines ("both sets prepared", "the captures made"). The
+// buffer's last byte is 0 until the read has filled it (the log has no such byte), so the exit's drain can tell
+std::atomic<long> sLogAsked{0};
 
 void writeAll(const char* p, DWORD n) {
   DWORD at = 0;
@@ -238,8 +330,11 @@ DWORD WINAPI logPipeMain(void*) {
       continue;
     }
     sLogBusy.store(1, std::memory_order_seq_cst);
-    if (!ReadFile(sLogRead, sLogBuf, avail < sizeof sLogBuf ? avail : (DWORD)sizeof sLogBuf, &n, nullptr) ||
-        n == 0) {
+    const DWORD want = avail < sizeof sLogBuf ? avail : (DWORD)sizeof sLogBuf; // (all of it there: read whole)
+    sLogBuf[want - 1] = 0;
+    sLogAsked.store((long)want, std::memory_order_seq_cst);
+    if (!ReadFile(sLogRead, sLogBuf, want, &n, nullptr) || n == 0) {
+      sLogAsked.store(0, std::memory_order_release);
       sLogBusy.store(0, std::memory_order_release);
       return 0;
     }
@@ -254,7 +349,8 @@ DWORD WINAPI logPipeMain(void*) {
       at += w;
       sHandAt.store((long)at, std::memory_order_release);
     }
-    sHandEnd.store(0, std::memory_order_release);
+    sLogAsked.store(0, std::memory_order_seq_cst); // (first: all of it is in the file)
+    sHandEnd.store(0, std::memory_order_seq_cst);
     sLogWritten.fetch_add(n, std::memory_order_relaxed);
     sLogBusy.store(0, std::memory_order_release);
   }
@@ -268,7 +364,11 @@ void NTAPI logTlsCallback(PVOID, DWORD reason, PVOID) {
     return;
   }
   _fflush_nolock(stdout); // (no lock: a thread ended mid-printf may hold it; the bytes go into the pipe)
-  const long end = sHandEnd.load(std::memory_order_acquire), at = sHandAt.load(std::memory_order_acquire);
+  long end = sHandEnd.load(std::memory_order_acquire), at = sHandAt.load(std::memory_order_acquire);
+  if (const long asked = sLogAsked.load(std::memory_order_acquire); end == 0 && asked > 0 && sLogBuf[asked - 1] != 0) {
+    end = asked; // (read, and stopped before it could say so)
+    at = 0;
+  }
   if (end > at) {
     writeAll(sLogBuf + at, (DWORD)(end - at)); // (the writer's last read, ended part-way through writing it)
   }

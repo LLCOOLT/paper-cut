@@ -39,7 +39,8 @@ void portItemWheelPartnerName(char* out, int size);
 /* The mouse or a finger over slot (0 at the top, round to the right), or -1 off the ring; use: a click or tap
  * on it (used at once). */
 void portItemWheelPoint(int slot, int use);
-/* An item's name in the game's own text and encoding (the JP release's table has it in place). */
+/* An item's name in the game's own text and encoding, any item's. Never itemDataTable[].id: that is the JP release's
+ * name of its own items, and for Paper Cut's an internal one. */
 const char* portItemNameText(int id);
 /* An item's icon (the game's icon id, as its lists draw it), -1 for none */
 int portItemIcon(int id);

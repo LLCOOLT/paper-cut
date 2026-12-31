@@ -6,5 +6,5 @@ Hairstyle
 Ponytail
 Хвост
 
-Ponytail: her hair tied up as after her shower in the X-Naut Fortress, wherever she appears. Not on the remake look's models.
-Хвост: волосы собраны, как после душа в X-Naut Fortress, где бы она ни появилась. Не на моделях вида ремейка.
+Ponytail: her hair tied up as after her shower in the X-Naut Fortress, wherever she appears.
+Хвост: волосы собраны, как после душа в X-Naut Fortress, где бы она ни появилась.

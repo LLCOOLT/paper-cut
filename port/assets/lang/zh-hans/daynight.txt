@@ -3,8 +3,8 @@
 Day and night
 昼夜
 
-Outdoor places get morning, sunset and starry night. Real time follows your clock; Cycle runs a day in the Day length. Only the look: indoors, battles and the story's own lighting stay as they are.
-户外场所会有清晨、日落和星空之夜。实时跟随你的时钟；循环按“一天时长”走完一天。仅影响外观：室内、战斗和剧情自带的光照保持不变。
+Outdoor places get morning, sunset and starry night; houses and battles get a softer light to match. Real time follows your clock; Cycle runs a day in the Day length. Only the look: places with their own time of day keep it.
+户外场所会有清晨、日落和星空之夜，屋内和战斗也会配上更柔和的光线。实时跟随你的时钟；循环按“一天时长”走完一天。仅影响外观：有自己固定时段的场所保持不变。
 
 Real time
 实时
@@ -32,3 +32,9 @@ How long one day lasts with Day and night's Cycle, from sunrise to sunrise. A ni
 
 Time of day
 一天中的时间
+
+Safe graphics is on, so this stays off. Turn Safe graphics off, then start the game again.
+安全图形已开启，因此此项保持关闭。请关闭安全图形，然后重新启动游戏。
+
+This device's graphics driver can't draw it, so it stays off.
+此设备的图形驱动无法显示，因此此项保持关闭。

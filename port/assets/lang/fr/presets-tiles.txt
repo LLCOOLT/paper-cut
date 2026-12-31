@@ -63,8 +63,8 @@ Suivi des Morceaux d'étoile et des Soleils, indices de pièces, Indic gratuits,
 Second player on, duo moves, the team bonus and gentler battles.
 Deuxième joueur activé, attaques en duo, bonus d'équipe et combats plus doux.
 
-Retry on Game Over, bigger text, captions, wider timing, less flashing and shake.
-Réessayer après un Game Over, texte plus grand, sous-titres, timing plus large, moins de flashs.
+Retry on Game Over, bigger text, captions, wider timing, less flashing and shake. Battles run a little slower (80%).
+Réessayer après un Game Over, texte plus grand, sous-titres, timing plus large, moins de flashs. Les combats sont un peu plus lents (80 %).
 
 Your linked Paper Mario 64's partners, enemies, bosses, badges, recipes, music and sounds.
 Les partenaires, ennemis, boss, badges, recettes, musiques et sons de ton Paper Mario 64 lié.

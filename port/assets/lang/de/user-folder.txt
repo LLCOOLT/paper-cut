@@ -1,0 +1,4 @@
+# user-folder: see tools/port/gen_lang.py
+
+Paper Cut can't make its folder for saves and settings. Free some space, or check that your home folder can be written to.
+Paper Cut kann seinen Ordner für Spielstände und Einstellungen nicht anlegen. Gib Speicherplatz frei oder prüfe, ob in deinen Benutzerordner geschrieben werden kann.

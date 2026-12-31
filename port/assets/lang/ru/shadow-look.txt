@@ -1,0 +1,20 @@
+# Shadow, Doopliss's reward look (port/src/aurora/wardrobe_aurora.c, wardrobe_looks_aurora.c, port/src/common/gold_look_pc.c): an English line, then its translation, then a blank line.
+
+Shadow
+Тень
+
+Earned by beating Doopliss in chapter 4.
+Награда за победу над Дуплиссом в главе 4.
+
+A shadow, everywhere: the look chapter 4 left Mario with.
+Тень, повсюду: так Марио выглядел в главе 4.
+
+Your reward for beating Doopliss: the shadow look.
+Твоя награда за победу над Дуплиссом: облик тени.
+
+Shadow unlocked: wear it from the Wardrobe.
+Тень открыта: надень её в Гардеробе.
+
+Worn, but Shadow isn't unlocked on this file yet.
+Надето, но Тень в этом файле ещё не открыта.
+

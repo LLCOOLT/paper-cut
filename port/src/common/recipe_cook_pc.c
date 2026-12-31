@@ -4,6 +4,7 @@
 #include "port/recipe_cook.h"
 #include "port/port_text.h"
 #include "port/settings.h"
+#include "port/shown_text.h"
 #include "port/tr.h"
 #ifdef TTYD_BACKEND_AURORA
 #include "port/postgame_extra.h" /* portGameLayout */
@@ -26,7 +27,7 @@ const char* portRecipeCookAnItem(const char* name, char* out, int size) {
 #if VERSION >= VERSION_US
     {
         const int menu = portTrLanguage();
-        const int game = gp != NULL ? (int)gp->language : -1;
+        const int game = gp != NULL ? portShownLanguage(NULL) : -1; /* (the US release may show the European text) */
         if (menu == 0 && (game == 1 || game == 6)) {
             marker = "<AN_ITEM>";
         } else if (menu == 1 && game == 2) {

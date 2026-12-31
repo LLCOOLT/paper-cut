@@ -614,10 +614,21 @@ std::string portLevelNewId(const std::string& name) {
   while (!base.empty() && base.back() == '-') {
     base.pop_back();
   }
-  if (base.empty()) {
-    base = "level";
+  return portLevelFreeId(base.empty() ? "level" : base);
+}
+
+std::string portLevelFreeId(const std::string& base) {
+  // (nor one a level that was removed had, whose best time, or its place among the added ones, would be the new one's)
+  std::vector<std::string> ids = portLevelList();
+  for (const char* file : {"best.txt", "added.txt"}) {
+    const std::string text = portfile::readFile(portLevelsDir() + "/" + file);
+    for (size_t at = 0; at < text.size();) { // (a line each, its id first)
+      size_t end = text.find('\n', at);
+      end = end == std::string::npos ? text.size() : end;
+      ids.push_back(text.substr(at, std::min(text.find_first_of(" \t\r", at), end) - at));
+      at = end + 1;
+    }
   }
-  const std::vector<std::string> ids = portLevelList();
   std::string id = base;
   for (int k = 2; std::find(ids.begin(), ids.end(), id) != ids.end() && k < 1000; k++) {
     id = base + "-" + std::to_string(k);

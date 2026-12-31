@@ -416,13 +416,14 @@ void windowFrame(const char* title, float titlePx) {
   }
 }
 
-bool button(const char* id, const char* label, float px, bool enabled) {
+bool button(const char* id, const char* label, float px, bool enabled, ImVec2 atLeast, bool nav) {
   const ImVec2 t = measure(px, label);
-  const float padX = px * 0.8f, padY = px * 0.35f;
-  const ImVec2 size(t.x + padX * 2.f, px + padY * 2.f);
+  const ImVec2 size(std::max(t.x + px * 1.6f, atLeast.x), std::max(px * 1.7f, atLeast.y));
+  const float padX = (size.x - t.x) * 0.5f, padY = (size.y - px) * 0.5f;
   ImGui::PushStyleColor(ImGuiCol_NavCursor, IM_COL32(0, 0, 0, 0)); // (the chosen key shows as the game's)
   ImGui::BeginDisabled(!enabled);
-  const bool pressed = ImGui::InvisibleButton(id, size);
+  // (Dear ImGui steers past an invisible button unless it is told not to)
+  const bool pressed = ImGui::InvisibleButton(id, size, nav ? ImGuiButtonFlags_EnableNav : ImGuiButtonFlags_None);
   const bool chosen = enabled && (ImGui::IsItemHovered() || ImGui::IsItemFocused());
   const bool held = ImGui::IsItemActive();
   ImGui::EndDisabled();
@@ -433,7 +434,7 @@ bool button(const char* id, const char* label, float px, bool enabled) {
     p0.y += 1.f;
     p1.y += 1.f;
   }
-  frame(dl, p0, p1, chosen ? kChosen : kWhite, size.y * 0.4f);
+  frame(dl, p0, p1, chosen ? kChosen : kWhite, std::min(size.y * 0.4f, px * 0.9f));
   text(dl, ImVec2(p0.x + padX, p0.y + padY), px, enabled ? kInk : kGrey, label);
   if (pressed) {
     portUiSfx(PORT_UI_SFX_OK);

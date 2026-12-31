@@ -114,9 +114,6 @@ tricks.txt dans le dossier utilisateur : une ligne chacun, nom|carte|entrée|his
 Warp in the field, with a file loaded.
 Téléportez-vous sur le terrain, avec une partie chargée.
 
-Not during a replay or online co-op.
-Pas pendant un replay ou la coop en ligne.
-
 Not while a mode runs.
 Pas pendant qu'un mode est en cours.
 
@@ -185,6 +182,12 @@ L'histoire du chapitre à nouveau avec le Mario de cette partie. Elle commence u
 
 The chapter begins once the menu is closed.
 Le chapitre commence une fois le menu fermé.
+
+Not in the Pit: leave it first.
+Pas dans le Donjon : sors-en d'abord.
+
+Not as the boat: go ashore first.
+Pas en bateau : va d'abord à terre.
 
 Not indoors: step outside first.
 Pas à l'intérieur : sors d'abord.

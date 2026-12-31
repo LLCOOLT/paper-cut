@@ -1,0 +1,38 @@
+# The Goomba King, a Paper Mario 64 boss (0.7.2)
+
+Crowned No More
+Без короны
+
+Beat the Goomba King.
+Победи Goomba King.
+
+That's the Goomba King, with his two sidekicks, Red and Blue Goomba.<p>I'm a Goomba too, and I never voted for him!<k>
+Это Goomba King и два его подручных, Red Goomba и Blue Goomba.<p>Я тоже гумба, и я за него не голосовала!<k>
+
+# (what a ROM without the game's language has only in English: his fight's names, Tattles and lines)
+Goomba King
+Goomba King
+
+Red Goomba
+Red Goomba
+
+Blue Goomba
+Blue Goomba
+
+That's the Goomba King, the boss of Red Goomba and Blue Goomba.<p>Max HP is {HP}, Attack is {ATK}, and Defense is {DEF}.<p>When he stomps, a Goomnut drops right on your head. He's big, but you're way tougher, so go knock that crown off!<k>
+Это Goomba King, главный над Red Goomba и Blue Goomba.<p>Макс. HP — {HP}, атака — {ATK}, защита — {DEF}.<p>Когда он топает, тебе на голову падает орех гумбы. Он большой, но ты гораздо сильнее, так что сбей с него корону!<k>
+
+That's Red Goomba, the big brother of the Goomba Bros.<p>Max HP is {HP}, Attack is {ATK}, and Defense is {DEF}.<p>He works for the Goomba King, and he headbonks like any other Goomba. No sweat!<k>
+Это Red Goomba, старший из Goomba Bros.<p>Макс. HP — {HP}, атака — {ATK}, защита — {DEF}.<p>Он служит Goomba King и бьёт головой, как любой гумба. Ерунда!<k>
+
+That's Blue Goomba, Red Goomba's little brother.<p>Max HP is {HP}, Attack is {ATK}, and Defense is {DEF}.<p>He does whatever the Goomba King says. His headbonk is nothing special, so you've got this!<k>
+Это Blue Goomba, младший брат Red Goomba.<p>Макс. HP — {HP}, атака — {ATK}, защита — {DEF}.<p>Он делает всё, что велит Goomba King. Удар головой у него так себе, ты справишься!<k>
+
+So you're here, Mario! The Goomba King will stomp you flat!<k>
+А вот и ты, Марио! Goomba King растопчет тебя!<k>
+
+Get him, King!<k>
+Хватай его, король!<k>
+
+We're right behind you, King!<k>
+Мы с тобой, король!<k>

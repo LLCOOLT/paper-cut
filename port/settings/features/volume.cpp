@@ -84,7 +84,7 @@ void channelRow(const Channel& c) {
   ImGui::TableNextRow();
   ImGui::TableNextColumn();
   const float h = ImGui::GetFrameHeight();
-  if (ImGui::InvisibleButton("mute", ImVec2(h, h))) {
+  if (ImGui::InvisibleButton("mute", ImVec2(h, h), ImGuiButtonFlags_EnableNav)) { // (a controller's and the keys' too)
     *mute = !*mute;
     if (!*mute && *volume == 0) {
       *volume = 50; // unmuting a slider at the bottom: something to hear

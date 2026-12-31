@@ -63,6 +63,9 @@ Je bent gevraagd: {A} zegt ja.
 Asked. It's done once they say yes too.
 Gevraagd. Klaar zodra de ander ook ja zegt.
 
+Asked: they see it once your menu is closed. It's done once they say yes too.
+Gevraagd: de ander ziet het zodra je menu gesloten is. Klaar zodra de ander ook ja zegt.
+
 You're friends: play together from Friends, with no code.
 Jullie zijn vrienden: speel samen via Vrienden, zonder code.
 

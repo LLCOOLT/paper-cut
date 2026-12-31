@@ -115,9 +115,6 @@ tricks.txt in de gebruikersmap: één regel per stuk, naam|map|ingang|verhaal|x 
 Warp in the field, with a file loaded.
 Warp in het veld, met een bestand geladen.
 
-Not during a replay or online co-op.
-Niet tijdens een replay of online co-op.
-
 Not while a mode runs.
 Niet terwijl een modus loopt.
 
@@ -186,6 +183,12 @@ Het verhaal van het hoofdstuk opnieuw, met de Mario van dit bestand. Het begint 
 
 The chapter begins once the menu is closed.
 Het hoofdstuk begint zodra het menu dicht is.
+
+Not in the Pit: leave it first.
+Niet in de Pit: ga er eerst uit.
+
+Not as the boat: go ashore first.
+Niet als boot: ga eerst aan land.
 
 Not indoors: step outside first.
 Niet binnen: ga eerst naar buiten.

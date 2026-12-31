@@ -1,0 +1,16 @@
+# Online: whose files share what is played, and what stays out of a room (an English line, then its translation, then a blank line).
+
+A chapter played again is single-player: leave it to play online.
+Ein erneut gespieltes Kapitel ist für einen Spieler: Verlass es, um online zu spielen.
+
+The host started a raid: stand free outdoors within 20 seconds to join.
+Der Host hat einen Raid gestartet: Sei in 20 Sekunden frei im Freien, um mitzumachen.
+
+The race is on: its course starts once you leave this mode.
+Das Rennen läuft: Seine Strecke startet, sobald du diesen Modus verlässt.
+
+The race's course starts now.
+Die Strecke des Rennens startet jetzt.
+
+Can't run this course
+Kann diese Strecke nicht laufen

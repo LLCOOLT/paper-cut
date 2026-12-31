@@ -45,8 +45,8 @@ Lavoretti, misteri, nuove medaglie, guardaroba, tracciatori, aiuti e le modalit�
 Archipelago and Remix, with helpers for a shuffled world.
 Archipelago e Remix, con aiuti per un mondo rimescolato.
 
-Bigger text, captions, wider timing, less flashing, and every helper.
-Testo pi첫 grande, sottotitoli, tempi pi첫 larghi, meno lampi e ogni aiuto.
+Bigger text, captions, wider timing, less flashing, and every helper. Battles run a little slower (80%).
+Testo pi첫 grande, sottotitoli, tempi pi첫 larghi, meno lampi e ogni aiuto. Le battaglie sono un po' pi첫 lente (80%).
 
 A timer with load removal, and the races. Best on Classic.
 Un timer senza caricamenti, e le gare. Meglio con Classico.

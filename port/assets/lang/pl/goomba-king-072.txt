@@ -1,0 +1,38 @@
+# The Goomba King, a Paper Mario 64 boss (0.7.2)
+
+Crowned No More
+Już bez korony
+
+Beat the Goomba King.
+Pokonaj Goomba Kinga.
+
+That's the Goomba King, with his two sidekicks, Red and Blue Goomba.<p>I'm a Goomba too, and I never voted for him!<k>
+To Goomba King z dwoma pomocnikami, Red Goombą i Blue Goombą.<p>Też jestem Goombą, a nigdy na niego nie głosowałam!<k>
+
+# (what a ROM without the game's language has only in English: his fight's names, Tattles and lines)
+Goomba King
+Goomba King
+
+Red Goomba
+Red Goomba
+
+Blue Goomba
+Blue Goomba
+
+That's the Goomba King, the boss of Red Goomba and Blue Goomba.<p>Max HP is {HP}, Attack is {ATK}, and Defense is {DEF}.<p>When he stomps, a Goomnut drops right on your head. He's big, but you're way tougher, so go knock that crown off!<k>
+To Goomba King, szef Red Goomby i Blue Goomby.<p>Maks. HP: {HP}, Atak: {ATK}, Obrona: {DEF}.<p>Kiedy tupnie, na głowę spada ci Orzech Goomby. Jest duży, ale masz o wiele więcej siły, więc strąć mu tę koronę!<k>
+
+That's Red Goomba, the big brother of the Goomba Bros.<p>Max HP is {HP}, Attack is {ATK}, and Defense is {DEF}.<p>He works for the Goomba King, and he headbonks like any other Goomba. No sweat!<k>
+To Red Goomba, starszy z Goomba Bros.<p>Maks. HP: {HP}, Atak: {ATK}, Obrona: {DEF}.<p>Pracuje dla Goomba Kinga i wali z główki jak każdy Goomba. Łatwizna!<k>
+
+That's Blue Goomba, Red Goomba's little brother.<p>Max HP is {HP}, Attack is {ATK}, and Defense is {DEF}.<p>He does whatever the Goomba King says. His headbonk is nothing special, so you've got this!<k>
+To Blue Goomba, młodszy brat Red Goomby.<p>Maks. HP: {HP}, Atak: {ATK}, Obrona: {DEF}.<p>Robi wszystko, co każe Goomba King. Jego główka to nic takiego, więc dasz radę!<k>
+
+So you're here, Mario! The Goomba King will stomp you flat!<k>
+A więc jesteś, Mario! Goomba King wdepcze cię w ziemię!<k>
+
+Get him, King!<k>
+Bierz go, królu!<k>
+
+We're right behind you, King!<k>
+Jesteśmy z tobą, królu!<k>

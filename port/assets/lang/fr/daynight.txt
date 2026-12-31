@@ -3,8 +3,8 @@
 Day and night
 Jour et nuit
 
-Outdoor places get morning, sunset and starry night. Real time follows your clock; Cycle runs a day in the Day length. Only the look: indoors, battles and the story's own lighting stay as they are.
-Les lieux en extérieur ont leur matin, leur coucher de soleil et leur nuit étoilée. Temps réel suit votre horloge ; Cycle fait passer une journée en la Durée du jour. Seulement l'apparence : les intérieurs, les combats et les éclairages propres à l'histoire restent tels quels.
+Outdoor places get morning, sunset and starry night; houses and battles get a softer light to match. Real time follows your clock; Cycle runs a day in the Day length. Only the look: places with their own time of day keep it.
+Les lieux en extérieur ont leur matin, leur coucher de soleil et leur nuit étoilée ; les maisons et les combats, une lumière plus douce assortie. Temps réel suit votre horloge ; Cycle fait passer une journée en la Durée du jour. Seulement l'apparence : les lieux qui ont leur propre moment de la journée le gardent.
 
 Real time
 Temps réel
@@ -32,3 +32,9 @@ La durée d'une journée avec le Cycle de Jour et nuit, d'un lever de soleil au 
 
 Time of day
 Moment de la journée
+
+Safe graphics is on, so this stays off. Turn Safe graphics off, then start the game again.
+Graphismes sûrs est activé, donc ceci reste désactivé. Désactive Graphismes sûrs, puis relance le jeu.
+
+This device's graphics driver can't draw it, so it stays off.
+Le pilote graphique de cet appareil ne peut pas l'afficher, donc ceci reste désactivé.

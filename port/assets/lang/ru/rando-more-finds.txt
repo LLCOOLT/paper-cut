@@ -86,3 +86,12 @@ Paper Mario 64 partner
 
 You got %s!
 Получено: %s!
+
+Common blocks
+Обычные блоки
+
+Blocks and other places with coins or common items take part too. Turning it on or off moves this seed's items.
+Блоки и другие места с монетами или обычными предметами тоже участвуют. Включение или выключение перемещает предметы этого сида.
+
+The open world always has these.
+В открытом мире они есть всегда.

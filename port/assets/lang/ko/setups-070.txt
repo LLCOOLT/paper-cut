@@ -45,8 +45,8 @@ Side jobs, mysteries, new badges, dress-up, trackers, helpers and the modes afte
 Archipelago and Remix, with helpers for a shuffled world.
 Archipelago와 리믹스, 섞인 세계를 위한 도우미와 함께.
 
-Bigger text, captions, wider timing, less flashing, and every helper.
-더 큰 글자, 자막, 넉넉한 타이밍, 깜빡임 줄이기, 모든 도우미.
+Bigger text, captions, wider timing, less flashing, and every helper. Battles run a little slower (80%).
+더 큰 글자, 자막, 넉넉한 타이밍, 깜빡임 줄이기, 모든 도우미. 배틀은 조금 느려집니다(80%).
 
 A timer with load removal, and the races. Best on Classic.
 로딩을 뺀 타이머와 레이스. 클래식에 적합.

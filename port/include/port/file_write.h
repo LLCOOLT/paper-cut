@@ -38,6 +38,20 @@ int portFileWriteCloseQuick(FILE* f, const char* path);
    until the new one is on the disk. 1: handed over */
 int portFileWriteCloseLater(FILE* f, const char* path);
 
+/* A file the game reads whole once and writes back whole from what it then has in memory (a record, a profile, the bests),
+   opened to be read (mode "r" or "rb"). *read becomes 1, and NULL then means that there is none. One that is there but
+   can't be read now (another program holds it: a backup, a virus scanner; a cloud folder's file that isn't on this
+   device) is not an empty one: NULL and *read 0. It is asked for again when it is next wanted (once a second at most
+   goes to the disk), and until it has been read none of the calls above puts anything over it (they answer 0). A file read
+   by a plain call and written back whole is refused by tools/port/whole_file_lint.py (ctest). */
+FILE* portKeptOpen(const char* path, const char* mode, int* read);
+/* path is such a file: there, and not read yet */
+int portKeptHeld(const char* path);
+/* ... no more: moved away on purpose, a new one begins */
+void portKeptForget(const char* path);
+/* f (from portFileWriteOpen(path, ...)) dropped, path as it was */
+void portFileWriteDrop(FILE* f, const char* path);
+
 /* the whole of data written to path the same way: 1 when it is there */
 int portFileWriteAll(const char* path, const void* data, size_t size);
 

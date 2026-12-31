@@ -1,0 +1,26 @@
+# The records that go with a save: Export, Import, Send, Receive and whole backups (save_records.cpp). An English line,
+# then its translation, then a blank line.
+
+Export with achievements
+Exporteren met prestaties
+
+With achievements: one file (.sav) for Paper Cut on another device, with each save's achievements and visited places. The .gci and .raw have the save alone.
+Met prestaties: één bestand (.sav) voor Paper Cut op een ander apparaat, met de prestaties en bezochte plekken van elk opslagbestand. De .gci en .raw bevatten alleen het opslagbestand.
+
+Its achievements and visited places came along.
+De prestaties en bezochte plekken zijn meegekomen.
+
+The achievements and visited places in it are damaged and were left out. The save itself is fine.
+De prestaties en bezochte plekken erin zijn beschadigd en weggelaten. Het opslagbestand zelf is in orde.
+
+No achievements or visited places came with it. Those of a save it replaced are kept with that save's backup.
+Er kwamen geen prestaties of bezochte plekken mee. Die van een vervangen opslagbestand blijven bij de back-up ervan.
+
+With its achievements and visited places.
+Met de prestaties en bezochte plekken.
+
+The achievements and visited places in it are damaged: only the save comes in.
+De prestaties en bezochte plekken erin zijn beschadigd: alleen het opslagbestand komt binnen.
+
+The save alone: no achievements or visited places are with it.
+Alleen het opslagbestand: er zijn geen prestaties of bezochte plekken bij.

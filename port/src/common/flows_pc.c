@@ -71,6 +71,7 @@
  *                               here, in that layer), battle pick=KEY (a move
  *                               list at rest on the duo move or Bros. Attack KEY, or the move whose name tag is KEY), battle over (the field
  *                               again), catching up (a shared battle's missed steps under way behind the closed curtain),
+ *                               caught up (in a battle, at play speed),
  *                               message idle (no message or choice window up), message waiting (a message
  *                               printed, waiting for A), language applied (the menu language the setting asks
  *                               for, two frames drawn in it), setting KEY=V (a declared setting at V), drawn (a
@@ -1087,6 +1088,9 @@ static int holdsEvent(const char* cond) {
     }
     if (strcmp(cond, "catching up") == 0) {
         return portStateSyncCatchUpHidden(); /* (a shared battle's missed steps, behind the closed curtain) */
+    }
+    if (strcmp(cond, "caught up") == 0) {
+        return gp != NULL && gp->inBattle && portStateSyncCatchUp() <= 1; /* (in a battle, at play speed) */
     }
     if (strcmp(cond, "message idle") == 0) {
         return !portMsgWindowUp(); /* (no message or choice window up, opening or closing either) */

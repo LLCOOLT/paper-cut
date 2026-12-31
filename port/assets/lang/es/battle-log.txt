@@ -63,6 +63,15 @@ El combate hasta ahora, turno a turno:\nquién hizo qué, daño, estados.
 %s attacks.
 %s ataca.
 
+The stage attacks.
+El escenario ataca.
+
+The crowd throws something.
+El público lanza algo.
+
+A Boo flies out of the crowd.
+Un Boo sale volando del público.
+
 %s Superguards it!
 ¡%s hace una Súper Defensa!
 

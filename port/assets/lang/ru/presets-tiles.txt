@@ -64,8 +64,8 @@ Star Piece and Shine Sprite trackers, coin hints, free Tattles and fast travel.
 Second player on, duo moves, the team bonus and gentler battles.
 Второй игрок, парные приёмы, командный бонус и более мягкие бои.
 
-Retry on Game Over, bigger text, captions, wider timing, less flashing and shake.
-Повтор после Game Over, крупный текст, субтитры, шире тайминг, меньше вспышек и тряски.
+Retry on Game Over, bigger text, captions, wider timing, less flashing and shake. Battles run a little slower (80%).
+Повтор после Game Over, крупный текст, субтитры, шире тайминг, меньше вспышек и тряски. Бои идут чуть медленнее (80%).
 
 Your linked Paper Mario 64's partners, enemies, bosses, badges, recipes, music and sounds.
 Напарники, враги, боссы, значки, рецепты, музыка и звуки твоего привязанного Paper Mario 64.

@@ -115,9 +115,6 @@ tricks.txt in the user folder: a line each, name|map|entrance|story|x y z.
 Warp in the field, with a file loaded.
 请在场景中、读取存档后传送。
 
-Not during a replay or online co-op.
-回放或联机合作中无法使用。
-
 Not while a mode runs.
 模式进行中时无法使用。
 
@@ -186,6 +183,12 @@ The chapter's story again with this file's Mario. It begins once the menu is clo
 
 The chapter begins once the menu is closed.
 关闭菜单后章节开始。
+
+Not in the Pit: leave it first.
+不能在 Pit 中：请先离开。
+
+Not as the boat: go ashore first.
+不能以纸船的样子：请先上岸。
 
 Not indoors: step outside first.
 不能在室内：请先到外面。

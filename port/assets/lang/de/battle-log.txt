@@ -63,6 +63,15 @@ Der Kampf bisher, Runde für Runde:\nwer was tat, Schaden, Zustände.
 %s attacks.
 %s greift an.
 
+The stage attacks.
+Die Bühne greift an.
+
+The crowd throws something.
+Das Publikum wirft etwas.
+
+A Boo flies out of the crowd.
+Ein Buu Huu fliegt aus dem Publikum.
+
 %s Superguards it!
 %s kontert!
 

@@ -114,9 +114,6 @@ tricks.txt en la carpeta de usuario: una línea cada uno, nombre|mapa|entrada|hi
 Warp in the field, with a file loaded.
 Salta en el escenario, con una partida cargada.
 
-Not during a replay or online co-op.
-No durante una repetición ni en el cooperativo en línea.
-
 Not while a mode runs.
 No mientras haya un modo en curso.
 
@@ -185,6 +182,12 @@ La historia del capítulo otra vez con el Mario de esta partida. Empieza al cerr
 
 The chapter begins once the menu is closed.
 El capítulo empieza al cerrar el menú.
+
+Not in the Pit: leave it first.
+No en las Cien Mazmorras: sal primero.
+
+Not as the boat: go ashore first.
+No como barco: baja primero a tierra.
 
 Not indoors: step outside first.
 No en un interior: sal afuera primero.

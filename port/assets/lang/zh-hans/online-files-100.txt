@@ -1,0 +1,17 @@
+# DRAFT, review: pending. Machine-assisted Simplified Chinese for Paper Cut's own menus: every line below needs a native speaker's review (docs/TRANSLATING.md, zh-hans/GLOSSARY.md).
+# Online: whose files share what is played, and what stays out of a room (an English line, then its translation, then a blank line).
+
+A chapter played again is single-player: leave it to play online.
+重玩章节仅限单人：离开后才能联机游玩。
+
+The host started a raid: stand free outdoors within 20 seconds to join.
+房主开始了团队战：20秒内到室外并可自由行动即可加入。
+
+The race is on: its course starts once you leave this mode.
+竞速已开始：离开此模式后，赛道就会开始。
+
+The race's course starts now.
+竞速赛道现在开始。
+
+Can't run this course
+无法跑此赛道

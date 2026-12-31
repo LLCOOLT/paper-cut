@@ -122,8 +122,8 @@ Where the story goes next, the Troubles not solved yet and your map pins.
 Shared storage
 공유 보관함
 
-Gives every save file one item storage: what one file stores, another can take out. Changes saves; not online or in replays.
-모든 세이브 파일이 아이템 보관함 하나를 함께 씁니다: 한 파일이 맡긴 것을 다른 파일이 꺼낼 수 있습니다. 세이브를 바꿉니다. 온라인이나 리플레이에서는 안 됩니다.
+Gives every save file one item storage: what one file stores, another can take out. Changes saves; not online or in replays. Each device has its own: with the same saves on two of them, an item can be there twice.
+모든 세이브 파일이 아이템 보관함 하나를 함께 씁니다: 한 파일이 맡긴 것을 다른 파일이 꺼낼 수 있습니다. 세이브를 바꿉니다. 온라인이나 리플레이에서는 안 됩니다. 보관함은 기기마다 따로입니다. 같은 세이브를 두 기기에서 쓰면 아이템이 두 개가 될 수 있습니다.
 
 %s  Chapter %d, level %d
 %s  챕터 %d, 레벨 %d

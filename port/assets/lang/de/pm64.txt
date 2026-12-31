@@ -109,3 +109,6 @@ Pixl sind nur in einem Spiel aktiv: Alle Spieler brauchen ihre eigene Super-Pape
 
 Paper Mario 64 partners or Pixls differ between players: every player needs the same linked games on or off.
 Paper-Mario-64-Partner oder Pixl unterscheiden sich zwischen den Spielern: Alle Spieler müssen dieselben verknüpften Spiele ein- oder ausgeschaltet haben.
+
+Paper Mario 64 partners: changed once the session is over.
+Paper-Mario-64-Partner: geändert, sobald die Sitzung vorbei ist.

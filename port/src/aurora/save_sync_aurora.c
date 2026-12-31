@@ -1,5 +1,4 @@
 /* What save sync does with each save file (port/include/port/save_sync.h). */
-#ifndef __ANDROID__
 #include <SDL3/SDL.h>
 #include <stdio.h>
 #include <string.h>
@@ -11,12 +10,14 @@
 #include <utime.h>
 #endif
 #include "port/file_write.h"
+#include "port/gci_check.h"
 #include "port/offscreen.h"
 #include "port/save_sync.h"
 #include "port/tr.h"
 
 #define STATE_MAX 32
 #define KEPT_MAX 20 /* of a region: the oldest go */
+#define ARRIVING_MS (10 * 60 * 1000) /* one there that isn't whole and hasn't changed for so long is no longer arriving */
 
 typedef struct Entry {
     char key[160];              /* "<region>/<name>" */
@@ -48,25 +49,25 @@ static void statePath(char* out, size_t size, const char* userPath) {
     snprintf(out, size, "%s/sync_folder_state.txt", userPath);
 }
 
-/* (read each time: a disc of another release is another program, with the same list) */
+/* (read each time: a disc of another release is another program, with the same list. One that is there and can't be read
+   now: every save that differs is asked about, and the list isn't written over) */
 static void stateRead(const char* userPath) {
-    char file[1200];
-    char *text, *line;
+    char file[1200], line[256];
+    FILE* f;
+    int read;
     sStateCount = 0;
     statePath(file, sizeof(file), userPath);
-    text = (char*)SDL_LoadFile(file, NULL);
-    for (line = text; line != NULL && *line != '\0' && sStateCount < STATE_MAX;) {
-        char* end = strchr(line, '\n');
+    f = portKeptOpen(file, "r", &read);
+    if (f == NULL) {
+        return;
+    }
+    while (sStateCount < STATE_MAX && fgets(line, sizeof(line), f) != NULL) {
         Entry* s = &sState[sStateCount];
-        if (end != NULL) {
-            *end = '\0';
-        }
         if (sscanf(line, "%159[^\t]\t%lld\t%llx", s->key, &s->time, &s->hash) == 3) {
             sStateCount++;
         }
-        line = end != NULL ? end + 1 : NULL;
     }
-    SDL_free(text);
+    fclose(f);
 }
 
 static void stateWrite(const char* userPath) {
@@ -80,13 +81,14 @@ static void stateWrite(const char* userPath) {
                               sState[i].hash);
     }
     statePath(file, sizeof(file), userPath);
-    portFileWriteAllSdl(file, text, n);
+    portFileWriteAll(file, text, n);
 }
 
 void portSyncForget(const char* userPath) {
     char file[1200];
     sStateCount = 0;
     statePath(file, sizeof(file), userPath);
+    portKeptForget(file);
     SDL_RemovePath(file);
 }
 
@@ -114,7 +116,7 @@ static void matched(const char* key, long long when, unsigned long long hash) {
     s->hash = hash;
 }
 
-/* FNV-1a, as Android's; 0 for no file */
+/* FNV-1a; 0 for no file */
 static unsigned long long hashOf(const void* data, size_t size) {
     const unsigned char* p = (const unsigned char*)data;
     unsigned long long h = 0xcbf29ce484222325ull;
@@ -193,8 +195,31 @@ static int keep(const void* data, size_t size, const char* name, const char* use
     return 1;
 }
 
-/* the player's choice: 1 the other side's, 0 this device's, -1 it couldn't be asked */
-static int ask(const char* region) {
+/* the copy there of key isn't whole: 1 when it has been just so for ten minutes (noted in the list, a line "cut <key>"),
+   2 when it is this device's own, cut short as it was written (noted with the time 1) */
+static int cutForGood(const char* key, unsigned long long hash) {
+    char cut[180];
+    const long long now = (long long)time(NULL) * 1000;
+    const Entry* s;
+    snprintf(cut, sizeof(cut), "cut %.150s", key);
+    s = stateOf(cut);
+    if (s != NULL && s->hash == hash && s->time <= now) {
+        return s->time == 1 ? 2 : now - s->time >= ARRIVING_MS;
+    }
+    matched(cut, now, hash);
+    return 0;
+}
+static void cutForget(const char* key) {
+    char cut[180];
+    Entry* s;
+    snprintf(cut, sizeof(cut), "cut %.150s", key);
+    if ((s = stateOf(cut)) != NULL) {
+        *s = sState[--sStateCount];
+    }
+}
+
+/* the player's choice: 1 the other side's, 0 this device's, -1 it couldn't be asked (newer: only that one changed) */
+static int ask(const char* region, int newer) {
     char text[700];
     int button = -1;
     const SDL_MessageBoxButtonData buttons[2] = {
@@ -203,8 +228,10 @@ static int ask(const char* region) {
     };
     SDL_MessageBoxData box;
     snprintf(text, sizeof(text),
-             portTr("Both this device and the sync folder changed your saves (%s) since they last matched. "
-                    "Which copy should both keep? The other is kept in Backups first."),
+             newer ? portTr("The sync folder has a newer copy of your saves (%s), from another device. Use it here? "
+                            "This device's copy is kept in Backups first.")
+                   : portTr("Both this device and the sync folder changed your saves (%s) since they last matched. "
+                            "Which copy should both keep? The other is kept in Backups first."),
              region);
     memset(&box, 0, sizeof(box));
     box.flags = SDL_MESSAGEBOX_INFORMATION;
@@ -260,7 +287,7 @@ static void one(const PortSyncSide* side, const char* userPath, const char* regi
     const long long thereTime = side->time(side->me, name);
     long long hereTime;
     const Entry* s;
-    int what, put = 0;
+    int what, put = 0, cut = 0, hereIs, thereIs;
     snprintf(mine, sizeof(mine), "%s/%s/Card A/%s", userPath, region, name);
     snprintf(key, sizeof(key), "%s/%s", region, name);
     s = stateOf(key);
@@ -271,6 +298,11 @@ static void one(const PortSyncSide* side, const char* userPath, const char* regi
         return; /* (there, and it can't be read: not the same as none) */
     }
     hereHash = hashOf(here, hereSize);
+    hereIs = here != NULL ? portGciCheck((const unsigned char*)here, hereSize, name) : PORT_GCI_OK;
+    if (hereIs == PORT_GCI_OTHER_NAME) {
+        SDL_free(here);
+        return; /* (a sync app's extra copy: the card doesn't have it) */
+    }
     if (thereTime == -2) {
         /* (iCloud hasn't brought it yet: it isn't missing) */
         done->waiting += hereHash != was || was == 0;
@@ -284,16 +316,40 @@ static void one(const PortSyncSide* side, const char* userPath, const char* regi
     } else {
         there = side->read(side->me, name, &thereSize);
         thereHash = hashOf(there, thereSize);
-        if (there == NULL || thereSize == 0) { /* (a sync service still writing it) */
+        if (there == NULL) {
             done->failed++;
+            SDL_free(here);
+            return;
+        }
+        thereIs = portGciCheck((const unsigned char*)there, thereSize, name);
+        if (thereIs == PORT_GCI_PARTIAL) {
+            cut = cutForGood(key, thereHash);
+        } else {
+            cutForget(key);
+        }
+        if (thereIs != PORT_GCI_OK && (!cut || pull)) {
+            /* (never into the card's folder) */
+            printf("[sync] %s in the folder: %s, left as it is\n", name,
+                   thereIs == PORT_GCI_PARTIAL ? "not whole (still being written?)" : "a sync app's extra copy");
+            done->partial += thereIs == PORT_GCI_PARTIAL;
             SDL_free(there);
             SDL_free(here);
             return;
         }
     }
     what = portSyncWhat(hereHash, thereHash, was);
-    if (what == PORT_SYNC_ASK && pull) {
-        const int answer = ask(region);
+    if (cut) {
+        what = hereHash != was ? PORT_SYNC_PUT : -1; /* (only a save made since: the whole one may still be elsewhere) */
+        done->partial += what == -1;
+    }
+    if (hereIs != PORT_GCI_OK) {
+        /* (no save on this card can be reached with it: the other side's whole one comes, and it is never sent) */
+        what = thereHash != 0 && pull ? PORT_SYNC_BRING : -1;
+        done->failed += what == -1;
+    }
+    if ((what == PORT_SYNC_ASK || (what == PORT_SYNC_BRING && side->asksNewer && hereHash != 0 && hereIs == PORT_GCI_OK)) &&
+        pull) {
+        const int answer = ask(region, what == PORT_SYNC_BRING);
         what = answer == 1 ? PORT_SYNC_BRING : answer == 0 ? PORT_SYNC_PUT : PORT_SYNC_ASK;
         put = answer == 0;
     }
@@ -301,6 +357,9 @@ static void one(const PortSyncSide* side, const char* userPath, const char* regi
         there = side->read(side->me, name, &thereSize);
         if (there == NULL || hashOf(there, thereSize) != thereHash) {
             done->failed++;
+            what = -1;
+        } else if (portGciCheck((const unsigned char*)there, thereSize, name) != PORT_GCI_OK) {
+            done->partial++; /* (0.7.1 brought it as it is) */
             what = -1;
         }
     }
@@ -323,11 +382,22 @@ static void one(const PortSyncSide* side, const char* userPath, const char* regi
             done->failed++;
         }
     } else if (what == PORT_SYNC_PUT && (put || !pull)) {
-        /* (what is there now is what this device had when they matched, or the player's answer: that one is kept) */
-        if ((put && (there == NULL || !keep(there, thereSize, name, userPath, region))) ||
-            !side->write(side->me, name, here, hereSize, hereTime)) {
+        /* (what is there now is what this device had when they matched, or the player's answer: that one is kept. So is
+           one that isn't whole, another device's maybe and the only one of what was played there: most of it is in it) */
+        if ((put || cut == 1) && (there == NULL || !keep(there, thereSize, name, userPath, region))) {
+            done->failed++;
+        } else if (!side->write(side->me, name, here, hereSize, hereTime)) {
+            size_t left = 0;
+            void* after = side->read(side->me, name, &left);
+            if (after != NULL && portGciCheck((const unsigned char*)after, left, name) == PORT_GCI_PARTIAL) {
+                char mark[180];
+                snprintf(mark, sizeof(mark), "cut %.150s", key);
+                matched(mark, 1, hashOf(after, left)); /* (this device's own, cut short: the next save goes over it) */
+            }
+            SDL_free(after);
             done->failed++;
         } else {
+            cutForget(key);
             matched(key, side->time(side->me, name), hereHash);
             done->copied += !pull;
         }
@@ -337,7 +407,7 @@ static void one(const PortSyncSide* side, const char* userPath, const char* regi
 }
 
 PortSyncDone portSyncRun(const PortSyncSide* side, const char* userPath, const char* region, int pull) {
-    PortSyncDone done = {0, 0, 0};
+    PortSyncDone done = {0, 0, 0, 0};
     int i;
     stateRead(userPath);
     if (pull) {
@@ -357,9 +427,8 @@ PortSyncDone portSyncRun(const PortSyncSide* side, const char* userPath, const c
         SDL_free(names);
     }
     stateWrite(userPath);
-    printf("[sync] %s %s: %d copied, %d waiting, %d failed\n", region, pull ? "from the folder" : "to the folder",
-           done.copied, done.waiting, done.failed);
+    printf("[sync] %s %s: %d copied, %d waiting, %d failed, %d not whole\n", region,
+           pull ? "from the folder" : "to the folder", done.copied, done.waiting, done.failed, done.partial);
     fflush(stdout);
     return done;
 }
-#endif

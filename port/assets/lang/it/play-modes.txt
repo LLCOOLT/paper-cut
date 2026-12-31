@@ -114,9 +114,6 @@ tricks.txt nella cartella utente: una riga ciascuno, nome|mappa|ingresso|storia|
 Warp in the field, with a file loaded.
 Salta sul campo, con un salvataggio caricato.
 
-Not during a replay or online co-op.
-Non durante un replay o la cooperativa online.
-
 Not while a mode runs.
 Non mentre è attiva una modalità.
 
@@ -185,6 +182,12 @@ La storia del capitolo di nuovo con il Mario di questo file. Inizia quando il me
 
 The chapter begins once the menu is closed.
 Il capitolo inizia quando il menu è chiuso.
+
+Not in the Pit: leave it first.
+Non nel Labirinto: esci prima.
+
+Not as the boat: go ashore first.
+Non come barca: torna prima a terra.
 
 Not indoors: step outside first.
 Non al chiuso: esci prima all'aperto.

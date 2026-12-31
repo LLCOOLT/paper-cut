@@ -1,0 +1,4 @@
+# user-folder: see tools/port/gen_lang.py
+
+Paper Cut can't make its folder for saves and settings. Free some space, or check that your home folder can be written to.
+Paper Cut non può creare la sua cartella per salvataggi e impostazioni. Libera spazio o controlla che la tua cartella personale sia scrivibile.

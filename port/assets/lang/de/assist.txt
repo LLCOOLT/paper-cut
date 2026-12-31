@@ -24,8 +24,8 @@ Nachrichtenverlauf öffnen
 Game speed
 Spieltempo
 
-Slower, for more time for the action commands: the game plays the same, only slower. Not while playing online (both games must keep the same pace) or fast-forwarding.
-Langsamer, für mehr Zeit bei den Action-Kommandos: das Spiel läuft genauso, nur langsamer. Nicht beim Online-Spiel (beide Spiele müssen im gleichen Tempo bleiben) oder beim Vorspulen.
+Slower, for more time for the action commands: the game plays the same, only slower. Not while playing online (both games must keep the same pace) or fast-forwarding. The frame rate counter reads lower too.
+Langsamer, für mehr Zeit bei den Action-Kommandos: das Spiel läuft genauso, nur langsamer. Nicht beim Online-Spiel (beide Spiele müssen im gleichen Tempo bleiben) oder beim Vorspulen. Auch der Bildraten-Zähler zeigt dann weniger an.
 
 100% (off)
 100% (aus)

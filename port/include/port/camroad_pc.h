@@ -22,6 +22,8 @@ extern "C" {
 struct CamRoadMap;
 struct PortDecodeCtx;
 struct CamRoadMap* portCamRoadDecode(void* blob, uint32_t size, const char* name);
+/* blob, decoded only to see that it can be (disc_file_check_pc.c), is about to be freed */
+void portCamRoadForget(void* blob);
 /* Error handler for tests (NULL: OSPanic). */
 extern void (*portCamRoadErrorHook)(struct PortDecodeCtx* ctx, const char* msg);
 

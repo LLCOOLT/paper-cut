@@ -628,8 +628,8 @@ Multiplies the Star Points each battle gives (still at most 100 at once).
 Star Piece and Shine Sprite tracker
 ほしのかけらとシャインの記録
 
-How many of this map's Star Pieces and Shine Sprites you've found, in the corner you pick.
-今のマップのほしのかけらとシャインをいくつ見つけたかを、選んだ隅に表示します。
+How many of this map's Star Pieces and Shine Sprites you've found, in the corner you pick. It shows with the status bar.
+今のマップのほしのかけらとシャインをいくつ見つけたかを、選んだ隅に表示します。ステータスバーと一緒に出ます。
 
 On this map
 このマップ
@@ -706,8 +706,8 @@ Waits for the screen before showing each frame: no tearing, slightly more input 
 A blurred copy of the picture instead of black bars beside it.
 横の黒い帯の代わりに、画面をぼかしたもの。
 
-How sharp the 3D picture is: higher is crisper but works the graphics card harder. Auto matches the window.
-3Dの映像のくっきりさ。高いほどきれいですが、グラフィックカードの負担が増えます。「自動」はウィンドウに合わせます。
+How sharp the 3D picture is: higher is crisper but works the graphics card harder. Auto matches the window (less on phones and tablets).
+3Dの映像のくっきりさ。高いほどきれいですが、グラフィックカードの負担が増えます。「自動」はウィンドウに合わせます（スマホやタブレットでは低め）。
 
 The game's textures up close: smooth, as the game draws them, or sharp pixels.
 近くで見たゲームのテクスチャ：ゲームのとおりなめらかに、またはくっきりしたドットで。

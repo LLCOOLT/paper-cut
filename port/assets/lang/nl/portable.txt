@@ -42,3 +42,6 @@ Naast het programma staat al een map User, met eigen opslagbestanden en instelli
 
 The User folder that was there is kept whole beside it: %s. To go back to it: close the game, rename User, then name that folder User.
 De map User die er stond, is in zijn geheel ernaast bewaard: %s. Om ernaar terug te gaan: sluit het spel, geef User een andere naam en noem die map daarna User.
+
+Not copied (links that can't be followed): %s
+Niet gekopieerd (koppelingen die niet te volgen zijn): %s

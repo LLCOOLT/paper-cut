@@ -63,6 +63,9 @@ On te l'a demandé : {A} dit oui.
 Asked. It's done once they say yes too.
 Demandé. Ce sera fait dès qu'on te dira oui aussi.
 
+Asked: they see it once your menu is closed. It's done once they say yes too.
+Demandé : la question s'affiche une fois ton menu fermé. Ce sera fait dès qu'on te dira oui aussi.
+
 You're friends: play together from Friends, with no code.
 Vous êtes amis : jouez ensemble depuis Amis, sans code.
 

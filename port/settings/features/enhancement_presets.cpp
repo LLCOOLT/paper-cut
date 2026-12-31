@@ -84,6 +84,7 @@ const char* const kGameplay[] = {
     "rogueport_start", "start_in_rogueport",
     // Enhancements: Field
     "fast_travel", "walk_boost", "save_no_prompt", "storage_anywhere", "collectible_tracker",
+    "collectible_tracker_scope",
     // Battle
     "battle_popups", "battle_grades", "free_tattle", "levelup_dpad", "gameover_retry", "balanced_badges",
     "no_stage_hazards", "no_audience_throws", "auto_win_weak", "glitz_pit_kind", "coin_multiplier",
@@ -299,7 +300,8 @@ const Preset kPresets[] = {
      {PART(kVanillaPlus), PART(kBrothers)}, PART(kBrothersExtras), 0, kSpecial, 0x96 /* Ultra Shroom: Luigi's green */,
      "enhanced" /* (the launcher's Ultra Shroom: Enhanced's, before it went into Story) */},
     {"Accessible", "Easier to see and play",
-     "Retry on Game Over, bigger text, captions, wider timing, less flashing and shake.",
+     "Retry on Game Over, bigger text, captions, wider timing, less flashing and shake. "
+     "Battles run a little slower (80%).",
      {PART(kVanillaPlus), PART(kAccessible)}, PART(kAccessibleExtras), 0, kHelpful, 0x97 /* Life Shroom */,
      "accessible"},
     {"Paper Mario 64", "Both adventures in one",
@@ -540,7 +542,7 @@ const Value kComforts[] = {
 // Paper Cut's own screens and notices, on by default, that change nothing of the game's: off in Classic (the title
 // straight to the files, black bars, no notices), back on in Classic+
 const Value kPlusScreens[] = {
-    {"title_menu", 1}, {"side_bar_info", 1}, {"discover_notices", 1}, {"settings_moment", 1},
+    {"title_menu", 1}, {"side_bar_info", 1}, {"side_bar_counters", 3}, {"discover_notices", 1}, {"settings_moment", 1},
     // (0.7.1's extras on by default: shops and prices in descriptions, the Tattle Log's counts, the banners of places
     // the game never named, Dazzle's Star Finder)
     {"shop_ledger", 1}, {"tattle_counts", 1}, {"area_banner_more", 1}, {"star_finder", 1},
@@ -588,7 +590,7 @@ const Value kClassicOriginal[] = {
     {"partners_home", 0}, {"pc_guide", 0}, {"coop_pings", 0}, {"pit_return", 0}, {"special_bowser", 0},
     {"special_more", 0}, {"special_peach", 0}, {"mario_bunk", 0}, {"moon_cannon", 0}, {"watch_crowd", 0},
     {"postcards", 0}, {"puzzle_help", 0}, {"rando_importance", 0}, {"rankup_preview", 0}, {"recipe_cook", 0},
-    {"skip_any_scene", 0}, {"second_player", 0}, {"settings_moment", 0}, {"side_bar_info", 0}, {"parlor_league", 0},
+    {"skip_any_scene", 0}, {"second_player", 0}, {"settings_moment", 0}, {"side_bar_info", 0}, {"side_bar_counters", 0}, {"parlor_league", 0},
     {"zess_orders", 0}, {"photo_jobs", 0}, {"rando_readings", 0}, {"wanted_posters", 0}, {"treasure_maps", 0},
     {"prince_mush", 0}, {"title_follows", 0}, {"dress_up", 0}, {"journal_books", 0}, {"title_menu", 0},
     {"troubles_more", 0}, {"trouble_notes", 0}, {"clue_notebook", 0}, {"world_entrances", 0}, {"pg_dark_boo", 0},
@@ -596,8 +598,12 @@ const Value kClassicOriginal[] = {
     {"glitz_champ_pass", 0}, {"shop_ledger", 0}, {"tattle_counts", 0}, {"area_banner_more", 0}, {"star_finder", 0},
 };
 
-// the remake's own additions (Prince Mush, its sounds, its art gallery: each acts only with the remake linked)
-const Value kRemakeAdded[] = {{"prince_mush", 1}, {"remake_sfx_on", 1}, {"remake_gallery", 1}};
+// the remake's own additions (Prince Mush, its sounds, its art gallery: each acts only with the remake linked), and
+// Mario's silence in chapter 4 (linked or not)
+const Value kRemakeAdded[] = {{"prince_mush", 1}, {"remake_sfx_on", 1}, {"remake_gallery", 1}, {"mute_mario_ch4", 1}};
+// put in place with a setup picked, but never a part of what a setup is: an update leaves it off for everyone, and the
+// page reads that setup still, with it off or on
+constexpr char kPutOnly[] = "mute_mario_ch4";
 
 // the modes (settings_layout.cpp's kModes: each one's Show switch), and Modes in the world with them: its hosts
 // offer only the modes that are on (world_entrances_aurora.c)
@@ -703,7 +709,8 @@ const Layer kPacks[PORT_SETUP_PACKS] = {
       PART(kModesRaces)}, {}, {}},
     {"Randomizer", "Archipelago and Remix, with helpers for a shuffled world.",
      {PART(kRandoPack), PART(kRandomizer), PART(kRandoStart), PART(kModesRemix)}, {}, {}},
-    {"Accessible", "Bigger text, captions, wider timing, less flashing, and every helper.",
+    {"Accessible", "Bigger text, captions, wider timing, less flashing, and every helper. "
+     "Battles run a little slower (80%).",
      {PART(kAccessHelpers), PART(kAccessMore)}, PART(kAccessibleExtras), {}},
     {"Speedrun timer", "A timer with load removal, and the races. Best on Classic.", {PART(kSpeedPack),
      PART(kModesRaces)}, {}, {}},
@@ -885,7 +892,7 @@ bool allHold(const std::vector<std::pair<int, int>>& values, From from = From::k
   SetupTable& t = setupTable();
   for (const auto& kv : values) {
     int v = 0;
-    if (newSince(t.keys[kv.first].key, from)) {
+    if (newSince(t.keys[kv.first].key, from) || std::strcmp(t.keys[kv.first].key, kPutOnly) == 0) {
       continue;
     }
     if (valueNow(t.keys[kv.first], &v) && v != kv.second) {
@@ -929,7 +936,7 @@ int setupNow(PortSetup* out, From from = From::kNow) {
   for (size_t k = 0; k < t.keys.size(); k++) {
     int v = 0;
     if (want[k] >= 0 && inPlay(t.keys[k], here) && valueNow(t.keys[k], &v) && v != want[k] &&
-        !newSince(t.keys[k].key, from) &&
+        !newSince(t.keys[k].key, from) && std::strcmp(t.keys[k].key, kPutOnly) != 0 &&
         !(from == From::kPlaytest2 && passLeft(t.keys[k].key, v))) {
       n++;
     }
@@ -2058,7 +2065,7 @@ bool settleNew(bool fromFile, From from, int (*kept)(const char* key) = nullptr)
   for (size_t k = 0; k < t.keys.size(); k++) {
     SKey& key = t.keys[k];
     if (want[k] < 0 || key.at == nullptr || *key.at == want[k] || !inPlay(key, here) || !newSince(key.key, from) ||
-        (fromFile && portSettingsFileHad(key.key)) || (kept != nullptr && kept(key.key) != 0)) {
+        std::strcmp(key.key, kPutOnly) == 0 || (fromFile && portSettingsFileHad(key.key)) || (kept != nullptr && kept(key.key) != 0)) {
       continue;
     }
     *key.at = want[k];
@@ -2069,17 +2076,20 @@ bool settleNew(bool fromFile, From from, int (*kept)(const char* key) = nullptr)
   }
   char summary[160];
   portSetupSummary(&s, summary, sizeof(summary), 0);
-  std::printf("[setup] %s's %s: new settings as it has them:%s\n", from == From::k070 ? "0.7.0" : "the playtest",
+  std::printf("[setup] %s's %s: new settings as it has them:%s\n", from == From::k070 ? "0.7.0" : from == From::k071 ? "0.7.1" : "the playtest",
               summary, which.c_str());
   std::fflush(stdout);
   return true;
 }
 
 // the build settings.txt was last written by, 0.7.0 on (each start writes its marks; asked of the file as it was read,
-// so a mark set since doesn't count). kNow: 0.7.1 itself, or one from before 0.7.0, which had no setups
+// so a mark set since doesn't count). kNow: 0.7.2 itself, or one from before 0.7.0, which had no setups
 From fileFrom() {
-  if (!portSettingsFileFound() || !portSettingsFileHad("defaults_070") || portSettingsFileHad(kMark071)) {
+  if (!portSettingsFileFound() || !portSettingsFileHad("defaults_070") || portSettingsFileHad(kMark072)) {
     return From::kNow;
+  }
+  if (portSettingsFileHad(kMark071)) {
+    return From::k071;
   }
   return portSettingsFileHad("field_text_071") || portSettingsFileHad("pm64_boss_music_071") ||
                  portSettingsFileHad("remake_rules_071")
@@ -2404,6 +2414,10 @@ void updateTest() {
     setupApply(s);
     PortSetup was{}, now{};
     const int differ = setupNow(&was);
+    if (portRemakeRulesAddNew()) {
+      std::printf("[setup] update: a setup leaves out a new rule of a Remake rules category it has on\n");
+      bad++;
+    }
     asFound();
     const bool set = settleNew(false, From::k070);
     settled += set ? 1 : 0;
@@ -2625,7 +2639,7 @@ void replayTest() {
       for (size_t k = 0; k < t.keys.size(); k++) {
         int v = 0;
         if (target_[k] >= 0 && inPlay(t.keys[k], packsHere()) && valueNow(t.keys[k], &v) && v != target_[k] &&
-            r.away.count(t.keys[k].key) == 0) {
+            r.away.count(t.keys[k].key) == 0 && std::strcmp(t.keys[k].key, kPutOnly) != 0) {
           std::printf("[replay] %s: away from %s: %s=%d, not %d\n", r.name.c_str(), r.setup.c_str(), t.keys[k].key, v,
                       target_[k]);
           others++;
@@ -2952,9 +2966,14 @@ void portSetupKeptBack(int (*kept)(const char* key)) {
   From from = From::k070;
   for (const NewSetting& n : kNew071) {
     if (kept(n.key) && std::strcmp(n.key, "rules_glitz_pay") == 0) {
-      return; // (kept by 0.7.1, which had every one of them)
+      from = From::k071; // (kept by 0.7.1, which had every one but 0.7.2's)
     }
-    from = kept(n.key) && n.in == NewIn::kPlaytest2 ? From::kPlaytest2 : from;
+  }
+  for (const NewSetting& n : kNew071) {
+    if (from == From::k071 && kept(n.key) && n.in == NewIn::k072) {
+      return; // (kept by 0.7.2)
+    }
+    from = from != From::k071 && kept(n.key) && n.in == NewIn::kPlaytest2 ? From::kPlaytest2 : from;
   }
   for (const NewSetting& n : kNew071) {
     int def = 0;

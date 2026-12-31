@@ -57,8 +57,8 @@ Auto (no lighting)
 The remake's characters, enemies, items and effects, from your own linked remake. Auto picks On or On, lighter for this device; Custom picks them one by one.
 重制版的角色、敌人、道具和特效，来自你链接的重制版。自动会为本设备选择开或开，较轻；自定义可逐项选择。
 
-The remake's menus, windows, icons, HUD, title screen and place names, made on this device from your own linked remake. Custom picks them one by one.
-重制版的菜单、窗口、图标、HUD、标题画面和地名，由你链接的重制版在本设备上生成。自定义可逐项选择。
+The remake's menus, windows, icons, HUD and title screen, made on this device from your own linked remake. Custom picks them one by one.
+重制版的菜单、窗口、图标、HUD和标题画面，由你链接的重制版在本设备上生成。自定义可逐项选择。
 
 The remake's rooms too: its maps, battle stages, objects, lighting and cameras. On, lighter skips its costliest light for older PCs. Turns on Remake characters. From the next room.
 也使用重制版的房间：地图、战斗舞台、物件、光照和镜头。开，较轻为旧电脑省去最耗性能的光照。会打开重制版角色。从下一个房间起。

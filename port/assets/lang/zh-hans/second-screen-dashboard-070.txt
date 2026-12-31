@@ -3,8 +3,8 @@
 Dashboard
 仪表板
 
-On a device with a second screen of its own (a dual-screen handheld). Dashboard: the map, your party, items and badges and, in a battle, the enemies, all at a touch; its Menu button shows the Start menu. Menu: the Start menu there, live while you play; with buttons, the on-screen buttons under it.
-在自带第二块屏幕的设备(双屏掌机)上。仪表板:地图、队伍、道具和徽章,战斗中还有敌人,一点即达;其菜单按钮显示暂停菜单。菜单:在那里显示暂停菜单,游玩时实时更新;带按钮时,其下方有屏幕按钮。
+On a second screen: a dual-screen handheld's own, or one plugged in (off until you choose here). Dashboard: the map, your party, items and badges and, in a battle, the enemies, all at a touch; its Menu button shows the Start menu. Menu: the Start menu there, live while you play; with buttons, the on-screen buttons under it.
+在第二块屏幕上:双屏掌机自带的,或外接的(在此选择前为关闭)。仪表板:地图、队伍、道具和徽章,战斗中还有敌人,一点即达;其菜单按钮显示暂停菜单。菜单:在那里显示暂停菜单,游玩时实时更新;带按钮时,其下方有屏幕按钮。
 
 Next level:
 距下一级:

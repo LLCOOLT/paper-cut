@@ -1,0 +1,28 @@
+# The side bars' counters and what the tracker counts (GitHub #160)
+
+Side bar counters
+左右の帯のカウンター
+
+Where the picture has bars beside it, they count the Star Pieces and Shine Sprites found. Whole game counts badges, Tattles and recipes too.
+画面の左右に帯があるとき、見つけた「ほしのかけら」と「シャイン」の数を表示します。「ゲーム全体」ではバッジ、ものしり、レシピも数えます。
+
+Tracker counts
+カウンターの範囲
+
+What the Star Piece and Shine Sprite tracker counts. Whole game counts badges and Tattles too.
+「ほしのかけら」と「シャイン」のカウンターが数える範囲です。「ゲーム全体」ではバッジとものしりも数えます。
+
+Whole game
+ゲーム全体
+
+Badges %d/%d
+バッジ %d/%d
+
+Tattles %d/%d
+ものしり %d/%d
+
+The bars beside the picture count your Star Pieces, Shine Sprites, badges and Tattles: Settings, Display, HUD and pop-ups.
+画面の左右の帯に、ほしのかけら、シャイン、バッジ、ものしりの数が出ます: 設定、画面、HUDとポップアップ。
+
+The bars beside the picture can show the party's HP, the map and the Trouble taken: Settings, Display, HUD and pop-ups.
+画面の横の帯に、パーティのHP、マップ、うけた依頼を出せます：設定、画面、HUDとポップアップ。

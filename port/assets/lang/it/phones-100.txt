@@ -1,0 +1,4 @@
+# Phones: a sync folder Android gives no lasting access to.
+
+Android won't let Paper Cut keep using that folder: choose another one.
+Android non permette a Paper Cut di continuare a usare quella cartella: scegline un'altra.

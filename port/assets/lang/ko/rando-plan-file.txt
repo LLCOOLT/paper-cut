@@ -1,0 +1,10 @@
+# a save file whose randomizer plan isn't on this device: see tools/port/gen_lang.py
+
+This file's plan isn't on this device: paste its plan code in Plan your own. Choose the file again to play without it.
+이 파일의 계획이 이 기기에 없습니다. '직접 계획'에 계획 코드를 붙여 넣으세요. 파일을 다시 고르면 계획 없이 플레이합니다.
+
+This file's plan isn't on this device: paste its plan code in Plan your own.
+이 파일의 계획이 이 기기에 없습니다. '직접 계획'에 계획 코드를 붙여 넣으세요.
+
+Those are two permalinks: paste one of them alone.
+퍼머링크가 두 개입니다. 하나만 붙여 넣으세요.

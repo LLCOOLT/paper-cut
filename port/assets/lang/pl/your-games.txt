@@ -82,11 +82,11 @@ Nie ma w tym folderze
 Folder: %s
 Folder: %s
 
-The right folder has sound, ui, character and map in it.
-Właściwy folder zawiera sound, ui, character i map.
+The right folder has sound, ui, character, map, font and msg in it.
+Właściwy folder zawiera sound, ui, character, map, font i msg.
 
-Everything is there: sound, ui, character and map.
-Wszystko jest: sound, ui, character i map.
+Everything is there: sound, ui, character, map, font and msg.
+Wszystko jest: sound, ui, character, map, font i msg.
 
 This is the game's program folder (exefs), not its files. Pick the romfs folder: the one with sound, ui, character and map in it.
 To folder programu gry (exefs), a nie jej plików. Wybierz folder romfs: ten z sound, ui, character i map.

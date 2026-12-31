@@ -87,3 +87,9 @@ Ten plik się nie liczy
 
 This file has a daily seed, but not the day's other choices: its time doesn't count for the day.
 Ten plik ma ziarno dnia, ale nie pozostałe ustawienia dnia: jego czas nie liczy się dla tego dnia.
+
+The day's rules were changed. Put them back, or this file's time won't count.
+Zasady dnia zostały zmienione. Przywróć je, inaczej czas tego pliku nie będzie się liczył.
+
+The host's rules are easier than the day's. Once you fight on them, this file's time won't count.
+Zasady hosta są łatwiejsze niż zasady dnia. Gdy zaczniesz na nich walkę, czas tego pliku nie będzie się liczył.

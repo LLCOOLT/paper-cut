@@ -6,8 +6,8 @@
 Pick a thing to move first
 Escolha primeiro algo para mover
 
-Click: place or pick. Space: place. N: next kind. [ / ]: pick. Drag: move it. M: move it here. Right-drag: look. WASD, Q / E and the wheel: fly. R: turn. F: on the floor. G: grid. Delete: take away. Ctrl+Z / Ctrl+Y: undo / redo. Tab: test play. H: the panel. F1: help. Esc: save and close.
-Clique: colocar ou escolher. Espaço: colocar. N: próximo tipo. [ / ]: escolher. Arrastar: mover. M: mover para cá. Arrastar com o direito: olhar. WASD, Q / E e a roda: voar. R: girar. F: no chão. G: grade. Delete: remover. Ctrl+Z / Ctrl+Y: desfazer / refazer. Tab: testar. H: o painel. F1: ajuda. Esc: salvar e fechar.
+Click: place or pick. Space: place. N: next kind. [ / ]: pick. Drag: move it. M: move it here. Right-drag, or J / L, U / O: look. WASD, Q / E and the wheel: fly. R: turn. F: on the floor. G: grid. Delete: take away. Ctrl+Z / Ctrl+Y: undo / redo. Tab: test play. H: the panel. F1: help. Page Up / Page Down: the help's pages. Esc: save and close.
+Clique: colocar ou escolher. Espaço: colocar. N: próximo tipo. [ / ]: escolher. Arrastar: mover. M: mover para cá. Arrastar com o direito ou J / L, U / O: olhar. WASD, Q / E e a roda: voar. R: girar. F: no chão. G: grade. Delete: remover. Ctrl+Z / Ctrl+Y: desfazer / refazer. Tab: testar. H: o painel. F1: ajuda. Page Up / Page Down: as páginas dela. Esc: salvar e fechar.
 
 Click: place or pick. Drag: move it. Right-drag: look. WASD: fly. N: next kind. Tab: test play. Esc: save and close. F1: every control.
 Clique: colocar ou escolher. Arrastar: mover. Arrastar com o direito: olhar. WASD: voar. N: próximo tipo. Tab: testar. Esc: salvar e fechar. F1: todos os controles.

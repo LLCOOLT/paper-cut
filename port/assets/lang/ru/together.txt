@@ -58,8 +58,8 @@ Trivia from the game's own data: A, B, X or Y answers, ten questions a round.
 Draft five cards each from the same twelve, then best of five rounds.
 Каждый набирает пять карт из одних и тех же двенадцати, затем до трёх побед из пяти раундов.
 
-One card for everyone, played on your files: a square goes to whoever reaches it first.
-Одна карточка на всех, играется на ваших файлах: клетка достаётся тому, кто первым её выполнит.
+One card for everyone: filled together in the adventure; each in their own game, a square goes to whoever reaches it first.
+Одна карточка на всех: в приключении вы заполняете её вместе; если каждый играет в свою игру, клетка достаётся тому, кто первым её выполнит.
 
 One of you commands the enemies: a boss rush where the bosses' moves are that player's picks.
 Один из вас командует врагами: босс-раш, где приёмы боссов выбирает этот игрок.

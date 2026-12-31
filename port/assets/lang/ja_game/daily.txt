@@ -17,3 +17,9 @@ This file doesn't count
 
 This file has a daily seed, but not the day's other choices: its time doesn't count for the day.
 この　ファイルは　ひがわりの　シードですが　ほかの　せっていが　ちがうので　タイムは　きろく　されません
+
+The day's rules were changed. Put them back, or this file's time won't count.
+ひがわりの　ルールが　かわっています　もとに　もどさないと　タイムは　きろく　されません
+
+The host's rules are easier than the day's. Once you fight on them, this file's time won't count.
+ホストの　ルールは　ひがわりより　かんたんです　このまま　バトルを　すると　タイムは　きろく　されません

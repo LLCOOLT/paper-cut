@@ -13,7 +13,13 @@
  * (snapshot_bounds_pc.c): Mach-O section$start/end; COFF grouped sections
  * .data$ttyd_snap_{a,m,z} with markers in _a and _z; ELF __start_/__stop_.
  * PORT_HOST_DATA: a variable among them that holds host scratch, not game
- * state, kept out. */
+ * state, kept out.
+ * PORT_STATE_DATA: the other way round, in a file of the port's that is not
+ * in them: a variable that says what the port has changed in the game's own
+ * data (the mark that a table is changed, what stood in it before), so that
+ * a state brings both back or neither. Outside, a state loaded with the table
+ * changed and the mark not (or the reverse) made the changed table "the
+ * game's own" for the rest of the run (tools/port/state_carry_lint.py). */
 #if defined(TTYD_SAVE_STATES) && defined(TTYD_SNAPSHOT_SECTION) && !defined(TTYD_NO_SNAPSHOT)
 #if defined(__APPLE__)
 #pragma clang section data = "__DATA,__ttyd_snapd" bss = "__DATA,__ttyd_snapb"
@@ -32,6 +38,17 @@ PORT_COFF_SECTIONS(".data$ttyd_snap_m", ".bss$ttyd_snap_m")
 #endif
 #else
 #define PORT_HOST_DATA
+#endif
+#if defined(TTYD_SAVE_STATES) && !defined(TTYD_NO_SNAPSHOT)
+#if defined(__APPLE__)
+#define PORT_STATE_DATA __attribute__((section("__DATA,__ttyd_snapd")))
+#elif defined(_WIN32)
+#define PORT_STATE_DATA __attribute__((section(".data$ttyd_snap_m")))
+#else
+#define PORT_STATE_DATA __attribute__((section("ttyd_snapd")))
+#endif
+#else
+#define PORT_STATE_DATA
 #endif
 
 #ifdef TTYD_BACKEND_AURORA

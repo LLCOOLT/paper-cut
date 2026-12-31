@@ -1,0 +1,16 @@
+# Online: whose files share what is played, and what stays out of a room (an English line, then its translation, then a blank line).
+
+A chapter played again is single-player: leave it to play online.
+Een opnieuw gespeeld hoofdstuk is voor één speler: verlaat het om online te spelen.
+
+The host started a raid: stand free outdoors within 20 seconds to join.
+De host is een raid begonnen: wees binnen 20 seconden vrij en buiten om mee te doen.
+
+The race is on: its course starts once you leave this mode.
+De race is bezig: het parcours start zodra je deze modus verlaat.
+
+The race's course starts now.
+Het parcours van de race start nu.
+
+Can't run this course
+Kan dit parcours niet lopen

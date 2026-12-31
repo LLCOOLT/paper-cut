@@ -21,6 +21,15 @@
 %s attacks.
 %sの　こうげき
 
+The stage attacks.
+ステージの　こうげき
+
+The crowd throws something.
+観客が　なにかを　なげた
+
+A Boo flies out of the crowd.
+観客の　テレサが　とんできた
+
 %s recovers %d HP.
 %sは　ＨＰが　%d　かいふくした
 

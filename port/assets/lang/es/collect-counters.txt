@@ -1,0 +1,28 @@
+# The side bars' counters and what the tracker counts (GitHub #160)
+
+Side bar counters
+Contadores laterales
+
+Where the picture has bars beside it, they count the Star Pieces and Shine Sprites found. Whole game counts badges, Tattles and recipes too.
+Donde la imagen tiene barras a los lados, cuentan las Piezas Estrella y los Soles encontrados. Todo el juego cuenta también medallas, descripciones y recetas.
+
+Tracker counts
+El contador cuenta
+
+What the Star Piece and Shine Sprite tracker counts. Whole game counts badges and Tattles too.
+Lo que cuenta el contador de Piezas Estrella y Soles. Todo el juego cuenta también medallas y descripciones.
+
+Whole game
+Todo el juego
+
+Badges %d/%d
+Medallas %d/%d
+
+Tattles %d/%d
+Descripciones %d/%d
+
+The bars beside the picture count your Star Pieces, Shine Sprites, badges and Tattles: Settings, Display, HUD and pop-ups.
+Las barras junto a la imagen cuentan tus Piezas Estrella, Soles, medallas y descripciones: Ajustes, Pantalla, HUD y avisos.
+
+The bars beside the picture can show the party's HP, the map and the Trouble taken: Settings, Display, HUD and pop-ups.
+Las barras junto a la imagen pueden mostrar los PC del grupo, el mapa y el encargo aceptado: Ajustes, Pantalla, HUD y avisos.

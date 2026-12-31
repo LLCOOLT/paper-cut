@@ -6,6 +6,9 @@ Replays
 Record a run's input to a small file, and play it back exactly: from where you are or from the title.
 Grave os comandos de uma partida num arquivo pequeno e reproduza exatamente: de onde você está ou da tela de título.
 
+The recording ends with the chapter. The replay is saved.
+A gravação termina com o capítulo. O replay foi salvo.
+
 The replay couldn't be saved.
 Não foi possível salvar o replay.
 

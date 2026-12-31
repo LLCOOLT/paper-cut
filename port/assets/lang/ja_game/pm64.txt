@@ -17,3 +17,6 @@ N64の　なかまのために　自分の　マリオストーリーの　ROM�
 
 Spin Dash
 スピンダッシュ
+
+Paper Mario 64 partners: changed once the session is over.
+マリオストーリーの　なかま：セッションが　おわってから　かわります

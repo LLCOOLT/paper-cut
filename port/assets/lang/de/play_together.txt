@@ -170,3 +170,6 @@ Der Sync-Ordner ist nicht erreichbar: W채hle ihn erneut (Einstellungen, Spielst�
 
 The sync folder has a newer save from another device: this one waits. Start the game again to choose which to keep.
 Der Sync-Ordner hat einen neueren Spielstand von einem anderen Ger채t: Dieser wartet. Starte das Spiel erneut, um zu w채hlen, welcher bleibt.
+
+A save in the sync folder isn't all there yet (still syncing?): it's left until the next start.
+Ein Spielstand im Sync-Ordner ist noch nicht vollst채ndig (wird noch synchronisiert?): Er bleibt bis zum n채chsten Start liegen.

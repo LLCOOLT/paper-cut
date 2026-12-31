@@ -281,3 +281,6 @@ Roguelike Paper Mario 64 floors
 
 With your Paper Mario 64 ROM linked: floors with its enemies and music, some of them or all.
 マリオストーリーの　ROMを　リンクすると：その　てきと　おんがくの　かいが　でます　いくつか　または　ぜんぶ
+
+A partner in %s's place, with their own moves.
+%sの　かわりに　入る　なかま　じぶんの　わざを　つかいます

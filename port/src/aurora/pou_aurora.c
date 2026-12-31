@@ -15,6 +15,7 @@
  * the Options button, and a click or a tap on them (port/settings/features/pou_pointer.cpp hands those over),
  * open their feature's window. Draw-only otherwise: the game's random numbers are put back after its font. */
 #include "port/pou.h"
+#include "port/field_windows.h"
 #include "port/layout.h"
 #include "port/menu_buttons.h"
 #include "port/menu_tap.h"
@@ -347,6 +348,10 @@ static void disp(CameraId cam, void* param) {
 }
 
 /* --- opening and closing ------------------------------------------------------------------------------------ */
+
+int portPouHolds(void) { /* (port/field_windows.h) */
+    return sWin.ownLevel;
+}
 
 int portPouShowing(void) {
     return sWin.showing;

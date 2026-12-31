@@ -601,8 +601,8 @@ Multiplica os Star Points que cada batalha dá (ainda no máximo 100 de uma vez)
 Star Piece and Shine Sprite tracker
 Contador de Star Pieces e Shine Sprites
 
-How many of this map's Star Pieces and Shine Sprites you've found, in the corner you pick.
-Quantas Star Pieces e Shine Sprites deste mapa você já achou, no canto que você escolher.
+How many of this map's Star Pieces and Shine Sprites you've found, in the corner you pick. It shows with the status bar.
+Quantas Star Pieces e Shine Sprites deste mapa você já achou, no canto que você escolher. Aparece junto com a barra de status.
 
 On this map
 Neste mapa
@@ -679,8 +679,8 @@ Espera a tela antes de mostrar cada quadro: sem cortes, um pouco mais de atraso 
 A blurred copy of the picture instead of black bars beside it.
 Uma cópia desfocada da imagem no lugar das barras pretas ao lado.
 
-How sharp the 3D picture is: higher is crisper but works the graphics card harder. Auto matches the window.
-Quão nítida é a imagem 3D: mais alta é mais definida, mas exige mais da placa de vídeo. Auto segue a janela.
+How sharp the 3D picture is: higher is crisper but works the graphics card harder. Auto matches the window (less on phones and tablets).
+Quão nítida é a imagem 3D: mais alta é mais definida, mas exige mais da placa de vídeo. Auto segue a janela (menos em celulares e tablets).
 
 The game's textures up close: smooth, as the game draws them, or sharp pixels.
 As texturas do jogo de perto: suaves, como o jogo desenha, ou pixels nítidos.

@@ -3,8 +3,8 @@
 Day and night
 Tag und Nacht
 
-Outdoor places get morning, sunset and starry night. Real time follows your clock; Cycle runs a day in the Day length. Only the look: indoors, battles and the story's own lighting stay as they are.
-Draußen gibt es Morgen, Sonnenuntergang und Sternennacht. Echtzeit folgt deiner Uhr; Zyklus lässt einen Tag in der Tageslänge vergehen. Nur das Aussehen: Innenräume, Kämpfe und das eigene Licht der Geschichte bleiben, wie sie sind.
+Outdoor places get morning, sunset and starry night; houses and battles get a softer light to match. Real time follows your clock; Cycle runs a day in the Day length. Only the look: places with their own time of day keep it.
+Draußen gibt es Morgen, Sonnenuntergang und Sternennacht; Häuser und Kämpfe bekommen ein sanfteres Licht dazu. Echtzeit folgt deiner Uhr; Zyklus lässt einen Tag in der Tageslänge vergehen. Nur das Aussehen: Orte mit eigener Tageszeit behalten sie.
 
 Real time
 Echtzeit
@@ -32,3 +32,9 @@ Wie lange ein Tag im Zyklus von Tag und Nacht dauert, von Sonnenaufgang zu Sonne
 
 Time of day
 Tageszeit
+
+Safe graphics is on, so this stays off. Turn Safe graphics off, then start the game again.
+Sichere Grafik ist an, darum bleibt das aus. Schalte Sichere Grafik aus und starte das Spiel neu.
+
+This device's graphics driver can't draw it, so it stays off.
+Der Grafiktreiber dieses Geräts kann das nicht darstellen, darum bleibt es aus.

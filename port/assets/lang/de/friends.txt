@@ -63,6 +63,9 @@ Du wurdest gefragt: {A} sagt Ja.
 Asked. It's done once they say yes too.
 Gefragt. Fertig, sobald auch dort Ja gesagt wird.
 
+Asked: they see it once your menu is closed. It's done once they say yes too.
+Gefragt: Die Frage erscheint dort, sobald dein Menü zu ist. Fertig, sobald auch dort Ja gesagt wird.
+
 You're friends: play together from Friends, with no code.
 Ihr seid Freunde: Spielt über Freunde zusammen, ohne Code.
 

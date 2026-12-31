@@ -278,3 +278,6 @@ Avec votre ROM de Paper Mario 64 liée : des étages avec ses ennemis et sa musi
 
 Revives: %d
 Résurrections : %d
+
+A partner in %s's place, with their own moves.
+Un partenaire à la place de %s, avec ses propres techniques.

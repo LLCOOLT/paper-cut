@@ -303,3 +303,6 @@ Replaced %s (the old one is in mods_old).
 
 A language pack for Paper Cut's own menus.
 Paper Cut 자체 메뉴용 언어 팩.
+
+Which mods are on can't be read: another program holds mods.txt. Close it and try again, or start with every mod off this time.
+어떤 모드(MOD)가 켜져 있는지 읽을 수 없습니다. 다른 프로그램이 mods.txt를 사용 중입니다. 그 프로그램을 닫고 다시 시도하거나, 이번에는 모든 모드를 끄고 시작하세요.

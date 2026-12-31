@@ -167,7 +167,14 @@ extern "C" void portSettingsChangesNote(const char* before, const char* after) {
   std::fflush(stdout);
   // the last kChangesKept lines, written whole (a crash just after leaves the old file, never half of one)
   const std::string path = userFile("settings_changes.txt");
-  std::string text = portfile::readFile(path) + add;
+  static std::string sWaiting; // (lines not in it yet: it couldn't be read, or written, as they came)
+  bool read = false;
+  std::string text = portfile::readKept(path, read);
+  sWaiting += add;
+  if (!read) {
+    return;
+  }
+  text += sWaiting;
   std::vector<size_t> starts{0};
   for (size_t i = 0; i + 1 < text.size(); i++) {
     if (text[i] == '\n') {
@@ -177,7 +184,9 @@ extern "C" void portSettingsChangesNote(const char* before, const char* after) {
   if (starts.size() > kChangesKept) {
     text.erase(0, starts[starts.size() - kChangesKept]);
   }
-  portfile::writeAll(path, text.data(), text.size(), portfile::kNoSync);
+  if (portfile::writeAll(path, text.data(), text.size(), portfile::kNoSync)) {
+    sWaiting.clear();
+  }
 }
 
 // --- when the last run ended, and how ---

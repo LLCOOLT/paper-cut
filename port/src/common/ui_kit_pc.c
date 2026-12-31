@@ -517,8 +517,20 @@ int portUiHudIcon(int which) {
             return ICON_1B1;
         case PORT_UI_HUD_FP:
             return ICON_1D1;
-        default:
-            return -1;
+        case PORT_UI_HUD_BLUE:
+            return ICON_1D2;
+        case PORT_UI_HUD_GREEN:
+            return ICON_1D3;
+        case PORT_UI_HUD_SLASH:
+            return ICON_1D8;
+        default: {
+            /* (icondrv.c's suuji and suuji_s: the digits by turns, large and small) */
+            static const u16 kDigits[2][10] = {
+                {ICON_1D9, ICON_1DB, ICON_1DD, ICON_1DF, ICON_1E1, ICON_1E3, ICON_1E5, ICON_1E7, ICON_1E9, ICON_1EB},
+                {ICON_1DA, ICON_1DC, ICON_1DE, ICON_1E0, ICON_1E2, ICON_1E4, ICON_1E6, ICON_1E8, ICON_1EA, ICON_1EC}};
+            const int d = which - PORT_UI_HUD_DIGIT;
+            return d >= 0 && d < 20 ? kDigits[d / 10][d % 10] : -1;
+        }
     }
 }
 
@@ -1217,9 +1229,16 @@ typedef struct UiGroup {
     /* opened while player 1's Start menu was up: the player's own doing there (a state saved or loaded, a
        screenshot, "Where am I?"), shown over the menu; one from before it opened (the field's ambient notes) waits */
     int menuBorn;
+    int overBorn; /* the same under a window drawn over the kit (portUiTopNoticesOver): one from before it stays under it */
 } UiGroup;
 
 static unsigned sKitFrames; /* portUiKitFrame's count */
+static unsigned sTopOverFrame; /* the kit frame a window over the kit last asked for the notices at the top over it */
+static int sTopOverSet;
+
+static int topOver(void) {
+    return sTopOverSet && sKitFrames - sTopOverFrame <= 1u;
+}
 
 /* the notices drawn last (2D rects): the players' name tags step out from under them (portUiNoticeCovers) */
 #define MAX_COVERS 8
@@ -2061,7 +2080,15 @@ float portUiLetterboxFoot(void) {
 /* the Start menu's tabs' row foot (win_root.c: the page starts at 160, the tabs 185 +- 20), less a gap */
 #define PORT_UI_START_MENU_TABS_FOOT 156.0f
 
-static void drawList(const UiList* l, int gone) {
+/* which of a list is drawn: a window over the kit has the notices at the top that came up with it in a pass of their own
+   (portUiTopNoticesOver) */
+enum { DRAW_ALL, DRAW_REST, DRAW_TOP };
+
+static int overWindow(const UiItem* it, const UiGroup* g) {
+    return it->kind == KIND_NOTICE && it->at == PORT_UI_AT_TOP && g != NULL && g->overBorn;
+}
+
+static void drawList(const UiList* l, int gone, int which) {
     float topY = portUiTopClear(12.0f), bottomY = PORT_UI_BOTTOM;
     int order[MAX_ITEMS], i, topShown = 0;
     const int startMenu = portPlayerMenuStartMenuUp();
@@ -2075,6 +2102,9 @@ static void drawList(const UiList* l, int gone) {
         const UiGroup* g = findGroup(it->group);
         const int age = g != NULL ? g->age : PORT_UI_OPEN_FRAMES;
         const int closing = gone || (g != NULL && g->closing);
+        if (which != DRAW_ALL && overWindow(it, g) != (which == DRAW_TOP)) {
+            continue;
+        }
         switch (it->kind) {
             case KIND_NOTICE: {
                 UiItem big = *it; /* (bigger on a small screen: portUiReadScale) */
@@ -2344,14 +2374,21 @@ void portUiKitOverHud(void) {
     sOverHudSet = 1;
 }
 
+void portUiTopNoticesOver(void) {
+    sTopOverFrame = sKitFrames;
+    sTopOverSet = 1;
+}
+
 static void kitDisp(CameraId camId, void* param) {
     const u32 seed = portRandState();
+    const int which = (int)(intptr_t)param;
     (void)camId;
-    (void)param;
     portTextBegin();
-    sCoverBuildCount = 0;
-    drawList(&sGone, 1);
-    drawList(&sCur, 0);
+    if (which != DRAW_TOP) {
+        sCoverBuildCount = 0;
+    }
+    drawList(&sGone, 1, which);
+    drawList(&sCur, 0, which);
     memcpy(sCover, sCoverBuild, sizeof(sCover));
     memcpy(sCoverId, sCoverIdBuild, sizeof(sCoverId));
     sCovers = sCoverBuildCount;
@@ -2384,6 +2421,12 @@ void portUiAddHeldPoster(void (*fn)(void)) {
 #ifdef TTYD_BACKEND_AURORA
 void portCamDrawOne(CameraId cameraId, DispCallback callback); /* camdrv.c: one camera's pass of its own */
 extern BinaryFontHeader* pfh; /* fontmgr.c: the font, NULL until the logos load it */
+extern BinaryFontInfo* pfi;   /* a part of it, NULL until it is all there: pfh is its room, before its file is read */
+extern BOOL icon_tpl_ok, icon_bin_ok; /* icondrv.c: the button pictures in */
+
+int portUiLoaded(void) {
+    return gp != NULL && pfh != NULL && pfi != NULL && RING_TEX_READY() && icon_tpl_ok && icon_bin_ok;
+}
 
 static void heldDisp(CameraId camId, void* param) {
     const u32 seed = portRandState();
@@ -2391,7 +2434,7 @@ static void heldDisp(CameraId camId, void* param) {
     (void)camId;
     (void)param;
     portTextBegin();
-    drawList(&sHeldList, 0); /* (its groups aren't the game frame's: standing open, as the held picture is) */
+    drawList(&sHeldList, 0, DRAW_ALL); /* (its groups aren't the game frame's: standing open, as the held picture is) */
     portTextEnd();
     sCoverBuildCount = covers;
     portRandSetState(seed);
@@ -2401,7 +2444,7 @@ static void heldDisp(CameraId camId, void* param) {
 void portUiHeldPass(void) {
 #ifdef TTYD_BACKEND_AURORA
     int i;
-    if (sHeldPosterCount == 0 || gp == NULL || pfh == NULL) {
+    if (sHeldPosterCount == 0 || gp == NULL || pfh == NULL || pfi == NULL) {
         return;
     }
     sHeldList.count = 0;
@@ -2425,7 +2468,7 @@ static void shadeDisp(CameraId camId, void* param) {
         portUiDim((unsigned char)(shade * 255.0f + 0.5f));
     }
     if (sKitLate) {
-        kitDisp(camId, param); /* (the ring, and any notice up, over it) */
+        kitDisp(camId, (void*)(intptr_t)DRAW_ALL); /* (the ring, and any notice up, over it) */
     }
 }
 #endif
@@ -2538,6 +2581,7 @@ void portUiKitFrame(void) {
                 g->closing = 0;
                 g->noticeTopSet = 0;
                 g->menuBorn = portPlayerMenuStartMenuUp();
+                g->overBorn = topOver();
                 g->sound = (sCur.items[i].flags & PORT_UI_SOUND) != 0;
                 if (g->sound) {
                     portUiSfx(PORT_UI_SFX_OPEN);
@@ -2554,6 +2598,7 @@ void portUiKitFrame(void) {
                 sGone.count = m;
                 g->age = 0;
                 g->menuBorn = portPlayerMenuStartMenuUp();
+                g->overBorn = topOver();
             } else if (g != NULL && g->age == 0 && !g->sound && (sCur.items[i].flags & PORT_UI_SOUND)) {
                 g->sound = 1; /* (a later piece of a group opening now asks for the sounds) */
                 portUiSfx(PORT_UI_SFX_OPEN);
@@ -2591,6 +2636,10 @@ void portUiKitFrame(void) {
            a lower order draws later, and the battle's status icons (901), its menus and the status bar (500) stood
            over the Battle log's window at 905) */
         const int over = sOverHudSet && sKitFrames - sOverHudFrame <= 1u;
-        dispEntry(CAMERA_2D, over ? 40.0f : 905.0f, 1, kitDisp, NULL);
+        const int split = !over && topOver();
+        dispEntry(CAMERA_2D, over ? 40.0f : 905.0f, 1, kitDisp, (void*)(intptr_t)(split ? DRAW_REST : DRAW_ALL));
+        if (split) {
+            dispEntry(CAMERA_2D, 40.0f, 1, kitDisp, (void*)(intptr_t)DRAW_TOP);
+        }
     }
 }

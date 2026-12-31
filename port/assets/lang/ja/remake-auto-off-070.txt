@@ -5,3 +5,6 @@ Auto (off)
 
 Remake rooms turned off, to keep this device smooth: Settings, Graphics.
 この端末でなめらかに動くよう、リメイクの部屋をオフにしました：設定、グラフィック。
+
+Remake look turned off: this device's graphics driver crashed on it. Change it to try again: Settings, Graphics.
+リメイクの見た目をオフにしました：この端末のグラフィックドライバーが異常終了したためです。変更するともう一度試せます：設定、グラフィック。

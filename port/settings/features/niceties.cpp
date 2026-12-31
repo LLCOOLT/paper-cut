@@ -43,6 +43,12 @@ const bool sAdded = [] {
                         "A partner makes a sound of its own when swapped in, on a level-up and when a duo move "
                         "lands: now and then, at this volume. 0: off.",
                         0, "volume_partner_voices", 0, 100, "%d%%", "partner voice sound bark swap level up duo volume");
+  // (play_as_voice_pc.c; the setups' Remake and Story rules turn it on: enhancement_presets.cpp)
+  portSettingsDeclare("mute_mario_ch4", 0, 0, 1);
+  portSettingsAddToggle("Audio", "Mute Mario in chapter 4",
+                        "Mario has no voice while Doopliss has his name and body, as in the remake. His jumps, hammer "
+                        "and steps are still heard.",
+                        0, "mute_mario_ch4", "mute mario voice silent chapter 4 doopliss shadow twilight town remake");
   return true;
 }();
 

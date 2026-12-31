@@ -170,3 +170,6 @@ The sync folder can't be reached: choose it again (Settings, Saves).
 
 The sync folder has a newer save from another device: this one waits. Start the game again to choose which to keep.
 동기화 폴더에 다른 기기의 더 새로운 세이브가 있어 이쪽은 기다립니다. 어느 쪽을 남길지 고르려면 게임을 다시 시작하세요.
+
+A save in the sync folder isn't all there yet (still syncing?): it's left until the next start.
+동기화 폴더의 저장 데이터가 아직 다 오지 않았습니다(동기화 중?). 다음 시작 때까지 그대로 둡니다.

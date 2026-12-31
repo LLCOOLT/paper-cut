@@ -1,0 +1,23 @@
+# A start that takes long, before its first frame (port/src/aurora/boot_fail_aurora.c, port/include/port/boot_fail.h);
+# the %s is one of the five stages after it
+
+Paper Cut is still starting, after %d seconds: %s.
+Paper Cut이 %d초가 지나도 아직 시작 중입니다: %s.
+
+reading your settings
+설정을 읽는 중
+
+starting the graphics
+그래픽을 시작하는 중
+
+looking for controllers
+컨트롤러를 찾는 중
+
+opening the window
+창을 여는 중
+
+reading your games
+게임을 읽는 중
+
+It goes on by itself. If its window stays black, close it and start it again.
+저절로 계속됩니다. 창이 계속 검으면 닫고 다시 시작하세요.

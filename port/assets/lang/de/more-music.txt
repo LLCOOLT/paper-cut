@@ -23,3 +23,9 @@ Hier kann die Musik eines anderen Paper Mario spielen, aus Dateien deiner eigene
 
 Needs music files you extracted from your own copy, in the music folder.
 Braucht Musikdateien, die du aus deiner eigenen Kopie entpackt hast, im Musikordner.
+
+No music files in %s yet: put the files you extracted from your own copy there. They play from the next track; until then the game's own music plays.
+Noch keine Musikdateien in %s: Lege die Dateien, die du aus deiner eigenen Kopie entpackt hast, dorthin. Sie spielen ab dem nächsten Stück; bis dahin spielt die Musik des Spiels.
+
+%d music files found in %s.
+%d Musikdateien in %s gefunden.

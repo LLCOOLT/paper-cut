@@ -11,11 +11,11 @@ Vincular Sticker Star
 Paper Mario: Sticker Star
 Paper Mario: Sticker Star
 
-Your own Paper Mario: Sticker Star: a decrypted .3ds, .cci or .cia file made from your own game, or the RomFS folder you extracted from it. It's read on this device only; nothing from it is copied, uploaded or shared. An encrypted file can't be used, and Paper Cut never asks for keys.
-Tu propio Paper Mario: Sticker Star: un archivo .3ds, .cci o .cia descifrado hecho de tu propio juego, o la carpeta RomFS que extrajiste de él. Solo se lee en este dispositivo; nada de él se copia, se sube ni se comparte. Un archivo cifrado no sirve, y Paper Cut nunca pide claves.
+Your own Paper Mario: Sticker Star: a decrypted .3ds, .cci, .zcci or .cia file made from your own game, or the RomFS folder you extracted from it. It's read on this device only; nothing from it is copied, uploaded or shared. An encrypted file can't be used, and Paper Cut never asks for keys.
+Tu propio Paper Mario: Sticker Star: un archivo .3ds, .cci, .zcci o .cia descifrado hecho de tu propio juego, o la carpeta RomFS que extrajiste de él. Solo se lee en este dispositivo; nada de él se copia, se sube ni se comparte. Un archivo cifrado no sirve, y Paper Cut nunca pide claves.
 
-Pick the decrypted .3ds, .cci or .cia file made from your own game.
-Elige el archivo .3ds, .cci o .cia descifrado hecho de tu propio juego.
+Pick the decrypted .3ds, .cci, .zcci or .cia file made from your own game.
+Elige el archivo .3ds, .cci, .zcci o .cia descifrado hecho de tu propio juego.
 
 Pick the RomFS folder you extracted from your own game.
 Elige la carpeta RomFS que extrajiste de tu propio juego.
@@ -38,14 +38,14 @@ Elegir una carpeta RomFS...
 Sticker Star music
 Música de Sticker Star
 
-A .3ds, .cci or .cia file, or a folder named sticker_star_romfs, in one of these is listed above to link:
-Un archivo .3ds, .cci o .cia, o una carpeta llamada sticker_star_romfs, en uno de estos lugares aparece arriba para vincularlo:
+A .3ds, .cci, .zcci or .cia file, or a folder named sticker_star_romfs, in one of these is listed above to link:
+Un archivo .3ds, .cci, .zcci o .cia, o una carpeta llamada sticker_star_romfs, en uno de estos lugares aparece arriba para vincularlo:
 
 Your Sticker Star
 Tu Sticker Star
 
-Decrypted 3DS game (.3ds, .cci, .cia)
-Juego de 3DS descifrado (.3ds, .cci, .cia)
+Decrypted 3DS game (.3ds, .cci, .zcci, .cia)
+Juego de 3DS descifrado (.3ds, .cci, .zcci, .cia)
 
 Sticker Star linked.
 Sticker Star vinculado.

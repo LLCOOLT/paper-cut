@@ -149,3 +149,6 @@ Mod: chi ha fatto le tue mod e i tuoi pacchetti, con le loro immagini e i modi p
 
 Each save keeps which mods were on, and its card warns when one is missing.
 Ogni salvataggio ricorda quali mod erano attive, e la sua carta avvisa quando ne manca una.
+
+%s is a game, not a mod. Link it in Games and mods > Your games.
+%s è un gioco, non una mod. Collegalo in Giochi e mod > I tuoi giochi.

@@ -82,11 +82,11 @@ Not in this folder
 Folder: %s
 Папка: %s
 
-The right folder has sound, ui, character and map in it.
-В правильной папке есть sound, ui, character и map.
+The right folder has sound, ui, character, map, font and msg in it.
+В правильной папке есть sound, ui, character, map, font и msg.
 
-Everything is there: sound, ui, character and map.
-Всё на месте: sound, ui, character и map.
+Everything is there: sound, ui, character, map, font and msg.
+Всё на месте: sound, ui, character, map, font и msg.
 
 This is the game's program folder (exefs), not its files. Pick the romfs folder: the one with sound, ui, character and map in it.
 Это папка программы игры (exefs), а не её файлов. Выбери папку romfs: ту, где есть sound, ui, character и map.

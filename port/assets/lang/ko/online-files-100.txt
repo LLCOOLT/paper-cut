@@ -1,0 +1,16 @@
+# Online: whose files share what is played, and what stays out of a room (an English line, then its translation, then a blank line).
+
+A chapter played again is single-player: leave it to play online.
+다시 플레이하는 챕터는 1인용입니다: 온라인으로 플레이하려면 나가세요.
+
+The host started a raid: stand free outdoors within 20 seconds to join.
+방장이 레이드를 시작했습니다: 20초 안에 밖으로 나와 자유롭게 있으면 참가합니다.
+
+The race is on: its course starts once you leave this mode.
+레이스가 시작됐습니다: 이 모드에서 나가면 코스가 시작됩니다.
+
+The race's course starts now.
+레이스 코스가 지금 시작됩니다.
+
+Can't run this course
+이 코스를 달릴 수 없음

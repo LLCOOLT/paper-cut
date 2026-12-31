@@ -11,11 +11,11 @@ Połącz Sticker Star
 Paper Mario: Sticker Star
 Paper Mario: Sticker Star
 
-Your own Paper Mario: Sticker Star: a decrypted .3ds, .cci or .cia file made from your own game, or the RomFS folder you extracted from it. It's read on this device only; nothing from it is copied, uploaded or shared. An encrypted file can't be used, and Paper Cut never asks for keys.
-Twoje własne Paper Mario: Sticker Star: odszyfrowany plik .3ds, .cci lub .cia zrobiony z twojej własnej gry albo folder RomFS, który z niej wypakowałeś. Jest odczytywane tylko na tym urządzeniu; nic z niego nie jest kopiowane, wysyłane ani udostępniane. Zaszyfrowany plik się nie nada, a Paper Cut nigdy nie prosi o klucze.
+Your own Paper Mario: Sticker Star: a decrypted .3ds, .cci, .zcci or .cia file made from your own game, or the RomFS folder you extracted from it. It's read on this device only; nothing from it is copied, uploaded or shared. An encrypted file can't be used, and Paper Cut never asks for keys.
+Twoje własne Paper Mario: Sticker Star: odszyfrowany plik .3ds, .cci, .zcci lub .cia zrobiony z twojej własnej gry albo folder RomFS, który z niej wypakowałeś. Jest odczytywane tylko na tym urządzeniu; nic z niego nie jest kopiowane, wysyłane ani udostępniane. Zaszyfrowany plik się nie nada, a Paper Cut nigdy nie prosi o klucze.
 
-Pick the decrypted .3ds, .cci or .cia file made from your own game.
-Wybierz odszyfrowany plik .3ds, .cci lub .cia zrobiony z twojej własnej gry.
+Pick the decrypted .3ds, .cci, .zcci or .cia file made from your own game.
+Wybierz odszyfrowany plik .3ds, .cci, .zcci lub .cia zrobiony z twojej własnej gry.
 
 Pick the RomFS folder you extracted from your own game.
 Wybierz folder RomFS, który wypakowałeś z twojej własnej gry.
@@ -38,14 +38,14 @@ Wybierz folder RomFS...
 Sticker Star music
 Muzyka ze Sticker Star
 
-A .3ds, .cci or .cia file, or a folder named sticker_star_romfs, in one of these is listed above to link:
-Plik .3ds, .cci lub .cia albo folder o nazwie sticker_star_romfs w jednym z tych miejsc pojawi się wyżej do połączenia:
+A .3ds, .cci, .zcci or .cia file, or a folder named sticker_star_romfs, in one of these is listed above to link:
+Plik .3ds, .cci, .zcci lub .cia albo folder o nazwie sticker_star_romfs w jednym z tych miejsc pojawi się wyżej do połączenia:
 
 Your Sticker Star
 Twoje Sticker Star
 
-Decrypted 3DS game (.3ds, .cci, .cia)
-Odszyfrowana gra 3DS (.3ds, .cci, .cia)
+Decrypted 3DS game (.3ds, .cci, .zcci, .cia)
+Odszyfrowana gra 3DS (.3ds, .cci, .zcci, .cia)
 
 Sticker Star linked.
 Sticker Star połączone.

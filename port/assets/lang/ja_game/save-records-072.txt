@@ -1,0 +1,26 @@
+# The records that go with a save: Export, Import, Send, Receive and whole backups (save_records.cpp). An English line,
+# then its translation, then a blank line.
+
+Export with achievements
+じっせきつきで　かきだす
+
+With achievements: one file (.sav) for Paper Cut on another device, with each save's achievements and visited places. The .gci and .raw have the save alone.
+じっせきつき：べつの　きかいの　Paper Cutの　ための　ファイル（.sav）です　セーブの　じっせきと　いった　ばしょも　はいります　.gciと.rawは　セーブだけです
+
+Its achievements and visited places came along.
+じっせきと　いった　ばしょも　いっしょに　はいりました
+
+The achievements and visited places in it are damaged and were left out. The save itself is fine.
+なかの　じっせきと　いった　ばしょは　こわれていたので　いれませんでした　セーブは　ぶじです
+
+No achievements or visited places came with it. Those of a save it replaced are kept with that save's backup.
+じっせきと　いった　ばしょは　はいっていませんでした　おきかえた　セーブの　ものは　バックアップと　いっしょに　あります
+
+With its achievements and visited places.
+じっせきと　いった　ばしょも　いっしょです
+
+The achievements and visited places in it are damaged: only the save comes in.
+なかの　じっせきと　いった　ばしょは　こわれています：セーブだけ　はいります
+
+The save alone: no achievements or visited places are with it.
+セーブだけです：じっせきと　いった　ばしょは　はいっていません

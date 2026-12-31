@@ -63,6 +63,15 @@ Het gevecht tot nu toe, beurt voor beurt:\nwie wat deed, schade, toestanden.
 %s attacks.
 %s valt aan.
 
+The stage attacks.
+Het podium valt aan.
+
+The crowd throws something.
+Het publiek gooit iets.
+
+A Boo flies out of the crowd.
+Er vliegt een Boo uit het publiek.
+
 %s Superguards it!
 %s doet een Superguard!
 

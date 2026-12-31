@@ -1,0 +1,16 @@
+# The graphics card stopped while the game ran (port/settings/features/gpu_lost.cpp, port/include/port/gpu_lost.h)
+
+The graphics card stopped, so Paper Cut started again.
+La carte graphique s'est arrêtée, Paper Cut a donc redémarré.
+
+The graphics card stopped twice in a few minutes.
+La carte graphique s'est arrêtée deux fois en quelques minutes.
+
+Where you were is kept.
+L'endroit où vous étiez est gardé.
+
+The graphics card stopped, so Paper Cut has to close. Open it again to go on.
+La carte graphique s'est arrêtée, Paper Cut doit donc se fermer. Rouvrez-le pour continuer.
+
+Last time the graphics card stopped, so Paper Cut closed. If it happens again, try Safe graphics.
+La dernière fois, la carte graphique s'est arrêtée et Paper Cut s'est fermé. Si cela se reproduit, essayez les graphismes sûrs.

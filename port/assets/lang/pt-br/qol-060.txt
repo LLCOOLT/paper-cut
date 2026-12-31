@@ -120,8 +120,8 @@ Para onde a história vai, os Troubles ainda não resolvidos e seus marcadores d
 Shared storage
 Depósito compartilhado
 
-Gives every save file one item storage: what one file stores, another can take out. Changes saves; not online or in replays.
-Dá a todos os saves um único depósito de itens: o que um save guarda, outro pode retirar. Altera os saves; não online nem em replays.
+Gives every save file one item storage: what one file stores, another can take out. Changes saves; not online or in replays. Each device has its own: with the same saves on two of them, an item can be there twice.
+Dá a todos os saves um único depósito de itens: o que um save guarda, outro pode retirar. Altera os saves; não online nem em replays. Cada aparelho tem o seu: com os mesmos saves em dois, um item pode aparecer duas vezes.
 
 %s  Chapter %d, level %d
 %s  Capítulo %d, nível %d

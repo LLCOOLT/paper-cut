@@ -6,3 +6,6 @@ Opslaan voor slaapstand
 
 Linux and the Steam Deck: before the system sleeps, where you are is saved for quick resume, so a battery that runs out in its sleep loses nothing.
 Linux en de Steam Deck: voordat het systeem in slaapstand gaat, wordt waar je bent opgeslagen voor snel hervatten, zodat een batterij die in de slaapstand leegraakt niets kost.
+
+This system doesn't tell Paper Cut when it goes to sleep: nothing is saved then.
+Dit systeem laat Paper Cut niet weten wanneer het in slaapstand gaat: dan wordt er niets opgeslagen.

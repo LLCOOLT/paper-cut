@@ -1,0 +1,37 @@
+# The side bars' counters and what the tracker counts (GitHub #160)
+
+Side bar counters
+左右の　おびの　カウンター
+
+Where the picture has bars beside it, they count the Star Pieces and Shine Sprites found. Whole game counts badges, Tattles and recipes too.
+がめんの　左右に　おびが　あるとき　見つけた　ほしのかけらと　シャインを　かぞえます　ゲームぜんたいは　バッジと　ものしりと　レシピも　かぞえます
+
+Tracker counts
+カウンターの　はんい
+
+What the Star Piece and Shine Sprite tracker counts. Whole game counts badges and Tattles too.
+ほしのかけらと　シャインの　カウンターが　かぞえる　はんい　ゲームぜんたいは　バッジと　ものしりも　かぞえます
+
+Whole game
+ゲームぜんたい
+
+Badges %d/%d
+バッジ　%d/%d
+
+Tattles %d/%d
+ものしり　%d/%d
+
+The bars beside the picture count your Star Pieces, Shine Sprites, badges and Tattles: Settings, Display, HUD and pop-ups.
+がめんの　左右の　おびに　ほしのかけら　シャイン　バッジ　ものしりの　かずが　出ます: せってい　画面　HUDと　ポップアップ
+
+This area
+この　エリア
+
+Star Pieces %d/%d
+ほしのかけら　%d/%d
+
+Shine Sprites %d/%d
+シャイン　%d/%d
+
+The bars beside the picture can show the party's HP, the map and the Trouble taken: Settings, Display, HUD and pop-ups.
+がめんのよこのおびに　パーティのHP　マップ　うけたいらいを出せます：せってい　画面　HUDと　ポップアップ

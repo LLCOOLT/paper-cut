@@ -170,3 +170,6 @@ No se puede acceder a la carpeta sincronizada: vuelve a elegirla (Ajustes, Parti
 
 The sync folder has a newer save from another device: this one waits. Start the game again to choose which to keep.
 La carpeta sincronizada tiene una partida más reciente de otro dispositivo: esta espera. Vuelve a iniciar el juego para elegir cuál conservar.
+
+A save in the sync folder isn't all there yet (still syncing?): it's left until the next start.
+Una partida de la carpeta sincronizada aún no está completa (¿se sigue sincronizando?): se deja hasta el próximo inicio.

@@ -10,3 +10,6 @@ Nog niet: loop eerst door de deur naar buiten.
 
 Not yet: a story scene waits in this room. Walk on first.
 Nog niet: in deze kamer wacht een scène uit het verhaal. Loop eerst verder.
+
+Not yet: a match is booked. Go with the guard.
+Nog niet: er is een gevecht geboekt. Ga mee met de bewaker.

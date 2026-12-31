@@ -87,3 +87,9 @@ This file doesn't count
 
 This file has a daily seed, but not the day's other choices: its time doesn't count for the day.
 이 파일은 오늘의 시드를 쓰지만 다른 설정이 그날과 달라서 시간이 그날의 기록으로 인정되지 않습니다.
+
+The day's rules were changed. Put them back, or this file's time won't count.
+그날의 규칙이 바뀌었습니다. 되돌리지 않으면 이 파일의 시간은 기록되지 않습니다.
+
+The host's rules are easier than the day's. Once you fight on them, this file's time won't count.
+호스트의 규칙이 그날의 규칙보다 쉽습니다. 이대로 전투를 하면 이 파일의 시간은 기록되지 않습니다.

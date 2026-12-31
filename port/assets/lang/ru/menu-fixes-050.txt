@@ -372,6 +372,9 @@ only in the field or a battle
 not while the memory card is in use
 не пока используется карта памяти
 
+not while a window is open
+не пока открыто окно
+
 not while a chapter from chapter select is played
 не во время главы из выбора глав
 
@@ -632,3 +635,12 @@ Names from the decomp (include/evt/evt_story.h); hover one for its comment.
 
 Set
 Задать
+
+Can't read the game
+Не удаётся прочитать игру
+
+Is its card, drive or network folder still connected?
+Карта, диск или сетевая папка всё ещё подключены?
+
+where the game stood still for a while
+где игра на время замерла

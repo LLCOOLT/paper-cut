@@ -45,8 +45,8 @@ Bijbaantjes, mysteries, nieuwe badges, verkleden, trackers, hulp en de modi na h
 Archipelago and Remix, with helpers for a shuffled world.
 Archipelago en Remix, met hulp voor een geschudde wereld.
 
-Bigger text, captions, wider timing, less flashing, and every helper.
-Grotere tekst, ondertiteling, ruimere timing, minder flitsen en alle hulp.
+Bigger text, captions, wider timing, less flashing, and every helper. Battles run a little slower (80%).
+Grotere tekst, ondertiteling, ruimere timing, minder flitsen en alle hulp. Gevechten gaan iets langzamer (80%).
 
 A timer with load removal, and the races. Best on Classic.
 Een timer zonder laadtijden, en de races. Het best op Klassiek.

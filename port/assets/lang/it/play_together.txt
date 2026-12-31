@@ -170,3 +170,6 @@ La cartella sincronizzata non è raggiungibile: sceglila di nuovo (Impostazioni,
 
 The sync folder has a newer save from another device: this one waits. Start the game again to choose which to keep.
 La cartella sincronizzata ha un salvataggio più recente da un altro dispositivo: questo aspetta. Riavvia il gioco per scegliere quale tenere.
+
+A save in the sync folder isn't all there yet (still syncing?): it's left until the next start.
+Un salvataggio nella cartella sincronizzata non è ancora completo (ancora in sincronizzazione?): resta lì fino al prossimo avvio.

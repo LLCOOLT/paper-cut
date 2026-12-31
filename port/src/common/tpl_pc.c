@@ -15,13 +15,14 @@ extern const PortType portBE_tpl_TEXPalette;
 #ifdef PORT_BEDECODE_STANDALONE
 #define LOCK() 0
 #define UNLOCK(x) ((void)(x))
+#include "port/snapheap.h" /* (portSnapOwns) */
 #else
 #include <dolphin/os.h>
 #ifdef TTYD_SAVE_STATES
 /* the game keeps pointers into these allocations: on the save-state heap */
 #define PORT_SNAPHEAP_REDIRECT
-#include "port/snapheap.h"
 #endif
+#include "port/snapheap.h"
 #define LOCK() OSDisableInterrupts()
 #define UNLOCK(x) OSRestoreInterrupts(x)
 #endif
@@ -34,31 +35,55 @@ typedef struct TplLive {
 
 void (*portTplErrorHook)(struct PortDecodeCtx* ctx, const char* msg);
 
-static TplLive* sLive;
-static uint32_t sLiveCount, sLiveCap;
-/* bumped on every change to the registry: the lookup cache below holds answers of one generation only */
-static uint32_t sLiveGen = 1;
 /* portTplIsLive's cache: a palette pointer found live, in the generation it was found in */
 typedef struct TplSeen {
     const void* blob;
     uint32_t gen;
 } TplSeen;
-static TplSeen sSeen[64];
+/* The files decoded, each known where its blob is: [0] those in the game's own memory, in the save states with it;
+ * [1] those in the host's (the second screen's menu's files and a page's own win.tpl, kept for the run), in none: a
+ * state loaded forgot those, and their pictures were blank for the rest of the run. Their tables likewise
+ * (PortDecodeArena.host) */
+typedef struct TplReg {
+    TplLive* live;
+    uint32_t count, cap;
+    uint32_t gen; /* bumped on every change: the lookup cache holds answers of one generation only */
+    TplSeen seen[64];
+} TplReg;
+static TplReg sState = {.gen = 1};
+static TplReg sHost PORT_HOST_DATA = {.gen = 1};
+static TplReg* regAt(int host) {
+    return host ? &sHost : &sState;
+}
 
-static TplLive* findLive(void* blob) {
+static TplLive* findLive(TplReg* r, const void* blob) {
     uint32_t i;
-    for (i = 0; i < sLiveCount; i++) {
-        if (sLive[i].blob == blob) {
-            return &sLive[i];
+    for (i = 0; i < r->count; i++) {
+        if (r->live[i].blob == blob) {
+            return &r->live[i];
         }
     }
     return NULL;
 }
 
-static void dropLive(TplLive* e) {
+static void dropLive(TplReg* r, TplLive* e) {
     portDecodeArenaFree(&e->arena);
-    *e = sLive[--sLiveCount];
-    sLiveGen++;
+    *e = r->live[--r->count];
+    r->gen++;
+}
+
+/* room for one more; 0 without */
+static int regRoom(TplReg* r) {
+    if (r->count == r->cap) {
+        const uint32_t cap = r->cap ? r->cap * 2 : 64;
+        TplLive* n = (TplLive*)portDecodeRealloc(r == &sHost, r->live, cap * sizeof(TplLive));
+        if (!n) {
+            return 0;
+        }
+        r->live = n;
+        r->cap = cap;
+    }
+    return 1;
 }
 
 static int payloadOk(PortDecodeCtx* ctx, const void* p, const char* what) {
@@ -131,10 +156,12 @@ TEXPalette* portTplDecode(void* blob, uint32_t size, const char* name) {
     PortDecodeCtx ctx;
     TEXPalette* root;
     TplLive* e;
+    TplReg* const reg = regAt(!portSnapOwns(blob));
     uint32_t i;
     int lvl;
 
     portDecodeBegin(&ctx, blob, size, name ? name : "tpl");
+    ctx.arena.host = reg == &sHost;
     ctx.onError = portTplErrorHook;
     if (!blob || size < sizeof(TEXPalette) || ((uintptr_t)blob & (_Alignof(TEXPalette) - 1))) {
         portDecodeFail(&ctx, "TPL blob %p (0x%X bytes) is too small or misaligned", blob, (unsigned)size);
@@ -170,64 +197,65 @@ TEXPalette* portTplDecode(void* blob, uint32_t size, const char* name) {
     }
 
     lvl = LOCK();
-    e = findLive(blob);
+    e = findLive(reg, blob);
     if (e) {
-        dropLive(e); /* an earlier TPL lived at this address */
+        dropLive(reg, e); /* an earlier TPL lived at this address */
     }
-    if (sLiveCount == sLiveCap) {
-        uint32_t cap = sLiveCap ? sLiveCap * 2 : 64;
-        TplLive* n = (TplLive*)realloc(sLive, cap * sizeof(TplLive));
-        if (!n) {
-            UNLOCK(lvl);
-            portDecodeFail(&ctx, "out of memory (TPL registry)");
-            portDecodeArenaFree(&ctx.arena);
-            return NULL;
-        }
-        sLive = n;
-        sLiveCap = cap;
+    if (!regRoom(reg)) {
+        UNLOCK(lvl);
+        portDecodeFail(&ctx, "out of memory (TPL registry)");
+        portDecodeArenaFree(&ctx.arena);
+        return NULL;
     }
-    sLive[sLiveCount].blob = blob;
-    sLive[sLiveCount].arena = ctx.arena;
-    sLive[sLiveCount].size = size;
-    sLiveCount++;
-    sLiveGen++;
+    reg->live[reg->count].blob = blob;
+    reg->live[reg->count].arena = ctx.arena;
+    reg->live[reg->count].size = size;
+    reg->count++;
+    reg->gen++;
     memcpy(blob, root, sizeof(TEXPalette)); /* the root lives in place */
     UNLOCK(lvl);
     return (TEXPalette*)blob;
 }
 
 void portTplRelease(void* blob) {
-    int lvl = LOCK();
-    TplLive* e = findLive(blob);
-    if (e) {
-        dropLive(e);
+    int h, lvl = LOCK();
+    for (h = 0; h < 2; h++) {
+        TplLive* e = findLive(regAt(h), blob);
+        if (e) {
+            dropLive(regAt(h), e);
+        }
     }
     UNLOCK(lvl);
 }
 
 void portTplForgetRange(const void* lo, const void* hi) {
     uint32_t i;
-    int lvl = LOCK();
-    for (i = 0; i < sLiveCount;) {
-        if ((const uint8_t*)sLive[i].blob >= (const uint8_t*)lo && (const uint8_t*)sLive[i].blob < (const uint8_t*)hi) {
-            dropLive(&sLive[i]);
-        } else {
-            i++;
+    int h, lvl = LOCK();
+    for (h = 0; h < 2; h++) {
+        TplReg* r = regAt(h);
+        for (i = 0; i < r->count;) {
+            const uint8_t* b = (const uint8_t*)r->live[i].blob;
+            if (b >= (const uint8_t*)lo && b < (const uint8_t*)hi) {
+                dropLive(r, &r->live[i]);
+            } else {
+                i++;
+            }
         }
     }
     UNLOCK(lvl);
 }
 
+/* (the map drivers' files alone, the game's own memory's) */
 void* portTplDetach(void* blob) {
     TplLive* h = NULL;
     int lvl = LOCK();
-    TplLive* e = findLive(blob);
+    TplLive* e = findLive(&sState, blob);
     if (e) {
         h = (TplLive*)malloc(sizeof(TplLive));
         if (h) {
             *h = *e;
-            *e = sLive[--sLiveCount]; /* unregister, keep the arena */
-            sLiveGen++;
+            *e = sState.live[--sState.count]; /* unregister, keep the arena */
+            sState.gen++;
         }
     }
     UNLOCK(lvl);
@@ -275,48 +303,45 @@ void portTplAttach(void* handle, void* newBlob) {
     }
     lvl = LOCK();
     {
-        TplLive* e = findLive(newBlob);
+        TplLive* e = findLive(&sState, newBlob);
         if (e) {
-            dropLive(e);
+            dropLive(&sState, e);
         }
-        if (sLiveCount == sLiveCap) {
-            uint32_t cap = sLiveCap ? sLiveCap * 2 : 64;
-            TplLive* n = (TplLive*)realloc(sLive, cap * sizeof(TplLive));
-            if (!n) {
-                UNLOCK(lvl);
-                portDecodeArenaFree(&h->arena);
-                free(h);
-                return;
-            }
-            sLive = n;
-            sLiveCap = cap;
+        if (!regRoom(&sState)) {
+            UNLOCK(lvl);
+            portDecodeArenaFree(&h->arena);
+            free(h);
+            return;
         }
         h->blob = newBlob;
-        sLive[sLiveCount++] = *h;
-        sLiveGen++;
+        sState.live[sState.count++] = *h;
+        sState.gen++;
     }
     UNLOCK(lvl);
     free(h);
 }
 
 uint32_t portTplLiveCount(void) {
-    return sLiveCount;
+    return sState.count + sHost.count;
 }
 
 int portTplIsLive(const void* pal) {
-    TplSeen* s;
-    uint32_t i;
+    const uint32_t at = (uint32_t)((uintptr_t)pal >> 5) & 63;
+    int h;
     if (pal == NULL) {
         return 0;
     }
-    s = &sSeen[((uintptr_t)pal >> 5) & 63];
-    if (s->blob == pal && s->gen == sLiveGen) {
-        return 1;
+    for (h = 0; h < 2; h++) {
+        const TplReg* r = regAt(h);
+        if (r->seen[at].blob == pal && r->seen[at].gen == r->gen) {
+            return 1;
+        }
     }
-    for (i = 0; i < sLiveCount; i++) {
-        if (sLive[i].blob == pal) {
-            s->blob = pal;
-            s->gen = sLiveGen;
+    for (h = 0; h < 2; h++) {
+        TplReg* r = regAt(h);
+        if (findLive(r, pal) != NULL) {
+            r->seen[at].blob = pal;
+            r->seen[at].gen = r->gen;
             return 1;
         }
     }

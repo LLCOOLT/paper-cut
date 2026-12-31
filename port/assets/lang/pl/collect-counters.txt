@@ -1,0 +1,28 @@
+# The side bars' counters and what the tracker counts (GitHub #160)
+
+Side bar counters
+Liczniki na paskach
+
+Where the picture has bars beside it, they count the Star Pieces and Shine Sprites found. Whole game counts badges, Tattles and recipes too.
+Gdy obok obrazu są paski, liczą znalezione Star Pieces i Shine Sprites. Cała gra liczy też odznaki, wpisy Tattle i przepisy.
+
+Tracker counts
+Licznik liczy
+
+What the Star Piece and Shine Sprite tracker counts. Whole game counts badges and Tattles too.
+Co liczy licznik Star Pieces i Shine Sprites. Cała gra liczy też odznaki i wpisy Tattle.
+
+Whole game
+Cała gra
+
+Badges %d/%d
+Odznaki %d/%d
+
+Tattles %d/%d
+Tattle %d/%d
+
+The bars beside the picture count your Star Pieces, Shine Sprites, badges and Tattles: Settings, Display, HUD and pop-ups.
+Paski obok obrazu liczą twoje Star Pieces, Shine Sprites, odznaki i wpisy Tattle: Ustawienia, Obraz, HUD i powiadomienia.
+
+The bars beside the picture can show the party's HP, the map and the Trouble taken: Settings, Display, HUD and pop-ups.
+Pasy obok obrazu mogą pokazywać HP drużyny, mapę i przyjęte zlecenie: Ustawienia, Obraz, HUD i powiadomienia.

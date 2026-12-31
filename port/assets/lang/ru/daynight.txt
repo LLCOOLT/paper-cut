@@ -3,8 +3,8 @@
 Day and night
 День и ночь
 
-Outdoor places get morning, sunset and starry night. Real time follows your clock; Cycle runs a day in the Day length. Only the look: indoors, battles and the story's own lighting stay as they are.
-На улице наступают утро, закат и звёздная ночь. «Реальное время» идёт по вашим часам; «Цикл» проходит день за «Длину дня». Меняется только вид: помещения, битвы и свет сюжетных сцен остаются как есть.
+Outdoor places get morning, sunset and starry night; houses and battles get a softer light to match. Real time follows your clock; Cycle runs a day in the Day length. Only the look: places with their own time of day keep it.
+На улице наступают утро, закат и звёздная ночь, а в домах и битвах свет становится мягче им под стать. «Реальное время» идёт по вашим часам; «Цикл» проходит день за «Длину дня». Меняется только вид: места со своим временем суток сохраняют его.
 
 Real time
 Реальное время
@@ -32,3 +32,9 @@ How long one day lasts with Day and night's Cycle, from sunrise to sunrise. A ni
 
 Time of day
 Время суток
+
+Safe graphics is on, so this stays off. Turn Safe graphics off, then start the game again.
+Безопасная графика включена, поэтому это остаётся выключенным. Выключи её и запусти игру заново.
+
+This device's graphics driver can't draw it, so it stays off.
+Графический драйвер этого устройства не может это показать, поэтому оно остаётся выключенным.

@@ -59,7 +59,10 @@ void windowFrame(const char* title = nullptr, float titlePx = 0.f); // (titlePx 
 
 // a button as the game's keys: its frame round the label in its font, the chosen tile's cream when the pointer or a
 // controller is on it, grey ink when it can't be pressed; the game's OK sound when pressed. Returns pressed.
-bool button(const char* id, const char* label, float px, bool enabled = true);
+// atLeast: grown to it, the label in its middle (a finger's size, a window's width). nav: a controller's and the keyboard's
+// directions reach it, in a window they go through (without it a finger, the mouse and the window's first focus alone do).
+bool button(const char* id, const char* label, float px, bool enabled = true, ImVec2 atLeast = ImVec2(0.f, 0.f),
+            bool nav = false);
 
 // Dear ImGui's own widgets (fields, lists, sliders) in the game's palette: ink on white, keys white turning the
 // chosen cream, sliders the tab's blue; push before Begin, pop after End. sounds() once a frame after the windows:

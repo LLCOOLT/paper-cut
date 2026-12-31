@@ -23,3 +23,9 @@ Hier kan de muziek van een andere Paper Mario spelen, uit bestanden van je eigen
 
 Needs music files you extracted from your own copy, in the music folder.
 Muziekbestanden uit je eigen exemplaar nodig, in de muziekmap.
+
+No music files in %s yet: put the files you extracted from your own copy there. They play from the next track; until then the game's own music plays.
+Nog geen muziekbestanden in %s: zet daar de bestanden die je uit je eigen exemplaar hebt gehaald. Ze spelen vanaf het volgende nummer; tot dan speelt de muziek van het spel.
+
+%d music files found in %s.
+%d muziekbestanden gevonden in %s.

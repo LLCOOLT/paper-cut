@@ -86,3 +86,12 @@ Partner aus Paper Mario 64
 
 You got %s!
 Du hast %s erhalten!
+
+Common blocks
+Gewöhnliche Blöcke
+
+Blocks and other places with coins or common items take part too. Turning it on or off moves this seed's items.
+Auch Blöcke und andere Orte mit Münzen oder gewöhnlichen Items machen mit. An- oder Ausschalten verschiebt die Items dieses Seeds.
+
+The open world always has these.
+Die offene Welt hat diese immer.

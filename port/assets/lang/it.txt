@@ -613,8 +613,8 @@ Moltiplica i Punti Stella di ogni battaglia (sempre al massimo 100 alla volta).
 Star Piece and Shine Sprite tracker
 Contatore di Scheggiastelle e Soli Custodi
 
-How many of this map's Star Pieces and Shine Sprites you've found, in the corner you pick.
-Quante Scheggiastelle e Soli Custodi di questa mappa hai trovato, nell'angolo che scegli.
+How many of this map's Star Pieces and Shine Sprites you've found, in the corner you pick. It shows with the status bar.
+Quante Scheggiastelle e Soli Custodi di questa mappa hai trovato, nell'angolo che scegli. Compare insieme alla barra di stato.
 
 On this map
 In questa mappa
@@ -688,8 +688,8 @@ Aspetta lo schermo prima di mostrare ogni fotogramma: niente immagini spezzate, 
 A blurred copy of the picture instead of black bars beside it.
 Una copia sfocata dell'immagine invece delle bande nere ai lati.
 
-How sharp the 3D picture is: higher is crisper but works the graphics card harder. Auto matches the window.
-Quanto è nitida l'immagine 3D: più alta è più definita ma impegna di più la scheda grafica. Auto segue la finestra.
+How sharp the 3D picture is: higher is crisper but works the graphics card harder. Auto matches the window (less on phones and tablets).
+Quanto è nitida l'immagine 3D: più alta è più definita ma impegna di più la scheda grafica. Auto segue la finestra (meno su telefoni e tablet).
 
 The game's textures up close: smooth, as the game draws them, or sharp pixels.
 Le texture del gioco viste da vicino: morbide come le disegna il gioco, o pixel nitidi.

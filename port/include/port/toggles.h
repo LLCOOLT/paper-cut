@@ -157,8 +157,9 @@ int portBatterySaving(void);
  * can't keep up (ray-traced lighting at 120, a slow GPU), the game still runs
  * its 60 steps a second of real time: late in-between frames are left out and
  * late game frames run undrawn (at most 3 in a row), so only the smoothness
- * drops. Off with $TTYD_FAST, in lockstep (replays, shared online battles), a
- * ghost race, console-accurate mode, fast-forward and frame advance
+ * drops. Online too, and in a shared battle by a rule of its own
+ * (portPacingSharedBehind). Off with $TTYD_FAST, in a replay, a ghost race,
+ * console-accurate mode, fast-forward and frame advance
  * (vi_aurora.c). battery_aurora.c, at a frame's start: 1 when this one may go
  * undrawn (sinceDrawn: game frames since the last drawn one, 1 for none
  * undrawn); and when it did. */
@@ -168,6 +169,9 @@ void portPacingCaughtUp(void);
  * that shows frames only at its refresh held them back: GitHub #63) and may go undrawn, a frame shown of
  * every speed-multiple game frames at least (vi_aurora.c). */
 int portPacingFastBehind(int sinceDrawn);
+/* A shared battle, paced on the real clock: the same, for keep_game_speed at play speed and for its missed steps run
+ * faster than that (portStateSyncCatchUp). */
+int portPacingSharedBehind(int sinceDrawn);
 
 /* --- Chaos mode -------------------------------------------------------------
  * "chaos_mode": a random effect every 30 seconds (giant or tiny Mario,

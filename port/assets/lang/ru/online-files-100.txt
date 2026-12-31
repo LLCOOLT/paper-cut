@@ -1,0 +1,16 @@
+# Online: whose files share what is played, and what stays out of a room (an English line, then its translation, then a blank line).
+
+A chapter played again is single-player: leave it to play online.
+Глава, проходимая повторно, — для одного игрока: покиньте её, чтобы играть онлайн.
+
+The host started a raid: stand free outdoors within 20 seconds to join.
+Хост начал рейд: за 20 секунд освободитесь и выйдите наружу, чтобы участвовать.
+
+The race is on: its course starts once you leave this mode.
+Гонка идёт: её трасса начнётся, как только вы выйдете из этого режима.
+
+The race's course starts now.
+Трасса гонки начинается.
+
+Can't run this course
+Не может бежать эту трассу

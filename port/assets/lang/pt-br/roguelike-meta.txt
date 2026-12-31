@@ -278,3 +278,6 @@ Com a sua ROM de Paper Mario 64 vinculada: andares com os inimigos e a música d
 
 Revives: %d
 Ressurreições: %d
+
+A partner in %s's place, with their own moves.
+Um parceiro no lugar de %s, com golpes próprios.

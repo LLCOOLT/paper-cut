@@ -279,3 +279,6 @@ With your Paper Mario 64 ROM linked: floors with its enemies and music, some of 
 
 Revives: %d
 复活：%d
+
+A partner in %s's place, with their own moves.
+一位代替%s的同伴，使用自己的招式。

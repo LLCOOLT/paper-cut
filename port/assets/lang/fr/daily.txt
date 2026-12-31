@@ -86,3 +86,9 @@ Cette partie ne compte pas
 
 This file has a daily seed, but not the day's other choices: its time doesn't count for the day.
 Cette partie a une graine du jour, mais pas les autres choix du jour : son temps ne compte pas pour ce jour.
+
+The day's rules were changed. Put them back, or this file's time won't count.
+Les règles du jour ont été changées. Remettez-les, sinon le temps de cette partie ne comptera pas.
+
+The host's rules are easier than the day's. Once you fight on them, this file's time won't count.
+Les règles de l'hôte sont plus faciles que celles du jour. Dès que vous combattrez avec, le temps de cette partie ne comptera pas.

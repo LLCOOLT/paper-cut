@@ -5,7 +5,7 @@
  * different time zones share it), and a small random number generator of its
  * own to draw from it. Used by the daily shop specials and the Paper Tower's
  * day climb (port/include/port/postgame.h), the daily battle puzzle, the
- * daily seed and the raid's week. The day is the lockstep clock's
+ * daily seed and the raid's week. The day is the calendar clock's
  * (portLockstepDay, os_time_aurora.c): online the host's, in a replay the
  * recording's, so every game of a session (and a replay played back on
  * another day) draws the same; the real UTC date otherwise. Never time():
@@ -21,7 +21,7 @@ extern "C" {
 
 unsigned portLockstepDay(void); /* port/include/port/platform.h */
 
-/* Days since 1970-01-01, UTC, by the lockstep clock. */
+/* Days since 1970-01-01, UTC, by the calendar clock. */
 static inline unsigned portDateDay(void) {
     return portLockstepDay();
 }

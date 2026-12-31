@@ -90,8 +90,8 @@ Mario's side against Luigi's, on the Versus page's set-up.
 Now {A} on the seat to swap with.
 つぎに　入れかえる　せきで　{A}
 
-One card for everyone, played on your files: a square goes to whoever reaches it first.
-みんなで　おなじ　カード　それぞれの　ファイルで　あそび　マスは　先に　とった人の　もの
+One card for everyone: filled together in the adventure; each in their own game, a square goes to whoever reaches it first.
+みんなで　おなじ　カード　ぼうけんでは　いっしょに　うめます　それぞれの　ゲームで　あそぶなら　マスは　先に　とった人の　もの
 
 One of you commands the enemies: a boss rush where the bosses' moves are that player's picks.
 １人が　てきを　あやつる：ボスの　わざを　その人が　えらぶ　ボスラッシュ

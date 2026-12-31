@@ -58,8 +58,8 @@ Trivia from the game's own data: A, B, X or Y answers, ten questions a round.
 Draft five cards each from the same twelve, then best of five rounds.
 每人从同样的十二张卡中选五张，然后五局三胜。
 
-One card for everyone, played on your files: a square goes to whoever reaches it first.
-所有人共用一张卡，在各自的存档上进行：格子归最先达成的人。
+One card for everyone: filled together in the adventure; each in their own game, a square goes to whoever reaches it first.
+所有人共用一张卡：冒险中一起完成；各玩各的游戏时，格子归最先达成的人。
 
 One of you commands the enemies: a boss rush where the bosses' moves are that player's picks.
 由你们中的一人指挥敌人：头目由该玩家选择招式的头目连战。

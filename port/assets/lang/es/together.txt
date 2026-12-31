@@ -57,8 +57,8 @@ Preguntas con los datos del juego: A, B, X o Y para responder, diez por ronda.
 Draft five cards each from the same twelve, then best of five rounds.
 Cada uno elige cinco cartas de las mismas doce, y luego al mejor de cinco rondas.
 
-One card for everyone, played on your files: a square goes to whoever reaches it first.
-Un cartón para todos, en vuestras partidas: cada casilla es de quien la logra primero.
+One card for everyone: filled together in the adventure; each in their own game, a square goes to whoever reaches it first.
+Un cartón para todos: en la aventura lo completáis juntos; si cada uno juega su partida, cada casilla es de quien la logra primero.
 
 One of you commands the enemies: a boss rush where the bosses' moves are that player's picks.
 Uno de vosotros manda a los enemigos: jefes seguidos cuyos movimientos elige ese jugador.

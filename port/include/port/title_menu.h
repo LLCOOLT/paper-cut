@@ -44,6 +44,9 @@ void portTitleModesBack(void);
 int portTitleOnPages(void);
 /* The title menu's buttons or its pages are up (tests: flows_pc.c's "until menu" on the title). */
 int portTitleMenuShown(void);
+/* The title is on its way somewhere: its pages are up (or going up), or its curtain closes for a mode (warp_pc.c: a
+ * Continue that waits for its save doesn't load there). */
+int portTitleMenuAway(void);
 /* How far the menu has moved the title's logo up and its credit line down now (place(): the game's own; the remake's
  * title, remake_fileselect_aurora.c, moves its own by the same), in the 2D camera's units; 0 with no menu. */
 void portTitleMenuShift(float* logoUp, float* creditDown);
