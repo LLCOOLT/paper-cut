@@ -3266,7 +3266,8 @@ constexpr Preset kPresets[] = {{"Original", "Original", "Original"},
                                {"Wario", "Wario yellow", "Waluigi purple"},
                                {"Waluigi", "Waluigi purple", "Black"},
                                {"Fire Mario", "White", "Red"},
-                               {"Ice Mario", "Sky blue", "Red"}};
+                               {"Ice Mario", "Sky blue", "Red"},
+                               {"Bubble Mario", "Pink", "Red"}};
 // (Gold, the Gold Medal's, is a look of its own over these: the Wardrobe's Gold row, port/include/port/gold_look.h)
 constexpr int kPresetCount = int(sizeof(kPresets) / sizeof(kPresets[0]));
 

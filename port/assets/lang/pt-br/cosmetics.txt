@@ -78,6 +78,9 @@ Mario de fogo
 Ice Mario
 Mario de gelo
 
+Bubble Mario 
+Bubble Mario
+
 Random
 Aleatório
 
