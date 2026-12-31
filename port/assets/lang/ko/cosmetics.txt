@@ -76,6 +76,9 @@ Fire Mario
 Ice Mario
 아이스 마리오
 
+Bubble Mario
+Bubble Mario
+
 Random
 무작위
 

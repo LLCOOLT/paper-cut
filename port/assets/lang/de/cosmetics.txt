@@ -78,6 +78,9 @@ Feuer-Mario
 Ice Mario
 Eis-Mario
 
+Bubble Mario
+Bubble Mario
+
 Random
 Zufällig
 

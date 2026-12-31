@@ -76,6 +76,9 @@ Ognisty Mario
 Ice Mario
 Lodowy Mario
 
+Bubble Mario 
+Bubble Mario
+
 Random
 Losowo
 
